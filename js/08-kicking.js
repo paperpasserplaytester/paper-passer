@@ -1452,7 +1452,7 @@ function kproPuntBlocked(k, q, at) {   // off his hands: a live ball where he me
   const kicker = k.kicker;
   k.blockDone = true; px(q, 'bk'); px(kicker, 'pbk');
   tackleSfx(true); impacts.push({ x: at.x, y: at.y - 10 * S, t: 0 }); shakeKick = 14;
-  popup(q, 'BLOCKED', '#7dff8a'); celebNote('block', q);
+  popup(q, 'BLOCKED', '#7dff8a'); celebNote('block', q); achEvent('blk');
   Object.assign(ball, { x: at.x, y: at.y, z: at.z, loose: true, live: true, fumble: true, blocked: true, inAir: false,
                         vx: (1 + Math.random() * 5) * YD * (Math.random() < 0.7 ? 1 : -1), vy: (Math.random() - 0.5) * 7 * YD, vz: 90 * S, spin: (Math.random() - 0.5) * 24 });
   kicker.kickSwing = false; kicker.followV = 0;
@@ -4085,7 +4085,7 @@ function updateKickoff(dt) {
       if (brk && dm < 2.8 * YD && Math.random() < 0.7 * (1 - Math.max(0, dm - 1.3 * YD) / (1.5 * YD))) {
         k.blockDone = true;
         tackleLunge(brk, K.x, K.y, 0.2, 1.5 * YD); tackleSfx(true); impacts.push({ x: K.x, y: K.y - 10 * S, t: 0 }); shakeKick = 14;
-        popup(brk, 'BLOCKED', '#7dff8a'); celebNote('block', brk);
+        popup(brk, 'BLOCKED', '#7dff8a'); celebNote('block', brk); achEvent('blk');
         const bx = K.x - (1 + Math.random() * 18) * YL;   // where the deflected ball travels to
         if (bx > k.punt.los) {   // short of the line: a live ball, loose where it's blocked
           Object.assign(ball, { x: K.x - 1.5 * YD, y: K.y, z: 14 * S, loose: true, live: true, fumble: true, blocked: true, inAir: false,

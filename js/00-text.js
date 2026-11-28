@@ -966,6 +966,17 @@ const DRAFT_SCHOOLS = ['BAYOU STATE', 'GREAT LAKES TECH', 'NORTH PRAIRIE', 'COAS
   'CEDAR FALLS STATE', 'GULF SHORE', 'HIGH PLAINS', 'MILL CREEK', 'CANYON STATE', 'LAKESHORE', 'EAST TIMBER', 'COPPER MOUNTAIN', 'RIVERBEND', 'STONE HARBOR', 'BLUE MESA', 'WEST DELTA', 'GRANITE STATE TECH',
   'MAGNOLIA', 'SILVER LAKE', 'FORT ASH', 'PALMETTO BAY', 'BIG SKY NORTH', 'CAPITAL CITY', 'THREE RIVERS', 'SAGEBRUSH', 'MAPLE GROVE', 'SOUTH RIDGE', 'TIDEWATER', 'ELK RAPIDS', 'SUNCOAST', 'BLACK HILLS TECH', 'WINDWARD'];
 const CHANGELOG = [
+  { v: "v0.81", secs: [
+    ["ACHIEVEMENTS", [
+      "82 stickers to earn in your franchise, shared by every save on your account.",
+      "Big games, big seasons, a legacy, star ratings and coaching moves all count. Some go bronze, silver, then gold.",
+      "Six secret stickers stay hidden until you earn them.",
+      "New ACHIEVEMENTS button on the start screen opens your sticker sheet. New stickers peel onto it.",
+      "Top stickers unlock coach gear: a champ cap, pom beanie, play visor, legend headset, rain poncho, gold whistle, champion ring and more.",
+      "Each secret sticker unlocks a new touchdown celebration for your players.",
+      "Stickers never pay credits or XP, and cloud sync keeps stickers earned on any device.",
+    ]],
+  ] },
   { v: "v0.80", secs: [
     ["A CROWD THAT FOLLOWS THE PLAY", [
       "The stands rise as the pass rush closes in and go quiet while a long pass hangs in the air.",

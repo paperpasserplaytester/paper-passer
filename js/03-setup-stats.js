@@ -681,6 +681,7 @@ function pstFinish() { choreFlush('pstFinish');
     }
     if (!pstStash) lsTry(pstKey(PST_KEY), lsPacked(PST));   // (an exhibition's lines aren't kept; a write that doesn't fit no longer skips recFinal)
     recFinal();
+    try { achFinal(); } catch (e) { console.warn('achievements', e); }   // (the game's stickers, given at the final whistle)
   } catch (err) {}
 }
 
@@ -967,6 +968,7 @@ function rbTry(c, e, book, repl) {
 const rbScopeWord = c => c.sc === 'g' || c.sc === 'tg' ? 'single-game' : c.sc === 's' || c.sc === 'ts' ? 'season' : c.sc === 'c' ? 'career' : 'playoff';
 // a #1 fell (or was tied): the home-screen line (league marks for anyone, franchise marks for your team only) + the Post
 function rbNote(c, book, res, e) {
+  try { achRecord(c, book, res, e); } catch (x) {}   // (achievements: a record broken by your team)
   if (!res || res.rank > 2 || !(res.broke || res.tie)) return;
   const S = rbk(), lg = book === 'L', me = myTeamCode();
   if (!lg && e.t !== me) return;
@@ -1478,6 +1480,7 @@ function pstSimGame(g, wk) {
 
 function newGame() {
   if (typeof ftNewGame === 'function') ftNewGame();   // (field tutorial: no defense card or drive count left over, A1 / A2)
+  game.achP = game.achDef = game.achH = game.achLT = game.achFg = game.achMv = null;   // (achievements: pending stickers never survive a RESET GAME / a new game)
   if (typeof fpsQuiet === 'function') fpsQuiet(FPS_CAP.startMs, 'game start');   // (phase 5: the first seconds of a game never count toward the 30 lock)
   pstGame = null; playPass = null;   // (a new game's stat lines)
   if (game) { game.penQ = null; game.penPick = null; game.penDeclined = false; } revWait = null; REV = null;   // (v0.68: no flag card / review left over from a game quit mid-way)

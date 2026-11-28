@@ -270,6 +270,7 @@ function postGameFacts(blue, red) {
 // your game is over: its score goes in and the rest of the week is simulated (a bye after it waits on the home screen: seasonByeStep)
 function seasonGameDone(blue, red) {
   if (!season || season.team !== MATCH.you || season.week > SEASON_WEEKS) return;
+  try { achGameDone(blue, red); } catch (e) {}   // (achievements: lifetime wins, teams won with)
   const g = gameOf(season.week);
   LEAGUE.roster.forEach((r, i) => { const q = r[2]; if (q && STATS[i]) { q.perfXP = (q.perfXP || 0) + statXP(STATS[i]); q.perfG = (q.perfG || 0) + 1; } });   // (how he played: his next ask)
   coachGame(blue, red);   // (coach XP from the result; goals done this week boost the players' XP below)
@@ -3583,6 +3584,7 @@ function tenureTally() {   // once per season, when the Paper Bowl rings are han
   const t = tenureOf(), T = seasonTable()[season.team], m = season.mine, g = m ? m.g : season.played || 0;   // (after a midseason move: only the games you coached here)
   t.games += g; t.wins += m ? m.w : Math.round(winPct(T) * g); t.seasons++;
   if (((season.fin || {})[season.team] || 0) > 0) t.po++;
+  try { achSeasonEnd(); } catch (e) { console.warn('achievements', e); }   // (season / stars / legacy stickers)
   try { trophySeason(); } catch (e) { console.warn('trophies', e); }   // (the trophy room's shelf: playoff wins, accomplishments)
   if (season.pb && season.pb.win === season.team) {
     t.titles++; moraleShiftAll(MORALE_TEAM.bowl);   // (champions: the whole locker room)
@@ -3830,6 +3832,7 @@ function jobTake(team, how) {   // 'now' = move this week, 'shake' = next year (
   autosaveSoon(); return 'ok';
 }
 function jobMoveNow(team) {   // what offFinish does, without newSeason: same week, same schedule
+  try { if (achLive()) achGive('midJob'); } catch (e) {}
   const old = season.team, J = jobsS();
   { const t = tenureOf(), m = season.mine, T = seasonTable()[old] || { w: 0, l: 0, t: 0 };   // (the old tenure gets the games you coached there this season)
     const g = m ? m.g : (season.played || 0); t.games += g; t.wins += m ? m.w : Math.round(winPct(T) * g); t.seasons++; if (t.left == null) t.left = LEAGUE.year; }

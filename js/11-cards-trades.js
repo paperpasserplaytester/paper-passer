@@ -2751,6 +2751,7 @@ function goalEvent(ev, val = 1) {
   const g = goalsEnsure();
   const simming = state === 'sim' || simGame || simFast || simMode === 'offense';
   const defEv = DEF_EVS.has(ev);
+  if (!simming && !((ev !== 'xf' && !defEv && aiOff()) || (defEv && !aiOff()))) achEvent(ev, val);   // (achievements: same live-play / side rules)
   if (!g || simming || (ev !== 'xf' && !defEv && aiOff()) || (defEv && !aiOff())) return;   // (no progress in simmed play, a star factor lit in a sim included; one lit while you play defense live still counts; defense goals only on their live drives)
   for (const q of g.list) {
     const d = GOAL_BY[q.id];
@@ -3161,6 +3162,209 @@ function achDef(tab, id, name, cap, o) { ACH_DEFS.push(Object.assign({ id, cat: 
 const ACH_BY = Object.fromEntries(ACH_DEFS.map(d => [d.id, d]));
 const achCats = () => [...new Set(ACH_DEFS.map(d => d.cat))];   // (the binder tabs: FRANCHISE now, ONLINE / CAREER when their rows are added)
 if (typeof conTag === 'function') { const conTag0 = conTag; conTag = function (p) { const r = conTag0.apply(this, arguments); if (p && p.tagged && achLive()) achGive('tag'); return r; }; }   // (the franchise tag: only when it went through)
+
+// --- achievements page -----------------------------------------------------------------------------
+// START SCREEN > ACHIEVEMENTS (results.screen 'ach'): a school sticker sheet. Earned = full colour, white die-cut border, shadow, pressed on a few
+// degrees off; tiers stack bronze < silver < gold with the old one peeking out; locked = a dashed pencil outline + faint doodle; secret = a plain "?".
+// Each sticker is baked once (ctxBake, ACHP.spr keyed id | tier | mode | dark) and freed on BACK. A still page paints nothing: only the peel-in
+// of a newly earned sticker reads the clock (uiNow + menuMoving while it plays). Drag / wheel scrolls the grid.
+const ACH_BTN = { x: W - 244, y: H - 162, w: 214, h: 70 };   // (start screen, bottom right, above HIGHLIGHTS)
+const ACH_PG = { x0: 136, y0: 172, cw: 139, ch: 152, cols: 8, top: 162, bot: 714, r: 42, peelS: 0.9, stagger: 0.22, tilt: 0.08, drop: 90, squash: 0.14, dust: 6, note: { w: 330 } };
+const ACH_TAB_COL = { GAME: '#e94f4f', SEASON: '#3d8fd6', LEGACY: '#8e5bd1', STARS: '#f2a33b', COACH: '#3fae6a', SECRET: '#2c2c54' };
+const achCatBtn = i => ({ x: 640 + i * 186, y: 12, w: 176, h: 46 });
+const achTabBtn = i => ({ x: 250 + i * 170, y: 106, w: 160, h: 46 });
+let ACHP = null;   // { cat, tab, sc (scroll), max, sel (tapped id), drag, pt (peel start per id), pq }
+function achOpen() { ACHP = { cat: achCats()[0], tab: ACH.tabs[0], sc: 0, max: 0, sel: null, drag: null, moved: false, pt: {}, pq: 0, spr: {} }; results.screen = 'ach'; }
+function achClose() { if (ACHP) for (const k in ACHP.spr) freeCanvas(ACHP.spr[k]); ACHP = null; results.screen = 'start'; }
+function achUnseen() { const A = achData(); let n = 0; for (const id in A.got) if (ACH_BY[id] && !A.seen.includes(id)) n++; return n; }
+function achHash(s, k = 0) { let h = 2166136261 ^ k; for (let i = 0; i < s.length; i++) h = Math.imul(h ^ s.charCodeAt(i), 16777619); return ((h >>> 0) % 10000) / 10000; }
+function achShape(tab, r, dx = 0, dy = 0) {   // the die-cut outline by tab
+  ctx.beginPath();
+  if (tab === 'SEASON') { const s = r * 0.9, q = r * 0.3; ctx.moveTo(dx - s + q, dy - s); ctx.arcTo(dx + s, dy - s, dx + s, dy + s, q); ctx.arcTo(dx + s, dy + s, dx - s, dy + s, q); ctx.arcTo(dx - s, dy + s, dx - s, dy - s, q); ctx.arcTo(dx - s, dy - s, dx + s, dy - s, q); ctx.closePath(); }
+  else if (tab === 'LEGACY') { ctx.moveTo(dx, dy - r); ctx.lineTo(dx + r * 0.85, dy - r * 0.62); ctx.quadraticCurveTo(dx + r * 0.85, dy + r * 0.55, dx, dy + r); ctx.quadraticCurveTo(dx - r * 0.85, dy + r * 0.55, dx - r * 0.85, dy - r * 0.62); ctx.closePath(); }
+  else if (tab === 'STARS') { for (let i = 0; i < 24; i++) { const a = i / 24 * Math.PI * 2 - Math.PI / 2, rr = i % 2 ? r * 0.84 : r; ctx.lineTo(dx + Math.cos(a) * rr, dy + Math.sin(a) * rr); } ctx.closePath(); }
+  else if (tab === 'COACH') { for (let i = 0; i < 6; i++) { const a = i / 6 * Math.PI * 2 + Math.PI / 6; ctx.lineTo(dx + Math.cos(a) * r, dy + Math.sin(a) * r); } ctx.closePath(); }
+  else ctx.arc(dx, dy, r, 0, Math.PI * 2);
+}
+function achGlyph(tab, R, col, earnedSecret) {   // the pencil doodle in the middle
+  ctx.save(); ctx.strokeStyle = col; ctx.fillStyle = col; ctx.lineWidth = 3; ctx.lineCap = 'round'; ctx.lineJoin = 'round';
+  const s = R * 0.5;
+  if (tab === 'SECRET') { if (earnedSecret) { ctx.beginPath(); for (let i = 0; i < 8; i++) { const a = i / 8 * Math.PI * 2, rr = i % 2 ? s * 0.3 : s * 1.1; ctx.lineTo(Math.cos(a) * rr, Math.sin(a) * rr); } ctx.closePath(); ctx.fill(); } else { ctx.font = `bold ${Math.round(R * 1.1)}px monospace`; ctx.textAlign = 'center'; ctx.textBaseline = 'middle'; ctx.fillText('?', 0, 2); } }
+  else if (tab === 'GAME') { ctx.beginPath(); ctx.ellipse(0, 0, s * 1.1, s * 0.62, -0.5, 0, Math.PI * 2); ctx.stroke(); ctx.save(); ctx.rotate(-0.5); ctx.beginPath(); ctx.moveTo(-s * 0.45, 0); ctx.lineTo(s * 0.45, 0); for (let i = -2; i <= 2; i++) { ctx.moveTo(i * s * 0.18, -s * 0.14); ctx.lineTo(i * s * 0.18, s * 0.14); } ctx.stroke(); ctx.restore(); }
+  else if (tab === 'SEASON') { ctx.strokeRect(-s, -s * 0.75, s * 2, s * 1.65); ctx.beginPath(); ctx.moveTo(-s, -s * 0.3); ctx.lineTo(s, -s * 0.3); ctx.moveTo(-s * 0.5, -s); ctx.lineTo(-s * 0.5, -s * 0.55); ctx.moveTo(s * 0.5, -s); ctx.lineTo(s * 0.5, -s * 0.55); ctx.stroke(); for (let i = 0; i < 3; i++) for (let j = 0; j < 2; j++) ctx.fillRect(-s * 0.7 + i * s * 0.55, s * 0.05 + j * s * 0.4, s * 0.25, s * 0.2); }
+  else if (tab === 'LEGACY') { ctx.beginPath(); ctx.moveTo(-s * 0.7, -s * 0.8); ctx.lineTo(s * 0.7, -s * 0.8); ctx.quadraticCurveTo(s * 0.7, s * 0.2, 0, s * 0.3); ctx.quadraticCurveTo(-s * 0.7, s * 0.2, -s * 0.7, -s * 0.8); ctx.moveTo(0, s * 0.3); ctx.lineTo(0, s * 0.75); ctx.moveTo(-s * 0.45, s * 0.8); ctx.lineTo(s * 0.45, s * 0.8); ctx.moveTo(-s * 0.7, -s * 0.6); ctx.quadraticCurveTo(-s * 1.15, -s * 0.5, -s * 0.6, -s * 0.05); ctx.moveTo(s * 0.7, -s * 0.6); ctx.quadraticCurveTo(s * 1.15, -s * 0.5, s * 0.6, -s * 0.05); ctx.stroke(); }
+  else if (tab === 'STARS') { ctx.beginPath(); for (let i = 0; i < 10; i++) { const a = i / 10 * Math.PI * 2 - Math.PI / 2, rr = i % 2 ? s * 0.45 : s * 1.05; ctx.lineTo(Math.cos(a) * rr, Math.sin(a) * rr); } ctx.closePath(); ctx.stroke(); }
+  else { ctx.beginPath(); ctx.arc(s * 0.25, s * 0.2, s * 0.55, 0, Math.PI * 2); ctx.moveTo(-s * 0.2, -s * 0.15); ctx.lineTo(-s * 1.05, -s * 0.15); ctx.lineTo(-s * 1.05, s * 0.2); ctx.lineTo(-s * 0.3, s * 0.2); ctx.moveTo(s * 0.25, -s * 0.35); ctx.quadraticCurveTo(s * 0.4, -s * 1.2, -s * 0.6, -s * 1.0); ctx.stroke(); }
+  ctx.restore();
+}
+function achStickerDraw(d, t, mode, R) {
+  ctx.save();
+  if (mode !== 'on') {   // locked: dashed pencil outline (secret: a plain round one with a "?")
+    ctx.setLineDash([6, 5]); ctx.strokeStyle = '#8a8f96'; ctx.lineWidth = 2; achShape(mode === 'q' ? 'SECRET' : d.tab, R); ctx.stroke(); ctx.setLineDash([]);
+    ctx.globalAlpha = mode === 'q' ? 0.55 : 0.25; achGlyph(mode === 'q' ? 'SECRET' : d.tab, R, '#7a7f86', false);
+    ctx.restore(); return;
+  }
+  const steps = d.steps ? t : 1;
+  for (let i = 1; i <= steps; i++) {   // lower tiers first, each peeking out up-left of the one on top of it
+    const o = (steps - i) * 7; ctx.save(); ctx.translate(-o, -o);
+    ctx.fillStyle = 'rgba(0,0,0,0.22)'; achShape(d.tab, R + 5, 3, 4); ctx.fill();
+    ctx.fillStyle = '#ffffff'; achShape(d.tab, R + 5); ctx.fill();
+    ctx.fillStyle = d.steps ? ACH_TIER_COL[i] : ACH_TAB_COL[d.tab]; achShape(d.tab, R); ctx.fill();
+    if (d.steps) { ctx.save(); achShape(d.tab, R); ctx.clip(); ctx.globalAlpha = 0.35; ctx.fillStyle = '#ffffff'; ctx.beginPath(); ctx.moveTo(-R, -R * 0.15); ctx.lineTo(-R * 0.15, -R); ctx.lineTo(R * 0.15, -R); ctx.lineTo(-R, R * 0.15); ctx.fill(); ctx.restore(); }   // (foil sheen)
+    if (i === steps) achGlyph(d.tab, R, '#fffdf4', true);
+    ctx.restore();
+  }
+  ctx.restore();
+}
+function achSprite(d, t, mode) {
+  const k = d.id + '|' + t + '|' + mode + '|' + (darkOn() ? 1 : 0), S = ACHP.spr; if (S[k]) return S[k];
+  const R = ACH_PG.r, p = R + 24;
+  return (S[k] = ctxBake(-p, -p, 2 * p, 2 * p, () => achStickerDraw(d, t, mode, R)));
+}
+const achList = () => ACH_DEFS.filter(d => d.cat === ACHP.cat && d.tab === ACHP.tab);
+function achCell(i) { const G = ACH_PG; return { cx: G.x0 + (i % G.cols) * G.cw + G.cw / 2, cy: G.y0 + Math.floor(i / G.cols) * G.ch + 56 - ACHP.sc }; }
+function drawAch() {
+  if (!ACHP) achOpen();
+  paperBg();
+  const P = ACHP, A = achData(), G = ACH_PG, cats = achCats(), inCat = ACH_DEFS.filter(d => d.cat === P.cat);
+  ctx.fillStyle = RES.line; ctx.font = 'bold 38px monospace'; ctx.textAlign = 'left'; ctx.textBaseline = 'middle'; ctx.fillText('ACHIEVEMENTS', 60, 37, 400);
+  ctx.font = 'bold 22px monospace'; ctx.fillText(`${inCat.filter(d => A.got[d.id]).length} / ${inCat.length} STICKERS`, 60, 129, 180);
+  cats.forEach((c, i) => menuBtn(achCatBtn(i), ACH.cats[c] || c.toUpperCase(), P.cat === c ? SEL : RES.bright, 20));
+  ACH.tabs.forEach((t, i) => { const L = inCat.filter(d => d.tab === t); menuBtn(achTabBtn(i), `${t} ${L.filter(d => A.got[d.id]).length}/${L.length}`, P.tab === t ? SEL : RES.bright, 16); });
+  menuBtn(TOUR_Q_BTN, '?', RES.bright, 30);
+  menuBtn(BACK_BTN, '', RES.bright, 22, backArrow);
+  const L = achList(), now = uiNow(); let anim = false, hov = null;
+  P.max = Math.max(0, G.y0 + Math.ceil(L.length / G.cols) * G.ch - G.bot + 8); P.sc = Math.max(0, Math.min(P.max, P.sc));
+  ctx.save(); ctx.beginPath(); ctx.rect(0, G.top, W, G.bot - G.top); ctx.clip();
+  L.forEach((d, i) => {
+    const { cx, cy } = achCell(i); if (cy < G.top - 90 || cy > G.bot + 90) return;
+    const g = A.got[d.id], t = g ? g.t || 1 : 0, spr = achSprite(d, t, g ? 'on' : d.secret ? 'q' : 'off');
+    let sx = 1, sy = 1, dy = 0, al = 1, curl = 0, dust = -1;
+    if (g && !A.seen.includes(d.id)) {   // the peel-in: drops curled, lands, a thumb squashes it flat, the curl snaps last, paper dust
+      if (P.pt[d.id] == null) P.pt[d.id] = now + 250 + P.pq++ * G.stagger * 1000;
+      const u = (now - P.pt[d.id]) / 1000 / G.peelS; anim = true;
+      if (u < 0) al = 0;
+      else if (u < 0.55) { const e = 1 - Math.pow(1 - u / 0.55, 3); dy = -G.drop * (1 - e); al = Math.min(1, u / 0.18); curl = 1; }
+      else if (u < 0.8) { const k = (u - 0.55) / 0.25, q = Math.sin(Math.PI * k); sx = 1 + G.squash * q; sy = 1 - G.squash * q; curl = 1 - 0.4 * k; dust = k; }
+      else if (u < 1) { const k = (u - 0.8) / 0.2; curl = k < 0.5 ? 0.6 * (1 - k * 2) : 0; sy = 1 + 0.04 * Math.sin(Math.PI * k); dust = 1 + k; }
+      else { A.seen.push(d.id); achSave(); anim = false; }
+    }
+    const rot = g ? (achHash(d.id) - 0.5) * 2 * G.tilt : 0;
+    ctx.save(); ctx.translate(cx, cy + dy); ctx.rotate(rot); ctx.translate(0, G.r); ctx.scale(sx, sy); ctx.translate(0, -G.r); ctx.globalAlpha = al;
+    ctx.drawImage(spr, spr._x, spr._y, spr._w, spr._h);
+    if (curl > 0) { const c = 30 * curl, x = G.r * 0.72, y = G.r * 0.72; ctx.fillStyle = '#f1ede2'; ctx.strokeStyle = '#9a968c'; ctx.lineWidth = 1.5; ctx.beginPath(); ctx.moveTo(x - c, y + 6); ctx.lineTo(x + 6, y - c); ctx.lineTo(x - c * 0.75, y - c * 0.75); ctx.closePath(); ctx.fill(); ctx.stroke(); }
+    ctx.restore();
+    if (dust >= 0) { ctx.save(); ctx.fillStyle = '#b8b2a4'; for (let j = 0; j < G.dust; j++) { const a = Math.PI * (0.05 + 0.9 * achHash(d.id, j)), r = 20 + dust * 30; ctx.globalAlpha = Math.max(0, 0.6 * (1 - dust / 2)); ctx.beginPath(); ctx.arc(cx + Math.cos(a) * (G.r + r) * (j % 2 ? 1 : -1), cy + G.r - Math.sin(a) * r * 0.5, 2 + 2 * achHash(d.id, j + 9), 0, Math.PI * 2); ctx.fill(); } ctx.restore(); }
+    ctx.fillStyle = g ? RES.line : '#8a8f96'; ctx.font = 'bold 13px monospace'; ctx.textAlign = 'center'; ctx.textBaseline = 'middle';
+    ctx.fillText(g || !d.secret ? d.name : '? ? ?', cx, cy + G.r + 22, G.cw - 8);
+    const hp = hoverPt; if (hp && hp.y > G.top && hp.y < G.bot && Math.abs(hp.x - cx) < G.cw / 2 && Math.abs(hp.y - cy) < G.ch / 2) hov = { d, cx, cy };
+    else if (!hov && P.sel === d.id) hov = { d, cx, cy };
+  });
+  ctx.restore();
+  if (anim) menuMoving = true;
+  if (hov) achNote(hov.d, hov.cx, hov.cy);
+}
+function achWrap(s, w) { const out = []; let line = ''; for (const word of s.split(' ')) { const t = line ? line + ' ' + word : word; if (ctx.measureText(t).width > w && line) { out.push(line); line = word; } else line = t; } if (line) out.push(line); return out; }
+function achNote(d, cx, cy) {   // the sticky note: name, the line, when it was earned, progress, what it unlocks
+  const A = achData(), g = A.got[d.id], hide = d.secret && !g, N = ACH_PG.note, w = N.w;
+  ctx.save();
+  try {
+    ctx.font = 'bold 15px monospace'; const cap = achWrap(hide ? 'A secret sticker. Keep playing to find it.' : d.cap, w - 30);
+    const pr = !hide && d.prog ? d.prog() : null, un = !hide && d.unl ? d.unl : null, h = 58 + cap.length * 20 + (g ? 24 : 0) + (pr ? 30 : 0) + (un ? 54 : 0);
+    let x = cx + 70, y = cy - h / 2; if (x + w > W - 12) x = cx - 70 - w; y = Math.max(ACH_PG.top + 4, Math.min(H - h - 8, y));
+    ctx.translate(x + w / 2, y + h / 2); ctx.rotate(-0.015); ctx.translate(-w / 2, -h / 2);
+    ctx.fillStyle = 'rgba(0,0,0,0.2)'; ctx.fillRect(5, 6, w, h); ctx.fillStyle = '#fff176'; ctx.fillRect(0, 0, w, h);
+    ctx.fillStyle = 'rgba(255,255,255,0.35)'; ctx.fillRect(0, 0, w, 14);
+    ctx.fillStyle = '#2b2b2b'; ctx.textAlign = 'left'; ctx.textBaseline = 'middle';
+    ctx.font = 'bold 20px monospace'; ctx.fillText(hide ? '? ? ?' : d.name + (g && d.steps ? '  ' + ACH_TIER_NAME[g.t || 1] : ''), 15, 32, w - 30);
+    ctx.font = 'bold 15px monospace'; let yy = 58; for (const l of cap) { ctx.fillText(l, 15, yy); yy += 20; }
+    if (g) { ctx.fillStyle = '#5a4a00'; ctx.fillText(`Y${g.y} WK ${g.w}  ${g.tm || ''}`, 15, yy + 2); yy += 24; ctx.fillStyle = '#2b2b2b'; }
+    if (pr) {   // pencil progress bar
+      const bw = w - 110, k = Math.max(0, Math.min(1, pr[0] / pr[1]));
+      ctx.strokeStyle = '#3a3a3a'; ctx.lineWidth = 1.5; ctx.strokeRect(15, yy - 7, bw, 14); ctx.fillStyle = '#7d8a96'; ctx.fillRect(16, yy - 6, (bw - 2) * k, 12);
+      ctx.fillStyle = '#2b2b2b'; ctx.fillText(`${Math.min(pr[0], pr[1])} / ${pr[1]}`, 25 + bw, yy); yy += 30;
+    }
+    if (un) { ctx.font = 'bold 14px monospace'; ctx.fillText('UNLOCKS: ' + un.name, 15, yy + 4, w - 80); try { achUnlPic(un, w - 38, yy + 4, !!g && achTier(d.id) >= (d.steps ? d.steps.length : 1)); } catch (e) {} }
+  } finally { ctx.restore(); }
+}
+function achUnlPic(un, x, y, got) {   // a small picture of the unlock (phase 4 fills it)
+  ctx.save(); ctx.globalAlpha = got ? 1 : 0.45; ctx.strokeStyle = '#3a3a3a'; ctx.lineWidth = 2; ctx.beginPath(); ctx.arc(x, y, 20, 0, Math.PI * 2); ctx.stroke();
+  if (typeof un.pic === 'function') un.pic(x, y, 20); ctx.restore();
+}
+function achClick(p) {
+  const P = ACHP; if (!P) return;
+  if (inBtn(p, BACK_BTN)) { achClose(); return; }
+  if (inBtn(p, TOUR_Q_BTN)) { tourStart('ach', true); return; }
+  const cats = achCats(); for (let i = 0; i < cats.length; i++) if (inBtn(p, achCatBtn(i))) { P.cat = cats[i]; P.sc = 0; P.sel = null; return; }
+  for (let i = 0; i < ACH.tabs.length; i++) if (inBtn(p, achTabBtn(i))) { P.tab = ACH.tabs[i]; P.sc = 0; P.sel = null; return; }
+  if (p.y < ACH_PG.top || p.y > ACH_PG.bot) { P.sel = null; return; }
+  const L = achList(); P.sel = null;
+  for (let i = 0; i < L.length; i++) { const { cx, cy } = achCell(i); if (Math.abs(p.x - cx) < ACH_PG.cw / 2 && Math.abs(p.y - cy) < ACH_PG.ch / 2) { P.sel = L[i].id; return; } }
+}
+function achWheel(dy) { if (ACHP) ACHP.sc = Math.max(0, Math.min(ACHP.max, ACHP.sc + dy)); }
+function achDragEnd() { if (ACHP) ACHP.drag = null; }
+canvas.addEventListener('pointerdown', e => { if (results && results.screen === 'ach' && ACHP) { const p = pointerPos(e); if (p.y > ACH_PG.top && p.y < ACH_PG.bot) ACHP.drag = { y: p.y, sc: ACHP.sc }; } });
+canvas.addEventListener('pointermove', e => { const P = ACHP; if (P && P.drag && results.screen === 'ach') { const dy = pointerPos(e).y - P.drag.y; if (Math.abs(dy) > 8) { P.sel = null; P.sc = Math.max(0, Math.min(P.max, P.drag.sc - dy)); } } });
+for (const t of ['pointerup', 'pointercancel', 'lostpointercapture']) canvas.addEventListener(t, achDragEnd);
+window.addEventListener('touchend', achDragEnd); window.addEventListener('touchcancel', achDragEnd);
+function achBtnDraw() {   // start screen: the button, its peeled corner, the red tally of stickers not looked at yet
+  const b = ACH_BTN; menuBtn(b, 'ACHIEVEMENTS', '#fff4c9', 19);
+  ctx.save(); ctx.fillStyle = '#efe9da'; ctx.strokeStyle = '#8f897b'; ctx.lineWidth = 1.5; ctx.beginPath(); ctx.moveTo(b.x + b.w - 22, b.y + b.h); ctx.lineTo(b.x + b.w, b.y + b.h - 22); ctx.lineTo(b.x + b.w - 18, b.y + b.h - 18); ctx.closePath(); ctx.fill(); ctx.stroke();
+  const n = achUnseen();
+  if (n) { ctx.fillStyle = '#d93a3a'; ctx.beginPath(); ctx.arc(b.x + b.w - 6, b.y + 6, 15, 0, Math.PI * 2); ctx.fill(); ctx.fillStyle = '#fff'; ctx.font = 'bold 16px monospace'; ctx.textAlign = 'center'; ctx.textBaseline = 'middle'; ctx.fillText(n > 99 ? '99' : String(n), b.x + b.w - 6, b.y + 7); }
+  ctx.restore();
+}
+
+// --- achievement unlocks: coach creator gear (ACH_GEAR in 01) + the secret celebrations (CELEB_MOVES with `ach`, in 07)
+const achTop = id => { const d = ACH_BY[id]; return !!d && achTier(id) >= (d.steps ? d.steps.length : 1); };   // (a tiered sticker unlocks only at its top step)
+const ACH_GEAR_BY = Object.fromEntries(ACH_GEAR.map(([k, v, id]) => [k + ':' + v, id]));
+function achUnlocked(kind, key) {
+  if (kind === 'gear') { const id = ACH_GEAR_BY[key]; return !id || achTop(id); }
+  if (kind === 'celeb') { const m = CELEB_MOVES[key]; return !m || !m.ach || achHas(m.ach); }
+  return true;
+}
+function achGearLocked(k, v) {
+  if (k === 'xt') { for (const [kk, b] of ACH_GEAR) if (kk === 'xt' && (v & b) && !achUnlocked('gear', 'xt:' + b)) return true; return false; }
+  return ACH_GEAR_BY[k + ':' + v] ? !achUnlocked('gear', k + ':' + v) : false;
+}
+function achGearClamp(f) {   // coachClamp / RANDOM: an unearned item drops to the default
+  if (!f) return f;
+  for (const [k, v] of ACH_GEAR) { if (k === 'xt') { if ((f.xt & v) && !achUnlocked('gear', 'xt:' + v)) f.xt &= ~v; } else if (f[k] === v && !achUnlocked('gear', k + ':' + v)) f[k] = 0; }
+  return f;
+}
+const achGearName = (k, v) => k === 'xt' ? ACH_XT_NAMES[v] : FACE_NAMES[k][v];
+const achPadlock = (x, y, s, col) => { ctx.save(); ctx.strokeStyle = col; ctx.fillStyle = col; ctx.lineWidth = s * 0.18; ctx.beginPath(); ctx.arc(x, y - s * 0.35, s * 0.32, Math.PI, 0); ctx.stroke(); ctx.fillRect(x - s * 0.45, y - s * 0.35, s * 0.9, s * 0.75); ctx.restore(); };
+function achLockChip(x, y, w, h, bit) {   // the creator: a locked achievement chip = a pencil outline, a padlock, the sticker's name
+  ctx.save(); ctx.setLineDash([4, 3]); ctx.strokeStyle = RES.dim; ctx.lineWidth = 1.5; ctx.strokeRect(x, y, w, h); ctx.setLineDash([]);
+  achPadlock(x + w / 2, y + h * 0.4, 12, RES.dim);
+  const d = ACH_BY[ACH_GEAR_BY['xt:' + bit]]; ctx.fillStyle = RES.dim; ctx.font = 'bold 8px monospace'; ctx.textAlign = 'center'; ctx.textBaseline = 'middle'; ctx.fillText(d ? d.name : '', x + w / 2, y + h - 6, w - 2);
+  ctx.restore();
+}
+function achLockNote(o, x, y) {   // under a list row: the locked achievement options, padlock + the sticker that unlocks each
+  const L = ACH_GEAR.filter(([k, v]) => k === o.k && !achUnlocked('gear', k + ':' + v)); if (!L.length) return;
+  ctx.save(); ctx.fillStyle = RES.dim; ctx.font = 'bold 10px monospace'; ctx.textAlign = 'center'; ctx.textBaseline = 'middle';
+  const s = L.map(([k, v, id]) => `${achGearName(k, v)} (${ACH_BY[id].name})`).join('  '); ctx.fillText(s, x + 7, y, 300); achPadlock(x - Math.min(300, ctx.measureText(s).width) / 2 - 4, y + 2, 9, RES.dim);
+  ctx.restore();
+}
+let ACH_PIC_FACE = null;
+function achGearPic(k, v) { return (x, y, r) => {   // the sticky note: a small coach wearing it
+  if (!ACH_PIC_FACE) { let s = 7; ACH_PIC_FACE = makeFace(() => (s = (s * 9301 + 49297) % 233280) / 233280, true); }
+  const f = Object.assign({}, ACH_PIC_FACE, { hat: 0, hs: 0, xt: 0, fit: 0 }); if (k === 'xt') f.xt = v; else f[k] = v;
+  drawAvatar(f, x, y, r);
+}; }
+const ACH_CEL_PIC = {
+  dreamNap: (x, y, r) => { ctx.font = `bold ${r}px monospace`; ctx.fillStyle = '#3a3a3a'; ctx.textAlign = 'center'; ctx.textBaseline = 'middle'; ctx.fillText('Zz', x, y); },
+  reportCard: (x, y, r) => { ctx.font = `bold ${r}px monospace`; ctx.fillStyle = '#d93a3a'; ctx.textAlign = 'center'; ctx.textBaseline = 'middle'; ctx.fillText('A+', x, y); },
+  paperCrown: (x, y, r) => { ctx.beginPath(); ctx.moveTo(x - r * 0.6, y + r * 0.3); ctx.lineTo(x - r * 0.6, y - r * 0.3); ctx.lineTo(x - r * 0.3, y); ctx.lineTo(x, y - r * 0.5); ctx.lineTo(x + r * 0.3, y); ctx.lineTo(x + r * 0.6, y - r * 0.3); ctx.lineTo(x + r * 0.6, y + r * 0.3); ctx.closePath(); ctx.stroke(); },
+  ringCheck: (x, y, r) => achSpark(x, y, r * 0.7, 1),
+  rewriteIt: (x, y, r) => { ctx.font = `bold ${r}px monospace`; ctx.fillStyle = '#3a3a3a'; ctx.textAlign = 'center'; ctx.textBaseline = 'middle'; ctx.fillText('10', x, y); },
+  snowAngel: (x, y, r) => { ctx.beginPath(); ctx.ellipse(x, y + r * 0.1, r * 0.3, r * 0.5, 0, 0, Math.PI * 2); ctx.moveTo(x - r * 0.3, y - r * 0.1); ctx.lineTo(x - r * 0.7, y - r * 0.4); ctx.moveTo(x + r * 0.3, y - r * 0.1); ctx.lineTo(x + r * 0.7, y - r * 0.4); ctx.stroke(); },
+};
+const ACH_CEL_NAME = { dreamNap: 'DREAM NAP', reportCard: 'REPORT CARD', paperCrown: 'PAPER CROWN', ringCheck: 'RING CHECK', rewriteIt: 'REWRITE IT', snowAngel: 'SNOW ANGEL' };
+(() => {   // fill each sticker's `unl` (one picture: the first thing it unlocks)
+  for (const [k, v, id] of ACH_GEAR) { const d = ACH_BY[id]; if (!d) continue; const nm = achGearName(k, v); d.unl = d.unl ? Object.assign(d.unl, { name: d.unl.name + ' + ' + nm }) : { kind: 'gear', key: k + ':' + v, name: nm, pic: achGearPic(k, v) }; }
+  for (const id in CELEB_MOVES) { const m = CELEB_MOVES[id], d = m.ach && ACH_BY[m.ach]; if (d) d.unl = { kind: 'celeb', key: id, name: ACH_CEL_NAME[id] || id, pic: ACH_CEL_PIC[id] }; }
+})();
 
 // --- player upgrades ------------------------------------------------------------------------------
 // Every starter earns XP in each game you play (half from his stat line where the stat sheet has one, else a flat share). Enough XP =

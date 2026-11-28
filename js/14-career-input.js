@@ -2336,6 +2336,7 @@ canvas.addEventListener('pointerdown', e => {
     if (results.screen === 'book') { if (e.button === 0) bookClick(pointerPos(e)); return; }
     if (results.screen === 'jobs') { if (e.button === 0) jobsClick(pointerPos(e)); return; }
     if (results.screen === 'records') { if (e.button === 0) recClick(pointerPos(e)); return; }
+    if (results.screen === 'ach') { if (e.button === 0) achClick(pointerPos(e)); return; }
     if (results.screen === 'league') { if (e.button === 0) lgvClick(pointerPos(e)); return; }
     if (results.screen === 'chof') { if (e.button === 0) chofClick(pointerPos(e)); return; }
     if (results.screen === 'result' && results.pay && !results.injAlert) { if (e.button === 0) payClick(); return; }
@@ -2662,7 +2663,8 @@ canvas.addEventListener('wheel', e => {
   if (results && results.screen === 'roster' && fvWheel(e)) return;
   if (results && results.screen === 'tradeb' && !offPop && tbWheel(e)) return;   // (the offer builder's player cards page)   // (the roster's formation view zooms)
   if (results && results.screen === 'staff' && pdWheel(e.deltaY * (e.deltaMode === 1 ? 38 : 1))) return;   // (FRONT OFFICE > PLAYER DEALS: the list scrolls)
-  if (results && results.screen === 'records' && !teamPick) { recWheel(e.deltaY); return; }   // (the record book's list scrolls)
+  if (results && results.screen === 'records' && !teamPick) { recWheel(e.deltaY); return; }
+  if (results && results.screen === 'ach') { achWheel(e.deltaY * (e.deltaMode === 1 ? 38 : 1)); return; }   // (the sticker sheet scrolls)   // (the record book's list scrolls)
   if (results && results.screen === 'result' && !results.injAlert && SC_SCROLL.box && inBtn(pointerPos(e), SC_SCROLL.box)) { SC_SCROLL.off = Math.max(0, Math.min(SC_SCROLL.max, SC_SCROLL.off - e.deltaY * (e.deltaMode === 1 ? 38 : 1))); return; }   // (the scoring list: wheel down = later scores)
   if (results && results.screen === 'home') {   // over the schedule strip: scroll through the season
     const p = pointerPos(e), d = (Math.abs(e.deltaX) > Math.abs(e.deltaY) ? e.deltaX : e.deltaY) * (e.deltaMode === 1 ? 38 : 1);
@@ -3397,6 +3399,7 @@ function paintFrame(paintT0, pm, now) {
   } catch (e) { drawFail(e); while (ctxDepth > d0) ctx.restore(); }
   ctx.restore();
   if (pm) pt = perfMark('misc', pt);
+  if (ACH_T || ACH_TQ.length) achToastDraw();   // (an achievement strip over any screen)
   brightPass();
   if (pm) { pt = perfMark('bright', pt); perfS.pN++; perfS.btn = UI_BTNS.length; }
   ctx.save(); ctx.setTransform(RK, 0, 0, RK, PAD * RK, 0); perfDraw(PERF_NOW() - paintT0, now); drawPerfHud(); ctx.restore();   // (the readout times the brighten pass too)

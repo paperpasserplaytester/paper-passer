@@ -2810,11 +2810,11 @@ const FACE_NAMES = {
   nose: ['POINTED', 'BUTTON', 'BROAD', 'LONG', 'BRIDGE', 'NARROW', 'WIDE', 'CROOKED'], lip: ['THIN', 'MEDIUM', 'FULL'], expr: ['SMILE', 'NEUTRAL', 'GRIN', 'STERN'],
   mo: ['PLAIN', 'SMIRK', 'GAP-TOOTH', 'MOUTHGUARD'], bag: ['NONE', 'LIGHT', 'HEAVY'], ln: ['NONE', 'SOME', 'DEEP'],
   facial: ['CLEAN', 'STUBBLE', 'MUSTACHE', 'GOATEE', 'SHORT BEARD', 'FULL BEARD', 'LONG BEARD', 'CHIN STRAP', 'SOUL PATCH', 'HANDLEBAR', 'MUTTON CHOPS', 'CHIN GOATEE', 'PATCHY', 'BRAIDED BEARD'],
-  hat: ['NONE', 'SKULL CAP', 'BALL CAP', 'VISOR', 'BUCKET HAT', 'BEANIE', 'BANDANA'], gl: ['NONE', 'THIN', 'ROUND', 'AVIATOR', 'THICK', 'SUNGLASSES', 'READERS'],
-  hs: ['NONE', 'BOTH EARS', 'ONE EAR'], mth: ['NONE', 'TOOTHPICK', 'GUM', 'WHISTLE', 'PLAY SHEET'], fit: ['V-NECK', 'HOODIE', 'CUT-OFF', 'QUARTER-ZIP', 'POLO', 'SUIT', 'SWEATER VEST'],
+  hat: ['NONE', 'SKULL CAP', 'BALL CAP', 'VISOR', 'BUCKET HAT', 'BEANIE', 'BANDANA', 'CHAMP CAP', 'POM BEANIE', 'PLAY VISOR'], gl: ['NONE', 'THIN', 'ROUND', 'AVIATOR', 'THICK', 'SUNGLASSES', 'READERS'],
+  hs: ['NONE', 'BOTH EARS', 'ONE EAR', 'LEGEND SET'], mth: ['NONE', 'TOOTHPICK', 'GUM', 'WHISTLE', 'PLAY SHEET'], fit: ['V-NECK', 'HOODIE', 'CUT-OFF', 'QUARTER-ZIP', 'POLO', 'SUIT', 'SWEATER VEST', 'RAIN PONCHO'],
   er: ['OFF', 'HOOPS', 'STUDS', 'DIAMONDS', 'ONE HOOP', 'DANGLES'],
 };
-const FACE_N = { mo: 4, hx: 5, gr: 5, eb: 6, stud: 2, xt: 16, mk: 2, co: 2, bcs: 2, acc: 32 };
+const FACE_N = { mo: 4, hx: 5, gr: 5, eb: 6, stud: 2, xt: 1 << 10, mk: 2, co: 2, bcs: 2, acc: 32 };
 for (const k in FACE_NAMES) FACE_N[k] = FACE_NAMES[k].length;
 const FACE_EYES = ['#2b1a10', '#5a3a1c', '#8a6a2a', '#3a74c8', '#3a8a4a', '#6f7f6a', '#7d8a96', '#9a6a3a'];   // (5-7 appended: green-hazel, grey, light brown; 0-4 keep their meaning)
 const FACE_CAPS = ['#1c1c24', '#2a3c66', '#7a7a80', '#4a6a3a', '#7a5130', '#b83a3a', '#e8e8e8'];
@@ -3145,8 +3145,8 @@ function drawAvatar0(f, cx, cy, R, o = {}) {
   const brow = f.brow ?? dv(2, 4), eyeSh = f.eyeSh ?? (dv(5, 3) ? 0 : dv(7, 4)), nose = f.nose ?? dv(9, 5), mo = f.mo ?? 0, frk = f.frk ?? 0, hx = f.hx ?? 0;
   const jaw = f.jaw ?? 1, ln = f.ln ?? (f.hc === 6 ? 1 : 0), gr = f.gr ?? 0, eb = f.eb ?? 0, expr = o.expr ?? f.expr;
   const ys = f.hair, hv = hvOf(f), ear = f.ear ?? 1, chn = f.chin ?? 0, bag = f.bag ?? 0, tat = f.tat ?? 0, fh = f.facial;
-  const hat = hatOf(f), hatC = (f.cap ?? 0) >= FACE_CAPS.length ? (o.shirt || '#2a62b0') : FACE_CAPS[f.cap ?? 0] || FACE_CAPS[0];
-  const gl = f.gl ?? (f.acc & 4 ? 1 : 0), hs = f.hs ?? (f.acc & 8 ? 1 : 0), mth = f.mth ?? 0, xt = f.xt ?? 0, tipC = FACE_TIPS[f.tip ?? 0] || null;
+  const hat0 = hatOf(f), hat = ACH_HAT_BASE[hat0] ?? hat0, hatC = (f.cap ?? 0) >= FACE_CAPS.length ? (o.shirt || '#2a62b0') : FACE_CAPS[f.cap ?? 0] || FACE_CAPS[0];
+  const gl = f.gl ?? (f.acc & 4 ? 1 : 0), hs = ACH_HS_BASE[f.hs] ?? f.hs ?? (f.acc & 8 ? 1 : 0), mth = f.mth ?? 0, xt0 = f.xt ?? 0, xt = xt0 | (xt0 & 16 ? 2 : 0) | (xt0 & 32 ? 8 : 0) | (xt0 & 64 ? 4 : 0) | (xt0 & 256 ? 1 : 0), tipC = FACE_TIPS[f.tip ?? 0] || null;
   const capped = hat > 0 && hat !== 3;   // (a visor shows the hair on top)
   const rx = [20, 18, 21, 17][f.shape] + (jaw - 1) * 0.8, ry = [22, 25, 23, 27][f.shape], top = -4 - ry, chin = -4 + ry, my = chin - 9;   // head (units: the circle's radius is 50)
   ctx.save(); ctx.translate(cx, cy); ctx.scale(u, u);
@@ -3223,7 +3223,7 @@ function drawAvatar0(f, cx, cy, R, o = {}) {
   clipOuter(); ctx.fillStyle = o.bg || FACE_BG; ctx.fill();
   ctx.save(); clipOuter(); ctx.clip();
   // --- shoulders: the jersey (players: v-neck + number) or a coach's outfit (f.fit; missing = the old v-neck)
-  const shirt = o.shirt || '#2a62b0', nw = [7, 8, 10.5][jaw], fit = f.fit ?? 0;
+  const shirt = f.fit === 7 ? ACH_PONCHO : o.shirt || '#2a62b0', nw = [7, 8, 10.5][jaw], fit = ACH_FIT_BASE[f.fit] ?? f.fit ?? 0;   // (fit 7 = the rain poncho: a yellow hoodie)
   const shPath = () => { ctx.beginPath(); ctx.moveTo(-50, 52); ctx.quadraticCurveTo(-46, 26, -14, 22); ctx.lineTo(14, 22); ctx.quadraticCurveTo(46, 26, 50, 52); ctx.closePath(); };
   if (fit === 1 || fit === 2) ell(0, 12, rx + 7, 15, mixHex(shirt, 0.28));   // (the hood, behind the neck)
   shPath(); fin(fit === 5 ? '#2b2d37' : fit === 6 ? '#efece4' : shirt);
@@ -3646,6 +3646,21 @@ function drawAvatar0(f, cx, cy, R, o = {}) {
     ctx.fillStyle = '#f6e2c8'; ctx.fillRect(-2, -1.6, 4, 3.2);
     ctx.lineWidth = 0.5; ctx.beginPath(); ctx.moveTo(-1, -1.6); ctx.lineTo(-1, 1.6); ctx.moveTo(1, -1.6); ctx.lineTo(1, 1.6); ctx.moveTo(-2, 0); ctx.lineTo(2, 0); ctx.stroke();
     ctx.restore(); reset();
+  }
+  if (hat0 >= 7 || f.hs === 3 || f.fit === 7 || xt0 >= 16) {   // achievement gear (appended options drawn over their base look; achUnlocked gates them in the creator)
+    ctx.save(); ctx.strokeStyle = line; ctx.lineWidth = 0.9;
+    if (hat0 === 7) drawStar(0, top + 6, 3.6, '#ffd23f', '#8a5a00', 0.7);   // champ cap: a star on the front
+    if (hat0 === 8) { ell(0, top - 5.5, 4.6, 4.2, '#f4f1ea'); ctx.fillStyle = '#ffffff'; for (let x = -rx * 0.7; x <= rx * 0.71; x += rx * 0.2) ctx.fillRect(x, top + 13.6, 1.4, 1.1); }   // pom-pom beanie + frost on the brow
+    if (hat0 === 9) { ctx.save(); ctx.translate(rx * 0.5, top + 7); ctx.rotate(0.25); rr(-3.4, -8, 6.8, 9, 0.6, '#fffdf4'); ctx.beginPath(); for (let i = 0; i < 3; i++) { ctx.moveTo(-2.2, -6 + i * 2.2); ctx.lineTo(2.2, -6 + i * 2.2); } ctx.stroke(); ctx.restore(); }   // play visor: a play sheet in the band
+    if (f.hs === 3) { rr(-rx - 6.2, -9.5, 6.4, 12.5, 2.4, '#c8ccd4'); rr(rx - 0.2, -9.5, 6.4, 12.5, 2.4, '#c8ccd4'); ctx.fillStyle = '#f4f0dc'; ctx.fillRect(-rx - 6.6, -5, 7.2, 2.6); }   // legend headset: silver cups, a tape strip
+    if (f.fit === 7) { ctx.strokeStyle = 'rgba(80,120,170,0.7)'; ctx.beginPath(); for (const [x, y] of [[-30, 34], [-20, 44], [24, 36], [33, 46], [-36, 47]]) { ctx.moveTo(x, y); ctx.lineTo(x - 1.2, y + 3.4); } ctx.stroke(); ctx.strokeStyle = line; }   // poncho: rain streaks
+    if (xt0 & 16) { ctx.lineWidth = 1.1; rr(-2.6, 39.5, 7, 4.2, 1.6, '#f2c84b'); }   // gold whistle
+    if (xt0 & 32) { ctx.strokeStyle = '#e8bd3a'; ctx.lineWidth = 1.2; ctx.beginPath(); ctx.arc(0, 32, 2.4, 0, TAU); ctx.stroke(); ctx.strokeStyle = '#ffffff'; ctx.beginPath(); ctx.moveTo(3, 27); ctx.lineTo(3, 31); ctx.moveTo(1, 29); ctx.lineTo(5, 29); ctx.stroke(); ctx.strokeStyle = line; }   // champion's ring on the chain, a glint
+    if (xt0 & 64) { ctx.lineWidth = 0.9; rr(-46, 36, 14, 17, 1, '#b07a3c'); rr(-43.5, 37.5, 9, 14, 0.5, '#fffdf4'); rr(-41, 35, 4, 2.6, 0.6, '#c9ccd2'); }   // clipboard corner (with the towel)
+    if (xt0 & 128) { ell(-13, 32, 2.8, 2.8, '#e94f4f'); ell(-13.6, 31.4, 1.2, 1.2, '#3d8fd6', false); }   // suitcase-sticker lapel pin
+    if (xt0 & 256) { ctx.save(); ctx.translate(rx + 1.2, -10.5); ctx.rotate(-0.85); ctx.lineWidth = 0.7; rr(-8, -1.2, 13, 2.4, 0.4, '#d93a3a'); ctx.restore(); }   // the pencil behind the ear, in red
+    if (xt0 & 512) { ctx.save(); ctx.translate(rx + 3.5, 8); ctx.rotate(0.5); rr(-2.6, -7, 5.2, 13, 1.2, '#26262c'); ctx.restore(); }   // a phone pinned to the shoulder
+    ctx.restore();
   }
   ctx.restore();
   if (!o.sq) { ctx.beginPath(); ctx.arc(0, 0, 50, 0, TAU); ctx.lineWidth = 2.4; ctx.strokeStyle = line; pen(); }
@@ -4967,3 +4982,8 @@ const ACH = {
   cats: { fr: 'FRANCHISE' },   // (category -> binder tab: ONLINE / CAREER are later rows of ACH_DEFS with their own cat)
   tabs: ['GAME', 'SEASON', 'LEGACY', 'STARS', 'COACH', 'SECRET'],
 };
+// coach creator unlocks: [face field, value (an appended option; xt = its bit), achievement]: only the top step of a tiered sticker unlocks
+const ACH_GEAR = [['hat', 7, 'bowls'], ['hat', 8, 'blizWin'], ['hat', 9, 'offStars'], ['hs', 3, 'wins'], ['fit', 7, 'stormWin'],
+  ['xt', 16, 'hcStars'], ['xt', 32, 'bowls'], ['xt', 64, 'defStars'], ['xt', 128, 'teams3'], ['xt', 256, 'draft1'], ['xt', 512, 'trade1']];
+const ACH_XT_NAMES = { 16: 'GOLD WHISTLE', 32: 'CHAMPION RING', 64: 'TOWEL CLIPBOARD', 128: 'SUITCASE PIN', 256: 'RED PENCIL', 512: 'SHOULDER PHONE' };
+const ACH_HAT_BASE = { 7: 2, 8: 5, 9: 3 }, ACH_HS_BASE = { 3: 1 }, ACH_FIT_BASE = { 7: 1 }, ACH_PONCHO = '#f2d43a';   // (the look each new option is drawn over)

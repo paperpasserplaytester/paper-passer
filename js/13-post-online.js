@@ -1889,6 +1889,7 @@ function drawStartBtns() {
   else { menuBtn(START_BTNS.fr, 'FRANCHISE', RES.bright, 32); menuBtn(START_BTNS.car, 'CAREER', RES.bright, 32); menuBtn(START_BTNS.tut, 'TUTORIAL', IN_GAME_PAPER.green, 32); }   // (CAREER: not built yet)
   menuBtn(START_BTNS.diff, '', '#8b8e90', 24, gearIcon);
   if (!SETTINGS.hideTools) { menuBtn(TEST_BTN, 'TEST MODE', RES.bright, 24); menuBtn(ANIM_BTN, 'ANIMATION LIBRARY', RES.bright, 18); }   // (hidden by default: DEBUG > HIDE EXTRA TOOLS)
+  achBtnDraw();   // (ACHIEVEMENTS: the account's sticker sheet)
   menuBtn(ACCT_BTN, acct ? `ACCOUNT\n${acct.user.toUpperCase()}` : 'ACCOUNT', IN_GAME_PAPER.red, acct ? 20 : 24);   // (cloud sync popup: acctOpen)
   menuBtn(MENU_HL_BTN, savedHighlights.length ? `HIGHLIGHTS (${savedHighlights.length})` : 'IMPORT\nHIGHLIGHTS', IN_GAME_PAPER.yellow, 22);   // (none saved: the button imports a file)
   if (uiNow() - hlFlash < 4000 && performance.now() - hlFlash < 4000) {   // (nothing saved yet)   (v0.55: the page clock only while the note is up)
@@ -1910,7 +1911,8 @@ function startClick(p) {
   }
   else if (inBtn(p, START_BTNS.ex)) { quickMenu = true; return; }
   if (inBtn(p, VER_BTN)) { offPopShow(changelogPage(0)); return; }   // the version number: the changelog
-  if (inBtn(p, ACCT_BTN)) { acctOpen(); return; }   // cloud sync (// --- cloud sync)
+  if (inBtn(p, ACCT_BTN)) { acctOpen(); return; }
+  if (inBtn(p, ACH_BTN)) { achOpen(); return; }   // the sticker sheet (// --- achievements page)   // cloud sync (// --- cloud sync)
   if (inBtn(p, MENU_HL_BTN)) { if (savedHighlights.length) hlOpen(savedHighlights, 'saved'); else ioImport('highlights', hlImportData); return; }
   if (!SETTINGS.hideTools && inBtn(p, ANIM_BTN)) openAnimLib();
   else if (!SETTINGS.hideTools && inBtn(p, TEST_BTN)) startTestMode();

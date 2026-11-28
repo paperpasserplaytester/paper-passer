@@ -2844,6 +2844,7 @@ function pracBattleClose(bt, winner, P) {   // settle a watched / played battle 
   return rec;
 }
 function pracStartHim(rec) {   // START HIM?: the backup who won takes the loser's place on the depth chart
+  try { if (achLive()) achGive('battle'); } catch (e) {}
   const R = ROSTER[MATCH.you] || [], i = R.findIndex(s => s.name === rec.win), j = R.findIndex(s => s.name === rec.lose);
   if (i < 0 || j < 0 || j > i) return;
   const t = R[i]; R[i] = R[j]; R[j] = t;
@@ -3589,6 +3590,7 @@ function tourPractice(stage) {   // sets up the demo trade on the builder: 0 = e
 }
 const tourTabs = t => () => { TR.tab = [t, t]; TR.pg = [0, 0]; };
 const TOUR_STEPS = {
+  ach: [{ scr: 'ach', rect: () => [{ x: 130, y: 160, w: 1120, h: 400 }], text: 'Earn stickers in your franchise. They unlock gear.', more: 'Stickers are earned only in your franchise, and every save shares one sheet. Some count up from bronze to silver to gold. Secret ones stay hidden until you earn them. Earned stickers unlock coach gear and new celebrations.' }],   // (the start screen's ACHIEVEMENTS page)
   carDiff: [   // the new career screen's "How tough?" section (its ? button, CAR_TOUR; no season needed: TOUR_FREE)
     { scr: 'franchise', rect: () => (L => ({ x: Math.min(...L.map(r => r.x)), y: Math.min(...L.map(r => r.y)), w: Math.max(...L.map(r => r.x + r.w)) - Math.min(...L.map(r => r.x)), h: Math.max(...L.map(r => r.y + r.h)) - Math.min(...L.map(r => r.y)) }))(DIFFS.map((_, i) => CAR_DCARD(i))), text: 'Pick how tough. Only they change.',
       more: 'HOW TOUGH? Each card is a difficulty level. It only ever changes the other team: their tackling, coverage, picks and hits, never your players. Tap one to pick it. PRO is the default.' },
@@ -5666,6 +5668,9 @@ function syncMerge(L, C, base, lkt, ckt, ct, at) {
   const from = {};   // key -> 'l' | 'c' | 'x' (both: the choice)
   for (const k of keys) {
     if (k === SLOT_META) continue;
+    if (k === ACH_KEY && L[k] != null && C[k] != null && L[k] !== C[k]) {   // (achievements: never newest-wins, a sticker earned on either device is kept)
+      const v = achMerge(L[k], C[k]); M[k] = MC[k] = v; from[k] = 'x'; if (v !== L[k]) took = true; if (v !== C[k]) push = true; continue;
+    }
     const lh = syncH(L[k]), ch = syncH(C[k]), bh = base ? base[k] || '' : null;
     let w;
     if (lh === ch) w = 'l';
@@ -6408,12 +6413,13 @@ const COACH_OPTS = [   // tab = COACH_TABS index, k = the face field, sw = swatc
   { tab: 4, k: 'mth', label: 'MOUTH', names: FACE_NAMES.mth },
   { tab: 4, k: 'fit', label: 'OUTFIT', names: FACE_NAMES.fit, thumb: true },
   { tab: 4, k: 'xt', label: 'EXTRAS', bits: ['PENCIL', 'WHISTLE', 'TOWEL', 'CHAIN'] },
+  { tab: 4, k: 'xt', label: 'MORE EXTRAS', bits: ['GOLD', 'RING', 'BOARD', 'PIN', 'RED', 'PHONE'], b0: 4 },   // (achievement gear: xt bits 16-512, locked until earned)
   { tab: 4, k: 'er', label: 'EARRINGS', names: FACE_NAMES.er },
 ];
-const COACH_UI = { row0: 180, rh: 52, lx: 526, ax: 770, vx: 830, vw: 312, bx: 1152, aw: 48, ah: 42, tabY: 122, tabH: 44, thumbR: 21, thumbDx: 92 };   // label / left arrow / value area / right arrow columns; the tab strip above
+const COACH_UI = { row0: 180, rh: 48, lx: 526, ax: 770, vx: 830, vw: 312, bx: 1152, aw: 48, ah: 42, tabY: 122, tabH: 44, thumbR: 21, thumbDx: 92 };   // label / left arrow / value area / right arrow columns; the tab strip above
 const COACH_BTNS = { done: { x: 1000, y: 628, w: 240, h: 70 }, random: { x: 470, y: 628, w: 250, h: 70 }, tabRnd: { x: 735, y: 628, w: 250, h: 70 }, cancel: { x: 130, y: 625, w: 180, h: 80 } };   // (cancel = picture day only)
 const COACH_TAB_BTNS = COACH_TABS.map((_, i) => ({ x: 516 + i * 142, y: COACH_UI.tabY, w: 134, h: COACH_UI.tabH }));
-const COACH_ARR = [...Array(8)].map((_, i) => ({ l: { x: COACH_UI.ax, y: COACH_UI.row0 + i * COACH_UI.rh, w: COACH_UI.aw, h: COACH_UI.ah }, r: { x: COACH_UI.bx, y: COACH_UI.row0 + i * COACH_UI.rh, w: COACH_UI.aw, h: COACH_UI.ah } }));
+const COACH_ARR = [...Array(9)].map((_, i) => ({ l: { x: COACH_UI.ax, y: COACH_UI.row0 + i * COACH_UI.rh, w: COACH_UI.aw, h: COACH_UI.ah }, r: { x: COACH_UI.bx, y: COACH_UI.row0 + i * COACH_UI.rh, w: COACH_UI.aw, h: COACH_UI.ah } }));
 const COACH_FACE_BOX = { x: 110, y: 205, w: 240, h: 205 };   // the photo on the NEW CAREER press pass: click to edit
 let coachEd = { row: 0, tab: 0, back: 'start' };
 const coachClamp = f => {   // a saved / old face made safe: every feature in range, anything missing = a plain default
@@ -6426,13 +6432,14 @@ const coachClamp = f => {   // a saved / old face made safe: every feature in ra
   if (f.hv != null) { const v = n(f.hv, HAIR_VARS[hair].length - 1, -1); if (v >= 0) g.hv = v; }
   if (f.hv0 != null) { const v = n(f.hv0, HAIR_VARS[hair].length - 1, -1); if (v >= 0) g.hv0 = v; }   // (v0.66 aging memory: first hair variant + the marks the years set)
   if (f.ag && typeof f.ag === 'object') g.ag = { ...f.ag };
+  achGearClamp(g);   // (achievement gear the account hasn't earned drops to the default)
   return g;
 };
 const coachLoad = () => { try { return coachClamp(JSON.parse(localStorage.getItem(COACH_KEY))); } catch (e) { return null; } };
 const coachSave = () => { try { localStorage.setItem(COACH_KEY, JSON.stringify(career.face)); } catch (e) {} };
 const coachRows = () => COACH_OPTS.filter(o => o.tab === coachEd.tab);
 const coachNames = (o, f = career.face) => typeof o.names === 'function' ? o.names(f) : o.names;
-const coachCount = (o, f = career.face) => o.sw ? o.sw.length : o.bits ? 1 << o.bits.length : coachNames(o, f).length;
+const coachCount = (o, f = career.face) => o.sw ? o.sw.length : o.bits ? FACE_N[o.k] || 1 << o.bits.length : coachNames(o, f).length;
 const coachVal = (o, f = career.face) => { const k = o.k;   // (old faces: glasses / headset / skull cap / earrings live in the acc bits)
   return k === 'gl' ? (f.gl ?? (f.acc & 4 ? 1 : 0)) : k === 'hs' ? (f.hs ?? (f.acc & 8 ? 1 : 0)) : k === 'hat' ? hatOf(f) : k === 'hv' ? hvOf(f)
     : k === 'er' ? (f.acc & 16 ? (f.er || (f.stud ? 2 : 1)) : 0) : k === 'bc' ? (f.bc ?? f.hc) : k === 'ear' ? (f.ear ?? 1) : (f[k] ?? 0); };
@@ -6444,7 +6451,10 @@ const coachPut = (f, k, v) => {   // one field, the old acc bits kept in step (1
   else if (k === 'hair') { f.hair = v; f.hv = Math.min(f.hv | 0, HAIR_VARS[v].length - 1); }
   else { f[k] = v; if (k === 'hc' && !f.bcs) f.bc = v; if (k === 'bc') f.bcs = 1; }   // (the beard follows the hair colour until you pick one)
 };
-function coachSet(o, v) { const n = coachCount(o); coachPut(career.face, o.k, ((v % n) + n) % n); coachSave(); }
+function coachSet(o, v) { const n = coachCount(o), d = v < coachVal(o) ? -1 : 1; let w = ((v % n) + n) % n;
+  if (o.bits) { if (achGearLocked(o.k, w)) return; }   // (a locked achievement chip can't be switched on)
+  else for (let i = 0; i < n && achGearLocked(o.k, w); i++) w = (((w + d) % n) + n) % n;   // (the arrows step over locked achievement options)
+  coachPut(career.face, o.k, w); coachSave(); }
 const coachFill = f => {   // fields an old face only derived at draw time are written in, so the rows show what is drawn and stay put when acc changes
   const D = faceDer(f), dv = (k, n) => (D >>> k) % n;
   if (f.brow == null) f.brow = dv(2, 4); if (f.eyeSh == null) f.eyeSh = dv(5, 3) ? 0 : dv(7, 4); if (f.nose == null) f.nose = dv(9, 5);
@@ -6486,10 +6496,11 @@ function drawPicDay(pf) {   // the yearbook backdrop, the stool, the coach; afte
   if (k >= 1) conStamp(W / 2 + 70, by + 250, 'SAVED', FOLDER.stamp, -0.12, 18);
   if (a > P.flashMs + P.dropMs + P.holdMs) { coachEd.pic = null; results.screen = coachEd.back; }
 }
-function coachRandom() { const f = makeFace(Math.random, true); if (!f.hs) { f.hs = 1; f.acc |= 8; } career.face = coachFill(f); coachSave(); }   // (random look, headset on like the coordinators)
+function coachRandom() { const f = makeFace(Math.random, true); if (!f.hs) { f.hs = 1; f.acc |= 8; } career.face = achGearClamp(coachFill(f)); coachSave(); }   // (random look, headset on like the coordinators)
 function coachRandomTab() {   // re-roll only what the open tab shows
   const r = makeFace(Math.random, true), f = career.face;
   for (const o of coachRows()) coachPut(f, o.k, Math.min(coachVal(o, r), coachCount(o, f) - 1));
+  achGearClamp(f);   // (RANDOM never lands on locked achievement gear)
   if (coachEd.tab === 3) { f.bc = r.bc ?? r.hc; f.bcs = f.bc !== f.hc ? 1 : 0; }
   coachSave();
 }
@@ -6531,10 +6542,11 @@ function drawCoachEd() {
       });
     } else if (o.bits) {
       const cw = U.vw / o.bits.length;
-      o.bits.forEach((b, j) => { const on = v & (1 << j), x = U.vx + j * cw + 3;
+      o.bits.forEach((b, j) => { const bit = 1 << (j + (o.b0 || 0)), on = v & bit, x = U.vx + j * cw + 3;
+        if (achGearLocked(o.k, bit)) { achLockChip(x, y + 4, cw - 6, U.ah - 8, bit); return; }
         ctx.fillStyle = on ? RES.strip : RES.bright; ctx.fillRect(x, y + 4, cw - 6, U.ah - 8); ctx.strokeStyle = RES.line; ctx.lineWidth = on ? 3 : 1.5; ctx.strokeRect(x, y + 4, cw - 6, U.ah - 8);
         ctx.fillStyle = on ? RES.line : RES.dim; ctx.font = 'bold 14px monospace'; ctx.fillText(b, x + (cw - 6) / 2, cy + 1); });
-    } else { ctx.fillStyle = RES.line; ctx.font = 'bold 24px monospace'; ctx.fillText(coachNames(o)[v] || '', U.vx + U.vw / 2, cy + 1); }
+    } else { ctx.fillStyle = RES.line; ctx.font = 'bold 24px monospace'; ctx.fillText(coachNames(o)[v] || '', U.vx + U.vw / 2, cy + 1); achLockNote(o, U.vx + U.vw / 2, y + U.ah + 3); }
   });
   menuBtn(BACK_BTN, '', RES.bright, 22, back => {
     ctx.fillStyle = RES.line; ctx.beginPath();
@@ -6566,7 +6578,7 @@ function coachClick(p) {
     else if (inBtn(p, COACH_ARR[i].r)) coachSet(o, coachVal(o) + 1);
     else if (p.x >= U.vx && p.x <= U.vx + U.vw) {
       if (o.sw) { const pitch = Math.min(40, U.vw / o.sw.length), j = Math.floor((p.x - (U.vx + (U.vw - pitch * o.sw.length) / 2)) / pitch); if (j >= 0 && j < o.sw.length) coachSet(o, j); }
-      else if (o.bits) { const j = Math.floor((p.x - U.vx) / (U.vw / o.bits.length)); if (j >= 0 && j < o.bits.length) coachSet(o, coachVal(o) ^ (1 << j)); }
+      else if (o.bits) { const j = Math.floor((p.x - U.vx) / (U.vw / o.bits.length)); if (j >= 0 && j < o.bits.length) coachSet(o, coachVal(o) ^ (1 << (j + (o.b0 || 0)))); }
       else if (o.thumb) { const t = coachThumbs(o, i).find(t => Math.hypot(p.x - t.x, p.y - t.y) <= U.thumbR + 6); if (t && t.d) coachSet(o, t.v); }
       else coachSet(o, coachVal(o) + 1);
     }

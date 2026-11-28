@@ -7906,6 +7906,7 @@ function celebMates(h, range, ok) {
 const celebTeamKey = p => { const T = TEAMS[p.team] || {}; return 'team:' + T.jersey + T.shell; };   // (by kit: 'off' / 'def' change hands with the ball)
 function celebCan(m, q, arch, E) {
   if (!m || !(m.keys || m.roles || m.gen)) return false;
+  if (m.ach && (!achHas(m.ach) || !celebMine(q.hero))) return false;   // (a secret achievement's move: earned on this account, and only your own players)
   const tags = [].concat(m.tag), cn = celebCastN(m), most = cn[cn.length - 1];
   if (arch === 'S' && !tags.includes('S') && !tags.includes('N')) return false;   // (a strength player never gets an agile move)
   if (most > 2 && liteLevel() >= 2) return false;                                 // (performance mode's lower level: no team celebrations)
@@ -7924,7 +7925,7 @@ const celebHolds = h => !!(h && (h.hasBall || (h === qb && runner === qb && !bal
 function celebPick(q) {
   const E = CELEB_EVENTS[q.ev], h = q.hero, arch = celebArch(h), last = CELEB_LAST[celebKey(h)], tlast = CELEB_LAST[celebTeamKey(h)];
   const forced = q.forceId || (!q.chained && CELEB.force);   // (test mode: this move, whoever he is; its partners / target are still looked up)
-  if (forced && CELEB_MOVES[forced]) { celebCan(CELEB_MOVES[forced], q, null, E); return forced; }
+  if (forced && CELEB_MOVES[forced] && !(CELEB_MOVES[forced].ach && !achHas(CELEB_MOVES[forced].ach))) { celebCan(CELEB_MOVES[forced], q, null, E); return forced; }
   if (q.pre && CELEB_MOVES[q.pre] && !(celebUsesBall(CELEB_MOVES[q.pre]) && !celebHolds(h)) && celebCan(CELEB_MOVES[q.pre], q, arch, E)) return q.pre;   // (a ball move picked before the hop: not if he has lost the ball since)   // (picked before the open-space hop: celebTry)
   const tagK = id => { const tg = [].concat(CELEB_MOVES[id].tag); return (tg.includes(arch) ? CELEB.matchW : 1) * (tg.includes('taunt') ? CELEB.tauntK * (CELEB.tauntSet[SETTINGS.taunts] ?? 1) : 1); };
   const noBall = !celebHolds(h);   // (fixes job: he dropped it after the score: never a move that scripts a ball in his hand, the dunks and the other post / spike moves, or he mimes it empty-handed while the ball lies where he dropped it)
@@ -7985,6 +7986,7 @@ function celebPlayEnd(o) {
   const D = tk || [...dl, ...back7].sort((a, b) => dist(a, ball) - dist(b, ball))[0];
   if (F.xf) celebAsk('xf', F.xf.p);   // (a Star Factor that came on this play)
   if (D && (o.downs || (!o.first && gain <= 0 && down >= 3 && los >= FIELD - CELEB.goalLineYd * YL))) celebAsk('stop', D);   // (a fourth-down stop / a goal-line stand)
+  if (D && o.downs && season && MATCH.opp === season.team && los >= FIELD - CELEB.goalLineYd * YL) achEvent('dgls');   // (achievements: your goal-line stand on their drive)
   const h = !o.inc && !o.downs && (allPlayers().find(q => q.hasBall && q.team === 'off') || (runner && runner.team === 'off' ? runner : null));
   if (h) {
     if (gain >= CELEB.longYd) celebAsk('long', h);
@@ -8190,6 +8192,77 @@ for (const id in CELEB_SIDE_B) { const m = CELEB_MOVES[id]; if (m && m.keys) m.s
 // --- v0.59 props (looks only): one small pencil prop per move that can use one. Sprite-space ones (props) ride the arms (drawn with them, before the head:
 // never on the helmet); helmet / world ones are `after`. A far-hand prop draws only while that hand is in front of the side torso (cpFarOK). cpAttach chains
 // onto a move's own props / after (a role has one of each).
+// --- secret achievement celebrations (v0.81): one solo move per SECRET sticker (`ach` = its id). celebCan lets one in only once the account
+// has that sticker and only for your own players (celebMine); CPU teams never use them. Looks only: pencil doodles in world space (dfW / dfInk).
+const celebMine = h => !!h && (h.team === 'off') === !aiOff();   // (the side the human plays this down; online the host picks, the guest draws the synced cel)
+const achZ = (p, q, x, y, s, a) => { const bk = dfInk(p, a); const [wx, wy] = dfW(p, q, x, y), d = s * bk; ctx.beginPath(); ctx.moveTo(wx - d, wy - d); ctx.lineTo(wx + d, wy - d); ctx.lineTo(wx - d, wy + d); ctx.lineTo(wx + d, wy + d); ctx.stroke(); };
+const achSpark = (wx, wy, s, a) => { ctx.save(); ctx.globalAlpha = a; ctx.fillStyle = '#fff6b0'; ctx.strokeStyle = '#b08a10'; ctx.lineWidth = s * 0.12; ctx.beginPath(); for (let i = 0; i < 8; i++) { const an = i / 8 * Math.PI * 2, r = i % 2 ? s * 0.22 : s; ctx.lineTo(wx + Math.cos(an) * r, wy + Math.sin(an) * r); } ctx.closePath(); ctx.fill(); ctx.stroke(); ctx.restore(); };
+const achInkText = (p, q, x, y, txt, size, a, col) => { const bk = S * figK(p), [wx, wy] = dfW(p, q, x, y); ctx.save(); ctx.globalAlpha = a; ctx.fillStyle = col || `rgb(${CELEB_DF.ink.join(',')})`; ctx.font = `bold ${Math.max(6, size * bk)}px monospace`; ctx.textAlign = 'center'; ctx.textBaseline = 'middle'; ctx.fillText(txt, wx, wy); ctx.restore(); return [wx, wy, bk]; };
+const achHand = (q, k, d) => (q && q[k]) || d;
+Object.assign(CELEB_MOVES, {
+  dreamNap: { tag: 'N', secs: 3.4, cast: 1, needs: null, pk: 2.6, ach: 'dream', keys: [   // sets the ball down, naps on it, Z's, a jolt, looks round, springs up arms wide
+    [0.30, 'io',  { k: 0.82, sink: 3, ...CLG.crouch, nh: [8, 9], fh: [6, 8], R: 0.2 }],
+    [0.80, 'io',  { rot: -1.45, sink: 11, k: 1, fh: [-6, -20], nh: [2, -3], l0: [-3, 0.05, 0.05], l1: [3, -1, 1.7], hd: 0.3 }],
+    [2.30, 'lin', {}],
+    [2.42, 'out', { rot: -1.2, lift: 2.5 }, 'snap'],
+    [2.68, 'out', { rot: 0, lift: 0, sink: 2.4, k: 0.86, ...CLG.kneel, hd: 0, nh: [4, -2], fh: [2, -2] }],
+    [2.84, 'io',  { yaw: -0.8 }], [3.00, 'io', { yaw: 0.8 }],
+    [3.28, 'out', { k: 1.1, sink: 0, lift: 1.5, nh: [12, -22], fh: [-10, -22], ...CLG.wide, yaw: 0 }, 'clap'],
+    [3.40, 'lin', {}],
+  ], after: (p, q) => { const t = q.t; for (let i = 0; i < 3; i++) { const t0 = 1.0 + i * 0.4, u = (t - t0) / 1.2; if (u > 0 && u < 1 && t < 2.42) achZ(p, q, -12 + u * 4, -26 - i * 3 - u * 16, 2.4 + i * 0.9, Math.sin(Math.PI * u)); } } },
+  reportCard: { tag: 'N', secs: 3.0, cast: 1, needs: null, pk: 2.3, ach: 'perfect', keys: [   // licks a finger, pulls out a sheet, scribbles, shows an A+ circled twice, taps it
+    [0.25, 'io',  { nh: [5, -17], hd: 0.1 }],
+    [0.50, 'io',  { nh: [4, 4], R: 0.05 }],
+    [0.80, 'out', { nh: [9, -8], fh: [10, -12] }, 'whoosh'],
+    [1.00, 'io',  { nh: [8, -11], R: 0.12, hd: 0.22 }, 'pencil'], [1.15, 'io', { nh: [11, -10] }], [1.30, 'io', { nh: [8, -12] }], [1.45, 'io', { nh: [11, -11] }], [1.60, 'io', { nh: [8, -10] }], [1.80, 'io', { nh: [11, -12] }],
+    [2.10, 'out', { fh: [14, -22], nh: [4, -8], R: -0.05, hd: -0.1 }, 'whoosh'],
+    [2.30, 'io',  { nh: [12, -21] }, 'click'], [2.45, 'io', { nh: [10, -18] }], [2.60, 'io', { nh: [12, -21] }, 'click'],
+    [3.00, 'lin', {}],
+  ], after: (p, q) => { const t = q.t; if (t < 0.8) return; const f = achHand(q, 'fh', [10, -12]), [wx, wy] = dfW(p, q, f[0], f[1] - 5), bk = S * figK(p), w = 9 * bk, h = 12 * bk;
+    ctx.save(); ctx.fillStyle = '#fffdf4'; ctx.strokeStyle = 'rgba(60,60,60,0.8)'; ctx.lineWidth = 0.6 * bk; ctx.fillRect(wx - w / 2, wy - h / 2, w, h); ctx.strokeRect(wx - w / 2, wy - h / 2, w, h);
+    if (t < 2.0) { ctx.beginPath(); for (let i = 0; i < Math.min(4, Math.floor((t - 0.9) * 4)); i++) { ctx.moveTo(wx - w * 0.35, wy - h * 0.3 + i * h * 0.17); ctx.lineTo(wx + w * 0.3, wy - h * 0.3 + i * h * 0.17); } ctx.stroke(); }
+    else { const pop = Math.min(1, (t - 2.0) / 0.15); ctx.fillStyle = '#d93a3a'; ctx.font = `bold ${6 * bk * (0.6 + 0.4 * pop)}px monospace`; ctx.textAlign = 'center'; ctx.textBaseline = 'middle'; ctx.fillText('A+', wx, wy); ctx.strokeStyle = '#d93a3a'; ctx.lineWidth = 0.7 * bk; for (let i = 0; i < 2; i++) { ctx.beginPath(); ctx.ellipse(wx, wy, w * (0.42 + i * 0.06), h * (0.32 + i * 0.04), 0.2 * i, 0, Math.PI * 2 * Math.min(1, (t - 2.0 - i * 0.12) / 0.15)); ctx.stroke(); } }
+    ctx.restore(); } },
+  paperCrown: { tag: 'N', secs: 3.4, cast: 1, needs: null, pk: 2.4, ach: 'unbeaten', keys: [   // a knee, head bowed; a pencil crown sketches itself, drops on, he rises and waves
+    [0.35, 'io',  { k: 0.82, sink: 4, ...CLG.kneel, hd: 0.45, nh: [4, 0], fh: [2, 0] }],
+    [2.10, 'lin', {}],
+    [2.40, 'out', { k: 0.84, hd: 0.3 }, 'clap'],
+    [2.90, 'io',  { k: 1.06, sink: 0, ...CLG.stand, hd: -0.25, fh: [2, -30], nh: [10, -14] }],
+    [3.05, 'io',  { nh: [12, -16] }], [3.20, 'io', { nh: [9, -13] }], [3.40, 'lin', {}],
+  ], after: (p, q) => { const t = q.t; if (t < 0.5) return; const bk = dfInk(p, 1), drawn = Math.min(1, (t - 0.5) / 1.1);
+    let [hx, hy] = dfW(p, q, 0, -27); const fall = t < 2.2 ? 1 : t < 2.4 ? 1 - (t - 2.2) / 0.2 : Math.max(0, Math.sin((t - 2.4) * 12) * 0.12 * Math.max(0, 1 - (t - 2.4) * 3)); hy -= fall * 22 * bk;
+    const w = 8 * bk, h = 5 * bk, pts = [[-w, 0], [-w, -h], [-w / 2, -h * 0.4], [0, -h * 1.3], [w / 2, -h * 0.4], [w, -h], [w, 0]], n = Math.max(2, Math.ceil(drawn * pts.length));
+    ctx.beginPath(); ctx.moveTo(hx + pts[0][0], hy + pts[0][1]); for (let i = 1; i < n; i++) ctx.lineTo(hx + pts[i][0] + dfBoil(i) * bk, hy + pts[i][1]); if (drawn >= 1) ctx.closePath(); ctx.stroke(); } },
+  ringCheck: { tag: 'N', secs: 2.6, cast: 1, needs: null, pk: 1.9, ach: 'champion', keys: [   // hand out flat, slides a ring on slowly, snaps it up by the helmet, wiggles, two glints
+    [0.30, 'io',  { nh: [12, -6], fh: [9, -6] }],
+    [1.10, 'lin', { fh: [13, -6] }],
+    [1.60, 'out', { nh: [6, -24], fh: [3, 0], hd: -0.1 }, 'whoosh'],
+    [1.75, 'io',  { nh: [7, -25] }], [1.90, 'io', { nh: [5, -24] }, 'bell'], [2.05, 'io', { nh: [7, -25] }], [2.60, 'lin', {}],
+  ], after: (p, q) => { const t = q.t; for (const t0 of [1.75, 2.1]) { const u = (t - t0) / 0.22; if (u > 0 && u < 1) { const h = achHand(q, 'nh', [6, -24]), [wx, wy] = dfW(p, q, h[0] + 1.5, h[1] - 2.5); achSpark(wx, wy, 3.2 * S * figK(p) * Math.sin(Math.PI * u), 1); } } } },
+  rewriteIt: { tag: 'N', secs: 3.6, cast: 1, needs: null, pk: 2.9, ach: 'history', keys: [   // writes a number in the air, studies it, erases it, writes a bigger one, underlines twice
+    [0.20, 'io',  { nh: [12, -24] }, 'pencil'], [0.40, 'io', { nh: [16, -24] }], [0.60, 'io', { nh: [13, -17] }], [0.80, 'io', { nh: [17, -17] }],
+    [1.20, 'io',  { R: -0.12, nh: [4, -6], fh: [3, -6] }],
+    [1.40, 'io',  { hd: 0.1, yaw: -0.4 }], [1.55, 'io', { yaw: 0.4 }], [1.70, 'io', { yaw: 0 }],
+    [1.90, 'io',  { nh: [17, -24], R: 0.05 }, 'whoosh'], [2.10, 'io', { nh: [11, -16] }], [2.30, 'io', { nh: [17, -24] }, 'whoosh'], [2.45, 'io', { nh: [11, -16] }],
+    [2.70, 'io',  { nh: [10, -30] }, 'pencil'], [2.85, 'io', { nh: [19, -28] }], [3.00, 'io', { nh: [11, -14] }], [3.10, 'io', { nh: [19, -14] }],
+    [3.25, 'io',  { nh: [10, -10] }, 'click'], [3.35, 'io', { nh: [20, -10] }, 'click'], [3.60, 'lin', {}],
+  ], after: (p, q) => { const t = q.t, ink = `rgb(${CELEB_DF.ink.join(',')})`;
+    if (t > 0.15 && t < 2.45) { const a = t < 1.9 ? Math.min(1, (t - 0.15) / 0.7) : 1 - (t - 1.9) / 0.55; achInkText(p, q, 15, -21, '9', 9, Math.max(0, a), ink);
+      if (t > 1.9) { const bk = S * figK(p), [wx, wy] = dfW(p, q, 15, -14); ctx.save(); ctx.fillStyle = '#e9a6b0'; for (let i = 0; i < 5; i++) { const u = ((t - 1.9) * 2 + i * 0.21) % 1; ctx.fillRect(wx + (achHash('er', i) - 0.5) * 8 * bk, wy + u * 14 * bk, 0.9 * bk, 0.9 * bk); } ctx.restore(); } }
+    if (t > 2.6) { const [wx, wy, bk] = achInkText(p, q, 15, -21, '10', 14, Math.min(1, (t - 2.6) / 0.5), ink); dfInk(p, 1); for (let i = 0; i < 2; i++) { const u = Math.min(1, Math.max(0, (t - 3.2 - i * 0.12) / 0.12)); if (u > 0) { ctx.beginPath(); ctx.moveTo(wx - 8 * bk, wy + (7 + i * 2) * bk); ctx.lineTo(wx - 8 * bk + 16 * bk * u, wy + (7 + i * 2) * bk); ctx.stroke(); } } } } },
+  snowAngel: { tag: 'N', secs: 3.8, cast: 1, needs: null, pk: 1.0, ach: 'blizzard21', keys: [   // falls flat back, three sweeps leave an angel on the turf, hops up, hands on hips, nods
+    [0.40, 'in',  { rot: -1.5, sink: 11, k: 1, nh: [0, -26], fh: [0, -26], l0: [-2, 0, 0.05], l1: [2, 0, 0.05], hd: 0 }],
+    [0.50, 'out', { lift: 1.5 }], [0.60, 'in', { lift: 0 }, 'smash'],
+    [0.85, 'io',  { nh: [10, -18], fh: [-10, -18], l0: [-5, 0.4, 0.05], l1: [5, -0.4, 0.05] }], [1.10, 'io', { nh: [0, -26], fh: [0, -26], l0: [-2, 0, 0.05], l1: [2, 0, 0.05] }],
+    [1.35, 'io',  { nh: [10, -18], fh: [-10, -18], l0: [-5, 0.4, 0.05], l1: [5, -0.4, 0.05] }], [1.60, 'io', { nh: [0, -26], fh: [0, -26], l0: [-2, 0, 0.05], l1: [2, 0, 0.05] }],
+    [1.85, 'io',  { nh: [10, -18], fh: [-10, -18], l0: [-5, 0.4, 0.05], l1: [5, -0.4, 0.05] }], [2.10, 'io', { nh: [0, -26], fh: [0, -26], l0: [-2, 0, 0.05], l1: [2, 0, 0.05] }],
+    [2.60, 'out', { rot: 0, sink: 0, k: 1, ...CLG.stand, nh: [3, 2], fh: [0, 0.5] }, 'whoosh'],
+    [2.85, 'io',  { nh: [6, 4], fh: [-4, 4], hd: 0.35, R: 0.05 }],
+    [3.05, 'io',  { hd: 0.55 }], [3.25, 'io', { hd: 0.3 }], [3.45, 'io', { hd: 0.55 }], [3.80, 'lin', {}],
+  ], after: (p, q) => { const t = q.t; if (t < 0.85) return; const bk = dfInk(p, Math.min(1, (t - 0.85) / 1.2), CELEB_DF.w * 0.8), cx = p.x - p.face * 15 * bk, cy = p.y;
+    ctx.beginPath(); ctx.ellipse(cx - p.face * 6 * bk, cy, 9 * bk, 15 * bk, 0, 0, Math.PI * 2); ctx.moveTo(cx + p.face * 8 * bk, cy - 4 * bk); ctx.lineTo(cx + p.face * 17 * bk, cy - 8 * bk); ctx.moveTo(cx + p.face * 8 * bk, cy + 4 * bk); ctx.lineTo(cx + p.face * 17 * bk, cy + 8 * bk); ctx.stroke(); } },
+});
+Object.assign(CELEB_EVENTS.td.moves, { dreamNap: 0.15, reportCard: 0.15, paperCrown: 0.15, ringCheck: 0.15, rewriteIt: 0.15, snowAngel: 0.15 });   // (low weight: a treat, not a habit)
 function cpAttach(id, k, f) { const m = CELEB_MOVES[id]; if (!m) return; const o = m[k]; m[k] = o ? (k === 'props' ? (q, t, T) => { o(q, t, T); f(q, t, T); } : (p, q) => { o(p, q); f(p, q); }) : f; }
 const cpFarOK = q => !q.cel || !q.cel.sv || q.fh[0] > FIGURE.side.torso;
 function cpArmDir(q, s) { const sh = celebSh(q, s), h = q[s], dx = h[0] - sh[0], dy = h[1] - sh[1], L = Math.hypot(dx, dy) || 1; return [dx / L, dy / L]; }

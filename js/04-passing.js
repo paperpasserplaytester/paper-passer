@@ -345,7 +345,9 @@ function endPlay(text, next, kind) {
       const pick = !ball.scoopReturn && /INTERCEPT|PICK SIX/i.test(text), fum = !pick && (ball.scoopReturn || /FUMBLE/i.test(text));
       goalEvent('dto'); if (pick) goalEvent('dint'); if (fum) goalEvent('dfum');
       if (/PICK SIX|SCOOP AND SCORE/.test(text)) goalEvent('dtd');
+      if (/PICK SIX/.test(text)) achEvent('pick6');
     }
+    achPlayEnd();   // (achievements: biggest deficit / the half's deficit)
   }
   const kickPlay = wasKickoff || patMode === 'kick' || kind === 'fg' || kind === 'fgmiss' || kind === 'punt';   // (special teams: their own big-play rule, stBigPlay)
   if (rec && kickPlay && stBigPlay(text, next, kind, clutch, wasKickoff)) rec.big = true;
@@ -423,7 +425,7 @@ function endPlay(text, next, kind) {
   next = refBadSpot(next, kind, pen);   // (v0.68 booth: the officials' spot; the true one is kept on game.truth, the stats above already used it)
   if (pen) { nextLos = pen.spot; nextDown = pen.first ? 1 : down; nextLtg = pen.first ? Math.min(FIELD, pen.spot + 10 * YL) : lineToGain; }
   else if (kind) newDrive();
-  else if (next <= 0) { note = `SAFETY  -  2 points for ${teamName('RED')}, you kick off to them`; game.red += 2; newDrive(); showBanner('SAFETY!'); celebAsk('safety', celebFlags.tk ? celebFlags.tk.p : [...dl, ...back7].sort((a, b) => dist(a, ball) - dist(b, ball))[0]); }
+  else if (next <= 0) { note = `SAFETY  -  2 points for ${teamName('RED')}, you kick off to them`; game.red += 2; if (season && MATCH.opp === season.team) achEvent('dsafe'); newDrive(); showBanner('SAFETY!'); celebAsk('safety', celebFlags.tk ? celebFlags.tk.p : [...dl, ...back7].sort((a, b) => dist(a, ball) - dist(b, ball))[0]); }
   else if ((next + BALL_TIP >= lineToGain || (ballFar + BALL_TIP >= lineToGain && ballFar > los && next > los)) && next > los) {   // (any part of the ball past the marker, even if it was spotted short of it)
     note = 'FIRST DOWN';
     firstDownCall = true;
