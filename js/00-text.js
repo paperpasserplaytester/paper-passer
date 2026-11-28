@@ -966,7 +966,92 @@ const DRAFT_SCHOOLS = ['BAYOU STATE', 'GREAT LAKES TECH', 'NORTH PRAIRIE', 'COAS
   'CEDAR FALLS STATE', 'GULF SHORE', 'HIGH PLAINS', 'MILL CREEK', 'CANYON STATE', 'LAKESHORE', 'EAST TIMBER', 'COPPER MOUNTAIN', 'RIVERBEND', 'STONE HARBOR', 'BLUE MESA', 'WEST DELTA', 'GRANITE STATE TECH',
   'MAGNOLIA', 'SILVER LAKE', 'FORT ASH', 'PALMETTO BAY', 'BIG SKY NORTH', 'CAPITAL CITY', 'THREE RIVERS', 'SAGEBRUSH', 'MAPLE GROVE', 'SOUTH RIDGE', 'TIDEWATER', 'ELK RAPIDS', 'SUNCOAST', 'BLACK HILLS TECH', 'WINDWARD'];
 const CHANGELOG = [
+  { v: "v0.80", secs: [
+    ["A CROWD THAT FOLLOWS THE PLAY", [
+      "The stands rise as the pass rush closes in and go quiet while a long pass hangs in the air.",
+      "Breakaways, broken tackles, fumbles on the ground and stops at the 1 all get their own reaction.",
+      "Kickoffs and punts are calmer: the big build-up is saved for the opening kickoff, onside tries and kicking off after a home score.",
+      "Big moments fade out slowly instead of cutting off.",
+      "No more short crowd clips on a loop: the background noise comes from long recordings, and boos come in now and then.",
+      "Pausing, or switching to another window or tab, now silences the crowd right away.",
+    ]],
+    ["A SMOOTHER ROOKIE YEAR", [
+      "A new franchise takes over with two regular-season games left, not just the finale.",
+      "Practice camps: you snap every rep yourself, with the hand on the man to press. Only the third try snaps for you.",
+      "The moment of each rep plays in slow motion instead of freezing, and a ghost shows the move first.",
+      "Catch reps: one receiver, one big key while the ball is up. Pressing S on a low ball works again.",
+      "Bullets: drag back and hold, then V or right click, then let go.",
+      "Camp 2 starts with a plain run before the break-tackle moves. The stiff arm counts the moment the arm comes out.",
+      "Longer beats between reps, and the juke note says double tap.",
+    ]],
+    ["NOTES THAT STAY PUT", [
+      "Coach notes on kick returns and coverage stay up until you do it or the play ends.",
+      "The defense learns the hit stick in game 1. The dive tackle and the mid-play switch come in game 2.",
+      "Reminders while the ball is up: W to jump, S to secure, and R to pick on defense.",
+      "First zone and first man job each get one line.",
+      "SIM opens as soon as the game's lessons are done, and no AROUND THE LEAGUE in your first game.",
+    ]],
+    ["ONE THING AT A TIME", [
+      "Page tours, unlock cards and popups take turns: never two at once, one new thing a home visit.",
+      "The home tour shows each panel as it names it. XP is explained the first time you earn it.",
+      "No record book, contract alert or coach upgrade arrow in your first year. The FRONT OFFICE card waits for year 2's first game.",
+      "Year 2's first few games on defense go a little easier on adaptive.",
+      "The roster tour waits for you to close the player card. The REALISM page fits, and GENERAL / HELP left the binder.",
+    ]],
+    ["FIXES", [
+      "The announcers' faces show again.",
+      "Celebration chants, fireworks and beats stop when you click on to the next play or a replay.",
+      "A player subbed out for an audible no longer holds up the snap once he is off the field, and always finds a seat on the bench.",
+      "A new franchise no longer shows records from the weeks before you took over after your first game.",
+      "Your rusher on a kick block card leaps or dives on his own if you don't answer in time.",
+      "Linebackers and safeties no longer line up stacked right behind each other.",
+      "MASTER is called VOLUME again in settings."
+    ]],
+  ] },
+  { v: "v0.79", secs: [
+    ["THE PREGAME SHOW IS ON THE FIELD", [
+      "Both teams warm up before kickoff: QBs throw outs, kickers swing, linemen fire off, DBs backpedal, a returner fields punts.",
+      "Each card gets its own camera move, and the numbers float over the field, count up and the better one gets circled.",
+      "The last card glides onto the kickoff tee, so the game starts with no cut.",
+      "Tutorials show a pale ghost of each move on the field before the snap, and finished lessons fly a check up to a row of pips.",
+    ]],
+    ["THE PLAYOFFS LOOK LIKE THE PLAYOFFS", [
+      "Playoff pregames stamp the round on screen. Later rounds draw both teams' road here, and the Paper Bowl brings out each side's three stars.",
+      "Paper Bowl end zones and midfield get the bowl's own paint. Every playoff scoreboard wears a gold rule and the round's stamp.",
+      "Playoff halftimes show THE ROAD HERE where AROUND THE LEAGUE used to be.",
+    ]],
+    ["LIFT THE TROPHY", [
+      "Win the Paper Bowl and your team gathers at midfield. The coach lifts the cup, everyone jumps, and the MVP gets the spotlight. Simmed titles get it too.",
+      "Lose a playoff game and your players walk off with their heads down.",
+      "The Paper Bowl MVP on your team is worth 3 more credits.",
+      "New SHOWS setting: SHORT keeps it to one pregame card and the halftime reel, with no ceremony.",
+    ]],
+  ] },
   { v: "v0.78", secs: [
+    ["PLAYERS MOVE LIKE PLAYERS", [
+      "Men sink their hips to cut and rise to run: low out of a stance, tall at top speed, chest up as they slow down.",
+      "Corners and safeties backpedal, linemen and backers shuffle, and hips flip when a defender turns to run.",
+      "Running at or away from the camera looks right now, and stumbles show what tripped him up.",
+    ]],
+    ["EASIER TO READ", [
+      "The new career screens use bigger text and a lot less of it: the clipboard, the locker room and the setup questions fill their space.",
+      "Front office folders and the head coach page drop their small print. Tap MORE under MAIN ABILITY to see what it does.",
+      "Fewer tiny captions around settings and the scout dossier.",
+    ]],
+    ["YOUR FIRST SEASON", [
+      "Rookie coaches go through training camp before game one.",
+      "Coach notes stay up for the whole play, and toasts until the next snap.",
+      "New pocket lesson: slide away from the rush, in camp and as a reminder.",
+      "Practice and camp are against your own defense, in your away jersey.",
+    ]],
+    ["LOOKS AND SYNC", [
+      "GRAPHICS AUTO starts at full quality and only steps down when drawing gets slow. Referees always draw at full detail.",
+      "Announcer heads show again.",
+      "Cloud sync merges what each device changed and only asks about a save both devices changed. Looks and device settings stay on each device.",
+    ]],
+    ["GAP SOUND DEFENSE", [
+      "Linemen and linebackers each own a gap. Linebackers fill theirs, trade gaps with a lineman who gets moved, and slide with pulling guards. Fewer long inside runs.",
+    ]],
     ["THE JOB MARKET", [
       "Head coaches get fired all season. A team with an opening may call you, any week, and each offer says why they're calling.",
       "Offers go cold for real reasons: they hired someone, their interim is winning, you lost a few, their QB is out for the year, or the deadline passed. Withdrawn offers stay in YESTERDAY'S PAPER.",

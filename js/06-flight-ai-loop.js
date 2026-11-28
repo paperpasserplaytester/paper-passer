@@ -1170,12 +1170,13 @@ function defKeyDown(e) {
   if (state === 'picked' && ud && ud.hasBall && udCtl(ud) && ['KeyR', 'KeyF', 'KeyC', 'KeyQ', 'KeyE', 'KeyV', 'Tab'].includes(c)) { if (ftLet(FT_RET[c])) returnMove(c); return true; }   // the return: R spin, F juke, C truck, Q stiff arm, E hurdle, V / Tab dive (the pylon near the corner)
   if (c === 'KeyQ' && state === 'pre') { defAudible(); return true; }   // Q: the defensive audible
   if ((c === 'KeyO' || c === 'KeyQ' || c === 'KeyE') && !ftLet('d1')) return true;   // (field tutorial: switching opens with its lesson)
+  if (c === 'KeyE' && state !== 'pre' && !ftLet('d4')) return true;   // (v0.80: E's mid-play switch to the nearest man is game 2's lesson)
   if (c === 'KeyO' || c === 'KeyQ' || c === 'KeyE') { switchDefender(c === 'KeyE', c === 'KeyO'); if (tut) tutEvent('dswitch'); return true; }
   if (state === 'pre') return true;   // (the CPU snaps on its own clock: Space never hurries its snap)
   if (!ud || ud.action === 'down') return true;
   if (c === 'KeyC' || c === 'KeyV' || c === 'KeyG') ud.reqLag = lagRew();   // (online guest: the range is also measured on the picture he saw, lagDist in userTackle. The window still counts from the press reaching the host: the rewound range already covers his delay)
-  if (c === 'KeyC') ud.hitReq = clock;       // C: the hit stick
-  else if (c === 'KeyV') { if (ftLet('d2')) ud.diveReq = clock; } // V: a dive tackle
+  if (c === 'KeyC') { if (ftLet('d2')) ud.hitReq = clock; }       // C: the hit stick (v0.80: game 1's tackle lesson)
+  else if (c === 'KeyV') { if (ftLet('d4')) ud.diveReq = clock; } // V: a dive tackle (game 2)
   else if (c === 'KeyF') { if (state === 'flight') defJump(true); } // F: in the air, a one-handed tip / pick
   else if (c === 'KeyG') ud.secureReq = clock; // G: a secure tackle
   else if (c === 'KeyR') { if (ud.engaged && (dl.includes(ud) || ud.blitz || ud.userBlockUntil > clock)) { if (ftLet('rush')) { userSpin(ud); ftHit('rush'); } } else defJump(); }   // R: leap for the ball (a mistimed one can still knock it away); engaged: spin
@@ -3032,7 +3033,7 @@ function update(dt) {  if (dt <= 0 || FT.ask) return;   // (field tutorial: the 
     blitzWalk(dt);   // (disguised blitzers creep up late: the read)
     // safety net: nobody may hold the snap forever. A man whose formation jog never finished (a stuck target, a lost frame) used to block the play for the rest of the game
     // ("cannot start a play"): after FM_MAX_WAIT seconds every one of them is simply put where he was going
-    if (allPlayers().some(p => p.fmTo)) {
+    if (allPlayers().some(fmHolds)) {
       fmWait += dt;
       if (fmWait > FM_MAX_WAIT) { for (const p of allPlayers()) if (p.fmTo) { const t = p.fmTo; p.x = t.x; p.y = t.y; p.fmTo = null; p.vx = p.vy = 0; p.moving = false; if (t.leave) fgExit = fgExit.filter(g => g !== p); } fmWait = 0; }
     } else {

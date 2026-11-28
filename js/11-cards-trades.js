@@ -989,16 +989,11 @@ function drawStaffCard(b, c, team) {   // a manila personnel folder: role tab, p
   ctx.fillStyle = RES.bright; ctx.fillRect(b.x + 14, sy, b.w - 28, sh); ctx.strokeStyle = 'rgba(70,50,20,0.5)'; ctx.lineWidth = 1.5; ctx.strokeRect(b.x + 14, sy, b.w - 28, sh);
   ctx.fillStyle = FOLDER.rule; for (let ry = sy + 28; ry < sy + sh - 4; ry += 18) ctx.fillRect(b.x + 20, ry, b.w - 40, 1.5);
   const top = c.hc ? HC_ABIL.filter(a => hcStars(team) >= a.at).pop() : null;
-  ctx.font = 'bold 16px monospace'; ctx.fillStyle = c.hc && !top ? RES.dim : RES.gold; ctx.textAlign = 'center';
-  ctx.fillText(c.hc ? (top ? top.name : 'NO ABILITY YET') : traitName(c).toUpperCase(), b.x + b.w / 2, sy + 16, b.w - 40);
-  const eff = c.hc ? (top ? top.desc : `NEXT: ${HC_ABIL[0].name} AT ${HC_ABIL[0].at} STARS`) : (TRAIT_INFO[c.trait] || '');   // (what he actually does for you)
-  ctx.fillStyle = RES.line; ctx.font = '13px monospace';
-  wrapLines(eff, 40).slice(0, 2).forEach((l, i) => ctx.fillText(l, b.x + b.w / 2, sy + 38 + i * 17));
-  const xpY = sy + 92, xpLbl = coachBar(b.x + 30, xpY, b.w - 60, kind, c);   // the XP bar, label and the next reward under it
+  ctx.font = 'bold 18px monospace'; ctx.fillStyle = c.hc && !top ? RES.line : RES.gold; ctx.textAlign = 'center'; ctx.textBaseline = 'alphabetic';
+  ctx.fillText(c.hc ? (top ? top.name : 'NO ABILITY YET') : traitName(c).toUpperCase(), b.x + b.w / 2, sy + Math.max(20, sh * 0.3), b.w - 40);   // (no effect line under it: name + XP bar, centred on the sheet)
+  const xpY = sy + Math.max(56, sh * 0.66), xpLbl = coachBar(b.x + 30, xpY, b.w - 60, kind, c);   // the XP bar, label and the next reward under it
   ctx.fillStyle = RES.line; ctx.font = 'bold 13px monospace'; ctx.textAlign = 'left'; ctx.fillText(xpLbl, b.x + 30, xpY - 12);
-  const nxt = c.hc ? HC_ABIL.find(a => hcStars(team) < a.at) : null, nextAt = c.hc ? (nxt ? nxt.at : 0) : c.stars < 3 ? 3 : c.stars < 5 ? 5 : 0;
-  ctx.textAlign = 'center'; ctx.font = '12px monospace'; ctx.fillStyle = RES.dim;
-  if (c.hc) ctx.fillText(nextAt ? `AT ${nextAt} STARS: ${nxt.name}` : 'ALL REWARDS UNLOCKED', b.x + b.w / 2, xpY + 26, b.w - 40);   // (no trait-upgrade tips for coordinators)
+  ctx.textAlign = 'center';
   if (team === MATCH.you) drawHonors(c, b.x + 20, sy + sh - 14, b.x + b.w - 20, 10, 3);   // (rings from your Paper Bowl wins, bottom right like a player's card)
 }
 // --- staff folder (a coach's page): one manila folder with three tabs (HEAD COACH / OFFENSIVE COORD / DEFENSIVE COORD); the tab you click sets
@@ -1054,7 +1049,6 @@ function drawStaffFolder(team, staff) {
   ctx.fillStyle = '#fffdf4'; ctx.fill(); ctx.save(); ctx.clip(); ctx.fillStyle = col; ctx.globalAlpha = 0.8; ctx.fillRect(tb.x, tb.y, tb.w * fr, tb.h); ctx.restore();
   ctx.strokeStyle = INK; ctx.lineWidth = 2; ctx.stroke();
   ctx.fillStyle = INK; ctx.font = 'bold 14px monospace'; ctx.textAlign = 'left'; ctx.fillText(max ? 'MAX RANK' : `XP ${Math.floor(X)} / ${need}`, tb.x, tb.y + tb.h + 18);
-  ctx.font = '13px monospace'; wrapLines(staffNext(c, role), 28).slice(0, 3).forEach((l, i) => ctx.fillText(l, tb.x, tb.y + tb.h + 38 + i * 16));
   if (mine && xpcCanBuy() && unlOn('shop')) { const mx = xpcCoachMax(c, role); xpcBtn(XPC_COACH_BTN, mx ? 'MAX RANK' : `TRAIN +${XPC.coach.chunk} XP`, xpcCoachPrice(c, role), !mx); ctx.textAlign = 'left'; }   // (XP bank -> coach XP)
   // top right: rating, role stamp, trait stamp
   ctx.fillStyle = 'rgba(59,51,32,0.6)'; ctx.font = 'bold 13px monospace'; ctx.fillText('RATING', STAFF_X, 152);
@@ -1109,16 +1103,15 @@ function staffHC(c, mine, col, INK) {
   HC_ABIL.forEach((a, i) => {
     const on = c.stars >= a.at, x = STAFF_X + i * 272, y = D.bandY + 18, w = 262, h = 56;
     ctx.save(); ctx.globalAlpha = on ? 1 : 0.45; ctx.fillStyle = '#fff3a0'; ctx.fillRect(x, y, w, h); ctx.strokeStyle = 'rgba(120,100,70,0.5)'; ctx.lineWidth = 1.2; ctx.strokeRect(x, y, w, h);
-    ctx.fillStyle = on ? '#2e8b57' : INK; ctx.textAlign = 'left'; ctx.textBaseline = 'middle'; ctx.font = 'bold 15px monospace'; ctx.fillText(`${on ? '✓ ' : ''}${a.name}`, x + 10, y + 16, w - 20);
-    ctx.fillStyle = INK; ctx.font = '12px monospace'; ctx.fillText(on ? a.desc : `UNLOCKS AT ${a.at} STARS: ${a.desc}`, x + 10, y + 38, w - 20); ctx.restore();
+    ctx.fillStyle = on ? '#2e8b57' : INK; ctx.textAlign = 'center'; ctx.textBaseline = 'middle'; ctx.font = 'bold 20px monospace'; ctx.fillText(`${on ? '✓ ' : ''}${a.name}`, x + w / 2, y + h / 2, w - 20); ctx.textAlign = 'left'; ctx.restore();   // (name only: no unlock / effect line)
   });
   // main ability: ONE red button at the bottom right; each click cycles NONE -> the 6 abilities -> NONE (a new franchise starts on NONE)
   if (mine && season && !exhibition) {
     const b = HC_MAIN_BTN, m = HC_MAIN.find(a => a.id === career.hcMain);
     ctx.textBaseline = 'middle'; ctx.textAlign = 'right';
     ctx.font = 'bold 15px monospace'; ctx.fillStyle = INK; ctx.fillText(m ? `MAIN ABILITY (${m.side === 'off' ? 'OFFENSE' : 'DEFENSE'})` : 'MAIN ABILITY', b.x - 16, b.y + 16);
-    ctx.font = 'bold 13px monospace'; ctx.fillStyle = m ? '#2e8b57' : 'rgba(59,51,32,0.6)';
-    ctx.fillText(m ? m.desc.toUpperCase() : 'CLICK TO CYCLE THROUGH THE 6 ABILITIES', b.x - 16, b.y + 40, 520);
+    { const r = HC_MORE_BTN(), hv = hoverPt && inBtn(hoverPt, r); ctx.font = 'bold 16px monospace'; ctx.fillStyle = hv ? '#2a62b0' : INK; ctx.fillText('MORE', r.x + r.w - 20, r.y + r.h / 2);   // MORE + a down caret: the description as a popup (hcMoreClick)
+      ctx.strokeStyle = ctx.fillStyle; ctx.lineWidth = 2.2; ctx.lineCap = 'round'; ctx.beginPath(); ctx.moveTo(r.x + r.w - 14, r.y + r.h / 2 - 3); ctx.lineTo(r.x + r.w - 9, r.y + r.h / 2 + 3); ctx.lineTo(r.x + r.w - 4, r.y + r.h / 2 - 3); ctx.stroke(); ctx.lineCap = 'butt'; }
     ctx.textAlign = 'left';
     menuBtn(b, m ? m.name : 'NONE', '#c0392b', 20);
   }
@@ -1289,7 +1282,12 @@ function foRow(team) {
   FO_ROW_ON.forEach((b, i) => { b.x = Math.round(R.c - tot / 2 + i * (R.w + R.gap)); });
 }
 
-const HC_MAIN_BTN = { x: 990, y: 625, w: 260, h: 80 };   // (head coach page, bottom right, mirrors RETIRE: cycles the main ability)
+const HC_MAIN_BTN = { x: 990, y: 625, w: 260, h: 80 };
+const HC_MORE_BTN = () => ({ x: HC_MAIN_BTN.x - 112, y: HC_MAIN_BTN.y + 30, w: 96, h: 30 });   // MORE under the MAIN ABILITY label
+function hcMoreClick() {   // the main ability's description, one line (copy rules)
+  const m = HC_MAIN.find(a => a.id === career.hcMain);
+  offPopShow({ title: m ? m.name : 'MAIN ABILITY', lines: [m ? m.desc[0].toUpperCase() + m.desc.slice(1) : 'Tap the red button to pick one'] });
+}   // (head coach page, bottom right, mirrors RETIRE: cycles the main ability)
 let staffNameOn = false;   // typing a new name for the open coordinator
 const STAFF_NAME_BTN = { x: 100, y: STAFF_L.nameY, w: 220, h: 40 }, STAFF_NAME_MAX = 22;
 function staffNameKey(e) {   // true if the key was taken
@@ -1438,8 +1436,8 @@ function drawFoView(team) {
   foCard(0, team, { name: s.hc.name, face: s.hc.face, stars: hcStars(team) }, s.hc.interim ? 'INTERIM COACH' : 'HEAD COACH', ['TENDENCIES', `PREFERS TO ${t[0] === 'P' ? 'PASS' : 'RUN'}`, `GOES FOR IT ON 4TH: ${word[t[1]] || 'SOMETIMES'}`], null);
   foCard(1, team, s.oc, 'OFFENSIVE COORDINATOR', [...st[1].lines, `GO-TO CALLS: ${ocCalls(team, fav).map(c => c.n).join(', ')}`], 'oc');
   foCard(2, team, s.dc, 'DEFENSIVE COORDINATOR', st[2].lines, 'dc');
-  foCard(3, team, s.tr.off, 'OFFENSE TRAINER', [pracSpecOf('off', s.tr.off.spec).text, TRAINER_TRAITS[s.tr.off.trait]], 'to');
-  foCard(4, team, s.tr.def, 'DEFENSE TRAINER', [pracSpecOf('def', s.tr.def.spec).text, TRAINER_TRAITS[s.tr.def.trait]], 'td');
+  foCard(3, team, s.tr.off, 'OFFENSE TRAINER', [pracSpecOf('off', s.tr.off.spec).text], 'to');
+  foCard(4, team, s.tr.def, 'DEFENSE TRAINER', [pracSpecOf('def', s.tr.def.spec).text], 'td');
   if (scoutsOn()) for (const [i, r] of [[5, 'so'], [6, 'sd']]) { const sc = hireFill(s.sc[HIRE_ROLE[r].side], r); foCard(i, team, sc, HIRE_ROLE[r].label, [`READS POTENTIAL WITHIN ${(DRAFT.scoutErr * scoutErrK(sc)).toFixed(1)} PTS`], r); }
   ctx.textAlign = 'center'; ctx.textBaseline = 'middle'; ctx.font = 'bold 15px monospace'; ctx.fillStyle = RES.dim;
   ctx.fillText(`YOUR STAFF PAYROLL $${crewPay().toFixed(1)}M OF $${staffBudget().toFixed(1)}M`, W / 2, 630);
@@ -2050,7 +2048,7 @@ function conNews() {   // from homeNews: extensions signed, a poach attempt on y
         { label: 'REFUSE', on: () => { c.sour = LEAGUE.year; moraleShiftAll(S.refuseMorale); (LEAGUE.coachNews = LEAGUE.coachNews || []).push(`You refused the ${teamFull(a.team)}. ${c.name} is not happy about it, and the locker room noticed.`); autosaveSoon(); } }] });
     }
   }
-  if (season && !season.offseason && season.week >= 10 && LEAGUE.conAlert !== LEAGUE.year) {   // once a season: who is about to run out
+  if (season && !season.offseason && season.week >= 10 && LEAGUE.conAlert !== LEAGUE.year && !tutqYear1()) {   // once a season: who is about to run out
     LEAGUE.conAlert = LEAGUE.year;
     const st = conStaff().filter(x => conStaffExt(x.c)).map(x => `${x.c.name} (${HIRE_ROLE[x.role].short})`), pl = (ROSTER[season.team] || []).filter(p => p.salary != null && (p.years || 1) <= 1 && !p.walk).length, d = hcDeal(), L = [];
     if (d.yrs <= 1) L.push('Your own deal ends after this season: ask for an extension (MY CONTRACT).');
@@ -2413,6 +2411,7 @@ function staffClick(pt) {
   if (staffView.sel == null && season && !exhibition && MATCH.you && inBtn(pt, FO_HIRE_BTN)) { HB.pg = 0; HB.hireBack = 'staff'; results.screen = 'hire'; return; }
   if (inBtn(pt, BACK_BTN)) { if (staffView.sel == null) results.screen = 'home'; else staffView.sel = null; return; }
   if (staffView.sel === 0 && season && !exhibition && (jobsOn() || season.offseason) && inBtn(pt, MOVE_BTN)) { jmOpen(); return; }
+  if (staffView.sel === 0 && season && !exhibition && (!staffView.team || staffView.team === MATCH.you) && inBtn(pt, HC_MORE_BTN())) { hcMoreClick(); return; }
   if (staffView.sel === 0 && season && !exhibition && inBtn(pt, HC_MAIN_BTN)) {   // your head coach's page: the main ability button cycles NONE -> each ability -> NONE
     hcMainCycle(); return;
   }
@@ -2911,6 +2910,258 @@ function coachBar(x, y, w, role, c) {   // XP toward the next star under a coach
   return max ? 'MAX RANK' : `XP ${Math.floor(X)} / ${need}`;
 }
 
+// --- achievements ----------------------------------------------------------------------------------
+// One sticker list for the whole account (ACH_KEY in 01, plain JSON: { v, got: { id: { t tier, y year, w week, tm team } }, n: { counter: number }, seen: [ids] }).
+// Earned only in your franchise (achLive). Pays NOTHING (no credits, no XP): stickers only unlock coach gear and the secret celebrations.
+// Single-game feats wait on game.achP during the game and are given at the final whistle (achFinal from pstFinish), so RESET GAME can't farm them.
+// Season / stars feats at the season's end (achSeasonEnd from tenureTally), lifetime counters as they happen. No polling: every check is a hook.
+let ACHV = null, ACH_TQ = [], ACH_T = null;   // ACHV = the account's list (read once); ACH_TQ = toasts waiting, ACH_T = the one showing
+function achData() {
+  if (ACHV) return ACHV;
+  let o = null; try { o = JSON.parse(localStorage.getItem(ACH_KEY) || 'null'); } catch (e) {}
+  if (!o || typeof o !== 'object') o = {};
+  o.v = ACH.v; if (!o.got || typeof o.got !== 'object') o.got = {}; if (!o.n || typeof o.n !== 'object') o.n = {}; if (!Array.isArray(o.seen)) o.seen = [];
+  return (ACHV = o);
+}
+const achHas = id => !!achData().got[id];
+const achTier = id => { const g = achData().got[id]; return g ? g.t || 1 : 0; };
+const achLive = () => xpcOn() && !noCount() && !LG_SAND && !pracLive() && !(typeof CO !== 'undefined' && CO);   // (franchise only: never a scrimmage, drill, tutorial, online, a league tape or the cold open)
+const achFlip = () => !!season && MATCH.you !== season.team;   // (their drive you play: the sides are flipped, flipSides)
+const achMine = () => achFlip() ? game.red : game.blue, achTheirs = () => achFlip() ? game.blue : game.red;
+function achSave() { chore('achSave', () => { try { localStorage.setItem(ACH_KEY, JSON.stringify(achData())); } catch (e) {} }, { key: 'achSave' }); }   // (a chore: never a write inside a play)
+function achGive(id, tier = 1, quiet) {
+  const d = ACH_BY[id], A = achData(); if (!d) return false;
+  tier = Math.max(1, Math.min(d.steps ? d.steps.length : 1, tier | 0 || 1));
+  const g = A.got[id]; if (g && (g.t || 1) >= tier) return false;
+  A.got[id] = { t: tier, y: (LEAGUE && LEAGUE.year) || 1, w: season ? season.week : 0, tm: season ? season.team : '' };
+  const i = A.seen.indexOf(id); if (i >= 0) A.seen.splice(i, 1);   // (a new tier peels in again on the page)
+  achSave(); if (!quiet) achToast(d, tier);
+  return true;
+}
+function achCount(id, add = 1) { const A = achData(); A.n[id] = (A.n[id] || 0) + add; achSave(); return A.n[id]; }
+function achSteps(id, v) {   // a counted sticker: the highest step v reaches
+  const d = ACH_BY[id]; if (!d || !(v > 0)) return; const s = d.steps || [d.min || 1]; let t = 0;
+  for (let i = 0; i < s.length; i++) if (v >= s[i]) t = i + 1;
+  if (t) achGive(id, t);
+}
+function achPend(id) { if (!game || game.simAll || !achLive()) return; const P = game.achP || (game.achP = []); if (!P.includes(id)) P.push(id); }
+function achEvent(ev, val) {   // goalEvent (with its side rules) + a few play spots: live plays of your franchise only
+  if (!game || game.simAll || !achLive() || state === 'sim' || simGame || simFast || simMode === 'offense') return;
+  const pl = typeof runPid !== 'undefined' ? runPid : 0; let M = game.achMv;
+  if (!M || M.pl !== pl) M = game.achMv = { pl, j: 0, s: 0, t: 0, h: 0 };   // (moves on this play)
+  if (ev === 'juke') M.j = 1; else if (ev === 'spin') M.s = 1; else if (ev === 'truck') M.t = 1; else if (ev === 'hurdle') M.h++;
+  if (M.j && M.s && M.t) achPend('moveMix'); if (M.h >= 2) achPend('hurdle2');
+  if (ev === 'xf') achPend('starLit'); else if (ev === 'sttd') achPend('retTd'); else if (ev === 'pick6') achPend('pick6');
+  else if (ev === 'dsafe') achPend('safety'); else if (ev === 'dgls') achPend('goalLine'); else if (ev === 'blk') achPend('kickBlock');
+  else if (ev === 'fg') game.achFg = [achMine(), achTheirs()];
+  else if (ev === 'td' && game.quarter >= 4 && game.secs <= 0) game.achLT = achTheirs();   // (a touchdown on the game's last play: their score then)
+}
+function achPlayEnd() { if (!game || !achLive()) return; const d = achTheirs() - achMine(); if (d > (game.achDef || 0)) game.achDef = d; if (game.quarter <= 2) game.achH = d; }   // (endPlay: biggest deficit, the deficit at the half)
+function achLine(name, me) {   // his line of this game
+  const L = PST[name] && PST[name].games; if (!L || !pstGame) return null;
+  for (let i = L.length - 1; i >= Math.max(0, L.length - 3); i--) { const g = L[i]; if (g && g.id === pstGame.id && (g.tm == null || g.tm === me)) return g; }
+  return null;
+}
+const achStarter = (st, name) => !!st && (st.has ? st.has(name) : Array.isArray(st) ? st.includes(name) : !!st[name]);
+function achFinal() {   // pstFinish, after recFinal: the final whistle
+  if (!game) return; const P = game.achP || []; game.achP = null;
+  if (!achLive() || !pstGame || game.simAll) return;   // (SIM GAME: no game feats)
+  const me = season.team; if (MATCH.you !== me && MATCH.opp !== me) return;
+  const my = achMine(), th = achTheirs(), win = my > th, N = ACH.n, defLive = !simDefOn() && !game.defSimmed;
+  for (const id of P) { const d = ACH_BY[id]; if (d && (!d.def || defLive)) achGive(id); }
+  let ic = 0, pn = 0, to = 0;
+  for (const s of ROSTER[me] || []) {
+    const g = achLine(s.name, me); if (!g) continue;
+    ic += g.ic || 0; pn += g.pn || 0; to += (g.pi || 0) + (g.fl || 0);
+    achSteps('passYd', g.py || 0); achSteps('passTd', g.pt || 0);
+    if ((g.pa || 0) >= ACH.minThrows && g.pc === g.pa) achGive('noInc');
+    if ((g.py || 0) >= N.dual[0] && (g.cy || 0) >= N.dual[1]) achGive('dualQb');
+    achSteps('rushYd', g.cy || 0); if ((g.ct || 0) >= N.rushTd) achGive('rushTd4');
+    if ((g.cy || 0) >= N.allP[0] && (g.ry || 0) >= N.allP[1]) achGive('allPurpose');
+    if ((g.lr || 0) >= N.longRun) achGive('longRun');
+    achSteps('recYd', g.ry || 0); achSteps('catches', g.rc || 0); if ((g.rt || 0) >= N.recTd) achGive('recTd3');
+    if ((g.lc || 0) >= N.longTd && (g.rt || 0) > 0) achGive('td99');
+    if (defLive && (g.sk || 0) >= N.sacks) achGive('sack3');
+    achSteps('fgLong', g.fgl || 0); if ((g.fg || 0) >= N.fgs) achGive('fg5');
+    if ((g.pa || 0) >= ACH.minThrows && rbRate(g) >= ACH.perfect) achGive('perfect');
+    if (win && s.group === 'QB' && s.rookie && (g.pa || 0) >= ACH.minThrows) achGive('rookieQb');
+  }
+  const ty = game.ty || {}, yds = o => o ? (o.rush || 0) + (o.pass || 0) : 0;
+  if (defLive && ic >= N.picks) achGive('picks3');
+  if (defLive && th === 0) achGive('shutout');
+  if (defLive && ty.opp && yds(ty.opp) < N.under) achGive('under100');
+  if (my >= N.pts) achGive('pts50'); if (yds(ty.you) >= N.yds) achGive('yds600');
+  if (pn === 0 && to === 0) achGive('clean');
+  if (win && my - th >= N.winBy) achGive('win40');
+  if (win && game.quarter >= 5) achGive('otWin');
+  const F = game.achFg; if (win && F && F[1] === th && (my === F[0] || my - F[0] === 3) && my - 3 <= th) achGive('fgWin');
+  const wx = game.wx || {}, ext = wx.ext, def = game.achDef || 0;
+  if (win && ext === 'bliz') achGive('blizWin'); if (win && ext === 'storm') achGive('stormWin');
+  if (win && game.achLT != null && game.achLT === th && def > 0 && (ext === 'storm' || (wx.rain || 0) > 0)) achGive('dream');
+  if (win && (def >= N.comeback || (ext === 'bliz' && (game.achH || 0) > 0))) achGive('blizzard21');
+  if (win && MATCH.playoff && typeof po !== 'undefined' && po && po.round >= PO_ROUNDS.length - 1) achGive('champion');
+}
+function achGameDone(blue, red) {   // seasonGameDone: every franchise game, played or simmed
+  if (!achLive()) return;
+  const Y = LEAGUE.achY; if (!Y || Y.y !== LEAGUE.year) LEAGUE.achY = { y: LEAGUE.year, w0: season.week };   // (the first week you coached this year: stars need week 1)
+  if (blue > red) {
+    const A = achData(), k = 'tw_' + season.team;
+    achSteps('wins', achCount('wins'));
+    if (!A.n[k]) { A.n[k] = 1; achSteps('teams3', achCount('teams')); }
+  }
+}
+function achSeasonEnd() {   // tenureTally: once a season, after the Paper Bowl
+  if (!achLive()) return;
+  const me = season.team, T = seasonTable()[me] || {}, N = ACH.n, Y = LEAGUE.achY, full = !!Y && Y.y === LEAGUE.year && Y.w0 === 1 && !season.mine;
+  if (((season.fin || {})[me] || 0) > 0) achGive('playoffs');
+  if (season.pb && season.pb.win === me) achSteps('bowls', achCount('bowls'));
+  for (const s of ROSTER[me] || []) {   // careers (any team he played for)
+    let pt = 0, cy = 0; for (const g of pstGames(s.name)) if (g.wk !== 'PO') { pt += g.pt || 0; cy += g.cy || 0; }
+    if (pt >= N.careerPt) achGive('careerPt'); if (cy >= N.careerCy) achGive('careerCy');
+  }
+  if (!full) return;   // (the rest: a regular season you coached from week 1)
+  achSteps('sWins', T.w || 0); if ((T.w || 0) > 0 && !(T.l > 0)) achGive('unbeaten');
+  for (const s of ROSTER[me] || []) {
+    const t = {}; for (const g of pstGames(s.name)) if (g.yr === LEAGUE.year && g.wk !== 'PO' && (g.tm == null || g.tm === me)) for (const k of ['pa', 'py', 'pt', 'pi', 'cy', 'ry', 'rc', 'sk', 'fg', 'fa']) t[k] = (t[k] || 0) + (g[k] || 0);
+    achSteps('sPassYd', t.py); achSteps('sPassTd', t.pt); if (t.pa >= ACH.qualPa && !t.pi) achGive('noPickSsn');
+    achSteps('sRushYd', t.cy); achSteps('sRecYd', t.ry); if (t.rc >= N.sCatch) achGive('catch100'); achSteps('sSacks', t.sk);
+    if (s.group === 'K' && t.fa >= ACH.kMin && t.fg === t.fa) achGive('perfectK');
+  }
+  achSteps('hcStars', hcStars(me)); const S = STAFF[me] || {};
+  if (S.oc) achSteps('ocStars', S.oc.stars || 0); if (S.dc) achSteps('dcStars', S.dc.stars || 0);
+  if (formulaOn()) { const ts = teamStars(me); achSteps('offStars', ts.off); achSteps('defStars', ts.def); if (ts.off >= 5 && ts.def >= 5) achGive('bothFive'); }
+  const st = startersOf(me);
+  for (const s of ROSTER[me] || []) if ((s.stars || 0) >= 5 && achStarter(st, s.name)) { achGive('star5'); if (ACH.groups.includes(s.group)) achGive('pos' + s.group); }
+  achSteps('posAll', ACH.groups.filter(g => achHas('pos' + g)).length);
+}
+function achRecord(c, book, res, e) {   // rbNote: a record broken by your team
+  if (!res || !res.broke || !e || !season || e.t !== season.team || !achLive()) return;
+  if (book !== 'L') { achGive('recFr'); return; }
+  achGive('recLg'); const sc = c.scope || c.s || String(c.id || '').split('_')[0]; if (sc === 's' || sc === 'c') achGive('history');
+}
+function achCard(tag, p) { if (!achLive()) return; if (tag === 'DRAFTED') achGive('draft1'); else if (tag === 'TRADED FOR') achGive('trade1'); else if (tag === 'SIGNED' && (p.stars || 0) >= 5) achGive('fa5'); }   // (cardShowAdd: your acquisitions only)
+function achMerge(a, b) {   // cloud sync: union of stickers (higher tier wins, the earlier date kept), max of each counter, union of seen
+  let A = null, B = null; try { A = JSON.parse(a); } catch (e) {} try { B = JSON.parse(b); } catch (e) {}
+  if (!A || typeof A !== 'object') return b; if (!B || typeof B !== 'object') return a;
+  const o = { v: Math.max(A.v || 1, B.v || 1), got: {}, n: {}, seen: [] }, ga = A.got || {}, gb = B.got || {};
+  for (const id of new Set([...Object.keys(ga), ...Object.keys(gb)])) {
+    const x = ga[id], y = gb[id]; if (!x || !y) { o.got[id] = x || y; continue; }
+    const hi = (x.t || 1) >= (y.t || 1) ? x : y, lo = hi === x ? y : x, early = (lo.y || 0) < (hi.y || 0) || ((lo.y || 0) === (hi.y || 0) && (lo.w || 0) < (hi.w || 0));
+    o.got[id] = early && (lo.t || 1) === (hi.t || 1) ? lo : hi;
+  }
+  const na = A.n || {}, nb = B.n || {}; for (const k of new Set([...Object.keys(na), ...Object.keys(nb)])) o.n[k] = Math.max(+na[k] || 0, +nb[k] || 0);
+  o.seen = [...new Set([...(A.seen || []), ...(B.seen || [])])].filter(id => o.got[id]);
+  return JSON.stringify(o);
+}
+function achToast(d, tier) { ACH_TQ.push({ d, tier, t0: 0 }); }
+function achToastDraw() {   // frame(): the unlock strip, on whatever screen is up (a secret shows its real name only here)
+  if (!ACH_T) { if (!ACH_TQ.length) return; ACH_T = ACH_TQ.shift(); }
+  const now = uiNow(); if (!ACH_T.t0) { ACH_T.t0 = now; try { sndRec(ACH.snd, ACH.sndV); } catch (e) {} }
+  const age = now - ACH_T.t0; if (age > ACH.toastMs) { ACH_T = null; menuMoving = true; return; }
+  menuMoving = true;
+  const a = Math.max(0, Math.min(1, age / 250, (ACH.toastMs - age) / 400)), b = { x: W / 2 - 300, y: 96, w: 600, h: 70 }, T = ACH_T, tc = ACH_TIER_COL[T.d.steps ? T.tier : 0];
+  ctx.save();
+  try {
+    ctx.globalAlpha = a; ctx.translate(0, -(1 - a) * 20);
+    ctx.fillStyle = 'rgba(0,0,0,0.25)'; ctx.fillRect(b.x + 4, b.y + 5, b.w, b.h);
+    ctx.fillStyle = '#fffdf4'; ctx.fillRect(b.x, b.y, b.w, b.h); ctx.strokeStyle = '#3a3a3a'; ctx.lineWidth = 2; ctx.strokeRect(b.x, b.y, b.w, b.h);
+    ctx.fillStyle = '#ffe680'; ctx.globalAlpha = a * 0.85; ctx.fillRect(W / 2 - 40, b.y - 9, 80, 18); ctx.globalAlpha = a;
+    const cx = b.x + 44, cy = b.y + b.h / 2;
+    ctx.fillStyle = '#fff'; ctx.beginPath(); ctx.arc(cx, cy, 26, 0, Math.PI * 2); ctx.fill(); ctx.strokeStyle = '#888'; ctx.lineWidth = 1.5; ctx.stroke();
+    ctx.fillStyle = tc; ctx.beginPath(); ctx.arc(cx, cy, 21, 0, Math.PI * 2); ctx.fill();
+    drawStar(cx, cy, 11, '#fffdf4', '#3a3a3a');
+    ctx.fillStyle = '#2b2b2b'; ctx.textAlign = 'left'; ctx.textBaseline = 'middle';
+    ctx.font = 'bold 16px monospace'; ctx.fillText(T.d.secret ? 'SECRET STICKER!' : T.d.steps ? ACH_TIER_NAME[T.tier] + ' STICKER!' : 'NEW STICKER!', cx + 40, cy - 14);
+    ctx.font = 'bold 24px monospace'; ctx.fillText(T.d.name, cx + 40, cy + 12);
+  } finally { ctx.restore(); }
+}
+const ACH_TIER_COL = ['#e94f4f', '#c98a4b', '#b9c2cc', '#f2c84b'], ACH_TIER_NAME = ['', 'BRONZE', 'SILVER', 'GOLD'];   // (0 = a single sticker's own red)
+
+// the list: id, cat, tab, name, cap (one line, 8-10 words), steps (ACH.n key: bronze / silver / gold), def (needs your defense played live),
+// secret (hidden until earned), prog (counted progress: [have, need]), ico (a DOODLE / sticker picture), unl (phase 4: what it unlocks)
+const ACH_DEFS = [];
+function achDef(tab, id, name, cap, o) { ACH_DEFS.push(Object.assign({ id, cat: 'fr', tab, name, cap }, o || {})); }
+(() => {
+  const N = ACH.n, st = k => ({ steps: N[k] }), cnt = (k, need) => ({ prog: () => [achData().n[k] || 0, typeof need === 'function' ? need() : need] });
+  const G = 'GAME', S = 'SEASON', L = 'LEGACY', R = 'STARS', C = 'COACH', X = 'SECRET', D = { def: true };
+  achDef(G, 'passYd', 'AIR RAID', 'Throw for 400 yards in a single game', st('passYd'));
+  achDef(G, 'passTd', 'TOUCHDOWN MACHINE', 'Throw five touchdown passes in one game', st('passTd'));
+  achDef(G, 'noInc', 'PINPOINT', 'Complete every single pass on fifteen throws or more');
+  achDef(G, 'dualQb', 'DUAL THREAT', 'Throw for 300 and run for 100 yards');
+  achDef(G, 'rushYd', 'WORKHORSE', 'Run for 150 yards in a single game', st('rushYd'));
+  achDef(G, 'rushTd4', 'GOAL LINE BULLY', 'Score four rushing touchdowns in one game');
+  achDef(G, 'allPurpose', 'SWISS ARMY BACK', 'Run for 100 and catch for 100 yards');
+  achDef(G, 'longRun', 'GONE!', 'Break off a run of 80 yards or more');
+  achDef(G, 'recYd', 'BIG PLAY MAGNET', 'Catch passes for 150 yards in one game', st('recYd'));
+  achDef(G, 'catches', 'SURE HANDS', 'Haul in ten catches in a single game', st('catches'));
+  achDef(G, 'recTd3', 'END ZONE REGULAR', 'Catch three touchdown passes in a single game');
+  achDef(G, 'td99', 'NINETY-NINE', 'Score on a catch that goes 99 yards');
+  achDef(G, 'sack3', 'QB HUNTER', 'One defender sacks the quarterback three times', D);
+  achDef(G, 'picks3', 'BALL HAWKS', 'Your defense picks off three passes in one game', D);
+  achDef(G, 'pick6', 'PICK SIX', 'Take an interception all the way back', D);
+  achDef(G, 'shutout', 'SHUTOUT', 'Keep them off the scoreboard for the whole game', D);
+  achDef(G, 'under100', 'BRICK WALL', 'Hold them under 100 total yards all game', D);
+  achDef(G, 'safety', 'TWO FOR US', 'Tackle them in their own end zone', D);
+  achDef(G, 'goalLine', 'GOAL LINE STAND', 'Stop them on downs right at your goal line', D);
+  achDef(G, 'fgLong', 'BIG LEG', 'Boot a field goal from 50 yards out', st('fgLong'));
+  achDef(G, 'fg5', 'POINT COLLECTOR', 'Make five field goals in a single game');
+  achDef(G, 'fgWin', 'ICE IN THE VEINS', 'Win the game with a field goal');
+  achDef(G, 'retTd', 'TAKE IT BACK', 'Return a kick or punt for a touchdown');
+  achDef(G, 'kickBlock', 'SWAT TEAM', 'Get a hand on their kick and block it');
+  achDef(G, 'pts50', 'HALF A HUNDRED', 'Put up 50 points in a single game');
+  achDef(G, 'yds600', 'YARD SALE', 'Pile up 600 yards of offense in one game');
+  achDef(G, 'clean', 'CLEAN SHEET', 'No punts and no turnovers for a whole game');
+  achDef(G, 'win40', 'BLOWOUT', 'Win a game by 40 points or more');
+  achDef(G, 'otWin', 'BONUS TIME', 'Win a game that goes to overtime');
+  achDef(G, 'hurdle2', 'DOUBLE HURDLE', 'Hurdle two defenders on the very same play');
+  achDef(G, 'moveMix', 'ALL THE MOVES', 'Juke, spin and truck on the same run');
+  achDef(G, 'starLit', 'STAR POWER', 'Light up a star factor during a game');
+  achDef(G, 'blizWin', 'SNOW DAY', 'Win a game played in a blizzard');
+  achDef(G, 'stormWin', 'STORM CHASER', 'Win a game played in a thunderstorm');
+  achDef(S, 'sPassYd', 'GUNSLINGER', 'One passer throws for 4,000 yards in a season', st('sPassYd'));
+  achDef(S, 'sPassTd', 'TD FACTORY', 'One passer throws forty touchdowns in a season', st('sPassTd'));
+  achDef(S, 'noPickSsn', 'NO GIFTS', 'A full passing season without a single interception');
+  achDef(S, 'sRushYd', 'GROUND KING', 'One back runs for 1,500 yards in a season', st('sRushYd'));
+  achDef(S, 'sRecYd', 'NUMBER ONE TARGET', 'One receiver catches for 1,400 yards in a season', st('sRecYd'));
+  achDef(S, 'catch100', 'CENTURY CLUB', 'One receiver hauls in 100 catches in a season');
+  achDef(S, 'sSacks', 'SACK MASTER', 'One defender piles up 15 sacks in a season', st('sSacks'));
+  achDef(S, 'perfectK', 'AUTOMATIC', 'Your kicker never misses a field goal all season');
+  achDef(S, 'sWins', 'WINNING SEASON', 'Win ten games in a regular season', st('sWins'));
+  achDef(S, 'playoffs', 'POSTSEASON', 'Lead your team into the playoffs');
+  achDef(S, 'rookieQb', 'ROOKIE STARTER', 'A rookie quarterback wins a game you played');
+  achDef(L, 'wins', 'WINNER', 'Win games with any of your franchises', Object.assign(st('wins'), cnt('wins', () => N.wins[Math.min(2, achTier('wins'))])));
+  achDef(L, 'bowls', 'CHAMPION', 'Win the Paper Bowl with any franchise', Object.assign(st('bowls'), cnt('bowls', () => N.bowls[Math.min(2, achTier('bowls'))])));
+  achDef(L, 'recFr', 'RECORD BREAKER', 'Break one of your franchise records');
+  achDef(L, 'recLg', 'IN THE BOOKS', 'Break one of the league records');
+  achDef(L, 'trade1', 'DEALMAKER', 'Pull off your very first trade');
+  achDef(L, 'draft1', 'DRAFT DAY', 'Make your very first draft pick');
+  achDef(L, 'fa5', 'BIG FISH', 'Sign a five star free agent');
+  achDef(L, 'careerPt', 'ARM OF A LEGEND', 'A quarterback reaches 300 career touchdown passes');
+  achDef(L, 'careerCy', 'TEN THOUSAND', 'A back reaches 10,000 career rushing yards');
+  achDef(R, 'hcStars', 'TOP COACH', 'Finish a full season as a three star coach', st('hc'));
+  achDef(R, 'ocStars', 'PLAY CALLER', 'Your offensive coordinator ends a season at three stars', st('oc'));
+  achDef(R, 'dcStars', 'DEFENSIVE MIND', 'Your defensive coordinator ends a season at three stars', st('dc'));
+  achDef(R, 'offStars', 'POWER OFFENSE', 'Finish a full season with a four star offense', st('side'));
+  achDef(R, 'defStars', 'IRON DEFENSE', 'Finish a full season with a four star defense', st('side'));
+  achDef(R, 'bothFive', 'COMPLETE TEAM', 'Five stars on offense and defense in one year');
+  achDef(R, 'star5', 'FIRST STAR', 'Finish a full season starting a five star player');
+  for (const g of ACH.groups) achDef(R, 'pos' + g, '5-STAR ' + g, 'Finish a full season with a five star ' + g + ' starting', { grp: g });
+  achDef(R, 'posAll', 'FULL HOUSE', 'A five star starter at every position group', { steps: [ACH.groups.length], prog: () => [ACH.groups.filter(g => achHas('pos' + g)).length, ACH.groups.length] });
+  achDef(C, 'midJob', 'NEW SHERIFF', 'Take over a new team in the middle of a season');
+  achDef(C, 'teams3', 'JOURNEYMAN', 'Win games with three different teams', Object.assign({ steps: [N.teams] }, cnt('teams', N.teams)));
+  achDef(C, 'tag', 'FRANCHISE TAG', 'Use the franchise tag on one of your players');
+  achDef(C, 'battle', 'NEXT MAN UP', 'A backup wins his battle and you start him');
+  achDef(X, 'dream', 'DREAM FINISH', 'Win on a last play touchdown in the rain after trailing', { secret: true });
+  achDef(X, 'perfect', 'PERFECT GAME', 'A perfect passer rating in one game', { secret: true });
+  achDef(X, 'unbeaten', 'UNBEATEN', 'Go through a whole regular season without a loss', { secret: true });
+  achDef(X, 'champion', 'PAPER BOWL CHAMPS', 'Win the Paper Bowl in a game you played', { secret: true });
+  achDef(X, 'history', 'HISTORY MAKER', 'Break a league season or career record', { secret: true });
+  achDef(X, 'blizzard21', 'ICE COLD COMEBACK', 'Come back from 21 down to win', { secret: true });
+})();
+const ACH_BY = Object.fromEntries(ACH_DEFS.map(d => [d.id, d]));
+const achCats = () => [...new Set(ACH_DEFS.map(d => d.cat))];   // (the binder tabs: FRANCHISE now, ONLINE / CAREER when their rows are added)
+if (typeof conTag === 'function') { const conTag0 = conTag; conTag = function (p) { const r = conTag0.apply(this, arguments); if (p && p.tagged && achLive()) achGive('tag'); return r; }; }   // (the franchise tag: only when it went through)
+
 // --- player upgrades ------------------------------------------------------------------------------
 // Every starter earns XP in each game you play (half from his stat line where the stat sheet has one, else a flat share). Enough XP =
 // one upgrade: +1 to an attribute of your choice on his page, never past his potential. A 3-star needs about a full season of average
@@ -3190,6 +3441,7 @@ function homeNews() {
   const rb = [HOME_BTNS[2].x + HOME_BTNS[2].w / 2, HOME_BTNS[2].y + HOME_BTNS[2].h / 2];
   if (LEAGUE.xpSim >= 1) { flyXP(LEAGUE.xpSim, rb); LEAGUE.xpSim = 0; }   // (simulated: no popup, the tokens just fly like xpNew's)
   if (LEAGUE.xpNew >= 1) {   // XP banked by players at their potential: tokens fly from the ROSTER button to the credits box (after any credits)
+    if (!(career.tut && career.tut.xp) && season && !season.offseason) LEAGUE.xpIntro = 1;   // (v0.80 TUTQ: the XP tour comes the first time he EARNS XP from a game)
     flyXP(LEAGUE.xpNew, rb); LEAGUE.xpNew = 0;
   }
   const plOf = (name, team) => (ROSTER[team] || []).find(q => q.name === name || q.short === name);   // (v0.52: news popups show player cards)
@@ -3202,7 +3454,7 @@ function homeNews() {
   scoutWeek();
   { const sn = LEAGUE.scoutNews || []; if (sn.length && scoutsOn()) offPopShow({ title: 'SCOUTING REPORT', lines: [...sn.slice(0, 4).flatMap(t => wrapLines(t, 54)), '', 'Assign your scouts on the FACILITIES campus.'] }); LEAGUE.scoutNews = []; }
   { const R = LEAGUE.rbk, rx = R ? R.newsX || [] : [], fresh = !!LEAGUE.recFresh;   // the record book (v0.52): only league / franchise marks that really fell, only on the first home screen after a game; ties and chases stay in the Post
-    if (fresh && rx.length && !SETTINGS.hideRecPop) {
+    if (fresh && rx.length && !SETTINGS.hideRecPop && !tutqYear1()) {   // (v0.80: not in a rookie's first year)
       const cats = rx.slice(-6).map(r => { const p = r.team ? null : plOf(r.n, r.t);
         return { name: `${r.lg ? 'LEAGUE' : 'FRANCHISE'} ${r.sw.toUpperCase()} RECORD`, lines: [], feat: { card: p ? { p, team: r.t } : null, team: r.t, big: r.v, label: r.l, was: r.oldV, wasBy: r.oldBy ? `(${r.oldBy})` : '', mark: r.own ? 'OWN RECORD' : r.lg ? 'LEAGUE' : 'FRANCHISE', markCol: r.lg ? '#c81b1b' : '#2a62b0' } }; });
       catPopShow({ title: 'RECORD BOOK', cats, hide: 'hideRecPop' });

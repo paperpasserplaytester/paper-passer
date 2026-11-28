@@ -157,7 +157,7 @@ const FRAME_LOOP = { step: 1 / 60, maxSteps: 3, snap: [30, 60, 120, 240], snapIn
 const PHONE_TEST = { turn: 'GL', shadow: 'ON', res: 'AUTO', turns: ['GL', '2D', 'OFF'], shadows: ['ON', 'OFF'], ress: ['AUTO', '0.75', '1', '1.5'], noHash: false, blit: 'AS IS', blits: ['AS IS', 'CAP 4096', 'NO SMOOTH', 'WHOLE PX', 'OLD SCALE', 'NO PAPER'], marks: 'LIVE', edge: 'INSET', tickPath: false, gpu: 'NORMAL', gpus: ['NORMAL', 'NO BRIGHT', 'SMOOTH LOW', 'NO STANDS'], menuRes: 'GAME', menuRess: ['GAME', 'OLD'], turnTex: 'AUTO', turnTexs: ['AUTO', '1024', '1536', '2048'] };   // (resolution job: menuRes = DEBUG MENU RES: GAME = menus at the game's render scale, OLD = the old rule (menus RENDER_K); turnTex = DEBUG TURN TEX: the page turn's upload cap on touch, AUTO = CRUMPLE.texMaxTouch)   // (perf job phase 2: gpu = DEBUG > GPU: what a 'frames late' phone is spending its GPU time on: no brightPass fill / the field blit at smoothing low / no stands)   // (v0.74 white-line hunt 2: blit = DEBUG > FIELD BLIT (cache capped to 4096 px a side / smoothing off for the field blit / blit edges on whole device px), tickPath = DEBUG > TICK PATHS (each hash tick stroked as its own path in the bake))   // (v0.74 noHash: DEBUG > HASH TICKS OFF, the white-line hunt)
 const phoneTestTxt = () => `TURN ${PHONE_TEST.turn} SHAD ${PHONE_TEST.shadow} RES ${PHONE_TEST.res} GPU ${PHONE_TEST.gpu} MENU ${PHONE_TEST.menuRes} TEX ${PHONE_TEST.turnTex}`;
 const DYN_RES = { on: true, min: 0.75, max: 2, step: 0.15, budget: 13, upMs: 8, down: 2, up: 6, start: 1.25, gapSlow: 1.25, gapOk: 1.08,
-  floorUp: 0.02 };   // v0.73: the gaps are judged against the display's real refresh too (rafLo: shortest recent rAF interval, rises this share a frame): a phone in low power mode capped at 30 Hz is not slow   // v0.70: start = first scale (was the max); the real gap between paints (fpsCap.gap) counts too: over gapSlow x the frame interval = too slow, under gapOk x (+ paint under upMs, cap not locked) = room to go up. The 30 FPS lock waits until the scale is down at min
+  floorUp: 0.02, q: true };   // q = AUTO starts at QUALITY's scale and steps down only on the paint's own cost (paintAvg > budget for `down` s), back up after `up` s of cheap paints (false = the v0.70 rule with frame gaps)   // v0.73: the gaps are judged against the display's real refresh too (rafLo: shortest recent rAF interval, rises this share a frame): a phone in low power mode capped at 30 Hz is not slow   // v0.70: start = first scale (was the max); the real gap between paints (fpsCap.gap) counts too: over gapSlow x the frame interval = too slow, under gapOk x (+ paint under upMs, cap not locked) = room to go up. The 30 FPS lock waits until the scale is down at min
 // v0.55 menu pacing (frame() in 14): menus paint at most fps, idleFps after idleMs with no input, and not at all while nothing on them can change
 // (a slow beatMs repaint covers anything that changes without a clock or input: a late image, a cloud sync note)
 const MENU_PACE = { fps: 60, idleFps: 30, idleMs: 400, beatMs: 2000, on: true, underSettings: false };   // underSettings = still draw the menu hidden under the settings page
@@ -427,6 +427,18 @@ const LEG_SWING = 0.6;         // running: thigh swing (radians each way)
 const AFTER_JUMP = { window: 1.0, miss: 0.45 };   // a receiver who caught it leaping: for window s after landing, broken-tackle odds x miss
 // leg cycle: rate = rad/s per yd/s of speed (min / max rad/s); swing x speed / full (never under ampMin)
 const STRIDE = { rate: 2.4, max: 30, ampMin: 0.2, full: 9 * YD, smooth: 14, gsmooth: 25, teleport: 40 * YD, start: 1.5, freeRun: 3.5 };   // (gsmooth = how fast his measured ground speed settles (1/s), teleport = a frame jump above this speed is a reposition, not running, start = the speed (YD) at which a still man is flagged running, freeRun = the speed (YD) above which a man flagged as locked up is really running free)   // rate = leg cycle (rad) per yard of ground, ampMin/full = swing at a crawl / at this speed, smooth = swing easing (1/s)
+// player movement looks in a play (v0.78, LOOKS ONLY: never an odds, speed, timing or result; drawn in 07's gaitCalc). on false = today's frames exactly.
+// pad = pad level 0 tall .. 1 lowest (one eased number a man); sink / lean in sprite units / radians; view = the raised sideline camera's foreshortening
+const GAIT = { on: true, ease: 0.12, sink: 4, lean: 0.18, kneeLo: 0.15, kneeHi: 0.55, swingLo: 0.6,
+  view: { on: true, turn: 0.6, sy: 0.82, swing: 0.4, sway: 1.2, lift: 1.0, kick: 0.9 },   // (turn = torso turned to the camera coming at it, sy = body shortened, swing = thigh scissor kept, sway = shoulder rock / step, lift = extra knee lift at the camera, kick = heel kick going away)
+  run: { on: true, top: 0.85, acc: 0.6, accPitch: 0.18, accSwing: 0.7, slowLean: -0.1, slowPad: 0.5, topPad: 0.1, stand: 0.25, done: 0, accK: 2.5, bank: 0.06, bankY: 1 },
+  back: { on: true, min: 1 * YD, pad: 0.75, lean: 0.14, swing: 0.45, rate: 1.35, knee: 0.3, rise: 0.35, flip: 0.18, drive: 0.25, drivePitch: 0.2 },
+  shuf: { on: true, pad: 0.7, cross: 0.5, crossSp: 4 * YD, spread: 1.6 },
+  cut: { on: true, sink: 1.3, ang: 1.57 },
+  wr: { on: true, rise: 6, lo: 0.6, hi: 0.15 },
+  stum: { on: true },
+  pos: { on: true, olPass: 0.7, olRun: 0.9, pull: 0.4, dl: 0.85, dlFight: 0.2, lb: 0.7, saf: 0.3, tackle: 0.8, tackleYd: 3 * YD, rbWait: 0.4, rbOpen: 0.1, stalk: 0.7, qb: 0.15, qbBounce: 1, qbHz: 3 },
+  sit: { on: true, goal: 0.15, goalYd: 3, shortYd: 2, tired: 0.2, tiredAt: 0.5, tiredCut: 0.7, wetSwing: 0.85, wetCut: 0.8 } };
 const LEG_KNEE = 1.1;          // running: extra knee fold on the forward swing (radians)
 const SL_GAIT = { lod: 1, still: 1.2, knee: 0.5, arm: 0.85, el: 1.2, bob: 0.6, lean: 0.12 };   // v0.71 sideline walkers / runners on the players' leg cycle (STRIDE, LEG_SWING, LEG_KNEE): from this SL.lod up; swing fades in over the first `still` yd/s; knee x LEG_KNEE, arm swing / elbow bend (rad), run bob, lean at full swing
 // kickoff kick: the leg swings through in time s (kickK 0..1), comes back down by done; the kicker carries
@@ -1475,7 +1487,7 @@ const ANN_SIT = { lateS: 120, lastS: 10, short: 2, long: 7, blow: 21, comeback: 
 // (ANN.showY = v0.74 the halftime / pregame cards: the booth's card top, canvas px)
 const ANN_REF = { near: 1.5, goodOdds: 0.35, flagOdds: 0.5, doubt: { d: 0.25, penDpi: 0.45, penOpi: 0.45, penRough: 0.4, penHold: 0.3 }, many: 4 };   // v0.74 officials: a close correct spot within near YL gets a good-spot line at goodOdds; flag colour odds and doubt share per foul; halftime "lots of flags"
 const ANN = { nameOdds: 0.5, colSpd: 4, raceYd: 15, raceGap: 3, lastYd: 10, bannerY: 82,   // (fixes job) nameOdds = share of lines that use the man's name; colSpd = yd/s two defenders close at to be a collision; raceYd / lastYd = yd past the line for a footrace / last-man call, raceGap = yd a chaser trails within; bannerY = px under the top bar the box drops to while a banner is up
-  sit: ANN_SIT, ref: ANN_REF, showY: 610, cps: 19, gap: 0.8, hold: 2.8, fade: 0.45, holdMax: 4.2, maxQ: 2, cutPri: 5,   // (cps = letters a second; cutPri = a line still being written is only cut by a call this big (ANN.crazy level), smaller ones queue behind it or drop) recent: 24, minLines: 12, slide: 0.32, pop: 0.22,
+  sit: ANN_SIT, ref: ANN_REF, showY: 610, cps: 19, gap: 0.8, hold: 2.8, fade: 0.45, holdMax: 4.2, maxQ: 2, cutPri: 5, recent: 24, minLines: 12, slide: 0.32, pop: 0.22,   // (cps = letters a second; cutPri = a line still being written is only cut by a call this big (ANN.crazy level), smaller ones queue behind it or drop)
   colorOdds: { 0: 0.15, 1: 0.3, 2: 0.55, 3: 0.75 }, crazy: 5, longTd: 50, deepYd: 25,
   pad: 8, midPad: 10, pvpGap: 10, touchY: 34, card: 64, face: 21, size: 17, bigSize: 22, maxW: 300, shake: 1.6,   // (midPad: v0.73 top-middle spot under the scoreboard while the key tips are up)
   reelEnd: 3.4, reelGap: 0.9,
@@ -2291,6 +2303,12 @@ const POS_RULES = { on: true, skill: { k: 0.25, mid: 0.5 },
   // makes a post / corner (he stays on top of the post when a corner on that side is deep); help = yd an empty strip slides toward the nearest deep threat
   // (the QB's side first); pa = a deep-zone safety never bites on play action (only a down one can); alley = a deep safety holds his depth on a run until the
   // ball is alleyYd past the line (x skill: -0.5..+0.5 around 0), then comes down outside-in
+  // gap = interior gap fills (v0.78): at the snap every lineman / box backer owns one gap (0..7 = D C B A | A B C D, low y first, from the offensive line's spots);
+  // a backer fills his gap downhill at the line (fillYL past it: negative = into the backfield) once the read ends and holds it until the carrier crosses the line or comes within commitYd of it,
+  // takes the gap a lineman in front was driven outYd out of (exchange), slides one gap toward a puller after pullT s (x 1.5 - skill, x 1 - dcK a DC star over 3),
+  // squeezes a block in his gap (wrongYd inside when the call spills). cOut / dOut = yd outside the tackle for C / D, reach = yd a backer looks for an open gap,
+  // ownYd = how near its owner a gap counts as filled (T-POS-GAP), k = share of his aim moved to the gap spot
+  gap: { on: true, cOut: 1.3, dOut: 3.2, reach: 8, fillYL: -0.4, commitYd: 3.5, outYd: 1.4, pullT: 0.35, dcK: 0.08, wrongYd: 0.9, ownYd: 2.5, k: 0.6, shade: 1, reachS: 12, readK: 0.7 },   // (shade = share of the way a gap backer slides over his gap when he lines up; reachS = yd the down safety / alley man comes in from for the last gap; readK = share of his top speed he slides with the line while reading)
   saf: { on: true, lean: 2.5, turn: 0.3, help: 5, pa: true, alleyYd: 2, down: true },   // (down = a down safety / robber in an underneath zone carries a vertical like a backer)
   // cb = corners: a flat (underneath) corner holds flatFloor yd before the throw and sinks under a vertical #1 on his side (to sinkMax yd, x skill).
   // (run contain / cutback = DEF_CALLS run fits, dcFitAim: a scripted contain / fold on top measured worse and jerked the pursuit angle)
@@ -4856,11 +4874,17 @@ const ZOOM_EASE = 8;
 // camps (v0.77 progression part 2, `// --- camps` in 14): r3Wait = s the third try waits before the camp does it for him; waitP = share of the pass's flight where a catch rep stops;
 // pocketT / autoThrowT = s after the snap a throw rep stops / the camp's QB lets it go; closeYd / hurdleYd = how near the tackler is when a run rep stops; skipMs = hold to skip;
 // b3Week = season 2's week the catch camp opens; b3Max = its in-game prompts a game; oneReach = yd past him a missed ball lands for the one-hander prompt; openYd = wide open
-const CAMP = { r3Wait: 1.4, waitP: 0.55, pocketT: 0.7, autoThrowT: 0.8, closeYd: 3.2, hurdleYd: [2.3, 3.5], snapS: 0.6, goS: 1.4, goMax: 4, skipMs: 1000, b3Week: 6, b3Max: 2, oneReach: [1.1, 2.6], openYd: 6,
-  reps: { 1: ['throw', 'bullet', 'jump', 'low'], 2: ['truck', 'stiff'], 3: ['hurdle', 'dive', 'rush'], 4: ['one', 'yac'] }, skip: { w: 230, h: 40 } };
+const CAMP = { r3Wait: 1.4, waitP: 0.55, pocketT: 0.7, autoThrowT: 0.8, closeYd: 3.2, hurdleYd: [2.3, 3.5], snapS: 0.6, goS: 2.2, goMax: 4.5, skipMs: 1000, b3Week: 6, b3Max: 2, oneReach: [1.1, 2.6], openYd: 6,
+  pocket: { at: 0.45, yd: 2.5, max: 5 },   // v0.78 camp 1 pocket rep: s in the pocket before the stop, yd he must slide, s he has to slide and throw
+  slowK: 0.25, restS: 2.4, r3Live: 0.9, catchP: 0.12,   // v0.80: slowK = game speed at a rep's moment (eased in over FIELD_TUT.slowS: slow motion, never a freeze); restS = game s between reps (the check held, men jog back); r3Live = real s the third try waits at a live moment before the camp does it; catchP = share of a catch rep's flight where its board + slow motion start
+  reps: { 1: ['throw', 'bullet', 'pocket', 'jump', 'low'], 2: ['run', 'truck', 'stiff'], 3: ['hurdle', 'dive', 'rush'], 4: ['one', 'yac'] }, skip: { w: 230, h: 40 } };
+const GHOST = { on: true, loopS: 1.8, loops: 2, alpha: 0.7, replayOnMiss: true, arcK: 0.35, arcMax: 120, dragPx: 80, writeS: 0.3, foldS: 0.25, flyS: 0.45, pipGap: 18 };   // the ghost demo (14 `// --- ghost demo`): one loop's seconds, loops before it stops, pale pencil alpha, play again after a miss; the pass arc's height (share of its length, px cap) and drag length; the note write-in / fold-away and the flying check's seconds, the pip strip's spacing
 const FIELD_TUT = { slowK: 0.8, slowS: 0.35, tries: 2, accK: 0.6, closeYd: 4, tackleYd: 3.5, runHold: 0.3, deepX: 0.6, shortYd: 4, toastS: 4, fairYd: 8, diveYL: 2.5, tiredPlays: 7, debug: false,
+  ease: { ids: ['cp'], d: 0.3, games: 3, back: 2 },   // v0.80 year 2: the CPU passing master (coverage + pass rush vs their throws) capped at D d for his first `games` defense games of year 2 (adaptive only: dynMD), back to the judged value over `back` more
+  latch: true, toastMax: 30,   // v0.78: latch = an open note stays to the whistle (false = closes the moment its trigger ends); toasts stay until the next snap, at least toastS s, never past toastMax s
   runAsk: 2,   // (phase C) plays the "try a run" note shows before the snap while he keeps passing; then it waits in the reminder pool
-  remind: { bullet: 6, jump: 6, low: 6, spin: 5, juke: 5, truck: 5, stiff: 5, hurdle: 4, dive: 4, aud: 20, hot: 20, to: 6, out: 12 },   // (phase D) chances unused before its one reminder (out = plays after a timed-out lesson / the run note)
+  remind: { bullet: 6, jump: 6, low: 6, spin: 5, juke: 5, truck: 5, stiff: 5, hurdle: 4, dive: 4, aud: 20, hot: 20, to: 6, out: 12, pocket: 6, pick: 6 }, pickYd: 6,   // (v0.80: jump / low remind live with the ball up; pick = defensive flights near his man without R before its reminder, pickYd = how near)
+    // (phase D) chances unused before its one reminder (out = plays after a timed-out lesson / the run note)
   remGap: 3, throwPlays: 8, throwStuckS: 4,   // remGap = plays between two reminders; the throw reminder only in his first throwPlays plays, after a sack with no throw or throwStuckS s in the pocket with no drag
   board: { w: 236, keysH: 84, cap: 46, gap: 10, behindYL: 11, gridX: 40, gridY: 30, topBand: 128, botBand: 70, touchCorner: 330, chkSteps: 54, pulse: 7, ringYd: 0.9 } };   // (phase B: the coach's board, one fixed screen spot per lesson; behindYL = first choice that far behind the QB; chkSteps = steps the green check stays)   // toastS = s the note after a NO on the defense card stays up
 
@@ -4925,3 +4949,21 @@ function unlDue(id) {   // its time has come (or its event happened): shown at t
 function unlGames() { return (LEAGUE.unl && LEAGUE.unl.gp) || 0; }   // (your games in this franchise so far: a new franchise steps in at the last week, so year 1 is one game plus any playoffs)
 function unlGameDone() { const U = LEAGUE && LEAGUE.unl; if (U && !exhibition) U.gp = (U.gp || 0) + 1; }   // (from seasonGameDone / poGameDone: played or simmed)
 function unlNext() { for (const id in UNLOCKS) if (unlDue(id)) return id; return null; }
+
+// --- achievements (tunables; the engine, the list and the sticker page live in 11's // --- achievements)
+const ACH_KEY = 'pocketPasser.achv';   // one list for the whole account: plain JSON, never in STORE_PACK, never touched by leagueReset / careerReset / slot loads
+const ACH = {
+  v: 1, toastMs: 3600, snd: 'bell', sndV: 0.6,   // (the unlock strip at the final whistle: how long one shows, its cue through sndRec)
+  minThrows: 15, perfect: 158.3, qualPa: 250, kMin: 15,   // (a perfect / no-incompletion game needs this many throws; a no-pick season this many; a no-miss kicker this many tries)
+  n: {   // thresholds: a list = bronze / silver / gold steps of ONE sticker (only the top step unlocks anything), a number = a single sticker
+    passYd: [400, 450, 500], passTd: [5, 6, 7], dual: [300, 100], rushYd: [150, 175, 200], rushTd: 4, allP: [100, 100], longRun: 80,
+    recYd: [150, 175, 200], catches: [10, 12, 15], recTd: 3, longTd: 99, sacks: 3, picks: 3, under: 100, fgLong: [50, 55, 60], fgs: 5,
+    pts: 50, yds: 600, winBy: 40, comeback: 21,
+    sPassYd: [4000, 4500, 5000], sPassTd: [40, 45, 50], sRushYd: [1500, 1750, 2000], sRecYd: [1400, 1600, 1800], sCatch: 100, sSacks: [15, 17, 20], sWins: [10, 12, 13],
+    wins: [10, 50, 100], bowls: [1, 2, 3], careerPt: 300, careerCy: 10000, teams: 3,
+    hc: [3, 4, 5], oc: [3, 4, 5], dc: [3, 4, 5], side: [4, 4.5, 5],
+  },
+  groups: ['QB', 'RB', 'WR', 'TE', 'OL', 'DL', 'LB', 'CB', 'S', 'K'],   // (one 5-star starter sticker each + the collection)
+  cats: { fr: 'FRANCHISE' },   // (category -> binder tab: ONLINE / CAREER are later rows of ACH_DEFS with their own cat)
+  tabs: ['GAME', 'SEASON', 'LEGACY', 'STARS', 'COACH', 'SECRET'],
+};

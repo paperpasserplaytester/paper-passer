@@ -252,6 +252,12 @@ function animEntries(cat) {
 function extraEntries() {
   const dive = post => A => { startDive(A, A.x + 3 * YD, A.y, 0.45, 2.8 * YD); A.act.post = post; A.act.look = 'layout'; };
   // a dive look off a run (A.vx: the dive's launch speed and flight come from it) / from a standstill; the landing is the look's own
+  // GAIT clips (v0.78): k = backpedal / shuffle / cross / flip / cut / stum1-4, dir = along / toward / away (the camera angle rule)
+  const gaitLk = (k, dir) => A => { const sp = (k === 'shuffle' ? 2.5 : k === 'backpedal' ? 4 : 7) * YD, a = dir === 'toward' ? 1 : dir === 'away' ? -1 : 0, bk = k === 'backpedal' || k === 'flip';
+    A.face = 1; A.moving = true; A.vx = (bk ? -1 : 1) * sp * (a ? 0.45 : 1); A.vy = a * sp * (a ? 0.9 : 0); A.gaitK = k === 'flip' || k === 'cut' || k.startsWith('stum') ? (k === 'flip' ? 'flip' : null) : k;
+    if (k === 'flip') { A.gFc = -1; A.face = 1; A.vx = sp; }
+    if (k === 'cut') A.breakFx = { kind: 'plant', t: clock, a: Math.PI / 2, v: sp, g: 1 };
+    if (k.startsWith('stum')) { A.team = 'off'; A.falterUntil = clock + 0.9; A.falterK = +k.slice(4); } };
   const diveLk = (look, run) => A => { A.vx = (run == null ? 7 : run) * YD; A.vy = 0; startDive(A, A.x + 4 * YD, A.y, 0.45, 2.8 * YD); A.act.look = look; };
   const leapLand = how => A => { animAct(A, 'jump', { dur: 0.6, h: 12 * S, over: false }); A.vx = (how === 'back' ? -2 : how === 'roll' ? 1 : 2.5) * YD; A.vy = how === 'roll' ? 2 * YD : 0;
     A.catchAt = 0.6; A.later = () => { A.z = 0; landOffFeet(A, how, A.vx, A.vy, 0); }; };
@@ -322,6 +328,7 @@ function extraEntries() {
     ['STANCE: QB UNDER C', stance('qbUC')], ['STANCE: QB GOAL LINE', stance('qbGL')], ['STANCE: QB SHOTGUN', stance('qbGun')], ['STANCE: QB HURRY-UP', stance('qbHurry')], ['STANCE: QB VICTORY', stance('qbVic')],
     ['STANCE: RB 2-POINT', stance('rb2')], ['STANCE: RB LOW', stance('rbLow')], ['STANCE: RB SHOTGUN', stance('rbGun')], ['STANCE: FULLBACK', stance('fb')],
     ['DIVE: CHEST SKID', dive('skid')], ['DIVE: ROLL OVER', dive('roll')], ['DIVE: ONTO HIS SIDE', dive('side')],
+    ...['backpedal', 'shuffle', 'cross', 'flip', 'cut', 'stum1', 'stum2', 'stum3', 'stum4'].flatMap(k => ['along', 'toward', 'away'].map(d => ['GAIT: ' + (k === 'cut' ? 'CUT 90' : k.startsWith('stum') ? 'STUMBLE ' + k.slice(4) : k.toUpperCase()) + ' ' + d.toUpperCase(), gaitLk(k, d)])),
     ['DIVE LOOK: LAYOUT', diveLk('layout')], ['DIVE LOOK: SUPERMAN', diveLk('superman')], ['DIVE LOOK: SCISSOR', diveLk('scissor')],
     ['DIVE LOOK: SPEAR', diveLk('spear')], ['DIVE LOOK: ONE-ARM REACH', diveLk('reach')], ['DIVE LOOK: TUCK AND ROLL', diveLk('tuck')],
     ['DIVE LOOK: BASKET', diveLk('basket')], ['DIVE LOOK: FINGERTIP', diveLk('fingertip')], ['DIVE LOOK: LOOK BACK', diveLk('lookBack')], ['DIVE LOOK: LATE HANDS', diveLk('lateHands')],
@@ -2650,12 +2657,19 @@ function pracDrillStart(unit, len, ids) {   // click handler only (the picker's 
   while (pool.length && drills.length < n) drills.push(pool.splice(Math.floor(Math.random() * pool.length), 1)[0]);
   return pracDrillBegin(unit, len, drills);
 }
+// practice / camp / battles: your team on both sides, HOME jersey (you) against AWAY (your defense); a white home kit
+// would match the away whites, so that team's defense wears the alt
+function pracKits() {
+  const t = MATCH.you; MATCH.opp = t; MATCH.home = 'you'; MATCH.youKit = 'home';
+  MATCH.oppKit = NFL[t].home[0] === NFL[t].away[0] ? 'alt' : 'away';
+  applyKits();
+}
 function pracDrillBegin(unit, len, drills, bat) {   // (a session's drills, or a battle's reps: bat = { g, a, b, p0, play } from pracBattleGo)
   if (!drills.length) return false;
   PDR = { unit, len, drills, di: -1, rep: 0, sc: [], hero: null, wait: 0, rt: 0, hud: null, hudKey: null, set: JSON.parse(JSON.stringify(SETTINGS)), qs: QUARTER_SECS, bat: bat || null };
   startExhibition('prac');   // (from !== 'start': your franchise's ROSTER stays)
   exhibition.prac = { unit, len }; exhibition.wx = 0;   // (clear skies: no weather in a drill)
-  MATCH.you = exhibition.saved.you; MATCH.opp = Object.keys(NFL).find(k => k !== MATCH.you); MATCH.home = 'you'; defaultKits();   // (the other side: a stock team's kit, your men cast into it through oo.cfg.cast)
+  MATCH.you = exhibition.saved.you; pracKits();   // (your own defense in your away jersey, your men cast into it through oo.cfg.cast)
   pracDrillNext();
   return true;
 }
@@ -2690,7 +2704,7 @@ function pracDrillRep(text, next, kind, o) {   // from endPlay (the step): the r
   if (d.drive && !r.cap && d.drive(r)) return;   // (a drive drill: this play didn't end the drive, the game plays on)
   let s = 0; if (!r.cap) try { s = +d.score(r) || 0; } catch (e) { s = 0; }   // (cap = the rep ran out of time: 0)
   (P.sc[P.di] || (P.sc[P.di] = [])).push(Math.max(0, Math.min(1, s)));
-  P.rep++; P.wait = PRAC_DRILL.wait;
+  P.rep++; P.wait = P.camp ? Math.max(PRAC_DRILL.wait, CAMP.restS) : PRAC_DRILL.wait;   // (a camp: a longer beat with the check up)
   heldClear('ai');
 }
 function pracDrillTick(dt) {   // top of update(): true = this step moved to the next rep / ended the session (the rest of the step is skipped)
@@ -3548,6 +3562,7 @@ function boardClick(pt) {
 let tour = null;
 // the tour's sticky note: sized to its short line (minW..maxW px), hand font px / line height, the long MORE text in its own size; tilt rad;
 // hand = the pointing hand / cursor on the first lit rect (bob px, rate ms a swing, gap px off the rect), doWait = s a done `do` step stays before moving on
+const TOUR_HIDE = { rosterMeet: true };   // (tour steps kept in the table but skipped for now: rosterMeet = "Tap a player to meet him" + his card + "Set starters, or let AUTO pick")
 const TOUR_BOX = { minW: 300, maxW: 470, font: 25, line: 31, moreFont: 17, moreLine: 23, moreW: 600, tilt: -0.014, paper: '#fff27a', band: '#f2df55', curl: '#e6cf45', shadow: 'rgba(0,0,0,0.25)',
   hand: { bob: 7, rate: 420, gap: 8, h: 78 }, doWait: 0.4 };
 function tourWrap(t, maxW) {   // word wrap by width in px (ctx's font)
@@ -3577,7 +3592,7 @@ const TOUR_STEPS = {
   carDiff: [   // the new career screen's "How tough?" section (its ? button, CAR_TOUR; no season needed: TOUR_FREE)
     { scr: 'franchise', rect: () => (L => ({ x: Math.min(...L.map(r => r.x)), y: Math.min(...L.map(r => r.y)), w: Math.max(...L.map(r => r.x + r.w)) - Math.min(...L.map(r => r.x)), h: Math.max(...L.map(r => r.y + r.h)) - Math.min(...L.map(r => r.y)) }))(DIFFS.map((_, i) => CAR_DCARD(i))), text: 'Pick how tough. Only they change.',
       more: 'HOW TOUGH? Each card is a difficulty level. It only ever changes the other team: their tackling, coverage, picks and hits, never your players. Tap one to pick it. PRO is the default.' },
-    { scr: 'franchise', rect: () => [CAR_WHAT], text: 'Your pick versus PRO, at a glance.',
+    { scr: 'franchise', rect: () => [CAR_WHAT], text: 'Your pick versus PRO.',
       more: 'WHAT CHANGES compares the level you picked with PRO: how often their tacklers get broken, how often they pick a pass, break one up or punch the ball out. Player speed never changes at any level.' },
     { scr: 'franchise', rect: () => [{ x: CAR.dyn.x, y: CAR.dyn.y, w: 240, h: 100 }, CAR_CUSTOM], text: 'Let it adapt, or fine-tune it.',
       more: 'ADAPTIVE lets the league adjust to how you play, week to week. CUSTOM SLIDERS opens the full difficulty page with every slider.' },
@@ -3585,7 +3600,7 @@ const TOUR_STEPS = {
   locker: [   // the questionnaire's locker room (its ? button, QS_LTOUR)
     { scr: 'qsetup', rect: () => [QS_LWALL], text: 'Tap a locker. Pin your team.',
       more: 'THE LOCKER ROOM: tap a locker to swing it open and pin that team as your favorite.' },
-    { scr: 'qsetup', rect: () => [QS_REPORT], text: 'What they start with, at a glance.',
+    { scr: 'qsetup', rect: () => [QS_REPORT], text: 'What they start with.',
       more: 'The SCOUTING REPORT shows what the pinned team starts with: its stars, cap space, coordinators, best player, home weather and (with contracts on) what the owner expects.' },
     { scr: 'qsetup', rect: () => (L => ({ x: Math.min(...L.map(r => r.x)), y: Math.min(...L.map(r => r.y)), w: Math.max(...L.map(r => r.x + r.w)) - Math.min(...L.map(r => r.x)), h: Math.max(...L.map(r => r.y + r.h)) - Math.min(...L.map(r => r.y)) }))(QS_HIRE.map((_, i) => QS_HNOTE(i))), text: 'Choose who gets to call you.',
       more: 'HIRING PREFERENCE decides who hires you: your favorite team, a rebuild, a contender or a surprise. Some origins only get calls from the weaker half of the league.' },
@@ -3640,21 +3655,23 @@ const TOUR_STEPS = {
       more: 'When the meter looks good, PROPOSE. It costs ¤ and a close deal can still be turned down. Nothing here was real: your trade is back as you left it.' },
   ],
   home: [   // the franchise intro (before the football tutorial): each box of the home screen, then your coaches
-    { scr: 'home', rect: () => [SCHED_BOX, HOME_NEXT], text: 'Your season. Scout who\'s next.',
+    { scr: 'home', rev: ['next'], rect: () => HOME_NEXT, text: 'Scout who\'s next, every week.',
       more: 'SCHEDULE: every game of the season, with the opponent and the result once it is played. Scroll it with the wheel. NEXT GAME: this week\'s opponent, with both teams\' ratings and the forecast. Look here before every game.' },
-    { scr: 'home', rect: () => [STANDINGS_PANEL, AWH_BOX], text: 'Who\'s winning. Who\'s red hot.',
+    { scr: 'home', rev: ['stand'], rect: () => [STANDINGS_PANEL, AWH_BOX], text: 'Who\'s winning. Who\'s red hot.',
       more: 'STANDINGS: your division. Click the box to switch to the playoff seeding for your conference. WEEKLY AWARDS: the best offensive and defensive player of the week around the league. Click a card to open him.' },
-    { scr: 'home', rect: () => HOME_TEAM, text: 'Tired or grumpy players play worse.',
+    { scr: 'home', rev: ['team'], rect: () => HOME_TEAM, text: 'Tired or grumpy players play worse.',
       more: 'TEAM: your offense and defense star ratings, plus condition and morale. Tired or unhappy players play worse.' },
-    { scr: 'home', rect: () => HOME_COIN, can: () => xpcOn() && xpcBoxSeen(), doBase: () => xpcBox.xp, do: b => xpcBox.xp !== b, text: 'Tap it. Credits flip to XP.',
+    { scr: 'home', off: () => !(career.tut && career.tut.xp), rect: () => HOME_COIN, can: () => xpcOn() && xpcBoxSeen(),   /* (v0.80: XP is introduced when he first earns it, never in the home tour) */ doBase: () => xpcBox.xp, do: b => xpcBox.xp !== b, text: 'Tap it. Credits flip to XP.',
       more: 'CREDITS: earned from games, goals and awards. Click the box to flip it to your XP BANK (the spare XP of players at their potential), and click again to flip back. FRONT OFFICE has your coaches, free agents, trades and the draft class. ROSTER has your players, their upgrades, TEAM UPGRADES and the HALL OF FAME. CONTINUE moves on to the next game.' },
     { scr: 'staff', enter: () => { staffView.sel = null; }, rect: () => [STAFF_CARDS[0], STAFF_CARDS[1], STAFF_CARDS[2]], text: 'You\'re the boss. Coaches add stars.',
       more: 'YOU are the HEAD COACH. Your rating and tendencies lift the whole team and grow as you win. The OFFENSIVE and DEFENSIVE COORDINATORS (OC / DC): their stars add to your team ratings, and their tendencies shape play-calling. Click one for details.' },
     { scr: 'staff', hc: true, enter: () => { staffView.sel = 0; }, rect: () => HC_MAIN_BTN, need: () => !!career.hcMain, text: 'Pick your coaching superpower.',
       more: 'PICK YOUR MAIN ABILITY: click the red button to cycle through the abilities until one fits your style. You must choose one to continue (you can change it later).' },
-    { scr: 'roster', enter: () => { rosterView.team = null; rosterView.sel = null; rosterView.page = 0; rosterView.side = 'off'; rosterUI.view = 'simple'; rosterReturn = null; }, rect: () => ROSTER_CARDS.slice(0, 4), do: () => rosterView.sel != null, text: 'Tap a player to meet him.',
+    { scr: 'roster', off: () => TOUR_HIDE.rosterMeet, enter: () => { rosterView.team = null; rosterView.sel = null; rosterView.page = 0; rosterView.side = 'off'; rosterUI.view = 'simple'; rosterReturn = null; }, rect: () => ROSTER_CARDS.slice(0, 4), do: () => rosterView.sel != null, text: 'Tap a player to meet him.',
       more: 'ROSTER: your players, best starters first. Each card shows his stars and his tag. Click a player for his ratings, contract, stats and upgrades. The left button switches OFFENSE / DEFENSE; the right one switches the offense between SIMPLE (8 cards a page) and FORMATION view. Tired or hurt players play worse, so check back before each game.' },
-    { scr: 'roster', enter: () => { rosterView.sel = null; statsView = null; rosterUI.view = 'form'; FVS.team = null; }, rect: () => [FV.box, FV_AUTO_BTN], text: 'Set starters, or let AUTO pick.',
+    { scr: 'roster', off: () => TOUR_HIDE.rosterMeet, can: () => rosterView.sel != null, rect: () => [CARD, BACK_BTN], do: () => rosterView.sel == null, text: 'Meet him. Close when done.',
+      more: 'His card: ratings, contract, stats and upgrades. Close it to move on.' },
+    { scr: 'roster', off: () => TOUR_HIDE.rosterMeet, enter: () => { statsView = null; rosterUI.view = 'form'; FVS.team = null; }, rect: () => [FV.box, FV_AUTO_BTN], text: 'Set starters, or let AUTO pick.',
       more: 'FORMATION VIEW: your players at their spots in each formation. Drag to move, scroll or pinch to zoom, double-tap to fit. The side arrows flip formations, then the special-teams units. DEPTH CHART: the arrow under a card cycles through who else can play that spot. Press START to make him the starter there (a padlock marks it; tap the padlock to unlock). Every formation shares one chart, and each special-teams unit has its own. AUTO fills every unlocked spot on this page (or AUTO ALL for the whole chart) with the best fit. Tap the page name to jump to any formation or special-teams unit. TEAM UPGRADES spends credits on more cap room or another roster spot. HALL OF FAME shows every player you have inducted.' },
   ],
   hire: [
@@ -3678,7 +3695,7 @@ const TOUR_STEPS = {
   xp: [   // the XP bank, the first time a player banks spare XP (home screen)
     { scr: 'home', enter: () => xpcFlip(true), rect: () => HOME_COIN, text: 'Maxed-out players bank spare XP here.',
       more: 'XP BANK (the other face of the credits box: click it to flip): a player who has reached his potential can\'t use his XP any more, so after every game his spare XP is banked here instead.' },
-    { scr: 'roster', enter: () => { rosterView.team = null; rosterView.sel = null; rosterView.page = 0; rosterView.side = 'off'; rosterUI.view = 'simple'; rosterReturn = null; }, rect: () => ROSTER_CARDS.slice(0, 4), pic: 'tiers', text: 'Spend it to power up a player.',
+    { scr: 'roster', enter: () => { rosterView.team = null; rosterView.sel = null; rosterView.page = 0; rosterView.side = 'off'; rosterUI.view = 'simple'; rosterReturn = null; }, rect: () => ROSTER_CARDS.slice(0, 4), pic: 'tiers', text: 'Spend it to power up players.',
       more: 'Spend it on a player\'s card: BOOST POTENTIAL raises his ceiling, QUICK UPGRADE buys a waiting +1 at once, and once a player qualifies UPGRADE: ABILITY (then UPGRADE: STAR FACTOR) shows under his ability. A FIT is a small boost that is always on; an ABILITY is a bigger one, always on (some only in their situation); a STAR FACTOR turns on when he gets hot in a game (a big effect + 2 rating points) and off when he cools. Fit first, then ability, then star factor.' },
     { scr: 'home', rect: () => HOME_COIN, text: 'Or spend it training a coach.',
       more: 'It can also TRAIN a coordinator on his FRONT OFFICE page. The tip under the box shows what a click flips it to.' },
@@ -3698,7 +3715,7 @@ const TOUR_STEPS = {
       more: 'His playbook, sorted three ways. BASE = his everyday calls, the middle tabs = what he likes in each situation, PRESSURES = his blitzes. A better coordinator knows more calls and picks the right one for the look he sees.' },
     { scr: 'book', rect: () => [bookMk(0, 0), bookMk(0, 1)], text: 'Circle it: he calls it more.',
       more: 'A circle makes a call come up more, a cross-out takes it off his sheet. Your marks come from his and your head coach stars. They leave with him if he goes.' },
-    { scr: 'book', rect: () => [BOOK_DIAG], text: 'Tap a man to pencil a job.',
+    { scr: 'book', rect: () => [BOOK_DIAG], text: 'Tap a man, pencil a job.',
       more: 'Each call shows where your own defenders line up. Tap one to give him a new job for this call only: deep, middle, flat, man or blitz. Pencils are limited too.' },
   ],
   pracField: [
@@ -3722,7 +3739,7 @@ const TOUR_STEPS = {
       more: 'AUTO-RUN INTENSITY: how hard a unit trains by itself in a week you ran no session for it (AUTO on, on the FIELD tab). More gives more XP toward +1 upgrades.' },
     { scr: 'practice', enter: () => { PR.tab = 'plan'; }, rect: () => [pracSlider('off'), pracSlider('def')], text: 'Push too hard and they break.',
       more: 'But load also wears on condition and raises the chance of a practice injury, and it rises faster than the XP does. Old, tired and injury-prone players suffer most. The tick is the plan in force.' },
-    { scr: 'practice', enter: () => { PR.tab = 'plan'; }, rect: () => [PR_OK, PR_STAFF], text: 'Lock it in. Trainers do the rest.',
+    { scr: 'practice', enter: () => { PR.tab = 'plan'; }, rect: () => [PR_OK, PR_STAFF], text: 'Lock it in. Trainers handle it.',
       more: 'CONFIRM PLAN makes your draft the new plan. Nothing changes until you do. Your trainers (offense / defense) decide how well each unit develops and recovers. Hire better ones on STAFF & HIRING.' },
   ],
   pracGroups: [
@@ -3744,7 +3761,7 @@ const TOUR_STEPS = {
       more: 'YOUR SCOUT: one for the offense, one for the defense. His stars are how close his draft reads are to the truth, and his specialty group reads best of all.' },
     { scr: 'practice', enter: () => { PR.tab = 'fac'; if (!SCU) SCU = { side: 'off', page: 0 }; }, rect: () => [...['GENERAL', ...SCOUT.groups[SCU ? SCU.side : 'off']].map((g, i) => scuGrpBtn(i)), ...[0, 1, 2, 3].map(scuRow)], text: 'Tell him who to watch.',
       more: () => `ASSIGN A GROUP: he studies one position group and its reads get ${Math.round(SCOUT.grpBonus * 100)}% tighter. GENERAL spreads him over the whole class. OR NAME PROSPECTS: tap up to ${SCOUT.maxPlayers} players of the next draft class (${Math.round(SCOUT.plBonus * 100)}% tighter). GENERATIONAL / UNDERRATED are flags his reports turn up.` },
-    { scr: 'practice', enter: () => { PR.tab = 'fac'; if (!SCU) SCU = { side: 'off', page: 0 }; }, rect: () => SCU_CLOSE, text: 'His reports land on your home screen.',
+    { scr: 'practice', enter: () => { PR.tab = 'fac'; if (!SCU) SCU = { side: 'off', page: 0 }; }, rect: () => SCU_CLOSE, text: 'His reports show up on home.',
       more: 'He reports on the home screen during the season and again on draft day. Better scouts are on the HIRING BOARD.' },
   ],
   pracAll: [   // the first visit to PRACTICE: every page in turn
@@ -3763,11 +3780,13 @@ const TOUR_STEPS = {
 const TOUR_FREE = ['carDiff', 'locker'];   // tours that run before a franchise exists (the new career screen, the questionnaire)
 function tourStart(id, replay) {
   if (!results || (!season && !TOUR_FREE.includes(id)) || tour) return;
-  const scr = results.screen, steps = TOUR_STEPS[id].filter(s => id !== 'trade' || scr !== 'tradeb' || s.scr === 'tradeb').filter(s => id !== 'hire' || scr !== 'board' || s.scr === 'board');
+  const scr = results.screen, steps = TOUR_STEPS[id].filter(s => !s.off || !s.off()).filter(s => id !== 'trade' || scr !== 'tradeb' || s.scr === 'tradeb').filter(s => id !== 'hire' || scr !== 'board' || s.scr === 'board');
   if (!career.tut) career.tut = {};
   career.tut[id] = true; if (!replay) autosaveSoon();
+  tutqOpen('tour:' + id);
   tour = { id, steps, i: 0, btns: {}, saved: { scr, sel: TR.sel, page: TR.page, partner: TR.partner, give: TR.give.slice(), get: TR.get.slice(), tab: TR.tab.slice(), pg: TR.pg.slice() } };
   if (id !== 'negotiate') { TR.sel = null; TR.dd = false; teamPick = null; }   // (the NEGOTIATE popup's tour leaves the page under it alone)
+  if (id === 'home') for (const k in HOME_REV) delete HOME_REV[k];
   tourGo(0);
 }
 function tourGo(i) {
@@ -3775,6 +3794,7 @@ function tourGo(i) {
   tour.i = Math.max(0, i);
   const st = tour.steps[tour.i];
   if (st.scr && results.screen !== st.scr) results.screen = st.scr;
+  if (st.rev) for (let j = 0; j < st.rev.length; j++) if (!HOME_REV[st.rev[j]]) HOME_REV[st.rev[j]] = uiNow();   // (v0.80: the home panel this step names flashes in)
   if (st.enter) st.enter();
   else if (tour.id === 'trade' && st.scr === 'tradeb' && !TR.partner) tourPractice(0);
   tour.more = false; tour.doneAt = 0; tour.base = st.doBase ? st.doBase() : null;   // (`do` steps: doBase = what to compare against, read once as the step opens)
@@ -3782,7 +3802,8 @@ function tourGo(i) {
 function tourEnd() {
   const s = tour.saved;
   if (tour.id === 'trade') { Object.assign(TR, { sel: s.sel, page: s.page, partner: s.partner, give: s.give, get: s.get, tab: s.tab, pg: s.pg }); TR.v++; TCX = null; }
-  results.screen = s.scr; const was = tour.id; tour = null;
+  results.screen = s.scr; const was = tour.id; tour = null; TUTQ.open = '';
+  if (!offPop && popQ.length) offPop = popQ.shift();   // (v0.80 TUTQ: a popup that waited behind the tour comes up now)
   if (was === 'pracAll') PR.tab = 'field';
   if (was === 'home') tutPrompt = LEAGUE.firstRun === 'after' ? 'setup' : null;   // (v0.77: no old tutorial question)   // (the intro is over: continue to the football tutorial? first franchise: the setup questions first)
 }
@@ -3792,8 +3813,10 @@ function unlWatch() {   // (from tourWatch, on the home screen with nothing else
   if (results.screen !== 'home' || UNL.used || !unlLive()) return;
   const U = LEAGUE.unl;
   for (const k in UNLOCKS) { const o = UNLOCKS[k].opt; if (typeof o === 'string' && U.on[o] && !U.on[k]) U.on[k] = 1; }   // (an event card made pointless by a later unlock: opens silently)
+  if (U.late && U.late.trade && unlTradeCardOK()) { delete U.late.trade; UNL.used = true; tutqShowUnl('trade'); return; }   // (v0.80: the FRONT OFFICE card held back until after year 2's first game)
   for (let id = unlNext(); id; id = unlNext()) {
     U.on[id] = 1; autosaveSoon();
+    if (id === 'trade' && !unlTradeCardOK()) { (U.late || (U.late = {})).trade = 1; continue; }   // (the button opens on schedule, its announcement waits)
     const c = UNLOCKS[id].card; if (!c) continue;   // (silent ones open and don't use up the visit)
     UNL.used = true;
     offPopShow({ title: c[0], lines: [c[1]], demo: unlDemo(c[2]), more: c[3], tip: { t: c[4], ico: c[5] }, unl: id, btns: [{ label: 'OK', green: true, on: () => { UNL.fx = id; UNL.fxT = uiNow(); } }] });
@@ -3808,6 +3831,17 @@ function unlFlash(b, id) {   // the button that just opened: a pulsing outline f
   const k = 0.5 + 0.5 * Math.sin(t * UNL_FX.rate * Math.PI * 2); menuMoving = true;
   ctx.save(); ctx.strokeStyle = `rgba(232,182,28,${0.35 + 0.65 * k})`; ctx.lineWidth = 4 + 4 * k; ctx.strokeRect(b.x - 6, b.y - 6, b.w + 12, b.h + 12); ctx.restore();
 }
+// v0.80 TUTQ: one tutorial thing on screen at a time. Field notes live in the game (FT), page tours + unlock cards + popups on the menus; this is the one gate between them:
+// a tour never starts over another tour or a popup (tourWatch), a popup asked for while a tour runs waits in popQ until tourEnd (tutqHold), the home screen shows at most ONE
+// new thing a visit (UNL.used: an unlock card or a tour started from home), the XP tour waits for XP earned from a game (LEAGUE.xpIntro, set by homeNews), the FRONT OFFICE
+// card waits for year 2's first game (unlTradeCardOK). Franchises with every feature open (unlockAll / ftSkip / COACH NOTES off) skip the waits: tutqOn() false.
+const TUTQ = { open: '', log: [] };
+const tutqOn = () => !!(LEAGUE && LEAGUE.ft && !career.unlockAll && !career.ftSkip && ftNotesOn());
+function tutqOpen(k) { if (TUTQ.open && TUTQ.open !== k && tour) { console.warn('[TUTQ] two open: ' + TUTQ.open + ' + ' + k); TUTQ.log.push(TUTQ.open + '+' + k); } TUTQ.open = k; }   // (the assert: never two at once)
+function tutqHold(p) { return !!(tour && tour.id !== 'negotiate' && results && !p.now); }   // (a popup while a page tour runs: after the tour)
+const tutqYear1 = () => tutqOn() && unlLive() && unlYear() === 1;   // (a rookie's takeover year: no record-book card, no expiring-contract alert, no coach upgrade arrow)
+const unlTradeCardOK = () => !tutqOn() || (!!season && unlYear() >= 2 && (season.offseason ? unlYear() > 2 : season.week >= 2));
+function tutqShowUnl(id) { const c = UNLOCKS[id].card; offPopShow({ title: c[0], lines: [c[1]], demo: unlDemo(c[2]), more: c[3], tip: { t: c[4], ico: c[5] }, unl: id, btns: [{ label: 'OK', green: true, on: () => { UNL.fx = id; UNL.fxT = uiNow(); } }] }); }
 function tourWatch() {   // the first time a tutorial's screen is open in this franchise
   if (results && results.screen !== 'home') UNL.used = false;   // (a new home visit may show the next unlock card)
   if (tour || !results || !season || exhibition || teamPick || offPop || tutPrompt) return;
@@ -3815,7 +3849,7 @@ function tourWatch() {   // the first time a tutorial's screen is open in this f
   if (offPop) return;
   if (career.tutOff) return;   // (the questionnaire's SHOW PAGE TOURS: off)
   const t = career.tut || {};
-  if (!t.xp && results.screen === 'home' && xpcOn() && unlOn('sched') && xpBank() >= 1 && !coinFly.length) { tourStart('xp'); return; }   // (the first XP in the bank: what it is and where it is spent)
+  if (!t.xp && results.screen === 'home' && xpcOn() && unlOn('sched') && LEAGUE.xpIntro && !UNL.used && season && !season.offseason && xpBank() >= 1 && !coinFly.length) { LEAGUE.xpIntro = 0; UNL.used = true; tourStart('xp'); return; }   // (v0.80: the first time he EARNS XP from a game, in season, as this visit's one new thing)
   if (!t.pencil && results.screen === 'roster' && rosterView.sel && DL_CARD.worn) { tourStart('pencil'); return; }   // (player decline: a worn career pencil)
   if (!t.pracAll && results.screen === 'practice' && PR.tab !== 'fac') tourStart('pracAll');
   else if (!t.prac && results.screen === 'practice' && PR.tab === 'fac') tourStart('prac');
@@ -4715,10 +4749,10 @@ const SET_CAT_ROWS = {
   rules: ['qtr', 'inj', 'pinj', 'wx', 'morale', 'flags', 'booth', 'dir'],
   franchise: ['scouts', 'deals', 'deadline', 'decline', 'simDef', 'spd', 'notes', 'setup'],
   sound: ['vol', 'volP', 'volC', 'volS', 'volM', 'volMu'],   // (vol = volDn + the bar + volUp = MASTER; the rest = one bar per channel, SETTINGS.vol)
-  shows: ['ht', 'pg', 'rep', 'recPop', 'batPop', 'taunt', 'post', 'ktips', 'ann'],
+  shows: ['ht', 'pg', 'shw', 'rep', 'recPop', 'batPop', 'taunt', 'post', 'ktips', 'ann'],
   graphics: ['bri', 'lite', 'fps', 'dark', 'side', 'flash'] };   // (bri = briDn + the brightness bar + briUp)
 const SET_BARS = { vol: 'volume', bri: 'brightness', volP: 'vol.players', volC: 'vol.crowd', volS: 'vol.sfx', volM: 'vol.menu', volMu: 'vol.music' };
-const SET_BAR_NAME = { volume: 'MASTER', brightness: 'BRIGHTNESS', 'vol.players': 'PLAYERS', 'vol.crowd': 'CROWD', 'vol.sfx': 'SFX', 'vol.menu': 'MENU', 'vol.music': 'MUSIC' };   // (the bar's label)   // bar rows: row id -> SETTINGS key (0-1, shown 0-100%; - / + = 10, a click or drag on the bar = any value)
+const SET_BAR_NAME = { volume: 'VOLUME', brightness: 'BRIGHTNESS', 'vol.players': 'PLAYERS', 'vol.crowd': 'CROWD', 'vol.sfx': 'SFX', 'vol.menu': 'MENU', 'vol.music': 'MUSIC' };   // (the bar's label)   // bar rows: row id -> SETTINGS key (0-1, shown 0-100%; - / + = 10, a click or drag on the bar = any value)
 const SET_ROW_KEYS = [...new Set(Object.values(SET_CAT_ROWS).flat().flatMap(k => SET_BARS[k] ? [k + 'Dn', k + 'Up'] : [k]))];
 const setRowOf = k => { const m = /^(.+)(Dn|Up)$/.exec(k); return m && SET_BARS[m[1]] ? m[1] : k; };   // (a bar's - / + key -> its row id)
 const SET_CAT_W = 165, SET_CAT_H = 110;
@@ -4735,7 +4769,7 @@ let setResetAt = 0;   // (when the first click armed it)
 const SET_RESET_MAP = {   // row key -> the SETTINGS keys it puts back to SETTINGS_FACTORY (missing there = deleted); difficulty keeps its own page and RESET
   autoSw: ['autoSwitch'], zoom: ['camZoom'], swap: ['swapSides'], inj: ['injuries'], pinj: ['pracInjuries'], wx: ['weather'], morale: ['morale'],
   flags: ['penalties', 'exPenalties'], booth: ['booth', 'exBooth'], dir: ['driveDir'], qtr: ['quarterMin'], scouts: ['scouts'], deals: ['contracts'], deadline: ['deadline'], decline: ['decline'],
-  simDef: ['simDefense'], spd: ['simST'], ann: ['announcers'], rep: ['replays'], recPop: ['hideRecPop'], ktips: ['hideKeyTips'], notes: ['coachNotes'], batPop: ['hideBattlePop'], taunt: ['taunts'],
+  simDef: ['simDefense'], spd: ['simST'], ann: ['announcers'], shw: ['shows'], rep: ['replays'], recPop: ['hideRecPop'], ktips: ['hideKeyTips'], notes: ['coachNotes'], batPop: ['hideBattlePop'], taunt: ['taunts'],
   post: ['post'], lite: ['liteMode'], fps: ['fps'], dark: ['darkMode'], side: ['sideline'], flash: ['flashes'], volDn: ['volume', 'vol'], briDn: ['brightness'],
   ht: ['halftime', 'ht'], pg: ['pregame', 'pg'], keys: ['binds'] };
 function setResetAll() {   // every setting on the settings pages back to its default (in a game: the locked ones stay)
@@ -4752,7 +4786,7 @@ function setResetAll() {   // every setting on the settings pages back to its de
   moraleSync(); slSetting(); buildRemap(); fpsCap.lock = false; fpsCap.over = 0; rebinding = null;
   saveSettings(); note(kept ? 'RESET. GAME SETTINGS STAY LOCKED' : 'SETTINGS RESET');
 }   // (on the main page; everything else lives in a category popup)
-const SET_POP = { x: 330, y: 70, w: 620, h: 580, rowX: 370, rowW: 540, top: 138, row: 40, gap: 8, tight: 9, gapT: 5, qtrH: 58, tipY: 560, done: { x: 370, y: 584, w: 540, h: 46 } };
+const SET_POP = { x: 330, y: 70, w: 620, h: 580, rowX: 370, rowW: 540, top: 138, row: 40, gap: 8, tight: 9, gapT: 5, gapT2: 2, qtrH: 58, tipY: 560, done: { x: 370, y: 584, w: 540, h: 46 } };
 const SET_POP_KEYS = { x: 240, y: 50, w: 800, h: 628, tipY: 150, done: { x: 760, y: 622, w: 240, h: 44 }, keyX: 280, keyW: 700, bar: 996 };   // (the CONTROLS popup)
 const SET_BTNS = {
   save: { x: 300, y: 104, w: 320, h: 46 }, load: { x: 660, y: 104, w: 320, h: 46 },
@@ -4769,7 +4803,7 @@ const SET_ROW_TEXT = {   // each row's NAME: VALUE (the old button labels on one
   dir: () => `DRIVE DIRECTION: ${DRIVE_DIRS[SETTINGS.driveDir || 'left'].toUpperCase()}`,
   scouts: () => `SCOUTS: ${SETTINGS.scouts !== false ? 'ON' : 'OFF'}`, deals: () => `CONTRACTS: ${SETTINGS.contracts !== false ? 'MANAGE' : 'AUTO'}`, deadline: () => `TRADE DEADLINE: ${SETTINGS.deadline !== false ? 'ON' : 'OFF'}`, decline: () => `PLAYER AGING: ${DL_MODE_TXT[declineMode()]}`,
   simDef: () => `CPU DEFENSE: ${simDefLocked() || SETTINGS.simDefense ? 'ON' : 'OFF'}`, spd: () => `SIMULATE KICKS: ${SETTINGS.simST ? 'ON' : 'OFF'}`, setup: () => 'SETUP QUESTIONS',
-  ann: () => `ANNOUNCERS: ${SETTINGS.announcers === false ? 'OFF' : 'ON'}`,
+  ann: () => `ANNOUNCERS: ${SETTINGS.announcers === false ? 'OFF' : 'ON'}`, shw: () => `SHOWS: ${SETTINGS.shows === 'SHORT' ? 'SHORT' : 'FULL'}`,
   ht: () => 'HALFTIME SHOW', pg: () => 'PREGAME SHOW', rep: () => `REPLAYS: ${SETTINGS.replays}`,
   notes: () => `COACH NOTES: ${SETTINGS.coachNotes !== false ? 'ON' : 'OFF'}`,
   recPop: () => `RECORD POPUPS: ${SETTINGS.hideRecPop ? 'OFF' : 'ON'}`, ktips: () => `KEY TIPS: ${SETTINGS.hideKeyTips ? 'OFF' : 'ON'}`, batPop: () => `BATTLE POPUPS: ${SETTINGS.hideBattlePop ? 'OFF' : 'ON'}`,
@@ -4788,7 +4822,7 @@ function setCatLayout() {   // park every row, then lay the open category's rows
     if (TUI.on) Object.assign(B.swap, { x: K.keyX, y: 570, w: K.keyW, h: 40 });
     return;
   }
-  let y = P.top; const gap = SET_CAT_ROWS[setCat].length >= P.tight ? P.gapT : P.gap;   // (a long list closes up so its last row stays above the tip line)
+  let y = P.top; const n = SET_CAT_ROWS[setCat].length, gap = n > P.tight ? P.gapT2 : n >= P.tight ? P.gapT : P.gap;   // (a long list closes up so its last row stays above the tip line)
   for (const k of SET_CAT_ROWS[setCat]) {
     if (SET_BARS[k]) { Object.assign(B[k + 'Dn'], { x: P.rowX, y, w: 60, h: P.row }); Object.assign(B[k + 'Up'], { x: P.rowX + P.rowW - 60, y, w: 60, h: P.row }); y += P.row + gap; continue; }
     const h = k === 'qtr' ? P.qtrH : P.row;
@@ -4813,6 +4847,7 @@ const SET_TIPS = {   // hover tips: ONE short line each, copy rules (plain, no p
   ktips: () => SETTINGS.hideKeyTips ? 'KEY TIPS: off. No key list in games.' : 'KEY TIPS: what to press, top left in games.',
   recPop: () => SETTINGS.hideRecPop ? 'RECORD POPUPS: off. The Post still reports them.' : 'RECORD POPUPS: a popup when a record falls.',
   ann: () => SETTINGS.announcers === false ? 'ANNOUNCERS: off. A quiet broadcast.' : 'ANNOUNCERS: two voices call the action.',
+  shw: () => SETTINGS.shows === 'SHORT' ? 'SHOWS: short. One card, then football.' : 'SHOWS: the full pregame, halftime and trophy shows.',
   flash: () => SETTINGS.flashes === false ? 'LIGHTNING FLASHES: off. Thunder still rolls.' : 'LIGHTNING FLASHES: lightning lights up the screen.',
   batPop: () => SETTINGS.hideBattlePop ? 'BATTLE POPUPS: off. Still in PRACTICE and the Post.' : 'BATTLE POPUPS: a popup when a big battle ends.',
   setup: () => 'SETUP QUESTIONS: answer the coaching questions again.',
@@ -5060,11 +5095,12 @@ function setLitDraw() {   // (drawSetCat) the row a search opened, outlined for 
 function setSearchKey(e) { return !!(typeof settingsOpen !== 'undefined' && settingsOpen && SETQ.qFoc && !setCat) && srchKey(SETQ_S, e); }
 // the halftime show's settings page (HALFTIME SHOW in settings): the master switch and one per segment (SETTINGS.halftime / SETTINGS.ht)
 let htUI = false;
-const HT_SEGS = [['highlights', 'HIGHLIGHTS'], ['league', 'AROUND THE LEAGUE'], ['historic', 'HISTORIC STATS'], ['qb', 'QB COMPARISON'], ['def', 'DEFENSE COMPARISON'], ['match', 'MATCHUP SPOTLIGHT']];
-const HT_PANEL = { x: 330, y: 90, w: 620, h: 540 };
-const HT_BTNS = { master: { x: 370, y: 160, w: 540, h: 54 }, segs: HT_SEGS.map((s, i) => ({ k: s[0], x: 390, y: 236 + i * 58, w: 500, h: 48 })), back: { x: 370, y: 570, w: 540, h: 48 } };
+const HT_SEGS = [['highlights', 'HIGHLIGHTS'], ['league', 'AROUND THE LEAGUE'], ['road', 'THE ROAD HERE'], ['historic', 'HISTORIC STATS'], ['qb', 'QB COMPARISON'], ['def', 'DEFENSE COMPARISON'], ['match', 'MATCHUP SPOTLIGHT'],
+  ['title', 'PLAYOFF TITLE'], ['path', 'PLAYOFF ROAD'], ['stars', 'BOWL STARS']];   // (v0.79 road = halftime of a playoff game; title / path / stars = the playoff pregame)
+const HT_PANEL = { x: 330, y: 64, w: 620, h: 600 };
+const HT_BTNS = { master: { x: 370, y: 126, w: 540, h: 50 }, segs: HT_SEGS.map((s, i) => ({ k: s[0], x: 390, y: 190 + i * 54, w: 500, h: 44 })), back: { x: 370, y: 604, w: 540, h: 46 } };   // (v0.79 seven rows a page)
 // (htUI = 'half' or 'pre': the pregame show has the same page with its four stat segments, SETTINGS.pregame / SETTINGS.pg)
-const htSegs = () => htUI === 'pre' ? HT_SEGS.filter(s => ['historic', 'qb', 'def', 'match'].includes(s[0])) : HT_SEGS;
+const htSegs = () => htUI === 'pre' ? HT_SEGS.filter(s => ['title', 'path', 'stars', 'historic', 'qb', 'def', 'match'].includes(s[0])) : HT_SEGS.filter(s => !['title', 'path', 'stars'].includes(s[0]));
 const htMasterKey = () => htUI === 'pre' ? 'pregame' : 'halftime', htSegKey = () => htUI === 'pre' ? 'pg' : 'ht', htSegOn = k => htUI === 'pre' ? pgOn(k) : htOn(k);
 function drawHtSettings() {
   ctx.fillStyle = 'rgba(0,0,0,0.55)'; ctx.fillRect(0, 0, W, H); uiModal();
@@ -5172,7 +5208,7 @@ function setTipLine(y, x, w) {   // the note (LOCKED...) or a one-line tip for t
   if (settingsNote) { ctx.font = 'bold 17px monospace'; ctx.fillStyle = RES.gold; ctx.fillText(settingsNote.text, x, y); return; }
   const keys = setCatKeys(), popTop = !setCat || !(dbgUI || htUI || spdUI);
   const hk = popTop && hoverPt && Object.keys(SET_TIPS).find(k => keys.includes(k) && inBtn(hoverPt, SET_BTNS[k]));
-  if (hk) { ctx.font = 'bold 13px monospace'; ctx.fillStyle = RES.dim; ctx.fillText(SET_TIPS[hk](), x, y, w); }
+  if (hk) {}   // (v0.78 clean-up: the small hover tip under the setting is no longer drawn; SET_TIPS stays for the settings search)
 }
 function drawQtrRow(b) {   // the quarter length: a slider, 1-8 minutes
   menuBtn(b, '', IN_GAME_PAPER.yellow, 24, q => {
@@ -5484,6 +5520,7 @@ function settingsClick(p) {
   else if (inBtn(p, B.ktips)) SETTINGS.hideKeyTips = !SETTINGS.hideKeyTips;   // (the in-game key tips, top left)
   else if (inBtn(p, B.recPop)) SETTINGS.hideRecPop = !SETTINGS.hideRecPop;   // (v0.52: the home screen's RECORD BOOK popup; the Post still reports every record)
   else if (inBtn(p, B.batPop)) SETTINGS.hideBattlePop = !SETTINGS.hideBattlePop;
+  else if (inBtn(p, B.shw)) SETTINGS.shows = SETTINGS.shows === 'SHORT' ? 'FULL' : 'SHORT';   // (v0.79 SHOWS: FULL / SHORT, looks only)
   else if (inBtn(p, B.ann)) { SETTINGS.announcers = SETTINGS.announcers === false; if (SETTINGS.announcers === false) annClear(true); }   // (ANNOUNCERS: off = annSay returns at once)
   else if (inBtn(p, B.flash)) SETTINGS.flashes = SETTINGS.flashes === false;   // (lightning flashes on screen; thunder and the storm's effects stay)
   else if (inBtn(p, B.ht)) htUI = 'half';
@@ -5589,8 +5626,9 @@ const SYNC_KEY = 'pocketPasser.account';   // this device's sign-in (never synce
 // v0.70: syncDirty = a pocketPasser.* key (other than the sign-in) was written or removed since syncNow last bundled; a clean check skips the bundle + hash and only asks the cloud.
 // Set by a hook on localStorage's setItem / removeItem, so no write can be missed. Starts true: the first check after a load always bundles
 let syncDirty = true;
+var syncKT = {};   // v0.78: when each pocketPasser.* key was last written here (ms), kept with the sign-in as acct.kt at every sync: the newest side wins a key both changed
 (function () {
-  const P = Storage.prototype, set0 = P.setItem, rem0 = P.removeItem, mark = (s, k) => { if (s === window.localStorage && typeof k === 'string' && k.startsWith('pocketPasser.') && k !== SYNC_KEY) syncDirty = true; };
+  const P = Storage.prototype, set0 = P.setItem, rem0 = P.removeItem, mark = (s, k) => { if (s === window.localStorage && typeof k === 'string' && k.startsWith('pocketPasser.') && k !== SYNC_KEY) { syncDirty = true; syncKT[k] = Date.now(); } };
   P.setItem = function (k, v) { mark(this, k); return set0.call(this, k, v); };
   P.removeItem = function (k) { mark(this, k); return rem0.call(this, k); };
 })();
@@ -5606,11 +5644,56 @@ function b64(a) { let s = ''; for (let i = 0; i < a.length; i += 0x8000) s += St
 function unb64(s) { const b = atob(s), a = new Uint8Array(b.length); for (let i = 0; i < b.length; i++) a[i] = b.charCodeAt(i); return a; }
 async function hexHash(algo, a) { return [...new Uint8Array(await crypto.subtle.digest(algo, a))].map(x => x.toString(16).padStart(2, '0')).join(''); }
 async function squeeze(a, zip) { return new Uint8Array(await new Response(new Blob([a]).stream().pipeThrough(zip ? new CompressionStream('gzip') : new DecompressionStream('gzip'))).arrayBuffer()); }
-function syncBundle() {   // this device's data as one string (keys sorted, so the same data always hashes the same)
+function syncBundle() {   // this device's data as one string (keys sorted, so the same data always hashes the same); device-only data never goes in (SYNC_DEV, the settings' GLOBAL_SET fields)
   const ks = [], o = {};
-  for (let i = 0; i < localStorage.length; i++) { const k = localStorage.key(i); if (k && k.startsWith('pocketPasser.') && k !== SYNC_KEY && k !== DEVICE_KEY) ks.push(k); }
-  ks.sort().forEach(k => o[k] = localStorage.getItem(k));
+  for (let i = 0; i < localStorage.length; i++) { const k = localStorage.key(i); if (k && k.startsWith('pocketPasser.') && k !== SYNC_KEY && k !== DEVICE_KEY && !SYNC_DEV.includes(k)) ks.push(k); }
+  ks.sort().forEach(k => { const v = localStorage.getItem(k); o[k] = k === SET_LS ? syncSetStrip(v) : v; });
   return JSON.stringify(o);
+}
+// --- v0.78 per-key merge: each side's changed keys are known from the per-key hashes of the last synced bundle (acct.kh). Changed on one side only = that side, no question;
+// changed on both: a save slot (+ its saveMeta row) = the choice popup for those slots only, anything else = the newer write (acct.kt here, the file's kt there)
+const SYNC_DEV = ['pocketPasser.rosterUI'], SET_LS = 'pocketPasser.settings';   // (device-only keys: never synced, never counted)
+const SYNC_SLOT = /^pocketPasser\.save\.(\d+)$/;
+function syncSetStrip(v) { try { const o = JSON.parse(v); if (!o || typeof o !== 'object') return v; for (const k of GLOBAL_SET) delete o[k]; return JSON.stringify(o); } catch (e) { return v; } }
+function syncSetDev() { const o = {}; try { const S = JSON.parse(localStorage.getItem(SET_LS) || '{}'); for (const k of GLOBAL_SET) if (k in S) o[k] = S[k]; } catch (e) {} return o; }   // (this device's own settings fields)
+function syncSetPatch(dev) { try { const S = JSON.parse(localStorage.getItem(SET_LS) || '{}'); Object.assign(S, dev); localStorage.setItem(SET_LS, JSON.stringify(S)); } catch (e) {} }
+const syncH = v => { if (v == null) return ''; let h = 2166136261 >>> 0; for (let i = 0; i < v.length; i++) { h ^= v.charCodeAt(i); h = Math.imul(h, 16777619) >>> 0; } return v.length.toString(36) + '.' + h.toString(36); };
+function syncKH(data) { const o = typeof data === 'string' ? JSON.parse(data) : data, r = {}; for (const k in o) r[k] = syncH(o[k]); return r; }
+function syncKTNow() { const kt = Object.assign({}, acct && acct.kt || {}, syncKT); return kt; }
+// local / cloud bundles (objects), base = acct.kh, lkt / ckt = write times, ct = the cloud file's time -> { M (both-changed slots kept from here), MC (from the cloud), took (a key comes from the cloud), push (a key goes up), slots }
+function syncMerge(L, C, base, lkt, ckt, ct, at) {
+  const M = {}, MC = {}, keys = new Set([...Object.keys(L), ...Object.keys(C)]), slots = []; let took = false, push = false;
+  const from = {};   // key -> 'l' | 'c' | 'x' (both: the choice)
+  for (const k of keys) {
+    if (k === SLOT_META) continue;
+    const lh = syncH(L[k]), ch = syncH(C[k]), bh = base ? base[k] || '' : null;
+    let w;
+    if (lh === ch) w = 'l';
+    else if (bh != null && lh === bh) w = 'c';
+    else if (bh != null && ch === bh) w = 'l';
+    else if (SYNC_SLOT.test(k)) { w = 'x'; slots.push(+k.match(SYNC_SLOT)[1]); }
+    else w = (lkt[k] || at + 1) >= (ckt[k] || ct || 0) ? 'l' : 'c';   // (newest wins; a key changed here since the last sync with no time = just after it)
+    from[k] = w;
+    const lv = L[k], cv = C[k], put = (O, v) => { if (v != null) O[k] = v; };
+    if (w === 'l') { put(M, lv); put(MC, lv); if (lh !== ch) push = true; }
+    else if (w === 'c') { put(M, cv); put(MC, cv); took = true; }
+    else { put(M, lv); put(MC, cv); push = true; took = true; }
+  }
+  // saveMeta: one row a slot, from the side its save came from
+  if (L[SLOT_META] != null || C[SLOT_META] != null) {
+    let lm = [], cm = []; try { lm = JSON.parse(L[SLOT_META] || '[]') || []; } catch (e) {} try { cm = JSON.parse(C[SLOT_META] || '[]') || []; } catch (e) {}
+    const n = Math.max(lm.length, cm.length), a = [], b = [];
+    for (let i = 0; i < n; i++) { const w = from['pocketPasser.save.' + i] || 'l'; a[i] = (w === 'c' ? cm[i] : lm[i]) ?? null; b[i] = (w === 'l' ? lm[i] : cm[i]) ?? null; }
+    M[SLOT_META] = JSON.stringify(a); MC[SLOT_META] = JSON.stringify(b);
+    if (M[SLOT_META] !== L[SLOT_META]) took = true;
+    if (M[SLOT_META] !== C[SLOT_META] || MC[SLOT_META] !== C[SLOT_META]) push = true;
+  }
+  const srt = O => { const r = {}; for (const k of Object.keys(O).sort()) r[k] = O[k]; return JSON.stringify(r); };
+  return { M: srt(M), MC: srt(MC), took, push, slots: slots.sort((x, y) => x - y) };
+}
+function syncSlotNames(data, slots) {   // 'SLOT 3 (PAT LEE)' for the choice popup
+  let m = []; try { m = JSON.parse(JSON.parse(data)[SLOT_META] || '[]') || []; } catch (e) {}
+  return slots.map(i => `SLOT ${i + 1}${m[i] && m[i].name ? ` (${String(m[i].name).toUpperCase()})` : ''}`).join(', ');
 }
 const bundleHash = s => hexHash('SHA-256', u8(s));
 function bundleInfo(s) {   // short summary for the choice screen
@@ -5624,8 +5707,8 @@ async function acctKey(user, pass) {
   return b64(new Uint8Array(await crypto.subtle.exportKey('raw', k)));
 }
 const aesKey = raw => crypto.subtle.importKey('raw', unb64(raw), 'AES-GCM', false, ['encrypt', 'decrypt']);
-async function seal(raw, user, data) {
-  const iv = crypto.getRandomValues(new Uint8Array(12)), z = !!window.CompressionStream, plain = u8(JSON.stringify({ user, data }));
+async function seal(raw, user, data, kt) {
+  const iv = crypto.getRandomValues(new Uint8Array(12)), z = !!window.CompressionStream, plain = u8(JSON.stringify(kt ? { user, data, kt } : { user, data }));
   const ct = new Uint8Array(await crypto.subtle.encrypt({ name: 'AES-GCM', iv }, await aesKey(raw), z ? await squeeze(plain, true) : plain));
   return JSON.stringify({ app: 'paper-passer', v: 1, z, iv: b64(iv), ct: b64(ct), t: Date.now(), ver: GAME_VERSION });
 }
@@ -5635,7 +5718,7 @@ async function unseal(raw, text) {   // -> { user, data, t }; throws 'pass' on a
   try { plain = new Uint8Array(await crypto.subtle.decrypt({ name: 'AES-GCM', iv: unb64(f.iv) }, await aesKey(raw), unb64(f.ct))); } catch (e) { throw new Error('pass'); }
   if (f.z) { if (!window.DecompressionStream) throw new Error('old'); plain = await squeeze(plain, false); }
   const o = JSON.parse(new TextDecoder().decode(plain));
-  return { user: o.user, data: o.data, t: f.t };
+  return { user: o.user, data: o.data, t: f.t, kt: o.kt || {} };
 }
 // GitHub contents API
 const ghTok = () => atob(SYNC.tok).split('').reverse().join('');
@@ -5678,17 +5761,18 @@ function syncApply(data, first) {   // first = [key, value]: a small record writ
   const o = JSON.parse(data), old = JSON.parse(syncBundle());
   const wipe = () => Object.keys(JSON.parse(syncBundle())).forEach(k => localStorage.removeItem(k));
   let need = 0, fit = 0; for (const k in o) need += k.length + o[k].length;
-  try { wipe(); if (first) localStorage.setItem(first[0], first[1]); for (const k in o) { localStorage.setItem(k, o[k]); fit += k.length + o[k].length; } }
+  const dev = syncSetDev();   // (v0.78: this device's looks / device settings stay its own)
+  try { wipe(); if (first) localStorage.setItem(first[0], first[1]); for (const k in o) { if (SYNC_DEV.includes(k)) continue; localStorage.setItem(k, o[k]); fit += k.length + o[k].length; } syncSetPatch(dev); }
   catch (e) {
     try { if (first) localStorage.removeItem(first[0]); wipe(); for (const k in old) localStorage.setItem(k, old[k]); } catch (e2) { console.error('sync: could not put the old data back', e2); }   // (the first record goes too: the old data must get its exact room back)
     const err = new Error('space'); err.need = need; err.fit = fit; console.warn('sync: cloud save too big for this device', mbOf(need), 'needed,', mbOf(fit), 'fit'); storeReport(true); throw err;
   }
 }
-async function syncTake(data, sha) {   // apply a cloud save, remember it as synced, restart the page so every screen reads it
+async function syncTake(data, sha, push, kh) {   // apply a cloud save (or a merge), remember it as synced, restart the page so every screen reads it (push = upload after the reload; kh = the cloud's per-key hashes)
   sync.taking = true; acctRender();   // (wipes + reloads: the popup can't be closed now)
   const prev = localStorage.getItem(SYNC_KEY);
   try {
-    acct.sha = sha; acct.hash = await bundleHash(data); acct.at = Date.now();   // (data is the other device's syncBundle: same sorted keys, so its hash = this device's after the apply)
+    acct.sha = sha; acct.hash = push ? 'merge' : await bundleHash(data); acct.at = Date.now(); acct.kh = kh || syncKH(data); acct.kt = syncKTNow();   // (data is the other device's syncBundle: same sorted keys, so its hash = this device's after the apply)
     syncApply(data, [SYNC_KEY, JSON.stringify(acct)]);   // (the sign-in record goes in first: acctStore swallows a full storage, which used to leave a fresh device signed out after the reload)
   } catch (e) {
     sync.taking = false;
@@ -5698,9 +5782,9 @@ async function syncTake(data, sha) {   // apply a cloud save, remember it as syn
   location.reload();
 }
 async function syncUpload(sha) {   // overwrite the cloud with this device
-  const local = syncBundle(), path = await acctPath(acct.user);
-  acct.sha = await ghPut(path, await seal(acct.key, acct.user, local), sha);
-  acct.hash = await bundleHash(local); acct.at = Date.now(); acctStore();
+  const local = syncBundle(), path = await acctPath(acct.user), kt = syncKTNow();
+  acct.sha = await ghPut(path, await seal(acct.key, acct.user, local, kt), sha);
+  acct.hash = await bundleHash(local); acct.at = Date.now(); acct.kh = syncKH(local); acct.kt = kt; acctStore();
 }
 const syncMenu = () => typeof results !== 'undefined' && results && results.screen === 'start' && !settingsOpen && !slotUI && !teamPick && !offPop && !(typeof ONL !== 'undefined' && ONL.on);
 async function syncNow(manual) {   // the auto / SYNC NOW step
@@ -5719,7 +5803,7 @@ async function syncNow(manual) {   // the auto / SYNC NOW step
         if (e.message !== 'conflict') throw e;
         const f = await ghGet(path);
         if (!f) await syncUpload(null);   // (the file is gone: write it again)
-        else { const c = await unseal(acct.key, f.text); if (c.data === local) { acct.sha = f.sha; acct.hash = h; acct.at = Date.now(); acctStore(); } else sync.wait = { kind: 'choose', data: c.data, t: c.t, sha: f.sha }; }
+        else { const c = await unseal(acct.key, f.text); if (c.data === local) { acct.sha = f.sha; acct.hash = h; acct.at = Date.now(); acct.kh = syncKH(local); acctStore(); } else await syncMergeWith(c, f, local); }
       }
     } else {   // unchanged here: is there a newer cloud save?
       const f = await ghGet(path, sync.etag);
@@ -5727,12 +5811,18 @@ async function syncNow(manual) {   // the auto / SYNC NOW step
       else if (!f) await syncUpload(null);
       else {
         sync.etag = f.etag;
-        if (f.sha !== acct.sha) { const c = await unseal(acct.key, f.text); sync.wait = { kind: 'pull', data: c.data, sha: f.sha }; }
+        if (f.sha !== acct.sha) { const c = await unseal(acct.key, f.text); sync.wait = { kind: 'pull', data: c.data, sha: f.sha, kh: syncKH(c.data) }; }
         else { acct.at = Date.now(); acctStore(); }
       }
     }
   } catch (e) { syncDirty = true; sync.err = syncErrText(e); if (!(e && e.message) || e instanceof TypeError || navigator.onLine === false) { sync.offline = true; sync.err = 'OFFLINE: WILL SYNC WHEN THE INTERNET IS BACK'; } }
   sync.busy = false; syncGate(); acctRender();
+}
+async function syncMergeWith(c, f, local) {   // (syncNow) both sides changed since the last sync: merge per key; only slots changed on both sides ask
+  const L = JSON.parse(local || syncBundle()), C = JSON.parse(c.data), m = syncMerge(L, C, acct.kh || null, syncKTNow(), c.kt || {}, c.t, acct.at || 0), ckh = syncKH(C);
+  if (m.slots.length) { sync.wait = { kind: 'choose', data: m.MC, mine: m.M, slots: m.slots, t: c.t, sha: f.sha, kh: ckh, pushC: m.MC !== c.data }; return; }
+  if (m.took) { sync.wait = { kind: 'merge', data: m.M, sha: f.sha, push: m.push, kh: ckh }; return; }   // (cloud keys to take: applied on the main menu, then pushed)
+  if (m.push) { acct.kh = ckh; await syncUpload(f.sha); }
 }
 const syncInGame = () => typeof results === 'undefined' || !results || (typeof ONL !== 'undefined' && ONL.on);   // (a game or an online match is live: no sync work)
 async function syncGate() {   // a pull / choice waits for the main menu (never mid-game)
@@ -5742,8 +5832,11 @@ async function syncGate() {   // a pull / choice waits for the main menu (never 
   if (w.kind === 'pull') {
     sync.wait = null;
     if (await bundleHash(syncBundle()) !== acct.hash) return;   // (changed here meanwhile: the next sync turns it into a choice)
-    try { await syncTake(w.data, w.sha); } catch (e) { sync.err = syncErrText(e); }
-  } else if (!acctUI) { acctOpen(); acctUI.view = 'choose'; acctUI.choose = { data: w.data, t: w.t, sha: w.sha, local: syncBundle() }; sync.wait = null; acctRender(); }
+    try { await syncTake(w.data, w.sha, false, w.kh); } catch (e) { sync.err = syncErrText(e); }
+  } else if (w.kind === 'merge') {
+    sync.wait = null;
+    try { await syncTake(w.data, w.sha, w.push, w.kh); } catch (e) { sync.err = syncErrText(e); }
+  } else if (!acctUI) { acctOpen(); acctUI.view = 'choose'; acctUI.choose = { data: w.data, t: w.t, sha: w.sha, local: syncBundle(), mine: w.mine, slots: w.slots, kh: w.kh, pushC: w.pushC }; sync.wait = null; acctRender(); }
 }
 async function acctSignIn(create) {
   const U = acctUI, user = String(U.u || '').trim().toLowerCase(), pass = String(U.p || '');
@@ -5756,12 +5849,12 @@ async function acctSignIn(create) {
     if (create) {
       if (f) throw new Error('taken');
       const sha = await ghPut(path, await seal(key, user, local), null);
-      acct = { user, key, sha, hash: h, at: Date.now() }; acctStore(); U.p = U.p2 = ''; U.note = 'ACCOUNT CREATED. THIS DEVICE IS SYNCED.';
+      acct = { user, key, sha, hash: h, at: Date.now(), kh: syncKH(local) }; acctStore(); U.p = U.p2 = ''; U.note = 'ACCOUNT CREATED. THIS DEVICE IS SYNCED.';
     } else {
       if (!f) throw new Error('nouser');
       const c = await unseal(key, f.text);
       U.p = '';
-      if (c.data === local) { acct = { user, key, sha: f.sha, hash: h, at: Date.now() }; acctStore(); U.note = 'SIGNED IN. ALREADY UP TO DATE.'; }
+      if (c.data === local) { acct = { user, key, sha: f.sha, hash: h, at: Date.now(), kh: syncKH(local) }; acctStore(); U.note = 'SIGNED IN. ALREADY UP TO DATE.'; }
       else if (bundleEmpty(local)) {
         acct = { user, key, sha: null, hash: null, at: 0 }; sync.busy = false; sync.busyNote = '';
         try { await syncTake(c.data, f.sha); return; } catch (e) { acct = null; throw e; }   // (didn't fit: not signed in, so nothing pushes this empty device over the cloud)
@@ -5776,6 +5869,10 @@ async function acctChoose(useCloud) {
   if (c.pending) acct = { user: c.pending.user, key: c.pending.key, sha: c.sha, hash: null, at: 0 };
   sync.busy = true; U.note = sync.busyNote = useCloud ? 'LOADING CLOUD SAVE...' : 'UPLOADING...'; acctRender();
   try {
+    if (c.slots) {   // (v0.78: the merge decided every other key; this choice is only the slots changed on both sides)
+      if (useCloud) { await syncTake(c.data, c.sha, c.pushC, c.kh); return; }
+      if (c.mine !== c.local) { await syncTake(c.mine, c.sha, true, c.kh); return; }   // (keys from the cloud too: applied, then uploaded after the reload)
+    }
     if (useCloud) { await syncTake(c.data, c.sha); return; }
     await syncUpload(c.sha); U.view = 'in'; U.choose = null; U.note = 'UPLOADED. THIS DEVICE IS THE CLOUD SAVE NOW.';
   } catch (e) { U.note = syncErrText(e); if (c.pending) { acct = null; } if (!c.pending || acctUI !== U) sync.err = U.note; }
@@ -5858,8 +5955,9 @@ function acctRender() {
   if (!syncOn()) h += p("Cloud sync isn't in this build yet.");
   else if (U.view === 'choose') {
     const c = U.choose;
-    h += p('This device and the cloud differ. Keep which one?', 'var(--ink)');
-    h += p(`CLOUD, ${syncAgo(c.t)}: ${bundleInfo(c.data)}`) + p(`THIS DEVICE: ${bundleInfo(c.local)}`);
+    if (c.slots) h += p(`Changed on both: ${esc(syncSlotNames(c.mine || c.local, c.slots))}. Keep which?`, 'var(--ink)') + p(`CLOUD, ${syncAgo(c.t)}`);   // (v0.78: everything else is merged already)
+    else { h += p('This device and the cloud differ. Keep which one?', 'var(--ink)');
+    h += p(`CLOUD, ${syncAgo(c.t)}: ${bundleInfo(c.data)}`) + p(`THIS DEVICE: ${bundleInfo(c.local)}`); }
     h += row(btn('cloud', 'USE CLOUD', P.blue), btn('upload', 'KEEP THIS DEVICE', P.green));
   } else if (acct) {
     h += p(`Signed in as <span style="color:var(--ink)">${esc(acct.user.toUpperCase())}</span>`) + p(`Last synced: ${sync.busy ? 'SYNCING...' : syncAgo(acct.at)}`);
@@ -6515,17 +6613,15 @@ const QS_PAGES = [   // id, tab label, tab colour, the coach's line
   { id: 'realism', tab: 'REALISM',  col: '#d4f0ea', say: 'How real should Sundays feel?' },
   { id: 'refs',    tab: 'REFS',     col: '#f4f4f4', say: 'Want the stripes calling it tight?' },
   { id: 'style',   tab: 'STYLE',    col: '#e3d9ff', say: 'A little swagger never hurt anybody.' },
-  { id: 'general', tab: 'GENERAL',  col: '#ffe2c2', say: 'These ones stick for every save on this device.' },
-  { id: 'help',    tab: 'HELP',     col: '#ddf5c4', say: 'Need a hand finding your way around?' },
   { id: 'sign',    tab: 'SIGN',     col: '#f6d6ff', say: "Looks good. Sign it and let's go win some games!" },
 ];
 const QS_REC = { simDefense: false, contracts: true, scouts: true, injuries: true, weather: true, taunts: 'NORMAL', replays: 'BIG PLAYS', tours: true, penalties: true, booth: true, decline: 'mine' };   // USE RECOMMENDED (this save's answers; GENERAL's device-wide ones are left as they are)
 const QS_TAB = i => { const st = Math.min(72, Math.floor(612 / qsPages().length)); return { x: QS_BOARD.x + QS_BOARD.w - 6, y: 96 + i * st, w: 66, h: st - 6 }; };   // (9 tabs with the locker: a little tighter so the last ends on the board)
 const QS_BTN = { back: { x: 338, y: 630, w: 136, h: 54 }, rec: { x: 524, y: 630, w: 196, h: 54 }, next: { x: 768, y: 630, w: 136, h: 54 } };
-const QS_CARD = (i, y = 200, h = 300) => ({ x: 350 + i * 284, y, w: 262, h });
+const QS_CARD = (i, y = 200, h = 300, n = 2) => n >= 3 ? { x: 350 + i * 184, y, w: 172, h } : { x: 350 + i * 284, y, w: 262, h };   // (n = cards in the group: three narrower ones still fit inside the paper, 322..918)
+const QS_R0 = { realism: 5.55 };   // (a page's rows below its cards: realism's Weather sits under the aging cards, above the footer)
 const QS_ROW = i => ({ x: 360, y: 206 + i * 56, w: 530, h: 48 });
 const QS_SIGN = { x: 420, y: 420, w: 400, h: 92 };
-const QS_HELP = { acct: { x: 380, y: 330, w: 220, h: 64 }, keys: { x: 640, y: 330, w: 220, h: 64 } };
 const qsPages = () => QS ? (QS.only ? QS_PAGES.filter(p => p.id === QS.only) : QS_PAGES.filter(p => QS.full || p.id !== 'locker')) : QS_PAGES;   // (QS.only: one page alone, the new franchise's locker)
 const qsPg = () => qsPages()[QS.page] || qsPages()[0];
 function qsOpen(full, only) {
@@ -6617,7 +6713,7 @@ const QS_DEMO = {
     const u = (t % 3.2) / 3.2, m = Math.min(1, u / 0.6), cy = y + h * 0.45, mid = x + w * 0.55;
     ctx.fillStyle = 'rgba(58,111,176,0.6)'; ctx.fillRect(x + 8, cy - 18, (mid - x - 8) * m, 14);
     ctx.fillStyle = 'rgba(192,69,58,0.6)'; ctx.fillRect(x + w - 8 - (x + w - 8 - mid) * m, cy + 4, (x + w - 8 - mid) * m, 14);
-    ctx.fillStyle = RES.dim; ctx.font = 'bold 11px monospace'; ctx.textAlign = 'left'; ctx.textBaseline = 'middle'; ctx.fillText('OFFER', x + 8, cy - 28); ctx.textAlign = 'right'; ctx.fillText('ASK', x + w - 8, cy + 30);
+    ctx.fillStyle = RES.line; ctx.font = 'bold 11px monospace'; ctx.textAlign = 'left'; ctx.textBaseline = 'middle'; ctx.fillText('OFFER', x + 8, cy - 28); ctx.textAlign = 'right'; ctx.fillText('ASK', x + w - 8, cy + 30);
     if (u > 0.62) qsStamp(mid, cy, 'SIGNED', '#2f8f3a', -0.12, Math.max(1, 1.8 - (u - 0.62) * 10));
   },
   auto(x, y, w, h, t) {   // a manila folder gets an AUTO stamp
@@ -6632,7 +6728,7 @@ const QS_DEMO = {
     ctx.strokeStyle = RES.line; ctx.lineWidth = 2; ctx.beginPath(); ctx.moveTo(x + 10, cy); ctx.lineTo(x + w - 10, cy); ctx.stroke();
     ctx.strokeStyle = '#3a6fb0'; ctx.lineWidth = 3; ctx.beginPath(); ctx.moveTo(cx - half + 6, cy - 12); ctx.lineTo(cx - half, cy - 12); ctx.lineTo(cx - half, cy + 12); ctx.lineTo(cx - half + 6, cy + 12);
     ctx.moveTo(cx + half - 6, cy - 12); ctx.lineTo(cx + half, cy - 12); ctx.lineTo(cx + half, cy + 12); ctx.lineTo(cx + half - 6, cy + 12); ctx.stroke();
-    ctx.fillStyle = RES.dim; ctx.font = 'bold 12px monospace'; ctx.textAlign = 'center'; ctx.textBaseline = 'middle'; ctx.fillText('C', x + 14, cy - 20); ctx.fillText('A', x + w - 14, cy - 20);
+    ctx.fillStyle = RES.line; ctx.font = 'bold 12px monospace'; ctx.textAlign = 'center'; ctx.textBaseline = 'middle'; ctx.fillText('C', x + 14, cy - 20); ctx.fillText('A', x + w - 14, cy - 20);
     if (n >= 1) { ctx.fillStyle = '#3a6fb0'; ctx.font = 'bold 18px monospace'; ctx.fillText('B+', cx, cy - 26); }
   },
   simple(x, y, w, h, t) {   // a fuzzy grade
@@ -6694,17 +6790,14 @@ function qsCard(r, demo, name, line, picked, rec, t) {   // a big choice: a penc
   const dh = Math.round(r.h * 0.48);
   ctx.save(); ctx.beginPath(); ctx.rect(10, 10, r.w - 20, dh - 10); ctx.clip(); QS_DEMO[demo](10, 10, r.w - 20, dh - 10, t); ctx.restore();
   ctx.strokeStyle = 'rgba(34,48,90,0.3)'; ctx.lineWidth = 1; ctx.strokeRect(10, 10, r.w - 20, dh - 10);
-  ctx.fillStyle = picked ? '#2a62b0' : ink; ctx.font = 'bold 19px monospace'; ctx.textAlign = 'center'; ctx.textBaseline = 'middle'; ctx.fillText(name, r.w / 2, dh + 22);
-  ctx.fillStyle = RES.dim; ctx.font = `bold 13px ${CAR_HAND}`;
-  wrapLines(line, 32).slice(0, 3).forEach((l, j) => ctx.fillText(l, r.w / 2, dh + 48 + j * 17));
+  ctx.fillStyle = picked ? '#2a62b0' : ink; ctx.textAlign = 'center'; ctx.textBaseline = 'middle'; carFont(Math.min(34, (r.h - dh) * 0.4), true, r.w - 70, name); ctx.fillText(name, r.w / 2, dh + (r.h - dh) / 2 - 4, r.w - 24);   // (the card's line stays in the data, not drawn: the name fills the space)
   if (picked) { ctx.strokeStyle = '#2a62b0'; ctx.lineWidth = 3; ctx.lineCap = 'round'; ctx.beginPath(); ctx.moveTo(14, r.h - 22); ctx.lineTo(22, r.h - 12); ctx.lineTo(38, r.h - 32); ctx.stroke(); }
   ctx.restore();
   if (rec) qsStamp(r.x + r.w - 56, r.y + r.h - 18, 'RECOMMENDED', '#c0392b', -0.1, 1, 12);
 }
 function qsRow(i, label, kind, val, opts) {   // a small setting on the ruled lines: 'check' (val bool), 'cycle' (val text), 'slider' (val 0-1)
   const r = QS_ROW(i), ink = RES.line, cy = r.y + r.h / 2, hov = hoverPt && inBtn(hoverPt, r);
-  ctx.fillStyle = ink; ctx.font = `bold 19px ${CAR_HAND}`; ctx.textAlign = 'left'; ctx.textBaseline = 'middle'; ctx.fillText(label, r.x, cy);
-  if (opts && opts.note) { ctx.fillStyle = RES.dim; ctx.font = `bold 12px ${CAR_HAND}`; ctx.fillText(opts.note, r.x, cy + 18); }
+  ctx.fillStyle = ink; carFont(26); ctx.textAlign = 'left'; ctx.textBaseline = 'middle'; ctx.fillText(label, r.x, cy, r.w - (kind === 'slider' ? 290 : kind === 'cycle' ? 240 : 60));   // (the row's note is not drawn: the label fills the line)
   const bx = r.x + r.w - 36;
   if (kind === 'check') {
     ctx.fillStyle = '#fffdf4'; ctx.fillRect(bx, cy - 16, 32, 32); ctx.strokeStyle = ink; ctx.lineWidth = hov ? 3 : 2.2;
@@ -6713,7 +6806,7 @@ function qsRow(i, label, kind, val, opts) {   // a small setting on the ruled li
   } else if (kind === 'cycle') {
     const cx = r.x + r.w - 110; ctx.strokeStyle = ink; ctx.lineWidth = hov ? 2.8 : 2; ctx.lineCap = 'round';
     for (const d of [-1, 1]) { const ax = cx + d * 100; ctx.beginPath(); ctx.moveTo(ax - d * 6, cy - 9); ctx.lineTo(ax + d * 4, cy); ctx.lineTo(ax - d * 6, cy + 9); ctx.stroke(); }
-    ctx.fillStyle = '#2a62b0'; ctx.font = 'bold 17px monospace'; ctx.textAlign = 'center'; ctx.fillText(val, cx, cy + 1);
+    ctx.fillStyle = '#2a62b0'; ctx.textAlign = 'center'; carFont(22, true, 176, String(val)); ctx.fillText(val, cx, cy + 1, 180);
     ctx.lineCap = 'butt';
   } else if (kind === 'slider') {
     const x0 = r.x + r.w - 230, x1 = r.x + r.w - 20;
@@ -6722,7 +6815,7 @@ function qsRow(i, label, kind, val, opts) {   // a small setting on the ruled li
     const hx = x0 + (x1 - x0) * val;
     ctx.save(); ctx.translate(hx, cy - 4); ctx.rotate(0.5); ctx.fillStyle = '#ffd94a'; ctx.fillRect(-4, -30, 8, 26); ctx.fillStyle = '#f2c9a0'; ctx.beginPath(); ctx.moveTo(-4, -4); ctx.lineTo(4, -4); ctx.lineTo(0, 6); ctx.closePath(); ctx.fill();
     ctx.fillStyle = '#d96a6a'; ctx.fillRect(-4, -36, 8, 6); ctx.strokeStyle = ink; ctx.lineWidth = 1.2; ctx.strokeRect(-4, -30, 8, 26); ctx.restore();
-    ctx.fillStyle = ink; ctx.font = 'bold 14px monospace'; ctx.textAlign = 'right'; ctx.fillText(`${Math.round(val * 100)}%`, x0 - 14, cy + 1);
+    ctx.fillStyle = ink; carFont('value', true); ctx.textAlign = 'right'; ctx.fillText(`${Math.round(val * 100)}%`, x0 - 14, cy + 1);
   }
 }
 const qsRowsOf = id => ({   // [label, kind, value getter, setter on a tap (p = the point), note]
@@ -6731,13 +6824,6 @@ const qsRowsOf = id => ({   // [label, kind, value getter, setter on a tap (p = 
     ['Taunts', 'cycle', () => SETTINGS.taunts || 'NORMAL', () => { const L = Object.keys(CELEB.tauntSet); qsSet('taunts', L[(L.indexOf(SETTINGS.taunts || 'NORMAL') + 1) % L.length]); }, 'how often a celebration gets in their face'],
     ['Instant replays', 'cycle', () => SETTINGS.replays, () => qsSet('replays', REPLAY_MODES[(REPLAY_MODES.indexOf(SETTINGS.replays) + 1) % REPLAY_MODES.length]), 'which plays run back by themselves'],
   ],
-  general: [
-    ['Volume', 'slider', () => SETTINGS.volume, p => { const x0 = QS_ROW(0).x + QS_ROW(0).w - 230; if (p.x < x0 - 24) return; SETTINGS.volume = Math.round(Math.max(0, Math.min(1, (p.x - x0) / 210)) * 100) / 100; saveSettings(); catchSfx(); }],
-    ['Dark mode', 'check', () => !!SETTINGS.darkMode, () => qsSet('darkMode', !SETTINGS.darkMode), 'grey menus for the night'],
-    ['Graphics', 'cycle', () => gfxMode(), () => qsSet('liteMode', gfxNext()), 'PERFORMANCE = lighter looks for slow devices, QUALITY = sharpest (AUTO = lighter online only)'],
-    ['Sideline people', 'cycle', () => SETTINGS.sideline || 'ALL', () => qsSet('sideline', SL_MODES[(SL_MODES.indexOf(SETTINGS.sideline || 'ALL') + 1) % SL_MODES.length]), 'benches, crews and cheerleaders'],
-  ],
-  help: [['Show page tours', 'check', () => QS.tours, () => qsSet('tours', !QS.tours), 'a quick walk-through the first time you open a page']],
 })[id] || [];
 const qsCardsOf = id => ({   // rows of [left, right] choices: { demo, name, line, on (picked?), set, rec }
   gameday: [{ q: "Who plays the other team's drives?", y: 220, h: 330, c: [
@@ -6750,10 +6836,10 @@ const qsCardsOf = id => ({   // rows of [left, right] choices: { demo, name, lin
     { q: 'Scouting', y: 400, h: 180, c: [
       { demo: 'scouts', name: 'HIRE SCOUTS', line: 'Two scouts narrow down what each prospect really is.', on: () => SETTINGS.scouts !== false, set: () => qsSet('scouts', true), rec: true },
       { demo: 'simple', name: 'SIMPLE', line: 'One fuzzy grade per prospect. No staff to manage.', on: () => SETTINGS.scouts === false, set: () => qsSet('scouts', false) }] }],
-  realism: [{ q: 'Injuries', y: 192, h: 180, c: [
+  realism: [{ q: 'Injuries', y: 192, h: 136, c: [
     { demo: 'hurt', name: 'INJURIES ON', line: 'Big hits can knock players out for plays, games or weeks.', on: () => SETTINGS.injuries !== false, set: () => qsSet('injuries', true), rec: true },
     { demo: 'tough', name: 'INJURIES OFF', line: 'Everyone always gets right back up.', on: () => SETTINGS.injuries === false, set: () => qsSet('injuries', false) }] },
-    { q: 'Player aging', y: 400, h: 180, c: [
+    { q: 'Player aging', y: 366, h: 136, c: [
       { demo: 'pencilOff', name: 'OFF', line: 'Nobody slows down. Only retirement ends a career.', on: () => declineMode() === 'off', set: () => qsSet('decline', 'off') },
       { demo: 'pencil', name: 'MY TEAM', line: 'Your vets wear down with age and mileage.', on: () => declineMode() === 'mine', set: () => qsSet('decline', 'mine'), rec: true },
       { demo: 'pencilLg', name: 'WHOLE LEAGUE', line: 'Every team ages the same way yours does.', on: () => declineMode() === 'league', set: () => qsSet('decline', 'league') }] }],
@@ -6791,7 +6877,7 @@ function qsTabs(bx) {
     ctx.fillStyle = pg.col; ctx.beginPath(); ctx.roundRect(x - 6, r.y, out + 6, r.h - 6, [0, 10, 10, 0]); ctx.fill();
     ctx.strokeStyle = cur ? RES.line : 'rgba(34,48,90,0.4)'; ctx.lineWidth = cur ? 2.4 : 1.2; ctx.stroke();
     ctx.save(); ctx.translate(x + out / 2 + 2, r.y + (r.h - 6) / 2); ctx.rotate(Math.PI / 2);
-    ctx.fillStyle = RES.line; ctx.font = `bold ${pg.tab.length > 7 ? 10 : 11}px monospace`; ctx.textAlign = 'center'; ctx.textBaseline = 'middle'; ctx.fillText(pg.tab, 0, 0);
+    ctx.fillStyle = RES.line; carFont('note', true); ctx.textAlign = 'center'; ctx.textBaseline = 'middle'; ctx.fillText(pg.tab, 0, 0, r.h - 4);
     ctx.restore();
   });
 }
@@ -6804,13 +6890,13 @@ function qsCoach(cx, cy, text) {   // the coach's face + a speech bubble with th
   ctx.strokeStyle = RES.line; ctx.lineWidth = 2; ctx.beginPath(); ctx.roundRect(bx, by, bw, bh, 18); ctx.stroke();
   ctx.fillStyle = '#fffdf4'; ctx.fillRect(cx - 28, by + bh - 3, 32, 6);
   ctx.beginPath(); ctx.moveTo(cx - 30, by + bh); ctx.lineTo(cx - 6, by + bh + 34); ctx.lineTo(cx + 6, by + bh); ctx.stroke();
-  ctx.fillStyle = RES.line; ctx.font = `bold 17px ${CAR_HAND}`; ctx.textAlign = 'left'; ctx.textBaseline = 'middle';
-  lines.forEach((l, j) => ctx.fillText(l, bx + 16, by + 26 + j * 24));
+  ctx.fillStyle = RES.line; carFont('value'); ctx.textAlign = 'left'; ctx.textBaseline = 'middle';
+  lines.forEach((l, j) => ctx.fillText(l, bx + 16, by + 26 + j * 24, bw - 26));
 }
 function qsTitle(text, sub) {
-  ctx.fillStyle = RES.line; ctx.font = `bold 32px ${CAR_HAND}`; ctx.textAlign = 'left'; ctx.textBaseline = 'middle'; ctx.fillText(text, 362, 128);
+  ctx.fillStyle = RES.line; carFont('title'); ctx.textAlign = 'left'; ctx.textBaseline = 'middle'; ctx.fillText(text, 362, 128);
   carScribble(358, 366 + ctx.measureText(text).width, 150, 2.4, '#d52b2b', 3, text.length);
-  if (sub) { ctx.fillStyle = RES.dim; ctx.font = `bold 15px ${CAR_HAND}`; ctx.fillText(sub, 362, 176); }
+  if (sub) { ctx.fillStyle = RES.line; carFont('value'); ctx.fillText(sub, 362, 176); }
 }
 function qsPageBody(id, t, now) {
   const P = QS_PAGES.find(q => q.id === id);
@@ -6819,16 +6905,13 @@ function qsPageBody(id, t, now) {
   else if (id === 'realism') qsTitle('Realism');
   else if (id === 'refs') qsTitle('Officials');
   else if (id === 'style') qsTitle('Style');
-  else if (id === 'general') qsTitle('General', 'applies to every save');
-  else if (id === 'help') qsTitle('Help');
   else if (id === 'sign') qsTitle('Sign here');
   for (const g of qsCardsOf(id)) {
-    ctx.fillStyle = RES.line; ctx.font = `bold 18px ${CAR_HAND}`; ctx.textAlign = 'left'; ctx.textBaseline = 'middle'; ctx.fillText(g.q, 362, g.y - 16);
-    g.c.forEach((c, i) => qsCard(QS_CARD(i, g.y, g.h), c.demo, c.name, c.line, c.on(), c.rec, t));
+    ctx.fillStyle = RES.line; carFont('head'); ctx.textAlign = 'left'; ctx.textBaseline = 'middle'; ctx.fillText(g.q, 362, g.y - 16, 540);
+    g.c.forEach((c, i) => qsCard(QS_CARD(i, g.y, g.h, g.c.length), c.demo, c.name, c.line, c.on(), c.rec, t));
   }
-  const rows = qsRowsOf(id), r0 = id === 'realism' ? 5 : 0;
-  rows.forEach((r, i) => qsRow(i + r0, r[0], r[1], r[2](), { note: r[4] }));
-  if (id === 'help') { menuBtn(QS_HELP.acct, 'ACCOUNT', RES.bright, 20); menuBtn(QS_HELP.keys, 'KEYBINDS', RES.bright, 20); }
+  const rows = qsRowsOf(id), r0 = QS_R0[id] || 0;
+  rows.forEach((r, i) => qsRow(i + r0, r[0], r[1], r[2]()));
   if (id === 'sign') qsSignPage(t, now);
   if (id !== 'sign') { ctx.fillStyle = '#2a62b0'; ctx.font = `bold 16px ${CAR_HAND}`; ctx.textAlign = 'center'; ctx.textBaseline = 'middle'; ctx.fillText('Change this anytime in Settings.', 620, 612); }
 }
@@ -6836,16 +6919,19 @@ const qsAnswers = () => [   // the sign page's checklist: [label, answer]
   ...(QS.full ? [['Favorite team', NFL[career.team] ? NFL[career.team].nick : '-'], ['Hiring', (QS_HIRE.find(h => h.id === (career.hire || 'surprise')) || QS_HIRE[3]).short]] : []),
   ["Their drives", SETTINGS.simDefense ? 'CPU DEFENSE' : 'PLAY DEFENSE'], ['Contracts', SETTINGS.contracts === false ? 'AUTOMATIC' : 'NEGOTIATE'], ['Scouting', SETTINGS.scouts === false ? 'SIMPLE' : 'SCOUTS'],
   ['Injuries', SETTINGS.injuries === false ? 'OFF' : 'ON'], ['Weather', SETTINGS.weather === false ? 'OFF' : 'ON'], ['Penalties', SETTINGS.penalties === false ? 'OFF' : 'ON'], ['Booth review', SETTINGS.booth === false ? 'OFF' : 'ON'], ['Taunts', SETTINGS.taunts || 'NORMAL'], ['Replays', SETTINGS.replays],
-  ['Volume', `${Math.round(SETTINGS.volume * 100)}%`], ['Dark mode', SETTINGS.darkMode ? 'ON' : 'OFF'], ['Graphics', gfxMode()], ['Sideline', SETTINGS.sideline || 'ALL'], ['Page tours', QS.tours ? 'ON' : 'OFF'],
 ];
+const QS_LIST = { x: 350, y: 200, w: 556, bot: 404, gap: 12, lh: 1.25, max: 30 };   // the sign page's checklist: two columns fitted to this box (the widest line to the column, capped by the height)
 function qsSignPage(t, now) {
-  const A = qsAnswers(), half = Math.ceil(A.length / 2);
+  const A = qsAnswers(), half = Math.ceil(A.length / 2), L = QS_LIST, cw = (L.w - L.gap) / 2;
+  ctx.font = `bold 20px ${CAR_HAND}`; let lw = 0; for (const [l] of A) lw = Math.max(lw, ctx.measureText(l + ':').width);
+  ctx.font = 'bold 20px monospace'; let vw = 0; for (const [, v] of A) vw = Math.max(vw, ctx.measureText(String(v).slice(0, 14)).width);
+  const fs = Math.max(CAR_TYPE.floor, Math.floor(Math.min(L.max, 20 * (cw - 28) / (lw + vw + 10), (L.bot - L.y) / half / L.lh))), rh = (L.bot - L.y) / half, vx = 22 + lw * fs / 20 + 8;
   A.forEach(([l, v], i) => {
-    const col = i < half ? 0 : 1, x = 362 + col * 280, y = 206 + (i % half) * 26;
+    const col = i < half ? 0 : 1, x = L.x + col * (cw + L.gap), y = L.y + rh / 2 + (i % half) * rh;
     ctx.strokeStyle = RES.line; ctx.lineWidth = 1.6; ctx.strokeRect(x, y - 8, 14, 14);
     ctx.strokeStyle = '#2a62b0'; ctx.lineWidth = 2.6; ctx.lineCap = 'round'; ctx.beginPath(); ctx.moveTo(x + 2, y); ctx.lineTo(x + 6, y + 5); ctx.lineTo(x + 16, y - 9); ctx.stroke(); ctx.lineCap = 'butt';
-    ctx.fillStyle = RES.dim; ctx.font = `bold 14px ${CAR_HAND}`; ctx.textAlign = 'left'; ctx.textBaseline = 'middle'; ctx.fillText(l + ':', x + 22, y);
-    ctx.fillStyle = RES.line; ctx.font = 'bold 13px monospace'; ctx.fillText(String(v).slice(0, 14), x + 136, y);
+    ctx.fillStyle = RES.line; carFont(fs); ctx.textAlign = 'left'; ctx.textBaseline = 'middle'; ctx.fillText(l + ':', x + 22, y);
+    ctx.fillStyle = '#2a62b0'; carFont(fs, true); ctx.fillText(String(v).slice(0, 14), x + vx, y, cw - vx - 2);
   });
   const S = QS_SIGN, sy = S.y + S.h - 24, e = QS.signT ? (now - QS.signT) / 1000 : 0;
   ctx.fillStyle = RES.line; ctx.font = 'bold 24px monospace'; ctx.textAlign = 'left'; ctx.fillText('X', S.x - 2, sy - 6);
@@ -6912,13 +6998,9 @@ function qsClick(p) {
   if (last && inBtn(p, QS_BTN.start)) { if (!QS.stamped) return; const full = QS.full, tours = QS.tours; QS = null; if (full) { careerStart(); career.tutOff = !tours; } else firstRunQsDone(); return; }
   if (QS.turn) return;
   if (lockOn) { qsLockerClick(p); return; }
-  for (const g of qsCardsOf(pg.id)) g.c.forEach((c, i) => { if (inBtn(p, QS_CARD(i, g.y, g.h))) c.set(); });
-  const r0 = pg.id === 'realism' ? 5 : 0;
+  for (const g of qsCardsOf(pg.id)) g.c.forEach((c, i) => { if (inBtn(p, QS_CARD(i, g.y, g.h, g.c.length))) c.set(); });
+  const r0 = QS_R0[pg.id] || 0;
   qsRowsOf(pg.id).forEach((r, i) => { if (inBtn(p, QS_ROW(i + r0))) r[3](p); });
-  if (pg.id === 'help') {
-    if (inBtn(p, QS_HELP.acct)) acctOpen();
-    else if (inBtn(p, QS_HELP.keys)) { if (QS.full) { settingsOpen = true; setCat = 'controls'; } else { QS = null; setCat = 'controls'; } }   // (keybinds = the settings' CONTROLS popup)
-  }
   if (pg.id === 'sign' && !QS.signT && inBtn(p, { x: QS_SIGN.x - 10, y: QS_SIGN.y - 20, w: QS_SIGN.w + 20, h: QS_SIGN.h + 20 })) { QS.signT = performance.now(); qsSfx('sign'); }
 }
 function qsRight() { if (!QS || (settingsOpen && QS.full)) return false; if (qsPg().id !== 'sign') qsRecommend(); return true; }   // right-click = USE RECOMMENDED
@@ -6939,7 +7021,7 @@ const QS_HIRE = [   // id, sticky-note text, short answer for the sign page
   { id: 'surprise',  name: ['SURPRISE', 'ME'],      line: 'anyone (likelier a bad one)',   short: 'SURPRISE',  paper: '#ddf5c4' },
 ];
 const QS_LWALL = { x: 140, y: 74, w: 760, h: 400 };   // the locker wall (8 x 4)
-const QS_LGRID = { confs: ['AFC', 'NFC'], gap: 22, label: 15 };   // the wall: AFC half | NFC half, a row per division (4 lockers), gap px between the halves, label px over each division block
+const QS_LGRID = { confs: ['AFC', 'NFC'], gap: 22, label: 19 };   // the wall: AFC half | NFC half, a row per division (4 lockers), gap px between the halves, label px over each division block
 // one layout for drawing and clicks: i = index into qsTeams() (conference, then division, then the division's own order)
 const QS_LOCK = i => { const G = QS_LGRID, w = (QS_LWALL.w - G.gap) / 8, h = QS_LWALL.h / 4, c = Math.floor(i / 16), d = Math.floor((i % 16) / 4), p = i % 4;
   return { x: QS_LWALL.x + c * (4 * w + G.gap) + p * w + 3, y: QS_LWALL.y + d * h + G.label + 2, w: w - 6, h: h - G.label - 5 }; };
@@ -6988,14 +7070,14 @@ const qsLockerOpen = (k, now) => QS.lk && QS.lk.key === k ? Math.min(1, (now - Q
 function qsLocker(t, now, sk) {
   const ink = RES.line, k = career.team;
   ctx.save(); ctx.globalAlpha = Math.min(1, sk * 1.3);
-  ctx.fillStyle = ink; ctx.font = `bold 28px ${CAR_HAND}`; ctx.textAlign = 'left'; ctx.textBaseline = 'middle';
-  const title = `Pin your favorite team: ${NFL[k] ? teamFull(k) : ''}`; ctx.fillText(title, 140, 38);
+  ctx.fillStyle = ink; carFont(30); ctx.textAlign = 'left'; ctx.textBaseline = 'middle';
+  const title = `Pin your favorite team: ${NFL[k] ? teamFull(k) : ''}`; ctx.fillText(title, 140, 38, QS_LTOUR.x - 150);
   carScribble(138, 146 + Math.min(740, ctx.measureText(title).width), 58, 2.2, '#d52b2b', 3, 4);
   // the wall: a pencil frame, then the 32 lockers
   ctx.fillStyle = 'rgba(30,15,0,0.3)'; ctx.fillRect(QS_LWALL.x - 6, QS_LWALL.y - 6, QS_LWALL.w + 16, QS_LWALL.h + 16);
   ctx.fillStyle = '#c9ced6'; ctx.fillRect(QS_LWALL.x - 10, QS_LWALL.y - 10, QS_LWALL.w + 20, QS_LWALL.h + 20);
   ctx.strokeStyle = ink; ctx.lineWidth = 2; ctx.strokeRect(QS_LWALL.x - 10, QS_LWALL.y - 10, QS_LWALL.w + 20, QS_LWALL.h + 20);
-  QS_LGRID.confs.forEach((c, ci) => DIVS.forEach((d, di) => { const b = QS_LBLOCK(ci, di); ctx.fillStyle = '#aeb5bf'; ctx.fillRect(b.x + 1, b.y + 1, b.w - 2, QS_LGRID.label); ctx.fillStyle = ink; ctx.font = 'bold 11px monospace'; ctx.textAlign = 'center'; ctx.textBaseline = 'middle'; ctx.fillText(`${c} ${d}`, b.x + b.w / 2, b.y + 1 + QS_LGRID.label / 2, b.w - 8); }));
+  QS_LGRID.confs.forEach((c, ci) => DIVS.forEach((d, di) => { const b = QS_LBLOCK(ci, di); ctx.fillStyle = '#aeb5bf'; ctx.fillRect(b.x + 1, b.y + 1, b.w - 2, QS_LGRID.label); ctx.fillStyle = ink; carFont('note', true); ctx.textAlign = 'center'; ctx.textBaseline = 'middle'; ctx.fillText(`${c} ${d}`, b.x + b.w / 2, b.y + 1 + QS_LGRID.label / 2, b.w - 8); }));
   { const b = QS_LBLOCK(1, 0); ctx.fillStyle = '#8e959e'; ctx.fillRect(b.x - QS_LGRID.gap + 4, QS_LWALL.y, QS_LGRID.gap - 8, QS_LWALL.h); }   // (the post between the two conferences)
   qsTeams().forEach((key, i) => {
     const r = QS_LOCK(i);
@@ -7003,49 +7085,38 @@ function qsLocker(t, now, sk) {
     if (key !== k && hoverPt && inBtn(hoverPt, r)) { ctx.strokeStyle = '#2a62b0'; ctx.lineWidth = 2; ctx.strokeRect(r.x - 1, r.y - 1, r.w + 2, r.h + 2); }
   });
   // HIRING PREFERENCE
-  ctx.fillStyle = ink; ctx.font = `bold 20px ${CAR_HAND}`; ctx.textAlign = 'left'; ctx.fillText('Hiring preference: who hires you?', 140, 496);
-  if (originOf().job === 'weak') { ctx.fillStyle = '#c0392b'; ctx.font = `bold 13px ${CAR_HAND}`; ctx.fillText(`(${originBase().name.join(' ').replace('- ', '-').toLowerCase()}: only the weaker half of the league will call)`, 476, 497); }
+  ctx.fillStyle = ink; carFont('head'); ctx.textAlign = 'left'; ctx.fillText('Hiring preference: who hires you?', 140, 496);
+  if (originOf().job === 'weak') { ctx.fillStyle = '#c0392b'; carFont('note'); ctx.fillText(`(${originBase().name.join(' ').replace('- ', '-').toLowerCase()}: only the weaker half of the league will call)`, 476, 497, 430); }
   QS_HIRE.forEach((h, i) => {
     const r = QS_HNOTE(i), sel = (career.hire || 'surprise') === h.id, hov = hoverPt && inBtn(hoverPt, r), lift = sel ? 6 : hov ? 3 : 0;
     ctx.save(); ctx.translate(r.x + r.w / 2, r.y + r.h / 2 - lift); ctx.rotate((i - 1.5) * 0.03);
     ctx.fillStyle = 'rgba(40,25,5,0.25)'; ctx.fillRect(-r.w / 2 + 4, -r.h / 2 + 5, r.w, r.h);
     ctx.fillStyle = h.paper; ctx.fillRect(-r.w / 2, -r.h / 2, r.w, r.h);
-    ctx.fillStyle = ink; ctx.font = 'bold 15px monospace'; ctx.textAlign = 'center'; ctx.textBaseline = 'middle';
-    h.name.forEach((l, j) => ctx.fillText(l, 0, -r.h / 2 + 30 + j * 18));
-    ctx.fillStyle = RES.dim; ctx.font = `bold 12px ${CAR_HAND}`; ctx.fillText(h.line, 0, r.h / 2 - 18);
+    ctx.fillStyle = ink; carFont(Math.min(26, r.h * 0.26), true, r.w - 24, h.name.reduce((a, b) => b.length > a.length ? b : a, '')); ctx.textAlign = 'center'; ctx.textBaseline = 'middle';
+    h.name.forEach((l, j) => ctx.fillText(l, 0, 4 + (j - (h.name.length - 1) / 2) * r.h * 0.3, r.w - 16));   // (the note's line is not drawn: the name fills it; `short` is the sign page's)
     if (sel) { ctx.strokeStyle = '#2a62b0'; ctx.lineWidth = 3; ctx.lineCap = 'round'; ctx.beginPath(); ctx.moveTo(-r.w / 2 + 8, -r.h / 2 + 16); ctx.lineTo(-r.w / 2 + 14, -r.h / 2 + 24); ctx.lineTo(-r.w / 2 + 28, -r.h / 2 + 6); ctx.stroke(); ctx.lineWidth = 2; ctx.strokeRect(-r.w / 2 + 3, -r.h / 2 + 3, r.w - 6, r.h - 6); }
     carTape(0, -r.h / 2 + 1, (i - 1.5) * 0.08, 44);
     ctx.restore();
   });
   qsReport(k, t);
   menuBtn(QS_LTOUR, '?', RES.bright, 22);
-  ctx.fillStyle = '#2a62b0'; ctx.font = `bold 15px ${CAR_HAND}`; ctx.textAlign = 'center'; ctx.textBaseline = 'middle'; ctx.fillText('Later on, job offers can move you to another team.', 610, 664);
+  ctx.fillStyle = '#2a62b0'; carFont('note'); ctx.textAlign = 'center'; ctx.textBaseline = 'middle'; ctx.fillText('Later on, job offers can move you to another team.', 610, 664, QS_LBTN.rec.x - QS_LBTN.back.x - QS_LBTN.back.w - 20);
   ctx.restore();
 }
-function qsReport(k, t) {   // the taped scouting report on the pinned team (only data a brand-new career has)
-  const R = QS_REPORT, ink = RES.line, ros = DEFAULT_WORLD.roster[k] || [], st = DEFAULT_WORLD.stars[k] || { off: 3, def: 3 }, sf = DEFAULT_WORLD.staff[k] || {}, o = originOf();
+function qsReport(k, t) {   // the taped note on the pinned team: logo, helmet, name, offense / defense stars (no rows of text)
+  const R = QS_REPORT, ink = RES.line, st = DEFAULT_WORLD.stars[k] || { off: 3, def: 3 };
   ctx.save(); ctx.translate(R.x + R.w / 2, R.y + R.h / 2); ctx.rotate(0.012); ctx.translate(-R.w / 2, -R.h / 2);
   ctx.fillStyle = 'rgba(40,25,5,0.25)'; ctx.fillRect(5, 7, R.w, R.h); ctx.fillStyle = '#fff3a0'; ctx.fillRect(0, 0, R.w, R.h);
-  ctx.fillStyle = ink; ctx.font = `bold 20px ${CAR_HAND}`; ctx.textAlign = 'left'; ctx.textBaseline = 'middle'; ctx.fillText('Scouting report', 16, 26);
-  carScribble(14, 180, 42, 1.6, '#d52b2b', 2.4, 6);
-  drawBigHelmet(R.w - 52, 70, 30, 0, true, k); drawLogo(k, 40, 84, 30);
-  ctx.fillStyle = ink; ctx.font = 'bold 18px monospace'; ctx.textAlign = 'left'; ctx.fillText(NFL[k] ? NFL[k].nick : '', 80, 78); ctx.fillStyle = RES.dim; ctx.font = 'bold 12px monospace'; ctx.fillText(NFL[k] ? NFL[k].conf : '', 80, 98);
-  const rows = [['TEAM STARS', `offense ${st.off} / defense ${st.def}`]];
-  rows.push(['CAP SPACE', `$${Math.round(CAP.start + (o.cap || 0) - ros.reduce((s, p) => s + (p.salary == null ? CAP.minPay : p.salary), 0))}M`]);
-  if (sf.oc) rows.push(['COORDINATORS', `OC ${sf.oc.name} (${sf.oc.stars}*), DC ${sf.dc ? `${sf.dc.name} (${sf.dc.stars}*)` : '-'}`]);
-  const best = ros.filter(p => p.stars != null).sort((a, b) => b.stars - a.stars)[0];
-  if (best) rows.push(['BEST PLAYER', `${best.name}, ${best.group} (${best.stars}*)`]);
-  const c = WX_CLIMATE[k];
-  if (c) rows.push(['HOME CLIMATE', c[7] === 'dome' ? 'dome: always indoors' : `rain ${c[0]}%, snow ${c[1]}%, windy ${c[2]}%${c[7] === 'retract' ? ' (retractable roof)' : ''}`]);
-  if (SETTINGS.contracts !== false) rows.push(['THE OWNER', `wants ${conTarget(k, Math.max(0, 0.5 + (o.coach || 0)), st) + (o.wins || 0)} wins a season, patience ${Math.max(1, CONTRACT.owner.patience + (o.patience || 0))} of ${CONTRACT.owner.max}`]);
-  let y = 134;
-  for (const [l, v] of rows) {
-    const L = wrapLines(v, 34).slice(0, 2);
-    ctx.fillStyle = RES.dim; ctx.font = 'bold 11px monospace'; ctx.textAlign = 'left'; ctx.fillText(l, 16, y);
-    ctx.fillStyle = ink; ctx.font = `bold 15px ${CAR_HAND}`; L.forEach((s, j) => ctx.fillText(s, 16, y + 18 + j * 18));
-    y += 26 + L.length * 18;
-    ctx.strokeStyle = 'rgba(80,130,214,0.3)'; ctx.lineWidth = 1; ctx.beginPath(); ctx.moveTo(10, y - 10); ctx.lineTo(R.w - 10, y - 10); ctx.stroke();
-  }
+  drawLogo(k, R.w / 2, 120, 84); drawBigHelmet(R.w / 2, 262, 66, 0, true, k);
+  ctx.fillStyle = ink; ctx.textAlign = 'center'; ctx.textBaseline = 'middle'; const nm = NFL[k] ? NFL[k].nick : '';
+  carFont(44, true, R.w - 30, nm); ctx.fillText(nm, R.w / 2, 360, R.w - 24);
+  [['OFF', st.off], ['DEF', st.def]].forEach(([l, v], j) => {   // a row of five stars each, half stars clipped
+    const y = 430 + j * 62, r = 21, x0 = 104;
+    ctx.fillStyle = ink; carFont(24, true); ctx.textAlign = 'left'; ctx.fillText(l, 18, y);
+    for (let i = 0; i < 5; i++) { const cx = x0 + i * 47, f = Math.max(0, Math.min(1, v - i));
+      drawStar(cx, y, r, 'rgba(255,255,255,0.5)', '#8a5a00', 2);
+      if (f > 0) { ctx.save(); ctx.beginPath(); ctx.rect(cx - r - 2, y - r - 2, (2 * r + 4) * f, 2 * r + 4); ctx.clip(); drawStar(cx, y, r, '#ffd23f', '#8a5a00', 2); ctx.restore(); } }
+  });
   carTape(R.w / 2, 0, 0.03, 80);
   ctx.restore();
 }

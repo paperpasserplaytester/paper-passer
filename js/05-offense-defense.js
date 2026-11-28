@@ -705,13 +705,13 @@ function updateReceiver(r, dt) {
     const kind = r.jamFall.kind; r.jamFall = null;
     if ((state === 'drop' || state === 'pocket') && r.jammer && !r.action) {
       if (kind === 'sit') { r.action = 'sit'; r.act = { t: 0, dur: 1.1 }; r.svx = r.svy = 0; r.jamUntil = clock + 1.1; popup(r, 'SHOVED DOWN', '#ffb36b'); }
-      else { r.jamUntil = clock; r.slow = Math.min(0.6, (r.slow || 0) + JAM.stumSlow); r.falterUntil = clock + JAM.stumDur; }
+      else { r.jamUntil = clock; r.slow = Math.min(0.6, (r.slow || 0) + JAM.stumSlow); r.falterUntil = clock + JAM.stumDur; r.falterK = 2; }
     }
   }
   // a hard jam can knock his feet out of rhythm: he stumbles a few steps into the route
   if (r.jamTrip && clock >= r.jamTrip) {
     r.jamTrip = 0;
-    if ((state === 'drop' || state === 'pocket' || state === 'flight') && !r.action && !r.hasBall) { r.slow = Math.min(0.6, (r.slow || 0) + JAM.stumSlow); r.falterUntil = clock + JAM.stumDur; popup(r, 'STUMBLES', '#ffb36b'); }
+    if ((state === 'drop' || state === 'pocket' || state === 'flight') && !r.action && !r.hasBall) { r.slow = Math.min(0.6, (r.slow || 0) + JAM.stumSlow); r.falterUntil = clock + JAM.stumDur; r.falterK = 2; popup(r, 'STUMBLES', '#ffb36b'); }
   }
   if (r.falterUntil && !r.hasBall && r !== runner) {   // (route runner stumbling: legs under him again after it)
     if (clock >= r.falterUntil) { r.falterUntil = 0; r.stumbleRec = clock; r.speed = (r.speed || 0) * STUMBLE.keep; }
@@ -3059,7 +3059,7 @@ function updateLine(dt) {
           r.falterDone = true;
           if (Math.random() < 0.08) {
             runner.slow = Math.max(runner.slow, 0.35);
-            runner.falterUntil = clock + 0.9;
+            runner.falterUntil = clock + 0.9; runner.falterK = 3;
           }
         }
         eng.forEach((b, i) => {
@@ -4227,7 +4227,7 @@ function saShoeTry(d) {
   const c = SA_SHOE.get(d); SA_SHOE.delete(d);
   if (!c || !c.hasBall || c.action || dist(d, c) > SHOESTRING.range || Math.random() >= SHOESTRING.chance * STIFF.shoeK) return;
   c.slow = Math.min(0.5, (c.slow || 0) + SHOESTRING.slow / balK(c));
-  c.falterUntil = clock + SHOESTRING.stumble / balK(c);
+  c.falterUntil = clock + SHOESTRING.stumble / balK(c); c.falterK = 1;
   popup(d, 'SHOESTRING', '#ffd94a');
 }
 // (players are rebuilt every play, so the game's count lives in SA_GAME by name / team + number; reset in newGame)
@@ -4399,6 +4399,29 @@ function pursuitLate(d, aim, base, speed) {
 // when in front; then the aim moves no faster than the carrier's run + his own agility allows (good movers hold up to a juke, poor ones get beaten)
 // DEF_CALLS run fits (prompt 2 phase 5): while he is still in front of the runner, the force man keeps outside leverage (or spills it inside, DCS.spill),
 // the alley man fills just inside him, and the backside cutback man stays home inside the runner's track instead of chasing flat. Writes A only.
+// v0.78 POS_RULES.gap: a gap man steps downhill to his gap at the line and holds it while the carrier is behind it; exchange with a lineman driven out of his,
+// slide toward a puller (playside), squeeze a block or wrong-arm it inside on a spill call. Released for good once the carrier crosses or commits to his gap.
+function gapAim(d, c, A, cdir) {
+  const G = POS_RULES.gap;
+  if ((c.x - los) * cdir > 0 || GAP.ol.length < 5) { d.gapGo = true; return; }   // (past the line: normal pursuit, dcFitAim's leverage)
+  let g = d.gap;
+  for (let i = 0; i < dl.length; i++) {   // (exchange: the lineman of a gap next to mine was driven out of it)
+    const m = dl[i]; if (m.gap < 0 || (m.gap !== g - 1 && m.gap !== g + 1)) continue;
+    if (Math.abs(m.y - gapY(m.gap)) > G.outYd * YD) { g = m.gap; break; }
+  }
+  if (GAP.pullAt < 0) for (let i = 0; i < ols.length; i++) { const o = ols[i]; if (o.pulling && Math.abs(o.vy || 0) > 1.5 * YD) { GAP.pullAt = clock; GAP.pullDir = Math.sign(o.vy); break; } }
+  if (GAP.pullAt >= 0 && g === d.gap) {   // (a puller adds a gap: the playside backers slide one gap toward him)
+    const st = typeof dcCoach === 'function' && dcCoach() ? dcCoach().stars || 3 : 3, wait = G.pullT * (1.5 - prSkill(d)) * (1 - G.dcK * (st - 3));
+    const play = (gapY(g) - MID) * GAP.pullDir >= 0 || (g === 3 && GAP.pullDir > 0) || (g === 4 && GAP.pullDir < 0);
+    if (play && clock - GAP.pullAt > wait) g = Math.max(0, Math.min(7, g + GAP.pullDir));
+  }
+  const gy = gapY(g);
+  if (Math.abs(c.y - gy) < G.commitYd * YD) { d.gapGo = true; return; }   // (he hit my gap: go get him)
+  let y = gy;
+  if (d.engaged) y += DCS.spill ? Math.sign(MID - gy || 1) * G.wrongYd * YD : 0;   // (on a block: squeeze it in his gap, or wrong-arm it inside to spill)
+  A.x += (los + cdir * G.fillYL * YL - A.x) * G.k; A.y += (y - A.y) * G.k;
+  A.y = Math.max(Y_MIN + YD, Math.min(Y_MAX - YD, A.y));
+}
 function dcFitAim(d, c, A, cdir) {
   const F = DCALL.fit;
   if ((d.x - c.x) * cdir < F.near * YD) return;
@@ -4499,6 +4522,7 @@ function pursueMove(d, c, dt) {
   if (prAlley(d, c, dt)) return;   // (POS_RULES: a deep safety holds his depth until the run is past the line; corners' contain / cutback = dcFitAim's run fits)
   const reading = c.awaiting || runReading(d, c);   // mesh not finished: nobody triggers yet (the ball isn't in the back's hands): they read it from their spots / drops
   const readHold = () => {
+    if (d.gap >= 0 && !d.blitz && isRunPlay && GAP.ol.length && !dl.includes(d) && prOn(POS_RULES.gap) && !udCtl(d)) { const px = d.x, py = d.y; steer(d, d.x, gapY(d.gap), d.top * POS_RULES.gap.readK, d.accel, dt); clampField(d); setVelocity(d, px, py, dt); return; }   // (v0.78: a gap man reads from over his gap (it moves with the line), no drop)
     if (d.zone && !dl.includes(d)) return zoneDefend(d, dt);
     const px = d.x, py = d.y;
     if (dl.includes(d)) steer(d, c.x, c.y, d.top * 0.8, d.accel, dt);   // (the line plays its gap into the backfield: it's being blocked)
@@ -4602,7 +4626,7 @@ function pursueMove(d, c, dt) {
           const wasDive = d.action === 'dive';   // (read before his reaction replaces the dive)
           if (hitBreak) tackleSfx(true);   // (the hit still lands, he just stays up: no callout)
           msg = hitBreak ? 'Broke the tackle!' : c.truck ? 'Trucked him!' : spun ? 'Spun out of it!' : juked ? 'Juked him!' : d.hitStick ? 'Whiffed on the BOOM!' : 'Broke the tackle!';
-          if (hitBreak) { c.slow = Math.min(0.6, c.slow + HIT_BREAK.slow / balK(c) / (abilOn(d, 'thumper') ? ABIL_FX.thumper.stun : 1)); c.falterUntil = clock + HIT_BREAK.stumble / balK(c); }
+          if (hitBreak) { c.slow = Math.min(0.6, c.slow + HIT_BREAK.slow / balK(c) / (abilOn(d, 'thumper') ? ABIL_FX.thumper.stun : 1)); c.falterUntil = clock + HIT_BREAK.stumble / balK(c); c.falterK = 2; }
           if (c.truck) {
             // run over: knocked back on his back or driven back onto his seat (rarely the iconic run-over)
             const ico = missReel(c, d, 'truck');
@@ -4624,14 +4648,14 @@ function pursueMove(d, c, dt) {
             d.recoverUntil = Math.max(d.recoverUntil || 0, clock + MISSED_DOWN);
           }
           brokeTackle(c);
-          if (Math.random() < WXF.stumble * wxP() / balK(c)) { c.slow = Math.min(0.6, (c.slow || 0) + 0.2 / balK(c)); c.falterUntil = Math.max(c.falterUntil || 0, clock + 0.45 / balK(c)); }   // (bad footing: he stumbles out of it)
+          if (Math.random() < WXF.stumble * wxP() / balK(c)) { c.slow = Math.min(0.6, (c.slow || 0) + 0.2 / balK(c)); c.falterUntil = Math.max(c.falterUntil || 0, clock + 0.45 / balK(c)); c.falterK = 4; }   // (bad footing: he stumbles out of it)
           if (!juked && !spun && !c.truck && !c.stiff) autoBreak(c, d);
           if (wasDive && !c.truck && !hitBreak) {   // a diver who missed but still got a piece of him: he stumbles, rarely goes down
-            c.slow = Math.min(0.6, (c.slow || 0) + DIVE_TOUCH.slow / balK(c)); c.falterUntil = Math.max(c.falterUntil || 0, clock + DIVE_TOUCH.stumble / balK(c));
+            c.slow = Math.min(0.6, (c.slow || 0) + DIVE_TOUCH.slow / balK(c)); c.falterUntil = Math.max(c.falterUntil || 0, clock + DIVE_TOUCH.stumble / balK(c)); c.falterK = 1;
           }   // (a decided miss stays a miss: no crawling tackle from the turf afterwards)
           if (!c.truck && !d.hitStick) ankleGrab(c, d, juked || spun);
           if (!juked && !spun && !c.truck && !hitBreak && d.action !== 'clasp') {   // a miss that still got a piece of him: it slows him and he can trip over it
-            c.slow = Math.min(0.6, c.slow + MISS_CONTACT.slow / balK(c)); c.falterUntil = Math.max(c.falterUntil || 0, clock + MISS_CONTACT.stumble / balK(c));
+            c.slow = Math.min(0.6, c.slow + MISS_CONTACT.slow / balK(c)); c.falterUntil = Math.max(c.falterUntil || 0, clock + MISS_CONTACT.stumble / balK(c)); c.falterK = 3;
           }
         } else {
           if (juked || c.truck) popup(d, 'MOVE TRIED', '#ffd94a', undefined, true, true, c.truck ? { k: 'impact' } : ICON_ANKLE);   // (a juke's / truck's icon shows on every attempt, even when it didn't work; the spin's tornado only when the spin worked)
@@ -4643,7 +4667,7 @@ function pursueMove(d, c, dt) {
             Math.random() < SHOESTRING.chance) {
           // fell short, but got a hand on an ankle
           c.slow = Math.min(0.5, c.slow + SHOESTRING.slow / balK(c));
-          c.falterUntil = clock + SHOESTRING.stumble / balK(c);
+          c.falterUntil = clock + SHOESTRING.stumble / balK(c); c.falterK = 1;
           ankleGrab(c, d, false);   // sometimes he hangs on and gets dragged
         } else if (juked || spun) {   // the dive came up empty on a move: he reacts to it (from where the dive left him)
           msg = spun ? 'Spun out of it!' : 'Juked him!';
@@ -4834,6 +4858,7 @@ function pursueMove(d, c, dt) {
   }
   if (!kickoffPlay && dfxOn(PURSUIT2) && !udCtl(d)) pp2Aim(d, c, aimAt, chase, cdir);   // (PURSUIT2: cut cone far, near hip close, re-aim limited by his agility)
   if (!kickoffPlay && isRunPlay && !d.blitz && (d.fitF || d.fitA || d.fitC) && dcOn() && !udCtl(d)) dcFitAim(d, c, aimAt, cdir);   // (DEF_CALLS run fits: force / alley / cutback)
+  if (!kickoffPlay && isRunPlay && d.gap >= 0 && !d.gapGo && !d.blitz && c.team === 'off' && prOn(POS_RULES.gap) && !udCtl(d) && !dl.includes(d)) gapAim(d, c, aimAt, cdir);   // (v0.78: fill the gap, then pursue; dcFitAim's leverage once the ball is past the line)
   if (!kickoffPlay && c.team === 'off' && prOn(POS_RULES.all) && POS_RULES.all.late && !udCtl(d)) prInbounds(d, c, aimAt);   // (POS_RULES: late with a lead, take the sideline away)
   if (!closing) {   // (hawking him down: aim through the meeting point, so he arrives at full speed instead of easing up onto it)
     const ax = aimAt.x - d.x, ay = aimAt.y - d.y, L = Math.hypot(ax, ay), need = chase * PURSUIT.through;

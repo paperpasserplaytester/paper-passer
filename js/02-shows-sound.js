@@ -29,7 +29,7 @@ function tapeShift(src, Kv, tk) {   // ({ ...src, [tk]: on the tape clock }, or 
   const o = { ...src }; o[tk] = t; return o;
 }
 function tapeFill(o, p, K) {
-  o.stB = p.stB; o.stKey = p.stKey; o.xfg = xfGlowLive(p); o.x = p.x; o.y = p.y; o.z = p.z;
+  o.stB = p.stB; o.stKey = p.stKey; o.gPad = p.gPad; o.gSp = p.gSp; o.gTo = p.gTo; o.gBk = p.gBk; o.gSh = p.gSh; o.gTn = p.gTn; o.gFx = p.gFx; o.gDr = p.gDr; o.gOw = p.gOw; o.falterK = p.falterK; o.xfg = xfGlowLive(p); o.x = p.x; o.y = p.y; o.z = p.z;
   o.face = p.face; o.vx = p.vx; o.vy = p.vy; o.action = p.action; o.act = p.act ? (K && tapeSame(p.act, K.act) ? K.act : { ...p.act }) : null; o.isUd = p === ud && aiOff();
   o.moving = p.moving; o.run = p.run; o.stride = p.stride; o.reach = p.reach; o.engaged = p.engaged; o.churn = !!p.stiffBy;
   o.hasBall = p.hasBall; o.catchMode = p.catchMode; o.hand = p.hand; o.lefty = p.lefty; o.ballSide = p.ballSide; o.stiffSide = p.stiffSide;
@@ -41,7 +41,7 @@ function tapeFill(o, p, K) {
   o.tipK = p.tipK; o.watch = watchingBall(p); o.handAim = p.action === 'jump' || p.action === 'toetap' || (!p.action && p.tipArms) ? jumpAim(p) : null; o.yawRec = p.yaw || 0; o.kickSwing = p.kickSwing; o.kickK = p.kickK;
   o.kickWind = p.kickWind; o.fightOn = p.fightOn || null; o.hitStick = p.hitStick; o.spinFx = p.spinFx; o.bullFx = p.bullFx; o.jumpCaught = p.jumpCaught;
   o.diveCaught = p.diveCaught; o.holding = p.holding; o.tackling = p.tackling; o.hipOn = p.hipOn; o.reachGoal = p.reachGoal; o.fairSig = p.fairSig;
-  o.mom = p.mom; o.faceShow = p.faceShow; o.breakFx = p.breakFx ? tapeKT(p.breakFx, K && K.breakFx, 'kind') : null; o.relFx = p.relFx ? tapeShift(p.relFx, K && K.relFx, 't') : null; o.headTop = p.headTop ? tapeShift(p.headTop, K && K.headTop, 't') : null; o.catchFx = p.catchFx ? tapeShift(p.catchFx, K && K.catchFx, 't') : null;
+  o.mom = p.mom; o.faceShow = p.faceShow; o.breakFx = p.breakFx ? tapeShift(p.breakFx, K && K.breakFx, 't') : null; o.relFx = p.relFx ? tapeShift(p.relFx, K && K.relFx, 't') : null; o.headTop = p.headTop ? tapeShift(p.headTop, K && K.headTop, 't') : null; o.catchFx = p.catchFx ? tapeShift(p.catchFx, K && K.catchFx, 't') : null;
   o.mvFx = p.mvFx ? tapeShift(p.mvFx, K && K.mvFx, 't') : null; o.mlTight = p.mlTight; o.saLook = p.saLook || null; o.saT1 = p.saT1 != null ? rec.t - (clock - p.saT1) : null; o.saHeld = p.saHeld || null; o.saTx = p.saTx;
   o.saTy = p.saTy; o.saTz = p.saTz; o.saLoss = p.saLoss ? tapeKT(p.saLoss, K && K.saLoss, 'k') : null; o.lid = p.lid ? tapeShift(p.lid, K && K.lid, 't') : null; o.cel = p.cel ? tapeShift(p.cel, K && K.cel, 't0') : null; o.show = showTape(p.show);
   o.refToss = p.refToss || 0; o.refTossK = p.refTossK || 0; o.armsUp = !!p.armsUp;   // (big job: the hand-off to an official and kick-block hands are on the tape too: a replay used to keep the live arm up the whole way)
@@ -149,9 +149,9 @@ const SCRAMBLE_DRILL = { on: false, after: 1.6, react: [0.6, 1.1] };   // on: fa
 // off their own heading change (defSmooth = how fast the remembered heading catches up, /s).
 const CUT_ANIM = { chop: 0.3, plant: 0.22, cooldown: 0.35, chopAngle: 1.9, plantAngle: 0.8, slowTurn: 1.5, carrierCut: 1.0,
                    carrierBleed: 1.2, chopDist: 1.6 * YD, chopFloor: 0.5, chopDecel: 14 * YD, routeTurn: 5, routeSlowTurn: 16, defSmooth: 7 };
-function noteBreak(p, kind, hold) {
+function noteBreak(p, kind, hold, ang) {
   const f = p.breakFx;
-  if (!f || clock - f.t > CUT_ANIM.cooldown || (hold && f.kind === kind) || (kind === 'chop' && f.kind === 'plant')) p.breakFx = { kind, t: clock };
+  if (!f || clock - f.t > CUT_ANIM.cooldown || (hold && f.kind === kind) || (kind === 'chop' && f.kind === 'plant')) p.breakFx = { kind, t: clock, a: ang ?? (kind === 'chop' ? 2.2 : 1.1), v: Math.hypot(p.vx || 0, p.vy || 0), g: typeof mlAgi === 'function' ? mlAgi(p) : 1 };   // (a / v / g = the cut's angle, his speed and agility: looks only, GAIT.cut)
 }
 // move along a heading that swings round toward (tx, ty) instead of snapping; true once he's there
 function turnMove(r, tx, ty, step, dt) {
@@ -215,6 +215,7 @@ function wxTapeOff(k) {
   game.wx = k.wxLive.wx; Object.assign(WXI, k.wxLive.I); k.wxLive = null;
 }
 function startReplay() {
+  celebHush();   // (a replay: the celebration's own sounds stop)
   perfNote('startReplay');   // (FRAME TIMES spike tag)
   if (rec && !rec.hl && !rec.replaying && rec.hsClip) rec.hsClip.shows = Math.max(rec.hsClip.shows || 0, 1);   // (v0.52: this play's instant replay = one showing for the halftime reel)
   rec.replaying = true; rec.played = true;
@@ -827,7 +828,8 @@ let HT = null;                          // the show playing: { segs, i, t0, afte
 const LGHL_KEY = 'pocketPasser.lgHL';   // per franchise slot: one best-stat-line per simulated league game, last 2 weeks
 let LGHL = [];
 const HT_OPT_IN = ['league'];   // halftime segments that are OFF until the settings row turns them on (set to true); the rest are on unless set to false
-const htOn = k => SETTINGS.halftime !== false && (HT_OPT_IN.includes(k) ? !!(SETTINGS.ht && SETTINGS.ht[k] === true) : (!SETTINGS.ht || SETTINGS.ht[k] !== false));
+const htOn = k => SETTINGS.halftime !== false && !(k === 'league' && typeof LEAGUE !== 'undefined' && LEAGUE && LEAGUE.ft && LEAGUE.ft.g <= 1 && !exhibition) && (   // (v0.80: no AROUND THE LEAGUE in a rookie's first game)
+  HT_OPT_IN.includes(k) ? !!(SETTINGS.ht && SETTINGS.ht[k] === true) : (!SETTINGS.ht || SETTINGS.ht[k] !== false));
 const HS_EV = [[/^(INTERCEPTED|PICK SIX)/, 'pick'], [/FUMBLE|PUNCHED OUT|SCOOP/, 'fumble'], [/ICONIC/, 'iconic'], [/HELMET CATCH|SPECTACULAR|ONE-HAND|LAYOUT GRAB|SHOESTRING GRAB|SNAGGED/, 'spectacular'], [/MOSS|RIPPED AWAY|CAUGHT IN TRAFFIC/, 'moss'], [/BOOM|KNOCKOUT|TRUCKED|SACKED|BLOCKED/, 'hit'], [/^(BROKEN UP|BATTED DOWN|TIPPED)$/, 'pbu'], [/^(HURDLE|STIFF ARM|JUKED|ANKLES BROKEN|SPUN AWAY|SPIN MOVE)$/, 'move'], [/^BROKEN TACKLE$/, 'broken'], [/^PANCAKE$/, 'block']];   // (first match wins)
 const hsEventKind = text => { for (const [rx, k] of HS_EV) if (rx.test(String(text))) return k; return null; };
 // a moment of the play being taped: when, what kind, and who (his index in allPlayers(), the order the frames keep)
@@ -1032,6 +1034,8 @@ function hsBuild() {
   { const s = segs[segs.length - 1]; if (s && s.k === 'lgclips') { s.list = s.data.list; s.i = 0;
       const tapes = s.list.map(e => LG_TAPES.get(lgKey(e))).filter(Boolean);   // (v0.52: lines played for real before the game: a reel segment of their tapes; the rest stay staged)
       if (tapes.length) { s.list = s.list.filter(e => !LG_TAPES.has(lgKey(e))); segs.splice(segs.length - 1, s.list.length ? 0 : 1, { k: 'clips', list: tapes, lg: true }); } } }
+  if (MATCH.playoff && po && htOn('road')) { let d = null; try { d = pgPath(true); } catch (e) { console.warn('halftime road', e); } if (d) segs.push({ k: 'road', data: d }); }   // (v0.79 a playoff game: THE ROAD HERE in AROUND THE LEAGUE's place)
+  if (showsShort()) { segs.length = segs.length && segs[0].k === 'clips' ? 1 : 0; return segs; }   // (SHORT: the reel only)
   add('league', 'league', () => lg); add('historic', 'hist', hsHistoric); add('qb', 'qb', hsQB); add('def', 'def', hsDef); add('match', 'match', hsMatch);
   return segs;
 }
@@ -1044,7 +1048,7 @@ function hsAdvance() {
   if (s.k === 'clips') hlOpen(s.list, 'half');
   else if (s.k === 'lgclips') lgSceneStart(s, 0);
 }
-function hsEnd() { lgSceneOff(); LG_TAPES.clear(); const a = HT && HT.after; if (HT && performance.now() - showEscAt < 600) paused = false; HT = null; HTS.clips = []; HTS.cards = []; if (a) a(); }   // (the clips are let go here: the tapes are the biggest thing the show holds)
+function hsEnd() { lgSceneOff(); if (PFS && !PFS.n) PFS = null; LG_TAPES.clear(); const a = HT && HT.after; if (HT && performance.now() - showEscAt < 600) paused = false; HT = null; HTS.clips = []; HTS.cards = []; if (a) a(); }   // (the clips are let go here: the tapes are the biggest thing the show holds)
 function hsNext() { if (!HT) return; if (hl && hl.mode === 'half') hlClose(); else if (!lgClipNext()) hsAdvance(); }   // (during the staged league clips: the next clip first)
 let hsSkipNext = false;   // Esc on the halftime banner / card: the show is skipped before it starts
 let showEscAt = -1e9;  // when Esc last skipped a pregame / halftime show
@@ -1078,10 +1082,12 @@ function holdRingDraw(o) {
 }
 function drawHsBar() {
   ctx.save();
-  paperStrip(H - BOT_BAR - 2, BOT_BAR + 12);   // (paper theme: a torn notebook strip, not the dark game bar)
+  const onF = HT.pre && PREGAME_FIELD.on;
+  if (!onF) paperStrip(H - BOT_BAR - 2, BOT_BAR + 12);   // (v0.79 on the field: no strip, outlined text) (paper theme: a torn notebook strip, not the dark game bar)
 
   ctx.font = 'bold 15px monospace'; ctx.textAlign = 'center'; ctx.textBaseline = 'middle'; ctx.fillStyle = RES.line;
-  ctx.fillText(`${HT.pre ? 'PREGAME' : 'HALFTIME'} SHOW ${HT.i + 1} / ${HT.segs.length}     ${hl && hl.mode === 'half' ? 'CLICK / ENTER next clip     BACKSPACE previous' : 'CLICK ANYWHERE FOR THE NEXT SCREEN'}`, W / 2 - 120, H - BOT_BAR / 2, W - 400);
+  { const t = `${HT.pre ? 'PREGAME' : 'HALFTIME'} SHOW ${HT.i + 1} / ${HT.segs.length}     ${hl && hl.mode === 'half' ? 'CLICK / ENTER next clip     BACKSPACE previous' : 'CLICK ANYWHERE FOR THE NEXT SCREEN'}`;
+    if (onF) pfOut(t, W / 2 - 120, H - BOT_BAR / 2, '#f6f3e8', 4, W - 400); else ctx.fillText(t, W / 2 - 120, H - BOT_BAR / 2, W - 400); }
   hsHoldDraw();
   ctx.restore();
 }
@@ -1664,7 +1670,9 @@ function pgTry() {
   if (!hsOn() || simGame || simFast || SETTINGS.pregame === false || (exhibition && exhibition.testId) || game.over) return;
   if (season && !exhibition && (LEAGUE.firstRun === 'game' && !LEAGUE.firstPlayed || LEAGUE.ft && LEAGUE.ft.g === 1)) return;   // (a franchise's first ever game / the field tutorial's game 1: straight to the kickoff)
   const segs = [], add = (key, k, fn) => { if (!pgOn(key)) return; let d = null; try { d = fn(); } catch (e) { console.warn('pregame ' + k, e); } if (d) segs.push({ k, data: d }); };
-  add('historic', 'hist', pgHist); add('qb', 'qb', pgQB); add('def', 'def', pgDef); add('match', 'match', pgMatch);
+  if (MATCH.playoff && po) { add('title', 'title', pgTitle); if (!showsShort()) { if (po.round >= 2) add('path', 'path', pgPath); if (po.round === PO_ROUNDS.length - 1) add('stars', 'stars', pgStars); } }   // (v0.79 playoff pregame: the round stamped, the runs, the bowl's stars)
+  if (!showsShort() || !segs.length) { if (!showsShort()) add('historic', 'hist', pgHist), add('qb', 'qb', pgQB), add('def', 'def', pgDef); add('match', 'match', pgMatch); }
+  if (showsShort() && segs.length > 1) segs.length = 1;   // (SHORT: one card)
   if (!segs.length) return;
   HT = { segs, i: -1, t0: 0, after: null, skip: false, pre: true };
   hsAdvance();
@@ -1724,7 +1732,9 @@ function hsFrame(title, sub) {
 }
 function drawHalfShow() {
   const s = HT.segs[HT.i]; if (!s) return;
-  ({ cards: drawHsCards, lgclips: drawHsLgClip, league: drawHsLeague, hist: drawHsHist, qb: drawHsQB, def: drawHsDef, match: drawHsMatch })[s.k](s);
+  if (HT.pre && PREGAME_FIELD.on) pfFrame(s);   // (v0.79 the pregame show sits on the field: warmups, a scripted camera, floating numbers)
+  else if (s.k === 'title' || s.k === 'path' || s.k === 'stars') { hsFrame(pfData(s).title || s.data.name || '', ''); pfCard(s, (performance.now() - HT.t0) / 1000); }
+  else ({ cards: drawHsCards, lgclips: drawHsLgClip, league: drawHsLeague, hist: drawHsHist, qb: drawHsQB, def: drawHsDef, match: drawHsMatch, road: drawHsRoad })[s.k](s);
   if (HT) drawHsBar();   // (a staged league clip can end the show from its own draw)
   if (HT) { annShow(s); if (ANN_S.cur) { annDraw(H - BOT_BAR - 2 - ANN.pad); } }   // (v0.74 the booth talks over each card, low left: its bottom edge ANN.pad above the show's strip)
 }
@@ -1857,6 +1867,490 @@ function drawHsMatch(s) {
     : (offWon ? `${o.name} HAS THE EDGE: ${g.cy} YDS ON ${g.ca} CARRIES` : `${d.name} HAS THE EDGE: ${o.name} HELD TO ${g.cy} YDS ON ${g.ca}`);
   ctx.fillStyle = RES.gold; ctx.font = 'bold 24px monospace'; ctx.fillText(line, 640, 610, 1120);
 }
+// --- pregame on the field (v0.79): while HT.pre the world is drawn under the cards (pfFrame, from drawHalfShow): warmups by real roster men (clones made ONCE
+// in pfBuild, the lgFill way; positions are pure functions of the scene clock PFS.t), one scripted camera a card (pfCam, kept inside the stands by coldCamFit),
+// the card as floating outlined numbers (pfCard: title / labels / names baked once a card with ctxBake, only the count-up digits drawn live).
+// LOOKS ONLY: camX / camY / zoom / passPull / kits / ball are put back after every paint (pfWorld), no game random numbers (pfRnd = a hash), allPlayers() is
+// only read for one man to clone. The same scene engine stages the trophy ceremony and the walk-off (// --- trophy ceremony, below).
+const PREGAME_FIELD = { on: true, men: 16, menTouch: 8, lite: 4, panSpeed: 1, zWide: 1.05, zMid: 1.6, zClose: 1.9, endBlend: 1.4, reveal: 0.35,
+  count: 0.6, ring: 0.25, out: 0.25, rise: 20, line: 0.3, rowY: 214, rowStep: 56, colL: 330, colR: 950, tq: 4 };   // men = warmup bodies (touch / lite caps); z* = shot sizes x replayZoom; count / ring / out / line = s
+let PFS = null;
+const showsShort = () => SETTINGS.shows === 'SHORT';   // (v0.79 SHOWS: SHORT = one pregame card on a held wide shot, the halftime reel only, no road / stars / ceremony / walk-off)
+const pfRnd = i => { const x = Math.sin(i * 127.1 + 311.7) * 43758.5453; return x - Math.floor(x); };   // (a hash: never the game's random numbers)
+const pfSm = u => u <= 0 ? 0 : u >= 1 ? 1 : u * u * (3 - 2 * u);
+const pfMod = (v, p) => ((v % p) + p) % p;
+const pfByY = (a, b) => a.y - b.y;
+const pfLite = () => liteOn() || liteLevel() >= 1;
+function pfPick(t, grps, used) { for (const q of ROSTER[t] || []) if (q && q.name && grps.includes(q.group) && !isOut(q) && !used.has(q)) { used.add(q); return q; } return null; }
+function pfMan(src, q, side, kind, j, me) {
+  const m = animMk(src, 0, 1);
+  Object.assign(m, { team: side, src: null, cv: null, lgX: false, pk: kind, pj: j, pme: me, pd: me ? -1 : 1, pcx: (me ? 0.3 : 0.7) * FIELD, po: pfRnd(j * 7 + (me ? 3 : 11) + kind.length) * 3,
+    psx: 0, psy: 0, px: 0, py: 0, armsUp: false, hide: false, hang: false, pw: 0 });
+  if (q) Object.assign(m, { name: q.short, look: q.look || m.look, ht: q.ht, wt: q.wt, num: jerseyNum(q.num) }); else m.name = '';
+  return m;
+}
+function pfNew(n) {   // the scene's state (scratch objects made once here: pfWorld / pfBalls write into them)
+  return { men: [], ord: [], t: 0, last: performance.now(), si: -1, seg: null, prev: null, lite: pfLite(), qb: [null, null], wr: [[], []], db: [null, null], k: [null, null], cp: [[null, null], [null, null]],
+    ret: null, mo: null, md: null, cam: { x: FIELD / 2, y: MID, k: PREGAME_FIELD.zWide }, fin: 0, err: null, n: n || 0,
+    keep: { cx: 0, cy: 0, z: 0, pp: 1, ball: null, mk: { you: '', opp: '' }, off: {}, def: {} },
+    b: { x: 0, y: 0, z: 0, inAir: true, nose: 0, spiral: 0, rot: 0, loose: false, tucked: false, liftR: 0, tumbling: null }, tb: { dx: 0, dy: 0 }, nm: [{ x: 0, y: 0 }, { x: 0, y: 0 }] };
+}
+function pfBuild() {
+  const P = PREGAME_FIELD, lite = pfLite(), short = showsShort(), cap = lite || short ? P.lite : TOUCH ? P.menTouch : P.men, per = Math.max(2, Math.floor(cap / 2));
+  const src = allPlayers()[0];
+  PFS = pfNew();
+  if (short) PFS.lite = true;
+  if (!src) return;
+  const ORDER = ['qb', 'wr', 'ol', 'dl', 'k', 'db', 'bq', 'wc', 'wr', 'db', 'wr', 'ret'];
+  const G = { qb: ['QB'], wr: ['WR', 'TE'], ol: ['OL'], dl: ['DL'], k: ['K'], db: ['CB', 'S'], bq: ['QB'], wc: ['WR', 'TE', 'RB'], ret: ['WR', 'RB', 'CB'] };
+  const used = new Set(), mseg = HT ? HT.segs.find(x => x.k === 'match') : null;
+  if (mseg && mseg.data) {   // (the matchup card's two men: on the same hash for that card only)
+    const o = mseg.data.o, d = mseg.data.d; used.add(o.p); used.add(d.p);
+    PFS.mo = pfMan(src, o.p, o.team === MATCH.you ? 'off' : 'def', 'mo', 0, o.team === MATCH.you); PFS.md = pfMan(src, d.p, d.team === MATCH.you ? 'off' : 'def', 'md', 1, d.team === MATCH.you);
+    PFS.mo.hide = PFS.md.hide = true; PFS.men.push(PFS.mo, PFS.md);
+  }
+  for (const me of [true, false]) {
+    const t = me ? MATCH.you : MATCH.opp, side = me ? 'off' : 'def', i = me ? 0 : 1, off = pfRnd(me ? 5 : 9) * P.tq, cnt = {};
+    let n = 0;
+    for (const kind of ORDER) {
+      if (n >= per) break;
+      if (kind === 'ret' && me) continue;
+      const j = cnt[kind] || 0; cnt[kind] = j + 1;
+      const m = pfMan(src, pfPick(t, G[kind], used), side, kind, j, me), d = m.pd, cx = m.pcx;
+      if (kind === 'qb' || kind === 'wr' || kind === 'ol' || kind === 'dl' || kind === 'bq' || kind === 'wc') m.po = off;
+      if (kind === 'qb') PFS.qb[i] = m;
+      else if (kind === 'wr') { PFS.wr[i].push(m); m.psx = cx + d * YL; m.psy = MID - (11 + 1.4 * j) * YD; }
+      else if (kind === 'k') { PFS.k[i] = m; m.psx = cx + d * 5 * YL; m.psy = MID + 9 * YD; }
+      else if (kind === 'db') { if (!j) PFS.db[i] = m; m.psx = cx + d * 12 * YL; m.psy = MID + (2 + 4 * j) * YD; m.po += j * 0.4; }
+      else if (kind === 'bq') PFS.cp[i][0] = m;
+      else if (kind === 'wc') PFS.cp[i][1] = m;
+      else if (kind === 'ret') { PFS.ret = m; m.psx = cx + d * 24 * YL; m.psy = MID; }
+      PFS.men.push(m); n++;
+    }
+  }
+  pfStep(0);
+}
+function pfPos(m) {   // where a warmup man is at the scene clock: pure maths (no state but his own spot / velocity for the legs)
+  const P = PREGAME_FIELD, d = m.pd, cx = m.pcx, T = PFS.t + m.po, L = YL, Y = YD, tq = P.tq;
+  let x = cx, y = MID, f = d, up = false;
+  switch (m.pk) {
+    case 'qb': { const u = pfMod(T, tq); x = cx - d * 3 * L * (u < 1.4 ? pfSm(u / 0.7) : 1 - pfSm((u - 1.4) / 1.6)); y = MID - 6 * Y; break; }
+    case 'wr': {
+      const i = m.pme ? 0 : 1, slots = Math.max(2, PFS.wr[i].length), Pd = slots * tq, u = pfMod(T - m.pj * tq, Pd), sx = m.psx, sy = m.psy, Cx = sx + d * 10.6 * L, Cy = sy - 4 * Y, SL = MID - 21 * Y;
+      if (u < 1.2) { x = sx + d * 10 * L * u / 1.2; y = sy; }
+      else if (u < 2) { const k = (u - 1.2) / 0.8; x = sx + d * (10 + 0.6 * k) * L; y = sy - 4 * Y * pfSm(k); up = u > 1.75; }
+      else if (u < 3) { x = Cx; y = Cy + (SL - Cy) * pfSm(u - 2); }
+      else if (u < Pd - 1.5) { x = Cx + (sx - Cx) * pfSm((u - 3) / (Pd - 4.5)); y = SL; f = -d; }
+      else if (u < Pd - 0.5) { x = sx; y = SL + (sy - SL) * pfSm(u - (Pd - 1.5)); f = -d; }
+      else { x = sx; y = sy; }
+      break;
+    }
+    case 'ol': case 'dl': {
+      const u = pfMod(T, 3), s = m.pk === 'ol' ? 1 : -1, x0 = cx - d * (m.pk === 'ol' ? 6 : 4) * L;
+      const o = u < 0.6 ? 0 : u < 0.85 ? 0.6 * pfSm((u - 0.6) / 0.25) : u < 2 ? 0.6 + 0.08 * Math.sin(T * 9) : 0.6 * (1 - pfSm((u - 2) / 0.8));
+      x = x0 + s * d * o * L; y = MID + 14 * Y; f = s * d; up = u >= 0.85 && u < 2; break;
+    }
+    case 'k': {
+      const u = pfMod(T, 5), kx = m.psx;
+      if (u < 0.6) x = kx + d * 1.2 * L * pfSm(u / 0.6); else if (u < 2.4) x = kx + d * 1.2 * L; else if (u < 4.4) { x = kx + d * 1.2 * L * (1 - pfSm((u - 2.4) / 2)); f = -d; } else x = kx;
+      y = m.psy; break;
+    }
+    case 'db': {
+      const u = pfMod(T, 5), bx = m.psx, by = m.psy, sd = m.pj ? 1 : -1; f = -d;
+      if (u < 1.4) { x = bx + d * 6 * L * pfSm(u / 1.4); y = by; }
+      else if (u < 1.6) { x = bx + d * 6 * L; y = by; }
+      else if (u < 2.6) { const k = u - 1.6; x = bx + d * (6 - 4 * k) * L; y = by + sd * 4 * Y * k; }
+      else if (u < 4.6) { const k = pfSm((u - 2.6) / 2); x = bx + d * 2 * L * (1 - k); y = by + sd * 4 * Y * (1 - k); f = d; }
+      else { x = bx; y = by; }
+      break;
+    }
+    case 'bq': case 'wc': {
+      const a = m.pk === 'bq', u = pfMod(T, 2.4); x = cx - d * 12 * L + 0.15 * L * Math.sin(T * 1.7 + (a ? 0 : 2)); y = MID + (a ? -4 : 4) * Y; f = a ? d : -d;
+      up = a ? u > 2.0 && u < 2.25 : u > 0.75 && u < 1.05; break;
+    }
+    case 'ret': {
+      const u = pfMod(T, 5), rx = m.psx; y = m.psy; f = -d;
+      if (u < 1) x = rx; else if (u < 1.8) x = rx + d * 1.2 * L * pfSm(u - 1); else if (u < 2.4) x = rx + d * 1.2 * L; else if (u < 3.4) x = rx + d * (1.2 - 3.2 * pfSm(u - 2.4)) * L; else x = rx + d * (-2 + 2 * pfSm((u - 3.4) / 1.6)) * L;
+      up = u > 1.9 && u < 2.45; break;
+    }
+    case 'mo': case 'md': { const s = m.pk === 'mo' ? -1 : 1; x = FIELD / 2 + s * 2.2 * L + 0.12 * L * Math.sin(T * 2.3); y = MID - 4 * Y; f = -s; break; }
+    case 'cer': pfCerPos(m); return;
+    default: return;
+  }
+  m.x = x; m.y = y; m.face = f; m.armsUp = up;
+}
+function pfStep(dt) {
+  for (const m of PFS.men) {
+    m.px = m.x; m.py = m.y;
+    pfPos(m);
+    if (dt > 0) { m.vx = (m.x - m.px) / dt; m.vy = (m.y - m.py) / dt; } else m.vx = m.vy = 0;
+    const sp = Math.hypot(m.vx, m.vy); m.moving = sp > 0.7 * YD;
+    if (m.moving) m.run += dt * (4 + 8 * Math.min(1, sp / (6 * YD)));
+  }
+}
+function pfBallAt(x0, y0, x1, y1, u, h, z0, z1, kind) {   // kind 0 spiral, 1 end over end, 2 lying still (one scratch ball, drawn by the game's own drawBallBody)
+  const b = PFS.b; b.x = x0 + (x1 - x0) * u; b.y = y0 + (y1 - y0) * u; b.z = kind === 2 ? 0 : Math.max(0, (z0 + (z1 - z0) * u) * S + Math.sin(Math.PI * u) * h);
+  b.nose = Math.atan2(y1 - y0, x1 - x0); b.inAir = kind === 0; b.loose = kind !== 0; b.spiral = PFS.t * 28; b.rot = kind === 1 ? PFS.t * 16 : 0.5;
+  if (kind === 1) { PFS.tb.dx = Math.cos(b.nose); PFS.tb.dy = Math.sin(b.nose); b.tumbling = PFS.tb; } else b.tumbling = null;
+  ball = b; drawBallBody();
+}
+function pfBalls() {
+  const P = PREGAME_FIELD, L = YL, Y = YD;
+  for (let i = 0; i < 2; i++) {
+    const q = PFS.qb[i];
+    if (q) { const T = PFS.t + q.po, u = pfMod(T, P.tq), R = PFS.wr[i], r = R[Math.floor(T / P.tq) % Math.max(2, R.length)];
+      if (r && u >= 1 && u < 2) pfBallAt(q.x + q.pd * 0.4 * L, q.y, r.psx + r.pd * 10.6 * L, r.psy - 4 * Y, u - 1, 3.2 * Y, 34, 40, 0); }
+    const k = PFS.k[i];
+    if (k) { const u = pfMod(PFS.t + k.po, 5), d = k.pd, tx = k.psx + d * 1.6 * L, ty = k.psy + 0.3 * Y;
+      if (u < 0.6 || u >= 4.6) pfBallAt(tx, ty, tx, ty, 0, 0, 0, 0, 2); else if (u < 2.2) pfBallAt(tx, ty, k.psx + d * 4 * L, 1.5 * Y, (u - 0.6) / 1.6, 10 * Y, 0, 60, 1); }
+    const a = PFS.cp[i][0], c = PFS.cp[i][1];
+    if (a && c) { const u = pfMod(PFS.t + a.po, 2.4);
+      if (u < 1) pfBallAt(a.x, a.y, c.x, c.y, u, 1.2 * Y, 36, 36, 0); else if (u >= 1.2 && u < 2.2) pfBallAt(c.x, c.y, a.x, a.y, u - 1.2, 1.2 * Y, 36, 36, 0); }
+  }
+  const r = PFS.ret;
+  if (r) { const u = pfMod(PFS.t + r.po, 5); if (u < 2.4) pfBallAt(r.psx - r.pd * 18 * L, r.psy, r.psx + r.pd * 1.2 * L, r.psy, u / 2.4, 22 * Y, 20, 40, 0); }
+}
+function pfCam(s, tau) {   // one scripted move a card (PFS.cam: centre + shot size x replayZoom)
+  const P = PREGAME_FIELD, C = PFS.cam, D = HALFTIME.preSecs, u = pfSm(tau * P.panSpeed / D), k = s ? s.k : '';
+  C.x = FIELD / 2; C.y = MID; C.k = P.zWide;
+  if (PFS.lite) return;   // (performance / SHORT: one held wide shot)
+  if (k === 'hist') { C.x = -0.4 * ENDZONE + (FIELD / 2 + 0.4 * ENDZONE) * u; C.k = P.zWide * 0.95 + (P.zMid * 0.85 - P.zWide * 0.95) * u; }
+  else if (k === 'qb') { const h = tau < D / 2 ? 0 : 1, q = PFS.qb[h] || PFS.qb[1 - h]; if (q) { const v = pfSm((tau - h * D / 2) * P.panSpeed / (D * 0.3)); C.x = q.pcx - q.pd * 1.5 * YL + q.pd * 20 * YL * (1 - v); C.y = MID - 8 * YD; C.k = P.zClose; } }
+  else if (k === 'def') { const d = PFS.db[0] || PFS.db[1]; if (d) { C.x = d.psx + d.pd * (-4 + 14 * u) * YL; C.y = d.psy + 2 * YD; C.k = P.zClose * 1.05; } }
+  else if (k === 'match' && PFS.mo) { C.x = FIELD / 2; C.y = MID - 5 * YD; C.k = P.zClose * (0.95 + 0.12 * u); }
+  else if (k === 'path') { C.x = FIELD / 2 + 8 * YL * Math.sin(tau * 0.25); C.k = P.zWide * 1.05; }
+  else C.k = P.zWide * (1 + 0.08 * u);
+}
+function pfWorld() {   // the world under the scene: field (its cache), stands, sideline people, the scene's men and balls; every global it moves goes back
+  const K = PFS.keep;
+  K.cx = camX; K.cy = camY; K.z = zoom; K.pp = passPull; K.ball = ball; K.mk.you = MATCH.youKit; K.mk.opp = MATCH.oppKit; Object.assign(K.off, TEAMS.off); Object.assign(K.def, TEAMS.def);
+  ctx.fillStyle = '#3f5f39'; ctx.fillRect(-PAD, 0, W + 2 * PAD, H);
+  ctx.save(); dmHold++;
+  try {
+    defaultKits();
+    const C = PFS.cam;
+    camX = C.x; camY = C.y; passPull = 1; zoom = replayZoom() * C.k / userZoom;
+    coldCamFit();
+    if (PFS.fin > 0) { const b = PFS.fin; camX += (K.cx - camX) * b; camY += (K.cy - camY) * b; zoom += (K.z - zoom) * b; passPull += (K.pp - passPull) * b; }   // (the last card drifts onto the kickoff's own shot)
+    ctx.beginPath(); ctx.rect(-PAD, 0, W + 2 * PAD, H); ctx.clip();
+    ctx.translate(W / 2, viewCenterY());
+    const z = camZ(); ctx.scale(MIRROR * z, z); ctx.translate(-camX, -camY);
+    drawField();
+    if (SL.on) slDrawSide(0);
+    drawGoalPost(POST_X, 1, 'base'); drawGoalPost(-ENDZONE, -1, 'base');
+    const O = PFS.ord, cull = (W / 2 + PAD) / z + 6 * YD; O.length = 0;
+    for (const m of PFS.men) if (!m.hide && Math.abs(m.x - camX) < cull) O.push(m);
+    O.sort(pfByY);
+    for (const m of O) drawPlayer(m);
+    if (PFS.n) pfCerWorld(); else pfBalls();
+    if (SL.on) slDrawSide(1);
+    const vc = viewCenterY();
+    if (PFS.mo) { PFS.nm[0].x = W / 2 + MIRROR * z * (PFS.mo.x - camX); PFS.nm[0].y = vc + z * (PFS.mo.y - 3.4 * YD - camY); PFS.nm[1].x = W / 2 + MIRROR * z * (PFS.md.x - camX); PFS.nm[1].y = vc + z * (PFS.md.y - 3.4 * YD - camY); }
+  } catch (e) { if (!PFS.err) { PFS.err = e; console.warn('scene on the field', e); } }
+  finally {
+    ctx.restore(); dmHold = Math.max(0, dmHold - 1);
+    camX = K.cx; camY = K.cy; zoom = K.z; passPull = K.pp; ball = K.ball;
+    MATCH.youKit = K.mk.you; MATCH.oppKit = K.mk.opp; Object.assign(TEAMS.off, K.off); Object.assign(TEAMS.def, K.def);
+  }
+  if (PFS.n) { try { pfCerScreen(); } catch (e) { if (!PFS.err) { PFS.err = e; console.warn('ceremony screen', e); } } }
+}
+function pfFrame(s) {
+  if (!PFS || PFS.n) pfBuild();
+  const now = performance.now(), dt = Math.min(0.05, Math.max(0, (now - PFS.last) / 1000)), tau = Math.max(0, (now - HT.t0) / 1000);
+  PFS.last = now; PFS.t += dt; menuMoving = true;
+  if (PFS.si !== HT.i) { if (PFS.seg && PFS.seg.pfB) PFS.prev = { s: PFS.seg, t0: now }; PFS.si = HT.i; PFS.seg = s; }
+  for (const m of [PFS.mo, PFS.md]) if (m) m.hide = s.k !== 'match';
+  try { pfStep(dt); pfCam(s, tau); } catch (e) { if (!PFS.err) { PFS.err = e; console.warn('pregame field', e); } }
+  PFS.fin = HT.i === HT.segs.length - 1 ? pfSm((tau - (HALFTIME.preSecs - PREGAME_FIELD.endBlend)) / PREGAME_FIELD.endBlend) : 0;
+  pfWorld();
+  ctx.save();
+  try { pfCard(s, tau); } catch (e) { if (!PFS.err) { PFS.err = e; console.warn('pregame card', e); } } finally { ctx.restore(); }
+}
+// the floating card
+function pfOut(t, x, y, fill, lw, maxW) { ctx.lineJoin = 'round'; ctx.strokeStyle = 'rgba(14,14,14,0.92)'; ctx.lineWidth = lw; ctx.strokeText(t, x, y, maxW); ctx.fillStyle = fill; ctx.fillText(t, x, y, maxW); }
+function pfParse(t) { const m = /^(-?\d+(?:\.\d+)?)(.*)$/.exec(String(t)); return m ? { n: +m[1], dec: (m[1].split('.')[1] || '').length, suf: m[2], t: String(t) } : { n: null, t: String(t) }; }
+function pfTape(cx, cy, w, h, sd) {   // a torn strip of masking tape
+  ctx.beginPath(); const x0 = cx - w / 2, x1 = cx + w / 2, y0 = cy - h / 2, y1 = cy + h / 2;
+  ctx.moveTo(x0, y0); for (let i = 1; i <= 8; i++) ctx.lineTo(x0 + w * i / 8, y0 + (pfRnd(sd + i) - 0.5) * 3);
+  for (let i = 1; i <= 5; i++) ctx.lineTo(x1 + (i % 2 ? 6 : -2) * pfRnd(sd + 20 + i), y0 + h * i / 5);
+  for (let i = 7; i >= 0; i--) ctx.lineTo(x0 + w * i / 8, y1 + (pfRnd(sd + 40 + i) - 0.5) * 3);
+  for (let i = 4; i >= 1; i--) ctx.lineTo(x0 - (i % 2 ? 6 : -2) * pfRnd(sd + 60 + i), y0 + h * i / 5);
+  ctx.closePath(); ctx.fillStyle = 'rgba(236,226,178,0.93)'; ctx.fill();
+}
+function pfData(s) {   // a card as { title, rows: [label, left text, right text, left value, right value, low], names, teams, lines (hist), foot, live (names over the men) }
+  const D = s.data, o = { title: '', rows: [], names: null, teams: [MATCH.you, MATCH.opp], lines: null, foot: '', live: false };
+  if (s.k === 'hist') { o.title = 'HISTORIC STATS'; o.lines = (D || []).map(r => [`${r.name}  ${r.line}`, r.team]); }
+  else if (s.k === 'qb') {
+    const [a, b] = D; o.title = 'QB COMPARISON'; o.names = [a.p.name, b.p.name];
+    const sp = x => x.S && x.S.seas, per = (x, k) => sp(x) ? Math.round(sp(x)[k] / Math.max(1, sp(x).gp) * 10) / 10 : null, pc = x => sp(x) && sp(x).pa ? Math.round(sp(x).pc / sp(x).pa * 100) : null;
+    if (sp(a) || sp(b)) for (const [lab, f, suf, low] of [['SEASON COMP %', pc, '%'], ['PASS YDS / GAME', x => per(x, 'py'), ''], ['TD / GAME', x => per(x, 'pt'), ''], ['INT / GAME', x => per(x, 'pi'), '', true]]) {
+      const l = f(a), r = f(b); o.rows.push([lab, l == null ? '-' : l + suf, r == null ? '-' : r + suf, l || 0, r || 0, !!low]);
+    }
+    for (const k of ['acc', 'pow', 'awr']) o.rows.push([attrName(a.p, k), hsRaw(a.p, k) + '/15', hsRaw(b.p, k) + '/15', hsRaw(a.p, k), hsRaw(b.p, k)]);
+  } else if (s.k === 'def') {
+    const [a, b] = D; o.title = 'DEFENSE COMPARISON'; o.names = [hsTn(a.team), hsTn(b.team)];
+    o.rows.push(['DEFENSE STARS', a.stars.toFixed(1), b.stars.toFixed(1), a.stars, b.stars], ['LINE (AVG STARS)', a.dl.toFixed(1), b.dl.toFixed(1), a.dl, b.dl], ['LINEBACKERS (AVG)', a.lb.toFixed(1), b.lb.toFixed(1), a.lb, b.lb], ['SECONDARY (AVG)', a.db.toFixed(1), b.db.toFixed(1), a.db, b.db]);
+    if (a.hist || b.hist) o.rows.push(['SEASON SACKS', a.sk, b.sk, a.sk, b.sk], ['SEASON INTS', a.ic, b.ic, a.ic, b.ic]);
+  } else if (s.k === 'match') {
+    const m = D, wr = m.type === 'wrcb', ko = wr ? ['spd', 'ctc', 'agi'] : ['spd', 'bal', 'str'], kd = wr ? ['spd', 'cov', 'tck'] : ['tck', 'spd', 'cov'];
+    o.title = wr ? 'RECEIVER VS CORNER' : 'RUNNING BACK VS LINEBACKER'; o.names = [m.o.name, m.d.name]; o.teams = [m.o.team, m.d.team]; o.live = !!PFS.mo;
+    for (let i = 0; i < 3; i++) { const a = hsRaw(m.o.p, ko[i]), b = hsRaw(m.d.p, kd[i]); o.rows.push([ko[i] === kd[i] ? attrName(m.o.p, ko[i]) : `${attrName(m.o.p, ko[i])} / ${attrName(m.d.p, kd[i])}`, a + '/15', b + '/15', a, b]); }
+    const so = ko.reduce((n, k) => n + hsRaw(m.o.p, k), 0), sd = kd.reduce((n, k) => n + hsRaw(m.d.p, k), 0);
+    o.foot = so === sd ? 'EVEN MATCHUP ON THE RATINGS' : `${so > sd ? m.o.name : m.d.name} HAS THE RATING EDGE`;
+  } else if (s.k === 'path') o.title = 'THE ROAD HERE';
+  else if (s.k === 'stars') o.title = 'STAR POWER';
+  return o;
+}
+function pfBake(s) {   // once a card: the title, the labels and the names / foot line as canvases (ctxBake: drawn with the main ctx's hooks)
+  const P = PREGAME_FIELD, o = pfData(s), B = { o, title: null, lab: null, low: null, tw: 0, rev: s.k === 'qb' && !PFS.lite ? 0.3 * HALFTIME.preSecs / P.panSpeed : P.reveal, nums: [] };
+  s.pfB = B;
+  ctx.save(); ctx.font = 'bold 46px monospace'; B.tw = Math.min(1100, ctx.measureText(o.title).width); ctx.restore();
+  B.title = ctxBake(90, 20, 1100, 90, () => { ctx.font = 'bold 46px monospace'; ctx.textAlign = 'center'; ctx.textBaseline = 'middle'; pfOut(o.title, 640, 60, '#f6f3e8', 8, 1100); });
+  for (const r of o.rows) B.nums.push([pfParse(r[1]), pfParse(r[2])]);
+  if (o.rows.length) B.lab = ctxBake(440, P.rowY - 28, 400, o.rows.length * P.rowStep, () => {
+    ctx.font = 'bold 17px monospace'; ctx.textAlign = 'center'; ctx.textBaseline = 'middle';
+    o.rows.forEach((r, i) => pfOut(r[0], 640, P.rowY + i * P.rowStep, '#f6f3e8', 5, 300));
+  });
+  if (o.lines && o.lines.length) B.lab = ctxBake(40, 160, 1200, 420, () => {
+    ctx.font = 'bold 24px monospace'; ctx.textAlign = 'center'; ctx.textBaseline = 'middle';
+    o.lines.forEach(([t, tm], i) => pfOut(t, 640, 200 + i * 72, teamColor(tm), 6, 1150));
+  });
+  if ((o.names && !o.live) || o.foot) B.low = ctxBake(0, 556, W, 96, () => {
+    ctx.textAlign = 'center'; ctx.textBaseline = 'middle';
+    if (o.names && !o.live) for (let i = 0; i < 2; i++) { const x = i ? P.colR : P.colL; pfTape(x, 604, 470, 54, 31 + i * 97); ctx.fillStyle = RES.line; ctx.font = 'bold 26px monospace'; ctx.fillText(o.names[i], x, 598, 440); ctx.font = 'bold 13px monospace'; ctx.fillStyle = RES.dim; ctx.fillText(hsTn(o.teams[i]), x, 622, 440); }
+    if (o.foot) { ctx.font = 'bold 26px monospace'; pfOut(o.foot, 640, o.names && !o.live ? 568 : 600, '#ffd94a', 6, 1100); }
+  });
+}
+const pfBlit = (c, dy) => { if (c) ctx.drawImage(c, c._x, c._y + (dy || 0), c._w, c._h); };
+function pfTitle(s, tau) {
+  if (!s.pfB) pfBake(s);
+  const B = s.pfB, k = Math.min(1, tau / PREGAME_FIELD.line);
+  pfBlit(B.title);
+  if (!B.tw) return;
+  ctx.save(); ctx.strokeStyle = '#f6f3e8'; ctx.lineWidth = 3; ctx.lineCap = 'round'; ctx.beginPath();   // (the underline draws itself left to right)
+  const x0 = 640 - B.tw / 2, n = 12;
+  ctx.moveTo(x0, 94);
+  for (let i = 1; i <= n; i++) { const u = Math.min(k, i / n); ctx.lineTo(x0 + B.tw * u, 94 + (pfRnd(i + 3) - 0.5) * 3.5); if (u >= k) break; }
+  ctx.stroke(); ctx.restore();
+}
+function pfNums(s, tau, dy) {   // the two columns counting up (with a small overshoot), the better one circled in pencil
+  const P = PREGAME_FIELD, B = s.pfB; if (!B) return;
+  const t = tau - B.rev; if (t < 0) return;
+  const u = Math.min(1, t / P.count), e = u >= 1 ? 1 : 1 + 2.2 * Math.pow(u - 1, 3) + 1.2 * Math.pow(u - 1, 2);
+  ctx.save(); ctx.globalAlpha *= Math.min(1, t / 0.15);
+  pfBlit(B.lab, dy);
+  ctx.font = 'bold 34px monospace'; ctx.textAlign = 'center'; ctx.textBaseline = 'middle';
+  const o = B.o;
+  for (let i = 0; i < o.rows.length; i++) {
+    const r = o.rows[i], y = P.rowY + i * P.rowStep + dy, better = r[3] === r[4] ? 0 : (r[3] > r[4]) !== !!r[5] ? 0 : 1;
+    for (let c = 0; c < 2; c++) {
+      const N = B.nums[i][c], x = c ? P.colR : P.colL;
+      pfOut(N.n == null || u >= 1 ? N.t : (N.n * e).toFixed(N.dec) + N.suf, x, y, teamColor(o.teams[c]), 6, 260);
+    }
+    if (r[3] !== r[4]) { const kr = Math.min(1, (t - P.count) / P.ring); if (kr > 0) { const x = better ? P.colR : P.colL;
+      ctx.save(); ctx.strokeStyle = '#f6f3e8'; ctx.lineWidth = 2.5; ctx.beginPath(); ctx.ellipse(x, y + 1, 82, 25, -0.06, -2.2, -2.2 + 6.9 * kr); ctx.stroke(); ctx.restore(); } }
+  }
+  if (B.low) pfBlit(B.low, dy + 12 * (1 - Math.min(1, t / 0.2)));
+  if (o.live && o.names && dy === 0) { ctx.font = 'bold 26px monospace'; for (let c = 0; c < 2; c++) pfOut(o.names[c], PFS.nm[c].x, PFS.nm[c].y, teamColor(o.teams[c]), 6, 400); }
+  ctx.restore();
+}
+function pfCard(s, tau) {
+  const P = PREGAME_FIELD;
+  if (PFS.prev) { const k = (performance.now() - PFS.prev.t0) / 1000 / P.out; if (k >= 1) PFS.prev = null; else { ctx.save(); ctx.globalAlpha = 1 - k; pfNums(PFS.prev.s, 99, -P.rise * k); ctx.restore(); } }   // (the last card's numbers drift up and fade)
+  if (s.k === 'title') { pfStamp(s.data, tau); return; }
+  pfTitle(s, tau);
+  if (s.k === 'path') pfPath(s.data, tau, false);
+  else if (s.k === 'stars') pfStars(s.data, tau);
+  else pfNums(s, tau, 0);
+}
+// playoff segments (v0.79): the round stamped on the shot, the two teams' runs as a self-drawing bracket, the bowl's top three stars on tape
+function pgTitle() { const bowl = po.round === PO_ROUNDS.length - 1; return { name: bowl ? pbName() : PO_ROUNDS[po.round], bowl }; }
+function pgPath(any) {   // (any: every round, for halftime's THE ROAD HERE; the pregame's only from the conference final)
+  if (!po || (po.round < 2 && any !== true)) return null;
+  const side = t => { const g = []; for (let r = 0; r < po.round; r++) for (const x of po.rounds[r] || []) if (poHas(x, t) && x.hs != null) { const h = x.h === t; g.push({ r, opp: h ? x.a : x.h, us: h ? x.hs : x.as, them: h ? x.as : x.hs }); }
+    const T = po.T && po.T[t]; return { team: t, seed: po.seed[t], rec: T ? `${T.w}-${T.l}${T.t ? '-' + T.t : ''}` : '', g }; };
+  return [side(MATCH.you), side(MATCH.opp)];
+}
+function pgStars() { const top = t => [...(ROSTER[t] || [])].filter(p => p && p.name && !isOut(p)).sort((a, b) => (b.stars || 0) - (a.stars || 0)).slice(0, 3); return [{ team: MATCH.you, l: top(MATCH.you) }, { team: MATCH.opp, l: top(MATCH.opp) }]; }
+function pfStamp(d, tau) {   // a rubber stamp: drops in oversized, a 2-frame squash, ink splatter, sits crooked; the bowl's trophy rises behind it between unfolding laurels
+  const cx = 640, cy = 330, land = 0.22, u = Math.min(1, tau / land), sc = 1 + 2.2 * (1 - u) * (1 - u), sq = tau > land && tau < land + 2 / 60 ? 0.82 : 1, ink = PO_UI.stamp;
+  ctx.save();
+  if (d.bowl) { const r = pfSm((tau - 0.3) / 0.8);
+    ctx.save(); ctx.globalAlpha = r; trophy(cx, cy - 40 - 120 * r, 64, '#e8b923'); ctx.restore();
+    for (const s of [-1, 1]) { ctx.save(); ctx.translate(cx + s * 90, cy - 150); ctx.scale(2.4 * r, 2.4); laurel(0, 0, 32, s); ctx.restore(); } }
+  ctx.translate(cx, cy); ctx.rotate(-0.07); ctx.scale(sc, sc * sq); ctx.globalAlpha = u;
+  ctx.font = `bold ${d.bowl ? 66 : 58}px monospace`; ctx.textAlign = 'center'; ctx.textBaseline = 'middle';
+  const w = ctx.measureText(d.name).width + 60, h = d.bowl ? 104 : 92;
+  ctx.fillStyle = 'rgba(246,243,232,0.9)'; ctx.fillRect(-w / 2, -h / 2, w, h);
+  ctx.strokeStyle = ink; ctx.fillStyle = ink; ctx.lineWidth = 6; ctx.strokeRect(-w / 2, -h / 2, w, h); ctx.lineWidth = 2; ctx.strokeRect(-w / 2 + 9, -h / 2 + 9, w - 18, h - 18);
+  ctx.fillText(d.name, 0, 4, w - 40);
+  if (tau > land) for (let i = 0; i < 12; i++) { const a = pfRnd(i * 3 + 1) * 6.28, r = w * 0.36 + pfRnd(i * 3 + 2) * w * 0.25; ctx.beginPath(); ctx.arc(Math.cos(a) * r, Math.sin(a) * r * 0.45, 2 + 4 * pfRnd(i * 3 + 3), 0, 6.28); ctx.fill(); }
+  ctx.restore();
+}
+function pfPath(D, tau, paper) {   // each team's run, one pencil line and score at a time (left / right interleaved), the line gold once drawn
+  if (!D) return;
+  ctx.save(); ctx.textBaseline = 'middle';
+  for (let c = 0; c < 2; c++) {
+    const S = D[c], x0 = c ? 700 : 120, col = paper ? RES.line : '#f6f3e8';
+    ctx.textAlign = 'left'; ctx.font = 'bold 30px monospace';
+    if (paper) { ctx.fillStyle = teamColor(S.team); ctx.fillText(hsTn(S.team), x0, 180, 300); } else pfOut(hsTn(S.team), x0, 180, teamColor(S.team), 6, 300);
+    ctx.font = 'bold 17px monospace'; const rec = `${S.seed ? '#' + S.seed + ' SEED  ' : ''}${S.rec}`;
+    if (paper) { ctx.fillStyle = RES.dim; ctx.fillText(rec, x0, 212, 420); } else pfOut(rec, x0, 212, col, 4, 420);
+    S.g.forEach((g, i) => {
+      const y = 280 + i * 92, k = Math.min(1, Math.max(0, (tau - 0.4 - i * 1.0 - c * 0.5) / 0.35)); if (k <= 0) return;
+      ctx.strokeStyle = k >= 1 ? '#e8b923' : (paper ? RES.line : '#f6f3e8'); ctx.lineWidth = 4; ctx.lineCap = 'round'; ctx.beginPath(); ctx.moveTo(x0, y);
+      for (let j = 1; j <= 8; j++) { const u = Math.min(k, j / 8); ctx.lineTo(x0 + 220 * u, y + (pfRnd(i * 9 + j + c * 50) - 0.5) * 3); if (u >= k) break; }
+      ctx.stroke();
+      ctx.font = 'bold 13px monospace'; if (paper) { ctx.fillStyle = RES.dim; ctx.fillText(PO_ROUNDS[g.r], x0, y - 18); } else pfOut(PO_ROUNDS[g.r], x0, y - 18, col, 4);
+      if (k >= 1) { ctx.font = 'bold 22px monospace'; const t = `W ${g.us}-${g.them}  ${hsTn(g.opp)}`; if (paper) { ctx.fillStyle = RES.line; ctx.fillText(t, x0 + 236, y, 300); } else pfOut(t, x0 + 236, y, col, 5, 300); }
+    });
+    if (!S.g.length) { const t = po && po.round ? 'FIRST-ROUND BYE' : 'THE RUN STARTS HERE'; ctx.font = 'bold 20px monospace'; if (paper) { ctx.fillStyle = RES.dim; ctx.fillText(t, x0, 280); } else pfOut(t, x0, 280, col, 4); }
+  }
+  ctx.restore();
+}
+function pfStars(D, tau) {   // top three a team on tape strips, sliding in from their own side one after another
+  ctx.save();
+  for (let j = 0; j < 3; j++) for (let c = 0; c < 2; c++) {
+    const S = D[c], p = S.l[j]; if (!p) continue;
+    const k = pfSm(Math.min(1, Math.max(0, (tau - 0.2 - (j * 2 + c) * 0.3) / 0.45))); if (k <= 0) continue;
+    const tx = c ? 900 : 380, x = (c ? W + 300 : -300) + (tx - (c ? W + 300 : -300)) * k, y = 210 + j * 128;
+    ctx.save(); ctx.translate(x, y); ctx.rotate((c ? 1 : -1) * 0.02 * (j + 1));
+    pfTape(0, 0, 470, 108, 70 + j * 11 + c * 5);
+    drawPortrait(p, -170, 44, 2.6, S.team);
+    ctx.textAlign = 'left'; ctx.textBaseline = 'middle'; ctx.fillStyle = RES.line; ctx.font = 'bold 24px monospace'; ctx.fillText(p.name, -110, -22, 320);
+    ctx.fillStyle = RES.dim; ctx.font = 'bold 14px monospace'; ctx.fillText(`${hsTn(S.team)}  ${p.group}`, -110, 4, 320);
+    starsRow(-110, 24, p.stars || 0, 11);
+    ctx.restore();
+  }
+  ctx.restore();
+}
+function drawHsRoad(s) {   // halftime of a playoff game, in AROUND THE LEAGUE's place: the same bracket on the paper
+  hsFrame('THE ROAD HERE', 'HOW THEY GOT HERE');
+  pfPath(s.data, (performance.now() - HT.t0) / 1000, true);
+}
+// --- trophy ceremony (v0.79): your Paper Bowl title, played (openResults' gate cerGate, before the result screen) or simmed (on the bracket, before drawPoCard:
+// cerSimFrame), and the walk-off after a playoff game you lost (PO_UI.walk s). The pregame's scene engine (PFS / pfWorld) with its own cast; LOOKS ONLY.
+// Any press / tap / key skips (window capture listeners below eat the input: nothing reaches the game or the menus under a scene). Never online, in the
+// tutorial, a scrimmage or with SHOWS: SHORT. Timings: PO_UI.ceremony / walk / lift / jump / mvpAt (10).
+let CER = null, cerPass = false;
+const CER_EAT = new Set(), CER_TOUCH = new Set();
+function cerGate() {   // true = a scene started (openResults waits for it)
+  if (cerPass) { cerPass = false; return false; }
+  if (CER) return true;
+  if (ONL.on || tut || exhibition || !season || !MATCH.playoff || !po || showsShort() || !hsOn() || !PREGAME_FIELD.on) return false;
+  const won = game.blue > game.red, bowl = po.round === PO_ROUNDS.length - 1;
+  if (won && !bowl) return false;
+  cerStart(won ? 'cer' : 'walk', false);
+  return !!CER;
+}
+function cerMvp(t) {   // the champion's Paper Bowl MVP: the bracket's box score once it exists, else the lines of the game just played
+  try {
+    if (po && po.over && po.pbStats) return poMvp();
+    const L = pbReal(t) || {}; let top = null, ts = -1e9;
+    for (const p of ROSTER[t] || []) { const s = pbMvpScore(p, L[p.name]); if (s > ts) { ts = s; top = p; } }
+    return top;
+  } catch (e) { return null; }
+}
+function cerStart(kind, sim) {
+  const src = allPlayers()[0]; if (!src) return;
+  const P = PREGAME_FIELD, U = PO_UI, win = kind === 'cer' ? MATCH.you : MATCH.opp, cols = NFL[win] ? NFL[win].home : ['#ffd23f', '#ffffff'];
+  CER = { kind, sim: !!sim, dur: kind === 'cer' ? U.ceremony : U.walk, team: win, mvp: null, mvpMan: null, coach: null, lk: null, cols: [cols[0], cols[1] || '#ffffff'], camSet: false };
+  PFS = pfNew(1);
+  if (kind === 'walk') {   // everyone where the last play left him: your team turns for your sideline, heads hung
+    const mine = aiOff() ? 'def' : 'off', sy = MATCH.home === 'you' ? -2 * YD : FW + 2 * YD;
+    for (const p of allPlayers()) { if (!p) continue;
+      const m = animMk(p, p.x, p.face); m.y = p.y; m.pk = 'cer'; m.cx0 = p.x; m.cy0 = p.y; m.team = p.team === mine ? 'off' : 'def';
+      if (p.team === mine) { m.cr = 'walk'; m.cd = pfRnd(PFS.men.length) * 0.5; const v = 1.6 * YD; m.cvy = Math.sign(sy - p.y) * v; m.cvx = (pfRnd(PFS.men.length + 40) - 0.5) * 0.4 * YD; m.cf = p.x > FIELD / 2 ? -1 : 1; }
+      else { m.cr = 'stay'; m.cf = p.face; }
+      PFS.men.push(m); }
+  } else {
+    const n = PFS.lite ? P.lite : TOUCH ? P.menTouch : P.men, used = new Set(), list = [], mvp = cerMvp(win);
+    if (mvp) { used.add(mvp); list.push(mvp); }
+    for (const q of ROSTER[win] || []) { if (list.length >= n) break; if (q && q.name && !isOut(q) && !used.has(q)) { used.add(q); list.push(q); } }
+    const N = list.length, mid = Math.floor(N / 2), sy = 1.5 * YD, R = 10 * YD;
+    for (let i = 0; i < N; i++) {
+      const slot = i === 0 ? mid : i <= mid ? i - 1 : i, a = Math.PI + Math.PI * (slot + 0.5) / N, m = pfMan(src, list[i], 'off', 'cer', i, true);
+      m.tx = FIELD / 2 + Math.cos(a) * R * 1.3; m.ty = MID - 1 * YD + Math.sin(a) * R * 0.6; m.cx0 = m.tx + (pfRnd(i + 7) - 0.5) * 12 * YD; m.cy0 = sy; m.cd = 0.12 * i; m.cr = 'arc';
+      PFS.men.push(m); if (i === 0) CER.mvpMan = m;
+    }
+    CER.mvp = mvp;
+    const c = pfMan(src, null, 'off', 'cer', 0, true); c.cr = 'coach'; c.coach = true; c.num = ''; c.name = ''; c.cx0 = FIELD / 2 - 16 * YL; c.cy0 = sy; c.tx = FIELD / 2; c.ty = MID + 1.5 * YD;
+    try { const lk = coachKitLook(slSideKey(celebCoachSide(c))); c.look = lk; c.size = lk.z; CER.lk = lk; } catch (e) { c.look = CELEB_COACH_LOOK; }
+    CER.coach = c; PFS.men.push(c);
+    if (po) po.cerSeen = true;   // (the bracket's card never stages it again)
+  }
+  pfStep(0);
+}
+function pfCerPos(m) {   // (pfPos for the ceremony's / walk-off's cast)
+  const t = PFS.t, U = PO_UI;
+  if (m.cr === 'walk') { const k = Math.max(0, t - m.cd); m.x = m.cx0 + m.cvx * k; m.y = m.cy0 + m.cvy * k; m.face = m.cf; m.hang = true; return; }
+  if (m.cr === 'stay') { m.x = m.cx0; m.y = m.cy0; m.face = m.cf; return; }
+  if (m.cr === 'coach') { const u = pfSm((t - 1) / 2.5); m.x = m.cx0 + (m.tx - m.cx0) * u; m.y = m.cy0 + (m.ty - m.cy0) * u; m.face = 1; m.armsUp = t > U.lift; return; }
+  const u = pfSm((t - m.cd) / 2), j = t - U.jump - m.pj * 0.03;
+  m.x = m.cx0 + (m.tx - m.cx0) * u; m.y = m.cy0 + (m.ty - m.cy0) * u; m.face = u < 1 ? (m.tx >= m.cx0 ? 1 : -1) : (m.tx > FIELD / 2 ? -1 : 1);
+  m.z = j > 0 && j < 0.45 ? Math.sin(Math.PI * j / 0.45) * 14 * S : 0; m.armsUp = j > -0.1 && j < 0.9;
+}
+function pfCerWorld() {   // (inside pfWorld's world transform) the trophy in the coach's hands, the pencil spotlight round the MVP
+  if (!CER || CER.kind !== 'cer') return;
+  const t = PFS.t, U = PO_UI, c = CER.coach;
+  if (c) { const lift = pfSm((t - U.lift) / 0.6); ctx.save(); ctx.translate(c.x, c.y - (16 + 24 * lift) * S); ctx.scale(MIRROR * S * 0.55, S * 0.55); trophy(0, 0, 16, '#e8b923'); ctx.restore(); }
+  const m = CER.mvpMan, k = Math.min(1, Math.max(0, (t - U.mvpAt - 0.2) / 0.6));
+  if (m && k > 0) { ctx.save(); ctx.strokeStyle = '#ffd94a'; ctx.lineWidth = 5; ctx.beginPath(); ctx.ellipse(m.x, m.y + FOOT, 1.7 * YD, 0.85 * YD, 0, -1.9, -1.9 + 6.9 * k); ctx.stroke();
+    if (k > 0.6) { ctx.beginPath(); ctx.ellipse(m.x + 3, m.y + FOOT + 2, 1.8 * YD, 0.8 * YD, 0.05, -1.5, -1.5 + 6.6 * (k - 0.6) / 0.4); ctx.stroke(); } ctx.restore(); }
+}
+function pfCerScreen() {   // (screen space, after pfWorld put the camera back) confetti, the MVP's name strip
+  if (!CER) return;
+  const t = PFS.t, U = PO_UI, thin = CER.kind === 'cer' ? Math.max(0, Math.min(1, (CER.dur - t) / 2)) : 1;
+  const n = Math.floor((TOUCH ? 0.5 : 1) * ((typeof CELEB !== 'undefined' && CELEB.confetti) || 60) * thin), C = CER.cols;
+  ctx.save();
+  for (let i = 0; i < n; i++) {
+    const sp = 70 + 60 * pfRnd(i + 900), x = -PAD + (W + 2 * PAD) * pfRnd(i) + 26 * Math.sin(t * 1.3 + i), y = pfMod(pfRnd(i + 500) * (H + 40) + t * sp, H + 40) - 20, w = 7 * Math.abs(Math.cos(t * 4 + i));
+    ctx.fillStyle = C[i & 1]; ctx.fillRect(x - w / 2, y - 3, w + 1, 6);
+  }
+  if (CER.kind === 'cer' && CER.mvp) { const k = pfSm((t - U.mvpAt) / 0.4);
+    if (k > 0) { const y = H + 70 - 170 * k, p = CER.mvp;
+      pfTape(W / 2, y, 600, 96, 211); drawPortrait(p, W / 2 - 230, y + 42, 2.4, CER.team);
+      ctx.textAlign = 'left'; ctx.textBaseline = 'middle'; ctx.fillStyle = RES.gold; ctx.font = 'bold 16px monospace'; ctx.fillText('PAPER BOWL MVP', W / 2 - 170, y - 20);
+      ctx.fillStyle = RES.line; ctx.font = 'bold 30px monospace'; ctx.fillText(p.name, W / 2 - 170, y + 12, 440); } }
+  ctx.restore();
+}
+function cerFrame() {
+  if (!CER || !PFS || !PFS.n) { CER = null; return; }
+  const now = performance.now(), dt = Math.min(0.05, Math.max(0, (now - PFS.last) / 1000)), P = PREGAME_FIELD, C = PFS.cam;
+  PFS.last = now; PFS.t += dt; menuMoving = true;
+  const t = PFS.t;
+  if (CER.kind === 'cer') { const u = pfSm(t / (CER.dur * 0.8)); C.x = FIELD / 2; C.y = MID - 2 * YD; C.k = P.zClose * 1.1 + (P.zMid * 0.8 - P.zClose * 1.1) * u; }
+  else if (!CER.camSet) { C.x = camX; C.y = camY; C.k = zoom * userZoom / replayZoom(); CER.camSet = true; }   // (the walk-off holds the game's own shot)
+  try { pfStep(dt); } catch (e) { if (!PFS.err) { PFS.err = e; console.warn('ceremony', e); } }
+  if (CER.lk && typeof celebKits !== 'undefined') celebKits.skin = CER.lk.skin;
+  PFS.fin = 0;
+  pfWorld();
+  if (t >= CER.dur) cerEnd();
+}
+function cerEnd() {   // (the result screen now: a played game; the bracket's card: a simmed final)
+  if (!CER) return;
+  const sim = CER.sim; CER = null; PFS = null;
+  if (sim) { if (po) po.cerSeen = true; return; }
+  cerPass = true; openResults();
+}
+const cerSimOK = () => !showsShort() && hsOn() && !ONL.on && PREGAME_FIELD.on && allPlayers().length > 0;
+function cerSimFrame() {   // the bracket screen, your simmed title: the ceremony staged on an empty field before the trophy card
+  const g = po.rounds[PO_ROUNDS.length - 1][0], ky = MATCH.you, ko = MATCH.opp, kh = MATCH.home, cr = crowdImg ? { home: crowdImg.home, kit: crowdImg.kit } : null;
+  try {
+    MATCH.you = po.champ; MATCH.opp = g.h === po.champ ? g.a : g.h; MATCH.home = g.h === po.champ ? 'you' : 'opp';
+    if (crowdImg) { crowdImg.home = homeKey(); crowdImg.kit = benchKit(); }   // (the stands keep their canvases: no rebuild for a new home team, the league clips' way)
+    if (!CER) { cerStart('cer', true); if (!CER) { po.cerSeen = true; return; } }
+    gameWarm(); cerFrame();
+  } catch (e) { console.warn('ceremony (sim)', e); CER = null; PFS = null; po.cerSeen = true; }
+  finally { MATCH.you = ky; MATCH.opp = ko; MATCH.home = kh; if (crowdImg && cr) Object.assign(crowdImg, cr); }
+}
+// input under a scene: eaten here (02 registers before 14's window listeners); a press acts on its release; only fingers pressed under the scene are eaten at their end
+window.addEventListener('pointerdown', e => { if (!CER) return; CER_EAT.add(e.pointerId); e.stopImmediatePropagation(); e.preventDefault(); }, true);
+for (const ev of ['pointerup', 'pointercancel']) window.addEventListener(ev, e => { if (!CER_EAT.has(e.pointerId)) return; CER_EAT.delete(e.pointerId); e.stopImmediatePropagation(); e.preventDefault(); if (ev === 'pointerup' && CER) cerEnd(); }, true);
+window.addEventListener('touchstart', e => { if (!CER) return; for (const t of e.changedTouches) CER_TOUCH.add(t.identifier); e.stopImmediatePropagation(); }, { capture: true, passive: true });
+for (const ev of ['touchend', 'touchcancel']) window.addEventListener(ev, e => { let all = e.changedTouches.length > 0; for (const t of e.changedTouches) { if (!CER_TOUCH.has(t.identifier)) all = false; CER_TOUCH.delete(t.identifier); } if (all) e.stopImmediatePropagation(); }, { capture: true, passive: true });
+window.addEventListener('keydown', e => { if (!CER) return; e.stopImmediatePropagation(); e.preventDefault(); if (!e.repeat) cerEnd(); }, true);
+window.addEventListener('contextmenu', e => { if (CER) { e.preventDefault(); e.stopImmediatePropagation(); } }, true);
 // export / import (the shared ioExport / ioImport): a file holds the list being watched (the saved ones on the main menu's reel, else this game's);
 // JSON can't keep the players a tape shares between its frames, so ioPack writes a repeated object once ($id) and points at it after ($ref).
 function ioPack(root) {
@@ -2817,7 +3311,7 @@ function annReelTick(t0, t1, fr) {
 function annFace(i) {
   const S = ANN_S;
   if (S.fc[i]) return S.fc[i];
-  if (S.faces == null) { try { S.faces = [makeFace(cRnd(1207), true), makeFace(cRnd(3391), true)]; } catch (e) { S.faces = []; } }
+  if (S.faces == null) { try { S.faces = [makeFace(cRnd(1207), true), makeFace(cRnd(3391), true)]; } catch (e) { S.faces = false; console.warn('annFace: makeFace failed', e); } }   // (false = coldAnnouncer's oval head, never an empty list: F[i] undefined used to throw and skip the oval)
   const b = ANN.face * 2.5;
   return S.fc[i] = ctxBake(0, 0, b, b, () => coldAnnouncer(i, b / 2, b / 2, ANN.face, S.faces));
 }
@@ -2862,7 +3356,7 @@ function annDraw(showBot) {   // showBot = a show (HT): the box's bottom edge (c
   ctx.save(); ctx.translate(cx, cy); ctx.scale(pc, pc); ctx.translate(-cx, -cy);
   ctx.drawImage(cd.b, x, y, cd.b._w, cd.b._h);
   ctx.save(); ctx.beginPath(); ctx.rect(x + 4, y + 4, n - 2, n - 2); ctx.clip();
-  const u = lite ? 1 : cOut((now - S.sw) / ANN.slide), F = (who, dy) => { const f = annFace(who === 'A' ? 0 : 1); ctx.drawImage(f, cx - f._w / 2, cy + n * 0.1 - f._h / 2 + dy, f._w, f._h); };
+  let u = lite ? 1 : cOut((now - S.sw) / ANN.slide); if (!Number.isFinite(u)) u = 1;   /* (a bad number never blanks the face) */ const F = (who, dy) => { const f = annFace(who === 'A' ? 0 : 1); ctx.drawImage(f, cx - f._w / 2, cy + n * 0.1 - f._h / 2 + dy, f._w, f._h); };
   if (u < 1 && S.was) F(S.was, u * n);
   F(c.who, (1 - u) * n);
   ctx.restore();
@@ -3005,7 +3499,7 @@ if (!REPLAY_MODES.includes(SETTINGS.replays)) SETTINGS.replays = 'BIG PLAYS';   
 if (SETTINGS.liteMode === 'ON') SETTINGS.liteMode = 'PERFORMANCE'; else if (SETTINGS.liteMode === 'OFF') SETTINGS.liteMode = 'QUALITY';   // (the old performance-mode values; see gfxMode)
 // Settings scopes: SETTINGS_DEF = the defaults (main menu / exhibitions / a new franchise, kept in localStorage); SETTINGS = the working copy.
 // Inside a franchise save (inSave) the working copy is that save's own (stored in its world.settings); only GLOBAL_SET (volume, replays) is shared by all.
-const GLOBAL_SET = ['volume', 'vol', 'replays', 'hideTools', 'darkMode', 'cinema', 'liteMode', 'fps', 'sideline', 'taunts', 'perfHud', 'netSim', 'flashes', 'announcers', 'hideKeyTips', 'keyTipsShut', 'coachNotes', 'notesOff'];
+const GLOBAL_SET = ['volume', 'vol', 'replays', 'hideTools', 'darkMode', 'cinema', 'liteMode', 'fps', 'sideline', 'taunts', 'perfHud', 'netSim', 'flashes', 'announcers', 'hideKeyTips', 'keyTipsShut', 'coachNotes', 'notesOff', 'shows'];
 const showOutcomes = () => !SETTINGS.hideTools;   // (big job: a decision's numbers / stakes / what it changed only show with the extra tools on, for debug; the story text always prints)
 // per-device settings: their own key, never in SETTINGS / franchise saves, and cloud sync skips it. mobile = the MOBILE MODE override (unset = on for phones / tablets, off for PCs)
 const DEVICE_KEY = 'pocketPasser.device';
@@ -3344,7 +3838,12 @@ function dynFix(dy) {   // (old saves / new states: every judged master, its own
   if (!isFinite(dy.ev)) dy.ev = 0;
   return dy;
 }
-const dynMD = id => { const M = DIFFV.dyn.M; return Math.max(DYN.lo, Math.min(DYN_M.cpuIds.includes(id) ? Math.min(DYN.hi, DYN_M.cpuMax) : DYN.hi, (M && isFinite(M[id]) ? M[id] : DIFFV.dyn.D) + dynPO())); };   // (the CPU offense's masters stop at cpuMax, playoffs included)   // (a master's D right now: the playoffs add to each)
+const dynMD = id => dynEase(id, dynMD0(id));   // (v0.80: a rookie's first defense games of year 2 are capped easier: dynEase)
+function dynEase(id, v) {   // the CPU passing master held at FIELD_TUT.easeD for the tutorial franchise's first easeGames year-2 games on defense, then eased back over easeBack games
+  const F = typeof LEAGUE !== 'undefined' && LEAGUE && LEAGUE.ft, E = FIELD_TUT.ease; if (!F || !E || !E.ids.includes(id) || F.y0 == null || LEAGUE.year !== F.y0 + 1 || !F.eg || exhibition) return v;
+  const k = F.eg <= E.games ? 1 : Math.max(0, 1 - (F.eg - E.games) / (E.back + 1)); return k > 0 && v > E.d ? v + (E.d - v) * k : v;
+}
+const dynMD0 = id => { const M = DIFFV.dyn.M; return Math.max(DYN.lo, Math.min(DYN_M.cpuIds.includes(id) ? Math.min(DYN.hi, DYN_M.cpuMax) : DYN.hi, (M && isFinite(M[id]) ? M[id] : DIFFV.dyn.D) + dynPO())); };   // (the CPU offense's masters stop at cpuMax, playoffs included)   // (a master's D right now: the playoffs add to each)
 const dynAvg = dy => DYN_IDS.reduce((t, id) => t + dy.M[id], 0) / DYN_IDS.length;
 const dynPhase = dy => (LEAGUE.year || 1) === 1 ? 'learn' : (dy.ev || 0) < DYN_M.testGames ? 'test' : 'settled';
 function dynUnit(id) {   // unit stars edge: PLAYER offense vs CPU defense (pp / pr), CPU offense vs PLAYER defense (cp / cr); kicking has none
@@ -3452,7 +3951,7 @@ function diffSig(a) {   // every piece of state diffLvlRaw's answer depends on (
   a[i++] = tut; a[i++] = tut && tut.defOn; a[i++] = twoP; a[i++] = twoP && twoP.ai; a[i++] = twoP && twoP.flipped;
   a[i++] = exhibition; a[i++] = exhibition && exhibition.diff; { const X = SETTINGS.exDiff; a[i++] = X; a[i++] = X && X.mode; a[i++] = X && X.masters; a[i++] = X && X.sliders; } a[i++] = season; a[i++] = season && season.offseason;
   a[i++] = SETTINGS.difficulty; a[i++] = DIFFV; a[i++] = DIFFV.mode; a[i++] = DIFFV.masters; for (const id of DIFF_MIDS) a[i++] = DIFFV.masters && DIFFV.masters[id]; a[i++] = DIFFV.dyn.D; a[i++] = DIFFV.dyn.games; a[i++] = DIFFV.dyn.M; for (const id of DYN_IDS) a[i++] = DIFFV.dyn.M && DIFFV.dyn.M[id];
-  a[i++] = LEAGUE.year; a[i++] = LEAGUE.firstPlayed; a[i++] = MATCH.opp; a[i++] = MATCH.playoff; a[i++] = career.hcMain; a[i++] = career.rivals;
+  a[i++] = LEAGUE.year; a[i++] = LEAGUE.ft && LEAGUE.ft.eg; a[i++] = LEAGUE.firstPlayed; a[i++] = MATCH.opp; a[i++] = MATCH.playoff; a[i++] = career.hcMain; a[i++] = career.rivals;
   a[i++] = po; a[i++] = po && po.round; a[i++] = po && po.playing; a[i++] = po && po.over; a[i++] = game;
   return i;
 }
@@ -3510,7 +4009,16 @@ function hcMainK(lv, side) {
 const SND_RNG = { s: 0x51d2c3a7 };
 function sndRnd() { let t = SND_RNG.s = (SND_RNG.s + 0x6D2B79F5) >>> 0; t = Math.imul(t ^ (t >>> 15), t | 1); t ^= t + Math.imul(t ^ (t >>> 7), t | 61); return ((t ^ (t >>> 14)) >>> 0) / 4294967296; }
 // master volume: HTML audio multiplies by it; synthesized sounds go through one gain node
-const VOL = () => document.hidden ? 0 : SETTINGS.volume;   // (off the tab: silent)
+let sndAudible = true;   // (v0.79: false while another window has the focus: window blur / focus in 14)
+const sndQuietNow = () => !sndAudible || document.hidden;   // the one shared "can't be heard" flag: off the tab or in another window
+const VOL = () => sndQuietNow() ? 0 : SETTINGS.volume;   // (off the tab / window: silent)
+function sndAudibleSet(on) {   // window blur / focus: the hidden tab's quiet path for SOUND only (the game is not paused here)
+  if (sndAudible === on) return; sndAudible = on;
+  try {
+    if (!on) { if (typeof silenceLoops === 'function') silenceLoops(); for (const k in sfxPlaying) sfxPlaying[k].pause(); crowdHush(); if (actx && actx.state === 'running') actx.suspend(); }
+    else if (actx && !document.hidden && !hushed) actx.resume();
+  } catch (e) {}
+}
 // duck = 1 in play, 0 while paused: every sound is multiplied by it, gliding between over DUCK.out / DUCK.in seconds
 let duck = 1;
 const DUCK = { out: 0.8, in: 0.5 };
@@ -3573,7 +4081,9 @@ const SND_USE = { penAt: 8, pencilMs: 420, signMs: 700, tickMs: 220, crumpleMs: 
 // rate (playback speed, pitch not preserved)
 function sndRec(k, v = 1, o = {}) {
   const c = COLD_SND[k]; if (!c) return null;
-  return playSfx(c[0] + (o.tag ? '#' + o.tag : ''), Math.min(1, c[1] * v), o.ms || 60000, o.fade == null ? 250 : o.fade, o.in || 0, o.at || 0, o.rate || 1);
+  const src = c[0] + (o.tag ? '#' + o.tag : '');
+  if (celebSndOn) CELEB_SRC.add(src);   // (a celebration's own sound: celebHush fades it)
+  return playSfx(src, Math.min(1, c[1] * v), o.ms || 60000, o.fade == null ? 250 : o.fade, o.in || 0, o.at || 0, o.rate || 1);
 }
 // a celebration whoosh: whoosh2 or now and then the softer whoosh1, at a rate (pitch) and level picked from SND_USE.whoosh, never the same pick twice running
 let whooshLast = -1;
@@ -3612,16 +4122,25 @@ const CROWD_SFX = { tense: 0.14, red: 0.12, redZone: 20, base: 0.27, peak: 0.8, 
 // sound job part E: the crowd logic's tunables (// --- crowd logic, after updateCrowd). on false = the old flat crowd exactly. fade = s a scene cross-fades; cut = s the
 // layers take to drop at the snap; release = crowdCheer / crowdGroan level x (1 + release x the snap's tension); lag = ms a reaction waits [min, max], bigAt = a
 // reaction this big gets a second layer stagger ms later; wallAt / hushAt / restAt = tension / restless a scene starts at; buzzPlays = plays of a home drive for
-// the buzz; blow = points for party / exodus; waveS / lullYell = s between waves / lone shouts; stunMs / lullMs = how long a stunned / lull lasts; carryS = s of
+// the buzz; blow = points for party / exodus; waveS = s between waves; stunMs / lullMs = how long a stunned / lull lasts; carryS = s of
 // carry a full-size home play leaves, carryLvl = the hum it holds (share of peak); bigGain = yd of a big gain; victoryS / exodusPoS = NFL s left for the victory
 // roar / a playoff exodus; ten = tension (adds; late / two / last / ot / close / blow multiply; x (stakes0 + stakes x the game's stakes)); mom = momentum pushes
 // (decay = share lost a play); rest = restless per failure; energy = start (base + mood + stakes), eased by ease / s toward + mom x momentum, + late, + come, -
 // exodus; eBed0 + eBed x energy = the bed in a normal scene; ctx = the game's context (stakes0 neutral, po0 the first playoff round, late from week lateFrom,
 // rec = the records' pull, div, mood from win% / streak, road0 + roadRival + roadBowl = the visiting fans' share); ev* = a reaction's level x stakes / momentum /
 // a comeback; the rest = scene levels.
-const CROWD_AI = { on: true, fade: 1.5, cut: 0.15, release: 0.5, lag: [80, 250], bigAt: 0.7, stagger: 300, wallAt: 0.2, hushAt: 0.22, restAt: 0.6, buzzPlays: 6, blow: 17,
-  waveS: 25, lullYell: 20, yellOdds: 0.25, yellV: 0.25, stunMs: 6000, lullMs: 6000, carryS: 7, carryLvl: 0.45, bigGain: 20, victoryS: 40, exodusPoS: 120, booGap: 20000,
-  jeerAdd: 0.3, rivalBoo: 1.15, wallUp: 0.5, hushDip: 0.55, kickBig: 0.9, kickTen: 0.55, injuryLvl: 0.06, victoryLvl: 0.6, stompV: 0.5, shushE: 0.55, shushV: 0.6, koPop: 0.6,
+// v0.79: tailS = [small, big] s a level takes to settle after a reaction / scene exit (bigger moments, higher stakes = longer); fallMin = the shortest s a
+// full peak-to-base drop may take (only the deliberate hushes are faster); live = the in-play rules (crowdLiveTick): pressYd / pressNear = a free rusher
+// this close starts / maxes the pressure, pressUp = the home defense's rise, pressLp = the home QB's anxious murmur, escOoh = the deflating ooh,
+// airMin / airFull = air yards with no / the full held breath, airDip / airLp, openYd / openUp = a deep ball to a man this open rises before the catch,
+// koHang = a plain kickoff's rise while it hangs, puntSigh, nervLp = the murmur while the visitors break one, fumDip / fumLp = the hold over a loose ball,
+// breakPeak = a breakaway that was caught (sigh / relief), oneYd = tackled this close to the goal line = a near miss
+const CROWD_AI = { on: true, minLoopS: 15, osGap: [7, 16], tailS: [4, 8], fallMin: 2.5,
+  live: { pressYd: 3, pressNear: 1, pressUp: 0.25, pressLp: 2600, escOoh: 0.4, airMin: 12, airFull: 30, airDip: 0.3, airLp: 1600, openYd: 4, openUp: 0.25,
+    koHang: 0.08, puntSigh: 0.18, nervLp: 2400, fumDip: 0.7, fumLp: 1400, breakPeak: 0.8, oneYd: 1.5, missMax: 3 },
+  fade: 1.5, cut: 1.2, release: 0.5, lag: [80, 250], bigAt: 0.7, stagger: 300, wallAt: 0.2, hushAt: 0.22, restAt: 0.6, buzzPlays: 6, blow: 17,
+  waveS: 25, stunMs: 6000, lullMs: 6000, carryS: 7, carryLvl: 0.45, bigGain: 20, victoryS: 40, exodusPoS: 120, booGap: 20000,
+  jeerAdd: 0.3, rivalBoo: 1.15, wallUp: 0.5, hushDip: 0.55, kickBig: 0.9, kickTen: 0.55, injuryLvl: 0.06, victoryLvl: 0.6, stompV: 0.5, koPop: 0.6,
   eBed0: 0.75, eBed: 0.5, split: 0.6, murMs: 2500, failLullMs: 4000, garbage: 31, koBig: 1, koAway: 0.35, ovMs: 7000, ovFade: 3000, ovV: 0.7, ovShortMs: 2200, ovShortV: 0.3, evStakes0: 0.85, evStakes: 0.3, evMom: 0.25, comeK: 1.25,
   ten: { base: 0.1, d3: 0.25, d4: 0.4, short: 0.1, long: -0.08, goal: 0.15, goalDown: 0.05, red: 0.15, gw: 0.15, late: 1.35, two: 1.15, last: 1.5, ot: 1.5, close: 1.25, blow: 0.1, stakes0: 0.8, stakes: 0.5 },
   mom: { decay: 0.15, score: 0.35, take: 0.4, sack: 0.15, stop: 0.3, out3: 0.2, big: 0.2 },
@@ -3742,7 +4261,7 @@ window.addEventListener('pointerdown', ac, { once: true });   // browsers only s
 window.addEventListener('keydown', ac, { once: true });
 // phones suspend / "interrupt" the audio context (a call, the screen locking, switching apps) and only a touch wakes it again: sounds were dropped until the next page load.
 // Every touch / key / the page coming back resumes it, so nothing cuts out for good.
-const audioWake = () => { try { if (actx && actx.state !== 'running' && !document.hidden) actx.resume().catch(() => {}); } catch (e) {} };
+const audioWake = () => { try { if (actx && actx.state !== 'running' && !sndQuietNow() && !hushed) actx.resume().catch(() => {}); } catch (e) {} };
 for (const ev of ['pointerdown', 'touchend', 'keydown']) window.addEventListener(ev, audioWake, { passive: true });
 document.addEventListener('visibilitychange', audioWake);
 window.addEventListener('pageshow', audioWake);
@@ -4375,11 +4894,12 @@ function celebSfx(spec, fav) {
   if (n === 'slflash') { if (SL.on && typeof slFlash === 'function') slFlash(x ? +x : 3); return; }   // (v0.51: the sideline cameras flash on the beat; host only: slFlash checks, the event reaches replays and the guest)
   if (!f || (typeof VOL === 'function' && VOL() <= 0)) return;
   celebDbg.sfx = n; celebDbg.at = performance.now();
-  try { f(x ? +x : 1, fav, fl); } catch (e) {}
+  celebSndOn = true; try { f(x ? +x : 1, fav, fl); } catch (e) {} celebSndOn = false;
 }
 // --- the crowd at a celebration (celebFxTick, 07): it rises while he builds up, pops on the move's peak (not the whistle), and chants on the biggest
 // ones. All of it goes through crowdCheer / crowdClimax (home cheers, the road team gets the boos with its own fans under them). Tunables: CELEB.crowd.
 let crowdDuckUntil = 0, chantUntil = 0;
+let celebSndOn = false, celebGen = 0; const CELEB_SRC = new Set();   // (celebHush: sounds a celebration started, and a counter its timeouts check)
 const crowdDuck = () => performance.now() < crowdDuckUntil ? CELEB.crowd.duck : 1;   // (the weather loops drop under the pop)
 const crowdQuiet = () => tut || (results && !reelLoud()) || (typeof simGame !== 'undefined' && simGame);
 function crowdPop(k = 1, fav) {   // a short burst on top of whatever is going (the road team's: an ooh)
@@ -4401,18 +4921,19 @@ function crowdChant(bars) {   // the recorded rhythmic chant, bars x 4 beats of 
   if (indoorOn()) return;   // (v0.76: no crowd in the practice gym)
   const C = CELEB.crowd, now = performance.now(), beat = PULSE.beat, ms = bars * beat * 4;
   if (now < chantUntil) return;
-  chantUntil = now + ms;
+  chantUntil = now + ms; const g = celebGen;
   setTimeout(() => {
-    if (paused || crowdQuiet()) return;
+    if (paused || crowdQuiet() || g !== celebGen) return;   // (celebHush since: never starts)
     crowdFx.until = Math.max(crowdFx.until, animNow() + ms);   // (the stands move the whole stretch)
-    if (sndRec('chant', C.chantVol * SND_USE.chantK, { ms, fade: Math.min(1500, ms * 0.4), in: 300, at: sndRnd() * Math.max(0, SND_USE.chantLen - ms / 1000 - 1) })) return;
+    celebSndOn = true; const ok = sndRec('chant', C.chantVol * SND_USE.chantK, { ms, fade: Math.min(1500, ms * 0.4), in: 300, at: sndRnd() * Math.max(0, SND_USE.chantLen - ms / 1000 - 1) }); celebSndOn = false;
+    if (ok) return;
     crowdChantSynth(bars);
   }, SND_USE.chantIn);
 }
 function crowdChantSynth(bars) {   // (the old synthesized chant: the fallback)
-  const C = CELEB.crowd, beat = PULSE.beat;
+  const C = CELEB.crowd, beat = PULSE.beat, g = celebGen;
   for (let b = 0; b < bars; b++) for (let i = 0; i < 3; i++) setTimeout(() => {
-    if (paused || crowdQuiet()) return;
+    if (paused || crowdQuiet() || g !== celebGen) return;
     const v = C.chantVol * Math.min(1, 0.5 + b / 3) * (b >= bars - 1 ? 0.6 : 1);
     if (i < 2) CELEB_SFX.stomp(v); else impactSfx({ noiseDur: 0.16, noiseFreq: 1500, noiseQ: 0.5, noiseVol: 0.9 * v, thumpHz: 300, thumpDur: 0.05, thumpVol: 0.15 * v });
     crowdFx.until = Math.max(crowdFx.until, animNow() + 400);
@@ -4435,7 +4956,15 @@ function crowdCeleb(phase, hy, fav, ev) {
   else crowdCheer(Math.min(1, (C.pop0 + C.pop1 * hy) * K), fav, false, true, turn || hy >= C.layerAt);
   if (!home) oohSfx(0.4 + 0.3 * hy);   // (the road team's score: boos, the ooh, and its own fans' cheer under them: crowdCheer)
   else if (hy >= C.chantAt) crowdChant(Math.round(C.chantBars * (0.6 + hy)));
-  if (ev === 'poWin' || ev === 'bowlWin') for (let i = 0; i < C.fireworks; i++) setTimeout(() => { if (!crowdQuiet()) celebSfx('boom:' + (0.6 + 0.4 * sndRnd())); }, 300 + i * 420 + 300 * sndRnd());
+  if (ev === 'poWin' || ev === 'bowlWin') { const g = celebGen; for (let i = 0; i < C.fireworks; i++) setTimeout(() => { if (!crowdQuiet() && g === celebGen) celebSfx('boom:' + (0.6 + 0.4 * sndRnd())); }, 300 + i * 420 + 300 * sndRnd()); }
+}
+// a celebration was clicked past / a new play / a replay: its own sounds fade (the chant, the move's recorded beats, timed fireworks / synth chant
+// never start). The whistle's crowd reaction (CHEERS / BOOS) is not a celebration sound and keeps going.
+function celebHush(ms = CELEB.hushMs) {
+  celebGen++; chantUntil = 0;
+  if (!CELEB_SRC.size) return;
+  for (const src of CELEB_SRC) fadeSfx(src, ms);
+  CELEB_SRC.clear();
 }
 function crowdGroan(level, hush = true) {
   if (indoorOn()) return;   // (v0.76: no crowd in the practice gym)
@@ -4600,6 +5129,9 @@ function updateCrowd(dt) {
       updateCrowd.inGame = !results;
       if (results) { for (const c of [...CHEERS, ...BOOS, DISAPPOINT, SFX.boo]) for (const k of ['', '#big', '#road', '#pop']) fadeSfx(c + k, CROWD_IMPACT.menuFade); cheerUntil = 0; crowdFx.until = 0; }   // (v0.70: faded, never cut)
     }
+    // (v0.79: paused / key sheet / off the tab / another window = silent at once and nothing restarts; back = a fade in from 0)
+    if (paused || showKeys || sndQuietNow() || hushed) { if (!updateCrowd.q) { updateCrowd.q = true; crowdHush(); } return; }
+    updateCrowd.q = false;
     if (!crowdAmb) {
       if (!on) return;
       crowdAmb = [crowdBed(SFX.crowd), crowdBed(SFX.crowd)]; crowdAmb.cur = 0;
@@ -4635,6 +5167,12 @@ function updateCrowd(dt) {
     }
   } catch (e) { /* no audio available */ }
 }
+function crowdHush() {   // (v0.79) the beds and the layers paused at once, gain 0, waiting reactions dropped; updateCrowd fades them back in from 0
+  crowdVol = 0;
+  if (crowdAmb) for (let i = 0; i < crowdAmb.length; i++) { const e = crowdAmb[i]; if (e) try { sfxGain(e, 0); e.pause(); } catch (er) {} }
+  for (let i = 0; i < CROWD_LAY_K.length; i++) { const L = CROWD_LAY[CROWD_LAY_K[i]]; L.v = 0; if (L.h) try { sfxGain(L.h, 0); L.h.pause(); } catch (er) {} }
+  for (let i = 0; i < CROWD_Q.length; i++) CROWD_Q[i].at = 0;
+}
 // --- crowd logic (sound job part E): a crowd that behaves like a real one, from the sounds the game already has. Three tables: the game's context
 // (CROWD_CTX, once a game: stakes, rival, mood, the Paper Bowl's split house, visiting fans), the snap's situation (CROWD_SIT, at each new snap and after
 // each play; annSit's formulas lifted, never called) and the state carried between plays (CROWD_ST: energy, momentum, restless, carry, tension). Scenes
@@ -4647,17 +5185,25 @@ const CROWD_CTX = { hk: '', ak: '', dirty: true, real: false, stakes: 0.3, rival
 const CROWD_SIT = { down: 1, dist: 10, db: 'm', toGo: 75, zone: 'mid', mar: 0, q: 1, secs: 0, late: false, two: false, last: false, ot: false, gw: '', blow: false,
   shut: false, come: false, hOff: false, dSide: false, dPlays: 0, dYd: 0, dFd: 0, sk: 0 };
 const CROWD_ST = { energy: 0.5, momentum: 0, restless: 0, carry: 0, tension: 0, playTension: 0, scene: 'normal', bedK: 1, lp: 22000, st: '', hOffSnap: false, peak: 0,
-  stunUntil: 0, lullUntil: 0, minMar: 0, drought: false, cameBack: false, yellAt: 0, stompAt: 0, shushed: false, waveAt: 0, booAt: 0, nr: 0, nrAt: 0, layOn: false,
-  koPre: false, injOn: false, murUntil: 0, lastScore: '', t: 0, lastFire: '', lastFav: '' };
-// layers: a looping stretch inside each clip's CROWD_CLIP body (h = its bedLoop handle, made on first use; v = level now, t = this frame's target)
+  stunUntil: 0, lullUntil: 0, minMar: 0, drought: false, cameBack: false, stompAt: 0, osAt: 0, osLast: '', waveAt: 0, booAt: 0, nr: 0, nrAt: 0, layOn: false,
+  koPre: false, koG: null, koK: null, koQ: 0, koBig: false, tailV: 0, injOn: false, murUntil: 0, lastScore: '', t: 0, lastFire: '', lastFav: '' };
+// layers: a looping stretch of one of the LONG crowd files (v0.79: never a short one-shot clip: a window under CROWD_AI.minLoopS warns), started at a random
+// spot (sndRnd) and shaped by level k, low-pass lp and playback rate r so the scenes still differ (h = its bedLoop handle, made on first use; v = level now,
+// t = this frame's target). Booing / jeering are one-shots now (a scene's os: CROWD_OS), never a loop.
 const CROWD_LAY = {
-  wall:  { f: DISAPPOINT,        from: 6,   to: 16,  h: null, v: 0, t: 0 },   // the wall of noise (a crowd shouting)
-  chant: { f: COLD_SND.chant[0], from: 2,   to: 12,  h: null, v: 0, t: 0 },
-  roar:  { f: CHEERS[2],         from: 1,   to: 9,   h: null, v: 0, t: 0 },   // cheer3's body: buzz / victory
-  boo:   { f: BOO_REAL,          from: 0.3, to: 4.5, h: null, v: 0, t: 0 },   // restless
-  jeer:  { f: COLD_SND.jeer[0],  from: 1.5, to: 4,   h: null, v: 0, t: 0 },   // iceKick
-  road:  { f: CHEERS[1],         from: 1,   to: 6,   h: null, v: 0, t: 0 },   // the visiting fans (cheer2's body)
+  wall:  { f: DISAPPOINT,        from: 1,  to: 35, k: 1,   lp: 0,    r: 1,    h: null, v: 0, t: 0 },   // the wall of noise (a crowd shouting: disappointed's full body)
+  chant: { f: COLD_SND.chant[0], from: 0,  to: 20, k: 1,   lp: 0,    r: 1,    h: null, v: 0, t: 0 },
+  roar:  { f: 'audio/crowd2.mp3', from: 18, to: 34, k: 1.6, lp: 0,    r: 1,    h: null, v: 0, t: 0 },   // crowd2's loud last third, up-levelled: buzz / victory / kicks
+  rest:  { f: DISAPPOINT,        from: 1,  to: 35, k: 0.8, lp: 1100, r: 0.94, h: null, v: 0, t: 0 },   // restless: disappointed, low-passed, slowed, low
+  road:  { f: 'audio/crowd.mp3', from: 1,  to: 38, k: 0.9, lp: 0,    r: 1.06, h: null, v: 0, t: 0 },   // the visiting fans (crowd a touch faster, quiet)
 };
+// one-shots a scene fires now and then (os = 'boo' / 'jeer', ov = level; crowdOsFire): human gaps CROWD_AI.osGap, never the same clip twice running, random start
+function crowdOsFire(kind, v) {
+  const ST = CROWD_ST;
+  if (kind === 'jeer') { sndRec('jeer', v, CROWD_JEER_O); ST.osLast = 'jeer'; return; }
+  let c = sndPick(BOOS); for (let i = 0; i < 3 && c === ST.osLast && BOOS.length > 1; i++) c = sndPick(BOOS);
+  ST.osLast = c; playSfx(c + '#os', Math.min(1, v), 2600, 900, 300, crowdStart(c, 2600));
+}
 const CROWD_LAY_K = Object.keys(CROWD_LAY);
 // scenes: bed = x the hum's target, lp = low-pass Hz (22000 = open), a / b = layers with their levels, hop = the stands bounce (not in performance mode).
 // The dynamic parts (tension, energy, the visiting fans' share) are applied in crowdAiTick by name.
@@ -4669,13 +5215,13 @@ const CROWD_SCENE = {
   carry:     { bed: 1,    lp: 22000, a: 'roar', av: 0.08, b: '',      bv: 0,    hop: 0.2 },
   buzz:      { bed: 1.1,  lp: 22000, a: 'roar', av: 0.07, b: '',      bv: 0,    hop: 0 },
   party:     { bed: 1.25, lp: 22000, a: 'chant', av: 0.12, b: '',     bv: 0,    hop: 0.2 },
-  restless:  { bed: 0.9,  lp: 2500,  a: 'boo',  av: 0.06, b: '',      bv: 0,    hop: 0 },
+  restless:  { bed: 0.9,  lp: 2500,  a: 'rest', av: 0.07, b: '',      bv: 0,    hop: 0, os: 'boo', ov: 0.3 },
   exodus:    { bed: 0.6,  lp: 1500,  a: 'road', av: 0.1,  b: '',      bv: 0,    hop: 0 },
   stunned:   { bed: 0,    lp: 700,   a: 'road', av: 0.14, b: '',      bv: 0,    hop: 0 },
   injury:    { bed: 0,    lp: 600,   a: '',     av: 0,    b: '',      bv: 0,    hop: 0 },
   review:    { bed: 0.7,  lp: 1200,  a: '',     av: 0,    b: '',      bv: 0,    hop: 0 },
   kickBuild: { bed: 1.3,  lp: 22000, a: 'roar', av: 0.06, b: '',      bv: 0,    hop: 0.2 },
-  iceKick:   { bed: 1,    lp: 22000, a: 'wall', av: 0.1,  b: 'jeer',  bv: 0.08, hop: 0.25 },
+  iceKick:   { bed: 1,    lp: 22000, a: 'wall', av: 0.1,  b: '',      bv: 0,    hop: 0.25, os: 'jeer', ov: 0.35 },
   kickHush:  { bed: 1,    lp: 3000,  a: '',     av: 0,    b: '',      bv: 0,    hop: 0 },
   victory:   { bed: 1.2,  lp: 22000, a: 'roar', av: 0.18, b: '',      bv: 0,    hop: 0.35 },
 };
@@ -4690,6 +5236,8 @@ const CROWD_EV = {
   kick:    [['pop', 0.4, 'h'],    ['groan', 0.3, 'h']],    // a field goal / PAT made (the old cheer stays: this is on top)
   kickMiss:[['groan', 0.5, 'h'],  null],                   // (the visitors' miss already gets the sarcastic cheer)
   conv3l:  [null,                 ['groan', 0.5, 'h']],    // the visitors convert a third and long: the deflated groan
+  conv:    [['pop', 0.45, 'h'],   ['groan', 0.35, 'h']],   // (v0.79) any other third / fourth down converted
+  stop3:   [['cheer', 0.45, 'h'], null],                   // (v0.79) a third-down stop by the home defense
   swing:   [['pop', 0.8, 'h'],    null],                   // a takeaway / score that flips the momentum to the home team: one tier more
   fail:    [['boo', 0.3, 'h'],    null],                   // a home failure in a restless building
   sarc1:   [['sarc', 0.4, 'h'],   null],                   // the first home first down after long futility
@@ -4698,7 +5246,7 @@ const CROWD_EV = {
   final:   [['cheer', 0.45, 'h'], ['jeer', 0.6, 'h']],     // a final that is not close: a polite cheer / boos (crowdFinal keeps the close ones)
 };
 const CROWD_Q = [{ at: 0, k: '', v: 0, f: '' }, { at: 0, k: '', v: 0, f: '' }, { at: 0, k: '', v: 0, f: '' }, { at: 0, k: '', v: 0, f: '' }, { at: 0, k: '', v: 0, f: '' }, { at: 0, k: '', v: 0, f: '' }];
-const CROWD_YELL_O = { ms: 1200, fade: 400, tag: 'ly' }, CROWD_SH_O = { fade: 200, tag: 'sh' }, CROWD_JEER_O = { ms: 3500, fade: 900, tag: 'aj' };
+const CROWD_JEER_O = { ms: 3500, fade: 900, tag: 'aj' };
 const crowdAwayKey = () => (MATCH.home === 'you' ? MATCH.opp : MATCH.you);
 const crowdHomeMar = () => (MATCH.home === 'you' ? game.blue - game.red : game.red - game.blue);
 const crowdHost = () => !(typeof ONL !== 'undefined' && ONL.on && ONL.guest);
@@ -4787,7 +5335,8 @@ function crowdPlayEnd(text, next, kind, ko, pen) {
   const S = CROWD_SIT, ST = CROWD_ST, A = CROWD_AI, M = A.mom, T = String(text || ''), hOff = ST.hOffSnap, was = S.mar, hm = crowdHomeMar(), pts = hm - was;
   if (pen) { if (!pen.fouled) crowdEv('offset', true); else { const onH = (pen.fouled === 'off') !== hOff; crowdEv('flag', onH, onH ? 1 + 0.5 * ST.peak : 1); } return; }   // (a flag that wipes out a home big play: bigger boos)   // (fouled 'off' = the foul is on the defense)
   if (ko || patMode !== null) {   // (a kickoff / punt return, a PAT: just its kick and the points)
-    if (patMode !== null && (kind === 'fg' || kind === 'fgmiss')) crowdEv(kind === 'fg' ? 'kick' : 'kickMiss', hOff, 0.6);
+    if (patMode !== null && kind === 'fgmiss') crowdEv('kickMiss', hOff, 0.6);   // (v0.79: a made PAT = the old polite cheer only, the visitors' near silence)
+    if (ko) crowdKickEnd(T, next, kind === 'td');
     if (pts) { ST.momentum = Math.max(-1, Math.min(1, ST.momentum + (pts > 0 ? M.score : -M.score) * 0.3)); ST.lastScore = pts > 0 ? 'h' : 'a'; }
     return;
   }
@@ -4816,9 +5365,18 @@ function crowdPlayEnd(text, next, kind, ko, pen) {
   // reactions the old crowd did not have
   if (sack) { if (hOff && S.sk >= 2) crowdEv('sack2', false); else crowdEv('sack', !hOff); }
   else if (hOff && ST.restless > A.restAt && (take || downs || kind === 'punt')) crowdEv('fail', true);
-  if (kind === 'fg') crowdEv('kick', hOff, Math.min(1, 0.6 + 0.4 * ST.playTension));
+  if (kind === 'fg') crowdEv('kick', hOff, Math.min(1, (0.6 + 0.4 * ST.playTension) * (0.6 + 0.4 * Math.min(1, ((FIELD - los) / YL + 17) / 50))));   // (v0.79: x the distance)
   if (kind === 'fgmiss' && hOff) crowdEv('kickMiss', true);
   if (!hOff && first && S.down === 3 && S.db === 'l') crowdEv('conv3l', false);
+  else if (first && S.down >= 3 && !td) crowdEv('conv', hOff);   // (v0.79: a third / fourth down converted)
+  if (S.down === 3 && !first && !td && !take && !sack && !kind) crowdEv('stop3', !hOff);   // (a third-down stop: the home defense's roar)
+  { const P = CROWD_PL, L = A.live, home = MATCH.home;   // (v0.79 in-play results)
+    if (!kind && !sack && P.air >= L.airMin && gain === 0 && !first && !nearM) { if (hOff) crowdQ('ooh', 0.3 + 0.2 * Math.min(1, P.air / L.airFull), home); else crowdQ('cheer', 0.35, home); }   // (an incompletion after a real throw)
+    else if (P.press >= 0.6 && P.esc && hOff && gain >= 10) crowdQ('cheer', 0.35, home);   // (the home QB got out of it and made something)
+    if (!td && !take && !kind && ST.peak >= L.breakPeak && gain >= 15) crowdQ(hOff ? 'ooh' : 'cheer', 0.35, home);   // (a breakaway caught from behind: the sigh / the relief)
+    if (P.fum && !take && !td) crowdQ(hOff ? 'cheer' : 'groan', 0.3, home);   // (the offense fell on its own fumble)
+    if (hOff && !td && !kind && Number.isFinite(next) && FIELD - next > 0 && FIELD - next < L.oneYd * YL) { crowdQ('ooh', 0.5, home); ST.murUntil = performance.now() + CROWD_AI.murMs; }   // (stopped at the 1)
+  }
   // carry (the last home roar still going at the next snap) and the visitors' big play (stunned)
   const now = performance.now(), hGood = hOff ? td || big || (first && S.down >= 3) : take || downs || (sack && S.down >= 3), size = td || take ? 1 : big ? Math.min(1, gain / 40) : 0.5;
   if (hGood) ST.carry = Math.max(ST.carry, A.carryS * size);
@@ -4850,6 +5408,57 @@ function crowdAiFinal(d) {   // (crowdFinal, a final that is not close) d = blue
   else if (hm <= -CROWD_AI.blow && booGate(Math.min(1, CROWD_EV.final[1][1] + CROWD_AI.jeerAdd), false)) sndRec('jeer', CROWD_EV.final[1][1], CROWD_JEER_O);
 }
 const crowdLayCnt = c => { if (c.src && SFX_TOUCH.re.test(c.src) && !c.a.paused) CROWD_ST.nr++; };   // (phones: reaction layers playing now)
+// --- in-play crowd (v0.79): one reaction per kind per play (a broken tackle each, up to live.missMax), the human lag of crowdQ; bed / lp = this frame's shaping
+const CROWD_PL = { press: 0, esc: false, air: 0, fum: false, kick: 0, punt: false, kickHome: false, miss: 0, missRef: null, bed: 1, lp: 22000 };
+function crowdPlReset() { const P = CROWD_PL; P.press = 0; P.esc = false; P.air = 0; P.fum = false; P.kick = 0; P.punt = false; P.kickHome = false; P.miss = 0; P.missRef = typeof celebFlags !== 'undefined' ? celebFlags.miss : null; P.bed = 1; P.lp = 22000; }
+function crowdLiveTick(S) {
+  const P = CROWD_PL, L = CROWD_AI.live, host = crowdHost(), home = MATCH.home, offHome = crowdOffFav() === home, carHome = (liveFav === 'you') === (home === 'you');
+  let bed = 1, lp = 22000;
+  // the pass rush closing: the home defense rises with it, the home QB's crowd gets anxious
+  if ((state === 'drop' || state === 'pocket') && qb) {
+    let dm = 99; const ps = allPlayers();
+    for (let i = 0; i < ps.length; i++) { const d = ps[i]; if (d.team !== 'def' || d.engaged) continue; const dd = Math.hypot(d.x - qb.x, d.y - qb.y) / YD; if (dd < dm) dm = dd; }
+    const p = Math.max(0, Math.min(1, (L.pressYd - dm) / (L.pressYd - L.pressNear))); if (p > P.press) P.press = p;
+    if (offHome) { bed = 1 + 0.3 * L.pressUp * p; lp = 22000 - (22000 - L.pressLp) * p; } else bed = 1 + L.pressUp * p;
+  } else if (P.press >= 0.6 && !P.esc && (state === 'flight' || state === 'run' && runner === qb)) { P.esc = true; if (host && !offHome) crowdQ('ooh', L.escOoh * P.press, home); }   // (he got away / got it off: the home defense deflates)
+  // the ball in the air: a held breath, deeper the longer the throw; a deep ball to an open home man rises before the catch
+  if (state === 'flight' && ball && !kickoffPlay) {
+    if (!P.air) P.air = Math.max(0.01, (ball.tx - los) / YL);
+    const k = Math.max(0, Math.min(1, (P.air - L.airMin) / (L.airFull - L.airMin)));
+    let op = 0; if (tgt) { op = 99; const ps = allPlayers(); for (let i = 0; i < ps.length; i++) { const d = ps[i]; if (d.team !== 'def') continue; const dd = Math.hypot(d.x - tgt.x, d.y - tgt.y) / YD; if (dd < op) op = dd; } }
+    if (offHome && op > L.openYd && k >= 0.8) bed = 1 + L.openUp * Math.max(0, Math.min(1, ball.p || 0));
+    else if (k > 0) { bed = 1 - L.airDip * k; lp = 22000 - (22000 - L.airLp) * k; }
+  }
+  // kicks: a plain kickoff only rises a little while it hangs; the home team's punt gets a low sigh at the snap
+  if (state === 'kickoff' && typeof kickoff !== 'undefined' && kickoff) {
+    if (!P.kick) { P.kick = 1; P.punt = !!kickoff.punt; P.kickHome = P.punt ? S.hOff : CROWD_ST.lastScore === 'h'; }
+    const kPre = LIVE_PRE_KO.test(kickoff.phase || '');
+    if (!kPre && P.kick === 1) { P.kick = 2; if (P.punt && P.kickHome && host && CROWD_ST.scene !== 'restless') crowdQ('ooh', L.puntSigh, home); }
+    if (!P.punt && !kPre && kickoff.flight && !(runner && runner.hasBall)) bed = 1 + L.koHang;
+  }
+  // the visitors breaking one: a nervous murmur (the home breakaway is the old live swell, which tracks open field and the goal line)
+  if ((state === 'run' || state === 'kickoff') && runner && runner.hasBall && playHype > 0.4 && !carHome) lp = Math.min(lp, L.nervLp);
+  // a broken tackle by a home runner: a quick ooh each
+  if (typeof celebFlags !== 'undefined' && celebFlags.miss && celebFlags.miss !== P.missRef) { P.missRef = celebFlags.miss; if (host && carHome && P.miss < L.missMax) { P.miss++; crowdQ('ooh', 0.3 + 0.1 * P.miss, home); } }
+  // a fumble on the ground: a gasp, then a hold until someone has it
+  if (state === 'fumble') { if (!P.fum) { P.fum = true; if (host) crowdQ('gasp', 0.5, home); } bed = Math.min(bed, L.fumDip); lp = Math.min(lp, L.fumLp); }
+  P.bed = bed; P.lp = lp;
+}
+// (crowdPlayEnd) a kick's result: applause for a home punt pinned inside the 10, a groan for its touchback; a big home return carries into the next snap
+function crowdKickEnd(T, next, td) {
+  const P = CROWD_PL, ST = CROWD_ST, home = MATCH.home, n = Number.isFinite(next) ? next / YL : 50, tb = /TOUCHBACK/i.test(T);
+  if (P.punt && !td) { if (P.kickHome && !tb && (n < 10 || n > 90)) crowdQ('cheer', 0.35, home); else if (P.kickHome && tb) crowdQ('groan', 0.25, home); }
+  if (P.kick && ST.peak >= CROWD_AI.bigAt && !P.kickHome) ST.carry = Math.max(ST.carry, CROWD_AI.carryS * ST.peak);
+}
+// (crowdScenePick) the kickoff build-up and the pop at the foot only for the opening / second-half kickoff, the home team kicking off after its own score,
+// an onside try; every other kickoff and every punt = the normal bed
+function crowdKoBig() {
+  const ST = CROWD_ST, k = kickoff;
+  if (k.punt) return false;
+  if (ST.koG !== game) { ST.koG = game; ST.koQ = 0; }
+  if (k !== ST.koK) { ST.koK = k; ST.koBig = (game.quarter === 1 || game.quarter === 3) && ST.koQ !== game.quarter || ST.lastScore === 'h'; ST.koQ = game.quarter; }
+  return ST.koBig || !!k.onside;
+}
 function crowdScenePick(S, ST, C, now) {   // the scene for this frame, by priority (S = the snap's situation)
   const A = CROWD_AI, pre = state === 'pre' || state === 'done';
   if (typeof injuryShowing === 'function' && injuryShowing()) return 'injury';
@@ -4857,7 +5466,7 @@ function crowdScenePick(S, ST, C, now) {   // the scene for this frame, by prior
   if (now < ST.stunUntil) return 'stunned';
   if (now < ST.lullUntil) return 'lull';
   if (now < ST.murUntil) return 'review';   // (the murmur after a near miss: the review's bed)
-  if (state === 'kickoff' && typeof kickoff !== 'undefined' && kickoff && LIVE_PRE_KO.test(kickoff.phase || '')) return 'kickBuild';
+  if (state === 'kickoff' && typeof kickoff !== 'undefined' && kickoff && LIVE_PRE_KO.test(kickoff.phase || '') && crowdKoBig()) return 'kickBuild';
   if (state === 'kick' && typeof kick !== 'undefined' && kick && !(kick.phase === 'snap' || kick.phase === 'flight')) return S.hOff ? 'kickHush' : 'iceKick';
   if (!pre) return 'normal';   // (a live play: the old live swell has it)
   if (S.hOff && S.q >= 4 && S.mar > 0 && S.secs <= lateS(A.victoryS)) return 'victory';
@@ -4879,7 +5488,8 @@ function crowdAiTick(dt, target, on, base) {
     if (C.dirty || C.hk !== homeKey() || C.ak !== crowdAwayKey()) crowdCtxBuild();
     if (state !== ST.st) {   // the snap latch: a new snap's situation on entering 'pre', its tension latched as it leaves
       const prev = ST.st; ST.st = state;
-      if (state === 'pre') { crowdSitFill(); ST.shushed = false; ST.peak = 0; }
+      if (state === 'pre' || prev === 'done') crowdPlReset();
+      if (state === 'pre') { crowdSitFill(); ST.peak = 0; }
       else if (prev === 'pre') { ST.playTension = ST.tension; ST.hOffSnap = S.hOff; }
     }
     if (!paused) {
@@ -4906,18 +5516,19 @@ function crowdAiTick(dt, target, on, base) {
     else if (sc === 'stunned') { target = CROWD_SFX.quiet; av *= C.road / A.ctx.road0; }
     else if (sc === 'injury') target = A.injuryLvl;
     else if (sc === 'victory') target = Math.max(target, A.victoryLvl);
+    else if (sc === 'kickBuild') bedK = 1 + (D.bed - 1) * (0.5 + 0.5 * C.stakes);
+    if (!pre && sc === 'normal') { crowdLiveTick(S); bedK *= CROWD_PL.bed; lpT = Math.min(lpT, CROWD_PL.lp); }
     if (!pre && (sc === 'defWall' || sc === 'offHush' || sc === 'party' || sc === 'restless' || sc === 'buzz')) av = bv = 0;
     if (sc !== 'stunned' && sc !== 'injury' && sc !== 'carry' && sc !== 'victory') target *= bedK;
     // one-shots of the scenes (the host only: they reach the guest as events)
     if (crowdHost() && !paused) {
-      if (sc === 'lull' && now >= ST.yellAt && sndRnd() < dt * A.yellOdds) { ST.yellAt = now + A.lullYell * 1000; sndRec('yell', A.yellV, CROWD_YELL_O); }
       if (pre && (sc === 'defWall' && crit || sc === 'kickBuild') && now >= ST.stompAt && typeof PULSE !== 'undefined') { ST.stompAt = now + PULSE.beat; CELEB_SFX.stomp(A.stompV * (0.5 + ten)); }
-      if (pre && sc === 'offHush' && crit && !ST.shushed && ST.energy >= A.shushE) { ST.shushed = true; sndRec('shush2', A.shushV, CROWD_SH_O); }
+      if (D.os && pre && now >= ST.osAt) { const g0 = ST.osAt; ST.osAt = now + (A.osGap[0] + sndRnd() * (A.osGap[1] - A.osGap[0])) * 1000; if (g0) crowdOsFire(D.os, D.ov * (0.6 + 0.4 * ten)); }   // (v0.79: the first chance only arms the gap)
       if (sc === 'party' && pre && now - ST.waveAt > A.waveS * 1000 && !liteOn()) { ST.waveAt = now; crowdFx.wave = animNow(); }
     }
     if (D.hop && !liteOn() && (pre || sc === 'kickBuild')) { const an = animNow(); crowdFx.level = Math.max(an < crowdFx.until ? crowdFx.level : 0, D.hop); crowdFx.until = Math.max(crowdFx.until, an + 300); }
     // the kickoff's pop at the foot
-    const koPre = sc === 'kickBuild'; if (ST.koPre && !koPre && state === 'kickoff' && crowdHost()) crowdPop(ST.lastScore === 'h' ? A.koBig : ST.lastScore === 'a' ? A.koAway : A.koPop, MATCH.home); ST.koPre = koPre;
+    const koPre = sc === 'kickBuild'; if (ST.koPre && !koPre && state === 'kickoff' && crowdHost()) crowdPop((ST.lastScore === 'h' ? A.koBig : ST.lastScore === 'a' ? A.koAway : A.koPop) * (0.6 + 0.4 * C.stakes), MATCH.home); ST.koPre = koPre;
     // the reactions waiting on their lag
     for (let i = 0; i < CROWD_Q.length; i++) { const e = CROWD_Q[i]; if (e.at && now >= e.at) { try { crowdAiFire(e); } catch (er) { e.at = 0; } } }
   } else for (let i = 0; i < CROWD_Q.length; i++) CROWD_Q[i].at = 0;
@@ -4932,12 +5543,20 @@ function crowdAiTick(dt, target, on, base) {
     L.v += (L.t - L.v) * kk; if (L.t === 0 && L.v < 0.002) L.v = 0;
     if (L.v > 0) {
       any = true;
-      if (!L.h) L.h = bedLoop(L.f, { from: L.from, to: L.to, vol: 0 });
+      if (!L.h) { if (L.to - L.from < A.minLoopS) console.warn('crowd loop under ' + A.minLoopS + ' s: ' + L.f); L.h = bedLoop(L.f, { from: L.from, to: L.to, vol: 0, lp: L.lp || undefined }); if (L.r !== 1) L.h.rate = L.r; }
       if (L.h.paused) L.h.play(sndRnd() * (L.to - L.from));
-      sfxGain(L.h, L.v * g * crowdTrim(L.f));
+      sfxGain(L.h, L.v * L.k * g * crowdTrim(L.f));
     } else if (L.h && !L.h.paused) L.h.pause();
   }
   ST.layOn = any;
+  // the tail (v0.79): a level never drops at once; it settles over tailS (longer for a bigger peak / stakes), never faster than fallMin; the hushes are exempt
+  if (live && !(sc === 'injury' || sc === 'stunned' || sc === 'kickHush' || sc === 'lull')) {
+    if (target >= ST.tailV) ST.tailV = target;
+    else {
+      const T = A.tailS[0] + (A.tailS[1] - A.tailS[0]) * Math.min(1, 0.5 * C.stakes + 0.5 * ST.peak), maxD = (CROWD_SFX.peak - CROWD_SFX.base) / A.fallMin * dt;
+      ST.tailV -= Math.min(maxD, (ST.tailV - target) * (1 - Math.exp(-dt * 3 / T))); target = ST.tailV;
+    }
+  } else ST.tailV = target;
   // the bed's low-pass (eased toward the scene's; set on the beds only when it moved)
   const want = live ? lpT : 22000; ST.lp += (want - ST.lp) * Math.min(1, dt * 3 / A.fade);
   if (crowdAmb) for (let i = 0; i < 2; i++) { const b = crowdAmb[i]; if (!b) continue; const c = b._clp || 22000; if (Math.abs(c - ST.lp) > c * 0.03) { b._clp = ST.lp; b.lp(ST.lp >= 21000 ? null : ST.lp, A.fade / 3); } }

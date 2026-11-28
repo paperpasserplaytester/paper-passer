@@ -1547,10 +1547,11 @@ COLD_ENTER.s6 = () => coldFaces();
 function coldFaces() { if (!CO.facesTried) { CO.facesTried = true; try { CO.faces = [makeFace(cRnd(1207), true), makeFace(cRnd(3391), true)]; } catch (e) { CO.faces = null; } } return CO.faces; }   // (made lazily with the same seeds: coldGoto can go straight into a play)
 // one announcer (i 0 = A, 1 = B) with the doodled headset, about (x, y); size = the face's radius (S6 draws them at 104)
 function coldAnnouncer(i, x, y, size, F0) {   // (F0: the faces to use; the game's announcers (02) pass their own, CO is null there)
-  const F = F0 || coldFaces(), k = size / 104;
+  const F = F0 !== undefined ? F0 : CO ? coldFaces() : null, k = size / 104;   // (F0 false = the game's faces failed: the oval)
   ctx.save(); ctx.translate(x, y); ctx.scale(k, k);
-  try { if (F) drawAvatar(F[i], 0, 0, 104, {}); } catch (e) {}
-  if (!F) cShape(cEll(0, 0, 80, 96, 20), '#f1c9a0', 240 + i, { w: 2.4 });
+  let ok = false;
+  if (F && F[i]) { const d0 = ctxDepth; ctx.save(); try { drawAvatar(F[i], 0, 0, 104, {}); ok = true; } catch (e) { console.warn('coldAnnouncer: drawAvatar failed', e); } finally { while (ctxDepth > d0 + 1) ctx.restore(); ctx.restore(); } }   // (a throw unwinds to this depth; no head drawn = the oval)
+  if (!ok) cShape(cEll(0, 0, 80, 96, 20), '#f1c9a0', 240 + i, { w: 2.4 });
   // the doodled headset: a band over the head, an ear cup, a mic arm
   cLine(cEll(0, -6, 100, 112, 20, Math.PI * 1.08, Math.PI * 1.92), '#e9e5d6', 6, 250 + i);
   cShape(cRound(-118, -30, 30, 62, 10), '#3a3f50', 252 + i, { w: 2.2, ink: '#e9e5d6' }); cShape(cRound(88, -30, 30, 62, 10), '#3a3f50', 254 + i, { w: 2.2, ink: '#e9e5d6' });

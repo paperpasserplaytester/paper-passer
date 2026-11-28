@@ -609,7 +609,32 @@ function drawLogo(key, cx, cy, s) {
 
 // Midfield logo: the home team's, flat on the turf, un-mirrored so it reads
 // (until the sheet has loaded: a placeholder disc in the home colour)
+// the Paper Bowl's field (v0.79): both end zones say PAPER BOWL + its numeral in marker lettering, the midfield logo is the trophy in a laurel ring.
+// Read by the cache's rebuild test (F.pb in fieldCacheDraw) and by the live marks (marksLive), which call these same two functions.
+const pbField = () => !!(MATCH.playoff && po && po.round === PO_ROUNDS.length - 1);
+function pbEndZone(cx, dir) {
+  const nm = pbName(), rom = nm.slice(11);
+  ctx.save();
+  ctx.translate(cx, MID); ctx.scale(MIRROR, 1); ctx.rotate(-MIRROR * dir * Math.PI / 2);
+  let fs = ENDZONE * EZ_TEXT.h * 0.78;
+  ctx.font = `900 ${fs}px Impact, 'Arial Black', sans-serif`; ctx.textAlign = 'center'; ctx.textBaseline = 'middle';
+  const wid = ctx.measureText('PAPER BOWL').width, lim = FW * EZ_TEXT.maxW;
+  if (wid > lim) { fs *= lim / wid; ctx.font = `900 ${fs}px Impact, 'Arial Black', sans-serif`; }
+  ctx.lineJoin = 'round'; ctx.lineWidth = fs * 0.12; ctx.strokeStyle = 'rgba(20,16,10,0.85)'; ctx.fillStyle = '#ffd23f';
+  ctx.strokeText('PAPER BOWL', 0, -fs * 0.28); ctx.fillText('PAPER BOWL', 0, -fs * 0.28);
+  ctx.font = `900 ${fs * 0.62}px Impact, 'Arial Black', sans-serif`; ctx.fillStyle = '#ffffff';
+  ctx.strokeText(rom, 0, fs * 0.5); ctx.fillText(rom, 0, fs * 0.5);
+  ctx.restore();
+  for (const y of [FW * EZ_TEXT.logoY, FW * (1 - EZ_TEXT.logoY)]) { ctx.save(); ctx.translate(cx, y); ctx.scale(MIRROR, 1); ctx.rotate(-MIRROR * dir * Math.PI / 2); ctx.scale(ENDZONE / 70, ENDZONE / 70); trophy(0, 4, 13, '#e8b923'); ctx.restore(); }
+}
+function pbFieldLogo(cx, cy, r) {
+  ctx.save(); ctx.translate(cx, cy); ctx.scale(MIRROR * r / 40, r / 40);
+  ctx.globalAlpha = 0.92; ctx.fillStyle = '#ffffff'; ctx.beginPath(); ctx.arc(0, 0, 40, 0, Math.PI * 2); ctx.fill();
+  laurel(-20, 2, 26, -1); laurel(20, 2, 26, 1); trophy(0, 6, 17, '#e8b923');
+  ctx.restore();
+}
 function drawFieldLogo(cx, cy, r) {
+  if (pbField()) return pbFieldLogo(cx, cy, r);
   ctx.save();
   ctx.translate(cx, cy);
   ctx.scale(MIRROR, 1);
@@ -749,6 +774,7 @@ function drawTextCached(txt, fs, weight, family, x, y, fill, stroke, lw, res) {
   ctx.drawImage(c, x - c.width / R / 2, y - c.height / R / 2, c.width / R, c.height / R);
 }
 function drawEndZoneName(cx, dir) {
+  if (pbField()) return pbEndZone(cx, dir);
   const [m, s] = NFL[homeKey()].home, zone = homeColor(), txt = zone === m ? s : m, name = NFL[homeKey()].nick.toUpperCase();
   ctx.save();
   ctx.translate(cx, MID); ctx.scale(MIRROR, 1); ctx.rotate(-MIRROR * dir * Math.PI / 2);   // (un-mirrored, running across the end zone, tops toward the field)
@@ -1147,7 +1173,7 @@ function slPose(P, w, a, h, t) {   // position + pose at time t -> SL_P / SL_Q (
     SL_P.wd = -1;
   }
   if (SL_P.wd >= 0 && !down && P.k === SLK.REF && w && w.T > 0 && !w.pa) { slRefGait(Q, P, w, SL_P.wd, !rOn); SL_P.wd = -1; }   // (an official: his own gait; a routine he is doing keeps its arms)
-  if (SL_P.wd >= 0 && !down && SL.lod >= SL_GAIT.lod && SL_P.gv >= 0) {   // v0.71 walking / running: the players' own leg cycle (STRIDE: phase = distance covered, swing by speed)
+  if (SL_P.wd >= 0 && !down && (SL.lod >= SL_GAIT.lod || slRefK(P)) && SL_P.gv >= 0) {   // v0.71 walking / running: the players' own leg cycle (STRIDE: phase = distance covered, swing by speed)
     const v = SL_P.gv, amp = Math.max(STRIDE.ampMin, Math.min(1, v * YD / STRIDE.full)), z = Math.min(1, v / SL_GAIT.still), on = z * z * (3 - 2 * z), A = amp * on;
     const ph = STRIDE.rate * SL_P.wd / YD, sn = Math.sin(ph), cs = Math.abs(Math.cos(ph));
     Q[6] = LEG_SWING * A * sn; Q[7] = -LEG_SWING * A * sn; Q[8] = LEG_KNEE * SL_GAIT.knee * A * (0.55 + 0.45 * cs);
@@ -1188,7 +1214,7 @@ function slPrep(k, P) {   // SL_P / SL_Q -> slot k of SL.PT (the points the pain
   const sl = Math.sin(Q[1]), cl = Math.cos(Q[1]), shx = sl * TS, shy = hy - cl * TS;
   slPut(o, 0, 0, hy); slPut(o, 1, shx, shy); slPut(o, 2, shx + sl * HD, shy - cl * HD);
   if ((P.k === SLK.BENCH || P.k === SLK.KICKER) && SL.lod > 0 && SIDELINE.benchFig.on) slbNote(k, P);   // (v0.70: drawn with the players' figure; LOD 0 = the colour block)
-  if (SL.lod === 0) return;
+  if (SL.lod === 0 && !slRefK(P)) return;   // (officials get every point: slPaint draws them at LOD 2)
   const kfx = sTf * LG, kfy = hy + cTf * LG, knx = sTn * LG, kny = hy + cTn * LG;
   slPut(o, 3, kfx, kfy); slPut(o, 4, kfx + sSf * LG, kfy + cSf * LG); slPut(o, 5, knx, kny); slPut(o, 6, knx + sSn * LG, kny + cSn * LG);
   const aL = Q[2], aR = Q[3], eL = aL + Q[4], eR = aR + Q[5];
@@ -1253,11 +1279,14 @@ function slPaintCam(L, n) {   // the cameras (on a shoulder; the dolly's on a tr
 const SL_INK = { x: 0, y: 0 };   // (slPaint's doodle edge offset this frame)
 function slInkA(w, cap) { ctx.save(); ctx.translate(SL_INK.x, SL_INK.y); ctx.strokeStyle = DOODLE_PL.inkS; ctx.lineWidth = w; ctx.lineCap = cap; ctx.beginPath(); }
 function slInkB() { ctx.stroke(); ctx.restore(); }
+const SL_RFT = [];   // (slPaint's officials this call: scratch, reused)
+const slRefK = P => P.k === SLK.REF || P.k === SLK.JUDGE || P.k === SLK.TVOFF;   // (the officials: drawn at full detail whatever the sideline's LOD)
 function slPaint(L, n) {   // v0.70: bench men noted by slbNote (SLB.m) go to slbDraw (the players' figure), the rest to the colour-batched rig
   if (!n) return;
-  let m = 0, nb = 0; const B = SLB.tmp;
-  for (let j = 0; j < n; j++) { const k = L[j]; if (SLB.m[k]) B[nb++] = k; else L[m++] = k; }
+  let m = 0, nb = 0, nr = 0; const B = SLB.tmp, R = SL_RFT, lo = SL.lod < 2;
+  for (let j = 0; j < n; j++) { const k = L[j]; if (SLB.m[k]) B[nb++] = k; else if (lo && slRefK(SL.sp[k])) R[nr++] = k; else L[m++] = k; }
   slPaint0(L, m); if (nb) slbDraw(B, nb);
+  if (nr) { const l0 = SL.lod; SL.lod = 2; slPaint0(R, nr); SL.lod = l0; }   // (officials: always full detail, only the rest of the sideline takes the cut)
 }
 function slUpArm(sp, T, k, o) { return (sp[k].k === SLK.REF || sp[k].k === SLK.JUDGE) && T[o + 46] < 0.6 && T[o + 21] < T[o + 3] - SL_FIG.overUp * T[o + 43]; }   // (an official's raised near arm, slPaintB)
 function slPaint0(L, n) {   // the posed slots L[0..n), in colour-batched passes (back to front: shadow, far arm, legs, body, near arm, head, props)
@@ -1987,9 +2016,21 @@ function slSubTo(x0, un, s, j, n, from, at) {
   const D = SIDELINE.sub, P = from || at;   // (v0.58: always his own bench's side, s; the far-sideline exit is gone: the head start in slSubOff still clears him before the snap)
   const old = { x: x0, y: P ? (s ? Y_MAX + 16 * YD : Y_MIN - 16 * YD) : leaveEdge() };
   if (!SL.on || !SL.cast) return old;
-  const t = { x: (SIDELINE.benchAt[un - 1] + ((j | 0) - ((n || 1) - 1) / 2) * D.spread) * YL, y: slSide(s, D.d) };
-  if (from && Math.hypot(t.x - from.x, t.y - from.y) > Math.hypot(old.x - from.x, old.y - from.y)) return old;
-  if (from) { from.slArr = { x: t.x, y: t.y }; from.slU = 1 << (s * 2 + un - 1); }   // (slU: which bench he sits on, slSubSeat)
+  const t = slSubFree({ x: (SIDELINE.benchAt[un - 1] + ((j | 0) - ((n || 1) - 1) / 2) * D.spread) * YL, y: slSide(s, D.d) }, s);
+  if (from) from.slU = 1 << (s * 2 + un - 1);   // (slU: which bench he sits on, slSubSeat)
+  if (from && Math.hypot(t.x - from.x, t.y - from.y) > Math.hypot(old.x - from.x, old.y - from.y)) { from.slArr = { x: old.x, y: old.y }; return old; }   // (the run off the screen: still a seat waiting, so once he is out of bounds the play never waits on him: fmOut)
+  if (from) from.slArr = { x: t.x, y: t.y };
+  return t;
+}
+// the bench gap moved along the sideline (D.spread steps, nearest first) until no sideline person's home spot or prop collider covers it, so he can reach it
+function slSubFree(t, s) {
+  const C = SL.cast, D = SIDELINE.sub, b0 = SIDELINE.body, ppl = C.people, pr = C.props || [];
+  const hit = (x, y) => {
+    for (let i = 3; i < ppl.length; i++) { const P = ppl[i]; if (P.s !== s || P.ez || P.hx == null || (P.un && (SL.U >> (P.s * 2 + P.un - 1)) & 1) || (P.tier | 0) > ((SL.ce && SL.ce.mt) | 0)) continue;   /* (as slHitTest: a bench whose unit is out there / a man not shown never blocks) */ const c = SIDELINE.col[P.k] || SIDELINE.col[3], z = FIGURE.grow * (P.z || 1), ax = (c.along * z + b0) * YD, ay = (c.across * z + b0) * YD, ex = (x - P.hx) / ax, ey = (y - P.hy) / ay; if (ex * ex + ey * ey < 1) return true; }
+    for (let j = 0; j < pr.length; j++) { const P = pr[j]; if (P.s !== s || !P.ca) continue; const ax = P.ca + b0 * YD, ay = P.cb + b0 * YD, ex = (x - P.x) / ax, ey = (y - (P.y - FOOT)) / ay; if (P.bx ? Math.abs(ex) < 1 && Math.abs(ey) < 1 : ex * ex + ey * ey < 1) return true; }
+    return false;
+  };
+  for (let k = 0; k < 13; k++) { const o = ((k + 1) >> 1) * (k & 1 ? 1 : -1) * D.spread * YL; if (!hit(t.x + o, t.y)) { t.x += o; return t; } }
   return t;
 }
 function slSubOff(un) {
@@ -2774,7 +2815,8 @@ function refDrawItems(layer) {
 const REF_BALL = -32000;   // (slFrame's ex code for the relay ball: drawn in y order, just in front of the man holding it, behind anyone nearer the camera)
 function refRelayEx(C, t, nk) {   // (slFrame) the relay ball: in the holder's own paint while a man holds it (SL.rbK = his slot), else one ex item at its ground spot
   if ((rec && rec.replaying) || state !== 'done' || SL.exN >= SIDELINE.exMax) return;
-  const hs = h => { if (h < 0 || SL.lod === 0) return -1; const k = SL.sk[h]; return k != null && k < nk && SL.sp[k] === C.people[h] ? k : -1; };   // (his slot this frame; LOD 0 has no hand points)
+  const hs = h => { if (h < 0) return -1;   // (officials always have hand points: slPrep)
+ const k = SL.sk[h]; return k != null && k < nk && SL.sp[k] === C.people[h] ? k : -1; };   // (his slot this frame; LOD 0 has no hand points)
   for (const i of C.rf) { const a = SL.a && SL.a[i]; if (a && a.rb && t >= a.rb[0]) {
     const rb = a.rb, P = refRelayPt(rb, t), k = hs(P.h);
     if (k >= 0) { SL.rbK = k; return; }
@@ -3684,8 +3726,9 @@ function fieldCacheDraw() {   // true = the static field was drawn from the cach
   const pud = wxPudKey();   // (puddles / mud: the field's wet stage, which only moves at a dead ball)
   const qt = TUI.on && gfxHi(), nm = qt && FIELD_CACHE.marksLive && PHONE_TEST.marks !== 'OLD';   // (phase 5, the end-zone name spelled twice: with marksLive the cache has no marks, they are drawn live at every zoom; DEBUG MARKS: OLD = baked + live over close shots)
   const io = indoorOn();   // (v0.76: the gym's turf colour is baked: a new venue = a rebuild at once)
-  if (!F || F.hk !== hk || F.mir !== MIRROR || F.logo !== logo || F.nm !== nm || F.io !== io || ((F.s !== s || F.tui !== TUI.on || F.mk !== mk || F.pud !== pud) && between)) {
-    const A = fieldImgAlt, same = X => X && X.hk === hk && X.logo === logo && X.s === s && X.tui === TUI.on && X.mk === mk && X.pud === pud && X.nm === nm && X.io === io;
+  const pb = pbField();   // (v0.79 the Paper Bowl's end zones / midfield)
+  if (!F || F.hk !== hk || F.mir !== MIRROR || F.logo !== logo || F.nm !== nm || F.io !== io || F.pb !== pb || ((F.s !== s || F.tui !== TUI.on || F.mk !== mk || F.pud !== pud) && between)) {
+    const A = fieldImgAlt, same = X => X && X.hk === hk && X.logo === logo && X.s === s && X.tui === TUI.on && X.mk === mk && X.pud === pud && X.nm === nm && X.io === io && X.pb === pb;
     if (F && F.mir !== MIRROR && A && A.mir === MIRROR && same(A)) { fieldImgAlt = F; F = fieldImg = A; }   // (v0.72: the other direction is already baked)
     else {
     if (A) { freeCanvas(A.c); fieldImgAlt = null; }
@@ -3699,7 +3742,7 @@ function fieldCacheDraw() {   // true = the static field was drawn from the cach
     fieldNoMarks = nm;
     try { g.setTransform(s, 0, 0, s, ox * s, M * s); drawFieldStatic(); } finally { ctx = main; fieldBaking = false; fieldNoMarks = false; }
     if (!markerOn()) markerFree();   // (performance mode: the marker tiles were only needed for the bake)
-    F = fieldImg = { c, s, hk, mir: MIRROR, logo, tui: TUI.on, mk, pud, M, ox, nm, io };
+    F = fieldImg = { c, s, hk, mir: MIRROR, logo, tui: TUI.on, mk, pud, M, ox, nm, io, pb };
     }
   }
   // the part of it on screen (canvas px -> world -> cache px, a pixel of slack each side)
@@ -4878,7 +4921,7 @@ const CELEB = {
   quickMax: 1.6, scoreMax: 3.8, endMax: 5,   // longest celebration, s: non-scoring / scoring / end of game (a longer move is played faster to fit)
   lead: 0.4, tail: 0.6, quickK: 0.6,         // every celebration is led into and out of: s gathering himself into the move's first pose (a small dip) / s easing back to standing and holding a beat; x both for the small after-the-whistle ones
   keyWait: 10,                               // s one of YOUR players' celebrations waits for your click / tap before it is dropped
-  delay: 0.35, wait: 4.5, skipAfter: 0.2,    // s after the whistle before one may start / s a queued one waits for its man to be up and still / s in before a key or tap skips it
+  delay: 0.35, wait: 4.5, skipAfter: 0.2, hushMs: 400,    // s after the whistle before one may start / s a queued one waits for its man to be up and still / s in before a key or tap skips it
   still: 1.2, brake: 7, settle: 0.4,         // yd/s he must be under to start / yd/s^2 a scorer pulls up at through the end zone (lower = his momentum carries him deeper) / s he must have been that slow first (a beat before it starts)
   tape: 0.35,                                // s the replay tape keeps rolling after it ends
   // before it starts he jogs out of the crowd so the move can be seen: nobody within `clear` yd already = he stays; else the best spot within `max` yd
@@ -8679,10 +8722,12 @@ function celebSkip() {
   if (!celebLive.length || paused || (rec && rec.replaying) || (ONL.on && ONL.guest)) return false;
   let any = false;
   for (const c of [...celebLive]) if (clock - c.t0 >= CELEB.skipAfter) { celebEnd(c); any = true; }
+  if (any) celebHush();
   return any;
 }
 // a new play (reset / a kickoff): nothing carries over
 function celebReset() {
+  celebHush();
   for (const c of [...celebLive]) celebEnd(c, true);
   celebQ = null; celebSides = []; celebUsed = false; celebFlags = {};
   if (typeof SL !== 'undefined') SL.celCam = -1;
@@ -10425,6 +10470,117 @@ function blackA(m, a) { if (a !== m.a) { m.a = a; m.s = `rgba(0,0,0,${a})`; } re
 // (T-ALLOC: the plain leg poses go into this one scratch pair instead of new arrays each call: drawPlayer draws them before anything can reuse it)
 const DP_LEGS = [[0.5, 0.5, 0.5], [0.5, 0.5, 0.5]];
 function dpLegs(a0, a1, a2, b0, b1, b2) { const A = DP_LEGS[0], B = DP_LEGS[1]; A[0] = a0; A[1] = a1; A[2] = a2; B[0] = b0; B[1] = b1; B[2] = b2; return DP_LEGS; }
+// --- gait (v0.78; tunables GAIT in 01): how a man moves in a play by position, situation, pad level and camera angle. LOOKS ONLY.
+// gaitCalc fills GT (drawPlayer's own scratch, never leaves it) from synced / taped state (vx, vy, face, top, state, role, engaged, hasBall,
+// breakFx, falterUntil / falterK, stam, los). The eased channels p.g* ease on the draw clock like p.stB, are left alone in a replay (the tape plays
+// them back) and sit in ONL_HOST_ONLY (each device eases its own from the same synced inputs). A man sinks his hips to change direction, rises to run.
+const GT = { on: false, w: 0, pad: 0, sink: 0, R: 0, sx: 1, sy: 1, tx: 0, ty: 0, swing: 1, knee: 0.15, kneeK: 1, kick: 0, bk: 0, sh: 0, cross: 0, arm: 1, tv: 1, cutK: 1, stum: 0, stumK: 1 };
+function gaitEase(cur, want, dt) { return cur == null || cur !== cur ? want : cur + (want - cur) * Math.min(1, dt / GAIT.ease); }
+function gaitCalc(p, ac, dt, striding, own, plant, bf) {
+  const G = GAIT, T = GT;
+  T.on = false; T.cutK = 1; T.stum = 0; T.tv = 1;
+  if (!G.on) return T;
+  const rp = !!(rec && rec.replaying), vx = p.vx || 0, vy = p.vy || 0, sp = Math.hypot(vx, vy), top = p.top || 8 * YD, f = Math.min(1.3, sp / top), face = p.face || 1;
+  const to = sp > 1 * YD ? vy / sp : 0, fwd = sp > 1e-6 ? vx * face / sp : 1;   // (to: + = down the screen, coming at the camera; fwd: + = the way he faces)
+  const gk = anim ? p.gaitK : null;   // (the animation library's GAIT clips force a gait)
+  const pre = state === 'pre' || state === 'drop' || state === 'pocket', live = !!gk || pre || state === 'run' || state === 'flight' || state === 'loose' || state === 'fumble' || state === 'picked';
+  const isOL = ols.includes(p), isDL = dl.includes(p), isB7 = back7.includes(p), isRec = recs.includes(p), saf = p === sT || p === sB;
+  // ---- the gait by job: backpedal (velocity against his facing), shuffle / crossover (sideways for a man set in his read or pass set)
+  let wBk = 0, wSh = 0;
+  if (G.back.on && live && sp > G.back.min && fwd < -0.3 && (!p.hasBall || p === qb)) wBk = Math.min(1, (-fwd - 0.3) / 0.4);
+  const shJob = pre && !p.hasBall && ((p.team === 'def' && isB7) || (isOL && !isRunPlay));
+  if (G.shuf.on && shJob && sp > 0.5 * YD && wBk < 0.5) wSh = Math.max(0, Math.min(1, (Math.abs(to) - 0.55) / 0.3));
+  if (gk) { wBk = gk === 'backpedal' ? 1 : 0; wSh = gk === 'shuffle' || gk === 'cross' ? 1 : 0; }
+  // ---- pad level
+  let pad = G.run.stand, pitch = 0, swing = 1, arm = 1;
+  const acc = (sp - (p.gSp ?? sp)) / top * G.run.accK;   // (> 0 speeding up; gSp = his eased speed)
+  if (G.run.on && striding) {
+    if (f > G.run.top) { pad = G.run.topPad; arm = 1.15; }
+    else if (acc > 0.05) { const k = Math.min(1, acc); pad += (G.run.acc - pad) * k; pitch += G.run.accPitch * k; swing *= 1 - (1 - G.run.accSwing) * k; arm = 1 + 0.3 * k; }
+    else if (acc < -0.1) { const k = Math.min(1, -acc); pad += (G.run.slowPad - pad) * k; pitch += G.run.slowLean * k; swing *= 1 - 0.5 * k * (1 - Math.min(1, f)); }
+  }
+  if (G.run.on && state === 'done' && !p.action) { pad = G.run.done; swing *= 0.6; }
+  if (G.pos.on && live) {
+    if (isOL) pad = pre && !isRunPlay ? G.pos.olPass : p.pulling ? G.pos.pull : isRunPlay ? G.pos.olRun : pad;
+    else if (isDL) pad = p.engaged ? (p.fightOn ? G.pos.dlFight : 0.6) : (pre ? G.pos.dl : pad);
+    else if (isB7 && pre && sp < 2 * YD) pad = saf ? G.pos.saf : G.pos.lb;
+    else if (isRec && !p.hasBall) {
+      if (p.engaged && isRunPlay) pad = G.pos.stalk;
+      else if (G.wr.on && pre) pad = G.wr.lo + (G.wr.hi - G.wr.lo) * Math.max(0, Math.min(1, (p.x - los) / YL / G.wr.rise));
+    } else if (p.hasBall && p !== qb && state === 'run') pad = p.x < los ? G.pos.rbWait : Math.min(pad, G.pos.rbOpen + 0.3 * (1 - Math.min(1, f)));
+    else if (p === qb && pre && !striding) pad = G.pos.qb;
+    if (p.team === 'def' && runner && runner.hasBall && runner.team !== p.team && !p.engaged) {   // (closing on the carrier: chop steps, low; the one carrier lookup)
+      const d = Math.hypot(runner.x - p.x, runner.y - p.y);
+      if (d < G.pos.tackleYd) pad = Math.max(pad, G.pos.tackle * (1 - d / G.pos.tackleYd) + pad * d / G.pos.tackleYd);
+    }
+  }
+  if (wBk > 0) { let b = G.back.pad + (G.back.rise - G.back.pad) * Math.max(0, Math.min(1, (f - 0.6) / 0.3)); if (saf) b -= 0.3; pad += (b - pad) * wBk; pitch += G.back.lean * wBk; }
+  if (wSh > 0) { const c = sp > G.shuf.crossSp ? G.shuf.cross : G.shuf.pad; pad += (c - pad) * wSh; }
+  let cut = 1, wetK = 1;
+  if (G.sit.on && live) {
+    if (pre || state === 'run') { if (FIELD - los < G.sit.goalYd * YL || lineToGain - los < G.sit.shortYd * YL) pad += G.sit.goal; }
+    if (p.stam != null && p.stam < G.sit.tiredAt) { const k = 1 - p.stam / G.sit.tiredAt; pad -= G.sit.tired * k; cut *= 1 - (1 - G.sit.tiredCut) * k; }
+    if (game && game.wx && typeof wxGrip === 'function') { const g = wxGrip(); if (g < 1) { const k = Math.min(1, (1 - g) / 0.65); wetK = 1 - (1 - G.sit.wetSwing) * k; cut *= 1 - (1 - G.sit.wetCut) * k; } }
+  }
+  pad = Math.max(0, Math.min(1, pad));
+  // ---- the eased channels (frozen in a replay: the tape plays them back)
+  if (!rp && dt > 0) {
+    p.gOw = gaitEase(p.gOw, own ? 1 : 0, dt); p.gPad = gaitEase(p.gPad, pad, dt); p.gSp = gaitEase(p.gSp, sp, dt);
+    p.gTo = gaitEase(p.gTo, to, dt); p.gBk = gaitEase(p.gBk, wBk, dt); p.gSh = gaitEase(p.gSh, wSh, dt);
+    if (sp > 2 * YD) {   // (a curving run banks: his heading turning under the plant angle)
+      const h = Math.atan2(vy, vx); let dh = h - (p.gHd ?? h); dh = Math.atan2(Math.sin(dh), Math.cos(dh));
+      p.gHd = (p.gHd ?? h) + dh * Math.min(1, dt / 0.2);
+      p.gTn = gaitEase(p.gTn, Math.abs(dh) < CUT_ANIM.plantAngle ? Math.max(-1, Math.min(1, dh / 0.25)) : 0, dt);
+    } else p.gTn = gaitEase(p.gTn, 0, dt);
+    if (p.gFc != null && p.gFc !== face && ((p.team === 'def' && isB7) || gk === 'flip') && live) p.gFx = G.back.flip;   // (a DB / backer flipping his hips)
+    p.gFc = face; p.gFx = Math.max(0, (p.gFx || 0) - dt);
+    if (plant && bf && ac - bf.t < 0.05 && (p.gBk || 0) > 0.4) p.gDr = CUT_ANIM.plant + G.back.drive;   // (plant and drive out of a pedal)
+    p.gDr = Math.max(0, (p.gDr || 0) - dt);
+  }
+  const w = p.gOw ?? 0, pd = p.gPad ?? pad, tE = p.gTo || 0, t2 = G.view.on ? tE * tE : 0, bk = p.gBk || 0, sh = p.gSh || 0;
+  if (p.gDr > 0 && p.gDr < G.back.drive) pitch += G.back.drivePitch * (p.gDr / G.back.drive);
+  const lean = (pd * G.lean * (1 - bk) + pitch) * w;   // (a backpedal's lean is its own: chest just over the toes)
+  T.on = w > 0.001; T.w = w; T.pad = pd;
+  T.sink = pd * G.sink * w; T.knee = G.kneeLo + (G.kneeHi - G.kneeLo) * pd * w + 0.15 * (1 - w) - G.kneeLo * (1 - w);
+  T.R = lean * (1 - t2);   // (profile: a true rotation; coming at / going away from the camera it turns into foreshortening)
+  T.sy = 1 - (1 - G.view.sy) * t2 * (0.5 + 0.5 * Math.min(1, Math.abs(lean) / G.lean)) * w;   // (at the camera the body always shortens some, more with a lean)
+  T.sx = 1 - G.run.bank * Math.abs(p.gTn || 0) * w; T.ty = G.run.bankY * Math.abs(p.gTn || 0) * w;
+  if (p.gFx > 0) T.sx *= 1 - 0.2 * Math.sin(Math.PI * (1 - p.gFx / G.back.flip));
+  T.tx = G.view.sway * Math.sin(p.run || 0) * t2 * w * (striding ? 1 : 0);
+  if (p === qb && pre && !striding && G.pos.on) T.ty -= G.pos.qbBounce * Math.abs(Math.sin(ac * Math.PI * G.pos.qbHz)) * w;
+  T.swing = 1 + (swing * (1 - (1 - G.swingLo) * pd) * (1 - (1 - G.view.swing) * t2) * wetK - 1) * w;
+  T.kneeK = 1 + G.view.lift * Math.max(0, tE) * Math.max(0, tE) * w + (f > G.run.top ? 0.3 : 0) * w; T.kick = tE < 0 ? G.view.kick * t2 * w : 0;   // (knees lift coming at the camera, heels kick going away)
+  T.bk = bk * w; T.sh = sh * w; T.cross = gk === 'cross' ? 1 : gk === 'shuffle' ? 0 : sp > G.shuf.crossSp ? 1 : 0;
+  T.arm = 1 + ((1 - 0.4 * pd) * (1 - 0.5 * t2) * (1 - 0.5 * bk) * arm - 1) * w;
+  T.tv = G.view.on ? 1 - G.view.turn * Math.max(0, tE) * Math.max(0, tE) * w : 1;   // (no back view of the torso exists: going away keeps the side view)
+  if (G.cut.on && bf && bf.a != null) T.cutK = 1 + (G.cut.sink * Math.min(1.5, bf.a / G.cut.ang) * Math.min(1.2, (bf.v || 0) / top) * Math.max(0.6, Math.min(1.3, bf.g || 1)) * cut - 1) * w;
+  if (G.stum.on && !p.action && (p.hasBall || p.team === 'off') && ac < (p.falterUntil || 0)) { T.stum = p.falterK || 0; T.stumK = 1 - 0.4 * pd; }
+  return T;
+}
+// the striding legs of the gait (forward cycle, the reversed backpedal cycle, the shuffle's wide-narrow, a stumble's own feet), into DP_LEGS
+function gaitLegs(p, A, ac) {
+  const T = GT, G = GAIT, L = DP_LEGS, f0 = p.run || 0, fb = f0 * G.back.rate, sk = T.stum;
+  for (let i = 0; i < 2; i++) {
+    const Li = L[i], sd = i ? 1 : -1, ph = f0 + i * Math.PI, phb = fb + i * Math.PI;
+    if (sk) {
+      const sa = A * T.stumK;
+      if (sk === 1) { Li[0] = sd * 1.5; Li[1] = -0.5 * sa * Math.sin(ac * 30 + i * Math.PI) - 0.25; Li[2] = 0.6; }   // feet taken: short frantic steps behind his hips
+      else if (sk === 2) { Li[0] = sd * 2; Li[1] = 0.25 + 0.15 * Math.sin(ac * 20 + i * Math.PI); Li[2] = 0.2; }   // hit high: heels digging in ahead of him
+      else if (sk === 3) { Li[0] = -sd * 1.5; Li[1] = -sa * Math.sin(ph) * 0.6; Li[2] = 0.3; }   // clipped: legs crossed for a step
+      else if (sk === 4) { if (i) { Li[0] = 2.5; Li[1] = 0.9 * T.stumK; Li[2] = 0; } else { Li[0] = -2; Li[1] = -0.6; Li[2] = 1.4; } }   // wet slip: lead foot shoots out, trail knee near the turf
+      else { Li[0] = sd * 1.5; Li[1] = -A * Math.sin(ph); Li[2] = 0.15 + LEG_KNEE * Math.max(0, Math.cos(ph)); }
+      continue;
+    }
+    const sw = A * T.swing;
+    const thF = -sw * Math.sin(ph), kF = T.knee + LEG_KNEE * T.kneeK * Math.max(0, Math.cos(ph)) + T.kick * LEG_KNEE * Math.max(0, Math.sin(ph));
+    const thB = A * G.back.swing * Math.sin(phb), kB = T.knee + LEG_KNEE * G.back.knee * Math.max(0, Math.cos(phb));
+    let th = thF + (thB - thF) * T.bk, kn = kF + (kB - kF) * T.bk;
+    const shw = T.sh * (1 - T.cross);   // (shuffle: feet never cross, the hips go wide then narrow; a crossover keeps the scissor)
+    th *= 1 - shw; kn += (T.knee - kn) * shw;
+    Li[0] = sd * (1.5 + shw * G.shuf.spread * (0.5 + 0.5 * Math.cos(2 * f0))); Li[1] = th; Li[2] = kn;
+  }
+  return L;
+}
 function drawPlayer(p) {
   BALL_HELD = BALL_K / (figK(p) || 1);
   dpBegin(p);   // (the doodle look's level and this frame's edge offset: see DOODLE_PL)
@@ -10482,6 +10638,7 @@ function drawPlayer(p) {
   const stK = p.stB > 0.01 && p.stKey && !p.action && !p.hasBall ? p.stKey : null, stk = stK ? smooth01(p.stB) : 0;
   const st = stK ? { ...STANCE[stK], lean: STANCE[stK].lean * stk, sink: STANCE[stK].sink * stk } : null, stArms = !!st && stk >= STANCE_ANIM.arms;
   const inNear = p.y < (ball ? ball.y : MID) - 0.3 * YD;   // the ball is on his near (screen-bottom) side
+  const gt = gaitCalc(p, ac, stDt, striding, !p.action && !cq && !stK && !p.stHold && !p.coach, plant, bf);   // (GAIT: pad level, gait and camera angle; GT.on false = today's look)
 
   if (xfGlow(p)) xfStarDraw(p);   // Star Factor in the zone: the teacher's gold foil star lying on the turf under him (v0.58: drawn before his shadow / body, so he stands on it)
   xfFieldMarks(p);   // (Star Factor meter ring, Tunnel Vision's open man)
@@ -10629,15 +10786,23 @@ function drawPlayer(p) {
   if (truck && !cq) ctx.rotate(0.35);         // head down, lowering the shoulder
   if (oneHand && p.action !== 'dive') ctx.rotate(((p.hand || 1) * p.face > 0 ? 1 : -1) * 0.28);   // whole body stretching toward the one-hand reach
   if (cq && cq.mvl) { /* (a move look draws its own stumble / recovery) */ }
+  else if (gt.stum) {   // (GAIT: the stumble by its cause, sized by his pad level; the engine's own time)
+    const k = gt.stumK, e = Math.min(1, ((p.falterUntil || 0) - ac) / 0.12);
+    if (gt.stum === 1) { ctx.translate(0, 1.5 * e); ctx.rotate(0.7 * k * e); }
+    else if (gt.stum === 2) { ctx.translate(0, -1 * e); ctx.rotate((-0.25 * k + 0.08 * Math.sin(ac * 15)) * e); }
+    else if (gt.stum === 3) { ctx.translate(2 * k * Math.sin(ac * 12) * e, 0); ctx.rotate(0.1 * Math.sin(ac * 9) * e); ctx.scale(1 - 0.2 * e, 1); }
+    else if (gt.stum === 4) { ctx.translate(0, 3 * k * e); ctx.rotate(-0.15 * e); }   // (3, not 5: deeper sinks the feet into the turf)
+    else { ctx.translate(0, -2.5 * Math.abs(Math.sin(ac * 11)) * S); ctx.rotate(0.36 + 0.2 * Math.sin(ac * 15)); }
+  }
   else if (!p.action && (p.hasBall || p.team === 'off') && ac < (p.falterUntil || 0)) { ctx.translate(0, -2.5 * Math.abs(Math.sin(ac * 11)) * S); ctx.rotate(0.36 + 0.2 * Math.sin(ac * 15)); }   // stumbling, fighting for balance (lurching forward, stutter-stepping, arms out)
   else if (!p.action && (p.hasBall || p.team === 'off') && p.stumbleRec != null && ac - p.stumbleRec >= 0 && ac - p.stumbleRec < STUMBLE.recover) {
     // back on his feet: he comes up out of the lurch through a low, driving lean (accelerating), easing into his normal run
     const e = smooth01((ac - p.stumbleRec) / STUMBLE.recover);
     ctx.translate(0, 2.2 * (1 - e)); ctx.rotate(0.36 * (1 - e) * (1 - e) + 0.22 * Math.sin(Math.PI * e) * (1 - e * 0.5));
   }
-  if (chop) { ctx.translate(0, 1.5); ctx.rotate(-0.1); }   // hips sunk, weight back over the chattering feet
+  if (chop) { ctx.translate(0, 1.5 * gt.cutK); ctx.rotate(-0.1 * gt.cutK); }   // hips sunk, weight back over the chattering feet
   if (p.exLean && !p.action) ctx.rotate(p.exLean);   // the back's take: low pads on the goal line, the jab step on power / counter / trap
-  if (plant) { const k = Math.sin(Math.PI * bage / CUT_ANIM.plant); ctx.translate(0, 2 * k); ctx.rotate(-0.28 * k); }   // sits on the plant foot
+  if (plant) { const k = Math.sin(Math.PI * bage / CUT_ANIM.plant) * gt.cutK; ctx.translate(0, 2 * k); ctx.rotate(-0.28 * k); }   // sits on the plant foot
   const bwK = figBuild(p);   // (build: see FIGURE.build; replaces the old big-men-only widening)
   if (bwK !== 1) ctx.scale(1 + (bwK - 1) * FIGURE.build.body, 1 + (p.big ? 0.08 * bulkOf(p) : 0));
   const tucked = !(cq && cq.ball) && !(p.refToss > 0) && ball.tucked && (p.hasBall || (p === qb && (runner === qb || sackPlay))) && !(p.action === 'down' && p.act && p.act.reachOut) && !(diveLook(p) && diveLook(p).ballUp) && (!p.action || p.action === 'getup' || (p.action === 'down' && p.hasBall) || falling || (p === qb && sackPlay && p.action === 'down') || p.action === 'juke' || p.action === 'spin' || p.action === 'hurdle' || ((p.action === 'dive' || p.action === 'jump') && p.hasBall && heldTuckK(p, ac) >= 1) || (p.action === 'kneel' && !p.holding));   // (a slide is the two-arm cradle instead)
@@ -10682,7 +10847,7 @@ function drawPlayer(p) {
   const sideArm = !clapping && !armsUp && !tucked && !holdingOut && !(p.action === 'dive' && p.hitStick) && !overShoulder && !(p.action === 'kneel' && p.holding) && !(p.hkE > 0.02) && !(!p.action && p.kaE > 0.02) &&
                   !p.kickSwing && p.action !== 'wrap' && !armsOut && !cq && !cradle && !cocked && !throwing && !stiff && !oneHand && !swim && !(p === qb && p.snapK > 0) && !p.exK && !(p.pk > 0.05) && !p.exSet && !(p.pitchK > 0.3) && !p.fakeArms &&
                   !(p.hipOn && !p.action && p.team === 'def') && !(p.fightOn && p.engaged && !p.action && p.team === 'def') && !(p.jamFightOn && !p.action && p.team === 'off') && !(fx && (fx.arms || fx.hands));   // (v0.55: a hand on his hip / the hand fight / a beaten man's own arms draw both arms: no third one swinging)   // (taking the snap / an exchange pose: both arms are drawn by it, none swinging at his side)
-  const pump = striding && !p.hasBall ? 1 : 0.7;
+  const pump = (striding && !p.hasBall ? 1 : 0.7) * (gt.on ? gt.arm : 1);
   const together = (armsUp && !p.tipArms) || lying || p.action === 'toedrag' || p.action === 'sit';
   // legs: [hip x, thigh angle, knee bend]. Running, each thigh swings through and the knee folds
   // on the way forward (the recovery) and straightens as the foot plants and pushes back.
@@ -10713,13 +10878,14 @@ function drawPlayer(p) {
   }
   else if (together) { const A = DP_LEGS[0], B = DP_LEGS[1]; A[0] = -3.5; A[1] = 0; A[2] = 0; B[0] = 3.5; B[1] = 0; B[2] = 0; legs = DP_LEGS; }
   else if ((p.action === 'juke' && !striding) || throwing) legs = dpLegs(-3.5, 0.4, 0.15, 3.5, -0.35, 0.1);   // (a juke at speed keeps the stride going)
-  else if (plant) legs = dpLegs(-4.5, 0.6, 0.45, 3.5, -0.3, 0.1);
+  else if (plant) legs = gt.on && gt.cutK !== 1 ? dpLegs(-3.5 - gt.cutK, 0.6 * gt.cutK, 0.45 * gt.cutK, 3.5, -0.3, 0.1) : dpLegs(-4.5, 0.6, 0.45, 3.5, -0.3, 0.1);   // (GAIT: the plant foot a shoe outside his frame on a hard cut at speed)
   else if (p.action === 'hurdle') legs = dpLegs(-1.5, 1.0, 1.4, 2, -0.9, 0.5);   // lead leg reaching out over him, trail knee tucked up   // planted foot out wide, knee loaded to push off
+  else if (striding && gt.on && !chop && !fx) legs = gaitLegs(p, LEG_SWING * (p.hasBall ? 0.9 : 1) * (p.stride ?? 1), ac);
   else if (striding) {
     const A = LEG_SWING * (p.hasBall ? 0.9 : 1) * (chop ? 0.35 : p.stride ?? 1);
     const f0 = (chop ? ac * 45 : p.run) + 0, f1 = (chop ? ac * 45 : p.run) + Math.PI, kb = chop ? 0.5 : 0.15, kk = LEG_KNEE * (chop ? 0.4 : 1);
     const L0 = DP_LEGS[0], L1 = DP_LEGS[1]; L0[0] = -1.5; L0[1] = -A * Math.sin(f0); L0[2] = kb + kk * Math.max(0, Math.cos(f0)); L1[0] = 1.5; L1[1] = -A * Math.sin(f1); L1[2] = kb + kk * Math.max(0, Math.cos(f1)); legs = DP_LEGS;
-  } else { const A = DP_LEGS[0], B = DP_LEGS[1]; A[0] = -3.5; A[1] = 0; A[2] = 0.05; B[0] = 3.5; B[1] = 0; B[2] = 0.05; legs = DP_LEGS; }
+  } else { const kn = gt.on && !fx ? 0.05 + (gt.knee - 0.15) : 0.05, A = DP_LEGS[0], B = DP_LEGS[1]; A[0] = -3.5; A[1] = 0; A[2] = kn; B[0] = 3.5; B[1] = 0; B[2] = kn; legs = DP_LEGS; }
   if (gNote) p.gLegs = legs.map(l => l.slice(0, 3));
   if (st) {   // stance legs, blended with his normal ones by how far into the stance he is (the later leg is the near one: receivers put the inside foot
               // forward, DBs the outside one, linemen drop the inside one back)
@@ -10729,12 +10895,15 @@ function drawPlayer(p) {
     legs = sl.map(l => { const b = base[l[0] < 0 ? 0 : base.length - 1]; return [b[0] + (l[0] - b[0]) * stk, b[1] + (l[1] - b[1]) * stk, b[2] + (l[2] - b[2]) * stk, stk > 0.5 && l[3]]; });
   }
   if (st) ctx.translate(0, st.sink);   // (stance: hips down, the bent legs still reach the turf)
+  const gOn = gt.on && !fx;   // (GAIT: hips down by his pad level, the bent legs still on the turf; a bank / bounce / sway)
+  if (gOn) ctx.translate(gt.tx, gt.sink + gt.ty);
   const stShift = st && (stK === 'two' || stK === 'three' || stK === 'four') ? Math.max(0, Math.sin(st.lean) * 22 + 5 - 0.7 * YD / bk) : 0;
   if (stShift) ctx.translate(-stShift, 0);   // (a lineman leaning in keeps his helmet on his side of the line of scrimmage: back by what the lean pushes past his spot)
-  const FS = FIGURE.side, tv = FS.on ? (p.cel && cq ? (cq.tv ?? 0) : 1) : 0;   // view this frame: 0 = front, 1 = side (a pure function of the pose, never stored)
+  const FS = FIGURE.side, tv = FS.on ? (p.cel && cq ? (cq.tv ?? 0) : gOn ? gt.tv : 1) : 0;   // view this frame: 0 = front, 1 = side (a pure function of the pose, never stored)
   const legK = 1 + (FS.legs - 1) * tv;   // (side-on the hips close up: the legs overlap under the narrow torso instead of standing apart)
   for (let li = 0; li < legs.length; li++) { const L = legs[li]; drawLeg(t, L[0] * legK, 2, L[1], L[2], tip || !!L[3]); }   // (phase 4: no iterator / destructuring per leg)
   if (st) { ctx.translate(0, 2); ctx.rotate(st.lean); ctx.translate(0, -2); }   // upper body tipped forward from the hips
+  if (gOn && (gt.R || gt.sx !== 1 || gt.sy !== 1)) { ctx.translate(0, 2); ctx.rotate(gt.R); ctx.scale(gt.sx, gt.sy); ctx.translate(0, -2); }   // (GAIT: the lean from the hips; at the camera it is foreshortened instead)
 
   if (sideArm && striding && !p.hasBall && !stArms) {
     // far arm, swinging opposite the near one, half hidden behind the body

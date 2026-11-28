@@ -209,7 +209,8 @@ function approvalAfterGame(margin) {
   L.coins += pay; L.lastPay = pay; L.lastRes = r;   // (the result is decided once, here, with the pay: anything that labels the pay reads lastRes)
   payToFly = pay;   // (the credits fly to the credits box when the first screen with one shows)
 }
-function openResults() { choreFlush('openResults');
+function openResults() { if (cerGate()) return;   // (v0.79 your Paper Bowl title / a playoff loss: the trophy ceremony or the walk-off first)
+  choreFlush('openResults');
   SC_SCROLL.off = 0; SC_SCROLL.drag = null;   // (the scoring list starts at the latest score)
   koTipSeen = true; try { localStorage.setItem(KO_TIP_KEY, '1'); } catch (e) {}   // (one game finished: the kickoff reticle tip is gone for good)
   suspended = null; simMode = 'none';   // (a finished game's SIM menu pick must not carry into the next game / tutorial)
@@ -2121,6 +2122,7 @@ function drawPgx() {
 // Playoff stat lines are the games with wk 'PO' (pstSeasons lists them apart from the regular season).
 const PO_UI = {
   tint: 'rgba(176,122,16,0.13)', fade: 'rgba(110,110,110,0.20)', trim: '#b07a10', stamp: '#9a2a1a',   // paper tint / quiet wash after a loss / frame + stamp colours
+  ceremony: 9, walk: 3, lift: 3.6, jump: 4.7, mvpAt: 5,         // v0.79 trophy ceremony / walk-off: their length (s), when the coach lifts the cup, the half circle jumps, the MVP strip rises
   cardDelay: 1800,                                          // ms after the bracket fills before the champion card shows
   bad: { to: 2, fgm: 1, third: 0.4 },                       // "what went wrong" flags: turnovers, missed FGs, 3rd-down rate under
 };
@@ -2243,6 +2245,7 @@ function drawPoCard() {   // trophy presentation (your title): trophy, score, MV
     ctx.save(); ctx.beginPath(); ctx.rect(W / 2 - 250, y + 316, 70, 70); ctx.clip(); ctx.fillStyle = '#d9e2f2'; ctx.fillRect(W / 2 - 250, y + 316, 70, 70);
     drawAvatar(weekFace(mvp), W / 2 - 215, y + 386 - 4 - 32 * 0.98, 32, { shirt: sideKit(win, mvp).main, trim: sideKit(win, mvp).trim, num: mvp.num }); ctx.restore(); ctx.strokeStyle = RES.line; ctx.lineWidth = 2; ctx.strokeRect(W / 2 - 250, y + 316, 70, 70);
     ctx.textAlign = 'left'; ctx.fillStyle = RES.dim; ctx.font = 'bold 15px monospace'; ctx.fillText('PAPER BOWL MVP', W / 2 - 160, y + 338); ctx.fillStyle = RES.line; ctx.font = 'bold 26px monospace'; ctx.fillText(mvp.name, W / 2 - 160, y + 366, 400);
+    if (PO.mvp) { ctx.fillStyle = RES.gold; ctx.font = 'bold 14px monospace'; ctx.fillText(`+${PO.mvp} CREDITS FOR THE MVP`, W / 2 - 160, y + 390, 400); }
   }
   ctx.textAlign = 'center'; ctx.fillStyle = RES.dim; ctx.font = '14px monospace'; ctx.fillText('click or press Space', W / 2, y + h - 18);
 }
@@ -2688,14 +2691,18 @@ function exStatsClick(pt) {
 }
 
 // Home screen: the schedule strip, division standings, fans / morale / ratings, and the menu buttons.
+// v0.80 the home tour reveal: while the home tour runs, a panel shows only once a step has named it (HOME_REV[k] = when), then one soft pulse
+const HOME_REV = {}, HOME_REV_RECT = { stand: () => STANDINGS_PANEL, next: () => HOME_NEXT, team: () => HOME_TEAM };
+const homeRev = k => !(tour && tour.id === 'home' && results && results.screen === 'home') || !!HOME_REV[k];
+function homeRevFx() { for (const k in HOME_REV_RECT) { const t0 = HOME_REV[k]; if (!t0 || !tour || tour.id !== 'home') continue; const t = (uiNow() - t0) / 1000; if (t > UNL_FX.secs) continue; const b = HOME_REV_RECT[k](), q = Math.sin(Math.PI * Math.min(1, t / UNL_FX.secs)); menuMoving = true; ctx.save(); ctx.strokeStyle = `rgba(232,182,28,${0.7 * q})`; ctx.lineWidth = 3 + 5 * q; ctx.strokeRect(b.x - 6, b.y - 6, b.w + 12, b.h + 12); ctx.restore(); } }
 function drawHome() {
   if (!season || season.team !== MATCH.you) newSeason(MATCH.you);
   const T = seasonTable(), me = season.team, wk = season.week;
   paperBg();
   menuBtn(HOME_BTNS[0], "", '#8b8e90', HOME_FS, gearIcon);   // settings
   const sch = unlOn('sched');   // (v0.77: the day-one home screen has no schedule, standings, Post or credits box: they open after game 1)
-  if (postOn() && sch) postHomeBtn(HOME_POST);
-  if (sch) coinBox(HOME_COIN.x, HOME_COIN.y, LEAGUE.coins, RES.bright);
+  if (postOn() && sch && homeRev('sched')) postHomeBtn(HOME_POST);
+  if (sch && homeRev('sched')) coinBox(HOME_COIN.x, HOME_COIN.y, LEAGUE.coins, RES.bright);
   resPanel(1150, 22, 110, 42, [], RES.bright);
   ctx.fillStyle = RES.line; ctx.font = 'bold 22px monospace'; ctx.textAlign = 'center'; ctx.textBaseline = 'middle';
   ctx.fillText(`${nflYear()}`, 1205, 44);   // (click the box: coaching year <-> calendar year)
@@ -2713,7 +2720,7 @@ function drawHome() {
   noTape = true;   // (the home panels go without the tape strips: less clutter)
 
   // the schedule: a vertical, scrollable list down the left side (a played game shows its result and a W / L / T coloured dot)
-  if (sch) { const SB = SCHED_BOX;
+  if (sch && homeRev('sched')) { const SB = SCHED_BOX;
   thinPanel(SB.x, SB.y, SB.w, SB.h);
   schedMap(SB);
   const done = wk > SEASON_WEEKS, cur = done ? SEASON_WEEKS : wk;
@@ -2774,6 +2781,7 @@ function drawHome() {
   }
 
   // standings: your division, or (click the panel) your conference's playoff seeding
+   if (homeRev('stand')) {   // (v0.80: hidden until the home tour names it)
   const P = STANDINGS_PANEL, conf = NFL[me].conf.slice(0, 3);
   ctx.textBaseline = 'middle';
   if (sch) { const div = NFL[me].conf, title = showSeeds ? `${conf} SEEDS` : div, ry = openSection(P.x, P.y, P.w, title);   // (open section: title + a dim toggle beside it, W L T headings on the title row; the whole section is the click target)
@@ -2791,9 +2799,10 @@ function drawHome() {
       ctx.textAlign = 'center'; [t.w, t.l, t.t].forEach((v, j) => ctx.fillText(String(v), P.x + 306 + j * 50, y));
     });
   }
+   }
 
   // NEXT GAME: the two logos (away left, "AT", home right), records and ratings, the forecast and the key matchups
-  { const N = HOME_NEXT, cxm = N.x + N.w / 2;
+  if (homeRev('next')) { const N = HOME_NEXT, cxm = N.x + N.w / 2;
     resPanel(N.x, N.y, N.w, N.h, [['NEXT GAME', null]], RES.bright);
     ctx.textBaseline = 'middle'; ctx.textAlign = 'center'; ctx.fillStyle = RES.line;
     if (!oppK) {
@@ -2835,7 +2844,7 @@ function drawHome() {
   }
 
   // TEAM: offense / defense stars, condition and morale in one box (approval is gone from here: it matched morale)
-  { const Tm = HOME_TEAM, cnd = LEAGUE.condition;
+  if (homeRev('team')) { const Tm = HOME_TEAM, cnd = LEAGUE.condition;
     openSection(Tm.x, Tm.y, Tm.w, 'TEAM');
     // (pencilBar / drawFace leave their own colour in ctx.fillStyle, which used to tint the next label: set the ink before every text)
     const ink = (c = RES.line) => { ctx.fillStyle = c; ctx.font = 'bold 22px monospace'; ctx.textAlign = 'left'; ctx.textBaseline = 'middle'; };
@@ -2848,7 +2857,8 @@ function drawHome() {
     ctx.fillStyle = RES.line; ctx.textAlign = 'center';
   }
   if (season && !exhibition && unlOn('cond')) { drawHelpIcon(HOME_HELP.off); }   // what each side is missing; what condition / morale do
-  if (sch) drawHomeAwards();
+  if (sch && homeRev('stand')) drawHomeAwards();
+  homeRevFx();
   noTape = false;
 
   // menu buttons: one row along the bottom, evenly spaced, one font size
@@ -2856,7 +2866,7 @@ function drawHome() {
   homeRow();   // (v0.77: only the opened buttons, centred between BACK and the green button; hidden ones sit off screen = not clickable)
   if (unlFO()) { menuBtn(HOME_BTNS[1], 'FRONT\nOFFICE', RES.bright, HOME_FS); unlFlash(HOME_BTNS[1], 'trade');
   if (season && !exhibition) redDot(HOME_BTNS[1], offersNew());   // (unread trade offers)
-  if (season && !exhibition && ['oc', 'dc'].some(r => { const c = (STAFF[MATCH.you] || {})[r]; return c && ((c.stars >= 5 && !c.trait2) || traitUpReady(c)); })) upgArrow(HOME_BTNS[1].x + HOME_BTNS[1].w - 38, HOME_BTNS[1].y + 3);   // (a coordinator can upgrade / add a trait)
+  if (season && !exhibition && !tutqYear1() && ['oc', 'dc'].some(r => { const c = (STAFF[MATCH.you] || {})[r]; return c && ((c.stars >= 5 && !c.trait2) || traitUpReady(c)); })) upgArrow(HOME_BTNS[1].x + HOME_BTNS[1].w - 38, HOME_BTNS[1].y + 3);   // (a coordinator can upgrade / add a trait)
   }
   if (unlOn('roster')) { menuBtn(HOME_BTNS[2], 'ROSTER', RES.bright, HOME_FS); unlFlash(HOME_BTNS[2], 'roster');
   if (unlOn('upg') && upgTotal(season.team) > 0) upgArrow(HOME_BTNS[2].x + HOME_BTNS[2].w - 38, HOME_BTNS[2].y + 3); }   // (an upgrade is ready)

@@ -4,7 +4,7 @@
 // undefined. Added one by one, every man walked his own path through the engine's shape tree and every new branch threw the optimized game code
 // back to the slow tiers ("dependent prototype chain changed", ~135 times in 8 plays: the boxed numbers that were most of update()'s garbage).
 // An undefined property reads exactly like a missing one; nothing checks for them with `in` (the online snapshot skips undefined values).
-const PLAYER_LAZY = ['jy0', 'jyP', 'jtk', 'jbP', 'gaT', 'gaP', 'tkB', 'qeX', 'qeY', 'qeT', 'qeW', 'qeP', 'qeAx', 'qeAy', 'bpK', 'bpP', 'gtR', 'gtO', 'gtK', 'gtX', 'gtY', 'vlx', 'vly', 'raX', 'raT', 'raK', 'esT', 'esX', 'esY', 'slipS', 'engaged', 'reach', 'cx', 'sideTo', 'sx', 'sy', 'gs', 'fetchBall', 'fetched', 'downMiss', 'cpuJumpRoll', 'scrRoll', 'isPasser', 'screenStay', 'pulling', 'released',
+const PLAYER_LAZY = ['falterK', 'gPad', 'gSp', 'gTo', 'gBk', 'gSh', 'gHd', 'gTn', 'gFc', 'gFx', 'gDr', 'gOw', 'gap', 'gapGo', 'jy0', 'jyP', 'jtk', 'jbP', 'gaT', 'gaP', 'tkB', 'qeX', 'qeY', 'qeT', 'qeW', 'qeP', 'qeAx', 'qeAy', 'bpK', 'bpP', 'gtR', 'gtO', 'gtK', 'gtX', 'gtY', 'vlx', 'vly', 'raX', 'raT', 'raK', 'esT', 'esX', 'esY', 'slipS', 'engaged', 'reach', 'cx', 'sideTo', 'sx', 'sy', 'gs', 'fetchBall', 'fetched', 'downMiss', 'cpuJumpRoll', 'scrRoll', 'isPasser', 'screenStay', 'pulling', 'released',
   'pullHold', 'ranPid', 'ranYd', 'cy', 'stride', 'overShoulder', 'tipArms', 'tipK', 'sprPid', 'sprVy', 'sprVx', 'mpx', 'mpy', 'mvx', 'mvy', 'stLoop', 'stCrash',
   'countered', 'helped', 'tryAt', 'olHit', 'chaseKey', 'stuntHold', 'chip', 'pPid', 'pC', 'pAx', 'pAy', 'pHd', 'hy', 'hipOn', 'qbRead', 'paBiteUntil', 'rType', 'hipT',
   'hsy', 'wrAt', 'lockedTo', 'userJump', 'passX0', 'pancakeTried', 'pancakeAt', 'missK', 'settling', 'stopT', 'jamFightOn', 'handfight', 'rbl', 'rbp', 'coast', 'assign',
@@ -2007,6 +2007,7 @@ function blitzWalk(dt) {
     else { d.vx = d.vy = 0; d.moving = false; }
   }
 }   // blitzers line up this many yards (YL) off the ball (linebackers / safeties) so it reads like coverage; start = yd/s of running start at the snap
+const ALIGN_TIGHT = { y: 1.5, x: 3, step: 0.5, tries: 12 };   // yd: two back-seven men never line up closer than this across AND along the field (T-DEF-ALIGN's tight rule); step / tries = alignFreeY's search across
 const BLITZ_PRE = { lb: 3.5, s: 4, cb: 3.5, show: 2, edgeY: 6, edgeOut: 1.2, slop: 0.7, gap: 2, behind: 2, manX: 8, front: { wide: 0.6, contain: 1 } };   // front: yd the tackles widen vs mugs / the contain end widens   // DEF_CALLS blitzers' pre-snap spot (yd off the ball; a call's bx overrides: mugs = 1), creep to show yd; a rush lane edgeY+ yd off the middle = an edge rusher, lined up edgeOut yd outside the end
 const DEF_SPACE = { zone: 9, depth: 4, pos: 3.5, iters: 3, rd: { deep: 5, under: 3.5, min: 2, share: 1 } };   // rd = DEF_CALLS zone depth sizes (yd): deep, underneath (max), min, share = yd an underneath zone may reach past the deep floor   // alignDefense spacing: same-level zone landmarks (within depth yd of each other) at least zone yd apart across; pre-snap spots at least pos yd apart
 function alignDefense() {
@@ -2251,9 +2252,10 @@ function alignDefense() {
   }
   // spacing: no two zone landmarks (or pre-snap spots) of the same level stacked on top of each other: pushed apart across the field
   if (!tut && !kickoffPlay && (coverage !== GOAL_LINE || dcLive(coverage))) {
-    const tb = dcLive(coverage), zs = back7.filter(d => d.zone && (tb || (!d.blitz && !d.man)) && !d.spy);   // (DEF_CALLS: blitzers and man men join the spot half; blitzers are never pushed off their lane)   // (DEF_CALLS: blitzers join the spot half, never pushed off their lane)
+    const tb = dcLive(coverage), zs = back7.filter(d => d.zone && (tb || (!d.blitz && !d.man)));   // (DEF_CALLS: blitzers and man men join the spot half; blitzers are never pushed off their lane)   // (DEF_CALLS: blitzers join the spot half, never pushed off their lane)
     for (let it = 0; it < DEF_SPACE.iters; it++) for (let i = 0; i < zs.length; i++) for (let j = i + 1; j < zs.length; j++) {
       const a = zs[i], b = zs[j];
+      if ((a.spy || b.spy) && !a.blitz && !b.blitz) continue;   // (a spy only steps off a blitzer's spot: his own job is the QB)
       if ((a.man || b.man) && !a.blitz && !b.blitz) {   // (man men: spots only, never their man's landmark)
         if (Math.abs(a.x - b.x) < DEF_SPACE.pos * YL && Math.abs(a.y - b.y) < DEF_SPACE.pos * YD) { const s = b.y >= a.y ? 1 : -1, push = (DEF_SPACE.pos * YD - Math.abs(b.y - a.y)) / 2; a.y = Math.max(Y_MIN + YD, a.y - s * push); b.y = Math.min(Y_MAX - YD, b.y + s * push); }
         continue;
@@ -2264,7 +2266,7 @@ function alignDefense() {
           continue;
         }
         const f = a.blitz ? b : a, o = a.blitz ? a : b;
-        if (Math.abs(f.x - o.x) < BLITZ_PRE.behind * YL && Math.abs(f.y - o.y) < BLITZ_PRE.gap * YD) { if (f.man) f.y = o.y + (f.man.y >= o.y ? 1 : -1) * BLITZ_PRE.gap * YD; else f.x = o.x + BLITZ_PRE.behind * YL; }   // (a zone man on a blitzer's spot sits behind him, a man defender steps toward his man: never pushed into the next lane)
+        if (Math.abs(f.x - o.x) < BLITZ_PRE.behind * YL && Math.abs(f.y - o.y) < BLITZ_PRE.gap * YD) { if (f.man) f.y = o.y + (f.man.y >= o.y ? 1 : -1) * BLITZ_PRE.gap * YD; else { const s = Math.sign((f.zone ? f.zone.y : MID) - o.y) || Math.sign(MID - o.y) || 1; f.y = Math.max(Y_MIN + YD, Math.min(Y_MAX - YD, o.y + s * BLITZ_PRE.gap * YD)); } }   // (a man defender steps toward his man, a zone man slides across toward his landmark: never a stack 2 yd behind the blitzer)
         continue;
       }
       if (!!a.zone.deep === !!b.zone.deep && Math.abs(a.zone.d - b.zone.d) < DEF_SPACE.depth) {
@@ -2273,7 +2275,11 @@ function alignDefense() {
       }
       if (Math.abs(a.x - b.x) < DEF_SPACE.pos * YL && Math.abs(a.y - b.y) < DEF_SPACE.pos * YD) { const s = b.y >= a.y ? 1 : -1, push = (DEF_SPACE.pos * YD - Math.abs(b.y - a.y)) / 2; a.y = Math.max(Y_MIN + YD, a.y - s * push); b.y = Math.min(Y_MAX - YD, b.y + s * push); }
     }
+    for (const f of zs) if (!f.blitz && !f.man) for (const o of zs) if (o.blitz && Math.abs(f.x - o.x) < ALIGN_TIGHT.x * YL && Math.abs(f.y - o.y) < ALIGN_TIGHT.y * YD) {   // (a zone man between two blitzers can be slid from one onto the other: the nearest clear spot)
+      f.y = alignFreeY(f, Math.sign((f.zone ? f.zone.y : MID) - o.y) || 1); break;
+    }
   }
+  gapShade();   // (v0.78: the spacing pass above may have nudged a gap backer off his gap)
   if (dcLive(coverage)) { dcDisguise(); dcZoneRd(); }   // (DEF_CALLS: the pre-snap look, prompt 2 phase 4; zone depth sizes)
   if (dcLive(coverage)) for (const d of back7) if (d.man && !d.blitz && d.x > los + BLITZ_PRE.manX * YL) d.x = los + BLITZ_PRE.manX * YL;   // (a man defender's shown depth is capped: a two-high show never leaves him 12 yd off his man)
 }
@@ -2355,6 +2361,7 @@ function dcAlign(C, H) {
     if (sit === 'tl') p.zone = { ...p.zone, d: Math.min(SS.sticks, Math.max(p.zone.d, (Math.min(lineToGain, FIELD) - los) / YL + 1)) };
   }
   dcFits(C);   // (phase 5: force / alley / cutback by side)
+  dcGaps();   // (v0.78 POS_RULES.gap: one interior gap per lineman / box backer)
   // nobody lines up perfectly: a little slop by coverage rating (the zone landmark is still right)
   const N = DCALL.neat;
   for (const p of back7) { const e = N.yd * Math.max(N.min, 1 - N.k * rz(p, 'cov')); p.x = Math.max(los + 0.8 * YL, p.x + (Math.random() * 2 - 1) * 0.5 * e * YL); p.y += (Math.random() * 2 - 1) * e * YD; if (p.blitz && p.zone) p.y = Math.max(p.zone.y - BLITZ_PRE.slop * YD, Math.min(p.zone.y + BLITZ_PRE.slop * YD, p.y)); }   // (a blitzer's slop stays over his lane)
@@ -2365,6 +2372,55 @@ function dcAlign(C, H) {
 // 'deep' (a deep safety: his side's, else the middle one). From C.run, else DC_FIT by the call's shell. Played in pursueMove (dcFitAim).
 const DC_FIT = { c2: { F: 'CB', A: 'S', C: 'LB', spill: false }, c3: { F: 'flat', A: 'deep', C: 'LB', spill: true }, c4: { F: 'LB', A: 'S', C: 'S', spill: false },
                  c1: { F: 'flat', A: 'deep', C: 'LB', spill: true }, c0: { F: 'flat', A: 'LB', C: 'LB', spill: true } };
+// --- gap ownership (v0.78, POS_RULES.gap): set once at the alignment. GAP.ol = the offensive line low y to high, gapY(g) = that gap's centre now (it moves with the line).
+// Linemen take the gap they sit on, blitzers the gap they rush, box backers the open gaps inside-out, the down safety (else the alley man) the last interior one.
+const GAP = { ol: [], pullAt: -1, pullDir: 0, n: 0 };
+function gapY(g) {
+  const O = GAP.ol, G = POS_RULES.gap; if (O.length < 5) return MID;
+  return g === 3 ? (O[1].y + O[2].y) / 2 : g === 4 ? (O[2].y + O[3].y) / 2 : g === 2 ? (O[0].y + O[1].y) / 2 : g === 5 ? (O[3].y + O[4].y) / 2
+    : g === 1 ? O[0].y - G.cOut * YD : g === 6 ? O[4].y + G.cOut * YD : g === 0 ? O[0].y - G.dOut * YD : O[4].y + G.dOut * YD;
+}
+function dcGaps() {
+  for (const d of dl) { d.gap = -1; d.gapGo = false; } for (const d of back7) { d.gap = -1; d.gapGo = false; }
+  GAP.pullAt = -1; GAP.pullDir = 0;
+  if (typeof CO === 'undefined' || !prOn(POS_RULES.gap) || !ols || ols.length < 5) { GAP.ol.length = 0; return; }   // (load-safe: reset() runs before 15 defines CO)
+  GAP.ol = ols.slice().sort((a, b) => a.y - b.y);
+  const own = [null, null, null, null, null, null, null, null], near = (d, lo, hi) => { let b = -1, bd = 1e9; for (let g = lo; g <= hi; g++) { if (own[g]) continue; const q = Math.abs(gapY(g) - d.y); if (q < bd) { bd = q; b = g; } } return b; };
+  for (const d of dl) { const g = near(d, 1, 6); if (g >= 0) { own[g] = d; d.gap = g; } }   // (the gap he is shaded on)
+  for (const d of back7) if (d.blitz) { const g = near(d, 0, 7); if (g >= 0) { own[g] = d; d.gap = g; } }   // (a blitzer owns the gap he rushes)
+  const box = d => !d.blitz && !d.man && d.role === 'LB' && !(d.zone && d.zone.deep) && !d.fitF && !d.fitA && d.gap < 0;
+  for (let tier = 0; tier < 2; tier++) for (;;) {   // (open gaps inside-out: between the tackles first, then C; each time the closest open gap / free box backer pair)
+    let b = null, bg = -1, bd = POS_RULES.gap.reach * YD;
+    for (let g = tier ? 1 : 2; g <= (tier ? 6 : 5); g++) { if (own[g] || (tier && g > 1 && g < 6)) continue; const gy = gapY(g); for (const d of back7) if (box(d)) { const q = Math.abs(gy - d.y); if (q < bd) { bd = q; b = d; bg = g; } } }
+    if (!b) break; own[bg] = b; b.gap = bg;
+  }
+  for (const g of [3, 4, 2, 5]) {   // (one gap short: the down safety, else the alley man)
+    if (own[g]) continue; let b = null, bd = 1e9;
+    for (const d of back7) if (d.gap < 0 && !d.blitz && !d.man && d.role === 'S' && !(d.zone && d.zone.deep)) { const q = Math.abs(gapY(g) - d.y); if (q < bd) { bd = q; b = d; } }
+    if (!b) for (const d of back7) if (d.gap < 0 && d.fitA && !d.man) {   /* (a man defender never takes a gap: his job is his man) */ const q = Math.abs(gapY(g) - d.y); if (q < bd) { bd = q; b = d; } }
+    if (b && bd < POS_RULES.gap.reachS * YD) { own[g] = b; b.gap = g; }   // (never a man from across the field)
+  }
+  gapShade();
+}
+// the nearest spot across (side s first, ALIGN_TIGHT.step yd steps) where no other back-seven man is within ALIGN_TIGHT; none = where he is
+function alignFreeY(o, s, y0 = o.y) {
+  const T = ALIGN_TIGHT, clear = y => { if (y < Y_MIN + YD || y > Y_MAX - YD) return false; for (const q of back7) if (q !== o && Math.abs(q.x - o.x) < T.x * YL && Math.abs(q.y - y) < T.y * YD) return false; return true; };
+  if (clear(y0)) return y0;
+  for (let k = 1; k <= T.tries; k++) for (const w of [s, -s]) { const y = y0 + w * k * T.step * YD; if (clear(y)) return y; }
+  return y0;
+}
+function gapShade() {   // (a gap backer stacks over his gap; anyone else on top of him moves off, ALIGN_TIGHT)
+  if (!GAP.ol.length) return;
+  for (const d of back7) if (d.gap >= 0 && !d.blitz) {
+    const ny = d.y + (gapY(d.gap) - d.y) * POS_RULES.gap.shade;
+    let fixed = false; for (const o of back7) if (o !== d && (o.blitz || o.gap >= 0) && Math.abs(o.x - d.x) < ALIGN_TIGHT.x * YL && Math.abs(o.y - ny) < ALIGN_TIGHT.y * YD) { fixed = true; break; }
+    d.y = fixed ? alignFreeY(d, Math.sign(d.y - ny) || 1, ny) : ny;   // (a blitzer / another gap backer there: as close to his gap as stays clear)
+    for (const o of back7) if (o !== d && !o.blitz && !o.man && !(o.gap >= 0) && Math.abs(o.x - d.x) < ALIGN_TIGHT.x * YL && Math.abs(o.y - d.y) < ALIGN_TIGHT.y * YD) {   // (a man with no gap job right on top of him slides across, his zone landmark kept)
+      const s = Math.sign(o.y - d.y) || Math.sign((o.zone ? o.zone.y : MID) - d.y) || 1;
+      o.y = alignFreeY(o, s);
+    }
+  }
+}
 function dcFits(C) {
   const R = C.run || DC_FIT[C.sk] || DC_FIT.c3;
   DCS.spill = !!R.spill;
@@ -2544,7 +2600,11 @@ const audibleLocked = () => !!tut && (tutStep() || {}).id !== 'audible';
 // The players really jog there (p.fmTo, stepFormation) and the snap waits until everybody's set; subs run on from the sideline as the man they
 // replace jogs off.
 const FM = { chance: 0.7, speed: 8 * YD, accel: 14 * YD, turn: 4 * YD };   // accel = how fast a man gets up to his jog and slows into his spot (per s^2); turn = a move at least this long, mostly along the field, turns him to run; shorter ones he shuffles, squared up
-const fmBusy = () => state === 'pre' && allPlayers().some(p => p.fmTo && !p.fmTo.tov);   // (tov: the old units jogging off after a change of possession never hold up the snap)
+// a man subbed out who is already past his sideline (SIDELINE.sub.inPad) with a bench seat waiting (slArr): the play no longer waits on him, he walks on and sits
+// (slSubTick), or finishes as a sideline person at the snap (slSubFlush). Sideline people off: he still runs all the way off (no seat to hand him to)
+const fmOut = p => { const to = p.fmTo || p.fgTo, pad = SIDELINE.sub.inPad * YD; return !!(to && to.leave && p.slArr && SL.on && SL.cast && (p.y < -pad || p.y > FW + pad)); };
+const fmHolds = p => !!p.fmTo && !p.fmTo.tov && !fmOut(p);
+const fmBusy = () => state === 'pre' && allPlayers().some(fmHolds);   // (tov: the old units jogging off after a change of possession never hold up the snap)
 let fmWait = 0;
 const FM_MAX_WAIT = 8;   // seconds the snap may wait for the formation to settle before everyone is put in place
 // the offense's own sideline: the home team's bench is the top one (the visitors' the bottom), so everyone running on or off goes that way

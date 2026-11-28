@@ -532,14 +532,14 @@ function updateKick(dt) {
       const to = p.fgTo;
       if (!to) continue;
       if (to.pace == null) { to.pace = (0.75 + Math.random() * 0.5) * 1.9; to.delay = Math.random() * 0.25; }   // (each man his own pace and his own start: nobody in lockstep)
-      if (kick.t < to.delay) { busy = true; continue; }
+      if (kick.t < to.delay) { busy = !fmOut(p) || busy; continue; }
       const step = (to.fast ? 9 : 4.5) * to.pace * YD * dt, dx = to.x - p.x, dy = to.y - p.y, d = Math.hypot(dx, dy);
       if (d <= step || kick.t > (kick.punt ? 9 : 7)) {
         p.x = to.x; p.y = to.y; p.fgTo = null; p.moving = false; p.face = p.team === 'def' ? -1 : 1;
         if (to.leave) fgExit = fgExit.filter(g => g !== p);
         continue;
       }
-      busy = true;
+      if (!fmOut(p)) busy = true;   // (a man going off who is already out of bounds never holds the kick: slSubFlush seats him)
       p.x += dx / d * step; p.y += dy / d * step; p.moving = true; p.vx = dx / d * step / dt; p.vy = dy / d * step / dt; p.face = dx > 0 ? 1 : -1;   // (the legs follow this speed: see the stride loop in update)
     }
     ball.x = ols[2].x + 0.45 * YD; ball.y = ols[2].y; ball.z = 3 * S;
@@ -807,7 +807,7 @@ const KPRO = {
   // v0.56 block QTE (yours, on their FG / PAT): show = s before the foot meets the ball it can appear (only if he can get there), after = s after it that still count;
   // side = yd off the ball's path that make a dive a reach (A / D); leapYd = yd from the block point he may be at his leap and still carry onto it, leapZ = x a standing man's reach
   // the ball must be over there for a leap; lungeK = x KPRO.lunge for his dive; minV = yd/s his speed is taken as at least; handK = x the block hand radius when he got it right
-  qte: { show: 0.6, after: 0.06, side: 1.0, leapYd: 2.6, leapZ: 0.8, lungeK: 1.3, minV: 6, handK: 1.35 },
+  qte: { show: 0.6, after: 0.06, side: 1.0, leapYd: 2.6, leapZ: 0.8, lungeK: 1.3, minV: 6, handK: 1.35, auto: true },   // auto = an unanswered card: he takes the computer's own leap / dive at its moment (no handK)
   pairHold: 0.5, pairFree: [0.45, 0.4],   // PAIR: odds the wing takes the outside man (then the inside one slips him at pairFree[0] + random x [1] s), else he blocks the inside one and the outside man is clean
   sim: { fg: 0.022, pat: 0.011, punt: 0.007 },          // simulated kicks: the same block rates the live engine is tuned to
   // punts (kproSetPunt / kproPuntTick)
@@ -1106,6 +1106,7 @@ function kproQte(r, R, bp, kickT, snap, flight) {   // your free rusher, every f
   }
   if (!q) return null;
   if (snap) q.end = kickT + Q.after;   // (a slow operation moves it)
+  if (q.ok === null && Q.auto && !r.leapt && !r.action && (snap ? kick.t >= kickT - (q.phys === 'KeyW' ? K.jumpAt : K.diveAt) : kick.flight.t <= Q.after)) q.ok = 'auto';   // (no answer by the moment the computer's men commit: he takes the same leap / dive himself, without the right answer's extra hand)
   if (q.ok === null && flight && kick.flight.t > Q.after) { q.ok = false; R.miss = true; popup(r, 'TOO LATE', '#ff9f1c', undefined, true); }
   if (q.ok && !r.leapt && !r.action && (flight || kick.t >= kickT - (q.phys === 'KeyW' ? K.jumpAt : K.diveAt))) {   // (at the move's own moment: a leap late, a dive a beat earlier)
     r.leapt = true; r.leapBat = true; r.leapKick = kick; r.engaged = false;
@@ -1161,7 +1162,7 @@ function kproHands(dt) {
     const p = (h.x - f.fx) / dx;
     if (!(p > p0 - 1e-6 && p <= p1) && !(f.t === 0 && p >= -0.02 && p <= p1)) continue;   // (the ball passes his hands this frame; on the first frame, hands right on the spot count)
     const pp = Math.max(0, p), by = f.fy + (f.ty - f.fy) * pp, bz = kickArcZ(pp, f.h);
-    const hk = r === kick.me && kick.kp && kick.kp.qte && kick.kp.qte.ok ? KPRO.qte.handK * diffX('youBlock') : 1;   // (your block card answered right: a little more hand)
+    const hk = r === kick.me && kick.kp && kick.kp.qte && kick.kp.qte.ok === true ? KPRO.qte.handK * diffX('youBlock') : 1;   // (your block card answered right: a little more hand)
     if (Math.abs(by - h.y) <= KPRO.hand * hk * YD && bz <= h.z + KPRO.ballR * S) { kproBlocked(r, { x: f.fx + dx * pp, y: by, z: Math.max(4 * S, bz) }); return true; }
   }
   return false;
@@ -1307,6 +1308,7 @@ function kproTick(dt) {   // every frame of a placekick (true = it was blocked: 
         if (snap) q.end = kickT + K.qte.after;
         if (q.ok === null && flight && kick.flight.t > K.qte.after) { q.ok = false; popup(r, 'TOO LATE', '#ff9f1c', undefined, true); }
         if (q.ok) { R.ljOK = true; if (kproLineJump(r, R, bp, left)) continue; }
+        else if (q.ok === null && K.qte.auto && kproLineJump(r, R, bp, left)) { q.ok = 'auto'; continue; }   // (no answer: the computer's own leap at the line, on its own roll and timing)
       }
     }
     if (r !== me && R.role === 'line' && !r.leapt && b && kproLineJump(r, R, bp, snap ? kickT - kick.t : -kick.flight.t)) continue;   // (can't get through: up with the kick from where he is)
@@ -3393,6 +3395,7 @@ const SIM_BOX_BTNS = [{ id: 'offdrive', label: 'NEXT OFF DRIVE', w: 160, h: 48 }
                       { id: 'half', label: 'SIM TO HALF', w: 160, h: 48 }, { id: 'end', label: 'SIM TO END', w: 160, h: 48 }];
 
 function proceed() {
+  celebHush();   // (on to the next play: the celebration's own sounds stop)
   if (PDR && PDR.wait > 0) return;   // (a practice drill: the next rep comes on its own clock, pracDrillTick)
   if (game.fastRunoff) return;   // the clock is spinning down: the next play comes when it's done
   if (state === 'kickoff') return;   // (a kickoff is lined up / in the air: a stray continue must not fall through to their drive and skip it)
@@ -5009,7 +5012,7 @@ function draw() {
   if (CAM.debug) camDebugDraw();   // (dev only: the camera's safe zone / must-fit box / centres / zooms)
   if (coldHud()) return;   // (the cold open's dream: the field and nothing else)
   if (pclipOn()) { ctx.fillStyle = '#16211a'; ctx.fillRect(0, 0, W, TOP_BAR); pclipNote(); return; }
-  if (FT.vis || FT.ask || FT.toast || CAMPR) ftDraw();   // (field tutorial: the prompt, or the defense card)
+  if (FT.vis || FT.ask || FT.toast || CAMPR || ftFxOn()) ftDraw();   // (field tutorial: the prompt, or the defense card)
   if (PCLIP_FADE) pclipFadeDraw();   // (v0.73 the live picture fades back in after the penalty clip)   // (v0.71 the penalty clip: the play and nothing else, like a reel)
   if (reelOn()) { ctx.fillStyle = '#16211a'; ctx.fillRect(0, 0, W, TOP_BAR); if (hlFront()) { drawPauseIcons(); drawNamesTip(); } return; }   // (v0.62: the exit door + the names tip sit in the top bar strip, nothing over the play; v0.68: the halftime reel's announcers are drawn after this, in drawHsClipUI)   // (a reel: the play and nothing else. No scoreboard, buttons, down and distance or text)
   if (rec && rec.replaying && !rec.intro && !rec.rewind && !(hl && hl.mode === 'half') && !cine && !revOn()) {   // (v0.68 none in a booth review) (the badge waits for the rewind to finish; none on the halftime reel): a torn red paper scrap, and SAVE beside it
@@ -5441,7 +5444,7 @@ let sbImg = null, sbImgKey = '';
 function sbKey() {
   const m = DM_P.getTransform.call(ctx), cs = Math.ceil(game.secs - 1e-6);
   return [cs, game.secs < 20, game.blue, game.red, game.timeouts, twoP ? twoP.to + ':' + !!twoP.flipped : '-', tut ? 't' + (tutFr() ? 1 : 0) : '', MATCH.you, MATCH.opp, teamColor('BLUE'), teamColor('RED'),
-    game.over ? 1 : 0, game.quarter, game.pendingQuarter ? 1 : 0, sbDownText(), Number.isFinite(los) ? spot(los) : '', dmOn ? 1 : 0, Math.round(Math.hypot(m.a, m.b) * 8)].join('|');
+    game.over ? 1 : 0, game.quarter, game.pendingQuarter ? 1 : 0, sbDownText(), Number.isFinite(los) ? spot(los) : '', dmOn ? 1 : 0, MATCH.playoff && typeof po !== 'undefined' && po ? po.round : -1, Math.round(Math.hypot(m.a, m.b) * 8)].join('|');
 }
 function drawScoreboardNow() {
   if (!SB_SPRITE.on) return drawScoreboardLive();
@@ -5511,7 +5514,18 @@ function drawScoreboardLive() {
   ctx.font = `${B.spot}px monospace`;
   ctx.fillStyle = '#9fb3a6';
   if (Number.isFinite(los)) ctx.fillText(`ball on ${spot(los)}`, dx, top + 46, B.ddW - 12);
+  sbPlayoff(top, h, tL, tR + B.team);
   ctx.restore();
+}
+function sbPlayoff(top, h, x0, x1) {   // (v0.79 every playoff game: a thin double gold rule under the board, the round as a small stamp at its right end; the bowl's gold-filled. Key: sbKey)
+  if (!MATCH.playoff || typeof po === 'undefined' || !po) return;
+  const bowl = po.round === PO_ROUNDS.length - 1, nm = PO_ROUNDS[po.round] || '';
+  ctx.save(); ctx.fillStyle = '#e8b923'; ctx.fillRect(x0, top + h + 1, x1 - x0, 1.5); ctx.fillRect(x0, top + h + 4, x1 - x0, 1.5);
+  ctx.translate(x1 - 50, top + h - 7); ctx.rotate(-0.06); ctx.font = 'bold 10px monospace'; ctx.textAlign = 'center'; ctx.textBaseline = 'middle';
+  const w = ctx.measureText(nm).width + 10;
+  if (bowl) { ctx.fillStyle = '#e8b923'; ctx.fillRect(-w / 2, -7, w, 14); }
+  ctx.strokeStyle = bowl ? '#7a5a00' : '#e8b923'; ctx.lineWidth = 1.5; ctx.strokeRect(-w / 2, -7, w, 14);
+  ctx.fillStyle = bowl ? '#3a2a00' : '#e8b923'; ctx.fillText(nm, 0, 0.5); ctx.restore();
 }
 
 // the run prompt (RUN_HELP) shows the keys as they are now: rebinds, and A / D swapped when the drive goes to the right

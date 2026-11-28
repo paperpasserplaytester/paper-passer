@@ -570,7 +570,7 @@ function awhClick(pt) {   // home screen: the arrows step through the winners, t
 // (2v7, 3v6, 4v5; the 1 seed has a bye), divisional (1 v lowest left, the other two), conference championships, the Paper Bowl.
 // NEXT sims one game (the two helmets collide, the winner moves on), SIM does that until your game (or the end); your own
 // game is played (PLAY, same matchup screen as the season). Winning the Paper Bowl pays PO.cup credits.
-const PO = { cup: 15, ms: 1000, fastMs: 300, glide: 7, r: 22 };   // ms = one game's collision (fastMs when SIM-ing); glide = how fast helmets slide to their spot
+const PO = { mvp: 3, cup: 15, ms: 1000, fastMs: 300, glide: 7, r: 22 };   // ms = one game's collision (fastMs when SIM-ing); glide = how fast helmets slide to their spot
 const PO_ROUNDS = ['WILD CARD', 'DIV. ROUND', 'CONF. CHAMP.', 'PAPER BOWL'];
 const PO_SIM = { x: 790, y: 620, w: 230, h: 80 };
 let po = null;   // { seeds: { AFC: [keys], NFC }, seed: { key: n }, T, rounds: [[{ h, a, hs, as, conf, slot }]], round, anim, auto, over, playing, champ, tok, lt }
@@ -622,7 +622,7 @@ function poAfter() {
     if (po.champ === season.team) {
       season.beatOld = po.rounds.some(rg => rg.some(x => poHas(x, season.team) && poWon(x) === season.team && (career.past || []).some(p => poHas(x, p.team))));   // (the title run went through a team you left: blood ring)
     }
-    if (po.champ === season.team) { LEAGUE.coins += PO.cup; payToFly += PO.cup; autosaveSoon(); }   // (the credits fly in when the next screen with the box shows)
+    if (po.champ === season.team) { const c = PO.cup + (poMvp() ? PO.mvp : 0); LEAGUE.coins += c; payToFly += c; autosaveSoon(); }   // (v0.79 PO.mvp: the bowl MVP is on your team: poMvp is always the champion's)   // (the credits fly in when the next screen with the box shows)
     try { rbPaperBowl(po.champ); } catch (e) {}   // (Paper Bowl wins + playoff career marks)
     return;
   }
@@ -825,7 +825,7 @@ function drawPlayoffs() {
   // the Paper Bowl is decided and the champion has its spot: confetti
   if (po.fillT0 && !po.confDone) confettiBurst(po);
   if (po.conf) drawConfetti(dt, po);
-  if (poCardShowing()) drawPoCard();   // (your title: the trophy card, click / Space to put it away)
+  if (poCardShowing()) { if ((CER && CER.sim) || (!po.cerSeen && cerSimOK())) cerSimFrame(); else drawPoCard(); }   // (v0.79 a simmed title: the ceremony staged first) (your title: the trophy card, click / Space to put it away)
 }
 
 // --- offseason ----------------------------------------------------------------------------------
@@ -879,7 +879,7 @@ const wrapLines = (text, n) => {
   return out;
 };
 const POP_ARROWS = ['◂', '▸'];
-const offPopShow = p => { if (offPop) popQ.push(p); else offPop = p; };
+const offPopShow = p => { if (offPop || (typeof tutqHold === 'function' && tutqHold(p))) popQ.push(p); else offPop = p; };   // (v0.80 TUTQ: a popup waits behind a running page tour)
 const offPopClose = () => { offPop = popQ.shift() || null; };
 const offPopNow = p => { if (offPop) popQ.unshift(offPop); offPop = p; };   // (jumps the queue: shown at once)
 // copy rule: a popup shows ONE short line; `more` (string or function) = the old long text, behind a small MORE tab at the card's top right.

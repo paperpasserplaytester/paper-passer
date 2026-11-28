@@ -1990,8 +1990,8 @@ function noteDefCut(p, dt) {
   // (never for the defender you steer: every back-and-forth press set off the quick chatter steps, and he looked like he was
   //  rocking back and forth in place; your own cuts just turn)
   if (p === ud && defLive()) { /* no cut animation */ }
-  else if (ang > CUT_ANIM.chopAngle) noteBreak(p, 'chop');
-  else if (ang > CUT_ANIM.plantAngle) noteBreak(p, 'plant');
+  else if (ang > CUT_ANIM.chopAngle) noteBreak(p, 'chop', false, ang);
+  else if (ang > CUT_ANIM.plantAngle) noteBreak(p, 'plant', false, ang);
   const k = Math.min(1, CUT_ANIM.defSmooth * dt);
   p.hsx += (ux - p.hsx) * k; p.hsy += (uy - p.hsy) * k;
   const l = Math.hypot(p.hsx, p.hsy) || 1; p.hsx /= l; p.hsy /= l;
@@ -2057,7 +2057,7 @@ function ankleGrab(c, d, moves) {
   // (he no longer gets dragged along the turf behind the runner, pointing at him: he stays where he fell and gets up to chase)
   d.tackling = false; d.resolved = true; d.hitStick = false;
   c.slow = Math.min(0.6, c.slow + ANKLE_GRAB.slow);
-  c.falterUntil = clock + dur;
+  c.falterUntil = clock + dur; c.falterK = 1;
 }
 function brokeTackle(c) {
   c.slow = Math.min(0.5, c.slow + BREAK_SLOW);
