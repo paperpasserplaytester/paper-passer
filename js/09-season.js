@@ -107,7 +107,7 @@ const SIM_SCORE = { drives: 11, td: 0.2, tdPerStar: 0.035, home: 0.015, fg: 0.14
 let season = null;   // { team, week (next to play, 1-18; 19 = regular season over), last (your last game's week), sched }
 const DIVS = ['EAST', 'NORTH', 'SOUTH', 'WEST'];
 const divTeams = (conf, d) => Object.keys(NFL).filter(k => NFL[k].conf === `${conf} ${DIVS[d]}`);
-const shortName = k => ['NYG', 'NYJ', 'LAR', 'LAC'].includes(k) ? NFL[k].nick : NFL[k].city;   // (two cities have two teams)
+const shortName = k => { for (const o in NFL) if (o !== k && NFL[o].city === NFL[k].city) return NFL[k].nick; return NFL[k].city; };   // (two teams in one city: the nickname; workshop leagues can share any city)
 const CITY_AB = { LAR: "LA", LAC: "LA", NYG: "NY", NYJ: "NY" };   // (city + team name together: the city is abbreviated, CIN Bengals; the city alone stays spelled out)
 const teamFull = k => NFL[k] ? `${CITY_AB[k] || k}. ${NFL[k].nick}` : String(k);
 function seasonGames() {
@@ -2508,7 +2508,7 @@ function drawDraftCell(c, r) {
   ctx.fillStyle = col; ctx.fillRect(b.x, b.y, b.w, G.band);
   ctx.fillStyle = paperInk(col); ctx.font = 'bold 13px monospace'; ctx.textBaseline = 'middle';
   ctx.textAlign = 'left'; ctx.fillText(e.n ? `#${e.n}` : `${r}.${i + 1}`, b.x + 6, b.y + G.band / 2 + 1);
-  ctx.textAlign = 'right'; ctx.fillText(e.k + (e.x ? ' +' : ''), b.x + b.w - 6, b.y + G.band / 2 + 1);
+  ctx.textAlign = 'right'; ctx.fillText(teamAbbr(e.k) + (e.x ? ' +' : ''), b.x + b.w - 6, b.y + G.band / 2 + 1);
   ctx.save(); ctx.beginPath(); ctx.rect(b.x, by, b.w, bh); ctx.clip();
   if (e.p) {
     drawPortrait(e.p, b.x + 30, cy + 20, 1.5, e.k);

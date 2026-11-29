@@ -439,6 +439,21 @@ const GAIT = { on: true, ease: 0.12, sink: 4, lean: 0.18, kneeLo: 0.15, kneeHi: 
   stum: { on: true },
   pos: { on: true, olPass: 0.7, olRun: 0.9, pull: 0.4, dl: 0.85, dlFight: 0.2, lb: 0.7, saf: 0.3, tackle: 0.8, tackleYd: 3 * YD, rbWait: 0.4, rbOpen: 0.1, stalk: 0.7, qb: 0.15, qbBounce: 1, qbHz: 3 },
   sit: { on: true, goal: 0.15, goalYd: 3, shortYd: 2, tired: 0.2, tiredAt: 0.5, tiredCut: 0.7, wetSwing: 0.85, wetCut: 0.8 } };
+// block looks (v0.81 overhaul, prompt B; `// --- block looks` in 07; LOOKS ONLY, on false = the old frames exactly). Sprite units on the other man unless noted.
+//  chestY / plateX = his chest plate: height on his body, in front of his middle toward you; handH = the two hands apart on it (thumbs up, inside)
+//  punch = s from cocked at the ribs to full length on first contact (fit = a run fit's: the second step lands with the hands), cock = share of the reach at the start,
+//    jolt = how far the man he punches is knocked back (units), joltS = s it lasts; drive / lose = pair speed toward / away from his man (px/s) that reads as driving / giving ground
+//  fight = hand re-fits a second in a stalemate (one hand off at a time), fightK = how far a hand comes off; low = a bull rusher's hands under the pads
+//  feet: wide = hips apart in a stalemate, chop = lift of the choppy steps, dig = feet back while driving (rad), drive = his step swing, anchor = base when giving ground,
+//    sit = feet out in front (rad) sitting down on a bull rush, hop = the sliding hops, kick = the kick-slide's back step, drag = the inside foot following, set = kick-slide base
+//  pad / pitch = pad level (0 tall .. 1 low, into GAIT's gPad) and lean per mode; fleck = chance a driving step throws a turf fleck (particles only)
+// v0.81 rush / block move looks (07 RLOOKS): lost = s still to his shed that shows a stoned attempt; seatZ = strength z edge that puts a beaten blocker on his seat;
+// stickV = the blocker's own yd/s at his man that makes a block arrival a stick hit; lost only after RUSH.switchAt s on the block; cutAcross = |cos| under which a cut is the scoop across his path; meetZ = the man's strength + weight edge that meets a stick block; rulerYd = by the sideline; piv = lean pivot (sprite y)
+const RL_TUNE = { lost: 1.0, seatZ: 1.2, cutAcross: 0.5, meetZ: 0.8, rulerYd: 2, piv: 8, stickV: 5.5 };
+const BLOCK_LOOK2 = { on: true, chestY: -8, plateX: 2.5, handH: 1.6, punch: 0.12, fit: 0.24, cock: 0.35, jolt: 1.2, joltS: 0.1, drive: 0.9 * YD, lose: 0.6 * YD,
+  fight: 1.1, fightK: 2.2, low: 3,
+  feet: { wide: 2.6, chop: 0.22, dig: 0.3, drive: 0.32, anchor: 3.2, sit: 0.28, hop: 0.12, kick: 0.45, drag: 0.2, set: 2.4 },
+  pad: { fight: 0.7, drive: 0.8, lose: 0.95, set: 0.72 }, pitch: { fight: 0.05, drive: 0.24, lose: -0.14, set: 0 }, fleck: 0.35 };
 const LEG_KNEE = 1.1;          // running: extra knee fold on the forward swing (radians)
 const SL_GAIT = { lod: 1, still: 1.2, knee: 0.5, arm: 0.85, el: 1.2, bob: 0.6, lean: 0.12 };   // v0.71 sideline walkers / runners on the players' leg cycle (STRIDE, LEG_SWING, LEG_KNEE): from this SL.lod up; swing fades in over the first `still` yd/s; knee x LEG_KNEE, arm swing / elbow bend (rad), run bob, lean at full swing
 // kickoff kick: the leg swings through in time s (kickK 0..1), comes back down by done; the kicker carries
@@ -579,11 +594,26 @@ const PRO = { free: { range: 5, depth: 1.2 }, slideBy: 1,   // free: a free inte
 // pass-rush moves by rusher type (rushType: power = STRENGTH, speed = SPEED, finesse = PASS RUSH): s added to his win time; react = s per rating step the blocker's answer
 // (power: strength anchor, finesse: blocking, speed: kick-slide speed) adds; offType = odds he uses a move outside his type; switchAt = s into a stalled block he counters
 // (switchGain s sooner), overset = odds a speed rush sets up the inside counter (slideWith = odds the tackle slides with it, x blocking)
-const RUSH = { shed: { bull: 0.45, longarm: 0.3, swim: -0.45, spin: -0.35, rip: -0.4, speed: -0.3, inside: -0.3 }, react: 0.18, offType: 0.2, switchAt: 1.0, switchGain: 0.35, overset: 0.35, slideWith: 0.5 };
+const RUSH = { shed: { bull: 0.45, longarm: 0.3, swim: -0.45, spin: -0.35, rip: -0.4, speed: -0.3, inside: -0.3, stutter: 0.35, pushpull: -0.2, hump: -0.2, cliprip: -0.42, clubswim: -0.42, chop: -0.38, swipe: -0.36, ispin: -0.35, dip: -0.36, s2p: -0.12, stack: 0 }, react: 0.18, offType: 0.2, switchAt: 1.0, switchGain: 0.35, overset: 0.35, slideWith: 0.5 };
 // stunts / twists: chance per pass play (x 1 + dcK x the DC's coaching), loop = s the looper takes to come around, depth = yd past the line he loops,
 // pick = base odds the line passes it off (x blocking), held = s [base, random] he's held if picked up, penCost = s the crasher gives up, crashSpd yd/s sideways
 const STUNT = { chance: 0.09, dcK: 0.6, loop: 0.55, depth: 0.5, pick: 0.62, held: [1.3, 0.9], penCost: 0.4, crashSpd: 3.5 };
 const CHIP = { chance: 0.5, range: 4, time: 0.6, stick: 0.25, hold: 0.45 };   // a TE running a route chips the end on his side first (odds, yd to reach him, s max, s of contact, s it adds)
+// v0.81 rush moves picked by the matchup (05 pickRushMove / rushCounter / rushRunMove; on false = the old three-type pick exactly). Kicks keep RUSH_MOVES.
+// w = base weight in his type; size = what suits the move (reach / height on him, short = the shorter man, mass = weight on him, light = a light blocker);
+// ht / wt = defaults (in, lb) for men without a body line; weak = x per z of the blocker's answering rating (MOVE_BEAT) on the type's share; bail = s2p vs a tackle slower than him;
+// fitK = s off the shed per size fit; counter = what a blocker who has seen his best move (showN wins this game) is open to (x off; the best move x seen, + offShed s);
+// run = the run subset's weights (rip x reachK vs a reach block, spin x stalkK off a receiver's stalk)
+const RUSH2 = { on: true,
+  moves: { power: ['bull', 'longarm', 'stutter', 'pushpull', 'hump'], finesse: ['swim', 'spin', 'rip', 'cliprip', 'clubswim', 'chop', 'swipe'], speed: ['speed', 'dip', 's2p'] },
+  w: { bull: 1, longarm: 1, stutter: 0.45, pushpull: 0.4, hump: 0.3, swim: 1, spin: 0.8, rip: 1, cliprip: 0.5, clubswim: 0.5, chop: 0.4, swipe: 0.4, speed: 1, dip: 0.6, s2p: 0.45 },
+  size: { longarm: 'reach', swim: 'reach', clubswim: 'reach', rip: 'short', cliprip: 'short', dip: 'short', bull: 'mass', stutter: 'mass', pushpull: 'mass', s2p: 'mass', hump: 'light' },
+  ht: 76, htB: 77, wt: 285, wtB: 312, htK: 0.06, wtK: 0.006, sizeMin: 0.5, sizeMax: 1.6,
+  weak: 0.18, bail: 0.35, fitK: 0.12,
+  counter: { bull: ['pushpull', 'swim', 'clubswim'], longarm: ['pushpull', 'rip', 'chop'], stutter: ['swim', 'rip'], speed: ['s2p', 'dip', 'ispin', 'inside'], dip: ['s2p', 'inside', 'ispin'], swim: ['bull', 'stutter'], clubswim: ['bull', 'longarm'], rip: ['longarm', 'bull'], cliprip: ['bull', 'swim'], spin: ['bull', 'longarm'] },
+  showN: 2, seen: 0.75, off: 1.5, offShed: 0.06,
+  inside: { inside: 1, ispin: 0.6, s2p: 0.6 },
+  run: { stack: 0.6, swim: 0.18, rip: 0.14, spin: 0.08 }, reachK: 2, stalkK: 2.5 };
 const PA_RUSH = { hold: 0.45, wait: 0.5, speed: 0.6 };   // play action (a sold run fake): the line's win time +hold s x the fake, free rushers at x speed for wait s
 const ESCAPE = { slow: 0.25, time: 5, deep: 2 };   // a QB who dodges a sack with a juke / spin / stiff arm (his or the computer's): the coverage slows by slow (x top speed, recovering) and the computer's QB weighs deep shots x deep, for time seconds
 const BLITZ_READ = { depth: 4.5, base: 0.15, perStar: 0.17, perAwr: 0.07, awrFrom: 6, floor: 0.12, max: 0.95, bait: 0.5 };   // a back-seven man within depth yd of the line (or a real blitzer) is read by the QB with odds base + perAwr x (AWARENESS - awrFrom) (perStar x (stars - 1) if he has none), and the back stays in to block; bait = x (1 - odds) a man who only looks like a blitz fools him
@@ -594,7 +624,7 @@ const POCKET_ARC = { width: 3.6, depth: 3.8, inside: 0.5, edge: 0.75, edgeSide: 
 const JUST_FREED = 0.8;        // seconds after shedding a block where his tackling is shaky
 const DL_MISS = 0.08;         // linemen in pursuit are shakier tacklers
 const PANCAKE = { DE: 0.015, DT: 0.012, LB: 0.04, CB: 0.26, S: 0.26 };   // linemen, run blocks only
-const BLOCK_LOOK = { ahead: 0.45, awrAhead: 0.25, hold: 0.4, minHold: 0.25, switch: 2.5, noise: 3, awrNoise: 2 };   // minHold = s a new pick is kept before the end-first / missed-block tests may drop him (his man down / gone / tripled still drops him at once)   // run / after-catch blockers: read threats ahead s from now (+ awrAhead x receiver AWARENESS z), re-pick at most every hold s unless forced and only for a man switch yd better; noise = yd of misjudging (less with AWARENESS)
+const BLOCK_LOOK = { ahead: 0.45, awrAhead: 0.25, hold: 0.4, minHold: 0.25, switch: 2.5, noise: 3, awrNoise: 2, clear: 1.5, reachMix: 0.6 };   // (v0.81) clear = yd a best man must beat the next by to be taken outright (the noise only decides calls inside it); reachMix = share of a man's threat read from where he can get to (distance / his own top speed) vs how fast he is closing right now   // minHold = s a new pick is kept before the end-first / missed-block tests may drop him (his man down / gone / tripled still drops him at once)   // run / after-catch blockers: read threats ahead s from now (+ awrAhead x receiver AWARENESS z), re-pick at most every hold s unless forced and only for a man switch yd better; noise = yd of misjudging (less with AWARENESS)
 const WR_FINISH = { reach: 1.6, ttr: 2.2, far: 9 };   // a receiver locked on a man finishes that block before looking for another (no peel / double-drop / runner-went-past switch) unless his man is very unlikely to make the tackle: over ttr s from the runner, or behind him and over far yd away. reach = x BLOCK_RANGE that still counts as attached
 const RUN_WR = { level: 0.5, past: 0.25, hold: 0.45, k: 8, blocked: 6 };   // receivers' blocks on a run / QB run: only men level with or ahead of the runner (level yd of slack; a man gone this far past `past` yd behind him is dropped), the most dangerous = soonest to reach him (s x k yd), re-picked at most every hold s; blocked = yd penalty for a man a lineman already has
 const WR_PANCAKE = { DE: 0.003, DT: 0.003, LB: 0.008, CB: 0.13, S: 0.13 }; // receivers blocking downfield
@@ -849,16 +879,23 @@ const DL_SWIM = { pass: 0.8, run: 0.6, runShed: 0.3, anim: 0.4 };
 // (pulled in with one arm). On the turf with it: an opponent within touch yd downs him; untouched he gets up and runs (maxHold s at most).
 const LOOSE_DIVE = { range: 15, accel: 1.8, at: 2.6, base: 0.15, perOpp: 0.45, dur: 0.45, reach: 1.1, body: 0.8, touch: 1.1, maxHold: 3, far: 0.45 };   // far = share of top speed a man beyond range jogs toward the ball (was: froze on the spot)
 const FUMBLE_SCOOP = { open: 0.85, perOpp: 0.3, traffic: 4 * YD, clean: 0.7, retry: 0.6, diveWeight: 1, diveMax: 2 };   // diveWeight = extra traffic per opponent already diving on it; diveMax = this many diving and he falls on it too
-// Inside runs: each play the line either opens a big crease, a normal one, or gets stuffed (no hole).
-// drive = how far linemen block their men away from the hole; push = the DL's give (negative = driven back);
-// hold = seconds added to how long the DL stay blocked.
-// quickWin = chance each defensive lineman beats his block right away on any run (penetration, tackles for loss);
-// blowUp = chance, on a run that isn't already stuffed (outside runs included), one lineman wins at the snap.
-const RUN_HOLE = { big: 0.44, stuffed: 0.075, quickWin: 0.075, blowUp: 0.04,   // (better inside blocking: bigger creases, fewer stuffs / instant wins)
+// Inside runs (v0.81: the block results are RUN_BLOCK's matchup rolls below; runBlock is derived from them). drive / push = the old per-runBlock values, only read
+// for a lineman with no roll this play: drive = how far linemen block their men away from the hole; push = the DL's give (negative = driven back)
+const RUN_HOLE = {
                    drive: { big: 4.3 * YD, normal: 3.8 * YD, stuffed: 1.2 * YD },
-                   push: { big: -2.0 * YD, normal: -1.6 * YD, stuffed: 0 * YD },
-                   hold: { big: 2.0, normal: 1.4, stuffed: -0.15 },
-                   shed: [2.0, 1.6] };   // seconds a run block holds: base + random up to the 2nd number
+                   push: { big: -2.0 * YD, normal: -1.6 * YD, stuffed: 0 * YD } };
+// run blocking matchups (v0.81): ONE roll per defensive lineman at the handoff (runBlockRoll, 03) decides his block; runBlock is derived from the point of attack.
+// edge e = the lineman's side minus his blocker(s)' side in rating steps (w = weights: DL run stop / strength / rush (prs) vs blocker run block / strength / line logic rbl
+// (0-1, 0.5 = average, x2), weight steps (heavier anchors and drives), height steps (lower wins leverage)); dbl = a double team's edge, adjK = edge per s of the scheme's
+// leverage (rblAdj: pulls, traps, kick-outs, combos, seals), diffK = edge per log step of the difficulty, k = odds shift per edge step x each outcome's lean sh (+ = the DL's way)
+const RUN_BLOCK = { w: { rst: 0.2, str: 0.1, prs: 0.05, rbk: 0.16, bstr: 0.08, rbl: 0.5, wt: 0.05, ht: 0.03 }, dbl: 0.9, adjK: 0.6, diffK: 2.5, k: 1.2,
+  odds: { pancaked: 0.02, driven: 0.12, sealed: 0.27, stale: 0.30, slow: 0.18, fast: 0.11 },   // an even matchup: mostly sealed / stale
+  sh: { pancaked: -1.5, driven: -1, sealed: -0.6, stale: 0, slow: 0.8, fast: 1.3 },
+  t: { pancaked: [2.6, 1.2], driven: [2.4, 1.2], sealed: [2.3, 1.3], stale: [1.5, 0.8], slow: [1.0, 0.5], fast: [0.15, 0.35], whiff: [0.1, 0.25], free: [0.15, 0] },   // s after the handoff he sheds: base + random up to the 2nd (the back reaches the line ~1.4 s after it)
+  push: { pancaked: -2.2, driven: -2.2, sealed: -1.4, stale: 0, slow: 0.4, fast: 0.6, whiff: 0, free: 0 },   // x YD a s: the lineman's give while blocked (negative = driven back)
+  drive: { pancaked: 4.3, driven: 4.3, sealed: 3.8, stale: 1.2, slow: 0.6, fast: 0, whiff: 0, free: 0 },   // x YD: how far the block carries him off the hole (inside runs)
+  poaYd: 3.5, pan: { yes: 4, no: 0.9 },
+  lv2: { str: 0.2, tck: 0.2, blk: 0.2, wt: 0.1, ht: 0.04, k: 0.6, lo: 0.45, hi: 1.8 } };   // second level / perimeter (pursueMove, not kicks): hold x exp(-k x edge), edge = his strength / tackling - the blocker's strength / blocking + real weight (15 lb steps) and height (2 in steps, lower wins), clamped lo..hi   // poaYd = the point of attack (yd from the hole); pan = x pancake odds for 'pancaked' / any other run block
 // Outside runs: the line reach-blocks, driving every man it has toward the inside (away from the edge) by drive;
 // the toss is in the air pitchT seconds, and the back only gathers (pitchStep of his speed) until it's in his hands
 // lead = s he runs his path in the backfield (at leadStep x speed) before the QB pitches it; pitchT = the pitch's flight time
@@ -1893,7 +1930,7 @@ const RUN_REACT = { read: 0.8, angle: [0.97, 1.1] };   // (slower run reads, loo
 // by angle, and adds blitz to the blitz chance; each also makes a stuffed run stuff x likelier and a big hole stuff x rarer
 // (repeated plays never raise a defender's attributes any more: block/quick/react/angle/stuff/cover are 0. The defense adapts by
 // CALLING different schemes, see ADAPT / pickCoverage, and the better the defensive coordinator, the better it adapts)
-const RUN_STREAK = { max: 5, block: 0.07, quick: 0.12, react: 0.07, angle: 0.06, blitz: 0.02, stuff: 0.035, wear: 0.35, spd: 0.012 };   // (blitz is per stacked step: see runStack). Run after run: block = shorter run-block holds, quick = more instant losses, react / angle = the defense reads it quicker and takes better angles, wear = x(1 + heat x wear) the rb / linemen's stamina and condition cost per play, spd = top speed lost per heat step by the rb / linemen
+const RUN_STREAK = { max: 5, react: 0.07, angle: 0.06, blitz: 0.02, stuff: 0.035, wear: 0.35, spd: 0.012 };   // (blitz is per stacked step: see runStack). Run after run (v0.81: never in block results; stuff = sims only): react / angle = the defense reads it quicker and takes better angles, wear = x(1 + heat x wear) the rb / linemen's stamina and condition cost per play, spd = top speed lost per heat step by the rb / linemen
 const ADAPT = { blitz: 1, shell: 1.2 };   // at a 5-star DC (x dcAdapt()): blitz-rate share kept, and extra weight on the shell that counters the repeated play (per heat step, max-normalised)
 const dcAdapt = () => tut ? 0 : Math.max(0, Math.min(1, (((STAFF[MATCH.opp] || STAFF.KC).dc.stars) - 1) / 4));
 let runStreak = 0;

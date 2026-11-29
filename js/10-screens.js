@@ -1630,7 +1630,7 @@ function drawMomentum(x, y, w, h) {   // score margin (you minus them) over game
   for (let q = 1; q < nQ; q++) wobLine(px + pw * q / nQ, py, px + pw * q / nQ, py + ph, 1, 'rgba(34,48,90,0.2)');
   wobLine(px, mid, px + pw, mid, 1.5, RES.dim);
   ctx.font = 'bold 13px monospace'; ctx.fillStyle = RES.dim; ctx.textAlign = 'right'; ctx.textBaseline = 'middle';
-  ctx.fillText(MATCH.you, px - 6, py + 8); ctx.fillText(MATCH.opp, px - 6, py + ph - 8);
+  ctx.fillText(teamAbbr(MATCH.you), px - 6, py + 8); ctx.fillText(teamAbbr(MATCH.opp), px - 6, py + ph - 8);
   let cx = px, cy = mid;
   for (const p of pts) { const nx = px + pw * p.t; wobLine(cx, cy, nx, cy, 2.5, RES.line); wobLine(nx, cy, nx, yOf(p.m), 2.5, RES.line); cx = nx; cy = yOf(p.m); }
   wobLine(cx, cy, px + pw, cy, 2.5, RES.line);
@@ -1733,7 +1733,7 @@ function drawResultsNow() {
     if (y < SS.box.y - SC.rowH || y > SS.box.y + SS.box.h + SC.rowH) return;
     ctx.fillStyle = s.team === 'blue' ? RES.gold : RES.line; ctx.textAlign = 'left';
     ctx.fillText(`${s.q >= 4 ? 'OT' : 'Q' + (s.q + 1)} ${clockStr(s.secs)}`, R + 24, y);
-    ctx.fillText(s.team === 'blue' ? MATCH.you : MATCH.opp, R + 160, y);
+    ctx.fillText(teamAbbr(s.team === 'blue' ? MATCH.you : MATCH.opp), R + 160, y);
     ctx.fillText(s.what, R + 260, y);
     ctx.textAlign = 'right'; ctx.fillText(s.score, R + RW - 30, y);
   });
@@ -1823,7 +1823,7 @@ function drawPayOverlay() {
 function drawMenus() {
   ({ start: drawStart, franchise: drawCareer, qsetup: drawQs, result: drawResults, pgx: drawPgx, home: drawHome, matchup: drawMatchup, roster: drawRoster, staff: drawStaff, playoffs: drawPlayoffs,
      awards: drawAwards, pbowl: drawPbowl, resign: drawResign, draft: drawDraft, fa: drawFA, offers: drawOffers, trade: drawTrade, tradeb: drawTradeB, toffers: drawTOffers,
-     exhibition: () => drawMatchup(true), exstats: drawExStats, hof: drawHof, trophy: drawTrophyRoom, scrap: drawScrap, post: drawPost, pawards: drawPAwards, dboard: drawDBoard, book: drawBook, ach: drawAch, jobs: drawJobs, records: drawRecords, league: drawLeague, chof: drawCoachHof, practice: drawPractice, hire: drawHire, board: drawBoard, test: drawTest, onevone: drawOneVOne, oopick: drawOvPick, anims: drawAnims, coach: drawCoachEd, online: drawOnline, onresult: drawOnResult })[results.screen]();
+     exhibition: () => drawMatchup(true), exstats: drawExStats, hof: drawHof, trophy: drawTrophyRoom, scrap: drawScrap, post: drawPost, pawards: drawPAwards, dboard: drawDBoard, book: drawBook, ach: drawAch, workshop: drawWorkshop, jobs: drawJobs, records: drawRecords, league: drawLeague, chof: drawCoachHof, practice: drawPractice, hire: drawHire, board: drawBoard, test: drawTest, onevone: drawOneVOne, oopick: drawOvPick, anims: drawAnims, coach: drawCoachEd, online: drawOnline, onresult: drawOnResult })[results.screen]();
   if (teamPick) drawTeamPicker();
   drawTutPrompt();
   tourWatch(); drawTour();

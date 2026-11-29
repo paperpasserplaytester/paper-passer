@@ -4,8 +4,8 @@
 // undefined. Added one by one, every man walked his own path through the engine's shape tree and every new branch threw the optimized game code
 // back to the slow tiers ("dependent prototype chain changed", ~135 times in 8 plays: the boxed numbers that were most of update()'s garbage).
 // An undefined property reads exactly like a missing one; nothing checks for them with `in` (the online snapshot skips undefined values).
-const PLAYER_LAZY = ['falterK', 'gPad', 'gSp', 'gTo', 'gBk', 'gSh', 'gHd', 'gTn', 'gFc', 'gFx', 'gDr', 'gOw', 'gap', 'gapGo', 'jy0', 'jyP', 'jtk', 'jbP', 'gaT', 'gaP', 'tkB', 'qeX', 'qeY', 'qeT', 'qeW', 'qeP', 'qeAx', 'qeAy', 'bpK', 'bpP', 'gtR', 'gtO', 'gtK', 'gtX', 'gtY', 'vlx', 'vly', 'raX', 'raT', 'raK', 'esT', 'esX', 'esY', 'slipS', 'engaged', 'reach', 'cx', 'sideTo', 'sx', 'sy', 'gs', 'fetchBall', 'fetched', 'downMiss', 'cpuJumpRoll', 'scrRoll', 'isPasser', 'screenStay', 'pulling', 'released',
-  'pullHold', 'ranPid', 'ranYd', 'cy', 'stride', 'overShoulder', 'tipArms', 'tipK', 'sprPid', 'sprVy', 'sprVx', 'mpx', 'mpy', 'mvx', 'mvy', 'stLoop', 'stCrash',
+const PLAYER_LAZY = ['rlk', 'rlt', 'rld', 'rlCk', 'falterK', 'gPad', 'gSp', 'gTo', 'gBk', 'gSh', 'gHd', 'gTn', 'gFc', 'gFx', 'gDr', 'gOw', 'gap', 'gapGo', 'jy0', 'jyP', 'jtk', 'jbP', 'gaT', 'gaP', 'tkB', 'qeX', 'qeY', 'qeT', 'qeW', 'qeP', 'qeAx', 'qeAy', 'bpK', 'bpP', 'gtR', 'gtO', 'gtK', 'gtX', 'gtY', 'vlx', 'vly', 'raX', 'raT', 'raK', 'esT', 'esX', 'esY', 'slipS', 'engaged', 'reach', 'cx', 'sideTo', 'sx', 'sy', 'gs', 'fetchBall', 'fetched', 'downMiss', 'cpuJumpRoll', 'scrRoll', 'isPasser', 'screenStay', 'pulling', 'released',
+  'pullHold', 'runWin', 'runPush', 'runDrive', 'runWhP', 'runFastP', 'runE', 'ranPid', 'ranYd', 'cy', 'stride', 'overShoulder', 'tipArms', 'tipK', 'sprPid', 'sprVy', 'sprVx', 'mpx', 'mpy', 'mvx', 'mvy', 'stLoop', 'stCrash',
   'countered', 'helped', 'tryAt', 'olHit', 'chaseKey', 'stuntHold', 'chip', 'pPid', 'pC', 'pAx', 'pAy', 'pHd', 'hy', 'hipOn', 'qbRead', 'paBiteUntil', 'rType', 'hipT',
   'hsy', 'wrAt', 'lockedTo', 'userJump', 'passX0', 'pancakeTried', 'pancakeAt', 'missK', 'settling', 'stopT', 'jamFightOn', 'handfight', 'rbl', 'rbp', 'coast', 'assign',
   'bt', 'breakFx', 'sealK', 'engAt', 'move', '__miss', 'diveRolled', 'divePick', 'paWait', 'hipAt', 'catchStyle', 'lieT', 'fightOn', 'eyes', 'recoverUntil', 'jumpPress',
@@ -2790,7 +2790,7 @@ function snap(run = false) {
   rb.pickedUp = readBlitz;   // (a read blitz: he stays in for the whole play)
   passer = null; passerMode = false;
   for (const p of allPlayers()) if (p.team === 'def' && !p.action && !p.fmTo && Math.hypot(p.vx || 0, p.vy || 0) < 0.3 * YD) { p.moving = false; p.stride = null; }   // (a defender still flagged as moving when the ball is snapped starts from a standing pose)
-  for (const p of allPlayers()) { p.downMiss = false; p.cpuJumpRoll = null; p.scrRoll = null; p.isPasser = false; p.screenStay = false; p.pulling = false; p.released = false; p.pullHold = 0; }
+  for (const p of allPlayers()) { p.downMiss = false; p.cpuJumpRoll = null; p.scrRoll = null; p.isPasser = false; p.screenStay = false; p.pulling = false; p.released = false; p.pullHold = 0; p.runWin = null; p.rlk = null; }
   // play action after run after run: the back seven bite (a handoff right after the snap cancels it)
   const heat = run ? 0 : Math.min(1, runHeat() / RUN_STREAK.max * (aiOff() && !tut ? 0.8 + 0.6 * ocSkill() : 1));   // (a good coordinator sets up play action after a run series: the defense bites harder)
   let bit = null;
@@ -2880,32 +2880,26 @@ function handoff() {
   // the center makes the call (finds the Mike, who's uncovered, who's doubled): a sloppy center means more busted assignments down the line
   const call = 1 + RBL.call * (0.5 - ols[2].rbl);
   for (const r of dl) {
+    r.runWhP = 0;
     const mine = ols.filter(b => b.assign === r);
     const o = mine[0];
     if (o) {
       r.rblAdj += (mine.reduce((t, b) => t + b.rbl, 0) / mine.length - 0.5) * RBL.hold * sch.hold * (mine.length > 1 ? RBL.double : 1);   // leverage, pad level, finish (a double holds him)
-      if (Math.random() < RBL.miss * (1 - o.rbl) * call) r.rblAdj -= RBL.missLoss;   // missed assignment / bad communication: a free defender
+      r.runWhP = RBL.miss * (1 - o.rbl) * call;   // missed assignment / bad communication: a free defender (rolled in runBlockRoll: he keeps his own time)
     }
     if (r.role === 'DE' && rb.runSide && (r.y - MID) * rb.runSide < 0) r.rblAdj += (lineK - 0.5) * RBL.seal * sch.seal;   // backside cut-off keeps the chase from the cutback
   }  // (ratings: the line's run blocking and the back's awareness against each lineman's run stopping)
-  const open = runOpen(), close = runClose();
-  for (const r of dl) {
-    const edge = rm(r, 'rst', 'runHole') / open;
-    const heat = runHeat();   // a tired line on run after run: shorter holds, more quick losses
-    r.shedAt = clock + (Math.random() < RUN_HOLE.quickWin * edge * (1 + heat * RUN_STREAK.quick) ? 0.15 + Math.random() * 0.35
-                                                                                                : (RUN_HOLE.shed[0] + Math.random() * RUN_HOLE.shed[1]) / edge * (1 - heat * RUN_STREAK.block));   // more penetration, more tackles for loss
-  }
-  // up the middle, the line wins big, wins normally, or gets stuffed
+  // one matchup roll per lineman (RUN_BLOCK, runBlockRoll): ratings, size, a double team, the scheme's leverage and his move decide his block; nothing from earlier plays
   runPatience = 0;
-  const sy = shortToGo();   // (short yardage: they're sold out for it)
-  const hk = 1 + runStack() * RUN_STREAK.stuff;   // run after run: the front's sitting on it (stacks: 1, 3, 6, 10, 15 steps)
-  const roll = Math.random(), big = RUN_HOLE.big * open / close * (sy ? SHORT_YARDAGE.big : 1) / hk, stuffed = RUN_HOLE.stuffed * close / open * (sy ? SHORT_YARDAGE.stuff : 1) * hk;
-  runBlock = rb.runType !== 'inside' ? 'normal' : roll < big ? 'big' : roll < big + stuffed ? 'stuffed' : 'normal';
-  for (const r of dl) r.shedAt = Math.max(clock + 0.15, r.shedAt + RUN_HOLE.hold[runBlock] + (r.pullHold || 0) + (r.rblAdj || 0));   // (pullHold: the man a pulling guard left)
-  // stuffed (and now and then on any run): a lineman wins at the snap and is in the backfield as the ball arrives
-  if (runBlock === 'stuffed' || Math.random() < RUN_HOLE.blowUp * close / open) {
-    const r = pick(dl);
-    r.shedAt = clock + 0.1 + Math.random() * 0.25;
+  const sy = shortToGo(), dk = Math.log(Math.max(0.2, diffLvl().run * (aiOff() ? diffX('cpuRun') : 1 / diffX('runBlk')))) * RUN_BLOCK.diffK;   // (short yardage: sold out for it; the difficulty as before)
+  for (const r of dl) runBlockRoll(r, sy, dk);
+  // runBlock (read by the hole code / patience): won at the point of attack = big, 2+ quick losses there = stuffed (outside runs stay normal)
+  runBlock = 'normal';
+  if (rb.runType === 'inside' && rb.runLane) {
+    const hy = rb.runLane[1][1]; let n = 0, won = 0, lost = 0, near = null;
+    for (const r of dl) { if (!near || Math.abs(r.y - hy) < Math.abs(near.y - hy)) near = r; if (Math.abs(r.y - hy) < RUN_BLOCK.poaYd * YD) { n++; if (RUN_BLOCK.sh[r.runWin] < 0) won++; else if (r.runWin === 'fast' || r.runWin === 'whiff') lost++; } }
+    if (!n && near) { n = 1; if (RUN_BLOCK.sh[near.runWin] < 0) won = 1; }
+    runBlock = lost >= 2 ? 'stuffed' : won * 2 > n && !lost ? 'big' : 'normal';
   }
   rb.protect = false;
   state = 'run';
@@ -2966,5 +2960,31 @@ const SCHEME_ODDS = { inside: [['insideZone', 0.4], ['duo', 0.15], ['power', 0.2
 const pickScheme = outside => { let r = Math.random(); for (const [k, w] of SCHEME_ODDS[outside ? 'outside' : 'inside']) if ((r -= w) < 0) return k; return outside ? 'outsideZone' : 'insideZone'; };
 // rating = the lineman's run blocking (linemen: rbk); skill players use their strength
 const blockLogic = (o, a = 'rbk') => Math.max(0, Math.min(1, ocSkill() * RBL.oc + (0.5 + ((a === 'rbk' ? rmo(o, a, 'runHole') : rm(o, a, 'block')) - 1) * RBL.rate) * (1 - RBL.oc)));
+// one run-block matchup (v0.81, RUN_BLOCK): his run stop / strength / rush vs his blocker(s)' run block / strength / line logic, height and weight both ways, a double team,
+// the scheme's leverage (rblAdj) and the difficulty -> r.runWin (pancaked / driven / sealed / stale / slow / fast / whiff / free), his shed time and the push / drive updateLine reads
+const RB_OUT = ['pancaked', 'driven', 'sealed', 'stale', 'slow', 'fast'];
+function runBlockRoll(r, sy, dk) {
+  const B = RUN_BLOCK, W = B.w, help = rbpLive() && rbp.helpers ? rbp.helpers : null;
+  let n = 0, oz = 0;
+  const add = b => { n++; oz += W.rbk * rz(b, 'rbk') + W.bstr * rz(b, 'str') + W.rbl * 2 * ((b.rbl ?? 0.5) - 0.5) + W.wt * wz(b) - W.ht * hz(b); };
+  for (const b of ols) if (b.assign === r) add(b);
+  if (help) for (const b of help) if (b.assign === r && !ols.includes(b) && b !== runner) add(b);
+  let win, p = 0;
+  if (!n) win = 'free';   // (nobody on him by design: the read key, a free man)
+  else if (Math.random() < r.runWhP) win = 'whiff';
+  else {
+    const e = W.rst * rz(r, 'rst') + W.str * rz(r, 'str') + W.prs * rz(r, 'prs') + W.wt * wz(r) - W.ht * hz(r) - oz / n - (n > 1 ? B.dbl * (n - 1) : 0) - B.adjK * ((r.rblAdj || 0) + (r.pullHold || 0)) + dk;
+    r.runE = e;
+    let tot = 0;
+    for (const k of RB_OUT) tot += B.odds[k] * Math.exp(B.sh[k] * B.k * e) * (sy ? (B.sh[k] > 0 ? SHORT_YARDAGE.stuff : B.sh[k] < -0.8 ? SHORT_YARDAGE.big : 1) : 1);
+    let roll = Math.random() * tot;
+    for (const k of RB_OUT) { const w = B.odds[k] * Math.exp(B.sh[k] * B.k * e) * (sy ? (B.sh[k] > 0 ? SHORT_YARDAGE.stuff : B.sh[k] < -0.8 ? SHORT_YARDAGE.big : 1) : 1); if (k === 'fast') p = w / tot; if (!win && (roll -= w) <= 0) win = k; }
+    win = win || 'stale';
+  }
+  r.runFastP = win === 'free' ? 1 : r.runWhP + (1 - r.runWhP) * p;   // (the bench's T-RUN-SHED reads it)
+  const t = B.t[win];
+  r.runWin = win; r.runPush = B.push[win] * YD; r.runDrive = B.drive[win] * YD;
+  r.shedAt = clock + t[0] + Math.random() * t[1];
+}
 const RUN_HELP ='WASD / IJKL / arrows run  2xW/2xS juke  V dive  R spin  hold Q stiff arm  hold C truck  hold G protect';
 

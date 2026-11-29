@@ -1071,7 +1071,7 @@ function coldPlayTick(dt) {
   if (L.ph === 'pre' || L.ph === 'snap' || L.ph === 'held') game.secs = P.clock;
   else game.secs = L.done ? P.clockAfter : Math.max(P.clockAfter + (P.after === 'td' ? 0 : 0.4), game.secs);
   // the rush: everyone held, the one scripted loser wins at his second
-  if (state !== 'pre' && state !== 'done') for (const d of dl) { if (d.move === 'spin') d.move = 'swim'; d.spinFx = 0;   // (no rusher ever spins: the spin in this play is the QB's)
+  if (state !== 'pre' && state !== 'done') for (const d of dl) { if (d.move === 'spin' || d.move === 'ispin') d.move = 'swim'; d.spinFx = 0;   // (no rusher ever spins: the spin in this play is the QB's)
     if (d === L.loser && P.rush && !L.rolled) { if (!d.shed && clock < P.rush.lose.at) d.shedAt = P.rush.lose.at; } else if (!d.shed) d.shedAt = 99; }
   if (L.ph === 'held') return;   // (a retry's transition is still on screen)
   if (L.ph === 'pre') {

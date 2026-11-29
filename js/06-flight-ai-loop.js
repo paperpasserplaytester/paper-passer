@@ -2920,6 +2920,7 @@ function update(dt) {  if (dt <= 0 || FT.ask) return;   // (field tutorial: the 
     if (!game.over && !game.pendingQuarter) proceed();
   }
   { const L = updList(dl, recs, back7); for (let i = 0; i < L.length; i++) { const r = L[i]; if (r.swimLeft > 0) r.swimLeft = Math.max(0, r.swimLeft - dt); } }   // the swim's arm-over
+  { const A = allPlayers(); for (let i = 0; i < A.length; i++) { const q = A[i]; if (q.rlk && q.rlt < q.rld) q.rlt += dt; } }   // (v0.81 move looks' clocks)
   for (const r of defenders()) { if (r.spinFx > 0) r.spinFx = Math.max(0, r.spinFx - dt); if (r.bullFx > 0) r.bullFx = Math.max(0, r.bullFx - dt); }
   if (fgExit.length && state !== 'kick' && state !== 'pre' && state !== 'punt') { slSubFlush(); fgExit = []; }   // (anyone still walking off finishes as a sideline person: slSubFlush)   // (the swapped-out players' stand-ins only exist during a unit change: never left standing as duplicates once the next play is under way)
   if (state !== 'pre' && state !== 'done') recordSnap();

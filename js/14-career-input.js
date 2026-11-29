@@ -335,6 +335,7 @@ function drawCareer() {
     });
   });
   menuBtn(MENU_NEXT, 'CONTINUE', RES.bright);
+  wsLgRowDraw(WS_LG_ROW.full);
 }
 // touch screens: a hidden text input takes the focus so the phone's keyboard comes up for the name fields
 const KB_TOUCH = ('ontouchstart' in window) || (window.matchMedia && matchMedia('(pointer: coarse)').matches);
@@ -384,6 +385,7 @@ function drawQuickCareer() {
   });
   if (career.nameErr && now - career.nameErr < 2500) { ctx.fillStyle = '#d52b2b'; ctx.font = `bold 17px ${CAR_HAND}`; ctx.textAlign = 'center'; ctx.fillText('sign both lines to go on!', W / 2, 272); }
   menuBtn(QC.go, 'START ▸', IN_GAME_PAPER.green, 26);
+  wsLgRowDraw(WS_LG_ROW.quick);
 }
 // v0.77: every new franchise = name -> locker (the questionnaire's locker page alone) -> franchise 2+ one card: ROOKIE (the field tutorial, the setup questions after game 1) or
 // VETERAN (everything open, no notes or tours, a "same settings?" card). The first franchise ever skips the card and is ROOKIE (ftFirstEver).
@@ -1347,12 +1349,14 @@ function careerClick(p) {
   if (career.quick) {   // (the first-launch card: the name lines and START only)
     if (KB_TOUCH) { if (!kbIn) kbSetup(); kbSync(); }
     if (career.path === 'ask') { career.focus = null; ftPathClick(p); return; }
+    if (wsLgRowClick(p, WS_LG_ROW.quick)) { career.focus = null; return; }
     if (career.focus || !inBtn(p, QC.go)) return;
     if (!String(career.first || '').trim() || !String(career.last || '').trim()) { career.nameErr = performance.now(); career.focus = String(career.first || '').trim() ? 'last' : 'first'; return; }
     qsOpen(true, 'locker'); return;   // (v0.77: the locker page alone, then the start)
   }
   if (KB_TOUCH) { if (!kbIn) kbSetup(); kbSync(); }
   if (career.focus) return;
+  if (wsLgRowClick(p, WS_LG_ROW.full)) return;
   if (inBtn(p, COACH_FACE_BOX)) { coachOpen('franchise'); return; }
   if (career.roll) return;   // (the dice are still rolling)
   const pg = Math.max(0, Math.min(ORIGINS.length - ORIGIN_SHOW, carOP));
@@ -1373,6 +1377,7 @@ function careerClick(p) {
 }
 function careerStart() {   // the questionnaire's START SEASON: a new franchise
   resetWorld();   // (a new career never inherits the rosters of the franchise that was loaded before)
+  wsUnapply(); { const lb = career.lg && wsLeagueBody(career.lg); if (lb) wsApply(lb); delete career.lg; }   // (nor its names / colours; a workshop league picked on the sign card comes in here)
   careerReset(); leagueReset();   // (nor its bought cap / roster spots, XP bank, coach progress, practice, goals, tips)
   suspended = null; resumeRoster = null; simMenu = false; simMode = 'none';   // (nor the game you left in the old franchise: with the same team, PLAY used to RESUME it here)
   curSlot = null; PST = {}; LPST = {}; HOF = []; pstStash = null;   // (nor its stats: nothing may be written to the old save's slot before the new one is assigned)
@@ -2337,6 +2342,7 @@ canvas.addEventListener('pointerdown', e => {
     if (results.screen === 'jobs') { if (e.button === 0) jobsClick(pointerPos(e)); return; }
     if (results.screen === 'records') { if (e.button === 0) recClick(pointerPos(e)); return; }
     if (results.screen === 'ach') { if (e.button === 0) achClick(pointerPos(e)); return; }
+    if (results.screen === 'workshop') { if (e.button === 0) wsdDown(pointerPos(e)); return; }   // (// --- workshop desk)
     if (results.screen === 'league') { if (e.button === 0) lgvClick(pointerPos(e)); return; }
     if (results.screen === 'chof') { if (e.button === 0) chofClick(pointerPos(e)); return; }
     if (results.screen === 'result' && results.pay && !results.injAlert) { if (e.button === 0) payClick(); return; }
@@ -3520,6 +3526,268 @@ function resetWorld() {
   FA_POOL = []; TEND = { games: [], cur: tendNew() }; krTags = {};
   try { localStorage.setItem(KR_KEY, JSON.stringify(krTags)); localStorage.removeItem(TEND_KEY); } catch (e) {}
 }
+// --- workshop engine
+// Custom players / teams / leagues from the WORKSHOP (the desk screens write `pocketPasser.ws`; this section only reads it). A league always has
+// the 32 stock slot keys, so schedules, divisions and every table keyed by team stay as they are: a team moved to another division sits in another
+// slot. The IDENTITY (names, colours, logo, end-zone text, climate) is written into NFL / LOGOS / WX_CLIMATE in place; WS_STOCK = the stock one.
+// League = { id, name, v: 1, teams: { slot: team } }; team = { id, src, city, nick, abbr, helmet, home, away, alt, logo, climate, ez, roster, staff }.
+// A stock `at` = raw + the team's parity edge + the ability's boost, so the fixer clamps raw and keeps that offset (a made-up man: at = raw).
+const WSE = { key: 'pocketPasser.ws', lgKey: 'pocketPasser.ws.lg.', attrMax: 15, attrDef: 8, offMax: 4, logoPx: 200, nameMax: 30,
+  need: { QB: 1, RB: 1, WR: 2, TE: 2, OL: 2, DL: 2, LB: 2, CB: 2, S: 2, K: 1 }, cur: null, gen: 0 };   // attrMax = what upgrades can reach (upgOpen: raw < 15; speed groups go to SPEED_ABS.cap); offMax = the most a stock `at` sits off raw; need = fewest named men a group (the stock minimum; placeRoster fills the rest with unnamed bench); cur = the applied identity per slot (null = stock); gen = bumped on every identity change
+const WS_ID_F = ['city', 'nick', 'helmet', 'home', 'away', 'alt'];
+const WS_STRIP = ['cond', 'inj', 'morale', 'rehab', 'limited', 'benchNext', 'outGame', 'missed', 'xp', 'upg', 'upgAttr', 'bd', 'scout', 'seen', 'flag', 'rep', 'scQ', 'warn',
+  'tagged', 'walk', 'xAsk', 'inc', 'capCut', 'potCaps', 'potBuys', 'xfBought', 'lock', 'fresh', 'rookie', 'xf', 'gs', 'snaps', 'perf'];   // per-franchise fields a workshop player never carries
+const WS_STOCK = { nfl: JSON.parse(JSON.stringify(NFL)), clim: Object.fromEntries(Object.entries(WX_CLIMATE).map(([k, v]) => [k, v.slice()])), logo: {} };   // (logos are cut async: taken in wsLogosReady)
+const wsClone = o => JSON.parse(JSON.stringify(o));
+const wsHex = (c, d) => typeof c === 'string' && /^#([0-9a-f]{3}|[0-9a-f]{6})$/i.test(c) ? c : d;
+function wsLoad() { try { return lsJson(localStorage.getItem(WSE.key)) || null; } catch (e) { return null; } }
+function wsLeagueBody(id) { try { return id ? lsJson(localStorage.getItem(WSE.lgKey + id)) || null : null; } catch (e) { return null; } }
+function wsLeagues() {   // (the desk's league list; the stored text is parsed again only when it changed: the sign card reads it every paint)
+  const raw = localStorage.getItem(WSE.key);
+  if (raw !== WSE.lgRaw) { WSE.lgRaw = raw; let s = null; try { s = lsJson(raw); } catch (e) {} WSE.lgList = s && Array.isArray(s.leagues) ? s.leagues.filter(l => l && l.id) : []; }
+  return WSE.lgList;
+}
+// the sign cards' LEAGUE row (hidden while the desk has no leagues): cycles STOCK -> each league -> STOCK, kept in career.lg
+const WS_LG_ROW = { quick: { x: 470, y: 426, w: 340, h: 50 }, full: { x: 1040, y: 540, w: 220, h: 68 } };
+function wsLgRowDraw(b) {
+  const L = wsLeagues();
+  if (!L.length) return;
+  const cur = L.find(l => l.id === career.lg);
+  if (!cur) delete career.lg;
+  menuBtn(b, `LEAGUE:${b.h > 60 ? '\n' : ' '}${cur ? String(cur.name || 'CUSTOM').toUpperCase().slice(0, 14) : 'STOCK'}`, RES.bright, b.h > 60 ? 18 : 20);   // (the full screen's narrow row: two lines)
+}
+function wsLgRowClick(p, b) {
+  const L = wsLeagues();
+  if (!L.length || !inBtn(p, b)) return false;
+  const i = L.findIndex(l => l.id === career.lg);
+  if (i + 1 < L.length) career.lg = L[i + 1].id; else delete career.lg;
+  return true;
+}
+// the stock league as a league object
+function wsStockLeague() {
+  const teams = {};
+  for (const k of Object.keys(WS_STOCK.nfl)) {
+    const n = WS_STOCK.nfl[k];
+    teams[k] = { id: 'stock-' + k, src: k, city: n.city, nick: n.nick, abbr: k, helmet: n.helmet, home: n.home.slice(), away: n.away.slice(), alt: n.alt.slice(),
+                 logo: null, climate: k, ez: n.nick, roster: wsClone(DEFAULT_WORLD.roster[k] || []), staff: null };
+  }
+  return { id: 'stock', name: 'STOCK', v: 1, teams };
+}
+// the loaded franchise's league as one (identity as applied, rosters / staff as they are now)
+function wsWorldLeague() {
+  const teams = {};
+  for (const k of Object.keys(WS_STOCK.nfl)) {
+    const n = NFL[k], c = WSE.cur && WSE.cur[k];
+    teams[k] = { id: 'world-' + k, src: c ? c.src : k, city: n.city, nick: n.nick, abbr: n.abbr || k, helmet: n.helmet, home: n.home.slice(), away: n.away.slice(), alt: n.alt.slice(),
+                 logo: c ? c.logo || null : null, climate: c ? c.climate : k, ez: n.ez || n.nick, roster: wsClone(ROSTER[k] || []), staff: STAFF[k] ? wsClone(STAFF[k]) : null };
+  }
+  return { id: 'world', name: 'FRANCHISE', v: 1, teams };
+}
+// a player made legal (in place): returns what was changed
+function wsFixPlayer(p) {
+  const ch = [];
+  if (!p || typeof p !== 'object') return ['not a player'];
+  if (!TAG_GROUP[p.tag]) { const g0 = ATTRS[p.group] ? p.group : 'WR'; p.tag = Object.keys(TAG_GROUP).find(t => TAG_GROUP[t] === g0); ch.push('tag'); }
+  const g = TAG_GROUP[p.tag];
+  if (p.group !== g) { p.group = g; ch.push('group'); }
+  const nm = typeof p.name === 'string' && p.name.trim() ? p.name.trim().slice(0, WSE.nameMax) : 'Walk On';
+  if (p.name !== nm) { p.name = nm; ch.push('name'); }
+  const parts = p.name.replace(/ (Jr|Sr|II|III|IV)$/, '').split(' '), sh = `${p.name[0]}.${parts.slice(1).join(' ')}`;
+  if (p.short !== sh) { p.short = sh; ch.push('short'); }
+  // the ability first: a boost he no longer has comes off `at` (when `at` still carries it)
+  const ab = p.ability && ABIL_DEFS[p.ability];
+  let rmB = null;
+  if ((p.ability != null || p.tier != null) && (!ab || !(ab.pos.includes(g) || ab.pos.includes(p.tag)) || p.tier !== ab.tier)) {
+    rmB = p.boost || null; delete p.boost; p.ability = null; p.tier = null; ch.push('ability');
+  }
+  const raw = p.raw && typeof p.raw === 'object' ? p.raw : {}, at = p.at && typeof p.at === 'object' ? p.at : {}, R = {}, A = {};
+  for (const a of ATTRS[g]) {
+    const mx = a === 'spd' && SPEED_ABS.groups.includes(g) ? SPEED_ABS.cap : WSE.attrMax;
+    let r = raw[a] != null ? +raw[a] : +at[a];
+    if (!isFinite(r)) r = WSE.attrDef;
+    const v = Math.max(1, Math.min(mx, Math.round(r)));
+    let off = raw[a] != null && isFinite(+at[a]) ? +at[a] - +raw[a] : 0;
+    if (rmB && rmB[a] && off >= rmB[a] - 1e-9) off -= rmB[a];
+    if (!isFinite(off) || Math.abs(off) > WSE.offMax) off = 0;
+    const av = v + off;   // (a boosted stock speed may sit over the cap: spdCapTop caps how fast he runs)
+    if (v !== raw[a] || av !== at[a]) ch.push(a);
+    R[a] = v; A[a] = av;
+  }
+  for (const k of Object.keys(raw)) if (!(k in R)) ch.push(k);
+  p.raw = R; p.at = A;
+  const sc = scoreOf(p), st = starsOfScore(sc), pp = Math.min(ATTR_TOTAL, Math.max(sc, isFinite(+p.potPts) ? +p.potPts : sc));
+  if (p.stars !== st) { p.stars = st; ch.push('stars'); }
+  if (p.potPts !== pp) { p.potPts = pp; ch.push('potPts'); }
+  if (p.potential !== starsOfScore(pp)) { p.potential = starsOfScore(pp); ch.push('potential'); }
+  if (!p.face || typeof p.face !== 'object' || !FACE_SKINS[p.face.skin] || !FACE_HAIRS[p.face.hc]) { p.face = makeFace(Math.random); ch.push('face'); }
+  const f = p.face, lk = { skin: FACE_SKINS[f.skin], hair: FACE_HAIRS[f.hc], style: LOOK_STYLE[f.hair], beard: f.facial >= 3 };
+  if (JSON.stringify(lk) !== JSON.stringify(p.look)) { p.look = lk; ch.push('look'); }
+  if (g === 'QB') { if (p.hand !== 'L' && p.hand !== 'R') { p.hand = 'R'; ch.push('hand'); } }
+  else if ('hand' in p && p.hand !== 'L' && p.hand !== 'R') { delete p.hand; ch.push('hand'); }
+  const n = String(Math.max(0, Math.min(99, parseInt(p.num, 10) || 0)));
+  if (p.num !== n) { p.num = n; ch.push('num'); }
+  const num = (k, lo, hi, d) => { const v = +p[k], w = isFinite(v) ? Math.max(lo, Math.min(hi, Math.round(v))) : d; if (w !== p[k]) { p[k] = w; ch.push(k); } };
+  num('age', 20, 45, 25); num('years', 1, 7, 1); num('ht', 64, 84, 74); num('wt', 160, 380, 230); num('trade', 0, 5, 3);
+  if (!(isFinite(+p.salary) && +p.salary >= 0)) { p.salary = 1; ch.push('salary'); }
+  for (const k of WS_STRIP) if (k in p) { delete p[k]; ch.push(k); }
+  fill5(p);
+  return ch;
+}
+// a team made legal (in place): returns what was changed / filled (the desk shows it)
+function wsFixTeam(t) {
+  const ch = [];
+  if (!t || typeof t !== 'object') return ['not a team'];
+  const s = t.src && WS_STOCK.nfl[t.src] ? WS_STOCK.nfl[t.src] : null;
+  if (t.src && !s) ch.push('src');
+  if (!s) t.src = null;
+  const str = (k, d, mx) => { const v = typeof t[k] === 'string' && t[k].trim() ? t[k].trim().slice(0, mx) : d; if (v !== t[k]) { t[k] = v; ch.push(k); } };
+  str('city', s ? s.city : 'CUSTOM', 20); str('nick', s ? s.nick : 'TEAM', 16);
+  const ab = typeof t.abbr === 'string' ? t.abbr.toUpperCase().replace(/[^A-Z]/g, '') : '';
+  const abv = ab.length >= 2 && ab.length <= 4 ? ab : (t.src || t.nick.toUpperCase().replace(/[^A-Z]/g, '').slice(0, 3)).padEnd(2, 'X');
+  if (abv !== t.abbr) { t.abbr = abv; ch.push('abbr'); }
+  str('ez', t.nick, 16);
+  if (!wsHex(t.helmet)) { t.helmet = s ? s.helmet : '#888888'; ch.push('helmet'); }
+  for (const k of ['home', 'away']) {
+    const d = s ? s[k] : k === 'home' ? ['#444444', '#ffffff'] : ['#ffffff', '#444444'], a = Array.isArray(t[k]) ? t[k] : [];
+    const v = [wsHex(a[0], d[0]), wsHex(a[1], d[1])];
+    if (JSON.stringify(v) !== JSON.stringify(t[k])) { t[k] = v; ch.push(k); }
+  }
+  { const d = s ? s.alt : ['ALTERNATE', t.home[1], t.home[0]], a = Array.isArray(t.alt) ? t.alt : [];
+    const v = [typeof a[0] === 'string' && a[0] ? a[0].slice(0, 20) : d[0], wsHex(a[1], d[1]), wsHex(a[2], d[2])];
+    if (JSON.stringify(v) !== JSON.stringify(t.alt)) { t.alt = v; ch.push('alt'); } }
+  if (t.logo != null) {
+    const L = t.logo, v = typeof L === 'object' ? { shape: typeof L.shape === 'string' ? L.shape : 'disc', text: String(L.text == null ? t.abbr : L.text).slice(0, 4), c1: wsHex(L.c1, t.home[0]), c2: wsHex(L.c2, t.home[1]) } : null;
+    if (JSON.stringify(v) !== JSON.stringify(t.logo)) { t.logo = v; ch.push('logo'); }
+  } else t.logo = null;
+  if (!WS_STOCK.clim[t.climate]) { t.climate = t.src || 'KC'; ch.push('climate'); }
+  if (t.staff != null && typeof t.staff !== 'object') { t.staff = null; ch.push('staff'); }
+  if (!Array.isArray(t.roster)) { t.roster = []; ch.push('roster'); }
+  t.roster = t.roster.filter(p => p && typeof p === 'object');
+  for (const p of t.roster) { const c = wsFixPlayer(p); if (c.length) ch.push(`${p.name}: ${c.join(' ')}`); }
+  // the groups placeRoster and the special teams need: missing men = made-up rookies from the draft's generator (no franchise state)
+  let used = null;
+  for (const [g, n] of Object.entries(WSE.need)) {
+    for (let have = t.roster.filter(p => p.group === g).length; have < n; have++) {
+      used = used || new Set(Object.values(ROSTER).flat().map(p => p.name).concat(t.roster.map(p => p.name)));
+      const r = genRookie(g, 0.6, 0, used);
+      wsFixPlayer(r); t.roster.push(r); ch.push(`filled ${g}: ${r.name}`);
+    }
+  }
+  // numbers unique on the team (a later duplicate takes the lowest free number)
+  const nums = new Set();
+  for (const p of t.roster) {
+    if (nums.has(p.num)) { let k = 1; while (nums.has(String(k)) && k < 99) k++; ch.push(`${p.name}: num ${p.num} -> ${k}`); p.num = String(k); }
+    nums.add(p.num);
+  }
+  return ch;
+}
+// one slot's identity (what a save keeps)
+function wsIdentOf(k, t) { return { src: t.src || null, city: t.city, nick: t.nick, abbr: t.abbr, ez: t.ez, helmet: t.helmet, home: t.home.slice(), away: t.away.slice(), alt: t.alt.slice(), logo: t.logo || null, climate: t.climate || k }; }
+function wsIdentStock(k, id) {
+  const s = WS_STOCK.nfl[k];
+  return !id || id.src === k && !id.logo && id.climate === k && (id.abbr || k) === k && (id.ez || s.nick) === s.nick && WS_ID_F.every(f => JSON.stringify(id[f]) === JSON.stringify(s[f]));
+}
+// a logo spec baked to a canvas: the desk's stamp maker when it is there, else a plain disc in c1 with the text in c2
+function wsBakeLogo(spec) {
+  if (typeof wsLogoBake === 'function') { try { const c = wsLogoBake(spec, WSE.logoPx); if (c) return c; } catch (e) {} }
+  const n = WSE.logoPx, c = document.createElement('canvas'); c.width = c.height = n;
+  const g = c.getContext('2d'), t = spec.text || '', fs = n * (t.length > 2 ? 0.34 : 0.46);
+  g.fillStyle = spec.c1; g.beginPath(); g.arc(n / 2, n / 2, n * 0.47, 0, Math.PI * 2); g.fill();
+  g.fillStyle = spec.c2; g.textAlign = 'center'; g.textBaseline = 'middle';
+  g.font = `900 ${fs}px Impact, 'Arial Black', sans-serif`; g.fillText(t, n / 2, n / 2 + fs * 0.04);
+  return c;
+}
+function wsLogoFor(k, id) {
+  if (id.logo) return wsBakeLogo(id.logo);
+  if (!id.src) return wsBakeLogo({ shape: 'disc', text: id.abbr || k, c1: id.home[0], c2: id.home[1] });
+  return WS_STOCK.logo[id.src] || null;   // (sheet not cut yet: wsLogosReady puts it in)
+}
+// an identity per slot -> NFL / LOGOS / WX_CLIMATE in place (null = stock); never touches rosters
+function wsIdentSet(ident) {
+  for (const k of Object.keys(WS_STOCK.nfl)) {
+    const s = WS_STOCK.nfl[k], n = NFL[k], id = ident && ident[k];
+    for (const f of Object.keys(n)) if (!(f in s)) delete n[f];
+    Object.assign(n, wsClone(s));
+    if (WS_STOCK.logo[k]) LOGOS[k] = WS_STOCK.logo[k];
+    if (WS_STOCK.clim[k]) WX_CLIMATE[k] = WS_STOCK.clim[k].slice();
+    if (!id) continue;
+    for (const f of WS_ID_F) if (id[f] != null) n[f] = wsClone(id[f]);
+    if (id.abbr && id.abbr !== k) n.abbr = id.abbr;
+    if (id.ez && id.ez !== n.nick) n.ez = id.ez;
+    const L = wsLogoFor(k, id); if (L) LOGOS[k] = L;
+    const cl = WS_STOCK.clim[id.climate]; if (cl) WX_CLIMATE[k] = cl.slice();
+  }
+  WSE.cur = ident && Object.keys(ident).some(k => !wsIdentStock(k, ident[k])) ? ident : null;
+  wsCacheBump();
+}
+function wsUnapply() { wsIdentSet(null); }
+// the logo sheet is cut (07 cutSheet): keep the stock tiles, then put the applied identity's logos back over them
+function wsLogosReady() {
+  for (const k of Object.keys(WS_STOCK.nfl)) if (LOGOS[k]) WS_STOCK.logo[k] = LOGOS[k];
+  if (WSE.cur) wsIdentSet(WSE.cur);
+}
+// anything baked from team colours / logos / names is rebuilt
+function wsCacheBump() {
+  WSE.gen++;
+  try { AV_CACHE.clear(); BTN_SPR.clear(); } catch (e) {}
+  try { fieldImg = null; fieldImgAlt = null; } catch (e) {}
+  try { if (SL) SL.sprK = null; } catch (e) {}
+  try { if (crowdImg) crowdRebuildSoon(); } catch (e) {}
+}
+// a league into the live world: identity, rosters (deep copies of the fixed ones), staff (o.staff false = keep the slot's), team stars; returns what the fix changed per slot
+function wsApply(lg, o = {}) {
+  if (!lg || !lg.teams) return null;
+  const ident = {}, rep = {};
+  for (const k of Object.keys(WS_STOCK.nfl)) {
+    const t0 = lg.teams[k];
+    if (!t0) continue;
+    const t = wsClone(t0), c = wsFixTeam(t);
+    if (c.length) rep[k] = c;
+    ident[k] = wsIdentOf(k, t);
+    ROSTER[k] = t.roster;
+    if (t.staff && o.staff !== false) STAFF[k] = t.staff;
+  }
+  wsIdentSet(ident);
+  recalcTeamStars();
+  return rep;
+}
+// files: a workshop player / team / league ('wsPlayer' | 'wsTeam' | 'wsLeague'); an import is made legal before done(obj, changes)
+function wsExport(kind, obj) {
+  const nm = kind === 'wsPlayer' ? obj && obj.name : obj && (obj.name || [obj.city, obj.nick].filter(Boolean).join(' '));
+  return ioExport(kind, obj, `paper-passer-${String(nm || kind).toLowerCase().replace(/[^a-z0-9]+/g, '-')}`);
+}
+function wsImport(kind, done) {
+  ioImport(kind, d => {
+    if (!d || typeof d !== 'object' || kind === 'wsLeague' && (!d.teams || typeof d.teams !== 'object')) { ioToast('NOT A WORKSHOP FILE'); return; }
+    let ch = [];
+    if (kind === 'wsPlayer') ch = wsFixPlayer(d);
+    else if (kind === 'wsTeam') ch = wsFixTeam(d);
+    else {
+      for (const k of Object.keys(d.teams)) if (!WS_STOCK.nfl[k]) delete d.teams[k];
+      const st = wsStockLeague();
+      for (const k of Object.keys(WS_STOCK.nfl)) { if (!d.teams[k]) d.teams[k] = st.teams[k]; const c = wsFixTeam(d.teams[k]); if (c.length) ch.push(`${k}: ${c.join(', ')}`); }
+      d.v = 1;
+    }
+    done(d, ch);
+  });
+}
+// the desk's ACTIVE league for scrimmages (null = stock)
+function wsActiveLeague() { const s = wsLoad(); return s && s.active ? wsLeagueBody(s.active) : null; }
+// online is stock only: the stock rosters and identity back in an exhibition that had the active league
+function wsOnlStock() {
+  if (exhibition && exhibition.wsLg) {
+    const W0 = DEFAULT_WORLD, k0 = Object.keys(W0.roster)[0];
+    for (const k of Object.keys(W0.roster)) ROSTER[k] = wsClone(W0.roster[k]);
+    for (const k of Object.keys(W0.stars)) TEAM_STARS[k] = wsClone(W0.stars[k]);
+    Object.assign(TEAM_EDGE, W0.edge);
+    exhibition.wsLg = null; if (exhibition.world) exhibition.world.mark = ROSTER[k0];
+  }
+  wsUnapply();
+}
+if (Object.keys(LOGOS).length) wsLogosReady();   // (the sheet may be cut before this file loads)
+// a team's short name on screen (the slot key unless the workshop gave it one)
+const teamAbbr = k => NFL[k] && NFL[k].abbr || k;
+
 // a new franchise is its own league: every player's ratings and potential shift a little (FRESH.attr / FRESH.pot points), coordinators get
 // new stars (± FRESH.coach), traits and tendencies, a fresh free-agent market is rolled, and your coach gets his own leanings
 const FRESH = { attr: 0, pot: 0, coach: 0, fa: 24 };   // (attr / pot / coach = how far a new franchise's ratings, potentials and coordinator stars may drift from the stock teams: 0 = it starts with exactly the exhibition teams' rosters and stars)

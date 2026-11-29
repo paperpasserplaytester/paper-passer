@@ -5881,3 +5881,862 @@ function dlFormLines(team, L, people, C, over) {   // over false = the lines (dr
     }
   } } catch (e) { console.warn('mentor lines', e); } finally { ctx.restore(); }   // (back to the start depth on any path)
 }
+
+// --- workshop desk
+// WORKSHOP (v0.81): make your own players, teams and leagues on a craft desk. results.screen = 'workshop', state WSD, tunables WS_DESK.
+// Store (this file's): pocketPasser.ws = { v, cards, teams, leagues: [{ id, name, t, c (spine colours) }], active, tour } (lsPacked, read with lsJson),
+// each league body under pocketPasser.ws.lg.<id> ({ id, name, v, teams: { slotKey: team } }; written by a sliced chore, read in a chore).
+// The engine branch owns the new-career league row, the identity swap and the file format: its functions are only called inside
+// functions behind typeof (wsStockLeague, wsWorldLeague, wsFixPlayer, wsFixTeam, wsExport, wsImport). This file provides wsLogoBake.
+// Views: desk (stack, copier, binders, shoeboxes, loose cards) / card (the editor + extras drawer + STAR FACTOR stickers) /
+// binder (COVER = identity + logo stamp, SLEEVES = offense left, defense right, kicker pocket) / box (corkboard of divisions).
+// Looks: every clock is uiNow(), menuMoving only while an fx runs or a field is typed in; the desk art is baked once (ctxBake).
+const WS_KEY = 'pocketPasser.ws', WS_LG = 'pocketPasser.ws.lg.';
+const WS_DESK = {
+  mat: { x: 300, y: 112, w: 680, h: 500 }, stack: { x: 66, y: 316, w: 150, h: 196 }, copier: { x: 36, y: 26, w: 230, h: 168 },
+  mini: { w: 100, h: 136, gx: 112, gy: 160, cols: 6, rows: 3, x0: 314, y0: 124 },
+  binder: { x: 1000, y: 112, w: 46, h: 214, gap: 4, cols: 5, rows: 2, rowGap: 30 }, box: { x: 300, y: 8, w: 124, h: 92, gap: 12, max: 5 },
+  card: { x: 430, y: 112, w: 420, h: 440 }, attrMax: 15,   // the pentagon's outer ring = the cap (wsdMax): every base attribute stops at 15, SPEED too; only morale / condition (the game's hit) push a man past it
+  ht: [64, 84], wt: [150, 380], age: [20, 40], sal: [0.5, 60], yrs: [1, 6],
+  fly: 0.75, land: 0.18, copyT: 2.0, stampT: 1.5, slideT: 0.45, glintT: 0.3, coverT: 0.5, drawerT: 0.28, stickT: 0.35, eraseT: 0.5, swapT: 0.3,
+  sleeves: [['QB', 1], ['RB', 1], ['WR', 3], ['TE', 1], ['OL', 5], ['DL', 4], ['LB', 3], ['CB', 2], ['S', 2]],   // a binder's required sleeves (+ the kicker's pocket); the rest of a roster = his bench
+  tagOf: { QB: ['QB'], RB: ['RB'], WR: ['WR'], TE: ['TE'], OL: ['LT', 'LG', 'C', 'RG', 'RT'], DL: ['LE', 'DT', 'DT', 'RE'], LB: ['WLB', 'MLB', 'SLB'], CB: ['CB'], S: ['SS', 'FS'], K: ['K'] },
+  gcol: { QB: '#c0392b', RB: '#e67e22', WR: '#2e86c1', TE: '#16a085', OL: '#7b241c', DL: '#1b4f72', LB: '#6c3483', CB: '#1e8449', S: '#b7950b', K: '#717d7e' },
+  pencils: ['#c0392b', '#e67e22', '#f1c40f', '#27ae60', '#1e8449', '#16a085', '#2e86c1', '#1b4f72', '#0b1a3a', '#6c3483', '#a93226', '#7b241c', '#5d4037', '#b7950b', '#717d7e', '#000000', '#ffffff', '#c9b27c'],
+  shapes: ['shield', 'circle', 'star', 'bolt', 'paw', 'wave', 'diamond', 'hex', 'crown', 'flame'],
+  strip: ['cond', 'inj', 'benchNext', 'outGame', 'missed', 'xp', 'upg', 'scout', 'seen', 'flag', 'bd', 'rep', 'scQ', 'warn', 'walk', 'tagged', 'capCut', 'xAsk', 'inc', 'lock', 'potBuys', 'xfBought', 'fresh', 'hof'],   // per-franchise fields a copy leaves behind (wsFixPlayer does it when the engine is here)
+};
+const WSD_BTN = { x: W - 244, y: H - 244, w: 214, h: 70 };   // start screen, above ACHIEVEMENTS
+const WSD_B = {   // desk / editor / binder / box buttons
+  cpStock: { x: 36, y: 206, w: 230, h: 46 }, cpMine: { x: 36, y: 258, w: 230, h: 46 }, imp: { x: 130, y: 640, w: 150, h: 56 },
+  pgL: { x: 860, y: 616, w: 54, h: 40 }, pgR: { x: 920, y: 616, w: 54, h: 40 }, bpgL: { x: 1000, y: 616, w: 54, h: 40 }, bpgR: { x: 1196, y: 616, w: 54, h: 40 },
+  extras: { x: 990, y: 556, w: 126, h: 44 }, face: { x: 1124, y: 556, w: 126, h: 44 }, save: { x: 990, y: 606, w: 126, h: 44 }, exp: { x: 1124, y: 606, w: 126, h: 44 },
+  copy: { x: 990, y: 656, w: 126, h: 44 }, out: { x: 1124, y: 656, w: 126, h: 44 }, abL: { x: 1000, y: 500, w: 50, h: 36 }, abR: { x: 1190, y: 500, w: 50, h: 36 },
+  tabCov: { x: 60, y: 30, w: 170, h: 48 }, tabSlv: { x: 240, y: 30, w: 170, h: 48 }, bSave: { x: 700, y: 640, w: 150, h: 56 }, bExp: { x: 860, y: 640, w: 150, h: 56 }, bCopy: { x: 1020, y: 640, w: 150, h: 56 },
+  trL: { x: 124, y: 640, w: 40, h: 56 }, trR: { x: 640, y: 640, w: 40, h: 56 },
+  use: { x: 960, y: 520, w: 290, h: 50 }, open: { x: 960, y: 460, w: 290, h: 50 }, xSave: { x: 960, y: 580, w: 140, h: 50 }, xExp: { x: 1110, y: 580, w: 140, h: 50 },
+};
+let WSS = null, WSD = null, WSD_SLOTS = null, WSD_DIVS = null, wsdN = 0;   // WSS = the loaded index; WSD = the open desk (null = closed)
+const WSD_F = {}, wsdF = n => WSD_F[n] || (WSD_F[n] = `bold ${n}px monospace`);   // (font strings made once)
+const WSD_PT = { x: 0, y: 0 }, WSD_R = { x: 0, y: 0, w: 0, h: 0 };   // scratch: belong to the function that fills them, never kept
+const wsdId = k => `${k}${Date.now().toString(36)}${(wsdN++).toString(36)}`;
+const wsdK = (t0, now, T) => Math.max(0, Math.min(1, (now - t0) / 1000 / T));
+const wsdEase = k => 1 - (1 - k) * (1 - k);
+const wsdSlots = () => WSD_SLOTS || (WSD_SLOTS = Object.keys(NFL).filter(k => NFL[k] && NFL[k].conf).slice(0, 32));
+function wsdDivs() {
+  if (WSD_DIVS) return WSD_DIVS;
+  const d = {}, order = []; for (const k of wsdSlots()) { const c = NFL[k].conf; if (!d[c]) { d[c] = []; order.push(c); } d[c].push(k); }
+  return (WSD_DIVS = order.map(c => ({ name: c, keys: d[c] })));
+}
+function wsdSnd(k, v) { try { if (typeof sndRec === 'function') sndRec(k, v == null ? 0.6 : v); } catch (e) {} }
+
+// store
+function wsdLoad() {
+  if (WSS) return WSS;
+  try { WSS = lsJson(localStorage.getItem(WS_KEY)); } catch (e) { WSS = null; }
+  if (!WSS || WSS.v !== 1) WSS = { v: 1, cards: [], teams: [], leagues: [], active: null };
+  for (const k of ['cards', 'teams', 'leagues']) if (!Array.isArray(WSS[k])) WSS[k] = [];
+  return WSS;
+}
+function wsdSave() {   // the index, as a chore (a stringify of every desk binder is not a tap's work)
+  wsdLoad(); chore('wsIndex', () => { try { localStorage.setItem(WS_KEY, lsPacked(WSS)); } catch (e) { console.warn('workshop save', e); } return false; }, { key: 'wsIndex' });
+}
+const WSL = {};   // league bodies read this session (id -> body)
+function wsdLeague(id) {
+  if (WSL[id]) return WSL[id];
+  try { WSL[id] = lsJson(localStorage.getItem(WS_LG + id)); } catch (e) { console.warn('workshop league read', e); }
+  return WSL[id] || null;
+}
+function wsdLeagueSave(L) {   // sliced: one team's text a slice, packed + written in the last one
+  WSL[L.id] = L; const ks = Object.keys(L.teams), parts = []; let i = 0;
+  const m = WSS && WSS.leagues.find(x => x.id === L.id); if (m) { m.name = L.name; m.c = wsdLgCols(L); m.t = Date.now(); }
+  chore('wsLeague', until => {
+    while (i < ks.length) { parts.push(JSON.stringify(ks[i]) + ':' + JSON.stringify(L.teams[ks[i]])); i++; if (performance.now() > until) return true; }
+    const txt = `{"id":${JSON.stringify(L.id)},"name":${JSON.stringify(L.name)},"v":1,"teams":{${parts.join(',')}}}`;
+    try { localStorage.setItem(WS_LG + L.id, lzPack(txt)); } catch (e) { console.warn('workshop league save', e); }
+    return false;
+  }, { key: 'wsLg' + L.id });
+}
+const wsdLgCols = L => wsdSlots().slice(0, 8).map(k => { const t = L.teams[k]; return t ? t.home[0] : '#888'; });
+function wsdCopyPlayer(p) {   // a deep copy with the per-franchise fields stripped
+  const q = JSON.parse(JSON.stringify(p));
+  for (const k of WS_DESK.strip) delete q[k];
+  if (typeof wsFixPlayer === 'function') try { wsFixPlayer(q); } catch (e) { console.warn('wsFixPlayer', e); }   // (fixes in place; returns the list of changes)
+  return q;
+}
+function wsdTeamOf(k, roster) {   // a team (the contract's shape) copied from slot k's identity + a roster
+  const t = NFL[k] || {};
+  const T = { id: wsdId('t'), src: k, city: t.city || k, nick: t.nick || '', abbr: k, helmet: t.helmet || '#f4f4f4', home: (t.home || ['#22305a', '#ffffff']).slice(),
+    away: (t.away || ['#ffffff', '#22305a']).slice(), alt: (t.alt || ['ALT', '#0b1a3a', '#ffffff']).slice(), logo: null, climate: WX_CLIMATE[k] ? k : 'BUF', ez: t.nick || k,
+    roster: (roster || []).map(wsdCopyPlayer), staff: null };
+  return wsdFixT(T);
+}
+function wsdFixT(T) { if (typeof wsFixTeam === 'function') try { wsFixTeam(T); } catch (e) { console.warn('wsFixTeam', e); } return T; }   // (fixes in place)
+const wsdMax = () => typeof WSE === 'object' ? WSE.attrMax : WS_DESK.attrMax;   // the most a base attribute takes, every one (the engine's WSE.attrMax)
+const WSD_AVG = {};
+function wsdAvg(g, a) {   // the position's average (every team's men of that group)
+  const c = WSD_AVG[g] || (WSD_AVG[g] = {}); if (c[a] != null) return c[a];
+  let s = 0, n = 0; for (const k in ROSTER) for (const p of ROSTER[k]) if (p.group === g && p.raw && p.raw[a] != null) { s += p.raw[a]; n++; }
+  return (c[a] = n ? Math.round(s / n) : 10);
+}
+function wsdNewPlayer(tag) {   // a blank card: position average everywhere, a made-up face
+  tag = TAG_GROUP[tag] ? tag : 'QB'; const g = TAG_GROUP[tag], raw = {};
+  for (const a of ATTRS[g]) raw[a] = wsdAvg(g, a);
+  let s = (Date.now() + wsdN * 7919) % 2147483646 + 1; const r = () => (s = s * 16807 % 2147483647) / 2147483647;
+  const p = { tag, group: g, num: String(10 + Math.floor(r() * 80)), name: 'Blank Card', short: 'B.Card', at: Object.assign({}, raw), raw, age: 22, salary: 1, years: 3,
+    ht: g === 'OL' || g === 'DL' ? 77 : 73, wt: g === 'OL' || g === 'DL' ? 305 : g === 'K' ? 190 : 215, face: makeFace(r), look: null, hand: 'R', potPts: 0, potential: 1, stars: 1, ability: null, tier: null };
+  wsdLook(p); wsdRate(p); return p;
+}
+function wsdLook(p) {   // the on-field look follows the face (skin, hair colour, beard)
+  const f = p.face; if (!f) return;
+  const o = p.look || {}; p.look = { skin: FACE_SKINS[f.skin] || o.skin || '#c68c5a', hair: FACE_HAIRS[f.hc] || o.hair || '#17110d', style: o.style != null ? o.style : (f.hair || 0) % 4, beard: (f.facial || 0) > 0 };
+}
+function wsdRate(p) {   // attributes in range (1 to 15, every one), stars + potential redone
+  for (const a of ATTRS[p.group]) { const mx = wsdMax(p, a); p.raw[a] = Math.max(1, Math.min(mx, Math.round(+p.raw[a] || 1))); if (!p.at) p.at = {}; p.at[a] = p.raw[a]; }
+  const sc = scoreOf(p); p.stars = starsOfScore(sc);
+  if (!(p.potPts >= sc)) p.potPts = sc; p.potential = starsOfScore(p.potPts);
+}
+function wsdSetTag(p, tag) {   // a position magnet: a new group keeps the five numbers by spoke
+  const g = TAG_GROUP[tag]; if (!g) return;
+  if (g !== p.group) {
+    const A0 = ATTRS[p.group], A1 = ATTRS[g], raw = {}; for (let i = 0; i < 5; i++) raw[A1[i]] = p.raw[A0[i]];
+    p.raw = raw; p.at = Object.assign({}, raw);
+    if (p.ability && (!ABIL_DEFS[p.ability] || !ABIL_DEFS[p.ability].pos.includes(g))) { p.ability = null; p.tier = null; }
+  }
+  p.tag = tag; p.group = g; wsdRate(p);
+}
+function wsdNewTeam() {
+  return wsdFixT({ id: wsdId('t'), src: null, city: 'HOMETOWN', nick: 'PENCILS', abbr: 'HOM', helmet: '#f4f4f4', home: ['#2e86c1', '#ffffff'], away: ['#ffffff', '#2e86c1'],
+    alt: ['ALT', '#0b1a3a', '#f1c40f'], logo: { shape: 'shield', text: 'P', c1: '#2e86c1', c2: '#ffffff' }, climate: 'BUF', ez: 'PENCILS', roster: [], staff: null });
+}
+function wsdAddLeague(teams, name) {   // a new shoebox from a full set of slot teams
+  const id = wsdId('L'), L = { id, name, v: 1, teams };
+  WSS.leagues.push({ id, name, t: Date.now(), c: wsdLgCols(L) }); wsdLeagueSave(L); wsdSave(); return L;
+}
+function wsdNewLeague(kind) {   // a copy of the stock league (or the loaded franchise's), built in slices
+  const D = WSD, ks = wsdSlots(), teams = {}; let i = 0, eng = null, tried = false;
+  if (D) D.busy = true;
+  chore('wsCopyLg', until => {
+    if (!tried) { tried = true; try { const f = kind === 'mine' ? (typeof wsWorldLeague === 'function' && wsWorldLeague) : (typeof wsStockLeague === 'function' && wsStockLeague); if (f) eng = f(); } catch (e) { console.warn('workshop league copy', e); } }
+    if (eng && eng.teams) { wsdAddLeague(JSON.parse(JSON.stringify(eng.teams)), kind === 'mine' ? 'MY LEAGUE' : 'STOCK LEAGUE'); if (D) D.busy = false; return false; }
+    while (i < ks.length) { const k = ks[i++]; teams[k] = wsdTeamOf(k, ROSTER[k]); if (i < ks.length && performance.now() > until) return true; }
+    wsdAddLeague(teams, kind === 'mine' ? 'MY LEAGUE' : 'STOCK LEAGUE'); if (D) D.busy = false; return false;
+  });
+}
+
+// open / close / copy in
+function wsdOpen(from) {
+  wsdLoad();
+  if (!WSD) WSD = { from: from || (results ? results.screen : 'start'), view: 'desk', pg: 0, bpg: 0, made: 0, slid: 0, fx: [], hide: null, ed: null, bt: null, tab: 'cov', tr: 0,
+    L: null, Lm: null, sel: null, drag: null, down: null, ty: null, dr: false, drT: 0, abPg: 0, openT: 0, colT: 'home0', lv: 0, logoC: null, logoV: -1, bg: null, cop: null, busy: false };
+  results.screen = 'workshop';
+  if (!WSS.tour) { WSS.tour = 1; wsdSave(); try { tourStart('workshop', true); } catch (e) {} }
+}
+function wsdClose() {
+  const D = WSD; if (!D) return; wsdTypeEnd(false);
+  for (const c of [D.bg, D.cop, D.logoC]) if (c) try { freeCanvas(c); } catch (e) {}
+  results.screen = D.from && D.from !== 'workshop' ? D.from : 'start'; WSD = null;
+}
+function wsdCopyIn(kind, obj, from) {   // the photocopier: a copy of a card / team lands on the desk, the original never changes
+  wsdOpen(from); const D = WSD, now = uiNow() || performance.now();
+  let item = null;
+  if (kind === 'card') { item = wsdCopyPlayer(obj); WSS.cards.push(item); D.pg = Math.floor((WSS.cards.length - 1) / (WS_DESK.mini.cols * WS_DESK.mini.rows)); D.hide = item; }
+  else if (kind === 'team') { item = obj; WSS.teams.push(item); }
+  wsdSave(); D.view = 'desk'; D.fx.push({ k: 'copy', t0: now, kind, p: item, snd: 0 });
+}
+function wsdTake(o) {   // an imported file: a card, a binder or a shoebox (told apart by shape)
+  if (!o || !WSD) return; if (o.data && !o.group && !o.roster && !o.teams) o = o.data; if (o.obj) o = o.obj;
+  if (o.teams) { wsdAddLeague(o.teams, String(o.name || 'IMPORTED').slice(0, 24)); WSD.fx.push({ k: 'copy', t0: uiNow() || performance.now(), kind: 'box', snd: 0 }); return; }
+  if (o.roster) { o.id = wsdId('t'); wsdCopyIn('team', wsdFixT(o)); return; }
+  if (o.group && o.raw) wsdCopyIn('card', o);
+}
+const WSD_KIND = { card: 'wsPlayer', team: 'wsTeam', league: 'wsLeague' };   // (the engine's file kinds)
+function wsdExport(kind, obj) {
+  const k = WSD_KIND[kind] || kind;
+  if (typeof wsExport === 'function') { try { wsExport(k, obj); return; } catch (e) { console.warn('wsExport', e); } }
+  ioExport(k, obj, `paper-passer-${kind}`);
+}
+function wsdImport() {   // one IMPORT for all three kinds: the file says which, then the engine's own fixes run on it (wsImport takes one kind a picker)
+  const inp = document.createElement('input'); inp.type = 'file'; inp.accept = '.json,application/json';
+  inp.onchange = () => { const f = inp.files && inp.files[0]; if (!f) return; const rd = new FileReader();
+    rd.onerror = () => ioToast('COULD NOT READ THE FILE');
+    rd.onload = () => { let o = null; try { o = JSON.parse(rd.result); } catch (e) {}
+      if (!o || o.app !== IO.app || !o.data || !(o.v >= 1 && o.v <= IO.ver) || !Object.values(WSD_KIND).includes(o.kind)) { ioToast('NOT A WORKSHOP FILE'); return; }
+      const d = o.data;
+      try {
+        if (o.kind === 'wsPlayer' && typeof wsFixPlayer === 'function') wsFixPlayer(d);
+        else if (o.kind === 'wsTeam') wsdFixT(d);
+        else if (o.kind === 'wsLeague' && typeof WS_STOCK === 'object' && typeof wsStockLeague === 'function') {   // (the same clean-up as wsImport: stock slots only, missing slots from stock)
+          if (!d.teams || typeof d.teams !== 'object') { ioToast('NOT A WORKSHOP FILE'); return; }
+          for (const k of Object.keys(d.teams)) if (!WS_STOCK.nfl[k]) delete d.teams[k];
+          const st = wsStockLeague(); for (const k of Object.keys(WS_STOCK.nfl)) { if (!d.teams[k]) d.teams[k] = st.teams[k]; wsdFixT(d.teams[k]); }
+        }
+      } catch (e) { console.warn('workshop import', e); }
+      wsdTake(d);
+    };
+    rd.readAsText(f);
+  };
+  inp.click();
+}
+// text fields: tap a nameplate / number, type in pencil (the shared hidden input on touch, keys on a laptop)
+function wsdType(get, set, max, num, r) {
+  wsdTypeEnd(false); const D = WSD; if (!D) return;
+  D.ty = { get, set, max, num, r: r ? { x: r.x, y: r.y, w: r.w, h: r.h } : null, old: String(get()), t0: uiNow() || performance.now() };
+  if (r) { D.fx.push({ k: 'erase', t0: D.ty.t0, r: D.ty.r }); wsdSnd('eraser', 0.5); set(''); }   // (rubbed out, then written in pencil)
+  if (KB_TOUCH) { KB_T = { get, set: v => wsdTySet(v), done: () => wsdTypeEnd(false) }; try { if (!kbIn) kbSetup(); kbIn.maxLength = max; kbSync(); } catch (e) {} }
+}
+function wsdTySet(v) { const T = WSD && WSD.ty; if (!T) return; v = String(v); if (T.num) v = v.replace(/[^0-9.]/g, ''); else v = v.replace(/[^A-Za-z0-9 '\-.]/g, ''); T.set(v.slice(0, T.max)); }
+function wsdTypeEnd() {
+  const D = WSD; if (!D || !D.ty) return; const T = D.ty; D.ty = null; if (T.r && String(T.get()) === '' && T.old) T.set(T.old);   // (nothing written = the old text comes back)
+  if (KB_T && KB_T.done && KB_TOUCH) { KB_T = null; try { kbIn.maxLength = 14; kbSync(); } catch (e) {} }
+  if (D.ed && D.ed.p) { wsdRate(D.ed.p); D.ed.p.short = wsdShort(D.ed.p.name); }
+}
+const wsdShort = n => { const w = String(n || '').trim().split(/\s+/); return w.length > 1 ? `${w[0][0]}.${w.slice(1).join(' ')}` : w[0] || ''; };
+window.addEventListener('keydown', e => {
+  const D = WSD; if (!D || !D.ty || !results || results.screen !== 'workshop') return;
+  if (KB_TOUCH && typeof kbIn !== 'undefined' && kbIn && document.activeElement === kbIn) return;   // (the hidden input types it)
+  e.preventDefault(); e.stopPropagation();
+  if (e.key === 'Enter' || e.key === 'Escape' || e.key === 'Tab') { wsdTypeEnd(); return; }
+  const v = String(D.ty.get());
+  if (e.key === 'Backspace') wsdTySet(v.slice(0, -1)); else if (e.key.length === 1) wsdTySet(v + e.key);
+}, true);
+
+// the stamp logo (the engine draws team logos with it)
+function wsdLogoPath(g, shape) {
+  g.beginPath();
+  const poly = (pts) => { g.moveTo(pts[0], pts[1]); for (let i = 2; i < pts.length; i += 2) g.lineTo(pts[i], pts[i + 1]); g.closePath(); };
+  const ring = (n, R, r) => { for (let i = 0; i < n * (r ? 2 : 1); i++) { const a = -Math.PI / 2 + i * Math.PI * 2 / (n * (r ? 2 : 1)), q = r && i % 2 ? r : R; if (i) g.lineTo(50 + q * Math.cos(a), 52 + q * Math.sin(a)); else g.moveTo(50 + q * Math.cos(a), 52 + q * Math.sin(a)); } g.closePath(); };
+  if (shape === 'circle') g.arc(50, 50, 44, 0, Math.PI * 2);
+  else if (shape === 'star') ring(5, 48, 21);
+  else if (shape === 'bolt') poly([60, 4, 16, 56, 46, 56, 34, 96, 84, 40, 54, 40, 68, 4]);
+  else if (shape === 'paw') { g.ellipse(50, 66, 27, 22, 0, 0, Math.PI * 2); for (const [x, y] of [[22, 36], [39, 20], [61, 20], [78, 36]]) { g.moveTo(x + 11, y); g.arc(x, y, 11, 0, Math.PI * 2); } }
+  else if (shape === 'wave') { g.moveTo(6, 92); g.lineTo(6, 46); g.bezierCurveTo(22, 20, 38, 20, 50, 42); g.bezierCurveTo(62, 64, 80, 30, 94, 18); g.lineTo(94, 92); g.closePath(); }
+  else if (shape === 'diamond') poly([50, 4, 94, 50, 50, 96, 6, 50]);
+  else if (shape === 'hex') ring(6, 46, 0);
+  else if (shape === 'crown') poly([8, 86, 8, 28, 30, 54, 50, 14, 70, 54, 92, 28, 92, 86]);
+  else if (shape === 'flame') { g.moveTo(50, 4); g.bezierCurveTo(92, 40, 94, 72, 70, 92); g.quadraticCurveTo(50, 100, 30, 92); g.bezierCurveTo(6, 72, 12, 40, 50, 4); g.closePath(); }
+  else { g.moveTo(12, 8); g.lineTo(88, 8); g.lineTo(88, 48); g.quadraticCurveTo(88, 80, 50, 95); g.quadraticCurveTo(12, 80, 12, 48); g.closePath(); }   // shield
+}
+function wsLogoBake(spec, px, stamp) {   // -> a canvas px square with the stamp logo (stamp = the rubber-stamp look: a few ink gaps)
+  px = Math.max(16, Math.round(px || 128)); spec = spec || {};
+  const c = document.createElement('canvas'); c.width = c.height = px; const g = c.getContext('2d');
+  g.scale(px / 100, px / 100); g.lineJoin = 'round';
+  wsdLogoPath(g, spec.shape); g.fillStyle = spec.c1 || '#2e86c1'; g.fill(); g.lineWidth = 5; g.strokeStyle = spec.c2 || '#ffffff'; g.stroke();
+  const t = String(spec.text || '').slice(0, 2).toUpperCase();
+  if (t) {
+    g.font = `bold ${t.length > 1 ? 36 : 48}px ${HAND_FONT}`; g.textAlign = 'center'; g.textBaseline = 'middle';
+    const y = spec.shape === 'shield' || spec.shape === 'crown' || spec.shape === 'paw' ? 58 : 54;
+    g.lineWidth = 6; g.strokeStyle = spec.c1 || '#2e86c1'; g.strokeText(t, 50, y); g.fillStyle = spec.c2 || '#ffffff'; g.fillText(t, 50, y);
+  }
+  if (stamp) { let s = 99; const r = () => (s = s * 16807 % 2147483647) / 2147483647; g.globalCompositeOperation = 'destination-out'; for (let i = 0; i < 70; i++) { g.globalAlpha = 0.25 + r() * 0.6; g.beginPath(); g.arc(r() * 100, r() * 100, 0.6 + r() * 2.2, 0, Math.PI * 2); g.fill(); } }
+  return c;
+}
+
+// drawing: the baked desk + copier, then the view, then the fx on top
+function wsdRR(x, y, w, h, r) { ctx.beginPath(); ctx.moveTo(x + r, y); ctx.arcTo(x + w, y, x + w, y + h, r); ctx.arcTo(x + w, y + h, x, y + h, r); ctx.arcTo(x, y + h, x, y, r); ctx.arcTo(x, y, x + w, y, r); ctx.closePath(); }
+function wsdBgPaint() {   // (baked: the wood, the mat, the blank stack, the tools)
+  ctx.fillStyle = deskPattern() || '#8a6a44'; ctx.fillRect(0, 0, W, H);
+  const M = WS_DESK.mat;
+  ctx.fillStyle = 'rgba(40,25,10,0.35)'; wsdRR(M.x + 6, M.y + 8, M.w, M.h, 14); ctx.fill();
+  ctx.fillStyle = '#2f6f4e'; wsdRR(M.x, M.y, M.w, M.h, 14); ctx.fill();
+  ctx.strokeStyle = 'rgba(255,255,255,0.13)'; ctx.lineWidth = 1;
+  for (let x = M.x + 20; x < M.x + M.w; x += 20) { ctx.globalAlpha = (x - M.x) % 100 ? 0.6 : 1.4; ctx.beginPath(); ctx.moveTo(x, M.y + 6); ctx.lineTo(x, M.y + M.h - 6); ctx.stroke(); }
+  for (let y = M.y + 20; y < M.y + M.h; y += 20) { ctx.globalAlpha = (y - M.y) % 100 ? 0.6 : 1.4; ctx.beginPath(); ctx.moveTo(M.x + 6, y); ctx.lineTo(M.x + M.w - 6, y); ctx.stroke(); }
+  ctx.globalAlpha = 1; ctx.strokeStyle = '#1f5038'; ctx.lineWidth = 3; wsdRR(M.x, M.y, M.w, M.h, 14); ctx.stroke();
+  const S = WS_DESK.stack;   // the stack of blank cards
+  for (let i = 7; i >= 0; i--) {
+    ctx.save(); ctx.translate(S.x + S.w / 2 + (i % 3 - 1) * 2, S.y + S.h / 2 + i * 3); ctx.rotate((i % 2 ? 1 : -1) * 0.02 * (i % 4));
+    ctx.fillStyle = 'rgba(40,25,10,0.25)'; ctx.fillRect(-S.w / 2 + 4, -S.h / 2 + 5, S.w, S.h);
+    ctx.fillStyle = i ? '#efe8d4' : RES.bright; ctx.fillRect(-S.w / 2, -S.h / 2, S.w, S.h); ctx.strokeStyle = '#b9ae92'; ctx.lineWidth = 1.5; ctx.strokeRect(-S.w / 2, -S.h / 2, S.w, S.h);
+    ctx.restore();
+  }
+  ctx.fillStyle = RES.dim; ctx.font = wsdF(18); ctx.textAlign = 'center'; ctx.textBaseline = 'middle'; ctx.fillText('BLANK CARDS', S.x + S.w / 2, S.y + S.h / 2);
+  const pencil = (x, y, len, a, col) => {   // a pencil lying on the desk
+    ctx.save(); ctx.translate(x, y); ctx.rotate(a);
+    ctx.fillStyle = 'rgba(40,25,10,0.3)'; ctx.fillRect(3, 4, len, 12);
+    ctx.fillStyle = col; ctx.fillRect(0, 0, len - 22, 12); ctx.fillStyle = '#e8c9a0'; ctx.beginPath(); ctx.moveTo(len - 22, 0); ctx.lineTo(len, 6); ctx.lineTo(len - 22, 12); ctx.closePath(); ctx.fill();
+    ctx.fillStyle = '#333'; ctx.beginPath(); ctx.moveTo(len - 7, 4); ctx.lineTo(len, 6); ctx.lineTo(len - 7, 8); ctx.closePath(); ctx.fill();
+    ctx.fillStyle = '#e59aa6'; ctx.fillRect(-12, 0, 12, 12); ctx.fillStyle = '#b8b8b8'; ctx.fillRect(-3, 0, 5, 12); ctx.restore();
+  };
+  pencil(330, 650, 190, -0.04, '#f2c94c'); pencil(560, 676, 160, 0.07, '#c0392b'); pencil(80, 560, 150, -0.5, '#2e86c1');
+  ctx.save(); ctx.translate(760, 660); ctx.rotate(0.15); ctx.fillStyle = 'rgba(40,25,10,0.3)'; ctx.fillRect(-26, -12, 60, 30); ctx.fillStyle = '#ef9fae'; ctx.fillRect(-30, -16, 60, 30); ctx.fillStyle = '#2e5aa8'; ctx.fillRect(-30, -16, 26, 30); ctx.restore();   // the eraser
+  ctx.save(); ctx.translate(880, 664); ctx.rotate(-0.3); ctx.fillStyle = 'rgba(40,25,10,0.3)'; ctx.fillRect(-36, -8, 80, 24); ctx.fillStyle = '#f4f4f4'; ctx.fillRect(-40, -12, 64, 24); ctx.fillStyle = '#7d3c98'; ctx.fillRect(24, -12, 18, 24); ctx.fillStyle = '#c0392b'; ctx.fillRect(-26, -12, 24, 24); ctx.restore();   // the glue stick
+  const B = WS_DESK.binder; ctx.fillStyle = 'rgba(40,25,10,0.28)'; ctx.fillRect(B.x - 6, B.y + B.h + 2, B.cols * (B.w + B.gap) + 8, 10); ctx.fillRect(B.x - 6, B.y + 2 * B.h + B.rowGap + 2, B.cols * (B.w + B.gap) + 8, 10);   // shelf shadows
+}
+function wsdCopierPaint() {   // (baked: the boxy photocopier with its glass lid and tray)
+  const C = WS_DESK.copier, x = C.x, y = C.y;
+  ctx.fillStyle = 'rgba(40,25,10,0.35)'; wsdRR(x + 6, y + 10, C.w, C.h, 10); ctx.fill();
+  ctx.fillStyle = '#c9cbc6'; wsdRR(x, y + 30, C.w, C.h - 30, 10); ctx.fill(); ctx.strokeStyle = '#6d706b'; ctx.lineWidth = 2.5; ctx.stroke();
+  ctx.fillStyle = '#a9aca6'; ctx.fillRect(x + 10, y + 40, C.w - 20, 46);   // the glass bed
+  ctx.fillStyle = 'rgba(160,200,215,0.55)'; ctx.fillRect(x + 14, y + 44, C.w - 28, 38); ctx.strokeStyle = '#6d706b'; ctx.strokeRect(x + 14, y + 44, C.w - 28, 38);
+  ctx.fillStyle = '#d9dbd5'; ctx.fillRect(x + 6, y + 18, C.w - 12, 20); ctx.strokeRect(x + 6, y + 18, C.w - 12, 20);   // the lid, lifted
+  ctx.fillStyle = '#4a4d48'; ctx.fillRect(x + 20, y + 100, 90, 34); ctx.fillStyle = '#9be59a'; ctx.fillRect(x + 26, y + 106, 46, 22);   // the panel
+  ctx.fillStyle = '#3f8a5a'; ctx.beginPath(); ctx.arc(x + 92, y + 117, 9, 0, Math.PI * 2); ctx.fill();
+  ctx.fillStyle = '#b5b8b2'; ctx.fillRect(x + C.w - 60, y + 108, 74, 14); ctx.strokeRect(x + C.w - 60, y + 108, 74, 14);   // the tray
+  ctx.fillStyle = '#4a4d48'; ctx.font = wsdF(16); ctx.textAlign = 'left'; ctx.textBaseline = 'middle'; ctx.fillText('COPIER', x + 16, y + 152);
+}
+function wsdBake() {
+  const D = WSD, dk = darkOn();
+  if (!D.bg || D.bg._dk !== dk) { if (D.bg) try { freeCanvas(D.bg); } catch (e) {} D.bg = ctxBake(0, 0, W, H, wsdBgPaint); D.bg._dk = dk; if (D.cop) try { freeCanvas(D.cop); } catch (e) {} D.cop = ctxBake(WS_DESK.copier.x - 4, WS_DESK.copier.y, WS_DESK.copier.w + 30, WS_DESK.copier.h + 14, wsdCopierPaint); try { fpsQuiet(); } catch (e) {} }
+  const b = D.bg; ctx.drawImage(b, b._x, b._y, b._w, b._h);
+}
+function wsdCopierDraw(now) {   // the copier, shaking twice while a copy comes out
+  const c = WSD.cop; let dx = 0;
+  for (const f of WSD.fx) if (f.k === 'copy') { const t = (now - f.t0) / 1000; if (t > 0.9 && t < 1.25) dx = Math.sin((t - 0.9) / 0.35 * Math.PI * 4) * 3; }
+  ctx.drawImage(c, c._x + dx, c._y, c._w, c._h);
+}
+function wsdMini(p, x, y, w, h) {   // a loose card, small
+  const k = w / 100;
+  ctx.fillStyle = RES.shade; ctx.fillRect(x + 3 * k, y + 4 * k, w, h);
+  ctx.fillStyle = RES.bright; ctx.fillRect(x, y, w, h); ctx.strokeStyle = RES.line; ctx.lineWidth = 1.5; ctx.strokeRect(x, y, w, h);
+  ctx.fillStyle = WS_DESK.gcol[p.group] || RES.line; ctx.fillRect(x, y, w, 18 * k);
+  ctx.fillStyle = '#ffffff'; ctx.font = wsdF(Math.round(13 * k)); ctx.textBaseline = 'middle'; ctx.textAlign = 'left'; ctx.fillText(p.tag, x + 5 * k, y + 9.5 * k);
+  ctx.textAlign = 'right'; ctx.fillText(p.num, x + w - 5 * k, y + 9.5 * k);
+  if (p.face) drawAvatar(p.face, x + w / 2, y + 54 * k, 27 * k);
+  ctx.fillStyle = RES.line; ctx.textAlign = 'center'; ctx.font = wsdF(Math.round(12 * k)); ctx.fillText(p.short || p.name, x + w / 2, y + h - 34 * k, w - 8);
+  for (let i = 0; i < 5; i++) drawStar(x + w / 2 + (i - 2) * 17 * k, y + h - 15 * k, 6.5 * k, i + 1 <= p.stars ? '#ffd23f' : i + 0.5 <= p.stars ? '#ffeaa0' : 'rgba(0,0,0,0.06)', '#8a5a00', 1);
+  if (p.ability) drawStar(x + w - 9 * k, y + 28 * k, 8 * k, '#ffd23f', '#8a5a00', 1.5);
+}
+function wsdSlotXY(i) { const M = WS_DESK.mini, n = M.cols * M.rows, j = i % n; WSD_PT.x = M.x0 + (j % M.cols) * M.gx; WSD_PT.y = M.y0 + Math.floor(j / M.cols) * M.gy; return WSD_PT; }
+function wsdBinderRect(i) { const B = WS_DESK.binder, j = i % (B.cols * B.rows); WSD_R.x = B.x + (j % B.cols) * (B.w + B.gap); WSD_R.y = B.y + Math.floor(j / B.cols) * (B.h + B.rowGap); WSD_R.w = B.w; WSD_R.h = B.h; return WSD_R; }
+function wsdBoxRect(i) { const B = WS_DESK.box; WSD_R.x = B.x + i * (B.w + B.gap); WSD_R.y = B.y; WSD_R.w = B.w; WSD_R.h = B.h; return WSD_R; }
+function wsdSpine(t, r, label) {   // a binder standing on its spine, in its team colours
+  ctx.fillStyle = 'rgba(40,25,10,0.3)'; ctx.fillRect(r.x + 3, r.y + 4, r.w, r.h);
+  ctx.fillStyle = t ? t.home[0] : '#e6dfcc'; ctx.fillRect(r.x, r.y, r.w, r.h);
+  if (t) { ctx.fillStyle = t.home[1]; ctx.fillRect(r.x, r.y + 20, r.w, 8); ctx.fillRect(r.x, r.y + r.h - 28, r.w, 8); }
+  ctx.strokeStyle = 'rgba(0,0,0,0.45)'; ctx.lineWidth = 1.5; ctx.strokeRect(r.x, r.y, r.w, r.h);
+  ctx.fillStyle = '#d8d8d8'; ctx.beginPath(); ctx.arc(r.x + r.w / 2, r.y + r.h - 46, 6, 0, Math.PI * 2); ctx.fill();   // the finger hole
+  ctx.save(); ctx.translate(r.x + r.w / 2, r.y + r.h / 2 - 10); ctx.rotate(-Math.PI / 2);
+  ctx.fillStyle = t ? t.home[1] : RES.dim; ctx.font = wsdF(t ? 17 : 30); ctx.textAlign = 'center'; ctx.textBaseline = 'middle'; ctx.fillText(label, 0, 0, r.h - 70); ctx.restore();
+}
+function wsdBox(m, r, active) {   // a shoebox at the back, lid off, binder spines poking out
+  ctx.fillStyle = 'rgba(40,25,10,0.3)'; ctx.fillRect(r.x + 4, r.y + 6, r.w, r.h);
+  if (m) for (let i = 0; i < 8; i++) { ctx.fillStyle = m.c && m.c[i] || '#999'; ctx.fillRect(r.x + 8 + i * 13.5, r.y + 4 - (i % 3) * 3, 11, 30); }
+  ctx.fillStyle = m ? '#c79a62' : '#d8c3a0'; ctx.fillRect(r.x, r.y + 24, r.w, r.h - 24); ctx.strokeStyle = '#7a5530'; ctx.lineWidth = 2; ctx.strokeRect(r.x, r.y + 24, r.w, r.h - 24);
+  ctx.fillStyle = '#5a3c1e'; ctx.font = wsdF(m ? 14 : 30); ctx.textAlign = 'center'; ctx.textBaseline = 'middle'; ctx.fillText(m ? m.name : '+', r.x + r.w / 2, r.y + 58, r.w - 12);
+  if (active) drawStar(r.x + r.w - 12, r.y + 32, 9, '#ffd23f', '#8a5a00', 1.5);
+}
+function drawWorkshop() {
+  const D = WSD; if (!D) { results.screen = 'start'; return; }
+  const now = uiNow();
+  ctx.save();
+  try {
+    wsdBake();
+    if (D.view === 'card') wsdCardView(now); else if (D.view === 'binder') wsdBinderView(now); else if (D.view === 'box') wsdBoxView(now); else wsdDeskView(now);
+    wsdFxDraw(now);
+    if (D.ty) menuMoving = true;   // (the pencil's caret blinks while a field is typed in)
+    menuBtn(BACK_BTN, '', RES.bright, 22, backArrow);
+    menuBtn(TOUR_Q_BTN, '?', RES.bright, 26);
+  } catch (e) { console.warn('workshop draw', e); } finally { ctx.restore(); }
+}
+function wsdDeskView(now) {
+  const D = WSD, M = WS_DESK.mini, n = M.cols * M.rows;
+  wsdCopierDraw(now);
+  menuBtn(WSD_B.cpStock, 'COPY STOCK LEAGUE', RES.bright, 17);
+  if (D.from && D.from !== 'start') menuBtn(WSD_B.cpMine, 'COPY MY LEAGUE', RES.bright, 17);
+  menuBtn(WSD_B.imp, 'IMPORT', IN_GAME_PAPER.yellow, 20);
+  const L = WSS.leagues, b0 = Math.max(0, L.length - (WS_DESK.box.max - 1));   // the shoeboxes: the newest few + an empty one
+  for (let i = b0; i <= L.length; i++) wsdBox(L[i] || null, wsdBoxRect(i - b0), L[i] && WSS.active === L[i].id);
+  const T = WSS.teams, B = WS_DESK.binder, per = B.cols * B.rows - 1, t0 = D.bpg * per;   // the binders + a blank one
+  for (let i = 0; i <= per; i++) { const t = T[t0 + i]; if (i === per || t0 + i >= T.length) { wsdSpine(null, wsdBinderRect(i), '+'); break; } wsdSpine(t, wsdBinderRect(i), t.abbr); }
+  if (T.length > per) { menuBtn(WSD_B.bpgL, '<', RES.bright, 22); menuBtn(WSD_B.bpgR, '>', RES.bright, 22); }
+  const C = WSS.cards, c0 = D.pg * n;
+  for (let i = c0; i < Math.min(C.length, c0 + n); i++) { if (C[i] === D.hide) continue; const q = wsdSlotXY(i); wsdMini(C[i], q.x, q.y, M.w, M.h); }
+  if (C.length > n) { menuBtn(WSD_B.pgL, '<', RES.bright, 22); menuBtn(WSD_B.pgR, '>', RES.bright, 22); }
+  if (!C.length) { ctx.fillStyle = 'rgba(255,255,255,0.55)'; ctx.font = wsdF(22); ctx.textAlign = 'center'; ctx.textBaseline = 'middle'; ctx.fillText('Tap the blank cards to start one', WS_DESK.mat.x + WS_DESK.mat.w / 2, WS_DESK.mat.y + WS_DESK.mat.h / 2); }
+  if (D.busy) { ctx.fillStyle = '#fff4c9'; ctx.font = wsdF(16); ctx.textAlign = 'center'; ctx.fillText('copying...', WS_DESK.copier.x + WS_DESK.copier.w / 2, WS_DESK.copier.y + 10); }
+}
+
+// the card editor
+const WSD_E = { cx: 640, cy: 402, r0: 18, r1: 108, name: { x: 450, y: 124, w: 292, h: 42 }, num: { x: 752, y: 120, w: 84, h: 50 },
+  ru: { x: 362, y: 130, w: 46, h: 300 }, sc: { x: 312, y: 452, w: 108, h: 92 }, mag: { x: 302, y: 70, w: 34, h: 34, gap: 1.6 }, sheet: { x: 990, y: 112, w: 260, h: 380 } };
+const WSD_TAGS = Object.keys(TAG_GROUP);
+const WSD_DR = [['AGE', 'age'], ['POTENTIAL', 'pot'], ['PAY', 'sal'], ['YEARS', 'yrs'], ['HAND', 'hand']].map(([lab, k], i) => ({ lab, k,
+  m: { x: 0, y: 0, w: 36, h: 32, i }, p: { x: 0, y: 0, w: 36, h: 32, i }, col: i % 2, row: Math.floor(i / 2) }));
+function wsdCorner(i, v) { const a = -Math.PI / 2 + i * Math.PI * 2 / 5, r = WSD_E.r0 + (WSD_E.r1 - WSD_E.r0) * v / WS_DESK.attrMax; WSD_PT.x = WSD_E.cx + r * Math.cos(a); WSD_PT.y = WSD_E.cy + r * Math.sin(a); return WSD_PT; }
+function wsdAbils(g) {   // the STAR FACTORS his position can have, F -> S -> X
+  const c = wsdAbils.c || (wsdAbils.c = {}); if (c[g]) return c[g];
+  const o = { F: 0, S: 1, X: 2 }; return (c[g] = Object.keys(ABIL_DEFS).filter(k => ABIL_DEFS[k].pos.includes(g)).sort((a, b) => (o[ABIL_DEFS[a].tier] || 0) - (o[ABIL_DEFS[b].tier] || 0)));
+}
+const wsdHtTxt = h => `${Math.floor(h / 12)}'${h % 12}"`;
+function wsdCardView(now) {
+  const D = WSD, p = D.ed && D.ed.p; if (!p) { D.view = 'desk'; return; }
+  const E = WSD_E, C = WS_DESK.card;
+  for (let i = 0; i < WSD_TAGS.length; i++) {   // the position magnets
+    const t = WSD_TAGS[i], x = E.mag.x + i * (E.mag.w + E.mag.gap), on = t === p.tag, y = E.mag.y - (on ? 4 : 0);
+    ctx.fillStyle = 'rgba(0,0,0,0.3)'; ctx.fillRect(x + 2, y + 3, E.mag.w, E.mag.h);
+    ctx.fillStyle = WS_DESK.gcol[TAG_GROUP[t]]; ctx.fillRect(x, y, E.mag.w, E.mag.h); if (on) { ctx.strokeStyle = '#ffd23f'; ctx.lineWidth = 3; ctx.strokeRect(x, y, E.mag.w, E.mag.h); }
+    ctx.fillStyle = '#ffffff'; ctx.font = wsdF(t.length > 2 ? 11 : 14); ctx.textAlign = 'center'; ctx.textBaseline = 'middle'; ctx.fillText(t, x + E.mag.w / 2, y + E.mag.h / 2);
+  }
+  ctx.fillStyle = 'rgba(40,25,10,0.35)'; ctx.fillRect(C.x + 6, C.y + 8, C.w, C.h);   // the card
+  ctx.fillStyle = RES.bright; ctx.fillRect(C.x, C.y, C.w, C.h); ctx.strokeStyle = RES.line; ctx.lineWidth = 2.5; ctx.strokeRect(C.x, C.y, C.w, C.h);
+  ctx.fillStyle = WS_DESK.gcol[p.group]; ctx.fillRect(C.x, C.y, C.w, 6);
+  const T = D.ty, typing = k => T && T.r && T.r.x === k.x && T.r.y === k.y;   // nameplate + number
+  for (const [r, v] of [[E.name, p.name], [E.num, p.num]]) {
+    ctx.fillStyle = typing(r) ? '#fff9db' : '#f3eedf'; ctx.fillRect(r.x, r.y, r.w, r.h); ctx.strokeStyle = RES.dim; ctx.lineWidth = 1.5; ctx.strokeRect(r.x, r.y, r.w, r.h);
+    ctx.fillStyle = '#3a3a3a'; ctx.font = wsdF(r === E.num ? 30 : 24); ctx.textAlign = r === E.num ? 'center' : 'left'; ctx.textBaseline = 'middle';
+    const tx = r === E.num ? r.x + r.w / 2 : r.x + 10; ctx.fillText(v, tx, r.y + r.h / 2 + 1, r.w - 16);
+    if (typing(r) && Math.floor(now / 450) % 2 === 0) { const w = Math.min(ctx.measureText(v).width, r.w - 16); ctx.fillRect(r === E.num ? tx + w / 2 + 2 : tx + w + 2, r.y + 9, 2.5, r.h - 18); }
+  }
+  if (p.face) drawAvatar(p.face, C.x + 72, C.y + 120, 50);
+  ctx.textAlign = 'left'; ctx.fillStyle = RES.line; ctx.font = wsdF(20); ctx.fillText(p.tag, C.x + 140, C.y + 88);
+  ctx.font = wsdF(15); ctx.fillStyle = RES.dim; ctx.fillText(`AGE ${p.age}   ${wsdHtTxt(p.ht)}   ${p.wt} LB`, C.x + 140, C.y + 114);
+  for (let i = 0; i < 5; i++) { const x = C.x + 152 + i * 30, y = C.y + 146; drawStar(x, y, 11, i + 1 <= p.stars ? '#ffd23f' : i + 0.5 <= p.stars ? '#ffeaa0' : 'rgba(0,0,0,0.05)', '#8a5a00', 1.5);
+    if (i + 0.5 <= p.potential && i + 0.5 > p.stars) { ctx.strokeStyle = '#3f8a5a'; ctx.lineWidth = 2; ctx.beginPath(); ctx.arc(x, y, 15, 0, Math.PI * 2); ctx.stroke(); } }   // (green rings = room to grow)
+  if (p.ability && ABIL_DEFS[p.ability]) { drawStar(C.x + C.w - 34, C.y + 92, 22, '#ffd23f', '#8a5a00', 2); ctx.fillStyle = '#8a5a00'; ctx.font = wsdF(12); ctx.textAlign = 'center'; ctx.fillText(ABIL_DEFS[p.ability].name, C.x + C.w - 34, C.y + 128, 110); }
+  const A = ATTRS[p.group];   // the pentagon: drag a corner, or tap its number
+  ctx.strokeStyle = 'rgba(34,48,90,0.18)'; ctx.lineWidth = 1;
+  for (let lv = 5; lv <= WS_DESK.attrMax; lv += 5) { ctx.beginPath(); for (let i = 0; i < 5; i++) { const q = wsdCorner(i, lv); if (i) ctx.lineTo(q.x, q.y); else ctx.moveTo(q.x, q.y); } ctx.closePath(); ctx.stroke(); }
+  ctx.beginPath(); for (let i = 0; i < 5; i++) { const q = wsdCorner(i, p.raw[A[i]]); if (i) ctx.lineTo(q.x, q.y); else ctx.moveTo(q.x, q.y); } ctx.closePath();
+  ctx.fillStyle = 'rgba(46,134,193,0.28)'; ctx.fill(); ctx.strokeStyle = '#2e86c1'; ctx.lineWidth = 2.5; ctx.stroke();
+  for (let i = 0; i < 5; i++) {
+    const a = A[i], v = p.raw[a], q = wsdCorner(i, v), hx = q.x, hy = q.y, lk = v >= wsdMax(p, a);
+    ctx.fillStyle = D.drag && D.drag.k === 'attr' && D.drag.i === i ? '#ffd23f' : '#2e86c1'; ctx.beginPath(); ctx.arc(hx, hy, 7, 0, Math.PI * 2); ctx.fill();
+    const L = wsdCorner(i, WS_DESK.attrMax + 4.5), lx = L.x, ly = L.y;
+    ctx.fillStyle = T && T.ai === i ? '#c0392b' : RES.line; ctx.font = wsdF(19); ctx.textAlign = 'center'; ctx.textBaseline = 'middle'; ctx.fillText(T && T.ai === i ? T.get() + (Math.floor(now / 450) % 2 ? '' : '|') : v, lx, ly - 9);
+    ctx.fillStyle = RES.dim; ctx.font = wsdF(12); ctx.fillText(a.toUpperCase(), lx, ly + 9);
+    if (lk) { ctx.fillStyle = '#7a6a3a'; ctx.fillRect(lx + 18, ly - 14, 12, 10); ctx.strokeStyle = '#7a6a3a'; ctx.lineWidth = 2; ctx.beginPath(); ctx.arc(lx + 24, ly - 15, 4, Math.PI, 0); ctx.stroke(); }   // (the padlock: at the cap)
+  }
+  const R = E.ru, [h0, h1] = WS_DESK.ht;   // the height ruler
+  ctx.fillStyle = 'rgba(40,25,10,0.3)'; ctx.fillRect(R.x + 3, R.y + 4, R.w, R.h); ctx.fillStyle = '#e9d38a'; ctx.fillRect(R.x, R.y, R.w, R.h); ctx.strokeStyle = '#8a7330'; ctx.lineWidth = 1.5; ctx.strokeRect(R.x, R.y, R.w, R.h);
+  ctx.strokeStyle = '#5a4a20'; ctx.lineWidth = 1;
+  for (let h = h0; h <= h1; h++) { const y = R.y + R.h - (h - h0) / (h1 - h0) * R.h; ctx.beginPath(); ctx.moveTo(R.x + R.w, y); ctx.lineTo(R.x + R.w - (h % 12 ? (h % 2 ? 6 : 10) : 18), y); ctx.stroke(); }
+  const hy = R.y + R.h - (p.ht - h0) / (h1 - h0) * R.h; ctx.fillStyle = '#c0392b'; ctx.beginPath(); ctx.moveTo(R.x - 2, hy); ctx.lineTo(R.x - 14, hy - 8); ctx.lineTo(R.x - 14, hy + 8); ctx.closePath(); ctx.fill();
+  ctx.save(); ctx.translate(R.x + 14, R.y + R.h / 2); ctx.rotate(-Math.PI / 2); ctx.fillStyle = '#5a4a20'; ctx.font = wsdF(16); ctx.textAlign = 'center'; ctx.fillText(T && T.k === 'ht' ? T.get() + '|' : wsdHtTxt(p.ht), 0, 0); ctx.restore();
+  const S = E.sc, [w0, w1] = WS_DESK.wt;   // the bathroom scale
+  ctx.fillStyle = 'rgba(40,25,10,0.3)'; wsdRR(S.x + 3, S.y + 4, S.w, S.h, 12); ctx.fill(); ctx.fillStyle = '#e4e6e1'; wsdRR(S.x, S.y, S.w, S.h, 12); ctx.fill(); ctx.strokeStyle = '#7b7e79'; ctx.lineWidth = 2; ctx.stroke();
+  const dx = S.x + S.w / 2, dy = S.y + 40; ctx.fillStyle = '#ffffff'; ctx.beginPath(); ctx.arc(dx, dy, 28, Math.PI, 0); ctx.fill(); ctx.stroke();
+  const wa = Math.PI + (p.wt - w0) / (w1 - w0) * Math.PI; ctx.strokeStyle = '#c0392b'; ctx.beginPath(); ctx.moveTo(dx, dy); ctx.lineTo(dx + 24 * Math.cos(wa), dy + 24 * Math.sin(wa)); ctx.stroke();
+  ctx.fillStyle = '#3a3a3a'; ctx.font = wsdF(16); ctx.textAlign = 'center'; ctx.textBaseline = 'middle'; ctx.fillText(T && T.k === 'wt' ? T.get() + '|' : `${p.wt} lb`, dx, S.y + S.h - 18);
+  wsdSheet(p, now);
+  menuBtn(WSD_B.extras, D.dr ? 'CLOSE' : 'EXTRAS', IN_GAME_PAPER.yellow, 18); menuBtn(WSD_B.face, 'EDIT FACE', RES.bright, 18);
+  menuBtn(WSD_B.save, 'SAVE', IN_GAME_PAPER.green, 20); menuBtn(WSD_B.exp, 'EXPORT', RES.bright, 18); menuBtn(WSD_B.copy, 'COPY', RES.bright, 18);
+  if (D.ed.team) menuBtn(WSD_B.out, 'TAKE OUT', IN_GAME_PAPER.red, 17);
+  wsdDrawer(p, now);
+}
+function wsdSheet(p, now) {   // the STAR FACTOR sticker sheet: peel one onto the card, tap it again to peel it off
+  const S = WSD_E.sheet, L = wsdAbils(p.group), per = 9, pg = WSD.abPg, a0 = pg * per;
+  ctx.fillStyle = 'rgba(40,25,10,0.3)'; ctx.fillRect(S.x + 4, S.y + 5, S.w, S.h); ctx.fillStyle = '#fbf3d9'; ctx.fillRect(S.x, S.y, S.w, S.h); ctx.strokeStyle = '#c9b27c'; ctx.lineWidth = 1.5; ctx.strokeRect(S.x, S.y, S.w, S.h);
+  drawStar(S.x + 22, S.y + 22, 11, '#ffd23f', '#8a5a00', 1.5); ctx.fillStyle = '#8a5a00'; ctx.font = wsdF(18); ctx.textAlign = 'left'; ctx.textBaseline = 'middle'; ctx.fillText('STAR FACTOR', S.x + 40, S.y + 23);
+  for (let i = a0; i < Math.min(L.length, a0 + per); i++) {
+    const k = L[i], d = ABIL_DEFS[k], y = S.y + 50 + (i - a0) * 36, on = p.ability === k;
+    if (on) { ctx.strokeStyle = '#c9b27c'; ctx.setLineDash([4, 3]); ctx.strokeRect(S.x + 10, y - 15, 30, 30); ctx.setLineDash([]); }   // (the peeled spot)
+    else drawStar(S.x + 25, y, d.tier === 'X' ? 14 : 12, d.tier === 'X' ? '#ffd23f' : d.tier === 'S' ? '#ffe27a' : '#f6ecb0', '#8a5a00', 1.5);
+    ctx.fillStyle = on ? '#b07a10' : RES.line; ctx.font = wsdF(15); ctx.fillText(d.name, S.x + 48, y, S.w - 80);
+    ctx.fillStyle = RES.dim; ctx.font = wsdF(12); ctx.textAlign = 'right'; ctx.fillText(d.tier === 'X' ? 'STAR' : d.tier, S.x + S.w - 10, y); ctx.textAlign = 'left';
+  }
+  if (L.length > per) { menuBtn(WSD_B.abL, '<', RES.bright, 20); menuBtn(WSD_B.abR, '>', RES.bright, 20); }
+}
+function wsdDrawerVal(p, k) { return k === 'age' ? String(p.age) : k === 'pot' ? `${p.potential} *` : k === 'sal' ? `$${p.salary}M` : k === 'yrs' ? `${p.years} YR` : p.group === 'QB' ? (p.hand === 'L' ? 'LEFT' : 'RIGHT') : '-'; }
+function wsdTinyBtn(b, plus) {   // the drawer's - / + (plain pencilled boxes: too small for a button material)
+  ctx.fillStyle = RES.bright; ctx.fillRect(b.x, b.y, b.w, b.h); ctx.strokeStyle = RES.line; ctx.lineWidth = 1.5; ctx.strokeRect(b.x, b.y, b.w, b.h);
+  const cx = b.x + b.w / 2, cy = b.y + b.h / 2; ctx.lineWidth = 3; ctx.beginPath(); ctx.moveTo(cx - 8, cy); ctx.lineTo(cx + 8, cy); if (plus) { ctx.moveTo(cx, cy - 8); ctx.lineTo(cx, cy + 8); } ctx.stroke();
+}
+function wsdDrawer(p, now) {   // the extras drawer slides out under the card
+  const D = WSD, C = WS_DESK.card, k0 = wsdK(D.drT, now, WS_DESK.drawerT), k = D.dr ? wsdEase(k0) : 1 - wsdEase(k0);
+  if (k0 < 1) menuMoving = true; if (k <= 0.01) return;
+  const x = C.x + 12, w = C.w - 24, h = 150, y = C.y + C.h - 10;
+  ctx.save();
+  try {
+    ctx.beginPath(); ctx.rect(x - 6, y, w + 20, h * k + 12); ctx.clip();
+    const yy = y - h + h * k;
+    ctx.fillStyle = 'rgba(40,25,10,0.35)'; ctx.fillRect(x + 4, yy + 6, w, h); ctx.fillStyle = '#b98a56'; ctx.fillRect(x, yy, w, h); ctx.strokeStyle = '#6e4a24'; ctx.lineWidth = 2; ctx.strokeRect(x, yy, w, h);
+    ctx.fillStyle = '#f3eedf'; ctx.fillRect(x + 8, yy + 8, w - 16, h - 16);
+    for (const r of WSD_DR) {
+      const cx = x + 14 + r.col * (w / 2), cy = yy + 30 + r.row * 44;
+      ctx.fillStyle = RES.dim; ctx.font = wsdF(12); ctx.textAlign = 'left'; ctx.textBaseline = 'middle'; ctx.fillText(r.lab, cx, cy - 14);
+      r.m.x = cx; r.m.y = cy - 4; r.p.x = cx + 140; r.p.y = cy - 4;
+      wsdTinyBtn(r.m, false); wsdTinyBtn(r.p, true);
+      ctx.fillStyle = RES.line; ctx.font = wsdF(16); ctx.textAlign = 'center'; ctx.fillText(wsdDrawerVal(p, r.k), cx + 108, cy + 12, 66);
+    }
+  } finally { ctx.restore(); }
+}
+
+// the binder: COVER (identity + logo stamp) / SLEEVES (offense left, defense right, kicker pocket)
+const WSD_PG = { l: { x: 40, y: 92, w: 590, h: 530 }, r: { x: 650, y: 92, w: 590, h: 530 } };
+const WSD_COLT = [['helmet', 'HELMET'], ['home0', 'HOME'], ['home1', 'HOME 2'], ['away0', 'AWAY'], ['away1', 'AWAY 2'], ['alt1', 'ALT'], ['alt2', 'ALT 2'], ['lg1', 'LOGO'], ['lg2', 'LOGO 2']];
+const WSD_FLD = [['city', 'CITY', 14], ['nick', 'NICKNAME', 14], ['abbr', 'ABBR', 4], ['ez', 'END ZONE', 14]];
+function wsdCol(t, k) { return k === 'helmet' ? t.helmet : k === 'home0' ? t.home[0] : k === 'home1' ? t.home[1] : k === 'away0' ? t.away[0] : k === 'away1' ? t.away[1] : k === 'alt1' ? t.alt[1] : k === 'alt2' ? t.alt[2] : k === 'lg1' ? (t.logo && t.logo.c1) : (t.logo && t.logo.c2); }
+function wsdColSet(t, k, c) {
+  if (k === 'helmet') t.helmet = c; else if (k === 'home0') t.home[0] = c; else if (k === 'home1') t.home[1] = c; else if (k === 'away0') t.away[0] = c; else if (k === 'away1') t.away[1] = c;
+  else if (k === 'alt1') t.alt[1] = c; else if (k === 'alt2') t.alt[2] = c; else { wsdLogoOn(t); if (k === 'lg1') t.logo.c1 = c; else t.logo.c2 = c; }
+  WSD.lv++;
+}
+function wsdLogoOn(t) { if (!t.logo) t.logo = { shape: 'shield', text: (t.nick || t.city || 'P')[0], c1: t.home[0], c2: t.home[1] }; WSD.lv++; }
+function wsdSleeves(t) {   // [group, index, player or null] for every required sleeve
+  const out = [], by = {}; for (const p of t.roster) (by[p.group] = by[p.group] || []).push(p);
+  for (const [g, n] of WS_DESK.sleeves) for (let i = 0; i < n; i++) out.push([g, i, (by[g] || [])[i] || null]);
+  out.push(['K', 0, (by.K || [])[0] || null]); return out;
+}
+function wsdSleeveRect(j) {   // 0-10 offense (left page), 11-21 defense (right page), 22 = the kicker's pocket
+  if (j === 22) { WSD_R.x = 470; WSD_R.y = 470; WSD_R.w = 120; WSD_R.h = 140; return WSD_R; }
+  const P = j < 11 ? WSD_PG.l : WSD_PG.r, i = j < 11 ? j : j - 11;
+  WSD_R.x = P.x + 22 + (i % 4) * 140; WSD_R.y = P.y + 30 + Math.floor(i / 4) * 164; WSD_R.w = 120; WSD_R.h = 150; return WSD_R;
+}
+function wsdBinderView(now) {
+  const D = WSD, t = D.bt; if (!t) { D.view = 'desk'; return; }
+  const L = WSD_PG.l, R = WSD_PG.r;
+  menuBtn(WSD_B.tabCov, 'COVER', D.tab === 'cov' ? IN_GAME_PAPER.yellow : RES.bright, 20); menuBtn(WSD_B.tabSlv, 'SLEEVES', D.tab === 'slv' ? IN_GAME_PAPER.yellow : RES.bright, 20);
+  ctx.fillStyle = 'rgba(40,25,10,0.35)'; ctx.fillRect(L.x + 6, L.y + 8, R.x + R.w - L.x, L.h);
+  ctx.fillStyle = t.home[0]; ctx.fillRect(L.x - 10, L.y - 10, R.x + R.w - L.x + 20, L.h + 20);   // the binder's boards
+  for (const P of [L, R]) { ctx.fillStyle = RES.bright; ctx.fillRect(P.x, P.y, P.w, P.h); ctx.strokeStyle = 'rgba(0,0,0,0.25)'; ctx.lineWidth = 1; ctx.strokeRect(P.x, P.y, P.w, P.h); }
+  for (let i = 0; i < 3; i++) { const y = L.y + 90 + i * 175; ctx.strokeStyle = '#a8aaa6'; ctx.lineWidth = 6; ctx.beginPath(); ctx.ellipse(640, y, 14, 9, 0, 0, Math.PI * 2); ctx.stroke(); }   // the rings
+  if (D.tab === 'cov') wsdCoverPage(t, now); else wsdSleevePage(t, now);
+  menuBtn(WSD_B.bSave, 'SAVE', IN_GAME_PAPER.green, 20); menuBtn(WSD_B.bExp, 'EXPORT', RES.bright, 20); menuBtn(WSD_B.bCopy, 'COPY', RES.bright, 20);
+  const k = wsdK(D.openT, now, WS_DESK.coverT);   // the cover swings left on its rings
+  if (k < 1) {
+    menuMoving = true; const e = wsdEase(k), sx = Math.cos(e * Math.PI), w = R.w + 10;
+    ctx.save(); ctx.translate(640, 0); ctx.scale(sx, 1);
+    ctx.fillStyle = sx > 0 ? t.home[0] : '#d9d2bd'; ctx.fillRect(0, R.y - 10, w, R.h + 20); ctx.strokeStyle = 'rgba(0,0,0,0.4)'; ctx.lineWidth = 2; ctx.strokeRect(0, R.y - 10, w, R.h + 20);
+    if (sx > 0) { ctx.fillStyle = t.home[1]; ctx.font = wsdF(48); ctx.textAlign = 'center'; ctx.textBaseline = 'middle'; ctx.fillText(t.abbr, w / 2, R.y + R.h / 2); }
+    ctx.restore();
+  }
+}
+function wsdCoverPage(t, now) {
+  const D = WSD, L = WSD_PG.l, R = WSD_PG.r, T = D.ty;
+  for (let i = 0; i < WSD_FLD.length; i++) {   // nameplates
+    const [k, lab] = WSD_FLD[i], r = wsdFieldRect(i);
+    ctx.fillStyle = RES.dim; ctx.font = wsdF(12); ctx.textAlign = 'left'; ctx.textBaseline = 'middle'; ctx.fillText(lab, r.x, r.y - 9);
+    ctx.fillStyle = T && T.k === k ? '#fff9db' : '#f3eedf'; ctx.fillRect(r.x, r.y, r.w, r.h); ctx.strokeStyle = RES.dim; ctx.lineWidth = 1.5; ctx.strokeRect(r.x, r.y, r.w, r.h);
+    ctx.fillStyle = '#3a3a3a'; ctx.font = wsdF(20); ctx.fillText(t[k] + (T && T.k === k && Math.floor(now / 450) % 2 ? '|' : ''), r.x + 8, r.y + r.h / 2 + 1, r.w - 12);
+  }
+  for (let i = 0; i < WSD_COLT.length; i++) {   // what the pencils colour
+    const [k, lab] = WSD_COLT[i], r = wsdColTRect(i), on = D.colT === k, c = wsdCol(t, k);
+    ctx.fillStyle = on ? '#fff4c9' : '#f3eedf'; ctx.fillRect(r.x, r.y, r.w, r.h); ctx.strokeStyle = on ? '#b07a10' : RES.dim; ctx.lineWidth = on ? 2.5 : 1; ctx.strokeRect(r.x, r.y, r.w, r.h);
+    ctx.fillStyle = c || '#dddddd'; ctx.fillRect(r.x + 6, r.y + 6, 18, r.h - 12); ctx.strokeStyle = '#555'; ctx.lineWidth = 1; ctx.strokeRect(r.x + 6, r.y + 6, 18, r.h - 12);
+    ctx.fillStyle = RES.line; ctx.font = wsdF(12); ctx.textAlign = 'left'; ctx.fillText(lab, r.x + 30, r.y + r.h / 2, r.w - 34);
+  }
+  for (let i = 0; i < WS_DESK.pencils.length; i++) {   // the coloured pencils
+    const r = wsdPencilRect(i), c = WS_DESK.pencils[i];
+    ctx.fillStyle = c; ctx.fillRect(r.x, r.y + 14, r.w, r.h - 14); ctx.fillStyle = '#e8c9a0'; ctx.beginPath(); ctx.moveTo(r.x, r.y + 14); ctx.lineTo(r.x + r.w / 2, r.y); ctx.lineTo(r.x + r.w, r.y + 14); ctx.closePath(); ctx.fill();
+    ctx.fillStyle = c; ctx.beginPath(); ctx.moveTo(r.x + r.w / 2 - 3, r.y + 5); ctx.lineTo(r.x + r.w / 2, r.y); ctx.lineTo(r.x + r.w / 2 + 3, r.y + 5); ctx.closePath(); ctx.fill();
+    ctx.strokeStyle = 'rgba(0,0,0,0.35)'; ctx.lineWidth = 1; ctx.strokeRect(r.x, r.y + 14, r.w, r.h - 14);
+  }
+  const cr = wsdClimRect(), ck = t.climate, cl = WX_CLIMATE[ck] || [];   // weather: a stock city's climate
+  ctx.fillStyle = RES.dim; ctx.font = wsdF(12); ctx.textAlign = 'left'; ctx.fillText('WEATHER LIKE', cr.x, cr.y - 9);
+  ctx.fillStyle = '#f3eedf'; ctx.fillRect(cr.x, cr.y, cr.w, cr.h); ctx.strokeStyle = RES.dim; ctx.strokeRect(cr.x, cr.y, cr.w, cr.h);
+  ctx.fillStyle = RES.line; ctx.font = wsdF(18); ctx.fillText((NFL[ck] && NFL[ck].city) || ck, cr.x + 50, cr.y + cr.h / 2, cr.w - 60);
+  const ix = cr.x + 24, iy = cr.y + cr.h / 2; ctx.lineWidth = 2;
+  if (cl[7]) { ctx.strokeStyle = '#717d7e'; ctx.beginPath(); ctx.arc(ix, iy + 8, 15, Math.PI, 0); ctx.stroke(); ctx.beginPath(); ctx.moveTo(ix - 18, iy + 8); ctx.lineTo(ix + 18, iy + 8); ctx.stroke(); }
+  else if (cl[0] > 20) { ctx.strokeStyle = '#2e86c1'; for (let i = 0; i < 3; i++) { const a = i * Math.PI / 3; ctx.beginPath(); ctx.moveTo(ix - 13 * Math.cos(a), iy - 13 * Math.sin(a)); ctx.lineTo(ix + 13 * Math.cos(a), iy + 13 * Math.sin(a)); ctx.stroke(); } }
+  else { ctx.fillStyle = '#f2c94c'; ctx.beginPath(); ctx.arc(ix, iy, 9, 0, Math.PI * 2); ctx.fill(); ctx.strokeStyle = '#e67e22'; for (let i = 0; i < 8; i++) { const a = i * Math.PI / 4; ctx.beginPath(); ctx.moveTo(ix + 12 * Math.cos(a), iy + 12 * Math.sin(a)); ctx.lineTo(ix + 17 * Math.cos(a), iy + 17 * Math.sin(a)); ctx.stroke(); } }
+  try { drawBigHelmet(R.x + 150, R.y + 140, 80, t, false, t.logo ? null : t.src); } catch (e) {}   // the helmet + the kits
+  for (let i = 0; i < 3; i++) { const x = R.x + 300 + i * 90, y = R.y + 70, a = i === 0 ? t.home : i === 1 ? t.away : [t.alt[1], t.alt[2]];
+    ctx.fillStyle = a[0]; ctx.beginPath(); ctx.moveTo(x, y); ctx.lineTo(x + 60, y); ctx.lineTo(x + 76, y + 22); ctx.lineTo(x + 64, y + 30); ctx.lineTo(x + 60, y + 100); ctx.lineTo(x, y + 100); ctx.lineTo(x - 4, y + 30); ctx.lineTo(x - 16, y + 22); ctx.closePath(); ctx.fill(); ctx.strokeStyle = '#333'; ctx.lineWidth = 1.5; ctx.stroke();
+    ctx.fillStyle = a[1]; ctx.font = wsdF(26); ctx.textAlign = 'center'; ctx.textBaseline = 'middle'; ctx.fillText('1', x + 30, y + 58);
+    ctx.fillStyle = RES.dim; ctx.font = wsdF(11); ctx.fillText(i === 0 ? 'HOME' : i === 1 ? 'AWAY' : 'ALT', x + 30, y + 114); }
+  const lg = wsdLogoBox();   // the logo stamp maker
+  ctx.fillStyle = RES.dim; ctx.font = wsdF(12); ctx.textAlign = 'left'; ctx.fillText(t.logo ? 'LOGO STAMP' : 'STOCK LOGO', lg.x, lg.y - 10);
+  ctx.fillStyle = '#f7f2e3'; ctx.fillRect(lg.x, lg.y, 150, 150); ctx.strokeStyle = RES.dim; ctx.strokeRect(lg.x, lg.y, 150, 150);
+  if (t.logo) { if (D.logoV !== D.lv || !D.logoC) { if (D.logoC) try { freeCanvas(D.logoC); } catch (e) {} D.logoC = wsLogoBake(t.logo, 256, true); D.logoV = D.lv; }
+    const pk = wsdK(D.lgT || 0, now, 0.25); if (pk < 1) menuMoving = true; const s = 1 + (1 - wsdEase(pk)) * 0.25;
+    ctx.save(); ctx.translate(lg.x + 75, lg.y + 75); ctx.rotate(-0.05); ctx.scale(s, s); ctx.globalAlpha = 0.92; ctx.drawImage(D.logoC, -62, -62, 124, 124); ctx.restore(); }
+  else if (t.src) try { drawLogo(t.src, lg.x + 75, lg.y + 75, 120); } catch (e) {}
+  menuBtn(wsdLgBtn(0), '<', RES.bright, 20); menuBtn(wsdLgBtn(1), '>', RES.bright, 20); menuBtn(wsdLgBtn(2), t.logo ? `LETTERS: ${t.logo.text || '-'}` : 'MAKE A STAMP', RES.bright, 16);
+  if (t.logo && t.src) menuBtn(wsdLgBtn(3), 'STOCK LOGO', RES.bright, 16);
+}
+const wsdFieldRect = i => { WSD_R.x = 70; WSD_R.y = 130 + i * 66; WSD_R.w = i === 2 ? 120 : 300; WSD_R.h = 40; return WSD_R; };
+const wsdColTRect = i => { WSD_R.x = 400 + (i % 2) * 112; WSD_R.y = 120 + Math.floor(i / 2) * 44; WSD_R.w = 106; WSD_R.h = 38; return WSD_R; };
+const wsdPencilRect = i => { WSD_R.x = 70 + i * 30; WSD_R.y = 520; WSD_R.w = 22; WSD_R.h = 86; return WSD_R; };
+const wsdClimRect = () => { WSD_R.x = 70; WSD_R.y = 420; WSD_R.w = 300; WSD_R.h = 44; return WSD_R; };
+const wsdLogoBox = () => { WSD_PT.x = 700; WSD_PT.y = 330; return WSD_PT; };
+const WSD_LGB = [{ x: 870, y: 340, w: 50, h: 44 }, { x: 930, y: 340, w: 50, h: 44 }, { x: 870, y: 394, w: 250, h: 44 }, { x: 870, y: 448, w: 250, h: 44 }];
+const wsdLgBtn = i => WSD_LGB[i];
+function wsdSleevePage(t, now) {
+  const D = WSD, S = wsdSleeves(t);
+  ctx.fillStyle = RES.dim; ctx.font = wsdF(14); ctx.textAlign = 'center'; ctx.textBaseline = 'middle';
+  ctx.fillText('OFFENSE', WSD_PG.l.x + WSD_PG.l.w / 2, WSD_PG.l.y + 14); ctx.fillText('DEFENSE', WSD_PG.r.x + WSD_PG.r.w / 2, WSD_PG.r.y + 14);
+  for (let j = 0; j < S.length; j++) {
+    const [g, , p] = S[j], r = wsdSleeveRect(j), hid = D.fx.some(f => f.k === 'slide' && f.j === j);
+    if (p && !hid) wsdMini(p, r.x + 4, r.y + 4, r.w - 8, (r.w - 8) * 1.36);
+    else if (!p) { ctx.strokeStyle = '#c0392b'; ctx.lineWidth = 2; ctx.setLineDash([6, 4]); ctx.strokeRect(r.x + 6, r.y + 6, r.w - 12, r.h - 12); ctx.setLineDash([]);
+      ctx.fillStyle = '#c0392b'; ctx.font = wsdF(15); ctx.fillText(g, r.x + r.w / 2, r.y + r.h / 2 - 10); ctx.font = wsdF(11); ctx.fillText(D.hold ? 'SLIDE IN' : 'NEW CARD', r.x + r.w / 2, r.y + r.h / 2 + 12); }
+    ctx.fillStyle = 'rgba(220,235,245,0.22)'; ctx.fillRect(r.x, r.y, r.w, r.h); ctx.strokeStyle = 'rgba(120,140,160,0.6)'; ctx.lineWidth = 1.5; ctx.strokeRect(r.x, r.y, r.w, r.h);   // the clear sleeve
+    ctx.strokeStyle = 'rgba(255,255,255,0.6)'; ctx.lineWidth = 3; ctx.beginPath(); ctx.moveTo(r.x + 10, r.y + r.h - 20); ctx.lineTo(r.x + 30, r.y + r.h - 40); ctx.stroke();
+  }
+  ctx.fillStyle = RES.dim; ctx.font = wsdF(12); ctx.fillText('KICKER', 530, 462);
+  const bench = t.roster.length - S.filter(s => s[2]).length; if (bench > 0) { ctx.fillText(`+${bench} on the bench`, WSD_PG.r.x + WSD_PG.r.w / 2, WSD_PG.r.y + WSD_PG.r.h - 14); }
+  const C = WSS.cards, n = 8, c0 = D.tr * n;   // the tray of loose cards
+  ctx.fillStyle = 'rgba(40,25,10,0.3)'; ctx.fillRect(170, 632, 464, 82);
+  for (let i = c0; i < Math.min(C.length, c0 + n); i++) { const x = 176 + (i - c0) * 57, held = D.hold === C[i]; wsdMini(C[i], x, held ? 628 : 638, 52, 71); if (held) { ctx.strokeStyle = '#ffd23f'; ctx.lineWidth = 3; ctx.strokeRect(x - 2, 626, 56, 75); } }
+  if (C.length > n) { menuBtn(WSD_B.trL, '<', RES.bright, 18); menuBtn(WSD_B.trR, '>', RES.bright, 18); }
+}
+
+// the shoebox: the lid = a corkboard, one index card a division, a push pin a team
+const WSD_CORK = { x: 30, y: 92, w: 910, h: 530, cw: 214, ch: 250, gap: 10 };
+function wsdPinXY(d, i) { const C = WSD_CORK, cx = C.x + 12 + (d % 4) * (C.cw + C.gap), cy = C.y + 12 + Math.floor(d / 4) * (C.ch + C.gap); WSD_PT.x = cx + 18; WSD_PT.y = cy + 50 + i * 48; return WSD_PT; }
+function wsdBoxView(now) {
+  const D = WSD, Lg = D.L, C = WSD_CORK;
+  ctx.fillStyle = 'rgba(40,25,10,0.35)'; ctx.fillRect(C.x + 6, C.y + 8, C.w, C.h); ctx.fillStyle = '#c49a64'; ctx.fillRect(C.x, C.y, C.w, C.h); ctx.strokeStyle = '#6e4a24'; ctx.lineWidth = 6; ctx.strokeRect(C.x, C.y, C.w, C.h);
+  if (!Lg) { ctx.fillStyle = '#3a2a14'; ctx.font = wsdF(22); ctx.textAlign = 'center'; ctx.fillText('opening the box...', C.x + C.w / 2, C.y + C.h / 2); menuMoving = true; return; }
+  const nm = { x: 960, y: 100, w: 290, h: 50 }, T = D.ty;
+  ctx.fillStyle = T && T.k === 'lname' ? '#fff9db' : '#f3eedf'; ctx.fillRect(nm.x, nm.y, nm.w, nm.h); ctx.strokeStyle = RES.dim; ctx.lineWidth = 1.5; ctx.strokeRect(nm.x, nm.y, nm.w, nm.h);
+  ctx.fillStyle = '#3a3a3a'; ctx.font = wsdF(22); ctx.textAlign = 'left'; ctx.textBaseline = 'middle'; ctx.fillText(Lg.name + (T && T.k === 'lname' && Math.floor(now / 450) % 2 ? '|' : ''), nm.x + 10, nm.y + nm.h / 2, nm.w - 16);
+  const dv = wsdDivs(), dg = D.drag && D.drag.k === 'pin' ? D.drag : null;
+  for (let d = 0; d < dv.length; d++) {
+    const cx = C.x + 12 + (d % 4) * (C.cw + C.gap), cy = C.y + 12 + Math.floor(d / 4) * (C.ch + C.gap);
+    ctx.fillStyle = 'rgba(40,25,10,0.3)'; ctx.fillRect(cx + 3, cy + 4, C.cw, C.ch); ctx.fillStyle = RES.bright; ctx.fillRect(cx, cy, C.cw, C.ch);
+    ctx.strokeStyle = '#d98a8a'; ctx.lineWidth = 1.5; ctx.beginPath(); ctx.moveTo(cx, cy + 32); ctx.lineTo(cx + C.cw, cy + 32); ctx.stroke();
+    ctx.fillStyle = RES.line; ctx.font = wsdF(16); ctx.textAlign = 'center'; ctx.fillText(dv[d].name, cx + C.cw / 2, cy + 17);
+    for (let i = 0; i < dv[d].keys.length; i++) { const k = dv[d].keys[i]; if (dg && dg.slot === k) continue; const q = wsdPinXY(d, i); wsdPin(Lg.teams[k], q.x, q.y, D.sel === k, 0); }
+  }
+  if (dg) { const ag = (now - dg.t0) / 1000; menuMoving = true; wsdPin(Lg.teams[dg.slot], dg.x, dg.y, true, Math.sin(ag * 14) * 0.25 * Math.exp(-ag * 1.5) + Math.max(-0.4, Math.min(0.4, -dg.vx * 0.02))); }
+  const sw = D.fx.find(f => f.k === 'swap'); if (sw) menuMoving = true;
+  const st = D.sel && Lg.teams[D.sel];   // the side panel: REPLACE with a desk team or a stock team
+  ctx.fillStyle = '#f3eedf'; ctx.fillRect(960, 162, 290, 290); ctx.strokeStyle = RES.dim; ctx.lineWidth = 1; ctx.strokeRect(960, 162, 290, 290);
+  ctx.fillStyle = RES.line; ctx.font = wsdF(15); ctx.textAlign = 'left';
+  ctx.fillText(st ? `REPLACE ${st.abbr}` : 'Drag a pin onto another to swap', 970, 180, 270);
+  if (st) {
+    const all = wsdRepList();
+    for (let i = 0; i < all.length && i < 40; i++) { const r = wsdRepRect(i), o = all[i]; ctx.fillStyle = o.c0; ctx.fillRect(r.x, r.y, r.w, r.h); ctx.strokeStyle = o.desk ? '#ffd23f' : '#555'; ctx.lineWidth = o.desk ? 2.5 : 1; ctx.strokeRect(r.x, r.y, r.w, r.h);
+      ctx.fillStyle = o.c1; ctx.font = wsdF(11); ctx.textAlign = 'center'; ctx.fillText(o.abbr, r.x + r.w / 2, r.y + r.h / 2 + 1, r.w - 4); }
+    menuBtn(WSD_B.open, `OPEN ${st.abbr} BINDER`, RES.bright, 18);
+  }
+  const act = WSS.active === Lg.id; menuBtn(WSD_B.use, act ? 'IN SCRIMMAGE: ON' : 'USE IN SCRIMMAGE', act ? IN_GAME_PAPER.green : RES.bright, 18);
+  menuBtn(WSD_B.xSave, 'SAVE', IN_GAME_PAPER.green, 18); menuBtn(WSD_B.xExp, 'EXPORT', RES.bright, 18);
+  ctx.fillStyle = '#fff4c9'; ctx.font = wsdF(14); ctx.textAlign = 'left'; ctx.fillText('Pick this box when you start a franchise', 960, 650, 290);
+}
+function wsdPin(t, x, y, sel, rot) {   // a push pin with a paper flag in the team's colours
+  if (!t) return;
+  ctx.save(); ctx.translate(x, y); ctx.rotate(rot || 0);
+  ctx.fillStyle = 'rgba(0,0,0,0.2)'; ctx.fillRect(4, -14, 160, 34);
+  ctx.fillStyle = t.home[0]; ctx.fillRect(0, -18, 160, 34); ctx.fillStyle = t.home[1]; ctx.fillRect(0, 10, 160, 6);
+  if (sel) { ctx.strokeStyle = '#ffd23f'; ctx.lineWidth = 3; ctx.strokeRect(-1, -19, 162, 36); }
+  ctx.fillStyle = t.home[1]; ctx.font = wsdF(15); ctx.textAlign = 'left'; ctx.textBaseline = 'middle'; ctx.fillText(`${t.abbr}  ${t.nick}`, 18, -2, 136);
+  ctx.fillStyle = '#c0392b'; ctx.beginPath(); ctx.arc(0, -2, 8, 0, Math.PI * 2); ctx.fill(); ctx.fillStyle = 'rgba(255,255,255,0.6)'; ctx.beginPath(); ctx.arc(-2, -5, 3, 0, Math.PI * 2); ctx.fill();
+  ctx.restore();
+}
+function wsdRepList() {   // desk teams first (gold edge), then the stock teams (cached while the desk's binders don't change)
+  const D = WSD; if (D.rep && D.rep.n === WSS.teams.length) return D.rep.l;
+  const l = WSS.teams.map(t => ({ desk: true, t, abbr: t.abbr, c0: t.home[0], c1: t.home[1] })).concat(wsdSlots().map(k => ({ desk: false, k, abbr: k, c0: NFL[k].home[0], c1: NFL[k].home[1] })));
+  D.rep = { n: WSS.teams.length, l }; return l;
+}
+const wsdRepRect = i => { WSD_R.x = 966 + (i % 6) * 47; WSD_R.y = 194 + Math.floor(i / 6) * 36; WSD_R.w = 44; WSD_R.h = 30; return WSD_R; };
+
+// the fx: a new card flying off the stack, the copier, the stamp, a card into a sleeve, a sticker, the eraser
+function wsdFxDraw(now) {
+  const D = WSD, F = D.fx;
+  for (let i = F.length - 1; i >= 0; i--) {
+    const f = F[i], t = (now - f.t0) / 1000; let done = false;
+    ctx.save();
+    try {
+      if (f.k === 'fly') done = wsdFxFly(f, t);
+      else if (f.k === 'copy') done = wsdFxCopy(f, t);
+      else if (f.k === 'stamp') {
+        done = t > WS_DESK.stampT; const k = Math.min(1, t / 0.12), s = 1.7 - 0.7 * k;
+        if (t > 0.12 && !f.snd) { f.snd = 1; wsdSnd('stamp', 0.7); }
+        ctx.globalAlpha = t > WS_DESK.stampT - 0.4 ? Math.max(0, (WS_DESK.stampT - t) / 0.4) : k; ctx.translate(f.x, f.y); ctx.scale(s, s); conStamp(0, 0, 'SAVED', '#c0392b', -0.12, 22);
+      } else if (f.k === 'slide') {
+        const k = Math.min(1, t / WS_DESK.slideT), e = wsdEase(k), r = f.r;
+        if (k < 1) { ctx.translate(r.x + r.w / 2, r.y + r.h / 2 - (1 - e) * 120); ctx.rotate((1 - e) * 0.25); wsdMini(f.p, -(r.w - 8) / 2, -(r.w - 8) * 0.68, r.w - 8, (r.w - 8) * 1.36); }
+        else { const g = (t - WS_DESK.slideT) / WS_DESK.glintT; if (f.j != null) f.j = null; ctx.globalAlpha = Math.max(0, 1 - g); ctx.strokeStyle = '#ffffff'; ctx.lineWidth = 6; ctx.beginPath(); ctx.moveTo(r.x + g * r.w, r.y); ctx.lineTo(r.x + g * r.w - 40, r.y + r.h); ctx.stroke(); }
+        done = t > WS_DESK.slideT + WS_DESK.glintT;
+      } else if (f.k === 'stick') {
+        const k = Math.min(1, t / WS_DESK.stickT), e = wsdEase(k); done = k >= 1;
+        drawStar(f.x0 + (f.x1 - f.x0) * e, f.y0 + (f.y1 - f.y0) * e - Math.sin(e * Math.PI) * 50, 12 + 10 * e, '#ffd23f', '#8a5a00', 2);
+      } else if (f.k === 'erase') {
+        const k = Math.min(1, t / WS_DESK.eraseT), r = f.r; done = k >= 1;
+        ctx.fillStyle = 'rgba(120,120,120,0.18)'; for (let j = 0; j < 6; j++) if (j / 6 < k) ctx.fillRect(r.x + j * r.w / 6, r.y + 4 + (j % 2) * 6, r.w / 6, r.h - 14);
+        ctx.fillStyle = '#ef9fae'; ctx.fillRect(r.x + k * (r.w - 30) - 4 + Math.sin(t * 40) * 3, r.y - 6, 34, r.h + 12); ctx.fillStyle = '#2e5aa8'; ctx.fillRect(r.x + k * (r.w - 30) - 4 + Math.sin(t * 40) * 3, r.y - 6, 34, 12);
+      } else if (f.k === 'swap') done = t > WS_DESK.swapT;
+    } catch (e) { console.warn('workshop fx', e); done = true; } finally { ctx.restore(); }
+    if (done) F.splice(i, 1); else menuMoving = true;
+  }
+}
+function wsdFxFly(f, t) {   // peeled off the stack (a curl), one flip in the air, lands with a bounce + a paper slap
+  const S = WS_DESK.stack, M = WS_DESK.mini, k = Math.min(1, t / WS_DESK.fly), e = wsdEase(k);
+  const x = S.x + 25 + (f.x1 - S.x - 25) * e, y = S.y + 30 + (f.y1 - S.y - 30) * e - Math.sin(e * Math.PI) * 110;
+  let by = 0; if (k >= 1) { const b = (t - WS_DESK.fly) / WS_DESK.land; if (!f.snd) { f.snd = 1; try { paperSfx(); } catch (er) {} } by = -Math.sin(Math.min(1, b) * Math.PI) * 10; if (b >= 1) { if (WSD.hide === f.p) WSD.hide = null; return true; } }
+  const sx = k < 1 ? Math.cos(e * Math.PI * 2) : 1, sc = 1 + Math.sin(e * Math.PI) * 0.25;
+  ctx.translate(x + M.w / 2, y + by + M.h / 2); ctx.scale(sx * sc, sc); ctx.rotate((1 - e) * -0.2);
+  if (Math.abs(sx) < 0.02) return false;
+  if (k < 0.5 && sx < 0) { ctx.fillStyle = '#efe8d4'; ctx.fillRect(-M.w / 2, -M.h / 2, M.w, M.h); ctx.strokeStyle = '#b9ae92'; ctx.strokeRect(-M.w / 2, -M.h / 2, M.w, M.h); }   // (the blank back)
+  else wsdMini(f.p, -M.w / 2, -M.h / 2, M.w, M.h);
+  if (k < 0.25) { const c = 30 * (1 - k * 4); ctx.fillStyle = '#d9d0b8'; ctx.beginPath(); ctx.moveTo(M.w / 2 - c, M.h / 2); ctx.lineTo(M.w / 2, M.h / 2 - c); ctx.lineTo(M.w / 2 - c * 0.8, M.h / 2 - c * 0.8); ctx.closePath(); ctx.fill(); }   // (the curled corner)
+  return false;
+}
+function wsdFxCopy(f, t) {   // a green bar sweeps the glass, the copier shakes twice, the copy slides out warm and curled, then settles on the desk
+  const C = WS_DESK.copier, M = WS_DESK.mini;
+  if (t < 0.9) { const k = t / 0.9, x = C.x + 14 + k * (C.w - 40); ctx.fillStyle = 'rgba(120,255,140,0.35)'; ctx.fillRect(x - 10, C.y + 42, 30, 42); ctx.fillStyle = 'rgba(160,255,170,0.95)'; ctx.fillRect(x, C.y + 44, 8, 38); return false; }
+  if (t < 1.25) return false;
+  if (!f.snd) { f.snd = 1; wsdSnd('swoosh', 0.5); }
+  const k = Math.min(1, (t - 1.25) / (WS_DESK.copyT - 1.25)), e = wsdEase(k);
+  let x1 = 600, y1 = 360; if (f.kind === 'card' && f.p) { const i = WSS.cards.indexOf(f.p), q = wsdSlotXY(Math.max(0, i)); x1 = q.x; y1 = q.y; } else if (f.kind === 'team') { const r = wsdBinderRect(Math.max(0, WSS.teams.length - 1)); x1 = r.x; y1 = r.y; } else { const r = wsdBoxRect(Math.min(WS_DESK.box.max - 2, WSS.leagues.length - 1)); x1 = r.x; y1 = r.y; }
+  const x0 = C.x + C.w - 30, y0 = C.y + 100, x = x0 + (x1 - x0) * e, y = y0 + (y1 - y0) * e;
+  ctx.translate(x + M.w / 2, y + M.h / 2); ctx.rotate((1 - e) * 0.1);
+  ctx.fillStyle = 'rgba(255,200,120,0.18)'; ctx.fillRect(-M.w / 2 - 6, -M.h / 2 - 6, M.w + 12, M.h + 12);   // (warm)
+  if (f.kind === 'card' && f.p) wsdMini(f.p, -M.w / 2, -M.h / 2, M.w, M.h); else { ctx.fillStyle = RES.bright; ctx.fillRect(-M.w / 2, -M.h / 2, M.w, M.h); ctx.strokeStyle = RES.line; ctx.strokeRect(-M.w / 2, -M.h / 2, M.w, M.h); ctx.fillStyle = RES.line; ctx.font = wsdF(14); ctx.textAlign = 'center'; ctx.fillText(f.kind === 'team' ? (f.p && f.p.abbr) || 'TEAM' : 'LEAGUE', 0, 0); }
+  const cu = 14 * (1 - e); ctx.strokeStyle = 'rgba(0,0,0,0.25)'; ctx.lineWidth = 2; ctx.beginPath(); ctx.moveTo(-M.w / 2, M.h / 2); ctx.quadraticCurveTo(0, M.h / 2 - cu, M.w / 2, M.h / 2); ctx.stroke();   // (the curl)
+  if (k >= 1) { if (WSD.hide === f.p) WSD.hide = null; return true; }
+  return false;
+}
+
+// input: taps act on the press (like the other menu screens), drags (corners, ruler, scale, pins) finish on any end path
+function wsdTyK(k, ai) { if (WSD && WSD.ty) { WSD.ty.k = k; WSD.ty.ai = ai; } }
+function wsdStamp(x, y) { WSD.fx.push({ k: 'stamp', t0: uiNow() || performance.now(), x, y, snd: 0 }); }
+function wsdEdit(p, team, back) { const D = WSD; wsdTypeEnd(); D.ed = { p, team, back: back || 'desk' }; D.view = 'card'; D.dr = false; D.drT = 0; D.abPg = 0; }
+function wsdOpenBinder(t, where) { const D = WSD; wsdTypeEnd(); D.bt = t; D.btIn = where || null; D.view = 'binder'; D.tab = 'cov'; D.hold = null; D.openT = uiNow() || performance.now(); D.lv++; wsdSnd('click', 0.6); }
+function wsdOpenBox(m) {
+  const D = WSD; wsdTypeEnd(); D.view = 'box'; D.Lm = m; D.sel = null; D.L = WSL[m.id] || null;
+  if (!D.L) chore('wsLgLoad', () => { const L = wsdLeague(m.id); if (WSD && WSD.Lm === m) WSD.L = L || { id: m.id, name: m.name, v: 1, teams: {} }; return false; });
+}
+function wsdBack() {
+  const D = WSD; wsdTypeEnd();
+  if (D.view === 'card') { const b = D.ed.back; if (!D.ed.team) wsdSave(); D.ed = null; D.view = b === 'binder' ? 'binder' : 'desk'; if (D.view === 'binder') D.openT = 0; return; }
+  if (D.view === 'binder') { wsdBinderKeep(); D.view = D.btIn && D.btIn.L ? 'box' : 'desk'; D.bt = null; return; }
+  if (D.view === 'box') { D.view = 'desk'; D.L = null; return; }
+  wsdClose();
+}
+function wsdBinderKeep() { const D = WSD; if (D.btIn && D.btIn.L) wsdLeagueSave(D.btIn.L); else wsdSave(); }
+function wsdDown(pt) {
+  const D = WSD; if (!D) return;
+  D.down = { x: pt.x, y: pt.y, moved: false };
+  if (inBtn(pt, BACK_BTN)) { wsdBack(); return; }
+  if (inBtn(pt, TOUR_Q_BTN)) { try { tourStart('workshop', true); } catch (e) {} return; }
+  if (D.ty && !(D.ty.r && inBtn(pt, D.ty.r))) wsdTypeEnd();
+  if (D.view === 'card') return wsdCardDown(pt);
+  if (D.view === 'binder') return wsdBinderDown(pt);
+  if (D.view === 'box') return wsdBoxDown(pt);
+  const M = WS_DESK.mini, n = M.cols * M.rows, now = uiNow() || performance.now();   // the desk
+  if (inBtn(pt, WS_DESK.stack)) {
+    const p = wsdNewPlayer('QB'); WSS.cards.push(p); D.pg = Math.floor((WSS.cards.length - 1) / n); D.hide = p; D.made++;
+    const q = wsdSlotXY(WSS.cards.length - 1); D.fx.push({ k: 'fly', t0: now, p, x1: q.x, y1: q.y, snd: 0 }); wsdSnd('flip', 0.5); wsdSave(); return;
+  }
+  if (inBtn(pt, WSD_B.cpStock)) { wsdNewLeague('stock'); D.fx.push({ k: 'copy', t0: now, kind: 'box', snd: 0 }); return; }
+  if (D.from && D.from !== 'start' && inBtn(pt, WSD_B.cpMine)) { wsdNewLeague('mine'); D.fx.push({ k: 'copy', t0: now, kind: 'box', snd: 0 }); return; }
+  if (inBtn(pt, WSD_B.imp)) { wsdImport(); return; }
+  const C = WSS.cards; if (C.length > n) { const mx = Math.floor((C.length - 1) / n); if (inBtn(pt, WSD_B.pgL)) { D.pg = Math.max(0, D.pg - 1); return; } if (inBtn(pt, WSD_B.pgR)) { D.pg = Math.min(mx, D.pg + 1); return; } }
+  for (let i = D.pg * n; i < Math.min(C.length, D.pg * n + n); i++) { const q = wsdSlotXY(i); if (pt.x >= q.x && pt.x <= q.x + M.w && pt.y >= q.y && pt.y <= q.y + M.h) { wsdEdit(C[i], null, 'desk'); return; } }
+  const B = WS_DESK.binder, per = B.cols * B.rows - 1, T = WSS.teams;
+  if (T.length > per) { const mx = Math.floor(T.length / per); if (inBtn(pt, WSD_B.bpgL)) { D.bpg = Math.max(0, D.bpg - 1); return; } if (inBtn(pt, WSD_B.bpgR)) { D.bpg = Math.min(mx, D.bpg + 1); return; } }
+  for (let i = 0; i <= per; i++) { const r = wsdBinderRect(i), j = D.bpg * per + i; if (!inBtn(pt, r)) continue; if (i === per || j >= T.length) { const t = wsdNewTeam(); T.push(t); wsdSave(); wsdOpenBinder(t, null); } else wsdOpenBinder(T[j], null); return; }
+  const L = WSS.leagues, b0 = Math.max(0, L.length - (WS_DESK.box.max - 1));
+  for (let i = b0; i <= L.length; i++) { if (!inBtn(pt, wsdBoxRect(i - b0))) continue; if (L[i]) wsdOpenBox(L[i]); else { wsdNewLeague('stock'); D.fx.push({ k: 'copy', t0: now, kind: 'box', snd: 0 }); } return; }
+}
+function wsdCardDown(pt) {
+  const D = WSD, p = D.ed.p, E = WSD_E, now = uiNow() || performance.now();
+  for (let i = 0; i < WSD_TAGS.length; i++) { const x = E.mag.x + i * (E.mag.w + E.mag.gap); if (pt.x >= x && pt.x <= x + E.mag.w && pt.y >= E.mag.y - 4 && pt.y <= E.mag.y + E.mag.h) { wsdSetTag(p, WSD_TAGS[i]); D.abPg = 0; wsdSnd('tap', 0.5); return; } }
+  if (inBtn(pt, E.name)) { wsdType(() => p.name, v => { p.name = v; }, 22, false, E.name); wsdTyK('name'); return; }
+  if (inBtn(pt, E.num)) { wsdType(() => p.num, v => { p.num = v.replace(/\D/g, '').slice(0, 2); }, 2, true, E.num); wsdTyK('num'); return; }
+  const A = ATTRS[p.group];
+  for (let i = 0; i < 5; i++) {
+    const q = wsdCorner(i, p.raw[A[i]]); if (Math.hypot(pt.x - q.x, pt.y - q.y) < 18) { D.drag = { k: 'attr', i }; return; }
+    const L = wsdCorner(i, WS_DESK.attrMax + 4.5); if (Math.abs(pt.x - L.x) < 26 && Math.abs(pt.y - L.y) < 22) { const a = A[i]; wsdType(() => String(p.raw[a]), v => { p.raw[a] = v === '' ? p.raw[a] : +v; wsdRate(p); }, 2, true, null); wsdTyK('attr', i); D.ty.get = () => D.ty.txt == null ? String(p.raw[a]) : D.ty.txt; D.ty.set = v => { D.ty.txt = v; if (v !== '') { p.raw[a] = +v; wsdRate(p); } }; return; }
+  }
+  if (inBtn(pt, E.ru)) { D.drag = { k: 'ht' }; wsdMoveTo(pt); return; }
+  if (inBtn(pt, E.sc)) { D.drag = { k: 'wt' }; wsdMoveTo(pt); return; }
+  if (D.dr) for (const r of WSD_DR) { if (inBtn(pt, r.m)) { wsdStep(p, r.k, -1); return; } if (inBtn(pt, r.p)) { wsdStep(p, r.k, 1); return; } }
+  const S = E.sheet, L = wsdAbils(p.group), per = 9;
+  if (L.length > per) { if (inBtn(pt, WSD_B.abL)) { D.abPg = Math.max(0, D.abPg - 1); return; } if (inBtn(pt, WSD_B.abR)) { D.abPg = Math.min(Math.floor((L.length - 1) / per), D.abPg + 1); return; } }
+  if (pt.x >= S.x && pt.x <= S.x + S.w && pt.y >= S.y + 32 && pt.y <= S.y + 32 + per * 36) {
+    const i = D.abPg * per + Math.floor((pt.y - S.y - 32) / 36), k = L[i]; if (!k) return;
+    if (p.ability === k) { p.ability = null; p.tier = null; wsdSnd('tear', 0.4); }   // peeled off
+    else { p.ability = k; p.tier = ABIL_DEFS[k].tier; D.fx.push({ k: 'stick', t0: now, x0: S.x + 25, y0: S.y + 50 + (i - D.abPg * per) * 36, x1: WS_DESK.card.x + WS_DESK.card.w - 34, y1: WS_DESK.card.y + 92 }); wsdSnd('tap', 0.6); }
+    return;
+  }
+  if (inBtn(pt, WSD_B.extras)) { D.dr = !D.dr; D.drT = now; return; }
+  if (inBtn(pt, WSD_B.face)) { wsdTypeEnd(); coachOpen('workshop', false, { face: p.face, done: f => { p.face = f; wsdLook(p); if (D.ed && D.ed.team) wsdBinderKeep(); else wsdSave(); } }); return; }   // (the coach creator on his face: player rows only)
+  if (inBtn(pt, WSD_B.save)) { wsdRate(p); if (D.ed.team) wsdBinderKeep(); else wsdSave(); wsdStamp(WS_DESK.card.x + WS_DESK.card.w - 70, WS_DESK.card.y + WS_DESK.card.h - 60); return; }
+  if (inBtn(pt, WSD_B.exp)) { wsdExport('card', p); return; }
+  if (inBtn(pt, WSD_B.copy)) { const q = wsdCopyPlayer(p); WSS.cards.push(q); D.hide = q; D.pg = Math.floor((WSS.cards.length - 1) / (WS_DESK.mini.cols * WS_DESK.mini.rows)); wsdSave(); D.ed = null; D.view = 'desk'; D.fx.push({ k: 'copy', t0: now, kind: 'card', p: q, snd: 0 }); return; }
+  if (D.ed.team && inBtn(pt, WSD_B.out)) { const t = D.ed.team, i = t.roster.indexOf(p); if (i >= 0) t.roster.splice(i, 1); WSS.cards.push(p); wsdBinderKeep(); wsdSave(); D.ed = null; D.view = 'binder'; D.openT = 0; D.tab = 'slv'; return; }
+}
+function wsdStep(p, k, s) {   // the drawer's - / + buttons
+  const W_ = WS_DESK;
+  if (k === 'age') p.age = Math.max(W_.age[0], Math.min(W_.age[1], p.age + s));
+  else if (k === 'pot') { const P = Math.max(p.stars, Math.min(5, p.potential + s * 0.5)); p.potPts = Math.max(scoreOf(p), STAR_AT + (P - 1) * 2 * STAR_HALF); p.potential = starsOfScore(p.potPts); }   // (never under his rating)
+  else if (k === 'sal') p.salary = Math.max(W_.sal[0], Math.min(W_.sal[1], Math.round((p.salary + s * (p.salary >= 10 ? 1 : 0.5)) * 2) / 2));
+  else if (k === 'yrs') p.years = Math.max(W_.yrs[0], Math.min(W_.yrs[1], p.years + s));
+  else if (k === 'hand' && p.group === 'QB') p.hand = p.hand === 'L' ? 'R' : 'L';
+}
+function wsdMoveTo(pt) {   // a drag in progress
+  const D = WSD, g = D && D.drag; if (!g) return;
+  if (g.k === 'attr') {
+    const p = D.ed.p, a = -Math.PI / 2 + g.i * Math.PI * 2 / 5, pr = (pt.x - WSD_E.cx) * Math.cos(a) + (pt.y - WSD_E.cy) * Math.sin(a);
+    const v = Math.round((pr - WSD_E.r0) / (WSD_E.r1 - WSD_E.r0) * WS_DESK.attrMax), at = ATTRS[p.group][g.i];
+    if (v !== p.raw[at]) { p.raw[at] = v; wsdRate(p); }
+  } else if (g.k === 'ht') { const R = WSD_E.ru, [h0, h1] = WS_DESK.ht; D.ed.p.ht = Math.max(h0, Math.min(h1, Math.round(h0 + (R.y + R.h - pt.y) / R.h * (h1 - h0)))); }
+  else if (g.k === 'wt') { const S = WSD_E.sc, [w0, w1] = WS_DESK.wt; D.ed.p.wt = Math.max(w0, Math.min(w1, Math.round(w0 + (pt.x - S.x) / S.w * (w1 - w0)))); }
+  else if (g.k === 'pin') { g.vx = pt.x - 30 - g.x; g.x = pt.x - 30; g.y = pt.y; }
+}
+function wsdUp(pt, cancel) {
+  const D = WSD; if (!D || !D.drag) { if (D) D.down = null; return; }
+  const g = D.drag; D.drag = null;
+  const moved = D.down && pt && Math.hypot(pt.x - D.down.x, pt.y - D.down.y) > 6; D.down = null;
+  if (cancel || !pt) return;
+  if (g.k === 'ht' && !moved) { const p = D.ed.p; wsdType(() => String(p.ht), v => { p.ht = v; }, 2, true, null); wsdTyK('ht'); D.ty.set = v => { D.ty.txt = v; const n = +v; if (n >= WS_DESK.ht[0] && n <= WS_DESK.ht[1]) p.ht = n; }; D.ty.get = () => D.ty.txt == null ? String(p.ht) : D.ty.txt; }
+  else if (g.k === 'wt' && !moved) { const p = D.ed.p; wsdType(() => String(p.wt), v => { p.wt = v; }, 3, true, null); wsdTyK('wt'); D.ty.set = v => { D.ty.txt = v; const n = +v; if (n >= WS_DESK.wt[0] && n <= WS_DESK.wt[1]) p.wt = n; }; D.ty.get = () => D.ty.txt == null ? String(p.wt) : D.ty.txt; }
+  else if (g.k === 'pin') {
+    if (!moved) { D.sel = D.sel === g.slot ? null : g.slot; return; }
+    const dv = wsdDivs(); let best = null, bd = 50;
+    for (let d = 0; d < dv.length; d++) for (let i = 0; i < dv[d].keys.length; i++) { const q = wsdPinXY(d, i), dd = Math.hypot(pt.x - 30 - q.x, pt.y - q.y); if (dd < bd && dv[d].keys[i] !== g.slot) { bd = dd; best = dv[d].keys[i]; } }
+    if (best) { const L = D.L, a = L.teams[g.slot]; L.teams[g.slot] = L.teams[best]; L.teams[best] = a; D.fx.push({ k: 'swap', t0: uiNow() || performance.now() }); wsdSnd('thud', 0.6); D.dirty = true; }   // (they trade slots)
+  }
+}
+canvas.addEventListener('pointermove', e => { if (WSD && WSD.drag && results && results.screen === 'workshop') { const p = pointerPos(e); if (WSD.down && Math.hypot(p.x - WSD.down.x, p.y - WSD.down.y) > 6) WSD.down.moved = true; wsdMoveTo(p); } });
+canvas.addEventListener('pointerup', e => { if (WSD) wsdUp(pointerPos(e), false); });
+for (const t of ['pointercancel', 'lostpointercapture']) canvas.addEventListener(t, () => { if (WSD) wsdUp(null, true); });
+window.addEventListener('touchend', () => { if (WSD && WSD.drag) wsdUp(null, true); }); window.addEventListener('touchcancel', () => { if (WSD) wsdUp(null, true); });
+function wsdBinderDown(pt) {
+  const D = WSD, t = D.bt, now = uiNow() || performance.now();
+  if (inBtn(pt, WSD_B.tabCov)) { D.tab = 'cov'; wsdTypeEnd(); return; }
+  if (inBtn(pt, WSD_B.tabSlv)) { D.tab = 'slv'; wsdTypeEnd(); return; }
+  if (inBtn(pt, WSD_B.bSave)) { wsdBinderKeep(); wsdStamp(1080, 560); return; }
+  if (inBtn(pt, WSD_B.bExp)) { wsdExport('team', t); return; }
+  if (inBtn(pt, WSD_B.bCopy)) { const c = wsdFixT(JSON.parse(JSON.stringify(t))); c.id = wsdId('t'); D.view = 'desk'; D.bt = null; wsdCopyIn('team', c); return; }
+  if (D.tab === 'cov') {
+    for (let i = 0; i < WSD_FLD.length; i++) { const [k, , mx] = WSD_FLD[i], r = wsdFieldRect(i); if (inBtn(pt, r)) { wsdType(() => t[k], v => { t[k] = k === 'abbr' ? v.toUpperCase().replace(/[^A-Z]/g, '') : v.toUpperCase(); }, mx, false, r); wsdTyK(k); return; } }
+    for (let i = 0; i < WSD_COLT.length; i++) if (inBtn(pt, wsdColTRect(i))) { D.colT = WSD_COLT[i][0]; return; }
+    for (let i = 0; i < WS_DESK.pencils.length; i++) if (inBtn(pt, wsdPencilRect(i))) { wsdColSet(t, D.colT, WS_DESK.pencils[i]); wsdSnd('pencil', 0.4); return; }
+    if (inBtn(pt, wsdClimRect())) { const ks = Object.keys(WX_CLIMATE).filter(k => NFL[k]), i = ks.indexOf(t.climate); t.climate = ks[(i + 1) % ks.length]; return; }
+    const B = WSD_LGB, sh = WS_DESK.shapes;
+    if (inBtn(pt, B[0]) || inBtn(pt, B[1])) { wsdLogoOn(t); const i = sh.indexOf(t.logo.shape); t.logo.shape = sh[(i + (inBtn(pt, B[0]) ? sh.length - 1 : 1)) % sh.length]; D.lgT = now; wsdSnd('stamp', 0.4); return; }
+    if (inBtn(pt, B[2])) { const was = !!t.logo; wsdLogoOn(t); if (was) { wsdType(() => t.logo.text, v => { t.logo.text = v.toUpperCase().replace(/[^A-Z0-9]/g, '').slice(0, 2); D.lv++; }, 2, false, B[2]); wsdTyK('lgt'); } D.lgT = now; return; }
+    if (t.logo && t.src && inBtn(pt, B[3])) { t.logo = null; D.lv++; return; }
+    return;
+  }
+  const S = wsdSleeves(t);
+  for (let j = 0; j < S.length; j++) {
+    const r = wsdSleeveRect(j); if (!inBtn(pt, r)) continue; const [g, , p] = S[j];
+    if (D.hold) {   // a held loose card slides into this sleeve (it takes the sleeve's position; a filled sleeve's card goes to the bench)
+      const c = D.hold, q = wsdCopyPlayer(c); if (q.group !== g) wsdSetTag(q, WS_DESK.tagOf[g][0]);
+      const i = p ? t.roster.indexOf(p) : -1; if (i >= 0) t.roster.splice(i, 0, q); else t.roster.push(q);
+      const k = WSS.cards.indexOf(c); if (k >= 0) WSS.cards.splice(k, 1);
+      D.hold = null; D.slid++; D.fx.push({ k: 'slide', t0: now, p: q, r: { x: r.x, y: r.y, w: r.w, h: r.h }, j }); wsdSnd('swoosh', 0.4); wsdBinderKeep(); wsdSave(); return;
+    }
+    if (p) { wsdEdit(p, t, 'binder'); return; }
+    const used = t.roster.filter(x => x.group === g).length, tags = WS_DESK.tagOf[g], q = wsdNewPlayer(tags[Math.min(used, tags.length - 1)]);   // NEW CARD: a blank one at this position
+    t.roster.push(q); D.fx.push({ k: 'slide', t0: now, p: q, r: { x: r.x, y: r.y, w: r.w, h: r.h }, j }); wsdBinderKeep(); return;
+  }
+  const C = WSS.cards, n = 8;
+  if (C.length > n) { if (inBtn(pt, WSD_B.trL)) { D.tr = Math.max(0, D.tr - 1); return; } if (inBtn(pt, WSD_B.trR)) { D.tr = Math.min(Math.floor((C.length - 1) / n), D.tr + 1); return; } }
+  for (let i = D.tr * n; i < Math.min(C.length, D.tr * n + n); i++) { const x = 176 + (i - D.tr * n) * 57; if (pt.x >= x && pt.x <= x + 52 && pt.y >= 626 && pt.y <= 712) { D.hold = D.hold === C[i] ? null : C[i]; return; } }
+}
+function wsdBoxDown(pt) {
+  const D = WSD, L = D.L; if (!L) return;
+  if (inBtn(pt, { x: 960, y: 100, w: 290, h: 50 })) { wsdType(() => L.name, v => { L.name = v.toUpperCase(); D.dirty = true; }, 22, false, { x: 960, y: 100, w: 290, h: 50 }); wsdTyK('lname'); return; }
+  if (inBtn(pt, WSD_B.use)) { WSS.active = WSS.active === L.id ? null : L.id; wsdSave(); return; }
+  if (inBtn(pt, WSD_B.xSave)) { wsdLeagueSave(L); wsdSave(); D.dirty = false; wsdStamp(830, 560); return; }
+  if (inBtn(pt, WSD_B.xExp)) { wsdExport('league', L); return; }
+  if (D.sel && inBtn(pt, WSD_B.open)) { wsdOpenBinder(L.teams[D.sel], { L, slot: D.sel }); return; }
+  if (D.sel) { const all = wsdRepList(); for (let i = 0; i < all.length && i < 40; i++) if (inBtn(pt, wsdRepRect(i))) { const o = all[i]; const nt = o.desk ? wsdFixT(JSON.parse(JSON.stringify(o.t))) : wsdTeamOf(o.k, ROSTER[o.k]); nt.id = wsdId('t'); L.teams[D.sel] = nt; D.dirty = true; wsdSnd('thud', 0.5); return; } }
+  const dv = wsdDivs();
+  for (let d = 0; d < dv.length; d++) for (let i = 0; i < dv[d].keys.length; i++) { const q = wsdPinXY(d, i); if (pt.x >= q.x - 10 && pt.x <= q.x + 160 && pt.y >= q.y - 20 && pt.y <= q.y + 18) { D.drag = { k: 'pin', slot: dv[d].keys[i], x: q.x, y: q.y, vx: 0, t0: uiNow() || performance.now() }; return; } }
+}
+
+// COPY TO WORKSHOP elsewhere: the player card (any team's player, free agents, prospects) and any team's roster screen
+const WSD_CP = { card: { x: 1000, y: 486, w: 220, h: 46 }, roster: { x: 146, y: 646, w: 190, h: 56 } };   // (clear of BACK and the roster page's bottom-left corner piece)
+let wsdCopyHit = null;   // { kind, obj, at (the paint that drew it) }
+function wsdCopyBtn(kind, b, obj) { if (results && results.screen === 'workshop') return; menuBtn(b, kind === 'card' ? 'COPY TO WORKSHOP' : 'COPY TEAM', '#e8f3ff', 16); wsdCopyHit = { kind, obj, b, at: UI_LAST }; }
+{
+  const pc = drawPlayerCard; drawPlayerCard = function (team, p, kr) { pc.apply(this, arguments); try { if (p) wsdCopyBtn('card', WSD_CP.card, p); } catch (e) {} };
+  const dr = drawRoster; drawRoster = function () { dr.apply(this, arguments); try { if (typeof rosterView !== 'undefined' && !rosterView.sel && rosterView.sel !== 0) wsdCopyBtn('team', WSD_CP.roster, rosterView.team || MATCH.you); } catch (e) {} };
+}
+window.addEventListener('pointerdown', e => {   // (before the screen's own handler: the copy button sits over a page that has its own clicks)
+  const h = wsdCopyHit; if (!h || !results || results.screen === 'workshop' || h.at !== UI_LAST || e.button) return;
+  const p = pointerPos(e); if (!inBtn(p, h.b)) return;
+  e.stopPropagation(); e.preventDefault(); wsdCopyHit = null;
+  if (h.kind === 'card') wsdCopyIn('card', h.obj);
+  else { const k = h.obj; if (ROSTER[k]) wsdCopyIn('team', wsdTeamOf(k, ROSTER[k])); }
+}, true);
+function wsdStartBtn() { menuBtn(WSD_BTN, 'WORKSHOP', '#e3f1e6', 22); }

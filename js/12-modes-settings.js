@@ -12,19 +12,20 @@ function randomTeam(role) {
   defaultKits();
 }
 const exHome = () => exhibition.test ? 'test' : exhibition.ov ? 'onevone' : 'exhibition';   // (where a finished / left game comes back to)
-function startExhibition(from) {
+function startExhibition(from, ws) {   // (ws: the main menu's SCRIMMAGE plays the workshop's active league)
   exhibition = { from, diff: 'NORMAL',   /* (PRO) */ saved: { you: MATCH.you, opp: MATCH.opp, youKit: MATCH.youKit, oppKit: MATCH.oppKit, home: MATCH.home } };
-  if (from === 'start') useDefaultWorld();   // (the main menu's exhibition / test mode: the stock teams, not the loaded franchise's)
+  if (from === 'start') useDefaultWorld(ws);   // (the main menu's exhibition / test mode: the stock teams, not the loaded franchise's)
   results.screen = 'exhibition';
   randomTeam('you'); randomTeam('opp');   // a fresh random matchup every time
 }
 // the stock rosters and team ratings (as the game first loads) swapped in for a main-menu exhibition; the franchise's are put back after
-function useDefaultWorld() {
+function useDefaultWorld(ws) {   // (ws: the workshop's active league instead of the stock one, identity included; test mode, the tutorial, 1v1 and online stay stock)
   const W0 = DEFAULT_WORLD, keys = Object.keys(W0.roster), clone = o => JSON.parse(JSON.stringify(o));
-  exhibition.world = { roster: Object.fromEntries(Object.keys(ROSTER).map(k => [k, ROSTER[k]])), stars: clone(TEAM_STARS), edge: { ...TEAM_EDGE }, byAvg: starsByAverage };
+  exhibition.world = { roster: Object.fromEntries(Object.keys(ROSTER).map(k => [k, ROSTER[k]])), stars: clone(TEAM_STARS), edge: { ...TEAM_EDGE }, byAvg: starsByAverage, ident: WSE.cur };
   for (const k of keys) ROSTER[k] = clone(W0.roster[k]);
   for (const k of Object.keys(W0.stars)) TEAM_STARS[k] = clone(W0.stars[k]);
   Object.assign(TEAM_EDGE, W0.edge); starsByAverage = W0.byAvg;
+  wsUnapply(); { const lg = ws && wsActiveLeague(); if (lg) { wsApply(lg, { staff: false }); exhibition.wsLg = lg.id || true; } }
   exhibition.world.mark = ROSTER[keys[0]];
 }
 function restoreWorld() {
@@ -33,6 +34,7 @@ function restoreWorld() {
   exhibition.world = null;
   const k0 = Object.keys(DEFAULT_WORLD.roster)[0];
   if (ROSTER[k0] !== w.mark) return;   // (a franchise was loaded meanwhile: it already brought its own)
+  wsIdentSet(w.ident || null);   // (the franchise's own names / colours back)
   for (const k of Object.keys(w.roster)) ROSTER[k] = w.roster[k];
   for (const k of Object.keys(w.stars)) TEAM_STARS[k] = w.stars[k];
   Object.assign(TEAM_EDGE, w.edge); starsByAverage = w.byAvg;
@@ -337,6 +339,7 @@ function extraEntries() {
     ['KICK BLOCK: LAYOUT ACROSS', diveLk('kickLay', 6)], ['KICK BLOCK: SMOTHER', diveLk('kickSmother', 6)], ['KICK BLOCK: HANDS-UP WALL', A => { A.armsUp = true; A.tick = () => { A.armsUp = true; }; }],
     ['KICK BLOCK: HOLDER FLINCH', (A, B) => { B.x = A.x + 1.5 * YD; animAct(A, 'kneel', { dur: 0.4 }); A.later = () => { reelQuiet = true; startReel(A, 'truckStagger', B, 1.3, 0.7); reelQuiet = false; }; A.catchAt = 0.4; }],
     ...penLibList(),   // v0.73 every foul look variant (05)
+    ...bl2LibList(), ...rlLibList(),   // v0.81 block looks (07): punch / lockout / anchor / chop feet / kick-slide / hand fight
     ['DIVE: STANDING START', diveLk('layout', 0)], ['DIVE: FULL SPEED', diveLk('superman', 10)],
     ['LEAP: ON HIS BACK', leapLand('back')], ['LEAP: ROLLING', leapLand('roll')], ['LEAP: ON HIS CHEST', leapLand(null)],
     ['TIP: LUNGE', tip('lunge')], ['TIP: BACKHAND', tip('backhand')], ['TIP: CHOP', tip('chop')], ['TIP: RAKE (BEHIND)', tip('rake')], ['TIP: STRETCH', tip('stretch')],
@@ -3590,6 +3593,11 @@ function tourPractice(stage) {   // sets up the demo trade on the builder: 0 = e
 }
 const tourTabs = t => () => { TR.tab = [t, t]; TR.pg = [0, 0]; };
 const TOUR_STEPS = {
+  workshop: [   // the workshop desk (// --- workshop desk in 11): make a card, slide it into a binder
+    { scr: 'workshop', rect: () => [WS_DESK.stack], text: 'Tap the stack for a blank card', more: 'Every card is a player you build. Tap one on the mat to change his name, number, position, numbers, body and STAR FACTOR. Nothing here costs anything.', doBase: () => WSD ? WSD.made : 0, do: b => !!WSD && WSD.made > b },
+    { scr: 'workshop', rect: () => [WSD && WSD.view === 'binder' ? { x: 30, y: 20, w: 1220, h: 690 } : { x: WS_DESK.binder.x, y: WS_DESK.binder.y, w: 250, h: 2 * WS_DESK.binder.h + WS_DESK.binder.rowGap }], text: 'Slide a card into a binder', more: 'A binder is a team. Open one, pick a loose card from the tray, then tap a sleeve. Shoeboxes at the back are whole leagues.', doBase: () => WSD ? WSD.slid : 0, do: b => !!WSD && WSD.slid > b },
+    { scr: 'workshop', rect: () => [WS_DESK.copier], text: 'COPY buttons send players here', more: 'Any player card or roster in the game has a COPY button. The copy lands on this desk and the real player never changes.' },
+  ],
   ach: [{ scr: 'ach', rect: () => [{ x: 130, y: 160, w: 1120, h: 400 }], text: 'Earn stickers in your franchise. They unlock gear.', more: 'Stickers are earned only in your franchise, and every save shares one sheet. Some count up from bronze to silver to gold. Secret ones stay hidden until you earn them. Earned stickers unlock coach gear and new celebrations.' }],   // (the start screen's ACHIEVEMENTS page)
   carDiff: [   // the new career screen's "How tough?" section (its ? button, CAR_TOUR; no season needed: TOUR_FREE)
     { scr: 'franchise', rect: () => (L => ({ x: Math.min(...L.map(r => r.x)), y: Math.min(...L.map(r => r.y)), w: Math.max(...L.map(r => r.x + r.w)) - Math.min(...L.map(r => r.x)), h: Math.max(...L.map(r => r.y + r.h)) - Math.min(...L.map(r => r.y)) }))(DIFFS.map((_, i) => CAR_DCARD(i))), text: 'Pick how tough. Only they change.',
@@ -3779,7 +3787,7 @@ const TOUR_STEPS = {
       more: 'BATTLES: close starter vs backup fights. FACILITIES (its own button on the home screen) upgrades the buildings.' },
   ],
 };
-const TOUR_FREE = ['carDiff', 'locker'];   // tours that run before a franchise exists (the new career screen, the questionnaire)
+const TOUR_FREE = ['carDiff', 'locker', 'workshop'];   // tours that run before a franchise exists (the new career screen, the questionnaire)
 function tourStart(id, replay) {
   if (!results || (!season && !TOUR_FREE.includes(id)) || tour) return;
   const scr = results.screen, steps = TOUR_STEPS[id].filter(s => !s.off || !s.off()).filter(s => id !== 'trade' || scr !== 'tradeb' || s.scr === 'tradeb').filter(s => id !== 'hire' || scr !== 'board' || s.scr === 'board');
@@ -5548,7 +5556,7 @@ function leagueReset() {
   Object.assign(LEAGUE, LEAGUE_NEW());
   PHOTOS = {}; PHOTO_IMG.clear();   // (the Post's photos belong to the franchise: loadFromSlot reads its own back)
 }
-const CAREER_KEEP = ['first', 'last', 'face', 'team', 'fav', 'hire', 'origin', 'focus', 'roll', 'sel', 'dd', 'nameErr', 'sig', 'react'];
+const CAREER_KEEP = ['first', 'last', 'face', 'team', 'fav', 'hire', 'origin', 'focus', 'roll', 'sel', 'dd', 'nameErr', 'sig', 'react', 'lg'];
 function careerReset() { for (const k of Object.keys(career)) if (!CAREER_KEEP.includes(k)) delete career[k]; career.tut = career.tut || {}; }
 function buildSave() { choreFlush('buildSave');
   syncPre();
@@ -5557,7 +5565,7 @@ function buildSave() { choreFlush('buildSave');
   const data = { v: 1, setV: 1, diff: diffSave(), season, match: mt, career: { ...career, focus: null },   // (diff: this save's own difficulty, back on load)
                  league: Object.fromEntries(Object.entries(Object.getOwnPropertyDescriptors(LEAGUE)).filter(([, p]) => 'value' in p).map(([k, p]) => [k, p.value])), po, stars,   // (every stored league number: morale, fans, credits, cap hits, approval...)
                  // everything else the franchise is made of: settings, every roster (contracts, ratings, ages), free agents, coaches, team stars, tendencies, honors, return tags
-                 world: { settings: SETTINGS, roster: ROSTER, fa: FA_POOL, staff: STAFF, teamStars: TEAM_STARS, teamEdge: TEAM_EDGE, tend: TEND, honors: HONORS, kr: krTags },
+                 world: { settings: SETTINGS, roster: ROSTER, fa: FA_POOL, staff: STAFF, teamStars: TEAM_STARS, teamEdge: TEAM_EDGE, tend: TEND, honors: HONORS, kr: krTags, ...(WSE.cur ? { ident: WSE.cur } : {}) },   // (ident: a workshop league's names / colours / logos per slot, only when not stock)
                  live: !results && !game.over && preSnap ? preSnap : suspended && suspended.pre || null,   // (a game you left stays in THIS save: autosaves from the menus keep it)
                  liveDiff: suspended ? suspended.diff || null : null,
                  // (after the draft: where the offseason is, so a load picks up at free agency instead of starting it over)
@@ -6100,6 +6108,7 @@ function storeTidy(keepBase, light) {   // (light = a save's own tidy: the slot-
   // (anything big still stored as plain JSON by an older build is packed in place: saves, player / league stats, records, league clips.
   // The saves themselves were never packed, ~0.5 MB each: a few franchises filled localStorage and nothing could save any more.)
   if (light) return;
+  try { for (let i = 0; i < localStorage.length; i++) { const key = localStorage.key(i); if (key && (key === WS_KEY || key.startsWith(WS_LG))) { const v = localStorage.getItem(key); if (v && v.length > 2000 && !v.startsWith(LZ_MARK)) localStorage.setItem(key, lzPack(v)); } } } catch (e) {}   // (the workshop: pocketPasser.ws + pocketPasser.ws.lg.<id>, always read with lsJson)
   for (const base of STORE_PACK) for (let k = -1; k < SLOTS; k++) {
     try { const key = k < 0 ? base : `${base}.${k}`, v = localStorage.getItem(key); if (v && v.length > 2000 && !v.startsWith(LZ_MARK)) localStorage.setItem(key, lzPack(v)); } catch (e) {}
   }
@@ -6194,6 +6203,7 @@ function loadFromSlot(i) { choreFlush('loadFromSlot'); SAVE_FP = {}; ftClearAsk(
     setScope = true; }   // (the frame check must not swap the defaults back in while this load finishes)   // (the save keeps its difficulty until it's changed again)
   Object.assign(MATCH, d.match); if (d.season) Object.assign(MATCH, matchFixed({ ...MATCH }, d.season)); careerReset(); Object.assign(career, d.career); career.tut = career.tut || {}; leagueReset(); Object.assign(LEAGUE, d.league); photosLoad(i);   // (wiped first: what this save doesn't hold must not stay from the franchise open before it)
   season = d.season; exhibition = null; teamPick = null; tutPrompt = null;
+  wsUnapply(); if (d.world && d.world.ident) wsIdentSet(d.world.ident);   // (a workshop league's identity; none = stock)
   if (d.world) {   // (a save from before the full save only brings back the franchise numbers and your stars)
     const w = d.world, fill = (to, from) => { for (const k of Object.keys(to)) delete to[k]; Object.assign(to, from); };
     buildRemap(); QUARTER_SECS = SETTINGS.quarterMin * 60;   // (the settings gear is the player's, not the save's: loading a franchise keeps the current ones)
@@ -6436,11 +6446,15 @@ const coachClamp = f => {   // a saved / old face made safe: every feature in ra
   return g;
 };
 const coachLoad = () => { try { return coachClamp(JSON.parse(localStorage.getItem(COACH_KEY))); } catch (e) { return null; } };
-const coachSave = () => { try { localStorage.setItem(COACH_KEY, JSON.stringify(career.face)); } catch (e) {} };
-const coachRows = () => COACH_OPTS.filter(o => o.tab === coachEd.tab);
-const coachNames = (o, f = career.face) => typeof o.names === 'function' ? o.names(f) : o.names;
-const coachCount = (o, f = career.face) => o.sw ? o.sw.length : o.bits ? FACE_N[o.k] || 1 << o.bits.length : coachNames(o, f).length;
-const coachVal = (o, f = career.face) => { const k = o.k;   // (old faces: glasses / headset / skull cap / earrings live in the acc bits)
+// v0.81: the creator edits any face. coachEd.tgt = { f (the face being edited), done(f) } for a workshop player (coachOpen's 3rd argument);
+// coachF() = that face, else career.face. A player gets no coach gear (COACH_PL_HIDE) and an EYE BLACK row, and never writes COACH_KEY.
+const coachF = () => coachEd && coachEd.tgt ? coachEd.tgt.f : career.face;
+const COACH_PL_HIDE = ['hat', 'cap', 'gl', 'hs', 'mth', 'fit', 'xt'], COACH_PL_ROWS = [{ tab: 4, k: 'eb', label: 'EYE BLACK', names: ['NONE', '1', '2', '3', '4', '5'], thumb: true }];
+const coachSave = () => { if (coachEd && coachEd.tgt) return; try { localStorage.setItem(COACH_KEY, JSON.stringify(career.face)); } catch (e) {} };
+const coachRows = () => coachEd.tgt ? COACH_OPTS.filter(o => o.tab === coachEd.tab && !COACH_PL_HIDE.includes(o.k)).concat(COACH_PL_ROWS.filter(o => o.tab === coachEd.tab)) : COACH_OPTS.filter(o => o.tab === coachEd.tab);
+const coachNames = (o, f = coachF()) => typeof o.names === 'function' ? o.names(f) : o.names;
+const coachCount = (o, f = coachF()) => o.sw ? o.sw.length : o.bits ? FACE_N[o.k] || 1 << o.bits.length : coachNames(o, f).length;
+const coachVal = (o, f = coachF()) => { const k = o.k;   // (old faces: glasses / headset / skull cap / earrings live in the acc bits)
   return k === 'gl' ? (f.gl ?? (f.acc & 4 ? 1 : 0)) : k === 'hs' ? (f.hs ?? (f.acc & 8 ? 1 : 0)) : k === 'hat' ? hatOf(f) : k === 'hv' ? hvOf(f)
     : k === 'er' ? (f.acc & 16 ? (f.er || (f.stud ? 2 : 1)) : 0) : k === 'bc' ? (f.bc ?? f.hc) : k === 'ear' ? (f.ear ?? 1) : (f[k] ?? 0); };
 const coachPut = (f, k, v) => {   // one field, the old acc bits kept in step (1 skull cap, 4 glasses, 8 headset, 16 earrings)
@@ -6454,19 +6468,20 @@ const coachPut = (f, k, v) => {   // one field, the old acc bits kept in step (1
 function coachSet(o, v) { const n = coachCount(o), d = v < coachVal(o) ? -1 : 1; let w = ((v % n) + n) % n;
   if (o.bits) { if (achGearLocked(o.k, w)) return; }   // (a locked achievement chip can't be switched on)
   else for (let i = 0; i < n && achGearLocked(o.k, w); i++) w = (((w + d) % n) + n) % n;   // (the arrows step over locked achievement options)
-  coachPut(career.face, o.k, w); coachSave(); }
+  coachPut(coachF(), o.k, w); coachSave(); }
 const coachFill = f => {   // fields an old face only derived at draw time are written in, so the rows show what is drawn and stay put when acc changes
   const D = faceDer(f), dv = (k, n) => (D >>> k) % n;
   if (f.brow == null) f.brow = dv(2, 4); if (f.eyeSh == null) f.eyeSh = dv(5, 3) ? 0 : dv(7, 4); if (f.nose == null) f.nose = dv(9, 5);
   if (f.hv == null) f.hv = hvOf(f); f.co = 1; f.mk = 1; return f;
 };
-function coachOpen(back, pic) {   // pic = PICTURE DAY (head coach page FACE button): CANCEL puts the old face back, SAVE = flash + badge
+function coachOpen(back, pic, tgt) {   // pic = PICTURE DAY (head coach page FACE button): CANCEL puts the old face back, SAVE = flash + badge; tgt = { face, done(f) } edits a player's face (a copy: done gets it, CANCEL drops it)
+  if (tgt) { coachEd = { row: 0, tab: 0, back, pic: null, tgt: { f: coachFill(JSON.parse(JSON.stringify(tgt.face || makeFace(Math.random)))), done: tgt.done } }; results.screen = 'coach'; return; }
   career.face = coachFill(coachClamp(career.face) || makeFace(Math.random, true));   // (the hat stays on: it is only hidden while the HAIR tab is open)
   coachEd = { row: 0, tab: 0, back, pic: pic ? { snap: JSON.parse(JSON.stringify(career.face)), saveT: 0 } : null }; career.focus = null; results.screen = 'coach';
 }
 const PIC_DAY = { flashMs: 260, dropMs: 700, holdMs: 900, tabX: 24, tabW: 130, tabY: 150, tabH: 60, tabGap: 10, bx: 170, by: 110, bw: 315, bh: 500 };   // picture day timings / layout
 const coachTabBtn = i => coachEd && coachEd.pic ? { x: PIC_DAY.tabX, y: PIC_DAY.tabY + i * (PIC_DAY.tabH + PIC_DAY.tabGap), w: PIC_DAY.tabW, h: PIC_DAY.tabH } : COACH_TAB_BTNS[i];
-function coachCancel() { if (coachEd.pic) { career.face = coachEd.pic.snap; coachSave(); } results.screen = coachEd.back; }
+function coachCancel() { if (coachEd.tgt) { results.screen = coachEd.back; return; } if (coachEd.pic) { career.face = coachEd.pic.snap; coachSave(); } results.screen = coachEd.back; }
 function picDayBusy() { return !!(coachEd && coachEd.pic && coachEd.pic.saveT); }
 function drawPicDay(pf) {   // the yearbook backdrop, the stool, the coach; after SAVE: the flash, then the photo drops onto a staff badge
   const P = PIC_DAY, x = P.bx, y = P.by, w = P.bw, h = P.bh;
@@ -6496,16 +6511,16 @@ function drawPicDay(pf) {   // the yearbook backdrop, the stool, the coach; afte
   if (k >= 1) conStamp(W / 2 + 70, by + 250, 'SAVED', FOLDER.stamp, -0.12, 18);
   if (a > P.flashMs + P.dropMs + P.holdMs) { coachEd.pic = null; results.screen = coachEd.back; }
 }
-function coachRandom() { const f = makeFace(Math.random, true); if (!f.hs) { f.hs = 1; f.acc |= 8; } career.face = achGearClamp(coachFill(f)); coachSave(); }   // (random look, headset on like the coordinators)
+function coachRandom() { if (coachEd.tgt) { coachEd.tgt.f = coachFill(makeFace(Math.random)); return; } const f = makeFace(Math.random, true); if (!f.hs) { f.hs = 1; f.acc |= 8; } career.face = achGearClamp(coachFill(f)); coachSave(); }   // (random look, headset on like the coordinators)
 function coachRandomTab() {   // re-roll only what the open tab shows
-  const r = makeFace(Math.random, true), f = career.face;
+  const r = makeFace(Math.random, !coachEd.tgt), f = coachF();
   for (const o of coachRows()) coachPut(f, o.k, Math.min(coachVal(o, r), coachCount(o, f) - 1));
   achGearClamp(f);   // (RANDOM never lands on locked achievement gear)
   if (coachEd.tab === 3) { f.bc = r.bc ?? r.hc; f.bcs = f.bc !== f.hc ? 1 : 0; }
   coachSave();
 }
-function coachDone() { coachSave(); if (coachEd.pic) { if (!coachEd.pic.saveT) { coachEd.pic.saveT = uiNow(); try { sndRec('click', 0.6); } catch (e) {} } return; } results.screen = coachEd.back; }
-const coachPrev = () => coachEd.tab === 1 ? { ...career.face, hat: 0, acc: career.face.acc & ~1 } : career.face;   // (no hat while the hair is being picked)
+function coachDone() { if (coachEd.tgt) { const f = coachEd.tgt.f; delete f.co; try { coachEd.tgt.done(f); } catch (e) { console.warn('face done', e); } results.screen = coachEd.back; return; } coachSave(); if (coachEd.pic) { if (!coachEd.pic.saveT) { coachEd.pic.saveT = uiNow(); try { sndRec('click', 0.6); } catch (e) {} } return; } results.screen = coachEd.back; }
+const coachPrev = () => { const f = coachF(); return coachEd.tab === 1 ? { ...f, hat: 0, acc: f.acc & ~1 } : f; };   // (no hat while the hair is being picked)
 const coachThumbs = (o, i) => { const n = coachCount(o), v = coachVal(o), U = COACH_UI, y = U.row0 + i * U.rh + U.ah / 2;
   return [-1, 0, 1].map(d => ({ v: ((v + d) % n + n) % n, x: U.vx + U.vw / 2 + d * U.thumbDx, y, d })); };
 function drawCoachEd() {

@@ -5429,13 +5429,20 @@ function drawStarHud() {
 function drawScoreboard() {
   // (a replay / highlight shows the board as it was in the frame on screen: the score and clock change as the play does)
   const sb = rec && (rec.replaying || rec.hl) && rec.sbNow;
-  if (!sb) return drawScoreboardNow();
+  if (!sb) { sbaWatch(); return drawScoreboardNow(); }
+  SBA.side = '';   // (v0.81: a replay shows the taped board: no scoring animation, the watcher picks the live score up again after it)
   const real = { blue: game.blue, red: game.red, secs: game.secs, quarter: game.quarter };
   Object.assign(game, sb);
   try { drawScoreboardNow(); } finally { Object.assign(game, real); }
 }
 // px at the full-height bar (TOP_BAR_FULL; the whole board is drawn x HUD_K to fit the bar): team box / center box widths, gap between, the score panel's width, the quarter and down-and-distance columns, font sizes
 const SCOREBOARD = { team: 270, mid: 400, gap: 8, scoreW: 78, qW: 96, ddW: 150, name: 21, score: 42, quarter: 22, clock: 42, down: 20, spot: 15 };
+// v0.81 scoring animation on the score panel (LOOKS ONLY, draw side): "+N" pops under the panel, an eraser rubs the old number out, a pencil writes the new one,
+// it lands a touch big and eases down while the "+N" slides up into it. Times in s from the score change: pop = "+N" in, erase0 / erase = the rub, write0 / write =
+// the pencil, dur = the end (settle = dur - (write0 + write)). rubs = side-to-side strokes; big = the landing overshoot; stale = ms without a paint = sync silently
+// (the board was off screen: sims, menus). on = false: the score changes at once as before.
+const SB_ANIM = { on: true, dur: 1.1, pop: 0.16, erase0: 0.12, erase: 0.3, write0: 0.45, write: 0.45, rubs: 2.5, big: 0.28, tilt: -0.1, plus: 26, plusY: 20,
+  ghost: 0.28, stale: 250, crumbs: 6, eraser: ['#f27a9a', '#c8516f', '#3d6fb5'], pencil: ['#f2c230', '#b88a12', '#e8c79a', '#333333', '#f27a9a'] };
 const sbDownText = () => puntRetPlay || state === 'punt' || (state === 'kick' && kick && kick.punt) || (state === 'kickoff' && kickoff && kickoff.punt) ? 'PUNT' : kickoffPlay || state === 'kickoff' || kickoffNext || (state === 'kick' && kick && kick.kickoff) || (puntRet && puntPlay && puntPlay.ko) ? 'KICKOFF' : patMode !== null || patNext ? 'EXTRA POINT' : downAndDistance();
 // v0.60: the scoreboard is a sprite: drawn once into its own canvas (ctxBake: same code, the main ctx's hooks) and blitted every frame; re-drawn only when
 // something on it changes (sbKey: every value it shows, dark mode, the canvas scale). SB_SPRITE.on = false: drawn live every frame as before.
@@ -5447,11 +5454,119 @@ function sbKey() {
     game.over ? 1 : 0, game.quarter, game.pendingQuarter ? 1 : 0, sbDownText(), Number.isFinite(los) ? spot(los) : '', dmOn ? 1 : 0, MATCH.playoff && typeof po !== 'undefined' && po ? po.round : -1, Math.round(Math.hypot(m.a, m.b) * 8)].join('|');
 }
 function drawScoreboardNow() {
+  if (SBA.side) {   // (v0.81: bake the board with the old score for the animating side, the animation is drawn over it)
+    const k = SBA.side, real = game[k]; game[k] = SBA.from;
+    try { drawScoreboardNow0(); } finally { game[k] = real; }
+    return sbaDraw();
+  }
+  return drawScoreboardNow0();
+}
+function drawScoreboardNow0() {
   if (!SB_SPRITE.on) return drawScoreboardLive();
   const k = sbKey(), B = SCOREBOARD, hw = (B.mid / 2 + B.gap + B.team) * HUD_K + SB_SPRITE.pad;
   if (!sbImg || k !== sbImgKey) { if (sbImg) freeCanvas(sbImg); perfNote('scoreboard'); sbImg = ctxBake(W / 2 - hw, 0, 2 * hw, TOP_BAR, drawScoreboardLive); sbImgKey = k; }
   ctx.drawImage(sbImg, sbImg._x, sbImg._y, sbImg._w, sbImg._h);
 }
+// the watcher (state SBA, one object): shown blue / red, the game object they belong to, and the side animating (from -> to, t0 on animNow's clock)
+const SBA = { g: null, b: 0, r: 0, seen: -1e9, side: '', from: 0, to: 0, t0: 0, os: '', ns: '', ps: '' };
+const SBA_SHAKE = [0.0, 0.6, -0.4, 0.9, -0.7, 0.3, -0.9, 0.5, -0.2, 0.8, -0.5, 0.1];   // (the revealed edge's jag and the pencil's wobble: a fixed table, never a random number)
+const SBA_CRUMB = [[-14, 0.05, 0.6], [6, 0.18, -0.4], [-4, 0.32, 0.9], [16, 0.47, -0.8], [-18, 0.6, 0.3], [10, 0.74, -0.6]];   // (x px, when in the rub, drift)
+function sbaWatch() {
+  const now = animNow(), A = SBA, stale = now - A.seen > SB_ANIM.stale;
+  A.seen = now;
+  const b = game.blue, r = game.red;
+  if (!SB_ANIM.on || A.g !== game || stale || (typeof CO !== 'undefined' && CO)) { A.g = game; A.b = b; A.r = r; A.side = ''; return; }   // (a new game / load, the board back on screen, the cold open: no animation)
+  const db = b - A.b, dr = r - A.r;
+  if (!db && !dr) return;
+  const side = db > 0 ? 'blue' : dr > 0 ? 'red' : '';   // (a drop = a fix / reset: just shown; both at once: blue animates, red is synced)
+  if (side) { A.side = side; A.from = side === 'blue' ? A.b : A.r; A.to = side === 'blue' ? b : r; A.t0 = now; A.os = String(A.from); A.ns = String(A.to); A.ps = '+' + (A.to - A.from); }   // (a second change mid-animation: the first is finished at once, this one starts)
+  else A.side = '';
+  A.b = b; A.r = r;
+}
+// draws the running animation over the baked board (which still shows the old score for that side); in the board's full-size px (HUD_K)
+function sbaDraw() {
+  const A = SBA, T = SB_ANIM;
+  if (!A.side) return;
+  const t = (animNow() - A.t0) / 1000;
+  if (t >= T.dur) { A.side = ''; return; }
+  const B = SCOREBOARD, cx = W / 2, top = TOP_PAD / HUD_K, h = (TOP_BAR - 2 * TOP_PAD) / HUD_K, half = B.mid / 2;
+  const blue = A.side === 'blue', right = blue === !!(twoP && twoP.flipped), x = right ? cx + half + B.gap : cx - half - B.gap - B.team;
+  const px = x + B.team - B.scoreW, mx = px + B.scoreW / 2, base = top + h / 2 + B.score * 0.36, midY = top + h / 2;
+  const col = blue ? (tut && !tutFr() ? '#222222' : teamColor('BLUE')) : (tut ? '#222222' : teamColor('RED'));
+  const e1 = T.erase0 + T.erase, w1 = T.write0 + T.write, n = SBA_SHAKE.length;
+  ctx.save();
+  try {
+    ctx.translate(cx, 0); ctx.scale(HUD_K, HUD_K); ctx.translate(-cx, 0);
+    ctx.textAlign = 'center'; ctx.textBaseline = 'alphabetic';
+    ctx.font = SBA_FONT[0] || (SBA_FONT[0] = `bold ${B.score}px monospace`);
+    if (t >= T.erase0 && t < e1) {   // b. the eraser: the old digits smear to a pale ghost under it
+      const e = (t - T.erase0) / T.erase, ex = mx + Math.sin(e * Math.PI * 2 * T.rubs) * B.scoreW * 0.3;
+      sbaPanel(col, px, top, B.scoreW, h);
+      ctx.save(); ctx.beginPath(); ctx.rect(px, top, B.scoreW, h); ctx.clip();
+      const a = 1 - (1 - T.ghost) * e, sm = 4 * e, gr = 1 - 0.35 * e;
+      ctx.globalAlpha = a * 0.5; ctx.fillStyle = '#ffffff'; ctx.fillText(A.os, mx - sm, base); ctx.fillText(A.os, mx + sm, base);
+      ctx.globalAlpha = a * gr; ctx.fillText(A.os, mx, base);
+      ctx.restore();
+      if (!touchLite()) for (let i = 0; i < T.crumbs && i < SBA_CRUMB.length; i++) {   // graphite crumbs falling off the rub
+        const C = SBA_CRUMB[i], k = (e - C[1]) / 0.45;
+        if (k <= 0 || k >= 1) continue;
+        ctx.globalAlpha = 0.8 * (1 - k); ctx.fillStyle = '#3c3c3c';
+        ctx.fillRect(mx + C[0] + C[2] * 10 * k, midY + 10 + 30 * k * k, 2.5, 2.5);
+      }
+      ctx.globalAlpha = 1;
+      ctx.save(); ctx.translate(ex, midY - 2); ctx.rotate(-0.35 + 0.15 * Math.sin(e * Math.PI * 4 * T.rubs));   // the eraser: pink body, a darker worn end, a blue band
+      ctx.fillStyle = T.eraser[0]; ctx.fillRect(-9, -16, 18, 26);
+      ctx.fillStyle = T.eraser[1]; ctx.fillRect(-9, 6, 18, 5);
+      ctx.fillStyle = T.eraser[2]; ctx.fillRect(-9, -16, 18, 7);
+      ctx.strokeStyle = 'rgba(0,0,0,0.45)'; ctx.lineWidth = 1.5; ctx.strokeRect(-9, -16, 18, 27);
+      ctx.restore();
+    } else if (t >= e1) {
+      sbaPanel(col, px, top, B.scoreW, h);
+      let tipX = 0, tipY = 0, lift = 0;
+      const tw = ctx.measureText(A.ns).width;
+      if (t < w1) {   // c. the pencil writes the new number left to right, revealed just behind its tip
+        const w = Math.max(0, (t - T.write0) / T.write), l = mx - tw / 2 - 2, edge = l + (tw + 4) * w;
+        if (w < 1) { ctx.globalAlpha = T.ghost * (1 - w); ctx.fillStyle = '#a5a5a5'; ctx.fillText(A.os, mx, base); ctx.globalAlpha = 1; }   // (the ghost of the old one fades as he writes)
+        ctx.save(); ctx.beginPath(); ctx.moveTo(l, top);
+        for (let i = 0; i <= 6; i++) ctx.lineTo(edge + 2.5 * SBA_SHAKE[(i + Math.floor(w * 20)) % n], top + h * i / 6);   // (a slightly shaky edge)
+        ctx.lineTo(l, top + h); ctx.closePath(); ctx.clip();
+        ctx.fillStyle = '#fff'; ctx.fillText(A.ns, mx, base);
+        ctx.restore();
+        tipX = edge; tipY = base - B.score * (0.35 + 0.3 * Math.sin(w * Math.PI * 7)) + 2 * SBA_SHAKE[Math.floor(w * 30) % n];
+      } else {   // d. it lands a touch big and eases to size; the pencil lifts off
+        const sk = (t - w1) / (T.dur - w1), z = 1 + T.big * (1 - sk) * (1 - sk);
+        ctx.save(); ctx.translate(mx, midY); ctx.scale(z, z); ctx.translate(-mx, -midY);
+        ctx.fillStyle = '#fff'; ctx.fillText(A.ns, mx, base);
+        ctx.restore();
+        tipX = mx + tw / 2 + 2; tipY = base - B.score * 0.35; lift = Math.min(1, sk * 2.5);
+      }
+      if (lift < 1) {   // the pencil: tip down-left, yellow body, wood cone, graphite point, pink eraser end
+        ctx.save(); ctx.globalAlpha = 1 - lift; ctx.translate(tipX + 14 * lift, tipY - 22 * lift); ctx.rotate(0.6 + 0.08 * SBA_SHAKE[Math.floor(t * 40) % n]);
+        const P = T.pencil;
+        ctx.fillStyle = P[2]; ctx.beginPath(); ctx.moveTo(0, 0); ctx.lineTo(-5, -12); ctx.lineTo(5, -12); ctx.closePath(); ctx.fill();
+        ctx.fillStyle = P[3]; ctx.beginPath(); ctx.moveTo(0, 0); ctx.lineTo(-2, -4.5); ctx.lineTo(2, -4.5); ctx.closePath(); ctx.fill();
+        ctx.fillStyle = P[0]; ctx.fillRect(-5, -44, 10, 32);
+        ctx.fillStyle = P[1]; ctx.fillRect(-1, -44, 2, 32);
+        ctx.fillStyle = '#bfbfbf'; ctx.fillRect(-5, -49, 10, 5);
+        ctx.fillStyle = P[4]; ctx.fillRect(-5, -55, 10, 6);
+        ctx.strokeStyle = 'rgba(0,0,0,0.5)'; ctx.lineWidth = 1.2; ctx.strokeRect(-5, -55, 10, 43);
+        ctx.restore();
+      }
+    }
+    // a. "+N" under the panel in the scoring team's colour, scrawled and tilted, overshooting in; at the end it slides up into the number and fades
+    const pk = Math.min(1, t / T.pop), pop = pk < 1 ? 1 + 0.3 * Math.sin(pk * Math.PI) : 1, end = Math.max(0, (t - w1) / (T.dur - w1));
+    const py = top + h + T.plusY - (T.plusY + h / 2) * end * end, pa = 1 - end;
+    if (pa > 0.01 && pk > 0) {
+      ctx.save(); ctx.globalAlpha = pa * Math.min(1, pk * 2); ctx.translate(mx, py); ctx.rotate(T.tilt); ctx.scale(pk * pop, pk * pop);
+      ctx.font = SBA_FONT[1] || (SBA_FONT[1] = `bold ${T.plus}px ${HAND_FONT}`); ctx.textBaseline = 'middle';
+      ctx.lineWidth = 5; ctx.strokeStyle = '#fff'; ctx.lineJoin = 'round'; ctx.strokeText(A.ps, 0, 0);
+      ctx.fillStyle = col; ctx.fillText(A.ps, 0, 0);
+      ctx.restore();
+    }
+  } finally { ctx.restore(); }
+}
+const SBA_FONT = ['', ''];   // (font strings built once)
+function sbaPanel(col, x, y, w, h) { ctx.fillStyle = col; ctx.fillRect(x, y, w, h); ctx.fillStyle = 'rgba(0,0,0,0.18)'; ctx.fillRect(x, y, w, h); }   // (the score panel's own fill: covers the baked old digits)
 function drawScoreboardLive() {
   // centered in the top bar
   const cx = W / 2, top = TOP_PAD / HUD_K, h = (TOP_BAR - 2 * TOP_PAD) / HUD_K, o = (h - 36) / 2;   // (fills the top bar; o centres the text in the taller boxes)

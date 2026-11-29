@@ -967,6 +967,25 @@ const DRAFT_SCHOOLS = ['BAYOU STATE', 'GREAT LAKES TECH', 'NORTH PRAIRIE', 'COAS
   'MAGNOLIA', 'SILVER LAKE', 'FORT ASH', 'PALMETTO BAY', 'BIG SKY NORTH', 'CAPITAL CITY', 'THREE RIVERS', 'SAGEBRUSH', 'MAPLE GROVE', 'SOUTH RIDGE', 'TIDEWATER', 'ELK RAPIDS', 'SUNCOAST', 'BLACK HILLS TECH', 'WINDWARD'];
 const CHANGELOG = [
   { v: "v0.81", secs: [
+    ["BLOCKING: every block is a real matchup", [
+      "Each lineman's block is won or lost by his ratings, size and move against his blocker. A quick win now beats the back to the hole.",
+      "Blockers put their hands on their man and work their feet with the block.",
+      "Pass rushers have new moves: stutter-bull, push-pull, hump, club-rip, club-swim, cross-chop, swipe, inside spin, dip and bend, speed to power.",
+      "Rushers pick the move that suits the matchup: long men reach, short men dip under, heavy men drive. Beat a blocker twice and he starts guessing, so the counter opens up.",
+      "On runs a lineman stacks and sheds, rips under a reach block or spins off a stalk.",
+      "Every rush move has its own look, and so does the blocker it beats: ducked under a swim, spun round by a rip, on his seat after a bull.",
+      "Cut blocks, stick blocks and pancakes come in several looks, picked by the angle and the men.",
+      "Blocks no longer get stronger or weaker because of earlier plays.",
+      "Linebackers and safeties hold up against small blockers less long. Receivers pick the man who can make the tackle."]],
+    ["WORKSHOP: make your own players, teams and leagues", [
+      "A craft desk off the start screen: tap the stack for a blank card and build a player.",
+      "Change his name, number, position, every attribute, height, weight, age, potential, pay and STAR FACTOR. Attributes are free, up to 15 each.",
+      "EDIT FACE opens the face maker on him: hair, face, beard and eye black, no coach gear.",
+      "Binders are teams: city, nickname, colours, weather and a rubber-stamp logo, with sleeves for every starter.",
+      "Shoeboxes are leagues: swap teams between divisions on the corkboard, drop any team into any slot, and pick one for SCRIMMAGE or a new franchise.",
+      "COPY TO WORKSHOP on any player card or roster photocopies him onto the desk. The real one never changes.",
+      "Export and import cards, binders and shoeboxes as files.",
+    ]],
     ["ACHIEVEMENTS", [
       "82 stickers to earn in your franchise, shared by every save on your account.",
       "Big games, big seasons, a legacy, star ratings and coaching moves all count. Some go bronze, silver, then gold.",
@@ -975,6 +994,14 @@ const CHANGELOG = [
       "Top stickers unlock coach gear: a champ cap, pom beanie, play visor, legend headset, rain poncho, gold whistle, champion ring and more.",
       "Each secret sticker unlocks a new touchdown celebration for your players.",
       "Stickers never pay credits or XP, and cloud sync keeps stickers earned on any device.",
+    ]],
+    ["A PENCILLED SCOREBOARD", [
+      "When a team scores, a +6 pops under its score, an eraser rubs the old number out and a pencil writes the new one in.",
+    ]],
+    ["QUIETER CROWD", [
+      "No more thumping stomps from the stands before a big down.",
+      "Kickoffs no longer get a crowd pop at the foot.",
+      "Celebration sounds stop when you click on to the next play or open the replay.",
     ]],
   ] },
   { v: "v0.80", secs: [

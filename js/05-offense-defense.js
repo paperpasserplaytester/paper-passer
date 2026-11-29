@@ -908,7 +908,7 @@ function updateCarrier(c, top, dt) {
   // ...and waiting on it (not sprinting, still behind the line) lets the blocks hold and the hole develop
   if (isRunPlay && c === rb && !c.sprint && c.x < los + YD && runPatience < 1.5) {
     runPatience += dt;
-    for (const r of dl) if (!r.shed) r.shedAt += RUN_PATIENCE.hold * dt * (abilOn(c, 'patientEyes') ? ABIL_FX.patientEyes : 1);   // (Patient Eyes: his holes hold longer)
+    for (const r of dl) if (!r.shed && r.runWin !== 'fast' && r.runWin !== 'whiff' && r.runWin !== 'free') r.shedAt += RUN_PATIENCE.hold * dt * (abilOn(c, 'patientEyes') ? ABIL_FX.patientEyes : 1);   // (Patient Eyes: his holes hold longer)
   }
   c.speed = Math.min(cap, c.speed + RUN_ACCEL * accelK(c) * (abilOn(c, 'burst') ? ABIL_FX.burst : 1) * rbSlowAccel(c) * (clock - (c.catchAt ?? -9) < CATCH_REACCEL.time ? CATCH_REACCEL.accel : 1) * dt);
   if (c.speed > cap) c.speed = Math.max(cap, c.speed - RUN_ACCEL * 2 * dt);
@@ -1469,7 +1469,7 @@ const blockMissed = (b, d) => {
 };
 // run / after-catch blockers: threat = s to reach the runner under which an unblocked man must be blocked before anyone doubles; danger = yd of cost
 // per s he needs to get there (closer to the runner = blocked first), capped at cap s; double = yd of cost for doubling while a threat is free
-const BLOCK_PRI = { threat: 2.2, danger: 2.2, cap: 4, double: 25 };
+const BLOCK_PRI = { threat: 2.2, danger: 2.2, cap: 4, double: 25, catchK: 2, unreach: 12, top0: 6.5 };   // (v0.81) top0 = yd/s read for a man off the shared speed scale (down linemen); catchK = x danger after a catch (the nearest man no longer beats the most dangerous); unreach = yd added for a man who can't get to the runner (threat time at the cap)
 const WR_SIDE = { free: 6, cross: 18, lat: 0.6, still: 0.18 };   // run blocks: yd sideways a receiver looks freely; cost (yd) of a man across the back from him; cost per yd sideways past free; yd from his spot he holds still
 // a second-level / perimeter block: the blocker has to be on the ball carrier's side of his man (no blocking in the back). BLOCK_SIDE = the cosine of the widest
 // angle off the line from the defender to the carrier he can lock on from: 0 = only dead in front (the old rule: a man walling him off from the side just
@@ -1509,7 +1509,8 @@ function updateBlocker(b, dt, speed) {
   // (BLOCK_LOOK.ahead s; a more aware receiver reads further ahead), so the blocker picks the man who is about to be dangerous, not only the one who is now
   const look = Math.max(0, BLOCK_LOOK.ahead + BLOCK_LOOK.awrAhead * rz(b, 'awr'));
   const ttr = x => { const dx = c.x + (c.vx || 0) * look - x.x - (x.vx || 0) * look, dy = c.y + (c.vy || 0) * look - x.y - (x.vy || 0) * look, dd = Math.hypot(dx, dy) || 1, ux = dx / dd, uy = dy / dd;
-    return dd / Math.max(2 * YD, (x.vx || 0) * ux + (x.vy || 0) * uy - ((c.vx || 0) * ux + (c.vy || 0) * uy) + (x.speed ? 0 : 5 * YD)); };
+    const tNow = dd / Math.max(2 * YD, (x.vx || 0) * ux + (x.vy || 0) * uy - ((c.vx || 0) * ux + (c.vy || 0) * uy) + (x.speed ? 0 : 5 * YD)), top = ownTop(x);
+    return BLOCK_LOOK.reachMix * dd / Math.max(YD, top < 1e6 ? top : BLOCK_PRI.top0 * YD) + (1 - BLOCK_LOOK.reachMix) * tNow; };   // (v0.81: where he can get to as well as how fast he closes now: a man standing in the hole is dangerous)
   // the most dangerous men first: an unblocked man who can get to the runner soon (BLOCK_PRI.threat s) is taken before anybody doubles a blocked one
   const freeThreat = pool.some(x => x !== d && !x.action && !x.hasBall && !x.engaged && others(x) === 0 && dist(x, b) < 14 * YD && ttr(x) < BLOCK_PRI.threat);
   const locked = !!d && d.blockers && d.blockers.includes(b) && clock < d.blockUntil;
@@ -1524,16 +1525,21 @@ function updateBlocker(b, dt, speed) {
   if ((hardPick || softPick) && !nm) {
     const isWR = recs.includes(b);
     const slot = isWR && isRunPlay && Math.abs(b.y - MID) < 12 * YD;   // crack block: a slot receiver comes back inside on the safety / backer
-    const cost = x => dist(x, b) * (isWR && x.role !== 'LB' ? 0.7 : 1) * (slot && (x.role === 'S' || x.role === 'LB') ? 1 - RBL.crack * ((b.rbl ?? 0.5) - 0.5) : 1) +others(x) * 3 * YD - (chaser(x) ? PURSUIT_BLOCK.bonus : 0) - (ends.includes(x) ? 30 * YD : 0) + Math.min(BLOCK_PRI.cap, ttr(x)) * BLOCK_PRI.danger * YD + dbl(x);
+    const cost = x => dist(x, b) * (isWR && x.role !== 'LB' ? 0.7 : 1) * (slot && (x.role === 'S' || x.role === 'LB') ? 1 - RBL.crack * ((b.rbl ?? 0.5) - 0.5) : 1) +others(x) * 3 * YD - (chaser(x) ? PURSUIT_BLOCK.bonus : 0) - (ends.includes(x) ? 30 * YD : 0) + Math.min(BLOCK_PRI.cap, ttr(x)) * BLOCK_PRI.danger * (isRunPlay ? 1 : BLOCK_PRI.catchK) * YD + (ttr(x) >= BLOCK_PRI.cap ? BLOCK_PRI.unreach * YD : 0) + dbl(x);
     const dbl = x => freeThreat && (others(x) > 0 || x.engaged) ? BLOCK_PRI.double * YD : 0;   // (doubling / helping waits until every dangerous man has a blocker)
     const far = x => isRunPlay && (x.y - c.y) * (b.y - c.y) < 0 && Math.abs(x.y - c.y) > WR_SIDE.free * YD ? WR_SIDE.cross * YD : 0;   // (a man across the back from him, away from the play: someone else's)
     const lcost = x => ttr(x) * RUN_WR.k * YD + others(x) * 3 * YD + (x.engaged ? RUN_WR.blocked * YD : 0) - (ends.includes(x) ? 30 * YD : 0) + dbl(x) + far(x) + Math.max(0, Math.abs(x.y - b.y) - WR_SIDE.free * YD) * WR_SIDE.lat;
     // (a less aware blocker misjudges: a fixed per-play error on each man, so his choice is worse but doesn't flicker)
     const err = x => ((((x.num || 0) * 37 + (b.num || 0) * 11 + runPid * 7) % 17) / 16 - 0.5) * Math.max(0, BLOCK_LOOK.noise - BLOCK_LOOK.awrNoise * rz(b, 'awr')) * YD;
-    const fc = x => (leadBlock ? lcost(x) : cost(x)) + err(x);
+    const fc = x => leadBlock ? lcost(x) : cost(x);
     const old = d;
-    let nd = pool.filter(x => !x.action && !x.hasBall && others(x) < 2 && (leadBlock ? x.x >= c.x - RUN_WR.level * YD : (x.x > c.x - YD || chaser(x))) && dist(x, b) < 14 * YD && !missedNow(b, x))
-             .sort((p, q) => fc(p) - fc(q))[0] || null;
+    // (v0.81: awareness only decides close calls: the clear best man is taken; inside BLOCK_LOOK.clear of him, the misjudging picks)
+    let nd = null, n2 = null, f1 = 1e9, f2 = 1e9;
+    for (const x of pool) { if (x.action || x.hasBall || others(x) >= 2 || !(leadBlock ? x.x >= c.x - RUN_WR.level * YD : (x.x > c.x - YD || chaser(x))) || dist(x, b) >= 14 * YD || missedNow(b, x)) continue;
+      const f = fc(x); if (f < f1) { n2 = nd; f2 = f1; nd = x; f1 = f; } else if (f < f2) { n2 = x; f2 = f; } }
+    if (n2 && f2 - f1 <= BLOCK_LOOK.clear * YD) { let fe = 1e9;
+      for (const x of pool) { if (x.action || x.hasBall || others(x) >= 2 || !(leadBlock ? x.x >= c.x - RUN_WR.level * YD : (x.x > c.x - YD || chaser(x))) || dist(x, b) >= 14 * YD || missedNow(b, x)) continue;
+        const f = fc(x); if (f - f1 > BLOCK_LOOK.clear * YD) continue; const g = f + err(x); if (g < fe) { fe = g; nd = x; } } }
     if (softPick && nd && old && nd !== old && fc(old) - fc(nd) < BLOCK_LOOK.switch * YD) nd = old;   // (not clearly better: stays on his man, no jitter)
     d = nd; b.assign = d;
     if (d !== old || hardPick) b.wrAt = clock;
@@ -2646,9 +2652,13 @@ let passProt = null;
 const rushRating = d => rz(d, 'prs') + 0.5 * (rz(d, 'str') + rz(d, 'spd'));
 const zc = v => Math.max(-2, Math.min(2, v || 0));
 const RUSH_MOVES = { power: ['bull', 'longarm'], finesse: ['swim', 'spin', 'rip'], speed: ['speed'] };
-const MOVE_TYPE = { bull: 'power', longarm: 'power', swim: 'finesse', spin: 'finesse', rip: 'finesse', speed: 'speed', inside: 'finesse' };
+const MOVE_TYPE = { bull: 'power', longarm: 'power', swim: 'finesse', spin: 'finesse', rip: 'finesse', speed: 'speed', inside: 'finesse',
+  stutter: 'power', pushpull: 'power', hump: 'power', stack: 'power', cliprip: 'finesse', clubswim: 'finesse', chop: 'finesse', swipe: 'finesse', ispin: 'finesse', dip: 'speed', s2p: 'speed' };
 const MOVE_BEAT = { power: 'str', finesse: 'blk', speed: 'spd' };   // the blocker's rating that answers each kind of rush
-const MOVE_NAME = { swim: 'SWIM', spin: 'SPIN', rip: 'RIP', speed: 'EDGE', inside: 'INSIDE MOVE' };
+const MOVE_NAME = { swim: 'SWIM', spin: 'SPIN', rip: 'RIP', speed: 'EDGE', inside: 'INSIDE MOVE',
+  pushpull: 'PUSH-PULL', hump: 'HUMP', cliprip: 'CLUB-RIP', clubswim: 'CLUB-SWIM', chop: 'CROSS-CHOP', swipe: 'SWIPE', ispin: 'INSIDE SPIN', dip: 'DIP & BEND' };
+const RUSH_DRIVE = { bull: 2.2, longarm: 1.7, stutter: 2.2, s2p: 2, stack: 1 };   // moves that drive the blocker back (x his push on a pass rush, a run's bull shove); the rest win by getting past him
+const RUSH_SPIN = { spin: 1, ispin: 1 };
 const RUSH_TRY = { gap: [0.25, 0.4], spinExtra: 0.8, bull: 0.35 };   // seconds between a blocked rusher's attempts at his move (looks only); a spin waits longer; how long a bull-rush shove shows
 function rushType(r) {
   if (r.rType) return r.rType;
@@ -2659,7 +2669,7 @@ function rushType(r) {
   return r.rType = t;
 }
 // his first move when he gets hands on in a pass rush, and how his blocker answers it
-function pickRushMove(r, b) {
+function pickRushMove0(r, b) {
   let t = rushType(r);
   if (Math.random() < RUSH.offType) t = pick(['power', 'finesse', 'speed'].filter(x => x !== t && (x !== 'speed' || r.role === 'DE' || r.edge)));
   r.move = pick(RUSH_MOVES[t]);
@@ -2667,7 +2677,7 @@ function pickRushMove(r, b) {
   if (!aiOff()) r.shedAt -= (diffX('rushMv') - 1) * DIFF_HOOK.rushMvSec;   // (CPU PASS RUSH MOVES)
 }
 // a stalled rush: switch to the other kind of move (or, off a speed rush the tackle overset for, the inside counter)
-function rushCounter(r, b) {
+function rushCounter0(r, b) {
   r.countered = true;
   const t = MOVE_TYPE[r.move] || 'power';
   if (t === 'speed' && Math.random() < RUSH.overset * (1 + 0.3 * zc(rz(b, 'spd')))) {
@@ -2679,6 +2689,83 @@ function rushCounter(r, b) {
   const nt = t === 'power' ? 'finesse' : 'power';
   r.move = pick(RUSH_MOVES[nt]);
   r.shedAt -= RUSH.switchGain - RUSH.react * zc(rz(b, MOVE_BEAT[nt]));
+}
+// --- rush moves by the matchup (v0.81, RUSH2): his type's share, then each move by what suits his size against this blocker,
+// the blocker's weak rating (MOVE_BEAT) and what he has shown this game. One Math.random a pick; no allocations.
+const RM_W = new Array(16), RM_M = new Array(16), RM_TY = ['power', 'finesse', 'speed'];
+const rmKey = r => r.name || (r.team + r.num);
+function rushSize(m, r, b) {   // x for how his height / weight suit the move against this blocker
+  const F = RUSH2, z = F.size[m]; if (!z) return 1;
+  const dh = Math.max(-6, Math.min(6, (r.ht || F.ht) - ((b && b.ht) || F.htB))), bw = (b && b.wt) || F.wtB, dw = Math.max(-60, Math.min(60, (r.wt || F.wt) - bw));
+  const k = z === 'reach' ? 1 + F.htK * dh : z === 'short' ? 1 - F.htK * dh : z === 'mass' ? 1 + F.wtK * dw : 1 + F.wtK * Math.max(-60, Math.min(60, F.wtB - bw)) + 0.1 * zc(rz(r, 'spd'));
+  return Math.max(F.sizeMin, Math.min(F.sizeMax, k));
+}
+function rushSeen(m, r) {   // 1, x seen (his best move this game: the blocker expects it) or x off (a counter off it)
+  const M = game.rmv && game.rmv[rmKey(r)]; if (!M || !M.best) return 1;
+  if (M.best === m) return RUSH2.seen;
+  const c = RUSH2.counter[M.best]; return c && c.indexOf(m) >= 0 ? RUSH2.off : 1;
+}
+function rushFitIn(m, r, b) {
+  let k = rushSize(m, r, b) * rushSeen(m, r);
+  if (m === 's2p' && b) k *= 1 + RUSH2.bail * Math.max(0, zc(rz(r, 'spd')) - zc(rz(b, 'spd')));   // (a tackle who must bail for his speed is soft in the chest)
+  return k;
+}
+function rushShedFit(m, r, b) {   // s added to his shed time by how well the move suits the matchup
+  const sk = rushSeen(m, r);
+  return -RUSH2.fitK * Math.max(-1, Math.min(1, rushSize(m, r, b) - 1)) + (sk < 1 ? RUSH2.offShed : sk > 1 ? -RUSH2.offShed : 0);
+}
+function rushPickIn(r, b, only, from) {   // weighted pick over his types (only = one type); from = the move being countered (its counters x off)
+  const t = rushType(r), canSpd = r.role === 'DE' || r.edge;
+  let nT = 0; for (let i = 0; i < 3; i++) if (RM_TY[i] !== t && (RM_TY[i] !== 'speed' || canSpd)) nT++;
+  let n = 0, tot = 0;
+  for (let i = 0; i < 3; i++) {
+    const ty = RM_TY[i]; if (only ? ty !== only : (ty === 'speed' && !canSpd && ty !== t)) continue;
+    const L = RUSH2.moves[ty], c0 = from && RUSH2.counter[from];
+    let S = 0; const n0 = n;
+    for (let j = 0; j < L.length; j++) { if (L[j] === from) continue; const w = RUSH2.w[L[j]] * rushFitIn(L[j], r, b) * (c0 && c0.indexOf(L[j]) >= 0 ? RUSH2.off : 1); RM_W[n] = w; RM_M[n++] = L[j]; S += w; }
+    const share = (only ? 1 : ty === t ? 1 - RUSH.offType : RUSH.offType / Math.max(1, nT)) * Math.max(0.3, 1 - (b ? RUSH2.weak * zc(rz(b, MOVE_BEAT[ty])) : 0));
+    for (let j = n0; j < n; j++) { RM_W[j] = share * RM_W[j] / (S || 1); tot += RM_W[j]; }
+  }
+  if (!n) return RUSH_MOVES[t][0];
+  let x = Math.random() * tot;
+  for (let i = 0; i < n; i++) if ((x -= RM_W[i]) < 0) return RM_M[i];
+  return RM_M[n - 1];
+}
+function pickRushMove(r, b) {
+  if (!RUSH2.on) return pickRushMove0(r, b);
+  const mv = r.move = rushPickIn(r, b, null, null), t = MOVE_TYPE[mv];
+  r.shedAt += RUSH.shed[mv] + rushShedFit(mv, r, b) + (b && ols.includes(b) ? RUSH.react * zc(rz(b, MOVE_BEAT[t])) : 0) + (t === 'speed' ? wxRushSlow() : 0);
+  if (!aiOff()) r.shedAt -= (diffX('rushMv') - 1) * DIFF_HOOK.rushMvSec;   // (CPU PASS RUSH MOVES)
+}
+function rushCounter(r, b) {
+  if (!RUSH2.on) return rushCounter0(r, b);
+  r.countered = true;
+  const t = MOVE_TYPE[r.move] || 'power';
+  if (t === 'speed' && Math.random() < RUSH.overset * (1 + 0.3 * zc(rz(b, 'spd')))) {   // the tackle oversets for his speed: inside move, inside spin, or speed-to-power if he bails
+    const I = RUSH2.inside, wi = I.inside, ws = I.ispin * rushSize('rip', r, b), wp = I.s2p * rushFitIn('s2p', r, b);
+    const x = Math.random() * (wi + ws + wp);
+    r.move = x < wi ? 'inside' : x < wi + ws ? 'ispin' : 's2p';
+    if (Math.random() < RUSH.slideWith * rmo(b, 'blk', 0.6)) return;   // he shifts his inside hand and slides with him
+    r.shedAt -= RUSH.switchGain; return;
+  }
+  if (zc(rz(b, MOVE_BEAT[t])) <= 0 && Math.random() < 0.5) return;   // (the move is working well enough: he keeps at it)
+  const nt = t === 'power' ? 'finesse' : 'power', from = r.move;
+  r.move = rushPickIn(r, b, nt, from);
+  r.shedAt -= RUSH.switchGain - RUSH.react * zc(rz(b, MOVE_BEAT[nt])) - rushShedFit(r.move, r, b);
+}
+// a run play: stack-and-shed, rip under a reach block, swim, spin off a receiver's stalk (one Math.random, like the old bull / swim roll)
+function rushRunMove(r, b) {
+  const R = RUSH2.run, reach = b && (r.y - b.y) * (rb.runSide || 0) > 0, stalk = b && recs.includes(b);
+  const w0 = R.stack * rushSize('bull', r, b) * (1 + 0.15 * zc(rz(r, 'str') - (b ? rz(b, 'str') : 0))), w1 = R.swim * rushSize('swim', r, b),
+    w2 = R.rip * rushSize('rip', r, b) * (reach ? RUSH2.reachK : 1), w3 = R.spin * (stalk ? RUSH2.stalkK : 1);
+  const x = Math.random() * (w0 + w1 + w2 + w3);
+  r.move = x < w0 ? 'stack' : x < w0 + w1 ? 'swim' : x < w0 + w1 + w2 ? 'rip' : 'spin';
+  if (r.move !== 'stack') r.shedAt -= DL_SWIM.runShed;   // (getting past him frees him sooner)
+}
+function rushMemo(r) {   // he beat his man with r.move: the blocker (and the next one) starts expecting it
+  const G = game.rmv || (game.rmv = {}), k = rmKey(r), M = G[k] || (G[k] = { n: {}, best: null }), m = r.move;
+  M.n[m] = (M.n[m] || 0) + 1;
+  if (M.n[m] >= RUSH2.showN && (!M.best || M.n[m] > (M.n[M.best] || 0))) M.best = m;
 }
 const OL_REBLOCK = { lane: 2.4, hold: [0.45, 0.7], odds: 0.7 };   // a lineman between a freed rusher and the QB: lane = yd off the rusher-QB line, hold = s the new block lasts (base, random), odds = x his blocking to re-engage
 function olInLane(r, b) {
@@ -2979,16 +3066,20 @@ function updateLine(dt) {
         const runPlay = state === 'run' && runner === rb;
         if (!runPlay && state !== 'run') pickRushMove(r, eng[0]);   // pass rush: power / finesse / speed move by his ratings, answered by his blocker's
         else {
+          if (RUSH2.on) rushRunMove(r, eng[0]);
+          else {
           r.move = Math.random() < 0.6 ? 'bull' : 'swim';
           if (r.move === 'swim') r.shedAt -= DL_SWIM.runShed;     // on a run a swim gets him off the block sooner
+          }
         }
       }
       // the block is holding up against his move: he counters (switches moves; off a speed rush, the inside move)
       if ((state === 'drop' || state === 'pocket') && !r.blitz && !r.countered && r.engAt != null && clock - r.engAt > RUSH.switchAt && eng[0] && ols.includes(eng[0]) && !udCtl(r)) rushCounter(r, eng[0]);
       if ((state === 'drop' || state === 'pocket') && r.shedAt < 50 && !udCtl(r) && !(r.spinFx > 0) && !(r.swimLeft > 0) && !(r.bullFx > 0) && clock >= (r.tryAt || 0)) {   // a blocked rusher keeps working his move on the blocker (swim / rip / spin / bull), over and over, never just hugging him
     const mv = r.move || 'bull';
-    r.tryAt = clock + RUSH_TRY.gap[0] + Math.random() * RUSH_TRY.gap[1] + (mv === 'spin' ? RUSH_TRY.spinExtra : 0);
-    if (mv === 'spin') r.spinFx = 0.5; else if (mv === 'bull' || mv === 'longarm') r.bullFx = RUSH_TRY.bull; else { r.swimLeft = DL_SWIM.anim; r.swimSide = Math.sign(((eng[0] || {}).y || r.y) - r.y) || 1; }
+    rlTry(r, eng[0], mv);   // (looks only)
+    r.tryAt = clock + RUSH_TRY.gap[0] + Math.random() * RUSH_TRY.gap[1] + (RUSH_SPIN[mv] ? RUSH_TRY.spinExtra : 0);
+    if (RUSH_SPIN[mv]) r.spinFx = 0.5; else if (RUSH_DRIVE[mv]) r.bullFx = RUSH_TRY.bull; else { r.swimLeft = DL_SWIM.anim; r.swimSide = Math.sign(((eng[0] || {}).y || r.y) - r.y) || 1; }
   }
       if (outOfPocket && r.shedAt < 50) r.shedAt -= (SCRAMBLE_BLOCK.shed - 1) * dt;   // (99 = blitzer not yet held)
       if (pocketK > 0 && r.shedAt < 50) r.shedAt += POCKET.hold * pocketK * dt;
@@ -2996,21 +3087,22 @@ function updateLine(dt) {
       if (tut && tut.defOn && r.shedAt < 50 && (state === 'drop' || state === 'pocket')) r.shedAt -= TUT_PROTECT * dt;
       if (r.shedAt < 50 && (state === 'drop' || state === 'pocket') && clock > OL_TIRE.from) r.shedAt -= OL_TIRE.shed * Math.min(1, (clock - OL_TIRE.from) / OL_TIRE.ramp) * dt;   // (the longer the play goes, the sooner the rush wins)
       if (udCtl(r) && userEngage(r, eng, dt)) continue;   // (you: bull rush / swim / let go)
-      if (clock >= r.shedAt + (eng.length > 1 ? DOUBLE_TEAM_BONUS : 0)) {
+      if (clock >= r.shedAt + (eng.length > 1 && !(state === 'run' && r.runWin) ? DOUBLE_TEAM_BONUS : 0)) {   // (a run block's double is already in its matchup roll)
         r.shed = true;
         if ((state === 'drop' || state === 'pocket') && eng[0]) ppHold(r, eng[0]);   // (v0.68: he grabs instead of letting go: maybe a flag)
-        if ((state === 'drop' || state === 'pocket') && eng[0]) { r.beat = eng[0]; if (r.pressPid !== runPid) { r.pressPid = runPid; pstOL(eng[0], 'pr'); statPx(eng[0], 'ha'); statPx(r, 'hu'); statPx(r, 'prw'); } }   // (beat his man in a pass rush: a pressure allowed)
+        if ((state === 'drop' || state === 'pocket') && eng[0]) { r.beat = eng[0]; if (RUSH2.on && r.move && !udCtl(r)) rushMemo(r); if (r.pressPid !== runPid) { r.pressPid = runPid; pstOL(eng[0], 'pr'); statPx(eng[0], 'ha'); statPx(r, 'hu'); statPx(r, 'prw'); } }   // (beat his man in a pass rush: a pressure allowed)
         r.freedAt = clock;
         if (tut && udCtl(r)) tutEvent('dline');
         for (const b of eng) { b.stunUntil = clock + 0.6; b.lockedTo = null; }
         if (state === 'run' && rbpLive()) rbpBeaten(r, eng);   // (R5: the beaten blocker rides him)
+        rlWin(r, eng);   // (looks only: his move's finish, the beaten blocker's look)
         if (r.move && MOVE_NAME[r.move]) {
           // arm over the top (or spun / ripped through, or around the edge) and he's past him, toward the QB or the ball carrier
           const dx = goal.x - r.x, dy = goal.y - r.y, dl2 = Math.hypot(dx, dy) || 1;
           const step = (state !== 'run' ? DL_SWIM.pass : DL_SWIM.run) * YD;
           r.x += dx / dl2 * step; r.y += dy / dl2 * step;
           px += dx / dl2 * step; py += dy / dl2 * step;   // (the swim's hop is not speed: else the velocity spikes and he is flung once the play ends)
-          if (r.move === 'spin') r.spinFx = 0.5; else r.swimLeft = DL_SWIM.anim;
+          if (RUSH_SPIN[r.move]) r.spinFx = 0.5; else r.swimLeft = DL_SWIM.anim;
           if (eng[0]) r.swimSide = Math.sign(eng[0].y - r.y) || 1;
           popup(r, MOVE_NAME[r.move], '#ff9b6b');
         }
@@ -3027,8 +3119,8 @@ function updateLine(dt) {
         // (a locked-up pair doesn't slide sideways with the QB: the lateral part of the push is cut, so they hold the line and are driven back; the edge pair keeps its arc)
         const uy = dy / d * (edgeMan ? POCKET_ARC.edgeSide : passPro ? ENGAGED_SIDE : 1);
         const runPlay = state === 'run' && runner === rb;
-        const bull = r.move === 'bull' || r.move === 'longarm';
-        let push = runPlay ? (bull ? 0.35 * YD : RUN_HOLE.push[runBlock]) : r.push * (bull ? (r.move === 'longarm' ? 1.7 : 2.2) / rm(eng[0], 'str', 'shed') : 1);   // (a strong blocker anchors against the bull rush)
+        const bull = RUSH2.on ? RUSH_DRIVE[r.move] > 0 : r.move === 'bull' || r.move === 'longarm';
+        let push = runPlay ? (bull ? 0.35 * YD : r.runWin ? r.runPush : RUN_HOLE.push[runBlock]) : r.push * (bull ? (RUSH2.on ? RUSH_DRIVE[r.move] : r.move === 'longarm' ? 1.7 : 2.2) / rm(eng[0], 'str', 'shed') : 1);   // (a strong blocker anchors against the bull rush)
         if (outOfPocket) push *= SCRAMBLE_BLOCK.push;
         push *= 1 - POCKET.anchor * pocketK;
         if (passPro) push *= 1 - (1 - UNDER_CENTER.push) * ucK;   // (under center: the line anchors while the QB gets back)
@@ -3044,11 +3136,11 @@ function updateLine(dt) {
         // (how far depends on this play's blocking roll, and on how patient the back is being)
         // outside run: they reach him instead, everyone driven toward the inside so the edge opens up
         const outsideRun = runPlay && rb.runType === 'outside';
-        const blockOut = runPlay && rb.runLane && runBlock !== 'stuffed' && eng.some(b => rbpOL(b)) && !(rbpLive() && clock - (r.engAt ?? clock) >= RBP.cap.ride);   // (R6: past 2.5 s the drive becomes a ride)
+        const blockOut = runPlay && rb.runLane && (r.runWin ? r.runDrive > 0 : runBlock !== 'stuffed') && eng.some(b => rbpOL(b)) && !(rbpLive() && clock - (r.engAt ?? clock) >= RBP.cap.ride);   // (R6: past 2.5 s the drive becomes a ride)
         if (blockOut) {
           const holeY = rb.runLane[1][1];
           const ob = eng.filter(b => rbpOL(b)), logic = 1 + RBL.drive * ((SCHEMES[rb.scheme] || SCHEMES.insideZone).drive) * (ob.reduce((t, b) => t + (b.rbl ?? 0.5), 0) / ob.length - 0.5);   // (drive blocks / reaches: the coached line follows the aiming point)
-          const drive = (outsideRun ? OUTSIDE_RUN.drive : RUN_HOLE.drive[runBlock] * (1 + RUN_PATIENCE.drive * Math.min(1, runPatience))) * logic;
+          const drive = (outsideRun ? OUTSIDE_RUN.drive : (r.runWin ? r.runDrive : RUN_HOLE.drive[runBlock]) * (1 + RUN_PATIENCE.drive * Math.min(1, runPatience))) * logic;
           if (r.driveY0 === undefined) { r.driveY0 = r.y; r.driveAway = (rbpLive() && r.rbpDrive) || (outsideRun ? -(rb.runSide || 1) : Math.sign(r.y - holeY) || (Math.random() < 0.5 ? -1 : 1)); }
           if ((r.y - r.driveY0) * r.driveAway < drive) r.y += r.driveAway * drive * 0.85 * dt;
           r.y += (rb.runSide || 0) * RUN_FLOW.drift * YD * dt;   // the whole line flows with the play: blocks are carried the way it's going
@@ -4066,7 +4158,7 @@ function tryCutBlock(b, d) {
   // will be at contact; the man only goes down at the contact frame (lowContact from updateAction), so nobody snaps into a pose
   const lead = diveEta(b, d.x, d.y) * CUT_LOOK.contact;
   startDive(b, d.x + (d.vx || 0) * lead, d.y + (d.vy || 0) * lead, CUT_LOOK.dur, (win ? CUT_LOOK.lunge : CUT_LOOK.lunge * 1.3) * YD);
-  b.act.lowHit = { kind: 'cut', d, win }; b.recoverUntil = clock + (win ? 0.7 : CUT.miss);   // (missed: he hops it and the blocker's the one on the turf)
+  b.act.lowHit = { kind: 'cut', d, win }; rlCut(b, d, win); b.recoverUntil = clock + (win ? 0.7 : CUT.miss);   // (missed: he hops it and the blocker's the one on the turf)
   return true;
 }
 // looks: lean = how far the blocker bends into it before contact (1 = flat), contact = share of the lunge where he hits, shake = screen kick
@@ -4080,7 +4172,7 @@ function lowContact(b, L) {   // the contact frame of a cut block / momentum pan
   if (L.kind === 'cut') {
     if (!L.win) { if (!d.action) d.z = 0; return; }
     const sp = Math.hypot(d.vx || 0, d.vy || 0), ux = sp > YD ? d.vx / sp : Math.sign(b.x - d.x) || 1, uy = sp > YD ? d.vy / sp : 0;
-    startDive(d, d.x + ux * 2 * YD, d.y + uy * 2 * YD, 0.35, 1.0 * YD);   // (legs cut out: he pitches forward over the blocker, the way he was going)
+    startDive(d, d.x + ux * 2 * YD, d.y + uy * 2 * YD, 0.35, 1.0 * YD); rlCutHit(b, d);   // (legs cut out: he pitches forward over the blocker, the way he was going)
     d.recoverUntil = clock + CUT.down;
     impacts.push({ x: d.x, y: d.y - 4 * S, t: 0 }); blockThud();   // (a block: no hit-stick boom or screen shake)
     popup(d, 'JAMMED', '#ffb36b', undefined, true, true);   // (the mini thud icon, same as a jam)
@@ -4099,18 +4191,26 @@ let blockThudAt = -9;
 function blockThud() { if (clock - blockThudAt < BLOCK_THUD && clock >= blockThudAt) return; blockThudAt = clock; blockSfx(); }   // (v0.58: its own quiet thump, never a tackle clip)
 // Pancake: a run blocker drives his man flat on his back (one roll per blocker/defender pair).
 const PANCAKE_DRIVE = [0.5, 0.7];   // a pancake isn't instant: the blocker drives his feet for [min, + random] s on the man, and only then puts him down
+// v0.81: a second-level / perimeter run block's hold from the matchup (RUN_BLOCK.lv2): his strength and tackling vs the blocker(s)' strength and blocking, real size both ways
+function lv2Hold(d, eng) {
+  const L2 = RUN_BLOCK.lv2; let e = 0;
+  for (const b of eng) e += L2.str * (rz(d, 'str') - rz(b, 'str')) + L2.tck * rz(d, 'tck') - L2.blk * (b.at && b.at.rbk != null ? rz(b, 'rbk') : rz(b, 'blk'))
+    + L2.wt * ((d.wt || 0) && (b.wt || 0) ? (d.wt - b.wt) / BODY.wtStep : 0) + L2.ht * ((d.ht || 0) && (b.ht || 0) ? (b.ht - d.ht) / BODY.htStep : 0);
+  return Math.max(L2.lo, Math.min(L2.hi, Math.exp(-L2.k * e / eng.length)));
+}
 function tryPancake(b, d, odds) {
   d.pancakeTried = d.pancakeTried || new Set();
   if (d.pancakeTried.has(b)) return false;
   d.pancakeAt = d.pancakeAt || new Map();
-  if (!d.pancakeAt.has(b)) d.pancakeAt.set(b, clock + PANCAKE_DRIVE[0] + Math.random() * PANCAKE_DRIVE[1]);   // (the clock starts at first contact)
+  if (!d.pancakeAt.has(b)) { d.pancakeAt.set(b, clock + PANCAKE_DRIVE[0] + Math.random() * PANCAKE_DRIVE[1]); rlStick(b, d); }   // (the clock starts at first contact)
   if (clock < d.pancakeAt.get(b)) return false;
   d.pancakeTried.add(b);
   const olBlock = ols.includes(b) && !kickoffPlay;   // (kickoff blockers are special-teamers, not linemen)
   const table = odds || (olBlock || b.pos === 'TE' ? PANCAKE : WR_PANCAKE);   // a tight end blocks like a lineman
   // momentum: a lineman who's moving (a pull, a climb, a fast release) hits harder, so his speed rating matters too
   const mom = 1 + PANCAKE_MOM.k * Math.min(PANCAKE_MOM.cap, Math.hypot(b.vx || 0, b.vy || 0) / OL_RUN) * (b.spdMult || 1);
-  if (!(isRunPlay && xfOn(b, 'bulldozer')) && Math.random() >= abilPanK(b) * (table[d.role] || 0) * PANCAKE_SCALE * (olBlock ? rmo(b, 'str', 'block') / rm(d, 'str', 'block') : rv(b, 'str', d, 'str', 'block')) * (olBlock ? mom : 1) / (kickoffPlay ? KICK_COVER.shed : 1)) return false;   // (the kickoff team sheds blocks better)
+  if (!(isRunPlay && xfOn(b, 'bulldozer')) && Math.random() >= abilPanK(b) * (table[d.role] || 0) * PANCAKE_SCALE * (olBlock ? rmo(b, 'str', 'block') / rm(d, 'str', 'block') : rv(b, 'str', d, 'str', 'block')) * (olBlock ? mom : 1) / (kickoffPlay ? KICK_COVER.shed : 1) * (state === 'run' && d.runWin ? (d.runWin === 'pancaked' ? RUN_BLOCK.pan.yes : RUN_BLOCK.pan.no) : 1)) return false;   // (the kickoff team sheds blocks better)
+  rlPan(b, d, Math.hypot(b.vx || 0, b.vy || 0) >= PANCAKE_LOOK.momV * YD && !b.action);   // (looks only)
   d.tackling = false; d.shed = true; d.engaged = false; d.blockers = null;
   d.flat = { t: clock };   // (looks only: drawn squashed flat for a beat once he's on the turf, see drawPlayer / PAPER_FX)
   xfEvent(b.src, 'pancake');
@@ -4725,7 +4825,7 @@ function pursueMove(d, c, dt) {
         * (isRunPlay && rb.runType === 'outside' ? OUTSIDE_RUN.hold : 1)
         * teHold(engagedNow)
         * (d.role === 'LB' && !engagedNow.some(b => ols.includes(b) || b.pos === 'TE') ? WR_BLOCK.lb : 1);   // a backer slips a wideout fast
-      d.blockUntil = clock + (d.blockUntil - clock) * holdMult;
+      d.blockUntil = clock + (d.blockUntil - clock) * holdMult * (isRunPlay && !kickoffPlay ? lv2Hold(d, engagedNow) : 1);   // (v0.81: the matchup: ratings and size)
       if (rbpLive()) d.rbpEng = clock;
     }
     if (fresh.length && d.blockers && d.blockers.length) d.blockUntil += 3 + Math.random() * 2;   // second man arrives
