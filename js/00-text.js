@@ -766,6 +766,10 @@ const ANN_LINES = {
     B: ['Defense stood tall.', 'Gamble, and it did not pay.', 'So close.', 'Big stop there.', 'That could matter later.', 'Nothing doing.'] },
   punt: { A: ['Punt is away.', 'A booming punt.', 'Kicked deep.', 'Flipped the field.', 'Good punt.', 'Punted away.'],
     B: ['Field position game now.', 'Not a bad kick at all.', 'Defense takes over.', 'Pin them deep.', 'Good hang time there.', 'Punter earned his snack.'] },
+  onsideGot: { A: ['Onside kick recovered!', 'They get it back!', 'Onside, and they have it!', 'Recovered by the kicking team!', 'What a hop! They keep it!', 'The onside works!'],
+    B: ['That changes everything.', 'Huge special teams play.', 'Gamble paid off.', 'You do not see that often.', 'Perfectly placed kick.', 'Now they have life.'] },
+  onsideLost: { A: ['Onside kick recovered by the hands team.', 'They do not get it back.', 'The onside fails.', 'Hands team comes up with it.', 'No luck on the onside.', 'Covered by the receiving team.'],
+    B: ['Short field coming up.', 'That gamble did not pay.', 'Great field position now.', 'Had to try it.', 'Hands team did its job.', 'Big chance gone.'] },
   safety: { A: ['Safety!', 'Tackled in the end zone!', 'Two points, safety!', 'Caught in the end zone!', 'Safety, two points!', 'Brought down for two!'],
     B: ['That is a rare one.', 'Backed up, and it cost them.', 'Two points and the ball.', 'Defense scores without scoring.', 'Nightmare for the offense.', 'Do not see that often.'] },
   turnover: { B: ['Ball goes the other way.', 'Big change of possession.', 'That changes everything.', 'Turnovers lose games.', 'Momentum just flipped.', 'Defense gives them life.', 'Huge takeaway.', 'Short field coming up.'] },
@@ -966,6 +970,64 @@ const DRAFT_SCHOOLS = ['BAYOU STATE', 'GREAT LAKES TECH', 'NORTH PRAIRIE', 'COAS
   'CEDAR FALLS STATE', 'GULF SHORE', 'HIGH PLAINS', 'MILL CREEK', 'CANYON STATE', 'LAKESHORE', 'EAST TIMBER', 'COPPER MOUNTAIN', 'RIVERBEND', 'STONE HARBOR', 'BLUE MESA', 'WEST DELTA', 'GRANITE STATE TECH',
   'MAGNOLIA', 'SILVER LAKE', 'FORT ASH', 'PALMETTO BAY', 'BIG SKY NORTH', 'CAPITAL CITY', 'THREE RIVERS', 'SAGEBRUSH', 'MAPLE GROVE', 'SOUTH RIDGE', 'TIDEWATER', 'ELK RAPIDS', 'SUNCOAST', 'BLACK HILLS TECH', 'WINDWARD'];
 const CHANGELOG = [
+  { v: "v0.83", secs: [
+    ["ROOKIE YEAR, SMOOTHER", [
+      "Camps teach one step at a time: run first, then the move when the tackler comes. A click moves on once a rep is decided.",
+      "After a camp: THAT'S IT FOR THIS WEEK, the matchup, then CONTINUE into the game.",
+      "Game 1 leans with the score each quarter, and the first games give you more time in the pocket.",
+      "Your first R press on a ball you get two hands on is a pick, and the coach tells you how to run it back.",
+      "On defense the play waits for you to pick the right man. The timeout lesson waits for your timeout.",
+      "Clearer notes: hit stick, intercept the pass, double tap to juke, move away from the rush. The new-route tip points at the receiver.",
+      "Run moves are taught one step at a time in games too: run first, the move when the tackler comes. Notes never flash and vanish.",
+      "Camp trucks and stiff arms work so you can see them, and the camera zooms back out after each rep.",
+      "Day one: NEXT GAME and TEAM fill the page, then slide to their spots. The schedule gets its own note.",
+      "New walk-throughs: your roster (just the five skills first), your first upgrade, and the first replay's controls. New features light up their button.",
+      "Every step of your first offseason explains itself. Fresh draft and trade tips, with a short word on scouts.",
+    ]],
+    ["ON THE FIELD", [
+      "Fewer broken tackles when the runner does nothing. Defensive ends win pass rushes less often at the snap and shed run blocks sooner.",
+      "Receivers adjust to your aim only after their stem, while they can see you.",
+      "Blitz reads are short red pencil arrows. The white arrows are gone.",
+      "The end zone always shows the team's name. The ball reached for the line is full size.",
+      "Practice: the computer snaps quickly, never audibles, routes run as drawn, and the drill card hides during a rep.",
+    ]],
+    ["FRANCHISE", [
+      "Draft anyone, cap or not: get under it before the next season starts.",
+      "A computer team that loves your trade takes it over its cap, then trades or cuts to fit.",
+      "Your scouts' phone picks are circled. No free agency is done for you in the first offseason.",
+      "Click a new sticker to see your sheet. No sticker sound, and simmed playoff games are quiet.",
+      "Forward buttons are green. No EDIT or COPY TO WORKSHOP in a franchise. Coordinator upgrade arrows wait for playbooks.",
+      "The XP BANK popup no longer puts its price under the buttons.",
+    ]],
+  ] },
+  { v: "v0.82", secs: [
+    ["THE OFFENSE: a real playbook", [
+      "61 route concepts, from Slant-Flat to Choice Verts, some running the whole field at once.",
+      "Your coordinator's stars set how deep his book goes. A call above his level is rare, and one man may run it a little wrong.",
+      "The binder: pencils by his level, stamp a whole concept on a side, number your reads 1-2-3, see which shells each call beats.",
+      "Better coordinators unlock more hot routes: whip, pivot, a double move, then the choice route.",
+      "No call ever picks run or pass for you: the back runs a real route until you hand it to him, and the run is still there.",
+    ]],
+    ["ROUTES RUN RIGHT, SCREENS THAT WORK", [
+      "Agility decides how sharp a cut is, awareness how exact the depth, and smart receivers sit in zone holes and keep running against man.",
+      "Comebacks look like a go first, corners stem inside, posts bend away from the safety.",
+      "Screens: the line pass-blocks until you throw it, then the linemen let go and race out in front. Don't throw it and it is just a pass play.",
+    ]],
+    ["RECEIVERS READ THEIR QB", [
+      "Hold your aim on a man and he works toward it: throw him open, sit him in the hole, or take the back shoulder. The defense sees your aim too.",
+      "White arrows: a receiver who smells a blitz points at the man, and runs his hot route if he was right.",
+    ]],
+    ["THE COMPUTER'S OFFENSE THINKS", [
+      "Their QB reads one man at a time on the drop's timing, looks safeties off, throws hot against the blitz and checks down when nothing is there.",
+      "They come in with a game plan: favourite calls, a cornerback they pick on, and they remember what worked. Great coordinators re-plan at halftime.",
+      "Their QB only sees where he looks, reads the coverage you show him, slides his line to your best rusher and throws away from the defender.",
+    ]],
+    ["94 NEW FITS, ABILITIES AND STAR FACTORS", [
+      "New for every position, like Honor Roll, Pop Quiz, Screen Door, Origami, Island and Gold Star.",
+      "Five new ones for any position: First Day of School, Senior Year, Group Project, Road Trip, Summer School.",
+      "Every one of them now works on the field, and every new STAR FACTOR can be earned.",
+    ]],
+  ] },
   { v: "v0.81", secs: [
     ["BLOCKING: every block is a real matchup", [
       "Each lineman's block is won or lost by his ratings, size and move against his blocker. A quick win now beats the back to the hole.",
@@ -976,7 +1038,9 @@ const CHANGELOG = [
       "Every rush move has its own look, and so does the blocker it beats: ducked under a swim, spun round by a rip, on his seat after a bull.",
       "Cut blocks, stick blocks and pancakes come in several looks, picked by the angle and the men.",
       "Blocks no longer get stronger or weaker because of earlier plays.",
-      "Linebackers and safeties hold up against small blockers less long. Receivers pick the man who can make the tackle."]],
+      "Linebackers and safeties hold up against small blockers less long. Receivers pick the man who can make the tackle.",
+      "Fixed players locked in a block bobbing up and down: the block's look settles instead of flipping every frame.",
+      "Fixed officials bobbing and restarting their run every few seconds on slower plays: they now run with the play instead of stopping at each spot."]],
     ["WORKSHOP: make your own players, teams and leagues", [
       "A craft desk off the start screen: tap the stack for a blank card and build a player.",
       "Change his name, number, position, every attribute, height, weight, age, potential, pay and STAR FACTOR. Attributes are free, up to 15 each.",
@@ -985,6 +1049,32 @@ const CHANGELOG = [
       "Shoeboxes are leagues: swap teams between divisions on the corkboard, drop any team into any slot, and pick one for SCRIMMAGE or a new franchise.",
       "COPY TO WORKSHOP on any player card or roster photocopies him onto the desk. The real one never changes.",
       "Export and import cards, binders and shoeboxes as files.",
+      "WORKSHOP now sits in the middle of the start screen under CAREER, on its own green cutting mat.",
+      "Binder pages scroll and hold the whole roster in bigger sleeves, up to 24 a side. A loose card stays on the desk when you sleeve it, so one player can fill many sleeves. Sleeves are not tied to positions: every card keeps its own, NEW CARD adds a blank one, and a red NEEDS note lists missing spots.",
+      "IMPORT on binders and shoeboxes. NEW PLAYER, NEW TEAM and NEW LEAGUE make a blank card, binder or league. SKIP ends the workshop tours for good.",
+      "Colour a team by tapping the helmet, a jersey or its number, with the pencils right under them.",
+      "RESET (beside COPY) undoes a card, binder or shoebox. The trash can beside ? turns red: tap anything to delete it, the green check keeps it, trash off brings it back. Pick a workshop league and the favorite-team lockers show it. A STAR FACTOR sticker says FIT, ABILITY or STAR.",
+      "EDIT on your franchise roster: change any team's names, colours and players, then SAVE. Renamed players keep their stats.",
+      "Every page has its own ? tour. Every player has a throwing hand. The EXTRAS drawer and the card's stars no longer overlap.",
+      "Long beards hang and taper like real beards.",
+      "Card editor: nine big position buttons (OL, DL, LB and DB cover every spot), sticker pages for STAR FACTORS, ABILITIES and FITS that scroll, big EXTRAS and SAVE, IMPORT a player into the card, and a tap on the scale types his weight.",
+    ]],
+    ["FIXES AND FEEL", [
+      "Halftime's stat cards and matchup spotlight now play on the field, like the pregame show. The crowd stays a quiet murmur all through halftime.",
+      "Crowd reactions last longer and fade out slowly.",
+      "Penalties are much rarer. Mud is gone: the wettest field has puddles.",
+      "A rusher who gets close to a field goal, extra point or punt now leaps or lays out for it.",
+      "Stumbling players keep their feet moving. Fixed four hands on some catches, like the over-the-top grab landing.",
+      "Hail Mary deep zones sit in front of the goal line, not in the end zone.",
+      "Backside defenders no longer drift the wrong way on runs.",
+      "Simmed drives and games come from ratings, matchups and luck only. Difficulty never touches a sim.",
+      "Announcers call onside kicks and blocked punts for what they are.",
+      "A new franchise no longer breaks records on day one: the weeks before you take over do not count.",
+      "Fixed SIM TO QUARTER getting stuck after leaving and resuming a game.",
+      "VETERAN coaches can sim and leave every game, the first one too.",
+      "The stock league is now called DEFAULT. A league previewed for a new career never ends up in another save. Custom teams show their own logo and name on the save screens.",
+      "The achievements ? works. Binder tabs are TEAM and PLAYERS. A held card tapped onto a player replaces him. Fixed a half-drawn binder after sliding in many cards.",
+      "Roster: tap the team name to edit the team. ROSTERS on the league screen views any team. SCHEDULE is now a bigger LEAGUE button. AUTO and SIMPLE are the same size, and AUTO sits in the same spot in every view.",
     ]],
     ["ACHIEVEMENTS", [
       "82 stickers to earn in your franchise, shared by every save on your account.",
@@ -3836,7 +3926,7 @@ const ANN_TEAM_NAMED = {
 // v0.75 scout calls on the draft phone ({p} = the prospect): one line each, coach voice
 const SCOUT_CALL_LINES = {
   ask: ['You asked? I would go {p} here.', 'My pick for this spot is {p}.', '{p}. He fits what we need.', 'If it were me, {p}. No doubt.', 'Best fit on my board right now: {p}.'],
-  take: ['Coach, take {p}. Trust me on this one.', '{p} is your guy. I have seen enough.', 'Grab {p} here. He fills your hole.', 'I would run to the podium with {p}.'],
+  take: ['Coach, take {p}. Trust me on this one.', '{p} is your guy. I have seen enough.', 'Grab {p} here. He fills the gap.', 'I would run to the podium with {p}.'],
   boom: ['{p} is a BOOM. Do not let him walk.', 'Take {p}. I stamped him BOOM myself.', 'BOOM all over {p}. Go get him.'],
   bust: ['Stay off {p}. I stamped him BUST.', 'Not {p}, Coach. He will not pan out.', 'I would pass on {p}. Trust the stamp.'],
 };

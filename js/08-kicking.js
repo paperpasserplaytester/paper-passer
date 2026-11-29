@@ -23,7 +23,8 @@ function kickOdds(K, d, xp, rk = 1) {   // (rk = x his range: CPU KICKER RANGE)
   const range = (FG.range + FG.rangeSpan) * kickPow(K) * rk * wxFgWind(), acc = kickAcc(K);   // (blizzard wind with / into it)
   const base = xp ? KICKING.xp : KICKING.base - Math.max(0, d - KICKING.from) * KICKING.per;
   let p = 1 - (1 - base) / acc;
-  if (d > range * (kAb(K, 'bigLeg') ? 1 : 0.9)) p *= Math.max(0, 1 - (d - range * (kAb(K, 'bigLeg') ? 1 : 0.9)) / (range * 0.1));   // (the end of his leg; Big Leg: no fade before it)
+  const nf = kAb(K, 'bigLeg') || kAb(K, 'longDivision');   // (Big Leg / Long Division: no fade before the end of his leg)
+  if (d > range * (nf ? 1 : 0.9)) p *= Math.max(0, 1 - (d - range * (nf ? 1 : 0.9)) / (range * 0.1));   // (the end of his leg; Big Leg: no fade before it)
   if (kAb(K, 'automatic')) return d <= range ? 0.995 : Math.max(0.03, p);   // (Automatic: in range it's good)
   p -= kickWxLoss(K);   // (wind / rain: Wind Read, Weatherman)
   if (!kAb(K, 'iceProof') && !game.over && (game.quarter >= 5 || (game.quarter >= 4 && game.secs <= lateS(ICE.late) && Math.abs(game.blue - game.red) <= 3)))
@@ -138,7 +139,7 @@ function startFieldGoal(prev, set) {   // set (v0.70, from proceed) = the unit i
   });
   const dist = kickDistance();
   kick = { phase: 'power', t: 0, meter: 0, power: 0, pos: 0, dir: 0, rush, dropped, dist, kickerX: rb.x,
-           window: Math.max(FG.windowMin, FG.window0 - FG.windowPerYd * dist) * kickAcc(rb) ** KICKING.winAcc * kickPoise(rb) ** ICE.consist * diffX('kSweet'),   // (SWEET SPOT SIZE)   // the green zone shrinks on longer kicks, grows with accuracy (and a little with poise: a steadier kicker)
+           window: Math.min(1, Math.max(FG.windowMin, FG.window0 - FG.windowPerYd * dist) * kickAcc(rb) ** KICKING.winAcc * kickPoise(rb) ** ICE.consist * diffX('kSweet') * (kAb(rb, 'goldStar') ? ABIL_FX.goldStar : 1)),   // (Gold Star: a wider green)   // (SWEET SPOT SIZE)   // the green zone shrinks on longer kicks, grows with accuracy (and a little with poise: a steadier kicker)
            powSlow: Math.max(0.6, Math.min(1.9, 1 + KICKING.slowPow * rz(rb, 'kpw'))),   // (kick power slows the top bar)
            need: Math.max(0, Math.min(1, (dist / kickPow(rb) - FG.range) / FG.rangeSpan)),   // (his leg stretches or shrinks the whole range)
            pow: kickPow(rb), acc: kickAcc(rb),
@@ -272,7 +273,7 @@ const KR_PTS = [];   // (the landing ring's reused point list)
 function drawKickReticle(part) {   // part 'ground' = the landing ring and crosshair (on the turf, under the players), 'arc' = the arrow (over everything)
   const t = kick.target, [rl, rt] = reticleSpread(), from = kickoff && kickoff.kicker || rb;   // (the kicker or punter, never the returner)
   ctx.save();
-  const R = KO_RETICLE, h = kickPeak(kick.punt ? puntAirT(Math.abs(t.x - from.x) / YL) * (kick.kicker && kAb(kick.kicker, 'hangTime') ? ABIL_FX.hangTime : 1) : KO_AIR.T) * R.arcK;   // (the same peak the ball will reach)
+  const R = KO_RETICLE, h = kickPeak(kick.punt ? puntAirT(Math.abs(t.x - from.x) / YL) * (kick.kicker && kAb(kick.kicker, 'hangTime') ? ABIL_FX.hangTime : 1) * (kick.kicker && kAb(kick.kicker, 'skyWriter') ? ABIL_FX.skyWriter.hang : 1) : KO_AIR.T) * R.arcK;   // (the same peak the ball will reach)
   if (part === 'ground') {
     ctx.strokeStyle = wxInk('#ffffff'); ctx.lineWidth = R.ring; ctx.lineCap = 'round';
     const E = KR_PTS; E.length = 0; for (let i = 0; i <= 48; i++) { const a = i / 48 * Math.PI * 2; E.push(t.x + Math.cos(a) * rl, t.y + Math.sin(a) * rt); }
@@ -459,7 +460,7 @@ function releaseKick() {
   let dk = kick.aiGood != null ? kick.aiDoink || null : null;
   if (kick.aiGood == null && powOK && aimOK && (DOINK.auto || !kAb(rb, 'automatic'))) {
     const pe = (FG.range + FG.rangeSpan * kick.power) * kick.pow - kick.dist, ae = kick.window - Math.abs(kick.clickPos ?? 0);
-    if (pe <= DOINK.pow || ae <= DOINK.aim) dk = doinkMake(pe <= DOINK.pow, ae <= DOINK.aim ? ((kick.clickPos ?? 0) < 0 ? -1 : 1) : 0, Math.random() < 0.5);
+    if (pe <= DOINK.pow || ae <= DOINK.aim) dk = doinkMake(pe <= DOINK.pow, ae <= DOINK.aim ? ((kick.clickPos ?? 0) < 0 ? -1 : 1) : 0, Math.random() < (kAb(rb, 'doinkLuck') ? ABIL_FX.doinkLuck : 0.5));   // (Doink Luck)
   }
   if (dk) return doinkFly(dk, range);
   const pGood = kick.aiGood != null ? (kick.aiGood ? 1 : 0)
@@ -781,7 +782,8 @@ const KPRO = {
   up: { line: 0.3, back: 0.5, lane: 2.6, lead: [0.04, 0.3], hold: 0.45 },
   edgeHold: 0.45, widen: 1.5, widenSlow: 0.86, wingPunch: 0.3,   // EDGE: odds the wing gets a hand on the free man (he is run wide by widen yd at widenSlow x speed); s the wing spends on his inside man first
   accel: 16, top: 9.2,                                // a free rusher: yd/s^2, yd/s when his own top speed is unknown
-  diveAt: 0.32, lunge: 3.2, diveZ: 24,                // he lays out this long before the kick when the block point is within lunge yd; his hands' height in a dive (S units)
+  diveAt: 0.32, lunge: 3.2, diveZ: 24, tryExtra: 1, tryJump: 1.4, tryLate: 0.2,   // (v0.81 kproTry: a free man with a chance always goes for it: tryExtra yd past lunge for the layout, a leap inside tryJump yd, and still at the ball's path for tryLate s after the kick)
+                                                      // he lays out this long before the kick when the block point is within lunge yd; his hands' height in a dive (S units)
   jumpAt: 0.2, jumpFwd: 2.4, jumpBack: 2.8,                          // the MIDDLE jumper goes up this long before the kick, carrying this far forward
   hand: 0.55, ballR: 3,                               // a block: his hands within hand yd of where the ball passes, the ball no more than ballR (S units) over his reach
   peel: 3, keep: 1.6,                                 // a man who missed runs on to a spot peel yd to the side; nobody comes within keep yd of the kicker / holder
@@ -1192,6 +1194,22 @@ function kproBlockReact(r) {
     if (rb && (!rb.action || rb.action === 'kneel')) startReel(rb, 'bounceOff', r, 1.2, 0.8);
   } finally { reelQuiet = false; }
 }
+// (v0.81) a free rusher with a chance at the kick tries for it: a leap when he is on top of the spot, a layout from up to lunge + tryExtra yd on the kick's clock,
+// and in the first tryLate s of the flight at the nearest low point of the ball's path (true = he went)
+function kproTry(r, bp, kickT, snap) {
+  const K = KPRO; let tx = bp.x, ty = bp.y;
+  if (!snap) {
+    const f = kick.flight; if (!f || f.t > K.tryLate) return false;
+    const dx = f.tx - f.fx, dy = f.ty - f.fy, L2 = dx * dx + dy * dy || 1, p0 = Math.min(1, f.t / f.T);
+    let p = ((r.x - f.fx) * dx + (r.y - f.fy) * dy) / L2; if (p < p0) return false;
+    p = Math.min(p, 0.35); if (kickArcZ(p, f.h) > PICK_HANDS.stand + PICK_HANDS.air) return false;
+    tx = f.fx + dx * p; ty = f.fy + dy * p;
+  }
+  const left = snap ? kickT - kick.t : 0, d = Math.hypot(tx - r.x, ty - r.y);
+  if (d <= K.tryJump * YD) { if (snap && left > K.jumpAt) return false; r.leapt = true; r.leapBat = true; r.leapKick = kick; r.action = 'jump'; r.act = { t: 0, dur: JUMP_TIME, h: 14 * S }; return true; }
+  if ((!snap || left <= K.diveAt) && d <= (K.lunge + K.tryExtra) * YD) { r.leapt = true; r.diveKick = true; r.leapBat = true; r.leapKick = kick; startDive(r, tx, ty, 0.35, Math.min(d, (K.lunge + K.tryExtra) * YD)); return true; }
+  return false;
+}
 function kproTick(dt) {   // every frame of a placekick (true = it was blocked: the kick is over)
   const K = KPRO, P = kick.kp, snap = kick.phase === 'snap', flight = kick.phase === 'flight', bp = P.bp = kproPoint(), me = defLive() ? kick.me : null;
   if (P.flag) return kproFlagTick(dt);
@@ -1266,11 +1284,12 @@ function kproTick(dt) {   // every frame of a placekick (true = it was blocked: 
     if (R.free || R.role === 'over') {   // through (or the overload's free man): flat to the block point, a layout as the ball is struck, then off to the side
       if (r === me && !(snap || flight ? kproQte(r, R, bp, kickT, snap, flight) : null)) { const d = defDir(); if (d) { go(r, d ? r.x + d.x * 10 * YD : r.x, d ? r.y + d.y * 10 * YD : r.y, top, K.accel * YD, !!d); continue; } }   // (yours: where you point him, at the CPU rushers' top / accel / burst; no keys after the snap = he rushes like them; R / V to go up or lay out; the block card commits him: kproQte)
       if (r === me && r.action) continue;
+      if (flight && r !== me && !r.leapt && !R.miss && kproTry(r, bp, kickT, false)) continue;   // (v0.81: just off the foot, a man by the ball's path still goes up / lays out for it)
       const past = r.x < bp.x - 0.2 * YD || flight || R.miss;
       if (past) { R.miss = true; go(r, bp.x - 2 * YD, bp.y + (Math.sign(r.y - bp.y) || 1) * K.peel * YD, Math.min(top, Math.max(AFTER_KICK.cap * YD, Math.hypot(r.vx || 0, r.vy || 0))), AFTER_KICK.accel * YD); }
       else {
         const d = Math.hypot(bp.x - r.x, bp.y - r.y);
-        if (snap && r !== me && !r.leapt && kick.t >= kickT - K.diveAt && d <= K.lunge * YD) { r.leapt = true; r.diveKick = true; r.leapBat = true; r.leapKick = kick; startDive(r, bp.x, bp.y, 0.35, Math.min(d, K.lunge * YD)); continue; }
+        if (snap && r !== me && !r.leapt && kproTry(r, bp, kickT, true)) continue;
         // (run wide by the wing: around a point outside him first, then flat)
         const wideY = R.wide && r.x > los - 1.2 * YD ? bp.y + Math.sign(r.y - bp.y) * (Math.abs(r.y - bp.y) + R.wide * YD) : null;
         go(r, wideY != null ? los - 1.6 * YD : bp.x, wideY != null ? wideY : bp.y, top, K.accel * YD, true);
@@ -1390,7 +1409,8 @@ function kproPuntTick(k, dt, t0, runUp) {
       if (o.miss || q.x > bp.x + 0.2 * YD) { o.miss = true; kproGo(q, bp.x + 2.5 * YD, bp.y + (Math.sign(q.y - bp.y) || 1) * K.peel * YD, top * 0.8, 10 * YD, dt); }   // (too late: on past, wide of the punter)
       else {
         const d = Math.hypot(bp.x - q.x, bp.y - q.y);
-        if (!q.leapt && left <= K.diveAt && d <= K.lunge * YD) { q.leapt = true; q.leapBat = true; startDive(q, bp.x, bp.y, 0.35, Math.min(d, K.lunge * YD)); continue; }
+        if (!q.leapt && left <= K.jumpAt && d <= Math.max(T.leapYd, K.tryJump) * YD) { q.leapt = true; q.leapBat = true; q.action = 'jump'; q.act = { t: 0, dur: JUMP_TIME, h: 14 * S }; continue; }   // (v0.81: on top of the spot = a leap first)
+        if (!q.leapt && left <= K.diveAt && d <= (K.lunge + K.tryExtra) * YD) { q.leapt = true; q.leapBat = true; startDive(q, bp.x, bp.y, 0.35, Math.min(d, (K.lunge + K.tryExtra) * YD)); continue; }
         if (!q.leapt && left <= K.jumpAt && d <= T.leapYd * YD) { q.leapt = true; q.leapBat = true; q.action = 'jump'; q.act = { t: 0, dur: JUMP_TIME, h: 14 * S }; continue; }
         kproGo(q, bp.x, bp.y, top, K.accel * YD, dt, true);
       }
@@ -1908,7 +1928,7 @@ function osSquirt(k, spd, c) {   // v0.56: off the hands along the ball's way an
 function onsideChance(k) {
   const f = k.flight, d = f.d, hands = k.cover.filter(p => p.at).reduce((s, p, _, a) => s + rz(p, 'ctc') / a.length, 0);
   const [i0, i1] = ONSIDE_K.ideal, place = d < i0 ? 0.75 : d <= i1 ? 1 : Math.max(0.35, 1 - (d - i1) / (ONSIDE_K.max - i1) * 0.65);
-  return Math.max(0.02, Math.min(ONSIDE_K.max2, (ONSIDE_K.base + ONSIDE_K.perCtc * hands + ONSIDE_K.perAcc * (k.acc - 1)) * place));
+  return Math.max(0.02, Math.min(ONSIDE_K.max2, (ONSIDE_K.base + ONSIDE_K.perCtc * hands + ONSIDE_K.perAcc * (k.acc - 1)) * place * (kAb(k.kicker, 'onsideArtist') ? ABIL_FX.onsideArtist : 1)));   // (Onside Artist)
 }
 function resolveOnside(k, got) {
   const f = k.flight, d = f.d, pre = k.pre, who = teamName('BLUE'), other = teamName('RED'), spot = Math.max(1, Math.min(99, Math.round(k.outX != null ? k.outX / YL : k.tee / YL + d)));   // (v0.56: where it went out, not 35 + its flight)
@@ -2539,7 +2559,7 @@ function userSim() {
 // the 1- or 2-point try after a defensive touchdown (pick six / scoop and score), resolved like the sim's own tries:
 // the scoring team's offense vs the other side's defense (star edge, X-Factors) moves the two-point odds
 function defTry(scorerKey, otherKey, rand = Math.random) {
-  const edge = oppStars(scorerKey).off - oppStars(otherKey).def + XF_SIM * (xfLitCount(scorerKey, true) - xfLitCount(otherKey, false));
+  const edge = teamStars(scorerKey).off - teamStars(otherKey).def + XF_SIM * (xfLitCount(scorerKey, true) - xfLitCount(otherKey, false));
   return { two: Math.max(0.25, Math.min(0.72, 0.48 + 0.05 * edge)), kick: 0.94, rnd: rand };
 }
 // simmed QB runs, by the QB's speed rating (0-15, above 5 counts): keep = chance a run call is a QB keeper (x goalLine inside the 10),
@@ -2585,7 +2605,8 @@ function simulateDrive(startYd, team = 'RED') {
   const oKey = team === 'RED' ? MATCH.opp : MATCH.you, dKey = team === 'RED' ? MATCH.you : MATCH.opp;
   // (the difficulty only ever helps the other team: their offense when they have it; oppStars = their difficulty stars)
   const fm = simForm(team === 'RED' ? 'red' : 'blue'), mix = fm.c * SIM_FORM.blend;   // (v0.78: how this game has gone for this offense, against this defense)
-  const rawEdge = (oppStars(oKey).off - oppStars(dKey).def +
+  const rawEdge = (teamStars(oKey).off - teamStars(dKey).def +   // (v0.81: real ratings, never the difficulty's stars)
+
                XF_SIM * (xfLitCount(oKey, true) - xfLitCount(dKey, false))) * (1 - mix) + fm.e * mix +                  // (X-Factors in the zone; the ratings matchup blended with the game so far)
                (rnd() + rnd() + rnd() - 1.5) / 1.5 * SIM_LUCK.drive;                                               // (and luck)
   // (the difficulty goes on after the bad-offense softening, so it bites at full strength both ways, SIM_DIFF x)
@@ -2659,7 +2680,7 @@ function simulateDrive(startYd, team = 'RED') {
         out(`${head}: ${O} goes for it rather than kick...`);
       } else if (pos >= 62 || lastKick) {
         clk -= SIM_CLOCK_MGMT.kickT;
-        const pGood = oKey === MATCH.you ? kickOdds(kickerFor(oKey), fgDist) : cpuKOdds(kickerFor(oKey), fgDist);
+        const pGood = kickOdds(kickerFor(oKey), fgDist);
         let fgR = 1;   // (the make roll: DOINK text when it lands this close to the odds)
         if (KPRO.on && rnd() < KPRO.sim.fg) { out(`${head}: ${O}'s ${Math.round(fgDist)}-yard field goal is BLOCKED!`, 0.6, 'D', true); statLine({ kick: true, good: false }); type = 'fgmiss'; nextYd = Math.max(20, Math.round(100 - pos)); }   // (blocked: the same rate the live rush is tuned to; the defense takes over at the spot)
         else if ((fgR = rnd()) < pGood) { out(`${head}: ${O} kicks a ${Math.round(fgDist)}-yard field goal... ${pGood - fgR < DOINK.cpu ? 'OFF THE UPRIGHT AND IN! ' : ''}IT'S GOOD. 3 points.`, 0.6, 'O'); statLine({ kick: true, good: true }); offPts = 3; type = 'fg'; nextYd = 25; }
@@ -2712,7 +2733,7 @@ function simulateDrive(startYd, team = 'RED') {
     const c0call = TD.c0 && rnd() < TEND_C0.rate;   // (an all-out Cover 0 blitz: more sacks, but a big play if it's beaten)
     // (the difficulty, relative to NORMAL, also leans on the odds: only the other team gets the help. On their defense (your simmed offense)
     //  more sacks, picks and incompletions; on their offense fewer picks and more completions)
-    const dLv = diffLvl(), dN = DIFFICULTY.NORMAL, oc = v => Math.max(1 / SIM_FAIR.odds, Math.min(SIM_FAIR.odds, v)), dCov = oc(dLv.cover / dN.cover), dHit = oc(Math.sqrt(dLv.hit / dN.hit));   // (v0.78: the difficulty's per-play odds held to SIM_FAIR.odds either way)
+    const dLv = diffLvl(), dN = DIFFICULTY.NORMAL, oc = v => Math.max(1 / SIM_FAIR.odds, Math.min(SIM_FAIR.odds, v)), dCov = 1, dHit = 1;   // (v0.81: sims never read the difficulty: ratings, matchups and luck only)   // (v0.78: the difficulty's per-play odds held to SIM_FAIR.odds either way)
     const dSack = team === 'BLUE' ? dHit : 1 / dHit, dInt = team === 'BLUE' ? dCov : 1 / dCov, dInc = (team === 'BLUE' ? 1 : -1) * (dCov - 1) * SIM_DIFF_ODDS;
     const SS = simStaff(team, { down, togo, pos, hurry, play: plays }, c0call);   // (v0.64: your staff's traits / quirks in a simmed play)
     const sackP = (0.06 * TD.blitz * (1 - SIM_EDGE.bad * edge) + (c0call ? TEND_C0.sack : 0)) * dSack * FC.sack * (UT ? UT.sackK * MS.sackK : 1) * SS.sack, intP = sackP + ((shot ? 0.04 : 0.025) * (1 - SIM_EDGE.bad * edge) * dInt + (UT ? UT.intAdj + MS.intAdj : 0)) * SS.int;
@@ -2751,7 +2772,7 @@ function simulateDrive(startYd, team = 'RED') {
     if (!tut) desc = `${FC.tag} ${desc}`;
     // a fumble after the catch or on the run: the defense recovers it, or the offense falls back on it
     if (!flag && gain > 0 && !desc.includes('incomplete') && pos + gain < 100 &&
-        rnd() < (pass ? SIM_FUMBLE.catch : SIM_FUMBLE.run) * (1 - SIM_EDGE.bad * edge) * wxSimK('fum') * (team === 'RED' ? Math.max(1 / SIM_FAIR.odds, Math.min(SIM_FAIR.odds, diffLvl().fum)) : 1)) {
+        rnd() < (pass ? SIM_FUMBLE.catch : SIM_FUMBLE.run) * (1 - SIM_EDGE.bad * edge) * wxSimK('fum') * 1) {   // (v0.81: no difficulty in sims)
       if (rnd() < SIM_FUMBLE.defRecover) { gain = Math.max(0, Math.round(gain * rnd())); desc = `FUMBLE! ${who(tk)} forces it out and ${D} recovers!`; flag = 'fumble'; }
       else { desc += ` FUMBLE! ${who(tk)} knocks it loose... but ${O} recovers it.`; flag = 'fumblekept'; }
     }
@@ -2800,7 +2821,7 @@ function simulateDrive(startYd, team = 'RED') {
         else if (dTwo) {
           if (rnd() < defTry(dKey, oKey).two) { out(`${D} goes for two... and gets it! 2 more points.`, 0.7, 'D'); defPts += 2; }
           else out(`${D} goes for two... and ${O} stops them!`, 0.7, 'O');
-        } else if (rnd() < (dKey === MATCH.you ? kickOdds(kickerFor(dKey), 20, true) : cpuKOdds(kickerFor(dKey), 20, true)) * (KPRO.on ? 1 - KPRO.sim.pat : 1)) { out(`${D} kicks the extra point. 1 more.`); defPts += 1; }
+        } else if (rnd() < kickOdds(kickerFor(dKey), 20, true) * (KPRO.on ? 1 - KPRO.sim.pat : 1)) { out(`${D} kicks the extra point. 1 more.`); defPts += 1; }
         else out(`${D}'s extra point is NO GOOD!`, 0.5, 'O', true);
         type = 'deftd'; nextYd = 25;
       }
@@ -2819,7 +2840,7 @@ function simulateDrive(startYd, team = 'RED') {
         const why = lead < 0 ? `${O} trails by ${-lead} and goes for two` : `${O} goes for two`;
         if (rnd() < 0.48) { out(`${why}... and gets it! 2 more points.`, 0.7, 'O'); offPts += 2; }
         else out(`${why}... and ${D} stops them!`, 0.7);
-      } else if (rnd() < (oKey === MATCH.you ? kickOdds(kickerFor(oKey), 20, true) : cpuKOdds(kickerFor(oKey), 20, true)) * (KPRO.on ? 1 - KPRO.sim.pat : 1)) { out(`${O} kicks the extra point. 1 more.`); statLine({ xp: true, good: true }); offPts += 1; }
+      } else if (rnd() < kickOdds(kickerFor(oKey), 20, true) * (KPRO.on ? 1 - KPRO.sim.pat : 1)) { out(`${O} kicks the extra point. 1 more.`); statLine({ xp: true, good: true }); offPts += 1; }
       else { out(`${O}'s extra point is NO GOOD!`, 0.5, 'D', true); statLine({ xp: true, good: false }); }
       break;
     }
@@ -2867,7 +2888,7 @@ function simTargetQ(id) {
   return id === 'quarter' ? q : id === 'half' ? 2 : 99;   // (to the end: overtime included)
 }
 const simAnyOK = () => PAUSE_MENU.sims.some(b => simAvailable(b.id));
-const simLocked = () => !!season && !exhibition && !tut && !LEAGUE.firstPlayed;   // (until your first game is finished: SIM GAME and sim-to-the-end are greyed out; sim-ahead drives and leaving a game work)
+const simLocked = () => !!season && !exhibition && !tut && !LEAGUE.firstPlayed && !career.unlockAll;   // (v0.81: a VETERAN sims and leaves any game, his first too)   // (until your first game is finished: SIM GAME and sim-to-the-end are greyed out; sim-ahead drives and leaving a game work)
 function simAvailable(id) {
   if (simLocked() && id === 'end') return false;   // (first game: no sim to the end)
   if (game.over || (patMode !== null && patMode !== 'choose') || (twoP && !twoP.ai)) return false;   // (two players: no sim ahead; before a try (choose) is fine: it's auto-kicked)
@@ -2990,10 +3011,12 @@ function endSimFast(team, yd, preface) {
 function simFastCut() {
   const f = simFast;
   if (!f || f.keep || simStop || !sim || !sim.cps || f.endQ === 2 || f.endQ >= 4) return false;
-  simHandBack();   // (he is jumping back in at the target)
-  if (sim.team === 'RED' && (simDefOn() || !twoP)) return false;   // (their drive stays in the box)
+  // (v0.81 ROOT CAUSE of SIM TO QUARTER hanging: the hand-back (simGame off = the box's clock stops) ran before it was known that this drive reaches the target;
+  // a drive ending inside the quarter left the box frozen. Now nothing is handed back until the cut really happens)
   const cp = sim.cps.find(c => c.q > f.endQ);
-  if (!cp) return false;
+  if (!cp) return false;   // (this drive ends before the target: the box sims on)
+  if (sim.team === 'RED' && (simDefOn() || (!twoP && !(game.simAll && !tut)))) return false;   // (their drive stays in the box, still simming)
+  simHandBack();   // (he is jumping back in at the target)
   const team = sim.team;
   simFast = null; simGame = false; sim = null; game.pendingQuarter = false;
   while (game.quarter < cp.q) nextPeriod();
@@ -4133,7 +4156,7 @@ function updateKickoff(dt) {
       if (k.punt && k.hurry) { lx = ball.x + (lx - ball.x) * KPRO.pt.hurry.dist; popup(k.kicker, 'HURRIED', '#ff9f1c'); }   // (v0.56: rushed: shorter and lower, same for both teams)
       { const wT = k.punt ? puntAirT(Math.abs(ball.x - lx) / YL) : KO_AIR.T, kw = wxKickWind(ball.x, ball.y, lx, ly, wT); lx = kw.x; ly = kw.y; }   // (the wind over its hang time: into a blizzard gale it dies, with it it carries; both teams)
       if (!k.punt && FT.koMine) { if (FT.deep) lx = Math.min(lx, -FIELD_TUT.deepX * ENDZONE); else if (ftLeft('ret')) lx = Math.max(lx, FIELD_TUT.shortYd * YL); }   // (field tutorial: a returnable one for the RUN lesson, the deep one for KNEEL)
-      const fT = (k.punt ? puntAirT(Math.abs(ball.x - lx) / YL) * (kAb(k.kicker, 'hangTime') ? ABIL_FX.hangTime : 1) : KO_AIR.T) * (k.punt && k.hurry ? KPRO.pt.hurry.hang : 1);   // (Hang Time: a longer flight, so a higher one: the peak follows the time)
+      const fT = (k.punt ? puntAirT(Math.abs(ball.x - lx) / YL) * (kAb(k.kicker, 'hangTime') ? ABIL_FX.hangTime : 1) * (kAb(k.kicker, 'skyWriter') ? ABIL_FX.skyWriter.hang : 1) : KO_AIR.T) * (k.punt && k.hurry ? KPRO.pt.hurry.hang : 1);   // (Hang Time: a longer flight, so a higher one: the peak follows the time)
       k.flight = { t: 0, T: fT, fx: ball.x, fy: ball.y, tx: lx, ty: ly, h: kickPeak(fT) };
       k.phase = 'flight'; kickoffOutNext = null;
       k.kicker.kickSwing = true;     // the leg swings through; he holds the finish while the ball is in the air
@@ -4297,7 +4320,7 @@ function updateKickoff(dt) {
     kickoff = null;
     if (k.punt && rb.x > 0) {   // v0.56: a muff off the catch (more with a cover man on him): a live ball, the run's own fumble rules (the kicking team falls on it = their ball)
       const T = KPRO.pt, hot = k.cover.some(d => d !== k.kicker && !d.action && dist(d, rb) < T.hotYd * YD);
-      if (Math.random() < (hot ? T.muffHot : T.muff) * Math.max(0.4, 1 - 0.3 * rz(rb, 'ctc')) * (diffMineP(rb) ? diffX('muff') : 1 / diffX('muff'))) { popup(rb, 'MUFFED!', '#ff6b6b'); msg = 'MUFFED PUNT  -  live ball!'; return void fumble(rb, false, true); }
+      if (Math.random() < (hot ? T.muffHot : T.muff) * (kAb(k.kicker, 'skyWriter') ? ABIL_FX.skyWriter.muff : 1) * Math.max(0.4, 1 - 0.3 * rz(rb, 'ctc')) * (diffMineP(rb) ? diffX('muff') : 1 / diffX('muff'))) { popup(rb, 'MUFFED!', '#ff6b6b'); msg = 'MUFFED PUNT  -  live ball!'; return void fumble(rb, false, true); }
     }
     if (k.kneel && rb.x < 0) runAction('KeyA');   // called for the knee while it was in the air: touchback
   }
@@ -5195,6 +5218,7 @@ function draw() {
   }
   if (tut && !paused) drawTutorial();
   if (oo && !paused && !(rec && rec.replaying)) drawOO();
+  replayTipDraw();   // (v0.83: the first replay's control notes)
   if (PDR && !paused && !(rec && rec.replaying)) pracDrillHud();   // (a practice drill's whiteboard strip, 12)
   if (celT && !paused && !(rec && rec.replaying)) drawCelT();   // (test mode: the celebration panel)
   if (injuryShowing() && !paused) drawInjuryCall();

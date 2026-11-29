@@ -4,7 +4,7 @@
 // undefined. Added one by one, every man walked his own path through the engine's shape tree and every new branch threw the optimized game code
 // back to the slow tiers ("dependent prototype chain changed", ~135 times in 8 plays: the boxed numbers that were most of update()'s garbage).
 // An undefined property reads exactly like a missing one; nothing checks for them with `in` (the online snapshot skips undefined values).
-const PLAYER_LAZY = ['rlk', 'rlt', 'rld', 'rlCk', 'falterK', 'gPad', 'gSp', 'gTo', 'gBk', 'gSh', 'gHd', 'gTn', 'gFc', 'gFx', 'gDr', 'gOw', 'gap', 'gapGo', 'jy0', 'jyP', 'jtk', 'jbP', 'gaT', 'gaP', 'tkB', 'qeX', 'qeY', 'qeT', 'qeW', 'qeP', 'qeAx', 'qeAy', 'bpK', 'bpP', 'gtR', 'gtO', 'gtK', 'gtX', 'gtY', 'vlx', 'vly', 'raX', 'raT', 'raK', 'esT', 'esX', 'esY', 'slipS', 'engaged', 'reach', 'cx', 'sideTo', 'sx', 'sy', 'gs', 'fetchBall', 'fetched', 'downMiss', 'cpuJumpRoll', 'scrRoll', 'isPasser', 'screenStay', 'pulling', 'released',
+const PLAYER_LAZY = ['cRead', 'ceX', 'ceY', 'bpLib', 'bpTo', 'ocBust', 'rtK', 'rtChop', 'qsP', 'qsBy', 'qsDone', 'qsLook', 'qsWr', 'qsFz', 'bpI', 'bpD', 'bpOk', 'rlk', 'rlt', 'rld', 'rlCk', 'falterK', 'gPad', 'gPi', 'gSp', 'gTo', 'gBk', 'gSh', 'gHd', 'gTn', 'gFc', 'gFx', 'gDr', 'gOw', 'gap', 'gapGo', 'jy0', 'jyP', 'jtk', 'jbP', 'gaT', 'gaP', 'tkB', 'qeX', 'qeY', 'qeT', 'qeW', 'qeP', 'qeAx', 'qeAy', 'bpK', 'bpP', 'gtR', 'gtO', 'gtK', 'gtX', 'gtY', 'vlx', 'vly', 'raX', 'raT', 'raK', 'esT', 'esX', 'esY', 'slipS', 'engaged', 'reach', 'cx', 'sideTo', 'sx', 'sy', 'gs', 'fetchBall', 'fetched', 'downMiss', 'cpuJumpRoll', 'scrRoll', 'isPasser', 'screenStay', 'pulling', 'released',
   'pullHold', 'runWin', 'runPush', 'runDrive', 'runWhP', 'runFastP', 'runE', 'ranPid', 'ranYd', 'cy', 'stride', 'overShoulder', 'tipArms', 'tipK', 'sprPid', 'sprVy', 'sprVx', 'mpx', 'mpy', 'mvx', 'mvy', 'stLoop', 'stCrash',
   'countered', 'helped', 'tryAt', 'olHit', 'chaseKey', 'stuntHold', 'chip', 'pPid', 'pC', 'pAx', 'pAy', 'pHd', 'hy', 'hipOn', 'qbRead', 'paBiteUntil', 'rType', 'hipT',
   'hsy', 'wrAt', 'lockedTo', 'userJump', 'passX0', 'pancakeTried', 'pancakeAt', 'missK', 'settling', 'stopT', 'jamFightOn', 'handfight', 'rbl', 'rbp', 'coast', 'assign',
@@ -224,8 +224,8 @@ function rateTrenches() {
     d.shedAt *= rmo(o, 'blk', 'shed') * rmo(o, 'sta', 'sustain') / (rm(d, 'str', 'shed') * rm(d, 'prs', A5.dl.shed) * pulseDef(d) * (back7.some(b => b.blitz) ? Math.max(0.85, Math.min(1.25, rm(d, 'prs', A5.dl.blitz))) : 1)) * PASS_PRO * diffFor(d).shed * (aiOff() ? diffX('cpuPass') : 1) * (weak ? WEAK_RUSH.shed : 1);   // (pass rush: the main lever on getting home)
     const rt = rushType(d), ak = (abilOn(d, 'longArms') ? ABIL_FX.longArms : 1) * (abilOn(d, 'finisher') ? ABIL_FX.finisher : 1)   // (Long Arms / Finisher: off the block sooner; Strong Base / Quick Feet: bull / speed rushes work less)
       / (abilOn(o, 'strongBase') && rt === 'power' ? ABIL_FX.strongBase : 1) / (abilOn(o, 'quickFeet') && rt === 'speed' ? ABIL_FX.quickFeet : 1);
-    if (d.shedAt < 50) d.shedAt *= ak;
-    if (!abilOn(o, 'brickWall') && Math.random() < QUICK_WIN * (aiOff() ? 1 : diffX('rushMv')) / Math.sqrt(diffFor(d).shed) * (weak ? WEAK_RUSH.quick : 1) * rm(d, 'str', 'quickWin') * rm(d, 'prs', A5.dl.quickWin) / rmo(o, 'blk', 'quickWin')) d.shedAt = Math.min(d.shedAt, 0.8 + Math.random() * 0.7);
+    if (d.shedAt < 50) d.shedAt *= ak * ftRushK();   // (the rookie's first games: the rush gets home slower, ftRushK)
+    if (!abilOn(o, 'brickWall') && Math.random() < QUICK_WIN * (d.role === 'DE' ? DE_MID.quick : 1) / ftRushK() ** 2 * (aiOff() ? 1 : diffX('rushMv')) / Math.sqrt(diffFor(d).shed) * (weak ? WEAK_RUSH.quick : 1) * rm(d, 'str', 'quickWin') * rm(d, 'prs', A5.dl.quickWin) / rmo(o, 'blk', 'quickWin')) d.shedAt = Math.min(d.shedAt, 0.8 + Math.random() * 0.7);
     if (abilOn(d, 'speedRusher') && d.src && !noCount() && d.src.srDrive !== ABIL_ST.drive) { d.src.srDrive = ABIL_ST.drive; d.shedAt = Math.min(d.shedAt, ABIL_FX.speedRush); }   // (Speed Rusher: his first rush each drive wins)
     if (xfOn(d, 'unblockable')) d.shedAt = Math.min(d.shedAt, XFX.unblockable);   // (Unblockable: free inside 1.5 s)
     if (xfOn(o, 'fortress') && !xfOn(d, 'unblockable')) d.shedAt = 99;              // (Fortress: his man never gets home)
@@ -329,6 +329,7 @@ function announceOT() { endWhistle(); showBanner('OVERTIME', '#ffd94a', '#3a2a00
 // on to the next quarter / period; starting overtime it tosses the coin and returns who receives
 function staffHalftime() {   // v0.64 staff traits at the half: Fire Starter III (trailing: a lift), Two-Minute Professor III (one free clock stop = a timeout), Script Writer III (the script again)
   dcHalf();   // (every team's DC re-weights at the half: defense prompt 3)
+  cpu2Half();   // (finish job: a 5-star OC re-plans the computer's offense)
   if (exhibition || !xpcOn()) return;
   if (stT('Fire Starter') >= 3 && game.blue < game.red) moraleShiftAll(TRAIT_BY['Fire Starter'].half);
   if (stT('Two-Minute Professor') >= 3) game.timeouts++;
@@ -831,7 +832,8 @@ const rbShort = n => { const s = String(n || ''); if (/^[A-Z]\. /.test(s)) retur
 const rbHolder = (c, e) => rbTeamCat(c) ? (NFL[e.n] ? teamFull(e.n) : String(e.n)) : rbShort(e.n);
 const rbYear = y => y >= 1 ? pstYear(y) : NFL_START + y - 1;   // (made-up seasons are always shown as calendar years)
 function rbk() { return LEAGUE.rbk || (LEAGUE.rbk = { seed: (Math.random() * 1e9) | 0, L: {}, F: {}, tm: null, stk: {}, pbw: {}, news: [], chase: [] }); }
-const rbOn = () => !!season && !exhibition && !tut && !pstStash && !!LEAGUE && LEAGUE.year >= 1;
+let RB_PRE = false;   // (v0.81 ROOT CAUSE of records falling on a new franchise's first day: the 16 weeks simmed before you take over fed the record book. While held (careerStart's skip) nothing is noted, and those games' lines carry `pre` so the season marks only count from the takeover)
+const rbOn = () => !RB_PRE && !!season && !exhibition && !tut && !pstStash && !!LEAGUE && LEAGUE.year >= 1;
 
 // ---- the made-up history (Phase 2: fast, no game engine, no per-player objects, nothing but the top 5s kept) ----
 const rbGauss = r => Math.sqrt(-2 * Math.log(Math.max(1e-12, r()))) * Math.cos(6.2831853 * r());   // N(0, 1) (a real tail: the season #1s need room above #5)
@@ -1085,7 +1087,7 @@ function rbWeek(mode) {
     const gs = pstGames(name);
     if (!gs.length || gs[gs.length - 1].yr !== yr && !gs.some(g => g.yr === yr)) continue;   // (careers only move for men who played this season)
     const ent = PST[name] || LPST[name], pos = ent.pos, poL = gs.filter(g => g.wk === 'PO');
-    const reg = gs.filter(g => g.wk !== 'PO'), cur = reg.filter(g => g.yr === yr && !g.gp), lastL = (isPO ? poL : cur)[(isPO ? poL : cur).length - 1];
+    const reg = gs.filter(g => g.wk !== 'PO'), cur = reg.filter(g => g.yr === yr && !g.gp && !g.pre), lastL = (isPO ? poL : cur)[(isPO ? poL : cur).length - 1];
     const team = (lastL && lastL.tm) || teamOf[name] || '';
     if (!team) continue;
     const pbw = S.pbw[name] || {}, byT = (lines, f) => { const o = {}; for (const g of lines) { const t = g.tm || team; (o[t] || (o[t] = [])).push(g); } return o; };
@@ -1471,7 +1473,7 @@ function pstSimGame(g, wk) {
     const e = LPST[p.name] || (LPST[p.name] = { pos: p.tag, group: p.group, games: [] });
     e.pos = p.tag; e.group = p.group;
     const tm = mine ? g.h : g.a, rd = wk === 'PO' && po ? po.round : undefined;   // (tm = his team that day; rd = the playoff round)
-    e.games.push({ yr, wk, opp, res: r, tm, ...(rd != null ? { rd } : {}), ...nz(l) });
+    e.games.push({ yr, wk, opp, res: r, tm, ...(rd != null ? { rd } : {}), ...(RB_PRE ? { pre: 1 } : {}), ...nz(l) });
     if (AWD_POOL) AWD_POOL.push({ p, g: l, k: tm, win: mine ? g.hs > g.as : g.as > g.hs });   // (weekly awards candidates)
     recSim(p, l, tm, yr, wk);   // (single-game records)
   }
@@ -1790,7 +1792,7 @@ const MESH_BOOST = 6;   // x call odds for Mesh
 const MESH = { chance: 0.1, oc: 1, man: 2, depth: 5, deep: 6.5, width: 26 };
 let meshPair = null;   // the two receivers running this play's mesh
 const ROUTE_KEYS = ['route', 'path', 'leg', 'speed', 'jumped', 'catchMode', 'cont', 'teBlock', 'teRoute', 'assign',
-                    'routeName', 'runType', 'runSide', 'runLane'];
+                    'routeName', 'runType', 'runSide', 'runLane', 'runName', 'cRead'];
 function assignRoutes() {
   let best = null;
   // (keeps rolling past the usual tries while every call so far has had 3+ of one route)
@@ -1853,6 +1855,69 @@ function routeSpacing() {
   return min;
 }
 
+// --- route concepts (v0.82 offense job, phase 1; table CONCEPTS + OC_LV in 01)
+let ocCall = null;   // this play's call: { row, L, side } (host only; read by the binder's read numbers and the computer's reads)
+function ocLevel(key) {   // the top level in this coordinator's book: his stars (.5 up) + Mad Scientist
+  const c = (STAFF[key] || STAFF.KC).oc;
+  return Math.ceil((c.stars || 1) - 1e-6) + (traitOn(c, 'Mad Scientist') ? 1 : 0);
+}
+const conceptLvW = (c, L) => c.lv <= L ? 1 : c.lv === L + 1 ? OC_LV.overW : 0;
+const conceptBeats = (c, cov) => c.beats.includes(shellKey(cov)) || (!!CONCEPT_KEYS[cov] && c.beats.includes(CONCEPT_KEYS[cov]));
+function conceptSetupK(c, L) {   // a set-up concept once its setup was called enough this game
+  if (!c.setup || L < OC_LV.setupLv) return 1;
+  const u = game.ocUse && game.ocUse[c.setup];
+  return u >= OC_LV.setupN ? OC_LV.setupK : 1;
+}
+function conceptRoute(n) {   // a route name -> its route, the conversions / choice read off the shell at the snap
+  const k = shellKey(coverage), zone = k === 'c2' || k === 'c3' || k === 'c4' || CONCEPT_KEYS[coverage] === 'c6' || CONCEPT_KEYS[coverage] === 't2' || CONCEPT_KEYS[coverage] === 'prev';
+  if (n === 'choice') return zone ? ROUTES.sit : Math.random() < 0.5 ? ROUTES.inShort : ROUTES.speedOut;
+  if (n === 'goConv') return k === 'c1' || k === 'c0' || CONCEPT_KEYS[coverage] === '2m' ? CONCEPT_BACKSHOULDER : ROUTES.go;
+  if (n === 'seamConv') return k === 'c0' ? ROUTES.seam : k === 'c1' || k === 'c3' ? ROUTES.skinnyPost : ROUTES.seamBend;
+  return ROUTES[n] || ROUTES.hitch;
+}
+const CONCEPT_BACKSHOULDER = { name: 'Back Shoulder', pts: [[4, 0], [14, -2], [13, -3.5]], stop: true, lv: 5 };
+function conceptBust(s, row, L) {   // a call one level over his head: ONE man runs it a little wrong
+  if (row.lv <= L) return;
+  const qw = traitOn((STAFF[MATCH.you] || STAFF.KC).oc, 'Quarterback Whisperer') ? 0.5 : 1;
+  if (Math.random() >= OC_LV.bust * qw) return;
+  const men = s.recs.filter(r => r.route && r.path && r.path.length);
+  if (!men.length) return;
+  const r = men[Math.floor(Math.random() * men.length)], d = (Math.random() < 0.5 ? -1 : 1) * OC_LV.bustYd * YL;
+  for (const p of r.path) p[0] = Math.min(ROUTE_X_MAX, Math.max(r.x + YL, p[0] + d));
+  r.ocBust = 1;
+}
+function ocBustNote() {   // endPlay: the man who ran it wrong gets a pencil "?"
+  for (const r of recs) if (r.ocBust) { r.ocBust = 0; popup(r, '?', '#ffffff', undefined, true, true, { k: 'qmark', c: '#ffffff', one: true }); }
+}
+DOODLE.qmark = function (ic) {   // a pencilled question mark
+  const ink = ddInk(ic.c);
+  ddLine([[-0.42, -0.45], [-0.3, -0.78], [0.05, -0.92], [0.4, -0.75], [0.45, -0.42], [0.18, -0.18], [0.02, 0.05], [0.02, 0.32]], ink, 0.13);
+  ddLine([[0.0, 0.62], [0.05, 0.7]], ink, 0.2);
+};
+function conceptReads(s) {   // read order on each man (1 = first): the binder's numbers first (bookReadOf), else the table's
+  const row = s.cRow, base = row.full && !s.cFront ? row.full.front.length : 0, n = row.full ? (s.cFront ? row.full.front.length : row.full.back.length) : s.recs.length;
+  const bk = typeof bookReadOf === 'function' ? bookReadOf(s, row.name) : null;
+  for (let i = 0; i < s.recs.length; i++) {
+    const r = s.recs[i];
+    r.cRead = bk && bk[i] ? bk[i] : row.read.indexOf(base + Math.min(i, n - 1)) + 1;
+  }
+}
+function conceptFullPick(L, comboW) {   // a whole-field concept for the play (before the per-side pool)
+  if (sides.length < 2 || Math.random() >= OC_LV.full) return null;
+  const pool = [];
+  for (const c of CONCEPT_LIST) if (c.full && conceptLvW(c, L) > 0)
+    pool.push({ name: c.name, routes: c.full.front.concat(c.full.back), beats: conceptBeats(c, coverage) ? c.beats.concat(shellKey(coverage)) : c.beats, pro: true, row: c });
+  return pool.length ? wpick(pool, x => comboW(x) * conceptLvW(x.row, L) * conceptSetupK(x.row, L)).row : null;
+}
+function conceptSidePick(n, L, comboW) {
+  const pool = [], key = shellKey(coverage);
+  for (const c of CONCEPT_LIST) {
+    const R = n === 2 ? c.r2 : c.r3, o = n === 2 ? c.o2 : c.o3;
+    if (!R || c.size === 'full' || !conceptLvW(c, L)) continue;
+    pool.push({ name: c.name, routes: R, beats: conceptBeats(c, coverage) ? c.beats.concat(key) : c.beats, pro: !o, w: o ? o[1] : 1, row: c });
+  }
+  return wpick(pool, x => comboW(x) * conceptLvW(x.row, L) * conceptSetupK(x.row, L));
+}
 function assignRoutesOnce() {
   rb.x = rb.home.x; rb.y = rb.home.y;
   rb.route = null;
@@ -1864,11 +1929,31 @@ function assignRoutesOnce() {
   const oc = ocSkill(), key = shellKey(coverage);
   const want = oc > 0 ? sheetWant(sheetCtx()) : null;   // (the decision sheet: which kinds of call suit this down, distance and field position)
   const comboW = c => deepW(c) * (c.name === 'Mesh' ? MESH_BOOST : 1) * (c.pro ? PRO_ODDS.base + PRO_ODDS.gain * oc : 1) * (c.beats && c.beats.includes(key) ? 1 + PRO_ODDS.counter * oc : 1) * (1 + OC_LOGIC.sit * oc * (sitFit(c) - 0.5))
-    * (want ? Math.max(0.1, 1 + SHEET.concept * oc * (sheetFit(c, want) - 0.5)) : 1) * liveFitK(c.name);   // (and what fits the formation: liveFitK)
+    * (want ? Math.max(0.1, 1 + SHEET.concept * oc * (sheetFit(c, want) - 0.5)) : 1) * liveFitK(c.name) * (ox ? cpu2CallK(c.name) : 1);   // (and what fits the formation: liveFitK)   // (v0.82: the computer's game plan, CPU2)
+  // v0.82: the coordinator's book (OC_LV): a whole-field concept first, else one from his level per side
+  const ox = oxOn(OC_LV), L = ox ? ocLevel(MATCH.you) : 0;
+  ocCall = null;
+  let full = null, front = null;
+  if (ox) {
+    if (!game.ocUse) game.ocUse = {};
+    full = conceptFullPick(L, comboW);
+    if (full) { front = sides.reduce((a, b) => b.recs.length > a.recs.length ? b : a); ocCall = { row: full, L }; game.ocUse[full.name] = (game.ocUse[full.name] || 0) + 1; }
+  }
   for (const s of sides) {
     let combo;
     s.beats = [];
-    if (s.recs.length === 1) {
+    s.cRow = null; s.cFront = false;
+    if (full) {
+      const R = s === front ? full.full.front : full.full.back;
+      combo = { name: full.name, list: s.recs.map((r, i) => conceptRoute(R[Math.min(i, R.length - 1)])) };
+      s.beats = full.beats; s.cRow = full; s.cFront = s === front;
+    } else if (ox && s.recs.length > 1) {
+      const c = conceptSidePick(s.recs.length === 2 ? 2 : 3, L, comboW);
+      combo = { name: c.name, list: c.routes.map(conceptRoute) };
+      s.beats = c.row.beats; s.cRow = c.row;
+      if (!ocCall) ocCall = { row: c.row, L };
+      game.ocUse[c.name] = (game.ocUse[c.name] || 0) + 1;
+    } else if (s.recs.length === 1) {
       const solo = wpick(SOLO, soloW);
       combo = { name: solo.name, list: [solo] };
     } else {
@@ -1900,11 +1985,12 @@ function assignRoutesOnce() {
       setPath(o, { name: 'Slant', pts: [[p.stem, -p.out], [p.depth, p.inside]] }, s.dir);
     }
     bookRouteSide(s, combo.name);   // (v0.64: your OC's pencilled routes for this call)
+    if (s.cRow) { conceptBust(s, s.cRow, L); conceptReads(s); }
     if (tes.length) s.combo += '  (TE: ' + tes.map(r => r.teBlock ? 'block' : r.teRoute).join(', ') + ')';
   }
   // mesh: one drag from each side, crossing the field at about 5 yd, the second just over the first (the 5-yard spacing leaves the pair alone)
   meshPair = null;
-  if (!tut && patMode === null && sides.length >= 2 && Math.random() < Math.min(0.5, MESH.chance * (1 + MESH.oc * oc) * (key === 'c1' || key === 'c0' ? MESH.man : 1) * liveFitK('Mesh'))) {
+  if (!full && !tut && patMode === null && sides.length >= 2 && Math.random() < Math.min(0.5, MESH.chance * (1 + MESH.oc * oc) * (key === 'c1' || key === 'c0' ? MESH.man : 1) * liveFitK('Mesh'))) {
     const pick = s => s.recs.filter(r => !r.isTE && r.route && r.path.length).sort((a, b) => Math.abs(a.y - MID) - Math.abs(b.y - MID))[0];
     const two = [...sides].sort(() => Math.random() - 0.5).map(s => [s, pick(s)]).filter(x => x[1]).slice(0, 2);
     if (two.length === 2 && two[0][0] !== two[1][0]) {
@@ -1917,6 +2003,7 @@ function assignRoutesOnce() {
       meshPair = [two[0][1], two[1][1]];
     }
   }
+  routeTechSet();   // (v0.82: route technique by attribute, ROUTE_TECH)
   awrSticks();   // (3rd down: aware receivers sit down past the sticks)
   // From the backfield the back has one design per play: an inside or outside run to a side.
   // Hand it to him and that's his path; throw it and he runs the same path as a simple route.
@@ -1955,8 +2042,29 @@ function assignRoutesOnce() {
       const [cx, cy] = rb.path[2], [dx2, dy2] = rb.path[3], l2 = Math.hypot(dx2 - cx, dy2 - cy) || 1;
       rb.cont = { x: (dx2 - cx) / l2, y: (dy2 - cy) / l2 };
       rb.routeName = `Swing screen ${side > 0 ? 'bottom' : 'top'}`;
-    }
+    } else if (oxOn(OC_LV) && !rb.passBlock) rbPassRoute();   // (v0.82: the call never decides run vs pass: a real pass route until a handoff puts the run design back)
   }
+}
+// v0.82 (OC_LV): the back's pass route out of the backfield. The run design (runLane, scheme, runSide, runName) stays as it is for handoff(); his first steps follow
+// the run lane for OC_LV.rbMesh yd (a handoff in that window meets him exactly where it always did), then he breaks into the concept's back route, else one
+// from OC_LV.rbW, to the open side. The art shows this route, never a run arrow.
+function rbPassRoute() {
+  const row = ocCall && ocCall.row, cn = row ? (row.full ? row.full.rb : row.rb) : null;
+  let R = cn ? rbRouteOf(cn) : null;
+  if (!R) { let t = 0; for (const k in OC_LV.rbW) t += OC_LV.rbW[k]; let v = Math.random() * t; for (const k in OC_LV.rbW) { v -= OC_LV.rbW[k]; if (v <= 0) { R = rbRouteOf(k); break; } } }
+  if (!R) return;
+  const run = rb.path, x0 = rb.x, y0 = rb.y, [lx, ly] = run[0], L = Math.hypot(lx - x0, ly - y0) || 1, k = Math.min(1, OC_LV.rbMesh * YD / L);
+  const mx = x0 + (lx - x0) * k, my = y0 + (ly - y0) * k;
+  const n0 = sides.length > 1 ? sides[0].recs.length : 0, n1 = sides.length > 1 ? sides[1].recs.length : 0;
+  const dir = n0 === n1 ? (rb.runSide || 1) : (n0 < n1 ? sides[0].dir : sides[1].dir);
+  rb.runName = rb.routeName;
+  setPath(rb, Object.assign({}, R, { pts: R.pts, rbPass: true }), dir);
+  const dx = mx - x0, dy = my - y0;
+  for (const q of rb.path) { q[0] += dx; q[1] = clampRouteY(q[1] + dy); }
+  rb.path.unshift([mx, my]);
+  rb.speed = 0;
+  rb.routeName = R.name + ` ${dir > 0 ? 'bottom' : 'top'}`;
+  rb.cRead = row && row.rbFirst ? 1 : 0;   // (Mesh Rail: the back is read 1)
 }
 
 // dir: which way +lateral yards go (+1 = down the screen)
@@ -1969,6 +2077,7 @@ function setPath(r, route, dir) {
   r.runCatch = false; r.hitStick = false;
   r.screenCap = route.screen ? Math.max(r.x, ...r.path.map(p => p[0])) + 0.2 * YL : null;   // (a screen never goes past what its art shows: if the art stays behind the line, so does he)
   r.leg = 0; r.pathDoneAt = null; r.endPlan = null; r.esT = null; r.esX = null; r.esY = null; r.scrReact = null; r.hd = null; r.breakFx = null; r.chopFrom = null; r.chatterUntil = 0;
+  r.rtK = undefined; r.rtChop = undefined;   // (v0.82 route technique: set again by routeTechSet)
   r.rel = null; r.relFx = null; r.relLook = 0; r.tech = null; r.stackOn = null; r.workBack = 0; r.dblHoldUntil = 0; r.burstUntil = 0;   // (releases / top of the route / double moves)
   r.speed = startSpeed(r);
   r.jumped = false;
@@ -2291,7 +2400,7 @@ function alignDefense() {
 const DC_ROLES = ['cbS', 'cbW', 'ss', 'fs', 'sam', 'mike', 'will'], DC_TAKEN = [];
 function dcAlign(C, H) {
   const { set, press, manOn, blitz, dropDE, top, bot } = H;
-  const D = v => v >= 90 ? Math.max(1, (FIELD - los) / YL + v - 100) : v, X = v => v >= 90 ? Math.min(D(v), DCALL.sit.xMax) : v;   // (90+ = from the goal line, 100 = on it)
+  const D = v => v >= 90 ? Math.max(1, Math.min(DCALL.sit.zMax, (FIELD - los) / YL + v - 100)) : v, X = v => v >= 90 ? Math.min(D(v), DCALL.sit.xMax) : v;   // (90+ = from the goal line, 100 = on it)
   // strength: more receivers, then the tight end's side, then the wide side (the ball's far side)
   const te = r => r.isTE ? 1 : 0, tT = top.reduce((s, r) => s + te(r), 0), tB = bot.reduce((s, r) => s + te(r), 0);
   let sTop = top.length !== bot.length ? top.length > bot.length : tT !== tB ? tT > tB : (ball ? ball.y : MID) >= MID;
@@ -2479,6 +2588,7 @@ function dcDisguise() {
     if (lbs.length && Math.random() < X.show * (early ? X.learnK : 1) * sk(lbs[0])) { fake(lbs[Math.floor(Math.random() * lbs.length)]); if (early) M.shows++; }
   } else {
     if (Math.random() < X.hide) for (const d of blz) { d.blitzShow = null; d.dsgHide = true; }   // show nothing and bring it
+    for (const d of blz) if (d.role === 'S' && abilOn(d, 'lateRotation')) { d.blitzShow = null; d.dsgHide = true; }   // (v0.82 Late Rotation: no tell; a deep one also reads as two-high to the CPU QB: cpu2Shell)
     const side = Math.sign(blz.reduce((s, d) => s + d.y - MID, 0)) || 1, other = lbs.filter(d => Math.sign(d.y - MID) === -side);
     if (other.length && Math.random() < X.bluff) fake(other[0]);   // bluff the other side so the line slides there
   }
@@ -2830,6 +2940,7 @@ function handoff() {
     passProt = null;
   }
   const swing = !!(rb.route && rb.route.screen && rb.path.length);   // his route was a swing: he runs it as an outside run
+  if (rb.route && rb.route.rbPass) { rb.path = rb.runLane.map(p => [...p]); if (rb.runName) rb.routeName = rb.runName; }   // (v0.82: his pass route was the art; the run design comes back)
   rb.route = null;
   rb.hole = null;
   rb.awaiting = true;
@@ -2984,7 +3095,8 @@ function runBlockRoll(r, sy, dk) {
   r.runFastP = win === 'free' ? 1 : r.runWhP + (1 - r.runWhP) * p;   // (the bench's T-RUN-SHED reads it)
   const t = B.t[win];
   r.runWin = win; r.runPush = B.push[win] * YD; r.runDrive = B.drive[win] * YD;
-  r.shedAt = clock + t[0] + Math.random() * t[1];
+  const deK = r.role !== 'DE' ? 1 : win === 'slow' ? DE_MID.runSlow : B.sh[win] <= 0 ? DE_MID.runT : 1;   // (DE_MID: an end doesn't take forever to get off a run block)
+  r.shedAt = clock + (t[0] + Math.random() * t[1]) * deK;
 }
 const RUN_HELP ='WASD / IJKL / arrows run  2xW/2xS juke  V dive  R spin  hold Q stiff arm  hold C truck  hold G protect';
 

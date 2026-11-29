@@ -137,7 +137,7 @@ function throwBall() {
   const heat = trick ? 0 : pressure() * heatK, hitNow = !trick && !!rusherOnQb();
   playPass.heat = heat; if (hitNow) playPass.hit = rusherOnQb();   // (stats: pressured / hit as he threw)
   // (throw accuracy rating: scales the spray; a below-average arm is a little off even set in the pocket)
-  const shaky = trick ? 0 : Math.max(0, -rz(P, 'acc')) * ACCURACY_FLOOR;
+  const shaky = trick ? 0 : Math.max(0, -rz(P, 'acc')) * ACCURACY_FLOOR, abK = trick ? 1 : abilThrowK(P);   // (v0.82 finish job: Sharpened Pencil / Extra Credit / Bell Ringer)
   // deep balls: a weak arm has to muscle it out there and sprays it; a cannon stays on target (throw power rating)
   const deepK = trick ? 0 : Math.max(0, (t.dist - DEEP_ARM.from * YD) / (MAX_THROW - DEEP_ARM.from * YD));
   const deepErr = deepK * DEEP_ARM.err * Math.max(DEEP_ARM.min, 1 - DEEP_ARM.k * rz(P, 'pow'));
@@ -151,7 +151,7 @@ function throwBall() {
     const wild = hitNow || heat > 0.5 ? Math.random() ** 0.6 * 1.5 : 0.35 + 0.65 * Math.random();
     let err = (((scramble * MOVING_ERROR + across * CROSS_BODY * onRun + backing * BACKPEDAL.err * shortK(t.dist) + crossField * CROSS_FIELD.err) * (trick ? 1 : moveAcc(P)) * (1 + SCRAMBLE_QB.err * (trick ? 0 : immobileQB(qb))) * onRun + (heat * PRESSURE_THROW.err * shortK(t.dist) + (hitNow ? PRESSURE_THROW.hitErr : 0)) * (aiOff() ? 1 : diffX('thrPress'))) * (1 - POCKET.accuracy * inPocket()) * ACC_PEN / rm(P, 'acc', 'accuracy') + shaky + deepErr) * t.dist * distK(t.dist) * wild * dots * (trick ? 1 : 1 - HANDED.acc * handLat(qb)) * (trick ? 1 : 1 - STEP_ACC * stepUp()) * (trick || (tut && tut.defOn) ? 1 : accHelp(P)) * (trick ? 1 : pulseErr(P) * scrambleAwr(aimX, aimY)), a = Math.random() * Math.PI * 2;
     if (aimX < los) err *= BEHIND_LOS.err * Math.max(0.4, rm(P, 'acc', 'accuracy'));   // (a screen / swing behind the line: very accurate, and the rating (divided out above) doesn't change it)
-    err /= aiOff() ? diffX('cpuAcc') : diffX('thrWin'); if (!aiOff()) err *= ftAccK();   // (field tutorial: drive 1 help)   // (CPU QB ACCURACY / THROW ACCURACY WINDOW)
+    err *= abK; err /= aiOff() ? diffX('cpuAcc') : diffX('thrWin'); if (!aiOff()) err *= ftAccK();   // (field tutorial: drive 1 help)   // (CPU QB ACCURACY / THROW ACCURACY WINDOW)
     err = Math.min(err, MISS_CAP * YL);
     const ux = tdx / tdl, uy = tdy / tdl, x0 = t.x, y0 = t.y;
     const missAt = ang => {
@@ -258,7 +258,8 @@ const yardsFrom = x => Math.round((x - los) / YL);
 const dist = (a, b) => Math.hypot(a.x - b.x, a.y - b.y);
 const toSideline = p => Math.min(p.y - Y_MIN, Y_MAX - p.y);
 const catchRadius = w => CATCH_RADIUS * (toSideline(w) < SIDELINE_ZONE ? SIDELINE_REACH : 1) * reachK(w) * (abilOn(w, 'bigTarget') ? ABIL_FX.bigTarget : 1)
-  * (ball && !ball.bullet && abilOn(thrower(), 'moonball') && Math.hypot((ball.tx || 0) - (ball.fx || 0), (ball.ty || 0) - (ball.fy || 0)) >= ABIL_FX.moonball.yd * YL ? ABIL_FX.moonball.r : 1);   // (Big Target; Moonball: a long lob gives him more room)
+  * (ball && !ball.bullet && abilOn(thrower(), 'moonball') && Math.hypot((ball.tx || 0) - (ball.fx || 0), (ball.ty || 0) - (ball.fy || 0)) >= ABIL_FX.moonball.yd * YL ? ABIL_FX.moonball.r : 1)
+  * (ball && !ball.bullet && xfOn(thrower(), 'paperAirplane') ? ABIL_FX.paperAirplane : 1);   // (Big Target; Moonball: a long lob gives him more room)
 
 // Ends the play and works out the next down. kind: 'td' or 'turnover' start a new drive.
 let firstDownBig = false;    // that first down was an important one (the crowd cheers when he signals it)
@@ -312,6 +313,8 @@ function stBigPlay(text, next, kind, clutch, ret) {
 }
 function endPlay(text, next, kind) {
   perfNote('endPlay');   // (FRAME TIMES spike tag)
+  ocBustNote();   // (v0.82: a concept run wrong gets its "?")
+  if (!game.penPick && typeof cpu2Note === 'function' && CPU2.on) cpu2Note(next != null ? next - los : 0);   // (v0.82: the computer's game plan remembers)
   const pick = game.penPick, pq = pick && game.penQ;   // (v0.68 the second pass, after the flag's accept / decline: penTick)
   if (pq) state = pq.st;
   playEndedAt = performance.now();
@@ -846,6 +849,7 @@ function catchBall(text, kind = 'normal') {
   pstCatch();
   if ((ball.tx - ball.fx) / YL > MORALE.deepYd) moraleEvent(tgt, 'deep');
   catchSfx();   // (every catch: in the end zone and at the sideline too)
+  if (xfOn(tgt, 'showAndTell')) crowdPop(ABIL_FX.showAndTell.crowd, crowdOffFav());   // (v0.82 Show and Tell: a louder crowd)
   crowdReact(true, (ball.tx - ball.fx) / YL);   // (the crowd that was rising with the ball erupts as it's caught)
   tgt.diveCaught = tgt.action === 'dive' ? clock : 0; tgt.jumpCaught = tgt.action === 'jump' ? clock : 0;   // (a diving / leaping catch: tucked in during / after it)
   tgt.oneHanded = /one/i.test(kind) && !!tgt.action; tgt.oneAt = tgt.act ? tgt.act.t : 0;   // (pulled in with one hand: drawn in bringIn)
@@ -969,6 +973,7 @@ function popLoose(by, text, up, spread) {
   const label = { 'Dropped!': 'DROPPED', 'Tipped!': 'TIPPED', 'Batted down!': 'TIPPED', 'Dropped the pick!': 'DROPPED' }[text];
   pstBreak(text, by);
   if (label === 'TIPPED') ball.tipped = true;   // (a tip is its own callout: no BROKEN UP on top of it)
+  if (label === 'TIPPED' && !tut) for (const d of back7) if (d !== by && d.role === 'S' && abilOn(d, 'lostAndFound') && dist(d, ball) < ABIL_FX.lostAndFound.yd * YD && ball.z < PICK_HANDS.stand) { if (label && by) popup(by, label, '#ffb36b'); return intercept(d); }   // (v0.82 Lost and Found: a tip near him is a pick try)
   if (label && by && !(label === 'TIPPED' && ball.pbu)) popup(by, label, '#ffb36b');
   // a big breakup (a deep ball, or one the crowd was already up for) is the defense's good play: boos at home, cheers on the road
   if (/^(Broken up|Tipped|Batted down)/.test(text) && by && by.team === 'def' && ((ball.tx - ball.fx) / YL >= ANTICIPATE.deep * 0.65 || playHype >= CROWD_IMPACT.hype))
@@ -1156,6 +1161,7 @@ function intercept(d, diving = false) {
     popup(d, 'OUT OF BOUNDS', '#7dff8a'); stopClock = true;
     return endPlay('Caught out of bounds by the defense  -  incomplete', los);
   }
+  if (d.team === 'def' && xfOn(thrower(), 'whiteOut')) { xfEvent(thrower().src, 'int'); return popLoose(d, 'Dropped the pick!', 0); }   // (v0.82 White-Out: his next would-be pick is dropped, then the star goes off)
   d.pickSafe =clock + CATCH_GLIDE + 0.03; d.pickSafePid = runPid;   // (nobody can tackle him until the ball has reached his hands)
   d.hasBall = true;
   d.catchFrom = { x: ball.x, y: ball.y, z: ball.z, t: clock };   // (and into a defender's hands on a pick)
@@ -1455,7 +1461,8 @@ function tackleCarrier(c, d, trip) {
   if (sideOut && c.act) c.act.out = true;
   if (sideOut && c.act) c.act.vy = near * Math.max(Math.abs(c.act.vy || 0), Math.min(1.2 * Math.hypot(c.act.vx || 0, c.act.vy || 0) + 1 * YD, 2 * (toSideline(c) + SIDE_OUT.past * YD) / (c.act.slide || TACKLE_FALL.slideTime)));   // (capped near a normal slide's speed: it used to skid far past the line)
   // (forward progress at the hit: driven back by the tackle he's still spotted where the ball got to; a tackle behind the line on a run backs up as before)
-  const fwd0 = c.fwdRun === runStart && clock - (c.fwdAt ?? -9) < 0.6 && c.fwdX != null ? Math.max(markX(c), Math.min(FIELD, c.fwdX)) : markX(c);
+  let fwd0 = c.fwdRun === runStart && clock - (c.fwdAt ?? -9) < 0.6 && c.fwdX != null ? Math.max(markX(c), Math.min(FIELD, c.fwdX)) : markX(c);
+  if (c.team === 'off' && c !== qb && xfOn(c, 'pencilPusher')) fwd0 = Math.min(FIELD, fwd0 + ABIL_FX.pencilPusher * YL);   // (v0.82 Pencil Pusher: falls forward 2 more yd)
   // down by contact: the play isn't over until his body (not hands / feet) hits the turf with the tackler on him (see downTick)
   downPend = { c, d, big, sackHit, sideOut, fwd0, st: state, pid: runPid, t0: clock, at: clock + (onTurf ? 0.05 : bodyDownT(c)) };
   downTick();
@@ -1865,7 +1872,8 @@ function steer(p, tx, ty, top, accel, dt) {
   if (p.team === 'off' && p.svx < -REVERSE.min * YD && wx > 0) { m *= REVERSE.accel; p.revAt = clock; }   // (offense going backward and then forward: a slow turnaround)
   if (p.revAt != null && clock - p.revAt < REVERSE.dur) { wx *= REVERSE.top; wy *= REVERSE.top; }
   if (p.grp && p.at && p.at.agi != null) m *= Math.max(0.5, Math.min(1.8, rm(p, 'agi', COD_K)));   // (agility is change of direction: how fast his velocity turns)
-  m *= Math.max(LAT_SPD.min, Math.min(LAT_SPD.max, 1 + LAT_SPD.k * ((p.spdRel ?? p.spdMult ?? 1) - 1)));   // (speed also quickens cuts and lateral movement)
+  m *= Math.max(LAT_SPD.min, Math.min(LAT_SPD.max, 1 + LAT_SPD.k * ((p.spdRel ?? p.spdMult ?? 1) - 1)));
+  if (p.hasBall) m *= abilCutK(p);   // (v0.82 Cutback Kid / Field Trip)   // (speed also quickens cuts and lateral movement)
   if (p.team === 'def') m *= START.def;   // (defenders change direction quicker)
   if (p.quickK && p.grp === 'OL') m *= p.quickK;   // (OL SPEED)
   if (top > 0 && Math.hypot(p.svx, p.svy) < START.launch * top) m *= Math.max(0.6, 1 + START.push * ((p.spdRel ?? p.spdMult ?? 1) - 1));   // (the faster he is, the quicker he's off the mark)

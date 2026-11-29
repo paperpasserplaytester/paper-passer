@@ -334,7 +334,7 @@ function drawCareer() {
       ctx.fillStyle = ink; (pips === 3 ? [[-5, -5], [0, 0], [5, 5]] : [[-5, -5], [5, -5], [0, 0], [-5, 5], [5, 5]]).forEach(([px, py]) => { ctx.beginPath(); ctx.arc(px, py, 1.7, 0, 7); ctx.fill(); }); ctx.restore();
     });
   });
-  menuBtn(MENU_NEXT, 'CONTINUE', RES.bright);
+  menuBtn(MENU_NEXT, 'CONTINUE', IN_GAME_PAPER.green);
   wsLgRowDraw(WS_LG_ROW.full);
 }
 // touch screens: a hidden text input takes the focus so the phone's keyboard comes up for the name fields
@@ -497,7 +497,7 @@ function ftNear(c, team) {   // nearest man of a team to c (no garbage); FT.nd =
 function ftNearRec(d) { let best = null, bd = Infinity; for (let i = 0; i < recs.length; i++) { const r = recs[i], q = Math.hypot(r.x - d.x, r.y - d.y); if (q < bd) { bd = q; best = r; } } return best; }
 function ftShow(step, live, ap, kL, kT, lab, note) {
   { const c = step.indexOf(':'), f = c < 0 ? step : step.slice(0, c); if (ftY2(f)) { ftY2Note(f); FT.mute = true; return; } }   // (A6: year 2 = the first chance shows the one-line note instead of the lesson)
-  if (FT.step !== step) { FT.step = step; FT.t = 0; if (live && FIELD_TUT.slowS > 0) FT.slowT = 0; ftLog('open ' + step); const c = step.indexOf(':'), f = c < 0 ? step : step.slice(0, c); if (f !== FT.sf) { FT.sf = f; FT.ver++; ghostFtOpen(f); } }
+  if (FT.step !== step) { FT.step = step; FT.t = 0; FT.openT = uiNow(); if (live && FIELD_TUT.slowS > 0) FT.slowT = 0; ftLog('open ' + step); const c = step.indexOf(':'), f = c < 0 ? step : step.slice(0, c); if (f !== FT.sf) { FT.sf = f; FT.ver++; ghostFtOpen(f); } }
   FT.vis = true; FT.reh = false; FT.rk = false; FT.live = live; FT.ap = ap; FT.note = note || ''; FT.dy = -60; FT.kL = kL; FT.kT = kT; FT.lab = lab; FT.keys = null; FT.dir = null; FT.tdx = 0; FT.ch = ''; FT.tap = '';
 }
 const ftAnyKey = k => !!(k.KeyW || k.KeyA || k.KeyS || k.KeyD || k.ArrowUp || k.ArrowDown || k.ArrowLeft || k.ArrowRight);
@@ -536,8 +536,9 @@ function ftSpec() {   // this step's prompt (false = none)
   }
   // before the snap on offense: rehearse the move on deck, then recommend a run (never forced)
   if (state === 'pre' && !aiOff() && patMode == null && !(rec && rec.replaying)) {
-    const h = ftRunHead(); if (h && ftReh(h)) return true;
-    if (ftLeft('run') && F.g === 1 && (F.runAsk || 0) < FIELD_TUT.runAsk && rb) { ftShow('run', false, rb, 'press', 'press', coldTouch() ? 'TAP HIM' : 'CLICK HIM', 'Try a run! Tap your back'); return true; }
+    const h = ftRunHead();   // (step by step: before the snap only the run, the hand ON the back; the move itself is cued live as the tackler closes)
+    if (h && rb && (F.runAsk || 0) < FIELD_TUT.runAsk * 2) { ftShow('run:' + h, false, rb, 'press', 'press', coldTouch() ? 'TAP HIM' : 'CLICK HIM', coldTouch() ? 'Tap your back to run it' : 'Click your back to run it'); FT.tap = 'press'; return true; }
+    if (ftLeft('run') && F.g === 1 && (F.runAsk || 0) < FIELD_TUT.runAsk && rb) { ftShow('run', false, rb, 'press', 'press', coldTouch() ? 'TAP HIM' : 'CLICK HIM', 'Try a run! Tap your back'); FT.tap = 'press'; return true; }
   }
   // the run moves: cued as the first tackler closes (on any carry: no run is forced)
   if (FT.play && !aiOff() && FT_RUN.includes(FT.play) && runner && runner.hasBall && state === 'run') {
@@ -547,11 +548,16 @@ function ftSpec() {   // this step's prompt (false = none)
     if (!FT.seen) return false;
     const ap = tk || c;   // (the "now" cue: a ring on the tackler; the keys stay on the board)
     if (id === 'spin') ftShow('spin', true, ap, 'key1', 'circle', 'SPIN', 'Spin right out of his grab'), FT.ch = 'R';
-    else if (id === 'juke') { ftShow('juke', true, ap, 'keys', 'swipe', 'TAP TWICE', 'Double tap W or S'); FT.keys = FT_KWS; }
+    else if (id === 'juke') { ftShow('juke', true, ap, 'keys', 'swipe', 'TAP TWICE', 'Double tap W or S to juke'); FT.keys = FT_KWS; }
     else if (id === 'truck') ftShow('truck', true, ap, 'key1', 'press', 'HOLD', 'Lower the shoulder, run him over'), FT.ch = 'C';
     else { ftShow('stiff', true, ap, 'key1', 'drag', 'HOLD', 'Shove the tackler away'); FT.ch = 'Q'; FT.tdx = -MIRROR * 130; }
     if (coldTouch() && id === 'stiff') FT.lab = 'SWIPE BACK, HOLD';
     return true;
+  }
+  // his first interception he can run back: steer it (any move key = learned)
+  if (aiOff() && ud && ud.hasBall && !LEAGUE.ft.pkRet && (state === 'picked' || state === 'run' || state === 'loose')) {
+    if (ftAnyKey(dkeys) || ftAnyKey(keys)) { LEAGUE.ft.pkRet = 1; FT.vis = false; FT.step = ''; return false; }
+    ftShow('pkret', true, ud, 'keys', 'joystick', 'STEER', coldTouch() ? 'Your ball! Steer him upfield' : 'Your ball! Steer with W A S D'); FT.keys = FT_K4; FT.dir = ftDir(-MIRROR, 0); return true;
   }
   // the defense plays
   if (FT.play && aiOff() && ud && FT_DEF.includes(FT.play) || (state === 'pre' && FT.defP && aiOff() && ud)) {
@@ -567,21 +573,33 @@ function ftSpec() {   // this step's prompt (false = none)
     if (id === 'd2' && state === 'run' && runner && runner.hasBall) {   // (v0.80: game 1 = the hit stick; the dive tackle + the mid-play switch moved to game 2 = d4)
       const dU = Math.hypot(ud.x - runner.x, ud.y - runner.y);
       if (FT.step === 'd2:hit' && ud.action) { ftDone('d2'); return false; }
-      if (dU < FIELD_TUT.tackleYd * YD) { ftShow('d2:hit', true, ud, 'key1', 'press', 'HIT', 'Press C to lay the hit'); FT.ch = 'C'; return true; }
+      if (dU < FIELD_TUT.tackleYd * YD) { ftShow('d2:hit', true, ud, 'key1', 'press', 'HIT', 'Press C to hit stick'); FT.ch = 'C'; return true; }
       return false;
     }
     if (id === 'd3') {
       const safe = ud === sT || ud === sB;
-      if (state === 'pre' && !safe) { ftShow('d3:tap', false, sT, 'press', 'press', 'TAP HIM', 'Take the deep safety'); return true; }
+      if (state === 'pre' && !safe) { ftShow('d3:tap', false, sT, 'press', 'press', 'TAP HIM', 'Take the deep safety'); FT.tap = 'press'; return true; }
       if ((state === 'drop' || state === 'pocket') && safe) { const r = ftNearRec(ud); if (r) { ftShow('d3:move', true, ud, 'keys', 'joystick', 'MOVE', 'Drift toward his receiver'); FT.keys = FT_K4; FT.dir = ftDir(MIRROR * Math.sign(r.x - ud.x || 1), Math.sign(r.y - ud.y)); return true; } }
       if (state === 'flight' && safe) { if (ud.action || ud.z > 0) { ftDone('d3'); return false; } ftShow('d3:jump', true, ud, 'key1', 'swipe', 'JUMP', 'Jump the route, steal it'); FT.ch = 'R'; return true; }
     }
   }
   return ftRemind();
 }
+// the rookie year's first R press on defense: a ball he gets two hands on or tips is his (ftPickAuto); the press is used up when that leap is decided
+// game 1 of the rookie year: at each new quarter the CPU's play leans by the score (ahead = a little harder, behind = easier), FIELD_TUT.margin
+function ftMarginD() { const F = typeof LEAGUE !== 'undefined' && LEAGUE && LEAGUE.ft; return F && F.g === 1 && game && game.ftMg && ftOn() ? game.ftMg : 0; }
+function ftMarginTick() {
+  const M = FIELD_TUT.margin, F = LEAGUE.ft; if (!M.on || !F || F.g !== 1 || !game || FT.mq === game.quarter && FT.mg === game) return;
+  FT.mq = game.quarter; FT.mg = game; if (game.quarter < 2) { game.ftMg = 0; return; }
+  const lead = game.blue - game.red, v = Math.max(-M.max, Math.min(M.max, Math.trunc(lead / M.per) * M.step));
+  if (v !== (game.ftMg || 0)) { game.ftMg = v; ftLog('game 1 margin ' + lead + ' -> D ' + v); }
+}
+function ftRushK() { const F = typeof LEAGUE !== 'undefined' && LEAGUE && LEAGUE.ft; if (!F || aiOff() || !ftOn()) return 1; return FIELD_TUT.rushK[F.g - 1] || 1; }   // (tutorial games 1-3: more time in the pocket)
+function ftPickAuto() { const F = LEAGUE && LEAGUE.ft; return !!F && ftOn() && F.y0 != null && LEAGUE.year <= F.y0 && !F.pk1; }
+function ftPickUsed() { if (ftPickAuto()) LEAGUE.ft.pk1 = 1; }
 function ftTick(dt) {   // (top of update: every game step)
   if (!ftOn()) { if (campLive()) { campTick(dt); return; } FT.vis = false; FT.step = ''; FT.slowT = -1; return; }   // (v0.77 part 2: a camp runs the board itself)
-  const F = LEAGUE.ft;
+  const F = LEAGUE.ft; ftMarginTick();
   if (FT.slowT >= 0) { FT.slowT += dt / ftSlowK(); if (FT.slowT >= FIELD_TUT.slowS) FT.slowT = -1; }
   if (FT.game !== game) { FT.game = game; FT.inPlay = false; FT.play = FT.defP = null; }   // (a resumed / loaded game keeps LEAGUE.ft's drive count: only newGame resets it, ftNewGame)
   if (state === 'pre' && !aiOff() && patMode == null) { if (F.side !== 'off') { F.side = 'off'; F.drive++; F.play = 0; ftLog('drive ' + F.drive); } }
@@ -614,6 +632,8 @@ function ftDraw() {   // (draw(), after the world: screen space) the coach's boa
   try {
     ftFlowDraw();   // (v0.79: the pips, the check flying to its pip, the old note folding away; was a check that stayed put)
     if (campLive()) campDraw();   // (a camp: the HOLD TO SKIP tab)
+    if (FT.vis && FT.note) { FT.lastN = FT.note; FT.lastX = FT.bx; FT.lastY = FT.by; FT.lastO = FT.openT; }   // (remember the note: a lesson that closes at once keeps it up FIELD_TUT.minShow s)
+    else if (!FT.vis && FT.lastN && !(FT.chk > 0) && (ftOn() || campLive())) { const age = uiNow() - (FT.lastO || 0); if (age < FIELD_TUT.minShow * 1000) { menuMoving = true; ftNote(FT.lastN, FT.lastX, FT.lastY); } else FT.lastN = ''; }
     if (!FT.vis || !(ftOn() || campLive())) return;
     const touch = coldTouch(), kind = touch ? FT.kT : FT.kL, O = FT_O, B = FIELD_TUT.board, nh = ftNoteH();
     O.t = FT.t; O.label = FT.lab; O.keys = FT.keys; O.ch = FT.ch;
@@ -682,10 +702,10 @@ function ftBoard(f) {   // (once per lesson, in the step) ONE screen spot: first
 }
 // rehearse, then do: a live move's lesson opens before the snap on the board and asks for one practice press (eaten, never acts, never blocks the snap)
 const FT_REH = {   // id -> [key(s), laptop kind, touch kind, laptop note, touch note]
-  spin: ['R', 'key1', 'circle', 'Press R to spin', 'Circle to spin away'], juke: [FT_KWS, 'keys', 'swipe', 'Double tap W or S', 'Swipe sideways to juke'],
+  spin: ['R', 'key1', 'circle', 'Press R to spin', 'Circle to spin away'], juke: [FT_KWS, 'keys', 'swipe', 'Double tap W or S to juke', 'Swipe sideways to juke'],
   truck: ['C', 'key1', 'press', 'Hold C to truck', 'Hold TRUCK to run through'], stiff: ['Q', 'key1', 'drag', 'Hold Q to stiff arm', 'Swipe back to stiff arm'],
   hurdle: ['E', 'key1', 'swipe', 'Press E to hurdle', 'Swipe up to hurdle'], dive: ['V', 'key1', 'swipe', 'Press V to dive', 'Swipe to dive ahead'],
-  d2: ['C', 'key1', 'press', 'Press C to lay the hit', 'Tap HIT to lay the hit'], d3: ['R', 'key1', 'swipe', 'Press R to jump routes', 'Swipe up to jump routes'],
+  d2: ['C', 'key1', 'press', 'Press C to hit stick', 'Tap HIT to hit stick'], d3: ['R', 'key1', 'swipe', 'Press R to intercept the pass', 'Swipe up to intercept the pass'],
   rush: ['R', 'key1', 'swipe', 'Press R to spin off blocks', 'Swipe to spin off blocks'] };
 function ftReh(id) {
   const F = LEAGUE.ft, rh = F.rh || (F.rh = {}), R = FT_REH[id]; if (!R) return false;
@@ -704,6 +724,8 @@ function ftKey(code) {   // (onKeyDown, first) lights the board's keys; a rehear
 }
 function ftBoardTap(p) {   // (pointerdown) the GOT IT tab, or a tap on a rehearsal's board = the practice press (touch has no keys)
   if (campLive() && campTap(p)) return true;   // (the camp's HOLD TO SKIP tab)
+  if (campLive() && CAMPR && CAMPR.ph === 'go' && (CAMPR.hit || state === 'done') && !(PDR.wait > 0)) { CAMPR.skipGo = true; return true; }   // (the rep is decided: a click moves on)
+  if (campLive() && PDR.wait > 0) { PDR.wait = Math.min(PDR.wait, 1e-3); return true; }   // (the beat between reps: a click skips it)
   if (!FT.vis || !(ftOn() || campLive())) return false;
   if (!campLive() && ftGotTap(p)) return true;
   if (!FT.reh) return false;
@@ -802,7 +824,7 @@ function ghostTick(id, t0) {   // seconds into the demo, or -1 = not now
 function ghP(x, y) { GD.x = W / 2 + MIRROR * (x - camX) * GD.z; GD.y = viewCenterY() + (y - camY) * GD.z; }   // world -> screen (GD.x / GD.y)
 function ghHand(x, y, down) { if (coldTouch()) cHand(x, y, 0.8); else cCursor(x, y, 1, down); }
 function ghRing(x, y, r) { ctx.beginPath(); ctx.ellipse(x, y, r, r * 0.5, 0, 0, Math.PI * 2); ctx.stroke(); }
-function ghBody(x, y) { if (touchLite()) return; ctx.beginPath(); ctx.ellipse(x, y - 10 * GD.z * 1.4, 9 * GD.z * 1.4, 16 * GD.z * 1.4, 0, 0, Math.PI * 2); ctx.stroke(); }
+function ghBodyDraw(x, y) { if (touchLite()) return; ctx.beginPath(); ctx.ellipse(x, y - 10 * GD.z * 1.4, 9 * GD.z * 1.4, 16 * GD.z * 1.4, 0, 0, Math.PI * 2); ctx.stroke(); }
 function ghHead(x0, y0, x1, y1) {   // arrowhead at (x1, y1) pointing away from (x0, y0)
   const a = Math.atan2(y1 - y0, x1 - x0), s = 11; ctx.setLineDash(GH_NONE); ctx.beginPath();
   ctx.moveTo(x1 - s * Math.cos(a - 0.5), y1 - s * Math.sin(a - 0.5)); ctx.lineTo(x1, y1); ctx.lineTo(x1 - s * Math.cos(a + 0.5), y1 - s * Math.sin(a + 0.5)); ctx.stroke(); ctx.setLineDash(GH_DASH);
@@ -829,7 +851,7 @@ function ghostDraw(id, t) {   // one frame of the demo (screen space, world spot
       ghP(qb.x, qb.y); const qx = GD.x, qy = GD.y; ghP(r.x + 4 * YL, r.y); const rx = GD.x, ry = GD.y;
       const dl = Math.hypot(rx - qx, ry - qy) || 1, ux = (rx - qx) / dl, uy = (ry - qy) / dl, bul = kind === 'bullet';
       const e = Math.min(1, Math.max(0, (u - 0.08) / 0.27)), hx = qx - ux * GHOST.dragPx * e, hy = qy - uy * GHOST.dragPx * e;
-      if (!lite) ghBody(rx, ry);
+      if (!lite) ghBodyDraw(rx, ry);
       if (u < 0.12) ghRing(qx, qy, 6 + u * 160);
       if (u < 0.42 && e > 0) { ctx.setLineDash(GH_DOT); ctx.beginPath(); ctx.moveTo(qx, qy); ctx.lineTo(qx + (rx - qx) * e, qy + (ry - qy) * e); ctx.stroke(); ctx.setLineDash(GH_DASH); }
       if (bul && u > 0.28 && u < 0.42) { if (coldTouch()) ghRing(hx - uy * 50, hy + ux * 50, 6 + (u - 0.28) * 120); else ghCap(hx, hy - 46, 'V', true); }
@@ -871,7 +893,7 @@ function ghostDraw(id, t) {   // one frame of the demo (screen space, world spot
       const c = runner || rb; if (!c) return; ghP(c.x, c.y); const cx = GD.x, cy = GD.y, e = Math.min(1, u / 0.6);
       ghP(c.x + 1.2 * YL, c.y); let dx = GD.x, dy = GD.y;
       if (kind === 'stiff' && e > 0.5) dy += (e - 0.5) * 2 * 0.6 * YD * GD.z;
-      if ((kind === 'hurdle' || kind === 'truck' || kind === 'stiff') && !lite) ghBody(dx, dy);
+      if ((kind === 'hurdle' || kind === 'truck' || kind === 'stiff') && !lite) ghBodyDraw(dx, dy);
       if (kind === 'truck') ctx.lineWidth = 5;
       ctx.beginPath(); ctx.moveTo(cx, cy); let px = cx, py = cy, lx = cx, ly = cy;
       for (let i = 1; i <= 16; i++) { ghMove(kind, e * i / 16); lx = px; ly = py; px = cx + GD.ax; py = cy + GD.ay; ctx.lineTo(px, py); }
@@ -933,11 +955,11 @@ function ftSpecD4() {   // (ftSpec2) game 2: grab the man in his path mid-play, 
   }
   return false;
 }
-const FT_ONCE = ['fourth', 'onside', 'onsideR', 'flag', 'chal'], FT_PRE = ['aud', 'hot', 'to', 'tired', 'fourth'];   // (ONCE: shown once = done; PRE: a snap with it open = a miss)
-const FT_FNOTE = { spin: 'New move: spin out of grabs', juke: 'New move: juke past tacklers', truck: 'New move: truck right through him', stiff: 'New move: stiff arm the tackler',
+const FT_ONCE = ['fourth', 'onside', 'onsideR', 'flag', 'chal', 'bpt'], FT_PRE = ['aud', 'hot', 'to', 'tired', 'fourth'];   // (ONCE: shown once = done; PRE: a snap with it open = a miss)
+const FT_FNOTE = { bpt: 'White arrow = he smells a blitz', spin: 'New move: spin out of grabs', juke: 'New move: juke past tacklers', truck: 'New move: truck right through him', stiff: 'New move: stiff arm the tackler',
   hurdle: 'New move: hurdle a diving tackler', dive: 'New move: dive for extra yards', kneel: 'Deep kick? Kneel for a touchback', fair: 'Covered? Signal a fair catch',
   aud: 'Bad look? Audible to new routes', hot: 'Tap a receiver for a new route', to: 'Timeouts stop the clock', onside: 'Behind late? Try an onside kick',
-  chal: 'Bad spot? Challenge it in pause', d1: 'Tap a defender to switch', d2: 'Press C to lay the hit', d4: 'Press V to dive tackle', rush: 'Spin off your blocker' };
+  chal: 'Bad spot? Challenge it in pause', d1: 'Tap a defender to switch', d2: 'Press C to hit stick', d4: 'Press V to dive tackle', rush: 'Spin off your blocker' };
 function ftGate() { const F = LEAGUE && LEAGUE.ft; return !!F && F.y0 != null && LEAGUE.year <= F.y0 && !ftNoLock() && !career.unlockAll && !career.ftSkip && !tut && !ONL.on && !exhibition && !oo && !LG_SAND && !(typeof CO !== 'undefined' && CO); }
 function ftCan(f) { return !ftGate() || !!LEAGUE.ft.done[f] || (FT.vis && FT.sf === f); }
 function ftY2(f) { const F = LEAGUE && LEAGUE.ft; return !!(F && ftNotesOn() && F.y0 != null && (LEAGUE.year > F.y0 || !!(F.camp && F.camp.op[f])) && !F.done[f] && FT_FNOTE[f] && !career.unlockAll && !career.ftSkip && !tut && !ONL.on && !exhibition); }
@@ -971,8 +993,9 @@ function ftSpec2(F, k, ko) {   // games 2-3 (and after): one prompt at a time, t
   }
   if (ftLeft('fourth') && state === 'pre' && off && down === 4 && patMode == null && FT.pk && FT.pk.x != null) { ftShow('fourth', false, null, 'press', 'press', 'CHOOSE', 'Kick it, or go for it'); ftAt(FT.pk); return true; }
   if (state === 'pre' && off && patMode == null && !(rec && rec.replaying)) {
+    if (ftLeft('bpt') && oxOn(BLITZ_PT)) { let bp = null; for (let n = -1; n < recs.length && !bp; n++) { const p = n < 0 ? rb : recs[n]; if (p && p.bpI != null && p.bpI >= 0) bp = p; } if (bp) { ftShow('bpt', false, bp, 'press', 'press', 'BLITZ!', 'White arrow = he smells a blitz'); return true; } }   // (v0.82 blitz points: once)
     if (ftLeft('aud')) { if (!audiblesLeft) ftDone('aud'); else if (!audibleLocked()) { ftShow('aud', false, null, 'press', 'press', 'AUDIBLE', 'Bad look? Call new routes'); ftAt(AUDIBLE_BTN); return true; } }
-    if (ftLeft('hot') && F.drive >= 2 && recs.length) { ftShow('hot', false, recs[0], 'press', 'press', 'TAP HIM', 'Tap him for a new route'); return true; }
+    if (ftLeft('hot') && F.drive >= 2 && recs.length) { ftShow('hot', false, recs[0], 'press', 'press', 'TAP HIM', 'Tap him for a new route'); FT.tap = 'press'; return true; }   // (the hand on the receiver, not the last button's spot)
 
     if (ftL2('hurdle') && ftReh('hurdle')) return true;   // (rehearsed before the snap; cued when a tackler dives at him)
     if (ftL2('dive') && ftReh('dive')) return true;
@@ -1011,14 +1034,14 @@ let CAMPR = null;   // the rep being played: { id, n, ph 'reh' | 'snap' | 'live'
 const CAMP_REP = {   // id -> set (pass = you throw, catch = the camp throws, run, rush), ch / keys, laptop / touch kind, label, laptop note, touch note, rehearse first
   throw: { set: 'pass', kL: 'drag', kT: 'drag', lab: 'THROW', n: 'Drag back from your QB, let go', nT: 'Drag back from your QB, let go' },
   bullet: { set: 'pass', ch: 'V', kL: 'key1', kT: 'press', lab: 'BULLET', n: 'Hold it. V or right click', nT: 'Hold it. Tap for a bullet' },   // (v0.80: drag back and HOLD, then the toggle, then let go)
-  pocket: { set: 'pocket', keys: ['KeyW', 'KeyA', 'KeyS', 'KeyD'], kL: 'keys', kT: 'joystick', lab: 'SLIDE', n: 'Rusher coming! Slide away, then throw', nT: 'Rusher coming! Slide away, then throw' },   // (v0.78: the QB moves in the pocket)
+  pocket: { set: 'pocket', keys: ['KeyW', 'KeyA', 'KeyS', 'KeyD'], kL: 'keys', kT: 'joystick', lab: 'MOVE', n: 'Rusher coming! Move away, then throw', nT: 'Rusher coming! Move away, then throw' },   // (v0.78: the QB moves in the pocket)
   jump: { set: 'catch', lob: true, ch: 'W', kL: 'key1', kT: 'swipe', lab: 'JUMP', n: 'High ball! Press W', nT: 'High ball! Swipe up', key: 'KeyW' },   // (v0.80: no rehearsal: one big key while the ball is up)
   low: { set: 'catch', lob: false, ch: 'S', kL: 'key1', kT: 'swipe', lab: 'SECURE', n: 'Low ball! Press S', nT: 'Low ball! Swipe down', key: 'KeyS' },
   run: { set: 'run', kL: 'press', kT: 'press', lab: 'RUN', n: 'Click your back to run', nT: 'Tap your back to run' },   // (v0.80: camp 2 opens with a plain run = the run lesson)
-  truck: { set: 'run', ch: 'C', kL: 'key1', kT: 'press', lab: 'HOLD', n: 'Hold C to truck him', nT: 'Hold TRUCK to run through', reh: true },
-  stiff: { set: 'run', ch: 'Q', kL: 'key1', kT: 'drag', lab: 'HOLD', n: 'Hold Q to stiff arm', nT: 'Swipe back to stiff arm', reh: true },
-  hurdle: { set: 'run', ch: 'E', kL: 'key1', kT: 'swipe', lab: 'HURDLE', n: 'Press E to hurdle him', nT: 'Swipe up to hurdle', reh: true },
-  dive: { set: 'run', ch: 'V', kL: 'key1', kT: 'swipe', lab: 'DIVE', n: 'Press V to dive for the line', nT: 'Swipe to dive ahead', reh: true, togo: 2 },
+  truck: { set: 'run', ch: 'C', kL: 'key1', kT: 'press', lab: 'HOLD', n: 'Hold C to truck him', nT: 'Hold TRUCK to run through' },
+  stiff: { set: 'run', ch: 'Q', kL: 'key1', kT: 'drag', lab: 'HOLD', n: 'Hold Q to stiff arm', nT: 'Swipe back to stiff arm' },
+  hurdle: { set: 'run', ch: 'E', kL: 'key1', kT: 'swipe', lab: 'HURDLE', n: 'Press E to hurdle him', nT: 'Swipe up to hurdle' },
+  dive: { set: 'run', ch: 'V', kL: 'key1', kT: 'swipe', lab: 'DIVE', n: 'Press V to dive for the line', nT: 'Swipe to dive ahead', togo: 2 },
   rush: { set: 'rush', ch: 'R', kL: 'key1', kT: 'swipe', lab: 'SPIN', n: 'Press R to spin off him', nT: 'Swipe to spin off blocks', reh: true },
   one: { set: 'catch', lob: true, keys: ['KeyD', 'KeyW'], kL: 'keys', kT: 'swipe', lab: 'ONE HAND', n: 'Hold D, press W: one hand', nT: 'Swipe up and over: one hand', reh: true },
   yac: { set: 'catch', lob: false, ch: 'A', kL: 'key1', kT: 'press', lab: 'IN STRIDE', n: 'Wide open? Hold A, catch in stride', nT: 'Wide open? Catch in stride', reh: true } };
@@ -1076,7 +1099,7 @@ function campShow(id, reh, ap, note, kL) {   // the board: this rep's note + key
 function campSnapShow(C, R) {   // (v0.80) his snap: the hand / cursor ON the man to press (a throw = the press that starts the drag; a run = a click on the back)
   const run = R.set === 'run', t = coldTouch(); FT.step = ''; delete FT.bs.camp; FT.bf = '';
   ftShow('camp:' + C.id + ':s', false, run ? rb : qb, run ? 'press' : 'drag', run ? 'press' : 'drag', run ? 'RUN' : 'SNAP', run ? (t ? 'Tap your back to run' : 'Click your back to run') : 'Press the QB, drag back');
-  FT.tap = run ? 'press' : 'drag'; FT.tdx = run ? 0 : -MIRROR * GHOST.dragPx; ftBoard(FT.sf); campDemo(C);
+  FT.tap = run ? 'press' : 'drag'; FT.tdx = run ? 0 : -MIRROR * GHOST.dragPx; ftBoard(FT.sf); if (!run || C.id === 'run') campDemo(C);   // (a run move: first just the run, the move is shown when the tackler comes)
 }
 function campDemo(C) { if (GHOST.on && state === 'pre' && GHOST_DEMOS[C.id] && (C.tries === 1 || GHOST.replayOnMiss)) { FT.dmId = C.id; FT.dmT0 = uiNow(); } }   // (v0.80: the ghost performs the rep's move once on the board before his turn)
 function campRehDone() { const C = CAMPR; if (!C || C.ph !== 'reh') return; ftCheck('camp'); C.ph = 'snap'; C.t = 0; C.frz = false; FT.vis = false; ftLog('camp rehearsed ' + C.id); }
@@ -1151,7 +1174,7 @@ function campTick(dt) {   // (ftTick, every game step of a camp; before update()
     if (R.set === 'catch') { if (state === 'pre' && !FT.vis) { campShow(C.id, false, recs.find(q => q.pos === 'WR') || recs[0]); campDemo(C); } if (state === 'pre' && C.t > Math.max(CAMP.snapS, GHOST.loopS)) { snap(false); C.ph = 'live'; C.t = 0; FT.vis = false; } return; }   // (the board + the ghost's move first, then the camp's QB snaps and throws to him)
     if (state !== 'pre') { C.ph = 'live'; C.t = 0; FT.vis = false; FT.step = ''; FT.tap = ''; ftLog('camp snapped ' + C.id); if (C.id === 'run') { campShow('run', false, rb, 'Steer him past the line', 'keys'); FT.keys = FT_K4; FT.dir = ftDir(MIRROR, 0); } return; }   // (v0.80: he snapped / handed off himself)
     if (!FT.vis) campSnapShow(C, R);
-    if (auto && C.t > CAMP.r3Wait) { if (R.set === 'run') handoff(); else snap(false); ftLog('camp: third try, the camp snaps'); }   // (only the third try snaps for him)
+    if (auto && C.t > CAMP.r3Wait && R.set !== 'run') { snap(false); ftLog('camp: third try, the camp snaps'); }   // (only the third try snaps for him; a run never starts without his click)
     return;
   }
   if (C.ph === 'live') {
@@ -1163,7 +1186,7 @@ function campTick(dt) {   // (ftTick, every game step of a camp; before update()
       C.ph = 'wait'; C.t = 0; C.sl = true;
       if (C.id === 'bullet' && !aim) campShow(C.id, false, m, 'Drag back from your QB', 'drag');
       else if (C.id === 'throw' && aim) campShow(C.id, false, m, 'Aim, then let go');
-      else campShow(C.id, false, m);
+      else { campShow(C.id, false, m); if (R.set === 'run') campDemo(C); }
     }
     return;
   }
@@ -1177,7 +1200,7 @@ function campTick(dt) {   // (ftTick, every game step of a camp; before update()
   if (!C.hit) C.hit = campHitNow(C);
   if (C.auto && C.id === 'pocket' && C.slid && (state === 'pocket' || state === 'drop')) { heldClear('ai'); campThrow(true); }   // (third try: slid, now the camp throws)
   if (C.id === 'pocket' && !C.hit && C.t <= CAMP.pocket.max) return;   // (time to slide and throw)
-  if (C.t > (C.hit ? CAMP.goS : CAMP.goMax)) pracDrillRep('Camp', los, '', { camp: 1 });
+  if (C.skipGo || C.t > (C.hit ? CAMP.goS : CAMP.goMax)) pracDrillRep('Camp', los, '', { camp: 1 });
 }
 function ftDoneRun() { const F = LEAGUE.ft; if (F && F.done && !F.done.run) { F.done.run = 1; ftLog('camp: run lesson done'); } }   // (the camp's run rep = the run lesson)
 const CAMP_RUN_YL = 1.5;   // (the run rep: yards past the line that count as a run)
@@ -1202,8 +1225,13 @@ function campEnd(P, left) {   // (pracDrillEnd, after its clean-up) home again; 
   else if (K.skip[n]) FT.toast = { text: 'Camp skipped: notes in the game', t: uiNow() };
   ftLog('camp ' + n + (K.fin[n] ? ' finished' : ' left at ' + (campReps(n).find(id => !K.done[id]) || '?')));
   autosaveSoon();
-  if (n === 1 && K.fin[n] && LEAGUE.firstRun === 'game' && !LEAGUE.firstPlayed) ftGame1();   // (a rookie's camp 1 comes before game 1: straight onto the field; LEAVE PRACTICE = home, the camp still waiting)
+  if (K.fin[n] && n <= 3 && !season.offseason && gameOf(season.week)) { if (!K.skip[n]) campWeekCard(); else if (n === 1 && LEAGUE.firstRun === 'game' && !LEAGUE.firstPlayed) ftGame1(); }   // (skipped camp 1: straight to game 1, as before)   // (a finished camp: THAT'S IT FOR THIS WEEK, then CONTINUE onto the game; LEAVE PRACTICE = home, the camp still waiting)
   return null;
+}
+function campWeekCard() {   // camp -> game: the matchup, one line, and CONTINUE to play it
+  try { seasonMatch(); } catch (e) {}
+  const you = NFL[MATCH.you], opp = NFL[MATCH.opp], vs = you && opp ? `${you.nick.toUpperCase()} VS ${opp.nick.toUpperCase()}` : 'GAME DAY';
+  offPopShow({ title: "THAT'S IT FOR THIS WEEK", lines: [vs, 'Game day! Use what you just practiced.'], btns: [{ label: 'CONTINUE', green: true, on: () => ftGame1() }] });
 }
 const CAMP_SK = { x: 0, y: 0, w: 0, h: 0 };
 function campSkipRect() { const S = CAMP.skip; CAMP_SK.w = S.w; CAMP_SK.h = S.h; CAMP_SK.x = W - S.w - 16; CAMP_SK.y = TOP_BAR + 12; return CAMP_SK; }
@@ -1249,7 +1277,7 @@ const FT_MOVES = ['spin', 'juke', 'truck', 'stiff', 'hurdle', 'dive'];
 const FT_REM_TXT = { throw: 'Drag back from your QB, let go', bullet: 'Hold the drag, then press V', jump: 'High ball? Jump for it', low: 'Low ball? Dive for it',
   spin: 'Tackler close? Spin away', juke: 'Juke him, leave him grabbing air', truck: 'Lower the shoulder, run him over', stiff: 'Stiff arm the next tackler',
   hurdle: 'Diving tackler? Hurdle right over', dive: 'Near the line? Dive for it', aud: 'Bad look? Audible to new routes', hot: 'Tap a receiver for a new route',
-  to: 'Late in the half? Use a timeout', run: 'Try a run! Tap your back', pocket: 'Feet! Slide away from the rush' };
+  to: 'Late in the half? Use a timeout', run: 'Try a run! Tap your back', pocket: 'Feet! Move away from the rush' };
 const FT_REM_KEY = { bullet: 'V', jump: 'W', low: 'S' };
 const ftRemIdx = id => FT_REM.indexOf(id);
 function ftU(id) { const F = LEAGUE.ft, U = F.use || (F.use = {}); return U[id] || (U[id] = { u: 0, c: 0 }); }
@@ -1328,7 +1356,9 @@ function ftRemind() {   // (ftSpec, last) a reminder before the snap, if one is 
   return true;
 }
 // engine hooks (function declarations of earlier files, wrapped once here at load; 15's coldWrap may wrap them again on top)
-snap = (o => function (run) { if (state === 'pre' && ftOn()) { if (FT.vis && FT_PRE.includes(FT.sf)) { if (FT.sf === 'fourth') ftDone('fourth'); else ftMiss(FT.sf); } if (FT.vis && FT.sf === 'run' && !run && !fmBusy()) { const F = LEAGUE.ft; F.runAsk = (F.runAsk || 0) + 1; ftLog('passed over the run note (' + F.runAsk + ')'); } ftSnap(); } return o.apply(this, arguments); })(snap);
+snap = (o => function (run) { if (state === 'pre' && ftOn() && FT.vis && FT.sf === 'to' && userTimeouts() > 0) return;   // (the timeout lesson: no snap until he calls it)
+  if (state === 'pre' && ftOn() && aiOff() && FT.vis && (FT.step === 'd1:tap' || FT.step === 'd3:tap')) return;   // (defense: the play waits until he picks the man the lesson asks for)
+  if (state === 'pre' && ftOn()) { if (FT.vis && FT_PRE.includes(FT.sf)) { if (FT.sf === 'fourth') ftDone('fourth'); else ftMiss(FT.sf); } if (FT.vis && FT.sf === 'run' && !run && !fmBusy()) { const F = LEAGUE.ft; F.runAsk = (F.runAsk || 0) + 1; ftLog('passed over the run note (' + F.runAsk + ')'); } ftSnap(); } return o.apply(this, arguments); })(snap);
 handoff = (o => function () { if (ftOn() && !aiOff() && (state === 'pre' || state === 'drop' || state === 'pocket') && !fmBusy() && ftLeft('run')) ftDone('run'); return o.apply(this, arguments); })(handoff);   // (phase C: the run lesson = his first handoff)
 aiWantsRun = (o => function () { if (ftOn() && state === 'pre') { if (FT.defP === 'd2') return true; if (FT.defP === 'd3') return false; } return o.apply(this, arguments); })(aiWantsRun);
 startSim = (o => function (startYd, preface, team = 'RED') { if (team === 'RED' && !FT.ask && !FT.pass && ftOn() && ftDefLock()) { FT.ask = 1; FT.args = [startYd, preface, team]; ftLog('defense card'); return; } return o.apply(this, arguments); })(startSim);
@@ -1377,6 +1407,7 @@ function careerClick(p) {
 }
 function careerStart() {   // the questionnaire's START SEASON: a new franchise
   resetWorld();   // (a new career never inherits the rosters of the franchise that was loaded before)
+  WSE.prv = null; WSE.prvWas = null; WSE.prvSt = null;   // (the locker's league preview: SIGN applies it for real below)
   wsUnapply(); { const lb = career.lg && wsLeagueBody(career.lg); if (lb) wsApply(lb); delete career.lg; }   // (nor its names / colours; a workshop league picked on the sign card comes in here)
   careerReset(); leagueReset();   // (nor its bought cap / roster spots, XP bank, coach progress, practice, goals, tips)
   suspended = null; resumeRoster = null; simMenu = false; simMode = 'none';   // (nor the game you left in the old franchise: with the same team, PLAY used to RESUME it here)
@@ -1387,7 +1418,7 @@ function careerStart() {   // the questionnaire's START SEASON: a new franchise
   DIFFV = diffNew(); postEvShown = false; HONORS = {}; saveHonors(); OFF = null; offPop = null; cardShows = []; krTags = {}; TR_TAGS = {};   // (a new franchise; LEAGUE itself was wiped by leagueReset above; the old one's returner / trade-block tags go too)
   newSeason(team);
   randomizeWorld();   // (every franchise is its own league: ratings, coaches, tendencies, free agents)
-  seasonSkipTo(SEASON_WEEKS - 1, true);   // you take over with TWO regular-season games left (weeks 17 and 18): weeks 1-16 are already played (on VETERAN odds); camp 2 comes before the week-18 game (campN by F.g)
+  RB_PRE = true; try { seasonSkipTo(SEASON_WEEKS - 1, true); } finally { RB_PRE = false; }   // you take over with TWO regular-season games left (weeks 17 and 18): weeks 1-16 are already played (on VETERAN odds); camp 2 comes before the week-18 game (campN by F.g)
   { const R = rbk(); R.news = []; R.newsX = []; R.chase = []; }   // (the marks set in those simmed weeks stay in the book, but they were not set on your watch: never the RECORD BOOK popup after your first game)
   LEAGUE.coins = 10; payToFly = 0;   // (simmed games pay nothing: a new franchise starts with a base of 10 credits, plus / minus your origin)
   originStart(team); payToFly = 0; coinPending = 0; coinFly = []; payFrom = null;   // (your origin's instant perk / catch; the timed ones read originK)
@@ -2467,7 +2498,7 @@ canvas.addEventListener('pointerdown', e => {
   if (state === 'done' && game && game.penQ && !(rec && rec.replaying)) { if (e.button === 0) penClick(pointerPos(e)); return; }   // (v0.68 a flag: the accept / decline card, nothing else until it's settled)
   if (e.button === 0 && iceOpen() && inBtn(pointerPos(e), pvpTO().def)) { iceKick(false); return; }   // (two players: the defense ices the kicker)
   if ((state === 'kick' || (state === 'kickoff' && kick && kick.userKo)) && e.button === 0) { kickClick(); return; }
-  if (e.button === 0 && replayBtnShowing() && inBtn(pointerPos(e), REPLAY_BTN)) { if (replayBtnOn() && playSettled()) { startReplay(); rec.fromClick = true; } return; }
+  if (e.button === 0 && replayBtnShowing() && inBtn(pointerPos(e), REPLAY_BTN)) { if (replayBtnOn() && playSettled()) { startReplay(); rec.fromClick = true; replayTipArm(); } return; }
   if (e.button === 0 && pvpOn() && (state === 'pre' || state === 'done') && !(rec && rec.replaying) && (inBtn(pointerPos(e), pvpTO().off) || inBtn(pointerPos(e), pvpTO().def))) {
     callTimeout(false, inBtn(pointerPos(e), pvpTO().def));
     return;
@@ -2660,6 +2691,7 @@ for (const ev of ['pointerup', 'pointercancel']) window.addEventListener(ev, () 
 canvas.addEventListener('wheel', e => {
   e.preventDefault();
   if (offPop && offPop.custom) { offPop.custom.wheel(e.deltaY * (e.deltaMode === 1 ? 38 : 1)); return; }   // (a category popup scrolls)
+  if (results && results.screen === 'workshop' && typeof wsdWheel === 'function' && wsdWheel(pointerPos(e), e.deltaY * (e.deltaMode === 1 ? 38 : 1))) return;   // (a workshop binder page scrolls)
   if (offPop && offPop.log) { clScroll(e.deltaY * (e.deltaMode === 1 ? 38 : 1)); return; }   // (the changelog scrolls)
   if (slotUI) { if (!slotUI.confirm) slotUI.scroll = Math.max(0, Math.min(slotMax(), slotUI.scroll + e.deltaY * (e.deltaMode === 1 ? 38 : 1))); return; }   // scrolls the save slots
   { const sd = mtNoteHit(pointerPos(e)); if (sd != null) { MT_SC[sd] = Math.max(0, Math.min(MT_NOTE_AT[sd].max, MT_SC[sd] + e.deltaY * (e.deltaMode === 1 ? 38 : 1))); return; } }   // (a matchup sticky note scrolls)
@@ -2985,6 +3017,16 @@ function loopBlendBack() {   // right after the paint: every stepped value back
   for (let i = 0; i < B.n; i++) { A[i].x = B.qx[i]; A[i].y = B.qy[i]; }
   if (ball) { ball.x = B.qb[0]; ball.y = B.qb[1]; if (ball.z != null) ball.z = B.qb[2]; }
   camX = B.qc[0]; camY = B.qc[1]; zoom = B.qc[2];
+}
+// v0.83: the first replay you start yourself: two sticky notes on its controls for REPLAY_TIP.ms (account-wide, pocketPasser.replayTip)
+const REPLAY_TIP = { ms: 8000, t0: 0, key: 'pocketPasser.replayTip' };
+function replayTipArm() { try { if (localStorage.getItem(REPLAY_TIP.key)) return; localStorage.setItem(REPLAY_TIP.key, '1'); } catch (e) { return; } REPLAY_TIP.t0 = uiNow(); }
+function replayTipDraw() {
+  if (!REPLAY_TIP.t0 || !(rec && rec.replaying) || reelOn()) return;
+  if (uiNow() - REPLAY_TIP.t0 > REPLAY_TIP.ms) { REPLAY_TIP.t0 = 0; return; }
+  menuMoving = true; const t = coldTouch();
+  ftNote(t ? 'Swipe and hold to rewind or skip ahead' : 'Hold A to skip ahead, D to rewind', 40, H - 230);
+  ftNote(t ? 'Pinch to zoom, drag to look around' : 'Arrow keys look around, wheel zooms', W - 360, H - 230);
 }
 function replayTick(dt) {   // one frame of a replay or highlight
   if (PCLIP && PCLIP.end) { pclipEnd(); return; }   // (v0.71 the penalty clip ran out)
@@ -3547,14 +3589,23 @@ function wsLeagues() {   // (the desk's league list; the stored text is parsed a
   if (raw !== WSE.lgRaw) { WSE.lgRaw = raw; let s = null; try { s = lsJson(raw); } catch (e) {} WSE.lgList = s && Array.isArray(s.leagues) ? s.leagues.filter(l => l && l.id) : []; }
   return WSE.lgList;
 }
-// the sign cards' LEAGUE row (hidden while the desk has no leagues): cycles STOCK -> each league -> STOCK, kept in career.lg
+// the sign cards' LEAGUE row (hidden while the desk has no leagues): cycles DEFAULT -> each league -> STOCK, kept in career.lg
 const WS_LG_ROW = { quick: { x: 470, y: 426, w: 340, h: 50 }, full: { x: 1040, y: 540, w: 220, h: 68 } };
+function wsLgPreview(on) {   // the new-career locker shows the league picked on the sign card (names, colours, logos; rosters untouched until SIGN = careerStart); off = the identity from before
+  const id = on && career.lg || null; if ((WSE.prv || null) === id) return;
+  if (!WSE.prv) WSE.prvWas = WSE.cur;
+  let ident = null; WSE.prvSt = null;
+  if (id) { const lb = wsLeagueBody(id); if (lb && lb.teams) { ident = {}; WSE.prvSt = {}; for (const k of Object.keys(WS_STOCK.nfl)) { const t = lb.teams[k]; if (!t) continue; ident[k] = wsIdentOf(k, t); WSE.prvSt[k] = DEFAULT_WORLD.stars[t.src] || null; } } }   // (stars: the team it was copied from)
+  wsIdentSet(id ? ident : WSE.prvWas || null);
+  WSE.prv = id; if (!id) WSE.prvWas = null;
+}
 function wsLgRowDraw(b) {
+  if (WSE.prv) wsLgPreview(false);
   const L = wsLeagues();
   if (!L.length) return;
   const cur = L.find(l => l.id === career.lg);
   if (!cur) delete career.lg;
-  menuBtn(b, `LEAGUE:${b.h > 60 ? '\n' : ' '}${cur ? String(cur.name || 'CUSTOM').toUpperCase().slice(0, 14) : 'STOCK'}`, RES.bright, b.h > 60 ? 18 : 20);   // (the full screen's narrow row: two lines)
+  menuBtn(b, `LEAGUE:${b.h > 60 ? '\n' : ' '}${cur ? String(cur.name || 'CUSTOM').toUpperCase().slice(0, 14) : 'DEFAULT'}`, RES.bright, b.h > 60 ? 18 : 20);   // (the full screen's narrow row: two lines)
 }
 function wsLgRowClick(p, b) {
   const L = wsLeagues();
@@ -3571,7 +3622,7 @@ function wsStockLeague() {
     teams[k] = { id: 'stock-' + k, src: k, city: n.city, nick: n.nick, abbr: k, helmet: n.helmet, home: n.home.slice(), away: n.away.slice(), alt: n.alt.slice(),
                  logo: null, climate: k, ez: n.nick, roster: wsClone(DEFAULT_WORLD.roster[k] || []), staff: null };
   }
-  return { id: 'stock', name: 'STOCK', v: 1, teams };
+  return { id: 'stock', name: 'DEFAULT', v: 1, teams };
 }
 // the loaded franchise's league as one (identity as applied, rosters / staff as they are now)
 function wsWorldLeague() {
@@ -3584,7 +3635,7 @@ function wsWorldLeague() {
   return { id: 'world', name: 'FRANCHISE', v: 1, teams };
 }
 // a player made legal (in place): returns what was changed
-function wsFixPlayer(p) {
+function wsFixPlayer(p, keep) {   // keep = a franchise's own man (EDIT TEAM): his per-franchise fields (contract, condition, XP...) stay
   const ch = [];
   if (!p || typeof p !== 'object') return ['not a player'];
   if (!TAG_GROUP[p.tag]) { const g0 = ATTRS[p.group] ? p.group : 'WR'; p.tag = Object.keys(TAG_GROUP).find(t => TAG_GROUP[t] === g0); ch.push('tag'); }
@@ -3622,19 +3673,18 @@ function wsFixPlayer(p) {
   if (!p.face || typeof p.face !== 'object' || !FACE_SKINS[p.face.skin] || !FACE_HAIRS[p.face.hc]) { p.face = makeFace(Math.random); ch.push('face'); }
   const f = p.face, lk = { skin: FACE_SKINS[f.skin], hair: FACE_HAIRS[f.hc], style: LOOK_STYLE[f.hair], beard: f.facial >= 3 };
   if (JSON.stringify(lk) !== JSON.stringify(p.look)) { p.look = lk; ch.push('look'); }
-  if (g === 'QB') { if (p.hand !== 'L' && p.hand !== 'R') { p.hand = 'R'; ch.push('hand'); } }
-  else if ('hand' in p && p.hand !== 'L' && p.hand !== 'R') { delete p.hand; ch.push('hand'); }
+  if (p.hand !== 'L' && p.hand !== 'R') { p.hand = 'R'; ch.push('hand'); }   // every man has a hand (default right)
   const n = String(Math.max(0, Math.min(99, parseInt(p.num, 10) || 0)));
   if (p.num !== n) { p.num = n; ch.push('num'); }
   const num = (k, lo, hi, d) => { const v = +p[k], w = isFinite(v) ? Math.max(lo, Math.min(hi, Math.round(v))) : d; if (w !== p[k]) { p[k] = w; ch.push(k); } };
   num('age', 20, 45, 25); num('years', 1, 7, 1); num('ht', 64, 84, 74); num('wt', 160, 380, 230); num('trade', 0, 5, 3);
   if (!(isFinite(+p.salary) && +p.salary >= 0)) { p.salary = 1; ch.push('salary'); }
-  for (const k of WS_STRIP) if (k in p) { delete p[k]; ch.push(k); }
+  if (!keep) for (const k of WS_STRIP) if (k in p) { delete p[k]; ch.push(k); }
   fill5(p);
   return ch;
 }
 // a team made legal (in place): returns what was changed / filled (the desk shows it)
-function wsFixTeam(t) {
+function wsFixTeam(t, keep) {   // keep: see wsFixPlayer
   const ch = [];
   if (!t || typeof t !== 'object') return ['not a team'];
   const s = t.src && WS_STOCK.nfl[t.src] ? WS_STOCK.nfl[t.src] : null;
@@ -3663,7 +3713,7 @@ function wsFixTeam(t) {
   if (t.staff != null && typeof t.staff !== 'object') { t.staff = null; ch.push('staff'); }
   if (!Array.isArray(t.roster)) { t.roster = []; ch.push('roster'); }
   t.roster = t.roster.filter(p => p && typeof p === 'object');
-  for (const p of t.roster) { const c = wsFixPlayer(p); if (c.length) ch.push(`${p.name}: ${c.join(' ')}`); }
+  for (const p of t.roster) { const c = wsFixPlayer(p, keep); if (c.length) ch.push(`${p.name}: ${c.join(' ')}`); }
   // the groups placeRoster and the special teams need: missing men = made-up rookies from the draft's generator (no franchise state)
   let used = null;
   for (const [g, n] of Object.entries(WSE.need)) {
@@ -3750,6 +3800,17 @@ function wsApply(lg, o = {}) {
   wsIdentSet(ident);
   recalcTeamStars();
   return rep;
+}
+// v0.81 EDIT TEAM: one franchise slot's edited team back into the live world (legal, nothing stripped): roster, that slot's identity merged into the current map, staff only if given, team stars
+function wsApplyTeam(k, t, o = {}) {
+  if (!t || !WS_STOCK.nfl[k]) return null;
+  const c = wsFixTeam(t, true);
+  ROSTER[k] = t.roster;
+  if (t.staff && o.staff) STAFF[k] = t.staff;
+  const ident = Object.assign({}, WSE.cur || {}); ident[k] = wsIdentOf(k, t);   // (a stock franchise becomes a custom one: its save then carries ident)
+  wsIdentSet(ident);
+  recalcTeamStars();
+  return c;
 }
 // files: a workshop player / team / league ('wsPlayer' | 'wsTeam' | 'wsLeague'); an import is made legal before done(obj, changes)
 function wsExport(kind, obj) {

@@ -2065,7 +2065,7 @@ function coldIT(I) {
 }
 // the buttons in the order they come in (FRANCHISE last, apart); lock = locked until the first franchise game (everything but FRANCHISE, the settings gear and ACCOUNT)
 function coldBtns() {
-  const L = [{ b: START_BTNS.ex, label: 'QUICK PLAY', lock: 1 }, { b: START_BTNS.car, label: 'CAREER', lock: 1 }, { b: START_BTNS.tut, label: 'TUTORIAL', lock: 1, green: 1 },
+  const L = [{ b: START_BTNS.ex, label: 'QUICK PLAY', lock: 1 }, { b: START_BTNS.car, label: 'CAREER', lock: 1 }, { b: START_BTNS.ws, label: 'WORKSHOP', lock: 1 }, { b: START_BTNS.tut, label: 'TUTORIAL', lock: 1, green: 1 },
     { b: MENU_HL_BTN, lock: 1 }, { b: VER_BTN, lock: 1, m: 6 }, { b: START_BTNS.diff }, { b: ACCT_BTN }];
   if (!SETTINGS.hideTools) L.push({ b: COLD_BTN, lock: 1 }, { b: ANIM_BTN, lock: 1 }, { b: TEST_BTN, lock: 1 });   // (the debug stack is locked too: only FRANCHISE, settings and ACCOUNT work)
   return L;

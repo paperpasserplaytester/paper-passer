@@ -1322,7 +1322,8 @@ function userPickCheck(dt = 0) {
     // (his own jump: fewer tips and more picks by the same amount, the better his ball skills the more of it)
     const pickP = Math.max(0, Math.min(0.97, Math.min(0.95, base * ctc * (j.one ? DEF.oneHandPick : 1)) + JUMP_SKILL.flat + JUMP_SKILL.per * (ctc - 1)));
     const twoHands = !j.one && dd <= DEFLECT_RANGE * DEF.pick.hands;   // (the ball's right in his hands: that's a pick, tips are for a ball just out of reach)
-    const perfect = j.q >= DEF.jump.perfect && !j.dive;   // (perfect timing: whenever the ball is in reach it is a pick, one hand or two, whatever his hands)
+    const perfect = (j.q >= DEF.jump.perfect && !j.dive) || ftPickAuto();   // (perfect timing: whenever the ball is in reach it is a pick, one hand or two, whatever his hands; the rookie's first R press too)
+    ftPickUsed();
     if (tut || perfect ? (tut || Math.random() < 0.99) : ((twoHands && Math.random() < DEF.pick.twoHand) || Math.random() < pickP)) {
       // (rolled once: the pick is his, but it is only caught where his hands really are: pickCarry takes them to the ball first)
       j.won = { perf: j.q >= DEF.jump.perfect && dd <= DEFLECT_RANGE * DEF.pick.hands, v: 0 };
@@ -1332,7 +1333,7 @@ function userPickCheck(dt = 0) {
     j.done = true;
     if (j.dive) { if (dbTouch(d, true, HAND.reach * 1.5)) applyTip(d); return; }
     if (dbTouch(d, true, HAND.reach * 1.3)) applyTip(d);
-  } else if (d.act.t >= d.act.dur * 0.95) j.done = true;
+  } else if (d.act.t >= d.act.dur * 0.95) { j.done = true; ftPickUsed(); }
 }
 // where a picking defender's hands are (the spot a pick is drawn in them: see updateBall's air-catch hold): out at the fingertips on a dive, up ahead of him on a leap
 function pickHands(d) {
@@ -1748,7 +1749,8 @@ function formCall(key, ocS, c, pass) {
   const good = !bad.length || !ok.length ? !!ok.length : Math.random() < FORM.goodCall[0] + (FORM.goodCall[1] - FORM.goodCall[0]) * ocS;
   const play = pick(good ? ok : bad.length ? bad : ok) || { n: t === 'run' ? 'Run' : 'Pass' };
   const K = good ? FORM.good : FORM.bad, D = dcSimCall(pass);   // (DEF_CALLS: the defense's call, through its counters only)
-  return { f, play, good, sack: f.sack * (D ? D.s : 1), inc: K.inc + (D ? D.i : 0), gain: K.gain * (1 + FORM.sitGain * (f.sit[sit] - 0.6)) * (f === fav ? FORM.favGain : 1) * depthSimK(key, f) * (D ? D.g : 1),
+  const oL = OC_LV.on && pass ? ocLevel(key) - 3 : 0;   // (v0.82: his book's size, a small nudge on passes)
+  return { f, play, good, sack: f.sack * (D ? D.s : 1), inc: K.inc + (D ? D.i : 0) - OC_LV.simInc * oL, gain: K.gain * (1 + FORM.sitGain * (f.sit[sit] - 0.6)) * (f === fav ? FORM.favGain : 1) * depthSimK(key, f) * (D ? D.g : 1) * (1 + OC_LV.sim * oL),
            tag: `[${f.short}: ${play.n.toUpperCase()}${D ? ' vs ' + D.show : ''}]`, dc: D && D.c };
 }
 // who lines up where for a team (your roster's formation view, the live fullback, the sims): your depth chart's locked slots first
@@ -2121,7 +2123,7 @@ function aiWantsRun() {
   if (!hurry && !milk) {
     // the coordinator reads the defense (the better he is, the more it counts): a blitz is beaten with a quick pass, a soft two-high
     // shell with the run; and the same call over and over is the run-it-again penalty (the defense keys on it)
-    const oc = ocSkill(), blitzers = back7.filter(d => d.blitz).length, shell = shellKey(coverage);
+    const oc = ocSkill(), blitzers = cpu2On() ? cpu2Shown() : back7.filter(d => d.blitz).length, shell = cpu2On() ? cpu2Shell() : shellKey(coverage);   // (v0.82: what he is shown, through the disguises)
     if (blitzers >= 2) passOdds += 0.18 * oc; else if (blitzers === 1) passOdds += 0.06 * oc;
     if (shell === 'c2' || shell === 'c4') passOdds -= 0.12 * oc;
     else if (shell === 'c0' || shell === 'c1') passOdds += 0.05 * oc;
@@ -2133,6 +2135,176 @@ function aiWantsRun() {
   if (!milk) { const cx = sheetCtx(), left = Math.max(0, Math.min(1, ((4 - cx.q) * QUARTER_SECS + cx.secs) / (4 * QUARTER_SECS))); passOdds += TRAIL_PASS.max * Math.min(1, Math.max(0, cx.trail) / TRAIL_PASS.pts) * (1 - Math.pow(left, TRAIL_PASS.curve)); }   // (the further behind and the less time left, the more they throw)
   return Math.random() >= Math.max(0.08, Math.min(0.92, passOdds + CPU_OFF.passAdd - wxAiRun()));   // (extreme weather: grind it out)   // (+passAdd: the computer throws a lot more than it runs)
 }
+// --- the computer's offense v2 (v0.82 offense job, phase 4; tunables CPU2 in 01). One read at a time on the call's timing, eyes the defense reads
+// (CPU_EYE -> qeTrack / qsAdjust), a plan at the line from what he is SHOWN, a game plan (game.ocG). Off in the tutorial, 1v1, field-tutorial plays.
+let AI_ONLY = null;   // (aiTarget scores only this man while set)
+const cpu2On = () => oxOn(CPU2) && !oo && !(typeof FT !== 'undefined' && FT.play) && !(exhibition && exhibition.forceInt) && patMode === null;
+const cpu2Awr = () => Math.max(0, Math.min(1, (0.5 + 0.25 * diffAwrZ(qb, rz(qb, 'awr'))) * Math.max(0.3, diffX('qbIQ', 1))));
+function cpu2Shown() {   // blitzers he is shown (a disguise hides a real one he missed, a bluff he missed counts)
+  let n = 0; for (const d of back7) if (d && ((d.blitz && !(d.dsgHide && !d.awrSeen)) || (d.dsgFake && !d.awrSeen))) n++; return n;
+}
+function cpu2Type() {   // what kind of passer: scrambler (legs), gunslinger (arm over awareness), game manager (awareness over arm), else pocket passer
+  const T = CPU2.types, legs = rz(qb, 'spd') + rz(qb, 'agi'), arm = rz(qb, 'pow') - rz(qb, 'awr');
+  return legs > T.scr ? 'scr' : arm > T.gun ? 'gun' : -arm > T.mgr ? 'mgr' : 'pp';
+}
+function cpu2Game() {   // the game plan, once a game (game.ocG): the hunted cover man, staples by roster, memory
+  if (game.ocG) return game.ocG;
+  const G = game.ocG = { hunt: null, staples: [], use: {}, gain: {}, stop: {}, last: null, runs: 0, blitzes: 0 };
+  const L = ocLevel(MATCH.you);
+  let lo = 1e9; for (const d of [cbT, cbB, sT, sB]) { if (!d) continue; const c = rz(d, 'cov'); if (c < lo) { lo = c; G.hunt = d.num; } }
+  const fast = recs.some(r => !r.isTE && rz(r, 'spd') > 0.8), agile = recs.some(r => rz(r, 'agi') > 0.8), bigTE = recs.some(r => r.isTE && rz(r, 'ctc') > 0.5);
+  const smart = rz(qb, 'acc') + rz(qb, 'awr') > 1, arm = rz(qb, 'pow') > 0.8, back = rb && rz(rb, 'spd') + rz(rb, 'bal') > 1 && rz(qb, 'acc') < 0;
+  const want = [];
+  if (fast) want.push('Four Verts', 'Post-Wheel'); if (agile) want.push('Option', 'Comeback-Whip', 'Mesh'); if (bigTE) want.push('Stick', 'Y-Cross', 'Hoss');
+  if (smart) want.push('Slant-Flat', 'Speed Out', 'Spacing'); if (arm) want.push('Sail', 'Dagger', 'Comeback-Whip'); if (back) want.push('Tunnel Screen', 'PA Yankee', 'Bubble');
+  for (const n of want) if (CONCEPTS[n] && CONCEPTS[n].lv <= L && !G.staples.includes(n) && G.staples.length < (L <= 2 ? 3 : 5)) G.staples.push(n);
+  if (!G.staples.length) G.staples.push('Slant-Flat', 'Curl-Flat');
+  return G;
+}
+function cpu2CallK(name) {   // x a concept's weight in the computer's call (assignRoutesOnce): staples, never twice running, shelved, sequencing
+  if (!aiOff() || !cpu2On()) return 1;
+  const G = cpu2Game(), c = CONCEPTS[name], L = ocLevel(MATCH.you); let k = 1;
+  if (G.staples.includes(name)) k *= CPU2.stapleK;
+  if (G.last === name) k *= CPU2.repeat;
+  if (L >= 4 && (G.stop[name] || 0) >= 2) k *= CPU2.shelve;
+  if (c) {
+    const tg = c.tags;
+    if (G.runs >= 2 && c.pa) k *= CPU2.paK;
+    if (G.blitzes >= 2 && (tg.includes('screen') || tg.includes('quick'))) k *= tg.includes('screen') ? CPU2.scrK : CPU2.quickK;
+    if (los < 10 * YL && tg.includes('screen')) k *= 0.05;   // (backed up: no screens near his own end zone)
+    if (FIELD - los < 20 * YL && c.drop >= 7) k *= 0.1;   // (red zone: no 7-step drops)
+  }
+  return k;
+}
+function cpu2Note(gain) {   // endPlay: memory (yards per concept, stopped twice, good runs in a row)
+  if (!aiOff() || !game.ocG) return;
+  const G = game.ocG, n = ocCall && ocCall.row && ocCall.row.name;
+  if (isRunPlay) { G.runs = gain >= 4 * YL ? G.runs + 1 : 0; return; }
+  G.runs = 0;
+  if (!n) return;
+  G.last = n; G.use[n] = (G.use[n] || 0) + 1; G.gain[n] = (G.gain[n] || 0) + gain / YL;
+  if (gain < CPU2.stopYd * YL) G.stop[n] = (G.stop[n] || 0) + 1;
+}
+function cpu2Plan() {   // at the snap: the drop's timing, his reads in order, the line steps by awareness (hurry-up: box and blitz only)
+  const G = cpu2Game(), aw = cpu2Awr(), P = CPU2.pre, row = ocCall && ocCall.row, hurry = aiFollows() && sheetClock(sheetCtx(), true).hurry;
+  const C = { row, type: cpu2Type(), set: CPU2.set[row ? row.drop : 5] || CPU2.set[5], readS: CPU2.readS[0] + (CPU2.readS[1] - CPU2.readS[0]) * aw, reads: [], ri: 0, t0: 0,
+              hot: null, hurry: false, done: false, screen: !!(row && row.tags.includes('screen')), look: aw >= CPU2.lookOffAwr && !(row && row.drop === 3), aw };
+  if (C.type === 'mgr') C.set *= 0.9;
+  if (!ai.run && !hurry && G.blitzes >= CPU2.stayIn && aw >= P[3] && cpu2Shown() >= 1) {   // (finish job: against a blitz-heavy DC the back stays in, else a tight end)
+    if (rb.route && !rb.split && !rb.route.screen && !rb.passBlock) rb.passBlock = true; else { const te = recs.find(r => r.isTE && !r.teBlock && r.route && !r.route.screen); if (te) te.teBlock = true; } }
+  if (FIELD - los < 20 * YL && C.set > CPU2.set[5]) C.set = CPU2.set[5];
+  // 1) box count: a loaded box turns a run into a quick pass
+  if (ai.run && aw >= P[0]) { let box = 0; for (const d of [...dl, ...back7]) if (d && d.x - los < 8 * YL && Math.abs(d.y - MID) < 6 * YD) box++; if (box >= CPU2.box && !hurry) { ai.run = false; C.set = CPU2.set[3]; } }
+  // the read order: the binder / table order (cRead), else quickest break first; the back last
+  for (const r of recs) if (r.route && r.path && r.path.length && !r.teBlock) C.reads.push(r);
+  C.reads.sort((a, b) => (a.cRead || 9) - (b.cRead || 9) || a.path[0][0] - b.path[0][0]);
+  if (rb.route && !rb.passBlock && rb.path && rb.path.length) { if (rb.cRead === 1) C.reads.unshift(rb); else C.reads.push(rb); }   // (Mesh Rail: the back first)
+  const need = down >= 3 || (down === 2 && (lineToGain - los) / YL >= 7);
+  if (need) C.reads.sort((a, b) => (b.path[b.path.length - 1][0] >= lineToGain ? 1 : 0) - (a.path[a.path.length - 1][0] >= lineToGain ? 1 : 0));   // (3rd / 4th: past the sticks first)
+  if (clockStopWanted(game.quarter, game.secs, game.red - game.blue)) C.reads.sort((a, b) => toSideline({ y: a.path[a.path.length - 1][1] }) - toSideline({ y: b.path[b.path.length - 1][1] }));   // (two-minute: sideline reads first)
+  if (!hurry) {
+    // 2) safeties: a mirror call reads the side that beats the shell first
+    if (aw >= P[1] && row && row.kind === 'mirror') { const sh = cpu2Shell(), backFirst = sh === 'c2' || sh === 'c4' || sh === '2m'; C.reads.sort((a, b) => cpu2Front(a) === backFirst ? 1 : cpu2Front(b) === backFirst ? -1 : 0); }
+    // 3) corners: soft = a hitch alert, press with no help = a fade alert (thrown at the top of the drop)
+    if (aw >= P[2]) for (const r of C.reads) { if (r === rb) continue; let cb = null, cd = 1e9; for (const d of [cbT, cbB]) if (d) { const q = Math.abs(d.y - r.y); if (q < cd) { cd = q; cb = d; } }
+      if (!cb || cd > 4 * YD) continue; const k = routeKind(r.route), off = (cb.x - r.x) / YL;
+      if (off >= CPU2.soft && (k === 'hitch' || k === 'curl' || k === 'stick' || k === 'sit')) { C.alert = r; break; }
+      if (off < 2 && k === 'go' && back7.filter(d => d && d.x > los + 10 * YL).length < 2) { C.alert = r; break; } }
+    // hunt: the man lined up on the weakest cover man goes first more often (3+ stars)
+    if (ocLevel(MATCH.you) >= 3 && G.hunt != null && Math.random() < CPU2.huntK) { const h = back7.find(d => d && d.num === G.hunt); if (h) { let best = null, bd = 1e9; for (const r of C.reads) { const q = dist(r, h); if (q < bd) { bd = q; best = r; } } if (best && bd < 6 * YD) { C.reads.splice(C.reads.indexOf(best), 1); C.reads.unshift(best); } } }
+  }
+  // 4) blitz: the shown rushers and the blitz points name the hot man (the quickest route on that side)
+  const shown = cpu2Shown(); if (shown >= 1) G.blitzes++;
+  if (aw >= P[3] && shown >= 2) { let side = 0; for (const d of back7) if (d && d.blitz && d.awrSeen) side += Math.sign(d.y - MID); for (const r of recs) if (r.bpI >= 0 && r.bpOk) side += Math.sign(r.y - MID);
+    let hot = null; for (const r of C.reads) if (r !== rb && (Math.sign(r.y - MID) === Math.sign(side) || !side) && (!hot || r.path[0][0] < hot.path[0][0])) hot = r; C.hot = hot; C.hotSide = Math.sign(side); }
+  if (C.alert) { C.reads.splice(C.reads.indexOf(C.alert), 1); C.reads.unshift(C.alert); C.set = Math.min(C.set, CPU2.set[3]); }
+  C2S.ok = false; cpu2See(true); qb.ceX = null;   // (finish job: everything fresh at the snap)
+  ai.throwAt = C.set + C.reads.length * C.readS + CPU2.clock;   // (the old timers that still run read the end of his progression)
+  ai.roll = false; ai.scr = C.type === 'scr'; ai.stepUp = !(row && row.drop === 3);
+  ai.forceRoll = C.type === 'gun' && Math.random() < AI_DEEP.force;   // (only a gunslinger forces it deep; the rest check down, throw it away or run)
+  return C;
+}
+const cpu2Front = r => { const s = sides.find(q => q.recs.includes(r)); return !!(s && s.cFront); };
+// (finish job) the shell he is shown: deep safeties past CPU2.deepYd at the snap (a Late Rotation safety always reads deep); a sharp QB sees the real call unless a Late Rotation man hides it
+function cpu2Shell() {
+  let deep = 0, late = false;
+  for (const d of back7) { if (!d) continue; const lr = d.role === 'S' && abilOn(d, 'lateRotation'); if (lr) late = true; if (d.role === 'S' && (lr || d.x - los > CPU2.deepYd * YL)) deep++; }
+  if (!late && cpu2Awr() >= CPU2.shellAwr) return shellKey(coverage);
+  if (deep >= 2) return 'c2';
+  if (deep === 0) return 'c0';
+  let press = 0; for (const d of [cbT, cbB]) if (d && d.man && Math.abs(d.x - d.man.x) < 2 * YL) press++;
+  return press >= 2 ? 'c1' : 'c3';
+}
+const C2S = { ok: false, x: new Float64Array(16), y: new Float64Array(16), vx: new Float64Array(16), vy: new Float64Array(16) };   // what the computer QB has seen of each defender (dl then back7)
+function cpu2See(all) {   // inside his eyes' cone (around CPU_EYE) = fresh; the rest stay where he last looked
+  const n = dl.length + back7.length; if (n > C2S.x.length) { C2S.ok = false; return; }
+  const ex = CPU_EYE.x - qb.x, ey = CPU_EYE.y - qb.y, el = Math.hypot(ex, ey) || 1, aw = ai && ai.c2 ? ai.c2.aw : cpu2Awr();
+  const cs = Math.cos((CPU2.cone[0] + (CPU2.cone[1] - CPU2.cone[0]) * aw) * Math.PI / 360);
+  for (let k = 0; k < n; k++) {
+    const d = k < dl.length ? dl[k] : back7[k - dl.length];
+    if (!all && CPU_EYE.on) { const dx = d.x - qb.x, dy = d.y - qb.y, dd = Math.hypot(dx, dy) || 1; if (dd > 3 * YD && (dx * ex + dy * ey) / (dd * el) < cs) continue; }
+    C2S.x[k] = d.x; C2S.y[k] = d.y; C2S.vx[k] = d.vx || 0; C2S.vy[k] = d.vy || 0;
+  }
+  C2S.ok = true;
+}
+function cpu2Place(p) {   // where on the man (before the error roll): back shoulder vs a trailing man on a go / fade, away from a man closing on a curl, the hole vs zone
+  const r = p && p.r; if (!r || !r.route || r === rb) return;
+  let nd = null, nb = 1e9; for (const d of back7) { if (!d) continue; const q = dist(d, r); if (q < nb) { nb = q; nd = d; } }
+  if (!nd || nb > CPU2.place.near * YD) return;
+  const k = routeKind(r.route), P = CPU2.place, away = Math.sign(r.y - nd.y) || 1;
+  if ((k === 'go' || k === 'fade' || k === 'seam') && nd.x < r.x) { p.px -= P.bs * YL; p.py += (Math.sign(r.y - MID) || 1) * 0.5 * YD; }
+  else if ((k === 'curl' || k === 'hitch' || k === 'comeback' || k === 'stick' || k === 'sit') && (nd.vx || 0) * (r.x - nd.x) + (nd.vy || 0) * (r.y - nd.y) > 0) p.py += away * P.away * YD;
+  else if (!nd.man) { p.py += away * P.hole * YD; p.px += (Math.sign(r.x - nd.x) || 1) * P.hole * 0.5 * YL; }
+  p.py = Math.max(Y_MIN + 2 * YD, Math.min(Y_MAX - 2 * YD, p.py));
+}
+function cpu2Half() {   // a 5-star OC re-plans at the half: staples re-ranked by yards a call, the shelf cleared
+  const G = game.ocG; if (!G || !oxOn(CPU2) || ocLevel(MATCH.you) < 5) return;
+  const ypc = n => (G.gain[n] || 0) / Math.max(1, G.use[n] || 0);
+  const all = G.staples.slice(); for (const n in G.use) if (CONCEPTS[n] && !all.includes(n)) all.push(n);
+  G.staples = all.sort((a, b) => ypc(b) - ypc(a)).slice(0, 5); G.stop = {};
+}
+function cpu2Audible() {   // a rule, not dice: his call doesn't beat the shell he is shown and a call in his book does (awareness gate); still spends audiblesLeft
+  if (audiblesLeft <= 0 || fmBusy() || cpu2Awr() < CPU2.pre[5]) return false;
+  const k = cpu2Shell(), good = sides.some(s => s.beats && s.beats.includes(k));   // (finish job: the shell he is shown)
+  if (good || !sides.some(s => s.cRow)) return false;
+  audible(); popup(qb, 'AUDIBLE', '#ffffff');
+  return true;
+}
+function cpu2Feet(keys) {   // quick game = still; a screen = he drifts back to loft it; 5 / 7 steps climb (the old step-up) and slide (the repel code)
+  const C = ai.c2;
+  if (C.screen && clock > SCREEN2.sellS * 0.8 && qb.x > los - CPU2.scrDrift * YL - DEF.maxDrop * YL * 0.5 && !qb.action) keys.KeyD = true;
+}
+function cpu2Pick(heat, blitzClose) {   // one read at a time on the drop's clock; the hot man first when a free rusher comes from his side
+  const C = ai.c2, bar = CPU2.bar.base + (down >= 3 && togoNow() >= 7 || (game.quarter >= 4 && game.red - game.blue < 0) ? CPU2.bar.need : 0) + (game.quarter >= 4 && game.red - game.blue > 0 ? CPU2.bar.lead : 0);
+  let free = null; for (const r of dl) if (!r.engaged && !r.action && dist(r, qb) < 6 * YD) free = r; if (!free) for (const r of back7) if (r && r.blitz && !r.engaged && !r.action && dist(r, qb) < 6 * YD) free = r;
+  if (free && C.hot && (Math.sign(free.y - MID) === C.hotSide || !C.hotSide)) { AI_ONLY = C.hot; const p = aiTarget(true); AI_ONLY = null; if (p) { C.hurry = true; return p; } }
+  if (free && dist(free, qb) < 3.5 * YD) C.hurry = true;   // (a rusher he never saw: hurried)
+  cpu2See(false);   // (finish job: only what his eyes cover is fresh)
+  if (!C.gapDone && C.aw >= CPU2.userGap.awr && ud && ud.zone && !ud.man && udCtl(ud)) {   // (finish job: your defender chased out of his zone: that spot is an alert read)
+    const zx = los + (ud.zone.d || 0) * YL, zy = ud.zone.y, rr = Math.max(2, ud.zone.r || 5) * YD;
+    if (Math.hypot(ud.x - zx, ud.y - zy) > rr * CPU2.userGap.out) { C.gapDone = true; let bi = -1, bd = CPU2.userGap.yd * YD;
+      for (let i = C.ri; i < C.reads.length; i++) { const q = Math.hypot(C.reads[i].x - zx, C.reads[i].y - zy); if (q < bd) { bd = q; bi = i; } }
+      if (bi > C.ri) { const m = C.reads[bi]; for (let i = bi; i > C.ri; i--) C.reads[i] = C.reads[i - 1]; C.reads[C.ri] = m; } } }
+  if (C.look && clock < C.set * 0.6 + CPU2.lookOff) { let s = null; for (const d of back7) if (d && (!s || d.x > s.x)) s = d; if (s) { CPU_EYE.on = true; CPU_EYE.x = s.x; CPU_EYE.y = s.y; } return null; }   // (he holds the deep safety first)
+  const tRead = i => C.set * (C.alert && i === 0 ? 0.7 : 1) + i * C.readS;
+  while (C.ri < C.reads.length) {
+    const r = C.reads[C.ri];
+    if (clock < tRead(C.ri)) { CPU_EYE.on = true; CPU_EYE.x = r.x; CPU_EYE.y = r.y; return null; }   // (his eyes on the read coming up)
+    if (r.jammer && clock < (r.jamUntil || 0)) { CPU_EYE.on = true; CPU_EYE.x = r.x; CPU_EYE.y = r.y; if (clock < tRead(C.ri) + 2 * C.readS) return null; }   // (jammed: the window is pushed back)
+    CPU_EYE.on = true; CPU_EYE.x = r.x; CPU_EYE.y = r.y;
+    AI_ONLY = r; const p = aiTarget(false); AI_ONLY = null;
+    if (p && p.sep >= bar * (1 - 0.4 * heat)) return p;
+    if (clock < tRead(C.ri) + C.readS) return heat > 0.6 || blitzClose ? cpu2Force(r) : null;
+    C.ri++;
+  }
+  const last = C.reads.length ? tRead(C.reads.length - 1) + C.readS : C.set;
+  if (clock < last + CPU2.clock * (C.type === 'mgr' ? 0.5 : 1) && heat < 0.6) { const r = C.reads[C.reads.length - 1]; if (r) { CPU_EYE.x = r.x; CPU_EYE.y = r.y; } return null; }
+  C.done = true;   // nothing there: by his type (scrambler runs, gunslinger forces the tight window, the others check it down / throw it away)
+  if (C.type === 'gun') { const p = aiTarget(true); if (p) return p; }
+  if (C.type !== 'scr') { const out = C.reads[C.reads.length - 1]; if (out) { AI_ONLY = out; const p = aiTarget(true); AI_ONLY = null; if (p && p.sep >= 1) return p; } }
+  return null;
+}
+function cpu2Force(r) { AI_ONLY = r; const p = aiTarget(true); AI_ONLY = null; if (p) ai.c2.hurry = true; return p; }   // (the rush is on him on this read: he takes it)
 function aiOffense(dt) {
   if (!ai) ai = newAi();
   for (const k of AI_KEYS) HELD.ai[k] = false; heldSync();   // (perf job: the computer's presses live in its own map, HELD.ai; keys = every owner's, heldSync)
@@ -2146,6 +2318,7 @@ function aiOffense(dt) {
   }
   else if (state === 'run') aiRun(dt);
   else if (state === 'done' && !tut) aiTimeout();
+  if (state !== 'pocket' && state !== 'drop') CPU_EYE.on = false;   // (v0.82: his eyes are only up in the pocket)
   heldSync();
 }
 // their offense calls a timeout when the same clock logic that has them hurrying says every second counts
@@ -2183,11 +2356,12 @@ function aiPre(dt) {
     ai.tempo = true;
     if (aiFollows()) { const k = sheetClock(sheetCtx(), true); if (k.hurry) ai.wait = 0.4 + Math.random() * 0.8; else if (k.milk) ai.wait = 5 + Math.random(); }
   }
+  if (pracLive() && !ai.pracW) { ai.pracW = true; ai.wait = Math.min(ai.wait, PRAC_DRILL.cpuSnap); }   // (practice: the computer's offense snaps quickly)
   ai.t += dt;
   if (fourthPending && ai.t >= AI_DECIDE_T) return aiDecide();   // (4th down / a late kick: decided quickly, not after the full pre-snap wait)
   if (ai.t < ai.wait) return;
   if (fourthPending) return aiDecide();
-  if (!ai.audDone && !tut && patMode === null) { ai.audDone = true; if (aiAudible()) { ai.t = 0; ai.wait = Math.max(ai.wait, 0.8); return; } }   // (an audible with new personnel: subs get time to run on and set before the snap)   // (at most one audible a play, and only now and then)
+  if (!ai.audDone && !tut && !pracLive() && patMode === null) { ai.audDone = true; if (cpu2On() ? cpu2Audible() : aiAudible()) { ai.t = 0; ai.wait = Math.max(ai.wait, 0.8); return; } }   // (an audible with new personnel: subs get time to run on and set before the snap)   // (at most one audible a play, and only now and then)
   ai.snapped = true;
   ai.throwAt = tut && tutStep() && tutStep().hold ? tutStep().hold : DEF.throwAt[0] + Math.pow(Math.random(), tut ? 1 : DEF.throwSlow) * (DEF.throwAt[1] - DEF.throwAt[0]);   // (slightly slower on average: the same range, skewed toward the late end)   // (the tutorial's rush steps: he holds it so you have time to get there)
   // (he reads the blitz at the line: every extra rusher, and you coming, makes it a quicker throw)
@@ -2196,6 +2370,7 @@ function aiPre(dt) {
   if (!tut && patMode === null && aiFollows() && sheetPlan(sheetCtx()).kneel) { ai.kneel = true; ai.run = false; snap(false); return; }
   if (!tut && aiSpikeWanted()) { ai.spike = true; ai.run = false; snap(false); return; }   // (spike it: the clock stops for one down)
   ai.run = aiWantsRun();
+  ai.c2 = cpu2On() ? cpu2Plan() : null;   // (v0.82: the computer's offense, CPU2)
   snap(ai.run);   // (always snapped to the QB: on a run he hands it off a beat later, at the mesh)
 }
 // one or two, decided once, with the sim's own rule (down 2, 5 or 8 late, up 5 or 12 in the 4th, down 2 in the 3rd, a rare hunch)
@@ -2283,7 +2458,7 @@ function aiTarget(force) {
   let best = null, bestOpen = null;   // (bestOpen: the top-scoring receiver who is actually open; the depth bonus alone can make a covered deep man the "best", and the gates below then rejected the throw while others were wide open)
   const hp0 = tut ? 0 : pressure(), openMin = Math.max(0.7, DEF.open - 0.35 * e) * (1 - 0.5 * hp0);
   for (const r of catchers()) {
-    if (r.isPasser || r.action) continue;
+    if (r.isPasser || r.action || (AI_ONLY && r !== AI_ONLY)) continue;   // (v0.82: the new engine reads one man at a time)
     if (!aimUd && !tut && ((r.jammer && clock < (r.jamUntil || 0)) || r.jamFightOn || clock < (r.falterUntil || 0) || r.action === 'sit')) continue;   // (a man being jammed / hand-fighting at the line, or stumbling out of it, isn't a target yet)
     const offJam = !aimUd && !tut && r.jammer && clock - (r.jamUntil || 0) < AI_JAM_OFF;   // (just came off a jam: no throw unless he's got separation, and then it leads him further into the open)
     let T = Math.max(0.3, dist(qb, r) / BALL_SPEED), px = r.x + r.vx * T, py = r.y + r.vy * T;
@@ -2293,7 +2468,7 @@ function aiTarget(force) {
       const sp = Math.hypot(r.vx, r.vy), ux = r.vx / sp, uy = r.vy / sp;
       px += ux * AI_LEAD.ahead * (offJam ? AI_JAM_LEAD : 1) * YD; py += uy * AI_LEAD.ahead * (offJam ? AI_JAM_LEAD : 1) * YD;
       let nd = null, nb = Infinity;
-      for (const d of defenders()) { const q = Math.hypot(d.x - px, d.y - py); if (q < nb) { nb = q; nd = d; } }
+      for (let k = 0; k < dl.length + back7.length; k++) { const d = k < dl.length ? dl[k] : back7[k - dl.length]; const q = Math.hypot(d.x - px, d.y - py); if (q < nb) { nb = q; nd = d; } }
       if (nd && nb < AI_LEAD.range * YD) {
         const dir = ((nd.x - px) * -uy + (nd.y - py) * ux) > 0 ? -1 : 1, amt = AI_LEAD.away * YD * (1 - nb / (AI_LEAD.range * YD));
         px += -uy * dir * amt; py += ux * dir * amt;
@@ -2305,7 +2480,8 @@ function aiTarget(force) {
     }   // (the interception lesson: the throw leads him a full step, a good ball on the fade that only the defender can stop)
     if (Math.hypot(px - qb.x, py - qb.y) > maxThrow(px - qb.x, py - qb.y) * 0.95) continue;
     if (!aimUd && !tut && (px < qb.x + 2 * YD || r.x < qb.x + 0.5 * YD)) continue;   // (and never to a man who is standing behind him: the lead on a moving receiver made a backwards throw look like a forward one)   // (never a pass backwards: he moves, throws it away or forces one downfield)
-    let sep = Math.min(...defenders().map(d => Math.hypot(d.x + d.vx * T * 0.5 - px, d.y + d.vy * T * 0.5 - py))) / YD;
+    const so = !!AI_ONLY && C2S.ok;   // (finish job: the computer QB's stale picture of defenders outside his eyes' cone)
+    let sep = Infinity; for (let k = 0; k < dl.length + back7.length; k++) { const d = k < dl.length ? dl[k] : back7[k - dl.length]; const q = so ? Math.hypot(C2S.x[k] + C2S.vx[k] * T * 0.5 - px, C2S.y[k] + C2S.vy[k] * T * 0.5 - py) : Math.hypot(d.x + d.vx * T * 0.5 - px, d.y + d.vy * T * 0.5 - py); if (q < sep || q !== q) sep = q !== q || sep !== sep ? NaN : q; } sep /= YD;   // (v0.82: no array per receiver; the same min)
     if (!aimUd && !tut) {   // (v0.64 Disguise Artist: your DC's looks blur his read of who is open; III = now and then he sees open grass that isn't there)
       const dz = defTraitK(null, 'read') - 1; if (dz) sep *= 1 + dz * (Math.random() * 2 - 1);
       if (stT('Disguise Artist', 'def') >= 3 && yourDefLive() && sep < 1.5 && Math.random() < TRAIT_BY['Disguise Artist'].into) sep += 2;
@@ -2323,14 +2499,14 @@ function aiTarget(force) {
     let lane = LANE.max;
     if (!aimUd && !tut) {
       const lx = px - qb.x, ly = py - qb.y, ll = lx * lx + ly * ly || 1;
-      for (const d of defenders()) {
+      for (let k = 0; k < dl.length + back7.length; k++) { const d = k < dl.length ? dl[k] : back7[k - dl.length];
         if (Math.hypot(d.x - px, d.y - py) < 1.6 * YD) continue;
         const u = Math.max(0, Math.min(1, ((d.x - qb.x) * lx + (d.y - qb.y) * ly) / ll));
         lane = Math.min(lane, Math.hypot(qb.x + lx * u - d.x, qb.y + ly * u - d.y) / YD);
       }
       if (Math.hypot(lx, ly) >= 13 * YL) lane = LANE.max;   // (a lob floats over the line: lanes only matter to bullets, which are the throws under 13 yd)
     }
-    const crowd = aimUd || tut ? 0 : defenders().filter(d => Math.hypot(d.x - px, d.y - py) < 3.5 * YD).length;   // (triple coverage is a bad throw whoever the man is)
+    let crowd = 0; if (!(aimUd || tut)) for (let k = 0; k < dl.length + back7.length; k++) { const d = k < dl.length ? dl[k] : back7[k - dl.length]; if (Math.hypot(d.x - px, d.y - py) < 3.5 * YD) crowd++; }   // (triple coverage is a bad throw whoever the man is)
     // (on the move he'd rather not throw back across his body: that one only wins if it's clearly the better look)
     const qsp = Math.hypot(qb.vx, qb.vy);
     let across = 0;
@@ -2345,10 +2521,10 @@ function aiTarget(force) {
       side = -(AI_SIDE.cross + (runLane != null ? AI_SIDE.crossRun : 0)) * cross + ((py - MID) * (qb.y - MID) >= 0 ? AI_SIDE.same : -AI_SIDE.same);
       if (Math.abs(qb.vy) > 0.15 * QB_SPEED && Math.abs(r.vy) > 0.15 * WR_TOP) side += (qb.vy * r.vy > 0 ? 1 : -1) * AI_SIDE.dir;
     }
-    const score = aimUd ? -dist(r, ud) : side + sep * safeK + zb - 2.4 * across - 0.9 * Math.max(0, crowd - 1) + Math.min(LANE.max, lane) * LANE.weight + (!tut && needSticks && px >= lineToGain ? (short4 ? 4 : down >= 3 ? 1.4 : 0.7) * sk : 0) + (!tut && needSticks && px < lineToGain - (short4 ? 0.5 : 4) * YL ? -(short4 ? 3.5 : 0.8) * sk : 0) + Math.min(AI_DEEP.cap, (px - los) / YL) * AI_DEEP.per * depthK * powK * wxAiDeep() - (!tut && (px - los) / YL < AI_DEEP.shortYd ? AI_DEEP.shortPen * wxAiShort() * Math.min(1, (AI_DEEP.shortYd - (px - los) / YL) / AI_DEEP.shortYd) : 0) + ((px - los) / YL >= AI_DEEP.at && !short4 ? AI_DEEP.bonus * powK * wxAiDeep() * (clock - (qb.escapedAt ?? -9) < ESCAPE.time ? ESCAPE.deep : 1) : 0) + (aimUd || tut || r === rb ? 0 : (rm(r, 'ctc', 'contested') - 1) * CPU_OFF.star) + (aimUd || tut || !xfLit(r) ? 0 : CPU_OFF.xfTarget) + (aimUd || tut ? 0 : aiDepthBias((px - los) / YL, sep, hp0)) + (stopClk && toSideline({ y: py }) < AI_CLOCK.oobYd * YD ? AI_CLOCK.oobBonus : 0) + Math.random() * Math.max(0.2, 1.2 - 0.2 * e) * (aimUd || tut ? 1 : CPU_QB.noise / accQ);   // (a better offense reads it better; he likes his better wideouts and tight ends)
+    const score = aimUd ? -dist(r, ud) : side + sep * safeK + zb - 2.4 * across - 0.9 * Math.max(0, crowd - 1) + Math.min(LANE.max, lane) * LANE.weight + (!tut && needSticks && px >= lineToGain ? (short4 ? 4 : down >= 3 ? 1.4 : 0.7) * sk : 0) + (!tut && needSticks && px < lineToGain - (short4 ? 0.5 : 4) * YL ? -(short4 ? 3.5 : 0.8) * sk : 0) + Math.min(AI_DEEP.cap, (px - los) / YL) * AI_DEEP.per * depthK * powK * wxAiDeep() * (AI_ONLY ? 0 : 1) - (!tut && (px - los) / YL < AI_DEEP.shortYd ? AI_DEEP.shortPen * wxAiShort() * Math.min(1, (AI_DEEP.shortYd - (px - los) / YL) / AI_DEEP.shortYd) : 0) + ((px - los) / YL >= AI_DEEP.at && !short4 ? AI_DEEP.bonus * powK * wxAiDeep() * (clock - (qb.escapedAt ?? -9) < ESCAPE.time ? ESCAPE.deep : 1) : 0) + (aimUd || tut || r === rb ? 0 : (rm(r, 'ctc', 'contested') - 1) * CPU_OFF.star) + (aimUd || tut || !xfLit(r) ? 0 : CPU_OFF.xfTarget) + (aimUd || tut ? 0 : aiDepthBias((px - los) / YL, sep, hp0)) + (stopClk && toSideline({ y: py }) < AI_CLOCK.oobYd * YD ? AI_CLOCK.oobBonus : 0) + Math.random() * Math.max(0.2, 1.2 - 0.2 * e) * (aimUd || tut ? 1 : CPU_QB.noise / accQ);   // (a better offense reads it better; he likes his better wideouts and tight ends)
     const crossed = !aimUd && !tut && Math.abs(py - qb.y) > (CROSS_FIELD.from + 0.5 * CROSS_FIELD.span) * FW;
-    if (!best || score > best.score) best = { px, py, sep, score, crowd, crossed };
-    if (sep >= openMin && sep >= 0.9 * (1 - hp0) && crowd < 3 && (!bestOpen || score > bestOpen.score)) bestOpen = { px, py, sep, score, crowd, crossed };
+    if (!best || score > best.score) best = { px, py, sep, score, crowd, crossed, r };
+    if (sep >= openMin && sep >= 0.9 * (1 - hp0) && crowd < 3 && (!bestOpen || score > bestOpen.score)) bestOpen = { px, py, sep, score, crowd, crossed, r };
   }
   if (bestOpen && !aimUd && !tut) best = bestOpen;
   if (best && best.crossed && runLane != null && !force && !(clock > ai.throwAt + CPU_OFF.hold)) return null;   // (open grass in front of him: a cross-field throw isn't worth it, he runs it)
@@ -2362,6 +2538,7 @@ function aiTarget(force) {
   if (!best || (!force && !aimUd && best.sep < Math.max(1, DEF.open - 0.35 * e) * (1 - 0.5 * hp) && clock < ai.throwAt + CPU_OFF.soon)) return null;
   if (!tut && !aimUd && !force && hp < 0.5 && (best.px - los) / YL < AI_PAT.shortYd && best.sep < DEF.open + AI_PAT.shortSep && clock < ai.throwAt + AI_PAT.shortWait) return null;   // (a short throw that isn't clearly open: he waits for the play to develop instead of forcing a dump-off)
   // not perfect: now and then he misreads the defense and goes to someone else (a worse coordinator and a lesser QB do it more)
+  if (AI_ONLY) return Math.random() < CPU2.misread * Math.max(0, 1 - qbK) ? null : best;   // (v0.82: no random misread at PRO CPU QB DECISIONS and up; below it, a small one = he misses the man)
   if (!aimUd && !tut && Math.random() < DEF.misread * CPU_QB.errUp * (1 + 1.5 * hp) * (1.3 - ocSkill()) / Math.pow(Math.max(0.5, rm(qb, 'acc', 'accuracy')), CPU_QB.misreadPow) / rm(qb, 'awr', A5.qb.ai) / (qbK * qbK)) {   // (a poor QB misreads far more than a good one)
     const lead = r => { const T = Math.max(0.3, dist(qb, r) / BALL_SPEED); return { px: r.x + r.vx * T, py: r.y + r.vy * T }; };
     const other = catchers().filter(r => { if (r.isPasser || r.action || dist(r, { x: best.px, y: best.py }) <= 3 * YD || r.x < qb.x + 0.5 * YD) return false;   // (a misread still goes forward: never to a man behind him)
@@ -2419,6 +2596,7 @@ function aiPocket() {
   if (!hold && !tut && aiCollapsing()) heat = Math.max(heat, AI_QB.collapseHeat);   // (a collapsing pocket counts as heavy pressure: he gets out / lets it go)
   // a rusher on him: he escapes it like you would (a juke, a spin or a stiff arm) and drifts away from it, stepping up when there's room
   const rusher = !hold && [...dl, ...back7.filter(d => d.blitz)].filter(r => !r.engaged && !r.action).sort((a, b) => dist(a, qb) - dist(b, qb))[0];
+  if (ai.c2) cpu2Feet(keys);   // (v0.82: the call sets his feet, no dice)
   if (ai.scr == null) {   // (decided once a play: a fast QB rolls out and throws on the run, an accurate one climbs the pocket)
     ai.scr = Math.random() < Math.max(0.05, Math.min(0.95, AI_DEEP.scr + (qb.spdMult - 1) * 3));
     ai.roll = !hold && Math.random() < Math.max(0.03, Math.min(0.8, CPU_QB.rollBase + CPU_QB.rollPer * rz(qb, 'spd')));
@@ -2460,13 +2638,16 @@ function aiPocket() {
   if (!hold && !rusher && !qb.action && qb.x > los - DEF.maxDrop * YL && [...dl, ...back7.filter(d => d.blitz)].some(r => !r.action && r.x >= qb.x - YD && dist(r, qb) < DEF.backAway * YD)) keys.KeyD = true;
   if (clock < DEF.minHold) return;   // (the snap, the drop and a look: no pass leaves his hand in the first beat, whatever the pressure)
   if (ai.spike && !tut) { if (!qb.action) aiSpike(); return; }
-  if (clock < ai.throwAt && (hold || heat < DEF.rushHeat + 0.04 * e)) {   // (a good offense's QB stands in longer... unless somebody is clearly open: then he lets it go as soon as he's read it)
+  if (!ai.c2 && clock < ai.throwAt && (hold || heat < DEF.rushHeat + 0.04 * e)) {   // (a good offense's QB stands in longer... unless somebody is clearly open: then he lets it go as soon as he's read it)
     if (hold || clock < DEF.minHold + 0.25) return;
     const look = aiTarget(false), moving = Math.hypot(qb.vx, qb.vy) > 0.3 * QB_SPEED;
     if (!look || look.sep < (moving ? CPU_OFF.earlyRun : CPU_OFF.early) + ((look.px - los) / YL < AI_PAT.shortYd ? AI_PAT.shortSep : 0)) return;   // (on the move he throws sooner: an open man beats a scramble; a short one has to be wide open to beat the release time)
   }
   const blitzClose = !hold && !tut && [...dl, ...back7.filter(d => d.blitz)].some(r => !r.engaged && !r.action && dist(r, qb) < 5.5 * YD && r.x >= qb.x - 2 * YD);   // (a free rusher closing: he takes what's there)
-  const pick = aiTarget(clock > ai.throwAt + CPU_OFF.hold || (!hold && (heat > 0.5 || (blitzClose && clock > ai.throwAt * 0.6))));
+  const pick = ai.c2 ? cpu2Pick(heat, blitzClose) : aiTarget(clock > ai.throwAt + CPU_OFF.hold || (!hold && (heat > 0.5 || (blitzClose && clock > ai.throwAt * 0.6))));   // (v0.82: his reads, one at a time)
+  if (ai.c2 && pick) cpu2Place(pick);   // (finish job: placement)
+  if (ai.c2) { qb.ceX = CPU_EYE.on ? CPU_EYE.x : null; qb.ceY = CPU_EYE.y; }   // (finish job: his eyes for the head look, a plain synced / taped prop)
+  if (ai.c2 && !pick && ai.c2.done) { const t = ai.c2.type; if (t === 'scr') ai.commitRoll = true; else if (t !== 'gun') ai.forceRoll = false; }
   ai.noOpen = !pick;   // (a scrambler only runs when nobody is open)   // (a rusher closing in: he lets it go sooner)
   const scrOK = hold || tut || ai.runCommit || aiScrambleOK();   // (no suicidal scrambles: see AI_QB)
   // his best throw is into tight coverage but there's a clear lane in front of him: he tucks it and runs (a faster QB more often)
@@ -2527,8 +2708,8 @@ function aiPocket() {
   if (!hold && bigThrow && heat < 0.45 && qb.x < los - 1.5 * YD && clock < ai.throwAt + 2.2 && !qb.action &&
       ![...dl, ...back7.filter(d => d.blitz)].some(r => !r.action && (dist(r, qb) < DEF.backAway * 0.7 * YD || (!r.engaged && r.x >= qb.x - 2 * YD && dist(r, qb) < 5 * YD)))) { keys.KeyA = true; keys.KeyD = false; return; }   // (a big one: he steps up into the pocket first, but not with a free rusher about to get there: he'd take the sack)
   const accK = rm(qb, 'acc', 'accuracy');   // (a QB's accuracy rating: a good arm is on the money, a poor one is off)
-  const dx = pick.px - qb.x, dy = pick.py - qb.y, d = Math.hypot(dx, dy), a = Math.random() * Math.PI * 2, err = DEF.aimErr * Math.max(0.35, 1 - 0.1 * e) * (0.5 + Math.random()) * d / Math.max(0.4, accK) * CPU_OFF.aim * (tut ? 1 : CPU_QB.errUp * (1 + CPU_QB.heatErr * heat * moveAcc(qb) * ACC_PEN) * (1 + CPU_QB.runErr * Math.min(1, Math.hypot(qb.vx, qb.vy) / (0.6 * QB_SPEED)) * moveAcc(qb) * ACC_PEN)) * (tut && !(tutStep() || {}).target ? TUT_BAD_AIM : tut || (exhibition && exhibition.forceInt) ? 0 : 1) * (pick.px < los && !tut ? BEHIND_LOS.err * Math.max(0.4, accK) : 1);   // (a target behind the line: the same near-perfect aim as yours, throwBall then applies BEHIND_LOS again)
-  bulletMode = d < 13 * YL;   // (short, quick throws are bullets: aiTarget leads them at bullet speed under 13 yd, so a lob there landed late)
+  const dx = pick.px - qb.x, dy = pick.py - qb.y, d = Math.hypot(dx, dy), a = Math.random() * Math.PI * 2, err = DEF.aimErr * Math.max(0.35, 1 - 0.1 * e) * (0.5 + Math.random()) * d / Math.max(0.4, accK) * CPU_OFF.aim * (tut ? 1 : CPU_QB.errUp * (1 + CPU_QB.heatErr * heat * moveAcc(qb) * ACC_PEN) * (1 + CPU_QB.runErr * Math.min(1, Math.hypot(qb.vx, qb.vy) / (0.6 * QB_SPEED)) * moveAcc(qb) * ACC_PEN)) * (tut && !(tutStep() || {}).target ? TUT_BAD_AIM : tut || (exhibition && exhibition.forceInt) ? 0 : 1) * (pick.px < los && !tut ? BEHIND_LOS.err * Math.max(0.4, accK) : 1) * (ai.c2 && ai.c2.hurry ? CPU2.hotErr : 1);   // (v0.82: a hot / hurried throw is less accurate)   // (a target behind the line: the same near-perfect aim as yours, throwBall then applies BEHIND_LOS again)
+  bulletMode = d < 13 * YL && !(ai.c2 && pick.r && pick.r.route && pick.r.route.screen);   // (v0.82: a screen is lofted over the rush)   // (short, quick throws are bullets: aiTarget leads them at bullet speed under 13 yd, so a lob there landed late)
   aim = { sx: 0, sy: 0, cx: -MIRROR * (dx + Math.cos(a) * err) / AIM_POWER, cy: -(dy + Math.sin(a) * err) / AIM_POWER };
   throwBall(); ball.forced = !tut && pick.sep < 1.5;   // (into coverage: a chance of a circus catch)
 }
@@ -3460,7 +3641,8 @@ function updateCamera(dt) {
     const m = 3 * YD, cxp = (x0 + x1) / 2, cyp = (y0 + y1) / 2;
     wantZ = Math.min(wantZ, W / 2 / (Math.abs(qb.x - cxp) + m), VH / 2 / (Math.abs(qb.y - cyp) + m));
   }
-  if (dn && !scorer) wantZ = zoom;   // (the play is dead: the camera only finishes its pan onto the ball, the zoom stays where it was)
+  if (CAMPR && campLive() && state === 'pre') CAMPR.z0 = zoom;   // (a camp rep: the shot it starts from)
+  if (dn && !scorer) wantZ = CAMPR && campLive() && CAMPR.z0 ? CAMPR.z0 : zoom;   // (the play is dead: the zoom stays where it was; a camp eases back out to the rep's opening shot)   // (the play is dead: the camera only finishes its pan onto the ball, the zoom stays where it was)
   const tutWide = !!(tut && tut.defOn && !kickoffPlay);   // (the defense lessons: always sideline to sideline)
   if (tutWide) wantZ = Math.min(wantZ, VH / (FW + 2 * YD));
   if (SETTINGS.camZoom === false && !tutWide) wantZ = tutZoomFloor();   // (settings: camera zoom OFF = one fixed zoom, the whole field's width, the camera only pans)

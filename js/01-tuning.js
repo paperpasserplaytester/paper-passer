@@ -453,7 +453,8 @@ const RL_TUNE = { lost: 1.0, seatZ: 1.2, cutAcross: 0.5, meetZ: 0.8, rulerYd: 2,
 const BLOCK_LOOK2 = { on: true, chestY: -8, plateX: 2.5, handH: 1.6, punch: 0.12, fit: 0.24, cock: 0.35, jolt: 1.2, joltS: 0.1, drive: 0.9 * YD, lose: 0.6 * YD,
   fight: 1.1, fightK: 2.2, low: 3,
   feet: { wide: 2.6, chop: 0.22, dig: 0.3, drive: 0.32, anchor: 3.2, sit: 0.28, hop: 0.12, kick: 0.45, drag: 0.2, set: 2.4 },
-  pad: { fight: 0.7, drive: 0.8, lose: 0.95, set: 0.72 }, pitch: { fight: 0.05, drive: 0.24, lose: -0.14, set: 0 }, fleck: 0.35 };
+  pad: { fight: 0.7, drive: 0.8, lose: 0.95, set: 0.72 }, pitch: { fight: 0.05, drive: 0.24, lose: -0.14, set: 0 }, fleck: 0.35,
+  smooth: 0.25, leaveK: 0.5, hold: 0.35 };   // (blocks fix) the mode reads the push eased over smooth s (draw clock), leaves drive / lose / kick-slide only under leaveK x its enter number, and holds each mode at least hold s; the lean eases through gPi like the pad
 const LEG_KNEE = 1.1;          // running: extra knee fold on the forward swing (radians)
 const SL_GAIT = { lod: 1, still: 1.2, knee: 0.5, arm: 0.85, el: 1.2, bob: 0.6, lean: 0.12 };   // v0.71 sideline walkers / runners on the players' leg cycle (STRIDE, LEG_SWING, LEG_KNEE): from this SL.lod up; swing fades in over the first `still` yd/s; knee x LEG_KNEE, arm swing / elbow bend (rad), run bob, lean at full swing
 // kickoff kick: the leg swings through in time s (kickK 0..1), comes back down by done; the kicker carries
@@ -480,6 +481,34 @@ const BT = { k: 0.16, w: { ctc: 0.6, awr: 0.4, cov: 0.4 }, read: 0.35, blind: 0.
 // before his release). shade = most yd he leans (x k of the way from his spot to his guess), only when the guess is within far yd of his spot; his guess =
 // the true spot + an offset of errMin + err x (1 - skill) yd (skill = COVERAGE through CPU AWARENESS), eased over lag s, trusted after dwell s, the trust reset
 // when the aim jumps over jump yd in a frame. On the throw: break time x (1 - react) when it lands within near yd of his guess, x (1 + wrong) past wide yd
+// v0.82 receivers read their QB (offense job, phase 3; qsAdjust from runRoute; on false = the old routes). While the reticle is up (your aim, or the CPU QB's
+// eyes CPU_EYE), a man inside the cone (cone deg by AWARENESS, near = yd from the reticle) with his head round adjusts: bend = yd he leans toward it (1 -> 4 by
+// awareness, rate yd/s), park = s the reticle sits still before he sits in the hole (holeYd) / takes the back shoulder (bs odds), wrong = chance a read goes
+// the wrong way (small, a '?'), chemK = x the cone with CHEMISTRY, uncovYd = nobody this close at the snap = he looks at once, scramble drill: deeper than
+// scrDeep yd comes back, shorter than scrShort goes deep, scrFreeze = chance a low-awareness man freezes
+const QB_SYNC = { on: true, afterYd: 2.5, lookCos: 0.55,   // afterYd = yd past the end of his stem before he reads your reticle; lookCos = he reads it only while running no more than this straight away from the QB (or with his head snapped round)
+  cone: [10, 26], near: 9, bend: [1, 4], rate: 3, park: 0.45, parkYd: 1.5, holeYd: 3, bs: [0.2, 0.8], wrong: 0.04, chemK: 1.4, uncovYd: 6,
+                  scrDeep: 12, scrShort: 6, scrFreeze: 0.35 };
+const CPU_EYE = { on: false, x: 0, y: 0 };
+// v0.82 the computer's offense (offense job, phase 4; `// --- the computer's offense v2` in 06; on false = aiPre / aiTarget / aiPocket / aiWantsRun / aiAudible as before).
+// set = s to the top of a 3 / 5 / 7-step drop (the call's drop), readS = s a read by awareness (low .. high, / CPU QB DECISIONS), clock = s after the last read
+// before nothing is there, lookOff = s an aware QB (past lookOffAwr) holds the deep safety first, bar = separation (yd) a read needs (need = - on 3rd & long /
+// trailing late, lead = + leading late), hotErr = x the error on a hot / hurried throw, misread = the old random misread below PRO CPU QB DECISIONS only,
+// pre = awareness (0-1) each step at the line needs (box, safeties, corners, blitz, man/zone, audible), box = men in the box that flip a run to a pass,
+// soft = yd a corner off = hitch alert, scrDrift = yd the QB drifts back on a screen. Game plan (game.ocG): stapleK = x a staple's weight, shelve = x a concept
+// stopped twice (until the half), repeat = x the same concept twice running, paK / scrK / quickK = x play action / screens / quick game after two good runs /
+// two blitzes seen, huntK = odds the hunted man's receiver is read first, stopYd = a gain under this = stopped. types: scrambler / gunslinger / manager steps.
+const CPU2 = { on: true, set: { 3: 1.2, 5: 1.8, 7: 2.5 }, readS: [0.5, 0.28], clock: 2.5, lookOff: 0.25, lookOffAwr: 0.65, bar: { base: 3.8, need: -0.5, lead: 0.6 },   // (tuned: tools/bench/offjob/cpuoff.js; finish job: 2.3 -> 3.8 = REAL=1 3-star picks 11.3% -> 6.2%)
+               hotErr: 1.6, misread: 0.05, pre: [0, 0.3, 0.45, 0.4, 0.55, 0.5], box: 8, soft: 7, scrDrift: 2.5,
+               stapleK: 2, shelve: 0.05, repeat: 0.15, paK: 2.5, scrK: 2.2, quickK: 1.6, huntK: 0.6, stopYd: 2, types: { scr: 1, gun: 0.8, mgr: 0.8 },
+               // (finish job) cone = full width (deg) of what his eyes keep fresh, unaware .. aware (outside it he reads where he last saw them); place = yd: back shoulder (YL shorter),
+               // away from a closing man, toward the hole vs zone, near = the cover man must be this close; userGap = an aware QB reads the spot your defender left;
+               // slideAwr = the line slides to the best rusher; stayIn = shown blitzes this game before the back / TE stays in; deepYd / shellAwr = the shown shell (deep safeties) and who sees past it
+               cone: [50, 120], place: { bs: 1.5, away: 1, hole: 0.7, near: 2.5 }, userGap: { awr: 0.6, yd: 6, out: 1.5 }, slideAwr: 0.5, stayIn: 3, deepYd: 10, shellAwr: 0.8 };   // the computer QB's eyes (phase 4): what receivers and defenders read when he has it
+// v0.82 blitz points (phase 3; bptReset from awrReset, drawn in drawAwareness): before the snap each receiver / tight end / back checks defenders on his
+// side within yd (lateral) and depth yd; right = base + per x awareness (- dcShave per star of the DC over 3); a hidden blitzer (dsgHide) only for men past
+// hideAwr (x hideK), a bluffer (dsgFake) draws a false point from unaware men (x fakeK); delay = s before he points (early aware .. late)
+const BLITZ_PT = { on: true, yd: 9, depth: 8, base: 0.35, per: 0.55, hideAwr: 0.6, hideK: 0.6, fakeK: 0.7, dcShave: 0.03, early: 0.2, late: 1.6 };
 const QB_EYES = { on: true, shade: 1.5, k: 0.35, far: 7, err: 5, errMin: 1, lag: 0.3, dwell: 0.35, jump: 4, react: 0.08, wrong: 0.05, near: 3, wide: 8 };
 const SPIRAL = { rate: 22, bullet: 1.4 };   // pass spin (radians/s of the laces rolling round; bullets spin faster)
 const CLASP_REACH = 30;     // (sprite units) once the ball is this close to a reaching catcher his hands close around it
@@ -586,6 +615,7 @@ const ONE_HAND_PICK = 0.04;   // chance an interception is a one-handed grab (an
 const HIGH_PICK = { at: 0.7, tip: 0.4, one: 0.45 };
 const DL_SHED = 1.12;     // linemen take x this long to beat their blocks
 const QUICK_WIN = 0.11;    // chance a lineman beats his man right away (pressure / TFL)
+const DE_MID = { quick: 0.6, runT: 0.7, runSlow: 0.85 };   // defensive ends meet in the middle: x pass-rush instant-win odds, x shed time of the long run-block results (pancaked / driven / sealed / stale), x the 'slow' one
 const WEAK_RUSH = { shed: 0.82, quick: 1.4 };   // bad / average pass rushers: x time to beat the block, x instant-win odds
 // pass protection call at the snap (protCall): slide toward the side with slideBy+ more rushers when the back / an in-line TE can take the backside edge
 // (backEdge = s [base, random] that edge holds vs the back); help = a free blocker doubles a man whose rusher is within `losing` s of winning, within `range` yd (+hold s once)
@@ -816,6 +846,7 @@ function wearMove(k) {
 const TUT_LOS_YD = 30, TUT_SUCKER_WINDOW = 1.0;
 const WR_IN_SLOT = 0.22;       // chance a star wideout lines up in the slot this play (usually he's outside)
 const BROKEN_TACKLE = 0.05;    // free break with no move from the runner: uncommon
+const NO_MOVE_MISS = 0.6;      // every miss chance with no runner move and no hit stick (floors included) x this: automatic broken tackles are rarer
 const MISSED_DOWN = 1.0;       // seconds (was 1.4) a defender whose tackle was broken stays on the turf before getting up
 // a back on a run within depth yards of the line breaks tackles mult x as often (at least min)
 const INSIDE_BREAK = { depth: 5, mult: 1.35, min: 0.12 };
@@ -1383,7 +1414,7 @@ function thirdDownOn() {   // Third Down Specialist: this down counts (3rd and l
 // online game reads its own exPenalties / exBooth (default off; online = the host's). Off in the tutorial, the cold open, 1v1 and test mode (unless REF.force).
 // Odds below are x diffX('flags') x the penalty's own slider (flHold / flDpi / flOpi / flRough / flOff / flFalse, GAME RULES sliders in DIFF_SLIDERS).
 const REF = {
-  rate: 0.4,   // (big job: was 0.6) v0.73 master on every penalty (x flagK: the called roll of live fouls, pre-snap / kick offside happening); 1 = the old rate. REF.edge / REF.miss / REF.force don't read it
+  rate: 0.12, callK: 0.4,   // (v0.81: was 0.4, penalties much rarer; callK = share of the fouls that reach the officials (physical ones too) that are flagged at all) (big job: was 0.6) v0.73 master on every penalty (x flagK: the called roll of live fouls, pre-snap / kick offside happening); 1 = the old rate. REF.edge / REF.miss / REF.force don't read it
   force: null,   // TEST ONLY: 'hold' | 'pphold' | 'dpi' | 'edge' | 'opi' | 'rough' | 'false' | 'offside' | 'encroach' | 'dhold' | 'spot' | 'spotGoal' | 'knock' = make it happen on the next chance (null = off)
   miss: 0.02,    // a real foul that no official flags (very rare)
   // v0.73 bad calls are fringe cases, never dice: a clear foul (severity >= clear) is always called by an official who can see it; a subtle one (below clear) is missed
@@ -1444,6 +1475,7 @@ const REF = {
       hand: 1.2, shovel: 6, pTime: 0.45, pDelay: 0.5, upWait: 1.4, far: 25, boyToss: 0.8, boyMax: 18,
       celebPoll: 0.3, celebMax: 14, boyOut: 0, boyIn: 2, giveRetry: 0.25, giveMax: 8,
       fetch: 12, fetchNear: 9, fetchV: 4.2, fetchMax: 6, over: 16, overT: 0.7 },   // v0.70 a dead ball no one holds with the nearest official over fetch yd away: a player on his feet within fetchNear yd jogs (fetchV yd/s, gives up after fetchMax s) to it and gives it; an overhand toss (refTossK 3, overT s in the air) out to `over` yd
+    follow: { on: true, lead: 0.9, still: 0.8, stillS: 0.4, keepPh: 0.4, reS: 0.5, smooth: 0.5, jump: 2.5 },   // (refs fix) a spot still moving = a follow leg: aimed lead s ahead along its velocity, pace = its speed + the gap / lead, no planned stop (a1 0), re-aimed when under reS s is left; braking leg once the spot has been under still yd/s for stillS s; a leg starting within keepPh s of the last one's end keeps its stride phase; smooth = old share of the spot velocity per look; a move over jump x pace = a jump to a new spot, not motion
     backMax: 2.2, backYd: 3.5,                 // v0.70 fastest backpedal (yd/s) / longest backpedal leg (yd): past either he turns and runs, then turns back to the ball
     kSlide: 0.07, kSlideMax: 0.7,              // v0.70 knockdown slide: yd per yd/s of the hit, at most kSlideMax yd (his walk ends where he was hit)   // giveRetry = s between looks while the hand-off waits (official close and up, the man up), giveMax = longest it waits before the official walks to the spot himself   // boyOut = yd past a sideline the loose ball counts as out (ball boy), boyIn = yd inside the line the official takes the boy's toss   // a celebration in progress: the relay looks again every celebPoll s and waits up to celebMax s for it to end (never two balls)
     skipNear: 3,                              // yd: after a time skip (CONTINUE click / a replay) an official further than this from his new pre-snap spot is put this close to it (refReset)   // v0.68 first leg: the man with the ball hands it over within hand yd, shovels it underhand within shovel yd (pTime s in the air, pDelay s after the whistle); an incompletion past far YL = a ball boy tosses a fresh one in (boyToss s; boyMax yd off his sideline he throws from)
@@ -1575,66 +1607,137 @@ const ROUTES = {
   seamBend:     { pts: [[10, 0], [25, 3]] },              // four verts: seam that bends away from the safety
   option:       { pts: [[5.5, 0], [6, 2]], stop: true },  // sits vs zone, breaks away from leverage vs man
   hook:         { pts: [[6, 0], [5.5, 0.3]], stop: true },// hank: a hook in the window
+  // v0.82 offense job: routes the concepts / binder use (never in an old random pool: off = the game as before)
+  pivot:        { pts: [[4, 0], [5.5, 2.5], [5, -6]] },     // three hard slant steps, plant, back out
+  sit:          { pts: [[7, 0], [6.5, 0.3]], stop: true },  // sits in the hole
+  blazeOut:     { pts: [[3, 0], [6, 3], [9, -6]] },         // slant stem, then breaks out
+  dinoPost:     { pts: [[6, 0], [6.3, -1.5], [20, 6]], double: true, dbl: { at: 1, kind: 'break' } },   // out fake, then the post
+  choice:       { pts: [[6, 0], [6, 0.3]], stop: true, choice: true },   // 3-way: sit / in / out (conceptChoice at the snap)
+  goConv:       { pts: [[4, 0], [30, -3]], conv: 'go' },    // the go: back shoulder vs a corner on top
+  seamConv:     { pts: [[25, 0]], conv: 'seam' },           // the seam: post vs one safety, bender vs two
+  // the double moves (SOLO keeps them by reference, same objects as before)
+  hitchGo:      { name: 'Hitch & Go',  pts: [[6, 0], [6.3, 0.4], [35, 0.4]], double: true, chatter: 0.22, w: 0.5, dbl: { at: 0, kind: 'stop' } },   // chatter = s of stutter steps at the hitch
+  slantGo:      { name: 'Slant & Go',  pts: [[3, 0], [6, 3], [35, 3]], double: true, w: 0.5, dbl: { at: 1, kind: 'break' } },
+  outUp:        { name: 'Out & Up',    pts: [[7, 0], [7, -3], [35, -3]], double: true, w: 0.5, dbl: { at: 1, kind: 'break', noLook: true } },   // (noLook: the fake out is sold with the shoulders, no turn back to the ball)
+  postCorner:   { name: 'Post-Corner', pts: [[10, 0], [14, 4], [25, -6]], double: true, w: 0.5, dbl: { at: 1, kind: 'break' } },
+  cornerPost:   { name: 'Corner-Post', pts: [[10, 0], [14, -4], [27, 8]], double: true, w: 0.5, dbl: { at: 1, kind: 'break' } },
+  stopGo:       { name: 'Stop & Go',   pts: [[10, 0], [10.3, 0.2], [35, 0.4]], double: true, w: 0.4, dbl: { at: 0, kind: 'stop' } },
+  stickNod:     { name: 'Stick-Nod',   pts: [[6, 0], [6.4, 0], [35, 0.6]], double: true, w: 0.4, dbl: { at: 0, kind: 'stop', nod: true } },
+  comebackGo:   { name: 'Comeback & Go', pts: [[13, 0], [12, -1.5], [35, -2]], double: true, w: 0.35, dbl: { at: 1, kind: 'stop' } },
+  inUp:         { name: 'In & Up',     pts: [[10, 0], [10, 4], [35, 5]], double: true, w: 0.4, dbl: { at: 1, kind: 'break', noLook: true } },
+  stutterGo:    { name: 'Stutter & Go', pts: [[4, 0], [4.3, 0], [35, 0.5]], double: true, chatter: 0.3, w: 0.4, dbl: { at: 0, kind: 'stop' } },
 };
+// route levels (v0.82): a coordinator's book holds routes up to his stars (OC_LV)
+const ROUTE_LV = {
+  1: ['hitch', 'slant', 'slant2', 'flat', 'go', 'speedOut', 'curl', 'drag', 'seam', 'screen', 'bubble', 'space5', 'space5b', 'space5c'],
+  2: ['dig', 'post', 'postShort', 'corner', 'comeback', 'stick', 'snag', 'hook', 'shallow', 'shallowHi', 'inShort', 'speedOutDeep', 'out'],
+  3: ['whip', 'wheel', 'deepOut', 'deepCross', 'overDeep', 'skinnyPost', 'seamBend', 'postDig', 'dig15', 'cornerDeep', 'pivot', 'sit'],
+  4: ['hitchGo', 'slantGo', 'outUp', 'stutterGo', 'postCorner', 'cornerPost', 'stickNod', 'stopGo', 'option', 'blazeOut', 'dinoPost'],
+  5: ['choice', 'goConv', 'seamConv', 'inUp', 'comebackGo'],
+};
+for (const lv in ROUTE_LV) for (const k of ROUTE_LV[lv]) if (ROUTES[k]) ROUTES[k].lv = +lv;
+// --- route concepts (v0.82 offense job). ONE table: every call the offense knows. lv 1-5 (OC_LV gate), size 2 / 3 (a side) or 'full' (the whole field:
+// full = { front (the side with more men), back, rb }), r2 / r3 = a side's routes outside-in, beats = shells it beats (c0 c1 c2 c3 c4 + 2m t2 c6 fz prev:
+// conceptBeats), tags = the sheet's kinds, key = the defender the read keys (flat / corner / hook / mof), kind = prog / key / mirror / alert / match,
+// drop = 3 / 5 / 7 steps (from the tags when not given), read = route order (filled below), setup = the concept that sets it up, rb = the back's route.
+// The OLD pools are derived from it so off = the game as before: o2 / o3 = [order, w, routes] in COMBOS2 / COMBOS3, op = [order, r2, r3, beats] in
+// PRO_COMBOS, ob = the old BASE_BEATS. Never hand-edit COMBOS2 / COMBOS3 / PRO_COMBOS / BASE_BEATS / SHEET_TAGS: they come from here.
+const CB_ALL = ['c0', 'c1', 'c2', 'c3', 'c4', '2m', 't2', 'c6', 'fz', 'prev'];
+const cpt = (name, lv, size, routes, beats, key, o = {}) => Object.assign({ name, lv, size, beats, key, kind: 'prog' }, o,
+  size === 2 && routes ? { r2: routes } : null, size === 3 && routes ? { r3: routes } : null, size === 'full' ? { full: routes } : null);
+const CONCEPT_LIST = [
+  // 2-man
+  cpt('Slant-Flat', 1, 2, null, ['c1', 'c2', 'c0'], 'flat', { o2: [0, 1.2, ['slant', 'flat']], o3: [3, 1.2, ['slant', 'flat', 'postShort']], ob: ['c2', 'c1'], tags: ['quick'] }),
+  cpt('Curl-Flat', 1, 2, null, ['c3', 'c4'], 'flat', { o2: [1, 1, ['curl', 'flat']], o3: [6, 0.7, ['curl', 'flat', 'seam']], ob: ['c3', 'c4'], tags: ['quick', 'mid'] }),
+  cpt('Double Slants', 1, 2, null, ['c0', 'c1'], 'hook', { o2: [2, 1.2, ['slant', 'slant2']], o3: [4, 1.2, ['slant', 'slant2', 'flat']], tags: ['quick'] }),
+  cpt('Fade-Out', 1, 2, ['go', 'speedOut'], ['c1', 'c0'], 'corner', { tags: ['quick'] }),
+  cpt('Speed Out', 1, 2, null, ['c3'], null, { o2: [4, 1, ['speedOut', 'speedOutDeep']], o3: [7, 1, ['speedOut', 'speedOutDeep', 'post']], tags: ['quick'] }),
+  cpt('Hoss', 2, 2, null, ['c3', 'c1'], null, { o2: [3, 0.6, ['hitch', 'seam']], o3: [5, 0.5, ['hitch', 'seam', 'seam']], tags: ['quick', 'shot'] }),
+  cpt('Smash', 2, 2, null, ['c2', 't2'], 'corner', { o2: [8, 0.7, ['hitch', 'corner']], o3: [8, 0.7, ['hitch', 'corner', 'drag']], ob: ['c2'], tags: ['quick', 'rub'] }),
+  cpt('Drive', 2, 2, null, ['c1', 'c3'], 'hook', { o2: [13, 1.5, ['dig', 'drag']], o3: [13, 1.3, ['postShort', 'dig', 'drag']], ob: ['c1', 'c3'], tags: ['mid', 'cross'] }),
+  cpt('Levels', 2, 2, ['inShort', 'dig15'], ['c3', 'c4', 't2'], 'hook', { r3: ['inShort', 'dig15', 'seam'], op: [3, ['inShort', 'dig15'], ['inShort', 'dig15', 'seam'], ['c3', 'c4']], tags: ['mid', 'cross'] }),
+  cpt('Slot Fade', 2, 2, ['hitch', 'go'], ['c1', 'c3'], 'corner', { tags: ['quick'] }),
+  cpt('Mills', 3, 2, null, ['c4', 'c1'], 'mof', { o2: [9, 1.4, ['post', 'dig']], o3: [9, 1.4, ['post', 'dig', 'flat']], ob: ['c4', 'c1'], tags: ['mid', 'shot'] }),
+  cpt('Post-Wheel', 3, 2, ['post', 'wheel'], ['c3', 'c1'], 'corner', { tags: ['shot'] }),
+  cpt('Dagger', 3, 2, ['seam', 'dig15'], ['c3', 'c2'], 'hook', { r3: ['seam', 'dig15', 'curl'], op: [1, ['seam', 'dig15'], ['seam', 'dig15', 'curl'], ['c3', 'c4']], tags: ['mid'] }),
+  cpt('Scissors', 3, 2, ['post', 'cornerDeep'], ['c4', 'c2'], 'mof', { r3: ['post', 'cornerDeep', 'hitch'], op: [6, ['post', 'cornerDeep'], ['post', 'cornerDeep', 'hitch'], ['c4', 'c2']], tags: ['mid'] }),
+  cpt('Sail', 3, 2, ['deepOut', 'cornerDeep'], ['c3', 'c4'], 'corner', { r3: ['deepOut', 'cornerDeep', 'flat'], o2: [14, 0.6, ['comeback', 'cornerDeep']], o3: [12, 0.6, ['skinnyPost', 'cornerDeep', 'flat']],
+    op: [8, ['deepOut', 'cornerDeep'], ['deepOut', 'cornerDeep', 'flat'], ['c3', 'c4']], ob: ['c3', 'c4'], tags: ['mid', 'shot'] }),
+  cpt('China', 3, 2, ['inShort', 'corner'], ['c2'], 'corner', { tags: ['mid', 'rub'] }),
+  cpt('Switch Verts', 3, 2, ['go', 'wheel'], ['c1', 'c3'], 'mof', { tags: ['shot'] }),
+  cpt('Post-Out', 3, 2, null, ['c3'], null, { o2: [11, 1.3, ['skinnyPost', 'out']], tags: ['mid'] }),
+  cpt('Comeback-Whip', 3, 2, null, ['c1'], null, { o2: [12, 1, ['comeback', 'whip']], tags: ['mid'] }),
+  cpt('Post-Dig', 3, 2, null, ['c3', 'c4'], null, { o2: [15, 1.2, ['postDig', 'slant']], o3: [15, 1.2, ['postDig', 'slant', 'flat']], tags: ['mid', 'cross'] }),
+  cpt('Deep Over', 3, 2, ['deepCross', 'go'], ['c3', 'c1'], 'mof', { r3: ['deepCross', 'go', 'hitch'], op: [7, ['deepCross', 'go'], ['deepCross', 'go', 'hitch'], ['c3', 'c1']], tags: ['mid', 'cross', 'shot'] }),
+  cpt('Yankee', 4, 2, ['post', 'overDeep'], ['c3', 'c1'], 'mof', { r3: ['post', 'overDeep', 'flat'], op: [2, ['post', 'overDeep'], ['post', 'overDeep', 'flat'], ['c3', 'c1']], tags: ['shot'] }),
+  cpt('Sluggo-Seam', 4, 2, ['slantGo', 'seam'], ['c2', 'c1'], 'mof', { setup: 'Slant-Flat', tags: ['shot'] }),
+  cpt('Dino', 4, 2, ['dinoPost', 'post'], ['c4', 'c2'], 'mof', { tags: ['shot'] }),
+  cpt('Pump', 4, 2, ['hitchGo', 'hitch'], ['c2', 'c3'], null, { setup: 'Hoss', tags: ['shot'] }),
+  cpt('Option', 4, 2, ['option', 'go'], ['c0', 'c1', 'c2', 'c3'], null, { r3: ['option', 'go', 'flat'], op: [5, ['option', 'go'], ['option', 'go', 'flat'], ['c0', 'c1', 'c2', 'c3']], tags: ['quick', 'rub'] }),
+  // 3-man
+  cpt('Stick', 1, 3, null, ['c3', 'c4'], 'flat', { o2: [5, 0.7, ['go', 'stick']], o3: [0, 0.7, ['go', 'stick', 'flat']], ob: ['c3', 'c4'], tags: ['quick', 'rub'] }),
+  cpt('Spacing', 1, 3, null, ['c3', 'c2'], 'hook', { o2: [7, 1, ['space5', 'space5b']], o3: [2, 1, ['space5', 'space5b', 'space5c']], ob: ['c2', 'c3'], tags: ['quick'] }),
+  cpt('All Curl', 1, 3, ['curl', 'curl', 'curl'], ['c3', 'prev'], 'hook', { tags: ['quick', 'mid'] }),
+  cpt('Tunnel Screen', 1, 3, null, ['c0', 'c1', 'fz'], null, { o2: [16, 0.8, ['screen', 'post']], o3: [16, 0.8, ['screen', 'post', 'dig']], tags: ['screen'], kind: 'alert' }),
+  cpt('Bubble', 1, 3, null, ['c3', 'prev'], null, { o2: [17, 0.7, ['skinnyPost', 'bubble']], o3: [17, 0.7, ['post', 'dig', 'bubble']], tags: ['screen'], kind: 'alert' }),
+  cpt('Snag', 2, 3, null, ['c2', 'c3', 'c1'], 'flat', { o2: [6, 0.7, ['snag', 'corner']], o3: [1, 0.7, ['snag', 'corner', 'flat']], ob: ['c2', 'c3'], tags: ['quick', 'rub'] }),
+  cpt('Flood', 2, 3, null, ['c3', 'c4'], 'corner', { o2: [10, 0.6, ['cornerDeep', 'flat']], o3: [10, 0.5, ['out', 'cornerDeep', 'flat']], ob: ['c3', 'c4'], tags: ['mid'] }),
+  cpt('Hank', 2, 3, ['hook', 'hitch', 'flat'], ['c3'], 'hook', { r2: ['hook', 'hitch'], op: [4, ['hook', 'hitch'], ['hook', 'hitch', 'flat'], ['c3']], tags: ['quick'] }),
+  cpt('Shallow Cross', 2, 3, ['go', 'dig', 'shallow'], ['c1', 'c3'], 'hook', { tags: ['mid', 'cross'] }),
+  cpt('Bunch Levels', 2, 3, ['dig15', 'inShort', 'hitch'], ['t2', 'c3'], 'hook', { tags: ['mid', 'cross'] }),
+  cpt('Y-Cross', 3, 3, null, ['c3', 'c1'], 'mof', { o3: [11, 1.2, ['comeback', 'post', 'drag']], ob: ['c3', 'c1'], tags: ['mid', 'cross'] }),
+  cpt('Texas', 3, 3, ['go', 'hook', 'flat'], ['c2', '2m', 'c1'], 'hook', { rb: 'Texas', tags: ['mid'] }),
+  cpt('Sail-Cross', 3, 3, ['corner', 'deepOut', 'drag'], ['c3', 'c4'], 'corner', { tags: ['mid', 'shot'] }),
+  cpt('Bunch Rub', 3, 3, ['corner', 'pivot', 'slant'], ['c1', 'c0', '2m'], null, { tags: ['quick', 'rub'] }),
+  cpt('Wheel', 3, 3, null, ['c1', 'c3'], 'corner', { o3: [14, 0.8, ['post', 'whip', 'wheel']], ob: ['c1', 'c3'], tags: ['shot'] }),
+  cpt('Stick-Nod', 4, 3, ['go', 'stickNod', 'flat'], ['c3', 'c4'], 'flat', { setup: 'Stick', tags: ['shot'] }),
+  cpt('Verts Switch', 4, 3, ['go', 'seamBend', 'wheel'], ['c3', 'c2'], 'mof', { tags: ['shot'] }),
+  cpt('Trips Choice', 5, 3, ['go', 'choice', 'flat'], CB_ALL, 'hook', { tags: ['quick', 'mid'] }),
+  // the whole field
+  cpt('Sticks', 1, 'full', { front: ['hitch', 'hitch', 'hitch'], back: ['hitch', 'hitch'], rb: 'Check Down' }, ['c3'], 'hook', { tags: ['quick'] }),
+  cpt('Tosser', 1, 'full', { front: ['slant', 'slant2', 'flat'], back: ['slant', 'slant2'] }, ['c0', 'c1'], 'hook', { tags: ['quick'] }),
+  cpt('Double Smash', 2, 'full', { front: ['hitch', 'corner', 'drag'], back: ['hitch', 'corner'] }, ['c2'], 'corner', { tags: ['quick', 'rub'] }),
+  cpt('Stick / Slant-Flat', 2, 'full', { front: ['go', 'stick', 'flat'], back: ['slant', 'flat'] }, ['c3', 'c4', 'c1', 'c2'], 'flat', { kind: 'mirror', tags: ['quick'] }),
+  cpt('Shallow', 2, 'full', { front: ['go', 'dig', 'shallow'], back: ['post', 'hitch'], rb: 'Swing' }, ['c1', 'c3'], 'hook', { tags: ['mid', 'cross'] }),
+  cpt('Mesh', 3, 'full', { front: ['corner', 'shallow'], back: ['go', 'shallowHi'], rb: 'Wheel' }, ['c1', 'c0', '2m'], null, { tags: ['quick', 'rub', 'cross'] }),
+  cpt('Four Verts', 3, 'full', { front: ['go', 'seam', 'seamBend'], back: ['go', 'seamBend'], rb: 'Check Down' }, ['c3', 'c1'], 'mof', { op: [0, ['go', 'seamBend'], ['go', 'seamBend', 'seam'], ['c3', 'c2']], tags: ['shot'] }),
+  cpt('Full Y-Cross', 3, 'full', { front: ['comeback', 'deepCross', 'flat'], back: ['post', 'dig'] }, ['c3', 'c1'], 'mof', { tags: ['mid', 'cross'] }),
+  cpt('Full Dagger', 3, 'full', { front: ['go', 'seam'], back: ['dig15', 'drag'] }, ['c3', 'c2'], 'hook', { tags: ['mid'] }),
+  cpt('Full Mills', 3, 'full', { front: ['post', 'dig', 'flat'], back: ['post', 'dig'] }, ['c4'], 'mof', { tags: ['mid', 'shot'] }),
+  cpt('Full Flood', 3, 'full', { front: ['go', 'deepOut', 'flat'], back: ['post', 'hitch'] }, ['c3', 'c4'], 'corner', { tags: ['mid'] }),
+  cpt('Verts Benders', 4, 'full', { front: ['go', 'seamConv', 'seamConv'], back: ['go', 'seamConv'] }, ['c2', 't2', 'c3', 'c4'], 'mof', { tags: ['shot'] }),
+  cpt('Mesh Rail', 4, 'full', { front: ['corner', 'shallow'], back: ['go', 'shallowHi'], rb: 'Wheel' }, ['c1', '2m'], null, { rbFirst: true, tags: ['rub', 'cross'] }),
+  cpt('Drift', 4, 'full', { front: ['go', 'deepCross'], back: ['dig', 'hitch'] }, ['c3', 'c1'], 'mof', { tags: ['mid', 'cross'] }),
+  cpt('PA Yankee', 4, 'full', { front: ['go', 'overDeep'], back: ['post', 'hitch'], rb: 'Flat' }, ['c3', 'c1'], 'mof', { pa: true, tags: ['shot'] }),
+  cpt('PA Crossers', 4, 'full', { front: ['go', 'deepCross', 'shallow'], back: ['overDeep', 'hitch'] }, ['c3', 'c4'], 'mof', { pa: true, tags: ['mid', 'cross', 'shot'] }),
+  cpt('Choice Verts', 5, 'full', { front: ['go', 'choice', 'seamConv'], back: ['goConv', 'choice'] }, CB_ALL, 'mof', { tags: ['shot'] }),
+];
+const CONCEPTS = {};
+const CONCEPT_OUTLET = { flat: 1, drag: 1, space5c: 1, shallow: 0.5 };   // read last (the outlet)
+for (const c of CONCEPT_LIST) {
+  CONCEPTS[c.name] = c;
+  if (!c.r2 && c.o2) c.r2 = c.o2[2];
+  if (!c.r3 && c.o3) c.r3 = c.o3[2];
+  c.tags = c.tags || ['mid'];
+  if (!c.drop) c.drop = c.tags.includes('quick') ? 3 : c.tags.includes('shot') ? 7 : 5;
+  const R = c.full ? c.full.front.concat(c.full.back) : (c.r3 || c.r2);   // read: quickest break first, outlets last
+  const brk = n => (ROUTES[n] ? ROUTES[n].pts[0][0] : 5) + (CONCEPT_OUTLET[n] || 0) * 30;
+  c.read = R.map((n, i) => i).sort((a, b) => brk(R[a]) - brk(R[b]));
+}
+const CONCEPT_KEYS = { '2 Man': '2m', 'Tampa 2': 't2', 'Cover 6': 'c6', 'Fire Zone': 'fz', 'Prevent': 'prev' };   // calls with their own beats key
+// (the old pools, derived: same entries, same order as before the table)
+const conceptOld = (k, f) => CONCEPT_LIST.filter(c => c[k]).sort((a, b) => a[k][0] - b[k][0]).map(f);
 // w = how often a combo / route comes up relative to the others (default 1). The mix is kept fairly even:
 // posts, digs, post-digs and slants a little more often; corners, seams, fades (go) and double moves a little less
-const COMBOS2 = [
-  { name: 'Slant-Flat',    routes: ['slant', 'flat'], w: 1.2 },
-  { name: 'Curl-Flat',     routes: ['curl', 'flat'] },
-  { name: 'Double Slants', routes: ['slant', 'slant2'], w: 1.2 },
-  { name: 'Hoss',          routes: ['hitch', 'seam'], w: 0.6 },
-  { name: 'Speed Out',     routes: ['speedOut', 'speedOutDeep'] },
-  { name: 'Stick',         routes: ['go', 'stick'], w: 0.7 },
-  { name: 'Snag',          routes: ['snag', 'corner'], w: 0.7 },
-  { name: 'Spacing',       routes: ['space5', 'space5b'] },
-  { name: 'Smash',         routes: ['hitch', 'corner'], w: 0.7 },
-  { name: 'Mills',         routes: ['post', 'dig'], w: 1.4 },
-  { name: 'Flood',         routes: ['cornerDeep', 'flat'], w: 0.6 },
-  { name: 'Post-Out',      routes: ['skinnyPost', 'out'], w: 1.3 },
-  { name: 'Comeback-Whip', routes: ['comeback', 'whip'] },
-  { name: 'Drive',         routes: ['dig', 'drag'], w: 1.5 },
-  { name: 'Sail',          routes: ['comeback', 'cornerDeep'], w: 0.6 },
-  { name: 'Post-Dig',      routes: ['postDig', 'slant'], w: 1.2 },
-  { name: 'Tunnel Screen', routes: ['screen', 'post'], w: 0.8 },
-  { name: 'Bubble',        routes: ['skinnyPost', 'bubble'], w: 0.7 },
-];
-const COMBOS3 = [
-  { name: 'Stick',         routes: ['go', 'stick', 'flat'], w: 0.7 },
-  { name: 'Snag',          routes: ['snag', 'corner', 'flat'], w: 0.7 },
-  { name: 'Spacing',       routes: ['space5', 'space5b', 'space5c'] },
-  { name: 'Slant-Flat',    routes: ['slant', 'flat', 'postShort'], w: 1.2 },
-  { name: 'Double Slants', routes: ['slant', 'slant2', 'flat'], w: 1.2 },
-  { name: 'Hoss',          routes: ['hitch', 'seam', 'seam'], w: 0.5 },
-  { name: 'Curl-Flat',     routes: ['curl', 'flat', 'seam'], w: 0.7 },
-  { name: 'Speed Out',     routes: ['speedOut', 'speedOutDeep', 'post'] },
-  { name: 'Smash',         routes: ['hitch', 'corner', 'drag'], w: 0.7 },
-  { name: 'Mills',         routes: ['post', 'dig', 'flat'], w: 1.4 },
-  { name: 'Flood',         routes: ['out', 'cornerDeep', 'flat'], w: 0.5 },
-  { name: 'Y-Cross',       routes: ['comeback', 'post', 'drag'], w: 1.2 },
-  { name: 'Sail',          routes: ['skinnyPost', 'cornerDeep', 'flat'], w: 0.6 },
-  { name: 'Drive',         routes: ['postShort', 'dig', 'drag'], w: 1.3 },
-  { name: 'Wheel',         routes: ['post', 'whip', 'wheel'], w: 0.8 },
-  { name: 'Post-Dig',      routes: ['postDig', 'slant', 'flat'], w: 1.2 },
-  { name: 'Tunnel Screen', routes: ['screen', 'post', 'dig'], w: 0.8 },
-  { name: 'Bubble',        routes: ['post', 'dig', 'bubble'], w: 0.7 },
-];
+const COMBOS2 = conceptOld('o2', c => c.o2[1] === 1 ? { name: c.name, routes: c.o2[2] } : { name: c.name, routes: c.o2[2], w: c.o2[1] });
+const COMBOS3 = conceptOld('o3', c => c.o3[1] === 1 ? { name: c.name, routes: c.o3[2] } : { name: c.name, routes: c.o3[2], w: c.o3[1] });
 // Route-combination playbook (NFL Route Combinations PDF), added ON TOP of the base combos above. The offensive coordinator
 // (ocSkill: his stars + the offense's stars) calls them more often the better he is, and a good one picks the concept that beats the
 // defense's shell (beats: c0 = Cover 0, c1 = man / Cover 1, c2, c3, c4 = Cover 2 / 3 / 4). A base combo that the PDF says beats a shell
 // (BASE_BEATS) gets the same counter bonus. r2 / r3 = routes for a 2- / 3-receiver side.
-const PRO_COMBOS = [
-  { name: 'Four Verts', beats: ['c3', 'c2'],       r2: ['go', 'seamBend'],        r3: ['go', 'seamBend', 'seam'] },
-  { name: 'Dagger',     beats: ['c3', 'c4'],       r2: ['seam', 'dig15'],         r3: ['seam', 'dig15', 'curl'] },
-  { name: 'Yankee',     beats: ['c3', 'c1'],       r2: ['post', 'overDeep'],      r3: ['post', 'overDeep', 'flat'] },
-  { name: 'Levels',     beats: ['c3', 'c4'],       r2: ['inShort', 'dig15'],      r3: ['inShort', 'dig15', 'seam'] },
-  { name: 'Hank',       beats: ['c3'],             r2: ['hook', 'hitch'],         r3: ['hook', 'hitch', 'flat'] },
-  { name: 'Option',     beats: ['c0', 'c1', 'c2', 'c3'], r2: ['option', 'go'],    r3: ['option', 'go', 'flat'] },
-  { name: 'Scissors',   beats: ['c4', 'c2'],       r2: ['post', 'cornerDeep'],    r3: ['post', 'cornerDeep', 'hitch'] },
-  { name: 'Deep Over',  beats: ['c3', 'c1'],       r2: ['deepCross', 'go'],       r3: ['deepCross', 'go', 'hitch'] },
-  { name: 'Sail',       beats: ['c3', 'c4'],       r2: ['deepOut', 'cornerDeep'], r3: ['deepOut', 'cornerDeep', 'flat'] },
-];
-const BASE_BEATS = { 'Slant-Flat': ['c2', 'c1'], 'Curl-Flat': ['c3', 'c4'], Stick: ['c3', 'c4'], Snag: ['c2', 'c3'], Smash: ['c2'], Mills: ['c4', 'c1'],
-                     Flood: ['c3', 'c4'], Drive: ['c1', 'c3'], 'Y-Cross': ['c3', 'c1'], Wheel: ['c1', 'c3'], Sail: ['c3', 'c4'], Spacing: ['c2', 'c3'] };
+const PRO_COMBOS = conceptOld('op', c => ({ name: c.name, beats: c.op[3], r2: c.op[1], r3: c.op[2] }));
+const BASE_BEATS = {};
+for (const c of CONCEPT_LIST) if (c.ob) BASE_BEATS[c.name] = c.ob;
 // base = how often the playbook combos come up with a 0-star coordinator (x their w); gain = extra per point of ocSkill (0..1);
 // counter = how much likelier a combo that beats the shell is, per point of ocSkill
 const PRO_ODDS = { base: 0.3, gain: 0.9, counter: 3 };
@@ -1655,13 +1758,8 @@ const SHEET_TWO = [-2, -5, -8, 6];   // the margin right after the touchdown at 
 const SHEET_BANDS = { late: 0.33, two: 0.13, final: 0.03 };   // time bands as share of the quarter left: late, two-minute, final
 const SHEET_KNEEL = [0.13, 0.09, 0.04, 0.01];   // kneel it out (leading, 1st down) with at most this share of Q4 left, by the defense's timeouts 0..3
 // what kind of call each combo is: quick (the quick game), mid (in-breakers and intermediate), shot, screen, rub (picks / rubs vs man), cross (crossers)
-const SHEET_TAGS = {
-  'Slant-Flat': ['quick'], 'Double Slants': ['quick'], 'Curl-Flat': ['quick', 'mid'], Hoss: ['quick', 'shot'], 'Speed Out': ['quick'], Stick: ['quick', 'rub'],
-  Snag: ['quick', 'rub'], Spacing: ['quick'], Smash: ['quick', 'rub'], Mills: ['mid', 'shot'], Flood: ['mid'], 'Post-Out': ['mid'], 'Comeback-Whip': ['mid'],
-  Drive: ['mid', 'cross'], Sail: ['mid', 'shot'], 'Post-Dig': ['mid', 'cross'], 'Tunnel Screen': ['screen'], Bubble: ['screen'], 'Y-Cross': ['mid', 'cross'],
-  Wheel: ['shot'], Mesh: ['quick', 'rub', 'cross'], 'Four Verts': ['shot'], Dagger: ['mid'], Yankee: ['shot'], Levels: ['mid', 'cross'], Hank: ['quick'],
-  Option: ['quick', 'rub'], Scissors: ['mid'], 'Deep Over': ['mid', 'cross', 'shot'],
-};
+const SHEET_TAGS = {};   // (from CONCEPTS: same tags as before for every old name)
+for (const c of CONCEPT_LIST) SHEET_TAGS[c.name] = c.tags;
 function sitFit(c) {   // 0..1: how well a combo's depth suits the down and distance and the field position
   if (patMode !== null) return 0.5;
   const depth = Math.max(...c.routes.map(n => Math.max(...ROUTES[n].pts.map(p => p[0])))), goal = (FIELD - los) / YL, need = Math.max(1, (lineToGain - los) / YL);
@@ -1687,17 +1785,9 @@ const SOLO = [
   { name: 'Fade',        pts: [[4, 0], [35, -3.5]], w: 0.6 },   // (was the straight go / fly)
   // double moves (Receiver_Releases.pdf 4): dbl.at = path point where the FIRST move is sold (the second move starts there),
   // kind = 'stop' (sold with a throttle-down / stop) or 'break' (sold with a real-looking cut), nod = a sudden head nod at the stick
-  { name: 'Hitch & Go',  pts: [[6, 0], [6.3, 0.4], [35, 0.4]], double: true, chatter: 0.22, w: 0.5, dbl: { at: 0, kind: 'stop' } },   // chatter = s of stutter steps at the hitch
-  { name: 'Slant & Go',  pts: [[3, 0], [6, 3], [35, 3]], double: true, w: 0.5, dbl: { at: 1, kind: 'break' } },
-  { name: 'Out & Up',    pts: [[7, 0], [7, -3], [35, -3]], double: true, w: 0.5, dbl: { at: 1, kind: 'break', noLook: true } },   // (noLook: the fake out is sold with the shoulders, no turn back to the ball)
-  { name: 'Post-Corner', pts: [[10, 0], [14, 4], [25, -6]], double: true, w: 0.5, dbl: { at: 1, kind: 'break' } },
-  { name: 'Corner-Post', pts: [[10, 0], [14, -4], [27, 8]], double: true, w: 0.5, dbl: { at: 1, kind: 'break' } },
+  ROUTES.hitchGo, ROUTES.slantGo, ROUTES.outUp, ROUTES.postCorner, ROUTES.cornerPost,   // (v0.82: the double moves live in ROUTES, same objects)
   { name: 'Post-Dig',    pts: [[10, 0], [14, 3], [14, 16]], double: true, w: 1.5, dbl: { at: 1, kind: 'break' } },
-  { name: 'Stop & Go',   pts: [[10, 0], [10.3, 0.2], [35, 0.4]], double: true, w: 0.4, dbl: { at: 0, kind: 'stop' } },
-  { name: 'Stick-Nod',   pts: [[6, 0], [6.4, 0], [35, 0.6]], double: true, w: 0.4, dbl: { at: 0, kind: 'stop', nod: true } },
-  { name: 'Comeback & Go', pts: [[13, 0], [12, -1.5], [35, -2]], double: true, w: 0.35, dbl: { at: 1, kind: 'stop' } },
-  { name: 'In & Up',     pts: [[10, 0], [10, 4], [35, 5]], double: true, w: 0.4, dbl: { at: 1, kind: 'break', noLook: true } },
-  { name: 'Stutter & Go', pts: [[4, 0], [4.3, 0], [35, 0.5]], double: true, chatter: 0.3, w: 0.4, dbl: { at: 0, kind: 'stop' } },
+  ROUTES.stopGo, ROUTES.stickNod, ROUTES.comebackGo, ROUTES.inUp, ROUTES.stutterGo,
 ];
 // weighted pick by each item's w (default 1), or by a weight function
 const wpick = (arr, wf = a => a.w ?? 1) => {
@@ -1732,10 +1822,22 @@ const RB_ROUTES = [
   { name: 'Option',     pts: [[5, 0], [5.5, 3]] },
   { name: 'Check Down', pts: [[5, -1], [5.5, -4]] },
 ];
+const RB_TEXAS = { name: 'Texas', pts: [[1, 1.5], [3, 4], [6, 1]], lv: 3 };   // v0.82: the angle (out, then breaks back in on the backer); never in the RB_ROUTES pick
+const rbRouteOf = n => n === 'Texas' ? RB_TEXAS : RB_ROUTES.find(r => r.name === n) || null;
+// v0.82 the coordinator's level (offense job, phase 1): his book = concepts with lv <= his stars (.5 up, coordinator stars only; Mad Scientist +1).
+// on false = the old pools exactly. overW = weight of a concept one level up, bust = chance it goes wrong (ONE receiver: depth off by bustYd or the wrong
+// side of an option; Quarterback Whisperer halves it), setupK = x a concept's weight once its setup was called setupN times this game (setupLv+ stars),
+// full = chance a whole-field concept is called instead of one per side, sim = sims' gain nudge per level away from 3 (formCall), simInc = their incompletion nudge
+const OC_LV = { on: true, rbMesh: 2.5, rbW: { 'Check Down': 1, Flat: 1, Swing: 1, Arrow: 1, Spot: 1 }, overW: 0.15, bust: 0.12, bustYd: 1.6, setupK: 1.8, setupN: 2, setupLv: 4, full: 0.3, sim: 0.04, simInc: 0.015 };
 // screens: chance the back runs a swing screen on a pass (an arc out behind the line that turns up the sideline);
 // a screen caught behind the line can be thrown on by the catcher (range / ball speed x, extra spray as a share
 // of the distance), and each defender bites on it (bite) and comes up hard, leaving the deep routes behind
 const SCREEN = { rbChance: 0.2, range: 0.75, speed: 0.85, error: 0.12, bite: 0.85 };
+// v0.82 screens that work (offense job, phase 2; scr2Tick in updateLine; on false = the old screens: linemen only let go once it's caught).
+// The screen-side linemen pass block like any pass play until the ball is thrown to the screen man (or lands within nearYd of him): then men of them let go at once
+// and slip at OL_RUN x slipK toward spots measured from where the ball will be caught; spot = [first man's yd inside the catch, yd between the men],
+// behind = yd behind the line they set up, ahead = YL in front of the catch spot at most. sellS = the CPU QB's screen drift timing only (06).
+const SCREEN2 = { on: true, sellS: 0.9, men: 3, slipK: 1.25, spot: [1.2, 2.2], behind: 0.6, ahead: 0.5, nearYd: 4 };
 const BASE_COVERAGES = ['Cover 2', 'Cover 3', 'Cover 4', 'Cover 1 Press'];
 // (Defensive Logic PDF, Part 3) Cover 1 Blitz = MIKE in the A gap, man + a free safety; Fire Zone = 5 rush with the weak DE dropping to the flat;
 // Sim Pressure = 4 rush (WILL for the weak DE), 7 in coverage; Overload = 5 rush from the strong side
@@ -1804,15 +1906,16 @@ function dcSplit(c, not) {   // the picked call or one of the calls that count a
 Object.assign(DEF_CALLS, {
   'Prevent': { show: 'PREVENT', sk: 'c3', drop: [10, ['m', -4], 7], j: { cbS: ['z', 10, 'r1', 22, 9, 10, 1], cbW: ['z', 10, 'r1', 22, 9, 10, 1], fs: ['z', 18, 'm', 25, 'm', 12, 1], ss: ['z', 10, ['m', 8], 11, 13, 7],
                 sam: ['z', 8, 'ap', 11, ['m', 7], 7], mike: ['z', 8, 'm', 12, 'm', 7], will: ['z', 8, 'ap', 11, 13, 7] } },
-  'Hail Mary': { show: 'HAIL MARY', sk: 'c3', drop: [16, 'm', 8], j: { fs: ['z', 18, 'm', 101, 'm', 5, 1], ss: ['z', 16, ['m', 4], 100, ['m', 4], 5, 1], cbW: ['z', 16, ['m', 4], 100, ['m', 4], 5, 1],
-                cbS: ['z', 15, 12, 98, 12, 7, 1], sam: ['z', 8, 'ap', 18, 15, 7], mike: ['z', 8, 'm', 20, 'm', 8], will: ['z', 8, 'ap', 18, 15, 7] } },
+  'Hail Mary': { show: 'HAIL MARY', sk: 'c3', drop: [16, 'm', 8], j: { fs: ['z', 18, 'm', 95, 'm', 5, 1], ss: ['z', 16, ['m', 4], 94, ['m', 4], 5, 1], cbW: ['z', 16, ['m', 4], 94, ['m', 4], 5, 1],
+                cbS: ['z', 15, 12, 92, 12, 7, 1], sam: ['z', 8, 'ap', 18, 15, 7], mike: ['z', 8, 'm', 20, 'm', 8], will: ['z', 8, 'ap', 18, 15, 7] } },
   'Short Yardage': { show: 'SHORT YARDAGE', sk: 'c1', j: { cbS: ['p', 'r1'], cbW: ['p', 'r1'], fs: ['z', 11, 'm', 13, 'm', 12, 1], ss: ['z', 4, ['m', 4], 5, ['m', 5], 6],
                 sam: ['z', 3.5, 'ap', 4, ['m', 6], 6], mike: ['z', 3.5, 'm', 4, 'm', 6], will: ['z', 3.5, 'ap', 4, ['m', 6], 6] } },
   'Goal Line': { show: 'GOAL LINE', sk: 'c0', j: { cbS: ['p', 'r1'], cbW: ['p', 'r1'], ss: ['m', 'te|r2|any', 2, 'b'], fs: ['m', 'r2|any', 3, 'b'],
                 sam: ['m', 'any', 2, 'b'], will: ['m', 'any', 2, 'b'], mike: ['z', 2, 'm', 3, 'm', 5] } },
   'Guts': { show: 'GUTS', sk: 'c0', todo: true }, 'Out Jacks': { show: 'OUT JACKS', sk: 'c0', todo: true },   // (goal-line calls Brandon named: rules not given yet, never picked)
 });
-Object.assign(DCALL, { sit: { xMax: 20, odds: { hail: 1, prevent: 0.85, short: 0.5, tl: 0.55, backed: 0.45, rz: 0.4, two: 0.5 },
+Object.assign(DCALL, { sit: { xMax: 20, zMax: 30,   // (v0.81 zMax: a goal-line-measured ZONE is never more than this many yd past the line: the hail mary's deep men sat in the end zone)
+  odds: { hail: 1, prevent: 0.85, short: 0.5, tl: 0.55, backed: 0.45, rz: 0.4, two: 0.5 },
   blitz: { two: 0.5, backed: 1.8, tl: 0.8 },   // x the blitz rate in that situation
   hailSecs: 8, hailYd: 35, prevSecs: 120, prevLead: [4, 16], prevYd: 25, twoSecs: 120, tlYd: 7, backedYd: 5, side: 2, sticks: 13 } });
 const DC_TAGS = {
@@ -1998,6 +2101,7 @@ const PURSUIT = { step: 0.05, horizon: 3.5, edge: 0.6 * YD, smooth: 0.2, passAng
 // his near hip (hipK = share of the way from the meeting point across to his hip line, hipYd = shade to that side); cone = deg of cut either way the far aim still covers
 // (coneW = how much of that hedge); turn = deg / s the bearing to his aim may swing beyond what the carrier's run swings it, x (1 + turnAgi x his agility z), never under turnMin x that
 const PURSUIT2 = { on: true, headT: 0.3, closeYd: 6, hipK: 0.3, hipYd: 0.4, cone: 22, coneW: 1, turn: 90, turnAgi: 0.3, turnMin: 0.4 };
+const oxOn = T => T.on && !tut && !(typeof CO !== "undefined" && CO) && !(typeof campLive === "function" && campLive());   // v0.82 offense job switches: on, never the tutorial / cold open / field-tutorial camp reps (runtime only)
 const dfxOn = T => T.on && !tut && !CO;   // (runtime only: tut / CO live in later files)
 const prOn = g => POS_RULES.on && g.on && !tut && !CO;   // (POS_RULES group live; runtime only)
 // 0-1: how well this man follows a position rule (his COVERAGE, else PASS RUSH, through CPU / PLAYER AWARENESS); 0.5 = average
@@ -2345,7 +2449,7 @@ const POS_RULES = { on: true, skill: { k: 0.25, mid: 0.5 },
   // takes the gap a lineman in front was driven outYd out of (exchange), slides one gap toward a puller after pullT s (x 1.5 - skill, x 1 - dcK a DC star over 3),
   // squeezes a block in his gap (wrongYd inside when the call spills). cOut / dOut = yd outside the tackle for C / D, reach = yd a backer looks for an open gap,
   // ownYd = how near its owner a gap counts as filled (T-POS-GAP), k = share of his aim moved to the gap spot
-  gap: { on: true, cOut: 1.3, dOut: 3.2, reach: 8, fillYL: -0.4, commitYd: 3.5, outYd: 1.4, pullT: 0.35, dcK: 0.08, wrongYd: 0.9, ownYd: 2.5, k: 0.6, shade: 1, reachS: 12, readK: 0.7 },   // (shade = share of the way a gap backer slides over his gap when he lines up; reachS = yd the down safety / alley man comes in from for the last gap; readK = share of his top speed he slides with the line while reading)
+  gap: { on: true, cOut: 1.3, dOut: 3.2, reach: 8, fillYL: -0.4, commitYd: 3.5, outYd: 1.4, pullT: 0.35, dcK: 0.08, wrongYd: 0.9, ownYd: 2.5, k: 0.6, flowV: 2, flowYd: 3, shade: 1, reachS: 12, readK: 0.7 },   // (shade = share of the way a gap backer slides over his gap when he lines up; reachS = yd the down safety / alley man comes in from for the last gap; readK = share of his top speed he slides with the line while reading)
   saf: { on: true, lean: 2.5, turn: 0.3, help: 5, pa: true, alleyYd: 2, down: true },   // (down = a down safety / robber in an underneath zone carries a vertical like a backer)
   // cb = corners: a flat (underneath) corner holds flatFloor yd before the throw and sinks under a vertical #1 on his side (to sinkMax yd, x skill).
   // (run contain / cutback = DEF_CALLS run fits, dcFitAim: a scripted contain / fold on top measured worse and jerked the pursuit angle)
@@ -2541,8 +2645,13 @@ function awrSticks() {
 const HOT = { routes: ['slant', 'go', 'out', 'curl', 'post', 'hitch', 'drag', 'corner', 'comeback'],
   smart: { man: ['slant', 'comeback', 'whip', 'go'], zone: ['curl', 'dig', 'stick', 'hitch'], blitz: ['slant', 'hitch', 'stick'] } };
 let hotUsed = new Set();
-const hotMax = () => Math.max(1, Math.min(3, 1 + Math.floor((qbAwrK() - 9) / A5.qb.hotPer + 0.5))) + (abilOn(qb, 'audibleWizard') ? ABIL_FX.audibleWizard.hot : 0) + (!aiOff() && stT('Quarterback Whisperer', 'off') >= 3 ? 1 : 0);   // (+1: Quarterback Whisperer III)
+const hotMax = () => Math.max(1, Math.min(3, 1 + Math.floor((qbAwrK() - 9) / A5.qb.hotPer + 0.5))) + (abilOn(qb, 'audibleWizard') ? ABIL_FX.audibleWizard.hot : 0) + (abilOn(qb, 'twoMinute') ? 1 : 0) + (!aiOff() && stT('Quarterback Whisperer', 'off') >= 3 ? 1 : 0);   // (+1: Quarterback Whisperer III)
+const HOT_LV = { 3: ['whip', 'pivot'], 4: ['hitchGo'], 5: ['choice'] };   // v0.82: hot routes your OC's level adds (OC_LV)
 function hotList(r) {
+  if (OC_LV.on && !aiOff() && !tut) { const L = ocLevel(MATCH.you), ex = []; for (const lv in HOT_LV) if (+lv <= L) ex.push(...HOT_LV[lv]); if (ex.length) return hotList0(r).concat(ex); }
+  return hotList0(r);
+}
+function hotList0(r) {
   if (attr5(r, 'awr', 0) < A5.wr.smart) return HOT.routes;
   const key = shellKey(coverage), sm = back7.some(d => d.blitz) ? HOT.smart.blitz : key === 'c0' || key === 'c1' ? HOT.smart.man : HOT.smart.zone;
   return [...sm, ...HOT.routes.filter(n => !sm.includes(n))];
@@ -2602,7 +2711,7 @@ function bigKick() {
 }
 const iceOpen = () => pvpOn() && state === 'kick' && kick && !kick.punt && !kick.kickoff && !kick.userKo && !kick.iced && kick.phase === 'power' && twoP && twoP.to > 0 && patMode !== 'kick' && bigKick();   // (never on a PAT)
 function iceKick(cpu) {
-  kick.iced = true; kick.nv = ICE.iced * diffX('kIce') * wxXK('ice'); kick.phase = 'power'; kick.t = 0; kick.meter = 0;
+  kick.iced = true; kick.nv = kAb(rb, 'buzzerBeater') ? 0 : ICE.iced * diffX('kIce') * wxXK('ice'); if (kAb(rb, 'buzzerBeater')) kick.window = Math.min(1, (kick.window || 0) * ABIL_FX.goldStar);   // (Buzzer Beater: icing only fires him up) kick.phase = 'power'; kick.t = 0; kick.meter = 0;
   if (twoP && twoP.to > 0) twoP.to--;
   showBanner(`TIMEOUT  -  ${teamName('RED')}`.toUpperCase(), '#ffffff', '#1b2a3a', 'ICING THE KICKER');
   setTimeout(whistle, 0);
@@ -2613,8 +2722,52 @@ const kickFade = () => !kick || !kick.nv || kick.phase === 'power' || kAb(rb, 'i
 // --- QB awareness you can see: red arrows on the blitzers he reads before the snap, OPEN calls (and a raised arm) on open men after it
 function awrReset() {
   for (const d of back7) d.awrSeen = Math.random() < Math.max(0, Math.min(1, (qbAwrK() - A5.qb.blitzFrom) / A5.qb.blitzSpan)) * (aiOff() ? 1 : diffX('info'));   // (difficulty: a share of the reads his awareness gives)
+  if (qb && (abilOn(qb, 'cheatSheet') || xfOn(qb, 'popQuiz'))) { const all = xfOn(qb, 'popQuiz'); for (const d of back7) if (d.blitz && !d.awrSeen && !abilOn(d, 'snowDay')) { d.awrSeen = true; if (!all) break; } }   // (v0.82 Cheat Sheet: one more arrow; Pop Quiz: every one)
   for (const r of recs) { r.openRoll = Math.random(); r.openUntil = 0; r.openCalled = false; r.openOn = false; r.hotI = null; r.hot = null; }
   hotUsed = new Set();
+  bptReset();   // (v0.82: blitz points, BLITZ_PT)
+}
+// --- blitz points (v0.82 offense job, phase 3)
+function bptReset() {
+  if (!recs || !rb) return;
+  for (const p of recs) p.bpI = -1;
+  rb.bpI = -1;
+  if (!oxOn(BLITZ_PT) || !back7) return;
+  const B = BLITZ_PT, dc = (STAFF[dcTeam()] || STAFF.KC).dc, shave = B.dcShave * Math.max(0, (dc.stars || 3) - 3);
+  for (let n = -1; n < recs.length; n++) {
+    const p = n < 0 ? rb : recs[n], side = Math.sign(p.y - MID) || 1, awr = Math.max(0, Math.min(1, 0.5 + 0.25 * diffAwrZ(p, rz(p, 'awr'))));
+    let pick = -1, ok = false;
+    for (let i = 0; i < back7.length; i++) {
+      const d = back7[i];
+      if (!d || (p !== rb && Math.sign(d.y - MID) !== side) || Math.abs(d.y - p.y) > B.yd * YD || d.x - los > B.depth * YL) continue;
+      if (abilOn(d, 'snowDay') || (abilOn(d, 'fireAlarm') && d.blitz)) continue;   // (STAR FACTORS: never pointed out / hidden until the snap)
+      const right = Math.max(0.05, Math.min(0.97, B.base + B.per * awr - shave));
+      if (d.blitz && abilOn(p, 'hotRead')) { pick = i; ok = true; break; }   // (Hot Read: always)
+      if (d.blitz && !d.dsgHide) { if (Math.random() < right) { pick = i; ok = true; break; } }
+      else if (d.blitz && d.dsgHide) { if (awr >= B.hideAwr && Math.random() < right * B.hideK) { pick = i; ok = true; break; } }
+      else if (d.dsgFake || abilOn(d, 'mugShot')) {
+        if (abilOn(p, 'tattletale')) continue;
+        const fool = abilOn(d, 'mugShot') ? 1 : (1 - right) * B.fakeK * (abilOn(d, 'pokerFace') ? 1.5 : 1);
+        if (Math.random() < fool) { pick = i; ok = false; break; }
+      }
+    }
+    if (pick < 0) continue;
+    p.bpI = pick; p.bpOk = ok; p.bpD = B.late + (B.early - B.late) * awr;
+    if (abilOn(qb, 'popQuiz') && !ok) p.bpI = -1;   // (Pop Quiz: bluffs exposed)
+  }
+}
+const BPT_DRAW = { pid: -1, t0: 0 };   // (draw only: when this play's points started showing)
+function drawBlitzPoints() {
+  if (BPT_DRAW.pid !== runPid) { BPT_DRAW.pid = runPid; BPT_DRAW.t0 = performance.now(); }
+  const el = (performance.now() - BPT_DRAW.t0) / 1000;
+  for (let n = -1; n < recs.length; n++) {
+    const p = n < 0 ? rb : recs[n]; if (!p || p.bpI == null || p.bpI < 0 || el < (p.bpD || 0)) continue;
+    const d = back7[p.bpI]; if (!d) continue;
+    const a = Math.atan2(d.y - p.y, d.x - p.x), L = Math.max(0, dist(p, d) - 1.2 * YD), ex = p.x + Math.cos(a) * L, ey = p.y + Math.sin(a) * L + FOOT;
+    ctx.lineCap = 'round'; ctx.strokeStyle = 'rgba(30,30,30,0.55)'; ctx.lineWidth = 6.5; ctx.beginPath(); ctx.moveTo(p.x, p.y + FOOT); ctx.lineTo(ex, ey); ctx.stroke();
+    ctx.strokeStyle = ctx.fillStyle = '#ffffff'; ctx.lineWidth = 3.5; ctx.beginPath(); ctx.moveTo(p.x, p.y + FOOT); ctx.lineTo(ex, ey); ctx.stroke();
+    ctx.beginPath(); ctx.moveTo(ex + Math.cos(a) * 14, ey + Math.sin(a) * 14); ctx.lineTo(ex + Math.cos(a + 2.4) * 12, ey + Math.sin(a + 2.4) * 12); ctx.lineTo(ex + Math.cos(a - 2.4) * 12, ey + Math.sin(a - 2.4) * 12); ctx.closePath(); ctx.fill();
+  }
 }
 function awrTick() {
   if (aiOff() || tut || !(state === 'drop' || state === 'pocket')) return;
@@ -2656,14 +2809,16 @@ function drawOpenWave() {
     ctx.restore();
   }
 }
+const BLITZ_LINE = { share: 0.35, max: 3.5, w: 3.5, dash: 8, head: 9 };   // the offense's pre-snap blitz read: share of the way to the QB, capped at max yd; width, dash px, arrowhead half-width
 function drawAwareness() {
   if (aiOff() || tut || (rec && rec.replaying)) return;
+  // (the white blitz-point arrows are no longer drawn: the pointer arm + the protection still react)
   if (state === 'pre') for (const d of back7) {
     if (d.dsgFake ? d.awrSeen : !d.blitz || !d.awrSeen || !d.walked || d.dsgHide) continue;   // (read only once he walks up: the disguise hides it until then; DEF_CALLS: a fake shows an arrow to a QB who misses it, a no-tell blitz none)
-    const a = Math.atan2(qb.y - d.y, qb.x - d.x), L = Math.min(dist(d, qb) * 0.45, 5 * YD), ex = d.x + Math.cos(a) * L, ey = d.y + Math.sin(a) * L + FOOT;
-    ctx.strokeStyle = ctx.fillStyle = '#ff3b3b'; ctx.lineWidth = 6;
-    ctx.beginPath(); ctx.moveTo(d.x, d.y + FOOT); ctx.lineTo(ex, ey); ctx.stroke();
-    ctx.beginPath(); ctx.moveTo(ex + Math.cos(a) * 18, ey + Math.sin(a) * 18); ctx.lineTo(ex + Math.cos(a + 2.4) * 16, ey + Math.sin(a + 2.4) * 16); ctx.lineTo(ex + Math.cos(a - 2.4) * 16, ey + Math.sin(a - 2.4) * 16); ctx.closePath(); ctx.fill();
+    const a = Math.atan2(qb.y - d.y, qb.x - d.x), L = Math.min(dist(d, qb) * BLITZ_LINE.share, BLITZ_LINE.max * YD), ex = d.x + Math.cos(a) * L, ey = d.y + Math.sin(a) * L + FOOT, ux = Math.cos(a), uy = Math.sin(a), A = BLITZ_LINE.head;
+    ctx.strokeStyle = ctx.fillStyle = '#ff3b30'; ctx.lineWidth = BLITZ_LINE.w;   // (the defense view's look: a red pencil dash ending in a small arrow, shorter)
+    ctx.beginPath(); penDashLine(d.x, d.y + FOOT, ex, ey, (d.num | 0) * 13 + 1, BLITZ_LINE.dash, BLITZ_LINE.dash, 1); ctx.stroke();
+    ctx.beginPath(); ctx.moveTo(ex + ux * 1.5 * A, ey + uy * 1.5 * A); ctx.lineTo(ex - uy * A, ey + ux * A); ctx.lineTo(ex + uy * A, ey - ux * A); ctx.closePath(); ctx.fill();
   }
 }
 // pre-snap legs dot (green / yellow / red) under your QB, back and receivers; pulses for a moment after a timeout
@@ -2683,6 +2838,20 @@ function drawLegsPips() {
 // route running (a receiver's AGILITY): cut = speed kept through a cut, sell = odds a DB bites on a double move,
 // sellTime = how long he keeps drifting the wrong way (all per rating step, like RATE_K)
 const ROUTE_RUN = { cut: 0.2, sell: 0.3, sellTime: 0.25 };
+// v0.82 route technique by attribute (offense job, phase 2; routeTechSet at the snap + two hooks in runRoute; on false = the old routes exactly).
+// AGILITY: chopLo / chopHi = x the chop-step distance into a sharp break (low agility = more, longer throttle), cutKeep = share of the break's speed
+// loss a top-agility man keeps off (rtK), roundYd = how far a low-agility man drifts upfield through a cut. AWARENESS: depthErr = yd his depth can be off,
+// levYd = his stem leans off his man's leverage, manAwr = chance (x awareness) a stop route keeps running vs man (manRun yd on), winYd = a sit slides
+// toward the window between the two nearest underneath men, postSkinny / postMid = yd a post bends skinny vs one deep safety / to the middle vs two.
+// SPEED: sideYd = a go holds this far off the sideline. Per route: comeback = [stem, back to] yd, stemIn = yd a corner stems inside first.
+const ROUTE_TECH = { on: true, chopLo: 1.6, chopHi: 0.85, cutKeep: 0.45, roundYd: 1.2, depthErr: 1.2, levYd: 0.8, manAwr: 0.55, manRun: 4, winYd: 2.5,
+                     postSkinny: 2, postMid: 3, sideYd: 5, comeback: [15, 13], stemIn: 0.9, deepYd: 9, underYd: [3, 12] };
+// how each route breaks (brk) and stems (stem): speed / square / stop / roll / pivot, in / out / split
+const ROUTE_BRK = { speed: ['go', 'seam', 'seamBend', 'skinnyPost', 'wheel', 'goConv', 'seamConv', 'drag', 'shallow', 'shallowHi'], square: ['dig', 'out', 'deepOut', 'dig15', 'inShort', 'postDig', 'deepCross', 'overDeep'],
+  stop: ['hitch', 'curl', 'comeback', 'stick', 'hook', 'sit', 'option', 'choice', 'snag'], roll: ['speedOut', 'speedOutDeep', 'slant', 'slant2', 'flat', 'post', 'postShort', 'corner', 'cornerDeep'], pivot: ['whip', 'pivot'] };
+const ROUTE_STEM = { in: ['corner', 'cornerDeep', 'out', 'deepOut', 'speedOut'], out: ['slant', 'dig', 'post', 'postShort', 'dig15', 'inShort'], split: ['hitch', 'curl', 'stick', 'option', 'choice', 'go', 'seam'] };
+for (const b in ROUTE_BRK) for (const k of ROUTE_BRK[b]) if (ROUTES[k]) ROUTES[k].brk = b;
+for (const b in ROUTE_STEM) for (const k of ROUTE_STEM[b]) if (ROUTES[k]) ROUTES[k].stem = b;
 // height / weight (on top of the attributes, smaller than them). Steps: wtStep lb / htStep in over the group's star average.
 // weightK = per-step push on a named RATE_K rate: heavier blocks / pancakes / stiff-arms / trucks harder, lighter cuts and jukes better.
 // catch = catch radius per height step (receivers); bat = DL bat-down odds per step of the QB's height over average (taller = fewer
@@ -3435,11 +3604,14 @@ function drawAvatar0(f, cx, cy, R, o = {}) {
     beardFill(fh === 4 ? my - 12 : my - 15);
     if (fh !== 4) { ctx.beginPath(); ctx.ellipse(0, chin - 2, rx * 0.96, 6, 0, 0, Math.PI); ctx.fillStyle = beard; ctx.fill(); pen(); }
   }
-  if (fh === 6) {   // long beard: full, an uneven bottom edge, hair strokes
-    const lb = () => { ctx.beginPath(); ctx.moveTo(-rx * 0.92, chin - 6); ctx.bezierCurveTo(-rx * 0.96, chin + 6, -rx * 0.72, chin + 12, -rx * 0.45, chin + 15);
-      for (let i = 1; i <= 6; i++) { const x = -rx * 0.45 + rx * 0.9 * i / 6; ctx.quadraticCurveTo(x - rx * 0.075, chin + 17 + (i % 2 ? 2.5 : 0) + dv(i * 3, 2), x, chin + 15 + (i === 6 ? 0 : dv(i * 5, 3) * 0.8)); }
-      ctx.bezierCurveTo(rx * 0.72, chin + 12, rx * 0.96, chin + 6, rx * 0.92, chin - 6); ctx.closePath(); };
-    shp(lb, beard, () => hatch(-rx, chin - 6, rx, chin + 22, bTex, 0.35, 2.4, 0.8, 0.05));
+  if (fh === 6) {   // long beard: grows out of the jaw line, tapers to a rounded, wispy bottom; strokes follow the fall (v0.81 workshop: was a straight-sided block)
+    const lb = () => { ctx.beginPath(); ctx.moveTo(-rx * 0.95, chin - 9); ctx.bezierCurveTo(-rx * 1.0, chin + 2, -rx * 0.82, chin + 11, -rx * 0.5, chin + 16);
+      const n = 7; for (let i = 1; i <= n; i++) { const t = i / n, x = -rx * 0.5 + rx * t, dip = Math.sin(t * Math.PI) * 4.5;   // (wisps: a small point every other step, deepest in the middle)
+        ctx.quadraticCurveTo(x - rx * 0.07, chin + 17 + dip + (i % 2 ? 2.4 : 0.4) + dv(i * 3, 2), x, chin + 15.5 + dip * 0.8 + (i === n ? 0 : dv(i * 5, 3) * 0.6)); }
+      ctx.bezierCurveTo(rx * 0.82, chin + 11, rx * 1.0, chin + 2, rx * 0.95, chin - 9); ctx.closePath(); };
+    shp(lb, beard, () => { ctx.strokeStyle = bTex; ctx.globalAlpha = 0.35; ctx.lineWidth = 0.8;
+      for (let i = 0; i <= 12; i++) { const t = i / 12 - 0.5, x0 = t * rx * 1.9; ctx.beginPath(); ctx.moveTo(x0, chin - 8); ctx.quadraticCurveTo(x0 * 1.02, chin + 6, x0 * 0.55, chin + 22 - Math.abs(t) * 6); ctx.stroke(); }
+      ctx.globalAlpha = 1; });
   }
   if (fh === 13) { braid(0, chin + 1, 0.6, chin + 16, 0.8, 4.2, false, beard); rr(-2.2, chin + 14, 4.4, 1.8, 0.8, '#c8a040', false); }   // (braided beard: the braid hanging from the chin)
   if (bardy) { ctx.beginPath(); ctx.ellipse(0, my + 0.5, 5.5, 2.6, 0, 0, TAU); ctx.fillStyle = mixHex(skin, 0.15); ctx.fill(); }   // lips
@@ -4102,6 +4274,116 @@ const ABIL_DEFS = {
   rainMan: ab('S', '*', 'Rain Man', 'Plays better in rain and snow.', { gate: 'wet', any: true }),
   chemistry: ab('S', 'QB WR TE', 'Chemistry', 'A QB and a receiver who both have it: catch bonus on throws between them.', { any: true }),
 };
+// --- v0.82 offense job, phase 5: 94 new fits, abilities and STAR FACTORS (effect sizes in ABIL_FX below; events fired in xfLive / xfKickEnd)
+const ON = (e, n, o) => Object.assign({ e, n }, o || {});
+const ABIL_PRE82 = new Set(Object.keys(ABIL_DEFS));   // (the ids before v0.82: abilUp keeps their results exactly)
+Object.assign(ABIL_DEFS, {
+  // QB
+  sharpPencil: ab('F', 'QB', 'Sharpened Pencil', 'First throw of every drive is extra accurate.', { up: 'twoMinute' }),
+  cheatSheet: ab('F', 'QB', 'Cheat Sheet', 'Spots one extra blitzer before the snap.', { up: 'lookOff' }),
+  lookOff: ab('S', 'QB', 'Look-Off', 'Snap the aim late and eye readers bite.', { up: 'popQuiz' }),
+  twoMinute: ab('S', 'QB', 'Two-Minute Drill', 'Last two minutes: one more hot route.', { gate: 'late2', up: 'extraCredit' }),
+  honorRoll: ab('X', 'QB', 'Honor Roll', 'His receivers run every route to the inch.', { attr: 'awr', on: [ON('comp', 4, { c: true, r: ['inc', 'int'] })], off: [ON('inc', 2, { c: true, r: ['comp'] }), ON('int', 1)], onT: '4 completions in a row', offT: '2 incompletions in a row or a pick' }),
+  popQuiz: ab('X', 'QB', 'Pop Quiz', 'Every blitzer shown, every bluff exposed.', { attr: 'awr', on: [ON('blitzBeat', 2)], off: [ON('sackT', 1)], onT: '2 completions against a blitz', offT: 'sacked' }),
+  paperAirplane: ab('X', 'QB', 'Paper Airplane', 'His lobs drop right into stride.', { attr: 'pow', on: [ON('comp', 2, { v: 30 })], off: [ON('int', 1), ON('deepInc', 3, { c: true, r: ['comp'] })], onT: '2 completions of 30+ air yards', offT: 'a pick or 3 straight deep misses' }),
+  whiteOut: ab('X', 'QB', 'White-Out', 'His next would-be pick gets dropped.', { attr: 'acc', on: [ON('int', 1)], off: [ON('int', 1)], onT: 'his own interception', offT: 'used once' }),
+  extraCredit: ab('X', 'QB', 'Extra Credit', 'Third downs: sharper throws, surer hands.', { attr: 'acc', on: [ON('conv3', 3)], off: [ON('fail3', 1)], onT: '3 third downs converted through the air', offT: 'a failed third down' }),
+  // RB
+  softMitts: ab('F', 'RB', 'Soft Mitts', 'Never drops a swing or a screen.', { up: 'recess' }),
+  blitzPupil: ab('F', 'RB', 'Blitz Pupil', 'Picks up blitzers better.', { up: 'texasTwoStep' }),
+  recess: ab('S', 'RB', 'Recess', 'Nobody within 5 yards: a little more top speed.', { up: 'fieldTrip' }),
+  cutbackKid: ab('S', 'RB', 'Cutback Kid', 'No speed lost cutting back against the flow.', { up: 'pencilPusher' }),
+  texasTwoStep: ab('S', 'RB', 'Texas Two-Step', 'A free step on backers out of his break.', { up: 'screenDoor' }),
+  fieldTrip: ab('X', 'RB', 'Field Trip', 'His first cut every run is free.', { attr: 'spd', on: [ON('run', 1, { v: 20 }), ON('run', 2, { v: 10 })], off: [ON('tflT', 1)], onT: 'a 20+ run or two 10+ runs', offT: 'tackled for a loss' }),
+  pencilPusher: ab('X', 'RB', 'Pencil Pusher', 'Always falls forward for 2 more yards.', { attr: 'str', on: [ON('run', 3, { v: 4, c: true })], off: [ON('runShort', 2, { c: true, r: ['runOk'] })], onT: '3 straight runs of 4+', offT: 'stuffed twice in a row' }),
+  screenDoor: ab('X', 'RB', 'Screen Door', 'Screen blockers get out fast and land.', { attr: 'bal', on: [ON('catch1st', 2)], off: [ON('drop', 1), ON('catchStuff', 1)], onT: '2 catches for first downs', offT: 'a drop or a catch for a loss' }),
+  lateBell: ab('X', 'RB', 'Late Bell', 'Tacklers miss him more late in games.', { attr: 'bal', on: [ON('run', 15, { v: -99 })], off: [ON('fumT', 1)], onT: '15 carries', offT: 'a fumble' }),
+  lunchMoney: ab('X', 'RB', 'Lunch Money', 'Defensive backs only get arm tackles on him.', { attr: 'str', on: [ON('brk', 2)], off: [ON('runShort', 2, { c: true, r: ['runOk'] })], onT: '2 broken tackles', offT: 'dropped on first contact twice in a row' }),
+  // WR
+  lineLeader: ab('F', 'WR', 'Line Leader', 'Quicker start against off coverage.', { up: 'teachersPet' }),
+  sharpCorners: ab('F', 'WR', 'Sharp Corners', 'Square cuts take one step less.', { up: 'sitDownArtist' }),
+  teachersPet: ab('S', 'WR', "Teacher's Pet", 'Reads your aim a beat early.', { up: 'thirdAndClass' }),
+  tattletale: ab('S', 'WR', 'Tattletale', 'Bluffs never fool his blitz points.', { up: 'showAndTell' }),
+  sitDownArtist: ab('S', 'WR', 'Sit-Down Artist', 'Always finds the hole on curls and sits.', { up: 'origami' }),
+  backShoulder: ab('S', 'WR', 'Back Shoulder', 'Wins the back shoulder throw.', { up: 'doubleDutch' }),
+  doubleDutch: ab('X', 'WR', 'Double Dutch', 'Every DB bites on his first move.', { attr: 'agi', on: [ON('dblCatch', 1), ON('catch', 2, { v: 3 })], off: [ON('tgtInc', 2, { c: true, r: ['catch'] })], onT: 'a double move catch or 2 roomy catches', offT: '2 straight misses his way' }),
+  origami: ab('X', 'WR', 'Origami', 'His cuts lose no speed at all.', { attr: 'agi', on: [ON('catch', 2)], off: [ON('drop', 1)], onT: '2 catches on breaking routes', offT: 'a drop' }),
+  showAndTell: ab('X', 'WR', 'Show and Tell', 'Surer hands and a louder crowd.', { attr: 'ctc', on: [ON('celebChosen', 1)], off: [ON('tgtInc', 2, { c: true, r: ['catch'] })], onT: 'you celebrate his 20+ catch', offT: '2 straight misses his way' }),
+  paperCut: ab('X', 'WR', 'Paper Cut', 'First tackler takes a bad angle on slants.', { attr: 'spd', on: [ON('yac', 2, { v: 15 })], off: [ON('catchStuff', 2, { c: true, r: ['catch'] })], onT: '2 catches with 15+ after the catch', offT: 'first tackler drops him twice in a row' }),
+  thirdAndClass: ab('X', 'WR', 'Third and Class', 'Wide open at the sticks.', { attr: 'awr', on: [ON('conv3c', 2)], off: [ON('fail3', 1)], onT: '2 third down conversions', offT: 'a failed third down target' }),
+  // TE
+  deskMate: ab('F', 'TE', 'Desk Mate', 'Better double teams beside the tackle.', { up: 'hotRead' }),
+  lateSlip: ab('F', 'TE', 'Late Slip', 'His delayed routes fool linebackers.', { up: 'screenLead' }),
+  hotRead: ab('S', 'TE', 'Hot Read', 'Always spots the blitz off his side.', { up: 'studyHall' }),
+  screenLead: ab('S', 'TE', 'Screen Lead', 'His first screen block always lands.', { up: 'bigKid' }),
+  studyHall: ab('X', 'TE', 'Study Hall', 'Zone backers react late to him.', { attr: 'awr', on: [ON('catchShort', 3)], off: [ON('drop', 1)], onT: '3 catches under 10 yards', offT: 'a drop' }),
+  bigKid: ab('X', 'TE', 'Big Kid', 'DBs bounce off his first hit.', { attr: 'str', on: [ON('brk', 2), ON('contWin', 2)], off: [ON('catchStuff', 2, { c: true, r: ['catch'] })], onT: '2 broken tackles or contested wins', offT: 'tackled alone twice in a row' }),
+  threeHolePunch: ab('X', 'TE', 'Three-Hole Punch', 'His blocks open a wider lane.', { attr: 'str', on: [ON('cleanBlock', 3)], off: [ON('tflA', 1), ON('sackA', 1)], onT: '3 key run blocks', offT: 'his man makes a TFL or sack' }),
+  seamRipper: ab('X', 'TE', 'Seam Ripper', 'Safeties close late on his seam.', { attr: 'spd', on: [ON('catch', 1, { v: 20 })], off: [ON('tgtInc', 2, { c: true, r: ['catch'] })], onT: 'a 20+ seam or post catch', offT: '2 deep targets defended' }),
+  fieldDay: ab('X', 'TE', 'Field Day', 'Wins every box-out inside the 20.', { attr: 'ctc', on: [ON('rzCatch', 1)], off: [ON('rzFail', 2)], onT: 'a red zone touchdown', offT: '2 red zone misses' }),
+  // OL
+  stapler: ab('F', 'OL', 'Stapler', 'Harder to shed in the first second.', { up: 'secondLevel' }),
+  slipOut: ab('F', 'OL', 'Slip Out', 'Quicker release on screens.', { up: 'lateHands' }),
+  secondLevel: ab('S', 'OL', 'Second Level', 'Climbs to backers faster off a combo.', { up: 'convoy' }),
+  lateHands: ab('S', 'OL', 'Late Hands', 'Counter moves fail against him.', { up: 'threeRingBinder' }),
+  threeRingBinder: ab('X', 'OL', 'Three-Ring Binder', 'The linemen beside him hold longer too.', { attr: 'blk', on: [ON('cleanSet', 10, { c: true, r: ['pressA', 'sackA'] })], off: [ON('pressA', 1)], onT: '10 clean pass sets in a row', offT: 'gives up a pressure' }),
+  detention: ab('X', 'OL', 'Detention', 'A man he flattens stays down longer.', { attr: 'str', on: [ON('pancake', 2)], off: [ON('tflA', 1)], onT: '2 pancakes', offT: 'beaten for a TFL' }),
+  convoy: ab('X', 'OL', 'Convoy', 'His blocks in space always land.', { attr: 'spd', on: [ON('spaceBlock', 2)], off: [ON('blockFail', 1)], onT: '2 blocks in space', offT: 'a whiff' }),
+  teachersNotLooking: ab('X', 'OL', "Teacher's Not Looking", 'Beaten, he rides the rusher with no flag.', { attr: 'blk', on: [ON('cleanSet', 12, { c: true, r: ['pressA', 'sackA'] })], off: [ON('sackA', 1)], onT: '12 clean sets in a row', offT: 'gives up a sack' }),
+  // DL
+  heavyHands: ab('F', 'DL', 'Heavy Hands', 'His first punch staggers the blocker.', { up: 'noFreeLunch' }),
+  noFreeLunch: ab('S', 'DL', 'No Free Lunch', 'Let go too easily, he smells the screen.', { up: 'pencilSharpener' }),
+  containRules: ab('S', 'DL', 'Contain Rules', 'The QB never escapes his side.', { up: 'bellRinger' }),
+  stuntDouble: ab('S', 'DL', 'Stunt Double', 'His twists win faster.', { up: 'fireDrill' }),
+  pencilSharpener: ab('X', 'DL', 'Pencil Sharpener', 'His counter moves chain at once.', { attr: 'prs', on: [ON('hurry', 2)], off: [ON('pancakeT', 1), ON('rushNone', 8, { c: true, r: ['press'] })], onT: '2 hurries', offT: 'pancaked or a drive with no pressure' }),
+  bellRinger: ab('X', 'DL', 'Bell Ringer', 'His hurries spray throws wide.', { attr: 'str', on: [ON('sack', 1)], off: [ON('compOver', 3, { c: true, r: ['sack', 'press'] })], onT: 'a sack', offT: '3 straight completions' }),
+  recessBully: ab('X', 'DL', 'Recess Bully', 'Plays two gaps at once.', { attr: 'str', on: [ON('runStuff', 2)], off: [ON('runAt10', 1)], onT: '2 run stuffs', offT: 'a 10+ run through his gap' }),
+  paperShredder: ab('X', 'DL', 'Paper Shredder', 'Double teams on him break in a second.', { attr: 'prs', on: [ON('bat', 1), ON('forcedFum', 1)], off: [ON('rushNone', 10, { c: true, r: ['press'] })], onT: 'a batted ball or a strip', offT: 'a long stretch with no pressure' }),
+  fireDrill: ab('X', 'DL', 'Fire Drill', 'Instant get-off on third and long.', { attr: 'prs', on: [ON('hurry3', 1)], off: [ON('conv3A', 1)], onT: 'a third down pressure', offT: 'a third and 5+ converted' }),
+  // LB
+  screenEyes: ab('F', 'LB', 'Screen Eyes', 'Reads screens sooner.', { up: 'hallMonitor' }),
+  hallMonitor: ab('S', 'LB', 'Hall Monitor', 'Bumps every crosser through his zone.', { up: 'answerKey' }),
+  mugShot: ab('S', 'LB', 'Mug Shot', 'His gap bluff always draws a false point.', { up: 'snowDay' }),
+  spyGlass: ab('S', 'LB', 'Spy Glass', 'As a spy, the QB never gets far.', { up: 'lineCutter' }),
+  answerKey: ab('X', 'LB', 'Answer Key', 'Knows run or pass and the gap at the snap.', { attr: 'cov', on: [ON('stop2', 2)], off: [ON('runAt10', 1), ON('missTk', 1)], onT: '2 run stops for 2 or less', offT: 'a 10+ run or a missed tackle' }),
+  substituteTeacher: ab('X', 'LB', 'Substitute Teacher', 'Covers backs and tight ends like a DB.', { attr: 'cov', on: [ON('pbu', 1), ON('int', 1)], off: [ON('covCatch', 2, { c: true, r: ['covInc'] })], onT: 'a breakup or a pick', offT: '2 straight catches on him' }),
+  snowDay: ab('X', 'LB', 'Snow Day', 'His blitz is never arrowed or pointed out.', { attr: 'spd', on: [ON('sack', 1), ON('blitzHit', 2)], off: [ON('rushNone', 4, { c: true, r: ['press'] })], onT: 'a sack or 2 pressures blitzing', offT: 'picked up again and again' }),
+  dodgeball: ab('X', 'LB', 'Dodgeball', 'Big hits stun and tackles stick.', { attr: 'str', on: [ON('bigHit', 1), ON('forcedFum', 1)], off: [ON('missTk', 1)], onT: 'a hit stick or a forced fumble', offT: 'a missed tackle' }),
+  lineCutter: ab('X', 'LB', 'Line Cutter', 'Slips the first blocker on his fit.', { attr: 'spd', on: [ON('tfl', 1)], off: [ON('runAt10', 1)], onT: 'a tackle for loss', offT: 'a run of 10+' }),
+  // CB
+  stickyNote: ab('F', 'CB', 'Sticky Note', 'Stays on the hip out of breaks.', { up: 'copycat' }),
+  filmStudy: ab('F', 'CB', 'Film Study', 'Bites less on double moves.', { up: 'trapDoor' }),
+  copycat: ab('S', 'CB', 'Copycat', 'Release fakes never beat him clean.', { up: 'island' }),
+  trapDoor: ab('S', 'CB', 'Trap Door', 'Jumps hitches and flats from a squat.', { up: 'pickPocket' }),
+  permanentRecord: ab('X', 'CB', 'Permanent Record', 'Jumps any route that man already ran.', { attr: 'cov', on: [ON('pbu', 2)], off: [ON('covCatch', 1, { v: 15 })], onT: '2 breakups', offT: 'a 15+ catch on him' }),
+  pickPocket: ab('X', 'CB', 'Pick Pocket', 'Breakups from behind become strips.', { attr: 'cov', on: [ON('covInc', 3)], off: [ON('tdA', 1)], onT: '3 targets defended', offT: 'a touchdown on him' }),
+  island: ab('X', 'CB', 'Island', 'His safety help shades the other way.', { attr: 'cov', on: [ON('covInc', 3, { c: true, r: ['covCatch'] })], off: [ON('covCatch', 1, { v: 10 })], onT: 'no catches on 3 targets', offT: 'a 10+ catch' }),
+  wanderingEyes: ab('X', 'CB', 'Wandering Eyes', 'Reads your aim exactly while he looks.', { attr: 'cov', on: [ON('pbu', 1)], off: [ON('lookedOff', 1), ON('covCatch', 1, { v: 20 })], onT: 'a breakup watching the QB', offT: 'beaten by a look-off' }),
+  // S
+  pokerFace: ab('F', 'S', 'Poker Face', 'His pre-snap fakes fool more points.', { up: 'eyesOwnPaper' }),
+  eyesOwnPaper: ab('S', 'S', 'Eyes on Your Own Paper', 'Can never be looked off.', { up: 'splitDifference' }),
+  lostAndFound: ab('S', 'S', 'Lost and Found', 'Every tipped ball near him is a pick try.', { up: 'lastLine' }),
+  lateRotation: ab('S', 'S', 'Late Rotation', 'Rotates at the snap with no tell.', { up: 'fireAlarm' }),
+  finalExam: ab('X', 'S', 'Final Exam', 'More range and a faster break.', { attr: 'cov', on: [ON('stop2', 1)], off: [ON('tdA', 1)], onT: 'a fourth quarter stop in a one score game', offT: 'a touchdown allowed' }),
+  crossingGuard: ab('X', 'S', 'Crossing Guard', 'Walls every crosser in his zone.', { attr: 'str', on: [ON('crosserHit', 2)], off: [ON('covCatch', 1, { v: 15 })], onT: '2 hits or breakups on crossers', offT: 'a 15+ crosser' }),
+  lastLine: ab('X', 'S', 'Last Line', 'Never misses as the last man.', { attr: 'str', on: [ON('tklLast', 1)], off: [ON('missTk', 1)], onT: 'a touchdown saving tackle', offT: 'a missed tackle' }),
+  splitDifference: ab('X', 'S', 'Split the Difference', 'Covers two deep threats at once.', { attr: 'cov', on: [ON('deepDef', 1)], off: [ON('allowed', 1, { v: 25 })], onT: 'a deep ball defended', offT: 'beaten for 25+' }),
+  fireAlarm: ab('X', 'S', 'Fire Alarm', 'His blitz stays hidden until the snap.', { attr: 'spd', on: [ON('blitzHit', 1)], off: [ON('rushNone', 2, { c: true, r: ['press'] })], onT: 'a pressure on a safety blitz', offT: 'picked up' }),
+  // K
+  cleanPlant: ab('F', 'K', 'Clean Plant', 'Mud and puddles never bother him.', { up: 'doinkLuck' }),
+  doinkLuck: ab('S', 'K', 'Doink Luck', 'Doinks bounce in most of the time.', { up: 'goldStar' }),
+  onsideArtist: ab('S', 'K', 'Onside Artist', 'Better onside kicks.', { up: 'skyWriter' }),
+  goldStar: ab('X', 'K', 'Gold Star', 'A wider green on the meter.', { attr: 'kac', on: [ON('fgMade', 3, { c: true, r: ['fgMiss'] })], off: [ON('fgMiss', 1)], onT: '3 makes in a row', offT: 'a miss' }),
+  longDivision: ab('X', 'K', 'Long Division', 'More range, no fade.', { attr: 'kpw', on: [ON('fgMade', 1, { v: 45 })], off: [ON('fgMiss45', 1)], onT: 'a make from 45+', offT: 'a miss from 45+' }),
+  buzzerBeater: ab('X', 'K', 'Buzzer Beater', 'Icing only fires him up.', { attr: 'poi', on: [ON('fgLate', 1)], off: [ON('fgMiss', 1)], onT: 'a make in the last 2 minutes of a half', offT: 'a miss' }),
+  skyWriter: ab('X', 'K', 'Sky Writer', 'More hang time, more muffs.', { attr: 'kpw', on: [ON('puntIn10', 1)], off: [ON('puntTB', 1), ON('puntRet', 1, { v: 15 })], onT: 'a punt downed inside the 10', offT: 'a touchback or a 15+ return' }),
+  // any position
+  firstDay: ab('S', '*', 'First Day of School', 'Plays better in week 1.', { gate: 'week1', any: true }),
+  seniorYear: ab('S', '*', 'Senior Year', 'Plays better in his contract year.', { gate: 'senior', any: true }),
+  groupProject: ab('S', '*', 'Group Project', 'Bonus when 3+ teammates on the field have it.', { gate: 'group', any: true }),
+  roadTrip: ab('S', '*', 'Road Trip', 'Plays better the louder the road crowd.', { gate: 'road', any: true }),
+  summerSchool: ab('S', '*', 'Summer School', 'More XP from practice.', { any: true }),
+});
 const ABIL_ATTR_NAME = { acc: 'ACCURACY', awr: 'AWARENESS', pow: 'THROW POWER', ctc: 'CATCHING', agi: 'ROUTE RUNNING', spd: 'SPEED', str: 'STRENGTH', bal: 'BALANCE',
                          blk: 'PASS BLOCK', rbk: 'RUN BLOCK', prs: 'PASS RUSH', tck: 'TACKLING', cov: 'COVERAGE', kac: 'ACCURACY', kpw: 'KICK POWER', poi: 'POISE' };
 // how an old (Madden-named) ability turns into the new one: group -> old id -> [F, S, X] (a group's '*' row = anything not listed)
@@ -4153,9 +4435,13 @@ const abilName = id => (ABIL_DEFS[id] || {}).name || id;
 function abilPool(group, tier, any) {   // every id of this tier a man of this group can roll (any = the any-position ones only / none)
   return Object.keys(ABIL_DEFS).filter(k => { const d = ABIL_DEFS[k]; return d.tier === tier && d.pos.includes(group) && (any == null || !!d.any === any); });
 }
-function abilUp(id, group) {   // the id one tier up (the same line), or the group's first star factor
+function abilUp(id, group, p) {   // the id one tier up (the same line), or the group's first star factor
   const d = ABIL_DEFS[id], u = d && d.up;
   const to = typeof u === 'string' ? u : u && u[group];
+  if (p && p.name && d && d.tier === 'S' && !ABIL_PRE82.has(id)) {   // (v0.82 finish job: a new ability's man can reach any of his group's star factors no row points to: his own row's up or one of those, by his name)
+    const pool = abilOrphans(group), all = to && ABIL_DEFS[to] ? [to, ...pool] : pool;
+    if (all.length) return all[Math.floor(abilHash(p.name + ':xf') * all.length)];
+  }
   return to && ABIL_DEFS[to] ? to : (ABIL_MIGRATE[group] || {})['*'] ? ABIL_MIGRATE[group]['*'][TIER_IX[d ? d.tier : 'F'] + 1] || null : null;
 }
 // an old save's / the stock data's Madden-named ability -> the new id of the same tier (players keep their tier); kickers without one get a stable roll
@@ -4186,9 +4472,16 @@ function abilTip(id) {
   if (d.tier !== 'X') return `${d.name}: ${d.tip}`;
   return `${d.name}: ${d.tip} ON: ${d.onT}. OFF: ${d.offT}. +${XF_BOOST.amt} ${ABIL_ATTR_NAME[d.attr] || d.attr} while active.`;
 }
+const ABIL_ORPHAN_X = {};   // group -> star factors that no ability's `up` leads to (built once)
+function abilOrphans(group) {
+  if (ABIL_ORPHAN_X[group]) return ABIL_ORPHAN_X[group];
+  const hit = new Set();
+  for (const k in ABIL_DEFS) { const u = ABIL_DEFS[k].up; if (typeof u === 'string') hit.add(u); else if (u) for (const g in u) hit.add(u[g]); }
+  return (ABIL_ORPHAN_X[group] = Object.keys(ABIL_DEFS).filter(k => ABIL_DEFS[k].tier === 'X' && !hit.has(k) && !ABIL_DEFS[k].any && ABIL_DEFS[k].pos.includes(group)));
+}
 function abilAfter(p, to) {   // the id he would have after moving up to tier `to` (shop / red star previews)
   let id = p.ability, g = 3;
-  while (id && ABIL_DEFS[id] && TIER_IX[ABIL_DEFS[id].tier] < TIER_IX[to] && g--) id = abilUp(id, p.group);
+  while (id && ABIL_DEFS[id] && TIER_IX[ABIL_DEFS[id].tier] < TIER_IX[to] && g--) id = abilUp(id, p.group, p);
   return id;
 }
 // effect sizes (x = multiplier, + = added). Fits are small, Abilities bigger; Star Factor effects are under xf*.
@@ -4217,6 +4510,10 @@ const ABIL_GATE = {
   q4lead: p => game.quarter >= 4 && abLead(p) > 0,
   finish: () => (down === 3 && lineToGain - los >= 7 * YL) || ABIL_GATE.late2(),
   home: p => !!MATCH.home && (p.team === 'off') === (MATCH.home === 'you'),
+  road: p => !!MATCH.home && (p.team === 'off') !== (MATCH.home === 'you'),   // (v0.82 Road Trip)
+  week1: () => typeof season !== 'undefined' && !!season && !exhibition && (season.week | 0) <= 1,   // (v0.82 First Day of School)
+  senior: p => !!(p.src && (p.src.years ?? p.src.yrs ?? p.src.contract) === 1),   // (v0.82 Senior Year: his deal's last year)
+  group: p => { let n = 0; const L = allPlayers(), id = p.src && p.src.ability; for (let i = 0; i < L.length; i++) if (L[i] !== p && L[i].team === p.team && L[i].src && L[i].src.ability === id) n++; return n >= 3; },   // (v0.82 Group Project)
   revenge: p => { const s = p.src, opp = p.team === 'off' ? MATCH.opp : MATCH.you; return !!(s && s.exTeams && s.exTeams.includes(opp)); },
   playoff: () => !!MATCH.playoff, wet: () => wxP() > ABIL_GATE_WET,
 };
@@ -4239,7 +4536,8 @@ function abilRz(p) {
   if (!d || !d.any || tut) return 0;
   const id = s.ability, F = ABIL_FX;
   if (id === 'homeCooking') return abilOn(p, id) ? F.home * pulseLvl() : 0;
-  return abilOn(p, id) ? (id === 'revengeGame' ? F.revenge : id === 'primeTime' ? F.prime : id === 'rainMan' ? F.rain : 0) : 0;
+  if (id === 'roadTrip') return abilOn(p, id) ? F.roadTrip * pulseLvl() : 0;   // (v0.82)
+  return abilOn(p, id) ? (id === 'revengeGame' ? F.revenge : id === 'primeTime' ? F.prime : id === 'rainMan' ? F.rain : id === 'firstDay' ? F.firstDay : id === 'seniorYear' ? F.seniorYear : id === 'groupProject' ? F.groupProject : 0) : 0;
 }
 // catch modifiers for receiver r with defender `cover` (null = open) at the catch: pbu = x breakup odds, cont = x contested catch odds,
 // add = + catch odds, sure = catch floor, noPbu = no breakup roll, lock = the cover man's Lockdown (breakup / pick roll instead)
@@ -4252,7 +4550,21 @@ function abilCatchFx(r, cover, onHim, kind) {
   if (abilOn(r, 'securityBlanket') && cover && !cover.man && (r.x - los) / YL < F.blanket.yd) o.noPbu = true;
   if (abilOn(r, 'viseGrip')) o.sure = 0.995;
   if (abilOn(r, 'goalLineMagnet') && ABIL_GATE.in10()) o.noPbu = true;   // (Goal Line Magnet: open every play inside the 10)
+  // (v0.82 finish job: Soft Mitts, Extra Credit, Show and Tell, Third and Class)
+  if (abilOn(r, 'softMitts') && r === rb && r.route && (r.route.screen || r.route.name === 'Swing')) o.sure = Math.max(o.sure, 0.995);
+  if (down === 3 && xfOn(q, 'extraCredit')) o.add += F.extraCredit.add;
+  if (xfOn(r, 'showAndTell')) o.add += F.showAndTell.add;
+  if (down === 3 && xfOn(r, 'thirdAndClass') && Math.abs(r.x - lineToGain) < F.thirdAndClass.yd * YL) { o.add += F.thirdAndClass.add; o.pbu *= F.thirdAndClass.pbu; }
+  const rk = r.route && typeof routeKind === 'function' ? (r.num | 0) + ':' + routeKind(r.route) : null, seen = !!(rk && game.prSeen && game.prSeen[rk]);   // (Permanent Record: routes each man has run at a defender this game)
+  if (rk) (game.prSeen || (game.prSeen = {}))[rk] = 1;
   if (!cover) return o;
+  if (onHim && xfOn(r, 'fieldDay') && FIELD - los < 20 * YL) o.cont *= 1 + F.fieldDay;
+  if (xfOn(cover, 'substituteTeacher') && (r === rb || r.isTE)) o.add -= F.substituteTeacher;
+  if (xfOn(cover, 'pickPocket') && cover.x < r.x) o.pbu *= F.pickPocket;   // (from behind)
+  if (xfOn(cover, 'island') && cover.man === r) o.add -= F.island;
+  if (xfOn(cover, 'crossingGuard') && abCrosser(r)) o.pbu *= F.crossingGuard;
+  if (abilOn(cover, 'hallMonitor') && !cover.man && abCrosser(r)) o.pbu *= F.hallMonitor;
+  if (seen && xfOn(cover, 'permanentRecord')) { o.pbu *= F.permanentRecord.pbu; o.add -= F.permanentRecord.add; }
   const taller = abHt(r) > abHt(cover), anti = abilOn(cover, 'antiMoss');
   if (onHim) {
     if (abilOn(r, 'mosser') && (taller || jump) && !anti) o.cont *= 1 + F.mosser;
@@ -4274,7 +4586,12 @@ function abilMiss(c, d, miss, o) {
   if (move && xfOn(c, 'jukeMachine')) miss = Math.min(0.95, miss * XFX.jukeMachine);
   if (o.first && c === playCatcher && abilOn(c, 'yacMonster')) miss += F.yacMonster;
   if (abilOn(c, 'bellCow') && s && s.bcD === ABIL_ST.drive) miss += Math.min(F.bellCow.max, F.bellCow.per * Math.max(0, (s.bcN || 0) - 1));
+  if (xfOn(c, 'lateBell') && game.quarter >= 4) miss += F.lateBell;   // (v0.82 finish job: Late Bell = fourth quarter / OT only)
+  if (xfOn(c, 'lunchMoney') && (d.role === 'CB' || d.role === 'S')) miss += F.lunchMoney;
+  if (o.first && xfOn(c, 'bigKid') && (d.role === 'CB' || d.role === 'S')) miss += F.bigKid;
+  if (o.first && c === playCatcher && xfOn(c, 'paperCut') && c.route && /slant|drag|shallow/i.test(c.route.name || '')) miss += F.paperCut;
   miss = Math.min(0.95, miss);
+  if (xfOn(d, 'dodgeball')) miss *= F.dodgeball;
   if (abilOn(d, 'goalLineStand') && isRunPlay && !abReturning(c)) miss = Math.min(miss, 1 - F.glStand);
   if (o.first && abReturning(c) && (abilOn(c, 'returnMan') || xfOn(c, 'houseCall'))) miss = 1;
   if (o.first && c.truck && abilOn(c, 'goalLineBack')) miss = 1;
@@ -4293,7 +4610,32 @@ function abilSpdK(p) {
   if (p.pulling && abilOn(p, 'puller')) k *= F.puller;
   if (p.team === 'def' && clock < F.getOff.t && abilOn(p, 'getOff')) k *= F.getOff.spd;
   if (p.team === 'def' && state === 'flight' && abilOn(p, 'range') && (ball.tx || 0) - los >= F.deepThreat.yd * YL) k *= F.range;
+  // (v0.82 finish job) Recess, Line Leader, Final Exam, Fire Drill, Second Level, Spy Glass (on the QB he spies)
+  if (p.hasBall && abilOn(p, 'recess') && abAlone(p, F.recess.yd)) k *= F.recess.spd;
+  if (p.team === 'off' && !p.hasBall && clock < F.lineLeader.t && abilOn(p, 'lineLeader') && p.route && abOffCov(p)) k *= F.lineLeader.spd;
+  if (p.team === 'def' && xfOn(p, 'finalExam') && game.quarter >= 4) k *= F.finalExam.spd;
+  if (p.team === 'def' && clock < F.getOff.t && xfOn(p, 'fireDrill') && down === 3 && lineToGain - los >= F.fireDrill.ltg * YL) k *= F.fireDrill.spd;
+  if (p.team === 'off' && abilOn(p, 'secondLevel') && isRunPlay && state === 'run' && p.assign && !dl.includes(p.assign)) k *= F.secondLevel;
+  if (p === qb && p.hasBall && state !== 'pre') for (const d of back7) if (d.spy && abilOn(d, 'spyGlass') && dist(d, p) < F.spyGlass.yd * YD) { k *= F.spyGlass.spd; break; }
   return k;
+}
+const abAlone = (p, yd) => { for (const d of dl) if (dist(d, p) < yd * YD) return false; for (const d of back7) if (dist(d, p) < yd * YD) return false; return true; };
+const abOffCov = p => { for (const d of back7) if (d.man === p) return d.x - p.x > ABIL_FX.lineLeader.yd * YL; return true; };   // (off coverage: his man gives him a cushion, or zone)
+const abCrosser = r => !!r.route && /drag|shallow|cross|mesh|dig|over/i.test(r.route.name || '');
+// x throw error (throwBall): Sharpened Pencil = the first throw of each drive, Extra Credit = third down, Bell Ringer = a throw under his pressure sprays
+function abilThrowK(P) {
+  const F = ABIL_FX, s = P && P.src; let k = 1;
+  if (!s || tut) return 1;
+  if (s.ability === 'sharpPencil' && s.spD !== ABIL_ST.drive) { s.spD = ABIL_ST.drive; if (abilOn(P, 'sharpPencil')) k *= F.sharpPencil; }
+  if (down === 3 && xfOn(P, 'extraCredit')) k *= F.extraCredit.acc;
+  for (const r of dl) if (xfOn(r, 'bellRinger') && dist(r, P) < F.bellRinger.yd * YD) { k *= F.bellRinger.err; break; }
+  return k;
+}
+// carrier change of direction x (steer's accel): Cutback Kid = cutting back against the flow, Field Trip = his first cut of a run
+function abilCutK(p) {
+  const s = p.src; if (!s || (s.ability !== 'cutbackKid' && s.ability !== 'fieldTrip') || tut) return 1;
+  if (s.ability === 'fieldTrip') return xfOn(p, 'fieldTrip') && clock - runStart < ABIL_FX.fieldTrip.t ? ABIL_FX.fieldTrip.k : 1;
+  return isRunPlay && rb.runSide && (p.vy || 0) * rb.runSide < 0 && abilOn(p, 'cutbackKid') ? ABIL_FX.cutbackKid : 1;
 }
 // x a defender's reaction time to a throw (defendBall)
 function abilReactK(d) {
@@ -4304,6 +4646,15 @@ function abilReactK(d) {
   if (abilOn(d, 'robber') && !d.man && air < XFX.jumpRoute.yd && Math.abs((ball.ty || MID) - MID) < F.seamBuster.w * YD) k /= F.robber;
   if (xfOn(d, 'jumpTheRoute') && air < XFX.jumpRoute.yd) k *= XFX.jumpRoute.react;
   if (xfOn(thrower(), 'tunnelVision')) k *= XFX.tunnel.react;
+  const t = tgt;   // (v0.82 finish job)
+  if (t && d.role === 'LB' && !d.man && xfOn(t, 'studyHall')) k *= F.studyHall;
+  if (t && d.role === 'LB' && t.isTE && abilOn(t, 'lateSlip')) k *= F.lateSlip;
+  if (t && d.role === 'S' && xfOn(t, 'seamRipper') && Math.abs(t.y - MID) < F.seamBuster.w * YD) k *= F.seamRipper;
+  if (abilOn(d, 'trapDoor') && air < F.trapDoor.yd) k /= F.trapDoor.k;
+  if (abilOn(d, 'stickyNote') && d.man) k *= F.stickyNote;
+  if (xfOn(d, 'finalExam') && game.quarter >= 4) k *= F.finalExam.react;
+  if (xfOn(d, 'splitDifference') && air >= F.splitDifference.yd) k *= F.splitDifference.react;
+  if (abilOn(d, 'noFreeLunch') && typeof SC2 !== 'undefined' && SC2 && SC2.go) k *= F.noFreeLunch;   // (No Free Lunch: let go easily = he smells the screen; reads SCREEN2's release)
   return k;
 }
 const abilPanK = b => (abilOn(b, 'roadGrader') ? ABIL_FX.roadGrader : 1) * (isRunPlay && abilOn(b, 'pancakeMachine') ? ABIL_FX.pancakeMachine : 1);   // pancake odds x
@@ -4316,6 +4667,20 @@ function abilProt() {
   const dtm = dl.find(d => xfOn(d, 'doubleTeamMagnet'));
   if (dtm) { if (dtm.shedAt < 50) dtm.shedAt *= F.dtm.self; const o = dl.filter(d => d !== dtm && d.shedAt < 50).sort((a, b) => a.shedAt - b.shedAt)[0]; if (o) o.shedAt *= F.dtm.free; }
   if (rb && rb.route && abilOn(rb, 'screenSpecialist')) for (const d of dl) if (d.shedAt < 50) d.shedAt *= F.screen;
+  // (v0.82 finish job) Stapler, Three-Ring Binder (the men beside him), Desk Mate (the tackle beside him), Heavy Hands, Stunt Double, Fire Drill, Paper Shredder
+  for (let i = 0; i < ols.length; i++) {
+    const o = ols[i], d = o.assign; if (!d || d.shedAt == null || d.shedAt >= 50) continue;
+    if (abilOn(o, 'stapler')) d.shedAt *= F.stapler;
+    if ((i > 0 && xfOn(ols[i - 1], 'threeRingBinder')) || (i < ols.length - 1 && xfOn(ols[i + 1], 'threeRingBinder'))) d.shedAt *= F.threeRingBinder;
+  }
+  for (const t of tes) if (abilOn(t, 'deskMate')) { const tk = Math.abs(ols[0].y - t.y) < Math.abs(ols[ols.length - 1].y - t.y) ? ols[0] : ols[ols.length - 1], d = tk.assign; if (d && d.shedAt != null && d.shedAt < 50) d.shedAt *= F.deskMate; }
+  for (const d of dl) {
+    if (d.shedAt == null || d.shedAt >= 50) continue;
+    if (abilOn(d, 'heavyHands')) d.shedAt = Math.max(0.2, d.shedAt - F.heavyHands);
+    if (abilOn(d, 'stuntDouble') && (d.stLoop || d.stCrash)) d.shedAt *= F.stuntDouble;
+    if (xfOn(d, 'fireDrill') && down === 3 && lineToGain - los >= F.fireDrill.ltg * YL) d.shedAt *= F.fireDrill.shed;
+    if (xfOn(d, 'paperShredder')) { let n = 0; for (const o of ols) if (o.assign === d) n++; if (n >= 2) d.shedAt = Math.min(d.shedAt, clock + F.paperShredder.pro); }
+  }
 }
 // run blocks: one pass at the handoff (shed times are absolute play-clock seconds)
 function abilRunBlocks() {
@@ -4325,10 +4690,16 @@ function abilRunBlocks() {
     const on = blk.filter(b => b.assign === d);
     let k = abilOn(d, 'runStuffer') ? F.runStuffer : 1;
     if (on.some(b => abilOn(b, 'sealBlock'))) k *= F.sealBlock;
+    if (on.some(b => xfOn(b, 'threeHolePunch'))) k *= F.threeHolePunch;   // (v0.82 finish job: Three-Hole Punch, Stapler, Desk Mate doubles, Recess Bully, Paper Shredder)
+    if (on.some(b => abilOn(b, 'stapler'))) k *= F.stapler;
+    if (on.length >= 2 && on.some(b => abilOn(b, 'deskMate'))) k *= F.deskMate;
+    if (xfOn(d, 'recessBully')) k *= F.recessBully;
+    if (on.length >= 2 && xfOn(d, 'paperShredder')) k *= F.paperShredder.run;
     if (on.some(b => xfOn(b, 'humanWall'))) { d.shedAt = 99; continue; }
     held(d, k);
   }
   for (const o of ols.filter(o => xfOn(o, 'leadWall'))) [...dl, ...back7].filter(d => d.shedAt != null).sort((a, b) => dist(a, o) - dist(b, o)).slice(0, 2).forEach(d => held(d, F.leadWall));
+  for (const d of back7) if (xfOn(d, 'lineCutter')) held(d, F.lineCutter);   // (Line Cutter: slips the first blocker on his fit)
 }
 // kicker abilities: K = a roster entry, a live player (src) or kickP's wrapper
 function kAb(K, id) {
@@ -4337,10 +4708,10 @@ function kAb(K, id) {
   const d = ABIL_DEFS[id];
   return !!d && (d.tier !== 'X' || !!(s.xf && s.xf.on && !s.xf.hidden));
 }
-const kRangeYd = K => (kAb(K, 'bigLeg') ? ABIL_FX.bigLeg : 0) + (kAb(K, 'moonShot') ? XFX.moonShot : 0);
+const kRangeYd = K => (kAb(K, 'bigLeg') ? ABIL_FX.bigLeg : 0) + (kAb(K, 'moonShot') ? XFX.moonShot : 0) + (kAb(K, 'longDivision') ? ABIL_FX.longDivision : 0);
 function kickWxLoss(K) {   // odds lost to the weather on a kick
   if (typeof wxLive !== 'function' || !wxLive() || kAb(K, 'automatic')) return 0;
-  const wk = kAb(K, 'weatherman') ? ABIL_FX.weatherman : kAb(K, 'windRead') ? ABIL_FX.windRead : 1, rk = kAb(K, 'weatherman') ? ABIL_FX.weatherman : 1;
+  const wk = kAb(K, 'weatherman') ? ABIL_FX.weatherman : kAb(K, 'windRead') ? ABIL_FX.windRead : 1, rk = kAb(K, 'cleanPlant') ? ABIL_FX.cleanPlant : kAb(K, 'weatherman') ? ABIL_FX.weatherman : 1;   // (Clean Plant: mud and puddles cost him nothing)
   return KICK_WX.wind * Math.min(1, (WXI.mph || 0) / 30) * wk + (KICK_WX.wet * wxP() + (wxExt() === 'storm' ? WX_X.storm.kickLoss : 0)) * rk;   // (thunderstorm: more lost)
 }
 function kPuntSpot(k, lx) {   // the punt's landing spot (world x; the ball goes toward 0): Pin Point = right on his aim, Coffin Corner = pulled toward the goal line
@@ -4425,6 +4796,19 @@ function wearRest() { ABIL_ST.drive++; wearFreshArm = true; for (const [k, v] of
 // Star Factors (code name X-Factors; tier 'X'): off at the start of a game; TURN ON when any `on` condition of the player's
 // ABIL_DEFS entry is met, TURN OFF (knockout) when any `off` condition is. Fits / Abilities are always on (abilOn).
 // State on the star's roster entry: star.xf = { on, c (on counters), o (off counters), ko (knockouts this game), dr (drive), cl (clutch used) }.
+// v0.82 effect sizes of the phase 5 rows (fits ~5-10%, abilities ~10-20% or a rule in their situation, star factors big)
+Object.assign(ABIL_FX, { sharpPencil: 0.85, cheatSheet: 1, lookOff: 0.3, twoMinute: 1, softMitts: 1, blitzPupil: 1.1, recess: { yd: 5, spd: 1.04 }, cutbackKid: 1.3,
+  sharpCorners: 0.8, teachersPet: { cone: 1.3, look: 0.5 }, sitDownArtist: 1, backShoulder: 1.5, lineLeader: { spd: 1.08, t: 1, yd: 5 }, deskMate: 1.1, lateSlip: 1.1, hotRead: 1,
+  stapler: 1.1, slipOut: 1.25, secondLevel: 1.15, lateHands: 0.85, heavyHands: 0.3, noFreeLunch: 0.6, containRules: 1, stuntDouble: 0.85, screenEyes: 0.8,
+  hallMonitor: 1.25, mugShot: 1, spyGlass: { yd: 8, spd: 0.9 }, stickyNote: 0.92, filmStudy: 0.85, copycat: 0.5, trapDoor: { yd: 6, k: 1.15 }, pokerFace: 1.5, eyesOwnPaper: 1, lostAndFound: { yd: 3 },
+  lateRotation: 1, cleanPlant: 0, doinkLuck: 0.65, onsideArtist: 1.15, firstDay: 0.5, seniorYear: 0.5, groupProject: 0.5, roadTrip: 0.5, summerSchool: 1.2,
+  texasTwoStep: 0.25, tattletale: 1, screenLead: 1, xfScreenDoor: 1.35, xfOrigami: 0, xfHonorRoll: 0,
+  // (finish job: the star factors' sizes; pbu > 1 = more breakups, react < 1 = quicker, miss = + tackle miss odds)
+  paperAirplane: 1.3, extraCredit: { acc: 0.75, add: 0.05 }, fieldTrip: { t: 1.2, k: 1.6 }, pencilPusher: 2, lateBell: 0.1, lunchMoney: 0.15, doubleDutch: 1.6, showAndTell: { add: 0.05, crowd: 0.8 },
+  paperCut: 0.2, thirdAndClass: { yd: 3, add: 0.05, pbu: 0.6 }, studyHall: 1.25, bigKid: 0.3, threeHolePunch: 1.3, seamRipper: 1.25, fieldDay: 0.5, threeRingBinder: 1.12, detention: 1.6,
+  pencilSharpener: 0.4, bellRinger: { yd: 3, err: 1.5 }, recessBully: 0.75, paperShredder: { pro: 1, run: 0.6 }, fireDrill: { spd: 1.12, shed: 0.8, ltg: 5 }, substituteTeacher: 0.08, dodgeball: 0.7,
+  lineCutter: 0.5, permanentRecord: { pbu: 1.6, add: 0.06 }, pickPocket: 1.5, island: 0.06, finalExam: { spd: 1.04, react: 0.85 }, crossingGuard: 1.4, splitDifference: { yd: 15, react: 0.85 },
+  goldStar: 1.3, longDivision: 6, skyWriter: { hang: 1.15, muff: 1.6 } });
 const XF_RULES = Object.fromEntries(Object.entries(ABIL_DEFS).filter(([, d]) => d.tier === 'X').map(([k, d]) => [k, { on: d.on || [], off: d.off || [], clutch: !!d.clutch }]));
 const XF_FLOW = {
   again: 1.5, againMax: 2,     // after a knockout he needs again x the trigger to come back (compounds per knockout, at most againMax times)
@@ -4554,6 +4938,19 @@ let pickThrown = false;   // this play's pass was intercepted
 let xfHit = null, xfAir = 0, xfDrop = false, xfCont = 0, xfPicker = null;   // this play: the sacker / tackler, air yards of the catch, a drop, defenders on the catch, the interceptor
 const xfS = p => p && p.src;
 // a live scrimmage play just ended
+let xfC20 = null;
+function xfLive82(E, yds, next) {   // a completion: the v0.82 events (blitz beaten, first down catch, double move, short / YAC, screen and space blocks, crossers)
+  const c = playCatcher, rt = c && c.route, k = rt ? routeKind(rt) : '';
+  if (back7.some(d => d.blitz)) E(qb, 'blitzBeat');
+  if (next >= lineToGain) E(c, 'catch1st');
+  if (rt && rt.double) E(c, 'dblCatch');
+  if (yds < 10) E(c, 'catchShort');
+  xfC20 = yds >= 20 ? c : null;   // (Show and Tell: a celebration you choose next)
+  E(c, 'yac', yds - xfAir);
+  if (yds >= 5) for (const b of [...ols, ...recs]) if (b !== c && b.assign && state === 'done') E(b, typeof SC2 !== 'undefined' && SC2 && SC2.jobs && SC2.men.includes(b) ? 'screenBlock' : 'spaceBlock');
+  if ((k === 'drag' || k === 'shallow' || k === 'shallowhi' || k === 'deepcross' || k === 'overdeep' || k.startsWith('mesh')) && xfHit) E(xfHit, 'crosserHit');
+  if (aiOff() && ai && ai.c2 && ai.c2.look) E(qb, 'lookOff');
+}
 function xfLive(text, next, kind) {
   const E = (p, e, v) => xfEvent(xfS(p), e, v), yds = Math.round(((kind === 'td' ? FIELD : next) - los) / YL);
   const near = p => p ? [...back7, ...dl].filter(d => dist(d, p) <= 6 * YD).sort((a, b) => dist(a, p) - dist(b, p))[0] : null;
@@ -4569,14 +4966,16 @@ function xfLive(text, next, kind) {
       const got = r === xfHit && sacked, pr = got || (r.shed && dist(r, qb) < 4 * YD) || (playPass && playPass.hit === r);
       if (got) E(r, 'sack'); else if (pr) E(r, 'press'); else E(r, 'rushNone');
       if (got || (playPass && playPass.hit === r)) E(r, 'qbHit');
+      if (pr && !got) { E(r, 'hurry'); if (down === 3) E(r, 'hurry3'); }   // (v0.82 events)
       if (r.blitz && playPass && playPass.hit === r) E(r, 'blitzHit');
       if (r.blitz && caught) E(r, 'blitzComp');
-      for (const b of [...ols, ...recs].filter(b => b.assign === r)) { if (got) { E(b, 'sackA'); E(b, 'blockFail'); } if (pr) E(b, 'pressA'); else { E(b, 'noPress'); E(b, 'cleanBlock'); } }
+      for (const b of [...ols, ...recs].filter(b => b.assign === r)) { if (got) { E(b, 'sackA'); E(b, 'blockFail'); } if (pr) E(b, 'pressA'); else { E(b, 'noPress'); E(b, 'cleanBlock'); E(b, 'cleanSet'); } }
     }
   }
   if (sacked) { E(qb, 'sackT'); E(qb, 'tflT'); }
   else if (pass && tgt && (inc || pickThrown || (kind === 'turnover' && !playCatcher))) {
     E(qb, pickThrown ? 'int' : 'inc'); if (depth >= XFX.eraser.yd) E(qb, 'deepInc');
+    if (down === 3) { E(qb, 'fail3'); E(tgt, 'fail3'); }   // (v0.82)
     if (pickThrown && xfPicker) E(xfPicker, 'int');
     if (xfDrop) E(tgt, 'drop'); else E(tgt, 'tgtInc');
     if (xfCont) E(tgt, 'contLoss');
@@ -4593,8 +4992,9 @@ function xfLive(text, next, kind) {
       if (cov.role === 'LB' || cov.role === 'S') E(playCatcher, 'catchVsLbS');
       if (cov.role === 'S' && yds >= 20 && /and|stutter|sluggo|double|-up/i.test(String(playCatcher.routeName || playCatcher.route || ''))) E(cov, 'dblMove');
     }
-    if (down === 3 && next >= lineToGain) E(qb, 'conv3');
+    if (down === 3 && next >= lineToGain) { E(qb, 'conv3'); E(playCatcher, 'conv3c'); if ((lineToGain - los) / YL >= 5) for (const d of dl) E(d, 'conv3A'); }
     for (const d of dl) E(d, 'compOver');
+    xfLive82(E, yds, next);   // (v0.82: the phase 5 events)
   } else if (runner && kind !== 'turnover') {
     if (runner === qb && !isRunPlay) E(qb, 'scramble', yds);
     else {
@@ -4605,11 +5005,12 @@ function xfLive(text, next, kind) {
     }
     if (yds < 0) { E(runner, 'tflT'); E(xfHit, 'tfl'); }
     if (xfHit && xfHit.team === 'def') {
-      if (yds <= 2) E(xfHit, 'stop2');
+      if (yds <= 2) { E(xfHit, 'stop2'); E(xfHit, 'runStuff'); }
       for (const b of [...ols, ...recs].filter(b => b.assign === xfHit)) { if (yds <= 2) E(b, 'manStop'); if (yds < 0) { E(b, 'tflA'); E(b, 'blockFail'); } else E(b, 'cleanBlock'); }
     }
   }
-  if (xfHit && xfHit.team === 'def' && !sacked) E(xfHit, 'tkl');
+  if (xfHit && xfHit.team === 'def' && !sacked) { E(xfHit, 'tkl'); if (yds >= 10 && kind !== 'td' && !back7.some(d => d !== xfHit && d.x > xfHit.x)) E(xfHit, 'tklLast'); }   // (v0.82 Last Line: the deepest man made it)
+  if (pass || sacked) for (const r of recs) if (r.bpI >= 0) E(r, r.bpOk ? 'pointRight' : 'pointWrong');   // (v0.82 blitz points)
   if (kind === 'turnover') { if (rz) for (const r of recs) E(r, 'rzFail'); xfTurnover(offKey); }
   if (pass) for (const r of [...recs, ...(rb.route ? [rb] : [])]) if (r !== tgt && r !== playCatcher) E(r, 'idle');
   // Bell Cow: carries this drive
@@ -4624,8 +5025,8 @@ function xfLive(text, next, kind) {
 // kicks and punts (endPlay): kicker / punter / returner counts
 function xfKickEnd(text, kind) {
   if (tut) return;
-  if (kind === 'fg' && patMode === null) xfEvent(xfS(rb), 'fgMade', Math.round(kickDistance()));
-  else if (kind === 'fgmiss') xfEvent(xfS(rb), /block/i.test(text) ? 'kickBlocked' : 'fgMiss');
+  if (kind === 'fg' && patMode === null) { xfEvent(xfS(rb), 'fgMade', Math.round(kickDistance())); if ((game.quarter === 2 || game.quarter >= 4) && game.secs <= lateS(120)) xfEvent(xfS(rb), 'fgLate'); }
+  else if (kind === 'fgmiss') { xfEvent(xfS(rb), /block/i.test(text) ? 'kickBlocked' : 'fgMiss'); if (kickDistance() >= 45) xfEvent(xfS(rb), 'fgMiss45'); }
   const K = kickoff && kickoff.kicker;
   if (/^Punt/i.test(text) && K) {
     if (/TOUCHBACK/i.test(text)) xfEvent(xfS(K), 'puntTB');
@@ -4931,7 +5332,9 @@ const CAMP = { r3Wait: 1.4, waitP: 0.55, pocketT: 0.7, autoThrowT: 0.8, closeYd:
   slowK: 0.25, restS: 2.4, r3Live: 0.9, catchP: 0.12,   // v0.80: slowK = game speed at a rep's moment (eased in over FIELD_TUT.slowS: slow motion, never a freeze); restS = game s between reps (the check held, men jog back); r3Live = real s the third try waits at a live moment before the camp does it; catchP = share of a catch rep's flight where its board + slow motion start
   reps: { 1: ['throw', 'bullet', 'pocket', 'jump', 'low'], 2: ['run', 'truck', 'stiff'], 3: ['hurdle', 'dive', 'rush'], 4: ['one', 'yac'] }, skip: { w: 230, h: 40 } };
 const GHOST = { on: true, loopS: 1.8, loops: 2, alpha: 0.7, replayOnMiss: true, arcK: 0.35, arcMax: 120, dragPx: 80, writeS: 0.3, foldS: 0.25, flyS: 0.45, pipGap: 18 };   // the ghost demo (14 `// --- ghost demo`): one loop's seconds, loops before it stops, pale pencil alpha, play again after a miss; the pass arc's height (share of its length, px cap) and drag length; the note write-in / fold-away and the flying check's seconds, the pip strip's spacing
-const FIELD_TUT = { slowK: 0.8, slowS: 0.35, tries: 2, accK: 0.6, closeYd: 4, tackleYd: 3.5, runHold: 0.3, deepX: 0.6, shortYd: 4, toastS: 4, fairYd: 8, diveYL: 2.5, tiredPlays: 7, debug: false,
+const FIELD_TUT = { minShow: 1.4,   // minShow = s a coach's note stays up even if its lesson closes at once (no 0.1 s flashes)
+  rushK: [1.7, 1.45, 1.2], margin: { on: true, per: 7, step: 0.12, max: 0.36 },   // rushK = x the rushers' time to beat your line in tutorial games 1-3 (instant wins / rushK^2); margin = game 1 adapts each quarter: per pts of lead = one step (x step on the CPU's play), capped at max
+  slowK: 0.8, slowS: 0.35, tries: 2, accK: 0.6, closeYd: 4, tackleYd: 3.5, runHold: 0.3, deepX: 0.6, shortYd: 4, toastS: 4, fairYd: 8, diveYL: 2.5, tiredPlays: 7, debug: false,
   ease: { ids: ['cp'], d: 0.3, games: 3, back: 2 },   // v0.80 year 2: the CPU passing master (coverage + pass rush vs their throws) capped at D d for his first `games` defense games of year 2 (adaptive only: dynMD), back to the judged value over `back` more
   latch: true, toastMax: 30,   // v0.78: latch = an open note stays to the whistle (false = closes the moment its trigger ends); toasts stay until the next snap, at least toastS s, never past toastMax s
   runAsk: 2,   // (phase C) plays the "try a run" note shows before the snap while he keeps passing; then it waits in the reminder pool

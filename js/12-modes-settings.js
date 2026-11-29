@@ -336,6 +336,7 @@ function extraEntries() {
     ['DIVE LOOK: BASKET', diveLk('basket')], ['DIVE LOOK: FINGERTIP', diveLk('fingertip')], ['DIVE LOOK: LOOK BACK', diveLk('lookBack')], ['DIVE LOOK: LATE HANDS', diveLk('lateHands')],
     ['DIVE LOOK: PINNED', diveLk('pinned')], ['DIVE LOOK: SHOELACE', diveLk('shoelace')], ['DIVE LOOK: DRAG OVER', diveLk('dragOver')],
     ...[['FOUL: CLEAR HOLDING', 'pphold', 2.2], ['FOUL: PASS INTERFERENCE', 'dpi', 1.1], ['FOUL: PUSH-OFF', 'opi', 1.1], ['FOUL: ROUGHING', 'rough', 1.1], ['FOUL: EARLY TACKLE ON A ROUTE', 'tackle', 0.9], ['FOUL: HOLDING ON A ROUTE', 'grab', 0.9], ['FOUL: FALSE START', 'false', 0], ['FOUL: ENCROACHMENT', 'encroach', 1.4]].map(([n, k, gap]) => [n, (A, B) => { B.x = A.x + (gap || 9) * YD; B.y = A.y; const go = () => { penLook(A, k, gap ? B : null, 1); A.penL = A.penD; }; go(); A.tick = (tt, dt) => { if (!(A.penL > 0)) go(); A.penL -= dt || 1 / 60; if (B.penL > 0) B.penL -= dt || 1 / 60; A.penDx = B.x - A.x; A.penDy = B.y - A.y; B.penDx = -A.penDx; B.penDy = 0; }; }]),   // (v0.70 the foul looks, looped at full size; his man reacts)
+    ['BLITZ POINT: POINT AND TAP', (A, B) => { B.x = A.x + 6 * YD; B.y = A.y - 2 * YD; A.bpTo = B; A.bpLib = animNow(); }], ['CPU QB: EYES ON HIS READ', (A, B) => { B.x = A.x + 8 * YD; B.y = A.y + 5 * YD; A.hasBall = true; A.ceX = B.x; A.ceY = B.y; A.tick = () => { const t = animNow() / 1000; A.ceX = B.x; A.ceY = B.y + Math.sin(t * 1.2) * 9 * YD; }; }],
     ['KICK BLOCK: LAYOUT ACROSS', diveLk('kickLay', 6)], ['KICK BLOCK: SMOTHER', diveLk('kickSmother', 6)], ['KICK BLOCK: HANDS-UP WALL', A => { A.armsUp = true; A.tick = () => { A.armsUp = true; }; }],
     ['KICK BLOCK: HOLDER FLINCH', (A, B) => { B.x = A.x + 1.5 * YD; animAct(A, 'kneel', { dur: 0.4 }); A.later = () => { reelQuiet = true; startReel(A, 'truckStagger', B, 1.3, 0.7); reelQuiet = false; }; A.catchAt = 0.4; }],
     ...penLibList(),   // v0.73 every foul look variant (05)
@@ -973,7 +974,7 @@ function drawOneVOne() {
     ctx.lineTo(back.x + 64, back.y + 32); ctx.lineTo(back.x + 64, back.y + 48); ctx.lineTo(back.x + 42, back.y + 48);
     ctx.lineTo(back.x + 42, back.y + 60); ctx.closePath(); ctx.fill();
   });
-  menuBtn(MENU_NEXT, 'PLAY ▸', RES.bright);
+  menuBtn(MENU_NEXT, 'PLAY ▸', IN_GAME_PAPER.green);
   if (SETTINGS.weather !== false) {   // the weather: the exhibition's button without the forecast (CLEAR -> ... -> HEAVY SNOW -> AUTO = the home city's usual)
     const v = exhibition.wx, auto = v == null || v === 'AUTO', code = auto ? 0 : v;
     menuBtn(OV_WX_BTN, '', RES.bright, 20, b => {
@@ -1255,7 +1256,7 @@ function wxNewGame() {
   wxWind(game.wx);
   if (!c.wind && !c.rain && !c.snow) game.wx.mph = indoorOn() ? 0 : Math.round(Math.random() * 6);   // (v0.76: no wind indoors)
   if (on && !tut) wxForceStart(game.wx);
-  game.wx.st = game.wx.pst = game.wx.pst || wxStageOf(game.wx.wet);
+  game.wx.st = game.wx.pst = Math.min(WX_STAGE_MAX, game.wx.pst || wxStageOf(game.wx.wet));
   wxExtRoll(game.wx, true);   // (the first extreme roll: it can land at the end of the first quarter)
   wxBob = null; WX_SPL.length = 0;
   wxSnap();
@@ -1413,8 +1414,9 @@ const WX_X = { force: null,   // test: 'storm' / 'bliz' / 'mud' (heavy rain, fie
 };
 const wxExt = () => wxLive() ? (game.wx.ext || null) : null;
 function wxXK(key) { const e = wxExt(); if (!e) return 1; const v = WX_X[e][key]; return v == null ? 1 : v; }
-const wxStage = () => wxLive() ? (game.wx.pst || 0) : 0;
-const wxStageOf = w => { const A = WX_X.wet.at; let s = 0; while (s < 4 && w >= A[s]) s++; return s; };
+const wxStage = () => wxLive() ? Math.min(WX_STAGE_MAX, game.wx.pst || 0) : 0;
+const WX_STAGE_MAX = 3;   // (v0.81: no mud: the wettest field is standing water and puddles)
+const wxStageOf = w => { const A = WX_X.wet.at; let s = 0; while (s < WX_STAGE_MAX && w >= A[s]) s++; return s; };
 const wxSimK = k => { const g = game && game.wx; return g && g.ext && g.on && !g.roof ? WX_X.sim[k] : (k === 'run' ? 0 : 1); };
 const wxAiRun = () => wxExt() ? WX_X.ai.run : 0;
 const wxAiDeep = () => wxExt() ? WX_X.ai.deep : 1;
@@ -1466,7 +1468,7 @@ function wxMoveSlip(p) { if (wxLive() && (wxExt() === 'storm' || wxSlipPud(p) > 
 const wxPudKey = () => { const g = game && game.wx; return g && wxLive() && (g.pst || 0) >= 2 ? g.seed + ':' + g.pst : ''; };
 function wxPuddlesStatic() {
   const g = game && game.wx; if (!g || !wxLive()) return;
-  const st = g.pst || 0; if (st < 2) return;
+  const st = Math.min(WX_STAGE_MAX, g.pst || 0); if (st < 2) return;
   const Lk = WX_X.look;
   if (st >= 4) {   // mud: a brown wash down the hashes and between the 30s, where the play lives
     let s = 777 + Math.floor(g.seed * 1000); const r = () => (s = (s * 16807) % 2147483647) / 2147483647;
@@ -1538,7 +1540,7 @@ function wxForceStart(g) {   // WX_X.force: a test game in that weather from the
   const f = WX_X.force; if (!f) return;
   Object.assign(g, { on: true, roof: null, fixed: true, rain: f === 'bliz' ? 0 : 3, snow: f === 'bliz' ? 3 : 0, wind: f === 'bliz' ? 3 : 1 });
   wxWind(g);
-  if (f === 'mud') { g.wet = 0.9; g.pst = g.st = 4; }
+  if (f === 'mud') { g.wet = 0.9; g.pst = g.st = WX_STAGE_MAX; }
   else { g.ext = f; if (f === 'bliz') { const M = WX_X.bliz.mph; g.mph = Math.round(M[0] + Math.random() * (M[1] - M[0])); g.coat = 0.6; } else { g.wet = 0.3; g.skN = 3; } }
 }
 // every frame of play (wxTick): wetness, the field's stage at dead balls, quarter breaks, lightning, the delay, bobbles
@@ -2456,6 +2458,7 @@ function pracCalc(s, side, load, cx) {
   if (P.focus.length) { if (P.focus.includes(s.group)) { xm *= PRAC_FOCUS.xp; fk = PRAC_FOCUS.fat; rk = PRAC_FOCUS.risk; } else xm *= PRAC_FOCUS.off; }
   const ms = pracMentors(s, cx), mm = pracMentorMul(ms), isBench = !cx.st.has(s), dep = (cx.depth[s.group] || {}).bonus || 0;
   xm *= mm * (isBench ? BENCH_DEV.xp : 1 + dep);
+  if (s.ability === 'summerSchool' && !tut) xm *= ABIL_FX.summerSchool;   // (v0.82 Summer School: more practice XP)
   let dev = PRAC.trDevBase + PRAC.trDev * tr.stars;
   if (sp.groups && sp.groups.includes(s.group)) dev *= PRAC.specDev;
   if (sp.id === 'YOUTH' && age <= PRAC.potAge) dev *= PRAC.youthDev;
@@ -2542,7 +2545,7 @@ function pracSesRun(unit, len = 'full', grade = null, hero = null, who = null) {
 // nothing counts while pracLive(); the reps run on the game step: endPlay -> pracDrillRep, update -> pracDrillTick -> pracDrillNext / pracDrillEnd)
 // PDR = { unit, len, drills, di (drill on), rep (reps played of it), sc[di] = [rep scores 0..1], hero (roster entry you control), wait (game s to the next rep),
 //        hud / hudKey (the baked whiteboard strip), set / qs (the franchise's SETTINGS / QUARTER_SECS, put back at the end) }
-const PRAC_DRILL = { wait: 1.6, hud: { x: 12, y: 8, w: 300, h: 92, gap: 8 },   // wait = game s from a rep's whistle to the next rep; hud = the strip (y below the top bar; gap = px right of the key tips box while it shows)
+const PRAC_DRILL = { wait: 1.6, cpuSnap: 0.6, hud: { x: 12, y: 8, w: 300, h: 92, gap: 8 },   // wait = game s from a rep's whistle to the next rep; hud = the strip (y below the top bar; gap = px right of the key tips box while it shows)
   yacYd: 20,                        // 1V1 ROUTES: a catch = 0.5, + yards after it / yacYd (from the pass's target spot, ball.tx)
   runYd: 12, brokeK: 0.2,           // GAUNTLET: yards / runYd x (1 - brokeK), + brokeK for a broken tackle
   markYd: 5, markFade: 8,           // ANGLE TACKLE: the chalk line markYd past the line; a tackle past it loses 1 / markFade a yard
@@ -2750,7 +2753,7 @@ function pracDrillEnd(left) {   // the last rep's whistle, or LEAVE PRACTICE (le
 }
 // the HUD: a small whiteboard strip under the top bar (drill, rep dots, score bar, the tip). Baked; rebuilt only when the drill / rep / dark mode changes
 function pracDrillHud() {
-  const P = PDR; if (!P || P.di < 0) return;
+  const P = PDR; if (!P || P.di < 0 || state !== 'pre') return;   // (only between plays: hidden while a rep is live)
   const d = P.drills[P.di], sc = P.sc[P.di] || [], dk = darkOn(), H = PRAC_DRILL.hud, k = P.hudKey;
   const x = keyTipsShown() ? PAUSE_BTN.x + (TOUCH ? KEY_TIPS.wTouch : KEY_TIPS.w) + H.gap : H.x;   // (beside the key tips box while it is up, never over it)
   if (!P.hud || !k || k[0] !== P.di || k[1] !== sc.length || k[2] !== dk || k[3] !== x) {
@@ -3566,6 +3569,8 @@ function boardClick(pt) {
 let tour = null;
 // the tour's sticky note: sized to its short line (minW..maxW px), hand font px / line height, the long MORE text in its own size; tilt rad;
 // hand = the pointing hand / cursor on the first lit rect (bob px, rate ms a swing, gap px off the rect), doWait = s a done `do` step stays before moving on
+function upgWaiting() { let n = 0; for (const p of (season && ROSTER[season.team]) || []) n += p.upg || 0; return n; }   // (upgrades waiting on your team)
+function cardAttrOnly() { const st = tour && tour.steps[tour.i]; return !!(st && st.attrOnly); }   // (the roster intro: the player page shows only his five skills)
 const TOUR_HIDE = { rosterMeet: true };   // (tour steps kept in the table but skipped for now: rosterMeet = "Tap a player to meet him" + his card + "Set starters, or let AUTO pick")
 const TOUR_BOX = { minW: 300, maxW: 470, font: 25, line: 31, moreFont: 17, moreLine: 23, moreW: 600, tilt: -0.014, paper: '#fff27a', band: '#f2df55', curl: '#e6cf45', shadow: 'rgba(0,0,0,0.25)',
   hand: { bob: 7, rate: 420, gap: 8, h: 78 }, doWait: 0.4 };
@@ -3593,10 +3598,50 @@ function tourPractice(stage) {   // sets up the demo trade on the builder: 0 = e
 }
 const tourTabs = t => () => { TR.tab = [t, t]; TR.pg = [0, 0]; };
 const TOUR_STEPS = {
-  workshop: [   // the workshop desk (// --- workshop desk in 11): make a card, slide it into a binder
-    { scr: 'workshop', rect: () => [WS_DESK.stack], text: 'Tap the stack for a blank card', more: 'Every card is a player you build. Tap one on the mat to change his name, number, position, numbers, body and STAR FACTOR. Nothing here costs anything.', doBase: () => WSD ? WSD.made : 0, do: b => !!WSD && WSD.made > b },
-    { scr: 'workshop', rect: () => [WSD && WSD.view === 'binder' ? { x: 30, y: 20, w: 1220, h: 690 } : { x: WS_DESK.binder.x, y: WS_DESK.binder.y, w: 250, h: 2 * WS_DESK.binder.h + WS_DESK.binder.rowGap }], text: 'Slide a card into a binder', more: 'A binder is a team. Open one, pick a loose card from the tray, then tap a sleeve. Shoeboxes at the back are whole leagues.', doBase: () => WSD ? WSD.slid : 0, do: b => !!WSD && WSD.slid > b },
-    { scr: 'workshop', rect: () => [WS_DESK.copier], text: 'COPY buttons send players here', more: 'Any player card or roster in the game has a COPY button. The copy lands on this desk and the real player never changes.' },
+  // v0.81: one tour per workshop page (// --- workshop desk in 11); ? starts the tour of the page you are on (wsdTourId), each runs by itself the first time (WSS.tours). drag = the hand moves along [x0, y0, x1, y1]
+  workshop: [   // the desk
+    { scr: 'workshop', rect: () => [WS_DESK.stack], text: 'Tap the stack for a card', more: 'Every card is a player you build: name, number, position, numbers, body, face and STAR FACTOR. Nothing here costs anything.', doBase: () => WSD ? WSD.made : 0, do: b => !!WSD && WSD.made > b },
+    { scr: 'workshop', rect: () => { const M = WS_DESK.mini; return [{ x: M.x0, y: M.y0, w: (M.cols - 1) * M.gx + M.w, h: (M.rows - 1) * M.gy + M.h }]; }, text: 'Tap a loose card to edit', more: 'Your loose cards live on the mat. Tap one to open it in the card editor.' },
+    { scr: 'workshop', rect: () => { const B = WS_DESK.binder; return [{ x: B.x, y: B.y, w: B.cols * (B.w + B.gap), h: 2 * B.h + B.rowGap }]; }, text: 'A binder is a team', more: 'Tap a binder to open it, or the empty slot for NEW TEAM. Inside: the cover is the name, colours and logo, the sleeves are the roster.', do: () => !!WSD && WSD.view === 'binder' },
+    { scr: 'workshop', can: () => !!WSD && WSD.view === 'desk', rect: () => { const B = WS_DESK.box; return [{ x: B.x, y: B.y, w: B.max * (B.w + B.gap), h: B.h }]; }, text: 'A shoebox is a league', more: 'A shoebox holds a whole league of 32 teams. Tap one to open it. NEW LEAGUE makes one with every team as it is now: change anything in it, the real league never changes.', do: () => !!WSD && WSD.view === 'box' },
+    { scr: 'workshop', can: () => !!WSD && WSD.view === 'desk', rect: () => [WS_DESK.copier], text: 'COPY buttons land here', more: 'Any player card or roster in the game has a COPY button. The copy comes out of this copier onto the desk.' },
+    { scr: 'workshop', can: () => !!WSD && WSD.view === 'desk', rect: () => [WSD_B.imp], text: 'IMPORT brings a friend\'s file', more: 'A friend can EXPORT a card, a team or a league to a file. IMPORT puts it on your desk, made legal first.' },
+  ],
+  wsCard: [   // the card editor
+    { scr: 'workshop', rect: () => [WSD_E.name], text: 'Tap the name to rename', doBase: () => WSD && WSD.ed ? WSD.ed.p.name : '', do: b => !!WSD && !!WSD.ed && WSD.ed.p.name !== b },
+    { scr: 'workshop', rect: () => [{ x: WSD_PB.x, y: WSD_PB.y - 4, w: (WSD_POS.length - 1) * WSD_PB.dx + WSD_PB.w, h: WSD_PB.h + 4 }], text: 'Pick his position', doBase: () => WSD && WSD.ed ? WSD.ed.p.tag : '', do: b => !!WSD && !!WSD.ed && WSD.ed.p.tag !== b },
+    { scr: 'workshop', rect: () => [{ x: WSD_E.cx - 150, y: WSD_E.cy - 150, w: 300, h: 290 }], text: 'Drag a corner or tap it', more: 'Drag a corner out along its line, or tap its number and type one. There is no budget: make him as good as you like. A padlock means that number is at its limit. SPEED stops at 16.',
+      drag: () => { const p = WSD && WSD.ed && WSD.ed.p, v = p ? p.raw[ATTRS[p.group][0]] : 8, a = wsdCorner(0, v), x0 = a.x, y0 = a.y, b = wsdCorner(0, Math.min(WS_DESK.attrMax, v + 5)); return [x0, y0, b.x, b.y]; },
+      doBase: () => WSD && WSD.ed ? JSON.stringify(WSD.ed.p.raw) : '', do: b => !!WSD && !!WSD.ed && JSON.stringify(WSD.ed.p.raw) !== b },
+    { scr: 'workshop', rect: () => [WSD_E.ru, WSD_E.sc], text: 'Ruler is height, scale weight', more: 'Drag the ruler for his height and the scale for his weight, or tap either one to type the number.' },
+    { scr: 'workshop', rect: () => [WSD_E.sheet], text: 'Peel a STAR FACTOR on', more: 'Tap a sticker to put that STAR FACTOR on his card. Tap it again to peel it off. Only the ones his position can use are on the sheet.' },
+    { scr: 'workshop', rect: () => [WSD_B.extras], text: 'EXTRAS: age, pay, years, hand', more: 'The drawer under the card holds his age, potential, pay, contract years and throwing hand. A greyed button means that number is at its end.', do: () => !!WSD && !!WSD.dr },
+    { scr: 'workshop', rect: () => [WSD_B.face], text: 'EDIT FACE draws his face', more: 'The face editor is the same one you made your coach with: skin, hair, beard, eyes and the rest.' },
+    { scr: 'workshop', rect: () => [WSD_B.save, WSD_RD.rst.card], text: 'SAVE stamps it, RESET undoes', more: 'SAVE keeps the card. RESET puts the card back the way it was when you opened it, after one more tap to make sure.' },
+  ],
+  wsCover: [   // the binder's cover page
+    { scr: 'workshop', rect: () => [{ x: 64, y: 108, w: 312, h: 248 }], text: 'Tap a field to name it', more: 'CITY, NICKNAME, ABBR and END ZONE: tap one and type. ABBR is the short name on the scoreboard.' },
+    { scr: 'workshop', rect: () => [{ x: 676, y: 112, w: 556, h: 336 }], text: 'Tap a part, then a pencil', more: 'Tap the helmet, a jersey, its number or one of the swatches under them. The yellow outline shows what the pencils will colour. The pencil already that colour stands taller.',
+      doBase: () => WSD && WSD.bt ? JSON.stringify([WSD.bt.helmet, WSD.bt.home, WSD.bt.away, WSD.bt.alt]) : '', do: b => !!WSD && !!WSD.bt && JSON.stringify([WSD.bt.helmet, WSD.bt.home, WSD.bt.away, WSD.bt.alt]) !== b },
+    { scr: 'workshop', rect: () => [{ x: 684, y: 450, w: 552, h: 166 }], text: 'Make your own logo stamp', more: 'Pick a shape with the arrows, tap LETTERS for up to two letters, and colour LOGO and LETTERS with the pencils. STOCK LOGO goes back to the real one.' },
+    { scr: 'workshop', rect: () => [wsdClimRect()], text: 'Pick the home weather', more: 'Tap to cycle through the real cities. Your team gets that city\'s weather at home.' },
+  ],
+  wsSleeves: [   // the binder's sleeves
+    { scr: 'workshop', rect: () => [{ x: 170, y: 626, w: 464, h: 88 }, WSD_PG.l], text: 'Pick a card, tap a sleeve', more: 'Tap a loose card in the tray, then tap a sleeve. The card stays on your desk, so the same player can go in as many sleeves as you like. Every card keeps its own position: slid onto a filled sleeve, it goes in front of that man.',
+      drag: () => [204, 664, WSD_PG.l.x + 82, WSD_PG.l.y + 104], doBase: () => WSD ? WSD.slid : 0, do: b => !!WSD && WSD.slid > b },
+    { scr: 'workshop', rect: () => [WSD_PG.l, WSD_PG.r], text: 'Red NEEDS lists missing spots', more: 'Every team needs 1 QB, 1 RB, 3 WR, 1 TE, 5 OL, a kicker, 4 DL, 3 LB, 2 CB and 2 S. The red note over each page lists what is still missing. A NEW CARD sleeve adds a blank player: set his position on his card.' },
+    { scr: 'workshop', rect: () => [WSD_PG.l, WSD_PG.r], text: 'Scroll each page for everyone', more: 'Each page lists that side by position, then one NEW CARD sleeve. A side holds up to 24 men, the first kicker aside. Scroll with the wheel or drag a page.' },
+    { scr: 'workshop', rect: () => [WSD_PG.r], text: 'Tap a card to edit him' },
+    { scr: 'workshop', rect: () => [WSD_B.bSave], text: 'SAVE keeps the team', more: 'In a franchise, SAVE is the only thing that changes the real team. BACK without saving leaves it as it was.' },
+  ],
+  wsBox: [   // a shoebox (league)
+    { scr: 'workshop', rect: () => [WSD_CORK], text: 'Each index card is a division' },
+    { scr: 'workshop', rect: () => [WSD_CORK], text: 'Drag a pin onto another', more: 'Drop a team\'s pin on another pin and the two teams swap places in the league.',
+      drag: () => { const a = wsdPinXY(0, 0), x0 = a.x + 30, y0 = a.y, b = wsdPinXY(0, 2); return [x0, y0, b.x + 30, b.y]; }, doBase: () => WSD ? WSD.swaps || 0 : 0, do: b => !!WSD && (WSD.swaps || 0) > b },
+    { scr: 'workshop', rect: () => [WSD_B.open], text: 'Tap a pin, then OPEN', more: 'With a pin picked, OPEN edits that team in its binder.' },
+    { scr: 'workshop', enter: () => { if (WSD && WSD.L && !WSD.sel) { const dv = wsdDivs(); if (dv[0] && dv[0].keys[0]) WSD.sel = dv[0].keys[0]; } }, rect: () => [{ x: 960, y: 186, w: 292, h: 264 }], text: 'Swap in your own team', more: 'With a pin picked, the list shows every team you can put in that slot. Your own binders come first, with a gold edge. Tap one and it takes the slot.',
+      doBase: () => WSD && WSD.L && WSD.sel && WSD.L.teams[WSD.sel] ? WSD.L.teams[WSD.sel].id : '', do: b => !!WSD && !!WSD.L && !!WSD.sel && !!WSD.L.teams[WSD.sel] && WSD.L.teams[WSD.sel].id !== b },
+    { scr: 'workshop', rect: () => [WSD_B.use], text: 'USE IN SCRIMMAGE', more: 'Your scrimmages are played in this league. Starting a new franchise shows a LEAGUE row where you can pick this shoebox.' },
   ],
   ach: [{ scr: 'ach', rect: () => [{ x: 130, y: 160, w: 1120, h: 400 }], text: 'Earn stickers in your franchise. They unlock gear.', more: 'Stickers are earned only in your franchise, and every save shares one sheet. Some count up from bronze to silver to gold. Secret ones stay hidden until you earn them. Earned stickers unlock coach gear and new celebrations.' }],   // (the start screen's ACHIEVEMENTS page)
   carDiff: [   // the new career screen's "How tough?" section (its ? button, CAR_TOUR; no season needed: TOUR_FREE)
@@ -3651,31 +3696,35 @@ const TOUR_STEPS = {
       more: 'PLAYER DEALS: pick a player to see how his ask is built, then NEGOTIATE. You get 3 counters; a lowball ends the talks for a week. A signing bonus (credits) lowers this year\'s cap hit. One FRANCHISE TAG a year keeps an expiring player for one pricey season.' },
   ],
   trade: [
+    { scr: 'trade', rect: () => [TR_SEARCH.tab, TR_TABS[0], TR_TABS[1], TR_TABS[2], TR_TABS[3]], text: 'Find anyone in the league.',
+      more: 'The magnifier searches every team by name. The folder tabs along the bottom sort the league players into lists.' },
     { scr: 'trade', rect: () => TR_NEW_BTN, text: 'Every deal starts here.',
       more: 'HOW A TRADE WORKS: tap NEW TRADE and pick a team (or open a player and tap PROPOSE TRADE). Then add players and picks to each side and PROPOSE.' },
     { scr: 'tradeb', enter: () => tourPractice(0), rect: () => [0, 1].map(s => ({ x: TB.x[s], y: TB.y, w: TB.w, h: 84 })), text: 'Left you give. Right you get.',
       more: 'Left is what YOU GIVE, right is what YOU GET. Click any row to add or remove it, and use the PICKS / PLAYERS tabs to switch lists.' },
     { scr: 'tradeb', enter: tourTabs(1), rect: () => [tvCol(0), tvCol(1)], text: 'Match the values. They say yes.',
-      more: 'Every player and pick has a TRADE VALUE (the ~number). The AI accepts only if what it receives is worth roughly as much as what it gives up. Player TV depends on his rating, position (QBs and premium spots are worth more), age, contract and potential. Young stars on fair deals are worth the most. Pick TV depends on round and slot: earlier picks are worth far more, and a weak team\'s pick is worth more than a contender\'s. THEIR NEEDS (top line): a team pays extra for a position it is thin at and less for one it is stocked at.' },
+      more: 'Every player and pick has a TRADE VALUE (the ~number). The AI accepts only if what it receives is worth roughly as much as what it gives up. Player TV depends on his rating, how he has played this season and last, position (QBs and premium spots are worth more), age, contract and potential. Young stars on fair deals are worth the most. Pick TV depends on round and slot: earlier picks are worth far more, and a weak team\'s pick is worth more than a contender\'s. THEIR NEEDS (top line): a team pays extra for a position it is thin at and less for one it is stocked at.' },
     { scr: 'tradeb', enter: () => tourPractice(1), rect: () => [TR_METER, tbRows(0, 3), tbRows(1, 3)], text: 'Green means deal. This one\'s red.',
       more: 'The TV METER weighs both sides the way the AI sees it: red = likely rejected, yellow = balanced (could go either way), green = they will accept. This pre-filled swap offers a cheap asset for their best one, so it sits in the red.' },
     { scr: 'tradeb', enter: () => tourPractice(2), rect: () => [TR_METER, tbRows(0, 3), tbRows(1, 3)], text: 'Give more, ask less. Greener!',
       more: 'Now you ask for less and offer more, and the marker slides toward green. Try adding or removing rows yourself.' },
     { scr: 'tradeb', rect: () => MENU_NEXT, text: 'Looks good? Send it.',
-      more: 'When the meter looks good, PROPOSE. It costs ¤ and a close deal can still be turned down. Nothing here was real: your trade is back as you left it.' },
+      more: 'When the meter looks good, PROPOSE. It costs ¤ and a close deal can still be turned down, or they counter with what would make it work. A team that loves the deal takes it even over its cap and trades or cuts players to fit. YOUR cap still has to work. Nothing here was real: your trade is back as you left it.' },
   ],
   home: [   // the franchise intro (before the football tutorial): each box of the home screen, then your coaches
-    { scr: 'home', rev: ['next'], rect: () => HOME_NEXT, text: 'Scout who\'s next, every week.',
+    { scr: 'home', rev: ['sched'], off: () => !unlOn('sched'), rect: () => [SCHED_BOX, HOME_COIN], text: 'Your season, one game at a time.',
+      more: 'SCHEDULE: every game of the season, with the opponent and the result once it is played. Scroll it with the wheel. The box on the top right holds your credits: games, goals and awards pay them.' },
+    { scr: 'home', rev: ['next'], rect: () => homeBigRect('next'), text: 'Scout who\'s next, every week.',
       more: 'SCHEDULE: every game of the season, with the opponent and the result once it is played. Scroll it with the wheel. NEXT GAME: this week\'s opponent, with both teams\' ratings and the forecast. Look here before every game.' },
     { scr: 'home', rev: ['stand'], rect: () => [STANDINGS_PANEL, AWH_BOX], text: 'Who\'s winning. Who\'s red hot.',
       more: 'STANDINGS: your division. Click the box to switch to the playoff seeding for your conference. WEEKLY AWARDS: the best offensive and defensive player of the week around the league. Click a card to open him.' },
-    { scr: 'home', rev: ['team'], rect: () => HOME_TEAM, text: 'Tired or grumpy players play worse.',
+    { scr: 'home', rev: ['team'], rect: () => homeBigRect('team'), text: 'Tired or grumpy players play worse.',
       more: 'TEAM: your offense and defense star ratings, plus condition and morale. Tired or unhappy players play worse.' },
     { scr: 'home', off: () => !(career.tut && career.tut.xp), rect: () => HOME_COIN, can: () => xpcOn() && xpcBoxSeen(),   /* (v0.80: XP is introduced when he first earns it, never in the home tour) */ doBase: () => xpcBox.xp, do: b => xpcBox.xp !== b, text: 'Tap it. Credits flip to XP.',
       more: 'CREDITS: earned from games, goals and awards. Click the box to flip it to your XP BANK (the spare XP of players at their potential), and click again to flip back. FRONT OFFICE has your coaches, free agents, trades and the draft class. ROSTER has your players, their upgrades, TEAM UPGRADES and the HALL OF FAME. CONTINUE moves on to the next game.' },
-    { scr: 'staff', enter: () => { staffView.sel = null; }, rect: () => [STAFF_CARDS[0], STAFF_CARDS[1], STAFF_CARDS[2]], text: 'You\'re the boss. Coaches add stars.',
+    { scr: 'staff', off: () => !unlFO(), enter: () => { staffView.sel = null; }, rect: () => [STAFF_CARDS[0], STAFF_CARDS[1], STAFF_CARDS[2]], text: 'You\'re the boss. Coaches add stars.',
       more: 'YOU are the HEAD COACH. Your rating and tendencies lift the whole team and grow as you win. The OFFENSIVE and DEFENSIVE COORDINATORS (OC / DC): their stars add to your team ratings, and their tendencies shape play-calling. Click one for details.' },
-    { scr: 'staff', hc: true, enter: () => { staffView.sel = 0; }, rect: () => HC_MAIN_BTN, need: () => !!career.hcMain, text: 'Pick your coaching superpower.',
+    { scr: 'staff', off: () => !unlFO(), hc: true, enter: () => { staffView.sel = 0; }, rect: () => HC_MAIN_BTN, need: () => !!career.hcMain, text: 'Pick your coaching superpower.',
       more: 'PICK YOUR MAIN ABILITY: click the red button to cycle through the abilities until one fits your style. You must choose one to continue (you can change it later).' },
     { scr: 'roster', off: () => TOUR_HIDE.rosterMeet, enter: () => { rosterView.team = null; rosterView.sel = null; rosterView.page = 0; rosterView.side = 'off'; rosterUI.view = 'simple'; rosterReturn = null; }, rect: () => ROSTER_CARDS.slice(0, 4), do: () => rosterView.sel != null, text: 'Tap a player to meet him.',
       more: 'ROSTER: your players, best starters first. Each card shows his stars and his tag. Click a player for his ratings, contract, stats and upgrades. The left button switches OFFENSE / DEFENSE; the right one switches the offense between SIMPLE (8 cards a page) and FORMATION view. Tired or hurt players play worse, so check back before each game.' },
@@ -3683,6 +3732,20 @@ const TOUR_STEPS = {
       more: 'His card: ratings, contract, stats and upgrades. Close it to move on.' },
     { scr: 'roster', off: () => TOUR_HIDE.rosterMeet, enter: () => { statsView = null; rosterUI.view = 'form'; FVS.team = null; }, rect: () => [FV.box, FV_AUTO_BTN], text: 'Set starters, or let AUTO pick.',
       more: 'FORMATION VIEW: your players at their spots in each formation. Drag to move, scroll or pinch to zoom, double-tap to fit. The side arrows flip formations, then the special-teams units. DEPTH CHART: the arrow under a card cycles through who else can play that spot. Press START to make him the starter there (a padlock marks it; tap the padlock to unlock). Every formation shares one chart, and each special-teams unit has its own. AUTO fills every unlocked spot on this page (or AUTO ALL for the whole chart) with the best fit. Tap the page name to jump to any formation or special-teams unit. TEAM UPGRADES spends credits on more cap room or another roster spot. HALL OF FAME shows every player you have inducted.' },
+    { scr: 'roster', can: () => false, off: () => true, rect: () => [WSD_CP.roster], text: 'EDIT changes your team', more: 'EDIT opens a menu: EDIT TEAM changes names, numbers, colours and players in the workshop binder, COPY TEAM photocopies it onto the workshop desk, EXPORT TEAM saves it to a file.' },
+  ],
+  rosterIntro: [   // v0.83: after the NEW: ROSTER card. Only ROSTER works, then any card, then just the five skills, then the OFFENSE / DEFENSE switch
+    { scr: 'home', rect: () => HOME_BTNS[2], need: () => false, do: () => results.screen === 'roster', text: 'Open your roster.', more: 'ROSTER holds every player on your team.' },
+    { scr: 'roster', enter: () => { rosterView.team = null; rosterView.sel = null; rosterView.page = 0; rosterView.side = 'off'; rosterUI.view = 'simple'; rosterReturn = null; }, rect: () => ROSTER_CARDS.slice(0, 8), need: () => false, do: () => rosterView.sel != null, text: 'Tap any player.', more: 'Each card is one player: his stars, his position and his skills.' },
+    { scr: 'roster', attrOnly: true, can: () => rosterView.sel != null, rect: () => CARD, text: 'Bigger shape, better player.', more: 'The shape is his five skills, one point each. The dotted line is an average player at his spot. Tap a point to see what that skill does.' },
+    { scr: 'roster', attrOnly: true, rect: () => BACK_BTN, need: () => false, do: () => rosterView.sel == null, text: 'Close him when you are done.', more: 'BACK closes his card.' },
+    { scr: 'roster', rect: () => ROSTER_TABS.off, text: 'Flip to your defense here.', more: 'This button switches between your offense and your defense.' },
+  ],
+  upgWalk: [   // v0.83: after the NEW: UPGRADES card, one real upgrade, step by step (skipped when nobody has one waiting)
+    { scr: 'home', off: () => !upgWaiting(), rect: () => HOME_BTNS[2], need: () => false, do: () => results.screen === 'roster', text: 'Open your roster.', more: 'Players earn XP in games. Spend it on ROSTER.' },
+    { scr: 'roster', off: () => !upgWaiting(), enter: () => { rosterView.team = null; rosterView.sel = null; rosterView.page = 0; rosterUI.view = 'simple'; rosterReturn = null; }, rect: () => ROSTER_CARDS.slice(0, 8), need: () => false, do: () => rosterView.sel != null, text: 'Tap a man with a green arrow.', more: 'A green arrow on his card means an upgrade is waiting.' },
+    { scr: 'roster', off: () => !upgWaiting(), can: () => rosterView.sel != null, rect: () => CARD, doBase: () => upgWaiting(), do: b => upgWaiting() < b, need: () => false, text: 'Tap a skill to raise it.', more: 'Each waiting upgrade raises one skill by one. The gold dashes show how far he can grow.' },
+    { scr: 'roster', off: () => !upgWaiting(), rect: () => BACK_BTN, text: 'He just got better. Nice.', more: 'Do this whenever the green arrow shows. UPGRADE ALL spends every waiting upgrade at once.' },
   ],
   hire: [
     { scr: 'hire', rect: () => [HIRE_CARDS[0], HIRE_CARDS[1], HIRE_CARDS[2], HIRE_CARDS[3]], text: 'Better coaches, better team.',
@@ -3731,7 +3794,7 @@ const TOUR_STEPS = {
   pracField: [
     { scr: 'practice', enter: () => { PR.tab = 'field'; }, rect: () => PRAC_SES.units.map((u, i) => prMag(i)), text: 'Tap a unit to see them.',
       more: 'Each magnet is a unit: offense, defense, kicking, punting, returns. Its players are pinned below with their XP bar, condition bar and a green arrow when an upgrade is close. Hover a magnet to preview a session.' },
-    { scr: 'practice', enter: () => { PR.tab = 'field'; }, rect: () => PR.pick ? [PR_PICK] : [PR_START], can: () => pracSesLeft() > 0 && !!season, doBase: () => prac().ses.done.length, do: b => prac().ses.done.length > b, text: 'Run a session. Earn a sticker.',
+    { scr: 'practice', enter: () => { PR.tab = 'field'; }, rect: () => PR.pick ? PRAC_SES.units.map((u, i) => prPickUnit(i)) : [PR_START],   /* (the picker open: point at the units) */ can: () => pracSesLeft() > 0 && !!season, doBase: () => prac().ses.done.length, do: b => prac().ses.done.length > b, text: 'Run a session. Earn a sticker.',
       more: 'START PRACTICE: pick a unit, then QUICK (1 drill) or FULL (3 drills) and play them. The better the drills go, the better the sticker and the XP. The unit also loses a little condition. Each extra session of the same unit that week gives less. LEAVE PRACTICE in the pause menu ends it early.' },
     { scr: 'practice', enter: () => { PR.tab = 'field'; }, rect: () => [0, 1, 2].map(i => ({ x: PR_BOARD.slotX + (i - 1) * PR_BOARD.slotGap - PR_BOARD.slotR, y: PR_BOARD.slotY - PR_BOARD.slotR, w: PR_BOARD.slotR * 2, h: PR_BOARD.slotR * 2 })), text: 'Three a week. Gold pays most.',
       more: 'Three sessions a week. A gold sticker gives the most XP, bronze the least. They reset after every game.' },
@@ -3777,7 +3840,7 @@ const TOUR_STEPS = {
   pracAll: [   // the first visit to PRACTICE: every page in turn
     { scr: 'practice', enter: () => { PR.tab = 'field'; }, rect: () => PR_TAB_BTNS, text: 'Your practice field. Run sessions here.',
       more: 'WELCOME TO PRACTICE. Run up to three sessions a week on the FIELD. Tap the ? on any page to replay its tips.' },
-    { scr: 'practice', enter: () => { PR.tab = 'field'; }, rect: () => PR.pick ? [PR_PICK] : [PR_START], can: () => pracSesLeft() > 0 && !!season, doBase: () => prac().ses.done.length, do: b => prac().ses.done.length > b, text: 'Start one. Pick a unit.',
+    { scr: 'practice', enter: () => { PR.tab = 'field'; }, rect: () => PR.pick ? PRAC_SES.units.map((u, i) => prPickUnit(i)) : [PR_START],   /* (the picker open: point at the units) */ can: () => pracSesLeft() > 0 && !!season, doBase: () => prac().ses.done.length, do: b => prac().ses.done.length > b, text: 'Start one. Pick a unit.',
       more: 'START PRACTICE: pick a unit, then QUICK or FULL and play the drills. The sticker shows how it went and the XP lands with it.' },
     { scr: 'practice', enter: () => { PR.tab = 'week'; }, rect: () => [{ x: 30, y: 84, w: 600, h: 530 }, { x: 650, y: 84, w: 600, h: 530 }], text: "Last week's report card.",
       more: 'REPORT: the last practice week: XP earned, upgrades ready, injuries, battles and mentors.' },
@@ -3787,7 +3850,7 @@ const TOUR_STEPS = {
       more: 'BATTLES: close starter vs backup fights. FACILITIES (its own button on the home screen) upgrades the buildings.' },
   ],
 };
-const TOUR_FREE = ['carDiff', 'locker', 'workshop'];   // tours that run before a franchise exists (the new career screen, the questionnaire)
+const TOUR_FREE = ['carDiff', 'locker', 'workshop', 'wsCard', 'wsCover', 'wsSleeves', 'wsBox', 'ach'];   // (v0.81 ROOT CAUSE of the achievements ? doing nothing: the sticker sheet opens from the start screen, with no franchise loaded, and 'ach' was not a free tour)   // tours that run before a franchise exists (the new career screen, the questionnaire)
 function tourStart(id, replay) {
   if (!results || (!season && !TOUR_FREE.includes(id)) || tour) return;
   const scr = results.screen, steps = TOUR_STEPS[id].filter(s => !s.off || !s.off()).filter(s => id !== 'trade' || scr !== 'tradeb' || s.scr === 'tradeb').filter(s => id !== 'hire' || scr !== 'board' || s.scr === 'board');
@@ -3829,7 +3892,7 @@ function unlWatch() {   // (from tourWatch, on the home screen with nothing else
     if (id === 'trade' && !unlTradeCardOK()) { (U.late || (U.late = {})).trade = 1; continue; }   // (the button opens on schedule, its announcement waits)
     const c = UNLOCKS[id].card; if (!c) continue;   // (silent ones open and don't use up the visit)
     UNL.used = true;
-    offPopShow({ title: c[0], lines: [c[1]], demo: unlDemo(c[2]), more: c[3], tip: { t: c[4], ico: c[5] }, unl: id, btns: [{ label: 'OK', green: true, on: () => { UNL.fx = id; UNL.fxT = uiNow(); } }] });
+    offPopShow({ title: c[0], lines: [c[1]], demo: unlDemo(c[2]), more: c[3], tip: { t: c[4], ico: c[5] }, unl: id, btns: [{ label: 'OK', green: true, on: () => unlCardOK(id) }] });
     break;
   }
   if (Object.keys(UNLOCKS).every(k => U.on[k] || UNLOCKS[k].opt)) U.all = true;   // (everything open: LEAGUE.unl stops mattering)
@@ -3851,7 +3914,9 @@ function tutqOpen(k) { if (TUTQ.open && TUTQ.open !== k && tour) { console.warn(
 function tutqHold(p) { return !!(tour && tour.id !== 'negotiate' && results && !p.now); }   // (a popup while a page tour runs: after the tour)
 const tutqYear1 = () => tutqOn() && unlLive() && unlYear() === 1;   // (a rookie's takeover year: no record-book card, no expiring-contract alert, no coach upgrade arrow)
 const unlTradeCardOK = () => !tutqOn() || (!!season && unlYear() >= 2 && (season.offseason ? unlYear() > 2 : season.week >= 2));
-function tutqShowUnl(id) { const c = UNLOCKS[id].card; offPopShow({ title: c[0], lines: [c[1]], demo: unlDemo(c[2]), more: c[3], tip: { t: c[4], ico: c[5] }, unl: id, btns: [{ label: 'OK', green: true, on: () => { UNL.fx = id; UNL.fxT = uiNow(); } }] }); }
+function tutqShowUnl(id) { const c = UNLOCKS[id].card; offPopShow({ title: c[0], lines: [c[1]], demo: unlDemo(c[2]), more: c[3], tip: { t: c[4], ico: c[5] }, unl: id, btns: [{ label: 'OK', green: true, on: () => unlCardOK(id) }] }); }
+function unlCardOK(id) { UNL.fx = id; UNL.fxT = uiNow(); const W0 = UNL_WALK[id]; if (W0 && !career.tutOff && !(career.tut && career.tut[W0])) tourStart(W0); }   // (v0.83: a new feature's button lights up, and its walk-through starts right there)
+const UNL_WALK = { roster: 'rosterIntro', upg: 'upgWalk' };
 function tourWatch() {   // the first time a tutorial's screen is open in this franchise
   if (results && results.screen !== 'home') UNL.used = false;   // (a new home visit may show the next unlock card)
   if (tour || !results || !season || exhibition || teamPick || offPop || tutPrompt) return;
@@ -3881,6 +3946,7 @@ function tourQClick(pt) {   // true when the "?" was hit
 }
 const TOUR_NAMES = { negotiate: 'NEGOTIATING', bookDef: 'DEFENSE BINDER', trade: 'TRADES', prac: 'FACILITIES', home: 'YOUR FRANCHISE', deals: 'CONTRACTS', carDiff: 'DIFFICULTY', locker: 'LOCKER ROOM', hire: 'HIRING', xp: 'XP BANK', scouts: 'SCOUTS', pencil: 'PLAYER AGING' };
 const tourDo = st => !!(st && st.do && (!st.can || st.can()));   // (a do-it-to-advance step: no NEXT, the lit rects take clicks, done = it moves on by itself)
+const TOUR_DRAG = { loop: 1900, move: 1300 };   // a step's drag path: ms a loop, ms of it moving (then it rests at the end)
 function tourHandSpot(rects, pad) {   // where the pointing hand goes: under the first lit rect, over it near the bottom, inside a huge one; returns its tip + box
   const r = rects[0]; if (!r) return null;
   const hh = TOUR_BOX.hand.h, g = TOUR_BOX.hand.gap + pad, cx = r.x + r.w / 2;
@@ -3922,7 +3988,8 @@ function drawTour() {
   const B = TOUR_BOX, more = tour.more && st.more, fs = more ? B.moreFont : B.font, lh = more ? B.moreLine : B.line;
   ctx.font = `bold ${fs}px monospace`;
   const lines = tourWrap(more ? (typeof st.more === 'function' ? st.more() : st.more) :(typeof st.text === 'function' ? st.text() : st.text), (more ? B.moreW : B.maxW) - 36);
-  const hs = tourHandSpot(rects, pad), avoid = hs ? rects.concat([hs.box]) : rects;
+  let hs = tourHandSpot(rects, pad); if (st.drag && hs) { const d = st.drag(), k = Math.min(1, (now % TOUR_DRAG.loop) / TOUR_DRAG.move), e = k * k * (3 - 2 * k), x = d[0] + (d[2] - d[0]) * e, y = d[1] + (d[3] - d[1]) * e; hs = { x, y, up: true, box: { x: x - 30, y, w: 70, h: TOUR_BOX.hand.h } }; }   // (a drag step: the hand moves along its path)
+  const avoid = hs ? rects.concat([hs.box]) : rects;
   const picH = st.pic && !more ? 50 : 0, picW = st.pic === 'tiers' ? 440 : 0;
   const bw = Math.max(B.minW, picW, Math.min(more ? B.moreW : B.maxW, Math.max(...lines.map(l => ctx.measureText(l).width)) + 40)), headH = 30, btnH = 52, bh = headH + lines.length * lh + 14 + picH + btnH;
   const tx = rects[0] ? rects[0].x + rects[0].w / 2 : W / 2, ty = rects[0] ? rects[0].y + rects[0].h / 2 : H / 2;
@@ -3968,9 +4035,12 @@ function tourClick(pt) {   // 'pass' = a click inside a `do` step's lit rects: t
   const b = tour.btns, st = tour.steps[tour.i];
   if (st && st.more && b.more && inBtn(pt, b.more)) { tour.more = !tour.more; return; }
   if (st && st.hc && inBtn(pt, HC_MAIN_BTN)) { hcMainCycle(); return; }   // (the lit-up button works through the tutorial)
+  if (!tourLocked() && b.skip && inBtn(pt, b.skip)) { if (typeof wsdTourSkip === 'function') wsdTourSkip(tour.id); tourEnd(); return; }   // (v0.81: the note's own buttons first: a note over a lit rect used to hand SKIP / NEXT to the screen under it)
+  if (!tourLocked() && b.next && inBtn(pt, b.next)) { tourGo(tour.i + 1); return; }
+  if (!tourLocked() && tour.i > 0 && b.back && inBtn(pt, b.back)) { tourGo(tour.i - 1); return; }
   if (tourDo(st) && !tour.doneAt && [].concat(st.rect ? st.rect() : []).some(r => pt.x >= r.x - 6 && pt.x <= r.x + r.w + 6 && pt.y >= r.y - 6 && pt.y <= r.y + r.h + 6)) return 'pass';
   if (tourLocked()) return;
-  if (inBtn(pt, b.skip)) tourEnd();
+  if (inBtn(pt, b.skip)) { if (typeof wsdTourSkip === 'function') wsdTourSkip(tour.id); tourEnd(); }
   else if (inBtn(pt, b.next)) tourGo(tour.i + 1);
   else if (tour.i > 0 && inBtn(pt, b.back)) tourGo(tour.i - 1);
 }
@@ -5558,6 +5628,7 @@ function leagueReset() {
 }
 const CAREER_KEEP = ['first', 'last', 'face', 'team', 'fav', 'hire', 'origin', 'focus', 'roll', 'sel', 'dd', 'nameErr', 'sig', 'react', 'lg'];
 function careerReset() { for (const k of Object.keys(career)) if (!CAREER_KEEP.includes(k)) delete career[k]; career.tut = career.tut || {}; }
+const wsSaveIdent = () => (WSE.prv ? WSE.prvWas : WSE.cur) || null;   // (v0.81 LEAD: a save written while the new-career locker previewed another league took that league's names / logos into the OLD franchise: a save keeps its own identity)
 function buildSave() { choreFlush('buildSave');
   syncPre();
   const stars = {}, mt = matchFixed({ ...MATCH });
@@ -5565,7 +5636,7 @@ function buildSave() { choreFlush('buildSave');
   const data = { v: 1, setV: 1, diff: diffSave(), season, match: mt, career: { ...career, focus: null },   // (diff: this save's own difficulty, back on load)
                  league: Object.fromEntries(Object.entries(Object.getOwnPropertyDescriptors(LEAGUE)).filter(([, p]) => 'value' in p).map(([k, p]) => [k, p.value])), po, stars,   // (every stored league number: morale, fans, credits, cap hits, approval...)
                  // everything else the franchise is made of: settings, every roster (contracts, ratings, ages), free agents, coaches, team stars, tendencies, honors, return tags
-                 world: { settings: SETTINGS, roster: ROSTER, fa: FA_POOL, staff: STAFF, teamStars: TEAM_STARS, teamEdge: TEAM_EDGE, tend: TEND, honors: HONORS, kr: krTags, ...(WSE.cur ? { ident: WSE.cur } : {}) },   // (ident: a workshop league's names / colours / logos per slot, only when not stock)
+                 world: { settings: SETTINGS, roster: ROSTER, fa: FA_POOL, staff: STAFF, teamStars: TEAM_STARS, teamEdge: TEAM_EDGE, tend: TEND, honors: HONORS, kr: krTags, ...(wsSaveIdent() ? { ident: wsSaveIdent() } : {}) },   // (ident: a workshop league's names / colours / logos per slot, only when not stock)
                  live: !results && !game.over && preSnap ? preSnap : suspended && suspended.pre || null,   // (a game you left stays in THIS save: autosaves from the menus keep it)
                  liveDiff: suspended ? suspended.diff || null : null,
                  // (after the draft: where the offseason is, so a load picks up at free agency instead of starting it over)
@@ -6046,8 +6117,10 @@ let slotUI = null;    // the save / load screen: { mode: 'save' | 'load' | 'fran
 let slotMetaCache = null;
 function metaOfData(d) {
   const team = d.match.you, sc = ((d.world && d.world.teamStars) || {})[team] || { off: 3, def: 3 }, yrs = (d.league && d.league.year) || 1;
-  return { team, name: [d.career.first, d.career.last].filter(Boolean).join(' ') || 'Coach', face: d.career.face, off: sc.off, def: sc.def, year: nflYear(yrs), years: yrs, live: !!d.live, t: Date.now() };
+  return { team, name: [d.career.first, d.career.last].filter(Boolean).join(' ') || 'Coach', face: d.career.face, off: sc.off, def: sc.def, year: nflYear(yrs), years: yrs, live: !!d.live, t: Date.now(), ...(d.world && d.world.ident && d.world.ident[team] ? { id: d.world.ident[team] } : {}) };   // (v0.81 id: a custom team's names / colours / logo, so the save screens show it)
 }
+const SLOT_LG = new Map();   // (a saved custom team's logo, baked once per spec)
+function slotLogo(m) { const id = m && m.id; if (!id) return null; const k = m.team + '|' + JSON.stringify(id.logo || id.src || ''); let c = SLOT_LG.get(k); if (c === undefined) { try { c = wsLogoFor(m.team, id) || null; } catch (e) { c = null; } SLOT_LG.set(k, c); } return c; }
 function slotMetas() {
   if (slotMetaCache) return slotMetaCache;
   let m = [];
@@ -6267,10 +6340,10 @@ function drawSlots() {
       ctx.save(); ctx.beginPath(); ctx.rect(q.x + 54, q.y + 8, 90, q.h - 16); ctx.clip();
       drawAvatar(m.face, q.x + 99, q.y + q.h / 2 + 8, 52, { shirt: '#2a62b0' });
       ctx.restore();
-      drawLogo(m.team, q.x + 190, q.y + q.h / 2, 38);
+      { const L = slotLogo(m); if (L) { const k = 38 / Math.max(L.width, L.height); ctx.drawImage(L, q.x + 190 - L.width * k / 2, q.y + q.h / 2 - L.height * k / 2, L.width * k, L.height * k); } else drawLogo(m.team, q.x + 190, q.y + q.h / 2, 38); }
       const t = NFL[m.team] || { city: m.team, nick: '' };
       ctx.fillStyle = q.ink; ctx.textAlign = 'left'; ctx.font = 'bold 26px monospace';
-      ctx.fillText(NFL[m.team] ? teamFull(m.team) : `${t.city} ${t.nick}`, q.x + 232, q.y + 30);
+      ctx.fillText(m.id && m.id.city ? `${m.id.city} ${m.id.nick || ''}` : NFL[m.team] ? teamFull(m.team) : `${t.city} ${t.nick}`, q.x + 232, q.y + 30);
       ctx.font = 'bold 18px monospace'; ctx.fillStyle = RES.dim;
       ctx.fillText(`COACH ${m.name}`, q.x + 232, q.y + 60);
       ctx.fillText(`${m.live ? 'saved mid-game' : ''}`, q.x + 232, q.y + 84);
@@ -6382,7 +6455,8 @@ const carNextDiff = () => {   // (new career: DYNAMIC, then the presets, round a
   if (n === 'DYNAMIC') SETTINGS.diffMode = 'dynamic'; else { SETTINGS.diffMode = 'preset'; SETTINGS.difficulty = n; }
   saveSettings();
 };
-const START_BTNS = { ex: { x: 470, y: 270, w: 340, h: 88 }, fr: { x: 470, y: 376, w: 340, h: 88 }, car: { x: 470, y: 482, w: 340, h: 88 }, tut: { x: 470, y: 588, w: 340, h: 88 },   // (same size, same gap)
+const START_BTNS = { ex: { x: 470, y: 268, w: 340, h: 72 }, fr: { x: 470, y: 352, w: 340, h: 72 }, car: { x: 470, y: 436, w: 340, h: 72 }, ws: { x: 470, y: 520, w: 340, h: 72 }, tut: { x: 470, y: 604, w: 340, h: 72 },   // (v0.81: five in the old band of four, 72 px, 12 apart)
+    // (same size, same gap)
                      diff: { x: W - 114, y: 30, w: 84, h: 80 } };   // diff = the settings gear, top right
 const START_TITLE = { x: 330, y: 90, w: 620, h: 160 };
 const FIRSTS = ['Marquis', 'Tyler', 'Dante', 'Jake', 'Luis', 'Andre', 'Cole', 'Darius', 'Mike', 'Trey', 'Ben', 'Kenji', 'Omar', 'Ryan'];
@@ -6475,7 +6549,7 @@ const coachFill = f => {   // fields an old face only derived at draw time are w
   if (f.hv == null) f.hv = hvOf(f); f.co = 1; f.mk = 1; return f;
 };
 function coachOpen(back, pic, tgt) {   // pic = PICTURE DAY (head coach page FACE button): CANCEL puts the old face back, SAVE = flash + badge; tgt = { face, done(f) } edits a player's face (a copy: done gets it, CANCEL drops it)
-  if (tgt) { coachEd = { row: 0, tab: 0, back, pic: null, tgt: { f: coachFill(JSON.parse(JSON.stringify(tgt.face || makeFace(Math.random)))), done: tgt.done } }; results.screen = 'coach'; return; }
+  if (tgt) { coachEd = { row: 0, tab: 0, back, pic: null, tgt: { f: coachFill(JSON.parse(JSON.stringify(tgt.face || makeFace(Math.random)))), done: tgt.done, name: tgt.name || '' } }; results.screen = 'coach'; return; }
   career.face = coachFill(coachClamp(career.face) || makeFace(Math.random, true));   // (the hat stays on: it is only hidden while the HAIR tab is open)
   coachEd = { row: 0, tab: 0, back, pic: pic ? { snap: JSON.parse(JSON.stringify(career.face)), saveT: 0 } : null }; career.focus = null; results.screen = 'coach';
 }
@@ -6527,7 +6601,8 @@ function drawCoachEd() {
   paperBg();
   ctx.fillStyle = RES.line; ctx.font = 'bold 46px monospace'; ctx.textAlign = 'center'; ctx.textBaseline = 'middle';
   const pic = coachEd.pic, pf = coachPrev();
-  ctx.fillText(pic ? 'PICTURE DAY' : 'CREATE YOUR COACH', W / 2, 52);
+  if (coachEd.tgt) { const t = coachEd.tgt.name ? `EDIT ${coachEd.tgt.name.toUpperCase()}` : 'EDIT FACE'; ctx.fillText(t, W / 2, 52, 640); }   // (maxWidth: a long name shrinks)
+  else ctx.fillText(pic ? 'PICTURE DAY' : 'CREATE YOUR COACH', W / 2, 52);
   if (!pic) {
     resPanel(60, 110, 400, 500, [['PREVIEW', null]], RES.bright);
     drawAvatar(pf, 260, 300, 150, { shirt: '#2a62b0' });
@@ -6654,6 +6729,7 @@ const qsPg = () => qsPages()[QS.page] || qsPages()[0];
 function qsOpen(full, only) {
   QS = { full: !!full, only: only || null, page: 0, turn: null, signT: 0, tours: full ? true : !career.tutOff, lk: null };
   if (full) results.screen = 'qsetup';
+  if (full && typeof wsLgPreview === 'function') wsLgPreview(true);   // (a workshop league picked on the sign card: the locker shows its teams in their divisions; undone if you back out, applied for real at SIGN)
 }
 function qsClose() { QS = null; }
 function qsSfx(k) {
@@ -7131,7 +7207,7 @@ function qsLocker(t, now, sk) {
   ctx.restore();
 }
 function qsReport(k, t) {   // the taped note on the pinned team: logo, helmet, name, offense / defense stars (no rows of text)
-  const R = QS_REPORT, ink = RES.line, st = DEFAULT_WORLD.stars[k] || { off: 3, def: 3 };
+  const R = QS_REPORT, ink = RES.line, st = (typeof WSE === 'object' && WSE.prvSt && WSE.prvSt[k]) || DEFAULT_WORLD.stars[k] || { off: 3, def: 3 };
   ctx.save(); ctx.translate(R.x + R.w / 2, R.y + R.h / 2); ctx.rotate(0.012); ctx.translate(-R.w / 2, -R.h / 2);
   ctx.fillStyle = 'rgba(40,25,5,0.25)'; ctx.fillRect(5, 7, R.w, R.h); ctx.fillStyle = '#fff3a0'; ctx.fillRect(0, 0, R.w, R.h);
   drawLogo(k, R.w / 2, 120, 84); drawBigHelmet(R.w / 2, 262, 66, 0, true, k);

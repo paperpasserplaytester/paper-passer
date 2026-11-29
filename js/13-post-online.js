@@ -1879,18 +1879,19 @@ function drawStartStill() {   // (what drawStart bakes: never anything that chan
   ctx.restore();
 }
 function drawStartBtns() {
+  if (typeof WSE === 'object' && WSE.prv) wsLgPreview(false);   // (backed out of a new career: the locker's league preview goes)
   menuBtn(START_BTNS.ex, 'QUICK PLAY', quickMenu ? SEL : RES.bright, 32, b => {   // (the old EXHIBITION button: drops down EXHIBITION / 1V1 / ONLINE over the three buttons below it)
     const w = ctx.measureText('QUICK PLAY').width, ax = b.x + b.w - 34, ay = b.y + b.h / 2;
     ctx.fillStyle = RES.line; ctx.beginPath();
     if (quickMenu) { ctx.moveTo(ax - 11, ay + 6); ctx.lineTo(ax + 11, ay + 6); ctx.lineTo(ax, ay - 8); } else { ctx.moveTo(ax - 11, ay - 6); ctx.lineTo(ax + 11, ay - 6); ctx.lineTo(ax, ay + 8); }
     ctx.closePath(); ctx.fill();
   });
-  if (quickMenu) { menuBtn(START_BTNS.fr, 'SCRIMMAGE', RES.bright, 32); menuBtn(START_BTNS.car, '1V1', RES.bright, 32); menuBtn(START_BTNS.tut, 'ONLINE', IN_GAME_PAPER.green, 32); }
-  else { menuBtn(START_BTNS.fr, 'FRANCHISE', RES.bright, 32); menuBtn(START_BTNS.car, 'CAREER', RES.bright, 32); menuBtn(START_BTNS.tut, 'TUTORIAL', IN_GAME_PAPER.green, 32); }   // (CAREER: not built yet)
+  if (quickMenu) { menuBtn(START_BTNS.fr, 'SCRIMMAGE', RES.bright, 32); menuBtn(START_BTNS.car, '1V1', RES.bright, 32); menuBtn(START_BTNS.ws, 'ONLINE', IN_GAME_PAPER.green, 32); }   // (the drop down covers the three under QUICK PLAY)
+  else { menuBtn(START_BTNS.fr, 'FRANCHISE', RES.bright, 32); menuBtn(START_BTNS.car, 'CAREER', RES.bright, 32); wsdStartBtn(); }
+  menuBtn(START_BTNS.tut, 'TUTORIAL', IN_GAME_PAPER.green, 32);   // (CAREER: not built yet)
   menuBtn(START_BTNS.diff, '', '#8b8e90', 24, gearIcon);
   if (!SETTINGS.hideTools) { menuBtn(TEST_BTN, 'TEST MODE', RES.bright, 24); menuBtn(ANIM_BTN, 'ANIMATION LIBRARY', RES.bright, 18); }   // (hidden by default: DEBUG > HIDE EXTRA TOOLS)
   achBtnDraw();   // (ACHIEVEMENTS: the account's sticker sheet)
-  wsdStartBtn();   // (WORKSHOP: // --- workshop desk)
   menuBtn(ACCT_BTN, acct ? `ACCOUNT\n${acct.user.toUpperCase()}` : 'ACCOUNT', IN_GAME_PAPER.red, acct ? 20 : 24);   // (cloud sync popup: acctOpen)
   menuBtn(MENU_HL_BTN, savedHighlights.length ? `HIGHLIGHTS (${savedHighlights.length})` : 'IMPORT\nHIGHLIGHTS', IN_GAME_PAPER.yellow, 22);   // (none saved: the button imports a file)
   if (uiNow() - hlFlash < 4000 && performance.now() - hlFlash < 4000) {   // (nothing saved yet)   (v0.55: the page clock only while the note is up)
@@ -1899,7 +1900,7 @@ function drawStartBtns() {
   }
 }
 function titleStamp(cx, cy) { qsStamp(cx, cy - 12, 'PAPER PASSER', '#c0392b', -0.005, 1, 60, { distress: 7 }); }   // (centre of the title sheet, inside its own tilt)
-const MENU_HL_BTN = { x: W - 244, y: H - 80, w: 214, h: 56 }, BUILD_STAMP = '2026-11-28 RUSHLOOKS-59';   // (rush / block move looks: rlk / rlt / rld in snapshots)   // (defensive calls: new coverage names + dsgFake in snapshots)   // (side-view celebrations port)   // (fixes job: an announcer line carries n = its name variant)   // (v0.74: announcer lines travel by index, so new line tables need matching builds; perf job: the host decides the lobby's teams, step-clock stamps, key presses on both channels, each device's own camera, field presses as world spots)
+const MENU_HL_BTN = { x: W - 244, y: H - 80, w: 214, h: 56 }, BUILD_STAMP = '2026-11-29 OFFENSE-61';   // (finish job: qb.ceX / ceY synced)   // (rush / block move looks: rlk / rlt / rld in snapshots)   // (defensive calls: new coverage names + dsgFake in snapshots)   // (side-view celebrations port)   // (fixes job: an announcer line carries n = its name variant)   // (v0.74: announcer lines travel by index, so new line tables need matching builds; perf job: the host decides the lobby's teams, step-clock stamps, key presses on both channels, each device's own camera, field presses as world spots)
 let hlFlash = -1e9;   // when the main menu's HIGHLIGHT button was last clicked
 let quickMenu = false;   // QUICK PLAY (START_BTNS.ex) drop down: EXHIBITION / 1V1 / ONLINE take the place of FRANCHISE / CAREER / TUTORIAL (same buttons, same size)
 function startClick(p) {
@@ -1907,13 +1908,13 @@ function startClick(p) {
     quickMenu = false;
     if (inBtn(p, START_BTNS.fr)) { startExhibition('start', true); return; }
     if (inBtn(p, START_BTNS.car)) { openOneVOne(); return; }
-    if (inBtn(p, START_BTNS.tut)) { startExhibition('start'); exhibition.fromOnl = true; olOpen(); return; }   // ONLINE: straight to the host / join screen
+    if (inBtn(p, START_BTNS.ws)) { startExhibition('start'); exhibition.fromOnl = true; olOpen(); return; }   // ONLINE: straight to the host / join screen
     if (inBtn(p, START_BTNS.ex)) return;
   }
+  else if (inBtn(p, START_BTNS.ws)) { wsdOpen('start'); return; }   // the workshop desk (// --- workshop desk)
   else if (inBtn(p, START_BTNS.ex)) { quickMenu = true; return; }
   if (inBtn(p, VER_BTN)) { offPopShow(changelogPage(0)); return; }   // the version number: the changelog
   if (inBtn(p, ACCT_BTN)) { acctOpen(); return; }
-  if (inBtn(p, WSD_BTN)) { wsdOpen('start'); return; }   // the workshop desk
   if (inBtn(p, ACH_BTN)) { achOpen(); return; }   // the sticker sheet (// --- achievements page)   // cloud sync (// --- cloud sync)
   if (inBtn(p, MENU_HL_BTN)) { if (savedHighlights.length) hlOpen(savedHighlights, 'saved'); else ioImport('highlights', hlImportData); return; }
   if (!SETTINGS.hideTools && inBtn(p, ANIM_BTN)) openAnimLib();
@@ -2404,7 +2405,7 @@ function unslim(v, ps) {
 // what changed on a player since the last send: { set: {prop: value}, del: [props that went away] }
 // properties only the host's own simulation reads (measured: drawing a whole game never touches them), so they are never sent: steering targets, last-frame
 // movement, run yardage, shed / break timers...
-const ONL_HOST_ONLY = new Set(['rlCk', 'gPad', 'gSp', 'gTo', 'gBk', 'gSh', 'gHd', 'gTn', 'gFc', 'gFx', 'gDr', 'gOw', 'gap', 'gapGo', 'peel', 'peeled', 'fitF', 'fitA', 'fitC', 'fitS', 'dsgHide', 'jy0', 'jyP', 'jtk', 'jbP', 'gaT', 'gaP', 'tkB', 'qeX', 'qeY', 'qeT', 'qeW', 'qeP', 'qeAx', 'qeAy', 'bpK', 'bpP', 'gtR', 'gtO', 'gtK', 'gtX', 'gtY', 'vlx', 'vly', 'raX', 'raT', 'raK', 'spd0', 'spd0At', 'esT', 'esX', 'esY', 'penAf', 'penFx', 'penFy', 'edgePid', 'pdbK', 'pdbS', 'pdbV', 'pdbT', 'pdbAx', 'pdbAy', 'pdbAa', 'pPid', 'pC', 'pAx', 'pAy', 'pHd', 'angleErr', 'kickHomeTag', 'leapKick', 'kickBlocker', 'koSafe', 'koBust', 'koBusted', 'koLead', 'koHit', 'osRole', 'osSlow', 'osHitDone', 'plantT', 'retWall', 'wallSide', 'saN', 'saPid', 'saAng', 'chopAt', 'bt', 'celWalk', 'slDgP', 'slDgOk', 'slU', 'slArr','kp', 'kpB', 'cx', 'cy', 'sx', 'sy', 'mpx', 'mpy', 'mvx', 'mvy', 'ranYd', 'gs', 'rel', 'hipT', 'brkT', 'shedAt', 'sealK', 'runPush', 'runDrive', 'runWhP', 'runFastP', 'runE', 'rushV', 'wk',   // (rvx / rvy stay: the guest's own aim line reads them in maxThrow)
+const ONL_HOST_ONLY = new Set(['cRead', 'ocBust', 'rtK', 'rtChop', 'qsP', 'qsBy', 'qsDone', 'qsLook', 'qsWr', 'qsFz', 'bpOk', 'rlCk', 'gPad', 'gPi', 'gSp', 'gTo', 'gBk', 'gSh', 'gHd', 'gTn', 'gFc', 'gFx', 'gDr', 'gOw', 'gap', 'gapGo', 'peel', 'peeled', 'fitF', 'fitA', 'fitC', 'fitS', 'dsgHide', 'jy0', 'jyP', 'jtk', 'jbP', 'gaT', 'gaP', 'tkB', 'qeX', 'qeY', 'qeT', 'qeW', 'qeP', 'qeAx', 'qeAy', 'bpK', 'bpP', 'gtR', 'gtO', 'gtK', 'gtX', 'gtY', 'vlx', 'vly', 'raX', 'raT', 'raK', 'spd0', 'spd0At', 'esT', 'esX', 'esY', 'penAf', 'penFx', 'penFy', 'edgePid', 'pdbK', 'pdbS', 'pdbV', 'pdbT', 'pdbAx', 'pdbAy', 'pdbAa', 'pPid', 'pC', 'pAx', 'pAy', 'pHd', 'angleErr', 'kickHomeTag', 'leapKick', 'kickBlocker', 'koSafe', 'koBust', 'koBusted', 'koLead', 'koHit', 'osRole', 'osSlow', 'osHitDone', 'plantT', 'retWall', 'wallSide', 'saN', 'saPid', 'saAng', 'chopAt', 'bt', 'celWalk', 'slDgP', 'slDgOk', 'slU', 'slArr','kp', 'kpB', 'cx', 'cy', 'sx', 'sy', 'mpx', 'mpy', 'mvx', 'mvy', 'ranYd', 'gs', 'rel', 'hipT', 'brkT', 'shedAt', 'sealK', 'runPush', 'runDrive', 'runWhP', 'runFastP', 'runE', 'rushV', 'wk',   // (rvx / rvy stay: the guest's own aim line reads them in maxThrow)
   // what drawPlayer itself eases and stamps every drawn frame (neck, eyes, stance, turn, kick arms, the tackle pose): the guest's own drawing keeps its own. They were
   // over half of every snapshot, and the host's clock stamps kept resetting the guest's easing
   'yawAt', 'yaw', 'headAt', 'headW', 'stAt', 'stKey', 'stB', 'ezT', 'hkE', 'kaE', 'knE', 'faceAt', 'faceShow', 'gPose', 'gPoseT', 'gLegs',

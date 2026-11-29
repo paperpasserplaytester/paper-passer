@@ -90,6 +90,7 @@ function offBegin() {
   let asked = false;
   try { asked = !!localStorage.getItem(OFFTUT_KEY); } catch (e) {}
   const answer = on => { try { localStorage.setItem(OFFTUT_KEY, on ? 'on' : 'off'); } catch (e) {} OFF.tut = on; offTip('awards'); };
+  if (typeof unlFirstOff === 'function' && unlFirstOff() && tutqOn()) { OFF.tut = true; offTip('awards'); return; }   // (v0.83: a rookie's first offseason always explains each step)
   if (!asked) offPopShow({ title: 'OFFSEASON TUTORIAL?', lines: ['Want a quick tip at each step?'], more: 'A short popup at every step of the offseason explains what is going on: awards, contracts, free agents and job offers.',
     btns: [{ label: 'TUTORIAL', green: true, on: () => answer(true) }, { label: 'SKIP', on: () => answer(false) }] });
 }
@@ -814,7 +815,7 @@ const BTN_JOB_LIGHT = { go: '#a9c6ff', gold: '#ffe08a', danger: '#ffb3a8', ok: '
 let BTN_MAT_ON = true;   // (false = every button as before v0.55)
 const BM = (k, ico, job) => ({ k, ico: ico || null, job: job || null });
 const BTN_LABEL_MAT = {   // label (newlines read as spaces, ▸ and "(n)" dropped) -> material
-  'FRANCHISE': BM('ticket', 'btnFootball'), 'QUICK PLAY': BM('sticky', 'bolt'), 'ONLINE': BM('cans'),
+  'FRANCHISE': BM('ticket', 'btnFootball'), 'WORKSHOP': BM('cutmat'), 'QUICK PLAY': BM('sticky', 'bolt'), 'ONLINE': BM('cans'),
   'CONTINUE': BM('clip', 'btnArrow'), 'SAVE GAME': BM('folder', 'btnFolder'), 'LOAD GAME': BM('folder', 'btnFolder'), 'ACCOUNT': BM('tag', 'cloud'),
   'ROSTER': BM('clipboard', 'btnJersey'), 'STATS': BM('graph', 'btnBars'), 'PLAYER STATS': BM('graph', 'btnBars'), 'TRADES': BM('carbon', 'btnSwap'),
   'DRAFT BOARD': BM('cork'), 'PROSPECTS': BM('cork'), 'BOARD': BM('cork'), 'HALL OF FAME': BM('foil', 'star'), 'ACHIEVEMENTS': BM('foil', 'star'), 'THE POST': BM('news'),
@@ -1071,6 +1072,16 @@ function calState() {   // the home calendar: week text + this week's opponent (
   return `WEEK ${season.week}|${opp}`;
 }
 Object.assign(BTN_KIND, {
+  cutmat: { hero: true, paper: '#3f7d55', ink: '#ffffff', shape: (p, b) => p.rect(b.x, b.y, b.w, b.h),   // v0.81 WORKSHOP: a green cutting mat, a blank card on it, a pencil across its corner
+    body(b) {
+      bmFill((p, q) => p.rect(q.x, q.y, q.w, q.h), b, '#3f7d55', 'rgba(15,45,25,0.7)');
+      ctx.fillStyle = 'rgba(255,255,255,0.12)'; for (let x = b.x + 8; x < b.x + b.w; x += 12) ctx.fillRect(x, b.y, 1, b.h); for (let y = b.y + 6; y < b.y + b.h; y += 12) ctx.fillRect(b.x, y, b.w, 1);   // (the grid)
+      ctx.fillStyle = 'rgba(255,255,255,0.7)'; for (let x = b.x + 8, i = 0; x < b.x + b.w - 4; x += 6, i++) ctx.fillRect(x, b.y + b.h - (i % 4 ? 5 : 9), 1, i % 4 ? 5 : 9);   // (ruler ticks along the bottom edge)
+      const cx = b.x + 34, cy = b.y + b.h / 2 - 2; ctx.save(); ctx.translate(cx, cy); ctx.rotate(-0.14);   // (the blank trading card, a slight tilt)
+      ctx.fillStyle = 'rgba(0,0,0,0.25)'; ctx.fillRect(-13, -17, 28, 38); ctx.fillStyle = '#fffdf4'; ctx.fillRect(-15, -19, 28, 38); ctx.strokeStyle = 'rgba(60,50,30,0.6)'; ctx.lineWidth = 1; ctx.strokeRect(-15, -19, 28, 38);
+      ctx.fillStyle = '#3f7d55'; ctx.fillRect(-15, -19, 28, 3); ctx.strokeRect(-11, -12, 20, 14); ctx.restore();
+      cutmatPencil(b, 0);
+    } },
   blueprint: { hero: true, paper: '#2c5f9e', ink: '#f4f8ff', shape: (p, b) => p.rect(b.x, b.y, b.w, b.h), state: () => btnStates().fac ? 'S' : '',
     body(b, m, paper, ss) {
       bmFill((p, q) => p.rect(q.x, q.y, q.w, q.h), b, '#2c5f9e', 'rgba(15,40,80,0.7)');
@@ -1183,7 +1194,16 @@ Object.assign(BTN_KIND, {
     snd: v => sndRec('tap', v) },
 });
 // rare idle gags on a hero button (one at a time, BTN_FX.gagEvery s apart; through the idle wiggle's slot, so they repaint only through btnWigDue): an ant walking across, a coffee ring
+function cutmatPencil(b, off) {   // the WORKSHOP button's pencil, across the card's corner; off = px it has rolled (the idle gag)
+  const x = b.x + 30 + off, y = b.y + b.h / 2 + 14; ctx.save(); ctx.translate(x, y); ctx.rotate(-0.55);
+  ctx.fillStyle = 'rgba(0,0,0,0.25)'; ctx.fillRect(-20, 2, 40, 5); ctx.fillStyle = '#f2b51c'; ctx.fillRect(-20, -2.5, 34, 5); ctx.fillStyle = '#e9a7a0'; ctx.fillRect(-24, -2.5, 4, 5);
+  ctx.fillStyle = '#e8cfa0'; ctx.beginPath(); ctx.moveTo(14, -2.5); ctx.lineTo(21, 0); ctx.lineTo(14, 2.5); ctx.closePath(); ctx.fill(); ctx.fillStyle = '#333'; ctx.beginPath(); ctx.moveTo(19, -0.8); ctx.lineTo(21, 0); ctx.lineTo(19, 0.8); ctx.fill(); ctx.restore();
+}
 function btnGagDraw(b, kind, p) {
+  if (b === START_BTNS.ws) {   // (the WORKSHOP mat: its pencil rolls a few px and back; the baked one is covered by a patch of mat)
+    ctx.fillStyle = '#3f7d55'; ctx.save(); ctx.translate(b.x + 30, b.y + b.h / 2 + 14); ctx.rotate(-0.55); ctx.fillRect(-25, -4, 47, 12); ctx.restore();
+    cutmatPencil(b, Math.sin(Math.min(1, p) * Math.PI) * 6); return;
+  }
   if (kind === 'ant') {
     const x = b.x - 6 + (b.w + 12) * p, y = b.y + 3, leg = Math.sin(p * 90) * 1.2;
     ctx.fillStyle = '#1a1410'; ctx.strokeStyle = '#1a1410'; ctx.lineWidth = 0.7;
@@ -2475,6 +2495,7 @@ function schedFlag(x, y) {   // the map's end: a little pennant on a pole
 }
 // --- league screen (v0.72): SCHEDULE over the home schedule -> AFC / NFC standings, every game week by week, the playoff picture (screen 'league')
 const LGV = { tab: 'AFC', wk: 1 };
+const LGV_ROSTERS = { x: 1128, y: 14, w: 140, h: 56 };   // (v0.81 ROSTERS: any team's roster, what the roster title used to do)
 const LGV_TABS = [['AFC', 'AFC'], ['NFC', 'NFC'], ['SCHED', 'SCHEDULE'], ['PO', 'PLAYOFFS']].map(([t, l], i) => ({ t, l, x: 330 + i * 200, y: 14, w: 186, h: 56 }));
 const LGV_ARROWS = [{ x: 470, y: 96, w: 56, h: 48 }, { x: 754, y: 96, w: 56, h: 48 }];
 const LGV_ME = 'rgba(255,226,90,0.55)';   // (your team's row)
@@ -2490,6 +2511,7 @@ function drawLeague() {
   ctx.fillStyle = RES.line; ctx.font = 'bold 38px monospace'; ctx.textAlign = 'left'; ctx.textBaseline = 'middle';
   ctx.fillText('LEAGUE', 60, 42, 250);
   LGV_TABS.forEach(b => menuBtn(b, b.l, LGV.tab === b.t ? SEL : RES.bright, 22));
+  menuBtn(LGV_ROSTERS, 'ROSTERS', RES.bright, 22);
   ctx.textBaseline = 'middle';
   if (LGV.tab === 'AFC' || LGV.tab === 'NFC') lgvStandings(LGV.tab, T, me);
   else if (LGV.tab === 'SCHED') lgvSchedule(me);
@@ -2561,6 +2583,7 @@ function lgvPlayoffs(T, me) {   // both conferences' seeds (today's, or the brac
 }
 function lgvClick(pt) {
   const t = LGV_TABS.find(b => inBtn(pt, b)); if (t) { LGV.tab = t.t; return; }
+  if (inBtn(pt, LGV_ROSTERS)) { rosterReturn = 'league'; results.screen = 'roster'; rosterView.team = null; rosterView.sel = null; rosterView.page = 0; if (rosterView.side === 'upg') rosterView.side = 'off'; teamPick = 'roster'; pickConf = NFL[season.team].conf.slice(0, 3); return; }
   if (inBtn(pt, BACK_BTN)) { results.screen = 'home'; return; }
   if (LGV.tab === 'SCHED') { const a = LGV_ARROWS.findIndex(b => inBtn(pt, b)); if (a >= 0) LGV.wk = Math.max(1, Math.min(SEASON_WEEKS, LGV.wk + (a ? 1 : -1))); }
 }
@@ -2692,15 +2715,36 @@ function exStatsClick(pt) {
 
 // Home screen: the schedule strip, division standings, fans / morale / ratings, and the menu buttons.
 // v0.80 the home tour reveal: while the home tour runs, a panel shows only once a step has named it (HOME_REV[k] = when), then one soft pulse
-const HOME_REV = {}, HOME_REV_RECT = { stand: () => STANDINGS_PANEL, next: () => HOME_NEXT, team: () => HOME_TEAM };
+const HOME_REV = {}, HOME_REV_RECT = { stand: () => STANDINGS_PANEL, next: () => homeBigRect('next'), team: () => homeBigRect('team') };
 const homeRev = k => !(tour && tour.id === 'home' && results && results.screen === 'home') || !!HOME_REV[k];
 function homeRevFx() { for (const k in HOME_REV_RECT) { const t0 = HOME_REV[k]; if (!t0 || !tour || tour.id !== 'home') continue; const t = (uiNow() - t0) / 1000; if (t > UNL_FX.secs) continue; const b = HOME_REV_RECT[k](), q = Math.sin(Math.PI * Math.min(1, t / UNL_FX.secs)); menuMoving = true; ctx.save(); ctx.strokeStyle = `rgba(232,182,28,${0.7 * q})`; ctx.lineWidth = 3 + 5 * q; ctx.strokeRect(b.x - 6, b.y - 6, b.w + 12, b.h + 12); ctx.restore(); } }
+// v0.83: the day-one home (no schedule yet) shows NEXT GAME and TEAM big, filling the page; once the rest opens they shrink back to their spots (HOME_BIG.ms)
+const HOME_BIG = { ms: 900, next: { x: 60, y: 104, w: 570, h: 379 }, team: { x: 668, y: 160, w: 570, h: 263 }, t: 0, was: false, k: 0, R: { x: 0, y: 0, w: 0, h: 0 } };
+function homeBigK(sch) {
+  const B = HOME_BIG;
+  if (!sch) { B.t = 0; B.was = true; return (B.k = 1); }
+  if (!B.was) return (B.k = 0);
+  if (!B.t) B.t = uiNow();
+  const e = (uiNow() - B.t) / B.ms; if (e >= 1) { B.was = false; return (B.k = 0); }
+  menuMoving = true; const u = 1 - e; return (B.k = u * u * (3 - 2 * u));
+}
+function homeBigRect(id) {   // where the panel is drawn now (tour rects)
+  const src = id === 'next' ? HOME_NEXT : HOME_TEAM, dst = HOME_BIG[id], k = HOME_BIG.k, R = HOME_BIG.R; if (k <= 0) return src;
+  R.x = src.x + (dst.x - src.x) * k; R.y = src.y + (dst.y - src.y) * k; R.w = src.w + (dst.w - src.w) * k; R.h = src.h + (dst.h - src.h) * k; return R;
+}
+function homeBig(id) {   // ctx.save + the panel's grow transform (homeBigEnd restores)
+  ctx.save(); const k = HOME_BIG.k; if (k <= 0) return;
+  const src = id === 'next' ? HOME_NEXT : HOME_TEAM, R = homeBigRect(id), s = R.w / src.w;
+  ctx.translate(R.x, R.y); ctx.scale(s, s); ctx.translate(-src.x, -src.y);
+}
+const UNL_FO = ['goalsY', 'book', 'deals', 'poach', 'league', 'hc'], UNL_RO = ['upg', 'bench', 'drop', 'inj', 'abil', 'extend'];   // (unlock ids whose feature sits behind FRONT OFFICE / ROSTER: those buttons flash after the card)
 function drawHome() {
   if (!season || season.team !== MATCH.you) newSeason(MATCH.you);
   const T = seasonTable(), me = season.team, wk = season.week;
   paperBg();
   menuBtn(HOME_BTNS[0], "", '#8b8e90', HOME_FS, gearIcon);   // settings
   const sch = unlOn('sched');   // (v0.77: the day-one home screen has no schedule, standings, Post or credits box: they open after game 1)
+  homeBigK(sch);
   if (postOn() && sch && homeRev('sched')) postHomeBtn(HOME_POST);
   if (sch && homeRev('sched')) coinBox(HOME_COIN.x, HOME_COIN.y, LEAGUE.coins, RES.bright);
   resPanel(1150, 22, 110, 42, [], RES.bright);
@@ -2772,7 +2816,7 @@ function drawHome() {
     if (s.opp && isRival(s.opp)) { ctx.fillStyle = '#e01b1b'; ctx.font = 'bold 16px monospace'; ctx.fillText('RIVAL', tx, y + 56); }
   }
   ctx.restore();
-  menuBtn(SCHED.btn, 'SCHEDULE', RES.bright, 18);   // (over the list's top: opens the league screen; the list scrolls under it)
+  menuBtn(SCHED.btn, 'LEAGUE', RES.bright, 24);   // (v0.81: was SCHEDULE)   // (over the list's top: opens the league screen; the list scrolls under it)
   // the scroll bar
   const B = SCHED.bar, vis = schedVis(), thumbH = Math.max(40, B.h * Math.min(1, vis / N));
   const thumbY = B.y + (B.h - thumbH) * (schedMax() ? SCHED.scroll / schedMax() : 0);
@@ -2802,6 +2846,7 @@ function drawHome() {
    }
 
   // NEXT GAME: the two logos (away left, "AT", home right), records and ratings, the forecast and the key matchups
+  homeBig('next'); try {
   if (homeRev('next')) { const N = HOME_NEXT, cxm = N.x + N.w / 2;
     resPanel(N.x, N.y, N.w, N.h, [['NEXT GAME', null]], RES.bright);
     ctx.textBaseline = 'middle'; ctx.textAlign = 'center'; ctx.fillStyle = RES.line;
@@ -2842,8 +2887,10 @@ function drawHome() {
       ctx.textAlign = 'center';
     }
   }
+  } finally { ctx.restore(); }
 
   // TEAM: offense / defense stars, condition and morale in one box (approval is gone from here: it matched morale)
+  homeBig('team'); try {
   if (homeRev('team')) { const Tm = HOME_TEAM, cnd = LEAGUE.condition;
     openSection(Tm.x, Tm.y, Tm.w, 'TEAM');
     // (pencilBar / drawFace leave their own colour in ctx.fillStyle, which used to tint the next label: set the ink before every text)
@@ -2856,6 +2903,7 @@ function drawHome() {
     if (unlOn('morale')) { ink(); ctx.fillText('MORALE', Tm.x + 6, ry(3)); ink(toneInk(LEAGUE.morale)); ctx.fillText(`${LEAGUE.morale}%`, Tm.x + 168, ry(3)); drawFace(Tm.x + 246, ry(3) - 1, 12, '#ffd23a', LEAGUE.morale); moraleGauge(Tm.x + 272, ry(3) - 9, 96, 18, LEAGUE.morale); unlFlash({ x: Tm.x, y: ry(3) - 18, w: Tm.w, h: 36 }, 'morale'); }
     ctx.fillStyle = RES.line; ctx.textAlign = 'center';
   }
+  } finally { ctx.restore(); }
   if (season && !exhibition && unlOn('cond')) { drawHelpIcon(HOME_HELP.off); }   // what each side is missing; what condition / morale do
   if (sch && homeRev('stand')) drawHomeAwards();
   homeRevFx();
@@ -2866,12 +2914,13 @@ function drawHome() {
   homeRow();   // (v0.77: only the opened buttons, centred between BACK and the green button; hidden ones sit off screen = not clickable)
   if (unlFO()) { menuBtn(HOME_BTNS[1], 'FRONT\nOFFICE', RES.bright, HOME_FS); unlFlash(HOME_BTNS[1], 'trade');
   if (season && !exhibition) redDot(HOME_BTNS[1], offersNew());   // (unread trade offers)
-  if (season && !exhibition && !tutqYear1() && ['oc', 'dc'].some(r => { const c = (STAFF[MATCH.you] || {})[r]; return c && ((c.stars >= 5 && !c.trait2) || traitUpReady(c)); })) upgArrow(HOME_BTNS[1].x + HOME_BTNS[1].w - 38, HOME_BTNS[1].y + 3);   // (a coordinator can upgrade / add a trait)
+  for (let i = 0; i < UNL_FO.length; i++) unlFlash(HOME_BTNS[1], UNL_FO[i]);   // (v0.83: a new FRONT OFFICE feature lights the button that leads there)
+  if (season && !exhibition && !tutqYear1() && unlOn('book') && ['oc', 'dc'].some(r => { const c = (STAFF[MATCH.you] || {})[r]; return c && ((c.stars >= 5 && !c.trait2) || traitUpReady(c)); })) upgArrow(HOME_BTNS[1].x + HOME_BTNS[1].w - 38, HOME_BTNS[1].y + 3);   // (a coordinator can upgrade / add a trait)
   }
-  if (unlOn('roster')) { menuBtn(HOME_BTNS[2], 'ROSTER', RES.bright, HOME_FS); unlFlash(HOME_BTNS[2], 'roster');
+  if (unlOn('roster')) { menuBtn(HOME_BTNS[2], 'ROSTER', RES.bright, HOME_FS); unlFlash(HOME_BTNS[2], 'roster'); for (let i = 0; i < UNL_RO.length; i++) unlFlash(HOME_BTNS[2], UNL_RO[i]);
   if (unlOn('upg') && upgTotal(season.team) > 0) upgArrow(HOME_BTNS[2].x + HOME_BTNS[2].w - 38, HOME_BTNS[2].y + 3); }   // (an upgrade is ready)
   if (facOn()) { menuBtn(HOME_BTNS[3], 'FACILITIES', RES.bright, HOME_FS); unlFlash(HOME_BTNS[3], 'fac'); }
-  if (pracShown()) { menuBtn(HOME_PRAC, 'PRACTICE', RES.bright, HOME_FS); unlFlash(HOME_PRAC, 'prac'); }
+  if (pracShown()) { menuBtn(HOME_PRAC, 'PRACTICE', RES.bright, HOME_FS); unlFlash(HOME_PRAC, 'prac'); unlFlash(HOME_PRAC, 'battles'); }
   // (no upgrade arrow next to PRACTICE, ever: practice news waits inside the screen)   // (news from practice: a battle, an injury, a new mentor pairing)
   menuBtn(MENU_NEXT, season.offseason ? (offHomeStage() === 'resign' ? 'RE-SIGN ▸' : offHomeStage() === 'fa' ? (unlFirstOff() ? 'DRAFT ▸' : 'FREE\nAGENCY ▸') : 'OFFSEASON ▸') : campDue() ? 'PRACTICE ▸' : wk > SEASON_WEEKS ? 'PLAYOFFS ▸' : 'CONTINUE ▸', IN_GAME_PAPER.green, HOME_FS);
   if (homeLeave) {   // ARE YOU SURE? before leaving the franchise for the main menu
@@ -2922,7 +2971,7 @@ try { Object.assign(rosterUI, JSON.parse(localStorage.getItem(RUI_KEY)) || {}); 
 rosterView.side = rosterUI.side === 'def' ? 'def' : 'off';
 const rosterUISave = () => { try { localStorage.setItem(RUI_KEY, JSON.stringify({ side: rosterUI.side, view: rosterUI.view })); } catch (e) {} };
 const posList = side => [null, ...new Set((SIDE_SLOTS[side] || []).filter(g => g !== 'P'))];
-const ROSTER_VIEW_TAB = { x: 228, y: 12, w: 160, h: 60 };   // the roster's FORMATION / SIMPLE toggle: beside OFFENSE (top right belongs to the credits / XP boxes)
+const ROSTER_VIEW_TAB = { x: 228, y: 20, w: 140, h: 44 };   // (v0.81: the AUTO button's size)   // the roster's FORMATION / SIMPLE toggle: beside OFFENSE (top right belongs to the credits / XP boxes)
 const ROSTER_TABS = { off: { x: 20, y: 12, w: 200, h: 60 }, def: { x: W - 220, y: 12, w: 200, h: 60 } };
 const ROSTER_CARDS = Array.from({ length: 8 }, (_, i) => ({ x: 61 + (i % 4) * 296, y: 96 + Math.floor(i / 4) * 264, w: 270, h: 248 }));
 const ROSTER_ARROWS = [{ x: 4, y: 300, w: 46, h: 90 }, { x: W - 50, y: 300, w: 46, h: 90 }];
@@ -3224,16 +3273,22 @@ const CAP_LEAGUE_SHARE = 0.5;   // for every $M you add to your own cap, the res
 const capBase = team => team === MATCH.you ? (LEAGUE.cap || CAP.start) + conPerk('cap') /* (your HC deal's CAP BUMP perk) */ + originK('cap') /* (a CAP WIZARD origin early on) */ :LEAGUE.capHold && LEAGUE.capHold[team] != null ? LEAGUE.capHold[team] : CAP.start + Math.max(0, (LEAGUE.cap || CAP.start) - CAP.start) * CAP_LEAGUE_SHARE;
 const capOf = team => capBase(team);   // (no overage penalty: the hard cap is enforced before the season instead, capBlocked / aiCapCuts)
 function aiCapCuts(me) {
-  for (const k of Object.keys(ROSTER).filter(k => NFL[k] && k !== me)) {
-    const R = ROSTER[k];
+  for (const k of Object.keys(ROSTER).filter(k => NFL[k] && k !== me)) aiCapFixTeam(me, k);
+}
+function aiCapFixTeam(me, k) {   // one computer team over its cap: shops (aiCapTrade) or drops its least-stars-for-the-money men until it fits; returns who left
+  const R = ROSTER[k], gone = []; if (!R || k === me) return gone;
+  {
     for (let g = 0; payroll(k) > capOf(k) && g < 40; g++) {
       const keep = new Set(Object.keys(STARTERS).flatMap(gr => R.filter(q => q.group === gr).sort((a, b) => b.stars - a.stars).slice(0, STARTERS[gr]))), c = R.filter(p => !keep.has(p));
       const noStars = (c.length ? c : R).filter(p => p.stars < TRADE.starKeep && !potwNow(p)), pool = noStars.length ? noStars : c.length ? c : R;   // (their stars are the last to go)
       const out = pool.reduce((m, p) => (p.stars - 0.5) / payOf(p) < (m.stars - 0.5) / payOf(m) ? p : m);   // the least stars for the money
+      gone.push(out);
       if (aiCapTrade(me, k, out)) continue;   // (traded away for a pick first; only cut when nobody will give anything for him)
       R.splice(R.indexOf(out), 1); faRelease(out, k);
     }
   }
+  if (gone.length) try { recalcTeamStars(); } catch (e) {}
+  return gone;
 }
 // a computer team that must shed salary shops the player for a pick: the best pick a team with the cap room will give for him (the pick changes
 // hands for real, so it shows up in the draft). False when nobody bites.
@@ -3313,7 +3368,7 @@ function drawCapBar(team, x, y, w, skip = [], low = false, plus = []) {   // low
   penOutline(x, y + 14, w, 18, 13, RES.line, 2.5); ctx.strokeStyle = RES.line; ctx.lineWidth = 2.5;
   ctx.beginPath(); ctx.moveTo(x + cap * sc, y + 10); ctx.lineTo(x + cap * sc, y + 36); ctx.stroke();
   ctx.textAlign = 'left'; ctx.font = 'bold 14px monospace'; ctx.fillStyle = RES.dim;
-  if (!low) ctx.fillText('BLUE = OFFENSE   RED = DEFENSE   (hover for details)', x, y + 50);
+  if (!low) ctx.fillText('BLUE = OFFENSE   RED = DEFENSE', x, y + 50);
   if (hoverPt && !behindPop() && hoverPt.x >= x && hoverPt.x <= x + w && hoverPt.y >= y - 14 && hoverPt.y <= y + 38) {   // hover: the dollars and stars per side
     const st = teamStars(team), L = [`OFFENSE ${fmtM(off)}   ${st.off} STARS`, `DEFENSE ${fmtM(def)}   ${st.def} STARS`];
     ctx.font = 'bold 15px monospace'; const tw = Math.max(...L.map(s => ctx.measureText(s).width)) + 24, ty = y - 72;
@@ -3450,7 +3505,7 @@ function drawRoster() {
   if (rosterView.sel != null) return drawPlayerPage(team, ps[rosterView.sel], kr);
   const poR = season && season.lastPO != null ? PO_ROUNDS[season.lastPO] : null, wkStats = rosterView.statsOnly ? (poR ? `${poR} STATS` : `WEEK ${season && season.last ? season.last : gamesPlayed()} STATS`) : null;   // (the post-game stats list: titled by the game, not the team)
   const title = wkStats || (dcg ? 'DEPTH CHART' : `${NFL[team].city.toUpperCase()} ROSTER`);
-  if ((dcg || !unlOn('league')) && !wkStats) {   // (v0.77: also before THE LEAGUE opens) (the in-game depth chart: a plain title, your team only; the roster screen's title is a button that looks at any team)
+  if ((dcg || (!unlOn('league') && !wsdFrOn())) && !wkStats) {   // (v0.77: also before THE LEAGUE opens) (the in-game depth chart: a plain title, your team only; the roster screen's title is a button that looks at any team)
     const b = ROSTER_TITLE_BTN;
     ctx.fillStyle = RES.line; ctx.font = 'bold 38px monospace'; ctx.textAlign = 'center'; ctx.textBaseline = 'middle'; ctx.fillText(title, b.x + b.w / 2, b.y + b.h / 2);
     drawLogo(team, b.x + 40, b.y + b.h / 2, 46); drawLogo(team, b.x + b.w - 40, b.y + b.h / 2, 46);
@@ -3458,13 +3513,13 @@ function drawRoster() {
     ctx.fillStyle = RES.line; ctx.font = 'bold 36px monospace'; ctx.textAlign = 'center'; ctx.textBaseline = 'middle';
     let fs = 36; while (fs > 20 && ctx.measureText(title).width > b.w - 150) ctx.font = `bold ${--fs}px monospace`;
     ctx.fillText(title, b.x + b.w / 2, b.y + 30);
-    ctx.font = 'bold 13px monospace'; ctx.fillStyle = RES.dim; ctx.fillText(wkStats ? `${NFL[team].city.toUpperCase()}  -  click to view another team` : 'click to view another team', b.x + b.w / 2, b.y + 58);
+    ctx.font = 'bold 13px monospace'; ctx.fillStyle = RES.dim; { const tip = wsdFrOn() ? (TOUCH ? 'tap to edit' : 'click to edit') : 'click to view another team'; ctx.fillText(wkStats ? `${NFL[team].city.toUpperCase()}  -  ${tip}` : tip, b.x + b.w / 2, b.y + 58); }   // (v0.81: in a franchise the title opens the EDIT menu; ROSTERS on the league screen views other teams)
     drawLogo(team, b.x + 40, b.y + b.h / 2, 46); drawLogo(team, b.x + b.w - 40, b.y + b.h / 2, 46);
   });
   if (rosterView.side !== 'upg') {   // (the upgrades list shows both sides together: no tabs) left = OFFENSE / DEFENSE toggle, right = FORMATION / SIMPLE view (defense: simple only)
     menuBtn(ROSTER_TABS.off, rosterView.side === 'off' ? 'OFFENSE' : 'DEFENSE', dcg ? CARD_GRAY : SEL, 26, undefined, !dcg);
     const canForm = rosterView.side === 'off' && !rosterView.statsOnly && !(dcg && dcg.st);
-    if (unlOn('form')) { menuBtn(ROSTER_VIEW_TAB, canForm && rosterUI.view === 'form' ? 'FORMATION' : 'SIMPLE', RES.bright, 22, undefined, canForm); unlFlash(ROSTER_VIEW_TAB, 'form'); }
+    if (unlOn('form')) { menuBtn(ROSTER_VIEW_TAB, canForm && rosterUI.view === 'form' ? 'FORMATION' : 'SIMPLE', RES.bright, 18, undefined, canForm); unlFlash(ROSTER_VIEW_TAB, 'form'); }
     const tipUnder = (b, s) => { ctx.font = 'bold 12px monospace'; ctx.fillStyle = RES.dim; ctx.textAlign = 'center'; ctx.textBaseline = 'middle'; ctx.fillText(s, b.x + b.w / 2, b.y + b.h + 10); };   // (what a click on the toggle brings up)
     const verb = TOUCH ? 'tap' : 'click';
     if (!dcg) tipUnder(ROSTER_TABS.off, `${verb} for ${rosterView.side === 'off' ? 'defense' : 'offense'}`);
@@ -3493,7 +3548,7 @@ function drawRoster() {
   if (!rosterView.statsOnly && unlOn('upg') && team === MATCH.you && upgView && nUpg > 0) menuBtn(UPG_ALL_BTN, 'UPGRADE\nALL', '#7fd48f', 16);
   ROSTER_ARROWS.forEach((b, i) => menuBtn(b, i ? '▸' : '◂', RES.bright, 30));   // (formation view: they flip formation / special-teams pages)
   const autoOn = rosterAutoOn(team);   // (AUTO = a small overlay in the view's bottom left, like the zoom / pan hint)
-  if (autoOn) menuBtn(FV_AUTO_BTN, rosterAutoList() ? 'AUTO' : FVS.autoDD ? 'AUTO ▴' : 'AUTO ▾', FVS.autoDD ? SEL : RES.bright, formView() ? 16 : 22);
+  if (autoOn) menuBtn(FV_AUTO_BTN, rosterAutoList() ? 'AUTO' : FVS.autoDD ? 'AUTO ▴' : 'AUTO ▾', FVS.autoDD ? SEL : RES.bright, FV_AUTO_BTN.h < 40 ? 16 : 20);
   if (!dcg && !rosterView.statsOnly && unlOn('drop')) drawCapBar(team, 150, 636, 480, [], true);   // (the salary cap, bottom left beside BACK)
   if (!dcg && !rosterView.statsOnly) {   // bottom right: TEAM UPGRADES (yours) and the HALL OF FAME
     if (team === MATCH.you && season && !exhibition && unlOn('shop')) { menuBtn(BUY_SPOT_BTN, 'TEAM\nUPGRADES', RES.bright, 20); unlFlash(BUY_SPOT_BTN, 'shop'); }
@@ -3724,7 +3779,8 @@ function fvCands(team, pg, i, cur, holder) {   // the slot's list: the man in it
 }
 const FV_AUTO_BTN = { x: FV.box.x + 10, y: FV.box.y + FV.box.h - 44, w: 110, h: 34 };   // AUTO: small overlay in the view's bottom left (across from the zoom / pan hint); your franchise only
 const FV_AUTO_B = [{}, {}];
-const FV_AUTO_SPOTS = { form: { ...FV_AUTO_BTN }, simple: { x: 1050, y: 632, w: 200, h: 68 }, list: { x: 960, y: 20, w: 140, h: 44 } };   // list = the roster's defense list (top, beside the credits box; its menu opens downward)   // formation view = the overlay; the in-game depth chart's simple list = bottom right
+const FV_AUTO_SPOTS = { form: { x: 960, y: 20, w: 140, h: 44 },   // (v0.81: the formation view's AUTO sits where the offense / defense lists have it)
+  simple: { x: 1050, y: 632, w: 200, h: 68 }, list: { x: 960, y: 20, w: 140, h: 44 } };   // list = the roster's defense list (top, beside the credits box; its menu opens downward)   // formation view = the overlay; the in-game depth chart's simple list = bottom right
 // AUTO: your team, formation view (roster or depth chart) or the depth chart's simple list (never the roster's simple list); it also moves the button to that view's spot
 const rosterAutoOn = team => unlOn('form') && rosterAutoOn0(team);   // (v0.77: AUTO opens with the FORMATION view)
 const rosterAutoOn0 = team => { const fv = formView(), dl = !fv && !dcg && (rosterView.side === 'def' || rosterView.side === 'off'); Object.assign(FV_AUTO_BTN, fv ? FV_AUTO_SPOTS.form : dl ? FV_AUTO_SPOTS.list : FV_AUTO_SPOTS.simple); return depthOwn(team) && !rosterView.statsOnly && rosterView.side !== 'upg' && (fv || !!dcg || dl); };   // (the offense / defense lists too: AUTO ALL at once, no menu)
