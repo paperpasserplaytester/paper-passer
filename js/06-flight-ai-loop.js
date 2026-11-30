@@ -3461,7 +3461,7 @@ function update(dt) {  if (dt <= 0 || FT.ask) return;   // (field tutorial: the 
   if (tut) tutFrame();
   if (oo) ooPark();
   if (ut) ut = perfMark('u.rest', ut);
-  { const pt = SETTINGS.perfHud ? PERF_NOW() : 0; updateCamera(dt); if (pt) perfMark('cam', pt); }   // (FRAME TIMES: the camera's own cost)
+  { const pt = SETTINGS.perfHud ? PERF_NOW() : 0; camBackPre(); updateCamera(dt); camBackPost(dt); if (pt) perfMark('cam', pt); }   // (FRAME TIMES: the camera's own cost)
   recordFrame(dt);
 }
 

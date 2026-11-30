@@ -2834,7 +2834,7 @@ function drawHome() {
       }
       // the two matchup blocks (your number coloured: green = your edge, red = behind); a click on one opens that side's "what's missing" tip (HOME_HELP)
       const sf = v => (v % 1 ? v.toFixed(1) : String(v)) + '★', bw = (N.w - 48 - 16) / 2, by = N.y + (fcOn ? 232 : 219);
-      [['off', 'YOUR OFF', 'THEIR DEF', LEAGUE.offense, LEAGUE.nextDefense], ['def', 'YOUR DEF', 'THEIR OFF', LEAGUE.defense, LEAGUE.nextOffense]].forEach(([sd, a, b, mine, theirs], i) => {
+      [['off', 'YOUR OFF', 'THEIR DEF', LEAGUE.offense, teamStars(oppK).def], ['def', 'YOUR DEF', 'THEIR OFF', LEAGUE.defense, teamStars(oppK).off]].forEach(([sd, a, b, mine, theirs], i) => {
         const bx = N.x + 24 + i * (bw + 16), cx2 = bx + bw / 2, col = mine > theirs ? UI_GOOD : mine < theirs ? UI_BAD : RES.line;
         ctx.textBaseline = 'middle'; ctx.textAlign = 'center'; ctx.fillStyle = RES.line; ctx.font = 'bold 14px monospace';
         ctx.fillText(`${a} vs ${b}`, cx2, by + 8, bw);

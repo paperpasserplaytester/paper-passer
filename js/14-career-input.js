@@ -961,7 +961,8 @@ const FT_FNOTE = { bpt: 'White arrow = he smells a blitz', spin: 'New move: spin
   aud: 'Bad look? Audible to new routes', hot: 'Tap a receiver for a new route', to: 'Timeouts stop the clock', onside: 'Behind late? Try an onside kick',
   chal: 'Bad spot? Challenge it in pause', d1: 'Tap a defender to switch', d2: 'Press C to hit stick', d4: 'Press V to dive tackle', rush: 'Spin off your blocker' };
 function ftGate() { const F = LEAGUE && LEAGUE.ft; return !!F && F.y0 != null && LEAGUE.year <= F.y0 && !ftNoLock() && !career.unlockAll && !career.ftSkip && !tut && !ONL.on && !exhibition && !oo && !LG_SAND && !(typeof CO !== 'undefined' && CO); }
-function ftCan(f) { return !ftGate() || !!LEAGUE.ft.done[f] || (FT.vis && FT.sf === f); }
+function ftCan(f) { if ((f === 'aud' || f === 'to') && campLive()) return false;   // (no AUDIBLE / TIMEOUT in a camp rep: HOLD TO SKIP sits there)
+  return !ftGate() || !!LEAGUE.ft.done[f] || (FT.vis && FT.sf === f); }
 function ftY2(f) { const F = LEAGUE && LEAGUE.ft; return !!(F && ftNotesOn() && F.y0 != null && (LEAGUE.year > F.y0 || !!(F.camp && F.camp.op[f])) && !F.done[f] && FT_FNOTE[f] && !career.unlockAll && !career.ftSkip && !tut && !ONL.on && !exhibition); }
 function ftY2Note(f) { LEAGUE.ft.done[f] = 1; FT.ver++; FT.toast = { text: FT_FNOTE[f], t: uiNow() }; ftLog('year 2: ' + f + ' on, note shown'); }
 function ftLet(f) { if (ftY2(f)) ftY2Note(f); return ftCan(f); }   // (the press is only the fallback: ftShow notes it at the first chance)
@@ -2440,7 +2441,7 @@ canvas.addEventListener('pointerdown', e => {
     const p = pointerPos(e), hit = b => p.x >= b.x && p.x <= b.x + b.w && p.y >= b.y && p.y <= b.y + b.h;
     if (pauseSim && state !== 'sim' && !tut) {   // the sim screen
       if (e.button === 0 && hit(PAUSE_MENU.back)) pauseSim = false;
-      else if (e.button === 0) { const s = PAUSE_MENU.sims.find(b => hit(b) && simAvailable(b.id)); if (s) { pauseSim = false; simAhead(s.id); } }
+      else if (e.button === 0) { const s = PAUSE_MENU.sims.find(b => hit(b) && simAvailable(b.id)); if (s) { pauseSim = false; if (rec && rec.replaying) endReplay(); simAhead(s.id); } }   // (v0.82: a sim never runs with a tape's teams on)
     }
     else if (resetAsk) {   // "reset this game?": YES (the reset spot) or NO (resume's)
       if (e.button === 0 && hit(PAUSE_MENU.reset)) { if (resetAsk === 'leave') leaveGame(); else if (exhibition && (exhibition.test || exhibition.ov) && exhibition.testId) { resetAsk = false; paused = false; patMode = null; patNext = false; fourthPending = false; kickoffNext = false; pendingSim = null; startTest(exhibition.testId); } else { resetAsk = false; goalsReset(); patMode = null; patNext = false; fourthPending = false; kickoffNext = false; pendingSim = null; newGame(); reset(); paused = false; } }   // (a decision screen open when you reset (4th down, the point after) goes away) fresh game, 0-0 (or LEAVE GAME: the matchup screen); test mode: the very situation it started in
@@ -2453,7 +2454,7 @@ canvas.addEventListener('pointerdown', e => {
     else if (e.button === 0 && pmItems().includes('challenge') && hit(pmRect('challenge'))) refChallenge();   // (v0.68 booth: challenge the ruling)
     else if (e.button === 0 && (pmItems().includes('reset') || pmResetOn()) && hit(pmResetRect())) { if (tut) { endTutorial(); paused = false; } else resetAsk = true; }
     else if (e.button === 0 && state !== 'sim' && !tut && hit(pmRect('sim')) && simAnyOK()) pauseSim = true;
-    else if (e.button === 0 && pmItems().includes('dc') && hit(pmRect('dc'))) { if (dcWhich()) dcOpen(); }   // (DEPTH CHART: before the snap only)
+    else if (e.button === 0 && pmItems().includes('dc') && hit(pmRect('dc'))) { if (rec && rec.replaying) endReplay(); if (dcWhich()) dcOpen(); }   // (DEPTH CHART: before the snap only)
     else if (e.button === 0 && !tut && hit(leaveBtn()) && leaveOK()) resetAsk = 'leave';
     return;
   }
@@ -2499,7 +2500,7 @@ canvas.addEventListener('pointerdown', e => {
     return;
   }
   if (aiOff() && !(rec && rec.replaying) && ['pre', 'drop', 'pocket', 'run', 'flight', 'loose', 'fumble', 'picked'].includes(state)) {
-    if (e.button === 0) { if (state === 'pre' && !tut && inBtn(pointerPos(e), AUDIBLE_BTN)) defAudible(); else defClick(pointerPos(e)); }
+    if (e.button === 0) { if (state === 'pre' && !tut && !campLive() && inBtn(pointerPos(e), AUDIBLE_BTN)) defAudible(); else defClick(pointerPos(e)); }
     return;
   }   // (their offense is the computer's: a click picks your defender)
   if (state === 'done' && game && game.penQ && !(rec && rec.replaying)) { if (e.button === 0) penClick(pointerPos(e)); return; }   // (v0.68 a flag: the accept / decline card, nothing else until it's settled)

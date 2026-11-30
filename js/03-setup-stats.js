@@ -4,7 +4,7 @@
 // undefined. Added one by one, every man walked his own path through the engine's shape tree and every new branch threw the optimized game code
 // back to the slow tiers ("dependent prototype chain changed", ~135 times in 8 plays: the boxed numbers that were most of update()'s garbage).
 // An undefined property reads exactly like a missing one; nothing checks for them with `in` (the online snapshot skips undefined values).
-const PLAYER_LAZY = ['cRead', 'ceX', 'ceY', 'bpLib', 'bpTo', 'ocBust', 'rtK', 'rtChop', 'qsP', 'qsBy', 'qsDone', 'qsLook', 'qsWr', 'qsFz', 'bpI', 'bpD', 'bpOk', 'rlk', 'rlt', 'rld', 'rlCk', 'falterK', 'gPad', 'gPi', 'gSp', 'gTo', 'gBk', 'gSh', 'gHd', 'gTn', 'gFc', 'gFx', 'gDr', 'gOw', 'gap', 'gapGo', 'jy0', 'jyP', 'jtk', 'jbP', 'gaT', 'gaP', 'tkB', 'qeX', 'qeY', 'qeT', 'qeW', 'qeP', 'qeAx', 'qeAy', 'bpK', 'bpP', 'gtR', 'gtO', 'gtK', 'gtX', 'gtY', 'vlx', 'vly', 'raX', 'raT', 'raK', 'esT', 'esX', 'esY', 'slipS', 'engaged', 'reach', 'cx', 'sideTo', 'sx', 'sy', 'gs', 'fetchBall', 'fetched', 'downMiss', 'cpuJumpRoll', 'scrRoll', 'isPasser', 'screenStay', 'pulling', 'released',
+const PLAYER_LAZY = ['bl2i', 'cRead', 'ceX', 'ceY', 'bpLib', 'bpTo', 'ocBust', 'rtK', 'rtChop', 'qsP', 'qsBy', 'qsDone', 'qsLook', 'qsWr', 'qsFz', 'bpI', 'bpD', 'bpOk', 'rlk', 'rlt', 'rld', 'rlCk', 'falterK', 'gPad', 'gPi', 'gSp', 'gTo', 'gBk', 'gSh', 'gHd', 'gTn', 'gFc', 'gFx', 'gDr', 'gOw', 'gap', 'gapGo', 'jy0', 'jyP', 'jtk', 'jbP', 'gaT', 'gaP', 'tkB', 'qeX', 'qeY', 'qeT', 'qeW', 'qeP', 'qeAx', 'qeAy', 'bpK', 'bpP', 'gtR', 'gtO', 'gtK', 'gtX', 'gtY', 'vlx', 'vly', 'raX', 'raT', 'raK', 'esT', 'esX', 'esY', 'slipS', 'engaged', 'reach', 'cx', 'sideTo', 'sx', 'sy', 'gs', 'fetchBall', 'fetched', 'downMiss', 'cpuJumpRoll', 'scrRoll', 'isPasser', 'screenStay', 'pulling', 'released',
   'pullHold', 'runWin', 'runPush', 'runDrive', 'runWhP', 'runFastP', 'runE', 'ranPid', 'ranYd', 'cy', 'stride', 'overShoulder', 'tipArms', 'tipK', 'sprPid', 'sprVy', 'sprVx', 'mpx', 'mpy', 'mvx', 'mvy', 'stLoop', 'stCrash',
   'countered', 'helped', 'tryAt', 'olHit', 'chaseKey', 'stuntHold', 'chip', 'pPid', 'pC', 'pAx', 'pAy', 'pHd', 'hy', 'hipOn', 'qbRead', 'paBiteUntil', 'rType', 'hipT',
   'hsy', 'wrAt', 'lockedTo', 'userJump', 'passX0', 'pancakeTried', 'pancakeAt', 'missK', 'settling', 'stopT', 'jamFightOn', 'handfight', 'rbl', 'rbp', 'coast', 'assign',
@@ -1474,8 +1474,11 @@ function newGame() {
   crowdNewGame();   // (sound job E: the crowd logic's state starts over, its context is rebuilt)
   fillMorale();   // (every roster entry has morale / rehab fields)
   depthSync(MATCH.you);   // (your locked depth-chart men lead their groups again, so startersOf / the sims agree with the chart)
+  if (rec && rec.replaying) endReplay();   // (v0.82: RESET GAME mid-replay: the tape's teams go back first)
+  kitHold = false;
   if (twoP && twoP.flipped) flipSides();   // (quit mid-game: back to Player 1's side first)
   twoP = exhibition && exhibition.two && !tut ? { flipped: false, to: 3, def: !SETTINGS.simDefense && !simDefLocked() } : (simMode === 'offense' || (!simDefOn() && simMode !== 'defense')) && !tut ? { flipped: false, to: 3, ai: true, simO: simMode === 'offense' } : null;   // (def: the other player defends live, IJKL / U / O, unless the settings' SIM DEFENSE is on; ai: you play their drives on defense)
+  sideCheck('newGame');
   moveWear = { juke: 1, spin: 1, truck: 1, stiff: 1 }; lastMove = null; moveStreak = 0;
   SA_GAME = {};   // (stiff-arm wins this game, per runner: smart tacklers adapt, see saAdapt)
   halfHold = false;
@@ -1526,6 +1529,7 @@ function reset() { choreFlush('reset'); RESET_N++; lineOver = false;
   runPid++;   // (a new play: everyone's yards run start over)
   annReset();   // (the announcers: a finished line goes, one still being written runs into the pre-snap)
   flagPen = null;   // (v0.68: no flag carries into the next play)
+  sideCheck('reset');
   if (kitHold) { kitHold = false; applyKits(); }   // (the kick's bodies kept their kits behind the sim box: the real ones come back with the new play)
   if (Array.isArray(ols) && qb) for (const p of allPlayers()) { if (!p) continue; p.armsUp = false; p.refToss = 0; p.refTossK = 0; p.penK = 0; p.penL = 0; p.penJump = 0; p.penAf = 0; p.penV = ''; p.coast = null; p.crease = null; p.flat = null; }   // (crease / flat: the paper reactions, one play only)   // (not on the very first reset at load: nobody exists yet)
   //   // (a kick rusher's raised arms never carry into the next play; nor an old scorer's end-zone coast: the camera panned to him, by then an unrelated man, at every later whistle until the next kickoff)
@@ -1721,6 +1725,23 @@ function flipSides() {
   }
   if (game.simTO) [game.simTO.BLUE, game.simTO.RED] = [game.simTO.RED, game.simTO.BLUE];
   twoP.flipped = !twoP.flipped;
+}
+// v0.82: ONE check that the sides are right (a franchise game): MATCH.you is your team exactly when the sides are not flipped, and no tape's teams
+// are on outside a replay. A mismatch is logged ('[SIDES]') and repaired toward season.team. SIDE_LOG keeps the last few for the bench.
+const SIDE_LOG = [];
+function sideCheck(where) {
+  if (!season || exhibition || tut || ONL.on || !MATCH || !game) return true;
+  if (rec && rec.replaying) return true;   // (a tape's teams are on: checked again at endReplay)
+  let ok = true;
+  if (rec && rec.kits && rec.kits.live) { ok = false; console.warn('[SIDES]', where, 'tape teams left on outside a replay'); Object.assign(MATCH, rec.kits.live); rec.kits.live = null; applyKits(); }
+  if (lastRec && lastRec !== rec && lastRec.kits && lastRec.kits.live && !lastRec.replaying) { ok = false; console.warn('[SIDES]', where, 'old tape teams left on'); Object.assign(MATCH, lastRec.kits.live); lastRec.kits.live = null; applyKits(); }
+  const fl = !!(twoP && twoP.flipped), mine = MATCH.you === season.team;
+  if (mine === !fl) { if (!ok) SIDE_LOG.push(where); return ok; }
+  console.warn('[SIDES]', where, 'you', MATCH.you, 'opp', MATCH.opp, 'team', season.team, 'flipped', fl);
+  SIDE_LOG.push(where); if (SIDE_LOG.length > 50) SIDE_LOG.shift();
+  if (twoP) { [MATCH.you, MATCH.opp] = [MATCH.opp, MATCH.you]; [MATCH.youKit, MATCH.oppKit] = [MATCH.oppKit, MATCH.youKit]; MATCH.home = MATCH.home === 'you' ? 'opp' : 'you'; applyKits(); }   // (twoP's flip and the scores agree: only MATCH went wrong)
+  else if (!mine && MATCH.opp === season.team) { twoP = { flipped: true, to: game.simTO ? game.simTO.BLUE : 3 }; flipSides(); twoP = null; }   // (flipped and its twoP dropped: the whole flip goes back)
+  return false;
 }
 // startSim's stand-in: instead of simulating their drive, Player 2 gets the ball at startYd (their own yard line)
 let liveKicked = false;   // the kickoff was just played live (its write-up says "kicks off"): twoPlayerBall must not start a second one
@@ -2846,6 +2867,7 @@ function audible() {
 function snap(run = false) {
   if (!run && oo && oo.cfg && oo.cfg.kind === 'rb' && state === 'pre') { handoff(); return; }   // (1v1 RB vs LB is only ever a run play)
   if (fmBusy()) return;   // (everyone has to be set first: a formation change is still being run)
+  sideCheck('snap');
   // no play may start with 0:00 on the clock (only a try after a score)
   if (game.secs <= 0 && patMode === null && !tut && !game.over) { checkQuarterEnd(); if (game.pendingQuarter || game.over) return; }
   if (preSnap && !tut && !exhibition) { preSnap.game.timeouts = game.timeouts; preSnap.play = playCfg(); }   // (the call as it stands at the snap: audibles, hot routes)

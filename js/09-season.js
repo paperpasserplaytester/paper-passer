@@ -1650,7 +1650,7 @@ const OFF_TRADE_BTN = { x: 860, y: 640, w: 150, h: 58 };
 const DRAFT_REP_BTN = { x: 540, y: 640, w: 150, h: 58 };   // (draft screen, scouts on: the scouts' notepad; the cap bar shortens to make room)
 const draftRepOn = () => results.screen === 'draft' && scoutsOn() && !!OFF && !!OFF.draft;
 function draftReports() { dboardOpen('draft'); DB.tab = 2; DB.rp = 0; }   // (the draft board's REPORTS tab for the class on the clock; its BACK returns to the draft untouched)   // (draft screen: ROSTER shrinks to make room for TRADES)
-const offCapBar = () => { OFF_ROSTER_BTN.w = results.screen === 'resign' || results.screen === 'draft' ? 150 : 310; const rep = draftRepOn(); if (results.screen === 'draft') menuBtn(OFF_TRADE_BTN, 'TRADES', RES.bright, 22); if (rep) menuBtn(DRAFT_REP_BTN, 'REPORTS', RES.bright, 20); drawCapBar(season.team, 150, 636, rep ? DRAFT_REP_BTN.x - 170 : 520, results.screen === 'resign' && OFF ? OFF.expiring : [], false, results.screen === 'resign' && OFF && OFF.rs.plus ? OFF.rs.plus : []); menuBtn(OFF_ROSTER_BTN, 'ROSTER', RES.bright, 22); };
+const offCapBar = () => { OFF_ROSTER_BTN.w = results.screen === 'resign' || results.screen === 'draft' ? 150 : 310; const rep = draftRepOn(); if (results.screen === 'draft' && unlOn('trade')) menuBtn(OFF_TRADE_BTN, 'TRADES', RES.bright, 22); if (rep) menuBtn(DRAFT_REP_BTN, 'REPORTS', RES.bright, 20); drawCapBar(season.team, 150, 636, rep ? DRAFT_REP_BTN.x - 170 : 520, results.screen === 'resign' && OFF ? OFF.expiring : [], rep, results.screen === 'resign' && OFF && OFF.rs.plus ? OFF.rs.plus : []); menuBtn(OFF_ROSTER_BTN, 'ROSTER', RES.bright, 22); };
 let rosterReturn = null;   // the offseason screen the roster was opened from (BACK goes there)
 function offOpenRoster() { rosterReturn = results.screen; rosterView.team = null; rosterView.sel = null; rosterView.page = 0; if (rosterView.side === 'upg') rosterView.side = rosterUI.side; results.screen = 'roster'; }
 
@@ -1717,7 +1717,7 @@ function drawResign() {
     ctx.font = 'bold 16px monospace'; ctx.fillStyle = RES.dim; ctx.textAlign = 'center'; ctx.textBaseline = 'middle'; ctx.fillText(`PAGE ${OFF.rs.page + 1} / ${pages}`, W / 2, 620);
   }
   offCapBar();
-  menuBtn(RS_TRADE_BTN, 'TRADES', rsOverCap() ? '#ffd23a' : RES.bright, 22);   // (always open in the offseason; over the cap = the cap-free kind)
+  if (unlOn('trade') || rsOverCap()) menuBtn(RS_TRADE_BTN, 'TRADES', rsOverCap() ? '#ffd23a' : RES.bright, 22);   // (always open in the offseason; over the cap = the cap-free kind)
   menuBtn(MENU_NEXT, 'NEXT ▸', list.length ? CARD_GRAY : IN_GAME_PAPER.green, 22, null, !list.length);   // (back to the main franchise screen, where FREE AGENCY is next)
 }
 function resignClick(pt) {
@@ -1733,7 +1733,7 @@ function resignClick(pt) {
     offPopShow({ title: 'CAP-FREE TRADES', lines: ['Over the cap? These trades skip it.'], more: 'You are over the salary cap. Trades made from here ignore the cap for both teams, so you can move salary and make room to re-sign your players.' });
     return;
   }
-  if (inBtn(pt, RS_TRADE_BTN)) { TR.capFree = false; tradeOpen('resign'); return; }
+  if (unlOn('trade') && inBtn(pt, RS_TRADE_BTN)) { TR.capFree = false; tradeOpen('resign'); return; }
   if (!list.length) { if (inBtn(pt, MENU_NEXT)) { OFF.stage = 'fa'; results.screen = 'home'; } return; }
   const tk = rsTicked();
   if (inBtn(pt, RS_ALL)) { OFF.rs.chk = tk.length === list.length ? [] : list.slice(); return; }
@@ -1973,7 +1973,7 @@ function drawFA() {
   menuBtn(FA_TITLE_BTN, `${F.pos && F.pos !== 'ALL' ? F.pos : 'FREE AGENTS'} ${F.dd ? '▴' : '▾'}`, F.dd ? SEL : RES.bright, 30);
   menuBtn(FA_SIDE_BTNS[0].b, F.filter === 'off' ? 'OFFENSE' : F.filter === 'def' ? 'DEFENSE' : 'ALL', F.filter !== 'all' ? SEL : RES.bright, 22);   // (one button: ALL > OFFENSE > DEFENSE)
   srchDraw(faSrch());
-  if (!F.browse) menuBtn(FA_TRADES_BTN, 'TRADES', RES.bright, 22);   // (trades are open all offseason)
+  if (!F.browse && unlOn('trade')) menuBtn(FA_TRADES_BTN, 'TRADES', RES.bright, 22);   // (trades are open all offseason)
   FA_TAB_BTNS.forEach(t => {   // position index tabs along the top
     const on = (F.pos || 'ALL') === t.pos, dim = F.filter !== 'all' && t.pos !== 'ALL' && OFF_GROUPS.includes(t.pos) !== (F.filter === 'off'), b = t.b;
     UI_BTNS.push(b);
@@ -2080,7 +2080,7 @@ function faClick(pt) {
   }
   const ss = FA_SORT_BTNS.find(s => inBtn(pt, s.b));
   if (ss) { F.sort = F.sort === ss.k ? 'rate' : ss.k; F.page = 0; return; }
-  if (!F.browse && inBtn(pt, FA_TRADES_BTN)) { tradeOpen('fa'); return; }
+  if (!F.browse && unlOn('trade') && inBtn(pt, FA_TRADES_BTN)) { tradeOpen('fa'); return; }
   if (inBtn(pt, FA_DD)) { F.dd = true; return; }
   if (srchClick(faSrch(), pt)) return;
   if (inBtn(pt, FA_SIDE_BTNS[0].b)) {
@@ -2359,7 +2359,7 @@ function draftLoadOf(o) {   // false = not loadable (the caller falls back to fr
 function draftTurnOn(v) { const D = OFF.draft, bell = v && !D.turn && !D.skipAll; if (bell && scoutsOn()) dTip('phone'); if (bell) try { sndRec('bell', 0.8, { ms: 1400, fade: 500, tag: 'dr' }); } catch (e) {} D.turn = v; if (bell) draftCallTurn(true); }
 // --- scout calls (v0.75, scouts on only): a scout phones during your pick. D.call = { side, kind ('take' / 'boom' / 'bust'), name, rung }, D.calls = calls made per side,
 // D.callAt = the pick a call was made on (one call a pick), D.bustAsk = BUST prospects already warned about; all saved with the draft. The phone sits on the desk (DRAFT_PHONE).
-const DRAFT_PHONE = { x: 1222, y: 84, s: 24, hit: 36 }, CALL_P = { x: 250, y: 200, w: 780, h: 290 };
+const DRAFT_PHONE = { x: 1250, y: 84, s: 24, hit: 36 }, CALL_P = { x: 250, y: 200, w: 780, h: 290 };
 const CALL_OK = { x: CALL_P.x + CALL_P.w - 190, y: CALL_P.y + CALL_P.h - 70, w: 160, h: 50 }, CALL_SHOW = { x: CALL_P.x + CALL_P.w - 370, y: CALL_P.y + CALL_P.h - 70, w: 160, h: 50 };
 let draftCallT = null, draftCallBell = false;   // (ui clock the call first showed, and whether your pick's bell rang first: never saved, a load shows the call without a second ring)
 function draftCallMax(sc) {   // calls this scout makes in a draft, by stars (SCOUT.call.per) + a hashed share
@@ -2555,7 +2555,7 @@ function draftBoardClick(pt) {
   if (inBtn(pt, DRAFT_VIEW_BTN)) { D.view = 'pool'; D.page = 0; dTip('list'); return; }
   if (!D.turn && inBtn(pt, DRAFT_SIM_BTN)) { draftSim(); return; }
   if (inBtn(pt, OFF_ROSTER_BTN)) { offOpenRoster(); return; }
-  if (inBtn(pt, OFF_TRADE_BTN)) { tradeOpen('draft'); return; }
+  if (unlOn('trade') && inBtn(pt, OFF_TRADE_BTN)) { tradeOpen('draft'); return; }
   if (draftRepOn() && inBtn(pt, DRAFT_REP_BTN)) { draftReports(); return; }
   if (inBtn(pt, MENU_NEXT)) { if (D.turn) { D.view = 'pool'; D.page = 0; dTip('list'); } else { dTip('board'); draftStep(); } return; }
   if (D.round > 1 && inBtn(pt, DRAFT_ARROWS[0])) { if (D.viewR > 1) D.viewR--; return; }
@@ -2662,7 +2662,7 @@ function draftClick(pt) {
     return;
   }
   if (inBtn(pt, OFF_ROSTER_BTN)) { offOpenRoster(); return; }
-  if (inBtn(pt, OFF_TRADE_BTN)) { tradeOpen('draft'); return; }
+  if (unlOn('trade') && inBtn(pt, OFF_TRADE_BTN)) { tradeOpen('draft'); return; }
   if (draftRepOn() && inBtn(pt, DRAFT_REP_BTN)) { draftReports(); return; }
   const a = ROSTER_ARROWS.findIndex(b => inBtn(pt, b));
   if (a >= 0 && pages > 1) { D.page = (D.page + (a ? 1 : -1) + pages) % pages; return; }

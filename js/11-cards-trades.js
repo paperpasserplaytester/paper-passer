@@ -2082,7 +2082,7 @@ function conStaffGo(a, buy) {   // LET HIM GO: they pay the buyout, an interim f
 function conNews() {   // from homeNews: extensions signed, a poach attempt on your staff, deals about to run out
   if (career.hcDeal && career.hcDeal.fired && !OFF) { career.hcDeal.fired = false; career.hcDeal.patience = 1; }   // (a stale flag: the owner gives it one more year)
   const cn = LEAGUE.conNews || [];
-  if (cn.length && contractsOn()) offPopShow({ title: 'CONTRACTS', lines: cn.slice(-5).flatMap(t => wrapLines(t, 54)) });
+  if (cn.length && contractsOn() && unlOn('deals')) offPopShow({ title: 'CONTRACTS', lines: cn.slice(-5).flatMap(t => wrapLines(t, 54)) });
   LEAGUE.conNews = [];
   const a = LEAGUE.poachAsk; LEAGUE.poachAsk = null;
   if (!contractsOn()) return;
@@ -2097,7 +2097,7 @@ function conNews() {   // from homeNews: extensions signed, a poach attempt on y
         { label: 'REFUSE', on: () => { c.sour = LEAGUE.year; moraleShiftAll(S.refuseMorale); (LEAGUE.coachNews = LEAGUE.coachNews || []).push(`You refused the ${teamFull(a.team)}. ${c.name} is not happy about it, and the locker room noticed.`); autosaveSoon(); } }] });
     }
   }
-  if (season && !season.offseason && season.week >= 10 && LEAGUE.conAlert !== LEAGUE.year && !tutqYear1()) {   // once a season: who is about to run out
+  if (season && !season.offseason && season.week >= 10 && LEAGUE.conAlert !== LEAGUE.year && !tutqYear1() && unlOn('deals')) {   // once a season: who is about to run out
     LEAGUE.conAlert = LEAGUE.year;
     const st = conStaff().filter(x => conStaffExt(x.c)).map(x => `${x.c.name} (${HIRE_ROLE[x.role].short})`), pl = (ROSTER[season.team] || []).filter(p => p.salary != null && (p.years || 1) <= 1 && !p.walk).length, d = hcDeal(), L = [];
     if (d.yrs <= 1) L.push('Your own deal ends after this season: ask for an extension (MY CONTRACT).');
@@ -2379,7 +2379,7 @@ function drawPlTab() {
   { const mx = pdMax(), T = pdTrack(); if (mx > 0) { const th = Math.max(30, T.h * PD.listH / (mx + PD.listH)), ty = T.y + (T.h - th) * (S.sc || 0) / mx; ctx.fillStyle = 'rgba(244,239,224,0.25)'; ctx.fillRect(T.x, T.y, T.w, T.h); ctx.fillStyle = '#f4efe0'; ctx.fillRect(T.x, ty, T.w, th); } }
   // the salary cap, previewing the selected player's ask (his current deal off, the new one on)
   foSheet(PD.x, PD.cap.y, PD.w, PD.cap.h, 'SALARY CAP');
-  { const q = S.sel, pv = q && open && (q.years || 1) <= 1 ? [{ group: q.group, ask: { salary: conPlAsk(q).salary } }] : []; drawCapBar(me, PD.x + 18, PD.cap.y + 40, PD.w - 36, pv.length ? [q] : [], false, pv); }
+  { const q = S.sel, pv = q && open && (q.years || 1) <= 1 ? [{ group: q.group, ask: { salary: conPlAsk(q).salary } }] : []; drawCapBar(me, PD.x + 18, PD.cap.y + 58, PD.w - 36, pv.length ? [q] : [], false, pv); }
   if (!L.length) { ctx.fillStyle = '#f4efe0'; ctx.font = 'bold 20px monospace'; ctx.textAlign = 'center'; ctx.fillText(S.filter === 'exp' ? 'NOBODY IS IN A CONTRACT YEAR' : 'NO CONTRACTS', PD.x + PD.w / 2, 320); }
   // the selected player: his ask, broken down
   foSheet(780, 128, 440, 396, S.sel ? S.sel.name.toUpperCase().slice(0, 30) : 'PICK A PLAYER');
@@ -3493,7 +3493,7 @@ const xpcCanBuy = () => xpcOn() && !dcg && !(results && rosterReturn === 'draft'
 // v0.52: the one XP popup: the first time the bank can buy a potential boost on your roster, your best candidate's card + the bank (said once a career)
 let xpNudgeAt = 0;
 function xpNudge() {
-  if (!xpcOn() || career.xpNudged || !season || tut || exhibition) return;
+  if (!xpcOn() || career.xpNudged || !season || tut || exhibition || !unlOn('shop')) return;
   const me = MATCH.you, R = (ROSTER[me] || []).filter(p => p.name && xpcPotOpen(p)); if (!R.length) return;
   const need = XPC.nudge || Math.max(XPC.pot.base, Math.min(...R.map(xpcPotPrice))), bank = Math.floor(xpBank());
   if (bank < need) return;
@@ -3690,7 +3690,7 @@ function homeNews() {
   LEAGUE.injNews = [];   // (league injuries: no popup, the Post's wire carries them, written in injNewsAdd)
   LEAGUE.upgNew = []; LEAGUE.tradeNews = []; if (season && !season.offseason) LEAGUE.tradeCards = [];   // (in-season deals were told here: the new-season popup shows the offseason ones)
   scoutWeek();
-  { const sn = LEAGUE.scoutNews || []; if (sn.length && scoutsOn()) offPopShow({ title: 'SCOUTING REPORT', lines: [...sn.slice(0, 4).flatMap(t => wrapLines(t, 54)), '', 'Assign your scouts on the FACILITIES campus.'] }); LEAGUE.scoutNews = []; }
+  { const sn = LEAGUE.scoutNews || []; if (sn.length && scoutsOn() && unlOn('scouts')) offPopShow({ title: 'SCOUTING REPORT', lines: [...sn.slice(0, 4).flatMap(t => wrapLines(t, 54)), '', 'Assign your scouts on the FACILITIES campus.'] }); LEAGUE.scoutNews = []; }
   { const R = LEAGUE.rbk, rx = R ? R.newsX || [] : [], fresh = !!LEAGUE.recFresh;   // the record book (v0.52): only league / franchise marks that really fell, only on the first home screen after a game; ties and chases stay in the Post
     if (fresh && rx.length && !SETTINGS.hideRecPop && !tutqYear1()) {   // (v0.80: not in a rookie's first year)
       const cats = rx.slice(-6).map(r => { const p = r.team ? null : plOf(r.n, r.t);
@@ -3700,7 +3700,7 @@ function homeNews() {
     if (R && (fresh || !season || season.offseason)) { R.news = []; R.chase = []; R.newsX = []; } }
   LEAGUE.recFresh = 0;
   const pn = LEAGUE.pracNews || [];   // (v0.52: each battle = the two cards, VS between, the winner stamped; old saves' text lines still show as text)
-  if (pn.length && !SETTINGS.hideBattlePop) {
+  if (pn.length && !SETTINGS.hideBattlePop && unlOn('battles')) {
     const me = MATCH.you, cats = pn.slice(0, 4).map(b => { if (typeof b === 'string') return { name: 'PRACTICE BATTLE', lines: wrapLines(b, 80) };
       const w = plOf(b.win, me), l = plOf(b.lose, me); if (!w || !l) return { name: `${b.g} BATTLE`, lines: wrapLines(b.line || '', 80) };
       return { name: `${b.g} BATTLE`, lines: [[b.pot ? `▲${b.pot.toFixed(1)}★ POTENTIAL` : '', b.got ? `▲${b.stars.toFixed(1)}★ RATING` : '', b.took ? 'STARTER' : ''].filter(Boolean).join('   ')], feat: { vs: [{ p: w, team: me, win: true }, { p: l, team: me, win: false }], label: b.g } }; });
@@ -3720,13 +3720,13 @@ function homeNews() {
     if (J) J.news = []; }
   { const S = STAFF[MATCH.you] || {}, seen = LEAGUE.staffAlert || (LEAGUE.staffAlert = {}), ready = [];   // a coordinator with a trait upgrade (3 stars) or a second trait (5 stars) waiting: said once each
     for (const r of ['oc', 'dc']) {
-      const c = S[r]; if (!c || tut || exhibition) continue;
+      const c = S[r]; if (!c || tut || exhibition || !unlFO()) continue;   // (not seen while the FRONT OFFICE is shut: it shows once it opens)
       if (c.stars >= 5 && !c.trait2) { if (!seen[r + '2']) { seen[r + '2'] = 1; ready.push({ c, t: `${r.toUpperCase()}: SECOND TRAIT` }); } }
       else if (traitUpReady(c) && !seen[r + '1']) { seen[r + '1'] = 1; ready.push({ c, t: `${r.toUpperCase()}: UPGRADE ${String(c.trait || '').toUpperCase()}` }); }
     }
     if (ready.length) catPopShow({ title: 'COACH UPGRADE READY', cats: ready.map(x => ({ name: x.t, lines: ['FRONT OFFICE > his page'], cards: [{ staff: x.c, team: MATCH.you }] })), noOpen: true }); }
   { const g = season && !season.offseason ? goalsEnsure() : null;   // this week's goals, announced once
-    if (g && g.fresh) { g.fresh = false; if (!SETTINGS.hideGoalsTip) goalsShow('NEW WEEKLY GOALS', true); } }
+    if (g && g.fresh && unlOn('goalsW')) { g.fresh = false; if (!SETTINGS.hideGoalsTip) goalsShow('NEW WEEKLY GOALS', true); } }
   if (season && !season.offseason && tradeDeadOn()) {   // the trade deadline: a heads-up three weeks out, and on the last week to deal
     const left = TRADE.deadline - season.week + 1, tag = `${LEAGUE.year}:${season.week}`;
     if ((left === 1 || left === 3) && LEAGUE.ddAlert !== tag) {

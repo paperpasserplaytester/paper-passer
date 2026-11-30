@@ -3773,7 +3773,7 @@ const TOUR_STEPS = {
       more: 'It can also TRAIN a coordinator on his FRONT OFFICE page. The tip under the box shows what a click flips it to.' },
   ],
   prac: [   // FACILITIES (the campus alone)
-    { scr: 'practice', enter: () => { PR.tab = 'fac'; }, rect: () => Object.values(PR_CELLS), doBase: () => PR.sel, do: b => PR.sel !== b, text: 'Six buildings. Tap one.',
+    { scr: 'practice', enter: () => { PR.tab = 'fac'; }, rect: () => Object.values(PR_CELLS), doBase: () => PR.tapN || 0, do: b => (PR.tapN || 0) !== b, text: 'Six buildings. Tap one.',
       more: 'FACILITIES: six buildings (field, weight room, film room, medical, recovery, lounge). Click one to see what it does and what an upgrade costs.' },
     { scr: 'practice', enter: () => { PR.tab = 'fac'; PR.sel = 'rec'; }, rect: () => [PR_CELLS.med, PR_CELLS.rec, PR_CELLS.lounge, PR_SIDE], text: 'Heal faster. Rest better. Smile more.',
       more: 'Medical / Rehab: shorter injuries, fewer of them, and your injury report. Recovery Center: tired players get their legs back faster, in games and between them. Its RECOVERY ROOM has weekly slots: REST a tired player (no practice XP that week) or TREAT a hurt one. Empty weeks fill with your most tired starters. More slots, stronger slots a level. Player Lounge: lifts team morale. Morale gives a small edge on catches and fumbles.' },
@@ -3886,6 +3886,7 @@ function unlWatch() {   // (from tourWatch, on the home screen with nothing else
   const U = LEAGUE.unl;
   for (const k in UNLOCKS) { const o = UNLOCKS[k].opt; if (typeof o === 'string' && U.on[o] && !U.on[k]) U.on[k] = 1; }   // (an event card made pointless by a later unlock: opens silently)
   if (U.late && U.late.trade && unlTradeCardOK()) { delete U.late.trade; UNL.used = true; tutqShowUnl('trade'); return; }   // (v0.80: the FRONT OFFICE card held back until after year 2's first game)
+  if (unlFirstOff() && unlDue('hc')) { U.on.hc = 1; autosaveSoon(); UNL.used = true; tutqShowUnl('hc'); return; }   // (HEAD COACH! first in the first offseason: it opens STAFF & HIRING, and that offseason has few home visits)
   for (let id = unlNext(); id; id = unlNext()) {
     U.on[id] = 1; autosaveSoon();
     if (id === 'trade' && !unlTradeCardOK()) { (U.late || (U.late = {})).trade = 1; continue; }   // (the button opens on schedule, its announcement waits)
@@ -3910,7 +3911,8 @@ function unlFlash(b, id) {   // the button that just opened: a pulsing outline f
 const TUTQ = { open: '', log: [] };
 const tutqOn = () => !!(LEAGUE && LEAGUE.ft && !career.unlockAll && !career.ftSkip && ftNotesOn());
 function tutqOpen(k) { if (TUTQ.open && TUTQ.open !== k && tour) { console.warn('[TUTQ] two open: ' + TUTQ.open + ' + ' + k); TUTQ.log.push(TUTQ.open + '+' + k); } TUTQ.open = k; }   // (the assert: never two at once)
-function tutqHold(p) { return !!(tour && tour.id !== 'negotiate' && results && !p.now); }   // (a popup while a page tour runs: after the tour)
+function tutqHold(p) { return !!(((tour && tour.id !== 'negotiate') || tutqCard()) && results && !p.now); }   // (a popup while a page tour or a tutorial prompt card is up: after it)
+const tutqCard = () => ['ask', 'ft', 'coach', 'ready', 'setup', 'same'].includes(tutPrompt);   // (the tutorial prompts drawn as a card: homeNews' popups wait for them)
 const tutqYear1 = () => tutqOn() && unlLive() && unlYear() === 1;   // (a rookie's takeover year: no record-book card, no expiring-contract alert, no coach upgrade arrow)
 const unlTradeCardOK = () => !tutqOn() || (!!season && unlYear() >= 2 && (season.offseason ? unlYear() > 2 : season.week >= 2));
 function tutqShowUnl(id) { const c = UNLOCKS[id].card; offPopShow({ title: c[0], lines: [c[1]], demo: unlDemo(c[2]), more: c[3], tip: { t: c[4], ico: c[5] }, unl: id, btns: [{ label: 'OK', green: true, on: () => unlCardOK(id) }] }); }
@@ -3918,6 +3920,7 @@ function unlCardOK(id) { UNL.fx = id; UNL.fxT = uiNow(); const W0 = UNL_WALK[id]
 const UNL_WALK = { roster: 'rosterIntro', upg: 'upgWalk' };
 function tourWatch() {   // the first time a tutorial's screen is open in this franchise
   if (results && results.screen !== 'home') UNL.used = false;   // (a new home visit may show the next unlock card)
+  if (!tour && !offPop && !tutqCard() && popQ.length) offPop = popQ.shift();   // (a popup that waited behind a tutorial prompt)
   if (tour || !results || !season || exhibition || teamPick || offPop || tutPrompt) return;
   unlWatch();
   if (offPop) return;
@@ -3927,7 +3930,7 @@ function tourWatch() {   // the first time a tutorial's screen is open in this f
   if (!t.pencil && results.screen === 'roster' && rosterView.sel && DL_CARD.worn) { tourStart('pencil'); return; }   // (player decline: a worn career pencil)
   if (!t.pracAll && results.screen === 'practice' && PR.tab !== 'fac') tourStart('pracAll');
   else if (!t.prac && results.screen === 'practice' && PR.tab === 'fac') tourStart('prac');
-  else if (!t.trade && !TR.awSel && (results.screen === 'trade' || results.screen === 'tradeb')) tourStart('trade');   // (not when a weekly-award card opened the trade page)
+  else if (!t.trade && !TR.awSel && (results.screen === 'trade' || results.screen === 'tradeb') && unlOn('trade')) tourStart('trade');   // (not when a weekly-award card opened the trade page)
   else if (!t.hire && (results.screen === 'hire' || results.screen === 'board')) tourStart('hire');
   else if (!t.bookDef && results.screen === 'book' && BK && BK.role === 'dc' && !BK.ro && DCALL.on) tourStart('bookDef');   // (the defensive binder's tabs and marks)
   else if (!t.jobs && results.screen === 'jobs' && JM && !JM.sel && !JM.list) tourStart('jobs');   // (v0.78: the job market)
@@ -4101,7 +4104,7 @@ function pracClick(pt) {
   if (PR.tab === 'fac') {   // the campus: pick a building, upgrade it
     if (scoutsOn()) for (const side of ['off', 'def']) if (inBtn(pt, PR_SCOUT[side])) { if (xpcOn() && boardClass()) dboardOpen(results.screen); else SCU = { side, page: 0 }; return; }   // (v0.64: assigning lives on the draft board now)
     if (PR.sel === 'rec' && inBtn(pt, PR_SIDE)) { rrClick(pt); return; }   // (the recovery room's slots and roster list)
-    for (const k of Object.keys(PR_CELLS)) if (inBtn(pt, PR_CELLS[k])) { PR.sel = k; if (inBtn(pt, PR_UP) ) break; return; }
+    for (const k of Object.keys(PR_CELLS)) if (inBtn(pt, PR_CELLS[k])) { PR.sel = k; PR.tapN = (PR.tapN || 0) + 1; if (inBtn(pt, PR_UP) ) break; return; }   // (tapN: any tap on a building, the selected one too: the facilities tour's first step)
     if (inBtn(pt, PR_UP)) pracUpgrade(PR.sel);
     return;
   }
@@ -5627,7 +5630,7 @@ function leagueReset() {
 const CAREER_KEEP = ['first', 'last', 'face', 'team', 'fav', 'hire', 'origin', 'focus', 'roll', 'sel', 'dd', 'nameErr', 'sig', 'react', 'lg'];
 function careerReset() { for (const k of Object.keys(career)) if (!CAREER_KEEP.includes(k)) delete career[k]; career.tut = career.tut || {}; }
 const wsSaveIdent = () => (WSE.prv ? WSE.prvWas : WSE.cur) || null;   // (v0.81 LEAD: a save written while the new-career locker previewed another league took that league's names / logos into the OLD franchise: a save keeps its own identity)
-function buildSave() { choreFlush('buildSave');
+function buildSave() { choreFlush('buildSave'); sideCheck('buildSave');
   syncPre();
   const stars = {}, mt = matchFixed({ ...MATCH });
   (ROSTER[mt.you] || []).forEach((s, i) => { stars[i] = { cond: s.cond, morale: s.morale, rehab: s.rehab, limited: s.limited, inj: s.inj, benchNext: s.benchNext, outGame: s.outGame, missed: s.missed }; });

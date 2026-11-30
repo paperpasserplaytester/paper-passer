@@ -309,7 +309,7 @@ const SIDELINE = {
   kitLook: { helmSit: 0.45, helmHold: 0.75, helmStand: 0.8 },   // v0.52: roster bench men (both teams) in the on-field kit: share of seated men wearing the helmet, of the rest holding it (on a knee), of standing men wearing it
   // v0.70: roster bench men + the kicker drawn with the players' own figure (07 `// --- bench players`): q / qLite = sprite px per world px (atlas cells),
   // drink = share of seated men on the drinking idle, faceYd = they turn to the ball only once it is this far (YL) the other way, cols = atlas cells a row
-  benchFig: { on: true, q: 0.8, qLite: 0.5, drink: 0.08, faceYd: 4, cols: 16 },
+  benchFig: { on: true, q: 0.8, qLite: 0.5, drink: 0.08, faceYd: 4, cols: 16, qMax: 3, qLiteMax: 1, liteK: 0.6, maxPx: 4096, hys: [0.9, 1.3], bakeN: 6 },   // (v0.82 sharpness) the bench atlas / prop sprites are baked at about 1 px per canvas px on screen (RK x zoom, slBakeK), stepped by 0.25, never under q / qLite (props: propQ), at most qMax (performance mode: x liteK, at most qLiteMax), the atlas never wider than maxPx; re-picked at a dead ball only when the old step is outside hys x the wanted one; bakeN = new bench cells a frame while an older atlas can stand in
   sub: { d: 2.1, spread: 0.85, arrive: 1.3, turnover: false, maxN: 22, skip: 0.5, v: 7.5, inPad: 0.5, fast: 3, head: [0.15, 0.55], headFar: 0.6 },   // v0.57: v = a believable jog (was 11); head = share of the way to his sideline a stand-in starts at, nearest .. farthest man (farthest = headFar x the field's width away), so they still clear before the snap   // v0.52: v = yd/s a man leaving the field sprints at (was FM.speed 8); inPad = yd past a sideline that still counts as inside the field (a sub there is seated at once, never walks or sits on the field); fast = x speed while a banner / the 4th-down or PAT choice covers the field   // skip = s of real time without a tick (a replay, banner, sim box, pause) that counts as a time skip: subs / crew move on by it (slSkipCheck)
   // help-up (host, slHelpPick): a player knocks a sideline person down -> one outcome, weights w (help = he helps him up, sorry = a swerve by without stopping, ignore,
   // other = a nearby staff member / bench man walks over (within otherR yd, there in time), self = up on his own). opp = x help for the other team's people, neutral = x help
@@ -337,7 +337,7 @@ const SIDELINE = {
   sfxCool: 0.6, sfxVol: 0.35,                       // knockdown thud: s apart at most / x the tackle clip's volume
   // props (07-drawing, `// --- sideline props`: statics, pre-rendered sprites). Where they stand = SL_LAY
   markerD: 1.3,                                     // yd past the sideline the orange 10-yard markers stand
-  propQ: 2, propQLite: 1,                           // sprite pixels per world pixel (performance mode: fewer)
+  propQ: 2, propQLite: 1,                           // (v0.82: no longer read: props bake at slBakeK, see benchFig) sprite pixels per world pixel (performance mode: fewer)
   propWobble: 0.9, propTip: 0.3, splash: 0.9, propCool: 1.2,   // s a bumped prop rocks / takes to tip over / its splash lasts / between reactions
   bin: 6,                                           // yd per collision bucket along a sideline (slCollide only tests what is in the player's bucket)
   prof: false,                                      // log the draw / collider cost (averaged over 120 frames) to the console
@@ -429,7 +429,7 @@ const AFTER_JUMP = { window: 1.0, miss: 0.45 };   // a receiver who caught it le
 const STRIDE = { rate: 2.4, max: 30, ampMin: 0.2, full: 9 * YD, smooth: 14, gsmooth: 25, teleport: 40 * YD, start: 1.5, freeRun: 3.5 };   // (gsmooth = how fast his measured ground speed settles (1/s), teleport = a frame jump above this speed is a reposition, not running, start = the speed (YD) at which a still man is flagged running, freeRun = the speed (YD) above which a man flagged as locked up is really running free)   // rate = leg cycle (rad) per yard of ground, ampMin/full = swing at a crawl / at this speed, smooth = swing easing (1/s)
 // player movement looks in a play (v0.78, LOOKS ONLY: never an odds, speed, timing or result; drawn in 07's gaitCalc). on false = today's frames exactly.
 // pad = pad level 0 tall .. 1 lowest (one eased number a man); sink / lean in sprite units / radians; view = the raised sideline camera's foreshortening
-const GAIT = { on: true, ease: 0.12, sink: 4, lean: 0.18, kneeLo: 0.15, kneeHi: 0.55, swingLo: 0.6,
+const GAIT = { on: true, ease: 0.12, padRate: 1.5,   /* (v0.82) pad units a second a man in a block may change his pad level / block lean by, on top of the ease */ sink: 4, lean: 0.18, kneeLo: 0.15, kneeHi: 0.55, swingLo: 0.6,
   view: { on: true, turn: 0.6, sy: 0.82, swing: 0.4, sway: 1.2, lift: 1.0, kick: 0.9 },   // (turn = torso turned to the camera coming at it, sy = body shortened, swing = thigh scissor kept, sway = shoulder rock / step, lift = extra knee lift at the camera, kick = heel kick going away)
   run: { on: true, top: 0.85, acc: 0.6, accPitch: 0.18, accSwing: 0.7, slowLean: -0.1, slowPad: 0.5, topPad: 0.1, stand: 0.25, done: 0, accK: 2.5, bank: 0.06, bankY: 1 },
   back: { on: true, min: 1 * YD, pad: 0.75, lean: 0.14, swing: 0.45, rate: 1.35, knee: 0.3, rise: 0.35, flip: 0.18, drive: 0.25, drivePitch: 0.2 },
@@ -449,9 +449,9 @@ const GAIT = { on: true, ease: 0.12, sink: 4, lean: 0.18, kneeLo: 0.15, kneeHi: 
 //  pad / pitch = pad level (0 tall .. 1 low, into GAIT's gPad) and lean per mode; fleck = chance a driving step throws a turf fleck (particles only)
 // v0.81 rush / block move looks (07 RLOOKS): lost = s still to his shed that shows a stoned attempt; seatZ = strength z edge that puts a beaten blocker on his seat;
 // stickV = the blocker's own yd/s at his man that makes a block arrival a stick hit; lost only after RUSH.switchAt s on the block; cutAcross = |cos| under which a cut is the scoop across his path; meetZ = the man's strength + weight edge that meets a stick block; rulerYd = by the sideline; piv = lean pivot (sprite y)
-const RL_TUNE = { lost: 1.0, seatZ: 1.2, cutAcross: 0.5, meetZ: 0.8, rulerYd: 2, piv: 8, stickV: 5.5 };
+const RL_TUNE = { lost: 1.0, seatZ: 1.2, cutAcross: 0.5, meetZ: 0.8, rulerYd: 2, piv: 8, stickV: 5.5, blend: 0.12, minGap: 0.15 };   // (v0.82) blend = s a rush / block look eases in from his pose and out to standing; minGap = s left at which the same look may restart (before that a repeat try keeps it playing)
 const BLOCK_LOOK2 = { on: true, chestY: -8, plateX: 2.5, handH: 1.6, punch: 0.12, fit: 0.24, cock: 0.35, jolt: 1.2, joltS: 0.1, drive: 0.9 * YD, lose: 0.6 * YD,
-  fight: 1.1, fightK: 2.2, low: 3,
+  fight: 1.1, fightK: 2.2, low: 3, keep: 0.3,   // (v0.82) keep = s a block look holds through a gap in engaged (same man, still in range)
   feet: { wide: 2.6, chop: 0.22, dig: 0.3, drive: 0.32, anchor: 3.2, sit: 0.28, hop: 0.12, kick: 0.45, drag: 0.2, set: 2.4 },
   pad: { fight: 0.7, drive: 0.8, lose: 0.95, set: 0.72 }, pitch: { fight: 0.05, drive: 0.24, lose: -0.14, set: 0 }, fleck: 0.35,
   smooth: 0.25, leaveK: 0.5, hold: 0.35 };   // (blocks fix) the mode reads the push eased over smooth s (draw clock), leaves drive / lose / kick-slide only under leaveK x its enter number, and holds each mode at least hold s; the lean eases through gPi like the pad
@@ -1465,7 +1465,8 @@ const REF = {
     sellYd: 1.5,                               // yd from a sideline an incompletion counts as a close call the sideline man sells
     sideK: 0.3,                               // share of the field width off the middle that counts as "at the sideline" (pylon touchdowns, close sideline catches)
     snapTp: 1.2,                              // yd: an official further than this from his pre-snap spot at the snap is put on it (refSnap)
-    dirOn: 3, ffYd: 0, turnCarry: true,   // (v0.74 smooth walk) yd/s the ball must move the other way before the crew's play direction flips (was a bare 2 yd/s switch, no hysteresis); yd the ball must be past him before he turns to face it the other way (0 = off: measured more quick turn-rounds with 1.5); a re-aim keeps only the part of his speed along the new heading (no instant 180 at full speed)
+    dirOn: 3, ffYd: 0, turnCarry: true, turnKeep: 0.5, camHys: 1.5, spotEase: 0.6, dirHold: 0.35, foShort: 1,   // (v0.82 no stalls) turnKeep = share of his speed a sharp re-aim always keeps (a plant-and-turn, never a stand); camHys = yd past the camera's middle before the side he keeps flips; spotEase = s the live spot eases over; dirHold = s the spot holds after the play direction flips; foShort = yd: a follow leg shorter than this still eases to a stop
+      // (v0.74 smooth walk) yd/s the ball must move the other way before the crew's play direction flips (was a bare 2 yd/s switch, no hysteresis); yd the ball must be past him before he turns to face it the other way (0 = off: measured more quick turn-rounds with 1.5); a re-aim keeps only the part of his speed along the new heading (no instant 180 at full speed)
     gap: 2.6, camR: 3, reAim: 1.6, minMove: 1.1,   // yd kept from any player, yd off the camera's centre, yd a new spot must differ to re-aim, smallest walk
     hitR: 0.75, knockV: 6.2, cone: 0.7, knock: 0.12, bumpV: 2.6,   // collider yd; a knockdown = player faster than knockV yd/s heading at him (cos >= cone), then a knock roll (else a stagger bump); a bump above bumpV
     dodge: 0.6, dodgeR: 3.4, dodgeV: 3.5,      // odds he gets out of the way (once a play), when a man at dodgeV yd/s+ is within dodgeR yd and closing

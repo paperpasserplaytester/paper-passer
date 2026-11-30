@@ -3418,6 +3418,7 @@ const SIM_BOX_BTNS = [{ id: 'offdrive', label: 'NEXT OFF DRIVE', w: 160, h: 48 }
                       { id: 'half', label: 'SIM TO HALF', w: 160, h: 48 }, { id: 'end', label: 'SIM TO END', w: 160, h: 48 }];
 
 function proceed() {
+  sideCheck('proceed');
   celebHush();   // (on to the next play: the celebration's own sounds stop)
   if (PDR && PDR.wait > 0) return;   // (a practice drill: the next rep comes on its own clock, pracDrillTick)
   if (game.fastRunoff) return;   // the clock is spinning down: the next play comes when it's done
@@ -3696,7 +3697,7 @@ function startMyPunt() {
 function mirrorDone() {
   const td = patNext, s = pendingSim, yd = Math.round(nextLos / YL);
   const kOff = { ...TEAMS.off }, kDef = { ...TEAMS.def };
-  flipSides(); twoP = null;
+  flipSides(); twoP = null; sideCheck('mirrorDone');
   Object.assign(TEAMS.off, kOff); Object.assign(TEAMS.def, kDef); kitHold = true;   // (flipSides re-dressed the bodies on screen in the other team's kit: the jersey swap behind the sim box)
   patNext = false; patMode = null; pendingSim = null; kickoffNext = false;
   if (td) {   // a return touchdown: their try (the sim's odds), then they kick off to you
@@ -3708,7 +3709,7 @@ function mirrorDone() {
   startSim(Math.max(1, Math.min(99, yd)));
 }
 let safetyKick = false;   // the kickoff about to start follows a safety: the kicker lines up KICKOFF.safetyBack yd further back (cleared when it starts)
-function startKickoff(punt = null, user = false) { choreFlush('startKickoff');
+function startKickoff(punt = null, user = false) { choreFlush('startKickoff'); sideCheck('startKickoff');
   if (!user && simSTOn() && !(twoP && twoP.koOnly)) return simReturn(punt);   // (SIM SPECIAL TEAMS: their kick is returned in the sim, no live return)
   const koSafety = safetyKick; safetyKick = false;
   if (pvpOn() && !punt) user = true;   // (two players: the kicking player always sets the power and aim, the other returns it: no computer kickoff)
@@ -4555,6 +4556,7 @@ function resumeGame() {
   pendingSim = null; patNext = false; kickoffNext = false; kickoffPlay = false; patMode = S.pre.patMode;   // (no leftover "score just happened" flags from before you left)
   reset();
   applyPlayCfg(S.pre.play);
+  sideCheck('resumeGame');
 }
 function leaveGame() {
   ftClearAsk();   // (A1: a defense card up when you leave is asked again on their next drive)
@@ -4563,6 +4565,7 @@ function leaveGame() {
   endReplay();   // (leaving mid-replay: the tape's teams / weather / players go back first)
   // (franchise safety net: still on the other team's side after that (their drive, a mirrored kick / punt return, a replay) = swap back, so you never leave as them)
   if (season && !exhibition && !tut && twoP && MATCH.you !== season.team && MATCH.opp === season.team) flipSides();
+  sideCheck('leaveGame');
   suspendGame();
   if (season && !exhibition && !tut && !ONL.on) autosaveSoon(true);   // (leaving a franchise game saves it, so it is ready to resume when you come back)
   let record = { w: 0, l: 0, t: 0 };
@@ -5077,7 +5080,7 @@ function draw() {
   if (!cine && ANN_S.cur) { const ta = pt ? PERF_NOW() : 0; annDraw(); if (ta) perfMark('announcer', ta); }   // (the announcers' corner, under the pause icon: see `// --- announcers`)
   ctx.font = 'bold 18px monospace';
   const inReplay = !!(rec && rec.replaying);   // (no audible buttons over a replay)
-  if (state === 'pre' && !inReplay && aiOff() && !tut && !paused) drawIconButton(AUDIBLE_BTN, defAudLeft ? IN_GAME_PAPER.yellow : IN_GAME_PAPER.off, `AUDIBLE (${defAudLeft})`, 'audible', defAudLeft > 0);
+  if (state === 'pre' && !inReplay && aiOff() && !tut && !paused && !campLive()) drawIconButton(AUDIBLE_BTN, defAudLeft ? IN_GAME_PAPER.yellow : IN_GAME_PAPER.off, `AUDIBLE (${defAudLeft})`, 'audible', defAudLeft > 0);
   if (state === 'pre' && !inReplay && pvpDef() && !paused) {   // two players: both audibles, each on its side, each with its own count
     const A = pvpAud(), c = audiblesLeft ? IN_GAME_PAPER.yellow : IN_GAME_PAPER.off, cd = defAudLeft ? IN_GAME_PAPER.yellow : IN_GAME_PAPER.off;
     if (!ONL.on || onlIAmOff()) drawIconButton(A.off, c, `OFF AUDIBLE (${audiblesLeft})`, 'audible', audiblesLeft > 0);   // (online: only your own side's buttons)
@@ -5472,14 +5475,23 @@ const sbDownText = () => puntRetPlay || state === 'punt' || (state === 'kick' &&
 // something on it changes (sbKey: every value it shows, dark mode, the canvas scale). SB_SPRITE.on = false: drawn live every frame as before.
 const SB_SPRITE = { on: true, pad: 4 };
 let sbImg = null, sbImgKey = '';
+// v0.82: the board never changes sides in a game: [left, right] as BLUE / RED keys of the frame on screen. Live: BLUE (whoever has the ball) is on the
+// right while the sides are flipped. A replay / highlight with a tape's teams on: the left team is the live left team (rec.kits.live + the live flip),
+// so a tape made on the other sides is drawn the same way round. Timeouts follow the live flip (they are never taped).
+const SB_LR = ['BLUE', 'RED'], SB_RL = ['RED', 'BLUE'], SB_KEY = { BLUE: 'blue', RED: 'red' };
+function sbSides() {
+  const fl = !!(twoP && twoP.flipped), live = rec && (rec.replaying || rec.hl) && rec.kits && rec.kits.live;
+  if (live) return MATCH.you === (fl ? live.opp : live.you) ? SB_LR : SB_RL;
+  return fl ? SB_RL : SB_LR;
+}
 function sbKey() {
   const m = DM_P.getTransform.call(ctx), cs = Math.ceil(game.secs - 1e-6);
-  return [cs, game.secs < 20, game.blue, game.red, game.timeouts, twoP ? twoP.to + ':' + !!twoP.flipped : '-', tut ? 't' + (tutFr() ? 1 : 0) : '', MATCH.you, MATCH.opp, teamColor('BLUE'), teamColor('RED'),
+  return [cs, game.secs < 20, game.blue, game.red, game.timeouts, twoP ? twoP.to + ':' + !!twoP.flipped : '-', sbSides()[0], tut ? 't' + (tutFr() ? 1 : 0) : '', MATCH.you, MATCH.opp, teamColor('BLUE'), teamColor('RED'),
     game.over ? 1 : 0, game.quarter, game.pendingQuarter ? 1 : 0, sbDownText(), Number.isFinite(los) ? spot(los) : '', dmOn ? 1 : 0, MATCH.playoff && typeof po !== 'undefined' && po ? po.round : -1, Math.round(Math.hypot(m.a, m.b) * 8)].join('|');
 }
 function drawScoreboardNow() {
   if (SBA.side) {   // (v0.81: bake the board with the old score for the animating side, the animation is drawn over it)
-    const k = SBA.side, real = game[k]; game[k] = SBA.from;
+    const k = SB_KEY[sbSides()[SBA.side === 'L' ? 0 : 1]], real = game[k]; game[k] = SBA.from;
     try { drawScoreboardNow0(); } finally { game[k] = real; }
     return sbaDraw();
   }
@@ -5498,12 +5510,12 @@ const SBA_CRUMB = [[-14, 0.05, 0.6], [6, 0.18, -0.4], [-4, 0.32, 0.9], [16, 0.47
 function sbaWatch() {
   const now = animNow(), A = SBA, stale = now - A.seen > SB_ANIM.stale;
   A.seen = now;
-  const b = game.blue, r = game.red;
+  const S = sbSides(), b = game[SB_KEY[S[0]]], r = game[SB_KEY[S[1]]];   // (v0.82: watched as left / right, so a flip of the sides is never a score change)
   if (!SB_ANIM.on || A.g !== game || stale || (typeof CO !== 'undefined' && CO)) { A.g = game; A.b = b; A.r = r; A.side = ''; return; }   // (a new game / load, the board back on screen, the cold open: no animation)
   const db = b - A.b, dr = r - A.r;
   if (!db && !dr) return;
-  const side = db > 0 ? 'blue' : dr > 0 ? 'red' : '';   // (a drop = a fix / reset: just shown; both at once: blue animates, red is synced)
-  if (side) { A.side = side; A.from = side === 'blue' ? A.b : A.r; A.to = side === 'blue' ? b : r; A.t0 = now; A.os = String(A.from); A.ns = String(A.to); A.ps = '+' + (A.to - A.from); }   // (a second change mid-animation: the first is finished at once, this one starts)
+  const side = db > 0 ? 'L' : dr > 0 ? 'R' : '';   // (a drop = a fix / reset: just shown; both at once: blue animates, red is synced)
+  if (side) { A.side = side; A.from = side === 'L' ? A.b : A.r; A.to = side === 'L' ? b : r; A.t0 = now; A.os = String(A.from); A.ns = String(A.to); A.ps = '+' + (A.to - A.from); }   // (a second change mid-animation: the first is finished at once, this one starts)
   else A.side = '';
   A.b = b; A.r = r;
 }
@@ -5514,7 +5526,7 @@ function sbaDraw() {
   const t = (animNow() - A.t0) / 1000;
   if (t >= T.dur) { A.side = ''; return; }
   const B = SCOREBOARD, cx = W / 2, top = TOP_PAD / HUD_K, h = (TOP_BAR - 2 * TOP_PAD) / HUD_K, half = B.mid / 2;
-  const blue = A.side === 'blue', right = blue === !!(twoP && twoP.flipped), x = right ? cx + half + B.gap : cx - half - B.gap - B.team;
+  const right = A.side === 'R', blue = sbSides()[right ? 1 : 0] === 'BLUE', x = right ? cx + half + B.gap : cx - half - B.gap - B.team;
   const px = x + B.team - B.scoreW, mx = px + B.scoreW / 2, base = top + h / 2 + B.score * 0.36, midY = top + h / 2;
   const col = blue ? (tut && !tutFr() ? '#222222' : teamColor('BLUE')) : (tut ? '#222222' : teamColor('RED'));
   const e1 = T.erase0 + T.erase, w1 = T.write0 + T.write, n = SBA_SHAKE.length;
@@ -5621,12 +5633,12 @@ function drawScoreboardLive() {
     ctx.fillText(String(pts), x + w - B.scoreW / 2, top + h / 2 + B.score * 0.36);
   };
   // (the boxes never swap sides: when the sides are flipped for their offense, your team is still on the left)
-  if (twoP && twoP.flipped) {   // (flipped: BLUE is the original right-side team, so it's drawn on the right)
-    team(tR, B.team, tut && !tutFr() ? '#222222' : teamColor('BLUE'), tut && !tutFr() ? 'TUTORIAL' : NFL[MATCH.you].nick, game.blue, true, game.timeouts);
-    team(tL, B.team, tut ? '#222222' : teamColor('RED'), tut ? 'TUTORIAL' : NFL[MATCH.opp].nick, game.red, false, twoP.to);
-  } else {
-    team(tL, B.team, tut && !tutFr() ? '#222222' : teamColor('BLUE'), tut && !tutFr() ? 'TUTORIAL' : NFL[MATCH.you].nick, game.blue, true, game.timeouts);
-    team(tR, B.team, tut ? '#222222' : teamColor('RED'), tut ? 'TUTORIAL' : NFL[MATCH.opp].nick, game.red, false, twoP ? twoP.to : 3);
+  // (v0.82: sbSides = which key is on the left, also in a replay of a tape made on the other sides; timeouts by the live flip)
+  const sbFl = !!(twoP && twoP.flipped), sbS = sbSides(), toL = sbFl ? twoP.to : game.timeouts, toR = sbFl ? game.timeouts : twoP ? twoP.to : 3;
+  for (let i = 0; i < 2; i++) {
+    const x = i ? tR : tL, to = i ? toR : toL;
+    if (sbS[i] === 'BLUE') team(x, B.team, tut && !tutFr() ? '#222222' : teamColor('BLUE'), tut && !tutFr() ? 'TUTORIAL' : NFL[MATCH.you].nick, game.blue, true, to);
+    else team(x, B.team, tut ? '#222222' : teamColor('RED'), tut ? 'TUTORIAL' : NFL[MATCH.opp].nick, game.red, false, to);
   }
 
   // center: quarter, clock, down and distance

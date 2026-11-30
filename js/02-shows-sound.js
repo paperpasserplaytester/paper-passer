@@ -28,6 +28,7 @@ function tapeShift(src, Kv, tk) {   // ({ ...src, [tk]: on the tape clock }, or 
     if (ok) { for (const k in Kv) n--; if (n === 0) return Kv; } }
   const o = { ...src }; o[tk] = t; return o;
 }
+function tapeMate(p) { const o = bl2Mate(p); if (!o) return -1; const A = allPlayers(); for (let i = 0; i < A.length; i++) if (A[i] === o) return i; return -1; }   // (v0.82: his block mate as an index into the cast)
 function tapeFill(o, p, K) {
   o.stB = p.stB; o.stKey = p.stKey; o.gPad = p.gPad; o.gPi = p.gPi; o.gSp = p.gSp; o.gTo = p.gTo; o.gBk = p.gBk; o.gSh = p.gSh; o.gTn = p.gTn; o.gFx = p.gFx; o.gDr = p.gDr; o.gOw = p.gOw; o.falterK = p.falterK; o.xfg = xfGlowLive(p); o.x = p.x; o.y = p.y; o.z = p.z;
   o.face = p.face; o.vx = p.vx; o.vy = p.vy; o.action = p.action; o.act = p.act ? (K && tapeSame(p.act, K.act) ? K.act : { ...p.act }) : null; o.isUd = p === ud && aiOff();
@@ -44,6 +45,8 @@ function tapeFill(o, p, K) {
   o.mom = p.mom; o.faceShow = p.faceShow; o.breakFx = p.breakFx ? tapeShift(p.breakFx, K && K.breakFx, 't') : null; o.relFx = p.relFx ? tapeShift(p.relFx, K && K.relFx, 't') : null; o.headTop = p.headTop ? tapeShift(p.headTop, K && K.headTop, 't') : null; o.catchFx = p.catchFx ? tapeShift(p.catchFx, K && K.catchFx, 't') : null;
   o.mvFx = p.mvFx ? tapeShift(p.mvFx, K && K.mvFx, 't') : null; o.mlTight = p.mlTight; o.saLook = p.saLook || null; o.saT1 = p.saT1 != null ? rec.t - (clock - p.saT1) : null; o.saHeld = p.saHeld || null; o.saTx = p.saTx;
   o.saTy = p.saTy; o.saTz = p.saTz; o.saLoss = p.saLoss ? tapeKT(p.saLoss, K && K.saLoss, 'k') : null; o.lid = p.lid ? tapeShift(p.lid, K && K.lid, 't') : null; o.cel = p.cel ? tapeShift(p.cel, K && K.cel, 't0') : null; o.show = showTape(p.show);
+  o.rlk = p.rlk; o.rlt = p.rlt; o.rld = p.rld; o.runWin = p.runWin; o.gs = p.gs; o.pulling = p.pulling; o.stam = p.stam; o.bl2i = p.engaged ? tapeMate(p) : -1;
+  o.oneArm = !!p.oneArm; o.oneHanded = !!p.oneHanded; o.hang = p.hang || 0; o.crease = p.crease ? tapeShift(p.crease, K && K.crease, 't') : null; o.ripFrom = p.ripFrom ? tapeShift(p.ripFrom, K && K.ripFrom, 't') : null;   // (v0.82 tape audit: looks drawPlayer reads that change in a play)   // (v0.82: the rush / block looks and what they read are on the tape: a replay showed none)
   o.refToss = p.refToss || 0; o.refTossK = p.refTossK || 0; o.armsUp = !!p.armsUp;   // (big job: the hand-off to an official and kick-block hands are on the tape too: a replay used to keep the live arm up the whole way)
   o.showLast = p.showLast || null; o.showEnd = p.showEnd != null ? rec.t - (clock - p.showEnd) : null; o.falterUntil = rec.t + ((p.falterUntil || 0) - clock); o.stumbleRec = p.stumbleRec != null ? rec.t - (clock - p.stumbleRec) : null;
   return o;
@@ -120,12 +123,18 @@ function endReplay() {
     if (live.rec) live.rec.sbNow = live.sb;
   } else { applyFrame(rec.frames[rec.frames.length - 1]); for (const p of allPlayers()) { p.show = null; p.showEnd = null; p.showLast = null; } }   // (v0.58: a taped showboat never stays on a live man: showTick would end it and feed the hype)
   [camX, camY, zoom] = cam;
+  if (live && live.pre && live.cam) {   // (v0.82: before a snap / kick the live shot comes back exactly, eased from the replay's view: never a cut, never the replay's zoom left behind)
+    const c = live.cam; CAM_BACK.on = true; CAM_BACK.t = 0; CAM_BACK.fx = camX; CAM_BACK.fy = camY; CAM_BACK.fz = zoom;
+    camX = CAM_BACK.x = c[0]; camY = CAM_BACK.y = c[1]; zoom = CAM_BACK.z = c[2]; passPull = c[3]; Object.assign(camS, c[4]);
+    camBackPost(0);
+  }
   rec.replaying = false; pressAt = 0; rec.liveRestore = null;
   wxTapeOff(rec.kits);
   if (rec.kits && rec.kits.live) { Object.assign(MATCH, rec.kits.live); rec.kits.live = null; }   // (back to the teams as they are now)
-  if (live) { rec = live.rec; if (MATCH) applyKits(); msg = live.msg; return; }
+  if (live) { rec = live.rec; if (MATCH) applyKits(); msg = live.msg; sideCheck('endReplay'); return; }
   if (MATCH) applyKits();
   msg = msg.split('\nREPLAY')[0];
+  sideCheck('endReplay');
 }
 // ...and straight to the next play: whatever's left of the runoff comes off the clock at once (no spin-down,
 // nothing more of the last play), unless that ends the quarter (then that shows first)
@@ -182,16 +191,31 @@ function replayPanClamp() {
 const REPLAY_MARGIN = 3 * YD;        // replay camera: the whole field width plus this much past each sideline
 const replayZoom = () => (H - TOP_BAR - FIELD_BOT) / (FW + 2 * REPLAY_MARGIN);
 let lastRec = null;
+// v0.82: back from a pre-snap / pre-kick replay: the camera runs on from the saved live shot (x / y / z = where updateCamera really has it) and the
+// picture eases from the replay's view (fx / fy / fz) onto it over REPLAY_BACK s (camBackPre puts the real shot back before each updateCamera)
+const REPLAY_BACK = 0.6;
+const REPLAY_KEEP = { share: 0.8, ease: 4 };   // (v0.82) the replay camera keeps the ball inside this share of the half view, easing at this rate (1/s)
+const CAM_BACK = { on: false, t: 0, fx: 0, fy: 0, fz: 1, x: 0, y: 0, z: 1 };
+function camBackPre() { const B = CAM_BACK; if (!B.on) return; camX = B.x; camY = B.y; zoom = B.z; }
+function camBackPost(dt) {
+  const B = CAM_BACK; if (!B.on) return;
+  if (rec && rec.replaying) { B.on = false; return; }
+  B.x = camX; B.y = camY; B.z = zoom; B.t += dt;
+  const u = Math.min(1, B.t / REPLAY_BACK), k = u * u * (3 - 2 * u);
+  if (u >= 1) { B.on = false; return; }
+  camX = B.fx + (B.x - B.fx) * k; camY = B.fy + (B.y - B.fy) * k; zoom = B.fz * Math.pow(B.z / B.fz, k);
+}
 // the pause menu's REPLAY: the play that just ended (a finished play, or the last one before this snap); a click ends it and goes on as usual
 // (also before the first click of a field goal / extra point: the power meter hasn't been started yet)
 const kickBefore = () => (state === 'kick' && kick && !kick.cpuKo && (kick.phase === 'enter' || kick.phase === 'power')) || (state === 'kickoff' && kick && kick.userKo && ['wait', 'target', 'power'].includes(kick.phase));   // (a kick not yet taken: REPLAY shows the play before it, lastRec)
-const replayAvail = () => !tut && !results && !game.over && !game.penQ && (state === 'pre' || state === 'done' || kickBefore()) && ((rec && rec.frames.length > 5 && !rec.replaying) || ((state === 'pre' || kickBefore()) && lastRec));
+const replayAvail = () => !tut && !results && !game.over && !game.penQ && !(rec && (rec.replaying || rec.liveRestore)) && !(lastRec && lastRec.replaying) && !hl && (typeof revOn !== 'function' || !revOn()) && (typeof pclipOn !== 'function' || !pclipOn()) && (state === 'pre' || state === 'done' || kickBefore()) && ((rec && rec.frames.length > 5 && !rec.replaying) || ((state === 'pre' || kickBefore()) && lastRec));
 function pauseReplay() {
   if (!replayAvail()) return;
+  if ((rec && (rec.replaying || rec.liveRestore || (rec.kits && rec.kits.live))) || (lastRec && (lastRec.replaying || lastRec.liveRestore))) return;   // (v0.82: a replay inside a replay never runs: the live restore slot is never overwritten)
   // before the snap (the last play's tape): the replay plays on the live players, so everyone's set-up for this play is kept and put back after
   // (v0.59: a replay opened from the pause menu keeps the live picture in ANY state and endReplay puts it back exactly; pre = before the snap / kick, where skipReplay also stops)
   const pre = state === 'pre' || kickBefore();
-  const live = { pre, ps: allPlayers().map(p => [p, { ...p }]), ball: { ...ball }, rec, msg, runner, popups: popups.slice(), impacts: impacts.slice(), pylons: pylons.map(p => ({ ...p })), sb: rec ? rec.sbNow : null };
+  const live = { pre, ps: allPlayers().map(p => [p, { ...p }]), ball: { ...ball }, rec, msg, runner, popups: popups.slice(), impacts: impacts.slice(), pylons: pylons.map(p => ({ ...p })), sb: rec ? rec.sbNow : null, cam: [camX, camY, zoom, passPull, { ...camS }] };   // (v0.82: the live shot, eased back to after a pre-snap / pre-kick replay)
   if (!(rec && rec.frames.length > 5) || kickBefore()) rec = lastRec;   // (before a kick, never the kick's own lineup)
   rec.liveRestore = live;
   if (pre && rec.castLive && rec.castShape) {   // (the tape's own players: a field goal / PAT unit has extras (fgExit) and a different line-up; put back in endReplay)
@@ -218,10 +242,11 @@ function startReplay() {
   celebHush();   // (a replay: the celebration's own sounds stop)
   perfNote('startReplay');   // (FRAME TIMES spike tag)
   if (rec && !rec.hl && !rec.replaying && rec.hsClip) rec.hsClip.shows = Math.max(rec.hsClip.shows || 0, 1);   // (v0.52: this play's instant replay = one showing for the halftime reel)
+  if (rec.replaying) return;   // (v0.82: never a second start on a running replay: it would save the tape's teams as the live ones)
   rec.replaying = true; rec.played = true;
   wxTapeOn(rec.kits);
   if (rec.kits) {
-    rec.kits.live = { you: MATCH.you, opp: MATCH.opp, youKit: MATCH.youKit, oppKit: MATCH.oppKit, home: MATCH.home };
+    if (!rec.kits.live) rec.kits.live = { you: MATCH.you, opp: MATCH.opp, youKit: MATCH.youKit, oppKit: MATCH.oppKit, home: MATCH.home };
     Object.assign(MATCH, rec.kits.match);   // (the play's own teams, stadium and kits, even if the sides flipped since)
     applyKits();
     if (rec.kits.off && rec.kits.def) { Object.assign(TEAMS.off, rec.kits.off); Object.assign(TEAMS.def, rec.kits.def); }   // (the exact uniforms each side wore in the play: a change of possession since never swaps them)
@@ -317,6 +342,13 @@ function stepReplay(dt, scrub = 0) {
   replayUserZoom += (replayZoomT - replayUserZoom) * Math.min(1, dt * ZOOM_EASE);
   const a = fr[rec.idx], b = fr[rec.idx + 1], last = !b || b.t <= a.t || !!b.cut;   // (never blend across a jump cut)
   rec.camBase = [last ? a.cam[0] : a.cam[0] + (b.cam[0] - a.cam[0]) * Math.min(1, Math.max(0, (rec.rt - a.t) / (b.t - a.t))), MID];
+  if (!hl && !revOn() && !pclipOn() && a.ball) {   // (v0.82: the taped camera only while the ball is in the view; otherwise it eases over to keep the ball in frame)
+    let bx = a.ball.x; const ps = a.players; if (ps) for (let i = 0; i < ps.length; i++) if (ps[i] && ps[i].hasBall) { bx = ps[i].x; break; }   // (a held ball's taped spot is stale: the carrier is the ball)
+    const hw = REPLAY_KEEP.share * W / (2 * Math.max(1e-3, replayZoom() * replayUserZoom)), cx = rec.camBase[0];
+    const want = bx > cx + hw ? bx - hw : bx < cx - hw ? bx + hw : cx;
+    rec.camOff = (rec.camOff || 0) + ((want - cx) - (rec.camOff || 0)) * Math.min(1, dt * REPLAY_KEEP.ease);
+    rec.camBase[0] = cx + rec.camOff;
+  }
   if (rec.loopPan) {
     const e = smooth01(Math.min(1, rec.loopPan.t / REPLAY_LOOP_PAN));
     rec.camBase[0] = rec.loopPan.x + (rec.camBase[0] - rec.loopPan.x) * e;
@@ -1197,7 +1229,7 @@ function lgClipNext() {   // on to the next staged clip (false = that was the la
 // swapped back (lgSwap: MATCH + kits, game, exhibition, results, ...), so the matchup screen and PLAY never see the sandbox; PLAY / leaving the screen
 // just drops the job (the real newGame rebuilds the engine). LG_SAND gates the side effects inside a slice: player stats (pstRec / pstInit), goals,
 // Star Factor events, injuries, celebrations; sound is muted (SETTINGS.volume 0). The tapes play as a reel segment (hsBuild) and are freed in hsEnd.
-const LG_TAPE = { ms: 6, dt: 1 / 50, maxT: 16, tries: 6, triesK: { pick: 12, sack: 8, rush: 12 }, sackHold: 5.5,   // sackHold = s a sack line's QB holds the ball (his throw clock), so the rush can get home kinds: ['pass', 'rec', 'rush', 'pick', 'sack'],
+const LG_TAPE = { ms: 6, dt: 1 / 50, maxT: 16, tries: 6, triesK: { pick: 12, sack: 8, rush: 12 }, sackHold: 5.5, kinds: ['pass', 'rec', 'rush', 'pick', 'sack'],   // sackHold = s a sack line's QB holds the ball (his throw clock), so the rush can get home
   from: { pass: [26, 56], rec: [26, 56], rush: [28, 62], pick: [25, 60], sack: [25, 60] } };   // ms = sandbox time a frame; dt = its step; maxT = s a try may run; tries = per line; from = their yard line a try starts on
 let LG_SAND = false, LGJ = null;
 const LG_TAPES = new Map();
