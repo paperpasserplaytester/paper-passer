@@ -970,6 +970,24 @@ const DRAFT_SCHOOLS = ['BAYOU STATE', 'GREAT LAKES TECH', 'NORTH PRAIRIE', 'COAS
   'CEDAR FALLS STATE', 'GULF SHORE', 'HIGH PLAINS', 'MILL CREEK', 'CANYON STATE', 'LAKESHORE', 'EAST TIMBER', 'COPPER MOUNTAIN', 'RIVERBEND', 'STONE HARBOR', 'BLUE MESA', 'WEST DELTA', 'GRANITE STATE TECH',
   'MAGNOLIA', 'SILVER LAKE', 'FORT ASH', 'PALMETTO BAY', 'BIG SKY NORTH', 'CAPITAL CITY', 'THREE RIVERS', 'SAGEBRUSH', 'MAPLE GROVE', 'SOUTH RIDGE', 'TIDEWATER', 'ELK RAPIDS', 'SUNCOAST', 'BLACK HILLS TECH', 'WINDWARD'];
 const CHANGELOG = [
+  { v: "v0.84", secs: [
+    ["ANIMATION REWORK", [
+      "No more direction flips: players never mirror, swing round or pop between poses during dives, tackles, falls, jumps and get-ups.",
+      "A body eases from one pose into the next, and a turn always passes through the side-on frame.",
+      "Falls lean the way the hit went, and bigger hits land harder.",
+      "Players react to each other: carriers brace for hits they can see, tacklers gather, wrap-ups grab the hips and men nearby hop clear of a pile.",
+      "No more drawn fingers outside celebrations.",
+      "A diver who makes the tackle rides the runner down instead of standing back up, and bodies never freeze in an old pose.",
+      "Dives face the player they are diving at, and dives and tackles move smoothly with no stutter.",
+      "Stumbles are mostly small now, with a big one only now and then.",
+      "Tackles, falls and get-ups: ten new tackles picked by how the hit happens (thigh roll, chest drive, drag down, ankle clip, side scoop, ride out, sling down, stand up, goal-line stack, propeller).",
+      "Falls with no tackler get their own looks too: hand save, knee skid, shoulder roll, flat on the back and corkscrew. A reach for the line pulls the ball in first.",
+      "Players get up in new ways: up to a knee, kip-ups, a glove on the helmet after a big hit, pointing for a first down, a look at the sideline after a close spot, or a teammate's hand up.",
+    ]],
+    ["PASS RUSH", [
+      "Rushers who beat their man early are rarer, and it is quick but never instant.",
+    ]],
+  ] },
   { v: "v0.83", secs: [
     ["UNLOCKS ON TIME", [
       "Year-one unlocks open as you play games, not only in the offseason. AROUND THE LEAGUE shows real league plays again.",

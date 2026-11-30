@@ -1104,6 +1104,7 @@ function contestPick(d) {
     const hx = d.x - r.x, hy = d.y - r.y, hl = Math.hypot(hx, hy) || 1;
     d.action = 'down';
     d.act = { t: 0, fall: true, back: hx * d.face < 0, hx, hy, launch: true, vx: hx / hl * 5 * YD, vy: hy / hl * 5 * YD, slide: 0.5, angle: Math.atan2(hy, hx) };
+    fallLookPick(d);   // (v0.83 looks only)
     tackleSfx(true); impacts.push({ x: d.x, y: d.y - 10 * S, t: 0 }); shakeKick = 14;
     popLoose(d, 'Knocked loose!', 140 * S, 3 * YD);
     popup(d, 'BOOM!', '#ff6b6b', undefined, true);
@@ -1294,6 +1295,7 @@ function wrapTackle(c, d) {
     // tripped up by the man hanging on his ankle: feet stop, the rest of him pitches forward
     c.act = { t: 0, fall: true, back: false, side: 0, fallTime: 0.38, twist: (Math.random() - 0.5) * 0.5,
               vx: c.vx * 0.5, vy: c.vy * 0.5, slide: 0.35, angle: Math.atan2(c.vy, c.vx || c.face) };
+    fallLookPick(c);   // (v0.83 looks only: tripped)
     d.action = 'down'; d.act = { t: 0, angle: d.act.angle }; d.tackling = false; d.z = 0;
     return;
   }
@@ -1444,6 +1446,7 @@ function tackleCarrier(c, d, trip) {
   else wrapTackle(c, d);
   if (hurdleHit && c.act) { c.act.back = true; c.act.twist = 0.5; c.act.fallTime = 0.3; }   // (flipped over, landing on his back)
   if (wasAir && !hurdleHit && !onTurf && c.action === 'down' && c.act && !c.act.tk) c.act.airHit = mlAirHit(c);   // (looks only: flipped flat / spun round in the air)
+  if (!hurdleHit && !onTurf) tkLookPick(c, d, wasAir);   // (v0.83 looks only: a tackle / fall look by the hash, no Math.random)
   if (!onTurf && Math.random() < odds * showK) return fumble(c, big);
   // going for the strip: as he wraps him up he punches at the ball (QBs hold it loosest)
   if (!big && d && d.act && !d.secure && !c.guard && !xfOn(c, 'secondWind') && Math.random() < (c === qb ? STRIP.trySack : STRIP.tryRun)) {

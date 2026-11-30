@@ -520,8 +520,21 @@ const TURN_ANIM = 0.18;       // seconds a player takes to visibly turn around w
 // log = the pose pop logger (DEBUG POSE POPS; window.POSE_POPS, [POP] lines). popDeg = a body rotation jump that counts as a pop; narrow = a mirror flip is legal
 // only through a frame this narrow; homeYd = a tackle dive may turn (drawn) only during its gather, at a target this far on the other side; carry = s the body
 // eases from the last drawn pose into a new action's; turn = s for a full turn on his feet / in the air (lying = frozen)
-const ANIM_FIX = { on: true, log: false, popDeg: 40, narrow: 0.3, homeYd: 1.2, carry: 0.1, turn: { feet: TURN_ANIM, air: TURN_ANIM * 2 },
-  fall: { squash: 0.66, drop: 5 } };   // (a fall's lean from the hit's own direction: squash / drop = how far a hit toward / away from the camera folds him)
+// v0.84 stumbles (LOOKS ONLY: how big a stumble is drawn, never its time or effect): every stumble rolls its own size from a hash (never Math.random):
+// bigOdds of them are big (scale x the old look), the rest minor (minor x 0.75..1.25 of that). on false = the old looks exactly
+const STUMBLE_LOOK = { on: true, scale: 0.7, minor: 0.42, bigOdds: 0.15 };
+// layRad / uprightRad = a body drawn this far over (laid out) going into a wrap / fall whose pose starts this close to upright stays laid out (no standing back up)
+const ANIM_FIX = { on: true, log: false, popDeg: 40, narrow: 0.3, homeYd: 1.2, carry: 0.1, layRad: 1.0, uprightRad: 0.7, turn: { feet: TURN_ANIM, air: TURN_ANIM * 2 },
+  fall: { squash: 0.66, drop: 5 },
+  // the interaction layer (draw-only: reads the game, never writes it). braceS = s to contact a carrier braces under (only for a hit he can see), gatherS = the tackler's
+  // last steps, scanYd = how far reactScan looks, nearYd = a bystander this close to a body going down hops / leans clear, rate = channel easing (1/s),
+  // hitV = closing yd/s that makes a full-size hit, over = the small overshoot a pose entered at speed settles with (x speed / overV yd/s)
+  react: { on: true, braceS: 0.35, gatherS: 0.45, scanYd: 5, nearYd: 1.5, rate: 14, hitV: 10, over: 0.12, overV: 8,
+    brace: { drop: 1.6, lean: 0.14, turn: 0.12, tight: 0.35 }, gather: { sink: 2, lean: 0.18, wide: 0.5, reach: 0.35 }, by: { hop: 2.2, lean: 0.14 },
+    // snap: a drawn position that jumps snapMin..snapMax yd at an action's start (a pin onto another man) eases out over snapS s instead (the real x / y untouched);
+    // lag: arms (and legs x leg) trail a fast body rotation by k s of it (max rad), catching up at rate (1/s)
+    snapMin: 0.3, snapMax: 2.5, snapS: 0.15, track: { a: 0.45, b: 0.12, max: 0.6 },   // (track: the dive / wrap / fall position filter, a / b = alpha / beta, max yd off)
+    lag: { k: 0.06, max: 0.5, rate: 18, leg: 0.5 } } };   // (a fall's lean from the hit's own direction: squash / drop = how far a hit toward / away from the camera folds him)
 const RB_DOUBLE = { after: 1.2, range: 9, lineBias: 1.5 };   // a blocking back with nobody free to pick up helps a lineman double the most dangerous rusher after `after` s (within `range` yd of the QB; linemen rank `lineBias` yd closer)
 const BLOCKER_MAN = { spy: 0.5, maxBlitz: 6 };   // a defender manned up on a receiver who blocks: odds he spies the QB (a linebacker, if nobody spies yet) instead of blitzing; the most blitzers on a play
 const RB_PASS_BLOCK = 0.4;   // chance the back's pass-play assignment is to stay in and block (else he runs his route)
@@ -620,7 +633,10 @@ const ONE_HAND_PICK = 0.04;   // chance an interception is a one-handed grab (an
 // a leaping pick at a ball near the top of his reach (ball height / his hand height over `at`): up to `tip` of them become a tip instead, up to `one` more one-handed (scaled 0-1 from `at` to full reach)
 const HIGH_PICK = { at: 0.7, tip: 0.4, one: 0.45 };
 const DL_SHED = 1.12;     // linemen take x this long to beat their blocks
-const QUICK_WIN = 0.11;    // chance a lineman beats his man right away (pressure / TFL)
+const QUICK_WIN = 0.06;    // chance a lineman beats his man early (pressure / TFL) (v0.84: was 0.11, too common)
+// v0.84: an early win is quick but never instant: it lands min..min+rnd s after the snap, and no named pass-rush move (SWIM / RIP / EDGE...) beats his man before
+// floor s (Speed Rusher / Unblockable keep their own times)
+const QUICK_WIN_T = { min: 1.0, rnd: 0.6, floor: 1.0 };
 const DE_MID = { quick: 0.6, runT: 0.7, runSlow: 0.85 };   // defensive ends meet in the middle: x pass-rush instant-win odds, x shed time of the long run-block results (pancaked / driven / sealed / stale), x the 'slow' one
 const WEAK_RUSH = { shed: 0.82, quick: 1.4 };   // bad / average pass rushers: x time to beat the block, x instant-win odds
 // pass protection call at the snap (protCall): slide toward the side with slideBy+ more rushers when the back / an in-line TE can take the backside edge
@@ -2114,6 +2130,14 @@ function prSkill(d) { const a = attr5(d, 'cov', attr5(d, 'prs', 10)), S = POS_RU
 // defensive overhaul phase 5: tackling. gatherYd = inside it (and outside lunge range) a man coming at the carrier from the front or side breaks down: speed x
 // (gather - gatherTck x his tackling z); a tackle within gatherT s of a gather misses x (miss - missTck x z). The look follows the angle: from behind at the ankles (lowDive) with a punch at the ball (fumble odds x behindFum). A big hit with no help within
 // helpYd of the carrier and no sideline within lineYd stays a big hit only lone share of the time
+// v0.83 tackle / fall / get-up looks (07 `// --- tackle looks`; LOOKS ONLY: picked by a hash of the play + both numbers, never Math.random; on false = the old looks).
+// force = pin a TK_LOOKS id (tackles), fall = pin a FALL_LOOKS id, guF = pin a get-up look; pool = weights among the looks the situation allows; share / fallShare = how
+// often a plain wrap / hit fall gets a tackle look / else a fall look; lineYd = sideline band for rideOut; goalYd (YL) = stackDrop; fastV / slowV = closing yd/s;
+// wtGap lb; propOdds = propeller share of side hits in the air; gu = get-up look odds when its condition holds (pullYd = a free teammate that close)
+const TACKLE_LOOK = { on: true, force: null, fall: null, guF: null,
+  pool: { thighRoll: 3, chestDrive: 3, dragDown: 4, ankleClip: 4, sideScoop: 3, rideOut: 6, slingDown: 2, standUp: 3, stackDrop: 8, propeller: 1 },
+  share: 0.6, fallShare: 0.4, lineYd: 2.5, goalYd: 2, fastV: 5.5, slowV: 3, wtGap: 15, propOdds: 0.25, reachGather: 0.33,
+  gu: { toKnee: 0.3, kipUp: 0.6, kipAgi: 1.08, helmet: 0.7, point: 0.85, ref: 0.6, pulled: 0.5, pullYd: 2, pullS: 0.6 } };
 const TACKLE2 = { on: true, gatherYd: 2.2, gather: 0.86, gatherTck: 0.03, gatherT: 0.35, miss: 0.85, missTck: 0.05, behindFum: 1.3, helpYd: 3, lineYd: 3, lone: 0.7 };
 const BREAKDOWN = { range: 4.5 * YD, k: 0.72 };   // special-teams coverage: inside range yd of the returner, a man slows to k x his speed (breaks down to tackle)
 // wrap-up tackles: he falls along runner x his velocity + tackler x the tackler's; met head-on he goes over

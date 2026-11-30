@@ -3224,7 +3224,8 @@ function updateLine(dt) {
       if (tut && tut.defOn && r.shedAt < 50 && (state === 'drop' || state === 'pocket')) r.shedAt -= TUT_PROTECT * dt;
       if (r.shedAt < 50 && (state === 'drop' || state === 'pocket') && clock > OL_TIRE.from) r.shedAt -= OL_TIRE.shed * Math.min(1, (clock - OL_TIRE.from) / OL_TIRE.ramp) * dt;   // (the longer the play goes, the sooner the rush wins)
       if (udCtl(r) && userEngage(r, eng, dt)) continue;   // (you: bull rush / swim / let go)
-      if (clock >= r.shedAt + (eng.length > 1 && !(state === 'run' && r.runWin) ? DOUBLE_TEAM_BONUS : 0)) {   // (a run block's double is already in its matchup roll)
+      const rushFloor = (state === 'drop' || state === 'pocket') && !udCtl(r) && !abilOn(r, 'speedRusher') && !xfOn(r, 'unblockable') ? QUICK_WIN_T.floor : 0;   // (v0.84: quick, never instant)
+      if (clock >= Math.max(rushFloor, r.shedAt + (eng.length > 1 && !(state === 'run' && r.runWin) ? DOUBLE_TEAM_BONUS : 0))) {   // (a run block's double is already in its matchup roll)
         r.shed = true;
         if ((state === 'drop' || state === 'pocket') && eng[0]) ppHold(r, eng[0]);   // (v0.68: he grabs instead of letting go: maybe a flag)
         if ((state === 'drop' || state === 'pocket') && eng[0]) { r.beat = eng[0]; if (RUSH2.on && r.move && !udCtl(r)) rushMemo(r); if (r.pressPid !== runPid) { r.pressPid = runPid; pstOL(eng[0], 'pr'); statPx(eng[0], 'ha'); statPx(r, 'hu'); statPx(r, 'prw'); } }   // (beat his man in a pass rush: a pressure allowed)
@@ -4236,7 +4237,10 @@ function defendBall(d, dt) {
 const GETUP_K = 1.7;   // x every get-up's length: players take longer to rise (and the rise eases in and out, see the getup draw)
 const GETUP_SINK = 2;   // touched down while getting up: the rise plays backward this many x as fast, back down onto the turf
 const GETUP_TACKLE = 0.5;   // ...unless he's this far up (share of the rise): then he's tackled like a standing man
-const GETUP_ST = { push: { dur: 0.45 * GETUP_K, w: 5 }, spring: { dur: 0.32 * GETUP_K, w: 2, hop: 1.5 }, slow: { dur: 0.7 * GETUP_K, w: 2, hunch: 0.16 }, stagger: { dur: 0.6 * GETUP_K, w: 1.5, wob: 0.12 } };
+const GETUP_ST = { push: { dur: 0.45 * GETUP_K, w: 5 }, spring: { dur: 0.32 * GETUP_K, w: 2, hop: 1.5 }, slow: { dur: 0.7 * GETUP_K, w: 2, hunch: 0.16 }, stagger: { dur: 0.6 * GETUP_K, w: 1.5, wob: 0.12 },
+  // v0.83 get-up looks (w 0: never the random pick; chosen by guLookPick's hash when the condition holds, drawn by GU_POSE in 07, fitted to the old pick's time)
+  toKnee: { dur: 0.6 * GETUP_K, w: 0, look: true }, kipUp: { dur: 0.4 * GETUP_K, w: 0, look: true }, helmetHand: { dur: 0.7 * GETUP_K, w: 0, look: true },
+  pointFirst: { dur: 0.4 * GETUP_K, w: 0, look: true }, lookRef: { dur: 0.6 * GETUP_K, w: 0, look: true }, pulledUp: { dur: 0.55 * GETUP_K, w: 0, look: true } };
 function pickGetUp(p) {
   const keys = Object.keys(GETUP_ST), tired = Math.min(1, Math.max(0, 1 - (p.stam ?? 1)));   // (a winded man gets up slower)
   let r = Math.random() * keys.reduce((t, k) => t + GETUP_ST[k].w * (k === 'slow' ? 1 + tired * 2 : k === 'spring' ? 1 - tired * 0.6 : 1), 0);
@@ -4273,8 +4277,9 @@ function getUp(p) {
   const tk = p.act && p.action === 'down' && TK_ST[p.act.tk] ? TK_ST[p.act.tk] : null;
   const tkR = tk ? wrapAngle(tk.c(1, p.act.tkDir || 1).R || 0) : null;
   const gu = tk ? null : pickGetUp(p);   // (every get-up picks one of a few looks: push-up, spring, slow, stagger)
+  const gl = tk ? null : guLookPick(p, p.action);   // (v0.83 looks only: after the old pick, by the hash; the old pick's time is kept)
   const g0 = getUpFrom(p);   // (the pose he's lying in right now, as last drawn: the rise starts from exactly there)
-  p.act = { t: 0, dur: tk ? TK_GETUP : GETUP_ST[gu].dur, angle: p.act.angle ?? 0, from: p.action, tkR, gu, g0 };
+  p.act = { t: 0, dur: tk ? TK_GETUP : GETUP_ST[gu].dur, angle: p.act.angle ?? 0, from: p.action, tkR, gu, g0, gl };
   p.action = 'getup'; p.downMiss = false;
   p.tackling = false; p.hitStick = false; p.z = 0;
 }

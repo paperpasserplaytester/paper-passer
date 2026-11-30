@@ -167,7 +167,27 @@ const mvX = (() => {
         else { anim.showBall = false; ball.inAir = false; ball.wob = false; } };
     });
   };
+  // v0.83 tackle / fall / get-up looks (TACKLE_LOOK.force / .fall pinned for the one call; the game's own wrapTackle / fallLookPick / getUp)
+  const tkl = id => (A, B) => {
+    const beh = !!TK_LOOKS[id].behind, side = /sideScoop|slingDown|propeller|ankleClip/.test(id), air = id === 'stackDrop' || id === 'propeller';
+    Object.assign(A, { face: 1, hasBall: true, moving: true, vx: 5 * YD }); ball.tucked = true; B.face = beh ? 1 : -1; B.x = A.x + 9 * YD;
+    at(A, t0, () => {
+      B.x = A.x + (beh ? -1.2 : side ? 0.2 : 1.2) * YD; B.y = A.y + (side ? 1.2 * YD : 0); if (side) B.face = 1; if (air) A.z = 10 * S;
+      const g0 = { ...GATOR }, f0 = TACKLE_LOOK.force; GATOR.front = GATOR.other = 0; TACKLE_LOOK.force = id;
+      try { wrapTackle(A, B); A.z = 0; tkLookPick(A, B, air); } finally { Object.assign(GATOR, g0); TACKLE_LOOK.force = f0; }
+    }); };
+  const fll = id => (A, B) => {
+    const bk = id === 'flatBack'; Object.assign(A, { face: 1, hasBall: !bk, moving: true, vx: 5 * YD }); ball.tucked = true;
+    at(A, t0, () => { const f0 = TACKLE_LOOK.fall; TACKLE_LOOK.fall = id; A.action = 'down'; A.act = { t: 0, fall: true, back: bk, side: 0, fallTime: 0.4, vx: (bk ? -2 : 3) * YD, vy: 0, slide: 0.4, angle: bk ? Math.PI : 0 };
+      try { fallLookPick(A); } finally { TACKLE_LOOK.fall = f0; } }); };
+  const gup = id => (A, B) => {
+    Object.assign(A, { face: 1, hasBall: id === 'pointFirst' }); ball.tucked = true;
+    if (id === 'pulledUp') { B.team = A.team; B.x = A.x + 1.3 * YD; B.face = -1; }
+    at(A, t0, () => { TL_LIB.p = A; TL_LIB.id = id; TL_LIB.h = id === 'pulledUp' ? B : null; A.action = 'down'; A.act = { t: 0, fall: true, back: false, side: 0, fallTime: 0.35, vx: 0, vy: 0, slide: 0.2, angle: 0 }; });
+    at(A, t0 + 1.3, () => { if (A.action === 'down') getUp(A); }); };
   return {
+    tackle: Object.fromEntries(TK_LOOK_KEYS.map(k => [k, tkl(k)])), fall: Object.fromEntries(FALL_LOOK_KEYS.map(k => [k, fll(k)])),
+    getup: Object.fromEntries(Object.keys(GU_POSE).map(k => [k, gup(k)])),
     throw: { plain: throwC('plain'), cross: throwC('cross'), lane: throwC('lane'), sidearm: throwC('side'), hit: throwC('hit'), hitBack: throwC('hitBack') },
     dive: { layout: dive('layout'), superman: dive('superman'), scissor: dive('scissor'), spear: dive('spear'), reach: dive('reach'), tuck: dive('tuck'),
             oneHand: dive('oneHand', A => { A.catchMode = 'diveOne'; A.hand = 1; }), twoHand: dive('twoHand'), sideDive: dive('sideDive'), backOver: dive('backOver'),
@@ -185,7 +205,7 @@ const mvX = (() => {
            pbuOver: tip('pbuOver'), pbuHands: tip('pbuHands'), punch: tip(null, 'punch'), fingertip: tip(null, 'dive') },
   };
 })();
-const MVX_NAMES = { dive: 'DIVE LOOK', slide: 'SLIDE', land: 'LAND', pick: 'PICK', tip: 'TIP / PBU', throw: 'THROW' };
+const MVX_NAMES = { tackle: 'TACKLE', fall: 'FALL', getup: 'GETUP', dive: 'DIVE LOOK', slide: 'SLIDE', land: 'LAND', pick: 'PICK', tip: 'TIP / PBU', throw: 'THROW' };
 function animEntries(cat) {
   if (cat === 'MOVES') return [
     ['RUN', A => { A.moving = true; A.vx = 7 * YD; }],
@@ -354,6 +374,7 @@ function extraEntries() {
     ['HURDLE: BACKWARD', hurdle('back', 'duck')], ['HURDLE: CLASSIC', hurdle('classic', null)],
     // v0.43 looks (mvX): catch dives, slides, landings, picks, tips / breakups
     ...[['dive', ['oneHand', 'twoHand', 'sideDive', 'backOver']], ['slide', ['belly', 'rollOut', 'out', 'slap']], ['land', ['landFeet', 'landOneFoot', 'flipped', 'spinAir']],
+        ['tackle', TK_LOOK_KEYS], ['fall', FALL_LOOK_KEYS], ['getup', Object.keys(GU_POSE)],
         ['throw', ['lane', 'hit']], ['pick', ['pickOneHand', 'pickToeTap', 'pickTipped', 'pickDive', 'pickRun', 'pickAround', 'pickJuggle']], ['tip', ['tipJump', 'tipSwat', 'tipDrop', 'pbuOver', 'pbuHands', 'punch', 'fingertip']]]
       .flatMap(([f, ls]) => ls.map(k => [`${MVX_NAMES[f]}: ${k.replace(/([A-Z])/g, ' $1').toUpperCase()}`, (A, B) => mvStage(A, B, { fam: f, look: k })])),
   ];
@@ -590,6 +611,7 @@ const MVT_FAMS = {
   stiff: { looks: Object.keys(MV_LOOKS).filter(k => MV_LOOKS[k].fam === 'stiff' && k !== 'saKeepOff'),   // (v0.46: OUTCOME = a won shove's reaction / a lost one's tackle look / an iconic one)
            reels: ['stiffShove', 'saHeadSnap', 'saBackpedal', 'saKneeDrop', 'stiffDown', 'saSitDown', 'saSpinOut', 'saSlideOff', 'saOobTumble', 'saFaceplant', 'rip', 'duck', 'grab', 'saBearUp',
                    'icoToss', 'icoHelmet', 'icoPlant', 'icoFling', 'icoBell', 'icoFacemask', 'icoTimber', 'icoLawnChair', 'icoTurfAngel', 'icoDomino', 'icoLidPop', 'icoKeepOff', 'icoCorkscrew', 'icoFaceplantSlide', 'none'] },
+  tackle: { looks: Object.keys(mvX.tackle), reels: [], noAuto: true }, fall: { looks: Object.keys(mvX.fall), reels: [], noAuto: true }, getup: { looks: Object.keys(mvX.getup), reels: [], noAuto: true },
   dive: { looks: Object.keys(mvX.dive), reels: [], noAuto: true }, slide: { looks: Object.keys(mvX.slide), reels: [], noAuto: true },
   throw: { looks: Object.keys(mvX.throw), reels: [], noAuto: true }, land: { looks: Object.keys(mvX.land), reels: [], noAuto: true }, pick: { looks: Object.keys(mvX.pick), reels: [], noAuto: true }, tip: { looks: Object.keys(mvX.tip), reels: [], noAuto: true },
 };
@@ -4988,7 +5010,7 @@ const TOUCH_HELP = [
 // the debug page: goes over the settings screen (DEBUG, bottom of the settings panel)
 let dbgUI = false;
 const DBG_PANEL = { x: 330, y: 50, w: 620, h: 650 };
-const DBG_BTNS = { hit: { x: 370, y: 140, w: 265, h: 54 }, fld: { x: 645, y: 140, w: 265, h: 54 }, mobile: { x: 370, y: 204, w: 265, h: 54 }, hash: { x: 645, y: 204, w: 265, h: 54 }, tools: { x: 370, y: 268, w: 265, h: 54 }, blit: { x: 645, y: 268, w: 265, h: 54 }, perf: { x: 370, y: 332, w: 265, h: 54 }, tick: { x: 645, y: 332, w: 265, h: 54 }, net: { x: 370, y: 396, w: 265, h: 54 }, gpu: { x: 645, y: 396, w: 265, h: 54 }, dyn: { x: 370, y: 460, w: 265, h: 54 }, store: { x: 645, y: 460, w: 265, h: 54 }, turn: { x: 370, y: 522, w: 85, h: 48 }, turnTex: { x: 459, y: 522, w: 85, h: 48 }, shadow: { x: 553, y: 522, w: 85, h: 48 }, crowd: { x: 642, y: 522, w: 85, h: 48 }, res: { x: 736, y: 522, w: 85, h: 48 }, menuRes: { x: 825, y: 522, w: 85, h: 48 }, edge: { x: 370, y: 578, w: 174, h: 48 }, marks: { x: 553, y: 578, w: 174, h: 48 }, lock: { x: 736, y: 578, w: 174, h: 48 }, back: { x: 736, y: 636, w: 174, h: 46 }, zones: { x: 370, y: 636, w: 174, h: 46 }, routes: { x: 553, y: 636, w: 174, h: 46 } };   // (zones / routes = the DBG_OV field overlay)
+const DBG_BTNS = { hit: { x: 370, y: 140, w: 265, h: 54 }, fld: { x: 645, y: 140, w: 265, h: 54 }, mobile: { x: 370, y: 204, w: 265, h: 54 }, hash: { x: 645, y: 204, w: 265, h: 54 }, tools: { x: 370, y: 268, w: 265, h: 54 }, blit: { x: 645, y: 268, w: 265, h: 54 }, perf: { x: 370, y: 332, w: 265, h: 54 }, tick: { x: 645, y: 332, w: 265, h: 54 }, net: { x: 370, y: 396, w: 265, h: 54 }, gpu: { x: 645, y: 396, w: 265, h: 54 }, dyn: { x: 370, y: 460, w: 265, h: 54 }, store: { x: 645, y: 460, w: 265, h: 54 }, turn: { x: 370, y: 522, w: 85, h: 48 }, turnTex: { x: 459, y: 522, w: 85, h: 48 }, shadow: { x: 553, y: 522, w: 85, h: 48 }, crowd: { x: 642, y: 522, w: 85, h: 48 }, res: { x: 736, y: 522, w: 85, h: 48 }, menuRes: { x: 825, y: 522, w: 85, h: 48 }, edge: { x: 370, y: 578, w: 130, h: 48 }, marks: { x: 504, y: 578, w: 130, h: 48 }, lock: { x: 638, y: 578, w: 150, h: 48 }, pops: { x: 792, y: 578, w: 118, h: 48 }, back: { x: 736, y: 636, w: 174, h: 46 }, zones: { x: 370, y: 636, w: 174, h: 46 }, routes: { x: 553, y: 636, w: 174, h: 46 } };   // (zones / routes = the DBG_OV field overlay)
 const DBG_OV = { zones: false, routes: false, live: null, key: -1, n: 0 };   // debug overlay (not saved): ZONES = each zone defender's area + man lines + the coverage, ROUTES = every route + the combos; live and in replays (rec.kits.dbg)   // (phase 5: edge / marks / lock = PHONE_TEST.edge, PHONE_TEST.marks, FPS_CAP.gapLock)   // (v0.70: turn / shadow / res = PHONE_TEST)   // (dyn = ADAPTIVE: LAST GAME readout)   // (perf = the frame-time readout, see PERF_HUD; net = FAKE LAG for testing online, see NET_SIM)
 function drawDebug() {
   ctx.fillStyle = 'rgba(0,0,0,0.55)'; ctx.fillRect(0, 0, W, H); uiModal();
@@ -5006,7 +5028,7 @@ function drawDebug() {
   menuBtn(DBG_BTNS.perf, `FRAME TIMES: ${SETTINGS.perfHud ? 'ON' : 'OFF'}`, Y, 20);   // (fps + update / draw ms in a corner of every screen)
   menuBtn(DBG_BTNS.net, `FAKE LAG: ${SETTINGS.netSim || 'OFF'}`, Y, 24);   // (online test bench: delays / drops what this device receives)
   menuBtn(DBG_BTNS.gpu, 'GPU: ' + PHONE_TEST.gpu, Y, 20); menuBtn(DBG_BTNS.turn, 'TURN\n' + PHONE_TEST.turn, Y, 16); menuBtn(DBG_BTNS.turnTex, 'TURN TEX\n' + PHONE_TEST.turnTex, Y, 16); menuBtn(DBG_BTNS.shadow, 'SHADOW\n' + PHONE_TEST.shadow, Y, 16); menuBtn(DBG_BTNS.crowd, 'CROWD\n' + (CROWD_AI.on ? 'ON' : 'OLD'), Y, 16); menuBtn(DBG_BTNS.res, 'RES\n' + PHONE_TEST.res, Y, 16); menuBtn(DBG_BTNS.menuRes, 'MENU RES\n' + PHONE_TEST.menuRes, Y, 16);   // (resolution job: turn / res halved for TURN TEX / MENU RES)   // (v0.70 phone test switches, not saved)
-  menuBtn(DBG_BTNS.edge, 'EDGE: ' + PHONE_TEST.edge, Y, 18); menuBtn(DBG_BTNS.marks, 'MARKS: ' + PHONE_TEST.marks, Y, 18); menuBtn(DBG_BTNS.lock, 'FPS LOCK: ' + (FPS_CAP.gapLock ? 'OLD' : 'PAINT'), Y, 18);   // (phase 5 phone switches, not saved)
+  menuBtn(DBG_BTNS.edge, 'EDGE: ' + PHONE_TEST.edge, Y, 18); menuBtn(DBG_BTNS.marks, 'MARKS: ' + PHONE_TEST.marks, Y, 18); menuBtn(DBG_BTNS.lock, 'FPS LOCK: ' + (FPS_CAP.gapLock ? 'OLD' : 'PAINT'), Y, 18); menuBtn(DBG_BTNS.pops, 'POPS: ' + (ANIM_FIX.log ? window.POSE_POPS : 'OFF'), Y, 18);   // (v0.83 POSE POPS: the pose pop logger, ANIM_FIX.log)   // (phase 5 phone switches, not saved)
   menuBtn(DBG_BTNS.zones, `ZONES: ${DBG_OV.zones ? 'ON' : 'OFF'}`, Y, 18); menuBtn(DBG_BTNS.routes, `ROUTES: ${DBG_OV.routes ? 'ON' : 'OFF'}`, Y, 18);
   menuBtn(DBG_BTNS.back, 'DONE', Y, 24);
 }
@@ -5065,6 +5087,7 @@ function debugClick(p) {
   else if (inBtn(p, DBG_BTNS.menuRes) || inBtn(p, DBG_BTNS.turnTex)) phoneTestNext(inBtn(p, DBG_BTNS.menuRes) ? 'menuRes' : 'turnTex');   // (menuRes applies on the next frame (frame()'s hi rule))
   else if (inBtn(p, DBG_BTNS.edge)) { PHONE_TEST.edge = PHONE_TEST.edge === 'INSET' ? 'AS IS' : 'INSET'; fitScreen(); }   // (phase 5: the turned page clear of the status bar / as before)
   else if (inBtn(p, DBG_BTNS.marks)) PHONE_TEST.marks = PHONE_TEST.marks === 'LIVE' ? 'OLD' : 'LIVE';   // (phase 5: the field cache is baked again on the next frame (its nm key))
+  else if (inBtn(p, DBG_BTNS.pops)) { ANIM_FIX.log = !ANIM_FIX.log; window.POSE_POPS = 0; }   // (v0.83: [POP] lines in the console, the count on the button)
   else if (inBtn(p, DBG_BTNS.lock)) { FPS_CAP.gapLock = !FPS_CAP.gapLock; fpsCap.lock = false; fpsCap.over = 0; }   // (phase 5: OLD = late gaps alone may lock 30)
   else if (inBtn(p, DBG_BTNS.turn) || inBtn(p, DBG_BTNS.shadow) || inBtn(p, DBG_BTNS.res)) phoneTestNext(inBtn(p, DBG_BTNS.turn) ? 'turn' : inBtn(p, DBG_BTNS.shadow) ? 'shadow' : 'res');
   else if (inBtn(p, DBG_BTNS.mobile)) { DEVICE.mobile = !TUI.on; saveDevice(); tuiSet(DEVICE.mobile); }   // (touch controls: on by default on a phone / tablet, off on a PC; this overrides that)
