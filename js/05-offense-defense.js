@@ -1179,7 +1179,6 @@ let meshSt = null;   // this exchange's working state (per play, never on the pl
 const meshState = () => meshSt && meshSt.pid === runPid ? meshSt : (meshSt = { pid: runPid, plan: null, v: 0, t: 0, d: 0, sx: null, sy: null });
 const meshQBFree = () => !qb.action && !(tut && (tutStep() || {}).still);   // (the tutorial's still steps: the QB stands where he is)
 const meshOn = () => !!meshSt && meshSt.pid === runPid && meshSt.sx != null;
-const snapLanding = () => !!snapFly && clock < snapFly.dur + RUN_MESH.after;
 // the plan for a handoff, made once (handoff calls it; none = it can't be handed off in stride: pitch it)
 function meshPlan(c, st, top) {
   const M = RUN_MESH, X = exchOf(), Q = X.Q && X.Q.v ? X.Q : EXCH_QB.open, late = clock > M.snapWin;
@@ -2739,15 +2738,6 @@ function rbpQB(dt) {
 // zone read at the mesh: the key crashed on the back, so the QB (if he reads it) pulls it and runs; the back carries out the fake and lead-blocks
 function rbpKeep(c) {
   return false;   // (no automatic QB keepers: the QB only runs it when you take him past the line yourself)
-  if (!rbpLive() || !rbp.key || !rbp.crash || rbp.read || c !== rb) return false;
-  rbp.read = true;
-  if (Math.random() >= RBP.read.pull[0] + (RBP.read.pull[1] - RBP.read.pull[0]) * Math.max(0, Math.min(1, 0.5 + 0.25 * rz(qb, 'awr')))) return false;
-  c.awaiting = false; c.hasBall = false; c.speed = 4 * YD;
-  runner = qb; runStart = clock; qb.speed = 3 * YD;
-  c.rbp = { kind: 'lead', t: null, pref: 'WILL', aim: { x: los, y: MID - rbp.R.s * 2 * YD } }; rbp.leads.push(c);
-  popup(qb, 'KEEP', '#ffd94a');
-  msg = 'QB keeps it!  -  ' + RUN_HELP;
-  return true;
 }
 // a QB scramble out of a pass set: after RBP.scramble s nobody holds a block any more; they climb toward the ball
 function rbpScramble() { for (const b of ols) if (b.assign && dl.includes(b.assign)) { b.assign = null; b.lockedTo = null; } }

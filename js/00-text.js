@@ -998,6 +998,11 @@ const CHANGELOG = [
       "Click a new sticker to see your sheet. No sticker sound, and simmed playoff games are quiet.",
       "Forward buttons are green. No EDIT or COPY TO WORKSHOP in a franchise. Coordinator upgrade arrows wait for playbooks.",
       "The XP BANK popup no longer puts its price under the buttons.",
+      "Cloud sync works again. Flags show the flagged player's reaction, and the top bar no longer shows a stray number after one.",
+      "The quick paper crown celebration is back beside the long one.",
+      "New features that wait on games played now open after those games.",
+      "Home: the LEAGUE button no longer hides the first schedule stop. Roster FORMATION view: rows sit apart, so CHANGE tabs never cover a slot's tag. A press under the save list no longer lands on a hidden save slot. On a phone, drag the save list to scroll it, tap a save to pick it.",
+      "Controls list fixed: V is the dive tackle. Two players: B for a field goal and N for the hint strip work before the snap.",
     ]],
   ] },
   { v: "v0.82", secs: [

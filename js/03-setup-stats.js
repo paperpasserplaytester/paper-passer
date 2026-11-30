@@ -239,7 +239,6 @@ const runOpen = () => {
   return (avg < 1 ? avg + (1 - avg) * OL_RUN_FLOOR : avg) * rm(rb, 'awr', RATE_K.runHole * RB_VISION.runOpen) * (1 + passHeat() * PASS_STREAK.open);   // (and the defense that's been throwing-covering all drive is soft against it)
 };
 // ...against how well the defensive line closes them (run stopping)
-const runClose = () => dl.reduce((t, d) => t + rm(d, 'rst', 'runHole'), 0) / dl.length * diffLvl().run * (aiOff() ? diffX('cpuRun') : 1 / diffX('runBlk'));   // (the difficulty: their front stops the run better / worse; RUN BLOCK = your OL (or the CPU's when you play defense))
 
 function spot(x) {
   const yd = Math.round(x / YL);
@@ -1142,21 +1141,6 @@ function rbPaperBowl(champ) {   // the Paper Bowl is over: a win for everyone on
   rbWeek('po');
 }
 // the record ribbon on a player card: the #1s he holds right now (league first, then any franchise's)
-const RB_HOLD = new Map();
-function rbHolds(name) {
-  if (!name || !LEAGUE) return null;
-  const m = RB_HOLD.get(name), B = rbk();
-  if (m && m.ver === RB_VER && m.B === B) return m.r;
-  let lg = 0, fr = 0;
-  for (const c of RB_CATS) {
-    if (rbTeamCat(c)) continue;
-    if (((B.L || {})[c.id] || []).some(e => e.n === name) && rbList(c, 'L')[0].n === name) lg++;
-    for (const t in B.F) if ((B.F[t][c.id] || []).some(e => e.n === name) && rbList(c, t)[0].n === name) fr++;
-  }
-  const r = lg || fr ? { lg, fr } : null;
-  RB_HOLD.set(name, { ver: RB_VER, B, r });
-  return r;
-}
 function recSave() { if (pstStash) return true; return lsTry(pstKey(LGHL_KEY), lsPacked(LGHL)); }   // (v0.69: the dead RECS book is no longer stored)
 
 // --- extended stats: the same lines carry ~100 more counters. Hot path = plain adds on the cached line (px); nothing is built per frame, lines drop their

@@ -198,7 +198,6 @@ function creditMult() {   // presets = CREDIT_MULT; adaptive = the same table re
 const APPROVAL = { step: 0.025, max: 0.12, tiers: [1 / 3, 2 / 3] };
 const approvalTier = () => LEAGUE.approval < APPROVAL.tiers[0] ? 1 : LEAGUE.approval < APPROVAL.tiers[1] ? 2 : 3;
 let approvalAnim = null;   // { from, to, t0 }: the home screen's bar slides from last game's approval to the new one (t0 set when it first shows)
-const APPROVAL_ANIM_MS = 1600;
 function approvalAfterGame(margin) {
   const r = margin > 0 ? 1 : margin < 0 ? -1 : 0, L = LEAGUE, before = L.approval;
   setTimeout(() => { if (L.approval !== before) approvalAnim = { from: before, to: L.approval, t0: null }; }, 0);
@@ -1424,7 +1423,6 @@ function xpcFlip(to) { if (xpcBox.xp !== to) { xpcBox.xp = to; xpcBox.t0 = perfo
 // screen, XP = your players' cards (the upgrades list when one is waiting). Only from the menu screens in COIN_GO (never mid-flow pages).
 const COIN_SPOT = { x: 1120, y: 16 };   // the credits / XP box (every screen but home, which keeps HOME_COIN)
 const COIN_GO = ['home', 'roster', 'staff', 'hire', 'board', 'practice', 'fa', 'resign', 'playoffs', 'awards'];
-const coinGoOk = () => !!results && COIN_GO.includes(results.screen) && !offPop && !tour && !settingsOpen && !rosterView.tu && !dcg && !teamPick;
 function coinGo(xp) {
   if (results.screen !== 'roster') { rosterReturn = results.screen; results.screen = 'roster'; }
   rosterView.team = null; rosterView.sel = null; rosterView.page = 0; rosterView.statsOnly = false; rosterView.pos = null; statsView = null; FVS.dd = null; FVS.pick = false; FVS.autoDD = false;
@@ -1521,7 +1519,7 @@ function eraserIcon(cx, cy, r, rot = -0.5, g = ctx) {
 }
 // the ? on the home screen's OFFENSE / DEFENSE boxes: what's holding that side's rating back
 const HOME_HELP = { off: { x: 886, y: 398, w: 20, h: 20 } };   // ONE ? beside the TEAM title: a 4-tab popup (OFFENSE / DEFENSE / CONDITION / MORALE)
-const UI_GOOD = '#2a9d34', UI_BAD = '#d12a2a', UI_WARN = '#d9801a';   // menu screens: values only are coloured (good / bad / warning); labels stay RES.line
+const UI_GOOD = '#2a9d34', UI_BAD = '#d12a2a';   // menu screens: values only are coloured (good / bad / warning); labels stay RES.line
 const toneInk = (v, good = 70, bad = 40) => v >= good ? UI_GOOD : v < bad ? UI_BAD : RES.line;
 const SIDE_TIP = { weak: 3, coach: 4 };   // weakest starters listed; a coordinator under this many stars is called out
 let noTape = false;   // (the OFFENSE / DEFENSE star boxes have no tape)
@@ -1780,18 +1778,6 @@ function drawResultsNow() {
 // --- post-game credits: the game's pay, then each coaching goal with its bar filling to what you got; a full bar pays its credits,
 // which fly into the credits box. Click / Space skips the animation, then closes it.
 const PAY_ANIM = { start: 600, row: 1300, fill: 1000, end: 900 };   // ms
-function payOverlayInfo() {
-  const L = LEAGUE, r = L.lastRes != null ? L.lastRes : game.blue > game.red ? 1 : game.blue < game.red ? -1 : 0, rows = [];
-  rows.push({ label: r > 0 ? 'WIN' : r < 0 ? 'LOSS' : 'TIE', cr: L.lastPay || 0, done: (L.lastPay || 0) > 0, bar: false });
-  const g = career.goals;
-  if (g && g.list) for (const q of g.list) {
-    const gp = goalProg(q);
-    rows.push({ label: goalLabel(q), prog: gp.prog, txt: gp.txt, done: q.done, cr: q.lv + (hcAbil('TASKMASTER') ? 1 : 0), bar: true });
-  }
-  const total = rows.reduce((t, x) => t + (x.done ? x.cr : 0), 0);
-  payToFly = Math.max(0, payToFly - total);   // (these fly in from the credits screen instead)
-  return { rows, total, t0: null, fired: [] };
-}
 function payClick() {
   const P = results.pay; if (!P) return;
   const end = PAY_ANIM.start + P.rows.length * PAY_ANIM.row + PAY_ANIM.end;
@@ -2383,34 +2369,6 @@ function boxLines(team) {   // [player, this game's line] for everyone on the te
   const id = pstGame && pstGame.id;
   return (ROSTER[team] || []).map(p => { const gs = (PST[p.name] || { games: [] }).games, g = gs[gs.length - 1]; return [p, id && g && g.id === id ? g : null]; }).filter(x => x[1]);
 }
-function drawBoxScore(side, x0, x1, y0, yMax) {
-  const team = twoP && twoP.flipped ? MATCH.opp : MATCH.you, cols = BOX_COLS[side];
-  const rows = boxLines(team).filter(([p]) => OFF_GROUPS.includes(p.group) === (side === 'off'));
-  const order = side === 'off' ? ['QB', 'RB', 'WR', 'TE', 'OL', 'K'] : ['DL', 'LB', 'CB', 'S'];
-  rows.sort((a, b) => order.indexOf(a[0].group) - order.indexOf(b[0].group));
-  const nameW = 300, cw = (x1 - x0 - nameW - 60) / cols.length, cx = i => x0 + nameW + 60 + cw * (i + 0.5);
-  ctx.textBaseline = 'middle'; ctx.font = 'bold 16px monospace'; ctx.fillStyle = RES.dim;
-  ctx.textAlign = 'left'; ctx.fillText('NAME', x0 + 30, y0); ctx.textAlign = 'center'; ctx.fillText('POS', x0 + nameW + 30, y0);
-  cols.forEach(([t], i) => ctx.fillText(t, cx(i), y0, cw - 6));
-  ctx.strokeStyle = RES.line; ctx.lineWidth = 2; ctx.beginPath(); ctx.moveTo(x0, y0 + 14); ctx.lineTo(x1, y0 + 14); ctx.stroke();
-  const rh = Math.min(34, Math.max(22, (yMax - y0 - 70) / Math.max(1, rows.length)));
-  if (!rows.length) { ctx.fillStyle = RES.dim; ctx.font = 'bold 24px monospace'; ctx.fillText('NO STATS RECORDED THIS GAME', (x0 + x1) / 2, y0 + 120); }
-  rows.forEach(([p, g], r) => {
-    const y = y0 + 34 + r * rh;
-    ctx.font = `bold ${rh < 28 ? 17 : 20}px monospace`; ctx.textAlign = 'left'; ctx.fillStyle = RES.line; ctx.fillText(p.name, x0 + 30, y, nameW - 40);
-    ctx.textAlign = 'center'; ctx.fillStyle = POS_COLOR[p.tag] || POS_COLOR[p.group] || RES.line; ctx.fillText(p.tag || p.group, x0 + nameW + 30, y);
-    ctx.fillStyle = RES.line;
-    if (p.group === 'K') { ctx.textAlign = 'left'; ctx.fillText(`FG ${g.fg}/${g.fa}    XP ${g.xp}/${g.xa}`, cx(0) - cw / 2, y); return; }
-    cols.forEach(([, f], i) => { const v = f(g); ctx.fillText(v == null || v !== v ? '0' : String(v), cx(i), y, cw - 6); });   // (a missing stat reads 0, never "undefined")
-  });
-  // team totals under the table: yours on offense, theirs on defense (live plays only)
-  const T = game.ty && game.ty[side === 'off' ? 'you' : 'opp'];
-  if (T) {
-    const pts = side === 'off' ? game.blue : game.red;
-    ctx.font = 'bold 18px monospace'; ctx.fillStyle = RES.gold; ctx.textAlign = 'center';
-    ctx.fillText(`${side === 'off' ? 'YOUR OFFENSE' : 'THEY'}:  ${T.rush} RUSH YDS  ·  ${T.pass} PASS YDS  ·  ${pts} POINTS${side === 'def' && game.defSimmed ? '  (SOME DRIVES SIMULATED)' : ''}`, (x0 + x1) / 2, yMax - 18, x1 - x0 - 20);
-  }
-}
 
 // After an exhibition: every tracked player's line from that game (no condition / XP: it doesn't count). BACK = result.
 const EX_STATS_BTN = { x: 40, y: RES_UI.tiles.y, w: 560, h: 80 };   // (y = where drawResults draws it: the click used to test a spot 52 px higher, so most of the button did nothing)
@@ -2976,7 +2934,6 @@ const ROSTER_TABS = { off: { x: 20, y: 12, w: 200, h: 60 }, def: { x: W - 220, y
 const ROSTER_CARDS = Array.from({ length: 8 }, (_, i) => ({ x: 61 + (i % 4) * 296, y: 96 + Math.floor(i / 4) * 264, w: 270, h: 248 }));
 const ROSTER_ARROWS = [{ x: 4, y: 300, w: 46, h: 90 }, { x: W - 50, y: 300, w: 46, h: 90 }];
 const KR_BTN = { x: 26, y: 0, w: 62, h: 84 };
-const HOF_BTN = { x: 98, y: 0, w: 62, h: 84 };   // the black Hall of Fame banner beside the KR one (your own players)
 const POS_NAME = { QB: 'QUARTERBACK', RB: 'RUNNING BACK', WR: 'WIDE RECEIVER', TE: 'TIGHT END', LT: 'LEFT TACKLE', LG: 'LEFT GUARD',
   C: 'CENTER', RG: 'RIGHT GUARD', RT: 'RIGHT TACKLE', LE: 'DEFENSIVE END', RE: 'DEFENSIVE END', DT: 'DEFENSIVE TACKLE',
   MLB: 'LINEBACKER', WLB: 'LINEBACKER', SLB: 'LINEBACKER', CB: 'CORNERBACK', SS: 'STRONG SAFETY', FS: 'FREE SAFETY', K: 'KICKER' };
@@ -3232,7 +3189,6 @@ function attrSummary(rows) {
 }
 // --- recovery (v0.9) ---------------------------------------------------------------------------
 const isLimited = s => !!s && !!s.limited && injuriesOn();
-const limitedSpeedP = p => p && p.src && isLimited(p.src) ? RECOVERY.limited.speed : 1;
 const limitedWearP = p => p && p.src && isLimited(p.src) ? RECOVERY.limited.wearK : 1;
 const unitSide = s => OFF_GROUPS.includes(s.group) ? 'off' : 'def';
 const trainerStars = side => (typeof career !== 'undefined' && career && career.prac && career.prac.tr && career.prac.tr[side] ? career.prac.tr[side].stars : RECOVERY.trainerBase);   // (franchise: your trainer's stars; otherwise average)
@@ -3691,6 +3647,7 @@ function rosterCard(p, bb, team, kr, extra) {
 const FV = {
   box: { x: 56, y: 118, w: W - 112, h: 494 },    // the viewport (screen px)
   card: { w: 270, h: 248 }, gap: 18, below: 52,  // card = the simple view's roster card (view units); min gap between cards; room under one (the slot arrow / START)
+  above: 36,                                     // room over a card for its slot tag (drawn 34 above it): rows are spaced so a CHANGE tab never meets the tag below it
   splitW: 3, splitGap: 0.45,                     // on the line: a gap of splitGap card widths before a man split out more than splitW (FORMS w) from his neighbour
   offOut: 1.1,                                   // off the ball: how far (card widths) past the end of the line a wide man may sit
   pad: 34, zMax: 2.6, resMax: 2.5,               // fit padding (view units); max zoom = fit x zMax; resMax = most canvas px per logical px here (sharp at any zoom)
@@ -3719,7 +3676,7 @@ function fvLayout(pg) {
     for (let j = 1; j < K.length; j++) if (w <= K[j][0]) { const [a, xa] = K[j - 1], [b, xb] = K[j]; return xa + (xb - xa) * (b > a ? (w - a) / (b - a) : 0); }
     return 0;
   };
-  off.forEach(c => { c.x = xAt(c.w); c.y = (line.length ? H + FV.gap : 0) + used.indexOf(band(c.s.d)) * (H + FV.gap); });
+  const R = H + FV.gap + FV.above; off.forEach(c => { c.x = xAt(c.w); c.y = (line.length ? R : 0) + used.indexOf(band(c.s.d)) * R; });
   for (let it = 0; it < 60; it++) {   // (same row: overlaps pushed apart sideways)
     let moved = false;
     for (let a = 0; a < L.length; a++) for (let b = a + 1; b < L.length; b++) {
@@ -4089,7 +4046,6 @@ function chartSlotsOf(f) {   // FORMS slot index -> offense chart slot (null = n
 }
 const depthOwn = team => !!team && team === meK() && !!season && !exhibition && !tut;   // (meK: your team even while the sides are flipped for a kick)
 const depthRaw = unit => { const u = (LEAGUE.depth && LEAGUE.depth[unit]) || {}; return unit === 'kr' && krTags[meK()] ? { ...u, KR: krTags[meK()] } : u; };   // (the KR slot = the kick-returner tag)
-const depthAny = () => !!LEAGUE.depth && Object.values(LEAGUE.depth).some(u => u && Object.keys(u).length);
 // a unit's locked slots as roster entries ({ slot: player }); hurt / benched men only when show (the roster view)
 function depthLocks(team, show = false, unit = 'off') {
   const out = {}; if (!depthOwn(team)) return out;
@@ -4258,21 +4214,6 @@ function depthFill(team, pg) {   // AUTO for one page: best pair first until the
   if (unit === 'kr') { const kr = (ROSTER[team] || []).find(p => p.name === U.KR); delete U.KR; LEAGUE.depth.kr = U; if (kr) depthSet('kr', 'KR', kr); }
   else LEAGUE.depth[unit] = U;
 }
-function depthAuto(team, slots = DEPTH.off) {
-  if (!depthOwn(team)) return;
-  const R = ROSTER[team], lk = depthLocks(team), gs = new Set();
-  for (const k of slots) if (!lk[k]) gs.add(DEPTH.grp[k][0]);
-  for (const g of gs) {
-    const at = [], mem = [];
-    R.forEach((p, i) => { if (p.group === g) { at.push(i); mem.push(p); } });
-    const first = DEPTH.off.map(k => lk[k]).filter(p => p && p.group === g);
-    const key = DEPTH.off.find(k => DEPTH.grp[k][0] === g);
-    const rest = mem.filter(p => !first.includes(p)).sort((a, b) => (isOut(a) - isOut(b)) || depthFit(b, key) - depthFit(a, key));
-    [...first, ...rest].forEach((p, j) => { R[at[j]] = p; });
-  }
-  for (const q of R) delete q.backup;
-  autosaveSoon();
-}
 // rateOffense -> placeRoster: the locked men for the live slots (null = none: the old picks)
 function depthPre(slots) {
   const lk = depthLocksF(MATCH.you, liveForm ? FORM_BY[liveForm] : null); if (!Object.keys(lk).length) return null;
@@ -4384,8 +4325,6 @@ function stPeople(team, pg) {
   }
   return out;
 }
-function stAuto(team, pg) { FVS.cyc = {}; ioToast('UNLOCKED SPECIAL-TEAMS SLOTS ALREADY PICK THE BEST FIT', false); }
-function stAutoAll(team) { FVS.cyc = {}; }
 // double duty: who is on more than one unit (a starter on offense or defense counts as one), cached briefly for the cards
 const ST_HOLD = { t: 0, team: null, map: new Map(), st: new Set() };
 function stHolders(team) {

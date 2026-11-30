@@ -2330,7 +2330,6 @@ function injNewsAdd(s, k) {
   (LEAGUE.injNews || (LEAGUE.injNews = [])).push({ name: s.name, team: k, pos: s.group, season: !!s.inj.season, weeks: s.inj.weeks });
   try { if (s.inj.season) postWire('injSeason', s, k); else postWire('injury', s, k, { n: s.inj.weeks }); } catch (e) {}   // (the Post's transaction wire: the week's league notes)
 }
-const injNewsLine = n => `${n.name} (${NFL[n.team] ? NFL[n.team].nick : n.team} ${n.pos}): ${n.season ? 'out for the season' : `out ${n.weeks} week${n.weeks === 1 ? '' : 's'}`}`;
 // a new season (or franchise): everyone fresh
 function healAll() { for (const s of Object.values(ROSTER).flat()) { s.cond = 100; s.inj = null; s.benchNext = s.outGame = s.missed = false; } }
 
@@ -4913,7 +4912,6 @@ function setCatLayout() {   // park every row, then lay the open category's rows
 }
 const FPS_MODES = ['AUTO', '30', '60'];   // SETTINGS.fps = FRAME RATE (phones: FPS_CAP / fpsInterval in 14; computers are never capped)
 const LITE_MODES = ['AUTO', 'PERFORMANCE', 'QUALITY'];   // SETTINGS.liteMode = the GRAPHICS setting (see gfxMode / LITE in 07; old saved 'ON' / 'OFF' = PERFORMANCE / QUALITY)
-const GFX_SHORT = { AUTO: 'AUTO', PERFORMANCE: 'PERF', QUALITY: 'QUAL' };   // (the 80 px settings button)
 const gfxNext = () => LITE_MODES[(LITE_MODES.indexOf(gfxMode()) + 1) % LITE_MODES.length];
 const SL_MODES = ['ALL', 'CREW', 'OFF'];     // SETTINGS.sideline (sideline people: everyone / the chain crew only / nobody; missing = ALL)
 // settings opened from a game's pause menu: the ones that change the game being played are locked until it ends
@@ -5102,6 +5100,7 @@ function speedClick(p) {
   saveSettings();
 }
 function drawSettings() {
+  uiModal();   // (a full page over the game / menu / pause binder: what was drawn before it is behind, never a live button)
   drawSettingsMain();
   setPopDraw = true;   // (the popup's own buttons animate; the page behind it holds still)
   if (!setCat && !diffUI && !dbgUI && !spdUI && !htUI) setSrchDraw();   // (the search: main page only)
@@ -5371,7 +5370,6 @@ const diffPos = (s, v) => Math.max(0, Math.min(1, diffPos0(s, v)));   // (clampe
 const diffPos0 = (s, v) => v <= s.n ? (s.n > s.lo ? 0.5 * (v - s.lo) / (s.n - s.lo) : 0.5) : (s.hi > s.n ? 0.5 + 0.5 * (v - s.n) / (s.hi - s.n) : 0.5);
 const diffFromPos = (s, t) => t <= 0.5 ? s.lo + (s.n - s.lo) * t / 0.5 : s.n + (s.hi - s.n) * (t - 0.5) / 0.5;
 const diffFmt = (s, v) => s.n > 0 ? `${(v / s.n).toFixed(2)}x` : `${v - s.n >= 0 ? '+' : ''}${s.step < 1 ? (v - s.n).toFixed(1) : Math.round(v - s.n)}${s.fmt === 'yd' ? ' yd' : ''}`;
-const diffFmtReal = (s, v) => s.fmt === 'yd' ? `${v > 0 ? '+' : ''}${Math.round(v)} yd` : s.fmt === 'x' ? `${v.toFixed(2)}x` : s.step < 1 ? v.toFixed(1) : String(Math.round(v));
 const diffPersist = () => { if (inSave()) { try { autosaveSoon(); } catch (e) {} } else saveSettings(); };
 function diffSetMode(m) {
   if (!diffCanEdit() || (m === 'custom' && !diffCanCustom()) || (exhibition && m === 'dynamic')) return;
@@ -6313,6 +6311,15 @@ function loadFromSlot(i) { choreFlush('loadFromSlot'); SAVE_FP = {}; ftClearAsk(
 const SLOT_VIEW = { x: 198, y: 96, w: 800, row: 104, gap: 8 };   // (x centres the rows with their trash buttons: 14 + 70 px to the right)
 const slotStep = SLOT_VIEW.row + SLOT_VIEW.gap, slotViewH = SLOT_ROWS * slotStep - SLOT_VIEW.gap;
 const slotMax = () => (SLOTS - SLOT_ROWS) * slotStep;
+const SLOT_DRAG = { tapPx: 10 };   // a finger on the save list (phones have no wheel): moved more than tapPx = a scroll and no row is picked; less = the row's tap, on the release
+let slotDrag = null;   // { id, sy, s0, p, moved } while a finger is down on the list
+function slotDragStart(e, p) { slotDrag = { id: e.pointerId, sy: p.y, s0: slotUI.scroll, p, moved: false }; }   // (a second finger takes over: the first one's release is ignored)
+function slotDragMove(e, p) {
+  const d = slotDrag; if (!d || d.id !== e.pointerId || !slotUI || slotUI.confirm) return;
+  if (Math.abs(p.y - d.sy) > SLOT_DRAG.tapPx) d.moved = true;
+  if (d.moved) slotUI.scroll = Math.max(0, Math.min(slotMax(), d.s0 - (p.y - d.sy)));
+}
+function slotDragEnd(e, tap) { const d = slotDrag; if (!d || d.id !== e.pointerId) return; slotDrag = null; if (tap && !d.moved && slotUI && !slotUI.confirm) slotClick(d.p); }   // (cancel / lost capture: nothing picked)
 const SLOT_BTNS = Array.from({ length: SLOTS }, () => ({ x: SLOT_VIEW.x, y: 0, w: SLOT_VIEW.w, h: SLOT_VIEW.row }));
 const SLOT_NEW = { x: W - 170, y: 16, w: 150, h: 64 };   // (same size as the IMPORT button)
 const SLOT_TRASH = SLOT_BTNS.map(b => ({ x: SLOT_VIEW.x + SLOT_VIEW.w + 14, y: 0, w: 70, h: SLOT_VIEW.row / 2 - 2 }));   // (half height: the save's EXPORT sits beneath it)
@@ -6322,6 +6329,7 @@ const placeSlotBtns = () => SLOT_BTNS.forEach((b, i) => { b.y = SLOT_TRASH[i].y 
 const inSlotView = p => p.y >= SLOT_VIEW.y && p.y <= SLOT_VIEW.y + slotViewH && p.x <= SLOT_VIEW.x + SLOT_VIEW.w + 90;
 function drawSlots() {
   const U = slotUI, metas = slotMetas();
+  uiModal();   // (a full page over settings: the settings buttons under it are behind)
   paperBg();
   ctx.fillStyle = RES.line; ctx.font = 'bold 50px monospace'; ctx.textAlign = 'center'; ctx.textBaseline = 'middle';
   const title = U.mode === 'save' ? 'SAVE GAME' : U.mode === 'load' ? 'LOAD GAME' : 'FRANCHISE';
@@ -6330,7 +6338,7 @@ function drawSlots() {
   ctx.save(); ctx.beginPath(); ctx.rect(SLOT_VIEW.x - 10, SLOT_VIEW.y - 6, SLOT_VIEW.w + 120, slotViewH + 18); ctx.clip();
   slotOrder().forEach((i, pos) => {
     const m = metas[i], b = SLOT_BTNS[pos];
-    if (b.y + b.h < SLOT_VIEW.y - 8 || b.y > SLOT_VIEW.y + slotViewH + 8) return;
+    if (b.y + b.h < SLOT_VIEW.y - 8 || b.y >= SLOT_VIEW.y + slotViewH) return;   // (a row that starts below the view is not drawn or registered: only a sliver would show)
     const usable = U.mode === 'save' || !!m;
     menuBtn(b, '', m ? RES.bright : '#ece6d2', 24, q => {
       ctx.textBaseline = 'middle';
@@ -6429,7 +6437,7 @@ function slotClick(p) {
   if (ei >= 0 && slotMetas()[order[ei]] && inSlotView(p)) { let d = null; try { d = lsJson(localStorage.getItem(SLOT_KEY(order[ei]))); } catch (e) {} if (!d || !d.season) { ioToast('COULD NOT EXPORT'); return; } const m = metaOfData(d); if (ioExport('save', d, `paper-passer-save-${m.team}-year${m.years}`)) ioToast('SAVE EXPORTED', false); return; }
   if (ti >= 0 && slotMetas()[order[ti]]) { U.confirm = { kind: 'del', i: order[ti] }; return; }
   const pos = SLOT_BTNS.findIndex(b => inBtn(p, b)), i = order[pos], m = pos >= 0 && slotMetas()[i];
-  if (pos < 0) return;
+  if (pos < 0 || !inSlotView(p)) return;   // (a row scrolled under the view's bottom edge is hidden: a press there is nothing)
   if (U.mode === 'save') { if (m) U.confirm = { kind: 'over', i }; else { saveToSlot(i); slotUI = null; } }   // (an empty slot saves without asking)
   else if (m) {
     if (U.mode === 'load' && season && !exhibition) U.confirm = { kind: 'load', i };   // (already in a save: you'd lose what you haven't saved)
@@ -6448,11 +6456,6 @@ const diffSettable = () => !!results && ['start', 'franchise', 'home', 'exhibiti
 const nextDiff = () => {
   const n = DIFFS[(DIFFS.indexOf(curDiff()) + 1) % DIFFS.length];
   if (exhibition) { exhibition.diff = n; exDiff().mode = 'preset'; } else SETTINGS.difficulty = n;   // (the board's flames: back to a preset)
-  saveSettings();
-};
-const carNextDiff = () => {   // (new career: DYNAMIC, then the presets, round again)
-  const seq = ['DYNAMIC', ...DIFFS], cur = SETTINGS.diffMode === 'dynamic' ? 'DYNAMIC' : SETTINGS.difficulty, n = seq[(seq.indexOf(cur) + 1) % seq.length];
-  if (n === 'DYNAMIC') SETTINGS.diffMode = 'dynamic'; else { SETTINGS.diffMode = 'preset'; SETTINGS.difficulty = n; }
   saveSettings();
 };
 const START_BTNS = { ex: { x: 470, y: 268, w: 340, h: 72 }, fr: { x: 470, y: 352, w: 340, h: 72 }, car: { x: 470, y: 436, w: 340, h: 72 }, ws: { x: 470, y: 520, w: 340, h: 72 }, tut: { x: 470, y: 604, w: 340, h: 72 },   // (v0.81: five in the old band of four, 72 px, 12 apart)
@@ -6731,7 +6734,6 @@ function qsOpen(full, only) {
   if (full) results.screen = 'qsetup';
   if (full && typeof wsLgPreview === 'function') wsLgPreview(true);   // (a workshop league picked on the sign card: the locker shows its teams in their divisions; undone if you back out, applied for real at SIGN)
 }
-function qsClose() { QS = null; }
 function qsSfx(k) {
   try {
     if (k === 'page') sndRec('flip');

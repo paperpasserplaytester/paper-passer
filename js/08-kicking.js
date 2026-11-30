@@ -4636,7 +4636,6 @@ const KEYBINDS = [
   ['P / PUNT button', 'Before the snap on 4th down: punt'],
   ['A / D, Enter (flag card)', 'A penalty against the other team: pick ACCEPT or DECLINE, Enter takes it (or click one)'],
   ['Right-click / V', 'Toggle lob (white) / bullet (orange) - any time'],
-  ['Right-click (after the whistle)', 'Celebrate (your player has one ready)'],
   ['Space', 'Next play (after the 5-second runoff) / pause the replay (no longer snaps)'],
   ['T', 'Timeout once the play is over (stops the runoff)'],
   ['Esc', 'Pause menu (resume, reset, sim ahead)'],
@@ -4659,11 +4658,10 @@ const KEYBINDS = [
   ['BALL IN THE AIR', ''],
   ['W', 'Jump / high-point it (near the sideline: a toe tap attempt)'],
   ['S', 'Secure it: near the sideline a toe drag attempt, otherwise sure hands in traffic, dives if needed'],
-  ['A', 'Catch on the run: sprint at full speed through the catch (a little riskier when covered)'],
+  ['A / Shift', 'Catch on the run: sprint at full speed through the catch (a little riskier when covered)'],
   ['D', 'One-handed catch (bigger radius, more drops)'],
   ['Hold S / W + A / D', 'One-handed diving / leaping catch'],
   ['Arrow keys', 'Steer the receiver'],
-  ['Shift', 'Catch on the run: full speed through the catch (riskier in traffic)'],
   ['WITH THE BALL', ''],
   ['WASD / IJKL / arrows', 'Run: downfield by default (W / S alone: shallow diagonal; with left / J or sprinting: steeper)'],
   ['Hold A', 'Sprint (looser ball, fewer broken tackles)'],
@@ -4683,15 +4681,16 @@ const KEYBINDS = [
   ['PLAYING DEFENSE (settings: CPU DEFENSE off)', ''],
   ['WASD', 'Move your defender. Anyone can blitz: run him through the line toward the QB'],
   ['E', 'Switch to the defender nearest the ball (where it is headed while it is in the air)'],
-  ['O', 'Same as E: switch defenders'],
-  ['Q', 'Same as E: switch defenders'],
+  ['O', 'Switch defenders: like E once the ball is thrown or run. Before that, hold a direction for the nearest man that way'],
+  ['Q (after the snap)', 'Switch defenders: hold a direction for the nearest man that way'],
   ['Click a player', 'Switch to that defender'],
   ['N', 'Show / hide the defense hint strip'],
   ['W / A / S / D (their kick, card up)', 'Block attempt: when a card pops over your free rusher near the kick, press its key as the ball is kicked (W leap, S dive, A / D reach). Wrong key or late = a whiff'],
   ['Tackling', 'Automatic once you get to the ball carrier. Before the snap you can move, but not past the ball'],
   ['Q (before the snap)', 'Defensive audible: a new coverage / pressure look (2 a play); the defense runs to it'],
   ['C', 'Hit stick (big hit, can whiff); with the ball in the air, a knockout hit on the receiver'],
-  ['F', 'Dive tackle from a few yards off'],
+  ['V', 'Dive tackle from a few yards off'],
+  ['F (ball in the air)', 'One-handed tip / pick'],
   ['G', 'Secure tackle (rarely missed, rarely fumbles)'],
   ['R', 'Spin off a block / jump for the ball'],
   ['R (ball in the air)', 'Jump for the ball: time it to arrive with the ball and a pick is almost sure; a mistimed one can still knock it away'],
@@ -4699,6 +4698,7 @@ const KEYBINDS = [
   ['TWO PLAYERS (scrimmage, CPU DEFENSE off)', ''],
   ['Left side of the matchup screen', 'WASD and the keys above, on offense and defense'],
   ['Right side: IJKL', 'Move (offense or defense)'],
+  ['Before the snap', "B (field goal) and N (hint strip) work for both sides. The right side's own B / N moves are live-play only"],
   ['Right side, defense', 'Y jump for the ball, U switch, B dive tackle, H secure tackle, N hit stick, O one-hander in the air, M audible'],
   ['Right side, offense', 'I jump for the ball / toe tap, K dive / toe drag, double-tap I / K juke, Y spin, U hurdle, N truck, H protect the ball, O stiff arm, B dive. Hold the forward key (J or L, whichever points downfield) to sprint'],
   ['Blocked (line or blitz)', 'D toward the QB: bull rush. W / S: swim around. A (away): let go and drop into coverage; walk back into a blocker to lock up again'],
@@ -5668,18 +5668,6 @@ function sbPlayoff(top, h, x0, x1) {   // (v0.79 every playoff game: a thin doub
 }
 
 // the run prompt (RUN_HELP) shows the keys as they are now: rebinds, and A / D swapped when the drive goes to the right
-function runHelpKeys(s) {
-  if (!s) return s;
-  const k = boundKey;
-  // (the other prompts too: pocket, ball in the air, kicks)
-  if (s.includes('WASD moves')) s = s.replace('WASD moves', `${tutText('{move}')} moves`);
-  s = s.replace('W jump  S dive  A run catch  D one hand', `${k('up')} jump  ${k('down')} dive  ${k('sprint')} run catch  ${k('right')} one hand`)
-    .replace(/\bSpace to (kick|punt)/, `${k('snap')} to $1`).replace('D calls a fair catch', `${k('right')} calls a fair catch`);
-  if (!s.includes('(hold A sprint)')) return s;
-  return s.replace('(hold A sprint)', `(hold ${k('sprint')} sprint)`).replace('2xW/2xS juke', `2x${k('up')}/2x${k('down')} juke`)
-    .replace(/\bV (dive|slide)/, `${k('dive')} $1`).replace('R spin', `${k('spin')} spin`).replace('hold Q stiff arm', `hold ${k('stiff')} stiff arm`)
-    .replace('hold C truck', `hold ${k('truck')} truck`).replace('hold G protect', `hold ${k('protect')} protect`);
-}
 
 // --- officials set at kicks (v0.70): kicks don't go through reset(), so the officials are put on their kick spots when a kick is set up
 for (const n of ['startKickoff', 'startMyKickoff', 'startMyPunt', 'startFieldGoal']) { const f = window[n]; if (typeof f === 'function') window[n] = function (...a) { const r = f.apply(this, a); if (SL.cast && SL.on) { slSetAll(); refPlace(); slCamSet(); } return r; }; }

@@ -244,8 +244,6 @@ function dirFrom(up, dn, left, right) {
   return d ? { x: x / d, y: y / d } : null;
 }
 const arrowDir = () => dirFrom(keys.ArrowUp, keys.ArrowDown, keys.ArrowLeft, keys.ArrowRight);
-const moveDir = () => dirFrom(keys.KeyW || keys.ArrowUp, keys.KeyS || keys.ArrowDown,
-                              keys.ArrowLeft, keys.KeyD || keys.ArrowRight);   // (A is sprint, not a direction)
 // the QB in the pocket hasn't got a sprint: A moves him forward (toward the line) like the left arrow
 const pocketDir = () => dirFrom(keys.KeyW || keys.ArrowUp, keys.KeyS || keys.ArrowDown,
                                 keys.KeyA || keys.ArrowLeft, keys.KeyD || keys.ArrowRight);

@@ -1099,9 +1099,11 @@ const PV_RIGHT_OFF = { KeyI: 'KeyW', KeyK: 'KeyS', KeyJ: 'ArrowLeft', KeyL: 'Arr
 const PV_RIGHT_DEF = { KeyI: 'KeyW', KeyJ: 'KeyA', KeyK: 'KeyS', KeyL: 'KeyD', KeyY: 'KeyR', KeyU: 'KeyO', KeyN: 'KeyC', KeyH: 'KeyG', KeyB: 'KeyV', KeyO: 'KeyF', KeyM: 'KeyQ' };
 const pvpRightOff = () => MATCH.home !== 'you';   // the offense (always "you" here) is the road team, on the right of the matchup screen
 // a key press in a two-player game -> { code, def } (def: it steers the defender), or null for keys both players share
+const PVP_PRE_SHARED = ['KeyB', 'KeyN'];   // keys the left player keeps before the snap in a two-player game
 function pvpKey(e) {
   if (ONL.on) return onlPvpKey(e);
   if (!pvpDef() || e.code === 'Space' || e.code === 'Escape' || e.code === 'Enter' || e.code === 'Backspace') return null;
+  if (state === 'pre' && PVP_PRE_SHARED.includes(e.code)) return null;   // (before the snap B = field goal / N = hint strip for whoever needs it: the right side's B / N moves only exist in a live play)
   const rightOff = pvpRightOff();
   if (e.code in PV_RIGHT_OFF || e.code in PV_RIGHT_DEF) return { code: (rightOff ? PV_RIGHT_OFF : PV_RIGHT_DEF)[e.code] || 'None', def: !rightOff };
   const c = REMAP[e.code] || e.code;

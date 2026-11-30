@@ -4,7 +4,6 @@ const CARD = { x: 310, y: 92, w: 660, h: 560, cx: 640, cy: 392, r0: 75, r1: 165,
   tabY: 625, tabW: 166, tabH: 80, tabGap: 10,   // (tabH = the BACK button's height; they sit in front of the card's bottom edge)   // folder tabs along the bottom edge
   rateY: 488, ageY: 512,   // rating row / age curve, from the card's top
   noteL: { x: 54, y: 104, w: 236, h: 380 }, noteR: { x: 990, y: 132, w: 236, h: 340 }, tilt: 0.03, tip: { x: 340, y: 556, w: 600, h: 40 } };
-const CARD_AGE = { grow: 28, late: 34, from: 20, to: 38 };   // age curve: growth years end at 28 (offTick), retirement odds begin at 34 (retireOdds); from / to = the chart's age range
 const CARD_AVG = 0.5;   // an attribute this far above / below the position average is shown green / red
 const CARD_KR = { x: 900, y: 80, w: 62, h: 84 }, CARD_HOF = { x: 830, y: 80, w: 62, h: 84 };   // ribbons on the card corner
 // what the 5th attribute does (from the A5 tunables); the other attributes use ATTR_HELP
@@ -664,12 +663,6 @@ function attrHelp(p) {
 function drawHelpIcon(b) {   // the same "?" paper button as the tutorials' (animated like the other buttons)
   menuBtn(b, '?', RES.bright, Math.round(b.h * 0.62));
 }
-const ABILITY_ATTR = { acc: 'accuracy', pow: 'arm power', str: 'strength', spd: 'speed', cut: 'agility', agi: 'agility', ctc: 'catching / ball skills', blk: 'pass blocking',
-                       rbk: 'run blocking', rst: 'run stopping', tck: 'tackling', sta: 'stamina' };
-function abilityHelp(p) {   // (all from ABIL_DEFS: abilTip)
-  const t = ABIL_DEFS[p.ability] ? ABIL_DEFS[p.ability].tier : p.tier;
-  return { title: (abilName(p.ability) || TIER_NAME[t] || 'FIT').toUpperCase(), text: `${abilTip(p.ability)} (${TIER_NAME[t] || 'FIT'}: ${TIER_SAYS[t] || TIER_SAYS.F})` };
-}
 // a click on a ? button: true if it opened a popup
 function helpClick(pt, p) {
   if (HELP_BTNS.ability && p && p.ability && inBtn(pt, HELP_BTNS.ability)) { offPopShow(abilPop(p)); return true; }   // (v0.60: name, tier tag, looping demo, tier strip)
@@ -723,15 +716,6 @@ function dropPlayer(team, p) {
   const short = ROSTER[team].filter(q => q.group === p.group).length <= (STARTERS[p.group] || 0);   // (anybody can go: a short position gets a worse backup)
   offPopShow({ title: 'DROP HIM?', lines: [`${p.name} (${p.tag}, ${p.stars} stars)`, short ? 'An unnamed backup plays his spot.' : `Frees ${fmtM(payOf(p))} of cap and a roster spot.`, 'He goes to free agency.'],
     btns: [{ label: 'CANCEL' }, { label: 'OK', green: true, on: () => { delete p.benchNext; faRelease(p, team); vacate(team, p); if (season && team === season.team) moraleStarGone(p); rosterView.sel = null; moveMood(p, -1); recalcTeamStars(); autosaveSoon(); } }] });
-}
-// PROMOTE: a backup takes the spot of the last starter at his position (that starter becomes the backup)
-function promoteStarter(team, b) {
-  const R = ROSTER[team], n = STARTERS[b.group] || 1, G = R.filter(q => q.group === b.group);
-  if (G.length < 2 || G.indexOf(b) < n) return;
-  const last = G[n - 1];
-  moraleShift(last, MORALE.ev.bench);   // (the starter who lost his job is not happy)
-  R.splice(R.indexOf(b), 1); R.splice(R.indexOf(last), 0, b);
-  for (const q of R) delete q.backup;
 }
 // a starter who is hurt: the best healthy backup at his position takes his place in the lineup (the hurt man drops to the backups)
 function autoPromote(team) {
@@ -940,16 +924,6 @@ function staffTip(c) {
 function teamEdge(team) {   // the page edge in the team colour (Front Office and Roster)
   // (border removed on purpose: the edge is no longer drawn)
 }
-function drawStaffRoom(team) {   // behind the three cards: a whiteboard with play doodles and a marker tray
-  teamEdge(team);
-  ctx.save(); ctx.fillStyle = 'rgba(235,242,248,0.85)'; ctx.fillRect(40, 92, 1200, 520); ctx.strokeStyle = '#8a8f99'; ctx.lineWidth = 6; ctx.strokeRect(40, 92, 1200, 520);
-  ctx.fillStyle = '#a9adb5'; ctx.fillRect(420, 612, 440, 10);   // (the marker tray)
-  ctx.fillStyle = '#2a62b0'; ctx.fillRect(470, 604, 40, 8); ctx.fillStyle = '#b82a30'; ctx.fillRect(520, 604, 40, 8); ctx.fillStyle = '#22305a'; ctx.fillRect(570, 604, 40, 8);
-  ctx.strokeStyle = 'rgba(42,98,176,0.22)'; ctx.fillStyle = 'rgba(42,98,176,0.22)'; ctx.lineWidth = 3;
-  for (const [x, y] of [[435, 130], [790, 560], [58, 560], [1190, 128]]) { ctx.beginPath(); ctx.arc(x, y, 14, 0, Math.PI * 2); ctx.stroke(); ctx.beginPath(); ctx.moveTo(x + 40, y - 14); ctx.lineTo(x + 68, y + 14); ctx.moveTo(x + 68, y - 14); ctx.lineTo(x + 40, y + 14); ctx.stroke(); }
-  ctx.beginPath(); ctx.moveTo(440, 560); ctx.bezierCurveTo(500, 520, 560, 590, 640, 540); ctx.lineTo(626, 536); ctx.moveTo(640, 540); ctx.lineTo(630, 553); ctx.stroke();
-  ctx.restore();
-}
 function drawStaffCard(b, c, team) {   // a manila personnel folder: role tab, paper-clipped photo, typed name label, stamped stars, a ruled sheet (ability + XP), the contract stamp
   const [main] = kitColors(team, 'home'), kind = c.hc ? 'hc' : c.role[0] === 'O' ? 'oc' : 'dc', bcol = FOLDER.role[kind], mine = team === MATCH.you && contractsOn();
   const tx = b.x + 12, tw = b.w - 76;
@@ -1015,10 +989,6 @@ function staffChem(team) {
   const lean = clamp(1 - Math.abs(u.pass - (0.5 + (t.pass ? CHEM.lean : -CHEM.lean))) / CHEM.span), r = v => Math.round(v * 100);
   const hcOc = (lean + (1 - Math.abs(hcA - ocA))) / 2, hcDc = 1 - Math.abs(hcA - dcA), ocDc = 1 - Math.abs(ocA - dcA);
   return { hcOc: r(hcOc), hcDc: r(hcDc), ocDc: r(ocDc), total: r((hcOc + hcDc + ocDc) / 3) };
-}
-function staffNext(c, role) {   // what the next star of XP unlocks
-  if (role === 'hc') { const nx = HC_ABIL.find(a => a.at > c.stars); return nx ? `NEXT: ${nx.name} AT ${nx.at} STARS (${nx.desc})` : 'ALL ABILITIES UNLOCKED'; }
-  return c.stars < 5 ? '' : 'MAX RANK';
 }
 function drawStaffFolder(team, staff) {
   const S = STAFF_TAB, B = STAFF_BODY, L = STAFF_L, sel = staffView.sel, c = staff[sel], col = S.cols[sel], INK = '#3b3320', mine = team === MATCH.you;
@@ -1273,7 +1243,7 @@ function redClick(pt) {
 }
 const STAFF_HIRE_BTN = { x: 930, y: 628, w: 290, h: 56 };
 const FO_HIRE_BTN = { x: 20, y: 636, w: 270, h: 64 };   // front office main page: STAFF & HIRING (the staff screen, 'hire'; BACK returns here)
-const FA_BTN = { x: 1030, y: 14, w: 230, h: 62 }, FO_FA_BTN = {}, FO_TR_BTN = {};   // (FO_* = the front office's bottom-row copies)
+const FO_FA_BTN = {}, FO_TR_BTN = {};   // (FO_* = the front office's bottom-row copies)
 const FO_ROW = { c: 690, w: 270, gap: 16, y: 636, h: 64, off: -9999 }, FO_ROW_ON = [];   // (v0.77: the front office's bottom row, centred on c; FO_ROW_ON = the buttons drawn this paint)
 function foRow(team) {
   const R = FO_ROW, all = [FO_TR_BTN, FO_FA_BTN, FO_HIRE_BTN, CAP_UP_BTN]; FO_ROW_ON.length = 0;
@@ -2792,7 +2762,6 @@ const HC_ABIL = [   // head coach abilities, unlocked at star milestones
   { at: 5, name: 'LEGEND', desc: '+25% XP to all coaches' },
 ];
 const hcAbil = name => hcStars(meK()) >= HC_ABIL.find(a => a.name === name).at;
-const traitLv = (c, name) => traitOn(c, TRAIT_OLD[name] || name);   // (a coordinator's trait: level 1, 2 once upgraded at 3 stars; a second trait equipped at 5)
 const goalLabel = q => { if (q.yr) return YGOAL_BY[q.id].text(q.n); const d = GOAL_BY[q.id]; return d.text(d.min ? d.min[q.lv - 1] : 0, d.n[q.lv - 1]); };
 const goalCount = () => GOAL.base + (hcStars(meK()) >= 3.5 ? 1 : 0) + (hcStars(meK()) >= 5 ? 1 : 0);
 function goalsEnsure() {   // this week's goals (made the first time they're needed)
@@ -3475,25 +3444,6 @@ function upgGlowBtn(i) {   // soft green glow behind a ready +1 (drawn before th
   ctx.save(); ctx.shadowColor = `rgba(90,230,130,${0.45 + 0.4 * k})`; ctx.shadowBlur = UPG_FX.glow * (0.6 + 0.6 * k);
   ctx.fillStyle = `rgba(90,230,130,${0.18 + 0.2 * k})`; ctx.fillRect(b.x - 3, b.y - 3, b.w + 6, b.h + 6); ctx.restore();
 }
-function drawUpgPops(p) {   // just-spent upgrades on this page: the new box pops, a "+1" floats up off the button
-  const now = performance.now();
-  for (let j = UPG_POPS.length - 1; j >= 0; j--) {
-    const u = UPG_POPS[j], t = (now - u.at) / 1000;
-    if (t > Math.max(UPG_FX.pop, UPG_FX.float) || u.p !== p) { if (t > 2 || u.p !== p) UPG_POPS.splice(j, 1); continue; }
-    if (t < UPG_FX.pop) {   // the box he just earned: swells and flashes, then settles
-      const k = t / UPG_FX.pop, s = 1 + 0.35 * (1 - k) * (1 - k), seg = 33, bh = 34, cx = 690 + u.box * seg + seg / 2, cy = 138 + u.i * ATTR_ROW + 20 + bh / 2;
-      ctx.save(); ctx.translate(cx, cy); ctx.scale(s, s);
-      ctx.fillStyle = `rgba(120,240,150,${0.85 * (1 - k)})`; ctx.fillRect(-seg / 2, -bh / 2, seg, bh);
-      ctx.strokeStyle = `rgba(46,139,87,${1 - k})`; ctx.lineWidth = 3; ctx.strokeRect(-seg / 2, -bh / 2, seg, bh); ctx.restore();
-    }
-    if (t < UPG_FX.float) {
-      const k = t / UPG_FX.float, b = upgBtn(u.i), e = 1 - (1 - k) * (1 - k);
-      ctx.save(); ctx.globalAlpha = 1 - k * k; ctx.textAlign = 'center'; ctx.textBaseline = 'middle';
-      ctx.font = `bold ${Math.round(26 + 8 * (1 - k))}px monospace`; ctx.lineWidth = 4; ctx.strokeStyle = '#fffdf4'; ctx.fillStyle = '#2e8b57';
-      ctx.strokeText('+1', b.x + b.w / 2, b.y + b.h / 2 - UPG_FX.rise * e); ctx.fillText('+1', b.x + b.w / 2, b.y + b.h / 2 - UPG_FX.rise * e); ctx.restore();
-    }
-  }
-}
 const upgOpen = (p, a) => !(results && rosterReturn === 'draft' && results.screen !== 'home') && (p.upg || 0) > 0 && (p.upgAttr == null || p.upgAttr === a) && p.raw[a] < 15 && !spdCapped(p, a) && scoreOf(p) < ptsOf(p) && potAttrs(p, ptsOf(p))[a] > Math.round(p.raw[a]);   // (only where his potential leaves an empty box)
 function upgCash(p) {   // a waiting upgrade he has no potential left to spend on: its XP goes to the XP bank instead
   while ((p.upg || 0) > 0 && !upgSpendable(p)) { p.upg--; p.upgAttr = null; xpBankAdd(upgCost(p)); }
@@ -3538,7 +3488,7 @@ function upgradeAttr(team, p, a) {
 // XP bank spending (prices and rules in XPC; your franchise only). On a player's card: POTENTIAL (+ half a star through potPts, the way the offseason
 // trainer raises it; counted in p.potBuys, saved on the roster entry) and UPGRADE (one waiting +1, spent with the normal +1 buttons = upgradeAttr, so
 // never past his potential). On a coach's page: TRAIN (bank XP -> coachXP, the stars / traits / abilities come from the progression that was there).
-const XPC_POT_BTN = { x: 990, y: 586, w: 114, h: 36 }, XPC_UPG_BTN = { x: 1112, y: 586, w: 114, h: 36 }, XPC_COACH_BTN = { x: 100, y: 566, w: 220, h: 46 };
+const XPC_COACH_BTN = { x: 100, y: 566, w: 220, h: 46 };
 const xpcCanBuy = () => xpcOn() && !dcg && !(results && rosterReturn === 'draft' && results.screen !== 'home');
 // v0.52: the one XP popup: the first time the bank can buy a potential boost on your roster, your best candidate's card + the bank (said once a career)
 let xpNudgeAt = 0;
@@ -3588,7 +3538,6 @@ function xpcTrain(c, role) {
 // His ability up a tier (FIT -> ABILITY -> STAR FACTOR; the button sits on the STATUS note, under the ability). Goes through tierGive, like the red
 // star: the tier is on the roster entry (p.tier; p.xfBought = the year a Star Factor was bought), never in the generated SIGS data. Limits in XPC.tier;
 // career.xfBuys = Star Factors ever bought (price), career.xfYear / xfYearN = this season's count.
-const XPC_TIER_BTN = { x: 1000, y: 436, w: 216, h: 32 };
 const xpcTierTo = p => !p.ability ? null : p.tier === 'F' ? 'S' : p.tier === 'S' ? 'X' : null;
 const xpcTierPrice = p => Math.ceil(xpcTierTo(p) === 'X' ? XPC.tier.X * (1 + XPC.tier.again * (career.xfBuys || 0)) : XPC.tier.S);
 function xpcTierWhy(p) {   // '' when the next tier can be bought for him, else what's in the way (the greyed button says it)
@@ -3683,7 +3632,6 @@ function drawXpcCard(p) {   // the glow on the UPGRADE tab when the XP nudge sen
   if (!xpcCanBuy()) return;
   if (xpNudgeAt && performance.now() - xpNudgeAt < XPC.nudgeGlow * 1000 && xpcPotOpen(p)) { const b = XPC_ONE_BTN, k = 0.5 + 0.5 * Math.sin(performance.now() / 160); ctx.save(); ctx.strokeStyle = XPC.col; ctx.globalAlpha = 0.35 + 0.5 * k; ctx.lineWidth = 4 + 3 * k; ctx.strokeRect(b.x - 5, b.y - 5, b.w + 10, b.h + 10); ctx.restore(); }   // (v0.52: the XP nudge sent you here)
 }
-const xpcTierShown = p => !!xpcTierTo(p) && !xpcTierWhy(p);   // (a player needs an ability before a star factor: FIT -> ABILITY -> STAR FACTOR)
 function xpcCardClick(pt, p) {   // true if the UPGRADE button took the click
   if (dlPencilClick(pt)) return true;   // (the career pencil's MORE / LESS)
   if (!xpcCanBuy()) return false;
@@ -3829,7 +3777,6 @@ const TRADE = {
   future: [1, 0.85, 0.7, 0.6],                                // pick TV x by years out
   starKeep: 4, loyal: 1.35, keepStar: 0.7,                    // stars at starKeep+ are what a team builds around: they're worth x loyal to it when it's asked to give them up, and a computer seller leaves them off the block keepStar of the time (and cuts them last)
 };
-const TRADE_RETIRE = 37;   // the age players start retiring at (see offseason retirement)
 const lerpTab = (tab, x) => { const i = Math.max(1, Math.min(4, Math.floor(x))); return tab[i] + (tab[i + 1] - tab[i]) * Math.max(0, Math.min(1, x - i)); };
 const pickKey = (y, r, o) => `${y}:${r}:${o}`;
 const pickOwner = (y, r, o) => (LEAGUE.picks || {})[pickKey(y, r, o)] || o;
@@ -4605,7 +4552,6 @@ const TR_SEARCH = { tab: SRCH.btn, box: SRCH.box, max: 18 };   // (the magnifier
 const TR_SRCH = { st: null, k: 'q', f: 'qFoc', max: TR_SEARCH.max, on: () => { TR.page = 0; TR.v++; } };
 const trSrch = () => { TR_SRCH.st = TR; return TR_SRCH; };
 function trSearchDraw() { srchDraw(trSrch()); }
-function trSearchSet(v) { srchSet(trSrch(), v); }
 function trSearchFocus(on) { srchFocus(trSrch(), on); }
 // typing while the search field has the focus: true = the key was taken (so no game key fires)
 function trSearchKey(e) {
@@ -4773,7 +4719,7 @@ function drawTradeB() {
   if (NG) drawNegotiate();   // (RESTRUCTURE: the incoming player's talks)
 }
 // SAVE TRADE: keeps the trade you are building (who with, what each side gives) in LEAGUE.savedTrades; SAVED on the trade list brings one back
-const TR_SAVE_BTN = { x: 800, y: 612, w: 220, h: 54 }, TR_SAVED_BTN = { x: 150, y: 640, w: 270, h: 58 }   /* (bottom row only: SAVED sits left of SUGGESTIONS) */, TR_SAVED_MAX = 8;
+const TR_SAVE_BTN = { x: 800, y: 612, w: 220, h: 54 }, TR_SAVED_MAX = 8;
 const trRef = a => a.kind === 'pick' ? { kind: 'pick', year: a.year, round: a.round, orig: a.orig, x: !!a.x } : { kind: 'player', name: a.p.name };
 const trFind = (ref, team) => (ref.kind === 'pick' ? picksOf(team).find(a => a.year === ref.year && a.round === ref.round && a.orig === ref.orig && !!a.x === !!ref.x) : playersOf(team).find(a => a.p.name === ref.name)) || null;
 function trSave() {
@@ -5104,7 +5050,6 @@ function rowStars(x, y, n, col, other) {   // stars in a row, left to right (a p
     drawStar(sx, y, 8, fill, rim, 1.5); ctx.restore();
   }
 }
-function slipLabel(text, cx, y) { ctx.fillStyle = RES.dim; ctx.font = 'bold 15px monospace'; ctx.textAlign = 'center'; ctx.textBaseline = 'middle'; ctx.fillText(text, cx, y); }
 function drawPadIcon(cx, cy, ink) {   // a game controller doodle
   ctx.save(); ctx.strokeStyle = ink; ctx.fillStyle = ink; ctx.lineWidth = 2.4; ctx.lineJoin = ctx.lineCap = 'round';
   ctx.beginPath(); ctx.moveTo(cx - 16, cy - 9); ctx.lineTo(cx + 16, cy - 9); ctx.quadraticCurveTo(cx + 27, cy - 9, cx + 24, cy + 3); ctx.quadraticCurveTo(cx + 22, cy + 12, cx + 15, cy + 9);
@@ -6376,7 +6321,6 @@ const WSD_E = { cx: 640, cy: 402, r0: 18, r1: 108, name: { x: 450, y: 124, w: 29
   ru: { x: 362, y: 130, w: 46, h: 300 }, sc: { x: 312, y: 452, w: 108, h: 92 }, mag: { x: 302, y: 70, w: 34, h: 34, gap: 1.6 }, sheet: { x: 990, y: 112, w: 260, h: 380 },
   dr: { x: 400, w: 480, top: 12, pad: 12, lab: 16, bw: 40, bh: 34, bhT: 44, gap: 8, cols: 3 },   // the EXTRAS drawer: one row = label + [-] value [+]; bhT = button height on touch (44+)
   stars: { dx: 206, dy: 84, gap: 30 } };   // the star row, beside the position (clear of the STAR FACTOR sticker and the pentagon's top label)
-const WSD_TAGS = Object.keys(TAG_GROUP);
 const WSD_POS = [['QB', ['QB']], ['RB', ['RB']], ['WR', ['WR']], ['TE', ['TE']], ['OL', ['OL']], ['DL', ['DL']], ['LB', ['LB']], ['K', ['K']], ['DB', ['CB', 'S']]];   // the card editor's position buttons: label -> the groups it covers
 const WSD_PB = { x: 40, y: 38, w: 112, h: 62, dx: 121 };   // their row over the top of the mat
 function wsdPosRect(i) { const B = WSD_PB; WSD_R.x = B.x + i * B.dx; WSD_R.y = B.y; WSD_R.w = B.w; WSD_R.h = B.h; return WSD_R; }
@@ -6507,7 +6451,6 @@ function wsdDrawer(p, now) {   // the extras drawer slides out under the card
 
 // the binder: COVER (identity + logo stamp) / SLEEVES (offense left, defense right, kicker pocket)
 const WSD_PG = { l: { x: 40, y: 92, w: 590, h: 530 }, r: { x: 650, y: 92, w: 590, h: 530 } };
-const WSD_COLT = [['helmet', 'HELMET'], ['home0', 'HOME'], ['home1', 'HOME 2'], ['away0', 'AWAY'], ['away1', 'AWAY 2'], ['alt1', 'ALT'], ['alt2', 'ALT 2'], ['lg1', 'LOGO'], ['lg2', 'LOGO 2']];
 const WSD_FLD = [['city', 'CITY', 14], ['nick', 'NICKNAME', 14], ['abbr', 'ABBR', 4], ['ez', 'END ZONE', 14]];
 function wsdCol(t, k) { return k === 'helmet' ? t.helmet : k === 'home0' ? t.home[0] : k === 'home1' ? t.home[1] : k === 'away0' ? t.away[0] : k === 'away1' ? t.away[1] : k === 'alt1' ? t.alt[1] : k === 'alt2' ? t.alt[2] : k === 'lg1' ? (t.logo && t.logo.c1) : (t.logo && t.logo.c2); }
 function wsdColSet(t, k, c) {

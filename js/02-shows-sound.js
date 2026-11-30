@@ -1057,7 +1057,6 @@ let showEscAt = -1e9;  // when Esc last skipped a pregame / halftime show
 function hsSkip() { if (!HT) return; showEscAt = performance.now(); HT.skip = true; hsNext(); }
 function hsTick() { if (HT && !hl && performance.now() - HT.t0 > (HT.pre ? HALFTIME.preSecs : HALFTIME.cardSecs) * 1000) hsAdvance(); }   // (the pregame cards move on by themselves after preSecs; a click anywhere skips one)
 const HS_BAR = { skip: { x: W - 140, y: H - 36, w: 120, h: 32 } };
-const hsBarHit = pt => inBtn(pt, HS_BAR.skip);
 function hsBarClick(pt) { }   // (no NEXT / FINISH button any more: cards move on by themselves, a click anywhere = next, SKIP is a hold: HSK)
 // hold to skip the pregame / halftime show, the cold open's way (COLD.skip: time, zone, touch size, a still finger): hold the bottom right corner,
 // hold Esc, or on touch a finger held still anywhere. A tap never skips (it is still NEXT). Pointer logic in 14 (before TAP_DEFER), tick from frame().
@@ -3687,7 +3686,6 @@ const diffSliderAt = (s, D) => {
   if (d > 1) return s.o == null ? at1 : at1 + (s.o - at1) * (d - 1) / (DYN.hi - 1);   // (overdrive: D = 1 .. DYN.hi lerps to the slider's `o`)
   return s.pts ? lerpPts(DIFF_XS, s.pts, d) : lerpPts([0, 0.5, 1], [s.e, s.n, s.h], d);
 };
-const diffClampV = (s, v) => Math.max(s.lo, Math.min(s.hi, Math.round(v / s.step) * s.step));
 // per-franchise difficulty state (saved in the save's `diff`): mode 'dynamic' | 'preset' (SETTINGS.difficulty) | 'custom' (sliders)
 function diffMig(sl) { if (isFinite(sl.catchTol)) { for (const k of ['youCatch', 'cpuCatch']) if (!isFinite(sl[k])) sl[k] = +sl.catchTol; delete sl.catchTol; } return sl; }   // (CATCH TOLERANCE split in two: an old value goes into both)
 const diffNew = () => ({ v: 1, mode: ['dynamic', 'custom'].includes(SETTINGS.diffMode) ? SETTINGS.diffMode : 'preset', preset: 'NORMAL', sliders: diffMig({ ...(SETTINGS.diffSliders || {}) }), masters: { ...diffMastersAt(0.5), ...(SETTINGS.diffMasters || {}) }, dyn: { D: DYN_START, S: 0.5, games: 0, years: 0, lossRun: 0, sD: DYN_START, history: [], M: Object.fromEntries(DYN_IDS.map(id => [id, DYN_START])), P: Object.fromEntries(DYN_IDS.map(id => [id, dynPfresh()])), ev: 0, last: null } });
@@ -3780,7 +3778,6 @@ function dynPO() { try { return typeof po !== 'undefined' && po && !po.over && p
 const dynNow = () => Math.max(DYN.lo, Math.min(DYN.hi, DIFFV.dyn.D + dynPO()));   // (the D a game actually uses: the playoffs bite harder)   // one game's performance: result, margin (+-marginPts = full), turnover margin (+-tovPts), opponent rating gap (stars) as expectation
 const dynCl = (v, a, b) => Math.max(a, Math.min(b, v));
 const dynBase = Y => DYN.baseMin + DYN.baseSpan * (1 - Math.exp(-Y / DYN.tau));
-const dynYears = () => Math.max(0, (LEAGUE.year || 1) - 1) + (season ? Math.min(1, (season.played || 0) / SEASON_WEEKS) : 0);
 const dynTeam = () => { try { return season && season.team ? DYN.team.k * (dynTS(season.team) - DYN.team.mid) : 0; } catch (e) { return 0; } };   // (how good your team is: the base side ratings, never the difficulty)
 const dynTarget = (Y, S) => dynCl(dynBase(Y) + DYN.skillK * (S - 0.5) + dynTeam(), DYN.lo, DYN.hi);
 function dynTurnovers() {   // (this game's turnover margin from the stat lines of your players: takeaways (ic + fr) minus giveaways (pi + fl))

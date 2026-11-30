@@ -707,13 +707,6 @@ function drawGoalPostTop(px = POST_X, s = 1) {
   const wob = postShakeAt(px), tip = wob * CELEB.post.tip;   // (a goalpost celebration: the crossbar shakes, the uprights' tops whip further)
   px += wob;
   const y0 = MID - GOAL_HALF, y1 = MID + GOAL_HALF;
-  const pole = (ox, oy, outline, fill, w) => {
-    ctx.lineCap = 'round';
-    ctx.strokeStyle = outline; ctx.lineWidth = w + 6;
-    ctx.beginPath(); ctx.moveTo(px + ox, y0 + oy); ctx.lineTo(px + ox, y1 + oy); ctx.stroke();
-    ctx.strokeStyle = fill; ctx.lineWidth = w;
-    ctx.beginPath(); ctx.moveTo(px + ox, y0 + oy); ctx.lineTo(px + ox, y1 + oy); ctx.stroke();
-  };
   // the crossbar = two yellow pencils taped together in the middle (eraser end / sharpened end), the uprights = two more pencils taped on (same widths as before)
   pencilStick(px, y0, px, MID + 4, 11, 'eraser', null); pencilStick(px, MID - 4, px, y1, 11, null, 'tip');
   pencilStick(px, y0 + 6, px + tip, y0 - GOAL_UP.h * S, GOAL_UP.w, null, 'eraser'); pencilStick(px, y1 + 6, px - tip, y1 - GOAL_UP.h * S, GOAL_UP.w, null, 'eraser');
@@ -3572,7 +3565,6 @@ function slLibDraw(L, t) {   // (drawAnims, inside the stage's transform; dark m
 // and the RUN circle is coloured in with green pencil, the PASS circle with plain graphite. Shapes are seeded, so they hold still between frames.
 const PENCIL = { zoneHatch: 13, zoneA: 0.28, ringA: 0.45,   // zoneHatch / zoneA = the wider, lighter hatch inside the big zone circles; ringA = the hatch inside the other rings under a man (penRingHatch)
  amp: 2.4, seg: 70, ell: 0.08, ellN: 19, hatch: 7, hatchW: 2.4, hatchA: 0.6, dashVar: 0.35, dashAmp: 1.2 };   // amp = px a line wanders, seg = px between wobbles, ell = how lumpy a circle is, hatch = px between fill strokes; dashVar = +- share a pencil dash / gap varies (penDash), dashAmp = px each dash's ends stray off the line
-function penRnd(seed) { let s = (Math.floor(seed) * 9301 + 49297) % 233280 || 1; return () => (s = (s * 9301 + 49297) % 233280) / 233280; }
 // (the same generator without a new function per line: penSeed, then penNext for each number. One stream at a time: only for a helper that finishes its
 //  own numbers before anything else is drawn, like the four below)
 let PEN_S = 1;
@@ -3624,10 +3616,6 @@ function penDash(pts, seed, dash, gap, amp = PENCIL.dashAmp) {
 const PEN_DASH_PTS = [0, 0, 0, 0];   // (penDashLine's reused two-point list)
 function penDashLine(x0, y0, x1, y1, seed, dash, gap, amp) { PEN_DASH_PTS[0] = x0; PEN_DASH_PTS[1] = y0; PEN_DASH_PTS[2] = x1; PEN_DASH_PTS[3] = y1; penDash(PEN_DASH_PTS, seed, dash, gap, amp); }
 // a lumpy pencil loop round part of an ellipse (a0 -> a1 radians; adds to the current path): penEllipse's look for a ring that fills up
-function penArc(cx, cy, rx, ry, a0, a1, seed) {
-  penSeed(seed); const n = Math.max(2, Math.ceil(PENCIL.ellN * Math.abs(a1 - a0) / (Math.PI * 2))), plain = penPlain();
-  for (let i = 0; i <= n; i++) { const a = a0 + (a1 - a0) * i / n, k = plain ? 1 : 1 + (penNext() - 0.5) * 2 * PENCIL.ell * (i % 2 ? 1.5 : 0.7), x = cx + Math.cos(a) * rx * k, y = cy + Math.sin(a) * ry * k; i ? ctx.lineTo(x, y) : ctx.moveTo(x, y); }
-}
 function penHatchE(cx, cy, rx, ry, col, seed, sp0, a0) {   // (the current path, coloured in with slanted pencil strokes; the path is used up by the clip; sp0 / a0 = other spacing / alpha)
   const sp = sp0 || PENCIL.hatch, K = Math.ceil((rx + ry) / sp);
   ctx.save(); ctx.clip(); ctx.strokeStyle = col; ctx.globalAlpha *= a0 || PENCIL.hatchA; ctx.lineWidth = PENCIL.hatchW; ctx.lineCap = 'round';
@@ -12052,7 +12040,6 @@ const XF_RING = { r: 15, ry: 5.2, w: 2.5, from: 0.04, back: 'rgba(255,210,63,0.4
   star: 0.92, inner: 0.45, hatch: 3.5 };   // star = the meter star's size in the ring, inner = its inner points, hatch = px between its gold strokes
 // the Star Factor highlighter behind a man in the zone (sprite units x S x grow): n strokes, w wide, len long, gap apart, jit = seeded jitter, tilt = slant,
 // up = height of their middle; a = alpha, pulse = share of it that pulses, rate = ms per radian
-const XF_HL = { n: 3, w: 15, len: 40, gap: 9, jit: 5, tilt: 4, up: 15, col: '#fff200', a: 0.42, pulse: 0.25, rate: 220 };   // (no longer drawn: XF_STAR)
 // v0.57, Star Factor: a gold foil star sticker behind him (XF_SHOW_FX gold / edge). r / up = radius / height of its middle (sprite units x S x his scale), a = alpha;
 // baked once (px = sprite size, frames = sheen positions: frame 0 has none); the sheen crosses it every sheenMs, taking sweep of that; pop = s of the
 // stick-on pop when it lights (CELEB_EASE.back). No sheen in performance mode.
@@ -12273,7 +12260,6 @@ function drawBallBody() {
   ctx.restore();
 }
 
-let aimRet = { r: null, t: 0 };   // the reticle's drawn radius: it eases toward the real spread, slowly, so a buff or debuff is felt rather than snapped
 function drawAim() {
   const t = throwTarget();
   if (t.dist < 3 * YD) return;
@@ -12389,7 +12375,6 @@ function callTimeout(cpu = false, defense = false) {   // defense: two players, 
   setTimeout(whistle, 0);
   msg = `TIMEOUT, ${nm}  -  ${left} left this half`;
 }
-function finishReplay() { pressAt = 0; replayLeft = null; if (rec && rec.hl) hlClose(); else skipReplay(); }
 let showKeys = false, resetAsk = false;   // resetAsk: the pause menu's "reset this game?" confirm is up
 // Fourth down: before the snap he picks punt or go for it. A punt just ends the drive for now.
 let fourthPending = false, toast = null;

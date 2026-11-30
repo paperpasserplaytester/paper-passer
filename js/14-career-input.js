@@ -656,7 +656,7 @@ function ftPrompt(kind, O) { if (kind === 'swipe') { O.dir = 'up'; coldPrompt(ki
 const FT_KEYCH = { KeyW: 'W', KeyA: 'A', KeyS: 'S', KeyD: 'D' }, FT_CHC = {}, FT_CF = { k: 0, f: '' };
 const ftChCode = ch => FT_CHC[ch] || (FT_CHC[ch] = 'Key' + ch);   // (no new string per paint)
 const ftCapFont = K => FT_CF.k === K ? FT_CF.f : (FT_CF.k = K, FT_CF.f = 'bold ' + Math.round(K * 0.5) + 'px monospace');
-function ftRR(x, y, w, h, r) { ctx.beginPath(); ctx.moveTo(x + r, y); ctx.arcTo(x + w, y, x + w, y + h, r); ctx.arcTo(x + w, y + h, x, y + h, r); ctx.arcTo(x, y + h, x, y, r); ctx.arcTo(x, y, x + w, y, r); ctx.closePath(); }
+function ftRR(x, y, w, h, r) { wsdRR(x, y, w, h, r); }   // (the workshop desk's rounded rect, 11)
 function ftDbl(t) { const ph = (t * 1.1) % 1; return ph < 0.3 ? Math.sin(ph / 0.15 * Math.PI) ** 2 : 0; }   // (v0.80: two quick bumps a second = double tap)
 function ftKeysDraw(cx, cy) {   // the keycaps: lit while held, pulsing for the live cue, green once the move lands
   const B = FIELD_TUT.board, K = B.cap, n = FT.ch ? 1 : (FT.keys ? FT.keys.length : 0); if (!n) return;
@@ -2270,6 +2270,7 @@ canvas.addEventListener('pointerdown', e => {
   const p = pointerPos(e);
   if (tipRectAt(p)) return;   // (v0.62: the names / star tips are holds: their press goes through at once, not on the release)
   if (!menuTouch(p)) return;
+  if (slotUI && !slotUI.confirm && inSlotView(p)) return;   // (the save list: one finger scrolls it, so the press goes through at once to slotDrag, which picks the row on a still release)
   if (fvLive() && inBtn(p, FV.box) && !ROSTER_ARROWS.some(b => inBtn(p, b)) && !(depthOwn(viewTeam()) && inBtn(p, FV_AUTO_BTN))) return;   // (the roster formation view: one finger pans it, so the press goes through at once with its own pointer id)
   e.stopImmediatePropagation();
   tapHold = { id: e.pointerId, p, lp: layPt(e), moved: false, at: performance.now() };
@@ -2304,12 +2305,18 @@ window.addEventListener('lostpointercapture', e => { if (tapHold && tapHold.id =
 const tapTouchGone = why => e => { const h = tapHold; if (!h || e.touches.length) return; setTimeout(() => { if (tapHold === h) tapEnd(why); }, 0); };   // (after the pointerup had its turn)
 window.addEventListener('touchend', tapTouchGone('touchend'), true);
 window.addEventListener('touchcancel', tapTouchGone('touchcancel'), true);
+// the save list's finger (slotDrag): every end path; a cancel or a lost capture picks nothing
+window.addEventListener('pointermove', e => { if (slotDrag) slotDragMove(e, pointerPos(e)); });
+window.addEventListener('pointerup', e => { if (slotDrag) slotDragEnd(e, true); });
+for (const ev of ['pointercancel', 'lostpointercapture']) window.addEventListener(ev, e => { if (slotDrag) slotDragEnd(e, false); });
+window.addEventListener('touchend', e => { if (slotDrag && !e.touches.length) slotDragEnd({ pointerId: slotDrag.id }, true); }, { passive: true });   // (phones lose pointerups: the last finger off ends it)
+window.addEventListener('touchcancel', e => { if (slotDrag && !e.touches.length) slotDragEnd({ pointerId: slotDrag.id }, false); }, { passive: true });
 canvas.addEventListener('pointerdown', e => {
   if ((slotUI || settingsOpen || (results && !hlFront())) && pageTurning()) return;   // (resolution job B1.2: a menu press while the page turns is ignored; in-game input never)
   if (ONL.on && ONL.guest && !results && !settingsOpen && !slotUI) return;   // (v0.73: settings / slots are local, so the guest's clicks on them go through) (online guest: the host plays every tap, aim and click. Running them here too started a second, local throw / snap on the phone that fought the host's)
   if (oo && !paused && e.button === 0 && ooClick(pointerPos(e))) return;   // (1v1 practice: the force-animation buttons)
   if (celT && !paused && !results && e.button === 0 && celTClick(pointerPos(e))) return;   // (test mode: the celebration panel)
-  if (slotUI) { if (e.button === 0) slotClick(pointerPos(e)); return; }
+  if (slotUI) { if (e.button === 0) { const p = pointerPos(e); if (e.pointerType === 'touch' && !slotUI.confirm && inSlotView(p)) slotDragStart(e, p); else slotClick(p); } return; }   // (a finger on the list: drag to scroll, a still tap picks the row on the release)
   if (settingsOpen) { if (e.button === 0) settingsClick(pointerPos(e)); return; }
   if (HT && !hl) { if (e.button === 0) hsNext(); return; }   // (a halftime card: a click = NEXT; skipping is a hold: HSK)
   if (e.button === 0 && !paused && !showKeys && (!results || hlFront()) && !hlDel && tipClick(pointerPos(e))) { pressAt = 0; replayLeft = null; return; }   // (v0.62: the tips first, before snaps / aims / clip skips / the replay's slow-motion hold)

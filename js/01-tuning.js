@@ -954,7 +954,6 @@ const POCKET = { range: 0.15, accuracy: 0.75, moving: 0.5, width: 1.2 * YD, dept
 // a runner shrugging off a hit stick: base odds x his strength edge x his weight (per step), capped; then slowed (slow) and stumbling (stumble s)
 const HIT_BREAK = { base: 0.06, weight: 0.35, max: 0.3, slow: 0.4, stumble: 1.1 };
 const HIT_MISS = 0.2;        // big hits whiff more often...
-const FUMBLE_BASE = 0.004;     // ...and jar the ball loose more often
 const FUMBLE_HIT = 0.0125;
 const USER_HIT = { fumble: 1.21, miss: 1.25 };   // the defender you play: his big hits pop the ball loose 21% more often (on top of DEF_FUMBLE), and miss 25% more
 const DEF_FUMBLE = 1.08;   // x every tackle fumble while you play the defense
@@ -2014,7 +2013,6 @@ function dcSimCall(pass) {   // null with DCALL off (sims exactly as before)
   return { c, show: C.show, s: K.s * (B ? B.s : 1), i: K.i + (B ? B.i : 0), g: K.g[w] * (B ? B.g[w] : 1) };
 }
 const dcLive = c => dcOn() && !!(DEF_CALLS[c] && DEF_CALLS[c].j);   // (runtime only: dfxOn reads tut / CO)
-const dcLike = c => (dcOn() && DEF_CALLS[c] && DEF_CALLS[c].like) || c;
 const covShow = c => (DEF_CALLS[c] && DEF_CALLS[c].show) || String(c || '').toUpperCase();
 const covMatch = c => dcLive(c) ? DEF_CALLS[c].match === 'mod' : c === 'Cover 4';
 // how often each call comes up: blitzRate = chance of a blitz call; the base calls are weighted
@@ -4430,7 +4428,6 @@ const ABIL_MIGRATE = {
 const ABIL_ROLL = { any: 0.15, k: { S: 0.2 } };   // new players: chance an Ability roll is an any-position one; kickers' Ability odds (by name hash: stock kickers get a stable one)
 const TIER_IX = { F: 0, S: 1, X: 2 };
 const abilHash = s => { let h = 2166136261; for (const c of String(s)) h = Math.imul(h ^ c.charCodeAt(0), 16777619); return (h >>> 0) / 4294967296; };
-const abilDef = id => ABIL_DEFS[id] || null;
 const abilName = id => (ABIL_DEFS[id] || {}).name || id;
 function abilPool(group, tier, any) {   // every id of this tier a man of this group can roll (any = the any-position ones only / none)
   return Object.keys(ABIL_DEFS).filter(k => { const d = ABIL_DEFS[k]; return d.tier === tier && d.pos.includes(group) && (any == null || !!d.any === any); });
@@ -4526,7 +4523,6 @@ function abilOn(p, id) {
   if (d.tier === 'X') return !!(s.xf && s.xf.on && !s.xf.hidden);
   return !d.gate || ABIL_GATE[d.gate](p);
 }
-const abilAny = (p, ...ids) => ids.some(id => abilOn(p, id));
 const ABIL_EX_MAX = 6;   // teams a player remembers having left (Revenge Game)
 function abilMoved(p, team) { if (!p || !team) return; const e = p.exTeams || (p.exTeams = []); if (!e.includes(team)) e.push(team); if (e.length > ABIL_EX_MAX) e.shift(); }   // (saved on the roster entry: from v0.36 on)
 const abHt = p => (p && (p.ht || (p.src && p.src.ht))) || 0;
@@ -4835,7 +4831,6 @@ function xfNewGame() {
   XF_NOTES = []; XF_SHOW = []; WEAR_MAP.clear(); WEAR_PEAK.clear(); WEAR_FRESH.clear(); ABIL_ST.half = false;
 }
 function xfOff(s, ko) { const x = xfs(s); if (!x.on) return; x.on = false; x.c = []; x.o = []; if (ko) x.ko++; XF_NOTES.push({ s, on: false }); }
-function xfTick() {}   // (kept: one-play star factors are gone)
 const xf1v1 = () => !!(oo && oo.cfg);   // 1v1 practice: no star factors
 // count event e (value v) into conditions `conds` with counters `ctr`; true when one is met (k = x every count needed)
 function xfCount(conds, ctr, e, v, k) {

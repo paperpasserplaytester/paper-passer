@@ -271,6 +271,7 @@ function postGameFacts(blue, red) {
 function seasonGameDone(blue, red) {
   if (!season || season.team !== MATCH.you || season.week > SEASON_WEEKS) return;
   try { achGameDone(blue, red); } catch (e) {}   // (achievements: lifetime wins, teams won with)
+  unlGameDone();   // (unlocks that open by games played: UNLOCKS[id].g)
   const g = gameOf(season.week);
   LEAGUE.roster.forEach((r, i) => { const q = r[2]; if (q && STATS[i]) { q.perfXP = (q.perfXP || 0) + statXP(STATS[i]); q.perfG = (q.perfG || 0) + 1; } });   // (how he played: his next ask)
   coachGame(blue, red);   // (coach XP from the result; goals done this week boost the players' XP below)
@@ -506,7 +507,7 @@ const SCHED_HELMET_R = 28;
 // v0.72 treasure map: the stops sit on a winding dashed path (x = lx + swing * sin(row * wave)); text sits `text` px right of the stop;
 // X = the mark under a played stop; chest = this week's chest (opens over `ms` once per week); btn = SCHEDULE (league screen) over the box top
 Object.assign(SCHED, { lx: 66, swing: 20, wave: 1.1, text: 48, dash: [9, 7], ink: '#8a5a2b', X: 11, chest: { w: 34, h: 20, ms: 900, y: 26 },
-  btn: { x: 140, y: 94, w: 150, h: 42 },
+  btn: { x: 140, y: 80, w: 150, h: 40 },   // (straddles the box's top edge, above the first row's title + helmet: was y 94, which covered them)
   // v0.73 parchment behind the box (schedMap, baked once): colours light / dark, burnt edge width, stains, compass size
   map: { img: null, key: '', inset: 3, edge: 26, stains: 4, rose: 16,
     light: { paper: '#f3e2bb', burn: 'rgba(120,70,20,0.38)', stain: 'rgba(150,100,40,0.10)', crease: 'rgba(110,70,30,0.22)', doodle: 'rgba(110,70,30,0.30)' },
@@ -639,6 +640,7 @@ function poPlay(g) {
 function poGameDone(blue, red) {
   const g = po.playing; po.playing = null; MATCH.playoff = false;
   if (!g) return;
+  unlGameDone();
   if (g.h === season.team) { g.hs = blue; g.as = red; } else { g.hs = red; g.as = blue; }
   season.played = (season.played || 0) + 1; season.lastPO = po.round;
   rbYards(g); try { rbTeamGame(g, 'PO'); } catch (e) {}   // (team playoff marks, win streaks)
