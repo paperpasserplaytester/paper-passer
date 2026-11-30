@@ -971,6 +971,14 @@ const DRAFT_SCHOOLS = ['BAYOU STATE', 'GREAT LAKES TECH', 'NORTH PRAIRIE', 'COAS
   'MAGNOLIA', 'SILVER LAKE', 'FORT ASH', 'PALMETTO BAY', 'BIG SKY NORTH', 'CAPITAL CITY', 'THREE RIVERS', 'SAGEBRUSH', 'MAPLE GROVE', 'SOUTH RIDGE', 'TIDEWATER', 'ELK RAPIDS', 'SUNCOAST', 'BLACK HILLS TECH', 'WINDWARD'];
 const CHANGELOG = [
   { v: "v0.83", secs: [
+    ["UNLOCKS ON TIME", [
+      "Year-one unlocks open as you play games, not only in the offseason. AROUND THE LEAGUE shows real league plays again.",
+      "Locked screens stay quiet: no trade tour, TRADES buttons or popups for scouts, coach upgrades, weekly goals, battles, contracts or the XP bank before they open. Popups wait behind the hiring card.",
+      "HEAD COACH! comes first in your first offseason, so you can hire coordinators before the draft.",
+      "Before they open, the player card hides trade value, condition and the Hall of Fame ribbon, and the ROSTER title stays plain.",
+      "Camp reps hide AUDIBLE and TIMEOUT, so HOLD TO SKIP shows. NEXT GAME shows the next opponent's ratings right after a game.",
+      "Fixed overlaps: the salary cap bars, the draft phone and category popup titles. The facilities tour's first tap always counts.",
+    ]],
     ["ROOKIE YEAR, SMOOTHER", [
       "Camps teach one step at a time: run first, then the move when the tackler comes. A click moves on once a rep is decided.",
       "After a camp: THAT'S IT FOR THIS WEEK, the matchup, then CONTINUE into the game.",

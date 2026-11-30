@@ -134,7 +134,7 @@ function drawPlayerCard(team, p, kr) {
   // ribbons on the corner: kick returner and Hall of Fame (your own players)
   if (own && !cardAttrOnly()) {
     drawBookmark(CARD_KR, p === kr, true);
-    drawBookmark(CARD_HOF, HOF.some(h => h.p.name === p.name), true, 'HOF');
+    if (unlOn('hof')) drawBookmark(CARD_HOF, HOF.some(h => h.p.name === p.name), true, 'HOF');
   }
 
   // the pentagon: rings, spokes, the position average (dotted), his potential (gold dashes), his ratings (pencil)
@@ -209,7 +209,7 @@ function drawPlayerCard(team, p, kr) {
   // left note: age, size, contract, value
   if (!cardAttrOnly()) cardNote(C.noteL, -C.tilt, (w) => {
     ctx.textAlign = 'left'; ctx.textBaseline = 'middle'; ctx.fillStyle = INK; ctx.font = 'bold 20px monospace'; ctx.fillText('BIO', 16, 24);
-    const rows = [['AGE', `${p.age}${g === 'QB' ? `  ${p.hand === 'L' ? 'LEFT' : 'RIGHT'}-HANDED` : ''}`], ['HEIGHT / WEIGHT', `${heightStr(p.ht)}  ${p.wt} LB`], ['CONTRACT', contractStr(p)], ['TRADE VALUE', valueStr(p)], ['PERSONALITY', cardPersonality(p, own)]];
+    const rows = [['AGE', `${p.age}${g === 'QB' ? `  ${p.hand === 'L' ? 'LEFT' : 'RIGHT'}-HANDED` : ''}`], ['HEIGHT / WEIGHT', `${heightStr(p.ht)}  ${p.wt} LB`], ['CONTRACT', contractStr(p)], ...(unlOn('trade') ? [['TRADE VALUE', valueStr(p)]] : []), ['PERSONALITY', cardPersonality(p, own)]];
     let y = 52;
     rows.forEach(([k, v]) => {
       ctx.font = 'bold 14px monospace'; ctx.fillStyle = DIM; ctx.fillText(k, 16, y);
@@ -222,10 +222,11 @@ function drawPlayerCard(team, p, kr) {
   const m = own ? moodOf(p) : LEAGUE.morale;
   if (!cardAttrOnly()) cardNote(C.noteR, C.tilt, (w) => {
     ctx.textAlign = 'left'; ctx.textBaseline = 'middle'; ctx.fillStyle = INK; ctx.font = 'bold 20px monospace'; ctx.fillText('STATUS', 16, 26);
-    ctx.font = 'bold 14px monospace'; ctx.fillStyle = DIM; ctx.fillText('CONDITION', 16, 60);
-    if (own && SETTINGS.injuries && !exhibition && (p.iron || 0) >= INJURY.ironAt) { ctx.textAlign = 'right'; ctx.fillStyle = '#2e7d32'; ctx.fillText(`IRON MAN x${p.iron}`, w - 18, 60); ctx.textAlign = 'left'; }   // (iron man: cheaper weeks)
-    ctx.font = 'bold 17px monospace'; ctx.fillStyle = INK; ctx.fillText(injLabel(p) || `${conditionLabel(condOf(p))} (${condOf(p)}%)`, 16, 83, w - 28);
-    if (own && !p.inj && !exhibition) pencilBar(16, 96, w - 36, 16, condOf(p) / 100, condTone(condOf(p)), 10, 9);
+    const cOn = unlOn('cond') || !!p.inj;   // (CONDITION waits for its unlock; an injury still shows)
+    ctx.font = 'bold 14px monospace'; ctx.fillStyle = DIM; if (cOn) ctx.fillText('CONDITION', 16, 60);
+    if (cOn && own && SETTINGS.injuries && !exhibition && (p.iron || 0) >= INJURY.ironAt) { ctx.textAlign = 'right'; ctx.fillStyle = '#2e7d32'; ctx.fillText(`IRON MAN x${p.iron}`, w - 18, 60); ctx.textAlign = 'left'; }   // (iron man: cheaper weeks)
+    ctx.font = 'bold 17px monospace'; ctx.fillStyle = INK; if (cOn) ctx.fillText(injLabel(p) || `${conditionLabel(condOf(p))} (${condOf(p)}%)`, 16, 83, w - 28);
+    if (cOn && own && !p.inj && !exhibition) pencilBar(16, 96, w - 36, 16, condOf(p) / 100, condTone(condOf(p)), 10, 9);
     if (own && SETTINGS.injuries && !exhibition && (p.limited || p.inj)) {   // rehab: the meter fills each game (LIMITED = back, but slower and quicker to tire until it's full)
       ctx.font = 'bold 13px monospace'; ctx.fillStyle = p.limited ? '#8a5a00' : '#c0392b'; ctx.fillText(`${p.limited ? 'LIMITED' : 'REHAB'}  ${Math.round(rehabOf(p) * 100)}%`, 16, 121, w - 28);
       ctx.fillStyle = 'rgba(59,51,32,0.2)'; ctx.fillRect(16, 127, w - 36, 4); ctx.fillStyle = p.limited ? '#d9a400' : '#c0392b'; ctx.fillRect(16, 127, (w - 36) * rehabOf(p), 4);
@@ -777,7 +778,7 @@ function rosterClick(pt) {
       if (inBtn(pt, ROSTER_TITLE_BTN) || inBtn(pt, ROSTER_TABS.off) || inBtn(pt, HOF_ROSTER_BTN) || inBtn(pt, BUY_SPOT_BTN) || inBtn(pt, UPG_BTN) || inBtn(pt, UPG_ALL_BTN)) return;
       if (inBtn(pt, ROSTER_VIEW_TAB) && (dcg.st || rosterView.side !== 'off')) return;
     }
-    if (wsdFrOn() && inBtn(pt, ROSTER_TITLE_BTN)) { if (!suspended) wsdRM = { team }; return; }   // (v0.81: a franchise's roster title = the EDIT menu)
+    if (wsdFrOn() && unlOn('league') && inBtn(pt, ROSTER_TITLE_BTN)) { if (!suspended) wsdRM = { team }; return; }   // (v0.81: a franchise's roster title = the EDIT menu)
     if (unlOn('league') && inBtn(pt, ROSTER_TITLE_BTN)) { teamPick = 'roster'; pickConf = NFL[team].conf.slice(0, 3); return; }   // (the title: look at any team's roster)
     if (rosterView.side !== 'upg' && inBtn(pt, ROSTER_TABS.off)) { rosterView.side = rosterUI.side = rosterView.side === 'off' ? 'def' : 'off'; rosterView.pos = null; rosterView.page = 0; rosterUISave(); return; }   // OFFENSE <-> DEFENSE
     if (rosterView.side === 'off' && !rosterView.statsOnly && unlOn('form') && inBtn(pt, ROSTER_VIEW_TAB)) { rosterUI.view = rosterUI.view === 'form' ? 'simple' : 'form'; rosterView.page = 0; rosterUISave(); return; }   // FORMATION <-> SIMPLE
@@ -805,7 +806,7 @@ function rosterClick(pt) {
   }
   if (helpClick(pt, ps[rosterView.sel])) return;
   if (inBtn(pt, STATS_BTN)) { statsOpen(ps[rosterView.sel], team, 'roster'); return; }
-  if (own && inBtn(pt, CARD_HOF)) { hofToggle(team, ps[rosterView.sel]); return; }
+  if (own && unlOn('hof') && inBtn(pt, CARD_HOF)) { hofToggle(team, ps[rosterView.sel]); return; }
   if (own && xpcCardClick(pt, ps[rosterView.sel])) return;   // (XP bank: boost his potential / buy an upgrade)
   if (own) {   // +1 beside an attribute: spend an upgrade (he may move in the list when his rating changes: keep following him)
     const q = ps[rosterView.sel], i = ATTRS[q.group].findIndex((a, k) => upgOpen(q, a) && inBtn(pt, upgBtn(k)));
@@ -3999,7 +4000,7 @@ function sugPage(i, L) {
 // --- category popups: a paper card with optional tabs (OFFENSE / DEFENSE), ◂ ▸ arrows between categories and a scrollable body of player cards (and text lines).
 // Used by the home screen's "what's missing" ? and the new-season news. catPopShow({ title, tabs: [{ label, cats }] | cats, tab, noOpen, done }); a category is
 // { name, lines: [text], cards: [{ p, team, sub } | { empty: 'WR' } | { staff, team }] }. A click on a player card opens his page (unless noOpen).
-const CPOP = { x: 70, y: 36, w: 1140, h: 648, top: 176, cols: 3, cw: 270, ch: 248, gap: 24, row: 272, line: 26, featW: 420, win: '#2f7d3a', lose: 'rgba(255,253,244,0.45)' };   // featW / win / lose: v0.52's featured cards (records, practice battles)
+const CPOP = { x: 70, y: 80, w: 1140, h: 604, top: 176, cols: 3, cw: 270, ch: 248, gap: 24, row: 272, line: 26, featW: 420, win: '#2f7d3a', lose: 'rgba(255,253,244,0.45)' };   // featW / win / lose: v0.52's featured cards (records, practice battles)
 const cpHideBtn = () => ({ x: CPOP.x + CPOP.w - 250, y: CPOP.y + CPOP.h - 62, w: 220, h: 44 });   // DON'T SHOW AGAIN (o.hide = the SETTINGS key)
 // a red rubber stamp, rotated (WIN, OWN RECORD, ...)
 function cpStamp(text, cx, cy, col = '#c81b1b', size = 24, rot = -0.2) {

@@ -1786,7 +1786,7 @@ function drawTutPrompt() {
      `and handed the keys to ${coach}.`,
      `${(STAFF[MATCH.you] || STAFF.KC).oc.name} (offense) and ${(STAFF[MATCH.you] || STAFF.KC).dc.name} (defense)`,
      `stay on as coordinators.`,
-     ...(fr ? [`You've coached your first game. Now the real work`, `starts: meet your front office and your roster.`, `The fans are hopeful. It's a fresh start.`]
+     ...(fr ? [`You've coached your first game. Now the real work`, `starts: go meet your roster.`, `The fans are hopeful. It's a fresh start.`]
         : [`There's one game left in the regular season, then`, `the real work starts: rebuilding this roster into a winner.`, `The fans are hopeful. It's a fresh start.`])].forEach((l, i) => ctx.fillText(l, W / 2, 300 + i * 30, 680));
     ctx.fillStyle = RES.dim; ctx.font = '15px monospace';
     ctx.fillText('click anywhere to continue', W / 2, 562);

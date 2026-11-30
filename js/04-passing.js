@@ -774,7 +774,7 @@ function catchHit(kind) {
     }
     tgt.hasBall = false;
     tgt.action = 'down';
-    tgt.act = { t: 0, fall: true, back: hx / hl * tgt.face < 0, launch: true,
+    tgt.act = { t: 0, fall: true, back: hx / hl * tgt.face < 0, hx, hy, launch: true,
                 vx: hx / hl * push, vy: hy / hl * push, angle: Math.atan2(hy, hx) };
     impacts.push({ x: tgt.x, y: tgt.y - 10 * S, t: 0 });
     shakeKick = 16;
@@ -1103,7 +1103,7 @@ function contestPick(d) {
     r.hitStick = true; startDive(r, d.x, d.y, 0.18, 1.6 * YD);
     const hx = d.x - r.x, hy = d.y - r.y, hl = Math.hypot(hx, hy) || 1;
     d.action = 'down';
-    d.act = { t: 0, fall: true, back: hx * d.face < 0, launch: true, vx: hx / hl * 5 * YD, vy: hy / hl * 5 * YD, slide: 0.5, angle: Math.atan2(hy, hx) };
+    d.act = { t: 0, fall: true, back: hx * d.face < 0, hx, hy, launch: true, vx: hx / hl * 5 * YD, vy: hy / hl * 5 * YD, slide: 0.5, angle: Math.atan2(hy, hx) };
     tackleSfx(true); impacts.push({ x: d.x, y: d.y - 10 * S, t: 0 }); shakeKick = 14;
     popLoose(d, 'Knocked loose!', 140 * S, 3 * YD);
     popup(d, 'BOOM!', '#ff6b6b', undefined, true);
@@ -1391,7 +1391,7 @@ function tackleCarrier(c, d, trip) {
   if (d) { d.clipMate = c; c.clipMate = d; }   // (tackler and runner may overlap while they lie and get up: no shove apart, see colSkip)
   if (d) {   // the tackler squares up to the ball carrier (from where he launched, if he dove)
     const fx = d.action === 'dive' && d.act && d.act.fx != null ? d.act.fx : d.x, dxc = c.x - fx;
-    if (Math.abs(dxc) > 0.15 * YD) { d.face = dxc > 0 ? 1 : -1; if (d.act && d.act.face) d.act.face = d.face; }
+    if (Math.abs(dxc) > 0.15 * YD) { faceSet(d, dxc > 0 ? 1 : -1, 'square', c.x); if (d.act && d.act.face) d.act.face = d.face; }
   }
   reachBall(c, d && d.hitStick);
   // the ball got over the plane before he was down: touchdown
@@ -1514,7 +1514,7 @@ function bigHitLaunch(c, d) {
     const vx = hx / hl * push + c.vx * BIG_HIT_PUSH.carry, vy = hy / hl * push + c.vy * BIG_HIT_PUSH.carry;
     // hit head-on (pushed against the way he faces) he goes over backwards; blown sideways he lands on his side
     const sideHit = Math.abs(vy) > Math.abs(vx) * BIG_HIT_PUSH.sideRatio;
-    c.act = { t: 0, fall: true, back: vx * c.face < 0, launch: true, side: sideHit ? Math.sign(vy) : 0,
+    c.act = { t: 0, fall: true, back: vx * c.face < 0, hx: vx, hy: vy, launch: true, side: sideHit ? Math.sign(vy) : 0,
               twist: sideHit ? 0 : Math.max(-0.5, Math.min(0.5, vy / (8 * YD))),
               vx, vy, slide: BIG_HIT_PUSH.slide, angle: Math.atan2(vy, vx) };
     impacts.push({ x: c.x, y: c.y - 10 * S, t: 0 });
@@ -1594,7 +1594,7 @@ function sack(r) {
   qb.action = 'down';
   if (big) {
     const hx = qb.x - r.x, hy = qb.y - r.y, hl = Math.hypot(hx, hy) || 1;
-    qb.act = { t: 0, fall: true, back: hx / hl < 0, launch: true, vx: hx / hl * 5 * YD, vy: hy / hl * 5 * YD, angle: Math.atan2(hy, hx) };
+    qb.act = { t: 0, fall: true, back: hx / hl < 0, hx, hy, launch: true, vx: hx / hl * 5 * YD, vy: hy / hl * 5 * YD, angle: Math.atan2(hy, hx) };
     impacts.push({ x: qb.x, y: qb.y - 10 * S, t: 0 });
     shakeKick = 18;
     popup(qb, 'BOOM!', '#ff6b6b');
@@ -1637,7 +1637,7 @@ function hitAsHeThrows() {
   const hx = qb.x - r.x, hy = qb.y - r.y, hl = Math.hypot(hx, hy) || 1;
   qb.action = 'down';
   // (knocked the way the hit drives him: back if it comes from in front, forward from behind, sideways from the side; the throwing arm finishes the throw: thr)
-  qb.act = { t: 0, fall: true, back: hx * qb.face < 0, side: Math.abs(hy) > 1.5 * Math.abs(hx) ? Math.sign(hy) : 0, thr: true,
+  qb.act = { t: 0, fall: true, back: hx * qb.face < 0, hx, hy, side: Math.abs(hy) > 1.5 * Math.abs(hx) ? Math.sign(hy) : 0, thr: true,
              launch: Math.random() < QB_HIT.chance, vx: hx / hl * 3 * YD, vy: hy / hl * 3 * YD, angle: Math.atan2(hy, hx) };
   if (qb.act.launch) { impacts.push({ x: qb.x, y: qb.y - 10 * S, t: 0 }); shakeKick = 14; }
   ball.wob = true;   // (looks only: knocked as it left his hand, the ball wobbles in the air)
@@ -1660,7 +1660,7 @@ function homeLunge(d, c, dt, fooled) {
   const L = a.maxL, ox = tx - a.fx, oy = ty - a.fy, ol = Math.hypot(ox, oy);
   if (ol > L) { tx = a.fx + ox / ol * L; ty = a.fy + oy / ol * L; }
   a.tx = tx; a.ty = ty; a.angle = Math.atan2(ty - a.fy, tx - a.fx);
-  if (Math.abs(tx - a.fx) > 0.4 * YD && !(mine > 1 && d.hitStick)) { d.face = tx > a.fx ? 1 : -1; a.face = d.face; }   // (your hit stick keeps the facing it launched with) (his chest follows the way he's really going: no leaping one way and landing the other)
+  if (Math.abs(tx - a.fx) > 0.4 * YD && !(mine > 1 && d.hitStick)) { faceSet(d, tx > a.fx ? 1 : -1, 'home', tx); a.face = d.face; }   // (your hit stick keeps the facing it launched with) (his chest follows the way he's really going: no leaping one way and landing the other)
 }
 // --- one dive physics ----------------------------------------------------------------
 // EVERY dive in the game (a runner's dive, the pylon, diving catches, tackles, hit sticks, shoestrings, loose balls, tips, picks, kick blocks, cut blocks)
@@ -1974,6 +1974,19 @@ function oobAim(p, t) {
   if (OOB_AIM.rzEdge && m > OOB_AIM.margin * YD) t.x = Math.min(t.x, FIELD + ENDZONE - REDZONE_D.edge * YL);
 }
 
+// v0.83: the one way facing changes while an action runs. The game's own facing (p.face, a.face) is written exactly as before, so no result moves; what
+// ANIM_FIX decides is the DRAWN facing: a turn is drawn only when it is allowed (a tackle dive in its gather, target past ANIM_FIX.homeYd on the other side)
+// = act.fOk; a refused one becomes a head turn (p.eyeX = the x he looks at). why = the reason, kept for the pose pop logger.
+function faceSet(p, f, why, tx) {
+  p.face = f;
+  if (!ANIM_FIX.on) return;
+  p.faceWhy = why;
+  const a = p.act;
+  if (!p.action || !a) { p.eyeX = null; return; }
+  const gather = why === 'home' && (p.z || 0) < 1 && (!a.kin || (a.at || 0) < (a.kin.tw || 0)) && tx != null && Math.abs(tx - p.x) > ANIM_FIX.homeYd * YD;
+  if (gather) { a.fOk = f; p.eyeX = null; }
+  else p.eyeX = tx != null ? tx : null;
+}
 function setVelocity(p, px, py, dt) {
   p.vx = (p.x - px) / dt; p.vy = (p.y - py) / dt;
   if (state !== 'pre' && state !== 'done' && state !== 'sim' && !(kickoff && kickoff.forming) && !(rec && rec.replaying)) {   // (yards run this play, any direction: see runFade)
@@ -2146,14 +2159,14 @@ function updateAction(p, dt) {
     diveAir(p, a); a.at += dt;   // (real time: a fast-finishing tip dive doesn't fall faster)
     p.z = p.action === 'dive' ? airZ(a.at, a.airH, a.z0 || 0) : 0;   // (z0: dove out of a leap, so he comes down from where he was)
     // a receiver laying out for a pass keeps his eyes on the ball
-    if (p.action === 'dive' && p.team === 'off' && (state === 'flight' || state === 'loose')) p.face = Math.sign(ball.x - p.x) || p.face;
+    if (p.action === 'dive' && p.team === 'off' && (state === 'flight' || state === 'loose')) faceSet(p, Math.sign(ball.x - p.x) || p.face, 'eyesBall', ball.x);
     if (p.action === 'dive' && !a.pin && a.at >= a.airT) postDive(p, a, dt);   // landed: chest skid / roll over / on his back (see break-tackle & catch animations)
   } else if (p.action === 'jump') {
     if (a.H == null) { a.H = a.h * jumpK(p) * (p.team === 'def' ? DEF_JUMP_K : 1); a.dur = airTime(a.H); }   // (how long he's up = how high he goes, under AIR.g)
     a.t += dt;
     p.x += p.vx * dt; p.y += p.vy * dt;
     // a receiver going up for it turns back to face the QB
-    if (p.team === 'off' && state === 'flight') p.face = Math.sign(qb.x - p.x) || p.face;
+    if (p.team === 'off' && state === 'flight') faceSet(p, Math.sign(qb.x - p.x) || p.face, 'eyesQb', qb.x);
     p.z = airZ(a.t, a.H);
     if (a.t >= a.dur) {
       p.action = null; p.z = 0; jumpLand(p);

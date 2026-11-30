@@ -3461,7 +3461,7 @@ function drawRoster() {
   if (rosterView.sel != null) return drawPlayerPage(team, ps[rosterView.sel], kr);
   const poR = season && season.lastPO != null ? PO_ROUNDS[season.lastPO] : null, wkStats = rosterView.statsOnly ? (poR ? `${poR} STATS` : `WEEK ${season && season.last ? season.last : gamesPlayed()} STATS`) : null;   // (the post-game stats list: titled by the game, not the team)
   const title = wkStats || (dcg ? 'DEPTH CHART' : `${NFL[team].city.toUpperCase()} ROSTER`);
-  if ((dcg || (!unlOn('league') && !wsdFrOn())) && !wkStats) {   // (v0.77: also before THE LEAGUE opens) (the in-game depth chart: a plain title, your team only; the roster screen's title is a button that looks at any team)
+  if ((dcg || !unlOn('league')) && !wkStats) {   // (v0.77: also before THE LEAGUE opens) (the in-game depth chart: a plain title, your team only; the roster screen's title is a button that looks at any team)
     const b = ROSTER_TITLE_BTN;
     ctx.fillStyle = RES.line; ctx.font = 'bold 38px monospace'; ctx.textAlign = 'center'; ctx.textBaseline = 'middle'; ctx.fillText(title, b.x + b.w / 2, b.y + b.h / 2);
     drawLogo(team, b.x + 40, b.y + b.h / 2, 46); drawLogo(team, b.x + b.w - 40, b.y + b.h / 2, 46);
