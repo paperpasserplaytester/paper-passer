@@ -521,12 +521,7 @@ const TURN_ANIM = 0.18;       // seconds a player takes to visibly turn around w
 // only through a frame this narrow; homeYd = a tackle dive may turn (drawn) only during its gather, at a target this far on the other side; carry = s the body
 // eases from the last drawn pose into a new action's; turn = s for a full turn on his feet / in the air (lying = frozen)
 const ANIM_FIX = { on: true, log: false, popDeg: 40, narrow: 0.3, homeYd: 1.2, carry: 0.1, turn: { feet: TURN_ANIM, air: TURN_ANIM * 2 },
-  fall: { squash: 0.66, drop: 5 },
-  // the interaction layer (draw-only: reads the game, never writes it). braceS = s to contact a carrier braces under (only for a hit he can see), gatherS = the tackler's
-  // last steps, scanYd = how far reactScan looks, nearYd = a bystander this close to a body going down hops / leans clear, rate = channel easing (1/s),
-  // hitV = closing yd/s that makes a full-size hit, over = the small overshoot a pose entered at speed settles with (x speed / overV yd/s)
-  react: { on: true, braceS: 0.35, gatherS: 0.45, scanYd: 5, nearYd: 1.5, rate: 14, hitV: 10, over: 0.12, overV: 8,
-    brace: { drop: 1.6, lean: 0.14, turn: 0.12 }, gather: { sink: 2, lean: 0.18 }, by: { hop: 2.2, lean: 0.14 } } };   // (a fall's lean from the hit's own direction: squash / drop = how far a hit toward / away from the camera folds him)
+  fall: { squash: 0.66, drop: 5 } };   // (a fall's lean from the hit's own direction: squash / drop = how far a hit toward / away from the camera folds him)
 const RB_DOUBLE = { after: 1.2, range: 9, lineBias: 1.5 };   // a blocking back with nobody free to pick up helps a lineman double the most dangerous rusher after `after` s (within `range` yd of the QB; linemen rank `lineBias` yd closer)
 const BLOCKER_MAN = { spy: 0.5, maxBlitz: 6 };   // a defender manned up on a receiver who blocks: odds he spies the QB (a linebacker, if nobody spies yet) instead of blitzing; the most blitzers on a play
 const RB_PASS_BLOCK = 0.4;   // chance the back's pass-play assignment is to stay in and block (else he runs his route)
