@@ -1004,6 +1004,14 @@ const CHANGELOG = [
       "Home: the LEAGUE button no longer hides the first schedule stop. Roster FORMATION view: rows sit apart, so CHANGE tabs never cover a slot's tag. A press under the save list no longer lands on a hidden save slot. On a phone, drag the save list to scroll it, tap a save to pick it.",
       "Controls list fixed: V is the dive tackle. Two players: B for a field goal and N for the hint strip work before the snap.",
     ]],
+    ["REPLAYS, SCOREBOARD, SIDELINE", [
+      "An instant replay can't be opened inside another one any more: it could swap you onto the other team. RESET GAME always puts you back on your own side.",
+      "After a replay the camera eases back to the kick or snap view, and the replay camera keeps the ball in frame.",
+      "The scoreboard keeps your team on the same side from kickoff to final, also on your kicks, their drives and replays.",
+      "Officials no longer stop dead and set off again while following the play.",
+      "Rush and block moves ease in and out instead of snapping, and replays now show them.",
+      "Bench players and sideline props are drawn as sharp as the players on the field.",
+    ]],
   ] },
   { v: "v0.82", secs: [
     ["THE OFFENSE: a real playbook", [
