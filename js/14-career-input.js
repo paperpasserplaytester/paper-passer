@@ -1896,7 +1896,7 @@ function tutPromptClick(p) {
 // Any page change (menu screens, the team picker, into and out of a game): the old page, snapshotted from the
 // last frame, crumples into a paper ball (a grid of triangles folding in on itself, creases shading in) and
 // gets tossed off the bottom of the screen, uncovering the new one.
-const CRUMPLE = { unc: true, revMs: 460, revFrom: 0.62, ms: 720, fold: 0.55, gx: 8, gy: 5, ball: 95, snapK: 0.6, snapKTouch: 0.3, shades: 16, gl: true, texMax: 1600, texMaxTouch: 1024, glPaintMs: 0, lock: 0.3, goGapMs: 26, goMaxMs: 450, maxGapMs: 34, gapFrames: 2.2 };   // (v0.70: glPaintMs 60 -> 0 = nothing but the mesh runs once the fold starts; the fold waits, held flat, until a frame comes in under goGapMs after the new page's first paint (at most goMaxMs); a later frame gap over maxGapMs holds the fold instead of jumping it)   // (v0.66: gl = the GPU overlay (full resolution, every device); snapK / snapKTouch / shades are only the 2D fallback's now; glPaintMs = the page under the overlay keeps painting this long into the fold)   // (v0.62: snapKTouch 0.4 -> 0.3)   // fold = share of the time spent crumpling; snapK = the snapshot's size vs the canvas (desktop / phones); shades = crease colours kept (v0.55)
+const CRUMPLE = { unc: true, revMs: 460, revFrom: 0.62, ms: 720, fold: 0.55, gx: 8, gy: 5, ball: 95, snapK: 0.6, snapKTouch: 0.3, shades: 16, gl: true, texMax: 1600, texMaxTouch: 1024, glK: 0.36, warmMs: 2500, loadTap: true, glPaintMs: 0, lock: 0.3, goGapMs: 26, goMaxMs: 450, maxGapMs: 34, gapFrames: 2.2 };   // (v0.70: glPaintMs 60 -> 0 = nothing but the mesh runs once the fold starts; the fold waits, held flat, until a frame comes in under goGapMs after the new page's first paint (at most goMaxMs); a later frame gap over maxGapMs holds the fold instead of jumping it)   // (v0.66: gl = the GPU overlay (full resolution, every device); snapK / snapKTouch / shades are only the 2D fallback's now; glPaintMs = the page under the overlay keeps painting this long into the fold)   // (v0.62: snapKTouch 0.4 -> 0.3)   // fold = share of the time spent crumpling; snapK = the snapshot's size vs the canvas (desktop / phones); shades = crease colours kept (v0.55)
 const CRUMPLE_SH = Array.from({ length: CRUMPLE.shades * 2 + 1 }, (_, i) => { const k = (i - CRUMPLE.shades) / CRUMPLE.shades * 0.35; return k > 0 ? `rgba(40,30,10,${k.toFixed(3)})` : `rgba(255,255,255,${(-k * 0.8).toFixed(3)})`; });   // (crease shade k in -0.35..0.35, quantised)
 const crumpleSnap = document.createElement('canvas');
 crumpleSnap.width = W; crumpleSnap.height = H;
@@ -1986,7 +1986,7 @@ function drawCrumple() {
     if (crumple.full && (!crumple.go || PERF_NOW() < crumple.t0)) { ctx.save(); ctx.setTransform(RK, 0, 0, RK, PAD * RK, 0); ctx.drawImage(crumple.hiPend ? crumpleHi : crumpleSnap, -PAD, 0, W + 2 * PAD, H); spendDrawn = -1; drawSpendFx(); ctx.restore(); }
     return;
   }
-  const now2 = performance.now(), hold = !crumple.seen && !crumpleSettle(crumple, now2);
+  const now2 = performance.now(), hold = !crumple.seen && (crumple.wait || !crumpleSettle(crumple, now2));   // (lag job: wait = a save still loading under the held page)
   if (!crumple.seen && !hold) { crumple.seen = true; crumple.t0 += now2 - crumple.made; crumple.lastT = now2; } else if (crumple.seen) crumpleClamp(crumple, now2);   // (v0.60: the clock starts at the first frame actually shown: the new page's first paint (its bakes) under it used to eat the opening of the fold, a jump)
   const G = crumpleG, p = hold ? 0 : (performance.now() - crumple.t0) / G.ms;   // (v0.70: held flat at p = 0 until a frame comes in on time)
   if (p >= 1) { crumple = null; return; }
@@ -2090,6 +2090,8 @@ function cglInit() {
   } catch (e) { CGL.dead = true; CGL.gl = null; console.warn('crumple: no WebGL, 2D path', e); }
   return CGL.gl;
 }
+// (lag job: the first page turn created the WebGL context + compiled the shaders inside its tap (crUpload 79 ms on the phone, 16-23 after): made once ahead, as a chore on an idle menu)
+setTimeout(function cglWarm() { if (!CRUMPLE.gl || CGL.gl || CGL.dead) return; if (crumple || HT || typeof CO !== 'undefined' && CO) { setTimeout(cglWarm, 1000); return; } chore('cglWarm', () => { cglInit(); return false; }); }, CRUMPLE.warmMs);
 function crumpleSettle(c, now) {   // (v0.70) true once a frame came in under CRUMPLE.goGapMs since the new page's first paint (bakes, uploads: all while the old page is held flat)
   const gap = c.prevT ? now - c.prevT : 1e9; c.prevT = now; if (!c.waitT) c.waitT = now;
   return gap <= CRUMPLE.goGapMs || now - c.waitT >= CRUMPLE.goMaxMs;
@@ -2103,7 +2105,7 @@ function cglStart(src) {   // the picture into the texture (src = the canvas its
   if (!CRUMPLE.gl || PHONE_TEST.turn === '2D') return false;
   const gl = cglInit(); if (!gl || gl.isContextLost() || src.width > CGL.max || src.height > CGL.max) return false;
   try {
-    { const cap = TOUCH ? (PHONE_TEST.turnTex !== 'AUTO' ? +PHONE_TEST.turnTex : CRUMPLE.texMaxTouch) : CRUMPLE.texMax,   /* (resolution job: DEBUG TURN TEX) */ k = Math.min(1, cap / Math.max(src.width, src.height));   // (v0.72 perf: the upload was the whole pause at a page change and grew with the canvas: a scaled-down copy goes up instead; texture coords are 0-1, so the mesh is unchanged)
+    { const cap = TOUCH ? (PHONE_TEST.turnTex !== 'AUTO' ? +PHONE_TEST.turnTex : Math.min(CRUMPLE.texMaxTouch, CRUMPLE.glK * Math.max(src.width, src.height))) : CRUMPLE.texMax,   /* (lag job: glK = the phone texture's share of the canvas) */   /* (resolution job: DEBUG TURN TEX) */ k = Math.min(1, cap / Math.max(src.width, src.height));   // (v0.72 perf: the upload was the whole pause at a page change and grew with the canvas: a scaled-down copy goes up instead; texture coords are 0-1, so the mesh is unchanged)
       if (k < 1) { const sw = Math.max(2, Math.round(src.width * k)), sh = Math.max(2, Math.round(src.height * k)), sm = CGL.sm || (CGL.sm = document.createElement('canvas'));
         if (sm.width !== sw || sm.height !== sh) { sm.width = sw; sm.height = sh; }
         const sx = sm.getContext('2d'); sx.imageSmoothingEnabled = true; sx.clearRect(0, 0, sw, sh); sx.drawImage(src, 0, 0, sw, sh); src = sm; } }
@@ -2137,7 +2139,7 @@ function cglTick() {   // frame(), every frame, painted or not
   const gl = CGL.gl; if (!gl) { crumple = null; return; }
   const now = PERF_NOW(), pm = SETTINGS.perfHud;
   // v0.66: the first frame shows the old page still (the new page's first paint, its bakes, happens under it); the fold's clock starts on the next frame
-  if (!c.go && c.painted && crumpleSettle(c, now)) { c.go = true; c.t0 += now - c.made; c.lastT = now; }
+  if (!c.go && c.painted && !c.wait && crumpleSettle(c, now)) { c.go = true; c.t0 += now - c.made; c.lastT = now; }
   if (c.go) crumpleClamp(c, now);
   const p = c.go ? (now - c.t0) / crumpleG.ms : 0;
   if (p >= 1) { crumple = null; cglEnd(); return; }
@@ -3354,8 +3356,9 @@ function frame(now, bg) {   // bg: stepped by the background ticker (a hidden on
     let hold = 0;
     try { spendWatch(); const f = spendFxs[spendFxs.length - 1]; if (f) hold = Math.max(0, f.t0 + f.coins.length * SPEND.gap + SPEND.ms + 150 - performance.now()); } catch (e) {}   // (any spend still in the air, whoever started it: the button used to leave before the coins landed)
     try { hold = Math.max(hold, crumpleBusy() - performance.now()); } catch (e) {}   // (v0.58: earned credits / XP still flying, a bought spot's paper still uncrumpling)
-    fpsQuiet(0, 'page'); startCrumple(undefined, hold > 0);
-    if (hold && crumple) { crumple.t0 += hold; crumple.full = true; }
+    if (crumple && crumple.keep) crumple.keep = false;   // (lag job: the page turn already started on the tap (loadFromSlotTap): this page change is the one it was held for)
+    else { fpsQuiet(0, 'page'); startCrumple(undefined, hold > 0);
+    if (hold && crumple) { crumple.t0 += hold; crumple.full = true; } }
   }
   lastPage = page;
   if (btnSndQ && PERF_NOW() - btnSndQ.at >= btnSndQ.wait) btnSndPlay(1);   // (no page change: full level; a finger's click lands TAP_DEFER later, so it waits a little)
@@ -3414,10 +3417,16 @@ function deskSkip(now, gate, stepped) {
 // Same checks drawCrowd / fieldCacheDraw make (home team, bench kits, stand size, lighting, drive direction, scale): nothing builds twice.
 const WARM = { on: true };
 let warmSt = null, fieldWarmRK = 0, mtHeavyT = -1e9;   // (mtHeavyT: when the league tapes / a photo last did heavy work: one heavy item a frame)
-const warmDone = () => !warmSt || warmSt.step >= 3 || !WARM.on;   // (the league tapes wait for the warm-up)   // (fieldWarmRK: while gameWarm draws, the scale fieldCacheDraw bakes the field at; 0 = RK)
+const WARM_N = 6, warmDone = () => !warmSt || warmSt.step >= WARM_N || !WARM.on;   // (lag job: steps crowd, pieces, field, other direction, scoreboard, game frame)
+const warmWorld = () => !WARM.on || ONL.on || !!CO || !!warmSt && warmSt.step >= 4;   // (both drive directions baked: the show may face either way) (online / the cold open never warm up: the old way)   // (the stands and the field cache exist: the show may draw the world)   // (the league tapes wait for the warm-up)   // (fieldWarmRK: while gameWarm draws, the scale fieldCacheDraw bakes the field at; 0 = RK)
 const crowdStale = () => !crowdImg || crowdImg.home !== homeKey() || crowdImg.kit !== benchKit() || crowdImg.k !== crowdK() || crowdImg.lit !== crowdLit();
 // v0.85: the other drive direction baked too (into fieldImgAlt), so the first change of possession only swaps (it was a ~83 ms bake on a phone mid-game).
 // fieldCacheDraw bakes the flipped field under a tiny off-page transform; the next real draw swaps the two back (same key, other MIRROR).
+function fieldWarmDir(gk, mir) {   // (lag job) the field cache baked for drive direction mir at scale gk, off the page
+  if (!FIELD_CACHE.on) return;
+  const m0 = MIRROR; MIRROR = mir; ctx.save(); fieldWarmRK = gk;
+  try { ctx.setTransform(0.01, 0, 0, 0.01, -1e5, -1e5); fieldCacheDraw(); } catch (e) {} finally { fieldWarmRK = 0; ctx.restore(); MIRROR = m0; }
+}
 function fieldWarmAlt(gk) {
   if (!FIELD_CACHE.on || !fieldImg || (fieldImgAlt && fieldImgAlt.mir === -fieldImg.mir)) return;
   const m0 = MIRROR; MIRROR = -fieldImg.mir; ctx.save(); fieldWarmRK = gk;
@@ -3427,19 +3436,24 @@ function gameWarm() {
   if (!WARM.on || settingsOpen || crumple || PHOTO_SHOOT || CO || ONL.on) return;
   const lv = liteOn() ? 1 : 0, gk = rkFor(!lv && (!TUI.on || gfxHi()) ? 1 : 0, DYN_RES.on && TUI.on && gfxMode() === 'AUTO' && !lv ? 1 : 0, lv);   // (resolution job: the coming game's canvas scale: frame()'s hi / dn rules and liteLevel() as they will read once results is closed)
   const mir = mirrorFor(), sig = [homeKey(), benchKit(), crowdK(), crowdLit(), mir, gk, TUI.on].join('/');   // (mirrorFor = the direction draw() will use: the pregame show runs after the kickoff's sides are set, so a flipped field is rebuilt under it)
-  if (!warmSt || warmSt.sig !== sig) warmSt = { sig, step: crowdStale() || !fieldImg || fieldImg.hk !== homeKey() || fieldImg.mir !== mir ? 0 : 3 };
-  const S = warmSt; if (S.step >= 3) return;
+  if (!warmSt || warmSt.sig !== sig) warmSt = { sig, step: crowdStale() || !fieldImg || fieldImg.hk !== homeKey() || fieldImg.mir !== mir ? 0 : WARM_N, gk };
+  const S = warmSt; if (S.step >= WARM_N) return;
+  if (S.step === WARM_N - 1 && !results && !HT) { S.step++; return; }   // (lag job: a show skipped mid-warm-up: the game's own draw() is that frame)
   menuMoving = true;   // (keeps the menu painting until the warm-up is through)
-  if (results && results.screen === 'matchup' && (!mtSettled() || performance.now() - mtHeavyT < 8)) return;   // (playtest 3: never during the matchup entrance, never in a frame the league tapes already worked in)
+  if (results && results.screen === 'matchup' && !mtSettled() || performance.now() - mtHeavyT < 8) return;   // (lag job: one heavy item a frame on every screen, the show too)   // (playtest 3: never during the matchup entrance, never in a frame the league tapes already worked in)
   if (S.step === 0) {
     if (!lightGfx() && crowdStale()) {
-      if (results && results.screen === 'matchup') { crowdRebuildSoon(); return; }   // (playtest 3: the stands baked a few ms a frame (the 'crowd' chore), not one ~120 ms paint; the step waits until it is through)
-      buildCrowd();
+      crowdRebuildSoon(); return;   // (playtest 3: the stands baked a few ms a frame (the 'crowd' chore), not one ~120 ms paint; the step waits until it is through)   // (lag job: under the show too: it called buildCrowd() whole, 105 ms on the phone)
     }
-    if (crowdJ) return;
+    if (crowdJ && !crowdJ.swapped) return;   // (lag job: the seated set swapped in is enough to draw: the standing fans keep baking in their slices)
   }
   else if (S.step === 1) { if (crowdImg) for (const v of crowdCanvases(crowdImg)) if (v.width) ctx.drawImage(v, 0, 0, 2, 2, -PAD - 9, -9, 1, 1); }   // (each stand piece drawn once, off the page)
-  else { ctx.save(); fieldWarmRK = gk; try { draw(); } catch (e) {} fieldWarmRK = 0; ctx.restore(); perfNote('warm'); fieldWarmAlt(gk); }   // (fieldCacheDraw bakes at the game's scale, not the menu's)   // (the field cache + one whole game frame, painted over below)
+  // (lag job: the old step 2 was one 429 ms frame on the phone: the field bake, its other direction, the scoreboard and a whole game frame. Now one a frame.)
+  else if (S.step === 2) fieldWarmDir(gk, mir);   // (the field at the game's scale: the show's own drawField reads the same scale (pfWorld), so it is baked once)
+  else if (S.step === 3) fieldWarmAlt(gk);
+  else if (S.step === 4) { ctx.save(); try { drawScoreboardNow(); } catch (e) {} ctx.restore(); }   // (the scoreboard sprite; painted over below)
+  else { ctx.save(); fieldWarmRK = gk; try { draw(); } catch (e) {} fieldWarmRK = 0; ctx.restore(); perfNote('warm'); }   // (one whole game frame, painted over below)
+  mtHeavyT = performance.now();   // (fieldCacheDraw bakes at the game's scale, not the menu's)   // (the field cache + one whole game frame, painted over below)
   S.step++;
 }
 // v0.74: a paint that throws between a save() + clip() and its restore() leaves that clip on the canvas for every later frame (the guest's missing top bar).
@@ -3476,7 +3490,7 @@ function paintFrame(paintT0, pm, now) {
   const d0 = ctxDepth; try {   // (a throw anywhere below is logged and the frame still gets brightPass: a skipped pass = a darker frame)
   if (CER && !CER.sim) { gameWarm(); cerFrame(); if (pm) pt = perfMark('cer', pt); }   // (v0.79 the trophy ceremony / walk-off before the result screen)
   else if (hl && hl.bg) { if (results.screen === 'result') { reelBgDraw(); if (pm) pt = perfMark('reel', pt); } drawMenus(); if (pm) pt = perfMark('menus', pt); }   // (the end-of-game reel: the plays, then the result screen over them)
-  else if (hl) { draw(); if (hl) drawHlBar(); hlDelStep(); if (hl) drawHlDel(); if (pm) pt = perfMark('hl', pt); } else if (HT) { gameWarm(); drawHalfShow(); if (pm) pt = perfMark('half', pt); } else if (results) { if (results.screen === 'matchup') gameWarm(); if (!settingsOpen || MENU_PACE.underSettings) { drawMenus(); if (pm) pt = perfMark(crumple ? (crumple.painted ? 'menusUC' : 'menusUC1') : 'menus', pt); } } else { draw(); if (pm) pt = perfMark('draw', pt); }   // (v0.55: settings starts with a full-screen desk: the menu under it isn't drawn)
+  else if (hl) { draw(); if (hl) drawHlBar(); hlDelStep(); if (hl) drawHlDel(); if (pm) pt = perfMark('hl', pt); } else if (HT) { gameWarm(); if (warmSt) warmSt.sh = true; if (HT.wait) pgWaitFrame(); else drawHalfShow(); if (pm) pt = perfMark('half', pt); } else if (results) { if (results.screen === 'matchup') gameWarm(); if (!settingsOpen || MENU_PACE.underSettings) { drawMenus(); if (pm) pt = perfMark(crumple ? (crumple.painted ? 'menusUC' : 'menusUC1') : 'menus', pt); } } else { if (warmSt && warmSt.sh && !warmDone() && !liveNow()) gameWarm(); draw(); if (pm) pt = perfMark('draw', pt); }   // (lag job: a skipped show's leftover warm-up keeps its one-item frames)   // (v0.55: settings starts with a full-screen desk: the menu under it isn't drawn)
   if (settingsOpen) { drawSettings(); if (pm) pt = perfMark('settings', pt); }
   if (slotUI) { drawSlots(); if (pm) pt = perfMark('slots', pt); }
   if (crumple) { drawCrumple(); if (crumple) crumple.painted = true; if (pm) pt = perfMark('crumple', pt); }

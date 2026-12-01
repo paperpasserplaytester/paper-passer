@@ -986,6 +986,9 @@ const CHANGELOG = [
       "No freezes in replays and highlight reels.",
       "Fewer hitches on phones and laptops: the field, the sidelines, the scoreboard, the announcers and the rain no longer rebuild mid-game.",
       "A late frame no longer makes the game skip ahead on a 30 FPS phone.",
+      "Loading a save turns the page at once, and page turns no longer stall on phones.",
+      "No more long freeze as the pregame show starts: the stadium and the field load bit by bit behind the show, and the last card waits for them.",
+      "Livelier pregame warm-ups: QBs take real drops and throw to receivers running real routes, DBs backpedal and break, linemen punch, kickers kick at the uprights and returners field punts.",
     ]],
     ["DIFFICULTY OVERHAUL", [
       "Each difficulty step means more: the CPU QB's accuracy, reads and play calls, pursuit angles, ball security and your catching / awareness / throw window now spread about three times wider from DOODLE to PLAYBOOK LEGEND.",

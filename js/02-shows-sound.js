@@ -1147,11 +1147,14 @@ function hsAdvance() {
   else if (s.k === 'lgclips') lgSceneStart(s, 0);
 }
 function hsEnd() { lgSceneOff(); if (PFS && !PFS.n) PFS = null; LG_TAPES.clear(); const a = HT && HT.after; if (HT && performance.now() - showEscAt < 600) paused = false; HT = null; HTS.clips = []; HTS.cards = []; if (a) a(); }   // (the clips are let go here: the tapes are the biggest thing the show holds)
-function hsNext() { if (!HT) return; if (hl && hl.mode === 'half') hlClose(); else if (!lgClipNext()) hsAdvance(); }   // (during the staged league clips: the next clip first)
+function hsNext() { if (!HT || HT.wait && !HT.skip) return; if (hl && hl.mode === 'half') hlClose(); else if (!lgClipNext()) hsAdvance(); }   // (during the staged league clips: the next clip first)
 let hsSkipNext = false;   // Esc on the halftime banner / card: the show is skipped before it starts
 let showEscAt = -1e9;  // when Esc last skipped a pregame / halftime show
 function hsSkip() { if (!HT) return; showEscAt = performance.now(); HT.skip = true; hsNext(); }
-function hsTick() { if (HT && !hl && performance.now() - HT.t0 > (HT.pre ? HALFTIME.preSecs : HALFTIME.cardSecs) * 1000) hsAdvance(); }   // (the pregame cards move on by themselves after preSecs; a click anywhere skips one)
+function hsTick() { if (!HT || HT.wait || hl) return; const el = performance.now() - HT.t0, T0 = (HT.pre ? HALFTIME.preSecs : HALFTIME.cardSecs) * 1000;
+  if (el <= T0) return;
+  if (HT.pre && HT.i === HT.segs.length - 1 && el < T0 + PREGAME_FIELD.holdMax * 1000 && pgBusy()) return;   // (lag job: the last pregame card covers the loading; a skip still skips)
+  hsAdvance(); }   // (the pregame cards move on by themselves after preSecs; a click anywhere skips one)
 const HS_BAR = { skip: { x: W - 140, y: H - 36, w: 120, h: 32 } };
 function hsBarClick(pt) { }   // (no NEXT / FINISH button any more: cards move on by themselves, a click anywhere = next, SKIP is a hold: HSK)
 // hold to skip the pregame / halftime show, the cold open's way (COLD.skip: time, zone, touch size, a still finger): hold the bottom right corner,
@@ -1776,14 +1779,46 @@ function pgTry() {
   pgPending = false;
   if (!hsOn() || simGame || simFast || SETTINGS.pregame === false || (exhibition && exhibition.testId) || game.over) return;
   if (season && !exhibition && (LEAGUE.firstRun === 'game' && !LEAGUE.firstPlayed || LEAGUE.ft && LEAGUE.ft.g === 1)) return;   // (a franchise's first ever game / the field tutorial's game 1: straight to the kickoff)
-  const segs = [], add = (key, k, fn) => { if (!pgOn(key)) return; let d = null; try { d = fn(); } catch (e) { console.warn('pregame ' + k, e); } if (d) segs.push({ k, data: d }); };
+  const segs = [], add = (key, k, fn) => { if (pgOn(key)) segs.push({ k, fn }); };   // (lag job: only listed here; each card's data is built in a frame of its own by pgWaitFrame)
   if (MATCH.playoff && po) { add('title', 'title', pgTitle); if (!showsShort()) { if (po.round >= 2) add('path', 'path', pgPath); if (po.round === PO_ROUNDS.length - 1) add('stars', 'stars', pgStars); } }   // (v0.79 playoff pregame: the round stamped, the runs, the bowl's stars)
   if (!showsShort() || !segs.length) { if (!showsShort()) add('historic', 'hist', pgHist), add('qb', 'qb', pgQB), add('def', 'def', pgDef); add('match', 'match', pgMatch); }
   if (showsShort() && segs.length > 1) segs.length = 1;   // (SHORT: one card)
   if (!segs.length) return;
-  HT = { segs, i: -1, t0: 0, after: null, skip: false, pre: true };
-  hsAdvance();
+  HT = { segs: [], jobs: segs, ji: 0, i: -1, t0: 0, after: null, skip: false, pre: true, wait: true };   // (lag job: wait = the cards' data and the scene are still being built, one item a frame, over the backdrop)
 }
+// lag job: the show's first frames. pgTry used to build every card's data, the scene (pfBuild) and the first card in one frame, on top of the stands and the field
+// (220 + 429 ms frames on the phone). Now: one card's data a frame, then the scene, then card 1; never in a frame gameWarm already worked in (mtHeavyT).
+function pgWaitFrame() {
+  const H0 = HT;
+  if (performance.now() - mtHeavyT >= 8) {
+    if (H0.ji < H0.jobs.length) { const j = H0.jobs[H0.ji++]; let d = null; try { d = j.fn(); } catch (e) { console.warn('pregame ' + j.k, e); } if (d) H0.segs.push({ k: j.k, data: d }); mtHeavyT = performance.now(); }
+    else if (!H0.built) { H0.built = true; if (H0.segs.some(hsOnField)) { pfBuild(); PFS.wIn = null; } mtHeavyT = performance.now(); }
+    else { H0.wait = false; if (!H0.segs.length) { HT = null; return; } hsAdvance(); }
+  }
+  pfBackdropDraw(1);
+}
+function pgBusy() {   // (lag job) work the game still needs before its first frame: the last pregame card holds for it (PREGAME_FIELD.holdMax)
+  if (!warmDone() || (typeof crowdJ !== 'undefined' && crowdJ)) return true;
+  for (let i = 0; i < CHORE_Q.length; i++) if (!CHORE_Q[i].keep) return true;
+  return false;
+}
+function pfBackdropDraw(a) {   // (lag job) a plain turf sheet baked once (PAD-wide, rebaked when PAD changes): under the cards until the stands and the field exist
+  let B = PFS_BG;
+  if (!B || B._w !== W + 2 * PAD || B.dk !== darkOn()) {
+    if (B) freeCanvas(B);
+    B = PFS_BG = ctxBake(-PAD, 0, W + 2 * PAD, H, () => {
+      const g = ctx.createLinearGradient(0, 0, 0, H); g.addColorStop(0, '#2f4a2b'); g.addColorStop(0.5, '#4a6e42'); g.addColorStop(1, '#2f4a2b');
+      ctx.fillStyle = g; ctx.fillRect(-PAD, 0, W + 2 * PAD, H);
+      ctx.strokeStyle = 'rgba(255,255,255,0.10)'; ctx.lineWidth = 3;
+      for (let i = -6; i <= 6; i++) { const x = W / 2 + i * 110; ctx.beginPath(); ctx.moveTo(x - 30, H * 0.18); ctx.lineTo(x + 30, H * 0.9); ctx.stroke(); }
+    });
+    B.dk = darkOn();
+  }
+  if (a <= 0) return;
+  if (a < 1) { ctx.save(); ctx.globalAlpha = a; ctx.drawImage(B, B._x, B._y, B._w, B._h); ctx.restore(); }
+  else ctx.drawImage(B, B._x, B._y, B._w, B._h);
+}
+let PFS_BG = null;
 const pgTop = (t, grp) => hsBest([...startersOf(t)].filter(p => p.name && grp.includes(p.group)), p => p.stars || 0);
 function pgStats(p) {   // his stat history: { all, seas } sums (null = none), best single-game value of a counter
   const yr = LEAGUE && season && !exhibition ? LEAGUE.year : -1, all = pstGames(p.name).filter(g => g.yr), seas = all.filter(g => g.yr === yr);
@@ -1982,7 +2017,7 @@ function drawHsMatch(s) {
 // LOOKS ONLY: camX / camY / zoom / passPull / kits / ball are put back after every paint (pfWorld), no game random numbers (pfRnd = a hash), allPlayers() is
 // only read for one man to clone. The same scene engine stages the trophy ceremony and the walk-off (// --- trophy ceremony, below).
 const PREGAME_FIELD = { on: true, men: 16, menTouch: 8, lite: 4, panSpeed: 1, zWide: 1.05, zMid: 1.6, zClose: 1.9, endBlend: 1.4, reveal: 0.35,
-  count: 0.6, ring: 0.25, out: 0.25, rise: 20, line: 0.3, rowY: 214, rowStep: 56, colL: 330, colR: 950, tq: 4 };   // men = warmup bodies (touch / lite caps); z* = shot sizes x replayZoom; count / ring / out / line = s
+  count: 0.6, ring: 0.25, out: 0.25, rise: 20, line: 0.3, rowY: 214, rowStep: 56, colL: 330, colR: 950, tq: 4, worldIn: 0.5, holdMax: 2 };   // (lag job: worldIn = s the world fades in over the backdrop once the stands and the field exist; holdMax = s the last card may wait for the loading)   // men = warmup bodies (touch / lite caps); z* = shot sizes x replayZoom; count / ring / out / line = s
 let PFS = null;
 const showsShort = () => SETTINGS.shows === 'SHORT';   // (v0.79 SHOWS: SHORT = one pregame card on a held wide shot, the halftime reel only, no road / stars / ceremony / walk-off)
 const pfRnd = i => { const x = Math.sin(i * 127.1 + 311.7) * 43758.5453; return x - Math.floor(x); };   // (a hash: never the game's random numbers)
@@ -2037,9 +2072,87 @@ function pfBuild() {
       PFS.men.push(m); n++;
     }
   }
+  try { pfDrills(); } catch (e) { console.warn('pregame drills', e); for (const m of PFS.men) m.pl = null; PFS.sc = null; }   // (lag job: the drills; a bad table falls back to the old maths)
   pfStep(0);
 }
+// lag job phase 3: the warm-ups as drills. PF_DRILLS = drill -> keyed legs [second, along (yd, + = his drive direction), across (yd, x his side sign), facing (+1 = his
+// drive direction), pose, ease (0 smooth, 1 straight)]; a man's spot is a pure function of the scene clock (no state), each drill loops. Poses: 'up' hands up,
+// 'throw' the game's throw (act clock from the leg's start), 'ball' carrying, 'kw' kick wind-up, 'ks' the swing. Receivers' routes come from ROUTES (built once in
+// pfDrills), the ball's flights from the same legs (pfBallsD). Few variations: PF_SCRIPTS, one picked by a hash of the week + the home team.
+const PF_DRILLS = {
+  qb: { L: 5, legs: [[0, 0, 0, 1, ''], [0.25, 0, 0, 1, 'ball'], [1.05, -5, 0, 1, 'ball'], [1.3, -5, 0, 1, 'throw'], [1.8, -5, 0, 1, ''], [3.1, -5, 0, 1, ''], [4.5, 0, 0, 1, ''], [5, 0, 0, 1, '']] },
+  ol: { L: 3.2, legs: [[0, 0, 0, 1, ''], [0.55, 0, 0, 1, ''], [0.85, -0.8, 0, 1, 'up'], [1.9, -1.05, 0.25, 1, 'up'], [2.4, -0.5, 0, 1, ''], [3.2, 0, 0, 1, '']] },
+  dl: { L: 3.2, legs: [[0, 0, 0, -1, ''], [0.55, 0, 0, -1, ''], [0.85, -1.0, 0, -1, 'up'], [1.9, -1.3, 0.25, -1, 'up'], [2.4, -0.4, 0, -1, ''], [3.2, 0, 0, -1, '']] },
+  k: { L: 5, legs: [[0, -1.5, -0.7, 1, ''], [0.55, -1.5, -0.7, 1, 'kw'], [1.05, -0.25, -0.12, 1, 'kw', 1], [1.25, 0.15, 0, 1, 'ks'], [1.9, 0.5, 0.05, 1, ''], [3.2, 0.5, 0.05, 1, ''], [4.4, -1.5, -0.7, 1, ''], [5, -1.5, -0.7, 1, '']] },
+  db: { L: 4.6, legs: [[0, 0, 0, -1, ''], [0.35, 0, 0, -1, ''], [1.55, 5, 0, -1, '', 1], [1.75, 5.25, 0, -1, ''], [2.45, 3, 3.5, -1, '', 1], [3.0, 2.6, 4, -1, ''], [4.6, 0, 0, -1, '']] },
+  bq: { L: 2.8, legs: [[0, 0, 0, 1, 'throw'], [0.5, 0, 0, 1, ''], [1.95, 0, 0, 1, 'up'], [2.2, 0, 0, 1, 'ball'], [2.8, 0, 0, 1, 'ball']] },
+  wc: { L: 2.8, legs: [[0, 0, 0, 1, ''], [0.55, 0, 0, 1, 'up'], [0.8, 0, 0, 1, 'ball'], [1.4, 0, 0, 1, 'throw'], [1.9, 0, 0, 1, ''], [2.8, 0, 0, 1, '']] },
+  ret: { L: 5, legs: [[0, -2, 1.5, -1, ''], [1.6, 0, 0, -1, ''], [2.1, 0, 0, -1, 'up'], [2.4, 0, 0, -1, 'ball'], [3.6, -3.5, 0, -1, 'ball', 1], [3.8, -3.6, 0, -1, ''], [5, -2, 1.5, -1, '']] }
+};
+const PF_SCRIPTS = [   // r = the four routes in turn (ROUTES keys), sd = which side of the field the pass drill is on, k = the kicker's spot (yd from his quarter of the field)
+  { r: ['slant', 'speedOutDeep', 'curl', 'go'], sd: 1, k: 5 },
+  { r: ['curl', 'go', 'stick', 'slant'], sd: -1, k: 8 },
+  { r: ['speedOut', 'seam', 'curl', 'slant2'], sd: 1, k: 3 }
+];
+const PF_PASS = { rel: 1.5, wrSpd: 7.2, air: 0.32, airYd: 0.045, arc: 0.11, kAir: 1.6, retAir: 2.4, catchAir: 0.6 };   // release s into the rep, route speed (yd/s), flight = air + airYd x yd, arc height x distance; kick / punt / catch-pair hang (s)
+function pfSeg(legs, u) { let i = 0; while (i < legs.length - 2 && u >= legs[i + 1][0]) i++; return i; }
+function pfK(legs, i, u) { const a = legs[i], b = legs[i + 1], k0 = b[0] > a[0] ? Math.min(1, Math.max(0, (u - a[0]) / (b[0] - a[0]))) : 1; return b[5] ? k0 : pfSm(k0); }
+function pfDrillAt(m) {   // a drill man's spot and pose at the scene clock (pure)
+  const D = m.pl, u = pfMod(PFS.t + m.po - m.pw, m.pL), i = pfSeg(D, u), a = D[i], b = D[i + 1], k = pfK(D, i, u), pose = a[4];
+  m.x = m.ax + m.pd * (a[1] + (b[1] - a[1]) * k) * YL; m.y = m.ay + m.ps * (a[2] + (b[2] - a[2]) * k) * YD; m.face = m.pd * (u >= b[0] ? b[3] : a[3]);
+  m.armsUp = pose === 'up'; m.hasBall = pose === 'ball';
+  if (pose === 'throw') { m.action = 'throw'; m.act = m.pact; m.pact.t = u - a[0]; } else if (m.action === 'throw') { m.action = null; m.act = null; }
+  m.kickWind = pose === 'kw' ? 1 : 0; m.kickSwing = pose === 'ks'; m.kickK = pose === 'ks' ? Math.min(1, (u - a[0]) / 0.3) : 0;
+}
+function pfAt(legs, u, o) {   // the along / across yd of legs at u (the catch spot, built once); o = scratch { x, y }
+  const i = pfSeg(legs, u), a = legs[i], b = legs[i + 1], k = pfK(legs, i, u);
+  o.x = a[1] + (b[1] - a[1]) * k; o.y = a[2] + (b[2] - a[2]) * k; return o;
+}
+function pfRoute(name) {   // a receiver's rep from a ROUTES shape: release, stem, break (straight legs at route speed), on past the last point unless it sits
+  const R = ROUTES[name] || ROUTES.slant, pts = R.pts, legs = [[0, 0, 0, 1, ''], [0.35, 0, 0, 1, '']], sp = PF_PASS.wrSpd;
+  let t = 0.35, x = 0, y = 0;
+  for (const q of pts) { t += Math.hypot((q[0] - x) * YL / YD, q[1] - y) / sp; x = q[0]; y = q[1]; legs.push([t, x, y, 1, '', 1]); }
+  if (!R.stop) { const a = pts[pts.length - 1], b = pts.length > 1 ? pts[pts.length - 2] : [0, 0], l = Math.hypot(a[0] - b[0], a[1] - b[1]) || 1; x += (a[0] - b[0]) / l * 9; y += (a[1] - b[1]) / l * 9; t += 9 / sp; legs.push([t, x, y, 1, '', 1]); }
+  else { t += 2; legs.push([t, x, y, -1, '']); }
+  return { legs, end: t };
+}
+function pfDrills() {   // (pfBuild, once) the script, every man's anchor / legs, the receivers' routes timed to the QB's release
+  const wk = season && season.week || 0, hk = String(homeKey()); let h = wk * 31;
+  for (let i = 0; i < hk.length; i++) h += hk.charCodeAt(i) * (i + 7);
+  const SC = PF_SCRIPTS[Math.floor(pfRnd(h) * PF_SCRIPTS.length) % PF_SCRIPTS.length], P = PF_PASS, o = { x: 0, y: 0 };
+  for (const m of PFS.men) {
+    const k = m.pk, D = PF_DRILLS[k], d = m.pd, cx = m.pcx, sg = SC.sd * (m.pme ? 1 : -1);
+    if (!D || k === 'wr') continue;
+    m.pl = D.legs; m.pL = D.L; m.pw = 0; m.ps = 1; m.pact = { t: 0, dur: 0.5 };
+    if (k === 'qb') { m.ax = cx; m.ay = MID - sg * 6 * YD; }
+    else if (k === 'ol' || k === 'dl') { m.ax = cx - d * (k === 'ol' ? 6 : 4) * YL; m.ay = MID + sg * 14 * YD; }
+    else if (k === 'k') { m.ax = m.psx = cx + d * SC.k * YL; m.ay = m.psy = MID + sg * 9 * YD; m.ps = sg; }
+    else if (k === 'db') { m.ax = m.psx; m.ay = m.psy = MID + sg * (2 + 4 * m.pj) * YD; m.ps = m.pj ? sg : -sg; }
+    else if (k === 'bq' || k === 'wc') { m.ax = cx - d * (k === 'bq' ? 17 : 7) * YL; m.ay = MID - sg * 18 * YD; if (k === 'wc') m.pd = -d; }
+    else if (k === 'ret') { m.ax = m.psx; m.ay = m.psy = MID; }
+  }
+  for (let i = 0; i < 2; i++) {
+    const q = PFS.qb[i], R = PFS.wr[i], n = Math.max(1, R.length), Lp = PF_DRILLS.qb.L;
+    for (let j = 0; j < R.length; j++) {
+      const m = R[j], sg = SC.sd * (m.pme ? 1 : -1), rt = pfRoute(SC.r[j % SC.r.length]);
+      m.ax = m.psx = m.pcx + m.pd * YL; m.ay = m.psy = MID - sg * (11 + 1.4 * j) * YD; m.ps = sg; m.pact = { t: 0, dur: 0.5 }; m.pw = j * Lp; m.pL = n * Lp;
+      // the catch: the ball leaves the QB at rel and meets him where his legs have him (a few passes: the flight depends on the distance)
+      let ct = P.rel + 0.8;
+      for (let it = 0; it < 3; it++) { pfAt(rt.legs, ct, o);
+        const qx = q ? q.ax - m.pd * 4.6 * YL : m.ax, qy = q ? q.ay : m.ay, ax = m.ax + m.pd * o.x * YL, ay = m.ay + sg * o.y * YD; ct = P.rel + P.air + P.airYd * Math.hypot((ax - qx) / YL, (ay - qy) / YD); }
+      ct = Math.min(ct, rt.end - 0.05);
+      const c = pfAt(rt.legs, ct, { x: 0, y: 0 }), hu = pfAt(rt.legs, ct - 0.3, { x: 0, y: 0 }), L2 = [], back = n * Lp - 0.6;
+      for (const g of rt.legs) if (g[0] < ct - 0.3) L2.push(g);
+      const ux = c.x + 4, uy = c.y * 0.6;   // (upfield with it, then a jog back to the line on the outside)
+      L2.push([ct - 0.3, hu.x, hu.y, 1, 'up', 1], [ct, c.x, c.y, 1, 'ball', 1], [ct + 0.8, ux, uy, 1, 'ball', 1], [ct + 1.1, ux, uy, -1, ''],
+        [Math.max(ct + 1.2, Math.min(back - 1.2, ct + 3.4)), 1, -3, -1, ''], [back, 0, -3, -1, ''], [n * Lp - 0.1, 0, 0, 1, ''], [n * Lp, 0, 0, 1, '']);
+      m.pl = L2; m.pct = ct; m.pcx2 = m.ax + m.pd * c.x * YL; m.pcy2 = m.ay + sg * c.y * YD;
+    }
+  }
+  PFS.sc = SC;
+}
 function pfPos(m) {   // where a warmup man is at the scene clock: pure maths (no state but his own spot / velocity for the legs)
+  if (m.pl) { pfDrillAt(m); return; }
   const P = PREGAME_FIELD, d = m.pd, cx = m.pcx, T = PFS.t + m.po, L = YL, Y = YD, tq = P.tq;
   let x = cx, y = MID, f = d, up = false;
   switch (m.pk) {
@@ -2099,11 +2212,13 @@ function pfStep(dt) {
 }
 function pfBallAt(x0, y0, x1, y1, u, h, z0, z1, kind) {   // kind 0 spiral, 1 end over end, 2 lying still (one scratch ball, drawn by the game's own drawBallBody)
   const b = PFS.b; b.x = x0 + (x1 - x0) * u; b.y = y0 + (y1 - y0) * u; b.z = kind === 2 ? 0 : Math.max(0, (z0 + (z1 - z0) * u) * S + Math.sin(Math.PI * u) * h);
-  b.nose = Math.atan2(y1 - y0, x1 - x0); b.inAir = kind === 0; b.loose = kind !== 0; b.spiral = PFS.t * 28; b.rot = kind === 1 ? PFS.t * 16 : 0.5;
+  b.nose = kind === 3 ? 0 : Math.atan2(y1 - y0, x1 - x0); b.inAir = kind === 0; b.loose = kind === 1 || kind === 2; b.spiral = kind === 3 ? 0 : PFS.t * 28; b.rot = kind === 1 ? PFS.t * 16 : 0.5;   // (kind 3 = in his hands: no spin)
   if (kind === 1) { PFS.tb.dx = Math.cos(b.nose); PFS.tb.dy = Math.sin(b.nose); b.tumbling = PFS.tb; } else b.tumbling = null;
   ball = b; drawBallBody();
 }
+function pfHeld(m) { pfBallAt(m.x + m.face * 0.32 * YD, m.y + 0.15 * YD, m.x, m.y, 0, 0, m.armsUp ? 44 : 27, 0, 3); }
 function pfBalls() {
+  if (PFS.sc) return pfBallsD();
   const P = PREGAME_FIELD, L = YL, Y = YD;
   for (let i = 0; i < 2; i++) {
     const q = PFS.qb[i];
@@ -2119,12 +2234,32 @@ function pfBalls() {
   const r = PFS.ret;
   if (r) { const u = pfMod(PFS.t + r.po, 5); if (u < 2.4) pfBallAt(r.psx - r.pd * 18 * L, r.psy, r.psx + r.pd * 1.2 * L, r.psy, u / 2.4, 22 * Y, 20, 40, 0); }
 }
+function pfBallsD() {   // (lag job) the drills' balls, from the same legs as the men: in the QB's hands, the pass (released at PF_PASS.rel, timed by distance), the catch and carry
+  const P = PF_PASS, L = YL, Y = YD;
+  for (let i = 0; i < 2; i++) {
+    const q = PFS.qb[i], R = PFS.wr[i];
+    if (q && q.pl && R.length) { const Lp = PF_DRILLS.qb.L, T = PFS.t + q.po, u = pfMod(T, Lp), r = R[Math.floor(T / Lp) % R.length];
+      if (u < P.rel) pfHeld(q);
+      else if (u < r.pct) { const x0 = q.ax - q.pd * 4.6 * L, y0 = q.ay, dd = Math.hypot((r.pcx2 - x0) / L, (r.pcy2 - y0) / Y); pfBallAt(x0, y0, r.pcx2, r.pcy2, (u - P.rel) / (r.pct - P.rel), P.arc * dd * Y, 52, 40, 0); }
+      else if (r.hasBall) pfHeld(r); }
+    const k = PFS.k[i];
+    if (k && k.pl) { const u = pfMod(PFS.t + k.po, PF_DRILLS.k.L), d = k.pd, tx = k.ax + d * 0.45 * L, ty = k.ay, gx = d > 0 ? POST_X + 4 * L : -ENDZONE - 4 * L;
+      if (u < 1.25 || u > 4.6) pfBallAt(tx, ty, tx, ty, 0, 0, 0, 0, 2); else if (u < 1.25 + P.kAir) pfBallAt(tx, ty, gx, MID, (u - 1.25) / P.kAir, Math.abs(gx - tx) * 0.18, 0, 130, 1); }
+    const a = PFS.cp[i][0], c = PFS.cp[i][1];
+    if (a && c && a.pl && c.pl) { const u = pfMod(PFS.t + a.po, PF_DRILLS.bq.L);
+      if (u < 0.2) pfHeld(a); else if (u < 0.8) pfBallAt(a.x + a.face * 0.4 * Y, a.y, c.x, c.y, (u - 0.2) / P.catchAir, 1.4 * Y, 50, 42, 0);
+      else if (u < 1.6) pfHeld(c); else if (u < 2.2) pfBallAt(c.x + c.face * 0.4 * Y, c.y, a.x, a.y, (u - 1.6) / P.catchAir, 1.4 * Y, 50, 42, 0); else pfHeld(a); }
+  }
+  const r = PFS.ret;
+  if (r && r.pl) { const u = pfMod(PFS.t + r.po, PF_DRILLS.ret.L);
+    if (u < P.retAir) pfBallAt(r.ax - r.pd * 38 * L, r.ay - 4 * Y, r.ax, r.ay, u / P.retAir, 24 * Y, 30, 44, 0); else if (r.hasBall) pfHeld(r); }
+}
 function pfCam(s, tau) {   // one scripted move a card (PFS.cam: centre + shot size x replayZoom)
   const P = PREGAME_FIELD, C = PFS.cam, D = HALFTIME.preSecs, u = pfSm(tau * P.panSpeed / D), k = s ? s.k : '';
   C.x = FIELD / 2; C.y = MID; C.k = P.zWide;
   if (PFS.lite) return;   // (performance / SHORT: one held wide shot)
   if (k === 'hist') { C.x = -0.4 * ENDZONE + (FIELD / 2 + 0.4 * ENDZONE) * u; C.k = P.zWide * 0.95 + (P.zMid * 0.85 - P.zWide * 0.95) * u; }
-  else if (k === 'qb') { const h = tau < D / 2 ? 0 : 1, q = PFS.qb[h] || PFS.qb[1 - h]; if (q) { const v = pfSm((tau - h * D / 2) * P.panSpeed / (D * 0.3)); C.x = q.pcx - q.pd * 1.5 * YL + q.pd * 20 * YL * (1 - v); C.y = MID - 8 * YD; C.k = P.zClose; } }
+  else if (k === 'qb') { const h = tau < D / 2 ? 0 : 1, q = PFS.qb[h] || PFS.qb[1 - h]; if (q) { const v = pfSm((tau - h * D / 2) * P.panSpeed / (D * 0.3)); C.x = q.pcx - q.pd * 1.5 * YL + q.pd * 20 * YL * (1 - v); C.y = q.ay != null ? q.ay - 2 * YD : MID - 8 * YD; C.k = P.zClose; } }   // (lag job: on the drill's QB spot)
   else if (k === 'def') { const d = PFS.db[0] || PFS.db[1]; if (d) { C.x = d.psx + d.pd * (-4 + 14 * u) * YL; C.y = d.psy + 2 * YD; C.k = P.zClose * 1.05; } }
   else if (k === 'match' && PFS.mo) { C.x = FIELD / 2; C.y = MID - 5 * YD; C.k = P.zClose * (0.95 + 0.12 * u); }
   else if (k === 'path') { C.x = FIELD / 2 + 8 * YL * Math.sin(tau * 0.25); C.k = P.zWide * 1.05; }
@@ -2144,7 +2279,8 @@ function pfWorld() {   // the world under the scene: field (its cache), stands, 
     ctx.beginPath(); ctx.rect(-PAD, 0, W + 2 * PAD, H); ctx.clip();
     ctx.translate(W / 2, viewCenterY());
     const z = camZ(); ctx.scale(MIRROR * z, z); ctx.translate(-camX, -camY);
-    drawField();
+    fieldWarmRK = warmSt && warmSt.gk || 0;   // (lag job: the field cache at the coming game's scale: the one bake gameWarm made, not a second at the menu's)
+    try { drawField(); } finally { fieldWarmRK = 0; }
     if (SL.on) slDrawSide(0);
     drawGoalPost(POST_X, 1, 'base'); drawGoalPost(-ENDZONE, -1, 'base');
     const O = PFS.ord, cull = (W / 2 + PAD) / z + 6 * YD; O.length = 0;
@@ -2171,7 +2307,8 @@ function pfFrame(s) {
   for (const m of [PFS.mo, PFS.md]) if (m) m.hide = s.k !== 'match';
   try { pfStep(dt); pfCam(s, tau); } catch (e) { if (!PFS.err) { PFS.err = e; console.warn('pregame field', e); } }
   PFS.fin = HT.pre && HT.i === HT.segs.length - 1 ? pfSm((tau - (HALFTIME.preSecs - PREGAME_FIELD.endBlend)) / PREGAME_FIELD.endBlend) : 0;
-  pfWorld();
+  { const ok = warmWorld(); if (PFS.wIn == null) PFS.wIn = ok ? -1e9 : 0; if (ok && !PFS.wIn) PFS.wIn = now;   // (lag job: no world until the stands and the field cache exist: the backdrop, then a fade)
+    if (ok) pfWorld(); pfBackdropDraw(ok ? 1 - pfSm((now - PFS.wIn) / 1000 / PREGAME_FIELD.worldIn) : 1); }
   ctx.save();
   try { pfCard(s, tau); } catch (e) { if (!PFS.err) { PFS.err = e; console.warn('pregame card', e); } } finally { ctx.restore(); }
 }

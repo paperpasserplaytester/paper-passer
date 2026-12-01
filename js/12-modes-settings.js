@@ -6384,6 +6384,13 @@ function autoAssignSlot() {   // a brand-new career: saved at once, to the first
   curSlot = null;
   if (i >= 0) saveToSlot(i, true);
 }
+// (lag job: loadFromSlot took 96 ms inside the pointerup on the phone: the tap starts the page turn at once and holds it (crumple.wait: no fold, input locked by
+// pageTurning) while the load runs as a chore; crumple.keep = the page change the load makes doesn't start a second turn. The load itself is unchanged.)
+function loadFromSlotTap(i) {
+  if (!CRUMPLE.loadTap || PHONE_TEST.turn === 'OFF') return loadFromSlot(i);
+  startCrumple(); const c = crumple; if (c) { c.wait = true; c.keep = true; }
+  chore('loadSlot', () => { try { loadFromSlot(i); } finally { if (c) { c.wait = false; if (crumple !== c) c.keep = false; } } return false; });
+}
 function loadFromSlot(i) { choreFlush('loadFromSlot'); SAVE_FP = {}; ftClearAsk();   // (v0.72: a save still being written lands first)
   let d = null;
   try { d = lsJson(localStorage.getItem(SLOT_KEY(i))); } catch (e) {}
@@ -6541,7 +6548,7 @@ function slotClick(p) {
   const U = slotUI;
   if (U.confirm) {
     const c = U.confirm;
-    if (inBtn(p, SLOT_YES)) { slotUI.confirm = null; if (c.kind === 'del') deleteSlot(c.i); else if (c.kind === 'over') { saveToSlot(c.i); slotUI = null; } else if (c.kind === 'new') newCareerScreen(); else if (c.kind === 'imp') { try { saveToSlot(c.i, false, c.d); ioToast('SAVE IMPORTED', false); } catch (e) { ioToast('COULD NOT SAVE (STORAGE FULL?)'); } } else loadFromSlot(c.i); }
+    if (inBtn(p, SLOT_YES)) { slotUI.confirm = null; if (c.kind === 'del') deleteSlot(c.i); else if (c.kind === 'over') { saveToSlot(c.i); slotUI = null; } else if (c.kind === 'new') newCareerScreen(); else if (c.kind === 'imp') { try { saveToSlot(c.i, false, c.d); ioToast('SAVE IMPORTED', false); } catch (e) { ioToast('COULD NOT SAVE (STORAGE FULL?)'); } } else loadFromSlotTap(c.i); }
     else if (inBtn(p, SLOT_NO)) U.confirm = null;
     return;
   }
@@ -6564,7 +6571,7 @@ function slotClick(p) {
   if (U.mode === 'save') { if (m) U.confirm = { kind: 'over', i }; else { saveToSlot(i); slotUI = null; } }   // (an empty slot saves without asking)
   else if (m) {
     if (U.mode === 'load' && season && !exhibition) U.confirm = { kind: 'load', i };   // (already in a save: you'd lose what you haven't saved)
-    else loadFromSlot(i);
+    else loadFromSlotTap(i);
   }
 }
 
