@@ -1010,7 +1010,9 @@ const CHANGELOG = [
       "Fixed: a league clip in the fourth quarter could stop the rest of the league tapes.",
     ]],
     ["SMALL FIXES", [
-      "Celebrations: elbows no longer flip side-on, a hand on the helmet shows in front of it, and clapped hands let go cleanly.",
+      "Celebrations: elbows no longer flip side-on or jump around in the busiest moves, a hand on the helmet shows in front of it, and clapped hands let go cleanly.",
+      "Tackled runners finish the fall. An ankle tackle ends face down, a stand-up wrap topples onto his back, and nobody sits or kneels upright as the finished tackle, even on a hit straight up or down the screen. A low diver who makes the tackle goes down to the turf with his arms round the runner's ankles instead of hanging at his waist.",
+      "Tackles and falls hit the turf a little quicker.",
     ]],
   ] },
   { v: "v0.86", secs: [
