@@ -1130,7 +1130,8 @@ function hsBuild() {
   if (lg) segs.ticker = lg.map(c => `${hsTn(c.h)} ${c.hs} - ${hsTn(c.a)} ${c.as}  ${c.tag === 'SO FAR' ? 'SO FAR' : 'FINAL (LAST WEEK)'}`).join('       *       ') + '       *       ';
   add('league', 'lgclips', () => { const l = hsLgClips(); return l && { list: l }; });
   { const s = segs[segs.length - 1]; if (s && s.k === 'lgclips') { s.list = s.data.list; s.i = 0;
-      const tapes = s.list.map(e => LG_TAPES.get(lgKey(e))).filter(Boolean);   // (v0.52: lines played for real before the game: a reel segment of their tapes; the rest stay staged)
+      let tapes = s.list.map(e => LG_TAPES.get(lgKey(e))).filter(Boolean);   // (v0.52: lines played for real before the game: a reel segment of their tapes; the rest stay staged)
+      if (tapes.length || (LG_TAPE.bonusL && LG_TAPE.bonusL.length)) { tapes = lgOrder(tapes.concat(LG_TAPE.bonusL || [])); LG_TAPE.bonusL = null; }   // (v0.87: bonus clips joined, ordered like a highlight show)
       if (tapes.length) { s.list = s.list.filter(e => !LG_TAPES.has(lgKey(e))); segs.splice(segs.length - 1, s.list.length ? 0 : 1, { k: 'clips', list: tapes, lg: true }); } } }
   if (MATCH.playoff && po && htOn('road')) { let d = null; try { d = pgPath(true); } catch (e) { console.warn('halftime road', e); } if (d) segs.push({ k: 'road', data: d }); }   // (v0.79 a playoff game: THE ROAD HERE in AROUND THE LEAGUE's place)
   if (showsShort()) { segs.length = segs.length && segs[0].k === 'clips' ? 1 : 0; return segs; }   // (SHORT: the reel only)
@@ -1146,7 +1147,39 @@ function hsAdvance() {
   if (s.k === 'clips') hlOpen(s.list, 'half');
   else if (s.k === 'lgclips') lgSceneStart(s, 0);
 }
-function hsEnd() { lgSceneOff(); if (PFS && !PFS.n) PFS = null; LG_TAPES.clear(); const a = HT && HT.after; if (HT && performance.now() - showEscAt < 600) paused = false; HT = null; HTS.clips = []; HTS.cards = []; if (a) a(); }   // (the clips are let go here: the tapes are the biggest thing the show holds)
+// (v0.87) the league reel's order: grouped by game (games in a week-seeded order, the best game last), offense / defense taking turns inside a game,
+// never the same kind twice in a row where a swap can avoid it, the best clip last. The first clip of each game carries the lower-third (c.lt).
+function lgOrder(L) {
+  if (L.length < 2) { for (const c of L) c.lt = 1; return L; }
+  let sd = ((LEAGUE.year || 1) * 131 + (season ? season.week : 0) * 977) >>> 0; const rnd = () => { sd = (sd * 1103515245 + 12345) >>> 0; return ((sd >>> 8) & 0xffff) / 0x10000; };
+  const G = new Map(); for (const c of L) { const k = (c.lgI && c.lgI.gk) || '?'; if (!G.has(k)) G.set(k, []); G.get(k).push(c); }
+  const best = L.reduce((a, c) => (c.score > a.score ? c : a), L[0]), bk = (best.lgI && best.lgI.gk) || '?';
+  const games = [...G.keys()].filter(k => k !== bk).map(k => [k, rnd()]).sort((a, b) => a[1] - b[1]).map(x => x[0]); games.push(bk);
+  const out = [];
+  for (const k of games) {
+    const g = G.get(k).sort((a, b) => a.score - b.score); if (k === bk) { g.splice(g.indexOf(best), 1); g.push(best); }
+    const o = g.filter(c => !c.def), d = g.filter(c => c.def), seq = [], last = k === bk ? g.pop() : null;
+    let pd = out.length ? !!out[out.length - 1].def : rnd() < 0.5;
+    for (const c of g) { if (c === last) continue; const pool = (pd ? o : d).filter(x => x !== last && !seq.includes(x)), alt = (pd ? d : o).filter(x => x !== last && !seq.includes(x)), x = pool[0] || alt[0]; if (!x) break; seq.push(x); pd = !!x.def; }
+    for (const c of g) if (c !== last && !seq.includes(c)) seq.push(c);
+    if (last) seq.push(last);
+    seq[0].lt = 1; for (let i = 1; i < seq.length; i++) seq[i].lt = 0;
+    out.push(...seq);
+  }
+  for (let i = 1; i < out.length - 1; i++) if (out[i].kind === out[i - 1].kind) { for (let j = i + 1; j < out.length - 1; j++) if (out[j].kind !== out[i - 1].kind && (out[j].lgI && out[j].lgI.gk) === (out[i].lgI && out[i].lgI.gk) && !out[j].lt && !out[i].lt) { const t = out[i]; out[i] = out[j]; out[j] = t; break; } }
+  return out;
+}
+// the game's lower-third on its first clip: both teams + the real final, baked once (ctxBake) on the clip's first frame, drawn for LG_TAPE.ltS s
+function lgLowerThird(c) {
+  if (!c || !c.lg || !c.lt || !c.lgG || !rec || !c.frames || !c.frames[0] || rec.rt - c.frames[0].t > LG_TAPE.ltS) return;
+  if (!c.ltB) { const g = c.lgG, y = H - 150, txt = `${hsTn(g.a)} ${g.as}   @   ${hsTn(g.h)} ${g.hs}`;
+    c.ltB = ctxBake(16, y - 4, 460, 70, () => { ctx.fillStyle = 'rgba(10,16,12,0.82)'; ctx.fillRect(20, y, 450, 62); ctx.fillStyle = '#ffd94a'; ctx.fillRect(20, y, 6, 62);
+      ctx.textAlign = 'left'; ctx.textBaseline = 'middle'; ctx.fillStyle = '#f6f3e8'; ctx.font = 'bold 24px monospace'; ctx.fillText(txt, 38, y + 22, 420);
+      ctx.fillStyle = '#ffd94a'; ctx.font = 'bold 14px monospace'; ctx.fillText('FINAL (LAST WEEK)', 38, y + 47); }); }
+  const b = c.ltB, a = Math.min(1, (LG_TAPE.ltS - (rec.rt - c.frames[0].t)) / 0.4);
+  ctx.save(); ctx.globalAlpha = Math.max(0, a); ctx.drawImage(b, b._x, b._y, b._w, b._h); ctx.restore();
+}
+function hsEnd() { if (hl && hl.list) for (const c of hl.list) if (c && c.ltB) { freeCanvas(c.ltB); c.ltB = null; } lgSceneOff(); if (PFS && !PFS.n) PFS = null; LG_TAPES.clear(); const a = HT && HT.after; if (HT && performance.now() - showEscAt < 600) paused = false; HT = null; HTS.clips = []; HTS.cards = []; if (a) a(); }   // (the clips are let go here: the tapes are the biggest thing the show holds)
 function hsNext() { if (!HT || HT.wait && !HT.skip) return; if (hl && hl.mode === 'half') hlClose(); else if (!lgClipNext()) hsAdvance(); }   // (during the staged league clips: the next clip first)
 let hsSkipNext = false;   // Esc on the halftime banner / card: the show is skipped before it starts
 let showEscAt = -1e9;  // when Esc last skipped a pregame / halftime show
@@ -1193,6 +1226,7 @@ function drawHsBar() {
 }
 function drawHsClipUI() {   // over a clip: nothing but the announcers' corner on the halftime reel (v0.68). No bar, ticker, title card, pips or name strip (click / Enter = next clip, Backspace = the last one, hold Esc = skip the show)
   drawReelFx();
+  if (hl && hl.mode === 'half' && !hl.bg) try { lgLowerThird(hl.list[hl.i]); } catch (e) {}   // (v0.87: a league game's first clip: teams + final)
   if (hl && hl.mode === 'half' && !hl.bg) annDraw();
   if (hl && hl.mode === 'half' && !hl.bg) hsHoldDraw(true);   // (only the ring while a skip is being held: nothing else is drawn over a reel)
 }
@@ -1298,7 +1332,20 @@ function lgClipNext() {   // on to the next staged clip (false = that was the la
 // Star Factor events, injuries, celebrations; sound is muted (SETTINGS.volume 0). The tapes play as a reel segment (hsBuild) and are freed in hsEnd.
 const LG_TAPE = { ms: 6, msTouch: 3, photoGap: 300, dt: 1 / 50,   // (playtest 3: msTouch = a phone's slice budget; photoGap = ms between two league photos)
   maxT: 16, tries: 6, triesK: { pick: 12, sack: 8, rush: 12 }, sackHold: 5.5, kinds: ['pass', 'rec', 'rush', 'pick', 'sack'],   // sackHold = s a sack line's QB holds the ball (his throw clock), so the rush can get home
-  from: { pass: [26, 56], rec: [26, 56], rush: [28, 62], pick: [25, 60], sack: [25, 60] } };   // ms = sandbox time a frame; dt = its step; maxT = s a try may run; tries = per line; from = their yard line a try starts on
+  from: { pass: [26, 56], rec: [26, 56], rush: [28, 62], pick: [25, 60], sack: [25, 60] },   // ms = sandbox time a frame; dt = its step; maxT = s a try may run; tries = per line; from = their yard line a try starts on (no LG_SIT entry)
+  bonus: 2, ltS: 3.2 };   // (v0.87) bonus = most kept "misses" a reel (a great play that isn't its line's kind, one per line); ltS = s the game's lower-third stays up on its first clip
+// (v0.87) the situation a try starts in, per kind, picked with lgPick (LG_MEM.tape: never the same one inside a reel or the next): yd = their yard line from their
+// own goal [lo, hi], down, toGo (yards to go, 0 = goal to go), q = quarter [lo, hi], t = share of that quarter still on the clock [lo, hi]. The sandbox score is
+// that game's real final scaled by the time gone.
+const LG_SIT = {
+  rush: { goalLine: { yd: [96, 98], down: 1, toGo: 0, q: [1, 4], t: [0.15, 0.9] }, short3: { yd: [42, 58], down: 3, toGo: 2, q: [1, 4], t: [0.2, 0.9] },
+    backed: { yd: [4, 12], down: 1, toGo: 10, q: [1, 3], t: [0.3, 0.9] }, open: { yd: [28, 62], down: 1, toGo: 10, q: [1, 4], t: [0.2, 0.9] }, second: { yd: [30, 66], down: 2, toGo: 6, q: [2, 4], t: [0.2, 0.8] } },
+  pass: { long3: { yd: [30, 60], down: 3, toGo: 9, q: [1, 4], t: [0.2, 0.9] }, redZone: { yd: [80, 90], down: 2, toGo: 7, q: [1, 4], t: [0.2, 0.9] },
+    deepShot: { yd: [35, 45], down: 1, toGo: 10, q: [1, 4], t: [0.3, 0.9] }, twoMin: { yd: [40, 65], down: 2, toGo: 8, q: [2, 2], t: [0.08, 0.25] }, late: { yd: [45, 70], down: 1, toGo: 10, q: [4, 4], t: [0.1, 0.3] } },
+  pick: { late3: { yd: [30, 55], down: 3, toGo: 10, q: [4, 4], t: [0.1, 0.5] }, redZone: { yd: [80, 92], down: 2, toGo: 6, q: [1, 4], t: [0.2, 0.9] }, mid: { yd: [35, 60], down: 2, toGo: 9, q: [1, 3], t: [0.2, 0.9] } },
+  sack: { long3: { yd: [25, 55], down: 3, toGo: 11, q: [1, 4], t: [0.2, 0.9] }, second: { yd: [30, 60], down: 2, toGo: 10, q: [1, 4], t: [0.2, 0.9] }, twoMin: { yd: [40, 60], down: 1, toGo: 10, q: [2, 2], t: [0.08, 0.25] } },
+};
+LG_SIT.rec = LG_SIT.pass;
 let LG_SAND = false, LGJ = null;
 const LG_TAPES = new Map();
 const lgKey = e => `${e.yr}:${e.wk}:${e.h}:${e.a}:${e.pn}`;
@@ -1337,26 +1384,55 @@ function lgTryStart(e) {
   twoP = null; simMode = 'none'; newGame(); STATS = newStats(); game.kickPending = null; game.quarter = 2; pgPending = false;   // (twoP cleared first: newGame would un-flip the last try's sides)
   Object.assign(MATCH, { you: D, opp: O, home: e.h === D ? 'you' : 'opp', playoff: null }); defaultKits();   // (twoPlayerBall flips the sides: the team in MATCH.opp before it has the ball)
   twoP = { flipped: false, to: 3, ai: true }; exhibition.forceInt = e.kind === 'pick';   // (a pick line: their QB throws at the defender we follow)
-  const R = LG_TAPE.from[e.kind]; twoPlayerBall(R[0] + Math.floor(Math.random() * (R[1] - R[0])), []);
+  const ST = LG_SIT[e.kind], sn = ST ? lgPick('sit:' + e.kind, Object.keys(ST), LG_MEM.tape) : null, sit = sn ? ST[sn] : null, rr = (a) => a[0] + Math.random() * (a[1] - a[0]);
+  if (sit) {   // (v0.87) the down, the clock and the score of a real moment in that game
+    game.quarter = Math.round(rr(sit.q)); game.secs = Math.max(8, Math.round(QUARTER_SECS * rr(sit.t)));
+    const gone = Math.max(0.05, Math.min(1, ((game.quarter - 1) * QUARTER_SECS + QUARTER_SECS - game.secs) / (4 * QUARTER_SECS))), sc = t => { const f = (t === e.h ? e.hs : e.as) || 0, v = Math.min(f, Math.round(f * gone)); return v === 1 ? 0 : v === 4 ? 3 : v; };   // (no 1 or 4 on a board)
+    game.blue = sc(D); game.red = sc(O);   // (blue = MATCH.you before the flip)
+  }
+  const R = sit ? sit.yd : LG_TAPE.from[e.kind]; twoPlayerBall(Math.round(R[0] + Math.random() * (R[1] - R[0])), []);
+  if (sit && (sit.down !== 1 || sit.toGo !== 10)) { nextLos = los; nextDown = sit.down; nextLtg = sit.toGo ? Math.min(FIELD, los + sit.toGo * YL) : FIELD; reset(); }   // (the down and distance before the line-up is read: one more reset, same slice)
   pendingBanner = null; turnoverBanner = null;   // (banners run on the wall clock: headless they would hold the snap for ever)
   if (e.kind === 'pick' || e.kind === 'sack') { const p = defenders().find(d => d.src && d.src.name === e.pn); if (p) pickUd(p); }   // (the man the line is about: the pick is thrown at him)
-  LGJ.cur = { t: 0 };
+  LGJ.cur = { t: 0, D, O, sit: sn, yd: Math.round(los / YL) };
 }
 function lgTryEnd(e) {   // the play is over: keep it if it matches the line (the named man first), else try again or give up on this line
   const J = LGJ, m = rec && rec.hs, ev = (rec && rec.ev) || [], lab = String((rec && rec.label) || msg || '');
   const sack = /SACK/i.test(lab), thr = ev.some(x => x.k === 'throw'), cat = ev.some(x => x.k === 'catch' || x.k === 'tipcatch'), pk = /INTERCEPT|PICK SIX/i.test(lab) || (!!m && (m.type === 'pick' || m.type === 'pickTd'));
   const fit = !!m && m.score >= HLREEL.minScore && (e.kind === 'pick' ? pk : e.kind === 'sack' ? sack : e.kind === 'rush' ? !thr && !sack && !pk : cat && !sack && !pk);
   let clip = null;
+  const C = J.cur || {}, g = { h: e.h, a: e.a, hs: e.hs, as: e.as }, info = { sit: C.sit || null, q: game.quarter, sc: `${game.blue}-${game.red}`, gk: e.h + ':' + e.a };
   if (fit && rec.cast && rec.castLive && rec.frames && rec.frames.length >= 10) {
-    try { clip = Object.assign({ score: m.score, title: `${hsTn(e.team)}  -  ${e.text}`, label: e.text, kind: m.kind, who: m.who, stat: '', fav: 'you', apex: m.apex || [], def: !!m.def, lg: true, slow: true, top: false, shows: 0, air: m.air, ci: m.ci, type: m.type }, hsTape(rec, m)); } catch (err) { clip = null; }
+    try { clip = Object.assign({ score: m.score, title: `${hsTn(e.team)}  -  ${e.text}`, label: e.text, kind: m.kind, who: m.who, stat: '', fav: 'you', apex: m.apex || [], def: !!m.def, lg: true, lgG: g, lgI: info, slow: true, top: false, shows: 0, air: m.air, ci: m.ci, type: m.type }, hsTape(rec, m)); } catch (err) { clip = null; }
     if (clip && !(clip.frames && clip.frames.length >= 10)) clip = null;
+  }
+  // (v0.87) a great play that isn't this line's kind (a run line's sack, a pass line's pick or breakup, a long score) is kept as a BONUS clip under its own label:
+  // one per line, LG_TAPE.bonus a reel, the side (offense / defense) the reel has less of first; anything not kept is dropped at once (the tapes are the show's biggest thing)
+  if (!fit && m && m.score >= HLREEL.minScore && !J.lineB && rec.cast && rec.castLive && rec.frames && rec.frames.length >= 10) {
+    const B = J.bonus || (J.bonus = []), side = !!m.def, nDef = B.filter(b => b.def).length + J.sides.d, nOff = B.length - B.filter(b => b.def).length + J.sides.o;
+    const want = B.length < LG_TAPE.bonus ? -1 : B.findIndex(b => b.def !== side && (side ? nOff > nDef : nDef > nOff) && b.score < m.score);
+    if (B.length < LG_TAPE.bonus || want >= 0) {
+      const tm = m.def ? C.D : C.O, head = String(m.title || '').split('  -  ')[0] || 'BIG PLAY', tag = lgBonusTag(m, rec.ev || [], C) || LG_BONUS_TXT[m.type];
+      let b = null; try { b = Object.assign({ score: m.score, title: `${hsTn(tm || e.team)}  -  ${tag || head}`, label: tag || head, kind: m.kind, who: m.who, stat: '', fav: 'you', apex: m.apex || [], def: side, lg: true, lgB: true, lgG: g, lgI: info, slow: true, top: false, shows: 0, air: m.air, ci: m.ci, type: m.type }, hsTape(rec, m)); } catch (err) { b = null; }
+      if (b && b.frames && b.frames.length >= 10) { if (want >= 0) B[want] = b; else B.push(b); J.lineB = true; }
+    }
   }
   J.n++; J.cur = null;
   if (clip && m.who === e.pn) return lgTake(e, clip);
   if (clip && !J.best) J.best = clip;
   if (J.n >= (LG_TAPE.triesK[e.kind] || LG_TAPE.tries)) return lgTake(e, J.best);
 }
-function lgTake(e, clip) { if (clip) { LG_TAPES.set(lgKey(e), clip); PHOTO_LGQ.push({ e, clip }); } const J = LGJ; J.i++; J.n = 0; J.best = null; J.cur = null; }
+function lgTake(e, clip) { const J = LGJ; if (clip) { LG_TAPES.set(lgKey(e), clip); PHOTO_LGQ.push({ e, clip }); if (clip.def) J.sides.d++; else J.sides.o++; } J.i++; J.n = 0; J.best = null; J.cur = null; J.lineB = false; if (J.bonus) LG_TAPE.bonusL = J.bonus; }
+// (v0.87) a bonus clip's label from what hsScoreRec tagged (null = its own headline)
+const LG_BONUS_TXT = { gain: 'BIG GAIN', hit: 'BIG HIT', fg: 'FIELD GOAL', td: 'TOUCHDOWN' };
+function lgBonusTag(m, ev, C) {
+  const t = m.type, has = k => ev.some(x => x.k === k);
+  if (t === 'pickTd') return 'PICK SIX'; if (t === 'pick') return 'INTERCEPTED'; if (t === 'fumble') return 'FUMBLE FORCED';
+  if (t === 'td') return (C && C.yd >= 80) ? 'RED ZONE SCORE' : 'LONG TOUCHDOWN';
+  if (has('pbu')) return 'PASS BROKEN UP';
+  if (C && C.sit && /3$/.test(C.sit) && (t === 'hit' || has('sack'))) return 'THIRD DOWN STOP';
+  return has('sack') ? 'SACKED' : null;
+}
 function lgTapeTick() {   // (frame(), every frame: starts / steps / drops the job)
   mtWatch();
   // playtest 3: nothing heavy during the matchup entrance (mtSettled), the game warm-up goes first (warmDone), and ONE heavy item a frame:
@@ -1368,10 +1444,10 @@ function lgTapeTick() {   // (frame(), every frame: starts / steps / drops the j
   if (!LGJ) {
     if (!season || exhibition || tut || ONL.on || !results || results.screen !== 'matchup' || suspended || !game.over || MATCH.playoff || !htOn('league') || SETTINGS.replays === 'NONE' || liteLevel() >= 2) return;
     const key = `${LEAGUE.year}:${season.week}`; if (LG_TAPE.done === key) return;
-    LG_TAPE.done = key; LG_TAPES.clear();
+    LG_TAPE.done = key; LG_TAPES.clear(); LG_TAPE.bonusL = null; LG_MEM.tape.prev = LG_MEM.tape.cur; LG_MEM.tape.cur = [];   // (v0.87: last week's situations are remembered)
     let list = null; try { list = hsLgClips(); } catch (err) {}
     list = (list || []).filter(e => LG_TAPE.kinds.includes(e.kind));
-    if (list.length) LGJ = { list, i: 0, n: 0, best: null, cur: null, sand: null, real: null };
+    if (list.length) LGJ = { list, i: 0, n: 0, best: null, cur: null, sand: null, real: null, bonus: [], sides: { o: 0, d: 0 }, lineB: false };
     mtHeavyT = performance.now(); return;
   }
   if (!results || results.screen !== 'matchup' || exhibition || !game.over || LGJ.i >= LGJ.list.length) { LGJ = null; return; }   // (PLAY, SIM, another screen, or all done: the job is dropped; the real newGame rebuilds the engine)
@@ -1410,9 +1486,9 @@ const LG_VAR = {
   sack: ['hitStick', 'wrap', 'gator', 'hug', 'fold', 'strip'], tail: 1.7,   // sack styles; s a scene with no run after its moment stays up
   lane: 8, speed: 0.1, weave: [0.5, 1.8], weaveF: [1.4, 3.2], angle: 2.4, jit: 0.7, jitK: 0.15,   // variety: the play's lane (yd either side of the middle), +- speed share, a runner's weave (yd/s, rate), a route / rush angle (yd/s), extras' spot jitter (yd) and speed spread
 };
-const LG_MEM = { cur: [], prev: [] };   // what this reel and the last one showed ('tag:option')
-function lgPick(tag, opts) {
-  const M = LG_MEM, key = o => tag + ':' + o;
+const LG_MEM = { cur: [], prev: [], tape: { cur: [], prev: [] } };   // what this reel and the last one showed ('tag:option'); tape = the league tapes' situations (this week's job / last week's)
+function lgPick(tag, opts, M = LG_MEM) {
+  const key = o => tag + ':' + o;
   let c = opts.filter(o => !M.cur.includes(key(o)) && !M.prev.includes(key(o)));
   if (!c.length) c = opts.filter(o => !M.cur.includes(key(o)));
   if (!c.length) c = opts;
@@ -3161,6 +3237,8 @@ const annLive = () => SETTINGS.announcers !== false && !tut && !CO && !(ONL.on &
 const annGate = () => annLive() && !(rec && (rec.replaying || rec.hl)) && !LG_SAND && !pracLive() && !LGS && !stSimming && !xfSimming && state !== 'sim';
 const annFill = (t, v) => t.replace(/\{(\w+)\}/g, (m, k, at) => v && v[k] != null ? (at === 0 && typeof v[k] === 'string' ? v[k].charAt(0).toUpperCase() + v[k].slice(1) : v[k]) : m);   // (a name slot opening the line: 'number 24' -> 'Number 24')
 // (v0.74) precomputed at load: the tokens each line needs (ANN_TK[key.who][i], null = none) and ANN_MORE (00: 'line|line' strings) merged in; recents = a Set of 'key.who#i' in hearing order
+for (const k in (typeof ANN_PAIRS !== 'undefined' ? ANN_PAIRS : {})) ANN_LINES[k] = { A: ANN_PAIRS[k].map(r => r[0]), B: ANN_PAIRS[k].map(r => r[1]) };   // (v0.87 exchanges: A[i] / B[i] = one pair)
+for (const k in (typeof ANN_ANSWER !== 'undefined' ? ANN_ANSWER : {})) if (ANN_ANSWER[k].B) { const L = ANN_LINES[k] || (ANN_LINES[k] = {}); L.B = (L.B || []).concat(ANN_ANSWER[k].B); }   // (B answering A)
 for (const k in (typeof ANN_MORE !== 'undefined' ? ANN_MORE : {})) for (const w of ['A', 'B']) { const m = ANN_MORE[k][w]; if (m) { const L = ANN_LINES[k] || (ANN_LINES[k] = {}); L[w] = (L[w] || []).concat(typeof m === 'string' ? m.split('|') : m); } }
 // (fixes job) the booth's own random numbers: everything added after v0.74 (name swaps, the new calls, the reel's named line) draws from annRnd, never
 // Math.random, so the game's random stream (and T-SAME) is untouched; the old calls keep their exact draws (annR = Math.random while they run)
@@ -3251,10 +3329,13 @@ function annTick() {   // the queue (from update(), only while a line is up, and
 function annLull() {   // (update(), while no line is up) season talk: after ANN.lull s of quiet before the snap with nothing queued, B may say one season line (once a drive, franchise games only, never in the last two minutes, only facts the data has)
   const S = ANN_S, now = annNow();
   if (state !== 'pre' || S.q.length || S.qt == null) { S.qt = now; return; }
+  if (S.tdue && now - S.qt >= ANN.talk.gap) { const t = S.tdue; S.tdue = null; S.qt = now; if (now - t.t < ANN.talk.stale && annTalkOk()) annOwn(() => annTalk(t.key, { vars: t.v })); return; }   // (a due exchange: after a big play, a timeout, a break)
   if (now - S.qt < ANN.lull) return;
   S.qt = now;
-  if (!annGate() || !season || exhibition || tut || season.offseason || MATCH.playoff || game.over || patMode !== null || game.quarter >= 5 || (game.quarter >= 4 && game.secs <= lateS(ANN_SIT.lateS))) return;
+  if (!annGate() || !season || exhibition || tut || season.offseason || game.over || patMode !== null || game.quarter >= 5 || (game.quarter >= 4 && game.secs <= lateS(ANN_SIT.lateS))) return;
   const d = annG().dr; if (!d || d.ssn) return; d.ssn = 1;
+  if (MATCH.playoff) { const G = annG(); if (G.poR || typeof po === 'undefined' || !po || !PO_ROUNDS[po.round]) return; G.poR = 1; return annSayOwn('po_round', { pri: 0.5, wait: true, vars: { round: annTc(PO_ROUNDS[po.round]) } }); }   // (playoff games: win or go home, once)
+  if (annRnd() < ANN.talk.lull && annTalkOk()) { const sg = annSagaNext(null); if (sg) return annSagaSay(sg); if (annRnd() < 0.5) { const p = annPoLine(false); if (p) return annSayOwn(p[0], { pri: 0.5, wait: true, vars: p[1] }); } return void annOwn(() => annTalk('talk_lull')); }   // (an exchange instead: a saga, the playoff picture, or plain booth talk)
   const me = season.team, nk = k => NFL[k] ? annTc(NFL[k].nick) : null, team = nk(me); if (!team) return;
   const T = seasonTable(), r = T[me], opts = [], gp = r ? r.w + r.l + r.t : 0;
   if (gp > 0) opts.push(['ssn_rec', { rec: recStr(r) }]);
@@ -3268,6 +3349,101 @@ function annLull() {   // (update(), while no line is up) season talk: after ANN
   if (!opts.length) return;
   const [k, v] = opts[Math.floor(annRnd() * opts.length)]; v.team = team;
   annSayOwn(k, { who: 'B', pri: 0.5, vars: v, wait: true });   // (own random stream: the game's Math.random untouched)
+}
+// --- announcers: the booth talks (v0.87). annTalk = ONE index, A's line then B's answer (ANN_PAIRS in 00); only into quiet (never behind a call,
+// never cuts one); a real call arriving before B drops B (annPut rebuilds the queue). annTalkDue = queued until the next quiet pre-snap (annLull).
+// Budget ANN.talk (per drive / per quarter). Every roll here is annRnd (T-SAME). Online: the host picks, each line goes out as { t: 'ann', k, i } (no new format).
+function annTalkOk() { const G = annG(), d = G.dr; if (G.tkQ !== game.quarter) { G.tkQ = game.quarter; G.tkN = 0; } return !(d && (d.tk || 0) >= ANN.talk.perDrive) && (G.tkN || 0) < ANN.talk.perQuarter; }
+function annTalk(key, o = {}) {
+  const L = ANN_LINES[key]; if (!(o.now ? annReelOn() || annGate() : annGate()) || !L || !L.A || !L.B) return false;   // (o.now: the halftime reel's set-up, which clears the corner itself)
+  const S = ANN_S, v = annTeamV(o.vars || null), n = Math.min(L.A.length, L.B.length), ta = ANN_TK[key + '.A'] || [], tb = ANN_TK[key + '.B'] || [], bk = 'talk.' + key, now = annNow(), c = S.cur;
+  if (!o.now && (S.q.length || (c && (c.hold || now < annDone(c) + ANN.gap)))) return false;   // (only into quiet)
+  let bag = S.bags[bk];
+  if (!bag || !bag.length) { bag = S.bags[bk] = []; for (let i = 0; i < n; i++) bag.push(i); for (let i = n - 1; i > 0; i--) { const j = Math.floor(annRnd() * (i + 1)), t = bag[i]; bag[i] = bag[j]; bag[j] = t; } }
+  const j = bag.findIndex(i => annOk(ta[i], v) && annOk(tb[i], v)); if (j < 0) return false;
+  const i = bag.splice(j, 1)[0], pri = o.pri != null ? o.pri : ANN.talk.pri, G = annG();
+  if (G.dr) G.dr.tk = (G.dr.tk || 0) + 1; if (G.tkQ !== game.quarter) { G.tkQ = game.quarter; G.tkN = 0; } G.tkN = (G.tkN || 0) + 1;
+  if (o.now) annClear();
+  S.q = [{ who: 'B', key, i, pri, v, hold: false }]; annStart({ who: 'A', key, i, pri, v, hold: false }, now);
+  return true;
+}
+function annTalkDue(key, v) { if (annGate() && !ANN_S.tdue) ANN_S.tdue = { key, v: v || null, t: annNow() }; }
+// sagas: the Post's running ones (LEAGUE.post.arcs) whose subject is on either team today, built once a game (annG().sg); one tone of lines per saga type
+const ANN_SAGA_TONE = { fall: 'trouble', scandal: 'trouble', bust: 'trouble', slump: 'trouble', yips: 'trouble', washed: 'trouble',
+  comeback: 'comeback', injury: 'comeback', redemption: 'comeback', second: 'comeback', holdout: 'contract',
+  feud: 'feud', rivalry: 'feud', qbrace: 'feud', board: 'feud', critic: 'feud', leak: 'feud',
+  viral: 'hot', chase: 'hot', gem: 'hot', hometown: 'hot', kid: 'hot', mentor: 'hot', charity: 'hot', hofmoment: 'hot', legacy: 'hot', lastride: 'hot', grind: 'hot',
+  owner: 'team', luck: 'team', run: 'team', tank: 'team', snow: 'team', staffer: 'team' };
+function annSagaList() {
+  const G = annG(); if (G.sg) return G.sg; G.sg = [];
+  if (!season || exhibition || tut || ONL.on || season.offseason || !LEAGUE.post || (typeof postOn === 'function' && !postOn())) return G.sg;
+  const me = season.team, g = gameOf(season.week), opp = g ? (g.h === me ? g.a : g.h) : MATCH.opp, teams = [me, opp], nick = k => NFL[k] ? annTc(NFL[k].nick) : null;
+  for (const a of LEAGUE.post.arcs || []) {
+    const def = a && !a.end && a.p && ARCS[a.t], tone = def && ANN_SAGA_TONE[a.t]; if (!tone) continue;
+    if (def.who === 'team') { const k = teams.includes(a.p.n) ? a.p.n : me; if (nick(k)) G.sg.push({ a, tone: 'team', team: nick(k), saga: def.name }); continue; }
+    for (const n of [a.p.n, a.o && a.o.n]) { if (!n) continue; for (const k of teams) if ((ROSTER[k] || []).some(q => q.name === n)) G.sg.push({ a, tone, n, p: annName({ src: { name: n } }), team: nick(k), saga: def.name }); }
+  }
+  return G.sg;
+}
+function annSagaNext(name) {   // a saga not yet told this game (name: only that man's), under ANN.saga.max a game
+  const G = annG(), L = annSagaList(); if ((G.sgN || 0) >= ANN.saga.max) return null;
+  for (const x of L) if (!x.done && !(G.sgDone && G.sgDone[x.a.id]) && (!name || x.n === name)) return x;
+  return null;
+}
+function annSagaSay(x) {
+  const G = annG(), ok = annOwn(() => annTalk('saga_' + x.tone, { vars: { p: x.p, team: x.team, saga: x.saga } }));
+  if (ok) { x.done = true; (G.sgDone || (G.sgDone = {}))[x.a.id] = 1; G.sgN = (G.sgN || 0) + 1; }
+  return ok;
+}
+// the playoff picture for one team (pre-game / once a quarter, never per play): seed or gap to the last spot, division place and games back, games left,
+// and only flags the simple maths proves (playoffStatus' rule): clinched, out, winIn (a win today clinches), loseOut (a loss today eliminates)
+function annPoPic(team, T) {
+  if (!season || !NFL[team] || season.week > SEASON_WEEKS) return null;
+  T = T || seasonTable(); const me = T[team]; if (!me) return null;
+  const conf = NFL[team].conf.slice(0, 3), wins = r => r.w + 0.5 * r.t, gb = (a, b) => ((a.w - b.w) + (b.l - a.l)) / 2;
+  const left = k => { let n = 0; for (let w = 1; w <= SEASON_WEEKS; w++) { const g = gameOf(w, k); if (g && g.hs == null) n++; } return n; };
+  const all = Object.values(T).filter(r => NFL[r.k] && NFL[r.k].conf.startsWith(conf)), others = all.filter(r => r.k !== team), L = {};
+  for (const r of others) L[r.k] = left(r.k);
+  const myL = left(team), g = gameOf(season.week, team), opp = g && g.hs == null ? (g.h === team ? g.a : g.h) : null;
+  const seeds = playoffSeeds(conf, T), N = seeds.length, si = seeds.indexOf(me), firstOut = standSort(all.filter(r => !seeds.includes(r)), T, 'wc')[0];
+  const cl = (w, adj) => others.filter(r => wins(r) + L[r.k] - (adj && r.k === opp ? 1 : 0) >= w).length <= N - 1;
+  const el = (mx, adj) => others.filter(r => wins(r) + (adj && r.k === opp ? 1 : 0) > mx).length >= N;
+  const clinched = cl(wins(me), false), out = !clinched && el(wins(me) + myL, false);
+  const div = standSort(all.filter(r => NFL[r.k].conf === NFL[team].conf), T, 'div'), dp = div.indexOf(me);
+  const gap = si >= 0 ? (firstOut ? gb(me, firstOut) : 9) : gb(seeds[N - 1], me);
+  return { team, w: wins(me), left: myL, seed: si >= 0 ? si + 1 : 0, gap, div: dp + 1, gb: dp > 0 ? gb(div[0], me) : 0, clinched, out,
+    winIn: !clinched && !out && myL > 0 && cl(wins(me) + 1, true), loseOut: !clinched && !out && myL > 0 && el(wins(me) + myL - 1, true), near: Math.abs(gap) <= 1 };
+}
+function annPoNow() {   // both teams' pictures + is it worth saying (cached on annG().po for the quarter)
+  const G = annG(); if (G.po && G.po.q === game.quarter) return G.po;
+  const o = G.po = { q: game.quarter, by: {}, list: [], rel: false, h2h: false };
+  if (!season || exhibition || tut || MATCH.playoff || season.offseason || season.week > SEASON_WEEKS) return o;
+  try {
+    const T = seasonTable(), me = season.team, g = gameOf(season.week), op = g ? (g.h === me ? g.a : g.h) : MATCH.opp;
+    for (const k of [me, op]) { const p = annPoPic(k, T); if (p) { o.by[k] = p; o.list.push(p); } }
+    const a = o.by[me], b = o.by[op];
+    o.h2h = !!(a && b && NFL[me].conf.slice(0, 3) === NFL[op].conf.slice(0, 3) && Math.abs(a.w - b.w) <= 1 && !a.clinched && !b.clinched && !a.out && !b.out && (NFL[me].conf === NFL[op].conf || (a.near && b.near)));
+    o.rel = season.week > SEASON_WEEKS - ANN.lullPoWeeks || o.h2h || o.list.some(p => p.winIn || p.loseOut);
+  } catch (e) {}
+  return o;
+}
+const annGbTxt = x => x === 0.5 ? 'half a game' : x === 1 ? 'one game' : (Number.isInteger(x) ? x : x.toFixed(1)) + ' games';
+function annPoLine(any) {   // [key, vars] for one team's picture, or null when nothing is relevant (any: also the plain seed / gap lines outside the late weeks)
+  const o = annPoNow(); if (!o.rel || !o.list.length) return null;
+  const nk = k => NFL[k] ? annTc(NFL[k].nick) : null, opts = [];
+  if (o.h2h && o.list.length === 2) opts.push(['po_headToHead', { team: nk(o.list[0].team), opp: nk(o.list[1].team) }]);
+  const late = season.week > SEASON_WEEKS - ANN.lullPoWeeks;
+  for (const p of o.list) {
+    const team = nk(p.team); if (!team) continue;
+    if (p.clinched) opts.push(['po_clinched', { team }]); else if (p.out) opts.push(['po_elim', { team }]); else if (p.winIn) opts.push(['po_winIn', { team }]);
+    else if (late || any) { if (p.seed) opts.push(['po_seed', { team, seed: ANN.ordinal[p.seed - 1] }]); else if (p.gap > 0) opts.push(['po_out', { team, gb: annGbTxt(p.gap) }]); if (p.gb > 0 && p.gb <= 3) opts.push(['po_gamesBack', { team, gb: annGbTxt(p.gb) }]); }
+  }
+  return opts.length ? opts[Math.floor(annRnd() * opts.length)] : null;
+}
+function annPoSwing() {   // once, late in Q4: the score as it stands clinches a spot for the team ahead
+  const G = annG(); if (G.poSw || game.blue === game.red) return; const o = annPoNow(); if (!o.rel) return;
+  const k = game.blue > game.red ? MATCH.you : MATCH.opp, p = o.by[k]; if (!p || !p.winIn || !NFL[k]) return;
+  G.poSw = 1; annSayOwn('stk_poSwing', { pri: 1.5, add: true, wait: true, vars: { team: annTc(NFL[k].nick) } });
 }
 function annFreeLine(c) { if (c && c.bub) { freeCanvas(c.bub.b); freeCanvas(c.bub.t); c.bub = null; } }
 function annClear(free) {
@@ -3430,6 +3606,7 @@ function annInjury(p, s, out) {   // (slExit / a mild one kept in: one line per 
   const k = !out ? 'injStay' : s.inj.season ? 'injSeason' : s.inj.re || s.inj.sev >= 2 ? 'injCart' : s.inj.sev === 1 ? 'injHelp' : 'injWalk';
   annSay(k, { pri: 2, add: true, wait: true, vars: { name: s.short || s.name || (p && p.num ? '#' + p.num : 'he') } });
 }
+function annCleared(s) { if (annGate() && s) annSay('injClear', { pri: 1, add: true, wait: true, vars: { name: s.short || s.name || 'he' } }); }   // (the trainers cleared a benched man: waits its turn, never cuts a call)
 // --- announcers: the situation (v0.74). ONE object a play (ANN_S.sit), built pre-snap in annReset and refreshed in annPlayEnd: never per frame. Per-game
 // tallies on ANN_S.g (drive, streaks, flags, reviews; cleared by annClear(true) = newGame). Tunables ANN.sit / ANN.ref (01). Both teams, neutral lines.
 function annG() { const S = ANN_S; return S.g || (S.g = { dr: null, newDr: true, sc: '', fd3: 0, sk: 0, ds: [], min: { blue: 0, red: 0 }, fl: { blue: 0, red: 0 }, rev: 0, rx: 0, bad: 0, good: 0, show: '', refSaid: false, truth: null, two: 0, red: 0, goal: 0 }); }
@@ -3460,6 +3637,7 @@ function annSetup() {   // reset(): a line before the snap on the downs that mat
   const k = s.last ? 'sit_last' : s.ot && !n ? 'sit_ot' : (s.gw === 'win' || s.gw === 'tie') && !n ? (s.gw === 'win' ? 'sit_gwdWin' : 'sit_gwdTie')
     : s.two && G.two !== s.q ? 'sit_two' : s.down === 4 ? (s.db === 's' ? 'sit_4s' : 'sit_4l') : s.zone === 'goal' && !G.goal ? 'sit_goal'
     : s.down === 3 ? 'sit_3' + s.db : s.zone === 'red' && !G.red ? 'sit_red' : null;
+  if (!k && !G.poOpen && game.quarter === 1) { G.poOpen = 1; const p = annPoLine(false); if (p) annSayOwn(p[0], { pri: 1, add: true, wait: true, vars: p[1] }); return; }   // (v0.87: the playoff picture, once, on the opening drive)
   if (!k || (k === 'sit_last' && annOnce(s.dr, k))) return;   // (the last-play setup line once a drive)
   if (k === 'sit_two') G.two = s.q; if (k === 'sit_goal') G.goal = 1; if (k === 'sit_red') G.red = 1;
   annSay(k, { pri: 1, add: true, wait: true, odds: ANN.sit.always.includes(k) ? 1 : ANN.sit.setOdds });
@@ -3471,6 +3649,13 @@ function annPlayEnd(text, next, kind, ko, pen) {   // (endPlay) the base call, t
   annPlayBase(text, next, kind, ko, pen);
   if (pen) { annFlagCount(pen); if (pen.others) annSay('penMore', { who: 'B', pri: 2, add: true, wait: true }); return; }
   if (patMode === null && !ko) try { annFarewell(); } catch (e) {}   // (big job: LAST HOME GAME, queued behind the play's call)
+  if (patMode === null && !ko) try {   // (v0.87) an exchange once the call and result are done: after a big play, or about a saga's man who just made the play; the playoff swing late in Q4
+    const big = kind === 'td' || kind === 'turnover' || Math.abs(g) >= 20, c = runner || playCatcher, tk = celebFlags && celebFlags.tk, tn = tk && ((tk.p && tk.p.src && tk.p.src.name) || (tk.src && tk.src.name));
+    const sg = annSagaList().length ? (annSagaNext(c && c.src && c.src.name) || (tn ? annSagaNext(tn) : null)) : null;
+    if (sg && annRnd() < ANN.saga.play && annTalkOk()) { sg.done = true; (G.sgDone || (G.sgDone = {}))[sg.a.id] = 1; G.sgN = (G.sgN || 0) + 1; annTalkDue('saga_' + sg.tone, { p: sg.p, team: sg.team, saga: sg.saga }); }
+    else if (big && annRnd() < ANN.talk.afterBig && annTalkOk()) annTalkDue('talk_big');
+    if (s0.late && game.quarter === 4) annPoSwing();
+  } catch (e) {}
   if (patMode !== null || (ANN_S.cur && ANN_S.cur.pri >= ANN.crazy)) { if (patMode === null) annDriveEnd(kind, T, ko); return; }
   const sack = /SACKED/.test(T), first = !kind && !ko && Number.isFinite(next) && next > los && next + BALL_TIP >= lineToGain, d = G.dr;
   if (d && !ko) { d.n++; d.yd += g; if (first) { d.fd++; G.fd3++; } else G.fd3 = 0; G.sk = sack ? G.sk + 1 : 0; }
@@ -3523,8 +3708,8 @@ function annFlag(pen) {   // (penAsk, after the foul's own call) agree or doubt 
   annSay(!doubt ? 'flagAgree' : pen.key === 'penDpi' || pen.key === 'penOpi' ? 'flagPiDoubt' : pen.key === 'penRough' ? 'flagRoughDoubt' : 'flagDoubt', { who: 'B', pri: 3, add: true, wait: true });
 }
 // --- announcers: dead time (v0.74): timeouts, quarter breaks, challenges, the halftime / pregame show's cards (one A + one B a card, from its own segment)
-function annTimeout(left) { annSay(left ? 'timeout' : 'timeoutLast', { pri: 2, add: true }); }
-function annPeriod() { const q = game.quarter; annSay(q >= 5 ? 'otStart' : q === 3 ? 'half2' : q === 4 ? 'q4' : 'qBreak', { pri: 2, add: true }); }
+function annTimeout(left) { annSay(left ? 'timeout' : 'timeoutLast', { pri: 2, add: true }); if (annRnd() < ANN.talk.dead && annTalkOk()) annTalkDue('talk_dead'); }
+function annPeriod() { const q = game.quarter; annSay(q >= 5 ? 'otStart' : q === 3 ? 'half2' : q === 4 ? 'q4' : 'qBreak', { pri: 2, add: true }); if (q < 5 && annRnd() < ANN.talk.dead && annTalkOk()) annTalkDue('talk_dead'); }
 function annQ(key, who, v) { const i = annPick(key, who, v); if (i >= 0 && ANN_S.q.length <= ANN.maxQ) ANN_S.q.push({ who, key, i, pri: 1, v, hold: false }); }
 function annShow(s) {   // (drawHalfShow) a new card: its lines; the first halftime card adds the officiating recap. One compare a frame while the show is up.
   const G = annG(), id = (HT.pre ? 'p' : 'h') + HT.i; if (G.show === id) return; G.show = id;
@@ -3556,6 +3741,7 @@ function annReelClip(c) {
   S.q = []; if (!wait) annClear();
   const o = { pri: 1, add: true, wait: true };
   if (hl.again) return annPut('reel_again', { ...o, who: 'B' });
+  if (c.lg && c.lgG && NFL[c.lgG.h] && NFL[c.lgG.a] && annOwn(() => annTalk(c.lgB ? 'reel_lgBonus' : 'reel_lgTalk', { now: true, pri: 1, vars: { home: annTc(NFL[c.lgG.h].nick), away: annTc(NFL[c.lgG.a].nick) } }))) return;   // (v0.87: the two teams by name, B answers)
   const k = c.lg ? 'lg' : /TOUCHDOWN|PICK SIX|SCOOP|RETURN TD/.test(c.title || '') ? 'td' : ANN_REEL_K[c.kind] || 'gain';
   const who = !c.lg && c.who ? String(c.who).split(' ').filter(w => !ANN_SUFFIX.test(w)).slice(-1)[0] : null, move = who ? hsMoveWord(c) : null;
   if (c.stk && ANN_LINES[c.stk]) return annOwn(() => annPut(c.stk, { ...o, who: 'A', vars: c.stv || null }));   // (big job: a late, close moment keeps its stakes call)
@@ -3763,6 +3949,8 @@ if (SETTINGS.liteMode === 'ON') SETTINGS.liteMode = 'PERFORMANCE'; else if (SETT
 // Inside a franchise save (inSave) the working copy is that save's own (stored in its world.settings); only GLOBAL_SET (volume, replays) is shared by all.
 const GLOBAL_SET = ['volume', 'vol', 'replays', 'hideTools', 'darkMode', 'cinema', 'liteMode', 'fps', 'sideline', 'taunts', 'perfHud', 'netSim', 'flashes', 'announcers', 'hideKeyTips', 'keyTipsShut', 'coachNotes', 'notesOff', 'shows'];
 const showOutcomes = () => !SETTINGS.hideTools;   // (big job: a decision's numbers / stakes / what it changed only show with the extra tools on, for debug; the story text always prints)
+const devOn = () => typeof DEV === 'object' && !!DEV && !SETTINGS.hideTools;
+const devOff = () => { if (typeof DEV === 'object' && DEV && DEV.off) DEV.off(); };   // (leaving a test: the dev tools drop every pin they set, tools shown or not)   // (dev build: js/16-dev.js defines DEV and is never copied to the site by make-site.ps1; call only from code that runs after load)
 // per-device settings: their own key, never in SETTINGS / franchise saves, and cloud sync skips it. mobile = the MOBILE MODE override (unset = on for phones / tablets, off for PCs)
 const DEVICE_KEY = 'pocketPasser.device';
 const DEVICE = (() => { try { return JSON.parse(localStorage.getItem(DEVICE_KEY) || '{}') || {}; } catch (e) { return {}; } })();

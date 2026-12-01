@@ -3222,7 +3222,7 @@ const ACH_PG = { x0: 136, y0: 172, cw: 139, ch: 152, cols: 8, top: 162, bot: 714
   flipS: 0.28,   // (playtest 3: a tap on a tiered sticker flips it to its next tier, this many s)
   wood: { ph: 92, grain: 11, knots: 5, light: ['#b9834f', '#a8743f', '#c08d58'], dark: ['#4a3222', '#3f2a1c', '#523826'], seam: 'rgba(30,15,5,0.55)', line: 'rgba(60,30,10,0.22)' } };   // (the wooden board behind the stickers, baked once)
 const ACH_TAB_COL = { GAME: '#e94f4f', SEASON: '#3d8fd6', LEGACY: '#8e5bd1', STARS: '#f2a33b', COACH: '#3fae6a', SECRET: '#2c2c54' };
-const ACH_LABELS = [[44, 10, 380, 54, -0.012], [44, 108, 214, 42, 0.01]];   // (x, y, w, h, tilt)
+const ACH_LABELS = [[44, 10, 380, 54, -0.012], [44, 108, 194, 42, 0.01]];   // (x, y, w, h, tilt)
 const achCatBtn = i => ({ x: 640 + i * 186, y: 12, w: 176, h: 46 });
 const achTabBtn = i => ({ x: 250 + i * 170, y: 106, w: 160, h: 46 });
 let ACHP = null;   // { cat, tab, sc (scroll), max, sel (tapped id), drag, pt (peel start per id), pq }
@@ -3309,7 +3309,7 @@ function drawAch() {
   achWoodBg(P); if (achUnseen()) achSeeAll(P);   // (a sticker earned while the page is open counts as seen too)
   for (const [lx, ly, lw, lh, r] of ACH_LABELS) { ctx.save(); ctx.translate(lx + lw / 2, ly + lh / 2); ctx.rotate(r); ctx.fillStyle = 'rgba(0,0,0,0.25)'; ctx.fillRect(-lw / 2 + 4, -lh / 2 + 5, lw, lh); ctx.fillStyle = '#fbf6e6'; ctx.fillRect(-lw / 2, -lh / 2, lw, lh); ctx.restore(); }   // (paper labels under the title and the count)
   ctx.fillStyle = RES.line; ctx.font = 'bold 38px monospace'; ctx.textAlign = 'left'; ctx.textBaseline = 'middle'; ctx.fillText('ACHIEVEMENTS', 60, 37, 400);
-  ctx.font = 'bold 22px monospace'; ctx.fillText(`${inCat.filter(d => A.got[d.id]).length} / ${inCat.length} STICKERS`, 60, 129, 180);
+  ctx.font = 'bold 22px monospace'; ctx.fillText(`${inCat.filter(d => A.got[d.id]).length} / ${inCat.length} STICKERS`, 56, 129, 172);
   cats.forEach((c, i) => { menuBtn(achCatBtn(i), ACH.cats[c] || c.toUpperCase(), P.cat === c ? SEL : RES.bright, 20); redDot(achCatBtn(i), achUnseen(c)); });   // (playtest 2: the red tally on the exact category / tab holding new stickers)
   ACH.tabs.forEach((t, i) => { const L = inCat.filter(d => d.tab === t); menuBtn(achTabBtn(i), `${t} ${L.filter(d => A.got[d.id]).length}/${L.length}`, P.tab === t ? SEL : RES.bright, 16); redDot(achTabBtn(i), achUnseen(P.cat, t)); });
   menuBtn(TOUR_Q_BTN, '?', RES.bright, 30);

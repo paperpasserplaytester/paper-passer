@@ -5244,6 +5244,7 @@ function draw() {
   replayTipDraw();   // (v0.83: the first replay's control notes)
   if (PDR && !paused && !(rec && rec.replaying)) pracDrillHud();   // (a practice drill's whiteboard strip, 12)
   if (celT && !paused && !(rec && rec.replaying)) drawCelT();   // (test mode: the celebration panel)
+  if (devOn() && DEV.at && !paused && !(rec && rec.replaying)) DEV.atDraw();   // (dev build: the field animation test panel)
   if (injuryShowing() && !paused) drawInjuryCall();
   if (REV) refRevDraw();   // (v0.68 a booth review / challenge: its caption, then STANDS / REVERSED)
   if (game && game.penQ) penDraw();   // (v0.68 the flag's accept / decline card)

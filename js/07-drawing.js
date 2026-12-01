@@ -5375,10 +5375,11 @@ const CELEB = {
           clear: 3.6, max: 9, step: 1.5, dirs: 12, edge: 1.5, far: 0.16, gain: 0.8, walk: 3.4, run: 6.8, runFrom: 3.5, accel: 13, lie: 0.75, hops: 2, beat: 0.15,
           reClear: 1.4, reGain: 1 },   // a second hop only if someone has come within reClear yd of him since (not because a roomier spot exists), and it must gain reGain yd
   upWait: 2.5, upMax: 9,                      // getting up first: s the ask is kept alive past each moment he is still down / rising, for at most upMax s after the whistle
-  front: { on: true, w: 5, y: -10, spread: 0.85, touch: [2.5, 6], rest: [1, 4], head: [8, 11], margin: 0.4, stretch: 0.08, alMax: 1.08, fwd: [0.45, 0.8, 0.35], gas: [[-4, 4], [4.5, 4]] },   // front-on arms (looks only, celebrations only): shoulders at -w / +w, y (sprite units); authored hands move by (front - old shoulder) x spread (x a move / role's `front`), held together when within touch [d0, d1] of each other (unless both hands are within rest [d0, d1] (summed) of the standing pose's), held still within head [in, out] of the helmet centre, then kept inside the arm's reach minus margin (arms up to stretch longer first: al; never past alMax, except a move / role with front: 0 = two-man contact); fwd = [far, near, held pair] share of a reach toward his facing kept (it points at the camera: foreshortened; a held pair about his middle; null = off); gas = hands-on-knees spots
+  front: { on: true, holdEase: true, w: 5, y: -10, spread: 0.85, touch: [2.5, 6], rest: [1, 4], head: [8, 11], margin: 0.4, stretch: 0.08, alMax: 1.08, fwd: [0.45, 0.8, 0.35], gas: [[-4, 4], [4.5, 4]] },   // front-on arms (looks only, celebrations only): shoulders at -w / +w, y (sprite units); authored hands move by (front - old shoulder) x spread (x a move / role's `front`), held together when within touch [d0, d1] of each other (unless both hands are within rest [d0, d1] (summed) of the standing pose's), held still within head [in, out] of the helmet centre, then kept inside the arm's reach minus margin (arms up to stretch longer first: al; never past alMax, except a move / role with front: 0 = two-man contact); fwd = [far, near, held pair] share of a reach toward his facing kept (it points at the camera: foreshortened; a held pair about his middle; null = off); gas = hands-on-knees spots; holdEase = the hold share between two keys eases with the hands (the key's own ease; false = the old soft ease, which kept a parting pair counted as held: drawn apart)
   // side-view celebrations (looks only): a move with `side: 1` / `sideKeys` plays side-on half the time (odds; CELEB.forceView pins it). near / far = the
   // shoulders (sprite units): near a little forward of centre, far back and a touch higher; the far arm is drawn BEHIND the torso, its skin / sleeve darker by
   // farShade and its glove x farGlove; gas = hands-on-knees spots side-on
+  elbow: { side: true, farOver: true },   // (looks only) side = side view's elbow always bends the one way (false = the old dx rule: it flipped as a hanging hand crossed under the shoulder); farOver = a front-view far hand on the helmet is drawn over it like the near one (false = only q.overF)
   side: { on: true, odds: 0.5, near: [3.2, -9.6], far: [-2.6, -10.4], farShade: 0.18, farGlove: 0.9, gas: [[2.5, 6.5], [5, 7]], turn: 0.22, step: 0.35 },   // turn = the least lead-in a front-view move gets (s: he turns to the camera; the tail is stretched so its blend-out (tl x 0.65) is as long) / step = the pivot step's knee lift (rad) during the turn
   overHelmet: 7.6,                           // a near hand this close (sprite units) to the helmet's centre is on the helmet: drawn over it (celebArmOver)
   squashMin: 0.78, squashMax: 1.22,          // whole-figure squash / stretch clamp (scaleY = k, scaleX = 1 / k, anchored at the feet)
@@ -5505,7 +5506,7 @@ const CELEB_MOVES = {
     [1.55, 'io',   { nh: [11, -2], hd: 0.3 }],                                                                 // points down at it
     [1.95, 'io',   { nh: [-1, -9], fh: [3, -8], k: 1.03, hd: -0.1 }],                                          // arms folded, a nod: still going
     [2.50, 'lin',  {}],
-    [2.66, 'io',   { ox: 0 }],
+    [2.66, 'io',   { ox: 0, nh: [2.5, 1], fh: [0.5, 0] }],   // (arms come down here: the move's end is the standing pose 0.04 s later)
   ] },
   flexDouble: { tag: 'S', secs: 1.0, cast: 1, needs: null, keys: [
     [0.10, 'out',  { k: 0.86, sink: 0.6, ...CLG.wide, fh: [2, 3], nh: [6, 3], R: 0.08 }],                    // feet wide, a quick squash
@@ -9271,7 +9272,7 @@ function celebSample(R, mv, t, fr, sv) {   // (fr: a celebration (celebAt / cele
   for (const k of CELEB_VEC) q[k] = a[k].map((v, j) => v + (b[k][j] - v) * u);
   if (fo) {
     const A = celebKeyF(a), B = celebKeyF(b), w = b.t > a.t ? smooth01((t - a.t) / (b.t - a.t)) : 1;   // (w: a soft ease, not the key's own snap: the shoulder shift comes and goes without a jump)
-    q.hk = A[0] + (B[0] - A[0]) * w; q.kf = A[1] + (B[1] - A[1]) * u; q.kn = A[2] + (B[2] - A[2]) * u;
+    q.hk = A[0] + (B[0] - A[0]) * (CELEB.front.holdEase ? u : w); q.kf = A[1] + (B[1] - A[1]) * u; q.kn = A[2] + (B[2] - A[2]) * u;
   }
   return q;
 }
@@ -9313,7 +9314,9 @@ function celebSh(q, s) {   // (the shoulder an arm is drawn from: side view = CE
 function celebElbow(s, sh, h, given) {   // elbow side: the pose's own, else (front-on) the bend that keeps the elbow outside the torso and low; old rule side-on
   if (given) return given;
   const dx = h[0] - sh[0], dy = h[1] - sh[1];
-  if (!CELEB.front.on || sh === CELEB_SH[s] || sh === CELEB.side.far || sh === CELEB.side.near) return dx >= 0 ? -1 : 1;   // (side view keeps the old side-on rule)
+  const E = CELEB.elbow;
+  if (E.side && CELEB.side.on && (sh === CELEB.side.far || sh === CELEB.side.near)) return -1;   // (side view: an elbow only bends one way: -1 = behind the line hanging, forward with the arm up; the old dx rule flipped it as a hanging hand crossed under the shoulder)
+  if (!CELEB.front.on || sh === CELEB_SH[s] || sh === CELEB.side.far || sh === CELEB.side.near) return dx >= 0 ? -1 : 1;   // (old side-on rule)
   return -dy * (s === 'fh' ? -1 : 1) + 0.5 * dx >= 0 ? -1 : 1;   // (elbow -1 sits at (-dy, dx) off the arm's line: outward + downward wins)
 }
 const cfLen = (x, y) => Math.sqrt(x * x + y * y);   // (Math.hypot is slow on the hot path)
@@ -9569,7 +9572,8 @@ function celebDigits(T, q, only) {
 // the near hand ON his helmet (a fin on the facemask, a hand cupped to the ear, a salute, a hand over his eyes): the arms are drawn before the head, so a
 // near hand inside the shell would be hidden behind it. drawPlayer calls this after the head: that arm again, over it. (The far hand stays behind.)
 function celebArmOver(T, skin, q) {
-  if (q.overF && !q.cel.sv) { const f = q.fh, sf = celebSh(q, 'fh'); if (Math.hypot(f[0], f[1] + 20) < CELEB.overHelmet + 4) drawArmTo(T, skin, sf[0], sf[1], f[0], f[1], 5 * q.al, 5.5 * q.al, celebElbow('fh', sf, f, q.fe), 4.4); }   // (v0.51: a showboat's helmet slap with the far hand)
+  const fOver = !q.cel.sv && (q.overF || (CELEB.elbow.farOver && CELEB.front.on && !(q.tv > 0.5) && !(q.ball && q.ball.hand === 'f')));   // (front view: both hands are in front of him; side view: the far one stays behind)
+  if (fOver) { const f = q.fh, sf = celebSh(q, 'fh'); if (Math.hypot(f[0], f[1] + 20) < CELEB.overHelmet + (q.overF ? 4 : 0)) drawArmTo(T, skin, sf[0], sf[1], f[0], f[1], 5 * q.al, 5.5 * q.al, celebElbow('fh', sf, f, q.fe), 4.4); }   // (v0.51: a showboat's helmet slap with the far hand)
   const h = q.nh, sh = celebSh(q, 'nh');
   if (Math.hypot(h[0], h[1] + 20) >= CELEB.overHelmet || (q.ball && q.ball.hand === 'n')) return;
   drawArmTo(T, skin, sh[0], sh[1], h[0], h[1], 5 * q.al, 5.5 * q.al, celebElbow('nh', sh, h, q.ne), 4.4);

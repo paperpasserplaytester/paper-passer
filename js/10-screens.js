@@ -1829,7 +1829,7 @@ function drawPayOverlay() {
 function drawMenus() {
   ({ start: drawStart, franchise: drawCareer, qsetup: drawQs, result: drawResults, pgx: drawPgx, home: drawHome, matchup: drawMatchup, roster: drawRoster, staff: drawStaff, playoffs: drawPlayoffs,
      awards: drawAwards, pbowl: drawPbowl, resign: drawResign, draft: drawDraft, fa: drawFA, offers: drawOffers, trade: drawTrade, tradeb: drawTradeB, toffers: drawTOffers,
-     exhibition: () => drawMatchup(true), exstats: drawExStats, hof: drawHof, trophy: drawTrophyRoom, scrap: drawScrap, post: drawPost, pawards: drawPAwards, dboard: drawDBoard, book: drawBook, ach: drawAch, workshop: drawWorkshop, jobs: drawJobs, records: drawRecords, league: drawLeague, chof: drawCoachHof, practice: drawPractice, hire: drawHire, board: drawBoard, test: drawTest, onevone: drawOneVOne, oopick: drawOvPick, anims: drawAnims, coach: drawCoachEd, online: drawOnline, onresult: drawOnResult })[results.screen]();
+     exhibition: () => drawMatchup(true), exstats: drawExStats, hof: drawHof, trophy: drawTrophyRoom, scrap: drawScrap, post: drawPost, pawards: drawPAwards, dboard: drawDBoard, book: drawBook, ach: drawAch, workshop: drawWorkshop, jobs: drawJobs, records: drawRecords, league: drawLeague, chof: drawCoachHof, practice: drawPractice, hire: drawHire, board: drawBoard, test: drawTest, onevone: drawOneVOne, oopick: drawOvPick, anims: drawAnims, coach: drawCoachEd, online: drawOnline, onresult: drawOnResult, devedit: () => { if (devOn()) DEV.edDraw(); else results.screen = 'home'; } })[results.screen]();   // (devedit = the dev build's franchise editor, js/16-dev.js)
   if (teamPick) drawTeamPicker();
   drawTutPrompt();
   tourWatch(); drawTour();
@@ -2706,6 +2706,7 @@ function drawHome() {
   const sch = unlOn('sched');   // (v0.77: the day-one home screen has no schedule, standings, Post or credits box: they open after game 1)
   homeBigK(sch);
   if (postOn() && sch && homeRev('sched')) postHomeBtn(HOME_POST);
+  if (devOn()) DEV.homeBtn();   // (dev build only: EDIT beside the Post)
   if (sch && homeRev('sched')) coinBox(HOME_COIN.x, HOME_COIN.y, LEAGUE.coins, RES.bright);
   resPanel(1150, 22, 110, 42, [], RES.bright);
   ctx.fillStyle = RES.line; ctx.font = 'bold 22px monospace'; ctx.textAlign = 'center'; ctx.textBaseline = 'middle';
@@ -3919,11 +3920,11 @@ function fvDrawDD() {
       ctx.textBaseline = 'middle'; ctx.textAlign = 'left'; ctx.font = 'bold 15px monospace';
       if (!p) { ctx.fillStyle = RES.dim; ctx.fillText('— EMPTY —', q.x + 10, q.y + q.h / 2 + 1); return; }
       ctx.fillStyle = POS_COL[p.group] || RES.line; ctx.font = 'bold 13px monospace'; ctx.fillText(p.group, q.x + 8, q.y + q.h / 2 + 1);
-      ctx.font = 'bold 15px monospace'; ctx.fillStyle = isOut(p) ? '#c81b1b' : RES.line;
+      ctx.font = 'bold 15px monospace'; ctx.fillStyle = hurtLocked(p) && p.inj ? sevColor(p.inj) : isOut(p) ? '#c81b1b' : RES.line;
       let nm = fvShort(p); while (nm.length > 4 && ctx.measureText(nm).width > 104) nm = nm.slice(0, -1);
       ctx.fillText(nm, q.x + 36, q.y + q.h / 2 + 1);
       fvStarIcons(q.x + 146, q.y + q.h / 2, p.stars || 0, 6.5);
-      const tag = isOut(p) ? 'OUT' : busy ? at : idx === 0 ? '✓' : '';
+      const tag = canPlayHurt(p) ? 'HURT' : isOut(p) ? 'OUT' : busy ? at : idx === 0 ? '✓' : '';
       if (tag) { ctx.textAlign = 'right'; ctx.fillStyle = busy ? '#d9822b' : RES.dim; ctx.font = 'bold 13px monospace'; ctx.fillText(tag, q.x + q.w - 8, q.y + q.h / 2 + 1); }
     });
   }
@@ -4061,7 +4062,7 @@ function depthLocks(team, show = false, unit = 'off') {
 // per-formation lineups: LEAGUE.depth['f:<name>'] = { chart slot: name }, set from the formation view's dropdowns. They beat the shared
 // offense chart ('off') in that formation only, and may start a benched man there (selecting him on a formation plays him in that one only)
 const fUnit = f => 'f:' + f.name, isFUnit = u => typeof u === 'string' && u.startsWith('f:');
-const hurtOut = s => !exhibition && !tut && !!(s.outGame || s.susp > 0 || (SETTINGS.injuries && s.inj && s.inj.weeks > 0));
+const hurtOut = s => !exhibition && !tut && !!(s.susp > 0 || (!s.playHurt && (s.outGame || s.clr || (SETTINGS.injuries && s.inj && s.inj.weeks > 0))));
 function depthLocksF(team, f, show = false) {   // the shared chart's locks, overlaid by the formation's own
   const base = depthLocks(team, show, 'off'); if (!f) return base;
   const own = depthLocks(team, show, fUnit(f)), mine = new Set(Object.values(own));
@@ -4091,6 +4092,8 @@ function promoteUp(team, p) {   // PROMOTE TO WRn-1: he swaps places with the ma
   autosaveSoon();
 }
 function depthSet(unit, k, p) {   // lock (p) or unlock (null) a slot; a man holds one slot per unit
+  if (p && hurtLocked(p)) return;   // (too hurt: the coach can't put him in)
+  if (p && canPlayHurt(p) && depthOwn(meK())) playHurtGo(p);   // (a MILD hurt man: only the coach's own pick plays him; AUTO never passes an out man)
   LEAGUE.depth = LEAGUE.depth || {};
   const u = LEAGUE.depth[unit] = LEAGUE.depth[unit] || {}, team = meK();
   if (p) { for (const q of Object.keys(u)) if (u[q] === p.name) delete u[q]; }

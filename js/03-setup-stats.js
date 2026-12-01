@@ -254,7 +254,7 @@ function downAndDistance() {
   return `${ORDINAL[down]} & ${togo}`;
 }
 
-function newDrive() { passStreak = 0; nextLos = 25 * YL; nextDown = 1; nextLtg = 35 * YL; wearRest(); }
+function newDrive() { passStreak = 0; nextLos = 25 * YL; nextDown = 1; nextLtg = 35 * YL; wearRest(); if (typeof injClearTick === 'function') injClearTick(); }   // (a change of possession: the trainers may clear a benched mild man)
 
 // Game state: four quarters on a game clock that runs faster than real time while a play is live,
 // plus some runoff after in-bounds plays. A touchdown is worth 7 (the extra point is automatic).
@@ -1239,7 +1239,8 @@ function xPlay(text, next, kind, pp, sack) {
   if (los >= FIELD - 20 * YL && !rzDrive) { rzDrive = true; px(qb, 'rzt'); }   // red zone: trips and touchdowns on them
   if (td && rzDrive) px(qb, 'rzd');
   if (td || turn) rzDrive = false;
-  if (game.quarter >= 4) { const t = pstGame.tr || (pstGame.tr = {}); if (game.blue < game.red) t.you = true; else if (game.red < game.blue) t.opp = true; }
+  if (game.quarter >= 4 && pstGame) { const t = pstGame.tr || (pstGame.tr = {});   // (pstGame: null in the league-tape sandbox, which now plays 4th-quarter snaps)
+    if (game.blue < game.red) t.you = true; else if (game.red < game.blue) t.opp = true; }
   if (playPick) {   // an interception: return yards, and a pick six
     const d = playPick.d, ryd = Math.max(0, Math.round((playPick.x - d.x) / YL)); px(d, 'icy', ryd); pxMax(d, 'il', ryd);
     if (/PICK SIX/.test(text)) px(d, 'dt'); playPick = null;

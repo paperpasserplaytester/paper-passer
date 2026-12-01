@@ -1614,7 +1614,9 @@ const ANN = { nameOdds: 0.5, colSpd: 4, raceYd: 15, raceGap: 3, lastYd: 10, bann
   colorOdds: { 0: 0.15, 1: 0.3, 2: 0.55, 3: 0.75 }, crazy: 5, longTd: 50, deepYd: 25,
   pad: 8, midPad: 10, pvpGap: 10, touchY: 34, card: 64, face: 21, size: 17, bigSize: 22, maxW: 300, shake: 1.6,   // (midPad: v0.73 top-middle spot under the scoreboard while the key tips are up)
   reelEnd: 3.4, reelGap: 0.9,
-  lull: 5, lullStreak: 2, lullDivGp: 2, lullPoWeeks: 5, ordinal: ['first', 'second', 'third', 'fourth', 'fifth'],   // season talk (annLull): s of quiet before the snap, the shortest streak worth a line, games played before the division place, the last weeks with playoff-picture lines
+  lull: 5, lullStreak: 2, lullDivGp: 2, lullPoWeeks: 5, ordinal: ['first', 'second', 'third', 'fourth', 'fifth', 'sixth', 'seventh'],
+  talk: { perDrive: 1, perQuarter: 3, afterBig: 0.35, dead: 0.5, lull: 0.35, pri: 0.5, gap: 1.2, stale: 12 },   // paired exchanges (annTalk): most a drive / a quarter, odds after a big play / a timeout or break / as a lull's pick; gap = s of quiet before a due one; stale = s before it is dropped
+  saga: { max: 2, play: 0.25 },   // running Post sagas (annSagaList): most a game, odds after the subject's own play   // season talk (annLull): s of quiet before the snap, the shortest streak worth a line, games played before the division place, the last weeks with playoff-picture lines
   reelCps: 15, reelWord: 0.45, reelAirQuick: 1.0, reelAirHang: 1.9,   // halftime reel only: slower handwriting, a line stays up at least reelWord s a word before the next one, air time (s) for the quick / hang colour lines
   overYd: 1.5, wideYd: 2.5 };   // incompletions: past / short of the target by more than overYd along the throw = over / underthrown, more than wideYd across it (and more across than along) = wide   // halftime reel: B's comment comes reelEnd s before a clip's last frame, never sooner than reelGap s after its last moment
 

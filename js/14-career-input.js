@@ -2359,6 +2359,7 @@ canvas.addEventListener('pointerdown', e => {
     if (results.screen === 'coach') { if (e.button === 0) coachClick(pointerPos(e)); return; }
     if (results.screen === 'online') { if (e.button === 0) olClick(pointerPos(e)); return; }
     if (results.screen === 'onresult') { if (e.button === 0) onResultClick(pointerPos(e)); return; }
+    if (e.button === 0 && results.screen === 'home' && !tutPrompt && !teamPick && devOn() && DEV.homeClick(pointerPos(e))) return;   // (dev build: EDIT)
     if (e.button === 0 && results.screen === 'home' && !tutPrompt && !teamPick && season && unlOn('sched') && inBtn(pointerPos(e), SCHED.btn)) { lgvOpen(); return; }   // (v0.72 SCHEDULE: the league screen)
     if (e.button === 0 && results.screen === 'home' && !tutPrompt && !teamPick && unlOn('sched') && awhClick(pointerPos(e))) return;
     if (e.button === 0 && results.screen === 'home' && !tutPrompt && !teamPick) { const pp = pointerPos(e); if (pp.x >= 1150 && pp.x <= 1260 && pp.y >= 22 && pp.y <= 64) { yearCal = !yearCal; try { localStorage.setItem('pocketPasser.yearCal', yearCal ? '1' : '0'); } catch (err) {} return; } }
@@ -2385,6 +2386,7 @@ canvas.addEventListener('pointerdown', e => {
     if (results.screen === 'roster') { if (e.button === 0) rosterClick(pointerPos(e)); return; }
     if (results.screen === 'hof') { if (e.button === 0) hofClick(pointerPos(e)); return; }
     if (results.screen === 'post') { if (e.button === 0) postClick(pointerPos(e)); return; }
+    if (results.screen === 'devedit') { if (e.button === 0 && devOn()) DEV.edClick(pointerPos(e)); return; }   // (dev build: the franchise editor)
     if (results.screen === 'pawards') { if (e.button === 0) pawardsClick(pointerPos(e)); return; }
     if (results.screen === 'dboard') { if (e.button === 0) dboardClick(pointerPos(e)); return; }
     if (results.screen === 'book') { if (e.button === 0) bookClick(pointerPos(e)); return; }
@@ -2798,7 +2800,8 @@ function heldSync() {
   for (const k in HELD_K) delete HELD_K[k]; for (const k in HELD_D) delete HELD_D[k];
   for (const s of HELD_SRC) { const M = HELD[s]; for (const p in M) { const h = M[p]; if (h.k) HELD_K[h.k] = 1; if (h.d) HELD_D[h.d] = 1; } }
   for (const c in HELD.ai) if (HELD.ai[c]) HELD_K[c] = 1;
-  if (typeof CO !== 'undefined' && CO && CO.keys) for (const c in CO.keys) if (CO.keys[c]) HELD_K[c] = 1;   // (the cold open's scripted presses: CO.keys is its own map)
+  if (typeof CO !== 'undefined' && CO && CO.keys) for (const c in CO.keys) if (CO.keys[c]) HELD_K[c] = 1;
+  if (typeof DEV === 'object' && DEV && DEV.keys) for (const c in DEV.keys) if (DEV.keys[c]) HELD_K[c] = 1;   // (the dev build's FIELD LOOKS: its own owner, like CO.keys)   // (the cold open's scripted presses: CO.keys is its own map)
   for (const c in keys) if (keys[c] && !HELD_K[c]) keys[c] = false;
   for (const c in HELD_K) if (!keys[c]) keys[c] = true;
   for (const c in dkeys) if (dkeys[c] && !HELD_D[c]) dkeys[c] = false;
@@ -3347,7 +3350,7 @@ function frame(now, bg) {   // bg: stepped by the background ticker (a hidden on
   updateCrowd(dt);
   wxAudio();
   stepAudio();
-  try { celTTick(); celebFxTick(); } catch (e) {}   // (celebration sounds, the peak's jolt and the crowd, off whatever clock the cast is drawn by)
+  try { celTTick(); celebFxTick(); if (devOn()) DEV.tick(); } catch (e) {}   // (celebration sounds, the peak's jolt and the crowd, off whatever clock the cast is drawn by)
   const page = pageKey();   // (the canvas still holds the old page here: that's what crumples)
   if (lastPage !== null && page !== lastPage) {
     menuInputAt = PERF_NOW();   // (v0.55: a new page paints at full rate for a while)

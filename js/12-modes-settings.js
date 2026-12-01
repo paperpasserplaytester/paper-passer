@@ -40,7 +40,7 @@ function restoreWorld() {
   Object.assign(TEAM_EDGE, w.edge); starsByAverage = w.byAvg;
 }
 function endExhibition(screen) {
-  oo = null; celTOff();
+  oo = null; celTOff(); devOff();
   if (!exhibition) return;
   restoreWorld();
   Object.assign(MATCH, exhibition.saved);
@@ -54,7 +54,7 @@ function endExhibition(screen) {
 const ACCT_BTN = { x: 30, y: 620, w: 210, h: 70 };   // (start screen, bottom left; the debug tools stack above it)
 const TEST_BTN = { x: 30, y: 540, w: 210, h: 70 };
 const TESTS = [['KICKOFF', 'ko'], ['KICKOFF RETURN', 'kr'], ['PUNT', 'punt'], ['PUNT RETURN', 'pr'], ['FIELD GOAL', 'fg'], ['EXTRA POINT', 'xp'], ['TWO-POINT TRY', 'two'],
-               ['4TH DOWN CHOICE', 'fourth'], ['GOAL LINE', 'goal'], ['PLAY DEFENSE', 'def'], ['ONSIDE KICK', 'onside'], ['OVERTIME', 'ot'], ['INTERCEPTION RETURN', 'intr'], ['1V1: YOU DEFEND WR', 'oo-db'], ['1V1: YOU ARE WR', 'oo-wr'], ['1V1: YOU RUN', 'oo-run'], ['1V1: YOU TACKLE', 'oo-tackle'], ['PLAY OFFENSE', 'off'], ['CELEBRATIONS', 'celeb'], ['MOVE LOOKS', 'moves']];   // (moves: the animation library's stage with the MOVES test panel, see mvT)   // (celeb: a drive with the celebration test panel, see celT)
+               ['4TH DOWN CHOICE', 'fourth'], ['GOAL LINE', 'goal'], ['PLAY DEFENSE', 'def'], ['ONSIDE KICK', 'onside'], ['OVERTIME', 'ot'], ['INTERCEPTION RETURN', 'intr'], ['1V1: YOU DEFEND WR', 'oo-db'], ['1V1: YOU ARE WR', 'oo-wr'], ['1V1: YOU RUN', 'oo-run'], ['1V1: YOU TACKLE', 'oo-tackle'], ['PLAY OFFENSE', 'off'], ['CELEBRATIONS', 'celeb']];   // (the dev build adds MOVE LOOKS and FIELD LOOKS: js/16-dev.js)   // (celeb: a drive with the celebration test panel, see celT)
 const TEST_BTNS = TESTS.map(([label, id], i) => ({ label, id, x: 30 + (i % 4) * 305, y: 120 + Math.floor(i / 4) * 52, w: 290, h: 44 }));
 const TEST_YOU_BTN = { x: W / 2 - 170, y: 545, w: 340, h: 62 };
 function startTestMode() {
@@ -96,7 +96,7 @@ function testClick(p) {
   }
   if (inBtn(p, BACK_BTN)) { endExhibition('start'); return; }
   const t = TEST_BTNS.find(b => inBtn(p, b));
-  if (t && t.id === 'moves') openMoveTest();
+  if (t && t.id === 'moves') { if (devOn()) DEV.openMoveTest(); }   // (dev build: MOVE LOOKS)
   else if (t) startTest(t.id);
 }
 // --- animation library -----------------------------------------------------------------------
@@ -443,10 +443,10 @@ function drawAnims() {
   if (!anim) return;
   paperBg();
   const now = performance.now(); let dt = Math.min(0.05, (now - anim.last) / 1000); anim.last = now;
-  if (anim.mt && mvT) { dt *= MVT.speeds[mvT.spd]; if (!mvT.loop && anim.t > MVT.len) dt = 0; }   // (the MOVES test: slow motion; loop off = holds the last frame)
+  if (anim.mt && devOn() && DEV.mvT()) dt = DEV.mvtDt(dt);   // (the MOVES test: slow motion; loop off = holds the last frame)
   ctx.fillStyle = RES.line; ctx.font = 'bold 40px monospace'; ctx.textAlign = 'center'; ctx.textBaseline = 'middle';
   ctx.fillText(anim.mt ? 'MOVE LOOKS TEST' : 'ANIMATION LIBRARY', W / 2, 34);
-  if (anim.mt && mvT) drawMoveT();
+  if (anim.mt && devOn() && DEV.mvT()) DEV.drawMoveT();   // (dev build: MOVE LOOKS, js/16-dev.js)
   else {
     for (const t of ANIM_TABS) menuBtn(t, t.cat, t.cat === anim.cat ? SEL : RES.bright, 13);
     anim.list.forEach((e, n) => menuBtn(animListBtn(n), e[0], n === anim.i ? SEL : RES.bright, animRows() > ANIM_ROWS ? 13 : e[0].length > 15 ? 14 : 17));
@@ -461,7 +461,7 @@ function drawAnims() {
   const keepMirror = MIRROR; MIRROR = 1;
   if (anim.A) {
     anim.t += dt; clock += dt;
-    if (anim.t > (anim.mt ? MVT.len : anim.len || ANIM_LEN) && !(anim.mt && mvT && !mvT.loop)) animStart(anim.i);   // (len: a clip with its own length, e.g. a celebration)
+    if (anim.t > (anim.mt && devOn() ? DEV.MVT.len : anim.len || ANIM_LEN) && !(anim.mt && devOn() && DEV.mvT() && !DEV.mvT().loop)) animStart(anim.i);   // (len: a clip with its own length, e.g. a celebration)
     try {
       const { A, B } = anim;
       if (A.moving) A.run += dt * 12;
@@ -495,13 +495,7 @@ function drawAnims() {
 }
 function animsClick(p) {
   if (!anim) return;
-  if (anim.mt && mvT) {   // (the MOVES test: its panel; PREV / NEXT step through the family's looks)
-    if (inBtn(p, BACK_BTN)) { mvtOff(); animLeave(); startTestMode(); return; }
-    if (mvtClick(p)) return;
-    const n = mvtCfg().looks.length;
-    if (inBtn(p, ANIM_PREV)) mvT.look = (mvT.look % n + n - 1) % n; else if (inBtn(p, ANIM_NEXT)) mvT.look = (mvT.look % n + 1) % n; else if (!inBtn(p, ANIM_REPLAY)) return;
-    animStart(0); return;
-  }
+  if (anim.mt && devOn() && DEV.mvT()) { DEV.mvtAnimClick(p); return; }   // (dev build: MOVE LOOKS' panel)
   if (inBtn(p, BACK_BTN)) { animLeave(); return; }
   const tab = ANIM_TABS.find(t => inBtn(p, t));
   if (tab) { anim.cat = tab.cat; anim.list = animEntries(tab.cat); animStart(0); return; }
@@ -617,78 +611,11 @@ function mvStage(A, B, c) {
   ev.sort((x, y) => x[0] - y[0]);
   A.tick = t => { if (!A.action && !A.moving && A.hasBall) A.moving = true; for (let i = 0; i < ev.length; i++) if (ev[i] && t >= ev[i][0]) { const f = ev[i][1]; ev[i] = null; f(); } };
 }
-// the panel (replaces the library's list while the test is open): family, look, rating, weight, reaction, the extras, speed / loop / replay
-let mvT = null;
-const MVT = { x: 20, y: 126, w: 600, h: 40, gap: 48, speeds: [1, 0.5, 0.25], rates: [0.7, 0.85, 1, 1.15, 1.3, 1.45], wts: [195, 215, 235, 255], sides: [1, 3, 12], len: 2.6 };
-const MVT_FAMS = {
-  spin: { looks: ['spinTight', 'spinWide', 'spinStumble'], reels: ['spunAround', 'grabSpun', 'spinGrab', 'grabFall', 'none'] },
-  juke: { looks: ['plantCut', 'jumpCut', 'stutter', 'shoulderDip', 'doubleJuke', 'deadLeg'], reels: ['jukeLunge', 'lungeMiss', 'jukeStumble', 'hipsWrong', 'grabAir', 'jukeAnkles', 'anklesB', 'anklesC', 'none'] },
-  truck: { looks: ['truckRun', 'truckPancake', 'truckBounce'], reels: ['truckBack', 'truckStagger', 'icoTruck', 'none'] },
-  hurdle: { looks: ['hurdleClean', 'hurdleHighKnee', 'hurdleBack', 'hurdleClip'], reels: ['duck', 'grab', 'flinch', 'kicked', 'riseUp', 'none'] },
-  run: { looks: ['tightrope', 'goalLeap', 'ballReach'], reels: [], noAuto: true },
-  stiff: { looks: Object.keys(MV_LOOKS).filter(k => MV_LOOKS[k].fam === 'stiff' && k !== 'saKeepOff'),   // (v0.46: OUTCOME = a won shove's reaction / a lost one's tackle look / an iconic one)
-           reels: ['stiffShove', 'saHeadSnap', 'saBackpedal', 'saKneeDrop', 'stiffDown', 'saSitDown', 'saSpinOut', 'saSlideOff', 'saOobTumble', 'saFaceplant', 'rip', 'duck', 'grab', 'saBearUp',
-                   'icoToss', 'icoHelmet', 'icoPlant', 'icoFling', 'icoBell', 'icoFacemask', 'icoTimber', 'icoLawnChair', 'icoTurfAngel', 'icoDomino', 'icoLidPop', 'icoKeepOff', 'icoCorkscrew', 'icoFaceplantSlide', 'none'] },
-  catch: { looks: Object.keys(mvX.catch), reels: [], noAuto: true }, jump: { looks: Object.keys(mvX.jump), reels: [], noAuto: true }, sack: { looks: Object.keys(mvX.sack), reels: [], noAuto: true },   // (v0.83 prompt 3)
-  tackle: { looks: Object.keys(mvX.tackle), reels: [], noAuto: true }, fall: { looks: Object.keys(mvX.fall), reels: [], noAuto: true }, getup: { looks: Object.keys(mvX.getup), reels: [], noAuto: true },
-  dive: { looks: Object.keys(mvX.dive), reels: [], noAuto: true }, slide: { looks: Object.keys(mvX.slide), reels: [], noAuto: true },
-  throw: { looks: Object.keys(mvX.throw), reels: [], noAuto: true }, land: { looks: Object.keys(mvX.land), reels: [], noAuto: true }, pick: { looks: Object.keys(mvX.pick), reels: [], noAuto: true }, tip: { looks: Object.keys(mvX.tip), reels: [], noAuto: true },
-};
-const MVT_FAM_KEYS = Object.keys(MVT_FAMS);
-const mvtNew = () => ({ fam: 0, look: 0, rate: 2, wt: 1, reel: 0, grab: true, stiff: false, side: 1, sideYd: 2, spd: 0, loop: true, ang: 0, aggro: false });
-const MVT_ANGS = ['front', 'side', 'back', 'low'];   // (the stiff family's ANGLE)
-const mvtRow = (i, half) => ({ x: MVT.x + (half === 2 ? MVT.w / 2 + 4 : 0), y: MVT.y + i * MVT.gap, w: half ? MVT.w / 2 - 4 : MVT.w, h: MVT.h });
-const MVT_B = { fam: mvtRow(0), look: mvtRow(1), rate: mvtRow(2, 1), wt: mvtRow(2, 2), reel: mvtRow(3), x1: mvtRow(4, 1), x2: mvtRow(4, 2), side: mvtRow(5, 1), spd: mvtRow(6, 1), loop: mvtRow(6, 2) };
-function mvtCfg() {
-  const T = mvT, fk = MVT_FAM_KEYS[T.fam], F = MVT_FAMS[fk], looks = F.noAuto ? F.looks : ['AUTO', ...F.looks], reels = ['AUTO', ...F.reels];
-  return { fam: fk, look: looks[T.look % looks.length], reel: F.reels.length ? reels[T.reel % reels.length] : 'none', grab: T.grab, stiff: T.stiff, side: T.side,
-           rate: MVT.rates[T.rate], wt: MVT.wts[T.wt], sideYd: MVT.sides[T.sideYd], looks, reels, ang: MVT_ANGS[T.ang || 0], aggro: !!T.aggro };
-}
-function openMoveTest() {
-  openAnimLib();
-  mvT = mvtNew(); anim.mt = true; anim.list = [['MOVE LOOKS', (A, B) => mvStage(A, B, mvtCfg())]]; animStart(0);
-}
-function mvtOff() { mvT = null; if (anim) anim.mt = false; for (const k in MOVE_LOOK.force) MOVE_LOOK.force[k] = null; MOVE_LOOK.rate = null; MOVE_LOOK.sideYd = null; }
-function drawMoveT() {
-  const c = mvtCfg(), T = mvT, N = RES.bright, G = SEL, cyc = (b, label, sel) => menuBtn(b, `<  ${label}  >`, sel ? G : N, 16), nm = s => String(s).replace(/([A-Z])/g, ' $1').toUpperCase();
-  cyc(MVT_B.fam, `FAMILY: ${c.fam.toUpperCase()}`);
-  cyc(MVT_B.look, `LOOK: ${nm(c.look)}`, c.look !== 'AUTO');
-  cyc(MVT_B.rate, `AGILITY ${c.rate.toFixed(2)}x`); cyc(MVT_B.wt, `WEIGHT ${c.wt} LB`);
-  if (MVT_FAMS[c.fam].reels.length) cyc(MVT_B.reel, `REACTION: ${nm(c.reel)}`, c.reel !== 'AUTO');
-  if (c.fam === 'spin') { menuBtn(MVT_B.x1, `HAND ON HIP: ${T.grab ? 'ON' : 'OFF'}`, T.grab ? G : N, 15); menuBtn(MVT_B.x2, `STIFF ARM HELD: ${T.stiff ? 'ON' : 'OFF'}`, T.stiff ? G : N, 15); }
-  if (c.fam === 'juke') { menuBtn(MVT_B.x1, `CUT: ${T.side > 0 ? 'DOWN' : 'UP'}`, N, 15); menuBtn(MVT_B.x2, `SIDELINE: ${c.sideYd} YD`, N, 15); }
-  if (c.fam === 'stiff') { menuBtn(MVT_B.x1, `ANGLE: ${c.ang.toUpperCase()}`, N, 15); menuBtn(MVT_B.x2, `AGGRESSIVE: ${T.aggro ? 'ON' : 'OFF'}`, T.aggro ? G : N, 15); }
-  menuBtn(MVT_B.spd, `SPEED: ${MVT.speeds[T.spd]}x`, T.spd ? G : N, 16); menuBtn(MVT_B.loop, `LOOP: ${T.loop ? 'ON' : 'OFF'}`, T.loop ? G : N, 16);
-  ctx.fillStyle = RES.line; ctx.font = 'bold 15px monospace'; ctx.textAlign = 'left'; ctx.textBaseline = 'middle';
-  ctx.fillText(anim.mvInfo || '', MVT.x, MVT.y + 7 * MVT.gap + 10, MVT.w);
-  ctx.font = '13px monospace';
-  ctx.fillText('AUTO = the game\'s own rules (agility, weight, sideline, defenders).', MVT.x, MVT.y + 7 * MVT.gap + 36, MVT.w);
-  ctx.fillText('Looks only: the move, its length and its result are the game\'s.', MVT.x, MVT.y + 7 * MVT.gap + 56, MVT.w);
-}
-function mvtClick(p) {
-  const T = mvT, c = mvtCfg(), dir = b => p.x < b.x + b.w / 2 ? -1 : 1, cy = (v, n, d) => (v + d + n) % n, B = MVT_B;
-  if (inBtn(p, B.fam)) { T.fam = cy(T.fam, MVT_FAM_KEYS.length, dir(B.fam)); T.look = 0; T.reel = 0; }
-  else if (inBtn(p, B.look)) T.look = cy(T.look % c.looks.length, c.looks.length, dir(B.look));
-  else if (inBtn(p, B.rate)) T.rate = cy(T.rate, MVT.rates.length, dir(B.rate));
-  else if (inBtn(p, B.wt)) T.wt = cy(T.wt, MVT.wts.length, dir(B.wt));
-  else if (inBtn(p, B.reel) && MVT_FAMS[c.fam].reels.length) T.reel = cy(T.reel % c.reels.length, c.reels.length, dir(B.reel));
-  else if (inBtn(p, B.x1) && c.fam === 'spin') T.grab = !T.grab;
-  else if (inBtn(p, B.x2) && c.fam === 'spin') T.stiff = !T.stiff;
-  else if (inBtn(p, B.x1) && c.fam === 'juke') T.side = -T.side;
-  else if (inBtn(p, B.x2) && c.fam === 'juke') T.sideYd = cy(T.sideYd, MVT.sides.length, 1);
-  else if (inBtn(p, B.x1) && c.fam === 'stiff') T.ang = cy(T.ang || 0, MVT_ANGS.length, 1);
-  else if (inBtn(p, B.x2) && c.fam === 'stiff') T.aggro = !T.aggro;
-  else if (inBtn(p, B.spd)) { T.spd = cy(T.spd, MVT.speeds.length, 1); return true; }
-  else if (inBtn(p, B.loop)) { T.loop = !T.loop; return true; }
-  else return false;
-  animStart(0);   // (any change restages it)
-  return true;
-}
 
 // a fresh game dropped into one situation (yd = yards from your own goal line)
 function startTest(id) {
   if (exhibition) exhibition.testId = id;   // (RESET GAME in the pause menu comes back here)
-  oo = null; celTOff();
+  oo = null; celTOff(); devOff();
   simMode = 'none'; results = null; newGame(); STATS = newStats(); game.kickPending = null;
   const spot = (yd, d, togo) => { nextLos = yd * YL; nextDown = d; nextLtg = Math.min(FIELD, nextLos + togo * YL); };
   if (id === 'kr') { game.kickPending = 'BLUE'; reset(); }
@@ -707,7 +634,8 @@ function startTest(id) {
   else if (id === 'fourth') { spot(55, 4, 3); reset(); }
   else if (id === 'goal') { spot(97, 1, 3); reset(); }
   else if (id === 'off') { spot(25, 1, 10); reset(); }   // (a plain drive from your own 25: you run the offense)
-  else if (id === 'celeb') { spot(60, 1, 10); reset(); celT = celTNew(); }   // (a drive from the 40 with the celebration test panel up)
+  else if (id === 'celeb') { spot(60, 1, 10); reset(); celT = celTNew(); }
+  else if (id === 'devanim' && devOn()) DEV.atStart();   // (dev build: FIELD LOOKS, the animation test on the real field; it lines up its own 1v1)   // (dev build: FIELD LOOKS, the animation test on the real field)   // (a drive from the 40 with the celebration test panel up)
   else if (id === 'ot') {   // tied 21-21 after four: overtime's coin toss, then its kickoff
     game.blue = game.red = 21; game.qs = { blue: [7, 7, 0, 7], red: [7, 0, 14, 0] };
     game.quarter = 4; game.secs = 0;
@@ -842,7 +770,7 @@ function celTStage(mv, h) {
   else if (nd.includes('mascot') || nd.includes('mascot2')) { const i = near(SLK.MASCOT); if (i >= 0) by(i, 5); }
   else if (nd.includes('bench')) { const b = celebBenchAt(h); if (b) { h.x = b.x + 4 * YD; h.y = b.s ? Y_MAX - 3 * YD : Y_MIN + 3 * YD; } }
 }
-const celTSpeed = () => celT && state === 'done' && !(rec && rec.replaying) ? CELT.speeds[celT.spd] : 1;
+const celTSpeed = () => celT && state === 'done' && !(rec && rec.replaying) ? CELT.speeds[celT.spd] : devOn() && DEV.at && !(rec && rec.replaying) ? DEV.atSpeed() : 1;   // (+ the dev build's FIELD LOOKS speed)
 const celTSync = () => { CELEB.force = celT.force ? celT.id : null; CELEB.forceHype = celT.force ? celT.hy : null; CELEB.forceView = CELT_VIEWS[celT.view || 0]; };
 function celTIs(id, f) {
   const m = CELEB_MOVES[id], tg = [].concat(m.tag), n = celebCastN(m).pop(), rx = tg.includes('R');
@@ -2251,8 +2179,10 @@ function wxPickNext() {
 // Your offensive stars (their ROSTER entries) carry a condition, 0-100 (s.cond): tackles wear it down (a hit stick
 // much more), every game he plays takes INJURY.weekly off, and a week off (benched, hurt, or a bye) brings it all
 // back. Any hit can injure him (rare; mostly down to condition), and so can a game (after it). Hurt mid-game: an
-// injury timeout (he stays down) and you choose: keep him in (playing hurt: worse ratings, a big risk of reinjury
-// and a longer layoff) or bench him for the game. s.inj = { sev (0-2), weeks (out; null until the game's over), kept, re }.
+// injury timeout (he stays down) and you choose: keep a MILD one in (playing hurt: worse ratings, INJURY.reK x the hit risk
+// of reinjury and a longer layoff) or bench him for the game. s.inj = { sev (0-2), weeks (out; null until the game's over), kept, re, cl (cleared) }.
+// s.playHurt = the coach put a MILD hurt man in (canPlayHurt; never automatic, cleared after the game); s.clr = the trainers cleared
+// a benched mild man mid game (injClearTick): available, but only the coach's own pick plays him.
 // s.benchNext = you benched him for the next game (roster page); s.outGame = out for the rest of this one;
 // s.missed = wasn't available when this game started.
 const INJURY = {
@@ -2271,7 +2201,8 @@ const INJURY = {
   play: 0.1,                                           // ratings lost at 0 condition (less above it)
   sevOdds: [0.62, 0.28, 0.1], sevShift: 0.25,          // mild / bad / severe at full condition; poor condition shifts toward severe
   hurt: [0.9, 0.78, 0.62],                             // ratings x while playing hurt
-  reinjure: [0.15, 0.3, 0.5],                          // (unused: a man playing hurt can't be injured again; kept for old references)
+  reK: 2.5,                                            // a man playing hurt (kept in, subbed in, cleared): his hit roll x this; a hit = reinjured, BAD or worse, out for the game
+  clear: { base: 0.15, perDrive: 0.15, minDrives: 1, cap: 0.8, medK: 0.15, trK: 0.08, clean: 0.7, hurt: 0.95 },   // a benched MILD man cleared by the trainers at a change of possession: base + perDrive x drives sat, x (1 + medK x medical levels + trK x (trainer stars - 3)), capped; clean = injury gone, else ratings x hurt for the rest of the game
   weeks: [[0, 0], [0, 2], [2, 4]],                     // weeks out (min, max); 0 = just the rest of this game (benched, he's back next week)
   max: 5, maxKept: 7,                                  // most weeks out: benched / kept playing
   ironAt: 4, ironK: 0.8,                               // iron man: this many straight games played without going red or getting hurt = weekly condition cost x ironK
@@ -2296,7 +2227,15 @@ const hitCap = (b, v) => v > b ? Math.min(v, Math.max(b, COND_EDGE.cap)) : v;
 const condShift = s => !s || !injuriesOn() ? 0 : (condOf(s) >= COND_EDGE.hi ? 1 : condOf(s) < COND_EDGE.lo ? -1 : 0) - rustOf(s);
 const condAt = (s, form = 1) => { const sh = condShift(s); return form === 1 && !sh ? s.at : Object.fromEntries(Object.entries(s.at).map(([k, v]) => [k, typeof v === 'number' ? hitCap(v, hitCap(v, v + sh) * form) : v])); };
 const condFactor = s => 1 + INJURY.condK * (1 - condOf(s) / 100) ** 2;
-const isOut = s => !exhibition && !tut && !!(s.benchNext || s.outGame || s.susp > 0 || (SETTINGS.injuries && s.inj && s.inj.weeks > 0));
+const isOut = s => !exhibition && !tut && !!(s.benchNext || s.susp > 0 || (!s.playHurt && (s.outGame || s.clr || (SETTINGS.injuries && s.inj && s.inj.weeks > 0))));   // (playHurt: the coach put a mild hurt man in)
+// a MILD hurt man the coach may put in himself: benched this game, cleared by the trainers, or listed from an earlier week (BAD / SEVERE / season / reinjured / suspended / benched stay locked)
+const canPlayHurt = s => !!s && injuriesOn() && !s.playHurt && !s.benchNext && !(s.susp > 0) && (!!s.clr || (!!s.inj && s.inj.sev === 0 && !s.inj.season && !s.inj.re && (!!s.outGame || s.inj.weeks > 0)));
+const hurtLocked = s => !!s && isOut(s) && !s.benchNext && !(s.susp > 0) && !canPlayHurt(s);   // (out by injury and too hurt to be picked)
+function playHurtGo(s) {   // the coach's pick: he plays hurt (KEEP HIM IN rules: starForm drop, reinjury risk, longer layoff; his weeks don't count down this game)
+  s.playHurt = true; s.outGame = false; s.missed = false; s.clr = false;
+  if (s.inj) s.inj.kept = true;
+  recalcTeamStars();
+}
 const rint = (lo, hi) => lo + Math.floor(Math.random() * (hi - lo + 1));
 let playEndedAt = 0;   // when the last play ended: the injury card waits for the whistle (it sounds 150 ms after)
 const injuryShowing = () => !!injuryCall && state === 'done' && playSettled() && performance.now() - playEndedAt > 700 && !(rec && rec.replaying);   // (only once the play is over: tackle landed, whistle, celebration)
@@ -2306,7 +2245,7 @@ function rollSev(s, stack = 0) {
   return r < w[0] ? 0 : r < w[0] + w[1] ? 1 : 2;
 }
 // ratings x for one of your stars on the field: his condition, and playing hurt
-const starForm = s => !injuriesOn() ? 1 : (1 - INJURY.play * (1 - condOf(s) / 100)) * (s.inj ? INJURY.hurt[s.inj.sev] : 1) * (isLimited(s) ? RECOVERY.limited.ratings : 1);
+const starForm = s => !injuriesOn() ? 1 : (1 - INJURY.play * (1 - condOf(s) / 100)) * (s.inj ? (s.inj.cl ? INJURY.clear.hurt : INJURY.hurt[s.inj.sev]) : 1) * (isLimited(s) ? RECOVERY.limited.ratings : 1);
 // what made an injury likelier (shown on the injury card and the week's notes) and how many self-inflicted factors stacked up
 const INJ_KIND_WHY = { stick: 'BIG HIT', sack: 'SACK', blind: 'BLINDSIDE SACK', qbOpen: 'QB IN THE OPEN' };
 function injuryWhy(s, z, kind, how, snow, hurt) {
@@ -2327,9 +2266,18 @@ function injuryHit(p, kind, how) {
   if (injuryCall || s.outGame) return;
   const z = wearZone(p), snow = wxSnow(), why = injuryWhy(s, z, kind, how, snow, !!s.inj), stack = injuryStack(s, z, kind);
   const tired = WEAR.zoneInj[z] * (1 + WXF.inj * snow) * diffX('injK');   // (difficulty: injuryK; legs zone: red legs get hurt; so does a man on a frozen field)
-  if (s.inj) return;   // playing hurt: a man who is already injured can't be injured again (the condition loss above still counts)
+  if (s.inj && s.inj.re) return;   // (reinjured already: he is on his way off)
+  const hurt = !!s.inj;   // playing hurt (kept in, subbed in, cleared with a drop): INJURY.reK x the risk, less with your medical building (FAC_FX.med.again)
+  const reK = hurt ? 1 + (INJURY.reK - 1) * (1 - FAC_FX.med.again * facLvl('med')) : 1;
   // (difficulty makes big hits likelier, but never injuries: the hit-stick / sack odds are divided back out)
-  if (Math.random() < INJURY.hit[kind] * condFactor(s) * tired * (1 - FAC_FX.med.hit * facLvl('med')) / (INJURY.diffHit.includes(kind) ? (diffLvl().hit || 1) : 1)) {
+  if (Math.random() < reK * INJURY.hit[kind] * condFactor(s) * tired * (1 - FAC_FX.med.hit * facLvl('med')) / (INJURY.diffHit.includes(kind) ? (diffLvl().hit || 1) : 1)) {
+    if (hurt) {   // reinjured: BAD or worse, out for the game, the longer layoff after it (injuriesAfterGame reads kept + re)
+      const i = s.inj; i.w0 = i.weeks > 0 ? i.weeks : 0; i.weeks = null; i.sev = Math.max(1, rollSev(s, stack)); i.re = true; i.kept = true; i.why = why; i.stack = stack; delete i.cl;
+      if (seasonEnder(i.sev, true)) i.season = true;
+      s.playHurt = false; injuryBegin(s);
+      injuryCall = { p, s, re: true, why }; popup(p, 'REINJURED', '#ff6b6b'); injuryAuto();
+      return;
+    }
     s.inj = { sev: rollSev(s, stack), weeks: null, kept: false, re: false, why, stack }; if (seasonEnder(s.inj.sev, true)) s.inj.season = true; injuryBegin(s);
     injuryCall = { p, s, why }; popup(p, 'INJURED', '#ff6b6b'); injuryAuto();
   }
@@ -2338,7 +2286,7 @@ function injuryHit(p, kind, how) {
 function injuryAuto() {
   const c = injuryCall;
   if (!c || !aiOff()) return;
-  if (!c.re && c.s.inj.sev === 0 && keepAllowed(c.s)) { c.s.inj.kept = true; annInjury(c.p, c.s, false); } else { c.s.outGame = true; slExit(c.p, c.s); }   // (he leaves the field: sideline people, 07-drawing)
+  if (!c.re && keepAllowed(c.s)) { c.s.inj.kept = true; annInjury(c.p, c.s, false); } else injBench(c);   // (he leaves the field: sideline people, 07-drawing)
   injuryCall = null; recalcTeamStars();
 }
 // a game starts: who's available
@@ -2347,7 +2295,31 @@ function injuriesNewGame() {
   injuryCall = null; condStart = LEAGUE.condition; blowoutClear();
   for (const s of yourStars()) {
     s.outGame = !!(s.inj && s.inj.weeks == null && !s.inj.kept);   // (a restarted game: still hurt)
+    s.clr = false;
     s.missed = isOut(s);
+  }
+  if (game) { game.drN = 0; game.clrN = []; }
+}
+// he leaves for the rest of the game (the injury timeout's BENCH / OK); drN = changes of possession so far (injClearTick counts them)
+function injBench(c) { c.s.outGame = true; c.s.playHurt = false; c.s.outD = game.drN || 0; slExit(c.p, c.s); }
+// a change of possession (newDrive, a dead ball): the trainers may clear a benched MILD man. Rolls only when one exists (T-SAME)
+function injClearTick() {
+  if (typeof game === 'undefined' || !game || game.over || !injuriesOn() || pracLive() || noCount() || !season) return;
+  game.drN = (game.drN || 0) + 1;
+  const C = INJURY.clear;
+  for (const s of yourStars()) {
+    const i = s.inj;
+    if (!s.outGame || !i || i.sev !== 0 || i.re || i.season || i.weeks != null || s.clr) continue;
+    const sat = Math.floor((game.drN - (s.outD || 0)) / 2);   // (two changes of possession = one of his drives sat out)
+    if (sat < C.minDrives) continue;
+    const k = 1 + C.medK * facLvl('med') + C.trK * (trainerStars('off') - 3);
+    if (Math.random() >= Math.min(C.cap, (C.base + C.perDrive * sat) * Math.max(0.5, k))) continue;
+    if (Math.random() < C.clean) s.inj = null; else i.cl = true;   // (clean: no layoff, no potential roll; else a lighter drop for the rest of the game)
+    s.outGame = false; s.clr = true;   // available, not in: the coach subs him back (canPlayHurt)
+    (game.clrN || (game.clrN = [])).push(s.name);
+    showTopCallout(`✓ ${(s.short || s.name).toUpperCase()} IS CLEARED`, '#5fd35f');
+    try { annCleared(s); } catch (e) {}
+    recalcTeamStars();
   }
 }
 // the game's over (not an exhibition): layoffs for anyone hurt in it, the odd post-game injury, condition (down for
@@ -2387,6 +2359,7 @@ function injuriesAfterGame(passed) {
         const st = inj.stack || 0;
         let w = rint(...INJURY.weeks[inj.sev]) + Math.max(0, st - 1) * INJURY.stackWk;   // (self-inflicted factors stacked up: longer)
         if (inj.kept) w += (inj.re ? 1 : 0) + rint(0, 1);   // playing on it: a longer layoff
+        if (inj.w0) w = Math.max(w, inj.w0);   // (reinjured while out from an earlier week: never shorter than what was left)
         inj.weeks = inj.season ? INJ_SEASON.weeks : medWeeks(Math.min(Math.max(inj.kept ? INJURY.maxKept : INJURY.max, st >= 2 ? INJURY.maxStack : 0), w));
         lost = injuryPotential(s, inj.sev, st); moraleKeyInjury(s); why = inj.why;
       } else if (inj && s.missed) inj.weeks--;   // sat this one out
@@ -2398,13 +2371,14 @@ function injuriesAfterGame(passed) {
       }
       if (s.inj && passed > 1) s.inj.weeks -= passed - 1;   // bye weeks count
       if (s.limited) rehabStep(s, passed);   // (back but LIMITED: every game played fills the rehab meter)
+      if ((game.clrN || []).includes(s.name)) notes.push(`${s.short}: cleared mid-game`);
       if (s.inj) notes.push(`${s.short} (${sevName(s.inj)}): ${s.inj.weeks > 0 ? `out ${injWk(s.inj)}` : 'back next week'}${why ? ` - ${why}` : ''}`);
       if (s.inj && s.inj.weeks <= 0) { const sev = s.inj.sev; s.inj = null; injuryReturn(s, sev, notes); }   // (back: LIMITED until rehab is full)
       else if (s.limited && rehabOf(s) >= 1) { s.limited = false; notes.push(`${s.short}: fully cleared`); }
       if (!s.missed) s.iron = why !== null || (game.redSeen || {})[s.name] ? 0 : (s.iron || 0) + 1;   // (iron man: played and stayed out of red; red legs or an injury start it over)
       s.cond = !s.missed && passed === 1 ? Math.max(0, condOf(s) - (INJURY.weekly + rint(0, INJURY.weeklyRnd)) * playShareK(s) * (1 - FAC_FX.rec.reset * facLvl('rec')) * (s.iron >= INJURY.ironAt ? INJURY.ironK : 1)) : 100;   // (the more of the game he played, the more condition it cost)
     }
-    s.benchNext = false; s.outGame = false; s.treatK = 0;   // (TREATMENT lasts one game)
+    s.benchNext = false; s.outGame = false; s.playHurt = false; s.clr = false; s.treatK = 0; if (s.inj) { delete s.inj.cl; delete s.inj.w0; }   // (TREATMENT lasts one game; playing hurt / cleared: this game only)
   }
   blowoutClear();   // (blowout rests last one game)
   autoPromote(MATCH.you);   // (a hurt starter with a healthy backup on the roster: the backup starts)
@@ -4857,14 +4831,14 @@ function drawInjuryCall() {
   const canKeep = keepAllowed(s);
   menuBtn(INJ_BTNS.keep, 'KEEP HIM IN', canKeep ? IN_GAME_PAPER.red : IN_GAME_PAPER.off, 24, null, canKeep);
   menuBtn(INJ_BTNS.bench, 'BENCH HIM', IN_GAME_PAPER.green, 24);
-  if (!canKeep) { ctx.fillStyle = RES.dim; ctx.font = 'bold 15px monospace'; ctx.fillText(szn ? 'too hurt to keep playing: his season is over' : 'too hurt to keep playing (scrimmage: only a mild injury)', W / 2, 520); }
+  if (!canKeep) { ctx.fillStyle = RES.dim; ctx.font = 'bold 15px monospace'; ctx.fillText('too hurt to stay in', W / 2, 520); }
 }
-// (exhibition: a player hurt worse than mild can't stay in; franchise leaves the choice to you)
-const keepAllowed = s => !(exhibition && s.inj.sev > 0) && !s.inj.season;   // (a season-ending injury: never played on)
+// only a MILD injury can stay in (BAD / SEVERE / season-ending: always benched)
+const keepAllowed = s => s.inj.sev === 0 && !s.inj.season;
 function injuryClick(pt) {
   const c = injuryCall, keep = !c.re && keepAllowed(c.s) && inBtn(pt, INJ_BTNS.keep);
   if (!(c.re ? inBtn(pt, INJ_BTNS.ok) : keep || inBtn(pt, INJ_BTNS.bench))) return;   // (a refused KEEP click does nothing)
-  if (keep) { c.s.inj.kept = true; annInjury(c.p, c.s, false); } else { c.s.outGame = true; slExit(c.p, c.s); }   // (he leaves the field: limps off, is helped to the tent, or the cart comes out)
+  if (keep) { c.s.inj.kept = true; annInjury(c.p, c.s, false); } else injBench(c);   // (he leaves the field: limps off, is helped to the tent, or the cart comes out)
   injuryCall = null; recalcTeamStars();   // (a player who is out changes the team's star rating)
   game.runoff = game.runoffTotal = 0;   // the injury timeout stops the clock
   msg = msg.replace(/  -  click$/, '') + `  -  ${c.s.short} ${keep ? 'stays in' : 'is out for the game'}  -  click`;
@@ -5111,11 +5085,11 @@ const DBG_BTNS = { hit: { x: 370, y: 140, w: 265, h: 54 }, fld: { x: 645, y: 140
 const DBG_OV = { zones: false, routes: false, live: null, key: -1, n: 0 };   // debug overlay (not saved): ZONES = each zone defender's area + man lines + the coverage, ROUTES = every route + the combos; live and in replays (rec.kits.dbg)   // (phase 5: edge / marks / lock = PHONE_TEST.edge, PHONE_TEST.marks, FPS_CAP.gapLock)   // (v0.70: turn / shadow / res = PHONE_TEST)   // (dyn = ADAPTIVE: LAST GAME readout)   // (perf = the frame-time readout, see PERF_HUD; net = FAKE LAG for testing online, see NET_SIM)
 function drawDebug() {
   ctx.fillStyle = 'rgba(0,0,0,0.55)'; ctx.fillRect(0, 0, W, H); uiModal();
-  if (dbgUI === 'dyn') return drawDynDebug();
+  if (dbgUI === 'dyn') { if (devOn()) return DEV.drawDynDebug(); dbgUI = true; }   // (dev build: ADAPTIVE: LAST GAME)
   if (dbgUI === 'store') return drawStoreDebug();
   resPanel(DBG_PANEL.x, DBG_PANEL.y, DBG_PANEL.w, DBG_PANEL.h, [['DEBUG', null]], RES.bright);
   const Y = IN_GAME_PAPER.yellow;
-  menuBtn(DBG_BTNS.dyn, 'ADAPTIVE', Y, 24);
+  if (devOn()) menuBtn(DBG_BTNS.dyn, 'ADAPTIVE', Y, 24);
   menuBtn(DBG_BTNS.store, 'STORAGE', Y, 24);   // (what is using this device's save space: storeReport)
   menuBtn(DBG_BTNS.hit, `HITBOXES: ${SETTINGS.hitboxes ? 'ON' : 'OFF'}`, Y, 20);
   menuBtn(DBG_BTNS.mobile, `MOBILE: ${TUI.on ? 'ON' : 'OFF'}`, Y, 20);
@@ -5141,28 +5115,6 @@ function drawStoreDebug() {   // DEBUG > STORAGE: storeReport, per slot and the 
   menuBtn({ x: 515, y: 556, w: 250, h: 56 }, 'BACK', IN_GAME_PAPER.yellow, 22);
 }
 let DBG_STORE = null;   // (the report, made when the page opens)
-function drawDynDebug() {   // the last judged game, per adaptive master (tuning DYN_M)
-  resPanel(150, 70, 980, 560, [['ADAPTIVE: LAST GAME', null]], RES.bright);
-  const dy = inSave() ? dynFix(DIFFV.dyn) : null, L = dy && dy.last;
-  ctx.textAlign = 'left'; ctx.textBaseline = 'middle'; ctx.fillStyle = RES.line; ctx.font = 'bold 16px monospace';
-  if (!L) ctx.fillText(inSave() ? 'No game judged yet (ADAPTIVE mode, a played game).' : 'Open it from a franchise.', 180, 140);
-  else {
-    ctx.fillText(`Game ${L.g}   phase ${L.phase}   played share ${L.share}   evidence ${(+dy.ev || 0).toFixed(1)} / ${DYN_M.testGames}${L.sim ? '   (simmed: no master moved)' : ''}`, 180, 130);
-    const cols = [['AREA', 180], ['SAMPLE', 450], ['WEIGHT', 560], ['EXPECTED', 670], ['ACTUAL', 790], ['SURPRISE', 900], ['STEP', 1010]];
-    ctx.font = 'bold 14px monospace'; ctx.fillStyle = RES.dim; for (const [t, x] of cols) ctx.fillText(t, x, 175);
-    DYN_IDS.forEach((id, i) => {
-      const j = L.J[id] || {}, y = 210 + i * 44, M = DIFF_MASTERS.find(q => q.id === id);
-      ctx.fillStyle = RES.line; ctx.font = 'bold 15px monospace'; ctx.fillText(`${M.label}  ${Math.round(dy.M[id] * 100)}%`, 180, y);
-      ctx.font = '15px monospace';
-      const f = v => v == null ? '-' : String(v);
-      [[f(j.n), 450], [f(j.w), 560], [f(j.exp), 670], [f(j.act), 790], [f(j.m), 900], [j.step == null ? '-' : (j.step > 0 ? '+' : '') + j.step, 1010]].forEach(([t, x]) => ctx.fillText(t, x, y));
-    });
-    ctx.fillStyle = RES.dim; ctx.font = '13px monospace';
-    ctx.fillText('Sample: pass plays / runs / CPU drives / kicks.  Expected / actual: net yd a pass play, yd a carry, make rate (CPU rows = the CPU offense).', 180, 490);
-    ctx.fillText(`Average ${Math.round(dy.D * 100)}%   loss streak ${dy.lossRun || 0}   masters: ${DYN_IDS.map(id => id + ' ' + (dy.P[id].mode)).join('  ')}`, 180, 515);
-  }
-  menuBtn({ x: 515, y: 556, w: 250, h: 56 }, 'BACK', IN_GAME_PAPER.yellow, 22);
-}
 function phoneTestNext(k) {   // (v0.70: the DEBUG page's phone test cyclers; the console can set PHONE_TEST.* the same way, then call this with no key to apply)
   const T = PHONE_TEST, L = { turn: T.turns, shadow: T.shadows, res: T.ress, gpu: T.gpus, menuRes: T.menuRess, turnTex: T.turnTexs }[k];
   if (L) T[k] = L[(L.indexOf(T[k]) + 1) % L.length];
@@ -5170,7 +5122,7 @@ function phoneTestNext(k) {   // (v0.70: the DEBUG page's phone test cyclers; th
 }
 function debugClick(p) {
   if (dbgUI === 'dyn' || dbgUI === 'store') { if (inBtn(p, { x: 515, y: 556, w: 250, h: 56 }) || !inBtn(p, { x: 150, y: 70, w: 980, h: 560 })) dbgUI = true; return; }
-  if (inBtn(p, DBG_BTNS.dyn)) { dbgUI = 'dyn'; return; }
+  if (devOn() && inBtn(p, DBG_BTNS.dyn)) { dbgUI = 'dyn'; return; }
   if (inBtn(p, DBG_BTNS.store)) { dbgUI = 'store'; DBG_STORE = null; return; }
   if (inBtn(p, DBG_BTNS.hit)) { SETTINGS.hitboxes = !SETTINGS.hitboxes; COLLIDE.show = SETTINGS.hitboxes; }
   else if (inBtn(p, DBG_BTNS.fld)) FIELD_CACHE.on = !FIELD_CACHE.on;
