@@ -4923,12 +4923,16 @@ let DEF_SCR = null;
 const defOverlayOn = () => defLive() && !paused && !(rec && rec.replaying) && !(pvpDef() && fourthPending) && (!ONL.on || !onlIAmOff());
 let drawCastAP = null;   // (v0.73 mark: the line-up the last paint drew: a new one = d.players.newCast)
 const DRAW_ORDER = [], byDrawY = (a, b) => a.y - b.y;   // (draw(): the players back to front, one reused list)
+// v0.85: a live game frame paints every pixel (drawField's outside fill + the stands' desk out past the rim, PAD-wide under the world clip, the top bar
+// widened by the PAD hook), so paintFrame's #111 clear and draw()'s green fill are skipped for the next one when nothing but the game is on screen.
+let DRAW_COV = false, DRAW_COV_OK = false;
+const drawCovers = () => !!FRAME_COVER.on && !CO && !results && !hl && !(rec && rec.replaying) && !indoorOn() && (!lightGfx() || IS_MOBILE) && PHONE_TEST.gpu !== 'NO STANDS' && !(typeof PHOTO_NOCROWD !== 'undefined' && PHOTO_NOCROWD) && !shake;
 function draw() {
   lookTick();   // (playtest 3: the picture clock for the replay layer's eases)
   NAMES_RECT = STAR_RECT = KEY_TIPS_RECT = null;   // (v0.62: a tip not drawn this frame has no box: a stale one used to eat taps)
   ringSeen.clear();
-  ctx.fillStyle = '#3f5f39';
-  ctx.fillRect(0, 0, W, H);
+  const covIn = DRAW_COV_OK; DRAW_COV_OK = false;   // (v0.85: paintFrame skipped its clear: the last game frame covered the whole canvas, so this one will too)
+  if (!covIn) { ctx.fillStyle = '#3f5f39'; ctx.fillRect(0, 0, W, H); }
 
   const d0 = ctxDepth; ctx.save();   // (the finally unwinds to here: a throw deep in a nested save leaves nothing open)
   ctx.beginPath();
@@ -5068,6 +5072,7 @@ function draw() {
 
   ctx.fillStyle = '#16211a';
   ctx.fillRect(0, 0, W, TOP_BAR);   // (the top bar only: no bottom bar, the field runs to the bottom of the screen)
+  DRAW_COV = drawCovers();   // (v0.85: this frame painted every pixel: the stands' desk + the field under the clip, the top bar PAD-wide)
   ctx.textAlign = 'center';
   ctx.textBaseline = 'alphabetic';
   if (pt) pt = perfMark('d.top', pt);
@@ -5489,7 +5494,7 @@ const sbDownText = () => puntRetPlay || state === 'punt' || (state === 'kick' &&
 // v0.60: the scoreboard is a sprite: drawn once into its own canvas (ctxBake: same code, the main ctx's hooks) and blitted every frame; re-drawn only when
 // something on it changes (sbKey: every value it shows, dark mode, the canvas scale). SB_SPRITE.on = false: drawn live every frame as before.
 const SB_SPRITE = { on: true, pad: 4 };
-let sbImg = null, sbImgKey = '';
+let sbImg = null, sbImgN = 0;   // (sbImgN: sprites baked, for the bench)
 // v0.82: the board never changes sides in a game: [left, right] as BLUE / RED keys of the frame on screen. Live: BLUE (whoever has the ball) is on the
 // right while the sides are flipped. A replay / highlight with a tape's teams on: the left team is the live left team (rec.kits.live + the live flip),
 // so a tape made on the other sides is drawn the same way round. Timeouts follow the live flip (they are never taped).
@@ -5499,11 +5504,29 @@ function sbSides() {
   if (live) return MATCH.you === (fl ? live.opp : live.you) ? SB_LR : SB_RL;
   return fl ? SB_RL : SB_LR;
 }
-function sbKey() {
-  const m = DM_P.getTransform.call(ctx), cs = Math.ceil(game.secs - 1e-6);
-  return [cs, game.secs < 20, game.blue, game.red, game.timeouts, twoP ? twoP.to + ':' + !!twoP.flipped : '-', sbSides()[0], tut ? 't' + (tutFr() ? 1 : 0) : '', MATCH.you, MATCH.opp, teamColor('BLUE'), teamColor('RED'),
-    game.over ? 1 : 0, game.quarter, game.pendingQuarter ? 1 : 0, sbDownText(), Number.isFinite(los) ? spot(los) : '', dmOn ? 1 : 0, MATCH.playoff && typeof po !== 'undefined' && po ? po.round : -1, Math.round(Math.hypot(m.a, m.b) * 8)].join('|');
+// v0.85: the clock is no longer on the sprite (it re-baked a canvas every clock second): drawn live over it (sbClockDraw). The key is no longer an array + join
+// a frame: sbKeyNew() compares each value with the stored one (SBK) and says whether any changed.
+const SBK = new Array(19).fill(NaN);
+let SBK_I = 0, SBK_C = false;
+function sbkPut(v) { if (SBK[SBK_I] !== v) { SBK[SBK_I] = v; SBK_C = true; } SBK_I++; }
+function sbKeyNew() {
+  const m = DM_P.getTransform.call(ctx); SBK_I = 0; SBK_C = false;
+  sbkPut(game.blue); sbkPut(game.red); sbkPut(game.timeouts); sbkPut(twoP ? twoP.to : -1); sbkPut(twoP ? !!twoP.flipped : -1); sbkPut(sbSides()[0]); sbkPut(tut ? (tutFr() ? 2 : 1) : 0);
+  sbkPut(MATCH.you); sbkPut(MATCH.opp); sbkPut(teamColor('BLUE')); sbkPut(teamColor('RED')); sbkPut(game.over ? 1 : 0); sbkPut(game.quarter); sbkPut(game.pendingQuarter ? 1 : 0);
+  sbkPut(sbDownText()); sbkPut(Number.isFinite(los) ? los : -1); sbkPut(dmOn ? 1 : 0); sbkPut(MATCH.playoff && typeof po !== 'undefined' && po ? po.round : -1); sbkPut(Math.round(Math.hypot(m.a, m.b) * 8));
+  return SBK_C;
 }
+let SB_NOCLK = false;   // (drawScoreboardLive leaves the clock out: the sprite's bake)
+function sbClockDraw() {   // the clock, live, exactly where / how drawScoreboardLive draws it
+  const cx = W / 2, top = TOP_PAD / HUD_K, h = (TOP_BAR - 2 * TOP_PAD) / HUD_K, B = SCOREBOARD, half = B.mid / 2, clx = (cx - half + B.qW + cx + half - B.ddW) / 2;
+  ctx.save(); dmHold++; ctx.translate(cx, 0); ctx.scale(HUD_K, HUD_K); ctx.translate(-cx, 0);   // (dmHold: on the board's own dark box dark mode never changed the clock's ink)
+  ctx.textBaseline = 'alphabetic'; ctx.textAlign = 'center';
+  ctx.font = SB_CLK_FONT[0] === B.clock ? SB_CLK_FONT[1] : (SB_CLK_FONT[0] = B.clock, SB_CLK_FONT[1] = `bold ${B.clock}px monospace`);
+  ctx.fillStyle = game.secs < 20 && !game.over ? '#ff6b6b' : '#ffd94a';
+  try { ctx.fillText(game.over ? '0:00' : sbClockTxt(), clx, top + h / 2 + B.clock * 0.36); } finally { dmHold--; ctx.restore(); }
+}
+const SB_CLK_FONT = [0, ''], SB_CLK = [-1, ''];
+function sbClockTxt() { const cs = Math.ceil(game.secs - 1e-6); if (SB_CLK[0] !== cs) { SB_CLK[0] = cs; SB_CLK[1] = `${Math.floor(cs / 60)}:${String(cs % 60).padStart(2, '0')}`; } return SB_CLK[1]; }
 function drawScoreboardNow() {
   if (SBA.side) {   // (v0.81: bake the board with the old score for the animating side, the animation is drawn over it)
     const k = SB_KEY[sbSides()[SBA.side === 'L' ? 0 : 1]], real = game[k]; game[k] = SBA.from;
@@ -5514,9 +5537,10 @@ function drawScoreboardNow() {
 }
 function drawScoreboardNow0() {
   if (!SB_SPRITE.on) return drawScoreboardLive();
-  const k = sbKey(), B = SCOREBOARD, hw = (B.mid / 2 + B.gap + B.team) * HUD_K + SB_SPRITE.pad;
-  if (!sbImg || k !== sbImgKey) { if (sbImg) freeCanvas(sbImg); perfNote('scoreboard'); sbImg = ctxBake(W / 2 - hw, 0, 2 * hw, TOP_BAR, drawScoreboardLive); sbImgKey = k; }
+  const ch = sbKeyNew(), B = SCOREBOARD, hw = (B.mid / 2 + B.gap + B.team) * HUD_K + SB_SPRITE.pad;
+  if (!sbImg || ch) { if (sbImg) freeCanvas(sbImg); perfNote('scoreboard'); SB_NOCLK = true; try { sbImg = ctxBake(W / 2 - hw, 0, 2 * hw, TOP_BAR, drawScoreboardLive); } finally { SB_NOCLK = false; } sbImgN++; }
   ctx.drawImage(sbImg, sbImg._x, sbImg._y, sbImg._w, sbImg._h);
+  sbClockDraw();
 }
 // the watcher (state SBA, one object): shown blue / red, the game object they belong to, and the side animating (from -> to, t0 on animNow's clock)
 const SBA = { g: null, b: 0, r: 0, seen: -1e9, side: '', from: 0, to: 0, t0: 0, os: '', ns: '', ps: '' };
@@ -5671,9 +5695,11 @@ function drawScoreboardLive() {
     ctx.fillStyle = i < game.quarter ? '#ffd94a' : '#2d4436';
     ctx.fillRect(qx - 33 + i * 18, top + 39, 13, 7);
   }
+  if (!SB_NOCLK) {
   ctx.font = `bold ${B.clock}px monospace`;
   ctx.fillStyle = game.secs < 20 && !game.over ? '#ff6b6b' : '#ffd94a';
   ctx.fillText(game.over ? '0:00' : clockTxt, clx, top + h / 2 + B.clock * 0.36);
+  }
   ctx.font = `bold ${B.down}px monospace`;
   ctx.fillStyle = '#fff';
   ctx.fillText(sbDownText(), dx, top + 25, B.ddW - 12);

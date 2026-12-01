@@ -2106,11 +2106,12 @@ function recordSnap() {
   snaps.push({ t: clock, xs: tracked.map(r => r.x), ys: tracked.map(r => r.y) });
   while (snaps.length > 2 && snaps[1].t < clock - 1) snaps.shift();
 }
-function perceive(i, lag) {
-  const at = t => { for (let k = snaps.length - 1; k >= 0; k--) if (snaps[k].t <= t) return snaps[k]; return snaps[0]; };
-  const a = at(clock - lag), b = at(clock - lag - 0.1);
-  const span = Math.max(0.05, a.t - b.t);
-  return { x: a.xs[i], y: a.ys[i], vx: (a.xs[i] - b.xs[i]) / span, vy: (a.ys[i] - b.ys[i]) / span };
+function snapAt(t) { for (let k = snaps.length - 1; k >= 0; k--) if (snaps[k].t <= t) return snaps[k]; return snaps[0]; }
+function perceive(i, lag, out) {   // (v0.85: out = the caller's scratch object, filled in place; none = a new one)
+  const a = snapAt(clock - lag), b = snapAt(clock - lag - 0.1);
+  const span = Math.max(0.05, a.t - b.t), o = out || {};
+  o.x = a.xs[i]; o.y = a.ys[i]; o.vx = (a.xs[i] - b.xs[i]) / span; o.vy = (a.ys[i] - b.ys[i]) / span;
+  return o;
 }
 
 // how high he gets off the ground (x the leap the play asked for): heavier / less agile men jump lower, light and quick ones higher

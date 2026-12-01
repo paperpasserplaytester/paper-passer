@@ -2632,12 +2632,14 @@ function lbExtraBlitz() {
 const ZONE_GAP = { tall: 0.6, margin: 1.5, passes: 8, minR: 4, tMargin: -1 };   // tMargin = DEF_CALLS zones across (r + r + tMargin: a yard of shared edge allowed)   // margin = yd of grass kept between neighbours
 // how a zone is drawn (world units): centre y and half-length (downfield) / half-width. Underneath zones are the plain 0.6 ellipse; a deep zone
 // is stretched across to the whole strip of field it owns (halfway to the next deep zone, or to the sideline), e.g. Cover 2's two halves
-function zoneShape(d) {
+function zoneShape(d, out) {   // (v0.85: out = the caller's scratch object, filled in place; the deep neighbours found in one pass, the same numbers as the sorted list gave)
   const zn = d.zone, rr = Math.max(2, zn.r || 5) * YD, rx = zn.rd ? Math.max(2, zn.rd) * YD : rr;   // (rd = DEF_CALLS depth size: the zone is played as this ellipse, zoneDefend)
-  if (!zn.deep) return { cy: zn.y, rx, ry: zn.rd ? rr * (d.role === 'S' ? 1.15 : 1) : rx * ZONE_GAP.tall };
-  const deeps = back7.filter(o => !o.blitz && !o.man && o.zone && o.zone.deep).map(o => o.zone.y).sort((a, b) => a - b);
-  const i = deeps.findIndex(y => y === zn.y), lo = i > 0 ? (deeps[i - 1] + zn.y) / 2 : Y_MIN, hi = i >= 0 && i < deeps.length - 1 ? (deeps[i + 1] + zn.y) / 2 : Y_MAX;
-  return { cy: (lo + hi) / 2, rx, ry: Math.max(rr * ZONE_GAP.tall, (hi - lo) / 2) };
+  const o = out || {};
+  if (!zn.deep) { o.cy = zn.y; o.rx = rx; o.ry = zn.rd ? rr * (d.role === 'S' ? 1.15 : 1) : rx * ZONE_GAP.tall; return o; }
+  const y = zn.y; let eq = 0, below = -Infinity, above = Infinity;   // (sorted deeps: i = the first y equal to his; deeps[i - 1] = the largest below, deeps[i + 1] = another equal one, else the smallest above)
+  for (const q of back7) { if (q.blitz || q.man || !q.zone || !q.zone.deep) continue; const v = q.zone.y; if (v === y) eq++; else if (v < y) { if (v > below) below = v; } else if (v < above) above = v; }
+  const lo = eq && below > -Infinity ? (below + y) / 2 : Y_MIN, hi = eq > 1 ? y : eq && above < Infinity ? (above + y) / 2 : Y_MAX;
+  o.cy = (lo + hi) / 2; o.rx = rx; o.ry = Math.max(rr * ZONE_GAP.tall, (hi - lo) / 2); return o;
 }
 function dcZoneRd() {   // DEF_CALLS: every zone gets a depth size rd; an underneath zone is trimmed in depth (never width) to stop below the deep men's floor (alignDefense, again after spreadZones)
   const Z = DEF_SPACE.rd;

@@ -3656,22 +3656,23 @@ function pressMan(d, dt) {
 // where an idle underneath backer goes (LB_WORK): the throwing lane to the most open man near his zone, or depth; kept inside his box
 function lbWork(d, seen, Lx, Ly, coveredBy, doubled) {
   const W = LB_WORK;
-  let pick = null;
+  let pick = null, pickS = 0;   // (v0.85: no objects: the pick in locals, the answer in LBW_OUT)
   for (const p of seen) {
     const fromL = Math.hypot(p.x - Lx, p.y - Ly), c = coveredBy(p);
     if (fromL > W.look * YD || p.x < los + YL || c < ZONE_HELP.covered * YD || doubled(p)) continue;
     const s = Math.min(c, ZONE_HELP.openCap * YD) - fromL * W.distK;
-    if (!pick || s > pick.s) pick = { p, s };
+    if (!pick || s > pickS) { pick = p; pickS = s; }
   }
   let x = Lx + W.sink * YL, y = Ly;
   if (pick) {
-    const p = pick.p, lx = qb.x - p.x, ly = qb.y - p.y, l = Math.hypot(lx, ly) || 1;
+    const p = pick, lx = qb.x - p.x, ly = qb.y - p.y, l = Math.hypot(lx, ly) || 1;
     x = p.x + lx / l * W.lane * YD; y = p.y + ly / l * W.lane * YD;
   }
   x = Math.max(Lx - YL, Math.min(Lx + W.depth * YL, x));
   y = Math.max(Ly - W.width * YD, Math.min(Ly + W.width * YD, y));
-  return { x, y, r: pick ? pick.p.r : null };
+  const o = LBW_OUT; o.x = x; o.y = y; o.r = pick ? pick.r : null; return o;
 }
+const LBW_OUT = { x: 0, y: 0, r: null };
 
 const BUST = { open: 5, minX: 3, reach: 14, leash: 2.4 };   // busted coverage net (yd): open = nobody this close, minX = past the line, reach = how far the helper comes from, leash x zone radius
 // off-man patience: with more than keep yd of cushion a DB doesn't come up at his man before the break; discipline = base + per x (coverage - 1), 0..1;
@@ -3693,9 +3694,12 @@ function zoneDefend(d, dt) {
     const px = d.x, py = d.y;
     const near = Math.max(0, Math.min(1, (qb.x - (los - SPY.deep * YL)) / (SPY.deep * YL)));   // 0 = QB deep, 1 = at the line
     let tx = los + QB_RUN_STREAK.spyDepth * YL + (qb.x + SPY.close * YL - (los + QB_RUN_STREAK.spyDepth * YL)) * near, ty = qb.y;
-    const free = [...recs, rb].filter(r => r.route && !r.teBlock && Math.hypot(r.x - d.x, r.y - d.y) < SPY.reach * YD &&
-      !back7.some(o => o !== d && !o.blitz && !o.action && Math.hypot(o.x - r.x, o.y - r.y) < SPY.open * YD))
-      .sort((a, b) => Math.hypot(a.x - d.x, a.y - d.y) - Math.hypot(b.x - d.x, b.y - d.y))[0];
+    let free = null, fb = 0;   // (v0.85: one pass, no arrays: the nearest loose man, first of equals as the stable sort gave)
+    for (let i = 0, n = recs.length; i <= n; i++) {
+      const r = i < n ? recs[i] : rb;
+      if (!(r.route && !r.teBlock && Math.hypot(r.x - d.x, r.y - d.y) < SPY.reach * YD) || zdNear(d, r, SPY.open * YD)) continue;
+      const h = Math.hypot(r.x - d.x, r.y - d.y); if (!free || h < fb) { free = r; fb = h; }
+    }
     if (free) { tx = tx * (1 - SPY.split) + free.x * SPY.split; ty = ty * (1 - SPY.split) + free.y * SPY.split; }
     steer(d, tx, ty, d.top * 0.85, d.accel, dt);
     clampField(d); setVelocity(d, px, py, dt); d.face = -1; d.eyes = free ? 'receiver' : 'qb';
@@ -3732,19 +3736,54 @@ function zoneDefend(d, dt) {
     return;
   }
   d.engaged = false;
+  const zd0 = ZD_D; ZD_D = d; ZD_DEP++;
+  try { zoneDefendZone(d, dt); } finally { ZD_D = zd0; ZD_DEP--; }
+}
+// v0.85 (garbage job): the zone part of zoneDefend, with no allocation a step: seen = a reused scratch array of reused objects (perceive writes into them),
+// best = one scratch object, single-pass min loops (strict <: the first of equals, as the stable sort()[0] gave), module-level helpers reading ZD_D (the man).
+let ZD_D = null, ZD_DEP = -1;
+const ZD_F = [];
+const zdFrame = () => ZD_F[ZD_DEP] || (ZD_F[ZD_DEP] = { seen: [], pool: [], best: { p: null, score: 0, boundary: undefined, attach: undefined }, strip: { cy: 0, rx: 0, ry: 0 } });
+function zdBest(F, p, score, boundary, attach) { const b = F.best; b.p = p; b.score = score; b.boundary = boundary; b.attach = attach; return b; }
+function zdSeen(F, d) {
+  const out = F.seen, pool = F.pool, lag = lagOf(d), n = recs.length; out.length = 0;
+  for (let i = 0; i <= n; i++) {
+    const r = i < n ? recs[i] : rb;
+    if ((r === rb && !rb.route) || r.teBlock) continue;
+    const k = out.length, o = pool[k] || (pool[k] = { x: 0, y: 0, vx: 0, vy: 0, r: null });
+    perceive(i, lag, o); o.r = r; out.push(o);
+  }
+  return out;
+}
+function zdNear(d, r, lim) { for (let o, _k1 = 0; _k1 < back7.length && ((o = back7[_k1]), true); _k1++) if (o !== d && !o.blitz && !o.action && Math.hypot(o.x - r.x, o.y - r.y) < lim) return true; return false; }
+// (the old closures, now one function each: the same sums in the same order)
+const zdDoubled = (p, deepOnly) => { const d = ZD_D; for (let o, _k2 = 0; _k2 < back7.length && ((o = back7[_k2]), true); _k2++) if (o !== d && !o.blitz && !o.action && o.coverOn === p.r && (!deepOnly || (o.zone && o.zone.deep)) && Math.hypot(o.x - p.x, o.y - p.y) <= Math.hypot(d.x - p.x, d.y - p.y) + 0.5 * YD) return true; return false; };
+const zdCov = p => { const d = ZD_D; let m = Infinity; for (let o, _k3 = 0; _k3 < back7.length && ((o = back7[_k3]), true); _k3++) { if (o === d || o.blitz || o.action) continue; m = Math.min(m, Math.hypot(o.x - p.x, o.y - p.y)); } return m; };
+const zdSettled = p => Math.hypot(p.vx, p.vy) < SETTLE.still * YD && p.x > los + 2 * YL && clock > 1;
+const zdInStrip = (strip, p) => !strip || Math.abs(p.y - strip.cy) < strip.ry;
+function zdCloser(d, p, cover) { for (let o, _k4 = 0; _k4 < back7.length && ((o = back7[_k4]), true); _k4++) if (o !== d && !o.blitz && !o.action && (!cover || o.coverOn === p.r) && Math.hypot(o.x - p.x, o.y - p.y) < Math.hypot(d.x - p.x, d.y - p.y)) return true; return false; }
+function zdNearSettled(F, d, cover) {   // (the nearest settled man within SETTLE.reach nobody closer is on)
+  let s = null, sb = 0;
+  for (let p, _k5 = 0; _k5 < F.seen.length && ((p = F.seen[_k5]), true); _k5++) { if (!(zdSettled(p) && Math.hypot(p.x - d.x, p.y - d.y) < SETTLE.reach * YD) || zdCloser(d, p, cover)) continue; const h = Math.hypot(p.x - d.x, p.y - d.y); if (!s || h < sb) { s = p; sb = h; } }
+  return s;
+}
+const ZD_V2 = [null, null];
+function zdDeepAny(seen) { for (let p, _k6 = 0; _k6 < seen.length && ((p = seen[_k6]), true); _k6++) if (p.x > los + SAFETY_SHALLOW.threatX * YL && p.vx > SAFETY_SHALLOW.vert * WR_TOP) return true; return false; }
+function zdVertNear(seen, skip, vx, x0, Ly, w) { for (let o, _k7 = 0; _k7 < seen.length && ((o = seen[_k7]), true); _k7++) if (o !== skip && o.vx > vx && o.x > x0 && Math.abs(o.y - Ly) < w) return true; return false; }
+function zoneDefendZone(d, dt) {
+  const F = zdFrame();
 
   // safeties are the best zone players: they cover more ground in their zones
   // (linebackers get extra depth on their drops, so the intermediate middle isn't left wide open)
   const z = d.zone, Lx = los + (z.d + (d.role === 'LB' && !z.deep ? LB_DROP.extra : 0)) * YL, Ly = z.y, R = z.r * YD * (d.role === 'S' ? 1.15 : 1);
-  const seen = [...recs, rb].map((r, i) => (r === rb && !rb.route) || r.teBlock ? null : { ...perceive(i, lagOf(d)), r }).filter(Boolean);
+  const seen = zdSeen(F, d);
   // a teammate's already on this man (and at least as close as we are): don't double him, spread out
-  const doubled = (p, deepOnly) => back7.some(o => o !== d && !o.blitz && !o.action && o.coverOn === p.r &&
-    (!deepOnly || (o.zone && o.zone.deep)) && Math.hypot(o.x - p.x, o.y - p.y) <= Math.hypot(d.x - p.x, d.y - p.y) + 0.5 * YD);
+  const doubled = zdDoubled;
   let best = null;
-  const safetyDeep = back7.some(o => o !== d && o.role === 'S' && o.zone && o.zone.deep && !o.blitz && !o.man);
+  let safetyDeep = false; for (let i = 0; i < back7.length; i++) { const o = back7[i]; if (o !== d && o.role === 'S' && o.zone && o.zone.deep && !o.blitz && !o.man) { safetyDeep = true; break; } }
   // a deep safety owns his whole strip of the field (Cover 2: a half) and holds his landmark until a receiver actually threatens it
-  const strip = z.deep && d.role === 'S' && !tut ? zoneShape(d) : null, inStrip = p => !strip || Math.abs(p.y - strip.cy) < strip.ry;
-  for (const p of seen) {
+  const strip = z.deep && d.role === 'S' && !tut ? zoneShape(d, F.strip) : null;
+  for (let p, _k8 = 0; _k8 < seen.length && ((p = seen[_k8]), true); _k8++) {
     const dL = Math.hypot((p.x - Lx) * (z.rd && !z.deep ? z.r / z.rd : 1), p.y - Ly);   // (DEF_CALLS: an underneath zone is an ellipse, rd deep)
     const approaching = (Lx - p.x) * p.vx + (Ly - p.y) * p.vy > 0 && Math.hypot(p.vx, p.vy) > 2 * YD && dL < R * 2;
     // a corner also owns the boundary on his side: a man working toward or along the sideline there is his
@@ -3753,32 +3792,30 @@ function zoneDefend(d, dt) {
     const boundary = outside && Math.sign(p.y - MID) === Math.sign(Ly - MID) && toSideline(p) < ZONE_HELP.sideline * YD &&
                      p.x < Lx + ZONE_HELP.sideDepth * YL && p.x > los + 2 * YL;
     const vert = z.deep && p.vx > VERT_CARRY.vx * WR_TOP && p.x > los + VERT_CARRY.early * YL;   // (looks vertical: he's threatened already)
-    const threat = boundary || (z.deep ? (strip ? (p.x > los + SAFETY_STRIP.minDepth * YL || vert) && inStrip(p) : (p.x > los + 4 * YL || vert) && Math.abs(p.y - Ly) < R * 1.4) : (dL < R * 1.25 || approaching));
+    const threat = boundary || (z.deep ? (strip ? (p.x > los + SAFETY_STRIP.minDepth * YL || vert) && zdInStrip(strip, p) : (p.x > los + 4 * YL || vert) && Math.abs(p.y - Ly) < R * 1.4) : (dL < R * 1.25 || approaching));
     if (!threat) continue;
-    let score = z.deep ? p.x + p.vx * (vert ? VERT_CARRY.score : 0.5) + Math.min(DEEP_HOLD.openCap * YD, back7.reduce((m, o) => o === d || o.blitz || o.action ? m : Math.min(m, Math.hypot(o.x - p.x, o.y - p.y)), Infinity)) * DEEP_HOLD.openW : -dL;   // (deep: the deepest threat, leaning to the one nobody else has)
+    let score = z.deep ? p.x + p.vx * (vert ? VERT_CARRY.score : 0.5) + Math.min(DEEP_HOLD.openCap * YD, zdCov(p)) * DEEP_HOLD.openW : -dL;   // (deep: the deepest threat, leaning to the one nobody else has)
     // the boundary man comes first (for a corner, only with a deep safety behind him to take the vertical)
     if (boundary && (d.role !== 'CB' || safetyDeep)) score += 100 * YD;
-    if (!best || score > best.score) best = { p, score, boundary };
+    if (!best || score > best.score) best = zdBest(F, p, score, boundary, undefined);
   }
   // a receiver who has settled in the underneath area (a hitch, a sit) gets a linebacker on him: the nearest one
   // who isn't busy deep attaches (his zone comes first, but nobody sits unwatched)
-  const isSettled = p => Math.hypot(p.vx, p.vy) < SETTLE.still * YD && p.x > los + 2 * YL && clock > 1;
+  const isSettled = zdSettled;
   if (d.role === 'LB' && !z.deep && !d.carrying && (state === 'drop' || state === 'pocket')) {
-    const s = seen.filter(p => isSettled(p) && Math.hypot(p.x - d.x, p.y - d.y) < SETTLE.reach * YD &&
-                               !back7.some(o => o !== d && !o.blitz && !o.action && o.coverOn === p.r && Math.hypot(o.x - p.x, o.y - p.y) < Math.hypot(d.x - p.x, d.y - p.y)))
-                  .sort((a, b) => Math.hypot(a.x - d.x, a.y - d.y) - Math.hypot(b.x - d.x, b.y - d.y))[0];
-    if (s && (!best || best.p !== s)) best = { p: s, score: 0, attach: true };
+    const s = zdNearSettled(F, d, true);
+    if (s && (!best || best.p !== s)) best = zdBest(F, s, 0, undefined, true);
   }
   // a linebacker already carrying a vertical stays with him even once he's run out of the zone
   if (d.role === 'LB' && d.carrying) {
-    const p = seen.find(s => s.r === d.carrying);
-    if (p && p.x < los + LB_DROP.carry * YL && p.vx > 0.3 * WR_TOP) best = { p, score: 0, boundary: false };
+    let p = null; for (let q, _k9 = 0; _k9 < seen.length && ((q = seen[_k9]), true); _k9++) if (q.r === d.carrying) { p = q; break; }
+    if (p && p.x < los + LB_DROP.carry * YL && p.vx > 0.3 * WR_TOP) best = zdBest(F, p, 0, false, undefined);
     else d.carrying = null;
   }
   let tx = Lx, ty = Ly, leash = R * (best && best.boundary ? 2.2 : 1.3);   // he'll widen all the way to the sideline for it
   if (d === lbM && !d.carrying) leash *= MLB_MID.leash;   // the middle backer holds the middle longer
   // how tightly a receiver is already covered by the rest of the back seven
-  const coveredBy = p => back7.reduce((m, o) => o === d || o.blitz || o.action ? m : Math.min(m, Math.hypot(o.x - p.x, o.y - p.y)), Infinity);
+  const coveredBy = zdCov;
   // his zone's handled: the man in it already has a teammate right on him (and closer than us)
   if (best && !z.deep) {
     const c = coveredBy(best.p);
@@ -3787,17 +3824,23 @@ function zoneDefend(d, dt) {
   }
   // deep: two deep men over the same vertical while another deep threat runs free -> the farther one takes the free one
   if (best && z.deep && doubled(best.p)) {   // (anyone on him, deep or underneath)
-    const free = seen.filter(p => p !== best.p && inStrip(p) && p.x > los + DOUBLE.deepX * YL && !back7.some(o => o !== d && o.coverOn === p.r) &&
-                                  coveredBy(p) > DOUBLE.open * YD)
-                     .sort((a, b) => Math.hypot(a.x - d.x, a.y - d.y) - Math.hypot(b.x - d.x, b.y - d.y))[0];
-    if (free) { best = { p: free, score: 0, boundary: false }; leash = R * 2.2; }
+    let free = null, fb = 0;
+    for (let p, _k10 = 0; _k10 < seen.length && ((p = seen[_k10]), true); _k10++) {
+      if (!(p !== best.p && zdInStrip(strip, p) && p.x > los + DOUBLE.deepX * YL)) continue;
+      let on = false; for (let o, _k11 = 0; _k11 < back7.length && ((o = back7[_k11]), true); _k11++) if (o !== d && o.coverOn === p.r) { on = true; break; }
+      if (on || !(coveredBy(p) > DOUBLE.open * YD)) continue;
+      const h = Math.hypot(p.x - d.x, p.y - d.y); if (!free || h < fb) { free = p; fb = h; }
+    }
+    if (free) { best = zdBest(F, free, 0, false, undefined); leash = R * 2.2; }
   }
   // busted coverage net: a receiver on a route with nobody within BUST.open yd -> the closest free underneath zone man takes him
   if (!z.deep && !d.carrying && (state === 'drop' || state === 'pocket')) {
-    const loose = seen.filter(p => p.x > los + BUST.minX * YL && coveredBy(p) > BUST.open * YD).sort((a, b) => Math.hypot(a.x - d.x, a.y - d.y) - Math.hypot(b.x - d.x, b.y - d.y))[0];
+    let loose = null, lb = 0;
+    for (let p, _k12 = 0; _k12 < seen.length && ((p = seen[_k12]), true); _k12++) { if (!(p.x > los + BUST.minX * YL && coveredBy(p) > BUST.open * YD)) continue; const h = Math.hypot(p.x - d.x, p.y - d.y); if (!loose || h < lb) { loose = p; lb = h; } }
     if (loose && Math.hypot(loose.x - d.x, loose.y - d.y) < BUST.reach * YD) {
-      const closest = back7.filter(o => !o.blitz && !o.man && !o.action && o.zone && !o.zone.deep).sort((a, b) => Math.hypot(a.x - loose.x, a.y - loose.y) - Math.hypot(b.x - loose.x, b.y - loose.y))[0];
-      if (closest === d && (!best || best.p === loose || coveredBy(best.p) < BUST.open * 0.6 * YD)) { best = { p: loose, score: 0, attach: true }; leash = R * BUST.leash; }
+      let closest = null, cb = 0;
+      for (let o, _k13 = 0; _k13 < back7.length && ((o = back7[_k13]), true); _k13++) { if (!(!o.blitz && !o.man && !o.action && o.zone && !o.zone.deep)) continue; const h = Math.hypot(o.x - loose.x, o.y - loose.y); if (!closest || h < cb) { closest = o; cb = h; } }
+      if (closest === d && (!best || best.p === loose || coveredBy(best.p) < BUST.open * 0.6 * YD)) { best = zdBest(F, loose, 0, undefined, true); leash = R * BUST.leash; }
     }
   }
   // an underneath backer with nothing in his zone: finds work near it (depth or width), not the same open man as everyone else
@@ -3805,21 +3848,21 @@ function zoneDefend(d, dt) {
   if (!best && !work && !strip) {   // (a deep safety stays on his landmark instead)
     // nothing for him in his zone: go take away the most open receiver he can get to (never stand around),
     // passing over anyone a teammate has already picked up
-    let pick = null;
-    for (const p of seen) {
+    let pick = null, pickS = 0;
+    for (let p, _k14 = 0; _k14 < seen.length && ((p = seen[_k14]), true); _k14++) {
       if (d === lbM && !d.carrying && Math.abs(p.y - MID) > MLB_MID.edge * YD) continue;   // (the outside routes are somebody else's)
       const score = Math.min(coveredBy(p), ZONE_HELP.openCap * YD) - Math.hypot(p.x - d.x, p.y - d.y) * ZONE_HELP.distWeight +
                     (toSideline(p) < ZONE_HELP.sideline * YD ? ZONE_HELP.sideBonus * YD : 0) -   // don't lose the man on the boundary
                     (doubled(p) ? DOUBLE.penalty * YD : 0) +
                     (isSettled(p) ? SETTLE.bonus * YD : 0);   // (a deep man with nothing deep drives down on a hitch)
-      if (!pick || score > pick.score) pick = { p, score };
+      if (!pick || score > pickS) { pick = p; pickS = score; }
     }
-    if (pick) { best = { p: pick.p, attach: true }; leash = R * (z.deep ? 2.2 : ZONE_HELP.leash); }
+    if (pick) { best = zdBest(F, pick, undefined, undefined, true); leash = R * (z.deep ? 2.2 : ZONE_HELP.leash); }
   }
   d.coverOn = best ? best.p.r : null;
   let broke = false;
   // a deep man never drives downhill while anyone is running a vertical anywhere near his side (not just in his own strip)
-  const deepThreatD = z.deep && seen.some(o => (!best || o !== best.p) && o.vx > 0.4 * WR_TOP && o.x > los + 5 * YL && Math.abs(o.y - Ly) < R * 3);
+  const deepThreatD = z.deep && zdVertNear(seen, best ? best.p : null, 0.4 * WR_TOP, los + 5 * YL, Ly, R * 3);
   if (best) {
     const p = best.p;
     // a deep man's receiver has broken off his stem (an out, a comeback, a dig) and nobody else is running
@@ -3828,7 +3871,7 @@ function zoneDefend(d, dt) {
     // (a corner jumps a broken route on the boundary whenever there's a deep safety behind him to take the vertical)
     const safetyHelp = d.role === 'CB' && toSideline(p) < ZONE_HELP.sideline * YD && safetyDeep;
     broke = z.deep && !deepThreatD && ps > 2 * YD && p.vx < ps * COVER.breakRatio && p.x > los + 3 * YL &&
-            (safetyHelp || !seen.some(o => o !== p && o.vx > 0.5 * WR_TOP && o.x > d.x - 6 * YD && Math.abs(o.y - Ly) < R * 1.4));
+            (safetyHelp || !zdVertNear(seen, p, 0.5 * WR_TOP, d.x - 6 * YD, Ly, R * 1.4));
     if (broke) {
       tx = p.x + p.vx * COVER.breakLead + COVER.attachGap * YD;
       ty = p.y + p.vy * COVER.breakLead;
@@ -3854,24 +3897,27 @@ function zoneDefend(d, dt) {
   if (work) { tx = work.x; ty = work.y; d.coverOn = work.r; }
   if (d === lbM && !d.carrying) ty = MID + Math.max(-MLB_MID.range * YD, Math.min(MLB_MID.range * YD, ty - MID));
   // nobody running deep at him and a receiver settled underneath: the deep man drives down on him instead of sitting back
-  if (z.deep && !DEEP_HOLD.on && best && !broke && !deepThreatD && isSettled(best.p) && !seen.some(o => o.vx > 0.5 * WR_TOP && o.x > los + 6 * YL && Math.abs(o.y - Ly) < R * 1.6)) {
+  if (z.deep && !DEEP_HOLD.on && best && !broke && !deepThreatD && isSettled(best.p) && !zdVertNear(seen, null, 0.5 * WR_TOP, los + 6 * YL, Ly, R * 1.6)) {
     tx = best.p.x + (COVER.attachGap + 0.8) * YD; ty = best.p.y + Math.sign(MID - best.p.y) * 0.6 * YD;
     broke = true;
   }
   // hitch drive: a receiver has settled near him and nothing else threatens his area (no vertical, no teammate closer on the man):
   // he drives down on the catch point instead of sitting back and watching
-  if (!broke && !(z.deep && DEEP_HOLD.on) && !deepThreatD && !d.carrying && (state === 'drop' || state === 'pocket') && !seen.some(o => o.vx > 0.5 * WR_TOP && o.x > los + 6 * YL && Math.abs(o.y - Ly) < R * 1.6)) {
-    const hs = seen.filter(p => isSettled(p) && Math.hypot(p.x - d.x, p.y - d.y) < SETTLE.reach * YD &&
-                                !back7.some(o => o !== d && !o.blitz && !o.action && Math.hypot(o.x - p.x, o.y - p.y) < Math.hypot(d.x - p.x, d.y - p.y)))
-                  .sort((a, b) => Math.hypot(a.x - d.x, a.y - d.y) - Math.hypot(b.x - d.x, b.y - d.y))[0];
+  if (!broke && !(z.deep && DEEP_HOLD.on) && !deepThreatD && !d.carrying && (state === 'drop' || state === 'pocket') && !zdVertNear(seen, null, 0.5 * WR_TOP, los + 6 * YL, Ly, R * 1.6)) {
+    const hs = zdNearSettled(F, d, false);
     if (hs) { tx = hs.x + (COVER.attachGap + 0.8) * YD; ty = hs.y + Math.sign(MID - hs.y) * 0.6 * YD; broke = true; d.coverOn = hs.r; }
   }
   // a deep safety with two verticals in his half splits them: stays in the middle of both, deep enough to
   // get over either, eyes on the QB, and breaks on whichever one the ball goes to (defendBall does that)
   if (z.deep && !broke && (d.role === 'S' || DEEP_HOLD.on)) {
-    const verts = seen.filter(p => p.vx > 0.5 * WR_TOP && p.x > los + 6 * YL && Math.abs(p.y - Ly) < R * 2)
-                      .sort((a, b) => Math.abs(a.y - Ly) - Math.abs(b.y - Ly)).slice(0, 2);
-    if (verts.length === 2 && (d.role === 'S' || Math.abs(verts[0].y - verts[1].y) < DEEP_HOLD.split * YD)) {   // (a corner / other deep man only splits two that are close together; else he takes the least covered, from the scoring above)
+    let v0 = null, v1 = null, k0 = 0, k1 = 0;   // (the two nearest his landmark's line, in the stable sort's order)
+    for (let p, _k15 = 0; _k15 < seen.length && ((p = seen[_k15]), true); _k15++) {
+      if (!(p.vx > 0.5 * WR_TOP && p.x > los + 6 * YL && Math.abs(p.y - Ly) < R * 2)) continue;
+      const k = Math.abs(p.y - Ly);
+      if (!v0 || k < k0) { v1 = v0; k1 = k0; v0 = p; k0 = k; } else if (!v1 || k < k1) { v1 = p; k1 = k; }
+    }
+    const verts = ZD_V2; verts[0] = v0; verts[1] = v1;
+    if (v1 && (d.role === 'S' || Math.abs(verts[0].y - verts[1].y) < DEEP_HOLD.split * YD)) {   // (a corner / other deep man only splits two that are close together; else he takes the least covered, from the scoring above)
       d.eyes = 'qb';
       tx = Math.max(Lx, Math.max(verts[0].x, verts[1].x) + SAFETY_SPLIT.cushion * YD);
       ty = (verts[0].y + verts[1].y) / 2;
@@ -3881,13 +3927,15 @@ function zoneDefend(d, dt) {
   // an over route (a deep crosser) coming across his side with nobody running vertical at him: the deep
   // safety drives down on it instead of sitting back over empty grass
   if (d.role === 'S' && z.deep && !broke && !deepThreatD && (state === 'drop' || state === 'pocket')) {
-    const vertThreat =seen.some(p => p.vx > 0.5 * WR_TOP && p.x > los + OVER_DRIVE.vertX * YL && Math.abs(p.y - Ly) < R * 1.6);
+    const vertThreat = zdVertNear(seen, null, 0.5 * WR_TOP, los + OVER_DRIVE.vertX * YL, Ly, R * 1.6);
     if (!vertThreat) {
-      const over = seen.filter(p => {
+      let over = null, ob = 0;
+      for (let p, _k16 = 0; _k16 < seen.length && ((p = seen[_k16]), true); _k16++) {
         const ps = Math.hypot(p.vx, p.vy);
-        return ps > 0.5 * WR_TOP && Math.abs(p.vy) > ps * OVER_DRIVE.cross && p.x > los + OVER_DRIVE.minX * YL &&
-               p.x < los + OVER_DRIVE.maxX * YL && Math.abs(p.y + p.vy * OVER_DRIVE.lead - Ly) < R * OVER_DRIVE.reach;
-      }).sort((a, b) => Math.hypot(a.x - d.x, a.y - d.y) - Math.hypot(b.x - d.x, b.y - d.y))[0];
+        if (!(ps > 0.5 * WR_TOP && Math.abs(p.vy) > ps * OVER_DRIVE.cross && p.x > los + OVER_DRIVE.minX * YL &&
+               p.x < los + OVER_DRIVE.maxX * YL && Math.abs(p.y + p.vy * OVER_DRIVE.lead - Ly) < R * OVER_DRIVE.reach)) continue;
+        const h = Math.hypot(p.x - d.x, p.y - d.y); if (!over || h < ob) { over = p; ob = h; }
+      }
       if (over) {
         tx = over.x + over.vx * OVER_DRIVE.lead + OVER_DRIVE.gap * YD; ty = over.y + over.vy * OVER_DRIVE.lead;
         d.coverOn = over.r; broke = true;   // (runs at it, like jumping a broken route)
@@ -3895,12 +3943,12 @@ function zoneDefend(d, dt) {
     }
   }
   // nothing threatens deep (no receiver running vertical past threatX): the deep safety keeps shallow instead of bailing out
-  if (d.role === 'S' && z.deep && !broke && !seen.some(p => p.x > los + SAFETY_SHALLOW.threatX * YL && p.vx > SAFETY_SHALLOW.vert * WR_TOP)) tx = Math.min(tx, los + SAFETY_SHALLOW.depth * YL);
+  if (d.role === 'S' && z.deep && !broke && !zdDeepAny(seen)) tx = Math.min(tx, los + SAFETY_SHALLOW.depth * YL);
   if (strip && !best && !broke && (state === 'drop' || state === 'pocket') && !isRunPlay && prOn(POS_RULES.saf)) ty = prHelp(d, seen, ty, strip);   // (POS_RULES: an empty strip slides toward the nearest deep threat, the QB's side first)
   // a deep zone's first job: stay on top of everybody in it. He's never shallower than the deepest man in his zone (plus a cushion, led by his speed downfield)
   if (z.deep && (state === 'drop' || state === 'pocket') && !isRunPlay) {
     let top = -Infinity;
-    for (const p of seen) if (p.x > los + DEEP_TOP.minX * YL && (strip ? inStrip(p) : Math.abs(p.y - Ly) < R * DEEP_TOP.width)) top = Math.max(top, p.x + Math.max(0, p.vx) * DEEP_TOP.lead);
+    for (let p, _k17 = 0; _k17 < seen.length && ((p = seen[_k17]), true); _k17++) if (p.x > los + DEEP_TOP.minX * YL && (strip ? zdInStrip(strip, p) : Math.abs(p.y - Ly) < R * DEEP_TOP.width)) top = Math.max(top, p.x + Math.max(0, p.vx) * DEEP_TOP.lead);
     if (top > -Infinity) tx = Math.max(tx, top + DEEP_TOP.cushion * YD);
   }
   // a linebacker carries a vertical through his zone: turns and runs on the man's hip, underneath him,
@@ -3909,13 +3957,13 @@ function zoneDefend(d, dt) {
   // who turns and carries him on the inside hip until the deep help can take over (no free seam ball)
   let seamCarry = false;
   if (!z.deep && !broke && (state === 'drop' || state === 'pocket')) {
-    const under = back7.filter(o => !o.blitz && !o.man && !o.action && o.zone && !o.zone.deep);
-    for (const p of seen) {
+    for (let p, _k18 = 0; _k18 < seen.length && ((p = seen[_k18]), true); _k18++) {
       if (p.vx <= LB_DROP.vert * WR_TOP || p.x < los + SEAM.depth * YL || p.x > los + LB_DROP.carry * YL ||
           Math.abs(p.y - MID) > SEAM.width * (1 + DC_LOGIC.seam * dcK) * YD || coveredBy(p) < SEAM.open * YD) continue;
-      const closest = under.sort((a, b) => Math.hypot(a.x - p.x, a.y - p.y) - Math.hypot(b.x - p.x, b.y - p.y))[0];
+      let closest = null, cb = 0;
+      for (let o, _k19 = 0; _k19 < back7.length && ((o = back7[_k19]), true); _k19++) { if (!(!o.blitz && !o.man && !o.action && o.zone && !o.zone.deep)) continue; const h = Math.hypot(o.x - p.x, o.y - p.y); if (!closest || h < cb) { closest = o; cb = h; } }
       if (closest !== d || Math.hypot(p.x - d.x, p.y - d.y) > SEAM.reach * (1 + DC_LOGIC.seam * dcK) * YD) continue;
-      best = { p, score: 0, attach: true }; d.coverOn = p.r; seamCarry = true;
+      best = zdBest(F, p, 0, undefined, true); d.coverOn = p.r; seamCarry = true;
       if (d.role === 'LB') d.carrying = p.r;
       tx = p.x + p.vx * 0.25 + 0.3 * YD; ty = p.y + Math.sign(MID - p.y) * 0.5 * YD;
       break;
@@ -3947,7 +3995,7 @@ function zoneDefend(d, dt) {
   if (!lbCarry && !d.spy) {
     const S = ZONE_SPREAD, R0 = S.range * YD;
     let sx = 0, sy = 0;
-    for (const o of back7) {
+    for (let o, _k20 = 0; _k20 < back7.length && ((o = back7[_k20]), true); _k20++) {
       if (o === d || o.blitz || o.man || o.action || !o.zone) continue;
       const ox = tx - o.x, oy = ty - o.y, od = Math.hypot(ox, oy);
       if (od >= R0) continue;
@@ -3960,7 +4008,7 @@ function zoneDefend(d, dt) {
   }
   if (work && !lbCarry && !broke) {   // ...and never on top of another backer: slide out for width, or sink for depth if his box runs out
     const W = LB_WORK, sp = W.space * YD;
-    for (const o of back7) {
+    for (let o, _k21 = 0; _k21 < back7.length && ((o = back7[_k21]), true); _k21++) {
       if (o === d || o.role !== 'LB' || o.blitz || o.man || o.action || !o.zone || o.zone.deep) continue;
       const gx = tx - o.x, gy = ty - o.y;
       if (Math.hypot(gx, gy) >= sp) continue;

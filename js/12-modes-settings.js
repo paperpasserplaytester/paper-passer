@@ -1515,18 +1515,48 @@ const wxPudKey = () => { const g = game && game.wx; return g && wxLive() && (g.p
 function wxPuddlesStatic() {
   const g = game && game.wx; if (!g || !wxLive()) return;
   const st = Math.min(WX_STAGE_MAX, g.pst || 0); if (st < 2) return;
-  const Lk = WX_X.look;
-  if (st >= 4) {   // mud: a brown wash down the hashes and between the 30s, where the play lives
-    let s = 777 + Math.floor(g.seed * 1000); const r = () => (s = (s * 16807) % 2147483647) / 2147483647;
-    for (let i = 0; i < 46; i++) {
-      const x = (22 + r() * 56) * YL, y = MID + (r() - 0.5) * (FW - 14 * YD), rr = (1.5 + r() * 3.5) * YD;
-      ctx.fillStyle = `rgba(96,66,34,${Lk.mudA * (0.35 + 0.4 * r())})`;
-      ctx.beginPath(); ctx.ellipse(x, y, rr * 1.4, rr * 0.8, r() * 3, 0, Math.PI * 2); ctx.fill();
-    }
+  if (st >= 4) wxMudDraw(st);
+  for (const p of wxPuddles()) wxPudOne(p, st, p.x, p.y);
+}
+const WX_MUD_BOX = () => [22 * YL - 7.5 * YD, 78 * YL + 7.5 * YD, MID - (FW - 14 * YD) / 2 - 7.5 * YD, MID + (FW - 14 * YD) / 2 + 7.5 * YD];   // (the mud wash's reach: x 22-78 YL, rr up to 5 YD x 1.4)
+function wxMudDraw(st) {   // mud: a brown wash down the hashes and between the 30s, where the play lives
+  const g = game.wx, Lk = WX_X.look;
+  let s = 777 + Math.floor(g.seed * 1000); const r = () => (s = (s * 16807) % 2147483647) / 2147483647;
+  for (let i = 0; i < 46; i++) {
+    const x = (22 + r() * 56) * YL, y = MID + (r() - 0.5) * (FW - 14 * YD), rr = (1.5 + r() * 3.5) * YD;
+    ctx.fillStyle = `rgba(96,66,34,${Lk.mudA * (0.35 + 0.4 * r())})`;
+    ctx.beginPath(); ctx.ellipse(x, y, rr * 1.4, rr * 0.8, r() * 3, 0, Math.PI * 2); ctx.fill();
   }
-  for (const p of wxPuddles()) {   // watercolor blots: a darker wet ring, a few overlapping washes, a light glint
+}
+// v0.85: the puddles / mud are no longer baked into the field cache (a new wet stage re-baked the whole field, ~83 ms on a phone): each puddle is its own
+// small sprite (and the mud one more), baked at the cache's scale on whole cache pixels and drawn right after the field blit, where the bake had them.
+let WX_PUDL = null;   // { key, s, list: [{ c, x, y, w, h }] } (world spot of each sprite's corner)
+function wxPudLayerFree() { if (WX_PUDL) { for (const q of WX_PUDL.list) freeCanvas(q.c); WX_PUDL = null; } }
+function wxPudSprite(s, x0, y0, x1, y1, f) {
+  const X0 = Math.floor(x0 * s) / s, Y0 = Math.floor(y0 * s) / s, cw = Math.ceil((x1 - X0) * s), chh = Math.ceil((y1 - Y0) * s);
+  const c = document.createElement('canvas'); c.width = Math.max(1, cw); c.height = Math.max(1, chh);
+  const g = c.getContext('2d'), main = ctx; ctx = g;
+  try { g.setTransform(s, 0, 0, s, -X0 * s, -Y0 * s); f(); } finally { ctx = main; }
+  return { c, x: X0, y: Y0, w: c.width / s, h: c.height / s };
+}
+function wxPudLayerDraw(s, xa, xb, ya, yb, between) {   // (inside fieldCacheDraw, after the blit; the field's transform is on ctx)
+  const key = wxPudKey();
+  if (!key) { if (WX_PUDL && between) wxPudLayerFree(); if (!WX_PUDL) return; }
+  else if (!WX_PUDL || ((WX_PUDL.key !== key || WX_PUDL.s !== s) && between)) {
+    wxPudLayerFree(); perfNote('pudBake');
+    const g = game.wx, st = Math.min(WX_STAGE_MAX, g.pst || 0), list = [];
+    if (st >= 4) { const b = WX_MUD_BOX(); list.push(wxPudSprite(s, b[0], b[2], b[1], b[3], () => wxMudDraw(st))); }
+    for (const p of wxPuddles()) { const R = wxPudR(p, st) * 1.25 + 0.2 * YD; list.push(wxPudSprite(s, p.x - R, p.y - R, p.x + R, p.y + R, () => wxPudOne(p, st, p.x, p.y))); }
+    WX_PUDL = { key, s, list };
+  }
+  const x0 = Math.min(xa, xb), x1 = Math.max(xa, xb), y0 = Math.min(ya, yb), y1 = Math.max(ya, yb);
+  for (const q of WX_PUDL.list) if (q.x < x1 && q.x + q.w > x0 && q.y < y1 && q.y + q.h > y0) ctx.drawImage(q.c, q.x, q.y, q.w, q.h);
+}
+function wxPudOne(p, st, px, py) {   // watercolor blots: a darker wet ring, a few overlapping washes, a light glint
+  const Lk = WX_X.look;
+  {
     const rx = wxPudR(p, st), ry = rx * p.e;
-    ctx.save(); ctx.translate(p.x, p.y); ctx.rotate(p.a);
+    ctx.save(); ctx.translate(px, py); ctx.rotate(p.a);
     ctx.fillStyle = st >= 4 ? `rgba(80,56,30,${Lk.mudA * 0.7})` : `rgba(28,52,46,${Lk.pudA * 0.6})`;
     ctx.beginPath(); ctx.ellipse(0, 0, rx * 1.18, ry * 1.2, 0, 0, Math.PI * 2); ctx.fill();
     let s = p.sd + 1; const r = () => (s = (s * 16807) % 2147483647) / 2147483647;
@@ -1860,6 +1890,44 @@ function wxBadge() {
   }
   ctx.restore();
 }
+// v0.85 (garbage job): wxDraw's per-frame helpers at module level, reading its frame WXD (no closures, arrays or objects a frame)
+const WXD = { tiles: [], dt: 0, shX: 0, shY: 0, x0: 0, ww: 0, vcy: 0, bzL: 1, lx: 0, ly: 0, r: 0, Lr: null, hz: null, hzK: '' };
+const wxFrc = q => q - Math.floor(q);
+function wxMove(p, vx, vy) { const D = WXD, T = D.tiles[p.L]; p.u = wxFrc(p.u + (vx * D.dt + D.shX * T.par) / T.tw); p.v = wxFrc(p.v + (vy * D.dt + D.shY * T.par) / T.th); return T; }
+function wxEach(p, T, m, kind) {   // every repeat of the tile that puts this particle on screen: kind 0 = a streak (WXD.lx / ly back), 1 = a snow flake (WXD.r / Lr)
+  const D = WXD, x0 = D.x0, ww = D.ww, bx = W / 2 + T.tw * (p.u - 0.5), by = D.vcy + T.th * (p.v - 0.5);
+  const a0 = Math.ceil((x0 - m - bx) / T.tw), a1 = Math.floor((x0 + ww + m - bx) / T.tw), b0 = Math.ceil((-m - by) / T.th), b1 = Math.floor((H + m - by) / T.th);
+  for (let a = a0; a <= a1; a++) for (let b = b0; b <= b1; b++) {
+    const x = bx + a * T.tw, y = by + b * T.th;
+    if (kind === 0) { ctx.moveTo(x, y); ctx.lineTo(x - D.lx, y - D.ly); }
+    else { const Lr = D.Lr, r = D.r; if (Lr.soft) { ctx.fillStyle = Lr._s; ctx.beginPath(); ctx.arc(x, y, r * 1.8, 0, Math.PI * 2); ctx.fill(); } ctx.fillStyle = Lr._c; ctx.beginPath(); ctx.arc(x, y, r, 0, Math.PI * 2); ctx.fill(); }
+  }
+}
+function wxFill(arr, n, kind) {   // (the pool to n particles; a new one rolls its own fields first, then u / v / layer, as the old newP(extra) did)
+  const V = WX_VOL;
+  while (arr.length < n) {
+    let a, b, c;
+    if (kind === 0) { a = Math.random(); b = (60 + Math.random() * 120) * WXD.bzL; }
+    else if (kind === 1) a = 0.8 + Math.random() * 0.4;
+    else { a = 0.8 + Math.random() * 0.5; b = Math.random() * 6.3; c = 0.6 + Math.random() * 0.8; }
+    const u = Math.random(), v = Math.random(), L = Math.floor(Math.random() * V.layers.length);
+    arr.push(kind === 0 ? { u, v, L, life: a, len: b } : kind === 1 ? { u, v, L, s: a } : { u, v, L, r: a, ph: b, sw: c });
+  }
+  arr.length = Math.min(arr.length, n);
+}
+function wxHaze(top, hgt, ww) {   // the rain's dark wash + edge haze as ONE radial gradient, cached per rain step (1/100) and size
+  const L = WX_LOOK, rs = Math.round(WXI.rain * 100) / 100, D = WXD;
+  if (D.hz && D.hzR === rs && D.hzT === top && D.hzH === hgt && D.hzW === ww && D.hzX === W && D.hzC === ctx) return D.hz;
+  const a1 = Math.min(1, rs * L.dark), mix = a2 => {   // (dark rgba(8,14,26,a1) under haze rgba(150,160,176,a2) = one colour over the picture)
+    const A = 1 - (1 - a1) * (1 - a2); if (A <= 0) return 'rgba(0,0,0,0)';
+    const f = c1 => (c1 * a1 * (1 - a2)), C = (c1, c2) => (f(c1) + c2 * a2) / A;
+    return `rgba(${C(8, 150)},${C(14, 160)},${C(26, 176)},${A})`;
+  };
+  const gr = ctx.createRadialGradient(W / 2, top + hgt / 2, hgt * 0.2, W / 2, top + hgt / 2, ww * 0.62);
+  gr.addColorStop(0, mix(Math.min(1, rs * L.haze * 0.35))); gr.addColorStop(1, mix(Math.min(1, rs * L.haze * 1.6)));
+  D.hz = gr; D.hzR = rs; D.hzT = top; D.hzH = hgt; D.hzW = ww; D.hzX = W; D.hzC = ctx;
+  return gr;
+}
 function wxDraw() {
   const g = game.wx;
   if (!g || !g.on) return;
@@ -1870,85 +1938,78 @@ function wxDraw() {
     const sx = Math.cos(g.ang) * WXI.mph, sy = Math.sin(g.ang) * WXI.mph;
     ctx.save(); ctx.beginPath(); ctx.rect(x0, 0, ww, H); ctx.clip();   // (the whole picture, bars included: they're drawn over it anyway, so no bare band ever shows)
     // rain: the whole picture darker, and a grey haze that thickens toward the edges (harder to see far off)
-    if (WXI.rain > 0.01) {
-      const L = WX_LOOK;
-      ctx.fillStyle = `rgba(8,14,26,${WXI.rain * L.dark})`; ctx.fillRect(x0, 0, ww, H);
-      const gr = ctx.createRadialGradient(W / 2, top + hgt / 2, hgt * 0.2, W / 2, top + hgt / 2, ww * 0.62);
-      gr.addColorStop(0, `rgba(150,160,176,${WXI.rain * L.haze * 0.35})`); gr.addColorStop(1, `rgba(150,160,176,${WXI.rain * L.haze * 1.6})`);
-      ctx.fillStyle = gr; ctx.fillRect(x0, 0, ww, H);
-    }
+    if (WXI.rain > 0.01) { ctx.fillStyle = wxHaze(top, hgt, ww); ctx.fillRect(x0, 0, ww, H); }   // (v0.85: the dark wash folded into the haze: one full-screen fill, the gradient cached)
     // The particles fill a 3-D volume between the lens and the field, kept as depth layers (WX_VOL.layers: 0 = near the lens, last = down by
     // the field). Each layer is an endless tile of the screen: a particle is (u, v) in its tile, drawn at every repeat that lands on screen, so a
     // pan or a zoom can never leave a bare edge (zooming out shows more tiles = more drops, zooming in spreads them out). The camera's pan moves
     // a layer by its depth (far = with the field, near = less: parallax), its zoom grows a layer's tile by zoom^(WX_VOL.zoom x depth). Particle
     // SIZE never changes with the zoom, only with its layer. Works the same live, in replays and in a paused replay (only the falling stops).
-    const V = WX_VOL, cz = camZ(), vcy = viewCenterY(), cs = wxParts.cam;
+    const V = WX_VOL, cz = camZ(), vcy = viewCenterY(), cs = wxParts.cam, D = WXD;
     let shX = 0, shY = 0;
     if (cs) { shX = -MIRROR * (camX - cs.x) * cz; shY = -(camY - cs.y) * cz; if (Math.abs(shX) > ww * 3 || Math.abs(shY) > H * 3) shX = shY = 0; }   // (a cut: no sweep)
-    wxParts.cam = { x: camX, y: camY, z: cz };
+    const cm = wxParts.cam || (wxParts.cam = { x: 0, y: 0, z: 0 }); cm.x = camX; cm.y = camY; cm.z = cz;
     if (!wxParts.z0 || !(cz / wxParts.z0 > 0.05 && cz / wxParts.z0 < 20)) wxParts.z0 = cz;
-    const zr = cz / wxParts.z0, frc = q => q - Math.floor(q);
-    const tiles = V.layers.map(Lr => { const s = Math.max(V.min, Math.min(V.max, Math.pow(zr, V.zoom * Lr.d))); return { tw: ww * s, th: H * s, par: V.par0 + (1 - V.par0) * Lr.d }; });
-    const fill = (arr, n, make) => { while (arr.length < n) arr.push(make()); arr.length = Math.min(arr.length, n); };
-    const newP = extra => Object.assign({ u: Math.random(), v: Math.random(), L: Math.floor(Math.random() * V.layers.length) }, extra);
-    const move = (p, vx, vy) => { const T = tiles[p.L]; p.u = frc(p.u + (vx * dt + shX * T.par) / T.tw); p.v = frc(p.v + (vy * dt + shY * T.par) / T.th); return T; };
-    const each = (p, T, m, fn) => {   // (every repeat of the tile that puts this particle on screen)
-      const bx = W / 2 + T.tw * (p.u - 0.5), by = vcy + T.th * (p.v - 0.5);
-      const a0 = Math.ceil((x0 - m - bx) / T.tw), a1 = Math.floor((x0 + ww + m - bx) / T.tw), b0 = Math.ceil((-m - by) / T.th), b1 = Math.floor((H + m - by) / T.th);
-      for (let a = a0; a <= a1; a++) for (let b = b0; b <= b1; b++) fn(bx + a * T.tw, by + b * T.th);
-    };
-    const nK = tiles.reduce((t, T) => t + Math.min(V.dense, (ww * H) / (T.tw * T.th)), 0) / tiles.length;   // (how many tile copies are on screen: the count is trimmed so a wide shot doesn't explode)
-    const per = c => Math.round(c * fxK() / Math.max(1, nK));
+    const zr = cz / wxParts.z0, tiles = D.tiles;
+    // (v0.85: no arrays, objects or closures a frame: the tiles are reused objects, the old inner helpers are wxMove / wxEach / wxFill with WXD as their frame)
+    tiles.length = V.layers.length;
+    for (let i = 0; i < V.layers.length; i++) { const Lr = V.layers[i], T = tiles[i] || (tiles[i] = { tw: 0, th: 0, par: 0 }), s2 = Math.max(V.min, Math.min(V.max, Math.pow(zr, V.zoom * Lr.d))); T.tw = ww * s2; T.th = H * s2; T.par = V.par0 + (1 - V.par0) * Lr.d; }
+    D.dt = dt; D.shX = shX; D.shY = shY; D.x0 = x0; D.ww = ww; D.vcy = vcy;
+    let nKs = 0; for (let i = 0; i < tiles.length; i++) { const T = tiles[i]; nKs = nKs + Math.min(V.dense, (ww * H) / (T.tw * T.th)); }
+    const nK = nKs / tiles.length;   // (how many tile copies are on screen: the count is trimmed so a wide shot doesn't explode)
+    const fk = fxK();
     // wind: faint gusts of streaks blowing across
     const bz = g.ext === 'bliz', bzN = bz ? WX_X.bliz.streaks : 1, bzL = bz ? WX_X.bliz.streakLen : 1;   // (blizzard: more, longer wind streaks, not more flakes)
-    const nW = WXI.mph > 8 ? per(Math.min(1.4, (WXI.mph - 8) / 26) * 24 * bzN) : 0;
-    fill(wxParts.wind, nW, () => newP({ life: Math.random(), len: (60 + Math.random() * 120) * bzL }));
+    const nW = WXI.mph > 8 ? Math.round(Math.min(1.4, (WXI.mph - 8) / 26) * 24 * bzN * fk / Math.max(1, nK)) : 0;
+    D.bzL = bzL; wxFill(wxParts.wind, nW, 0);
     const wl = Math.hypot(sx, sy) || 1, ux = sx / wl, uy = sy / wl, wsp = 380 + WXI.mph * 22;
-    ctx.lineCap = 'round'; ctx.lineWidth = 2;
-    for (const p of wxParts.wind) {
+    ctx.lineCap = 'round'; ctx.lineWidth = 2; ctx.strokeStyle = '#ffffff';
+    for (let pi = 0, PA = wxParts.wind; pi < PA.length; pi++) { const p = PA[pi];
       p.life += dt * 0.7;
       if (p.life >= 1) { p.life = 0; p.u = Math.random(); p.v = Math.random(); p.len = (60 + Math.random() * 120) * bzL; }
-      const T = move(p, ux * wsp, uy * wsp), al = Math.sin(Math.PI * p.life) * 0.22 * V.layers[p.L].a / V.layers[1].a;
+      const T = wxMove(p, ux * wsp, uy * wsp), al = Math.sin(Math.PI * p.life) * 0.22 * V.layers[p.L].a / V.layers[1].a;
       if (al <= 0.005) continue;
-      ctx.strokeStyle = `rgba(255,255,255,${Math.min(0.3, al)})`;
-      ctx.beginPath(); each(p, T, p.len, (x, y) => { ctx.moveTo(x, y); ctx.lineTo(x - ux * p.len, y - uy * p.len); }); ctx.stroke();
+      ctx.globalAlpha = Math.min(0.3, al);
+      D.lx = ux * p.len; D.ly = uy * p.len;
+      ctx.beginPath(); wxEach(p, T, p.len, 0); ctx.stroke();
     }
+    ctx.globalAlpha = 1;
     // rain: thin streaks, longer / brighter / faster near the lens, fine and faint far off, slanted by the wind; one batch per layer
-    fill(wxParts.rain, per(WXI.rain * V.rainN), () => newP({ s: 0.8 + Math.random() * 0.4 }));
+    wxFill(wxParts.rain, Math.round(WXI.rain * V.rainN * fk / Math.max(1, nK)), 1);
     const RL = V.rain;
     for (let li = 0; li < V.layers.length; li++) {
       const Lr = RL[li];
-      ctx.strokeStyle = `rgba(205,218,245,${Lr.a})`; ctx.lineWidth = Lr.w;
+      ctx.strokeStyle = Lr._c && Lr._a === Lr.a ? Lr._c : (Lr._a = Lr.a, Lr._c = `rgba(205,218,245,${Lr.a})`); ctx.lineWidth = Lr.w;
       ctx.beginPath();
-      for (const p of wxParts.rain) {
+      for (let pi = 0, PA = wxParts.rain; pi < PA.length; pi++) { const p = PA[pi];
         if (p.L !== li) continue;
-        const vy = 950 * p.s * Lr.spd, vx = sx * 14 * p.s * Lr.spd, T = move(p, vx, vy), lx = vx * 0.022 * Lr.len, ly = vy * 0.022 * Lr.len;
-        each(p, T, ly + 4, (x, y) => { ctx.moveTo(x, y); ctx.lineTo(x - lx, y - ly); });
+        const vy = 950 * p.s * Lr.spd, vx = sx * 14 * p.s * Lr.spd, T = wxMove(p, vx, vy);
+        D.lx = vx * 0.022 * Lr.len; D.ly = vy * 0.022 * Lr.len;
+        wxEach(p, T, D.ly + 4, 0);
       }
       ctx.stroke();
     }
     // rain hitting the turf: little rings that flash open and fade (on the field, so they do go with the zoom)
     const spl = wxParts.splash || (wxParts.splash = []);
-    if (dt > 0 && WXI.rain > 0.05) { let n = WXI.rain * V.splash * fxK() * dt * (ww * H) / (W * H); while (n > 0 && spl.length < V.splashMax) { if (n >= 1 || Math.random() < n) spl.push({ x: x0 + Math.random() * ww, y: TOP_BAR + Math.random() * (H - TOP_BAR - FIELD_BOT), t: 0 }); n -= 1; } }
-    ctx.lineWidth = 1.2;
+    if (dt > 0 && WXI.rain > 0.05) { let n = WXI.rain * V.splash * fk * dt * (ww * H) / (W * H); while (n > 0 && spl.length < V.splashMax) { if (n >= 1 || Math.random() < n) spl.push({ x: x0 + Math.random() * ww, y: TOP_BAR + Math.random() * (H - TOP_BAR - FIELD_BOT), t: 0 }); n -= 1; } }
+    ctx.lineWidth = 1.2; ctx.strokeStyle = 'rgb(215,228,250)';
     for (let i = spl.length - 1; i >= 0; i--) {
       const q = spl[i]; q.t += dt; q.x += shX; q.y += shY;
       if (q.t >= V.splashLife) { spl.splice(i, 1); continue; }
       const k = q.t / V.splashLife, r = (2 + 7 * k) * Math.min(2, cz / (wxParts.z0 || cz)) ** 0.5;
-      ctx.strokeStyle = `rgba(215,228,250,${0.45 * (1 - k)})`;
+      ctx.globalAlpha = 0.45 * (1 - k);
       ctx.beginPath(); ctx.ellipse(q.x, q.y, r, r * 0.4, 0, 0, Math.PI * 2); ctx.stroke();
     }
+    ctx.globalAlpha = 1;
     // snow: flakes drifting and swaying, big soft ones near the lens, fine specks far away (size by layer only, never by the zoom)
-    fill(wxParts.snow, per(Math.min(1, WXI.snow) * V.snowN), () => newP({ r: 0.8 + Math.random() * 0.5, ph: Math.random() * 6.3, sw: 0.6 + Math.random() * 0.8 }));
+    wxFill(wxParts.snow, Math.round(Math.min(1, WXI.snow) * V.snowN * fk / Math.max(1, nK)), 2);
     const SL = V.snow;
-    for (const p of wxParts.snow) {
+    for (let pi = 0, PA = wxParts.snow; pi < PA.length; pi++) { const p = PA[pi];
       const Lr = SL[p.L];
       p.ph += dt * 1.6 * p.sw;
-      const T = move(p, (sx * 7 + Math.sin(p.ph) * 22 * p.sw) * Lr.spd, (38 + p.r * 30 + sy * 3) * Lr.spd), r = Lr.r * p.r;
-      each(p, T, r * 2, (x, y) => {
-        if (Lr.soft) { ctx.fillStyle = `rgba(255,255,255,${Lr.a * 0.35})`; ctx.beginPath(); ctx.arc(x, y, r * 1.8, 0, Math.PI * 2); ctx.fill(); }
-        ctx.fillStyle = `rgba(255,255,255,${Lr.a})`; ctx.beginPath(); ctx.arc(x, y, r, 0, Math.PI * 2); ctx.fill();
-      });
+      const T = wxMove(p, (sx * 7 + Math.sin(p.ph) * 22 * p.sw) * Lr.spd, (38 + p.r * 30 + sy * 3) * Lr.spd), r = Lr.r * p.r;
+      if (!(Lr._c && Lr._a === Lr.a)) { Lr._a = Lr.a; Lr._c = `rgba(255,255,255,${Lr.a})`; Lr._s = `rgba(255,255,255,${Lr.a * 0.35})`; }
+      D.r = r; D.Lr = Lr;
+      wxEach(p, T, r * 2, 1);
     }
     // water drops on the screen: one lands now and then (more in heavier rain), then fades away
     const drops = wxParts.drops || (wxParts.drops = []), L = WX_LOOK;
@@ -1959,12 +2020,14 @@ function wxDraw() {
       d.t += dt;
       if (d.t >= d.life) { drops.splice(i, 1); continue; }
       const al = Math.min(1, d.t / 0.08) * (1 - d.t / d.life), y = d.y + d.sl * (d.t / d.life);   // (some slide down a little as they fade)
-      ctx.fillStyle = `rgba(190,210,235,${0.24 * al})`;
+      ctx.globalAlpha = al;
+      ctx.fillStyle = 'rgba(190,210,235,0.24)';
       ctx.beginPath(); ctx.ellipse(d.x, y, d.r * 0.9, d.r, 0, 0, Math.PI * 2); ctx.fill();
-      ctx.strokeStyle = `rgba(235,245,255,${0.6 * al})`; ctx.lineWidth = 1.5; ctx.stroke();
-      ctx.fillStyle = `rgba(255,255,255,${0.55 * al})`;   // (the glint)
+      ctx.strokeStyle = 'rgba(235,245,255,0.6)'; ctx.lineWidth = 1.5; ctx.stroke();
+      ctx.fillStyle = 'rgba(255,255,255,0.55)';   // (the glint)
       ctx.beginPath(); ctx.arc(d.x - d.r * 0.35, y - d.r * 0.4, d.r * 0.2, 0, Math.PI * 2); ctx.fill();
     }
+    ctx.globalAlpha = 1;
     wxExtDraw(g, x0, ww);   // (extreme weather: storm darkness + lightning, blizzard whiteout)
     ctx.restore();
     if (dt > 0) wxBrewAudio(g, dt);

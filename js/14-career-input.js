@@ -3000,7 +3000,8 @@ function loopSteps(gapMs) {   // how many fixed steps this frame runs
   if (L.rate) L.acc += Math.round(gapMs * L.rate / 1000) * (1 / F.step) / L.rate;   // (counted: 2, 1, 0.5 or 0.25 steps a refresh, exact in binary; a refresh late = the steps it missed)
   else L.acc += Math.min(gapMs, 1000) / 1000 / F.step;
   let k = Math.floor(L.acc + 1e-6);
-  if (k > F.maxSteps) { k = F.maxSteps; L.acc -= Math.floor(L.acc + 1e-6); L.drops = (L.drops || 0) + 1; }   // (a longer stall is dropped, as the old 0.05 s clamp did; drops = counted for the online step clock, onlClkStep)
+  const mx = L.rate ? F.maxSteps * Math.max(1, Math.round(60 / L.rate)) : F.maxSteps;   // (v0.85: counted mode caps by the refresh: one missed refresh at 30 Hz (4 steps) is caught up, not dropped)
+  if (k > mx) { k = mx; L.acc -= Math.floor(L.acc + 1e-6); L.drops = (L.drops || 0) + 1; }   // (a longer stall is dropped, as the old 0.05 s clamp did; drops = counted for the online step clock, onlClkStep)
   else L.acc -= k;
   if (L.acc < 1e-6) L.acc = 0;
   return k;
@@ -3070,12 +3071,15 @@ function speedStep(dt) {
   if (saBeatK && !(rec && rec.replaying)) dt *= saTimeK();   // (a stiff arm's hit-stop / slow-motion beat: 07)
   const k = gameSpd();
   if (k === 1 || state === 'pre' || state === 'done' || state === 'sim' || (kickoff && kickoff.forming) || (rec && rec.replaying)) return update(dt);
-  const all = allPlayers(), before = all.map(p => [p, p.x, p.y]);
+  const all = allPlayers(), n = all.length, B = SS_B;   // (v0.85: scratch arrays, no map / Set a step)
+  if (B.x.length < n) { B.x = new Float64Array(n * 2); B.y = new Float64Array(n * 2); }
+  B.p.length = n; for (let i = 0; i < n; i++) { const p = all[i]; B.p[i] = p; B.x[i] = p.x; B.y[i] = p.y; }
   update(dt);
-  if (state === 'pre' || state === 'done' || state === 'sim') return;
-  const now = new Set(allPlayers());
-  for (const [p, x0, y0] of before) {
-    if (!now.has(p)) continue;
+  if (state === 'pre' || state === 'done' || state === 'sim') { B.p.length = 0; return; }
+  const now = allPlayers(), same = now === all;
+  for (let i = 0; i < n; i++) {
+    const p = B.p[i], x0 = B.x[i], y0 = B.y[i];
+    if (!same && now.indexOf(p) < 0) continue;
     const dx = p.x - x0, dy = p.y - y0, d = Math.hypot(dx, dy);
     if (d < 1e-6 || d > SPEED_JUMP * YD) continue;
     p.x += dx * (k - 1); p.y += dy * (k - 1);
@@ -3084,7 +3088,9 @@ function speedStep(dt) {
     clampField(p);
     if (p.hasBall && ball) { ball.x += dx * (k - 1); ball.y += dy * (k - 1); }
   }
+  B.p.length = 0;   // (no player kept alive by the scratch)
 }
+const SS_B = { p: [], x: new Float64Array(64), y: new Float64Array(64) };
 // --- the whole picture a touch brighter (was `filter: brightness(1.12)` on the canvas in index.html: a full-screen filter pass every frame on iOS Safari) ---
 // One colour-dodge fill over the finished frame: c / (1 - g) with g = 1 - 1 / k is c x k, clamped, the same sum the CSS filter did. Anything that COPIES the
 // canvas to draw it back later (page crumple, the Post's page turn, the reel's cross-fade) must call snapUnbright on its copy, or that picture is brightened twice.
@@ -3410,6 +3416,13 @@ const WARM = { on: true };
 let warmSt = null, fieldWarmRK = 0, mtHeavyT = -1e9;   // (mtHeavyT: when the league tapes / a photo last did heavy work: one heavy item a frame)
 const warmDone = () => !warmSt || warmSt.step >= 3 || !WARM.on;   // (the league tapes wait for the warm-up)   // (fieldWarmRK: while gameWarm draws, the scale fieldCacheDraw bakes the field at; 0 = RK)
 const crowdStale = () => !crowdImg || crowdImg.home !== homeKey() || crowdImg.kit !== benchKit() || crowdImg.k !== crowdK() || crowdImg.lit !== crowdLit();
+// v0.85: the other drive direction baked too (into fieldImgAlt), so the first change of possession only swaps (it was a ~83 ms bake on a phone mid-game).
+// fieldCacheDraw bakes the flipped field under a tiny off-page transform; the next real draw swaps the two back (same key, other MIRROR).
+function fieldWarmAlt(gk) {
+  if (!FIELD_CACHE.on || !fieldImg || (fieldImgAlt && fieldImgAlt.mir === -fieldImg.mir)) return;
+  const m0 = MIRROR; MIRROR = -fieldImg.mir; ctx.save(); fieldWarmRK = gk;
+  try { ctx.setTransform(0.01, 0, 0, 0.01, -1e5, -1e5); fieldCacheDraw(); } catch (e) {} finally { fieldWarmRK = 0; ctx.restore(); MIRROR = m0; }
+}
 function gameWarm() {
   if (!WARM.on || settingsOpen || crumple || PHOTO_SHOOT || CO || ONL.on) return;
   const lv = liteOn() ? 1 : 0, gk = rkFor(!lv && (!TUI.on || gfxHi()) ? 1 : 0, DYN_RES.on && TUI.on && gfxMode() === 'AUTO' && !lv ? 1 : 0, lv);   // (resolution job: the coming game's canvas scale: frame()'s hi / dn rules and liteLevel() as they will read once results is closed)
@@ -3426,7 +3439,7 @@ function gameWarm() {
     if (crowdJ) return;
   }
   else if (S.step === 1) { if (crowdImg) for (const v of crowdCanvases(crowdImg)) if (v.width) ctx.drawImage(v, 0, 0, 2, 2, -PAD - 9, -9, 1, 1); }   // (each stand piece drawn once, off the page)
-  else { ctx.save(); fieldWarmRK = gk; try { draw(); } catch (e) {} fieldWarmRK = 0; ctx.restore(); perfNote('warm'); }   // (fieldCacheDraw bakes at the game's scale, not the menu's)   // (the field cache + one whole game frame, painted over below)
+  else { ctx.save(); fieldWarmRK = gk; try { draw(); } catch (e) {} fieldWarmRK = 0; ctx.restore(); perfNote('warm'); fieldWarmAlt(gk); }   // (fieldCacheDraw bakes at the game's scale, not the menu's)   // (the field cache + one whole game frame, painted over below)
   S.step++;
 }
 // v0.74: a paint that throws between a save() + clip() and its restore() leaves that clip on the canvas for every later frame (the guest's missing top bar).
@@ -3456,7 +3469,8 @@ function paintFrame(paintT0, pm, now) {
   ctxUnwind();
   // (touch: the canvas has RK x the pixels, drawn through a scale; the 16:9 game sits in the middle of a wider canvas, PAD logical px in)
   dmFrame();   // (dark mode: wraps / unwraps the canvas calls, clears last frame's backgrounds)
-  ctx.setTransform(1, 0, 0, 1, 0, 0); ctx.fillStyle = '#111'; ctx.fillRect(0, 0, canvas.width, canvas.height);
+  DRAW_COV_OK = DRAW_COV && drawCovers() && !settingsOpen && !crumple && !CER; DRAW_COV = false;   // (v0.85: the last paint was a live game frame that covered the canvas, and this one is too: no clear)
+  ctx.setTransform(1, 0, 0, 1, 0, 0); if (!DRAW_COV_OK) { ctx.fillStyle = '#111'; ctx.fillRect(0, 0, canvas.width, canvas.height); }
   ctx.save(); ctx.setTransform(RK, 0, 0, RK, PAD * RK, 0);
   if (pm) pt = perfMark('clear', pt);
   const d0 = ctxDepth; try {   // (a throw anywhere below is logged and the frame still gets brightPass: a skipped pass = a darker frame)

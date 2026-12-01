@@ -971,6 +971,12 @@ const DRAFT_SCHOOLS = ['BAYOU STATE', 'GREAT LAKES TECH', 'NORTH PRAIRIE', 'COAS
   'MAGNOLIA', 'SILVER LAKE', 'FORT ASH', 'PALMETTO BAY', 'BIG SKY NORTH', 'CAPITAL CITY', 'THREE RIVERS', 'SAGEBRUSH', 'MAPLE GROVE', 'SOUTH RIDGE', 'TIDEWATER', 'ELK RAPIDS', 'SUNCOAST', 'BLACK HILLS TECH', 'WINDWARD'];
 const CHANGELOG = [
   { v: "v0.86", secs: [
+    ["PERFORMANCE", [
+      "Smoother kickoffs and punts: no more freeze as the kick ends and your drive lines up.",
+      "No freezes in replays and highlight reels.",
+      "Fewer hitches on phones and laptops: the field, the sidelines, the scoreboard, the announcers and the rain no longer rebuild mid-game.",
+      "A late frame no longer makes the game skip ahead on a 30 FPS phone.",
+    ]],
     ["DIFFICULTY OVERHAUL", [
       "Each difficulty step means more: the CPU QB's accuracy, reads and play calls, pursuit angles, ball security and your catching / awareness / throw window now spread about three times wider from DOODLE to PLAYBOOK LEGEND.",
       "Fair, not lucky: big hits, picks, strips, fumbles and breakups top out at about 1.5x PRO on PLAYBOOK LEGEND, and dropped picks never fall below about two thirds of PRO.",

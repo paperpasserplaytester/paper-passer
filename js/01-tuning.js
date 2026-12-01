@@ -12,7 +12,7 @@ const PERF_EV = { on: 0, t0: 0, type: '', sub: [] };
 // v0.71 chore queue: heavy after-the-whistle work (the highlight copies, the halftime reel's cut) waits for a dead ball and runs a few ms a frame (choreTick from 14's frame,
 // after the paint and on every early return). chore(name, fn, { key }) queues; fn(until) returns true = more to do (it is called again next frame). choreFlush(why) runs
 // everything left at once: called wherever the results are read or the play's objects reused (reset, startKickoff, saves, reels, results, hidden tab).
-// Run at once, never queued (jobs already queued keep their budget): CHORE.on false, the cold open, the tutorial, sims, the league-tape sandbox, a replay playing. warnMs = the FRAME TIMES tripwire ('LIVE name ms').
+// Run at once, never queued (jobs already queued keep their budget): CHORE.on false, the cold open, the tutorial, sims, the league-tape sandbox (v0.85: a replay / reel no longer runs them at once: choreHold queues them until it ends). warnMs = the FRAME TIMES tripwire ('LIVE name ms').
 const CHORE = { on: true, budgetMs: 4, budgetTouch: 3, warnMs: 4, noteMs: 1 };
 const CHORE_Q = [];
 const LIVE_PRE_KO = /^(ready|enter|power|aim|wait|gone)$/;   // (v0.72: kickoff phases before the ball is in the air)
@@ -25,8 +25,11 @@ function liveNow() {   // (v0.72: not while a show, the results or a page crumpl
 }
 function choreNow() {
   return !CHORE.on || (typeof CO !== 'undefined' && !!CO) || (typeof tut !== 'undefined' && !!tut) || (typeof game !== 'undefined' && !!game && !!game.simAll)
-    || (typeof state !== 'undefined' && state === 'sim') || (typeof LG_SAND !== 'undefined' && LG_SAND) || (typeof rec !== 'undefined' && !!rec && !!rec.replaying);
+    || (typeof state !== 'undefined' && state === 'sim') || (typeof LG_SAND !== 'undefined' && LG_SAND);
 }
+// v0.85: a replay / a reel that owns the screen: chores wait (queued, choreTick idle) and run in their slices after it (a replay used to run any job whole: a 163 ms frame).
+// The end-of-game reel looping behind the results (hl.bg) holds nothing: the results' saves keep their slices.
+function choreHold() { return (typeof rec !== 'undefined' && !!rec && !!rec.replaying) || (typeof hl !== 'undefined' && !!hl && !hl.bg); }
 function choreRun(j, until) {
   const t = performance.now(); let more = false;
   try { more = !!perfOutRun('chore ' + j.name, j.fn, null, [until]); } catch (e) { console.warn('chore ' + j.name, e); }
@@ -42,7 +45,7 @@ function chore(name, fn, o) {   // o.keep (v0.74) = a job that reads nothing of 
 }
 function choreDrop(key) { const i = CHORE_Q.findIndex(q => q.key === key); if (i >= 0) CHORE_Q.splice(i, 1); }
 function choreTick() {
-  if (!CHORE_Q.length || liveNow()) return;
+  if (!CHORE_Q.length || liveNow() || choreHold()) return;
   const until = performance.now() + (typeof TUI !== 'undefined' && TUI.on ? CHORE.budgetTouch : CHORE.budgetMs);
   while (CHORE_Q.length && performance.now() < until) { const j = CHORE_Q.shift(); if (choreRun(j, until)) { CHORE_Q.unshift(j); break; } }
 }
@@ -152,6 +155,7 @@ const DRAW_RNG = { s: 0x2545F491, n: 0, real: null };
 function drawRnd() { let t = DRAW_RNG.s = (DRAW_RNG.s + 0x6D2B79F5) >>> 0; t = Math.imul(t ^ (t >>> 15), t | 1); t ^= t + Math.imul(t ^ (t >>> 7), t | 61); return ((t ^ (t >>> 14)) >>> 0) / 4294967296; }
 function drawRandOn() { if (DRAW_RNG.n++ === 0) { DRAW_RNG.real = Math.random; Math.random = drawRnd; } }
 function drawRandOff() { if (DRAW_RNG.n > 0 && --DRAW_RNG.n === 0) { if (Math.random === drawRnd) Math.random = DRAW_RNG.real; DRAW_RNG.real = null; } }
+const FRAME_COVER = { on: true };   // (v0.85: a live game frame skips the full-screen clears it paints over anyway; false = always clear)
 const FRAME_LOOP = { step: 1 / 60, maxSteps: 3, snap: [30, 60, 120, 240], snapIn: 0.02, snapOut: 0.04, gapsN: 32, blend: true };   // perf job phase 2: the game steps 60 times a second with ONE fixed step (step x SPEED_BASE x celTSpeed()) on every screen. The refresh = the middle half's mean of the last gapsN rAF gaps; within snapIn of a snap rate (left past snapOut) the steps are COUNTED (60 / rate a refresh, a whole refresh late = the steps it missed), else an accumulator keeps the remainder; at most maxSteps a frame (a longer stall is dropped). blend = on other rates, players / ball / camera are drawn between the last two steps by the remainder (put back right after the paint)
 // v0.70 phone test switches (DEBUG page, not saved; also from the console: PHONE_TEST.turn = '2D'). Defaults = the normal game.
 // turn: page change GL (overlay) / 2D (old path) / OFF (pages cut); shadow ON / OFF (OFF = every shadowBlur on the main canvas is 0); res AUTO / a pinned render scale on touch
@@ -310,7 +314,8 @@ const SIDELINE = {
   kitLook: { helmSit: 0.45, helmHold: 0.75, helmStand: 0.8 },   // v0.52: roster bench men (both teams) in the on-field kit: share of seated men wearing the helmet, of the rest holding it (on a knee), of standing men wearing it
   // v0.70: roster bench men + the kicker drawn with the players' own figure (07 `// --- bench players`): q / qLite = sprite px per world px (atlas cells),
   // drink = share of seated men on the drinking idle, faceYd = they turn to the ball only once it is this far (YL) the other way, cols = atlas cells a row
-  benchFig: { on: true, q: 0.8, qLite: 0.5, drink: 0.08, faceYd: 4, cols: 16, qMax: 3, qLiteMax: 1, liteK: 0.6, maxPx: 4096, hys: [0.9, 1.3], bakeN: 6 },   // (v0.82 sharpness) the bench atlas / prop sprites are baked at about 1 px per canvas px on screen (RK x zoom, slBakeK), stepped by 0.25, never under q / qLite (props: propQ), at most qMax (performance mode: x liteK, at most qLiteMax), the atlas never wider than maxPx; re-picked at a dead ball only when the old step is outside hys x the wanted one; bakeN = new bench cells a frame while an older atlas can stand in
+  benchFig: { on: true, q: 0.8, qLite: 0.5, drink: 0.08, faceYd: 4, cols: 16, qMax: 3, qLiteMax: 1, liteK: 0.6, maxPx: 4096, hys: [0.9, 1.3], bakeN: 6, zRef: 0.4, cellsPer: 1.5 },   // (v0.85: zRef = the scrimmage shot's zoom the bake scale is picked for, once; cellsPer = atlas cells a bench figure, the first atlas's size (50 bench figures = 5 rows))
+  //   // (v0.82 sharpness) the bench atlas / prop sprites are baked at about 1 px per canvas px on screen (RK x zoom, slBakeK), stepped by 0.25, never under q / qLite (props: propQ), at most qMax (performance mode: x liteK, at most qLiteMax), the atlas never wider than maxPx; re-picked at a dead ball only when the old step is outside hys x the wanted one; bakeN = new bench cells a frame while an older atlas can stand in
   sub: { d: 2.1, spread: 0.85, arrive: 1.3, turnover: false, maxN: 22, skip: 0.5, v: 7.5, inPad: 0.5, fast: 3, head: [0.15, 0.55], headFar: 0.6 },   // v0.57: v = a believable jog (was 11); head = share of the way to his sideline a stand-in starts at, nearest .. farthest man (farthest = headFar x the field's width away), so they still clear before the snap   // v0.52: v = yd/s a man leaving the field sprints at (was FM.speed 8); inPad = yd past a sideline that still counts as inside the field (a sub there is seated at once, never walks or sits on the field); fast = x speed while a banner / the 4th-down or PAT choice covers the field   // skip = s of real time without a tick (a replay, banner, sim box, pause) that counts as a time skip: subs / crew move on by it (slSkipCheck)
   // help-up (host, slHelpPick): a player knocks a sideline person down -> one outcome, weights w (help = he helps him up, sorry = a swerve by without stopping, ignore,
   // other = a nearby staff member / bench man walks over (within otherR yd, there in time), self = up on his own). opp = x help for the other team's people, neutral = x help

@@ -52,23 +52,86 @@ function tapeFill(o, p, K) {
   return o;
 }
 const TAPE_S = [];   // (captureFrame's scratch copies, one per slot: only ever diffed, never taped)
+// v0.85 (lag-spike job): a delta frame no longer holds a delta object per player (~22 objects a frame, ~10,000 a play, all kept until the next tape:
+// old-generation garbage). It holds the key list it diffs against (TAPE_K), the numbers that change nearly every frame for every player in ONE Float64Array
+// (TAPE_N, TAPE_LANE x players: NaN = not a number this frame), and every other change in ONE flat array [player, key, value, ...] (TAPE_X, null = none).
+// f.players is a lazy getter (TAPE_FP) that builds the exact old delta objects (his key copy as prototype, own properties only where tapeSame says they
+// differ, in tapeFill's order) the first time something reads them (a replay, a kept clip, the Post's photo), then keeps them on the frame. Code that only
+// needs the count uses tapeN(f); a copy that keeps its own players uses tapePlayers(f) (builds them without keeping them on the tape). T-TAPE-SAME.
+const TAPE_LANE = ['x', 'y', 'vx', 'vy', 'run', 'stride', 'gs', 'rlt', 'swimLeft', 'falterUntil'], TAPE_LIX = {};
+TAPE_LANE.forEach((k, j) => { TAPE_LIX[k] = j; });
+let TAPE_KEYS = null;   // (tapeFill's property order, from its first fill: own properties are made in this order, as the old for-in over the scratch did)
+const TAPE_K = Symbol('tapeKeys'), TAPE_N = Symbol('tapeNums'), TAPE_X = Symbol('tapeExtra');
+function tapePlayers(f) {   // a frame's players (built for a delta frame, never kept on it)
+  const own = Object.getOwnPropertyDescriptor(f, 'players'); if (own) return own.value;
+  const K = f[TAPE_K]; if (!K) return f.players;
+  const nm = f[TAPE_N], ex = f[TAPE_X], n = K.length, L = TAPE_LANE.length, keys = TAPE_KEYS || Object.keys(K[0] || {}), list = new Array(n);
+  let E = null;
+  if (ex) { E = new Array(n); for (let q = 0; q < ex.length; q += 3) (E[ex[q]] || (E[ex[q]] = new Map())).set(ex[q + 1], ex[q + 2]); }
+  for (let i = 0; i < n; i++) {
+    const Ki = K[i], d = Object.create(Ki), Ei = E && E[i];
+    for (let m = 0; m < keys.length; m++) {
+      const k = keys[m], j = TAPE_LIX[k];
+      if (j !== undefined) { let v = nm[i * L + j]; if (v !== v) { if (Ei && Ei.has(k)) v = Ei.get(k); else continue; } if (!tapeSame(v, Ki[k])) d[k] = v; }
+      else if (Ei && Ei.has(k)) d[k] = Ei.get(k);
+    }
+    list[i] = d;
+  }
+  return list;
+}
+const tapeN = f => f[TAPE_K] && !Object.getOwnPropertyDescriptor(f, 'players') ? f[TAPE_K].length : f.players.length;   // (a frame's player count, built or not)
+const TAPE_FP = Object.create(Object.prototype, {
+  players: { configurable: true, enumerable: false,
+    get() { const v = tapePlayers(this); Object.defineProperty(this, 'players', { value: v, writable: true, enumerable: true, configurable: true }); return v; },
+    set(v) { Object.defineProperty(this, 'players', { value: v, writable: true, enumerable: true, configurable: true }); } } });
+// v0.85 (lag-spike job): a frame's scoreboard / popups / pylons records are the previous frame's own objects while nothing in them changed (a play taped 8
+// pylon objects a frame, ~3,700 a play, kept until the next tape: old-generation garbage), and an empty popups / impacts list is one shared frozen array.
+// Taped records are read-only (applyFrame, sbNow, the highlight copies read them; hlYard scales only ball / impacts / cam, never these). T = rec.tk.
+const TAPE_NONE = Object.freeze([]);
+function tapeSb(T) {
+  const L = T && T.sb;
+  if (L && L.blue === game.blue && L.red === game.red && L.secs === game.secs && L.quarter === game.quarter) return L;
+  const o = { blue: game.blue, red: game.red, secs: game.secs, quarter: game.quarter }; if (T) T.sb = o; return o;
+}
+function tapePops(T, ps) {
+  if (!popups.length) return TAPE_NONE;
+  const L = T && T.pop;
+  if (L && L.length === popups.length) { let same = true; for (let i = 0; i < popups.length && same; i++) { const q = popups[i], o = L[i]; same = o.i === ps.indexOf(q.p) && o.text === q.text && o.color === q.color && o.t === q.t && o.ico === q.ico; } if (same) return L; }
+  const o = popups.map(q => ({ i: ps.indexOf(q.p), text: q.text, color: q.color, t: q.t, ico: q.ico })); if (T) T.pop = o; return o;
+}
+function tapePylons(T) {
+  const L = T && T.pyl;
+  if (L && L.length === pylons.length) { let same = true; for (let i = 0; i < pylons.length && same; i++) { const p = pylons[i], o = L[i]; same = o.a === p.a && o.down === p.down && o.dir === p.dir && o.sideways === p.sideways && o.ox === p.ox && o.oy === p.oy; } if (same) return L; }
+  const o = pylons.map(p => ({ a: p.a, down: p.down, dir: p.dir, sideways: p.sideways, ox: p.ox, oy: p.oy })); if (T) T.pyl = o; return o;
+}
 function captureFrame() {
-  const ps = allPlayers(), n = ps.length, T = TAPE.on && rec ? (rec.tk || (rec.tk = { ps: null, key: null, n: 0 })) : null;
-  const keys = T && !(T.ps !== ps || !T.key || T.key.length !== n || ++T.n >= TAPE.key) ? T.key : null, list = new Array(n);   // (null = this frame is a key: a new line-up, or time for one)
-  if (!keys) { for (let i = 0; i < n; i++) list[i] = tapeFill({}, ps[i], null); if (T) { T.ps = ps; T.key = list; T.n = 0; } }
-  else for (let i = 0; i < n; i++) { const K = keys[i], c = tapeFill(TAPE_S[i] || (TAPE_S[i] = {}), ps[i], K), d = Object.create(K); for (const k in c) if (!tapeSame(c[k], K[k])) d[k] = c[k]; list[i] = d; }
-  return {
+  const ps = allPlayers(), n = ps.length, T = TAPE.on && rec ? (rec.tk || (rec.tk = { ps: null, key: null, n: 0, sb: null, pop: null, pyl: null })) : null;
+  const keys = T && !(T.ps !== ps || !T.key || T.key.length !== n || ++T.n >= TAPE.key) ? T.key : null;   // (null = this frame is a key: a new line-up, or time for one)
+  let list = null, nm = null, ex = null;
+  if (!keys) { list = new Array(n); for (let i = 0; i < n; i++) list[i] = tapeFill({}, ps[i], null); if (T) { T.ps = ps; T.key = list; T.n = 0; } }
+  else {   // (v0.85: a delta frame = the lane's numbers in one Float64Array + the rare other changes in one flat array: see TAPE_LANE)
+    const L = TAPE_LANE.length, IX = TAPE_LIX; nm = new Float64Array(n * L);
+    for (let i = 0; i < n; i++) {
+      const K = keys[i], c = tapeFill(TAPE_S[i] || (TAPE_S[i] = {}), ps[i], K);
+      if (!TAPE_KEYS) TAPE_KEYS = Object.keys(c);
+      for (let j = 0; j < L; j++) { const k = TAPE_LANE[j], v = c[k]; if (typeof v === 'number' && v === v) nm[i * L + j] = v; else { nm[i * L + j] = NaN; if (!tapeSame(v, K[k])) (ex || (ex = [])).push(i, k, v); } }
+      for (const k in c) { if (IX[k] !== undefined) continue; const v = c[k]; if (!tapeSame(v, K[k])) (ex || (ex = [])).push(i, k, v); }
+    }
+  }
+  const f = {
+    __proto__: TAPE_FP,
     t: rec.t,
-    players: list,
     ball: { x: ball.x, y: ball.y, z: ball.z, lift: ballLift(), rot: ball.rot, nose: ball.nose, snapNose: ball.snapNose, spiral: ball.spiral, wob: ball.wob, tucked: ball.tucked, inAir: ball.inAir, tx: ball.tx, ty: ball.ty, live: ball.live, dk: ball.dk,
       hitP: ball.hitP ? [rec.t - (clock - ball.hitP[0]), ball.hitP[1], ball.hitP[2]] : null },   // (a doink: the post's ring on the replay clock)
     cam: [camX, camY, zoom * passPull],
-    sb: { blue: game.blue, red: game.red, secs: game.secs, quarter: game.quarter },   // (the scoreboard as it was this frame: replays / highlights show the clock running and a touchdown's 6 landing)
-    popups: popups.map(q => ({ i: ps.indexOf(q.p), text: q.text, color: q.color, t: q.t, ico: q.ico })),
-    impacts: impacts.map(q => ({ ...q })),
+    sb: tapeSb(T),   // (the scoreboard as it was this frame: replays / highlights show the clock running and a touchdown's 6 landing)
+    popups: tapePops(T, ps),
+    impacts: impacts.length ? impacts.map(q => ({ ...q })) : TAPE_NONE,
     runner: ps.indexOf(runner),
-    pylons: pylons.map(p => ({ a: p.a, down: p.down, dir: p.dir, sideways: p.sideways, ox: p.ox, oy: p.oy })),
+    pylons: tapePylons(T),
   };
+  if (list) f.players = list; else { f[TAPE_K] = keys; f[TAPE_N] = nm; f[TAPE_X] = ex; }
+  return f;
 }
 function applyFrame(f) {
   const ps = allPlayers();
@@ -473,9 +536,10 @@ function tapeCopyP(J, q) {
   const d = Object.assign(Object.create(K), q); if (fa) d.act = hlOwnFix(q.act, m); if (ff) d.fightOn = hlOwnFix(q.fightOn, m);
   return d;
 }
+function tapeFrameCopy(f) { const g = {}; for (const k in f) if (k !== 'players') g[k] = f[k]; return g; }   // (a kept clip's frame: plain, its players its own)
 function tapeCopyStep(J, src, until) {   // (copies src[J.out.length ..] into J.out until the clock passes until; true = all copied)
   let i = J.out.length;
-  while (i < src.length) { const f = src[i++], ps = f.players, n = ps.length, out = new Array(n); for (let j = 0; j < n; j++) out[j] = tapeCopyP(J, ps[j]); const g = Object.assign({}, f); g.players = out; J.out.push(g); if (!(i & 1) && performance.now() > until) break; }
+  while (i < src.length) { const f = src[i++], ps = tapePlayers(f), n = ps.length, out = new Array(n); for (let j = 0; j < n; j++) out[j] = tapeCopyP(J, ps[j]); const g = tapeFrameCopy(f); g.players = out; J.out.push(g); if (!(i & 1) && performance.now() > until) break; }
   return i >= src.length;
 }
 // a kept clip in the old plain format (every player a full copy, his act / fightOn his own): what hlStore / hlExport write and hlYard scales
@@ -486,7 +550,7 @@ function hlFlat(c) {
 }
 function hlPrep(r, until) {   // (the hlCopy chore: only a tape keepHighlight will keep without force; true = more to copy)
   if (!r || r.hlKept || r.hl || !r.big || !r.cast || !r.castLive || tut || !r.frames || r.frames.length < 10) return false;
-  if (!r.hlJob && r.frames.some(f => f.players.length !== r.cast.length)) return false;
+  if (!r.hlJob && r.frames.some(f => tapeN(f) !== r.cast.length)) return false;
   return !hlCopy(r, until);
 }
 // force = saved by hand (SAVE during a replay): kept whether or not it was a big play, and never dropped for room. true = it's in.
@@ -495,7 +559,7 @@ function keepHighlight(r, force) {
   hsCollect(r);   // (the play is being replaced: the halftime reel takes its window now if it hasn't)
   if (!r || r.hlKept || r.hl || !(r.big || force) || !r.cast || !r.castLive || tut || !r.frames || r.frames.length < 10) { if (r) r.hlJob = null; return !!(r && r.hlKept); }
   const n = r.cast.length;
-  if (r.frames.some(f => f.players.length !== n)) return false;   // (the unit changed mid-play: can't be put back exactly)
+  if (r.frames.some(f => tapeN(f) !== n)) return false;   // (the unit changed mid-play: can't be put back exactly)
   r.hlKept = true;
   hlCopy(r, Infinity); const J = r.hlJob; r.hlJob = null; const cast = J.cast, frames = J.out;   // (v0.71: most of it is usually copied already by the hlCopy chore)
   const now = sbSnap();
@@ -993,7 +1057,7 @@ function hsTape(r, m) {
 }
 function hsTapeSel(r, m, cel) {   // (hsTape's cut: which frames, cheap; cel = the big celebration whose tail it keeps)
   const W = HLREEL, fr = r.frames, n = r.cast.length, end = r.doneAt != null ? r.doneAt : fr[fr.length - 1].t;
-  if (fr.some(f => f.players.length !== n)) return null;
+  if (fr.some(f => tapeN(f) !== n)) return null;
   // the cut: one window per moment, plus the finish of a score (the last yards and the goal-line cross); no moment at all = one window up to the whistle.
   // Nothing after end + out: no pile, no celebration.
   const stop = end + W.out, wOf = e => W.ev[e.k] || W.turnover;
@@ -3404,7 +3468,7 @@ function annDraw(showBot) {   // showBot = a show (HT): the box's bottom edge (c
   const kt = false;   // (playtest 2: always top left; the key tips moved to the right, so the old top-middle spot is gone)
   let x = PAUSE_BTN.x, y = Math.max(bannerUp() ? TOP_BAR + ANN.bannerY : 0, kt ? TOP_BAR + ANN.midPad + (TOUCH ? ANN.touchY : 0) : (pvpOn() ? LEFT_TO_BTN.y + LEFT_TO_BTN.h + ANN.pvpGap : TOP_BAR + ANN.pad) + (TOUCH ? ANN.touchY : 0)),   /* (a banner up: the box sits under it) */   /* (two players: under the left timeout / audible buttons) */ pc = lite ? 1 : cBack((now - S.popAt) / ANN.pop);
   // bake the faces / card / bubble HERE, at the screen's own scale: baked inside the pop-in's scale (tiny on its first frames) they came out blurry and stayed so
-  { const m = DM_P.getTransform.call(ctx), s0 = Math.round(Math.hypot(m.a, m.b) * 8) / 8 || 1, stale = cv => cv && cv._s < s0 - 0.01;
+  { const m = DM_P.getTransform.call(ctx), s0 = sprK(Math.hypot(m.a, m.b)) || 1, stale = cv => cv && cv._s < s0 - 0.01;   // (v0.85 ROOT CAUSE: s0 in ctxBake's own steps (1/8 of RK): absolute 1/8 steps called every bake stale at an RK like 1.1, a re-bake of the faces / card / bubble every frame)
     for (let j = 0; j < 2; j++) if (stale(S.fc[j])) { freeCanvas(S.fc[j]); S.fc[j] = null; }
     if (S.card && stale(S.card.b)) { freeCanvas(S.card.b); freeCanvas(S.card.f); S.card = null; }
     if (c.bub && stale(c.bub.t)) annFreeLine(c);
@@ -4408,7 +4472,30 @@ function sbufPump() {
 }
 // v0.79: a decode that lands during a live play is kept raw and shaped at the next dead ball (sbufShape copies / mixes the whole file); one a frame (sfxTick)
 const sbufRaw = [];
-function sbufReady(f, b) { sbuf[f] = sbufShape(b, f); bedFire(f); }
+function sbufReady(f, b) {   // (v0.85: the shaping (a copy / a mono mix of a long file, 17-49 ms) runs as a sliced chore; the cue stays undecoded (0) until it is done)
+  const J = sbufShapeJob(b, f);
+  if (!J) { sbufSz[f] = b.length * b.numberOfChannels * 4; sbuf[f] = b; bedFire(f); return; }
+  chore('sbuf ' + f, until => { if (sbufShapeStep(J, until)) return true; const o = J.o; sbufSz[f] = o.length * o.numberOfChannels * 4; sbuf[f] = o; bedFire(f); return false; }, { key: 'sbuf:' + f });
+}
+const SBUF_CHUNK = 65536;   // (samples between clock checks in the sliced copies)
+function sbufShapeJob(b, f) {   // null = nothing to shape; else the job sbufShapeStep runs: same sums in the same order as sbufShape
+  const cap = SBUF.cap[f], len = cap ? Math.min(b.length, Math.round(cap * b.sampleRate)) : b.length, mono = b.numberOfChannels > 1 && b.duration > SBUF.monoS && (sbufOn() || !bedFiles.has(f));
+  if (!(len < b.length || mono)) return null;
+  const n = mono ? 1 : b.numberOfChannels;
+  return { b, len, mono, n, o: actx.createBuffer(n, len, b.sampleRate), ch: 0, j: 0, i: 0 };
+}
+function sbufShapeStep(J, until) {   // true = more to do
+  const b = J.b, len = J.len;
+  while (J.ch < J.n) {
+    const d = J.o.getChannelData(J.ch);
+    if (J.mono) {
+      const k = 1 / b.numberOfChannels;
+      while (J.j < b.numberOfChannels) { const s = b.getChannelData(J.j); while (J.i < len) { const e = Math.min(len, J.i + SBUF_CHUNK); for (let i = J.i; i < e; i++) d[i] += s[i] * k; J.i = e; if (performance.now() >= until && J.i < len) return true; } J.i = 0; J.j++; }
+    } else { const s = b.getChannelData(J.ch); while (J.i < len) { const e = Math.min(len, J.i + SBUF_CHUNK * 4); d.set(s.subarray(J.i, e), J.i); J.i = e; if (performance.now() >= until && J.i < len) return true; } J.i = 0; }
+    J.ch++; J.j = 0;
+  }
+  return false;
+}
 function sbufDecode(ab, f) {
   let c = actx; if (sbufOn() || !bedFiles.has(f)) try { const OC = window.OfflineAudioContext || window.webkitOfflineAudioContext; c = new OC(1, 1, SBUF.hi.test(f) ? 48000 : SBUF.sr); } catch (e) {}   // (v0.79: a bed loop on a laptop keeps its quality: decoded at the context's own rate)
   perfDecN++; perfBlk.dec = 1; const done = () => { perfDecN--; perfBlk.dec = 1; };   // (FRAME TIMES: a decode in flight is tagged on the spike line)
@@ -4469,11 +4556,23 @@ function bedBuf(h) {   // the buffer this handle plays (null = not ready); a str
   const f = h.file, b = sbuf[f], o = h.o; if (!b || !actx) return null;
   const sr = b.sampleRate, xf = o.xfade == null ? BED.xfade : o.xfade;
   if (o.from != null || o.to != null) {
-    if (liveNow()) return null;
+    if (liveNow() || h._job) return null;
     const i0 = Math.max(0, Math.round((o.from || 0) * sr)), i1 = Math.max(i0 + 2, Math.min(b.length, Math.round((o.to == null ? b.duration : o.to) * sr)));
-    const X = h.once ? 0 : Math.min(Math.round(xf * sr), (i1 - i0) >> 1), n = i1 - i0 - X, nb = actx.createBuffer(b.numberOfChannels, n, sr);
-    for (let ch = 0; ch < b.numberOfChannels; ch++) { const src = b.getChannelData(ch), d = nb.getChannelData(ch); d.set(src.subarray(i0, i0 + n)); if (X) bedXf(d, src, i0 + n, X); }
-    h.buf = nb; h.len = n / sr;
+    const X = h.once ? 0 : Math.min(Math.round(xf * sr), (i1 - i0) >> 1), n = i1 - i0 - X;
+    // (v0.85: the stretch's copy + cross-fade (13-22 ms) is a sliced chore; the handle waits silent in bedQ meanwhile, bedTick starts it once h.buf is there)
+    const J = h._job = { nb: null, ch: 0, i: 0 };
+    chore('bedBuf', until => {
+      if (h._job !== J) return false;
+      if (!J.nb) { J.nb = actx.createBuffer(b.numberOfChannels, n, sr); if (performance.now() >= until) return true; }
+      while (J.ch < b.numberOfChannels) {
+        const src = b.getChannelData(J.ch), d = J.nb.getChannelData(J.ch);
+        while (J.i < n) { const e = Math.min(n, J.i + SBUF_CHUNK * 4); d.set(src.subarray(i0 + J.i, i0 + e), J.i); J.i = e; if (performance.now() >= until && J.i < n) return true; }
+        if (X) bedXf(d, src, i0 + n, X);
+        J.ch++; J.i = 0; if (J.ch < b.numberOfChannels && performance.now() >= until) return true;
+      }
+      h.buf = J.nb; h.len = n / sr; h._job = null; return false;
+    });
+    return null;
   } else {
     if (!h.once && xf > 0 && bedBaked[f] == null) {   // (baked in place, once: the file is only ever a bed)
       if (liveNow()) return null;
