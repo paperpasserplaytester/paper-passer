@@ -4,7 +4,7 @@
 // undefined. Added one by one, every man walked his own path through the engine's shape tree and every new branch threw the optimized game code
 // back to the slow tiers ("dependent prototype chain changed", ~135 times in 8 plays: the boxed numbers that were most of update()'s garbage).
 // An undefined property reads exactly like a missing one; nothing checks for them with `in` (the online snapshot skips undefined values).
-const PLAYER_LAZY = ['kpTry2', 'afLN', 'falterT0', 'stumL', 'stumX', 'stumN', 'stumU', 'pullT', 'afFx', 'afFy', 'afFvx', 'afFvy', 'afFa', 'afQx', 'afQy', 'afRx', 'afRy', 'afRz', 'afLaid', 'afPz', 'afOz', 'afLong', 'afTt', 'afTs', 'afT0', 'afPx', 'afPy', 'afPA', 'afPN', 'afPt', 'afOx', 'afOy', 'afOt', 'afLg', 'rcT', 'rcO', 'rcB', 'rcBs', 'gBr', 'gGa', 'gBy', 'rcAt', 'afHk', 'eyeX', 'faceWhy', 'afM', 'afF', 'afT', 'afAt', 'afN', 'afAct', 'afHave', 'afFA', 'afFc', 'bl2i', 'cRead', 'ceX', 'ceY', 'bpLib', 'bpTo', 'ocBust', 'rtK', 'rtChop', 'qsP', 'qsBy', 'qsDone', 'qsLook', 'qsWr', 'qsFz', 'bpI', 'bpD', 'bpOk', 'rlk', 'rlt', 'rld', 'rlCk', 'falterK', 'gPad', 'gPi', 'gSp', 'gTo', 'gBk', 'gSh', 'gHd', 'gTn', 'gFc', 'gFx', 'gDr', 'gOw', 'gap', 'gapGo', 'jy0', 'jyP', 'jtk', 'jbP', 'gaT', 'gaP', 'tkB', 'qeX', 'qeY', 'qeT', 'qeW', 'qeP', 'qeAx', 'qeAy', 'bpK', 'bpP', 'gtR', 'gtO', 'gtK', 'gtX', 'gtY', 'vlx', 'vly', 'raX', 'raT', 'raK', 'esT', 'esX', 'esY', 'slipS', 'engaged', 'reach', 'cx', 'sideTo', 'sx', 'sy', 'gs', 'fetchBall', 'fetched', 'downMiss', 'cpuJumpRoll', 'scrRoll', 'isPasser', 'screenStay', 'pulling', 'released',
+const PLAYER_LAZY = ['cvN', 'cvMiss', 'kpTry2', 'afLN', 'falterT0', 'stumL', 'stumX', 'stumN', 'stumU', 'pullT', 'afFx', 'afFy', 'afFvx', 'afFvy', 'afFa', 'afGx', 'afGy', 'afQx', 'afQy', 'afRx', 'afRy', 'afRz', 'afLaid', 'afPz', 'afOz', 'afLong', 'afTt', 'afTs', 'afT0', 'afPx', 'afPy', 'afPA', 'afPN', 'afPt', 'afOx', 'afOy', 'afOt', 'afLg', 'rcT', 'rcO', 'rcB', 'rcBs', 'gBr', 'gGa', 'gBy', 'rcAt', 'afHk', 'eyeX', 'faceWhy', 'afM', 'afF', 'afT', 'afAt', 'afN', 'afAct', 'afHave', 'afFA', 'afFc', 'bl2i', 'cRead', 'ceX', 'ceY', 'bpLib', 'bpTo', 'ocBust', 'rtK', 'rtChop', 'qsP', 'qsBy', 'qsDone', 'qsLook', 'qsWr', 'qsFz', 'bpI', 'bpD', 'bpOk', 'rlk', 'rlt', 'rld', 'rlCk', 'falterK', 'gPad', 'gPi', 'gSp', 'gTo', 'gBk', 'gSh', 'gHd', 'gTn', 'gFc', 'gFx', 'gDr', 'gOw', 'gap', 'gapGo', 'jy0', 'jyP', 'jtk', 'jbP', 'gaT', 'gaP', 'tkB', 'qeX', 'qeY', 'qeT', 'qeW', 'qeP', 'qeAx', 'qeAy', 'bpK', 'bpP', 'gtR', 'gtO', 'gtK', 'gtX', 'gtY', 'vlx', 'vly', 'raX', 'raT', 'raK', 'esT', 'esX', 'esY', 'slipS', 'engaged', 'reach', 'cx', 'sideTo', 'sx', 'sy', 'gs', 'fetchBall', 'fetched', 'downMiss', 'cpuJumpRoll', 'scrRoll', 'isPasser', 'screenStay', 'pulling', 'released',
   'pullHold', 'runWin', 'runPush', 'runDrive', 'runWhP', 'runFastP', 'runE', 'ranPid', 'ranYd', 'cy', 'stride', 'overShoulder', 'tipArms', 'tipK', 'sprPid', 'sprVy', 'sprVx', 'mpx', 'mpy', 'mvx', 'mvy', 'stLoop', 'stCrash',
   'countered', 'helped', 'tryAt', 'olHit', 'chaseKey', 'stuntHold', 'chip', 'pPid', 'pC', 'pAx', 'pAy', 'pHd', 'hy', 'hipOn', 'qbRead', 'paBiteUntil', 'rType', 'hipT',
   'hsy', 'wrAt', 'lockedTo', 'userJump', 'passX0', 'pancakeTried', 'pancakeAt', 'missK', 'settling', 'stopT', 'jamFightOn', 'handfight', 'rbl', 'rbp', 'coast', 'assign',
@@ -1790,7 +1790,8 @@ function startHalfKick(recv) {
 // top of each other (under accept yards); crossing paths are fine, the in-play spacing below sorts them out.
 // (Kept low so the call sheet's route weights aren't skewed toward routes that never cross.)
 // Two routes that run side by side (within parallel yards for over share of the way, same combo or not) are a re-roll.
-const ROUTE_SPACING = { yards: 5, release: 3, horizon: 30, tries: 6, accept: 1.2, push: 18, yieldRate: 12, parallel: 3.5, share: 0.4, inPlay: false };
+const ROUTE_SPACING = { yards: 5, release: 3, horizon: 30, tries: 6, accept: 1.2, push: 18, yieldRate: 12, parallel: 3.5, share: 0.4, inPlay: false,
+  combo: 1.0, comboN: 3, rbLag: 2 };   // route job: two men of one combo closer than combo yd for comboN samples in a row count too (never the mesh); the back is sampled rbLag yd behind (he starts from a standstill)
 const SPACING_EXEMPT = ['Mesh', 'Scissors', 'Sail'];   // combos whose routes cross or stack by design: the in-play 5-yard spacing leaves them alone
 const MESH_BOOST = 6;   // x call odds for Mesh
 // the mesh play: a drag from each side crossing at `depth` yd, the second at `deep` yd over the first, `width` lateral units across; chance = odds a play is a mesh, x (1 + oc x coordinator skill), x man against man / Cover 0
@@ -1842,15 +1843,16 @@ function routeSpacing() {
   const comboOf = r => r.isTE || r === rb ? null : sides.findIndex(s => s.recs.includes(r));
   let min = Infinity, samples = 0;
   const near = runners.map(() => runners.map(() => 0));   // samples each pair spent running side by side
+  const cc = runners.map(() => runners.map(() => 0));   // (same combo: samples in a row too close)
   for (let s = ROUTE_SPACING.release; s <= ROUTE_SPACING.horizon; s += 0.5) {
-    const ps = runners.map(r => routePos(r, s));
+    const ps = runners.map(r => routePos(r, r === rb ? Math.max(0, s - ROUTE_SPACING.rbLag) : s));
     samples++;
     for (let i = 0; i < ps.length; i++) for (let j = i + 1; j < ps.length; j++) {
       const d = Math.hypot((ps[i][0] - ps[j][0]) / YL, (ps[i][1] - ps[j][1]) / YD);
       if (d < ROUTE_SPACING.parallel) near[i][j]++;
       if (meshPair && meshPair.includes(runners[i]) && meshPair.includes(runners[j])) continue;   // (the mesh crossers pass right over each other by design)
       const ci = comboOf(runners[i]);
-      if (ci !== null && ci >= 0 && ci === comboOf(runners[j])) continue;
+      if (ci !== null && ci >= 0 && ci === comboOf(runners[j])) { cc[i][j] = d < ROUTE_SPACING.combo ? cc[i][j] + 1 : 0; if (cc[i][j] >= ROUTE_SPACING.comboN) min = Math.min(min, d); continue; }   // (route job: one combo's men running on top of each other)
       min = Math.min(min, d);
     }
   }
@@ -1873,14 +1875,38 @@ function conceptSetupK(c, L) {   // a set-up concept once its setup was called e
   const u = game.ocUse && game.ocUse[c.setup];
   return u >= OC_LV.setupN ? OC_LV.setupK : 1;
 }
-function conceptRoute(n) {   // a route name -> its route, the conversions / choice read off the shell at the snap
-  const k = shellKey(coverage), zone = k === 'c2' || k === 'c3' || k === 'c4' || CONCEPT_KEYS[coverage] === 'c6' || CONCEPT_KEYS[coverage] === 't2' || CONCEPT_KEYS[coverage] === 'prev';
-  if (n === 'choice') return zone ? ROUTES.sit : Math.random() < 0.5 ? ROUTES.inShort : ROUTES.speedOut;
-  if (n === 'goConv') return k === 'c1' || k === 'c0' || CONCEPT_KEYS[coverage] === '2m' ? CONCEPT_BACKSHOULDER : ROUTES.go;
+function conceptRoute(n, kOver, lev) {   // a route name -> its route, the conversions / choice read off the shell (kOver = the look he read at the snap, lev = his man's side: -1 inside / +1 outside)
+  const ck = kOver ? null : CONCEPT_KEYS[coverage], k = kOver || shellKey(coverage), zone = k === 'c2' || k === 'c3' || k === 'c4' || ck === 'c6' || ck === 't2' || ck === 'prev';
+  if (n === 'choice') return zone ? ROUTES.sit : lev ? (lev < 0 ? ROUTES.speedOut : ROUTES.inShort) : Math.random() < 0.5 ? ROUTES.inShort : ROUTES.speedOut;
+  if (n === 'goConv') return k === 'c1' || k === 'c0' || ck === '2m' ? CONCEPT_BACKSHOULDER : ROUTES.go;
   if (n === 'seamConv') return k === 'c0' ? ROUTES.seam : k === 'c1' || k === 'c3' ? ROUTES.skinnyPost : ROUTES.seamBend;
   return ROUTES[n] || ROUTES.hitch;
 }
 const CONCEPT_BACKSHOULDER = { name: 'Back Shoulder', pts: [[4, 0], [14, -2], [13, -3.5]], stop: true, lv: 5 };
+const CONV_NAMES = { choice: 1, goConv: 1, seamConv: 1 };
+const CONV_OUT = { choice: [ROUTES.sit, ROUTES.inShort, ROUTES.speedOut], goConv: [CONCEPT_BACKSHOULDER, ROUTES.go], seamConv: [ROUTES.seam, ROUTES.skinnyPost, ROUTES.seamBend] };   // (a hot route / audible since: not his conversion any more)
+// route job: at the snap a converting receiver reads the LOOK (the safeties' pre-snap spots, disguise and all), seeing through a disguise by awareness;
+// choice vs man breaks away from his man's leverage (misread the same way). Host only: the guest never runs snap().
+function conceptReadSnap() {
+  if (!oxOn(ROUTE_TECH) || !recs || !sT || !sB) return;
+  const T = ROUTE_TECH, real = shellKey(coverage);
+  let hi = 0; for (const s of [sT, sB]) if (!s.blitz && s.x > los + T.convHiYd * YL) hi++;
+  const shown = hi >= 2 ? 'c2' : hi === 1 ? (real === 'c1' || real === 'c3' ? real : 'c3') : 'c0';
+  for (const r of recs) {
+    const n = r.cvN; if (!n || !r.route || r.teBlock || r.hasBall || !CONV_OUT[n].some(q => q.pts === r.route.pts)) continue;
+    const awr = rtSkill(diffAwrZ(r, rz(r, 'awr'))), miss = Math.random() < (1 - awr) * T.convMiss;
+    let lev = 0;
+    if (n === 'choice') { let d = null; for (const x of back7) if (x && x.man === r) d = x;
+      if (d) { const mid = Math.sign(MID - r.y) || 1; lev = Math.sign(d.y - r.y) === mid ? -1 : 1; if (miss) lev = -lev; } }
+    const rt = conceptRoute(n, miss ? shown : real, lev);
+    r.cvMiss = miss && (n === 'choice' ? lev !== 0 : shown !== real);
+    if (rt === r.route) continue;
+    const s = sides.find(q => q.recs.includes(r)); if (!s) continue;
+    setPath(r, routeTag(rt), s.dir);
+    const P = r.path, a = P.length > 1 ? P[P.length - 2] : [r.x, r.y], b = P[P.length - 1], l = Math.hypot(b[0] - a[0], b[1] - a[1]) || 1;
+    r.cont = { x: (b[0] - a[0]) / l, y: (b[1] - a[1]) / l };
+  }
+}
 function conceptBust(s, row, L) {   // a call one level over his head: ONE man runs it a little wrong
   if (row.lv <= L) return;
   const qw = traitOn((STAFF[MATCH.you] || STAFF.KC).oc, 'Quarterback Whisperer') ? 0.5 : 1;
@@ -1950,7 +1976,7 @@ function assignRoutesOnce() {
     s.cRow = null; s.cFront = false;
     if (full) {
       const R = s === front ? full.full.front : full.full.back;
-      combo = { name: full.name, list: s.recs.map((r, i) => conceptRoute(R[Math.min(i, R.length - 1)])) };
+      combo = { name: full.name, list: s.recs.map((r, i) => conceptRoute(R[Math.min(i, R.length - 1)])), cv: s.recs.map((r, i) => CONV_NAMES[R[Math.min(i, R.length - 1)]] ? R[Math.min(i, R.length - 1)] : null) };
       s.beats = full.beats; s.cRow = full; s.cFront = s === front;
     } else if (ox && s.recs.length > 1) {
       const c = conceptSidePick(s.recs.length === 2 ? 2 : 3, L, comboW);
@@ -1970,7 +1996,7 @@ function assignRoutesOnce() {
       s.beats = c.beats || [];
     }
     s.combo = combo.name + (livePoor(combo.name) ? '  (poor fit)' : '');
-    s.recs.forEach((r, i) => setPath(r, combo.list[i], s.dir));
+    s.recs.forEach((r, i) => { setPath(r, combo.list[i], s.dir); r.cvN = combo.cv ? combo.cv[i] : null; });
     // two slants side by side: the outside man takes his stem out first, then cuts in behind the inside man for spacing
     // tight ends do their own thing: stay in and block the edge, or release into a route
     // from the receiver tree
@@ -2042,8 +2068,15 @@ function assignRoutesOnce() {
       // swing screen: a shallow arc out to the side behind the line, dipping back, then turning up the sideline
       rb.passBlock = false;
       const P = (dx, dy) => [rb.x + dx * YL, clampRouteY(rb.y + dy * YD * side)];
-      rb.path = [P(-0.4, 4), P(-0.5, 8.5), P(-0.3, 12.5), P(0.5, 16)];
-      rb.route = { pts: [], stop: false, screen: true };
+      if (oxOn(SCREEN2)) {   // (route job: he settles facing the QB inside the numbers, never drifting onto the sideline paint)
+        const yIn = y => Math.max(Y_MIN + SCREEN2.swingIn * YD, Math.min(Y_MAX - SCREEN2.swingIn * YD, y));
+        rb.path = [P(-0.4, 4), P(-0.5, 8.5), P(-0.6, SCREEN2.swingYd)]; for (const q of rb.path) q[1] = yIn(q[1]);
+        rb.path.push([rb.path[2][0], rb.path[2][1]]);   // (kept 4 long for the cont below)
+        rb.route = { pts: [], stop: true, screen: true };
+      } else {
+        rb.path = [P(-0.4, 4), P(-0.5, 8.5), P(-0.3, 12.5), P(0.5, 16)];
+        rb.route = { pts: [], stop: false, screen: true };
+      }
       const [cx, cy] = rb.path[2], [dx2, dy2] = rb.path[3], l2 = Math.hypot(dx2 - cx, dy2 - cy) || 1;
       rb.cont = { x: (dx2 - cx) / l2, y: (dy2 - cy) / l2 };
       rb.routeName = `Swing screen ${side > 0 ? 'bottom' : 'top'}`;
@@ -2061,7 +2094,8 @@ function rbPassRoute() {
   const run = rb.path, x0 = rb.x, y0 = rb.y, [lx, ly] = run[0], L = Math.hypot(lx - x0, ly - y0) || 1, k = Math.min(1, OC_LV.rbMesh * YD / L);
   const mx = x0 + (lx - x0) * k, my = y0 + (ly - y0) * k;
   const n0 = sides.length > 1 ? sides[0].recs.length : 0, n1 = sides.length > 1 ? sides[1].recs.length : 0;
-  const dir = n0 === n1 ? (rb.runSide || 1) : (n0 < n1 ? sides[0].dir : sides[1].dir);
+  let dir = n0 === n1 ? (rb.runSide || 1) : (n0 < n1 ? sides[0].dir : sides[1].dir);
+  if (OC_LV.rbMeshSame && oxOn(ROUTE_TECH) && Math.abs(my - y0) > 0.4 * YD && Math.sign(my - y0) !== dir) dir = Math.sign(my - y0);   // (route job: the route goes the way his mesh step went, never back across it)
   rb.runName = rb.routeName;
   setPath(rb, Object.assign({}, R, { pts: R.pts, rbPass: true }), dir);
   const dx = mx - x0, dy = my - y0;
@@ -2882,6 +2916,7 @@ function snap(run = false) {
   if (state === 'pre' && patMode === null && flagPreSnap()) return;   // (v0.68: a false start / offside: dead ball, no play)
   state = 'drop';
   clock = 0;
+  conceptReadSnap();   // (route job: conversions / choice read the look at the snap)
   if (SL.on) slFreeze();   // (a crew walk still going stops where it is: nobody on the sideline moves during a play unless he's hit)
   qb.coast = null;
   pstSnap();

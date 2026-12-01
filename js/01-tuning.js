@@ -441,7 +441,8 @@ const GAIT = { on: true, ease: 0.12, padRate: 1.5,   /* (v0.82) pad units a seco
   back: { on: true, min: 1 * YD, pad: 0.75, lean: 0.14, swing: 0.45, rate: 1.35, knee: 0.3, rise: 0.35, flip: 0.18, drive: 0.25, drivePitch: 0.2 },
   shuf: { on: true, pad: 0.7, cross: 0.5, crossSp: 4 * YD, spread: 1.6 },
   cut: { on: true, sink: 1.3, ang: 1.57 },
-  wr: { on: true, rise: 6, lo: 0.6, hi: 0.15 },
+  wr: { on: true, rise: 6, lo: 0.6, hi: 0.15,
+        brk: true, brkPad: 0.72, sinkT: 0.22 },   // route job: a receiver's square / stop break plants and drives (gDr) and his pads sink to brkPad through the chop steps (sinkT s after the last)
   stum: { on: true },
   pos: { on: true, olPass: 0.7, olRun: 0.9, pull: 0.4, dl: 0.85, dlFight: 0.2, lb: 0.7, saf: 0.3, tackle: 0.8, tackleYd: 3 * YD, rbWait: 0.4, rbOpen: 0.1, stalk: 0.7, qb: 0.15, qbBounce: 1, qbHz: 3 },
   sit: { on: true, goal: 0.15, goalYd: 3, shortYd: 2, tired: 0.2, tiredAt: 0.5, tiredCut: 0.7, wetSwing: 0.85, wetCut: 0.8 } };
@@ -559,7 +560,7 @@ const ANIM_FIX = { cutBack: 50, cutJump: 250,   // (playtest 3: the picture cloc
     brace: { drop: 1.6, lean: 0.14, turn: 0.12, tight: 0.35 }, gather: { sink: 2, lean: 0.18, wide: 0.5, reach: 0.35 }, by: { hop: 2.2, lean: 0.14 },
     // snap: a drawn position that jumps snapMin..snapMax yd at an action's start (a pin onto another man) eases out over snapS s instead (the real x / y untouched);
     // lag: arms (and legs x leg) trail a fast body rotation by k s of it (max rad), catching up at rate (1/s)
-    snapMin: 0.3, snapMax: 2.5, snapS: 0.15, track: { a: 0.45, b: 0.12, max: 0.6 },   // (track: the dive / wrap / fall position filter, a / b = alpha / beta, max yd off)
+    snapMin: 0.3, snapMax: 2.5, snapS: 0.15, track: { acc: 3.5, k: 12, max: 0.6 },   // (track: the dive / wrap / fall drawn-spot follower: acc = most its speed changes in one 60 Hz step (yd/s), k = pull to the spot (1/s), max yd of its own lag)
     lag: { k: 0.06, max: 0.5, rate: 18, leg: 0.5 } } };   // (a fall's lean from the hit's own direction: squash / drop = how far a hit toward / away from the camera folds him)
 const RB_DOUBLE = { after: 1.2, range: 9, lineBias: 1.5 };   // a blocking back with nobody free to pick up helps a lineman double the most dangerous rusher after `after` s (within `range` yd of the QB; linemen rank `lineBias` yd closer)
 const BLOCKER_MAN = { spy: 0.5, maxBlitz: 6 };   // a defender manned up on a receiver who blocks: odds he spies the QB (a linebacker, if nobody spies yet) instead of blitzing; the most blitzers on a play
@@ -1881,7 +1882,7 @@ const rbRouteOf = n => n === 'Texas' ? RB_TEXAS : RB_ROUTES.find(r => r.name ===
 // on false = the old pools exactly. overW = weight of a concept one level up, bust = chance it goes wrong (ONE receiver: depth off by bustYd or the wrong
 // side of an option; Quarterback Whisperer halves it), setupK = x a concept's weight once its setup was called setupN times this game (setupLv+ stars),
 // full = chance a whole-field concept is called instead of one per side, sim = sims' gain nudge per level away from 3 (formCall), simInc = their incompletion nudge
-const OC_LV = { on: true, rbMesh: 2.5, rbW: { 'Check Down': 1, Flat: 1, Swing: 1, Arrow: 1, Spot: 1 }, overW: 0.15, bust: 0.12, bustYd: 1.6, setupK: 1.8, setupN: 2, setupLv: 4, full: 0.3, sim: 0.04, simInc: 0.015 };
+const OC_LV = { on: true, rbMeshSame: true, rbMesh: 2.5, rbW: { 'Check Down': 1, Flat: 1, Swing: 1, Arrow: 1, Spot: 1 }, overW: 0.15, bust: 0.12, bustYd: 1.6, setupK: 1.8, setupN: 2, setupLv: 4, full: 0.3, sim: 0.04, simInc: 0.015 };
 // screens: chance the back runs a swing screen on a pass (an arc out behind the line that turns up the sideline);
 // a screen caught behind the line can be thrown on by the catcher (range / ball speed x, extra spray as a share
 // of the distance), and each defender bites on it (bite) and comes up hard, leaving the deep routes behind
@@ -1890,7 +1891,8 @@ const SCREEN = { rbChance: 0.2, range: 0.75, speed: 0.85, error: 0.12, bite: 0.8
 // The screen-side linemen pass block like any pass play until the ball is thrown to the screen man (or lands within nearYd of him): then men of them let go at once
 // and slip at OL_RUN x slipK toward spots measured from where the ball will be caught; spot = [first man's yd inside the catch, yd between the men],
 // behind = yd behind the line they set up, ahead = YL in front of the catch spot at most. sellS = the CPU QB's screen drift timing only (06).
-const SCREEN2 = { on: true, sellS: 0.9, men: 3, slipK: 1.25, spot: [1.2, 2.2], behind: 0.6, ahead: 0.5, nearYd: 4 };
+const SCREEN2 = { on: true, sellS: 0.9, men: 3, slipK: 1.25, spot: [1.2, 2.2], behind: 0.6, ahead: 0.5, nearYd: 4,
+  swingYd: 11, swingIn: 8 };   // route job: the swing screen settles swingYd yd out from the back (never closer than swingIn yd to the sideline), facing the QB
 const BASE_COVERAGES = ['Cover 2', 'Cover 3', 'Cover 4', 'Cover 1 Press'];
 // (Defensive Logic PDF, Part 3) Cover 1 Blitz = MIKE in the A gap, man + a free safety; Fire Zone = 5 rush with the weak DE dropping to the flat;
 // Sim Pressure = 4 rush (WILL for the weak DE), 7 in coverage; Overload = 5 rush from the strong side
@@ -2907,13 +2909,49 @@ const ROUTE_RUN = { cut: 0.2, sell: 0.3, sellTime: 0.25 };
 // toward the window between the two nearest underneath men, postSkinny / postMid = yd a post bends skinny vs one deep safety / to the middle vs two.
 // SPEED: sideYd = a go holds this far off the sideline. Per route: comeback = [stem, back to] yd, stemIn = yd a corner stems inside first.
 const ROUTE_TECH = { on: true, chopLo: 1.6, chopHi: 0.85, cutKeep: 0.45, roundYd: 1.2, depthErr: 1.2, levYd: 0.8, manAwr: 0.55, manRun: 4, winYd: 2.5,
-                     postSkinny: 2, postMid: 3, sideYd: 5, comeback: [15, 13], stemIn: 0.9, deepYd: 9, underYd: [3, 12] };
+                     postSkinny: 2, postMid: 3, sideYd: 5, comeback: [15, 13], stemIn: 0.9, deepYd: 9, underYd: [3, 12],
+                     // route job: by break kind, keep = share of today's cut speed loss (and re-accel time), chop = x the chop-step distance (0 = no chop)
+                     brk: { on: true, roll: { keep: 0.35, chop: 0 }, speed: { keep: 0.3, chop: 0 }, square: { keep: 1, chop: 1, plant: 1 }, stop: { keep: 1, chop: 1, plant: 1 }, pivot: { keep: 0.75, chop: 0.5, plant: 0 } },   // plant = he redirects on the spot (no swing past it)
+                     jabYd: 1.8,   // an inside leg shorter than this (yd) is run straight off a plant, not swung through his turning circle
+                     wbAcc: 9,   // yd/s/s: a settled stop route's work-back builds up from a standstill
+                     stopDec: 12, stopV: 1.2,
+                     convHiYd: 9, convMiss: 0.4 };   // conversions at the snap: a safety this deep (YL) shows high; misread odds x (1 - awareness skill)   // a come-back stop route slows at stopDec yd/s/s into the top, to stopV yd/s at the turn   // yd/s/s: a settled stop route's work-back builds up from a standstill
 // how each route breaks (brk) and stems (stem): speed / square / stop / roll / pivot, in / out / split
 const ROUTE_BRK = { speed: ['go', 'seam', 'seamBend', 'skinnyPost', 'wheel', 'goConv', 'seamConv', 'drag', 'shallow', 'shallowHi'], square: ['dig', 'out', 'deepOut', 'dig15', 'inShort', 'postDig', 'deepCross', 'overDeep'],
   stop: ['hitch', 'curl', 'comeback', 'stick', 'hook', 'sit', 'option', 'choice', 'snag'], roll: ['speedOut', 'speedOutDeep', 'slant', 'slant2', 'flat', 'post', 'postShort', 'corner', 'cornerDeep'], pivot: ['whip', 'pivot'] };
 const ROUTE_STEM = { in: ['corner', 'cornerDeep', 'out', 'deepOut', 'speedOut'], out: ['slant', 'dig', 'post', 'postShort', 'dig15', 'inShort'], split: ['hitch', 'curl', 'stick', 'option', 'choice', 'go', 'seam'] };
 for (const b in ROUTE_BRK) for (const k of ROUTE_BRK[b]) if (ROUTES[k]) ROUTES[k].brk = b;
 for (const b in ROUTE_STEM) for (const k of ROUTE_STEM[b]) if (ROUTES[k]) ROUTES[k].stem = b;
+// route job: every other route object (SOLO, double moves, mesh, made-up ones) gets brk / stem from its name's base route, else from its shape
+const ROUTE_TAG_BY = { fade: 'go', comebackgo: 'comeback', backshoulder: 'comeback', meshlow: 'shallow', meshhigh: 'shallowHi', space5: 'hitch', space5b: 'hitch', space5c: 'flat' };
+function routeTag(rt, key) {
+  if (!rt || !rt.pts || rt.brk) return rt;
+  const nm = (rt.name || key || '').toLowerCase().replace(/[^a-z0-9]/g, '');
+  let base = ROUTE_TAG_BY[nm] ? ROUTES[ROUTE_TAG_BY[nm]] : null;
+  if (!base) for (const k in ROUTES) if (k.toLowerCase() === nm && ROUTES[k].brk) { base = ROUTES[k]; break; }
+  if (base && base !== rt && base.brk) { if (!rt.brk) rt.brk = base.brk; if (rt.stem === undefined) rt.stem = base.stem || null; return rt; }
+  const P = rt.pts, n = P.length;
+  if (!rt.brk) {
+    if (rt.stop || (rt.dbl && rt.dbl.kind === 'stop')) rt.brk = 'stop';
+    else if (n < 2) rt.brk = 'speed';
+    else {   // the sharpest turn of the drawn path: under 25 deg = speed, under 60 = roll, else square
+      let best = 0, ax = P[0][0], ay = P[0][1];
+      for (let i = 1; i < n; i++) {
+        const bx = P[i][0] - P[i - 1][0], by = P[i][1] - P[i - 1][1], l1 = Math.hypot(ax, ay), l2 = Math.hypot(bx, by);
+        if (l1 > 0 && l2 > 0) best = Math.max(best, Math.acos(Math.max(-1, Math.min(1, (ax * bx + ay * by) / (l1 * l2)))));
+        ax = bx; ay = by;
+      }
+      rt.brk = best < 0.44 ? 'speed' : best < 1.05 ? 'roll' : 'square';
+    }
+  }
+  if (rt.stem === undefined) {   // breaks out (y < 0) = in stem, breaks in = out stem, stops = split
+    const ly = n > 1 ? P[n - 1][1] - P[0][1] : 0;
+    rt.stem = rt.brk === 'stop' ? 'split' : rt.brk === 'speed' || Math.abs(ly) < 1 ? null : ly < 0 ? 'in' : 'out';
+  }
+  return rt;
+}
+for (const k in ROUTES) routeTag(ROUTES[k], k);
+for (const s of SOLO) routeTag(s);
 // height / weight (on top of the attributes, smaller than them). Steps: wtStep lb / htStep in over the group's star average.
 // weightK = per-step push on a named RATE_K rate: heavier blocks / pancakes / stiff-arms / trucks harder, lighter cuts and jukes better.
 // catch = catch radius per height step (receivers); bat = DL bat-down odds per step of the QB's height over average (taller = fewer

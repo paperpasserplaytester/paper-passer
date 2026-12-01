@@ -971,6 +971,16 @@ const DRAFT_SCHOOLS = ['BAYOU STATE', 'GREAT LAKES TECH', 'NORTH PRAIRIE', 'COAS
   'MAGNOLIA', 'SILVER LAKE', 'FORT ASH', 'PALMETTO BAY', 'BIG SKY NORTH', 'CAPITAL CITY', 'THREE RIVERS', 'SAGEBRUSH', 'MAPLE GROVE', 'SOUTH RIDGE', 'TIDEWATER', 'ELK RAPIDS', 'SUNCOAST', 'BLACK HILLS TECH', 'WINDWARD'];
 const CHANGELOG = [
   { v: "v0.86", secs: [
+    ["ROUTES THAT LOOK RIGHT", [
+      "Every route has a break type now. Speed outs, slants and corners roll through the cut and keep their speed, while square outs and digs plant and drive.",
+      "Hitches, sits and hooks slow to a stop, then come back to the ball, no more stepping forward and flipping round. Comeback & Go really comes back.",
+      "Release jabs plant before they change direction instead of snapping sideways.",
+      "Screen linemen get out while the ball is in the air and the back waits inside the numbers, so there are blockers in front of the catch.",
+      "Choice and conversion routes read what the defense shows at the snap, so a good disguise can fool a young receiver.",
+      "The back's route goes the way his first step went. Flats stay flat.",
+      "A lineman who rolls over after a pancake no longer freezes in his old pose mid-roll, and dives that slam into a blocker or slide into a wrap no longer stutter.",
+      "Linemen and receivers who go to the turf throwing a pancake or a cut block get back up and keep blocking, instead of lying there until the whistle.",
+    ]],
     ["PERFORMANCE", [
       "Smoother kickoffs and punts: no more freeze as the kick ends and your drive lines up.",
       "No freezes in replays and highlight reels.",

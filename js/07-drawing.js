@@ -11420,6 +11420,8 @@ function gaitCalc(p, ac, dt, striding, own, plant, bf) {
     if (p.stam != null && p.stam < G.sit.tiredAt) { const k = 1 - p.stam / G.sit.tiredAt; pad -= G.sit.tired * k; cut *= 1 - (1 - G.sit.tiredCut) * k; }
     if (game && game.wx && typeof wxGrip === 'function') { const g = wxGrip(); if (g < 1) { const k = Math.min(1, (1 - g) / 0.65); wetK = 1 - (1 - G.sit.wetSwing) * k; cut *= 1 - (1 - G.sit.wetCut) * k; } }
   }
+  const wrBrk = G.wr.on && G.wr.brk && isRec && live && !p.hasBall && !!p.route && (p.route.brk === 'square' || p.route.brk === 'stop');   // (route job: receivers' breaks)
+  if (wrBrk && bf && ac - bf.t < G.wr.sinkT && (bf.kind === 'chop' || bf.kind === 'plant')) pad = Math.max(pad, G.wr.brkPad);   // (hips sink into the break)
   pad = Math.max(0, Math.min(1, pad));
   // ---- the eased channels (frozen in a replay: the tape plays them back)
   if (!rp && dt > 0) {
@@ -11432,7 +11434,7 @@ function gaitCalc(p, ac, dt, striding, own, plant, bf) {
     } else p.gTn = gaitEase(p.gTn, 0, dt);
     if (p.gFc != null && p.gFc !== face && ((p.team === 'def' && isB7) || gk === 'flip') && live) p.gFx = G.back.flip;   // (a DB / backer flipping his hips)
     p.gFc = face; p.gFx = Math.max(0, (p.gFx || 0) - dt);
-    if (plant && bf && ac - bf.t < 0.05 && (p.gBk || 0) > 0.4) p.gDr = CUT_ANIM.plant + G.back.drive;   // (plant and drive out of a pedal)
+    if (bf && ac - bf.t < 0.05 && ((plant && (p.gBk || 0) > 0.4) || (wrBrk && (plant || bf.kind === 'chop')))) p.gDr = CUT_ANIM.plant + G.back.drive;   // (plant and drive out of a pedal, or a receiver's square / stop break)
     p.gDr = Math.max(0, (p.gDr || 0) - dt);
   }
   const w = p.gOw ?? 0, pd = p.gPad ?? pad, tE = p.gTo || 0, t2 = G.view.on ? tE * tE : 0, bk = p.gBk || 0, sh = p.gSh || 0;
@@ -11531,11 +11533,18 @@ function afSnapOff(p) {
   const T = R.track, act = p.action === 'dive' || p.action === 'wrap' || p.action === 'down';
   if (T && ok && (act || p.afFa)) {
     const tx = p.x + AFX.ox, ty = p.y + AFX.oy, dt = Math.max(0.001, Math.min(0.05, (now - (p.afPt || now)) / 1000));
-    if (!p.afFa) { p.afFx = p.afPx; p.afFy = p.afPy; p.afFvx = p.vx || 0; p.afFvy = p.vy || 0; p.afFa = 1; }   // (starts at his real velocity: never two stale drawn spots)
-    const px = p.afFx + p.afFvx * dt, py = p.afFy + p.afFvy * dt, rx = tx - px, ry = ty - py;
-    p.afFx = px + T.a * rx; p.afFy = py + T.a * ry; p.afFvx += T.b / dt * rx; p.afFvy += T.b / dt * ry;
-    const m = T.max * YD, ox = Math.max(-m, Math.min(m, p.afFx - p.x)), oy = Math.max(-m, Math.min(m, p.afFy - p.y));
-    p.afFx = p.x + ox; p.afFy = p.y + oy;
+    if (!p.afFa) { p.afFx = p.afPx; p.afFy = p.afPy; p.afFvx = p.vx || 0; p.afFvy = p.vy || 0; p.afGx = tx; p.afGy = ty; p.afFa = 1; }   // (starts at his real velocity: never two stale drawn spots)
+    // (the route job: was an alpha-beta filter, which passed a third of any one-step change of speed straight through: a dive stopped dead on a blocker's
+    //  body, a wrap's glide onto the carrier. Now the drawn speed heads for the target's own speed + a pull back onto the spot, changing by at most acc a step)
+    const gvx = (tx - p.afGx) / dt, gvy = (ty - p.afGy) / dt; p.afGx = tx; p.afGy = ty;
+    let dvx = gvx + T.k * (tx - p.afFx) - p.afFvx, dvy = gvy + T.k * (ty - p.afFy) - p.afFvy;
+    const dl = Math.hypot(dvx, dvy), A = T.acc * YD * 60 * dt;
+    if (dl > A) { dvx *= A / dl; dvy *= A / dl; }
+    p.afFvx += dvx; p.afFvy += dvy; p.afFx += p.afFvx * dt; p.afFy += p.afFvy * dt;
+    // (max = the filter's OWN lag behind its target (his spot + the snap ease still running). Measured from his real spot it also ate the snap ease: a wrap's
+    //  glide jump (afSnapOff) put the drawn spot on the limit at once and it was then dragged at the glide's full speed = the wrap-start stutter)
+    const m = T.max * YD, lx = Math.max(-m, Math.min(m, p.afFx - tx)), ly = Math.max(-m, Math.min(m, p.afFy - ty));
+    p.afFx = tx + lx; p.afFy = ty + ly; const ox = p.afFx - p.x, oy = p.afFy - p.y;
     if (!act && Math.hypot(p.afFx - tx, p.afFy - ty) < 0.02 * YD) p.afFa = 0;   // (caught up after the action: back to the real spot)
     else { AFX.ox = ox; AFX.oy = oy; sh = true; }
   } else p.afFa = 0;
@@ -11585,10 +11594,13 @@ function afBody(p, M0) {
   // (a jump = the TARGET pose moved a lot since last frame's target (afTt / afTs). Never against the drawn pose: mid-blend the drawn pose lags the target by design,
   //  and testing against it restarted the blend every frame = a body frozen in its old pose (v0.84 fix: the upright tackler over a falling carrier)
   const tt = T[0], ts = T[1], ptt = p.afTt, pts = p.afTs; p.afTt = tt; p.afTs = ts;
+  // (a landed dive rolling over (postDive's roll / rollOut) turns its x scale through the edge every half-turn: that flip IS the roll, never a mirror pop.
+  //  Read as one, it restarted the blend on each flip of a big body (|0.25 x scale| at the clamp is right at X.narrow) = POSE_STUCK; the logger skips it too. T-ANIM-ROLL)
+  const rollA = p.action === 'dive' && p.act && p.act.pt != null && p.act.pt < POST_DIVE.rollDur && (p.act.post === 'roll' || p.act.post === 'rollOut');
   if (X.on) {
     if (!fresh) { p.afT = 0; p.afLong = 0; }
     else if (live) {
-      const jump = ptt != null && (Math.abs(wrapAngle(tt - ptt)) > X.popDeg * Math.PI / 180 * 0.6 || (Math.sign(ts) !== Math.sign(pts) && Math.min(Math.abs(ts), Math.abs(pts)) > X.narrow));
+      const jump = ptt != null && (Math.abs(wrapAngle(tt - ptt)) > X.popDeg * Math.PI / 180 * 0.6 || (!rollA && Math.sign(ts) !== Math.sign(pts) && Math.min(Math.abs(ts), Math.abs(pts)) > X.narrow));
       if (chg || (jump && !p.afLong)) {
         for (let i = 0; i < 6; i++) F[i] = m[i]; if (!p.afT) p.afT0 = now; p.afT = now; p.afLong = 0;
         // (a body laid out flat (a dive) going into a wrap / fall whose pose starts upright: no standing back up for it. He stays laid out and eases into the
@@ -11622,7 +11634,7 @@ function afBody(p, M0) {
     }
   }
   if (X.log && fresh && live) {
-    const why = Math.sign(T[1]) !== Math.sign(P[1]) && Math.min(Math.abs(T[1]), Math.abs(P[1])) > X.narrow ? 'mirror' : Math.abs(wrapAngle(T[0] - P[0])) > X.popDeg * Math.PI / 180 ? 'rot' : '';
+    const why = !rollA && Math.sign(T[1]) !== Math.sign(P[1]) && Math.min(Math.abs(T[1]), Math.abs(P[1])) > X.narrow ? 'mirror' : Math.abs(wrapAngle(T[0] - P[0])) > X.popDeg * Math.PI / 180 ? 'rot' : '';
     if (why) { window.POSE_POPS++; console.log('[POP] ' + (p.num || '?') + ' ' + p.action + ' <- ' + p.afAct + ' ' + why + ' ' + (p.faceWhy || '') + ' ' + Math.round(wrapAngle(T[0] - P[0]) * 180 / Math.PI)); }
   }
   if (X.react.on) {   // (limbs trail a fast turn: the drawn rotation's rate this frame, in his own (mirrored) frame)

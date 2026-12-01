@@ -2350,8 +2350,11 @@ function afterThrow(b, dt, speed) {
   }
   clampField(b); setVelocity(b, px, py, dt);
 }
+// a man down from his own dive (a blocker's momentum pancake or cut block, a lineman's dive) gets up once the dive is done and his recoverUntil has
+// passed: the rule the rusher loop and returnBlock always had, for every path that steps a blocker's action (idle, updateBlocker, updateLine). T-BLOCK-UP
+function diveUp(p) { if (p.action === 'dive' && p.act.t >= p.act.dur && !p.act.pin && !p.hasBall && clock >= (p.recoverUntil || 0)) getUp(p); }
 function idle(p, dt) {
-  if (p.action) updateAction(p, dt);
+  if (p.action) { updateAction(p, dt); diveUp(p); }
   else if (!(state === 'pre' && p === ud && defLive())) p.moving = false;   // (the defender you shuffle pre-snap keeps his arms and legs going)
   p.reach = p.engaged = false;
 }

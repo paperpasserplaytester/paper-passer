@@ -83,6 +83,7 @@ const biteMult = d => (lookingAt(d) === 'receiver' ? 0.1 : lookingAt(d) === 'qb'
 // (leans into the fake), all sold better by agility / awareness / speed (sellK); the cover man rolls COVERAGE (+ eyes / disciplined deep
 // zone) vs it: sold (long bite), a step (short bite), nothing, or he reads it and jumps the second move (d.readOn, in fooled).
 const REL = {
+  latAcc: 45,   // route job: yd/s/s (x accelK) the release's sideways speed can change, so a jab the other way plants through zero (0 = the old instant switch)
   pressYd: 2.6, levYd: 0.25, stackYd: 2.4, chipYd: 2.5, chipAhead: 5,   // press = a man defender this close at the snap; square = shaded under levYd; stack = a teammate this close sideways; chip = a backer this close / ahead
   smart: { base: 0.3, per: 0.09, min: 0.1, max: 0.95 },   // odds he picks a release that suits the look: base + per x (awareness - 9)
   fit: 1.25,                 // among those he leans to the one that suits him: weight x fit per rating point over 9
@@ -216,7 +217,7 @@ function pickRelease(r) {
   else if (key === 'chip') L = Math.sign((r.y - chipper.y) * inS) || -1;   // widen or tighten away from him
   else if (!L) { const p1 = r.path[Math.min(1, r.path.length - 1)]; L = Math.sign((p1[1] - r.y) * inS) || (Math.random() < 0.5 ? 1 : -1); }
   const m = REL_MOVES[name];
-  r.rel = { name, m, key, d, L, inS, i: 0, t: 0, done: !m.steps.length, press, good: good.includes(name), poor: poor.includes(name), slow: !!m.slow && (blitz || quickRoute), res: press ? null : 'free', decided: !press };
+  r.rel = { vy: 0, name, m, key, d, L, inS, i: 0, t: 0, done: !m.steps.length, press, good: good.includes(name), poor: poor.includes(name), slow: !!m.slow && (blitz || quickRoute), res: press ? null : 'free', decided: !press };
   if (name === 'attack' && d) d.attacked = true;
 }
 // the release roll against press (PDF 6)
@@ -258,8 +259,15 @@ function relStep(r, dt) {
   let ux = st[1], uy = st[2] * R.L * R.inS;
   if (R.m.at && R.d) uy = Math.max(-0.5, Math.min(0.5, (R.d.y - r.y) / YD));   // attacking the cushion: straight at him
   const l = Math.hypot(ux, uy) || 1, sp = Math.max(0, r.speed);
-  r.x += ux / l * sp * dt; r.y = clampRouteY(r.y + uy / l * sp * dt);
-  r.hd = Math.atan2(uy, Math.max(0.2, ux));
+  if (REL.latAcc > 0) {   // (route job: the sideways part eases toward this step's, the downfield part as before)
+    const vx = ux / l * sp, tv = uy / l * sp, mv = REL.latAcc * YD * accelK(r) * dt, v0 = R.vy || 0;
+    R.vy = v0 + Math.max(-mv, Math.min(mv, tv - v0));
+    r.x += vx * dt; const y1 = clampRouteY(r.y + R.vy * dt); if (y1 !== r.y + R.vy * dt) R.vy = 0; r.y = y1;
+    r.hd = Math.atan2(R.vy, Math.max(0.2 * (sp || 1), vx));
+  } else {
+    r.x += ux / l * sp * dt; r.y = clampRouteY(r.y + uy / l * sp * dt);
+    r.hd = Math.atan2(uy, Math.max(0.2, ux));
+  }
   if (st[4] === 'stutter') noteBreak(r, 'chop', true);
   if (st[4] === 'hands' && R.d && dist(r, R.d) < 2 * YD) r.jamFightOn = R.d;
   if (st[5] && !R.decided && R.t >= st[0] * 0.7) relDecide(r);
@@ -275,6 +283,7 @@ function routeTech(r, bc, dt) {
   const stopNext = (r.route.stop && r.leg === r.path.length - 2) || (dbl && dbl.kind === 'stop' && r.leg === dbl.at);
   if (stopNext && toB < TOP.throttle.yd) {   // throttle down: ease into the stop (no overrunning it, and it sells the stop)
     r.speed = Math.max(TOP.throttle.floor * top, r.speed - TOP.throttle.decel * YD * dt);
+    if (nx[0] < pt[0] && oxOn(ROUTE_TECH)) r.speed = Math.min(r.speed, YD * Math.max(ROUTE_TECH.stopV, Math.sqrt(2 * ROUTE_TECH.stopDec * toB)));   // (route job: a come-back stop runs down to a stop before it turns back)
     if (toB < TOP.sink && !T.sink) { T.sink = true; setRelFx(r, 'sink', 0.35); }
   } else if (bc < Math.cos(CUT_ANIM.plantAngle) && toB < TOP.sink && !T.sink) { T.sink = true; setRelFx(r, 'sink', 0.3); }   // sink the hips into a sharp cut
   const skill = (k) => k.base + k.per * (rpt(r, 'agi') - 9) + (k.awr || 0.03) * (rpt(r, 'awr') - 9);
@@ -454,17 +463,19 @@ function runRoute(r, dt) {
       noteBreak(r, 'chop', true);
     }
     // a sharp break: gather with quick chop steps coming into it, so he can sink and plant
-    if (bc < Math.cos(CUT_ANIM.chopAngle) && Math.hypot(r.path[r.leg][0] - r.x, r.path[r.leg][1] - r.y) < CUT_ANIM.chopDist * (r.rtChop || 1)) {   // (v0.82: agility sets how long he throttles into it)
+    const BK = r.route.brk && ROUTE_TECH.brk.on && oxOn(ROUTE_TECH) ? ROUTE_TECH.brk[r.route.brk] : null;   // (route job: how this break is run)
+    if (bc < Math.cos(CUT_ANIM.chopAngle) && Math.hypot(r.path[r.leg][0] - r.x, r.path[r.leg][1] - r.y) < CUT_ANIM.chopDist * (r.rtChop || 1) * (BK ? BK.chop : 1)) {   // (v0.82: agility sets how long he throttles into it)
       if (r.chopFrom == null) r.chopFrom = r.speed;
-      r.speed = Math.max(CUT_ANIM.chopFloor * (r.topBase || WR_TOP), r.speed - CUT_ANIM.chopDecel * dt);
+      r.speed = Math.max(Math.min(r.speed, CUT_ANIM.chopFloor * (r.topBase || WR_TOP)), r.speed - CUT_ANIM.chopDecel * dt);   // (route job: the chop never speeds up a man the throttle already slowed)
       noteBreak(r, 'chop', true);
     }
     // the last little leg of a hitch / curl: a straight, unhurried settle onto the spot (a turn-rate-limited heading
     // would orbit a point this close and leave him spinning)
     const [lx, ly] = r.path[r.leg];
     const settling = r.route.stop && r.leg === r.path.length - 1 && Math.hypot(lx - r.x, ly - r.y) < SETTLE.dist * YD;
+    const jab = BK && r.leg > 0 && r.leg < r.path.length - 1 && Math.hypot(lx - from[0], ly - from[1]) < ROUTE_TECH.jabYd * YD;   // (a short jab leg: straight off the plant)
     const sty = r.leg === 0 && r.path.length > 1 && (lx - los) / YL >= TOP.stack.min ? stackDrift(r, lx, ly) : 0;   // stack the defender on a long stem
-    if (settling ? settleStep(r, lx, ly, Math.min(step, SETTLE.speed * YD * dt)) : turnMove(r, lx, ly + sty, step, dt)) {
+    if (settling || jab ? settleStep(r, lx, ly, settling ? Math.min(step, SETTLE.speed * YD * dt) : step) : turnMove(r, lx, ly + sty, step, dt)) {
       r.leg++;
       if (r.leg === 1 && r.stackOn && bc < 0.9 && r.stackOn.x > r.x - YL) sellStumble(r.stackOn, r);   // stacked: he never saw the break
       if (r.route.stop || (r.path[0][0] - los) / YL <= 6) r.relLook = clock + TOP.look;   // snap the head round to the QB
@@ -473,13 +484,14 @@ function runRoute(r, dt) {
       const next = r.leg < r.path.length ? r.path[r.leg] : null;
       if (next) {
         const cos = bc;
+        if (BK && BK.plant && cos < 0.5 && (cos > -0.5 || r.speed < 2 * YD)) r.hd = Math.atan2(next[1] - r.y, next[0] - r.x);   // (route job: a square / stop / pivot break is planted, not swung)
         if (cos < 0.5) {
           // the sharper the break, the more speed he sheds (slots lose less), and he's slow to get back up to speed
           // (chop steps coming in already bled some of it: he ends up no slower than the cut alone would leave him)
           const sharp = Math.min(1, (0.5 - cos) / 1.5);
-          const after = (r.chopFrom ?? r.speed) * (1 - (1 - (r.cut || CUT_SLOW)) * (abilOn(r, 'cleanBreaks') ? ABIL_FX.cleanBreaks : 1) * (0.5 + 0.5 * sharp) * 1.15 * (1 + WXF.cut * wxP()) * (r.rtK ?? 1));   // (slick field: more speed lost on the break)   // (v0.82 rtK: agility keeps speed out of the cut)
+          const after = (r.chopFrom ?? r.speed) * (1 - (1 - (r.cut || CUT_SLOW)) * (abilOn(r, 'cleanBreaks') ? ABIL_FX.cleanBreaks : 1) * (0.5 + 0.5 * sharp) * 1.15 * (1 + WXF.cut * wxP()) * (r.rtK ?? 1) * (BK ? BK.keep : 1));   // (slick field: more speed lost on the break)   // (v0.82 rtK: agility keeps speed out of the cut)
           r.speed = Math.min(r.speed, after);
-          r.cutUntil = clock + CUT_REACCEL.base + CUT_REACCEL.sharp * sharp;
+          r.cutUntil = clock + CUT_REACCEL.base + CUT_REACCEL.sharp * sharp * (BK ? BK.keep : 1);
           sellCut(r);
         }
         if (cos < Math.cos(CUT_ANIM.plantAngle)) noteBreak(r, cos < Math.cos(CUT_ANIM.chopAngle) ? 'chop' : 'plant', true);
@@ -517,9 +529,10 @@ function runRoute(r, dt) {
     }
   } else if ((r.workBack || 0) < TOP.workBack.yd * YD && (state === 'drop' || state === 'pocket')) {
     // work back to the QB: a settled hitch / curl / comeback comes back a step to show a target
-    const st = TOP.workBack.speed * YD * dt, dx = qb.x - r.x, dy = (qb.y - r.y) * 0.3, l = Math.hypot(dx, dy) || 1;
+    const wbV = oxOn(ROUTE_TECH) ? Math.min(TOP.workBack.speed * YD, Math.sqrt(2 * ROUTE_TECH.wbAcc * YD * (r.workBack || 0)) + ROUTE_TECH.wbAcc * YD * dt) : TOP.workBack.speed * YD;   // (route job: builds up from the stop)
+    const st = wbV * dt, dx = qb.x - r.x, dy = (qb.y - r.y) * 0.3, l = Math.hypot(dx, dy) || 1;
     if (!tut && coldNo() && routeEndCrowd(r, r.x + dx / l * 1.5 * YD, r.y + dy / l * 1.5 * YD)) { r.speed = 0; return; }   // (working back would put him next to a teammate: he holds)
-    r.x += dx / l * st; r.y = clampRouteY(r.y + dy / l * st); r.workBack = (r.workBack || 0) + st; r.speed = TOP.workBack.speed * YD;
+    r.x += dx / l * st; r.y = clampRouteY(r.y + dy / l * st); r.workBack = (r.workBack || 0) + st; r.speed = wbV;
   } else {
     r.speed = 0;
   }
@@ -604,16 +617,16 @@ function routeTechSet() {
   let deep = 0; for (const d of back7) if (d && d.x > los + T.deepYd * YL) deep++;
   const exact = typeof abilOn === 'function' && qb && xfOn(qb, 'honorRoll');   // (Honor Roll: every man runs exact depths)
   for (const r of recs) {
-    const rt = r.route, P = r.path;
+    const rt = routeTag(r.route), P = r.path;
     if (!rt || !P || !P.length || r.teBlock || rt.screen) continue;
     const agi = rtSkill(rz(r, 'agi')), awr0 = rtSkill(diffAwrZ(r, rz(r, 'awr'))), kind = routeKind(rt), mid = Math.sign(MID - r.y) || 1;
     const rr = cpuDK(r, 'cpuRte'), awr = Math.min(1, awr0 * rr);   // (CPU ROUTE RUNNING: the computer's receivers only: less depth error / drift, better leverage)
     r.rtK = xfOn(r, 'origami') ? ABIL_FX.xfOrigami : 1 - T.cutKeep * agi;   // (Origami: no speed lost in the cut)
     r.rtChop = (T.chopLo + (T.chopHi - T.chopLo) * agi) * (abilOn(r, 'sharpCorners') ? ABIL_FX.sharpCorners : 1);
     if (kind === 'comeback') { const d = (T.comeback[0] - P[0][0] / YL + r.x / YL) * YL; for (const p of P) p[0] = Math.min(ROUTE_X_MAX, p[0] + d); }   // looks like a go to 15, back to 13
-    if (!exact && P.length >= 2) { const e = (1 - awr0) * T.depthErr * (Math.random() * 2 - 1) * YL / rr; for (const p of P) p[0] = Math.min(ROUTE_X_MAX, Math.max(los + YL, p[0] + e)); }
-    for (let i = 0; i < P.length - 1; i++) if (rtTurnCos(P, i, r.x, r.y) < 0.3 && rt.brk !== 'speed') P[i + 1][0] = Math.min(ROUTE_X_MAX, P[i + 1][0] + (1 - agi) * T.roundYd * YL / rr);   // a round cut drifts upfield
-    if (rt.brk === 'speed' && (kind === 'go' || kind === 'goconv')) { const L = P[P.length - 1]; L[1] = Math.max(Y_MIN + T.sideYd * YD, Math.min(Y_MAX - T.sideYd * YD, L[1])); }
+    if (!exact && P.length >= 2) { const e = (1 - awr0) * T.depthErr * (Math.random() * 2 - 1) * YL / rr; for (const p of P) p[0] = Math.min(ROUTE_X_MAX, Math.max(Math.min(p[0], los + YL), p[0] + e)); }   // (only the error is floored at 1 yd: a drawn flat stays flat)
+    for (let i = 0; i < P.length - 1; i++) if (rtTurnCos(P, i, r.x, r.y) < 0.3 && rt.brk === 'roll') P[i + 1][0] = Math.min(ROUTE_X_MAX, P[i + 1][0] + (1 - agi) * T.roundYd * YL / rr);   // a round cut drifts upfield (route job: roll breaks only)
+    if (rt.brk === 'speed' && (kind === 'go' || kind === 'goconv' || kind === 'fade')) { const L = P[P.length - 1]; L[1] = Math.max(Y_MIN + T.sideYd * YD, Math.min(Y_MAX - T.sideYd * YD, L[1])); }
     if (rt.stem === 'in' && P.length >= 2 && P[0][0] - r.x > 4 * YL) P.unshift([r.x + 0.55 * (P[0][0] - r.x), clampRouteY(r.y + mid * T.stemIn * YD)]);
     else if (rt.stem === 'out' && P.length >= 2) {   // an in-breaker leans his stem off his man's leverage
       let near = null, nd = 1e9; for (const d of back7) { if (!d) continue; const dd = Math.hypot(d.x - r.x, d.y - r.y); if (dd < nd) { nd = dd; near = d; } }
@@ -1596,7 +1609,7 @@ function updateBlocker(b, dt, speed) {
   speed = Math.min(speed, ownTop(b));   // (the flat blocking speed never takes a man past his own top speed: a tight end at fullback leads at a tight end's pace)
   if (rbpOwned(b)) return;   // (a tight end on a down lineman: updateLine runs that block)
   b.engaged = false;
-  if (b.action) return updateAction(b, dt);
+  if (b.action) { const r = updateAction(b, dt); diveUp(b); return r; }
   if (rbpRide(b, dt, speed)) return;   // (beaten: riding his man)
   if (b.stunUntil > clock || !runner) { b.moving = false; return; }
   if (rbpSkill(b, dt, speed)) return;   // (the FB's path, a stalk's stem, the toss lead, draw routes)
@@ -3355,7 +3368,7 @@ function updateLine(dt) {
   for (const b of blockers) {
     if (scr2Man(b) && b !== runner && !b.action) { if (state === 'run') updateBlocker(b, dt, OL_RUN); else scr2Slip(b, dt); continue; }   // (v0.82 screens: let go, slip out, then the jobs)
     if (b.engaged || b === runner) continue;
-    if (b.action) { updateAction(b, dt); continue; }
+    if (b.action) { updateAction(b, dt); diveUp(b); continue; }
     const r = b.assign;
     // on a handoff, linemen with no one left on the line climb to the second level
     if (kickoffPlay && state === 'run') { kickoffBlock(b, dt, KICKOFF.blockSpeed); continue; }
