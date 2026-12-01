@@ -970,6 +970,55 @@ const DRAFT_SCHOOLS = ['BAYOU STATE', 'GREAT LAKES TECH', 'NORTH PRAIRIE', 'COAS
   'CEDAR FALLS STATE', 'GULF SHORE', 'HIGH PLAINS', 'MILL CREEK', 'CANYON STATE', 'LAKESHORE', 'EAST TIMBER', 'COPPER MOUNTAIN', 'RIVERBEND', 'STONE HARBOR', 'BLUE MESA', 'WEST DELTA', 'GRANITE STATE TECH',
   'MAGNOLIA', 'SILVER LAKE', 'FORT ASH', 'PALMETTO BAY', 'BIG SKY NORTH', 'CAPITAL CITY', 'THREE RIVERS', 'SAGEBRUSH', 'MAPLE GROVE', 'SOUTH RIDGE', 'TIDEWATER', 'ELK RAPIDS', 'SUNCOAST', 'BLACK HILLS TECH', 'WINDWARD'];
 const CHANGELOG = [
+  { v: "v0.86", secs: [
+    ["DIFFICULTY OVERHAUL", [
+      "Each difficulty step means more: the CPU QB's accuracy, reads and play calls, pursuit angles, ball security and your catching / awareness / throw window now spread about three times wider from DOODLE to PLAYBOOK LEGEND.",
+      "Fair, not lucky: big hits, picks, strips, fumbles and breakups top out at about 1.5x PRO on PLAYBOOK LEGEND, and dropped picks never fall below about two thirds of PRO.",
+      "Passing difficulty is no longer mostly the pass rush: the line's hold time on the hard side is a small step, and CPU rush moves / blitz frequency count for a third.",
+      "New MOVE TIMING WINDOW: on easy your jukes, spins, stiff arms and hurdles have a much wider window to time; on hard it is tighter. Moves on DOODLE / ROOKIE win more, and hard levels lean on timing instead of dice.",
+      "Harder passing now comes from smarter CPU linebackers and DBs: quicker reactions to the throw, faster recovery after being beaten, quicker run / pass reads, fewer bites on fakes, fewer stumbles and surer plain tackles. Reading your aim gets only slightly better.",
+      "A harder CPU offense: a stronger arm, far fewer forced throws into coverage (it throws the ball away instead), cleaner routes and more spin / juke tries after the catch.",
+    ]],
+  ] },
+  { v: "v0.85", secs: [
+    ["PLAYTEST FIXES 3", [
+      "Achievements: opening the page clears the red tallies, stickers sit on a wooden board, and tapping a tiered sticker flips it through bronze, silver and gold.",
+      "The matchup screen no longer stutters: league tapes, Post photos and the stadium warm-up wait for the intro and do one heavy job a frame.",
+      "Field goal rushers who get close now always leap or lay out. Punt rushers no longer stay stuck in their swim, spin or bull rush looks.",
+      "New stumbles: hitches, skips, hops on the good foot, lurches and near falls, sized by how hard he was tripped.",
+      "Tackled players no longer kick their legs out under an upright body, and replays and highlight reels now show the same looks as the live play.",
+      "Booth reviews end at the whistle and look at the play, not the celebration.",
+      "Linebackers line up on real landmarks: the Mike shades to the strength, all three level, and heavy sets no longer squeeze them into a column.",
+    ]],
+    ["WORKSHOP ON PHONES", [
+      "Text fields bring up the keyboard, corners and cards drag, and sleeve taps land (presses used to be replayed late on phones).",
+      "Bigger touch areas, attribute numbers, STAR FACTOR / ABILITIES / FITS stickers and arrows, weight and height on a phone. Tap the scale to type the weight.",
+      "The desk runs to the screen edges on wide phones. Bigger loose cards in the sleeves tray.",
+      "The card tour comes up the first time you open a card, the desk tour is look-only, and the sleeves tour step works by touch. No more box tip by SAVE.",
+    ]],
+    ["SCREENS", [
+      "Red dots on the exact achievement category and tab with new stickers.",
+      "LEAGUE tabs bigger and spread across the top. OFFENSE / SIMPLE / AUTO spaced evenly on the roster.",
+      "Tap the other team's helmet on the next-game screen for their roster.",
+      "Fixed: tap to edit on the roster title opened and shut the menu in one press.",
+      "YOUR TURN no longer overlaps the tour note.",
+    ]],
+    ["GAME SCREEN", [
+      "DIFFICULTY shows only in replays. STAR FACTOR tips sit bottom left, key tips bottom right (under AUDIBLE on phones), announcers always top left.",
+      "Pregame show text is lighter and easier to read. The crowd murmurs through halftime.",
+    ]],
+    ["PRACTICE AND TUTORIALS", [
+      "AUTO now plays every practice session you skip.",
+      "Catch camps: you snap and throw the whole play, the catch comes in slow motion. The one-hand camp is just the one-hand button.",
+      "Linemen with nobody to block in practice stand and wait. The timeout notes show only once.",
+    ]],
+    ["GAMEPLAY", [
+      "The computer's runners use every move more, hurdles included: a hurdle used to only fit a sliver of distance.",
+      "Only the receiver your aim settles on adjusts to it. A far fade stays a fade.",
+      "Kick rushers who come off their block near the ball go up or lay out for it.",
+      "No fingers in move animations: only celebrations show them.",
+    ]],
+  ]},
   { v: "v0.84", secs: [
     ["ANIMATION REWORK", [
       "No more direction flips: players never mirror, swing round or pop between poses during dives, tackles, falls, jumps and get-ups.",
@@ -983,6 +1032,10 @@ const CHANGELOG = [
       "Tackles, falls and get-ups: ten new tackles picked by how the hit happens (thigh roll, chest drive, drag down, ankle clip, side scoop, ride out, sling down, stand up, goal-line stack, propeller).",
       "Falls with no tackler get their own looks too: hand save, knee skid, shoulder roll, flat on the back and corkscrew. A reach for the line pulls the ball in first.",
       "Players get up in new ways: up to a knee, kip-ups, a glove on the helmet after a big hit, pointing for a first down, a look at the sideline after a close spot, or a teammate's hand up.",
+      "Catches, jump balls and sacks: new catch finishes (back shoulder, sliding to the knees on a comeback, basket catch in stride, bobbles, bracing for the hit, knee up on a high ball, trapped on the thigh pads, a late turn).",
+      "Jump balls are one scene: both men turn into each other in the air, the loser mistimes it, gets undercut or tangles with the winner, the winner rips it down, and a swat carries right through.",
+      "Six sack looks by how the rusher gets there: blindside fold, wrap and sling, arm chop on the throw, a tackle at the ankle, the QB giving himself up, and stood up in the pocket.",
+      "Rare highlight moments: a flying pylon dive from far out, a scoop of a tipped ball off the shoe tops, toes in at the back corner, and a tackler slipping all the way down a runner's legs.",
     ]],
     ["PASS RUSH", [
       "Rushers who beat their man early are rarer, and it is quick but never instant.",

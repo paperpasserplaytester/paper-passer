@@ -143,10 +143,10 @@ const mvX = (() => {
       const bk = S * figK(A); A.hasBall = true; A.oneHanded = style === 'pickOneHand'; if (how === 'jump') A.jumpCaught = clock; if (how === 'dive') { A.diveCaught = clock; if (A.act) A.act.post = 'rollOut'; }
       if (!how || how === 'run') animAct(A, 'swat', { dur: 0.3, pick: true });
       A.catchFx = { style, t: clock, rx: (B.x - A.x) * A.face / bk, ry: -10 };
-      if (style !== 'pickJuggle') { anim.showBall = true; ball.tucked = false; const c0 = clock, prev = A.tick; A.tick = (t, dt) => { prev(t, dt); const e = Math.min(1, (clock - c0) / 0.6);   // (the ball in his hands, as the game's holder code has it: out in front, then in to his chest)
+      if (!JUGGLE_BY[style]) { anim.showBall = true; ball.tucked = false; const c0 = clock, prev = A.tick; A.tick = (t, dt) => { prev(t, dt); const e = Math.min(1, (clock - c0) / 0.6);   // (the ball in his hands, as the game's holder code has it: out in front, then in to his chest)
         if (clock - c0 < 0.75) { ball.x = A.x + figX(A, (12 - 7 * e) * S) * A.face; ball.y = A.y; ball.z = (A.z || 0) + figZ(A, (style === 'pickOneHand' ? 22 - 12 * e : 9) * S); ball.rot = 0; } else { anim.showBall = false; ball.tucked = true; } }; }
-      if (style === 'pickJuggle') { anim.showBall = true; ball.tucked = false; const c0 = clock; const prev = A.tick; A.tick = (t, dt) => { prev(t, dt); const e = clock - c0, b = Math.abs(Math.sin(e * Math.PI / PICK_JUGGLE.bob)), dn = smooth01((e - PICK_JUGGLE.down) / (PICK_JUGGLE.dur - PICK_JUGGLE.down));
-        if (e < PICK_JUGGLE.dur) { ball.x = A.x + figX(A, (4 + 4 * dn) * S) * A.face; ball.y = A.y; ball.z = (A.z || 0) + figZ(A, (25 + PICK_JUGGLE.h * b * (1 - dn) - 16 * dn) * S); ball.rot = e * 9; } else { anim.showBall = false; ball.tucked = true; } }; }
+      if (JUGGLE_BY[style]) { const J = JUGGLE_BY[style]; anim.showBall = true; ball.tucked = false; const c0 = clock; const prev = A.tick; A.tick = (t, dt) => { prev(t, dt); const e = clock - c0, b = Math.abs(Math.sin(e * Math.PI / J.bob)), dn = smooth01((e - J.down) / (J.dur - J.down));
+        if (e < J.dur) { ball.x = A.x + figX(A, (J.x0 + J.xd * dn) * S) * A.face; ball.y = A.y; ball.z = (A.z || 0) + figZ(A, (J.z0 + J.h * b * (1 - dn) + J.zd * dn) * S); ball.rot = e * 9; } else { anim.showBall = false; ball.tucked = true; } }; }
     });
   };
   const tip = (st, how) => (A, B) => { A.face = 1; B.x = A.x + 1.2 * YD; B.face = 1;
@@ -167,6 +167,19 @@ const mvX = (() => {
         else { anim.showBall = false; ball.inAir = false; ball.wob = false; } };
     });
   };
+  // v0.83 prompt 3: catch finishes (the pick staging with the look), jump balls (both men up, the loser's look a beat in), sacks (sackLookPick pinned)
+  const C2_HOW = { kneeUpHigh: 'jump', backCorner: 'jump', basketStride: 'run', shoeTopTip: 'run' };
+  const jmp = (win, lose, gap) => (A, B) => { pick(win, 'jump')(A, B); B.x = A.x + (gap || 1.1) * YD; B.face = -1;
+    at(A, t0 - (lose === 'mistimed' ? 0.18 : 0), () => animAct(B, 'jump', { dur: 0.7, h: 13 * S, over: false }));
+    at(A, t0 + 0.3, () => { const bk = S * figK(B); B.catchFx = { style: lose, t: clock, rx: (A.x - B.x) * B.face / bk, ry: -12, h: 1 }; }); };
+  const swatF = (A, B) => { tip('swatFollow')(A, B); at(A, t0 + 0.12, () => { B.catchFx = { style: 'emptyClose', t: clock }; }); };
+  const sck = id => (A, B) => {
+    const beh = id === 'blindFold', side = id === 'wrapSling'; Object.assign(A, { face: 1, hasBall: true }); ball.tucked = true;
+    B.face = beh ? 1 : -1; B.x = A.x + (beh ? -1.2 : side ? 0.2 : 1.2) * YD; B.y = A.y + (side ? 1.2 * YD : 0); if (side) B.face = 1;
+    at(A, t0, () => {
+      A.action = 'down'; A.act = { t: 0, fall: true, back: !beh, side: 0, fallTime: 0.45, vx: (beh ? 2 : -1.5) * YD, vy: 0, angle: beh ? 0 : Math.PI };
+      if (id === 'ankleUp') { B.action = 'down'; B.act = { t: 0, fall: true, back: false, side: 0, fallTime: 0.3, vx: 0, vy: 0, angle: 0 }; } else startDive(B, A.x, A.y, 0.2, 0.95 * YD);
+      const f0 = MOVE_LOOK.force.sack2; MOVE_LOOK.force.sack2 = id; try { sackLookPick(A, B, id === 'armChop'); } finally { MOVE_LOOK.force.sack2 = f0; } }); };
   // v0.83 tackle / fall / get-up looks (TACKLE_LOOK.force / .fall pinned for the one call; the game's own wrapTackle / fallLookPick / getUp)
   const tkl = id => (A, B) => {
     const beh = !!TK_LOOKS[id].behind, side = /sideScoop|slingDown|propeller|ankleClip/.test(id), air = id === 'stackDrop' || id === 'propeller';
@@ -188,8 +201,11 @@ const mvX = (() => {
   return {
     tackle: Object.fromEntries(TK_LOOK_KEYS.map(k => [k, tkl(k)])), fall: Object.fromEntries(FALL_LOOK_KEYS.map(k => [k, fll(k)])),
     getup: Object.fromEntries(Object.keys(GU_POSE).map(k => [k, gup(k)])),
+    catch: Object.fromEntries([...C2_KEYS, 'backCorner'].map(k => [k, pick(k, C2_HOW[k])])),
+    jump: { shared: jmp('riseWin', 'riseLose'), mistimed: jmp('rippedDown', 'mistimed'), undercut: jmp('riseWin', 'undercutAir'), tangled: jmp('tangledW', 'tangled', 0.4), rippedDown: jmp('rippedDown', 'riseLose'), swatFollow: swatF },
+    sack: Object.fromEntries(SACK_LOOK_KEYS.map(k => [k, sck(k)])),
     throw: { plain: throwC('plain'), cross: throwC('cross'), lane: throwC('lane'), sidearm: throwC('side'), hit: throwC('hit'), hitBack: throwC('hitBack') },
-    dive: { layout: dive('layout'), superman: dive('superman'), scissor: dive('scissor'), spear: dive('spear'), reach: dive('reach'), tuck: dive('tuck'),
+    dive: { longPylon: dive('longPylon'), layout: dive('layout'), superman: dive('superman'), scissor: dive('scissor'), spear: dive('spear'), reach: dive('reach'), tuck: dive('tuck'),
             oneHand: dive('oneHand', A => { A.catchMode = 'diveOne'; A.hand = 1; }), twoHand: dive('twoHand'), sideDive: dive('sideDive'), backOver: dive('backOver'),
             basket: dive('basket'), fingertip: dive('fingertip'), lookBack: dive('lookBack'), lateHands: dive('lateHands'), pinned: dive('pinned'), shoelace: dive('shoelace'), dragOver: dive('dragOver') },   // (v0.71 over the shoulder)
     slide: { skid: slide('skid'), belly: slide('belly'), roll: slide('roll'), rollOut: slide('rollOut'), side: slide('side'), back: slide('back'), out: slide('belly', { out: true }), slap: slide('skid', { slap: true }) },
@@ -205,7 +221,7 @@ const mvX = (() => {
            pbuOver: tip('pbuOver'), pbuHands: tip('pbuHands'), punch: tip(null, 'punch'), fingertip: tip(null, 'dive') },
   };
 })();
-const MVX_NAMES = { tackle: 'TACKLE', fall: 'FALL', getup: 'GETUP', dive: 'DIVE LOOK', slide: 'SLIDE', land: 'LAND', pick: 'PICK', tip: 'TIP / PBU', throw: 'THROW' };
+const MVX_NAMES = { catch: 'CATCH', jump: 'JUMP', sack: 'SACK', tackle: 'TACKLE', fall: 'FALL', getup: 'GETUP', dive: 'DIVE LOOK', slide: 'SLIDE', land: 'LAND', pick: 'PICK', tip: 'TIP / PBU', throw: 'THROW' };
 function animEntries(cat) {
   if (cat === 'MOVES') return [
     ['RUN', A => { A.moving = true; A.vx = 7 * YD; }],
@@ -279,7 +295,8 @@ function extraEntries() {
     A.face = 1; A.moving = true; A.vx = (bk ? -1 : 1) * sp * (a ? 0.45 : 1); A.vy = a * sp * (a ? 0.9 : 0); A.gaitK = k === 'flip' || k === 'cut' || k.startsWith('stum') ? (k === 'flip' ? 'flip' : null) : k;
     if (k === 'flip') { A.gFc = -1; A.face = 1; A.vx = sp; }
     if (k === 'cut') A.breakFx = { kind: 'plant', t: clock, a: Math.PI / 2, v: sp, g: 1 };
-    if (k.startsWith('stum')) { A.team = 'off'; A.falterUntil = clock + 0.9; A.falterK = +k.slice(4); } };
+    if (k.startsWith('stum')) { A.team = 'off'; A.falterUntil = clock + 0.9; A.falterK = +k.slice(4); }
+    if (k.startsWith('sl')) { const n = +k.slice(2), o = STUMBLE_LOOKS[n]; A.team = 'off'; A.falterK = o.k[o.k.length - 1]; A.falterUntil = clock + 0.9; A.falterT0 = clock; A.stumN = (A.stumN || 0) + 1; A.stumU = A.falterUntil; A.stumL = n; A.stumX = STUMBLE_LOOK.libX != null ? STUMBLE_LOOK.libX : (o.x[0] + o.x[1]) / 2; } };   // (playtest 3: one stumble look, at STUMBLE_LOOK.libX (the extremity control) or its band's middle)
   const diveLk = (look, run) => A => { A.vx = (run == null ? 7 : run) * YD; A.vy = 0; startDive(A, A.x + 4 * YD, A.y, 0.45, 2.8 * YD); A.act.look = look; };
   const leapLand = how => A => { animAct(A, 'jump', { dur: 0.6, h: 12 * S, over: false }); A.vx = (how === 'back' ? -2 : how === 'roll' ? 1 : 2.5) * YD; A.vy = how === 'roll' ? 2 * YD : 0;
     A.catchAt = 0.6; A.later = () => { A.z = 0; landOffFeet(A, how, A.vx, A.vy, 0); }; };
@@ -351,6 +368,7 @@ function extraEntries() {
     ['STANCE: RB 2-POINT', stance('rb2')], ['STANCE: RB LOW', stance('rbLow')], ['STANCE: RB SHOTGUN', stance('rbGun')], ['STANCE: FULLBACK', stance('fb')],
     ['DIVE: CHEST SKID', dive('skid')], ['DIVE: ROLL OVER', dive('roll')], ['DIVE: ONTO HIS SIDE', dive('side')],
     ...['backpedal', 'shuffle', 'cross', 'flip', 'cut', 'stum1', 'stum2', 'stum3', 'stum4'].flatMap(k => ['along', 'toward', 'away'].map(d => ['GAIT: ' + (k === 'cut' ? 'CUT 90' : k.startsWith('stum') ? 'STUMBLE ' + k.slice(4) : k.toUpperCase()) + ' ' + d.toUpperCase(), gaitLk(k, d)])),
+    ...STUMBLE_LOOKS.map((o, n) => ['GAIT: STUMBLE LOOK ' + o.id.toUpperCase(), gaitLk('sl' + n, 'along')]),   // (playtest 3: each stumble look; STUMBLE_LOOK.libX = the extremity they play at)
     ['DIVE LOOK: LAYOUT', diveLk('layout')], ['DIVE LOOK: SUPERMAN', diveLk('superman')], ['DIVE LOOK: SCISSOR', diveLk('scissor')],
     ['DIVE LOOK: SPEAR', diveLk('spear')], ['DIVE LOOK: ONE-ARM REACH', diveLk('reach')], ['DIVE LOOK: TUCK AND ROLL', diveLk('tuck')],
     ['DIVE LOOK: BASKET', diveLk('basket')], ['DIVE LOOK: FINGERTIP', diveLk('fingertip')], ['DIVE LOOK: LOOK BACK', diveLk('lookBack')], ['DIVE LOOK: LATE HANDS', diveLk('lateHands')],
@@ -374,7 +392,7 @@ function extraEntries() {
     ['HURDLE: BACKWARD', hurdle('back', 'duck')], ['HURDLE: CLASSIC', hurdle('classic', null)],
     // v0.43 looks (mvX): catch dives, slides, landings, picks, tips / breakups
     ...[['dive', ['oneHand', 'twoHand', 'sideDive', 'backOver']], ['slide', ['belly', 'rollOut', 'out', 'slap']], ['land', ['landFeet', 'landOneFoot', 'flipped', 'spinAir']],
-        ['tackle', TK_LOOK_KEYS], ['fall', FALL_LOOK_KEYS], ['getup', Object.keys(GU_POSE)],
+        ['tackle', TK_LOOK_KEYS], ['fall', FALL_LOOK_KEYS], ['getup', Object.keys(GU_POSE)], ['catch', Object.keys(mvX.catch)], ['jump', Object.keys(mvX.jump)], ['sack', SACK_LOOK_KEYS], ['dive', ['longPylon']],
         ['throw', ['lane', 'hit']], ['pick', ['pickOneHand', 'pickToeTap', 'pickTipped', 'pickDive', 'pickRun', 'pickAround', 'pickJuggle']], ['tip', ['tipJump', 'tipSwat', 'tipDrop', 'pbuOver', 'pbuHands', 'punch', 'fingertip']]]
       .flatMap(([f, ls]) => ls.map(k => [`${MVX_NAMES[f]}: ${k.replace(/([A-Z])/g, ' $1').toUpperCase()}`, (A, B) => mvStage(A, B, { fam: f, look: k })])),
   ];
@@ -611,6 +629,7 @@ const MVT_FAMS = {
   stiff: { looks: Object.keys(MV_LOOKS).filter(k => MV_LOOKS[k].fam === 'stiff' && k !== 'saKeepOff'),   // (v0.46: OUTCOME = a won shove's reaction / a lost one's tackle look / an iconic one)
            reels: ['stiffShove', 'saHeadSnap', 'saBackpedal', 'saKneeDrop', 'stiffDown', 'saSitDown', 'saSpinOut', 'saSlideOff', 'saOobTumble', 'saFaceplant', 'rip', 'duck', 'grab', 'saBearUp',
                    'icoToss', 'icoHelmet', 'icoPlant', 'icoFling', 'icoBell', 'icoFacemask', 'icoTimber', 'icoLawnChair', 'icoTurfAngel', 'icoDomino', 'icoLidPop', 'icoKeepOff', 'icoCorkscrew', 'icoFaceplantSlide', 'none'] },
+  catch: { looks: Object.keys(mvX.catch), reels: [], noAuto: true }, jump: { looks: Object.keys(mvX.jump), reels: [], noAuto: true }, sack: { looks: Object.keys(mvX.sack), reels: [], noAuto: true },   // (v0.83 prompt 3)
   tackle: { looks: Object.keys(mvX.tackle), reels: [], noAuto: true }, fall: { looks: Object.keys(mvX.fall), reels: [], noAuto: true }, getup: { looks: Object.keys(mvX.getup), reels: [], noAuto: true },
   dive: { looks: Object.keys(mvX.dive), reels: [], noAuto: true }, slide: { looks: Object.keys(mvX.slide), reels: [], noAuto: true },
   throw: { looks: Object.keys(mvX.throw), reels: [], noAuto: true }, land: { looks: Object.keys(mvX.land), reels: [], noAuto: true }, pick: { looks: Object.keys(mvX.pick), reels: [], noAuto: true }, tip: { looks: Object.keys(mvX.tip), reels: [], noAuto: true },
@@ -1124,6 +1143,7 @@ function teamPickClick(p) {
 // online lobby: is this side of the screen mine (team, uniform), and am I the host (ball, weather)? Offline: everything is.
 const onlMineSide = side => !onlLobbyActive() || sideRoles()[side] === exhibition.myRole;
 const onlHostOnly = () => !onlLobbyActive() || exhibition.myRole === 'you';
+const MT_OPP_R = 110;   // (playtest 2: half the tap box round the opponent's helmet on the matchup screen, mtDrawHelmet's spot)
 function matchupClick(p) {
   const ex = results.screen === 'exhibition';
   if (ex && onlLobbyActive()) return onlLobbyClick(p);
@@ -1168,6 +1188,10 @@ function matchupClick(p) {
     return true;
   }
   if (inBtn(p, exhibition ? BALL_BTN : F_BALL)) { MATCH.ball = (MATCH.ball + 1) % BALLS.length; return true; }
+  if (!ex && season && MATCH.opp && NFL[MATCH.opp]) {   // (playtest 2: tap the other team's helmet = their roster; BACK comes back here)
+    const side = roles.indexOf('opp'), cx = side ? 980 : 300, R = MT_OPP_R;
+    if (side >= 0 && p.x >= cx - R && p.x <= cx + R && p.y >= 298 - R && p.y <= 298 + R) { rosterReturn = 'matchup'; results.screen = 'roster'; rosterView.team = MATCH.opp; rosterView.sel = null; rosterView.page = 0; rosterView.pos = null; if (rosterView.side === 'upg') rosterView.side = 'off'; return true; }
+  }
   if (inBtn(p, BACK_BTN)) { results.screen = 'home'; return true; }
   return false;
 }
@@ -1350,7 +1374,7 @@ function wxSlip(p, sharp, dt) {
   const P = wxP();
   if (!P || sharp <= 0 || p.wxSlipPid === runPid || !WX_SLIP_STATES.includes(state)) return;
   if ((p === qb && runner !== qb) || ols.includes(p) || dl.includes(p) || (p === ud && defLive())) return;
-  if (Math.random() >= WXF.slip * P * sharp * dt * wxSlipPud(p) * wxXK('slip')) return;   // (a puddle under his feet / a thunderstorm: likelier)
+  if (Math.random() >= WXF.slip * P * sharp * dt * wxSlipPud(p) * wxXK('slip') * (p.team === 'def' ? cpuDK(p, 'dbStum') : 1)) return;   // (a puddle under his feet / a thunderstorm: likelier)
   p.wxSlipPid = runPid;
   if (p.hasBall || p === runner) { p.slow = Math.min(0.6, (p.slow || 0) + 0.3); p.falterUntil = Math.max(p.falterUntil || 0, clock + 0.5); }
   else if (!p.action) { p.action = 'sit'; p.act = { t: 0, dur: 0.85 }; p.svx = p.svy = 0; }
@@ -2380,7 +2404,7 @@ const PRAC_FOCUS = { max: 2, xp: 1.4, off: 0.92, fat: 1.25, risk: 1.3 };
 // A unit's sessions walk up the cumulative `load` steps (so pracCurve gives falling returns, the fatigue formula the condition hit); XP x grade.
 // A unit with no session that week gets the old automatic week at its slider x autoK only while ses.auto is on.
 const PRAC_SES = {
-  max: 3, quickK: 0.6, autoK: 0.6,
+  max: 3, quickK: 0.6, autoK: 0.6, autoGrade: 'silver', autoST: ['kick', 'punt', 'ret'],   // (playtest 2: AUTO ON plays the unplayed sessions at autoGrade: off, def, then autoST by the week; autoK = the old self-practice, now only for a unit left without one)
   load: [45, 75, 100],                                // cumulative load after a unit's 1st / 2nd / 3rd full session of the week
   grade: { gold: 1.25, silver: 1, bronze: 0.75 },     // XP multiplier by the session's grade
   units: ['off', 'def', 'kick', 'punt', 'ret'],
@@ -2916,9 +2940,19 @@ function recTreat(s, lines) {   // TREATMENT on a hurt player (pracWeek's hurt b
   lines.push(`${s.short}: treatment, ${s.inj.weeks < was ? `out ${s.inj.weeks} wk (was ${was})` : 'reinjury risk down'}`);
 }
 // a week (or more, with byes) of practice after a game: XP, condition, injuries, rehab, construction. Returns lines for the injury report.
+function pracAutoRun() {   // AUTO ON: every session left this week is played for you (simmed through pracSesRun at PRAC_SES.autoGrade, never on screen): offense, defense, then one special-teams unit by the week
+  const P = prac(), S = P.ses, st = PRAC_SES.autoST, wk = season ? season.week || 0 : 0, out = [];
+  for (let i = 0; S.done.length < PRAC_SES.max && i < PRAC_SES.max + 2; i++) {
+    const unit = i === 0 ? 'off' : i === 1 ? 'def' : st[(wk + i - 2) % st.length];
+    if (!pracSesUnit(unit).length) continue;
+    const r = pracSesRun(unit, 'full', PRAC_SES.autoGrade); if (r) { r.auto = true; out.push(r); }
+  }
+  return out;
+}
 function pracWeek(passed = 1) {
   if (!season || exhibition || tut) return [];
-  const P = prac(), notes = [], got = [], hurtNew = [], cx = pracCtx(), S = P.ses, did = new Set(S.done.map(d => d.unit));
+  const P = prac(); if (P.ses && P.ses.auto) pracAutoRun();   // (playtest 2: AUTO ON plays the week's unplayed sessions for you first)
+  const notes = [], got = [], hurtNew = [], cx = pracCtx(), S = P.ses, did = new Set(S.done.map(d => d.unit));
   let xpSum = 0;
   const recMap = new Map(), recLines = [];   // (the recovery room: this week's slots)
   if (rrOn()) for (const x of recSlots()) recMap.set(x.s, x.kind);
@@ -3593,7 +3627,7 @@ let tour = null;
 function upgWaiting() { let n = 0; for (const p of (season && ROSTER[season.team]) || []) n += p.upg || 0; return n; }   // (upgrades waiting on your team)
 function cardAttrOnly() { const st = tour && tour.steps[tour.i]; return !!(st && st.attrOnly); }   // (the roster intro: the player page shows only his five skills)
 const TOUR_HIDE = { rosterMeet: true };   // (tour steps kept in the table but skipped for now: rosterMeet = "Tap a player to meet him" + his card + "Set starters, or let AUTO pick")
-const TOUR_BOX = { minW: 300, maxW: 470, font: 25, line: 31, moreFont: 17, moreLine: 23, moreW: 600, tilt: -0.014, paper: '#fff27a', band: '#f2df55', curl: '#e6cf45', shadow: 'rgba(0,0,0,0.25)',
+const TOUR_BOX = { minW: 300, turnW: 336, maxW: 470, font: 25, line: 31, moreFont: 17, moreLine: 23, moreW: 600, tilt: -0.014, paper: '#fff27a', band: '#f2df55', curl: '#e6cf45', shadow: 'rgba(0,0,0,0.25)',
   hand: { bob: 7, rate: 420, gap: 8, h: 78 }, doWait: 0.4 };
 function tourWrap(t, maxW) {   // word wrap by width in px (ctx's font)
   const out = []; let line = '';
@@ -3621,7 +3655,7 @@ const tourTabs = t => () => { TR.tab = [t, t]; TR.pg = [0, 0]; };
 const TOUR_STEPS = {
   // v0.81: one tour per workshop page (// --- workshop desk in 11); ? starts the tour of the page you are on (wsdTourId), each runs by itself the first time (WSS.tours). drag = the hand moves along [x0, y0, x1, y1]
   workshop: [   // the desk
-    { scr: 'workshop', rect: () => [WS_DESK.stack], text: 'Tap the stack for a card', more: 'Every card is a player you build: name, number, position, numbers, body, face and STAR FACTOR. Nothing here costs anything.', doBase: () => WSD ? WSD.made : 0, do: b => !!WSD && WSD.made > b },
+    { scr: 'workshop', rect: () => [WS_DESK.stack], text: 'The stack makes new cards', more: 'Every card is a player you build: name, number, position, numbers, body, face and STAR FACTOR. Nothing here costs anything.' },   // (playtest 2: look-only, like the rest of the desk tour: nothing on the desk can be pressed until it ends)
     { scr: 'workshop', rect: () => { const M = WS_DESK.mini; return [{ x: M.x0, y: M.y0, w: (M.cols - 1) * M.gx + M.w, h: (M.rows - 1) * M.gy + M.h }]; }, text: 'Tap a loose card to edit', more: 'Your loose cards live on the mat. Tap one to open it in the card editor.' },
     { scr: 'workshop', rect: () => { const B = WS_DESK.binder; return [{ x: B.x, y: B.y, w: B.cols * (B.w + B.gap), h: 2 * B.h + B.rowGap }]; }, text: 'A binder is a team', more: 'Tap a binder to open it, or the empty slot for NEW TEAM. Inside: the cover is the name, colours and logo, the sleeves are the roster.', do: () => !!WSD && WSD.view === 'binder' },
     { scr: 'workshop', can: () => !!WSD && WSD.view === 'desk', rect: () => { const B = WS_DESK.box; return [{ x: B.x, y: B.y, w: B.max * (B.w + B.gap), h: B.h }]; }, text: 'A shoebox is a league', more: 'A shoebox holds a whole league of 32 teams. Tap one to open it. NEW LEAGUE makes one with every team as it is now: change anything in it, the real league never changes.', do: () => !!WSD && WSD.view === 'box' },
@@ -3648,7 +3682,7 @@ const TOUR_STEPS = {
     { scr: 'workshop', rect: () => [wsdClimRect()], text: 'Pick the home weather', more: 'Tap to cycle through the real cities. Your team gets that city\'s weather at home.' },
   ],
   wsSleeves: [   // the binder's sleeves
-    { scr: 'workshop', rect: () => [{ x: 170, y: 626, w: 464, h: 88 }, WSD_PG.l], text: 'Pick a card, tap a sleeve', more: 'Tap a loose card in the tray, then tap a sleeve. The card stays on your desk, so the same player can go in as many sleeves as you like. Every card keeps its own position: slid onto a filled sleeve, it goes in front of that man.',
+    { scr: 'workshop', rect: () => [{ x: 170, y: 620, w: 464, h: 100 }, WSD_PG.l, WSD_PG.r], text: 'Pick a card, tap a sleeve', more: 'Tap a loose card in the tray, then tap a sleeve. The card stays on your desk, so the same player can go in as many sleeves as you like. Every card keeps its own position: slid onto a filled sleeve, it goes in front of that man.',
       drag: () => [204, 664, WSD_PG.l.x + 82, WSD_PG.l.y + 104], doBase: () => WSD ? WSD.slid : 0, do: b => !!WSD && WSD.slid > b },
     { scr: 'workshop', rect: () => [WSD_PG.l, WSD_PG.r], text: 'Red NEEDS lists missing spots', more: 'Every team needs 1 QB, 1 RB, 3 WR, 1 TE, 5 OL, a kicker, 4 DL, 3 LB, 2 CB and 2 S. The red note over each page lists what is still missing. A NEW CARD sleeve adds a blank player: set his position on his card.' },
     { scr: 'workshop', rect: () => [WSD_PG.l, WSD_PG.r], text: 'Scroll each page for everyone', more: 'Each page lists that side by position, then one NEW CARD sleeve. A side holds up to 24 men, the first kicker aside. Scroll with the wheel or drag a page.' },
@@ -3819,8 +3853,8 @@ const TOUR_STEPS = {
       more: 'START PRACTICE: pick a unit, then QUICK (1 drill) or FULL (3 drills) and play them. The better the drills go, the better the sticker and the XP. The unit also loses a little condition. Each extra session of the same unit that week gives less. LEAVE PRACTICE in the pause menu ends it early.' },
     { scr: 'practice', enter: () => { PR.tab = 'field'; }, rect: () => [0, 1, 2].map(i => ({ x: PR_BOARD.slotX + (i - 1) * PR_BOARD.slotGap - PR_BOARD.slotR, y: PR_BOARD.slotY - PR_BOARD.slotR, w: PR_BOARD.slotR * 2, h: PR_BOARD.slotR * 2 })), text: 'Three a week. Gold pays most.',
       more: 'Three sessions a week. A gold sticker gives the most XP, bronze the least. They reset after every game.' },
-    { scr: 'practice', enter: () => { PR.tab = 'field'; }, rect: () => PR_AUTO, text: 'Skipped units can practice themselves.',
-      more: () => `AUTO ON: a unit with no session that week practices by itself at ${Math.round(PRAC_SES.autoK * 100)}% of the pace set in the COACHES' OFFICE. AUTO OFF: skipped units rest, no XP and no wear.` },
+    { scr: 'practice', enter: () => { PR.tab = 'field'; }, rect: () => PR_AUTO, text: 'AUTO plays your sessions for you',
+      more: () => `AUTO ON: when the week moves on, every session you did not play is played for you: offense, defense, then a special-teams unit. Playing them yourself can earn gold for more XP. AUTO OFF: skipped sessions are not played, no XP and no wear.` },
   ],
   pracWeek: [
     { scr: 'practice', enter: () => { PR.tab = 'week'; }, rect: () => ({ x: 30, y: 84, w: 600, h: 530 }), text: 'Last week\'s practice, in one look.',
@@ -4015,7 +4049,7 @@ function drawTour() {
   let hs = tourHandSpot(rects, pad); if (st.drag && hs) { const d = st.drag(), k = Math.min(1, (now % TOUR_DRAG.loop) / TOUR_DRAG.move), e = k * k * (3 - 2 * k), x = d[0] + (d[2] - d[0]) * e, y = d[1] + (d[3] - d[1]) * e; hs = { x, y, up: true, box: { x: x - 30, y, w: 70, h: TOUR_BOX.hand.h } }; }   // (a drag step: the hand moves along its path)
   const avoid = hs ? rects.concat([hs.box]) : rects;
   const picH = st.pic && !more ? 50 : 0, picW = st.pic === 'tiers' ? 440 : 0;
-  const bw = Math.max(B.minW, picW, Math.min(more ? B.moreW : B.maxW, Math.max(...lines.map(l => ctx.measureText(l).width)) + 40)), headH = 30, btnH = 52, bh = headH + lines.length * lh + 14 + picH + btnH;
+  const bw = Math.max(B.minW, picW, st.do || st.need ? B.turnW : 0, Math.min(more ? B.moreW : B.maxW, Math.max(...lines.map(l => ctx.measureText(l).width)) + 40)), headH = 30, btnH = 52, bh = headH + lines.length * lh + 14 + picH + btnH;
   const tx = rects[0] ? rects[0].x + rects[0].w / 2 : W / 2, ty = rects[0] ? rects[0].y + rects[0].h / 2 : H / 2;
   let best = null;
   for (let x = 16; x <= W - bw - 16; x += 48) for (let y = 12; y <= H - bh - 8; y += 36) {
@@ -4730,7 +4764,7 @@ function drawPracFac(plan) {   // plan = the TRAINING PLAN tab (load sliders, tr
   if (same) { ctx.fillStyle = RES.dim; ctx.font = 'bold 24px monospace'; ctx.textAlign = 'center'; ctx.textBaseline = 'middle'; ctx.fillText('PLAN IN FORCE', PR_OK.x + PR_OK.w / 2, PR_OK.y + PR_OK.h / 2); }
   ctx.textAlign = 'center'; ctx.fillStyle = RES.dim; ctx.font = 'bold 13px monospace';
   if (PR.msg && now - PR.msg.t < 3000) { ctx.fillStyle = RES.line; ctx.font = 'bold 18px monospace'; ctx.fillText(PR.msg.text, 970, 614); }
-  else ctx.fillText('Skipped units practice at this pace on AUTO', 970, 614);
+  else ctx.fillText('AUTO plays the sessions you skip', 970, 614);
   menuBtn(PR_STAFF, 'STAFF & HIRING', RES.bright, 22);
   }
   menuBtn(BACK_BTN, '', RES.bright, 22, backArrow);

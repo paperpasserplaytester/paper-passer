@@ -348,6 +348,7 @@ function kbSync() {
   kbIn.value = career[career.focus] || '';
   kbIn.focus({ preventScroll: true });
 }
+window.addEventListener('touchend', e => { if (e.isTrusted && KB_TOUCH && KB_T && kbIn && document.activeElement !== kbIn) try { kbIn.focus({ preventScroll: true }); } catch (x) {} }, true);   // (playtest 2: a field opened by this tap gets the focus again inside the tap's own end, which is what phones need to show the keyboard)
 function kbSetup() {
   kbIn = document.createElement('input');
   kbIn.type = 'text'; kbIn.maxLength = 14; kbIn.autocomplete = 'off'; kbIn.autocapitalize = 'words'; kbIn.spellcheck = false; kbIn.enterKeyHint = 'next';
@@ -810,7 +811,7 @@ function ftGameEnd() {   // (after endGame) the first game is over: SIM opens, t
 // (no state, nothing new on the heap); ghostTick = when it plays: GHOST.loops loops, stops on any input (GD.inT, window capture listeners) or the snap, never in replays / online / the cold open.
 // Field tutorial: ftShow opens it for a new lesson at 'pre' (FT.dmId / FT.dmT0; never for a learned one), ftMiss queues one more (dmT0 -1 = start at the next 'pre'). Old tutorial: drawTutorial (TUTX).
 const GHOST_DEMOS = { throw: 'pass', pass: 'pass', bullet: 'bullet', run: 'run', juke: 'juke', spin: 'spin', hurdle: 'hurdle', truck: 'truck', stiff: 'stiff', dive: 'dive',
-  jump: 'high', jumpcatch: 'high', one: 'high', onehand: 'high', low: 'low', divecatch: 'low', aud: 'button', hot: 'button', to: 'button', d1: 'switch', dswitch: 'switch', rush: 'rush', dblitz: 'rush' };
+  jump: 'high', jumpcatch: 'high', one: 'button', onehand: 'high', low: 'low', divecatch: 'low', aud: 'button', hot: 'button', to: 'button', d1: 'switch', dswitch: 'switch', rush: 'rush', dblitz: 'rush' };
 const GD = { inT: 0, why: '', n: 0, ms: 0, z: 1, x: 0, y: 0, ax: 0, ay: 0, bx: 0, by: 0 };   // (inT = last input; why / n / ms = the console check's readout; the rest = this paint's scratch)
 const GH_DASH = [6, 5], GH_DOT = [2, 6], GH_NONE = [], GH_SND = { ms: 300, fade: 120 };
 const ghostIn = () => { GD.inT = uiNow(); };
@@ -955,7 +956,7 @@ function ftSpecD4() {   // (ftSpec2) game 2: grab the man in his path mid-play, 
   }
   return false;
 }
-const FT_ONCE = ['fourth', 'onside', 'onsideR', 'flag', 'chal', 'bpt'], FT_PRE = ['aud', 'hot', 'to', 'tired', 'fourth'];   // (ONCE: shown once = done; PRE: a snap with it open = a miss)
+const FT_ONCE = ['fourth', 'onside', 'onsideR', 'flag', 'chal', 'bpt', 'to', 'tired'], FT_PRE = ['aud', 'hot', 'fourth'];   // (playtest 2: the two TIMEOUT notes ('to', 'tired') show once each and never come back as a miss)   // (ONCE: shown once = done; PRE: a snap with it open = a miss)
 const FT_FNOTE = { bpt: 'White arrow = he smells a blitz', spin: 'New move: spin out of grabs', juke: 'New move: juke past tacklers', truck: 'New move: truck right through him', stiff: 'New move: stiff arm the tackler',
   hurdle: 'New move: hurdle a diving tackler', dive: 'New move: dive for extra yards', kneel: 'Deep kick? Kneel for a touchback', fair: 'Covered? Signal a fair catch',
   aud: 'Bad look? Audible to new routes', hot: 'Tap a receiver for a new route', to: 'Timeouts stop the clock', onside: 'Behind late? Try an onside kick',
@@ -1044,7 +1045,7 @@ const CAMP_REP = {   // id -> set (pass = you throw, catch = the camp throws, ru
   hurdle: { set: 'run', ch: 'E', kL: 'key1', kT: 'swipe', lab: 'HURDLE', n: 'Press E to hurdle him', nT: 'Swipe up to hurdle' },
   dive: { set: 'run', ch: 'V', kL: 'key1', kT: 'swipe', lab: 'DIVE', n: 'Press V to dive for the line', nT: 'Swipe to dive ahead', togo: 2 },
   rush: { set: 'rush', ch: 'R', kL: 'key1', kT: 'swipe', lab: 'SPIN', n: 'Press R to spin off him', nT: 'Swipe to spin off blocks', reh: true },
-  one: { set: 'catch', lob: true, keys: ['KeyD', 'KeyW'], kL: 'keys', kT: 'swipe', lab: 'ONE HAND', n: 'Hold D, press W: one hand', nT: 'Swipe up and over: one hand', reh: true },
+  one: { set: 'catch', lob: true, ch: 'D', key: 'KeyD', keys: ['KeyD'], kL: 'key1', kT: 'swipe', lab: 'ONE HAND', n: 'Press D: one hand', nT: 'Swipe back: one hand', reh: true },   // (playtest 2: the one-hand button alone, no W)
   yac: { set: 'catch', lob: false, ch: 'A', kL: 'key1', kT: 'press', lab: 'IN STRIDE', n: 'Wide open? Hold A, catch in stride', nT: 'Wide open? Catch in stride', reh: true } };
 const CAMP_NAME = { 1: 'CAMP 1', 2: 'CAMP 2', 3: 'CAMP 3', 4: 'CATCH CAMP' };
 const campsOn = () => !!(LEAGUE && LEAGUE.ft && ftNotesOn() && !career.unlockAll && !career.ftSkip && !ONL.on);
@@ -1112,7 +1113,13 @@ function campMoment(C, R) {   // the moment this rep stops for (the man to ring)
   if (R.set === 'pass') return (state === 'pocket' || state === 'drop') && clock > CAMP.pocketT ? qb : null;
   if (R.set === 'pocket') { if (state === 'pocket' && qb && clock > CAMP.pocket.at) { C.qx = qb.x; C.qy = qb.y; return qb; } return null; }   // (the rusher is on his way: stop, show the move keys)
   if (R.set === 'catch') {
-    if ((state === 'pocket' || state === 'drop') && clock > CAMP.autoThrowT && !C.thrown) { C.thrown = true; C.kp0 = uiNow(); campThrow(R.lob); return null; }
+    if (state === 'flight' && !C.thrown) { C.thrown = true; C.kp0 = uiNow(); FT.vis = false; }   // (playtest 2: he threw it himself)
+    if ((state === 'pocket' || state === 'drop') && !C.thrown) {   // (playtest 2: the whole play is his: he snapped with the drag, now he throws; the camp throws only on the third try or if he never lets go)
+      const wr = recs.find(q => q.pos === 'WR') || recs[0];
+      if (!C.tp && clock > CAMP.pocketT && wr) { C.tp = 1; ftShow('camp:' + C.id + ':t', false, wr, 'drag', 'drag', 'THROW', 'Let go to throw to him'); }
+      if ((C.tries >= 3 && clock > CAMP.autoThrowT) || clock > CAMP.catchThrowMax) { C.thrown = true; C.kp0 = uiNow(); FT.vis = false; campThrow(R.lob); }
+      return null;
+    }
     return state === 'flight' && tgt && ball.p >= (R.key ? CAMP.catchP : CAMP.waitP) ? tgt : null;   // (jump / low: as soon as the ball is up)
   }
   if (R.set === 'rush') return ud && ud.engaged && (state === 'drop' || state === 'pocket') ? ud : null;
@@ -1153,7 +1160,7 @@ function campHitNow(C) {   // after letting go: the move itself landed
 function campAuto(C, R) {   // the third try: the camp does it
   const id = C.id;
   if (R.set === 'pass') { if (!campThrown()) campThrow(id !== 'bullet'); }
-  else if (R.set === 'catch' && tgt) { if (id === 'jump') tgt.catchMode = 'jump'; else if (id === 'low') tgt.catchMode = 'secure'; else if (id === 'one') { tgt.catchMode = 'jumpOne'; tgt.hand = bestHand(); } else tgt.runCatch = true; }
+  else if (R.set === 'catch' && tgt) { if (id === 'jump') tgt.catchMode = 'jump'; else if (id === 'low') tgt.catchMode = 'secure'; else if (id === 'one') { tgt.catchMode = 'one'; tgt.hand = bestHand(); } else tgt.runCatch = true; }
   else if (id === 'rush') { if (ud) userSpin(ud); }
   else if (id === 'pocket') { campHold(MIRROR > 0 ? 'KeyA' : 'KeyD'); C.auto = true; ftLog('camp pocket: third try, the camp slides him'); return; }   // (the camp slides him back; the throw follows once he has slid: campTick; hit = campHitNow)
   else if (id === 'hurdle' || id === 'dive') { if (runner) runAction(id === 'dive' ? 'Tab' : 'KeyE'); }   // (what the E / V key handler calls)
@@ -1172,7 +1179,7 @@ function campTick(dt) {   // (ftTick, every game step of a camp; before update()
   if (C.ph === 'snap') {
     C.frz = false;
     if (R.set === 'rush') { if (state !== 'pre') { C.ph = 'live'; C.t = 0; } return; }   // (the computer snaps on defense)
-    if (R.set === 'catch') { if (state === 'pre' && !FT.vis) { campShow(C.id, false, recs.find(q => q.pos === 'WR') || recs[0]); campDemo(C); } if (state === 'pre' && C.t > Math.max(CAMP.snapS, GHOST.loopS)) { snap(false); C.ph = 'live'; C.t = 0; FT.vis = false; } return; }   // (the board + the ghost's move first, then the camp's QB snaps and throws to him)
+    // (playtest 2: a catch rep snaps like a throw rep: he presses the QB and drags back, campSnapShow below; was: the camp snapped and threw for him)   // (the board + the ghost's move first, then the camp's QB snaps and throws to him)
     if (state !== 'pre') { C.ph = 'live'; C.t = 0; FT.vis = false; FT.step = ''; FT.tap = ''; ftLog('camp snapped ' + C.id); if (C.id === 'run') { campShow('run', false, rb, 'Steer him past the line', 'keys'); FT.keys = FT_K4; FT.dir = ftDir(MIRROR, 0); } return; }   // (v0.80: he snapped / handed off himself)
     if (!FT.vis) campSnapShow(C, R);
     if (auto && C.t > CAMP.r3Wait && R.set !== 'run') { snap(false); ftLog('camp: third try, the camp snaps'); }   // (only the third try snaps for him; a run never starts without his click)
@@ -1272,7 +1279,7 @@ function campB3Spec(F) {   // (first in ftSpec2) true = a prompt is up
 // --- reminders (v0.77, one rule for all): only for something learned (or a lesson that timed out, done 2), only after it went unused for FIELD_TUT.remind[id] chances,
 // once per move ever (F.rs), one at a time (FIELD_TUT.remGap plays apart), never while a lesson is open. A board note before the snap: no slow motion, no SIM lock.
 // Tracker LEAGUE.ft.use[id] = { u: uses, c: chances since the last use }, fed by the wrapped throwBall / audible / hotRouteClick / callTimeout and ftTick's play watch.
-const FT_REM = ['throw', 'bullet', 'jump', 'low', 'spin', 'juke', 'truck', 'stiff', 'hurdle', 'dive', 'aud', 'hot', 'to', 'pocket'];
+const FT_REM = ['throw', 'bullet', 'jump', 'low', 'spin', 'juke', 'truck', 'stiff', 'hurdle', 'dive', 'aud', 'hot', 'pocket'];   // (playtest 2: no 'to': the timeout note shows once, FT_ONCE)
 const FT_BASE = ['throw', 'bullet', 'jump', 'low', 'pocket'];   // (learned by default: the cold open taught them)
 const FT_MOVES = ['spin', 'juke', 'truck', 'stiff', 'hurdle', 'dive'];
 const FT_REM_TXT = { throw: 'Drag back from your QB, let go', bullet: 'Hold the drag, then press V', jump: 'High ball? Jump for it', low: 'Low ball? Dive for it',
@@ -2271,6 +2278,7 @@ canvas.addEventListener('pointerdown', e => {
   const p = pointerPos(e);
   if (tipRectAt(p)) return;   // (v0.62: the names / star tips are holds: their press goes through at once, not on the release)
   if (!menuTouch(p)) return;
+  if (results && results.screen === 'workshop' && !settingsOpen && !slotUI) return;   // (playtest 2 ROOT CAUSE: the workshop's presses were held and replayed from a timer: its text fields focused the hidden input outside a real tap (no phone keyboard), drags began late, and the replayed release went to window, never the canvas's pointerup, so a sleeve tap was cancelled by touchend. It takes its own real presses (taps act on the press, drags end on every end path); a tour's tap goes through tourClick in the same handler)
   if (slotUI && !slotUI.confirm && inSlotView(p)) return;   // (the save list: one finger scrolls it, so the press goes through at once to slotDrag, which picks the row on a still release)
   if (fvLive() && inBtn(p, FV.box) && !ROSTER_ARROWS.some(b => inBtn(p, b)) && !(depthOwn(viewTeam()) && inBtn(p, FV_AUTO_BTN))) return;   // (the roster formation view: one finger pans it, so the press goes through at once with its own pointer id)
   e.stopImmediatePropagation();
@@ -3399,7 +3407,8 @@ function deskSkip(now, gate, stepped) {
 // so the kickoff's first frame only draws them (it was a ~100 ms build + a ~430 ms first draw). The page paints over the warm-up's picture.
 // Same checks drawCrowd / fieldCacheDraw make (home team, bench kits, stand size, lighting, drive direction, scale): nothing builds twice.
 const WARM = { on: true };
-let warmSt = null, fieldWarmRK = 0;   // (fieldWarmRK: while gameWarm draws, the scale fieldCacheDraw bakes the field at; 0 = RK)
+let warmSt = null, fieldWarmRK = 0, mtHeavyT = -1e9;   // (mtHeavyT: when the league tapes / a photo last did heavy work: one heavy item a frame)
+const warmDone = () => !warmSt || warmSt.step >= 3 || !WARM.on;   // (the league tapes wait for the warm-up)   // (fieldWarmRK: while gameWarm draws, the scale fieldCacheDraw bakes the field at; 0 = RK)
 const crowdStale = () => !crowdImg || crowdImg.home !== homeKey() || crowdImg.kit !== benchKit() || crowdImg.k !== crowdK() || crowdImg.lit !== crowdLit();
 function gameWarm() {
   if (!WARM.on || settingsOpen || crumple || PHOTO_SHOOT || CO || ONL.on) return;
@@ -3408,7 +3417,14 @@ function gameWarm() {
   if (!warmSt || warmSt.sig !== sig) warmSt = { sig, step: crowdStale() || !fieldImg || fieldImg.hk !== homeKey() || fieldImg.mir !== mir ? 0 : 3 };
   const S = warmSt; if (S.step >= 3) return;
   menuMoving = true;   // (keeps the menu painting until the warm-up is through)
-  if (S.step === 0) { if (!lightGfx() && crowdStale()) buildCrowd(); }
+  if (results && results.screen === 'matchup' && (!mtSettled() || performance.now() - mtHeavyT < 8)) return;   // (playtest 3: never during the matchup entrance, never in a frame the league tapes already worked in)
+  if (S.step === 0) {
+    if (!lightGfx() && crowdStale()) {
+      if (results && results.screen === 'matchup') { crowdRebuildSoon(); return; }   // (playtest 3: the stands baked a few ms a frame (the 'crowd' chore), not one ~120 ms paint; the step waits until it is through)
+      buildCrowd();
+    }
+    if (crowdJ) return;
+  }
   else if (S.step === 1) { if (crowdImg) for (const v of crowdCanvases(crowdImg)) if (v.width) ctx.drawImage(v, 0, 0, 2, 2, -PAD - 9, -9, 1, 1); }   // (each stand piece drawn once, off the page)
   else { ctx.save(); fieldWarmRK = gk; try { draw(); } catch (e) {} fieldWarmRK = 0; ctx.restore(); perfNote('warm'); }   // (fieldCacheDraw bakes at the game's scale, not the menu's)   // (the field cache + one whole game frame, painted over below)
   S.step++;

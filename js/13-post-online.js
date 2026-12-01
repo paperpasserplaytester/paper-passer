@@ -1177,6 +1177,7 @@ function photosLoad(i) {   // (loadFromSlot, after LEAGUE is in)
   const P = LEAGUE.post; if (P && P.ph) { Object.assign(PHOTOS, P.ph); delete P.ph; }   // (a save from before the photos had their own key)
 }
 const PHOTO_LGQ = [], PHOTO_IMG = new Map();
+let PHOTO_LGF = null, PHOTO_LGT = -1e9, PHOTO_CV = null;   // (playtest 3: PHOTO_LGF = a league photo shot, its levels + encode waiting for the next frame; PHOTO_LGT = when the last one was taken; PHOTO_CV = the one photo canvas, reused)
 const PHOTO_LEAP = ['catch', 'moss', 'spectacular', 'iconic', 'tipcatch', 'pick'];
 function photoPlan(c) {   // { i, t, k }: whose picture (index in the tape's players), the moment, the framing kind; null = nothing usable
   const fr = c && c.frames; if (!fr || fr.length < 10) return null;
@@ -1210,7 +1211,7 @@ function photoPlan(c) {   // { i, t, k }: whose picture (index in the tape's pla
   }
   return best ? { i, t: best.t, k } : null;
 }
-function photoShoot(c, plan) {   // the picture: that frame on screen with the photo's camera, a crop of it as a grey JPEG data URL (null = failed)
+function photoShoot(c, plan, defer) {   // the picture: that frame on screen with the photo's camera, a crop of it as a grey JPEG data URL (null = failed); defer = return the grey crop's canvas, photoFinish does the rest a frame later
   if (hl) return null;
   const P = POST_PHOTO; let out = null, o = null;
   PHOTO_SHOOT = true;
@@ -1236,10 +1237,19 @@ function photoShoot(c, plan) {   // the picture: that frame on screen with the p
     { const C = CROWD, m = 2 * YD, hw2 = cw / zc * 0.6, hh2 = ch / zc * 0.6;   // (the crop's world half sizes, 20% slack: the view scale is zc)
       PHOTO_NOCROWD = cx - hw2 > -ENDZONE - C.endGap + m && cx + hw2 < FIELD + ENDZONE + C.endGap - m && cy - hh2 > -C.wall + m && cy + hh2 < FW + C.wall - m; }
     ctx.save(); ctx.setTransform(RK, 0, 0, RK, PAD * RK, 0); try { draw(); } finally { PHOTO_NOCROWD = false; } ctx.restore();
-    o = document.createElement('canvas'); o.width = P.w; o.height = Math.round(P.w / P.ar);
+    o = PHOTO_CV || (PHOTO_CV = document.createElement('canvas')); o.width = P.w; o.height = Math.round(P.w / P.ar);   // (one canvas, reused: setting the size clears it)
     const g = o.getContext('2d');
     g.drawImage(canvas, (PAD + W / 2 - cw / 2) * RK, (viewCenterY() - ch / 2) * RK, cw * RK, ch * RK, 0, 0, o.width, o.height);
     g.globalCompositeOperation = 'saturation'; g.fillStyle = '#808080'; g.fillRect(0, 0, o.width, o.height); g.globalCompositeOperation = 'source-over';   // (grey: the paper prints it in ink, and a grey JPEG is smaller)
+    if (defer) { out = o; o = null; } else out = photoFinish(o, true);
+  } catch (e) { console.warn('post photo', e); out = null; }
+  finally { if (hl) hlClose(); PHOTO_SHOOT = false; if (o && !defer) photoCvFree(); }
+  return out;
+}
+function photoCvFree() { if (PHOTO_CV && !PHOTO_LGF && !PHOTO_LGQ.length) { freeCanvas(PHOTO_CV); PHOTO_CV = null; } }
+function photoFinish(o, keep) {   // auto levels + the JPEG (the second half of a deferred shot)
+  const P = POST_PHOTO, g = o.getContext('2d'); let out = null;
+  try {
     { const im = g.getImageData(0, 0, o.width, o.height), a = im.data, hs = new Uint32Array(256), n = a.length / 4;   // (auto levels: the grey turf would print as flat mud)
       for (let j = 0; j < a.length; j += 4) hs[a[j]]++;
       let lo = 0, hi = 255, c = 0; while (lo < 254 && (c += hs[lo]) < n * P.lv[0]) lo++; c = 0; while (hi > lo + 1 && (c += hs[hi]) < n * (1 - P.lv[1])) hi--;
@@ -1248,7 +1258,7 @@ function photoShoot(c, plan) {   // the picture: that frame on screen with the p
       g.putImageData(im, 0, 0); }
     out = o.toDataURL('image/jpeg', P.q);
   } catch (e) { console.warn('post photo', e); out = null; }
-  finally { if (hl) hlClose(); PHOTO_SHOOT = false; if (o) freeCanvas(o); }
+  if (!keep) photoCvFree();
   return out;
 }
 const photoWho = (c, plan) => { const s = c.cast && c.cast[plan.i]; return (s && s.src && s.src.name) || c.who || ''; };   // (the man in the picture, not always the clip's headline man)
@@ -1289,7 +1299,9 @@ function photoPrune(P) {   // pictures live only on the newest POST.full issues 
   for (const c of P.scrap) if (c.ph) live.add(c.ph);
   for (const k of Object.keys(PHOTOS)) if (!live.has(k)) { delete PHOTOS[k]; PHOTO_IMG.delete(k); }
 }
-function photoLgTick() {   // one league tape's picture a frame (matchup screen): onto the newest issue's story about that man / team
+function photoLgTick() {   // one league tape's picture (matchup screen), in two frames: the shot, then levels + encode; onto the newest issue's story about that man / team
+  if (PHOTO_LGF) { const F = PHOTO_LGF; PHOTO_LGF = null; const d = photoFinish(F.o); if (d) { photoPut(F.s, d, F.cap); F.s.lgp = 1; menuInputAt = PERF_NOW(); } return; }
+  PHOTO_LGT = performance.now();
   const { e, clip } = PHOTO_LGQ.shift(), P = postS(), it = P.issues[0];
   if (!postOn() || !it || it.yr !== e.yr || it.wk !== e.wk || it.kind !== 'wk') return;
   const all = [it.head, ...(it.st || [])], me = season.team;
@@ -1297,9 +1309,8 @@ function photoLgTick() {   // one league tape's picture a frame (matchup screen)
   const s = all.find(s => s && !s.ph && s.s && s.s.n === e.pn) || all.find(s => s && !s.ph && !s.s && s.lg && s.lg === e.team && s.lg !== me);
   if (!s) return;
   const plan = photoPlan(clip); if (!plan) return;
-  const d = photoShoot(clip, plan); if (!d) return;
-  photoPut(s, d, photoCap(clip, plan, `week ${e.wk}`)); s.lgp = 1;
-  menuInputAt = PERF_NOW();   // (the Post repaints with it)
+  const o = photoShoot(clip, plan, true); if (!o) return;
+  PHOTO_LGF = { o, s, cap: photoCap(clip, plan, `week ${e.wk}`) };   // (the Post repaints with it once finished)
 }
 function photoImg(id) {   // the decoded picture (null until it has loaded)
   let im = PHOTO_IMG.get(id);

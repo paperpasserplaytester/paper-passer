@@ -46,7 +46,8 @@ function choreTick() {
   const until = performance.now() + (typeof TUI !== 'undefined' && TUI.on ? CHORE.budgetTouch : CHORE.budgetMs);
   while (CHORE_Q.length && performance.now() < until) { const j = CHORE_Q.shift(); if (choreRun(j, until)) { CHORE_Q.unshift(j); break; } }
 }
-function choreFlush(why) { let k = 0; while (CHORE_Q.length > k) { if (CHORE_Q[k].keep) { k++; continue; } const j = CHORE_Q.splice(k, 1)[0]; let n = 0; while (choreRun(j, Infinity) && ++n < 1e4); } }   // (keep jobs stay queued)
+function choreFlush(why) { if (typeof LG_SAND !== 'undefined' && LG_SAND) return;   // (playtest 3: a league tape's sandbox reset / kickoff never runs the real game's queued chores at once: they keep their slices; it was a 70 ms try start)
+  let k = 0; while (CHORE_Q.length > k) { if (CHORE_Q[k].keep) { k++; continue; } const j = CHORE_Q.splice(k, 1)[0]; let n = 0; while (choreRun(j, Infinity) && ++n < 1e4); } }   // (keep jobs stay queued)
 document.addEventListener('visibilitychange', () => { if (document.hidden) choreFlush('hidden'); });
 const PERF_WRAP = ['saveToSlot', 'loadFromSlot', 'buildSave', 'storeTidy', 'storeReport', 'autoAssignSlot', 'syncNow', 'syncOnLeave', 'syncBundle',
   'newGame', 'openResults', 'leagueReset', 'careerReset', 'startCrumple', 'cglStart', 'btnSprClear', 'offToDraft', 'startExhibition', 'lgTapeTick', 'hsEndReel', 'seasonGameDone', 'pgTry',
@@ -487,7 +488,8 @@ const BT = { k: 0.16, w: { ctc: 0.6, awr: 0.4, cov: 0.4 }, read: 0.35, blind: 0.
 // the wrong way (small, a '?'), chemK = x the cone with CHEMISTRY, uncovYd = nobody this close at the snap = he looks at once, scramble drill: deeper than
 // scrDeep yd comes back, shorter than scrShort goes deep, scrFreeze = chance a low-awareness man freezes
 const QB_SYNC = { on: true, afterYd: 2.5, lookCos: 0.55,   // afterYd = yd past the end of his stem before he reads your reticle; lookCos = he reads it only while running no more than this straight away from the QB (or with his head snapped round)
-  cone: [10, 26], near: 9, bend: [1, 4], rate: 3, park: 0.45, parkYd: 1.5, holeYd: 3, bs: [0.2, 0.8], wrong: 0.04, chemK: 1.4, uncovYd: 6,
+  cone: [10, 26], near: 5.5, settle: 0.2, bend: [1, 4],   // (playtest 2: near 9 -> 5.5 yd and settle = s the reticle must sit still before he leans: only the man the reticle is on adjusts)
+  rate: 3, park: 0.45, parkYd: 1.5, holeYd: 3, bs: [0.2, 0.8], wrong: 0.04, chemK: 1.4, uncovYd: 6,
                   scrDeep: 12, scrShort: 6, scrFreeze: 0.35 };
 const CPU_EYE = { on: false, x: 0, y: 0 };
 // v0.82 the computer's offense (offense job, phase 4; `// --- the computer's offense v2` in 06; on false = aiPre / aiTarget / aiPocket / aiWantsRun / aiAudible as before).
@@ -522,9 +524,28 @@ const TURN_ANIM = 0.18;       // seconds a player takes to visibly turn around w
 // eases from the last drawn pose into a new action's; turn = s for a full turn on his feet / in the air (lying = frozen)
 // v0.84 stumbles (LOOKS ONLY: how big a stumble is drawn, never its time or effect): every stumble rolls its own size from a hash (never Math.random):
 // bigOdds of them are big (scale x the old look), the rest minor (minor x 0.75..1.25 of that). on false = the old looks exactly
-const STUMBLE_LOOK = { on: true, scale: 0.7, minor: 0.42, bigOdds: 0.15 };
+const STUMBLE_LOOK = { on: true, scale: 0.7, minor: 0.42, bigOdds: 0.15,
+  // playtest 3: each stumble gets an extremity 0..1 (how hard he was tripped: its length against its cause's base, + p.slow) and a look from STUMBLE_LOOKS,
+  // picked by a hash of the play, his number and his stumble count (stumNote, update side; taped: a replay draws the same stumble). looks false = the old two sizes
+  looks: true, force: null, libX: null,   // force = a STUMBLE_LOOKS index pinned (tests); libX = the animation library's extremity (null = the look's middle)
+  base: { 0: [0.2, 0.8], 1: [0.25, 0.9], 2: [0.2, 0.7], 3: [0.4, 1.1], 4: [0.2, 0.8] },   // per cause (falterK): stumble length in s for extremity 0 .. 1
+  slowK: 0.35, jit: 0.12, hopHz: [5, 7], decay: 0.65, after: 0.35 };   // slowK = p.slow's share; jit = hash wobble; hopHz = hops a second; decay = hop height lost by the end; after = hop height left after his main hops
+// legs: hop (on his good foot, the other trailing) / hitch (short catch steps) / cross (feet crossed into a hop) / slide (lead foot out, trail scrambling) / chop (heels digging, hopping back)
+const STUMBLE_LOOKS = [
+  { id: 'hitch',   k: [0, 1, 2, 3], x: [0, 0.35],   hops: 1, hopPx: 1.5, lean: 0.15, drop: 0, legs: 'hitch' },
+  { id: 'skip',    k: [0, 1, 3],    x: [0.15, 0.5], hops: 1, hopPx: 3,   lean: 0.22, drop: 0, legs: 'hop' },
+  { id: 'hops',    k: [0, 1, 2],    x: [0.35, 0.75], hops: 3, hopPx: 3.5, lean: 0.35, drop: 0.5, legs: 'hop' },
+  { id: 'lurch',   k: [0, 1, 2, 3], x: [0.65, 1],   hops: 3, hopPx: 4.5, lean: 0.6, drop: 2, legs: 'hop' },
+  { id: 'nearFall', k: [0, 1, 3],   x: [0.82, 1],   hops: 2, hopPx: 3,   lean: 0.85, drop: 4, legs: 'hop' },
+  { id: 'wetSlide', k: [4],         x: [0, 0.55],   hops: 1, hopPx: 1.5, lean: -0.15, drop: 1.5, legs: 'slide' },
+  { id: 'wetScramble', k: [4],      x: [0.45, 1],   hops: 3, hopPx: 2.5, lean: 0.4, drop: 1, legs: 'slide' },
+  { id: 'crossHop', k: [3],         x: [0.3, 1],    hops: 2, hopPx: 3.5, lean: 0.3, drop: 0.5, legs: 'cross' },
+  { id: 'heelChop', k: [2],         x: [0, 0.6],    hops: 2, hopPx: 2,   lean: -0.25, drop: 0, legs: 'chop' },
+];
 // layRad / uprightRad = a body drawn this far over (laid out) going into a wrap / fall whose pose starts this close to upright stays laid out (no standing back up)
-const ANIM_FIX = { on: true, log: false, popDeg: 40, narrow: 0.3, homeYd: 1.2, carry: 0.1, layRad: 1.0, uprightRad: 0.7, turn: { feet: TURN_ANIM, air: TURN_ANIM * 2 },
+const ANIM_FIX = { cutBack: 50, cutJump: 250,   // (playtest 3: the picture clock going back more than cutBack ms or forward more than cutJump ms = a cut: eased draw state starts fresh)
+  splitDeg: 50, splitLay: 45, splitKnee: 1.0,   // (playtest 3: the pose logger's POSE_SPLIT: a straight leg (knee < splitKnee rad) more than splitDeg (+ splitLay laid flat) off the torso's line)
+  on: true, log: false, popDeg: 40, narrow: 0.3, homeYd: 1.2, carry: 0.1, layRad: 1.0, uprightRad: 0.7, turn: { feet: TURN_ANIM, air: TURN_ANIM * 2 },
   fall: { squash: 0.66, drop: 5 },
   // the interaction layer (draw-only: reads the game, never writes it). braceS = s to contact a carrier braces under (only for a hit he can see), gatherS = the tackler's
   // last steps, scanYd = how far reactScan looks, nearYd = a bystander this close to a body going down hops / leans clear, rate = channel easing (1/s),
@@ -848,6 +869,9 @@ const BEHIND_MISS = 0.4;       // ...and his break-tackle odds are cut to this f
 const KICK_HOLD = { speed: 1.2, near: 5, lane: 0.04 };   // a returner moving backward at `speed` yd/s or more: kick coverage more than `near` yd from him holds depth and gently shades toward its own lane (x per frame step)
 const SHOESTRING = { start: 0.9, dive: 3.2 * YD, range: 2.4 * YD, chance: 0.75, trip: 0.3, slow: 0.3, stumble: 1.0 };   // diving too far away: grabs an ankle
 const JUKE_LEAD = 0.15;
+const SPIN_LEAD = 0.2;   // (a spin this many s before the tackler's lunge still beats him; was a hard-coded 0.2)
+const MV_WIN = { hurdleMin: 1.2 };   // (v0.86 MOVE TIMING WINDOW: the hurdle's nearest clearable gap never below this many yd)
+const mvWinK = c => { if (!c || c.team !== 'off' || aiOff()) return 1; let me = null; try { me = controlledPlayer(); } catch (e) {} return c === me ? diffX('mvWin') : 1; };   // (x the PLAYER runner's move timing windows; the CPU runner untouched)
 const JUKE_MISS = 0.31;
 const JUKE_MULTI = 0.4;   // each defender a juke already got to leaves the next one this much as likely to be fooled by the same juke
 // break-tackle moves (juke, spin, truck, stiff) get read when overused: each use leaves that move x per as effective
@@ -1132,7 +1156,9 @@ const RET_AI = { held: 0.7, wall: 0.2,   // (held / wall: how much a blocked man
  range: 2.8, closing: 1.5, odds: 0.55, cd: 1.0 };
 const KICK_VISE = 0.55;   // yards off the returner's line each kick-coverage man keeps (his side) until contact, so two tacklers close from opposite sides (small: two arriving together leave no gap between them)
 const KICK_ANGLE = 0.7;   // x the outside shade each kick-coverage man takes on his approach (lower = tighter angles straight at the returner)
-const PICK_JUGGLE = { dur: 0.68, bob: 0.22, down: 0.44, h: 7 };   // juggled pick (looks only, v0.43): s it's up over his head, s per bobble, s it starts down into his hands, bobble height (sprite units)
+const PICK_JUGGLE = { dur: 0.68, bob: 0.22, down: 0.44, h: 7, x0: 4, xd: 4, z0: 25, zd: -16 };   // juggled pick (looks only, v0.43): s it's up over his head, s per bobble, s it starts down into his hands, bobble height (sprite units)
+const BOBBLE = { dur: 0.72, bob: 0.3, down: 0.42, h: 6, x0: 11, xd: -4, z0: 12, zd: -3 };   // v0.83 bobble (catch2, looks only): the same path code as PICK_JUGGLE (updateBall's JUGGLE_BY), popped a forearm's length off his gloves and pulled in to his chest; x0 / xd, z0 / zd = start and change of the spot (sprite units)
+const JUGGLE_BY = { pickJuggle: PICK_JUGGLE, bobble: BOBBLE };
 const HELMET_PIN = { hold: 0.45, x: 3 * S, z: 20 * S };   // helmet catch: the ball stays pinned against his helmet this long (s), x / z = where (ahead of his head, helmet height)
 const HEAD_TOP = { hold: 0.15, dur: 0.45, high: 24 * S, reach: 13 * S };   // head-top catch: held over the helmet hold s, brought in over dur s; ball high above / out toward the defender
 const JUMP_REWARD = { min: 0.5, keep: 0.8, stam: 0.25, freeze: 0.45 };   // jump catch with timing >= min: lands at keep..1 x top speed, +stam, nearby leapers frozen freeze s
@@ -1870,7 +1896,8 @@ const COVERAGES = [...BASE_COVERAGES, ...BLITZ_COVERAGES, COVER_0];
 // DCALL.on = master switch (off = the old alignDefense branches exactly). w = picker share of a new call (x its `like` call's weight),
 // neat = alignment slop by coverage rating (yd at an average rating; min share kept by the best).
 const DCALL = { on: true, w: { 'Cover 1 Robber': 0.45, '2 Man': 0.35, 'Tampa 2': 0.5, 'Cover 3 Cloud': 0.4, 'Cover 3 Buzz': 0.4, 'Cover 3 Match': 0.5, 'Palms': 0.4, 'Cover 6': 0.5, 'Bracket': 0.4 },
-                neat: { yd: 0.7, k: 0.35, min: 0.25 }, heavy: { lbUp: 1, lbIn: 0.8, boxX: 7, boxY: 5 }, trips: 2, apex: 4.5 };
+                neat: { yd: 0.7, k: 0.35, min: 0.25 }, heavy: { lbUp: 1, lbIn: 1, boxX: 7, boxY: 7 }, trips: 2, apex: 4.5,   // (playtest 3: lbIn 0.8 -> 1: heavy sets no longer pinch the backers into a column)
+  box: { on: true, mikeS: 0.7, depth: [4.5, 5] } };   // (playtest 3, from the research table: the mike shaded mikeS yd to the strength; base zone backers on one depth inside depth[] (Tampa 2's deep mike and pressures exempt))
 // DEF_CALLS[name] = { show (name on screen), sk (playbook shell key), like (old call it counts as for weights / tendencies), match ('mod' = patternMatch's
 // man-on-verticals for the deep CB / S), tags (situations, phase 2), j = jobs by role }. Roles: cbS / cbW (strong / weak corner), ss / fs, sam / mike / will;
 // strength = more receivers, then the tight end's side, then the wide side. A job:
@@ -2134,7 +2161,8 @@ function prSkill(d) { const a = attr5(d, 'cov', attr5(d, 'prs', 10)), S = POS_RU
 // force = pin a TK_LOOKS id (tackles), fall = pin a FALL_LOOKS id, guF = pin a get-up look; pool = weights among the looks the situation allows; share / fallShare = how
 // often a plain wrap / hit fall gets a tackle look / else a fall look; lineYd = sideline band for rideOut; goalYd (YL) = stackDrop; fastV / slowV = closing yd/s;
 // wtGap lb; propOdds = propeller share of side hits in the air; gu = get-up look odds when its condition holds (pullYd = a free teammate that close)
-const TACKLE_LOOK = { on: true, force: null, fall: null, guF: null,
+const TACKLE_LOOK = { legView: 0.8,   // (playtest 3: a toward / away hit's legs follow the cut lean (thighs fully, knees by this share); 0 = the old authored legs)
+  on: true, force: null, fall: null, guF: null,
   pool: { thighRoll: 3, chestDrive: 3, dragDown: 4, ankleClip: 4, sideScoop: 3, rideOut: 6, slingDown: 2, standUp: 3, stackDrop: 8, propeller: 1 },
   share: 0.6, fallShare: 0.4, lineYd: 2.5, goalYd: 2, fastV: 5.5, slowV: 3, wtGap: 15, propOdds: 0.25, reachGather: 0.33,
   gu: { toKnee: 0.3, kipUp: 0.6, kipAgi: 1.08, helmet: 0.7, point: 0.85, ref: 0.6, pulled: 0.5, pullYd: 2, pullS: 0.6 } };
@@ -2478,7 +2506,7 @@ const POS_RULES = { on: true, skill: { k: 0.25, mid: 0.5 },
   // takes the gap a lineman in front was driven outYd out of (exchange), slides one gap toward a puller after pullT s (x 1.5 - skill, x 1 - dcK a DC star over 3),
   // squeezes a block in his gap (wrongYd inside when the call spills). cOut / dOut = yd outside the tackle for C / D, reach = yd a backer looks for an open gap,
   // ownYd = how near its owner a gap counts as filled (T-POS-GAP), k = share of his aim moved to the gap spot
-  gap: { on: true, cOut: 1.3, dOut: 3.2, reach: 8, fillYL: -0.4, commitYd: 3.5, outYd: 1.4, pullT: 0.35, dcK: 0.08, wrongYd: 0.9, ownYd: 2.5, k: 0.6, flowV: 2, flowYd: 3, shade: 1, reachS: 12, readK: 0.7 },   // (shade = share of the way a gap backer slides over his gap when he lines up; reachS = yd the down safety / alley man comes in from for the last gap; readK = share of his top speed he slides with the line while reading)
+  gap: { on: true, cOut: 1.3, dOut: 3.2, reach: 8, fillYL: -0.4, commitYd: 3.5, outYd: 1.4, pullT: 0.35, dcK: 0.08, wrongYd: 0.9, ownYd: 2.5, k: 0.6, flowV: 2, flowYd: 3, shade: 0.25, reachS: 12, readK: 0.7 },   // (shade = share of the way a gap backer slides over his gap when he lines up; reachS = yd the down safety / alley man comes in from for the last gap; readK = share of his top speed he slides with the line while reading)
   saf: { on: true, lean: 2.5, turn: 0.3, help: 5, pa: true, alleyYd: 2, down: true },   // (down = a down safety / robber in an underneath zone carries a vertical like a backer)
   // cb = corners: a flat (underneath) corner holds flatFloor yd before the throw and sinks under a vertical #1 on his side (to sinkMax yd, x skill).
   // (run contain / cutback = DEF_CALLS run fits, dcFitAim: a scripted contain / fold on top measured worse and jerked the pursuit angle)
@@ -5353,7 +5381,8 @@ const ZOOM_EASE = 8;
 // camps (v0.77 progression part 2, `// --- camps` in 14): r3Wait = s the third try waits before the camp does it for him; waitP = share of the pass's flight where a catch rep stops;
 // pocketT / autoThrowT = s after the snap a throw rep stops / the camp's QB lets it go; closeYd / hurdleYd = how near the tackler is when a run rep stops; skipMs = hold to skip;
 // b3Week = season 2's week the catch camp opens; b3Max = its in-game prompts a game; oneReach = yd past him a missed ball lands for the one-hander prompt; openYd = wide open
-const CAMP = { r3Wait: 1.4, waitP: 0.55, pocketT: 0.7, autoThrowT: 0.8, closeYd: 3.2, hurdleYd: [2.3, 3.5], snapS: 0.6, goS: 2.2, goMax: 4.5, skipMs: 1000, b3Week: 6, b3Max: 2, oneReach: [1.1, 2.6], openYd: 6,
+const CAMP = { r3Wait: 1.4, waitP: 0.55, pocketT: 0.7, autoThrowT: 0.8, catchThrowMax: 3.2,   // (playtest 2: catchThrowMax = s after the snap a catch rep throws for him if he never lets go)
+  closeYd: 3.2, hurdleYd: [2.3, 3.5], snapS: 0.6, goS: 2.2, goMax: 4.5, skipMs: 1000, b3Week: 6, b3Max: 2, oneReach: [1.1, 2.6], openYd: 6,
   pocket: { at: 0.45, yd: 2.5, max: 5 },   // v0.78 camp 1 pocket rep: s in the pocket before the stop, yd he must slide, s he has to slide and throw
   slowK: 0.25, restS: 2.4, r3Live: 0.9, catchP: 0.12,   // v0.80: slowK = game speed at a rep's moment (eased in over FIELD_TUT.slowS: slow motion, never a freeze); restS = game s between reps (the check held, men jog back); r3Live = real s the third try waits at a live moment before the camp does it; catchP = share of a catch rep's flight where its board + slow motion start
   reps: { 1: ['throw', 'bullet', 'pocket', 'jump', 'low'], 2: ['run', 'truck', 'stiff'], 3: ['hurdle', 'dive', 'rush'], 4: ['one', 'yac'] }, skip: { w: 230, h: 40 } };

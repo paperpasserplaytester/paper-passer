@@ -2295,18 +2295,19 @@ function cpu2Pick(heat, blitzClose) {   // one read at a time on the drop's cloc
     if (r.jammer && clock < (r.jamUntil || 0)) { CPU_EYE.on = true; CPU_EYE.x = r.x; CPU_EYE.y = r.y; if (clock < tRead(C.ri) + 2 * C.readS) return null; }   // (jammed: the window is pushed back)
     CPU_EYE.on = true; CPU_EYE.x = r.x; CPU_EYE.y = r.y;
     AI_ONLY = r; const p = aiTarget(false); AI_ONLY = null;
-    if (p && p.sep >= bar * (1 - 0.4 * heat)) return p;
+    if (p && p.sep >= bar * (1 - 0.4 * heat) * Math.sqrt(cpuDK(qb, 'cpuInt'))) return p;   // (CPU INT AVOIDANCE: a careful QB wants a wider window)
     if (clock < tRead(C.ri) + C.readS) return heat > 0.6 || blitzClose ? cpu2Force(r) : null;
     C.ri++;
   }
   const last = C.reads.length ? tRead(C.reads.length - 1) + C.readS : C.set;
   if (clock < last + CPU2.clock * (C.type === 'mgr' ? 0.5 : 1) && heat < 0.6) { const r = C.reads[C.reads.length - 1]; if (r) { CPU_EYE.x = r.x; CPU_EYE.y = r.y; } return null; }
   C.done = true;   // nothing there: by his type (scrambler runs, gunslinger forces the tight window, the others check it down / throw it away)
-  if (C.type === 'gun') { const p = aiTarget(true); if (p) return p; }
-  if (C.type !== 'scr') { const out = C.reads[C.reads.length - 1]; if (out) { AI_ONLY = out; const p = aiTarget(true); AI_ONLY = null; if (p && p.sep >= 1) return p; } }
+  const ci = cpuDK(qb, 'cpuInt');   // (CPU INT AVOIDANCE: hard = no blind force, the ball goes away instead)
+  if (C.type === 'gun') { const p = aiTarget(true); if (p && p.sep >= Math.max(0, ci - 1) * 3.5) return p; }
+  if (C.type !== 'scr') { const out = C.reads[C.reads.length - 1]; if (out) { AI_ONLY = out; const p = aiTarget(true); AI_ONLY = null; if (p && p.sep >= ci) return p; } }
   return null;
 }
-function cpu2Force(r) { AI_ONLY = r; const p = aiTarget(true); AI_ONLY = null; if (p) ai.c2.hurry = true; return p; }   // (the rush is on him on this read: he takes it)
+function cpu2Force(r) { AI_ONLY = r; const p = aiTarget(true); AI_ONLY = null; const ci = cpuDK(qb, 'cpuInt'); if (p && ci > 1 && p.sep < 1.5 * ci && Math.random() < Math.min(0.9, (ci - 1) * 2)) return null; if (p) ai.c2.hurry = true; return p; }   // (CPU INT AVOIDANCE: a careful QB throws a covered man away instead)   // (the rush is on him on this read: he takes it)
 function aiOffense(dt) {
   if (!ai) ai = newAi();
   for (const k of AI_KEYS) HELD.ai[k] = false; heldSync();   // (perf job: the computer's presses live in its own map, HELD.ai; keys = every owner's, heldSync)
@@ -2719,7 +2720,8 @@ function aiPocket() {
 // the computer runner's taste in break-tackle moves: weights for a defender at this angle (a preference, never an impossibility)
 // AI_MOVE: base weights per move; spd / agi / str = how strongly those ratings pull (exponent-like, via rm); light / heavy = how much build tilts it
 // (light, fast, agile = spins and jukes; big and strong = trucks and stiff arms); odds = x how often a move is tried at all, cd = s between tries
-const AI_MOVE = { spin: 0.36, juke: 0.42, truck: 0.26, stiff: 0.26, hurdle: 0.03, spd: 0.35, agi: 0.45, str: 0.45, light: 0.9, heavy: 0.9, odds: 1.35, cd: 0.9 };
+const AI_MOVE = { spin: 0.36, juke: 0.42, truck: 0.26, stiff: 0.26, hurdle: 0.03, spd: 0.35, agi: 0.45, str: 0.45, light: 0.9, heavy: 0.9, odds: 1.35, cd: 0.9,
+  hurdleW: 0.55, hurdleOdds: 0.45, oddsK: 1.25 };   // playtest 2: hurdleW = the hurdle's weight while the tackler sits in the hurdle's window (HURDLE.minGap..maxGap yd: it was only ever offered inside DEF.moveRange 2.4, a 0.2 yd sliver); hurdleOdds = chance a beat to try one when only the hurdle is in range; oddsK = more moves overall
 function aiMoveWeights(c, d) {
   const hl = Math.hypot(c.vx, c.vy) || 1, hx = c.vx / hl || 1, hy = c.vy / hl || 0, dx = d.x - c.x, dy = d.y - c.y;
   const fwd = dx * hx + dy * hy, lat = Math.abs(dx * hy - dy * hx), front = fwd > 0 && lat < fwd * 0.6;
@@ -2749,16 +2751,21 @@ function aiRun(dt) {
     const s = toSideline(c) < 3 * YD ? (c.y < MID ? 1 : -1) : Math.sign(c.y - ahead.y) || 1;
     if (s > 0) keys.KeyS = true; else keys.KeyW = true;
     const dd2 = dist(ahead, c) || 1, closing = ((ahead.vx || 0) * (c.x - ahead.x) + (ahead.vy || 0) * (c.y - ahead.y)) / dd2;   // (how fast the defender is coming at him: moves go on a man who's really there, never at air)
-    if (!tut && dd2 < DEF.moveRange * YD && closing > 1.5 * YD && ai.mv <= 0 && !ahead.action) {
-      ai.mv = AI_MOVE.cd;
+    const mIn = dd2 < DEF.moveRange * YD, hIn = dd2 >= HURDLE.minGap * YD && dd2 <= HURDLE.maxGap * YD;   // (playtest 2: the hurdle has its own window, farther out than the other moves)
+    if (!tut && (mIn || hIn) && closing > 1.5 * YD && ai.mv <= 0 && !ahead.action) {
+      ai.mv = AI_MOVE.cd / cpuDK(c, 'cpuMvTry');   // (CPU MOVE TRIES)
       if (c.x > FIELD - 2.5 * YL || (c === qb && down === 4 && c.x < lineToGain && c.x + 3.2 * YD >= lineToGain)) runAction('Tab');   // (the goal line, or the computer QB diving for the 4th-down marker)
-      else if (Math.random() < Math.max(0.2, Math.min(0.92, DEF.moveOdds * AI_MOVE.odds * (c === qb ? DEF.qbMoves : 1) * (1 + 0.1 * cpuEdge())))) {
+      else if (!mIn && c.x > FIELD - 2.5 * YL) ai.mv = 0;   // (out in the hurdle window by the goal line: wait for the dive)
+      else if (Math.random() < Math.max(0.2, Math.min(0.95, DEF.moveOdds * AI_MOVE.odds * AI_MOVE.oddsK * (c === qb ? DEF.qbMoves : 1) * (1 + 0.1 * cpuEdge()) * cpuDK(c, 'cpuMvTry'))) * (mIn ? 1 : AI_MOVE.hurdleOdds)) {
         // (everything the player can do: spin, juke, truck, stiff arm; his speed picks the jukes and spins, his strength the trucks and stiff arms)
         // (the move depends on where he's coming from: from the side a stiff arm; head-on a juke, spin or truck, and rarely a hurdle.
         //  Build and speed set the taste: a big back trucks and almost never hurdles, a light quick one jukes and spins; nothing is ruled out)
-        const w = aiMoveWeights(c, ahead), tot = w.spin + w.juke + w.truck + w.stiff + w.hurdle;
+        const w = aiMoveWeights(c, ahead);
+        if (hIn && w.hurdle > 0) w.hurdle *= AI_MOVE.hurdleW / AI_MOVE.hurdle; else w.hurdle = 0;   // (a hurdle only where it can clear him)
+        if (!mIn) w.spin = w.juke = w.truck = w.stiff = 0;   // (out of reach of the rest: the hurdle or nothing)
+        const tot = w.spin + w.juke + w.truck + w.stiff + w.hurdle;
         let r = Math.random() * tot;
-        if ((r -= w.spin) < 0) runAction('KeyR'); else if ((r -= w.juke) < 0) runAction(s > 0 ? 'KeyS' : 'KeyW'); else if ((r -= w.truck) < 0) ai.truckUntil = clock + 0.6; else if ((r -= w.stiff) < 0) ai.stiffUntil = clock + 0.8; else runAction('KeyE');
+        if ((r -= w.spin) < 0) runAction('KeyR'); else if ((r -= w.juke) < 0) runAction(s > 0 ? 'KeyS' : 'KeyW'); else if ((r -= w.truck) < 0) ai.truckUntil = clock + 0.6; else if ((r -= w.stiff) < 0) ai.stiffUntil = clock + 0.8; else if (w.hurdle > 0) runAction('KeyE');
       }
     }
   }
@@ -3102,9 +3109,9 @@ function update(dt) {  if (dt <= 0 || FT.ask) return;   // (field tutorial: the 
     game.fastRunoff = false;
     if (!game.over && !game.pendingQuarter) proceed();
   }
-  { const L = updList(dl, recs, back7); for (let i = 0; i < L.length; i++) { const r = L[i]; if (r.swimLeft > 0) r.swimLeft = Math.max(0, r.swimLeft - dt); } }   // the swim's arm-over
-  { const A = allPlayers(); for (let i = 0; i < A.length; i++) { const q = A[i]; if (q.rlk && q.rlt < q.rld) q.rlt += dt; } }   // (v0.81 move looks' clocks)
-  for (const r of defenders()) { if (r.spinFx > 0) r.spinFx = Math.max(0, r.spinFx - dt); if (r.bullFx > 0) r.bullFx = Math.max(0, r.bullFx - dt); }
+  { const A = allPlayers(); for (let i = 0; i < A.length; i++) { const q = A[i]; if (q.rlk && q.rlt < q.rld) q.rlt += dt;   // (v0.81 move looks' clocks)
+      if (q.falterUntil > clock && !(q.stumU >= clock)) stumNote(q); else if (q.falterUntil > (q.stumU || 0)) q.stumU = q.falterUntil;   // (playtest 3: a new stumble's look, picked once)
+      if (q.swimLeft > 0) q.swimLeft = Math.max(0, q.swimLeft - dt); if (q.spinFx > 0) q.spinFx = Math.max(0, q.spinFx - dt); if (q.bullFx > 0) q.bullFx = Math.max(0, q.bullFx - dt); } }   // (playtest 3: the swim's arm-over, the spin's squash, the bull's wiggle for EVERY man: a punt's rushers are recs / ols / qb, and those were never ticked down (stuck in the look, no arm pump))
   if (fgExit.length && state !== 'kick' && state !== 'pre' && state !== 'punt') { slSubFlush(); fgExit = []; }   // (anyone still walking off finishes as a sideline person: slSubFlush)   // (the swapped-out players' stand-ins only exist during a unit change: never left standing as duplicates once the next play is under way)
   if (state !== 'pre' && state !== 'done') recordSnap();
   // a simmed game ticks itself along
@@ -3290,10 +3297,10 @@ function update(dt) {  if (dt <= 0 || FT.ask) return;   // (field tutorial: the 
     } else if (holder.hasBall && holder.catchFx && holder.catchFx.style === 'helmetPin' && clock >= holder.catchFx.t && clock - holder.catchFx.t < HELMET_PIN.hold && (!a || a === 'jump')) {
       // helmet catch: pinned against his helmet with one hand
       ball.tucked = false; ball.x = holder.x + figX(holder, HELMET_PIN.x) * holder.face; ball.y = holder.y; ball.z = holder.z + figZ(holder, HELMET_PIN.z);
-    } else if (holder.hasBall && holder.catchFx && holder.catchFx.style === 'pickJuggle' && clock >= holder.catchFx.t && clock - holder.catchFx.t < PICK_JUGGLE.dur && (!a || a === 'jump' || a === 'swat')) {
-      // a juggled pick (looks only, v0.43): bobbled twice over his head, then pulled down into his hands
-      const e = clock - holder.catchFx.t, b = Math.abs(Math.sin(e * Math.PI / PICK_JUGGLE.bob)), dn = smooth01((e - PICK_JUGGLE.down) / (PICK_JUGGLE.dur - PICK_JUGGLE.down));
-      ball.tucked = false; ball.x = holder.x + figX(holder, (4 + 4 * dn) * S) * holder.face; ball.y = holder.y; ball.z = holder.z + figZ(holder, (25 + PICK_JUGGLE.h * b * (1 - dn) - 16 * dn) * S); ball.rot = e * 9;
+    } else if (holder.hasBall && holder.catchFx && JUGGLE_BY[holder.catchFx.style] && clock >= holder.catchFx.t && clock - holder.catchFx.t < JUGGLE_BY[holder.catchFx.style].dur && (!a || a === 'jump' || a === 'swat')) {
+      // a juggled pick (looks only, v0.43): bobbled twice over his head, then pulled down into his hands; v0.83 the catch bobble (BOBBLE) on the same path
+      const J = JUGGLE_BY[holder.catchFx.style], e = clock - holder.catchFx.t, b = Math.abs(Math.sin(e * Math.PI / J.bob)), dn = smooth01((e - J.down) / (J.dur - J.down));
+      ball.tucked = false; ball.x = holder.x + figX(holder, (J.x0 + J.xd * dn) * S) * holder.face; ball.y = holder.y; ball.z = holder.z + figZ(holder, (J.z0 + J.h * b * (1 - dn) + J.zd * dn) * S); ball.rot = e * 9;
     } else if (clasp) {
       // just caught: still out in front of his chest in both hands
       ball.x = holder.x + figX(holder, 12 * S) * holder.face; ball.y = holder.y; ball.z = holder.z + figZ(holder, 9 * S);

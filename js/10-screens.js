@@ -2453,8 +2453,10 @@ function schedFlag(x, y) {   // the map's end: a little pennant on a pole
 }
 // --- league screen (v0.72): SCHEDULE over the home schedule -> AFC / NFC standings, every game week by week, the playoff picture (screen 'league')
 const LGV = { tab: 'AFC', wk: 1 };
-const LGV_ROSTERS = { x: 1128, y: 14, w: 140, h: 56 };   // (v0.81 ROSTERS: any team's roster, what the roster title used to do)
-const LGV_TABS = [['AFC', 'AFC'], ['NFC', 'NFC'], ['SCHED', 'SCHEDULE'], ['PO', 'PLAYOFFS']].map(([t, l], i) => ({ t, l, x: 330 + i * 200, y: 14, w: 186, h: 56 }));
+const LGV_ROW = { x0: 300, x1: 1264, gap: 12, y: 10, h: 64 };   // playtest 2: the five top tabs share the paper's width right of the title, equal sizes and gaps (x1 = clear of the paper's right edge)
+const lgvTabAt = i => { const R = LGV_ROW, w = (R.x1 - R.x0 - 4 * R.gap) / 5; return { x: Math.round(R.x0 + i * (w + R.gap)), y: R.y, w: Math.round(w), h: R.h }; };
+const LGV_ROSTERS = lgvTabAt(4);   // (v0.81 ROSTERS: any team's roster, what the roster title used to do)
+const LGV_TABS = [['AFC', 'AFC'], ['NFC', 'NFC'], ['SCHED', 'SCHEDULE'], ['PO', 'PLAYOFFS']].map(([t, l], i) => Object.assign({ t, l }, lgvTabAt(i)));
 const LGV_ARROWS = [{ x: 470, y: 96, w: 56, h: 48 }, { x: 754, y: 96, w: 56, h: 48 }];
 const LGV_ME = 'rgba(255,226,90,0.55)';   // (your team's row)
 function lgvOpen() { LGV.wk = Math.min(SEASON_WEEKS, Math.max(1, season.week)); results.screen = 'league'; }
@@ -2468,8 +2470,8 @@ function drawLeague() {
   const T = seasonTable(), me = season.team;
   ctx.fillStyle = RES.line; ctx.font = 'bold 38px monospace'; ctx.textAlign = 'left'; ctx.textBaseline = 'middle';
   ctx.fillText('LEAGUE', 60, 42, 250);
-  LGV_TABS.forEach(b => menuBtn(b, b.l, LGV.tab === b.t ? SEL : RES.bright, 22));
-  menuBtn(LGV_ROSTERS, 'ROSTERS', RES.bright, 22);
+  LGV_TABS.forEach(b => menuBtn(b, b.l, LGV.tab === b.t ? SEL : RES.bright, 24));
+  menuBtn(LGV_ROSTERS, 'ROSTERS', RES.bright, 24);
   ctx.textBaseline = 'middle';
   if (LGV.tab === 'AFC' || LGV.tab === 'NFC') lgvStandings(LGV.tab, T, me);
   else if (LGV.tab === 'SCHED') lgvSchedule(me);
@@ -2929,7 +2931,7 @@ try { Object.assign(rosterUI, JSON.parse(localStorage.getItem(RUI_KEY)) || {}); 
 rosterView.side = rosterUI.side === 'def' ? 'def' : 'off';
 const rosterUISave = () => { try { localStorage.setItem(RUI_KEY, JSON.stringify({ side: rosterUI.side, view: rosterUI.view })); } catch (e) {} };
 const posList = side => [null, ...new Set((SIDE_SLOTS[side] || []).filter(g => g !== 'P'))];
-const ROSTER_VIEW_TAB = { x: 228, y: 20, w: 140, h: 44 };   // (v0.81: the AUTO button's size)   // the roster's FORMATION / SIMPLE toggle: beside OFFENSE (top right belongs to the credits / XP boxes)
+const ROSTER_VIEW_TAB = { x: 235, y: 20, w: 140, h: 44 };   // (playtest 2: centred in the gap between OFFENSE and the title, as AUTO is between the title and the credits box)   // (v0.81: the AUTO button's size)   // the roster's FORMATION / SIMPLE toggle: beside OFFENSE (top right belongs to the credits / XP boxes)
 const ROSTER_TABS = { off: { x: 20, y: 12, w: 200, h: 60 }, def: { x: W - 220, y: 12, w: 200, h: 60 } };
 const ROSTER_CARDS = Array.from({ length: 8 }, (_, i) => ({ x: 61 + (i % 4) * 296, y: 96 + Math.floor(i / 4) * 264, w: 270, h: 248 }));
 const ROSTER_ARROWS = [{ x: 4, y: 300, w: 46, h: 90 }, { x: W - 50, y: 300, w: 46, h: 90 }];
@@ -3469,7 +3471,7 @@ function drawRoster() {
     ctx.fillStyle = RES.line; ctx.font = 'bold 36px monospace'; ctx.textAlign = 'center'; ctx.textBaseline = 'middle';
     let fs = 36; while (fs > 20 && ctx.measureText(title).width > b.w - 150) ctx.font = `bold ${--fs}px monospace`;
     ctx.fillText(title, b.x + b.w / 2, b.y + 30);
-    ctx.font = 'bold 13px monospace'; ctx.fillStyle = RES.dim; { const tip = wsdFrOn() ? (TOUCH ? 'tap to edit' : 'click to edit') : 'click to view another team'; ctx.fillText(wkStats ? `${NFL[team].city.toUpperCase()}  -  ${tip}` : tip, b.x + b.w / 2, b.y + 58); }   // (v0.81: in a franchise the title opens the EDIT menu; ROSTERS on the league screen views other teams)
+    ctx.font = 'bold 13px monospace'; ctx.fillStyle = RES.dim; { const tip = wsdFrOn() ? (suspended ? 'finish the game to edit' : TOUCH ? 'tap to edit' : 'click to edit') : 'click to view another team'; ctx.fillText(wkStats ? `${NFL[team].city.toUpperCase()}  -  ${tip}` : tip, b.x + b.w / 2, b.y + 58); }   // (v0.81: in a franchise the title opens the EDIT menu; ROSTERS on the league screen views other teams)
     drawLogo(team, b.x + 40, b.y + b.h / 2, 46); drawLogo(team, b.x + b.w - 40, b.y + b.h / 2, 46);
   });
   if (rosterView.side !== 'upg') {   // (the upgrades list shows both sides together: no tabs) left = OFFENSE / DEFENSE toggle, right = FORMATION / SIMPLE view (defense: simple only)
@@ -3736,8 +3738,8 @@ function fvCands(team, pg, i, cur, holder) {   // the slot's list: the man in it
 }
 const FV_AUTO_BTN = { x: FV.box.x + 10, y: FV.box.y + FV.box.h - 44, w: 110, h: 34 };   // AUTO: small overlay in the view's bottom left (across from the zoom / pan hint); your franchise only
 const FV_AUTO_B = [{}, {}];
-const FV_AUTO_SPOTS = { form: { x: 960, y: 20, w: 140, h: 44 },   // (v0.81: the formation view's AUTO sits where the offense / defense lists have it)
-  simple: { x: 1050, y: 632, w: 200, h: 68 }, list: { x: 960, y: 20, w: 140, h: 44 } };   // list = the roster's defense list (top, beside the credits box; its menu opens downward)   // formation view = the overlay; the in-game depth chart's simple list = bottom right
+const FV_AUTO_SPOTS = { form: { x: 935, y: 20, w: 140, h: 44 },   // (v0.81: the formation view's AUTO sits where the offense / defense lists have it)
+  simple: { x: 1050, y: 632, w: 200, h: 68 }, list: { x: 935, y: 20, w: 140, h: 44 } };   // list = the roster's defense list (top, beside the credits box; its menu opens downward)   // formation view = the overlay; the in-game depth chart's simple list = bottom right
 // AUTO: your team, formation view (roster or depth chart) or the depth chart's simple list (never the roster's simple list); it also moves the button to that view's spot
 const rosterAutoOn = team => unlOn('form') && rosterAutoOn0(team);   // (v0.77: AUTO opens with the FORMATION view)
 const rosterAutoOn0 = team => { const fv = formView(), dl = !fv && !dcg && (rosterView.side === 'def' || rosterView.side === 'off'); Object.assign(FV_AUTO_BTN, fv ? FV_AUTO_SPOTS.form : dl ? FV_AUTO_SPOTS.list : FV_AUTO_SPOTS.simple); return depthOwn(team) && !rosterView.statsOnly && rosterView.side !== 'upg' && (fv || !!dcg || dl); };   // (the offense / defense lists too: AUTO ALL at once, no menu)

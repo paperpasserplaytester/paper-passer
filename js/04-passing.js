@@ -33,6 +33,7 @@ function maxThrow(dx, dy) {
   const d = Math.hypot(dx, dy) || 1, ux = dx / d, uy = dy / d;
   const arm = 1 + RATE_K.armRange * rz(thrower(), 'pow');   // (throw power rating: a big arm goes much further; a weak one is cushioned)
   let m = MAX_THROW * (0.6 + 0.4 * Math.max(0, ux)) * (arm >= 1 ? Math.min(arm, ARM_RANGE.max) : Math.max(ARM_RANGE.min, 1 - (1 - arm) * ARM_RANGE.low));
+  m *= cpuDK(thrower(), 'cpuArm');   // (CPU QB ARM: the computer's QB only; ARM_RANGE caps above)
   if (xfOn(thrower(), 'armCannon')) m += XFX.armCannon * YL;
   // uses his eased velocity (qb.rvx/rvy), so the range shrinks gradually as he gets moving rather than snapping
   const vx = qb.rvx || 0, vy = qb.rvy || 0, spd = Math.hypot(vx, vy);
@@ -1054,6 +1055,9 @@ function tipStyle(d, opts) {
     else if (d.bpK === 'top' && st === 'rake') st = 'pbuOver';
     else if (d.bpK === 'under' && (st === 'rake' || st === 'pbuOver')) st = 'lunge';
   }
+  if (MOVE_LOOK.jump2.on && !one && !dl.includes(d) && d.role !== 'LB' && (st === 'lunge' || st === 'chop' || st === 'backhand') && tlH(runPid, d.num, 81) < MOVE_LOOK.jump2.swat) {   // (v0.83 looks: the swat carries through, his man's gloves close on air a beat late; a hash, no new rolls)
+    st = 'swatFollow'; if (tgt && tgt !== d && !tgt.hasBall) tgt.catchFx = { style: 'emptyClose', t: clock + 0.12 };
+  }
   if (dl.includes(d) && d.engaged) st = 'tipSwat';   // (still locked on his blocker: one arm breaks free)
   if (MOVE_LOOK.force.tip && TIP_ST[MOVE_LOOK.force.tip]) st = MOVE_LOOK.force.tip;   // (the MOVES test)
   if (one && st !== 'one' && !(TIP_ST[st] && (TIP_ST[st].one || TIP_ST[st].oneOk))) st = 'one';   // (a one-handed stab stays one-handed)
@@ -1615,6 +1619,7 @@ function sack(r) {
       }
     }
   }
+  sackLookPick(qb, r, !!aim || !!(r.act && r.act.punch));   // (v0.83 looks only: hash picks)
   endPlay(`${big ? 'BOOM!  ' : ''}SACKED by ${who(r)}! -${Math.round((los - qb.x) / YL)} yds`, qb.x);
 }
 
@@ -1646,6 +1651,7 @@ function hitAsHeThrows() {
   ball.wob = true;   // (looks only: knocked as it left his hand, the ball wobbles in the air)
   tackleSfx(qb.act.launch);
   injuryHit(qb, qb.act.launch ? 'stick' : 'sack');
+  sackLookPick(qb, r, true);   // (v0.83 looks only: the arm chop)
 }
 
 // --- movement helpers --------------------------------------------------------------

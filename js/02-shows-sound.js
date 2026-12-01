@@ -48,7 +48,7 @@ function tapeFill(o, p, K) {
   o.rlk = p.rlk; o.rlt = p.rlt; o.rld = p.rld; o.runWin = p.runWin; o.gs = p.gs; o.pulling = p.pulling; o.stam = p.stam; o.bl2i = p.engaged ? tapeMate(p) : -1;
   o.oneArm = !!p.oneArm; o.oneHanded = !!p.oneHanded; o.hang = p.hang || 0; o.crease = p.crease ? tapeShift(p.crease, K && K.crease, 't') : null; o.ripFrom = p.ripFrom ? tapeShift(p.ripFrom, K && K.ripFrom, 't') : null;   // (v0.82 tape audit: looks drawPlayer reads that change in a play)   // (v0.82: the rush / block looks and what they read are on the tape: a replay showed none)
   o.refToss = p.refToss || 0; o.refTossK = p.refTossK || 0; o.armsUp = !!p.armsUp;   // (big job: the hand-off to an official and kick-block hands are on the tape too: a replay used to keep the live arm up the whole way)
-  o.showLast = p.showLast || null; o.showEnd = p.showEnd != null ? rec.t - (clock - p.showEnd) : null; o.falterUntil = rec.t + ((p.falterUntil || 0) - clock); o.stumbleRec = p.stumbleRec != null ? rec.t - (clock - p.stumbleRec) : null;
+  o.showLast = p.showLast || null; o.showEnd = p.showEnd != null ? rec.t - (clock - p.showEnd) : null; o.falterUntil = rec.t + ((p.falterUntil || 0) - clock); o.falterT0 = p.falterT0 != null ? rec.t + (p.falterT0 - clock) : null; o.stumL = p.stumL; o.stumX = p.stumX; o.stumN = p.stumN; o.pullT = p.pullT != null ? rec.t - (clock - p.pullT) : null; o.stumbleRec = p.stumbleRec != null ? rec.t - (clock - p.stumbleRec) : null;
   return o;
 }
 const TAPE_S = [];   // (captureFrame's scratch copies, one per slot: only ever diffed, never taped)
@@ -272,15 +272,15 @@ function stepReplay(dt, scrub = 0) {
   const intro = rec.intro;
   if (intro && !scrub) {
     intro.t += dt;
-    const e = smooth01(intro.t / intro.dur), startCam = fr[fr.length - 1].cam;   // (the camera eases to the shot of where the play ended, then the tape rewinds to the start)
+    const ri = revOn() && !hl ? revEndI(fr) : fr.length - 1, e = smooth01(intro.t / intro.dur), startCam = fr[ri].cam;   // (playtest 3: a booth review eases to the whistle's shot, never the celebration's)   // (the camera eases to the shot of where the play ended, then the tape rewinds to the start)
     const zt = replayZoom() * replayUserZoom, ze = Math.exp(Math.log(intro.z) + (Math.log(zt) - Math.log(intro.z)) * e);
     camX = intro.x + (startCam[0] + replayPan.x - intro.x) * e;
     camY = intro.y + (MID + replayPan.y - intro.y) * e;
     zoom = ze / userZoom; passPull = 1;
     if (intro.t < intro.dur) return;
     // the rewind: the whole play runs backward, fast, to its starting spots, then the replay rolls
-    const endT = fr[fr.length - 1].t;
-    rec.intro = null; rec.rt = endT; rec.idx = fr.length - 1; rec.rewind = { t: 0, dur: Math.max(REWIND_MIN, Math.min(REWIND_MAX, endT / REWIND_SPEED)), endT };
+    const endT = fr[ri].t;   // (playtest 3: a review rewinds from the whistle)
+    rec.intro = null; rec.rt = endT; rec.idx = ri; rec.rewind = { t: 0, dur: Math.max(REWIND_MIN, Math.min(REWIND_MAX, endT / REWIND_SPEED)), endT };
   }
   rec.intro = null;
   if (rec.rewind) {
@@ -738,7 +738,7 @@ function hsCrowd(k) {
 // the reel's crowd pops: each moment of a clip gets the reaction it would get live (HLREEL.pop: level, a touchdown / turnover layers two clips,
 // a big hit or a move draws the ooh), for the team it was good for (the home crowd cheers its own, boos / groans the other)
 // (sound job D4: a clip's fav is the real you; the halftime show runs before proceed's unflip, so on a half that ended on their drive MATCH is still flipped)
-const HALF_CROWD = 0.1;   // (v0.81) the idle bed's level through the whole halftime show, nothing else
+const HALF_CROWD = 0.22;   // (v0.81) the idle bed's level through the whole halftime show, nothing else (playtest 2: 0.1 read as silence, near CROWD_SFX.base now)
 const hsHalfQuiet = () => !!HT && !HT.pre;
 const hsFavNow = f => (twoP && twoP.flipped ? (f === 'you' ? 'opp' : 'you') : f);
 function hsPop(c, k) {
@@ -1229,7 +1229,8 @@ function lgClipNext() {   // on to the next staged clip (false = that was the la
 // swapped back (lgSwap: MATCH + kits, game, exhibition, results, ...), so the matchup screen and PLAY never see the sandbox; PLAY / leaving the screen
 // just drops the job (the real newGame rebuilds the engine). LG_SAND gates the side effects inside a slice: player stats (pstRec / pstInit), goals,
 // Star Factor events, injuries, celebrations; sound is muted (SETTINGS.volume 0). The tapes play as a reel segment (hsBuild) and are freed in hsEnd.
-const LG_TAPE = { ms: 6, dt: 1 / 50, maxT: 16, tries: 6, triesK: { pick: 12, sack: 8, rush: 12 }, sackHold: 5.5, kinds: ['pass', 'rec', 'rush', 'pick', 'sack'],   // sackHold = s a sack line's QB holds the ball (his throw clock), so the rush can get home
+const LG_TAPE = { ms: 6, msTouch: 3, photoGap: 300, dt: 1 / 50,   // (playtest 3: msTouch = a phone's slice budget; photoGap = ms between two league photos)
+  maxT: 16, tries: 6, triesK: { pick: 12, sack: 8, rush: 12 }, sackHold: 5.5, kinds: ['pass', 'rec', 'rush', 'pick', 'sack'],   // sackHold = s a sack line's QB holds the ball (his throw clock), so the rush can get home
   from: { pass: [26, 56], rec: [26, 56], rush: [28, 62], pick: [25, 60], sack: [25, 60] } };   // ms = sandbox time a frame; dt = its step; maxT = s a try may run; tries = per line; from = their yard line a try starts on
 let LG_SAND = false, LGJ = null;
 const LG_TAPES = new Map();
@@ -1255,7 +1256,8 @@ function lgSwap(on) {
   if (on) {
     J.real = lgGrab(); J.knobs = { vol: SETTINGS.volume, sd: SETTINGS.simDefense, idle: DEF.idle };
     if (J.sand) lgPut(J.sand);
-    else { exhibition = { from: 'lg', lg: true, diff: 'NORMAL', saved: { you: MATCH.you, opp: MATCH.opp, youKit: MATCH.youKit, oppKit: MATCH.oppKit, home: MATCH.home } }; results = null; simMode = 'none'; HT = null; }
+    else { results = null; simMode = 'none'; HT = null; }
+    if (!exhibition || !exhibition.lg) exhibition = { from: 'lg', lg: true, diff: 'NORMAL', saved: { you: MATCH.you, opp: MATCH.opp, youKit: MATCH.youKit, oppKit: MATCH.oppKit, home: MATCH.home } };   // (playtest 3: a sandbox play that ended its 'game' cleared it, and the next try's start threw (forceInt))
     SETTINGS.volume = 0; SETTINGS.simDefense = false; DEF.idle = 0; LG_SAND = true;
     J.awr = aiWantsRun; aiWantsRun = () => { const q = LGJ && LGJ.list[LGJ.i], k = q && q.kind; return k === 'rush' ? true : k ? false : J.awr(); };   // (the call fits the line: a run for a back's line, a pass for the rest; put back in the swap out)
   } else {
@@ -1289,7 +1291,13 @@ function lgTryEnd(e) {   // the play is over: keep it if it matches the line (th
 }
 function lgTake(e, clip) { if (clip) { LG_TAPES.set(lgKey(e), clip); PHOTO_LGQ.push({ e, clip }); } const J = LGJ; J.i++; J.n = 0; J.best = null; J.cur = null; }
 function lgTapeTick() {   // (frame(), every frame: starts / steps / drops the job)
-  if (PHOTO_LGQ.length) { if (results && results.screen === 'matchup' && game.over && !hl) photoLgTick(); else if (!results || results.screen !== 'matchup') PHOTO_LGQ.length = 0; }   // (a found tape's picture for the Post: one a frame, between slices)
+  mtWatch();
+  // playtest 3: nothing heavy during the matchup entrance (mtSettled), the game warm-up goes first (warmDone), and ONE heavy item a frame:
+  // the clip list, a try's start (newGame), a slice of steps, a clip kept (hsTape), a photo shot, or a photo's levels + encode
+  if (PHOTO_LGQ.length || PHOTO_LGF) { if (!results || results.screen !== 'matchup') { PHOTO_LGQ.length = 0; PHOTO_LGF = null; } }
+  if (LGJ && (!results || results.screen !== 'matchup' || exhibition || !game.over)) LGJ = null;   // (PLAY, SIM, another screen: the job is dropped; the real newGame rebuilds the engine)
+  if (!results || results.screen !== 'matchup' || !game.over || !mtSettled() || !warmDone()) return;
+  if (PHOTO_LGF || PHOTO_LGQ.length && !hl && performance.now() - PHOTO_LGT >= LG_TAPE.photoGap) { photoLgTick(); mtHeavyT = performance.now(); return; }   // (a found tape's picture for the Post: its own frame, a gap between two)
   if (!LGJ) {
     if (!season || exhibition || tut || ONL.on || !results || results.screen !== 'matchup' || suspended || !game.over || MATCH.playoff || !htOn('league') || SETTINGS.replays === 'NONE' || liteLevel() >= 2) return;
     const key = `${LEAGUE.year}:${season.week}`; if (LG_TAPE.done === key) return;
@@ -1297,22 +1305,24 @@ function lgTapeTick() {   // (frame(), every frame: starts / steps / drops the j
     let list = null; try { list = hsLgClips(); } catch (err) {}
     list = (list || []).filter(e => LG_TAPE.kinds.includes(e.kind));
     if (list.length) LGJ = { list, i: 0, n: 0, best: null, cur: null, sand: null, real: null };
-    return;
+    mtHeavyT = performance.now(); return;
   }
   if (!results || results.screen !== 'matchup' || exhibition || !game.over || LGJ.i >= LGJ.list.length) { LGJ = null; return; }   // (PLAY, SIM, another screen, or all done: the job is dropped; the real newGame rebuilds the engine)
-  lgSlice();
+  lgSlice(); mtHeavyT = performance.now();
 }
-function lgSlice() {   // one frame's share: the sandbox in, plays stepped for LG_TAPE.ms, the sandbox out
-  const t0 = performance.now();
+function lgSlice() {   // one frame's share: the sandbox in, ONE of: a try's start / a kept clip / plays stepped for the budget; the sandbox out
+  const t0 = performance.now(), ms = typeof TUI !== 'undefined' && TUI.on ? LG_TAPE.msTouch : LG_TAPE.ms;
   lgSwap(true);
   try {
-    while (performance.now() - t0 < LG_TAPE.ms && LGJ.i < LGJ.list.length) {
-      const e = LGJ.list[LGJ.i];
-      if (!LGJ.cur) { lgTryStart(e); continue; }
-      if (e.kind === 'sack' && ai && ai.snapped && !LGJ.cur.held) { ai.throwAt = Math.max(ai.throwAt || 0, LG_TAPE.sackHold); LGJ.cur.held = true; }
-      update(LG_TAPE.dt); LGJ.cur.t += LG_TAPE.dt;
+    const e = LGJ.list[LGJ.i], C = LGJ.cur;
+    if (!C) lgTryStart(e);   // (newGame + kits + twoPlayerBall: a slice of its own)
+    else if (C.end) lgTryEnd(e);   // (hsTape: a slice of its own)
+    else while (performance.now() - t0 < ms) {   // (the same calls in the same order as before, only spread over more frames)
+      if (e.kind === 'sack' && ai && ai.snapped && !C.held) { ai.throwAt = Math.max(ai.throwAt || 0, LG_TAPE.sackHold); C.held = true; }
+      update(LG_TAPE.dt); C.t += LG_TAPE.dt;
       const over = state === 'done' && rec && rec.doneT >= REPLAY_TAIL, bad = ['kick', 'punt', 'kickoff', 'sim'].includes(state) || fourthPending || game.over;
-      if (over || bad || LGJ.cur.t > LG_TAPE.maxT) { if (over) lgTryEnd(e); else { LGJ.n++; LGJ.cur = null; if (LGJ.n >= (LG_TAPE.triesK[e.kind] || LG_TAPE.tries)) lgTake(e, LGJ.best); } }
+      if (over) { C.end = true; break; }
+      if (bad || C.t > LG_TAPE.maxT) { LGJ.n++; LGJ.cur = null; if (LGJ.n >= (LG_TAPE.triesK[e.kind] || LG_TAPE.tries)) lgTake(e, LGJ.best); break; }
     }
   } catch (err) { console.warn('league tapes', err); LGJ.i = LGJ.list.length; }
   lgSwap(false);
@@ -2157,17 +2167,17 @@ function pfBake(s) {   // once a card: the title, the labels and the names / foo
   B.title = ctxBake(90, 20, 1100, 90, () => { ctx.font = 'bold 46px monospace'; ctx.textAlign = 'center'; ctx.textBaseline = 'middle'; pfOut(o.title, 640, 60, '#f6f3e8', 8, 1100); });
   for (const r of o.rows) B.nums.push([pfParse(r[1]), pfParse(r[2])]);
   if (o.rows.length) B.lab = ctxBake(440, P.rowY - 28, 400, o.rows.length * P.rowStep, () => {
-    ctx.font = 'bold 17px monospace'; ctx.textAlign = 'center'; ctx.textBaseline = 'middle';
+    ctx.font = '17px monospace'; ctx.textAlign = 'center'; ctx.textBaseline = 'middle';
     o.rows.forEach((r, i) => pfOut(r[0], 640, P.rowY + i * P.rowStep, '#f6f3e8', 5, 300));
   });
   if (o.lines && o.lines.length) B.lab = ctxBake(40, 160, 1200, 420, () => {
-    ctx.font = 'bold 24px monospace'; ctx.textAlign = 'center'; ctx.textBaseline = 'middle';
+    ctx.font = '24px monospace'; ctx.textAlign = 'center'; ctx.textBaseline = 'middle';
     o.lines.forEach(([t, tm], i) => pfOut(t, 640, 200 + i * 72, teamColor(tm), 6, 1150));
   });
   if ((o.names && !o.live) || o.foot) B.low = ctxBake(0, 516, W, 136, () => {
     ctx.textAlign = 'center'; ctx.textBaseline = 'middle';
-    if (o.names && !o.live) for (let i = 0; i < 2; i++) { const x = i ? P.colR : P.colL; pfTape(x, 604, 470, 54, 31 + i * 97); ctx.fillStyle = RES.line; ctx.font = 'bold 26px monospace'; ctx.fillText(o.names[i], x, 598, 440); ctx.font = 'bold 13px monospace'; ctx.fillStyle = RES.dim; ctx.fillText(hsTn(o.teams[i]), x, 622, 440); }
-    if (o.foot) { ctx.font = 'bold 26px monospace'; pfOut(o.foot, 640, o.names && !o.live ? 542 : 600, '#ffd94a', 6, 1100); }
+    if (o.names && !o.live) for (let i = 0; i < 2; i++) { const x = i ? P.colR : P.colL; pfTape(x, 604, 470, 54, 31 + i * 97); ctx.fillStyle = RES.line; ctx.font = '26px monospace'; ctx.fillText(o.names[i], x, 598, 440); ctx.font = '13px monospace'; ctx.fillStyle = RES.dim; ctx.fillText(hsTn(o.teams[i]), x, 622, 440); }
+    if (o.foot) { ctx.font = '26px monospace'; pfOut(o.foot, 640, o.names && !o.live ? 542 : 600, '#ffd94a', 6, 1100); }
   });
 }
 const pfBlit = (c, dy) => { if (c) ctx.drawImage(c, c._x, c._y + (dy || 0), c._w, c._h); };
@@ -2188,7 +2198,7 @@ function pfNums(s, tau, dy) {   // the two columns counting up (with a small ove
   const u = Math.min(1, t / P.count), e = u >= 1 ? 1 : 1 + 2.2 * Math.pow(u - 1, 3) + 1.2 * Math.pow(u - 1, 2);
   ctx.save(); ctx.globalAlpha *= Math.min(1, t / 0.15);
   pfBlit(B.lab, dy);
-  ctx.font = 'bold 34px monospace'; ctx.textAlign = 'center'; ctx.textBaseline = 'middle';
+  ctx.font = '34px monospace'; ctx.textAlign = 'center'; ctx.textBaseline = 'middle';
   const o = B.o;
   for (let i = 0; i < o.rows.length; i++) {
     const r = o.rows[i], y = P.rowY + i * P.rowStep + dy, better = r[3] === r[4] ? 0 : (r[3] > r[4]) !== !!r[5] ? 0 : 1;
@@ -2200,7 +2210,7 @@ function pfNums(s, tau, dy) {   // the two columns counting up (with a small ove
       ctx.save(); ctx.strokeStyle = '#f6f3e8'; ctx.lineWidth = 2.5; ctx.beginPath(); ctx.ellipse(x, y + 1, 82, 25, -0.06, -2.2, -2.2 + 6.9 * kr); ctx.stroke(); ctx.restore(); } }
   }
   if (B.low) pfBlit(B.low, dy + 12 * (1 - Math.min(1, t / 0.2)));
-  if (o.live && o.names && dy === 0) { ctx.font = 'bold 26px monospace'; for (let c = 0; c < 2; c++) pfOut(o.names[c], PFS.nm[c].x, PFS.nm[c].y, teamColor(o.teams[c]), 6, 400); }
+  if (o.live && o.names && dy === 0) { ctx.font = '26px monospace'; for (let c = 0; c < 2; c++) pfOut(o.names[c], PFS.nm[c].x, PFS.nm[c].y, teamColor(o.teams[c]), 6, 400); }
   ctx.restore();
 }
 function pfCard(s, tau) {
@@ -2241,19 +2251,19 @@ function pfPath(D, tau, paper) {   // each team's run, one pencil line and score
   ctx.save(); ctx.textBaseline = 'middle';
   for (let c = 0; c < 2; c++) {
     const S = D[c], x0 = c ? 700 : 120, col = paper ? RES.line : '#f6f3e8';
-    ctx.textAlign = 'left'; ctx.font = 'bold 30px monospace';
+    ctx.textAlign = 'left'; ctx.font = '30px monospace';
     if (paper) { ctx.fillStyle = teamColor(S.team); ctx.fillText(hsTn(S.team), x0, 180, 300); } else pfOut(hsTn(S.team), x0, 180, teamColor(S.team), 6, 300);
-    ctx.font = 'bold 17px monospace'; const rec = `${S.seed ? '#' + S.seed + ' SEED  ' : ''}${S.rec}`;
+    ctx.font = '17px monospace'; const rec = `${S.seed ? '#' + S.seed + ' SEED  ' : ''}${S.rec}`;
     if (paper) { ctx.fillStyle = RES.dim; ctx.fillText(rec, x0, 212, 420); } else pfOut(rec, x0, 212, col, 4, 420);
     S.g.forEach((g, i) => {
       const y = 280 + i * 92, k = Math.min(1, Math.max(0, (tau - 0.4 - i * 1.0 - c * 0.5) / 0.35)); if (k <= 0) return;
       ctx.strokeStyle = k >= 1 ? '#e8b923' : (paper ? RES.line : '#f6f3e8'); ctx.lineWidth = 4; ctx.lineCap = 'round'; ctx.beginPath(); ctx.moveTo(x0, y);
       for (let j = 1; j <= 8; j++) { const u = Math.min(k, j / 8); ctx.lineTo(x0 + 220 * u, y + (pfRnd(i * 9 + j + c * 50) - 0.5) * 3); if (u >= k) break; }
       ctx.stroke();
-      ctx.font = 'bold 13px monospace'; if (paper) { ctx.fillStyle = RES.dim; ctx.fillText(PO_ROUNDS[g.r], x0, y - 18); } else pfOut(PO_ROUNDS[g.r], x0, y - 18, col, 4);
-      if (k >= 1) { ctx.font = 'bold 22px monospace'; const t = `W ${g.us}-${g.them}  ${hsTn(g.opp)}`; if (paper) { ctx.fillStyle = RES.line; ctx.fillText(t, x0 + 236, y, 300); } else pfOut(t, x0 + 236, y, col, 5, 300); }
+      ctx.font = '13px monospace'; if (paper) { ctx.fillStyle = RES.dim; ctx.fillText(PO_ROUNDS[g.r], x0, y - 18); } else pfOut(PO_ROUNDS[g.r], x0, y - 18, col, 4);
+      if (k >= 1) { ctx.font = '22px monospace'; const t = `W ${g.us}-${g.them}  ${hsTn(g.opp)}`; if (paper) { ctx.fillStyle = RES.line; ctx.fillText(t, x0 + 236, y, 300); } else pfOut(t, x0 + 236, y, col, 5, 300); }
     });
-    if (!S.g.length) { const t = po && po.round ? 'FIRST-ROUND BYE' : 'THE RUN STARTS HERE'; ctx.font = 'bold 20px monospace'; if (paper) { ctx.fillStyle = RES.dim; ctx.fillText(t, x0, 280); } else pfOut(t, x0, 280, col, 4); }
+    if (!S.g.length) { const t = po && po.round ? 'FIRST-ROUND BYE' : 'THE RUN STARTS HERE'; ctx.font = '20px monospace'; if (paper) { ctx.fillStyle = RES.dim; ctx.fillText(t, x0, 280); } else pfOut(t, x0, 280, col, 4); }
   }
   ctx.restore();
 }
@@ -3391,7 +3401,7 @@ function annDraw(showBot) {   // showBot = a show (HT): the box's bottom edge (c
   const now = annNow(), lite = annLite(), n = ANN.card, dk = darkOn();
   if (S.fcDark !== dk) { for (let j = 0; j < 2; j++) { freeCanvas(S.fc[j]); S.fc[j] = null; } if (S.card) { freeCanvas(S.card.b); freeCanvas(S.card.f); S.card = null; } annFreeLine(c); S.fcDark = dk; }   // (dark mode flipped: everything is baked again)
   const out = c.hold ? 1 : 1 - cClamp((now - (c.end + ANN.hold)) / ANN.fade); if (out <= 0) { S.rect = null; return; }
-  const kt = showBot == null && !pvpOn() && typeof keyTipsShown === 'function' && !!keyTipsShown();   // (v0.73: key tips up = top middle under the scoreboard, kept on screen)
+  const kt = false;   // (playtest 2: always top left; the key tips moved to the right, so the old top-middle spot is gone)
   let x = PAUSE_BTN.x, y = Math.max(bannerUp() ? TOP_BAR + ANN.bannerY : 0, kt ? TOP_BAR + ANN.midPad + (TOUCH ? ANN.touchY : 0) : (pvpOn() ? LEFT_TO_BTN.y + LEFT_TO_BTN.h + ANN.pvpGap : TOP_BAR + ANN.pad) + (TOUCH ? ANN.touchY : 0)),   /* (a banner up: the box sits under it) */   /* (two players: under the left timeout / audible buttons) */ pc = lite ? 1 : cBack((now - S.popAt) / ANN.pop);
   // bake the faces / card / bubble HERE, at the screen's own scale: baked inside the pop-in's scale (tiny on its first frames) they came out blurry and stayed so
   { const m = DM_P.getTransform.call(ctx), s0 = Math.round(Math.hypot(m.a, m.b) * 8) / 8 || 1, stale = cv => cv && cv._s < s0 - 0.01;
@@ -3589,10 +3599,13 @@ const DIFFICULTY = {
   BABY:    { def: 0.62, rz: -4,   sim: -5,   hit: 0.12, fum: 0.15, shed: 2.6,  cover: 0.45, drop: 3.5,  run: 0.55, stars: 0.5, brk: 2.6, pick: 0.12, pbu: 0.25, punch: 0.12 },   // (much much easier)
   EASY:    { def: 0.9,  rz: -0.7, sim: -1.7, hit: 0.5,  fum: 0.6,  shed: 1.35, cover: 0.66, drop: 1.7,  run: 0.8,  brk: 1.55, pick: 0.5,  pbu: 0.58, punch: 0.52 },
   NORMAL:  { def: 0.95, rz: -0.7, sim: -1.3, hit: 0.48, fum: 0.62, shed: 1.32, cover: 0.76, drop: 1.55,  run: 0.82, brk: 1.42, pick: 0.6, pbu: 0.66, punch: 0.62 },   // (easier again, twice: their defense covers, picks, hits and strips noticeably less)
-  HARD:    { def: 1.09, rz: 0.7,  sim: 1.05, hit: 1.3,  fum: 1.1,  shed: 0.85, cover: 1.24, drop: 0.68, run: 1.14, brk: 0.78, pick: 1.25, pbu: 1.15, punch: 1.2 },
-  EXTREME: { def: 1.16, rz: 1.5,  sim: 2.2,  hit: 1.8,  fum: 1.2,  shed: 0.7,  cover: 1.5,  drop: 0.42, run: 1.26, brk: 0.62, pick: 1.5,  pbu: 1.3,  punch: 1.45 },
-  UNFAIR:  { def: 1.42, rz: 4,    sim: 6,    hit: 3,    fum: 1.8,  shed: 0.36, cover: 1.95, drop: 0.14, run: 1.6, stars: 6, brk: 0.28, pick: 2.5, pbu: 2,   punch: 2.3 },   // (v0.51: PLAYBOOK LEGEND made much harder)
+  HARD:    { def: 1.09, rz: 0.7,  sim: 1.05, hit: 1.3,  fum: 1.1,  shed: 1.22, cover: 1.24, drop: 0.68, run: 1.14, brk: 0.78, pick: 1.25, pbu: 1.15, punch: 1.2 },
+  EXTREME: { def: 1.16, rz: 1.5,  sim: 2.2,  hit: 1.8,  fum: 1.2,  shed: 1.15, cover: 1.5,  drop: 0.42, run: 1.26, brk: 0.72, pick: 1.5,  pbu: 1.3,  punch: 1.45 },
+  UNFAIR:  { def: 1.42, rz: 4,    sim: 6,    hit: 3,    fum: 1.8,  shed: 1.05, cover: 1.95, drop: 0.14, run: 1.6, stars: 6, brk: 0.55, pick: 2.5, pbu: 2,   punch: 2.3 },   // (v0.51: PLAYBOOK LEGEND made much harder)
 };   // brk = x how often YOUR break-tackle moves (juke, spin, truck, stiff arm) beat a tackle (flipped on defense: their runner's)
+// v0.86: the hard side of the dice rolls (hit / pick / punch / fum / pbu) is capped at x NORMAL, drop floored at x NORMAL: difficulty should feel fair, not lucky
+const DIFF_LUCK_CAP = { keys: ['hit', 'pick', 'punch', 'fum', 'pbu'], HARD: 1.2, EXTREME: 1.35, UNFAIR: 1.5, od: 1.6, drop: { HARD: 0.83, EXTREME: 0.74, UNFAIR: 0.65, od: 0.6 } };
+for (const L of ['HARD', 'EXTREME', 'UNFAIR']) { const r = DIFFICULTY[L], n = DIFFICULTY.NORMAL; for (const k of DIFF_LUCK_CAP.keys) r[k] = Math.min(r[k], n[k] * DIFF_LUCK_CAP[L]); r.drop = Math.max(r.drop, n.drop * DIFF_LUCK_CAP.drop[L]); }
 const DIFF_ONE = { def: 1, rz: 0, sim: 0, hit: 1, fum: 1, shed: 1, cover: 1, drop: 1, run: 1, brk: 1, pick: 1, pbu: 1, punch: 1 };   // (untouched: the tutorial, a user-controlled defender in two-player)
 // --- difficulty sliders: one table, one resolver (diffLvl reads it; gameplay never reads the menu state).
 // Difficulty never touches ratings, stars or coaches: only margin for error, resources / rules, information and game context.
@@ -3622,6 +3635,11 @@ const DIFF_SLIDERS = [
   { key: 'youAwr',   group: 'MARGIN FOR ERROR', label: 'PLAYER AWARENESS',  side: 'you',  e: 1.15, n: 1, h: 0.9,  o: 0.85, step: 0.05, w: 1, fmt: 'x', note: 'how much AWARENESS pays off' },
   { key: 'cpuAwr',   group: 'MARGIN FOR ERROR', label: 'CPU AWARENESS',     side: 'them', e: 0.85, n: 1, h: 1.12, o: 1.2,  step: 0.05, w: 1, fmt: 'x', note: "CPU QB feel, reads, ball tracking, QB's eyes" },
   { key: 'cpuAcc',   group: 'MARGIN FOR ERROR', label: 'CPU QB ACCURACY',   side: 'them', e: 0.88, n: 1, h: 1.1,  o: 1.15, step: 0.05, w: 1, fmt: 'x', note: 'tighter CPU throws' },
+  // v0.86 phase 2: CPU PASSING / RUNNING = a smarter CPU QB and receivers (behaviour only, never ratings)
+  { key: 'cpuArm',   group: 'MARGIN FOR ERROR', label: 'CPU QB ARM',            side: 'them', e: 0.9, n: 1, h: 1.12, step: 0.02, w: 1, fmt: 'x', note: 'x how far the CPU QB can throw' },
+  { key: 'cpuInt',   group: 'MARGIN FOR ERROR', label: 'CPU INT AVOIDANCE',     side: 'them', e: 0.7, n: 1, h: 1.35, step: 0.05, w: 1, fmt: 'x', note: 'CPU QB forces fewer throws into coverage' },
+  { key: 'cpuRte',   group: 'MARGIN FOR ERROR', label: 'CPU ROUTE RUNNING',     side: 'them', e: 0.7, n: 1, h: 1.3,  step: 0.05, w: 1, fmt: 'x', note: 'CPU receivers run cleaner routes' },
+  { key: 'cpuMvTry', group: 'MARGIN FOR ERROR', label: 'CPU MOVE TRIES',        side: 'them', e: 0.7, n: 1, h: 1.35, step: 0.05, w: 1, fmt: 'x', note: 'x how often CPU runners try a move' },
   { key: 'cpuBrk',   group: 'MARGIN FOR ERROR', label: 'CPU BREAK TACKLES', side: 'them', e: 0.9,  n: 1, h: 1.1,  o: 1.15, step: 0.05, w: 1, fmt: 'x', note: 'CPU runner moves beat tackles' },
   { key: 'cpuSec',   group: 'MARGIN FOR ERROR', label: 'CPU BALL SECURITY', side: 'them', e: 0.9,  n: 1, h: 1.1,  o: 1.15, step: 0.05, w: 1, fmt: 'x', note: 'CPU carriers fumble less' },
   { key: 'kMeter',   group: 'KICKING', label: 'METER SPEED',               side: 'you',  e: 0.9,  n: 1, h: 1.1,  o: 1.15, step: 0.05, w: 1, fmt: 'x', note: 'PLAYER kick meters run faster' },
@@ -3641,11 +3659,20 @@ const DIFF_SLIDERS = [
   { key: 'sim',      group: 'MARGIN FOR ERROR', label: 'SIMULATED DRIVES',  legacy: 1, side: 'them', lo: -3, hi: 4.2, step: 0.1, w: 1, fmt: 'n', note: 'edge for CPU simmed drives' },
   { key: 'injK',     group: 'MARGIN FOR ERROR', label: 'INJURY FREQUENCY',  side: 'both', e: 0.6, n: 1, h: 1.5, lo: 0.3, hi: 2, step: 0.1, w: 1, fmt: 'x', when: 'injuries', note: 'only with INJURIES on' },
   { key: 'wxK',      group: 'MARGIN FOR ERROR', label: 'WEATHER SEVERITY',  side: 'both', e: 0.6, n: 1, h: 1.4, lo: 0.3, hi: 1.8, step: 0.1, w: 1, fmt: 'x', when: 'weather', note: 'only with WEATHER on' },
+  // v0.86 phase 1: PLAYER PASSING = the CPU's backers and DBs get smarter (behaviour and timing only, never ratings; CPU men only via cpuDK)
+  { key: 'dbReact',  group: 'PASSING', label: 'CPU DB REACTION',        side: 'them', e: 1.4,  n: 1, h: 0.65, step: 0.05, w: 1, fmt: 'x', note: 'x CPU cover men reaction time to the throw' },
+  { key: 'dbRec',    group: 'PASSING', label: 'CPU DB RECOVERY',        side: 'them', e: 0.75, n: 1, h: 1.3,  step: 0.05, w: 1, fmt: 'x', note: 'beaten CPU cover men get back on top sooner' },
+  { key: 'lbRead',   group: 'PASSING', label: 'CPU LB READS',           side: 'them', e: 0.7,  n: 1, h: 1.3,  step: 0.05, w: 1, fmt: 'x', note: 'CPU backers read run or pass sooner' },
+  { key: 'eyesRd',   group: 'PASSING', label: 'CPU READ QB EYES',       side: 'them', e: 0.8,  n: 1, h: 1.2,  step: 0.05, w: 1, fmt: 'x', note: 'CPU cover men read your aim a little better' },
+  { key: 'fakeBite', group: 'PASSING', label: 'CPU FAKE BITES',         side: 'them', e: 1.5,  n: 1, h: 0.6,  step: 0.05, w: 1, fmt: 'x', note: 'x how often CPU cover men bite on fakes' },
+  { key: 'tkCon',    group: 'PASSING', label: 'CPU TACKLE CONSISTENCY', side: 'them', e: 1.25, n: 1, h: 0.8,  step: 0.05, w: 1, fmt: 'x', note: 'x CPU plain missed tackles (moves untouched)' },
+  { key: 'dbStum',   group: 'PASSING', label: 'CPU DEFENDER STUMBLES',  side: 'them', e: 1.4,  n: 1, h: 0.6,  step: 0.05, w: 1, fmt: 'x', note: 'x how often CPU defenders stumble on cuts' },
   { key: 'thrWin', group: 'PASSING', label: 'THROW ACCURACY WINDOW', side: 'you', e: 1.15, n: 1, h: 0.9, o: 0.85, step: 0.05, w: 1, fmt: 'x', note: 'PLAYER off-target throws stray less' },
   { key: 'thrPress', group: 'PASSING', label: 'THROW UNDER PRESSURE', side: 'you', e: 0.9, n: 1, h: 1.1, o: 1.15, step: 0.05, w: 1, fmt: 'x', note: 'spray on a rushed / hit PLAYER throw' },
-  { key: 'rushMv', group: 'PASSING', label: 'CPU PASS RUSH MOVES', side: 'them', e: 0.9, n: 1, h: 1.1, o: 1.15, step: 0.05, w: 1, fmt: 'x', note: 'CPU rushers win sooner' },
-  { key: 'blitz', group: 'PASSING', label: 'CPU BLITZ FREQUENCY', side: 'them', e: 0.9, n: 1, h: 1.1, o: 1.15, step: 0.05, w: 1, fmt: 'x', note: 'how often the CPU defense blitzes' },
+  { key: 'rushMv', group: 'PASSING', label: 'CPU PASS RUSH MOVES', side: 'them', e: 0.9, n: 1, h: 1.1, o: 1.15, step: 0.05, w: 0.35, fmt: 'x', note: 'CPU rushers win sooner' },
+  { key: 'blitz', group: 'PASSING', label: 'CPU BLITZ FREQUENCY', side: 'them', e: 0.9, n: 1, h: 1.1, o: 1.15, step: 0.05, w: 0.35, fmt: 'x', note: 'how often the CPU defense blitzes' },
   { key: 'disg', group: 'PASSING', label: 'CPU DISGUISE', side: 'them', e: 0.9, n: 1, h: 1.1, o: 1.15, step: 0.05, w: 1, fmt: 'x', note: 'CPU blitzers show it later' },
+  { key: 'mvWin', group: 'RUNNING', label: 'MOVE TIMING WINDOW', side: 'you', e: 2, n: 1, h: 0.65, o: 0.6, step: 0.05, w: 1, fmt: 'x', note: 'wider window for juke / spin / truck / stiff arm / hurdle' },
   { key: 'pursuit', group: 'RUNNING', label: 'CPU PURSUIT ANGLES', side: 'them', e: 0.9, n: 1, h: 1.1, o: 1.15, step: 0.05, w: 1, fmt: 'x', note: 'CPU tacklers take better angles' },
   { key: 'cpuCall', group: 'PASSING', label: 'CPU PLAY-CALLING', side: 'them', e: 0.9, n: 1, h: 1.1, o: 1.15, step: 0.05, w: 1, fmt: 'x', note: 'CPU calls fit down and distance' },
   { key: 'kAim', group: 'KICKING', label: 'KICKOFF AND PUNT AIM', side: 'you', e: 1.1, n: 1, h: 0.9, o: 0.85, step: 0.05, w: 1, fmt: 'x', note: 'PLAYER kicks land nearer the reticle' },
@@ -3679,24 +3706,28 @@ const DIFF_SLIDERS = [
 ];
 for (const s of DIFF_SLIDERS) if (s.legacy) { s.pts = DIFF_NAMES.map(k => DIFFICULTY[k][s.key] ?? DIFFICULTY.NORMAL[s.key]); s.e = s.pts[0]; s.n = DIFFICULTY.NORMAL[s.key]; s.h = s.pts[s.pts.length - 1]; }
 // bar range per slider: [lo, hi] as multiples of NORMAL (`sim`: offsets from it); anything not listed runs 0.5x - 1.5x. Wide enough for every preset.
+// v0.86: x how far e / h / o sit from n (applied once at load, before the bar ranges): each master step means more. Not listed = 1.
+const DIFF_GAIN = { cpuAcc: 3, cpuBrk: 3, cpuSec: 3, thrPress: 3, disg: 3, pursuit: 3, cpuCall: 3, cpuCatch: 3, youCatch: 2, youAwr: 2, cpuAwr: 2, thrWin: 2 };
+for (const s of DIFF_SLIDERS) { const g = DIFF_GAIN[s.key]; if (!g || s.legacy || s.fixed) continue; s.e = s.n + (s.e - s.n) * g; s.h = s.n + (s.h - s.n) * g; if (s.o != null) s.o = s.n + (s.o - s.n) * g; }
 const DIFF_BAR = { hit: [0.2, 7], pick: [0.1, 5], punch: [0.1, 4.5], fum: [0.2, 3.5], pbu: [0.25, 3.5], cover: [0.5, 3], drop: [0, 2.5], shed: [0.2, 2], brk: [0.1, 2],
-  runBlk: [0.5, 1.5], cpuPass: [0.5, 1.5], cpuRun: [0.5, 1.5], qbIQ: [0.5, 1.75], cpuCov: [0.5, 1.5], youCatch: [0.75, 1.25], cpuCatch: [0.75, 1.25], tackTol: [0.75, 1.25],
+  runBlk: [0.5, 1.5], cpuPass: [0.5, 1.5], cpuRun: [0.5, 1.5], qbIQ: [0.5, 1.75], cpuCov: [0.5, 1.5], youCatch: [0.6, 1.5], cpuCatch: [0.6, 1.4], mvWin: [0.5, 2.1], youAwr: [0.5, 1.5], cpuAwr: [0.5, 1.5], thrWin: [0.5, 1.5], cpuAcc: [0.5, 1.5], tackTol: [0.75, 1.25],
   astDef: [0, 2], astThrow: [0, 2], audibles: [0.25, 2], info: [0, 1], xfDur: [0.5, 1.5], xfEase: [0.5, 1.5], xfMax: [0.5, 2], injK: [0.25, 2], wxK: [0.25, 2], sim: [-4, 9] };
 // overdrive: the value at D = DYN.hi (adaptive only; presets stop at D = 1). A slider not listed holds its D = 1 value past 1.
-const DIFF_OD = { hit: 3.3, fum: 2.0, punch: 2.6, pick: 2.9, pbu: 2.3, cover: 2.15, drop: 0.10, shed: 0.30, brk: 0.24, sim: 7.5, runBlk: 0.6, cpuPass: 1.45, cpuRun: 1.45,
+const DIFF_OD = { hit: 0.77, fum: 0.99, punch: 0.99, pick: 0.96, pbu: 1.06, cover: 2.15, drop: 0.93, shed: 0.98, brk: 0.5, sim: 7.5, runBlk: 0.6, cpuPass: 1.45, cpuRun: 1.45,
   qbIQ: 1.55, cpuCov: 1.45, tackTol: 0.84, astDef: 0.25, astThrow: 0.25, info: 0.3, audibles: 0.5 };
 for (const s of DIFF_SLIDERS) {
   if (DIFF_OD[s.key] != null) s.o = DIFF_OD[s.key];
   if (s.fixed) continue;
   const b = DIFF_BAR[s.key] || [0.5, 1.5];
   if (s.key === 'sim') { s.lo = s.n + b[0]; s.hi = s.n + b[1]; } else { s.lo = s.n * b[0]; s.hi = s.n * b[1]; }
+  if (!s.legacy) for (const f of ['e', 'h', 'o']) if (s[f] != null) s[f] = Math.max(s.lo, Math.min(s.hi, s[f]));   // (a DIFF_GAIN'd point stays inside its bar)
 }
 // master sliders: one D (0 .. DYN.hi, 0.5 = PRO) per area moves every slider with that `m`; sliders with no master = GAME RULES
 const DIFF_MASTERS = [
-  { id: 'pp', label: 'PLAYER PASSING', keys: ['shed', 'cover', 'cpuCov', 'pick', 'pbu', 'drop', 'youCatch', 'youAwr', 'thrWin', 'thrPress', 'rushMv', 'blitz', 'disg'] },
-  { id: 'pr', label: 'PLAYER RUNNING', keys: ['runBlk', 'brk', 'hit', 'fum', 'punch', 'pursuit'] },
-  { id: 'cp', label: 'CPU PASSING', keys: ['qbIQ', 'cpuPass', 'cpuCatch', 'cpuAwr', 'cpuAcc', 'cpuCall'] },
-  { id: 'cr', label: 'CPU RUNNING', keys: ['cpuRun', 'cpuBrk', 'cpuSec'] },
+  { id: 'pp', label: 'PLAYER PASSING', keys: ['shed', 'cover', 'cpuCov', 'pick', 'pbu', 'drop', 'youCatch', 'youAwr', 'thrWin', 'thrPress', 'rushMv', 'blitz', 'disg', 'dbReact', 'dbRec', 'lbRead', 'eyesRd', 'fakeBite', 'tkCon', 'dbStum'] },
+  { id: 'pr', label: 'PLAYER RUNNING', keys: ['runBlk', 'brk', 'mvWin', 'hit', 'fum', 'punch', 'pursuit'] },
+  { id: 'cp', label: 'CPU PASSING', keys: ['qbIQ', 'cpuPass', 'cpuCatch', 'cpuAwr', 'cpuAcc', 'cpuCall', 'cpuArm', 'cpuInt', 'cpuRte'] },
+  { id: 'cr', label: 'CPU RUNNING', keys: ['cpuRun', 'cpuBrk', 'cpuSec', 'cpuMvTry'] },
   { id: 'pk', label: 'PLAYER KICKING', keys: ['kMeter', 'kSweet', 'kAim', 'kIce', 'kProt'] },
   { id: 'ck', label: 'CPU KICKING', keys: ['cpuKAcc', 'cpuKRng', 'cpuPunt', 'youBlock'] },
   { id: 'rc', label: 'RETURNS AND COVERAGE', keys: ['youRet', 'cpuRet', 'muff', 'onside'] },
@@ -3981,7 +4012,9 @@ function dynRoll() {   // (the season rolls over: until testing ends, one more y
 }
 const diffTag = () => tut ? dn('NORMAL') : (diffMode() === 'dynamic' && !exhibition) ? (SETTINGS.hideTools ? 'ADAPTIVE' : `ADAPTIVE: ${Math.round(dynNow() * 100)}%`) : firstGameEasy() ? `FIRST GAME: ${dn(diffNearest(0.5 * (firstT ? firstT.v : FIRST_DYN.base)))}` : diffMode() === 'dynamic' ? `ADAPTIVE: ${dn(diffNearest(DIFFV.dyn.D))} ${Math.round(DIFFV.dyn.D * 100)}%` : diffMode() === 'custom' ? 'CUSTOM' : dn(curDiff());
 const gameSpd = () => { try { return diffMode() === 'custom' && !exhibition && !tut ? diffX('speed') : 1; } catch (e) { return 1; } };   // (GAME SPEED: only your own CUSTOM slider moves it; presets, dynamic and the first-game ease never do)
-const diffX = (key, def = 1) => { try { return diffLvl()[key] ?? def; } catch (e) { return def; } };   // (one resolved slider; safe before the game's state exists)
+const diffX = (key, def = 1) => { try { return diffLvl()[key] ?? def; } catch (e) { return def; } };
+// v0.86: a CPU-only slider for man p: 1 for the PLAYER's men, a man he steers and two humans; else the resolved value
+const cpuDK = (p, key) => (!p || diffMineP(p) || (twoP && !twoP.ai) || udCtl(p)) ? 1 : diffX(key);   // (one resolved slider; safe before the game's state exists)
 const diffTO = () => 3;   // (always 3 a half: not tied to QB rating / difficulty)   // (timeouts per half: yours)
 const diffExtra = () => { const v = diffVals(), o = {}; for (const s of DIFF_X) o[s.key] = v[s.key]; return o; };   // (the new fields diffLvl carries)
 // (EASY..EXTREME only change how well the defense covers - cover, drops, hits, the sim - never the players' own attributes:
@@ -3989,7 +4022,7 @@ const diffExtra = () => { const v = diffVals(), o = {}; for (const s of DIFF_X) 
 const DIFF_ATTR = { def: 1, rz: 0 };   // (blocking - shed / run - now moves on every level: a bigger difficulty swing)
 // two players (exhibition): the difficulty still works, on the CPU players on the field; the defender a user controls is never touched by it
 const diffFor = p => twoP && !twoP.ai && p && (p === ud || defenders()[udIdx] === p) ? { ...DIFFICULTY.NORMAL, ...DIFF_ONE } : diffLvl();
-const BRK_CAP = 1.5;   // (the most the difficulty can buff your break-tackle moves, even BABY / the first game; a runner nobody is steering never gets the buff)
+const BRK_CAP = 2.2;   // (the most the difficulty can buff your break-tackle moves, even BABY / the first game; a runner nobody is steering never gets the buff)
 const brkK = (c, d) => { if (!(c && c.team === 'off')) return 1; let k = diffFor(d).brk ?? 1; if (k > 1) { let me = null; try { me = controlledPlayer(); } catch (e) {} k = c === me ? Math.min(k, BRK_CAP) : 1; } if (aiOff()) { let me = null; try { me = controlledPlayer(); } catch (e) {} if (c !== me) k *= diffX('cpuBrk'); } return k; };   // (CPU BREAK TACKLES: x the CPU runner's odds, same roll)   // difficulty on a break-tackle move by ball carrier c against tackler d (the offense's runner only: a return by the other side is untouched)
 // diffLvl is asked hundreds of times a frame (every rating read of a defender: rz -> diffFor), and building the row walks every slider. So the row is built
 // once and kept until the next frame / game step (DIFF_FRAME, bumped in frame() and update()) or until anything it reads changes (diffSig). Read-only: callers

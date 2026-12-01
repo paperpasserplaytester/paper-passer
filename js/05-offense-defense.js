@@ -56,7 +56,7 @@ function updateQB(dt) {
 // Eyes on the receiver = tighter coverage and he almost never bites on moves (he sees the whole route);
 // eyes on the QB = a beat slower on the receiver and the one who falls for double moves.
 const lookingAt = d => d.eyes || (d.man ? 'receiver' : 'qb');
-const lagOf = d => d.lag * (lookingAt(d) === 'receiver' ? 0.6 : lookingAt(d) === 'qb' ? 1.15 : 1) / covOf(d);   // (better cover men read it sooner)
+const lagOf = d => d.lag * (lookingAt(d) === 'receiver' ? 0.6 : lookingAt(d) === 'qb' ? 1.15 : 1) / covOf(d) * cpuDK(d, 'dbReact');   // (CPU DB REACTION: to breaks too)   // (better cover men read it sooner)
 // coverage quality x: the difficulty, how good the whole defense is, star cover men (star linebackers most of all),
 // and a corner who won his jam at the line (d.cov is set per play in rateDefense)
 const DEEP_COV = { bonus: 0.55, between: 1.0, trailK: 0.3 };   // (big job defense step 2: between 0.7, trailK 0.15 before)   // trailK = x the "get between" step for a DB who trailed his man the whole route;   // better cover men stay with deep routes: extra speed x (covOf - 1) on a deep route; between = how much of the way (x skill) he gets between the receiver and a ball in the air
@@ -68,7 +68,7 @@ const COVER_FADE = { after: 2.5, per: 0.07, min: 0.55 };   // coverage skill x (
 const covOf = d => (d.cov || 1) * (d.man && abilOn(d, 'mirror') ? ABIL_FX.mirror : 1) * (d.jamWon ? COVER_SKILL.jam : 1) * (tut ? 1 : Math.max(COVER_FADE.min, 1 - COVER_FADE.per * Math.max(0, clock - COVER_FADE.after)));
 const COVER_YOU_DEF = 1;   // x the computer's coverage speed while you play defense (1 = the original quality)
 const covSpeed = d => (1 + (covOf(d) - 1) * COVER_SKILL.speed) * (1 + passHeat() * PASS_STREAK.cover) * (aiOff() && !tut ? COVER_YOU_DEF : 1);   // (only part of it shows up as straight-line speed)
-const biteMult = d => lookingAt(d) === 'receiver' ? 0.1 : lookingAt(d) === 'qb' ? 1.2 : 0.6;
+const biteMult = d => (lookingAt(d) === 'receiver' ? 0.1 : lookingAt(d) === 'qb' ? 1.2 : 0.6) * cpuDK(d, 'fakeBite');   // (CPU FAKE BITES)
 
 // --- receiver releases & route technique (Receiver_Releases.pdf) ---
 // Every route: release (off the line), stem, break (top of the route), finish. At the snap each receiver reads the look in front of him
@@ -236,7 +236,7 @@ function relDecide(r) {
     d.falseStepUntil = clock + JAM.missStep * REL.beat * (tech === 'two' ? J.two[2] : 1); d.lungeY = -R.L * R.inS;   // lunged at air, toward the fake side
     if (tech === 'two') d.jbP = runPid;   // (JAM2: beat a two-hand jam = he starts the route out of phase)
     if (REL.call) popup(r, m.name, '#7fe3ff', undefined, true);
-    if (Math.random() < SELL.stumble * REL.cleanStumble * sellK(r)) { reelQuiet = true; try { routeStumble(d, r); } finally { reelQuiet = false; } }   // (a clean release can leave the press man stumbling)
+    if (Math.random() < SELL.stumble * REL.cleanStumble * sellK(r) * cpuDK(d, 'dbStum')) { reelQuiet = true; try { routeStumble(d, r); } finally { reelQuiet = false; } }   // (a clean release can leave the press man stumbling)
   } else if (diff >= REL.hold) {
     R.res = 'delay'; r.slow = Math.max(r.slow || 0, REL.delay.slow); d.stickUntil = clock + REL.delay.stick;
   } else if (tech === 'mirror') {   // (JAM2: no hands thrown: a stalemate, he is on him in phase)
@@ -285,7 +285,7 @@ function routeTech(r, bc, dt) {
       setRelFx(r, 'shoulder', 0.3, -Math.sign(lat));
       const d = coverMan(r, 4);
       if (d && Math.random() < TOP.fake.odds * biteMult(d) * sellK(r) * (d.attacked ? REL.attackBite : 1) / rm(d, 'cov', A5.cov.sell) * (abilOn(d, 'filmStudy') ? ABIL_FX.filmStudy : 1)) {
-        d.biteUntil = clock + TOP.fake.bite * sellK(r); d.biteV = { x: 0, y: -Math.sign(lat) * d.top * 0.5 };
+        d.biteUntil = clock + TOP.fake.bite * sellK(r) / cpuDK(d, 'dbRec'); d.biteV = { x: 0, y: -Math.sign(lat) * d.top * 0.5 };
       }
     }
   }
@@ -335,17 +335,18 @@ function dblCheck(r, dir) {
     if (d.blitz || d.action || !(d.man === r || dist(d, r) < SELL.range * YD)) continue;
     const look = lookingAt(d), cov = rpt(d, 'cov');
     const dd = zpt(d, 'cov') + (look === 'receiver' ? SELL.eyesMan : look === 'qb' ? SELL.eyesQb : 0) + (d.zone && d.zone.deep && !d.man ? SELL.zoneDeep : 0);
-    const diff = rt + (d.attacked ? SELL.attack : 0) - dd + (Math.random() * 2 - 1) * SELL.noise;
+    const fb = cpuDK(d, 'fakeBite'), rk = 1 / cpuDK(d, 'dbRec');   // (CPU FAKE BITES / CPU DB RECOVERY)
+    const diff = rt + (d.attacked ? SELL.attack : 0) - dd + (Math.random() * 2 - 1) * SELL.noise + (fb > 1 ? (fb - 1) * SELL.noise : 0) - (fb < 1 && Math.random() > fb ? 99 : 0);   // (hard: some fakes he never bites on)
     const v = dir ? { x: dir.x * d.top * SELL.bite.speed, y: dir.y * d.top * SELL.bite.speed }
                   : (() => { const dx = r.x - d.x, dy = r.y - d.y, l = Math.hypot(dx, dy) || 1; return { x: dx / l * d.top * SELL.bite.speed, y: dy / l * d.top * SELL.bite.speed }; })();
     if (diff >= SELL.big) {
-      d.biteUntil = clock + SELL.bite.big * q; d.biteV = v;
+      d.biteUntil = clock + SELL.bite.big * q * rk; d.biteV = v;
       const sk = (d.hips && d.hips !== 'square' ? DB_TURN.stumbleHips : 1) / (rm(d, 'agi', 'cut') * rm(d, 'cov', A5.cov.sell));   // (turned hips = off balance; agility + coverage keep his feet)
-      if (Math.random() < SELL.stumble * q * sk) { reelQuiet = true; try { routeStumble(d, r); } finally { reelQuiet = false; } }   // (a sold double move can leave him stumbling)
-      else if (Math.random() < SELL.bite.freeze * q * sk) sellStumble(d, r);   // (fooled, he stumbles and fights to recover; he doesn't stand there)
+      if (Math.random() < SELL.stumble * q * sk * cpuDK(d, 'dbStum')) { reelQuiet = true; try { routeStumble(d, r); } finally { reelQuiet = false; } }   // (a sold double move can leave him stumbling)
+      else if (Math.random() < SELL.bite.freeze * q * sk * cpuDK(d, 'dbStum')) sellStumble(d, r);   // (fooled, he stumbles and fights to recover; he doesn't stand there)
       if (!any) popup(d, 'SOLD IT', '#7fe3ff', undefined, true);   // (broken-ankle icon at the fooled cover man's feet)
       any = true;
-    } else if (diff >= SELL.narrow) { d.biteUntil = clock + SELL.bite.narrow * q; d.biteV = v; }
+    } else if (diff >= SELL.narrow) { d.biteUntil = clock + SELL.bite.narrow * q * rk; d.biteV = v; }
     else if (diff < SELL.readAt && (cov >= REL.read || diff < SELL.readAt - 2)) {
       d.readOn = r; d.readUntil = clock + SELL.readT;
     }
@@ -384,8 +385,8 @@ function sellCut(r) {
   for (const d of back7) {
     if (d.action || dist(d, r) > (dbl ? 5.5 : 4) * YD) continue;
     // (a good route runner sells the fake: more bites, and longer ones; routes with a dbl spec sell it in dblCheck)
-    if (dbl && !r.route.dbl && Math.random() < Math.min(0.85, 0.45 * biteMult(d) * rm(r, agil(r), ROUTE_RUN.sell) / rm(d, 'cov', A5.cov.sell))) d.biteUntil = clock + 0.4 * rm(r, agil(r), ROUTE_RUN.sellTime) / rm(d, 'cov', A5.cov.sell);   // (a cover man bites less, and less long, on a double move)
-    const odds = (dbl ? ANKLES.double : ANKLES.base) * (r.pos === 'SLOT' ? 1.3 : 1) * biteMult(d) * rm(r, agil(r), 'moves') / (rm(d, 'spd', 'moveResist') * rm(d, 'str', 0.09) * rm(d, 'cov', DB_STEADY.cov) * rm(d, agil(d), DB_STEADY.agi) * rm(d, 'spd', DB_STEADY.spd));   // (a better DB in coverage, agility and speed is hard to put off balance)
+    if (dbl && !r.route.dbl && Math.random() < Math.min(0.85, 0.45 * biteMult(d) * rm(r, agil(r), ROUTE_RUN.sell) / rm(d, 'cov', A5.cov.sell))) d.biteUntil = clock + 0.4 * rm(r, agil(r), ROUTE_RUN.sellTime) / rm(d, 'cov', A5.cov.sell) / cpuDK(d, 'dbRec');   // (a cover man bites less, and less long, on a double move)
+    const odds = (dbl ? ANKLES.double : ANKLES.base) * (r.pos === 'SLOT' ? 1.3 : 1) * biteMult(d) * rm(r, agil(r), 'moves') / (rm(d, 'spd', 'moveResist') * rm(d, 'str', 0.09) * rm(d, 'cov', DB_STEADY.cov) * rm(d, agil(d), DB_STEADY.agi) * rm(d, 'spd', DB_STEADY.spd)) * cpuDK(d, 'dbStum');   // (CPU DEFENDER STUMBLES) (a better DB in coverage, agility and speed is hard to put off balance)
     if (Math.random() < odds) {
       if (Math.random() < (dbl ? 0.6 : ANKLES.offBal)) { sellStumble(d, r); popup(d, 'OFF BALANCE', '#7fe3ff'); }
       else {   // ankles broken: legs go out from under him (rarely the iconic version: spun round, flat on his back)
@@ -571,7 +572,10 @@ function qsAdjust(r, dt) {
   const Q = QB_SYNC, awr = rtSkill(diffAwrZ(r, rz(r, 'awr'))), chem = abilOn(qb, 'chemistry') ? Q.chemK : 1;
   const ax = QSA.x - qb.x, ay = QSA.y - qb.y, rx = r.x - qb.x, ry = r.y - qb.y;
   const cos = (ax * rx + ay * ry) / ((Math.hypot(ax, ay) * Math.hypot(rx, ry)) || 1), cone = (Q.cone[0] + (Q.cone[1] - Q.cone[0]) * awr) * chem * (abilOn(r, 'teachersPet') ? 1.3 : 1) * Math.PI / 180;
-  if (cos < Math.cos(cone) || Math.hypot(QSA.x - r.x, QSA.y - r.y) > Q.near * YD) return;
+  if (cos < Math.cos(cone) || Math.hypot(QSA.x - r.x, QSA.y - r.y) > Q.near * YD) {   // (playtest 2: not his ball: a lean he took while the reticle swept past him eases back, so a far fade stays a fade)
+    if (r.qsBy && !r.qsDone) { const st = Math.max(-Q.rate * dt, Math.min(Q.rate * dt, -r.qsBy)); shiftRoute(r, 0, st); r.qsBy += st; }
+    return;
+  }
   if (!r.qsLook) { r.qsLook = 1; r.relLook = clock + TOP.look * (abilOn(r, 'teachersPet') ? 0.5 : 1); if (Math.random() < Q.wrong) { r.qsWr = 1; r.ocBust = 1; } }   // (head round early; a rare wrong read = a '?')
   if (r.qsDone || !r.route) return;
   const kind = routeKind(r.route), out = Math.sign(r.y - MID) || 1, k = shellKey(coverage), zone = !(k === 'c0' || k === 'c1' || CONCEPT_KEYS[coverage] === '2m');
@@ -581,7 +585,7 @@ function qsAdjust(r, dt) {
   }
   const ahead = QSA.x > r.x - YL;
   if (zone && ahead && QSA.still > Q.park * (1.6 - awr) && Math.hypot(QSA.x - r.x, QSA.y - r.y) < Q.holeYd * YD * (1 + awr)) { qsStopAt(r, QSA.x, QSA.y); r.qsDone = 1; return; }   // sit in the hole
-  if (ahead) {   // throw him open: he leans toward the reticle (wrong read: a little the other way)
+  if (ahead && QSA.still > Q.settle) {   // throw him open: he leans toward the reticle (wrong read: a little the other way); playtest 2: only once the reticle has settled on him, never as it sweeps by
     const bend = Q.bend[0] + (Q.bend[1] - Q.bend[0]) * awr, want = Math.max(-bend, Math.min(bend, (QSA.y - r.y) / YD)) * (r.qsWr ? -0.5 : 1);
     const st = Math.max(-Q.rate * dt, Math.min(Q.rate * dt, want - r.qsBy));
     if (st) { shiftRoute(r, 0, st); r.qsBy += st; }
@@ -602,12 +606,13 @@ function routeTechSet() {
   for (const r of recs) {
     const rt = r.route, P = r.path;
     if (!rt || !P || !P.length || r.teBlock || rt.screen) continue;
-    const agi = rtSkill(rz(r, 'agi')), awr = rtSkill(diffAwrZ(r, rz(r, 'awr'))), kind = routeKind(rt), mid = Math.sign(MID - r.y) || 1;
+    const agi = rtSkill(rz(r, 'agi')), awr0 = rtSkill(diffAwrZ(r, rz(r, 'awr'))), kind = routeKind(rt), mid = Math.sign(MID - r.y) || 1;
+    const rr = cpuDK(r, 'cpuRte'), awr = Math.min(1, awr0 * rr);   // (CPU ROUTE RUNNING: the computer's receivers only: less depth error / drift, better leverage)
     r.rtK = xfOn(r, 'origami') ? ABIL_FX.xfOrigami : 1 - T.cutKeep * agi;   // (Origami: no speed lost in the cut)
     r.rtChop = (T.chopLo + (T.chopHi - T.chopLo) * agi) * (abilOn(r, 'sharpCorners') ? ABIL_FX.sharpCorners : 1);
     if (kind === 'comeback') { const d = (T.comeback[0] - P[0][0] / YL + r.x / YL) * YL; for (const p of P) p[0] = Math.min(ROUTE_X_MAX, p[0] + d); }   // looks like a go to 15, back to 13
-    if (!exact && P.length >= 2) { const e = (1 - awr) * T.depthErr * (Math.random() * 2 - 1) * YL; for (const p of P) p[0] = Math.min(ROUTE_X_MAX, Math.max(los + YL, p[0] + e)); }
-    for (let i = 0; i < P.length - 1; i++) if (rtTurnCos(P, i, r.x, r.y) < 0.3 && rt.brk !== 'speed') P[i + 1][0] = Math.min(ROUTE_X_MAX, P[i + 1][0] + (1 - agi) * T.roundYd * YL);   // a round cut drifts upfield
+    if (!exact && P.length >= 2) { const e = (1 - awr0) * T.depthErr * (Math.random() * 2 - 1) * YL / rr; for (const p of P) p[0] = Math.min(ROUTE_X_MAX, Math.max(los + YL, p[0] + e)); }
+    for (let i = 0; i < P.length - 1; i++) if (rtTurnCos(P, i, r.x, r.y) < 0.3 && rt.brk !== 'speed') P[i + 1][0] = Math.min(ROUTE_X_MAX, P[i + 1][0] + (1 - agi) * T.roundYd * YL / rr);   // a round cut drifts upfield
     if (rt.brk === 'speed' && (kind === 'go' || kind === 'goconv')) { const L = P[P.length - 1]; L[1] = Math.max(Y_MIN + T.sideYd * YD, Math.min(Y_MAX - T.sideYd * YD, L[1])); }
     if (rt.stem === 'in' && P.length >= 2 && P[0][0] - r.x > 4 * YL) P.unshift([r.x + 0.55 * (P[0][0] - r.x), clampRouteY(r.y + mid * T.stemIn * YD)]);
     else if (rt.stem === 'out' && P.length >= 2) {   // an in-breaker leans his stem off his man's leverage
@@ -1161,7 +1166,7 @@ const RUN_READ = { toss: 1.35, stretch: 1.1, gun: 1.35, pin: 1.2, near: 3 };   /
 function runReading(d, c) {
   if (!isRunPlay || c !== rb || kickoffPlay || dl.includes(d) || udCtl(d) || tut) return false;
   const k = (rb.scheme === 'pinPull' ? RUN_READ.pin : rb.runType !== 'outside' ? 0 : rb.scheme === 'sweep' && !shotgun ? RUN_READ.toss : shotgun ? RUN_READ.gun : RUN_READ.stretch)
-    * (abilOn(d, 'greenDot') ? ABIL_FX.greenDot : 1) * (xfOn(d, 'heatSeeker') || xfOn(d, 'answerKey') ? 0 : 1);   // (v0.82 Answer Key: knows it at the snap)   // (Green Dot: reads it early; Heat Seeker: at once)
+    * (abilOn(d, 'greenDot') ? ABIL_FX.greenDot : 1) * (xfOn(d, 'heatSeeker') || xfOn(d, 'answerKey') ? 0 : 1) / cpuDK(d, 'lbRead');   // (CPU LB READS) (v0.82 Answer Key: knows it at the snap)   // (Green Dot: reads it early; Heat Seeker: at once)
   return clock < k && dist(d, c) > RUN_READ.near * YD;
 }
 const EXCH_GIVE = 0.22;   // s the empty hands take to come away after a handoff
@@ -1529,7 +1534,7 @@ function runAction(code) {
       .map(o => ({ o, f: ((o.x - c.x) * dx + (o.y - c.y) * dy), side: Math.abs((o.x - c.x) * -dy + (o.y - c.y) * dx) }))
       .filter(q => q.f > 0 && q.f < HURDLE.maxGap * YD && q.side < 1.4 * YD).sort((a, b) => a.f - b.f)[0];
     if (ahead && lagRew()) { const s = histSpot(ahead.o, lagRew()); if (s) ahead.f = Math.max(ahead.f, (s.x - c.x) * dx + (s.y - c.y) * dy); }   // (an online guest's hurdle: the gap he saw counts, if it was bigger)
-    let space = !ahead || ahead.f >= HURDLE.minGap * YD;
+    let space = !ahead || ahead.f >= Math.max(MV_WIN.hurdleMin, HURDLE.maxGap - (HURDLE.maxGap - HURDLE.minGap) * mvWinK(c)) * YD;   // (MOVE TIMING WINDOW: the PLAYER runner's clear window grows / shrinks from its far end)
     // each extra defender in the hurdle's path cuts the odds again (stacks)
     const extra = [...back7, ...dl].filter(o => o !== (ahead && ahead.o) && o.action !== 'down' && !o.hasBall &&
       (o.x - c.x) * dx + (o.y - c.y) * dy > 0 && (o.x - c.x) * dx + (o.y - c.y) * dy < HURDLE.maxGap * YD && Math.abs((o.x - c.x) * -dy + (o.y - c.y) * dx) < 1.4 * YD).length;
@@ -2110,6 +2115,7 @@ function rbpTick(dt) {
   }
 }
 // a lineman at a line he may not cross stops there: no jogging in place against an invisible wall
+function olNoMan(b, rushers) { for (let i = 0; i < rushers.length; i++) { const x = rushers[i]; if (!x.action && dist(x, b) < PRO.free.range * YD) return false; } return true; }   // (playtest 2: no rusher near this free lineman)
 function olHoldAt(b, lim) {
   if (b.x <= lim) return;
   b.x = lim; b.vx = Math.min(b.vx || 0, 0);
@@ -3386,6 +3392,7 @@ function updateLine(dt) {
         const dbl = inside ? rushers.filter(x => !x.action && !x.shed && x.engaged && dist(x, b) < PRO.free.range * YD && blockers.filter(o => o !== b && o.assign === x).length < 2)
           .sort((a, c) => (a.shedAt - clock) - (c.shedAt - clock) || rushRating(c) - rushRating(a))[0] : null;
         if (dbl) { b.assign = dbl; moveToward(b, dbl.x + (qb.x - dbl.x) * 0.3, dbl.y + (qb.y - dbl.y) * 0.3 + (b.y >= dbl.y ? 1 : -1) * 0.9 * YD, OL_SPEED * dt); }
+        else if (pracLive() && olNoMan(b, rushers)) { b.vx = b.vy = 0; b.moving = false; }   // (playtest 2: practice / camps: nobody to block = he stands where he set and stays)
         else moveToward(b, Math.min(inside ? los - PRO.free.depth * YD : los, qb.x + (POCKET.cup - 0.5 * Math.abs(i)) * YD), qb.y + i * 1.1 * YD, OL_SPEED * 0.6 * dt);
       }
     }
@@ -4051,7 +4058,7 @@ function qeTrack(d, dt) {
   let dx = ce ? CPU_EYE.x - qb.x : -MIRROR * (aim.cx - aim.sx) * AIM_POWER, dy = ce ? CPU_EYE.y - qb.y : (aim.sy - aim.cy) * AIM_POWER;
   const L = Math.hypot(dx, dy), cap = maxThrow(dx, dy); if (L > cap && L > 0) { dx *= cap / L; dy *= cap / L; }
   const ax = qb.x + dx, ay = qb.y + dy;
-  const z = Math.max(-2, Math.min(2, diffAwrZ(d, rz(d, 'cov')))), off = (xfOn(d, 'wanderingEyes') ? 0 : Q.errMin + Q.err * (1 - (z + 2) / 4)) * YD;   // (v0.82 Wandering Eyes: reads it exactly)
+  const z = Math.max(-2, Math.min(2, diffAwrZ(d, rz(d, 'cov')))), off = (xfOn(d, 'wanderingEyes') ? 0 : Q.errMin + Q.err * (1 - (z + 2) / 4)) * YD / Math.max(0.8, Math.min(1.2, cpuDK(d, 'eyesRd')));   // (CPU READ QB EYES: slight, capped at +-20%) (v0.82 Wandering Eyes: reads it exactly)
   const h = Math.sin((runPid * 12.9898 + (d.num || 0) * 78.233)) * 43758.5453, a = (h - Math.floor(h)) * 2 * Math.PI;
   const sx = ax + Math.cos(a) * off, sy = ay + Math.sin(a) * off;
   if (d.qeP !== runPid || d.qeAx === undefined) { d.qeP = runPid; d.qeX = sx; d.qeY = sy; d.qeT = clock; d.qeW = 0; }
@@ -4145,7 +4152,8 @@ function prUnder(d, seen, best, tx, ty, Ly, R) {
 function qeReact(d) {
   if (d.qeP !== runPid || !(d.qeW > 0.5) || !dfxOn(QB_EYES)) return 1;
   const g = Math.hypot(ball.tx - d.qeX, ball.ty - d.qeY);
-  return g < QB_EYES.near * YD ? 1 - QB_EYES.react : g > QB_EYES.wide * YD ? 1 + QB_EYES.wrong : 1;
+  const er = Math.max(0.8, Math.min(1.2, cpuDK(d, 'eyesRd')));   // (CPU READ QB EYES: x the head start, capped)
+  return g < QB_EYES.near * YD ? 1 - QB_EYES.react * er : g > QB_EYES.wide * YD ? 1 + QB_EYES.wrong / er : 1;
 }
 function defendBall(d, dt) {
   if (d.action) return updateAction(d, dt);
@@ -4153,7 +4161,7 @@ function defendBall(d, dt) {
   // a deep shot: the safeties read it off the QB's arm and go get it
   const deepShot = d.role === 'S' && !d.blitz && ball.tx > los + DEEP_BALL.air * YL;
   const react = (deepShot ? Math.min(d.react, DEEP_BALL.react) : d.zone.deep && ball.tx > los + 15 * YL ? Math.min(d.react, 0.15) : d.react) * btReadK(d) * abilReactK(d);   // (abilities: Click and Close, Zone Eyes, Ball Eyes, Robber, Jump the Route; Tunnel Vision QB = later) (ball skills: a good one finds it sooner)
-  if (ball.age <= react * qeReact(d)) return zoneDefend(d, dt);   // (QB_EYES: thrown where he read it = a beat sooner, away from it = a beat later)
+  if (ball.age <= react * qeReact(d) * cpuDK(d, 'dbReact')) return zoneDefend(d, dt);   // (CPU DB REACTION)   // (QB_EYES: thrown where he read it = a beat sooner, away from it = a beat later)
   if (deepShot) d.eyes = 'ball';
   const px = d.x, py = d.y;
   // beaten: the receiver will get there first, so play through him and go up to bat it away
@@ -4185,7 +4193,7 @@ function defendBall(d, dt) {
     if (bl > 0.8 * YD) {
       if (d.fightPid !== runPid) { d.fightPid = runPid; d.fightRoll = 0.35 + Math.random() * 0.65; d.trailAll = dist(d, tgt) < 6 * YD && dist(d, qb) < dist(tgt, qb) - 0.3 * YD; }   // (trailAll: he was behind his man when the ball came out)
       const skill = Math.max(0, Math.min(1, (covOf(d) - 0.7) * 1.4 * d.fightRoll));   // (a per-play roll: he won't always win the spot)
-      const step = Math.min(bl, 1.6 * YD) * DEEP_COV.between * skill * (d.trailAll ? DEEP_COV.trailK : 1);   // (a DB who trailed the whole route fights for position but doesn't get on top of the receiver)
+      const step = Math.min(bl, 1.6 * YD) * DEEP_COV.between * skill * (d.trailAll ? Math.min(1, DEEP_COV.trailK * cpuDK(d, 'dbRec')) : 1);   // (CPU DB RECOVERY: a trailing man fights back on top sooner)   // (a DB who trailed the whole route fights for position but doesn't get on top of the receiver)
       onMan.x += bx / bl * step; onMan.y += by / bl * step;
     }
   }
@@ -4533,7 +4541,7 @@ function updateStiffLock(c) {
   const winNow = tut && c.team === 'off' ? 1 : Math.min(STIFF.capLong, L.win * (1 + STIFF.grow * held));   // (prolonged contact: the shove gets likelier the longer he holds him off)
   if (clock >= L.until || ((!c.stiff || c.action) && held >= STIFF.minHold) || (c.action && c.action !== 'stiff' && held >= STIFF.minHold * 0.6)) {   // (a juke / dive mid-hold no longer lets go on the spot: he fights it first)
     c.stiffLock = null; d.stiffBy = null; d.engaged = false; d.reach = false;
-    return shoveOff(c, d, winNow * (clock >= L.until || held >= STIFF.minHold ? 1 : STIFF.early));   // let go early: worse odds
+    return shoveOff(c, d, winNow * (clock >= L.until || held >= STIFF.minHold / mvWinK(c) ? 1 : STIFF.early));   // (MOVE TIMING WINDOW: the PLAYER's full-strength hold comes sooner on easy)   // let go early: worse odds
   }
   return false;
 }
@@ -4785,14 +4793,14 @@ function pursueMove(d, c, dt) {
     return readHold();
   }
   if (d.action) {
-    homeLunge(d, c, dt, c.jukeT >= d.lungeAt - JUKE_LEAD || c.spinT >= d.lungeAt - 0.2);
+    homeLunge(d, c, dt, c.jukeT >= d.lungeAt - JUKE_LEAD * mvWinK(c) || c.spinT >= d.lungeAt - SPIN_LEAD * mvWinK(c));
     updateAction(d, dt);
     // hanging on an ankle: sometimes the runner goes down over him
     if (d.action === 'clasp' && d.act.trip && d.act.t >= d.act.tripAt && d.act.target === c && !c.action) return tackleCarrier(c, d);
     if (d.tackling && !d.resolved) {
       // (the tutorial's defender bites on any move made in the last TUT_SUCKER_WINDOW seconds)
-      const juked = c.jukeT >= d.lungeAt - JUKE_LEAD || (d.sucker && clock - (c.jukeT ?? -9) < TUT_SUCKER_WINDOW);
-      const spun = c.spinT >= d.lungeAt - 0.2 || (d.sucker && clock - (c.spinT ?? -9) < TUT_SUCKER_WINDOW);
+      const juked = c.jukeT >= d.lungeAt - JUKE_LEAD * mvWinK(c) || (d.sucker && clock - (c.jukeT ?? -9) < TUT_SUCKER_WINDOW);
+      const spun = c.spinT >= d.lungeAt - SPIN_LEAD * mvWinK(c) || (d.sucker && clock - (c.spinT ?? -9) < TUT_SUCKER_WINDOW);
       // a cleared hurdle sails over up to HURDLE.maxClear defenders (each only sometimes); the rest still wrap his legs or stick him
       let hurdled = false;
       if (c.action === 'hurdle' && c.act && c.act.user && c.act.space && dist(d, c) <= CONTACT) {
@@ -4827,7 +4835,8 @@ function pursueMove(d, c, dt) {
         // one juke only fools so many men: every defender it already got to (c.jukeN) makes the next one less likely to bite
         const jukeK = juked ? Math.pow(JUKE_MULTI, c.jukeNT === c.jukeT ? c.jukeN || 0 : 0) : 1;
         if (juked) { c.jukeN = (c.jukeNT === c.jukeT ? c.jukeN || 0 : 0) + 1; c.jukeNT = c.jukeT; }
-        let miss = Math.max(hit ? HIT_MISS * Math.max(0.3, Math.min(1.3, 1.9 - 1.2 * hitPower)) : BROKEN_TACKLE * power,
+        const tkc = cpuDK(d, 'tkCon');   // (CPU TACKLE CONSISTENCY: the plain miss only, a move's own odds untouched)
+        let miss = Math.max((hit ? HIT_MISS * Math.max(0.3, Math.min(1.3, 1.9 - 1.2 * hitPower)) : BROKEN_TACKLE * power) * tkc,
                             // tight ends are power runners: poor jukes and spins, but trucks that work
                             juked ? Math.min(hit ? 0.92 : 0.85, (JUKE_MISS + (c.pos === 'SLOT' ? 0.1 : 0)) * (hit ? HIT_STICK_VS.moves : 1) * (c.pos === 'TE' ? 0.45 : 1) * moves) * (ofs ? moveEff('juke') : 1) * jukeK : 0,
                             spun ? Math.min(hit ? 0.9 : 0.8, (inFront ? SPIN_MISS_FRONT : SPIN_MISS_SIDE) * (hit ? HIT_STICK_VS.moves : 1) * (c.pos === 'TE' ? 0.45 : 1) * moves) * (ofs ? moveEff('spin') : 1) : 0,

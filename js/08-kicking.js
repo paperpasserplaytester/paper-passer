@@ -751,7 +751,8 @@ function updateKick(dt) {
 //     the usual loose-ball code. Rushers who miss peel off past the block point; nobody touches the kicker or the holder.
 // Compatibility: a rusher's r.kickBeat is still "the second he gets free" (99 = held) and r.kickBlocker his blocker, so your own rusher's
 // pre-snap shift, bull / swim / spin and leap / dive keys (kickPresnapMove, kickRushMove, userKickRush) work unchanged.
-const KPRO = {
+const KPRO = { lateHand: 0.04,   // (playtest 2: a held rusher's late leap / layout off his block reaches this share of the hands: the effort shows, the rates stay)
+
   align: { spread: 1.22, depth: 0.7, wob: 0.28, punt: 0.5 },   // rushers' set (FG / PAT and punt rush): gaps x spread, up to depth YL further back off the ball (staggered), +-wob YD sideways (never a perfect row); punt = share of that on a punt rush
   on: true,
   // v0.40: the set = split yd wider per gap, interior men +-stag yd of depth (never the snapper), then the kick-slide at the snap: step inside over ks.step s, give ground as one wave over ks.give s, stand up
@@ -782,7 +783,8 @@ const KPRO = {
   up: { line: 0.3, back: 0.5, lane: 2.6, lead: [0.04, 0.3], hold: 0.45 },
   edgeHold: 0.45, widen: 1.5, widenSlow: 0.86, wingPunch: 0.3,   // EDGE: odds the wing gets a hand on the free man (he is run wide by widen yd at widenSlow x speed); s the wing spends on his inside man first
   accel: 16, top: 9.2,                                // a free rusher: yd/s^2, yd/s when his own top speed is unknown
-  diveAt: 0.32, lunge: 3.2, diveZ: 24, tryExtra: 1, tryJump: 1.4, tryLate: 0.2,   // (v0.81 kproTry: a free man with a chance always goes for it: tryExtra yd past lunge for the layout, a leap inside tryJump yd, and still at the ball's path for tryLate s after the kick)
+  diveAt: 0.32, lunge: 3.2, diveZ: 24, tryExtra: 1, tryJump: 1.4, tryLate: 0.2, tryLateMax: 0.32, tryUpYd: 2.4, lateTry: 0,   // (playtest 3: tryLateMax = how long after the kick a man arriving in reach still goes (he was given up at tryLate); tryUpYd = a ball already over his hands: a leap from this close, else a layout at it; lateTry = how much those late tries' hands count (0 = the effort shows, no blocks: the rates stay))
+    // (v0.81 kproTry: a free man with a chance always goes for it: tryExtra yd past lunge for the layout, a leap inside tryJump yd, and still at the ball's path for tryLate s after the kick)
                                                       // he lays out this long before the kick when the block point is within lunge yd; his hands' height in a dive (S units)
   jumpAt: 0.2, jumpFwd: 2.4, jumpBack: 2.8,                          // the MIDDLE jumper goes up this long before the kick, carrying this far forward
   hand: 0.55, ballR: 3,                               // a block: his hands within hand yd of where the ball passes, the ball no more than ballR (S units) over his reach
@@ -1023,6 +1025,7 @@ function kproSetFG() {   // from startFieldGoal, once the old lineup is made: th
   kproSetLook(all, call, side, g);
   for (const r of all) { const R = r.kp; R.upOK = Math.random() < ((R.role === 'back' || R.role === 'scoop') ? K.up.back : R.role === 'line' ? K.up.line : 0); R.upLead = K.up.lead[0] + Math.random() * (K.up.lead[1] - K.up.lead[0]); }   // (hands up: who tries it, and each one's own moment)
   const lateP = K.late.p * Math.max(0.3, 1 - K.late.hands * rz(qb, 'ctc')) * (pat ? K.late.pat : 1);
+  for (const q of dl) q.kpLate = q.kpTry2 = false; for (const q of back7) q.kpLate = q.kpTry2 = false;   // (playtest 2: a late try counts for one kick only)
   kick.kp = { call, side, guard: call === 'MIDDLE' ? guard : null, line: line.filter(Boolean), wings: wings.filter(Boolean), bp: null, hit: false,
               late: Math.random() < lateP ? K.late.secs[0] + Math.random() * (K.late.secs[1] - K.late.secs[0]) : 0 };
 }
@@ -1160,11 +1163,12 @@ function kproHands(dt) {
   const dx = f.tx - f.fx; if (Math.abs(dx) < 1) return false;
   const p0 = Math.min(1, f.t / f.T), p1 = Math.min(1, (f.t + dt) / f.T);
   for (const r of kick.rush) {
+    if (r.kpTry2 && !(KPRO.lateTry > 0)) continue;   // (playtest 3: a late try is the look only)
     const h = kproHandsOf(r); if (!h) continue;
     const p = (h.x - f.fx) / dx;
     if (!(p > p0 - 1e-6 && p <= p1) && !(f.t === 0 && p >= -0.02 && p <= p1)) continue;   // (the ball passes his hands this frame; on the first frame, hands right on the spot count)
     const pp = Math.max(0, p), by = f.fy + (f.ty - f.fy) * pp, bz = kickArcZ(pp, f.h);
-    const hk = r === kick.me && kick.kp && kick.kp.qte && kick.kp.qte.ok === true ? KPRO.qte.handK * diffX('youBlock') : 1;   // (your block card answered right: a little more hand)
+    const hk = (r === kick.me && kick.kp && kick.kp.qte && kick.kp.qte.ok === true ? KPRO.qte.handK * diffX('youBlock') : 1) * (r.kpLate ? KPRO.lateHand : 1);   // (your block card answered right: a little more hand)
     if (Math.abs(by - h.y) <= KPRO.hand * hk * YD && bz <= h.z + KPRO.ballR * S) { kproBlocked(r, { x: f.fx + dx * pp, y: by, z: Math.max(4 * S, bz) }); return true; }
   }
   return false;
@@ -1198,16 +1202,24 @@ function kproBlockReact(r) {
 // and in the first tryLate s of the flight at the nearest low point of the ball's path (true = he went)
 function kproTry(r, bp, kickT, snap) {
   const K = KPRO; let tx = bp.x, ty = bp.y;
-  if (!snap) {
-    const f = kick.flight; if (!f || f.t > K.tryLate) return false;
+  let high = false;
+  if (!snap) {   // (playtest 3: a man in reach just after the kick, beside the path or behind the ball's progress, still goes for it; the hands decide (kproHands))
+    const f = kick.flight; if (!f || f.t > K.tryLateMax) return false;
     const dx = f.tx - f.fx, dy = f.ty - f.fy, L2 = dx * dx + dy * dy || 1, p0 = Math.min(1, f.t / f.T);
-    let p = ((r.x - f.fx) * dx + (r.y - f.fy) * dy) / L2; if (p < p0) return false;
-    p = Math.min(p, 0.35); if (kickArcZ(p, f.h) > PICK_HANDS.stand + PICK_HANDS.air) return false;
+    let p = ((r.x - f.fx) * dx + (r.y - f.fy) * dy) / L2; const behind = p < p0; p = Math.max(p0, Math.min(p, 0.35));   // (behind the ball: at the ball itself)
+    high = kickArcZ(p, f.h) > PICK_HANDS.stand + PICK_HANDS.air;   // (over his hands already: a leap from close, else a layout at it)
     tx = f.fx + dx * p; ty = f.fy + dy * p;
+    const first = !r.kp.fly1; r.kp.fly1 = true;   // (the old rules looked once, on his first frame of the flight)
+    if (!first || f.t > K.tryLate || behind || high) r.kpTry2 = true;   // (a try the old rules gave up on: its hands count by KPRO.lateTry)
   }
   const left = snap ? kickT - kick.t : 0, d = Math.hypot(tx - r.x, ty - r.y);
+  if (high && d <= K.tryUpYd * YD) { r.leapt = true; r.leapBat = true; r.leapKick = kick; r.action = 'jump'; r.act = { t: 0, dur: JUMP_TIME, h: 14 * S }; return true; }
   if (d <= K.tryJump * YD) { if (snap && left > K.jumpAt) return false; r.leapt = true; r.leapBat = true; r.leapKick = kick; r.action = 'jump'; r.act = { t: 0, dur: JUMP_TIME, h: 14 * S }; return true; }
   if ((!snap || left <= K.diveAt) && d <= (K.lunge + K.tryExtra) * YD) { r.leapt = true; r.diveKick = true; r.leapBat = true; r.leapKick = kick; startDive(r, tx, ty, 0.35, Math.min(d, (K.lunge + K.tryExtra) * YD)); return true; }
+  if (!snap && Math.hypot(bp.x - r.x, bp.y - r.y) <= (K.lunge + K.tryExtra) * YD) {   // (playtest 3: in reach of the block point but the ball is already past his layout: he still throws himself at it (late hands: the look, not a block))
+    r.kpTry2 = true; r.leapt = true; r.diveKick = true; r.leapBat = true; r.leapKick = kick; startDive(r, tx, ty, 0.35, (K.lunge + K.tryExtra) * YD); return true;
+  }
+  if (!snap) r.kpTry2 = false;
   return false;
 }
 function kproTick(dt) {   // every frame of a placekick (true = it was blocked: the kick is over)
@@ -1285,7 +1297,7 @@ function kproTick(dt) {   // every frame of a placekick (true = it was blocked: 
       if (r === me && !(snap || flight ? kproQte(r, R, bp, kickT, snap, flight) : null)) { const d = defDir(); if (d) { go(r, d ? r.x + d.x * 10 * YD : r.x, d ? r.y + d.y * 10 * YD : r.y, top, K.accel * YD, !!d); continue; } }   // (yours: where you point him, at the CPU rushers' top / accel / burst; no keys after the snap = he rushes like them; R / V to go up or lay out; the block card commits him: kproQte)
       if (r === me && r.action) continue;
       if (flight && r !== me && !r.leapt && !R.miss && kproTry(r, bp, kickT, false)) continue;   // (v0.81: just off the foot, a man by the ball's path still goes up / lays out for it)
-      const past = r.x < bp.x - 0.2 * YD || flight || R.miss;
+      const past = r.x < bp.x - 0.2 * YD || (flight && (r === me || r.leapt || !kick.flight || kick.flight.t > K.tryLateMax)) || R.miss;   // (playtest 3: in flight he keeps coming for tryLateMax s, so a man arriving a beat late still tries)
       if (past) { R.miss = true; go(r, bp.x - 2 * YD, bp.y + (Math.sign(r.y - bp.y) || 1) * K.peel * YD, Math.min(top, Math.max(AFTER_KICK.cap * YD, Math.hypot(r.vx || 0, r.vy || 0))), AFTER_KICK.accel * YD); }
       else {
         const d = Math.hypot(bp.x - r.x, bp.y - r.y);
@@ -1298,6 +1310,7 @@ function kproTick(dt) {   // every frame of a placekick (true = it was blocked: 
       r.face = -1; continue;
     }
     // held: into his blocker (or onto the back of the man ahead of him), locked up and working; arms up as the ball is struck
+    if (flight && r !== me && !r.leapt && !R.miss && !r.engaged && kproTry(r, bp, kickT, false)) { r.kpLate = true; continue; }   // (playtest 2: a held man who comes off his block near the ball's path goes up / lays out for it instead of standing there; late off a block = KPRO.lateHand of the hands, so block rates stay put)
     const tgt = R.role === 'push' ? kick.rush.find(o => o.kp.role === 'line' && o.kickBlocker === b) || b : b;
     if (!tgt) { go(r, bp.x, bp.y, top, K.accel * YD); continue; }
     if (flight && r !== me && R.role === 'line' && kick.flight.t > K.read.peelAt) {   // stoned to the end: off his man, toward the ball's path for anything that comes loose
@@ -1488,9 +1501,10 @@ function kproPuntLoose(k) {
 function kproPuntAfter(k) {
   const P = k.kp; if (!P || P.done) return; P.done = true;
   const H = KPRO.pt.hurry; k.hurry = !!(P.bp && P.R.some(q => q.kp.free && !q.kp.held && !q.kp.miss && Math.hypot(q.x - P.bp.x, q.y - P.bp.y) < H.yd * YD));   // (a free man bearing down on him as he kicks: a hurried punt)
-  for (const b of P.line) b.engaged = false;
-  if (P.pp) P.pp.engaged = false;
-  for (const q of P.R) q.engaged = false;
+  const lookOff = q => { q.engaged = false; q.swimLeft = 0; q.spinFx = 0; q.bullFx = 0; };   // (playtest 3: the ball is away: nobody stays in a swim / spin / bull look)
+  for (const b of P.line) lookOff(b);
+  if (P.pp) lookOff(P.pp);
+  for (const q of P.R) lookOff(q);
   for (const q of [...k.cover, ...k.front]) if (q && !q.action) { q.svx = q.vx || 0; q.svy = q.vy || 0; }   // (v0.62: kproGo moves on vx / vy, steer on svx / svy: hand the speed over so nobody restarts from a stale or zero speed at the kick)
 }
 
@@ -1551,7 +1565,7 @@ function startKickoffKick(preface = []) {
   state = 'kick'; clock = 0; aim = null; fourthPending = false; patMode = null; isRunPlay = false; sackPlay = false; fgExit = [];
   noPlayLines = true;   // (no line of scrimmage / first-down line through a kickoff from the tee, the onside kick's scramble and whistle included; reset() brings them back)
   keepHighlight(rec); if (rec && rec.frames && rec.frames.length > 5 && !rec.replaying) lastRec = rec;   /* (kick tapes too: the pause menu's replay) */ rec = { frames: [], t: 0, doneT: 0, replaying: false, st: true };
-  const tee = 35 * YL, clean = { action: null, act: null, route: null, path: [], teBlock: false, hasBall: false, engaged: false, cradle: false,
+  const tee = 35 * YL, clean = { action: null, act: null, route: null, path: [], teBlock: false, hasBall: false, engaged: false, cradle: false, swimLeft: 0, spinFx: 0, bullFx: 0,
                                  svx: 0, svy: 0, vx: 0, vy: 0, moving: false, assign: null, holding: false, kickSwing: false, kickWind: 0, kickK: 0 };
   los = tee;
   const K = kickerFor(MATCH.you, 'ko');
@@ -3732,7 +3746,7 @@ function startKickoff(punt = null, user = false) { choreFlush('startKickoff'); s
   userZoom = 1;
   const oldAt = allPlayers().map(p => ({ p, x: p.x, y: p.y }));   // (where everyone stood: the units jog from there to their spots)
   const KICK_X = punt ? punt.punterX : (KICKOFF.ballX + (koSafety ? KICKOFF.safetyBack : 0)) * YL, RECV_X = KICKOFF.recvX * YL;   // kicked from their own 30; the lines set up closer to the returner
-  const clean = { action: null, act: null, route: null, path: [], teBlock: false, hasBall: false, engaged: false, cradle: false,
+  const clean = { action: null, act: null, route: null, path: [], teBlock: false, hasBall: false, engaged: false, cradle: false, swimLeft: 0, spinFx: 0, bullFx: 0,
                   svx: 0, svy: 0, vx: 0, vy: 0, moving: false, assign: null, stunUntil: 0, awaiting: false, protect: false,
                   split: false, hole: null, rbHit: false, shed: false, move: null, blockers: null, falterDone: false, armTried: false,
                   stiffLock: null, stiffBy: null, kv: 0, rushBeat: null, rushFree: false, rushWin: false, reblocked: false,
@@ -3932,8 +3946,7 @@ function puntFight(q, b, k, dt) {
   if (!b || b.action) return;
   const F = PUNT_FIGHT, K = k.kicker;
   if (q.kickMoveTag !== k) { q.kickMoveTag = k; q.kickMove = pick(RUSH_MOVES[rushType(q)]); q.kickTry = k.t + Math.random() * F.tryEvery; }
-  if (!defenders().includes(q)) { if (q.spinFx > 0) q.spinFx = Math.max(0, q.spinFx - dt); if (q.bullFx > 0) q.bullFx = Math.max(0, q.bullFx - dt); }   // (the main loop only ticks these for defenders: a flipped return team ticks here)
-  if (!dl.includes(q) && !recs.includes(q) && !back7.includes(q) && q.swimLeft > 0) q.swimLeft = Math.max(0, q.swimLeft - dt);
+  // (playtest 3: the main loop ticks swimLeft / spinFx / bullFx for every man now: no second tick here)
   const bull = q.kickMove === 'bull' || q.kickMove === 'longarm', bx = b.x;
   if (bull) { q.bullFx = Math.max(q.bullFx || 0, 0.12); b.x += F.drive * YD * dt; }   // (head down, walking him back toward the punter)
   else { q.y += Math.sin(k.t * 9 + q.x) * F.sway * YD * dt; b.y += Math.sin(k.t * 9 + q.x + 0.6) * F.sway * 0.8 * YD * dt; }   // (hands working, both shuffling for the edge)
@@ -4911,6 +4924,7 @@ const defOverlayOn = () => defLive() && !paused && !(rec && rec.replaying) && !(
 let drawCastAP = null;   // (v0.73 mark: the line-up the last paint drew: a new one = d.players.newCast)
 const DRAW_ORDER = [], byDrawY = (a, b) => a.y - b.y;   // (draw(): the players back to front, one reused list)
 function draw() {
+  lookTick();   // (playtest 3: the picture clock for the replay layer's eases)
   NAMES_RECT = STAR_RECT = KEY_TIPS_RECT = null;   // (v0.62: a tip not drawn this frame has no box: a stale one used to eat taps)
   ringSeen.clear();
   ctx.fillStyle = '#3f5f39';
@@ -5134,7 +5148,7 @@ function draw() {
   ctx.save(); ctx.font = `bold ${Math.round(14 * BB)}px monospace`; ctx.textAlign = 'left'; ctx.textBaseline = 'middle';
   ctx.fillStyle = '#fff'; ctx.strokeStyle = 'rgba(0,0,0,0.7)'; ctx.lineWidth = 3;
   const dTxt = `DIFFICULTY: ${diffTag()}`;
-  ctx.lineJoin = 'round'; ctx.strokeText(dTxt, 12, H - BOT_BAR / 2); ctx.fillText(dTxt, 12, H - BOT_BAR / 2);
+  if (rec && rec.replaying) { ctx.lineJoin = 'round'; ctx.strokeText(dTxt, 12, H - BOT_BAR / 2); ctx.fillText(dTxt, 12, H - BOT_BAR / 2); }   // (playtest 2: only over a replay; the STAR FACTOR tips sit here in play)
   ctx.restore();
   ctx.font = `bold ${Math.round(18 * BB)}px monospace`; ctx.textAlign = 'center'; ctx.textBaseline = 'alphabetic';
   ctx.fillStyle = '#ffd94a'; ctx.strokeStyle = 'rgba(0,0,0,0.75)'; ctx.lineWidth = 4; ctx.lineJoin = 'round';   // (the down and distance: yellow text over the field, outlined so it reads without a bar)
@@ -5341,7 +5355,7 @@ function drawContHint() {
   ctx.strokeText(t, W / 2, y); ctx.fillStyle = '#fff6c8'; ctx.fillText(t, W / 2, y); ctx.restore();
 }
 // --- key tips (top left, under the pause button: what to press right now; click / tap to show or hide, remembered in SETTINGS.keyTipsShut; SETTINGS.hideKeyTips = never drawn) ---
-const KEY_TIPS = { bg: 'rgba(8,12,10,0.75)', gap: 8, row: 22, rowTouch: 30, font: 14, fontTouch: 19, pad: 8, w: 210, wTouch: 270 };
+const KEY_TIPS = { bg: 'rgba(8,12,10,0.75)', gap: 8, row: 22, rowTouch: 30, font: 14, fontTouch: 19, pad: 8, w: 210, wTouch: 270, edge: 12, bot: 10 };   // (playtest 2: bottom right on a laptop, edge / bot = px from the right / bottom; on touch the buttons own the bottom right: right side under the AUDIBLE / TIMEOUT row)
 const KEY_TIP_ROWS = {   // situation -> [desktop rows, touch rows]: [key, a few words]
   pre: [[['Drag QB', 'pass play'], ['Click RB', 'run play'], ['Q', 'audible'], ['B / P', 'kick or punt']], [['Drag QB', 'pass play'], ['Tap RB', 'run play'], ['AUDIBLE', 'new routes']]],
   pocket: [[['WASD', 'move'], ['R', 'spin away'], ['Let go', 'throw'], ['V', 'lob / bullet']], [['Joystick', 'move'], ['SPIN', 'spin away'], ['Lift finger', 'throw']]],
@@ -5372,7 +5386,7 @@ function drawKeyTips() {
   const sit = keyTipsShown(); if (!sit) return;
   const T = KEY_TIPS, tch = !!TOUCH, rows = ftTipRows(KEY_TIP_ROWS[sit][tch ? 1 : 0]), shut = !!SETTINGS.keyTipsShut;
   const rh = tch ? T.rowTouch : T.row, fs = tch ? T.fontTouch : T.font, w = tch ? T.wTouch : T.w;
-  const x = PAUSE_BTN.x, y = PAUSE_BTN.y + PAUSE_BTN.h + T.gap, h = rh + (shut ? 0 : rows.length * rh) + T.pad;
+  const h = rh + (shut ? 0 : rows.length * rh) + T.pad, x = W - T.edge - w, y = tch ? AUDIBLE_BTN.y + AUDIBLE_BTN.h + T.gap : H - T.bot - h;   // (touch: under the AUDIBLE / TIMEOUT row, never over it: the tips take a press first)
   ctx.save(); ctx.textBaseline = 'middle'; ctx.textAlign = 'left';
   ctx.fillStyle = T.bg; ctx.fillRect(x, y, w, h);
   ctx.font = 'bold ' + fs + 'px monospace'; ctx.fillStyle = '#ffd23f';
@@ -5408,7 +5422,7 @@ function drawStarHud() {
   let S = hintScale();
   if (!tipHeld('star')) {   // not held: a small reminder of how to show the tips
     STAR_SCROLL.max = 0;
-    const by = nameY - 6 - 20 * S;
+    const by = H - BOT_BAR / 2 - 10 * S;   // (playtest 2: where the difficulty used to be, bottom left)
     ctx.save(); ctx.textAlign = 'left'; ctx.textBaseline = 'alphabetic'; ctx.font = `${Math.round(11 * S)}px monospace`;
     const t = 'Star Factor tips  -  hold to show', tw = ctx.measureText(t).width + 16 * S;
     ctx.fillStyle = 'rgba(8,12,10,0.55)'; ctx.fillRect(12, by, tw, 20 * S); STAR_RECT = { x: 12, y: by, w: tw, h: 20 * S };

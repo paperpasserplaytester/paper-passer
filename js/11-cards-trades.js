@@ -778,7 +778,7 @@ function rosterClick(pt) {
       if (inBtn(pt, ROSTER_TITLE_BTN) || inBtn(pt, ROSTER_TABS.off) || inBtn(pt, HOF_ROSTER_BTN) || inBtn(pt, BUY_SPOT_BTN) || inBtn(pt, UPG_BTN) || inBtn(pt, UPG_ALL_BTN)) return;
       if (inBtn(pt, ROSTER_VIEW_TAB) && (dcg.st || rosterView.side !== 'off')) return;
     }
-    if (wsdFrOn() && unlOn('league') && inBtn(pt, ROSTER_TITLE_BTN)) { if (!suspended) wsdRM = { team }; return; }   // (v0.81: a franchise's roster title = the EDIT menu)
+    if (wsdFrOn() && unlOn('league') && inBtn(pt, ROSTER_TITLE_BTN)) { if (!suspended) wsdRM = { team, fresh: true }; return; }   // (v0.81: a franchise's roster title = the EDIT menu)
     if (unlOn('league') && inBtn(pt, ROSTER_TITLE_BTN)) { teamPick = 'roster'; pickConf = NFL[team].conf.slice(0, 3); return; }   // (the title: look at any team's roster)
     if (rosterView.side !== 'upg' && inBtn(pt, ROSTER_TABS.off)) { rosterView.side = rosterUI.side = rosterView.side === 'off' ? 'def' : 'off'; rosterView.pos = null; rosterView.page = 0; rosterUISave(); return; }   // OFFENSE <-> DEFENSE
     if (rosterView.side === 'off' && !rosterView.statsOnly && unlOn('form') && inBtn(pt, ROSTER_VIEW_TAB)) { rosterUI.view = rosterUI.view === 'form' ? 'simple' : 'form'; rosterView.page = 0; rosterUISave(); return; }   // FORMATION <-> SIMPLE
@@ -3218,14 +3218,41 @@ if (typeof conTag === 'function') { const conTag0 = conTag; conTag = function (p
 // Each sticker is baked once (ctxBake, ACHP.spr keyed id | tier | mode | dark) and freed on BACK. A still page paints nothing: only the peel-in
 // of a newly earned sticker reads the clock (uiNow + menuMoving while it plays). Drag / wheel scrolls the grid.
 const ACH_BTN = { x: W - 244, y: H - 162, w: 214, h: 70 };   // (start screen, bottom right, above HIGHLIGHTS)
-const ACH_PG = { x0: 136, y0: 172, cw: 139, ch: 152, cols: 8, top: 162, bot: 714, r: 42, peelS: 0.9, stagger: 0.22, tilt: 0.08, drop: 90, squash: 0.14, dust: 6, note: { w: 330 } };
+const ACH_PG = { x0: 136, y0: 172, cw: 139, ch: 152, cols: 8, top: 162, bot: 714, r: 42, peelS: 0.9, stagger: 0.22, tilt: 0.08, drop: 90, squash: 0.14, dust: 6, note: { w: 330 },
+  flipS: 0.28,   // (playtest 3: a tap on a tiered sticker flips it to its next tier, this many s)
+  wood: { ph: 92, grain: 11, knots: 5, light: ['#b9834f', '#a8743f', '#c08d58'], dark: ['#4a3222', '#3f2a1c', '#523826'], seam: 'rgba(30,15,5,0.55)', line: 'rgba(60,30,10,0.22)' } };   // (the wooden board behind the stickers, baked once)
 const ACH_TAB_COL = { GAME: '#e94f4f', SEASON: '#3d8fd6', LEGACY: '#8e5bd1', STARS: '#f2a33b', COACH: '#3fae6a', SECRET: '#2c2c54' };
+const ACH_LABELS = [[44, 10, 380, 54, -0.012], [44, 108, 214, 42, 0.01]];   // (x, y, w, h, tilt)
 const achCatBtn = i => ({ x: 640 + i * 186, y: 12, w: 176, h: 46 });
 const achTabBtn = i => ({ x: 250 + i * 170, y: 106, w: 160, h: 46 });
 let ACHP = null;   // { cat, tab, sc (scroll), max, sel (tapped id), drag, pt (peel start per id), pq }
-function achOpen(back) { ACHP = { back: back || null, cat: achCats()[0], tab: ACH.tabs[0], sc: 0, max: 0, sel: null, drag: null, moved: false, pt: {}, pq: 0, spr: {} }; results.screen = 'ach'; }
-function achClose() { if (ACHP) for (const k in ACHP.spr) freeCanvas(ACHP.spr[k]); const bk = ACHP && ACHP.back; ACHP = null; results.screen = bk || 'start'; }   // (opened from the unlock strip: back to the screen it was on)
-function achUnseen() { const A = achData(); let n = 0; for (const id in A.got) if (ACH_BY[id] && !A.seen.includes(id)) n++; return n; }
+function achOpen(back) { ACHP = { back: back || null, cat: achCats()[0], tab: ACH.tabs[0], sc: 0, max: 0, sel: null, drag: null, moved: false, pt: {}, pq: 0, spr: {}, fresh: {}, view: {}, flip: null, bg: null }; achSeeAll(ACHP); results.screen = 'ach'; }
+function achSeeAll(P) {   // (playtest 3: opening the page clears every tally; the new stickers still peel in when they scroll into view: P.fresh)
+  const A = achData(); let n = 0; for (const id in A.got) if (!A.seen.includes(id)) { A.seen.push(id); P.fresh[id] = 1; n++; }
+  if (n) achSave();
+}
+function achWoodDraw(dk) {   // planks, grain, knots (achHash: the same board every bake)
+  const Wd = ACH_PG.wood, cols = dk ? Wd.dark : Wd.light, x0 = -PAD, x1 = W + PAD;
+  for (let r = 0, y = 0; y < H; r++, y += Wd.ph) {
+    const k = 'pl' + r; ctx.fillStyle = cols[Math.floor(achHash(k) * cols.length) % cols.length]; ctx.fillRect(x0, y, x1 - x0, Wd.ph);
+    ctx.strokeStyle = Wd.line; ctx.lineWidth = 1.2;
+    for (let j = 0; j < Wd.grain; j++) { const gy = y + 6 + (Wd.ph - 12) * (j + achHash(k, j)) / Wd.grain, a = 2 + 4 * achHash(k, j + 40), f = 0.004 + 0.006 * achHash(k, j + 80), ph = 6.3 * achHash(k, j + 120);
+      ctx.beginPath(); for (let x = x0; x <= x1; x += 24) { const yy = gy + a * Math.sin(x * f + ph); x === x0 ? ctx.moveTo(x, yy) : ctx.lineTo(x, yy); } ctx.stroke(); }
+    const sx = x0 + (x1 - x0) * achHash(k, 300); ctx.strokeStyle = Wd.seam; ctx.lineWidth = 2; ctx.beginPath(); ctx.moveTo(sx, y); ctx.lineTo(sx, y + Wd.ph); ctx.moveTo(x0, y + Wd.ph); ctx.lineTo(x1, y + Wd.ph); ctx.stroke();   // (plank end + seam)
+    ctx.fillStyle = Wd.seam; for (const nx of [sx - 10, sx + 10]) for (const ny of [y + 14, y + Wd.ph - 14]) { ctx.beginPath(); ctx.arc(nx, ny, 2.5, 0, 7); ctx.fill(); }   // (nails)
+  }
+  for (let i = 0; i < Wd.knots; i++) { const kx = x0 + (x1 - x0) * achHash('kn', i), ky = H * achHash('kn', i + 20), kr = 7 + 9 * achHash('kn', i + 40);
+    ctx.fillStyle = dk ? 'rgba(15,8,3,0.55)' : 'rgba(90,50,20,0.55)'; ctx.beginPath(); ctx.ellipse(kx, ky, kr * 1.6, kr, 0, 0, 7); ctx.fill();
+    ctx.strokeStyle = Wd.line; ctx.lineWidth = 1.5; for (let q = 1; q <= 3; q++) { ctx.beginPath(); ctx.ellipse(kx, ky, kr * 1.6 + q * 7, kr + q * 4, 0, 0, 7); ctx.stroke(); } }
+  ctx.fillStyle = 'rgba(0,0,0,0.18)'; ctx.fillRect(x0, 0, x1 - x0, 6);   // (a little shade along the top)
+}
+function achWoodBg(P) {   // baked once a page visit (PAD-wide), again only if PAD or dark mode changes
+  const dk = darkOn(); let c = P.bg; if (c && (c.pad !== PAD || c.dk !== dk || !c.width)) { freeCanvas(c); c = P.bg = null; }   // (!width: freed under us, e.g. a memory sweep)
+  if (!c) { c = P.bg = ctxBake(-PAD, 0, W + 2 * PAD, H, () => achWoodDraw(dk)); c.pad = PAD; c.dk = dk; }
+  if (c.width && c.height) ctx.drawImage(c, c._x, c._y, c._w, c._h);
+}
+function achClose() { if (ACHP) { for (const k in ACHP.spr) freeCanvas(ACHP.spr[k]); if (ACHP.bg) freeCanvas(ACHP.bg); } const bk = ACHP && ACHP.back; ACHP = null; results.screen = bk || 'start'; }   // (opened from the unlock strip: back to the screen it was on)
+function achUnseen(cat, tab) { const A = achData(); let n = 0; for (const id in A.got) { const d = ACH_BY[id]; if (d && !A.seen.includes(id) && (cat == null || d.cat === cat) && (tab == null || d.tab === tab)) n++; } return n; }   // (playtest 2: cat / tab = only that binder tab's new stickers, for its red dot)
 function achHash(s, k = 0) { let h = 2166136261 ^ k; for (let i = 0; i < s.length; i++) h = Math.imul(h ^ s.charCodeAt(i), 16777619); return ((h >>> 0) % 10000) / 10000; }
 function achShape(tab, r, dx = 0, dy = 0) {   // the die-cut outline by tab
   ctx.beginPath();
@@ -3248,6 +3275,10 @@ function achGlyph(tab, R, col, earnedSecret) {   // the pencil doodle in the mid
 }
 function achStickerDraw(d, t, mode, R) {
   ctx.save();
+  if (mode === 'lk') {   // (a tier not earned yet: that tier's sticker, faded, with the dashed pencil line)
+    ctx.globalAlpha = 0.32; ctx.restore(); ctx.save(); ctx.globalAlpha = 0.32; achStickerDraw(d, t, 'on', R); ctx.globalAlpha = 1;
+    ctx.setLineDash([6, 5]); ctx.strokeStyle = '#4d5156'; ctx.lineWidth = 2.5; achShape(d.tab, R + 3); ctx.stroke(); ctx.restore(); return;
+  }
   if (mode !== 'on') {   // locked: dashed pencil outline (secret: a plain round one with a "?")
     ctx.setLineDash([6, 5]); ctx.strokeStyle = '#8a8f96'; ctx.lineWidth = 2; achShape(mode === 'q' ? 'SECRET' : d.tab, R); ctx.stroke(); ctx.setLineDash([]);
     ctx.globalAlpha = mode === 'q' ? 0.55 : 0.25; achGlyph(mode === 'q' ? 'SECRET' : d.tab, R, '#7a7f86', false);
@@ -3274,29 +3305,34 @@ const achList = () => ACH_DEFS.filter(d => d.cat === ACHP.cat && d.tab === ACHP.
 function achCell(i) { const G = ACH_PG; return { cx: G.x0 + (i % G.cols) * G.cw + G.cw / 2, cy: G.y0 + Math.floor(i / G.cols) * G.ch + 56 - ACHP.sc }; }
 function drawAch() {
   if (!ACHP) achOpen();
-  paperBg();
   const P = ACHP, A = achData(), G = ACH_PG, cats = achCats(), inCat = ACH_DEFS.filter(d => d.cat === P.cat);
+  achWoodBg(P); if (achUnseen()) achSeeAll(P);   // (a sticker earned while the page is open counts as seen too)
+  for (const [lx, ly, lw, lh, r] of ACH_LABELS) { ctx.save(); ctx.translate(lx + lw / 2, ly + lh / 2); ctx.rotate(r); ctx.fillStyle = 'rgba(0,0,0,0.25)'; ctx.fillRect(-lw / 2 + 4, -lh / 2 + 5, lw, lh); ctx.fillStyle = '#fbf6e6'; ctx.fillRect(-lw / 2, -lh / 2, lw, lh); ctx.restore(); }   // (paper labels under the title and the count)
   ctx.fillStyle = RES.line; ctx.font = 'bold 38px monospace'; ctx.textAlign = 'left'; ctx.textBaseline = 'middle'; ctx.fillText('ACHIEVEMENTS', 60, 37, 400);
   ctx.font = 'bold 22px monospace'; ctx.fillText(`${inCat.filter(d => A.got[d.id]).length} / ${inCat.length} STICKERS`, 60, 129, 180);
-  cats.forEach((c, i) => menuBtn(achCatBtn(i), ACH.cats[c] || c.toUpperCase(), P.cat === c ? SEL : RES.bright, 20));
-  ACH.tabs.forEach((t, i) => { const L = inCat.filter(d => d.tab === t); menuBtn(achTabBtn(i), `${t} ${L.filter(d => A.got[d.id]).length}/${L.length}`, P.tab === t ? SEL : RES.bright, 16); });
+  cats.forEach((c, i) => { menuBtn(achCatBtn(i), ACH.cats[c] || c.toUpperCase(), P.cat === c ? SEL : RES.bright, 20); redDot(achCatBtn(i), achUnseen(c)); });   // (playtest 2: the red tally on the exact category / tab holding new stickers)
+  ACH.tabs.forEach((t, i) => { const L = inCat.filter(d => d.tab === t); menuBtn(achTabBtn(i), `${t} ${L.filter(d => A.got[d.id]).length}/${L.length}`, P.tab === t ? SEL : RES.bright, 16); redDot(achTabBtn(i), achUnseen(P.cat, t)); });
   menuBtn(TOUR_Q_BTN, '?', RES.bright, 30);
   menuBtn(BACK_BTN, '', RES.bright, 22, backArrow);
-  const L = achList(), now = uiNow(); let anim = false, hov = null;
+  const L = achList(), now = uiNow(); let anim = false, hov = null, peeling = 0;
   P.max = Math.max(0, G.y0 + Math.ceil(L.length / G.cols) * G.ch - G.bot + 8); P.sc = Math.max(0, Math.min(P.max, P.sc));
   ctx.save(); ctx.beginPath(); ctx.rect(0, G.top, W, G.bot - G.top); ctx.clip();
   L.forEach((d, i) => {
     const { cx, cy } = achCell(i); if (cy < G.top - 90 || cy > G.bot + 90) return;
-    const g = A.got[d.id], t = g ? g.t || 1 : 0, spr = achSprite(d, t, g ? 'on' : d.secret ? 'q' : 'off');
+    const g = A.got[d.id], t = g ? g.t || 1 : 0, F = P.flip && P.flip.id === d.id ? P.flip : null, fu = F ? (now - F.t0) / 1000 / G.flipS : 1;
+    const vw = d.steps && P.view[d.id] ? (F && fu < 0.5 ? F.from : P.view[d.id]) : t;   // (the tier shown: a tapped tiered sticker flips through all of its tiers)
+    const spr = achSprite(d, vw || t, g ? (vw > t ? 'lk' : 'on') : d.steps && P.view[d.id] && !d.secret ? 'lk' : d.secret ? 'q' : 'off');
     let sx = 1, sy = 1, dy = 0, al = 1, curl = 0, dust = -1;
-    if (g && !A.seen.includes(d.id)) {   // the peel-in: drops curled, lands, a thumb squashes it flat, the curl snaps last, paper dust
+    if (F) { if (fu >= 1) P.flip = null; else { sx = Math.abs(Math.cos(Math.PI * fu)); anim = true; } }
+    const vis = cy + G.r > G.top && cy - G.r < G.bot;   // (any part of the cell on screen)
+    if (g && P.fresh[d.id] && (vis || P.pt[d.id] != null)) {   // the peel-in: drops curled, lands, a thumb squashes it flat, the curl snaps last, paper dust
       if (P.pt[d.id] == null) P.pt[d.id] = now + 250 + P.pq++ * G.stagger * 1000;
-      const u = (now - P.pt[d.id]) / 1000 / G.peelS; anim = true;
+      const u = (now - P.pt[d.id]) / 1000 / G.peelS; anim = true; peeling++;
       if (u < 0) al = 0;
       else if (u < 0.55) { const e = 1 - Math.pow(1 - u / 0.55, 3); dy = -G.drop * (1 - e); al = Math.min(1, u / 0.18); curl = 1; }
       else if (u < 0.8) { const k = (u - 0.55) / 0.25, q = Math.sin(Math.PI * k); sx = 1 + G.squash * q; sy = 1 - G.squash * q; curl = 1 - 0.4 * k; dust = k; }
       else if (u < 1) { const k = (u - 0.8) / 0.2; curl = k < 0.5 ? 0.6 * (1 - k * 2) : 0; sy = 1 + 0.04 * Math.sin(Math.PI * k); dust = 1 + k; }
-      else { A.seen.push(d.id); achSave(); anim = false; }
+      else { delete P.fresh[d.id]; peeling--; }
     }
     const rot = g ? (achHash(d.id) - 0.5) * 2 * G.tilt : 0;
     ctx.save(); ctx.translate(cx, cy + dy); ctx.rotate(rot); ctx.translate(0, G.r); ctx.scale(sx, sy); ctx.translate(0, -G.r); ctx.globalAlpha = al;
@@ -3304,29 +3340,33 @@ function drawAch() {
     if (curl > 0) { const c = 30 * curl, x = G.r * 0.72, y = G.r * 0.72; ctx.fillStyle = '#f1ede2'; ctx.strokeStyle = '#9a968c'; ctx.lineWidth = 1.5; ctx.beginPath(); ctx.moveTo(x - c, y + 6); ctx.lineTo(x + 6, y - c); ctx.lineTo(x - c * 0.75, y - c * 0.75); ctx.closePath(); ctx.fill(); ctx.stroke(); }
     ctx.restore();
     if (dust >= 0) { ctx.save(); ctx.fillStyle = '#b8b2a4'; for (let j = 0; j < G.dust; j++) { const a = Math.PI * (0.05 + 0.9 * achHash(d.id, j)), r = 20 + dust * 30; ctx.globalAlpha = Math.max(0, 0.6 * (1 - dust / 2)); ctx.beginPath(); ctx.arc(cx + Math.cos(a) * (G.r + r) * (j % 2 ? 1 : -1), cy + G.r - Math.sin(a) * r * 0.5, 2 + 2 * achHash(d.id, j + 9), 0, Math.PI * 2); ctx.fill(); } ctx.restore(); }
-    ctx.fillStyle = g ? RES.line : '#8a8f96'; ctx.font = 'bold 13px monospace'; ctx.textAlign = 'center'; ctx.textBaseline = 'middle';
-    ctx.fillText(g || !d.secret ? d.name : '? ? ?', cx, cy + G.r + 22, G.cw - 8);
+    ctx.font = 'bold 13px monospace'; ctx.textAlign = 'center'; ctx.textBaseline = 'middle'; ctx.lineJoin = 'round';
+    const nm = g || !d.secret ? d.name : '? ? ?'; ctx.strokeStyle = 'rgba(255,248,230,0.9)'; ctx.lineWidth = 4; ctx.strokeText(nm, cx, cy + G.r + 22, G.cw - 8);   // (a light outline: readable on the wood)
+    ctx.fillStyle = g ? '#2b2b2b' : '#5d5a55'; ctx.fillText(nm, cx, cy + G.r + 22, G.cw - 8);
     const hp = hoverPt; if (hp && hp.y > G.top && hp.y < G.bot && Math.abs(hp.x - cx) < G.cw / 2 && Math.abs(hp.y - cy) < G.ch / 2) hov = { d, cx, cy };
     else if (!hov && P.sel === d.id) hov = { d, cx, cy };
   });
   ctx.restore();
+  if (!peeling) P.pq = 0;   // (no peel running: the next sticker scrolled in starts at once, not behind every earlier one)
   if (anim) menuMoving = true;
-  if (hov) achNote(hov.d, hov.cx, hov.cy);
+  if (hov) achNote(hov.d, hov.cx, hov.cy, d => d.steps && P.view[d.id] ? P.view[d.id] : 0);
 }
 function achWrap(s, w) { const out = []; let line = ''; for (const word of s.split(' ')) { const t = line ? line + ' ' + word : word; if (ctx.measureText(t).width > w && line) { out.push(line); line = word; } else line = t; } if (line) out.push(line); return out; }
-function achNote(d, cx, cy) {   // the sticky note: name, the line, when it was earned, progress, what it unlocks
-  const A = achData(), g = A.got[d.id], hide = d.secret && !g, N = ACH_PG.note, w = N.w;
+function achNote(d, cx, cy, viewOf) {   // the sticky note: name, the line, when it was earned, progress, what it unlocks (viewOf: the tier a tap flipped it to)
+  const A = achData(), g0 = A.got[d.id], hide = d.secret && !g0, N = ACH_PG.note, w = N.w;
+  const sh = (viewOf && viewOf(d)) || (g0 ? g0.t || 1 : 0), g = g0 && (!d.steps || (g0.t || 1) >= sh) ? g0 : null, goal = d.steps && sh ? d.steps[sh - 1] : null;   // (g: the shown tier is earned, so its date shows)
   ctx.save();
   try {
     ctx.font = 'bold 15px monospace'; const cap = achWrap(hide ? 'A secret sticker. Keep playing to find it.' : d.cap, w - 30);
-    const pr = !hide && d.prog ? d.prog() : null, un = !hide && d.unl ? d.unl : null, h = 58 + cap.length * 20 + (g ? 24 : 0) + (pr ? 30 : 0) + (un ? 54 : 0);
+    const pr = !hide && d.prog ? d.prog() : null, un = !hide && d.unl ? d.unl : null, h = 58 + cap.length * 20 + (g ? 24 : 0) + (goal != null && !hide ? 24 : 0) + (pr ? 30 : 0) + (un ? 54 : 0);
     let x = cx + 70, y = cy - h / 2; if (x + w > W - 12) x = cx - 70 - w; y = Math.max(ACH_PG.top + 4, Math.min(H - h - 8, y));
     ctx.translate(x + w / 2, y + h / 2); ctx.rotate(-0.015); ctx.translate(-w / 2, -h / 2);
     ctx.fillStyle = 'rgba(0,0,0,0.2)'; ctx.fillRect(5, 6, w, h); ctx.fillStyle = '#fff176'; ctx.fillRect(0, 0, w, h);
     ctx.fillStyle = 'rgba(255,255,255,0.35)'; ctx.fillRect(0, 0, w, 14);
     ctx.fillStyle = '#2b2b2b'; ctx.textAlign = 'left'; ctx.textBaseline = 'middle';
-    ctx.font = 'bold 20px monospace'; ctx.fillText(hide ? '? ? ?' : d.name + (g && d.steps ? '  ' + ACH_TIER_NAME[g.t || 1] : ''), 15, 32, w - 30);
+    ctx.font = 'bold 20px monospace'; ctx.fillText(hide ? '? ? ?' : d.name + (d.steps && sh ? '  ' + ACH_TIER_NAME[sh] : ''), 15, 32, w - 30);
     ctx.font = 'bold 15px monospace'; let yy = 58; for (const l of cap) { ctx.fillText(l, 15, yy); yy += 20; }
+    if (goal != null && !hide) { ctx.fillText(`${ACH_TIER_NAME[sh]}: ${goal}${g ? '  ✓' : ''}`, 15, yy + 2); yy += 24; }   // (the shown tier's goal)
     if (g) { ctx.fillStyle = '#5a4a00'; ctx.fillText(`Y${g.y} WK ${g.w}  ${g.tm || ''}`, 15, yy + 2); yy += 24; ctx.fillStyle = '#2b2b2b'; }
     if (pr) {   // pencil progress bar
       const bw = w - 110, k = Math.max(0, Math.min(1, pr[0] / pr[1]));
@@ -3348,7 +3388,13 @@ function achClick(p) {
   for (let i = 0; i < ACH.tabs.length; i++) if (inBtn(p, achTabBtn(i))) { P.tab = ACH.tabs[i]; P.sc = 0; P.sel = null; return; }
   if (p.y < ACH_PG.top || p.y > ACH_PG.bot) { P.sel = null; return; }
   const L = achList(); P.sel = null;
-  for (let i = 0; i < L.length; i++) { const { cx, cy } = achCell(i); if (Math.abs(p.x - cx) < ACH_PG.cw / 2 && Math.abs(p.y - cy) < ACH_PG.ch / 2) { P.sel = L[i].id; return; } }
+  for (let i = 0; i < L.length; i++) { const { cx, cy } = achCell(i); if (Math.abs(p.x - cx) < ACH_PG.cw / 2 && Math.abs(p.y - cy) < ACH_PG.ch / 2) {
+    const d = L[i]; P.sel = d.id;
+    if (d.steps && d.steps.length > 1 && (achHas(d.id) || !d.secret)) {   // (a tiered sticker: flip to its next tier, round and round)
+      const cur = P.view[d.id] || achTier(d.id) || 1, nx = cur % d.steps.length + 1;
+      P.flip = { id: d.id, t0: uiNow(), from: cur, to: nx }; P.view[d.id] = nx; menuMoving = true;
+    }
+    return; } }
 }
 // the unlock strip is a button: a click opens the sticker sheet, BACK returns to the screen under it (menus only, never mid-game)
 const ACH_TB = { x: 340, y: 96, w: 600, h: 70 };
@@ -5286,10 +5332,28 @@ function drawMatchupEx() {
 // Pregame moment: helmets slam in from the sides (shake, dust, VS pop), tilted toward each other with an idle bob and glint; the favourite
 // is bigger with a crown, the underdog is taped up. Scribbled play diagram behind, sticky scouting notes, a stakes stamp, weather in the
 // scene, mascot doodles, and one taped GAME NOTES strip (forecast / uniforms / ball) along the bottom.
-const MT = { slide: 0.8, shake: 0.35, shakePx: 7, tilt: 0.1, bob: 4, big: 1.1, small: 0.94, homeEdge: 0.3, even: 0.4, oddsK: 0.5, restart: 400, flakes: 46, drips: 12 };   // (seconds / px / radians; restart = ms of no drawing before the intro replays)
+const MT = { slide: 0.8, shake: 0.35, shakePx: 7, tilt: 0.1, bob: 4, big: 1.1, small: 0.94, homeEdge: 0.3, even: 0.4, oddsK: 0.5, restart: 400, flakes: 46, drips: 12,
+  settle: 0.3, inQuiet: 250 };   // (playtest 3: the league tapes, Post photos and the game warm-up wait for the entrance + settle s, and no input in the last inQuiet ms)   // (seconds / px / radians; restart = ms of no drawing before the intro replays)
 const F_UNI = [{ x: 358, y: 646, w: 108, h: 44 }, { x: 474, y: 646, w: 108, h: 44 }], F_BALL = { x: 628, y: 646, w: 136, h: 44 };
 const MT_STRIP = { x: 130, y: 614, w: 650, h: 90 };
 let mtLast = 0, mtT0 = 0, mtSfxT0 = -1;
+let mtInT = 0;   // (the last press / key on any screen: heavy work waits for a quiet hand)
+for (const t of ['pointerdown', 'keydown']) window.addEventListener(t, () => { mtInT = performance.now(); }, true);
+window.addEventListener('pointermove', e => { if (e.buttons) mtInT = performance.now(); }, true);
+let mtOn = false, mtEnterT = 0;
+function mtWatch() {   // (every frame, from lgTapeTick, before the paint) the intro plays when the screen comes up, never again while it stays up
+  const on = !!results && results.screen === 'matchup', now = performance.now();
+  if (on && !mtOn) { mtEnterT = now; mtLast = 0; }
+  else if (on && mtLast) mtLast = now;   // (a still menu skips its paints: the old 400 ms test replayed the intro after any idle spell)
+  mtOn = on;
+}
+function mtSettled() {   // the matchup screen's entrance is over (or it isn't showing one) and no hand is busy
+  const now = performance.now();
+  if (now - mtInT < MT.inQuiet || Object.keys(HELD.kb).length) return false;
+  if (!results || results.screen !== 'matchup' || exhibition) return true;   // (no franchise entrance to protect)
+  if (!mtT0 || mtT0 < mtEnterT) return false;   // (the screen came up and its first paint hasn't run yet)
+  return now - mtT0 > (MT.slide + MT.shake + MT.settle) * 1000;
+}
 const mtHash = i => { const s = Math.sin(i * 127.1 + 311.7) * 43758.5453; return s - Math.floor(s); };
 function mtPen(x1, y1, x2, y2, seed) {   // a wobbly pen line
   ctx.beginPath(); ctx.moveTo(x1, y1);
@@ -6065,12 +6129,13 @@ function wsdNewLeague(kind) {   // a copy of the stock league (or the loaded fra
 // open / close / copy in
 function wsdTourId() { const D = WSD; return !D ? 'workshop' : D.view === 'card' ? 'wsCard' : D.view === 'binder' ? (D.tab === 'slv' ? 'wsSleeves' : 'wsCover') : D.view === 'box' ? 'wsBox' : 'workshop'; }
 const WSD_TOURS = ['workshop', 'wsCard', 'wsCover', 'wsSleeves', 'wsBox'];
-function wsdTourSkip(id) { if (!WSD_TOURS.includes(id) || !WSS) return; const T = WSS.tours || (WSS.tours = {}); for (const k of WSD_TOURS) T[k] = 1; wsdSave(); }   // (SKIP on any workshop tour: no page tour comes up by itself again; ? still shows them)
+function wsdTourSkip(id) { if (!WSD_TOURS.includes(id) || !WSS) return; const T = WSS.tours || (WSS.tours = {}); T[id] = 1; wsdSave(); }   // (playtest 2: SKIP ends only this page's tour, so the card tour still comes up the first time a card opens)   // (SKIP on any workshop tour: no page tour comes up by itself again; ? still shows them)
 function wsdTourAuto(now) {   // each page's tour runs by itself the first time that page is open (WSS.tours; the old one-tour flag WSS.tour = the desk's)
   const D = WSD; if (!D || !WSS || (typeof tour !== 'undefined' && tour)) return;
   if (D.view === 'binder' && wsdK(D.openT, now || uiNow() || performance.now(), WS_DESK.coverT) < 1) return;   // (after the cover has swung open)
   const T = WSS.tours || (WSS.tours = {}), id = wsdTourId(); if (id === 'workshop' && WSS.tour) T.workshop = 1;
-  if (T[id]) return; T[id] = 1; wsdSave(); try { tourStart(id, true); } catch (e) {}
+  if (T[id]) return; try { tourStart(id, true); } catch (e) {}
+  if (typeof tour !== 'undefined' && tour && tour.id === id) { T[id] = 1; wsdSave(); }   // (playtest 2 ROOT CAUSE: it was marked seen BEFORE tourStart, which refuses while another tour is up, so a page's tour could be lost for good; now only a tour that really started counts)
 }
 function wsdOpen(from) {
   wsdLoad();
@@ -6203,7 +6268,7 @@ function wsLogoBake(spec, px, stamp) {   // -> a canvas px square with the stamp
 // drawing: the baked desk + copier, then the view, then the fx on top
 function wsdRR(x, y, w, h, r) { ctx.beginPath(); ctx.moveTo(x + r, y); ctx.arcTo(x + w, y, x + w, y + h, r); ctx.arcTo(x + w, y + h, x, y + h, r); ctx.arcTo(x, y + h, x, y, r); ctx.arcTo(x, y, x + w, y, r); ctx.closePath(); }
 function wsdBgPaint() {   // (baked: the wood, the mat, the blank stack, the tools)
-  ctx.fillStyle = deskPattern() || '#8a6a44'; ctx.fillRect(0, 0, W, H);
+  ctx.fillStyle = deskPattern() || '#8a6a44'; ctx.fillRect(-PAD, 0, W + 2 * PAD, H);
   const M = WS_DESK.mat;
   ctx.fillStyle = 'rgba(40,25,10,0.35)'; wsdRR(M.x + 6, M.y + 8, M.w, M.h, 14); ctx.fill();
   ctx.fillStyle = '#2f6f4e'; wsdRR(M.x, M.y, M.w, M.h, 14); ctx.fill();
@@ -6218,7 +6283,7 @@ function wsdBgPaint() {   // (baked: the wood, the mat, the blank stack, the too
     ctx.fillStyle = i ? '#efe8d4' : RES.bright; ctx.fillRect(-S.w / 2, -S.h / 2, S.w, S.h); ctx.strokeStyle = '#b9ae92'; ctx.lineWidth = 1.5; ctx.strokeRect(-S.w / 2, -S.h / 2, S.w, S.h);
     ctx.restore();
   }
-  ctx.fillStyle = RES.dim; ctx.font = wsdF(18); ctx.textAlign = 'center'; ctx.textBaseline = 'middle'; ctx.fillText('NEW PLAYER', S.x + S.w / 2, S.y + S.h / 2, S.w - 16);
+  ctx.fillStyle = RES.dim; ctx.font = wsdF(TOUCH ? 28 : 18); ctx.textAlign = 'center'; ctx.textBaseline = 'middle'; ctx.fillText('NEW PLAYER', S.x + S.w / 2, S.y + S.h / 2, S.w - 12);   // (playtest 2: as big as the stack allows on a phone)
   const pencil = (x, y, len, a, col) => {   // a pencil lying on the desk
     ctx.save(); ctx.translate(x, y); ctx.rotate(a);
     ctx.fillStyle = 'rgba(40,25,10,0.3)'; ctx.fillRect(3, 4, len, 12);
@@ -6245,7 +6310,7 @@ function wsdCopierPaint() {   // (baked: the boxy photocopier with its glass lid
 }
 function wsdBake() {
   const D = WSD, dk = darkOn();
-  if (!D.bg || D.bg._dk !== dk) { if (D.bg) try { freeCanvas(D.bg); } catch (e) {} D.bg = ctxBake(0, 0, W, H, wsdBgPaint); D.bg._dk = dk; if (D.cop) try { freeCanvas(D.cop); } catch (e) {} D.cop = ctxBake(WS_DESK.copier.x - 4, WS_DESK.copier.y, WS_DESK.copier.w + 30, WS_DESK.copier.h + 14, wsdCopierPaint); try { fpsQuiet(); } catch (e) {} }
+  if (!D.bg || D.bg._dk !== dk || D.bg._pad !== PAD) { if (D.bg) try { freeCanvas(D.bg); } catch (e) {} D.bg = ctxBake(-PAD, 0, W + 2 * PAD, H, wsdBgPaint); D.bg._dk = dk; D.bg._pad = PAD; /* (playtest 2 ROOT CAUSE: baked 0..W only, so a wide phone's extra sides stayed empty: the wood now runs -PAD .. W + PAD) */ if (D.cop) try { freeCanvas(D.cop); } catch (e) {} D.cop = ctxBake(WS_DESK.copier.x - 4, WS_DESK.copier.y, WS_DESK.copier.w + 30, WS_DESK.copier.h + 14, wsdCopierPaint); try { fpsQuiet(); } catch (e) {} }
   const b = D.bg; ctx.drawImage(b, b._x, b._y, b._w, b._h);
 }
 function wsdCopierDraw(now) {   // the copier, shaking twice while a copy comes out
@@ -6370,10 +6435,10 @@ function wsdCardView(now) {
   ctx.fillStyle = 'rgba(46,134,193,0.28)'; ctx.fill(); ctx.strokeStyle = '#2e86c1'; ctx.lineWidth = 2.5; ctx.stroke();
   for (let i = 0; i < 5; i++) {
     const a = A[i], v = p.raw[a], q = wsdCorner(i, v), hx = q.x, hy = q.y, lk = v >= wsdMax(p, a);
-    ctx.fillStyle = D.drag && D.drag.k === 'attr' && D.drag.i === i ? '#ffd23f' : '#2e86c1'; ctx.beginPath(); ctx.arc(hx, hy, 7, 0, Math.PI * 2); ctx.fill();
+    ctx.fillStyle = D.drag && D.drag.k === 'attr' && D.drag.i === i ? '#ffd23f' : '#2e86c1'; ctx.beginPath(); ctx.arc(hx, hy, TOUCH ? 11 : 7, 0, Math.PI * 2); ctx.fill();
     const L = wsdCorner(i, WS_DESK.attrMax + 4.5), lx = L.x, ly = L.y;
-    ctx.fillStyle = T && T.ai === i ? '#c0392b' : RES.line; ctx.font = wsdF(19); ctx.textAlign = 'center'; ctx.textBaseline = 'middle'; ctx.fillText(T && T.ai === i ? T.get() + (Math.floor(now / 450) % 2 ? '' : '|') : v, lx, ly - 9);
-    ctx.fillStyle = RES.dim; ctx.font = wsdF(12); ctx.fillText(a.toUpperCase(), lx, ly + 9);
+    ctx.fillStyle = T && T.ai === i ? '#c0392b' : RES.line; ctx.font = wsdF(TOUCH ? WSD_T.attrF : 19); ctx.textAlign = 'center'; ctx.textBaseline = 'middle'; ctx.fillText(T && T.ai === i ? T.get() + (Math.floor(now / 450) % 2 ? '' : '|') : v, lx, ly - (TOUCH ? 12 : 9));
+    ctx.fillStyle = RES.dim; ctx.font = wsdF(TOUCH ? WSD_T.attrNameF : 12); ctx.fillText(a.toUpperCase(), lx, ly + (TOUCH ? 16 : 9));
     if (lk) { ctx.fillStyle = '#7a6a3a'; ctx.fillRect(lx + 18, ly - 14, 12, 10); ctx.strokeStyle = '#7a6a3a'; ctx.lineWidth = 2; ctx.beginPath(); ctx.arc(lx + 24, ly - 15, 4, Math.PI, 0); ctx.stroke(); }   // (the padlock: at the cap)
   }
   const R = E.ru, [h0, h1] = WS_DESK.ht;   // the height ruler
@@ -6381,12 +6446,12 @@ function wsdCardView(now) {
   ctx.strokeStyle = '#5a4a20'; ctx.lineWidth = 1;
   for (let h = h0; h <= h1; h++) { const y = R.y + R.h - (h - h0) / (h1 - h0) * R.h; ctx.beginPath(); ctx.moveTo(R.x + R.w, y); ctx.lineTo(R.x + R.w - (h % 12 ? (h % 2 ? 6 : 10) : 18), y); ctx.stroke(); }
   const hy = R.y + R.h - (p.ht - h0) / (h1 - h0) * R.h; ctx.fillStyle = '#c0392b'; ctx.beginPath(); ctx.moveTo(R.x - 2, hy); ctx.lineTo(R.x - 14, hy - 8); ctx.lineTo(R.x - 14, hy + 8); ctx.closePath(); ctx.fill();
-  ctx.save(); ctx.translate(R.x + 14, R.y + R.h / 2); ctx.rotate(-Math.PI / 2); ctx.fillStyle = '#5a4a20'; ctx.font = wsdF(16); ctx.textAlign = 'center'; ctx.fillText(T && T.k === 'ht' ? T.get() + '|' : wsdHtTxt(p.ht), 0, 0); ctx.restore();
+  ctx.save(); ctx.translate(R.x + 14, R.y + R.h / 2); ctx.rotate(-Math.PI / 2); ctx.fillStyle = '#5a4a20'; ctx.font = wsdF(TOUCH ? WSD_T.valF : 16); ctx.textAlign = 'center'; ctx.fillText(T && T.k === 'ht' ? T.get() + '|' : wsdHtTxt(p.ht), 0, 0, R.h - 10); ctx.restore();
   const S = E.sc, [w0, w1] = WS_DESK.wt;   // the bathroom scale
   ctx.fillStyle = 'rgba(40,25,10,0.3)'; wsdRR(S.x + 3, S.y + 4, S.w, S.h, 12); ctx.fill(); ctx.fillStyle = '#e4e6e1'; wsdRR(S.x, S.y, S.w, S.h, 12); ctx.fill(); ctx.strokeStyle = '#7b7e79'; ctx.lineWidth = 2; ctx.stroke();
   const dx = S.x + S.w / 2, dy = S.y + 40; ctx.fillStyle = '#ffffff'; ctx.beginPath(); ctx.arc(dx, dy, 28, Math.PI, 0); ctx.fill(); ctx.stroke();
   const wa = Math.PI + (p.wt - w0) / (w1 - w0) * Math.PI; ctx.strokeStyle = '#c0392b'; ctx.beginPath(); ctx.moveTo(dx, dy); ctx.lineTo(dx + 24 * Math.cos(wa), dy + 24 * Math.sin(wa)); ctx.stroke();
-  ctx.fillStyle = '#3a3a3a'; ctx.font = wsdF(16); ctx.textAlign = 'center'; ctx.textBaseline = 'middle'; ctx.fillText(T && T.k === 'wt' ? T.get() + '|' : `${p.wt} lb`, dx, S.y + S.h - 18);
+  ctx.fillStyle = '#3a3a3a'; ctx.font = wsdF(TOUCH ? WSD_T.valF : 16); ctx.textAlign = 'center'; ctx.textBaseline = 'middle'; ctx.fillText(T && T.k === 'wt' ? T.get() + '|' : `${p.wt} lb`, dx, S.y + S.h - (TOUCH ? 20 : 18), S.w - 8);
   wsdSheet(p, now);
   menuBtn(WSD_B.extras, D.dr ? 'CLOSE' : 'EXTRAS', IN_GAME_PAPER.yellow, 26); menuBtn(WSD_B.save, 'SAVE', IN_GAME_PAPER.green, 30);
   menuBtn(WSD_B.face, 'EDIT\nFACE', RES.bright, 20); menuBtn(WSD_B.exp, 'EXPORT', RES.bright, 20); menuBtn(WSD_B.cimp, 'IMPORT', IN_GAME_PAPER.yellow, 20); menuBtn(WSD_B.copy, 'COPY', RES.bright, 20);
@@ -6394,7 +6459,11 @@ function wsdCardView(now) {
   wsdDrawer(p, now);
 }
 const WSD_ABC = [['X', 'STAR FACTORS'], ['S', 'ABILITIES'], ['F', 'FITS']];   // the sticker sheet's categories (WSD.abPg = which one), flipped by the arrows under it
-const WSD_AB = { row: 40, head: 46, top: () => WSD_E.sheet.y + WSD_AB.head, ease: 14 };   // a sticker row's height, the title strip, the list's top, scroll ease
+const WSD_AB = { get row() { return TOUCH ? WSD_T.abRow : 40; }, head: 46, top: () => WSD_E.sheet.y + WSD_AB.head, ease: 14 };
+// playtest 2: phone sizes in the workshop (TOUCH only; a laptop keeps the old ones). abRow / abFont / abStar = sticker rows 2x, arrows = the category arrows 2x,
+// attrF / attrNameF = the pentagon's numbers / names, corner / labW / labH = finger-sized hit areas (px radius / half sizes), valF = height / weight readouts, titleF = the card's title
+const WSD_T = { abRow: 80, abFont: 26, abStar: 22, abTitle: 26, arrL: { x: 990, y: 494, w: 104, h: 62 }, arrR: { x: 1146, y: 494, w: 104, h: 62 }, arrL0: { x: 990, y: 496, w: 84, h: 56 }, arrR0: { x: 1166, y: 496, w: 84, h: 56 },
+  attrF: 32, attrNameF: 17, corner: 46, labW: 46, labH: 38, valF: 26, titleF: 34 };   // a sticker row's height, the title strip, the list's top, scroll ease
 const wsdAbList = p => wsdAbils(p.group).filter(k => ABIL_DEFS[k].tier === WSD_ABC[WSD.abPg % WSD_ABC.length][0]);
 const wsdAbIn = pt => { const S = WSD_E.sheet; return pt.x >= S.x && pt.x <= S.x + S.w && pt.y >= WSD_AB.top() && pt.y <= S.y + S.h; };
 const wsdAbY = i => WSD_AB.top() + i * WSD_AB.row + WSD_AB.row / 2 - (WSD.abSc ? WSD.abSc.v : 0);
@@ -6404,20 +6473,22 @@ function wsdSheet(p, now) {   // the sticker sheet: one category a page, peel on
   const mx = Math.max(0, L.length * WSD_AB.row - vh), sc = D.abSc; sc.t = Math.max(0, Math.min(mx, sc.t));
   const d = sc.t - sc.v; if (Math.abs(d) > 0.5) { sc.v += d * Math.min(1, WSD_AB.ease * uiDt(sc.at, now)); menuMoving = true; } else sc.v = sc.t; sc.at = now;
   ctx.fillStyle = 'rgba(40,25,10,0.3)'; ctx.fillRect(S.x + 4, S.y + 5, S.w, S.h); ctx.fillStyle = '#fbf3d9'; ctx.fillRect(S.x, S.y, S.w, S.h); ctx.strokeStyle = '#c9b27c'; ctx.lineWidth = 1.5; ctx.strokeRect(S.x, S.y, S.w, S.h);
-  drawStar(S.x + 22, S.y + 23, tier === 'X' ? 12 : 10, tier === 'X' ? '#ffd23f' : tier === 'S' ? '#ffe27a' : '#f6ecb0', '#8a5a00', 1.5); ctx.fillStyle = '#8a5a00'; ctx.font = wsdF(18); ctx.textAlign = 'left'; ctx.textBaseline = 'middle'; ctx.fillText(title, S.x + 40, S.y + 23, S.w - 50);
+  drawStar(S.x + 22, S.y + 23, tier === 'X' ? 12 : 10, tier === 'X' ? '#ffd23f' : tier === 'S' ? '#ffe27a' : '#f6ecb0', '#8a5a00', 1.5); ctx.fillStyle = '#8a5a00'; ctx.font = wsdF(TOUCH ? WSD_T.abTitle : 18); ctx.textAlign = 'left'; ctx.textBaseline = 'middle'; ctx.fillText(title, S.x + 40, S.y + 23, S.w - 50);
   ctx.save();
   try {
     ctx.beginPath(); ctx.rect(S.x, top, S.w, vh); ctx.clip();
     for (let i = 0; i < L.length; i++) {
       const k = L[i], dd = ABIL_DEFS[k], y = wsdAbY(i), on = p.ability === k; if (y < top - WSD_AB.row || y > top + vh + WSD_AB.row) continue;
-      if (on) { ctx.strokeStyle = '#c9b27c'; ctx.setLineDash([4, 3]); ctx.strokeRect(S.x + 10, y - 15, 30, 30); ctx.setLineDash([]); }   // (the peeled spot)
-      else drawStar(S.x + 25, y, tier === 'X' ? 14 : 12, tier === 'X' ? '#ffd23f' : tier === 'S' ? '#ffe27a' : '#f6ecb0', '#8a5a00', 1.5);
-      ctx.fillStyle = on ? '#b07a10' : RES.line; ctx.font = wsdF(16); ctx.textAlign = 'left'; ctx.fillText(dd.name, S.x + 48, y, S.w - 60);
+      const sr = TOUCH ? WSD_T.abStar : 14;
+      if (on) { ctx.strokeStyle = '#c9b27c'; ctx.setLineDash([4, 3]); ctx.strokeRect(S.x + 25 - sr - 1, y - sr - 1, 2 * sr + 2, 2 * sr + 2); ctx.setLineDash([]); }   // (the peeled spot)
+      else drawStar(S.x + 25, y, tier === 'X' ? sr : sr - 2, tier === 'X' ? '#ffd23f' : tier === 'S' ? '#ffe27a' : '#f6ecb0', '#8a5a00', 1.5);
+      ctx.fillStyle = on ? '#b07a10' : RES.line; ctx.font = wsdF(TOUCH ? WSD_T.abFont : 16); ctx.textAlign = 'left'; ctx.fillText(dd.name, S.x + (TOUCH ? 54 : 48), y, S.w - (TOUCH ? 64 : 60));
     }
     if (!L.length) { ctx.fillStyle = RES.dim; ctx.font = wsdF(14); ctx.textAlign = 'center'; ctx.fillText('None for this position', S.x + S.w / 2, top + 40); }
   } finally { ctx.restore(); }
   if (mx > 0) { const th = Math.max(30, vh * vh / (vh + mx)), ty = top + (vh - th) * sc.v / mx; ctx.fillStyle = 'rgba(60,60,60,0.35)'; ctx.fillRect(S.x + S.w - 6, ty, 4, th); }   // (the scroll thumb)
-  menuBtn(WSD_B.abL, '<', RES.bright, 26); menuBtn(WSD_B.abR, '>', RES.bright, 26);
+  Object.assign(WSD_B.abL, TOUCH ? WSD_T.arrL : WSD_T.arrL0); Object.assign(WSD_B.abR, TOUCH ? WSD_T.arrR : WSD_T.arrR0);   // (playtest 2: twice the size on a phone; the hit test reads the same rects)
+  menuBtn(WSD_B.abL, '<', RES.bright, TOUCH ? 40 : 26); menuBtn(WSD_B.abR, '>', RES.bright, TOUCH ? 40 : 26);
   ctx.fillStyle = RES.line; ctx.font = wsdF(14); ctx.textAlign = 'center'; ctx.textBaseline = 'middle'; ctx.fillText(`${D.abPg % WSD_ABC.length + 1} / ${WSD_ABC.length}`, (WSD_B.abL.x + WSD_B.abL.w + WSD_B.abR.x) / 2, WSD_B.abL.y + WSD_B.abL.h / 2);
 }
 function wsdDrawerVal(p, k) { return k === 'age' ? String(p.age) : k === 'pot' ? `${p.potential} *` : k === 'sal' ? `$${p.salary}M` : k === 'yrs' ? `${p.years} YR` : p.hand === 'L' ? 'LEFT' : 'RIGHT'; }
@@ -6616,9 +6687,9 @@ function wsdSleevePage(t, now) {
     if (mx > 0) { const vh = P.h - SC.top - SC.bot, th = Math.max(30, vh * vh / (vh + mx)), ty = P.y + SC.top + (vh - th) * D.sc.v[sd] / mx; ctx.fillStyle = 'rgba(60,60,60,0.35)'; ctx.fillRect(P.x + P.w - 7, ty, 4, th); }   // (the scroll thumb)
   }
   D.sc.at = now; ctx.textAlign = 'center';
-  const C = WSS.cards, n = 8, c0 = D.tr * n;   // the tray of loose cards
-  ctx.fillStyle = 'rgba(40,25,10,0.3)'; ctx.fillRect(170, 632, 464, 82);
-  for (let i = c0; i < Math.min(C.length, c0 + n); i++) { const x = 176 + (i - c0) * 57, held = D.hold === C[i]; wsdMini(C[i], x, held ? 628 : 638, 52, 71); if (held) { ctx.strokeStyle = '#ffd23f'; ctx.lineWidth = 3; ctx.strokeRect(x - 2, 626, 56, 75); } }
+  const T = WSD_TRAY, C = WSS.cards, n = T.n, c0 = D.tr * n;   // the tray of loose cards
+  ctx.fillStyle = 'rgba(40,25,10,0.3)'; ctx.fillRect(170, 626, 464, 92);
+  for (let i = c0; i < Math.min(C.length, c0 + n); i++) { const x = T.x + (i - c0) * T.dx, held = D.hold === C[i]; wsdMini(C[i], x, held ? T.y - 4 : T.y, T.w, T.h); if (held) { ctx.strokeStyle = '#ffd23f'; ctx.lineWidth = 3; ctx.strokeRect(x - 2, T.y - 6, T.w + 4, T.h + 4); } }
   if (C.length > n) { menuBtn(WSD_B.trL, '<', RES.bright, 18); menuBtn(WSD_B.trR, '>', RES.bright, 18); }
 }
 
@@ -6654,7 +6725,6 @@ function wsdBoxView(now) {
   }
   const act = WSS.active === Lg.id; menuBtn(WSD_B.use, act ? 'IN SCRIMMAGE: ON' : 'USE IN SCRIMMAGE', act ? IN_GAME_PAPER.green : RES.bright, 18);
   menuBtn(WSD_B.xSave, 'SAVE', IN_GAME_PAPER.green, 18); menuBtn(WSD_B.xImp, 'IMPORT', IN_GAME_PAPER.yellow, 18); menuBtn(WSD_B.xExp, 'EXPORT', RES.bright, 18);
-  ctx.fillStyle = '#fff4c9'; ctx.font = wsdF(14); ctx.textAlign = 'left'; ctx.fillText('Pick this box when you start a franchise', 960, 650, 290);
 }
 function wsdPin(t, x, y, sel, rot) {   // a push pin with a paper flag in the team's colours
   if (!t) return;
@@ -6787,10 +6857,12 @@ function wsdCardDown(pt) {
   if (inBtn(pt, E.name)) { wsdType(() => p.name, v => { p.name = v; }, 22, false, E.name); wsdTyK('name'); return; }
   if (inBtn(pt, E.num)) { wsdType(() => p.num, v => { p.num = v.replace(/\D/g, '').slice(0, 2); }, 2, true, E.num); wsdTyK('num'); return; }
   const A = ATTRS[p.group];
+  let ci = -1, cd = TOUCH ? WSD_T.corner : 18;   // (playtest 2: the nearest corner within a finger's reach; a corner beats its own number only when the press is nearer the corner)
+  for (let i = 0; i < 5; i++) { const q = wsdCorner(i, p.raw[A[i]]), d = Math.hypot(pt.x - q.x, pt.y - q.y); if (d < cd) { cd = d; ci = i; } }
   for (let i = 0; i < 5; i++) {
-    const q = wsdCorner(i, p.raw[A[i]]); if (Math.hypot(pt.x - q.x, pt.y - q.y) < 18) { D.drag = { k: 'attr', i }; return; }
-    const L = wsdCorner(i, WS_DESK.attrMax + 4.5); if (Math.abs(pt.x - L.x) < 26 && Math.abs(pt.y - L.y) < 22) { const a = A[i]; wsdType(() => String(p.raw[a]), v => { p.raw[a] = v === '' ? p.raw[a] : +v; wsdRate(p); }, 2, true, null); wsdTyK('attr', i); D.ty.get = () => D.ty.txt == null ? String(p.raw[a]) : D.ty.txt; D.ty.set = v => { D.ty.txt = v; if (v !== '') { p.raw[a] = +v; wsdRate(p); } }; return; }
+    const L = wsdCorner(i, WS_DESK.attrMax + 4.5); if (Math.abs(pt.x - L.x) < (TOUCH ? WSD_T.labW : 26) && Math.abs(pt.y - L.y) < (TOUCH ? WSD_T.labH : 22) && !(ci >= 0 && cd < Math.hypot(pt.x - L.x, pt.y - L.y))) { const a = A[i]; wsdType(() => String(p.raw[a]), v => { p.raw[a] = v === '' ? p.raw[a] : +v; wsdRate(p); }, 2, true, null); wsdTyK('attr', i); D.ty.get = () => D.ty.txt == null ? String(p.raw[a]) : D.ty.txt; D.ty.set = v => { D.ty.txt = v; if (v !== '') { p.raw[a] = +v; wsdRate(p); } }; return; }
   }
+  if (ci >= 0) { D.drag = { k: 'attr', i: ci }; return; }
   if (inBtn(pt, E.ru)) { D.drag = { k: 'ht' }; wsdMoveTo(pt); return; }
   if (inBtn(pt, E.sc)) { D.drag = { k: 'wt' }; return; }   // (a tap types the weight; a drag swings the needle)
   if (inBtn(pt, WSD_B.abL)) { D.abPg = (D.abPg + WSD_ABC.length - 1) % WSD_ABC.length; D.abSc = null; wsdSnd('flip', 0.4); return; }   // (the arrows flip categories)
@@ -6824,7 +6896,8 @@ function wsdMoveTo(pt) {   // a drag in progress
     const v = Math.round((pr - WSD_E.r0) / (WSD_E.r1 - WSD_E.r0) * WS_DESK.attrMax), at = ATTRS[p.group][g.i];
     if (v !== p.raw[at]) { p.raw[at] = v; wsdRate(p); }
   } else if (g.k === 'ht') { const R = WSD_E.ru, [h0, h1] = WS_DESK.ht; D.ed.p.ht = Math.max(h0, Math.min(h1, Math.round(h0 + (R.y + R.h - pt.y) / R.h * (h1 - h0)))); }
-  else if (g.k === 'wt' && D.down && D.down.moved) { const S = WSD_E.sc, [w0, w1] = WS_DESK.wt; D.ed.p.wt = Math.max(w0, Math.min(w1, Math.round(w0 + (pt.x - S.x) / S.w * (w1 - w0)))); }
+  else if (g.k === 'wt' && D.down && D.down.moved && !TOUCH) {   // (playtest 2: a phone types the weight, no needle swing)
+    const S = WSD_E.sc, [w0, w1] = WS_DESK.wt; D.ed.p.wt = Math.max(w0, Math.min(w1, Math.round(w0 + (pt.x - S.x) / S.w * (w1 - w0)))); }
   else if (g.k === 'pin') { g.vx = pt.x - 30 - g.x; g.x = pt.x - 30; g.y = pt.y; }
   else if (g.k === 'scr' && D.down && D.down.moved) D.sc.t[g.s] = g.o - (pt.y - g.y);
   else if (g.k === 'abs' && D.down && D.down.moved) D.abSc.t = g.o - (pt.y - g.y);   // (the sticker sheet dragged)   // (a sleeve page dragged)
@@ -6870,10 +6943,11 @@ function wsdBinderDown(pt) {
   }
   const sd = wsdPageAt(pt);
   if (sd >= 0) { if (!D.sc) D.sc = { t: [0, 0], v: [0, 0] }; D.drag = { k: 'scr', s: sd, y: pt.y, o: D.sc.t[sd] }; return; }   // (a page: a drag scrolls it, a tap acts on the release: wsdSleeveTap)
-  const C = WSS.cards, n = 8;
+  const T = WSD_TRAY, C = WSS.cards, n = T.n;
   if (C.length > n) { if (inBtn(pt, WSD_B.trL)) { D.tr = Math.max(0, D.tr - 1); return; } if (inBtn(pt, WSD_B.trR)) { D.tr = Math.min(Math.floor((C.length - 1) / n), D.tr + 1); return; } }
-  for (let i = D.tr * n; i < Math.min(C.length, D.tr * n + n); i++) { const x = 176 + (i - D.tr * n) * 57; if (pt.x >= x && pt.x <= x + 52 && pt.y >= 626 && pt.y <= 712) { D.hold = D.hold === C[i] ? null : C[i]; return; } }
+  for (let i = D.tr * n; i < Math.min(C.length, D.tr * n + n); i++) { const x = T.x + (i - D.tr * n) * T.dx; if (pt.x >= x - (T.dx - T.w) / 2 && pt.x <= x + T.w + (T.dx - T.w) / 2 && pt.y >= 620 && pt.y <= H) { D.hold = D.hold === C[i] ? null : C[i]; return; } }   // (the whole slot, down to the screen's edge: a finger needs no aim)
 }
+const WSD_TRAY = { n: 6, x: 178, dx: 76, y: 630, w: 62, h: 85 };   // playtest 2: the sleeves page's loose-card tray, bigger cards (6 a row, was 8 at 52 x 71)
 function wsdSleeveTap(pt) {   // a tap (no drag) on a sleeve page
   const D = WSD, t = D.bt, now = uiNow() || performance.now(), S = wsdSleeves(t), sd = wsdPageAt(pt);
   for (const e of S) {
@@ -7119,6 +7193,7 @@ function wsdCopyBtn(kind, b, obj) { if (results && results.screen === 'workshop'
     if (wsdRM) wsdRmDraw(); } catch (e) {} };
 }
 window.addEventListener('pointerdown', e => {   // (before the screen's own handler: the copy button sits over a page that has its own clicks)
+  if (wsdRM && wsdRM.fresh) { wsdRM.fresh = false; return; }   // (playtest 2 ROOT CAUSE: this listener runs after the canvas's, so the press that opened the EDIT menu reached it too and shut it at once)
   if (wsdRM && results && results.screen !== 'workshop') { if (e.button) return; e.stopPropagation(); e.preventDefault(); wsdRmClick(pointerPos(e)); return; }   // (the EDIT menu is modal)
   const h = wsdCopyHit; if (!h || !results || results.screen === 'workshop' || h.at !== UI_LAST || e.button) return;
   const p = pointerPos(e); if (!inBtn(p, h.b)) return;
