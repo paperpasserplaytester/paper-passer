@@ -2312,6 +2312,24 @@ window.addEventListener('keyup', e => { if (e.code === 'Escape' && HSK.at && !HS
 const TAP_DEFER = { move: 12, press: 60, game: 0, look: 130, stale: 1500 };   // (resolution job: stale = ms after which a held menu tap whose release never came is replaced by a new finger)
 // (TAP_DEFER) px a tap may drift, ms before the click goes through: press = menus, game = in-game buttons (perf job: on the release; the pressed-in look plays after, look ms)
 let tapHold = null;
+// phone tap job: a menu tap that lands in no live button moves to the nearest spot inside the NEAREST live button whose edge is within reach units
+// (the last painted UI_BTNS, only those above a dim: UI_MODAL). Nearest wins, so two small neighbours never fight; a tap inside a button never moves.
+// Touch + menus only, on a still tap (never a drag, the workshop, the save list's scroll or the formation view: those presses aren't held). 0 = off.
+const TAP_SNAP = { reach: 34, inset: 3 };
+function tapSnapIn(p, list, from) {   // -> p, or the snapped point; list = rects ({ x, y, w, h }), from = first live index
+  if (!(TAP_SNAP.reach > 0) || !list) return p;
+  let best = null, bd = Infinity;
+  for (let i = from || 0; i < list.length; i++) {
+    const b = list[i]; if (!b || !(b.w > 0) || !(b.h > 0)) continue;
+    const dx = Math.max(b.x - p.x, 0, p.x - (b.x + b.w)), dy = Math.max(b.y - p.y, 0, p.y - (b.y + b.h));
+    if (!dx && !dy) return p;
+    const d = Math.hypot(dx, dy); if (d < bd) { bd = d; best = b; }
+  }
+  if (!best || bd > TAP_SNAP.reach) return p;
+  const ix = Math.min(TAP_SNAP.inset, best.w / 2), iy = Math.min(TAP_SNAP.inset, best.h / 2);
+  return { x: Math.min(Math.max(p.x, best.x + ix), best.x + best.w - ix), y: Math.min(Math.max(p.y, best.y + iy), best.y + best.h - iy) };
+}
+const tapSnap = p => tapSnapIn(p, UI_BTNS, UI_MODAL && UI_MODAL.now ? UI_MODAL.idx : 0);
 const menuScr = () => !!((results && !hlFront()) || settingsOpen || slotUI || paused || showKeys || (tut && tut.defAsk));
 const menuTouch = p => menuScr() || overUiBtn(p);
 function tapEnd(why) { if (!tapHold) return; tapHold = null; if (why !== 'pointerup') perfNote('tapLost ' + why); }   // (resolution job B1.1: every end path; one that isn't its own pointerup is noted, like stickLost)
@@ -2355,10 +2373,11 @@ window.addEventListener('pointerup', e => {
     setTimeout(() => { if (btnPress && btnPress.held) { btnPress.held = false; btnPress.upAt = performance.now(); } }, TAP_DEFER.look);
     return;
   }
-  setTimeout(() => { btnPress = { ...h.p, held: true, upAt: 0 }; }, 0);   // (pressed in...)
+  const sp = inGame ? h.p : tapSnap(h.p);   // (phone tap job: a near miss lands on the nearest button; press and release share the point)
+  setTimeout(() => { btnPress = { ...sp, held: true, upAt: 0 }; }, 0);   // (pressed in...)
   setTimeout(() => {
     if (!inGame && pageTurning()) { if (btnPress && btnPress.held) { btnPress.held = false; btnPress.upAt = performance.now(); } return; }   // (B1.2: the page is turning: the click is dropped, the button springs back)
-    sendMouse('pointerdown', h.p, canvas); sendMouse('pointerup', h.p, window);
+    sendMouse('pointerdown', sp, canvas); sendMouse('pointerup', sp, window);
   }, inGame ? TAP_DEFER.game : TAP_DEFER.press);   // (...then the click, and the spring back)
 }, true);
 window.addEventListener('pointercancel', e => { if (tapHold && tapHold.id === e.pointerId) tapEnd('pointercancel'); }, true);
@@ -3468,9 +3487,9 @@ function deskSkip(now, gate, stepped) {
 // v0.70: the stands and the field cache are built and drawn once while the matchup screen / pregame show is still up, a step a painted frame,
 // so the kickoff's first frame only draws them (it was a ~100 ms build + a ~430 ms first draw). The page paints over the warm-up's picture.
 // Same checks drawCrowd / fieldCacheDraw make (home team, bench kits, stand size, lighting, drive direction, scale): nothing builds twice.
-const WARM = { on: true };
+const WARM = { on: true, cast: 4 };   // (cast = men the warm-up draws a frame in its cast step, after the first one alone)
 let warmSt = null, fieldWarmRK = 0, mtHeavyT = -1e9;   // (mtHeavyT: when the league tapes / a photo last did heavy work: one heavy item a frame)
-const WARM_N = 6, warmDone = () => !warmSt || warmSt.step >= WARM_N || !WARM.on;   // (lag job: steps crowd, pieces, field, other direction, scoreboard, game frame)
+const WARM_N = 7, warmDone = () => !warmSt || warmSt.step >= WARM_N || !WARM.on;   // (lag job: steps crowd, pieces, field, other direction, scoreboard, the cast (step 5, a few men a frame: WARM.cast), game frame)
 const warmWorld = () => !WARM.on || ONL.on || !!CO || !!warmSt && warmSt.step >= 4;   // (both drive directions baked: the show may face either way) (online / the cold open never warm up: the old way)   // (the stands and the field cache exist: the show may draw the world)   // (the league tapes wait for the warm-up)   // (fieldWarmRK: while gameWarm draws, the scale fieldCacheDraw bakes the field at; 0 = RK)
 const crowdStale = () => !crowdImg || crowdImg.home !== homeKey() || crowdImg.kit !== benchKit() || crowdImg.k !== crowdK() || crowdImg.lit !== crowdLit();
 // v0.85: the other drive direction baked too (into fieldImgAlt), so the first change of possession only swaps (it was a ~83 ms bake on a phone mid-game).
@@ -3491,20 +3510,28 @@ function gameWarm() {
   const mir = mirrorFor(), sig = [homeKey(), benchKit(), crowdK(), crowdLit(), mir, gk, TUI.on].join('/');   // (mirrorFor = the direction draw() will use: the pregame show runs after the kickoff's sides are set, so a flipped field is rebuilt under it)
   if (!warmSt || warmSt.sig !== sig) warmSt = { sig, step: crowdStale() || !fieldImg || fieldImg.hk !== homeKey() || fieldImg.mir !== mir ? 0 : WARM_N, gk };
   const S = warmSt; if (S.step >= WARM_N) return;
-  if (S.step === WARM_N - 1 && !results && !HT) { S.step++; return; }   // (lag job: a show skipped mid-warm-up: the game's own draw() is that frame)
+  if (S.step >= WARM_N - 2 && !results && !HT) { S.step = WARM_N; return; }   // (lag job: a show skipped mid-warm-up: the game's own draw() is that frame)
   menuMoving = true;   // (keeps the menu painting until the warm-up is through)
   if (results && results.screen === 'matchup' && !mtSettled() || performance.now() - mtHeavyT < 8) return;   // (lag job: one heavy item a frame on every screen, the show too)   // (playtest 3: never during the matchup entrance, never in a frame the league tapes already worked in)
+  BTN_BAKE.warm = UI_LAST;   // (matchup lag job: a frame the warm-up works in bakes no button sprite: btnSprite draws the plain button)
   if (S.step === 0) {
     if (!lightGfx() && crowdStale()) {
-      crowdRebuildSoon(); return;   // (playtest 3: the stands baked a few ms a frame (the 'crowd' chore), not one ~120 ms paint; the step waits until it is through)   // (lag job: under the show too: it called buildCrowd() whole, 105 ms on the phone)
+      crowdRebuildSoon(); BTN_BAKE.warm = -1; return;   // (playtest 3: the stands baked a few ms a frame (the 'crowd' chore), not one ~120 ms paint; the step waits until it is through)   // (lag job: under the show too: it called buildCrowd() whole, 105 ms on the phone)
     }
-    if (crowdJ && !crowdJ.swapped) return;   // (lag job: the seated set swapped in is enough to draw: the standing fans keep baking in their slices)
+    if (crowdJ && !crowdJ.swapped) { BTN_BAKE.warm = -1; return; }   // (lag job: the seated set swapped in is enough to draw: the standing fans keep baking in their slices)
   }
   else if (S.step === 1) { if (crowdImg) for (const v of crowdCanvases(crowdImg)) if (v.width) ctx.drawImage(v, 0, 0, 2, 2, -PAD - 9, -9, 1, 1); }   // (each stand piece drawn once, off the page)
   // (lag job: the old step 2 was one 429 ms frame on the phone: the field bake, its other direction, the scoreboard and a whole game frame. Now one a frame.)
   else if (S.step === 2) fieldWarmDir(gk, mir);   // (the field at the game's scale: the show's own drawField reads the same scale (pfWorld), so it is baked once)
   else if (S.step === 3) fieldWarmAlt(gk);
   else if (S.step === 4) { ctx.save(); try { drawScoreboardNow(); } catch (e) {} ctx.restore(); }   // (the scoreboard sprite; painted over below)
+  else if (S.step === 5) {   // (matchup lag job: the cast's first paint (18-31 ms of d.players.newCast, most of it the very first drawPlayer) drawn off the page a few men a frame, the first one alone)
+    const ap = allPlayers(), i0 = S.ci || 0, n = i0 ? WARM.cast : 1;
+    ctx.save(); const dd = ctxDepth; drawRandOn(); plGame = true;
+    try { ctx.setTransform(gk, 0, 0, gk, -1e5, -1e5); for (let i = i0; i < i0 + n && i < ap.length; i++) drawPlayer(ap[i]); } catch (e) {}
+    finally { plGame = false; drawRandOff(); while (ctxDepth > dd) ctx.restore(); ctx.restore(); }
+    S.ci = i0 + n; mtHeavyT = performance.now(); if (S.ci < ap.length) return;
+  }
   else { ctx.save(); fieldWarmRK = gk; try { draw(); } catch (e) {} fieldWarmRK = 0; ctx.restore(); perfNote('warm'); }   // (one whole game frame, painted over below)
   mtHeavyT = performance.now();   // (fieldCacheDraw bakes at the game's scale, not the menu's)   // (the field cache + one whole game frame, painted over below)
   S.step++;

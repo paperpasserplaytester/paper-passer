@@ -535,6 +535,13 @@ const BLITZ_CALL = { on: true, noneT: 2.4, shift: 0.5 };
 const BW_KEYS = ['mug', 'creep', 'roll', 'none', 'sugar'];
 const bwH = (a, b, s) => { let h = (Math.imul(a | 0, 374761393) + Math.imul(b | 0, 668265263) + Math.imul(s | 0, -2048144777)) >>> 0; h = Math.imul(h ^ (h >>> 13), 1274126177) >>> 0; return ((h ^ (h >>> 16)) >>> 0) / 4294967296; };   // (0..1 hash, never Math.random)
 const QB_EYES = { on: true, shade: 1.5, k: 0.35, far: 7, err: 5, errMin: 1, lag: 0.3, dwell: 0.35, jump: 4, react: 0.08, wrong: 0.05, near: 3, wide: 8 };
+// route reads (defense job: a sharp cover man diagnoses the route + concept and commits; read in 05 `// --- route reads`): at = share of the stem when the read lands [sharp, poor] (+- jit / 2); a read at or past commitMax never commits = plays as before.
+// odds right = base + per x prSkill + seen x times this concept was called before (max 3) + dc x (DC stars - 3) + film x Film Junkie level + stem (in / out stem tells) / split (hitch-or-go stems) / dbl (double moves); con = concept on his side (2 routes of the call read right).
+// zoneR = how far (x his zone radius) a zone man looks for a route to read: 0 = man coverage only (v0.88 probe: zone reads gave back the man reads' gain; 1.6 = zone reads on, under / zdeep pick which)
+// thruK = before the cut he aims this share of his distance farther down the new leg (arrives running); driveS / driveYd = after the cut he keeps driving that long, aiming that far ahead of the receiver on the new leg (0 = stops on the spot; v0.88 probe: driving through stuck tighter but covered worse, -0.9 vs -2.45 comp pts vs sharp DBs, so both are 0)
+// difP / difT = CPU COVERAGE difficulty (diffX('cpuCov'), 1 = no change): odds of a right read + difP x (k - 1), the read lands difT x (k - 1) of the stem sooner (hard 1.3 = +0.15 and 0.12 sooner; easy 0.7 the other way)
+// manLag = x his reaction lag once read right; sitYd / thruYd = where he commits (sit on a stop, drive through a break); zoneYd = shade toward the break inside his zone (x conZoneK with the concept); biteS = false step on a wrong commit (/ agility); hitchYd = a go read as a hitch; wrongYd = a same-stem neighbour's depth error
+const ROUTE_READ = { on: true, at: [0.35, 1.15], jit: 0.2, commitMax: 0.95, base: 0.25, per: 0.55, seen: 0.06, dc: 0.03, film: 0.04, stem: 0.08, split: -0.1, dbl: -0.2, con: 0.12, minP: 0.05, maxP: 0.9, manLag: 0.4, sitYd: 0.8, thruYd: 1.5, thruK: 0, driveS: 0, driveYd: 1, difP: 0.5, difT: 0.4, zoneYd: 1.5, conZoneK: 1.4, zoneR: 0, under: 1, zdeep: 1, biteS: 0.5, biteBack: 2, near: 1.2, hitchYd: 6, wrongYd: 3 };
 const SPIRAL = { rate: 22, bullet: 1.4 };   // pass spin (radians/s of the laces rolling round; bullets spin faster)
 const CLASP_REACH = 30;     // (sprite units) once the ball is this close to a reaching catcher his hands close around it
 const CLASP_TIME = 0.28;     // seconds a receiver holds a fresh catch out front in both hands before tucking it
@@ -568,7 +575,7 @@ const STUMBLE_LOOKS = [
 // layRad / uprightRad = a body drawn this far over (laid out) going into a wrap / fall whose pose starts this close to upright stays laid out (no standing back up)
 const ANIM_FIX = { cutBack: 50, cutJump: 250,   // (playtest 3: the picture clock going back more than cutBack ms or forward more than cutJump ms = a cut: eased draw state starts fresh)
   splitDeg: 50, splitLay: 45, splitKnee: 1.0,   // (playtest 3: the pose logger's POSE_SPLIT: a straight leg (knee < splitKnee rad) more than splitDeg (+ splitLay laid flat) off the torso's line)
-  on: true, log: false, popDeg: 40, narrow: 0.3, homeYd: 1.2, carry: 0.1, layRad: 1.0, uprightRad: 0.7, turn: { feet: TURN_ANIM, air: TURN_ANIM * 2, hold: 0.22, go: 1.5 }, rollW: 0.35,   // (rollW = narrowest width a tackle / fall roll is drawn at: rolls keep his side, never edge-on or mirrored)
+  on: true, log: false, popDeg: 40, narrow: 0.3, homeYd: 1.2, carry: 0.1, sizeJump: 0.12, handCarry: 0.08, layRad: 1.0, uprightRad: 0.7, turn: { feet: TURN_ANIM, air: TURN_ANIM * 2, hold: 0.22, go: 1.5 }, rollW: 0.35,   // (rollW = narrowest width a tackle / fall roll is drawn at: rolls keep his side, never edge-on or mirrored)
     // (hold = s a new facing must last before a man not in an action is drawn turning; go = yd/s along the field: faster turns at once)
   fall: { squash: 0.66, drop: 5 },
   // the interaction layer (draw-only: reads the game, never writes it). braceS = s to contact a carrier braces under (only for a hit he can see), gatherS = the tackler's
@@ -2202,6 +2209,7 @@ function prSkill(d) { const a = attr5(d, 'cov', attr5(d, 'prs', 10)), S = POS_RU
 const TACKLE_LOOK = { viewCut: 0.55, viewLay: 1, viewAt: 0.7,   // (a toward / away hit's lean is cut by viewCut mid-fall; from viewAt of the look to its settle the cut is taken back by viewLay: the settle is laid flat again)
   pace: 0.82, paceFrom: 0.25, upDeg: 60, diveDown: 0.25, diveArms: 0.15,   // (a low diver who made the tackle: drawn down onto the turf over diveDown s, hands onto the carrier's ankles over diveArms s; paint only)
     // (drawn clock only: the fall after paceFrom of the look runs so the whole look ends at pace of its time; 1 = the old timing. upDeg = the POSE_UPRIGHT logger's line)
+  viewSy: 0.5, viewTy: 5, viewW: 0,   // (v0.88: a toward / away hit shortens a laid-out body along its length by viewSy x how laid out it is DRAWN, shifts it viewTy px; viewW = width squash (old 0.35: shrank both axes))
   legView: 0.8,   // (playtest 3: a toward / away hit's legs follow the cut lean (thighs fully, knees by this share); 0 = the old authored legs)
   on: true, force: null, fall: null, guF: null,
   pool: { thighRoll: 3, chestDrive: 3, dragDown: 4, ankleClip: 4, sideScoop: 3, rideOut: 6, slingDown: 2, standUp: 3, stackDrop: 8, propeller: 1 },

@@ -4,7 +4,7 @@
 // undefined. Added one by one, every man walked his own path through the engine's shape tree and every new branch threw the optimized game code
 // back to the slow tiers ("dependent prototype chain changed", ~135 times in 8 plays: the boxed numbers that were most of update()'s garbage).
 // An undefined property reads exactly like a missing one; nothing checks for them with `in` (the online snapshot skips undefined values).
-const PLAYER_LAZY = ['qcS', 'qcR', 'qcCv', 'qcI', 'bwP', 'bwD', 'bwV', 'bwA', 'bwHx', 'bwHy', 'bwGx', 'bwGy', 'afTg', 'afTgAt', 'afH0x', 'afH0y', 'afH1x', 'afH1y', 'afHAt', 'kpTry2', 'afLN', 'falterT0', 'stumL', 'stumX', 'stumN', 'stumU', 'pullT', 'afFx', 'afFy', 'afFvx', 'afFvy', 'afFa', 'afGx', 'afGy', 'afQx', 'afQy', 'afRx', 'afRy', 'afRz', 'afLaid', 'afPz', 'afOz', 'afLong', 'afTt', 'afTs', 'afT0', 'afPx', 'afPy', 'afPA', 'afPN', 'afPt', 'afOx', 'afOy', 'afOt', 'afLg', 'rcT', 'rcO', 'rcB', 'rcBs', 'gBr', 'gCl', 'gGa', 'gBy', 'rcAt', 'afHk', 'eyeX', 'faceWhy', 'afM', 'afF', 'afT', 'afAt', 'afN', 'afAct', 'afHave', 'afFA', 'afFc', 'bl2i', 'cRead', 'ceX', 'ceY', 'bpLib', 'bpTo', 'ocBust', 'rtK', 'rtChop', 'qsP', 'qsBy', 'qsDone', 'qsLook', 'qsWr', 'qsFz', 'bpI', 'bpD', 'bpOk', 'rlk', 'rlt', 'rld', 'rlCk', 'falterK', 'gPad', 'gPi', 'gSp', 'gTo', 'gBk', 'gSh', 'gHd', 'gTn', 'gFc', 'gFx', 'gDr', 'gOw', 'gap', 'gapGo', 'jy0', 'jyP', 'jtk', 'jbP', 'gaT', 'gaP', 'tkB', 'qeX', 'qeY', 'qeT', 'qeW', 'qeP', 'qeAx', 'qeAy', 'bpK', 'bpP', 'gtR', 'gtO', 'gtK', 'gtX', 'gtY', 'vlx', 'vly', 'raX', 'raT', 'raK', 'esT', 'esX', 'esY', 'slipS', 'engaged', 'reach', 'cx', 'sideTo', 'sx', 'sy', 'gs', 'fetchBall', 'fetched', 'downMiss', 'cpuJumpRoll', 'scrRoll', 'isPasser', 'screenStay', 'pulling', 'released',
+const PLAYER_LAZY = ['rrDt', 'rrUx', 'rrUy', 'rrP', 'rrRi', 'rrS', 'rrI', 'rrB', 'rrC', 'rrH', 'rrPr', 'rrT', 'rrOk', 'rrK', 'rrX', 'rrY', 'rrE', 'rrFs', 'rrLy', 'rrL', 'afTq', 'afHc', 'afD0x', 'afD0y', 'afD1x', 'afD1y', 'afDAt', 'afHb', 'afHn', 'afC0x', 'afC0y', 'afC1x', 'afC1y', 'hbK', 'hbT', 'qcS', 'qcR', 'qcCv', 'qcI', 'bwP', 'bwD', 'bwV', 'bwA', 'bwHx', 'bwHy', 'bwGx', 'bwGy', 'afTg', 'afTgAt', 'afH0x', 'afH0y', 'afH1x', 'afH1y', 'afHAt', 'kpTry2', 'afLN', 'falterT0', 'stumL', 'stumX', 'stumN', 'stumU', 'pullT', 'afFx', 'afFy', 'afFvx', 'afFvy', 'afFa', 'afGx', 'afGy', 'afQx', 'afQy', 'afRx', 'afRy', 'afRz', 'afLaid', 'afPz', 'afOz', 'afLong', 'afTt', 'afTs', 'afT0', 'afPx', 'afPy', 'afPA', 'afPN', 'afPt', 'afOx', 'afOy', 'afOt', 'afLg', 'rcT', 'rcO', 'rcB', 'rcBs', 'gBr', 'gCl', 'gGa', 'gBy', 'rcAt', 'afHk', 'eyeX', 'faceWhy', 'afM', 'afF', 'afT', 'afAt', 'afN', 'afAct', 'afHave', 'afFA', 'afFc', 'bl2i', 'cRead', 'ceX', 'ceY', 'bpLib', 'bpTo', 'ocBust', 'rtK', 'rtChop', 'qsP', 'qsBy', 'qsDone', 'qsLook', 'qsWr', 'qsFz', 'bpI', 'bpD', 'bpOk', 'rlk', 'rlt', 'rld', 'rlCk', 'falterK', 'gPad', 'gPi', 'gSp', 'gTo', 'gBk', 'gSh', 'gHd', 'gTn', 'gFc', 'gFx', 'gDr', 'gOw', 'gap', 'gapGo', 'jy0', 'jyP', 'jtk', 'jbP', 'gaT', 'gaP', 'tkB', 'qeX', 'qeY', 'qeT', 'qeW', 'qeP', 'qeAx', 'qeAy', 'bpK', 'bpP', 'gtR', 'gtO', 'gtK', 'gtX', 'gtY', 'vlx', 'vly', 'raX', 'raT', 'raK', 'esT', 'esX', 'esY', 'slipS', 'engaged', 'reach', 'cx', 'sideTo', 'sx', 'sy', 'gs', 'fetchBall', 'fetched', 'downMiss', 'cpuJumpRoll', 'scrRoll', 'isPasser', 'screenStay', 'pulling', 'released',
   'pullHold', 'runWin', 'runPush', 'runDrive', 'runWhP', 'runFastP', 'runE', 'ranPid', 'ranYd', 'cy', 'stride', 'overShoulder', 'tipArms', 'tipK', 'sprPid', 'sprVy', 'sprVx', 'mpx', 'mpy', 'mvx', 'mvy', 'stLoop', 'stCrash',
   'countered', 'helped', 'tryAt', 'olHit', 'chaseKey', 'stuntHold', 'chip', 'pPid', 'pC', 'pAx', 'pAy', 'pHd', 'hy', 'hipOn', 'qbRead', 'paBiteUntil', 'rType', 'hipT',
   'hsy', 'wrAt', 'lockedTo', 'userJump', 'passX0', 'pancakeTried', 'pancakeAt', 'missK', 'settling', 'stopT', 'jamFightOn', 'handfight', 'rbl', 'rbp', 'coast', 'assign',
@@ -513,6 +513,53 @@ function lzUnpack(s) {
   }
   return new TextDecoder().decode(new Uint8Array(bytes));
 }
+// matchup lag job: lzUnpack as a resumable job (the sliced save load): lzUnStep(J, until) -> true while more is left; J.out = lzUnpack's exact string
+function lzUnJob(s) { s = String(s); return s.startsWith(LZ_MARK) ? { s, i: LZ_MARK.length, b: new Uint8Array(Math.max(64, s.length * 2)), n: 0, dict: [], next: 256, prev: null, out: null } : { out: s }; }
+function lzUnStep(J, until) {
+  if (J.out !== null) return false;
+  const s = J.s, dict = J.dict; let i = J.i, n = J.n, next = J.next, prev = J.prev, b = J.b;
+  while (i < s.length) {
+    const end = Math.min(s.length, i + 4096);
+    for (; i < end; i++) {
+      const k = s.charCodeAt(i) - LZ_OFF;
+      if (k === LZ_CLEAR) { dict.length = 0; next = 256; prev = null; continue; }
+      const cur = k < 256 ? String.fromCharCode(k) : k < next ? dict[k] : prev + prev[0];
+      if (prev !== null) dict[next++] = prev + cur[0];
+      if (n + cur.length > b.length) { const g = new Uint8Array(Math.max(b.length * 2, n + cur.length)); g.set(b.subarray(0, n)); b = g; }
+      for (let j = 0; j < cur.length; j++) b[n++] = cur.charCodeAt(j);
+      prev = cur;
+    }
+    if (i < s.length && performance.now() >= until) { J.i = i; J.n = n; J.next = next; J.prev = prev; J.b = b; return true; }
+  }
+  if (!J.dec) { J.dec = true; J.i = i; J.n = n; J.b = b; return true; }   // (the decode gets a slice of its own)
+  J.out = new TextDecoder().decode(b.subarray(0, n)); J.s = J.b = J.dict = J.prev = null; return false;
+}
+// JSON.parse in slices for a big top-level object (LPST's 1.6 MB was one 32 ms parse): members found by a string-aware scan, parsed ~64 KB at a time
+// into one object in the text's key order (same result as JSON.parse; a bad chunk throws like it). Anything not an object = one JSON.parse.
+function jsonJob(t) { return t.charCodeAt(0) === 123 ? { t, i: 1, st: 1, d: 0, s: false, e: false, o: {}, out: undefined } : { out: JSON.parse(t) }; }
+function jsonStep(J, until) {
+  if (J.out !== undefined) return false;
+  const t = J.t, L = t.length; let i = J.i, d = J.d, s = J.s, e = J.e;
+  while (i < L) {
+    const end = Math.min(L, i + 8192);
+    for (; i < end; i++) {
+      const c = t.charCodeAt(i);
+      if (s) { if (e) e = false; else if (c === 92) e = true; else if (c === 34) s = false; continue; }
+      if (c === 34) s = true; else if (c === 123 || c === 91) d++;
+      else if ((c === 125 || c === 93) && d > 0) d--;
+      else if (d === 0 && (c === 44 || c === 125) && (c === 125 || i - J.st >= 65536)) {
+        if (i > J.st && /\S/.test(t.slice(J.st, Math.min(i, J.st + 64)))) { const part = JSON.parse('{' + t.slice(J.st, i) + '}'); for (const k in part) { if (k === '__proto__') Object.defineProperty(J.o, k, { value: part[k], enumerable: true, writable: true, configurable: true }); else J.o[k] = part[k]; } }
+        J.st = i + 1;
+        if (c === 125) { J.out = J.o; J.t = null; return false; }
+        if (performance.now() >= until) { J.i = i + 1; J.d = d; J.s = s; J.e = e; return true; }
+      }
+    }
+    if (performance.now() >= until) { J.i = i; J.d = d; J.s = s; J.e = e; return true; }
+  }
+  throw new SyntaxError('jsonStep: unterminated object');
+}
+let LS_PRE = null;   // (matchup lag job: Map key -> value already unpacked + parsed by the sliced load; lsPre(k) = undefined when not there: read localStorage as before)
+const lsPre = k => LS_PRE && LS_PRE.has(k) ? LS_PRE.get(k) : undefined;
 const lsJson = v => v == null ? null : JSON.parse(v.startsWith(LZ_MARK) ? lzUnpack(v) : v);
 const lsPacked = o => lzPack(JSON.stringify(o));
 const PST_KEY = 'pocketPasser.pstats', HOF_KEY = 'pocketPasser.hof';
@@ -541,7 +588,7 @@ function pstExhibitionOn() { if (!pstStash) pstStash = { PST, LPST, RECS }; PST 
 function pstExhibitionOff() { if (pstStash) { PST = pstStash.PST; LPST = pstStash.LPST; RECS = pstStash.RECS || recBlank(); pstStash = null; } }
 function pstLoadSlot(i) {
   pstStash = null;
-  const rd = (base, legacy) => { let v = null; try { v = localStorage.getItem(`${base}.${i}`); if (v == null && legacy) { v = localStorage.getItem(base); if (v != null) localStorage.removeItem(base); } } catch (e) {} try { return lsJson(v) || {}; } catch (e) { return {}; } };   // (stats from before the slots go to the first save loaded)
+  const rd = (base, legacy) => { const pre = lsPre(`${base}.${i}`); if (pre !== undefined) return pre || {}; let v = null; try { v = localStorage.getItem(`${base}.${i}`); if (v == null && legacy) { v = localStorage.getItem(base); if (v != null) localStorage.removeItem(base); } } catch (e) {} try { return lsJson(v) || {}; } catch (e) { return {}; } };   // (stats from before the slots go to the first save loaded)
   PST = rd(PST_KEY, true); LPST = rd(LPST_KEY, true);
   RECS = recBlank();   // (v0.69: the old records book is dead (LEAGUE.rbk is the record book): never read or written; storeTidy deletes the stored copies)
   { const l = rd(LGHL_KEY); LGHL = Array.isArray(l) ? l : []; }
@@ -680,7 +727,7 @@ function pstFinish() { choreFlush('pstFinish');
       const g = e.games[e.games.length - 1];
       if (g && g.id === pstGame.id) { g.res = mine.has(name) ? res : resO; for (const k in PST_ZERO) if (!g[k]) delete g[k]; else if (g[k] % 1) g[k] = Math.round(g[k] * 100) / 100; }   // (zeros aren't stored: lines stay small)
     }
-    if (!pstStash) lsTry(pstKey(PST_KEY), lsPacked(PST));   // (an exhibition's lines aren't kept; a write that doesn't fit no longer skips recFinal)
+    if (!pstStash) bigSave(pstKey(PST_KEY), PST);   // (an exhibition's lines aren't kept; a write that doesn't fit no longer skips recFinal)
     recFinal();
     try { achFinal(); } catch (e) { console.warn('achievements', e); }   // (the game's stickers, given at the final whistle)
   } catch (err) {}
@@ -1142,7 +1189,7 @@ function rbPaperBowl(champ) {   // the Paper Bowl is over: a win for everyone on
   rbWeek('po');
 }
 // the record ribbon on a player card: the #1s he holds right now (league first, then any franchise's)
-function recSave() { if (pstStash) return true; return lsTry(pstKey(LGHL_KEY), lsPacked(LGHL)); }   // (v0.69: the dead RECS book is no longer stored)
+function recSave() { if (pstStash) return true; return bigSave(pstKey(LGHL_KEY), LGHL); }   // (v0.69: the dead RECS book is no longer stored)
 
 // --- extended stats: the same lines carry ~100 more counters. Hot path = plain adds on the cached line (px); nothing is built per frame, lines drop their
 // zeros when saved (pstFinish), and every derived number (ratings, rates, AV, grades) is only computed when the stats page draws it.
@@ -1379,7 +1426,7 @@ function lpstSave(fold) {   // (v0.72: fold = only fold the old seasons; the ful
     for (const g of old) { const po = g.wk === 'PO', key = `${g.yr}|${g.tm || ''}|${po ? 'P' : ''}`, s = by[key] || (by[key] = Object.assign({ yr: g.yr, gp: 0 }, g.tm ? { tm: g.tm } : {}, po ? { wk: 'PO' } : {})); s.gp += g.gp || 1; for (const k in g) if (typeof g[k] === 'number' && k !== 'yr' && k !== 'rd' && k !== 'gp') s[k] = PST_MAX.has(k) ? Math.max(s[k] || 0, g[k]) : (s[k] || 0) + g[k]; }
     e.games = [...Object.values(by), ...e.games.filter(g => g.gp || g.yr >= yr)];
   }
-  return pstStash || fold ? true : lsTry(pstKey(LPST_KEY), lsPacked(LPST));
+  return pstStash || fold ? true : bigSave(pstKey(LPST_KEY), LPST);
 }
 function pstSimGame(g, wk) {
   if (!season || exhibition || tut || !LEAGUE || g.hs == null) return;
@@ -3015,7 +3062,8 @@ function snap(run = false) {
     if (back7.some(d => d.qbRead)) { rb.protect = true; rb.passBlock = true; readBlitz = true; popup(qb, 'BLITZ!', '#ffd94a'); }
     dcMemNote();
   }
-  if (dcOnE()) { dcCallMade(coverage); dcMrRoll(); }   // (the DC's repeat list; Mind Reader)
+  if (dcOnE()) { dcCallMade(coverage); dcMrRoll(); }
+  if (!run && dfxOn(ROUTE_READ)) rrSnap();   // (ROUTE_READ: each cover man's route read)   // (the DC's repeat list; Mind Reader)
   sackPlay = false;
   rb.pickedUp = readBlitz;   // (a read blitz: he stays in for the whole play)
   passer = null; passerMode = false;

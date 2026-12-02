@@ -1330,7 +1330,7 @@ function lgClipNext() {   // on to the next staged clip (false = that was the la
 // swapped back (lgSwap: MATCH + kits, game, exhibition, results, ...), so the matchup screen and PLAY never see the sandbox; PLAY / leaving the screen
 // just drops the job (the real newGame rebuilds the engine). LG_SAND gates the side effects inside a slice: player stats (pstRec / pstInit), goals,
 // Star Factor events, injuries, celebrations; sound is muted (SETTINGS.volume 0). The tapes play as a reel segment (hsBuild) and are freed in hsEnd.
-const LG_TAPE = { ms: 6, msTouch: 3, photoGap: 300, dt: 1 / 50,   // (playtest 3: msTouch = a phone's slice budget; photoGap = ms between two league photos)
+const LG_TAPE = { ms: 6, msTouch: 3, photoGap: 300, idleMs: 300, dt: 1 / 50,   // (idleMs = no tape work within this many ms of any pointerdown / pointermove / key: mtAnyT)   // (playtest 3: msTouch = a phone's slice budget; photoGap = ms between two league photos)
   maxT: 16, tries: 6, triesK: { pick: 12, sack: 8, rush: 12 }, sackHold: 5.5, kinds: ['pass', 'rec', 'rush', 'pick', 'sack'],   // sackHold = s a sack line's QB holds the ball (his throw clock), so the rush can get home
   from: { pass: [26, 56], rec: [26, 56], rush: [28, 62], pick: [25, 60], sack: [25, 60] },   // ms = sandbox time a frame; dt = its step; maxT = s a try may run; tries = per line; from = their yard line a try starts on (no LG_SIT entry)
   bonus: 2, ltS: 3.2 };   // (v0.87) bonus = most kept "misses" a reel (a great play that isn't its line's kind, one per line); ltS = s the game's lower-third stays up on its first clip
@@ -1439,7 +1439,7 @@ function lgTapeTick() {   // (frame(), every frame: starts / steps / drops the j
   // the clip list, a try's start (newGame), a slice of steps, a clip kept (hsTape), a photo shot, or a photo's levels + encode
   if (PHOTO_LGQ.length || PHOTO_LGF) { if (!results || results.screen !== 'matchup') { PHOTO_LGQ.length = 0; PHOTO_LGF = null; } }
   if (LGJ && (!results || results.screen !== 'matchup' || exhibition || !game.over)) LGJ = null;   // (PLAY, SIM, another screen: the job is dropped; the real newGame rebuilds the engine)
-  if (!results || results.screen !== 'matchup' || !game.over || !mtSettled() || !warmDone()) return;
+  if (!results || results.screen !== 'matchup' || !game.over || !mtSettled() || !warmDone() || performance.now() - mtAnyT < LG_TAPE.idleMs) return;   // (matchup lag job: nothing of the tapes within idleMs of any press, hover or key)
   if (PHOTO_LGF || PHOTO_LGQ.length && !hl && performance.now() - PHOTO_LGT >= LG_TAPE.photoGap) { photoLgTick(); mtHeavyT = performance.now(); return; }   // (a found tape's picture for the Post: its own frame, a gap between two)
   if (!LGJ) {
     if (!season || exhibition || tut || ONL.on || !results || results.screen !== 'matchup' || suspended || !game.over || MATCH.playoff || !htOn('league') || SETTINGS.replays === 'NONE' || liteLevel() >= 2) return;

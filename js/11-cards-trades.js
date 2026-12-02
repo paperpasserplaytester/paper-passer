@@ -410,7 +410,7 @@ function hofToggle(team, p) {
   const i = HOF.findIndex(h => h.p.name === p.name);
   if (i >= 0) HOF.splice(i, 1);
   else { HOF.push({ team, p: { name: p.name, tag: p.tag, group: p.group, stars: p.stars, face: p.face, num: p.num, age: p.age } }); postWire('hof', p, team); }
-  lsTry(pstKey(HOF_KEY), lsPacked(HOF));
+  bigSave(pstKey(HOF_KEY), HOF);
 }
 function hofCard(h, bb) {
   const p = h.p;
@@ -568,7 +568,7 @@ function checkBox(x, y, s, on, col) {
   if (on) { ctx.lineWidth = 2.6; ctx.beginPath(); ctx.moveTo(x + s * 0.2, y + s * 0.02); ctx.lineTo(x + s * 0.42, y + s * 0.26); ctx.lineTo(x + s * 0.86, y - s * 0.34); ctx.stroke(); }
   ctx.restore();
 }
-function chofSave() { return lsTry(pstKey(CHOF_KEY), lsPacked(CHOF)); }
+function chofSave() { return bigSave(pstKey(CHOF_KEY), CHOF); }
 function retireCoach() {
   const t = career.tenure, spans = [...(career.past || []), ...(t ? [{ ...t }] : [])];
   const e = {
@@ -5346,6 +5346,8 @@ let mtLast = 0, mtT0 = 0, mtSfxT0 = -1;
 let mtInT = 0;   // (the last press / key on any screen: heavy work waits for a quiet hand)
 for (const t of ['pointerdown', 'keydown']) window.addEventListener(t, () => { mtInT = performance.now(); }, true);
 window.addEventListener('pointermove', e => { if (e.buttons) mtInT = performance.now(); }, true);
+let mtAnyT = -1e9;   // (matchup lag job: the last press, key or pointer move of any kind: the league tapes wait LG_TAPE.idleMs after it)
+for (const t of ['pointerdown', 'pointermove', 'keydown']) window.addEventListener(t, () => { mtAnyT = performance.now(); }, true);
 let mtOn = false, mtEnterT = 0;
 function mtWatch() {   // (every frame, from lgTapeTick, before the paint) the intro plays when the screen comes up, never again while it stays up
   const on = !!results && results.screen === 'matchup', now = performance.now();
@@ -6159,7 +6161,7 @@ function wsdClose() {
 function wsdCopyIn(kind, obj, from) {   // the photocopier: a copy of a card / team lands on the desk, the original never changes
   wsdOpen(from); const D = WSD, now = uiNow() || performance.now();
   let item = null;
-  if (kind === 'card') { item = wsdCopyPlayer(obj); WSS.cards.push(item); D.pg = Math.floor((WSS.cards.length - 1) / (WS_DESK.mini.cols * WS_DESK.mini.rows)); D.hide = item; }
+  if (kind === 'card') { item = wsdCopyPlayer(obj); WSS.cards.push(item); D.pg = Math.floor((WSS.cards.length - 1) / (WS_DESK.mini.cols * WS_DESK.mini.rows)); wsdCardShow(WSS.cards.length - 1); D.hide = item; }
   else if (kind === 'team') { item = obj; WSS.teams.push(item); }
   wsdSave(); D.view = 'desk'; D.fx.push({ k: 'copy', t0: now, kind, p: item, snd: 0 });
 }
@@ -6199,7 +6201,7 @@ function wsdImport(into) {   // into = what is open: a card (a player file repla
   const inp = document.createElement('input'); inp.type = 'file'; inp.accept = '.json,application/json';
   inp.onchange = () => { const f = inp.files && inp.files[0]; if (!f) return; const rd = new FileReader();
     rd.onerror = () => ioToast('COULD NOT READ THE FILE');
-    rd.onload = () => { let o = null; try { o = JSON.parse(rd.result); } catch (e) {}
+    rd.onload = async () => { let o = null; try { o = JSON.parse(await ioFileText(rd.result)); } catch (e) {}   // (save-size job: gzipped or plain, ioFileText)
       if (!o || o.app !== IO.app || !o.data || !(o.v >= 1 && o.v <= IO.ver) || !Object.values(WSD_KIND).includes(o.kind)) { ioToast('NOT A WORKSHOP FILE'); return; }
       const d = o.data;
       try {
@@ -6214,7 +6216,7 @@ function wsdImport(into) {   // into = what is open: a card (a player file repla
       if (into && wsdImportInto(into, o.kind, d)) return;
       wsdTake(d);
     };
-    rd.readAsText(f);
+    rd.readAsArrayBuffer(f);
   };
   inp.click();
 }
@@ -6276,13 +6278,17 @@ function wsLogoBake(spec, px, stamp) {   // -> a canvas px square with the stamp
 function wsdRR(x, y, w, h, r) { ctx.beginPath(); ctx.moveTo(x + r, y); ctx.arcTo(x + w, y, x + w, y + h, r); ctx.arcTo(x + w, y + h, x, y + h, r); ctx.arcTo(x, y + h, x, y, r); ctx.arcTo(x, y, x + w, y, r); ctx.closePath(); }
 function wsdBgPaint() {   // (baked: the wood, the mat, the blank stack, the tools)
   ctx.fillStyle = deskPattern() || '#8a6a44'; ctx.fillRect(-PAD, 0, W + 2 * PAD, H);
-  const M = WS_DESK.mat;
+  wsdMatPaint(WS_DESK.mat); wsdBgTools();
+}
+function wsdMatPaint(M) {   // the green cutting mat (the desk's, or the phone card editor's own: wsdCardView)
   ctx.fillStyle = 'rgba(40,25,10,0.35)'; wsdRR(M.x + 6, M.y + 8, M.w, M.h, 14); ctx.fill();
   ctx.fillStyle = '#2f6f4e'; wsdRR(M.x, M.y, M.w, M.h, 14); ctx.fill();
   ctx.strokeStyle = 'rgba(255,255,255,0.13)'; ctx.lineWidth = 1;
   for (let x = M.x + 20; x < M.x + M.w; x += 20) { ctx.globalAlpha = (x - M.x) % 100 ? 0.6 : 1.4; ctx.beginPath(); ctx.moveTo(x, M.y + 6); ctx.lineTo(x, M.y + M.h - 6); ctx.stroke(); }
   for (let y = M.y + 20; y < M.y + M.h; y += 20) { ctx.globalAlpha = (y - M.y) % 100 ? 0.6 : 1.4; ctx.beginPath(); ctx.moveTo(M.x + 6, y); ctx.lineTo(M.x + M.w - 6, y); ctx.stroke(); }
   ctx.globalAlpha = 1; ctx.strokeStyle = '#1f5038'; ctx.lineWidth = 3; wsdRR(M.x, M.y, M.w, M.h, 14); ctx.stroke();
+}
+function wsdBgTools() {   // (the rest of wsdBgPaint: the stack, the tools)
   const S = WS_DESK.stack;   // the stack of blank cards
   for (let i = 7; i >= 0; i--) {
     ctx.save(); ctx.translate(S.x + S.w / 2 + (i % 3 - 1) * 2, S.y + S.h / 2 + i * 3); ctx.rotate((i % 2 ? 1 : -1) * 0.02 * (i % 4));
@@ -6301,7 +6307,7 @@ function wsdBgPaint() {   // (baked: the wood, the mat, the blank stack, the too
   pencil(330, 650, 190, -0.04, '#f2c94c'); pencil(560, 676, 160, 0.07, '#c0392b'); pencil(80, 560, 150, -0.5, '#2e86c1');
   ctx.save(); ctx.translate(760, 660); ctx.rotate(0.15); ctx.fillStyle = 'rgba(40,25,10,0.3)'; ctx.fillRect(-26, -12, 60, 30); ctx.fillStyle = '#ef9fae'; ctx.fillRect(-30, -16, 60, 30); ctx.fillStyle = '#2e5aa8'; ctx.fillRect(-30, -16, 26, 30); ctx.restore();   // the eraser
   ctx.save(); ctx.translate(880, 664); ctx.rotate(-0.3); ctx.fillStyle = 'rgba(40,25,10,0.3)'; ctx.fillRect(-36, -8, 80, 24); ctx.fillStyle = '#f4f4f4'; ctx.fillRect(-40, -12, 64, 24); ctx.fillStyle = '#7d3c98'; ctx.fillRect(24, -12, 18, 24); ctx.fillStyle = '#c0392b'; ctx.fillRect(-26, -12, 24, 24); ctx.restore();   // the glue stick
-  const B = WS_DESK.binder; ctx.fillStyle = 'rgba(40,25,10,0.28)'; ctx.fillRect(B.x - 6, B.y + B.h + 2, B.cols * (B.w + B.gap) + 8, 10); ctx.fillRect(B.x - 6, B.y + 2 * B.h + B.rowGap + 2, B.cols * (B.w + B.gap) + 8, 10);   // shelf shadows
+  const B = WS_DESK.binder; if (!TOUCH) { ctx.fillStyle = 'rgba(40,25,10,0.28)'; ctx.fillRect(B.x - 6, B.y + B.h + 2, B.cols * (B.w + B.gap) + 8, 10); ctx.fillRect(B.x - 6, B.y + 2 * B.h + B.rowGap + 2, B.cols * (B.w + B.gap) + 8, 10); }   // shelf shadows (none on a phone: covers, not spines)
 }
 function wsdCopierPaint() {   // (baked: the boxy photocopier with its glass lid and tray)
   const C = WS_DESK.copier, x = C.x, y = C.y;
@@ -6337,8 +6343,10 @@ function wsdMini(p, x, y, w, h) {   // a loose card, small
   for (let i = 0; i < 5; i++) drawStar(x + w / 2 + (i - 2) * 17 * k, y + h - 15 * k, 6.5 * k, i + 1 <= p.stars ? '#ffd23f' : i + 0.5 <= p.stars ? '#ffeaa0' : 'rgba(0,0,0,0.06)', '#8a5a00', 1);
   if (p.ability) drawStar(x + w - 9 * k, y + 28 * k, 8 * k, '#ffd23f', '#8a5a00', 1.5);
 }
-function wsdSlotXY(i) { const M = WS_DESK.mini, n = M.cols * M.rows, j = i % n; WSD_PT.x = M.x0 + (j % M.cols) * M.gx; WSD_PT.y = M.y0 + Math.floor(j / M.cols) * M.gy; return WSD_PT; }
-function wsdBinderRect(i) { const B = WS_DESK.binder, j = i % (B.cols * B.rows); WSD_R.x = B.x + (j % B.cols) * (B.w + B.gap); WSD_R.y = B.y + Math.floor(j / B.cols) * (B.h + B.rowGap); WSD_R.w = B.w; WSD_R.h = B.h; return WSD_R; }
+function wsdSlotXY(i) { const M = WS_DESK.mini, n = M.cols * M.rows, j = i % n; WSD_PT.x = M.x0 + (j % M.cols) * M.gx; WSD_PT.y = M.y0 + Math.floor(j / M.cols) * M.gy - (TOUCH && WSD && WSD.cSc ? WSD.cSc.v : 0); return WSD_PT; }   // (phone: minus the cards' scroll)
+function wsdBinderRect(i) { const B = WS_DESK.binder, j = i % (B.cols * B.rows);
+  if (TOUCH) { WSD_R.x = B.x + Math.floor(j / B.rows) * (B.w + B.gap) - (WSD && WSD.bSc ? WSD.bSc.v : 0); WSD_R.y = B.y + (j % B.rows) * (B.h + B.rowGap); WSD_R.w = B.w; WSD_R.h = B.h; return WSD_R; }   // (phone: covers in columns of two, scrolled sideways)
+  WSD_R.x = B.x + (j % B.cols) * (B.w + B.gap); WSD_R.y = B.y + Math.floor(j / B.cols) * (B.h + B.rowGap); WSD_R.w = B.w; WSD_R.h = B.h; return WSD_R; }
 function wsdBoxRect(i) { const B = WS_DESK.box; WSD_R.x = B.x + i * (B.w + B.gap); WSD_R.y = B.y; WSD_R.w = B.w; WSD_R.h = B.h; return WSD_R; }
 function wsdSpine(t, r, label) {   // a binder standing on its spine, in its team colours
   ctx.fillStyle = 'rgba(40,25,10,0.3)'; ctx.fillRect(r.x + 3, r.y + 4, r.w, r.h);
@@ -6358,6 +6366,7 @@ function wsdBox(m, r, active) {   // a shoebox at the back, lid off, binder spin
 }
 function drawWorkshop() {
   const D = WSD; if (!D) { results.screen = 'start'; return; }
+  wsdLay();   // (phone tap job: the phone's tables in while TOUCH is on)
   const now = uiNow();
   ctx.save();
   try {
@@ -6372,6 +6381,31 @@ function drawWorkshop() {
     menuBtn(TOUR_Q_BTN, '?', RES.bright, 26);
   } catch (e) { console.warn('workshop draw', e); } finally { ctx.restore(); }
 }
+// phone tap job: the desk's two scrolled lists (flick scrollers, 10): the loose cards up / down on the mat (WSD.cSc), the binders sideways (WSD.bSc)
+function wsdDeskScroll(now) {
+  const D = WSD, M = WS_DESK.mini, B = WS_DESK.binder, mt = WS_DESK.mat, sh = WSD_T.shelf;
+  if (!D.cSc) D.cSc = flickNew(); if (!D.bSc) D.bSc = flickNew();
+  const rows = Math.ceil(WSS.cards.length / M.cols); flickTick(D.cSc, Math.max(0, M.y0 + (rows - 1) * M.gy + M.h + 12 - (mt.y + mt.h)), now);
+  const cols = Math.ceil((WSS.teams.length + 1) / B.rows); flickTick(D.bSc, Math.max(0, B.x + cols * (B.w + B.gap) - B.gap + 10 - (sh.x + sh.w)), now);
+}
+function wsdCardShow(i) {   // phone: scroll the mat so card i shows (a new card / a copy flies to its spot)
+  const D = WSD; if (!TOUCH || !D) return; if (!D.cSc) D.cSc = flickNew();
+  const M = WS_DESK.mini, mt = WS_DESK.mat, y = M.y0 + Math.floor(i / M.cols) * M.gy, need = Math.max(0, y + M.h + 12 - (mt.y + mt.h));
+  if (need > D.cSc.v || y - D.cSc.v < mt.y) { D.cSc.t = D.cSc.v = need; D.cSc.vel = 0; }
+}
+const WSD_LOGOS = new WeakMap();   // team -> { k, c } (its logo stamp baked once for the cover)
+function wsdCover(t, r, label) {   // phone: a binder facing out: team colour, logo, abbreviation (wsdSpine's place)
+  const sh = WSD_T.shelf; if (r.x > sh.x + sh.w || r.x + r.w < sh.x) return;
+  ctx.fillStyle = 'rgba(40,25,10,0.3)'; ctx.fillRect(r.x + 4, r.y + 6, r.w, r.h);
+  ctx.fillStyle = t ? t.home[0] : '#e6dfcc'; ctx.fillRect(r.x, r.y, r.w, r.h);
+  ctx.fillStyle = t ? t.home[1] : 'rgba(0,0,0,0.12)'; ctx.fillRect(r.x, r.y, 14, r.h);   // (the spine edge)
+  ctx.strokeStyle = 'rgba(0,0,0,0.45)'; ctx.lineWidth = 1.5; ctx.strokeRect(r.x, r.y, r.w, r.h);
+  const cx = r.x + r.w / 2 + 7, cy = r.y + 92;
+  if (t && t.logo) { const k = JSON.stringify(t.logo); let L = WSD_LOGOS.get(t); if (!L || L.k !== k) { L = { k, c: wsLogoBake(t.logo, 192) }; WSD_LOGOS.set(t, L); } ctx.drawImage(L.c, cx - 56, cy - 56, 112, 112); }
+  else { ctx.fillStyle = t ? t.home[1] : 'rgba(0,0,0,0.15)'; ctx.beginPath(); ctx.arc(cx, cy, 46, 0, Math.PI * 2); ctx.fill();
+    ctx.fillStyle = t ? t.home[0] : '#e6dfcc'; ctx.font = wsdF(48); ctx.textAlign = 'center'; ctx.textBaseline = 'middle'; ctx.fillText(t ? String(label || '?')[0] : '+', cx, cy + 2); }
+  ctx.fillStyle = t ? t.home[1] : RES.dim; ctx.font = wsdF(t ? 36 : 24); ctx.textAlign = 'center'; ctx.textBaseline = 'middle'; ctx.fillText(label, cx, r.y + r.h - 46, r.w - 30);
+}
 function wsdDeskView(now) {
   const D = WSD, M = WS_DESK.mini, n = M.cols * M.rows;
   wsdCopierDraw(now);
@@ -6380,10 +6414,13 @@ function wsdDeskView(now) {
   const L = WSS.leagues, b0 = Math.max(0, L.length - (WS_DESK.box.max - 1));   // the shoeboxes: the newest few + an empty one
   for (let i = b0; i <= L.length; i++) wsdBox(L[i] || null, wsdBoxRect(i - b0), L[i] && WSS.active === L[i].id);
   const T = WSS.teams, B = WS_DESK.binder, nb = B.cols * B.rows, t0 = D.bpg * nb;   // the binders, then one blank one after the last (on the last page only)
-  for (let i = 0; i < nb; i++) { const j = t0 + i; if (j > T.length) break; if (j === T.length) { wsdSpine(null, wsdBinderRect(i), 'NEW TEAM'); break; } wsdSpine(T[j], wsdBinderRect(i), T[j].abbr); }
+  const sh = TOUCH ? WSD_T.shelf : null, bk = sh ? wsdCover : wsdSpine;   // (phone tap job: covers facing out, scrolled sideways inside the shelf)
+  if (sh) { wsdDeskScroll(now); ctx.save(); ctx.beginPath(); ctx.rect(sh.x, sh.y, sh.w, sh.h); ctx.clip(); }
+  try { for (let i = 0; i < nb; i++) { const j = t0 + i; if (j > T.length) break; if (j === T.length) { bk(null, wsdBinderRect(i), 'NEW TEAM'); break; } bk(T[j], wsdBinderRect(i), T[j].abbr); } } finally { if (sh) ctx.restore(); }
   if (T.length + 1 > nb) { menuBtn(WSD_B.bpgL, '<', RES.bright, 22); menuBtn(WSD_B.bpgR, '>', RES.bright, 22); }
   const C = WSS.cards, c0 = D.pg * n;
-  for (let i = c0; i < Math.min(C.length, c0 + n); i++) { if (C[i] === D.hide) continue; const q = wsdSlotXY(i); wsdMini(C[i], q.x, q.y, M.w, M.h); }
+  const mt = TOUCH ? WS_DESK.mat : null; if (mt) { ctx.save(); ctx.beginPath(); ctx.rect(mt.x + 3, mt.y + 3, mt.w - 6, mt.h - 6); ctx.clip(); }   // (phone: the cards scroll on the mat)
+  try { for (let i = c0; i < Math.min(C.length, c0 + n); i++) { if (C[i] === D.hide) continue; const q = wsdSlotXY(i); if (mt && (q.y > mt.y + mt.h || q.y + M.h < mt.y)) continue; wsdMini(C[i], q.x, q.y, M.w, M.h); } } finally { if (mt) ctx.restore(); }
   if (C.length > n) { menuBtn(WSD_B.pgL, '<', RES.bright, 22); menuBtn(WSD_B.pgR, '>', RES.bright, 22); }
   if (!C.length) { ctx.fillStyle = 'rgba(255,255,255,0.55)'; ctx.font = wsdF(22); ctx.textAlign = 'center'; ctx.textBaseline = 'middle'; ctx.fillText('Tap NEW PLAYER to start one', WS_DESK.mat.x + WS_DESK.mat.w / 2, WS_DESK.mat.y + WS_DESK.mat.h / 2); }
   if (D.busy) { ctx.fillStyle = '#fff4c9'; ctx.font = wsdF(16); ctx.textAlign = 'center'; ctx.fillText('copying...', WS_DESK.copier.x + WS_DESK.copier.w / 2, WS_DESK.copier.y + 10); }
@@ -6409,16 +6446,88 @@ function wsdAbils(g) {   // the STAR FACTORS his position can have, F -> S -> X
   const o = { F: 0, S: 1, X: 2 }; return (c[g] = Object.keys(ABIL_DEFS).filter(k => ABIL_DEFS[k].pos.includes(g)).sort((a, b) => (o[ABIL_DEFS[a].tier] || 0) - (o[ABIL_DEFS[b].tier] || 0)));
 }
 const wsdHtTxt = h => `${Math.floor(h / 12)}'${h % 12}"`;
-function wsdCardView(now) {
-  const D = WSD, p = D.ed && D.ed.p; if (!p) { D.view = 'desk'; return; }
-  const E = WSD_E, C = WS_DESK.card;
-  for (let i = 0; i < WSD_POS.length; i++) {   // the position buttons (one a group: OL / DL / LB / DB stand for every spot in them)
-    const [lab, gs] = WSD_POS[i], r = wsdPosRect(i), on = gs.includes(p.group), y = r.y - (on ? 4 : 0);
-    ctx.fillStyle = 'rgba(0,0,0,0.3)'; ctx.fillRect(r.x + 3, y + 4, r.w, r.h);
-    ctx.fillStyle = WS_DESK.gcol[gs[0]]; ctx.fillRect(r.x, y, r.w, r.h); if (on) { ctx.strokeStyle = '#ffd23f'; ctx.lineWidth = 4; ctx.strokeRect(r.x, y, r.w, r.h); }
-    ctx.fillStyle = '#ffffff'; ctx.font = wsdF(26); ctx.textAlign = 'center'; ctx.textBaseline = 'middle'; ctx.fillText(lab, r.x + r.w / 2, y + r.h / 2 + (on && gs.length > 1 ? -7 : 1));
-    if (on && gs.length > 1) { ctx.font = wsdF(12); ctx.fillText(p.tag, r.x + r.w / 2, y + r.h - 11); }   // (DB: which one, CB or a safety; tap again to switch)
+// --- the card editor on a phone (phone tap job; TOUCH only, the laptop's editor is unchanged): the magnets on top, a mat to the edges, the card 1.4x
+// (WSD_T.cz), STAR FACTORS (gold star + how many are on) opens the sticker sheet as a popup with the three tabs (WSD.pp 'ab'), BODY opens height /
+// weight / EXTRAS as wide rows (WSD.pp 'body'), SAVE stays, the rest sits in the OPTIONS fan (optFan, 10).
+function wsdCardMatDraw() {
+  const D = WSD, M = WSD_T.cmat, dk = darkOn();
+  if (!D.matP || D.matP._dk !== dk) { if (D.matP) try { freeCanvas(D.matP); } catch (e) {} D.matP = ctxBake(M.x - 2, M.y - 2, M.w + 12, M.h + 14, () => wsdMatPaint(M)); D.matP._dk = dk; }
+  const b = D.matP; ctx.drawImage(b, b._x, b._y, b._w, b._h);
+}
+const WSD_OPT = [{ k: 'face', label: 'EDIT FACE' }, { k: 'copy', label: 'COPY' }, { k: 'rst', label: 'RESET' }, { k: 'exp', label: 'EXPORT' }, { k: 'cimp', label: 'IMPORT' }];
+const WSD_OPT_T = WSD_OPT.concat([{ k: 'out', label: 'TAKE OUT', bg: IN_GAME_PAPER.red }]);
+const wsdOptItems = () => WSD.ed && WSD.ed.team ? WSD_OPT_T : WSD_OPT;
+const WSD_BODY = [['HEIGHT', 'ht'], ['WEIGHT', 'wt'], ['AGE', 'age'], ['POTENTIAL', 'pot'], ['PAY', 'sal'], ['YEARS', 'yrs'], ['HAND', 'hand']];
+const WSD_BODY_R = WSD_BODY.map(() => ({ m: { x: 0, y: 0, w: 0, h: 0 }, p: { x: 0, y: 0, w: 0, h: 0 } }));
+function wsdBodyRow(i) { const B = WSD_T.bodyP, r = WSD_BODY_R[i], y = B.y + B.top + i * B.row; r.p.w = r.m.w = B.bw; r.p.h = r.m.h = B.bh; r.p.x = B.x + B.w - B.bw - 24; r.m.x = r.p.x - B.bw - 230; r.m.y = r.p.y = y; return r; }
+function wsdBodyCan(p, k, s) { const W_ = WS_DESK; return k === 'ht' ? (s < 0 ? p.ht > W_.ht[0] : p.ht < W_.ht[1]) : k === 'wt' ? (s < 0 ? p.wt > W_.wt[0] : p.wt < W_.wt[1]) : wsdCanStep(p, k, s); }
+function wsdBodyStep(p, i, s) {
+  const k = WSD_BODY[i][1], W_ = WS_DESK; if (!wsdBodyCan(p, k, s)) return;
+  if (k === 'ht') p.ht = Math.max(W_.ht[0], Math.min(W_.ht[1], p.ht + s)); else if (k === 'wt') p.wt = Math.max(W_.wt[0], Math.min(W_.wt[1], p.wt + 5 * s)); else wsdStep(p, k, s);
+  wsdSnd('click', 0.3);
+}
+const WSD_TAB_R = [0, 1, 2].map(() => ({ x: 0, y: 0, w: 0, h: 0 }));
+function wsdAbTab(i) { const S = WSD_E.sheet, g = 8, r = WSD_TAB_R[i]; r.w = (S.w - 2 * g) / 3; r.h = WSD_T.tabH; r.x = S.x + i * (r.w + g); r.y = WSD_T.tabY; return r; }
+function wsdCardPhone(p, now) {
+  const D = WSD, P = WSD_T;
+  menuBtn(P.star, '', IN_GAME_PAPER.yellow, 26);
+  drawStar(P.star.x + 56, P.star.y + P.star.h / 2, 30, p.ability ? '#ffd23f' : '#f6ecb0', '#8a5a00', 2);
+  ctx.fillStyle = '#5a3c00'; ctx.textAlign = 'left'; ctx.textBaseline = 'middle'; ctx.font = wsdF(28); ctx.fillText('STAR FACTORS', P.star.x + 100, P.star.y + 36, P.star.w - 120);
+  ctx.font = wsdF(20); ctx.fillText(p.ability && ABIL_DEFS[p.ability] ? '1 ON: ' + ABIL_DEFS[p.ability].name : 'NONE ON YET', P.star.x + 100, P.star.y + 74, P.star.w - 120);
+  menuBtn(P.body, `${wsdHtTxt(p.ht)}  ${p.wt} LB  + EXTRAS`, RES.bright, 24);
+  menuBtn(P.save, 'SAVE', IN_GAME_PAPER.green, 30);
+  optFan('wsCard', P.opt, wsdOptItems());
+  if (D.pp === 'ab') {   // the sticker sheet, full height, its tabs across the top
+    ctx.fillStyle = 'rgba(20,14,6,0.45)'; ctx.fillRect(-PAD, 0, W + 2 * PAD, H); uiModal();
+    for (let i = 0; i < WSD_ABC.length; i++) menuBtn(wsdAbTab(i), WSD_ABC[i][1], i === D.abPg % WSD_ABC.length ? IN_GAME_PAPER.yellow : RES.bright, 24);
+    wsdSheet(p, now);
+  } else if (D.pp === 'body') {   // height, weight and the extras as wide rows
+    const B = P.bodyP; ctx.fillStyle = 'rgba(20,14,6,0.45)'; ctx.fillRect(-PAD, 0, W + 2 * PAD, H); uiModal();
+    ctx.fillStyle = 'rgba(40,25,10,0.3)'; ctx.fillRect(B.x + 5, B.y + 6, B.w, B.h); ctx.fillStyle = '#fbf3d9'; ctx.fillRect(B.x, B.y, B.w, B.h); ctx.strokeStyle = '#c9b27c'; ctx.lineWidth = 1.5; ctx.strokeRect(B.x, B.y, B.w, B.h);
+    ctx.fillStyle = '#8a5a00'; ctx.font = wsdF(30); ctx.textAlign = 'left'; ctx.textBaseline = 'middle'; ctx.fillText('BODY + EXTRAS', B.x + 30, B.y + 46);
+    menuBtn(P.done, 'DONE', IN_GAME_PAPER.green, 26);
+    for (let i = 0; i < WSD_BODY.length; i++) {
+      const [lab, k] = WSD_BODY[i], r = wsdBodyRow(i), cy = r.m.y + r.m.h / 2;
+      ctx.fillStyle = RES.line; ctx.font = wsdF(26); ctx.textAlign = 'left'; ctx.textBaseline = 'middle'; ctx.fillText(lab, B.x + 30, cy);
+      ctx.save(); if (!wsdBodyCan(p, k, -1)) ctx.globalAlpha = 0.35; menuBtn(r.m, '-', RES.bright, 36); ctx.restore();
+      ctx.save(); if (!wsdBodyCan(p, k, 1)) ctx.globalAlpha = 0.35; menuBtn(r.p, '+', RES.bright, 36); ctx.restore();
+      ctx.fillStyle = '#3a3a3a'; ctx.font = wsdF(28); ctx.textAlign = 'center'; ctx.fillText(k === 'ht' ? wsdHtTxt(p.ht) : k === 'wt' ? `${p.wt} LB` : wsdDrawerVal(p, k), (r.m.x + r.m.w + r.p.x) / 2, cy, r.p.x - r.m.x - r.m.w - 10);
+    }
   }
+}
+function wsdCardDown0Off(pt) { const s0 = WSD_E.sheet; WSD_E.sheet = WSD_R_OFF; try { wsdCardDown0(pt); } finally { WSD_E.sheet = s0; } }   // (the laptop's handler, with the hidden sheet out of its way)
+const WSD_R_OFF = { x: -9999, y: -9999, w: 0, h: 0 };
+function wsdCardAct(k) {   // a phone button / fan pick = the laptop button's own code
+  const r = k === 'rst' ? WSD_RD.rst.card : WSD_B[k]; if (!r) return;
+  const c = { x: r.x + r.w / 2, y: r.y + r.h / 2 };
+  if (k === 'rst') { WSD.rstFan = true; try { wsdRstDelDown(c); wsdRstDelDown(c); } finally { WSD.rstFan = false; } return; }   // (picking RESET in the fan is the second tap: the fan was the first)
+  wsdCardDown0Off(c);
+}
+function wsdCardDown(pt) {
+  if (!TOUCH) return wsdCardDown0(pt);
+  const D = WSD, P = WSD_T, p = D.ed.p;
+  if (D.pp === 'ab') {
+    for (let i = 0; i < WSD_ABC.length; i++) if (inBtn(pt, wsdAbTab(i))) { D.abPg = i; D.abSc = null; wsdSnd('flip', 0.4); return; }
+    if (wsdAbIn(pt)) { if (!D.abSc) D.abSc = flickNew(); flickDown(D.abSc, pt.y); D.drag = { k: 'abs' }; return; }
+    if (!inBtn(pt, WSD_E.sheet)) D.pp = null; return;   // (a tap outside closes it)
+  }
+  if (D.pp === 'body') {
+    if (inBtn(pt, P.done) || !inBtn(pt, P.bodyP)) { D.pp = null; return; }
+    for (let i = 0; i < WSD_BODY.length; i++) { const r = wsdBodyRow(i); if (inBtn(pt, r.m)) { wsdBodyStep(p, i, -1); return; } if (inBtn(pt, r.p)) { wsdBodyStep(p, i, 1); return; } }
+    return;
+  }
+  const f = optFanClick('wsCard', pt, P.opt, wsdOptItems());
+  if (f) { if (f !== 'open' && f !== 'close') wsdCardAct(f); return; }
+  if (pt.y < P.cmat.y) return wsdCardDown0Off(pt);   // (the magnets: screen units)
+  if (inBtn(pt, P.star)) { D.pp = 'ab'; D.abSc = null; wsdTypeEnd(); wsdSnd('flip', 0.4); return; }
+  if (inBtn(pt, P.body)) { D.pp = 'body'; wsdTypeEnd(); return; }
+  if (inBtn(pt, P.save)) { wsdCardAct('save'); return; }
+  const q = wsdCzIn(pt), C = WS_DESK.card, E = WSD_E, m = 20;   // the card: its own units
+  if (q.x < C.x - m || q.x > C.x + C.w + m || q.y < C.y - m || q.y > C.y + C.h + m || inBtn(q, E.ru) || inBtn(q, E.sc)) return;
+  D.drag = null; wsdCardDown0Off({ x: q.x, y: q.y }); if (D.drag) D.drag.cz = true;
+}
+function wsdCardFace(p, now) {   // the card itself: nameplate, number, face, stars, sticker, the pentagon (drawn 1.4x on a phone: wsdCardView)
+  const D = WSD, E = WSD_E, C = WS_DESK.card;
   ctx.fillStyle = 'rgba(40,25,10,0.35)'; ctx.fillRect(C.x + 6, C.y + 8, C.w, C.h);   // the card
   ctx.fillStyle = RES.bright; ctx.fillRect(C.x, C.y, C.w, C.h); ctx.strokeStyle = RES.line; ctx.lineWidth = 2.5; ctx.strokeRect(C.x, C.y, C.w, C.h);
   ctx.fillStyle = WS_DESK.gcol[p.group]; ctx.fillRect(C.x, C.y, C.w, 6);
@@ -6448,6 +6557,21 @@ function wsdCardView(now) {
     ctx.fillStyle = RES.dim; ctx.font = wsdF(TOUCH ? WSD_T.attrNameF : 12); ctx.fillText(a.toUpperCase(), lx, ly + (TOUCH ? 16 : 9));
     if (lk) { ctx.fillStyle = '#7a6a3a'; ctx.fillRect(lx + 18, ly - 14, 12, 10); ctx.strokeStyle = '#7a6a3a'; ctx.lineWidth = 2; ctx.beginPath(); ctx.arc(lx + 24, ly - 15, 4, Math.PI, 0); ctx.stroke(); }   // (the padlock: at the cap)
   }
+}
+function wsdCardView(now) {
+  const D = WSD, p = D.ed && D.ed.p; if (!p) { D.view = 'desk'; return; }
+  const E = WSD_E, C = WS_DESK.card;
+  for (let i = 0; i < WSD_POS.length; i++) {   // the position buttons (one a group: OL / DL / LB / DB stand for every spot in them)
+    const [lab, gs] = WSD_POS[i], r = wsdPosRect(i), on = gs.includes(p.group), y = r.y - (on ? 4 : 0);
+    ctx.fillStyle = 'rgba(0,0,0,0.3)'; ctx.fillRect(r.x + 3, y + 4, r.w, r.h);
+    ctx.fillStyle = WS_DESK.gcol[gs[0]]; ctx.fillRect(r.x, y, r.w, r.h); if (on) { ctx.strokeStyle = '#ffd23f'; ctx.lineWidth = 4; ctx.strokeRect(r.x, y, r.w, r.h); }
+    ctx.fillStyle = '#ffffff'; ctx.font = wsdF(26); ctx.textAlign = 'center'; ctx.textBaseline = 'middle'; ctx.fillText(lab, r.x + r.w / 2, y + r.h / 2 + (on && gs.length > 1 ? -7 : 1));
+    if (on && gs.length > 1) { ctx.font = wsdF(12); ctx.fillText(p.tag, r.x + r.w / 2, y + r.h - 11); }   // (DB: which one, CB or a safety; tap again to switch)
+  }
+  const T = D.ty;
+  if (TOUCH) { const Z = WSD_T.cz; wsdCardMatDraw(); ctx.save(); try { ctx.translate(Z.ox, Z.oy); ctx.scale(Z.k, Z.k); wsdCardFace(p, now); } finally { ctx.restore(); } }   // (phone tap job: the card 1.4x on its own mat; hits map back: wsdCzIn)
+  else wsdCardFace(p, now);
+  if (!TOUCH) {   // (a phone sets height / weight in the BODY popup: wsdBodyPop)
   const R = E.ru, [h0, h1] = WS_DESK.ht;   // the height ruler
   ctx.fillStyle = 'rgba(40,25,10,0.3)'; ctx.fillRect(R.x + 3, R.y + 4, R.w, R.h); ctx.fillStyle = '#e9d38a'; ctx.fillRect(R.x, R.y, R.w, R.h); ctx.strokeStyle = '#8a7330'; ctx.lineWidth = 1.5; ctx.strokeRect(R.x, R.y, R.w, R.h);
   ctx.strokeStyle = '#5a4a20'; ctx.lineWidth = 1;
@@ -6459,6 +6583,8 @@ function wsdCardView(now) {
   const dx = S.x + S.w / 2, dy = S.y + 40; ctx.fillStyle = '#ffffff'; ctx.beginPath(); ctx.arc(dx, dy, 28, Math.PI, 0); ctx.fill(); ctx.stroke();
   const wa = Math.PI + (p.wt - w0) / (w1 - w0) * Math.PI; ctx.strokeStyle = '#c0392b'; ctx.beginPath(); ctx.moveTo(dx, dy); ctx.lineTo(dx + 24 * Math.cos(wa), dy + 24 * Math.sin(wa)); ctx.stroke();
   ctx.fillStyle = '#3a3a3a'; ctx.font = wsdF(TOUCH ? WSD_T.valF : 16); ctx.textAlign = 'center'; ctx.textBaseline = 'middle'; ctx.fillText(T && T.k === 'wt' ? T.get() + '|' : `${p.wt} lb`, dx, S.y + S.h - (TOUCH ? 20 : 18), S.w - 8);
+  }
+  if (TOUCH) { wsdCardPhone(p, now); return; }
   wsdSheet(p, now);
   menuBtn(WSD_B.extras, D.dr ? 'CLOSE' : 'EXTRAS', IN_GAME_PAPER.yellow, 26); menuBtn(WSD_B.save, 'SAVE', IN_GAME_PAPER.green, 30);
   menuBtn(WSD_B.face, 'EDIT\nFACE', RES.bright, 20); menuBtn(WSD_B.exp, 'EXPORT', RES.bright, 20); menuBtn(WSD_B.cimp, 'IMPORT', IN_GAME_PAPER.yellow, 20); menuBtn(WSD_B.copy, 'COPY', RES.bright, 20);
@@ -6470,15 +6596,39 @@ const WSD_AB = { get row() { return TOUCH ? WSD_T.abRow : 40; }, head: 46, top: 
 // playtest 2: phone sizes in the workshop (TOUCH only; a laptop keeps the old ones). abRow / abFont / abStar = sticker rows 2x, arrows = the category arrows 2x,
 // attrF / attrNameF = the pentagon's numbers / names, corner / labW / labH = finger-sized hit areas (px radius / half sizes), valF = height / weight readouts, titleF = the card's title
 const WSD_T = { abRow: 80, abFont: 26, abStar: 22, abTitle: 26, arrL: { x: 990, y: 494, w: 104, h: 62 }, arrR: { x: 1146, y: 494, w: 104, h: 62 }, arrL0: { x: 990, y: 496, w: 84, h: 56 }, arrR0: { x: 1166, y: 496, w: 84, h: 56 },
-  attrF: 32, attrNameF: 17, corner: 46, labW: 46, labH: 38, valF: 26, titleF: 34 };   // a sticker row's height, the title strip, the list's top, scroll ease
+  attrF: 24, attrNameF: 13, corner: 46, labW: 46, labH: 38, valF: 26, titleF: 34,   // (phone tap job: attrF / attrNameF are drawn 1.4x with the card zone now)
+  // phone tap job, the card editor: magnets on top, a mat to the edges, the card drawn cz.k x (cz = its transform; hits map back through wsdCzIn),
+  // STAR FACTORS / BODY buttons on the right (each opens a popup: the sticker sheet = pop + tabs, height / weight / extras = bodyP rows), SAVE + OPTIONS
+  pb: { x: 40, y: 6, w: 112, h: 70, dx: 121 }, cmat: { x: 12, y: 84, w: 1256, h: 630 }, cz: { k: 1.4, ox: -462, oy: -67 },
+  star: { x: 770, y: 100, w: 480, h: 104 }, body: { x: 770, y: 218, w: 480, h: 90 }, save: { x: 770, y: 620, w: 260, h: 84 }, opt: { x: 1050, y: 620, w: 200, h: 84 },
+  pop: { x: 200, y: 100, w: 880, h: 606 }, tabY: 12, tabH: 80, bodyP: { x: 210, y: 12, w: 860, h: 696, top: 92, row: 84, bw: 120, bh: 72 }, done: { x: 820, y: 26, w: 230, h: 60 },
+  // the desk: loose cards 4 a row, scrolled up / down on the mat (one 'page' = all: rows 99); binders = covers in 2 rows scrolled sideways (cols 99)
+  dmat: { x: 290, y: 112, w: 650, h: 500 }, mini: { w: 150, h: 204, gx: 160, gy: 226, cols: 4, rows: 99, x0: 300, y0: 128 },
+  binder: { x: 960, y: 112, w: 150, h: 236, gap: 10, cols: 99, rows: 2, rowGap: 26 }, shelf: { x: 950, y: 104, w: 325, h: 512 }, stack: { x: 66, y: 392, w: 150, h: 196 },
+  cpStock: { x: 36, y: 202, w: 230, h: 80 }, cpMine: { x: 36, y: 290, w: 230, h: 80 },
+  tray: { n: 999, x: 132, dx: 108, y: 586, w: 95, h: 130, x0: 124, x1: 690 }, pgH: 492 };   // (tray: the sleeves page's loose cards, scrolled sideways; pgH = the sleeve pages' height over it)
+// phone tap job: the phone tables go into the workshop's own tables while TOUCH is on (the laptop's are kept and put back), so every reader keeps one rect
+const WSD_LAY = { on: null, keep: null };
+function wsdLay() {
+  if (WSD_LAY.on === TOUCH) return;
+  const P = WSD_T, T = [[WS_DESK, 'mini', P.mini], [WS_DESK, 'binder', P.binder], [WS_DESK, 'mat', P.dmat], [WS_DESK, 'stack', P.stack], [WSD_B, 'cpStock', P.cpStock], [WSD_B, 'cpMine', P.cpMine], [WSD_PB, null, P.pb], [WSD_E, 'sheet', P.pop]];
+  if (!WSD_LAY.keep) WSD_LAY.keep = T.map(([o, k]) => JSON.parse(JSON.stringify(k ? o[k] : o))).concat([JSON.parse(JSON.stringify(WSD_TRAY)), WSD_PG.l.h]);
+  T.forEach(([o, k, ph], i) => Object.assign(k ? o[k] : o, TOUCH ? ph : WSD_LAY.keep[i]));
+  Object.assign(WSD_TRAY, TOUCH ? P.tray : WSD_LAY.keep[T.length]); WSD_PG.l.h = WSD_PG.r.h = TOUCH ? P.pgH : WSD_LAY.keep[T.length + 1];
+  WSD_LAY.on = TOUCH; if (WSD && WSD.bg) { try { freeCanvas(WSD.bg); } catch (e) {} WSD.bg = null; }   // (the desk is baked again with the new mat / stack)
+}
+const wsdCzOn = () => TOUCH && WSD && WSD.view === 'card';
+function wsdCzIn(pt) { const Z = WSD_T.cz; WSD_PT.x = (pt.x - Z.ox) / Z.k; WSD_PT.y = (pt.y - Z.oy) / Z.k; return WSD_PT; }   // (screen -> the card zone's own units)
+function wsdCzR(r) { const Z = WSD_T.cz; return TOUCH ? { x: r.x * Z.k + Z.ox, y: r.y * Z.k + Z.oy, w: r.w * Z.k, h: r.h * Z.k } : r; }   // (a card-zone rect on screen: the tours)
+const wsdInR = (pt, r) => pt.x >= r.x && pt.x <= r.x + r.w && pt.y >= r.y && pt.y <= r.y + r.h;
+const wsdDeskVis = (pt, k) => !TOUCH || wsdInR(pt, k === 'b' ? WSD_T.shelf : k === 't' ? { x: WSD_TRAY.x0, y: WSD_TRAY.y - 6, w: WSD_TRAY.x1 - WSD_TRAY.x0, h: H } : WS_DESK.mat);   // (a scrolled item counts only where it shows)
 const wsdAbList = p => wsdAbils(p.group).filter(k => ABIL_DEFS[k].tier === WSD_ABC[WSD.abPg % WSD_ABC.length][0]);
 const wsdAbIn = pt => { const S = WSD_E.sheet; return pt.x >= S.x && pt.x <= S.x + S.w && pt.y >= WSD_AB.top() && pt.y <= S.y + S.h; };
 const wsdAbY = i => WSD_AB.top() + i * WSD_AB.row + WSD_AB.row / 2 - (WSD.abSc ? WSD.abSc.v : 0);
 function wsdSheet(p, now) {   // the sticker sheet: one category a page, peel one onto the card, tap it again to peel it off; the list scrolls
   const D = WSD, S = WSD_E.sheet, L = wsdAbList(p), [tier, title] = WSD_ABC[D.abPg % WSD_ABC.length], top = WSD_AB.top(), vh = S.y + S.h - top - 4;
-  if (!D.abSc) D.abSc = { t: 0, v: 0 };
-  const mx = Math.max(0, L.length * WSD_AB.row - vh), sc = D.abSc; sc.t = Math.max(0, Math.min(mx, sc.t));
-  const d = sc.t - sc.v; if (Math.abs(d) > 0.5) { sc.v += d * Math.min(1, WSD_AB.ease * uiDt(sc.at, now)); menuMoving = true; } else sc.v = sc.t; sc.at = now;
+  if (!D.abSc) D.abSc = flickNew();
+  const mx = Math.max(0, L.length * WSD_AB.row - vh), sc = D.abSc; flickTick(sc, mx, now, WSD_AB.ease);   // (phone tap job: the shared flick scroller, 10)
   ctx.fillStyle = 'rgba(40,25,10,0.3)'; ctx.fillRect(S.x + 4, S.y + 5, S.w, S.h); ctx.fillStyle = '#fbf3d9'; ctx.fillRect(S.x, S.y, S.w, S.h); ctx.strokeStyle = '#c9b27c'; ctx.lineWidth = 1.5; ctx.strokeRect(S.x, S.y, S.w, S.h);
   drawStar(S.x + 22, S.y + 23, tier === 'X' ? 12 : 10, tier === 'X' ? '#ffd23f' : tier === 'S' ? '#ffe27a' : '#f6ecb0', '#8a5a00', 1.5); ctx.fillStyle = '#8a5a00'; ctx.font = wsdF(TOUCH ? WSD_T.abTitle : 18); ctx.textAlign = 'left'; ctx.textBaseline = 'middle'; ctx.fillText(title, S.x + 40, S.y + 23, S.w - 50);
   ctx.save();
@@ -6494,6 +6644,7 @@ function wsdSheet(p, now) {   // the sticker sheet: one category a page, peel on
     if (!L.length) { ctx.fillStyle = RES.dim; ctx.font = wsdF(14); ctx.textAlign = 'center'; ctx.fillText('None for this position', S.x + S.w / 2, top + 40); }
   } finally { ctx.restore(); }
   if (mx > 0) { const th = Math.max(30, vh * vh / (vh + mx)), ty = top + (vh - th) * sc.v / mx; ctx.fillStyle = 'rgba(60,60,60,0.35)'; ctx.fillRect(S.x + S.w - 6, ty, 4, th); }   // (the scroll thumb)
+  if (TOUCH) return;   // (phone tap job: the popup has tabs across the top instead of the arrows: wsdCardPhone)
   Object.assign(WSD_B.abL, TOUCH ? WSD_T.arrL : WSD_T.arrL0); Object.assign(WSD_B.abR, TOUCH ? WSD_T.arrR : WSD_T.arrR0);   // (playtest 2: twice the size on a phone; the hit test reads the same rects)
   menuBtn(WSD_B.abL, '<', RES.bright, TOUCH ? 40 : 26); menuBtn(WSD_B.abR, '>', RES.bright, TOUCH ? 40 : 26);
   ctx.fillStyle = RES.line; ctx.font = wsdF(14); ctx.textAlign = 'center'; ctx.textBaseline = 'middle'; ctx.fillText(`${D.abPg % WSD_ABC.length + 1} / ${WSD_ABC.length}`, (WSD_B.abL.x + WSD_B.abL.w + WSD_B.abR.x) / 2, WSD_B.abL.y + WSD_B.abL.h / 2);
@@ -6561,7 +6712,7 @@ function wsdSleeveRect(e) {   // a sleeve's rect on its page, scrolled
 }
 function wsdPageAt(pt) { for (let sd = 0; sd < 2; sd++) { const P = sd ? WSD_PG.r : WSD_PG.l; if (pt.x >= P.x && pt.x <= P.x + P.w && pt.y >= P.y + WSD_SC.top - 4 && pt.y <= P.y + P.h) return sd; } return -1; }
 function wsdWheel(pt, dy) {   // (the canvas wheel listener in 14) true = used
-  const D = WSD; if (D && D.view === 'card' && wsdAbIn(pt)) { if (!D.abSc) D.abSc = { t: 0, v: 0 }; D.abSc.t += dy; return true; }   // (the sticker sheet)
+  const D = WSD; if (D && D.view === 'card' && wsdAbIn(pt)) { if (!D.abSc) D.abSc = flickNew(); D.abSc.t += dy; return true; }   // (the sticker sheet)
   if (!D || D.view !== 'binder' || D.tab !== 'slv') return false; if (!D.sc) D.sc = { t: [0, 0], v: [0, 0] };
   const sd = wsdPageAt(pt); if (sd < 0) return false; D.sc.t[sd] += dy * WSD_SC.wheel; return true;
 }
@@ -6695,8 +6846,10 @@ function wsdSleevePage(t, now) {
   }
   D.sc.at = now; ctx.textAlign = 'center';
   const T = WSD_TRAY, C = WSS.cards, n = T.n, c0 = D.tr * n;   // the tray of loose cards
-  ctx.fillStyle = 'rgba(40,25,10,0.3)'; ctx.fillRect(170, 626, 464, 92);
-  for (let i = c0; i < Math.min(C.length, c0 + n); i++) { const x = T.x + (i - c0) * T.dx, held = D.hold === C[i]; wsdMini(C[i], x, held ? T.y - 4 : T.y, T.w, T.h); if (held) { ctx.strokeStyle = '#ffd23f'; ctx.lineWidth = 3; ctx.strokeRect(x - 2, T.y - 6, T.w + 4, T.h + 4); } }
+  ctx.fillStyle = 'rgba(40,25,10,0.3)'; if (TOUCH) ctx.fillRect(T.x0, T.y - 6, T.x1 - T.x0, H - T.y + 6); else ctx.fillRect(170, 626, 464, 92);
+  const tsc = TOUCH ? (D.trSc || (D.trSc = flickNew())) : null;   // (phone tap job: bigger cards, scrolled sideways)
+  if (tsc) { flickTick(tsc, Math.max(0, C.length * T.dx - (T.x1 - T.x0) + 8), now); ctx.save(); ctx.beginPath(); ctx.rect(T.x0, T.y - 10, T.x1 - T.x0, H - T.y + 10); ctx.clip(); }
+  try { for (let i = c0; i < Math.min(C.length, c0 + n); i++) { const x = T.x + (i - c0) * T.dx - (tsc ? tsc.v : 0), held = D.hold === C[i]; if (tsc && (x > T.x1 || x + T.w < T.x0)) continue; wsdMini(C[i], x, held ? T.y - 4 : T.y, T.w, T.h); if (held) { ctx.strokeStyle = '#ffd23f'; ctx.lineWidth = 3; ctx.strokeRect(x - 2, T.y - 6, T.w + 4, T.h + 4); } } } finally { if (tsc) ctx.restore(); }
   if (C.length > n) { menuBtn(WSD_B.trL, '<', RES.bright, 18); menuBtn(WSD_B.trR, '>', RES.bright, 18); }
 }
 
@@ -6828,10 +6981,33 @@ function wsdBack() {
 function wsdFrPlain(t) { const c = JSON.parse(JSON.stringify(t)); c.roster = c.roster.map(q => { delete q.wsO; delete q.signedWs; return wsdCopyPlayer(q); }); return wsdFixT(c); }   // (a franchise team as a plain workshop team: the franchise's own fields left behind)
 function wsdBinderKeep() { const D = WSD; if (D.btIn && D.btIn.fr) return;   // (a franchise binder writes only on SAVE)
   if (D.btIn && D.btIn.L) wsdLeagueSave(D.btIn.L); else wsdSave(); }
+// phone tap job: the menus' tap snap (tapSnapIn, 14) for the workshop's own rects: a press in none of this view's targets moves to the nearest small
+// button within TAP_SNAP.reach. The view's big targets (cards, binders, boxes, the card, the sheet, the drawer) go in the list too, so a press on them
+// never moves. Touch only; never with the trash on, its tip up or a question open (those take every press).
+const WSD_SNAP_L = [], WSD_SNAP_R = [];
+function wsdSnapPt(pt) {
+  const D = WSD; if (!TOUCH || !D || D.tip || D.trash || D.ask) return pt;
+  const L = WSD_SNAP_L; L.length = 0; let ri = 0;
+  const add = r => { if (r && r.w > 0) L.push(r); }, box = (x, y, w, h) => { const r = WSD_SNAP_R[ri] || (WSD_SNAP_R[ri] = {}); ri++; r.x = x; r.y = y; r.w = w; r.h = h; L.push(r); };
+  add(BACK_BTN); add(TOUR_Q_BTN); if (wsdTrashHere()) add(WSD_RD.trash);
+  if (D.view === 'desk') {
+    const M = WS_DESK.mini, n = M.cols * M.rows, C = WSS.cards, B = WS_DESK.binder, nb = B.cols * B.rows, T = WSS.teams;
+    add(WS_DESK.stack); add(WSD_B.imp); if (D.from && D.from !== 'start') add(WSD_B.cpMine);
+    if (C.length > n) { add(WSD_B.pgL); add(WSD_B.pgR); } if (T.length + 1 > nb) { add(WSD_B.bpgL); add(WSD_B.bpgR); }
+    { const mt = WS_DESK.mat, sh = WSD_T.shelf; box(mt.x, mt.y, mt.w, mt.h); box(sh.x, sh.y, sh.w, sh.h); }   // (the scrolled cards / binders: their whole areas, never one card)
+    const LG = WSS.leagues, b0 = Math.max(0, LG.length - (WS_DESK.box.max - 1)); for (let i = b0; i <= LG.length; i++) { const r = wsdBoxRect(i - b0); box(r.x, r.y, r.w, r.h); }
+  } else if (D.view === 'card') {   // (a phone's editor: its magnets, STAR FACTORS, BODY, SAVE, OPTIONS; the card itself never pulls or moves a press)
+    if (D.pp || optFanOpen('wsCard')) return pt;   // (a popup / the fan takes the press as it is)
+    const P = WSD_T, K = wsdCzR(WS_DESK.card); box(K.x - 28, K.y - 28, K.w + 56, K.h + 56);
+    for (let i = 0; i < WSD_POS.length; i++) { const r = wsdPosRect(i); box(r.x, r.y, r.w, r.h); }   // (wsdPosRect hands back one shared object: copied)
+    add(P.star); add(P.body); add(P.save); add(P.opt);
+  } else { const q = tapSnapIn(pt, L, 0); return q.y < 120 ? q : pt; }   // (binder / box: only the top-corner buttons, never pulled into a sleeve or the shelf)
+  return tapSnapIn(pt, L, 0);
+}
 function wsdDown(pt) {
   const D = WSD; if (!D) return;
-  D.down = { x: pt.x, y: pt.y, moved: false };
-  if (wsdAskDown(pt)) return;
+  if (wsdAskDown(pt)) { D.down = { x: pt.x, y: pt.y, moved: false }; return; }
+  D.down = { x: pt.x, y: pt.y, moved: false }; pt = wsdSnapPt(pt);   // (phone tap job: a near miss lands on the nearest button; D.down keeps the finger's own spot for the drag test)
   if (inBtn(pt, BACK_BTN)) { wsdBack(); return; }
   if (inBtn(pt, TOUR_Q_BTN)) { try { tourStart(wsdTourId(), true); } catch (e) {} return; }   // (the tour of the page you are on)
   if (wsdRstDelDown(pt)) return;
@@ -6841,20 +7017,28 @@ function wsdDown(pt) {
   if (D.view === 'box') return wsdBoxDown(pt);
   const M = WS_DESK.mini, n = M.cols * M.rows, now = uiNow() || performance.now();   // the desk
   if (inBtn(pt, WS_DESK.stack)) {
-    const p = wsdNewPlayer('QB'); WSS.cards.push(p); D.pg = Math.floor((WSS.cards.length - 1) / n); D.hide = p; D.made++;
+    const p = wsdNewPlayer('QB'); WSS.cards.push(p); D.pg = Math.floor((WSS.cards.length - 1) / n); wsdCardShow(WSS.cards.length - 1); D.hide = p; D.made++;
     const q = wsdSlotXY(WSS.cards.length - 1); D.fx.push({ k: 'fly', t0: now, p, x1: q.x, y1: q.y, snd: 0 }); wsdSnd('flip', 0.5); wsdSave(); return;
   }
   if (D.from && D.from !== 'start' && inBtn(pt, WSD_B.cpMine)) { wsdNewLeague('mine'); D.fx.push({ k: 'copy', t0: now, kind: 'box', snd: 0 }); return; }
   if (inBtn(pt, WSD_B.imp)) { wsdImport(); return; }
+  if (TOUCH && wsdDeskVis(pt, 'm')) {   // (phone tap job: a press on the mat scrolls the cards; a still release opens the one under it: wsdDeskTap)
+    let ci = -1; for (let i = D.pg * n; i < Math.min(WSS.cards.length, D.pg * n + n); i++) { const q = wsdSlotXY(i); if (pt.x >= q.x && pt.x <= q.x + M.w && pt.y >= q.y && pt.y <= q.y + M.h) ci = i; }
+    if (!D.cSc) D.cSc = flickNew(); flickDown(D.cSc, pt.y); D.drag = { k: 'dsc', i: ci }; return;
+  }
+  if (TOUCH && wsdDeskVis(pt, 'b')) {   // (the shelf: sideways)
+    let bi = -1; for (let j = 0; j <= WSS.teams.length; j++) if (inBtn(pt, wsdBinderRect(j))) bi = j;
+    if (!D.bSc) D.bSc = flickNew(); flickDown(D.bSc, pt.x); D.drag = { k: 'bsc', i: bi }; return;
+  }
   const C = WSS.cards; if (C.length > n) { const mx = Math.floor((C.length - 1) / n); if (inBtn(pt, WSD_B.pgL)) { D.pg = Math.max(0, D.pg - 1); return; } if (inBtn(pt, WSD_B.pgR)) { D.pg = Math.min(mx, D.pg + 1); return; } }
-  for (let i = D.pg * n; i < Math.min(C.length, D.pg * n + n); i++) { const q = wsdSlotXY(i); if (pt.x >= q.x && pt.x <= q.x + M.w && pt.y >= q.y && pt.y <= q.y + M.h) { wsdEdit(C[i], null, 'desk'); return; } }
+  if (!TOUCH) for (let i = D.pg * n; i < Math.min(C.length, D.pg * n + n); i++) { const q = wsdSlotXY(i); if (pt.x >= q.x && pt.x <= q.x + M.w && pt.y >= q.y && pt.y <= q.y + M.h) { wsdEdit(C[i], null, 'desk'); return; } }   // (a phone: wsdDeskTap)
   const B = WS_DESK.binder, nb = B.cols * B.rows, T = WSS.teams;
   if (T.length + 1 > nb) { const mx = Math.floor(T.length / nb); if (inBtn(pt, WSD_B.bpgL)) { D.bpg = Math.max(0, D.bpg - 1); return; } if (inBtn(pt, WSD_B.bpgR)) { D.bpg = Math.min(mx, D.bpg + 1); return; } }
-  for (let i = 0; i < nb; i++) { const r = wsdBinderRect(i), j = D.bpg * nb + i; if (!inBtn(pt, r) || j > T.length) continue; if (j === T.length) { const t = wsdNewTeam(); T.push(t); wsdSave(); wsdOpenBinder(t, null); } else wsdOpenBinder(T[j], null); return; }
+  if (!TOUCH) for (let i = 0; i < nb; i++) { const r = wsdBinderRect(i), j = D.bpg * nb + i; if (!inBtn(pt, r) || j > T.length) continue; if (j === T.length) { const t = wsdNewTeam(); T.push(t); wsdSave(); wsdOpenBinder(t, null); } else wsdOpenBinder(T[j], null); return; }
   const L = WSS.leagues, b0 = Math.max(0, L.length - (WS_DESK.box.max - 1));
   for (let i = b0; i <= L.length; i++) { if (!inBtn(pt, wsdBoxRect(i - b0))) continue; if (L[i]) wsdOpenBox(L[i]); else { wsdNewLeague('stock'); D.fx.push({ k: 'copy', t0: now, kind: 'box', snd: 0 }); } return; }
 }
-function wsdCardDown(pt) {
+function wsdCardDown0(pt) {   // (the laptop editor's press; a phone goes through wsdCardDown first)
   const D = WSD, p = D.ed.p, E = WSD_E, now = uiNow() || performance.now();
   for (let i = 0; i < WSD_POS.length; i++) if (inBtn(pt, wsdPosRect(i))) { wsdPosTap(p, i); wsdSnd('click', 0.4); return; }   // (the position buttons)
   if (D.dr) {   // the open drawer sits over the card's bottom edge and the scale: it goes first, and eats taps on its paper
@@ -6874,13 +7058,13 @@ function wsdCardDown(pt) {
   if (inBtn(pt, E.sc)) { D.drag = { k: 'wt' }; return; }   // (a tap types the weight; a drag swings the needle)
   if (inBtn(pt, WSD_B.abL)) { D.abPg = (D.abPg + WSD_ABC.length - 1) % WSD_ABC.length; D.abSc = null; wsdSnd('flip', 0.4); return; }   // (the arrows flip categories)
   if (inBtn(pt, WSD_B.abR)) { D.abPg = (D.abPg + 1) % WSD_ABC.length; D.abSc = null; wsdSnd('flip', 0.4); return; }
-  if (wsdAbIn(pt)) { if (!D.abSc) D.abSc = { t: 0, v: 0 }; D.drag = { k: 'abs', y: pt.y, o: D.abSc.t }; return; }   // (a drag scrolls the sheet, a tap peels: wsdSheetTap on the release)
+  if (wsdAbIn(pt)) { if (!D.abSc) D.abSc = flickNew(); flickDown(D.abSc, pt.y); D.drag = { k: 'abs' }; return; }   // (a drag scrolls the sheet, a tap peels: wsdSheetTap on the release)
   if (inBtn(pt, WSD_B.extras)) { D.dr = !D.dr; D.drT = now; return; }
   if (inBtn(pt, WSD_B.face)) { wsdTypeEnd(); coachOpen('workshop', false, { face: p.face, name: p.name, done: f => { p.face = f; wsdLook(p); if (D.ed && D.ed.team) wsdBinderKeep(); else wsdSave(); } }); return; }   // (the coach creator on his face: player rows only)
   if (inBtn(pt, WSD_B.save)) { wsdRate(p); if (D.snapC && D.snapC.o === p) D.snapC.s = JSON.stringify(p); if (D.ed.team) wsdBinderKeep(); else wsdSave(); wsdStamp(WS_DESK.card.x + WS_DESK.card.w - 70, WS_DESK.card.y + WS_DESK.card.h - 60); return; }
   if (inBtn(pt, WSD_B.exp)) { wsdExport('card', p); return; }
   if (inBtn(pt, WSD_B.cimp)) { wsdImport(p); return; }   // (a player file into this card: RESET puts him back)
-  if (inBtn(pt, WSD_B.copy)) { const q = wsdCopyPlayer(p); WSS.cards.push(q); D.hide = q; D.pg = Math.floor((WSS.cards.length - 1) / (WS_DESK.mini.cols * WS_DESK.mini.rows)); wsdSave(); D.ed = null; D.view = 'desk'; D.fx.push({ k: 'copy', t0: now, kind: 'card', p: q, snd: 0 }); return; }
+  if (inBtn(pt, WSD_B.copy)) { const q = wsdCopyPlayer(p); WSS.cards.push(q); D.hide = q; D.pg = Math.floor((WSS.cards.length - 1) / (WS_DESK.mini.cols * WS_DESK.mini.rows)); wsdCardShow(WSS.cards.length - 1); wsdSave(); D.ed = null; D.view = 'desk'; D.fx.push({ k: 'copy', t0: now, kind: 'card', p: q, snd: 0 }); return; }
   if (D.ed.team && inBtn(pt, WSD_B.out)) { const t = D.ed.team, i = t.roster.indexOf(p); if (i >= 0) t.roster.splice(i, 1); WSS.cards.push(p); wsdBinderKeep(); wsdSave(); D.ed = null; D.view = 'binder'; D.openT = 0; D.tab = 'slv'; return; }
 }
 function wsdSheetTap(pt) {   // a tap on the sticker sheet: peel one on, or the one on off
@@ -6896,8 +7080,15 @@ function wsdStep(p, k, s) {   // the drawer's - / + buttons
   else if (k === 'yrs') p.years = Math.max(W_.yrs[0], Math.min(W_.yrs[1], p.years + s));
   else if (k === 'hand') p.hand = p.hand === 'L' ? 'R' : 'L';
 }
+function wsdDeskTap(g) {   // phone: a still tap on a scrolled list = what the old press did
+  const D = WSD, T = WSS.teams;
+  if (g.k === 'dsc') { if (g.i >= 0 && WSS.cards[g.i]) wsdEdit(WSS.cards[g.i], null, 'desk'); }
+  else if (g.k === 'bsc') { if (g.i === T.length) { const t = wsdNewTeam(); T.push(t); wsdSave(); wsdOpenBinder(t, null); } else if (g.i >= 0 && T[g.i]) wsdOpenBinder(T[g.i], null); }
+  else if (g.k === 'trs' && g.i >= 0 && WSS.cards[g.i]) D.hold = D.hold === WSS.cards[g.i] ? null : WSS.cards[g.i];
+}
 function wsdMoveTo(pt) {   // a drag in progress
   const D = WSD, g = D && D.drag; if (!g) return;
+  if (g.cz) { const q = wsdCzIn(pt); pt = { x: q.x, y: q.y }; }   // (phone: a drag that began on the card works in the card's own units)
   if (g.k === 'attr') {
     const p = D.ed.p, a = -Math.PI / 2 + g.i * Math.PI * 2 / 5, pr = (pt.x - WSD_E.cx) * Math.cos(a) + (pt.y - WSD_E.cy) * Math.sin(a);
     const v = Math.round((pr - WSD_E.r0) / (WSD_E.r1 - WSD_E.r0) * WS_DESK.attrMax), at = ATTRS[p.group][g.i];
@@ -6907,12 +7098,15 @@ function wsdMoveTo(pt) {   // a drag in progress
     const S = WSD_E.sc, [w0, w1] = WS_DESK.wt; D.ed.p.wt = Math.max(w0, Math.min(w1, Math.round(w0 + (pt.x - S.x) / S.w * (w1 - w0)))); }
   else if (g.k === 'pin') { g.vx = pt.x - 30 - g.x; g.x = pt.x - 30; g.y = pt.y; }
   else if (g.k === 'scr' && D.down && D.down.moved) D.sc.t[g.s] = g.o - (pt.y - g.y);
-  else if (g.k === 'abs' && D.down && D.down.moved) D.abSc.t = g.o - (pt.y - g.y);   // (the sticker sheet dragged)   // (a sleeve page dragged)
+  else if (g.k === 'abs' && D.abSc) flickMove(D.abSc, pt.y);
+  else if (g.k === 'dsc' && D.cSc) flickMove(D.cSc, pt.y); else if (g.k === 'bsc' && D.bSc) flickMove(D.bSc, pt.x); else if (g.k === 'trs' && D.trSc) flickMove(D.trSc, pt.x);   // (phone: the desk's / tray's scrolled lists)   // (the sticker sheet dragged)   // (a sleeve page dragged)
 }
 function wsdUp(pt, cancel) {
   const D = WSD; if (!D || !D.drag) { if (D) D.down = null; return; }
   const g = D.drag; D.drag = null;
   const moved = D.down && pt && Math.hypot(pt.x - D.down.x, pt.y - D.down.y) > 6; D.down = null;
+  if (g.k === 'abs' && D.abSc) flickUp(D.abSc, cancel || !pt);   // (the sheet keeps its glide)
+  if (g.k === 'dsc' || g.k === 'bsc' || g.k === 'trs') { const S = g.k === 'dsc' ? D.cSc : g.k === 'bsc' ? D.bSc : D.trSc; if (S && flickUp(S, cancel || !pt)) wsdDeskTap(g); return; }
   if (cancel || !pt) return;
   if (g.k === 'scr') { if (!moved) wsdSleeveTap(pt); return; }
   if (g.k === 'abs') { if (!moved) wsdSheetTap(pt); return; }
@@ -6951,6 +7145,10 @@ function wsdBinderDown(pt) {
   const sd = wsdPageAt(pt);
   if (sd >= 0) { if (!D.sc) D.sc = { t: [0, 0], v: [0, 0] }; D.drag = { k: 'scr', s: sd, y: pt.y, o: D.sc.t[sd] }; return; }   // (a page: a drag scrolls it, a tap acts on the release: wsdSleeveTap)
   const T = WSD_TRAY, C = WSS.cards, n = T.n;
+  if (TOUCH && wsdDeskVis(pt, 't')) {   // (phone tap job: a press on the tray scrolls it; a still release picks the card: wsdDeskTap)
+    if (!D.trSc) D.trSc = flickNew(); let ci = -1; for (let i = 0; i < C.length; i++) { const x = T.x + i * T.dx - D.trSc.v; if (pt.x >= x - (T.dx - T.w) / 2 && pt.x <= x + T.w + (T.dx - T.w) / 2) ci = i; }
+    flickDown(D.trSc, pt.x); D.drag = { k: 'trs', i: ci }; return;
+  }
   if (C.length > n) { if (inBtn(pt, WSD_B.trL)) { D.tr = Math.max(0, D.tr - 1); return; } if (inBtn(pt, WSD_B.trR)) { D.tr = Math.min(Math.floor((C.length - 1) / n), D.tr + 1); return; } }
   for (let i = D.tr * n; i < Math.min(C.length, D.tr * n + n); i++) { const x = T.x + (i - D.tr * n) * T.dx; if (pt.x >= x - (T.dx - T.w) / 2 && pt.x <= x + T.w + (T.dx - T.w) / 2 && pt.y >= 620 && pt.y <= H) { D.hold = D.hold === C[i] ? null : C[i]; return; } }   // (the whole slot, down to the screen's edge: a finger needs no aim)
 }
@@ -7111,7 +7309,7 @@ function wsdRstDel(now) {   // (from the desk's draw, after the view)
     else D[slot] = { o: obj, j: JSON.stringify(obj) };
   }
   const sure = D.cf && D.cf.k === 'rst' && now - D.cf.t0 < WSD_RD.sureS * 1000;
-  if (D.view === 'card' && D.dr) return;   // (the open drawer covers the bottom row)
+  if (D.view === 'card' && (D.dr || TOUCH)) return;   // (the open drawer covers the bottom row; a phone has RESET in the OPTIONS fan)
   menuBtn(WSD_RD.rst[D.view], sure ? 'SURE?' : 'RESET', sure ? IN_GAME_PAPER.yellow : RES.bright, D.view === 'card' ? 20 : 18);
 }
 function wsdTipDraw() {   // the trash can's one-time note
@@ -7146,9 +7344,9 @@ function wsdTrashHit(pt) {   // trash on: what is under the tap goes at once ({ 
     return false;
   }
   const M = WS_DESK.mini, n = M.cols * M.rows, C = WSS.cards;
-  for (let i = D.pg * n; i < Math.min(C.length, D.pg * n + n); i++) { const q = wsdSlotXY(i); if (pt.x >= q.x && pt.x <= q.x + M.w && pt.y >= q.y && pt.y <= q.y + M.h) { const r = { x: q.x, y: q.y, w: M.w, h: M.h }; C.splice(i, 1); ball(r, null); D.pg = Math.min(D.pg, Math.max(0, Math.floor((C.length - 1) / n))); return true; } }
+  for (let i = D.pg * n; i < Math.min(C.length, D.pg * n + n); i++) { const q = wsdSlotXY(i); if (wsdDeskVis(pt, 'm') && pt.x >= q.x && pt.x <= q.x + M.w && pt.y >= q.y && pt.y <= q.y + M.h) { const r = { x: q.x, y: q.y, w: M.w, h: M.h }; C.splice(i, 1); ball(r, null); D.pg = Math.min(D.pg, Math.max(0, Math.floor((C.length - 1) / n))); return true; } }
   const B = WS_DESK.binder, nb = B.cols * B.rows, TT = WSS.teams;
-  for (let i = 0; i < nb; i++) { const j = D.bpg * nb + i, r = wsdBinderRect(i); if (j < TT.length && inBtn(pt, r)) { const t = TT[j]; TT.splice(j, 1); ball(r, t.home[0]); D.bpg = Math.min(D.bpg, Math.floor(TT.length / nb)); return true; } }
+  for (let i = 0; i < nb; i++) { const j = D.bpg * nb + i, r = wsdBinderRect(i); if (j < TT.length && wsdDeskVis(pt, 'b') && inBtn(pt, r)) { const t = TT[j]; TT.splice(j, 1); ball(r, t.home[0]); D.bpg = Math.min(D.bpg, Math.floor(TT.length / nb)); return true; } }
   const L = WSS.leagues, b0 = Math.max(0, L.length - (WS_DESK.box.max - 1));
   for (let i = b0; i < L.length; i++) { const r = wsdBoxRect(i - b0); if (inBtn(pt, r)) { const m = L[i]; L.splice(i, 1); if (WSS.active === m.id) WSS.active = null; T.gone.push(m); ball(r, null); return true; } }
   return false;
@@ -7159,7 +7357,7 @@ function wsdRstDelDown(pt) {   // true = used (from wsdDown, before the views' o
   if ((wsdTrashHere() || D.trash) && inBtn(pt, WSD_RD.trash)) { wsdTypeEnd(); if (D.trash) wsdTrashOff(false); else if (!WSS.trashTip) D.tip = { t0: now }; else wsdTrashOn(); return true; }
   if (D.trash && D.trash.n && inBtn(pt, WSD_RD.ok)) { wsdTrashOff(true); return true; }
   if (D.trash) { if (inBtn(pt, BACK_BTN)) return false; wsdTrashHit(pt); return true; }   // (trash on: a tap deletes, nothing opens)
-  const o = wsdRdObj(); if (!o || D.view === 'card' && D.dr || !inBtn(pt, WSD_RD.rst[D.view])) return false;
+  const o = wsdRdObj(); if (!o || D.view === 'card' && (D.dr || TOUCH && !D.rstFan) || !inBtn(pt, WSD_RD.rst[D.view])) return false;   // (rstFan: the phone's fan pick, wsdCardAct)
   if (!D.cf || D.cf.k !== 'rst' || now - D.cf.t0 > WSD_RD.sureS * 1000) { D.cf = { k: 'rst', t0: now }; return true; }   // the first tap asks
   D.cf = null; wsdTypeEnd();
   const [obj, slot, R] = o, S = D[slot]; if (!S || S.o !== obj) return true;

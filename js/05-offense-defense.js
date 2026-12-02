@@ -3658,6 +3658,7 @@ function pressMan(d, dt) {
     return;
   }
   d.engaged = false;
+  const rc = rrTick(d);   // (ROUTE_READ: his commit spot; a wrong commit's bite sets falseStepUntil)
   if (clock < d.falseStepUntil) {                          // lunged at air: stumbling the wrong way
     d.x -= 0.6 * YD * dt;
     d.y += (d.lungeY || 0) * 1.4 * YD * dt;                 // (bit on a release fake: toward its side)
@@ -3667,7 +3668,7 @@ function pressMan(d, dt) {
   }
   // after a good jam he's already in phase: no hip flip, a fresher read, and a step quicker to stay on him
   const stick = clock < (d.stickUntil || 0);   // (a landed jam keeps him in phase the whole route, deep ones too)
-  const i = [...recs, rb].indexOf(r), P = perceive(i, lagOf(d) * (stick ? JAM.stickLag : 1));
+  const i = [...recs, rb].indexOf(r), P = perceive(i, lagOf(d) * (stick ? JAM.stickLag : 1) * rrLag(d));   // (ROUTE_READ: read right = a shorter lag)
   if (clock < (d.brkT || 0) || d.brkY0 == null) d.brkY0 = P.y;   // (new play: the stem line is where he first lines up)
   d.brkT = clock;
   const sc = speedCushion(d, r);
@@ -3689,7 +3690,8 @@ function pressMan(d, dt) {
     const disc = Math.max(0, Math.min(1, CUSHION.base + CUSHION.per * (covOf(d) - 1)));
     mx = Math.max(mx, d.x - (1 - disc) * CUSHION.creep * YD);
   }
-  steer(d, mx, P.y + P.vy * lead + Math.sign(MID - P.y) * (stick ? 0.55 : 0.4) * YD, d.zoneTop * COVER.manSpeed * covSpeed(d) * (stick ? JAM.stickSpeed : 1) * (deep ? PRESS_DEEP.speed * (1 + DEEP_COV.bonus * (covOf(d) - 1)) : 1) * (d.passed ? (sc ? sc.run : 1) : DB_BACKPEDAL_FRAC), accel, dt);   // (backpedaling is slower than running: a receiver with a head of steam gets even, and he has to flip his hips and run with him)
+  if (rc) d.passed = true;   // (ROUTE_READ: committed = runs to the break instead of pedalling)
+  steer(d, rc ? RRQ.x : mx, rc ? RRQ.y : P.y + P.vy * lead + Math.sign(MID - P.y) * (stick ? 0.55 : 0.4) * YD, d.zoneTop * COVER.manSpeed * covSpeed(d) * (stick ? JAM.stickSpeed : 1) * (deep ? PRESS_DEEP.speed * (1 + DEEP_COV.bonus * (covOf(d) - 1)) : 1) * (d.passed ? (sc ? sc.run : 1) : DB_BACKPEDAL_FRAC), accel, dt);   // (backpedaling is slower than running: a receiver with a head of steam gets even, and he has to flip his hips and run with him)
   clampField(d);
   setVelocity(d, px, py, dt);
   if (!d.passed) d.face = -1;
@@ -3913,7 +3915,7 @@ function zoneDefendZone(d, dt) {
     // (a corner jumps a broken route on the boundary whenever there's a deep safety behind him to take the vertical)
     const safetyHelp = d.role === 'CB' && toSideline(p) < ZONE_HELP.sideline * YD && safetyDeep;
     broke = z.deep && !deepThreatD && ps > 2 * YD && p.vx < ps * COVER.breakRatio && p.x > los + 3 * YL &&
-            (safetyHelp || !zdVertNear(seen, p, 0.5 * WR_TOP, d.x - 6 * YD, Ly, R * 1.4));
+            (safetyHelp || !zdVertNear(seen, p, 0.5 * WR_TOP, d.x - 6 * YD, Ly, R * 1.4)) || (z.deep && !deepThreatD && rrBroke(d, p));   // (ROUTE_READ: read right = a deep man drives at the break)
     if (broke) {
       tx = p.x + p.vx * COVER.breakLead + COVER.attachGap * YD;
       ty = p.y + p.vy * COVER.breakLead;
@@ -4077,6 +4079,7 @@ function zoneDefendZone(d, dt) {
     const Q = QB_EYES, gx = d.qeX - tx, gy = d.qeY - ty, gl = Math.hypot(gx, gy);
     if (gl < Q.far * YD && gl > 0) { const m = Math.min(Q.shade * YD, gl * Q.k) * d.qeW; tx += gx / gl * m; ty += gy / gl * m; }
   }
+  if (!lbCarry && !broke && dfxOn(ROUTE_READ) && rrZone(d, tx, ty, Lx, Ly, R, live)) { tx = RRQ.x; ty = RRQ.y; }   // (ROUTE_READ: shades toward the read break inside his zone; a wrong commit's false step)
   if (z.deep && DEEP_HOLD.on && live && !isRunPlay) tx = Math.max(tx, d.x - DEEP_HOLD.give * YD, los + DEEP_HOLD.floor * YL);   // (deep zone before the throw: never downhill; he widens toward threats and only gives a step)
   const px = d.x, py = d.y;
   const drop = !sprint && live && tx > d.x;   // dropping into his zone before the throw: a backpedal, a fraction of top speed
@@ -4160,6 +4163,89 @@ function qeTrack(d, dt) {
   }
   d.qeAx = ax; d.qeAy = ay; d.qeW = Math.max(0, Math.min(1, (clock - d.qeT) / Q.dwell));
   return d.qeW > 0;
+}
+// --- route reads (ROUTE_READ; host only, no allocations, no Math.random: hashes of the play + his number)
+// one read a play per cover man, set at the snap (rrSnap): his man, or in a zone the route breaking nearest it. Right = he commits to the break
+// (man: drives to it with a shorter lag, sits on a stop; zone: shades toward it and drives at the break). Wrong = he commits to the route the stem
+// mimics (a double move's first half, a go read as a hitch, a same-stem neighbour's depth) and takes a false step at the real break.
+const RRQ = { x: 0, y: 0 };
+function rrH(d, s) { const h = Math.sin(runPid * 12.9898 + (d.num || 0) * 78.233 + s * 37.719) * 43758.5453; return h - Math.floor(h); }
+function rrRec(i) { return i == null || i < 0 ? null : i < recs.length ? recs[i] : rb; }
+function rrIdx(r) { const rt = r.route, n = r.path ? r.path.length : 0; if (!rt || n < 2) return -1; if (rt.dbl) return Math.min(n - 2, Math.max(1, rt.dbl.at || 0)); return rt.brk === 'speed' ? -1 : 0; }
+function rrZoneMan(d) {   // index of the route whose break lands nearest his zone
+  const z = d.zone, Lx = los + z.d * YL, Ly = z.y; let pick = -1, pd = z.r * YD * ROUTE_READ.zoneR;
+  for (let i = 0; i <= recs.length; i++) {
+    const r = i < recs.length ? recs[i] : rb; if (!r || !r.route || !r.path || !r.path.length || r.teBlock || r.passBlock) continue;
+    const q = r.path[Math.max(0, rrIdx(r))], dd = Math.hypot(q[0] - Lx, q[1] - Ly); if (dd < pd) { pd = dd; pick = i; }
+  }
+  return pick;
+}
+function rrAim(d) {   // the spot he commits to (rrK 0 none / 1 sit / 2 drive through)
+  const T = ROUTE_READ, r = rrRec(d.rrRi), rt = r.route, P = r.path, bi = d.rrI;
+  d.rrK = 0; d.rrE = bi < 0 ? d.rrS + T.hitchYd * YL : P[rt.dbl ? bi - 1 : bi][0];
+  if (d.rrT >= T.commitMax) return;   // reads it only at the break: plays it as before
+  let q, nx;
+  if (d.rrOk) { if (bi < 0 || rt.dbl) return; q = P[bi]; nx = P[bi + 1]; d.rrK = rt.brk === 'stop' || rt.stop ? 1 : 2; }   // (a double move read right: no bite, only the quicker reaction)
+  else if (rt.dbl) { q = P[bi - 1]; nx = P[bi]; d.rrK = rt.dbl.kind === 'stop' ? 1 : 2; }   // bites on the fake
+  else if (rt.stem === 'split') { if (bi >= 0) return; d.rrK = 1; d.rrX = d.rrS + T.hitchYd * YL; d.rrY = r.y; return; }   // a go read as a hitch (a hitch read as a go = no commit)
+  else { if (bi < 0 || !(rt.stem === 'in' || rt.stem === 'out')) return; q = P[bi]; d.rrK = 2; d.rrX = q[0] + (rrH(d, 3) < 0.5 ? -1 : 1) * T.wrongYd * YL; d.rrY = q[1]; return; }   // a same-stem neighbour: wrong depth
+  if (d.rrK === 1) { d.rrX = q[0] + T.sitYd * YL; d.rrY = q[1]; return; }
+  const l = Math.hypot(nx[0] - q[0], nx[1] - q[1]) || 1; d.rrUx = (nx[0] - q[0]) / l; d.rrUy = (nx[1] - q[1]) / l; d.rrX = q[0] + d.rrUx * T.thruYd * YD; d.rrY = q[1] + d.rrUy * T.thruYd * YD;
+}
+function rrSnap() {
+  const T = ROUTE_READ, cc = dcCoach(), st = cc ? cc.stars || 3 : 3, fj = cc ? traitOn(cc, 'Film Junkie') || 0 : 0;
+  const row = ocCall && ocCall.row, seen = row && game.ocUse ? Math.max(0, Math.min(3, (game.ocUse[row.name] || 1) - 1)) : 0;
+  const base = T.base + T.dc * (st - 3) + T.film * fj + T.seen * seen;
+  let nL = 0, nR = 0, dk = 1; if (!aiOff()) try { dk = diffX('cpuCov'); } catch (e) {}   // (CPU COVERAGE difficulty: harder = right more often and sooner; your own defenders have no such slider)
+  for (let i = 0; i < back7.length; i++) {
+    const d = back7[i]; d.rrP = -1;
+    if (d.blitz || d.spy || udCtl(d) || (!d.man && !d.zone) || (!d.man && (d.zone.deep ? !T.zdeep : !T.under))) continue;   // (under / zdeep 0 = underneath / deep zone men do not read)
+    const ri = d.man ? (d.man === rb ? recs.length : recs.indexOf(d.man)) : rrZoneMan(d), r = rrRec(ri);
+    if (!r || !r.route || !r.path || !r.path.length || r.hasBall) continue;
+    const rt = r.route, k = prSkill(d);
+    const p = base + T.per * k + (rt.stem === 'in' || rt.stem === 'out' ? T.stem : rt.stem === 'split' ? T.split : 0) + (rt.dbl ? T.dbl : 0) + T.difP * (dk - 1);
+    d.rrP = runPid; d.rrRi = ri; d.rrS = r.x; d.rrI = rrIdx(r); d.rrB = 0; d.rrC = 0; d.rrL = 0; d.rrFs = 0; d.rrDt = 0; d.rrUx = 0; d.rrUy = 0; d.rrH = rrH(d, 1); d.rrPr = p;
+    d.rrT = T.at[0] + (T.at[1] - T.at[0]) * (1 - k) + (rrH(d, 2) - 0.5) * T.jit - T.difT * (dk - 1);
+    d.rrOk = d.rrH < Math.max(T.minP, Math.min(T.maxP, p)) ? 1 : 0;
+    if (d.rrOk && r.cRead) { if (r.y < MID) nL++; else nR++; }
+  }
+  for (let i = 0; i < back7.length; i++) {
+    const d = back7[i]; if (d.rrP !== runPid) continue;
+    const r = rrRec(d.rrRi);
+    if ((r.y < MID ? nL : nR) >= 2) { d.rrC = 1; if (!d.rrOk && d.rrH < Math.min(T.maxP, d.rrPr + T.con)) d.rrOk = 1; }   // the concept: the whole side knows it
+    rrAim(d);
+  }
+}
+// per frame: 0 = nothing, else his commit spot in RRQ (1 sit / 2 drive); sets the bite at the real break after a wrong commit
+function rrTick(d) {
+  if (d.rrP !== runPid || udCtl(d) || !dfxOn(ROUTE_READ) || !(state === 'drop' || state === 'pocket')) return 0;
+  const T = ROUTE_READ, r = rrRec(d.rrRi); if (!r || r.hasBall) return 0;
+  if (!d.rrL) { if (r.leg > 0 || r.x - d.rrS >= d.rrT * Math.max(YL, d.rrE - d.rrS)) d.rrL = 1; else return 0; }
+  if (!d.rrK) return 0;
+  const past = !d.rrOk && d.rrI < 0 ? r.x > d.rrX + T.near * YL : r.leg > d.rrI;
+  if (past) {
+    if (d.rrOk && d.rrK === 2 && T.driveS > 0) {   // read right: keeps driving down the new leg, a step ahead of him, for driveS s
+      if (!d.rrDt) d.rrDt = clock;
+      if (clock - d.rrDt < T.driveS) { RRQ.x = r.x + d.rrUx * T.driveYd * YD; RRQ.y = r.y + d.rrUy * T.driveYd * YD; return 2; }
+    }
+    if (!d.rrOk && !d.rrB) { d.rrB = 1; d.rrFs = clock + T.biteS / rm(d, 'agi', 'cut'); d.rrLy = Math.sign(d.rrY - r.y); if (d.man) { d.falseStepUntil = Math.max(d.falseStepUntil || 0, d.rrFs); d.lungeY = d.rrLy * 0.5; } }
+    return 0;
+  }
+  RRQ.x = d.rrX; RRQ.y = d.rrY;
+  if (d.rrK === 2 && d.rrOk && T.thruK > 0) { const g = T.thruK * Math.hypot(d.x - d.rrX, d.y - d.rrY); RRQ.x += d.rrUx * g; RRQ.y += d.rrUy * g; }
+  return d.rrK;
+}
+function rrLag(d) { return d.rrP === runPid && d.rrOk && d.rrL && d.rrT < ROUTE_READ.commitMax && dfxOn(ROUTE_READ) ? ROUTE_READ.manLag : 1; }
+function rrBroke(d, p) { return d.rrP === runPid && d.rrOk && d.rrK === 2 && p.r === rrRec(d.rrRi) && p.r.leg > d.rrI && p.x > los + 3 * YL && !udCtl(d) && dfxOn(ROUTE_READ); }   // (zone: drives at the break, not after it)
+function rrZone(d, tx, ty, Lx, Ly, R, live) {   // zone target with the read: false = unchanged, else RRQ
+  if (!live || d.coverOn !== rrRec(d.rrRi)) return false;   // (only while that route is the one he is on)
+  const zc = rrTick(d);
+  if (d.rrB && clock < d.rrFs) { RRQ.x = d.x - ROUTE_READ.biteBack * YD; RRQ.y = d.y + d.rrLy * YD; return true; }   // the false step
+  if (!zc) return false;
+  const T = ROUTE_READ, gx = RRQ.x - tx, gy = RRQ.y - ty, gl = Math.hypot(gx, gy); if (gl <= 0) return false;
+  const m = Math.min(gl, T.zoneYd * (d.rrC ? T.conZoneK : 1) * YD), sx = tx + gx / gl * m, sy = ty + gy / gl * m;
+  if (Math.hypot(sx - Lx, sy - Ly) > R && Math.hypot(sx - Lx, sy - Ly) > Math.hypot(tx - Lx, ty - Ly)) return false;   // never out of his zone
+  RRQ.x = sx; RRQ.y = sy; return true;
 }
 // --- position rules: safeties (POS_RULES.saf; no allocations, no random numbers)
 // two verticals in his strip: a post + a corner with a deep corner on that side = he stays on top of the post; else his midpoint leans toward the QB's eyes

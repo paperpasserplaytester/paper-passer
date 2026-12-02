@@ -3701,16 +3701,16 @@ const TOUR_STEPS = {
     { scr: 'workshop', can: () => !!WSD && WSD.view === 'desk', rect: () => [WSD_B.imp], text: 'IMPORT brings a friend\'s file', more: 'A friend can EXPORT a card, a team or a league to a file. IMPORT puts it on your desk, made legal first.' },
   ],
   wsCard: [   // the card editor
-    { scr: 'workshop', rect: () => [WSD_E.name], text: 'Tap the name to rename', doBase: () => WSD && WSD.ed ? WSD.ed.p.name : '', do: b => !!WSD && !!WSD.ed && WSD.ed.p.name !== b },
+    { scr: 'workshop', rect: () => [wsdCzR(WSD_E.name)], text: 'Tap the name to rename', doBase: () => WSD && WSD.ed ? WSD.ed.p.name : '', do: b => !!WSD && !!WSD.ed && WSD.ed.p.name !== b },
     { scr: 'workshop', rect: () => [{ x: WSD_PB.x, y: WSD_PB.y - 4, w: (WSD_POS.length - 1) * WSD_PB.dx + WSD_PB.w, h: WSD_PB.h + 4 }], text: 'Pick his position', doBase: () => WSD && WSD.ed ? WSD.ed.p.tag : '', do: b => !!WSD && !!WSD.ed && WSD.ed.p.tag !== b },
-    { scr: 'workshop', rect: () => [{ x: WSD_E.cx - 150, y: WSD_E.cy - 150, w: 300, h: 290 }], text: 'Drag a corner or tap it', more: 'Drag a corner out along its line, or tap its number and type one. There is no budget: make him as good as you like. A padlock means that number is at its limit. SPEED stops at 16.',
-      drag: () => { const p = WSD && WSD.ed && WSD.ed.p, v = p ? p.raw[ATTRS[p.group][0]] : 8, a = wsdCorner(0, v), x0 = a.x, y0 = a.y, b = wsdCorner(0, Math.min(WS_DESK.attrMax, v + 5)); return [x0, y0, b.x, b.y]; },
+    { scr: 'workshop', rect: () => [wsdCzR({ x: WSD_E.cx - 150, y: WSD_E.cy - 150, w: 300, h: 290 })], text: 'Drag a corner or tap it', more: 'Drag a corner out along its line, or tap its number and type one. There is no budget: make him as good as you like. A padlock means that number is at its limit. SPEED stops at 16.',
+      drag: () => { const p = WSD && WSD.ed && WSD.ed.p, v = p ? p.raw[ATTRS[p.group][0]] : 8, a = wsdCorner(0, v), x0 = a.x, y0 = a.y, b = wsdCorner(0, Math.min(WS_DESK.attrMax, v + 5)), Z = TOUCH ? WSD_T.cz : { k: 1, ox: 0, oy: 0 }; return [x0 * Z.k + Z.ox, y0 * Z.k + Z.oy, b.x * Z.k + Z.ox, b.y * Z.k + Z.oy]; },   // (phone: the card is drawn 1.4x)
       doBase: () => WSD && WSD.ed ? JSON.stringify(WSD.ed.p.raw) : '', do: b => !!WSD && !!WSD.ed && JSON.stringify(WSD.ed.p.raw) !== b },
-    { scr: 'workshop', rect: () => [WSD_E.ru, WSD_E.sc], text: 'Ruler is height, scale weight', more: 'Drag the ruler for his height and the scale for his weight, or tap either one to type the number.' },
-    { scr: 'workshop', rect: () => [WSD_E.sheet], text: 'Peel a STAR FACTOR on', more: 'Tap a sticker to put that STAR FACTOR on his card. Tap it again to peel it off. Only the ones his position can use are on the sheet.' },
-    { scr: 'workshop', rect: () => [WSD_B.extras], text: 'EXTRAS: age, pay, years, hand', more: 'The drawer under the card holds his age, potential, pay, contract years and throwing hand. A greyed button means that number is at its end.', do: () => !!WSD && !!WSD.dr },
-    { scr: 'workshop', rect: () => [WSD_B.face], text: 'EDIT FACE draws his face', more: 'The face editor is the same one you made your coach with: skin, hair, beard, eyes and the rest.' },
-    { scr: 'workshop', rect: () => [WSD_B.save, WSD_RD.rst.card], text: 'SAVE stamps it, RESET undoes', more: 'SAVE keeps the card. RESET puts the card back the way it was when you opened it, after one more tap to make sure.' },
+    { scr: 'workshop', rect: () => TOUCH ? [WSD_T.body] : [WSD_E.ru, WSD_E.sc], text: 'Ruler is height, scale weight', off: () => TOUCH, more: 'Drag the ruler for his height and the scale for his weight, or tap either one to type the number.' },
+    { scr: 'workshop', rect: () => [TOUCH ? WSD_T.star : WSD_E.sheet], text: 'Peel a STAR FACTOR on', more: 'Tap a sticker to put that STAR FACTOR on his card. Tap it again to peel it off. Only the ones his position can use are on the sheet.' },
+    { scr: 'workshop', rect: () => [TOUCH ? WSD_T.body : WSD_B.extras], text: TOUCH ? 'Height, weight, age, pay' : 'EXTRAS: age, pay, years, hand', more: 'The drawer under the card holds his age, potential, pay, contract years and throwing hand. A greyed button means that number is at its end.', do: () => !!WSD && (!!WSD.dr || WSD.pp === 'body') },
+    { scr: 'workshop', rect: () => [WSD_B.face], text: 'EDIT FACE draws his face', off: () => TOUCH, more: 'The face editor is the same one you made your coach with: skin, hair, beard, eyes and the rest.' },
+    { scr: 'workshop', rect: () => TOUCH ? [WSD_T.save, WSD_T.opt] : [WSD_B.save, WSD_RD.rst.card], text: TOUCH ? 'SAVE stamps it, OPTIONS has more' : 'SAVE stamps it, RESET undoes', more: 'SAVE keeps the card. RESET puts the card back the way it was when you opened it, after one more tap to make sure.' },
   ],
   wsCover: [   // the binder's cover page
     { scr: 'workshop', rect: () => [{ x: 64, y: 108, w: 312, h: 248 }], text: 'Tap a field to name it', more: 'CITY, NICKNAME, ABBR and END ZONE: tap one and type. ABBR is the short name on the scoreboard.' },
@@ -4926,7 +4926,7 @@ const SET_MAIN = { x: 240, y: 50, w: 800, h: 620 };
 const SET_CAT_ROWS = {
   controls: ['autoSw', 'zoom', 'swap'],   // (+ the keybinds list; swap = touch only, with TOUCH_HELP instead of the keys)
   rules: ['qtr', 'inj', 'pinj', 'wx', 'morale', 'flags', 'booth', 'dir'],
-  franchise: ['scouts', 'deals', 'deadline', 'decline', 'simDef', 'spd', 'notes', 'setup'],
+  franchise: ['scouts', 'deals', 'deadline', 'decline', 'simDef', 'spd', 'notes', 'setup', 'bkup'],   // (bkup = BACKUP FOLDER: laptops with a folder picker only, setCatKeys)
   sound: ['vol', 'volP', 'volC', 'volS', 'volM', 'volMu'],   // (vol = volDn + the bar + volUp = MASTER; the rest = one bar per channel, SETTINGS.vol)
   shows: ['ht', 'pg', 'shw', 'rep', 'recPop', 'batPop', 'taunt', 'post', 'ktips', 'ann'],
   graphics: ['bri', 'lite', 'fps', 'dark', 'side', 'flash'] };   // (bri = briDn + the brightness bar + briUp)
@@ -4980,6 +4980,7 @@ const SET_ROW_TEXT = {   // each row's NAME: VALUE (the old button labels on one
   wx: () => `WEATHER: ${SETTINGS.weather !== false ? 'ON' : 'OFF'}`, morale: () => `MORALE: ${SETTINGS.morale !== false ? 'ON' : 'OFF'}`,
   flags: () => `PENALTIES: ${refSet('penalties') ? 'ON' : 'OFF'}`, booth: () => `BOOTH REVIEW: ${refSet('booth') ? 'ON' : 'OFF'}`,
   dir: () => `DRIVE DIRECTION: ${DRIVE_DIRS[SETTINGS.driveDir || 'left'].toUpperCase()}`,
+  bkup: () => bkupText(),
   scouts: () => `SCOUTS: ${SETTINGS.scouts !== false ? 'ON' : 'OFF'}`, deals: () => `CONTRACTS: ${SETTINGS.contracts !== false ? 'MANAGE' : 'AUTO'}`, deadline: () => `TRADE DEADLINE: ${SETTINGS.deadline !== false ? 'ON' : 'OFF'}`, decline: () => `PLAYER AGING: ${DL_MODE_TXT[declineMode()]}`,
   simDef: () => `CPU DEFENSE: ${simDefLocked() || SETTINGS.simDefense ? 'ON' : 'OFF'}`, spd: () => `SIMULATE KICKS: ${SETTINGS.simST ? 'ON' : 'OFF'}`, setup: () => 'SETUP QUESTIONS',
   ann: () => `ANNOUNCERS: ${SETTINGS.announcers === false ? 'OFF' : 'ON'}`, shw: () => `SHOWS: ${SETTINGS.shows === 'SHORT' ? 'SHORT' : 'FULL'}`,
@@ -4990,7 +4991,7 @@ const SET_ROW_TEXT = {   // each row's NAME: VALUE (the old button labels on one
   lite: () => `GRAPHICS: ${gfxMode()}`, fps: () => `FRAME RATE: ${SETTINGS.fps || 'AUTO'}`, dark: () => `DARK MODE: ${SETTINGS.darkMode ? 'ON' : 'OFF'}`,
   side: () => `SIDELINE: ${SETTINGS.sideline || 'ALL'}`, flash: () => `LIGHTNING FLASHES: ${SETTINGS.flashes === false ? 'OFF' : 'ON'}` };
 // the keys on screen right now (main page or the open popup)
-const setCatKeys = () => !setCat ? SET_MAIN_KEYS : setCat === 'controls' ? ['autoSw', 'zoom', ...(TUI.on ? ['swap'] : [])] : SET_ROW_KEYS.filter(k => SET_CAT_ROWS[setCat].includes(setRowOf(k)));
+const setCatKeys = () => !setCat ? SET_MAIN_KEYS : setCat === 'controls' ? ['autoSw', 'zoom', ...(TUI.on ? ['swap'] : [])] : SET_ROW_KEYS.filter(k => SET_CAT_ROWS[setCat].includes(setRowOf(k)) && (k !== 'bkup' || bkupOk()));
 function setCatLayout() {   // park every row, then lay the open category's rows out
   const B = SET_BTNS, P = SET_POP;
   for (const k of SET_ROW_KEYS) { B[k].x = -9999; B[k].y = -9999; }
@@ -5033,6 +5034,7 @@ const SET_TIPS = {   // hover tips: ONE short line each, copy rules (plain, no p
   booth: () => refSet('booth') ? 'BOOTH REVIEW: close calls get a second look.' : 'BOOTH REVIEW: off. Every spot is perfect.',
   taunt: () => (SETTINGS.taunts || 'NORMAL') === 'OFF' ? 'TAUNTS: off. Nobody taunts.' : 'TAUNTS: how often a celebration gets cheeky.',
   deals: () => SETTINGS.contracts !== false ? 'CONTRACTS: you make every deal.' : 'CONTRACTS: auto. The game handles deals.',
+  bkup: () => !BKUP.h ? 'Keep a copy of every save in a folder.' : 'A copy of every save goes in this folder.',
   deadline: () => SETTINGS.deadline !== false ? `Trades shut after week ${TRADE.deadline}.` : 'No deadline. Trade all season long.',
   decline: () => ({ off: 'PLAYER AGING: off. Nobody slows down.', mine: 'PLAYER AGING: your vets wear down with age.', league: 'PLAYER AGING: every team wears down.' })[declineMode()],
   scouts: () => SETTINGS.scouts !== false ? 'SCOUTS: hire two to sharpen draft reads.' : 'SCOUTS: off. Just the plain SCOUT button.',
@@ -5108,17 +5110,33 @@ function drawDebug() {
   menuBtn(DBG_BTNS.back, 'DONE', Y, 24);
 }
 function drawStoreDebug() {   // DEBUG > STORAGE: storeReport, per slot and the biggest keys
-  const R = DBG_STORE || (DBG_STORE = storeReport(true));
+  const R = DBG_STORE || (DBG_STORE = storeReport(true)); if (!R.parts) R.parts = saveParts(true);
+  if (R.big === undefined) { R.big = null; bigReport().then(b => { R.big = b; console.table(b.keys.map(x => ({ key: x.k, MB: +(x.n / 1048576).toFixed(3) }))); console.warn('database:', b.on ? 'on' : 'off', 'persisted:', b.pers); }); }   // (device storage job: the database's keys, read when the page opens)
+  if (R.big === null) menuMoving = true;   // (keeps painting until the database answers)
   resPanel(150, 70, 980, 560, [['STORAGE: ' + mbOf(R.total) + ' USED', null]], RES.bright);
   ctx.textAlign = 'left'; ctx.textBaseline = 'middle';
   ctx.font = 'bold 14px monospace'; ctx.fillStyle = RES.dim; ctx.fillText('BY SLOT', 180, 130); ctx.fillText('BIGGEST KEYS', 560, 130);
   const top = Math.max(1, R.groups.length ? R.groups[0].n : 1), bar = (x, y, w, n) => { ctx.fillStyle = 'rgba(58,111,176,0.25)'; ctx.fillRect(x, y - 9, w * n / top, 18); };
-  R.groups.slice(0, 13).forEach((g, i) => { const y = 160 + i * 28; bar(180, y, 340, g.n); ctx.fillStyle = RES.line; ctx.font = 'bold 15px monospace'; ctx.fillText(g.g + '  ' + mbOf(g.n), 186, y); });
-  R.keys.slice(0, 13).forEach((k, i) => { const y = 160 + i * 28; ctx.fillStyle = RES.line; ctx.font = '15px monospace'; ctx.fillText(k.name + '  ' + mbOf(k.n), 560, y, 540); });
-  ctx.fillStyle = RES.dim; ctx.font = '13px monospace'; ctx.fillText('Also logged in the console. Sizes are characters stored.', 180, 530);
+  R.groups.slice(0, 11).forEach((g, i) => { const y = 160 + i * 28; bar(180, y, 340, g.n); ctx.fillStyle = RES.line; ctx.font = 'bold 15px monospace'; ctx.fillText(g.g + '  ' + mbOf(g.n), 186, y); });
+  R.keys.slice(0, 11).forEach((k, i) => { const y = 160 + i * 28; ctx.fillStyle = RES.line; ctx.font = '15px monospace'; ctx.fillText(k.name + '  ' + mbOf(k.n), 560, y, 540); });
+  if (R.parts && R.parts.length) { ctx.font = 'bold 13px monospace'; ctx.fillStyle = RES.dim; ctx.fillText(`SLOT ${curSlot + 1} BY PART (PLAIN JSON)`, 180, 478); ctx.font = '13px monospace'; ctx.fillStyle = RES.line;
+    R.parts.slice(0, 6).forEach((x, i) => ctx.fillText(x.part + ' ' + mbOf(x.n), 180 + (i % 3) * 300, 500 + Math.floor(i / 3) * 18, 290)); }
+  { const B = R.big; ctx.font = 'bold 13px monospace'; ctx.fillStyle = RES.dim; ctx.fillText(!B ? 'DATABASE: ...' : !B.on ? 'DATABASE: OFF (stats stay in local storage)' : `DATABASE: ${B.keys.length} KEYS, ${mbOf(B.keys.reduce((a, x) => a + x.n, 0))}  PERSISTED: ${B.pers ? 'YES' : 'NO'}` + (B.keys.length ? `  BIGGEST: ${B.keys[0].k.replace('pocketPasser.', '')} ${mbOf(B.keys[0].n)}` : ''), 180, 458, 920); }
+  ctx.fillStyle = RES.dim; ctx.font = '13px monospace'; ctx.fillText('Also logged in the console. Sizes are characters stored.', 180, 540);
   menuBtn({ x: 515, y: 556, w: 250, h: 56 }, 'BACK', IN_GAME_PAPER.yellow, 22);
 }
 let DBG_STORE = null;   // (the report, made when the page opens)
+function saveParts(log) {   // save-size job: the loaded slot's stored save (= buildSave's data as written) by part, plain JSON characters, biggest first
+  let d = null; try { d = curSlot != null && curSlot >= 0 ? lsJson(localStorage.getItem(SLOT_KEY(curSlot))) : null; } catch (e) {}
+  if (!d) return [];
+  const out = [], len = v => { try { return JSON.stringify(v === undefined ? null : v).length; } catch (e) { return 0; } }, w = d.world || {};
+  for (const k of ['roster', 'fa', 'staff']) if (k in w) out.push({ part: 'world.' + k, n: len(w[k]) });
+  for (const [k, v] of Object.entries(d.league || {})) { const n = len(v); if (n > 5000) out.push({ part: 'league.' + k, n }); }
+  for (const k of ['career', 'live', 'off']) if (k in d) out.push({ part: k, n: len(d[k]) });
+  out.sort((a, b) => b.n - a.n);
+  if (log) console.table(out.map(x => ({ part: x.part, KB: +(x.n / 1024).toFixed(1) })));
+  return out;
+}
 function phoneTestNext(k) {   // (v0.70: the DEBUG page's phone test cyclers; the console can set PHONE_TEST.* the same way, then call this with no key to apply)
   const T = PHONE_TEST, L = { turn: T.turns, shadow: T.shadows, res: T.ress, gpu: T.gpus, menuRes: T.menuRess, turnTex: T.turnTexs }[k];
   if (L) T[k] = L[(L.indexOf(T[k]) + 1) % L.length];
@@ -5184,6 +5202,7 @@ function drawSettings() {
   setPopDraw = true;   // (the popup's own buttons animate; the page behind it holds still)
   if (!setCat && !diffUI && !dbgUI && !spdUI && !htUI) setSrchDraw();   // (the search: main page only)
   if (setCat && !diffUI) { drawSetCat(); setLitDraw(); }   // (a category popup: HALF TIME / PRE GAME open their page on top of it)
+  if (setCat && !diffUI && !dbgUI && optFanOpen('bkup')) optFan('bkup', SET_BTNS.bkup, BKUP.items, null, true);   // (BACKUP FOLDER: CHANGE / STOP)
   if (spdUI && !diffUI) drawSpeedSet();
   if (dbgUI && !diffUI) drawDebug();
   if (htUI && !diffUI) drawHtSettings();
@@ -5618,6 +5637,7 @@ function setVolStep(up, key = 'volume') {   // - / + = 10 at a time, from wherev
 function settingsClick(p) {
   if (QS && !QS.full) { qsClick(p); return; }
   if (!diffUI) setCatLayout();
+  if (!diffUI && !dbgUI && bkupFan(p)) return;   // (BACKUP FOLDER's CHANGE / STOP popup)
   if (!diffUI && !dbgUI && !spdUI && !htUI && simDefLocked() && setCatKeys().includes('simDef') && inBtn(p, SET_BTNS.simDef)) { note('ON FOR TWO PLAYERS ON A PHONE'); return; }   // (big job)
   if (!diffUI && !dbgUI && !spdUI && !htUI && setInGame() && SET_GAME_LOCK.some(k => setCatKeys().includes(k) && inBtn(p, SET_BTNS[k]))) { note('LOCKED DURING A GAME'); return; }
   if (diffUI) { diffClick(p); return; }
@@ -5657,6 +5677,7 @@ function settingsClick(p) {
   else if (inBtn(p, B.zoom)) SETTINGS.camZoom = SETTINGS.camZoom === false;
   else if (inBtn(p, B.spd)) SETTINGS.simST = !SETTINGS.simST;
   else if (inBtn(p, B.decline)) SETTINGS.decline = DL_MODES[(DL_MODES.indexOf(declineMode()) + 1) % DL_MODES.length];   // (OFF / MY TEAM / LEAGUE)
+  else if (inBtn(p, B.bkup)) { bkupClick(); return; }   // (device-only: nothing in SETTINGS, the folder's handle is in the database)
   else if (inBtn(p, B.deadline)) SETTINGS.deadline = SETTINGS.deadline === false;   // (off = no trade deadline for anyone)
   else if (inBtn(p, B.deals)) SETTINGS.contracts = SETTINGS.contracts === false;   // (off = AUTO: the game runs every contract)
   else if (inBtn(p, B.scouts)) SETTINGS.scouts = SETTINGS.scouts === false;   // (off: the draft's plain SCOUT button only, no scouts to hire / assign)
@@ -5736,14 +5757,27 @@ function ioDrawToast() {
   ctx.fillStyle = T.bad ? '#ff8a80' : '#9be7a0'; ctx.fillText(T.text, W / 2, H - 77);
   ctx.restore();
 }
+// save-size job: exported files are gzipped where CompressionStream exists, still named .json (a phone's file picker filters on the .json the import
+// asks for; a .json.gz can be greyed out there); the import sniffs the gzip magic bytes (1f 8b) and reads old plain files and new ones alike.
+async function ioFileBlob(kind, data) {   // -> the export's Blob (gzipped when possible); also the backup folder's file
+  const txt = JSON.stringify({ app: IO.app, kind, v: IO.ver, t: Date.now(), data });
+  if (window.CompressionStream) { try { return new Blob([await squeeze(u8(txt), true)], { type: 'application/json' }); } catch (e) {} }
+  return new Blob([txt], { type: 'application/json' });
+}
 function ioExport(kind, data, name) {
   try {
-    const blob = new Blob([JSON.stringify({ app: IO.app, kind, v: IO.ver, t: Date.now(), data })], { type: 'application/json' });
-    const a = document.createElement('a'), url = URL.createObjectURL(blob);
-    a.href = url; a.download = `${name}.json`; document.body.appendChild(a); a.click(); a.remove();
-    setTimeout(() => URL.revokeObjectURL(url), 4000);
+    ioFileBlob(kind, data).then(blob => {
+      const a = document.createElement('a'), url = URL.createObjectURL(blob);
+      a.href = url; a.download = `${name}.json`; document.body.appendChild(a); a.click(); a.remove();
+      setTimeout(() => URL.revokeObjectURL(url), 4000);
+    }).catch(() => ioToast('COULD NOT EXPORT'));
     return true;
   } catch (e) { ioToast('COULD NOT EXPORT'); return false; }
+}
+async function ioFileText(buf) {   // ArrayBuffer -> the file's JSON text (gunzipped when it starts with the gzip magic bytes)
+  let a = new Uint8Array(buf);
+  if (a.length > 2 && a[0] === 0x1f && a[1] === 0x8b) { if (!window.DecompressionStream) throw new Error('old'); a = await squeeze(a, false); }
+  return new TextDecoder().decode(a);
 }
 function ioImport(kind, done) {
   const inp = document.createElement('input');
@@ -5753,15 +5787,15 @@ function ioImport(kind, done) {
     if (!f) return;
     const rd = new FileReader();
     rd.onerror = () => ioToast('COULD NOT READ THE FILE');
-    rd.onload = () => {
+    rd.onload = async () => {
       let o = null;
-      try { o = JSON.parse(rd.result); } catch (e) { ioToast('NOT A VALID FILE'); return; }
+      try { o = JSON.parse(await ioFileText(rd.result)); } catch (e) { ioToast('NOT A VALID FILE'); return; }
       if (!o || o.app !== IO.app || !o.data) { ioToast('NOT A PAPER PASSER FILE'); return; }
       if (o.kind !== kind) { ioToast(`THAT IS A ${String(o.kind).toUpperCase()} FILE, NOT ${kind.toUpperCase()}`); return; }
       if (!(o.v >= 1 && o.v <= IO.ver)) { ioToast('INCOMPATIBLE VERSION'); return; }
       done(o.data, o.v);
     };
-    rd.readAsText(f);
+    rd.readAsArrayBuffer(f);   // (ioFileText: gzipped or plain)
   };
   inp.click();
 }
@@ -5804,13 +5838,13 @@ async function hexHash(algo, a) { return [...new Uint8Array(await crypto.subtle.
 async function squeeze(a, zip) { return new Uint8Array(await new Response(new Blob([a]).stream().pipeThrough(zip ? new CompressionStream('gzip') : new DecompressionStream('gzip'))).arrayBuffer()); }
 function syncBundle() {   // this device's data as one string (keys sorted, so the same data always hashes the same); device-only data never goes in (SYNC_DEV, the settings' GLOBAL_SET fields)
   const ks = [], o = {};
-  for (let i = 0; i < localStorage.length; i++) { const k = localStorage.key(i); if (k && k.startsWith('pocketPasser.') && k !== SYNC_KEY && k !== DEVICE_KEY && !SYNC_DEV.includes(k)) ks.push(k); }
+  for (let i = 0; i < localStorage.length; i++) { const k = localStorage.key(i); if (k && k.startsWith('pocketPasser.') && k !== SYNC_KEY && k !== DEVICE_KEY && !SYNC_DEV.includes(k) && !bigKey(k)) ks.push(k); }   // (bigKey: a slot's stats travel in their own file, bigSyncUp)
   ks.sort().forEach(k => { const v = localStorage.getItem(k); o[k] = k === SET_LS ? syncSetStrip(v) : v; });
   return JSON.stringify(o);
 }
 // --- v0.78 per-key merge: each side's changed keys are known from the per-key hashes of the last synced bundle (acct.kh). Changed on one side only = that side, no question;
 // changed on both: a save slot (+ its saveMeta row) = the choice popup for those slots only, anything else = the newer write (acct.kt here, the file's kt there)
-const SYNC_DEV = ['pocketPasser.rosterUI'], SET_LS = 'pocketPasser.settings';   // (device-only keys: never synced, never counted)
+const SYNC_DEV = ['pocketPasser.rosterUI', 'pocketPasser.persistAsked'], SET_LS = 'pocketPasser.settings';   // (device-only keys: never synced, never counted)
 const SYNC_SLOT = /^pocketPasser\.save\.(\d+)$/;
 function syncSetStrip(v) { try { const o = JSON.parse(v); if (!o || typeof o !== 'object') return v; for (const k of GLOBAL_SET) delete o[k]; return JSON.stringify(o); } catch (e) { return v; } }
 function syncSetDev() { const o = {}; try { const S = JSON.parse(localStorage.getItem(SET_LS) || '{}'); for (const k of GLOBAL_SET) if (k in S) o[k] = S[k]; } catch (e) {} return o; }   // (this device's own settings fields)
@@ -5823,7 +5857,7 @@ function syncMerge(L, C, base, lkt, ckt, ct, at) {
   const M = {}, MC = {}, keys = new Set([...Object.keys(L), ...Object.keys(C)]), slots = []; let took = false, push = false;
   const from = {};   // key -> 'l' | 'c' | 'x' (both: the choice)
   for (const k of keys) {
-    if (k === SLOT_META) continue;
+    if (k === SLOT_META || bigKey(k)) continue;   // (device storage job: a slot's stats are never merged: an old build's copies in the bundle are left out)
     if (k === ACH_KEY && L[k] != null && C[k] != null && L[k] !== C[k]) {   // (achievements: never newest-wins, a sticker earned on either device is kept)
       const v = achMerge(L[k], C[k]); M[k] = MC[k] = v; from[k] = 'x'; if (v !== L[k]) took = true; if (v !== C[k]) push = true; continue;
     }
@@ -5868,17 +5902,34 @@ async function acctKey(user, pass) {
   return b64(new Uint8Array(await crypto.subtle.exportKey('raw', k)));
 }
 const aesKey = raw => crypto.subtle.importKey('raw', unb64(raw), 'AES-GCM', false, ['encrypt', 'decrypt']);
-async function seal(raw, user, data, kt) {
-  const iv = crypto.getRandomValues(new Uint8Array(12)), z = !!window.CompressionStream, plain = u8(JSON.stringify(kt ? { user, data, kt } : { user, data }));
+// v2 file (save-size job): gzip found almost nothing to squeeze in the LZW-packed keys (LZ_MARK text = 2-3 UTF-8 bytes a code), so before the gzip each
+// packed value goes in as its plain JSON text and its key is listed in `lz`; unseal packs them again (lzPack is deterministic: the identical string),
+// so `data` comes back as the very bundle that was sealed. Pack / unpack run in slices between awaits (syncSlices). An old build ignores v and gets
+// plain JSON strings for those keys: lsJson reads them and storeTidy packs them again, so it never misreads a v2 file.
+const syncYield = () => new Promise(r => setTimeout(r, 0));
+async function lzUnAsync(s) { const J = lzUnJob(s); while (lzUnStep(J, performance.now() + 6)) await syncYield(); return J.out; }
+async function lzPackAsync(s) { const J = lzJob(String(s)); while (lzStep(J, performance.now() + 6)) await syncYield(); return J.s; }
+async function seal(raw, user, data, kt, plainV1, noLz) {   // (noLz: a slot's stats file: no packed values inside, so no scan)
+  let lz = null;
+  if (!plainV1 && !noLz && typeof data === 'string') {   // (plainV1: the old format, for the size check only)
+    try { const o = JSON.parse(data); for (const k of Object.keys(o)) { const v = o[k]; if (typeof v === 'string' && v.startsWith(LZ_MARK)) { o[k] = await lzUnAsync(v); (lz = lz || []).push(k); } } if (lz) data = JSON.stringify(o); } catch (e) { lz = null; }
+  }
+  const body = { user, data }; if (kt) body.kt = kt; if (lz) body.lz = lz;
+  const iv = crypto.getRandomValues(new Uint8Array(12)), z = !!window.CompressionStream, plain = u8(JSON.stringify(body));
   const ct = new Uint8Array(await crypto.subtle.encrypt({ name: 'AES-GCM', iv }, await aesKey(raw), z ? await squeeze(plain, true) : plain));
-  return JSON.stringify({ app: 'paper-passer', v: 1, z, iv: b64(iv), ct: b64(ct), t: Date.now(), ver: GAME_VERSION });
+  return JSON.stringify({ app: 'paper-passer', v: plainV1 ? 1 : 2, z, iv: b64(iv), ct: b64(ct), t: Date.now(), ver: GAME_VERSION });
 }
-async function unseal(raw, text) {   // -> { user, data, t }; throws 'pass' on a wrong password
+async function unseal(raw, text) {   // -> { user, data, t }; throws 'pass' on a wrong password; reads v 1 and v 2
   const f = JSON.parse(text);
+  if (f.v > 2) throw new Error('old');   // (a file from a newer build: this one can't read it)
   let plain;
   try { plain = new Uint8Array(await crypto.subtle.decrypt({ name: 'AES-GCM', iv: unb64(f.iv) }, await aesKey(raw), unb64(f.ct))); } catch (e) { throw new Error('pass'); }
   if (f.z) { if (!window.DecompressionStream) throw new Error('old'); plain = await squeeze(plain, false); }
   const o = JSON.parse(new TextDecoder().decode(plain));
+  if (Array.isArray(o.lz) && o.lz.length && typeof o.data === 'string') {   // (v2: the listed keys packed again, the bundle rebuilt in its own key order)
+    const d = JSON.parse(o.data); for (const k of o.lz) if (typeof d[k] === 'string') d[k] = await lzPackAsync(d[k]);
+    o.data = JSON.stringify(d);
+  }
   return { user: o.user, data: o.data, t: f.t, kt: o.kt || {} };
 }
 // GitHub contents API
@@ -5923,7 +5974,7 @@ function syncApply(data, first) {   // first = [key, value]: a small record writ
   const wipe = () => Object.keys(JSON.parse(syncBundle())).forEach(k => localStorage.removeItem(k));
   let need = 0, fit = 0; for (const k in o) need += k.length + o[k].length;
   const dev = syncSetDev();   // (v0.78: this device's looks / device settings stay its own)
-  try { wipe(); if (first) localStorage.setItem(first[0], first[1]); for (const k in o) { if (SYNC_DEV.includes(k)) continue; localStorage.setItem(k, o[k]); fit += k.length + o[k].length; } syncSetPatch(dev); }
+  try { wipe(); if (first) localStorage.setItem(first[0], first[1]); for (const k in o) { if (SYNC_DEV.includes(k) || bigKey(k)) continue; localStorage.setItem(k, o[k]); fit += k.length + o[k].length; } syncSetPatch(dev); }
   catch (e) {
     try { if (first) localStorage.removeItem(first[0]); wipe(); for (const k in old) localStorage.setItem(k, old[k]); } catch (e2) { console.error('sync: could not put the old data back', e2); }   // (the first record goes too: the old data must get its exact room back)
     const err = new Error('space'); err.need = need; err.fit = fit; console.warn('sync: cloud save too big for this device', mbOf(need), 'needed,', mbOf(fit), 'fit'); storeReport(true); throw err;
@@ -5941,6 +5992,44 @@ async function syncTake(data, sha, push, kh) {   // apply a cloud save (or a mer
     throw e;
   }
   location.reload();
+}
+// device storage job: a slot's stats = their own sealed file beside the account's (<account>.s<N>.json, phase 2's v2 seal). Up: after a sync, the first slot
+// whose saveMeta row's bt (when its stats last landed in a save) differs from what this device last sent (acct.bu) and is the data this device holds
+// (acct.bh). Down: a load of a slot whose bt is newer than the stats here fetches them inside the load chore, puts them in the database, then applies.
+async function bigPath(i) { return (await acctPath(acct.user)).replace(/\.json$/, `.s${i}.json`); }
+async function jsonAsync(o) {   // JSON.stringify of { base: big object } a few ms at a time (second-level keys)
+  const out = []; let t = performance.now();
+  for (const [b, v] of Object.entries(o)) {
+    let part;
+    if (v && typeof v === 'object' && !Array.isArray(v)) { const ps = []; for (const k of Object.keys(v)) { ps.push(JSON.stringify(k) + ':' + JSON.stringify(v[k])); if (performance.now() - t > 6) { await syncYield(); t = performance.now(); } } part = '{' + ps.join(',') + '}'; }
+    else part = JSON.stringify(v === undefined ? null : v);
+    out.push(JSON.stringify(b) + ':' + part); await syncYield(); t = performance.now();
+  }
+  return '{' + out.join(',') + '}';
+}
+async function jsonParseAsync(txt) { const J = jsonJob(txt); while (jsonStep(J, performance.now() + 6)) await syncYield(); return J.out; }
+function bigSyncNeed(i) {
+  if (!acct || !syncOn() || !bigOn()) return false;
+  const r = slotMetas()[i]; return !!(r && r.bt && (acct.bh && acct.bh[i] || 0) < r.bt);
+}
+async function bigSyncDown(i) {   // -> { base: value } (also put in the database), or null (no network / no file)
+  if (!syncNetOk()) return null;
+  const r = slotMetas()[i], f = await ghGet(await bigPath(i)); if (!f || f === 'same') return null;
+  const c = await unseal(acct.key, f.text), o = await jsonParseAsync(c.data); if (!o || typeof o !== 'object') return null;
+  for (const b of Object.keys(o)) if (BIG.bases().includes(b)) await bigWrite(`${b}.${i}`, o[b]);
+  acct.bh = acct.bh || {}; acct.bh[i] = r.bt; acct.bu = acct.bu || {}; acct.bu[i] = r.bt; acctStore();   // (the cloud's copy is now here: nothing to send back)
+  return o;
+}
+async function bigSyncUp() {
+  if (!acct || !bigOn()) return;
+  const m = slotMetas(); acct.bu = acct.bu || {};
+  for (let i = 0; i < m.length; i++) {
+    const r = m[i]; if (!r || !r.bt || acct.bu[i] === r.bt || !acct.bh || acct.bh[i] !== r.bt) continue;   // (only stats this device holds, only once)
+    const o = {}; for (const b of BIG.bases()) { const v = await bigGet(`${b}.${i}`); if (v !== undefined) o[b] = v; }
+    const path = await bigPath(i), f = await ghGet(path), sha = f && f !== 'same' ? f.sha : null;
+    await ghPut(path, await seal(acct.key, acct.user, await jsonAsync(o), null, false, true), sha);
+    acct.bu[i] = r.bt; acctStore(); return;   // (one slot a sync)
+  }
 }
 async function syncUpload(sha) {   // overwrite the cloud with this device
   const local = syncBundle(), path = await acctPath(acct.user), kt = syncKTNow();
@@ -5976,6 +6065,7 @@ async function syncNow(manual) {   // the auto / SYNC NOW step
         else { acct.at = Date.now(); acctStore(); }
       }
     }
+    if (!syncInGame()) await bigSyncUp();   // (one slot's stats file a sync, when they changed since its last upload)
   } catch (e) { syncDirty = true; sync.err = syncErrText(e); if (!(e && e.message) || e instanceof TypeError || navigator.onLine === false) { sync.offline = true; sync.err = 'OFFLINE: WILL SYNC WHEN THE INTERNET IS BACK'; } }
   sync.busy = false; syncGate(); acctRender();
 }
@@ -6222,6 +6312,128 @@ function slotOrder() {
 // until localStorage was full and new franchises could no longer save. keepBase: a franchise without a slot is still using them.
 const PHOTO_KEY = 'pocketPasser.photos';   // (v0.68: the Post's photos, one key a slot: photosSave / photosLoad in 13)
 const SLOT_DATA_KEYS = [PST_KEY, LPST_KEY, REC_KEY, LGHL_KEY, HOF_KEY, CHOF_KEY, PHOTO_KEY];
+// --- big store (device storage job): each slot's stats keys (BIG.bases + '.N') live in the browser's own database (IndexedDB 'pocketPasser.big'),
+// as plain objects (structured clone, no lzPack). The game already keeps the loaded slot's copies in memory (PST, LPST, LGHL, HOF, CHOF, PHOTOS), so
+// nothing mid-game reads the database: only the load (loadSlotStep, sliced) and the saves (bigStep in saveToSlot, bigSave for the writes between saves).
+// A localStorage copy wins over the database's (it can only be newer: a key not moved yet, or a write made while the database was unavailable); a put
+// that lands removes it. Old data moves once (bigMove, a keep chore). Slot saves, saveMeta, settings and every small key stay in localStorage.
+const BIG = { db: 'pocketPasser.big', store: 'kv', ok: null, part: 32, bases: () => [PST_KEY, LPST_KEY, LGHL_KEY, HOF_KEY, CHOF_KEY, PHOTO_KEY], persistKey: 'pocketPasser.persistAsked' };
+let BIG_DB = null;
+const bigReady = new Promise(ok => {
+  try { if (!window.indexedDB) { BIG.ok = false; return ok(false); }
+    const q = indexedDB.open(BIG.db, 1); q.onupgradeneeded = () => q.result.createObjectStore(BIG.store);
+    q.onsuccess = () => { BIG_DB = q.result; BIG.ok = true; ok(true); }; q.onerror = () => { BIG.ok = false; ok(false); }; q.onblocked = () => { BIG.ok = false; ok(false); };
+  } catch (e) { BIG.ok = false; ok(false); }
+});
+const bigOn = () => BIG.ok === true;
+const bigKey = k => typeof k === 'string' && BIG.bases().some(b => k.startsWith(b + '.')) && /\.\d+$/.test(k);   // (slot keys only: a slot-less base key stays where it is)
+function bigTx(mode, f) { return new Promise((ok, no) => { try { const t = BIG_DB.transaction(BIG.store, mode), s = t.objectStore(BIG.store), r = f(s); t.oncomplete = () => ok(r && 'result' in r ? r.result : undefined); t.onerror = () => no(t.error); t.onabort = () => no(t.error || new Error('abort')); } catch (e) { no(e); } }); }
+// a big object goes in as parts (BIG.part top-level keys each, one put a task, chained) under a generation id, then a head { __parts, g } switches to it
+// and the old generation's parts go: a save cut off half way leaves the old head pointing at whole old parts. Read = the head, then its parts in order.
+let bigGenN = 0;
+const bigPad = j => String(j).padStart(4, '0'), bigPartR = (k, g) => IDBKeyRange.bound(`${k}|${g}|`, `${k}|${g}|~`);
+function bigGet(k) {   // -> the value (parts put back together), undefined = no entry
+  if (!bigOn()) return Promise.resolve(undefined);
+  return bigTx('readonly', s => s.get(k)).then(v => !v || !v.__parts ? v : bigTx('readonly', s => s.getAll(bigPartR(k, v.g))).then(ps => { const o = {}; for (const q of ps) Object.assign(o, q); return o; }));
+}
+function bigWrite(k, o, keep) {   // -> a promise that resolves once the head landed (small values: one put)
+  const ks = o && typeof o === 'object' && !Array.isArray(o) ? Object.keys(o) : null;
+  if (!ks || ks.length <= BIG.part) return bigPut(k, o, keep);
+  const g = Date.now().toString(36) + (bigGenN++).toString(36), n = Math.ceil(ks.length / BIG.part);
+  let p = Promise.resolve();
+  for (let j = 0; j < n; j++) p = p.then(() => { const part = {}; for (let x = j * BIG.part; x < Math.min(ks.length, (j + 1) * BIG.part); x++) part[ks[x]] = o[ks[x]]; return bigTx('readwrite', s => s.put(part, `${k}|${g}|${bigPad(j)}`)); });
+  return p.then(() => bigTx('readwrite', s => { s.delete(IDBKeyRange.bound(`${k}|`, `${k}|${g}|`, false, true)); s.delete(IDBKeyRange.bound(`${k}|${g}|~`, `${k}|~`, true, false)); return s.put({ __parts: n, g }, k); }))
+    .then(() => { try { if (!keep && localStorage.getItem(k) != null) localStorage.removeItem(k); } catch (e) {} bigPersist(); });
+}
+function bigPut(k, v, keep) {   // (keep: the localStorage copy stays: bigMove removes it after its read-back)   // resolves once the transaction completed; a landed put drops a stale localStorage copy
+  if (!bigOn()) return Promise.reject(new Error('no database'));
+  return bigTx('readwrite', s => s.put(v, k)).then(() => { try { if (!keep && localStorage.getItem(k) != null) localStorage.removeItem(k); } catch (e) {} bigPersist(); });
+}
+const bigDel = k => bigOn() ? bigTx('readwrite', s => { s.delete(k); s.delete(IDBKeyRange.bound(`${k}|`, `${k}|~`)); }).catch(() => {}) : Promise.resolve();   // (its parts too)
+function bigDelSlot(i) { if (bigOn()) for (const b of BIG.bases()) bigDel(`${b}.${i}`); }
+function bigSave(k, v) {   // a write between saves (pstFinish, lpstSave, recSave, the halls of fame): true = queued; no database / not a slot key = the old localStorage write
+  if (!bigOn() || !bigKey(k)) return lsTry(k, lsPacked(v));
+  bigWrite(k, v).catch(e => { console.warn('big store: not saved', k, e); storeFails.push(k); note('STATS NOT SAVED: DEVICE STORAGE'); });
+  return true;
+}
+function bigPersist() {   // asked once, after the first put (never at load), where the browser has it
+  try { if (localStorage.getItem(BIG.persistKey) || !navigator.storage || !navigator.storage.persist) return; localStorage.setItem(BIG.persistKey, '1'); navigator.storage.persist().catch(() => {}); } catch (e) {}
+}
+function bigReport() {   // DEBUG > STORAGE: the database's keys + sizes (plain JSON characters) and whether storage is persisted
+  if (!bigOn()) return Promise.resolve({ keys: [], on: false, pers: false });
+  return new Promise(ok => {
+    const out = []; try {
+      const t = BIG_DB.transaction(BIG.store, 'readonly'), c = t.objectStore(BIG.store).openCursor();
+      c.onsuccess = () => { const r = c.result; if (r) { let n = 0; try { n = JSON.stringify(r.value).length; } catch (e) {} const kk = String(r.key).split('|')[0], e = out.find(x => x.k === kk); if (e) e.n += n; else out.push({ k: kk, n }); r.continue(); } };   // (a big value's parts count as one key)
+      t.oncomplete = () => { out.sort((a, b) => b.n - a.n); const p = navigator.storage && navigator.storage.persisted ? navigator.storage.persisted() : Promise.resolve(false); p.then(pers => ok({ keys: out, on: true, pers }), () => ok({ keys: out, on: true, pers: false })); };
+      t.onerror = () => ok({ keys: out, on: true, pers: false });
+    } catch (e) { ok({ keys: out, on: true, pers: false }); }
+  });
+}
+// the one-time move: every slot stats key still in localStorage -> unpacked + parsed in slices -> put -> read back + compared -> only then removed
+// (a key that fails stays where it is and is read from there). A keep chore: it waits for a quiet frame like the stands' rebuild.
+function bigMove() {
+  bigReady.then(ok => {
+    if (!ok) return;
+    const ks = []; try { for (let i = 0; i < localStorage.length; i++) { const k = localStorage.key(i); if (bigKey(k)) ks.push(k); } } catch (e) {}
+    if (!ks.length) return;
+    let n = 0, J = null, P = null, raw = null, txt = null, o = null, wait = null;
+    chore('bigMove', until => {
+      for (;;) {
+        if (wait) { if (wait.st === 0) return true; const w = wait; wait = null; if (w.st < 0) { n++; J = P = null; continue; }
+          if (w.kind === 'put') { wait = { kind: 'back', st: 0 }; const W = wait; bigGet(ks[n]).then(v => { W.v = v; W.st = 1; }, () => { W.st = -1; }); return true; }
+          let same = false; try { same = JSON.stringify(w.v) === txt; } catch (e) {}   // (the read-back against the text that was stored)
+          try { if (same && localStorage.getItem(ks[n]) === raw) localStorage.removeItem(ks[n]); } catch (e) {}   // (never a copy written again since)
+          n++; J = P = null; continue; }
+        if (n >= ks.length) return false;
+        if (!J && !P) { raw = localStorage.getItem(ks[n]); if (raw == null) { n++; continue; } J = lzUnJob(raw); }
+        if (J) { if (lzUnStep(J, until)) return true; txt = J.out; J = null; P = null; try { P = jsonJob(txt); } catch (e) { n++; continue; } return true; }
+        if (P) { try { if (jsonStep(P, until)) return true; o = P.out; } catch (e) { P = null; n++; continue; } P = null;
+          if (localStorage.getItem(ks[n]) !== raw) { n++; continue; }   // (written again while it was read: next load moves it)
+          if (CHORE_Q.some(j => /^save /.test(j.name))) return true;   // (a save is on its way: it writes these keys itself)
+          wait = { kind: 'put', st: 0 }; const W = wait; bigWrite(ks[n], o, true).then(() => { W.st = 1; }, () => { W.st = -1; }); o = null; return true; }   // (keep: the copy goes only after the read-back)
+      }
+    }, { keep: true });
+  });
+}
+bigMove();
+// --- backup folder (device storage job; laptop only: where showDirectoryPicker exists). A folder the player picks once (its handle kept in the database,
+// never synced); after every FULL save of a slot its own chore writes paper-passer-slot<N>.json there = the slot's export (ioExport's file, gzipped).
+// Built from the slot's frozen text (unpacked in slices), never from live data. The browser asking for the permission again = the row says so and the
+// next click on it asks: never a prompt by itself. A click when set = CHANGE FOLDER / STOP (optFan without its button).
+const BKUP = { h: null, need: false, items: [{ k: 'chg', label: 'CHANGE FOLDER' }, { k: 'stop', label: 'STOP', bg: '#d9a59a' }] };
+const bkupOk = () => typeof window.showDirectoryPicker === 'function';
+bigReady.then(ok => { if (!ok || !bkupOk()) return; bigGet('backupDir').then(h => { if (!h) return; BKUP.h = h; try { h.queryPermission({ mode: 'readwrite' }).then(r => { BKUP.need = r !== 'granted'; }, () => {}); } catch (e) {} }, () => {}); });
+const bkupText = () => !BKUP.h ? 'BACKUP FOLDER: OFF' : BKUP.need ? 'BACKUP FOLDER: TAP TO ALLOW' : 'BACKUP FOLDER: ' + String(BKUP.h.name || 'ON').toUpperCase().slice(0, 18);
+function bkupPick() { try { window.showDirectoryPicker({ mode: 'readwrite', id: 'paper-passer' }).then(h => { BKUP.h = h; BKUP.need = false; bigPut('backupDir', h).catch(() => {}); }, () => {}); } catch (e) {} }
+function bkupClick() {   // (the settings row: a real click, so the picker / permission may open)
+  if (!BKUP.h) return bkupPick();
+  if (BKUP.need) { try { BKUP.h.requestPermission({ mode: 'readwrite' }).then(r => { BKUP.need = r !== 'granted'; }, () => {}); } catch (e) {} return; }
+  optFanS = { id: 'bkup', open: true, t0: uiNow() };
+}
+function bkupFan(p) {   // true = the open popup took the click
+  if (!optFanOpen('bkup')) return false;
+  const f = optFanClick('bkup', p, SET_BTNS.bkup, BKUP.items);
+  if (f === 'chg') bkupPick(); else if (f === 'stop') { BKUP.h = null; BKUP.need = false; bigDel('backupDir'); }
+  return true;
+}
+function bkupAfterSave(i, txt) {
+  if (!BKUP.h || !bkupOk() || typeof txt !== 'string') return;
+  const h = BKUP.h, J = lzUnJob(txt); let go = false;
+  chore('backup', until => {
+    if (lzUnStep(J, until)) return true;
+    if (go) return false; go = true;
+    (async () => {
+      try {
+        if ((await h.queryPermission({ mode: 'readwrite' })) !== 'granted') { BKUP.need = true; return; }
+        const head = JSON.stringify({ app: IO.app, kind: 'save', v: IO.ver, t: Date.now() }), body = head.slice(0, -1) + ',"data":' + J.out + '}';   // (the export's file, its data = the slot text as it was saved)
+        const blob = window.CompressionStream ? new Blob([await squeeze(u8(body), true)], { type: 'application/json' }) : new Blob([body], { type: 'application/json' });
+        const fh = await h.getFileHandle(`paper-passer-slot${i + 1}.json`, { create: true }), w = await fh.createWritable(); await w.write(blob); await w.close();
+      } catch (e) { console.warn('backup folder: not written', e); }
+    })();
+    return false;
+  }, { key: 'backup' + i });
+}
 const STORE_PACK = [SAVE_KEY, LPST_KEY, PST_KEY, LGHL_KEY, HOF_KEY, CHOF_KEY];   // keys stored packed (lzPack; always read them through lsJson). Smallest win last.
 // how full the storage is, for the message when a save doesn't fit
 function storeUsed() { let n = 0; try { for (let i = 0; i < localStorage.length; i++) { const k = localStorage.key(i); n += k.length + (localStorage.getItem(k) || '').length; } } catch (e) {} return n; }
@@ -6253,7 +6465,7 @@ function storeTidy(keepBase, light) {   // (light = a save's own tidy: the slot-
     if (!keepBase) for (const b of SLOT_DATA_KEYS) localStorage.removeItem(b);
     for (let k = -1; k < SLOTS; k++) localStorage.removeItem(k < 0 ? REC_KEY : `${REC_KEY}.${k}`);   // (v0.69: the dead old records book: nothing reads it)
     const m = slotMetas();
-    for (let k = 0; k < SLOTS; k++) if (!m[k] && k !== curSlot && !localStorage.getItem(SLOT_KEY(k))) { for (const b of SLOT_DATA_KEYS) localStorage.removeItem(`${b}.${k}`); }
+    for (let k = 0; k < SLOTS; k++) if (!m[k] && k !== curSlot && !localStorage.getItem(SLOT_KEY(k))) { for (const b of SLOT_DATA_KEYS) localStorage.removeItem(`${b}.${k}`); bigDelSlot(k); }   // (bigDelSlot: the database's copies of an empty slot too)
   } catch (e) {}
   // (anything big still stored as plain JSON by an older build is packed in place: saves, player / league stats, records, league clips.
   // The saves themselves were never packed, ~0.5 MB each: a few franchises filled localStorage and nothing could save any more.)
@@ -6284,9 +6496,9 @@ function saveToSlot(i, auto, imported, pre, light) { choreFlush('saveToSlot');  
   try {
     const data = imported || pre || buildSave();   // (its text: walked and packed a slice at a time in the 'save slot' step, frozen by any input before then: saveFreeze; written last)
     let txt = imported ? lzPack(JSON.stringify(data)) : null; const slotJ = imported ? null : lzJob(data); if (slotJ) SAVE_FREEZE.add(slotJ);
-    let statsDropped = false;   // (writeSlot had to drop this slot's stats copies to fit)
+    let statsDropped = false, bigT = 0;   // (writeSlot had to drop this slot's stats copies to fit)   // (bigT: when this save's stats landed in the database: saveMeta row's bt, the cloud's cue)
     const writeSlot = () => {
-      const m = slotMetas().slice();
+      const m = slotMetas().slice(), ob = !imported && m[i] && m[i].bt;
       try { localStorage.setItem(SLOT_KEY(i), txt); }
       catch (e) {
         storeTidy(curSlot === null);   // (full: clear the leftovers and try once more)
@@ -6301,28 +6513,44 @@ function saveToSlot(i, auto, imported, pre, light) { choreFlush('saveToSlot');  
           }
         }   // (still full: this slot's photos are the first thing dropped)
       }
-      m[i] = metaOfData(data); localStorage.setItem(SLOT_META, JSON.stringify(m)); slotMetaCache = m;
+      m[i] = metaOfData(data); if (bigT || ob) m[i].bt = bigT || ob; localStorage.setItem(SLOT_META, JSON.stringify(m)); slotMetaCache = m;
     };
     if (imported) return writeSlot();
     storeFails = [];   // (from here: what didn't fit this save)
     curSlot = i;
-    const steps = [], st = { ok: true, ph: true };
+    const steps = [], st = { ok: true, ph: true, wait: [], big: false, bigErr: false, allP: null, allDone: false }, BG = bigOn();
+    // (device storage job: with the database on, each stats key is one put (bigStep): a chore slice waits for it to land, a SAVE press only starts it and
+    //  the slot key waits for all of them (st.wait). A failed put = the STORAGE FULL note, and the slot key is not written.)
+    const bigStep = (k, key, get) => { let P = null, done = false; return until => {
+      if (!P) { const o = get(), fp = saveFpOf(o); st.big = true; P = bigWrite(key, o).then(() => saveDone(i, k, o, fp), e => { console.warn('big store: not saved', key, e); st.bigErr = true; }).then(() => { done = true; }); st.wait.push(P); }
+      return until !== Infinity && !done; }; };
     if (!pstStash) {   // (the stats are in memory and go under the slot: drop the slot-less copies first)
       steps.push(['save tidy', () => { storeTidy(false, true); }]);   // (v0.74: its own step, still before any write)
       for (const [k, key, get] of [['pst', PST_KEY, () => PST], ['hof', HOF_KEY, () => HOF], ['chof', CHOF_KEY, () => CHOF], ['lpst', LPST_KEY, () => LPST]])
-        if (saveNeed(i, k, get(), light)) steps.push(['save ' + k, savePackStep(get, (o, t, fp) => { if (lsTry(`${key}.${i}`, t)) saveDone(i, k, o, fp); else st.ok = false; })]);
-      if (saveNeed(i, 'hl', LGHL, light)) steps.push(['save hl', () => { const o = LGHL; if (recSave() !== false) saveDone(i, 'hl', o); else st.ok = false; }]);
+        if (saveNeed(i, k, get(), light)) steps.push(['save ' + k, BG ? bigStep(k, `${key}.${i}`, get) : savePackStep(get, (o, t, fp) => { if (lsTry(`${key}.${i}`, t)) saveDone(i, k, o, fp); else st.ok = false; })]);
+      if (saveNeed(i, 'hl', LGHL, light)) steps.push(['save hl', BG ? bigStep('hl', `${LGHL_KEY}.${i}`, () => LGHL) : () => { const o = LGHL; if (recSave() !== false) saveDone(i, 'hl', o); else st.ok = false; }]);
     }
-    if (saveNeed(i, 'ph', PHOTOS, light)) steps.push(['save photos', () => { if (!st.ok) return; const o = PHOTOS; st.ph = photosSave(i); if (st.ph) saveDone(i, 'ph', o); }]);   // (the Post's photos: their own key, after the stats)
-    steps.push(['save slot', until => { if (txt === null) { if (lzStep(slotJ, until)) return true; SAVE_FREEZE.delete(slotJ); txt = slotJ.s; if (until !== Infinity) return true; }   // (the write gets a slice of its own)
+    if (saveNeed(i, 'ph', PHOTOS, light)) steps.push(['save photos', BG ? bigStep('ph', `${PHOTO_KEY}.${i}`, () => PHOTOS) : () => { if (!st.ok) return; const o = PHOTOS; st.ph = photosSave(i); if (st.ph) saveDone(i, 'ph', o); }]);   // (the Post's photos: their own key, after the stats)
+    const finish = () => {
       try {
+        if (st.bigErr) { storeFull('COULD NOT SAVE: DEVICE STORAGE'); return; }   // (a stats put failed: the slot key stays as it was)
+        if (st.big) bigT = Date.now();
         if (!st.ok && !pstStash) { localStorage.removeItem(`${PHOTO_KEY}.${i}`); delete SAVE_FP.ph; st.ph = false; storeFails = []; SAVE_FP = {}; st.ok = pstSaveSlot(i) && recSave() !== false; }   // (stats before photos: drop the photos and try again)
         writeSlot(); if (statsDropped) st.ok = false;
         if (!st.ok) storeFull('SAVED, BUT STATS DID NOT FIT');
         else if (!st.ph) storeFull('SAVED WITHOUT PHOTOS');
         else note(auto ? 'AUTOSAVED' : data.live ? 'GAME SAVED (at the last snap)' : 'GAME SAVED');
+        if (bigT && acct) { acct.bh = acct.bh || {}; acct.bh[i] = bigT; acctStore(); }   // (the stats here are the ones saveMeta's bt names: bigSyncUp may send them)
+        if (!light) bkupAfterSave(i, txt);   // (BACKUP FOLDER: a laptop's copy of this slot, its own chore)
       } catch (e) { fail(e); }
-      return false;
+    };
+    steps.push(['save slot', until => { if (txt === null) { if (lzStep(slotJ, until)) return true; SAVE_FREEZE.delete(slotJ); txt = slotJ.s; if (until !== Infinity) return true; }   // (the write gets a slice of its own)
+      if (st.wait.length && !st.allDone) {   // (every stats put lands before the slot key)
+        if (!st.allP) st.allP = Promise.all(st.wait).then(() => { st.allDone = true; });
+        if (until !== Infinity) return true;
+        st.allP.then(finish); return false;   // (a SAVE press: the slot key is written when they land)
+      }
+      finish(); return false;
     }]);
     if (!auto || document.hidden) { for (const [, f] of steps) while (f(Infinity)); return; }   // (a SAVE button press, or the tab going away: written at once, as before; steps = fn(until) -> true while more)
     for (const [n, f] of steps) chore(n, until => f(until - SAVE_MARGIN));   // (a little under the chore budget: a GC or a slow batch still lands inside one frame's budget)
@@ -6343,13 +6571,49 @@ function autoAssignSlot() {   // a brand-new career: saved at once, to the first
 // (lag job: loadFromSlot took 96 ms inside the pointerup on the phone: the tap starts the page turn at once and holds it (crumple.wait: no fold, input locked by
 // pageTurning) while the load runs as a chore; crumple.keep = the page change the load makes doesn't start a second turn. The load itself is unchanged.)
 function loadFromSlotTap(i) {
-  if (!CRUMPLE.loadTap || PHONE_TEST.turn === 'OFF') return loadFromSlot(i);
-  startCrumple(); const c = crumple; if (c) { c.wait = true; c.keep = true; }
-  chore('loadSlot', () => { try { loadFromSlot(i); } finally { if (c) { c.wait = false; if (crumple !== c) c.keep = false; } } return false; });
+  const c = !CRUMPLE.loadTap || PHONE_TEST.turn === 'OFF' ? null : (startCrumple(), crumple); if (c) { c.wait = true; c.keep = true; }   // (no page turn: the same sliced load without it; the stats may sit in the database)
+  const st = { k: -1, J: null, txt: null, pre: new Map() };
+  chore('loadSlot', until => {
+    let more = false;
+    try { more = loadSlotStep(i, st, until); } catch (e) { console.warn('load', e); more = false; }
+    if (!more) { if (c) { c.wait = false; if (crumple !== c) c.keep = false; } }
+    return more;
+  });
 }
-function loadFromSlot(i) { choreFlush('loadFromSlot'); SAVE_FP = {}; ftClearAsk();   // (v0.72: a save still being written lands first)
-  let d = null;
-  try { d = lsJson(localStorage.getItem(SLOT_KEY(i))); } catch (e) {}
+// matchup lag job: the tap's load in slices (it was one 99 ms block on the phone): the slot text unpacked (lzUnJob) -> JSON.parse (its own slice) ->
+// each stats key of the slot unpacked / parsed the same way (LS_PRE, read by pstLoadSlot / photosLoad through lsPre) -> the old apply (loadFromSlot(i, d)).
+// Read path only: nothing stored changes. Any other caller of loadFromSlot keeps the one-go path.
+const LOAD_PRE_KEYS = () => [PST_KEY, LPST_KEY, LGHL_KEY, HOF_KEY, CHOF_KEY, PHOTO_KEY];
+function loadSlotStep(i, st, until) {
+  if (st.k === -1 && !st.J && !st.txt) { choreFlush('loadFromSlot'); const v = localStorage.getItem(SLOT_KEY(i)); if (v == null) { loadFromSlot(i); return false; } st.J = lzUnJob(v); }
+  for (;;) {
+    if (st.J) { if (lzUnStep(st.J, until)) return true; st.txt = st.J.out; st.J = null; return true; }   // (the parse gets a slice of its own)
+    if (st.txt != null) {
+      let o = null; try { if (!st.P) st.P = jsonJob(st.txt); if (jsonStep(st.P, until)) return true; o = st.P.out; } catch (e) {} st.P = null;   // (the parse in slices: jsonJob)
+      if (st.k === -1) { st.d = o; if (!o || !o.season) { loadFromSlot(i); return false; } } else st.pre.set(`${LOAD_PRE_KEYS()[st.k]}.${i}`, o);
+      st.txt = null; st.k++;
+      if (performance.now() >= until) return true;
+    }
+    const K = LOAD_PRE_KEYS();
+    if (BIG.ok === null) return true;   // (device storage job: the database is still opening)
+    if (!st.bg) { st.bg = true; if (bigSyncNeed(i)) { const W = st.dl = { st: 0 }; bigSyncDown(i).then(o => { W.o = o; W.st = o ? 1 : -1; }, () => { W.st = -1; }); } }   // (this slot's stats from the cloud: newer there)
+    if (st.dl && st.dl.st === 0) return true;   // (the load's own wait look: the page stays held)
+    if (st.dl && !st.dlN) { st.dlN = true; if (st.dl.st < 0) note('STATS NOT DOWNLOADED: TRY AGAIN NEXT LOAD'); }
+    while (st.k < K.length) {   // (a localStorage copy first: it can only be newer; then the cloud's download; then the database)
+      const key = `${K[st.k]}.${i}`, v = localStorage.getItem(key);
+      if (v != null) { st.J = lzUnJob(v); break; }
+      if (st.dl && st.dl.o && K[st.k] in st.dl.o) { st.pre.set(key, st.dl.o[K[st.k]]); st.k++; continue; }
+      if (bigOn()) { if (!st.g) { const W = st.g = { st: 0 }; bigGet(key).then(x => { W.v = x; W.st = 1; }, () => { W.st = -1; }); } if (st.g.st === 0) return true; if (st.g.st > 0 && st.g.v !== undefined) st.pre.set(key, st.g.v); st.g = null; }
+      st.k++;   // (not anywhere: the apply reads it the old way, an empty start)
+    }
+    if (st.J) continue;
+    LS_PRE = st.pre; try { loadFromSlot(i, st.d); } finally { LS_PRE = null; }
+    return false;
+  }
+}
+function loadFromSlot(i, pre) { choreFlush('loadFromSlot'); SAVE_FP = {}; ftClearAsk();   // (v0.72: a save still being written lands first)
+  let d = pre || null;   // (pre = the slot's data, already parsed by loadSlotStep)
+  if (!d) try { d = lsJson(localStorage.getItem(SLOT_KEY(i))); } catch (e) {}
   if (!d || !d.season) { note('NO SAVED GAME'); return; }
   curSlot = i; slotUI = null; payToFly = 0; coinPending = 0; coinFly = []; xpPending = 0; loadQuiet = true; payFrom = null; suspended = null; resumeRoster = null; pstLoadSlot(i);
   slNewGame();   // (sideline people: a fresh cast, put on their spots at the next reset; nothing of them is saved)
@@ -6476,6 +6740,7 @@ function drawSlots() {
 function deleteSlot(i) { choreFlush('deleteSlot'); SAVE_FP = {};
   try {
     const m = slotMetas().slice(); m[i] = null;
+    bigDelSlot(i);   // (device storage job: its stats in the database go too)
     localStorage.removeItem(SLOT_KEY(i)); localStorage.removeItem(`${PST_KEY}.${i}`); localStorage.removeItem(`${LPST_KEY}.${i}`); localStorage.removeItem(`${HOF_KEY}.${i}`); localStorage.removeItem(`${CHOF_KEY}.${i}`); localStorage.removeItem(`${REC_KEY}.${i}`); localStorage.removeItem(`${LGHL_KEY}.${i}`); localStorage.removeItem(`${PHOTO_KEY}.${i}`); localStorage.setItem(SLOT_META, JSON.stringify(m)); slotMetaCache = m;
     if (curSlot === i) curSlot = null;
   } catch (e) {}

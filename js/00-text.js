@@ -991,9 +991,25 @@ const DRAFT_SCHOOLS = ['BAYOU STATE', 'GREAT LAKES TECH', 'NORTH PRAIRIE', 'COAS
   'MAGNOLIA', 'SILVER LAKE', 'FORT ASH', 'PALMETTO BAY', 'BIG SKY NORTH', 'CAPITAL CITY', 'THREE RIVERS', 'SAGEBRUSH', 'MAPLE GROVE', 'SOUTH RIDGE', 'TIDEWATER', 'ELK RAPIDS', 'SUNCOAST', 'BLACK HILLS TECH', 'WINDWARD'];
 const CHANGELOG = [
   { v: "v0.88", secs: [
+    ["SMOOTHER MENUS, SMALLER SAVES, PHONE TAPS", [
+      "The matchup screen no longer hitches while the game warms up behind it, and the league highlights wait until you stop touching the screen.",
+      "Loading a franchise no longer freezes the screen for a moment: it loads in small bites behind the page turn.",
+      "Cloud saves upload about a third smaller, and exported files are compressed (old files still import).",
+      "On a phone, a tap that just misses a button lands on the nearest one.",
+      "Workshop on a phone: a bigger card to drag, STAR FACTORS and body / extras in their own popups, an OPTIONS button for the rest, and bigger cards and binders you scroll with a flick.",
+      "DEBUG > STORAGE also lists how big each part of the loaded save is.",
+      "Stats, halls of fame and photos now live in your browser's own database instead of the small save space, so saves are lighter (your old ones move over by themselves).",
+      "Signed in, each franchise's stats travel to your other devices in their own file, fetched when you load that franchise.",
+      "On a laptop, BACKUP FOLDER (settings, franchise) keeps a copy of every save in a folder you pick.",
+    ]],
+    ["DEFENDERS READ ROUTES", [
+      "Sharp cover men read the route off the stem and jump it: they drive to the break, sit on a hitch and know the play once two routes give it away.",
+      "Guess wrong and they bite: double moves now burn aggressive, smart corners. Poor ones still react only at the break, and a harder CPU COVERAGE setting makes them read it sooner and more often.",
+    ]],
     ["TACKLES, DIVES AND THE RUSH", [
       "Players standing still or shuffling no longer flicker paper-thin, left and right.",
       "Gator rolls and corkscrew tackles keep both men facing the way they went in: no more slivers mid-tackle.",
+      "A player tackled toward or away from the camera keeps his size, and a ball he lets go of in a celebration no longer jumps bigger. Catchers seen from the side reach with both hands together on the ball, and their hands glide between the reach, the catch and the tuck.",
       "Tacklers' hands start where they were, never flaring up over their heads, and nobody grows extra arms.",
       "A dive up or down the field is drawn head first the way he is going, laid out on the turf with his shadow under him, not lying sideways.",
       "Short lunges no longer float: the landing bounce matches how far he fell.",

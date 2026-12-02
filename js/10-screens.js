@@ -689,6 +689,62 @@ function okAnim(btn, now) {   // -> { s scale, a alpha, r rotation, y lift } for
   OK_WAKE = b._okW;
   return { s: 1, a: 1, r: 0, y: 0 };
 }
+// --- options fan (phone tap job): one OPTIONS button (bottom right by default) that opens its items as a column of finger-sized buttons over a dim
+// (uiModal: the page behind registers no live buttons); a pick or a tap outside closes it. Clock = uiNow(), menuMoving only while it opens / closes.
+// Draw: optFan(id, anchor, items) with items = [{ k, label, bg? }]; input: optFanClick(id, p, anchor, items) -> item k, 'open', 'close' or null.
+const OPT_FAN = { btn: { x: 1050, y: 620, w: 200, h: 80 }, w: 300, h: 80, gap: 10, openS: 0.16, dim: 'rgba(20,14,6,0.45)', size: 24 };
+let optFanS = null;   // { id, open, t0 } (one fan at a time)
+const OPT_FAN_R = [];   // (the items' rects, reused)
+function optFanRect(i, n, a) { const F = OPT_FAN, r = OPT_FAN_R[i] || (OPT_FAN_R[i] = { x: 0, y: 0, w: 0, h: 0 }); r.w = F.w; r.h = F.h; r.x = Math.min(a.x + a.w, W - 10) - F.w; r.y = a.y - (n - i) * (F.h + F.gap); if (r.y < 10) r.y = 10 + i * (F.h + F.gap); return r; }
+function optFanOpen(id) { return !!optFanS && optFanS.id === id && optFanS.open; }
+function optFan(id, anchor, items, bg, noBtn) {   // (noBtn: a row elsewhere opens it: only the dim + items)
+  const a = anchor || OPT_FAN.btn, S = optFanS && optFanS.id === id ? optFanS : null, now = uiNow();
+  const k = S ? Math.min(1, (now - S.t0) / (OPT_FAN.openS * 1000)) : 1, open = S && S.open, sh = open ? k : 1 - k;
+  if (k < 1) menuMoving = true;
+  if (!noBtn) menuBtn(a, 'OPTIONS', bg || IN_GAME_PAPER.yellow, OPT_FAN.size);
+  if (!S || sh <= 0) return;
+  ctx.save(); ctx.globalAlpha *= sh; ctx.fillStyle = OPT_FAN.dim; ctx.fillRect(-PAD, 0, W + 2 * PAD, H); ctx.restore();
+  if (!open) return;   // (closing: only the dim fades)
+  uiModal();
+  ctx.save(); ctx.globalAlpha *= sh; ctx.translate(0, (1 - sh) * 24);
+  try { for (let i = 0; i < items.length; i++) menuBtn(optFanRect(i, items.length, a), items[i].label, items[i].bg || '#fffdf4', OPT_FAN.size); } finally { ctx.restore(); }
+}
+function optFanClick(id, p, anchor, items) {
+  const a = anchor || OPT_FAN.btn, now = uiNow();
+  if (optFanOpen(id)) {
+    for (let i = 0; i < items.length; i++) if (inBtn(p, optFanRect(i, items.length, a))) { optFanS = { id, open: false, t0: now }; return items[i].k; }
+    optFanS = { id, open: false, t0: now }; return 'close';
+  }
+  if (inBtn(p, a)) { optFanS = { id, open: true, t0: now }; return 'open'; }
+  return null;
+}
+// --- flick scroller (phone tap job; lifted from the workshop's sticker sheet): S = flickNew() = { t (target), v (shown), vel }; flickDown / flickMove /
+// flickUp(S, cancel) from the owner's press / move / release (flickUp -> true = it was a tap: moved no more than TAP_DEFER.move), flickTick(S, max, now, ease)
+// once a paint (clamp, glide, ease v to t; menuMoving only while it moves). Every end path lets go: the window's pointercancel / lostpointercapture /
+// touchend / touchcancel (and a pointerup the owner missed) end any drag still held (FLICK_ON), so a lost release never leaves a list stuck to a finger.
+const FLICK = { ease: 14, glide: 0.92, velK: 0.25, stop: 0.02, maxVel: 4 };   // (glide = speed kept a 60 Hz step after the release; vel in units a ms)
+const FLICK_ON = new Set();
+const flickNew = () => ({ t: 0, v: 0, vel: 0, at: 0, g: null });
+function flickDown(S, y) { S.g = { y0: y, o: S.t, ly: y, lt: uiNow(), moved: false }; S.vel = 0; FLICK_ON.add(S); }
+function flickMove(S, y) {
+  const g = S.g; if (!g) return;
+  if (!g.moved && Math.abs(y - g.y0) > TAP_DEFER.move) g.moved = true;
+  const now = uiNow(), dt = Math.max(1, now - g.lt);
+  if (g.moved) { S.vel += ((g.ly - y) / dt - S.vel) * FLICK.velK; S.t = g.o - (y - g.y0); menuMoving = true; }
+  g.ly = y; g.lt = now;
+}
+function flickUp(S, cancel) { const g = S && S.g; if (!g) return false; S.g = null; FLICK_ON.delete(S); if (cancel || !g.moved) S.vel = 0; else S.vel = Math.max(-FLICK.maxVel, Math.min(FLICK.maxVel, S.vel)); return !cancel && !g.moved; }
+function flickTick(S, max, now, ease) {
+  now = now || uiNow(); const dt = uiDt(S.at, now);
+  if (!S.g && Math.abs(S.vel) > FLICK.stop) { S.t += S.vel * dt * 1000; S.vel *= Math.pow(FLICK.glide, dt * 60); menuMoving = true; } else if (!S.g) S.vel = 0;
+  if (S.t < 0 || S.t > max) { S.t = Math.max(0, Math.min(max, S.t)); if (!S.g) S.vel = 0; }
+  const d = S.t - S.v; if (Math.abs(d) > 0.5) { S.v += d * Math.min(1, (ease || FLICK.ease) * dt); menuMoving = true; } else S.v = S.t;
+  S.at = now; return S.v;
+}
+{ const end = () => { for (const S of FLICK_ON) flickUp(S, true); };
+  for (const t of ['pointercancel', 'lostpointercapture', 'touchcancel']) window.addEventListener(t, end, true);
+  window.addEventListener('touchend', e => { if (!e.touches.length) setTimeout(end, 0); }, true);   // (after the owner's own release had its turn)
+  window.addEventListener('pointerup', () => setTimeout(end, 0), true); }
 function menuBtn(b, label, bg, size = 24, face, on = true) {
   if (label === 'OK' && OK_POP.on && on && !b._okIn && !uiBehind() && !liteOn()) {   // (the popup OK: drawn through the same button, scaled / turned about its centre)
     const A = okAnim(b, uiNow()), cx = b.x + b.w / 2, cy = b.y + b.h / 2;
@@ -741,7 +797,7 @@ function menuBtn(b, label, bg, size = 24, face, on = true) {
 // directly (the off-screen context isn't wrapped), and the paper is noted as a background so face text / icons drawn on it are still fixed.
 const BTN_SPR = new Map(), BTN_SPR_MAX = 360, BTN_SPR_PAD = 8;
 let BTN_SPR_ON = true;   // (false = every button drawn live, as before v0.55)
-const BTN_BAKE = { at: 0, ms: 0, n: 0, skip: 0 };   // (v0.70: this paint's sprite baking: ms spent, how many, how many left for later frames; budget BTN_FX.bakeMs)
+const BTN_BAKE = { at: 0, ms: 0, n: 0, skip: 0, warm: -1 };   // (warm = UI_LAST of the last paint gameWarm worked in: no bake that frame)   // (v0.70: this paint's sprite baking: ms spent, how many, how many left for later frames; budget BTN_FX.bakeMs)
 const sprK = v => RK * Math.round(v / RK * 8) / 8;   // (resolution job: a sprite's bake scale in 1/8 steps OF THE CANVAS SCALE: a resting button is baked at exactly RK (was 1.125 at RK 1.1: resampled), hover / wiggle scales still share buckets)
 function btnSprClear() { for (const c of BTN_SPR.values()) freeCanvas(c); BTN_SPR.clear(); if (typeof btnMatClear === 'function') btnMatClear(); }
 function btnSprite(b, label, paper, size, face, on) {
@@ -759,7 +815,7 @@ function btnSprite(b, label, paper, size, face, on) {
   let c = BTN_SPR.get(key);
   if (!c) {
     if (BTN_BAKE.at !== UI_LAST) { BTN_BAKE.at = UI_LAST; BTN_BAKE.ms = BTN_BAKE.n = BTN_BAKE.skip = 0; }
-    if (BTN_BAKE.ms > BTN_FX.bakeMs) { BTN_BAKE.skip++; menuMoving = true; ctx.restore(); return false; }   // (v0.70: over this paint's budget: drawn the plain way, baked on a later frame)
+    if (BTN_BAKE.ms > BTN_FX.bakeMs || BTN_BAKE.warm === UI_LAST) { BTN_BAKE.skip++; menuMoving = true; ctx.restore(); return false; }   // (v0.70: over this paint's budget: drawn the plain way, baked on a later frame)
     const bt0 = PERF_NOW();
     perfNote('btnSprite'); if (BTN_SPR.size >= BTN_SPR_MAX) btnSprClear();
     const P = BTN_SPR_PAD, x0 = b.x - P, y0 = b.y - P;
@@ -778,7 +834,7 @@ function btnSprite(b, label, paper, size, face, on) {
     lines.forEach((l, i) => g.fillText(l.includes('*') || /star/i.test(l) ? l.replace(/(\d(?:\.\d)?)(?:\s*\*|\s+stars?\b)/gi, '$1★') : l, cx, cy + 2 + (i - (lines.length - 1) / 2) * (size + 6)));
     c._x = x0; c._y = y0; c._w = b.w + 2 * P; c._h = b.h + 2 * P;
     BTN_SPR.set(key, c);
-    BTN_BAKE.ms += PERF_NOW() - bt0; BTN_BAKE.n++;
+    BTN_BAKE.ms += PERF_NOW() - bt0; BTN_BAKE.n++; mtHeavyT = PERF_NOW();   // (matchup lag job: a frame that baked a sprite counts as heavy: gameWarm / the league tapes wait a frame)
   }
   ctx.drawImage(c, c._x, c._y, c._w, c._h);
   if (dmOn) { const o = dmRgb(paper); if (o) dmNote(dmBox(b.x, b.y, b.x + b.w, b.y + b.h), o, grey ? dmRgb(grey) : o); }   // (face text / icons on the paper are fixed for it)
