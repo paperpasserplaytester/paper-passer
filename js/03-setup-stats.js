@@ -1,6 +1,6 @@
 // --- setup --------------------------------------------------------------------
 
-// perf job phase 4: the properties the play code adds to a player as it goes (measured: 8 plays, by how many men get each), declared up front as
+// the properties the play code adds to a player as it goes (measured: 8 plays, by how many men get each), declared up front as
 // undefined. Added one by one, every man walked his own path through the engine's shape tree and every new branch threw the optimized game code
 // back to the slow tiers ("dependent prototype chain changed", ~135 times in 8 plays: the boxed numbers that were most of update()'s garbage).
 // An undefined property reads exactly like a missing one; nothing checks for them with `in` (the online snapshot skips undefined values).
@@ -95,7 +95,7 @@ const ROSTER_SPOTS = 16;   // roster spots per side of the ball (8 per page)
 // bought spots (YOUR franchise team only, kept in LEAGUE.spots): SPOT.cost credits each, one side at a time, up to SPOT.max a side; animation seconds
 // leagueEvery: for every that many spots you buy (either side), every other team gains one on a random side (LEAGUE.aiSpots[team] = { off, def } extra spots;
 // LEAGUE.spotBuys = how many you have bought)
-// v0.58 firstOff = the one-time ROSTER FULL offer's price share (LEAGUE.spotOffer = offered once a franchise, LEAGUE.spotSale = live until bought / LATER: spotCost)
+// firstOff = the one-time ROSTER FULL offer's price share (LEAGUE.spotOffer = offered once a franchise, LEAGUE.spotSale = live until bought / LATER: spotCost)
 const SPOT = { cost: 10, max: 24, slide: 0.45, crumple: 0.95, leagueEvery: 2, firstOff: 0.5 };
 const spotsOf = (team, side) => {
   if (typeof season === 'undefined' || !season || exhibition || !LEAGUE) return ROSTER_SPOTS;
@@ -233,11 +233,6 @@ function rateTrenches() {
   abilProt();
 }
 // the run game: how well the line (run blocking) and the back (awareness, slightly) open holes...
-const OL_RUN_FLOOR = 0.5;   // a below-average line gives back this share of its deficit in run blocking (bad lines still open holes)
-const runOpen = () => {
-  const avg = ols.reduce((t, o) => t + rmo(o, 'rbk', 'runHole'), 0) / ols.length;
-  return (avg < 1 ? avg + (1 - avg) * OL_RUN_FLOOR : avg) * rm(rb, 'awr', RATE_K.runHole * RB_VISION.runOpen) * (1 + passHeat() * PASS_STREAK.open);   // (and the defense that's been throwing-covering all drive is soft against it)
-};
 // ...against how well the defensive line closes them (run stopping)
 
 function spot(x) {
@@ -326,9 +321,9 @@ function clockOut() {
 }
 function announceOT() { endWhistle(); showBanner('OVERTIME', '#ffd94a', '#3a2a00', 'Tied after four quarters'); }
 // on to the next quarter / period; starting overtime it tosses the coin and returns who receives
-function staffHalftime() {   // v0.64 staff traits at the half: Fire Starter III (trailing: a lift), Two-Minute Professor III (one free clock stop = a timeout), Script Writer III (the script again)
-  dcHalf();   // (every team's DC re-weights at the half: defense prompt 3)
-  cpu2Half();   // (finish job: a 5-star OC re-plans the computer's offense)
+function staffHalftime() {   // staff traits at the half: Fire Starter III (trailing: a lift), Two-Minute Professor III (one free clock stop = a timeout), Script Writer III (the script again)
+  dcHalf();   // (every team's DC re-weights at the half: defense)
+  cpu2Half();   // (a 5-star OC re-plans the computer's offense)
   if (exhibition || !xpcOn()) return;
   if (stT('Fire Starter') >= 3 && game.blue < game.red) moraleShiftAll(TRAIT_BY['Fire Starter'].half);
   if (stT('Two-Minute Professor') >= 3) game.timeouts++;
@@ -336,8 +331,8 @@ function staffHalftime() {   // v0.64 staff traits at the half: Fire Starter III
 }
 function nextPeriod() {
   game.quarter++; game.pendingQuarter = false;
-  try { annPeriod(); } catch (e) {}   // (v0.74 the announcers: the break)
-  try { crowdPeriod(); } catch (e) {}   // (sound job E: the crowd at the break)
+  try { annPeriod(); } catch (e) {}   // (the break)
+  try { crowdPeriod(); } catch (e) {}   // (the crowd at the break)
   if (SL.on) slTvWalk();   // (sideline: the TV official walks on for the break)
   if (game.quarter < 5) { game.secs = QUARTER_SECS; if (game.quarter === 3) { xfHalftime(); wearFreshArm = true; game.timeouts = diffTO(); if (twoP) twoP.to = 3; staffHalftime(); } return null; }
   const post = postseason();
@@ -416,9 +411,8 @@ const tossing = () => !tut && performance.now() < tossUntil;
 // tg rc ry rt (targets, catches, rec yds, rec TD), tk sk ic (defense: tackles, sacks, INTs caught), fg fa xp xa (kicker).
 // packed storage: LZW over the UTF-8 bytes, one code per character (0x100.. well below the surrogates, so cloud sync / JSON keep it
 // intact), marked by LZ_MARK. The league's simulated stat lines (~1.4 MB a franchise as plain JSON) shrink ~6-8x; three franchises
-// used to fill localStorage (~5M characters) so no new save fit. lsJson reads both packed and plain values.
 const LZ_MARK = '\u0001Z', LZ_OFF = 0x100, LZ_MAX = 0xD000, LZ_CLEAR = LZ_MAX;   // (codes 0-255 = bytes, 256.. = dictionary, LZ_CLEAR = start a new dictionary)
-// v0.74 perf: the same codes as the old string-keyed packer (identical text), keyed by prefixCode * 256 + byte, and resumable: lzJob(src) + lzStep(J, until)
+// the same codes as the old string-keyed packer (identical text), keyed by prefixCode * 256 + byte, and resumable: lzJob(src) + lzStep(J, until)
 // (true = more to do; J.s = the text once false). src = a string, or a plain object / array stringified a piece at a time: its entries, and inside entries
 // that hold objects down to LZ_JOB.depth levels (a stat line or a player's ratings stay one piece), each from a snapshot of the keys when
 // that level is reached (the joined text === JSON.stringify(src)). lzFreeze(J) = take the rest of the text now (the packing carries on in slices): the
@@ -513,7 +507,7 @@ function lzUnpack(s) {
   }
   return new TextDecoder().decode(new Uint8Array(bytes));
 }
-// matchup lag job: lzUnpack as a resumable job (the sliced save load): lzUnStep(J, until) -> true while more is left; J.out = lzUnpack's exact string
+// lzUnpack as a resumable job (the sliced save load): lzUnStep(J, until) -> true while more is left; J.out = lzUnpack's exact string
 function lzUnJob(s) { s = String(s); return s.startsWith(LZ_MARK) ? { s, i: LZ_MARK.length, b: new Uint8Array(Math.max(64, s.length * 2)), n: 0, dict: [], next: 256, prev: null, out: null } : { out: s }; }
 function lzUnStep(J, until) {
   if (J.out !== null) return false;
@@ -534,7 +528,7 @@ function lzUnStep(J, until) {
   if (!J.dec) { J.dec = true; J.i = i; J.n = n; J.b = b; return true; }   // (the decode gets a slice of its own)
   J.out = new TextDecoder().decode(b.subarray(0, n)); J.s = J.b = J.dict = J.prev = null; return false;
 }
-// JSON.parse in slices for a big top-level object (LPST's 1.6 MB was one 32 ms parse): members found by a string-aware scan, parsed ~64 KB at a time
+// JSON.parse in slices for a big top-level object: members found by a string-aware scan, parsed ~64 KB at a time
 // into one object in the text's key order (same result as JSON.parse; a bad chunk throws like it). Anything not an object = one JSON.parse.
 function jsonJob(t) { return t.charCodeAt(0) === 123 ? { t, i: 1, st: 1, d: 0, s: false, e: false, o: {}, out: undefined } : { out: JSON.parse(t) }; }
 function jsonStep(J, until) {
@@ -558,7 +552,7 @@ function jsonStep(J, until) {
   }
   throw new SyntaxError('jsonStep: unterminated object');
 }
-let LS_PRE = null;   // (matchup lag job: Map key -> value already unpacked + parsed by the sliced load; lsPre(k) = undefined when not there: read localStorage as before)
+let LS_PRE = null;   // (Map key -> value already unpacked + parsed by the sliced load; lsPre(k) = undefined when not there: read localStorage as before)
 const lsPre = k => LS_PRE && LS_PRE.has(k) ? LS_PRE.get(k) : undefined;
 const lsJson = v => v == null ? null : JSON.parse(v.startsWith(LZ_MARK) ? lzUnpack(v) : v);
 const lsPacked = o => lzPack(JSON.stringify(o));
@@ -572,7 +566,7 @@ try { HOF = lsJson(localStorage.getItem(HOF_KEY)) || []; } catch (e) {}
 // Extended counters (see "extended stats" below): gs sn fm fl (starts, snaps, fumbles, lost) | QB lp ay xc sy th pu db sc t3a t3c rzt rzd qc gw
 // | runners lr r20 yc mtf ok on | receivers lc yac sep spn rr dr cc si ss | blockers pbn pbw rbn rbw qa ha | defense qh hu prn prw tfl rs ta ff fr pd bat bk dt mtk
 // ctg crc cyd ctd cs icy rsp bs | kicker fgl a1-a4 m1-m4 ko kot kod kor | punter pn pg pnet pl i20 ptb pfc pry pbk hang | returns kn ky kt kl un uy ut ul fc rf
-const PST_ZERO = Object.fromEntries(('pk sa pr pa pc py pt pi sq ca cy ct tg rc ry rt tk sk ic fg fa xp xa gs sn fm fl lp ay xc sy th pu db sc t3a t3c rzt rzd qc gw lr r20 yc mtf ok on lc yac sep spn rr dr cc si ss pbn pbw rbn rbw qa ha qh hu prn prw tfl rs ta ff fr pd bat bk dt mtk ctg crc cyd ctd cs icy rsp bs fgl a1 m1 a2 m2 a3 m3 a4 m4 ko kot kod kor pn pg pnet pl i20 ptb pfc pry pbk hang kn ky kt kl un uy ut ul fc rf il').split(' ').map(k => [k, 0]));
+const PST_ZERO = Object.fromEntries('pk sa pr pa pc py pt pi sq ca cy ct tg rc ry rt tk sk ic fg fa xp xa gs sn fm fl lp ay xc sy th pu db sc t3a t3c rzt rzd qc gw lr r20 yc mtf ok on lc yac sep spn rr dr cc si ss pbn pbw rbn rbw qa ha qh hu prn prw tfl rs ta ff fr pd bat bk dt mtk ctg crc cyd ctd cs icy rsp bs fgl a1 m1 a2 m2 a3 m3 a4 m4 ko kot kod kor pn pg pnet pl i20 ptb pfc pry pbk hang kn ky kt kl un uy ut ul fc rf il'.split(' ').map(k => [k, 0]));
 const PST_MAX = new Set(['lp', 'lr', 'lc', 'fgl', 'pl', 'kl', 'ul', 'il']);   // (il = longest interception return, for the records)   // (longest-of counters: a season is the max of its games, not the sum)
 const PST_BLANK = () => ({ ...PST_ZERO });
 let pstGame = null, playPass = null;   // pstGame: this game's id / week / opponent; playPass: the pass thrown this play
@@ -590,7 +584,7 @@ function pstLoadSlot(i) {
   pstStash = null;
   const rd = (base, legacy) => { const pre = lsPre(`${base}.${i}`); if (pre !== undefined) return pre || {}; let v = null; try { v = localStorage.getItem(`${base}.${i}`); if (v == null && legacy) { v = localStorage.getItem(base); if (v != null) localStorage.removeItem(base); } } catch (e) {} try { return lsJson(v) || {}; } catch (e) { return {}; } };   // (stats from before the slots go to the first save loaded)
   PST = rd(PST_KEY, true); LPST = rd(LPST_KEY, true);
-  RECS = recBlank();   // (v0.69: the old records book is dead (LEAGUE.rbk is the record book): never read or written; storeTidy deletes the stored copies)
+  RECS = recBlank();   // (the old records book is dead (LEAGUE.rbk is the record book): never read or written; storeTidy deletes the stored copies)
   { const l = rd(LGHL_KEY); LGHL = Array.isArray(l) ? l : []; }
   const h = rd(HOF_KEY, true); HOF = Array.isArray(h) ? h : [];   // (each franchise has its own Hall of Fame)
   const c = rd(CHOF_KEY); CHOF = Array.isArray(c) ? c : [];
@@ -622,7 +616,7 @@ function pstPlay(text, next, kind) {
   const td = kind === 'td', yds = kind === 'turnover' || !Number.isFinite(td ? FIELD : next) ? 0 : Math.round(((td ? FIELD : next) - los) / YL);
   { const T = (game.ty || (game.ty = { you: { rush: 0, pass: 0 }, opp: { rush: 0, pass: 0 } }))[twoP && twoP.flipped ? 'opp' : 'you'];   // (team yards: their offense while the sides are flipped)
     if (pp) { if (playCatcher) T.pass += yds; } else if (runner) T.rush += yds; }
-  if (!(twoP && twoP.flipped)) { game.scriptN = (game.scriptN || 0) + 1; if (pp && playCatcher) hotNote(playCatcher, 'catch', yds); else if (!pp && runner) hotNote(runner, 'run', yds); }   // (v0.64: Script Writer's count, Feed the Hot Hand's tally)
+  if (!(twoP && twoP.flipped)) { game.scriptN = (game.scriptN || 0) + 1; if (pp && playCatcher) hotNote(playCatcher, 'catch', yds); else if (!pp && runner) hotNote(runner, 'run', yds); }   // (Script Writer's count, Feed the Hot Hand's tally)
   if (pp) {
     const Q = pstRec(pp.q), C = playCatcher ? pstRec(playCatcher.src) : null, T = C || pstRec(tgt && tgt.src);   // (the man who caught it was targeted: a pass that ended up with another receiver never gives catches > targets)
     if (Q) Q.pa++;
@@ -879,10 +873,10 @@ const rbShort = n => { const s = String(n || ''); if (/^[A-Z]\. /.test(s)) retur
 const rbHolder = (c, e) => rbTeamCat(c) ? (NFL[e.n] ? teamFull(e.n) : String(e.n)) : rbShort(e.n);
 const rbYear = y => y >= 1 ? pstYear(y) : NFL_START + y - 1;   // (made-up seasons are always shown as calendar years)
 function rbk() { return LEAGUE.rbk || (LEAGUE.rbk = { seed: (Math.random() * 1e9) | 0, L: {}, F: {}, tm: null, stk: {}, pbw: {}, news: [], chase: [] }); }
-let RB_PRE = false;   // (v0.81 ROOT CAUSE of records falling on a new franchise's first day: the 16 weeks simmed before you take over fed the record book. While held (careerStart's skip) nothing is noted, and those games' lines carry `pre` so the season marks only count from the takeover)
+let RB_PRE = false;   // (ROOT CAUSE of records falling on a new franchise's first day: the 16 weeks simmed before you take over fed the record book. While held (careerStart's skip) nothing is noted, and those games' lines carry `pre` so the season marks only count from the takeover)
 const rbOn = () => !RB_PRE && !!season && !exhibition && !tut && !pstStash && !!LEAGUE && LEAGUE.year >= 1;
 
-// ---- the made-up history (Phase 2: fast, no game engine, no per-player objects, nothing but the top 5s kept) ----
+// ---- the made-up history (fast, no game engine, no per-player objects, nothing but the top 5s kept) ----
 const rbGauss = r => Math.sqrt(-2 * Math.log(Math.max(1e-12, r()))) * Math.cos(6.2831853 * r());   // N(0, 1) (a real tail: the season #1s need room above #5)
 const rbGum = r => -Math.log(-Math.log(Math.min(1 - 1e-9, Math.max(1e-9, r()))));   // a tail draw: the best of many
 const rbName = r => `${NAME_FIRST[Math.floor(r() * NAME_FIRST.length)][0]}. ${RB_SURN[Math.floor(r() * RB_SURN.length)]}`;
@@ -947,7 +941,7 @@ function rbFakeBuild(seed) {
   F.ms = performance.now() - t0;
   return F;
 }
-// ---- franchise books (Phase 3): every franchise = the base book x its own noise (RB.fNoise) + its historic lean; never past the league's #5
+// ---- franchise books: every franchise = the base book x its own noise (RB.fNoise) + its historic lean; never past the league's #5
 // (so the league book really is the best of all of them), and the league's made-up entries of that team are in it ----
 function rbFakeTeam(t) {
   const F = rbFake(); if (F.F[t]) return F.F[t];
@@ -971,11 +965,6 @@ function rbFakeTeam(t) {
   }
   F.F[t] = B;
   return B;
-}
-function rbTime() {   // how long the whole made-up book takes (league + every franchise), for tuning: rbTime() in the console
-  const t0 = performance.now(); RB_FAKE = rbFakeBuild(rbk().seed); const t1 = performance.now();
-  for (const t of Object.keys(NFL)) rbFakeTeam(t);
-  return { league: +(t1 - t0).toFixed(1), all: +(performance.now() - t0).toFixed(1) };
 }
 // ---- a book = the made-up history + this league's entries (memo per book / category, dropped when an entry goes in or another league loads) ----
 const RB_MEMO = new Map();
@@ -1011,7 +1000,7 @@ function rbTry(c, e, book, repl) {
   if (!rank) return null;
   const old = others[0];
   const broke = !wasTop && rank === 1 && (!old || rbBetter(c, e.v, old.v));
-  // own: he broke a #1 that was already his (a different game / season of his): the old holder is himself (v0.52). The same game / season growing is not news.
+  // own: he broke a #1 that was already his (a different game / season of his): the old holder is himself. The same game / season growing is not news.
   const own = broke && !!old && (rbTeamCat(c) ? old.t === e.t : old.n === e.n);
   return { rank, old, broke, own, tie: !wasTop && !!old && old.v === e.v };
 }
@@ -1029,7 +1018,7 @@ function rbNote(c, book, res, e) {
   const txt = tm ? `${tWho} ${res.broke ? 'break' : 'tie'} ${old && !res.own ? poss(tOld) : res.own ? 'their own ' : 'the '}${lg ? 'league' : 'franchise'} ${sw} record: ${what}${old ? ` (was ${rbFmt(c, old.v)})` : ''}.`
     : `${who}: ${what}, ${res.broke ? 'breaks' : 'ties'} ${old ? oldWho + "'s " : 'the '}${lg ? 'league' : 'franchise'} ${sw} record${old ? ` (${rbFmt(c, old.v)})` : ''}.`;
   if (!S.news.includes(txt)) { S.news.push(txt); if (S.news.length > RB.newsMax) S.news.shift(); }
-  if (res.broke && res.rank === 1) {   // (v0.52: the home popup's card: a mark that really fell, kept structured)
+  if (res.broke && res.rank === 1) {   // (the home popup's card: a mark that really fell, kept structured)
     const X = S.newsX || (S.newsX = []), key = `${book}|${c.id}|${e.n}|${e.y}|${e.w}`;
     const it = { key, n: e.n, t: e.t, team: rbTeamCat(c), cat: c.id, l: c.l, v: rbFmt(c, e.v), oldBy: old && !res.own ? oldWho : '', oldV: old ? rbFmt(c, old.v) : '', lg, sw, own: !!res.own };
     const i = X.findIndex(x => x.key === key || (x.cat === c.id && x.n === e.n && x.lg === lg)); if (i >= 0) X.splice(i, 1);
@@ -1039,7 +1028,7 @@ function rbNote(c, book, res, e) {
   try { const P = postS(); (P.notes || (P.notes = [])).push({ k: (tm ? 'recordTeam' : 'record') + (res.own ? 'Own' : ''), w: lg ? 9 : 6, team: NFL[e.t] ? e.t : null, big: lg, sl: { p: tWho, team: NFL[e.t] ? pTeam(e.t) : '', what: c.l.toLowerCase(), val: rbFmt(c, e.v), old: old ? (tm ? up(tOld) : oldWho) : 'the old mark', was: old ? rbFmt(c, old.v) : '', book: lg ? 'league' : 'franchise', scope: sw,
     Book: lg ? 'League' : 'Franchise', Scope: sw.replace(/(^|-)([a-z])/g, (m, a, b) => a + b.toUpperCase()), What: c.l.toLowerCase().replace(/\b[a-z]/g, m => m.toUpperCase()) } }); } catch (err) {}
 }
-// ---- live tracking (Phase 4) ----
+// ---- live tracking ----
 // one player's line for one game (played or simulated) against every game mark of the league book and his franchise's
 function rbGameLine(name, pos, team, g, yr, wk, rd, live) {
   const out = [], isPO = wk === 'PO';
@@ -1073,7 +1062,7 @@ function recLive() {   // after every play of a game you play: a game mark falli
     }
     if (call && !pstStash) {
       const { p, x } = call, fav = p.team === 'off' ? (aiOff() ? 'opp' : 'you') : (aiOff() ? 'you' : 'opp');
-      try { crowdOvation(fav); } catch (err) {}   // (sound job E: the long ovation, a visitor's short)
+      try { crowdOvation(fav); } catch (err) {}   // (the long ovation, a visitor's short)
       try { celebNote('rec', p); } catch (err) {}   // (a record fell on this play: its celebration is bigger, celebHype)
       annSayOwn(x.res.own ? 'stk_recordOwn' : x.res.broke ? 'stk_record' : 'stk_recordTie', { pri: 2.5, add: true, vars: { p: annName(p), old: rbHolder(x.c, x.res.old), mark: rbFmt(x.c, x.e.v) + ' ' + x.c.l, bk: x.book === 'L' ? 'league' : 'team' } });   // (the booth calls it; announcers off = no call, the home news note still tells him)
       if (rec && !rec.replaying) rec.big = true;
@@ -1189,7 +1178,7 @@ function rbPaperBowl(champ) {   // the Paper Bowl is over: a win for everyone on
   rbWeek('po');
 }
 // the record ribbon on a player card: the #1s he holds right now (league first, then any franchise's)
-function recSave() { if (pstStash) return true; return bigSave(pstKey(LGHL_KEY), LGHL); }   // (v0.69: the dead RECS book is no longer stored)
+function recSave() { if (pstStash) return true; return bigSave(pstKey(LGHL_KEY), LGHL); }   // (the dead RECS book is no longer stored)
 
 // --- extended stats: the same lines carry ~100 more counters. Hot path = plain adds on the cached line (px); nothing is built per frame, lines drop their
 // zeros when saved (pstFinish), and every derived number (ratings, rates, AV, grades) is only computed when the stats page draws it.
@@ -1201,7 +1190,7 @@ const PRESS_HEAT = 0.4;                             // pressure() at the throw t
 const xcOf = ay => Math.max(XC.min, XC.base - XC.per * Math.max(0, ay));
 const pxs = p => (p && p.src && !tut ? pstRec(p.src) : null);
 function px(p, k, n = 1) { const g = pxs(p); if (g) g[k] += n; }
-const statPx = px;   // (for code where a local `px` (x position) shadows it: updateLine used to throw "px is not a function" when a rusher beat his man, freezing the game)
+const statPx = px;
 function pxMax(p, k, v) { const g = pxs(p); if (g && v > g[k]) g[k] = v; }
 function pstSnap() {   // snaps, and where receivers lined up (a tight end tight to the line = in-line, otherwise slot)
   if (tut || patMode !== null) return;
@@ -1212,7 +1201,7 @@ function pstThrow() {   // who is covering the target and how open he is, the mo
   let m = 99, cov = null; for (const d of back7) { const k = dist(d, tgt); if (k < m) { m = k; cov = d; } }
   pp.sep = Math.min(m, 10 * YD) / YD; if (m <= 6 * YD) pp.cov = cov;
 }
-function pstCatch() {   // where he caught it (air yards / yards after catch) and whether a defender was on top of him
+function pstCatch() {
   const pp = playPass; if (!pp || !tgt || tut) return;
   pp.cx = tgt.x; let m = 99; for (const d of back7) m = Math.min(m, dist(d, tgt));
   if (m < 1.4 * YD) pp.cc = true;
@@ -1417,7 +1406,7 @@ function pstGames(name) {
   const key = g => (g.yr || 0) * 100 + (g.wk === 'PO' ? 60 : g.gp ? 0 : g.wk || 0);
   return [...a, ...b].map((g, i) => [g, i]).sort((x, y) => key(x[0]) - key(y[0]) || x[1] - y[1]).map(x => x[0]);
 }
-function lpstSave(fold) {   // (v0.72: fold = only fold the old seasons; the full autosave right after writes the stats)
+function lpstSave(fold) {   // (fold = only fold the old seasons; the full autosave right after writes the stats)
   const yr = LEAGUE ? LEAGUE.year : 0;
   for (const e of Object.values(LPST)) {   // (fold old seasons)
     const old = e.games.filter(g => !g.gp && g.yr < yr);   // (the richer lines would crowd out storage: only this season keeps game-by-game lines)
@@ -1516,14 +1505,14 @@ function pstSimGame(g, wk) {
 function newGame() {
   if (typeof ftNewGame === 'function') ftNewGame();   // (field tutorial: no defense card or drive count left over, A1 / A2)
   game.achP = game.achDef = game.achH = game.achLT = game.achFg = game.achMv = null;   // (achievements: pending stickers never survive a RESET GAME / a new game)
-  if (typeof fpsQuiet === 'function') fpsQuiet(FPS_CAP.startMs, 'game start');   // (phase 5: the first seconds of a game never count toward the 30 lock)
+  if (typeof fpsQuiet === 'function') fpsQuiet(FPS_CAP.startMs, 'game start');   // (the first seconds of a game never count toward the 30 lock)
   pstGame = null; playPass = null;   // (a new game's stat lines)
-  if (game) { game.penQ = null; game.penPick = null; game.penDeclined = false; } revWait = null; REV = null;   // (v0.68: no flag card / review left over from a game quit mid-way)
+  if (game) { game.penQ = null; game.penPick = null; game.penDeclined = false; } revWait = null; REV = null;   // (no flag card / review left over from a game quit mid-way)
   annClear(true);  // (the announcers: new bags, the baked faces freed)
-  crowdNewGame();   // (sound job E: the crowd logic's state starts over, its context is rebuilt)
+  crowdNewGame();   // (the crowd logic's state starts over, its context is rebuilt)
   fillMorale();   // (every roster entry has morale / rehab fields)
   depthSync(MATCH.you);   // (your locked depth-chart men lead their groups again, so startersOf / the sims agree with the chart)
-  if (rec && rec.replaying) endReplay();   // (v0.82: RESET GAME mid-replay: the tape's teams go back first)
+  if (rec && rec.replaying) endReplay();   // (RESET GAME mid-replay: the tape's teams go back first)
   kitHold = false;
   if (twoP && twoP.flipped) flipSides();   // (quit mid-game: back to Player 1's side first)
   twoP = exhibition && exhibition.two && !tut ? { flipped: false, to: 3, def: !SETTINGS.simDefense && !simDefLocked() } : (simMode === 'offense' || (!simDefOn() && simMode !== 'defense')) && !tut ? { flipped: false, to: 3, ai: true, simO: simMode === 'offense' } : null;   // (def: the other player defends live, IJKL / U / O, unless the settings' SIM DEFENSE is on; ai: you play their drives on defense)
@@ -1574,10 +1563,10 @@ const catchers = () => {
 };
 
 let RESET_N = 0;   // counts reset() calls: online snapshots carry it (g.rz) so the guest cuts every player at a new line-up instead of sliding them there
-function reset() { choreFlush('reset'); RESET_N++; lineOver = false;
+function reset() { choreFlush('reset'); RESET_N++; lineOver = false; if (typeof FT !== 'undefined') FT.pk = null;
   runPid++;   // (a new play: everyone's yards run start over)
   annReset();   // (the announcers: a finished line goes, one still being written runs into the pre-snap)
-  flagPen = null;   // (v0.68: no flag carries into the next play)
+  flagPen = null;   // (no flag carries into the next play)
   sideCheck('reset');
   if (kitHold) { kitHold = false; applyKits(); }   // (the kick's bodies kept their kits behind the sim box: the real ones come back with the new play)
   if (Array.isArray(ols) && qb) for (const p of allPlayers()) { if (!p) continue; p.armsUp = false; p.refToss = 0; p.refTossK = 0; p.penK = 0; p.penL = 0; p.penJump = 0; p.penAf = 0; p.penV = ''; p.coast = null; p.crease = null; p.flat = null; }   // (crease / flat: the paper reactions, one play only)   // (not on the very first reset at load: nobody exists yet)
@@ -1604,7 +1593,7 @@ function reset() { choreFlush('reset'); RESET_N++; lineOver = false;
   if (!tut && !exhibition && !game.over) preSnap = { yl: YL, fl: !!(twoP && twoP.flipped && twoP.ai), game: JSON.parse(JSON.stringify(game)), los, down, ltg: lineToGain, patMode, stats: JSON.parse(JSON.stringify(STATS)) };
   noPlayLines = false; kickoffPlay = false;   // (a fresh snap setup: a kickoff's flags must not outlive it, or the lines stayed hidden for the whole next play when it was advanced quickly)
   ballFar = -Infinity; downPend = null;
-  fourthPending = patMode === 'choose' || down === 4 || (fgOption() && !preKickLive());   // (v0.70: 4th down = the centre choice for everyone again; after it the corner buttons (preKickBtns) keep the other option. A field goal on another down: your offense = corner only)
+  fourthPending = patMode === 'choose' || down === 4 || (fgOption() && !preKickLive());   // (4th down = the centre choice for everyone again; after it the corner buttons (preKickBtns) keep the other option. A field goal on another down: your offense = corner only)
   preKickBack = null;
   if (aiOff() && down === 4 && patMode === null && !tut) showBanner('4TH DOWN', '#ffffff', '#3a1b1b', downAndDistance());   // (their 4th down, on defense: you see it coming)
   clock = 0;
@@ -1628,7 +1617,7 @@ function reset() { choreFlush('reset'); RESET_N++; lineOver = false;
 
   // offense: QB, RB, five linemen, four receivers = 11
   // under center or in the shotgun (a two-point try or a goal-line snap stays under center)
-  // the formation (FORMS / LIVE_FORM): the coordinator picks one for the down, distance and score (liveFormPick); the tutorial and 1v1 keep the old looks
+  // the formation (FORMS / LIVE_FORM): the coordinator picks one for the down, distance and score (liveFormPick)
   liveForm = !tut && !(oo && oo.cfg) ? liveFormPick() : null;
   const LF = liveForm ? LIVE_FORM[liveForm] : null;
   shotgun = LF ? LF.gun : patMode === null && los < FIELD - 3 * YL && Math.random() < SHOTGUN.chance;
@@ -1739,7 +1728,7 @@ function reset() { choreFlush('reset'); RESET_N++; lineOver = false;
   aim = null;
   resetPylons();   // (the grounds crew stands them back up)
   preSnapMsg();
-  refPlace(); if (typeof slCamSet === 'function') slCamSet();   // (v0.70: the cameramen and the officials on their spots for this line-up, the same instant as the players)
+  refPlace(); if (typeof slCamSet === 'function') slCamSet();   // (the cameramen and the officials on their spots for this line-up, the same instant as the players)
   xfAnnounce();   // (a Star Factor that switched on / off last play is announced now, before the next snap)
   if (tut) tutSetup();
   if (oo) ooSetup();
@@ -1775,7 +1764,7 @@ function flipSides() {
   if (game.simTO) [game.simTO.BLUE, game.simTO.RED] = [game.simTO.RED, game.simTO.BLUE];
   twoP.flipped = !twoP.flipped;
 }
-// v0.82: ONE check that the sides are right (a franchise game): MATCH.you is your team exactly when the sides are not flipped, and no tape's teams
+// ONE check that the sides are right (a franchise game): MATCH.you is your team exactly when the sides are not flipped, and no tape's teams
 // are on outside a replay. A mismatch is logged ('[SIDES]') and repaired toward season.team. SIDE_LOG keeps the last few for the bench.
 const SIDE_LOG = [];
 function sideCheck(where) {
@@ -1840,8 +1829,8 @@ function startHalfKick(recv) {
 // (Kept low so the call sheet's route weights aren't skewed toward routes that never cross.)
 // Two routes that run side by side (within parallel yards for over share of the way, same combo or not) are a re-roll.
 const ROUTE_SPACING = { yards: 5, release: 3, horizon: 30, tries: 6, accept: 3, push: 18, yieldRate: 12, parallel: 3.5, share: 0.4, inPlay: false,
-  combo: 1.0, comboN: 3, rbPace: 1.4 };   // route job: two men of one combo closer than combo yd for comboN samples in a row count too (never the mesh)
-// (tackle / dive job, phase 6: accept was 1.2 yd = a call with two men 1.2-2.5 yd apart passed on its first roll (9 of 12 crowded plays); the back is sampled
+  combo: 1.0, comboN: 3, rbPace: 1.4 };   // two men of one combo closer than combo yd for comboN samples in a row count too (never the mesh)
+// the back is sampled
 //  at rbPace x the receivers' yards: measured from the snap spots he is 1.4x as far along his path at 1, 1.5 and 2 s (they lose ground at releases and
 //  breaks, his route is clean). The old model put him rbLag 2 yd BEHIND, 4-6 yd off where he really was)
 const SPACING_EXEMPT = ['Mesh', 'Scissors', 'Sail'];   // combos whose routes cross or stack by design: the in-play 5-yard spacing leaves them alone
@@ -1904,7 +1893,7 @@ function routeSpacing() {
       if (d < ROUTE_SPACING.parallel) near[i][j]++;
       if (meshPair && meshPair.includes(runners[i]) && meshPair.includes(runners[j])) continue;   // (the mesh crossers pass right over each other by design)
       const ci = comboOf(runners[i]);
-      if (ci !== null && ci >= 0 && ci === comboOf(runners[j])) { cc[i][j] = d < ROUTE_SPACING.combo ? cc[i][j] + 1 : 0; if (cc[i][j] >= ROUTE_SPACING.comboN) min = Math.min(min, d); continue; }   // (route job: one combo's men running on top of each other)
+      if (ci !== null && ci >= 0 && ci === comboOf(runners[j])) { cc[i][j] = d < ROUTE_SPACING.combo ? cc[i][j] + 1 : 0; if (cc[i][j] >= ROUTE_SPACING.comboN) min = Math.min(min, d); continue; }   // (one combo's men running on top of each other)
       min = Math.min(min, d);
     }
   }
@@ -1927,7 +1916,7 @@ function conceptSetupK(c, L) {   // a set-up concept once its setup was called e
   const u = game.ocUse && game.ocUse[c.setup];
   return u >= OC_LV.setupN ? OC_LV.setupK : 1;
 }
-function conceptRoute(n) { return ROUTES[n] || ROUTES.hitch; }   // a route name -> its route (v0.88: no option routes: the art is the route)
+function conceptRoute(n) { return ROUTES[n] || ROUTES.hitch; }   // a route name -> its route (no option routes: the art is the route)
 function conceptBust(s, row, L) {   // a call one level over his head: ONE man runs it a little wrong
   if (row.lv <= L) return;
   const qw = traitOn((STAFF[MATCH.you] || STAFF.KC).oc, 'Quarterback Whisperer') ? 0.5 : 1;
@@ -1981,9 +1970,9 @@ function assignRoutesOnce() {
   const oc = ocSkill(), key = shellKey(coverage);
   const want = oc > 0 ? sheetWant(sheetCtx()) : null;   // (the decision sheet: which kinds of call suit this down, distance and field position)
   const comboW = c => deepW(c) * (c.name === 'Mesh' ? MESH_BOOST : 1) * (c.pro ? PRO_ODDS.base + PRO_ODDS.gain * oc : 1) * (c.beats && c.beats.includes(key) ? 1 + PRO_ODDS.counter * oc : 1) * (1 + OC_LOGIC.sit * oc * (sitFit(c) - 0.5))
-    * (want ? Math.max(0.1, 1 + SHEET.concept * oc * (sheetFit(c, want) - 0.5)) : 1) * liveFitK(c.name) * (ox ? cpu2CallK(c.name) : 1);   // (and what fits the formation: liveFitK)   // (v0.82: the computer's game plan, CPU2)
-  // v0.82: the coordinator's book (OC_LV): a whole-field concept first, else one from his level per side
-  const ox = oxOn(OC_LV), L = ox ? ocLevel(MATCH.you) : 0;
+    * (want ? Math.max(0.1, 1 + SHEET.concept * oc * (sheetFit(c, want) - 0.5)) : 1) * liveFitK(c.name) * (ox ? cpu2CallK(c.name) : 1);   // (and what fits the formation: liveFitK)   // (the computer's game plan, CPU2)
+  // the coordinator's book (OC_LV): a whole-field concept first, else one from his level per side
+  const ox = oxLive(), L = ox ? ocLevel(MATCH.you) : 0;
   ocCall = null;
   let full = null, front = null;
   if (ox) {
@@ -2036,7 +2025,7 @@ function assignRoutesOnce() {
       const o = slanters.reduce((a, b) => Math.abs(b.y - MID) > Math.abs(a.y - MID) ? b : a), p = SLANT_SPACE;
       setPath(o, { name: 'Slant', pts: [[p.stem, -p.out], [p.depth, p.inside]] }, s.dir);
     }
-    bookRouteSide(s, combo.name);   // (v0.64: your OC's pencilled routes for this call)
+    bookRouteSide(s, combo.name);   // (your OC's pencilled routes for this call)
     if (s.cRow) { conceptBust(s, s.cRow, L); conceptReads(s); }
     if (tes.length) s.combo += '  (TE: ' + tes.map(r => r.teBlock ? 'block' : r.teRoute).join(', ') + ')';
   }
@@ -2055,14 +2044,14 @@ function assignRoutesOnce() {
       meshPair = [two[0][1], two[1][1]];
     }
   }
-  routeTechSet();   // (v0.82: route technique by attribute, ROUTE_TECH)
+  routeTechSet();   // (route technique by attribute, ROUTE_TECH)
   awrSticks();   // (3rd down: aware receivers sit down past the sticks)
   // From the backfield the back has one design per play: an inside or outside run to a side.
   // Hand it to him and that's his path; throw it and he runs the same path as a simple route.
   if (!rb.split) {
     const call = liveRunCall();   // (a formation: the scheme comes from what fits it, by the coordinator)
     const outside = call ? call.outside : !tut && Math.random() < 0.45;   // (the tutorial always runs it inside)
-    const nearBack = RBP.on && liveForm === 'PRO SET' && !tut && recs.find(r => r.fb);   // (pro set: the play goes to the near back's side; he leads, the far back carries)
+    const nearBack = liveForm === 'PRO SET' && !tut && recs.find(r => r.fb);   // (pro set: the play goes to the near back's side; he leads, the far back carries)
     const side = nearBack ? (Math.sign(nearBack.y - MID) || 1) : outside ? (rb.side || 1) : (Math.random() < 0.5 ? -1 : 1);   // +1 = bottom of the screen
     const L = (dx, dy) => [los + dx * YL, clampRouteY(MID + dy * YD * side)];
     rb.runType = outside ? 'outside' : 'inside';
@@ -2089,9 +2078,9 @@ function assignRoutesOnce() {
       // swing screen: a shallow arc out to the side behind the line, dipping back, then turning up the sideline
       rb.passBlock = false;
       const P = (dx, dy) => [rb.x + dx * YL, clampRouteY(rb.y + dy * YD * side)];
-      if (oxOn(SCREEN2)) {   // (route job: he settles facing the QB inside the numbers, never drifting onto the sideline paint)
+      if (oxLive()) {   // (he settles facing the QB inside the numbers, never drifting onto the sideline paint)
         const yIn = y => Math.max(Y_MIN + SCREEN2.swingIn * YD, Math.min(Y_MAX - SCREEN2.swingIn * YD, y));
-        const sw = SCREEN2.swingYd, sb = SCREEN2.swingBack;   // (v0.87: a short arc out and back, then he settles)
+        const sw = SCREEN2.swingYd, sb = SCREEN2.swingBack;   // (a short arc out and back, then he settles)
         rb.path = [P(-0.55 * sb, 0.4 * sw), P(-0.9 * sb, 0.75 * sw), P(-sb, sw)]; for (const q of rb.path) q[1] = yIn(q[1]);
         rb.path.push([rb.path[2][0], rb.path[2][1]]);   // (kept 4 long for the cont below)
         rb.route = { pts: [], stop: true, screen: true };
@@ -2102,10 +2091,10 @@ function assignRoutesOnce() {
       const [cx, cy] = rb.path[2], [dx2, dy2] = rb.path[3], l2 = Math.hypot(dx2 - cx, dy2 - cy) || 1;
       rb.cont = { x: (dx2 - cx) / l2, y: (dy2 - cy) / l2 };
       rb.routeName = `Swing screen ${side > 0 ? 'bottom' : 'top'}`;
-    } else if (oxOn(OC_LV) && !rb.passBlock) rbPassRoute();   // (v0.82: the call never decides run vs pass: a real pass route until a handoff puts the run design back)
+    } else if (oxLive() && !rb.passBlock) rbPassRoute();   // (the call never decides run vs pass: a real pass route until a handoff puts the run design back)
   }
 }
-// v0.82 (OC_LV): the back's pass route out of the backfield. The run design (runLane, scheme, runSide, runName) stays as it is for handoff(); his first steps follow
+// (OC_LV): the back's pass route out of the backfield. The run design (runLane, scheme, runSide, runName) stays as it is for handoff(); his first steps follow
 // the run lane for OC_LV.rbMesh yd (a handoff in that window meets him exactly where it always did), then he breaks into the concept's back route, else one
 // from OC_LV.rbW, to the open side. The art shows this route, never a run arrow.
 const RB_P0 = { x: 0, y: 0 };   // (A5: where the back's pass route started, rbPassRoute; read by handoff)
@@ -2119,7 +2108,7 @@ function rbPassRoute() {
   const mx = x0 + (lx - x0) * k, my = y0 + (ly - y0) * k;
   const n0 = sides.length > 1 ? sides[0].recs.length : 0, n1 = sides.length > 1 ? sides[1].recs.length : 0;
   let dir = n0 === n1 ? (rb.runSide || 1) : (n0 < n1 ? sides[0].dir : sides[1].dir);
-  if (OC_LV.rbMeshSame && oxOn(ROUTE_TECH) && Math.abs(my - y0) > 0.4 * YD && Math.sign(my - y0) !== dir) dir = Math.sign(my - y0);   // (route job: the route goes the way his mesh step went, never back across it)
+  if (OC_LV.rbMeshSame && oxLive() && Math.abs(my - y0) > 0.4 * YD && Math.sign(my - y0) !== dir) dir = Math.sign(my - y0);   // (the route goes the way his mesh step went, never back across it)
   rb.runName = rb.routeName;
   setPath(rb, Object.assign({}, R, { pts: R.pts, rbPass: true }), dir);
   const dx = mx - x0, dy = my - y0;
@@ -2140,7 +2129,7 @@ function setPath(r, route, dir) {
   r.runCatch = false; r.hitStick = false;
   r.screenCap = route.screen ? Math.max(r.x, ...r.path.map(p => p[0])) + 0.2 * YL : null;   // (a screen never goes past what its art shows: if the art stays behind the line, so does he)
   r.leg = 0; r.pathDoneAt = null; r.endPlan = null; r.esT = null; r.esX = null; r.esY = null; r.scrReact = null; r.hd = null; r.breakFx = null; r.chopFrom = null; r.chatterUntil = 0;
-  r.rtK = undefined; r.rtChop = undefined;   // (v0.82 route technique: set again by routeTechSet)
+  r.rtK = undefined; r.rtChop = undefined;   // (set again by routeTechSet)
   r.rel = null; r.relFx = null; r.relLook = 0; r.tech = null; r.stackOn = null; r.workBack = 0; r.dblHoldUntil = 0; r.burstUntil = 0;   // (releases / top of the route / double moves)
   r.speed = startSpeed(r);
   r.jumped = false;
@@ -2172,16 +2161,19 @@ function blitzWalk(dt) {
   if (state !== 'pre' || tut || (kickoff && kickoff.forming) || coverage === GOAL_LINE) return;
   if (allPlayers().some(p => p.fmTo)) return;   // (still lining up)
   blitzWalkT += dt;
-  if (BLITZ_WALK.on) bwWalk(dt);   // (v0.88: per-man plans)
+  bwWalk(dt);   // (per-man plans)
   if (blitzWalkT < BLITZ_DISGUISE.walk.delay * (aiOff() ? 1 : diffX('disg'))) return;   // (CPU DISGUISE: shows it later)
   for (const d of back7) {
     const w = d.blitzShow;
     if (!d.blitz || !w || d.bwP || d.action || (d === ud && typeof udCtl === 'function' && udCtl(d))) continue;
     d.walked = true;
-    const px = d.x, py = d.y, gx = w.x - d.x, gy = w.y - d.y, L = Math.hypot(gx, gy), st = BLITZ_DISGUISE.walk.speed * YD * dt;
-    if (L > 1) { const k = Math.min(1, st / L); d.x += gx * k; d.y += gy * k; d.face = -1; setVelocity(d, px, py, dt); }
-    else { d.vx = d.vy = 0; d.moving = false; }
+    bwStep(d, w.x, w.y, BLITZ_DISGUISE.walk.speed, dt);
   }
+}
+function bwStep(d, gx, gy, v, dt) {   // a pre-snap walk to a fixed spot: eases in over the last easeYd, stands still once inside stopYd
+  const B = BLITZ_WALK, px = d.x, py = d.y, ex = gx - d.x, ey = gy - d.y, L = Math.hypot(ex, ey);
+  if (L <= B.stopYd * YD) { d.vx = d.vy = 0; d.moving = false; return; }
+  const k = Math.min(1, v * YD * dt * Math.max(B.easeMin, Math.min(1, L / (B.easeYd * YD))) / L); d.x += ex * k; d.y += ey * k; d.face = -1; setVelocity(d, px, py, dt);
 }   // blitzers line up this many yards (YL) off the ball (linebackers / safeties) so it reads like coverage; start = yd/s of running start at the snap
 const ALIGN_TIGHT = { y: 1.5, x: 3, step: 0.5, tries: 12 };   // yd: two back-seven men never line up closer than this across AND along the field (T-DEF-ALIGN's tight rule); step / tries = alignFreeY's search across
 const BLITZ_PRE = { lb: 3.5, s: 4, cb: 3.5, show: 2, edgeY: 6, edgeOut: 1.2, slop: 0.7, gap: 2, behind: 2, manX: 8, front: { wide: 0.6, contain: 1 } };   // front: yd the tackles widen vs mugs / the contain end widens   // DEF_CALLS blitzers' pre-snap spot (yd off the ball; a call's bx overrides: mugs = 1), creep to show yd; a rush lane edgeY+ yd off the middle = an edge rusher, lined up edgeOut yd outside the end
@@ -2231,7 +2223,7 @@ function alignDefense() {
   // strong side = the side with more receivers (top on a tie); SAM / WILL / SS / FS and the ends and tackles are named from it
   const strongTop = sides[0].recs.length >= sides[1].recs.length, sg = strongTop ? -1 : 1;
   const sam = strongTop ? lbW : lbS, will = strongTop ? lbS : lbW, ssP = strongTop ? sT : sB, fsP = strongTop ? sB : sT;
-  const deS = strongTop ? dl[0] : dl[3], deW = strongTop ? dl[3] : dl[0], dtS = strongTop ? dl[1] : dl[2], dtW = strongTop ? dl[2] : dl[1];
+  const deW = strongTop ? dl[3] : dl[0], dtW = strongTop ? dl[2] : dl[1];
   const strongY = n => strongTop ? fromTop(n) : fromBot(n), weakY = n => strongTop ? fromBot(n) : fromTop(n);
   const samY = MID + sg * 6.5 * YD, willY = MID - sg * 6.5 * YD;
   // three deep thirds (corners too unless they're in man) with the other safety in the middle
@@ -2377,7 +2369,7 @@ function alignDefense() {
     }
   }
   // one backer left in a zone with everyone else on a man, rushing or deep: he takes the middle hook, not the outside backer's zone
-  bookJobsLive({ set, manOn, blitz });   // (v0.64: your DC's pencilled jobs, when you play defense)
+  bookJobsLive({ set, manOn, blitz });   // (your DC's pencilled jobs, when you play defense)
   rotateToOpen(set);
   // (any position: a lone corner or safety left in an outside zone takes the middle too; checked after the rotation, which can leave one)
   const zoners = back7.filter(d => !d.blitz && !d.man && d.zone && !d.zone.deep);
@@ -2455,8 +2447,8 @@ function alignDefense() {
       f.y = alignFreeY(f, Math.sign((f.zone ? f.zone.y : MID) - o.y) || 1); break;
     }
   }
-  gapShade();   // (v0.78: the spacing pass above may have nudged a gap backer off his gap)
-  if (dcLive(coverage)) { dcDisguise(); dcZoneRd(); }   // (DEF_CALLS: the pre-snap look, prompt 2 phase 4; zone depth sizes)
+  gapShade();   // (the spacing pass above may have nudged a gap backer off his gap)
+  if (dcLive(coverage)) { dcDisguise(); dcZoneRd(); }   // (DEF_CALLS: the pre-snap look,; zone depth sizes)
   if (dcLive(coverage)) for (const d of back7) if (d.man && !d.blitz && d.x > los + BLITZ_PRE.manX * YL) d.x = los + BLITZ_PRE.manX * YL;   // (a man defender's shown depth is capped: a two-high show never leaves him 12 yd off his man)
 }
 
@@ -2468,7 +2460,7 @@ function dcAlign(C, H) {
   // strength: more receivers, then the tight end's side, then the wide side (the ball's far side)
   const te = r => r.isTE ? 1 : 0, tT = top.reduce((s, r) => s + te(r), 0), tB = bot.reduce((s, r) => s + te(r), 0);
   let sTop = top.length !== bot.length ? top.length > bot.length : tT !== tB ? tT > tB : (ball ? ball.y : MID) >= MID;
-  const Mm = game.dcMem;   // (phase 4: once the protection has shown which way it turns, pressure calls come from the other side)
+  const Mm = game.dcMem;   // (once the protection has shown which way it turns, pressure calls come from the other side)
   if (C.blitz && Mm && game.quarter >= 2 && Math.abs(Mm.slide) >= DCALL.dis.memMin) sTop = Mm.slide > 0;
   const sg = sTop ? -1 : 1, man = { cbS: sTop ? cbT : cbB, cbW: sTop ? cbB : cbT, ss: sTop ? sT : sB, fs: sTop ? sB : sT, sam: sTop ? lbW : lbS, mike: lbM, will: sTop ? lbS : lbW };
   DCS.rm = man;   // (the binder's pencilled jobs read the same roles: bookJobsLive)
@@ -2518,11 +2510,11 @@ function dcAlign(C, H) {
   for (const p of [lbW, lbM, lbS]) if (heavy && p.zone && !p.blitz && !p.man && !p.zone.deep) { p.x = Math.max(los + 3 * YL, p.x - Hv.lbUp * YL); p.y = MID + (p.y - MID) * Hv.lbIn; }
   if (heavy && man.ss.zone && !man.ss.zone.deep && !man.ss.blitz && !man.ss.man) { man.ss.x = los + Hv.boxX * YL; man.ss.y = MID + sg * Hv.boxY * YD; }
   if ((sTop ? top : bot).length >= 3 && lbM.zone && !lbM.blitz && !lbM.man && !lbM.zone.deep) { lbM.y += sg * DCALL.trips * YD; lbM.zone = { ...lbM.zone, y: lbM.zone.y + sg * DCALL.trips * YD }; }
-  const BX = DCALL.box;   // (playtest 3: the backers' landmarks from the research table: the mike shades to the strength, base zone backers stand level)
-  if (BX.on) { const zb = p => p && p.zone && !p.blitz && !p.man && !p.zone.deep;
+  const BX = DCALL.box;   // (the backers' landmarks from the research table: the mike shades to the strength, base zone backers stand level)
+  const zb = p => p && p.zone && !p.blitz && !p.man && !p.zone.deep;
     if (zb(lbM)) lbM.y += sg * BX.mikeS * YD;
     if (!C.blitz) { const L3 = [lbW, lbM, lbS].filter(zb); if (L3.length >= 2) { let m = 0; for (const p of L3) m += (p.x - los) / YL; m /= L3.length;
-      const dep = heavy ? Math.max(3, Math.min(BX.depth[1], m)) : Math.max(BX.depth[0], Math.min(BX.depth[1], m)); for (const p of L3) p.x = los + dep * YL; } } }
+      const dep = heavy ? Math.max(3, Math.min(BX.depth[1], m)) : Math.max(BX.depth[0], Math.min(BX.depth[1], m)); for (const p of L3) p.x = los + dep * YL; } }
   // situations: a dropping end, the goal line's shorter rush, the two-minute drill's sidelines, third and long's drops to the sticks
   const SS = DCALL.sit, sit = DCS.sit;
   if (C.drop) dropDE(sTop === !C.dropS ? dl[3] : dl[0], { d: D(C.drop[0]), y: Y(C.drop[1], C.dropS ? sg : -sg), r: C.drop[2] });
@@ -2541,8 +2533,8 @@ function dcAlign(C, H) {
     if (sit === 'two' && Math.abs(o) > 8 * YD) p.zone = { ...p.zone, y: p.zone.y + Math.sign(o) * SS.side * YD };
     if (sit === 'tl') p.zone = { ...p.zone, d: Math.min(SS.sticks, Math.max(p.zone.d, (Math.min(lineToGain, FIELD) - los) / YL + 1)) };
   }
-  dcFits(C);   // (phase 5: force / alley / cutback by side)
-  dcGaps();   // (v0.78 POS_RULES.gap: one interior gap per lineman / box backer)
+  dcFits(C);   // (force / alley / cutback by side)
+  dcGaps();   // (POS_RULES.gap: one interior gap per lineman / box backer)
   // nobody lines up perfectly: a little slop by coverage rating (the zone landmark is still right)
   const N = DCALL.neat;
   for (const p of back7) { const e = N.yd * Math.max(N.min, 1 - N.k * rz(p, 'cov')); p.x = Math.max(los + 0.8 * YL, p.x + (Math.random() * 2 - 1) * 0.5 * e * YL); p.y += (Math.random() * 2 - 1) * e * YD; if (p.blitz && p.zone) p.y = Math.max(p.zone.y - BLITZ_PRE.slop * YD, Math.min(p.zone.y + BLITZ_PRE.slop * YD, p.y)); }   // (a blitzer's slop stays over his lane)
@@ -2564,7 +2556,7 @@ function gapY(g) {
 function dcGaps() {
   for (const d of dl) { d.gap = -1; d.gapGo = false; } for (const d of back7) { d.gap = -1; d.gapGo = false; }
   GAP.pullAt = -1; GAP.pullDir = 0;
-  if (typeof CO === 'undefined' || !prOn(POS_RULES.gap) || !ols || ols.length < 5) { GAP.ol.length = 0; return; }   // (load-safe: reset() runs before 15 defines CO)
+  if (typeof CO === 'undefined' || !dfxLive() || !ols || ols.length < 5) { GAP.ol.length = 0; return; }   // (load-safe: reset() runs before 15 defines CO)
   GAP.ol = ols.slice().sort((a, b) => a.y - b.y);
   const own = [null, null, null, null, null, null, null, null], near = (d, lo, hi) => { let b = -1, bd = 1e9; for (let g = lo; g <= hi; g++) { if (own[g]) continue; const q = Math.abs(gapY(g) - d.y); if (q < bd) { bd = q; b = g; } } return b; };
   for (const d of dl) { const g = near(d, 1, 6); if (g >= 0) { own[g] = d; d.gap = g; } }   // (the gap he is shaded on)
@@ -2638,7 +2630,7 @@ function dcPeel(r) {
   if (r.peeled || !rb || !rb.route || rb.protect || (state !== 'drop' && state !== 'pocket')) return false;
   { const dq = Math.hypot(r.x - qb.x, r.y - qb.y);   // (never peels once he is on the QB: inside qbYd, or a free lane to him inside laneYd)
     if (dq < DCALL.peel.qbYd * YD || (dq < DCALL.peel.laneYd * YD && dcLaneFree(r))) return false; }
-  if (prOn(POS_RULES.peel)) {   // (POS_RULES: a snap read only: the back releasing to his side early is taken from in front; after the window or across the line he rushes for good)
+  if (dfxLive()) {   // (POS_RULES: a snap read only: the back releasing to his side early is taken from in front; after the window or across the line he rushes for good)
     if (clock > DCALL.peel.t * (1 + POS_RULES.peel.late * (1 - 2 * prSkill(r))) || r.x < los) { r.peel = false; return false; }
     const s = Math.sign(r.y - qb.y) || 1;
     if (Math.abs(rb.y - r.y) > DCALL.peel.yd * YD || ((rb.y - qb.y) * s <= 0 && rb.vy * s <= 0)) return false;
@@ -2661,20 +2653,20 @@ function dcDisguise() {
     else if (deep.length === 2) { const dn = Math.random() < 0.5 ? sT : sB, up = dn === sT ? sB : sT; dn.x = los + X.downX * YL; dn.y = dn === sT ? fromTop(X.downY) : fromBot(X.downY); up.x = los + X.oneX * YL; up.y = MID; }
   }
   const blz = back7.filter(d => d.blitz), lbs = [lbW, lbM, lbS].filter(d => !d.blitz && !d.man && d.zone && !d.zone.deep);
-  const fake = d => { d.dsgFake = true; if (BLITZ_WALK.on && !tut) { d.bwGx = los + X.showX * YL; d.bwGy = MID + (Math.sign(d.y - MID) || 1) * X.gapY * YD; return; } d.x = los + X.showX * YL; d.y = MID + (Math.sign(d.y - MID) || 1) * X.gapY * YD; };
+  const fake = d => { d.dsgFake = true; if (!tut) { d.bwGx = los + X.showX * YL; d.bwGy = MID + (Math.sign(d.y - MID) || 1) * X.gapY * YD; return; } d.x = los + X.showX * YL; d.y = MID + (Math.sign(d.y - MID) || 1) * X.gapY * YD; };
   if (!blz.length) {   // show blitz and drop out (more of it early: learning how they protect)
     if (lbs.length && Math.random() < X.show * (early ? X.learnK : 1) * sk(lbs[0])) { fake(lbs[Math.floor(Math.random() * lbs.length)]); if (early) M.shows++; }
   } else {
-    if (!(BLITZ_WALK.on && !tut) && Math.random() < X.hide) for (const d of blz) { d.blitzShow = null; d.dsgHide = true; }   // show nothing and bring it
-    for (const d of blz) if (d.role === 'S' && abilOn(d, 'lateRotation')) { d.blitzShow = null; d.dsgHide = true; }   // (v0.82 Late Rotation: no tell; a deep one also reads as two-high to the CPU QB: cpu2Shell)
+    if (!(!tut) && Math.random() < X.hide) for (const d of blz) { d.blitzShow = null; d.dsgHide = true; }   // show nothing and bring it
+    for (const d of blz) if (d.role === 'S' && abilOn(d, 'lateRotation')) { d.blitzShow = null; d.dsgHide = true; }   // (Late Rotation: no tell; a deep one also reads as two-high to the CPU QB: cpu2Shell)
     const side = Math.sign(blz.reduce((s, d) => s + d.y - MID, 0)) || 1, other = lbs.filter(d => Math.sign(d.y - MID) === -side);
     if (other.length && Math.random() < X.bluff) fake(other[0]);   // bluff the other side so the line slides there
   }
   bwPlans();
 }
-// v0.88: one walk plan per blitzer / bluffer (BLITZ_WALK), each with his own delay (slots in a hashed order) and speed; 'none' = a blitzer with no tell (dsgHide)
+// one walk plan per blitzer / bluffer (BLITZ_WALK), each with his own delay (slots in a hashed order) and speed; 'none' = a blitzer with no tell (dsgHide)
 function bwPlans() {
-  const B = BLITZ_WALK; if (!B.on || tut || coverage === GOAL_LINE) return;
+  const B = BLITZ_WALK; if (tut || coverage === GOAL_LINE) return;
   const dc = dcCoach(), st = Math.max(0.6, Math.min(1.4, (dc && dc.stars || 3) / 3)), pid = +runPid || 0, walk = [];
   for (const d of back7) {
     if (!d || !(d.blitz || d.dsgFake) || (d === ud && typeof udCtl === 'function' && udCtl(d))) continue;
@@ -2699,12 +2691,12 @@ function bwPlans() {
     d.bwD = Math.max(0, at - Math.hypot(d.bwGx - d.x, d.bwGy - d.y) / (d.bwV * YD));
   });
 }
-// v0.88 (BLITZ_CALL): the QB's blitz read happens before the snap, for both QBs. One roll per back-seven man, a wait after he first shows; a read = BLITZ!,
+// (BLITZ_CALL): the QB's blitz read happens before the snap, for both QBs. One roll per back-seven man, a wait after he first shows; a read = BLITZ!,
 // the QB points at him (bpArm), the back's play art becomes a pickup (rb.qcI, 08) and he slides toward him. A receiver's finished, right blitz point sets his
 // hot route now too (bptConvert), so his art redraws before the snap. Host only (the guest never steps 'pre'); a snap before a man's roll = not read.
 const QBC = { pid: -1, t: 0, on: false };
 function qbCallTick(dt) {
-  if (!BLITZ_CALL.on || state !== 'pre' || !back7 || !rb || !qb || !recs) return;
+  if (state !== 'pre' || !back7 || !rb || !qb || !recs) return;
   if (QBC.pid !== runPid) {
     QBC.pid = runPid; QBC.t = 0; QBC.on = false;
     for (const d of back7) if (d) { d.qbRead = false; d.qcS = -1; d.qcR = false; }
@@ -2712,7 +2704,7 @@ function qbCallTick(dt) {
   }
   QBC.t += dt;
   if (tut || pracLive() || (kickoff && kickoff.forming)) return;
-  if (oxOn(BLITZ_PT)) for (let n = -1; n < recs.length; n++) {
+  if (oxLive()) for (let n = -1; n < recs.length; n++) {
     const p = n < 0 ? rb : recs[n];
     if (p && p.bpI >= 0 && p.bpOk && !p.qcCv && QBC.t >= (p.bpD || 0) + BPA.end) { p.qcCv = 1; bptConvert(p); if (p === rb && rb.assign) rb.qcI = back7.indexOf(rb.assign); }
   }
@@ -2743,21 +2735,15 @@ function bwWalk(dt) {   // (from blitzWalk, before the snap: each planned man on
     const P = d && d.bwP; if (!P || P === 'none' || d.action || (d === ud && typeof udCtl === 'function' && udCtl(d))) continue;
     const u = t - d.bwD * dk; if (u <= 0) continue;
     let gx = d.bwGx, gy = d.bwGy, v = d.bwV;
-    if (P === 'creep') gy += Math.sin(u * B.creepHz) * B.creepSide * YD;
-    if (d.bwA != null) {   // at his spot: a mugger bounces on his toes, a sugar man sits then backs out
-      if (P === 'mug') gx += Math.sin(t * B.bounceHz) * B.bounce * YL;
-      else if (P === 'sugar' && t - d.bwA > B.sugarSit) { gx = d.bwHx; gy = d.bwHy; v *= B.backK; }
-    }
-    const px = d.x, py = d.y, ex = gx - d.x, ey = gy - d.y, L = Math.hypot(ex, ey), stp = v * YD * dt;
-    if (L > 1) { const k = Math.min(1, stp / L); d.x += ex * k; d.y += ey * k; d.face = -1; setVelocity(d, px, py, dt); }
-    else { d.vx = d.vy = 0; d.moving = false; }
+    if (P === 'sugar' && d.bwA != null && t - d.bwA > B.sugarSit) { gx = d.bwHx; gy = d.bwHy; v *= B.backK; }   // (a sugar man sits, then backs out; the life at a spot is drawn: bwLook)
+    bwStep(d, gx, gy, v, dt);
     if (d.bwA == null && Math.hypot(d.bwGx - d.x, d.bwGy - d.y) < 0.3 * YD) d.bwA = t;
     if (!d.walked && Math.hypot(d.x - d.bwHx, d.y - d.bwHy) > 0.5 * YD) d.walked = true;
   }
 }
 function dcMem() { return game.dcMem || (game.dcMem = { shows: 0, slide: 0 }); }   // this game's notes (game is new each newGame)
 function dcMemNote() {   // at the snap: where the protection turned when we showed pressure (read fakes), for later blitzes away from it
-  if (!dcOn()) return;
+  if (!dfxLive()) return;
   let s = 0;
   for (const d of back7) if (d.dsgFake && d.qbRead) s += Math.sign(d.y - MID);
   if (s) dcMem().slide += Math.sign(s);
@@ -2784,7 +2770,7 @@ function lbExtraBlitz() {
 const ZONE_GAP = { tall: 0.6, margin: 1.5, passes: 8, minR: 4, tMargin: -1 };   // tMargin = DEF_CALLS zones across (r + r + tMargin: a yard of shared edge allowed)   // margin = yd of grass kept between neighbours
 // how a zone is drawn (world units): centre y and half-length (downfield) / half-width. Underneath zones are the plain 0.6 ellipse; a deep zone
 // is stretched across to the whole strip of field it owns (halfway to the next deep zone, or to the sideline), e.g. Cover 2's two halves
-function zoneShape(d, out) {   // (v0.85: out = the caller's scratch object, filled in place; the deep neighbours found in one pass, the same numbers as the sorted list gave)
+function zoneShape(d, out) {   // (out = the caller's scratch object, filled in place; the deep neighbours found in one pass, the same numbers as the sorted list gave)
   const zn = d.zone, rr = Math.max(2, zn.r || 5) * YD, rx = zn.rd ? Math.max(2, zn.rd) * YD : rr;   // (rd = DEF_CALLS depth size: the zone is played as this ellipse, zoneDefend)
   const o = out || {};
   if (!zn.deep) { o.cy = zn.y; o.rx = rx; o.ry = zn.rd ? rr * (d.role === 'S' ? 1.15 : 1) : rx * ZONE_GAP.tall; return o; }
@@ -3026,12 +3012,12 @@ function audible() {
 function snap(run = false) {
   if (!run && oo && oo.cfg && oo.cfg.kind === 'rb' && state === 'pre') { handoff(); return; }   // (1v1 RB vs LB is only ever a run play)
   if (fmBusy()) return;   // (everyone has to be set first: a formation change is still being run)
-  sideCheck('snap'); game.toLock = false;   // (v0.87: timeouts open again)
+  sideCheck('snap'); game.toLock = false;   // (timeouts open again)
   // no play may start with 0:00 on the clock (only a try after a score)
   if (game.secs <= 0 && patMode === null && !tut && !game.over) { checkQuarterEnd(); if (game.pendingQuarter || game.over) return; }
   if (preSnap && !tut && !exhibition) { preSnap.game.timeouts = game.timeouts; preSnap.play = playCfg(); }   // (the call as it stands at the snap: audibles, hot routes)
   annSnap();   // (the announcers: cleared at the snap)
-  if (state === 'pre' && patMode === null && flagPreSnap()) return;   // (v0.68: a false start / offside: dead ball, no play)
+  if (state === 'pre' && patMode === null && flagPreSnap()) return;   // (a false start / offside: dead ball, no play)
   state = 'drop';
   clock = 0;
   if (SL.on) slFreeze();   // (a crew walk still going stops where it is: nobody on the sideline moves during a play unless he's hit)
@@ -3049,7 +3035,7 @@ function snap(run = false) {
   // the QB reads your man creeping up to the line as a blitz (a sharper QB more often): the back stays in to pick him up
   // (either QB: a backer or safety on the line, or a blitz coming, is read by the QB's AWARENESS. A real blitzer is picked up with that chance; a man who only looks
   //  like one - lined up on the line in a zone, or the one you control creeping up - fools a less aware QB some of the time. What he reads, the protection answers)
-  const qc = BLITZ_CALL.on && QBC.pid === runPid;   // (v0.88: the read was made before the snap)
+  const qc = QBC.pid === runPid;   // (the read was made before the snap)
   if (!qc) for (const d of back7) d.qbRead = false;
   if (qc) { if (!run && !tut && !rb.split) { readBlitz = back7.some(d => d.qbRead); dcMemNote(); } }
   else if (!run && !tut && !rb.split && back7.some(d => d.blitz || (d.role !== 'CB' && d.x - los < BLITZ_READ.depth * YL))) {
@@ -3062,8 +3048,8 @@ function snap(run = false) {
     if (back7.some(d => d.qbRead)) { rb.protect = true; rb.passBlock = true; readBlitz = true; popup(qb, 'BLITZ!', '#ffd94a'); }
     dcMemNote();
   }
-  if (dcOnE()) { dcCallMade(coverage); dcMrRoll(); }
-  if (!run && dfxOn(ROUTE_READ)) rrSnap();   // (ROUTE_READ: each cover man's route read)   // (the DC's repeat list; Mind Reader)
+  if (dfxLive()) { dcCallMade(coverage); dcMrRoll(); }
+  if (!run && dfxLive()) rrSnap();   // (ROUTE_READ: each cover man's route read)   // (the DC's repeat list; Mind Reader)
   sackPlay = false;
   rb.pickedUp = readBlitz;   // (a read blitz: he stays in for the whole play)
   passer = null; passerMode = false;
@@ -3077,7 +3063,7 @@ function snap(run = false) {
     if (heat > 0 && !d.blitz && Math.random() < (PLAY_ACTION.chance[d.role] || 0) * heat / rm(d, 'cov', A5.cov.sell) ** DB_TURN.paRead) {   // (a better cover man bites less)
       d.paBiteUntil = PLAY_ACTION.time[d.role] * heat * (0.7 + Math.random() * 0.6) * (1 - DC_LOGIC.pa * dcK);   // (a coached defense recovers to its drops)
       bit = bit || d;
-      if (d.role === 'S' && d.zone && d.zone.deep && !d.man && POS_RULES.saf.pa && prOn(POS_RULES.saf)) d.paBiteUntil = 0;   // (POS_RULES: a deep-zone safety's first step is back; only a down safety bites. The roll is kept: same random order)
+      if (d.role === 'S' && d.zone && d.zone.deep && !d.man && POS_RULES.saf.pa && dfxLive()) d.paBiteUntil = 0;   // (POS_RULES: a deep-zone safety's first step is back; only a down safety bites. The roll is kept: same random order)
     }
   }
   // (a sold fake is shown: the QB holds the ball out to the back and pulls it to his hip, the back folds his arms over an empty belly for a few steps. Looks only: PA_LOOK)
@@ -3093,7 +3079,7 @@ function snap(run = false) {
 }
 
 // Run play: the QB hands it off at the mesh, or (sometimes, from an offset back) pitches it.
-const RUN_QUEUE = 3;   // s a hand-off clicked while the formation is still setting waits for everyone to be set (then it goes; it used to be dropped)
+const RUN_QUEUE = 3;   // s a hand-off clicked while the formation is still setting waits for everyone to be set (then it goes)
 let runQ = 0;          // when that click was made (performance.now(); 0 = none)
 function handoff() {
   if (fmBusy()) { runQ = performance.now(); return; }   // (online the guest sees the jog end late: his click on the back landed here and "did nothing")
@@ -3111,7 +3097,7 @@ function handoff() {
   let rbFree = false;   // (A5: your back already out on his pass route when you click him = he takes it where he is and runs free, no run art)
   if (rb.route && rb.route.rbPass && !aiOff()) rbFree = Math.hypot(rb.x - RB_P0.x, rb.y - RB_P0.y) > (OC_LV.rbMesh + OC_LV.freeYd) * YD;   // (past the stretch his route shares with the run lane)
   if (rbFree) { rb.path = [[rb.x, rb.y], [rb.x + 4 * YL, rb.y]]; if (rb.runName) rb.routeName = rb.runName; }
-  else if (rb.route && rb.route.rbPass) { rb.path = rb.runLane.map(p => [...p]); if (rb.runName) rb.routeName = rb.runName; }   // (v0.82: his pass route was the art; the run design comes back)
+  else if (rb.route && rb.route.rbPass) { rb.path = rb.runLane.map(p => [...p]); if (rb.runName) rb.routeName = rb.runName; }   // (his pass route was the art; the run design comes back)
   rb.route = null;
   rb.hole = null;
   rb.awaiting = true;
@@ -3242,7 +3228,7 @@ const SCHEME_ODDS = { inside: [['insideZone', 0.4], ['duo', 0.15], ['power', 0.2
 const pickScheme = outside => { let r = Math.random(); for (const [k, w] of SCHEME_ODDS[outside ? 'outside' : 'inside']) if ((r -= w) < 0) return k; return outside ? 'outsideZone' : 'insideZone'; };
 // rating = the lineman's run blocking (linemen: rbk); skill players use their strength
 const blockLogic = (o, a = 'rbk') => Math.max(0, Math.min(1, ocSkill() * RBL.oc + (0.5 + ((a === 'rbk' ? rmo(o, a, 'runHole') : rm(o, a, 'block')) - 1) * RBL.rate) * (1 - RBL.oc)));
-// one run-block matchup (v0.81, RUN_BLOCK): his run stop / strength / rush vs his blocker(s)' run block / strength / line logic, height and weight both ways, a double team,
+// one run-block matchup (RUN_BLOCK): his run stop / strength / rush vs his blocker(s)' run block / strength / line logic, height and weight both ways, a double team,
 // the scheme's leverage (rblAdj) and the difficulty -> r.runWin (pancaked / driven / sealed / stale / slow / fast / whiff / free), his shed time and the push / drive updateLine reads
 const RB_OUT = ['pancaked', 'driven', 'sealed', 'stale', 'slow', 'fast'];
 function runBlockRoll(r, sy, dk) {

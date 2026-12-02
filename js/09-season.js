@@ -18,7 +18,7 @@ function advanceResults() {
   if (results.screen === 'home' && season && season.offseason && !exhibition) { offHomeNext(); return; }   // OFFSEASON
   if (tutPrompt === 'ask' || tutPrompt === 'ft' || tutPrompt === 'coach' || tutPrompt === 'ready' || tutPrompt === 'setup' || tutPrompt === 'same') return;                            // (answer the tutorial card first)
   if (tutPrompt === 'play' && results.screen === 'matchup') { tutPrompt = null; startTutorial(); return; }
-  if (results.screen === 'home' && !exhibition && campDue()) { if (tutPrompt === 'continue') tutPrompt = null; campOpen(); return; }   // (v0.77 part 2: PRACTICE = the camp)
+  if (results.screen === 'home' && !exhibition && campDue()) { if (tutPrompt === 'continue') tutPrompt = null; campOpen(); return; }   // (part 2: PRACTICE = the camp)
   if (tutPrompt === 'continue' && results.screen === 'home') tutPrompt = 'play';
   if (results.screen === 'playoffs') poPrimary();   // NEXT / PLAY / CONTINUE on the bracket
   else if (results.screen === 'home' && season && season.week > SEASON_WEEKS && !exhibition) { if (!po) poStart(); results.screen = 'playoffs'; }   // PLAYOFFS
@@ -75,11 +75,11 @@ const REMATCH_GAP = 4;             // division rivals preferably meet again this
 const SIM_BIG = 1.6;   // x the odds of a highlight play (a 18+ yd catch, an 11+ yd run) in a simmed drive
 const SIM_DIFF_ODDS = 0.3;   // how far the difficulty's coverage shifts the simmed incompletion odds (per 1.0 of relative cover)
 const SIM_DIFF = 2.2;  // how hard the difficulty's `sim` pushes the simulated drives (and a simmed game of yours)
-// v0.78 fair sims: the difficulty's share of a simmed drive's / game's edge is capped (a nudge, never the decider) and counted once (none when the difficulty already
+// the difficulty's share of a simmed drive's / game's edge is capped (a nudge, never the decider) and counted once (none when the difficulty already
 // replaced the other team's stars, oppStars); the edge the odds read is held to edgeMax. form = how this game has gone, blended in as real plays pile up (simForm)
 const SIM_FAIR = { cap: 1.2, edgeMax: 5, game: 1.2, odds: 1.3 };   // cap = most the difficulty adds to a drive's edge (stars), game = the same for SIM GAME's margin, odds = most the difficulty scales a simmed play's sack / pick / fumble odds (x or /)
 const SIM_FORM = { n: 30, blend: 0.5, k: 1.6, term: 2, ypp: 5.3, yppS: 1.6, ppd: 2.1, ppdS: 1.6, tpd: 0.12, tpdS: 0.15 };   // n = plays for half weight, blend = most weight the form gets, k = its size in stars; refs (league-ish per play / drive) and spreads
-const simDiffShare = () => 0;   // (v0.81: the difficulty never touches a sim: ratings, matchups and luck decide it)
+const simDiffShare = () => 0;   // (the difficulty never touches a sim: ratings, matchups and luck decide it)
 function simFormNote(side, yd, to, n, drv) {   // the game so far, per offense (live plays from endPlay, simmed drives from simulateDrive); game.sf goes with the game
   if (typeof game === 'undefined' || !game) return;
   const F = game.sf || (game.sf = { blue: { n: 0, yd: 0, to: 0, dr: 0 }, red: { n: 0, yd: 0, to: 0, dr: 0 }, last: null }), f = F[side];
@@ -280,7 +280,7 @@ function seasonGameDone(blue, red) {
   if (g) { if (g.h === season.team) { g.hs = blue; g.as = red; } else { g.hs = red; g.as = blue; } season.last = season.week; season.lastPO = null; season.played = (season.played || 0) + 1; jobGameDone(blue, red); rbYards(g); try { recTeamGame(g, season.week); } catch (e) {} }
   seasonWeekStep(g);   // (the week you played; a bye after it now waits on the home screen for CONTINUE: seasonByeStep)
   try { rbWeek(season.week > SEASON_WEEKS ? 'end' : 'wk'); } catch (e) { console.warn('record book', e); }   // (season marks so far / locked once the regular season is over, careers)
-  lpstSave(true);   // (v0.72: written by the full autosave that follows)
+  lpstSave(true);   // (written by the full autosave that follows)
   season.facts = postGameFacts(blue, red);
   try { postIssue('wk'); } catch (e) { console.warn('post', e); }   // (the Paper Passer Post: this week's paper)
 }
@@ -307,12 +307,12 @@ function seasonByeStep() {
   try { notes.push(...pracWeek(1)); } catch (e) { console.warn('bye practice', e); }
   LEAGUE.injNotes = notes;
   try { rbWeek(season.week > SEASON_WEEKS ? 'end' : 'wk'); } catch (e) { console.warn('record book', e); }
-  lpstSave(true);   // (v0.72: written by the full autosave that follows)
+  lpstSave(true);   // (written by the full autosave that follows)
   season.facts = null;
   try { postIssue('wk'); } catch (e) { console.warn('post', e); }
   seasonMatch();
   homeNews();
-  autosaveSoon(true);   // (v0.72: after the page paints, never inside the tap)
+  autosaveSoon(true);   // (after the page paints, never inside the tap)
 }
 // --- weekly awards: after each week one Offensive and one Defensive Player of the Week from every game in the league (AWARD tunables at the top).
 // Candidates = the simulated games' lines (pstSimGame fills AWD_POOL) + the players' lines from your game (PST). Score = AWARD.off / .def stat points x position weight;
@@ -502,13 +502,13 @@ const HOME_TEAM = { x: 800, y: 396, w: 460, h: 212 };          // home: the TEAM
 // home screen schedule: a vertical list down the left (SCHED_BOX); first = y of week 1's entry centre below the box top at scroll 0,
 // gap = px between weeks, scroll = weeks scrolled (bar = scroll bar beside the list)
 const SCHED_BOX = { x: 20, y: 90, w: 290, h: 518 };
-const SCHED = { first: 104, gap: 117.5, band: 48, scroll: 0, at: null, drag: null, bar: { x: 296, y: 142, w: 8, h: 456 } };   // (v0.87: band = the strip at the box's top the LEAGUE button sits in; the rows scroll under it, 4 shown)
+const SCHED = { first: 104, gap: 117.5, band: 48, scroll: 0, at: null, drag: null, bar: { x: 296, y: 142, w: 8, h: 456 } };   // (band = the strip at the box's top the LEAGUE button sits in; the rows scroll under it, 4 shown)
 const SCHED_HELMET_R = 28;
-// v0.72 treasure map: the stops sit on a winding dashed path (x = lx + swing * sin(row * wave)); text sits `text` px right of the stop;
+// the stops sit on a winding dashed path (x = lx + swing * sin(row * wave)); text sits `text` px right of the stop;
 // X = the mark under a played stop; chest = this week's chest (opens over `ms` once per week); btn = SCHEDULE (league screen) over the box top
 Object.assign(SCHED, { lx: 66, swing: 20, wave: 1.1, text: 48, dash: [9, 7], ink: '#8a5a2b', X: 11, chest: { w: 34, h: 20, ms: 900, y: 26 },
-  btn: { x: 70, y: 96, w: 170, h: 38 },   // (v0.87: inside the box's top band, above the first row: was straddling the edge over the list)
-  // v0.73 parchment behind the box (schedMap, baked once): colours light / dark, burnt edge width, stains, compass size
+  btn: { x: 70, y: 96, w: 170, h: 38 },   // (inside the box's top band, above the first row: was straddling the edge over the list)
+  // parchment behind the box (schedMap, baked once): colours light / dark, burnt edge width, stains, compass size
   map: { img: null, key: '', inset: 3, edge: 26, stains: 4, rose: 16,
     light: { paper: '#f3e2bb', burn: 'rgba(120,70,20,0.38)', stain: 'rgba(150,100,40,0.10)', crease: 'rgba(110,70,30,0.22)', doodle: 'rgba(110,70,30,0.30)' },
     dark: { paper: '#4a3d2a', burn: 'rgba(10,5,0,0.55)', stain: 'rgba(0,0,0,0.16)', crease: 'rgba(240,210,160,0.14)', doodle: 'rgba(240,210,160,0.22)' } } });
@@ -534,7 +534,7 @@ function drawHomeAwards() {
   ctx.fillText('WEEKLY AWARDS', A.x + A.w / 2, A.y + 20);
   const pc = AWH.hit && AWH.hit.card, nowT = uiNow(), dtc = uiDt(AWH.t, nowT);   // (the card eases up while the mouse is on it)
   AWH.t = nowT; AWH.hov = (AWH.hov || 0) + (((hoverPt && pc && !offPop && inBtn(hoverPt, pc)) ? 1 : 0) - (AWH.hov || 0)) * Math.min(1, dtc * 12);
-  if (AWH.hov > 0.01 && AWH.hov < 0.99) menuMoving = true;   // (v0.55: still easing)
+  if (AWH.hov > 0.01 && AWH.hov < 0.99) menuMoving = true;   // (still easing)
   AWH.hit = null;
   if (!list.length) { ctx.fillStyle = RES.dim; ctx.font = 'bold 22px monospace'; ctx.textAlign = 'center'; ctx.textBaseline = 'middle'; ctx.fillText('NO AWARDS YET', A.x + A.w / 2, A.y + A.h / 2); return; }
   AWH.idx = ((AWH.idx % list.length) + list.length) % list.length;
@@ -624,7 +624,7 @@ function poAfter() {
     if (po.champ === season.team) {
       season.beatOld = po.rounds.some(rg => rg.some(x => poHas(x, season.team) && poWon(x) === season.team && (career.past || []).some(p => poHas(x, p.team))));   // (the title run went through a team you left: blood ring)
     }
-    if (po.champ === season.team) { const c = PO.cup + (poMvp() ? PO.mvp : 0); LEAGUE.coins += c; payToFly += c; autosaveSoon(); }   // (v0.79 PO.mvp: the bowl MVP is on your team: poMvp is always the champion's)   // (the credits fly in when the next screen with the box shows)
+    if (po.champ === season.team) { const c = PO.cup + (poMvp() ? PO.mvp : 0); LEAGUE.coins += c; payToFly += c; autosaveSoon(); }   // (PO.mvp: the bowl MVP is on your team: poMvp is always the champion's)   // (the credits fly in when the next screen with the box shows)
     try { rbPaperBowl(po.champ); } catch (e) {}   // (Paper Bowl wins + playoff career marks)
     return;
   }
@@ -829,7 +829,7 @@ function drawPlayoffs() {
   // the Paper Bowl is decided and the champion has its spot: confetti
   if (po.fillT0 && !po.confDone) confettiBurst(po);
   if (po.conf) drawConfetti(dt, po);
-  if (poCardShowing()) { if ((CER && CER.sim) || (!po.cerSeen && cerSimOK())) cerSimFrame(); else drawPoCard(); }   // (v0.79 a simmed title: the ceremony staged first) (your title: the trophy card, click / Space to put it away)
+  if (poCardShowing()) { if ((CER && CER.sim) || (!po.cerSeen && cerSimOK())) cerSimFrame(); else drawPoCard(); }   // (the ceremony staged first) (your title: the trophy card, click / Space to put it away)
 }
 
 // --- offseason ----------------------------------------------------------------------------------
@@ -883,10 +883,10 @@ const wrapLines = (text, n) => {
   return out;
 };
 const POP_ARROWS = ['◂', '▸'];
-const offPopShow = p => { if (offPop || (typeof tutqHold === 'function' && tutqHold(p))) popQ.push(p); else offPop = p; };   // (v0.80 TUTQ: a popup waits behind a running page tour)
+const offPopShow = p => { if (offPop || (typeof tutqHold === 'function' && tutqHold(p))) popQ.push(p); else offPop = p; };   // (TUTQ: a popup waits behind a running page tour)
 const offPopClose = () => { offPop = popQ.shift() || null; };
 const offPopNow = p => { if (offPop) popQ.unshift(offPop); offPop = p; };   // (jumps the queue: shown at once)
-// copy rule: a popup shows ONE short line; `more` (string or function) = the old long text, behind a small MORE tab at the card's top right.
+// copy rule: a popup shows ONE short line.
 // POP_MORE: tab size px, wrap = chars a line of the long text. `tip` = { t, ico } = an optional coach sticky note on the card (COACH_TIPS).
 const POP_MORE = { w: 84, h: 30, pad: 18, wrap: 58, font: 15 };
 const popMoreText = P => typeof P.more === 'function' ? P.more() : P.more;
@@ -967,7 +967,7 @@ function drawOffPop() {
         if (q.done) checkBox(x + 14, y + 22, 20, true, ink);
         ctx.fillText(goalLabel(q), x + (q.done ? 42 : 14), y + 22, q.done ? 544 : 572);
         ctx.fillStyle = q.done ? 'rgba(255,255,255,0.25)' : 'rgba(120,100,70,0.12)'; ctx.fillRect(x + 14, y + 42, 440, 22);
-        const gk = liteOn() ? 1 : pdS((uiNow() - (P.gt0 || (P.gt0 = uiNow()))) / POP_DEMO.goalMs); if (gk < 1) menuMoving = true;   // (v0.60: the bars are coloured in when it opens)
+        const gk = liteOn() ? 1 : pdS((uiNow() - (P.gt0 || (P.gt0 = uiNow()))) / POP_DEMO.goalMs); if (gk < 1) menuMoving = true;   // (the bars are coloured in when it opens)
         ctx.fillStyle = q.done ? '#ffe680' : '#2a62b0'; ctx.fillRect(x + 14, y + 42, 440 * prog * gk, 22);
         if (gk < 1 && prog > 0) { const px = x + 14 + 440 * prog * gk; ctx.save(); ctx.translate(px, y + 50); ctx.rotate(0.6); ctx.fillStyle = '#ffd94a'; ctx.fillRect(-3, -26, 6, 20); ctx.fillStyle = '#f2c9a0'; ctx.beginPath(); ctx.moveTo(-3, -6); ctx.lineTo(3, -6); ctx.lineTo(0, 2); ctx.closePath(); ctx.fill(); ctx.restore(); }
         ctx.strokeStyle = ink; ctx.lineWidth = 2; ctx.strokeRect(x + 14, y + 42, 440, 22);
@@ -991,7 +991,7 @@ function drawOffPop() {
   }
   // (P.player = { p, k }: his roster card on the left of the popup, the text beside it)
   const nb = P.bars ? P.bars.length : 0;
-  const dh0 = P.demo ? POP_DEMO.hs + 16 : 0;   // (v0.60: a popup's demo box under the title)
+  const dh0 = P.demo ? POP_DEMO.hs + 16 : 0;   // (a popup's demo box under the title)
   const xo = P.xpBig != null ? 110 : 0;   // (the big XP number pushes the lines down: counted in the card's height too, so the buttons never sit on them)
   const pc = P.player, w = pc ? 1000 : 760, h = Math.max(150 + dh0 + xo + P.lines.length * 28 + 70 + nb * POP_BAR.h + (nb ? 14 : 0) + (P.price ? 44 : 0) + (P.checks ? 56 : 0), pc ? 430 : 0), card = P.card || (P.card = { x: W / 2 - w / 2, y: Math.max(20, Math.round((H - h) / 2)), w, h });
   ctx.save(); ctx.translate(4, 6); tornPath(card); ctx.fillStyle = 'rgba(0,0,0,0.3)'; ctx.fill(); ctx.restore();
@@ -1000,11 +1000,11 @@ function drawOffPop() {
   const tx = pc ? card.x + 300 + (w - 300) / 2 : W / 2, tw = pc ? w - 340 : w - 50;
   if (pc) { ctx.save(); rosterCard(pc.p, { x: card.x + 30, y: card.y + 70, w: 270, h: 248 }, pc.k, null, `${fmtM(payOf(pc.p))} ${pc.p.years}Y`); ctx.restore(); }
   ctx.fillStyle = RES.line; ctx.textAlign = 'center'; ctx.textBaseline = 'middle';
-  ctx.font = 'bold 34px monospace'; ctx.fillText(P.title, W / 2, card.y + 56, w - 60); popHeadIco(P, W / 2, card.y + 56, Math.min(ctx.measureText(P.title).width, w - 60));   // (v0.60: the header doodle, POP_ICO)
+  ctx.font = 'bold 34px monospace'; ctx.fillText(P.title, W / 2, card.y + 56, w - 60); popHeadIco(P, W / 2, card.y + 56, Math.min(ctx.measureText(P.title).width, w - 60));   // (the header doodle, POP_ICO)
   const dh = P.demo ? popDemoPlain(P, card, tx, Math.min(tw, POP_DEMO.w)) : 0; ctx.fillStyle = RES.line; ctx.textAlign = 'center'; ctx.textBaseline = 'middle';
   ctx.font = 'bold 18px monospace';
   if (P.left) ctx.textAlign = 'left';   // (changelog: bullets run from the left edge)
-  if (P.xpBig != null) { ctx.save(); ctx.font = 'bold 54px monospace'; const s = String(P.xpBig), sw = ctx.measureText(s).width, x0 = tx - (sw + 60) / 2; xpIcon(x0 + 22, card.y + 150 + dh, 22); ctx.fillStyle = XPC.col; ctx.textAlign = 'left'; ctx.fillText(s, x0 + 56, card.y + 152 + dh); ctx.restore(); }   // (v0.52: the XP bank, big, with its token)
+  if (P.xpBig != null) { ctx.save(); ctx.font = 'bold 54px monospace'; const s = String(P.xpBig), sw = ctx.measureText(s).width, x0 = tx - (sw + 60) / 2; xpIcon(x0 + 22, card.y + 150 + dh, 22); ctx.fillStyle = XPC.col; ctx.textAlign = 'left'; ctx.fillText(s, x0 + 56, card.y + 152 + dh); ctx.restore(); }   // (the XP bank, big, with its token)
   P.lines.forEach((l, i) => ctx.fillText(l, P.left ? card.x + 40 : tx, card.y + 112 + dh + xo + i * 28, tw));
   if (P.price) priceTag(tx, card.y + 112 + dh + xo + P.lines.length * 28 + 10, P.price.was, P.price.now, 26);   // (optional sale price: { was, now })
   if (P.checks) popChecks(P.checks, tx, card.y + 112 + dh + xo + P.lines.length * 28 + 22 + (P.price ? 44 : 0));   // (a row of icon + check / X: what you have and what you lack)
@@ -1554,7 +1554,7 @@ function offLeague() {
   try { const L = conAutoExtend(me); if (L.length) (LEAGUE.conNews = LEAGUE.conNews || []).push(...L); } catch (e) { console.warn('auto extend', e); }   // (no contract touched all season: the front office keeps who it can, before the expiring list and offStaff)
   foRoll();   // (a new year: every computer front office is re-rolled, and who is rebuilding)
   // your head coach's stars now come from XP (coachGame / goals), not from a yearly roll; a playoff trip or title pays a bonus
-  { const bonus = (po && po.seed && po.seed[me] ? COACH.playoff : 0) + (po && po.champ === me ? COACH.champ : 0), sx = coachSeasonXP(me, po);   // (v0.78: the head coach's season payout holds his playoff / title bonus)
+  { const bonus = (po && po.seed && po.seed[me] ? COACH.playoff : 0) + (po && po.champ === me ? COACH.champ : 0), sx = coachSeasonXP(me, po);   // (the head coach's season payout holds his playoff / title bonus)
     coachXP({ hc: sx ? sx.xp : bonus, oc: bonus / 2, dc: bonus / 2 }); if (sx && !exhibition) LEAGUE.hcSeason = `Head coach: +${sx.xp} XP for the ${sx.rec} season`;
     try { cpuHcSeason(me, po); } catch (e) { console.warn('cpu coaches', e); } }
   DL_EXT = null;   // (player decline: this year's ring / record / mentor reads, built fresh)
@@ -1619,14 +1619,6 @@ function offHomeNext() {
   const st = offHomeStage();
   if (!st) { offBegin(); return; }
   if (st === 'resign') { results.screen = 'resign'; offTip('resign'); } else if (unlFirstOff()) offToDraft(); else offToFA();   // (the first offseason skips free agency: nothing is signed for you)
-}
-function offAutoFA(me) {   // the first offseason's free agency, done for you: a position below its starters gets the best free agent you can fit (spot, cap, credits), as signing him by hand would
-  const R = ROSTER[me]; if (!R) return;
-  for (const g of Object.keys(STARTERS)) {
-    if (R.filter(q => q.group === g).length >= (STARTERS[g] || 0)) continue;
-    const p = FA_POOL.filter(q => q.group === g && faHasSpot(me, q) && capRoom(me) >= (q.salary || 0) && LEAGUE.coins >= signCost(q)).sort((a, b) => b.stars - a.stars)[0];
-    if (p) faSign(p);
-  }
 }
 function offToFA() {
   results.screen = 'fa'; OFF.fa.page = 0; OFF.fa.sel = null; offTip('fa');
@@ -2064,7 +2056,7 @@ function faClick(pt) {
     if (inBtn(pt, BACK_BTN)) { F.sel = null; return; }
     if (!inBtn(pt, SIGN_BTN)) return;
     const p = F.sel;
-    if (!faHasSpot(me, p)) { spotFullPop(p, `There is no open ${OFF_GROUPS.includes(p.group) ? 'offensive' : 'defensive'} roster spot for ${p.name}. Open the ROSTER and DROP a player first.`); return; }   // (v0.58: may carry the one-time spot offer)
+    if (!faHasSpot(me, p)) { spotFullPop(p, `There is no open ${OFF_GROUPS.includes(p.group) ? 'offensive' : 'defensive'} roster spot for ${p.name}. Open the ROSTER and DROP a player first.`); return; }   // (may carry the one-time spot offer)
     if (p.salary > capRoom(me)) { offPopShow({ title: 'NOT ENOUGH CAP', lines: [`Need ${fmtM(p.salary - capRoom(me))} more. Drop someone first.`], more: `You need ${fmtM(p.salary - capRoom(me))} more cap room to sign ${p.name}. Drop a player to free up salary.` }); return; }
     if (LEAGUE.coins < signCost(p)) { offPopShow({ title: 'NOT ENOUGH ¤', lines: wrapLines(`Signing ${p.name} costs ${signCost(p)} ¤ and you have ${LEAGUE.coins}.`, 54) }); return; }
     offPopShow({ title: 'SIGN HIM?', lines: [`${p.name} (${p.tag}, ${p.stars} stars)`, `${fmtM(p.salary)} a year for ${p.years} year${p.years > 1 ? 's' : ''}`, `Costs ${signCost(p)} ¤.`],
@@ -2149,7 +2141,7 @@ function genRookie(group, u, q, used) {   // u: 0 = the best of the class, 1 = t
   const tag = pick(DRAFT.tags[group]);
   const name = freshName(used);
   used.add(name);
-  const rating = nerfScore(Math.max(14, Math.min(50, Math.round(18 + Math.pow(1 - u, 1.8) * (22 + 3 * q) + q * 2 + gauss() * 2.2 - (group === 'K' ? 4 : 0)))));   // (kickers are rated a little under the average prospect: they used to fill the top of every board)
+  const rating = nerfScore(Math.max(14, Math.min(50, Math.round(18 + Math.pow(1 - u, 1.8) * (22 + 3 * q) + q * 2 + gauss() * 2.2 - (group === 'K' ? 4 : 0)))));
   // (a late bloomer: now and then a weak prospect has a very high ceiling)
   const bloom = rating < 30 && Math.random() < DRAFT.bloom ? rint(10, 20) : 0;
   const growth = Math.max(0, Math.round(1 + (1 - u) * 5 * Math.random() + 2.5 * Math.random() + gauss() * 1.5 + q * 1)) + bloom;   // (high ceilings are rare)
@@ -2284,14 +2276,14 @@ function draftRound() {   // the next round's slots (false = that was the last r
   return true;
 }
 function draftPass(e) {   // you pass on the slot on the clock (a round with no pick made carries one to next year, once)
-  const D = OFF.draft; saveFreeze(); autosaveSoon();   // (v0.75: a save still packing keeps the draft as it was; every pick autosaves)
+  const D = OFF.draft; saveFreeze(); autosaveSoon();   // (a save still packing keeps the draft as it was; every pick autosaves)
   if (!D.used && D.carryR !== D.round) { D.carryR = D.round; LEAGUE.carry.push(D.round); xpAdd(D.year + 1, D.round); }
   e.skip = 1; D.turn = false; D.pi++;
 }
 function draftStep() {
   const D = OFF.draft, me = season.team;
   if (!D || D.done || D.turn || D.call) return false;   // (a scout on the phone holds the draft)
-  saveFreeze();   // (v0.75: a sim pick is no input: a save still packing takes its text first, so it holds whole picks)
+  saveFreeze();   // (a sim pick is no input: a save still packing takes its text first, so it holds whole picks)
   if (D.pi >= draftCur().length && !draftRound()) return false;
   const e = draftCur()[D.pi];
   if (!e) return true;   // (an empty round: on to the next one)
@@ -2336,7 +2328,7 @@ function draftFix(D) {   // a save from before the board, made while you were on
   for (let s = (D.slot || 0) + 1; s < D.order.length; s++) if (own[s] !== me) plan.push({ o: D.order[s], k: own[s], x: 1 });
   D.plans[D.round] = plan; D.pi = 0; draftTurnOn(!!(plan[0] && plan[0].me));
 }
-// v0.55: the draft reaching your pick rings the bell, once each time D.turn goes false -> true (never on a skip-all draft, never on redraws)
+// the draft reaching your pick rings the bell, once each time D.turn goes false -> true (never on a skip-all draft, never on redraws)
 function draftReown() {   // a trade made mid-draft: the slots still to come show their new owner in place, and the pick on the clock follows its owner (view / page / round untouched)
   const D = OFF && OFF.draft; if (!D || D.done || !season) return;
   const me = season.team, cur = draftCur();
@@ -2345,7 +2337,7 @@ function draftReown() {   // a trade made mid-draft: the slots still to come sho
   if (D.turn && !e.me) { D.turn = false; D.sel = null; if (D.view === 'pool') D.view = 'board'; }   // (you traded the pick on the clock away: the board shows who has it now)
   else if (!D.turn && e.me && !D.skipAll && D.passR !== D.round) draftTurnOn(true);   // (you traded for the pick on the clock)
 }
-// v0.75: a draft in progress is saved pick by pick (buildSave's off.draft) and a load lands on the same pick. D.mine = names (re-linked
+// a draft in progress is saved pick by pick (buildSave's off.draft) and a load lands on the same pick. D.mine = names (re-linked
 // to the ROSTER entries on load, never a second copy); D.sel / draftPop / draftSimQ are never saved (a running sim is not resumed).
 const draftSaving = () => !!(OFF && OFF.draft && !OFF.draft.done && !OFF.draftDone);
 function draftSaveOf(D) { if (!D || D.done) return undefined; const o = Object.assign({}, D); o.mine = D.mine.map(p => p.name); o.sel = null; return o; }
@@ -2520,7 +2512,7 @@ function drawDraftCell(c, r) {
   if (e.p) {
     drawPortrait(e.p, b.x + 30, cy + 20, 1.5, e.k);
     ctx.fillStyle = RES.line; ctx.textAlign = 'left'; ctx.textBaseline = 'middle'; ctx.font = 'bold 13px monospace'; ctx.fillText(e.p.short || e.p.name, b.x + 58, cy - 24, b.w - 62);
-    if (e.p.call && scoutsOn()) scoutStamp(b.x + b.w - 30, cy + 22, e.p.call, e.p.callS, 0.62);   // (v0.75: your scout's stamp)
+    if (e.p.call && scoutsOn()) scoutStamp(b.x + b.w - 30, cy + 22, e.p.call, e.p.callS, 0.62);   // (your scout's stamp)
     ctx.font = 'bold 17px monospace'; ctx.fillText(e.p.tag, b.x + 58, cy - 2);
     drawStar(b.x + 66, cy + 22, 8, '#ffd23f', '#8a5a00', 1.5);
     ctx.fillStyle = RES.line; ctx.textAlign = 'left'; ctx.textBaseline = 'middle'; ctx.font = 'bold 15px monospace'; ctx.fillText(String(e.p.stars), b.x + 79, cy + 23);
@@ -2566,7 +2558,7 @@ function draftBoardClick(pt) {
   if (c.e.p) { const q = (ROSTER[c.e.k] || []).find(x => x.name === c.e.p.name); if (q) { D.sel = q; D.selK = c.e.k; } }   // (his card, if he made the team)
   else if (D.turn && D.viewR === D.round && c.i === D.pi) { D.view = 'pool'; D.page = 0; }
 }
-function drawDraft() { drawDraft0(); if (OFF && OFF.draft && season) draftCallDraw(); }   // (v0.75: the scouts' phone + a call over every draft view)
+function drawDraft() { drawDraft0(); if (OFF && OFF.draft && season) draftCallDraw(); }   // (the scouts' phone + a call over every draft view)
 function drawDraft0() {
   if (!OFF || !OFF.draft || !season) { results.screen = 'home'; return; }
   const D = OFF.draft, me = season.team;
@@ -2617,7 +2609,7 @@ function drawDraftPage(p) {
   const spot = faHasSpot(me, p), can = !p.scout && D.scouts > 0, mine = spot && D.turn;
   menuBtn(DRAFT_SCOUT_BTN, p.scout ? 'SCOUTED' : `SCOUT\n${D.scouts} LEFT`, can ? RES.bright : CARD_GRAY, 20, null, can);
   if (scoutsOn() && p.flag) { ctx.font = 'bold 14px monospace'; ctx.textAlign = 'left'; ctx.textBaseline = 'middle'; ctx.fillStyle = RES.line; ctx.fillText(p.flag === 'gen' ? 'SCOUT REPORT: GENERATIONAL' : 'SCOUT REPORT: UNDERRATED', DRAFT_SCOUT_BTN.x, DRAFT_SCOUT_BTN.y - 20, 480); }   // (just the report, above the SCOUT button: the scout's read range was a tip running under the panel)
-  if (scoutsOn() && p.call) scoutStamp(DRAFT_SCOUT_BTN.x - 60, DRAFT_SCOUT_BTN.y + DRAFT_SCOUT_BTN.h / 2, p.call, p.callS, 1.1);   // (v0.75: BOOM / BUST stamp beside the SCOUT button)
+  if (scoutsOn() && p.call) scoutStamp(DRAFT_SCOUT_BTN.x - 60, DRAFT_SCOUT_BTN.y + DRAFT_SCOUT_BTN.h / 2, p.call, p.callS, 1.1);   // (BOOM / BUST stamp beside the SCOUT button)
   menuBtn(DRAFT_PICK_BTN, D.turn ? `DRAFT\n${fmtM(p.salary)} / ${p.years}Y` : 'NOT YOUR\nPICK YET', mine ? IN_GAME_PAPER.green : CARD_GRAY, 19, null, mine);
   if (!spot) { ctx.font = 'bold 14px monospace'; ctx.textAlign = 'left'; ctx.textBaseline = 'middle'; ctx.fillStyle = '#c81b1b'; ctx.fillText('NO ROSTER SPOT: BACK, THEN ROSTER > DROP', 130, 660); }
 }
@@ -3050,7 +3042,7 @@ const NO_NAME_MAX = 4.5;   // the most stars a side can have with a no-name (unr
 // raw = P x starters' stars (weighted by SIDE_W; an empty slot = empty, a whole group missing = hole for each slot and the side capped at holeCap) + C x coordinator + H x 3 + D x depth
 //       + hcK x (head coach - 3) + ability bonus (per starter by tier, capped) + veterans - rookies - injured starters
 // stars = clamp 1-5 (half stars) of SIDE_SCALE.mid + (raw - SIDE_SCALE.base) x SIDE_SCALE.per. Potential is never counted.
-const SIDE_MIX = { P: 0.55, C: 0.18, H: 0.07, D: 0.12, hcK: 0.08, depthAll: true,   // (v0.46: stricter, depth / coordinator / head coach count more; stock league: median 2.5-3, one 4.5, no 5)
+const SIDE_MIX = { P: 0.55, C: 0.18, H: 0.07, D: 0.12, hcK: 0.08, depthAll: true,   // (stricter, depth / coordinator / head coach count more; stock league: median 2.5-3, one 4.5, no 5)
                    empty: 1.2, hole: 0, noDepth: 1,                   // an empty starting slot: empty = a no-name fill-in (stock rosters name only 2 OL / 2 DL / 2 LB), hole = its whole group is missing
                    holeCap: 3, holes: ['QB', 'OL', 'DL', 'LB', 'CB', 'S'],   // a side with no healthy man at one of these groups is capped at holeCap stars
                    ab: { X: 0.1, S: 0.05, F: 0.02 }, abMax: 0.35,   // ability tiers of the starters (X = a Star Factor)
@@ -3065,7 +3057,7 @@ const SIDE_SLOTS = { off: ['QB', 'RB', 'WR', 'TE', 'OL', 'K', 'P'], def: ['DL', 
 const SIDE_DEPTH = { off: ['OL', 'WR', 'RB'], def: ['DL', 'CB', 'LB'] };
 // (formulaOn: from a franchise's second season on; only the player-card note and other season rules read it now, the side rating is always the formula)
 function formulaOn() { return !!season && !exhibition && (LEAGUE.year || 1) > 1; }
-function hcStars(t) { if (season && !exhibition && t === season.team) return career.hcStars != null ? career.hcStars : 0.5; const h = season && !exhibition && NFL[t] ? cpuHc(t) : null; return h ? h.stars : 3; }   // (v0.78: other teams' head coaches have their own stars, cpuHc)
+function hcStars(t) { if (season && !exhibition && t === season.team) return career.hcStars != null ? career.hcStars : 0.5; const h = season && !exhibition && NFL[t] ? cpuHc(t) : null; return h ? h.stars : 3; }   // (other teams' head coaches have their own stars, cpuHc)
 function sideRating(t, off, unrounded) {
   const side = off ? 'off' : 'def', R = ROSTER[t] || [], M = SIDE_MIX;
   const grp = g => R.filter(p => p.group === (g === 'P' ? 'K' : g));
@@ -3200,7 +3192,7 @@ function leagueWeek(me) {
   FA_POOL.sort((a, b) => b.stars - a.stars || a.age - b.age); FA_POOL.length = Math.min(FA_POOL.length, 80);
   recalcTeamStars();
 }
-function talentSpot(p) {   // v0.64 Talent Spotter: +0.5 potential once for each of your players on his side; III = one rookie a year +1
+function talentSpot(p) {   // Talent Spotter: +0.5 potential once for each of your players on his side; III = one rookie a year +1
   const side = OFF_GROUPS.includes(p.group) ? 'off' : 'def', L = stT('Talent Spotter', side), up = n => { const to = Math.min(ATTR_TOTAL, ptsOf(p) + n); p.potPts = to; p.potFixed = true; p.potCaps = null; p.potential = starsOfScore(to); };
   if (!L || p.group === 'K') return;
   if (!p.tsBoost) { p.tsBoost = 1; up(STAR_HALF); }
@@ -3214,7 +3206,7 @@ function offTick() {   // a year goes by: contracts, ages
     else {
       if (p.rookie) delete p.rookie;   // (his first season is behind him: no longer a ROOKIE)
       p.age++;
-      try { faceAge(p.face, p.age, p.name, 'pl'); } catch (e) {}   // (v0.66: picture day: lines, bags, grey, hairline move up with the years)
+      try { faceAge(p.face, p.age, p.name, 'pl'); } catch (e) {}   // (picture day: lines, bags, grey, hairline move up with the years)
       // growth toward potential: the young gain a share of the room they have left (the most at 21-23), nobody past 28
       const room = ptsOf(p) - scoreOf(p), k = p.age <= 23 ? 0.4 : p.age <= 26 ? 0.3 : p.age <= 28 ? 0.15 : 0;
       if (room > 0 && k) { shiftAttrs(p, Math.min(room, Math.round(room * Math.min(0.9, k * pracGrow(p) * mentorGrowK(p)) + Math.random() * 1.5))); rate(p); }
@@ -3228,7 +3220,7 @@ function offTick() {   // a year goes by: contracts, ages
   pracOffseason();   // (construction goes on; young players may gain potential)
   try { ageStaffYear(); } catch (e) { console.warn('ageStaffYear', e); }
 }
-// v0.66: every coordinator, scout, trainer, other teams' head coaches and you: a year older (yours already had a birthday in hireOffseason) + picture day
+// every coordinator, scout, trainer, other teams' head coaches and you: a year older (yours already had a birthday in hireOffseason) + picture day
 function ageStaffYear() {
   const mine = new Set();
   if (season) try { for (const r of hireRolesAll()) mine.add(hireGet(r)); } catch (e) {}
@@ -3533,7 +3525,7 @@ function offOffers() {
   return offers;
 }
 function offFinishFA() {
-  const me = season.team, firstOff = unlFirstOff();   // (v0.77: no job offers after the first season)
+  const me = season.team, firstOff = unlFirstOff();   // (no job offers after the first season)
   if (OFF.retiredYou && OFF.retiredYou.length) unlEv('retire');
   retireAskAll();   // (player decline: a letter nobody answered = he retires)
   offAIPickups(me);
@@ -3552,7 +3544,7 @@ function offFinishFA() {
   lines.push('YOUR TEAM:');
   if (retired.length) retired.forEach(t => lines.push(`  ${t}.`)); else lines.push('  Nobody retired.');
   dlPhysLine(lines);
-  if (LEAGUE.hcSeason) { lines.push(`  ${LEAGUE.hcSeason}.`); delete LEAGUE.hcSeason; }   // (v0.78: the head coach's season payout)
+  if (LEAGUE.hcSeason) { lines.push(`  ${LEAGUE.hcSeason}.`); delete LEAGUE.hcSeason; }   // (the head coach's season payout)
   staff.forEach(t => lines.push(`  ${t}`));
   const swaps = LEAGUE.tradeNews.splice(0).slice(0, 3);
   const findP = (nm, k) => (ROSTER[k] || []).find(q => q.name === nm);
@@ -3578,7 +3570,7 @@ function offFinish(team) {
     MATCH.you = team; LEAGUE.approval = 0.5; LEAGUE.streak = 0;
     newSeason(team);
     moveArrive(old, team);
-    jobDealCarry(team);   // (v0.78: the new team assumes your deal; a fired coach gets the lapse deal)
+    jobDealCarry(team);   // (the new team assumes your deal; a fired coach gets the lapse deal)
     try { jobOldCoach(old, false); const J = jobsS(); if (J.shake && J.shake.team === team) J.shake = null; } catch (e) { console.warn('jobs', e); }
   }
   OFF = null; results.screen = 'home'; saveHonors();
@@ -3612,7 +3604,7 @@ function tenureTally() {   // once per season, when the Paper Bowl rings are han
     const red = career.redeem || (career.redeem = {}), kind = season.beatOld ? 'blood' : red[season.team] ? 'silver' : null;   // blood = beat a team you left on the way; silver = first title back on a team you left
     delete red[season.team];
     (career.rings = career.rings || []).push({ year: LEAGUE.year, team: season.team, kind });
-    try { if (kind && achLive()) achGive(kind === 'blood' ? 'bloodRing' : 'silverRing'); } catch (e) {}   // (v0.87 the job-move rings' achievements)
+    try { if (kind && achLive()) achGive(kind === 'blood' ? 'bloodRing' : 'silverRing'); } catch (e) {}   // (the job-move rings' achievements)
     try { (career.banners = career.banners || []).push(poBanner()); } catch (e) { console.warn('banner', e); }   // (the trophy room banner + scrapbook page)
   }
 }
@@ -3645,7 +3637,7 @@ function moveLeave(old) {   // before MATCH.you changes
 function moveArrive(old, team) {   // after newSeason
   if (LEAGUE.capHold) delete LEAGUE.capHold[team];   // (the new team uses the leaguewide cap)
   const up = [];
-  if (career.prac) { career.prac.fac = facOfTeam(team); for (const [n, f] of Object.entries(career.prac.fac)) if (f.lvl > 1) up.push(`${n.toUpperCase()} ${f.lvl}`); }   // (v0.78: the team's own buildings, as its offer showed them)
+  if (career.prac) { career.prac.fac = facOfTeam(team); for (const [n, f] of Object.entries(career.prac.fac)) if (f.lvl > 1) up.push(`${n.toUpperCase()} ${f.lvl}`); }   // (the team's own buildings, as its offer showed them)
   try { const S = foFill(team); if (career.prac && S.tr) career.prac.tr = S.tr; S.hc = null; delete jobsS().open[team]; } catch (e) { console.warn('jobs', e); }   // (you inherit its coordinators, trainers and scouts; its interim steps aside)
   career.tenure = null; tenureOf();
   const dv = NFL[team].conf;   // (same division as the team you left: its other teams are now rivals)

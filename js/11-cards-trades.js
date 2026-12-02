@@ -61,7 +61,7 @@ function cardSpokeClick(pt) {
   if (i < 0) return false;
   cardSel = cardSel === i ? -1 : i; return true;
 }
-// the attribute-hit table (v0.9): HIT button in the card's top right corner opens a paper panel over the pentagon (the XP bar and the
+// the attribute-hit table: HIT button in the card's top right corner opens a paper panel over the pentagon (the XP bar and the
 // +1 pops live outside / on top of it): attribute, base, morale, fatigue, injury, final from attrHit, hits red, gains green
 let cardHit = false, cardHitOn = false;
 const CARD_HIT_BTN = { x: CARD.x + 24, y: CARD.y + 128, w: 84, h: 34 }, HIT_PANEL = { x: CARD.x + 28, y: CARD.y + 172, w: CARD.w - 56, rowH: 32, rights: [0, 0.46, 0.61, 0.75, 0.87, 0.98] };   // rights = right edge (share of the panel width) of each number column
@@ -252,7 +252,7 @@ function drawPlayerCard(team, p, kr) {
   // folder tabs along the bottom edge: STATS, BENCH, DROP, TRADE
   const onTrade = !!results && results.screen === 'trade', tabs = od ? [] : [[STATS_BTN, 'STATS', RES.bright]];
   if (onTrade) menuBtn(TR_STATS_BTN, 'STATS', RES.bright, 22);
-  if (!od && own && results && results.screen === 'roster' && xpcCanBuy() && unlOn('shop')) tabs.push([XPC_ONE_BTN, 'UPGRADE', IN_GAME_PAPER.green]);   // (v0.68: the one green UPGRADE tab beside STATS: xpcOneOpen)
+  if (!od && own && results && results.screen === 'roster' && xpcCanBuy() && unlOn('shop')) tabs.push([XPC_ONE_BTN, 'UPGRADE', IN_GAME_PAPER.green]);   // (the one green UPGRADE tab beside STATS: xpcOneOpen)
   if (od) offDetailExtras(team, p);
   if (own && benchable(p)) {   // BENCH (starters; BENCHED again puts him back) and PROMOTE TO WR1 etc. (anyone below the top of his position)
     const dn = depthNo(team, p);
@@ -263,7 +263,7 @@ function drawPlayerCard(team, p, kr) {
   if (own && !exhibition && season && !dcg && unlOn('trade')) tabs.push([TRADE_BTN, 'TRADE', RES.bright]);
   const tw0 = tabs.length * C.tabW + (tabs.length - 1) * C.tabGap;
   tabs.forEach(([b, label, bg], i) => { Object.assign(b, { x: C.cx - tw0 / 2 + i * (C.tabW + C.tabGap), y: C.tabY, w: C.tabW, h: C.tabH }); menuBtn(b, label, bg === SEL || bg === IN_GAME_PAPER.green ? bg : '#ecd8a0', label.includes('\n') ? 17 : 24); });
-  HELP_BTNS.bench = unlPromo() || unlOn('drop') ? HELP_BENCH_BTN : null;   // (v0.77: the BENCH / DROP tips come with those buttons)
+  HELP_BTNS.bench = unlPromo() || unlOn('drop') ? HELP_BENCH_BTN : null;   // (the BENCH / DROP tips come with those buttons)
   if (HELP_BTNS.bench) drawHelpIcon(HELP_BTNS.bench);
   tipCtx = { team, p, own, bench: own && benchable(p), drop: own && !exhibition };
   if (!od && !cardStatsOnly) ROSTER_ARROWS.forEach((b, i) => menuBtn(b, i ? '▸' : '◂', RES.bright, 30));
@@ -431,7 +431,7 @@ function hofCard(h, bb) {
     ctx.fillStyle = '#d9b24a'; ctx.beginPath(); ctx.moveTo(cx - 5, by - 34); ctx.lineTo(cx + 5, by - 34); ctx.lineTo(cx + 7, by - 8); ctx.lineTo(cx, by - 2); ctx.lineTo(cx - 7, by - 8); ctx.closePath(); ctx.fill();
     ctx.restore();
     ctx.strokeStyle = '#2a1706'; ctx.lineWidth = 3; ctx.strokeRect(px, py, pw, ph);
-    if (faceAgedNow(p.face)) drawRookieSnap(p.face, px + 30, py + 44, 46, { shirt: '#2a62b0', num: p.num, bg: '#d9e2f2' }, -0.16);   // (v0.66 then and now: his rookie photo tucked in the corner)
+    if (faceAgedNow(p.face)) drawRookieSnap(p.face, px + 30, py + 44, 46, { shirt: '#2a62b0', num: p.num, bg: '#d9e2f2' }, -0.16);   // (his rookie photo tucked in the corner)
     ctx.font = 'bold 18px monospace'; const tw = ctx.measureText(p.group || p.tag).width + 12;
     ctx.fillStyle = '#d9b24a'; ctx.fillRect(px + pw - tw - 5, py + 5, tw, 24); ctx.strokeRect(px + pw - tw - 5, py + 5, tw, 24);
     ctx.fillStyle = '#1a0f05'; ctx.textAlign = 'center'; ctx.textBaseline = 'middle'; ctx.fillText(p.group || p.tag, px + pw - tw / 2 - 5, py + 18);
@@ -666,7 +666,7 @@ function drawHelpIcon(b) {   // the same "?" paper button as the tutorials' (ani
 }
 // a click on a ? button: true if it opened a popup
 function helpClick(pt, p) {
-  if (HELP_BTNS.ability && p && p.ability && inBtn(pt, HELP_BTNS.ability)) { offPopShow(abilPop(p)); return true; }   // (v0.60: name, tier tag, looping demo, tier strip)
+  if (HELP_BTNS.ability && p && p.ability && inBtn(pt, HELP_BTNS.ability)) { offPopShow(abilPop(p)); return true; }   // (name, tier tag, looping demo, tier strip)
   if (p && inBtn(pt, HELP_BTNS.attrs)) { offPopShow(scrollPop({ title: 'ATTRIBUTES', ...attrPop(p) })); return true; }
   if (HELP_BTNS.bench && tipCtx && inBtn(pt, HELP_BTNS.bench)) { offPopShow(tipsPage(0)); return true; }
   return false;
@@ -675,31 +675,30 @@ function helpClick(pt, p) {
 let tipCtx = null;
 function tipsList() {
   const { p, own, bench, drop } = tipCtx, L = [];
-  if (p.ability && ABIL_DEFS[p.ability]) L.push({ t: abilName(p.ability).toUpperCase(), lines: abilCap(p.ability), more: abilMore(p.ability), demo: { k: p.ability, p, o: { tier: true } } });   // (v0.60: with its demo)
+  if (p.ability && ABIL_DEFS[p.ability]) L.push({ t: abilName(p.ability).toUpperCase(), lines: abilCap(p.ability), more: abilMore(p.ability), demo: { k: p.ability, p, o: { tier: true } } });   // (with its demo)
   L.push({ t: 'ATTRIBUTES', ...attrPop(p) });
-  if (bench) L.push({ t: 'BENCH', demo: { k: 'bench' }, lines: ['One week off. Back to 100%.'], more: ('Sits him out the next game only (offense or defense). He takes the week off, so his condition goes back to 100%, and the next player at his position starts in his place. Press BENCHED again to put him back.') });
-  if (drop) L.push({ t: 'DROP', demo: { k: 'drop' }, lines: ['Cut him. Free his cap and spot.'], more: ('Releases him to free agency for good. His salary comes off your cap and his roster spot opens up. You can drop anybody: if that leaves a position short of its starters, an unnamed backup plays it. Other teams will sign the good ones fast; to get him back you have to pay ¤ in FRONT OFFICE > FREE AGENTS (3 to 25 by stars). Dropping a good player also hurts mood and the fans.') });
+  if (bench) L.push({ t: 'BENCH', demo: { k: 'bench' }, lines: ['One week off. Back to 100%.'], more: 'Sits him out the next game only (offense or defense). He takes the week off, so his condition goes back to 100%, and the next player at his position starts in his place. Press BENCHED again to put him back.' });
+  if (drop) L.push({ t: 'DROP', demo: { k: 'drop' }, lines: ['Cut him. Free his cap and spot.'], more: 'Releases him to free agency for good. His salary comes off your cap and his roster spot opens up. You can drop anybody: if that leaves a position short of its starters, an unnamed backup plays it. Other teams will sign the good ones fast; to get him back you have to pay ¤ in FRONT OFFICE > FREE AGENTS (3 to 25 by stars). Dropping a good player also hurts mood and the fans.' });
   if (p.salary != null) L.push({ t: 'CONTRACT', demo: { k: 'contract', years: p.years, pay: p.salary }, lines: [`${fmtM(p.salary)} a year, ${p.years} year${p.years === 1 ? '' : 's'} left.`], more: (`${p.name} is paid ${fmtM(p.salary)} a year for ${p.years} year${p.years === 1 ? '' : 's'} (${fmtM(p.salary * p.years)} in all). The yearly amount counts against your salary cap every season until the deal runs out.`) });
-  if (own) L.push({ t: 'KICK RETURNER', demo: { k: 'kr' }, lines: ['Tap the bookmark. He returns kicks.'], more: ('Click the bookmark at the top left to make him your kick returner. Click it again to untag him; with nobody tagged it is your fastest back, receiver or defensive back.') });
-  if (results.screen === 'draft') L.push({ t: 'SCOUT & DRAFT', demo: { k: 'scoutDraft' }, lines: ['Scout for a peek. Draft to keep.'], more: ('SCOUT shows a guess at his potential and value (a few scouts a round). DRAFT signs him to his rookie deal and needs an open roster spot on his side of the ball. His true potential shows once he is yours.') });
+  if (own) L.push({ t: 'KICK RETURNER', demo: { k: 'kr' }, lines: ['Tap the bookmark. He returns kicks.'], more: 'Click the bookmark at the top left to make him your kick returner. Click it again to untag him; with nobody tagged it is your fastest back, receiver or defensive back.' });
+  if (results.screen === 'draft') L.push({ t: 'SCOUT & DRAFT', demo: { k: 'scoutDraft' }, lines: ['Scout for a peek. Draft to keep.'], more: 'SCOUT shows a guess at his potential and value (a few scouts a round). DRAFT signs him to his rookie deal and needs an open roster spot on his side of the ball. His true potential shows once he is yours.' });
   if (results.screen === 'fa' && OFF && OFF.fa.sel === p) L.push({ t: 'SIGN', demo: { k: 'sign' }, lines: ['Need a roster spot, cap room and ¤.'], more: 'Needs an open roster spot on his side of the ball, cap room for his salary, and ¤: 3 for a 1-star up to 25 for a 5-star.' });
   return L;
 }
 // the ? beside CONDITION / MORALE on the home screen: what it is, exactly what it does, how to raise it (numbers from INJURY / COND_EDGE / MORALE / RECOVERY)
 function teamTips(kind) {
-  const W2 = t => wrapLines(t, 54);
   if (kind === 'cond') return [
     { t: 'CONDITION', demo: { k: 'cond1' }, lines: ['Fresh legs. Hits and games wear it.'], more: (`How fresh and healthy your players are, 0-100%. Each player has his own; the TEAM number is their average. Hits wear it down during a game (tackle -${INJURY.cond.tackle}, sack -${INJURY.cond.sack}, hit stick -${INJURY.cond.stick}) and every game played costs about ${INJURY.weekly}-${INJURY.weekly + INJURY.weeklyRnd} more.`) },
     { t: 'WHAT IT DOES', demo: { k: 'cond2' }, lines: ['Tired players play worse and get hurt.'], more: (`Ratings: a player loses up to ${Math.round(INJURY.play * 100)}% of his ratings as his condition falls toward 0. ${COND_EDGE.hi}%+ gives every attribute +1; under ${COND_EDGE.lo}% gives every attribute -1. Injuries: the odds of getting hurt rise as condition drops (up to ${1 + INJURY.condK}x at 0%), and hurt players get worse injuries. Only matters with injuries on.`) },
     { t: 'UPS AND DOWNS', demo: { k: 'condUD' }, lines: ['Rest fills the tank. Every hit drains it.'], more: (`Raises it: sitting a game (back to full), a light practice week, a better medical facility and trainers. Lowers it: every game played (about ${INJURY.weekly}-${INJURY.weekly + INJURY.weeklyRnd}), sacks (-${INJURY.cond.sack}), hit sticks (-${INJURY.cond.stick}), tackles (-${INJURY.cond.tackle}) and heavy practice weeks.`) },
-    { t: 'HOW TO RAISE IT', demo: { k: 'cond3' }, lines: ['Rest them. Train lighter. Upgrade medical.'], more: ('Players who sit out a game come back fully rested. During the week, PRACTICE sets the load: a lighter load lets condition recover, a heavy one wears players down (older players more). Better trainers, a CONDITIONING specialist, the Physio trait and a higher medical facility level all bring condition back faster. Timeouts in a game shake off some in-game fatigue.') },
+    { t: 'HOW TO RAISE IT', demo: { k: 'cond3' }, lines: ['Rest them. Train lighter. Upgrade medical.'], more: 'Players who sit out a game come back fully rested. During the week, PRACTICE sets the load: a lighter load lets condition recover, a heavy one wears players down (older players more). Better trainers, a CONDITIONING specialist, the Physio trait and a higher medical facility level all bring condition back faster. Timeouts in a game shake off some in-game fatigue.' },
   ];
   return [
     { t: 'MORALE', demo: { k: 'mor1' }, lines: ['How confident your team feels.'], more: (`How confident your players feel, 0-100%. Each player has his own mood; TEAM morale is the average. 50% is neutral. ${MORALE.tiers.fired}%+ = FIRED UP, ${MORALE.tiers.steady}%+ = STEADY, ${MORALE.tiers.rattled}%+ = SHAKEN, lower = RATTLED.`) },
     { t: 'WHAT IT DOES', demo: { k: 'mor2' }, lines: ['Fired up plays better. Rattled plays worse.'], more: (`Every rating is multiplied by up to +${Math.round(MORALE.max * 100)}% at 100% morale and down to -${Math.round(MORALE.max * 100)}% at 0%, so a rattled team plays worse and a fired-up team plays better. Mood also helps players shake off fatigue between drives and affects how easily they drop a wide-open catch.`) },
     { t: 'UPS AND DOWNS', demo: { k: 'morUD' }, lines: ['Wins and touchdowns lift it. Turnovers sink it.'], more: (`Raises it: a win (+${MORALE.ev.win}), a touchdown (+${MORALE.ev.td}, the whole team +${MORALE.ev.tdTeam}), a deep catch (+${MORALE.ev.deep}) and good answers to the midweek news. Lowers it: a loss (${MORALE.ev.loss}), an interception (${MORALE.ev.pick}), a fumble (${MORALE.ev.fumble}), a drop (${MORALE.ev.drop}), a sack (${MORALE.ev.sack}), a big hit (${MORALE.ev.bigHit}) and being benched (${MORALE.ev.bench}).`) },
     { t: 'HOW IT CHANGES', demo: { k: 'mor3' }, lines: ['Big plays lift it. Mistakes sink it.'], more: (`In games: touchdown +${MORALE.ev.td} (team +${MORALE.ev.tdTeam}), deep catch +${MORALE.ev.deep}, win +${MORALE.ev.win}; drop ${MORALE.ev.drop}, fumble ${MORALE.ev.fumble}, interception ${MORALE.ev.pick}, sack ${MORALE.ev.sack}, big hit ${MORALE.ev.bigHit}, loss ${MORALE.ev.loss}, benched ${MORALE.ev.bench}. It drifts back toward 50% over time.`) },
-    { t: 'HOW TO RAISE IT', demo: { k: 'mor4' }, lines: ['Win, make plays, answer the news well.'], more: ('Win games and make big plays. Answer midweek news well (thank a mentor, visit the hospital, buy the gear the trainers ask for). Timeouts calm a shaky team toward neutral. Players coming back from injury get a boost; weeks on the injury list, being benched and trades away hurt.') },
+    { t: 'HOW TO RAISE IT', demo: { k: 'mor4' }, lines: ['Win, make plays, answer the news well.'], more: 'Win games and make big plays. Answer midweek news well (thank a mentor, visit the hospital, buy the gear the trainers ask for). Timeouts calm a shaky team toward neutral. Players coming back from injury get a boost; weeks on the injury list, being benched and trades away hurt.' },
   ];
 }
 function teamTipPage(kind, i) {
@@ -743,7 +742,7 @@ function autoPromote(team) {
 }
 // the franchise saves to its slot a moment after a roster / front office change (batched: several changes in a row save once)
 let autoSaveT = null;
-const AUTOSAVE = { waitMs: 3000, maxMs: 8000 };   // (v0.72 perf: requests within waitMs of each other = one save, at most maxMs after the first; then it waits LEAVE_WAIT.frames painted frames)
+const AUTOSAVE = { waitMs: 3000, maxMs: 8000 };   // (requests within waitMs of each other = one save, at most maxMs after the first; then it waits LEAVE_WAIT.frames painted frames)
 let autoSaveA = 0, autoSaveP = false, autoSaveFull = false;
 function autosaveSoon(full) {   // full = a game finished / left / a week went by: everything is written, right after the next page paints. No arg = a settings / roster change (light, debounced)
   if (full) autoSaveFull = true;
@@ -778,13 +777,13 @@ function rosterClick(pt) {
       if (inBtn(pt, ROSTER_TITLE_BTN) || inBtn(pt, ROSTER_TABS.off) || inBtn(pt, HOF_ROSTER_BTN) || inBtn(pt, BUY_SPOT_BTN) || inBtn(pt, UPG_BTN) || inBtn(pt, UPG_ALL_BTN)) return;
       if (inBtn(pt, ROSTER_VIEW_TAB) && (dcg.st || rosterView.side !== 'off')) return;
     }
-    if (wsdFrOn() && unlOn('league') && inBtn(pt, ROSTER_TITLE_BTN)) { if (!suspended) wsdRM = { team, fresh: true }; return; }   // (v0.81: a franchise's roster title = the EDIT menu)
+    if (wsdFrOn() && unlOn('league') && inBtn(pt, ROSTER_TITLE_BTN)) { if (!suspended) wsdRM = { team, fresh: true }; return; }   // (a franchise's roster title = the EDIT menu)
     if (unlOn('league') && inBtn(pt, ROSTER_TITLE_BTN)) { teamPick = 'roster'; pickConf = NFL[team].conf.slice(0, 3); return; }   // (the title: look at any team's roster)
     if (rosterView.side !== 'upg' && inBtn(pt, ROSTER_TABS.off)) { rosterView.side = rosterUI.side = rosterView.side === 'off' ? 'def' : 'off'; rosterView.pos = null; rosterView.page = 0; rosterUISave(); return; }   // OFFENSE <-> DEFENSE
     if (rosterView.side === 'off' && !rosterView.statsOnly && unlOn('form') && inBtn(pt, ROSTER_VIEW_TAB)) { rosterUI.view = rosterUI.view === 'form' ? 'simple' : 'form'; rosterView.page = 0; rosterUISave(); return; }   // FORMATION <-> SIMPLE
     if (own && !rosterView.statsOnly && unlOn('upg') && rosterView.side === 'upg' && upgTotal(team) > 0 && inBtn(pt, UPG_ALL_BTN)) {   // UPGRADE ALL: one random attribute for every player with an upgrade ready
       let n = 0;
-      for (const p of [...(ROSTER[team] || [])]) {   // (a copy: upgradeAttr re-sorts the group, which used to make the loop skip players)
+      for (const p of [...(ROSTER[team] || [])]) {
         while (p.upg > 0) {
           const open = (ATTRS[p.group] || []).filter(a => upgOpen(p, a));
           if (!open.length || !upgradeAttr(team, p, open[Math.floor(Math.random() * open.length)])) break;
@@ -890,7 +889,7 @@ const traitChoices = c => traitPool(coordRole(c)).filter(t => t !== c.trait);   
 function staffMigrate() {   // old saves: renamed traits, doubled traits (every staff entry; trainers keep their own Physio)
   for (const s of Object.values(STAFF)) { traitMig(s.oc); traitMig(s.dc); if (s.sc) { traitMig(s.sc.off); traitMig(s.sc.def); } if (s.tr) { traitMig(s.tr.off, true); traitMig(s.tr.def, true); } }
   if (career.prac && career.prac.tr) { traitMig(career.prac.tr.off, true); traitMig(career.prac.tr.def, true); }
-  // v0.66: anyone still without an age gets one read from his face (faces are never changed here: only the yearly step ages them)
+  // anyone still without an age gets one read from his face (faces are never changed here: only the yearly step ages them)
   for (const s of Object.values(STAFF)) { staffAged(s.oc, 'oc'); staffAged(s.dc, 'dc'); if (s.hc) staffAged(s.hc, 'hc'); if (s.sc) { staffAged(s.sc.off, 'so'); staffAged(s.sc.def, 'sd'); } if (s.tr) { staffAged(s.tr.off, 'to'); staffAged(s.tr.def, 'td'); } }
   if (career.prac && career.prac.tr) { staffAged(career.prac.tr.off, 'to'); staffAged(career.prac.tr.def, 'td'); }
   try { careerAge(); } catch (e) {}
@@ -1089,7 +1088,7 @@ function staffHC(c, mine, col, INK) {
   }
 }
 function staffTraitRow(c, col) {   // a coordinator's trait: what it does, then the upgrade / second-trait buttons (the bottom band)
-  if (!unlOn('book')) return;   // (v0.77: staff traits open with PLAYBOOKS; they still work before that)
+  if (!unlOn('book')) return;   // (staff traits open with PLAYBOOKS; they still work before that)
   const D = STAFF_DIAG, INK = '#3b3320';
   staffLabel('TRAIT', STAFF_X, D.bandY + 4);
   const lv = traitOn(c, c.trait);
@@ -1106,7 +1105,7 @@ function staffTraitRow(c, col) {   // a coordinator's trait: what it does, then 
   } else if (traitUpReady(c)) menuBtn(TRAIT_UP_BTN, `UPGRADE ${c.trait.toUpperCase()} TO ${'I'.repeat((c.tlvl || 1) + 1)}`, IN_GAME_PAPER.green, 18);
 }
 function staffOC(c, team, col, INK) {
-  const D = STAFF_DIAG, B = D.board, t = tendOf(team), pass = t.pass, GR = '#dfe9cf';
+  const D = STAFF_DIAG, B = D.board, t = tendOf(team), pass = t.pass;
   // his favorite formation (FORMS, ocFavForm), drawn on the board; his go-to run and pass call from it (a weak OC's can be a bad pairing)
   const fav = ocFavForm(team), calls = ocCalls(team, fav), fx = B.x, fy = D.y + 24, fw = 340, fh = 186;
   staffLabel(`FAVORITE FORMATION: ${fav.short} (${fav.pers} PERS.)`, B.x, D.y + 10);
@@ -1193,18 +1192,18 @@ function drawStaff() {
       menuBtn(STAFF_CARDS[i], '', FOLDER.manila, 20, b => drawStaffCard(b, c, team));
     });
     // (no cap display here: the bottom row is TRADES / FREE AGENTS / HIRING BOARD / the +25M cap button)
-    foRow(team);   // (v0.77: TRADES / FREE AGENTS / STAFF & HIRING / DRAFT BOARD as they open, centred; locked ones off screen)
+    foRow(team);   // (TRADES / FREE AGENTS / STAFF & HIRING / DRAFT BOARD as they open, centred; locked ones off screen)
     if (FOT.tab === 'staff') drawConSmall();
     for (const b of [...FO_ROW_ON, BACK_BTN]) foDivider(b);   // (index-card dividers standing at the drawer's front edge)
-    if (FO_ROW_ON.includes(FO_HIRE_BTN)) menuBtn(FO_HIRE_BTN, 'STAFF & HIRING', RES.bright, 20);   // (v0.58: the staff screen, which has its own HIRING BOARD)
+    if (FO_ROW_ON.includes(FO_HIRE_BTN)) menuBtn(FO_HIRE_BTN, 'STAFF & HIRING', RES.bright, 20);   // (the staff screen, which has its own HIRING BOARD)
     if (unlOn('scouts')) { menuBtn(CAP_UP_BTN, 'DRAFT BOARD', xpcOn() ? RES.bright : CARD_GRAY, 20, null, xpcOn()); unlFlash(CAP_UP_BTN, 'scouts'); }   // (where TEAM UPGRADES was: the midseason draft board, your franchise only)
     if (unlOn('fa')) { menuBtn(FO_FA_BTN, 'FREE AGENTS', RES.bright, 20); unlFlash(FO_FA_BTN, 'fa'); }
     if (unlOn('trade')) { menuBtn(FO_TR_BTN, 'TRADES', RES.bright, 20); if (team === MATCH.you) redDot(FO_TR_BTN, offersNew()); }
     drawCapFx();
   } else drawStaffFolder(team, staff);
   if (staffView.sel >= 1 && team === MATCH.you && season && !exhibition) menuBtn(STAFF_HIRE_BTN, 'HIRING BOARD', RES.bright, 20);
-  if (staffView.sel >= 1 && team === MATCH.you && season && !exhibition && xpcOn() && unlOn('book')) menuBtn(BOOK_BTN, 'PLAYBOOK', '#fff3a0', 22);   // (v0.64: his binder)
-  if (staffView.sel === 0 && team === MATCH.you && season && !exhibition) { const ok = jobsOn() || !!season.offseason; menuBtn(MOVE_BTN, 'JOB MARKET', ok ? RES.bright : CARD_GRAY, HC_ROW.fs, null, ok); }   // (v0.78: all year)
+  if (staffView.sel >= 1 && team === MATCH.you && season && !exhibition && xpcOn() && unlOn('book')) menuBtn(BOOK_BTN, 'PLAYBOOK', '#fff3a0', 22);   // (his binder)
+  if (staffView.sel === 0 && team === MATCH.you && season && !exhibition) { const ok = jobsOn() || !!season.offseason; menuBtn(MOVE_BTN, 'JOB MARKET', ok ? RES.bright : CARD_GRAY, HC_ROW.fs, null, ok); }   // (all year)
   if (staffView.sel === 0 && team === MATCH.you && season && !exhibition) menuBtn(RETIRE_BTN, career.retired ? 'RETIRED' : 'RETIRE', career.retired ? CARD_GRAY : RES.bright, HC_ROW.fs, null, !career.retired);
   if (staffView.sel === 0 && team === MATCH.you && season && !exhibition && !career.retired) menuBtn(HC_FACE_BTN, 'FACE', RES.bright, HC_ROW.fs);
   if (redUI.on) drawRedPick();
@@ -1245,7 +1244,7 @@ function redClick(pt) {
 const STAFF_HIRE_BTN = { x: 930, y: 628, w: 290, h: 56 };
 const FO_HIRE_BTN = { x: 20, y: 636, w: 270, h: 64 };   // front office main page: STAFF & HIRING (the staff screen, 'hire'; BACK returns here)
 const FO_FA_BTN = {}, FO_TR_BTN = {};   // (FO_* = the front office's bottom-row copies)
-const FO_ROW = { c: 690, w: 270, gap: 16, y: 636, h: 64, off: -9999 }, FO_ROW_ON = [];   // (v0.77: the front office's bottom row, centred on c; FO_ROW_ON = the buttons drawn this paint)
+const FO_ROW = { c: 690, w: 270, gap: 16, y: 636, h: 64, off: -9999 }, FO_ROW_ON = [];   // (the front office's bottom row, centred on c; FO_ROW_ON = the buttons drawn this paint)
 function foRow(team) {
   const R = FO_ROW, all = [FO_TR_BTN, FO_FA_BTN, FO_HIRE_BTN, CAP_UP_BTN]; FO_ROW_ON.length = 0;
   if (unlOn('trade')) FO_ROW_ON.push(FO_TR_BTN); if (unlOn('fa')) FO_ROW_ON.push(FO_FA_BTN); if (season && !exhibition && team === MATCH.you) FO_ROW_ON.push(FO_HIRE_BTN); if (unlOn('scouts')) FO_ROW_ON.push(CAP_UP_BTN);
@@ -1281,11 +1280,11 @@ const FO_ROLES = [null, 'oc', 'dc', 'to', 'td', 'so', 'sd'];   // the card in ea
 let POA = null, foMsg = null;   // the offer popup { team, role, sal, cred }; a line under the cards { t, text }
 const PO_P = { x: 140, y: 100, w: 1000, h: 560 };
 const PO_BTN = { sm: { x: 720, y: 290, w: 58, h: 48 }, sp: { x: 1040, y: 290, w: 58, h: 48 }, cm: { x: 720, y: 356, w: 58, h: 48 }, cp: { x: 1040, y: 356, w: 58, h: 48 }, cancel: { x: 180, y: 576, w: 300, h: 62 }, offer: { x: 800, y: 576, w: 300, h: 62 } };
-const foOn = () => xpcOn() && unlOn('league');   // your franchise only (v0.77: other teams' offices open with THE LEAGUE)
+const foOn = () => xpcOn() && unlOn('league');   // your franchise only (other teams' offices open with THE LEAGUE)
 function foFill(team) {   // another team's staff, filled in the first time it is looked at: a head coach, the coordinators' pay / age / specialty, two trainers, two scouts
   const s = STAFF[team], t = (s.tend || TEND_RAW[team] || 'P S M 3 0 O').split(' ');
-  if (!s.hc || !s.hc.name) s.hc = Object.assign(s.hc || {}, { name: `${pick(NAME_FIRST)} ${pick(NAME_LAST)}`, face: makeFace(Math.random, true) });   // (v0.78: his stars may already be there: cpuHc)
-  staffAged(s.hc, 'hc');   // (v0.66: other teams' head coaches get an age from their face; old saves too)
+  if (!s.hc || !s.hc.name) s.hc = Object.assign(s.hc || {}, { name: `${pick(NAME_FIRST)} ${pick(NAME_LAST)}`, face: makeFace(Math.random, true) });   // (his stars may already be there: cpuHc)
+  staffAged(s.hc, 'hc');   // (other teams' head coaches get an age from their face; old saves too)
   for (const r of ['oc', 'dc']) { const p = s[r]; if (!p.spec) p.spec = r === 'oc' ? (t[0] === 'P' ? 'PASS-HEAVY' : 'RUN-HEAVY') : t[2] === 'L' ? 'COVERAGE' : t[2] === 'H' && t[4] === '1' ? 'BLITZ-HAPPY' : 'RUN-STOPPER'; hireFill(p, r); if (p.quirk === undefined) p.quirk = hireQuirk(r); }
   if (!s.tr) s.tr = { off: pracTrainerNew('off'), def: pracTrainerNew('def') };
   scoutsOf(team);
@@ -1293,7 +1292,7 @@ function foFill(team) {   // another team's staff, filled in the first time it i
 }
 const foGet = (team, role) => { const s = foFill(team), side = HIRE_ROLE[role].side; return role === 'oc' || role === 'dc' ? s[role] : isScout(role) ? s.sc[side] : s.tr[side]; };
 function foSet(team, role, p) { const s = STAFF[team], side = HIRE_ROLE[role].side; if (role === 'oc' || role === 'dc') { s[role] = p; recalcTeamStars(); } else if (isScout(role)) s.sc[side] = p; else s.tr[side] = p; }
-// v0.64 scouting another team's staff: a card is redacted until scouted (POACH.scoutK of the poach's least credits, at least 1); a report lasts the season
+// scouting another team's staff: a card is redacted until scouted (POACH.scoutK of the poach's least credits, at least 1); a report lasts the season
 // (LEAGUE.foScout = { y: year, n: [names] }: by name, so it survives him moving teams or being replaced). DOS = the open dossier { team, role, t0, fresh }.
 let DOS = null;
 const DOS_P = { x: 170, y: 70, w: 940, h: 600 };
@@ -1331,7 +1330,7 @@ function drawDossier() {   // the scout report: a manila dossier, the photo clip
   const lv = traitOn(p, p.trait), s = STAFF[DOS.team] || {}, t = (s.tend || TEND_RAW[DOS.team] || 'P S M 3 0 O').split(' '), w = { O: 'OFTEN', S: 'SOMETIMES', R: 'RARELY', H: 'HIGH', M: 'MEDIUM', L: 'LOW' };
   const rows = [['ROLE', HIRE_ROLE[DOS.role].label], ['TRUE STARS', `${p.stars} ★`], ['TRAIT', p.trait ? `${p.trait} ${'I'.repeat(lv)}${p.trait2 ? ' + ' + p.trait2 : ''}` : '-'], ['QUIRK', p.quirk || 'NONE'], ['SPECIALTY', p.spec || '-'],
     ['TENDENCIES', DOS.role === 'oc' ? `${t[0] === 'P' ? 'PASS' : 'RUN'} FIRST, 4TH: ${w[t[1]]}` : DOS.role === 'dc' ? `BLITZ ${w[t[2]]}, COVER ${t[3]}, ${t[5] === 'P' ? 'PRESS' : 'OFF'}` : '-'],
-    ['GO-TO CALLS', DOS.role === 'oc' ? ocCalls(DOS.team, ocFavForm(DOS.team)).map(c => c.n).join(', ') : DOS.role === 'dc' && DCALL.on ? `${DC_FAMS[dcFamOf(p)].name}: ${dcBookOf(p).slice(0, 3).map(covShow).join(', ')}` : '-'],   // (DC: his scheme family + favourite calls, defense prompt 3) ['CONTRACT', `${yrWord(p.years)} AT $${(p.sal || 0).toFixed(1)}M`],
+    ['GO-TO CALLS', DOS.role === 'oc' ? ocCalls(DOS.team, ocFavForm(DOS.team)).map(c => c.n).join(', ') : DOS.role === 'dc' ? `${DC_FAMS[dcFamOf(p)].name}: ${dcBookOf(p).slice(0, 3).map(covShow).join(', ')}` : '-'],   // (DC: his scheme family + favourite calls, defense) ['CONTRACT', `${yrWord(p.years)} AT $${(p.sal || 0).toFixed(1)}M`],
     ['POACH CHANCE', poachWord(poachP(p, DOS.team, r1(p.sal * POACH.minRaise), poachCredMin(p)))]];
   rows.forEach(([l, v], i) => line(l, v, i));
   if (a > 1.2) conStamp(P.x + 150, P.y + 300, 'SCOUTED', FOLDER.stamp, -0.18, 26);
@@ -1351,7 +1350,7 @@ const poachLocked = p => (p.lock || 0) > poachNow();
 const poachCredMin = p => POACH.credMin + Math.round(POACH.credStar * p.stars);
 function poachP(p, team, sal, cred) {   // chance he says yes: how far the offer beats his pay, minus his stars and his team's winning
   let w = 0.5; try { const T = seasonTable()[team]; if (T && T.w + T.l + T.t) w = winPct(T); } catch (e) {}
-  const q = p.quirk === 'Loyal' ? STAFF_QUIRKS.Loyal.poach : p.quirk === 'Climber' ? STAFF_QUIRKS.Climber.poach : 1;   // (v0.64 quirks: Loyal stays put, a Climber listens)
+  const q = p.quirk === 'Loyal' ? STAFF_QUIRKS.Loyal.poach : p.quirk === 'Climber' ? STAFF_QUIRKS.Climber.poach : 1;   // (Loyal stays put, a Climber listens)
   return Math.max(POACH.pMin, Math.min(POACH.pMax, (POACH.base + POACH.perRaise * (sal / p.sal - POACH.minRaise) + POACH.perCred * (cred - poachCredMin(p)) - POACH.perStar * (p.stars - 1) - POACH.perWin * (w - 0.5)) * q));
 }
 function poachOpen(team, role) { const p = foGet(team, role); POA = { team, role, sal: r1(p.sal * POACH.minRaise), cred: poachCredMin(p) }; }
@@ -1379,7 +1378,7 @@ function foCard(i, team, c, label, lines, role) {
   ctx.save(); ctx.beginPath(); ctx.arc(ax, ay, 40, 0, Math.PI * 2); ctx.fillStyle = mixHex(main, 0.72, 255); ctx.fill(); ctx.clip(); drawAvatar(c.face, ax, ay, 37, { shirt: !role || off ? '#2a62b0' : '#b82a30' }); ctx.restore();
   ctx.beginPath(); ctx.arc(ax, ay, 40, 0, Math.PI * 2); ctx.strokeStyle = RES.line; ctx.lineWidth = 2; ctx.stroke();
   ctx.fillStyle = RES.line; ctx.font = `bold ${big ? 20 : 17}px monospace`; ctx.textAlign = 'left'; ctx.fillText(c.name, b.x + 106, b.y + 62, b.w - 116);
-  if (role && foOn() && !foScouted(c)) {   // (v0.64: redacted until you scout him: name, role and a star range only)
+  if (role && foOn() && !foScouted(c)) {   // (redacted until you scout him: name, role and a star range only)
     ctx.fillStyle = RES.line; ctx.font = 'bold 16px monospace'; ctx.fillText(foStarRange(c), b.x + 106, b.y + 88);
     ctx.fillStyle = '#111111'; ctx.fillRect(b.x + 106, b.y + 103, Math.min(200, b.w - 120), 16);
     lines.filter(Boolean).slice(0, big ? 5 : 3).forEach((l, j) => ctx.fillRect(b.x + 16, b.y + 138 + j * 19, Math.min(b.w - 32, 120 + (strHash(l) % 160)), 14));
@@ -1451,7 +1450,7 @@ function foClick(pt) {
   if (inBtn(pt, BACK_BTN)) { staffView.team = null; return; }
   if (inBtn(pt, FO_TITLE_BTN)) { teamPick = 'front'; pickConf = NFL[team].conf.slice(0, 3); return; }
   for (let i = 1; i < FO_ROLES.length; i++) if (inBtn(pt, FO_POACH[i]) && (i < 5 || scoutsOn())) {
-    if (foOn()) { foScout(team, FO_ROLES[i], FO_POACH[i]); return; }   // (v0.64: SCOUT / REPORT -> the dossier, POACH from there)
+    if (foOn()) { foScout(team, FO_ROLES[i], FO_POACH[i]); return; }   // (SCOUT / REPORT -> the dossier, POACH from there)
     if (!poachLocked(foGet(team, FO_ROLES[i]))) { poachOpen(team, FO_ROLES[i]); return; }
   }
 }
@@ -1470,7 +1469,7 @@ function bookBudget(c, kind) {   // pencils ('pens') / circles and cross-outs ('
   if (kind === 'pens') { n += TRAIT_BY['Mad Scientist'].pens[traitOn(c, 'Mad Scientist') - 1] || 0; if (c.quirk === 'Stubborn') n += STAFF_QUIRKS.Stubborn.pens; }
   return Math.max(0, n);
 }
-const bookUsed = (c, what) => { const b = bookOf(c); return what === 'circle' ? Object.values(b.m).filter(v => v === 1).length : what === 'cross' ? Object.values(b.m).filter(v => v === -1).length : (OC_LV.on ? bookPensR(c, b) : Object.keys(b.r).length) + Object.keys(b.j).length; };
+const bookUsed = (c, what) => { const b = bookOf(c); return what === 'circle' ? Object.values(b.m).filter(v => v === 1).length : what === 'cross' ? Object.values(b.m).filter(v => v === -1).length : (bookPensR(c, b)) + Object.keys(b.j).length; };
 // --- binder v0.82 (offense job 1.3, OC_LV.on): his level, route pencils (one level up = 2), concept stamps (a whole side = 1), read numbers, beats chips, full-field calls
 const bookOcL = c => Math.ceil((c && c.stars || 1) - 1e-6) + (traitOn(c, 'Mad Scientist') ? 1 : 0);
 const BOOK_PEN_LIST = ['hitch', 'slant', 'flat', 'go', 'speedOut', 'curl', 'drag', 'seam', 'dig', 'post', 'corner', 'comeback', 'out', 'stick', 'snag', 'hook', 'whip', 'wheel', 'deepOut',
@@ -1548,10 +1547,10 @@ const BOOK_SIT = [   // the defensive binder's tabs (defSheet's situations, disp
 const BOOK_SLOTS = ['cbT', 'sT', 'lbW', 'lbM', 'lbS', 'sB', 'cbB'];
 const BOOK_ROLE = { cbT: 'cbS', sT: 'ss', lbW: 'sam', lbM: 'mike', lbS: 'will', sB: 'fs', cbB: 'cbW' };   // (DEF_CALLS roles on the defense page: strength drawn on top)
 const BOOK_SIT_TAG = { '3RD & SHORT': 'short', '3RD & LONG': 'tl', 'RED ZONE': 'rz', 'BACKED UP': 'backed', 'LATE GAME': 'two' };   // (a situation tab's DC_TAGS situation)
-const BOOK_DEF_TABS = [{ n: 'BASE', base: true }, ...BOOK_SIT, { n: 'PRESSURES', pr: true }];   // (defense prompt 3: BASE, the situations, PRESSURES)
+const BOOK_DEF_TABS = [{ n: 'BASE', base: true }, ...BOOK_SIT, { n: 'PRESSURES', pr: true }];   // (BASE, the situations, PRESSURES)
 const BOOK_DTABS = [], bookTabD = i => BOOK_DTABS[i] || (BOOK_DTABS[i] = { x: 40 + i * 128, y: 72, w: 122, h: 36 });
 function bookDefCovs(c, ti) {   // { call: bar weight } on this tab, from his playbook (DCALL off: the old printed calls)
-  const T = BOOK_DEF_TABS[ti] || BOOK_DEF_TABS[0], tg = BOOK_SIT_TAG[T.n], w = {}, B = DCALL.on ? dcBookOf(c) : Object.keys(BOOK_JOBS);
+  const T = BOOK_DEF_TABS[ti] || BOOK_DEF_TABS[0], tg = BOOK_SIT_TAG[T.n], w = {}, B = dcBookOf(c);
   let n = 0;
   for (const k of B) {
     const D = DEF_CALLS[k];
@@ -1594,7 +1593,7 @@ function bookCalls(team, fid) {   // a formation page's calls: [{ name, kind 'pa
   const C = LIVE_CALLS[fid], sk = ocSkillOf(team), lp = ([a, b]) => a + (b - a) * sk, c = (STAFF[team] || {}).oc, mk = n => { const v = c && c.book && c.book.m[`${fid}|${n}`]; return v === 1 ? BOOK.moreK : v === -1 ? 0 : 1; };
   const L = [...C.good.map(n => ({ name: n, kind: 'pass', good: true, w: lp(LIVE_FIT.good) * mk(n) })), ...C.bad.map(n => ({ name: n, kind: 'pass', good: false, w: lp(LIVE_FIT.bad) * mk(n) })),
     ...Object.entries(C.run || {}).map(([k, w]) => ({ name: k, kind: 'run', good: true, w: lp(LIVE_FIT.run) * w * mk(k) })), ...(C.badRun || []).map(k => ({ name: k, kind: 'run', good: false, w: lp(LIVE_FIT.badRun) * mk(k) })),
-    ...(OC_LV.on ? bookFullCalls(team).map(x => ({ name: x.name, kind: 'pass', good: true, w: lp(LIVE_FIT.good) * OC_LV.full * mk(x.name) })) : [])];   // (v0.82: his whole-field concepts)
+    ...(bookFullCalls(team).map(x => ({ name: x.name, kind: 'pass', good: true, w: lp(LIVE_FIT.good) * OC_LV.full * mk(x.name) })))];   // (his whole-field concepts)
   const mx = Math.max(0.01, ...L.map(x => x.w)); L.forEach(x => { x.f = x.w / mx; }); return L;
 }
 const bookCallLabel = x => x.kind === 'run' ? ((SCHEMES[x.name] && SCHEMES[x.name].name) || x.name).toUpperCase() : x.name.toUpperCase();
@@ -1608,7 +1607,7 @@ function bookSlotXY(f, x, y, w, h, s, L) {   // the same math as drawFormation (
   const los = L ? L.los : y + h * 0.27, sx = w / 41, sy = L ? L.sy : (h - (los - y) - 72) / 7.2, r = 15, lat = v => Math.sign(v) * (Math.min(Math.abs(v), 5) * 2 + Math.max(0, Math.abs(v) - 5) * 0.85);
   return { px: x + w / 2 + lat(s.w) * sx, py: los + (s.on ? r + 2 : r + 2 + s.d * sy), los, sx };
 }
-// v0.70 the page fits the play: offense = the line of scrimmage low enough that the deepest route end fits above it and the deepest back (and his name) just below;
+// the page fits the play: offense = the line of scrimmage low enough that the deepest route end fits above it and the deepest back (and his name) just below;
 // defense = the whole picture (deepest zone / safety to the rushers and the QB) centred in the box. Tunables: px margins, backfield px a yard, route px a yard (min / max)
 const BOOK_LAY = { top: 30, bot: 30, bf: 22, names: 34, ydMin: 4, ydMax: 14, edge: 10, run: 26, defPad: 14, defBase: 420 };
 function bookOffLayout(c, f, call) {
@@ -1628,7 +1627,7 @@ function bookArrow(x0, y0, x1, y1, seed, len = 11) {   // (adds a hand-drawn arr
   penLine(x1, y1, x1 - len * Math.cos(a - 0.45), y1 - len * Math.sin(a - 0.45), seed, 0.6); penLine(x1, y1, x1 - len * Math.cos(a + 0.48), y1 - len * Math.sin(a + 0.48), seed + 1, 0.6);
 }
 function bookDefShift(c, cov) {   // px the defense page's printed spots move so the whole call fits the box (BOOK_SPOT / BOOK_REC / BOOK_QB are drawn at LOS = BOOK_LAY.defBase)
-  const D = BOOK_DIAG, L = BOOK_LAY; let top = 1e9, bot = -1e9;
+  const D = BOOK_DIAG; let top = 1e9, bot = -1e9;
   for (const sl of BOOK_SLOTS) { const [, y] = bookSpot(cov, sl), j = bookJob(c, cov, sl); top = Math.min(top, y - 30, j === 'DEEP' ? 170 - 36 : j === 'MID' ? 300 - 28 : j === 'FLAT' ? 350 - 30 : 1e9); bot = Math.max(bot, y + 31); }
   bot = Math.max(bot, BOOK_QB[1] + 12, ...BOOK_REC.map(r => r[1] + 12));
   return Math.round(D.y + D.h / 2 - (top + bot) / 2);
@@ -1648,7 +1647,7 @@ const BOOK_DIAG = { x: 70, y: 124, w: 620, h: 470 };
 const BOOK_PAGE = { x: 32, y: 64, w: 1212, h: 548, band: 46, rx: 700, rule0: 152, ruleGap: 29, margin: 58, coil: 38, tape: [[170, -0.08], [1120, 0.07]] };
 function bookOffRoutes(c, f, call) {   // [{ slot index, route, edited, key }] for the chosen pass call
   const out = [], S = bookSideSlots(f);
-  const fu = CONCEPTS[call] && CONCEPTS[call].full, fr = S[1].length >= S[-1].length ? 1 : -1;   // (v0.82: a whole-field concept = one diagram, the front side has more men)
+  const fu = CONCEPTS[call] && CONCEPTS[call].full, fr = S[1].length >= S[-1].length ? 1 : -1;   // (a whole-field concept = one diagram, the front side has more men)
   for (const k of [1, -1]) { const L = S[k], R = fu ? bookFullR(fu, k === fr, L.length) : bookComboRoutes(call, L.length); if (!R) continue;
     L.forEach((si, i) => { const key = `${f.id}|${call}|${L.length}-${i}`, ed = c && c.book && c.book.r[key]; out.push({ si, route: ed || R[i], edited: !!ed, key, side: k }); }); }
   return out;
@@ -1656,9 +1655,9 @@ function bookOffRoutes(c, f, call) {   // [{ slot index, route, edited, key }] f
 function bookFullR(fu, front, n) { const R = front ? fu.front : fu.back, out = []; for (let i = 0; i < n; i++) out.push(R[Math.min(i, R.length - 1)]); return out; }
 function drawBook() {
   const c = bookCoord(); if (!c) { results.screen = BK.back; return; }
-  const off = BK.role === 'oc', ed = bookCanEdit(), INK = '#3b3320', col = off ? '#2a62b0' : '#b82a30';
+  const off = BK.role === 'oc', ed = bookCanEdit(), col = off ? '#2a62b0' : '#b82a30';
   paperBg();
-  // v0.68 look: a spiral notebook page, not an office binder (cream sheet with a shadow, a crayon band in the side's colour behind the tabs, blue rules
+  // a spiral notebook page, not an office binder (cream sheet with a shadow, a crayon band in the side's colour behind the tabs, blue rules
   // under the calls, a red margin, pencil coils, two tape strips). Same rects as before, so every click still lands where it did.
   const BP = BOOK_PAGE;
   ctx.fillStyle = 'rgba(40,25,5,0.16)'; ctx.fillRect(BP.x + 6, BP.y + 7, BP.w, BP.h);
@@ -1706,7 +1705,7 @@ function drawBookOff(c, ed) {
   }
   else if (sel) {   // a run: T-ends on the blockers on the line, the carrier's path up through the line
     ctx.strokeStyle = '#3b3320'; ctx.lineWidth = 2.2; ctx.beginPath();
-    f.slots.forEach((s, i) => { if (!s.on || s.k === 'C' && false) return; if (!(s.role === 'OL' || s.role === 'TE' || s.role === 'WING')) return; const P = bookSlotXY(f, D.x, D.y, D.w, D.h, s, lay), t = P.py - 15 - BOOK_LAY.run;
+    f.slots.forEach((s, i) => { if (!s.on) return; if (!(s.role === 'OL' || s.role === 'TE' || s.role === 'WING')) return; const P = bookSlotXY(f, D.x, D.y, D.w, D.h, s, lay), t = P.py - 15 - BOOK_LAY.run;
       penLine(P.px, P.py - 17, P.px, t, i * 5 + 3, 0.6); penLine(P.px - 8, t, P.px + 8, t, i * 5 + 4, 0.5); pts.push([P.px - 8, t]); });
     ctx.stroke();
     const bi = f.slots.findIndex(s => s.role === 'RB' || s.k === 'RB' || s.k === 'TB' || s.k === 'HB');
@@ -1715,7 +1714,7 @@ function drawBookOff(c, ed) {
   ctx.restore();
   ctx.textAlign = 'left'; ctx.fillStyle = RES.dim; ctx.font = 'bold 12px monospace';
   ctx.fillText(sel ? (sel.kind === 'pass' ? (ed ? 'TAP A RECEIVER: PENCIL A NEW ROUTE (TAP AGAIN TO CYCLE / ERASE)' : 'HIS ROUTES') : 'A RUN: NO ROUTE EDITS') : 'PICK A CALL TO SEE ITS ROUTES', D.x, D.y + D.h + 6, D.w);
-  if (OC_LV.on && sel && sel.kind === 'pass') bookOffExtras(c, f, sel, lay, ed);
+  if (sel && sel.kind === 'pass') bookOffExtras(c, f, sel, lay, ed);
   calls.forEach((x, i) => {
     const b = bookRow(i), mk = c.book && c.book.m[`${f.id}|${x.name}`];
     menuBtn(b, '', x.name === BK.call ? '#fff3a0' : RES.bright, 14, bb => {
@@ -1729,7 +1728,7 @@ function drawBookOff(c, ed) {
     if (ed) { menuBtn(bookMk(i, 0), '◯', mk === 1 ? '#bcd3ff' : RES.bright, 15); menuBtn(bookMk(i, 1), '✕', mk === -1 ? '#ffc4bc' : RES.bright, 15); }
   });
 }
-function bookOffExtras(c, f, sel, lay, ed) {   // v0.82: beats chips, read numbers, stamp / read buttons
+function bookOffExtras(c, f, sel, lay, ed) {   // beats chips, read numbers, stamp / read buttons
   const D = BOOK_DIAG, cc = CONCEPTS[sel.name], b = bookOf(c), rd = (b.rd && b.rd[`${f.id}|${sel.name}`]) || {}, S = bookSideSlots(f);
   if (cc) { let x = D.x + 8; const y = D.y + D.h - 24;   // the shells it beats: a chip each with a green check
     ctx.font = 'bold 12px monospace'; ctx.textAlign = 'left'; ctx.textBaseline = 'middle';
@@ -1850,7 +1849,7 @@ function bookClick(pt) {
       if (inBtn(pt, bookRow(i))) { BK.call = BK.call === calls[i].name ? null : calls[i].name; return; }
     }
     const sel = calls.find(x => x.name === BK.call), fu = sel && CONCEPTS[sel.name] && CONCEPTS[sel.name].full;
-    if (OC_LV.on && ed && sel && sel.kind === 'pass') {   // (v0.82: concept stamps, read numbers)
+    if (ed && sel && sel.kind === 'pass') {   // (concept stamps, read numbers)
       if (inBtn(pt, BOOK_READ_BTN)) { BK.rdMode = !BK.rdMode; return; }
       if (!fu) for (const k of [1, -1]) if (bookSideSlots(f)[k].length >= 2 && inBtn(pt, BOOK_STAMP[k])) { bookStampClick(c, f, sel.name, k); return; }
     }
@@ -1858,12 +1857,12 @@ function bookClick(pt) {
       const P = bookSlotXY(f, BOOK_DIAG.x, BOOK_DIAG.y, BOOK_DIAG.w, BOOK_DIAG.h, f.slots[R.si], bookOffLayout(c, f, sel.name));
       if (Math.hypot(pt.x - P.px, pt.y - P.py) <= 22) {
         const SL = bookSideSlots(f)[R.side], si = SL.indexOf(R.si);
-        if (OC_LV.on && BK.rdMode) { bookReadClick(c, f, sel.name, R.side, si); return; }
+        if (BK.rdMode) { bookReadClick(c, f, sel.name, R.side, si); return; }
         if (fu) return;   // (a whole-field concept: no pencils on it)
         const pr = bookComboRoutes(sel.name, SL.length)[si], L = bookOcL(c);
-        const list = OC_LV.on ? BOOK_PEN_LIST.filter(r => r !== pr && ROUTES[r] && (ROUTES[r].lv || 1) <= L + 1) : HOT.routes.filter(r => r !== pr && ROUTES[r]);
+        const list = BOOK_PEN_LIST.filter(r => r !== pr && ROUTES[r] && (ROUTES[r].lv || 1) <= L + 1);
         bookCycle(c, 'r', R.key, `${f.id}|${sel.name}|`, [pr, ...list], pr);
-        if (OC_LV.on && bookUsed(c, 'pens') > bookBudget(c, 'pens')) { delete bookOf(c).r[R.key]; foMsg = { t: performance.now(), text: 'NO PENCILS LEFT' }; }
+        if (bookUsed(c, 'pens') > bookBudget(c, 'pens')) { delete bookOf(c).r[R.key]; foMsg = { t: performance.now(), text: 'NO PENCILS LEFT' }; }
         return; }
     }
   } else {
@@ -2038,7 +2037,7 @@ function conAutoExtend(me) {
 // ---- staff
 const conStaff = () => hireRolesAll().map(role => { const c = hireFill(hireGet(role), role); if (c.since == null) c.since = LEAGUE.year; return { role, c }; });
 const conLoyal = c => !c.interim && LEAGUE.year - (c.since == null ? LEAGUE.year : c.since) >= CONTRACT.staff.loyalYrs;
-const conStaffOn = () => contractsOn() && unlOn('poach');   // (v0.77: your staff's deals are yours to run from the second offseason: before that they work as AUTO)
+const conStaffOn = () => contractsOn() && unlOn('poach');   // (your staff's deals are yours to run from the second offseason: before that they work as AUTO)
 const conStaffExt = c => conStaffOn() && !c.interim && (c.years || 0) <= CONTRACT.staff.extendAt;
 const conStaffBuy = c => Math.max(2, buyoutOf(c) + Math.round(c.stars));   // credits a team pays you to take him
 function conStaffAsk(role, c, raised) {
@@ -2178,8 +2177,8 @@ function ngDone() {
   const err = NG.check ? NG.check(NG.me, NG.on) : null;
   if (err) { NG.msg = err; return; }
   const g = NG; NG = null; g.sign(g.me, g.on); autosaveSoon();
-  if (g.kind === 'hc') try { jobStayed(); } catch (e) { console.warn('jobs', e); }   // (v0.78: extending your own deal cools every live offer)
-  if (sndRec('pencil', 1, { ms: SND_USE.signMs, fade: 160, at: Math.random() * SND_USE.penAt })) setTimeout(() => sndRec('stamp', 1, { fade: 80, tag: 'ng' }), SND_USE.signMs); else upgradeSfx();   // (v0.55: signed in pencil, then stamped)
+  if (g.kind === 'hc') try { jobStayed(); } catch (e) { console.warn('jobs', e); }   // (extending your own deal cools every live offer)
+  if (sndRec('pencil', 1, { ms: SND_USE.signMs, fade: 160, at: Math.random() * SND_USE.penAt })) setTimeout(() => sndRec('stamp', 1, { fade: 80, tag: 'ng' }), SND_USE.signMs); else upgradeSfx();   // (signed in pencil, then stamped)
 }
 function ngSend() {
   const N = CONTRACT.neg, v = ngInterest(), err = NG.check ? NG.check(NG.me, NG.on) : null, a = NG.ask;
@@ -2275,7 +2274,7 @@ function drawFoDrawer(peek) {   // the inside of an open filing drawer; peek = t
   ctx.restore();
 }
 function drawFoTabs() {   // hanging-folder tabs on the drawer's top edge (MANAGE CONTRACTS only) + the ? tour
-  if (!contractsOn() || !unlOn('deals')) { FOT.tab = 'staff'; return; }   // (v0.77: the drawer's tabs open with CONTRACTS)
+  if (!contractsOn() || !unlOn('deals')) { FOT.tab = 'staff'; return; }   // (the drawer's tabs open with CONTRACTS)
   FO_TABS.forEach(([id, label], i) => {
     const b = FO_TAB_BTNS[i], on = FOT.tab === id, hov = !NG && !offPop && hoverPt && inBtn(hoverPt, b), y = b.y + (on ? 0 : 4);
     ctx.beginPath(); ctx.moveTo(b.x + 10, y); ctx.lineTo(b.x + b.w - 10, y); ctx.lineTo(b.x + b.w, b.y + b.h + 2); ctx.lineTo(b.x, b.y + b.h + 2); ctx.closePath();
@@ -2704,7 +2703,7 @@ BTN_LABEL_MAT['JOB MARKET'] = BM('jobad');
 // game: the result (head coach), how the offense played (OC) and how the defense played (DC), separately. State: career.goals, career.cxp.
 const GOAL = { base: 3, xp: 25, boost: 1.2, boostMax: 1.5, weights: [3, 3, 2, 1.5, 1] };   // xp = coach XP per goal level; weights = how often levels 1-5 are picked
 const COACH = { hcBase: 1000, hcPer: 500, coBase: 1500, coPer: 1500, win: 40, tie: 20, loss: 8, game: 30, playoff: 150, champ: 300, legend: 1.25, mentor: 1.1,
-  hcGame: 0.35,   // v0.78: the head coach's share of a game's XP (most of his XP is the season payout now)
+  hcGame: 0.35,   // the head coach's share of a game's XP (most of his XP is the season payout now)
   season: { base: 300, win: 18, pct: 120, pf: 0.1, pa: 0.1, min: 150 },   // the end-of-season payout: base + per win + x win % + per point scored - per point allowed (+ COACH.playoff / champ)
   cpu: { lo: 1.5, hi: 4.5, retireAt: 4, retire: 0.12, newLo: 1.5, newHi: 3 } };   // other teams' head coaches: seeded stars, and a 4+ star coach may leave each year (a new one comes in)   // XP a half star (HC) / star (coordinator) costs = base + per x current stars; game = XP for a great game on one side
 const GOAL_DEFS = [   // per level 1-5: min = yards a play needs to count, n = how many (or the total, for cum)
@@ -3019,7 +3018,7 @@ function achFinal() {   // pstFinish, after recFinal: the final whistle
   const me = season.team; if (MATCH.you !== me && MATCH.opp !== me) return;
   const my = achMine(), th = achTheirs(), win = my > th, N = ACH.n, defLive = !simDefOn() && !game.defSimmed;
   for (const id of P) { const d = ACH_BY[id]; if (d && (!d.def || defLive)) achGive(id); }
-  { const opp = MATCH.you === me ? MATCH.opp : MATCH.you; if (win && opp && opp !== me && (career.past || []).some(q => q && q.team === opp)) { achGive('beatOld'); if (MATCH.playoff) achGive('beatOldPo'); } }   // (v0.87: a team you left)
+  { const opp = MATCH.you === me ? MATCH.opp : MATCH.you; if (win && opp && opp !== me && (career.past || []).some(q => q && q.team === opp)) { achGive('beatOld'); if (MATCH.playoff) achGive('beatOldPo'); } }   // (a team you left)
   let ic = 0, pn = 0, to = 0;
   for (const s of ROSTER[me] || []) {
     const g = achLine(s.name, me); if (!g) continue;
@@ -3129,7 +3128,7 @@ function achToastDraw() {   // frame(): the unlock strip, on whatever screen is 
 const ACH_TIER_COL = ['#e94f4f', '#c98a4b', '#b9c2cc', '#f2c84b'], ACH_TIER_NAME = ['', 'BRONZE', 'SILVER', 'GOLD'];   // (0 = a single sticker's own red)
 
 // the list: id, cat, tab, name, cap (one line, 8-10 words), steps (ACH.n key: bronze / silver / gold), def (needs your defense played live),
-// secret (hidden until earned), prog (counted progress: [have, need]), ico (a DOODLE / sticker picture), unl (phase 4: what it unlocks)
+// secret (hidden until earned), prog (counted progress: [have, need]), ico (a DOODLE / sticker picture), unl (what it unlocks)
 const ACH_DEFS = [];
 function achDef(tab, id, name, cap, o) { ACH_DEFS.push(Object.assign({ id, cat: 'fr', tab, name, cap }, o || {})); }
 (() => {
@@ -3199,7 +3198,7 @@ function achDef(tab, id, name, cap, o) { ACH_DEFS.push(Object.assign({ id, cat: 
   for (const g of ACH.groups) achDef(R, 'pos' + g, '5-STAR ' + g, 'Finish a full season with a five star ' + g + ' starting', { grp: g });
   achDef(R, 'posAll', 'FULL HOUSE', 'A five star starter at every position group', { steps: [ACH.groups.length], prog: () => [ACH.groups.filter(g => achHas('pos' + g)).length, ACH.groups.length] });
   achDef(C, 'midJob', 'NEW SHERIFF', 'Take over a new team in the middle of a season');
-  achDef(C, 'beatOld', 'NO HARD FEELINGS', 'Beat a team you used to coach');   // (v0.87 job moves: career.past = the teams you left)
+  achDef(C, 'beatOld', 'NO HARD FEELINGS', 'Beat a team you used to coach');   // (career.past = the teams you left)
   achDef(C, 'beatOldPo', 'SEND THEM PACKING', 'Knock a team you used to coach out of the playoffs');
   achDef(C, 'bloodRing', 'BAD BLOOD', 'Win the title through a team you left');
   achDef(C, 'silverRing', 'REDEMPTION', 'Win a title back with a team you once left');
@@ -3224,7 +3223,7 @@ if (typeof conTag === 'function') { const conTag0 = conTag; conTag = function (p
 // of a newly earned sticker reads the clock (uiNow + menuMoving while it plays). Drag / wheel scrolls the grid.
 const ACH_BTN = { x: W - 244, y: H - 162, w: 214, h: 70 };   // (start screen, bottom right, above HIGHLIGHTS)
 const ACH_PG = { x0: 136, y0: 172, cw: 139, ch: 152, cols: 8, top: 162, bot: 714, r: 42, peelS: 0.9, stagger: 0.22, tilt: 0.08, drop: 90, squash: 0.14, dust: 6, note: { w: 330 },
-  flipS: 0.28,   // (playtest 3: a tap on a tiered sticker flips it to its next tier, this many s)
+  flipS: 0.28,   // (a tap on a tiered sticker flips it to its next tier, this many s)
   wood: { ph: 92, grain: 11, knots: 5, light: ['#b9834f', '#a8743f', '#c08d58'], dark: ['#4a3222', '#3f2a1c', '#523826'], seam: 'rgba(30,15,5,0.55)', line: 'rgba(60,30,10,0.22)' } };   // (the wooden board behind the stickers, baked once)
 const ACH_TAB_COL = { GAME: '#e94f4f', SEASON: '#3d8fd6', LEGACY: '#8e5bd1', STARS: '#f2a33b', COACH: '#3fae6a', SECRET: '#2c2c54' };
 const ACH_LABELS = [[44, 10, 380, 54, -0.012], [44, 108, 194, 42, 0.01]];   // (x, y, w, h, tilt)
@@ -3232,7 +3231,7 @@ const achCatBtn = i => ({ x: 640 + i * 186, y: 12, w: 176, h: 46 });
 const achTabBtn = i => ({ x: 250 + i * 170, y: 106, w: 160, h: 46 });
 let ACHP = null;   // { cat, tab, sc (scroll), max, sel (tapped id), drag, pt (peel start per id), pq }
 function achOpen(back) { ACHP = { back: back || null, cat: achCats()[0], tab: ACH.tabs[0], sc: 0, max: 0, sel: null, drag: null, moved: false, pt: {}, pq: 0, spr: {}, fresh: {}, view: {}, flip: null, bg: null }; achSeeAll(ACHP); results.screen = 'ach'; }
-function achSeeAll(P) {   // (playtest 3: opening the page clears every tally; the new stickers still peel in when they scroll into view: P.fresh)
+function achSeeAll(P) {   // (opening the page clears every tally; the new stickers still peel in when they scroll into view: P.fresh)
   const A = achData(); let n = 0; for (const id in A.got) if (!A.seen.includes(id)) { A.seen.push(id); P.fresh[id] = 1; n++; }
   if (n) achSave();
 }
@@ -3256,8 +3255,8 @@ function achWoodBg(P) {   // baked once a page visit (PAD-wide), again only if P
   if (!c) { c = P.bg = ctxBake(-PAD, 0, W + 2 * PAD, H, () => achWoodDraw(dk)); c.pad = PAD; c.dk = dk; }
   if (c.width && c.height) ctx.drawImage(c, c._x, c._y, c._w, c._h);
 }
-function achClose() { if (ACHP) { for (const k in ACHP.spr) freeCanvas(ACHP.spr[k]); if (ACHP.bg) freeCanvas(ACHP.bg); } const bk = ACHP && ACHP.back; ACHP = null; results.screen = bk || 'start'; }   // (opened from the unlock strip: back to the screen it was on)
-function achUnseen(cat, tab) { const A = achData(); let n = 0; for (const id in A.got) { const d = ACH_BY[id]; if (d && !A.seen.includes(id) && (cat == null || d.cat === cat) && (tab == null || d.tab === tab)) n++; } return n; }   // (playtest 2: cat / tab = only that binder tab's new stickers, for its red dot)
+function achClose() { if (ACHP) { for (const k in ACHP.spr) freeCanvas(ACHP.spr[k]); if (ACHP.bg) freeCanvas(ACHP.bg); } const bk = ACHP && ACHP.back; ACHP = null; results.screen = bk || 'start'; }
+function achUnseen(cat, tab) { const A = achData(); let n = 0; for (const id in A.got) { const d = ACH_BY[id]; if (d && !A.seen.includes(id) && (cat == null || d.cat === cat) && (tab == null || d.tab === tab)) n++; } return n; }   // (cat / tab = only that binder tab's new stickers, for its red dot)
 function achHash(s, k = 0) { let h = 2166136261 ^ k; for (let i = 0; i < s.length; i++) h = Math.imul(h ^ s.charCodeAt(i), 16777619); return ((h >>> 0) % 10000) / 10000; }
 function achShape(tab, r, dx = 0, dy = 0) {   // the die-cut outline by tab
   ctx.beginPath();
@@ -3315,7 +3314,7 @@ function drawAch() {
   for (const [lx, ly, lw, lh, r] of ACH_LABELS) { ctx.save(); ctx.translate(lx + lw / 2, ly + lh / 2); ctx.rotate(r); ctx.fillStyle = 'rgba(0,0,0,0.25)'; ctx.fillRect(-lw / 2 + 4, -lh / 2 + 5, lw, lh); ctx.fillStyle = '#fbf6e6'; ctx.fillRect(-lw / 2, -lh / 2, lw, lh); ctx.restore(); }   // (paper labels under the title and the count)
   ctx.fillStyle = RES.line; ctx.font = 'bold 38px monospace'; ctx.textAlign = 'left'; ctx.textBaseline = 'middle'; ctx.fillText('ACHIEVEMENTS', 60, 37, 400);
   ctx.font = 'bold 22px monospace'; ctx.fillText(`${inCat.filter(d => A.got[d.id]).length} / ${inCat.length} STICKERS`, 56, 129, 172);
-  cats.forEach((c, i) => { menuBtn(achCatBtn(i), ACH.cats[c] || c.toUpperCase(), P.cat === c ? SEL : RES.bright, 20); redDot(achCatBtn(i), achUnseen(c)); });   // (playtest 2: the red tally on the exact category / tab holding new stickers)
+  cats.forEach((c, i) => { menuBtn(achCatBtn(i), ACH.cats[c] || c.toUpperCase(), P.cat === c ? SEL : RES.bright, 20); redDot(achCatBtn(i), achUnseen(c)); });   // (the red tally on the exact category / tab holding new stickers)
   ACH.tabs.forEach((t, i) => { const L = inCat.filter(d => d.tab === t); menuBtn(achTabBtn(i), `${t} ${L.filter(d => A.got[d.id]).length}/${L.length}`, P.tab === t ? SEL : RES.bright, 16); redDot(achTabBtn(i), achUnseen(P.cat, t)); });
   menuBtn(TOUR_Q_BTN, '?', RES.bright, 30);
   menuBtn(BACK_BTN, '', RES.bright, 22, backArrow);
@@ -3381,7 +3380,7 @@ function achNote(d, cx, cy, viewOf) {   // the sticky note: name, the line, when
     if (un) { ctx.font = 'bold 14px monospace'; ctx.fillText('UNLOCKS: ' + un.name, 15, yy + 4, w - 80); try { achUnlPic(un, w - 38, yy + 4, !!g && achTier(d.id) >= (d.steps ? d.steps.length : 1)); } catch (e) {} }
   } finally { ctx.restore(); }
 }
-function achUnlPic(un, x, y, got) {   // a small picture of the unlock (phase 4 fills it)
+function achUnlPic(un, x, y, got) {   // a small picture of the unlock (fills it)
   ctx.save(); ctx.globalAlpha = got ? 1 : 0.45; ctx.strokeStyle = '#3a3a3a'; ctx.lineWidth = 2; ctx.beginPath(); ctx.arc(x, y, 20, 0, Math.PI * 2); ctx.stroke();
   if (typeof un.pic === 'function') un.pic(x, y, 20); ctx.restore();
 }
@@ -3513,7 +3512,7 @@ function upgradeGame() {   // one of your games is over: XP for every starter wh
   LEAGUE.roster.forEach((r, i) => { if (r[2] && STATS[i]) stat.set(r[2], statXP(STATS[i])); });
   for (const p of ROSTER[me] || []) {
     p.gameXP = 0; p.upgThisGame = false;   // (what the end-of-week list shows)
-    const side = OFF_GROUPS.includes(p.group) ? 'off' : 'def', TS = TRAIT_BY['Talent Spotter'];   // v0.64 staff traits: Quarterback Whisperer (QB), Talent Spotter II (young players on his side)
+    const side = OFF_GROUPS.includes(p.group) ? 'off' : 'def', TS = TRAIT_BY['Talent Spotter'];   // Quarterback Whisperer (QB), Talent Spotter II (young players on his side)
     const bm = bm0 * (p.group === 'QB' ? stV('Quarterback Whisperer', 'off') || 1 : 1) * (stT('Talent Spotter', side) >= 2 && (p.age || 30) <= TS.young ? TS.xp : 1);
     upgCash(p);
     if (isOut(p)) continue;
@@ -3522,7 +3521,7 @@ function upgradeGame() {   // one of your games is over: XP for every starter wh
     p.gameXP = Math.round(xp * bm);
     if (p.upgThisGame = upgGain(p, xp * bm)) got.push(p.name);
   }
-  if (got.length) { LEAGUE.upgNew = [...new Set([...(LEAGUE.upgNew || []), ...got])]; unlEv('upg'); }   // (v0.77: the first upgrade earned opens UPGRADES)
+  if (got.length) { LEAGUE.upgNew = [...new Set([...(LEAGUE.upgNew || []), ...got])]; unlEv('upg'); }   // (the first upgrade earned opens UPGRADES)
 }
 function resortGroup(team, group) {   // depth chart: the best player of a group first, after a rating changes
   const R = ROSTER[team], at = R.map((p, i) => p.group === group ? i : -1).filter(i => i >= 0), ps = at.map(i => R[i]).sort((a, b) => scoreOf(b) - scoreOf(a));
@@ -3542,7 +3541,7 @@ function upgradeAttr(team, p, a) {
 // never past his potential). On a coach's page: TRAIN (bank XP -> coachXP, the stars / traits / abilities come from the progression that was there).
 const XPC_COACH_BTN = { x: 100, y: 566, w: 220, h: 46 };
 const xpcCanBuy = () => xpcShow() && !dcg && !(results && rosterReturn === 'draft' && results.screen !== 'home');
-// v0.52: the one XP popup: the first time the bank can buy a potential boost on your roster, your best candidate's card + the bank (said once a career)
+// the one XP popup: the first time the bank can buy a potential boost on your roster, your best candidate's card + the bank (said once a career)
 let xpNudgeAt = 0;
 function xpNudge() {
   if (!xpcOn() || career.xpNudged || !season || tut || exhibition || !unlOn('shop')) return;
@@ -3628,7 +3627,7 @@ function xpcBtn(b, title, price, ok, star) {   // a bank button: what it buys, t
     ctx.save(); if (!can) ctx.globalAlpha = 0.5; xpIcon(bb.x + bb.w / 2 + tw / 2 + r, y - 1, r); ctx.restore();
   }, can);
 }
-// v0.68: ONE green UPGRADE button beside STATS (it replaced POTENTIAL +½★ / UPGRADE +1 under the bar and the ability button on the STATUS note).
+// ONE green UPGRADE button beside STATS (it replaced POTENTIAL +½★ / UPGRADE +1 under the bar and the ability button on the STATUS note).
 // It opens a popup with the three buys; each still goes through its own function (xpcTierUp / xpcBoostPot / xpcQuickUpg: same prices, gates and
 // XPC.confirm). A choice that can't be bought is greyed with the reason. XPC_ONE = the popup's layout.
 const XPC_ONE_BTN = { x: 276, y: 614, w: 176, h: 68 };
@@ -3682,7 +3681,7 @@ function xpcOneClick(p, S, pt) {   // a buyable row: close, then its own buy (wh
 }
 function drawXpcCard(p) {   // the glow on the UPGRADE tab when the XP nudge sent you here (the tab itself is one of drawPlayerPage's folder tabs)
   if (!xpcCanBuy()) return;
-  if (xpNudgeAt && performance.now() - xpNudgeAt < XPC.nudgeGlow * 1000 && xpcPotOpen(p)) { const b = XPC_ONE_BTN, k = 0.5 + 0.5 * Math.sin(performance.now() / 160); ctx.save(); ctx.strokeStyle = XPC.col; ctx.globalAlpha = 0.35 + 0.5 * k; ctx.lineWidth = 4 + 3 * k; ctx.strokeRect(b.x - 5, b.y - 5, b.w + 10, b.h + 10); ctx.restore(); }   // (v0.52: the XP nudge sent you here)
+  if (xpNudgeAt && performance.now() - xpNudgeAt < XPC.nudgeGlow * 1000 && xpcPotOpen(p)) { const b = XPC_ONE_BTN, k = 0.5 + 0.5 * Math.sin(performance.now() / 160); ctx.save(); ctx.strokeStyle = XPC.col; ctx.globalAlpha = 0.35 + 0.5 * k; ctx.lineWidth = 4 + 3 * k; ctx.strokeRect(b.x - 5, b.y - 5, b.w + 10, b.h + 10); ctx.restore(); }   // (the XP nudge sent you here)
 }
 function xpcCardClick(pt, p) {   // true if the UPGRADE button took the click
   if (dlPencilClick(pt)) return true;   // (the career pencil's MORE / LESS)
@@ -3702,7 +3701,7 @@ function drawUpgradeBar(p, x = 690, y = 570, w = 480, wrap = 0, noText = false) 
   penOutline(x, by, w, 10, 5, RES.line, 2);
 }
 // the home screen after a game: who has an upgrade ready, and the big trades around the league
-// v0.51: celebration fines (celebFineRoll, 07) and showboats gone wrong, settled after the game: your players' fines cost credits (never below 0) with the spend
+// celebration fines (celebFineRoll, 07) and showboats gone wrong, settled after the game: your players' fines cost credits (never below 0) with the spend
 // show; every one gets a Post note (the other teams' players: the note only)
 function celFineNews() {
   const F = LEAGUE.celFines || [], lines = [];
@@ -3720,8 +3719,8 @@ function celFineNews() {
 }
 function homeNews() {
   const up = LEAGUE.upgNew || [], tr = LEAGUE.tradeNews || [];
-  if (loadQuiet) { loadQuiet = false; LEAGUE.upgCoins = 0; LEAGUE.xpNew = 0; LEAGUE.xpSim = 0; coinFly = []; coinPending = 0; xpPending = 0; payToFly = 0; payFrom = null; }   // (v0.70: opened from the load screen: already banked, no tokens fly)
-  try { celFineNews(); } catch (e) { console.warn('fines', e); }   // (v0.51: celebration fines from the last game)
+  if (loadQuiet) { loadQuiet = false; LEAGUE.upgCoins = 0; LEAGUE.xpNew = 0; LEAGUE.xpSim = 0; coinFly = []; coinPending = 0; xpPending = 0; payToFly = 0; payFrom = null; }   // (opened from the load screen: already banked, no tokens fly)
+  try { celFineNews(); } catch (e) { console.warn('fines', e); }   // (celebration fines from the last game)
   try { dlHomeNews(); } catch (e) { console.warn('decline news', e); }   // (player decline: the farewell tour note, the unretirement phone)
   if (LEAGUE.upgCoins) {   // maxed-out players paid credits: explained the first time only, then they just fly from the ROSTER button to the credits box
     const n = LEAGUE.upgCoins; LEAGUE.upgCoins = 0;
@@ -3732,10 +3731,10 @@ function homeNews() {
   if (!xpcShow()) { LEAGUE.xpSim = 0; LEAGUE.xpNew = 0; }   // (A14: year 1 banks quietly: no flight, no line, no tour)
   if (LEAGUE.xpSim >= 1) { flyXP(LEAGUE.xpSim, rb); LEAGUE.xpSim = 0; }   // (simulated: no popup, the tokens just fly like xpNew's)
   if (LEAGUE.xpNew >= 1) {   // XP banked by players at their potential: tokens fly from the ROSTER button to the credits box (after any credits)
-    if (!(career.tut && career.tut.xp) && season && !season.offseason) LEAGUE.xpIntro = 1;   // (v0.80 TUTQ: the XP tour comes the first time he EARNS XP from a game)
+    if (!(career.tut && career.tut.xp) && season && !season.offseason) LEAGUE.xpIntro = 1;   // (TUTQ: the XP tour comes the first time he EARNS XP from a game)
     flyXP(LEAGUE.xpNew, rb); LEAGUE.xpNew = 0;
   }
-  const plOf = (name, team) => (ROSTER[team] || []).find(q => q.name === name || q.short === name);   // (v0.52: news popups show player cards)
+  const plOf = (name, team) => (ROSTER[team] || []).find(q => q.name === name || q.short === name);   // (news popups show player cards)
   if (up.length && !LEAGUE.upgTipSeen) { LEAGUE.upgTipSeen = 1; const me = MATCH.you, cards = up.map(n => plOf(n, me)).filter(Boolean).map(p => ({ p, team: me, ico: 'up', icoCol: '#2f9a4a', sub: '+1 READY' }));
     if (cards.length) catPopShow({ title: 'UPGRADES READY', cats: [{ name: 'PRESS +1 ON HIS CARD', cards }], noOpen: true });
     else offPopShow({ title: 'UPGRADES READY', lines: [...wrapLines(up.slice(0, 8).join(', '), 54), '', 'Open the player on your ROSTER and press +1.'] }); }
@@ -3744,15 +3743,15 @@ function homeNews() {
   LEAGUE.upgNew = []; LEAGUE.tradeNews = []; if (season && !season.offseason) LEAGUE.tradeCards = [];   // (in-season deals were told here: the new-season popup shows the offseason ones)
   scoutWeek();
   { const sn = LEAGUE.scoutNews || []; if (sn.length && scoutsOn() && unlOn('scouts')) offPopShow({ title: 'SCOUTING REPORT', lines: [...sn.slice(0, 4).flatMap(t => wrapLines(t, 54)), '', 'Assign your scouts on the FACILITIES campus.'] }); LEAGUE.scoutNews = []; }
-  { const R = LEAGUE.rbk, rx = R ? R.newsX || [] : [], fresh = !!LEAGUE.recFresh;   // the record book (v0.52): only league / franchise marks that really fell, only on the first home screen after a game; ties and chases stay in the Post
-    if (fresh && rx.length && !SETTINGS.hideRecPop && !tutqYear1()) {   // (v0.80: not in a rookie's first year)
+  { const R = LEAGUE.rbk, rx = R ? R.newsX || [] : [], fresh = !!LEAGUE.recFresh;   // the record book: only league / franchise marks that really fell, only on the first home screen after a game; ties and chases stay in the Post
+    if (fresh && rx.length && !SETTINGS.hideRecPop && !tutqYear1()) {   // (not in a rookie's first year)
       const cats = rx.slice(-6).map(r => { const p = r.team ? null : plOf(r.n, r.t);
         return { name: `${r.lg ? 'LEAGUE' : 'FRANCHISE'} ${r.sw.toUpperCase()} RECORD`, lines: [], feat: { card: p ? { p, team: r.t } : null, team: r.t, big: r.v, label: r.l, was: r.oldV, wasBy: r.oldBy ? `(${r.oldBy})` : '', mark: r.own ? 'OWN RECORD' : r.lg ? 'LEAGUE' : 'FRANCHISE', markCol: r.lg ? '#c81b1b' : '#2a62b0' } }; });
       catPopShow({ title: 'RECORD BOOK', cats, hide: 'hideRecPop' });
     }
     if (R && (fresh || !season || season.offseason)) { R.news = []; R.chase = []; R.newsX = []; } }
   LEAGUE.recFresh = 0;
-  const pn = LEAGUE.pracNews || [];   // (v0.52: each battle = the two cards, VS between, the winner stamped; old saves' text lines still show as text)
+  const pn = LEAGUE.pracNews || [];   // (each battle = the two cards, VS between, the winner stamped; old saves' text lines still show as text)
   if (pn.length && !SETTINGS.hideBattlePop && unlOn('battles')) {
     const me = MATCH.you, cats = pn.slice(0, 4).map(b => { if (typeof b === 'string') return { name: 'PRACTICE BATTLE', lines: wrapLines(b, 80) };
       const w = plOf(b.win, me), l = plOf(b.lose, me); if (!w || !l) return { name: `${b.g} BATTLE`, lines: wrapLines(b.line || '', 80) };
@@ -3768,7 +3767,7 @@ function homeNews() {
   const cn = LEAGUE.coachNews || [];
   if (cn.length) offPopShow({ title: 'COACHING STAFF', lines: cn.flatMap(t => wrapLines(t, 54)) });
   LEAGUE.coachNews = [];
-  { const J = LEAGUE.jobs, jn = (J && J.news) || [];   // (v0.78: the job market's week: offers, cooling, pulls, leaks)
+  { const J = LEAGUE.jobs, jn = (J && J.news) || [];   // (the job market's week: offers, cooling, pulls, leaks)
     if (jn.length && jobsOn()) offPopShow({ title: 'JOB MARKET', lines: jn.slice(-5).flatMap(t => wrapLines(t, 54)), btns: [{ label: 'OK' }, { label: 'JOB MARKET', green: true, on: () => jmOpen() }] });
     if (J) J.news = []; }
   { const S = STAFF[MATCH.you] || {}, seen = LEAGUE.staffAlert || (LEAGUE.staffAlert = {}), ready = [];   // a coordinator with a trait upgrade (3 stars) or a second trait (5 stars) waiting: said once each
@@ -3792,7 +3791,7 @@ function homeNews() {
     offPopShow({ title: `${CAP.nudge} CREDITS!`, lines: [`More cap = keep your stars. +${fmtM(CAP.step)}`, `FIRST TIME: ${Math.round((1 - CAP.firstOff) * 100)}% OFF`], more: `You have enough credits for a TEAM UPGRADE. More SALARY CAP (+${fmtM(CAP.step)}) is the best first buy: it lets you keep your stars and sign better players.`, price: { was: CAP.cost, now: capCost() },
       btns: [{ label: 'LATER' }, { label: 'TEAM UPGRADES', green: true, on: () => coinGo(false) }] });
   }
-  try { xpNudge(); } catch (e) { console.warn('xp nudge', e); }   // (v0.52: the one XP popup, once)
+  try { xpNudge(); } catch (e) { console.warn('xp nudge', e); }   // (the one XP popup, once)
   try { postEventShow(); } catch (e) { console.warn('post', e); }   // (a midweek event from the Post)
   offersShow();   // (other teams' offers for your players)
 }
@@ -4052,7 +4051,7 @@ function sugPage(i, L) {
 // --- category popups: a paper card with optional tabs (OFFENSE / DEFENSE), ◂ ▸ arrows between categories and a scrollable body of player cards (and text lines).
 // Used by the home screen's "what's missing" ? and the new-season news. catPopShow({ title, tabs: [{ label, cats }] | cats, tab, noOpen, done }); a category is
 // { name, lines: [text], cards: [{ p, team, sub } | { empty: 'WR' } | { staff, team }] }. A click on a player card opens his page (unless noOpen).
-const CPOP = { x: 70, y: 80, w: 1140, h: 604, top: 176, cols: 3, cw: 270, ch: 248, gap: 24, row: 272, line: 26, featW: 420, win: '#2f7d3a', lose: 'rgba(255,253,244,0.45)' };   // featW / win / lose: v0.52's featured cards (records, practice battles)
+const CPOP = { x: 70, y: 80, w: 1140, h: 604, top: 176, cols: 3, cw: 270, ch: 248, gap: 24, row: 272, line: 26, featW: 420, win: '#2f7d3a', lose: 'rgba(255,253,244,0.45)' };   // featW / win / lose:'s featured cards (records, practice battles)
 const cpHideBtn = () => ({ x: CPOP.x + CPOP.w - 250, y: CPOP.y + CPOP.h - 62, w: 220, h: 44 });   // DON'T SHOW AGAIN (o.hide = the SETTINGS key)
 // a red rubber stamp, rotated (WIN, OWN RECORD, ...)
 function cpStamp(text, cx, cy, col = '#c81b1b', size = 24, rot = -0.2) {
@@ -4074,7 +4073,7 @@ function catPopCtl(o) {
     const c = cats()[S.cat], V = cpView(), items = [], list = c.cards || []; let y = 0;
     for (const t of c.lines || []) { items.push({ kind: 'line', y, t }); y += CPOP.line; }
     if ((c.lines || []).length) y += 10;
-    if (c.feat) {   // (v0.52) a featured layout: one card + its big number (records), or two cards with a VS between them (practice battles)
+    if (c.feat) {   // a featured layout: one card + its big number (records), or two cards with a VS between them (practice battles)
       const F = c.feat, cw = CPOP.cw, ch = CPOP.ch;
       if (F.vs) { const gap = 120, x0 = (V.w - 2 * cw - gap) / 2; items.push({ kind: 'card', d: F.vs[0], x: x0, y, w: cw, h: ch }, { kind: 'card', d: F.vs[1], x: x0 + cw + gap, y, w: cw, h: ch }, { kind: 'vs', x: V.w / 2, y: y + ch / 2, F }); }
       else { const x0 = (V.w - cw - 30 - CPOP.featW) / 2; items.push(F.card ? { kind: 'card', d: F.card, x: x0, y, w: cw, h: ch } : { kind: 'logo', t: F.team, x: x0, y, w: cw, h: ch }, { kind: 'feat', F, x: x0 + cw + 30, y, w: CPOP.featW, h: ch }); }
@@ -4156,10 +4155,10 @@ function catPopCtl(o) {
         }
         else if (d.p) {
           rosterCard(d.p, bb, d.team, null, null);
-          if (d.win === false) { ctx.fillStyle = CPOP.lose; ctx.fillRect(bb.x, bb.y, bb.w, bb.h); }   // (v0.52: the battle's loser fades back, the winner gets the stamp)
+          if (d.win === false) { ctx.fillStyle = CPOP.lose; ctx.fillRect(bb.x, bb.y, bb.w, bb.h); }   // (the battle's loser fades back, the winner gets the stamp)
           if (d.win === true) { cpStamp('WIN', bb.x + bb.w - 58, bb.y + 132, CPOP.win, 26, 0.18); drawDoodle('check', bb.x + 34, bb.y + 34, 40, CPOP.win); }
           if (d.ico) drawDoodle(d.ico, bb.x + bb.w - 28, bb.y + 30, 40, d.icoCol || RES.line);
-          if (d.sub) { ctx.font = 'bold 14px monospace'; ctx.fillStyle = RES.line; ctx.textAlign = 'center'; ctx.textBaseline = 'middle'; ctx.fillText(d.sub, bb.x + bb.w / 2, bb.y + bb.h + 12, bb.w - 16); }   // (under the card, in the row gap: it used to sit on the stars)
+          if (d.sub) { ctx.font = 'bold 14px monospace'; ctx.fillStyle = RES.line; ctx.textAlign = 'center'; ctx.textBaseline = 'middle'; ctx.fillText(d.sub, bb.x + bb.w / 2, bb.y + bb.h + 12, bb.w - 16); }
         }
       }
       popBtnDraw = false;
@@ -4175,7 +4174,7 @@ function catPopCtl(o) {
         return;
       }
       if (inBtn(pt, cpOK())) { offPopClose(); if (o.done) o.done(); return; }
-      if (o.hide && inBtn(pt, cpHideBtn())) { SETTINGS[o.hide] = true; saveSettings(); offPopClose(); if (o.done) o.done(); return; }   // (v0.52: settings can turn it back on)
+      if (o.hide && inBtn(pt, cpHideBtn())) { SETTINGS[o.hide] = true; saveSettings(); offPopClose(); if (o.done) o.done(); return; }   // (settings can turn it back on)
       if (o.tabs) for (let i = 0; i < o.tabs.length; i++) if (inBtn(pt, cpTabBtn(i))) { S.tab = i; S.cat = 0; S.scroll = 0; S.t0 = performance.now(); return; }
       const n = cats().length;
       if (n > 1) for (const d of [0, 1]) if (inBtn(pt, cpArrow(d))) { S.cat = (S.cat + (d ? 1 : -1) + n) % n; S.scroll = 0; S.t0 = performance.now(); return; }
@@ -4207,7 +4206,7 @@ function needsCats(side) {
   return [
     { name: 'EMPTY STARTING SPOTS', lines: empty.length ? ['An unnamed backup plays each of these and drags the rating down a lot.'] : ['Every starting spot is filled.'], cards: empty },
     { name: 'WEAKEST STARTERS', lines: ['Your lowest rated starters: upgrading them lifts the side the most.'], cards: weak.map(p => ({ p, team: me, sub: `${p.group}  ${p.stars} STARS` })) },
-    { name: off ? 'OFFENSIVE COORDINATOR' : 'DEFENSIVE COORDINATOR', lines: co ? [!off && DCALL.on ? `${co.name}: ${co.stars} stars. More stars = smarter calls, bigger playbook.` : `${co.name}: ${co.stars} stars. ${co.stars < SIDE_TIP.coach ? 'A better one (FRONT OFFICE) lifts the whole side.' : 'A solid coordinator.'}`] : ['No coordinator.'], cards: co ? [{ staff: co, team: me }] : [] },
+    { name: off ? 'OFFENSIVE COORDINATOR' : 'DEFENSIVE COORDINATOR', lines: co ? [!off ? `${co.name}: ${co.stars} stars. More stars = smarter calls, bigger playbook.` : `${co.name}: ${co.stars} stars. ${co.stars < SIDE_TIP.coach ? 'A better one (FRONT OFFICE) lifts the whole side.' : 'A solid coordinator.'}`] : ['No coordinator.'], cards: co ? [{ staff: co, team: me }] : [] },
     { name: 'STAR FACTOR', lines: xf.length ? ['Your star factor starters: each one adds a little to the rating.'] : ['NO STAR FACTOR STARTER: each one adds a little to the rating.', ...note], cards: xf.map(p => ({ p, team: me, sub: `${p.group}  ${p.stars} STARS` })) },
   ];
 }
@@ -4273,7 +4272,7 @@ function picksOf(team) {
 }
 function tradeClosed() {   // why trades are shut right now (null = open)
   if (!season) return 'NO SEASON';
-  if (!unlOn('trade')) return 'NOT YET: TRADES OPEN NEXT SEASON';   // (v0.77: the UNLOCKS table)
+  if (!unlOn('trade')) return 'NOT YET: TRADES OPEN NEXT SEASON';   // (the UNLOCKS table)
   if (season.offseason) return null;   // (open through the whole offseason)
   if (tradeDeadOn() && season.week > TRADE.deadline) return `DEADLINE PASSED (AFTER WEEK ${TRADE.deadline})`;   // (season.week = the week to play: open through week deadline's game)
   return null;
@@ -4440,7 +4439,7 @@ let OFFER_INBOX = [];
 // (offers stay 2-4 weeks, then the team moves on)
 const offerLive = o => season && o.exp > season.week && ofA(o.give).every(a => a.kind !== 'player' || ROSTER[season.team].includes(a.p)) && ofA(o.get).every(a => a.kind !== 'player' || ROSTER[o.team].includes(a.p));
 function offersShow() {
-  if (!unlOn('trade')) { PENDING_OFFERS = []; return; }   // (v0.77: no trade offers before TRADES opens)
+  if (!unlOn('trade')) { PENDING_OFFERS = []; return; }   // (no trade offers before TRADES opens)
   OFFER_INBOX = OFFER_INBOX.filter(offerLive);
   if (!PENDING_OFFERS.length) return;
   const fresh = PENDING_OFFERS; PENDING_OFFERS = [];
@@ -4974,7 +4973,7 @@ const RIV_PLAYOFF = new Set(['BUF-KC', 'CIN-KC', 'BAL-KC', 'BUF-CIN', 'JAX-KC', 
 function rivalBadge(a, b) {
   const k = [a, b].sort().join('-');
   if (RIV_SB.has(k)) return 'SUPER BOWL REMATCH';
-  if (!NFL[a] || !NFL[b]) return null;   // (v0.74: an online lobby side with no team yet threw here mid-paint)
+  if (!NFL[a] || !NFL[b]) return null;   // (an online lobby side with no team yet threw here mid-paint)
   if (NFL[a].conf === NFL[b].conf) return 'DIVISIONAL RIVALS';
   if (RIV_CLASSIC.has(k)) return 'CLASSIC RIVALS';
   if (RIV_PLAYOFF.has(k)) return 'PLAYOFF FOES';
@@ -5206,7 +5205,7 @@ function drawMatchupEx() {
   }
   roles.map((role, side) => [UNI_BTNS[side], shown[side], MATCH[role + 'Kit']]).forEach(([b, team, kit]) => {
     menuBtn(b, kit === 'alt' ? 'ALT' : kit.toUpperCase(), RES.bright, 20, undefined, onlMineSide(UNI_BTNS.indexOf(b)));
-    if (!team || !NFL[team] || !NFL[team][kit === 'alt' ? 'alt' : kit]) return;   // (v0.74: an online lobby side with no team yet threw here mid-paint)
+    if (!team || !NFL[team] || !NFL[team][kit === 'alt' ? 'alt' : kit]) return;   // (an online lobby side with no team yet threw here mid-paint)
     const [m, s] = kitColors(team, kit);
     for (let i = 0; i < 4; i++) { const dx = b.x + 10 + i * 24; ctx.fillStyle = '#0b1a3a'; ctx.fillRect(dx - 1, b.y + b.h + 3, 18, 8); ctx.fillStyle = i % 2 ? s : m; ctx.fillRect(dx, b.y + b.h + 4, 16, 6); }
   });
@@ -5228,7 +5227,7 @@ function drawMatchupEx() {
   const tapes = teamTapes();
   roles.forEach((role, side) => {
     const x = HELM_X[side], key = shown[side], mineSide = onlMineSide(side);
-    if (!NFL[key]) return;   // (v0.74: an online lobby side with no team yet threw here mid-paint)
+    if (!NFL[key]) return;   // (an online lobby side with no team yet threw here mid-paint)
     const hov = !!(hoverPt && inBtn(hoverPt, HELM_BTNS[side])) && !shuffling && mineSide;
     const hovCarousel = hov || (!!(hoverPt && (inBtn(hoverPt, PEEK_BTNS[side * 2]) || inBtn(hoverPt, PEEK_BTNS[side * 2 + 1]))) && mineSide);
     // PLAYER / CPU (online: you / opponent), with the CPU's flame meter
@@ -5339,14 +5338,14 @@ function drawMatchupEx() {
 // is bigger with a crown, the underdog is taped up. Scribbled play diagram behind, sticky scouting notes, a stakes stamp, weather in the
 // scene, mascot doodles, and one taped GAME NOTES strip (forecast / uniforms / ball) along the bottom.
 const MT = { slide: 0.8, shake: 0.35, shakePx: 7, tilt: 0.1, bob: 4, big: 1.1, small: 0.94, homeEdge: 0.3, even: 0.4, oddsK: 0.5, restart: 400, flakes: 46, drips: 12,
-  settle: 0.3, inQuiet: 250 };   // (playtest 3: the league tapes, Post photos and the game warm-up wait for the entrance + settle s, and no input in the last inQuiet ms)   // (seconds / px / radians; restart = ms of no drawing before the intro replays)
+  settle: 0.3, inQuiet: 250 };   // (the league tapes, Post photos and the game warm-up wait for the entrance + settle s, and no input in the last inQuiet ms)   // (seconds / px / radians; restart = ms of no drawing before the intro replays)
 const F_UNI = [{ x: 358, y: 646, w: 108, h: 44 }, { x: 474, y: 646, w: 108, h: 44 }], F_BALL = { x: 628, y: 646, w: 136, h: 44 };
 const MT_STRIP = { x: 130, y: 614, w: 650, h: 90 };
 let mtLast = 0, mtT0 = 0, mtSfxT0 = -1;
 let mtInT = 0;   // (the last press / key on any screen: heavy work waits for a quiet hand)
 for (const t of ['pointerdown', 'keydown']) window.addEventListener(t, () => { mtInT = performance.now(); }, true);
 window.addEventListener('pointermove', e => { if (e.buttons) mtInT = performance.now(); }, true);
-let mtAnyT = -1e9;   // (matchup lag job: the last press, key or pointer move of any kind: the league tapes wait LG_TAPE.idleMs after it)
+let mtAnyT = -1e9;   // (the last press, key or pointer move of any kind: the league tapes wait LG_TAPE.idleMs after it)
 for (const t of ['pointerdown', 'pointermove', 'keydown']) window.addEventListener(t, () => { mtAnyT = performance.now(); }, true);
 let mtOn = false, mtEnterT = 0;
 function mtWatch() {   // (every frame, from lgTapeTick, before the paint) the intro plays when the screen comes up, never again while it stays up
@@ -5633,7 +5632,7 @@ function drawMatchupF() {
     ctx.save(); ctx.fillStyle = RES.dim; ctx.font = 'bold 14px monospace'; ctx.textAlign = 'center'; ctx.textBaseline = 'middle';
     ctx.fillText(`${diffTag()}  -  year ${LEAGUE.year || 1}, skill ${Math.round(dy.S * 100)}%, ${tr > 0 ? 'rising' : tr < 0 ? 'easing' : 'steady'}`, W / 2, 712); ctx.restore(); }
   menuBtn(MENU_NEXT, suspended ? 'RESUME ▸' : 'PLAY ▸', IN_GAME_PAPER.green);
-  if (season && unlOn('goalsW') && goalsEnsure()) { menuBtn(GOALS_BTN, 'GOALS', RES.bright, 24); unlFlash(GOALS_BTN, 'goalsW'); }   // (v0.77: weekly goals open after game 2)
+  if (season && unlOn('goalsW') && goalsEnsure()) { menuBtn(GOALS_BTN, 'GOALS', RES.bright, 24); unlFlash(GOALS_BTN, 'goalsW'); }   // (weekly goals open after game 2)
 }
 // a team's stars on the matchup screen: always on the outside of the OFFENSE / DEFENSE label (left team's run left, right team's run right).
 // A partial star is the outermost one, filled on the label's side over an empty outline, so it reads like a half star either way round
@@ -5988,7 +5987,7 @@ function dlFormLines(team, L, people, C, over) {   // over false = the lines (dr
 }
 
 // --- workshop desk
-// WORKSHOP (v0.81): make your own players, teams and leagues on a craft desk. results.screen = 'workshop', state WSD, tunables WS_DESK.
+// WORKSHOP: make your own players, teams and leagues on a craft desk. results.screen = 'workshop', state WSD, tunables WS_DESK.
 // Store (this file's): pocketPasser.ws = { v, cards, teams, leagues: [{ id, name, t, c (spine colours) }], active, tour } (lsPacked, read with lsJson),
 // each league body under pocketPasser.ws.lg.<id> ({ id, name, v, teams: { slotKey: team } }; written by a sliced chore, read in a chore).
 // The engine branch owns the new-career league row, the identity swap and the file format: its functions are only called inside
@@ -6016,9 +6015,9 @@ const WSD_B = {   // desk / editor / binder / box buttons
   cpStock: { x: 36, y: 206, w: 230, h: 46 }, cpMine: { x: 36, y: 258, w: 230, h: 46 }, imp: { x: 130, y: 625, w: 150, h: 80 },
   pgL: { x: 860, y: 625, w: 54, h: 80 }, pgR: { x: 920, y: 625, w: 54, h: 80 }, bpgL: { x: 1000, y: 625, w: 54, h: 80 }, bpgR: { x: 1196, y: 625, w: 54, h: 80 },   // (bottom row: BACK's height)
  
-  extras: { x: 990, y: 560, w: 260, h: 64 }, save: { x: 990, y: 632, w: 260, h: 74 },   // (v0.81 card editor: EXTRAS + SAVE big on the right, the rest along the bottom at BACK's height)
+  extras: { x: 990, y: 560, w: 260, h: 64 }, save: { x: 990, y: 632, w: 260, h: 74 },   // (EXTRAS + SAVE big on the right, the rest along the bottom at BACK's height)
   face: { x: 130, y: 625, w: 132, h: 80 }, exp: { x: 271, y: 625, w: 132, h: 80 }, cimp: { x: 412, y: 625, w: 132, h: 80 },
-  copy: { x: 553, y: 625, w: 132, h: 80 }, out: { x: 835, y: 625, w: 132, h: 80 },   // (v0.81: TAKE OUT up top, RESET beside COPY: WSD_RD.rst)
+  copy: { x: 553, y: 625, w: 132, h: 80 }, out: { x: 835, y: 625, w: 132, h: 80 },   // (TAKE OUT up top, RESET beside COPY: WSD_RD.rst)
   abL: { x: 990, y: 496, w: 84, h: 56 }, abR: { x: 1166, y: 496, w: 84, h: 56 },
   tabCov: { x: 60, y: 30, w: 170, h: 48 }, tabSlv: { x: 240, y: 30, w: 170, h: 48 }, bSave: { x: 700, y: 625, w: 102, h: 80 }, bExp: { x: 810, y: 625, w: 102, h: 80 }, bImp: { x: 920, y: 625, w: 102, h: 80 }, bCopy: { x: 1030, y: 625, w: 102, h: 80 },
   trL: { x: 124, y: 625, w: 40, h: 80 }, trR: { x: 640, y: 625, w: 40, h: 80 },
@@ -6137,14 +6136,14 @@ function wsdNewLeague(kind) {   // a copy of the stock league (or the loaded fra
 // open / close / copy in
 function wsdTourId() { const D = WSD; return !D ? 'workshop' : D.view === 'card' ? 'wsCard' : D.view === 'binder' ? (D.tab === 'slv' ? 'wsSleeves' : 'wsCover') : D.view === 'box' ? 'wsBox' : 'workshop'; }
 const WSD_TOURS = ['workshop', 'wsCard', 'wsCover', 'wsSleeves', 'wsBox'];
-function wsdTourSkip(id) { if (!WSD_TOURS.includes(id) || !WSS) return; const T = WSS.tours || (WSS.tours = {}); T[id] = 1; wsdSave(); }   // (playtest 2: SKIP ends only this page's tour, so the card tour still comes up the first time a card opens)   // (SKIP on any workshop tour: no page tour comes up by itself again; ? still shows them)
+function wsdTourSkip(id) { if (!WSD_TOURS.includes(id) || !WSS) return; const T = WSS.tours || (WSS.tours = {}); T[id] = 1; wsdSave(); }   // (SKIP ends only this page's tour, so the card tour still comes up the first time a card opens)   // (SKIP on any workshop tour: no page tour comes up by itself again; ? still shows them)
 function wsdTourAuto(now) {   // each page's tour runs by itself the first time that page is open (WSS.tours; the old one-tour flag WSS.tour = the desk's)
   const D = WSD; if (!D || !WSS || (typeof tour !== 'undefined' && tour)) return;
   if (D.view === 'binder' && wsdK(D.openT, now || uiNow() || performance.now(), WS_DESK.coverT) < 1) return;   // (after the cover has swung open)
   const T = WSS.tours || (WSS.tours = {}), id = wsdTourId(); if (id === 'workshop' && WSS.tour) T.workshop = 1;
   const fr = ftSeenFresh('wsTours') && !career.seen['ws_' + id];   // (A17: a ROOKIE franchise sees each workshop page's tour again)
   if (T[id] && !fr) return; try { tourStart(id, true); } catch (e) {}
-  if (typeof tour !== 'undefined' && tour && tour.id === id) { T[id] = 1; if (fr) career.seen['ws_' + id] = 1; wsdSave(); }   // (playtest 2 ROOT CAUSE: it was marked seen BEFORE tourStart, which refuses while another tour is up, so a page's tour could be lost for good; now only a tour that really started counts)
+  if (typeof tour !== 'undefined' && tour && tour.id === id) { T[id] = 1; if (fr) career.seen['ws_' + id] = 1; wsdSave(); }   // (ROOT CAUSE: it was marked seen BEFORE tourStart, which refuses while another tour is up, so a page's tour could be lost for good; now only a tour that really started counts)
 }
 function wsdOpen(from) {
   wsdLoad();
@@ -6201,7 +6200,7 @@ function wsdImport(into) {   // into = what is open: a card (a player file repla
   const inp = document.createElement('input'); inp.type = 'file'; inp.accept = '.json,application/json';
   inp.onchange = () => { const f = inp.files && inp.files[0]; if (!f) return; const rd = new FileReader();
     rd.onerror = () => ioToast('COULD NOT READ THE FILE');
-    rd.onload = async () => { let o = null; try { o = JSON.parse(await ioFileText(rd.result)); } catch (e) {}   // (save-size job: gzipped or plain, ioFileText)
+    rd.onload = async () => { let o = null; try { o = JSON.parse(await ioFileText(rd.result)); } catch (e) {}   // (gzipped or plain, ioFileText)
       if (!o || o.app !== IO.app || !o.data || !(o.v >= 1 && o.v <= IO.ver) || !Object.values(WSD_KIND).includes(o.kind)) { ioToast('NOT A WORKSHOP FILE'); return; }
       const d = o.data;
       try {
@@ -6229,7 +6228,7 @@ function wsdType(get, set, max, num, r) {
 }
 function wsdTySet(v) { const T = WSD && WSD.ty; if (!T) return; v = String(v); if (T.num) v = v.replace(/[^0-9.]/g, ''); else v = v.replace(/[^A-Za-z0-9 '\-.]/g, ''); T.set(v.slice(0, T.max)); }
 function wsdTypeEnd() {
-  const D = WSD; if (!D || !D.ty) return; const T = D.ty; D.ty = null; if (T.r && String(T.get()) === '' && T.old) T.set(T.old);   // (nothing written = the old text comes back)
+  const D = WSD; if (!D || !D.ty) return; const T = D.ty; D.ty = null; if (T.r && String(T.get()) === '' && T.old) T.set(T.old);
   if (KB_T && KB_T.done && KB_TOUCH) { KB_T = null; try { kbIn.maxLength = 14; kbSync(); } catch (e) {} }
   if (D.ed && D.ed.p) { wsdRate(D.ed.p); D.ed.p.short = wsdShort(D.ed.p.name); }
 }
@@ -6296,7 +6295,7 @@ function wsdBgTools() {   // (the rest of wsdBgPaint: the stack, the tools)
     ctx.fillStyle = i ? '#efe8d4' : RES.bright; ctx.fillRect(-S.w / 2, -S.h / 2, S.w, S.h); ctx.strokeStyle = '#b9ae92'; ctx.lineWidth = 1.5; ctx.strokeRect(-S.w / 2, -S.h / 2, S.w, S.h);
     ctx.restore();
   }
-  ctx.fillStyle = RES.dim; ctx.font = wsdF(TOUCH ? 28 : 18); ctx.textAlign = 'center'; ctx.textBaseline = 'middle'; ctx.fillText('NEW PLAYER', S.x + S.w / 2, S.y + S.h / 2, S.w - 12);   // (playtest 2: as big as the stack allows on a phone)
+  ctx.fillStyle = RES.dim; ctx.font = wsdF(TOUCH ? 28 : 18); ctx.textAlign = 'center'; ctx.textBaseline = 'middle'; ctx.fillText('NEW PLAYER', S.x + S.w / 2, S.y + S.h / 2, S.w - 12);   // (as big as the stack allows on a phone)
   const pencil = (x, y, len, a, col) => {   // a pencil lying on the desk
     ctx.save(); ctx.translate(x, y); ctx.rotate(a);
     ctx.fillStyle = 'rgba(40,25,10,0.3)'; ctx.fillRect(3, 4, len, 12);
@@ -6323,7 +6322,7 @@ function wsdCopierPaint() {   // (baked: the boxy photocopier with its glass lid
 }
 function wsdBake() {
   const D = WSD, dk = darkOn();
-  if (!D.bg || D.bg._dk !== dk || D.bg._pad !== PAD) { if (D.bg) try { freeCanvas(D.bg); } catch (e) {} D.bg = ctxBake(-PAD, 0, W + 2 * PAD, H, wsdBgPaint); D.bg._dk = dk; D.bg._pad = PAD; /* (playtest 2 ROOT CAUSE: baked 0..W only, so a wide phone's extra sides stayed empty: the wood now runs -PAD .. W + PAD) */ if (D.cop) try { freeCanvas(D.cop); } catch (e) {} D.cop = ctxBake(WS_DESK.copier.x - 4, WS_DESK.copier.y, WS_DESK.copier.w + 30, WS_DESK.copier.h + 14, wsdCopierPaint); try { fpsQuiet(); } catch (e) {} }
+  if (!D.bg || D.bg._dk !== dk || D.bg._pad !== PAD) { if (D.bg) try { freeCanvas(D.bg); } catch (e) {} D.bg = ctxBake(-PAD, 0, W + 2 * PAD, H, wsdBgPaint); D.bg._dk = dk; D.bg._pad = PAD; /* (ROOT CAUSE: baked 0..W only, so a wide phone's extra sides stayed empty: the wood now runs -PAD .. W + PAD) */ if (D.cop) try { freeCanvas(D.cop); } catch (e) {} D.cop = ctxBake(WS_DESK.copier.x - 4, WS_DESK.copier.y, WS_DESK.copier.w + 30, WS_DESK.copier.h + 14, wsdCopierPaint); try { fpsQuiet(); } catch (e) {} }
   const b = D.bg; ctx.drawImage(b, b._x, b._y, b._w, b._h);
 }
 function wsdCopierDraw(now) {   // the copier, shaking twice while a copy comes out
@@ -6366,7 +6365,7 @@ function wsdBox(m, r, active) {   // a shoebox at the back, lid off, binder spin
 }
 function drawWorkshop() {
   const D = WSD; if (!D) { results.screen = 'start'; return; }
-  wsdLay();   // (phone tap job: the phone's tables in while TOUCH is on)
+  wsdLay();   // (the phone's tables in while TOUCH is on)
   const now = uiNow();
   ctx.save();
   try {
@@ -6381,7 +6380,7 @@ function drawWorkshop() {
     menuBtn(TOUR_Q_BTN, '?', RES.bright, 26);
   } catch (e) { console.warn('workshop draw', e); } finally { ctx.restore(); }
 }
-// phone tap job: the desk's two scrolled lists (flick scrollers, 10): the loose cards up / down on the mat (WSD.cSc), the binders sideways (WSD.bSc)
+// the desk's two scrolled lists (flick scrollers, 10): the loose cards up / down on the mat (WSD.cSc), the binders sideways (WSD.bSc)
 function wsdDeskScroll(now) {
   const D = WSD, M = WS_DESK.mini, B = WS_DESK.binder, mt = WS_DESK.mat, sh = WSD_T.shelf;
   if (!D.cSc) D.cSc = flickNew(); if (!D.bSc) D.bSc = flickNew();
@@ -6414,7 +6413,7 @@ function wsdDeskView(now) {
   const L = WSS.leagues, b0 = Math.max(0, L.length - (WS_DESK.box.max - 1));   // the shoeboxes: the newest few + an empty one
   for (let i = b0; i <= L.length; i++) wsdBox(L[i] || null, wsdBoxRect(i - b0), L[i] && WSS.active === L[i].id);
   const T = WSS.teams, B = WS_DESK.binder, nb = B.cols * B.rows, t0 = D.bpg * nb;   // the binders, then one blank one after the last (on the last page only)
-  const sh = TOUCH ? WSD_T.shelf : null, bk = sh ? wsdCover : wsdSpine;   // (phone tap job: covers facing out, scrolled sideways inside the shelf)
+  const sh = TOUCH ? WSD_T.shelf : null, bk = sh ? wsdCover : wsdSpine;   // (covers facing out, scrolled sideways inside the shelf)
   if (sh) { wsdDeskScroll(now); ctx.save(); ctx.beginPath(); ctx.rect(sh.x, sh.y, sh.w, sh.h); ctx.clip(); }
   try { for (let i = 0; i < nb; i++) { const j = t0 + i; if (j > T.length) break; if (j === T.length) { bk(null, wsdBinderRect(i), 'NEW TEAM'); break; } bk(T[j], wsdBinderRect(i), T[j].abbr); } } finally { if (sh) ctx.restore(); }
   if (T.length + 1 > nb) { menuBtn(WSD_B.bpgL, '<', RES.bright, 22); menuBtn(WSD_B.bpgR, '>', RES.bright, 22); }
@@ -6560,7 +6559,7 @@ function wsdCardFace(p, now) {   // the card itself: nameplate, number, face, st
 }
 function wsdCardView(now) {
   const D = WSD, p = D.ed && D.ed.p; if (!p) { D.view = 'desk'; return; }
-  const E = WSD_E, C = WS_DESK.card;
+  const E = WSD_E;
   for (let i = 0; i < WSD_POS.length; i++) {   // the position buttons (one a group: OL / DL / LB / DB stand for every spot in them)
     const [lab, gs] = WSD_POS[i], r = wsdPosRect(i), on = gs.includes(p.group), y = r.y - (on ? 4 : 0);
     ctx.fillStyle = 'rgba(0,0,0,0.3)'; ctx.fillRect(r.x + 3, y + 4, r.w, r.h);
@@ -6569,7 +6568,7 @@ function wsdCardView(now) {
     if (on && gs.length > 1) { ctx.font = wsdF(12); ctx.fillText(p.tag, r.x + r.w / 2, y + r.h - 11); }   // (DB: which one, CB or a safety; tap again to switch)
   }
   const T = D.ty;
-  if (TOUCH) { const Z = WSD_T.cz; wsdCardMatDraw(); ctx.save(); try { ctx.translate(Z.ox, Z.oy); ctx.scale(Z.k, Z.k); wsdCardFace(p, now); } finally { ctx.restore(); } }   // (phone tap job: the card 1.4x on its own mat; hits map back: wsdCzIn)
+  if (TOUCH) { const Z = WSD_T.cz; wsdCardMatDraw(); ctx.save(); try { ctx.translate(Z.ox, Z.oy); ctx.scale(Z.k, Z.k); wsdCardFace(p, now); } finally { ctx.restore(); } }   // (the card 1.4x on its own mat; hits map back: wsdCzIn)
   else wsdCardFace(p, now);
   if (!TOUCH) {   // (a phone sets height / weight in the BODY popup: wsdBodyPop)
   const R = E.ru, [h0, h1] = WS_DESK.ht;   // the height ruler
@@ -6593,11 +6592,11 @@ function wsdCardView(now) {
 }
 const WSD_ABC = [['X', 'STAR FACTORS'], ['S', 'ABILITIES'], ['F', 'FITS']];   // the sticker sheet's categories (WSD.abPg = which one), flipped by the arrows under it
 const WSD_AB = { get row() { return TOUCH ? WSD_T.abRow : 40; }, head: 46, top: () => WSD_E.sheet.y + WSD_AB.head, ease: 14 };
-// playtest 2: phone sizes in the workshop (TOUCH only; a laptop keeps the old ones). abRow / abFont / abStar = sticker rows 2x, arrows = the category arrows 2x,
+// phone sizes in the workshop (TOUCH only; a laptop keeps the old ones). abRow / abFont / abStar = sticker rows 2x, arrows = the category arrows 2x,
 // attrF / attrNameF = the pentagon's numbers / names, corner / labW / labH = finger-sized hit areas (px radius / half sizes), valF = height / weight readouts, titleF = the card's title
 const WSD_T = { abRow: 80, abFont: 26, abStar: 22, abTitle: 26, arrL: { x: 990, y: 494, w: 104, h: 62 }, arrR: { x: 1146, y: 494, w: 104, h: 62 }, arrL0: { x: 990, y: 496, w: 84, h: 56 }, arrR0: { x: 1166, y: 496, w: 84, h: 56 },
-  attrF: 24, attrNameF: 13, corner: 46, labW: 46, labH: 38, valF: 26, titleF: 34,   // (phone tap job: attrF / attrNameF are drawn 1.4x with the card zone now)
-  // phone tap job, the card editor: magnets on top, a mat to the edges, the card drawn cz.k x (cz = its transform; hits map back through wsdCzIn),
+  attrF: 24, attrNameF: 13, corner: 46, labW: 46, labH: 38, valF: 26, titleF: 34,   // (attrF / attrNameF are drawn 1.4x with the card zone now)
+  // the card editor: magnets on top, a mat to the edges, the card drawn cz.k x (cz = its transform; hits map back through wsdCzIn),
   // STAR FACTORS / BODY buttons on the right (each opens a popup: the sticker sheet = pop + tabs, height / weight / extras = bodyP rows), SAVE + OPTIONS
   pb: { x: 40, y: 6, w: 112, h: 70, dx: 121 }, cmat: { x: 12, y: 84, w: 1256, h: 630 }, cz: { k: 1.4, ox: -462, oy: -67 },
   star: { x: 770, y: 100, w: 480, h: 104 }, body: { x: 770, y: 218, w: 480, h: 90 }, save: { x: 770, y: 620, w: 260, h: 84 }, opt: { x: 1050, y: 620, w: 200, h: 84 },
@@ -6607,7 +6606,7 @@ const WSD_T = { abRow: 80, abFont: 26, abStar: 22, abTitle: 26, arrL: { x: 990, 
   binder: { x: 960, y: 112, w: 150, h: 236, gap: 10, cols: 99, rows: 2, rowGap: 26 }, shelf: { x: 950, y: 104, w: 325, h: 512 }, stack: { x: 66, y: 392, w: 150, h: 196 },
   cpStock: { x: 36, y: 202, w: 230, h: 80 }, cpMine: { x: 36, y: 290, w: 230, h: 80 },
   tray: { n: 999, x: 132, dx: 108, y: 586, w: 95, h: 130, x0: 124, x1: 690 }, pgH: 492 };   // (tray: the sleeves page's loose cards, scrolled sideways; pgH = the sleeve pages' height over it)
-// phone tap job: the phone tables go into the workshop's own tables while TOUCH is on (the laptop's are kept and put back), so every reader keeps one rect
+// the phone tables go into the workshop's own tables while TOUCH is on (the laptop's are kept and put back), so every reader keeps one rect
 const WSD_LAY = { on: null, keep: null };
 function wsdLay() {
   if (WSD_LAY.on === TOUCH) return;
@@ -6617,7 +6616,6 @@ function wsdLay() {
   Object.assign(WSD_TRAY, TOUCH ? P.tray : WSD_LAY.keep[T.length]); WSD_PG.l.h = WSD_PG.r.h = TOUCH ? P.pgH : WSD_LAY.keep[T.length + 1];
   WSD_LAY.on = TOUCH; if (WSD && WSD.bg) { try { freeCanvas(WSD.bg); } catch (e) {} WSD.bg = null; }   // (the desk is baked again with the new mat / stack)
 }
-const wsdCzOn = () => TOUCH && WSD && WSD.view === 'card';
 function wsdCzIn(pt) { const Z = WSD_T.cz; WSD_PT.x = (pt.x - Z.ox) / Z.k; WSD_PT.y = (pt.y - Z.oy) / Z.k; return WSD_PT; }   // (screen -> the card zone's own units)
 function wsdCzR(r) { const Z = WSD_T.cz; return TOUCH ? { x: r.x * Z.k + Z.ox, y: r.y * Z.k + Z.oy, w: r.w * Z.k, h: r.h * Z.k } : r; }   // (a card-zone rect on screen: the tours)
 const wsdInR = (pt, r) => pt.x >= r.x && pt.x <= r.x + r.w && pt.y >= r.y && pt.y <= r.y + r.h;
@@ -6628,7 +6626,7 @@ const wsdAbY = i => WSD_AB.top() + i * WSD_AB.row + WSD_AB.row / 2 - (WSD.abSc ?
 function wsdSheet(p, now) {   // the sticker sheet: one category a page, peel one onto the card, tap it again to peel it off; the list scrolls
   const D = WSD, S = WSD_E.sheet, L = wsdAbList(p), [tier, title] = WSD_ABC[D.abPg % WSD_ABC.length], top = WSD_AB.top(), vh = S.y + S.h - top - 4;
   if (!D.abSc) D.abSc = flickNew();
-  const mx = Math.max(0, L.length * WSD_AB.row - vh), sc = D.abSc; flickTick(sc, mx, now, WSD_AB.ease);   // (phone tap job: the shared flick scroller, 10)
+  const mx = Math.max(0, L.length * WSD_AB.row - vh), sc = D.abSc; flickTick(sc, mx, now, WSD_AB.ease);   // (the shared flick scroller, 10)
   ctx.fillStyle = 'rgba(40,25,10,0.3)'; ctx.fillRect(S.x + 4, S.y + 5, S.w, S.h); ctx.fillStyle = '#fbf3d9'; ctx.fillRect(S.x, S.y, S.w, S.h); ctx.strokeStyle = '#c9b27c'; ctx.lineWidth = 1.5; ctx.strokeRect(S.x, S.y, S.w, S.h);
   drawStar(S.x + 22, S.y + 23, tier === 'X' ? 12 : 10, tier === 'X' ? '#ffd23f' : tier === 'S' ? '#ffe27a' : '#f6ecb0', '#8a5a00', 1.5); ctx.fillStyle = '#8a5a00'; ctx.font = wsdF(TOUCH ? WSD_T.abTitle : 18); ctx.textAlign = 'left'; ctx.textBaseline = 'middle'; ctx.fillText(title, S.x + 40, S.y + 23, S.w - 50);
   ctx.save();
@@ -6644,8 +6642,8 @@ function wsdSheet(p, now) {   // the sticker sheet: one category a page, peel on
     if (!L.length) { ctx.fillStyle = RES.dim; ctx.font = wsdF(14); ctx.textAlign = 'center'; ctx.fillText('None for this position', S.x + S.w / 2, top + 40); }
   } finally { ctx.restore(); }
   if (mx > 0) { const th = Math.max(30, vh * vh / (vh + mx)), ty = top + (vh - th) * sc.v / mx; ctx.fillStyle = 'rgba(60,60,60,0.35)'; ctx.fillRect(S.x + S.w - 6, ty, 4, th); }   // (the scroll thumb)
-  if (TOUCH) return;   // (phone tap job: the popup has tabs across the top instead of the arrows: wsdCardPhone)
-  Object.assign(WSD_B.abL, TOUCH ? WSD_T.arrL : WSD_T.arrL0); Object.assign(WSD_B.abR, TOUCH ? WSD_T.arrR : WSD_T.arrR0);   // (playtest 2: twice the size on a phone; the hit test reads the same rects)
+  if (TOUCH) return;   // (the popup has tabs across the top instead of the arrows: wsdCardPhone)
+  Object.assign(WSD_B.abL, TOUCH ? WSD_T.arrL : WSD_T.arrL0); Object.assign(WSD_B.abR, TOUCH ? WSD_T.arrR : WSD_T.arrR0);   // (twice the size on a phone; the hit test reads the same rects)
   menuBtn(WSD_B.abL, '<', RES.bright, TOUCH ? 40 : 26); menuBtn(WSD_B.abR, '>', RES.bright, TOUCH ? 40 : 26);
   ctx.fillStyle = RES.line; ctx.font = wsdF(14); ctx.textAlign = 'center'; ctx.textBaseline = 'middle'; ctx.fillText(`${D.abPg % WSD_ABC.length + 1} / ${WSD_ABC.length}`, (WSD_B.abL.x + WSD_B.abL.w + WSD_B.abR.x) / 2, WSD_B.abL.y + WSD_B.abL.h / 2);
 }
@@ -6692,7 +6690,7 @@ function wsdLogoOn(t) { if (!t.logo) t.logo = { shape: 'shield', text: (t.nick |
 const WSD_SC = { left: 12, top: 30, bot: 8, pw: 142, ph: 188, sw: 132, sh: 176, cols: 4, ease: 14, wheel: 1, shake: 0.35, shakePx: 7, newTag: ['WR', 'CB'] };   // the sleeve pages: grid pitch, sleeve size, scroll ease (per s), shake on a full side
 const wsdSideOf = g => g === 'DL' || g === 'LB' || g === 'CB' || g === 'S' ? 1 : 0;   // 0 = OFFENSE page (the kicker too), 1 = DEFENSE
 function wsdSideN(t, s) { let n = 0, k = 0; for (const p of t.roster) if (wsdSideOf(p.group) === s) { if (p.group === 'K' && !k++) continue; n++; } return n; }   // men on that side (the first kicker has his own pocket: he doesn't count)
-function wsdSleeves(t) {   // every sleeve: [group, 0, player or null, side, n (place on its page), kind 'man' | 'add']; no sleeve is tied to a position (v0.81): his men in position order, then one NEW CARD sleeve
+function wsdSleeves(t) {   // every sleeve: [group, 0, player or null, side, n (place on its page), kind 'man' | 'add']; no sleeve is tied to a position: his men in position order, then one NEW CARD sleeve
   const out = [], n = [0, 0], ord = WSD_ORD;
   const L = t.roster.slice().sort((a, b) => (ord[a.group] ?? 50) - (ord[b.group] ?? 50));   // (a stable sort: roster order inside a position)
   for (const p of L) { const sd = wsdSideOf(p.group); out.push([p.group, 0, p, sd, n[sd]++, 'man']); }
@@ -6736,7 +6734,7 @@ function wsdBinderView(now) {
   }
 }
 function wsdCoverPage(t, now) {
-  const D = WSD, L = WSD_PG.l, R = WSD_PG.r, T = D.ty;
+  const D = WSD, T = D.ty;
   for (let i = 0; i < WSD_FLD.length; i++) {   // nameplates
     const [k, lab] = WSD_FLD[i], r = wsdFieldRect(i);
     ctx.fillStyle = RES.dim; ctx.font = wsdF(12); ctx.textAlign = 'left'; ctx.textBaseline = 'middle'; ctx.fillText(lab, r.x, r.y - 9);
@@ -6751,7 +6749,7 @@ function wsdCoverPage(t, now) {
   if (cl[7]) { ctx.strokeStyle = '#717d7e'; ctx.beginPath(); ctx.arc(ix, iy + 8, 15, Math.PI, 0); ctx.stroke(); ctx.beginPath(); ctx.moveTo(ix - 18, iy + 8); ctx.lineTo(ix + 18, iy + 8); ctx.stroke(); }
   else if (cl[0] > 20) { ctx.strokeStyle = '#2e86c1'; for (let i = 0; i < 3; i++) { const a = i * Math.PI / 3; ctx.beginPath(); ctx.moveTo(ix - 13 * Math.cos(a), iy - 13 * Math.sin(a)); ctx.lineTo(ix + 13 * Math.cos(a), iy + 13 * Math.sin(a)); ctx.stroke(); } }
   else { ctx.fillStyle = '#f2c94c'; ctx.beginPath(); ctx.arc(ix, iy, 9, 0, Math.PI * 2); ctx.fill(); ctx.strokeStyle = '#e67e22'; for (let i = 0; i < 8; i++) { const a = i * Math.PI / 4; ctx.beginPath(); ctx.moveTo(ix + 12 * Math.cos(a), iy + 12 * Math.sin(a)); ctx.lineTo(ix + 17 * Math.cos(a), iy + 17 * Math.sin(a)); ctx.stroke(); } }
-  wsdColPage(t, now);   // the right page: tap the helmet, a jersey, its number or a swatch; the pencils under them colour it (v0.81)
+  wsdColPage(t, now);   // the right page: tap the helmet, a jersey, its number or a swatch; the pencils under them colour it
   const lg = wsdLogoBox();   // the logo stamp maker
   ctx.fillStyle = RES.dim; ctx.font = wsdF(12); ctx.textAlign = 'left'; ctx.fillText(t.logo ? 'LOGO STAMP' : 'DEFAULT LOGO', lg.x, lg.y - 10);
   ctx.fillStyle = '#f7f2e3'; ctx.fillRect(lg.x, lg.y, 150, 150); ctx.strokeStyle = RES.dim; ctx.strokeRect(lg.x, lg.y, 150, 150);
@@ -6775,7 +6773,7 @@ function wsdSwRect(k) {   // a swatch's rect by its colour key (helmet / the kit
 }
 function wsdJersey(x, y, k) { ctx.beginPath(); ctx.moveTo(x, y); ctx.lineTo(x + 60 * k, y); ctx.lineTo(x + 76 * k, y + 22 * k); ctx.lineTo(x + 64 * k, y + 30 * k); ctx.lineTo(x + 60 * k, y + 100 * k); ctx.lineTo(x, y + 100 * k); ctx.lineTo(x - 4 * k, y + 30 * k); ctx.lineTo(x - 16 * k, y + 22 * k); ctx.closePath(); }
 function wsdNumBox(i) { const C = WSD_CP2, x = C.jx + i * C.jdx, k = C.js; WSD_R.x = x + 8 * k; WSD_R.y = C.jy + 36 * k; WSD_R.w = 44 * k; WSD_R.h = 44 * k; return WSD_R; }
-const WSD_KIT = { shell: '', stripe: '' };   // (scratch: drawBigHelmet wants a kit, not a team: v0.81 fix of the stray blue shell / stripe)
+const WSD_KIT = { shell: '', stripe: '' };   // (scratch: drawBigHelmet wants a kit, not a team: fix of the stray blue shell / stripe)
 function wsdColHit(pt, t) {   // the colour key under a tap on the right page, or null
   const C = WSD_CP2; if (Math.hypot(pt.x - C.hx, pt.y - C.hy) < C.hr) return 'helmet';
   for (let i = 0; i < 3; i++) { if (inBtn(pt, wsdNumBox(i))) return WSD_KITS[i][2]; const x = C.jx + i * C.jdx, k = C.js; if (pt.x >= x - 16 * k && pt.x <= x + 76 * k && pt.y >= C.jy && pt.y <= C.jy + 100 * k) return WSD_KITS[i][1]; }
@@ -6825,7 +6823,7 @@ function wsdSleevePage(t, now) {
   for (let sd = 0; sd < 2; sd++) {   // each page scrolls on its own (eased only while it moves)
     const P = sd ? WSD_PG.r : WSD_PG.l, mx = wsdScMax(S, sd); D.sc.t[sd] = Math.max(0, Math.min(mx, D.sc.t[sd]));
     const d = D.sc.t[sd] - D.sc.v[sd]; if (Math.abs(d) > 0.5) { D.sc.v[sd] += d * Math.min(1, SC.ease * uiDt(D.sc.at, now)); menuMoving = true; } else D.sc.v[sd] = D.sc.t[sd];
-    const sk = D.shk && D.shk.s === sd ? wsdK(D.shk.t0, now, SC.shake) : 1;   // (v0.81 ROOT CAUSE of the half-drawn binder after sliding in many cards: this read `C` before its const below (a TDZ throw) once a full side shook, so the other page and the tray never drew) if (sk < 1) menuMoving = true;
+    const sk = D.shk && D.shk.s === sd ? wsdK(D.shk.t0, now, SC.shake) : 1;   // (ROOT CAUSE of the half-drawn binder after sliding in many cards: this read `C` before its const below (a TDZ throw) once a full side shook, so the other page and the tray never drew) if (sk < 1) menuMoving = true;
     ctx.fillStyle = RES.dim; ctx.font = wsdF(14); ctx.textAlign = 'left'; ctx.fillText(`${sd ? 'DEFENSE' : 'OFFENSE'}  ${wsdSideN(t, sd)}/${WS_DESK.sideMax}`, P.x + 14, P.y + 14);
     { const nd = wsdNeeds(t, sd); if (nd) { ctx.fillStyle = '#c0392b'; ctx.font = wsdF(13); ctx.textAlign = 'right'; ctx.fillText(nd, P.x + P.w - 14, P.y + 14, P.w - 190); } }   // (missing spots: a legal team fills them with walk-ons)
     ctx.save();
@@ -6833,7 +6831,7 @@ function wsdSleevePage(t, now) {
       if (sk < 1) ctx.translate(Math.sin(sk * Math.PI * 6) * SC.shakePx * (1 - sk), 0);   // (a full side refuses the card)
       ctx.beginPath(); ctx.rect(P.x, P.y + SC.top - 4, P.w, P.h - SC.top + 4); ctx.clip();
       for (const e of S) {
-        if (e[3] !== sd) continue; const g = e[0], p = e[2], kind = e[5], r = wsdSleeveRect(e); if (r.y > P.y + P.h || r.y + r.h < P.y + SC.top - 4) continue;
+        if (e[3] !== sd) continue; const p = e[2], kind = e[5], r = wsdSleeveRect(e); if (r.y > P.y + P.h || r.y + r.h < P.y + SC.top - 4) continue;
         const hid = p && D.fx.some(f => f.k === 'slide' && f.p === p);
         if (p && !hid) wsdMini(p, r.x + 4, r.y + 4, r.w - 8, (r.w - 8) * 1.36);
         else if (!p) { const add = kind === 'add', col = add ? '#7a8a7a' : '#c0392b'; ctx.strokeStyle = col; ctx.lineWidth = 2; ctx.setLineDash([6, 4]); ctx.strokeRect(r.x + 6, r.y + 6, r.w - 12, r.h - 12); ctx.setLineDash([]);
@@ -6847,7 +6845,7 @@ function wsdSleevePage(t, now) {
   D.sc.at = now; ctx.textAlign = 'center';
   const T = WSD_TRAY, C = WSS.cards, n = T.n, c0 = D.tr * n;   // the tray of loose cards
   ctx.fillStyle = 'rgba(40,25,10,0.3)'; if (TOUCH) ctx.fillRect(T.x0, T.y - 6, T.x1 - T.x0, H - T.y + 6); else ctx.fillRect(170, 626, 464, 92);
-  const tsc = TOUCH ? (D.trSc || (D.trSc = flickNew())) : null;   // (phone tap job: bigger cards, scrolled sideways)
+  const tsc = TOUCH ? (D.trSc || (D.trSc = flickNew())) : null;   // (bigger cards, scrolled sideways)
   if (tsc) { flickTick(tsc, Math.max(0, C.length * T.dx - (T.x1 - T.x0) + 8), now); ctx.save(); ctx.beginPath(); ctx.rect(T.x0, T.y - 10, T.x1 - T.x0, H - T.y + 10); ctx.clip(); }
   try { for (let i = c0; i < Math.min(C.length, c0 + n); i++) { const x = T.x + (i - c0) * T.dx - (tsc ? tsc.v : 0), held = D.hold === C[i]; if (tsc && (x > T.x1 || x + T.w < T.x0)) continue; wsdMini(C[i], x, held ? T.y - 4 : T.y, T.w, T.h); if (held) { ctx.strokeStyle = '#ffd23f'; ctx.lineWidth = 3; ctx.strokeRect(x - 2, T.y - 6, T.w + 4, T.h + 4); } } } finally { if (tsc) ctx.restore(); }
   if (C.length > n) { menuBtn(WSD_B.trL, '<', RES.bright, 18); menuBtn(WSD_B.trR, '>', RES.bright, 18); }
@@ -6981,7 +6979,7 @@ function wsdBack() {
 function wsdFrPlain(t) { const c = JSON.parse(JSON.stringify(t)); c.roster = c.roster.map(q => { delete q.wsO; delete q.signedWs; return wsdCopyPlayer(q); }); return wsdFixT(c); }   // (a franchise team as a plain workshop team: the franchise's own fields left behind)
 function wsdBinderKeep() { const D = WSD; if (D.btIn && D.btIn.fr) return;   // (a franchise binder writes only on SAVE)
   if (D.btIn && D.btIn.L) wsdLeagueSave(D.btIn.L); else wsdSave(); }
-// phone tap job: the menus' tap snap (tapSnapIn, 14) for the workshop's own rects: a press in none of this view's targets moves to the nearest small
+// the menus' tap snap (tapSnapIn, 14) for the workshop's own rects: a press in none of this view's targets moves to the nearest small
 // button within TAP_SNAP.reach. The view's big targets (cards, binders, boxes, the card, the sheet, the drawer) go in the list too, so a press on them
 // never moves. Touch only; never with the trash on, its tip up or a question open (those take every press).
 const WSD_SNAP_L = [], WSD_SNAP_R = [];
@@ -7007,7 +7005,7 @@ function wsdSnapPt(pt) {
 function wsdDown(pt) {
   const D = WSD; if (!D) return;
   if (wsdAskDown(pt)) { D.down = { x: pt.x, y: pt.y, moved: false }; return; }
-  D.down = { x: pt.x, y: pt.y, moved: false }; pt = wsdSnapPt(pt);   // (phone tap job: a near miss lands on the nearest button; D.down keeps the finger's own spot for the drag test)
+  D.down = { x: pt.x, y: pt.y, moved: false }; pt = wsdSnapPt(pt);   // (a near miss lands on the nearest button; D.down keeps the finger's own spot for the drag test)
   if (inBtn(pt, BACK_BTN)) { wsdBack(); return; }
   if (inBtn(pt, TOUR_Q_BTN)) { try { tourStart(wsdTourId(), true); } catch (e) {} return; }   // (the tour of the page you are on)
   if (wsdRstDelDown(pt)) return;
@@ -7022,7 +7020,7 @@ function wsdDown(pt) {
   }
   if (D.from && D.from !== 'start' && inBtn(pt, WSD_B.cpMine)) { wsdNewLeague('mine'); D.fx.push({ k: 'copy', t0: now, kind: 'box', snd: 0 }); return; }
   if (inBtn(pt, WSD_B.imp)) { wsdImport(); return; }
-  if (TOUCH && wsdDeskVis(pt, 'm')) {   // (phone tap job: a press on the mat scrolls the cards; a still release opens the one under it: wsdDeskTap)
+  if (TOUCH && wsdDeskVis(pt, 'm')) {   // (a press on the mat scrolls the cards; a still release opens the one under it: wsdDeskTap)
     let ci = -1; for (let i = D.pg * n; i < Math.min(WSS.cards.length, D.pg * n + n); i++) { const q = wsdSlotXY(i); if (pt.x >= q.x && pt.x <= q.x + M.w && pt.y >= q.y && pt.y <= q.y + M.h) ci = i; }
     if (!D.cSc) D.cSc = flickNew(); flickDown(D.cSc, pt.y); D.drag = { k: 'dsc', i: ci }; return;
   }
@@ -7048,7 +7046,7 @@ function wsdCardDown0(pt) {   // (the laptop editor's press; a phone goes throug
   if (inBtn(pt, E.name)) { wsdType(() => p.name, v => { p.name = v; }, 22, false, E.name); wsdTyK('name'); return; }
   if (inBtn(pt, E.num)) { wsdType(() => p.num, v => { p.num = v.replace(/\D/g, '').slice(0, 2); }, 2, true, E.num); wsdTyK('num'); return; }
   const A = ATTRS[p.group];
-  let ci = -1, cd = TOUCH ? WSD_T.corner : 18;   // (playtest 2: the nearest corner within a finger's reach; a corner beats its own number only when the press is nearer the corner)
+  let ci = -1, cd = TOUCH ? WSD_T.corner : 18;   // (the nearest corner within a finger's reach; a corner beats its own number only when the press is nearer the corner)
   for (let i = 0; i < 5; i++) { const q = wsdCorner(i, p.raw[A[i]]), d = Math.hypot(pt.x - q.x, pt.y - q.y); if (d < cd) { cd = d; ci = i; } }
   for (let i = 0; i < 5; i++) {
     const L = wsdCorner(i, WS_DESK.attrMax + 4.5); if (Math.abs(pt.x - L.x) < (TOUCH ? WSD_T.labW : 26) && Math.abs(pt.y - L.y) < (TOUCH ? WSD_T.labH : 22) && !(ci >= 0 && cd < Math.hypot(pt.x - L.x, pt.y - L.y))) { const a = A[i]; wsdType(() => String(p.raw[a]), v => { p.raw[a] = v === '' ? p.raw[a] : +v; wsdRate(p); }, 2, true, null); wsdTyK('attr', i); D.ty.get = () => D.ty.txt == null ? String(p.raw[a]) : D.ty.txt; D.ty.set = v => { D.ty.txt = v; if (v !== '') { p.raw[a] = +v; wsdRate(p); } }; return; }
@@ -7094,7 +7092,7 @@ function wsdMoveTo(pt) {   // a drag in progress
     const v = Math.round((pr - WSD_E.r0) / (WSD_E.r1 - WSD_E.r0) * WS_DESK.attrMax), at = ATTRS[p.group][g.i];
     if (v !== p.raw[at]) { p.raw[at] = v; wsdRate(p); }
   } else if (g.k === 'ht') { const R = WSD_E.ru, [h0, h1] = WS_DESK.ht; D.ed.p.ht = Math.max(h0, Math.min(h1, Math.round(h0 + (R.y + R.h - pt.y) / R.h * (h1 - h0)))); }
-  else if (g.k === 'wt' && D.down && D.down.moved && !TOUCH) {   // (playtest 2: a phone types the weight, no needle swing)
+  else if (g.k === 'wt' && D.down && D.down.moved && !TOUCH) {   // (a phone types the weight, no needle swing)
     const S = WSD_E.sc, [w0, w1] = WS_DESK.wt; D.ed.p.wt = Math.max(w0, Math.min(w1, Math.round(w0 + (pt.x - S.x) / S.w * (w1 - w0)))); }
   else if (g.k === 'pin') { g.vx = pt.x - 30 - g.x; g.x = pt.x - 30; g.y = pt.y; }
   else if (g.k === 'scr' && D.down && D.down.moved) D.sc.t[g.s] = g.o - (pt.y - g.y);
@@ -7145,27 +7143,27 @@ function wsdBinderDown(pt) {
   const sd = wsdPageAt(pt);
   if (sd >= 0) { if (!D.sc) D.sc = { t: [0, 0], v: [0, 0] }; D.drag = { k: 'scr', s: sd, y: pt.y, o: D.sc.t[sd] }; return; }   // (a page: a drag scrolls it, a tap acts on the release: wsdSleeveTap)
   const T = WSD_TRAY, C = WSS.cards, n = T.n;
-  if (TOUCH && wsdDeskVis(pt, 't')) {   // (phone tap job: a press on the tray scrolls it; a still release picks the card: wsdDeskTap)
+  if (TOUCH && wsdDeskVis(pt, 't')) {   // (a press on the tray scrolls it; a still release picks the card: wsdDeskTap)
     if (!D.trSc) D.trSc = flickNew(); let ci = -1; for (let i = 0; i < C.length; i++) { const x = T.x + i * T.dx - D.trSc.v; if (pt.x >= x - (T.dx - T.w) / 2 && pt.x <= x + T.w + (T.dx - T.w) / 2) ci = i; }
     flickDown(D.trSc, pt.x); D.drag = { k: 'trs', i: ci }; return;
   }
   if (C.length > n) { if (inBtn(pt, WSD_B.trL)) { D.tr = Math.max(0, D.tr - 1); return; } if (inBtn(pt, WSD_B.trR)) { D.tr = Math.min(Math.floor((C.length - 1) / n), D.tr + 1); return; } }
   for (let i = D.tr * n; i < Math.min(C.length, D.tr * n + n); i++) { const x = T.x + (i - D.tr * n) * T.dx; if (pt.x >= x - (T.dx - T.w) / 2 && pt.x <= x + T.w + (T.dx - T.w) / 2 && pt.y >= 620 && pt.y <= H) { D.hold = D.hold === C[i] ? null : C[i]; return; } }   // (the whole slot, down to the screen's edge: a finger needs no aim)
 }
-const WSD_TRAY = { n: 6, x: 178, dx: 76, y: 630, w: 62, h: 85 };   // playtest 2: the sleeves page's loose-card tray, bigger cards (6 a row, was 8 at 52 x 71)
+const WSD_TRAY = { n: 6, x: 178, dx: 76, y: 630, w: 62, h: 85 };   // the sleeves page's loose-card tray, bigger cards
 function wsdSleeveTap(pt) {   // a tap (no drag) on a sleeve page
   const D = WSD, t = D.bt, now = uiNow() || performance.now(), S = wsdSleeves(t), sd = wsdPageAt(pt);
   for (const e of S) {
-    if (e[3] !== sd) continue; const r = wsdSleeveRect(e); if (!inBtn(pt, r)) continue; const g0 = e[0], p = e[2], kind = e[5];
+    if (e[3] !== sd) continue; const r = wsdSleeveRect(e); if (!inBtn(pt, r)) continue; const g0 = e[0], p = e[2];
     if (p && !D.hold) { wsdEdit(p, t, 'binder'); return; }
     const g = D.hold ? D.hold.group : g0, sd2 = wsdSideOf(g), firstK = g === 'K' && !t.roster.some(x => x.group === 'K');   // (a card keeps its own position: it lands on its own side's page)
-    const swap = !!(D.hold && p && wsdSideOf(p.group) === sd2);   // (v0.81: a held card tapped onto a man replaces him)
+    const swap = !!(D.hold && p && wsdSideOf(p.group) === sd2);   // (a held card tapped onto a man replaces him)
     if (!firstK && !swap && wsdSideN(t, sd2) >= WS_DESK.sideMax) { D.shk = { s: sd2, t0: now }; wsdSnd('thud', 0.4); return; }   // a full side refuses another card
     const j = { x: r.x, y: r.y, w: r.w, h: r.h };
     if (D.hold) {   // a held loose card slides in, keeping his position (onto a filled sleeve: in his place)
       const c = D.hold, q = wsdCopyPlayer(c);
       const i = swap ? t.roster.indexOf(p) : -1; if (i >= 0) t.roster.splice(i, 1, q); else t.roster.push(q);
-      D.slid++; D.fx.push({ k: 'slide', t0: now, p: q, r: j }); wsdSnd('swoosh', 0.4); wsdBinderKeep(); return;   // (v0.81: the loose card stays on the desk and in the hand: sleeve him again anywhere)
+      D.slid++; D.fx.push({ k: 'slide', t0: now, p: q, r: j }); wsdSnd('swoosh', 0.4); wsdBinderKeep(); return;   // (the loose card stays on the desk and in the hand: sleeve him again anywhere)
     }
     const q = wsdNewPlayer(WS_DESK.tagOf[g][0]);   // NEW CARD: a blank one (offense WR, defense CB: change it on his card)
     t.roster.push(q); D.fx.push({ k: 'slide', t0: now, p: q, r: j }); wsdBinderKeep(); return;
@@ -7245,7 +7243,7 @@ function wsdRenameAll(k, ren) {   // a renamed man keeps what was keyed by his n
   }
   if (ren.length) try { localStorage.setItem(KR_KEY, JSON.stringify(krTags)); localStorage.setItem(TR_TAG_KEY, JSON.stringify(TR_TAGS)); } catch (e) {}
 }
-// BACK with unsaved changes asks first: SAVE & EXIT / DISCARD / KEEP EDITING (card, binder, shoebox; v0.81)
+// BACK with unsaved changes asks first: SAVE & EXIT / DISCARD / KEEP EDITING (card, binder, shoebox)
 const WSD_ASK = { box: { x: 410, y: 210, w: 460, h: 300 }, b: [['SAVE & EXIT', 'save'], ['DISCARD', 'drop'], ['KEEP EDITING', 'stay']] };
 function wsdAskRect(i) { const B = WSD_ASK.box; WSD_R.x = B.x + 50; WSD_R.y = B.y + 92 + i * 64; WSD_R.w = B.w - 100; WSD_R.h = 52; return WSD_R; }
 function wsdUnsaved() {   // changed since it opened or was last SAVEd
@@ -7390,7 +7388,7 @@ const WSD_CP = { card: { x: 1000, y: 486, w: 220, h: 46 }, roster: { x: 146, y: 
 let wsdCopyHit = null;   // { kind, obj, at (the paint that drew it) }
 function wsdCopyBtn(kind, b, obj) { if (results && results.screen === 'workshop') return; menuBtn(b, kind === 'card' ? 'COPY TO WORKSHOP' : 'COPY TEAM', '#e8f3ff', 16); wsdCopyHit = { kind, obj, b, at: UI_LAST }; }
 {
-  const pc = drawPlayerCard; drawPlayerCard = function (team, p, kr) { pc.apply(this, arguments); try { if (p && !(results && results.screen === 'roster') && !wsdFrOn()) wsdCopyBtn('card', WSD_CP.card, p); } catch (e) {} };   // (v0.81: no COPY TO WORKSHOP on the roster's player pages)
+  const pc = drawPlayerCard; drawPlayerCard = function (team, p, kr) { pc.apply(this, arguments); try { if (p && !(results && results.screen === 'roster') && !wsdFrOn()) wsdCopyBtn('card', WSD_CP.card, p); } catch (e) {} };   // (no COPY TO WORKSHOP on the roster's player pages)
   const dr = drawRoster; drawRoster = function () { dr.apply(this, arguments); try { if (typeof rosterView !== 'undefined' && !rosterView.sel && rosterView.sel !== 0) {
     const k = rosterView.team || MATCH.you;
     if (wsdFrOn()) { }   // (a franchise: no EDIT / COPY button any more (it sat on the salary line); the workshop copies from the start screen)
@@ -7398,7 +7396,7 @@ function wsdCopyBtn(kind, b, obj) { if (results && results.screen === 'workshop'
     if (wsdRM) wsdRmDraw(); } catch (e) {} };
 }
 window.addEventListener('pointerdown', e => {   // (before the screen's own handler: the copy button sits over a page that has its own clicks)
-  if (wsdRM && wsdRM.fresh) { wsdRM.fresh = false; return; }   // (playtest 2 ROOT CAUSE: this listener runs after the canvas's, so the press that opened the EDIT menu reached it too and shut it at once)
+  if (wsdRM && wsdRM.fresh) { wsdRM.fresh = false; return; }   // (ROOT CAUSE: this listener runs after the canvas's, so the press that opened the EDIT menu reached it too and shut it at once)
   if (wsdRM && results && results.screen !== 'workshop') { if (e.button) return; e.stopPropagation(); e.preventDefault(); wsdRmClick(pointerPos(e)); return; }   // (the EDIT menu is modal)
   const h = wsdCopyHit; if (!h || !results || results.screen === 'workshop' || h.at !== UI_LAST || e.button) return;
   const p = pointerPos(e); if (!inBtn(p, h.b)) return;

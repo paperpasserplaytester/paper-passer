@@ -25,7 +25,7 @@ const postV = { pg: 0, ai: 0, ap: 0, sp: 0, turn: null, hits: [], note: null, se
 // the Post's page turn: ms = length, strips = how finely the leaf bends, lead = how far round the spine edge is vs the free edge (0.5 = free edge swings twice as far),
 // swing = overall angle (1 = the leaf ends flat on the other side), lift = perspective (taller as it lifts), shade = darkening as it turns away, cast = shadow on the page below
 const PAGE_TURN = { ms: 760, strips: 110, lead: 0.5, swing: 1, lift: 0.05, shade: 0.5, cast: 0.45 };
-const TURN_SH = Array.from({ length: 101 }, (_, i) => `rgba(30,20,5,${i / 100})`), turnShade = a => TURN_SH[Math.max(0, Math.min(100, Math.round(a * 100)))];   // (v0.55: the strips' shades, quantised to 0.01 instead of a new colour string per strip per frame)
+const TURN_SH = Array.from({ length: 101 }, (_, i) => `rgba(30,20,5,${i / 100})`), turnShade = a => TURN_SH[Math.max(0, Math.min(100, Math.round(a * 100)))];   // (the strips' shades, quantised to 0.01 instead of a new colour string per strip per frame)
 let POST_SNAP = null, POST_GRAIN = null, POST_DOTS = null, postEvShown = false, postMatchKey = '', postMatchLines = [];
 function postS() {
   const P = LEAGUE.post || (LEAGUE.post = {});
@@ -224,7 +224,7 @@ function postCands(kind, r, ctxo) {   // every story the week could print: { w, 
       const s = snapOf(p, me, true), sl = snapSlots(s, { n: p.inj.weeks }); add(5 + p.stars / 2, mkStory('injury', gram('injury', 'head', sl, r), gram('injury', 'body', sl, r), s));
     }
     try { for (const c of postRoleStories(wk, r)) add(c.w, c.st); } catch (e) { console.warn('Post role stories', e); }   // (backups starring, starting jobs changing hands)
-    try { for (const c of postStatStories(wk, r)) add(c.w, c.st); } catch (e) { console.warn('Post stat stories', e); }   // (fixes job: slumps, hot streaks, turnovers, stars under / backups over their billing, the fans' calls)
+    try { for (const c of postStatStories(wk, r)) add(c.w, c.st); } catch (e) { console.warn('Post stat stories', e); }   // (slumps, hot streaks, turnovers, stars under / backups over their billing, the fans' calls)
     if (wk >= 2 && LEAGUE.morale >= POST.moodHi) add(3, withLogo(mkStory('moodHigh', gram('moodHigh', 'head', { team: pTeam(me) }, r), gram('moodHigh', 'body', { team: pTeam(me) }, r)), me));
     if (wk >= 2 && LEAGUE.morale <= POST.moodLo) add(4, withLogo(mkStory('moodLow', gram('moodLow', 'head', { team: pTeam(me) }, r), gram('moodLow', 'body', { team: pTeam(me) }, r)), me));
   }
@@ -294,7 +294,7 @@ function arcSubjects(key, min) {   // [{ s: snap, o?: snap, w, mine }]
   if (key === 'mentor') { const rk = R.filter(p => p.group !== 'K' && (p.rookie || (typeof yrsPro === 'function' && yrsPro(p) === 0)) && ok(p.name));
     for (const a of rk) { const v = R.find(p => p.group === a.group && p !== a && p.age >= POST.vetAge && ok(p.name)); if (v) out.push({ s: snapOf(a, me, true), o: snapOf(v, me, true), mine: true, w: 1 }); } }
   if (key === 'chase') { try { for (const c of rbk().chase || []) { if (!c.mine || !c.n) continue; const p = R.find(q => q.name === c.n); if (p && ok(p.name)) out.push({ s: snapOf(p, me, true), mine: true, w: 1 + c.k }); } } catch (e) {} }
-  if (key === 'washed' || key === 'redeem') for (const k of teams) for (const p of ROSTER[k]) {   // (fixes job) the stat sagas: a vet whose recent games fall well short (washed), a younger man at a low point (redemption)
+  if (key === 'washed' || key === 'redeem') for (const k of teams) for (const p of ROSTER[k]) {   // the stat sagas: a vet whose recent games fall well short (washed), a younger man at a low point (redemption)
     if (p.group === 'K' || p.stars < min || !ok(p.name) || (key === 'washed' ? p.age < POST_STAT.washAge : p.age >= POST_STAT.washAge)) continue;
     const z = postFormZ(p, postRecent(p.name, POST_STAT.n)); if (z == null || z > (key === 'washed' ? POST_STAT.washZ : POST_STAT.lowZ)) continue;
     out.push({ s: snapOf(p, k, k === me), mine: k === me, w: starW(p.stars) * (k === me ? 1.3 : 1) });
@@ -348,7 +348,7 @@ function arcFire(arc, stage, r) {
 }
 function arcNext(arc, r) {
   const st = arcDef(arc).st[arc.st]; if (st.end) return null;
-  if (st.form) { const f = arcForm(arc), d = arcDef(arc); return arc.hist.length >= POST_STAT.formMax && d.fin ? d.fin[f === 'up' ? 0 : 1] : st.form[f]; }   // (fixes job: the stat sagas move by his games since the last chapter)
+  if (st.form) { const f = arcForm(arc), d = arcDef(arc); return arc.hist.length >= POST_STAT.formMax && d.fin ? d.fin[f === 'up' ? 0 : 1] : st.form[f]; }   // (the stat sagas move by his games since the last chapter)
   if (!st.next) return null;
   if (arc.pick) { const pk = arc.pick, to = arcDef(arc).st[pk]; arc.pick = null; if (to && !(to.bad && arc.p.real)) return pk; }   // (your answer to the stage's ask decides the next chapter, once)
   const opts = st.next.filter(n => !(arcDef(arc).st[n[1]].bad && arc.p.real));
@@ -457,7 +457,7 @@ function postAnswer(E, o, opt = {}) {
   let good = true; try { good = postFx(o.fx || [], E, r, out); } finally { postRollK = 1; }
   moraleSync();
   const bars = postBarDiff(before, postBarSnap(E)), title = postFill(D.title, E.slots), lab = postFill(o.l, E.slots);
-  const say = showOutcomes() ? out : out.filter(t => !/^You gained|XP went into the bank/.test(t)).map(t => t.replace(/\s*\([+-]?[\d.]+%?\)/g, ''));   // (big job: no numbers in the follow-up unless the extra tools are on)
+  const say = showOutcomes() ? out : out.filter(t => !/^You gained|XP went into the bank/.test(t)).map(t => t.replace(/\s*\([+-]?[\d.]+%?\)/g, ''));   // (no numbers in the follow-up unless the extra tools are on)
   const txt = o.t ? postFill(o.t, E.slots) : (good ? 'It worked out for you.' : 'It did not go your way.') + (say.length ? ' ' + say.join(' ') : '');
   const coach = career.last ? 'Coach ' + career.last : coachName(), chose = opt.auto ? (opt.arc ? `${coach} never weighed in, so the story ran its own course.` : `${coach} never weighed in, so it was decided for the team.`) : `${coach} chose to ${postSay(o, E)}.`;
   if (D.verb === 'press' && !opt.auto) P.quote = { t: postFill(o.q || o.l, E.slots), by: coach };   // (your answer is next issue's pull quote)
@@ -594,18 +594,6 @@ function postDecLeague(wk, r) {   // simmed games around the league: a winner by
   return out;
 }
 // dev (console): postArcTest('qbrace') starts a saga for your team now (or fires its first stage again), postArcTest('qbrace', 'letters') jumps to a stage (it asks if the stage has an ask); postEventShow(true) opens the card
-function postArcTest(id, stage) {
-  const def = ARCS[id]; if (!def || !postOn()) return 'no such saga, or the Post is off here';
-  const P = postS(), r = postRng('test' + id + Math.random());
-  let a = P.arcs.find(x => x.t === id && !x.end);
-  if (!a) { const subs = arcSubjects(def.who, def.min); if (!subs.length) return 'no subject in pool ' + def.who;
-    const sub = subs.find(x => x.s.mine || (findPlayer(x.s.n) || {}).team === season.team) || subs[0];
-    a = { id: `test${id}${Date.now() % 1e6}`, t: id, st: null, p: sub.s, o: sub.o || null, old: '', vars: {}, hist: [], at: 0, end: false }; P.arcs.push(a); }
-  P.ev = null; P.lastEv = -99;
-  const story = arcFire(a, stage || def.first, r);
-  return { story, ev: P.ev };
-}
-function postEventTest(id) { const P = postS(); P.ev = null; P.lastEv = -99; const ok = postEventMake(id, null, postRng('t' + Math.random())); return ok ? P.ev : 'its need is not met'; }
 // a prospect of a saga (HOMETOWN KID) was drafted: the saga's next chapter follows it (your pick = he comes home, anyone else = he goes elsewhere)
 function postDrafted(p, team) {
   if (!postOn() || !p) return;
@@ -635,7 +623,6 @@ function postPromise(wk, r, cands) {
   const k = win ? 'promiseW' : 'promiseL', sl = { team: pTeam(me), coach: coachName(), w: pr.w || 'it', sc: `${Math.max(ms, os)}-${Math.min(ms, os)}` };
   cands.push({ w: 9 + sz, st: withLogo(mkStory(k, gram(k, 'head', sl, r), gram(k, 'body', sl, r), null, sz >= 3), me), k });
 }
-// (the old plain popup is now the card: postEventShow opens it from homeNews)
 function postEventShow(force) {
   if (!postOn()) return;
   const P = postS(), E = P.ev; if (!E) return;
@@ -711,7 +698,7 @@ function postCardPopDraw() {
 }
 // stake chips from an option's effects: credits (coin + number), up / down arrows with what moves, a dice for any roll
 function pcChipList(o, E) {
-  if (!showOutcomes()) { const c = postCost(o); return c ? [{ c: -c }] : []; }   // (big job: no stakes shown, only what a choice costs you)
+  if (!showOutcomes()) { const c = postCost(o); return c ? [{ c: -c }] : []; }   // (no stakes shown, only what a choice costs you)
   const L = [], lab = f => f[0] === 'morale' ? 'TEAM' : f[0] === 'fans' ? 'FANS' : f[0] === 'appr' ? 'OWNER' : f[0] === 'cond' ? 'LEGS' : f[0] === 'xp' ? 'XP' : f[0] === 'unit' ? (f[1] === 'off' ? 'OFFENSE' : 'DEFENSE') : pcShort(f[1] === 'o' ? E.o : E.star);
   for (const f of o.fx || []) {
     if (f[0] === 'roll') L.push({ d: true });
@@ -1061,7 +1048,7 @@ function postIssue(kind, g) {
   for (const s of arcStories) cands.push({ w: 7 + (s.big ? 4 : 0), st: s, k: 'arc' });
   const recent = P.issues.slice(0, 3).flatMap(i => [i.head.k, ...i.st.map(s => s.k)]);   // (the same kind of story in the last three papers counts less)
   for (const c of cands) c.w *= Math.pow(0.55, recent.filter(k => k === c.k).length);
-  if (PHOTO_PEND.length) for (const c of cands) if (photoGameStory(c.st, me)) c.w *= POST_PHOTO.storyK;   // (v0.68: the editors have pictures of your game: its story runs more often)
+  if (PHOTO_PEND.length) for (const c of cands) if (photoGameStory(c.st, me)) c.w *= POST_PHOTO.storyK;   // (the editors have pictures of your game: its story runs more often)
   const pickd = [], cnt = {};
   let pool = cands.slice();
   while (pool.length && pickd.length < POST.storyMax) {
@@ -1073,12 +1060,12 @@ function postIssue(kind, g) {
   pickd.sort((a, b) => b.w - a.w);
   const stories = pickd.map(c => c.st);
   if (!stories.length) { const sl = { team: pTeam(me) }; stories.push(mkStory('off', 'Quiet Week Around the League', 'Not much happened, and the editors are not even sorry.', null, false)); }
-  if (kind === 'wk' || kind === 'po') { try { photoAttach(stories, me); } catch (e) { console.warn('post photos', e); } } else PHOTO_PEND = [];   // (v0.68: this game's pictures)
+  if (kind === 'wk' || kind === 'po') { try { photoAttach(stories, me); } catch (e) { console.warn('post photos', e); } } else PHOTO_PEND = [];   // (this game's pictures)
   const T = seasonTable(), roll = []; const notable = [];
   for (const k of Object.keys(ROSTER)) if (NFL[k]) for (const p of ROSTER[k]) if (p.stars >= 4) notable.push([p, k]);
   for (let i = 0; i < 3 && notable.length; i++) { const [p, k] = rPick(r, notable), sl = snapSlots(snapOf(p, k), { team: pTeam(k) }); roll.push(postFill(rPick(r, RUMORS), sl)); }
   const city = pTeam(me), L = [rPick(r, LETTERS), rPick(r, LETTERS)];
-  if (P.fanLetter) { L[1] = P.fanLetter; P.fanLetter = null; }   // (fixes job: the public's call about one man, from postStatStories)
+  if (P.fanLetter) { L[1] = P.fanLetter; P.fanLetter = null; }   // (the public's call about one man, from postStatStories)
   if (LEAGUE.morale >= POST.moodHi) L[0] = rPick(r, LETTERS_MOOD.hi); else if (LEAGUE.morale <= POST.moodLo) L[0] = rPick(r, LETTERS_MOOD.lo);
   const myStk = kind === 'wk' ? teamStreak(me, wk) : 0, lastG = kind === 'wk' ? gameOf(wk) : null;
   const edk = myStk >= POST.streakMin ? 'streakW' : myStk <= -POST.streakMin ? 'streakL' : lastG && lastG.hs != null ? ((lastG.h === me ? lastG.hs > lastG.as : lastG.as > lastG.hs) ? 'win' : 'loss') : 'idle';
@@ -1156,15 +1143,15 @@ function pCard(s, x, y, w, h, mini) {   // a player card like the roster's, prin
   const r = Math.max(4, Math.min(mini ? 5 : 8, (w - 14) / 11));
   starsRow(x + w / 2 - 4.4 * r, y + h - (mini ? 8 : 12), s.s || 0, r);
 }
-// ---- photos from real plays (v0.68; tunables POST_PHOTO in 02): at the end of your game (openResults, before seasonGameDone prints the issue) photoGame takes
+// ---- photos from real plays (tunables POST_PHOTO in 02): at the end of your game (openResults, before seasonGameDone prints the issue) photoGame takes
 // POST_PHOTO.perGame pictures from the best tapes the end-of-game reel keeps (HTS.game, varied by man): photoPlan picks the frame (a catch / pick at the top of his leap,
 // a hit just after contact, the goal-line cross, the kick off the foot) and steps round it for one where nobody stands in front of him; photoShoot puts that frame on
 // screen through the highlight player (hlOpen / stepReplay: the reel draws no HUD), aims a tight camera at him, his nearest opponent and the ball, copies the crop and
 // keeps it as a small grey JPEG. postIssue -> photoAttach hands them to the stories (banner about your game = the best one, a story about a man = one he is in);
 // stored OUTSIDE the slot save in PHOTOS (id -> { d, cap }) = its own key PHOTO_KEY.<slot> (packed; photosSave from saveToSlot, photosLoad from loadFromSlot,
 // cleared by leagueReset, removed by deleteSlot; old saves' LEAGUE.post.ph is moved over), only on the issues that keep every panel (POST.full) and clipped stories (photoPrune). League tapes (lgTake) queue
-// PHOTO_LGQ: photoLgTick shoots one a frame on the matchup screen and adds it to the matching story of the newest issue. No photo = the old portrait.
-let PHOTO_NOCROWD = false;   // (v0.72 perf: the photo's crop is inside the bowl's walls: no stands in it, so they are neither drawn nor re-built for the tape's home team)
+// PHOTO_LGQ: photoLgTick shoots one a frame on the matchup screen and adds it to the matching story of the newest issue.
+let PHOTO_NOCROWD = false;   // (the photo's crop is inside the bowl's walls: no stands in it, so they are neither drawn nor re-built for the tape's home team)
 let PHOTO_PEND = [], PHOTO_SHOOT = false, PHOTO_MS = 0, PHOTOS = {};
 function photosSave(i) {   // (saveToSlot) this franchise's photos under their own key: the slot save stays small
   const k = `${PHOTO_KEY}.${i}`;
@@ -1177,7 +1164,7 @@ function photosLoad(i) {   // (loadFromSlot, after LEAGUE is in)
   const P = LEAGUE.post; if (P && P.ph) { Object.assign(PHOTOS, P.ph); delete P.ph; }   // (a save from before the photos had their own key)
 }
 const PHOTO_LGQ = [], PHOTO_IMG = new Map();
-let PHOTO_LGF = null, PHOTO_LGT = -1e9, PHOTO_CV = null;   // (playtest 3: PHOTO_LGF = a league photo shot, its levels + encode waiting for the next frame; PHOTO_LGT = when the last one was taken; PHOTO_CV = the one photo canvas, reused)
+let PHOTO_LGF = null, PHOTO_LGT = -1e9, PHOTO_CV = null;   // (PHOTO_LGF = a league photo shot, its levels + encode waiting for the next frame; PHOTO_LGT = when the last one was taken; PHOTO_CV = the one photo canvas, reused)
 const PHOTO_LEAP = ['catch', 'moss', 'spectacular', 'iconic', 'tipcatch', 'pick'];
 function photoPlan(c) {   // { i, t, k }: whose picture (index in the tape's players), the moment, the framing kind; null = nothing usable
   const fr = c && c.frames; if (!fr || fr.length < 10) return null;
@@ -1431,7 +1418,7 @@ function pStory(it, s, x, y, w, bottom, o = {}) {   // headline, optional portra
   const extra = askHere && bottom - yy > 106 + 2 * lh + 20 ? 108 : A && !o.noTrk && bottom - yy > 40 + 3 * lh + 20 ? 36 : 0;
   const f = `${o.bs || 14}px ${PF}`, avail = Math.max(1, Math.floor((bottom - yy - 20 - extra) / lh));
   let ye;
-  const pid = o.pw ? photoOf(s) : null, ph2 = Math.floor(Math.min(Math.min(w * 0.5, o.pw * 1.7) / POST_PHOTO.ar, bottom - 38 - yy)), pw2 = Math.round(ph2 * POST_PHOTO.ar);   // (v0.68: a real photo, landscape, floated left; smaller to fit a short story box, left out under POST_PHOTO.minH)
+  const pid = o.pw ? photoOf(s) : null, ph2 = Math.floor(Math.min(Math.min(w * 0.5, o.pw * 1.7) / POST_PHOTO.ar, bottom - 38 - yy)), pw2 = Math.round(ph2 * POST_PHOTO.ar);   // (a real photo, landscape, floated left; smaller to fit a short story box, left out under POST_PHOTO.minH)
   if (pid && ph2 >= POST_PHOTO.minH && yy + ph2 + 18 <= bottom - 20) { pPhoto(pid, x, yy, pw2, ph2); ye = Math.max(pFlowBeside(s.b, x, yy, w, lh, f, PP.ink, avail, pw2 + 10, ph2 + 16), yy + ph2 + 18); }
   else if ((s.s || s.lg) && o.pw && yy + o.ph + 18 <= bottom - 20) { pPortrait(s.s || { n: '' }, x, yy, o.pw, o.ph, s.s ? null : s.lg); ye = Math.max(pFlowBeside(s.b, x, yy, w, lh, f, PP.ink, avail, o.pw + 10, o.ph + 16), yy + o.ph + 18); }   // (the picture only where it fits above the bottom)
   else ye = pFlow(s.b, x, yy, w, lh, f, PP.ink, avail);
@@ -1486,7 +1473,7 @@ function pageFront(it) {
   pRule(26, y + 8, W - 26, 2); y += 18;
   const more = it.st.slice(5), bot = more.length || it.q ? 580 : 606, cw = 392;   // (the ALSO INSIDE line / your pull quote takes the bottom strip)
   pRule(437, y, 438, bot - y); pRule(842, y, 843, bot - y);
-  const hp = photoOf(h), phH = Math.round(cw / POST_PHOTO.ar);   // (v0.68: the banner's photo runs the column's full width, the story below it)
+  const hp = photoOf(h), phH = Math.round(cw / POST_PHOTO.ar);   // (the banner's photo runs the column's full width, the story below it)
   let ly = hp ? (pPhoto(hp, 34, y, cw, phH), pFlow(h.b, 34, y + phH + 20, cw, 24, `18px ${PF}`, PP.ink, Math.max(2, Math.min(11, Math.floor((bot - 40 - (y + phH + 20)) / 24))))) : h.s || h.lg ? Math.max(pFlowBeside(h.b, 34, y, cw, 24, `18px ${PF}`, PP.ink, 11, 182, 206), y + 190 + 18, (pPortrait(h.s || { n: '' }, 34, y, 170, 190, h.s ? null : h.lg), 0)) : pFlow(h.b, 34, y, cw, 24, `18px ${PF}`, PP.ink, 11);
   { const P = postS(), A = h.a && P.arcs.find(q => q.id === h.a), E = P.ev;   // (the banner story's saga: its question, or its tracker strip)
     if (A && E && E.arc === A.id && postV.ai === 0 && postItemDef(E) && bot - ly > 130) { postAskBox(34, ly + 4, cw, 100); ly += 106; }
@@ -1687,7 +1674,6 @@ function postOpen() {
 const postUnread = () => { if (!postOn()) return 0; const P = postS(); return Math.max(0, P.n - P.read); };
 // phones: every serif size the Post draws (headlines, body, captions) is scaled up so it reads, for the length of the page's draw
 const POST_TOUCH_K = 1.22;
-// (a phone that throws anywhere in the Post used to be left on a black screen nobody could leave: a failed draw now retries without the font scaling, and
 // if that fails too it shows a plain page with the BACK button, which always works)
 function drawPostSafe() {
   ctx.save();
@@ -1792,11 +1778,11 @@ function postHomeBtn(b) {
 }
 const HOME_POST = { x: 108, y: 14, w: 96, h: 66 };   // home screen: THE POST (newspaper) beside the settings gear
 
-let GAME_VERSION = 'v0.1';   // (set below from the number of CHANGELOG versions: v0.1, v0.2, v0.3 ... with no gaps; v1.0 = the full release)
-// --- changelog: click the version at the top left of the main screen. One paged popup (offPop); a page = one section of one version (long ones split at CHANGELOG_LINES).
-const CHANGELOG_LINES = 13, CHANGELOG_WRAP = 56;   // (lines a page holds / characters a line holds)
+let GAME_VERSION = 'v0.1';   // (set below from the number of CHANGELOG versions: , ... with no gaps; v1.0 = the full release)
+// --- changelog: click the version at the top left of the main screen. One paged popup (offPop); a page = one section of one version (long ones split by lines).
+const CHANGELOG_WRAP = 56;   // (lines a page holds / characters a line holds)
 // (CHANGELOG = the entries: a text table in js/00-text.js; add new versions there)
-CHANGELOG.forEach((e, i) => { e.v = `v0.${CHANGELOG.length - i}`; });   // (numbered by position, oldest = v0.1, so the screens never skip a number)
+CHANGELOG.forEach((e, i) => { e.v = `v0.${CHANGELOG.length - i}`; });   // (numbered by position, the oldest is 1, so the screens never skip a number)
 GAME_VERSION = CHANGELOG[0].v;
 // One card per version (a scrollable list of its sections). ◂ = the older version, ▸ = the newer one (none on the latest). Wheel / drag scrolls, Esc closes.
 const CL_CARD = { x: W / 2 - 380, y: 40, w: 760, h: 640 }, CL_VIEW = { x: W / 2 - 340, y: 150, w: 680, h: 410 }, CL_LH = 26;
@@ -1860,8 +1846,8 @@ function drawChangelog(P) {
   window.addEventListener('pointerup', () => { from = null; });
 })();
 const VER_BTN = { x: 8, y: 8, w: 96, h: 36 };
-let START_BAKE = null;   // (v0.55: the version + the title sheet, baked; rebuilt when the version, dark mode or the pixel scale changes)
-function startBake() {   // (v0.62: also called by the cold open's c4 to build it before the ending needs it)
+let START_BAKE = null;   // (the version + the title sheet, baked; rebuilt when the version, dark mode or the pixel scale changes)
+function startBake() {   // (also called by the cold open's c4 to build it before the ending needs it)
   const t = START_TITLE, s = Math.round(Math.hypot(DM_P.getTransform.call(ctx).a, DM_P.getTransform.call(ctx).b) * 8) / 8, key = `${GAME_VERSION}|${dmOn ? 1 : 0}|${s}`;
   if (!START_BAKE || START_BAKE._k !== key) { freeCanvas(START_BAKE); START_BAKE = ctxBake(0, 0, t.x + t.w + 30, t.y + t.h + 30, drawStartStill); START_BAKE._k = key; }
   return START_BAKE;
@@ -1905,13 +1891,13 @@ function drawStartBtns() {
   achBtnDraw();   // (ACHIEVEMENTS: the account's sticker sheet)
   menuBtn(ACCT_BTN, acct ? `ACCOUNT\n${acct.user.toUpperCase()}` : 'ACCOUNT', IN_GAME_PAPER.red, acct ? 20 : 24);   // (cloud sync popup: acctOpen)
   menuBtn(MENU_HL_BTN, savedHighlights.length ? `HIGHLIGHTS (${savedHighlights.length})` : 'IMPORT\nHIGHLIGHTS', IN_GAME_PAPER.yellow, 22);   // (none saved: the button imports a file)
-  if (uiNow() - hlFlash < 4000 && performance.now() - hlFlash < 4000) {   // (nothing saved yet)   (v0.55: the page clock only while the note is up)
+  if (uiNow() - hlFlash < 4000 && performance.now() - hlFlash < 4000) {   // (nothing saved yet) (the page clock only while the note is up)
     ctx.save(); ctx.fillStyle = '#fffdf4'; ctx.fillRect(W - 420, H - 140, 390, 40); ctx.strokeStyle = RES.line; ctx.lineWidth = 3; ctx.strokeRect(W - 420, H - 140, 390, 40);
     ctx.fillStyle = RES.line; ctx.font = 'bold 20px monospace'; ctx.textAlign = 'center'; ctx.textBaseline = 'middle'; ctx.fillText('NO HIGHLIGHTS SAVED YET', W - 225, H - 120); ctx.restore();
   }
 }
 function titleStamp(cx, cy) { qsStamp(cx, cy - 12, 'PAPER PASSER', '#c0392b', -0.005, 1, 60, { distress: 7 }); }   // (centre of the title sheet, inside its own tilt)
-const MENU_HL_BTN = { x: W - 244, y: H - 80, w: 214, h: 56 }, BUILD_STAMP = '2026-12-01 BLITZ-62';   // (v0.88: rb.qcI / qb.bpI = the pre-snap blitz call)   // (finish job: qb.ceX / ceY synced)   // (rush / block move looks: rlk / rlt / rld in snapshots)   // (defensive calls: new coverage names + dsgFake in snapshots)   // (side-view celebrations port)   // (fixes job: an announcer line carries n = its name variant)   // (v0.74: announcer lines travel by index, so new line tables need matching builds; perf job: the host decides the lobby's teams, step-clock stamps, key presses on both channels, each device's own camera, field presses as world spots)
+const MENU_HL_BTN = { x: W - 244, y: H - 80, w: 214, h: 56 }, BUILD_STAMP = '2026-12-01 BLITZ-62';   // (rb.qcI / qb.bpI = the pre-snap blitz call)   // (qb.ceX / ceY synced)   // (rush / block move looks: rlk / rlt / rld in snapshots)   // (defensive calls: new coverage names + dsgFake in snapshots)   // (side-view celebrations port)   // (an announcer line carries n = its name variant)   // (announcer lines travel by index, so new line tables need matching builds; the host decides the lobby's teams, step-clock stamps, key presses on both channels, each device's own camera, field presses as world spots)
 let hlFlash = -1e9;   // when the main menu's HIGHLIGHT button was last clicked
 let quickMenu = false;   // QUICK PLAY (START_BTNS.ex) drop down: EXHIBITION / 1V1 / ONLINE take the place of FRANCHISE / CAREER / TUTORIAL (same buttons, same size)
 function startClick(p) {
@@ -1936,7 +1922,7 @@ function startClick(p) {
 }
 
 // --- online: two devices, one game ------------------------------------------------------------
-// Phase 2: the transport (NET) and the lobby (host / join with a 4-letter code, team pick, handshake, heartbeat). Everything the game sends goes through
+// the transport (NET) and the lobby (host / join with a 4-letter code, team pick, handshake, heartbeat). Everything the game sends goes through
 // NET.send / NET.onmsg, so PeerJS (WebRTC data channels, loaded only when ONLINE is tapped) can be swapped for another transport. Nothing here touches the
 // franchise, injuries, XP, credits or stats.
 const NET_CFG = {
@@ -1945,7 +1931,7 @@ const NET_CFG = {
   alphabet: 'ABCDEFGHJKMNPQRSTUVWXYZ23456789',      // (no 0 O 1 I L)
   connectMs: 25000,   // a join that hasn't connected by then shows CAN'T CONNECT (a relayed TURN link takes longer than a direct one)
   // laptop <-> phone is usually across two NATs (home wi-fi vs cellular): direct links fail there, so both sides get STUN here plus the TURN relay below
-  // (v0.73: the shared public relays were removed: they were the silent fallback that ran at 165 ms and then failed)
+  // (the shared public relays were removed: they were the silent fallback that ran at 165 ms and then failed)
   ice: { iceCandidatePoolSize: 4, iceServers: [
     { urls: ['stun:stun.l.google.com:19302', 'stun:stun1.l.google.com:19302', 'stun:global.stun.twilio.com:3478', 'stun:stun.cloudflare.com:3478'] },
   ] },
@@ -1967,8 +1953,8 @@ const NET_CFG = {
   fast: true,         // false = everything on the reliable channel, as before
   fastId: 41,         // the channel's stream id (both sides open the same one themselves: no extra signaling)
   logCast: false,     // debug: true = the host logs each cast's size (characters) to the console, once per play (set NET_CFG.logCast = true in the console)
-  fastMax: 12000,     // characters: a bigger message goes on the reliable channel (v0.70: 9000 -> 12000 = chunk, well under the 16 KiB every browser takes in one message; the snap's ~9.1 KB snapshots now fit)
-  statsFirst: 2000, statsStep: 0.5, statsStepMs: 20, statsBeats: 3, hbWarn: 2,   // (perf job: getStats is never on a timer (it blocked an iPhone host). The link is asked DIRECT / RELAY once statsFirst ms after it opens, again on an ICE state change, or when the ping moved by statsStep of itself (and statsStepMs) for statsBeats beats in a row; hbWarn = a heartbeat over this many ms is tagged on FRAME TIMES)
+  fastMax: 12000,     // characters: a bigger message goes on the reliable channel (9000 -> 12000 = chunk, well under the 16 KiB every browser takes in one message; the snap's ~9.1 KB snapshots now fit)
+  statsFirst: 2000, statsStep: 0.5, statsStepMs: 20, statsBeats: 3, hbWarn: 2,   // (getStats is never on a timer (it blocked an iPhone host). The link is asked DIRECT / RELAY once statsFirst ms after it opens, again on an ICE state change, or when the ping moved by statsStep of itself (and statsStepMs) for statsBeats beats in a row; hbWarn = a heartbeat over this many ms is tagged on FRAME TIMES)
   sim: null,          // test bench: { ms, jit, loss } = fake lag on everything this device RECEIVES (set from DEBUG > FAKE LAG, NET_SIM; or by hand in the console)
 };
 // FAKE LAG presets (one-way: each device delays what it receives, so turn it on in both tabs to cover both directions). The reliable channel is only delayed
@@ -2086,7 +2072,7 @@ const NET = {
     const S = NET._offS; S.push({ r, o: h - (ts + now) / 2 }); if (S.length > 8) S.shift();
     let b = S[0]; for (const q of S) if (q.r < b.r) b = q;
     NET._offT = b.o; NET._offN++;
-    if (NET.off == null || (NET._offN <= 6 && !(ONL.on && Math.abs(b.o - NET.off) < NET.offSnap))) NET.off = b.o;   // (perf job 17a: in a match a small step is eased, never jumped: it moved every snapshot's time at once)
+    if (NET.off == null || (NET._offN <= 6 && !(ONL.on && Math.abs(b.o - NET.off) < NET.offSnap))) NET.off = b.o;   // (in a match a small step is eased, never jumped: it moved every snapshot's time at once)
   },
   offTick(dt) { if (NET.off == null || NET._offT == null) return; const d = NET._offT - NET.off, m = NET.offEase * dt; NET.off += Math.max(-m, Math.min(m, d)); },
   _fastOpen(c) {   // both devices open the same pre-agreed channel on the link PeerJS made
@@ -2122,7 +2108,7 @@ const NET = {
     NET._statWant = 0; NET._pingN = 0; NET._pingRef = pg || NET._pingRef;
     try {
       const pc = NET.conn && NET.conn.peerConnection; if (!pc || !pc.getStats) return;
-      pc.getStats().then(st0 => perfOutRun('net getStats cb', st => {   // (v0.73 mark: the report walk timed on its own)
+      pc.getStats().then(st0 => perfOutRun('net getStats cb', st => {   // (the report walk timed on its own)
         let pair = null;
         st.forEach(r => { if (r.type === 'transport' && r.selectedCandidatePairId) pair = st.get(r.selectedCandidatePairId) || pair; });
         if (!pair) st.forEach(r => { if (!pair && r.type === 'candidate-pair' && r.state === 'succeeded' && (r.selected || r.nominated)) pair = r; });
@@ -2150,7 +2136,7 @@ const NET = {
         if (d.t === 'ping') { if (d.f) NET.fastOk = true; c.send({ t: 'pong', ts: d.ts, f: NET.fastRx ? 1 : 0, h: performance.now() }); return; }   // (f: "I hear you on the fast channel"; h: our clock, for the other side's clock sync)
         if (d.t === 'pong') { if (d.f) NET.fastOk = true; const now = performance.now(), r = now - d.ts; if (r >= 0 && r < 20000) NET.ping = NET.ping ? NET.ping * 0.6 + r * 0.4 : r; if (typeof d.h === 'number') NET._offSample(d.ts, d.h, now); return; }
         if (d.t === 'full') { NET._fail('FULL'); return; }
-        if (NET.onmsg) { if (d0 && d0.t === '_part') perfOutRun('net rel ' + d.t + ' (parts)', NET.onmsg, NET, [d]); else NET.onmsg(d); }   // (v0.73 mark: a message sent in parts is named by its own type too)
+        if (NET.onmsg) { if (d0 && d0.t === '_part') perfOutRun('net rel ' + d.t + ' (parts)', NET.onmsg, NET, [d]); else NET.onmsg(d); }   // (a message sent in parts is named by its own type too)
       } catch (err) { console.warn('net message dropped', err); }   // (never crashes the game loop)
     }); });
     const gone = why => { if (NET.conn !== c) return; NET.conn = null; NET.fast = null; NET.fastRx = NET.fastOk = false; NET.closeWhy = typeof why === 'string' ? why : 'closed'; clearInterval(NET._tick); NET.ping = 0; if (NET.onclose) NET.onclose(); };   // (closeWhy: shown after OPPONENT DISCONNECTED, to tell a dead link from a closed one)
@@ -2171,8 +2157,8 @@ const NET = {
     try { if (NET.fast && NET.fast.readyState === 'open' && !NET.fastOk) NET.fast.send('{"t":"_f"}'); } catch (e) {}   // (until the other side says it hears us)
     const t2 = performance.now();
     NET._stats();
-    const t3 = performance.now(), H = NET.hbMs;   // (v0.74: the heartbeat's three parts timed: worst of each since the match began, FRAME TIMES tag over hbWarn)
-    perfOut('net hb send', t1 - t0, true); perfOut('net hb fast', t2 - t1, true); perfOut('net hb stats', t3 - t2, true);   // (v0.73 marks: each part as its own out: cost)
+    const t3 = performance.now(), H = NET.hbMs;   // (the heartbeat's three parts timed: worst of each since the match began, FRAME TIMES tag over hbWarn)
+    perfOut('net hb send', t1 - t0, true); perfOut('net hb fast', t2 - t1, true); perfOut('net hb stats', t3 - t2, true);   // (each part as its own out: cost)
     H.send = Math.max(H.send, t1 - t0); H.fast = Math.max(H.fast, t2 - t1); H.stats = Math.max(H.stats, t3 - t2); H.n++;
     if (t3 - t0 > NET_CFG.hbWarn) perfNote('hb send ' + (t1 - t0).toFixed(1) + ' fast ' + (t2 - t1).toFixed(1) + ' stats ' + (t3 - t2).toFixed(1));
     if (NET.conn && now - NET._rx > NET_CFG.deadMs && NET._gone) { const c = NET.conn; try { c.close(); } catch (e) {} NET._gone(); }
@@ -2238,7 +2224,7 @@ function onlEnterLobby() {
   exhibition.two = true; exhibition.online = true; exhibition.myRole = host ? 'you' : 'opp'; exhibition.wx = exhibition.wx != null ? exhibition.wx : 'AUTO';
   const keys = Object.keys(NFL), other = except => keys.filter(k => k !== except)[Math.floor(Math.random() * (keys.length - 1))];
   MATCH.home = 'you';
-  // (perf job: ONE device decides the teams. The host rolls the guest's replacement when both picked the same team and sends both teams in 'cfg';
+  // (ONE device decides the teams. The host rolls the guest's replacement when both picked the same team and sends both teams in 'cfg';
   //  the guest never rolls its own: it shows the host's team and its own pick until the cfg says)
   if (host) { MATCH.you = mine; MATCH.opp = theirs === mine ? other(mine) : theirs; }
   else { MATCH.you = theirs; MATCH.opp = mine; }
@@ -2349,45 +2335,45 @@ function olAutoJoin() {   // ?join=CODE opens JOIN with the code filled in
 const ONL_BACKLOG = 48000;   // bytes waiting in the data channel above which the host skips snapshots
 // online tuning: the host's send rate, the guest's smoothing, and the head start its own player gets. Looks and timing only: the host still decides every play.
 const ONL_NET = {
-  clkSoft: 30, clkSlew: 0.002, clkHard: 100, clkAhead: 400,   // (perf job) the host's step clock (onlClkStep): ms off performance.now() before it is slewed / re-anchored (behind), slew share of a step, ms ahead before it is pulled back (a multi-step frame runs it ahead: that is the steps' own time)
-  lobbyResend: 6, lobbyResendMs: 400,   // (perf job) lobby: a guest pick the host's cfg doesn't show yet is said again at most this often / this many times, then the host's word is taken
-  viewMs: 250, viewOld: 1, viewPad: 4, viewSpd: 15,   // (perf job 21) the guest's view report: ms between reports (riding the acks), s before one is too old (= it sees everything), yd + yd a second of the report's age its camera may have moved
+  clkSoft: 30, clkSlew: 0.002, clkHard: 100, clkAhead: 400,   // the host's step clock (onlClkStep): ms off performance.now() before it is slewed / re-anchored (behind), slew share of a step, ms ahead before it is pulled back (a multi-step frame runs it ahead: that is the steps' own time)
+  lobbyResend: 6, lobbyResendMs: 400,   // lobby: a guest pick the host's cfg doesn't show yet is said again at most this often / this many times, then the host's word is taken
+  viewMs: 250, viewOld: 1, viewPad: 4, viewSpd: 15,   // the guest's view report: ms between reports (riding the acks), s before one is too old (= it sees everything), yd + yd a second of the report's age its camera may have moved
   cutWin: 250,         // ms of host time after a reset (g.rz) in which every guest snapshot is a cut (late stale spots snap instead of sliding)
   logBtn: false,       // console line on the host for each guest button id received (ONL_BTNS)
   logMs: 25, logGapMs: 150, logN: 8,   // online event log (FRAME TIMES only): a host frame whose game step + snapshot work runs this long, a guest stretch with no new picture this long; the worst logN are kept
   kmHold: 1.5,         // s: after the guest taps a kick meter it stays on the tapped value until the host's phase change lands (or this long)
   castKeep: 0.6,       // a line-up change where at least this share of the new list was already on the field goes as a partial cast (only the new men whole)
   hz: 20, hzFast: 30,   // snapshots a second, host -> guest (hzFast: a kick meter, the aiming reticle, a run or any live play; hzDirect below overrides both on a clean link)
-  fastPlay: true,       // v0.74: hzFast for every snap from the line-up through the whistle (the guest's presses: hot routes, the snap, his man, the throw), not only aim / kick meter / runs
-  pressSnap: true, pressMin: 12,   // v0.70: a guest press / release sends the next snapshot at once (after the host's frame acted on it) instead of waiting for the hz tick; pressMin = ms since the last snapshot it needs (no flood from key repeats)
+  fastPlay: true,       // hzFast for every snap from the line-up through the whistle (the guest's presses: hot routes, the snap, his man, the throw), not only aim / kick meter / runs
+  pressSnap: true, pressMin: 12,   // a guest press / release sends the next snapshot at once (after the host's frame acted on it) instead of waiting for the hz tick; pressMin = ms since the last snapshot it needs (no flood from key repeats)
   hzSlow: 10,           // ... while the link is backed up
-  trimRate: 4, trimWait: 3, trimBack: 0, trimMax: 60,   // (perf job 18) adaptive margin: ms a second it comes down after trimWait s with nothing past the newest snapshot; trimBack = share kept when it is (0 = all of it back at once); trimMax = the most taken off
-  hzDirect: 60, directNet: 2, directHitch: 1,   // (perf job 18) a clean link sends at the step rate: NET.link DIRECT, not backed up, the host's snapshot work under directNet ms, the guest's HITCH under directHitch / s (0 = off)
+  trimRate: 4, trimWait: 3, trimBack: 0, trimMax: 60,   // adaptive margin: ms a second it comes down after trimWait s with nothing past the newest snapshot; trimBack = share kept when it is (0 = all of it back at once); trimMax = the most taken off
+  hzDirect: 60, directNet: 2, directHitch: 1,   // a clean link sends at the step rate: NET.link DIRECT, not backed up, the host's snapshot work under directNet ms, the guest's HITCH under directHitch / s (0 = off)
   slowMs: 1500,         // ms the slow rate holds after a backed-up tick
-  // the guest's playback clock (ONL.pt, see onlGuestStep): it stays the travel time + a margin behind the host, the margin = see delayMin.. below (the late tail of arrivals, perf job 17b),
+  // the guest's playback clock (ONL.pt, see onlGuestStep): it stays the travel time + a margin behind the host, the margin = see delayMin.. below (the late tail of arrivals),
   // kept within delayMin..delayMax ms. It drifts there by running up to `stretch` faster / slower (steerMs: ms off for the full stretch); jumpMs off = jumps
-  delayMin: 30, delayGaps: 1.5, delayMax: 220, gapK: 1.0, tailN: 60, tailQ: 0.95, tailGap: 0.5, stretch: 0.04, steerMs: 500, jumpMs: 400, dlyEase: 1.5, ahead: 0.6,   // dlyEase = 1/s the delay target eases at; ahead = clock rate while the picture runs too far ahead (never backwards); perf job 17b: margin = max(delayMin, delayGaps gaps, gapK gaps + the tailQ quantile of the last tailN arrivals' lateness + tailGap gap)
+  delayMin: 30, delayGaps: 1.5, delayMax: 220, gapK: 1.0, tailN: 60, tailQ: 0.95, tailGap: 0.5, stretch: 0.04, steerMs: 500, jumpMs: 400, dlyEase: 1.5, ahead: 0.6,   // dlyEase = 1/s the delay target eases at; ahead = clock rate while the picture runs too far ahead (never backwards); margin = max(delayMin, delayGaps gaps, gapK gaps + the tailQ quantile of the last tailN arrivals' lateness + tailGap gap)
   curve: true,          // positions on a curve that follows each snapshot's speeds (false = straight lines between snapshots, as before)
   curveFit: 0.5, curveSlack: 0.1 * YD,   // ... only when both speeds x the gap are within this share of the move made (+ slack px): a blocked / pushed man's speed isn't his movement
   extrapMs: 40,         // ms the guest carries every move on past the newest snapshot (a late / lost one), along its speed (0 = off: no guessing at all)...
   extrapEase: 30,       // ... then eases to a stop over about this long
   fixMin: 0.4 * YD,     // a correction this big (a spot off from the last frame's by more than he could move) is faded out instead of popping...
   fixMs: 150,           // ... over this long (0 = off)
-  fixHold: true,        // a free runner's correction along his run never draws him backwards: he waits for the picture (false = the plain fade, as before v0.70)...
-  holdK: 0.5,           // (perf job) ... shrinking at holdK of his speed (1 = he stands still until the picture reaches him, as before: a hitch)
+  fixHold: true,        // a free runner's correction along his run never draws him backwards: he waits for the picture (false = the plain fade, as)...
+  holdK: 0.5,           // ... shrinking at holdK of his speed (1 = he stands still until the picture reaches him, as before: a hitch)
   holdMax: 3 * YD,      // ... for corrections up to this big (a bigger one fades as above)
   spreadK: 2.5, spreadCap: 300,   // the margin also grows by spreadK x how unevenly the host itself sends (ONL.hgDev, ms), and delayMax with it, up to spreadCap ms
   slipPx: 1.5,          // readout: a free runner drawn moving back along his run by more than this (px) in a frame = a slip (SLIP n/s on the FRAME TIMES line)
   predict: true,        // the guest's own player (his defender, his ball carrier) leads the host's picture, so he answers the keys at once
-  predMax: 0.3,         // s: the longest lead (v0.74: was 0.22, under the ~0.24 s a 135-150 ms ping needed) (the lead = the guest's draw delay + half the ping)
+  predMax: 0.3,         // s: the longest lead (the lead = the guest's draw delay + half the ping)
   predMin: 4.5,         // yd/s he is assumed to reach before the host has answered
   predGrace: 0.12,      // s past the lead after which it follows the speed the host really gave him (blocked or wrapped up: no ghost running ahead)
   predBad: 0.8,         // s of the host moving him AGAINST the keys before the lead is switched off for the game (a key layout this guess doesn't know)
   lagComp: true,        // the guest's defensive presses (hit stick, dive, secure, jump / pick) are judged against the picture he saw: the host rewinds the carrier / ball by his lag
   lagMax: 250,          // ms: the most the host ever rewinds for him (his reported draw delay + half the ping)
-  lagBad: 1000, lagFall: 100,   // ms: a reported delay over lagBad (or not a number) is a wrong reading: use half the ping + lagFall instead (v0.73)
+  lagBad: 1000, lagFall: 100,   // ms: a reported delay over lagBad (or not a number) is a wrong reading: use half the ping + lagFall instead
   histS: 0.4,           // s of player / ball spots the host keeps for that (ONL_HIST)
-  relHide: 0.6,         // v0.74: s the guest's own reticle is hidden after his release, until the host's picture shows the throw (looks only)
+  relHide: 0.6,         // s the guest's own reticle is hidden after his release, until the host's picture shows the throw (looks only)
   inDelayMs: 50,        // CONTROL FEEL: DELAY = the host's own keys for his player are held this long, so both players' presses land evenly (no prediction that game)
 };
 const SNAP_DELAY = 100;   // ms the guest is taken to draw behind before its playback clock starts (see ONL_NET.delayMin / delayMax)
@@ -2512,7 +2498,7 @@ function onlGlobals(ps, pm) {
     rz: RESET_N, ud: ix(ud), tg: ix(tgt), rn: ix(runner), mi: MIRROR,   // (mi: the host's screen direction: the guest translates his taps / keys when his own differs)
     nm: { cbT: ix(cbT), cbB: ix(cbB), sT: ix(sT), sB: ix(sB), lbW: ix(lbW), lbM: ix(lbM), lbS: ix(lbS) },
     ball: slim(ball, pm), sh: Math.round(shake * 10) / 10,
-    cs: onlCamScripted() ? 1 : 0, cj: ONL.cjN || 0,   // (perf job 19: each device runs its own camera. cs = the host's camera is being placed by a script (a replay, a reel): the guest shows the host's `cam` (below) then; cj = the host's camJump count: the guest's camera starts ON its next shot too)
+    cs: onlCamScripted() ? 1 : 0, cj: ONL.cjN || 0,   // (each device runs its own camera. cs = the host's camera is being placed by a script (a replay, a reel): the guest shows the host's `cam` (below) then; cj = the host's camJump count: the guest's camera starts ON its next shot too)
     wx: game.wx ? slim(game.wx) : null, wxi: { rain: WXI.rain, snow: WXI.snow, mph: WXI.mph },
     po: popups.map(q => ({ i: ix(q.p), text: q.text, color: q.color, t: Math.round(q.t * 100) / 100, ico: q.ico })),
     im: impacts.map(q => slim(q, pm)),
@@ -2551,7 +2537,6 @@ function onlCastSl(m) {
   else if (slc) m.sn = Math.round(SL.now * 1000) / 1000;
   m.sv = ONL.slV | 0;
 }
-// a partial cast: most of the line-up stayed (subs jogging off, a man added). map[i] = the old index of new man i, or -1 (full[i] = his whole properties).
 // Kept men keep their sent state at the new index and only send what changed since the guest's base (d / x); any property holding a player reference is
 // sent again (the indices moved). The globals go whole (they hold indices too). A new epoch, so stale snapshots are still refused.
 function onlHostCastPart(ps, pm, key, seq, map) {
@@ -2574,7 +2559,7 @@ function onlHostCastPart(ps, pm, key, seq, map) {
   ONL.castN = ONL.castN || { full: 0, part: 0, fullC: [], partC: [] }; ONL.castN.part++; ONL.castN.partC.push(len);
   if (NET_CFG.logCast) console.log('net: partial cast ' + len + ' chars, ' + ps.length + ' players, ' + nNew + ' new' + (m.sl !== undefined ? ' (with the sideline pack: ' + JSON.stringify(m.sl).length + ')' : ''));
 }
-const onlPlayLive = () => !!game && !game.over && state !== 'done' && state !== 'sim' && !results;   // (v0.74 ONL_NET.fastPlay: a snap is on, line-up to whistle)
+const onlPlayLive = () => !!game && !game.over && state !== 'done' && state !== 'sim' && !results;   // (ONL_NET.fastPlay: a snap is on, line-up to whistle)
 const onlRunLive = () => state === 'run' || ((state === 'drop' || state === 'pocket') && isRunPlay);   // (a ball carrier steered by keys: the fast rate, like an aimed pass. At the slow rate a run play was drawn a snapshot later and felt sluggish next to a pass play)
 // --- lag compensation (host only): the guest sees the game ONL.gLag ms late, so his defensive presses are judged against that picture too.
 // ONL_HIST = the last ONL_NET.histS s of every player's x / y and the ball, one entry a frame (onlHostTick). The host still decides everything.
@@ -2605,7 +2590,7 @@ function lagDist(d, c, ms) {
   const dd = dist(d, c); if (!ms) return dd;
   const s = histSpot(c, ms); return s ? Math.min(dd, Math.hypot(d.x - s.x, d.y - s.y)) : dd;
 }
-// host step clock (perf job 17a): snapshots, casts and events are stamped with the time of the game step they show, 1000 / 60 ms a step run, never
+// host step clock: snapshots, casts and events are stamped with the time of the game step they show, 1000 / 60 ms a step run, never
 // performance.now() at send time (the host's work before the stamp turned into speed wobble on the guest). Slewed toward performance.now() by
 // ONL_NET.clkSlew of a step while it is clkSoft ms off, re-anchored when over clkHard ms (a pause, a stall)
 function onlClkStep() {
@@ -2624,7 +2609,7 @@ function onlStamp() {   // (0.1 ms, never backwards; no step for clkHard ms (a p
 function onlHostTick() {
   histPush();
   if (NET._simQ.length) NET.simPump();
-  perfU('u.net.hist');   // (v0.73 marks: the host tick's parts, inside u.net)
+  perfU('u.net.hist');   // (the host tick's parts, inside u.net)
   const now = performance.now(), prevTick = ONL.hTickAt; ONL.hTickAt = now;
   // the guest's finger has been "down" but silent: its release got lost (the guest keeps sending its spot while held), so let go for him
   if (ONL.gDown && ONL.gLast && now - (ONL.gAt || 0) > 1500 && aim) onlGuestCancel();   // (guest went quiet mid-aim: cancel, never throw)
@@ -2652,7 +2637,6 @@ function onlHostTick() {
   ps.forEach((p, i) => { onlDelta(p, pm, ONL.sent[i], seq); const r = onlSince(ONL.sent[i], base); d[i] = r[0]; x[i] = r[1]; if (r[1]) gone = true; });
   perfU('u.net.delta');
   const g = onlGlobals(ps, pm); ONL.view = g.ob;
-  // the play's globals go as a delta too: the pylons, score card, weather, names... barely change, and were 1 KB of every snapshot
   const gd = {}, G = ONL.gSt;
   for (const k of Object.keys(g)) { const j = JSON.stringify(g[k]); if (G.v[k] !== j) { G.v[k] = j; G.s[k] = seq; G.o[k] = g[k]; } }
   for (const k in G.s) if (G.s[k] > base) gd[k] = G.o[k];
@@ -2663,8 +2647,8 @@ function onlHostTick() {
   perfU('u.net.send');
   { const w = performance.now() - now; ONL.uNetAvg = ONL.uNetAvg == null ? w : ONL.uNetAvg * 0.95 + w * 0.05; }   // (this tick's own work: onlDirectOk)
 }
-// (perf job 18) snapshots at the step rate (ONL_NET.hzDirect) only on a clean link: DIRECT, neither channel backed up (the caller checks the slow rate), the host's own
-// snapshot work under directNet ms on average, and the guest's last report (under 5 s old) with HITCH under directHitch a second. Anything else = the old rates
+// snapshots at the step rate (ONL_NET.hzDirect) only on a clean link: DIRECT, neither channel backed up (the caller checks the slow rate), the host's own
+// snapshot work under directNet ms on average, and the guest's last report (under 5 s old) with HITCH under directHitch a second
 function onlDirectOk(now) {
   if (!ONL_NET.hzDirect || NET.link !== 'DIRECT' || (ONL.uNetAvg || 0) >= ONL_NET.directNet) return false;
   const G = ONL.gStat; return !(G && now - G.at < 5000 && (G.hi || 0) >= ONL_NET.directHitch);
@@ -2719,7 +2703,7 @@ function onlGotSnap(m) {
   //  an older one than the newest kept is dropped here too, so the buffer stays in the host's order)
   if (!n || m.e !== ONL.epoch || m.n <= ONL.rxSeq || m.a > ONL.rxSeq || !m.d || m.d.length !== n || !ONL.pos) return;
   ONL.rxSeq = m.n;
-  { const a = { t: 'ak', e: m.e, n: m.n }, now = performance.now();   // (perf job 21: about 4 times a second the ack carries this screen's view, a world rectangle: the host's sideline pops wait until neither screen sees them)
+  { const a = { t: 'ak', e: m.e, n: m.n }, now = performance.now();   // (about 4 times a second the ack carries this screen's view, a world rectangle: the host's sideline pops wait until neither screen sees them)
     if (now - (ONL.vSentAt || 0) >= ONL_NET.viewMs) { ONL.vSentAt = now; a.v = onlMyView(); }
     NET.sendFast(a); }
   // where everyone is as of this snapshot (pos: x y z), how fast (vel: vx vy, px per game second) and the leg cycle (an: run, stride, run's rate per game second)
@@ -2741,16 +2725,16 @@ function onlGotSnap(m) {
   // timing: the host's own clock (m.h) when it made the snapshot, put on this device's clock (NET.off). Arrival times only until the clocks are synced
   if (ONL.lastArr) {
     const iv = now - ONL.lastArr, hg = hasH && ONL.lastH != null ? m.h - ONL.lastH : iv;
-    ONL.hgDev = ONL.gapAvg ? (ONL.hgDev || 0) * 0.9 + Math.abs(hg - ONL.gapAvg) * 0.1 : 0;   // (v0.70: how unevenly the host itself sends: a 30 fps phone's 33 / 66 ms, its stalls. The jitter below can't see it)
+    ONL.hgDev = ONL.gapAvg ? (ONL.hgDev || 0) * 0.9 + Math.abs(hg - ONL.gapAvg) * 0.1 : 0;   // (how unevenly the host itself sends: a 30 fps phone's 33 / 66 ms, its stalls. The jitter below can't see it)
     ONL.gapAvg = ONL.gapAvg ? ONL.gapAvg * 0.9 + hg * 0.1 : hg;   // (the host's own spacing)
     ONL.jit = (ONL.jit || 0) * 0.9 + Math.abs(iv - hg) * 0.1;      // (how unevenly they arrive against that spacing)
     if (S) { S.gSum += iv; S.gN++; S.gMax = Math.max(S.gMax, iv); }
   }
   ONL.lastArr = now; ONL.lastH = hasH ? m.h : null;
   let at = hasH && NET.off != null ? m.h - NET.off : now;
-  const last = ONL.buf[ONL.buf.length - 1]; if (last && at <= last.at) at = last.at + 0.01;   // (perf job: a hair, not 1 ms: two snapshots of one step share a stamp, and +1 shortened the next pair by 1 ms)
+  const last = ONL.buf[ONL.buf.length - 1]; if (last && at <= last.at) at = last.at + 0.01;   // (a hair, not 1 ms: two snapshots of one step share a stamp, and +1 shortened the next pair by 1 ms)
   ONL.tr = ONL.tr == null ? now - at : ONL.tr + (now - at - ONL.tr) * 0.05;   // (how long after the host made one it gets here: the playback clock stays this much + a margin behind)
-  { const Lt = ONL.lateS || (ONL.lateS = []); Lt.push(now - at - ONL.tr); if (Lt.length > ONL_NET.tailN) Lt.shift();   // (perf job 17b: the late tail of the arrivals, not their mean, sizes the margin)
+  { const Lt = ONL.lateS || (ONL.lateS = []); Lt.push(now - at - ONL.tr); if (Lt.length > ONL_NET.tailN) Lt.shift();   // (the late tail of the arrivals, not their mean, sizes the margin)
     const q = Lt.slice().sort((u, v) => u - v); ONL.tail = Math.max(0, q[Math.min(q.length - 1, Math.floor(ONL_NET.tailQ * q.length))]); }
   if (S && last && m.c > last.c && at > last.at) { const r = (m.c - last.c) / ((at - last.at) / 1000); S.rMin = Math.min(S.rMin, r); S.rMax = Math.max(S.rMax, r); }   // (RATE: game s per s between two snapshots; a host stamping off its step clock keeps it flat)
   if (S && (m.__len || SETTINGS.perfHud)) { S.bSum += m.__len || JSON.stringify(m).length; S.bN++; }   // (fast-channel snapshots carry their size: counted always, free)
@@ -2759,7 +2743,6 @@ function onlGotSnap(m) {
   while (ONL.buf.length > 40) { const e = ONL.buf.shift(); if (!e.ap) onlApply(e, allPlayers()); }   // (a stalled picture: nothing is ever skipped, the changes are in order)
 }
 // a snapshot's changes go onto the players once, when the picture reaches it (only what changed: copying every property of every player 20 times a second
-// was most of the guest's work, and its garbage)
 function onlApply(e, ps) {
   e.ap = true;
   const d = e.d, x = e.x; e.d = e.x = null;
@@ -2780,28 +2763,28 @@ function onlApply(e, ps) {
 // The guest's picture runs on a playback clock (ONL.pt: the moment the host made a snapshot, on this device's clock), a steady distance behind the newest
 // snapshot: the usual travel time (ONL.tr) + a margin from the host's snapshot spacing and the jitter. The clock never jumps (except a stall / a new cast):
 // it runs a few % fast or slow (ONL_NET.stretch) to drift to that distance.
-// ms the picture is behind the host's moment (onlPredict, events, lag compensation, the readout). v0.72: now - pt alone also held any error in the clock offset
+// ms the picture is behind the host's moment (onlPredict, events, lag compensation, the readout). now - pt alone also held any error in the clock offset
 // (NET.off: ONL.tr soaks it up, so pt sat seconds "behind" on a phone with a bad offset sample: GUEST LAG 2293, COMP pinned at lagMax): the margin behind the
 // newest arrival (now - pt - tr) + one way of the ping is the real age whatever the offset is.
 const onlDrawLag = () => ONL.pt != null ? Math.max(0, performance.now() - ONL.pt - (ONL.tr || 0)) + (NET.ping || 0) / 2 : SNAP_DELAY;
 const onlMyLag = () => Math.round(onlDrawLag() + (NET.ping || 0) / 2);   // ms between the host's moment and this guest's press reaching it (sent as `l` on key / pointer downs, lag compensation)
 function onlDelayTarget() {
-  const sp = ONL_NET.spreadK * (ONL.hgDev || 0), hi = Math.max(ONL_NET.delayMax, Math.min(ONL_NET.spreadCap, ONL_NET.delayMax + sp));   // (v0.70: an unevenly sending host needs a deeper buffer, or the picture runs out and guesses ahead)
-  const gap = ONL.gapAvg || 1000 / ONL_NET.hz, tail = (ONL.tail || 0) + ONL_NET.tailGap * gap;   // (perf job 17b: the late tail + half a gap, not 2 x the mean jitter)
+  const sp = ONL_NET.spreadK * (ONL.hgDev || 0), hi = Math.max(ONL_NET.delayMax, Math.min(ONL_NET.spreadCap, ONL_NET.delayMax + sp));   // (an unevenly sending host needs a deeper buffer, or the picture runs out and guesses ahead)
+  const gap = ONL.gapAvg || 1000 / ONL_NET.hz, tail = (ONL.tail || 0) + ONL_NET.tailGap * gap;   // (the late tail + half a gap, not 2 x the mean jitter)
   const fl = Math.max(ONL_NET.delayMin, ONL_NET.delayGaps * gap);
   return (ONL.tr || 0) + Math.max(fl, Math.min(hi, ONL_NET.gapK * gap + tail + sp) - (ONL.mTrim || 0));   // (mTrim: the adaptive trim, onlTrimTick)
 }
 const onlHerm = (p0, m0, p1, m1, t) => { const t2 = t * t, t3 = t2 * t; return (2 * t3 - 3 * t2 + 1) * p0 + (t3 - 2 * t2 + t) * m0 + (-2 * t3 + 3 * t2) * p1 + (t3 - t2) * m1; };
 // guest, every frame: the state at the playback clock, positions on a curve between the two snapshots around it
 function onlGuestStep() {
-  const now = typeof last === 'number' && Math.abs(performance.now() - last) < 250 ? last : performance.now(), dtR = ONL.stepAt ? Math.min(0.25, (now - ONL.stepAt) / 1000) : 0; ONL.stepAt = now;   // (perf job 17a: the frame's rAF time, not a mid-frame read)
+  const now = typeof last === 'number' && Math.abs(performance.now() - last) < 250 ? last : performance.now(), dtR = ONL.stepAt ? Math.min(0.25, (now - ONL.stepAt) / 1000) : 0; ONL.stepAt = now;   // (the frame's rAF time, not a mid-frame read)
   NET.offTick(dtR); if (NET._simQ.length) NET.simPump();
   const buf = ONL.buf; if (!buf.length) { onlEvRun(); return; }
   const ps = allPlayers();
   if (buf[0].pos.length !== ps.length * 3) { onlEvRun(); return; }
-  const dT = onlDelayTarget(); ONL.dly = ONL.dly == null ? dT : ONL.dly + (dT - ONL.dly) * Math.min(1, dtR * ONL_NET.dlyEase);   // (v0.62: the delay target eased: a jumpy jitter / drift estimate no longer jerks the clock)
+  const dT = onlDelayTarget(); ONL.dly = ONL.dly == null ? dT : ONL.dly + (dT - ONL.dly) * Math.min(1, dtR * ONL_NET.dlyEase);   // (the delay target eased: a jumpy jitter / drift estimate no longer jerks the clock)
   const ne = buf[buf.length - 1], want = now - ONL.dly;
-  // (v0.62: the drawn clock never runs backwards: behind by more than jumpMs = jump forward; ahead by that much = run slow (ONL_NET.ahead) until it is close again)
+  // (the drawn clock never runs backwards: behind by more than jumpMs = jump forward; ahead by that much = run slow (ONL_NET.ahead) until it is close again)
   if (ONL.pt == null) ONL.pt = ONL.ptHi != null ? Math.max(want, Math.min(ONL.ptHi, ne.at)) : want;   // (a new cast: from where the last picture was, if it still has snapshots there)
   else if (want - ONL.pt > ONL_NET.jumpMs) ONL.pt = want;
   else if (ONL.pt - want > ONL_NET.jumpMs) ONL.pt += dtR * 1000 * ONL_NET.ahead;
@@ -2855,15 +2838,15 @@ function onlGuestStep() {
       else {
         const run = Math.hypot(VA[k], VA[k + 1]) * Math.abs(dClk) * 1.5;
         if (jump > 0.5 * YD + run) snaps++;
-        const back = free && (x - p.__rx) * ux + (y - p.__ry) * uy < -0.5;   // (v0.70: a free runner's spot going back along his own run = the guess past a late snapshot was too far: kept as a correction, never a small pop back)
+        const back = free && (x - p.__rx) * ux + (y - p.__ry) * uy < -0.5;   // (a free runner's spot going back along his own run = the guess past a late snapshot was too far: kept as a correction, never a small pop back)
         if ((jump > ONL_NET.fixMin + run || back) && ONL_NET.fixMs > 0) { ex = p.__rx + ex - x; ey = p.__ry + ey - y; }
       }
     }
     p.__rx = x; p.__ry = y;
-    { // (v0.70) the correction along his run shrinks no faster than he runs: drawn ahead of the picture, he waits for it instead of sliding back. Across it, and when it is
+    { // the correction along his run shrinks no faster than he runs: drawn ahead of the picture, he waits for it instead of sliding back. Across it, and when it is
       // over holdMax, it fades as before
       const a = free ? ex * ux + ey * uy : 0, cx = ex - a * ux, cy = ey - a * uy;
-      let a2 = a * fixK; if (a > 0 && a <= ONL_NET.holdMax) a2 = Math.max(a2, a - sp * cr * dtR * ONL_NET.holdK);   // (perf job: holdK < 1 = he keeps moving at (1 - holdK) of his speed while the picture catches up, never a standstill)
+      let a2 = a * fixK; if (a > 0 && a <= ONL_NET.holdMax) a2 = Math.max(a2, a - sp * cr * dtR * ONL_NET.holdK);   // (holdK < 1 = he keeps moving at (1 - holdK) of his speed while the picture catches up, never a standstill)
       ex = a2 * ux + cx * fixK; ey = a2 * uy + cy * fixK;
     }
     if (Math.abs(ex) < 0.05 && Math.abs(ey) < 0.05) ex = ey = 0;
@@ -2875,7 +2858,7 @@ function onlGuestStep() {
     if (S && ONL.extPrev && !cutNow && sp > 2 * YD && typeof p.x === 'number') {   // (HITCH: past the newest snapshot last frame, and a moving man drawn under a third of his step or backwards)
       const mv = (x + ex - p.x) * ux + (y + ey - p.y) * uy; if (mv < sp * cr * dtR / 3) hitchMen++; }
     p.x = x + ex; p.y = y + ey; p.z = z;
-    if (VB && !rzCut) { p.vx = L(VA[k], VB[k], t); p.vy = L(VA[k + 1], VB[k + 1], t); } else { p.vx = VA[k]; p.vy = VA[k + 1]; }   // (perf job 19: the speeds between the two snapshots, so the guest camera's look-ahead never steps with them)
+    if (VB && !rzCut) { p.vx = L(VA[k], VB[k], t); p.vy = L(VA[k + 1], VB[k + 1], t); } else { p.vx = VA[k]; p.vy = VA[k + 1]; }   // (the speeds between the two snapshots, so the guest camera's look-ahead never steps with them)
     // the move's clock runs on from the snapshot's (see onlApply)
     const ac = p.act;
     if (ac && !p.__af && p.__aN === p.action && typeof p.__at0 === 'number') { let tt = p.__at0 + Math.max(0, clk - p.__ac); if (ac.dur) tt = Math.min(tt, Math.max(ac.dur, p.__at0)); ac.t = tt; }
@@ -2914,17 +2897,17 @@ function onlGuestStep() {
   if (!ne.un) ne.un = { aim: gn.aim ? unslim(gn.aim, ps) : null, kick: gn.kick ? unslim(gn.kick, ps) : null, kof: gn.kof ? unslim(gn.kof, ps) : null };
   aim = ne.un.aim ? { ...ne.un.aim } : null; kick = ne.un.kick ? { ...ne.un.kick } : null; kickoff = ne.un.kof ? { ...ne.un.kof } : null; puntPlay = a.u.pp ? { ...a.u.pp } : null;
   ONL.hostMirror = gn.mi;
-  if (aim) {   // (perf job 20: the host's aim is a drag on the host's screen. Only its vector matters (throwTarget): the same vector here, flipped when the two screens are mirrored apart, never scaled)
+  if (aim) {   // (the host's aim is a drag on the host's screen. Only its vector matters (throwTarget): the same vector here, flipped when the two screens are mirrored apart, never scaled)
     if (onlFlip()) { aim.sx = W - aim.sx; aim.cx = W - aim.cx; }
     if (ONL.gPid != null && ONL.gLoc && ONL.gPress && !ONL.gUi && onlIAmOff() && qb && qb.hasBall) { aim.sx = ONL.gPress.x; aim.sy = ONL.gPress.y; aim.cx = ONL.gLoc.x; aim.cy = ONL.gLoc.y; }   // (your own throw: your own press and finger, this frame, not the host's echo of them)
   }
-  if (aim && ONL.gRelAt && now - ONL.gRelAt < ONL_NET.relHide * 1000 && onlIAmOff()) aim = null;   // (v0.74: your release hides your reticle now; the host's throw follows in the picture)
+  if (aim && ONL.gRelAt && now - ONL.gRelAt < ONL_NET.relHide * 1000 && onlIAmOff()) aim = null;   // (your release hides your reticle now; the host's throw follows in the picture)
   else if (!aim) ONL.gRelAt = 0;
   { const P = ONL.gPress, Q = ONL.gLoc;   // (your snap drag: the reticle is up under your finger the moment the drag snaps it here, not a round trip later when the host's aim comes back)
     if (!aim && P && P.bf && Q && ONL.gPid != null && !ONL.gUi && onlIAmOff() && qb && ['pre', 'drop', 'pocket'].includes(state) && Math.hypot(Q.x - P.x, Q.y - P.y) >= BACKFIELD_DRAG) aim = { sx: P.x, sy: P.y, cx: Q.x, cy: Q.y }; }
   onlKickAnchor(); { const L = onlKickLocal(); if (L) { if (L.ph === 'power') kick.meter = L.v; else kick.pos = L.v; } }
   onlPredict(now);
-  // perf job 19: the camera is this device's own, framed for this screen, from what this picture shows. While the host's camera is placed by a script (g.cs: a replay,
+  // the camera is this device's own, framed for this screen, from what this picture shows. While the host's camera is placed by a script (g.cs: a replay,
   // a reel) the guest shows that one; when it ends, updateCamera starts from rest (camS.x !== camX)
   if (g.cs && g.cam) { const c = g.cam, c2 = b && b.g.cs && b.g.cam ? b.g.cam : c; camX = L(c[0], c2[0], t); camY = L(c[1], c2[1], t); zoom = L(c[2], c2[2], t); passPull = 1; }
   else {
@@ -2941,7 +2924,7 @@ function onlGuestStep() {
   }
   ONL.extPrev = ext; onlTrimTick(now, dtR, ext || hitchMen > 0);
 }
-// (perf job 18) the margin comes down while the picture has stayed inside the snapshots for trimWait s (trimRate ms a second), and goes back up at once
+// the margin comes down while the picture has stayed inside the snapshots for trimWait s (trimRate ms a second), and goes back up at once
 // (to trimBack of itself) the first frame it runs past the newest one
 function onlTrimTick(now, dtR, bad) {
   const N = ONL_NET; if (!N.trimRate) { ONL.mTrim = 0; return; }
@@ -2987,7 +2970,7 @@ function onlPredict(now) {
 const onlFlip = () => !!(ONL.on && ONL.guest && ONL.hostMirror != null && MIRROR !== ONL.hostMirror);
 const ONL_SWAP = { ArrowLeft: 'ArrowRight', ArrowRight: 'ArrowLeft', KeyA: 'KeyD', KeyD: 'KeyA', KeyJ: 'KeyL', KeyL: 'KeyJ' };
 const onlKeyOut = code => onlFlip() && ONL_SWAP[code] ? ONL_SWAP[code] : code;   // (left / right in the host's frame)
-// perf job 20: each device has its own camera, so a guest's field press can't travel as a spot on a shared picture. One gesture rule, written once on each side:
+// each device has its own camera, so a guest's field press can't travel as a spot on a shared picture. One gesture rule, written once on each side:
 // a press on the field goes as the WORLD spot under it (w); the host puts it on its own screen with its own camera (onlWorldPt). A drag also carries the guest's
 // pixel move since the press (dx / dy, already flipped into the host's direction when the two screens are mirrored apart); while the host is aiming / about to
 // snap from that press (a throw drag: throwTarget reads a SCREEN vector) the host's point = its press point + that move, never scaled, so the throw equals the
@@ -3004,18 +2987,19 @@ const onlWorldPt = (x, y) => { const z = camZ(); return { x: W / 2 + MIRROR * (x
 const onlGuestDrag = () => !!((aim && aim.pid === 1) || (backfieldPress && backfieldPress.pid === 1));   // (a drag from the guest's press: sendMouse's pointerId is 1)
 const ONL_K = { ph: '', t: 0, at: 0, ht: 0 };
 function onlKickAnchor() {
-  if (!kick || (kick.phase !== 'power' && kick.phase !== 'aim')) { ONL_K.ph = ''; return; }
-  const now = performance.now(), ht = kick.t || 0;
-  if (ONL_K.ph !== kick.phase || ht < ONL_K.ht - 0.05) { ONL_K.ph = kick.phase; ONL_K.t = ht; ONL_K.at = now; ONL_K.fz = null; }
+  const ph = kickPh(); if (!ph) { ONL_K.ph = ''; return; }
+  const now = performance.now(), ht = (kick.phase === 'snap' ? kick.at : kick.t) || 0;
+  if (ONL_K.ph !== ph || ht < ONL_K.ht - 0.05) { ONL_K.ph = ph; ONL_K.t = ht; ONL_K.at = now; ONL_K.fz = null; }
   else if (Math.abs(ht - (ONL_K.t + (now - ONL_K.at) / 1000)) > 0.4) { ONL_K.t = ht; ONL_K.at = now; }   // (far off: the host's clock moved, e.g. a hitch: follow it)
   ONL_K.ht = ht;
 }
 function onlKickLocal() {   // { ph, v }: the meter value this guest is showing right now
-  if (!ONL.guest || !kick || !ONL_K.ph || ONL_K.ph !== kick.phase) return null;
-  const fz = ONL_K.fz; if (fz && fz.ph === kick.phase && performance.now() - fz.at < ONL_NET.kmHold * 1000) return fz;   // (tapped: held on what you stopped it on)
+  if (!ONL.guest || !kick || !ONL_K.ph || ONL_K.ph !== kickPh()) return null;
+  const fz = ONL_K.fz; if (fz && fz.ph === ONL_K.ph && performance.now() - fz.at < ONL_NET.kmHold * 1000) return fz;   // (tapped: held on what you stopped it on)
   const t = ONL_K.t + (performance.now() - ONL_K.at) / 1000;
   if (kick.phase === 'power') return { ph: 'power', v: tri(t / (FG.powerPeriod * fgSpeedK() * (kick.powSlow || 1))) };
-  return { ph: 'aim', v: Math.sin(t / (FG.aimPeriod * fgSpeedK() * (kick.aimSlow || 1) * (kick.onside ? ONSIDE_K.meter : 1) / (kick.userKo ? 1 : aimPowK(kick))) * Math.PI * 2) };
+  if (kick.phase === 'snap') return { ph: 'aim', v: fgAimPos(t) };   // (a field goal's arrow, running from the snap)
+  return { ph: 'aim', v: Math.sin(t / (FG.aimKick * fgSpeedK() * (kick.aimSlow || 1) * (kick.onside ? ONSIDE_K.meter : 1) / (kick.userKo ? 1 : aimPowK(kick))) * Math.PI * 2) };
 }
 function onlSendKm() { const L = onlKickLocal(); if (L) { NET.send({ t: 'in', k: 'km', ph: L.ph, v: Math.round(L.v * 10000) / 10000 }); if (!ONL_K.fz) ONL_K.fz = { ph: L.ph, v: L.v, at: performance.now() }; } }
 // one-shot events: the host forwards these calls (outermost call only), the guest plays them through the original functions
@@ -3065,12 +3049,12 @@ function onlGuestKey(code, down) {
   if (ONL.pz) return;
   const ev = { code, key: code, repeat: false, fromGuest: true, preventDefault() {} };
   ONL.pendUp = ONL.pendUp || {}; ONL.downAt = ONL.downAt || {};
-  const release = () => heldUp('guest', code);   // (perf job: the guest's holds are their own owner, HELD.guest)
+  const release = () => heldUp('guest', code);   // (the guest's holds are their own owner, HELD.guest)
   if (down) {
     if ((code === 'Space' || code === 'Enter') && !onlMaySpace(true)) return;
     if (ONL.pendUp[code]) { clearTimeout(ONL.pendUp[code]); ONL.pendUp[code] = 0; release(); }   // (a new press before the held-back release ran: let go first)
     const jo = code === 'KeyW' ? 'KeyS' : code === 'KeyS' ? 'KeyW' : null;
-    if (jo && ONL.pendUp[jo]) { clearTimeout(ONL.pendUp[jo]); ONL.pendUp[jo] = 0; heldUp('guest', jo); }   // (v0.89 jab juke: the other of W / S tapped just before is let go now, on the host's clock, so the tap reads as a tap)
+    if (jo && ONL.pendUp[jo]) { clearTimeout(ONL.pendUp[jo]); ONL.pendUp[jo] = 0; heldUp('guest', jo); }   // (the other of W / S tapped just before is let go now, on the host's clock, so the tap reads as a tap)
     const a = aliasKey(ev); ONL.downAt[code] = performance.now();
     ONL.fromGuest = true; heldEv = { src: 'guest', phys: code, a }; try { onKeyDown(a); } finally { ONL.fromGuest = false; heldEv = null; }   // (the defense code reads this: a guest press is judged against the picture he saw, see lagRew)
   } else {
@@ -3082,7 +3066,7 @@ function onlGuestKey(code, down) {
   }
 }
 const ONL_MIN_HOLD = 110;   // ms a guest's key stays down on the host at least (a few game frames)
-function onlMayPoint(guestSide, pt) {   // may this player's pointer act here?  Buttons belong to a side; the play call and kicks to the offense
+function onlMayPoint(guestSide, pt) {   // may this player's pointer act here? Buttons belong to a side; the play call and kicks to the offense
   const off = guestSide ? !onlHostIsOff() : onlHostIsOff(), hit = b => b && inBtn(pt, b), T = pvpTO(), A = pvpAud();
   if (hit(T.def) || hit(A.def)) return !off;
   if (hit(T.off) || hit(A.off)) return off;
@@ -3134,7 +3118,7 @@ function onlHandleInput(m) {
   if (m.k === 'kd' || m.k === 'ku') onlGuestKey(m.c, m.k === 'kd');
   else if (m.k === 'cm') { if (!results) { const r = layRect(canvas); touchLong = false; canvas.dispatchEvent(new MouseEvent('contextmenu', { bubbles: true, cancelable: true, clientX: r.left + 10, clientY: r.top + 10 })); } }
   else if (m.k === 'cl') { for (const c of Object.keys(HELD.guest)) onlGuestKey(c, false); }
-  else if (m.k === 'pk') { if (!results && !ONL.pz) preKickNet(m.id); }   // (v0.70: the guest's PUNT / FIELD GOAL / GO FOR IT corner button)
+  else if (m.k === 'pk') { if (!results && !ONL.pz) preKickNet(m.id); }   // (the guest's PUNT / FIELD GOAL / GO FOR IT corner button)
   else if (m.k === 'km') ONL.km = { ph: m.ph, v: m.v, at: performance.now() };   // (the guest's meter value, used by the very next kick click)
   else onlGuestPtr(m);
 }
@@ -3146,7 +3130,7 @@ function onlMsg(d) {   // NET.onmsg's game messages (true: handled)
   if (d.t === 'ak') { if (ONL.host && d.v && d.v.length === 4 && d.v.every(Number.isFinite)) ONL.gView = { r: d.v, at: performance.now() }; if (ONL.host && d.e === ONL.epoch && d.n > (ONL.ack || 0) && d.n <= ONL.seq) ONL.ack = d.n; return true; }   // (the guest has this snapshot: the next ones only carry what changed after it)
   if (d.t === 'ev') { onlGotEvent(d); return true; }
   if (d.t === 'sl') { if (ONL.guest) slNet(d); return true; }
-  if (d.t === 'ann') { if (ONL.guest) annNet(d); return true; }   // (v0.68: the host's announcer line)
+  if (d.t === 'ann') { if (ONL.guest) annNet(d); return true; }   // (the host's announcer line)
   if (d.t === 'slq') { if (ONL.host && ONL.on) { ONL.slRef = undefined; ONL.castKey = ''; } return true; }   // (the guest has no sideline people: the next cast carries them again)   // (one sideline-people event, on the host's sideline clock)
   if (d.t === 'in') { onlHandleInput(d); return true; }
   return false;
@@ -3169,7 +3153,7 @@ window.addEventListener('keydown', e => {
   if (ONL.guest) {
     if (!onlKeyOk(e)) return;
     e.preventDefault(); e.stopImmediatePropagation();
-    if (!ONL.gHeld[e.code]) { const mc = onlKeyOut(e.code); ONL.gHeld[e.code] = mc; (ONL.gSrc = ONL.gSrc || {})[e.code] = heldEv ? heldEv.src : 'kb'; onlSendKm(); const km = { t: 'in', k: 'kd', c: mc, l: onlMyLag(), q: ONL.kq = (ONL.kq || 0) + 1 }; NET.send(km); if (NET.fast && NET.fastOk) NET.sendFast(km); }   // (perf job 18: a press goes on both channels, the host keeps the first: q)   // (mc: left / right as the host's screen has them)
+    if (!ONL.gHeld[e.code]) { const mc = onlKeyOut(e.code); ONL.gHeld[e.code] = mc; (ONL.gSrc = ONL.gSrc || {})[e.code] = heldEv ? heldEv.src : 'kb'; onlSendKm(); const km = { t: 'in', k: 'kd', c: mc, l: onlMyLag(), q: ONL.kq = (ONL.kq || 0) + 1 }; NET.send(km); if (NET.fast && NET.fastOk) NET.sendFast(km); }   // (a press goes on both channels, the host keeps the first: q)   // (mc: left / right as the host's screen has them)
   } else if (ONL.host) {
     if (e.isTrusted) ONL.inputAt.host = performance.now();
     if (e.code === 'Escape') { e.preventDefault(); e.stopImmediatePropagation(); if (!e.repeat) onlPauseToggle('host'); }   // (the pause key: the online pause menu, not the offline one)
@@ -3182,7 +3166,7 @@ window.addEventListener('keyup', e => {
   if (!ONL.on || !ONL.guest || results || onlLocalUi()) return;
   if (ONL.gHeld[e.code]) { const mc = ONL.gHeld[e.code]; delete ONL.gHeld[e.code]; NET.send({ t: 'in', k: 'ku', c: mc }); e.stopImmediatePropagation(); }
 }, true);
-window.addEventListener('blur', () => { if (ONL.on && ONL.guest) { const S = ONL.gSrc || {}; for (const c of Object.keys(ONL.gHeld)) if ((S[c] || 'kb') === 'kb') { NET.send({ t: 'in', k: 'ku', c: ONL.gHeld[c] }); delete ONL.gHeld[c]; } } });   // (perf job: a blur lets go of the keyboard's keys only: the stick's thumb is still down)
+window.addEventListener('blur', () => { if (ONL.on && ONL.guest) { const S = ONL.gSrc || {}; for (const c of Object.keys(ONL.gHeld)) if ((S[c] || 'kb') === 'kb') { NET.send({ t: 'in', k: 'ku', c: ONL.gHeld[c] }); delete ONL.gHeld[c]; } } });   // (a blur lets go of the keyboard's keys only: the stick's thumb is still down)
 for (const [type, k] of [['pointerdown', 'pd'], ['pointermove', 'pm'], ['pointerup', 'pu']]) window.addEventListener(type, e => {
   if (!ONL.on || results || !e.isTrusted || (onlLocalUi() && !ONL.lost)) return;
   const p = pointerPos(e);
@@ -3216,7 +3200,7 @@ function onlEnd(err) {   // back to the lobby menu (world, settings and sides pu
   ONL.on = ONL.host = ONL.guest = false; ONL.buf = []; ONL.full = [];
   Object.assign(ONL, { pz: null, away: null, lost: null, afk: null, alert: null, view: {}, sum: null, joinBusy: false });
   SETTINGS.simDefense = ONL.savedSimDef; paused = false; settingsOpen = false; showKeys = false;
-  heldClear('kb'); heldClear('guest'); heldClear('ai');   // (perf job: owners; the stick keeps its own until the finger lifts)
+  heldClear('kb'); heldClear('guest'); heldClear('ai');   // (owners; the stick keeps its own until the finger lifts)
   if (twoP && twoP.flipped) flipSides();
   twoP = null; rec = null; kick = null; kickoff = null; aim = null;
   results = results || { record: { w: 0, l: 0, t: 0 }, screen: 'online' };
@@ -3263,7 +3247,7 @@ function onlSummary(loser, why) {
 function onlShowResult(sum) {
   if (results && results.screen === 'onresult') return;
   ONL.sum = sum; ONL.pz = null; ONL.away = null; ONL.lost = null; ONL.afk = null; ONL.alert = null; paused = false; aim = null;
-  heldClear('kb'); heldClear('guest'); heldClear('ai');   // (perf job: owners; the stick keeps its own until the finger lifts)
+  heldClear('kb'); heldClear('guest'); heldClear('ai');   // (owners; the stick keeps its own until the finger lifts)
   results = { record: { w: 0, l: 0, t: 0 }, screen: 'onresult' };
   if (!ONL.recorded) {   // (the little online record: never the franchise's)
     ONL.recorded = true;
@@ -3365,7 +3349,7 @@ addEventListener('online', () => {
   else { ONL.lost = { since: performance.now() }; ONL.tryAt = 0; }
 });
 // --- messages
-function onlMsg2(d) {   // phase 4's messages (true: handled)
+function onlMsg2(d) {   // messages (true: handled)
   if (d.t === 'pm') { if (ONL.host && ONL.on) { if (d.a === 'pause') onlPauseToggle('guest'); else onlPauseAct('guest', d.a); } return true; }
   if (d.t === 'leave') {
     if (!ONL.on) return false;
@@ -3428,7 +3412,7 @@ function drawOnlineOverlay() {
   const v = ONL.view || {}, me = onlMe();
   ctx.save(); ctx.textAlign = 'center'; ctx.textBaseline = 'middle';
   if (v.pz && !settingsOpen) {   // (settings opened from this pause is drawn under the overlay: the tracing paper would cover it)
-    drawTrace(); drawPauseIcons(false); ctx.textAlign = 'center'; ctx.textBaseline = 'middle';   // (the tracing paper, as the offline pause; v0.58: the pause icon on top of it)
+    drawTrace(); drawPauseIcons(false); ctx.textAlign = 'center'; ctx.textBaseline = 'middle';   // (the tracing paper, as the offline pause; the pause icon on top of it)
     const ink = traceInk(), soft = traceInk(true);
     if (v.pz.by === me && !(ONL.guest && settingsOpen) && !settingsOpen) {
       olText('PAUSED', W / 2, 190, 56, ink);
@@ -3545,9 +3529,8 @@ function onlLogFrame(ms, kind) {   // frame(): once a frame
   }
   ONL_LT.length = 0;
 }
-function onlLogDump() { const L = ONL.log || []; console.table(L); return L; }
 function drawNetBadge() {   // the connection readout in a corner of an online game: ping and whether the link is direct or relayed; while paused, the detail too
-  const now = PERF_NOW();   // (v0.55: its own frame timer, not an animation: hidden from the menu clock probe)
+  const now = PERF_NOW();   // (its own frame timer, not an animation: hidden from the menu clock probe)
   if (NET._fpsAt && now - NET._fpsAt < 500) NET.fms = NET.fms ? NET.fms * 0.95 + (now - NET._fpsAt) * 0.05 : now - NET._fpsAt;   // (this device's own frame time, smoothed)
   NET._fpsAt = now;
   if (!NET.conn || !NET.conn.open || results || !ONL.on) return;

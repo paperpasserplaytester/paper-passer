@@ -996,6 +996,26 @@ const DRAFT_SCHOOLS = ['BAYOU STATE', 'GREAT LAKES TECH', 'NORTH PRAIRIE', 'COAS
   'CEDAR FALLS STATE', 'GULF SHORE', 'HIGH PLAINS', 'MILL CREEK', 'CANYON STATE', 'LAKESHORE', 'EAST TIMBER', 'COPPER MOUNTAIN', 'RIVERBEND', 'STONE HARBOR', 'BLUE MESA', 'WEST DELTA', 'GRANITE STATE TECH',
   'MAGNOLIA', 'SILVER LAKE', 'FORT ASH', 'PALMETTO BAY', 'BIG SKY NORTH', 'CAPITAL CITY', 'THREE RIVERS', 'SAGEBRUSH', 'MAPLE GROVE', 'SOUTH RIDGE', 'TIDEWATER', 'ELK RAPIDS', 'SUNCOAST', 'BLACK HILLS TECH', 'WINDWARD'];
 const CHANGELOG = [
+  { v: "v0.90", secs: [
+    ["FIELD GOALS, NEW TIMING", [
+      "The power click snaps the ball. The aim arrow keeps swinging through the hold and your second click kicks it.",
+      "No second click? He kicks on his own a moment after the hold.",
+      "The arrow swings slower, and good kickers get a wider green zone.",
+    ]],
+    ["AROUND THE LEAGUE, ALL REAL", [
+      "The halftime league reel is made of real plays from last week's big games, played out while you sit on a menu.",
+      "Each clip shows the score and quarter, the home crowd reacts, and next week's opponent comes last.",
+      "The old acted-out clips are gone.",
+    ]],
+    ["PREGAME WARM-UPS AND MASCOTS", [
+      "Warm-ups have real drills: kick unit, punts to the returner, the gauntlet, the QB and center, the DBs' W drill and a stretch line. Nobody zips across the field any more.",
+      "Every team has its own mascot, from bison and hawks to a pencil, a lunch bag and a paper plane, each with its own sideline moves.",
+    ]],
+    ["SMALLER FIXES", [
+      "Blitzers walking up before the snap stand still once they get there.",
+      "Coach's notes: the bullet note shows the mouse, notes close at the snap, timeout notes don't repeat, and the tackle note picks the right man.",
+    ]],
+  ] },
   { v: "v0.89", secs: [
     ["NEW MOVE: THE JAB JUKE", [
       "Tap W then S (or S then W) to jab one way and cut the other. On a phone, one zig-zag swipe does it. Works in the pocket too.",
@@ -1020,6 +1040,7 @@ const CHANGELOG = [
     ["PUNCH-OUTS", [
       "Strips come in five kinds now (jab, from behind, uppercut, club, the two-handed rip), plus two new punches at the catch and a tomahawk on strip sacks.",
       "The man punched clamps down on the ball, or reaches after it when it comes out.",
+      "code clean-up: old code paths and history comments removed, no gameplay change",
     ]],
   ] },
   { v: "v0.88", secs: [
@@ -3898,22 +3919,6 @@ ANN_PAIRS.reel_lgTalk = [
   ['{away} on the road at {home}.', 'Big moment, big play.'],
   ['A look at {away} versus {home}.', 'Nobody saw this coming.'],
   ['Now, {away} at {home}.', 'Here is the one they will remember.'] ];
-ANN_PAIRS.reel_lgBonus = [
-  ['Bonus one from {away} at {home}.', 'Not the stat line, but what a play.'],
-  ['One more from {away} and {home}.', 'This did not make the box score look pretty, but look at it.'],
-  ['{away} at {home}, an extra for you.', 'The other side of the ball deserves some love.'],
-  ['Here is a bonus from {home}.', 'Did not show up on the stat sheet. Should have.'],
-  ['From {away} at {home}, one we had to show.', 'That is pure effort right there.'],
-  ['A little extra: {away} at {home}.', 'Watch the defense on this.'],
-  ['We could not leave this one out, {away} at {home}.', 'Big play. Plain and simple.'],
-  ['{away} and {home}, one more look.', 'This is why you watch every snap.'],
-  ['An extra from {home} hosting {away}.', 'Not every big play is a touchdown.'],
-  ['Bonus clip, {away} at {home}.', 'The film room will love this one.'],
-  ['Stay with us, one more from {away} at {home}.', 'This is worth the extra minute.'],
-  ['One from the cutting room floor, {away} at {home}.', 'Should have been the headline.'],
-  ['{away} at {home}, a hidden gem.', 'You probably missed this one live.'],
-  ['Before we move on, {away} at {home}.', 'Look at the hustle.'],
-  ['{home} and {away}, one more.', 'That one changed the whole drive.'] ];
 // (v0.87) B lines that open by answering A: appended to keys whose A lines make them fit after any of them
 const ANN_ANSWER = {
   timeout: { B: ['You said it. Good time for one.', 'I agree, they needed that.'] },
@@ -4000,8 +4005,6 @@ const ANN_MORE = {
     B: 'Lots to talk about.|What a first half.|Plenty left in this.|Coaches are talking now.|Quite a half of football.|Thirty minutes to go.|Both teams have work to do.|Big second half ahead.|Adjustments decide this.|Long way to go.|This one is far from over.|Nobody is comfortable yet.' },
   show_league: { A: 'Around the league.|Scores from elsewhere.|Other games now.|League scoreboard.|Elsewhere today.|Across the league.|Around the scores.|Other games today.|Scores around the league.|League update.|Meanwhile, elsewhere.|Checking other games.',
     B: 'Busy day around the league.|Standings are shifting.|Some surprises out there.|Lots of football today.|Playoff race is heating up.|Keep an eye on these.|Interesting day elsewhere.|Upsets happen every week.|Good weekend for some.|The race tightens.|Every win counts.|Busy scoreboard.' },
-  show_lgclips: { A: 'Around the league.|Big plays elsewhere.|Other games, big plays.|Highlights from elsewhere.|Meanwhile, this.|League highlights.|Across the league.|Plays from elsewhere.|Elsewhere today.|Look at this one.|Over in another game.|League tape now.',
-    B: 'Great plays everywhere today.|That is fun football.|What a week of highlights.|Plenty of talent out there.|Quite a play there.|The league is loaded.|You love to see it.|Great stuff elsewhere.|That one will make reels.|Highlight city today.|Exciting football all over.|Nice play.' },
   show_hist: { A: 'History watch.|Chasing history.|Record watch.|Big numbers today.|A historic pace.|History in reach.|Milestone watch.|Watch this number.|History calling.|Climbing the list.|Big milestone near.|Look at this.',
     B: 'That number is special.|History might happen today.|Remarkable career so far.|These are rare numbers.|Fans will remember this.|Keep counting those yards.|Elite company there.|Quite a pace.|Something special building.|Hall of fame numbers.|What a run.|Impressive stuff.' },
   show_qb: { A: 'Quarterback report.|The passers so far.|Quarterback duel.|How the passers did.|Under center so far.|Signal callers.|The quarterbacks.|Passing report.|QB numbers.|Under the lights.|Arm talent check.|The passing game.',

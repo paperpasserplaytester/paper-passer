@@ -9,7 +9,7 @@ function tscout() {
 }
 const tsFuzz = (key, amp) => { let h = 7; for (const c of key) h = (h * 31 + c.charCodeAt(0)) % 9973; return Math.round(((h % 101) / 100 * 2 - 1) * amp); };   // (same guess every time you look: no re-rolling by reopening)
 function drawScout() {
-  const k = scoutUI.team, t = NFL[k], S = tscout(), sc = !!S.done[k], ok = moveOk(k) || !!OFF.offers[k];   // (job offers: a team that did not call can still be bought for its asking price)
+  const k = scoutUI.team, S = tscout(), sc = !!S.done[k], ok = moveOk(k) || !!OFF.offers[k];   // (job offers: a team that did not call can still be bought for its asking price)
   ctx.fillStyle = 'rgba(0,0,0,0.55)'; ctx.fillRect(0, 0, W, H); uiModal();
   resPanel(60, 70, 1160, 600, [[`${teamFull(k)}  ${sc ? 'SCOUTED' : 'ESTIMATES'}`, null]], RES.bright);
   ctx.textBaseline = 'middle'; ctx.textAlign = 'left'; ctx.font = 'bold 18px monospace';
@@ -71,7 +71,7 @@ function jobOffersClick(pt) {
   const b = PICK_BTNS.find(b => b.conf === pickConf && inBtn(pt, b));
   if (scoutUI.team) { scoutClick(pt); return; }
   if (b && b.key !== season.team) { scoutUI.team = b.key; return; }   // (any team can be looked at; taking the job is in the scouting report)
-  if (inBtn(pt, MENU_NEXT) && OFF && OFF.shake && !moveMode) { const k = OFF.shake, cr = offerOf(k); if (cr) { LEAGUE.coins += cr; payToFly += cr; payFrom = [W / 2, H / 2]; } offFinish(k); return; }   // (v0.78: the handshake is already signed)
+  if (inBtn(pt, MENU_NEXT) && OFF && OFF.shake && !moveMode) { const k = OFF.shake, cr = offerOf(k); if (cr) { LEAGUE.coins += cr; payToFly += cr; payFrom = [W / 2, H / 2]; } offFinish(k); return; }   // (the handshake is already signed)
   if (inBtn(pt, MENU_NEXT)) { if (moveMode) { moveMode = false; results.screen = 'staff'; } else if (conFired()) offPopShow({ title: 'YOU WERE FIRED', lines: ['Your old team let you go. Pick one of the teams on this screen.'] }); else if (!capBlocked()) offFinish(season.team); }
 }
 // HARD CAP: the new season can't start with a payroll over the cap: you have to drop players first (the ROSTER button on the popup)
@@ -91,7 +91,7 @@ function offBegin() {
   try { asked = !!localStorage.getItem(OFFTUT_KEY) && !ftSeenFresh('offTut'); } catch (e) {}   // (A17: a ROOKIE franchise is asked again)
   ftSeenSet('offTut');
   const answer = on => { try { localStorage.setItem(OFFTUT_KEY, on ? 'on' : 'off'); } catch (e) {} OFF.tut = on; offTip('awards'); };
-  if (typeof unlFirstOff === 'function' && unlFirstOff() && tutqOn()) { OFF.tut = true; offTip('awards'); return; }   // (v0.83: a rookie's first offseason always explains each step)
+  if (typeof unlFirstOff === 'function' && unlFirstOff() && tutqOn()) { OFF.tut = true; offTip('awards'); return; }   // (a rookie's first offseason always explains each step)
   if (!asked) offPopShow({ title: 'OFFSEASON TUTORIAL?', lines: ['Want a quick tip at each step?'], more: 'A short popup at every step of the offseason explains what is going on: awards, contracts, free agents and job offers.',
     btns: [{ label: 'TUTORIAL', green: true, on: () => answer(true) }, { label: 'SKIP', on: () => answer(false) }] });
 }
@@ -131,7 +131,6 @@ const statOf = p => {
   return i >= 0 && i < 4 ? STATS[i] : null;
 };
 // XP earned is proportional to the stat line; XP_LEVEL in a game is a level up
-const XP_LEVEL = 25;
 function statXP(s) {
   return Math.max(0, Math.round(s.yds / 10 + s.td * 6 + s.tck * 2 + s.ff * 4 + s.fg * 3 + s.xp +
     (s.def ? s.int * 6 + s.sack * 4 : -s.int * 3 - s.sack) - s.fum * 3));
@@ -210,7 +209,7 @@ function approvalAfterGame(margin) {
   L.coins += pay; L.lastPay = pay; L.lastRes = r;   // (the result is decided once, here, with the pay: anything that labels the pay reads lastRes)
   payToFly = pay;   // (the credits fly to the credits box when the first screen with one shows)
 }
-function openResults() { if (cerGate()) return;   // (v0.79 your Paper Bowl title / a playoff loss: the trophy ceremony or the walk-off first)
+function openResults() { if (cerGate()) return;   // (your Paper Bowl title / a playoff loss: the trophy ceremony or the walk-off first)
   choreFlush('openResults');
   SC_SCROLL.off = 0; SC_SCROLL.drag = null;   // (the scoring list starts at the latest score)
   koTipSeen = true; ftSeenSet('koTip'); try { localStorage.setItem(KO_TIP_KEY, '1'); } catch (e) {}   // (one game finished: the kickoff reticle tip is gone for good)
@@ -221,7 +220,7 @@ function openResults() { if (cerGate()) return;   // (v0.79 your Paper Bowl titl
   pstFinish();
   tendGameDone();
   if (rec && !rec.replaying) keepHighlight(rec);   // (the last play)
-  if (!exhibition && !tut) { try { if (rec && !rec.replaying) hsCollect(rec); photoGame(); } catch (e) { console.warn('post photos', e); } }   // (v0.68: the Post's pictures, from the game's best tapes, before seasonGameDone prints the issue)
+  if (!exhibition && !tut) { try { if (rec && !rec.replaying) hsCollect(rec); photoGame(); } catch (e) { console.warn('post photos', e); } }   // (the Post's pictures, from the game's best tapes, before seasonGameDone prints the issue)
   rec = null; aim = null; simGame = false; simFast = null; sim = null; simStop = false;
   let record = { w: 0, l: 0, t: 0 };
   try { record = { ...record, ...JSON.parse(localStorage.getItem(RECORD_KEY) || '{}') }; } catch (e) {}
@@ -229,7 +228,7 @@ function openResults() { if (cerGate()) return;   // (v0.79 your Paper Bowl titl
     record[game.blue > game.red ? 'w' : game.blue < game.red ? 'l' : 't']++;
     try { localStorage.setItem(RECORD_KEY, JSON.stringify(record)); } catch (e) {}
     const wk0 = season ? season.week : 0;
-    LEAGUE.recFresh = 1;   // (v0.52: the next home screen may show the RECORD BOOK popup: only right after a game, played or SIM GAME)
+    LEAGUE.recFresh = 1;   // (the next home screen may show the RECORD BOOK popup: only right after a game, played or SIM GAME)
     seasonGameDone(game.blue, game.red);
     LEAGUE.firstPlayed = true;
     dynAfterGame(game.blue, game.red);   // (dynamic difficulty: only a game you played, never a simulated one)
@@ -243,9 +242,9 @@ function openResults() { if (cerGate()) return;   // (v0.79 your Paper Bowl titl
     if (condStart != null && condStart !== LEAGUE.condition) barAnims.cond = { from: condStart, t0: null };
   }
   results = { record, screen: 'result', fin: { blue: game.blue, red: game.red }, injAlert: !exhibition && SETTINGS.injuries && LEAGUE.injNotes.length ? [...LEAGUE.injNotes] : null };
-  if (results.injAlert && !noCount()) unlEv('inj');   // (v0.77: the first injury opens INJURIES)
+  if (results.injAlert && !noCount()) unlEv('inj');   // (the first injury opens INJURIES)
   hsEndReel();   // (the game's best plays run behind the result screen)
-  results.pay = null;   // (v0.69: no CREDITS EARNED screen after a game; the pay and goal credits are still in payToFly and fly into the box on the next screen with one)
+  results.pay = null;   // (no CREDITS EARNED screen after a game; the pay and goal credits are still in payToFly and fly into the box on the next screen with one)
   if (!exhibition && !tut && season) autosaveSoon(true);   // (every finished game autosaves to the franchise's slot; one without a slot yet gets the first free one)
 }
 
@@ -291,15 +290,7 @@ function pencilBar(x, y, w, h, frac, tone, n = 20, seed = 7) {
   penOutline(x, y, w, h, x * 3 + y + seed, RES.line, 3);
 }
 // bars that slide from last game's value to the new one when their screen first shows (key -> { from, to, t0 })
-const barAnims = {}, BAR_ANIM_MS = 1600;
-function barShown(key, cur) {
-  const a = barAnims[key];
-  if (!a) return cur;
-  if (a.t0 == null) a.t0 = performance.now();
-  const k = Math.min(1, (performance.now() - a.t0) / BAR_ANIM_MS);
-  if (k >= 1) { delete barAnims[key]; return cur; }
-  return a.from + (cur - a.from) * (1 - Math.pow(1 - k, 3));
-}
+const barAnims = {};
 const condTone = c => c >= 90 ? 'green' : c < 30 ? 'red' : null;   // (+1 / -1 to every attribute, see condShift)
 // a seeded random (same numbers every frame for the same seed): paper creases, torn edges
 const seeded = s => () => (s = (s * 16807 + 11) % 2147483647) / 2147483647;
@@ -437,22 +428,6 @@ function openSection(x, y, w, title, ink = RES.line) {   // returns the y just u
   ctx.fillText(title, x, y + 12);
   wobLine(x, y + 30, x + w, y + 30);
   return y + 32;
-}
-function textBtn(b, label, ink = RES.line, size = 22, on = true) {
-  UI_BTNS.push(b);
-  const now = uiNow(), dt = uiDt(b.at, now);
-  b.at = now;
-  const still = uiBehind() || (!!offPop && !popBtnDraw) || ((!!tour || tutPrompt === 'ask' || tutPrompt === 'ft' || tutPrompt === 'coach' || tutPrompt === 'ready' || tutPrompt === 'setup' || tutPrompt === 'same' || !!(tut && tut.defAsk)) && !tourBtnDraw);
-  const over = on && !still && hoverPt && inBtn(hoverPt, b);
-  b.hov = (b.hov || 0) + ((over ? 1 : 0) - (b.hov || 0)) * Math.min(1, dt * 12);
-  if (Math.abs((over ? 1 : 0) - b.hov) > 0.01) menuMoving = true;
-  const d = on && !still ? pressDepth(b) : 0;
-  b.ink = ink;
-  if (b.hov > 0.01) { ctx.fillStyle = `rgba(255,226,90,${0.4 * b.hov})`; ctx.fillRect(b.x, b.y, b.w, b.h); }
-  if (d > 0.01) { ctx.fillStyle = `rgba(90,70,30,${0.12 * d})`; ctx.fillRect(b.x, b.y, b.w, b.h); }
-  ctx.fillStyle = on ? ink : RES.dim; ctx.font = `bold ${size}px monospace`; ctx.textAlign = 'center'; ctx.textBaseline = 'middle';
-  ctx.fillText(label, b.x + b.w / 2, b.y + b.h / 2 + 2 + d, b.w - 8);
-  if (on) { ctx.fillStyle = 'rgba(34,48,90,0.45)'; ctx.fillRect(b.x + 12, b.y + b.h - 6, b.w - 24, 1.5); }   // (a faint underline marks it as a button)
 }
 // a menu button: a torn-off scrap of paper (jagged edges and a slight tilt, the same every frame) with ink
 // monospace text; while hovered it lifts and gets a highlighter wash (eased; b keeps its own hover state), and it
@@ -637,10 +612,10 @@ function dmFrame() {   // once a frame, before anything is drawn
 }
 // any popup: uiModal() is called right after a popup dims the screen (every full-screen dim does). A button drawn BEFORE this
 // frame's dim while a popup was up last frame is behind it and holds still (uiBehind); the ones drawn after the dim are the popup's own.
-const UI_MODAL = { was: false, now: false, idx: 0, idxWas: 0 };   // (idx = the first UI_BTNS entry drawn above this frame's dim: v0.58, uiTopAt)
+const UI_MODAL = { was: false, now: false, idx: 0, idxWas: 0 };   // (idx = the first UI_BTNS entry drawn above this frame's dim: uiTopAt)
 function uiModal() { UI_MODAL.now = true; UI_MODAL.idx = UI_BTNS.length; }
 function uiModalFrame() { UI_MODAL.was = UI_MODAL.now; UI_MODAL.now = false; UI_MODAL.idxWas = UI_MODAL.idx; UI_MODAL.idx = 0; }   // (once a frame, where UI_BTNS turns over)
-// v0.58: the button really under pt on the frame that is on screen (UI_BTNS between frames = the last painted one): topmost = drawn last, never one behind a popup's dim
+// the button really under pt on the frame that is on screen (UI_BTNS between frames = the last painted one): topmost = drawn last, never one behind a popup's dim
 function uiTopAt(pt) {
   const L = UI_BTNS, lo = UI_MODAL.now ? UI_MODAL.idx : 0;
   for (let i = L.length - 1; i >= lo; i--) { const r = L[i]; if (r && r.w && inBtn(pt, r)) return { x: r.x, y: r.y, w: r.w, h: r.h }; }
@@ -661,9 +636,9 @@ let backDrawn = 0;   // when a menu screen last drew its BACK button (Esc presse
 let tourBtnDraw = false;   // true while a tutorial tip draws its own buttons (everything else behind it holds still)
 let UI_BTNS = [], UI_BTNS_PREV = [];   // every menuBtn drawn this frame / last frame: a touch on one is the button's, never the joystick's (overUiBtn)
 const MENU_LOCK_GREY = '#a9a9a9';   // a button that can't be pressed here (settings locked during a game)
-// v0.59: every popup's OK (any menuBtn labelled OK) pops in a beat after it first shows, then wiggles now and then while it waits; looks only (the click
+// every popup's OK (any menuBtn labelled OK) pops in a beat after it first shows, then wiggles now and then while it waits; looks only (the click
 // works from the first frame, nothing is delayed). gapMs = not drawn this long = a new popup; delay / pop = ms; over = overshoot; every = s between wiggles; wig = s; amp = rad
-const OK_POP = { on: true, gapMs: 200, delay: 220, pop: 280, over: 1.7, every: [3, 5], wig: 0.55, amp: 0.08, lift: 4 };
+const OK_POP = { gapMs: 200, delay: 220, pop: 280, over: 1.7, every: [3, 5], wig: 0.55, amp: 0.08, lift: 4 };
 let OK_WAKE = 0, OK_SEEN = 0;   // (when the next wiggle is due / when an OK was last drawn: menuDirty wakes a still menu for it via okWigDue)
 const okWigDue = () => { if (!OK_WAKE || performance.now() < OK_WAKE) return false; if (UI_LAST - OK_SEEN > 250) { OK_WAKE = 0; return false; } return true; };
 const OK_ST = new Map();   // (state by the button's spot, not its object: some popups rebuild their button rects every frame)
@@ -746,7 +721,7 @@ function flickTick(S, max, now, ease) {
   window.addEventListener('touchend', e => { if (!e.touches.length) setTimeout(end, 0); }, true);   // (after the owner's own release had its turn)
   window.addEventListener('pointerup', () => setTimeout(end, 0), true); }
 function menuBtn(b, label, bg, size = 24, face, on = true) {
-  if (label === 'OK' && OK_POP.on && on && !b._okIn && !uiBehind() && !liteOn()) {   // (the popup OK: drawn through the same button, scaled / turned about its centre)
+  if (label === 'OK' && on && !b._okIn && !uiBehind() && !liteOn()) {   // (the popup OK: drawn through the same button, scaled / turned about its centre)
     const A = okAnim(b, uiNow()), cx = b.x + b.w / 2, cy = b.y + b.h / 2;
     b._okIn = true; ctx.save(); ctx.globalAlpha *= A.a; ctx.translate(cx, cy + A.y); ctx.rotate(A.r); ctx.scale(A.s, A.s); ctx.translate(-cx, -cy);
     try { menuBtn(b, label, bg, size, face, on); } finally { ctx.restore(); b._okIn = false; }
@@ -759,15 +734,15 @@ function menuBtn(b, label, bg, size = 24, face, on = true) {
   const still = uiBehind() || (!!offPop && !popBtnDraw) || (settingsPopUp() && !setPopDraw) || ((!!tour || tutPrompt === 'ask' || tutPrompt === 'ft' || tutPrompt === 'coach' || tutPrompt === 'ready' || tutPrompt === 'setup' || tutPrompt === 'same' || !!(tut && tut.defAsk)) && !tourBtnDraw);   // (a popup or tutorial tip is up: the buttons behind it hold still)
   const over = on && !still && hoverPt && inBtn(hoverPt, b);
   b.hov = (b.hov || 0) + ((over ? 1 : 0) - (b.hov || 0)) * Math.min(1, dt * 12);
-  if (Math.abs((over ? 1 : 0) - b.hov) > 0.01) menuMoving = true;   // (v0.55: still easing: the menu keeps painting)
+  if (Math.abs((over ? 1 : 0) - b.hov) > 0.01) menuMoving = true;   // (still easing: the menu keeps painting)
   const paper = bg === SEL ? '#fff3a0' : !bg || bg === RES.bright || bg === RES.bg ? '#fffdf4' : bg;
   b.ink = paperInk(paper);
   // pressed: the scrap flattens onto the desk, so its own torn shadow tucks in under it (no square shadow)
   const d = on && !still ? pressDepth(b) : 0, up = (1 - d) * b.hov;
   b._snd = null; b._bgPaper = paper;
-  const mat = on && BTN_MAT_ON ? btnMatOf(b, label) : null;   // (v0.55: a button with a material: its own paper object, icon, flourish and sound)
+  const mat = on && BTN_MAT_ON ? btnMatOf(b, label) : null;   // (a button with a material: its own paper object, icon, flourish and sound)
   if (mat && btnMatDraw(b, label, size, face, mat, up, d, still)) return;
-  if (up <= 0.01 && d <= 0.01 && BTN_SPR_ON && btnSprite(b, label, paper, size, face, on)) return;   // (v0.55: at rest = one cached image; hovered / pressed = drawn live below)
+  if (up <= 0.01 && d <= 0.01 && BTN_SPR_ON && btnSprite(b, label, paper, size, face, on)) return;   // (at rest = one cached image; hovered / pressed = drawn live below)
   {
     ctx.save();
     const cx = b.x + b.w / 2, cy = b.y + b.h / 2;
@@ -796,9 +771,9 @@ function menuBtn(b, label, bg, size = 24, face, on = true) {
 // at the canvas's own pixel scale and blitted after that; face(b) stays live on top. Dark mode: the sprite is built with the dark colours worked out
 // directly (the off-screen context isn't wrapped), and the paper is noted as a background so face text / icons drawn on it are still fixed.
 const BTN_SPR = new Map(), BTN_SPR_MAX = 360, BTN_SPR_PAD = 8;
-let BTN_SPR_ON = true;   // (false = every button drawn live, as before v0.55)
-const BTN_BAKE = { at: 0, ms: 0, n: 0, skip: 0, warm: -1 };   // (warm = UI_LAST of the last paint gameWarm worked in: no bake that frame)   // (v0.70: this paint's sprite baking: ms spent, how many, how many left for later frames; budget BTN_FX.bakeMs)
-const sprK = v => RK * Math.round(v / RK * 8) / 8;   // (resolution job: a sprite's bake scale in 1/8 steps OF THE CANVAS SCALE: a resting button is baked at exactly RK (was 1.125 at RK 1.1: resampled), hover / wiggle scales still share buckets)
+let BTN_SPR_ON = true;   // (false = every button drawn live, as)
+const BTN_BAKE = { at: 0, ms: 0, n: 0, skip: 0, warm: -1 };   // (warm = UI_LAST of the last paint gameWarm worked in: no bake that frame)   // (this paint's sprite baking: ms spent, how many, how many left for later frames; budget BTN_FX.bakeMs)
+const sprK = v => RK * Math.round(v / RK * 8) / 8;   // (a sprite's bake scale in 1/8 steps OF THE CANVAS SCALE: a resting button is baked at exactly RK, hover / wiggle scales still share buckets)
 function btnSprClear() { for (const c of BTN_SPR.values()) freeCanvas(c); BTN_SPR.clear(); if (typeof btnMatClear === 'function') btnMatClear(); }
 function btnSprite(b, label, paper, size, face, on) {
   const T = tornPts(b), m = DM_P.getTransform.call(ctx), s = sprK(Math.hypot(m.a, m.b));
@@ -815,7 +790,7 @@ function btnSprite(b, label, paper, size, face, on) {
   let c = BTN_SPR.get(key);
   if (!c) {
     if (BTN_BAKE.at !== UI_LAST) { BTN_BAKE.at = UI_LAST; BTN_BAKE.ms = BTN_BAKE.n = BTN_BAKE.skip = 0; }
-    if (BTN_BAKE.ms > BTN_FX.bakeMs || BTN_BAKE.warm === UI_LAST) { BTN_BAKE.skip++; menuMoving = true; ctx.restore(); return false; }   // (v0.70: over this paint's budget: drawn the plain way, baked on a later frame)
+    if (BTN_BAKE.ms > BTN_FX.bakeMs || BTN_BAKE.warm === UI_LAST) { BTN_BAKE.skip++; menuMoving = true; ctx.restore(); return false; }   // (over this paint's budget: drawn the plain way, baked on a later frame)
     const bt0 = PERF_NOW();
     perfNote('btnSprite'); if (BTN_SPR.size >= BTN_SPR_MAX) btnSprClear();
     const P = BTN_SPR_PAD, x0 = b.x - P, y0 = b.y - P;
@@ -834,7 +809,7 @@ function btnSprite(b, label, paper, size, face, on) {
     lines.forEach((l, i) => g.fillText(l.includes('*') || /star/i.test(l) ? l.replace(/(\d(?:\.\d)?)(?:\s*\*|\s+stars?\b)/gi, '$1★') : l, cx, cy + 2 + (i - (lines.length - 1) / 2) * (size + 6)));
     c._x = x0; c._y = y0; c._w = b.w + 2 * P; c._h = b.h + 2 * P;
     BTN_SPR.set(key, c);
-    BTN_BAKE.ms += PERF_NOW() - bt0; BTN_BAKE.n++; mtHeavyT = PERF_NOW();   // (matchup lag job: a frame that baked a sprite counts as heavy: gameWarm / the league tapes wait a frame)
+    BTN_BAKE.ms += PERF_NOW() - bt0; BTN_BAKE.n++; mtHeavyT = PERF_NOW();   // (a frame that baked a sprite counts as heavy: gameWarm / the league tapes wait a frame)
   }
   ctx.drawImage(c, c._x, c._y, c._w, c._h);
   if (dmOn) { const o = dmRgb(paper); if (o) dmNote(dmBox(b.x, b.y, b.x + b.w, b.y + b.h), o, grey ? dmRgb(grey) : o); }   // (face text / icons on the paper are fixed for it)
@@ -863,12 +838,12 @@ function ctxBake(x0, y0, w, h, draw) {
 // with a coloured-pencil stripe by job, BTN_JOB), utility (no material: menuBtn as before). Same shared motion for all: hover lifts (longer shadow),
 // press squashes toward the desk, release springs back (BTN_PRESS). Looks / sound only: click areas (inBtn) never change.
 // Sprites: per material + label + size + pixel scale + dark mode, BTN_FX.frames boil frames (different ddSeed wobble); only the hovered one cycles.
-const BTN_FX = { bakeMs: 6,   // v0.70: ms of button-sprite baking a paint may spend (the rest are drawn the plain way and baked on the next frames)
+const BTN_FX = { bakeMs: 6,   // ms of button-sprite baking a paint may spend (the rest are drawn the plain way and baked on the next frames)
   lift: 3, squash: 0.04, boilFps: 8, idleWiggle: [8, 10], wiggleS: 0.35, sndVol: 0.55, frames: 3, pad: 16, ico: 0.3, glow: 0.18, quietPage: 0.6,
-  gagEvery: [180, 420], gagS: { ant: 5, ring: 6 }, tiredCond: 75 };   // (v0.66) rare idle gags: one every gagEvery s (random in range), lasting gagS s; tiredCond = PRACTICE sweats under this average roster condition
+  gagEvery: [180, 420], gagS: { ant: 5, ring: 6 }, tiredCond: 75 };   // rare idle gags: one every gagEvery s (random in range), lasting gagS s; tiredCond = PRACTICE sweats under this average roster condition
 const BTN_JOB = { go: '#2f5fa8', gold: '#c99a1b', danger: '#c0392b', ok: '#2f8a46' };   // category stripe: blue = go somewhere, gold = credits / XP, red = danger, green = confirm
 const BTN_JOB_LIGHT = { go: '#a9c6ff', gold: '#ffe08a', danger: '#ffb3a8', ok: '#b8f0c4' };   // (the same stripe on dark construction paper)
-let BTN_MAT_ON = true;   // (false = every button as before v0.55)
+let BTN_MAT_ON = true;   // (false = every button as)
 const BM = (k, ico, job) => ({ k, ico: ico || null, job: job || null });
 const BTN_LABEL_MAT = {   // label (newlines read as spaces, ▸ and "(n)" dropped) -> material
   'FRANCHISE': BM('ticket', 'btnFootball'), 'WORKSHOP': BM('cutmat'), 'QUICK PLAY': BM('sticky', 'bolt'), 'ONLINE': BM('cans'),
@@ -885,7 +860,7 @@ const BTN_LABEL_MAT = {   // label (newlines read as spaces, ▸ and "(n)" dropp
   'GOALS': BM('checklist'), 'ALL-PRO TEAM': BM('card', null, 'go'), 'DEPTH CHART': BM('magnets'),
   'TEAM UPGRADES': BM('card', null, 'gold'), 'UPGRADE ALL': BM('card', null, 'gold'), 'MAKE OFFER': BM('contract', null, 'gold'),
   'RE-SIGN': BM('card', null, 'ok'), 'LET GO': BM('card', null, 'danger'), 'FIRE': BM('card', null, 'danger'), 'REJECT': BM('card', null, 'danger'), 'FORFEIT': BM('card', null, 'danger'),
-  // v0.57: popup + player-card buttons that had no material (only the plain lift)
+  // popup + player-card buttons that had no material (only the plain lift)
   'OK': BM('stamp', 'check'), 'DONE': BM('stamp', 'check'), 'KEEP': BM('stamp', 'check'), 'TAKE OFFER': BM('stamp', 'check'), 'MEET ASK': BM('card', null, 'gold'),
   'CANCEL': BM('redpen', 'btnX'), 'CLOSE': BM('card'), 'NOT NOW': BM('card', null, 'danger'), 'SKIP': BM('card'), 'LATER': BM('card'),
   'HIDE THIS TIP': BM('sticky'), "DON'T SHOW AGAIN": BM('sticky'), 'SEND COUNTER': BM('carbon', 'btnSwap'), 'PLAY DEFENSE': BM('card', 'btnWhistle', 'go'),
@@ -898,8 +873,8 @@ function btnMatOf(b, label) {
   if (b.mat !== undefined) return b.mat;
   if (b === START_BTNS.diff || b === HOME_BTNS[0]) return BTN_OBJ_MAT.gear;   // (the settings gear: an index card, the gear spins)
   if (b === HOME_BTNS[1]) return BTN_OBJ_MAT.fo;                              // (FRONT OFFICE: the folder family, like the filing drawer inside it)
-  if (b === MENU_NEXT && results && results.screen === 'home' && season) return label.startsWith('PRACTICE') ? BTN_LABEL_MAT.PRACTICE : BTN_OBJ_MAT.cal;   // (a camp waiting: the PRACTICE playbook)   // (v0.66: home's CONTINUE / PLAYOFFS / OFFSEASON...: the desk calendar)
-  if (b === MENU_NEXT && results && results.screen === 'matchup' && /^(PLAY|RESUME)/.test(label)) return BTN_OBJ_MAT.ball;   // (v0.66: the paper football)
+  if (b === MENU_NEXT && results && results.screen === 'home' && season) return label.startsWith('PRACTICE') ? BTN_LABEL_MAT.PRACTICE : BTN_OBJ_MAT.cal;   // (a camp waiting: the PRACTICE playbook)   // (home's CONTINUE / PLAYOFFS / OFFSEASON...: the desk calendar)
+  if (b === MENU_NEXT && results && results.screen === 'matchup' && /^(PLAY|RESUME)/.test(label)) return BTN_OBJ_MAT.ball;   // (the paper football)
   if (b === MENU_NEXT) return label.startsWith('CONTINUE') && !/[▸►]/.test(label) ? BTN_OBJ_MAT.next : BTN_OBJ_MAT.clip;
   if (SLOT_TRASH.includes(b)) return BTN_OBJ_MAT.trash;
   if (SLOT_BTNS.includes(b)) return BTN_OBJ_MAT.slot;
@@ -1004,7 +979,7 @@ const BTN_KIND = {
     front(b) { bmFill((p, q) => p.rect(q.x, q.y + 6, q.w, q.h - 6), b, '#ebcd8c', 'rgba(110,80,30,0.5)'); },
     frontXf(st, b) { const y1 = b.y + b.h, cx = b.x + b.w / 2, k = st.k * (1 - st.d); ctx.translate(cx, y1); ctx.scale(1, 1 - 0.06 * k); ctx.translate(-cx, -y1); },   // (the flap tips open: the back shows above it)
     fx(st, b) { if (st.save && st.d > 0.04) bmStampText('SAVED', b.x + b.w / 2, b.y + b.h / 2, '#c0392b', 1.3 - 0.3 * st.d, Math.min(1, st.d * 1.4), -0.12); },
-    snd: v => { sndRec('flip', v, { ms: 420, fade: 120 }); if (slotUI && slotUI.mode === 'save') sndRec('stamp', v, { fade: 80, tag: 'bs' }); } },   // (v0.55: a save slot's SAVED stamp lands with the recorded stamp)
+    snd: v => { sndRec('flip', v, { ms: 420, fade: 120 }); if (slotUI && slotUI.mode === 'save') sndRec('stamp', v, { fade: 80, tag: 'bs' }); } },   // (a save slot's SAVED stamp lands with the recorded stamp)
   tag: { hero: true, anim: true, paper: '#efe0b4', lpad: 30, shape: bmTag,
     body(b) { bmFill(bmTag, b, '#efe0b4', 'rgba(120,90,40,0.55)'); const hx = b.x + 14, hy = b.y + b.h / 2;
       ctx.fillStyle = 'rgba(60,40,10,0.55)'; ctx.beginPath(); ctx.arc(hx, hy, 4.5, 0, 7); ctx.fill(); ctx.strokeStyle = '#b9a06a'; ctx.lineWidth = 2.5; ctx.beginPath(); ctx.arc(hx, hy, 6.5, 0, 7); ctx.stroke();
@@ -1056,7 +1031,7 @@ const BTN_KIND = {
   stamp: { hero: true, paper: '#fffdf4', ink: '#2f6b3a', shape: bmTorn,
     body(b) { bmFill(bmTorn, b, '#fffdf4'); ctx.strokeStyle = 'rgba(47,138,70,0.8)'; ctx.lineWidth = 2.2; ctx.strokeRect(b.x + 7, b.y + 7, b.w - 14, b.h - 14); ctx.lineWidth = 1; ctx.strokeRect(b.x + 10, b.y + 10, b.w - 20, b.h - 20); },
     fx(st, b) { if (st.d > 0.04) bmStampText('APPROVED', b.x + b.w / 2, b.y + b.h / 2, '#2f8a46', 1.3 - 0.3 * st.d, Math.min(1, st.d * 1.4), -0.14); },   // (the stamp thunks down)
-    snd: v => { if (sndRec('stamp', v, { fade: 80, tag: 'bs' })) return; toneSfx('sine', [[150, 1, 70]], 0.16, 0.35 * v, 'btnThunk'); sndRec('tap', v); } },   // (v0.55: the recorded stamp; the thunk if it can't play)
+    snd: v => { if (sndRec('stamp', v, { fade: 80, tag: 'bs' })) return; toneSfx('sine', [[150, 1, 70]], 0.16, 0.35 * v, 'btnThunk'); sndRec('tap', v); } },   // (the recorded stamp; the thunk if it can't play)
   redpen: { hero: true, paper: null, ink: '#a52a22', shape: bmTorn,
     body(b, m, paper) { bmFill(bmTorn, b, paper); },
     xf(st, b) { if (st.d < 0.01) return; const cx = b.x + b.w / 2, cy = b.y + b.h / 2; ctx.translate(cx, cy); ctx.rotate(0.08 * st.d); ctx.scale(1 - 0.1 * st.d, 1 - 0.12 * st.d); ctx.translate(-cx, -cy); },   // (it crumples)
@@ -1128,7 +1103,7 @@ function calState() {   // the home calendar: week text + this week's opponent (
   return `WEEK ${season.week}|${opp}`;
 }
 Object.assign(BTN_KIND, {
-  cutmat: { hero: true, paper: '#3f7d55', ink: '#ffffff', shape: (p, b) => p.rect(b.x, b.y, b.w, b.h),   // v0.81 WORKSHOP: a green cutting mat, a blank card on it, a pencil across its corner
+  cutmat: { hero: true, paper: '#3f7d55', ink: '#ffffff', shape: (p, b) => p.rect(b.x, b.y, b.w, b.h),   // WORKSHOP: a green cutting mat, a blank card on it, a pencil across its corner
     body(b) {
       bmFill((p, q) => p.rect(q.x, q.y, q.w, q.h), b, '#3f7d55', 'rgba(15,45,25,0.7)');
       ctx.fillStyle = 'rgba(255,255,255,0.12)'; for (let x = b.x + 8; x < b.x + b.w; x += 12) ctx.fillRect(x, b.y, 1, b.h); for (let y = b.y + 6; y < b.y + b.h; y += 12) ctx.fillRect(b.x, y, b.w, 1);   // (the grid)
@@ -1306,7 +1281,7 @@ const BTN_MAT_SPR = new Map();
 function btnMatClear() { for (const L of BTN_MAT_SPR.values()) { freeCanvas(L.sh); for (const f of L.fr) if (f) { freeCanvas(f.base); freeCanvas(f.front); } } BTN_MAT_SPR.clear(); }
 function btnMatLayers(b, label, size, mat, K, paper, f) {
   const s = sprK(Math.hypot(DM_P.getTransform.call(ctx).a, DM_P.getTransform.call(ctx).b));
-  const ss = K.state ? K.state(b, label) : '';   // (v0.66: a kind's state (scaffold / sweat / week + opponent) is part of the key: it re-bakes only when that changes)
+  const ss = K.state ? K.state(b, label) : '';   // (a kind's state (scaffold / sweat / week + opponent) is part of the key: it re-bakes only when that changes)
   const key = `${mat.k}|${mat.ico || ''}|${mat.job || ''}|${b.x},${b.y},${b.w},${b.h}|${label}|${size}|${paper}|${s}|${dmOn ? 1 : 0}|${ss}`;
   let L = BTN_MAT_SPR.get(key);
   const P = BTN_FX.pad, x0 = b.x - P, y0 = b.y - P - 6, w = b.w + 2 * P, h = b.h + 2 * P + 6;
@@ -1324,7 +1299,7 @@ function btnMatLayers(b, label, size, mat, K, paper, f) {
   }
   return L;
 }
-// v0.62 phones in AUTO graphics, menus only: MENU_TRIM.blur x every shadowBlur (the glows were full-size blurs, the costliest thing on a menu frame), no button
+// phones in AUTO graphics, menus only: MENU_TRIM.blur x every shadowBlur (the glows were full-size blurs, the costliest thing on a menu frame), no button
 // boil / idle wiggle. QUALITY and the desktop keep today's look. The shadowBlur hook sits on the main context (ctxBake copies it onto baked canvases)
 const MENU_TRIM = { blur: 0.3 };
 const menuTrim = () => !!(TOUCH && results && gfxMode() === 'AUTO');
@@ -1344,7 +1319,7 @@ function btnWiggle(b, now) {
   if (!W.gagNext) W.gagNext = now + 1000 * (BTN_FX.gagEvery[0] + Math.random() * (BTN_FX.gagEvery[1] - BTN_FX.gagEvery[0]));
   if (W.key && now - W.t0 > S * 1.5) { W.key = null; W.gag = null; W.next = btnWigNext(now); }   // (its button went away mid-wiggle)
   if (!W.key && now >= W.next && W.seen > 0) { if (W.pick < 0 || W.pick >= W.seen) W.pick = Math.floor(Math.random() * W.seen); if (i === W.pick) { W.key = key; W.t0 = now; W.pick = -1;
-    if (now >= W.gagNext) { W.gag = Math.random() < 0.5 ? 'ant' : 'ring'; W.gagNext = now + 1000 * (BTN_FX.gagEvery[0] + Math.random() * (BTN_FX.gagEvery[1] - BTN_FX.gagEvery[0])); } } }   // (v0.66: now and then the slot is a gag instead of a wiggle)
+    if (now >= W.gagNext) { W.gag = Math.random() < 0.5 ? 'ant' : 'ring'; W.gagNext = now + 1000 * (BTN_FX.gagEvery[0] + Math.random() * (BTN_FX.gagEvery[1] - BTN_FX.gagEvery[0])); } } }   // (now and then the slot is a gag instead of a wiggle)
   if (W.key !== key) return 0;
   const S2 = W.gag ? BTN_FX.gagS[W.gag] * 1000 : BTN_FX.wiggleS * 1000, p = (now - W.t0) / S2;
   if (p >= 1) { W.key = null; W.gag = null; W.next = btnWigNext(now); return 0; }
@@ -1355,7 +1330,7 @@ function btnWiggle(b, now) {
 function btnMatDraw(b, label, size, face, mat, up, d, still) {
   const K = BTN_KIND[mat.k]; if (!K) return false;
   const m = DM_P.getTransform.call(ctx), sc = Math.hypot(m.a, m.b); if (!(sc > 0) || sc > 6) return false;
-  const T = tornPts(b), now = uiNow(), lite = liteOn() || menuTrim(), k = still ? 0 : (b.hov || 0);   // (v0.62: phones in AUTO: no boil frames / idle wiggle, menuTrim)
+  const T = tornPts(b), now = uiNow(), lite = liteOn() || menuTrim(), k = still ? 0 : (b.hov || 0);   // (phones in AUTO: no boil frames / idle wiggle, menuTrim)
   const paper = K.paper || (b._bgPaper || '#fffdf4');
   b.ink = K.ink || paperInk(paper);
   const f = !still && !lite && k > 0.5 ? Math.floor(now / 1000 * BTN_FX.boilFps) % BTN_FX.frames : 0;   // (the boil: only the hovered one cycles its frames)
@@ -1378,7 +1353,7 @@ function btnMatDraw(b, label, size, face, mat, up, d, still) {
   if (up > 0.01) { ctx.fillStyle = `rgba(255,226,90,${(BTN_FX.glow * up).toFixed(3)})`; ctx.fill(L.p2); }
   if (d > 0.01) { ctx.fillStyle = `rgba(90,70,30,${(0.12 * d).toFixed(3)})`; ctx.fill(L.p2); }
   if (K.fx) K.fx(st, b, F.ic, L);
-  if (BTN_WIG.gag && BTN_WIG.key === `${b.x},${b.y},${b.w}` && !still && !lite) btnGagDraw(b, BTN_WIG.gag, BTN_WIG.gp || 0);   // (v0.66 idle gag)
+  if (BTN_WIG.gag && BTN_WIG.key === `${b.x},${b.y},${b.w}` && !still && !lite) btnGagDraw(b, BTN_WIG.gag, BTN_WIG.gp || 0);
   ctx.restore();
   if (!still) b._snd = { k: mat.k };
   return true;
@@ -1466,7 +1441,7 @@ function xpBankAdd(xp) {   // spare XP -> the bank (x XPC.rate); returns what we
   LEAGUE[k] = (LEAGUE[k] || 0) + add;
   return add;
 }
-const spendRect = () => { const pt = spendClick; return pt ? pt.r || null : null; };   // (v0.58: the button that was really clicked, uiTopAt at the pointerdown)   // (the smallest button under the last click, copied)
+const spendRect = () => { const pt = spendClick; return pt ? pt.r || null : null; };   // (the button that was really clicked, uiTopAt at the pointerdown)   // (the smallest button under the last click, copied)
 function xpSpend(n, rect) {   // pay from the bank: false if it can't; rect = the button the buy came from (xpcBuy keeps it across its confirm popup)
   if (!xpcOn() || !(n > 0) || xpBank() < n) return false;
   career.xpBank = xpBank() - n; xpcFlip(true); xpcBox.back = null;   // (the box turns to XP so you see it go)
@@ -1480,7 +1455,6 @@ function xpcFlip(to) { if (to && !xpcShow()) return; if (xpcBox.xp !== to) { xpc
 // a click on the credits box / the XP box opens where that currency is spent: credits = TEAM UPGRADES (cap room, roster spots) on the roster
 // screen, XP = your players' cards (the upgrades list when one is waiting). Only from the menu screens in COIN_GO (never mid-flow pages).
 const COIN_SPOT = { x: 1120, y: 16 };   // the credits / XP box (every screen but home, which keeps HOME_COIN)
-const COIN_GO = ['home', 'roster', 'staff', 'hire', 'board', 'practice', 'fa', 'resign', 'playoffs', 'awards'];
 function coinGo(xp) {
   if (results.screen !== 'roster') { rosterReturn = results.screen; results.screen = 'roster'; }
   rosterView.team = null; rosterView.sel = null; rosterView.page = 0; rosterView.statsOnly = false; rosterView.pos = null; statsView = null; FVS.dd = null; FVS.pick = false; FVS.autoDD = false;
@@ -1517,7 +1491,7 @@ function coinAutoFace() {
 function coinBox(x, y, n, bg) {   // ONE box, top right on every screen that shows it: credits on one face, the XP bank on the other (a click flips it)
   if (x < 900) { x = COIN_SPOT.x; y = COIN_SPOT.y; }
   if (n === LEAGUE.coins) coinAutoFace();
-  const B = xpcBox, on = n === LEAGUE.coins && xpcOn(), k = on && B.t0 && uiNow() - B.t0 < XPC.flip * 1000 ? Math.min(1, (performance.now() - B.t0) / (XPC.flip * 1000)) : 1;   // (v0.55: the page clock only mid-flip)
+  const B = xpcBox, on = n === LEAGUE.coins && xpcOn(), k = on && B.t0 && uiNow() - B.t0 < XPC.flip * 1000 ? Math.min(1, (performance.now() - B.t0) / (XPC.flip * 1000)) : 1;   // (the page clock only mid-flip)
   const xp = on && (k < 0.5 ? !B.xp : B.xp), sx = k < 1 ? Math.max(0.05, Math.abs(Math.cos(Math.PI * k))) : 1;   // (the flip: the box closes on the old face and opens on the new one)
   ctx.save();
   if (sx < 1) { ctx.translate(x + 65, 0); ctx.scale(sx, 1); ctx.translate(-(x + 65), 0); }
@@ -1633,7 +1607,6 @@ function drawBigHelmet(x, y, r, t, flip, key) {
   ctx.lineCap = 'butt'; ctx.lineJoin = 'miter';
   ctx.restore();
 }
-const POS_COLOR = { QB: '#5fc8ff', RB: '#5fc8ff', WR: '#5fc8ff', TE: '#5fc8ff', DL: '#ff4a3a', LB: '#ff4a3a', K: '#ff8a2a' };
 const gamesPlayed = () => results.record.w + results.record.l + results.record.t;
 const recStr = r => `${r.w}-${r.l}${r.t ? '-' + r.t : ''}`;
 const clockStr = s => `${Math.floor(s / 60)}:${String(Math.floor(s % 60)).padStart(2, '0')}`;
@@ -2013,7 +1986,7 @@ function xpFlyTick(now) {   // the box turns to whatever is flying to it or out 
 }
 function drawCoinFly() {
   COIN_FLY.to = coinTarget();
-  if (!coinFly.length && xpcBox.back == null && !spendFxs.length) return;   // (v0.55: nothing in the air or flipping back: no clock read, so a still menu can stop painting)
+  if (!coinFly.length && xpcBox.back == null && !spendFxs.length) return;   // (nothing in the air or flipping back: no clock read, so a still menu can stop painting)
   const now = performance.now(), busy = coinFly.some(c => !c.xp);   // (credits first: the XP tokens wait until the last credit has landed)
   if (busy) for (const c of coinFly) if (c.xp) c.t0 = now + c.off;
   xpFlyTick(now);
@@ -2118,7 +2091,7 @@ function pgxStory() {   // { head, paras } from the game's score, log and best l
   const head = tie ? `${NFL[MATCH.you].city} and ${NFL[MATCH.opp].city} Battle to ${hi}-${lo} Tie`
     : m >= PGX_UI.blowout ? `${wn} Roll Past ${ln}, ${hi}-${lo}` : m <= PGX_UI.close ? `${wn} Edge ${ln} ${hi}-${lo}${ot ? ' in Overtime' : ''}` : `${wn} Beat ${ln} ${hi}-${lo}`;
   const half = t => (game.qs[t][0] || 0) + (game.qs[t][1] || 0), hw = half('blue') === half('red') ? null : half('blue') > half('red') ? MATCH.you : MATCH.opp;
-  let mg = 0, lead = 0, changes = 0, run = 0, runT = null, best = { n: 0, t: null }, last = 0;
+  let mg = 0, changes = 0, run = 0, runT = null, best = { n: 0, t: null }, last = 0;
   for (const s of game.log) { mg += s.team === 'blue' ? s.pts : -s.pts; const sg = Math.sign(mg); if (sg && last && sg !== last) changes++; if (sg) last = sg; if (s.team === runT) run += s.pts; else { runT = s.team; run = s.pts; } if (run > best.n) best = { n: run, t: s.team }; }
   const paras = [];
   paras.push(`${NFL[wk].city} ${tie ? 'played' : 'beat'} ${NFL[lk].city} ${hi}-${lo}${ot ? ' in overtime' : ''}.` + (hw ? ` ${NFL[hw].nick} led at the half, ${Math.max(half('blue'), half('red'))}-${Math.min(half('blue'), half('red'))}.` : ' The two sides were level at the half.') + (changes ? ` The lead changed hands ${changes} time${changes > 1 ? 's' : ''}.` : ''));
@@ -2186,7 +2159,7 @@ function drawPgx() {
 // Playoff stat lines are the games with wk 'PO' (pstSeasons lists them apart from the regular season).
 const PO_UI = {
   tint: 'rgba(176,122,16,0.13)', fade: 'rgba(110,110,110,0.20)', trim: '#b07a10', stamp: '#9a2a1a',   // paper tint / quiet wash after a loss / frame + stamp colours
-  ceremony: 9, walk: 3, lift: 3.6, jump: 4.7, mvpAt: 5,         // v0.79 trophy ceremony / walk-off: their length (s), when the coach lifts the cup, the half circle jumps, the MVP strip rises
+  ceremony: 9, walk: 3, lift: 3.6, jump: 4.7, mvpAt: 5,         // trophy ceremony / walk-off: their length (s), when the coach lifts the cup, the half circle jumps, the MVP strip rises
   cardDelay: 1800,                                          // ms after the bracket fills before the champion card shows
   bad: { to: 2, fgm: 1, third: 0.4 },                       // "what went wrong" flags: turnovers, missed FGs, 3rd-down rate under
 };
@@ -2417,19 +2390,13 @@ function weekIcon(kind, x, y) {   // tired: a blue sweat drop; hurt: a red cross
 // the result screen's franchise buttons (the end-of-week screen is gone): this game's player stats, and the injury report again
 const RES_STATS_BTN = { x: 355, y: 605, w: 160, h: 75 }, RES_INJ_BTN = { x: 525, y: 605, w: 160, h: 75 };
 function resInjReport() { if (SETTINGS.injuries && LEAGUE.injNotes && LEAGUE.injNotes.length) results.injAlert = [...LEAGUE.injNotes]; else offPopShow({ title: 'INJURY REPORT', demo: { k: 'injury' }, lines: [SETTINGS.injuries ? 'NO NEW INJURIES' : 'INJURIES ARE OFF'] }); }
-const BOX_COLS = {
-  off: [['C/ATT', g => g.pa ? `${g.pc}/${g.pa}` : '-'], ['PASS', g => g.pa ? g.py : '-'], ['P TD', g => g.pa ? g.pt : '-'], ['INT', g => g.pa ? g.pi : '-'],
-        ['CAR', g => g.ca || '-'], ['RUSH', g => g.ca ? g.cy : '-'], ['REC', g => g.tg ? `${g.rc}/${g.tg}` : '-'], ['REC YD', g => g.tg ? g.ry : '-'],
-        ['TD', g => g.ct + g.rt || '-'], ['PK/SA', g => g.pk || g.sa ? `${g.pk}/${g.sa}` : '-']],
-  def: [['TACKLES', g => g.tk], ['SACKS', g => g.sk], ['INTS', g => g.ic]],
-};
 function boxLines(team) {   // [player, this game's line] for everyone on the team who has one
   const id = pstGame && pstGame.id;
   return (ROSTER[team] || []).map(p => { const gs = (PST[p.name] || { games: [] }).games, g = gs[gs.length - 1]; return [p, id && g && g.id === id ? g : null]; }).filter(x => x[1]);
 }
 
 // After an exhibition: every tracked player's line from that game (no condition / XP: it doesn't count). BACK = result.
-const EX_STATS_BTN = { x: 40, y: RES_UI.tiles.y, w: 560, h: 80 };   // (y = where drawResults draws it: the click used to test a spot 52 px higher, so most of the button did nothing)
+const EX_STATS_BTN = { x: 40, y: RES_UI.tiles.y, w: 560, h: 80 };
 // one team a side: every player of that team who played (offense, then defense, then the kicker) with his line from this game
 function boxSummary(p, g) {
   const o = [];
@@ -2445,7 +2412,7 @@ function boxSummary(p, g) {
   return o.join('  ') || '-';
 }
 // --- schedule treasure map (v0.72): this week's chest + the playoffs flag (drawHome's schedule); the chest opens once per week, read on uiNow()
-// v0.73 the parchment map behind the schedule: baked once per box size + dark mode + team (SCHED.map), one drawImage a frame
+// the parchment map behind the schedule: baked once per box size + dark mode + team (SCHED.map), one drawImage a frame
 function schedMap(SB) {
   const M = SCHED.map, dk = darkOn(), key = `${SB.x}|${SB.y}|${SB.w}|${SB.h}|${dk}|${season && season.team}`;
   if (M.img && M.key !== key) { freeCanvas(M.img); M.img = null; }
@@ -2511,9 +2478,9 @@ function schedFlag(x, y) {   // the map's end: a little pennant on a pole
 }
 // --- league screen (v0.72): SCHEDULE over the home schedule -> AFC / NFC standings, every game week by week, the playoff picture (screen 'league')
 const LGV = { tab: 'AFC', wk: 1 };
-const LGV_ROW = { x0: 300, x1: 1264, gap: 12, y: 10, h: 64 };   // playtest 2: the five top tabs share the paper's width right of the title, equal sizes and gaps (x1 = clear of the paper's right edge)
+const LGV_ROW = { x0: 300, x1: 1264, gap: 12, y: 10, h: 64 };   // the five top tabs share the paper's width right of the title, equal sizes and gaps (x1 = clear of the paper's right edge)
 const lgvTabAt = i => { const R = LGV_ROW, w = (R.x1 - R.x0 - 4 * R.gap) / 5; return { x: Math.round(R.x0 + i * (w + R.gap)), y: R.y, w: Math.round(w), h: R.h }; };
-const LGV_ROSTERS = lgvTabAt(4);   // (v0.81 ROSTERS: any team's roster, what the roster title used to do)
+const LGV_ROSTERS = lgvTabAt(4);
 const LGV_TABS = [['AFC', 'AFC'], ['NFC', 'NFC'], ['SCHED', 'SCHEDULE'], ['PO', 'PLAYOFFS']].map(([t, l], i) => Object.assign({ t, l }, lgvTabAt(i)));
 const LGV_ARROWS = [{ x: 470, y: 96, w: 56, h: 48 }, { x: 754, y: 96, w: 56, h: 48 }];
 const LGV_ME = 'rgba(255,226,90,0.55)';   // (your team's row)
@@ -2540,7 +2507,7 @@ function lgvStandings(conf, T, me) {   // the conference's 4 divisions, 2 x 2, e
   lgvDivs(conf, T).forEach(({ d, list }, i) => {
     const x = 60 + (i % 2) * 600, y = 96 + Math.floor(i / 2) * 262, w = 560, ry = openSection(x, y, w, `${conf} ${d}`);
     ctx.fillStyle = RES.line; ctx.font = 'bold 20px monospace'; ctx.textAlign = 'center';
-    ['W', 'L', 'T'].forEach((h, j) => ctx.fillText(h, x + 370 + j * 46, y + 12)); ctx.fillText('DIV', x + 515, y + 12);   // (big job: the division record, the first tiebreak after head-to-head)
+    ['W', 'L', 'T'].forEach((h, j) => ctx.fillText(h, x + 370 + j * 46, y + 12)); ctx.fillText('DIV', x + 515, y + 12);   // (the division record, the first tiebreak after head-to-head)
     list.forEach((t, j) => {
       const ty = ry + 30 + j * 48;
       if (t.k === me) { ctx.fillStyle = LGV_ME; ctx.fillRect(x - 6, ty - 22, w + 12, 44); }
@@ -2732,11 +2699,11 @@ function exStatsClick(pt) {
 }
 
 // Home screen: the schedule strip, division standings, fans / morale / ratings, and the menu buttons.
-// v0.80 the home tour reveal: while the home tour runs, a panel shows only once a step has named it (HOME_REV[k] = when), then one soft pulse
+// the home tour reveal: while the home tour runs, a panel shows only once a step has named it (HOME_REV[k] = when), then one soft pulse
 const HOME_REV = {}, HOME_REV_RECT = { stand: () => STANDINGS_PANEL, next: () => homeBigRect('next'), team: () => homeBigRect('team') };
 const homeRev = k => !(tour && tour.id === 'home' && results && results.screen === 'home') || !!HOME_REV[k];
 function homeRevFx() { for (const k in HOME_REV_RECT) { const t0 = HOME_REV[k]; if (!t0 || !tour || tour.id !== 'home') continue; const t = (uiNow() - t0) / 1000; if (t > UNL_FX.secs) continue; const b = HOME_REV_RECT[k](), q = Math.sin(Math.PI * Math.min(1, t / UNL_FX.secs)); menuMoving = true; ctx.save(); ctx.strokeStyle = `rgba(232,182,28,${0.7 * q})`; ctx.lineWidth = 3 + 5 * q; ctx.strokeRect(b.x - 6, b.y - 6, b.w + 12, b.h + 12); ctx.restore(); } }
-// v0.83: the day-one home (no schedule yet) shows NEXT GAME and TEAM big, filling the page; once the rest opens they shrink back to their spots (HOME_BIG.ms)
+// the day-one home (no schedule yet) shows NEXT GAME and TEAM big, filling the page; once the rest opens they shrink back to their spots (HOME_BIG.ms)
 const HOME_BIG = { ms: 900, next: { x: 60, y: 104, w: 570, h: 379 }, team: { x: 668, y: 160, w: 570, h: 263 }, t: 0, was: false, k: 0, R: { x: 0, y: 0, w: 0, h: 0 } };
 function homeBigK(sch) {
   const B = HOME_BIG;
@@ -2761,7 +2728,7 @@ function drawHome() {
   const T = seasonTable(), me = season.team, wk = season.week;
   paperBg();
   menuBtn(HOME_BTNS[0], "", '#8b8e90', HOME_FS, gearIcon);   // settings
-  const sch = unlOn('sched');   // (v0.77: the day-one home screen has no schedule, standings, Post or credits box: they open after game 1)
+  const sch = unlOn('sched');   // (the day-one home screen has no schedule, standings, Post or credits box: they open after game 1)
   homeBigK(sch);
   if (postOn() && sch && homeRev('sched')) postHomeBtn(HOME_POST);
   if (devOn()) DEV.homeBtn();   // (dev build only: EDIT beside the Post)
@@ -2803,8 +2770,8 @@ function drawHome() {
   SCHED.scroll = Math.max(0, Math.min(schedMax(), SCHED.scroll));
   const weeks = [];
   rows.forEach((w, i) => { const y = schedY(i); if (y > SB.y - SCHED.gap && y < SB.y + SB.h + SCHED.gap) weeks.push([y, slot(w), w, schedX(i)]); });
-  ctx.save(); ctx.beginPath(); ctx.rect(SB.x + 2, SB.y + SCHED.band, SB.w - 4, SB.h - SCHED.band - 2); ctx.clip();   // (v0.87: under the LEAGUE button's band)
-  { // v0.72 treasure map: one winding dashed trail through every stop (sampled along the row index, only the visible stretch)
+  ctx.save(); ctx.beginPath(); ctx.rect(SB.x + 2, SB.y + SCHED.band, SB.w - 4, SB.h - SCHED.band - 2); ctx.clip();   // (under the LEAGUE button's band)
+  { // one winding dashed trail through every stop (sampled along the row index, only the visible stretch)
     const t0 = Math.max(-1, SCHED.scroll - 1.2), t1 = Math.min(N - 1 + 0.6, SCHED.scroll + schedVis() + 1.2);
     ctx.strokeStyle = SCHED.ink; ctx.lineWidth = 3; ctx.lineCap = 'round'; ctx.setLineDash(SCHED.dash); ctx.beginPath();
     for (let t = t0; t <= t1 + 1e-6; t += 0.08) { const px = schedX(t), py = schedY(t) + 22; t === t0 ? ctx.moveTo(px, py) : ctx.lineTo(px, py); }
@@ -2835,7 +2802,7 @@ function drawHome() {
     if (s.opp && isRival(s.opp)) { ctx.fillStyle = '#e01b1b'; ctx.font = 'bold 16px monospace'; ctx.fillText('RIVAL', tx, y + 56); }
   }
   ctx.restore();
-  menuBtn(SCHED.btn, 'LEAGUE', RES.bright, 24);   // (v0.81: was SCHEDULE)   // (over the list's top: opens the league screen; the list scrolls under it)
+  menuBtn(SCHED.btn, 'LEAGUE', RES.bright, 24);   // // (over the list's top: opens the league screen; the list scrolls under it)
   // the scroll bar
   const B = SCHED.bar, vis = schedVis(), thumbH = Math.max(40, B.h * Math.min(1, vis / N));
   const thumbY = B.y + (B.h - thumbH) * (schedMax() ? SCHED.scroll / schedMax() : 0);
@@ -2844,7 +2811,7 @@ function drawHome() {
   }
 
   // standings: your division, or (click the panel) your conference's playoff seeding
-   if (homeRev('stand')) {   // (v0.80: hidden until the home tour names it)
+   if (homeRev('stand')) {   // (hidden until the home tour names it)
   const P = STANDINGS_PANEL, conf = NFL[me].conf.slice(0, 3);
   ctx.textBaseline = 'middle';
   if (sch) { const div = NFL[me].conf, title = showSeeds ? `${conf} SEEDS` : div, ry = openSection(P.x, P.y, P.w, title);   // (open section: title + a dim toggle beside it, W L T headings on the title row; the whole section is the click target)
@@ -2912,7 +2879,6 @@ function drawHome() {
   homeBig('team'); try {
   if (homeRev('team')) { const Tm = HOME_TEAM, cnd = LEAGUE.condition;
     openSection(Tm.x, Tm.y, Tm.w, 'TEAM');
-    // (pencilBar / drawFace leave their own colour in ctx.fillStyle, which used to tint the next label: set the ink before every text)
     const ink = (c = RES.line) => { ctx.fillStyle = c; ctx.font = 'bold 22px monospace'; ctx.textAlign = 'left'; ctx.textBaseline = 'middle'; };
     const ry = i => Tm.y + 62 + i * 44;
     ink(); ctx.fillText('OFFENSE', Tm.x + 6, ry(0)); starRow(Tm.x + 250, ry(0), LEAGUE.offense, offStarFill(), 12, offStarRim());
@@ -2930,10 +2896,10 @@ function drawHome() {
 
   // menu buttons: one row along the bottom, evenly spaced, one font size
   menuBtn(HOME_BACK, '', RES.bright, HOME_FS, backArrow);   // back to the start screen
-  homeRow();   // (v0.77: only the opened buttons, centred between BACK and the green button; hidden ones sit off screen = not clickable)
+  homeRow();   // (only the opened buttons, centred between BACK and the green button; hidden ones sit off screen = not clickable)
   if (unlFO()) { menuBtn(HOME_BTNS[1], 'FRONT\nOFFICE', RES.bright, HOME_FS); unlFlash(HOME_BTNS[1], 'trade');
   if (season && !exhibition) redDot(HOME_BTNS[1], offersNew());   // (unread trade offers)
-  for (let i = 0; i < UNL_FO.length; i++) unlFlash(HOME_BTNS[1], UNL_FO[i]);   // (v0.83: a new FRONT OFFICE feature lights the button that leads there)
+  for (let i = 0; i < UNL_FO.length; i++) unlFlash(HOME_BTNS[1], UNL_FO[i]);   // (a new FRONT OFFICE feature lights the button that leads there)
   if (season && !exhibition && !tutqYear1() && unlOn('book') && ['oc', 'dc'].some(r => { const c = (STAFF[MATCH.you] || {})[r]; return c && ((c.stars >= 5 && !c.trait2) || traitUpReady(c)); })) upgArrow(HOME_BTNS[1].x + HOME_BTNS[1].w - 38, HOME_BTNS[1].y + 3);   // (a coordinator can upgrade / add a trait)
   }
   if (unlOn('roster')) { menuBtn(HOME_BTNS[2], 'ROSTER', RES.bright, HOME_FS); unlFlash(HOME_BTNS[2], 'roster'); for (let i = 0; i < UNL_RO.length; i++) unlFlash(HOME_BTNS[2], UNL_RO[i]);
@@ -2969,7 +2935,7 @@ const HOME_FS = 22;   // one font size for every home button
 const HOME_BTNS = [{ x: 20, y: 14, w: 76, h: 66 }, { x: 132, y: 620, w: 209, h: 80 }, { x: 359, y: 620, w: 209, h: 80 },
                    { x: 586, y: 620, w: 209, h: 80 }];
 const HOME_PRAC = { x: 813, y: 620, w: 209, h: 80 };   // home screen: PRACTICE (beside FACILITIES; opens the practice load screen)
-const pracBtn = () => HOME_PRAC;   // (v0.77: the row recentres, so PRACTICE keeps its own object)
+const pracBtn = () => HOME_PRAC;   // (the row recentres, so PRACTICE keeps its own object)
 const HOME_ROW = { c: 586, w: 209, gap: 18, off: -9999 };   // the middle of the bottom row (between BACK and the green button): its centre, button width and gap
 function homeRow() {   // lay out the opened middle buttons, centred; locked ones go off screen (never drawn, never hit)
   const list = [], all = [HOME_BTNS[1], HOME_BTNS[2], HOME_BTNS[3], HOME_PRAC], R = HOME_ROW;
@@ -2989,8 +2955,7 @@ const RUI_KEY = 'pocketPasser.rosterUI', rosterUI = { side: 'off', view: 'form' 
 try { Object.assign(rosterUI, JSON.parse(localStorage.getItem(RUI_KEY)) || {}); } catch (e) {}
 rosterView.side = rosterUI.side === 'def' ? 'def' : 'off';
 const rosterUISave = () => { try { localStorage.setItem(RUI_KEY, JSON.stringify({ side: rosterUI.side, view: rosterUI.view })); } catch (e) {} };
-const posList = side => [null, ...new Set((SIDE_SLOTS[side] || []).filter(g => g !== 'P'))];
-const ROSTER_VIEW_TAB = { x: 235, y: 20, w: 140, h: 44 };   // (playtest 2: centred in the gap between OFFENSE and the title, as AUTO is between the title and the credits box)   // (v0.81: the AUTO button's size)   // the roster's FORMATION / SIMPLE toggle: beside OFFENSE (top right belongs to the credits / XP boxes)
+const ROSTER_VIEW_TAB = { x: 235, y: 20, w: 140, h: 44 };   // (centred in the gap between OFFENSE and the title, as AUTO is between the title and the credits box)   // (the AUTO button's size)   // the roster's FORMATION / SIMPLE toggle: beside OFFENSE (top right belongs to the credits / XP boxes)
 const ROSTER_TABS = { off: { x: 20, y: 12, w: 200, h: 60 }, def: { x: W - 220, y: 12, w: 200, h: 60 } };
 const ROSTER_CARDS = Array.from({ length: 8 }, (_, i) => ({ x: 61 + (i % 4) * 296, y: 96 + Math.floor(i / 4) * 264, w: 270, h: 248 }));
 const ROSTER_ARROWS = [{ x: 4, y: 300, w: 46, h: 90 }, { x: W - 50, y: 300, w: 46, h: 90 }];
@@ -3015,7 +2980,7 @@ const upgArrow = (ux, uy) => {   // the green arrow badge (ux, uy = its top left
 };
 const rosterPages = (ps, side, team = viewTeam()) => side !== 'upg' && rosterView.pos ? Math.max(1, Math.ceil(ps.length / ROSTER_CARDS.length)) : side === 'upg' ? Math.max(1, Math.ceil(ps.length / ROSTER_CARDS.length)) : Math.ceil(spotsOf(team, side) / ROSTER_CARDS.length);
 const BUY_SPOT_BTN = { x: 826, y: 620, w: 200, h: 80 };   // roster, beside HALL OF FAME: buy one more spot on the side shown (UPGRADES moves up beside it)
-const spotCost = () => Math.round(SPOT.cost * (LEAGUE.spotSale ? SPOT.firstOff : 1));   // (v0.58: LEAGUE.spotSale = the one-time ROSTER FULL offer, gone once used)
+const spotCost = () => Math.round(SPOT.cost * (LEAGUE.spotSale ? SPOT.firstOff : 1));   // (LEAGUE.spotSale = the one-time ROSTER FULL offer, gone once used)
 // side / anim: the ROSTER FULL offer buys on the player's side without the roster's paper animation (it isn't on screen); true = bought
 function buySpot(side = rosterView.side, anim = true) {
   const n = spotsOf(MATCH.you, side), cost = spotCost();
@@ -3029,7 +2994,7 @@ function buySpot(side = rosterView.side, anim = true) {
   rosterView.page = pg;
   return true;
 }
-// v0.58: the ROSTER FULL popup (free agency / the draft) for p. The first time a franchise hits it with credits for the sale price = the one-time offer: 50% off a spot
+// the ROSTER FULL popup (free agency / the draft) for p. The first time a franchise hits it with credits for the sale price = the one-time offer: 50% off a spot
 // on his side (BUY SPOT pays through spendWatch, which flies the credits into the button clicked; he stays selected, so the sign / draft click works next). LATER ends it.
 function spotFullPop(p, text) {
   const side = OFF_GROUPS.includes(p.group) ? 'off' : 'def', room = xpcOn() && spotsOf(MATCH.you, side) < SPOT.max;
@@ -3103,7 +3068,7 @@ function drawYearbook(p, f, cx, cy, u, o) {
   const w = Y.w * u, h = Y.h * u, bd = Y.bd * u, bb = rookie ? Y.polaroid * u : bd, iw = w - 2 * bd, ih = h - bd - bb;
   ctx.save(); ctx.translate(cx, cy); ctx.rotate(tilt);
   const x0 = -w / 2, y0 = -h / 2;
-  if ((retire || hof) && faceAgedNow(f)) drawRookieSnap(f, x0 - w * 0.12, y0 + h * 0.66, w * 0.52, o, -0.2);   // (v0.66 then and now: his rookie photo peeking out from behind)
+  if ((retire || hof) && faceAgedNow(f)) drawRookieSnap(f, x0 - w * 0.12, y0 + h * 0.66, w * 0.52, o, -0.2);   // (his rookie photo peeking out from behind)
   if (hof) {   // a drawn picture frame
     const F = Y.frame * u;
     ctx.fillStyle = '#8a5a1e'; ctx.fillRect(x0 - F, y0 - F, w + 2 * F, h + 2 * F);
@@ -3134,7 +3099,7 @@ function drawYearbook(p, f, cx, cy, u, o) {
   ctx.fillText(p.name, 0, h / 2 + (hof ? Y.frame * u : 0) + 9, w * 0.78);
   ctx.restore();
 }
-// v0.66 then and now: retirement and Hall of Fame cards show his rookie photo beside the last one (faceYoung: the same face before the years, no stored copy)
+// retirement and Hall of Fame cards show his rookie photo beside the last one (faceYoung: the same face before the years, no stored copy)
 const faceAgedNow = f => !!f && ((f.ln | 0) + (f.gr | 0) + (f.bag | 0) > 0 || !!(f.ag && (f.ag.hv || f.ag.hl || f.ag.gl || f.ag.jaw)));
 function drawRookieSnap(f, x, y, s, o, tilt = -0.12) {   // a small rookie polaroid centred at (x, y), s = its width (px)
   const w = s, h = s * 1.22, bd = s * 0.06, bb = s * 0.2, iw = w - 2 * bd, ih = h - bd - bb, x0 = -w / 2 + bd, y0 = -h / 2 + bd, Rin = iw * 50 / 92;
@@ -3182,7 +3147,7 @@ function moraleEvent(p, ev) {
   moraleSync();
 }
 function moraleDecayPlay() { if (!noCount()) moraleDecay(MORALE.decayPlay); }   // (a practice drill / a scrimmage: morale untouched)
-// (v0.30, the Player Lounge: morale rests at moraleBase(), above 50 with lounge levels, and climbs back to it faster from below)
+// (the Player Lounge: morale rests at moraleBase(), above 50 with lounge levels, and climbs back to it faster from below)
 const moraleBase = () => MORALE.neutral + FAC_FX.lounge.base * facLvl('lounge') + originK('morale') + stV("Players' Coach") + (stT('Peacekeeper') >= 2 ? TRAIT_BY.Peacekeeper.chem : 0);   // (+ a LOCKER ROOM LEADER origin early on; + staff traits)
 function moraleDecay(k) {
   if (!moraleOn()) return;
@@ -3194,7 +3159,7 @@ function moraleAfterGame(margin) {   // the game's over: a win lifts everyone wh
   if (!moraleOn()) return;
   const T = MORALE_TEAM, was = LEAGUE.morale, big = Math.abs(margin) >= T.blowoutBy ? T.blowout : 0;
   LEAGUE.mStreak = margin > 0 ? (LEAGUE.mStreak || 0) + 1 : 0;
-  if (big || LEAGUE.mStreak >= T.streakAt) unlEv('morale');   // (v0.77: the first team morale event opens MORALE early)
+  if (big || LEAGUE.mStreak >= T.streakAt) unlEv('morale');   // (the first team morale event opens MORALE early)
   let d = margin > 0 ? MORALE.ev.win + big + (LEAGUE.mStreak >= T.streakAt ? T.streak : 0) : margin < 0 ? MORALE.ev.loss - big : 0;
   if (margin < 0) {   // staff traits after a loss: Silver Lining (halved / none if close), Fire Starter II (a small lift)
     const sl = stT('Silver Lining'); if (sl >= 3 && -margin <= TRAIT_BY['Silver Lining'].close) d = 0; else if (sl >= 2) d *= TRAIT_BY['Silver Lining'].v[1];
@@ -3346,7 +3311,7 @@ function capBought(from, to) {
   capCoins = Array.from({ length: 20 }, (_, i) => ({ t0: now + i * 18, ox: (Math.random() - 0.5) * 30, oy: (Math.random() - 0.5) * 20 }));
 }
 function drawCapFx() {   // over the front office screen: coins into the button, then its glow
-  if (!capCoins.length && !(capGlow && uiNow() - capGlow < CAP_GLOW_MS)) return;   // (v0.55: nothing to show: no page-clock read)
+  if (!capCoins.length && !(capGlow && uiNow() - capGlow < CAP_GLOW_MS)) return;   // (nothing to show: no page-clock read)
   const b = CAP_UP_BTN, now = performance.now(), cx = b.x + b.w / 2, cy = b.y + b.h / 2;
   if (capCoins.length) {
     ctx.save(); ctx.textAlign = 'center'; ctx.textBaseline = 'middle';
@@ -3522,7 +3487,7 @@ function drawRoster() {
   if (rosterView.sel != null) return drawPlayerPage(team, ps[rosterView.sel], kr);
   const poR = season && season.lastPO != null ? PO_ROUNDS[season.lastPO] : null, wkStats = rosterView.statsOnly ? (poR ? `${poR} STATS` : `WEEK ${season && season.last ? season.last : gamesPlayed()} STATS`) : null;   // (the post-game stats list: titled by the game, not the team)
   const title = wkStats || (dcg ? 'DEPTH CHART' : `${NFL[team].city.toUpperCase()} ROSTER`);
-  if ((dcg || !unlOn('league')) && !wkStats) {   // (v0.77: also before THE LEAGUE opens) (the in-game depth chart: a plain title, your team only; the roster screen's title is a button that looks at any team)
+  if ((dcg || !unlOn('league')) && !wkStats) {   // (also before THE LEAGUE opens) (the in-game depth chart: a plain title, your team only; the roster screen's title is a button that looks at any team)
     const b = ROSTER_TITLE_BTN;
     ctx.fillStyle = RES.line; ctx.font = 'bold 38px monospace'; ctx.textAlign = 'center'; ctx.textBaseline = 'middle'; ctx.fillText(title, b.x + b.w / 2, b.y + b.h / 2);
     drawLogo(team, b.x + 40, b.y + b.h / 2, 46); drawLogo(team, b.x + b.w - 40, b.y + b.h / 2, 46);
@@ -3530,7 +3495,7 @@ function drawRoster() {
     ctx.fillStyle = RES.line; ctx.font = 'bold 36px monospace'; ctx.textAlign = 'center'; ctx.textBaseline = 'middle';
     let fs = 36; while (fs > 20 && ctx.measureText(title).width > b.w - 150) ctx.font = `bold ${--fs}px monospace`;
     ctx.fillText(title, b.x + b.w / 2, b.y + 30);
-    ctx.font = 'bold 13px monospace'; ctx.fillStyle = RES.dim; { const tip = wsdFrOn() ? (suspended ? 'finish the game to edit' : TOUCH ? 'tap to edit' : 'click to edit') : 'click to view another team'; ctx.fillText(wkStats ? `${NFL[team].city.toUpperCase()}  -  ${tip}` : tip, b.x + b.w / 2, b.y + 58); }   // (v0.81: in a franchise the title opens the EDIT menu; ROSTERS on the league screen views other teams)
+    ctx.font = 'bold 13px monospace'; ctx.fillStyle = RES.dim; { const tip = wsdFrOn() ? (suspended ? 'finish the game to edit' : TOUCH ? 'tap to edit' : 'click to edit') : 'click to view another team'; ctx.fillText(wkStats ? `${NFL[team].city.toUpperCase()}  -  ${tip}` : tip, b.x + b.w / 2, b.y + 58); }   // (in a franchise the title opens the EDIT menu; ROSTERS on the league screen views other teams)
     drawLogo(team, b.x + 40, b.y + b.h / 2, 46); drawLogo(team, b.x + b.w - 40, b.y + b.h / 2, 46);
   });
   if (rosterView.side !== 'upg') {   // (the upgrades list shows both sides together: no tabs) left = OFFENSE / DEFENSE toggle, right = FORMATION / SIMPLE view (defense: simple only)
@@ -3547,7 +3512,7 @@ function drawRoster() {
   for (const p of ps) p.backup = !starting.has(p);
   const pages = rosterPages(ps, rosterView.side, team), pg = Math.min(rosterView.page || 0, pages - 1);
   const upgView = rosterView.side === 'upg', nUpg = team === MATCH.you ? upgTotal(team) : 0;
-  const spots = rosterView.pos ? 0 : spotsOf(team, rosterView.side), buy = rosterView.buy && rosterView.buy.side === rosterView.side && !rosterView.statsOnly ? rosterView.buy : null, tNow = buy ? performance.now() : uiNow();   // (v0.55: the page clock only while a bought spot animates)
+  const spots = rosterView.pos ? 0 : spotsOf(team, rosterView.side), buy = rosterView.buy && rosterView.buy.side === rosterView.side && !rosterView.statsOnly ? rosterView.buy : null, tNow = buy ? performance.now() : uiNow();   // (the page clock only while a bought spot animates)
   const slideK = buy && buy.slide ? Math.max(0, (tNow - buy.t0) / (SPOT.slide * 1000)) : 1;   // (0..1 while the list scrolls to the bought spot's page)
   const crumpK = buy ? Math.max(0, Math.min(1, (tNow - buy.t0 - (buy.slide ? SPOT.slide * 1000 : 0)) / (SPOT.crumple * 1000))) : 1;
   if (buy && crumpK >= 1 && slideK >= 1) rosterView.buy = null;
@@ -3592,7 +3557,7 @@ function drawTeamUpg(team, spots) {
     ctx.font = 'bold 22px monospace'; ctx.fillText(l1, bb.x + bb.w / 2, bb.y + 40);
     ctx.font = 'bold 15px monospace'; ctx.fillText(l2, bb.x + bb.w / 2, bb.y + 74); ctx.fillText(l3, bb.x + bb.w / 2, bb.y + 98);
     if (cost != null && b === TU.cap && LEAGUE.capSale && cost < CAP.cost) priceTag(bb.x + bb.w / 2, bb.y + 145, CAP.cost, cost, 24);   // (the first-time sale: full price struck through)
-    else if (cost != null && b === TU.spot && LEAGUE.spotSale && cost < SPOT.cost) priceTag(bb.x + bb.w / 2, bb.y + 145, SPOT.cost, cost, 24);   // (v0.58: the ROSTER FULL offer, still live)
+    else if (cost != null && b === TU.spot && LEAGUE.spotSale && cost < SPOT.cost) priceTag(bb.x + bb.w / 2, bb.y + 145, SPOT.cost, cost, 24);   // (the ROSTER FULL offer, still live)
     else if (cost != null) { ctx.font = 'bold 24px monospace'; ctx.fillText(`${cost} ¤`, bb.x + bb.w / 2, bb.y + 145); }
   }, can);
   card(TU.cap, capCan, 'SALARY CAP', capMax ? 'MAXED OUT' : `+${fmtM(CAP.step)}`, `NOW ${fmtM(capNow)}`, capMax ? null : capCost());
@@ -3797,10 +3762,10 @@ function fvCands(team, pg, i, cur, holder) {   // the slot's list: the man in it
 }
 const FV_AUTO_BTN = { x: FV.box.x + 10, y: FV.box.y + FV.box.h - 44, w: 110, h: 34 };   // AUTO: small overlay in the view's bottom left (across from the zoom / pan hint); your franchise only
 const FV_AUTO_B = [{}, {}];
-const FV_AUTO_SPOTS = { form: { x: 935, y: 20, w: 140, h: 44 },   // (v0.81: the formation view's AUTO sits where the offense / defense lists have it)
+const FV_AUTO_SPOTS = { form: { x: 935, y: 20, w: 140, h: 44 },   // (the formation view's AUTO sits where the offense / defense lists have it)
   simple: { x: 1050, y: 632, w: 200, h: 68 }, list: { x: 935, y: 20, w: 140, h: 44 } };   // list = the roster's defense list (top, beside the credits box; its menu opens downward)   // formation view = the overlay; the in-game depth chart's simple list = bottom right
 // AUTO: your team, formation view (roster or depth chart) or the depth chart's simple list (never the roster's simple list); it also moves the button to that view's spot
-const rosterAutoOn = team => unlOn('form') && rosterAutoOn0(team);   // (v0.77: AUTO opens with the FORMATION view)
+const rosterAutoOn = team => unlOn('form') && rosterAutoOn0(team);   // (AUTO opens with the FORMATION view)
 const rosterAutoOn0 = team => { const fv = formView(), dl = !fv && !dcg && (rosterView.side === 'def' || rosterView.side === 'off'); Object.assign(FV_AUTO_BTN, fv ? FV_AUTO_SPOTS.form : dl ? FV_AUTO_SPOTS.list : FV_AUTO_SPOTS.simple); return depthOwn(team) && !rosterView.statsOnly && rosterView.side !== 'upg' && (fv || !!dcg || dl); };   // (the offense / defense lists too: AUTO ALL at once, no menu)
 const rosterAutoList = () => !formView() && !dcg && (rosterView.side === 'def' || rosterView.side === 'off');   // (the simple lists: AUTO = AUTO ALL straight away)
 const fvAutoItems = () => ['AUTO THIS PAGE', 'AUTO ALL'].map((label, i) => ({ i, label, b: Object.assign(FV_AUTO_B[i], { x: FV_AUTO_BTN.x - 10, y: FV_AUTO_BTN.y < 200 ? FV_AUTO_BTN.y + FV_AUTO_BTN.h + 6 + (formView() ? i : 0) * 42 : FV_AUTO_BTN.y - (2 - i) * 42, w: 210, h: 38 }) })).filter(it => it.i === 1 || formView());   // (a button near the top opens its menu downward)   // (the simple list has no page: AUTO ALL only)
@@ -3838,7 +3803,6 @@ function drawPadlock(x, y, s, on = true) {   // a small padlock (x, y = top left
   ctx.fillRect(x + s * 0.1, y + s * 0.45, s * 0.8, s * 0.62); ctx.strokeRect(x + s * 0.1, y + s * 0.45, s * 0.8, s * 0.62);
   ctx.fillStyle = RES.line; ctx.fillRect(x + s * 0.45, y + s * 0.62, s * 0.1, s * 0.24); ctx.restore();
 }
-const fvLast = p => p.name.split(' ').filter(w => !/^(JR|SR|II|III|IV|V)\.?$/i.test(w)).slice(-1)[0].toUpperCase();
 const fvShort = p => { const w = p.name.split(' ').filter(x => !/^(JR|SR|II|III|IV|V)\.?$/i.test(x)); return w.length > 1 ? `${w[0][0]}. ${w[w.length - 1]}` : p.name; };   // "J. Smith"
 function fvStarIcons(x, cy, n, r) {   // n gold star icons (a half star clipped), no empty ones
   for (let i = 0; i < Math.ceil(n - 0.01); i++) {
@@ -3901,25 +3865,19 @@ function drawFormView(team) {
   try {
     for (const c of FVS.lay.L) {
       const k = keys[c.i], cur = people[c.i], cands = fvCands(team, pg, c.i, cur, holder), idx = 0, p = cur;
-      const browsing = false, at = null;
+      const at = null;
       FVS.cand[c.i] = { list: cands, holder, k, idx };
-      fvSlotCard(p, c, team, kr, { label: k || c.s.k, backup: browsing, oop: fvOopOf(pg, k, p), tired: fvTired(team, pg, p), x2: fvX2(team, p), at: at && at !== k ? at : null });
+      fvSlotCard(p, c, team, kr, { label: k || c.s.k, backup: false, oop: fvOopOf(pg, k, p), tired: fvTired(team, pg, p), x2: fvX2(team, p), at: at && at !== k ? at : null });
       if (p) FVS.hits.push({ kind: 'card', p, c, b: fvBox(c.bb.x, c.bb.y, C.w, C.h) });
       const x0 = c.bb.x, y0 = c.y + C.h + 8;
-      if (k && locks[k] && locks[k] === cur && !browsing) {   // locked by you: the padlock (tap: unlock, AUTO manages him again)
+      if (k && locks[k] && locks[k] === cur) {   // locked by you: the padlock (tap: unlock, AUTO manages him again)
         drawPadlock(x0 - 16, c.y - 18, 36);
         if (own) ctl.push({ kind: 'lock', k, b: fvBox(x0 - 18, c.y - 20, 40, 42) });
       }
-      const canStart = false;
       if (cands.length > 1) {   // the slot arrow: opens the list of who can play here
-        const b = Object.assign(c.cycB || (c.cycB = {}), canStart ? { x: x0, y: y0, w: 128, h: 38 } : { x: c.x - 75, y: y0, w: 150, h: 38 }), open = FVS.dd && FVS.dd.i === c.i;   // (kept on the slot: menuBtn's hover / press easing sticks)
+        const b = Object.assign(c.cycB || (c.cycB = {}), { x: c.x - 75, y: y0, w: 150, h: 38 }), open = FVS.dd && FVS.dd.i === c.i;   // (kept on the slot: menuBtn's hover / press easing sticks)
         menuBtn(b, `${open ? '▴' : '▾'} ${own ? 'CHANGE' : `${cands.length - 1} MORE`}`, open ? '#fff3a0' : '#fffdf4', 20);
         ctl.push({ kind: 'cyc', i: c.i, b: fvBox(b.x, b.y, b.w, b.h) });
-      }
-      if (canStart) {   // START: make the man shown the slot's starter
-        const b = Object.assign(c.startB || (c.startB = {}), { x: x0 + C.w - 128, y: y0, w: 128, h: 38 });
-        menuBtn(b, at && at !== k ? 'SWAP' : 'START', '#7fd48f', 20);
-        ctl.push({ kind: 'start', k, p, cur, at, b: fvBox(b.x, b.y, b.w, b.h) });
       }
     }
   } finally { hoverPt = hp0; btnPress = bp0; }
@@ -3997,7 +3955,7 @@ function fvNotes(f) {   // the formation guide (what the old FORMATION page show
   const lines = [`${f.pers} PERSONNEL · QB ${f.qb} · ${f.backs.toUpperCase()}`, '', 'STRENGTHS', ...W2(f.strengths), '', 'WEAKNESSES', ...W2(f.weaknesses), '', 'MOST COMMON PLAYS',
     ...f.plays.flatMap(p => W2(`${p.n.toUpperCase()} (${p.t.toUpperCase()}): ${p.how}`)), '', "DOESN'T FIT", ...f.bad.flatMap(b => W2(`${b.n.toUpperCase()}: ${b.why}`)),
     '', 'VARIATIONS', ...W2(f.variants), '', 'GOOD TO KNOW', ...W2(f.notes), '', ...FORM_RULES.flatMap(W2)];
-  offPopShow(scrollPop({ title: f.name, lines, demo: { k: 'form', f } }));   // (v0.60: its dots line up, run its first play, then a bad fit is crossed out)
+  offPopShow(scrollPop({ title: f.name, lines, demo: { k: 'form', f } }));   // (its dots line up, run its first play, then a bad fit is crossed out)
 }
 // clicks (from rosterClick on pointerdown). True = taken. Presses inside the view wait for pointerup (tap) or become a pan.
 function fvClick(pt, team, ps) {
@@ -4194,7 +4152,7 @@ function depthAutoFull(team) {   // AUTO ALL: every formation and special-teams 
   for (const g of new Set(R.map(p => p.group))) {
     const at = [], mem = [];
     R.forEach((p, i) => { if (p.group === g) { at.push(i); mem.push(p); } });
-    mem.sort((a, b) => (isOut(a) - isOut(b)) || (hurtOut(a) - hurtOut(b)) || scoreOf(b) * starForm(b) - scoreOf(a) * starForm(a));   // (v0.51: overall, not star count first: a better man with the same stars no longer stays behind)
+    mem.sort((a, b) => (isOut(a) - isOut(b)) || (hurtOut(a) - hurtOut(b)) || scoreOf(b) * starForm(b) - scoreOf(a) * starForm(a));   // (overall, not star count first: a better man with the same stars no longer stays behind)
     mem.forEach((p, j) => { R[at[j]] = p; delete p.subFor; });
   }
   for (const q of R) delete q.backup;
@@ -4207,7 +4165,7 @@ function depthAutoFull(team) {   // AUTO ALL: every formation and special-teams 
 const DEPTH_FIT = {
   spdOff: { OL: 7, DL: 4.5, K: 6 },                     // rating points taken off a relative-scale group's SPEED to put it on the absolute scale
   wt: [175, 330],                                        // weight (lb) that reads as size 0 / 20
-  ovr: 0.45, ovrSt: 0.2, ovrMax: 60,                    // v0.51: share of the fit that is his overall (scoreOf x starForm, ovrMax = 20 on the fit scale): formations / special teams, so a clearly better player beats a slightly better fit
+  ovr: 0.45, ovrSt: 0.2, ovrMax: 60,                    // share of the fit that is his overall (scoreOf x starForm, ovrMax = 20 on the fit scale): formations / special teams, so a clearly better player beats a slightly better fit
   noSt: ['QB', 'K'],                                     // never on a special-teams unit (but the kicker / punter slots, and a QB may hold)
   krNo: ['OL', 'DL', 'QB', 'K'],                         // never returns kicks
   order: [['QB'], ['RB'], ['LT', 'LG', 'C', 'RG', 'RT'], ['WR1'], ['WR2'], ['TE1'], ['WR3'], ['FB'], ['TE2'], ['WR4']],   // formation pages: who is filled first (each wave best pair first)

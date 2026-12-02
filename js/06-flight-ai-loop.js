@@ -58,7 +58,7 @@ function updateFlight(dt) {
   const gap = dist(tgt, ball);
   userPickCheck(dt);   // (your leap for it)
   if (state !== 'flight') return;
-  flagFlight(remaining);   // (v0.68 penalties: interference both ways, a late hit on the QB)
+  flagFlight(remaining);   // (interference both ways, a late hit on the QB)
   if (ud && ud.userJump && ud.userJump.won && !ud.userJump.done) return;   // (your won pick is on its way into his hands: nobody else plays the ball meanwhile)
 
   // linemen at the line can get a paw on a low, flat throw: mostly bullets, rarely a lob,
@@ -510,7 +510,7 @@ function updateReturner(d, dt) {
       else if (ch) ch.resolved = false;   // (he hung on through it: free to go for the tackle again, rolled on contact as usual)
       d.stiffDiver = false;
     }
-  } else if (clock - (d.stiffAt ?? -9) > 1.5 && clock >= (d.stiffNext || 0) && !udCtl(d)) {   // (looked at every BALL_ARM.retTry s: it used to look once per 1.5 s, so a man in range was nearly always missed)
+  } else if (clock - (d.stiffAt ?? -9) > 1.5 && clock >= (d.stiffNext || 0) && !udCtl(d)) {
     const ch = [qb, rb, ...ols, ...recs].filter(p => !p.action && p.x < d.x + 0.3 * YD && dist(p, d) <= STIFF_RANGE).sort((a, b) => dist(a, d) - dist(b, d))[0];
     d.stiffNext = clock + BALL_ARM.retTry;
     const fresh = ch && ch !== d.stiffRolled; if (ch) d.stiffRolled = ch;   // (one roll per man)
@@ -567,7 +567,7 @@ function updateReturner(d, dt) {
     let tryTxt;
     // playing the defense (SIM DEFENSE off): the try is played, not simulated. Yours: you pick kick or two (the sides flip back to your offense);
     // theirs: the computer picks and you defend the kick / the two-point play (proceed flips the sides)
-    const pvpTry = !puntRet && !tut && pvpOn() && !(game.quarter >= 5 && lead > 0);   // (two humans, local or online: the scorer gets the normal kick / two choice, v0.46)
+    const pvpTry = !puntRet && !tut && pvpOn() && !(game.quarter >= 5 && lead > 0);   // (two humans, local or online: the scorer gets the normal kick / two choice)
     const liveTry = pvpTry || (!puntRet && !tut && twoP && twoP.ai && !twoP.koOnly && !(game.quarter >= 5 && lead > 0) && (aiOff() ? d.team === 'def' : d.team === 'def'));
     if (liveTry) { tryFlip = pvpTry ? 'swap' : aiOff() ? 'back' : 'to'; patNext = true; tryTxt = aiOff() && !pvpTry ? 'your try is next' : 'their try is next'; }
     else if (game.quarter >= 5 && lead > 0) tryTxt = 'no try needed';
@@ -723,9 +723,9 @@ function chaseReturner(p, d, dt) {
 // Interception return: the defense's other players block for the man with the ball. Each goes after the
 // chaser closest to the returner (sharing out the work); getting to him he lands a short, sloppy block
 // (often whiffs) that holds the chaser for a moment.
-// POS_RULES.all: the defender nearest the intended receiver blocks him on a pick return (null = the old pick of chasers)
+// POS_RULES.all: the defender nearest the intended receiver blocks him on a pick return
 function prPickT(b, picker) {
-  if (!tgt || tgt.team !== 'off' || tgt.action === 'down' || tgt.action === 'dive' || !prOn(POS_RULES.all) || !POS_RULES.all.pick || dist(tgt, picker) > 25 * YD) return null;
+  if (!tgt || tgt.team !== 'off' || tgt.action === 'down' || tgt.action === 'dive' || !dfxLive() || !POS_RULES.all.pick || dist(tgt, picker) > 25 * YD) return null;
   const g = dist(b, tgt);
   for (const o of allPlayers()) if (o !== b && o !== picker && o.team === 'def' && !o.action && dist(o, tgt) < g) return null;
   return tgt;
@@ -756,7 +756,7 @@ function returnBlock(b, picker, dt) {
   const t = prPickT(b, picker) || chasers.filter(p => dist(p, picker) < 25 * YD && dist(p, b) < 18 * YD).sort((p, q) => cost(p) - cost(q))[0];   // (POS_RULES: the man nearest the intended receiver has him)
   if (!t) {
     // nobody to block: get out in front of him and lead the way, a little to his side
-    steer(b, picker.x - 4 * YD, prOn(POS_RULES.all) && POS_RULES.all.pick ? picker.y + (Math.sign(MID - picker.y) || 1) * POS_RULES.all.lead * YD : picker.y + (b.y < picker.y ? -1 : 1) * 1.5 * YD, top, 12 * YD, dt);   // (POS_RULES: lead inside him, a wall up the sideline)
+    steer(b, picker.x - 4 * YD, dfxLive() && POS_RULES.all.pick ? picker.y + (Math.sign(MID - picker.y) || 1) * POS_RULES.all.lead * YD : picker.y + (b.y < picker.y ? -1 : 1) * 1.5 * YD, top, 12 * YD, dt);   // (POS_RULES: lead inside him, a wall up the sideline)
     clampField(b); setVelocity(b, px, py, dt);
     return;
   }
@@ -835,7 +835,7 @@ function updateFumble(dt) {
     if (p.looseDecT !== fumbleT && ball.z < 12 * S && dist(p, ball) < LOOSE_DIVE.at * YD) {
       p.looseDecT = fumbleT;
       const opps = players.filter(o => o.team !== p.team && dist(o, ball) < FUMBLE_SCOOP.traffic).length;
-      const scoopMan = ball.blocked && p.kp && p.kp.role === 'scoop' && opps <= KPRO.backJobs.scoopTraffic;   // (v0.56: the scoop man trailing the rush stays on his feet for a blocked kick with room: picks it up and takes a knee, fallOnBall)
+      const scoopMan = ball.blocked && p.kp && p.kp.role === 'scoop' && opps <= KPRO.backJobs.scoopTraffic;   // (the scoop man trailing the rush stays on his feet for a blocked kick with room: picks it up and takes a knee, fallOnBall)
       if (!scoopMan && (!looseCanRun(p) || Math.random() < LOOSE_DIVE.base + LOOSE_DIVE.perOpp * opps)) {
         const lead = 0.2;   // (aims a step ahead of a rolling ball)
         startDive(p, ball.x + ball.vx * lead, ball.y + ball.vy * lead, LOOSE_DIVE.dur, dist(p, ball) + 0.6 * YD);
@@ -880,7 +880,7 @@ function fallOnBall(near, laid = false) {
     ball.loose = ball.live = ball.fumble = false;
     near.hasBall = true;
     const fall = () => {
-      if (ball.blocked && !laid && near.kp && near.kp.role === 'scoop') { near.action = 'kneel'; near.act = { t: 0 }; near.vx = near.vy = 0; return; }   // (v0.56: the scoop man was right there: scoops it up and takes a knee, it can't be advanced)
+      if (ball.blocked && !laid && near.kp && near.kp.role === 'scoop') { near.action = 'kneel'; near.act = { t: 0 }; near.vx = near.vy = 0; return; }   // (the scoop man was right there: scoops it up and takes a knee, it can't be advanced)
       if (!(laid && near.action)) { near.action = 'down'; near.act = { t: 0, fall: true, vx: 0, vy: 0, angle: near.face > 0 ? 0 : Math.PI }; } };
     if (ball.returnFumble) {
       // an interception return fumbled: whoever falls on it has it (the offense gets it back with a fresh set of downs)
@@ -906,7 +906,7 @@ function fallOnBall(near, laid = false) {
 }
 
 // A blocked punt (ball.puntBlk, set in kproPuntBlocked) that ends in the punt team's hands: the punt team is always the def side (yours mirrored
-// or theirs), so ONE rule for both: short of their line to gain (it was 4th down) = the other team's ball at that spot (turnover on downs);
+// or theirs), so ONE rule for both: short of their line to gain = the other team's ball at that spot (turnover on downs);
 // past it = their first down (the normal turnover path). The receiving team's recoveries keep the kick-return rules (their ball, 1st and 10).
 function puntBlkEnd(d, fall) {
   const pb = ball.puntBlk; ball.puntBlk = null;
@@ -1055,7 +1055,7 @@ const DEF = {
   backAway: 3.5, maxDrop: 9, deepThrow: 15,   // yards: the QB gives ground when a rusher is this close; never deeper than maxDrop behind the line; a throw this far downfield gets a step up first
   minHold: 1.3,        // seconds after the snap before he'll throw at all
   throwSlow: 0.75,  // exponent on the random roll of the release time (under 1 = skewed later; 1 = even)
-  throwAt: [2.5, 4.5],  // the QB's release time range, s after the snap (sooner under pressure; was 1.5-3.2, then 2.0-4.0)
+  throwAt: [2.5, 4.5],  // the QB's release time range, s after the snap (sooner under pressure)
   rushHeat: 0.55,        // pressure() at which he gets rid of it
   open: 1.6,            // yards of separation a receiver needs before he's thrown to (he waits a beat for one)
   aimErr: 0.018,         // base throw miss, x the distance
@@ -1149,7 +1149,7 @@ function defClick(p) {
   const w = w0, best = defenders().sort((a, b) => Math.hypot(a.x - w.x, a.y - w.y) - Math.hypot(b.x - w.x, b.y - w.y))[0];
   if (best && Math.hypot(best.x - w.x, best.y - w.y) < 2.5 * YD) { if (udFlight) udFlight.manual = true; pickUd(best); if (tut) tutEvent('dswitch'); }
 }
-// CHOP (v0.46): your defender held off by a stiff arm (either path: the carrier's lock or the returner's) chops at the arm. In the window (every
+// CHOP: your defender held off by a stiff arm (either path: the carrier's lock or the returner's) chops at the arm. In the window (every
 // STIFF.chop.every s of the hold, for `window` s: drawDefOverlay flashes it) his grip goes toward tearing it off; a mistimed one gives the runner ground
 const saChopWin = (L, now) => ((now - L.t0) % STIFF.chop.every) < STIFF.chop.window;
 function saChop() {
@@ -1172,12 +1172,12 @@ function defKeyDown(e) {
   if (state === 'picked' && ud && ud.hasBall && udCtl(ud) && ['KeyR', 'KeyF', 'KeyC', 'KeyQ', 'KeyE', 'KeyV', 'Tab'].includes(c)) { if (ftLet(FT_RET[c])) returnMove(c); return true; }   // the return: R spin, F juke, C truck, Q stiff arm, E hurdle, V / Tab dive (the pylon near the corner)
   if (c === 'KeyQ' && state === 'pre') { defAudible(); return true; }   // Q: the defensive audible
   if ((c === 'KeyO' || c === 'KeyQ' || c === 'KeyE') && !ftLet('d1')) return true;   // (field tutorial: switching opens with its lesson)
-  if (c === 'KeyE' && state !== 'pre' && !ftLet('d4')) return true;   // (v0.80: E's mid-play switch to the nearest man is game 2's lesson)
+  if (c === 'KeyE' && state !== 'pre' && !ftLet('d4')) return true;   // (E's mid-play switch to the nearest man is game 2's lesson)
   if (c === 'KeyO' || c === 'KeyQ' || c === 'KeyE') { switchDefender(c === 'KeyE', c === 'KeyO'); if (tut) tutEvent('dswitch'); return true; }
   if (state === 'pre') return true;   // (the CPU snaps on its own clock: Space never hurries its snap)
   if (!ud || ud.action === 'down') return true;
   if (c === 'KeyC' || c === 'KeyV' || c === 'KeyG') ud.reqLag = lagRew();   // (online guest: the range is also measured on the picture he saw, lagDist in userTackle. The window still counts from the press reaching the host: the rewound range already covers his delay)
-  if (c === 'KeyC') { if (ftLet('d2')) ud.hitReq = clock; }       // C: the hit stick (v0.80: game 1's tackle lesson)
+  if (c === 'KeyC') { if (ftLet('d2')) ud.hitReq = clock; }       // C: the hit stick (game 1's tackle lesson)
   else if (c === 'KeyV') { if (ftLet('d4')) ud.diveReq = clock; } // V: a dive tackle (game 2)
   else if (c === 'KeyF') { if (state === 'flight') defJump(true); } // F: in the air, a one-handed tip / pick
   else if (c === 'KeyG') ud.secureReq = clock; // G: a secure tackle
@@ -1266,7 +1266,7 @@ function defJump(one = false) {
   // where the ball passes closest to him, how high it is there, and how long until it gets there
   // (a ball too high where it passes him is taken lower on the way down: points inside his reach win over a nearer one he'd never touch)
   let nx = ball.tx, ny = ball.ty, nz = 0, np = 1, nd = Infinity, nsc = Infinity;
-  const lag = lagRew(), bp = lag && ball.T > 0 ? Math.max(0, ball.p - lag / 1000 / ball.T) : ball.p;   // (an online guest's press: planned from where the ball was on his screen)
+  const lag = lagRew(), bp = lag && ball.T > 0 ? Math.max(0, ball.p - lag / 1000 / ball.T) : ball.p;
   for (let i = 0; i <= 24; i++) {
     const p = bp + (1 - bp) * i / 24, x = ball.fx + (ball.tx - ball.fx) * p, y = ball.fy + (ball.ty - ball.fy) * p;
     const dd = Math.hypot(x - ud.x, y - ud.y), z = Math.sin(Math.PI * p) * ball.h + (ball.z0 || 0) * (1 - p);
@@ -1752,7 +1752,7 @@ function formCall(key, ocS, c, pass) {
   const good = !bad.length || !ok.length ? !!ok.length : Math.random() < FORM.goodCall[0] + (FORM.goodCall[1] - FORM.goodCall[0]) * ocS;
   const play = pick(good ? ok : bad.length ? bad : ok) || { n: t === 'run' ? 'Run' : 'Pass' };
   const K = good ? FORM.good : FORM.bad, D = dcSimCall(pass);   // (DEF_CALLS: the defense's call, through its counters only)
-  const oL = OC_LV.on && pass ? ocLevel(key) - 3 : 0;   // (v0.82: his book's size, a small nudge on passes)
+  const oL = pass ? ocLevel(key) - 3 : 0;   // (his book's size, a small nudge on passes)
   return { f, play, good, sack: f.sack * (D ? D.s : 1), inc: K.inc + (D ? D.i : 0) - OC_LV.simInc * oL, gain: K.gain * (1 + FORM.sitGain * (f.sit[sit] - 0.6)) * (f === fav ? FORM.favGain : 1) * depthSimK(key, f) * (D ? D.g : 1) * (1 + OC_LV.sim * oL),
            tag: `[${f.short}: ${play.n.toUpperCase()}${D ? ' vs ' + D.show : ''}]`, dc: D && D.c };
 }
@@ -1789,7 +1789,7 @@ function formPersonnel(team, f, show = false) {
 // o.ps = the players per slot (names under the marks), o.hits = an array to collect click boxes
 const FORM_COL = { on: '#24406e', off: '#d9822b', field: '#dfe9cf', line: 'rgba(80,110,70,0.5)' };
 function drawFormation(f, x, y, w, h, o = {}) {
-  const big = !!o.ps, los = o.los != null ? o.los : y + h * (big ? 0.27 : 0.22), sx = w / 41, sy = o.sy != null ? o.sy : (h - (los - y) - (big ? 72 : 12)) / 7.2, INK = '#3b3320', hand = !!o.hand;   // (o.los / o.sy: the binder's fitted layout; o.hand: pencil X-and-O look, v0.70)
+  const big = !!o.ps, los = o.los != null ? o.los : y + h * (big ? 0.27 : 0.22), sx = w / 41, sy = o.sy != null ? o.sy : (h - (los - y) - (big ? 72 : 12)) / 7.2, INK = '#3b3320', hand = !!o.hand;   // (o.los / o.sy: the binder's fitted layout; o.hand: pencil X-and-O look)
   const lat = v => Math.sign(v) * (Math.min(Math.abs(v), 5) * 2 + Math.max(0, Math.abs(v) - 5) * 0.85);   // (the line is spread out so the names fit; wide men pulled in)
   ctx.save();
   if (hand) { ctx.fillStyle = '#fffdf4'; ctx.fillRect(x, y, w, h); ctx.strokeStyle = 'rgba(90,140,210,0.28)'; ctx.lineWidth = 1; ctx.beginPath(); for (let k = 1; k < 9; k++) penLine(x + 6, y + k * h / 9, x + w - 6, y + k * h / 9, 300 + k, 0.7); ctx.stroke(); penOutline(x, y, w, h, 41, INK, 2.2); ctx.strokeStyle = INK; ctx.lineWidth = 2; }   // (a ruled notebook square, pencil edge)
@@ -1835,7 +1835,7 @@ function drawFormation(f, x, y, w, h, o = {}) {
   ctx.restore();
 }
 // the roster offense tab in FORMATION view (see "roster formation view" in 10-screens.js)
-const formView = () => rosterView.side === 'off' && rosterUI.view === 'form' && !rosterView.statsOnly && rosterView.sel == null && unlOn('form');   // (v0.77: simple cards until FORMATIONS opens)
+const formView = () => rosterView.side === 'off' && rosterUI.view === 'form' && !rosterView.statsOnly && rosterView.sel == null && unlOn('form');   // (simple cards until FORMATIONS opens)
 
 // live plays: how each formation lines up in the game (reset). gun = shotgun snap, qbD / rb.d / fb.d = yards (YD) behind the line,
 // rb.w / fb.w = yards to the side (rb on its random side, a fullback on the other), te(roll) = tight ends, shape = the two sides outside-in
@@ -1909,7 +1909,7 @@ function liveFitK(name) {   // weight x for a pass concept from this formation
   return (C.good.includes(name) ? lerpOc(LIVE_FIT.good) * s : C.bad.includes(name) ? lerpOc(LIVE_FIT.bad) / s : 1) * book;
 }
 const liveHurry = () => { const c = sheetCtx(); return (c.q === 2 || c.q >= 4) && c.secs <= lateS(TRAIT_BY['Two-Minute Professor'].secs) && (c.q === 2 || c.trail > 0); };
-function staffFitK() {   // v0.64: x on the good fits (/ on the poor ones) from your OC's traits, your offense only
+function staffFitK() {   // x on the good fits (/ on the poor ones) from your OC's traits, your offense only
   if (aiOff() || exhibition || tut || !xpcOn()) return 1;
   let k = 1; const T = TRAIT_BY;
   const sw = stV('Script Writer', 'off'); if (sw && (game.scriptN || 0) < sw) k *= T['Script Writer'].fit;
@@ -1929,7 +1929,7 @@ function hotNote(p, kind, gain) {   // a catch / a good run for the hot hand tal
   if (kind === 'catch') e.c++; else if (kind === 'run' && gain >= TRAIT_BY['Feed the Hot Hand'].good) e.r++;
 }
 const livePoor = name => { const C = liveCalls(); return !!C && C.bad.includes(name); };
-function liveRunCall() {   // the run scheme from this formation (null = the old odds); outside = an outside scheme
+function liveRunCall() {   // the run scheme from this formation; outside = an outside scheme
   const C = liveCalls(); if (!C || !C.run) return null;
   const L = [...SCHEME_ODDS.inside.map(([k, w]) => [k, w * 0.55, false]), ...SCHEME_ODDS.outside.map(([k, w]) => [k, w * 0.45, true])]
     .map(([k, w, o]) => [k, w * (C.run[k] ? lerpOc(LIVE_FIT.run) * C.run[k] * staffFitK() : 1) * (C.badRun.includes(k) ? lerpOc(LIVE_FIT.badRun) / staffFitK() : 1) * bookCallK(k), o]);
@@ -1990,7 +1990,6 @@ function sheetPlan(c) {
   }
   return { pass: Math.max(0.04, Math.min(0.96, pass)), tempo, hail, kneel };
 }
-// the clock flags the old logic used (hurry / milk), replaced by the sheet's clock plan on the plays the coordinator calls from it
 function sheetClock(c, follows) {
   const q4 = c.q >= 4, plan = sheetPlan(c);
   let hurry = (c.q === 2 && c.secs <= lateS(SIM_CLOCK_MGMT.half)) || (q4 && c.trail >= 0 && c.secs <= lateS(SIM_CLOCK_MGMT.late)), milk = q4 && c.trail < 0 && c.secs <= lateS(SIM_CLOCK_MGMT.milk);
@@ -2126,7 +2125,7 @@ function aiWantsRun() {
   if (!hurry && !milk) {
     // the coordinator reads the defense (the better he is, the more it counts): a blitz is beaten with a quick pass, a soft two-high
     // shell with the run; and the same call over and over is the run-it-again penalty (the defense keys on it)
-    const oc = ocSkill(), blitzers = cpu2On() ? cpu2Shown() : back7.filter(d => d.blitz).length, shell = cpu2On() ? cpu2Shell() : shellKey(coverage);   // (v0.82: what he is shown, through the disguises)
+    const oc = ocSkill(), blitzers = cpu2On() ? cpu2Shown() : back7.filter(d => d.blitz).length, shell = cpu2On() ? cpu2Shell() : shellKey(coverage);   // (what he is shown, through the disguises)
     if (blitzers >= 2) passOdds += 0.18 * oc; else if (blitzers === 1) passOdds += 0.06 * oc;
     if (shell === 'c2' || shell === 'c4') passOdds -= 0.12 * oc;
     else if (shell === 'c0' || shell === 'c1') passOdds += 0.05 * oc;
@@ -2141,7 +2140,7 @@ function aiWantsRun() {
 // --- the computer's offense v2 (v0.82 offense job, phase 4; tunables CPU2 in 01). One read at a time on the call's timing, eyes the defense reads
 // (CPU_EYE -> qeTrack / qsAdjust), a plan at the line from what he is SHOWN, a game plan (game.ocG). Off in the tutorial, 1v1, field-tutorial plays.
 let AI_ONLY = null;   // (aiTarget scores only this man while set)
-const cpu2On = () => oxOn(CPU2) && !oo && !(typeof FT !== 'undefined' && FT.play) && !(exhibition && exhibition.forceInt) && patMode === null;
+const cpu2On = () => oxLive() && !oo && !(typeof FT !== 'undefined' && FT.play) && !(exhibition && exhibition.forceInt) && patMode === null;
 const cpu2Awr = () => Math.max(0, Math.min(1, (0.5 + 0.25 * diffAwrZ(qb, rz(qb, 'awr'))) * Math.max(0.3, diffX('qbIQ', 1))));
 function cpu2Shown() {   // blitzers he is shown (a disguise hides a real one he missed, a bluff he missed counts)
   let n = 0; for (const d of back7) if (d && ((d.blitz && !(d.dsgHide && !d.awrSeen)) || (d.dsgFake && !d.awrSeen))) n++; return n;
@@ -2193,7 +2192,7 @@ function cpu2Plan() {   // at the snap: the drop's timing, his reads in order, t
   const C = { row, type: cpu2Type(), set: CPU2.set[row ? row.drop : 5] || CPU2.set[5], readS: CPU2.readS[0] + (CPU2.readS[1] - CPU2.readS[0]) * aw, reads: [], ri: 0, t0: 0,
               hot: null, hurry: false, done: false, screen: !!(row && row.tags.includes('screen')), look: aw >= CPU2.lookOffAwr && !(row && row.drop === 3), aw };
   if (C.type === 'mgr') C.set *= 0.9;
-  if (!ai.run && !hurry && G.blitzes >= CPU2.stayIn && aw >= P[3] && cpu2Shown() >= 1) {   // (finish job: against a blitz-heavy DC the back stays in, else a tight end)
+  if (!ai.run && !hurry && G.blitzes >= CPU2.stayIn && aw >= P[3] && cpu2Shown() >= 1) {   // (against a blitz-heavy DC the back stays in, else a tight end)
     if (rb.route && !rb.split && !rb.route.screen && !rb.passBlock) rb.passBlock = true; else { const te = recs.find(r => r.isTE && !r.teBlock && r.route && !r.route.screen); if (te) te.teBlock = true; } }
   if (FIELD - los < 20 * YL && C.set > CPU2.set[5]) C.set = CPU2.set[5];
   // 1) box count: a loaded box turns a run into a quick pass
@@ -2221,14 +2220,14 @@ function cpu2Plan() {   // at the snap: the drop's timing, his reads in order, t
   if (aw >= P[3] && shown >= 2) { let side = 0; for (const d of back7) if (d && d.blitz && d.awrSeen) side += Math.sign(d.y - MID); for (const r of recs) if (r.bpI >= 0 && r.bpOk) side += Math.sign(r.y - MID);
     let hot = null; for (const r of C.reads) if (r !== rb && (Math.sign(r.y - MID) === Math.sign(side) || !side) && (!hot || r.path[0][0] < hot.path[0][0])) hot = r; C.hot = hot; C.hotSide = Math.sign(side); }
   if (C.alert) { C.reads.splice(C.reads.indexOf(C.alert), 1); C.reads.unshift(C.alert); C.set = Math.min(C.set, CPU2.set[3]); }
-  C2S.ok = false; cpu2See(true); qb.ceX = null;   // (finish job: everything fresh at the snap)
+  C2S.ok = false; cpu2See(true); qb.ceX = null;   // (everything fresh at the snap)
   ai.throwAt = C.set + C.reads.length * C.readS + CPU2.clock;   // (the old timers that still run read the end of his progression)
   ai.roll = false; ai.scr = C.type === 'scr'; ai.stepUp = !(row && row.drop === 3);
   ai.forceRoll = C.type === 'gun' && Math.random() < AI_DEEP.force;   // (only a gunslinger forces it deep; the rest check down, throw it away or run)
   return C;
 }
 const cpu2Front = r => { const s = sides.find(q => q.recs.includes(r)); return !!(s && s.cFront); };
-// (finish job) the shell he is shown: deep safeties past CPU2.deepYd at the snap (a Late Rotation safety always reads deep); a sharp QB sees the real call unless a Late Rotation man hides it
+// the shell he is shown: deep safeties past CPU2.deepYd at the snap (a Late Rotation safety always reads deep); a sharp QB sees the real call unless a Late Rotation man hides it
 function cpu2Shell() {
   let deep = 0, late = false;
   for (const d of back7) { if (!d) continue; const lr = d.role === 'S' && abilOn(d, 'lateRotation'); if (lr) late = true; if (d.role === 'S' && (lr || d.x - los > CPU2.deepYd * YL)) deep++; }
@@ -2261,14 +2260,14 @@ function cpu2Place(p) {   // where on the man (before the error roll): back shou
   p.py = Math.max(Y_MIN + 2 * YD, Math.min(Y_MAX - 2 * YD, p.py));
 }
 function cpu2Half() {   // a 5-star OC re-plans at the half: staples re-ranked by yards a call, the shelf cleared
-  const G = game.ocG; if (!G || !oxOn(CPU2) || ocLevel(MATCH.you) < 5) return;
+  const G = game.ocG; if (!G || !oxLive() || ocLevel(MATCH.you) < 5) return;
   const ypc = n => (G.gain[n] || 0) / Math.max(1, G.use[n] || 0);
   const all = G.staples.slice(); for (const n in G.use) if (CONCEPTS[n] && !all.includes(n)) all.push(n);
   G.staples = all.sort((a, b) => ypc(b) - ypc(a)).slice(0, 5); G.stop = {};
 }
 function cpu2Audible() {   // a rule, not dice: his call doesn't beat the shell he is shown and a call in his book does (awareness gate); still spends audiblesLeft
   if (audiblesLeft <= 0 || fmBusy() || cpu2Awr() < CPU2.pre[5]) return false;
-  const k = cpu2Shell(), good = sides.some(s => s.beats && s.beats.includes(k));   // (finish job: the shell he is shown)
+  const k = cpu2Shell(), good = sides.some(s => s.beats && s.beats.includes(k));   // (the shell he is shown)
   if (good || !sides.some(s => s.cRow)) return false;
   audible(); popup(qb, 'AUDIBLE', '#ffffff');
   return true;
@@ -2282,8 +2281,8 @@ function cpu2Pick(heat, blitzClose) {   // one read at a time on the drop's cloc
   let free = null; for (const r of dl) if (!r.engaged && !r.action && dist(r, qb) < 6 * YD) free = r; if (!free) for (const r of back7) if (r && r.blitz && !r.engaged && !r.action && dist(r, qb) < 6 * YD) free = r;
   if (free && C.hot && (Math.sign(free.y - MID) === C.hotSide || !C.hotSide)) { AI_ONLY = C.hot; const p = aiTarget(true); AI_ONLY = null; if (p) { C.hurry = true; return p; } }
   if (free && dist(free, qb) < 3.5 * YD) C.hurry = true;   // (a rusher he never saw: hurried)
-  cpu2See(false);   // (finish job: only what his eyes cover is fresh)
-  if (!C.gapDone && C.aw >= CPU2.userGap.awr && ud && ud.zone && !ud.man && udCtl(ud)) {   // (finish job: your defender chased out of his zone: that spot is an alert read)
+  cpu2See(false);   // (only what his eyes cover is fresh)
+  if (!C.gapDone && C.aw >= CPU2.userGap.awr && ud && ud.zone && !ud.man && udCtl(ud)) {   // (your defender chased out of his zone: that spot is an alert read)
     const zx = los + (ud.zone.d || 0) * YL, zy = ud.zone.y, rr = Math.max(2, ud.zone.r || 5) * YD;
     if (Math.hypot(ud.x - zx, ud.y - zy) > rr * CPU2.userGap.out) { C.gapDone = true; let bi = -1, bd = CPU2.userGap.yd * YD;
       for (let i = C.ri; i < C.reads.length; i++) { const q = Math.hypot(C.reads[i].x - zx, C.reads[i].y - zy); if (q < bd) { bd = q; bi = i; } }
@@ -2311,7 +2310,7 @@ function cpu2Pick(heat, blitzClose) {   // one read at a time on the drop's cloc
 function cpu2Force(r) { AI_ONLY = r; const p = aiTarget(true); AI_ONLY = null; const ci = cpuDK(qb, 'cpuInt'); if (p && ci > 1 && p.sep < 1.5 * ci && Math.random() < Math.min(0.9, (ci - 1) * 2)) return null; if (p) ai.c2.hurry = true; return p; }   // (CPU INT AVOIDANCE: a careful QB throws a covered man away instead)   // (the rush is on him on this read: he takes it)
 function aiOffense(dt) {
   if (!ai) ai = newAi();
-  for (const k of AI_KEYS) HELD.ai[k] = false; heldSync();   // (perf job: the computer's presses live in its own map, HELD.ai; keys = every owner's, heldSync)
+  for (const k of AI_KEYS) HELD.ai[k] = false; heldSync();   // (the computer's presses live in its own map, HELD.ai; keys = every owner's, heldSync)
   if (state === 'pre') { if (ai.snapped) ai = newAi(); aiPre(dt); }
   else if (state === 'drop' && ai.kneel) {   // victory formation: the QB takes the snap and goes down on a knee (a yard lost, the clock runs)
     if (!ai.knelt) { ai.knelt = true; qb.action = 'kneel'; qb.act = { t: 0 }; popup(qb, 'KNEEL', '#7fe3ff'); endPlay(`${teamName('BLUE')} takes a knee`, Math.max(YL, los - YL)); }
@@ -2322,7 +2321,7 @@ function aiOffense(dt) {
   }
   else if (state === 'run') aiRun(dt);
   else if (state === 'done' && !tut) aiTimeout();
-  if (state !== 'pocket' && state !== 'drop') CPU_EYE.on = false;   // (v0.82: his eyes are only up in the pocket)
+  if (state !== 'pocket' && state !== 'drop') CPU_EYE.on = false;   // (his eyes are only up in the pocket)
   heldSync();
 }
 // their offense calls a timeout when the same clock logic that has them hurrying says every second counts
@@ -2370,12 +2369,12 @@ function aiPre(dt) {
   ai.snapped = true;
   ai.throwAt = tut && tutStep() && tutStep().hold ? tutStep().hold : DEF.throwAt[0] + Math.pow(Math.random(), tut ? 1 : DEF.throwSlow) * (DEF.throwAt[1] - DEF.throwAt[0]);   // (slightly slower on average: the same range, skewed toward the late end)   // (the tutorial's rush steps: he holds it so you have time to get there)
   // (he reads the blitz at the line: every extra rusher, and you coming, makes it a quicker throw)
-  if (!tut) { const blitzers = back7.filter(d => dcOn() ? (d.blitz && !(d.dsgHide && !d.awrSeen)) || (d.dsgFake && !d.awrSeen) : d.blitz).length + (ud && back7.includes(ud) && ud.x < los + 4 * YL ? 1 : 0); ai.throwAt *= Math.max(0.45, 1 - 0.18 * blitzers); ai.blitzers = blitzers; }
+  if (!tut) { const blitzers = back7.filter(d => dfxLive() ? (d.blitz && !(d.dsgHide && !d.awrSeen)) || (d.dsgFake && !d.awrSeen) : d.blitz).length + (ud && back7.includes(ud) && ud.x < los + 4 * YL ? 1 : 0); ai.throwAt *= Math.max(0.45, 1 - 0.18 * blitzers); ai.blitzers = blitzers; }
   // (Play-Calling Guide part 5) leading late with the kneels enough to end it: victory formation
   if (!tut && patMode === null && aiFollows() && sheetPlan(sheetCtx()).kneel) { ai.kneel = true; ai.run = false; snap(false); return; }
   if (!tut && aiSpikeWanted()) { ai.spike = true; ai.run = false; snap(false); return; }   // (spike it: the clock stops for one down)
   ai.run = aiWantsRun();
-  ai.c2 = cpu2On() ? cpu2Plan() : null;   // (v0.82: the computer's offense, CPU2)
+  ai.c2 = cpu2On() ? cpu2Plan() : null;   // (the computer's offense, CPU2)
   snap(ai.run);   // (always snapped to the QB: on a run he hands it off a beat later, at the mesh)
 }
 // one or two, decided once, with the sim's own rule (down 2, 5 or 8 late, up 5 or 12 in the 4th, down 2 in the 3rd, a rare hunch)
@@ -2393,7 +2392,7 @@ function aiDecide(prevAt) {
     return startFieldGoal(prevAt === 'set' ? null : prevAt, prevAt === 'set');   // (their kicker takes it on the field: aiKick works the meters)
   }
   // (the sim's 4th down: kick it from their 38 in, go for it when they trail late or it's short near midfield, else punt)
-  const togo = (lineToGain - los) / YL, pos = los / YL, fgDist = 100 - pos + 17, trail = game.red - game.blue, q4 = game.quarter >= 4;
+  const togo = (lineToGain - los) / YL, pos = los / YL, trail = game.red - game.blue, q4 = game.quarter >= 4;
   const tendFourth = tendOf(MATCH.you).fourth, left = game.secs;
   const noHope = trail > 3 && left <= lateS(NO_FG_SECS);   // down more than a field goal with no time for another drive: a kick doesn't help, they need the touchdown
   const lastKick = left <= SIM_CLOCK_MGMT.kickAt && pos >= 60 && !noHope;
@@ -2425,12 +2424,12 @@ function aiKick() {
     kick.aiTol = dk ? kick.window * (dk.side ? 0.97 : 0.3) : kick.aiGood ? kick.window * 0.3 : kick.window * (short ? 0.3 : 1.8);   // (a good one clicks dead center; an upright doink on the edge)
   }
   if (kick.phase === 'power' && kick.meter >= kick.aiPow && kick.t > 0.5) kickClick();
-  else if (kick.phase === 'aim' && Math.abs(kick.pos) <= kick.aiTol && kick.t > 0.35) kickClick();
+  else if (kickPh() === 'aim' && Math.abs(kick.pos) <= kick.aiTol && (kick.phase === 'aim' ? kick.t : kick.at) > 0.35) kickClick();
 }
 // who to throw to: the most open receiver he can reach, a little favoring depth (force: no waiting for someone to come open)
 const togoNow = () => (lineToGain - los) / YL;   // yards to the first down
-const CPU_OFF = { pass: 1.15, passAdd: 0, early: 2, earlyRun: 1.2, commit: 1, crazy: 0.25, star: 4, forceStar: 8, xfQb: 0.2, xfRb: 0.25, xfTarget: 3, xfForce: 6, //  xfQb / xfRb = pass odds added / removed with a hot star factor QB / RB; xfTarget / xfForce = open-ness points / forced-throw weight for a receiver with his star factor on; early = yards of separation that make him throw before his release time (was: always waited the full 1.5-3.2 s)
- hold: 1.2, soon: 0.7,   // hold / soon = seconds past his throw time when he stops waiting for a trusted look (was 2.4 / 1.2) and forces it
+const CPU_OFF = { pass: 1.15, passAdd: 0, early: 2, earlyRun: 1.2, commit: 1, crazy: 0.25, star: 4, forceStar: 8, xfQb: 0.2, xfRb: 0.25, xfTarget: 3, xfForce: 6, //  xfQb / xfRb = pass odds added / removed with a hot star factor QB / RB; xfTarget / xfForce = open-ness points / forced-throw weight for a receiver with his star factor on; early = yards of separation that make him throw before his release time
+ hold: 1.2, soon: 0.7,   // hold / soon = seconds past his throw time when he stops waiting for a trusted look and forces it
  scrBase: 0.9, scrPer: 0.25,   // scrBase / scrPer = odds he commits to a scramble past the line: base + per x (his speed + agility steps over average)
  lead: 1,   // x the lead on a moving receiver (throw to where he is going, not where he stands)
  aim: 0.85, away: 0.85 };   // the computer's offense: x its pass odds, x its throw error (better), heat above which a throw-away is even considered
@@ -2442,12 +2441,12 @@ const CPU_OFF = { pass: 1.15, passAdd: 0, early: 2, earlyRun: 1.2, commit: 1, cr
 const ROLL_RUN = { base: 0.7, per: 0.35, min: 0.2, max: 0.85, wait: 0.25, edge: 4, room: 5, sep: 2.2 };   // sep = yd of separation under which his best man counts as covered (a forced throw)
 const CPU_QB = { misreadPow: 2.2, powPer: 0.35, noise: 1.6, rollBase: 0.22, rollPer: 0.25, rollTo: 9, runErr: 0.6, heatErr: 0.7, stepBase: 0.3, stepPer: 0.12, extraDrop: 1.2 * YD, stepStop: 7 * YD, errUp: 1.35 };
 const DEEP_CALL = { shot: 1.8, mid: 1.3, sim: 1.5 };   // x the weight of deep / intermediate route concepts in the computer's play calls, x the odds of a deep shot in a simmed drive
-const AVG_DEPTH = 11;   // yards a simmed completion is aimed past the line on a normal down (was 8.5)
-const AI_DEEP = { per: 1.2, shortPen: 3, shortYd: 8, cap: 38, at: 15, bonus: 11, force: 0.5, forceMin: 14, forceHeat: 0.35, scr: 0.5 };   // (force was 0.9: with nobody open he nearly always forced a deep throw and never ran) // scr = base odds he's a scrambler this play (was 0.45, 0.28); mid / deep shots x1.5 (per, bonus, forced: forceMin 12 -> 8, forceHeat = pressure needed)   // the computer's QB and deep shots: open-ness points per yard downfield (up to cap yd), + bonus for a throw at least `at` yd past the line; force = share of plays where, under pressure with nobody open, he forces it to his deepest man (at least forceMin yd downfield) instead of running / throwing it away
+const AVG_DEPTH = 11;   // yards a simmed completion is aimed past the line on a normal down
+const AI_DEEP = { per: 1.2, shortPen: 3, shortYd: 8, cap: 38, at: 15, bonus: 11, force: 0.5, forceMin: 14, forceHeat: 0.35, scr: 0.5 };   // // scr = base odds he's a scrambler this play; mid / deep shots x1.5 (per, bonus, forced: forceMin 12 -> 8, forceHeat = pressure needed)   // the computer's QB and deep shots: open-ness points per yard downfield (up to cap yd), + bonus for a throw at least `at` yd past the line; force = share of plays where, under pressure with nobody open, he forces it to his deepest man (at least forceMin yd downfield) instead of running / throwing it away
 const AI_PAT = { shortYd: 8, shortSep: 1.5, shortWait: 0.9, flushBase: 0.75, flushPer: 0.3, flushHeat: 0.15, flushAwr: 0.06, solidHeat: 0.3, solidAwr: 0.04 };   // flushAwr / solidAwr = per awareness step: a sharp QB only leaves under real heat and stays in a clean pocket longer   // the computer's QB patience: a throw under shortYd past the line needs shortSep more yards of separation to beat his release time, and he waits up to shortWait s past it before settling for one; flush* = odds (base + per x speed+agility steps) he escapes the pocket away from a rusher once pressure passes flushHeat
 const AI_SIDE = { cross: 3.5, crossRun: 4, same: 0.7, dir: 0.5 };   // crossRun = extra cross-field penalty when he has open grass to run (a throw across the field is then ruled out until he holds it too long)
-// (   // the computer's QB, in open-ness points: the penalty for a throw all the way across the field, the pull toward a receiver on his side of the field (and the push off the other), a receiver running the way he is moving
-const AI_LEAD = { minSpd: 2, ahead: 0.3, away: 1.6, range: 5 };   // (ahead was 1.2: receivers had to dive for it; now in stride)   // the computer's QB leads a moving receiver: min speed (yd/s) to bother, extra yards ahead of him, up to this many yards sideways away from the nearest defender (within `range` yards of the spot)
+// (// the computer's QB, in open-ness points: the penalty for a throw all the way across the field, the pull toward a receiver on his side of the field (and the push off the other), a receiver running the way he is moving
+const AI_LEAD = { minSpd: 2, ahead: 0.3, away: 1.6, range: 5 };   // (now in stride)   // the computer's QB leads a moving receiver: min speed (yd/s) to bother, extra yards ahead of him, up to this many yards sideways away from the nearest defender (within `range` yards of the spot)
 const LANE = { max: 4, weight: 0.3 };   // the computer's QB likes a clear throwing lane: yards of room to the nearest defender off the line (capped at max) x weight, added to the open-ness score
 const AI_JAM_OFF = 2.2, AI_JAM_LEAD = 1.7;   // s after a jam that the QB still treats him as covered unless he has separation; how much further he leads such a man
 function aiTarget(force) {
@@ -2463,7 +2462,7 @@ function aiTarget(force) {
   let best = null, bestOpen = null;   // (bestOpen: the top-scoring receiver who is actually open; the depth bonus alone can make a covered deep man the "best", and the gates below then rejected the throw while others were wide open)
   const hp0 = tut ? 0 : pressure(), openMin = Math.max(0.7, DEF.open - 0.35 * e) * (1 - 0.5 * hp0);
   for (const r of catchers()) {
-    if (r.isPasser || r.action || (AI_ONLY && r !== AI_ONLY)) continue;   // (v0.82: the new engine reads one man at a time)
+    if (r.isPasser || r.action || (AI_ONLY && r !== AI_ONLY)) continue;   // (the new engine reads one man at a time)
     if (!aimUd && !tut && ((r.jammer && clock < (r.jamUntil || 0)) || r.jamFightOn || clock < (r.falterUntil || 0) || r.action === 'sit')) continue;   // (a man being jammed / hand-fighting at the line, or stumbling out of it, isn't a target yet)
     const offJam = !aimUd && !tut && r.jammer && clock - (r.jamUntil || 0) < AI_JAM_OFF;   // (just came off a jam: no throw unless he's got separation, and then it leads him further into the open)
     let T = Math.max(0.3, dist(qb, r) / BALL_SPEED), px = r.x + r.vx * T, py = r.y + r.vy * T;
@@ -2485,9 +2484,9 @@ function aiTarget(force) {
     }   // (the interception lesson: the throw leads him a full step, a good ball on the fade that only the defender can stop)
     if (Math.hypot(px - qb.x, py - qb.y) > maxThrow(px - qb.x, py - qb.y) * 0.95) continue;
     if (!aimUd && !tut && (px < qb.x + 2 * YD || r.x < qb.x + 0.5 * YD)) continue;   // (and never to a man who is standing behind him: the lead on a moving receiver made a backwards throw look like a forward one)   // (never a pass backwards: he moves, throws it away or forces one downfield)
-    const so = !!AI_ONLY && C2S.ok;   // (finish job: the computer QB's stale picture of defenders outside his eyes' cone)
-    let sep = Infinity; for (let k = 0; k < dl.length + back7.length; k++) { const d = k < dl.length ? dl[k] : back7[k - dl.length]; const q = so ? Math.hypot(C2S.x[k] + C2S.vx[k] * T * 0.5 - px, C2S.y[k] + C2S.vy[k] * T * 0.5 - py) : Math.hypot(d.x + d.vx * T * 0.5 - px, d.y + d.vy * T * 0.5 - py); if (q < sep || q !== q) sep = q !== q || sep !== sep ? NaN : q; } sep /= YD;   // (v0.82: no array per receiver; the same min)
-    if (!aimUd && !tut) {   // (v0.64 Disguise Artist: your DC's looks blur his read of who is open; III = now and then he sees open grass that isn't there)
+    const so = !!AI_ONLY && C2S.ok;   // (the computer QB's stale picture of defenders outside his eyes' cone)
+    let sep = Infinity; for (let k = 0; k < dl.length + back7.length; k++) { const d = k < dl.length ? dl[k] : back7[k - dl.length]; const q = so ? Math.hypot(C2S.x[k] + C2S.vx[k] * T * 0.5 - px, C2S.y[k] + C2S.vy[k] * T * 0.5 - py) : Math.hypot(d.x + d.vx * T * 0.5 - px, d.y + d.vy * T * 0.5 - py); if (q < sep || q !== q) sep = q !== q || sep !== sep ? NaN : q; } sep /= YD;   // (no array per receiver; the same min)
+    if (!aimUd && !tut) {   // (Disguise Artist: your DC's looks blur his read of who is open; III = now and then he sees open grass that isn't there)
       const dz = defTraitK(null, 'read') - 1; if (dz) sep *= 1 + dz * (Math.random() * 2 - 1);
       if (stT('Disguise Artist', 'def') >= 3 && yourDefLive() && sep < 1.5 && Math.random() < TRAIT_BY['Disguise Artist'].into) sep += 2;
     }
@@ -2543,7 +2542,7 @@ function aiTarget(force) {
   if (!best || (!force && !aimUd && best.sep < Math.max(1, DEF.open - 0.35 * e) * (1 - 0.5 * hp) && clock < ai.throwAt + CPU_OFF.soon)) return null;
   if (!tut && !aimUd && !force && hp < 0.5 && (best.px - los) / YL < AI_PAT.shortYd && best.sep < DEF.open + AI_PAT.shortSep && clock < ai.throwAt + AI_PAT.shortWait) return null;   // (a short throw that isn't clearly open: he waits for the play to develop instead of forcing a dump-off)
   // not perfect: now and then he misreads the defense and goes to someone else (a worse coordinator and a lesser QB do it more)
-  if (AI_ONLY) return Math.random() < CPU2.misread * Math.max(0, 1 - qbK) ? null : best;   // (v0.82: no random misread at PRO CPU QB DECISIONS and up; below it, a small one = he misses the man)
+  if (AI_ONLY) return Math.random() < CPU2.misread * Math.max(0, 1 - qbK) ? null : best;   // (no random misread at PRO CPU QB DECISIONS and up; below it, a small one = he misses the man)
   if (!aimUd && !tut && Math.random() < DEF.misread * CPU_QB.errUp * (1 + 1.5 * hp) * (1.3 - ocSkill()) / Math.pow(Math.max(0.5, rm(qb, 'acc', 'accuracy')), CPU_QB.misreadPow) / rm(qb, 'awr', A5.qb.ai) / (qbK * qbK)) {   // (a poor QB misreads far more than a good one)
     const lead = r => { const T = Math.max(0.3, dist(qb, r) / BALL_SPEED); return { px: r.x + r.vx * T, py: r.y + r.vy * T }; };
     const other = catchers().filter(r => { if (r.isPasser || r.action || dist(r, { x: best.px, y: best.py }) <= 3 * YD || r.x < qb.x + 0.5 * YD) return false;   // (a misread still goes forward: never to a man behind him)
@@ -2594,14 +2593,14 @@ function aiStiffNear(c) {
   return [...dl, ...back7].some(d => d && !grounded(d) && d.action !== 'down' && (dist(d, c) <= STIFF_RANGE || Math.hypot(d.x + (d.vx || 0) * L - cx, d.y + (d.vy || 0) * L - cy) <= STIFF_RANGE));
 }
 function aiPocket() {
-  const keys = HELD.ai;   // (perf job: the computer's own held keys, folded into the real keys by heldSync)
+  const keys = HELD.ai;   // (the computer's own held keys, folded into the real keys by heldSync)
   const hold = (tut && tutStep() && tutStep().hold) || (oo && oo.hold);   // (the tutorial's rush steps / practice PASS RUSH DUEL: no throwing early, whatever the pressure)
   const e = cpuEdge();
   let heat = pressure();
   if (!hold && !tut && aiCollapsing()) heat = Math.max(heat, AI_QB.collapseHeat);   // (a collapsing pocket counts as heavy pressure: he gets out / lets it go)
   // a rusher on him: he escapes it like you would (a juke, a spin or a stiff arm) and drifts away from it, stepping up when there's room
   const rusher = !hold && [...dl, ...back7.filter(d => d.blitz)].filter(r => !r.engaged && !r.action).sort((a, b) => dist(a, qb) - dist(b, qb))[0];
-  if (ai.c2) cpu2Feet(keys);   // (v0.82: the call sets his feet, no dice)
+  if (ai.c2) cpu2Feet(keys);   // (the call sets his feet, no dice)
   if (ai.scr == null) {   // (decided once a play: a fast QB rolls out and throws on the run, an accurate one climbs the pocket)
     ai.scr = Math.random() < Math.max(0.05, Math.min(0.95, AI_DEEP.scr + (qb.spdMult - 1) * 3));
     ai.roll = !hold && Math.random() < Math.max(0.03, Math.min(0.8, CPU_QB.rollBase + CPU_QB.rollPer * rz(qb, 'spd')));
@@ -2649,9 +2648,9 @@ function aiPocket() {
     if (!look || look.sep < (moving ? CPU_OFF.earlyRun : CPU_OFF.early) + ((look.px - los) / YL < AI_PAT.shortYd ? AI_PAT.shortSep : 0)) return;   // (on the move he throws sooner: an open man beats a scramble; a short one has to be wide open to beat the release time)
   }
   const blitzClose = !hold && !tut && [...dl, ...back7.filter(d => d.blitz)].some(r => !r.engaged && !r.action && dist(r, qb) < 5.5 * YD && r.x >= qb.x - 2 * YD);   // (a free rusher closing: he takes what's there)
-  const pick = ai.c2 ? cpu2Pick(heat, blitzClose) : aiTarget(clock > ai.throwAt + CPU_OFF.hold || (!hold && (heat > 0.5 || (blitzClose && clock > ai.throwAt * 0.6))));   // (v0.82: his reads, one at a time)
-  if (ai.c2 && pick) cpu2Place(pick);   // (finish job: placement)
-  if (ai.c2) { qb.ceX = CPU_EYE.on ? CPU_EYE.x : null; qb.ceY = CPU_EYE.y; }   // (finish job: his eyes for the head look, a plain synced / taped prop)
+  const pick = ai.c2 ? cpu2Pick(heat, blitzClose) : aiTarget(clock > ai.throwAt + CPU_OFF.hold || (!hold && (heat > 0.5 || (blitzClose && clock > ai.throwAt * 0.6))));   // (his reads, one at a time)
+  if (ai.c2 && pick) cpu2Place(pick);   // (placement)
+  if (ai.c2) { qb.ceX = CPU_EYE.on ? CPU_EYE.x : null; qb.ceY = CPU_EYE.y; }   // (his eyes for the head look, a plain synced / taped prop)
   if (ai.c2 && !pick && ai.c2.done) { const t = ai.c2.type; if (t === 'scr') ai.commitRoll = true; else if (t !== 'gun') ai.forceRoll = false; }
   ai.noOpen = !pick;   // (a scrambler only runs when nobody is open)   // (a rusher closing in: he lets it go sooner)
   const scrOK = hold || tut || ai.runCommit || aiScrambleOK();   // (no suicidal scrambles: see AI_QB)
@@ -2713,8 +2712,8 @@ function aiPocket() {
   if (!hold && bigThrow && heat < 0.45 && qb.x < los - 1.5 * YD && clock < ai.throwAt + 2.2 && !qb.action &&
       ![...dl, ...back7.filter(d => d.blitz)].some(r => !r.action && (dist(r, qb) < DEF.backAway * 0.7 * YD || (!r.engaged && r.x >= qb.x - 2 * YD && dist(r, qb) < 5 * YD)))) { keys.KeyA = true; keys.KeyD = false; return; }   // (a big one: he steps up into the pocket first, but not with a free rusher about to get there: he'd take the sack)
   const accK = rm(qb, 'acc', 'accuracy');   // (a QB's accuracy rating: a good arm is on the money, a poor one is off)
-  const dx = pick.px - qb.x, dy = pick.py - qb.y, d = Math.hypot(dx, dy), a = Math.random() * Math.PI * 2, err = DEF.aimErr * Math.max(0.35, 1 - 0.1 * e) * (0.5 + Math.random()) * d / Math.max(0.4, accK) * CPU_OFF.aim * (tut ? 1 : CPU_QB.errUp * (1 + CPU_QB.heatErr * heat * moveAcc(qb) * ACC_PEN) * (1 + CPU_QB.runErr * Math.min(1, Math.hypot(qb.vx, qb.vy) / (0.6 * QB_SPEED)) * moveAcc(qb) * ACC_PEN)) * (tut && !(tutStep() || {}).target ? TUT_BAD_AIM : tut || (exhibition && exhibition.forceInt) ? 0 : 1) * (pick.px < los && !tut ? BEHIND_LOS.err * Math.max(0.4, accK) : 1) * (ai.c2 && ai.c2.hurry ? CPU2.hotErr : 1);   // (v0.82: a hot / hurried throw is less accurate)   // (a target behind the line: the same near-perfect aim as yours, throwBall then applies BEHIND_LOS again)
-  bulletMode = d < 13 * YL && !(ai.c2 && pick.r && pick.r.route && pick.r.route.screen);   // (v0.82: a screen is lofted over the rush)   // (short, quick throws are bullets: aiTarget leads them at bullet speed under 13 yd, so a lob there landed late)
+  const dx = pick.px - qb.x, dy = pick.py - qb.y, d = Math.hypot(dx, dy), a = Math.random() * Math.PI * 2, err = DEF.aimErr * Math.max(0.35, 1 - 0.1 * e) * (0.5 + Math.random()) * d / Math.max(0.4, accK) * CPU_OFF.aim * (tut ? 1 : CPU_QB.errUp * (1 + CPU_QB.heatErr * heat * moveAcc(qb) * ACC_PEN) * (1 + CPU_QB.runErr * Math.min(1, Math.hypot(qb.vx, qb.vy) / (0.6 * QB_SPEED)) * moveAcc(qb) * ACC_PEN)) * (tut && !(tutStep() || {}).target ? TUT_BAD_AIM : tut || (exhibition && exhibition.forceInt) ? 0 : 1) * (pick.px < los && !tut ? BEHIND_LOS.err * Math.max(0.4, accK) : 1) * (ai.c2 && ai.c2.hurry ? CPU2.hotErr : 1);   // (a hot / hurried throw is less accurate)   // (a target behind the line: the same near-perfect aim as yours, throwBall then applies BEHIND_LOS again)
+  bulletMode = d < 13 * YL && !(ai.c2 && pick.r && pick.r.route && pick.r.route.screen);   // (a screen is lofted over the rush)   // (short, quick throws are bullets: aiTarget leads them at bullet speed under 13 yd, so a lob there landed late)
   aim = { sx: 0, sy: 0, cx: -MIRROR * (dx + Math.cos(a) * err) / AIM_POWER, cy: -(dy + Math.sin(a) * err) / AIM_POWER };
   throwBall(); ball.forced = !tut && pick.sep < 1.5;   // (into coverage: a chance of a circus catch)
 }
@@ -2723,7 +2722,7 @@ function aiPocket() {
 // AI_MOVE: base weights per move; spd / agi / str = how strongly those ratings pull (exponent-like, via rm); light / heavy = how much build tilts it
 // (light, fast, agile = spins and jukes; big and strong = trucks and stiff arms); odds = x how often a move is tried at all, cd = s between tries
 const AI_MOVE = { spin: 0.36, juke: 0.42, truck: 0.26, stiff: 0.26, hurdle: 0.03, spd: 0.35, agi: 0.45, str: 0.45, light: 0.9, heavy: 0.9, odds: 1.35, cd: 0.9,
-  hurdleW: 0.55, hurdleOdds: 0.45, oddsK: 1.25 };   // playtest 2: hurdleW = the hurdle's weight while the tackler sits in the hurdle's window (HURDLE.minGap..maxGap yd: it was only ever offered inside DEF.moveRange 2.4, a 0.2 yd sliver); hurdleOdds = chance a beat to try one when only the hurdle is in range; oddsK = more moves overall
+  hurdleW: 0.55, hurdleOdds: 0.45, oddsK: 1.25 };   // hurdleW = the hurdle's weight while the tackler sits in the hurdle's window; hurdleOdds = chance a beat to try one when only the hurdle is in range; oddsK = more moves overall
 function aiMoveWeights(c, d) {
   const hl = Math.hypot(c.vx, c.vy) || 1, hx = c.vx / hl || 1, hy = c.vy / hl || 0, dx = d.x - c.x, dy = d.y - c.y;
   const fwd = dx * hx + dy * hy, lat = Math.abs(dx * hy - dy * hx), front = fwd > 0 && lat < fwd * 0.6;
@@ -2735,14 +2734,14 @@ function aiMoveWeights(c, d) {
   return w;
 }
 function aiRun(dt) {
-  const c = runner, keys = HELD.ai;   // (perf job: the computer's own held keys)
+  const c = runner, keys = HELD.ai;   // (the computer's own held keys)
   ai.mv -= dt;
   if (clock < ai.truckUntil) keys.KeyC = true;
   if (clock < (ai.stiffUntil || 0) && !aiStiffNear(c)) ai.stiffUntil = 0;   // (broken free / the man is gone: no arm out at nobody)
   if (clock < (ai.stiffUntil || 0) || (c && c.stiffLock && clock < c.stiffLock.until)) keys.KeyQ = true;   // (and he keeps the arm out for the whole hold, like a player would: letting go early gave it the worse "early" odds every time)
   if (tut && c && !c.awaiting) c.speed = Math.min(c.speed || 0, DEF.tutRun * YD);   // (the tutorial's runner is catchable)
   if (!c || c.awaiting || c.action || c === passer) return;
-  if (kickoffPlay && c.retWall != null && clock - runStart < KPRO.pt.retFollow) {   // v0.56: a punt returner first heads for the called wall (yours just gets the blocks)
+  if (kickoffPlay && c.retWall != null && clock - runStart < KPRO.pt.retFollow) {   // a punt returner first heads for the called wall (yours just gets the blocks)
     keys.ArrowLeft = true; keys.KeyA = true; if (c.retWall < c.y - YD) keys.KeyW = true; else if (c.retWall > c.y + YD) keys.KeyS = true; return;
   }
   if (c.x < los + 2 * YL) { if (c === qb && !isRunPlay && !tut && c.x >= los - YD) keys.KeyA = true; return; }   // (a scrambling QB keeps running through the line: no keys here let him coast and slow down)
@@ -2753,7 +2752,7 @@ function aiRun(dt) {
     const s = toSideline(c) < 3 * YD ? (c.y < MID ? 1 : -1) : Math.sign(c.y - ahead.y) || 1;
     if (s > 0) keys.KeyS = true; else keys.KeyW = true;
     const dd2 = dist(ahead, c) || 1, closing = ((ahead.vx || 0) * (c.x - ahead.x) + (ahead.vy || 0) * (c.y - ahead.y)) / dd2;   // (how fast the defender is coming at him: moves go on a man who's really there, never at air)
-    const mIn = dd2 < DEF.moveRange * YD, hIn = dd2 >= HURDLE.minGap * YD && dd2 <= HURDLE.maxGap * YD;   // (playtest 2: the hurdle has its own window, farther out than the other moves)
+    const mIn = dd2 < DEF.moveRange * YD, hIn = dd2 >= HURDLE.minGap * YD && dd2 <= HURDLE.maxGap * YD;   // (the hurdle has its own window, farther out than the other moves)
     if (!tut && (mIn || hIn) && closing > 1.5 * YD && ai.mv <= 0 && !ahead.action) {
       ai.mv = AI_MOVE.cd / cpuDK(c, 'cpuMvTry');   // (CPU MOVE TRIES)
       if (c.x > FIELD - 2.5 * YL || (c === qb && down === 4 && c.x < lineToGain && c.x + 3.2 * YD >= lineToGain)) runAction('Tab');   // (the goal line, or the computer QB diving for the 4th-down marker)
@@ -2875,7 +2874,7 @@ function drawDefOverlay(g) {
   ctx.strokeStyle = '#ffd94a'; ctx.lineWidth = 3;
   if (g && !(ud.hasBall && (state === 'picked' || state === 'run')) && ringFree(ud)) { penRingHatch(sx, fy, 1.3 * YD * z, 0.55 * YD * z, '#ffd94a', 41); penEllipse(sx, fy, 1.3 * YD * z, 0.55 * YD * z, 41); ctx.stroke(); }   // (the ball carrier already has the flashing ring: no second one under your returner)
   // during the play: a line from your defender to each assignment, no text. Man: his man. Zone: the receivers inside it (and the zone itself)
-  ctx.lineWidth = 2; ctx.globalAlpha = 0.8; let lnS = 61;
+  ctx.lineWidth = 2; ctx.globalAlpha = 0.8;
   const line = (px, py) => { if (g) return; ctx.beginPath(); penDashLine(sx, fy, px, py, lnS += 7, 6, 6, 1); ctx.stroke(); };   // (pencil dashes, each line its own seed in a fixed order)
   if (state === 'flight' && tgt) { const [tx, ty] = sp(tgt); line(tx, ty + FOOT * z); }   // once it's thrown, his one job is the man it's thrown to...
   else if (state === 'run' && runner && runner.team === 'off' && runner.hasBall && !runner.awaiting) { const [tx, ty] = sp(runner); line(tx, ty + FOOT * z); }   // ...then whoever has the ball
@@ -2909,7 +2908,6 @@ const SIDE_LOCK = 0.7;
 const UD_STAND = 1.2;
 const CATCH_CLIP = { range: 2.4 };   // yd: both the target and the defender this close to the ball in the air = their hitboxes pass through each other
 const colMass = p => (p.wt || COLLIDE.wt) * (p.grp && p.at && p.at.str != null ? rm(p, 'str', 'block') ** COLLIDE.strPow : 1) * (p.action === 'down' ? COLLIDE.downMass : 1);
-// (colSkip's tests, top level: it runs for every pair of players every frame, and used to make three new functions and an array each time)
 const colAir = p => (p.z || 0) > COLLIDE.jump * S;
 const colBusy = p => p.action === 'down' || p.action === 'getup' || p.action === 'wrap' || p.action === 'dive' || p.action === 'sit';
 const colPinned = p => p.action === 'dive' || p.action === 'hurdle' || p.action === 'hurdled' || p.action === 'wrap' || p.action === 'clasp';
@@ -2924,7 +2922,6 @@ function colSkip(a, b) {
   }
   if (colPinned(a) || colPinned(b)) return true;   // (a tackler riding the runner down is pinned to him: pushing them apart every frame slid the pair across the turf)
   // (anyone on the turf / getting up / reeling: only a slow soft nudge, never the hard shove or the tunnel snap. A man arriving at the pile
-  //  used to be shoved / snapped off the tackled carrier or his tackler: the post-tackle teleport)
   if (colLow(a) || colLow(b)) return 'soft';
   if (a.action === 'getup' || b.action === 'getup') return 'soft';
   if (state === 'done') return 'soft';
@@ -2938,7 +2935,7 @@ function separatePlayers(dt) {
   // (no body collisions at all once the play is dead: nobody gets pushed, slid or snapped after the whistle)
   if (state === 'pre' || state === 'done' || state === 'sim' || state === 'kick' || (kickoff && kickoff.forming) || (rec && rec.replaying)) { for (const p of all) p.cx = null; if ((state === 'done' || state === 'kick') && !(rec && rec.replaying)) for (const p of all) wallHold(p); return; }   // (no collisions, but the wall still holds: after the whistle and on a placekick)
   const R = COLLIDE.r * 2, k = Math.min(1, COLLIDE.ease * dt);
-  let ms = SEP_MS, mh = SEP_MH; if (ms.length < all.length) ms = SEP_MS = new Float64Array(all.length * 2), mh = SEP_MH = new Uint8Array(all.length * 2); mh.fill(0);   // (each man's mass, worked out once a call, the first time a pair needs it: it was once per pair. Phase 4: scratch typed arrays, no new array a step)
+  let ms = SEP_MS, mh = SEP_MH; if (ms.length < all.length) ms = SEP_MS = new Float64Array(all.length * 2), mh = SEP_MH = new Uint8Array(all.length * 2); mh.fill(0);
   for (let i = 0; i < all.length; i++) for (let j = i + 1; j < all.length; j++) {
     const a = all[i], b = all[j];
     const sk = colSkip(a, b);
@@ -2949,13 +2946,13 @@ function separatePlayers(dt) {
     // (a blocker locked up on his man is never moved by a teammate: a back or receiver running past slides round him instead of
     //  shoving him off his block and dragging him along on the route)
     if (a.team === b.team && !!a.engaged !== !!b.engaged) { if (a.engaged) { ma = 1; mb = 0; } else { ma = 0; mb = 1; } }
-    const cm = a.team === b.team && (a === runner || b === runner) && state === 'run' ? (a === runner ? a : b) : null;   // (big job: the ball carrier against his own teammate)
+    const cm = a.team === b.team && (a === runner || b === runner) && state === 'run' ? (a === runner ? a : b) : null;   // (the ball carrier against his own teammate)
     if (!soft && !cm && a.cx != null && b.cx != null && dx * (b.cx - a.cx) + dy * (b.cy - a.cy) < 0) {   // (flipped sides since last frame: did the paths cross inside the bodies?)
       const px = b.cx - a.cx, py = b.cy - a.cy, sx = dx - px, sy = dy - py, s2 = sx * sx + sy * sy;
       const t = s2 ? Math.max(0, Math.min(1, -(px * sx + py * sy) / s2)) : 0;
       if (Math.hypot(px + sx * t, py + sy * t) < R * COLLIDE.tunnel) {
         // (they went through each other: the lighter one just loses this frame's step, back to where he was last frame, still on his
-        //  own side; the push below eases them apart. It used to set him a full body width away in one frame: the teleports in
+        //  own side; the push below eases them apart
         //  kick / punt coverage, returns and piles, where men run head-on through each other)
         const m = ma >= mb ? b : a;
         if (Math.hypot(m.x - m.cx, m.y - m.cy) < COLLIDE.undoMax * YD) { m.x = m.cx; m.y = m.cy; }
@@ -2966,9 +2963,9 @@ function separatePlayers(dt) {
     if (d < 0.01) { dx = 0; dy = i % 2 ? 1 : -1; d = 1; }
     if (a.team === 'def' && b.team === 'def' && !ANN_S.pl.col) annCollide(a, b, dx, dy, d);   // (the announcers: two defenders running into each other; reads only)
     let push = (R - Math.hypot(b.x - a.x, b.y - a.y)) * (soft ? Math.min(1, COLLIDE.softEase * dt) : k) * (a.team === b.team ? COLLIDE.team : 1);
-    push = Math.min(push, (sk === 'clip' ? COLLIDE.clipMax : soft ? COLLIDE.softMax : COLLIDE.hardMax) * YD * dt);   // (a drift apart at a capped speed, never a teleport: a slow frame used to separate the whole overlap at once)
+    push = Math.min(push, (sk === 'clip' ? COLLIDE.clipMax : soft ? COLLIDE.softMax : COLLIDE.hardMax) * YD * dt);
     const nx = dx / d, ny = dy / d;
-    if (cm) { const o = cm === a ? b : a, mc = cm === a ? mb / (ma + mb) : ma / (ma + mb); if (mc > 0) { carrierSlip(cm, o, push * mc); if (mc >= 1) continue; push *= 1 - mc; if (cm === a) mb = 0; else ma = 0; } }   // (big job: he slips past his own man sideways, never shoved back into him: the old undo + push bounced him off a blocker's back every frame)
+    if (cm) { const o = cm === a ? b : a, mc = cm === a ? mb / (ma + mb) : ma / (ma + mb); if (mc > 0) { carrierSlip(cm, o, push * mc); if (mc >= 1) continue; push *= 1 - mc; if (cm === a) mb = 0; else ma = 0; } }   // (he slips past his own man sideways, never shoved back into him: the old undo + push bounced him off a blocker's back every frame)
     a.x -= nx * push * mb / (ma + mb); a.y -= ny * push * mb / (ma + mb);
     b.x += nx * push * ma / (ma + mb); b.y += ny * push * ma / (ma + mb);
     // two men running at each other slide round one another (opposite sides) instead of grinding head-on into each other
@@ -2982,8 +2979,9 @@ function separatePlayers(dt) {
   qbRbGap(dt);
   for (const p of all) { clampField(p); p.cx = p.x; p.cy = p.y; }
 }
-// (big job) a ball carrier overlapping a teammate moves only across his own run, toward the side he is already on (kept in c.slipS while dead ahead, so it never flips frame to frame)
+// a ball carrier overlapping a teammate moves only across his own run, toward the side he is already on (kept in c.slipS while dead ahead, so it never flips frame to frame)
 function carrierSlip(c, o, push) {
+  SAFETY_N.slip++;
   const sp = Math.hypot(c.vx || 0, c.vy || 0), ux = sp > 0.5 * YD ? c.vx / sp : 1, uy = sp > 0.5 * YD ? c.vy / sp : 0, tx = -uy, ty = ux;
   let nx = c.x - o.x, ny = c.y - o.y; const nd = Math.hypot(nx, ny) || 1; nx /= nd; ny /= nd;
   const lat = nx * tx + ny * ty;
@@ -2992,11 +2990,11 @@ function carrierSlip(c, o, push) {
   let m = Math.hypot(nx, ny); if (m < OWN_AVOID.slipMin) { nx = tx * c.slipS; ny = ty * c.slipS; m = 1; }
   c.x += nx / m * push; c.y += ny / m * push;
 }
-// v0.59: the QB and the back keep a small gap (they clip through each other in the backfield, see colSkip): a soft sideways step apart, each a little,
+// the QB and the back keep a small gap (they clip through each other in the backfield, see colSkip): a soft sideways step apart, each a little,
 // never during the mesh / pitch, never the QB while YOUR movement keys steer him, never the back off the man he is blocking or while he carries it
 function qbRbGap(dt) {
   const G = QB_RB_GAP;
-  if (!G.on || !qb || !rb || tut || (rec && rec.replaying) || !(state === 'drop' || state === 'pocket' || state === 'run' || state === 'flight')) return;
+  if (!qb || !rb || tut || (rec && rec.replaying) || !(state === 'drop' || state === 'pocket' || state === 'run' || state === 'flight')) return;
   if ((typeof meshOn === 'function' && meshOn()) || (ball && ball.pitch) || qb.action || rb.action || kickoffPlay) return;
   const dx = rb.x - qb.x, dy = rb.y - qb.y, d = Math.hypot(dx, dy);
   if (d >= G.gap * YD) return;
@@ -3059,7 +3057,7 @@ function hipHands(dt) {
     } else if (near && beside && clock >= (d.hipWait || 0) && r.x > los) { d.hipOn = r; }
   }
 }
-// perf job phase 4: update()'s lists without new arrays each step. Each is a snapshot taken before its loop (as the old spreads were), in one of a few
+// update()'s lists without new arrays each step. Each is a snapshot taken before its loop (as the old spreads were), in one of a few
 // scratch arrays used round-robin, so a list in use is never refilled by the next one inside the same step; never kept past its loop.
 const UPD_S = [[], [], [], []]; let UPD_I = 0;
 function updList(a, b, c, x) { const L = UPD_S[UPD_I = (UPD_I + 1) & 3]; L.length = 0; if (a) for (let i = 0; i < a.length; i++) L.push(a[i]); if (b) for (let i = 0; i < b.length; i++) L.push(b[i]); if (c) for (let i = 0; i < c.length; i++) L.push(c[i]); if (x !== undefined) L.push(x); return L; }
@@ -3067,27 +3065,27 @@ function updQOT() { const L = UPD_S[UPD_I = (UPD_I + 1) & 3]; L.length = 0; L.pu
 function update(dt) {  if (dt <= 0 || FT.ask) return;   // (field tutorial: the defense card holds the game)
   ftTick(dt);
   let ut = SETTINGS.perfHud ? PERF_NOW() : 0;   // (FRAME TIMES: u.* parts of the game step, perfDump(); 0 = off, every mark below is skipped)
-  heldSync();   // (perf job: keys / dkeys = what every owner holds, at the top of every game step)
+  heldSync();   // (keys / dkeys = what every owner holds, at the top of every game step)
   if (CAMPR && CAMPR.frz && PDR) return;   // (a camp: the game waits for him at the moment)
   if (PDR && pracDrillTick(dt)) return;   // (a practice drill: the next rep / the session's end, on the game clock)
-  // (perf job phase 4: no DIFF_FRAME bump per game step any more: the kept diffLvl row is reused while diffSig is unchanged; frame() still bumps it once a frame for sliders edited in place)
+  // (no DIFF_FRAME bump per game step any more: the kept diffLvl row is reused while diffSig is unchanged; frame() still bumps it once a frame for sliders edited in place)
   if (tut && tut.defAsk) return;   // (the tutorial's "play defense or sim it?" card: nothing moves until you pick)
   if (wxDelayUp()) return;   // (the lightning delay card: everything waits)
   clock += dt;
   if (ANN_S.cur) annTick(); else annLull();   // (the announcers' queue: real time; quiet = season talk)
-  if (game && game.penQ) penTick();   // (v0.68 a flag waiting for its accept / decline)
-  if (revWait) revTick();   // (v0.68 a booth review waiting for the play to end)
+  if (game && game.penQ) penTick();   // (a flag waiting for its accept / decline)
+  if (revWait) revTick();   // (a booth review waiting for the play to end)
   if (SL.on) slTick(dt);   // (sideline people: their clock; hides the chain crew for kicks)
-  if (REF.force) flagForceTick();   // (v0.68 TEST ONLY: a forced penalty happens on this play)
-  penLookTick(dt);   // (v0.70 the foul looks run out)
-  flagRoute();   // (v0.70 defensive holding on a route)
-  showTick();   // (v0.51: a showboating carrier: looks, finishes, when it ends)
+  if (REF.force) flagForceTick();   // (TEST ONLY: a forced penalty happens on this play)
+  penLookTick(dt);   // (the foul looks run out)
+  flagRoute();   // (defensive holding on a route)
+  showTick();   // (a showboating carrier: looks, finishes, when it ends)
   injKneelTick();   // (an injury timeout's kneel, then the clap: 07)
   wxTick(dt);
-  tensionTick(dt);   // (v0.55: the riser / big-kick heartbeat, 08)
+  tensionTick(dt);   // (the riser / big-kick heartbeat, 08)
   // each defender's real movement over the last frame, whatever code moved him (pursue picks its speed up from it)
   { const L = updList(back7 || [], dl || [], null); for (let i = 0; i < L.length; i++) { const d = L[i]; if (d.mpx != null) { d.mvx = (d.x - d.mpx) / dt; d.mvy = (d.y - d.mpy) / dt; } d.mpx = d.x; d.mpy = d.y; } }
-  if (state !== 'kick' && !(typeof CO !== 'undefined' && CO)) for (const p of allPlayers()) if (p.armsUp && !(p.armsUpT > clock)) p.armsUp = false;   // (v0.59: kick-block hands come down once the kick is over (blocked, scooped...): never taped up on a runner; armsUpT = a short hold, BATTED BACK)
+  if (state !== 'kick' && !(typeof CO !== 'undefined' && CO)) for (const p of allPlayers()) if (p.armsUp && !(p.armsUpT > clock)) p.armsUp = false;   // (kick-block hands come down once the kick is over (blocked, scooped...): never taped up on a runner; armsUpT = a short hold, BATTED BACK)
   hipHands(dt);
   if (aiOff()) { aiOffense(dt); defTick(dt); }
   else if (pvpDef()) defTick(dt);
@@ -3111,9 +3109,9 @@ function update(dt) {  if (dt <= 0 || FT.ask) return;   // (field tutorial: the 
     game.fastRunoff = false;
     if (!game.over && !game.pendingQuarter) proceed();
   }
-  { const A = allPlayers(); for (let i = 0; i < A.length; i++) { const q = A[i]; if (q.rlk && q.rlt < q.rld) q.rlt += dt;   // (v0.81 move looks' clocks)
-      if (q.falterUntil > clock && !(q.stumU >= clock)) stumNote(q); else if (q.falterUntil > (q.stumU || 0)) q.stumU = q.falterUntil;   // (playtest 3: a new stumble's look, picked once)
-      if (q.swimLeft > 0) q.swimLeft = Math.max(0, q.swimLeft - dt); if (q.spinFx > 0) q.spinFx = Math.max(0, q.spinFx - dt); if (q.bullFx > 0) q.bullFx = Math.max(0, q.bullFx - dt); } }   // (playtest 3: the swim's arm-over, the spin's squash, the bull's wiggle for EVERY man: a punt's rushers are recs / ols / qb, and those were never ticked down (stuck in the look, no arm pump))
+  { const A = allPlayers(); for (let i = 0; i < A.length; i++) { const q = A[i]; if (q.rlk && q.rlt < q.rld) q.rlt += dt;   // (move looks' clocks)
+      if (q.falterUntil > clock && !(q.stumU >= clock)) stumNote(q); else if (q.falterUntil > (q.stumU || 0)) q.stumU = q.falterUntil;   // (a new stumble's look, picked once)
+      if (q.swimLeft > 0) q.swimLeft = Math.max(0, q.swimLeft - dt); if (q.spinFx > 0) q.spinFx = Math.max(0, q.spinFx - dt); if (q.bullFx > 0) q.bullFx = Math.max(0, q.bullFx - dt); } }   // (the swim's arm-over, the spin's squash, the bull's wiggle for EVERY man: a punt's rushers are recs / ols / qb, and those were never ticked down (stuck in the look, no arm pump))
   if (fgExit.length && state !== 'kick' && state !== 'pre' && state !== 'punt') { slSubFlush(); fgExit = []; }   // (anyone still walking off finishes as a sideline person: slSubFlush)   // (the swapped-out players' stand-ins only exist during a unit change: never left standing as duplicates once the next play is under way)
   if (state !== 'pre' && state !== 'done') recordSnap();
   // a simmed game ticks itself along
@@ -3132,7 +3130,7 @@ function update(dt) {  if (dt <= 0 || FT.ask) return;   // (field tutorial: the 
       spaceReceivers(dt);
       if (ut) ut = perfMark('u.off', ut);
       for (const d of back7) if (!d.blitz) zoneDefend(d, dt);   // blitzers rush with the line
-      if (ut) ut = perfMark('u.def.zone', ut);   // (v0.70: u.def split by what ran, so a spike names it)
+      if (ut) ut = perfMark('u.def.zone', ut);   // (u.def split by what ran, so a spike names it)
     } else if (state === 'run' && runner === qb) {
       // he just crossed the line this frame: everyone switches to the run right now (skipping a frame froze the line and the
       // blitzers for a beat and cost them their speed)
@@ -3175,7 +3173,7 @@ function update(dt) {  if (dt <= 0 || FT.ask) return;   // (field tutorial: the 
     if (kickoffPlay && state === 'run' && runner !== qb) kickoffBlock(qb, dt, WR_BLOCK_SPEED);
     else if (runner !== qb) { if (isRunPlay && !kickoffPlay && !qb.action && !(tut && (tutStep() || {}).still) && clock < RUN_DROP.time && !ball.pitch && !meshOn()) runDrop(dt); else if (ball.pitch && isRunPlay && !qb.action) { qb.pvx = qb.pvy = 0; setVelocity(qb, qb.x, qb.y, dt); qb.face = pitchFace(); }   /* (the toss: a reverse pivot, his back to the line until it goes; meshOn: a handoff's footwork starts at the snap, meshQB) */ else if (passCaught() && !qb.action) updateBlocker(qb, dt, QB_SPEED); else if (!meshQB(dt) && !rbpQB(dt)) idleQB(qb, dt); }   // (a caught pass: the QB goes downfield to block too)
   } else if (state === 'flight') {
-    scr2Tick();   // (route job: the screen line lets go while the ball is in the air, not at the catch)
+    scr2Tick();   // (the screen line lets go while the ball is in the air, not at the catch)
     { const L = updQOT(); for (let i = 0; i < L.length; i++) { const p = L[i]; if (scr2Man(p) && !p.action) scr2Slip(p, dt); else if (p.action || p.coast || p.hitBy) idleQB(p, dt); else afterThrow(p, dt, p === qb ? QB_SPEED : OL_RUN); } }   // (no freezing once it's thrown: they keep working / follow the ball like they do once it's caught)
     if (ut) ut = perfMark('u.off', ut);
     for (const d of dl) d.dropZone ? defendBall(d, dt) : lineToBall(d, dt);
@@ -3223,10 +3221,10 @@ function update(dt) {  if (dt <= 0 || FT.ask) return;   // (field tutorial: the 
   if (state === 'pre') {
     if (ut) ut = perfMark('u.play', ut);
     stepFormation(dt);
-    if (ut) ut = perfMark('u.pre.jog', ut);   // (v0.73 mark: the formation jog)
+    if (ut) ut = perfMark('u.pre.jog', ut);   // (the formation jog)
     blitzWalk(dt);   // (disguised blitzers creep up late: the read)
-    qbCallTick(dt);   // (v0.88: the QB calls the blitz before the snap)
-    // safety net: nobody may hold the snap forever. A man whose formation jog never finished (a stuck target, a lost frame) used to block the play for the rest of the game
+    qbCallTick(dt);   // (the QB calls the blitz before the snap)
+    // safety net: nobody may hold the snap forever
     // ("cannot start a play"): after FM_MAX_WAIT seconds every one of them is simply put where he was going
     if (allPlayers().some(fmHolds)) {
       fmWait += dt;
@@ -3302,7 +3300,7 @@ function update(dt) {  if (dt <= 0 || FT.ask) return;   // (field tutorial: the 
       // helmet catch: pinned against his helmet with one hand
       ball.tucked = false; ball.x = holder.x + figX(holder, HELMET_PIN.x) * holder.face; ball.y = holder.y; ball.z = holder.z + figZ(holder, HELMET_PIN.z);
     } else if (holder.hasBall && holder.catchFx && JUGGLE_BY[holder.catchFx.style] && clock >= holder.catchFx.t && clock - holder.catchFx.t < JUGGLE_BY[holder.catchFx.style].dur && (!a || a === 'jump' || a === 'swat')) {
-      // a juggled pick (looks only, v0.43): bobbled twice over his head, then pulled down into his hands; v0.83 the catch bobble (BOBBLE) on the same path
+      // a juggled pick (looks only): bobbled twice over his head, then pulled down into his hands; the catch bobble (BOBBLE) on the same path
       const J = JUGGLE_BY[holder.catchFx.style], e = clock - holder.catchFx.t, b = Math.abs(Math.sin(e * Math.PI / J.bob)), dn = smooth01((e - J.down) / (J.dur - J.down));
       ball.tucked = false; ball.x = holder.x + figX(holder, (J.x0 + J.xd * dn + (J.ax ? J.ax * Math.sin(Math.PI * dn) : 0)) * S) * holder.face; ball.y = holder.y; ball.z = holder.z + figZ(holder, (J.z0 + J.h * b * (1 - dn) + J.zd * dn) * S); ball.rot = e * 9;
     } else if (clasp) {
@@ -3392,7 +3390,7 @@ function update(dt) {  if (dt <= 0 || FT.ask) return;   // (field tutorial: the 
       else endPlay(`Out of bounds, ${yardsFrom(markX(runner))} yds`, markX(runner));
     }
   }
-  // the QB still behind the line with the ball (dropping back, in the pocket, rolling out): the sideline counts for him too (he used to run right off the field)
+  // the QB still behind the line with the ball (dropping back, in the pocket, rolling out): the sideline counts for him too
   if ((state === 'drop' || state === 'pocket') && holder === qb && !snapOn && !pendDown(qb) && (!feetInBounds(qb) || !ballInBounds(qb))) {
     aim = null;
     popup(qb, 'OUT OF BOUNDS', '#ffffff');
@@ -3488,23 +3486,22 @@ const CAM = { touch: 0.55,   // phone / tablet: camera pan and zoom speed x this
               leadT: 0.45, leadMax: 8 * YD, leadEase: 3,   // carrier / QB lead: seconds of velocity looked ahead, its cap, how fast it turns on a cut (1/s)
               runZoom: 1.05,   // a run / receiver run: x zoom in
               hitZoom: 0.06, hitTime: 0.45, sackZoom: 0.1,   // hit / sack: extra zoom-in at the impact (fades over hitTime s)
-              smooth: 2, settle: 5,   // the pan / zoom spring: stiffness x the follow speeds above (2 = trails a mover as far as the old plain ease did, higher = snappier); how fast a held camera's leftover drift dies (1/s)
+              smooth: 2, settle: 5,   // the pan / zoom spring: stiffness x the follow speeds above; how fast a held camera's leftover drift dies (1/s)
               deadBall: 1.8, catchUp: 1.5,   // after the whistle: seconds the camera keeps panning onto a dead ball (incompletion) / onto the man holding it; the zoom never changes then
-              sprintZoom: 0.97,   // x zoom while the carrier sprints (was 0.9: the view pumped in and out with every tap of the sprint key)
+              sprintZoom: 0.97,   // x zoom while the carrier sprints
               looseZoom: 0.92,
               tdZoom: 0.1, tdHold: 2.5, tdEase: 1.5,   // touchdown: extra zoom-in on the scorer, seconds held before pulling back, slow ease (1/s)
               fgEase: 2.5, maxPan: 40 * YD,
               preEase: 1.5, preTime: 0.9, zoomMax: 0.9,
-  // v0.58 planned shot (camPlan): the spring goes to a committed point, re-aimed at once on an event (state, carrier, target, ball released / caught, whistle) and
+  // planned shot (camPlan): the spring goes to a committed point, re-aimed at once on an event (state, carrier, target, ball released / caught, whistle) and
   // otherwise only by how far the framing point has left a dead zone (dead yd; zDead = share of zoom); the lead reads velocity smoothed over leadT s and ignores
-  // changes under leadDead yd (a juke doesn't swing the shot). on false = the old per-frame target
-  plan: { on: true, dead: 1.2, zDead: 0.05, leadT: 0.25, leadDead: 1.2 },   // (with CAM.v2 the committed-point dead zone is skipped: v2's blend + dead band replace it; the smoothed lead stays)
-              v2: true,   // the camera rework (CAM2 below): subject + safe zone, out-only passing view, tight runs, timed blends; false = the old framing / smoothing (with CAM.plan)
+  plan: { dead: 1.2, zDead: 0.05, leadT: 0.25, leadDead: 1.2 },   // (with CAM.v2 the committed-point dead zone is skipped: v2's blend + dead band replace it; the smoothed lead stays)
+              v2: true,   // the camera rework (CAM2 below): subject + safe zone, out-only passing view, tight runs, timed blends
               debug: false,   // dev overlay (camDebugDraw): safe zone, must-fit box, target vs real centre, wanted vs real zoom. No setting / button
               bowlMax: 2.2,
-              // v0.74 pre-snap on offense: screen px kept clear under the top bar / above the bottom (touch: the button band) / at the sides; world px of sprite above / below a man's feet; px inside the stands' rim
-              preFit: { on: true, top: 26, bot: 16, botTouch: 44, side: 34, head: 56, feet: 22, rim: 40 } };   // the stadium-edge limit never zooms in more than x this past the shot's own zoom (the old 20 x 1.04 steps)   // after a play: the pre-snap pan / zoom ease (1/s) for the first preTime s of 'pre' (the tight whistle shot used to snap out wide); zoom speed cap (x zoom per s)   // field goal: steady, slow pan / zoom (1/s)   // loose ball / fumble / pick: x zoom (< 1 = out to show the chase)
-// perf job 19, whose shot is it: online each device frames ITS player. The defender you steer pulls the shot only on the defending player's device, a throw drag only
+              // screen px kept clear under the top bar / above the bottom (touch: the button band) / at the sides; world px of sprite above / below a man's feet; px inside the stands' rim
+              preFit: { top: 26, bot: 16, botTouch: 44, side: 34, head: 56, feet: 22, rim: 40 } };   // the stadium-edge limit never zooms in more than x this past the shot's own zoom (the old 20 x 1.04 steps)   // after a play: the pre-snap pan / zoom ease (1/s) for the first preTime s of 'pre'; zoom speed cap (x zoom per s)   // field goal: steady, slow pan / zoom (1/s)   // loose ball / fumble / pick: x zoom (< 1 = out to show the chase)
+// whose shot is it: online each device frames ITS player. The defender you steer pulls the shot only on the defending player's device, a throw drag only
 // on the passer's (onlIAmOff: host = it has the ball, guest = the opposite); offline (one screen) as before
 const camMine = () => !!(defLive() && ud && (!ONL.on || !onlIAmOff()));
 const camAimMine = () => !aiOff() && (!ONL.on || onlIAmOff());
@@ -3524,7 +3521,7 @@ function camCoast(dt) {
   camX += camS.vx * dt; camY += camS.vy * dt; zoom += camS.vz * dt; camS.vx *= k; camS.vy *= k; camS.vz *= k;
   camS.x = camX; camS.y = camY; camS.z = zoom;
 }
-let camPlan = null, camVX = 0, camVY = 0, camLeadTX = 0, camLeadTY = 0;   // (v0.58: the committed shot and the smoothed lead: CAM.plan)
+let camPlan = null, camVX = 0, camVY = 0, camLeadTX = 0, camLeadTY = 0;   // (the committed shot and the smoothed lead: CAM.plan)
 let camLeadX = 0, camLeadY = 0;   // eased look-ahead on whoever the camera follows (CAM.lead*)   // koPan / koZoom = how quickly the camera follows a kickoff or punt (1/s; the rest is 4 / 3), koSettle = seconds into the return it stays that slow, puntPunter = seconds the punter stays in the shot, puntKeep = ball distance from the punter
 function updateCamera(dt) {
   // the pre-snap zoom eases back to the default once the ball's snapped
@@ -3543,12 +3540,12 @@ function updateCamera(dt) {
   const rn = !dn ? runner : held || (passDead ? null : runner);
   const pickCam = state === 'picked' || (dn && !!held && held.team === 'def');
   const lostBall = dn && !scorer && passDead && !held && nowMs - doneAt < CAM.deadBall * 1000;   // (an incompletion: the camera stays on the ball while it bounces)
-  if (dn && !scorer && !lostBall && !(rn && nowMs - doneAt < CAM.catchUp * 1000)) return camCoast(dt);   // hold the final frame (a beat after the whistle the camera still catches up to the carrier: a long scramble used to leave him, and his yardage tag, off screen)
+  if (dn && !scorer && !lostBall && !(rn && nowMs - doneAt < CAM.catchUp * 1000)) return camCoast(dt);   // hold the final frame
   // look-ahead: the follow point leads the carrier / QB in his direction of travel, easing round on a cut instead of snapping
   const leadWho = state === 'run' && runner && !kickoffPlay ? runner : (state === 'drop' || state === 'pocket') ? qb : (CAM.v2 && pickCam && !dn && CSC.defHold) || null;   // (v2: a pick / scoop return leads its carrier too)
   let ltx = 0, lty = 0;
-  const PL = CAM.plan.on && !(rec && rec.replaying) ? CAM.plan : null;
-  if (PL && leadWho) { const k = 1 - Math.exp(-dt / PL.leadT); camVX += (leadWho.vx - camVX) * k; camVY += (leadWho.vy - camVY) * k; }   // (v0.58: velocity smoothed over leadT)
+  const PL = !(rec && rec.replaying) ? CAM.plan : null;
+  if (PL && leadWho) { const k = 1 - Math.exp(-dt / PL.leadT); camVX += (leadWho.vx - camVX) * k; camVY += (leadWho.vy - camVY) * k; }   // (velocity smoothed over leadT)
   if (leadWho) { ltx = (PL ? camVX : leadWho.vx) * CAM.leadT; lty = (PL ? camVY : leadWho.vy) * CAM.leadT; const m = Math.hypot(ltx, lty); if (m > CAM.leadMax) { ltx *= CAM.leadMax / m; lty *= CAM.leadMax / m; } }
   else camVX = camVY = 0;
   if (PL) { if (Math.hypot(ltx - camLeadTX, lty - camLeadTY) > PL.leadDead * YD || !leadWho) { camLeadTX = ltx; camLeadTY = lty; } ltx = camLeadTX; lty = camLeadTY; }   // (small changes ignored)
@@ -3660,16 +3657,15 @@ function updateCamera(dt) {
   if (tutWide) wantZ = Math.min(wantZ, VH / (FW + 2 * YD));
   if (SETTINGS.camZoom === false && !tutWide) wantZ = tutZoomFloor();   // (settings: camera zoom OFF = one fixed zoom, the whole field's width, the camera only pans)
   {   // (never zoom out so far that the dark void outside the stadium's oval shows: one continuous limit for the target centre, and for where the camera is now while it pans there.
-      // It used to step x1.04 at the CURRENT centre, so the wanted zoom flipped between steps frame to frame near a sideline / end zone)
     const ez = userZoom * passPull * (TOUCH ? TOUCH_ZOOM : 1), tcx = (x0 + x1) / 2, tcy = tutWide || (state === 'pre' && wide && !(rec && rec.replaying)) ? MID : (y0 + y1) / 2;
     wantZ = Math.max(wantZ, Math.min(wantZ * CAM.bowlMax, Math.max(camBowlZ(tcx, tcy), camBowlZ(camX, camY)) / ez));
   }
-  // v0.74 pre-snap on offense (CAM.preFit): every eligible receiver fully on screen with room to tap him (clear of the top bar / touch band), centred on the formation,
-  // never wider than the widest view (tutZoomFloor). The end-zone clamp below used to pin the shot to the back of the end zone (30 yd of backfield near the goal line)
+  // pre-snap on offense (CAM.preFit): every eligible receiver fully on screen with room to tap him (clear of the top bar / touch band), centred on the formation,
+  // never wider than the widest view (tutZoomFloor)
   // and the goal-line zoom x TOUCH_ZOOM cut the outside receivers: here the 16:9 part may run on into the stands up to the rim (the PAD strips may show past it)
   let preFit = null;
   const PF = CAM.preFit;
-  if (PF.on && state === 'pre' && wide && !kickoffPlay && !aiOff() && !tut && !lockPre && SETTINGS.camZoom !== false && !(rec && rec.replaying)) {   // (v0.74 fix: no '!mine' here: with a live human defender (pvpDef, online / local two-player) 'mine' is true on every human offense and blocked the fit)
+  if (state === 'pre' && wide && !kickoffPlay && !aiOff() && !tut && !lockPre && SETTINGS.camZoom !== false && !(rec && rec.replaying)) {   // (no '!mine' here: with a live human defender (pvpDef, online / local two-player) 'mine' is true on every human offense and blocked the fit)
     const ek = userZoom * (TOUCH ? TOUCH_ZOOM : 1), vc = viewCenterY(), fm = catchers();
     let fx0 = qb.x, fx1 = qb.x, fy0 = qb.y, fy1 = qb.y;
     for (let i = 0; i < fm.length; i++) { const p = fm[i]; if (p.x < fx0) fx0 = p.x; if (p.x > fx1) fx1 = p.x; if (p.y < fy0) fy0 = p.y; if (p.y > fy1) fy1 = p.y; }
@@ -3687,7 +3683,7 @@ function updateCamera(dt) {
   // (before the snap the view is panned down to the middle of the field, so both sidelines show the same amount; the zoom is the same as before)
   const cy = clampTo(tutWide || (state === 'pre' && wide && !(rec && rec.replaying)) ? MID : (y0 + y1) / 2, -CROWD.depth * 0.9 + halfH, FW + CROWD.depth * 0.9 - halfH);
   // a kickoff: a slow, smooth pan from the kicker, down with the ball, to the returner (and on into the return's first moments)
-  // v0.58: plan first, then pan: a new event re-aims the shot at once; between events the committed point only moves by what the framing point left the dead zone by
+  // plan first, then pan: a new event re-aims the shot at once; between events the committed point only moves by what the framing point left the dead zone by
   let pcx = cx, pcy = cy;
   if (PL && !CAM.v2) {
     const ev = [state, rn && rn.num, rn && rn.team, tgt && tgt.num, ball.inAir ? 1 : 0, ball.loose ? 1 : 0, !!scorer, !!celHero, lostBall, !!held, pickCam, kickoffPlay ? 1 : 0, lockPre ? camPre.pid : 0].join('|');
@@ -3981,7 +3977,7 @@ function mirrorFor() {
     if (state === 'sim' && fixedMirror != null) return fixedMirror;   // (the sim box keeps the field as it was: sim's side flip no longer shows for a frame)
     // (online: each player's DRIVE setting is for HIS drive. twoP.flipped is "the guest has the ball", so on the guest's device his own drive is the unflipped one: each screen can be
     // mirrored its own way, the host translates the guest's taps / keys into its own frame, see onlFlip)
-    const cpuDef2 = !!(twoP && !twoP.ai && !twoP.def && !ONL.on);   // (big job: two players taking turns against CPU DEFENSE: whoever has the ball drives the DRIVE way, so the field flips at each change of possession)
+    const cpuDef2 = !!(twoP && !twoP.ai && !twoP.def && !ONL.on);   // (two players taking turns against CPU DEFENSE: whoever has the ball drives the DRIVE way, so the field flips at each change of possession)
     const mineFlip = cpuDef2 ? false : ONL.on && ONL.guest ? !(twoP && twoP.flipped) : !!(twoP && twoP.flipped);
     return fixedMirror = (d === 'left' ? -1 : 1) * (mineFlip ? -1 : 1);
   }

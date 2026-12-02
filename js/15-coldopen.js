@@ -24,8 +24,8 @@ const COLD = {
   f1: { acc: 12, dec: 16, brakeYd: 1, still: 0.3, faceYd: 0.6, beat: 4.2, bounce: 4, walk: 1.5, walkVar: 0.2, walkOut: 4 },   // F1: teammates' accel / decel (YD/s^2), the last yd they brake over, the dead zone (yd), the facing hysteresis (yd), the shared bounce beat (rad/s) + height (S); the Erasers' walk (YD/s + per-man), yd past the bottom sideline they head for
   // touch: CSS px the roll's push (up and back, from where that finger went down) must travel
   boil: { hz: 7, amp: 0.9, prompt: 1.7 },   // dream lines: redrawn this often (a second), jitter px, x this much while a prompt is up
-  pace: 0.83,                            // (v0.77) the dream's scenes run this much of their written length (their clock CO.t runs 1 / pace as fast; plays, the gate and C5 untouched)
-  rate: { prompt: 0.4, ease: 6 },        // (v0.77: was 0.3) game speed while a prompt waits (a play's own beats set theirs in COLD_PLAYS); how fast the rate eases (per s)
+  pace: 0.83,                            // the dream's scenes run this much of their written length (their clock CO.t runs 1 / pace as fast; plays, the gate and C5 untouched)
+  rate: { prompt: 0.4, ease: 6 },        // game speed while a prompt waits (a play's own beats set theirs in COLD_PLAYS); how fast the rate eases (per s)
   write: { cps: 18, messy: 0.5 },        // captions: characters a second, how much messier each later line gets
   hand: { h: 64, loop: 1.1, drag: 0.8, pause: 0.4, swipe: 0.25 },   // the pointing hand: height px, press loop s, drag slide s, pause s, swipe flick s
   keycap: 48,                            // a doodled keycap's size px
@@ -56,15 +56,15 @@ const COLD_TEAMS = {
 // eased between; field: the game is drawn under the scene; real: the classroom (no boil); crowd: the crowd bed's level in this scene (else COLD.crowd). Captions = [second, who (A / B / T), text].
 const COLD_SCENES = [
   { id: 'gate', wait: 'tap' },   // (only when the browser has had no click yet: sound can't start without one)
-  { id: 's1', dur: 4, crowd: 0, snd: [[2.5, 'crack'], [3.1, 'thunder2']] },   // (v0.57: no lightning flashes anywhere: the thunder and crack stay)
+  { id: 's1', dur: 4, crowd: 0, snd: [[2.5, 'crack'], [3.1, 'thunder2']] },   // (no lightning flashes anywhere: the thunder and crack stay)
   { id: 's2', dur: 5, crowd: 0.08, snd: [[0.2, 'pencil', 0.9, { ms: 3000, fade: 500 }], [4.2, 'thunder1', 0.6]], draw: 3, lamps: [3.2, 3.7] },
   { id: 's3', dur: 4, field: true, cam: [[0, 50, 0, 0.6, 0], [4, 42, 0, 0.9, 0]], lines: 1.6, blots: [1.4, 3.6] },
   { id: 's4', dur: 6, field: true, cam: [[0, 42, 0, 0.9, 0], [6, 40, 0, 1, 0]], snd: [[0.05, 'flip'], [0.5, 'pencil', 0.8, { ms: 700 }], [3, 'splash', 0.6]], rain: 3, away: 5 },
-  { id: 's5', dur: 7, crowd: 0.18, snd: [[0.3, 'thunder1', 0.7], [1.6, 'thunder2', 0.6], [2.9, 'thunder1', 0.7], [4.2, 'thunder3', 0.6], [5.5, 'crack', 0.7]], panel: 1.3, ink: [0.3, 0.65, 1] },   // (v0.62: was 12 s; every panel kept, one a 1.3 s)
-  { id: 's6', dur: 4, cap: [[0.45, 'A', 'Forty-one seconds.'], [1.5, 'B', 'Down three. In this rain.'], [2.7, 'A', 'Here they come.']] },   // (v0.62: was 5.6 s)
+  { id: 's5', dur: 7, crowd: 0.18, snd: [[0.3, 'thunder1', 0.7], [1.6, 'thunder2', 0.6], [2.9, 'thunder1', 0.7], [4.2, 'thunder3', 0.6], [5.5, 'crack', 0.7]], panel: 1.3, ink: [0.3, 0.65, 1] },   // (every panel kept, one a 1.3 s)
+  { id: 's6', dur: 4, cap: [[0.45, 'A', 'Forty-one seconds.'], [1.5, 'B', 'Down three. In this rain.'], [2.7, 'A', 'Here they come.']] },
   { id: 'p1', play: 'p1', field: true },
   { id: 'p2', play: 'p2', field: true },
-  { id: 'bridge', dur: 7, out: 4.6, field: true, snd: [[0.15, 'thunder1', 0.5], [1, 'thunder1', 0.45], [1.85, 'thunder1', 0.45], [2.6, 'eraser', 1, { ms: 900 }], [3.5, 'pencil', 1, { ms: 700 }]],   // (v0.62: was 10 s, every note and line kept)
+  { id: 'bridge', dur: 7, out: 4.6, field: true, snd: [[0.15, 'thunder1', 0.5], [1, 'thunder1', 0.45], [1.85, 'thunder1', 0.45], [2.6, 'eraser', 1, { ms: 900 }], [3.5, 'pencil', 1, { ms: 700 }]],
     panels: [0.15, 1, 1.85], keep: 0.85, board: 2.6,   // (keep = s each note stays before it is crumpled and thrown away)   // (when each note is slapped down: their kinds / text = coldBridgeNotes; out = s the notes are taken away)
     cap: [[2.85, 'B', 'Kicker waved off!'], [3.95, 'A', 'Fourth and goal. Four seconds.']] },   // (the three sticky-note plays have no booth line)
   { id: 'p3', play: 'p3', field: true },
@@ -88,7 +88,7 @@ const COLD_END = {
   set: 0.6, throw: 1.25, release: 0.12,   // he sets with it at his chest; the throwing motion starts; the ball leaves his hand this long into it
   fly: 0.6, arc: 46, back: 0.2,   // the ball's flight across the screen, its arc (px), how fast the tear also runs back to the left edge
   spriteH: 150, ballK: 1.5,       // his height on the page (px at the page's full size); the ball's size x his own scale
-  peel: 0.45, quiet: 0.15,          // (v0.62: the whole ending about half as long: was peel 0.7 quiet 0.5 fall 0.45 hold 0.4 lift 0.3 morph 1 btnGap 0.15 frDraw 0.6)
+  peel: 0.45, quiet: 0.15,          // (the whole ending about half as long: was peel 0.7 quiet 0.5 fall 0.45 hold 0.4 lift 0.3 morph 1 btnGap 0.15 frDraw 0.6)
            // the halves curling off; the quiet on the bare desk (only the clock)
   fall: 0.3, hold: 0.15, lift: 0.2, morph: 0.5,   // the stamp: drop, sits, lifts away; the stamped scrap turning into the title sheet
   shake: [7, 0.25], specks: 26,   // the THUMP: shake px / s, ink specks round it
@@ -280,7 +280,7 @@ const cRect = (x, y, w, h) => [[x, y], [x + w, y], [x + w, y + h], [x, y + h]];
 const cEll = (cx, cy, rx, ry, n = 18, a0 = 0, a1 = Math.PI * 2) => Array.from({ length: n + (a1 - a0 >= 6.28 ? 0 : 1) }, (_, i) => { const a = a0 + (a1 - a0) * i / n; return [cx + Math.cos(a) * rx, cy + Math.sin(a) * ry]; });
 const cRound = (x, y, w, h, r, n = 4) => [...cEll(x + w - r, y + r, r, r, n, -Math.PI / 2, 0), ...cEll(x + w - r, y + h - r, r, r, n, 0, Math.PI / 2), ...cEll(x + r, y + h - r, r, r, n, Math.PI / 2, Math.PI), ...cEll(x + r, y + r, r, r, n, Math.PI, Math.PI * 1.5)];
 // hand lettering: each letter a touch off line; o: n (characters written so far), align, messy (0-1+), under (0-1: the wavy red underline drawn so far), a, max
-const C_CW = new Map();   // a letter's width at 100 px, measured once (cText used to measure every letter of every line on every frame)
+const C_CW = new Map();   // a letter's width at 100 px, measured once
 function cCw(ch) {
   let w = C_CW.get(ch);
   if (w == null) { ctx.save(); ctx.font = 'bold 100px monospace'; w = ctx.measureText(ch).width / 100; ctx.restore(); C_CW.set(ch, w); }
@@ -610,7 +610,7 @@ function coldDraw(gameDraw) {
   if (!CO.warm && !sc.field && CO.t > 0.15) { CO.warm = true;
     try { ctx.save(); gameDraw(); ctx.restore(); } catch (e) {}
     try { for (const v of crowdCanvases(crowdImg)) if (v.width) ctx.drawImage(v, 0, 0, 2, 2, 0, 0, 2, 2); } catch (e) {} }
-  // v0.62: every recorded cue's element made and loading under the first scenes (a few a frame), so the plays never pay a first decode mid-shot
+  // every recorded cue's element made and loading under the first scenes (a few a frame), so the plays never pay a first decode mid-shot
   if (CO.warm && !sc.field && (CO.warmA || 0) >= 0) { try { const ks = Object.keys(COLD_SND); let n = 0;
     for (let i = CO.warmA || 0; i < ks.length && n < 3; i++, n++) { const src = COLD_SND[ks[i]][0]; if (!sfxPlaying[src]) { const a = sfxPlaying[src] = new Audio(src); a.preload = 'auto'; try { a.load(); } catch (e) {} } }
     CO.warmA = (CO.warmA || 0) + n; if (CO.warmA >= ks.length) CO.warmA = -1; } catch (e) { CO.warmA = -1; } }
@@ -706,13 +706,13 @@ const COLD_PLAYS = {
     def: { cbT: { man: 'X', off: [-0.85, -0.15], lag: 0.08, up: 0.5 }, lbW: { path: [[0, 4, -5], [2.5, 7, -6]] },   // (every catch is made with a man on him: here the corner is draped all over the out, arms up for the ball)
            sT: { drop: 6 }, sB: { drop: 6 }, cbB: { path: [[0, 7, null], [3, 24, 'b9']] }, lbM: { drop: 3 }, lbS: { drop: 3 } },
     throw: { windows: [{ id: 'out', at: [12.7, 'e0.7'], input: null, toe: 'tap', tapRate: 0.35, leap: true, one: true, flat: true, mode: 'KeyW', arc: 1.22, early: 0.5 }], rate: 0.45, speed: 1, lead: 15 },   // (leap: he goes up for it by himself, no prompt; one-handed, laid out over the sideline with both feet just in)   // (toe: a sideline toe-tap catch, shown slowed to tapRate)
-    after: 'oob', hold: 1.1, cam: { pre: [1.1, 0], live: [1.1, 0], flight: [1.2, 0], out: [1.75, 0] }, stop: 0.065 },   // (v0.77 pace: rate 0.35 -> 0.45, tapRate 0.28 -> 0.35, stop 0.08 -> 0.065)
+    after: 'oob', hold: 1.1, cam: { pre: [1.1, 0], live: [1.1, 0], flight: [1.2, 0], out: [1.75, 0] }, stop: 0.065 },   // (rate 0.35 -> 0.45, tapRate 0.28 -> 0.35, stop 0.08 -> 0.065)
   p2: { down: 1, togo: 10, ball: 53, clock: 35, clockAfter: 22, shape: [2, 2], cover: 'Cover 3', snap: 'drag',
     off: { H: { route: [[33, null], [40, null]], v: 8.6 }, X: { route: [[14, null], [16, 't3']], v: 7.4 }, Y: { route: [[10, null], [12, 4]], v: 7 }, Z: { route: [[16, null]], v: 7.4 } },
     def: { sT: { man: 'H', off: [-0.6, 0.7], lag: 0.15, tackle: true }, cbT: { path: [[0, 7, null], [3, 26, 't7']] },   // (the safety runs with the seam, on his hip)
            cbB: { path: [[0, 7, null], [3, 24, 'b9']] }, sB: { drop: 7 }, lbW: { drop: 4 }, lbM: { drop: 3 }, lbS: { drop: 3 } },
     throw: { bullet: true, lead: 43, windows: [{ id: 'seam', at: [24, null], of: 'H', input: 'down', mode: 'KeyS', arc: 0.85, short: 1.3, dive: 'twoHand' }], rate: 0.7, prompt: 0.49, promptRate: 0.05, beats: 2 },   // (a diving catch: the ball a stride past him, laid out for; short = yd he is kept short of it)
-    after: 'tackle', hold: 1.3, cam: { pre: [1.1, 0], live: [1.05, 0], flight: [1.2, 0], seam: [1.5, 0] }, stop: 0.1, ooh: true },   // (v0.77 pace: rate 0.6 -> 0.7, the catch prompt opens at 0.49 (was 0.5) so its real window is unchanged, stop 0.12 -> 0.1)
+    after: 'tackle', hold: 1.3, cam: { pre: [1.1, 0], live: [1.05, 0], flight: [1.2, 0], seam: [1.5, 0] }, stop: 0.1, ooh: true },   // (rate 0.6 -> 0.7, the catch prompt opens at 0.49 so its real window is unchanged, stop 0.12 -> 0.1)
   p3: { down: 4, togo: 'goal', ball: 88, clock: 4, clockAfter: 0, shape: [1, 3], cover: 'Cover 1 Press', snap: 'drag', pre: 2, ticks: true,
     off: { X: { route: [[7, 't6.5'], [20.9, 'e1.2']], v: 7.8 },   // (the fade runs to the back corner of the end zone: the ball is high-pointed there)
            Z: { route: [[9, null], [12, 4]], v: 7 }, Y: { route: [[6, null], [9, 2]], v: 7 }, W: { route: [[4, null], [5, -3]], v: 6.6 }, H: { route: [[8, null]], v: 7 } },
@@ -724,7 +724,7 @@ const COLD_PLAYS = {
     // over = the defender he goes up over, who ends up on the turf; one: true = a one-handed leap instead)
     throw: { windows: [{ id: 'high', at: [20.6, 'e1.3'], input: 'up', mode: 'KeyW', arc: 1.3, look: 'highPoint', over: 'cbT', inb: true }],
              rate: 0.17, prompt: 0.597, promptRate: 0.03, beat: [58, 150], riser: true },
-    after: 'td', hold: 0.6, cam: { pre: [1.25, 0], live: [1.25, 0], flight: [1.6, 2], high: [1.9, -1], low: [1.8, 3] }, stop: 0.145, stopLow: 0.12 },   // (v0.77 pace: roll rate 0.15 -> 0.19, flight 0.13 -> 0.17 with the catch prompt at 0.597 (was 0.6), stops 0.18 / 0.15 -> 0.145 / 0.12)
+    after: 'td', hold: 0.6, cam: { pre: [1.25, 0], live: [1.25, 0], flight: [1.6, 2], high: [1.9, -1], low: [1.8, 3] }, stop: 0.145, stopLow: 0.12 },   // (roll rate 0.15 -> 0.19, flight 0.13 -> 0.17 with the catch prompt at 0.597, stops 0.18 / 0.15 -> 0.145 / 0.12)
 };
 
 // the booth's play-by-play in the top right corner (coldCall): play -> event (throw / catch / result) -> lines [who A play-by-play | B colour, text].
@@ -905,7 +905,7 @@ const coldPh = ph => { const L = CO.pl; L.ph = ph; L.t = 0; CO.q = null; };
 // a prompt goes up: name = which input (snap / roll / throw / catch); its miss count picks R1-R3
 function coldAsk(name, q) {
   const L = CO.pl, n = L.miss[name] || 0;
-  // (v0.57: a drag still held from the snap is KEPT through the spin and the roll: the throw prompt then goes straight to the rings and "let go" (coldPromptDraw: aim live = no demo, no hatch))
+  // (a drag still held from the snap is KEPT through the spin and the roll: the throw prompt then goes straight to the rings and "let go" (coldPromptDraw: aim live = no demo, no hatch))
   CO.q = { name, t: 0, r3: n >= 2, ...q };
   CO.rateTo = n >= 2 ? Math.min(q.rate == null ? COLD.rate.prompt : q.rate, COLD.retry.r3Rate) : q.rate == null ? COLD.rate.prompt : q.rate;
 }
@@ -966,7 +966,7 @@ function coldThrow(o) {
   const L = CO.pl;
   if (!coldLive() || !aim) return o();
   if (state === 'drop' && snapFly && clock < snapFly.dur) return o();   // (the snap is still on its way: the engine queues the throw and comes back here)
-  if (!L.auto && CO.q && CO.q.wait) { aim = null; return; }   // (let go before the throw was on: nothing is thrown, the drag is asked for again)
+  if (!L.auto && CO.q && CO.q.wait) { aim = null; return; }
   const P = L.P, t = throwTarget(), wins = P.throw.windows;
   if (!L.auto && (t.dist < 3 * YD || !CO.q || CO.q.name !== 'throw')) { aim = null; if (CO.q && CO.q.name === 'throw') coldMiss('throw'); return; }
   const spot = w => { const r = L.men[w.of || 'X']; return { x: coldX(w.at[0]), y: coldY(w.at[1], r) }; };
@@ -1084,7 +1084,7 @@ function coldPlayTick(dt) {
   } else if (L.ph === 'live') {
     if (state === 'done' || state === 'run') return coldMiss(CO.q ? CO.q.name : 'throw');   // (the play got away from the script: start it again)
     L.idle = (CO.q && !CO.q.wait) || (L.rolled && !L.asked) || (L.spun && !L.rollAsked) ? 0 : (L.idle || 0) + dt;
-    if (L.idle > COLD.stuck) { L.idle = 0; return coldMiss('throw'); }   // (nothing asked and nothing coming: it never just sits there)
+    if (L.idle > COLD.stuck) { L.idle = 0; SAFETY_N.stuck++; return coldMiss('throw'); }   // (nothing asked and nothing coming: it never just sits there)
     if (P.throw.auto && !L.thrown && clock >= P.throw.auto.at && state !== 'drop') { L.thrown = true; coldAutoThrow(); return; }
     if (P.throw.lead != null && !L.asked && (!CO.q || CO.q.wait) && state !== 'drop') {   // well into his route: now the throw is on (the held drag may be let go), and the game slows
       const w = P.throw.windows[0], r = L.men[w.of || 'X'];
@@ -1414,7 +1414,6 @@ COLD_TICK.s3 = COLD_TICK.s4 = COLD_TICK.f2 = (sc) => coldCamKeys(sc, CO.t);
 COLD_DRAW.s3 = (sc, t) => {
   // the game's field was just drawn in colour: over it goes its own grey pencil copy, with holes where the watercolour blots have bled through
   // (the copy is made ONCE, on the scene's first frame: nothing on the field moves here, only the camera, so the one sketch is moved and scaled with the shot.
-  //  It used to be copied off the screen and put through the grey / contrast passes every frame: the dearest thing the cold open drew)
   let G = CO.sk;
   if (!G || G.sc !== sc) { CO.grab = coldGrab(CO.grab, 1, true); coldPencilLook(CO.grab, 0.4); G = CO.sk = { sc, x: camX, y: camY, z: camZ(), done: [] }; }
   const c = CO.grab, g = c.getContext('2d'), r = cRnd(808), n = liteLevel() ? 16 : 30, kx = c.height / H;
@@ -1624,7 +1623,7 @@ COLD_ENTER.f1 = (sc) => {
   if (!h) return;
   // the Spirals' sideline: bench players sprint on from the top sideline (plain bodies in the offense's kit: looks only, gone with the dream)
   const ex = [];
-  // (v0.57: they start ON the sideline strip, between the top sideline and the wall face (bowlGeo), spread back from the goal line inside the field's
+  // (they start ON the sideline strip, between the top sideline and the wall face (bowlGeo), spread back from the goal line inside the field's
   // length: never in the stands, never past the end line)
   const G = bowlGeo(), goal = h.x > FIELD / 2 ? FIELD : 0, inw = goal ? -1 : 1, y0 = G.Y0 + 0.6 * YD, y1 = Y_MIN - 0.6 * YD;
   for (let i = 0; i < 8; i++) { const p = makePlayer('off', goal + inw * (1.2 + i * 1.5) * YL, y0 + (y1 - y0) * (0.2 + 0.3 * (i % 3)), String(11 + i * 7), { top: OL_RUN, accel: 8 * YD }); p.cold = true; p.face = 1; ex.push(p); }
@@ -1637,7 +1636,7 @@ COLD_TICK.f1 = (sc, dt) => {
   game.secs = 0;
   if (!h || !F) return;
   // he comes down from the catch and his momentum puts him on the turf
-  if (!F.fell) {   // (v0.57: normally already down: the fall starts on the frame he lands from the catch, coldFallDown from coldPlayTick's after phase)
+  if (!F.fell) {   // (normally already down: the fall starts on the frame he lands from the catch, coldFallDown from coldPlayTick's after phase)
     if (h.action === 'down' || (L && L.fell)) F.fell = true;
     else if (!h.action) { F.fell = true; coldFallDown(h); }
   }
@@ -1707,7 +1706,7 @@ COLD_DRAW.f2 = (sc, t) => {
 COLD_ENTER.n1 = () => {
   if (CO.pl) CO.pl.live = false;
   CO.roll = 0; CO.board.hide = true;
-  if (CO.shot) { try { coldPencilLook(CO.shot, 0.16, 0.5); } catch (e) {} }   // (the catch as it was on screen, as a pencil sketch)
+  if (CO.shot) { try { coldPencilLook(CO.shot, 0.16, 0.5); } catch (e) {} }
 };
 // rows of pencil squiggles standing in for text: n lines lh apart, each a seeded length (the last of a paragraph shorter), a little wobble
 function coldSquig(x, y, w, n, lh, seed, col, lw) {
@@ -1859,10 +1858,10 @@ function coldPageDoodles(w, h, a, qbS) {
   } else if (qbS) coldDoodleQB(qx, qy, 1.8 * u, qbS);
   ctx.restore();
 }
-// the little QB on the page (v0.57): the dream QB himself (the game's drawPlayer, an animMk copy), baked once per pose into a canvas: a pencil outline of
+// the little QB on the page: the dream QB himself (the game's drawPlayer, an animMk copy), baked once per pose into a canvas: a pencil outline of
 // that exact figure, his colour coming in as alive rises, so C5's cross-fade to the live sprite (coldQBSprite) lands on the same shape and size.
 // Q = { blink 0-1, boil, shake 0-1, look 0-1 (up at the camera), wind 0-1 (the throw's wind-up pose), thrown, alive 0-1 }
-// COLD_QB: k = his size x COLD_END.spriteH (was a smaller hand-drawn doodle), out = outline px (at the bake), R = bake resolution, ink = the pencil
+// COLD_QB: k = his size x COLD_END.spriteH, out = outline px (at the bake), R = bake resolution, ink = the pencil
 const COLD_QB = { k: 1.35, out: 2.4, R: 3, ink: '#2a3050', fill: 0.08 };
 const COLD_QB_STILL = { alive: 0.1 };
 const COLD_QB_IMG = {};
@@ -1942,7 +1941,7 @@ COLD_DRAW.c3 = (sc, t) => {
   const j = t >= sc.jolt ? Math.max(0, 1 - (t - sc.jolt) * 5) : 0, tilt = cK(t, sc.down, 1.1);
   coldRoom({ dx: Math.sin(t * 60) * 4 * j, dy: -6 * (t >= sc.jolt ? 1 : 0) + Math.sin(t * 50) * 4 * j, laugh: cK(t, 0.5, 0.3) * (1 - cK(t, sc.down, 0.9)), tilt, page: tilt });
 };
-// v0.62: the ending's first-use costs are paid here, under the classroom (the start screen's baked title + desk, then its button sprites, drawn into a throwaway canvas)
+// the ending's first-use costs are paid here, under the classroom (the start screen's baked title + desk, then its button sprites, drawn into a throwaway canvas)
 { const c4Tick = COLD_TICK.c4; COLD_TICK.c4 = (sc, dt) => { c4Tick(sc, dt);
   if (!CO.warmS && CO.t > 0.6) { CO.warmS = 1; try { deskBg(); startBake(); } catch (e) {} }
   else if (CO.warmS === 1 && CO.t > 1.4) { CO.warmS = 2; try { const c = ctxBake(0, 0, 32, 32, () => { ctx.save(); drawStartBtns(); ctx.restore(); }); freeCanvas(c); } catch (e) {} }
@@ -2052,7 +2051,7 @@ const COLD_LOCK = 'pocketPasser.coldLock', COLD_UNLOCKED = 'pocketPasser.coldUnl
 const COLD_FR_BTN = { x: 450, y: 368, w: 380, h: 104 };   // (locked: START YOUR FRANCHISE, a little bigger than FRANCHISE, on its spot)
 let coldIntro = null;   // the start screen's way in after the cold open: { t0 ms, rip { c (the page), tear } | null, skip, thump, handOn }
 let coldWig = null, coldUnfx = null, coldUnPend = false;   // a locked button wiggling { b, t0 }; the unlock's eraser pass { t0 }; it is waiting for the start screen
-const coldLocked = () => false;   // (v0.77: the menu is never locked; COLD_LOCK is only cleared from older builds' saves. The cold open still plays on the first FRANCHISE press)
+const coldLocked = () => false;   // (the menu is never locked; COLD_LOCK is only cleared from older builds' saves. The cold open still plays on the first FRANCHISE press)
 function coldUnlock(why) {   // your first franchise game ended / the career was made (COLD_UNLOCK picks which)
   if (COLD_UNLOCK !== why || !coldLocked()) return;
   try { localStorage.removeItem(COLD_LOCK); localStorage.setItem(COLD_UNLOCKED, '1'); } catch (e) {}
@@ -2170,7 +2169,7 @@ function coldWipeDraw(now) {
 (function () {
   const d = drawStart, c = startClick;
   drawStart = function () {
-    const I = coldIntro, C = COLD_END, now = I || coldUnfx || coldUnPend || coldWig ? performance.now() : uiNow(), s = I ? (now - I.t0) / 1000 : 0, T = I ? coldIT(I) : null;   // (v0.55: no intro = no page-clock read)
+    const I = coldIntro, C = COLD_END, now = I || coldUnfx || coldUnPend || coldWig ? performance.now() : uiNow(), s = I ? (now - I.t0) / 1000 : 0, T = I ? coldIT(I) : null;   // (no intro = no page-clock read)
     if (I && I.rip && s < T.m0) {   // the page torn away, the quiet, the stamp: only the desk (and the scrap) under it
       const sh = coldShake(s - T.imp);
       ctx.save(); ctx.translate(sh[0], sh[1]); deskBg(); coldScrap();
@@ -2244,8 +2243,6 @@ function coldWipeDraw(now) {
   const g = seasonGameDone; seasonGameDone = function (...a) { try { if (season && season.team === MATCH.you && !exhibition) coldUnlock('game'); } catch (e) {} return g.apply(this, a); };
   const k = careerStart; careerStart = function (...a) { const r = k.apply(this, a); coldUnlock('save'); return r; };
 })();
-// debug: jump to a scene by id while it runs (console): coldGoto('p3')
-function coldGoto(id) { if (!CO) coldStart(); const i = COLD_SCENES.findIndex(s => s.id === id); if (i < 0) return; if (CO.amb) coldAmb(null); CO.board = CO.board || {}; CO.board.hide = false; CO.i = i - 1; coldNext(); }
 // the very first launch: straight into the cold open (never while joining an online game from a link)
 try {
   if (slotMetas().some(m => m)) { localStorage.setItem(COLD.key, '1'); localStorage.setItem(COLD.intro, '1'); localStorage.removeItem(COLD_LOCK); }   // (saves already here, e.g. a cloud pull reloaded the page: no intro, no cold open, no lock)

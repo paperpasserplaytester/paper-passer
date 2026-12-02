@@ -127,7 +127,7 @@ const animCaught = (style, extra) => (A, B) => {
   if (extra) extra(A, B);
 };
 const EXTRA_CATCHES = ['helmetPin', 'pickOneHand', 'pickToeTap', 'pickTipped', 'pickDive', 'pickRun', 'pickAround', 'pickJuggle'];   // (catch styles listed in the EXTRAS tab instead of CATCHES)
-// v0.43 catch / dive / slide / landing / pick / tip looks on the library stage (A = the player, B = the man he plays against); the EXTRAS tab lists them and
+// catch / dive / slide / landing / pick / tip looks on the library stage (A = the player, B = the man he plays against); the EXTRAS tab lists them and
 // the MOVES test's dive / slide / land / pick / tip families stage the same clips. Each pins only its own look; the move is the game's own action.
 const mvX = (() => {
   const t0 = 0.4;   // (= MV_T0, defined further down: this table is built at load)
@@ -167,9 +167,9 @@ const mvX = (() => {
         else { anim.showBall = false; ball.inAir = false; ball.wob = false; } };
     });
   };
-  // v0.83 prompt 3: catch finishes (the pick staging with the look), jump balls (both men up, the loser's look a beat in), sacks (sackLookPick pinned)
+  // catch finishes (the pick staging with the look), jump balls (both men up, the loser's look a beat in), sacks (sackLookPick pinned)
   const C2_HOW = { kneeUpHigh: 'jump', backCorner: 'jump', basketStride: 'run', shoeTopTip: 'run', mossFront: 'jump' };
-  // v0.89 catch looks: the pick staging with the look; a pair look's defender (k + 'D') stands in close and plays his half on the same clock
+  // the pick staging with the look; a pair look's defender (k + 'D') stands in close and plays his half on the same clock
   const C3_HOW = { mossFront: 'jump', mossOverTop: 'jump', oneFull: 'jump', oneFallBack: 'jump', onePinned: 'jump', oneShoulder: 'run', oneHip: 'run', oneTipSelf: null, oneLate: 'run' };
   const c3 = (k, how) => { const f = pick(k, how); return (A, B) => { f(A, B); if (!CATCH_ST[k + 'D']) return; B.x = A.x + 1.1 * YD; B.face = -1;
     at(A, t0 + 0.3, () => { const bk = S * figK(B); B.catchFx = { style: k + 'D', t: clock, rx: (A.x - B.x) * B.face / bk, ry: -10 }; }); }; };
@@ -183,9 +183,9 @@ const mvX = (() => {
     B.face = beh ? 1 : -1; B.x = A.x + (beh ? -1.2 : side ? 0.2 : 1.2) * YD; B.y = A.y + (side ? 1.2 * YD : 0); if (side) B.face = 1;
     at(A, t0, () => {
       if (id === 'ankleUp') { A.action = 'down'; A.act = { t: 0, fall: true, back: !beh, side: 0, fallTime: 0.45, vx: -1.5 * YD, vy: 0, angle: Math.PI }; B.action = 'down'; B.act = { t: 0, fall: true, back: false, side: 0, fallTime: 0.3, vx: 0, vy: 0, angle: 0 }; }
-      else { startDive(B, A.x, A.y, 0.2, 0.95 * YD); SKR.r = B; SKR.n = 0; wrapTackle(A, B, sackRnd); }   // (v0.88: the game's own sack pairing)
+      else { startDive(B, A.x, A.y, 0.2, 0.95 * YD); SKR.r = B; SKR.n = 0; wrapTackle(A, B, sackRnd); }   // (the game's own sack pairing)
       const f0 = MOVE_LOOK.force.sack2; MOVE_LOOK.force.sack2 = id; try { sackLookPick(A, B, id === 'armChop'); } finally { MOVE_LOOK.force.sack2 = f0; } }); };
-  // v0.83 tackle / fall / get-up looks (TACKLE_LOOK.force / .fall pinned for the one call; the game's own wrapTackle / fallLookPick / getUp)
+  // tackle / fall / get-up looks (TACKLE_LOOK.force / .fall pinned for the one call; the game's own wrapTackle / fallLookPick / getUp)
   const tkl = id => (A, B) => {
     const beh = !!TK_LOOKS[id].behind, side = /sideScoop|slingDown|propeller|ankleClip/.test(id), air = id === 'stackDrop' || id === 'propeller';
     Object.assign(A, { face: 1, hasBall: true, moving: true, vx: 5 * YD }); ball.tucked = true; B.face = beh ? 1 : -1; B.x = A.x + 9 * YD;
@@ -209,7 +209,7 @@ const mvX = (() => {
     catch: { ...Object.fromEntries([...C2_KEYS, 'backCorner'].map(k => [k, pick(k, C2_HOW[k])])), ...Object.fromEntries(Object.keys(C3_HOW).map(k => [k, c3(k, C3_HOW[k])])), toeFallOut: toeFo },
     jump: { shared: jmp('riseWin', 'riseLose'), mistimed: jmp('rippedDown', 'mistimed'), undercut: jmp('riseWin', 'undercutAir'), tangled: jmp('tangledW', 'tangled', 0.4), rippedDown: jmp('rippedDown', 'riseLose'), swatFollow: swatF },
     sack: Object.fromEntries(SACK_LOOK_KEYS.map(k => [k, sck(k)])),
-    // v0.89 punch-out looks (PUNCH_LOOK.force pins each): the strip on a wrap (A = the carrier, B = the tackler) or at the catch (B behind the receiver)
+    // punch-out looks (PUNCH_LOOK.force pins each): the strip on a wrap (A = the carrier, B = the tackler) or at the catch (B behind the receiver)
     punch: Object.fromEntries([...PL_KEYS_TK, 'throughHands', 'overChop'].map(id => [id, (A, B) => {
       const sw = id === 'throughHands' || id === 'overChop', out = id === 'ambush' || id === 'tugRip';
       Object.assign(A, { face: 1, hasBall: !sw, moving: !sw, vx: sw ? 0 : 4 * YD }); ball.tucked = true; B.face = 1; B.x = A.x - 1.1 * YD; B.y = A.y + (id === 'secureJab' ? 0.9 * YD : 0);
@@ -225,7 +225,7 @@ const mvX = (() => {
     throw: { plain: throwC('plain'), cross: throwC('cross'), lane: throwC('lane'), sidearm: throwC('side'), hit: throwC('hit'), hitBack: throwC('hitBack') },
     dive: { longPylon: dive('longPylon'), layout: dive('layout'), superman: dive('superman'), scissor: dive('scissor'), spear: dive('spear'), reach: dive('reach'), tuck: dive('tuck'),
             oneHand: dive('oneHand', A => { A.catchMode = 'diveOne'; A.hand = 1; }), twoHand: dive('twoHand'), sideDive: dive('sideDive'), backOver: dive('backOver'),
-            basket: dive('basket'), fingertip: dive('fingertip'), lookBack: dive('lookBack'), lateHands: dive('lateHands'), pinned: dive('pinned'), shoelace: dive('shoelace'), dragOver: dive('dragOver') },   // (v0.71 over the shoulder)
+            basket: dive('basket'), fingertip: dive('fingertip'), lookBack: dive('lookBack'), lateHands: dive('lateHands'), pinned: dive('pinned'), shoelace: dive('shoelace'), dragOver: dive('dragOver') },   // (over the shoulder)
     slide: { skid: slide('skid'), belly: slide('belly'), roll: slide('roll'), rollOut: slide('rollOut'), side: slide('side'), back: slide('back'), out: slide('belly', { out: true }), slap: slide('skid', { slap: true }) },
     land: { landFeet: leap(A => at(A, t0 + 0.62, () => { A.mvFx = { k: 'landFeet', t: clock, o: 0 }; })), landOneFoot: leap(A => at(A, t0 + 0.62, () => { A.mvFx = { k: 'landOneFoot', t: clock, o: 0 }; })),
             back: leap(A => at(A, t0 + 0.6, () => { A.z = 0; landOffFeet(A, 'back', -2 * YD, 0, 0); })), roll: leap(A => at(A, t0 + 0.6, () => { A.z = 0; landOffFeet(A, 'roll', YD, 2 * YD, 0); })),
@@ -245,7 +245,7 @@ function animEntries(cat) {
     ['RUN', A => { A.moving = true; A.vx = 7 * YD; }],
     ['TRUCK', A => { A.moving = true; A.vx = 7 * YD; A.truck = true; }],
     ['STIFF ARM', (A, B) => { A.moving = true; A.vx = 7 * YD; A.stiff = { t: 0 }; A.stiffTgt = B; A.stiffSet = true; B.x = A.x + 1.3 * YD; }],
-    // v0.43 move looks: each with the reaction it goes with (mvStage, below; the MOVES test runs the same staging)
+    // each with the reaction it goes with (mvStage, below; the MOVES test runs the same staging)
     ...[['SPIN: TIGHT', { fam: 'spin', look: 'spinTight', reel: 'spunAround' }], ['SPIN: WIDE', { fam: 'spin', look: 'spinWide', reel: 'spunAround' }],
         ['SPIN: OFF A TACKLE', { fam: 'spin', look: 'spinTight', grab: true, reel: 'grabFall' }], ['SPIN: GRAB, SPUN DOWN', { fam: 'spin', look: 'spinWide', grab: true, reel: 'grabSpun' }],
         ['SPIN: STUMBLE', { fam: 'spin', look: 'spinStumble', reel: 'none' }], ['SPIN: STIFF ARM OUT', { fam: 'spin', look: 'spinTight', stiff: true, reel: 'none' }],
@@ -261,7 +261,7 @@ function animEntries(cat) {
         ['HURDLE: CLEAN (DUCK)', { fam: 'hurdle', look: 'hurdleClean', reel: 'duck' }], ['HURDLE: HIGH KNEE (KICKED)', { fam: 'hurdle', look: 'hurdleHighKnee', reel: 'kicked' }],
         ['HURDLE: BACKWARD (GRAB)', { fam: 'hurdle', look: 'hurdleBack', reel: 'grab' }], ['HURDLE: CLIPPED', { fam: 'hurdle', look: 'hurdleClip', reel: 'none' }],
         ['HURDLE: TACKLED (RISE UP)', { fam: 'hurdle', look: 'hurdleClip', reel: 'riseUp' }],
-        // v0.46 stiff arms: one look per family with an outcome, the new reactions and the iconic ones
+        // one look per family with an outcome, the new reactions and the iconic ones
         ['STIFF: FACEMASK (HEAD SNAP)', { fam: 'stiff', look: 'saFacemask', reel: 'saHeadSnap' }], ['STIFF: CHEST PUNCH (BACKPEDAL)', { fam: 'stiff', look: 'saChestPunch', reel: 'saBackpedal' }],
         ['STIFF: GATE (SPIN-OUT)', { fam: 'stiff', look: 'saGate', ang: 'side', reel: 'saSpinOut' }], ['STIFF: SHOULDER LOCK (SIT-DOWN)', { fam: 'stiff', look: 'saShoulderLock', ang: 'side', reel: 'saSitDown' }],
         ['STIFF: REAR LOCK (FACEPLANT)', { fam: 'stiff', look: 'saRearLock', ang: 'back', reel: 'saFaceplant' }], ['STIFF: HELMET PRESS (KNEE DROP)', { fam: 'stiff', look: 'saHelmetPress', ang: 'low', reel: 'saKneeDrop' }],
@@ -285,7 +285,7 @@ function animEntries(cat) {
     ['FALL (TACKLED)', A => { A.action = 'down'; A.act = { t: 0, fall: true, back: false, side: 0, fallTime: 0.4, vx: 3 * YD, vy: 0, angle: 0 }; }],
   ];
   if (cat === 'REACTIONS') return [...Object.keys(REEL_ST).map(k => [k.replace(/([A-Z])/g, ' $1').toUpperCase(), (A, B) => { A.moving = true; A.vx = 6 * YD; B.x = A.x + 1.6 * YD; startReel(B, k, A); if (B.act) B.act.skin = null; }]),
-    ...Object.keys(REEL_SKIN).map(k => [k.replace(/([A-Z])/g, ' $1').toUpperCase(), (A, B) => { A.moving = true; A.vx = 6 * YD; B.x = A.x + 1.6 * YD; startReel(B, REEL_SKIN[k].base, A); if (B.act) B.act.skin = k; }])];   // (v0.43 skins: the same timing as their base)
+    ...Object.keys(REEL_SKIN).map(k => [k.replace(/([A-Z])/g, ' $1').toUpperCase(), (A, B) => { A.moving = true; A.vx = 6 * YD; B.x = A.x + 1.6 * YD; startReel(B, REEL_SKIN[k].base, A); if (B.act) B.act.skin = k; }])];   // (the same timing as their base)
   if (cat === 'CATCHES') return Object.keys(CATCH_ST).filter(k => !EXTRA_CATCHES.includes(k)).map(k => [k.replace(/([A-Z])/g, ' $1').toUpperCase(), animCaught(k)]);
   if (cat === 'EXTRAS') return extraEntries();
   if (cat === 'SIDELINE') return slLibEntries();   // (sideline people: every routine and reaction, see 07-drawing)
@@ -311,13 +311,13 @@ function animEntries(cat) {
 function extraEntries() {
   const dive = post => A => { startDive(A, A.x + 3 * YD, A.y, 0.45, 2.8 * YD); A.act.post = post; A.act.look = 'layout'; };
   // a dive look off a run (A.vx: the dive's launch speed and flight come from it) / from a standstill; the landing is the look's own
-  // GAIT clips (v0.78): k = backpedal / shuffle / cross / flip / cut / stum1-4, dir = along / toward / away (the camera angle rule)
+  // GAIT clips: k = backpedal / shuffle / cross / flip / cut / stum1-4, dir = along / toward / away (the camera angle rule)
   const gaitLk = (k, dir) => A => { const sp = (k === 'shuffle' ? 2.5 : k === 'backpedal' ? 4 : 7) * YD, a = dir === 'toward' ? 1 : dir === 'away' ? -1 : 0, bk = k === 'backpedal' || k === 'flip';
     A.face = 1; A.moving = true; A.vx = (bk ? -1 : 1) * sp * (a ? 0.45 : 1); A.vy = a * sp * (a ? 0.9 : 0); A.gaitK = k === 'flip' || k === 'cut' || k.startsWith('stum') ? (k === 'flip' ? 'flip' : null) : k;
     if (k === 'flip') { A.gFc = -1; A.face = 1; A.vx = sp; }
     if (k === 'cut') A.breakFx = { kind: 'plant', t: clock, a: Math.PI / 2, v: sp, g: 1 };
     if (k.startsWith('stum')) { A.team = 'off'; A.falterUntil = clock + 0.9; A.falterK = +k.slice(4); }
-    if (k.startsWith('sl')) { const n = +k.slice(2), o = STUMBLE_LOOKS[n]; A.team = 'off'; A.falterK = o.k[o.k.length - 1]; A.falterUntil = clock + 0.9; A.falterT0 = clock; A.stumN = (A.stumN || 0) + 1; A.stumU = A.falterUntil; A.stumL = n; A.stumX = STUMBLE_LOOK.libX != null ? STUMBLE_LOOK.libX : (o.x[0] + o.x[1]) / 2; } };   // (playtest 3: one stumble look, at STUMBLE_LOOK.libX (the extremity control) or its band's middle)
+    if (k.startsWith('sl')) { const n = +k.slice(2), o = STUMBLE_LOOKS[n]; A.team = 'off'; A.falterK = o.k[o.k.length - 1]; A.falterUntil = clock + 0.9; A.falterT0 = clock; A.stumN = (A.stumN || 0) + 1; A.stumU = A.falterUntil; A.stumL = n; A.stumX = STUMBLE_LOOK.libX != null ? STUMBLE_LOOK.libX : (o.x[0] + o.x[1]) / 2; } };   // (one stumble look, at STUMBLE_LOOK.libX (the extremity control) or its band's middle)
   const diveLk = (look, run) => A => { A.vx = (run == null ? 7 : run) * YD; A.vy = 0; startDive(A, A.x + 4 * YD, A.y, 0.45, 2.8 * YD); A.act.look = look; };
   const leapLand = how => A => { animAct(A, 'jump', { dur: 0.6, h: 12 * S, over: false }); A.vx = (how === 'back' ? -2 : how === 'roll' ? 1 : 2.5) * YD; A.vy = how === 'roll' ? 2 * YD : 0;
     A.catchAt = 0.6; A.later = () => { A.z = 0; landOffFeet(A, how, A.vx, A.vy, 0); }; };
@@ -389,17 +389,17 @@ function extraEntries() {
     ['STANCE: RB 2-POINT', stance('rb2')], ['STANCE: RB LOW', stance('rbLow')], ['STANCE: RB SHOTGUN', stance('rbGun')], ['STANCE: FULLBACK', stance('fb')],
     ['DIVE: CHEST SKID', dive('skid')], ['DIVE: ROLL OVER', dive('roll')], ['DIVE: ONTO HIS SIDE', dive('side')],
     ...['backpedal', 'shuffle', 'cross', 'flip', 'cut', 'stum1', 'stum2', 'stum3', 'stum4'].flatMap(k => ['along', 'toward', 'away'].map(d => ['GAIT: ' + (k === 'cut' ? 'CUT 90' : k.startsWith('stum') ? 'STUMBLE ' + k.slice(4) : k.toUpperCase()) + ' ' + d.toUpperCase(), gaitLk(k, d)])),
-    ...STUMBLE_LOOKS.map((o, n) => ['GAIT: STUMBLE LOOK ' + o.id.toUpperCase(), gaitLk('sl' + n, 'along')]),   // (playtest 3: each stumble look; STUMBLE_LOOK.libX = the extremity they play at)
+    ...STUMBLE_LOOKS.map((o, n) => ['GAIT: STUMBLE LOOK ' + o.id.toUpperCase(), gaitLk('sl' + n, 'along')]),   // (each stumble look; STUMBLE_LOOK.libX = the extremity they play at)
     ['DIVE LOOK: LAYOUT', diveLk('layout')], ['DIVE LOOK: SUPERMAN', diveLk('superman')], ['DIVE LOOK: SCISSOR', diveLk('scissor')],
     ['DIVE LOOK: SPEAR', diveLk('spear')], ['DIVE LOOK: ONE-ARM REACH', diveLk('reach')], ['DIVE LOOK: TUCK AND ROLL', diveLk('tuck')],
     ['DIVE LOOK: BASKET', diveLk('basket')], ['DIVE LOOK: FINGERTIP', diveLk('fingertip')], ['DIVE LOOK: LOOK BACK', diveLk('lookBack')], ['DIVE LOOK: LATE HANDS', diveLk('lateHands')],
     ['DIVE LOOK: PINNED', diveLk('pinned')], ['DIVE LOOK: SHOELACE', diveLk('shoelace')], ['DIVE LOOK: DRAG OVER', diveLk('dragOver')],
-    ...[['FOUL: CLEAR HOLDING', 'pphold', 2.2], ['FOUL: PASS INTERFERENCE', 'dpi', 1.1], ['FOUL: PUSH-OFF', 'opi', 1.1], ['FOUL: ROUGHING', 'rough', 1.1], ['FOUL: EARLY TACKLE ON A ROUTE', 'tackle', 0.9], ['FOUL: HOLDING ON A ROUTE', 'grab', 0.9], ['FOUL: FALSE START', 'false', 0], ['FOUL: ENCROACHMENT', 'encroach', 1.4]].map(([n, k, gap]) => [n, (A, B) => { B.x = A.x + (gap || 9) * YD; B.y = A.y; const go = () => { penLook(A, k, gap ? B : null, 1); A.penL = A.penD; }; go(); A.tick = (tt, dt) => { if (!(A.penL > 0)) go(); A.penL -= dt || 1 / 60; if (B.penL > 0) B.penL -= dt || 1 / 60; A.penDx = B.x - A.x; A.penDy = B.y - A.y; B.penDx = -A.penDx; B.penDy = 0; }; }]),   // (v0.70 the foul looks, looped at full size; his man reacts)
+    ...[['FOUL: CLEAR HOLDING', 'pphold', 2.2], ['FOUL: PASS INTERFERENCE', 'dpi', 1.1], ['FOUL: PUSH-OFF', 'opi', 1.1], ['FOUL: ROUGHING', 'rough', 1.1], ['FOUL: EARLY TACKLE ON A ROUTE', 'tackle', 0.9], ['FOUL: HOLDING ON A ROUTE', 'grab', 0.9], ['FOUL: FALSE START', 'false', 0], ['FOUL: ENCROACHMENT', 'encroach', 1.4]].map(([n, k, gap]) => [n, (A, B) => { B.x = A.x + (gap || 9) * YD; B.y = A.y; const go = () => { penLook(A, k, gap ? B : null, 1); A.penL = A.penD; }; go(); A.tick = (tt, dt) => { if (!(A.penL > 0)) go(); A.penL -= dt || 1 / 60; if (B.penL > 0) B.penL -= dt || 1 / 60; A.penDx = B.x - A.x; A.penDy = B.y - A.y; B.penDx = -A.penDx; B.penDy = 0; }; }]),   // (the foul looks, looped at full size; his man reacts)
     ['BLITZ POINT: POINT AND TAP', (A, B) => { B.x = A.x + 6 * YD; B.y = A.y - 2 * YD; A.bpTo = B; A.bpLib = animNow(); }], ['CPU QB: EYES ON HIS READ', (A, B) => { B.x = A.x + 8 * YD; B.y = A.y + 5 * YD; A.hasBall = true; A.ceX = B.x; A.ceY = B.y; A.tick = () => { const t = animNow() / 1000; A.ceX = B.x; A.ceY = B.y + Math.sin(t * 1.2) * 9 * YD; }; }],
     ['KICK BLOCK: LAYOUT ACROSS', diveLk('kickLay', 6)], ['KICK BLOCK: SMOTHER', diveLk('kickSmother', 6)], ['KICK BLOCK: HANDS-UP WALL', A => { A.armsUp = true; A.tick = () => { A.armsUp = true; }; }],
     ['KICK BLOCK: HOLDER FLINCH', (A, B) => { B.x = A.x + 1.5 * YD; animAct(A, 'kneel', { dur: 0.4 }); A.later = () => { reelQuiet = true; startReel(A, 'truckStagger', B, 1.3, 0.7); reelQuiet = false; }; A.catchAt = 0.4; }],
-    ...penLibList(),   // v0.73 every foul look variant (05)
-    ...bl2LibList(), ...rlLibList(),   // v0.81 block looks (07): punch / lockout / anchor / chop feet / kick-slide / hand fight
+    ...penLibList(),   // every foul look variant (05)
+    ...bl2LibList(), ...rlLibList(),   // block looks (07): punch / lockout / anchor / chop feet / kick-slide / hand fight
     ['DIVE: STANDING START', diveLk('layout', 0)], ['DIVE: FULL SPEED', diveLk('superman', 10)],
     ['LEAP: ON HIS BACK', leapLand('back')], ['LEAP: ROLLING', leapLand('roll')], ['LEAP: ON HIS CHEST', leapLand(null)],
     ['TIP: LUNGE', tip('lunge')], ['TIP: BACKHAND', tip('backhand')], ['TIP: CHOP', tip('chop')], ['TIP: RAKE (BEHIND)', tip('rake')], ['TIP: STRETCH', tip('stretch')],
@@ -411,7 +411,7 @@ function extraEntries() {
     ['THROW: HIT FROM BEHIND', A => { A.action = 'down'; A.act = { t: 0, fall: true, back: false, side: 0, thr: true, fallTime: 0.4, vx: 3 * YD, vy: 0, angle: 0 }; }],
     ['HURDLE: TUCK (DUCK)', hurdle('tuck', 'duck')], ['HURDLE: SPLIT (GRAB)', hurdle('split', 'grab')], ['HURDLE: SCISSOR (FLINCH)', hurdle('scissor', 'flinch')],
     ['HURDLE: BACKWARD', hurdle('back', 'duck')], ['HURDLE: CLASSIC', hurdle('classic', null)],
-    // v0.43 looks (mvX): catch dives, slides, landings, picks, tips / breakups
+    // looks (mvX): catch dives, slides, landings, picks, tips / breakups
     ...[['dive', ['oneHand', 'twoHand', 'sideDive', 'backOver']], ['slide', ['belly', 'rollOut', 'out', 'slap']], ['land', ['landFeet', 'landOneFoot', 'flipped', 'spinAir']],
         ['tackle', TK_LOOK_KEYS], ['fall', FALL_LOOK_KEYS], ['getup', Object.keys(GU_POSE)], ['catch', Object.keys(mvX.catch)], ['jump', Object.keys(mvX.jump)], ['sack', SACK_LOOK_KEYS], ['punch', Object.keys(mvX.punch)], ['dive', ['longPylon']],
         ['throw', ['lane', 'hit']], ['pick', ['pickOneHand', 'pickToeTap', 'pickTipped', 'pickDive', 'pickRun', 'pickAround', 'pickJuggle']], ['tip', ['tipJump', 'tipSwat', 'tipDrop', 'pbuOver', 'pbuHands', 'punch', 'fingertip']]]
@@ -568,7 +568,7 @@ function mvStage(A, B, c) {
   });
   if (F === 'juke') at(MV_T0, () => {
     const sd = c.side || 1, jab = c.jab || look === 'jabPlant' || look === 'jabHop', a = { t: 0, dur: 0.3, vx: 1.2 * YD, vy: sd * 1.6 * YD / 0.3, side: sd };
-    if (jab) { const v0 = A.vx; A.vx = 1.2 * YD / JAB.fwd; jabStart(A, sd, 1, 1, 1); A.vx = v0; Object.assign(a, A.act); }   // (v0.89: the jab's own two-phase act, the game's jabStart)
+    if (jab) { const v0 = A.vx; A.vx = 1.2 * YD / JAB.fwd; jabStart(A, sd, 1, 1, 1); A.vx = v0; Object.assign(a, A.act); }   // (the jab's own two-phase act, the game's jabStart)
     A.action = 'juke'; A.act = a; pick('juke', a);
     anim.mvInfo = `LOOK: ${a.look}`;
     at(MV_T0 + 0.18, () => reel(REEL_BASE.juke, 'jukeLunge'));
@@ -591,7 +591,7 @@ function mvStage(A, B, c) {
       anim.mvInfo += '   UNDER: riseUp';
     });
   });
-  if (F === 'stiff') {   // (v0.46) the arm locks on B at the asked angle with the game's own pick (pinned, aggressive or AUTO), held, then the outcome
+  if (F === 'stiff') {   // the arm locks on B at the asked angle with the game's own pick (pinned, aggressive or AUTO), held, then the outcome
     const ang = c.ang || 'front', side = ang === 'side' || ang === 'back' ? 1 : 0;
     B.x = A.x + (ang === 'back' ? -0.9 : ang === 'side' ? 1.4 : 2.2) * YD; B.y = side * 0.9 * YD; B.vx = 0; B.moving = false;
     at(MV_T0, () => {
@@ -643,7 +643,7 @@ function startTest(id) {
   if (id === 'kr') { game.kickPending = 'BLUE'; reset(); }
   else if (id === 'ko') { game.kickPending = 'RED'; reset(); }
   else if (id === 'onside') { game.kickPending = 'RED'; reset(); if (kick && kick.userKo) { kick = null; kickoff = null; flipSides(); if (twoP && twoP.koOnly) twoP = null; reset(); startKickoffKick([]); kick.onside = true; kickoffLineup(kick); } else if (kick && kick.kickoff && kick.cover) { kick.onside = true; kickoffLineup(kick); } }   // (the mirrored kickoff: same switch as the ONSIDE KICK button)
-  else if (id === 'punt') { spot(35, 4, 8); reset(); startMyPunt(); }   // (v0.59: the real punt (mirrored onto the computer's code), not the old startPunt)
+  else if (id === 'punt') { spot(35, 4, 8); reset(); startMyPunt(); }   // (the real punt (mirrored onto the computer's code), not the old startPunt)
   else if (id === 'pr') {   // their punt from their own 35 comes down at their 20 (a live return)
     nextLos = 25 * YL; nextDown = 1; nextLtg = 35 * YL; reset();
     showBanner('PUNT RETURN', '#ffffff', '#1b2a3a', teamName('BLUE'));
@@ -783,7 +783,7 @@ const CELT_VIEWS = [null, 'front', 'side'];   // VIEW: AUTO (rolled) / FRONT / S
 const CELT_BOT = CELT_B.view.y + 26 + 92;   // (the readout's four lines end here)
 const celTNew = () => ({ ev: 0, tag: 0, page: 0, id: 'spike', spd: 0, loop: false, mir: false, lock: true, zoom: 0, big: false, cast: 0, hy: 0.5, view: 0, force: false, wait: null, played: false, uz0: userZoom });
 function celTOff() { if (!celT) return; userZoom = celT.uz0; celT = null; CELEB.force = CELEB.forceHype = CELEB.forceHome = CELEB.forceView = null; }
-// v0.51: a move that needs a place is staged there (the wall, a cameraman, the mascot, his bench) and HOME / AWAY is forced to what it needs (CELEB.forceHome)
+// a move that needs a place is staged there (the wall, a cameraman, the mascot, his bench) and HOME / AWAY is forced to what it needs (CELEB.forceHome)
 function celTStage(mv, h) {
   const nd = [].concat(mv.needs || []);
   CELEB.forceHome = nd.includes('home') || nd.includes('mascot') || nd.includes('bench') ? true : nd.includes('away') ? false : null;
@@ -826,7 +826,7 @@ function celTPlay() {
   const ev = CELT_EVS[T.ev], def = celTDef(id), h = celTHero(mv, id), n = ev !== 'test' ? Math.max(5, celTCast(mv)) : celTCast(mv), ez = mv.needs === 'post' || mv.needs === 'goal';   // (an event's pool: four teammates brought in, so its team moves can come up)
   h.x = mv.needs === 'post' ? POST_X - 5.5 * YD : mv.needs === 'goal' ? FIELD + 1.5 * YD : Math.max(4 * YL, los - CELT.back * YL);   // (the post moves: a sprint's worth short of it, inside CELEB.postRange)
   h.y = MID + (mv.needs === 'post' ? 1 * YD : 0); h.face = T.mir ? -1 : 1; h.hasBall = true;
-  celTStage(mv, h);   // (v0.51: wall / camera / mascot / bench moves, HOME / AWAY)
+  celTStage(mv, h);   // (wall / camera / mascot / bench moves, HOME / AWAY)
   Object.assign(ball, { x: h.x, y: h.y, z: 0, vx: 0, vy: 0, vz: 0, inAir: false, loose: false, live: false, tucked: true });
   // his cast: the nearest go beside him, everyone else of his team stays out of reach
   const pool = (def ? (mv.mate === 'ol' ? dl : [...back7, ...dl]) : mv.mate === 'ol' ? ols : [...recs, rb, ...ols]).filter(p => p !== h).slice(0, n - 1), spots = [[-2.4, 1.3], [-2.4, -1.3], [-3.4, 2.4], [-3.4, -2.4], [-4.2, 0]];
@@ -1041,7 +1041,6 @@ function drawTeamPicker() {
   PICK_DIVS.forEach((div, di) => { const pn = PICK_PANEL(di); resPanel(pn.x, pn.y, pn.w, pn.h, [[`${pickConf} ${div}`, null]], RES.bright); });
   const cur = /^oo:/.test(teamPick) ? OV.pick[teamPick.slice(3)].team : teamPick === 'online' ? ol.team : teamPick === 'fav' ? career.team : teamPick === 'roster' ? viewTeam() : teamPick === 'front' ? (staffView.team || MATCH.you) : teamPick === 'records' ? recView.team : MATCH[teamPick];
   for (const b of PICK_BTNS.filter(b => b.conf === pickConf)) {
-    const t = NFL[b.key];
     menuBtn(b, '', RES.bright, 20, bb => {
       // the logo, then the team
       drawLogo(b.key, bb.x + 44, bb.y + bb.h / 2, 46);
@@ -1096,7 +1095,7 @@ function teamPickClick(p) {
 // online lobby: is this side of the screen mine (team, uniform), and am I the host (ball, weather)? Offline: everything is.
 const onlMineSide = side => !onlLobbyActive() || sideRoles()[side] === exhibition.myRole;
 const onlHostOnly = () => !onlLobbyActive() || exhibition.myRole === 'you';
-const MT_OPP_R = 110;   // (playtest 2: half the tap box round the opponent's helmet on the matchup screen, mtDrawHelmet's spot)
+const MT_OPP_R = 110;   // (half the tap box round the opponent's helmet on the matchup screen, mtDrawHelmet's spot)
 function matchupClick(p) {
   const ex = results.screen === 'exhibition';
   if (ex && onlLobbyActive()) return onlLobbyClick(p);
@@ -1141,7 +1140,7 @@ function matchupClick(p) {
     return true;
   }
   if (inBtn(p, exhibition ? BALL_BTN : F_BALL)) { MATCH.ball = (MATCH.ball + 1) % BALLS.length; return true; }
-  if (!ex && season && MATCH.opp && NFL[MATCH.opp]) {   // (playtest 2: tap the other team's helmet = their roster; BACK comes back here)
+  if (!ex && season && MATCH.opp && NFL[MATCH.opp]) {   // (tap the other team's helmet = their roster; BACK comes back here)
     const side = roles.indexOf('opp'), cx = side ? 980 : 300, R = MT_OPP_R;
     if (side >= 0 && p.x >= cx - R && p.x <= cx + R && p.y >= 298 - R && p.y <= 298 + R) { rosterReturn = 'matchup'; results.screen = 'roster'; rosterView.team = MATCH.opp; rosterView.sel = null; rosterView.page = 0; rosterView.pos = null; if (rosterView.side === 'upg') rosterView.side = 'off'; return true; }
   }
@@ -1235,7 +1234,7 @@ function wxForecast() {
     wxFc = { key, team, month, roof, code: roof === 'dome' ? 0 : wxCode(wxRoll(team, month)) };
   }
   if (exFix) { wxFc.team = team; wxFc.roof = (WX_CLIMATE[team] || [])[7] || null; }
-  // online lobby: the guest shows the HOST's forecast (each device used to roll its own, so the two screens said different things)
+  // online lobby: the guest shows the HOST's forecast
   if (exhibition && exhibition.online && exhibition.myRole !== 'you' && exhibition.fcCode != null && wxFc.roof !== 'dome') wxFc.code = exhibition.fcCode;
   return wxFc;
 }
@@ -1253,7 +1252,7 @@ function wxNewGame() {
   game.wx = { on, roof, fixed: !!pickd, team: f.team, month: f.month, ...c, cp: 0, toast: null, coat: c.snow / 3 * WX_LOOK.coatStart,
               seed: Math.random(), wet: c.rain / 3 * WX_X.wet.at[1] * 0.9, ext: null, brew: null, q: game.quarter || 1 };
   wxWind(game.wx);
-  if (!c.wind && !c.rain && !c.snow) game.wx.mph = indoorOn() ? 0 : Math.round(Math.random() * 6);   // (v0.76: no wind indoors)
+  if (!c.wind && !c.rain && !c.snow) game.wx.mph = indoorOn() ? 0 : Math.round(Math.random() * 6);   // (no wind indoors)
   if (on && !tut) wxForceStart(game.wx);
   game.wx.st = game.wx.pst = Math.min(WX_STAGE_MAX, game.wx.pst || wxStageOf(game.wx.wet));
   wxExtRoll(game.wx, true);   // (the first extreme roll: it can land at the end of the first quarter)
@@ -1408,13 +1407,13 @@ const WX_X = { force: null,   // test: 'storm' / 'bliz' / 'mud' (heavy rain, fie
           streaks: 2.4, streakLen: 2.2 },   // x wind streak count / length
   ai: { run: 0.22, deep: 0.25, short: 0.5 },   // CPU in extreme weather: + run share, x deep-shot weight, x short-pass penalty
   sim: { run: 0.18, pass: 0.72, fum: 1.6 },   // simmed drives: + run share, x pass gains, x fumbles
-  look: { pudA: 0.2, pudRing: 0.3, pudGlint: 0.45, pudGlW: 0.07, mudA: 0.5, flashA: 0.6, flashMs: 260, dark: 0.12, brewDark: 0.1, sock: 1 },   // puddle wash alpha (v0.87: 0.5 -> 0.2, see-through), wet ring / glint as shares of it, glint width (YD), mud alpha, flash alpha + fade ms, extra storm darkness, brewing darkness, windsock size
+  look: { pudA: 0.2, pudRing: 0.3, pudGlint: 0.45, pudGlW: 0.07, mudA: 0.5, flashA: 0.6, flashMs: 260, dark: 0.12, brewDark: 0.1, sock: 1 },   // puddle wash alpha (0.5 -> 0.2, see-through), wet ring / glint as shares of it, glint width (YD), mud alpha, flash alpha + fade ms, extra storm darkness, brewing darkness, windsock size
   calmS: 90,   // game s the crowd stays calm after a lightning delay
 };
 const wxExt = () => wxLive() ? (game.wx.ext || null) : null;
 function wxXK(key) { const e = wxExt(); if (!e) return 1; const v = WX_X[e][key]; return v == null ? 1 : v; }
 const wxStage = () => wxLive() ? Math.min(WX_STAGE_MAX, game.wx.pst || 0) : 0;
-const WX_STAGE_MAX = 3;   // (v0.81: no mud: the wettest field is standing water and puddles)
+const WX_STAGE_MAX = 3;   // (no mud: the wettest field is standing water and puddles)
 const wxStageOf = w => { const A = WX_X.wet.at; let s = 0; while (s < WX_STAGE_MAX && w >= A[s]) s++; return s; };
 const wxSimK = k => { const g = game && game.wx; return g && g.ext && g.on && !g.roof ? WX_X.sim[k] : (k === 'run' ? 0 : 1); };
 const wxAiRun = () => wxExt() ? WX_X.ai.run : 0;
@@ -1481,7 +1480,7 @@ function wxMudDraw(st) {   // mud: a brown wash down the hashes and between the 
     ctx.beginPath(); ctx.ellipse(x, y, rr * 1.4, rr * 0.8, r() * 3, 0, Math.PI * 2); ctx.fill();
   }
 }
-// v0.85: the puddles / mud are no longer baked into the field cache (a new wet stage re-baked the whole field, ~83 ms on a phone): each puddle is its own
+// the puddles / mud are no longer baked into the field cache (a new wet stage re-baked the whole field, ~83 ms on a phone): each puddle is its own
 // small sprite (and the mud one more), baked at the cache's scale on whole cache pixels and drawn right after the field blit, where the bake had them.
 let WX_PUDL = null;   // { key, s, list: [{ c, x, y, w, h }] } (world spot of each sprite's corner)
 function wxPudLayerFree() { if (WX_PUDL) { for (const q of WX_PUDL.list) freeCanvas(q.c); WX_PUDL = null; } }
@@ -1822,7 +1821,7 @@ function wxGround() {
 // rain streaks, snowflakes and wind lines over the field (screen space), plus the weather badge and change notices
 const wxParts = { rain: [], snow: [], wind: [], t: 0 };
 const fxK = () => (TUI.on && !gfxHi() ? 0.45 : 1) * (liteGame() ? LITE.wx : 1);   // phones / tablets: this share of the particles (rain, snow, wind, footprints) and no gradient glows
-// the weather in the top bar (right end): condition, wind speed and an arrow the way it blows (v0.68: was a box in the bottom-right corner). WX_TOP = its size
+// the weather in the top bar (right end): condition, wind speed and an arrow the way it blows. WX_TOP = its size
 const WX_TOP = { pad: 8, font: 14, icon: 9 };
 function wxBadge() {
   const g = game.wx; if (!g || !g.on || reelOn() || coldHud()) return;
@@ -1843,7 +1842,7 @@ function wxBadge() {
   }
   ctx.restore();
 }
-// v0.85 (garbage job): wxDraw's per-frame helpers at module level, reading its frame WXD (no closures, arrays or objects a frame)
+// wxDraw's per-frame helpers at module level, reading its frame WXD (no closures, arrays or objects a frame)
 const WXD = { tiles: [], dt: 0, shX: 0, shY: 0, x0: 0, ww: 0, vcy: 0, bzL: 1, lx: 0, ly: 0, r: 0, Lr: null, hz: null, hzK: '' };
 const wxFrc = q => q - Math.floor(q);
 function wxMove(p, vx, vy) { const D = WXD, T = D.tiles[p.L]; p.u = wxFrc(p.u + (vx * D.dt + D.shX * T.par) / T.tw); p.v = wxFrc(p.v + (vy * D.dt + D.shY * T.par) / T.th); return T; }
@@ -1891,7 +1890,7 @@ function wxDraw() {
     const sx = Math.cos(g.ang) * WXI.mph, sy = Math.sin(g.ang) * WXI.mph;
     ctx.save(); ctx.beginPath(); ctx.rect(x0, 0, ww, H); ctx.clip();   // (the whole picture, bars included: they're drawn over it anyway, so no bare band ever shows)
     // rain: the whole picture darker, and a grey haze that thickens toward the edges (harder to see far off)
-    if (WXI.rain > 0.01) { ctx.fillStyle = wxHaze(top, hgt, ww); ctx.fillRect(x0, 0, ww, H); }   // (v0.85: the dark wash folded into the haze: one full-screen fill, the gradient cached)
+    if (WXI.rain > 0.01) { ctx.fillStyle = wxHaze(top, hgt, ww); ctx.fillRect(x0, 0, ww, H); }   // (the dark wash folded into the haze: one full-screen fill, the gradient cached)
     // The particles fill a 3-D volume between the lens and the field, kept as depth layers (WX_VOL.layers: 0 = near the lens, last = down by
     // the field). Each layer is an endless tile of the screen: a particle is (u, v) in its tile, drawn at every repeat that lands on screen, so a
     // pan or a zoom can never leave a bare edge (zooming out shows more tiles = more drops, zooming in spreads them out). The camera's pan moves
@@ -1903,7 +1902,7 @@ function wxDraw() {
     const cm = wxParts.cam || (wxParts.cam = { x: 0, y: 0, z: 0 }); cm.x = camX; cm.y = camY; cm.z = cz;
     if (!wxParts.z0 || !(cz / wxParts.z0 > 0.05 && cz / wxParts.z0 < 20)) wxParts.z0 = cz;
     const zr = cz / wxParts.z0, tiles = D.tiles;
-    // (v0.85: no arrays, objects or closures a frame: the tiles are reused objects, the old inner helpers are wxMove / wxEach / wxFill with WXD as their frame)
+    // (no arrays, objects or closures a frame: the tiles are reused objects, the old inner helpers are wxMove / wxEach / wxFill with WXD as their frame)
     tiles.length = V.layers.length;
     for (let i = 0; i < V.layers.length; i++) { const Lr = V.layers[i], T = tiles[i] || (tiles[i] = { tw: 0, th: 0, par: 0 }), s2 = Math.max(V.min, Math.min(V.max, Math.pow(zr, V.zoom * Lr.d))); T.tw = ww * s2; T.th = H * s2; T.par = V.par0 + (1 - V.par0) * Lr.d; }
     D.dt = dt; D.shX = shX; D.shY = shY; D.x0 = x0; D.ww = ww; D.vcy = vcy;
@@ -1986,7 +1985,7 @@ function wxDraw() {
     if (dt > 0) wxBrewAudio(g, dt);
   }
   if (reelOn() || coldHud()) return;   // (a highlight reel / the cold open: no badge or notices over the play)
-  ctx.save();   // (v0.68: the badge moved into the top bar: wxBadge, drawn by draw() after the scoreboard; the bottom-right corner is the pre-snap kick buttons')
+  ctx.save();   // (the badge moved into the top bar: wxBadge, drawn by draw() after the scoreboard; the bottom-right corner is the pre-snap kick buttons')
   // a change in the weather: a notice under the scoreboard for a few seconds
   if (g.toast && now - g.toast.t < 4500 && !(rec && rec.replaying)) {
     const al = Math.min(1, (4500 - (now - g.toast.t)) / 600);
@@ -2053,16 +2052,16 @@ function wxAudio() {
   const now = performance.now(), dt = wxSndT ? Math.min(0.1, (now - wxSndT) / 1000) : 0;
   wxSndT = now;
   const on = sndOn() && wxLive() && !(rec && rec.replaying && rec.paused);   // (a paused replay silences the weather too)
-  if (!sndOn()) { if (results && !paused && dt) { for (const el of [wxRainEl, wxWindEl]) if (el) wxLoopEl(el, 0, dt * WX_SND.menuK); return; } silenceLoops(); return; }   // (v0.70: off to a menu = faded out; a pause / hidden tab still stops dead)
-  // rain: a bed loop (v0.79: a decoded buffer, the file cut to its steadiest 40 s with the seam cross-faded; the old element from a file)
+  if (!sndOn()) { if (results && !paused && dt) { for (const el of [wxRainEl, wxWindEl]) if (el) wxLoopEl(el, 0, dt * WX_SND.menuK); return; } silenceLoops(); return; }   // (off to a menu = faded out; a pause / hidden tab still stops dead)
+  // rain: a bed loop (a decoded buffer, the file cut to its steadiest 40 s with the seam cross-faded; the old element from a file)
   const want = on ? WXI.rain * WX_SND.rain * volOf('sfx') * duck * crowdDuck() : 0;   // (crowdDuck: under a celebration's crowd pop)
   if (want > 0.002 && !wxRainEl) wxRainEl = bedLoop('audio/rain.mp3', { xfade: BED.rainXf });
-  if (game && game.wx && (game.wx.ext === 'storm' || game.wx.brew === 'storm') && !wxThunderW && sbufOn() && !liveNow()) { wxThunderW = true; for (const f of WX_THUNDER) sbufWant(f); }   // (v0.79: a storm's first thunder was silent on a phone: decoded at a dead ball once one is coming)
+  if (game && game.wx && (game.wx.ext === 'storm' || game.wx.brew === 'storm') && !wxThunderW && sbufOn() && !liveNow()) { wxThunderW = true; for (const f of WX_THUNDER) sbufWant(f); }   // (a storm's first thunder was silent on a phone: decoded at a dead ball once one is coming)
   if (wxRainEl) wxLoopEl(wxRainEl, want, dt);
   // wind: the recorded loop, same mph curve x a slow gust (performance mode: no wind)
   const gt = now / 1000, gust = 0.7 + 0.25 * Math.sin(gt * 0.6) + 0.15 * Math.sin(gt * 1.9 + 1);
   const windK = on && !liteGame() && WXI.mph > 7 ? Math.min(1, (WXI.mph - 7) / 27) * gust : 0;
-  if (windK > 0.002 && !wxWindEl) wxWindEl = bedLoop('audio/wind.mp3', { xfade: 0 });   // (v0.79: a bed loop; the file already loops)
+  if (windK > 0.002 && !wxWindEl) wxWindEl = bedLoop('audio/wind.mp3', { xfade: 0 });   // (a bed loop; the file already loops)
   if (wxWindEl && !wxWindEl._bad) { wxLoopEl(wxWindEl, windK * WX_SND.wind * volOf('sfx') * duck * crowdDuck(), dt); return; }
   const a = actx && actx.state === 'running' ? actx : null;
   if (!a || !noiseBuf) return;
@@ -2128,7 +2127,7 @@ function stepAudio() {
       if (!other || spd(p) > spd(other)) other = p;
     }
   }
-  for (let i = 0; i < 2; i++) {   // (v0.79: a plain loop, the same order and arithmetic: the old forEach over fresh arrays made garbage every frame)
+  for (let i = 0; i < 2; i++) {   // (a plain loop, the same order and arithmetic: the old forEach over fresh arrays made garbage every frame)
     const p = i ? other : me, base = i ? STEPS.vol * STEPS.other : STEPS.vol;
     const s = spd(p), airborne = p && (p.z > 2 * S || p.action === 'dive' || p.action === 'slide' || p.action === 'down');
     const want = p && !airborne && s > STEPS.min ? base * Math.min(1, (s - STEPS.min) / 4) * volOf('players') * duck : 0;
@@ -2220,7 +2219,7 @@ const INJURY = {
   whyCond: 60,                                         // condition under this shows WORN DOWN in the cause (under COND_EDGE.lo = LOW CONDITION)
   stackSev: 0.12,                                      // severity shift toward severe per stacked factor (red legs, low condition, playing hurt, a dangerous hit)
   maxStack: 8, stackWk: 1,                             // with 2+ stacked factors: most weeks out / extra weeks per stacked factor past the first
-  condK: 2.5,                                          // ...x (1 + condK x (1 - condition)^2): 3.5x at 0 (was 6 = 7x)
+  condK: 2.5,                                          // ...x (1 + condK x (1 - condition)^2): 3.5x at 0
   post: 0.004,                                         // after a game, per star who played (same condition factor)
   cond: { tackle: 2, stick: 6, sack: 3, qbOpen: 4, blind: 5, moveFail: 4 }, weekly: 5, weeklyRnd: 2,   // condition lost per hit / per game played (+ 0..weeklyRnd more: it wears down overall)
   play: 0.1,                                           // ratings lost at 0 condition (less above it)
@@ -2378,7 +2377,6 @@ function injuriesAfterGame(passed) {
   for (const s of yourStars()) {
     if (SETTINGS.injuries) {
       const inj = s.inj;
-      let lost = 0;
       let why = null;
       if (inj && inj.weeks == null) {   // hurt in this game
         const st = inj.stack || 0;
@@ -2466,7 +2464,7 @@ const PRAC_FOCUS = { max: 2, xp: 1.4, off: 0.92, fat: 1.25, risk: 1.3 };
 // A unit's sessions walk up the cumulative `load` steps (so pracCurve gives falling returns, the fatigue formula the condition hit); XP x grade.
 // A unit with no session that week gets the old automatic week at its slider x autoK only while ses.auto is on.
 const PRAC_SES = {
-  max: 3, quickK: 0.6, autoK: 0.6, autoGrade: 'silver', autoST: ['kick', 'punt', 'ret'],   // (playtest 2: AUTO ON plays the unplayed sessions at autoGrade: off, def, then autoST by the week; autoK = the old self-practice, now only for a unit left without one)
+  max: 3, quickK: 0.6, autoK: 0.6, autoGrade: 'silver', autoST: ['kick', 'punt', 'ret'],   // (AUTO ON plays the unplayed sessions at autoGrade: off, def, then autoST by the week)
   load: [45, 75, 100],                                // cumulative load after a unit's 1st / 2nd / 3rd full session of the week
   grade: { gold: 1.25, silver: 1, bronze: 0.75 },     // XP multiplier by the session's grade
   units: ['off', 'def', 'kick', 'punt', 'ret'],
@@ -2479,7 +2477,7 @@ const MENTOR = { vetYrs: 5, menteeYrs: 5, max: 2, each: 0.15, cap: 0.25, starsW:
 const BENCH_DEV = { xp: 1.2, base: 2.5, perStar: 0.12, cap: 0.2 };
 // position battles (one practice week): per group chance, a starter vs a non-starter within gap stars, at most maxWeek a week; winner = weighted roll (rating, awareness, condition, luck), gains minBoost-maxBoost stars of attribute points (1 star = 10 attribute points) as far as his potential allows; hist = results kept
 const BATTLE = { chance: 0.15, gap: 1, maxWeek: 2, minBoost: 0.15, maxBoost: 0.3, potShare: [0.6, 0.8], hist: 10, wRate: 1, wAwr: 0.5, wCond: 0.4, luck: 0.35, bigStars: 3,
-  rep: { n: 3, bias: 0.5 } };   // (big job: a win = minBoost..maxBoost stars in all, potShare (random in range) of it raises his potential, the rest fills rating room under it; nothing past his ceiling)   // rep = a watched / played battle: n reps each man; the bar starts at bias x (2 x the starter's rating share - 1) and each rep moves it by the score gap / n (the side ahead at the end wins)
+  rep: { n: 3, bias: 0.5 } };   // (a win = minBoost..maxBoost stars in all, potShare (random in range) of it raises his potential, the rest fills rating room under it; nothing past his ceiling)   // rep = a watched / played battle: n reps each man; the bar starts at bias x (2 x the starter's rating share - 1) and each rep moves it by the score gap / n (the side ahead at the end wins)
 const PRAC_GROUPS = ['QB', 'RB', 'WR', 'TE', 'OL', 'DL', 'LB', 'CB', 'S'];
 const FAC_MAX = 7;   // facility levels (the campus art tops out at 5; 6 and 7 add gold stars over the building)
 const PRAC_FAC = {
@@ -2512,7 +2510,7 @@ const TRAINER_TRAITS = {
   'Prospect Whisperer': 'Potential gains 50% more likely',
   'Veteran Whisperer': 'Players 29+ develop 40% faster',
   Taskmaster: 'Develop 8% faster, but 20% more fatigue',
-  ...Object.fromEntries(STAFF_TRAITS.filter(t => t.role === 'tr').map(t => [t.id, t.lv[0]])),   // (v0.64: the table's trainer traits; levels by stars)
+  ...Object.fromEntries(STAFF_TRAITS.filter(t => t.role === 'tr').map(t => [t.id, t.lv[0]])),   // (the table's trainer traits; levels by stars)
 };
 const hasT = (p, t) => p.trait === t || p.trait2 === t;
 const pracSpecOf = (side, id) => PRAC_SPEC[side].find(x => x.id === id) || PRAC_SPEC[side][0];
@@ -2565,7 +2563,7 @@ function pracCalc(s, side, load, cx) {
   if (P.focus.length) { if (P.focus.includes(s.group)) { xm *= PRAC_FOCUS.xp; fk = PRAC_FOCUS.fat; rk = PRAC_FOCUS.risk; } else xm *= PRAC_FOCUS.off; }
   const ms = pracMentors(s, cx), mm = pracMentorMul(ms), isBench = !cx.st.has(s), dep = (cx.depth[s.group] || {}).bonus || 0;
   xm *= mm * (isBench ? BENCH_DEV.xp : 1 + dep);
-  if (s.ability === 'summerSchool' && !tut) xm *= ABIL_FX.summerSchool;   // (v0.82 Summer School: more practice XP)
+  if (s.ability === 'summerSchool' && !tut) xm *= ABIL_FX.summerSchool;   // (Summer School: more practice XP)
   let dev = PRAC.trDevBase + PRAC.trDev * tr.stars;
   if (sp.groups && sp.groups.includes(s.group)) dev *= PRAC.specDev;
   if (sp.id === 'YOUTH' && age <= PRAC.potAge) dev *= PRAC.youthDev;
@@ -2823,7 +2821,7 @@ function pracDrillRep(text, next, kind, o) {   // from endPlay (the step): the r
 function pracDrillTick(dt) {   // top of update(): true = this step moved to the next rep / ended the session (the rest of the step is skipped)
   const P = PDR; if (!P) return false;
   if (!(P.wait > 0)) {   // (a kick unit's run-on that never sets: everyone to his spot, as the formation jog's FM_MAX_WAIT does before a snap; seen on a CPU punt after a blocked punt rep)
-    if (kickoff && kickoff.forming) { if ((P.fm = (P.fm || 0) + dt) > PRAC_DRILL.stall) { P.fm = 0; for (const p of allPlayers()) if (p.fmTo) { const t = p.fmTo; p.x = t.x; p.y = t.y; p.fmTo = null; p.vx = p.vy = 0; p.moving = false; } } }
+    if (kickoff && kickoff.forming) { if ((P.fm = (P.fm || 0) + dt) > PRAC_DRILL.stall) { P.fm = 0; SAFETY_N.stall++; for (const p of allPlayers()) if (p.fmTo) { const t = p.fmTo; p.x = t.x; p.y = t.y; p.fmTo = null; p.vx = p.vy = 0; p.moving = false; } } }
     else P.fm = 0;
     const d = P.drills[P.di];
     if (d && d.cpu) udInputAt = -1e12;   // (a battle rep the computer runs: your defender is the computer's from the snap, whatever is pressed)
@@ -3013,7 +3011,7 @@ function pracAutoRun() {   // AUTO ON: every session left this week is played fo
 }
 function pracWeek(passed = 1) {
   if (!season || exhibition || tut) return [];
-  const P = prac(); if (P.ses && P.ses.auto) pracAutoRun();   // (playtest 2: AUTO ON plays the week's unplayed sessions for you first)
+  const P = prac(); if (P.ses && P.ses.auto) pracAutoRun();   // (AUTO ON plays the week's unplayed sessions for you first)
   const notes = [], got = [], hurtNew = [], cx = pracCtx(), S = P.ses, did = new Set(S.done.map(d => d.unit));
   let xpSum = 0;
   const recMap = new Map(), recLines = [];   // (the recovery room: this week's slots)
@@ -3102,7 +3100,6 @@ function pracBattleOf(x) {
   const a = x && x.yr === LEAGUE.year ? f(x.a) : null, b = a ? f(x.b) : null;
   return a && b && !isOut(a) && !isOut(b) ? { g: x.g, a, b } : null;
 }
-// settle one battle (bt = { g, a, b } roster entries): winner null = the old weighted roll. keep = a watched / played battle: the depth order stays (START HIM? asks).
 // The boost / ceiling / resort / history / news are the old pracBattles code. Returns the history record.
 function pracBattleSettle(bt, winner, keep) {
   const P = prac(), me = MATCH.you, cx = pracCtx(), { g, a, b } = bt, w = s => pracBattleW(s) + BATTLE.luck * Math.random();
@@ -3118,7 +3115,7 @@ function pracBattleSettle(bt, winner, keep) {
   const line = `${g} battle: ${winner.short} beat ${loser.short}${pot > 0.01 ? `, ▲${pot.toFixed(1)}★ potential` : ''}${got ? `, ▲${stars.toFixed(1)}★ rating` : ''}${took ? ', starter' : ''}`;
   const rec = { g, win: winner.name, lose: loser.name, stars, pot, got, took, big, wk: season ? season.week : 0, yr: LEAGUE.year, line };
   P.hist.unshift(rec); P.hist.length = Math.min(P.hist.length, BATTLE.hist);
-  if (big) (LEAGUE.pracNews = LEAGUE.pracNews || []).push(rec);   // (v0.52: the whole record: the home popup draws both cards)
+  if (big) (LEAGUE.pracNews = LEAGUE.pracNews || []).push(rec);   // (the whole record: the home popup draws both cards)
   return rec;
 }
 // pracWeek: every planned battle still open is settled by the old roll (ignoring battles changes nothing). Returns the records
@@ -3194,7 +3191,7 @@ const scoutNamed = (sc, p) => !!(sc.asg && sc.asg.names && sc.asg.names.includes
 function scoutErrK(sc, p) {   // x DRAFT.scoutErr: how far off his read of a prospect's potential can be (p = that prospect: his assignment and specialty count)
   let k = SCOUT.err1 - SCOUT.errStar * (sc.stars - 1);
   if (p) { k *= scoutNamed(sc, p) ? 1 - SCOUT.plBonus : scoutGrp(sc, p) ? 1 - SCOUT.grpBonus : 1; if (scoutKnows(sc) === p.group) k *= 1 - SCOUT.specBonus; }
-  if (p) {   // v0.64 scout traits: Gem Finder (late rounds), Combine Guy (steadier grades)
+  if (p) {   // Gem Finder (late rounds), Combine Guy (steadier grades)
     const gf = traitOn(sc, 'Gem Finder'), rnd = p.bd && p.bd.r != null ? Math.floor(p.bd.r / SCOUT.perRound) + 1 : 1;
     if (gf && rnd >= TRAIT_BY['Gem Finder'].v[gf - 1]) k *= TRAIT_BY['Gem Finder'].err;
     const cg = traitOn(sc, 'Combine Guy'); if (cg) k *= cg >= 2 ? TRAIT_BY['Combine Guy'].v[cg - 1] : SCOUT.combine1;
@@ -3222,7 +3219,7 @@ function scoutLook(sc, side, pool, share) {
   scoutTraitLook(sc, side, pool, out);
   return out;
 }
-function scoutTraitLook(sc, side, pool, out) {   // v0.64: Gem Finder III marks one hidden gem a year; Bust Detector warns off 1 / 2 a year (III says why). Kept per class on LEAGUE.scTr.
+function scoutTraitLook(sc, side, pool, out) {   // Gem Finder III marks one hidden gem a year; Bust Detector warns off 1 / 2 a year (III says why). Kept per class on LEAGUE.scTr.
   const off = side === 'off', own = p => OFF_GROUPS.includes(p.group) === off, yr = LEAGUE.year, T = LEAGUE.scTr && LEAGUE.scTr.y === yr ? LEAGUE.scTr : (LEAGUE.scTr = { y: yr, gem: {}, bust: {} });
   if (traitOn(sc, 'Gem Finder') >= 3 && !T.gem[side]) {
     const i = pool.findIndex((p, j) => own(p) && !p.flag && scoutKind(p, j) === 'under'); if (i >= 0) { pool[i].flag = 'under'; pool[i].seen = 1; T.gem[side] = 1; out.push(pool[i]); }
@@ -3248,7 +3245,7 @@ function scoutDraftDay(pool) {   // the draft opens: whoever they had not got to
   for (const side of ['off', 'def']) scoutLook(S[side], side, pool, 1);
   for (const side of ['off', 'def']) scoutCalls(S[side], side, pool);
 }
-function scoutCalls(sc, side, pool) {   // v0.75: BOOM / BUST stamps (p.call + p.callS = the scout's side) on the prospects he is very sure about; rarely wrong, by stars, from a hash (a reload can't reroll it)
+function scoutCalls(sc, side, pool) {   // BOOM / BUST stamps (p.call + p.callS = the scout's side) on the prospects he is very sure about; rarely wrong, by stars, from a hash (a reload can't reroll it)
   const C = SCOUT.call, off = side === 'off', yr = LEAGUE.year, wrong = Math.max(0, C.wrong - C.wrongStar * (sc.stars - 1));
   pool.forEach((p, j) => {
     if (p.call || OFF_GROUPS.includes(p.group) !== off || !(p.seen || p.rep || scoutNamed(sc, p))) return;
@@ -3270,7 +3267,7 @@ function scoutBadge(b, flag, why) {   // on a prospect's card in the draft (warn
   ctx.fillStyle = gen ? '#ffd23f' : warn ? '#ff8a7a' : '#6cc070'; ctx.fillRect(x, y, w, 20); ctx.strokeStyle = '#1a1a1a'; ctx.lineWidth = 2; ctx.strokeRect(x, y, w, 20);
   ctx.fillStyle = '#1a1a1a'; ctx.font = 'bold 12px monospace'; ctx.textAlign = 'center'; ctx.textBaseline = 'middle'; ctx.fillText(t, x + w / 2, y + 11);
 }
-function scoutStamp(x, y, call, side, k = 1) {   // v0.75: a rubber stamp BOOM (green) / BUST (red) with the scout's initials, centred at (x, y)
+function scoutStamp(x, y, call, side, k = 1) {   // a rubber stamp BOOM (green) / BUST (red) with the scout's initials, centred at (x, y)
   const sc = scoutsOf(season.team)[side || 'off'], ini = (sc.name || '').split(' ').map(w => w[0] || '').join('').toUpperCase(), boom = call === 'boom', col = boom ? '#1f8a3a' : '#c0282b';
   ctx.save(); ctx.translate(x, y); ctx.scale(k, k); ctx.rotate(boom ? -0.14 : 0.12); ctx.globalAlpha = 0.88;
   ctx.strokeStyle = col; ctx.lineWidth = 3; ctx.strokeRect(-36, -15, 72, 30); ctx.lineWidth = 1; ctx.strokeRect(-32, -11, 64, 22);
@@ -3340,12 +3337,12 @@ function hireSpecs(role) { return isScout(role) ? SCOUT.groups[HIRE_ROLE[role].s
 function hireTraits(role) { return isScout(role) ? traitPool('sc') : role === 'to' || role === 'td' ? Object.keys(TRAINER_TRAITS) : traitPool(role); }
 const hireQuirk = role => { if (Math.random() >= QUIRK_ODDS) return null; const L = Object.keys(STAFF_QUIRKS).filter(q => !STAFF_QUIRKS[q].role || role === 'oc' || role === 'dc'); return pick(L); };
 function hireCand(role, minStars = 1) {
-  let stars = Math.max(minStars, pick([1, 2, 2, 3, 3, 3, 4, 4, 5])); const coord = role === 'oc' || role === 'dc';
+  let stars = Math.max(minStars, pick([1, 2, 2, 3, 3, 3, 4, 4, 5]));
   if (stars > Math.max(1, minStars) && Math.random() < HIRE.half) stars -= 0.5;
   const lo = Math.max(1, stars - rint(0, 1)), hi = Math.min(5, stars + rint(0, 1));
   const t = hireTraits(role);
   return staffAged({ role, name: `${pick(NAME_FIRST)} ${pick(NAME_LAST)}`, stars, spec: pick(hireSpecs(role)), trait: pick(t), trait2: Math.random() < 0.35 ? pick(t) : null, quirk: hireQuirk(role),
-           ask: r1(salOf(role, stars) * (0.9 + Math.random() * 0.3)), want: rint(1, 4), lo, hi, scouted: false, refused: false, face: makeFace(Math.random, true) }, role);   // (v0.66: age read from his face)
+           ask: r1(salOf(role, stars) * (0.9 + Math.random() * 0.3)), want: rint(1, 4), lo, hi, scouted: false, refused: false, face: makeFace(Math.random, true) }, role);   // (age read from his face)
 }
 function hirePerson(c, sal, years) {   // a candidate who signed: the person who holds the job
   const p = { role: HIRE_ROLE[c.role].label, name: c.name, stars: c.stars, spec: c.spec, trait: c.trait, age: c.age, sal, years, face: c.face };
@@ -3365,8 +3362,8 @@ function hireFill(p, role) {   // old saves / coordinators from the league: age,
   if (p.sal == null) p.sal = r1(salOf(role, p.stars) * (0.85 + Math.random() * 0.3));
   if (p.years == null) p.years = rint(1, 3);
   if (!p.face) p.face = makeFace(Math.random, true);
-  staffAged(p, role);   // (v0.66: no age yet = read from his face)
-  if (p.trait == null || (p.trait === '' && isScout(role))) p.trait = pick(hireTraits(role));   // (v0.64: scouts get a trait too)
+  staffAged(p, role);   // (no age yet = read from his face)
+  if (p.trait == null || (p.trait === '' && isScout(role))) p.trait = pick(hireTraits(role));   // (scouts get a trait too)
   if (!p.spec || (role === 'oc' || role === 'dc') && !COORD_SPEC[role][p.spec]) {
     const t = ((STAFF[MATCH.you] || {}).tend || TEND_RAW[MATCH.you] || 'P S M 3 0 O').split(' ');
     p.spec = role === 'oc' ? (t[0] === 'P' ? 'PASS-HEAVY' : 'RUN-HEAVY') : role === 'dc' ? (t[2] === 'L' ? 'COVERAGE' : t[2] === 'H' && t[4] === '1' ? 'BLITZ-HAPPY' : 'RUN-STOPPER') : pick(hireSpecs(role));
@@ -3419,7 +3416,7 @@ function hireFire(role) {
 function hireOffer(c, role, sal, yrs, warned) {
   const cur = hireGet(role), after = r1(crewPay() - cur.sal + sal), cost = buyoutOf(cur);
   if (c.refused) return;
-  if (!warned && (role === 'oc' || role === 'dc')) { bookWarn(cur, () => hireOffer(c, role, sal, yrs, true)); return; }   // (v0.64: his binder marks leave with him)
+  if (!warned && (role === 'oc' || role === 'dc')) { bookWarn(cur, () => hireOffer(c, role, sal, yrs, true)); return; }   // (his binder marks leave with him)
   if (after > staffBudget()) { HB.msg = { t: performance.now(), text: `OVER BUDGET: ${after}M OF ${staffBudget()}M` }; return; }
   if (LEAGUE.coins < cost) { HB.msg = { t: performance.now(), text: `BUYING OUT ${cur.name}: ${cost} ¤` }; return; }
   if (Math.random() < acceptP(c, sal, yrs)) {
@@ -3455,7 +3452,7 @@ function hireOffseason() {   // a year goes by: ages, contracts, retirements, po
 
 // the staff screen: the four people as cards, the crewPay against the budget
 const HB = { role: 'oc', sel: null, sal: 0, yrs: 2, msg: null, pg: 0 };   // pg 1 = the staff screen shows the scouts
-const hirePageRoles = () => HB.pg && scoutsOn() && unlOn('scouts') ? SCOUT_ROLES : unlOn('fac') ? HIRE_ROLES : HIRE_COORDS;   // (v0.77: coordinators only until trainers open with FACILITIES)
+const hirePageRoles = () => HB.pg && scoutsOn() && unlOn('scouts') ? SCOUT_ROLES : unlOn('fac') ? HIRE_ROLES : HIRE_COORDS;   // (coordinators only until trainers open with FACILITIES)
 const HIRE_COORDS = ['oc', 'dc'];
 const hireRolesShown = () => hireRolesAll().filter(r => (unlOn('fac') || HIRE_COORDS.includes(r)) && (!isScout(r) || unlOn('scouts')));   // (the hiring board's tabs: display only, every role still runs)   // the staff screen's cards: coaches and trainers, or the two scouts
 const HIRE_CARDS = HIRE_ROLES.map((r, i) => ({ x: 30 + i * 308, y: 92, w: 292, h: 506 }));
@@ -3471,7 +3468,7 @@ function hireLines(p, role) {   // what he does for the team
   }
   const side = HIRE_ROLE[role].side, tr = prac().tr, sv = tr[side]; prac().tr[side] = p;
   const unit = pracUnit(side), s = unit.find(x => x.age != null) || unit[0];
-  let dev = 0, cd = 0, rk = 0;
+  let dev = 0, cd = 0;
   if (s) { const c = pracCalc(s, side, 50); dev = c.dev; cd = c.cd; rk = c.risk; }
   prac().tr[side] = sv;
   const sp = pracSpecOf(side, p.spec);
@@ -3519,7 +3516,7 @@ function drawHire() {
 function hireClick(pt) {
   if (offPop) return;
   if (tourQClick(pt)) return;
-  if (inBtn(pt, BACK_BTN)) { results.screen = HB.hireBack || 'practice'; return; }   // (v0.58: back to where STAFF & HIRING was opened: practice or the front office)
+  if (inBtn(pt, BACK_BTN)) { results.screen = HB.hireBack || 'practice'; return; }   // (back to where STAFF & HIRING was opened: practice or the front office)
   if (inBtn(pt, HIRE_BOARD_BTN)) { HB.sel = null; HB.back = 'hire'; results.screen = 'board'; return; }
   if (inBtn(pt, BUDGET_UP_BTN)) { budgetBuy(BUDGET_UP_BTN); return; }
   if (scoutsOn() && unlOn('scouts') && inBtn(pt, HIRE_PG_BTN)) { HB.pg = HB.pg ? 0 : 1; return; }
@@ -3562,7 +3559,7 @@ function spendWatch() {   // once a frame (before the menus draw): credits went 
   if (!L || exhibition || !season || L !== spendLg) { spendLg = L; spendSeen = L ? L.coins : null; return; }
   const c = L.coins, now = performance.now();
   if (spendSeen != null && c < spendSeen && now - spendSkip > 300 && spendClick && now - spendClick.t < SPEND.click) {
-    const pt = spendClick, all = [pt.r].filter(Boolean);   // (v0.58: what was really clicked: uiTopAt at the pointerdown, topmost on the frame on screen, never behind a popup)
+    const pt = spendClick, all = [pt.r].filter(Boolean);   // (what was really clicked: uiTopAt at the pointerdown, topmost on the frame on screen, never behind a popup)
     spendFx(all[0] || { x: pt.x - 40, y: pt.y - 20, w: 80, h: 40 }, spendSeen - c);
   }
   spendSeen = c;
@@ -3570,7 +3567,7 @@ function spendWatch() {   // once a frame (before the menus draw): credits went 
 canvas.addEventListener('pointerdown', e => { const p = pointerPos(e); spendClick = { x: p.x, y: p.y, t: performance.now(), r: uiTopAt(p) }; }, true);
 function drawSpendFx() {
   if (spendDrawn === spendFrame) return; spendDrawn = spendFrame;   // (drawn once a frame, whichever screen calls it first)
-  if (!spendFxs.length) return;   // (v0.55: nothing spent: no clock read)
+  if (!spendFxs.length) return;   // (nothing spent: no clock read)
   const now = performance.now();
   spendFxs = spendFxs.filter(f => now - f.t0 < SPEND.ms + f.coins.length * SPEND.gap + 1000);
   for (const f of spendFxs) {
@@ -3716,9 +3713,9 @@ function tourPractice(stage) {   // sets up the demo trade on the builder: 0 = e
 }
 const tourTabs = t => () => { TR.tab = [t, t]; TR.pg = [0, 0]; };
 const TOUR_STEPS = {
-  // v0.81: one tour per workshop page (// --- workshop desk in 11); ? starts the tour of the page you are on (wsdTourId), each runs by itself the first time (WSS.tours). drag = the hand moves along [x0, y0, x1, y1]
+  // one tour per workshop page (// --- workshop desk in 11); ? starts the tour of the page you are on (wsdTourId), each runs by itself the first time (WSS.tours). drag = the hand moves along [x0, y0, x1, y1]
   workshop: [   // the desk
-    { scr: 'workshop', rect: () => [WS_DESK.stack], text: 'The stack makes new cards', more: 'Every card is a player you build: name, number, position, numbers, body, face and STAR FACTOR. Nothing here costs anything.' },   // (playtest 2: look-only, like the rest of the desk tour: nothing on the desk can be pressed until it ends)
+    { scr: 'workshop', rect: () => [WS_DESK.stack], text: 'The stack makes new cards', more: 'Every card is a player you build: name, number, position, numbers, body, face and STAR FACTOR. Nothing here costs anything.' },   // (look-only, like the rest of the desk tour: nothing on the desk can be pressed until it ends)
     { scr: 'workshop', rect: () => { const M = WS_DESK.mini; return [{ x: M.x0, y: M.y0, w: (M.cols - 1) * M.gx + M.w, h: (M.rows - 1) * M.gy + M.h }]; }, text: 'Tap a loose card to edit', more: 'Your loose cards live on the mat. Tap one to open it in the card editor.' },
     { scr: 'workshop', rect: () => { const B = WS_DESK.binder; return [{ x: B.x, y: B.y, w: B.cols * (B.w + B.gap), h: 2 * B.h + B.rowGap }]; }, text: 'A binder is a team', more: 'Tap a binder to open it, or the empty slot for NEW TEAM. Inside: the cover is the name, colours and logo, the sleeves are the roster.', do: () => !!WSD && WSD.view === 'binder' },
     { scr: 'workshop', can: () => !!WSD && WSD.view === 'desk', rect: () => { const B = WS_DESK.box; return [{ x: B.x, y: B.y, w: B.max * (B.w + B.gap), h: B.h }]; }, text: 'A shoebox is a league', more: 'A shoebox holds a whole league of 32 teams. Tap one to open it. NEW LEAGUE makes one with every team as it is now: change anything in it, the real league never changes.', do: () => !!WSD && WSD.view === 'box' },
@@ -3778,7 +3775,7 @@ const TOUR_STEPS = {
     { scr: 'qsetup', rect: () => (L => ({ x: Math.min(...L.map(r => r.x)), y: Math.min(...L.map(r => r.y)), w: Math.max(...L.map(r => r.x + r.w)) - Math.min(...L.map(r => r.x)), h: Math.max(...L.map(r => r.y + r.h)) - Math.min(...L.map(r => r.y)) }))(QS_HIRE.map((_, i) => QS_HNOTE(i))), text: 'Choose who gets to call you.',
       more: 'HIRING PREFERENCE decides who hires you: your favorite team, a rebuild, a contender or a surprise. Some origins only get calls from the weaker half of the league.' },
   ],
-  jobs: [   // v0.78: the job market (the Post's classifieds)
+  jobs: [   // the job market (the Post's classifieds)
     { scr: 'jobs', rect: () => [{ x: 150, y: 190, w: 470, h: 360 }], text: 'Teams with an opening call here.',
       more: 'A team fires its coach, then it may call you. Each offer has a few weeks on its calendar. TAKE IT NOW moves you this week, SHAKE ON NEXT YEAR locks it in for the offseason and nobody can pull it. Offers can go cold if you lose, their interim wins, or they hire someone else.' },
     { scr: 'jobs', rect: () => [JM_BTN.out, JM_BTN.demand], text: 'Fish for calls, or force it.',
@@ -3838,7 +3835,7 @@ const TOUR_STEPS = {
       more: 'STANDINGS: your division. Click the box to switch to the playoff seeding for your conference. WEEKLY AWARDS: the best offensive and defensive player of the week around the league. Click a card to open him.' },
     { scr: 'home', rev: ['team'], rect: () => homeBigRect('team'), text: 'Tired or grumpy players play worse.',
       more: 'TEAM: your offense and defense star ratings, plus condition and morale. Tired or unhappy players play worse.' },
-    { scr: 'home', off: () => !(career.tut && career.tut.xp), rect: () => HOME_COIN, can: () => xpcOn() && xpcBoxSeen(),   /* (v0.80: XP is introduced when he first earns it, never in the home tour) */ doBase: () => xpcBox.xp, do: b => xpcBox.xp !== b, text: 'Tap it. Credits flip to XP.',
+    { scr: 'home', off: () => !(career.tut && career.tut.xp), rect: () => HOME_COIN, can: () => xpcOn() && xpcBoxSeen(),   /* (XP is introduced when he first earns it, never in the home tour) */ doBase: () => xpcBox.xp, do: b => xpcBox.xp !== b, text: 'Tap it. Credits flip to XP.',
       more: 'CREDITS: earned from games, goals and awards. Click the box to flip it to your XP BANK (the spare XP of players at their potential), and click again to flip back. FRONT OFFICE has your coaches, free agents, trades and the draft class. ROSTER has your players, their upgrades, TEAM UPGRADES and the HALL OF FAME. CONTINUE moves on to the next game.' },
     { scr: 'staff', off: () => !unlFO(), enter: () => { staffView.sel = null; }, rect: () => [STAFF_CARDS[0], STAFF_CARDS[1], STAFF_CARDS[2]], text: 'You\'re the boss. Coaches add stars.',
       more: 'YOU are the HEAD COACH. Your rating and tendencies lift the whole team and grow as you win. The OFFENSIVE and DEFENSIVE COORDINATORS (OC / DC): their stars add to your team ratings, and their tendencies shape play-calling. Click one for details.' },
@@ -3852,13 +3849,13 @@ const TOUR_STEPS = {
       more: 'FORMATION VIEW: your players at their spots in each formation. Drag to move, scroll or pinch to zoom, double-tap to fit. The side arrows flip formations, then the special-teams units. DEPTH CHART: the arrow under a card cycles through who else can play that spot. Press START to make him the starter there (a padlock marks it; tap the padlock to unlock). Every formation shares one chart, and each special-teams unit has its own. AUTO fills every unlocked spot on this page (or AUTO ALL for the whole chart) with the best fit. Tap the page name to jump to any formation or special-teams unit. TEAM UPGRADES spends credits on more cap room or another roster spot. HALL OF FAME shows every player you have inducted.' },
     { scr: 'roster', can: () => false, off: () => true, rect: () => [WSD_CP.roster], text: 'EDIT changes your team', more: 'EDIT opens a menu: EDIT TEAM changes names, numbers, colours and players in the workshop binder, COPY TEAM photocopies it onto the workshop desk, EXPORT TEAM saves it to a file.' },
   ],
-  rosterIntro: [   // v0.83: after the NEW: ROSTER card. Only ROSTER works, then any card, then just the five skills, then the OFFENSE / DEFENSE switch
+  rosterIntro: [   // after the NEW: ROSTER card. Only ROSTER works, then any card, then just the five skills, then the OFFENSE / DEFENSE switch
     { scr: 'roster', enter: () => { rosterView.team = null; rosterView.sel = null; rosterView.page = 0; rosterView.side = 'off'; rosterUI.view = 'simple'; rosterReturn = null; }, rect: () => ROSTER_CARDS.slice(0, 8), need: () => false, do: () => rosterView.sel != null, text: 'Tap any player.', more: 'Each card is one player: his stars, his position and his skills.' },
     { scr: 'roster', attrOnly: true, can: () => rosterView.sel != null, rect: () => CARD, text: 'Bigger shape, better player.', more: 'The shape is his five skills, one point each. The dotted line is an average player at his spot. Tap a point to see what that skill does.' },
     { scr: 'roster', attrOnly: true, rect: () => BACK_BTN, need: () => false, do: () => rosterView.sel == null, text: 'Close him when you are done.', more: 'BACK closes his card.' },
     { scr: 'roster', rect: () => ROSTER_TABS.off, text: 'Flip to your defense here.', more: 'This button switches between your offense and your defense.' },
   ],
-  upgWalk: [   // v0.83: after the NEW: UPGRADES card, one real upgrade, step by step (skipped when nobody has one waiting)
+  upgWalk: [   // after the NEW: UPGRADES card, one real upgrade, step by step (skipped when nobody has one waiting)
     { scr: 'home', off: () => !upgWaiting(), rect: () => HOME_BTNS[2], need: () => false, do: () => results.screen === 'roster', text: 'Open your roster.', more: 'Players earn XP in games. Spend it on ROSTER.' },
     { scr: 'roster', off: () => !upgWaiting(), enter: () => { rosterView.team = null; rosterView.sel = null; rosterView.page = 0; rosterUI.view = 'simple'; rosterReturn = null; }, rect: () => ROSTER_CARDS.slice(0, 8), need: () => false, do: () => rosterView.sel != null, text: 'Tap a man with a green arrow.', more: 'A green arrow on his card means an upgrade is waiting.' },
     { scr: 'roster', off: () => !upgWaiting(), can: () => rosterView.sel != null, rect: () => CARD, doBase: () => upgWaiting(), do: b => upgWaiting() < b, need: () => false, text: 'Tap a skill to raise it.', more: 'Each waiting upgrade raises one skill by one. The gold dashes show how far he can grow.' },
@@ -3967,7 +3964,7 @@ const TOUR_STEPS = {
       more: 'BATTLES: close starter vs backup fights. FACILITIES (its own button on the home screen) upgrades the buildings.' },
   ],
 };
-const TOUR_FREE = ['carDiff', 'locker', 'workshop', 'wsCard', 'wsCover', 'wsSleeves', 'wsBox', 'ach'];   // (v0.81 ROOT CAUSE of the achievements ? doing nothing: the sticker sheet opens from the start screen, with no franchise loaded, and 'ach' was not a free tour)   // tours that run before a franchise exists (the new career screen, the questionnaire)
+const TOUR_FREE = ['carDiff', 'locker', 'workshop', 'wsCard', 'wsCover', 'wsSleeves', 'wsBox', 'ach'];   // (ROOT CAUSE of the achievements ? doing nothing: the sticker sheet opens from the start screen, with no franchise loaded, and 'ach' was not a free tour)   // tours that run before a franchise exists (the new career screen, the questionnaire)
 function tourStart(id, replay) {
   if (!results || (!season && !TOUR_FREE.includes(id)) || tour) return;
   const scr = results.screen, steps = TOUR_STEPS[id].filter(s => !s.off || !s.off()).filter(s => id !== 'trade' || scr !== 'tradeb' || s.scr === 'tradeb').filter(s => id !== 'hire' || scr !== 'board' || s.scr === 'board');
@@ -3984,7 +3981,7 @@ function tourGo(i) {
   tour.i = Math.max(0, i);
   const st = tour.steps[tour.i];
   if (st.scr && results.screen !== st.scr) results.screen = st.scr;
-  if (st.rev) for (let j = 0; j < st.rev.length; j++) if (!HOME_REV[st.rev[j]]) HOME_REV[st.rev[j]] = uiNow();   // (v0.80: the home panel this step names flashes in)
+  if (st.rev) for (let j = 0; j < st.rev.length; j++) if (!HOME_REV[st.rev[j]]) HOME_REV[st.rev[j]] = uiNow();   // (the home panel this step names flashes in)
   if (st.enter) st.enter();
   else if (tour.id === 'trade' && st.scr === 'tradeb' && !TR.partner) tourPractice(0);
   tour.more = false; tour.doneAt = 0; tour.base = st.doBase ? st.doBase() : null;   // (`do` steps: doBase = what to compare against, read once as the step opens)
@@ -3993,17 +3990,17 @@ function tourEnd() {
   const s = tour.saved;
   if (tour.id === 'trade') { Object.assign(TR, { sel: s.sel, page: s.page, partner: s.partner, give: s.give, get: s.get, tab: s.tab, pg: s.pg }); TR.v++; TCX = null; }
   results.screen = s.scr; const was = tour.id; tour = null; TUTQ.open = '';
-  if (!offPop && popQ.length) offPop = popQ.shift();   // (v0.80 TUTQ: a popup that waited behind the tour comes up now)
+  if (!offPop && popQ.length) offPop = popQ.shift();   // (TUTQ: a popup that waited behind the tour comes up now)
   if (was === 'pracAll') PR.tab = 'field';
-  if (was === 'home') tutPrompt = LEAGUE.firstRun === 'after' ? 'setup' : null;   // (v0.77: no old tutorial question)   // (the intro is over: continue to the football tutorial? first franchise: the setup questions first)
+  if (was === 'home') tutPrompt = LEAGUE.firstRun === 'after' ? 'setup' : null;   // (no old tutorial question)   // (the intro is over: continue to the football tutorial? first franchise: the setup questions first)
 }
-// v0.77: FACILITIES / PRACTICE and every other off-field screen open on the UNLOCKS table (01): unlWatch shows ONE card a home visit, the button flashes in after OK
+// FACILITIES / PRACTICE and every other off-field screen open on the UNLOCKS table (01): unlWatch shows ONE card a home visit, the button flashes in after OK
 const facOn = () => unlOn('fac');
 function unlWatch() {   // (from tourWatch, on the home screen with nothing else up)
   if (results.screen !== 'home' || UNL.used || !unlLive()) return;
   const U = LEAGUE.unl;
   for (const k in UNLOCKS) { const o = UNLOCKS[k].opt; if (typeof o === 'string' && U.on[o] && !U.on[k]) U.on[k] = 1; }   // (an event card made pointless by a later unlock: opens silently)
-  if (U.late && U.late.trade && unlTradeCardOK()) { delete U.late.trade; UNL.used = true; tutqShowUnl('trade'); return; }   // (v0.80: the FRONT OFFICE card held back until after year 2's first game)
+  if (U.late && U.late.trade && unlTradeCardOK()) { delete U.late.trade; UNL.used = true; tutqShowUnl('trade'); return; }   // (the FRONT OFFICE card held back until after year 2's first game)
   if (unlFirstOff() && unlDue('hc')) { U.on.hc = 1; autosaveSoon(); UNL.used = true; tutqShowUnl('hc'); return; }   // (HEAD COACH! first in the first offseason: it opens STAFF & HIRING, and that offseason has few home visits)
   for (let id = unlNext(); id; id = unlNext()) {
     U.on[id] = 1; autosaveSoon();
@@ -4022,7 +4019,7 @@ function unlFlash(b, id) {   // the button that just opened: a pulsing outline f
   const k = 0.5 + 0.5 * Math.sin(t * UNL_FX.rate * Math.PI * 2); menuMoving = true;
   ctx.save(); ctx.strokeStyle = `rgba(232,182,28,${0.35 + 0.65 * k})`; ctx.lineWidth = 4 + 4 * k; ctx.strokeRect(b.x - 6, b.y - 6, b.w + 12, b.h + 12); ctx.restore();
 }
-// v0.80 TUTQ: one tutorial thing on screen at a time. Field notes live in the game (FT), page tours + unlock cards + popups on the menus; this is the one gate between them:
+// TUTQ: one tutorial thing on screen at a time. Field notes live in the game (FT), page tours + unlock cards + popups on the menus; this is the one gate between them:
 // a tour never starts over another tour or a popup (tourWatch), a popup asked for while a tour runs waits in popQ until tourEnd (tutqHold), the home screen shows at most ONE
 // new thing a visit (UNL.used: an unlock card or a tour started from home), the XP tour waits for XP earned from a game (LEAGUE.xpIntro, set by homeNews), the FRONT OFFICE
 // card waits for year 2's first game (unlTradeCardOK). Franchises with every feature open (unlockAll / ftSkip / COACH NOTES off) skip the waits: tutqOn() false.
@@ -4034,7 +4031,7 @@ const tutqCard = () => ['ask', 'ft', 'coach', 'ready', 'setup', 'same'].includes
 const tutqYear1 = () => tutqOn() && unlLive() && unlYear() === 1;   // (a rookie's takeover year: no record-book card, no expiring-contract alert, no coach upgrade arrow)
 const unlTradeCardOK = () => !tutqOn() || (!!season && unlYear() >= 2 && (season.offseason ? unlYear() > 2 : season.week >= 2));
 function tutqShowUnl(id) { const c = UNLOCKS[id].card; offPopShow({ title: c[0], lines: [c[1]], demo: unlDemo(c[2]), more: c[3], tip: { t: c[4], ico: c[5] }, unl: id, btns: [{ label: 'OK', green: true, on: () => unlCardOK(id) }] }); }
-function unlCardOK(id) { UNL.fx = id; UNL.fxT = uiNow(); const W0 = UNL_WALK[id]; if (W0 && !career.tutOff && !(career.tut && career.tut[W0])) tourStart(W0); }   // (v0.83: a new feature's button lights up, and its walk-through starts right there)
+function unlCardOK(id) { UNL.fx = id; UNL.fxT = uiNow(); const W0 = UNL_WALK[id]; if (W0 && !career.tutOff && !(career.tut && career.tut[W0])) tourStart(W0); }   // (a new feature's button lights up, and its walk-through starts right there)
 TOUR_STEPS.homeSched = [TOUR_STEPS.home[0], TOUR_STEPS.home[2]];   // (A13: the schedule / credits and standings / awards steps, played when those boxes arrive after game 2)
 const UNL_WALK = { upg: 'upgWalk' };   // (A15: rosterIntro starts the first time HE opens the roster, tourWatch)
 function tourWatch() {   // the first time a tutorial's screen is open in this franchise
@@ -4045,7 +4042,7 @@ function tourWatch() {   // the first time a tutorial's screen is open in this f
   if (offPop) return;
   if (career.tutOff) return;   // (the questionnaire's SHOW PAGE TOURS: off)
   const t = career.tut || {};
-  if (!t.xp && results.screen === 'home' && xpcShow() && unlOn('sched') && LEAGUE.xpIntro && !UNL.used && season && !season.offseason && xpBank() >= 1 && !coinFly.length) { LEAGUE.xpIntro = 0; UNL.used = true; tourStart('xp'); return; }   // (v0.80: the first time he EARNS XP from a game, in season, as this visit's one new thing)
+  if (!t.xp && results.screen === 'home' && xpcShow() && unlOn('sched') && LEAGUE.xpIntro && !UNL.used && season && !season.offseason && xpBank() >= 1 && !coinFly.length) { LEAGUE.xpIntro = 0; UNL.used = true; tourStart('xp'); return; }   // (the first time he EARNS XP from a game, in season, as this visit's one new thing)
   if (!t.homeSched && t.home && results.screen === 'home' && unlOn('sched') && !UNL.used && !coinFly.length) { UNL.used = true; tourStart('homeSched'); return; }   // (A13: the boxes that arrive after game 2 get their own notes)
   if (!t.rosterIntro && results.screen === 'roster' && unlLive() && unlOn('roster') && rosterView.sel == null && !rosterView.team) { tourStart('rosterIntro'); return; }   // (A15: the card tour when he opens his roster after game 1)
   if (!t.pencil && results.screen === 'roster' && rosterView.sel && DL_CARD.worn) { tourStart('pencil'); return; }   // (player decline: a worn career pencil)
@@ -4053,8 +4050,8 @@ function tourWatch() {   // the first time a tutorial's screen is open in this f
   else if (!t.prac && results.screen === 'practice' && PR.tab === 'fac') tourStart('prac');
   else if (!t.trade && !TR.awSel && (results.screen === 'trade' || results.screen === 'tradeb') && unlOn('trade')) tourStart('trade');   // (not when a weekly-award card opened the trade page)
   else if (!t.hire && (results.screen === 'hire' || results.screen === 'board')) tourStart('hire');
-  else if (!t.bookDef && results.screen === 'book' && BK && BK.role === 'dc' && !BK.ro && DCALL.on) tourStart('bookDef');   // (the defensive binder's tabs and marks)
-  else if (!t.jobs && results.screen === 'jobs' && JM && !JM.sel && !JM.list) tourStart('jobs');   // (v0.78: the job market)
+  else if (!t.bookDef && results.screen === 'book' && BK && BK.role === 'dc' && !BK.ro) tourStart('bookDef');   // (the defensive binder's tabs and marks)
+  else if (!t.jobs && results.screen === 'jobs' && JM && !JM.sel && !JM.list) tourStart('jobs');   // (the job market)
   else if (!t.deals && results.screen === 'staff' && staffView.sel == null && !staffView.team && !NG && contractsOn() && unlOn('deals')) tourStart('deals');   // (the front office's contract tabs)
 }
 const PRAC_Q_BTN = { x: 26, y: 14, w: 50, h: 50 };   // (top left: the credits / XP boxes are top right on every page)
@@ -4101,7 +4098,7 @@ function drawTour() {
   if (!tour) return;
   const st = tour.steps[tour.i], rects = st.rect ? [].concat(st.rect()) : [], pad = 6, now = uiNow(), pulse = 0.5 + 0.5 * Math.sin(now / 260);
   menuMoving = true;   // (the outline pulses and the hand bobs: keep painting)
-  if (tourDo(st) && st.do(tour.base)) {   // (A16: a do step moves on when it's done even with need: () => false, which only hides NEXT / SKIP: 'Open your roster' used to stay up for good)
+  if (tourDo(st) && st.do(tour.base)) {
     if (!tour.doneAt) tour.doneAt = now; else if (now - tour.doneAt > TOUR_BOX.doWait * 1000) { tourGo(tour.i + 1); return; } }
   ctx.save();
   ctx.fillStyle = 'rgba(24,18,8,0.6)';
@@ -4159,7 +4156,7 @@ function tourClick(pt) {   // 'pass' = a click inside a `do` step's lit rects: t
   const b = tour.btns, st = tour.steps[tour.i];
   if (st && st.more && b.more && inBtn(pt, b.more)) { tour.more = !tour.more; return; }
   if (st && st.hc && inBtn(pt, HC_MAIN_BTN)) { hcMainCycle(); return; }   // (the lit-up button works through the tutorial)
-  if (!tourLocked() && b.skip && inBtn(pt, b.skip)) { if (typeof wsdTourSkip === 'function') wsdTourSkip(tour.id); tourEnd(); return; }   // (v0.81: the note's own buttons first: a note over a lit rect used to hand SKIP / NEXT to the screen under it)
+  if (!tourLocked() && b.skip && inBtn(pt, b.skip)) { if (typeof wsdTourSkip === 'function') wsdTourSkip(tour.id); tourEnd(); return; }
   if (!tourLocked() && b.next && inBtn(pt, b.next)) { tourGo(tour.i + 1); return; }
   if (!tourLocked() && tour.i > 0 && b.back && inBtn(pt, b.back)) { tourGo(tour.i - 1); return; }
   if (tourDo(st) && !tour.doneAt && [].concat(st.rect ? st.rect() : []).some(r => pt.x >= r.x - 6 && pt.x <= r.x + r.w + 6 && pt.y >= r.y - 6 && pt.y <= r.y + r.h + 6)) return 'pass';
@@ -4186,9 +4183,8 @@ function drawTradeMeter(k) {
 
 // the screen: a top-down campus (left) beside the dashboard (right)
 const PR = { draft: null, sel: 'field', drag: null, msg: null, done: null, tab: 'field', unit: 'off', office: 'plan', pick: null, land: null, pv: null };   // (unit = the FIELD tab's unit magnet, office = the COACHES' OFFICE page, pick = the START PRACTICE picker, land = the sticker landing)
-// PRACTICE opens on the UNLOCKS table (v0.77: year 2 week 2 in a ROOKIE franchise, always open otherwise)
-const PRAC_FROM = { year: 2, week: 2 };
-const pracOpenYet = () => unlOn('prac');   // (v0.77: the UNLOCKS table; PRAC_FROM is kept only as the table's week)
+// PRACTICE opens on the UNLOCKS table (year 2 week 2 in a ROOKIE franchise, always open otherwise)
+const pracOpenYet = () => unlOn('prac');   // (the UNLOCKS table; PRAC_FROM is kept only as the table's week)
 const pracShown = () => !!season && !exhibition && !tut && pracOpenYet();   // (franchise only: no PRACTICE button in exhibitions or the tutorial)
 const PR_TABS = [['field', 'FIELD'], ['battles', 'BATTLES'], ['week', 'REPORT'], ['office', "COACHES' OFFICE"]];   // (the office tab shows PR.tab 'plan' or 'groups': PR_SUB)   // (FACILITIES is not a tab: its home button opens the campus alone, tab 'fac')
 const PR_TAB_BTNS = PR_TABS.map((t, i) => ({ k: t[0], x: 96 + i * 250, y: 14, w: 240, h: 50 }));
@@ -4224,7 +4220,7 @@ function pracClick(pt) {
     return;
   }
   if (PR.tab === 'fac') {   // the campus: pick a building, upgrade it
-    if (scoutsOn()) for (const side of ['off', 'def']) if (inBtn(pt, PR_SCOUT[side])) { if (xpcOn() && boardClass()) dboardOpen(results.screen); else SCU = { side, page: 0 }; return; }   // (v0.64: assigning lives on the draft board now)
+    if (scoutsOn()) for (const side of ['off', 'def']) if (inBtn(pt, PR_SCOUT[side])) { if (xpcOn() && boardClass()) dboardOpen(results.screen); else SCU = { side, page: 0 }; return; }   // (assigning lives on the draft board now)
     if (PR.sel === 'rec' && inBtn(pt, PR_SIDE)) { rrClick(pt); return; }   // (the recovery room's slots and roster list)
     for (const k of Object.keys(PR_CELLS)) if (inBtn(pt, PR_CELLS[k])) { PR.sel = k; PR.tapN = (PR.tapN || 0) + 1; if (inBtn(pt, PR_UP) ) break; return; }   // (tapN: any tap on a building, the selected one too: the facilities tour's first step)
     if (inBtn(pt, PR_UP)) pracUpgrade(PR.sel);
@@ -4449,7 +4445,7 @@ function drawPractice() {
   if (PR.tab === 'fac') drawPracFac(false);
   else if (PR.tab === 'plan') drawPracFac(true);
   else { paperBg(); coinBox(26, 22, LEAGUE.coins, RES.bright); ({ field: drawPracField, week: drawPracWeek, groups: drawPracGroups, battles: drawPracBattles })[PR.tab](); menuBtn(BACK_BTN, '', RES.bright, 22, backArrow); }
-  if (PR.tab !== 'fac' && !unlOn('battles') && PR.tab !== 'field') PR.tab = 'field';   // (v0.77: FIELD only until POSITION BATTLES opens the other tabs)
+  if (PR.tab !== 'fac' && !unlOn('battles') && PR.tab !== 'field') PR.tab = 'field';   // (FIELD only until POSITION BATTLES opens the other tabs)
   if (PR.tab !== 'fac') PR_TAB_BTNS.forEach((b, i) => (b.k === 'field' || unlOn('battles')) && menuBtn(b, PR_TABS[i][1], PR.tab === b.k || (b.k === 'office' && prOffice()) ? '#f2c230' : RES.bright, 20));
   if (prOffice()) PR_SUB.forEach(b => menuBtn(b, b.label, PR.tab === b.k ? '#f2c230' : RES.bright, 18));
   if (PR.tab === 'field') pracPickDraw();
@@ -4587,7 +4583,7 @@ function pracBatPast(h, x, y, w, hh, k) {   // a stamped result card: the winner
   ctx.save(); ctx.translate(x + w - 52, y + hh / 2); ctx.rotate(-0.2); ctx.scale(k, k);
   ctx.globalAlpha = Math.max(0, Math.min(1, 2.4 - k)); ctx.strokeStyle = col; ctx.lineWidth = 3; ctx.strokeRect(-44, -24, 88, 48);
   prT(h.took ? 'STARTER' : 'WON', 0, -12, col, h.took ? 13 : 16, 82, 'center');
-  prT(h.got ? `▲${h.stars.toFixed(1)}★` : h.pot ? 'NOW -' : 'MAXED', 0, 5, col, 12, 82, 'center');   // (big job: the rating gain, then the potential gain)
+  prT(h.got ? `▲${h.stars.toFixed(1)}★` : h.pot ? 'NOW -' : 'MAXED', 0, 5, col, 12, 82, 'center');   // (the rating gain, then the potential gain)
   if (h.pot) prT(`▲${h.pot.toFixed(1)} POT`, 0, 18, col, 11, 82, 'center');
   ctx.restore();
 }
@@ -4942,7 +4938,7 @@ const BIND_ROWS = (() => {   // the list top to bottom: { h: header } or { i: BI
 let bindScroll = 0;
 const bindMax = () => Math.max(0, BIND_ROWS.total - (BIND_LIST.bottom - BIND_LIST.top));
 const SET_X = 90;
-// v0.68 layout. The main page (SET_MAIN) = SAVE / LOAD on top, seven category objects laid on the desk (SET_CATS: CONTROLS, DIFFICULTY = its own page,
+// layout. The main page (SET_MAIN) = SAVE / LOAD on top, seven category objects laid on the desk (SET_CATS: CONTROLS, DIFFICULTY = its own page,
 // RULES, FRANCHISE, SOUND, SHOWS, GRAPHICS), the volume bar (SET_VOL_MAIN) and a small DEBUG in the corner. A category opens a popup (setCat) of
 // full-width NAME: VALUE rows: setCatLayout moves that category's SET_BTNS onto rows (SET_POP; CONTROLS = SET_POP_KEYS with the keybinds list) and
 // parks every other row off screen, so settingsClick's per-button code runs unchanged. To add a setting: a SET_BTNS key (placed by setCatLayout),
@@ -5041,9 +5037,9 @@ const LITE_MODES = ['AUTO', 'PERFORMANCE', 'QUALITY'];   // SETTINGS.liteMode = 
 const gfxNext = () => LITE_MODES[(LITE_MODES.indexOf(gfxMode()) + 1) % LITE_MODES.length];
 const SL_MODES = ['ALL', 'CREW', 'OFF'];     // SETTINGS.sideline (sideline people: everyone / the chain crew only / nobody; missing = ALL)
 // settings opened from a game's pause menu: the ones that change the game being played are locked until it ends
-// (big job) a two-player SCRIMMAGE on a phone always has CPU DEFENSE on: the two take turns on offense against the computer's defense (never online: it plays its own way)
+// a two-player SCRIMMAGE on a phone always has CPU DEFENSE on: the two take turns on offense against the computer's defense (never online: it plays its own way)
 const simDefLocked = () => !!(TOUCH && typeof exhibition !== 'undefined' && exhibition && exhibition.two && !(typeof ONL !== 'undefined' && ONL.on));
-const SET_GAME_LOCK = ['setup', 'flags', 'booth', 'inj', 'pinj', 'wx', 'diff', 'dir', 'simDef', 'spd', 'morale', 'qtr', 'scouts', 'deals', 'decline', 'post', 'save', 'load'];   // (perf job: DEBUG is this device's own: open in a game)
+const SET_GAME_LOCK = ['setup', 'flags', 'booth', 'inj', 'pinj', 'wx', 'diff', 'dir', 'simDef', 'spd', 'morale', 'qtr', 'scouts', 'deals', 'decline', 'post', 'save', 'load'];   // (DEBUG is this device's own: open in a game)
 const setInGame = () => !results && typeof game !== 'undefined' && !!game && !game.over;
 const SET_TIP_Y = 598;   // the main page's one-line tip / note (popups: SET_POP.tipY)
 const SET_TIPS = {   // hover tips: ONE short line each, copy rules (plain, no parentheses / semicolons); functions = different text on / off
@@ -5112,8 +5108,8 @@ const TOUCH_HELP = [
 // the debug page: goes over the settings screen (DEBUG, bottom of the settings panel)
 let dbgUI = false;
 const DBG_PANEL = { x: 330, y: 50, w: 620, h: 650 };
-const DBG_BTNS = { hit: { x: 370, y: 140, w: 265, h: 54 }, fld: { x: 645, y: 140, w: 265, h: 54 }, mobile: { x: 370, y: 204, w: 265, h: 54 }, hash: { x: 645, y: 204, w: 265, h: 54 }, tools: { x: 370, y: 268, w: 265, h: 54 }, blit: { x: 645, y: 268, w: 265, h: 54 }, perf: { x: 370, y: 332, w: 265, h: 54 }, tick: { x: 645, y: 332, w: 265, h: 54 }, net: { x: 370, y: 396, w: 265, h: 54 }, gpu: { x: 645, y: 396, w: 265, h: 54 }, dyn: { x: 370, y: 460, w: 265, h: 54 }, store: { x: 645, y: 460, w: 265, h: 54 }, turn: { x: 370, y: 522, w: 85, h: 48 }, turnTex: { x: 459, y: 522, w: 85, h: 48 }, shadow: { x: 553, y: 522, w: 85, h: 48 }, crowd: { x: 642, y: 522, w: 85, h: 48 }, res: { x: 736, y: 522, w: 85, h: 48 }, menuRes: { x: 825, y: 522, w: 85, h: 48 }, edge: { x: 370, y: 578, w: 130, h: 48 }, marks: { x: 504, y: 578, w: 130, h: 48 }, lock: { x: 638, y: 578, w: 150, h: 48 }, pops: { x: 792, y: 578, w: 118, h: 48 }, back: { x: 736, y: 636, w: 174, h: 46 }, zones: { x: 370, y: 636, w: 174, h: 46 }, routes: { x: 553, y: 636, w: 174, h: 46 } };   // (zones / routes = the DBG_OV field overlay)
-const DBG_OV = { zones: false, routes: false, live: null, key: -1, n: 0 };   // debug overlay (not saved): ZONES = each zone defender's area + man lines + the coverage, ROUTES = every route + the combos; live and in replays (rec.kits.dbg)   // (phase 5: edge / marks / lock = PHONE_TEST.edge, PHONE_TEST.marks, FPS_CAP.gapLock)   // (v0.70: turn / shadow / res = PHONE_TEST)   // (dyn = ADAPTIVE: LAST GAME readout)   // (perf = the frame-time readout, see PERF_HUD; net = FAKE LAG for testing online, see NET_SIM)
+const DBG_BTNS = { hit: { x: 370, y: 140, w: 265, h: 54 }, fld: { x: 645, y: 140, w: 265, h: 54 }, mobile: { x: 370, y: 204, w: 265, h: 54 }, hash: { x: 645, y: 204, w: 265, h: 54 }, tools: { x: 370, y: 268, w: 265, h: 54 }, blit: { x: 645, y: 268, w: 265, h: 54 }, perf: { x: 370, y: 332, w: 265, h: 54 }, tick: { x: 645, y: 332, w: 265, h: 54 }, net: { x: 370, y: 396, w: 265, h: 54 }, gpu: { x: 645, y: 396, w: 265, h: 54 }, dyn: { x: 370, y: 460, w: 265, h: 54 }, store: { x: 645, y: 460, w: 265, h: 54 }, turn: { x: 370, y: 522, w: 85, h: 48 }, turnTex: { x: 459, y: 522, w: 85, h: 48 }, shadow: { x: 553, y: 522, w: 85, h: 48 }, res: { x: 736, y: 522, w: 85, h: 48 }, edge: { x: 370, y: 578, w: 130, h: 48 }, pops: { x: 792, y: 578, w: 118, h: 48 }, back: { x: 736, y: 636, w: 174, h: 46 }, zones: { x: 370, y: 636, w: 174, h: 46 }, routes: { x: 553, y: 636, w: 174, h: 46 } };   // (zones / routes = the DBG_OV field overlay)
+const DBG_OV = { zones: false, routes: false, live: null, key: -1, n: 0 };   // debug overlay (not saved): ZONES = each zone defender's area + man lines + the coverage, ROUTES = every route + the combos; live and in replays (rec.kits.dbg)   // (edge / marks / lock = PHONE_TEST.edge, PHONE_TEST.marks, FPS_CAP.gapLock)   // (turn / shadow / res = PHONE_TEST)   // (dyn = ADAPTIVE: LAST GAME readout)   // (perf = the frame-time readout, see PERF_HUD; net = FAKE LAG for testing online, see NET_SIM)
 function drawDebug() {
   ctx.fillStyle = 'rgba(0,0,0,0.55)'; ctx.fillRect(0, 0, W, H); uiModal();
   if (dbgUI === 'dyn') { if (devOn()) return DEV.drawDynDebug(); dbgUI = true; }   // (dev build: ADAPTIVE: LAST GAME)
@@ -5124,19 +5120,19 @@ function drawDebug() {
   menuBtn(DBG_BTNS.store, 'STORAGE', Y, 24);   // (what is using this device's save space: storeReport)
   menuBtn(DBG_BTNS.hit, `HITBOXES: ${SETTINGS.hitboxes ? 'ON' : 'OFF'}`, Y, 20);
   menuBtn(DBG_BTNS.mobile, `MOBILE: ${TUI.on ? 'ON' : 'OFF'}`, Y, 20);
-  menuBtn(DBG_BTNS.fld, `FIELD: ${FIELD_CACHE.on ? 'CACHE' : 'LIVE'}`, Y, 20); menuBtn(DBG_BTNS.hash, `HASH TICKS: ${PHONE_TEST.noHash ? 'OFF' : 'ON'}`, Y, 20);   // (v0.74 white-line hunt: the field drawn live every frame / the hash ticks skipped; not saved)
+  menuBtn(DBG_BTNS.fld, `FIELD: ${FIELD_CACHE.on ? 'CACHE' : 'LIVE'}`, Y, 20); menuBtn(DBG_BTNS.hash, `HASH TICKS: ${PHONE_TEST.noHash ? 'OFF' : 'ON'}`, Y, 20);   // (the field drawn live every frame / the hash ticks skipped; not saved)
   menuBtn(DBG_BTNS.tools, `HIDE TOOLS: ${SETTINGS.hideTools ? 'ON' : 'OFF'}`, Y, 20);
-  menuBtn(DBG_BTNS.blit, `FIELD BLIT: ${PHONE_TEST.blit}`, Y, 20); menuBtn(DBG_BTNS.tick, `TICK PATHS: ${PHONE_TEST.tickPath ? 'ON' : 'OFF'}`, Y, 20);   // (v0.74 white-line hunt 2, PHONE_TEST.blit / tickPath)   // (the start screen's ANIMATION LIBRARY + TEST MODE)
+  menuBtn(DBG_BTNS.blit, `FIELD BLIT: ${PHONE_TEST.blit}`, Y, 20); menuBtn(DBG_BTNS.tick, `TICK PATHS: ${PHONE_TEST.tickPath ? 'ON' : 'OFF'}`, Y, 20);   // (white-line hunt 2, PHONE_TEST.blit / tickPath)   // (the start screen's ANIMATION LIBRARY + TEST MODE)
   menuBtn(DBG_BTNS.perf, `FRAME TIMES: ${SETTINGS.perfHud ? 'ON' : 'OFF'}`, Y, 20);   // (fps + update / draw ms in a corner of every screen)
   menuBtn(DBG_BTNS.net, `FAKE LAG: ${SETTINGS.netSim || 'OFF'}`, Y, 24);   // (online test bench: delays / drops what this device receives)
-  menuBtn(DBG_BTNS.gpu, 'GPU: ' + PHONE_TEST.gpu, Y, 20); menuBtn(DBG_BTNS.turn, 'TURN\n' + PHONE_TEST.turn, Y, 16); menuBtn(DBG_BTNS.turnTex, 'TURN TEX\n' + PHONE_TEST.turnTex, Y, 16); menuBtn(DBG_BTNS.shadow, 'SHADOW\n' + PHONE_TEST.shadow, Y, 16); menuBtn(DBG_BTNS.crowd, 'CROWD\n' + (CROWD_AI.on ? 'ON' : 'OLD'), Y, 16); menuBtn(DBG_BTNS.res, 'RES\n' + PHONE_TEST.res, Y, 16); menuBtn(DBG_BTNS.menuRes, 'MENU RES\n' + PHONE_TEST.menuRes, Y, 16);   // (resolution job: turn / res halved for TURN TEX / MENU RES)   // (v0.70 phone test switches, not saved)
-  menuBtn(DBG_BTNS.edge, 'EDGE: ' + PHONE_TEST.edge, Y, 18); menuBtn(DBG_BTNS.marks, 'MARKS: ' + PHONE_TEST.marks, Y, 18); menuBtn(DBG_BTNS.lock, 'FPS LOCK: ' + (FPS_CAP.gapLock ? 'OLD' : 'PAINT'), Y, 18); menuBtn(DBG_BTNS.pops, 'POPS: ' + (ANIM_FIX.log ? window.POSE_POPS : 'OFF'), Y, 18);   // (v0.83 POSE POPS: the pose pop logger, ANIM_FIX.log)   // (phase 5 phone switches, not saved)
+  menuBtn(DBG_BTNS.gpu, 'GPU: ' + PHONE_TEST.gpu, Y, 20); menuBtn(DBG_BTNS.turn, 'TURN\n' + PHONE_TEST.turn, Y, 16); menuBtn(DBG_BTNS.turnTex, 'TURN TEX\n' + PHONE_TEST.turnTex, Y, 16); menuBtn(DBG_BTNS.shadow, 'SHADOW\n' + PHONE_TEST.shadow, Y, 16); menuBtn(DBG_BTNS.res, 'RES\n' + PHONE_TEST.res, Y, 16);   // (turn / res halved for TURN TEX / MENU RES)   // (phone test switches, not saved)
+  menuBtn(DBG_BTNS.edge, 'EDGE: ' + PHONE_TEST.edge, Y, 18); menuBtn(DBG_BTNS.pops, 'POPS: ' + (ANIM_FIX.log ? window.POSE_POPS : 'OFF'), Y, 18);   // (POSE POPS: the pose pop logger, ANIM_FIX.log)   // (phone switches, not saved)
   menuBtn(DBG_BTNS.zones, `ZONES: ${DBG_OV.zones ? 'ON' : 'OFF'}`, Y, 18); menuBtn(DBG_BTNS.routes, `ROUTES: ${DBG_OV.routes ? 'ON' : 'OFF'}`, Y, 18);
   menuBtn(DBG_BTNS.back, 'DONE', Y, 24);
 }
 function drawStoreDebug() {   // DEBUG > STORAGE: storeReport, per slot and the biggest keys
   const R = DBG_STORE || (DBG_STORE = storeReport(true)); if (!R.parts) R.parts = saveParts(true);
-  if (R.big === undefined) { R.big = null; bigReport().then(b => { R.big = b; console.table(b.keys.map(x => ({ key: x.k, MB: +(x.n / 1048576).toFixed(3) }))); console.warn('database:', b.on ? 'on' : 'off', 'persisted:', b.pers); }); }   // (device storage job: the database's keys, read when the page opens)
+  if (R.big === undefined) { R.big = null; bigReport().then(b => { R.big = b; console.table(b.keys.map(x => ({ key: x.k, MB: +(x.n / 1048576).toFixed(3) }))); console.warn('database:', b.on ? 'on' : 'off', 'persisted:', b.pers); }); }   // (the database's keys, read when the page opens)
   if (R.big === null) menuMoving = true;   // (keeps painting until the database answers)
   resPanel(150, 70, 980, 560, [['STORAGE: ' + mbOf(R.total) + ' USED', null]], RES.bright);
   ctx.textAlign = 'left'; ctx.textBaseline = 'middle';
@@ -5151,7 +5147,7 @@ function drawStoreDebug() {   // DEBUG > STORAGE: storeReport, per slot and the 
   menuBtn({ x: 515, y: 556, w: 250, h: 56 }, 'BACK', IN_GAME_PAPER.yellow, 22);
 }
 let DBG_STORE = null;   // (the report, made when the page opens)
-function saveParts(log) {   // save-size job: the loaded slot's stored save (= buildSave's data as written) by part, plain JSON characters, biggest first
+function saveParts(log) {   // the loaded slot's stored save (= buildSave's data as written) by part, plain JSON characters, biggest first
   let d = null; try { d = curSlot != null && curSlot >= 0 ? lsJson(localStorage.getItem(SLOT_KEY(curSlot))) : null; } catch (e) {}
   if (!d) return [];
   const out = [], len = v => { try { return JSON.stringify(v === undefined ? null : v).length; } catch (e) { return 0; } }, w = d.world || {};
@@ -5162,8 +5158,8 @@ function saveParts(log) {   // save-size job: the loaded slot's stored save (= b
   if (log) console.table(out.map(x => ({ part: x.part, KB: +(x.n / 1024).toFixed(1) })));
   return out;
 }
-function phoneTestNext(k) {   // (v0.70: the DEBUG page's phone test cyclers; the console can set PHONE_TEST.* the same way, then call this with no key to apply)
-  const T = PHONE_TEST, L = { turn: T.turns, shadow: T.shadows, res: T.ress, gpu: T.gpus, menuRes: T.menuRess, turnTex: T.turnTexs }[k];
+function phoneTestNext(k) {   // (the DEBUG page's phone test cyclers; the console can set PHONE_TEST.* the same way, then call this with no key to apply)
+  const T = PHONE_TEST, L = { turn: T.turns, shadow: T.shadows, res: T.ress, gpu: T.gpus, turnTex: T.turnTexs }[k];
   if (L) T[k] = L[(L.indexOf(T[k]) + 1) % L.length];
   btnSprClear(); fitScreen();   // (baked buttons keep the old blur; a pinned scale applies at once)
 }
@@ -5179,12 +5175,9 @@ function debugClick(p) {
   else if (inBtn(p, DBG_BTNS.perf)) SETTINGS.perfHud = !SETTINGS.perfHud;
   else if (inBtn(p, DBG_BTNS.net)) netSimNext();
   else if (inBtn(p, DBG_BTNS.gpu)) phoneTestNext('gpu');
-  else if (inBtn(p, DBG_BTNS.crowd)) CROWD_AI.on = !CROWD_AI.on;   // (prompt 3: crowd logic ON / OLD = the old flat crowd; sound only, not saved)
-  else if (inBtn(p, DBG_BTNS.menuRes) || inBtn(p, DBG_BTNS.turnTex)) phoneTestNext(inBtn(p, DBG_BTNS.menuRes) ? 'menuRes' : 'turnTex');   // (menuRes applies on the next frame (frame()'s hi rule))
-  else if (inBtn(p, DBG_BTNS.edge)) { PHONE_TEST.edge = PHONE_TEST.edge === 'INSET' ? 'AS IS' : 'INSET'; fitScreen(); }   // (phase 5: the turned page clear of the status bar / as before)
-  else if (inBtn(p, DBG_BTNS.marks)) PHONE_TEST.marks = PHONE_TEST.marks === 'LIVE' ? 'OLD' : 'LIVE';   // (phase 5: the field cache is baked again on the next frame (its nm key))
-  else if (inBtn(p, DBG_BTNS.pops)) { ANIM_FIX.log = !ANIM_FIX.log; window.POSE_POPS = 0; }   // (v0.83: [POP] lines in the console, the count on the button)
-  else if (inBtn(p, DBG_BTNS.lock)) { FPS_CAP.gapLock = !FPS_CAP.gapLock; fpsCap.lock = false; fpsCap.over = 0; }   // (phase 5: OLD = late gaps alone may lock 30)
+  else if (inBtn(p, DBG_BTNS.turnTex)) phoneTestNext('turnTex');
+  else if (inBtn(p, DBG_BTNS.edge)) { PHONE_TEST.edge = PHONE_TEST.edge === 'INSET' ? 'AS IS' : 'INSET'; fitScreen(); }   // (the turned page clear of the status bar / as before)
+  else if (inBtn(p, DBG_BTNS.pops)) { ANIM_FIX.log = !ANIM_FIX.log; window.POSE_POPS = 0; }   // ([POP] lines in the console, the count on the button)
   else if (inBtn(p, DBG_BTNS.turn) || inBtn(p, DBG_BTNS.shadow) || inBtn(p, DBG_BTNS.res)) phoneTestNext(inBtn(p, DBG_BTNS.turn) ? 'turn' : inBtn(p, DBG_BTNS.shadow) ? 'shadow' : 'res');
   else if (inBtn(p, DBG_BTNS.mobile)) { DEVICE.mobile = !TUI.on; saveDevice(); tuiSet(DEVICE.mobile); devFixed = true; KB_TOUCH = DEVICE.mobile; }   // (touch controls: on by default on a phone / tablet, off on a PC; this overrides that)
   else if (inBtn(p, DBG_BTNS.zones)) { DBG_OV.zones = !DBG_OV.zones; DBG_OV.key = -1; }
@@ -5298,9 +5291,9 @@ function setSearchKey(e) { return !!(typeof settingsOpen !== 'undefined' && sett
 // the halftime show's settings page (HALFTIME SHOW in settings): the master switch and one per segment (SETTINGS.halftime / SETTINGS.ht)
 let htUI = false;
 const HT_SEGS = [['highlights', 'HIGHLIGHTS'], ['league', 'AROUND THE LEAGUE'], ['road', 'THE ROAD HERE'], ['historic', 'HISTORIC STATS'], ['qb', 'QB COMPARISON'], ['def', 'DEFENSE COMPARISON'], ['match', 'MATCHUP SPOTLIGHT'],
-  ['title', 'PLAYOFF TITLE'], ['path', 'PLAYOFF ROAD'], ['stars', 'BOWL STARS']];   // (v0.79 road = halftime of a playoff game; title / path / stars = the playoff pregame)
+  ['title', 'PLAYOFF TITLE'], ['path', 'PLAYOFF ROAD'], ['stars', 'BOWL STARS']];   // (road = halftime of a playoff game; title / path / stars = the playoff pregame)
 const HT_PANEL = { x: 330, y: 64, w: 620, h: 600 };
-const HT_BTNS = { master: { x: 370, y: 126, w: 540, h: 50 }, segs: HT_SEGS.map((s, i) => ({ k: s[0], x: 390, y: 190 + i * 54, w: 500, h: 44 })), back: { x: 370, y: 604, w: 540, h: 46 } };   // (v0.79 seven rows a page)
+const HT_BTNS = { master: { x: 370, y: 126, w: 540, h: 50 }, segs: HT_SEGS.map((s, i) => ({ k: s[0], x: 390, y: 190 + i * 54, w: 500, h: 44 })), back: { x: 370, y: 604, w: 540, h: 46 } };   // (seven rows a page)
 // (htUI = 'half' or 'pre': the pregame show has the same page with its four stat segments, SETTINGS.pregame / SETTINGS.pg)
 const htSegs = () => htUI === 'pre' ? HT_SEGS.filter(s => ['title', 'path', 'stars', 'historic', 'qb', 'def', 'match'].includes(s[0])) : HT_SEGS.filter(s => !['title', 'path', 'stars'].includes(s[0]));
 const htMasterKey = () => htUI === 'pre' ? 'pregame' : 'halftime', htSegKey = () => htUI === 'pre' ? 'pg' : 'ht', htSegOn = k => htUI === 'pre' ? pgOn(k) : htOn(k);
@@ -5328,7 +5321,7 @@ function drawSettingsMain() {
   resPanel(SET_MAIN.x, SET_MAIN.y, SET_MAIN.w, SET_MAIN.h, [['SETTINGS', null]], RES.bright);
   const B = SET_BTNS;
   const Y = IN_GAME_PAPER.yellow;   // (the settings buttons are yellow, to stand out from the white panels)
-  { const lock = setInGame(); for (const k of SET_GAME_LOCK) B[k].lockGrey = lock; if (simDefLocked()) B.simDef.lockGrey = true; } if (ftDefLock()) B.simDef.lockGrey = true;   // (big job: two players on a phone = CPU DEFENSE locked on; field tutorial: until the defense card is answered)   // opened from the pause menu: what would change this game is a flat grey scrap that doesn't move (menuBtn)
+  { const lock = setInGame(); for (const k of SET_GAME_LOCK) B[k].lockGrey = lock; if (simDefLocked()) B.simDef.lockGrey = true; } if (ftDefLock()) B.simDef.lockGrey = true;   // (two players on a phone = CPU DEFENSE locked on; field tutorial: until the defense card is answered)   // opened from the pause menu: what would change this game is a flat grey scrap that doesn't move (menuBtn)
   menuBtn(B.save, 'SAVE GAME', canSave() ? Y : '#a9a9a9', 24, null, canSave());
   menuBtn(B.load, 'LOAD GAME', hasSave() && !tut ? Y : '#a9a9a9', 24, null, hasSave() && !tut);
   for (const c of SET_CATS) {   // the category objects, each laid a little crooked on the desk
@@ -5406,11 +5399,11 @@ function setLocks(keys) {   // a padlock in the corner of each locked setting on
 }
 function setTipLine(y, x, w) {   // the note (LOCKED...) or a one-line tip for the setting under the mouse
   ctx.textAlign = 'center'; ctx.textBaseline = 'middle';
-  if (settingsNote && performance.now() - settingsNote.t0 >= 2500) settingsNote = null;   // (v0.55: gone once shown: no clock read after)
+  if (settingsNote && performance.now() - settingsNote.t0 >= 2500) settingsNote = null;   // (gone once shown: no clock read after)
   if (settingsNote) { ctx.font = 'bold 17px monospace'; ctx.fillStyle = RES.gold; ctx.fillText(settingsNote.text, x, y); return; }
   const keys = setCatKeys(), popTop = !setCat || !(dbgUI || htUI || spdUI);
   const hk = popTop && hoverPt && Object.keys(SET_TIPS).find(k => keys.includes(k) && inBtn(hoverPt, SET_BTNS[k]));
-  if (hk) {}   // (v0.78 clean-up: the small hover tip under the setting is no longer drawn; SET_TIPS stays for the settings search)
+  if (hk) {}   // (the small hover tip under the setting is no longer drawn; SET_TIPS stays for the settings search)
 }
 function drawQtrRow(b) {   // the quarter length: a slider, 1-8 minutes
   menuBtn(b, '', IN_GAME_PAPER.yellow, 24, q => {
@@ -5481,7 +5474,7 @@ const DBTN = { mDyn: { x: 70, y: 100, w: 170, h: 54 }, mPre: { x: 250, y: 100, w
 const DLIST = { top: 96, bottom: 652, bx: 935, bw: 175 };
 // (in a franchise the page edits DIFFV; in the menus it edits the defaults a new career starts with: SETTINGS.diffMode / diffSliders)
 const MENU_DIFF = { get mode() { return SETTINGS.diffMode; }, set mode(v) { SETTINGS.diffMode = v; }, get sliders() { return SETTINGS.diffSliders || (SETTINGS.diffSliders = {}); }, set sliders(v) { SETTINGS.diffSliders = v; }, get masters() { return SETTINGS.diffMasters || (SETTINGS.diffMasters = diffMastersAt(0.5)); }, set masters(v) { SETTINGS.diffMasters = v; } };
-const diffSt = () => inSave() ? DIFFV : exhibition ? exDiff() : MENU_DIFF;   // (v0.73: a scrimmage edits its own, SETTINGS.exDiff)
+const diffSt = () => inSave() ? DIFFV : exhibition ? exDiff() : MENU_DIFF;   // (a scrimmage edits its own, SETTINGS.exDiff)
 const diffUiMode = () => exhibition ? (exDiff().mode === 'custom' ? 'custom' : 'preset') : ['dynamic', 'custom'].includes(diffSt().mode) ? diffSt().mode : 'preset';
 const diffCanEdit = () => !tut && (diffSettable() || inSave());   // (a franchise can change it anywhere, the pause menu too)
 const diffUiPreset = () => exhibition ? exhibition.diff || SETTINGS.difficulty : SETTINGS.difficulty;
@@ -5619,7 +5612,7 @@ function diffMasterRow(M, y, h, m) {   // a master: arrow (opens its sliders), l
 }
 function diffToggle(M) { if (diffMSliders(M).length) diffUI.open[M.id] = !diffUI.open[M.id]; }
 function diffClick(p) {
-  const D = DBTN, B = SET_BTNS;
+  const D = DBTN;
   if (inBtn(p, D.back)) { if (diffUI.car) settingsOpen = false; diffUI = null; return; }   // (car = opened from the new career screen: straight back to it)
   if (inBtn(p, D.mDyn)) return diffSetMode('dynamic');
   if (inBtn(p, D.mPre)) return diffSetMode('preset');
@@ -5663,7 +5656,7 @@ function settingsClick(p) {
   if (QS && !QS.full) { qsClick(p); return; }
   if (!diffUI) setCatLayout();
   if (!diffUI && !dbgUI && bkupFan(p)) return;   // (BACKUP FOLDER's CHANGE / STOP popup)
-  if (!diffUI && !dbgUI && !spdUI && !htUI && simDefLocked() && setCatKeys().includes('simDef') && inBtn(p, SET_BTNS.simDef)) { note('ON FOR TWO PLAYERS ON A PHONE'); return; }   // (big job)
+  if (!diffUI && !dbgUI && !spdUI && !htUI && simDefLocked() && setCatKeys().includes('simDef') && inBtn(p, SET_BTNS.simDef)) { note('ON FOR TWO PLAYERS ON A PHONE'); return; }
   if (!diffUI && !dbgUI && !spdUI && !htUI && setInGame() && SET_GAME_LOCK.some(k => setCatKeys().includes(k) && inBtn(p, SET_BTNS[k]))) { note('LOCKED DURING A GAME'); return; }
   if (diffUI) { diffClick(p); return; }
   if (dbgUI) { debugClick(p); return; }
@@ -5681,8 +5674,8 @@ function settingsClick(p) {
   if (keysOn && inBtn(p, KEY_RESET)) { SETTINGS.binds = {}; buildRemap(); }
   else if (inBtn(p, B.qtr)) { qtrDrag = true; setQtrFromX(p.x); }
   else if (inBtn(p, B.setup)) { qsOpen(false); return; }
-  else if (inBtn(p, B.flags)) { const k = refKey('penalties'); SETTINGS[k] = !refSet('penalties'); }   // (v0.68 PENALTIES)
-  else if (inBtn(p, B.booth)) { const k = refKey('booth'); SETTINGS[k] = !refSet('booth'); }   // (v0.68 BOOTH REVIEW + challenges)   // (RUN SETUP QUESTIONS again: `// --- coaching questionnaire`)
+  else if (inBtn(p, B.flags)) { const k = refKey('penalties'); SETTINGS[k] = !refSet('penalties'); }   // (PENALTIES)
+  else if (inBtn(p, B.booth)) { const k = refKey('booth'); SETTINGS[k] = !refSet('booth'); }   // (BOOTH REVIEW + challenges)   // (RUN SETUP QUESTIONS again: `// --- coaching questionnaire`)
   else if (inBtn(p, B.inj)) SETTINGS.injuries = !SETTINGS.injuries;
   else if (inBtn(p, B.pinj)) SETTINGS.pracInjuries = SETTINGS.pracInjuries === false;
   else if (inBtn(p, B.wx)) SETTINGS.weather = SETTINGS.weather === false;   // (takes effect next game)
@@ -5716,14 +5709,14 @@ function settingsClick(p) {
   else if (main && inBtn(p, SET_RESET)) { if (setResetAt && performance.now() - setResetAt < SET_RESET.sure * 1000) { setResetAt = 0; setResetAll(); return; } setResetAt = performance.now(); return; }
   else if (inBtn(p, B.dark)) SETTINGS.darkMode = !SETTINGS.darkMode;
   else if (inBtn(p, B.lite)) SETTINGS.liteMode = gfxNext();
-  else if (inBtn(p, B.fps)) { SETTINGS.fps = FPS_MODES[(FPS_MODES.indexOf(SETTINGS.fps || 'AUTO') + 1) % FPS_MODES.length]; fpsCap.lock = false; fpsCap.over = 0; }   // (v0.62 FRAME RATE: phones only, see FPS_CAP)
+  else if (inBtn(p, B.fps)) { SETTINGS.fps = FPS_MODES[(FPS_MODES.indexOf(SETTINGS.fps || 'AUTO') + 1) % FPS_MODES.length]; fpsCap.lock = false; fpsCap.over = 0; }   // (FRAME RATE: phones only, see FPS_CAP)
   else if (inBtn(p, B.side)) { SETTINGS.sideline = SL_MODES[(SL_MODES.indexOf(SETTINGS.sideline || 'ALL') + 1) % SL_MODES.length]; slSetting(); }
   else if (inBtn(p, B.post)) SETTINGS.post = SETTINGS.post === false;   // (the Paper Passer Post: newspaper, story arcs and midweek events; franchise only)
-  else if (inBtn(p, B.notes)) ftNotesSet(SETTINGS.coachNotes === false);   // (v0.77 COACH NOTES: off = no lessons / notes / reminders, everything open for good)
+  else if (inBtn(p, B.notes)) ftNotesSet(SETTINGS.coachNotes === false);   // (COACH NOTES: off = no lessons / notes / reminders, everything open for good)
   else if (inBtn(p, B.ktips)) SETTINGS.hideKeyTips = !SETTINGS.hideKeyTips;   // (the in-game key tips, top left)
-  else if (inBtn(p, B.recPop)) SETTINGS.hideRecPop = !SETTINGS.hideRecPop;   // (v0.52: the home screen's RECORD BOOK popup; the Post still reports every record)
+  else if (inBtn(p, B.recPop)) SETTINGS.hideRecPop = !SETTINGS.hideRecPop;   // (the home screen's RECORD BOOK popup; the Post still reports every record)
   else if (inBtn(p, B.batPop)) SETTINGS.hideBattlePop = !SETTINGS.hideBattlePop;
-  else if (inBtn(p, B.shw)) SETTINGS.shows = SETTINGS.shows === 'SHORT' ? 'FULL' : 'SHORT';   // (v0.79 SHOWS: FULL / SHORT, looks only)
+  else if (inBtn(p, B.shw)) SETTINGS.shows = SETTINGS.shows === 'SHORT' ? 'FULL' : 'SHORT';   // (SHOWS: FULL / SHORT, looks only)
   else if (inBtn(p, B.ann)) { SETTINGS.announcers = SETTINGS.announcers === false; if (SETTINGS.announcers === false) annClear(true); }   // (ANNOUNCERS: off = annSay returns at once)
   else if (inBtn(p, B.flash)) SETTINGS.flashes = SETTINGS.flashes === false;   // (lightning flashes on screen; thunder and the storm's effects stay)
   else if (inBtn(p, B.ht)) htUI = 'half';
@@ -5751,7 +5744,7 @@ function leagueReset() {
 }
 const CAREER_KEEP = ['first', 'last', 'face', 'team', 'fav', 'hire', 'origin', 'focus', 'roll', 'sel', 'dd', 'nameErr', 'sig', 'react', 'lg'];
 function careerReset() { for (const k of Object.keys(career)) if (!CAREER_KEEP.includes(k)) delete career[k]; career.tut = career.tut || {}; }
-const wsSaveIdent = () => (WSE.prv ? WSE.prvWas : WSE.cur) || null;   // (v0.81 LEAD: a save written while the new-career locker previewed another league took that league's names / logos into the OLD franchise: a save keeps its own identity)
+const wsSaveIdent = () => (WSE.prv ? WSE.prvWas : WSE.cur) || null;   // (LEAD: a save written while the new-career locker previewed another league took that league's names / logos into the OLD franchise: a save keeps its own identity)
 function buildSave() { choreFlush('buildSave'); sideCheck('buildSave');
   syncPre();
   const stars = {}, mt = matchFixed({ ...MATCH });
@@ -5763,7 +5756,7 @@ function buildSave() { choreFlush('buildSave'); sideCheck('buildSave');
                  live: !results && !game.over && preSnap ? preSnap : suspended && suspended.pre || null,   // (a game you left stays in THIS save: autosaves from the menus keep it)
                  liveDiff: suspended ? suspended.diff || null : null,
                  // (after the draft: where the offseason is, so a load picks up at free agency instead of starting it over)
-                 off: season && season.offseason && OFF && (OFF.draftDone || draftSaving()) ? { tut: OFF.tut, shown: OFF.shown, confDone: OFF.confDone, retiredYou: OFF.retiredYou, retiredLg: OFF.retiredLg, leagueDone: OFF.leagueDone, draftDone: !!OFF.draftDone, draft: OFF.draftDone ? undefined : draftSaveOf(OFF.draft) } : null };   // (v0.75: a draft in progress too, pick by pick: draftSaveOf / draftLoadOf in 09)
+                 off: season && season.offseason && OFF && (OFF.draftDone || draftSaving()) ? { tut: OFF.tut, shown: OFF.shown, confDone: OFF.confDone, retiredYou: OFF.retiredYou, retiredLg: OFF.retiredLg, leagueDone: OFF.leagueDone, draftDone: !!OFF.draftDone, draft: OFF.draftDone ? undefined : draftSaveOf(OFF.draft) } : null };   // (a draft in progress too, pick by pick: draftSaveOf / draftLoadOf in 09)
   return data;
 }
 
@@ -5782,7 +5775,7 @@ function ioDrawToast() {
   ctx.fillStyle = T.bad ? '#ff8a80' : '#9be7a0'; ctx.fillText(T.text, W / 2, H - 77);
   ctx.restore();
 }
-// save-size job: exported files are gzipped where CompressionStream exists, still named .json (a phone's file picker filters on the .json the import
+// exported files are gzipped where CompressionStream exists, still named .json (a phone's file picker filters on the .json the import
 // asks for; a .json.gz can be greyed out there); the import sniffs the gzip magic bytes (1f 8b) and reads old plain files and new ones alike.
 async function ioFileBlob(kind, data) {   // -> the export's Blob (gzipped when possible); also the backup folder's file
   const txt = JSON.stringify({ app: IO.app, kind, v: IO.ver, t: Date.now(), data });
@@ -5840,10 +5833,10 @@ const SYNC = { owner: 'paperpasserplaytester', repo: 'paper-passer-saves', branc
   user: /^[a-z0-9_]{3,16}$/, minPass: 6,
   light: ['pocketPasser.settings', 'pocketPasser.koTipSeen', 'pocketPasser.offTut', 'pocketPasser.draftTut', 'pocketPasser.coach', 'pocketPasser.coldDone', 'pocketPasser.introDone'] };   // keys that don't count as "this device has data" when signing in
 const SYNC_KEY = 'pocketPasser.account';   // this device's sign-in (never synced)
-// v0.70: syncDirty = a pocketPasser.* key (other than the sign-in) was written or removed since syncNow last bundled; a clean check skips the bundle + hash and only asks the cloud.
+// syncDirty = a pocketPasser.* key (other than the sign-in) was written or removed since syncNow last bundled; a clean check skips the bundle + hash and only asks the cloud.
 // Set by a hook on localStorage's setItem / removeItem, so no write can be missed. Starts true: the first check after a load always bundles
 let syncDirty = true;
-var syncKT = {};   // v0.78: when each pocketPasser.* key was last written here (ms), kept with the sign-in as acct.kt at every sync: the newest side wins a key both changed
+var syncKT = {};   // when each pocketPasser.* key was last written here (ms), kept with the sign-in as acct.kt at every sync: the newest side wins a key both changed
 (function () {
   const P = Storage.prototype, set0 = P.setItem, rem0 = P.removeItem, mark = (s, k) => { if (s === window.localStorage && typeof k === 'string' && k.startsWith('pocketPasser.') && k !== SYNC_KEY) { syncDirty = true; syncKT[k] = Date.now(); } };
   P.setItem = function (k, v) { mark(this, k); return set0.call(this, k, v); };
@@ -5882,7 +5875,7 @@ function syncMerge(L, C, base, lkt, ckt, ct, at) {
   const M = {}, MC = {}, keys = new Set([...Object.keys(L), ...Object.keys(C)]), slots = []; let took = false, push = false;
   const from = {};   // key -> 'l' | 'c' | 'x' (both: the choice)
   for (const k of keys) {
-    if (k === SLOT_META || bigKey(k)) continue;   // (device storage job: a slot's stats are never merged: an old build's copies in the bundle are left out)
+    if (k === SLOT_META || bigKey(k)) continue;   // (a slot's stats are never merged: an old build's copies in the bundle are left out)
     if (k === ACH_KEY && L[k] != null && C[k] != null && L[k] !== C[k]) {   // (achievements: never newest-wins, a sticker earned on either device is kept)
       const v = achMerge(L[k], C[k]); M[k] = MC[k] = v; from[k] = 'x'; if (v !== L[k]) took = true; if (v !== C[k]) push = true; continue;
     }
@@ -5927,7 +5920,7 @@ async function acctKey(user, pass) {
   return b64(new Uint8Array(await crypto.subtle.exportKey('raw', k)));
 }
 const aesKey = raw => crypto.subtle.importKey('raw', unb64(raw), 'AES-GCM', false, ['encrypt', 'decrypt']);
-// v2 file (save-size job): gzip found almost nothing to squeeze in the LZW-packed keys (LZ_MARK text = 2-3 UTF-8 bytes a code), so before the gzip each
+// v2 file: gzip found almost nothing to squeeze in the LZW-packed keys (LZ_MARK text = 2-3 UTF-8 bytes a code), so before the gzip each
 // packed value goes in as its plain JSON text and its key is listed in `lz`; unseal packs them again (lzPack is deterministic: the identical string),
 // so `data` comes back as the very bundle that was sealed. Pack / unpack run in slices between awaits (syncSlices). An old build ignores v and gets
 // plain JSON strings for those keys: lsJson reads them and storeTidy packs them again, so it never misreads a v2 file.
@@ -5998,7 +5991,7 @@ function syncApply(data, first) {   // first = [key, value]: a small record writ
   const o = JSON.parse(data), old = JSON.parse(syncBundle());
   const wipe = () => Object.keys(JSON.parse(syncBundle())).forEach(k => localStorage.removeItem(k));
   let need = 0, fit = 0; for (const k in o) need += k.length + o[k].length;
-  const dev = syncSetDev();   // (v0.78: this device's looks / device settings stay its own)
+  const dev = syncSetDev();   // (this device's looks / device settings stay its own)
   try { wipe(); if (first) localStorage.setItem(first[0], first[1]); for (const k in o) { if (SYNC_DEV.includes(k) || bigKey(k)) continue; localStorage.setItem(k, o[k]); fit += k.length + o[k].length; } syncSetPatch(dev); }
   catch (e) {
     try { if (first) localStorage.removeItem(first[0]); wipe(); for (const k in old) localStorage.setItem(k, old[k]); } catch (e2) { console.error('sync: could not put the old data back', e2); }   // (the first record goes too: the old data must get its exact room back)
@@ -6010,7 +6003,7 @@ async function syncTake(data, sha, push, kh) {   // apply a cloud save (or a mer
   const prev = localStorage.getItem(SYNC_KEY);
   try {
     acct.sha = sha; acct.hash = push ? 'merge' : await bundleHash(data); acct.at = Date.now(); acct.kh = kh || syncKH(data); acct.kt = syncKTNow();   // (data is the other device's syncBundle: same sorted keys, so its hash = this device's after the apply)
-    syncApply(data, [SYNC_KEY, JSON.stringify(acct)]);   // (the sign-in record goes in first: acctStore swallows a full storage, which used to leave a fresh device signed out after the reload)
+    syncApply(data, [SYNC_KEY, JSON.stringify(acct)]);
   } catch (e) {
     sync.taking = false;
     try { if (prev) localStorage.setItem(SYNC_KEY, prev); else localStorage.removeItem(SYNC_KEY); } catch (e2) {}
@@ -6018,7 +6011,7 @@ async function syncTake(data, sha, push, kh) {   // apply a cloud save (or a mer
   }
   location.reload();
 }
-// device storage job: a slot's stats = their own sealed file beside the account's (<account>.s<N>.json, phase 2's v2 seal). Up: after a sync, the first slot
+// a slot's stats = their own sealed file beside the account's (<account>.s<N>.json, v2 seal). Up: after a sync, the first slot
 // whose saveMeta row's bt (when its stats last landed in a save) differs from what this device last sent (acct.bu) and is the data this device holds
 // (acct.bh). Down: a load of a slot whose bt is newer than the stats here fetches them inside the load chore, puts them in the database, then applies.
 async function bigPath(i) { return (await acctPath(acct.user)).replace(/\.json$/, `.s${i}.json`); }
@@ -6064,14 +6057,14 @@ async function syncUpload(sha) {   // overwrite the cloud with this device
 const syncMenu = () => typeof results !== 'undefined' && results && results.screen === 'start' && !settingsOpen && !slotUI && !teamPick && !offPop && !(typeof ONL !== 'undefined' && ONL.on);
 async function syncNow(manual) {   // the auto / SYNC NOW step
   if (!acct || !syncOn() || sync.busy || sync.wait) return;
-  if (!manual && syncInGame()) { sync.later = true; return; }   // (v0.74: nothing at all while a game is live (an online match too): syncGate runs it once the game is over)
+  if (!manual && syncInGame()) { sync.later = true; return; }   // (nothing at all while a game is live (an online match too): syncGate runs it once the game is over)
   if (sync.snooze && !manual) return;   // (a put-off choice: nothing is pushed or pulled until he asks)
   if (manual) { sync.offline = false; sync.snooze = null; }   // (SYNC NOW always tries once)
   if (!syncNetOk()) { sync.err = 'OFFLINE: WILL SYNC WHEN THE INTERNET IS BACK'; acctRender(); return; }
   sync.busy = true; sync.err = ''; acctRender();
   try {
     const path = await acctPath(acct.user); let local = null, h = acct.hash;
-    if (syncDirty || !acct.hash) { syncDirty = false; local = syncBundle(); h = await bundleHash(local); }   // (v0.70: nothing written since the last check = unchanged here, no bundle)
+    if (syncDirty || !acct.hash) { syncDirty = false; local = syncBundle(); h = await bundleHash(local); }   // (nothing written since the last check = unchanged here, no bundle)
     if (h !== acct.hash) {   // changed here: push (refused if another device wrote since)
       try { await syncUpload(acct.sha); }
       catch (e) {
@@ -6102,7 +6095,7 @@ async function syncMergeWith(c, f, local) {   // (syncNow) both sides changed si
 }
 const syncInGame = () => typeof results === 'undefined' || !results || (typeof ONL !== 'undefined' && ONL.on);   // (a game or an online match is live: no sync work)
 async function syncGate() {   // a pull / choice waits for the main menu (never mid-game)
-  if (sync.later && !sync.busy && !syncInGame()) { sync.later = false; syncNow(); return; }   // (v0.74: the sync a live game put off, once it is over)
+  if (sync.later && !sync.busy && !syncInGame()) { sync.later = false; syncNow(); return; }   // (the sync a live game put off, once it is over)
   const w = sync.wait;
   if (!w || sync.busy || !acct || !syncMenu()) return;
   if (w.kind === 'pull') {
@@ -6145,7 +6138,7 @@ async function acctChoose(useCloud) {
   if (c.pending) acct = { user: c.pending.user, key: c.pending.key, sha: c.sha, hash: null, at: 0 };
   sync.busy = true; U.note = sync.busyNote = useCloud ? 'LOADING CLOUD SAVE...' : 'UPLOADING...'; acctRender();
   try {
-    if (c.slots) {   // (v0.78: the merge decided every other key; this choice is only the slots changed on both sides)
+    if (c.slots) {   // (the merge decided every other key; this choice is only the slots changed on both sides)
       if (useCloud) { await syncTake(c.data, c.sha, c.pushC, c.kh); return; }
       if (c.mine !== c.local) { await syncTake(c.mine, c.sha, true, c.kh); return; }   // (keys from the cloud too: applied, then uploaded after the reload)
     }
@@ -6231,7 +6224,7 @@ function acctRender() {
   if (!syncOn()) h += p("Cloud sync isn't in this build yet.");
   else if (U.view === 'choose') {
     const c = U.choose;
-    if (c.slots) h += p(`Changed on both: ${esc(syncSlotNames(c.mine || c.local, c.slots))}. Keep which?`, 'var(--ink)') + p(`CLOUD, ${syncAgo(c.t)}`);   // (v0.78: everything else is merged already)
+    if (c.slots) h += p(`Changed on both: ${esc(syncSlotNames(c.mine || c.local, c.slots))}. Keep which?`, 'var(--ink)') + p(`CLOUD, ${syncAgo(c.t)}`);   // (everything else is merged already)
     else { h += p('This device and the cloud differ. Keep which one?', 'var(--ink)');
     h += p(`CLOUD, ${syncAgo(c.t)}: ${bundleInfo(c.data)}`) + p(`THIS DEVICE: ${bundleInfo(c.local)}`); }
     h += row(btn('cloud', 'USE CLOUD', P.blue), btn('upload', 'KEEP THIS DEVICE', P.green));
@@ -6279,10 +6272,10 @@ addEventListener('offline', () => { sync.offline = true; });
 addEventListener('online', () => { sync.offline = false; sync.err = ''; setTimeout(() => syncNow(), 1500); });
 // a player leaving (closing the tab, switching away, backing out to the menu) pushes the franchise to the cloud right then, not at the next 60 s tick
 function syncOnLeave() {   // (the tab hidden / closed: save + sync right away)
-  try { if (results && inSave() && !tut && !ONL.on) { if (curSlot === null) autoAssignSlot(); else saveToSlot(curSlot, true); } } catch (e) {}   // (v0.70: inSave = the franchise's own screens. On the start screen SETTINGS already hold the defaults again, and the leave saved it)
+  try { if (results && inSave() && !tut && !ONL.on) { if (curSlot === null) autoAssignSlot(); else saveToSlot(curSlot, true); } } catch (e) {}   // (inSave = the franchise's own screens. On the start screen SETTINGS already hold the defaults again, and the leave saved it)
   try { if (typeof syncNow === 'function' && acct) syncNow(); } catch (e) {}
 }
-// v0.70: leaving a franchise = ONE save (it used to be the leave's own + syncOnLeave's), never inside the click: saveSoon waits until the new page has painted
+// leaving a franchise = ONE save, never inside the click: saveSoon waits until the new page has painted
 // (LEAVE_WAIT frames; a hidden tab saves at once, rAF doesn't run there), then syncSoon pushes on a later task (never the save's frame)
 const LEAVE_WAIT = { frames: 2, syncMs: 200, maxMs: 1000 };   // frames painted before the save; ms after it to the sync; ms at most before saving anyway
 function saveSoon() { choreFlush('saveSoon');
@@ -6290,7 +6283,7 @@ function saveSoon() { choreFlush('saveSoon');
   if (i === null) { try { autoAssignSlot(); } catch (e) {} return syncSoon(); }   // (no slot yet: the picker may open, as before)
   // (the data is taken now, in the click: once the start screen is up, frame() puts the default settings back into SETTINGS, which the save holds by reference)
   let pre = null; try { pre = buildSave(); pre.world = { ...pre.world, settings: JSON.parse(JSON.stringify(SETTINGS)) }; } catch (e) {}
-  let done = false; const go = () => { if (done) return; done = true; try { if (curSlot === i) saveToSlot(i, true, undefined, pre || undefined); } catch (e) {} if (document.hidden) syncSoon(); else chore('save sync', syncSoon); };   // (v0.72: the sync after the save's chores)
+  let done = false; const go = () => { if (done) return; done = true; try { if (curSlot === i) saveToSlot(i, true, undefined, pre || undefined); } catch (e) {} if (document.hidden) syncSoon(); else chore('save sync', syncSoon); };   // (the sync after the save's chores)
   if (document.hidden) return go();
   let n = LEAVE_WAIT.frames; const step = () => { if (--n > 0 && !document.hidden) requestAnimationFrame(step); else go(); }; requestAnimationFrame(step);
   setTimeout(go, LEAVE_WAIT.maxMs);   // (frames held back by the browser: the save still happens)
@@ -6309,7 +6302,7 @@ let slotUI = null;    // the save / load screen: { mode: 'save' | 'load' | 'fran
 let slotMetaCache = null;
 function metaOfData(d) {
   const team = d.match.you, sc = ((d.world && d.world.teamStars) || {})[team] || { off: 3, def: 3 }, yrs = (d.league && d.league.year) || 1;
-  return { team, name: [d.career.first, d.career.last].filter(Boolean).join(' ') || 'Coach', face: d.career.face, off: sc.off, def: sc.def, year: nflYear(yrs), years: yrs, live: !!d.live, t: Date.now(), ...(d.world && d.world.ident && d.world.ident[team] ? { id: d.world.ident[team] } : {}) };   // (v0.81 id: a custom team's names / colours / logo, so the save screens show it)
+  return { team, name: [d.career.first, d.career.last].filter(Boolean).join(' ') || 'Coach', face: d.career.face, off: sc.off, def: sc.def, year: nflYear(yrs), years: yrs, live: !!d.live, t: Date.now(), ...(d.world && d.world.ident && d.world.ident[team] ? { id: d.world.ident[team] } : {}) };   // (a custom team's names / colours / logo, so the save screens show it)
 }
 const SLOT_LG = new Map();   // (a saved custom team's logo, baked once per spec)
 function slotLogo(m) { const id = m && m.id; if (!id) return null; const k = m.team + '|' + JSON.stringify(id.logo || id.src || ''); let c = SLOT_LG.get(k); if (c === undefined) { try { c = wsLogoFor(m.team, id) || null; } catch (e) { c = null; } SLOT_LG.set(k, c); } return c; }
@@ -6333,9 +6326,9 @@ function slotOrder() {
   return Array.from({ length: SLOTS }, (_, i) => i).sort((a, b) => (m[b] ? m[b].t || 0 : -1) - (m[a] ? m[a].t || 0 : -1) || a - b);
 }
 // storage clean-up: the per-franchise stat keys without a slot number (written while a new career has no slot yet; the league's
-// simulated lines alone are ~1.4 MB) and the leftovers of slots that hold no save. They used to pile up (and sync to every device)
+// simulated lines alone are ~1.4 MB) and the leftovers of slots that hold no save
 // until localStorage was full and new franchises could no longer save. keepBase: a franchise without a slot is still using them.
-const PHOTO_KEY = 'pocketPasser.photos';   // (v0.68: the Post's photos, one key a slot: photosSave / photosLoad in 13)
+const PHOTO_KEY = 'pocketPasser.photos';   // (the Post's photos, one key a slot: photosSave / photosLoad in 13)
 const SLOT_DATA_KEYS = [PST_KEY, LPST_KEY, REC_KEY, LGHL_KEY, HOF_KEY, CHOF_KEY, PHOTO_KEY];
 // --- big store (device storage job): each slot's stats keys (BIG.bases + '.N') live in the browser's own database (IndexedDB 'pocketPasser.big'),
 // as plain objects (structured clone, no lzPack). The game already keeps the loaded slot's copies in memory (PST, LPST, LGHL, HOF, CHOF, PHOTOS), so
@@ -6376,7 +6369,7 @@ function bigPut(k, v, keep) {   // (keep: the localStorage copy stays: bigMove r
 }
 const bigDel = k => bigOn() ? bigTx('readwrite', s => { s.delete(k); s.delete(IDBKeyRange.bound(`${k}|`, `${k}|~`)); }).catch(() => {}) : Promise.resolve();   // (its parts too)
 function bigDelSlot(i) { if (bigOn()) for (const b of BIG.bases()) bigDel(`${b}.${i}`); }
-function bigSave(k, v) {   // a write between saves (pstFinish, lpstSave, recSave, the halls of fame): true = queued; no database / not a slot key = the old localStorage write
+function bigSave(k, v) {   // a write between saves (pstFinish, lpstSave, recSave, the halls of fame): true = queued
   if (!bigOn() || !bigKey(k)) return lsTry(k, lsPacked(v));
   bigWrite(k, v).catch(e => { console.warn('big store: not saved', k, e); storeFails.push(k); note('STATS NOT SAVED: DEVICE STORAGE'); });
   return true;
@@ -6488,7 +6481,7 @@ function storeFull(what) {   // the STORAGE FULL note (settings line + a toast o
 function storeTidy(keepBase, light) {   // (light = a save's own tidy: the slot-less copies only; the repack of old plain values ran at load)
   try {
     if (!keepBase) for (const b of SLOT_DATA_KEYS) localStorage.removeItem(b);
-    for (let k = -1; k < SLOTS; k++) localStorage.removeItem(k < 0 ? REC_KEY : `${REC_KEY}.${k}`);   // (v0.69: the dead old records book: nothing reads it)
+    for (let k = -1; k < SLOTS; k++) localStorage.removeItem(k < 0 ? REC_KEY : `${REC_KEY}.${k}`);   // (the dead old records book: nothing reads it)
     const m = slotMetas();
     for (let k = 0; k < SLOTS; k++) if (!m[k] && k !== curSlot && !localStorage.getItem(SLOT_KEY(k))) { for (const b of SLOT_DATA_KEYS) localStorage.removeItem(`${b}.${k}`); bigDelSlot(k); }   // (bigDelSlot: the database's copies of an empty slot too)
   } catch (e) {}
@@ -6501,16 +6494,15 @@ function storeTidy(keepBase, light) {   // (light = a save's own tidy: the slot-
   }
 }
 try { storeTidy(true); } catch (e) {}   // (once at load: packs old saves' league stats, frees space before anything tries to save)
-// v0.72 perf: a save writes only the stats / highlights / photos that changed since this slot's last write (SAVE_FP: object + a cheap count fingerprint; a full save
+// a save writes only the stats / highlights / photos that changed since this slot's last write (SAVE_FP: object + a cheap count fingerprint; a full save
 // = light false writes them all anyway), each as its own chore (one key a frame), and the slot key LAST (until it lands, a load gets the old save). light = the
 // debounced settings / roster autosave (autosaveSoon); everything else is full. SAVE_FP is forgotten when a slot loads or is deleted.
 let SAVE_FP = {};
 function saveFpOf(o) { if (!o) return '0'; if (Array.isArray(o)) return o.length + ':' + (o.length ? JSON.stringify(o[o.length - 1]).length : 0); let n = 0, g = 0; for (const k in o) { n++; const e = o[k]; if (e && e.games) g += e.games.length; } return n + ':' + g; }
 function saveNeed(i, k, o, light) { if (!light) return true; const f = SAVE_FP[k]; return !f || f.i !== i || f.o !== o || f.fp !== saveFpOf(o); }   // (the fingerprint only when a light save needs it)
 function saveDone(i, k, o, fp) { SAVE_FP[k] = { i, o, fp: fp || saveFpOf(o) }; }   // (fp = the fingerprint when its packing started: an entry that changed between slices is written again next time)
-// v0.74 perf: a step that packs get()'s value a few ms a chore slice (lzJob / lzStep, 03) and then calls done(o, text, fp); fn(until) -> true while more
+// a step that packs get()'s value a few ms a chore slice (lzJob / lzStep, 03) and then calls done(o, text, fp); fn(until) -> true while more
 // SAVE_FREEZE = the slot text jobs of saves still running: any pointer / key input first takes the rest of their text (lzFreeze), so a save holds the data as it
-// was when it started even though it is stringified a slice at a time (window capture listeners: added here, before 14's input handlers)
 const SAVE_FREEZE = new Set(), SAVE_MARGIN = 2;   // (ms a save slice stops short of the chore budget)
 function saveFreeze() { if (!SAVE_FREEZE.size) return; for (const J of SAVE_FREEZE) lzFreeze(J); SAVE_FREEZE.clear(); }
 for (const t of ['pointerdown', 'pointerup', 'touchstart', 'touchend', 'mousedown', 'mouseup', 'click', 'keydown', 'keyup', 'wheel']) window.addEventListener(t, saveFreeze, { capture: true, passive: true });
@@ -6529,7 +6521,7 @@ function saveToSlot(i, auto, imported, pre, light) { choreFlush('saveToSlot');  
         storeTidy(curSlot === null);   // (full: clear the leftovers and try once more)
         try { localStorage.setItem(SLOT_KEY(i), txt); }
         catch (e2) { if (imported) throw e2; localStorage.removeItem(`${PHOTO_KEY}.${i}`); delete SAVE_FP.ph;   // (still full: this slot's photos are the first thing dropped)
-          // (v0.73: still full: the slot must land, the stats are written first now. This slot's stats copies go next, least needed first; they stay in memory
+          // (still full: the slot must land, the stats are written first now. This slot's stats copies go next, least needed first; they stay in memory
           //  and the next save writes them again. Never while pstStash holds them: then storage is the only copy)
           const drop = pstStash ? [] : [['hl', LGHL_KEY], ['lpst', LPST_KEY], ['chof', CHOF_KEY], ['hof', HOF_KEY], ['pst', PST_KEY]];
           for (let n = 0; ; n++) {
@@ -6544,13 +6536,13 @@ function saveToSlot(i, auto, imported, pre, light) { choreFlush('saveToSlot');  
     storeFails = [];   // (from here: what didn't fit this save)
     curSlot = i;
     const steps = [], st = { ok: true, ph: true, wait: [], big: false, bigErr: false, allP: null, allDone: false }, BG = bigOn();
-    // (device storage job: with the database on, each stats key is one put (bigStep): a chore slice waits for it to land, a SAVE press only starts it and
+    // (with the database on, each stats key is one put (bigStep): a chore slice waits for it to land, a SAVE press only starts it and
     //  the slot key waits for all of them (st.wait). A failed put = the STORAGE FULL note, and the slot key is not written.)
     const bigStep = (k, key, get) => { let P = null, done = false; return until => {
       if (!P) { const o = get(), fp = saveFpOf(o); st.big = true; P = bigWrite(key, o).then(() => saveDone(i, k, o, fp), e => { console.warn('big store: not saved', key, e); st.bigErr = true; }).then(() => { done = true; }); st.wait.push(P); }
       return until !== Infinity && !done; }; };
     if (!pstStash) {   // (the stats are in memory and go under the slot: drop the slot-less copies first)
-      steps.push(['save tidy', () => { storeTidy(false, true); }]);   // (v0.74: its own step, still before any write)
+      steps.push(['save tidy', () => { storeTidy(false, true); }]);   // (its own step, still before any write)
       for (const [k, key, get] of [['pst', PST_KEY, () => PST], ['hof', HOF_KEY, () => HOF], ['chof', CHOF_KEY, () => CHOF], ['lpst', LPST_KEY, () => LPST]])
         if (saveNeed(i, k, get(), light)) steps.push(['save ' + k, BG ? bigStep(k, `${key}.${i}`, get) : savePackStep(get, (o, t, fp) => { if (lsTry(`${key}.${i}`, t)) saveDone(i, k, o, fp); else st.ok = false; })]);
       if (saveNeed(i, 'hl', LGHL, light)) steps.push(['save hl', BG ? bigStep('hl', `${LGHL_KEY}.${i}`, () => LGHL) : () => { const o = LGHL; if (recSave() !== false) saveDone(i, 'hl', o); else st.ok = false; }]);
@@ -6593,7 +6585,7 @@ function autoAssignSlot() {   // a brand-new career: saved at once, to the first
   curSlot = null;
   if (i >= 0) saveToSlot(i, true);
 }
-// (lag job: loadFromSlot took 96 ms inside the pointerup on the phone: the tap starts the page turn at once and holds it (crumple.wait: no fold, input locked by
+// (loadFromSlot took 96 ms inside the pointerup on the phone: the tap starts the page turn at once and holds it (crumple.wait: no fold, input locked by
 // pageTurning) while the load runs as a chore; crumple.keep = the page change the load makes doesn't start a second turn. The load itself is unchanged.)
 function loadFromSlotTap(i) {
   const c = !CRUMPLE.loadTap || PHONE_TEST.turn === 'OFF' ? null : (startCrumple(), crumple); if (c) { c.wait = true; c.keep = true; }   // (no page turn: the same sliced load without it; the stats may sit in the database)
@@ -6605,7 +6597,7 @@ function loadFromSlotTap(i) {
     return more;
   });
 }
-// matchup lag job: the tap's load in slices (it was one 99 ms block on the phone): the slot text unpacked (lzUnJob) -> JSON.parse (its own slice) ->
+// the tap's load in slices: the slot text unpacked (lzUnJob) -> JSON.parse (its own slice) ->
 // each stats key of the slot unpacked / parsed the same way (LS_PRE, read by pstLoadSlot / photosLoad through lsPre) -> the old apply (loadFromSlot(i, d)).
 // Read path only: nothing stored changes. Any other caller of loadFromSlot keeps the one-go path.
 const LOAD_PRE_KEYS = () => [PST_KEY, LPST_KEY, LGHL_KEY, HOF_KEY, CHOF_KEY, PHOTO_KEY];
@@ -6620,7 +6612,7 @@ function loadSlotStep(i, st, until) {
       if (performance.now() >= until) return true;
     }
     const K = LOAD_PRE_KEYS();
-    if (BIG.ok === null) return true;   // (device storage job: the database is still opening)
+    if (BIG.ok === null) return true;   // (the database is still opening)
     if (!st.bg) { st.bg = true; if (bigSyncNeed(i)) { const W = st.dl = { st: 0 }; bigSyncDown(i).then(o => { W.o = o; W.st = o ? 1 : -1; }, () => { W.st = -1; }); } }   // (this slot's stats from the cloud: newer there)
     if (st.dl && st.dl.st === 0) return true;   // (the load's own wait look: the page stays held)
     if (st.dl && !st.dlN) { st.dlN = true; if (st.dl.st < 0) note('STATS NOT DOWNLOADED: TRY AGAIN NEXT LOAD'); }
@@ -6629,14 +6621,14 @@ function loadSlotStep(i, st, until) {
       if (v != null) { st.J = lzUnJob(v); break; }
       if (st.dl && st.dl.o && K[st.k] in st.dl.o) { st.pre.set(key, st.dl.o[K[st.k]]); st.k++; continue; }
       if (bigOn()) { if (!st.g) { const W = st.g = { st: 0 }; bigGet(key).then(x => { W.v = x; W.st = 1; }, () => { W.st = -1; }); } if (st.g.st === 0) return true; if (st.g.st > 0 && st.g.v !== undefined) st.pre.set(key, st.g.v); st.g = null; }
-      st.k++;   // (not anywhere: the apply reads it the old way, an empty start)
+      st.k++;
     }
     if (st.J) continue;
     LS_PRE = st.pre; try { loadFromSlot(i, st.d); } finally { LS_PRE = null; }
     return false;
   }
 }
-function loadFromSlot(i, pre) { choreFlush('loadFromSlot'); SAVE_FP = {}; ftClearAsk();   // (v0.72: a save still being written lands first)
+function loadFromSlot(i, pre) { choreFlush('loadFromSlot'); SAVE_FP = {}; ftClearAsk();   // (a save still being written lands first)
   let d = pre || null;   // (pre = the slot's data, already parsed by loadSlotStep)
   if (!d) try { d = lsJson(localStorage.getItem(SLOT_KEY(i))); } catch (e) {}
   if (!d || !d.season) { note('NO SAVED GAME'); return; }
@@ -6660,10 +6652,10 @@ function loadFromSlot(i, pre) { choreFlush('loadFromSlot'); SAVE_FP = {}; ftClea
   } else { resetWorld(); healAll(); }   // (an old save has no rosters in it: everyone starts fresh, from the stock league)
   for (const [i, v] of Object.entries(d.stars || {})) if (ROSTER[MATCH.you][i]) Object.assign(ROSTER[MATCH.you][i], v);
   fillMorale();   // (old saves: morale 50, no rehab, not limited)
-  for (const p of [...Object.values(ROSTER).flat(), ...(FA_POOL || [])]) { fill5(p); abilMigrate(p); if (p.rookie && !p.fresh && (p.age || 22) >= ROOKIE_OLD) delete p.rookie; }   // (saves from before the 5th attribute / the v0.36 abilities; old saves never cleared ROOKIE: drafted at 21-23, so 24+ is past his first year)
+  for (const p of [...Object.values(ROSTER).flat(), ...(FA_POOL || [])]) { fill5(p); abilMigrate(p); if (p.rookie && !p.fresh && (p.age || 22) >= ROOKIE_OLD) delete p.rookie; }   // (saves from before the 5th attribute / the abilities; old saves never cleared ROOKIE: drafted at 21-23, so 24+ is past his first year)
   if (career.hcStars == null) career.hcStars = 0.5;
   career.prac = d.career.prac || null; career.tut = d.career.tut || {}; tour = null; PR.draft = null;   // (older saves: a fresh camp)
-  staffMigrate();   // (v0.64: renamed traits)
+  staffMigrate();   // (renamed traits)
   recalcTeamStars();   // (older saves: re-rated with the side-rating formula)
   injuryCall = null; paused = false; rec = null; aim = null; simGame = false; simFast = null; sim = null;
   twoP = SETTINGS.simDefense ? null : { flipped: false, to: 3, ai: true };
@@ -6765,7 +6757,7 @@ function drawSlots() {
 function deleteSlot(i) { choreFlush('deleteSlot'); SAVE_FP = {};
   try {
     const m = slotMetas().slice(); m[i] = null;
-    bigDelSlot(i);   // (device storage job: its stats in the database go too)
+    bigDelSlot(i);   // (its stats in the database go too)
     localStorage.removeItem(SLOT_KEY(i)); localStorage.removeItem(`${PST_KEY}.${i}`); localStorage.removeItem(`${LPST_KEY}.${i}`); localStorage.removeItem(`${HOF_KEY}.${i}`); localStorage.removeItem(`${CHOF_KEY}.${i}`); localStorage.removeItem(`${REC_KEY}.${i}`); localStorage.removeItem(`${LGHL_KEY}.${i}`); localStorage.removeItem(`${PHOTO_KEY}.${i}`); localStorage.setItem(SLOT_META, JSON.stringify(m)); slotMetaCache = m;
     if (curSlot === i) curSlot = null;
   } catch (e) {}
@@ -6781,7 +6773,7 @@ function trashIcon(cx, cy, k = 1) {
 }
 function newCareerScreen() {   // (from the start screen's FRANCHISE, or a LOAD screen: possibly from inside a game)
   SETTINGS.diffMode = 'dynamic';   // (ADAPTIVE difficulty is ticked by default on the new career screen)
-  career.quick = true; career.path = null;   // (v0.77: one short flow for every new franchise: the name card, the locker, then ROOKIE / VETERAN) (first time, straight out of the cold open: only the coach's name, then the field; see firstCareerGo)
+  career.quick = true; career.path = null;   // (one short flow for every new franchise: the name card, the locker, then ROOKIE / VETERAN) (first time, straight out of the cold open: only the coach's name, then the field; see firstCareerGo)
   slotUI = null; settingsOpen = false; career.fav = false; career.hire = 'surprise'; career.origin = 'slate'; Object.assign(career, randCareer()); career.prac = null; career.tut = {}; PR.draft = null;   // (a new coach every time a franchise is set up;"start with favorite team" is off by default; the settings screen the load screen came from closes)
   if (!results) {
     let record = { w: 0, l: 0, t: 0 };
@@ -6834,7 +6826,7 @@ const nextDiff = () => {
   if (exhibition) { exhibition.diff = n; exDiff().mode = 'preset'; } else SETTINGS.difficulty = n;   // (the board's flames: back to a preset)
   saveSettings();
 };
-const START_BTNS = { ex: { x: 470, y: 268, w: 340, h: 72 }, fr: { x: 470, y: 352, w: 340, h: 72 }, car: { x: 470, y: 436, w: 340, h: 72 }, ws: { x: 470, y: 520, w: 340, h: 72 }, tut: { x: 470, y: 604, w: 340, h: 72 },   // (v0.81: five in the old band of four, 72 px, 12 apart)
+const START_BTNS = { ex: { x: 470, y: 268, w: 340, h: 72 }, fr: { x: 470, y: 352, w: 340, h: 72 }, car: { x: 470, y: 436, w: 340, h: 72 }, ws: { x: 470, y: 520, w: 340, h: 72 }, tut: { x: 470, y: 604, w: 340, h: 72 },   // (five in the old band of four, 72 px, 12 apart)
     // (same size, same gap)
                      diff: { x: W - 114, y: 30, w: 84, h: 80 } };   // diff = the settings gear, top right
 const START_TITLE = { x: 330, y: 90, w: 620, h: 160 };
@@ -6893,13 +6885,13 @@ const coachClamp = f => {   // a saved / old face made safe: every feature in ra
     expr: n(f.expr, FACE_N.expr - 1), acc: n(f.acc, FACE_N.acc - 1), cap: n(f.cap, FACE_CAPS.length), bc: n(f.bc, FACE_HAIRS.length - 1, hc) };
   for (const k of Object.keys(FACE_N)) if (!(k in g) && f[k] != null) { const v = n(f[k], FACE_N[k] - 1, -1); if (v >= 0) g[k] = v; }   // (optional fields: kept when valid, dropped otherwise)
   if (f.hv != null) { const v = n(f.hv, HAIR_VARS[hair].length - 1, -1); if (v >= 0) g.hv = v; }
-  if (f.hv0 != null) { const v = n(f.hv0, HAIR_VARS[hair].length - 1, -1); if (v >= 0) g.hv0 = v; }   // (v0.66 aging memory: first hair variant + the marks the years set)
+  if (f.hv0 != null) { const v = n(f.hv0, HAIR_VARS[hair].length - 1, -1); if (v >= 0) g.hv0 = v; }   // (first hair variant + the marks the years set)
   if (f.ag && typeof f.ag === 'object') g.ag = { ...f.ag };
   achGearClamp(g);   // (achievement gear the account hasn't earned drops to the default)
   return g;
 };
 const coachLoad = () => { try { return coachClamp(JSON.parse(localStorage.getItem(COACH_KEY))); } catch (e) { return null; } };
-// v0.81: the creator edits any face. coachEd.tgt = { f (the face being edited), done(f) } for a workshop player (coachOpen's 3rd argument);
+// the creator edits any face. coachEd.tgt = { f (the face being edited), done(f) } for a workshop player (coachOpen's 3rd argument);
 // coachF() = that face, else career.face. A player gets no coach gear (COACH_PL_HIDE) and an EYE BLACK row, and never writes COACH_KEY.
 const coachF = () => coachEd && coachEd.tgt ? coachEd.tgt.f : career.face;
 const COACH_PL_HIDE = ['hat', 'cap', 'gl', 'hs', 'mth', 'fit', 'xt'], COACH_PL_ROWS = [{ tab: 4, k: 'eb', label: 'EYE BLACK', names: ['NONE', '1', '2', '3', '4', '5'], thumb: true }];
@@ -7649,7 +7641,7 @@ function pdRuler(x0, x1, y, text, p = 1) {
   ctx.fillText(p >= 1 || !m ? text : `${Math.round(+m[1] * p)}${m[2].replace('+', '')}`, (x0 + xe) / 2, y + 17);
   ctx.restore();
 }
-// a catch / defend / range circle on the turf: k = how much it has swollen; was = draw the old size dashed inside
+// a catch / defend / range circle on the turf: k = how much it has swollen
 function pdRing(x, y, r, k = 1, col = '#f2c94c', was) {
   ctx.save(); ctx.strokeStyle = pdC(col); ctx.lineWidth = 2.5;
   if (was) { ctx.save(); ctx.setLineDash([4, 5]); ctx.globalAlpha *= 0.6; ctx.beginPath(); ctx.ellipse(x, y, r, r * 0.38, 0, 0, 7); ctx.stroke(); ctx.restore(); }
@@ -7721,7 +7713,7 @@ function popDemoLayout(P) {   // a card fitted to title + tag + demo box + capti
   P.view = { x: W / 2 - D.w / 2, y: P.box.y + D.h + 14, w: D.w, h: n * D.lh }; P.stripY = P.view.y + P.view.h + 12 + strip / 2; P.lh = D.lh;
 }
 function popDemoDraw(P) {
-  const D = POP_DEMO, c = P.card, b = P.box, id = P.demo.k, ad = ABIL_DEFS[id], t = ad ? ad.tier : null;
+  const c = P.card, b = P.box, id = P.demo.k, ad = ABIL_DEFS[id], t = ad ? ad.tier : null;
   if (t) {   // the tier tag under the title (STAR FACTOR with the gold star), "?" = what the tier means
     ctx.save(); ctx.font = 'bold 16px monospace'; ctx.textAlign = 'center'; ctx.textBaseline = 'middle';
     const tg = TIER_NAME[t], tw = ctx.measureText(tg).width, ty = c.y + 96, sx = t === 'X' ? 12 : 0;
@@ -7763,7 +7755,7 @@ function pdRun(P, b) {
   } else POP_SCENE[id](b.x, b.y, b.w, b.h, P.demo);
   ctx.restore();
   ctx.strokeStyle = 'rgba(34,48,90,0.3)'; ctx.lineWidth = 1; ctx.strokeRect(b.x, b.y, b.w, b.h);
-  if (!lite) menuMoving = true;   // (v0.55 pacing: keep painting while the loop runs)
+  if (!lite) menuMoving = true;   // (keep painting while the loop runs)
 }
 function pdTierStrip(P, id, t) {   // FIT > ABILITY > STAR FACTOR: his tier circled, the next one named in grey (read-only)
   const y = P.stripY, xs = [W / 2 - 220, W / 2, W / 2 + 220], p = P.demo.p, up = p ? abilUp(id, p.group) : null, upT = up && ABIL_DEFS[up] ? ABIL_DEFS[up].tier : null;
@@ -7903,7 +7895,7 @@ Object.assign(PD_SCENES, {
     else { pdHeld(rx, ry - jump); if (d.yac && down) {} else if (u > land + 0.05 && !after) qsStamp(rx, y + 34, 'CATCH', PD_COL.good, -0.1, PDM.still ? 1 : Math.max(1, 1.7 - (u - land - 0.05) * 8), 14); }
   },
   run(x, y, w, h, d) {   // a back runs left to right. hit / hole / holdHole / burst / tally / juke / moves / truck / hurdle / battery / blockers / whiff / stiff / marker / glue / tag / lead
-    qsTurf(x, y, w, h); const u = PDM.u, ok = !!PDM.beat, k = POP_DEMO.man, P = PDM.pts, gy = y + h * 0.72, x0 = x + 50, x1 = x + w - 50, cu = 0.5, cx = x + w * 0.52;
+    qsTurf(x, y, w, h); const u = PDM.u, ok = !!PDM.beat, P = PDM.pts, gy = y + h * 0.72, x0 = x + 50, x1 = x + w - 50, cu = 0.5, cx = x + w * 0.52;
     if (d.tag) { pdTop(x + w / 2 - (d.lead ? 40 : 0), y + 22, d.tag[0], d.tag[1]); P.tag = [x + w / 2, y + 22]; if (d.lead) pdTag(x + w / 2 + 40, y + 22, '21-14', '#f4efe0', RES.line); }
     if (d.marker) { pdShade(x + w * d.marker[1], y, w, h, 'rgba(192,69,58,0.1)'); pdLn([[x + w * d.marker[1], y], [x + w * d.marker[1], y + h]], 'rgba(255,255,255,0.9)', 3); pdMarker(x + w * d.marker[1] - 40, gy + 26, d.marker[0], 30); P.mark = [x + w * d.marker[1] - 40, gy - 16]; }
     // where he gets to and whether he is stopped
@@ -7999,7 +7991,7 @@ Object.assign(PD_SCENES, {
     if (esc && ok && u > sackAt + 0.05) pdSpeedL(qbx, qby, 1);
   },
   cover(x, y, w, h, d) {   // him (red) covering a receiver, the QB throws. mirror / brk / jam+watch / pick / lock / magnet / zone / short / deep+ring / eraser / slip / tall / eyes
-    qsTurf(x, y, w, h); const u = PDM.u, ok = !!PDM.beat, k = POP_DEMO.man, P = PDM.pts, gy = y + h * 0.72, qx = x + 50, land = 0.6, rel = 0.25;
+    qsTurf(x, y, w, h); const u = PDM.u, ok = !!PDM.beat, P = PDM.pts, gy = y + h * 0.72, qx = x + 50, land = 0.6, rel = 0.25;
     const deep = d.deep || d.eraser, cx = deep ? x + w - 110 : d.short ? x + w * 0.4 : x + w * 0.6;
     pdMan(qx, gy, PD_COL.off, 0, 0); P.qb = pdHd(qx, gy);
     if (d.eyes && u < 0.4) pdLn([[qx + 6, gy - 36], [pdL(qx + 6, cx, pdE(u, 0, 0.3)), gy - 36]], PD_COL.label, 1.6, [2, 5]);
@@ -8017,7 +8009,7 @@ Object.assign(PD_SCENES, {
     if (d.jam && u > 0.04 && u < 0.14) pdBurst(rx + 10, gy - 22);
     if (d.watch && d.jam) pdWatch(rx0, gy - 82, pdE(u, 0, 0.3), '');
     if (deep && d.ring) { const R = ok ? d.ring() : 1, sw = ok ? (PDM.still ? 1 : pdE(u, 0.3, 0.45)) : 0; pdRing(mx, my + 8, 54, 1 + (R - 1) * sw, '#f2c94c', sw > 0); P.ring = [mx + 40, my - 4]; }
-    if (d.eraser) { const arcX = x + w * 0.2; ctx.save(); ctx.strokeStyle = 'rgba(34,48,90,0.35)'; ctx.setLineDash([6, 5]); ctx.lineWidth = 2; ctx.beginPath(); ctx.moveTo(qx, gy - 40); ctx.quadraticCurveTo((qx + cx) / 2, y + 10, cx, gy - 20); ctx.stroke(); ctx.restore(); if (ok && u > 0.15 && u < 0.6) { const ex = pdL(cx - 120, cx - 10, pdE(u, 0.15, 0.55)); pdIco('pdEraser', ex, y + 40 + (ex - cx + 120) * 0.25, 30, '#f2a7b6'); } P.er = [cx - 60, y + 40]; }
+    if (d.eraser) {  ctx.save(); ctx.strokeStyle = 'rgba(34,48,90,0.35)'; ctx.setLineDash([6, 5]); ctx.lineWidth = 2; ctx.beginPath(); ctx.moveTo(qx, gy - 40); ctx.quadraticCurveTo((qx + cx) / 2, y + 10, cx, gy - 20); ctx.stroke(); ctx.restore(); if (ok && u > 0.15 && u < 0.6) { const ex = pdL(cx - 120, cx - 10, pdE(u, 0.15, 0.55)); pdIco('pdEraser', ex, y + 40 + (ex - cx + 120) * 0.25, 30, '#f2a7b6'); } P.er = [cx - 60, y + 40]; }
     if (d.lock && ok && u > 0.3) { pdIco('pdLock', rx, ry - 64, 22, '#e0b13a'); P.lock = [rx, ry - 74]; }
     if (d.magnet && ok) { pdIco('pdMagnet', mx + 18, my - 66, 22, '#d0342c'); P.mag = [mx + 18, my - 78]; }
     pdMan(rx, ry, PD_COL.off, rr > 0 && rr < 1 ? u * 75 : 0, 0); if (tall > 1) { pdLn([[rx - 14, ry - 66], [rx + 14, ry - 66]], PD_COL.label, 1.4); }
@@ -8108,7 +8100,7 @@ Object.assign(PD_SCENES, {
   },
   ret(x, y, w, h, d) {   // a return: the ball comes to him (a kick, or d.pick = a throw he picks), he runs, the first cover man misses (whiff) or he is just faster
     qsTurf(x, y, w, h); const u = PDM.u, ok = !!PDM.beat, P = PDM.pts, gy = y + h * 0.72, rx0 = x + 80, catchAt = 0.28, col = d.pick ? PD_COL.def : PD_COL.off, foe = d.pick ? PD_COL.off : PD_COL.def;
-    const spd = (ok ? 1 : 0.8), run = u < catchAt ? 0 : (u - catchAt) * spd, cu = 0.62, cx = rx0 + (cu - catchAt) * spd * w * 0.9;
+    const spd = (ok ? 1 : 0.8), run = u < catchAt ? 0 : (u - catchAt) * spd, cu = 0.62;
     let rx = rx0 + run * w * 0.9, down = 0;
     const stopped = !ok; if (stopped && u > cu) { rx = rx0 + (cu - catchAt) * 0.8 * w * 0.9; down = Math.min(1, (u - cu) * 6); }
     const meet = rx0 + (cu - catchAt) * 0.8 * w * 0.9 + 26, tx = u < cu ? pdL(x + w - 30, meet, pdE(u, 0.1, cu)) : meet;
@@ -8368,7 +8360,7 @@ const POP_SCENE = {
     const cx = x + w * 0.62; ctx.fillStyle = '#c9a26b'; ctx.fillRect(cx, y + 30, 150, 170); ctx.fillStyle = '#fffdf4'; ctx.fillRect(cx + 10, y + 46, 130, 146); ctx.fillStyle = '#9aa3ad'; ctx.fillRect(cx + 55, y + 24, 40, 12);
     pdText('PRACTICE', cx + 75, y + 66, RES.line, 15); pdLn([[cx + 22, y + 110], [cx + 128, y + 110]], RES.line, 2); const sx = pdL(cx + 110, cx + 34, pdE(f, 0.2, 0.5)); ctx.fillStyle = PD_COL.label; ctx.beginPath(); ctx.arc(sx, y + 110, 7, 0, 7); ctx.fill(); pdText('LIGHT', cx + 34, y + 134, RES.dim, 12); pdText('HEAVY', cx + 116, y + 134, RES.dim, 12);
     pdLabel('sit him a game', x + 115, y + 24, 0.1, 0.6); pdLabel('lighter load', cx + 75, y + h - 16, 0.5, 0.995); },
-  // v0.68: what raises / lowers each, as a chart: green up arrows on the left, red down arrows on the right, bar = how big (pdUpDown)
+  // what raises / lowers each, as a chart: green up arrows on the left, red down arrows on the right, bar = how big (pdUpDown)
   condUD(x, y, w, h) { const C = INJURY.cond, g = INJURY.weekly + INJURY.weeklyRnd / 2;
     pdUpDown(x, y, w, h, [['SIT A GAME', 1], ['LIGHT PRACTICE', 0.6], ['MEDICAL', 0.45], ['TRAINERS', 0.4]], [['EACH GAME', g], ['SACK', C.sack], ['HIT STICK', C.stick], ['TACKLE', C.tackle], ['HEAVY PRACTICE', g * 0.6]]); },
   morUD(x, y, w, h) { const E = MORALE.ev;
@@ -8561,7 +8553,7 @@ POP_SCENE.rings = (x, y, w, h, o) => { const n = Math.max(0, Math.min(12, o.n ||
     if (k <= 0) continue; ctx.save(); ctx.strokeStyle = '#d9a520'; ctx.lineWidth = 6; ctx.beginPath(); ctx.ellipse(cx, cy, 16, 13, 0, 0, 7); ctx.stroke(); ctx.fillStyle = '#c0392b'; ctx.beginPath(); ctx.arc(cx, cy - 13, 5, 0, 7); ctx.fill(); ctx.restore(); }
   pdText(`${n} PAPER BOWL TITLE${n > 1 ? 'S' : ''}`, x + w / 2, y + h - 18, RES.line, 15); };
 
-// v0.77 unlock cards (UNLOCKS in 01): one small looping demo each (POP_SCENE; clock = PDM, still frame in performance mode)
+// unlock cards (UNLOCKS in 01): one small looping demo each (POP_SCENE; clock = PDM, still frame in performance mode)
 Object.assign(POP_SCENE, {
   uRoster(x, y, w, h) { const f = PDM.still ? 1 : PDM.f; pdCard(x + 50, y + 40, 110, 150); pdStarRow(x + 210, y + 70, 5, Math.min(3.5, f * 8), 14); pdPent(x + w - 150, y + h / 2 + 12, 72, Math.min(1, f * 1.6));
     pdLabel('his stars', x + 280, y + 130, 0.15, 0.98, [x + 260, y + 84]); pdLabel('five skills', x + w - 150, y + 24, 0.3, 0.98); },

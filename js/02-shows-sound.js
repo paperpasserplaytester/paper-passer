@@ -18,7 +18,7 @@ function tapeApply(p, q) { const b = Object.getPrototypeOf(q); if (b && b !== Ob
 // a showboat (p.show, 05) on the tape: its look clocks (k0 / pvK = when the look / the one before it began, ptA / stA = a finish's moments) moved onto the tape clock
 const showTape = s => { if (!s) return null; const sh = v => v != null ? rec.t - (clock - v) : null;
   return { id: s.id, fin: s.fin, pv: s.pv, k0: sh(s.k0 ?? s.t0), pvK: sh(s.pvK), pt: s.pt != null ? 1 : null, st: s.st != null ? 1 : null, ptA: sh(s.ptA ?? s.pt), stA: sh(s.stA ?? s.st), rp: 1 }; };
-// perf job phase 4: one taped player written into o (a key frame's fresh copy, or the reused scratch a delta frame is diffed from). Same props, same
+// one taped player written into o (a key frame's fresh copy, or the reused scratch a delta frame is diffed from). Same props, same
 // order and the same calls as the old object literal. K = his key copy (null on a key frame): a nested copy equal to the key's is the key's own object
 // (tapeSame would have dropped it from the delta anyway), so a still man makes no garbage.
 function tapeKT(src, Kv, kk) { const t = rec.t - (clock - src.t); if (Kv && Kv[kk] === src[kk] && Math.abs(Kv.t - t) < TAPE.eps) return Kv; const o = {}; o[kk] = src[kk]; o.t = t; return o; }   // ({ kind / k, t } on the tape clock)
@@ -28,7 +28,7 @@ function tapeShift(src, Kv, tk) {   // ({ ...src, [tk]: on the tape clock }, or 
     if (ok) { for (const k in Kv) n--; if (n === 0) return Kv; } }
   const o = { ...src }; o[tk] = t; return o;
 }
-function tapeMate(p) { const o = bl2Mate(p); if (!o) return -1; const A = allPlayers(); for (let i = 0; i < A.length; i++) if (A[i] === o) return i; return -1; }   // (v0.82: his block mate as an index into the cast)
+function tapeMate(p) { const o = bl2Mate(p); if (!o) return -1; const A = allPlayers(); for (let i = 0; i < A.length; i++) if (A[i] === o) return i; return -1; }   // (his block mate as an index into the cast)
 function tapeFill(o, p, K) {
   o.stB = p.stB; o.stKey = p.stKey; o.gPad = p.gPad; o.gPi = p.gPi; o.gSp = p.gSp; o.gTo = p.gTo; o.gBk = p.gBk; o.gSh = p.gSh; o.gTn = p.gTn; o.gFx = p.gFx; o.gDr = p.gDr; o.gOw = p.gOw; o.falterK = p.falterK; o.xfg = xfGlowLive(p); o.x = p.x; o.y = p.y; o.z = p.z;
   o.face = p.face; o.vx = p.vx; o.vy = p.vy; o.action = p.action; o.act = p.act ? (K && tapeSame(p.act, K.act) ? K.act : { ...p.act }) : null; o.isUd = p === ud && aiOff();
@@ -46,13 +46,13 @@ function tapeFill(o, p, K) {
   o.mvFx = p.mvFx ? tapeShift(p.mvFx, K && K.mvFx, 't') : null; o.mlTight = p.mlTight; o.saLook = p.saLook || null; o.saT1 = p.saT1 != null ? rec.t - (clock - p.saT1) : null; o.saHeld = p.saHeld || null; o.saTx = p.saTx;
   o.saTy = p.saTy; o.saTz = p.saTz; o.saLoss = p.saLoss ? tapeKT(p.saLoss, K && K.saLoss, 'k') : null; o.lid = p.lid ? tapeShift(p.lid, K && K.lid, 't') : null; o.cel = p.cel ? tapeShift(p.cel, K && K.cel, 't0') : null; o.show = showTape(p.show);
   o.rlk = p.rlk; o.rlt = p.rlt; o.rld = p.rld; o.runWin = p.runWin; o.gs = p.gs; o.pulling = p.pulling; o.stam = p.stam; o.bl2i = p.engaged ? tapeMate(p) : -1;
-  o.oneArm = !!p.oneArm; o.oneHanded = !!p.oneHanded; o.hang = p.hang || 0; o.crease = p.crease ? tapeShift(p.crease, K && K.crease, 't') : null; o.ripFrom = p.ripFrom ? tapeShift(p.ripFrom, K && K.ripFrom, 't') : null;   // (v0.82 tape audit: looks drawPlayer reads that change in a play)   // (v0.82: the rush / block looks and what they read are on the tape: a replay showed none)
-  o.refToss = p.refToss || 0; o.refTossK = p.refTossK || 0; o.armsUp = !!p.armsUp;   // (big job: the hand-off to an official and kick-block hands are on the tape too: a replay used to keep the live arm up the whole way)
+  o.oneArm = !!p.oneArm; o.oneHanded = !!p.oneHanded; o.hang = p.hang || 0; o.crease = p.crease ? tapeShift(p.crease, K && K.crease, 't') : null; o.ripFrom = p.ripFrom ? tapeShift(p.ripFrom, K && K.ripFrom, 't') : null;   // (looks drawPlayer reads that change in a play)   // (the rush / block looks and what they read are on the tape: a replay showed none)
+  o.refToss = p.refToss || 0; o.refTossK = p.refTossK || 0; o.armsUp = !!p.armsUp;
   o.showLast = p.showLast || null; o.showEnd = p.showEnd != null ? rec.t - (clock - p.showEnd) : null; o.falterUntil = rec.t + ((p.falterUntil || 0) - clock); o.falterT0 = p.falterT0 != null ? rec.t + (p.falterT0 - clock) : null; o.stumL = p.stumL; o.stumX = p.stumX; o.stumN = p.stumN; o.pullT = p.pullT != null ? rec.t - (clock - p.pullT) : null; o.stumbleRec = p.stumbleRec != null ? rec.t - (clock - p.stumbleRec) : null;
   return o;
 }
 const TAPE_S = [];   // (captureFrame's scratch copies, one per slot: only ever diffed, never taped)
-// v0.85 (lag-spike job): a delta frame no longer holds a delta object per player (~22 objects a frame, ~10,000 a play, all kept until the next tape:
+// a delta frame no longer holds a delta object per player (~22 objects a frame, ~10,000 a play, all kept until the next tape:
 // old-generation garbage). It holds the key list it diffs against (TAPE_K), the numbers that change nearly every frame for every player in ONE Float64Array
 // (TAPE_N, TAPE_LANE x players: NaN = not a number this frame), and every other change in ONE flat array [player, key, value, ...] (TAPE_X, null = none).
 // f.players is a lazy getter (TAPE_FP) that builds the exact old delta objects (his key copy as prototype, own properties only where tapeSame says they
@@ -84,7 +84,7 @@ const TAPE_FP = Object.create(Object.prototype, {
   players: { configurable: true, enumerable: false,
     get() { const v = tapePlayers(this); Object.defineProperty(this, 'players', { value: v, writable: true, enumerable: true, configurable: true }); return v; },
     set(v) { Object.defineProperty(this, 'players', { value: v, writable: true, enumerable: true, configurable: true }); } } });
-// v0.85 (lag-spike job): a frame's scoreboard / popups / pylons records are the previous frame's own objects while nothing in them changed (a play taped 8
+// a frame's scoreboard / popups / pylons records are the previous frame's own objects while nothing in them changed (a play taped 8
 // pylon objects a frame, ~3,700 a play, kept until the next tape: old-generation garbage), and an empty popups / impacts list is one shared frozen array.
 // Taped records are read-only (applyFrame, sbNow, the highlight copies read them; hlYard scales only ball / impacts / cam, never these). T = rec.tk.
 const TAPE_NONE = Object.freeze([]);
@@ -109,7 +109,7 @@ function captureFrame() {
   const keys = T && !(T.ps !== ps || !T.key || T.key.length !== n || ++T.n >= TAPE.key) ? T.key : null;   // (null = this frame is a key: a new line-up, or time for one)
   let list = null, nm = null, ex = null;
   if (!keys) { list = new Array(n); for (let i = 0; i < n; i++) list[i] = tapeFill({}, ps[i], null); if (T) { T.ps = ps; T.key = list; T.n = 0; } }
-  else {   // (v0.85: a delta frame = the lane's numbers in one Float64Array + the rare other changes in one flat array: see TAPE_LANE)
+  else {   // (a delta frame = the lane's numbers in one Float64Array + the rare other changes in one flat array: see TAPE_LANE)
     const L = TAPE_LANE.length, IX = TAPE_LIX; nm = new Float64Array(n * L);
     for (let i = 0; i < n; i++) {
       const K = keys[i], c = tapeFill(TAPE_S[i] || (TAPE_S[i] = {}), ps[i], K);
@@ -151,14 +151,14 @@ const REPLAY_TAIL = 2.2;
 const REPLAY_PRE = 0.25;   // a play's tape opens with this many seconds of the pre-snap look (everyone in his stance) before the ball is snapped
 // the replays setting: every play, big plays (rec.big: a highlight callout, a 20+ yard gain, a big first down, a score
 // or a turnover), touchdowns only (rec.td) or none (the game's last play still gets its replay)
-const replayWanted = () => !!rec && !tut && !ONL.on && !pracLive() && SETTINGS.replays !== 'NONE' && (SETTINGS.replays === 'EVERY PLAY' || !!rec.td || !!rec.int || (SETTINGS.replays === 'BIG PLAYS' && (!!rec.big || (!!rec.flagBig && !rec.clipShown))));   // (v0.71 a flag alone stops counting once its penalty clip showed the foul)
+const replayWanted = () => !!rec && !tut && !ONL.on && !pracLive() && SETTINGS.replays !== 'NONE' && (SETTINGS.replays === 'EVERY PLAY' || !!rec.td || !!rec.int || (SETTINGS.replays === 'BIG PLAYS' && (!!rec.big || (!!rec.flagBig && !rec.clipShown))));   // (a flag alone stops counting once its penalty clip showed the foul)
 function recordFrame(dt) {
   if (!rec || rec.replaying) return;
   rec.t += dt;
   // (the tape's weather I = the full strength, not the eased value: a play right after a shift or the opening snap replays in the weather it was played in)
   if (!rec.kits) rec.kits = { wx: game.wx ? { wx: { ...game.wx, toast: null }, I: wxLive() ? { rain: game.wx.rain / 3, snow: game.wx.snow / 3, mph: game.wx.mph } : { rain: 0, snow: 0, mph: 0 } } : null, off: { ...TEAMS.off }, def: { ...TEAMS.def }, mirror: mirrorFor(), match: { you: MATCH.you, opp: MATCH.opp, youKit: MATCH.youKit, oppKit: MATCH.oppKit, home: MATCH.home } };   // (the teams as they were in the play: two players flip the sides when the ball changes hands, before the replay; the drive direction is worked out fresh, not read off the last drawn frame)
   if (rec.kits && rec.kits.dbg === undefined) rec.kits.dbg = DBG_OV.zones || DBG_OV.routes ? dbgOvSnap() : null;   // (the debug overlay's zones / routes / combos as they were at the snap: replays draw from it)
-  if (!rec.cast) castPlay();   // (who was on the field, for the highlights)
+  if (!rec.cast) castPlay();
   if (SL.on && !rec.sl) slTapeStart(rec);   // (sideline people: a start copy + their events, no per-frame data)
   if (state === 'done' && rec.doneAt == null) rec.doneAt = rec.t;   // (the whistle, on the tape's clock: the halftime reel's clips end around it)
   if (state === 'done' && rec.label == null) rec.label = (String(msg || '').split('\n')[0].split('  -  ')[0].slice(0, 60) + (playWho ? '  -  ' + playWho : '')).slice(0, 110);   // (the result, then who made the play: kept with the tape, so a highlight never shows a later play's name)
@@ -167,9 +167,9 @@ function recordFrame(dt) {
   if (rec.frames.length > 2400) rec.frames.shift();
   if (state === 'done') {
     rec.doneT += dt;
-    if (!rec.hlEarly) { const r = rec; r.hlEarly = 1; if (!choreNow()) chore('hlCopy', u => hlPrep(r, u)); }   // (v0.72 perf: the frames up to the whistle are final: the highlight copy starts now, the tail chore below copies the rest, so a quick snap only copies the tail)
-    if (rec.doneT >= tail && !rec.choreQ) { const r = rec; r.choreQ = 1; if (r.hs && !r.hs.done) { if (!choreNow()) chore('hsPrep', u => hsPrep(r, u)); chore('hsCollect', () => { hsCollect(r); }); } if (!choreNow()) chore('hlCopy', u => hlPrep(r, u)); }   // (the tape is complete: the halftime reel keeps its best window, a big play's copy is made; v0.71: on the chore queue, over the next dead-ball frames)
-    if (!rec.played && !game.penQ && rec.doneT >= Math.max(RUNOFF_SECS, tail) && !(game.runoff > 0) && !bannerUp() && (replayWanted() || finalReplay())) startReplay();   // (v0.69: a flag is accepted / declined first)
+    if (!rec.hlEarly) { const r = rec; r.hlEarly = 1; if (!choreNow()) chore('hlCopy', u => hlPrep(r, u)); }   // (the frames up to the whistle are final: the highlight copy starts now, the tail chore below copies the rest, so a quick snap only copies the tail)
+    if (rec.doneT >= tail && !rec.choreQ) { const r = rec; r.choreQ = 1; if (r.hs && !r.hs.done) { if (!choreNow()) chore('hsPrep', u => hsPrep(r, u)); chore('hsCollect', () => { hsCollect(r); }); } if (!choreNow()) chore('hlCopy', u => hlPrep(r, u)); }   // (the tape is complete: the halftime reel keeps its best window, a big play's copy is made; on the chore queue, over the next dead-ball frames)
+    if (!rec.played && !game.penQ && rec.doneT >= Math.max(RUNOFF_SECS, tail) && !(game.runoff > 0) && !bannerUp() && (replayWanted() || finalReplay())) startReplay();   // (a flag is accepted / declined first)
   }
 }
 // left click during a replay: it's over, straight on (back to how the play ended)
@@ -184,9 +184,9 @@ function endReplay() {
     Object.assign(ball, live.ball);
     if (live.popups) { runner = live.runner; popups = live.popups; impacts = live.impacts; live.pylons.forEach((q, i) => pylons[i] && Object.assign(pylons[i], q)); shake = 0; }
     if (live.rec) live.rec.sbNow = live.sb;
-  } else { applyFrame(rec.frames[rec.frames.length - 1]); for (const p of allPlayers()) { p.show = null; p.showEnd = null; p.showLast = null; } }   // (v0.58: a taped showboat never stays on a live man: showTick would end it and feed the hype)
+  } else { applyFrame(rec.frames[rec.frames.length - 1]); for (const p of allPlayers()) { p.show = null; p.showEnd = null; p.showLast = null; } }   // (a taped showboat never stays on a live man: showTick would end it and feed the hype)
   [camX, camY, zoom] = cam;
-  if (live && live.pre && live.cam) {   // (v0.82: before a snap / kick the live shot comes back exactly, eased from the replay's view: never a cut, never the replay's zoom left behind)
+  if (live && live.pre && live.cam) {   // (before a snap / kick the live shot comes back exactly, eased from the replay's view: never a cut, never the replay's zoom left behind)
     const c = live.cam; CAM_BACK.on = true; CAM_BACK.t = 0; CAM_BACK.fx = camX; CAM_BACK.fy = camY; CAM_BACK.fz = zoom;
     camX = CAM_BACK.x = c[0]; camY = CAM_BACK.y = c[1]; zoom = CAM_BACK.z = c[2]; passPull = c[3]; Object.assign(camS, c[4]);
     camBackPost(0);
@@ -254,10 +254,10 @@ function replayPanClamp() {
 const REPLAY_MARGIN = 3 * YD;        // replay camera: the whole field width plus this much past each sideline
 const replayZoom = () => (H - TOP_BAR - FIELD_BOT) / (FW + 2 * REPLAY_MARGIN);
 let lastRec = null;
-// v0.82: back from a pre-snap / pre-kick replay: the camera runs on from the saved live shot (x / y / z = where updateCamera really has it) and the
+// back from a pre-snap / pre-kick replay: the camera runs on from the saved live shot (x / y / z = where updateCamera really has it) and the
 // picture eases from the replay's view (fx / fy / fz) onto it over REPLAY_BACK s (camBackPre puts the real shot back before each updateCamera)
 const REPLAY_BACK = 0.6;
-const REPLAY_KEEP = { share: 0.8, ease: 4 };   // (v0.82) the replay camera keeps the ball inside this share of the half view, easing at this rate (1/s)
+const REPLAY_KEEP = { share: 0.8, ease: 4 };   // the replay camera keeps the ball inside this share of the half view, easing at this rate (1/s)
 const CAM_BACK = { on: false, t: 0, fx: 0, fy: 0, fz: 1, x: 0, y: 0, z: 1 };
 function camBackPre() { const B = CAM_BACK; if (!B.on) return; camX = B.x; camY = B.y; zoom = B.z; }
 function camBackPost(dt) {
@@ -274,11 +274,11 @@ const kickBefore = () => (state === 'kick' && kick && !kick.cpuKo && (kick.phase
 const replayAvail = () => !tut && !results && !game.over && !game.penQ && !(rec && (rec.replaying || rec.liveRestore)) && !(lastRec && lastRec.replaying) && !hl && (typeof revOn !== 'function' || !revOn()) && (typeof pclipOn !== 'function' || !pclipOn()) && (state === 'pre' || state === 'done' || kickBefore()) && ((rec && rec.frames.length > 5 && !rec.replaying) || ((state === 'pre' || kickBefore()) && lastRec));
 function pauseReplay() {
   if (!replayAvail()) return;
-  if ((rec && (rec.replaying || rec.liveRestore || (rec.kits && rec.kits.live))) || (lastRec && (lastRec.replaying || lastRec.liveRestore))) return;   // (v0.82: a replay inside a replay never runs: the live restore slot is never overwritten)
+  if ((rec && (rec.replaying || rec.liveRestore || (rec.kits && rec.kits.live))) || (lastRec && (lastRec.replaying || lastRec.liveRestore))) return;   // (a replay inside a replay never runs: the live restore slot is never overwritten)
   // before the snap (the last play's tape): the replay plays on the live players, so everyone's set-up for this play is kept and put back after
-  // (v0.59: a replay opened from the pause menu keeps the live picture in ANY state and endReplay puts it back exactly; pre = before the snap / kick, where skipReplay also stops)
+  // (a replay opened from the pause menu keeps the live picture in ANY state and endReplay puts it back exactly; pre = before the snap / kick, where skipReplay also stops)
   const pre = state === 'pre' || kickBefore();
-  const live = { pre, ps: allPlayers().map(p => [p, { ...p }]), ball: { ...ball }, rec, msg, runner, popups: popups.slice(), impacts: impacts.slice(), pylons: pylons.map(p => ({ ...p })), sb: rec ? rec.sbNow : null, cam: [camX, camY, zoom, passPull, { ...camS }] };   // (v0.82: the live shot, eased back to after a pre-snap / pre-kick replay)
+  const live = { pre, ps: allPlayers().map(p => [p, { ...p }]), ball: { ...ball }, rec, msg, runner, popups: popups.slice(), impacts: impacts.slice(), pylons: pylons.map(p => ({ ...p })), sb: rec ? rec.sbNow : null, cam: [camX, camY, zoom, passPull, { ...camS }] };   // (the live shot, eased back to after a pre-snap / pre-kick replay)
   if (!(rec && rec.frames.length > 5) || kickBefore()) rec = lastRec;   // (before a kick, never the kick's own lineup)
   rec.liveRestore = live;
   if (pre && rec.castLive && rec.castShape) {   // (the tape's own players: a field goal / PAT unit has extras (fgExit) and a different line-up; put back in endReplay)
@@ -304,8 +304,8 @@ function wxTapeOff(k) {
 function startReplay() {
   celebHush();   // (a replay: the celebration's own sounds stop)
   perfNote('startReplay');   // (FRAME TIMES spike tag)
-  if (rec && !rec.hl && !rec.replaying && rec.hsClip) rec.hsClip.shows = Math.max(rec.hsClip.shows || 0, 1);   // (v0.52: this play's instant replay = one showing for the halftime reel)
-  if (rec.replaying) return;   // (v0.82: never a second start on a running replay: it would save the tape's teams as the live ones)
+  if (rec && !rec.hl && !rec.replaying && rec.hsClip) rec.hsClip.shows = Math.max(rec.hsClip.shows || 0, 1);   // (this play's instant replay = one showing for the halftime reel)
+  if (rec.replaying) return;   // (never a second start on a running replay: it would save the tape's teams as the live ones)
   rec.replaying = true; rec.played = true;
   wxTapeOn(rec.kits);
   if (rec.kits) {
@@ -320,7 +320,7 @@ function startReplay() {
   rec.rt = 0; rec.idx = 0;
   msg = msg.replace('  -  click', '') + '\nREPLAY  -  click to skip  -  hold the mouse for slow motion  -  right-drag to look around';
 }
-function flagCam() {   // v0.70 (stepReplay) a pure function of the tape clock: eases in on rec.flag's spot from `lead` s before it, holds, eases back out to the play's own camera
+function flagCam() {   // (stepReplay) a pure function of the tape clock: eases in on rec.flag's spot from `lead` s before it, holds, eases back out to the play's own camera
   const F = REF.flagCam, sm = x => { x = Math.max(0, Math.min(1, x)); return x * x * (3 - 2 * x); };
   let W = 0, ws = 0, fx = 0, fy = 0;   // (several fouls: the camera goes to each in time; overlapping windows blend between them)
   for (const f of rec.flags) { const u = rec.rt - f.t, w = u < 0 ? sm(1 + u / F.lead) : u < F.hold ? 1 : sm(1 - (u - F.hold) / F.fall); if (w <= 0) continue; W = Math.max(W, w); ws += w; fx += f.x * w; fy += f.y * w; }
@@ -335,14 +335,14 @@ function stepReplay(dt, scrub = 0) {
   const intro = rec.intro;
   if (intro && !scrub) {
     intro.t += dt;
-    const ri = revOn() && !hl ? revEndI(fr) : fr.length - 1, e = smooth01(intro.t / intro.dur), startCam = fr[ri].cam;   // (playtest 3: a booth review eases to the whistle's shot, never the celebration's)   // (the camera eases to the shot of where the play ended, then the tape rewinds to the start)
+    const ri = revOn() && !hl ? revEndI(fr) : fr.length - 1, e = smooth01(intro.t / intro.dur), startCam = fr[ri].cam;   // (a booth review eases to the whistle's shot, never the celebration's)   // (the camera eases to the shot of where the play ended, then the tape rewinds to the start)
     const zt = replayZoom() * replayUserZoom, ze = Math.exp(Math.log(intro.z) + (Math.log(zt) - Math.log(intro.z)) * e);
     camX = intro.x + (startCam[0] + replayPan.x - intro.x) * e;
     camY = intro.y + (MID + replayPan.y - intro.y) * e;
     zoom = ze / userZoom; passPull = 1;
     if (intro.t < intro.dur) return;
     // the rewind: the whole play runs backward, fast, to its starting spots, then the replay rolls
-    const endT = fr[ri].t;   // (playtest 3: a review rewinds from the whistle)
+    const endT = fr[ri].t;   // (a review rewinds from the whistle)
     rec.intro = null; rec.rt = endT; rec.idx = ri; rec.rewind = { t: 0, dur: Math.max(REWIND_MIN, Math.min(REWIND_MAX, endT / REWIND_SPEED)), endT };
   }
   rec.intro = null;
@@ -358,9 +358,9 @@ function stepReplay(dt, scrub = 0) {
     rec.rt = Math.max(fr[0].t, Math.min(fr[fr.length - 1].t, rec.rt + dt * scrub * REPLAY_SCRUB * (slow ? 0.3 : 1)));
     rec.loopPan = null;
   } else if (pclipOn() && !hl) {
-    rec.rt = pclipTape(dt, fr);   // (v0.71 the penalty clip: only the foul, each flag in turn)
+    rec.rt = pclipTape(dt, fr);   // (only the foul, each flag in turn)
   } else if (revOn() && !hl) {
-    rec.rt = revTape(dt, fr, rec.rt);   // (v0.68 the booth's own playback: at speed, then slow over the deciding frames, rocked back and forth)
+    rec.rt = revTape(dt, fr, rec.rt);   // (the booth's own playback: at speed, then slow over the deciding frames, rocked back and forth)
   } else if (rec.loopPan && rec.loopPan.t < REPLAY_LOOP_PAN) {
     rec.loopPan.t += dt;   // looped: the first frame holds while the camera glides back to where the play started
   } else {
@@ -369,7 +369,7 @@ function stepReplay(dt, scrub = 0) {
     hsCrowd(hk);
     if (reelLoud()) hsPops(rt0, rec.rt, fr);   // (the crowd reacts as each moment of the clip goes by)
     if (hl) annReelTick(rt0, rec.rt, fr);   // (and the announcers: see `// --- announcers`)
-    if (hl && hl.mode === 'half' && hl.again && hl.aw) {   // (v0.52: the second run jumps from one moment's window to the next with the reel's own cut, then ends)
+    if (hl && hl.mode === 'half' && hl.again && hl.aw) {   // (the second run jumps from one moment's window to the next with the reel's own cut, then ends)
       const w = hl.aw[hl.awi];
       if (w && rec.rt > w.b) { if (hl.awi + 1 < hl.aw.length) { hl.awi++; hl.fx = { t0: performance.now(), snap: reelSnap() }; rec.rt = hl.aw[hl.awi].a; rec.idx = 0; while (fr[rec.idx + 1] && fr[rec.idx + 1].t <= rec.rt) rec.idx++; } else { hl.ended = true; rec.rt = Math.min(rec.rt, fr[fr.length - 1].t); } }
     }
@@ -384,7 +384,7 @@ function stepReplay(dt, scrub = 0) {
       if (far) { rec.hsCam = null; hl.fx = { t0: performance.now(), snap: reelSnap() }; }
       else hl.fx = { t0: performance.now(), a: HLREEL.smooth.dip, soft: true, snap: reelSnap() };   // (near: the camera glides over under a light dip, so the players' jump in time isn't a hard pop)
     }
-    else if (!hl.again && !rec.paused && hl.skipI !== hl.i) {   // (fixes job) cut ahead through a long run: once a clip, from its first moment to just before the next
+    else if (!hl.again && !rec.paused && hl.skipI !== hl.i) {   // cut ahead through a long run: once a clip, from its first moment to just before the next
       const c = hl.list[hl.i], K = HLREEL.jump, ap = c && c.apex;
       if (ap && ap.length) {
         let first = Infinity; for (const e of ap) if (e.t < first) first = e.t;
@@ -405,7 +405,7 @@ function stepReplay(dt, scrub = 0) {
   replayUserZoom += (replayZoomT - replayUserZoom) * Math.min(1, dt * ZOOM_EASE);
   const a = fr[rec.idx], b = fr[rec.idx + 1], last = !b || b.t <= a.t || !!b.cut;   // (never blend across a jump cut)
   rec.camBase = [last ? a.cam[0] : a.cam[0] + (b.cam[0] - a.cam[0]) * Math.min(1, Math.max(0, (rec.rt - a.t) / (b.t - a.t))), MID];
-  if (!hl && !revOn() && !pclipOn() && a.ball) {   // (v0.82: the taped camera only while the ball is in the view; otherwise it eases over to keep the ball in frame)
+  if (!hl && !revOn() && !pclipOn() && a.ball) {   // (the taped camera only while the ball is in the view; otherwise it eases over to keep the ball in frame)
     let bx = a.ball.x; const ps = a.players; if (ps) for (let i = 0; i < ps.length; i++) if (ps[i] && ps[i].hasBall) { bx = ps[i].x; break; }   // (a held ball's taped spot is stale: the carrier is the ball)
     const hw = REPLAY_KEEP.share * W / (2 * Math.max(1e-3, replayZoom() * replayUserZoom)), cx = rec.camBase[0];
     const want = bx > cx + hw ? bx - hw : bx < cx - hw ? bx + hw : cx;
@@ -420,14 +420,13 @@ function stepReplay(dt, scrub = 0) {
   if (replayPan.lockX != null) { rec.camBase[0] = replayPan.lockX; rec.loopPan = null; }   // right-dragged: you steer the camera now
   replayPanClamp();
   camX = rec.camBase[0] + replayPan.x; camY = rec.camBase[1] + replayPan.y; zoom = replayZoom() * replayUserZoom / userZoom; passPull = 1;
-  if (revOn() && !hl) revCam(dt, a, b, last);   // (v0.68 the booth's camera: follows the ball, then pushes in on it at the line)
-  else if (pclipOn() && !hl) pclipCam();   // (v0.71 the penalty clip: flagCam at full weight on this flag)
-  else if (rec.flags && rec.flags.length && !hl && replayPan.lockX == null && !rec.clipShown) flagCam();   // (v0.71 not again after the penalty clip)   // (v0.70 a flagged play: pushed in on each foul around its time)
+  if (revOn() && !hl) revCam(dt, a, b, last);   // (the booth's camera: follows the ball, then pushes in on it at the line)
+  else if (pclipOn() && !hl) pclipCam();   // (flagCam at full weight on this flag)
+  else if (rec.flags && rec.flags.length && !hl && replayPan.lockX == null && !rec.clipShown) flagCam();   // (not again after the penalty clip)   // (pushed in on each foul around its time)
   if (hl && hl.mode === 'half') {   // the halftime reel's director: tighter than a replay, on the ball (or the blocker at a big block), leading the runner, pushing in at each moment
     const C = HLREEL.cam, apx = (hl.list[hl.i] || {}).apex || [];
     const kk = last ? 0 : Math.min(1, Math.max(0, (rec.rt - a.t) / (b.t - a.t))), bx = last ? a.ball.x : a.ball.x + (b.ball.x - a.ball.x) * kk, by = last ? a.ball.y : a.ball.y + (b.ball.y - a.ball.y) * kk;
     // Smoothness (HLREEL.smooth): nothing the shot aims at may jump. The runner's lead and the hold on a blocker are eased in and out as their own values (they
-    // used to switch on and off: the aim point jumped yards at a catch, a cut or a block), the aim is followed by a critically damped spring (it speeds up and
     // slows down, never changes speed at once), and every zoom influence feeds ONE target the zoom springs toward (in log space: the same feel in or out).
     const M = HLREEL.smooth, gl = r => 1 - Math.exp(-r * dt);   // (gl: an ease that is the same at any frame rate)
     let near = null, bump = 0;
@@ -490,7 +489,7 @@ const hlFront = () => !!hl && !hl.bg;                 // highlights that own the
 const cinemaOn = () => !!(hl && hl.mode !== 'half' && SETTINGS.cinema);   // CINEMATIC mode (highlight reels: post-game and saved): only the top and bottom bars and their buttons stay, nothing over the field
 const HL_BAR = { cine: { x: 300, y: H - 36, w: 150, h: 32 }, prev: { x: 20, y: H - 36, w: 130, h: 32 }, next: { x: 160, y: H - 36, w: 130, h: 32 }, done: { x: W - 150, y: H - 36, w: 130, h: 32 },
                   exp: { x: W - 350, y: H - 36, w: 190, h: 32 }, imp: { x: W - 460, y: H - 36, w: 100, h: 32 } };   // (EXPORT HIGHLIGHTS and IMPORT sit left of DONE, clear of the centred key hint)
-function castCopy(p) { const o = {}; for (const k in p) if (p[k] !== undefined) o[k] = p[k]; return o; }   // (phase 4: a player's copy without the properties declared up front and never set: PLAYER_LAZY; same as the old { ...p })
+function castCopy(p) { const o = {}; for (const k in p) if (p[k] !== undefined) o[k] = p[k]; return o; }   // (a player's copy without the properties declared up front and never set: PLAYER_LAZY; same as the old { ...p })
 function castPlay() {   // (from recordFrame, at a play's first frame)
   const ps = allPlayers();
   rec.castLive = ps; rec.cast = ps.map(castCopy);
@@ -507,7 +506,7 @@ function sbApply(s) {
   if (twoP && to != null) twoP.to = to;
 }
 // the tape's own copy of the frames (the live replay keeps using the originals), with every reference to a live player
-// (the copies' own, and the moves aimed at a man) pointed at the copies instead. v0.71: made in steps (r.hlJob: frames copied so far, by index; a tape that grew
+// (the copies' own, and the moves aimed at a man) pointed at the copies instead. made in steps (r.hlJob: frames copied so far, by index; a tape that grew
 // is continued, one shifted at the front is started again); keepHighlight finishes it and pushes the clip at the same moment as before.
 function hlFix(o, map) { if (o && typeof o === 'object') for (const k in o) if (map.has(o[k])) o[k] = map.get(o[k]); return o; }
 function hlCopy(r, until) {
@@ -516,9 +515,9 @@ function hlCopy(r, until) {
   return tapeCopyStep(J, fr, until);
 }
 function tapeCopyInit(r) { const cast = r.cast.map(o => ({ ...o })), map = new Map(r.castLive.map((p, i) => [p, cast[i]])); cast.forEach(o => hlFix(o, map)); return { cast, map, out: [], keys: new Map() }; }
-// perf job phase 4: a kept clip stays delta-packed like the live tape (read it through tapeApply / tapeFlat). A taped player is shared with the live tape
+// a kept clip stays delta-packed like the live tape (read it through tapeApply / tapeFlat). A taped player is shared with the live tape
 // unless his act / fightOn points at a live player (then a copy with those pointed at the cast copies); a key copy is made once and its frames' deltas
-// are re-parented onto it. Flattened to the old plain format only where it is stored / exported (hlFlat).
+// are re-parented onto it.
 function hlNeedFix(o, map) { if (o && typeof o === 'object') for (const k in o) if (map.has(o[k])) return true; return false; }
 function hlOwnFix(o, map) { return o && typeof o === 'object' ? hlFix({ ...o }, map) : o; }
 function tapeCopyKey(J, K) {   // (the clip's version of a key copy: K itself when nothing in it points at a live player)
@@ -542,7 +541,6 @@ function tapeCopyStep(J, src, until) {   // (copies src[J.out.length ..] into J.
   while (i < src.length) { const f = src[i++], ps = tapePlayers(f), n = ps.length, out = new Array(n); for (let j = 0; j < n; j++) out[j] = tapeCopyP(J, ps[j]); const g = tapeFrameCopy(f); g.players = out; J.out.push(g); if (!(i & 1) && performance.now() > until) break; }
   return i >= src.length;
 }
-// a kept clip in the old plain format (every player a full copy, his act / fightOn his own): what hlStore / hlExport write and hlYard scales
 function hlFlat(c) {
   if (!c || !c.frames || !c.frames.some(f => f.players.some(q => { const b = Object.getPrototypeOf(q); return b && b !== Object.prototype; }))) return c;
   const own = o => o && typeof o === 'object' ? { ...o } : o;
@@ -561,7 +559,7 @@ function keepHighlight(r, force) {
   const n = r.cast.length;
   if (r.frames.some(f => tapeN(f) !== n)) return false;   // (the unit changed mid-play: can't be put back exactly)
   r.hlKept = true;
-  hlCopy(r, Infinity); const J = r.hlJob; r.hlJob = null; const cast = J.cast, frames = J.out;   // (v0.71: most of it is usually copied already by the hlCopy chore)
+  hlCopy(r, Infinity); const J = r.hlJob; r.hlJob = null; const cast = J.cast, frames = J.out;   // (most of it is usually copied already by the hlCopy chore)
   const now = sbSnap();
   highlights.push({ frames, kits: r.kits, sl: r.sl, cast, shape: r.castShape, field: r.field, sb: r.sb && { ...r.sb, blue: now.blue, red: now.red }, td: !!r.td, mine: !!force, label: r.label || '' });   // (the clock, timeouts and down from the snap; the score once the play was over, so a touchdown shows)
   if (highlights.length > HIGHLIGHTS.max) { const i = highlights.findIndex(c => !c.td && !c.mine); if (i >= 0) highlights.splice(i, 1); }
@@ -596,7 +594,7 @@ function hlPlain(v, seen) {   // a clone-safe copy: plain objects and arrays onl
   for (const k in v) { const x = hlPlain(v[k], seen); if (x !== undefined) o[k] = x; }
   return o;
 }
-// (the clone-safe copy of every saved tape used to be rebuilt on the SAVE frame: a frame-long hitch. Now each tape's copy is made once, cached,
+// Now each tape's copy is made once, cached,
 // one tape per timer tick after the frame, and the IndexedDB write follows once they are all ready)
 const HL_PLAIN = new WeakMap();
 let hlStoreTok = null;
@@ -655,7 +653,7 @@ function hlDelStep() {   // (runs after the frame is drawn without the card: tha
   const c = hl.list[hl.i], at = hl.i;
   startCrumple();
   savedHighlights = savedHighlights.filter(t => t !== c);
-  setTimeout(hlStore, 1500);   // (the rewrite of the saved tapes waits until the page has crumpled and the next one is playing: it used to hitch the transition)
+  setTimeout(hlStore, 1500);
   hl.list = savedHighlights;
   if (!hl.list.length) hlClose(); else hlPlay(Math.min(at, hl.list.length - 1));
 }
@@ -672,7 +670,7 @@ function hlKitsBack() { if (rec) wxTapeOff(rec.kits); if (rec && rec.kits && rec
 const HL_XKEYS = ['x', 'fx', 'tx', 'rx', 'sx', 'lx', 'gx', 'bx', 'px', 'ex', 'x0', 'x1'];
 function hlYard(c) {
   if (!c.field || c.field.yl === YL) return;
-  c.frames = hlFlat(c).frames;   // (phase 4: a delta-packed clip is scaled as plain copies)
+  c.frames = hlFlat(c).frames;   // (a delta-packed clip is scaled as plain copies)
   const k = ylFix(c.field.yl), sc = o => { if (o) for (const n of HL_XKEYS) if (typeof o[n] === 'number') o[n] *= k; };
   c.field.los *= k; c.field.lineToGain *= k; c.field.yl = YL;
   for (const f of c.frames || []) {
@@ -682,9 +680,9 @@ function hlYard(c) {
   }
   HL_PLAIN.delete(c);
 }
-const hsShownOut = c => !hl.bg && hl.mode === 'half' && (c.shows || 0) >= HLREEL.maxShows;   // (v0.52: no play is shown a third time by any path of the halftime show; an instant replay counts as one)
+const hsShownOut = c => !hl.bg && hl.mode === 'half' && (c.shows || 0) >= HLREEL.maxShows;   // (no play is shown a third time by any path of the halftime show; an instant replay counts as one)
 function hlPlay(i, dir = 1) {
-  perfNote('hlPlay ' + i + (hl ? ' ' + hl.mode : ''));   // (v0.70 FRAME TIMES: which clip started, to find clips started frame after frame)
+  perfNote('hlPlay ' + i + (hl ? ' ' + hl.mode : ''));   // (FRAME TIMES: which clip started, to find clips started frame after frame)
   hlKitsBack();   // (the last tape's teams off first)
   if (i < 0) i = 0;
   if (!hl.bg && hl.mode === 'half') { while (i >= 0 && i < hl.list.length && hsShownOut(hl.list[i])) i += dir < 0 ? -1 : 1; if (i < 0) i = 0; }
@@ -703,7 +701,7 @@ function hlPlay(i, dir = 1) {
   startReplay();
   rec.intro = rec.rewind = rec.loopPan = null; rec.hsCam = null; rec.rt = hl.mode === 'half' ? c.frames[0].t : 0; rec.idx = 0; rec.paused = false; pressAt = 0; hl.ended = false;   // (a halftime clip is a slice of a play: it starts at its own first frame)
   if (hl.mode === 'half' && !hl.bg) c.shows = (c.shows || 0) + 1;
-  hl.aw = hl.mode === 'half' && hl.again ? hsAgainWins(c) : null; hl.awi = 0;   // (v0.52: the second run = only the windows round its moments)
+  hl.aw = hl.mode === 'half' && hl.again ? hsAgainWins(c) : null; hl.awi = 0;   // (the second run = only the windows round its moments)
   if (hl.aw) { rec.rt = hl.aw[0].a; rec.idx = 0; while (c.frames[rec.idx + 1] && c.frames[rec.idx + 1].t <= rec.rt) rec.idx++; }
   stepReplay(0);
   msg = hl.mode === 'half' ? (c.title || 'HIGHLIGHT') : `HIGHLIGHT ${i + 1} OF ${hl.list.length}${c.label ? '  -  ' + c.label : ''}`;
@@ -728,7 +726,7 @@ function hsSpeed() {
   if (c && (c.slow || hl.again)) for (const e of c.apex || []) { const d = Math.abs(rec.rt - e.t); if (d < W.win) k = Math.min(k, W.k + (1 - W.k) * smooth01(d / W.win)); }
   return k;
 }
-// v0.52: the second run's windows: HLREEL.againWin [before, after] s round each moment, inside the tape, overlaps merged; null = no moment (no second run)
+// the second run's windows: HLREEL.againWin [before, after] s round each moment, inside the tape, overlaps merged; null = no moment (no second run)
 function hsAgainWins(c) {
   const fr = c && c.frames; if (!fr || !fr.length || !(c.apex || []).length) return null;
   const [pre, post] = HLREEL.againWin, t0 = fr[0].t, t1 = fr[fr.length - 1].t, out = [];
@@ -756,10 +754,10 @@ function drawHsFreeze() {   // (world space, from draw() right after drawPopups)
   ddLine(ddEll(0, 0, 1, 1, 20, -1.9, -1.9 + Math.PI * 2.08 * on), '#ffd94a', 0.1);
   ctx.restore();
   const name = String((p && p.src && p.src.name) || c.who || '');
-  if (name && on >= 1) hsNameTag(name, R, Math.min(1, (rec.frz - HLREEL.cam.freeze * 0.35) / HLREEL.ring.pop));   // (fixes job: the name pops up beside him on a scrap of paper, no plain text)
+  if (name && on >= 1) hsNameTag(name, R, Math.min(1, (rec.frz - HLREEL.cam.freeze * 0.35) / HLREEL.ring.pop));   // (the name pops up beside him on a scrap of paper, no plain text)
   ctx.restore();
 }
-// (fixes job) every reel clip: the clip's main man (its biggest moment's) gets his head circled in pencil at that moment, his name popping up beside it.
+// every reel clip: the clip's main man (its biggest moment's) gets his head circled in pencil at that moment, his name popping up beside it.
 // World space, from draw() beside drawHsFreeze; looks only (reads the tape's players, never moves anything). HLREEL.ring = its timing / size.
 function hsNameTag(name, R, k) {   // (inside a translate to his head) a small paper tag to his right on screen, popping in by k 0..1
   if (k <= 0) return;
@@ -801,14 +799,14 @@ function hsCrowd(k) {
 }
 // the reel's crowd pops: each moment of a clip gets the reaction it would get live (HLREEL.pop: level, a touchdown / turnover layers two clips,
 // a big hit or a move draws the ooh), for the team it was good for (the home crowd cheers its own, boos / groans the other)
-// (sound job D4: a clip's fav is the real you; the halftime show runs before proceed's unflip, so on a half that ended on their drive MATCH is still flipped)
-const HALF_CROWD = 0.22;   // (v0.81) the idle bed's level through the whole halftime show, nothing else (playtest 2: 0.1 read as silence, near CROWD_SFX.base now)
+// (a clip's fav is the real you; the halftime show runs before proceed's unflip, so on a half that ended on their drive MATCH is still flipped)
+const HALF_CROWD = 0.22;   // the idle bed's level through the whole halftime show, nothing else (0.1 read as silence, near CROWD_SFX.base now)
 const hsHalfQuiet = () => !!HT && !HT.pre;
 const hsFavNow = f => (twoP && twoP.flipped ? (f === 'you' ? 'opp' : 'you') : f);
 function hsPop(c, k) {
-  if (c.lg || hsHalfQuiet()) return;   // (v0.81 halftime: only the quiet idle bed, no pops) (v0.52: another game's play: your crowd doesn't react to it)
-  const P = HLREEL.pop[k] || HLREEL.pop.def;
-  try { if (P[2]) { oohAt = -1e9; oohSfx(P[0] * 0.8); } crowdCheer(P[0], hsFavNow(c.fav || 'you'), false, true, !!P[1]); } catch (e) {}
+  if (!c.lg && hsHalfQuiet()) return;   // (halftime: only the quiet idle bed for your own plays; a league clip has its own home crowd)
+  const P = HLREEL.pop[k] || HLREEL.pop.def, hf = MATCH.home === 'opp' ? 'opp' : 'you', f = c.lg ? (c.lgH ? hf : hf === 'you' ? 'opp' : 'you') : hsFavNow(c.fav || 'you');   // (a league clip: cheered when the play is the home team's)
+  try { if (P[2]) { oohAt = -1e9; oohSfx(P[0] * 0.8); } crowdCheer(P[0], f, false, true, !!P[1]); } catch (e) {}
 }
 function hsPops(t0, t1, fr) {
   const c = hl.list[hl.i]; if (!c || rec.paused) return;
@@ -823,10 +821,10 @@ function reelSnap() {
   try {
     if (!hl || hl.bg) return false;
     const c = REEL_SNAP || (REEL_SNAP = document.createElement('canvas'));
-    const k = TOUCH && gfxMode() === 'AUTO' ? 0.5 : 1, w = Math.ceil(canvas.width * k), h = Math.ceil(canvas.height * k);   // (v0.62: half size on a phone: it is only ever a fading cross-fade)
+    const k = TOUCH && gfxMode() === 'AUTO' ? 0.5 : 1, w = Math.ceil(canvas.width * k), h = Math.ceil(canvas.height * k);   // (half size on a phone: it is only ever a fading cross-fade)
     if (c.width !== w || c.height !== h) { c.width = w; c.height = h; }
     c.getContext('2d').drawImage(canvas, 0, 0, w, h); snapUnbright(c);
-    c._ann = ANN_S.rect ? ANN_S.rect.slice() : null;   // (the announcers' corner was on screen: drawReelFx leaves it out of the fade)
+    c._ann = ANN_S.rect ? ANN_S.rect.slice() : null;
     return true;
   } catch (e) { return false; }
 }
@@ -863,7 +861,7 @@ function hsClip(d) { if (!hl || hl.mode !== 'half') return; hl.again = false; hl
 function hlClose() {
   if (!hl) return;
   if (hl.mode === 'half' && !hl.bg) annClear();   // (the reel's last line goes with it)
-  if (hl.bg) reelBgFree();   // (v0.55: the result screen's half-size reel canvas)
+  if (hl.bg) reelBgFree();   // (the result screen's half-size reel canvas)
   hlKitsBack();
   const L = hl.live, half = hl.mode === 'half', bg = hl.bg;
   hl = null; reelSnapFree();
@@ -879,7 +877,7 @@ function hlClose() {
 }
 // --- halftime show (presentation only: nothing here touches a score, the clock or any roll). At the Q2 -> Q3 break (halfOK) a skippable show plays its segments in
 // order: HIGHLIGHTS (the first half's best plays of either team as a cut-up, played with the highlight player (hl mode 'half'); title cards when replays are
-// off, and stat cards for simulated drives, which have no frames), AROUND THE LEAGUE (staged clips 'lgclips', then the cards), HISTORIC STATS, QB COMPARISON,
+// off, and stat cards for simulated drives, which have no frames), AROUND THE LEAGUE (the league tapes banked on the menus, then the cards), HISTORIC STATS, QB COMPARISON,
 // DEFENSE COMPARISON, MATCHUP SPOTLIGHT (canvas cards from the live first-half lines in PST + rosters). SETTINGS.halftime = master switch, SETTINGS.ht.<segment>
 // = one each (htOn); an empty segment is dropped, no segments = straight to the second half. Off in the tutorial, online and two-player games; simulated
 // games never get the break banner.
@@ -888,7 +886,7 @@ function hlClose() {
 // (hsTape: every HLREEL.skip-th frame, `cut` marks a jump). At the break hsBuild picks by score up to HLREEL.budget s with some variety and plays them in
 // the order they happened: jump cuts in stepReplay, a director camera (HLREEL.cam: blocker / runner lead / push in / hit kick), slow motion on the 3 best
 // (hsSpeed), the best one twice as the PLAY OF THE HALF with a freeze frame (hsFreeze / drawHsFreeze), per-clip skip (hsClip), pips, a lower third and the
-// league ticker (drawHsClipUI). Everything is freed when the show ends.
+// (drawHsClipUI). Everything is freed when the show ends.
 const HLREEL = {
   pool: 12, minScore: 30,                                       // tapes kept while the half is played; a play needs this score to count
   budget: 70, cards: 4, maxClips: 10,                           // reel length in s; most text cards; most clips in the halftime reel
@@ -898,18 +896,18 @@ const HLREEL = {
   celebHype: 0.6, celebTail: 4.5, celebEv: ['pick', 'poWin', 'bowlWin'],   // a celebration this hyped (or a cast of 2+, or one of celebEv) is part of its play's clip: the tape runs on up to celebTail s past the whistle (never more), weight ev.celeb
   ev: { iconic: 45, spectacular: 40, moss: 35, tipcatch: 35, hit: 32, pbu: 16, move: 12, broken: 10, block: 12, celeb: 14 }, evCap: { move: 3, broken: 3 },   // per moment; a kind counts up to its cap in one play (default 1)
   air: { min: 0.9, pre: 0.5, post: 0.9, zoom: 0.84, w: 18 },    // a completed pass in the air min s or longer is shown from pre s before the throw to post s after the catch (the shot widens by zoom while it flies); w = its score
-  smooth: { pan: 8, panCap: 70 * YD, zoom: 5.5, zoomCap: 3,   // (fixes job: a tighter follow, was pan 6 / 60 yd, zoom 4.5 / 2.5)   // the director's springs: how fast the pan / the zoom settle (1/s; higher = tighter, lower = floatier) and their top speeds (px/s; zoom in e-folds a second)
+  smooth: { pan: 8, panCap: 70 * YD, zoom: 5.5, zoomCap: 3,   // (a tighter follow, was pan 6 / 60 yd, zoom 4.5 / 2.5)   // the director's springs: how fast the pan / the zoom settle (1/s; higher = tighter, lower = floatier) and their top speeds (px/s; zoom in e-folds a second)
             lead: 3, focus: 3.5, near: 2,                        // eases (1/s): the runner's lead turning on / with a cut, the hold on a blocker, the push-in when defenders close
             kickIn: 0.07, kickOut: 6,                            // a hit's zoom kick swells over kickIn s, then dies away at kickOut /s
             fadeOut: 0.2, dip: 0.5, dipIn: 0.22 },               // s the picture darkens into a cut / a clip's end; how dark a near (panned) cut dips, and s it takes to come back
   cross: 0.4, crossNear: 0.3,                                  // s the last play's picture takes to fade away over the next one (a new clip / a far cut; a near cut inside one play)
-  fade: 0.3, panYd: 10, angles: [1.12, 1.28, 1.02, 1.2],   // (fixes job: closer, four angles; was panYd 12, [1, 1.1, 0.94])
+  fade: 0.3, panYd: 10, angles: [1.12, 1.28, 1.02, 1.2],   // (closer, four angles)
   jump: { after: 0.8, gap: 2.5, lead: 1.6 },
-  ring: { pre: 0.25, draw: 0.35, pop: 0.25, hold: 1.4, fade: 0.3, r: 0.9, font: 0.5 },   // (fixes job) the main man's pencil ring: from pre s before his moment, drawn on over `draw` s, the name tag pops over `pop` s, gone by hold s after (fading over `fade`); r = ring radius / font = tag text, in yd   // (fixes job) a long stretch with nothing in it: from `after` s past a clip's first moment, when the next one (the touchdown) is more than lead + gap s off, the reel cuts ahead to `lead` s before it (the far-cut fade; the tape is untouched)
+  ring: { pre: 0.25, draw: 0.35, pop: 0.25, hold: 1.4, fade: 0.3, r: 0.9, font: 0.5 },   // the main man's pencil ring: from pre s before his moment, drawn on over `draw` s, the name tag pops over `pop` s, gone by hold s after (fading over `fade`); r = ring radius / font = tag text, in yd   // a long stretch with nothing in it: from `after` s past a clip's first moment, when the next one (the touchdown) is more than lead + gap s off, the reel cuts ahead to `lead` s before it (the far-cut fade; the tape is untouched)
               // s of fade a new clip comes in under; parts of one play closer than panYd are joined by a camera pan, further by that fade; zoom of each part in turn (a new angle)
   pop: { td: [1, 1], pick: [0.95, 1], fumble: [0.9, 1], iconic: [0.8, 0, 1], spectacular: [0.85], moss: [0.8], tipcatch: [0.7], hit: [0.7, 0, 1], pbu: [0.5], move: [0.45, 0, 1], broken: [0.45], block: [0.4], celeb: [0.8, 1], def: [0.5] },   // the crowd at each moment: [level, two clips layered, the ooh first]
   bgPaper: 0.5,                                                 // how much of the result screen's paper covers the reel behind it (0 = none, 1 = hidden)
-  bgEvery: 2, bgK: 0.5,                                         // (v0.55) the reel behind the result screen is drawn every bgEvery-th frame into a canvas bgK x the size (the paper over it hides the softness)
+  bgEvery: 2, bgK: 0.5,                                         // the reel behind the result screen is drawn every bgEvery-th frame into a canvas bgK x the size (the paper over it hides the softness)
   bonus: { lead: 10, down: 6, star: 6 },                        // ties / takes the lead, a 3rd / 4th down converted, a Star Factor player (glow on) made the moment
   perKind: 3, perMan: 2, monster: 4,                            // variety: clips of one kind, clips of one player (unless he has `monster`+ qualifying plays)
   win: { td: [5, 0.8], pick: [1.6, 2.2], pickTd: [1.2, 0.8], fumble: [1.2, 1.4], hit: [1.0, 1.2], gain: [5, 0.4], fg: [2.5, 0.8] },   // seconds kept before / after the anchor (the whistle, or the moment itself)
@@ -917,16 +915,16 @@ const HLREEL = {
   fin: 1.3, finMin: 0.7, out: 0.6, join: 0.6, hold: 0, keyPre: 1.0, maxHard: 15,   // (keyPre = s kept before a trimmed clip's biggest moment; maxHard = the longest a clip ever runs)
             // a score also keeps its last fin s (cut back to finMin first when the clip runs long); every clip ends out s after the whistle; windows closer than join s become one; the last frame holds this long
   cam: { hold: 0.6, lead: 0.3, leadMax: 3 * YD, apex: 0.22, apexWin: 0.9, kick: 0.04, shake: 3, again: 1.2, freeze: 0 },   // the director: a block's moment holds on the blocker for hold s either side; the shot leads the runner by lead s of his speed (up to leadMax); it pushes in by apex around each moment (within apexWin s); a hit kicks the zoom + shakes the screen; the second run of the play of the half is again x closer and freezes on its moment for freeze s
-  slow: { k: 0.3, win: 0.35, again: 0.6, pitch: 0.7 }, againWin: [0.6, 0.9], maxShows: 2,   // v0.52: againWin = s before / after each moment the second run plays (the rest is cut); maxShows = most showings of one play in the halftime show (an instant replay counts)             // slow motion on the 3 best clips: speed at the moment, eased back over win s; the whole second run plays at again; the crowd clips' pitch while slow
+  slow: { k: 0.3, win: 0.35, again: 0.6, pitch: 0.7 }, againWin: [0.6, 0.9], maxShows: 2,   // againWin = s before / after each moment the second run plays (the rest is cut); maxShows = most showings of one play in the halftime show (an instant replay counts)             // slow motion on the 3 best clips: speed at the moment, eased back over win s; the whole second run plays at again; the crowd clips' pitch while slow
   nearIn: 1.5 * YD, nearOut: 7 * YD, punch: 0.35, maxSecs: 11, skip: 2, maxFrames: 460, zoom: 1.35, pan: 0.5,   // zoom = extra zoom on the reel, pan = camera follow ease (how fast it tracks the ball)                      // a clip's longest window; keep every n-th frame; most frames a clip holds
 };
-const HALFTIME = { preSecs: 6, cardSecs: 14, leagueMax: 4, pace: 2, gapW: 10, lgClips: 3, lgSecs: 3.2 };   // a card stays this long unless NEXT; league cards; first-half stat x pace = on pace for a high; rating gap weight in the matchup pick; most staged league clips, and about how long each runs
+const HALFTIME = { preSecs: 6, cardSecs: 14, leagueMax: 4, pace: 2, gapW: 10 };   // a card stays this long unless NEXT; league cards; first-half stat x pace = on pace for a high; rating gap weight in the matchup pick
 const HTS = { clips: [], cards: [], game: [] };   // (game = the whole game's pool for the end-of-game reel; a tape taken for both pools is one shared object)   // the reel so far: clips (tapes or, with replays off, titles only) and simulated-drive cards
 let HT = null;                          // the show playing: { segs, i, t0, after, skip }
 const LGHL_KEY = 'pocketPasser.lgHL';   // per franchise slot: one best-stat-line per simulated league game, last 2 weeks
 let LGHL = [];
 const HT_OPT_IN = ['league'];   // halftime segments that are OFF until the settings row turns them on (set to true); the rest are on unless set to false
-const htOn = k => SETTINGS.halftime !== false && !(k === 'league' && typeof LEAGUE !== 'undefined' && LEAGUE && LEAGUE.ft && LEAGUE.ft.g <= 1 && !exhibition) && (   // (v0.80: no AROUND THE LEAGUE in a rookie's first game)
+const htOn = k => SETTINGS.halftime !== false && !(k === 'league' && typeof LEAGUE !== 'undefined' && LEAGUE && LEAGUE.ft && LEAGUE.ft.g <= 1 && !exhibition) && (   // (no AROUND THE LEAGUE in a rookie's first game)
   HT_OPT_IN.includes(k) ? !!(SETTINGS.ht && SETTINGS.ht[k] === true) : (!SETTINGS.ht || SETTINGS.ht[k] !== false));
 const HS_EV = [[/^(INTERCEPTED|PICK SIX)/, 'pick'], [/FUMBLE|PUNCHED OUT|SCOOP/, 'fumble'], [/ICONIC/, 'iconic'], [/HELMET CATCH|SPECTACULAR|ONE-HAND|LAYOUT GRAB|SHOESTRING GRAB|SNAGGED/, 'spectacular'], [/MOSS|RIPPED AWAY|CAUGHT IN TRAFFIC/, 'moss'], [/BOOM|KNOCKOUT|TRUCKED|SACKED|BLOCKED/, 'hit'], [/^(BROKEN UP|BATTED DOWN|TIPPED)$/, 'pbu'], [/^(HURDLE|STIFF ARM|JUKED|ANKLES BROKEN|SPUN AWAY|SPIN MOVE)$/, 'move'], [/^BROKEN TACKLE$/, 'broken'], [/^PANCAKE$/, 'block']];   // (first match wins)
 const hsEventKind = text => { for (const [rx, k] of HS_EV) if (rx.test(String(text))) return k; return null; };
@@ -950,7 +948,7 @@ const hsOn = () => !tut && !ONL.on && !(twoP && !twoP.ai) && !pracLive();   // (
 // a live play ended (endPlay): its highlight score and what kind of clip it makes
 function hsScoreRec(text, next, kind) {
   perfNote('hsScoreRec');   // (FRAME TIMES spike tag)
-  try { if (!(rec && rec.replaying) && game && game.quarter >= 4 && season && !exhibition && !tut) postDecNote(text, next, kind); } catch (e) {}   // (fixes job: the Post's game-winning / losing play, see postDecider)
+  try { if (!(rec && rec.replaying) && game && game.quarter >= 4 && season && !exhibition && !tut) postDecNote(text, next, kind); } catch (e) {}   // (the Post's game-winning / losing play, see postDecider)
   const blk = /BLOCK/i.test(String(text));   // (a blocked punt / PAT / field goal always makes a highlight)
   if (!rec || rec.replaying || rec.hl || !hsOn() || (patMode !== null && !blk) || !htOn('highlights')) return;   // (every quarter: the first half feeds the halftime reel, the whole game the one behind the result screen)
   const W = HLREEL, ev = rec.ev || [], has = k => ev.find(e => e.k === k);
@@ -983,7 +981,7 @@ function hsScoreRec(text, next, kind) {
     apex, kind: top && W.ev[top.k] ? top.k : type, who: src && src.name ? src.name : '', stat: src ? hsStat(src) : '', fav: offGood === !aiOff() ? 'you' : 'opp',
     q: game.quarter, air, ci: ct ? ct.i : -1, def: !offGood, tal: hsTal() };   // (ci = the catcher: the Post's photo of a catch; tal = the booth's tallies of the play, for the reel's named line)
 }
-// (fixes job) the booth's tallies of this play, kept on the clip (ANN_S.pl is reset at the next snap): hurdles, moves by kind, the escape spin, a cross-body throw
+// the booth's tallies of this play, kept on the clip (ANN_S.pl is reset at the next snap): hurdles, moves by kind, the escape spin, a cross-body throw
 function hsTal() { const P = ANN_S.pl, mv = P.mv; return { br: P.br || 0, hu: P.hu || 0, mv: mv ? { ...mv } : null, spin: !!P.spin, cross: !!P.cross, race: !!P.race }; }
 const HS_MOVE = { juke: 'juke', spin: 'spin move', truck: 'truck', stiff: 'stiff arm' };
 function hsMoveWord(c) {   // the move the reel's line names: what the tallies say he did, else what kind of clip it is
@@ -1014,7 +1012,7 @@ function hsCelOf(r) { const c = r.cel, W = HLREEL; return c && (c.hy >= W.celebH
 // a full pool drops its weakest clip for a better one (never one of the last defMin defensive clips): the pools are the cap on what is kept in memory
 function hsLow(L, cap) { if (L.length < cap) return null; const nd = L.filter(c => c.def).length, C = L.filter(c => !c.def || nd > HLREEL.defMin); return (C.length ? C : L).reduce((a, c) => (c.score < a.score ? c : a)); }
 function hsWhere(m, score) { const half = (m.q || 1) <= 2, lowH = half ? hsLow(HTS.clips, HLREEL.pool) : null, lowG = hsLow(HTS.game, HLREEL.gamePool); return { lowH, lowG, inH: half && !(lowH && score <= lowH.score), inG: liteLevel() === 0 && !(lowG && score <= lowG.score) }; }
-// v0.71 the hsPrep chore (queued before the hsCollect one): copies the frames hsTape will cut, a few ms a frame, onto r.hsJob; hsTape uses them only if its cut is the same frames
+// the hsPrep chore (queued before the hsCollect one): copies the frames hsTape will cut, a few ms a frame, onto r.hsJob; hsTape uses them only if its cut is the same frames
 function hsPrep(r, until) {
   const m = r && r.hs;
   if (!m || m.done || r.replaying || r.hl || SETTINGS.replays === 'NONE' || !r.cast || !r.castLive || !r.frames || r.frames.length < 10) return false;
@@ -1048,7 +1046,7 @@ function hsTape(r, m) {
   const S = hsTapeSel(r, m, m.cel); if (!S) return null;
   const { sel, wins } = S, len = ws => ws.reduce((s, w) => s + Math.max(0, w.b - w.a), 0);
   let J = r.hsJob; r.hsJob = null;
-  if (!J || J.sel.length !== sel.length || J.sel.some((f, i) => f !== sel[i])) { J = tapeCopyInit(r); J.sel = sel; }   // (v0.71: hsPrep's copy, when it is of the same frames)
+  if (!J || J.sel.length !== sel.length || J.sel.some((f, i) => f !== sel[i])) { J = tapeCopyInit(r); J.sel = sel; }   // (hsPrep's copy, when it is of the same frames)
   tapeCopyStep(J, sel, Infinity);
   const cast = J.cast, frames = J.out;
   for (let i = 1; i < frames.length; i++) if (frames[i].t - frames[i - 1].t > 0.25) frames[i].cut = true;   // (a gap between two windows: stepReplay jumps it)
@@ -1112,7 +1110,7 @@ function hsBegin(after) {
   let segs = [];
   try { segs = hsBuild(); } catch (e) { console.warn('halftime show', e); }
   if (!segs.length) return quiet();
-  HT = { segs, i: -1, t0: 0, after, skip: false, ticker: segs.ticker || '', tick0: performance.now() };
+  HT = { segs, i: -1, t0: 0, after, skip: false };
   hsAdvance();
   return !!HT;
 }
@@ -1125,35 +1123,29 @@ function hsBuild() {
     if (tapes.length) segs.push({ k: 'clips', list: tapes });   // (no BEST PLAYS list after the reel any more: drawHsCards stays for old shows only)
   }
   const add = (key, k, fn) => { if (!htOn(key)) return; let d = null; try { d = fn(); } catch (e) { console.warn('halftime ' + k, e); } if (d) segs.push({ k, data: d }); };
-  // around the league: the cards are built once (their SO FAR scores are rolled): the same ones feed the ticker; staged clips of last week's best lines go first
+  // around the league: the cards are built once (their SO FAR scores are rolled); the tapes banked on the menus go first
   let lg = null; if (htOn('league')) { try { lg = hsLeague(); } catch (e) { console.warn('halftime league', e); } }
-  if (lg) segs.ticker = lg.map(c => `${hsTn(c.h)} ${c.hs} - ${hsTn(c.a)} ${c.as}  ${c.tag === 'SO FAR' ? 'SO FAR' : 'FINAL (LAST WEEK)'}`).join('       *       ') + '       *       ';
-  add('league', 'lgclips', () => { const l = hsLgClips(); return l && { list: l }; });
-  { const s = segs[segs.length - 1]; if (s && s.k === 'lgclips') { s.list = s.data.list; s.i = 0;
-      let tapes = s.list.map(e => LG_TAPES.get(lgKey(e))).filter(Boolean);   // (v0.52: lines played for real before the game: a reel segment of their tapes; the rest stay staged)
-      if (tapes.length || (LG_TAPE.bonusL && LG_TAPE.bonusL.length)) { tapes = lgOrder(tapes.concat(LG_TAPE.bonusL || [])); LG_TAPE.bonusL = null; }   // (v0.87: bonus clips joined, ordered like a highlight show)
-      if (tapes.length) { s.list = s.list.filter(e => !LG_TAPES.has(lgKey(e))); segs.splice(segs.length - 1, s.list.length ? 0 : 1, { k: 'clips', list: tapes, lg: true }); } } }
-  if (MATCH.playoff && po && htOn('road')) { let d = null; try { d = pgPath(true); } catch (e) { console.warn('halftime road', e); } if (d) segs.push({ k: 'road', data: d }); }   // (v0.79 a playoff game: THE ROAD HERE in AROUND THE LEAGUE's place)
+  if (htOn('league') && LG_TAPES.size) { const L = []; for (const v of LG_TAPES.values()) L.push(...v); segs.push({ k: 'clips', list: lgOrder(L), lg: true }); }
+  if (MATCH.playoff && po && htOn('road')) { let d = null; try { d = pgPath(true); } catch (e) { console.warn('halftime road', e); } if (d) segs.push({ k: 'road', data: d }); }   // (THE ROAD HERE in AROUND THE LEAGUE's place)
   if (showsShort()) { segs.length = segs.length && segs[0].k === 'clips' ? 1 : 0; return segs; }   // (SHORT: the reel only)
   add('league', 'league', () => lg); add('historic', 'hist', hsHistoric); add('qb', 'qb', hsQB); add('def', 'def', hsDef); add('match', 'match', hsMatch);
   return segs;
 }
 function hsAdvance() {
   if (!HT) return;
-  lgSceneOff();   // (a staged league clip was up: the live game's things go back)
   HT.i++; HT.t0 = performance.now();
   if (HT.skip || HT.i >= HT.segs.length) return hsEnd();
   const s = HT.segs[HT.i];
   if (s.k === 'clips') hlOpen(s.list, 'half');
-  else if (s.k === 'lgclips') lgSceneStart(s, 0);
 }
-// (v0.87) the league reel's order: grouped by game (games in a week-seeded order, the best game last), offense / defense taking turns inside a game,
+// the league reel's order: grouped by game (games in a week-seeded order, next week's opponent's game, else the best one, last), offense / defense taking turns inside a game,
 // never the same kind twice in a row where a swap can avoid it, the best clip last. The first clip of each game carries the lower-third (c.lt).
 function lgOrder(L) {
   if (L.length < 2) { for (const c of L) c.lt = 1; return L; }
   let sd = ((LEAGUE.year || 1) * 131 + (season ? season.week : 0) * 977) >>> 0; const rnd = () => { sd = (sd * 1103515245 + 12345) >>> 0; return ((sd >>> 8) & 0xffff) / 0x10000; };
   const G = new Map(); for (const c of L) { const k = (c.lgI && c.lgI.gk) || '?'; if (!G.has(k)) G.set(k, []); G.get(k).push(c); }
-  const best = L.reduce((a, c) => (c.score > a.score ? c : a), L[0]), bk = (best.lgI && best.lgI.gk) || '?';
+  const nw = L.find(c => c.lgI && c.lgI.nw), top = L.reduce((a, c) => (c.score > a.score ? c : a), L[0]), bk = ((nw || top).lgI && (nw || top).lgI.gk) || '?';
+  const best = G.get(bk).reduce((a, c) => (c.score > a.score ? c : a));
   const games = [...G.keys()].filter(k => k !== bk).map(k => [k, rnd()]).sort((a, b) => a[1] - b[1]).map(x => x[0]); games.push(bk);
   const out = [];
   for (const k of games) {
@@ -1169,26 +1161,31 @@ function lgOrder(L) {
   for (let i = 1; i < out.length - 1; i++) if (out[i].kind === out[i - 1].kind) { for (let j = i + 1; j < out.length - 1; j++) if (out[j].kind !== out[i - 1].kind && (out[j].lgI && out[j].lgI.gk) === (out[i].lgI && out[i].lgI.gk) && !out[j].lt && !out[i].lt) { const t = out[i]; out[i] = out[j]; out[j] = t; break; } }
   return out;
 }
-// the game's lower-third on its first clip: both teams + the real final, baked once (ctxBake) on the clip's first frame, drawn for LG_TAPE.ltS s
+// a league clip's score bug (quarter + the score before the snap, from lgI) on every clip, and the game's lower-third on its first one (both teams + the
+// real final, NEXT WEEK on next week's opponent's game) for LG_TAPE.ltS s; each baked once (ctxBake) on the clip's first frame
 function lgLowerThird(c) {
-  if (!c || !c.lg || !c.lt || !c.lgG || !rec || !c.frames || !c.frames[0] || rec.rt - c.frames[0].t > LG_TAPE.ltS) return;
+  if (!c || !c.lg || !c.lgG || !c.lgI || !rec || !c.frames || !c.frames[0]) return;
+  if (!c.sbB) { const g = c.lgG, I = c.lgI, txt = `${qLabel(I.q)}   ${hsTn(g.a)} ${I.as || 0}  ${hsTn(g.h)} ${I.hs || 0}`;
+    c.sbB = ctxBake(16, 16, 380, 44, () => { ctx.fillStyle = 'rgba(10,16,12,0.78)'; ctx.fillRect(20, 20, 372, 36); ctx.fillStyle = '#ffd94a'; ctx.fillRect(20, 20, 4, 36);
+      ctx.textAlign = 'left'; ctx.textBaseline = 'middle'; ctx.fillStyle = '#f6f3e8'; ctx.font = 'bold 18px monospace'; ctx.fillText(txt, 34, 39, 350); }); }
+  { const b = c.sbB; ctx.drawImage(b, b._x, b._y, b._w, b._h); }
+  if (!c.lt || rec.rt - c.frames[0].t > LG_TAPE.ltS) return;
   if (!c.ltB) { const g = c.lgG, y = H - 150, txt = `${hsTn(g.a)} ${g.as}   @   ${hsTn(g.h)} ${g.hs}`;
     c.ltB = ctxBake(16, y - 4, 460, 70, () => { ctx.fillStyle = 'rgba(10,16,12,0.82)'; ctx.fillRect(20, y, 450, 62); ctx.fillStyle = '#ffd94a'; ctx.fillRect(20, y, 6, 62);
       ctx.textAlign = 'left'; ctx.textBaseline = 'middle'; ctx.fillStyle = '#f6f3e8'; ctx.font = 'bold 24px monospace'; ctx.fillText(txt, 38, y + 22, 420);
-      ctx.fillStyle = '#ffd94a'; ctx.font = 'bold 14px monospace'; ctx.fillText('FINAL (LAST WEEK)', 38, y + 47); }); }
+      ctx.fillStyle = '#ffd94a'; ctx.font = 'bold 14px monospace'; ctx.fillText(c.lgI.nw ? 'NEXT WEEK' : 'FINAL (LAST WEEK)', 38, y + 47); }); }
   const b = c.ltB, a = Math.min(1, (LG_TAPE.ltS - (rec.rt - c.frames[0].t)) / 0.4);
   ctx.save(); ctx.globalAlpha = Math.max(0, a); ctx.drawImage(b, b._x, b._y, b._w, b._h); ctx.restore();
 }
-function hsEnd() { if (hl && hl.list) for (const c of hl.list) if (c && c.ltB) { freeCanvas(c.ltB); c.ltB = null; } lgSceneOff(); if (PFS && !PFS.n) PFS = null; LG_TAPES.clear(); const a = HT && HT.after; if (HT && performance.now() - showEscAt < 600) paused = false; HT = null; HTS.clips = []; HTS.cards = []; if (a) a(); }   // (the clips are let go here: the tapes are the biggest thing the show holds)
-function hsNext() { if (!HT || HT.wait && !HT.skip) return; if (hl && hl.mode === 'half') hlClose(); else if (!lgClipNext()) hsAdvance(); }   // (during the staged league clips: the next clip first)
+function hsEnd() { if (hl && hl.list) for (const c of hl.list) if (c) { if (c.ltB) { freeCanvas(c.ltB); c.ltB = null; } if (c.sbB) { freeCanvas(c.sbB); c.sbB = null; } } if (PFS && !PFS.n) PFS = null; LG_TAPES.clear(); const a = HT && HT.after; if (HT && performance.now() - showEscAt < 600) paused = false; HT = null; HTS.clips = []; HTS.cards = []; if (a) a(); }   // (the clips are let go here: the tapes are the biggest thing the show holds)
+function hsNext() { if (!HT || HT.wait && !HT.skip) return; if (hl && hl.mode === 'half') hlClose(); else hsAdvance(); }
 let hsSkipNext = false;   // Esc on the halftime banner / card: the show is skipped before it starts
 let showEscAt = -1e9;  // when Esc last skipped a pregame / halftime show
 function hsSkip() { if (!HT) return; showEscAt = performance.now(); HT.skip = true; hsNext(); }
 function hsTick() { if (!HT || HT.wait || hl) return; const el = performance.now() - HT.t0, T0 = (HT.pre ? HALFTIME.preSecs : HALFTIME.cardSecs) * 1000;
   if (el <= T0) return;
-  if (HT.pre && HT.i === HT.segs.length - 1 && el < T0 + PREGAME_FIELD.holdMax * 1000 && pgBusy()) return;   // (lag job: the last pregame card covers the loading; a skip still skips)
+  if (HT.pre && HT.i === HT.segs.length - 1 && el < T0 + PREGAME_FIELD.holdMax * 1000 && pgBusy()) return;   // (the last pregame card covers the loading; a skip still skips)
   hsAdvance(); }   // (the pregame cards move on by themselves after preSecs; a click anywhere skips one)
-const HS_BAR = { skip: { x: W - 140, y: H - 36, w: 120, h: 32 } };
 function hsBarClick(pt) { }   // (no NEXT / FINISH button any more: cards move on by themselves, a click anywhere = next, SKIP is a hold: HSK)
 // hold to skip the pregame / halftime show, the cold open's way (COLD.skip: time, zone, touch size, a still finger): hold the bottom right corner,
 // hold Esc, or on touch a finger held still anywhere. A tap never skips (it is still NEXT). Pointer logic in 14 (before TAP_DEFER), tick from frame().
@@ -1216,7 +1213,7 @@ function holdRingDraw(o) {
 function drawHsBar() {
   ctx.save();
   const onF = hsOnField(HT.segs[HT.i]);
-  if (!onF) paperStrip(H - BOT_BAR - 2, BOT_BAR + 12);   // (v0.79 on the field: no strip, outlined text) (paper theme: a torn notebook strip, not the dark game bar)
+  if (!onF) paperStrip(H - BOT_BAR - 2, BOT_BAR + 12);   // (no strip, outlined text) (paper theme: a torn notebook strip, not the dark game bar)
 
   ctx.font = 'bold 15px monospace'; ctx.textAlign = 'center'; ctx.textBaseline = 'middle'; ctx.fillStyle = RES.line;
   { const t = `${HT.pre ? 'PREGAME' : 'HALFTIME'} SHOW ${HT.i + 1} / ${HT.segs.length}     ${hl && hl.mode === 'half' ? 'CLICK / ENTER next clip     BACKSPACE previous' : 'CLICK ANYWHERE FOR THE NEXT SCREEN'}`;
@@ -1224,26 +1221,13 @@ function drawHsBar() {
   hsHoldDraw();
   ctx.restore();
 }
-function drawHsClipUI() {   // over a clip: nothing but the announcers' corner on the halftime reel (v0.68). No bar, ticker, title card, pips or name strip (click / Enter = next clip, Backspace = the last one, hold Esc = skip the show)
+function drawHsClipUI() {   // over a clip: nothing but the announcers' corner on the halftime reel. No bar, ticker, title card, pips or name strip (click / Enter = next clip, Backspace = the last one, hold Esc = skip the show)
   drawReelFx();
-  if (hl && hl.mode === 'half' && !hl.bg) try { lgLowerThird(hl.list[hl.i]); } catch (e) {}   // (v0.87: a league game's first clip: teams + final)
+  if (hl && hl.mode === 'half' && !hl.bg) try { lgLowerThird(hl.list[hl.i]); } catch (e) {}   // (a league game's first clip: teams + final)
   if (hl && hl.mode === 'half' && !hl.bg) annDraw();
   if (hl && hl.mode === 'half' && !hl.bg) hsHoldDraw(true);   // (only the ring while a skip is being held: nothing else is drawn over a reel)
 }
 // the reel's furniture: pips (one box per clip, the current one filling) just above the bottom bar, and a lower-third name strip on the left above them
-const HS_UI = { pipW: 26, pipH: 8, pipGap: 6, pipUp: 16, lowX: 20, lowW: 380, lowH: 54, lowUp: 34, stampX: 150, stampY: 44, stampRot: -0.1, tickH: 24, tickV: 70 };   // (tickH / tickV: the league ticker's height and speed in px / s)
-const hsFloor = () => H - BOT_BAR - (HT && HT.ticker ? HS_UI.tickH : 0);   // (the top of the bottom bar, or of the ticker over it)
-function hsPips(n, at, prog) {
-  const U = HS_UI, tw = n * U.pipW + (n - 1) * U.pipGap, x0 = W / 2 - tw / 2, y = hsFloor() - U.pipUp - U.pipH;
-  ctx.save();
-  ctx.fillStyle = 'rgba(10,16,12,0.78)'; ctx.fillRect(x0 - 8, y - 6, tw + 16, U.pipH + 12);
-  for (let i = 0; i < n; i++) {
-    const x = x0 + i * (U.pipW + U.pipGap);
-    ctx.fillStyle = 'rgba(232,232,232,0.28)'; ctx.fillRect(x, y, U.pipW, U.pipH);
-    if (i <= at) { ctx.fillStyle = '#ffd94a'; ctx.fillRect(x, y, U.pipW * (i < at ? 1 : Math.max(0, Math.min(1, prog))), U.pipH); }
-  }
-  ctx.restore();
-}
 // --- the segments' data (all from live first-half lines and the rosters)
 function hsLines() {   // everyone with a line in this game: { name, e, g (zero-filled), p (roster player), team, me }
   if (!pstGame) return [];
@@ -1284,57 +1268,16 @@ function hsLeague() {
   for (const e of LGHL) if (e.yr === LEAGUE.year && e.wk === wk - 1 && cards.length < HALFTIME.leagueMax) cards.push({ h: e.h, a: e.a, hs: e.hs, as: e.as, tag: 'LAST WEEK  -  FINAL', text: e.text, sub: '', kind: e.kind });
   return cards.length ? cards : null;
 }
-// --- around the league: staged clips. This week's other games have no plays yet, so the only real data is last week's best stat lines (LGHL): up to
-// HALFTIME.lgClips of them are re-enacted for a few seconds each by clones of two live players (animCast, as the animation library does) dressed as the
-// real men, in the two teams' kits, on the reel's camera. Looks only: nothing here touches a stat, a goal or the game (popup is muted while LGS is set).
-const LG_SCENE = { from: 15, pickAt: 45, runV: 7, runIn: 6, chaseV: 5.6, catchAt: 0.7, zoom: 1.6, ballH: 46 * S, endPast: 2.5 * YD, sackTail: 1.5,
-  full: true, zoomFull: 0.82, apexFull: 0.5, midPull: 0.45, accel: 5 };   // full: all 22 on the field (lgFill; false = only the men the stat line is about, the old look); with them: x the reel's zoom (wide enough for the whole play), share of the push-in at the moment, how far the shot sits toward midfield (0 = on the ball), how fast an extra gets to his speed (1/s)   // yards from the goal line a scoring scene opens; the yard line of a pick / sack; speeds in YD/s (scorer, before the catch, the chaser); when the catch comes; x the reel's zoom; the pass's arc; the scene ends this far into the end zone
-const HS_LG_ICON = { pass: ['wings', '#ffd94a'], rec: ['glove', '#4a8cff'], rush: ['ankle', '#7dff8a'], pick: ['shield', '#4a8cff'], sack: ['bag', '#c9a36b'] };   // a league card's doodle icon by kind
-let LGS = null;   // the scene playing: { e, t, men, focus, step, done, moment, air, cam, keep }
-function hsLgClips() {
-  if (!season || exhibition || !LEAGUE || MATCH.playoff) return null;
-  const wk = season.week, ng = season.sched && season.sched[wk] && season.sched[wk].find(g => g.h === season.team || g.a === season.team);
-  const nextOpp = ng ? (ng.h === season.team ? ng.a : ng.h) : null, tot = t => { const s = teamStars(t); return s.off + s.def; };
-  const list = LGHL.filter(e => e.yr === LEAGUE.year && e.wk === wk - 1 && e.kind && e.pn && (ROSTER[e.team] || []).some(s => s.name === e.pn));
-  // my next opponent's game first, then upsets (the winner had the lower rating), then the biggest line
-  const rank = e => { const win = e.hs >= e.as ? e.h : e.a, lose = win === e.h ? e.a : e.h; return (nextOpp && (e.h === nextOpp || e.a === nextOpp) ? 2e6 : 0) + (e.hs !== e.as && tot(win) < tot(lose) ? 1e6 : 0) + (e.v || 0); };
-  list.sort((a, b) => rank(b) - rank(a));
-  return list.length ? list.slice(0, HALFTIME.lgClips) : null;
-}
-function lgSceneOff() {
-  if (!LGS) return;
-  const k = LGS.keep; LGS = null;
-  clock = k.clock; popups = k.popups; impacts = k.impacts; shake = k.shake; shakeKick = k.shakeKick; runner = k.runner;
-}
-function lgSceneStart(seg, i) {
-  lgSceneOff();
-  seg.i = i;
-  const e = seg.list[i]; if (!e) return false;
-  if (i === 0) { LG_MEM.prev = LG_MEM.cur; LG_MEM.cur = []; }   // (a new reel: what the last one showed is still remembered, see lgPick)
-  LGS = { e, t: 0, last: performance.now(), keep: { clock, popups, impacts, shake, shakeKick, runner }, men: [], err: null, cam: null, moment: 99, air: null };
-  popups = []; impacts = []; runner = null;   // (a staged dive must not bump into the live cast)
-  try { lgScript(LGS, e, (ROSTER[e.team] || []).find(s => s.name === e.pn)); } catch (err) { LGS.err = err; console.warn('league clip', err); }
-  return true;
-}
-function lgClipNext() {   // on to the next staged clip (false = that was the last one: the show moves on)
-  const s = HT && HT.segs[HT.i];
-  if (!s || s.k !== 'lgclips' || HT.skip || s.i + 1 >= s.list.length) return false;
-  startCrumple(); lgSceneStart(s, s.i + 1);
-  return true;
-}
-// --- league tapes (v0.52): REAL plays for AROUND THE LEAGUE. While the season matchup screen is up (no game of yours in memory yet: game.over),
-// last week's best league lines (hsLgClips) are each played as a real snap between the two teams in a sandboxed scrimmage: the computer runs their
-// offense (the twoP.ai flip) and the defense's AI the other side (DEF.idle 0). Each try is stepped headless with update() for LG_TAPE.ms a frame,
-// taped by the normal recorder, scored by hsScoreRec and kept (hsTape format) when it matches the line's kind (pass / rec / rush / pick / sack),
-// preferring the named man; up to LG_TAPE.tries per line, else that line keeps the old staged scene. Between slices everything the menus read is
-// swapped back (lgSwap: MATCH + kits, game, exhibition, results, ...), so the matchup screen and PLAY never see the sandbox; PLAY / leaving the screen
-// just drops the job (the real newGame rebuilds the engine). LG_SAND gates the side effects inside a slice: player stats (pstRec / pstInit), goals,
-// Star Factor events, injuries, celebrations; sound is muted (SETTINGS.volume 0). The tapes play as a reel segment (hsBuild) and are freed in hsEnd.
-const LG_TAPE = { ms: 6, msTouch: 3, photoGap: 300, idleMs: 300, dt: 1 / 50,   // (idleMs = no tape work within this many ms of any pointerdown / pointermove / key: mtAnyT)   // (playtest 3: msTouch = a phone's slice budget; photoGap = ms between two league photos)
-  maxT: 16, tries: 6, triesK: { pick: 12, sack: 8, rush: 12 }, sackHold: 5.5, kinds: ['pass', 'rec', 'rush', 'pick', 'sack'],   // sackHold = s a sack line's QB holds the ball (his throw clock), so the rush can get home
-  from: { pass: [26, 56], rec: [26, 56], rush: [28, 62], pick: [25, 60], sack: [25, 60] },   // ms = sandbox time a frame; dt = its step; maxT = s a try may run; tries = per line; from = their yard line a try starts on (no LG_SIT entry)
-  bonus: 2, ltS: 3.2 };   // (v0.87) bonus = most kept "misses" a reel (a great play that isn't its line's kind, one per line); ltS = s the game's lower-third stays up on its first clip
-// (v0.87) the situation a try starts in, per kind, picked with lgPick (LG_MEM.tape: never the same one inside a reel or the next): yd = their yard line from their
+// --- league tapes: REAL plays for AROUND THE LEAGUE. On a still franchise menu (no game of yours in memory: game.over), each featured game of last week
+// (lgGames) is played as real snaps between its two teams in a sandboxed scrimmage: the computer runs both sides (the twoP.ai flip, DEF.idle 0), the offense
+// taking turns. Each try is stepped headless with update() for LG_TAPE.ms a frame, taped by the normal recorder and scored by hsScoreRec; a game keeps its best
+// (hsPick of its LG_TAPE.perGame best). Between slices everything the menus read is swapped back (lgSwap), so no screen ever sees the sandbox; a game of yours
+// starting drops the job. LG_SAND gates the side effects inside a slice (player stats, goals, Star Factor events, injuries, celebrations); sound is muted.
+// Halftime only plays the banked tapes back (hsBuild) and frees them in hsEnd.
+const LG_TAPE = { ms: 6, msTouch: 3, photoGap: 300, idleMs: 300, dt: 1 / 50,   // ms = sandbox time a frame (msTouch on a phone), dt = its step; idleMs = no tape work within this many ms of any press / key (mtAnyT); photoGap = ms between two league photos
+  maxT: 16, tries: 8, games: 3, perGame: 2, secs: 14, ltS: 3.2,   // maxT = s a try may run; tries = snaps a game; games = featured games a week; perGame / secs = most clips and reel seconds a game keeps; ltS = s the lower-third stays up
+  mix: ['pass', 'rush', 'pass', 'pick', 'rush', 'pass', 'sack', 'pass'] };   // the situation family of each try in turn (LG_SIT)
+// the situation a try starts in, per family, picked with lgPick (never the same one inside this week's job or last week's): yd = their yard line from their
 // own goal [lo, hi], down, toGo (yards to go, 0 = goal to go), q = quarter [lo, hi], t = share of that quarter still on the clock [lo, hi]. The sandbox score is
 // that game's real final scaled by the time gone.
 const LG_SIT = {
@@ -1348,7 +1291,31 @@ const LG_SIT = {
 LG_SIT.rec = LG_SIT.pass;
 let LG_SAND = false, LGJ = null;
 const LG_TAPES = new Map();
-const lgKey = e => `${e.yr}:${e.wk}:${e.h}:${e.a}:${e.pn}`;
+const LG_MEM = { cur: [], prev: [] };   // the situations this week's job and last week's used ('tag:option')
+function lgPick(tag, opts) {
+  const M = LG_MEM, key = o => tag + ':' + o;
+  let c = opts.filter(o => !M.cur.includes(key(o)) && !M.prev.includes(key(o)));
+  if (!c.length) c = opts.filter(o => !M.cur.includes(key(o)));
+  if (!c.length) c = opts;
+  const o = c[Math.floor(Math.random() * c.length)];
+  M.cur.push(key(o)); return o;
+}
+function lgGames() {   // last week's featured games: next week's opponent's game (nw: shown last, tagged NEXT WEEK), then upsets, then the biggest lines
+  if (!season || exhibition || !LEAGUE || MATCH.playoff) return null;
+  const wk = season.week, me = season.team, ns = season.sched && season.sched[wk + 1], ng = ns && ns.find(g => g.h === me || g.a === me);
+  const nx = ng ? (ng.h === me ? ng.a : ng.h) : null, tot = t => { const q = teamStars(t); return q.off + q.def; }, G = new Map();
+  for (const e of LGHL) {
+    if (e.yr !== LEAGUE.year || e.wk !== wk - 1 || e.h === me || e.a === me || !NFL[e.h] || !NFL[e.a]) continue;
+    const k = e.h + ':' + e.a, g = G.get(k);
+    if (!g || (e.v || 0) > (g.e.v || 0)) G.set(k, { h: e.h, a: e.a, hs: e.hs, as: e.as, e, nw: !!nx && (e.h === nx || e.a === nx) });
+  }
+  const rank = g => { const win = g.hs >= g.as ? g.h : g.a, lose = win === g.h ? g.a : g.h; return (g.nw ? 2e6 : 0) + (g.hs !== g.as && tot(win) < tot(lose) ? 1e6 : 0) + (g.e.v || 0); };
+  const L = [...G.values()].sort((a, b) => rank(b) - rank(a)).slice(0, LG_TAPE.games);
+  return L.length ? L : null;
+}
+// a franchise menu that may bank tapes: nothing of yours in play, no show, reel, page turn or settings over it (today's gates kept)
+const lgMenuOk = () => !!results && !!season && !exhibition && !tut && !ONL.on && !suspended && game.over && !MATCH.playoff && !HT && !hl && !settingsOpen && !crumple
+  && htOn('league') && SETTINGS.replays !== 'NONE' && liteLevel() < 2;
 const LG_VARS = [
   [() => exhibition, v => { exhibition = v; }], [() => results, v => { results = v; }], [() => twoP, v => { twoP = v; }], [() => simMode, v => { simMode = v; }],
   [() => tossWinner, v => { tossWinner = v; }], [() => highlights, v => { highlights = v; }], [() => lastRec, v => { lastRec = v; }], [() => rec, v => { rec = v; }],
@@ -1371,427 +1338,87 @@ function lgSwap(on) {
     J.real = lgGrab(); J.knobs = { vol: SETTINGS.volume, sd: SETTINGS.simDefense, idle: DEF.idle };
     if (J.sand) lgPut(J.sand);
     else { results = null; simMode = 'none'; HT = null; }
-    if (!exhibition || !exhibition.lg) exhibition = { from: 'lg', lg: true, diff: 'NORMAL', saved: { you: MATCH.you, opp: MATCH.opp, youKit: MATCH.youKit, oppKit: MATCH.oppKit, home: MATCH.home } };   // (playtest 3: a sandbox play that ended its 'game' cleared it, and the next try's start threw (forceInt))
+    if (!exhibition || !exhibition.lg) exhibition = { from: 'lg', lg: true, diff: 'NORMAL', saved: { you: MATCH.you, opp: MATCH.opp, youKit: MATCH.youKit, oppKit: MATCH.oppKit, home: MATCH.home } };   // (a sandbox play that ended its 'game' cleared it, and the next try's start threw (forceInt))
     SETTINGS.volume = 0; SETTINGS.simDefense = false; DEF.idle = 0; LG_SAND = true;
-    J.awr = aiWantsRun; aiWantsRun = () => { const q = LGJ && LGJ.list[LGJ.i], k = q && q.kind; return k === 'rush' ? true : k ? false : J.awr(); };   // (the call fits the line: a run for a back's line, a pass for the rest; put back in the swap out)
+    J.awr = aiWantsRun; aiWantsRun = () => { const k = LGJ && LGJ.cur && LGJ.cur.kd; return k === 'rush' ? true : k ? false : J.awr(); };   // (the call fits the try's family; put back in the swap out)
   } else {
     LG_SAND = false; if (J.awr) { aiWantsRun = J.awr; J.awr = null; } J.sand = lgGrab(); lgPut(J.real); J.real = null;
     SETTINGS.volume = J.knobs.vol; SETTINGS.simDefense = J.knobs.sd; DEF.idle = J.knobs.idle;
   }
 }
-function lgTryStart(e) {
-  const D = e.kind === 'pick' || e.kind === 'sack' ? e.team : (e.team === e.h ? e.a : e.h), O = D === e.h ? e.a : e.h;
+function lgTryStart(g) {
+  const J = LGJ, kd = LG_TAPE.mix[J.n % LG_TAPE.mix.length], O = J.n % 2 ? g.a : g.h, D = O === g.h ? g.a : g.h;   // (the offense takes turns)
   twoP = null; simMode = 'none'; newGame(); STATS = newStats(); game.kickPending = null; game.quarter = 2; pgPending = false;   // (twoP cleared first: newGame would un-flip the last try's sides)
-  Object.assign(MATCH, { you: D, opp: O, home: e.h === D ? 'you' : 'opp', playoff: null }); defaultKits();   // (twoPlayerBall flips the sides: the team in MATCH.opp before it has the ball)
-  twoP = { flipped: false, to: 3, ai: true }; exhibition.forceInt = e.kind === 'pick';   // (a pick line: their QB throws at the defender we follow)
-  const ST = LG_SIT[e.kind], sn = ST ? lgPick('sit:' + e.kind, Object.keys(ST), LG_MEM.tape) : null, sit = sn ? ST[sn] : null, rr = (a) => a[0] + Math.random() * (a[1] - a[0]);
-  if (sit) {   // (v0.87) the down, the clock and the score of a real moment in that game
-    game.quarter = Math.round(rr(sit.q)); game.secs = Math.max(8, Math.round(QUARTER_SECS * rr(sit.t)));
-    const gone = Math.max(0.05, Math.min(1, ((game.quarter - 1) * QUARTER_SECS + QUARTER_SECS - game.secs) / (4 * QUARTER_SECS))), sc = t => { const f = (t === e.h ? e.hs : e.as) || 0, v = Math.min(f, Math.round(f * gone)); return v === 1 ? 0 : v === 4 ? 3 : v; };   // (no 1 or 4 on a board)
-    game.blue = sc(D); game.red = sc(O);   // (blue = MATCH.you before the flip)
-  }
-  const R = sit ? sit.yd : LG_TAPE.from[e.kind]; twoPlayerBall(Math.round(R[0] + Math.random() * (R[1] - R[0])), []);
-  if (sit && (sit.down !== 1 || sit.toGo !== 10)) { nextLos = los; nextDown = sit.down; nextLtg = sit.toGo ? Math.min(FIELD, los + sit.toGo * YL) : FIELD; reset(); }   // (the down and distance before the line-up is read: one more reset, same slice)
+  Object.assign(MATCH, { you: D, opp: O, home: g.h === D ? 'you' : 'opp', playoff: null }); defaultKits();   // (twoPlayerBall flips the sides: the team in MATCH.opp before it has the ball)
+  twoP = { flipped: false, to: 3, ai: true }; J.cur = { t: 0, kd };
+  const ST = LG_SIT[kd], sn = lgPick('sit:' + kd, Object.keys(ST)), sit = ST[sn], rr = (a) => a[0] + Math.random() * (a[1] - a[0]);
+  game.quarter = Math.round(rr(sit.q)); game.secs = Math.max(8, Math.round(QUARTER_SECS * rr(sit.t)));   // (the down, the clock and the score of a real moment in that game)
+  const gone = Math.max(0.05, Math.min(1, ((game.quarter - 1) * QUARTER_SECS + QUARTER_SECS - game.secs) / (4 * QUARTER_SECS))), sc = t => { const f = (t === g.h ? g.hs : g.as) || 0, v = Math.min(f, Math.round(f * gone)); return v === 1 ? 0 : v === 4 ? 3 : v; };   // (no 1 or 4 on a board)
+  game.blue = sc(D); game.red = sc(O);   // (blue = MATCH.you before the flip)
+  twoPlayerBall(Math.round(rr(sit.yd)), []);
+  if (sit.down !== 1 || sit.toGo !== 10) { nextLos = los; nextDown = sit.down; nextLtg = sit.toGo ? Math.min(FIELD, los + sit.toGo * YL) : FIELD; reset(); }   // (the down and distance before the line-up is read: one more reset, same slice)
   pendingBanner = null; turnoverBanner = null;   // (banners run on the wall clock: headless they would hold the snap for ever)
-  if (e.kind === 'pick' || e.kind === 'sack') { const p = defenders().find(d => d.src && d.src.name === e.pn); if (p) pickUd(p); }   // (the man the line is about: the pick is thrown at him)
-  LGJ.cur = { t: 0, D, O, sit: sn, yd: Math.round(los / YL) };
+  Object.assign(J.cur, { D, O, sit: sn, yd: Math.round(los / YL), hs: sc(g.h), as: sc(g.a) });
 }
-function lgTryEnd(e) {   // the play is over: keep it if it matches the line (the named man first), else try again or give up on this line
-  const J = LGJ, m = rec && rec.hs, ev = (rec && rec.ev) || [], lab = String((rec && rec.label) || msg || '');
-  const sack = /SACK/i.test(lab), thr = ev.some(x => x.k === 'throw'), cat = ev.some(x => x.k === 'catch' || x.k === 'tipcatch'), pk = /INTERCEPT|PICK SIX/i.test(lab) || (!!m && (m.type === 'pick' || m.type === 'pickTd'));
-  const fit = !!m && m.score >= HLREEL.minScore && (e.kind === 'pick' ? pk : e.kind === 'sack' ? sack : e.kind === 'rush' ? !thr && !sack && !pk : cat && !sack && !pk);
-  let clip = null;
-  const C = J.cur || {}, g = { h: e.h, a: e.a, hs: e.hs, as: e.as }, info = { sit: C.sit || null, q: game.quarter, sc: `${game.blue}-${game.red}`, gk: e.h + ':' + e.a };
-  if (fit && rec.cast && rec.castLive && rec.frames && rec.frames.length >= 10) {
-    try { clip = Object.assign({ score: m.score, title: `${hsTn(e.team)}  -  ${e.text}`, label: e.text, kind: m.kind, who: m.who, stat: '', fav: 'you', apex: m.apex || [], def: !!m.def, lg: true, lgG: g, lgI: info, slow: true, top: false, shows: 0, air: m.air, ci: m.ci, type: m.type }, hsTape(rec, m)); } catch (err) { clip = null; }
-    if (clip && !(clip.frames && clip.frames.length >= 10)) clip = null;
-  }
-  // (v0.87) a great play that isn't this line's kind (a run line's sack, a pass line's pick or breakup, a long score) is kept as a BONUS clip under its own label:
-  // one per line, LG_TAPE.bonus a reel, the side (offense / defense) the reel has less of first; anything not kept is dropped at once (the tapes are the show's biggest thing)
-  if (!fit && m && m.score >= HLREEL.minScore && !J.lineB && rec.cast && rec.castLive && rec.frames && rec.frames.length >= 10) {
-    const B = J.bonus || (J.bonus = []), side = !!m.def, nDef = B.filter(b => b.def).length + J.sides.d, nOff = B.length - B.filter(b => b.def).length + J.sides.o;
-    const want = B.length < LG_TAPE.bonus ? -1 : B.findIndex(b => b.def !== side && (side ? nOff > nDef : nDef > nOff) && b.score < m.score);
-    if (B.length < LG_TAPE.bonus || want >= 0) {
-      const tm = m.def ? C.D : C.O, head = String(m.title || '').split('  -  ')[0] || 'BIG PLAY', tag = lgBonusTag(m, rec.ev || [], C) || LG_BONUS_TXT[m.type];
-      let b = null; try { b = Object.assign({ score: m.score, title: `${hsTn(tm || e.team)}  -  ${tag || head}`, label: tag || head, kind: m.kind, who: m.who, stat: '', fav: 'you', apex: m.apex || [], def: side, lg: true, lgB: true, lgG: g, lgI: info, slow: true, top: false, shows: 0, air: m.air, ci: m.ci, type: m.type }, hsTape(rec, m)); } catch (err) { b = null; }
-      if (b && b.frames && b.frames.length >= 10) { if (want >= 0) B[want] = b; else B.push(b); J.lineB = true; }
-    }
+function lgTryEnd(g) {   // the play is over: a good one joins the game's pool (its best few only), and after LG_TAPE.tries the game keeps its pick
+  const J = LGJ, m = rec && rec.hs, C = J.cur || {};
+  if (m && m.score >= HLREEL.minScore && rec.cast && rec.castLive && rec.frames && rec.frames.length >= 10) {
+    const tm = m.def ? C.D : C.O, tag = lgTag(m, rec.ev || [], C), head = String(m.title || '').split('  -  ')[0] || 'BIG PLAY';
+    let c = null;
+    try { c = Object.assign({ score: m.score, title: `${hsTn(tm)}  -  ${tag || head}`, label: tag || head, kind: m.kind, who: m.who, stat: '', fav: 'you', apex: m.apex || [], def: !!m.def, lg: true, lgH: tm === g.h,
+      lgG: g, lgI: { sit: C.sit || null, q: game.quarter, hs: C.hs, as: C.as, gk: g.h + ':' + g.a, nw: g.nw }, slow: true, top: false, shows: 0, air: m.air, ci: m.ci, type: m.type }, hsTape(rec, m)); } catch (err) { c = null; }
+    if (c && c.frames && c.frames.length >= 10) { J.pool.push(c); if (J.pool.length > LG_TAPE.perGame + 1) { J.pool.sort((a, b) => b.score - a.score); J.pool.length = LG_TAPE.perGame + 1; } }   // (tapes are the show's biggest thing: the rest dropped at once)
   }
   J.n++; J.cur = null;
-  if (clip && m.who === e.pn) return lgTake(e, clip);
-  if (clip && !J.best) J.best = clip;
-  if (J.n >= (LG_TAPE.triesK[e.kind] || LG_TAPE.tries)) return lgTake(e, J.best);
+  if (J.n >= LG_TAPE.tries) lgTake(g);
 }
-function lgTake(e, clip) { const J = LGJ; if (clip) { LG_TAPES.set(lgKey(e), clip); PHOTO_LGQ.push({ e, clip }); if (clip.def) J.sides.d++; else J.sides.o++; } J.i++; J.n = 0; J.best = null; J.cur = null; J.lineB = false; if (J.bonus) LG_TAPE.bonusL = J.bonus; }
-// (v0.87) a bonus clip's label from what hsScoreRec tagged (null = its own headline)
-const LG_BONUS_TXT = { gain: 'BIG GAIN', hit: 'BIG HIT', fg: 'FIELD GOAL', td: 'TOUCHDOWN' };
-function lgBonusTag(m, ev, C) {
+function lgTake(g) { const J = LGJ, keep = J.pool.length ? hsPick(J.pool, LG_TAPE.secs, LG_TAPE.perGame) : []; if (keep.length) { LG_TAPES.set(g.h + ':' + g.a, keep); PHOTO_LGQ.push({ e: g.e, clip: keep[0] }); } J.i++; J.n = 0; J.pool = []; J.cur = null; }
+// a clip's label from what hsScoreRec tagged (null = its own headline)
+const LG_TAG_TXT = { gain: 'BIG GAIN', hit: 'BIG HIT', fg: 'FIELD GOAL', td: 'TOUCHDOWN' };
+function lgTag(m, ev, C) {
   const t = m.type, has = k => ev.some(x => x.k === k);
   if (t === 'pickTd') return 'PICK SIX'; if (t === 'pick') return 'INTERCEPTED'; if (t === 'fumble') return 'FUMBLE FORCED';
   if (t === 'td') return (C && C.yd >= 80) ? 'RED ZONE SCORE' : 'LONG TOUCHDOWN';
   if (has('pbu')) return 'PASS BROKEN UP';
   if (C && C.sit && /3$/.test(C.sit) && (t === 'hit' || has('sack'))) return 'THIRD DOWN STOP';
-  return has('sack') ? 'SACKED' : null;
+  return has('sack') ? 'SACKED' : LG_TAG_TXT[t] || null;
 }
-function lgTapeTick() {   // (frame(), every frame: starts / steps / drops the job)
+function lgTapeTick() {   // (frame(), every frame: starts / steps / pauses / drops the job)
   mtWatch();
-  // playtest 3: nothing heavy during the matchup entrance (mtSettled), the game warm-up goes first (warmDone), and ONE heavy item a frame:
-  // the clip list, a try's start (newGame), a slice of steps, a clip kept (hsTape), a photo shot, or a photo's levels + encode
-  if (PHOTO_LGQ.length || PHOTO_LGF) { if (!results || results.screen !== 'matchup') { PHOTO_LGQ.length = 0; PHOTO_LGF = null; } }
-  if (LGJ && (!results || results.screen !== 'matchup' || exhibition || !game.over)) LGJ = null;   // (PLAY, SIM, another screen: the job is dropped; the real newGame rebuilds the engine)
-  if (!results || results.screen !== 'matchup' || !game.over || !mtSettled() || !warmDone() || performance.now() - mtAnyT < LG_TAPE.idleMs) return;   // (matchup lag job: nothing of the tapes within idleMs of any press, hover or key)
-  if (PHOTO_LGF || PHOTO_LGQ.length && !hl && performance.now() - PHOTO_LGT >= LG_TAPE.photoGap) { photoLgTick(); mtHeavyT = performance.now(); return; }   // (a found tape's picture for the Post: its own frame, a gap between two)
+  // nothing heavy during the matchup entrance (mtSettled), the game warm-up goes first (warmDone), and ONE heavy item a frame:
+  // the game list, a try's start (newGame), a slice of steps, a clip kept (hsTape), a photo shot, or a photo's levels + encode
+  if (LGJ && (exhibition || !game.over || !season)) LGJ = null;   // (a game of yours started: the job is dropped; the real newGame rebuilds the engine)
+  if ((PHOTO_LGQ.length || PHOTO_LGF) && !lgMenuOk()) { PHOTO_LGQ.length = 0; PHOTO_LGF = null; }
+  if (!lgMenuOk() || !mtSettled() || !warmDone() || (typeof pageTurning === 'function' && pageTurning()) || performance.now() - mtAnyT < LG_TAPE.idleMs) return;   // (a menu that isn't still: paused, never dropped)
+  if (PHOTO_LGF || PHOTO_LGQ.length && performance.now() - PHOTO_LGT >= LG_TAPE.photoGap) { photoLgTick(); mtHeavyT = performance.now(); return; }   // (a found tape's picture for the Post: its own frame, a gap between two)
   if (!LGJ) {
-    if (!season || exhibition || tut || ONL.on || !results || results.screen !== 'matchup' || suspended || !game.over || MATCH.playoff || !htOn('league') || SETTINGS.replays === 'NONE' || liteLevel() >= 2) return;
     const key = `${LEAGUE.year}:${season.week}`; if (LG_TAPE.done === key) return;
-    LG_TAPE.done = key; LG_TAPES.clear(); LG_TAPE.bonusL = null; LG_MEM.tape.prev = LG_MEM.tape.cur; LG_MEM.tape.cur = [];   // (v0.87: last week's situations are remembered)
-    let list = null; try { list = hsLgClips(); } catch (err) {}
-    list = (list || []).filter(e => LG_TAPE.kinds.includes(e.kind));
-    if (list.length) LGJ = { list, i: 0, n: 0, best: null, cur: null, sand: null, real: null, bonus: [], sides: { o: 0, d: 0 }, lineB: false };
+    LG_TAPE.done = key; LG_TAPES.clear(); LG_MEM.prev = LG_MEM.cur; LG_MEM.cur = [];   // (last week's situations are remembered)
+    let list = null; try { list = lgGames(); } catch (err) {}
+    if (list) LGJ = { list, i: 0, n: 0, pool: [], cur: null, sand: null, real: null };
     mtHeavyT = performance.now(); return;
   }
-  if (!results || results.screen !== 'matchup' || exhibition || !game.over || LGJ.i >= LGJ.list.length) { LGJ = null; return; }   // (PLAY, SIM, another screen, or all done: the job is dropped; the real newGame rebuilds the engine)
+  if (LGJ.i >= LGJ.list.length) { LGJ = null; return; }
   lgSlice(); mtHeavyT = performance.now();
 }
 function lgSlice() {   // one frame's share: the sandbox in, ONE of: a try's start / a kept clip / plays stepped for the budget; the sandbox out
   const t0 = performance.now(), ms = typeof TUI !== 'undefined' && TUI.on ? LG_TAPE.msTouch : LG_TAPE.ms;
   lgSwap(true);
   try {
-    const e = LGJ.list[LGJ.i], C = LGJ.cur;
-    if (!C) lgTryStart(e);   // (newGame + kits + twoPlayerBall: a slice of its own)
-    else if (C.end) lgTryEnd(e);   // (hsTape: a slice of its own)
-    else while (performance.now() - t0 < ms) {   // (the same calls in the same order as before, only spread over more frames)
-      if (e.kind === 'sack' && ai && ai.snapped && !C.held) { ai.throwAt = Math.max(ai.throwAt || 0, LG_TAPE.sackHold); C.held = true; }
+    const g = LGJ.list[LGJ.i], C = LGJ.cur;
+    if (!C) lgTryStart(g);   // (newGame + kits + twoPlayerBall: a slice of its own)
+    else if (C.end) lgTryEnd(g);   // (hsTape: a slice of its own)
+    else while (performance.now() - t0 < ms) {
       update(LG_TAPE.dt); C.t += LG_TAPE.dt;
       const over = state === 'done' && rec && rec.doneT >= REPLAY_TAIL, bad = ['kick', 'punt', 'kickoff', 'sim'].includes(state) || fourthPending || game.over;
       if (over) { C.end = true; break; }
-      if (bad || C.t > LG_TAPE.maxT) { LGJ.n++; LGJ.cur = null; if (LGJ.n >= (LG_TAPE.triesK[e.kind] || LG_TAPE.tries)) lgTake(e, LGJ.best); break; }
+      if (bad || C.t > LG_TAPE.maxT) { LGJ.n++; LGJ.cur = null; if (LGJ.n >= LG_TAPE.tries) lgTake(g); break; }
     }
   } catch (err) { console.warn('league tapes', err); LGJ.i = LGJ.list.length; }
   lgSwap(false);
 }
-// The scripts, from the animation library's entries. The stat line decides the kind of play (a back's line = a run, a receiver's or a quarterback's = a catch,
-// a defender's = a pick or a sack, a kicker's = his long field goal); everything else is drawn from LG_VAR with a memory (lgPick), so the same situation,
-// move or catch never comes back inside one reel or in the next one:
-//   rush: a long run with a juke / spin / stiff arm / hurdle / truck through the last man (who reacts with that move's own stumble), or a dive over the goal line
-//   rec / pass: any catch style of CATCH_ST (leaping one-handers, mossed, in traffic, diving...) as a catch-and-run or a deep ball caught in the end zone
-//   pick: a grab, a one-hander or a leaping high-point pick, returned a few yards or all the way (a pick-six)
-//   sack: a hit stick, wrap-up, gator roll, hug, fold, or a strip-sack: the ball punched out, scooped up and run back
-//   fg: the snap is down, the kicker's steps, the ball through the uprights
-const LG_VAR = {
-  rush: ['juke', 'spin', 'stiff', 'hurdle', 'truck', 'dive', 'cutback', 'breakaway'], hurdle: ['tuck', 'split', 'scissor', 'classic'], from: [15, 27],   // the moves; hurdle styles; a long run opens this many yd out [from, to]
-  catches: ['jumpOne', 'sideOneLeap', 'mossOver', 'mossToe', 'mossKnee', 'mossBack', 'crowd', 'mossRip', 'oneBack', 'helmetPin', 'diveOne', 'overShoulder', 'backhand'],
-  recSit: ['run', 'deep', 'run', 'deep'], deepAt: 1.05, deepBack: 27,   // catch-and-run / a deep ball in the end zone (caught deepAt s in, thrown from deepBack yd)
-  pick: ['grab', 'one', 'high'], pickSit: ['return', 'six'], sixAt: 22,   // pick styles; returned a little / all the way (a pick-six starts this many yd from the goal line)
-  sack: ['hitStick', 'wrap', 'gator', 'hug', 'fold', 'strip'], tail: 1.7,   // sack styles; s a scene with no run after its moment stays up
-  lane: 8, speed: 0.1, weave: [0.5, 1.8], weaveF: [1.4, 3.2], angle: 2.4, jit: 0.7, jitK: 0.15,   // variety: the play's lane (yd either side of the middle), +- speed share, a runner's weave (yd/s, rate), a route / rush angle (yd/s), extras' spot jitter (yd) and speed spread
-};
-const LG_MEM = { cur: [], prev: [], tape: { cur: [], prev: [] } };   // what this reel and the last one showed ('tag:option'); tape = the league tapes' situations (this week's job / last week's)
-function lgPick(tag, opts, M = LG_MEM) {
-  const key = o => tag + ':' + o;
-  let c = opts.filter(o => !M.cur.includes(key(o)) && !M.prev.includes(key(o)));
-  if (!c.length) c = opts.filter(o => !M.cur.includes(key(o)));
-  if (!c.length) c = opts;
-  const o = c[Math.floor(Math.random() * c.length)];
-  M.cur.push(key(o)); return o;
-}
-function lgScript(L, e, s) {
-  const G = LG_SCENE, V = LG_VAR, other = e.team === e.h ? e.a : e.h, first = (t, grps) => (ROSTER[t] || []).find(q => grps.includes(q.group) && !isOut(q)) || null;
-  const dress = (m, q, x, y, face) => { Object.assign(m, { x, y, z: 0, face, src: null, cv: null }); if (q) Object.assign(m, { name: q.short, look: q.look || m.look, ht: q.ht, wt: q.wt, num: jerseyNum(q.num) }); return m; };
-  const run = (m, v) => { m.cv = v * YD; }, stop = m => { m.cv = null; m.cvy = 0; m.wv = null; m.moving = false; m.vx = m.vy = 0; };
-  const fallBack = (m, v) => { m.action = 'down'; m.act = { t: 0, fall: true, back: true, side: 0, fallTime: 0.4, vx: v * YD, vy: 0, angle: v < 0 ? Math.PI : 0 }; };
-  const c1 = animCast(), c2 = animCast(), defStar = e.kind === 'pick' || e.kind === 'sack';
-  let fill = null;   // (what lgFill needs to put the other players on the field)
-  L.offTeam = defStar ? other : e.team; L.defTeam = defStar ? e.team : other;
-  const rn = (a, b) => a + Math.random() * (b - a), sv0 = () => rn(1 - V.speed, 1 + V.speed), sgn = () => (Math.random() < 0.5 ? -1 : 1);
-  const y0 = MID + rn(-V.lane, V.lane) * YD, score = m => () => m.x >= FIELD + G.endPast || L.t > HALFTIME.lgSecs * 2.4, tail = () => L.t >= HALFTIME.lgSecs * 2.4 || (L.fired && L.t > L.moment + V.tail);
-  const pass = (from, to, t0, t1, o) => { L.air = Object.assign({ x: from.x, y: from.y, to, t0, t1 }, o); };
-  if (e.kind === 'rush') {
-    const mv = lgPick('rush', V.rush), goal = mv === 'dive', x0 = FIELD - (goal ? 4 : V.from[0] + Math.random() * (V.from[1] - V.from[0])) * YL;
-    const oy = goal ? rn(-0.6, 0.6) : rn(-3, 3), away = mv === 'breakaway';
-    const A = dress(c1.A, s, x0, y0, 1), B = dress(c1.B, first(other, ['LB', 'S', 'CB']), goal ? FIELD - 0.4 * YD : away ? x0 + rn(1, 2.5) * YD : x0 + rn(8.5, 11.5) * YD, y0 + (away ? sgn() * rn(4, 6) : oy) * YD, away ? 1 : -1);
-    const vA = G.runV * sv0();
-    A.hasBall = true; run(A, vA); run(B, goal ? -0.6 : away ? G.chaseV * rn(0.92, 1) : -2.5 * sv0());
-    if (!goal) { A.wv = { a: rn(V.weave[0], V.weave[1]), f: rn(V.weaveF[0], V.weaveF[1]), p: rn(0, 6.3) }; B.cvy = away ? (y0 - B.y) * 0.45 : -oy * 0.4 * YD; }   // (a weaving run; his man comes at an angle, or chases from the side)
-    L.men = [A, B]; L.focus = A; L.los = x0 - (goal ? 1 : 3) * YL; L.done = goal ? tail : score(A); L.var = mv;
-    fill = { kind: 'rush', x0, car: A, rb: A, back: [B], drift: 0.5 };
-    const reel = k => { stop(B); startReel(B, pickOf(REEL_BASE[k]), A); };
-    L.step = () => {
-      if (L.fired) { if (L.off && L.t >= L.off) { L.off = 0; A.stiff = null; A.stiffTgt = null; A.stiffSet = false; A.truck = false; if (mv === 'stiff') reel('stiff'); } return; }
-      if (L.cut && L.t >= L.cut) { L.cut = 0; A.cvy = 0; }
-      if (away) {   // (nobody in front: the chaser closes on the angle, lays out at the end and comes up just short)
-        if (!L.dove && ((L.t > 1.1 && Math.hypot(B.x - A.x, B.y - A.y) < 2.6 * YD) || L.t > 2.2)) { L.dove = true; L.fired = true; L.moment = L.t + 0.2; stop(B); startDive(B, A.x + 1.2 * YD, A.y, 0.4, 2.2 * YD); B.tackling = true; }
-        return;
-      }
-      const gap = B.x - A.x;
-      if (gap > (mv === 'hurdle' ? 2.6 : mv === 'stiff' || mv === 'truck' ? 1.4 : goal ? 2.6 : mv === 'cutback' ? 2.4 : 2.1) * YD) return;
-      A.wv = null; B.cvy = 0;
-      L.fired = true; L.moment = L.t + 0.1;
-      if (mv === 'cutback') { const sd = sgn(); A.cvy = sd * rn(3.6, 4.6) * YD; L.cut = L.t + rn(0.3, 0.45); stop(B); startDive(B, A.x + 0.8 * YD, A.y - sd * 0.3 * YD, 0.32, 2.4 * YD); B.tackling = true; L.moment = L.t + 0.15; }   // (a hard cut: his man lays out at where he was going)
-      else if (mv === 'juke') { const sd = Math.random() < 0.5 ? 1 : -1; animAct(A, 'juke', { dur: 0.3, vx: 5 * YD, vy: sd * 1.6 * YD / 0.3, side: sd }); stop(B); startDive(B, A.x + 0.6 * YD, A.y, 0.32, 2.4 * YD); B.tackling = true; }
-      else if (mv === 'spin') { animAct(A, 'spin', { dur: 0.45, vx: 5.5 * YD, vy: 0 }); reel('spin'); }
-      else if (mv === 'stiff') { A.stiff = { t: 0 }; A.stiffTgt = B; A.stiffSet = true; stop(B); B.cv = A.cv; L.off = L.t + 0.55; L.moment = L.t + 0.3; }   // (held off at arm's length for a few steps, then thrown aside)
-      else if (mv === 'hurdle') { stop(B); animAct(A, 'hurdle', { dur: HURDLE.userDur, vx: 6 * YD, vy: 0, h: HURDLE.userH, user: false, space: true, cleared: [], style: lgPick('hurdle', V.hurdle) }); hurdledBy(A, B); if (B.act) B.act.kind = pickOf(['duck', 'grab', 'flinch']); L.moment = L.t + 0.25; }
-      else if (mv === 'truck') { A.truck = true; L.off = L.t + 0.5; stop(B); if (Math.random() < 0.5) fallBack(B, 3); else startReel(B, pickOf(REEL_BASE.truck), A); }
-      else { stop(A); A.vx = G.runV * YD; startDive(A, FIELD + 1.2 * YD, A.y, 0.4, 2.8 * YD); if (A.act) A.act.look = pickOf(['superman', 'reach', 'layout']); stop(B); startDive(B, A.x + 0.4 * YD, A.y + 0.5 * YD, 0.32, 2 * YD); B.tackling = true; L.moment = L.t + 0.3; }   // (over the top at the goal line)
-    };
-  } else if (e.kind === 'rec' || e.kind === 'pass') {
-    const isQB = e.kind === 'pass', st = lgPick('catch', V.catches.filter(k => CATCH_ST[k])), dive = st === 'diveOne', deep = dive || lgPick('recSit', V.recSit) === 'deep';
-    const at = deep ? V.deepAt : G.catchAt, x0 = deep ? FIELD + 0.5 * YD - G.runIn * at * YD : FIELD - (G.from + Math.random() * 10) * YL;
-    const ang = rn(-V.angle, V.angle), bs = sgn();   // (his route's angle: a slant, a seam, an out; the man on him trails on one hip or the other)
-    const A = dress(c1.A, isQB ? first(e.team, ['WR', 'TE']) : s, x0, y0, 1), B = dress(c1.B, first(other, ['CB', 'S']), x0 + rn(0.2, 0.9) * YD, y0 + bs * rn(0.5, 1) * YD, 1);
-    const Q = dress(c2.A, isQB ? s : first(e.team, ['QB']), x0 - (deep ? V.deepBack : rn(11, 15)) * YD, MID + rn(-1, 1) * YD, 1);
-    const vIn = G.runIn * sv0();
-    run(A, vIn); run(B, vIn * rn(0.94, 1.02)); A.cvy = B.cvy = ang * YD; Q.hasBall = true;
-    L.men = [A, B, Q]; L.focus = isQB ? Q : A; L.los = Q.x + 5 * YD; L.done = deep ? tail : score(A); L.moment = at + 0.32; L.var = st;
-    fill = { kind: 'pass', x0, car: A, qb: Q, recs: [A], back: [B], drift: -0.5 };
-    L.step = () => {
-      if (!L.threw && L.t >= 0.12) { L.threw = true; animAct(Q, 'throw', { dur: 0.5 }); }
-      if (!L.air && !L.fired && L.t >= 0.34) { Q.hasBall = false; pass(Q, A, L.t, at + 0.32); if (isQB) L.followBall = true; }
-      if (!L.fired && L.t >= at) {
-        L.fired = true; stop(A); stop(B);
-        animCaught(st)(A, B); if (!/^moss|crowd/.test(st) && !dive) animAct(B, 'jump', { dur: 0.7, h: 11 * S, over: false });
-      }
-      if (A.later && L.t >= at + A.catchAt) { const f = A.later; A.later = null; f(); L.air = null; L.followBall = false; L.focus = A; }
-      if (L.fired && !deep && !A.later && !A.action && A.cv == null) { run(A, G.runV * sv0()); run(B, G.chaseV * sv0()); A.wv = { a: rn(V.weave[0], V.weave[1]), f: rn(V.weaveF[0], V.weaveF[1]), p: rn(0, 6.3) }; B.cvy = (A.y - B.y) * 0.5; }
-    };
-  } else if (e.kind === 'pick') {
-    const pv = lgPick('pick', V.pick.filter(k => k !== 'high' || CATCH_ST.highPoint)), six = lgPick('pickSit', V.pickSit) === 'six';
-    const x0 = (six ? V.sixAt + rn(-4, 4) : G.pickAt + rn(-10, 8)) * YL, rs = sgn(), D = dress(c1.B, s, x0 + rn(0.3, 1) * YD, y0, 1), R = dress(c1.A, first(other, ['WR', 'TE']), x0, y0 + rs * rn(0.5, 1.1) * YD, 1);
-    run(D, G.runIn * sv0()); run(R, G.runIn * sv0()); D.cvy = R.cvy = rn(-V.angle, V.angle) * YD;
-    L.men = [D, R]; L.focus = D; L.los = x0 - 12 * YL; L.moment = G.catchAt; L.var = pv + (six ? '6' : '');
-    if (six) L.done = () => D.x <= -G.endPast || L.t > HALFTIME.lgSecs * 2.4;
-    const Q = dress(c2.A, first(other, ['QB']), L.los - 5 * YD, MID, 1);   // (the man who threw it)
-    L.men.push(Q); animAct(Q, 'throw', { dur: 0.5 });
-    pass({ x: Q.x, y: Q.y }, D, 0, G.catchAt);
-    fill = { kind: 'pick', x0, car: D, qb: Q, recs: [R], back: [D], drift: -0.5 };
-    L.step = () => {
-      if (pv === 'high' && !L.up && L.t >= G.catchAt - 0.3) { L.up = true; stop(D); animAct(D, 'jump', { dur: 0.62, h: 13 * S, over: false }); }   // (goes up and takes it at the top)
-      if (!L.fired && L.t >= G.catchAt) {
-        L.fired = true; L.air = null; stop(R); D.hasBall = true;
-        if (pv === 'high') D.catchFx = { style: 'highPoint', t: clock };
-        else { stop(D); animAct(D, 'swat', pv === 'one' ? { dur: 0.5, one: true, pick: true } : { dur: 0.3, pick: true }); D.catchFx = { style: pv === 'one' ? 'oneHigh' : 'possession', t: clock }; }
-      }
-      if (L.fired && !D.action && D.cv == null) { run(D, -G.runV * sv0()); run(R, -G.chaseV * sv0()); D.wv = { a: rn(V.weave[0], V.weave[1]), f: rn(V.weaveF[0], V.weaveF[1]), p: rn(0, 6.3) }; R.cvy = (D.y - R.y) * 0.4; }
-    };
-  } else if (e.kind === 'fg') {
-    // the long field goal: the ball is down under the holder's hands, three steps, through the uprights (the distance is the one in the line)
-    const yd = Math.max(25, Math.min(62, +(/(\d+)-YD/.exec(e.text) || [0, 45])[1])), x0 = FIELD - (yd - 17) * YL, spot = { x: x0 - 7 * YL + 12 * S, y: MID };
-    const K = dress(c1.A, s, x0 - 7 * YL - 2.4 * YD, MID - 0.7 * YD, 1), Hd = dress(c2.A, first(e.team, ['WR', 'QB', 'TE']), x0 - 7 * YL, MID, 1);
-    Hd.action = 'kneel'; Hd.act = { t: 0 }; Hd.holding = true;
-    L.men = [K, Hd]; L.focus = K; L.los = x0; L.moment = 0.95; L.var = 'fg'; L.done = () => L.t > 3.4;
-    pass(spot, { x: POST_X + 7 * YL, y: MID + (Math.random() - 0.5) * GOAL_HALF, z: -2 * S }, 0.95, 0.95 + 0.85 + yd * 0.012, { z0: 2, z1: 2, h: (150 + yd * 2.6) * S, tumble: true });
-    fill = { kind: 'fg', x0, car: K, qb: Hd, rb: K, back: [], drift: -0.15 };
-    L.step = dt => {
-      if (L.t < 0.35) return;
-      if (L.t < 0.95) { K.cv = 3.6 * YD; try { kickLeg(K, (L.t - 0.35) / 0.6, 0.73, 0.5, dt); } catch (err) {} return; }
-      if (!L.fired) { L.fired = true; stop(K); L.followBall = true; }
-      if (L.t > 1.4) { K.kickSwing = false; K.kickK = 0; K.kickWind = 0; Hd.holding = false; if (Hd.action === 'kneel') { Hd.action = null; Hd.act = null; } }
-    };
-  } else {   // sack
-    const sv = lgPick('sack', V.sack), x0 = (G.pickAt + rn(-12, 12)) * YL, edge = Math.random() < 0.55 ? sgn() * rn(3.5, 5.5) : rn(-1, 1);   // (around the edge or straight up the middle)
-    const Q = dress(c1.A, first(other, ['QB']), x0, MID + rn(-0.8, 0.8) * YD, 1), D = dress(c1.B, s, x0 + rn(6.5, 8) * YD, MID + edge * YD, -1);
-    const vD = G.runV * sv0();
-    Q.hasBall = true; run(D, -vD); D.cvy = (Q.y - D.y) / Math.max(0.5, (D.x - Q.x - 1.5 * YD) / (vD * YD));   // (curls in at him on the angle he came from)
-    L.men = [Q, D]; L.focus = Q; L.los = x0 + 7 * YL; L.var = sv;
-    L.done = () => L.t >= HALFTIME.lgSecs * 2.4 || (L.fired && L.t > L.moment + (sv === 'strip' ? 3 : G.sackTail));
-    fill = { kind: 'sack', x0, car: Q, qb: Q, back: [D], drift: -0.4, lane: true, lineBack: -1.5 };
-    L.step = () => {
-      if (L.fired) {
-        if (sv !== 'strip') return;
-        const a = L.air;   // the ball is out: he lets the quarterback go, scoops it and is off the other way
-        if (a && !D.action && D.cv == null && !D.hasBall) run(D, -G.runV * 0.8);
-        if (a && !D.hasBall && L.t >= a.t1 && D.x <= a.to.x + 0.5 * YD) { D.hasBall = true; L.air = null; L.focus = D; D.y = a.to.y; run(D, -G.runV); }
-        return;
-      }
-      if (D.x - Q.x > 1.5 * YD) return;
-      L.fired = true; L.moment = L.t + 0.12; stop(D);
-      if (sv === 'strip') {
-        animAct(D, 'swat', { dur: 0.3, punch: true }); Q.hasBall = false; fallBack(Q, -3);
-        pass({ x: Q.x, y: Q.y }, { x: Q.x - 3.2 * YD, y: Q.y + (Math.random() < 0.5 ? -1 : 1) * 1.4 * YD, z: -46 * S }, L.t + 0.05, L.t + 0.75, { z0: 20, z1: 48, h: 22 * S, tumble: true, dead: true });
-      } else forceTackle(sv, Q, D);
-    };
-  }
-  if (fill && LG_SCENE.full && liteLevel() < 2) { const n = L.men.length; try { lgFill(L, fill); } catch (err) { console.warn('league clip cast', err); L.men.length = n; L.cast = null; } }   // (anything wrong with the extras: the stars alone, as before)
-}
-// The rest of the 22. The scripts above stage the men the stat line is about; lgFill puts everyone else on the field around them, by what the play is: the line
-// (five blockers locked up with four rushers at the line of scrimmage, driving on a run, giving ground on a pass), the quarterback and the back, the other
-// receivers on their routes with a man on each, the linebackers and safeties in their drops. At the scene's moment (L.fired) they all turn to the ball: the
-// defense pursues the scorer (always from too far or from behind: the script's own defender is the one in the play), and after a pick the offense chases
-// while the defense escorts the return. Each extra is a clone (animMk) with a tiny rule, m.lgGo, that sets the velocity he wants; drawHsLgClip eases him to it.
-// Looks only. L.cast = the 22 in the live cast's shape, swapped in while the scene is drawn so drawPlayer sees blockers and rushers next to each other.
-function lgFill(L, sc) {
-  const O = L.offTeam, D = L.defTeam, x0 = sc.x0, car = sc.car, los = L.los, used = new Set(L.men.map(m => m.name));
-  const pickQ = (t, grps) => { const q = (ROSTER[t] || []).find(q => grps.includes(q.group) && !isOut(q) && !used.has(q.short)); if (q) used.add(q.short); return q || null; };
-  const mk = (src, t, grps, x, y, face, go) => {
-    const q = pickQ(t, grps), line = grps.includes('OL') || grps.includes('DL'), jt = line ? 0.15 : LG_VAR.jit;   // (everyone off the line a little off his textbook spot)
-    const m = animMk(src || (face > 0 ? rb : cbT), x + (Math.random() - 0.5) * 2 * jt * YD, face);
-    Object.assign(m, { y: y + (Math.random() - 0.5) * 2 * jt * YD, src: null, cv: null, lgX: true, lgGo: go || null, tvx: 0, tvy: 0, lgK: 1 + (Math.random() - 0.5) * 2 * LG_VAR.jitK });
-    if (q) Object.assign(m, { name: q.short, look: q.look || m.look, ht: q.ht, wt: q.wt, num: jerseyNum(q.num) }); else m.name = '';
-    L.men.push(m); return m;
-  };
-  const to = (m, x, y, v, gap) => { const dx = x - m.x, dy = y - m.y, d = Math.hypot(dx, dy); if (d <= (gap || 0.3) * YD) m.tvx = m.tvy = 0; else { m.tvx = dx / d * v * YD; m.tvy = dy / d * v * YD; } };
-  const stand = m => { m.tvx = m.tvy = 0; }, vel = (vx, vy) => m => { m.tvx = vx * YD; m.tvy = vy * YD; };
-  const chase = (v, gap, ox, oy) => m => to(m, car.x + (ox || 0) * YD, car.y + (oy || 0) * YD, v, gap);
-  const then = (before, after) => m => (L.fired ? after : before)(m);
-  let nPair = 0;
-  const pair = (a, b, drift) => {   // locked up: the two move as one, jostling
-    const ph = 1.7 * nPair++, go = m => { m.tvx = (drift + 0.5 * Math.sin(L.t * 5 + ph)) * YD; m.tvy = 0.35 * Math.cos(L.t * 3.1 + ph) * YD; };
-    a.engaged = b.engaged = true; a.lgGo = b.lgGo = go; return b;
-  };
-  // the line
-  const ys = sc.lane ? [-6.2, -4.2, -2.1, 2.1, 4.2] : [-4.2, -2.1, 0, 2.1, 4.2], lx = los + ((sc.lineBack || 0) - 0.7) * YD;
-  const OLs = ys.map((y, i) => mk(ols[i], O, ['OL'], lx, MID + y * YD, 1, stand));
-  const DLs = [0, 1, 3, 4].map((j, i) => pair(OLs[j], mk(dl[i], D, ['DL'], lx + 1.45 * YD, MID + ys[j] * YD, -1), sc.drift));
-  OLs[2].lgGo = vel(sc.drift * 0.6, 0);   // (the center has no man over him: he works with the pile)
-  const R = [...(sc.recs || [])], B7 = [...(sc.back || [])];
-  let QB = sc.qb || null, RBk = sc.rb || null;
-  const wr = (x, y, go) => { const m = mk(recs[R.length % Math.max(1, recs.length)], O, ['WR', 'TE'], x, y, 1, go); R.push(m); return m; };
-  const db = (src, grps, x, y, face, go) => { const m = mk(src, D, grps, x, y, face, go); B7.push(m); return m; };
-  const cover = (x, y, vx, vy, grps, src) => {   // a receiver on his route with a man on his hip; at the moment both turn to the ball
-    const side = y > car.y ? 1 : -1, aft = sc.kind === 'pick' ? [chase(5, 2.5), chase(6, 0, -3, side * 4)] : [vel(2.5, 0), chase(6.2, 1.6)];
-    wr(x, y, then(vel(vx, vy), aft[0])); db(src, grps, x + 0.7 * YD, y - side * 0.8 * YD, 1, then(vel(vx, vy), aft[1]));
-  };
-  const stalk = (x, y, grps, src, drift) => { const w = wr(x, y); pair(w, db(src, grps, x + 1.4 * YD, y, -1), drift); };
-  if (sc.kind === 'fg') {   // a field goal: the two lines locked up, nobody else (the holder and the kicker are the script's)
-  } else if (sc.kind === 'rush') {   // through the hole already: the line is behind him, the receivers are on their men downfield, the backside pursues
-    QB = mk(qb, O, ['QB'], los - 4 * YD, MID + 0.6 * YD, 1, stand);
-    stalk(los + 1.5 * YD, MID + 6.8 * YD, ['LB'], lbS || lbM, 0.4);   // (the tight end on the Sam)
-    stalk(x0 + 4 * YD, MID - 14 * YD, ['CB'], cbT, 0.3); stalk(x0 + 5 * YD, MID + 15 * YD, ['CB'], cbB || cbT, 0.3); stalk(x0 + 6 * YD, MID + 9 * YD, ['S', 'CB'], sB || cbT, 0.3);
-    db(lbW || lbM, ['LB'], x0 - 1.5 * YD, MID + 3 * YD, 1, chase(5.6, 1.5));
-    db(sT, ['S'], x0 + 11 * YD, MID + 12 * YD, -1, chase(6.4, 1.6));
-  } else if (sc.kind === 'pass' || sc.kind === 'pick') {
-    const pk = sc.kind === 'pick';
-    if (pk) { RBk = mk(rb, O, ['RB'], los - 4 * YD, MID + 2.2 * YD, 1, then(stand, chase(5.5, 2.5))); Object.assign(QB, { lgX: true, tvx: 0, tvy: 0, lgGo: then(stand, chase(4.5, 3)) }); }
-    else { RBk = mk(rb, O, ['RB'], los - 4 * YD, MID + 2.2 * YD, 1); pair(RBk, db(lbS || lbM, ['LB'], RBk.x + 1.1 * YD, RBk.y, -1), -0.3); }   // (the back picks up the blitz)
-    cover(los + (pk ? 7 : 6) * YD, MID + 14 * YD, 5.5, 0, ['CB'], cbB || cbT);
-    cover(los + (pk ? 5 : 4) * YD, MID + 6 * YD, 3.5, 1.2, ['LB'], lbW || lbM);   // (the tight end)
-    cover(los + (pk ? 6 : 5) * YD, MID - 13 * YD, 5.5, 0, ['S', 'CB'], sB || cbT);
-    db(lbM, ['LB'], los + 4 * YD, MID + (pk ? 1 : -0.5) * YD, -1, then(vel(1.2, 0), pk ? chase(6, 0, -4, 3) : chase(6, 1.6)));
-    if (pk) db(lbS || lbM, ['LB'], los + 4.5 * YD, MID - 8 * YD, -1, then(vel(1.2, 0), chase(6, 0, -3, -3.5)));
-    db(sT, ['S'], x0 + 12 * YD, MID + (pk ? 9 : 10) * YD, -1, then(vel(1.5, -0.5), pk ? chase(6.6, 0, 2.5, 2.5) : chase(6.4, 1.6)));
-  } else {   // sack: everyone downfield is covered, the back has his hands full, one man comes clean through the middle
-    RBk = mk(rb, O, ['RB'], x0 + 1.6 * YD, MID + 2.4 * YD, 1); pair(RBk, db(lbS || lbM, ['LB'], RBk.x + 1.1 * YD, RBk.y, -1), -0.3);
-    for (const [dx, dy, grps, src] of [[9, -14, ['CB'], cbT], [10, 14, ['CB'], cbB || cbT], [6, 6, ['LB'], lbW || lbM], [8, -8, ['S', 'CB'], sB || cbT]]) {
-      wr(los + dx * YD, MID + dy * YD, vel(1.2, 0)); db(src, grps, los + (dx + 0.9) * YD, MID + (dy + (dy > 0 ? -0.6 : 0.6)) * YD, -1, vel(1.2, 0));
-    }
-    db(sT, ['S'], los + 15 * YD, MID + 2 * YD, -1, stand);
-  }
-  L.cast = { qb: QB, rb: RBk, ols: OLs, recs: R, dl: DLs, back7: B7 };
-}
-function lgBall(L) {   // the staged pass in the air: from where it left to the catcher's hands, on an arc
-  const a = L.air; if (!a) return null;
-  const u = Math.max(0, Math.min(1, (L.t - a.t0) / Math.max(0.05, a.t1 - a.t0))), x = a.x + (a.to.x - a.x) * u, y = a.y + (a.to.y - a.y) * u;
-  const z0 = a.z0 != null ? a.z0 : 34, z1 = a.z1 != null ? a.z1 : 48;   // (S units: a pass leaves the hand and comes down to the catcher's; a kick starts on the turf)
-  return { x, y, z: Math.max(0, (z0 + (z1 - z0) * u) * S + (a.to.z || 0) * u + Math.sin(Math.PI * u) * (a.h || LG_SCENE.ballH)), nose: Math.atan2(a.to.y - a.y, a.to.x - a.x), tumble: !!a.tumble, dead: !!a.dead && u >= 1, u };
-}
-function drawHsLgClip(seg) {
-  const L = LGS, next = () => { if (!lgClipNext()) { startCrumple(); hsAdvance(); } };
-  if (!L || L.err) return next();
-  const now = performance.now(), dtR = Math.min(0.05, (now - L.last) / 1000), G = LG_SCENE, C = HLREEL.cam, SW = HLREEL.slow; L.last = now;
-  HT.t0 = now;   // (the cards' own timer never cuts a clip short)
-  const dM = Math.abs(L.t - L.moment), dt = dtR * (dM < SW.win ? SW.k + (1 - SW.k) * smooth01(dM / SW.win) : 1);   // (slow motion around the scene's moment, like the reel)
-  L.t += dt; clock += dt;
-  try {
-    if (L.step) L.step(dt);
-    for (const m of L.men) {
-      if (m.action) updateAction(m, dt);
-      else if (m.cv != null) {   // (cvy = a lateral lean in his run, wv = a weave: { a yd/s, f, p }, so no two runs follow the same straight line)
-        const vy = (m.cvy || 0) + (m.wv ? m.wv.a * YD * Math.sin(L.t * m.wv.f + m.wv.p) : 0);
-        m.moving = true; m.vx = m.cv; m.vy = vy; m.face = m.cv < 0 ? -1 : 1; m.x += m.cv * dt; m.y = Math.max(Y_MIN + YD, Math.min(Y_MAX - YD, m.y + vy * dt));
-      }
-      else if (m.lgX) {   // (one of lgFill's extras: eased to the velocity his rule asks for)
-        if (m.lgGo) m.lgGo(m);
-        const k = 1 - Math.exp(-G.accel * dt);
-        m.vx += ((m.tvx || 0) * (m.lgK || 1) - m.vx) * k; m.vy += ((m.tvy || 0) * (m.lgK || 1) - m.vy) * k;   // (lgK: each extra a little quicker or slower than the next)
-        m.x += m.vx * dt; m.y = Math.max(Y_MIN, Math.min(Y_MAX, m.y + m.vy * dt));
-        m.moving = Math.hypot(m.vx, m.vy) > 0.7 * YD;
-        if (!m.engaged && Math.abs(m.vx) > 2 * YD) m.face = m.vx < 0 ? -1 : 1;   // (a slow backpedal keeps him facing the play)
-      }
-      if (m.moving) m.run += dt * (m.lgX ? 4 + 8 * Math.min(1, Math.hypot(m.vx, m.vy) / (6 * YD)) : 12);
-    }
-  } catch (err) { console.warn('league clip', err); L.err = err; return next(); }
-  // the reel's camera maths on the scorer (or the ball while a QB's pass is in the air): eased follow, a lead by his speed, a push in at the moment
-  const bp = lgBall(L), f = L.focus;
-  let fx = f.x, fy = f.y;
-  if (bp && L.followBall) { fx = bp.x; fy = bp.y; }
-  else if (!f.action && f.cv != null) fx += Math.max(-C.leadMax, Math.min(C.leadMax, f.cv * C.lead));
-  if (L.cast) fy += (MID - fy) * G.midPull;   // (the full cast: the shot sits toward the middle of the field so both sides of the play are in it)
-  if (!L.cam) L.cam = { x: fx, y: fy, vx: 0, vy: 0 };
-  else { const M = HLREEL.smooth; [L.cam.x, L.cam.vx] = camSpring(L.cam.x, fx, L.cam.vx, M.pan, dtR, M.panCap); [L.cam.y, L.cam.vy] = camSpring(L.cam.y, fy, L.cam.vy, M.pan, dtR, M.panCap); }   // (the reel's spring: no jump when the shot goes from the ball to the catcher)
-  const bump = 1 - Math.min(1, dM / C.apexWin), kc = L.cast ? { qb, rb, ols, recs, dl, back7, fgExit } : null;
-  // the two teams' kits and end zones for this draw only; everything of the live game is put back right after (the crowd canvases are kept as they
-  // are: they'd rebuild for a new home team)
-  const keep = { m: { you: MATCH.you, opp: MATCH.opp, youKit: MATCH.youKit, oppKit: MATCH.oppKit, home: MATCH.home }, off: { ...TEAMS.off }, def: { ...TEAMS.def },
-    crowd: crowdImg ? { home: crowdImg.home, kit: crowdImg.kit } : null, cam: [camX, camY, zoom, passPull], los, ltg: lineToGain, mir: MIRROR, ball };
-  ctx.fillStyle = '#3f5f39'; ctx.fillRect(-PAD, 0, W + 2 * PAD, H);
-  ctx.save();
-  try {
-    MATCH.you = L.offTeam; MATCH.opp = L.defTeam; MATCH.home = L.e.h === L.offTeam ? 'you' : 'opp'; defaultKits();
-    if (crowdImg) { crowdImg.home = homeKey(); crowdImg.kit = benchKit(); }
-    if (kc) { ({ qb, rb, ols, recs, dl, back7 } = L.cast); fgExit = []; }   // (the scene's 22 stand in for the live cast while they are drawn: a blocker's arms look for the man in front of him there)
-    camX = L.cam.x; camY = L.cam.y; passPull = 1; zoom = replayZoom() * HLREEL.zoom * (L.cast ? G.zoomFull : G.zoom) * (1 + C.apex * (L.cast ? G.apexFull : 1) * smooth01(bump)) / userZoom;
-    los = L.los; lineToGain = FIELD; MIRROR = -1;
-    ctx.beginPath(); ctx.rect(-PAD, TOP_BAR, W + 2 * PAD, H - TOP_BAR - FIELD_BOT); ctx.clip();
-    ctx.translate(W / 2, viewCenterY());
-    dmHold++;
-    ctx.scale(MIRROR * camZ(), camZ()); ctx.translate(-camX, -camY);
-    drawField();
-    for (const m of [...L.men].sort((a, b) => a.y - b.y)) drawPlayer(m);
-    if (bp) { ball = bp.dead ? { x: bp.x, y: bp.y, z: 0, inAir: false, rot: 0.5, loose: true, tucked: false, liftR: 0 }
-      : bp.tumble ? { x: bp.x, y: bp.y, z: bp.z, inAir: false, loose: true, rot: L.t * 16, tumbling: { dx: Math.cos(bp.nose), dy: Math.sin(bp.nose) }, tucked: false, liftR: 0 }
-      : { x: bp.x, y: bp.y, z: bp.z, inAir: true, nose: bp.nose, spiral: L.t * 28, rot: 0, loose: false, tucked: false, liftR: 0 }; drawBallBody(); }
-  } catch (err) { console.warn('league clip', err); L.err = err; }
-  finally {
-    ctx.restore();
-    dmHold = Math.max(0, dmHold - 1);
-    if (kc) ({ qb, rb, ols, recs, dl, back7, fgExit } = kc);
-    ball = keep.ball; MIRROR = keep.mir; los = keep.los; lineToGain = keep.ltg; [camX, camY, zoom, passPull] = keep.cam;
-    Object.assign(MATCH, keep.m); Object.assign(TEAMS.off, keep.off); Object.assign(TEAMS.def, keep.def);
-    if (crowdImg && keep.crowd) Object.assign(crowdImg, keep.crowd);
-  }
-  // caption strip, the RE-ENACTMENT tag, pips and the ticker
-  const e = L.e;
-  ctx.save();
-  paperStrip(-6, TOP_BAR + 6);   // (paper theme: torn strip across the top, a taped note for the caption, a red RE-ENACTMENT stamp)
-  ctx.textAlign = 'center'; ctx.textBaseline = 'middle';
-  ctx.fillStyle = RES.line; ctx.font = 'bold 20px monospace'; ctx.fillText('AROUND THE LEAGUE', W / 2, TOP_BAR / 2);
-  hsNote(W / 2 - 400, TOP_BAR + 10, 800, 64, 0);
-  ctx.textAlign = 'center'; ctx.textBaseline = 'middle';
-  ctx.fillStyle = RES.gold; ctx.font = 'bold 20px monospace'; ctx.fillText(`LAST WEEK  -  FINAL   ${hsTn(e.h)} ${e.hs} - ${hsTn(e.a)} ${e.as}`, W / 2, TOP_BAR + 30, 780);
-  ctx.fillStyle = RES.line; ctx.font = 'bold 18px monospace'; ctx.fillText(e.text, W / 2, TOP_BAR + 56, 780);
-  ctx.save(); ctx.translate(W - 96, TOP_BAR + 96); ctx.rotate(-0.08); ctx.strokeStyle = '#c0392b'; ctx.fillStyle = 'rgba(255,253,244,0.85)'; ctx.lineWidth = 2.5;
-  ctx.fillRect(-78, -13, 156, 26); ctx.strokeRect(-78, -13, 156, 26); ctx.fillStyle = '#c0392b'; ctx.font = 'bold 14px monospace'; ctx.fillText('RE-ENACTMENT', 0, 1); ctx.restore();
-  ctx.restore();
-  hsPips(seg.list.length, seg.i, L.t / HALFTIME.lgSecs);
-  drawHsTicker();
-  if (L.err || (L.done ? L.done() : L.t >= HALFTIME.lgSecs)) next();
-}
-// one line of the league's scores scrolling right to left just above the bottom bar (HT.ticker, built once in hsBuild), during the reel and the league clips
-function drawHsTicker() {
-  const s = HT && HT.ticker; if (!s) return;
-  const U = HS_UI, y = H - BOT_BAR - U.tickH;
-  ctx.save();
-  ctx.fillStyle = '#fff1b8'; ctx.fillRect(-PAD, y, W + 2 * PAD, U.tickH);   // (paper theme: a strip of yellow note paper with a pencil rule)
-  ctx.fillStyle = RES.line; ctx.fillRect(-PAD, y, W + 2 * PAD, 1.5);
-  ctx.beginPath(); ctx.rect(-PAD, y, W + 2 * PAD, U.tickH); ctx.clip();
-  ctx.font = 'bold 15px monospace'; ctx.textAlign = 'left'; ctx.textBaseline = 'middle'; ctx.fillStyle = RES.line;
-  const w = ctx.measureText(s).width, off = ((performance.now() - (HT.tick0 || 0)) / 1000 * U.tickV) % w;
-  for (let x = -PAD - off; x < W + PAD; x += w) ctx.fillText(s, x, y + U.tickH / 2 + 1);
-  ctx.restore();
-}
 // a doodle icon on a card (screen space): k = a DOODLE drawer, r = its half-size in px
-function hsDoodle(k, col, x, y, r) {
-  if (!DOODLE[k]) return;
-  ctx.save();
-  try {
-    ctx.translate(x, y); ctx.scale(r, r); ctx.lineJoin = ctx.lineCap = 'round';
-    ddSeed = (k.length * 7919 + Math.floor(performance.now() / 1000 * ICON.boil) * 104729) % 2147483646 + 1;
-    DOODLE[k]({ k, c: col, seed: 1 }, performance.now() / 1000, 1);
-  } catch (e) {}
-  ctx.restore();
-}
-// v0.71 HISTORIC STATS = only men really chasing a record-book mark (rbList: the league book, and your franchise's for your men): tonight's game (first half
+// HISTORIC STATS = only men really chasing a record-book mark (rbList: the league book, and your franchise's for your men): tonight's game (first half
 // x HALFTIME.pace vs the game record), his season (pace over RB.games, after RB.chaseWk games) or his career (in reach by the end of this season). Rows: name,
 // team, one line, a pencil bar to the mark; HIST_CH.max rows, yours first. Nobody chasing = no segment (null).
 const HIST_CH = { keys: { py: 'pass yds', pt: 'pass TD', cy: 'rush yds', ct: 'rush TD', ry: 'rec yds', rc: 'catches', rt: 'rec TD', sk: 'sacks', ic: 'picks', tk: 'tackles' }, max: 4, minK: 0.6 };
@@ -1855,14 +1482,13 @@ function pgTry() {
   pgPending = false;
   if (!hsOn() || simGame || simFast || SETTINGS.pregame === false || (exhibition && exhibition.testId) || game.over) return;
   if (season && !exhibition && (LEAGUE.firstRun === 'game' && !LEAGUE.firstPlayed || LEAGUE.ft && LEAGUE.ft.g === 1)) return;   // (a franchise's first ever game / the field tutorial's game 1: straight to the kickoff)
-  const segs = [], add = (key, k, fn) => { if (pgOn(key)) segs.push({ k, fn }); };   // (lag job: only listed here; each card's data is built in a frame of its own by pgWaitFrame)
-  if (MATCH.playoff && po) { add('title', 'title', pgTitle); if (!showsShort()) { if (po.round >= 2) add('path', 'path', pgPath); if (po.round === PO_ROUNDS.length - 1) add('stars', 'stars', pgStars); } }   // (v0.79 playoff pregame: the round stamped, the runs, the bowl's stars)
+  const segs = [], add = (key, k, fn) => { if (pgOn(key)) segs.push({ k, fn }); };   // (only listed here; each card's data is built in a frame of its own by pgWaitFrame)
+  if (MATCH.playoff && po) { add('title', 'title', pgTitle); if (!showsShort()) { if (po.round >= 2) add('path', 'path', pgPath); if (po.round === PO_ROUNDS.length - 1) add('stars', 'stars', pgStars); } }   // (the round stamped, the runs, the bowl's stars)
   if (!showsShort() || !segs.length) { if (!showsShort()) add('historic', 'hist', pgHist), add('qb', 'qb', pgQB), add('def', 'def', pgDef); add('match', 'match', pgMatch); }
   if (showsShort() && segs.length > 1) segs.length = 1;   // (SHORT: one card)
   if (!segs.length) return;
-  HT = { segs: [], jobs: segs, ji: 0, i: -1, t0: 0, after: null, skip: false, pre: true, wait: true };   // (lag job: wait = the cards' data and the scene are still being built, one item a frame, over the backdrop)
+  HT = { segs: [], jobs: segs, ji: 0, i: -1, t0: 0, after: null, skip: false, pre: true, wait: true };   // (wait = the cards' data and the scene are still being built, one item a frame, over the backdrop)
 }
-// lag job: the show's first frames. pgTry used to build every card's data, the scene (pfBuild) and the first card in one frame, on top of the stands and the field
 // (220 + 429 ms frames on the phone). Now: one card's data a frame, then the scene, then card 1; never in a frame gameWarm already worked in (mtHeavyT).
 function pgWaitFrame() {
   const H0 = HT;
@@ -1873,12 +1499,12 @@ function pgWaitFrame() {
   }
   pfBackdropDraw(1);
 }
-function pgBusy() {   // (lag job) work the game still needs before its first frame: the last pregame card holds for it (PREGAME_FIELD.holdMax)
+function pgBusy() {   // work the game still needs before its first frame: the last pregame card holds for it (PREGAME_FIELD.holdMax)
   if (!warmDone() || (typeof crowdJ !== 'undefined' && crowdJ)) return true;
   for (let i = 0; i < CHORE_Q.length; i++) if (!CHORE_Q[i].keep) return true;
   return false;
 }
-function pfBackdropDraw(a) {   // (lag job) a plain turf sheet baked once (PAD-wide, rebaked when PAD changes): under the cards until the stands and the field exist
+function pfBackdropDraw(a) {   // a plain turf sheet baked once (PAD-wide, rebaked when PAD changes): under the cards until the stands and the field exist
   let B = PFS_BG;
   if (!B || B._w !== W + 2 * PAD || B.dk !== darkOn()) {
     if (B) freeCanvas(B);
@@ -1900,7 +1526,7 @@ function pgStats(p) {   // his stat history: { all, seas } sums (null = none), b
   const yr = LEAGUE && season && !exhibition ? LEAGUE.year : -1, all = pstGames(p.name).filter(g => g.yr), seas = all.filter(g => g.yr === yr);
   return { all: all.length ? pstSum(all) : null, seas: seas.length ? pstSum(seas) : null, best: k => all.filter(g => !g.gp).reduce((m, g) => Math.max(m, g[k] || 0), 0) };
 }
-function pgHist() {   // (v0.71 the same chase rows: season pace and career reach, no game line yet)
+function pgHist() {   // (the same chase rows: season pace and career reach, no game line yet)
   const yr = LEAGUE && season && !exhibition ? LEAGUE.year : -1, list = [];
   for (const [me, t] of [[true, MATCH.you], [false, MATCH.opp]]) for (const p of startersOf(t)) if (p && p.name) { const all = pstGames(p.name).filter(g => g.yr); list.push({ name: p.name, team: t, me, g: null, yr, all, seas: all.filter(g => g.yr === yr) }); }
   return histChase(list, false);
@@ -1948,15 +1574,15 @@ function hsFrame(title, sub) {
   ctx.fillText(HT && HT.pre ? `${sub ? sub + '   -   ' : ''}PREGAME  ${hsTn(MATCH.you)} VS ${hsTn(MATCH.opp)}` : `${sub ? sub + '   -   ' : ''}HALFTIME  ${hsTn(MATCH.you)} ${sc[0]}  -  ${hsTn(MATCH.opp)} ${sc[1]}`, W / 2, 70, 1100);
   resPanel(40, 92, 1200, 548, [], RES.bright);
 }
-const HS_FIELD_K = ['hist', 'qb', 'def', 'match'];   // (v0.81 halftime cards drawn on the field the pregame way)
-const hsOnField = s => !!s && !!HT && PREGAME_FIELD.on && (HT.pre || HS_FIELD_K.includes(s.k));
+const HS_FIELD_K = ['hist', 'qb', 'def', 'match'];   // (halftime cards drawn on the field the pregame way)
+const hsOnField = s => !!s && !!HT && (HT.pre || HS_FIELD_K.includes(s.k));
 function drawHalfShow() {
   const s = HT.segs[HT.i]; if (!s) return;
-  if (hsOnField(s)) pfFrame(s);   // (v0.81 halftime's stat cards too) (v0.79 the pregame show sits on the field: warmups, a scripted camera, floating numbers)
+  if (hsOnField(s)) pfFrame(s);   // (halftime's stat cards too) (the pregame show sits on the field: warmups, a scripted camera, floating numbers)
   else if (s.k === 'title' || s.k === 'path' || s.k === 'stars') { hsFrame(pfData(s).title || s.data.name || '', ''); pfCard(s, (performance.now() - HT.t0) / 1000); }
-  else ({ cards: drawHsCards, lgclips: drawHsLgClip, league: drawHsLeague, hist: drawHsHist, qb: drawHsQB, def: drawHsDef, match: drawHsMatch, road: drawHsRoad })[s.k](s);
+  else ({ cards: drawHsCards, league: drawHsLeague, hist: drawHsHist, qb: drawHsQB, def: drawHsDef, match: drawHsMatch, road: drawHsRoad })[s.k](s);
   if (HT) drawHsBar();   // (a staged league clip can end the show from its own draw)
-  if (HT) { annShow(s); if (ANN_S.cur) { annDraw(H - BOT_BAR - 2 - ANN.pad); } }   // (v0.74 the booth talks over each card, low left: its bottom edge ANN.pad above the show's strip)
+  if (HT) { annShow(s); if (ANN_S.cur) { annDraw(H - BOT_BAR - 2 - ANN.pad); } }   // (the booth talks over each card, low left: its bottom edge ANN.pad above the show's strip)
   if (HT) hsTutDraw();
 }
 // the first halftime show he ever sees: three coach's notes (skip a clip, skip the show, turn shows off); once per account, never in a scrimmage or online
@@ -1995,10 +1621,9 @@ function drawHsLeague(s) {
     ctx.font = 'bold 16px monospace'; ctx.fillText(hsTn(c.h), x + 90, y + 150, 160); ctx.fillText(hsTn(c.a), x + w - 90, y + 150, 160);
     ctx.fillStyle = RES.line; ctx.font = 'bold 18px monospace'; ctx.fillText(c.text, x + w / 2, y + 190, w - 30);
     ctx.fillStyle = RES.dim; ctx.font = 'bold 15px monospace'; ctx.fillText(c.sub, x + w / 2, y + 220, w - 30);
-    const ik = HS_LG_ICON[c.kind]; if (ik) hsDoodle(ik[0], ik[1], x + w / 2, y + 136, 24);   // (last week's line: a doodle icon by its kind)
   });
 }
-function drawHsHist(s) {   // (v0.71 one row per record chase: name, team, one line, a pencil bar to the mark)
+function drawHsHist(s) {   // (one row per record chase: name, team, one line, a pencil bar to the mark)
   hsFrame('HISTORIC STATS', 'CHASING THE RECORD BOOK');
   s.data.forEach((r, i) => {
     const y = 124 + i * 124;
@@ -2055,7 +1680,6 @@ function drawHsDef(s) {
   });
   const f1 = n => n == null ? '-' : n;
   if (HT.pre) {
-    const st = k => [k.toFixed(1)];
     hsCompareRows([['DEFENSE STARS', a.stars.toFixed(1), b.stars.toFixed(1), a.stars, b.stars], ['LINE (AVG STARS)', a.dl.toFixed(1), b.dl.toFixed(1), a.dl, b.dl], ['LINEBACKERS (AVG)', a.lb.toFixed(1), b.lb.toFixed(1), a.lb, b.lb],
       ['SECONDARY (AVG)', a.db.toFixed(1), b.db.toFixed(1), a.db, b.db], ...(a.hist || b.hist ? [['SEASON SACKS', a.sk, b.sk, a.sk, b.sk], ['SEASON INTS', a.ic, b.ic, a.ic, b.ic]] : [])], 364, 48);
     return;
@@ -2102,14 +1726,14 @@ function drawHsMatch(s) {
   ctx.fillStyle = RES.gold; ctx.font = 'bold 24px monospace'; ctx.fillText(line, 640, 610, 1120);
 }
 // --- pregame on the field (v0.79): while HT.pre the world is drawn under the cards (pfFrame, from drawHalfShow): warmups by real roster men (clones made ONCE
-// in pfBuild, the lgFill way; positions are pure functions of the scene clock PFS.t), one scripted camera a card (pfCam, kept inside the stands by coldCamFit),
+// in pfBuild; positions are pure functions of the scene clock PFS.t), one scripted camera a card (pfCam, kept inside the stands by coldCamFit),
 // the card as floating outlined numbers (pfCard: title / labels / names baked once a card with ctxBake, only the count-up digits drawn live).
 // LOOKS ONLY: camX / camY / zoom / passPull / kits / ball are put back after every paint (pfWorld), no game random numbers (pfRnd = a hash), allPlayers() is
 // only read for one man to clone. The same scene engine stages the trophy ceremony and the walk-off (// --- trophy ceremony, below).
-const PREGAME_FIELD = { on: true, men: 16, menTouch: 8, lite: 4, panSpeed: 1, zWide: 1.05, zMid: 1.6, zClose: 1.9, endBlend: 1.4, reveal: 0.35,
-  count: 0.6, ring: 0.25, out: 0.25, rise: 20, line: 0.3, rowY: 214, rowStep: 56, colL: 330, colR: 950, tq: 4, worldIn: 0.5, holdMax: 2 };   // (lag job: worldIn = s the world fades in over the backdrop once the stands and the field exist; holdMax = s the last card may wait for the loading)   // men = warmup bodies (touch / lite caps); z* = shot sizes x replayZoom; count / ring / out / line = s
+const PREGAME_FIELD = { men: 16, menTouch: 8, lite: 4, panSpeed: 1, zWide: 1.05, zMid: 1.6, zClose: 1.9, endBlend: 1.4, reveal: 0.35,
+  count: 0.6, ring: 0.25, out: 0.25, rise: 20, line: 0.3, rowY: 214, rowStep: 56, colL: 330, colR: 950, tq: 4, worldIn: 0.5, holdMax: 2 };   // (worldIn = s the world fades in over the backdrop once the stands and the field exist; holdMax = s the last card may wait for the loading)   // men = warmup bodies (touch / lite caps); z* = shot sizes x replayZoom; count / ring / out / line = s
 let PFS = null;
-const showsShort = () => SETTINGS.shows === 'SHORT';   // (v0.79 SHOWS: SHORT = one pregame card on a held wide shot, the halftime reel only, no road / stars / ceremony / walk-off)
+const showsShort = () => SETTINGS.shows === 'SHORT';   // (SHOWS: SHORT = one pregame card on a held wide shot, the halftime reel only, no road / stars / ceremony / walk-off)
 const pfRnd = i => { const x = Math.sin(i * 127.1 + 311.7) * 43758.5453; return x - Math.floor(x); };   // (a hash: never the game's random numbers)
 const pfSm = u => u <= 0 ? 0 : u >= 1 ? 1 : u * u * (3 - 2 * u);
 const pfMod = (v, p) => ((v % p) + p) % p;
@@ -2124,8 +1748,8 @@ function pfMan(src, q, side, kind, j, me) {
   return m;
 }
 function pfNew(n) {   // the scene's state (scratch objects made once here: pfWorld / pfBalls write into them)
-  return { men: [], ord: [], t: 0, last: performance.now(), si: -1, seg: null, prev: null, lite: pfLite(), qb: [null, null], wr: [[], []], db: [null, null], k: [null, null], cp: [[null, null], [null, null]],
-    ret: null, mo: null, md: null, cam: { x: FIELD / 2, y: MID, k: PREGAME_FIELD.zWide }, fin: 0, err: null, n: n || 0,
+  return { men: [], ord: [], t: 0, last: performance.now(), si: -1, seg: null, prev: null, lite: pfLite(), qb: [null, null], wr: [[], []], db: [null, null],
+    mo: null, md: null, cam: { x: FIELD / 2, y: MID, k: PREGAME_FIELD.zWide }, fin: 0, err: null, n: n || 0,
     keep: { cx: 0, cy: 0, z: 0, pp: 1, ball: null, mk: { you: '', opp: '' }, off: {}, def: {} },
     b: { x: 0, y: 0, z: 0, inAir: true, nose: 0, spiral: 0, rot: 0, loose: false, tucked: false, liftR: 0, tumbling: null }, tb: { dx: 0, dy: 0 }, nm: [{ x: 0, y: 0 }, { x: 0, y: 0 }] };
 }
@@ -2135,8 +1759,12 @@ function pfBuild() {
   PFS = pfNew(); PFS.ht = HT;
   if (short) PFS.lite = true;
   if (!src) return;
-  const ORDER = ['qb', 'wr', 'ol', 'dl', 'k', 'db', 'bq', 'wc', 'wr', 'db', 'wr', 'ret'];
-  const G = { qb: ['QB'], wr: ['WR', 'TE'], ol: ['OL'], dl: ['DL'], k: ['K'], db: ['CB', 'S'], bq: ['QB'], wc: ['WR', 'TE', 'RB'], ret: ['WR', 'RB', 'CB'] };
+  const wk = season && season.week || 0, hk = String(homeKey()); let h = wk * 31;
+  for (let i = 0; i < hk.length; i++) h += hk.charCodeAt(i) * (i + 7);
+  PFS.h = h; PFS.sc0 = PF_SCRIPTS[Math.floor(pfRnd(h) * PF_SCRIPTS.length) % PF_SCRIPTS.length];
+  const ORDER = PFS.sc0.o;   // (the script's men, most telling first: the phone cap keeps the front of the list)
+  const G = { qb: ['QB'], wr: ['WR', 'TE'], ol: ['OL'], dl: ['DL'], k: ['K'], kh: ['QB', 'WR'], ks: ['OL', 'TE'], pt: ['K'], db: ['CB', 'S'], bq: ['QB'], wc: ['WR', 'TE', 'RB'],
+    ret: ['WR', 'RB', 'CB'], gc: ['RB', 'WR'], gs: ['LB', 'DL', 'S'], st: ['OL', 'DL', 'LB', 'TE'], xc: ['OL'], xq: ['QB'] };
   const used = new Set(), mseg = HT ? HT.segs.find(x => x.k === 'match') : null;
   if (mseg && mseg.data) {   // (the matchup card's two men: on the same hash for that card only)
     const o = mseg.data.o, d = mseg.data.d; used.add(o.p); used.add(d.p);
@@ -2144,212 +1772,234 @@ function pfBuild() {
     PFS.mo.hide = PFS.md.hide = true; PFS.men.push(PFS.mo, PFS.md);
   }
   for (const me of [true, false]) {
-    const t = me ? MATCH.you : MATCH.opp, side = me ? 'off' : 'def', i = me ? 0 : 1, off = pfRnd(me ? 5 : 9) * P.tq, cnt = {};
+    const t = me ? MATCH.you : MATCH.opp, side = me ? 'off' : 'def', i = me ? 0 : 1, cnt = {};
     let n = 0;
     for (const kind of ORDER) {
       if (n >= per) break;
-      if (kind === 'ret' && me) continue;
       const j = cnt[kind] || 0; cnt[kind] = j + 1;
-      const m = pfMan(src, pfPick(t, G[kind], used), side, kind, j, me), d = m.pd, cx = m.pcx;
-      if (kind === 'qb' || kind === 'wr' || kind === 'ol' || kind === 'dl' || kind === 'bq' || kind === 'wc') m.po = off;
-      if (kind === 'qb') PFS.qb[i] = m;
-      else if (kind === 'wr') { PFS.wr[i].push(m); m.psx = cx + d * YL; m.psy = MID - (11 + 1.4 * j) * YD; }
-      else if (kind === 'k') { PFS.k[i] = m; m.psx = cx + d * 5 * YL; m.psy = MID + 9 * YD; }
-      else if (kind === 'db') { if (!j) PFS.db[i] = m; m.psx = cx + d * 12 * YL; m.psy = MID + (2 + 4 * j) * YD; m.po += j * 0.4; }
-      else if (kind === 'bq') PFS.cp[i][0] = m;
-      else if (kind === 'wc') PFS.cp[i][1] = m;
-      else if (kind === 'ret') { PFS.ret = m; m.psx = cx + d * 24 * YL; m.psy = MID; }
+      const m = pfMan(src, pfPick(t, G[kind], used), side, kind, j, me);
+      if (kind === 'qb') PFS.qb[i] = m; else if (kind === 'wr') PFS.wr[i].push(m); else if (kind === 'db' && !j) PFS.db[i] = m;
       PFS.men.push(m); n++;
     }
   }
-  try { pfDrills(); } catch (e) { console.warn('pregame drills', e); for (const m of PFS.men) m.pl = null; PFS.sc = null; }   // (lag job: the drills; a bad table falls back to the old maths)
+  pfDrills();
+  const PAIR = { ret: 'pt', bq: 'wc', xq: 'xc' };   // (each ball's other man, found once)
+  for (let i = 0; i < PFS.men.length; i++) { const m = PFS.men[i], k = PAIR[m.pk]; m.pmt = k ? PFS.men.find(q => q.pk === k && q.pme === m.pme) || null : null; }
   pfStep(0);
 }
-// lag job phase 3: the warm-ups as drills. PF_DRILLS = drill -> keyed legs [second, along (yd, + = his drive direction), across (yd, x his side sign), facing (+1 = his
-// drive direction), pose, ease (0 smooth, 1 straight)]; a man's spot is a pure function of the scene clock (no state), each drill loops. Poses: 'up' hands up,
-// 'throw' the game's throw (act clock from the leg's start), 'ball' carrying, 'kw' kick wind-up, 'ks' the swing. Receivers' routes come from ROUTES (built once in
-// pfDrills), the ball's flights from the same legs (pfBallsD). Few variations: PF_SCRIPTS, one picked by a hash of the week + the home team.
+// the warm-ups as drills, compiled ONCE in pfBuild (pfDrills): a drill is waypoints with a pace (PF_PACE yd/s, 's' = the man's own top PF_TOP), pfComp turns distance
+// into time (a trapezoid ease: up to speed over PF_COMP.ramp of a leg from a stand, down to a stand the same way, never faster than the pace) and returns keyed legs
+// [second, along (yd, + = his drive direction), across (yd, x his side sign), facing (+1 = his drive direction), pose, ease]; a man's spot is a pure function of the scene
+// clock (pfDrillAt). Facing follows his travel (a backpedal leg 'b' keeps it), a hold names its own. Poses: 'up' hands up, 'ball' carrying, 'throw' the game's throw,
+// 'kw' / 'ks' kick wind-up / swing, 'hold' the holder on one knee, 'chop' hands up feet chopping, stance keys (STANCE: 'three', 'four', 'qbUC', 's', 'lb') = his stance.
+// Waypoint: ['m', along, across, pace, pose, flags ('b' backpedal, 'c' carry on through)] or ['h', secs, pose, face]. A drill ends where it began (pfComp jogs him home).
+const PF_PACE = { w: 2, j: 4.5, r: 7.5 };
+const PF_TOP = { qb: 8, wr: 9, ol: 6.8, dl: 7, k: 7.2, kh: 7.8, ks: 6.8, db: 9, ret: 9, pt: 7.2, bq: 8, wc: 8.6, gc: 8.6, gs: 7.5, st: 8, xc: 6.8, xq: 8 };   // yd/s
+const PF_COMP = { ramp: 0.3, tol: 0.02 };   // ramp = share of a leg spent getting up to / down from speed
 const PF_DRILLS = {
-  qb: { L: 5, legs: [[0, 0, 0, 1, ''], [0.25, 0, 0, 1, 'ball'], [1.05, -5, 0, 1, 'ball'], [1.3, -5, 0, 1, 'throw'], [1.8, -5, 0, 1, ''], [3.1, -5, 0, 1, ''], [4.5, 0, 0, 1, ''], [5, 0, 0, 1, '']] },
-  ol: { L: 3.2, legs: [[0, 0, 0, 1, ''], [0.55, 0, 0, 1, ''], [0.85, -0.8, 0, 1, 'up'], [1.9, -1.05, 0.25, 1, 'up'], [2.4, -0.5, 0, 1, ''], [3.2, 0, 0, 1, '']] },
-  dl: { L: 3.2, legs: [[0, 0, 0, -1, ''], [0.55, 0, 0, -1, ''], [0.85, -1.0, 0, -1, 'up'], [1.9, -1.3, 0.25, -1, 'up'], [2.4, -0.4, 0, -1, ''], [3.2, 0, 0, -1, '']] },
-  k: { L: 5, legs: [[0, -1.5, -0.7, 1, ''], [0.55, -1.5, -0.7, 1, 'kw'], [1.05, -0.25, -0.12, 1, 'kw', 1], [1.25, 0.15, 0, 1, 'ks'], [1.9, 0.5, 0.05, 1, ''], [3.2, 0.5, 0.05, 1, ''], [4.4, -1.5, -0.7, 1, ''], [5, -1.5, -0.7, 1, '']] },
-  db: { L: 4.6, legs: [[0, 0, 0, -1, ''], [0.35, 0, 0, -1, ''], [1.55, 5, 0, -1, '', 1], [1.75, 5.25, 0, -1, ''], [2.45, 3, 3.5, -1, '', 1], [3.0, 2.6, 4, -1, ''], [4.6, 0, 0, -1, '']] },
-  bq: { L: 2.8, legs: [[0, 0, 0, 1, 'throw'], [0.5, 0, 0, 1, ''], [1.95, 0, 0, 1, 'up'], [2.2, 0, 0, 1, 'ball'], [2.8, 0, 0, 1, 'ball']] },
-  wc: { L: 2.8, legs: [[0, 0, 0, 1, ''], [0.55, 0, 0, 1, 'up'], [0.8, 0, 0, 1, 'ball'], [1.4, 0, 0, 1, 'throw'], [1.9, 0, 0, 1, ''], [2.8, 0, 0, 1, '']] },
-  ret: { L: 5, legs: [[0, -2, 1.5, -1, ''], [1.6, 0, 0, -1, ''], [2.1, 0, 0, -1, 'up'], [2.4, 0, 0, -1, 'ball'], [3.6, -3.5, 0, -1, 'ball', 1], [3.8, -3.6, 0, -1, ''], [5, -2, 1.5, -1, '']] }
+  ol: [['h', 0.6, 'three', 1], ['m', 0.9, 0, 's', 'up'], ['h', 1.1, 'chop', 1], ['m', 0, 0, 'w', '', 'b'], ['h', 0.5, '', 1]],
+  db: [['h', 0.5, 's', 1], ['m', -4, 0, 'j', '', 'b'], ['m', -2.2, 2.6, 'r'], ['m', -6, 2.6, 'j', '', 'b'], ['m', -4, 5.2, 'r'], ['h', 0.4, '', 1]],
+  kh: [['h', 0.8, 'hold', 1], ['h', 1.6, 'hold', 1], ['h', 2.1, '', 1], ['h', 0.5, 'hold', 1]],
+  ks: [['h', 0.8, 'four', 1], ['h', 4.2, '', 1]],
+  k: [['h', 1.35, '', 1], ['m', -0.25, -0.12, 'j', 'kw'], ['h', 0.3, 'ks', 1], ['h', 0.9, '', 1], ['m', -1.5, -0.9, 'w', '', 'b']],   // (from 1.5 yd behind and 0.9 yd off the holder's spot)
+  pt: [['h', 0.6, 'ball', 1], ['m', 1.3, 0, 'w', 'ball'], ['h', 0.35, 'ks', 1], ['h', 2.4, '', 1], ['m', 0, 0, 'w', '', 'b'], ['h', 1.6, '', 1]],
+  bq: [['h', 0.5, 'throw', 1], ['h', 1.45, '', 1], ['h', 0.25, 'up', 1], ['h', 0.6, 'ball', 1]],
+  wc: [['h', 0.55, '', 1], ['h', 0.25, 'up', 1], ['h', 0.6, 'ball', 1], ['h', 0.5, 'throw', 1], ['h', 0.9, '', 1]],
+  gc: [['h', 0.6, 'ball', 1], ['m', 10, 0, 'r', 'ball', 'c'], ['m', 13, 0, 'j', 'ball'], ['m', 13, 3, 'w', 'ball'], ['m', 0, 3, 'j', 'ball'], ['h', 0.4, 'ball', 1]],
+  st: [['h', 2.2, '', 1], ['h', 1.6, 'up', 1], ['h', 1.8, 'lb', 1], ['h', 1.4, '', 1]],
+  xc: [['h', 0.9, 'four', 1], ['h', 3.6, '', 1], ['h', 0.3, 'four', 1]],
+  xq: [['h', 0.9, 'qbUC', 1], ['m', -3, 0, 'r', 'ball', 'b'], ['h', 0.6, 'ball', 1], ['m', 0, 0, 'j', 'ball', 'b'], ['h', 0.3, 'qbUC', 1]]
 };
-const PF_SCRIPTS = [   // r = the four routes in turn (ROUTES keys), sd = which side of the field the pass drill is on, k = the kicker's spot (yd from his quarter of the field)
-  { r: ['slant', 'speedOutDeep', 'curl', 'go'], sd: 1, k: 5 },
-  { r: ['curl', 'go', 'stick', 'slant'], sd: -1, k: 8 },
-  { r: ['speedOut', 'seam', 'curl', 'slant2'], sd: 1, k: 3 }
+// a script = which drills the two teams run (ORDER, first come first served under the body cap: the first four read on a phone) and the pass drill's routes
+const PF_SCRIPTS = [
+  { r: ['slant', 'speedOutDeep', 'curl', 'go'], sd: 1, o: ['qb', 'wr', 'ol', 'dl', 'k', 'kh', 'ks', 'db', 'wr', 'wr', 'bq', 'wc'] },
+  { r: ['go', 'seam', 'go', 'slant'], sd: -1, o: ['qb', 'wr', 'wr', 'st', 'pt', 'ret', 'db', 'st', 'st', 'wr', 'bq', 'wc'] },   // (pat-and-go lines, a punt to the returner)
+  { r: ['curl', 'go', 'stick', 'slant'], sd: 1, o: ['xc', 'xq', 'db', 'db', 'ol', 'dl', 'qb', 'wr', 'k', 'kh', 'ks', 'wr'] },   // (the QB / center exchange, the DBs' W drill)
+  { r: ['speedOut', 'seam', 'curl', 'slant2'], sd: -1, o: ['qb', 'wr', 'gc', 'gs', 'gs', 'ol', 'dl', 'pt', 'ret', 'wr', 'st', 'st'] },   // (the ball-security gauntlet)
+  { r: ['slant', 'curl', 'go', 'speedOutDeep'], sd: 1, o: ['st', 'st', 'st', 'st', 'qb', 'wr', 'ol', 'dl', 'k', 'kh', 'ks', 'wr'] }   // (the stretch line)
 ];
-const PF_PASS = { rel: 1.5, wrSpd: 7.2, air: 0.32, airYd: 0.045, arc: 0.11, kAir: 1.6, retAir: 2.4, catchAir: 0.6 };   // release s into the rep, route speed (yd/s), flight = air + airYd x yd, arc height x distance; kick / punt / catch-pair hang (s)
-function pfSeg(legs, u) { let i = 0; while (i < legs.length - 2 && u >= legs[i + 1][0]) i++; return i; }
-function pfK(legs, i, u) { const a = legs[i], b = legs[i + 1], k0 = b[0] > a[0] ? Math.min(1, Math.max(0, (u - a[0]) / (b[0] - a[0]))) : 1; return b[5] ? k0 : pfSm(k0); }
-function pfDrillAt(m) {   // a drill man's spot and pose at the scene clock (pure)
-  const D = m.pl, u = pfMod(PFS.t + m.po - m.pw, m.pL), i = pfSeg(D, u), a = D[i], b = D[i + 1], k = pfK(D, i, u), pose = a[4];
-  m.x = m.ax + m.pd * (a[1] + (b[1] - a[1]) * k) * YL; m.y = m.ay + m.ps * (a[2] + (b[2] - a[2]) * k) * YD; m.face = m.pd * (u >= b[0] ? b[3] : a[3]);
-  m.armsUp = pose === 'up'; m.hasBall = pose === 'ball';
-  if (pose === 'throw') { m.action = 'throw'; m.act = m.pact; m.pact.t = u - a[0]; } else if (m.action === 'throw') { m.action = null; m.act = null; }
-  m.kickWind = pose === 'kw' ? 1 : 0; m.kickSwing = pose === 'ks'; m.kickK = pose === 'ks' ? Math.min(1, (u - a[0]) / 0.3) : 0;
+const PF_KICK = { snapAt: 0.8, L: 5.2 };   // the kick unit: the snap (s into its loop), the loop all three share
+const PF_PASS = { snap: 0.3, drop: 5, dropPace: 6.5, set: 0.15, air: 0.32, airYd: 0.045, arc: 0.11, kAir: 1.6, retAir: 2.4, catchAir: 0.6, upS: 0.3, run: 4, back: 0.4, snapAir: 0.35 };   // QB: snap s, drop yd at dropPace, set s; flight = air + airYd x yd, arc height x distance; kick / punt / catch-pair hang (s); upS = hands up before the catch, run = yd on with it, back = s at the line before the next rep
+const PF_CATCH = { deep: ['basketStride'], sit: ['comebackKnees', 'catchBrace', 'lateTurn'], cross: ['possession', 'chestTrap'] };   // CATCH_ST looks by route kind
+function pfEase(k, e) {   // the share of a leg's way done at k (0..1): 0 trapezoid, 1 straight, 2 from a stand, 3 to a stand
+  if (e === 1) return k; const a = PF_COMP.ramp;
+  if (e === 2) return k < a ? k * k / (2 * a * (1 - a / 2)) : (k - a / 2) / (1 - a / 2);
+  if (e === 3) return 1 - pfEase(1 - k, 2);
+  const v = 1 / (1 - a); return k < a ? v * k * k / (2 * a) : k > 1 - a ? 1 - v * (1 - k) * (1 - k) / (2 * a) : v * (k - a / 2);
 }
-function pfAt(legs, u, o) {   // the along / across yd of legs at u (the catch spot, built once); o = scratch { x, y }
+const PF_PEAK = [1 / (1 - PF_COMP.ramp), 1, 1 / (1 - PF_COMP.ramp / 2), 1 / (1 - PF_COMP.ramp / 2)];   // peak speed / mean speed per ease
+function pfComp(pts, top, t0, x0, y0, f0, moving, legs, m) {   // waypoints -> legs (appended to legs), from (x0, y0) at t0; returns { t, x, y, f }
+  let t = t0, x = x0, y = y0, f = f0, mv = moving;
+  if (!legs.length) legs.push([t, x, y, f, '', 1]);
+  const leg = (q, i) => {
+    if (q[0] === 'h') { const L = legs[legs.length - 1]; L[3] = q[3] != null ? q[3] : f; L[4] = q[2] || ''; f = L[3]; t += q[1]; legs.push([t, x, y, f, q[2] || '', 1]); mv = false; return; }
+    const nx = q[1], ny = q[2], d = Math.hypot((nx - x) * YL, (ny - y) * YD) / YD; if (d < 1e-3) return;
+    const want = q[3] === 's' ? top : typeof q[3] === 'number' ? q[3] : PF_PACE[q[3]] || PF_PACE.j, pace = Math.min(top, want);
+    if (want > top + PF_COMP.tol && !PFS.slow) { PFS.slow = true; console.warn('pregame: a leg asked ' + want + ' yd/s of a ' + top + ' yd/s man (' + (m && m.pk) + '): stretched'); }
+    const nxt = pts[i + 1], go = (q[5] || '').includes('c') && nxt && nxt[0] === 'm', e = mv ? (go ? 1 : 3) : (go ? 2 : 0);
+    const L = legs[legs.length - 1], back = (q[5] || '').includes('b');
+    if (Math.abs(nx - x) * YL > 0.3 * Math.abs(ny - y) * YD) f = (back ? -1 : 1) * Math.sign(nx - x);
+    L[3] = f; L[4] = q[4] || ''; L[5] = e;
+    t += d / pace * PF_PEAK[e]; x = nx; y = ny; legs.push([t, x, y, f, q[4] || '', 1]); mv = go;
+  };
+  for (let i = 0; i < pts.length; i++) leg(pts[i], i);
+  return { t, x, y, f };
+}
+function pfHome(legs, top, s, x0, y0, f0) { if (Math.hypot(s.x - x0, s.y - y0) > 1e-3) s = pfComp([['m', x0, y0, 'j']], top, s.t, s.x, s.y, s.f, false, legs); legs[legs.length - 1][3] = f0; return s; }
+function pfSeg(legs, u) { let i = 0; while (i < legs.length - 2 && u >= legs[i + 1][0]) i++; return i; }
+function pfK(legs, i, u) { const a = legs[i], b = legs[i + 1], k0 = b[0] > a[0] ? Math.min(1, Math.max(0, (u - a[0]) / (b[0] - a[0]))) : 1; return pfEase(k0, a[5]); }
+function pfDrillAt(m) {   // a drill man's spot, facing and pose at the scene clock (pure)
+  const D = m.pl, u = pfMod(PFS.t + m.po, m.pL), i = pfSeg(D, u), a = D[i], b = D[i + 1], k = pfK(D, i, u), pose = a[4];
+  m.x = m.ax + m.pd * (a[1] + (b[1] - a[1]) * k) * YL; m.y = m.ay + m.ps * (a[2] + (b[2] - a[2]) * k) * YD; m.face = m.pd * a[3];
+  m.armsUp = pose === 'up' || pose === 'chop'; m.hasBall = pose === 'ball';
+  m.stHold = STANCE[pose] ? pose : null;
+  if (pose === 'throw') { m.action = 'throw'; m.act = m.pact; m.pact.t = u - a[0]; }
+  else if (pose === 'hold') { m.action = 'kneel'; m.act = m.pact; m.pact.t = 9; }
+  else if (m.action) { m.action = null; m.act = null; }
+  m.holding = pose === 'hold';
+  m.kickWind = pose === 'kw' ? 1 : 0; m.kickSwing = pose === 'ks'; m.kickK = pose === 'ks' ? Math.min(1, (u - a[0]) / 0.3) : 0;
+  if (pose === 'chop') { m.pbf.t = clock; m.breakFx = m.pbf; } else if (m.breakFx === m.pbf) m.breakFx = null;
+  if (m.pct != null && u >= m.pct && u < m.pct + 0.6) { m.hasBall = true; m.pcf.t = clock - (u - m.pct); m.catchFx = m.pcf; } else if (m.catchFx === m.pcf) m.catchFx = null;
+}
+function pfAt(legs, u, o) {   // the along / across yd of legs at u; o = scratch { x, y }
   const i = pfSeg(legs, u), a = legs[i], b = legs[i + 1], k = pfK(legs, i, u);
   o.x = a[1] + (b[1] - a[1]) * k; o.y = a[2] + (b[2] - a[2]) * k; return o;
 }
-function pfRoute(name) {   // a receiver's rep from a ROUTES shape: release, stem, break (straight legs at route speed), on past the last point unless it sits
-  const R = ROUTES[name] || ROUTES.slant, pts = R.pts, legs = [[0, 0, 0, 1, ''], [0.35, 0, 0, 1, '']], sp = PF_PASS.wrSpd;
-  let t = 0.35, x = 0, y = 0;
-  for (const q of pts) { t += Math.hypot((q[0] - x) * YL / YD, q[1] - y) / sp; x = q[0]; y = q[1]; legs.push([t, x, y, 1, '', 1]); }
-  if (!R.stop) { const a = pts[pts.length - 1], b = pts.length > 1 ? pts[pts.length - 2] : [0, 0], l = Math.hypot(a[0] - b[0], a[1] - b[1]) || 1; x += (a[0] - b[0]) / l * 9; y += (a[1] - b[1]) / l * 9; t += 9 / sp; legs.push([t, x, y, 1, '', 1]); }
-  else { t += 2; legs.push([t, x, y, -1, '']); }
-  return { legs, end: t };
-}
-function pfDrills() {   // (pfBuild, once) the script, every man's anchor / legs, the receivers' routes timed to the QB's release
-  const wk = season && season.week || 0, hk = String(homeKey()); let h = wk * 31;
-  for (let i = 0; i < hk.length; i++) h += hk.charCodeAt(i) * (i + 7);
-  const SC = PF_SCRIPTS[Math.floor(pfRnd(h) * PF_SCRIPTS.length) % PF_SCRIPTS.length], P = PF_PASS, o = { x: 0, y: 0 };
+function pfMine(m, legs, L) { m.pl = legs; m.pL = L; m.pact = m.pact || { t: 0, dur: 0.5 }; m.pbf = m.pbf || { kind: 'chop', t: 0 }; m.pcf = m.pcf || { style: '', t: 0 }; }
+function pfPad(m, L) { if (!m || !m.pl) return; const g = m.pl[m.pl.length - 1]; if (g[0] < L) m.pl.push([L, g[1], g[2], g[3], g[4], 1]); m.pL = L; }   // (a group shares one loop: the shorter ones stand at the end)
+const pfPoseT = (m, pose) => { if (!m || !m.pl) return 0; for (const g of m.pl) if (g[4] === pose) return g[0]; return 0; };   // (when in his loop a pose starts)
+function pfDrills() {   // (pfBuild, once) every man's anchor and compiled legs; the pass drill times each receiver's rep to the QB and the QB waits for him; groups share a loop
+  const SC = PFS.sc0, P = PF_PASS, o = { x: 0, y: 0 }, mate = (m, k) => PFS.men.find(q => q.pk === k && q.pme === m.pme) || null;
   for (const m of PFS.men) {
-    const k = m.pk, D = PF_DRILLS[k], d = m.pd, cx = m.pcx, sg = SC.sd * (m.pme ? 1 : -1);
-    if (!D || k === 'wr') continue;
-    m.pl = D.legs; m.pL = D.L; m.pw = 0; m.ps = 1; m.pact = { t: 0, dur: 0.5 };
-    if (k === 'qb') { m.ax = cx; m.ay = MID - sg * 6 * YD; }
-    else if (k === 'ol' || k === 'dl') { m.ax = cx - d * (k === 'ol' ? 6 : 4) * YL; m.ay = MID + sg * 14 * YD; }
-    else if (k === 'k') { m.ax = m.psx = cx + d * SC.k * YL; m.ay = m.psy = MID + sg * 9 * YD; m.ps = sg; }
-    else if (k === 'db') { m.ax = m.psx; m.ay = m.psy = MID + sg * (2 + 4 * m.pj) * YD; m.ps = m.pj ? sg : -sg; }
+    const k = m.pk, d = m.pd, cx = m.pcx, sg = SC.sd * (m.pme ? 1 : -1), top = PF_TOP[k] || 8, j = m.pj || 0; m.pTop = top; m.ps = sg; m.po = 0;
+    if (k === 'wr' || k === 'qb' || k === 'mo' || k === 'md' || k === 'ret' || k === 'gs') continue;
+    let x0 = 0, y0 = 0;
+    if (k === 'ol' || k === 'dl') { m.ax = cx - d * (k === 'ol' ? 6 : 4) * YL; m.ay = MID + sg * 14 * YD; if (k === 'dl') m.pd = -d; }
+    else if (k === 'db') { m.ax = m.psx = cx + d * 12 * YL; m.ay = m.psy = MID + sg * (2 + 7 * j) * YD; m.pd = -d; m.po = 0.7 * j; }
+    else if (k === 'k' || k === 'kh' || k === 'ks') { m.ax = cx + d * (k === 'ks' ? 12 : 5) * YL; m.ay = MID + sg * 9 * YD; if (k === 'k') { x0 = -1.5; y0 = -0.9; } if (k === 'ks') m.pd = -d; }
+    else if (k === 'pt') { m.ax = cx + d * 14 * YL; m.ay = MID + sg * 20 * YD; m.pd = -d; }
     else if (k === 'bq' || k === 'wc') { m.ax = cx - d * (k === 'bq' ? 17 : 7) * YL; m.ay = MID - sg * 18 * YD; if (k === 'wc') m.pd = -d; }
-    else if (k === 'ret') { m.ax = m.psx; m.ay = m.psy = MID; }
+    else if (k === 'gc') { m.ax = cx - d * 18 * YL; m.ay = MID - sg * 12 * YD; }
+    else if (k === 'st') { m.ax = cx - d * 22 * YL; m.ay = MID + sg * (-6 + 3.5 * j) * YD; m.po = 0.25 * j; }
+    else if (k === 'xc' || k === 'xq') { m.ax = cx - d * (k === 'xc' ? 13 : 13.9) * YL; m.ay = MID - sg * 3 * YD; }
+    const legs = [], D = PF_DRILLS[k === 'dl' ? 'ol' : k]; if (!D) continue;
+    const s = pfHome(legs, top, pfComp(D, top, 0, x0, y0, 1, false, legs, m), x0, y0, 1);
+    pfMine(m, legs, s.t);
   }
-  for (let i = 0; i < 2; i++) {
-    const q = PFS.qb[i], R = PFS.wr[i], n = Math.max(1, R.length), Lp = PF_DRILLS.qb.L;
-    for (let j = 0; j < R.length; j++) {
-      const m = R[j], sg = SC.sd * (m.pme ? 1 : -1), rt = pfRoute(SC.r[j % SC.r.length]);
-      m.ax = m.psx = m.pcx + m.pd * YL; m.ay = m.psy = MID - sg * (11 + 1.4 * j) * YD; m.ps = sg; m.pact = { t: 0, dur: 0.5 }; m.pw = j * Lp; m.pL = n * Lp;
-      // the catch: the ball leaves the QB at rel and meets him where his legs have him (a few passes: the flight depends on the distance)
-      let ct = P.rel + 0.8;
-      for (let it = 0; it < 3; it++) { pfAt(rt.legs, ct, o);
-        const qx = q ? q.ax - m.pd * 4.6 * YL : m.ax, qy = q ? q.ay : m.ay, ax = m.ax + m.pd * o.x * YL, ay = m.ay + sg * o.y * YD; ct = P.rel + P.air + P.airYd * Math.hypot((ax - qx) / YL, (ay - qy) / YD); }
-      ct = Math.min(ct, rt.end - 0.05);
-      const c = pfAt(rt.legs, ct, { x: 0, y: 0 }), hu = pfAt(rt.legs, ct - 0.3, { x: 0, y: 0 }), L2 = [], back = n * Lp - 0.6;
-      for (const g of rt.legs) if (g[0] < ct - 0.3) L2.push(g);
-      const ux = c.x + 4, uy = c.y * 0.6;   // (upfield with it, then a jog back to the line on the outside)
-      L2.push([ct - 0.3, hu.x, hu.y, 1, 'up', 1], [ct, c.x, c.y, 1, 'ball', 1], [ct + 0.8, ux, uy, 1, 'ball', 1], [ct + 1.1, ux, uy, -1, ''],
-        [Math.max(ct + 1.2, Math.min(back - 1.2, ct + 3.4)), 1, -3, -1, ''], [back, 0, -3, -1, ''], [n * Lp - 0.1, 0, 0, 1, ''], [n * Lp, 0, 0, 1, '']);
-      m.pl = L2; m.pct = ct; m.pcx2 = m.ax + m.pd * c.x * YL; m.pcy2 = m.ay + sg * c.y * YD;
+  for (const m of PFS.men) {   // the groups that work off another man: the returner (the punt), the swatters (the carrier)
+    const k = m.pk, d = m.pd, cx = m.pcx, sg = m.ps, top = m.pTop, j = m.pj || 0, legs = [];
+    if (k === 'ret') {   // drifts under the punt, settles, takes it into his body, bursts, jogs back
+      const pt = mate(m, 'pt'), kick = pt ? pfPoseT(pt, 'ks') + 0.12 : 1.2, land = kick + P.retAir;
+      m.ax = cx - d * 22 * YL; m.ay = MID + sg * 20 * YD;
+      let s = pfComp([['h', Math.max(0.2, land - 1.6), '', 1], ['m', 0, 1.6, 'j'], ['h', 0.3, 'up', 1]], top, 0, -2, 0, 1, false, legs, m);
+      m.pct = s.t; s = pfComp([['h', 0.35, 'ball', 1], ['m', 5, 1.6, 'r', 'ball'], ['m', 5.5, 1.6, 'j'], ['m', -2, 0, 'j'], ['h', 0.4, '', 1]], top, s.t, s.x, s.y, s.f, false, legs, m);
+      pfMine(m, legs, s.t); m.pcf.style = 'chestTrap'; m.pkT = kick;
+      if (pt) { const L = Math.max(pt.pL, m.pL); pfPad(pt, L); pfPad(m, L); }
+    } else if (k === 'gs') {   // crouched beside the lane, hands up while the carrier goes by
+      const gc = mate(m, 'gc'); m.ax = cx - d * (12 + 3 * j) * YL; m.ay = MID - sg * (12 + (j % 2 ? 1.4 : -1.4)) * YD;
+      let tp = 1; if (gc && gc.pl) { const a = 6 - 3 * j; for (let i = 0; i < gc.pl.length - 1; i++) if (gc.pl[i][1] <= a && gc.pl[i + 1][1] >= a) { tp = gc.pl[i][0] + (gc.pl[i + 1][0] - gc.pl[i][0]) * pfEaseInv(gc.pl, i, a); break; } }
+      const s = pfComp([['h', Math.max(0.1, tp - 0.3), 'lb', 1], ['h', 0.55, 'up', 1], ['h', 0.4, 'lb', 1]], top, 0, 0, 0, 1, false, legs, m);
+      pfMine(m, legs, s.t); if (gc && gc.pl) pfPad(m, Math.max(m.pL, gc.pL));
     }
   }
-  PFS.sc = SC;
+  for (const [a, b, c] of [['k', 'kh', 'ks'], ['xc', 'xq', null]]) for (const me of [true, false]) {   // the kick unit / the exchange: one loop each
+    const g = PFS.men.filter(m => m.pme === me && (m.pk === a || m.pk === b || m.pk === c) && m.pl); if (g.length < 2) continue;
+    const L = Math.max(a === 'k' ? PF_KICK.L : 0, ...g.map(m => m.pL)); for (const m of g) pfPad(m, L);
+    const kk = g.find(m => m.pk === 'k'); if (kk) { kk.pkH = mate(kk, 'kh'); kk.pkS = mate(kk, 'ks'); kk.pkT = pfPoseT(kk, 'ks') + 0.15; }
+  }
+  for (let i = 0; i < 2; i++) {   // the pass drill: rep by rep, the QB's next rep waits until his receiver is back at the line
+    const q = PFS.qb[i], R = PFS.wr[i]; if (!q) continue;
+    const sg = SC.sd * (q.pme ? 1 : -1), qtop = PF_TOP.qb, ql = []; q.ax = q.pcx; q.ay = MID - sg * 6 * YD; q.ps = sg; q.pTop = qtop;
+    let qs = { t: 0, x: 0, y: 0, f: 1 }, r0 = 0;
+    const reps = R.length ? R : [null];
+    reps.forEach((m, j) => {
+      qs = pfComp([['h', P.snap, 'ball', 1], ['m', -P.drop, 0, P.dropPace, 'ball', 'b'], ['h', P.set, 'ball', 1]], qtop, qs.t, qs.x, qs.y, qs.f, false, ql, q);
+      const rel = qs.t; qs = pfComp([['h', 0.5, 'throw', 1]], qtop, qs.t, qs.x, qs.y, qs.f, false, ql, q);
+      let back = qs.t + 0.6;
+      if (m) {
+        const top = PF_TOP.wr, rt = ROUTES[SC.r[j % SC.r.length]] || ROUTES.slant, rl = [];
+        m.ax = m.psx = m.pcx + m.pd * YL; m.ay = m.psy = MID - sg * (11 + 1.4 * j) * YD; m.ps = sg; m.pTop = top;
+        const way = [['h', r0 + P.snap, '', 1]]; for (const p of rt.pts) way.push(['m', p[0], p[1], 'r', '', 'c']);
+        if (!rt.stop) { const a = rt.pts[rt.pts.length - 1], b = rt.pts.length > 1 ? rt.pts[rt.pts.length - 2] : [0, 0], l = Math.hypot(a[0] - b[0], a[1] - b[1]) || 1; way.push(['m', a[0] + (a[0] - b[0]) / l * 9, a[1] + (a[1] - b[1]) / l * 9, 'r']); }
+        else { way[way.length - 1][5] = ''; way.push(['h', 2, '', -1]); }
+        const re = pfComp(way, top, 0, 0, 0, 1, false, rl, m);
+        let ct = rel + 0.8;   // the catch: the ball leaves the QB at rel and meets him where his legs have him (a few passes: the flight depends on the distance)
+        for (let it = 0; it < 3; it++) { pfAt(rl, ct, o); const qx = q.ax - q.pd * P.drop * YL, ax = m.ax + m.pd * o.x * YL, ay = m.ay + sg * o.y * YD; ct = rel + P.air + P.airYd * Math.hypot((ax - qx) / YL, (ay - q.ay) / YD); }
+        ct = Math.min(ct, re.t - 0.05);
+        const c = pfAt(rl, ct, { x: 0, y: 0 }), hu = pfAt(rl, ct - P.upS, { x: 0, y: 0 }), L2 = [];
+        for (const g of rl) { if (g[0] >= ct - P.upS) break; L2.push(g); }
+        const lg = L2[L2.length - 1], f = lg ? lg[3] : 1;
+        L2.push([ct - P.upS, hu.x, hu.y, f, 'up', 1], [ct, c.x, c.y, f, 'ball', 3]);
+        const dx = c.x - hu.x, dy = c.y - hu.y, dl = Math.hypot(dx, dy) || 1, ex = c.x + dx / dl * P.run, ey = c.y + dy / dl * P.run;
+        const s = pfComp([['m', ex, ey, 'j', 'ball'], ['m', ex * 0.5, -3, 'j'], ['m', 0, -3, 'j'], ['m', 0, 0, 'w']], top, ct, c.x, c.y, f, true, L2, m);
+        L2[L2.length - 1][3] = 1;
+        pfMine(m, L2, s.t); m.pct = ct; m.pcx2 = m.ax + m.pd * c.x * YL; m.pcy2 = m.ay + sg * c.y * YD; m.pRel = rel; m.pR0 = r0;
+        const kind = rt.stop ? 'sit' : Math.abs(dy) * YD < Math.abs(dx) * YL ? 'deep' : 'cross', pool = PF_CATCH[kind]; m.pcf.style = pool[Math.floor(pfRnd(PFS.h + j * 13) * pool.length) % pool.length];
+        back = Math.max(back, s.t + P.back);
+      }
+      qs = pfComp([['h', Math.max(0.1, back - qs.t - 2.6), '', 1], ['m', 0, 0, 'j', '', 'b'], ['h', 0.2, '', 1]], qtop, qs.t, qs.x, qs.y, qs.f, false, ql, q);
+      if (qs.t < back) { ql.push([back, qs.x, qs.y, 1, '', 1]); qs.t = back; }
+      if (m) m.pRepEnd = qs.t; r0 = qs.t;
+    });
+    pfMine(q, ql, r0); pfPad(q, r0);
+    for (const m of R) pfPad(m, r0);
+  }
 }
-function pfPos(m) {   // where a warmup man is at the scene clock: pure maths (no state but his own spot / velocity for the legs)
-  if (m.pl) { pfDrillAt(m); return; }
-  const P = PREGAME_FIELD, d = m.pd, cx = m.pcx, T = PFS.t + m.po, L = YL, Y = YD, tq = P.tq;
-  let x = cx, y = MID, f = d, up = false;
-  switch (m.pk) {
-    case 'qb': { const u = pfMod(T, tq); x = cx - d * 3 * L * (u < 1.4 ? pfSm(u / 0.7) : 1 - pfSm((u - 1.4) / 1.6)); y = MID - 6 * Y; break; }
-    case 'wr': {
-      const i = m.pme ? 0 : 1, slots = Math.max(2, PFS.wr[i].length), Pd = slots * tq, u = pfMod(T - m.pj * tq, Pd), sx = m.psx, sy = m.psy, Cx = sx + d * 10.6 * L, Cy = sy - 4 * Y, SL = MID - 21 * Y;
-      if (u < 1.2) { x = sx + d * 10 * L * u / 1.2; y = sy; }
-      else if (u < 2) { const k = (u - 1.2) / 0.8; x = sx + d * (10 + 0.6 * k) * L; y = sy - 4 * Y * pfSm(k); up = u > 1.75; }
-      else if (u < 3) { x = Cx; y = Cy + (SL - Cy) * pfSm(u - 2); }
-      else if (u < Pd - 1.5) { x = Cx + (sx - Cx) * pfSm((u - 3) / (Pd - 4.5)); y = SL; f = -d; }
-      else if (u < Pd - 0.5) { x = sx; y = SL + (sy - SL) * pfSm(u - (Pd - 1.5)); f = -d; }
-      else { x = sx; y = sy; }
-      break;
+function pfEaseInv(legs, i, a) { const g = legs[i], h = legs[i + 1], w = h[1] - g[1]; if (!(Math.abs(w) > 1e-6)) return 0; const f = (a - g[1]) / w; let lo = 0, hi = 1; for (let n = 0; n < 12; n++) { const mid = (lo + hi) / 2; if (pfEase(mid, g[5]) < f) lo = mid; else hi = mid; } return lo; }   // (the share of a leg's time at which its way reaches a)
+function pfBalls() {   // the drills' balls, from the same legs as the men
+  const P = PF_PASS, L = YL, Y = YD;
+  for (let i = 0; i < 2; i++) {
+    const q = PFS.qb[i], R = PFS.wr[i];
+    if (q && q.pl && R.length) {   // the pass drill: in the QB's hands, the pass, the catch and carry
+      const u = pfMod(PFS.t + q.po, q.pL); let r = R[R.length - 1]; for (let j = 0; j < R.length; j++) if (u < R[j].pRepEnd) { r = R[j]; break; }
+      if (u < r.pR0 + r.pRel) pfHeld(q);
+      else if (u < r.pR0 + r.pct) { const x0 = q.ax - q.pd * P.drop * L, y0 = q.ay, dd = Math.hypot((r.pcx2 - x0) / L, (r.pcy2 - y0) / Y); pfBallAt(x0, y0, r.pcx2, r.pcy2, (u - r.pR0 - r.pRel) / (r.pct - r.pRel), P.arc * dd * Y, 52, 40, 0); }
+      else if (r.hasBall) pfHeld(r);
     }
-    case 'ol': case 'dl': {
-      const u = pfMod(T, 3), s = m.pk === 'ol' ? 1 : -1, x0 = cx - d * (m.pk === 'ol' ? 6 : 4) * L;
-      const o = u < 0.6 ? 0 : u < 0.85 ? 0.6 * pfSm((u - 0.6) / 0.25) : u < 2 ? 0.6 + 0.08 * Math.sin(T * 9) : 0.6 * (1 - pfSm((u - 2) / 0.8));
-      x = x0 + s * d * o * L; y = MID + 14 * Y; f = s * d; up = u >= 0.85 && u < 2; break;
-    }
-    case 'k': {
-      const u = pfMod(T, 5), kx = m.psx;
-      if (u < 0.6) x = kx + d * 1.2 * L * pfSm(u / 0.6); else if (u < 2.4) x = kx + d * 1.2 * L; else if (u < 4.4) { x = kx + d * 1.2 * L * (1 - pfSm((u - 2.4) / 2)); f = -d; } else x = kx;
-      y = m.psy; break;
-    }
-    case 'db': {
-      const u = pfMod(T, 5), bx = m.psx, by = m.psy, sd = m.pj ? 1 : -1; f = -d;
-      if (u < 1.4) { x = bx + d * 6 * L * pfSm(u / 1.4); y = by; }
-      else if (u < 1.6) { x = bx + d * 6 * L; y = by; }
-      else if (u < 2.6) { const k = u - 1.6; x = bx + d * (6 - 4 * k) * L; y = by + sd * 4 * Y * k; }
-      else if (u < 4.6) { const k = pfSm((u - 2.6) / 2); x = bx + d * 2 * L * (1 - k); y = by + sd * 4 * Y * (1 - k); f = d; }
-      else { x = bx; y = by; }
-      break;
-    }
-    case 'bq': case 'wc': {
-      const a = m.pk === 'bq', u = pfMod(T, 2.4); x = cx - d * 12 * L + 0.15 * L * Math.sin(T * 1.7 + (a ? 0 : 2)); y = MID + (a ? -4 : 4) * Y; f = a ? d : -d;
-      up = a ? u > 2.0 && u < 2.25 : u > 0.75 && u < 1.05; break;
-    }
-    case 'ret': {
-      const u = pfMod(T, 5), rx = m.psx; y = m.psy; f = -d;
-      if (u < 1) x = rx; else if (u < 1.8) x = rx + d * 1.2 * L * pfSm(u - 1); else if (u < 2.4) x = rx + d * 1.2 * L; else if (u < 3.4) x = rx + d * (1.2 - 3.2 * pfSm(u - 2.4)) * L; else x = rx + d * (-2 + 2 * pfSm((u - 3.4) / 1.6)) * L;
-      up = u > 1.9 && u < 2.45; break;
-    }
-    case 'mo': case 'md': { const s = m.pk === 'mo' ? -1 : 1; x = FIELD / 2 + s * 2.2 * L + 0.12 * L * Math.sin(T * 2.3); y = MID - 4 * Y; f = -s; break; }
-    case 'cer': pfCerPos(m); return;
-    default: return;
   }
-  m.x = x; m.y = y; m.face = f; m.armsUp = up;
+  for (let n = 0; n < PFS.men.length; n++) {
+    const m = PFS.men[n]; if (!m.pl) continue;
+    const u = pfMod(PFS.t + m.po, m.pL), k = m.pk;
+    if (k === 'k') {   // the snap back to the holder, the hold, the kick through the posts
+      const H = m.pkH, Sn = m.pkS, hx = m.ax + m.pd * 0.45 * L, hy = m.ay, gx = m.pd > 0 ? POST_X + 4 * L : -ENDZONE - 4 * L, sa = PF_KICK.snapAt;
+      if (H && Sn && u < sa) pfBallAt(Sn.x - Sn.face * 0.35 * Y, Sn.y, Sn.x, Sn.y, 0, 0, 0, 0, 2);
+      else if (H && Sn && u < sa + P.snapAir) pfBallAt(Sn.x, Sn.y, hx, hy, (u - sa) / P.snapAir, 0.3 * Y, 10, 12, 0);
+      else if (u < m.pkT) pfBallAt(hx, hy, hx, hy, 0, 0, 0, 0, 2);
+      else if (u < m.pkT + P.kAir) pfBallAt(hx, hy, gx, MID, (u - m.pkT) / P.kAir, Math.abs(gx - hx) * 0.18, 0, 130, 1);
+    } else if (k === 'ret') {   // the punt, off the punter's foot, into the returner's body
+      const pt = m.pmt, kx = pt ? pt.x - pt.face * 0.6 * Y : m.ax + m.pd * 36 * L, ky = pt ? pt.y : m.ay, cx = m.ax, cy = m.ay + m.ps * 1.6 * Y;
+      if (u >= m.pkT && u < m.pct) pfBallAt(kx, ky, cx, cy, (u - m.pkT) / (m.pct - m.pkT), 24 * Y, 30, 40, 0);
+      else if (m.hasBall) pfHeld(m);
+    } else if (k === 'pt' || k === 'gc' || k === 'xq') { if (m.hasBall) pfHeld(m); else if (k === 'xq') { const c = m.pmt; if (c) pfBallAt(c.x + c.face * 0.4 * Y, c.y, c.x, c.y, 0, 0, 0, 0, 2); } }
+    else if (k === 'bq') {   // the catch pair
+      const c = m.pmt; if (!c || !c.pl) continue;
+      if (u < 0.2) pfHeld(m); else if (u < 0.2 + P.catchAir) pfBallAt(m.x + m.face * 0.4 * Y, m.y, c.x, c.y, (u - 0.2) / P.catchAir, 1.4 * Y, 50, 42, 0);
+      else if (u < 1.6) pfHeld(c); else if (u < 1.6 + P.catchAir) pfBallAt(c.x + c.face * 0.4 * Y, c.y, m.x, m.y, (u - 1.6) / P.catchAir, 1.4 * Y, 50, 42, 0); else pfHeld(m);
+    }
+  }
+}
+function pfPos(m) {   // where a warmup man is at the scene clock: the drills, the matchup pair, the ceremony
+  if (m.pl) { pfDrillAt(m); return; }
+  if (m.pk === 'cer') { pfCerPos(m); return; }
+  if (m.pk === 'mo' || m.pk === 'md') { const s = m.pk === 'mo' ? -1 : 1; m.x = FIELD / 2 + s * 2.2 * YL; m.y = MID - 4 * YD; m.face = -s; m.armsUp = false; }
 }
 function pfStep(dt) {
-  for (const m of PFS.men) {
+  for (let i = 0; i < PFS.men.length; i++) {
+    const m = PFS.men[i];
     m.px = m.x; m.py = m.y;
     pfPos(m);
     if (dt > 0) { m.vx = (m.x - m.px) / dt; m.vy = (m.y - m.py) / dt; } else m.vx = m.vy = 0;
     const sp = Math.hypot(m.vx, m.vy); m.moving = sp > 0.7 * YD;
-    if (m.moving) m.run += dt * (4 + 8 * Math.min(1, sp / (6 * YD)));
+    if (m.moving) m.run += dt * PF_STRIDE * sp / YD;   // (the run cycle at his real speed)
   }
 }
-function pfBallAt(x0, y0, x1, y1, u, h, z0, z1, kind) {   // kind 0 spiral, 1 end over end, 2 lying still (one scratch ball, drawn by the game's own drawBallBody)
-  const b = PFS.b; b.x = x0 + (x1 - x0) * u; b.y = y0 + (y1 - y0) * u; b.z = kind === 2 ? 0 : Math.max(0, (z0 + (z1 - z0) * u) * S + Math.sin(Math.PI * u) * h);
-  b.nose = kind === 3 ? 0 : Math.atan2(y1 - y0, x1 - x0); b.inAir = kind === 0; b.loose = kind === 1 || kind === 2; b.spiral = kind === 3 ? 0 : PFS.t * 28; b.rot = kind === 1 ? PFS.t * 16 : 0.5;   // (kind 3 = in his hands: no spin)
-  if (kind === 1) { PFS.tb.dx = Math.cos(b.nose); PFS.tb.dy = Math.sin(b.nose); b.tumbling = PFS.tb; } else b.tumbling = null;
-  ball = b; drawBallBody();
-}
-function pfHeld(m) { pfBallAt(m.x + m.face * 0.32 * YD, m.y + 0.15 * YD, m.x, m.y, 0, 0, m.armsUp ? 44 : 27, 0, 3); }
-function pfBalls() {
-  if (PFS.sc) return pfBallsD();
-  const P = PREGAME_FIELD, L = YL, Y = YD;
-  for (let i = 0; i < 2; i++) {
-    const q = PFS.qb[i];
-    if (q) { const T = PFS.t + q.po, u = pfMod(T, P.tq), R = PFS.wr[i], r = R[Math.floor(T / P.tq) % Math.max(2, R.length)];
-      if (r && u >= 1 && u < 2) pfBallAt(q.x + q.pd * 0.4 * L, q.y, r.psx + r.pd * 10.6 * L, r.psy - 4 * Y, u - 1, 3.2 * Y, 34, 40, 0); }
-    const k = PFS.k[i];
-    if (k) { const u = pfMod(PFS.t + k.po, 5), d = k.pd, tx = k.psx + d * 1.6 * L, ty = k.psy + 0.3 * Y;
-      if (u < 0.6 || u >= 4.6) pfBallAt(tx, ty, tx, ty, 0, 0, 0, 0, 2); else if (u < 2.2) pfBallAt(tx, ty, k.psx + d * 4 * L, 1.5 * Y, (u - 0.6) / 1.6, 10 * Y, 0, 60, 1); }
-    const a = PFS.cp[i][0], c = PFS.cp[i][1];
-    if (a && c) { const u = pfMod(PFS.t + a.po, 2.4);
-      if (u < 1) pfBallAt(a.x, a.y, c.x, c.y, u, 1.2 * Y, 36, 36, 0); else if (u >= 1.2 && u < 2.2) pfBallAt(c.x, c.y, a.x, a.y, u - 1.2, 1.2 * Y, 36, 36, 0); }
-  }
-  const r = PFS.ret;
-  if (r) { const u = pfMod(PFS.t + r.po, 5); if (u < 2.4) pfBallAt(r.psx - r.pd * 18 * L, r.psy, r.psx + r.pd * 1.2 * L, r.psy, u / 2.4, 22 * Y, 20, 40, 0); }
-}
-function pfBallsD() {   // (lag job) the drills' balls, from the same legs as the men: in the QB's hands, the pass (released at PF_PASS.rel, timed by distance), the catch and carry
-  const P = PF_PASS, L = YL, Y = YD;
-  for (let i = 0; i < 2; i++) {
-    const q = PFS.qb[i], R = PFS.wr[i];
-    if (q && q.pl && R.length) { const Lp = PF_DRILLS.qb.L, T = PFS.t + q.po, u = pfMod(T, Lp), r = R[Math.floor(T / Lp) % R.length];
-      if (u < P.rel) pfHeld(q);
-      else if (u < r.pct) { const x0 = q.ax - q.pd * 4.6 * L, y0 = q.ay, dd = Math.hypot((r.pcx2 - x0) / L, (r.pcy2 - y0) / Y); pfBallAt(x0, y0, r.pcx2, r.pcy2, (u - P.rel) / (r.pct - P.rel), P.arc * dd * Y, 52, 40, 0); }
-      else if (r.hasBall) pfHeld(r); }
-    const k = PFS.k[i];
-    if (k && k.pl) { const u = pfMod(PFS.t + k.po, PF_DRILLS.k.L), d = k.pd, tx = k.ax + d * 0.45 * L, ty = k.ay, gx = d > 0 ? POST_X + 4 * L : -ENDZONE - 4 * L;
-      if (u < 1.25 || u > 4.6) pfBallAt(tx, ty, tx, ty, 0, 0, 0, 0, 2); else if (u < 1.25 + P.kAir) pfBallAt(tx, ty, gx, MID, (u - 1.25) / P.kAir, Math.abs(gx - tx) * 0.18, 0, 130, 1); }
-    const a = PFS.cp[i][0], c = PFS.cp[i][1];
-    if (a && c && a.pl && c.pl) { const u = pfMod(PFS.t + a.po, PF_DRILLS.bq.L);
-      if (u < 0.2) pfHeld(a); else if (u < 0.8) pfBallAt(a.x + a.face * 0.4 * Y, a.y, c.x, c.y, (u - 0.2) / P.catchAir, 1.4 * Y, 50, 42, 0);
-      else if (u < 1.6) pfHeld(c); else if (u < 2.2) pfBallAt(c.x + c.face * 0.4 * Y, c.y, a.x, a.y, (u - 1.6) / P.catchAir, 1.4 * Y, 50, 42, 0); else pfHeld(a); }
-  }
-  const r = PFS.ret;
-  if (r && r.pl) { const u = pfMod(PFS.t + r.po, PF_DRILLS.ret.L);
-    if (u < P.retAir) pfBallAt(r.ax - r.pd * 38 * L, r.ay - 4 * Y, r.ax, r.ay, u / P.retAir, 24 * Y, 30, 44, 0); else if (r.hasBall) pfHeld(r); }
-}
+const PF_STRIDE = 1.6;   // leg-cycle radians per yd run
 function pfCam(s, tau) {   // one scripted move a card (PFS.cam: centre + shot size x replayZoom)
   const P = PREGAME_FIELD, C = PFS.cam, D = HALFTIME.preSecs, u = pfSm(tau * P.panSpeed / D), k = s ? s.k : '';
   C.x = FIELD / 2; C.y = MID; C.k = P.zWide;
   if (PFS.lite) return;   // (performance / SHORT: one held wide shot)
   if (k === 'hist') { C.x = -0.4 * ENDZONE + (FIELD / 2 + 0.4 * ENDZONE) * u; C.k = P.zWide * 0.95 + (P.zMid * 0.85 - P.zWide * 0.95) * u; }
-  else if (k === 'qb') { const h = tau < D / 2 ? 0 : 1, q = PFS.qb[h] || PFS.qb[1 - h]; if (q) { const v = pfSm((tau - h * D / 2) * P.panSpeed / (D * 0.3)); C.x = q.pcx - q.pd * 1.5 * YL + q.pd * 20 * YL * (1 - v); C.y = q.ay != null ? q.ay - 2 * YD : MID - 8 * YD; C.k = P.zClose; } }   // (lag job: on the drill's QB spot)
+  else if (k === 'qb') { const h = tau < D / 2 ? 0 : 1, q = PFS.qb[h] || PFS.qb[1 - h]; if (q) { const v = pfSm((tau - h * D / 2) * P.panSpeed / (D * 0.3)); C.x = q.pcx - q.pd * 1.5 * YL + q.pd * 20 * YL * (1 - v); C.y = q.ay != null ? q.ay - 2 * YD : MID - 8 * YD; C.k = P.zClose; } }   // (on the drill's QB spot)
   else if (k === 'def') { const d = PFS.db[0] || PFS.db[1]; if (d) { C.x = d.psx + d.pd * (-4 + 14 * u) * YL; C.y = d.psy + 2 * YD; C.k = P.zClose * 1.05; } }
   else if (k === 'match' && PFS.mo) { C.x = FIELD / 2; C.y = MID - 5 * YD; C.k = P.zClose * (0.95 + 0.12 * u); }
   else if (k === 'path') { C.x = FIELD / 2 + 8 * YL * Math.sin(tau * 0.25); C.k = P.zWide * 1.05; }
@@ -2369,7 +2019,7 @@ function pfWorld() {   // the world under the scene: field (its cache), stands, 
     ctx.beginPath(); ctx.rect(-PAD, 0, W + 2 * PAD, H); ctx.clip();
     ctx.translate(W / 2, viewCenterY());
     const z = camZ(); ctx.scale(MIRROR * z, z); ctx.translate(-camX, -camY);
-    fieldWarmRK = warmSt && warmSt.gk || 0;   // (lag job: the field cache at the coming game's scale: the one bake gameWarm made, not a second at the menu's)
+    fieldWarmRK = warmSt && warmSt.gk || 0;   // (the field cache at the coming game's scale: the one bake gameWarm made, not a second at the menu's)
     try { drawField(); } finally { fieldWarmRK = 0; }
     if (SL.on) slDrawSide(0);
     drawGoalPost(POST_X, 1, 'base'); drawGoalPost(-ENDZONE, -1, 'base');
@@ -2397,7 +2047,7 @@ function pfFrame(s) {
   for (const m of [PFS.mo, PFS.md]) if (m) m.hide = s.k !== 'match';
   try { pfStep(dt); pfCam(s, tau); } catch (e) { if (!PFS.err) { PFS.err = e; console.warn('pregame field', e); } }
   PFS.fin = HT.pre && HT.i === HT.segs.length - 1 ? pfSm((tau - (HALFTIME.preSecs - PREGAME_FIELD.endBlend)) / PREGAME_FIELD.endBlend) : 0;
-  { const ok = warmWorld(); if (PFS.wIn == null) PFS.wIn = ok ? -1e9 : 0; if (ok && !PFS.wIn) PFS.wIn = now;   // (lag job: no world until the stands and the field cache exist: the backdrop, then a fade)
+  { const ok = warmWorld(); if (PFS.wIn == null) PFS.wIn = ok ? -1e9 : 0; if (ok && !PFS.wIn) PFS.wIn = now;   // (no world until the stands and the field cache exist: the backdrop, then a fade)
     if (ok) pfWorld(); pfBackdropDraw(ok ? 1 - pfSm((now - PFS.wIn) / 1000 / PREGAME_FIELD.worldIn) : 1); }
   ctx.save();
   try { pfCard(s, tau); } catch (e) { if (!PFS.err) { PFS.err = e; console.warn('pregame card', e); } } finally { ctx.restore(); }
@@ -2435,10 +2085,10 @@ function pfData(s) {   // a card as { title, rows: [label, left text, right text
     if (a.hist || b.hist) o.rows.push(['SEASON SACKS', a.sk, b.sk, a.sk, b.sk], ['SEASON INTS', a.ic, b.ic, a.ic, b.ic]);
   } else if (s.k === 'match') {
     const m = D, wr = m.type === 'wrcb', ko = wr ? ['spd', 'ctc', 'agi'] : ['spd', 'bal', 'str'], kd = wr ? ['spd', 'cov', 'tck'] : ['tck', 'spd', 'cov'];
-    o.title = wr ? 'RECEIVER VS CORNER' : 'RUNNING BACK VS LINEBACKER'; o.names = [m.o.name, m.d.name]; o.teams = [m.o.team, m.d.team]; o.live = false;   // (v0.81: the names sit under their rating columns, not over the men)
+    o.title = wr ? 'RECEIVER VS CORNER' : 'RUNNING BACK VS LINEBACKER'; o.names = [m.o.name, m.d.name]; o.teams = [m.o.team, m.d.team]; o.live = false;   // (the names sit under their rating columns, not over the men)
     for (let i = 0; i < 3; i++) { const a = hsRaw(m.o.p, ko[i]), b = hsRaw(m.d.p, kd[i]); o.rows.push([ko[i] === kd[i] ? attrName(m.o.p, ko[i]) : `${attrName(m.o.p, ko[i])} / ${attrName(m.d.p, kd[i])}`, a + '/15', b + '/15', a, b]); }
     const so = ko.reduce((n, k) => n + hsRaw(m.o.p, k), 0), sd = kd.reduce((n, k) => n + hsRaw(m.d.p, k), 0);
-    if (!HT.pre) {   // (v0.81 halftime: the first half's numbers and who won it)
+    if (!HT.pre) {   // (the first half's numbers and who won it)
       const g = m.o.g, h = m.d.g;
       if (wr) o.rows.push(['TARGETS / TARGETED', g.tg || 0, h.ctg || 0, g.tg || 0, h.ctg || 0], ['CATCHES / ALLOWED', g.rc || 0, h.crc || 0, g.rc || 0, h.crc || 0]);
       else o.rows.push(['CARRIES / TACKLES', g.ca || 0, h.tk || 0, g.ca || 0, h.tk || 0], ['RUSH YDS / FOR LOSS', g.cy || 0, h.tfl || 0, g.cy || 0, h.tfl || 0]);
@@ -2513,7 +2163,7 @@ function pfCard(s, tau) {
   else if (s.k === 'stars') pfStars(s.data, tau);
   else pfNums(s, tau, 0);
 }
-// playoff segments (v0.79): the round stamped on the shot, the two teams' runs as a self-drawing bracket, the bowl's top three stars on tape
+// playoff segments: the round stamped on the shot, the two teams' runs as a self-drawing bracket, the bowl's top three stars on tape
 function pgTitle() { const bowl = po.round === PO_ROUNDS.length - 1; return { name: bowl ? pbName() : PO_ROUNDS[po.round], bowl }; }
 function pgPath(any) {   // (any: every round, for halftime's THE ROAD HERE; the pregame's only from the conference final)
   if (!po || (po.round < 2 && any !== true)) return null;
@@ -2587,7 +2237,7 @@ const CER_EAT = new Set(), CER_TOUCH = new Set();
 function cerGate() {   // true = a scene started (openResults waits for it)
   if (cerPass) { cerPass = false; return false; }
   if (CER) return true;
-  if (ONL.on || tut || exhibition || !season || !MATCH.playoff || !po || showsShort() || !hsOn() || !PREGAME_FIELD.on) return false;
+  if (ONL.on || tut || exhibition || !season || !MATCH.playoff || !po || showsShort() || !hsOn()) return false;
   const won = game.blue > game.red, bowl = po.round === PO_ROUNDS.length - 1;
   if (won && !bowl) return false;
   cerStart(won ? 'cer' : 'walk', false);
@@ -2683,7 +2333,7 @@ function cerEnd() {   // (the result screen now: a played game; the bracket's ca
   if (sim) { if (po) po.cerSeen = true; return; }
   cerPass = true; openResults();
 }
-const cerSimOK = () => !showsShort() && hsOn() && !ONL.on && PREGAME_FIELD.on && allPlayers().length > 0;
+const cerSimOK = () => !showsShort() && hsOn() && !ONL.on && allPlayers().length > 0;
 function cerSimFrame() {   // the bracket screen, your simmed title: the ceremony staged on an empty field before the trophy card
   const g = po.rounds[PO_ROUNDS.length - 1][0], ky = MATCH.you, ko = MATCH.opp, kh = MATCH.home, cr = crowdImg ? { home: crowdImg.home, kit: crowdImg.kit } : null;
   try {
@@ -2814,7 +2464,6 @@ const POPUP_YOURS = new Set(['PERFECT JUMP', 'PERFECT DIVE', 'PERFECT PICK', 'PI
 const MOVE_CALLS = new Set(['HURDLE', 'STIFF ARM', 'SPIN MOVE', 'SPUN AWAY', 'JUKED', 'TRUCKED', 'TRUCK']), MOVE_CALL_WINDOW = 1.2;
 const moveCalled = p => !!p && clock - (p.moveCallT ?? -9) < MOVE_CALL_WINDOW;
 function popup(p, text, color = '#ffffff', fav, quiet = false, keep = false, ico) {   // fav: whose good play it is ('you' / 'opp'), for the crowd; quiet: just the callout, not a big play; keep: leave the banner / other callouts up (NEW RECORD! on a touchdown); ico: doodle icon base (see `// --- doodle icons`; undefined = by text, false = no callout)
-  if (LGS) return;   // (a staged league clip at halftime: its hits and moves are a re-enactment, never a callout, a goal or a highlight)
   // green is good for you, red bad: the offense's colors turn around when you're on defense (a fumble is green there)
   if (twoP && !twoP.ai) color = '#ffffff';
   else if (aiOff() && !POPUP_YOURS.has(text)) color = color === '#ff6b6b' ? '#7dff8a' : color === '#7dff8a' ? '#ff6b6b' : color;
@@ -2874,14 +2523,14 @@ const ICON_TEXT = {
   'KNOCKOUT': { k: 'stick' }, 'KNOCKED OUT OF BOUNDS': { k: 'stick' }, 'TRUCKED': { k: 'impact' },   // (stick = the hit stick's own icon)
   'STIFF ARM': { k: 'steam' }, 'HURDLE': { k: 'wings' }, 'PUNCHED OUT': { k: 'punch' }, 'STRIPPED': { k: 'punch' }, 'BULL RUSH': { k: 'bull' },
   'SWIM': { k: 'wave' }, 'SWIM MOVE': { k: 'wave' }, 'RIP': { k: 'wave' }, 'EDGE': { k: 'wave' }, 'INSIDE MOVE': { k: 'wave' }, 'PUSH-PULL': { k: 'wave' }, 'HUMP': { k: 'wave' }, 'CLUB-RIP': { k: 'wave' }, 'CLUB-SWIM': { k: 'wave' }, 'CROSS-CHOP': { k: 'wave' }, 'SWIPE': { k: 'wave' }, 'INSIDE SPIN': { k: 'wave' }, 'DIP & BEND': { k: 'wave' },   // (rush moves: green yours, red theirs)
-  'RIP MOVE': { k: 'wave' }, 'RIP RELEASE': { k: 'wave' }, 'SWIM RELEASE': { k: 'wave' }, 'CLUB RELEASE': { k: 'wave' },   // (v0.40: every rip / swim / club with the hands, rushers and receivers' releases alike)
+  'RIP MOVE': { k: 'wave' }, 'RIP RELEASE': { k: 'wave' }, 'SWIM RELEASE': { k: 'wave' }, 'CLUB RELEASE': { k: 'wave' },   // (every rip / swim / club with the hands, rushers and receivers' releases alike)
   'BROKEN TACKLE': { k: 'chain' },
   'SPIN': { k: 'tornado' }, 'SPIN MOVE': { k: 'tornado' }, 'SPUN AWAY': { k: 'tornado' },   // (spin rush moves and ball carriers' spins)
   'JUKED': ICON_ANKLE, 'ANKLES BROKEN': ICON_ANKLE, 'OFF BALANCE': ICON_ANKLE, 'SOLD IT': ICON_ANKLE, 'SLIPPED': ICON_ANKLE, 'STUMBLES': ICON_ANKLE, 'STUMBLED': ICON_ANKLE,
 };
 Object.assign(ICON_TEXT, {
   'FRESH LEGS': { k: 'wings', c: 'good' }, 'SMART SLIDE': { k: 'check', c: 'good' }, 'SMART THROWAWAY': { k: 'check', c: 'good' },
-  'DROPPED': { k: 'butter' }, 'JAMMED': { k: 'impact', small: true }, 'INJURED': { k: 'bone' }, 'REINJURED': { k: 'bone' }, 'PANCAKE': { k: 'pancake' }, 'SACK': { k: 'bag' }, 'FLAG': { k: 'flag' }, 'HOLDING': { k: 'flag' },   // (v0.68 penalties)
+  'DROPPED': { k: 'butter' }, 'JAMMED': { k: 'impact', small: true }, 'INJURED': { k: 'bone' }, 'REINJURED': { k: 'bone' }, 'PANCAKE': { k: 'pancake' }, 'SACK': { k: 'bag' }, 'FLAG': { k: 'flag' }, 'HOLDING': { k: 'flag' },
 });
 // not announced at all (TRUCK / CRAZY CATCH: attempts, only a move that works gets an icon and a catch gets its glove when it's made)
 const ICON_HIDE = new Set(['TRUCK', 'CRAZY CATCH', 'BOOM!', 'SHOVED DOWN', 'LOOSE!', 'ON IT', 'BOBBLED', 'KNEEL', 'KNEE', 'NEW RECORD!', 'BROKE FREE', 'FUMBLE', 'STRIP SACK', 'OUT OF BOUNDS',
@@ -3124,7 +2773,7 @@ const DOODLE = {
     ddShape([[-0.75, -0.18], [0.7, -0.2], [0.55, 0.05], [0.2, 0.0], [0.05, 0.25], [-0.2, 0.02], [-0.55, 0.1]], '#9a4f12', '#5a2a08', 0.06);
     ddShape([[-0.2, -0.32], [0.2, -0.32], [0.24, -0.12], [-0.16, -0.12]], '#ffe066', '#8a7a40', 0.06);
   },
-  flag(ic) {   // v0.68 a penalty: a crumpled yellow sticky note
+  flag(ic) {   // a crumpled yellow sticky note
     ddShape([[-0.75, -0.5], [0.1, -0.85], [0.8, -0.3], [0.65, 0.6], [-0.3, 0.8], [-0.85, 0.15]], '#ffd23f', '#8a6a00', 0.08);
     ddLine([[-0.4, -0.35], [0.25, 0.15]], '#8a6a00', 0.05); ddLine([[0.15, -0.5], [-0.1, 0.4]], '#8a6a00', 0.05);
   },
@@ -3202,8 +2851,8 @@ Object.assign(DOODLE, {
     ddLine([[0, lv], [0, 0.4]], ic.c, 0.14); ddShape(ddEll(0, 0.55, 0.24, 0.24, 10), ic.c); },
   glass(ic, t) { ctx.save(); ctx.translate(Math.cos(t * 1.6) * 0.06, Math.sin(t * 1.6) * 0.06); ddShape(ddEll(-0.15, -0.15, 0.48, 0.48, 14), '#cfe6f2'); ddLine(ddEll(-0.15, -0.15, 0.48, 0.48, 14), ic.c, 0.12);
     ddLine([[0.2, 0.2], [0.75, 0.75]], ic.c, 0.2); ddLine([[-0.38, -0.32], [-0.22, -0.45]], '#ffffff', 0.07); ctx.restore(); },
-  bolt(ic) { ddShape([[0.15, -0.9], [-0.5, 0.1], [-0.05, 0.1], [-0.25, 0.9], [0.5, -0.15], [0.05, -0.15], [0.3, -0.9]], ic.c); },   // (v0.52: a VS / face-off)
-  up(ic, t) { ctx.save(); ctx.translate(0, -0.08 * Math.abs(Math.sin(t * 3))); ddShape([[0, -0.85], [0.7, -0.05], [0.28, -0.05], [0.28, 0.8], [-0.28, 0.8], [-0.28, -0.05], [-0.7, -0.05]], ic.c); ctx.restore(); },   // (v0.52: an upgrade ready)
+  bolt(ic) { ddShape([[0.15, -0.9], [-0.5, 0.1], [-0.05, 0.1], [-0.25, 0.9], [0.5, -0.15], [0.05, -0.15], [0.3, -0.9]], ic.c); },   // (a VS / face-off)
+  up(ic, t) { ctx.save(); ctx.translate(0, -0.08 * Math.abs(Math.sin(t * 3))); ddShape([[0, -0.85], [0.7, -0.05], [0.28, -0.05], [0.28, 0.8], [-0.28, 0.8], [-0.28, -0.05], [-0.7, -0.05]], ic.c); ctx.restore(); },   // (an upgrade ready)
   paper(ic) { ddShape([[-0.7, -0.75], [0.7, -0.75], [0.7, 0.75], [-0.7, 0.75]], ic.c); ddShape([[-0.5, -0.55], [0.5, -0.55], [0.5, -0.25], [-0.5, -0.25]], '#555555'); for (let y = -0.05; y < 0.6; y += 0.18) ddLine([[-0.5, y], [0.5, y]], ddInk(ic.c), 0.05); },
 });
 // a doodle on a menu screen (the Post's question card, its pages): k = DOODLE key, (x, y) centre, size = px across, col = hex colour; boils with the clock
@@ -3248,13 +2897,13 @@ function drawIcon(pp) {
 const ANN_S = { cur: null, q: [], who: null, was: null, sw: -9, popAt: -9, bags: {}, recent: new Set(), pl: { br: 0 }, faces: null, fc: [null, null], fcDark: null, card: null, rect: null };
 const annNow = () => performance.now() / 1000;
 const annLive = () => SETTINGS.announcers !== false && !tut && !CO && !(ONL.on && ONL.guest);
-const annGate = () => annLive() && !(rec && (rec.replaying || rec.hl)) && !LG_SAND && !pracLive() && !LGS && !stSimming && !xfSimming && state !== 'sim';
+const annGate = () => annLive() && !(rec && (rec.replaying || rec.hl)) && !LG_SAND && !pracLive() && !stSimming && !xfSimming && state !== 'sim';
 const annFill = (t, v) => t.replace(/\{(\w+)\}/g, (m, k, at) => v && v[k] != null ? (at === 0 && typeof v[k] === 'string' ? v[k].charAt(0).toUpperCase() + v[k].slice(1) : v[k]) : m);   // (a name slot opening the line: 'number 24' -> 'Number 24')
-// (v0.74) precomputed at load: the tokens each line needs (ANN_TK[key.who][i], null = none) and ANN_MORE (00: 'line|line' strings) merged in; recents = a Set of 'key.who#i' in hearing order
-for (const k in (typeof ANN_PAIRS !== 'undefined' ? ANN_PAIRS : {})) ANN_LINES[k] = { A: ANN_PAIRS[k].map(r => r[0]), B: ANN_PAIRS[k].map(r => r[1]) };   // (v0.87 exchanges: A[i] / B[i] = one pair)
+// precomputed at load: the tokens each line needs (ANN_TK[key.who][i], null = none) and ANN_MORE (00: 'line|line' strings) merged in; recents = a Set of 'key.who#i' in hearing order
+for (const k in (typeof ANN_PAIRS !== 'undefined' ? ANN_PAIRS : {})) ANN_LINES[k] = { A: ANN_PAIRS[k].map(r => r[0]), B: ANN_PAIRS[k].map(r => r[1]) };   // (A[i] / B[i] = one pair)
 for (const k in (typeof ANN_ANSWER !== 'undefined' ? ANN_ANSWER : {})) if (ANN_ANSWER[k].B) { const L = ANN_LINES[k] || (ANN_LINES[k] = {}); L.B = (L.B || []).concat(ANN_ANSWER[k].B); }   // (B answering A)
 for (const k in (typeof ANN_MORE !== 'undefined' ? ANN_MORE : {})) for (const w of ['A', 'B']) { const m = ANN_MORE[k][w]; if (m) { const L = ANN_LINES[k] || (ANN_LINES[k] = {}); L[w] = (L[w] || []).concat(typeof m === 'string' ? m.split('|') : m); } }
-// (fixes job) the booth's own random numbers: everything added after v0.74 (name swaps, the new calls, the reel's named line) draws from annRnd, never
+// the booth's own random numbers: everything added (name swaps, the new calls, the reel's named line) draws from annRnd, never
 // Math.random, so the game's random stream (and T-SAME) is untouched; the old calls keep their exact draws (annR = Math.random while they run)
 let annSeed = 0x2f6b1d, annR = Math.random;
 const annRnd = () => { annSeed = (annSeed * 1103515245 + 12345) >>> 0; return ((annSeed >>> 8) & 0xffffff) / 0x1000000; };
@@ -3479,7 +3128,7 @@ const ANN_POP = { 'HURDLE': ['hurdle', 2], 'BOOM!': ['bigHit', 3], 'KNOCKOUT': [
   'BROKEN UP': ['pbu', 1.5], 'BATTED DOWN': ['batted', 1.5], 'TIPPED': ['tip', 1.5], 'DROPPED': ['drop', 1.5],
   'INTERCEPTED': ['pick', 4], 'DIVING PICK': ['pickBig', 4.5], 'ONE-HANDED PICK': ['pickBig', 4.5], 'SPECTACULAR PICK!': ['pickBig', 4.5],
   'PUNCHED OUT': ['strip', 3.5], 'STRIPPED': ['strip', 3.5], 'BLOCKED': ['blocked', 4.5], 'NEW RECORD!': ['record', 5], 'BROKE FREE': ['breakFree', 2.5, 0, 1] };   // ([key, pri, catch, new: annRnd only])
-// (fixes job) a play's tallies (ANN_S.pl): br = broken tackles, hu = hurdles, mv = moves by kind, live calls said once a play (free / race / last)
+// a play's tallies (ANN_S.pl): br = broken tackles, hu = hurdles, mv = moves by kind, live calls said once a play (free / race / last)
 const annPl = () => ({ br: 0, hu: 0, mv: null, free: false, race: false, last: false, col: false, spin: false, cross: false });
 function annPopup(p, text) {   // (popup(): every callout's text, drawn or not)
   const e = ANN_POP[text]; if (!e || !annGate()) return;
@@ -3503,7 +3152,7 @@ function annMiss(c, kind, ico, d) {   // (missReel: a tackler beaten by a move; 
   if (P.br === 2) return annSay('break2', { pri: 2, vars: v });
   annSay(kind === 'plain' ? 'break' : kind, { pri: kind === 'truck' ? 2 : 1, vars: v });
 }
-// (fixes job) live calls while the ball is live, once a play each (annRnd only): two defenders colliding (separatePlayers' overlap branch), and from
+// live calls while the ball is live, once a play each (annRnd only): two defenders colliding (separatePlayers' overlap branch), and from
 // updateCarrier: a footrace (open field, nobody ahead, a chaser close behind) / the last man to beat (one defender left between him and the goal line)
 function annCollide(a, b, dx, dy, d) {
   const P = ANN_S.pl; if (P.col || !annGate() || !(state === 'run' || state === 'flight' || state === 'loose' || state === 'picked')) return;
@@ -3530,12 +3179,12 @@ function annCatch(r) {   // (catchBall, in bounds)
   if (!annGate()) return;
   const v = annWho(r);
   if (ball.tipped) return annSay('tipCatch', { pri: 6, vars: v });
-  const st = r && r.catchFx && ANN_CST[r.catchFx.style]; if (st) return annSay(annBig(st, r), { pri: 2.5, vars: v });   // (v0.74 the catch looks with no callout of their own; a popup's call (pri 3) still wins)
+  const st = r && r.catchFx && ANN_CST[r.catchFx.style]; if (st) return annSay(annBig(st, r), { pri: 2.5, vars: v });   // (the catch looks with no callout of their own; a popup's call (pri 3) still wins)
   annSay(ANN_S.pl.deep ? 'deepCatch' : 'catch', { pri: ANN_S.pl.deep ? 2 : 0.5, who: 'A', vars: v });
 }
 function annPlayBase(text, next, kind, ko, pen) {   // (annPlayEnd: the base result line, or a crazy play's)
   const P = ANN_S.pl, T = String(text || ''), g = Number.isFinite(next) ? Math.round((next - los) / YL) : 0, o = { add: true, vars: { gain: Math.abs(g) } };
-  if (pen) { const pv = { yd: pen.yds || 0, num: pen.num || null }; return annSay(pen.off2 ? 'penOffset' : pen.dead ? (pen.key || 'flag') : pen.first ? 'penFirst' : 'penAccepted', { ...o, pri: 2, vars: pv }); }   // (v0.68: a dead-ball foul's own call; a live one was called in penTick, this is the accept)
+  if (pen) { const pv = { yd: pen.yds || 0, num: pen.num || null }; return annSay(pen.off2 ? 'penOffset' : pen.dead ? (pen.key || 'flag') : pen.first ? 'penFirst' : 'penAccepted', { ...o, pri: 2, vars: pv }); }   // (a dead-ball foul's own call; a live one was called in penTick, this is the accept)
   if (game.penDeclined) return annSay('penDeclined', { ...o, pri: 2 });
   if (patMode === 'kick') return annSay(kind === 'fg' ? 'patGood' : /BLOCK/i.test(T) ? 'blocked' : 'patMiss', { ...o, pri: 2 });
   if (patMode === 'two') return annSay(kind === 'td' ? 'twoGood' : 'twoFail', { ...o, pri: 3 });
@@ -3543,7 +3192,7 @@ function annPlayBase(text, next, kind, ko, pen) {   // (annPlayEnd: the base res
   const td = kind === 'td' || /TOUCHDOWN/.test(T) || pick6 || scoop || retTd, tdYd = Math.max(1, Math.round((FIELD - los) / YL));
   const add = td ? 6 : kind === 'fg' ? 3 : 0, late = game.quarter >= 4 && game.secs <= lateS(120), zero = game.quarter >= 4 && game.secs <= 0;
   const swing = late && add && !pick6 && !scoop && game.blue <= game.red && game.blue + add >= game.red;
-  { const st = annStakes(T, next, kind, ko, td, pick6, scoop, blk); if (st) { if (rec && rec.hs && !rec.replaying) { rec.hs.stk = st.k; rec.hs.stv = st.v; } return annSayOwn(st.k, { ...o, pri: 6, vars: st.v }); } }   // (big job: the stakes come first, at crazy priority: the big bubble)
+  { const st = annStakes(T, next, kind, ko, td, pick6, scoop, blk); if (st) { if (rec && rec.hs && !rec.replaying) { rec.hs.stk = st.k; rec.hs.stv = st.v; } return annSayOwn(st.k, { ...o, pri: 6, vars: st.v }); } }   // (the stakes come first, at crazy priority: the big bubble)
   let crazy = null;
   if (td) crazy = pick6 ? 'pickSix' : scoop && blk ? 'blockTd' : scoop ? 'scoopScore' : P.br >= 3 ? 'breaksTd' : P.ico ? 'icoTd' : P.hurdleX != null && FIELD - P.hurdleX < 6 * YL ? 'hurdleTd'
     : P.one ? 'oneTd' : zero ? 'buzzer' : swing ? 'clutch' : retTd ? 'retTd' : !ko && tdYd >= ANN.longTd ? 'longTd' : null;
@@ -3554,8 +3203,8 @@ function annPlayBase(text, next, kind, ko, pen) {   // (annPlayEnd: the base res
   if (td) return annSay('td', { ...o, pri: 4, vars: { yd: tdYd } });
   if (kind === 'fg') return annSay('fgGood', { ...o, pri: 3 });
   if (kind === 'fgmiss') return annSay(blk ? 'blocked' : 'fgMiss', { ...o, pri: 3 });
-  if (/ONSIDE/i.test(T)) return annSay(/^ONSIDE KICK RECOVERED/.test(T) ? 'onsideGot' : 'onsideLost', { ...o, pri: 3 });   // (v0.81: an onside kick is never called a punt / a return)
-  if (kind === 'punt' && blk) return annSay('blocked', { ...o, pri: 3 });   // (v0.81: a blocked punt is not "punt is away")
+  if (/ONSIDE/i.test(T)) return annSay(/^ONSIDE KICK RECOVERED/.test(T) ? 'onsideGot' : 'onsideLost', { ...o, pri: 3 });   // (an onside kick is never called a punt / a return)
+  if (kind === 'punt' && blk) return annSay('blocked', { ...o, pri: 3 });   // (a blocked punt is not "punt is away")
   if (/TOUCHBACK/i.test(T) && kind !== 'turnover') return annSay('touchback', { ...o, pri: 1, vars: { tb: Number.isFinite(next) ? Math.round(Math.min(next, FIELD - next) / YL) : 25 } });   // (a touchback is never "tackled on the return")
   if (kind === 'punt') return annSay('punt', { ...o, pri: 1 });
   if (kind === 'turnover') return annSay('turnover', { ...o, pri: 2, who: 'B' });
@@ -3567,7 +3216,7 @@ function annPlayBase(text, next, kind, ko, pen) {   // (annPlayEnd: the base res
   if (down >= 4) return annSay('downs', { ...o, pri: 3 });
   annSay(g >= 15 ? 'bigGain' : g >= 4 ? 'gain' : g >= 1 ? 'short' : g === 0 ? 'noGain' : 'loss', { ...o, pri: 1 });
 }
-// (big job) the stakes: a late, close play's own call (ANN_LINES stk_*), from the snap's situation (ANN_S.sit) and the score now. Booth randoms only (annRnd).
+// the stakes: a late, close play's own call (ANN_LINES stk_*), from the snap's situation (ANN_S.sit) and the score now. Booth randoms only (annRnd).
 const ANN_STK_BIG = ['stk_turnSave', 'stk_walkoff', 'stk_otWin', 'stk_goAhead', 'stk_kickWin', 'stk_4thStop', 'stk_comeback', 'stk_pick6Flip'];   // (deciding moments: a playoff / Paper Bowl version now and then)
 const ANN_DN = ['', 'first', 'second', 'third', 'fourth'];
 function annClockTxt() { const t = Math.max(0, Math.ceil(game.secs - 1e-6)); return t >= 60 ? clockStr(t) : t === 1 ? '1 second' : t + ' seconds'; }
@@ -3595,7 +3244,7 @@ function annStakes(T, next, kind, ko, td, pick6, scoop, blk) {
   const pn = annName(man), dn = dm && dm.team !== (man && man.team) ? annName(dm) : null; if (pn) v.p = pn; if (dn) v.d = dn;
   return { k, v };
 }
-// (big job) FAREWELL TOUR: his last home game of the regular season (p.fw = this year), said once a game the first time he makes a play
+// FAREWELL TOUR: his last home game of the regular season (p.fw = this year), said once a game the first time he makes a play
 function annLastHome(p) {
   const s = p && p.src; if (!s || s.fw !== LEAGUE.year || !season || exhibition || MATCH.playoff || season.week > SEASON_WEEKS) return false;
   const k = xfTeam(s); if (!k) return false;
@@ -3624,7 +3273,7 @@ function annCleared(s) { if (annGate() && s) annSay('injClear', { pri: 1, add: t
 // --- announcers: the situation (v0.74). ONE object a play (ANN_S.sit), built pre-snap in annReset and refreshed in annPlayEnd: never per frame. Per-game
 // tallies on ANN_S.g (drive, streaks, flags, reviews; cleared by annClear(true) = newGame). Tunables ANN.sit / ANN.ref (01). Both teams, neutral lines.
 function annG() { const S = ANN_S; return S.g || (S.g = { dr: null, newDr: true, sc: '', fd3: 0, sk: 0, ds: [], min: { blue: 0, red: 0 }, fl: { blue: 0, red: 0 }, rev: 0, rx: 0, bad: 0, good: 0, show: '', refSaid: false, truth: null, two: 0, red: 0, goal: 0 }); }
-const annOffT = () => (tut && tut.defOn ? 'red' : 'blue');   // (sound job D2: flipSides swaps game.blue / red with the ball, so blue is the offense on the field; only the tutorial's defense is not flipped)
+const annOffT = () => (tut && tut.defOn ? 'red' : 'blue');   // (flipSides swaps game.blue / red with the ball, so blue is the offense on the field; only the tutorial's defense is not flipped)
 const annClock = () => (Math.min(game.quarter, 5) - 1) * QUARTER_SECS + (QUARTER_SECS - game.secs);
 const annSecsLeft = () => Math.max(0, game.quarter > 4 ? game.secs : (4 - game.quarter) * QUARTER_SECS + game.secs);
 function annPossLeft() {   // possessions left for EACH team: time left / this game's average drive (blended toward ANN.sit.drive x QUARTER_SECS until drives are in)
@@ -3651,7 +3300,7 @@ function annSetup() {   // reset(): a line before the snap on the downs that mat
   const k = s.last ? 'sit_last' : s.ot && !n ? 'sit_ot' : (s.gw === 'win' || s.gw === 'tie') && !n ? (s.gw === 'win' ? 'sit_gwdWin' : 'sit_gwdTie')
     : s.two && G.two !== s.q ? 'sit_two' : s.down === 4 ? (s.db === 's' ? 'sit_4s' : 'sit_4l') : s.zone === 'goal' && !G.goal ? 'sit_goal'
     : s.down === 3 ? 'sit_3' + s.db : s.zone === 'red' && !G.red ? 'sit_red' : null;
-  if (!k && !G.poOpen && game.quarter === 1) { G.poOpen = 1; const p = annPoLine(false); if (p) annSayOwn(p[0], { pri: 1, add: true, wait: true, vars: p[1] }); return; }   // (v0.87: the playoff picture, once, on the opening drive)
+  if (!k && !G.poOpen && game.quarter === 1) { G.poOpen = 1; const p = annPoLine(false); if (p) annSayOwn(p[0], { pri: 1, add: true, wait: true, vars: p[1] }); return; }   // (the playoff picture, once, on the opening drive)
   if (!k || (k === 'sit_last' && annOnce(s.dr, k))) return;   // (the last-play setup line once a drive)
   if (k === 'sit_two') G.two = s.q; if (k === 'sit_goal') G.goal = 1; if (k === 'sit_red') G.red = 1;
   annSay(k, { pri: 1, add: true, wait: true, odds: ANN.sit.always.includes(k) ? 1 : ANN.sit.setOdds });
@@ -3662,8 +3311,8 @@ function annPlayEnd(text, next, kind, ko, pen) {   // (endPlay) the base call, t
   const offT = annOffT(), was = s0.mar;   // (the margin at the snap: endPlay runs after the points are added)
   annPlayBase(text, next, kind, ko, pen);
   if (pen) { annFlagCount(pen); if (pen.others) annSay('penMore', { who: 'B', pri: 2, add: true, wait: true }); return; }
-  if (patMode === null && !ko) try { annFarewell(); } catch (e) {}   // (big job: LAST HOME GAME, queued behind the play's call)
-  if (patMode === null && !ko) try {   // (v0.87) an exchange once the call and result are done: after a big play, or about a saga's man who just made the play; the playoff swing late in Q4
+  if (patMode === null && !ko) try { annFarewell(); } catch (e) {}   // (LAST HOME GAME, queued behind the play's call)
+  if (patMode === null && !ko) try {   // an exchange once the call and result are done: after a big play, or about a saga's man who just made the play; the playoff swing late in Q4
     const big = kind === 'td' || kind === 'turnover' || Math.abs(g) >= 20, c = runner || playCatcher, tk = celebFlags && celebFlags.tk, tn = tk && ((tk.p && tk.p.src && tk.p.src.name) || (tk.src && tk.src.name));
     const sg = annSagaList().length ? (annSagaNext(c && c.src && c.src.name) || (tn ? annSagaNext(tn) : null)) : null;
     if (sg && annRnd() < ANN.saga.play && annTalkOk()) { sg.done = true; (G.sgDone || (G.sgDone = {}))[sg.a.id] = 1; G.sgN = (G.sgN || 0) + 1; annTalkDue('saga_' + sg.tone, { p: sg.p, team: sg.team, saga: sg.saga }); }
@@ -3682,7 +3331,7 @@ function annPlayEnd(text, next, kind, ko, pen) {   // (endPlay) the base call, t
     : !end && s.gw === 'win' ? 'ctx_gwd' : !end && s.gw === 'tie' ? 'ctx_tie' : !end && s.gw === 'hold' ? 'ctx_hold'
     : s.q === 4 && s.poss <= C.one ? 'ctx_poss1' : s.q === 4 && s.poss <= C.two ? 'ctx_poss2' : s.two && !end ? 'ctx_clock'
     : s.come && end ? 'ctx_come' : s.blow ? 'ctx_blow' : s.shut ? 'ctx_shut' : s.wx ? 'ctx_wx' : s.po ? 'ctx_po' : null;
-  if (k && annOnce(d, k)) k = null;   // (the same context line at most once a drive: it used to repeat on every play of a late drive)
+  if (k && annOnce(d, k)) k = null;
   if (k) annSay(k, { who: 'B', pri: 1.2, add: true, wait: true, odds: C.big.includes(k) ? C.bigOdds : C.odds });
 }
 function annOnce(d, k) { if (!d || ANN.sit.ctx.every.includes(k)) return false; const m = d.said || (d.said = {}); if (m[k]) return true; m[k] = 1; return false; }   // true = this drive already had line k (ANN.sit.ctx.every = keys allowed each time)
@@ -3734,7 +3383,7 @@ function annShow(s) {   // (drawHalfShow) a new card: its lines; the first halft
 }
 // --- announcers: the halftime reel (hl.mode 'half', never the end-of-game reel behind the result screen, hl.bg): A sets each clip up (hlPlay), reacts
 // to each apex moment as its tape time goes by (beside hsPops), B comments at the clip's end or on its second run (hl.again). Skipping = a new clip clears it.
-const annSlow = () => annReelOn() || annShowOn();   // (v0.74 the reel and the show's cards: slow handwriting, read time)
+const annSlow = () => annReelOn() || annShowOn();   // (the reel and the show's cards: slow handwriting, read time)
 const annShowOn = () => !!HT && !hl && SETTINGS.announcers !== false && !tut && !CO;
 const annReelOn = () => !!hl && hl.mode === 'half' && !hl.bg && SETTINGS.announcers !== false && !tut && !CO;
 const ANN_REEL_K = { pick: 'pick', pickTd: 'pick', fumble: 'fumble', fg: 'fg', hit: 'hit', iconic: 'run', move: 'run', broken: 'run', spectacular: 'catch', moss: 'catch', tipcatch: 'catch', pbu: 'def', block: 'def' };
@@ -3746,7 +3395,7 @@ function annReelColor(c) {   // B's colour line from what the clip's record real
   if (ap.some(e => e.k === 'block')) opts.push({ k: 'reel_block' });
   if (c.def) opts.push({ k: 'reel_dfx' });
   if (c.who) opts.push({ k: 'reel_who', v: { who: String(c.who).split(' ').slice(-1)[0] } });
-  { const mw = c.who && !c.lg ? hsMoveWord(c) : null; if (mw) opts.push({ k: 'reel_named', v: { who: String(c.who).split(' ').filter(w => !ANN_SUFFIX.test(w)).slice(-1)[0], move: mw } }); }   // (fixes job: B on the man and his move)
+  { const mw = c.who && !c.lg ? hsMoveWord(c) : null; if (mw) opts.push({ k: 'reel_named', v: { who: String(c.who).split(' ').filter(w => !ANN_SUFFIX.test(w)).slice(-1)[0], move: mw } }); }   // (B on the man and his move)
   return opts.length && Math.random() < 0.8 ? opts[Math.floor(Math.random() * opts.length)] : null;   // (now and then the old general line, so the mix stays fresh)
 }
 function annReelClip(c) {
@@ -3755,10 +3404,10 @@ function annReelClip(c) {
   S.q = []; if (!wait) annClear();
   const o = { pri: 1, add: true, wait: true };
   if (hl.again) return annPut('reel_again', { ...o, who: 'B' });
-  if (c.lg && c.lgG && NFL[c.lgG.h] && NFL[c.lgG.a] && annOwn(() => annTalk(c.lgB ? 'reel_lgBonus' : 'reel_lgTalk', { now: true, pri: 1, vars: { home: annTc(NFL[c.lgG.h].nick), away: annTc(NFL[c.lgG.a].nick) } }))) return;   // (v0.87: the two teams by name, B answers)
+  if (c.lg && c.lgG && NFL[c.lgG.h] && NFL[c.lgG.a] && annOwn(() => annTalk('reel_lgTalk', { now: true, pri: 1, vars: { home: annTc(NFL[c.lgG.h].nick), away: annTc(NFL[c.lgG.a].nick) } }))) return;   // (the two teams by name, B answers)
   const k = c.lg ? 'lg' : /TOUCHDOWN|PICK SIX|SCOOP|RETURN TD/.test(c.title || '') ? 'td' : ANN_REEL_K[c.kind] || 'gain';
   const who = !c.lg && c.who ? String(c.who).split(' ').filter(w => !ANN_SUFFIX.test(w)).slice(-1)[0] : null, move = who ? hsMoveWord(c) : null;
-  if (c.stk && ANN_LINES[c.stk]) return annOwn(() => annPut(c.stk, { ...o, who: 'A', vars: c.stv || null }));   // (big job: a late, close moment keeps its stakes call)
+  if (c.stk && ANN_LINES[c.stk]) return annOwn(() => annPut(c.stk, { ...o, who: 'A', vars: c.stv || null }));   // (a late, close moment keeps its stakes call)
   if (who && move) return annOwn(() => annPut('reel_named', { ...o, who: 'A', vars: { who, move } }));   // (the man and the move, by name: the booth's own random numbers)
   annPut('reel_' + k, { ...o, who: 'A' });
 }
@@ -3773,7 +3422,7 @@ function annReelTick(t0, t1, fr) {
 function annFace(i) {
   const S = ANN_S;
   if (S.fc[i]) return S.fc[i];
-  if (S.faces == null) { try { S.faces = [makeFace(cRnd(1207), true), makeFace(cRnd(3391), true)]; } catch (e) { S.faces = false; console.warn('annFace: makeFace failed', e); } }   // (false = coldAnnouncer's oval head, never an empty list: F[i] undefined used to throw and skip the oval)
+  if (S.faces == null) { try { S.faces = [makeFace(cRnd(1207), true), makeFace(cRnd(3391), true)]; } catch (e) { S.faces = false; console.warn('annFace: makeFace failed', e); } }
   const b = ANN.face * 2.5;
   return S.fc[i] = ctxBake(0, 0, b, b, () => coldAnnouncer(i, b / 2, b / 2, ANN.face, S.faces));
 }
@@ -3802,16 +3451,14 @@ function annDraw(showBot) {   // showBot = a show (HT): the box's bottom edge (c
   const now = annNow(), lite = annLite(), n = ANN.card, dk = darkOn();
   if (S.fcDark !== dk) { for (let j = 0; j < 2; j++) { freeCanvas(S.fc[j]); S.fc[j] = null; } if (S.card) { freeCanvas(S.card.b); freeCanvas(S.card.f); S.card = null; } annFreeLine(c); S.fcDark = dk; }   // (dark mode flipped: everything is baked again)
   const out = c.hold ? 1 : 1 - cClamp((now - (c.end + ANN.hold)) / ANN.fade); if (out <= 0) { S.rect = null; return; }
-  const kt = false;   // (playtest 2: always top left; the key tips moved to the right, so the old top-middle spot is gone)
-  let x = PAUSE_BTN.x, y = Math.max(bannerUp() ? TOP_BAR + ANN.bannerY : 0, kt ? TOP_BAR + ANN.midPad + (TOUCH ? ANN.touchY : 0) : (pvpOn() ? LEFT_TO_BTN.y + LEFT_TO_BTN.h + ANN.pvpGap : TOP_BAR + ANN.pad) + (TOUCH ? ANN.touchY : 0)),   /* (a banner up: the box sits under it) */   /* (two players: under the left timeout / audible buttons) */ pc = lite ? 1 : cBack((now - S.popAt) / ANN.pop);
+  let x = PAUSE_BTN.x, y = Math.max(bannerUp() ? TOP_BAR + ANN.bannerY : 0, (pvpOn() ? LEFT_TO_BTN.y + LEFT_TO_BTN.h + ANN.pvpGap : TOP_BAR + ANN.pad) + (TOUCH ? ANN.touchY : 0)),   /* (a banner up: the box sits under it) */   /* (two players: under the left timeout / audible buttons) */ pc = lite ? 1 : cBack((now - S.popAt) / ANN.pop);
   // bake the faces / card / bubble HERE, at the screen's own scale: baked inside the pop-in's scale (tiny on its first frames) they came out blurry and stayed so
-  { const m = DM_P.getTransform.call(ctx), s0 = sprK(Math.hypot(m.a, m.b)) || 1, stale = cv => cv && cv._s < s0 - 0.01;   // (v0.85 ROOT CAUSE: s0 in ctxBake's own steps (1/8 of RK): absolute 1/8 steps called every bake stale at an RK like 1.1, a re-bake of the faces / card / bubble every frame)
+  { const m = DM_P.getTransform.call(ctx), s0 = sprK(Math.hypot(m.a, m.b)) || 1, stale = cv => cv && cv._s < s0 - 0.01;   // (ROOT CAUSE: s0 in ctxBake's own steps (1/8 of RK): absolute 1/8 steps called every bake stale at an RK like 1.1, a re-bake of the faces / card / bubble every frame)
     for (let j = 0; j < 2; j++) if (stale(S.fc[j])) { freeCanvas(S.fc[j]); S.fc[j] = null; }
     if (S.card && stale(S.card.b)) { freeCanvas(S.card.b); freeCanvas(S.card.f); S.card = null; }
     if (c.bub && stale(c.bub.t)) annFreeLine(c);
     annFace(0); annFace(1); annCard(); annBubble(c); }
   if (showBot != null) y = showBot - Math.max(n + 6, n / 2 + 3 + annBubble(c).BH / 2);   // (the taller of the card and a two-line bubble)
-  if (kt) { const tw = n + 10 + Math.min(annBubble(c).BW, ANN.maxW); x = Math.max(PAUSE_BTN.x, Math.min(W - PAUSE_BTN.x - tw, W / 2 - tw / 2)); }
   ctx.save(); ctx.globalAlpha *= out * (lite ? cClamp((now - S.popAt) / ANN.pop) : 1);
   // the card + the speaker (the faces swap with a quick slide)
   const cd = annCard(), cx = x + n / 2 + 3, cy = y + n / 2 + 3;
@@ -3881,12 +3528,12 @@ const POST_UI = { laterK: 0.75, pinMax: 3, writeMs: 1400, anim: { tab: 650, stam
   cat: { media: ['mic', '#c0392b'], medical: ['bandaid', '#e0a060'], money: ['coin', '#e3b23c'], fans: ['envelope', '#5b8fd1'], owner: ['tie', '#8e44ad'], locker: ['helmet', '#2e7d4f'], league: ['megaphone', '#d35400'],
     phone: ['phone', '#3a3a3a'], dice: ['dice', '#f2f2f2'], agent: ['briefcase', '#8b5a2b'], camera: ['camera', '#555555'], weather: ['cloud', '#9fb4c8'], thermo: ['thermo', '#c0392b'], scout: ['glass', '#2c4a6e'], leak: ['glass', '#2c4a6e'], news: ['paper', '#d8d2c0'] },   // category -> [DOODLE, colour]
   grade: [[17, 'A+'], [10, 'A'], [4, 'B+'], [1, 'B'], [0, 'C'], [-6, 'C-'], [-13, 'D'], [-99, 'F']] };   // the critic's grade by your margin (first row it beats)
-// v0.68 the Post's photos (13, `// ---- photos from real plays`): perGame = pictures taken from your game's best tapes; w x w/ar = the stored picture (px), q = JPEG quality;
+// the Post's photos (13, `// ---- photos from real plays`): perGame = pictures taken from your game's best tapes; w x w/ar = the stored picture (px), q = JPEG quality;
 // wide = yards across the shot by framing kind (leap = a catch / pick at the top of his leap, hit, goal = the goal-line cross, fg = off the foot, run); grow = most the shot widens
 // to fit his man + the ball, pad = room around them; lead = share of the width the shot sits ahead of where he is going (the action faces into the picture);
 // off = s after the moment the frame aims at, win = [from, to] s round it that are searched; occl = cost of a man in front of him; oppYd / ballYd = in the shot within this far;
 // lgMax = league pictures added to one issue
-const POST_PHOTO = { perGame: 3, w: 400, ar: 1.8, q: 0.55,   // (v0.69: was 440 / 0.62; about a quarter smaller in storage)
+const POST_PHOTO = { perGame: 3, w: 400, ar: 1.8, q: 0.55,   // (about a quarter smaller in storage)
   wide: { leap: 12, hit: 11.5, goal: 13, fg: 15, run: 12.5 }, grow: 1.6, pad: 1.4, lead: 0.12,
   off: { leap: -0.04, hit: 0.1, goal: 0, fg: 0.06, run: 0 }, win: { leap: [-0.4, 0.04], hit: [0, 0.45], goal: [-0.2, 0.3], fg: [0, 0.2], run: [-0.25, 0.25] },
   occl: 1.6, oppYd: 6, ballYd: 7, head: 34, feet: 16, half: 14, lgMax: 2,   // (head / feet / half = sprite units a figure reaches above / below his spot and to each side)
@@ -3913,12 +3560,12 @@ const ARC_FX = {
   'hometown.visit': [['mood', 6]], 'hometown.honor': [['mood', 10], ['fans', 0.02], ['tv', 1.03]],
   'yips.cold': [['mood', -8]], 'yips.snap': [['mood', 12]], 'yips.deeper': [['mood', -6]], 'qbrace.keeps': [['mood', 6]], 'qbrace.swap': [['mood', -6], ['mood', 6, 'o']],   // (your team's sagas: mood / team mood / fans only)
   'mentor.bond': [['mood', 6], ['mood', 6, 'o']], 'mentor.feud': [['mood', -5], ['mood', -5, 'o']], 'lastride.mile': [['mood', 8]], 'chase.record': [['mood', 8], ['fans', 0.02]], 'chase.near': [['mood', -4]],
-  'washed.talk': [['mood', -6], ['tv', 0.92]], 'washed.reborn': [['mood', 12], ['tv', 1.1]], 'washed.done': [['mood', -6], ['tv', 0.85]], 'redemption.low': [['mood', -5]], 'redemption.back': [['mood', 12], ['tv', 1.1]], 'redemption.gone': [['mood', -6]],   // (fixes job: the stat sagas)
+  'washed.talk': [['mood', -6], ['tv', 0.92]], 'washed.reborn': [['mood', 12], ['tv', 1.1]], 'washed.done': [['mood', -6], ['tv', 0.85]], 'redemption.low': [['mood', -5]], 'redemption.back': [['mood', 12], ['tv', 1.1]], 'redemption.gone': [['mood', -6]],   // (the stat sagas)
   'luck.back': [['teamMood', 1]], 'luck.gone': [['teamMood', -1]], 'kid.home': [['fans', 0.02]], 'run.ball': [['teamMood', 2]], 'tank.fight': [['teamMood', 1]], 'tank.fold': [['teamMood', -2]], 'critic.sorry': [['teamMood', 1]],
 };
 function arcFx(arc, stage) {
   const L = ARC_FX[`${arc.t}.${stage}`]; if (!L) return;
-  const out = arc.fx || (arc.fx = []), sg = v => (v >= 0 ? '+' : '') + v, cl = v => Math.max(0, Math.min(100, Math.round(v)));
+  const out = arc.fx || (arc.fx = []), cl = v => Math.max(0, Math.min(100, Math.round(v)));
   for (const f of L) {
     const [k, v] = f, who = f[2] === 'o' ? arc.o : arc.p;
     if (k === 'teamMood') { moraleShiftAll(v); out.push(v >= 0 ? 'Your locker room is in better spirits' : 'Tension in your locker room'); continue; }
@@ -3962,7 +3609,7 @@ if (SETTINGS.liteMode === 'ON') SETTINGS.liteMode = 'PERFORMANCE'; else if (SETT
 // Settings scopes: SETTINGS_DEF = the defaults (main menu / exhibitions / a new franchise, kept in localStorage); SETTINGS = the working copy.
 // Inside a franchise save (inSave) the working copy is that save's own (stored in its world.settings); only GLOBAL_SET (volume, replays) is shared by all.
 const GLOBAL_SET = ['volume', 'vol', 'replays', 'hideTools', 'darkMode', 'cinema', 'liteMode', 'fps', 'sideline', 'taunts', 'perfHud', 'netSim', 'flashes', 'announcers', 'hideKeyTips', 'keyTipsShut', 'coachNotes', 'notesOff', 'shows'];
-const showOutcomes = () => !SETTINGS.hideTools;   // (big job: a decision's numbers / stakes / what it changed only show with the extra tools on, for debug; the story text always prints)
+const showOutcomes = () => !SETTINGS.hideTools;   // (a decision's numbers / stakes / what it changed only show with the extra tools on, for debug; the story text always prints)
 const devOn = () => typeof DEV === 'object' && !!DEV && !SETTINGS.hideTools;
 const devOff = () => { if (typeof DEV === 'object' && DEV && DEV.off) DEV.off(); };   // (leaving a test: the dev tools drop every pin they set, tools shown or not)   // (dev build: js/16-dev.js defines DEV and is never copied to the site by make-site.ps1; call only from code that runs after load)
 // per-device settings: their own key, never in SETTINGS / franchise saves, and cloud sync skips it. mobile = the MOBILE MODE override (unset = on for phones / tablets, off for PCs)
@@ -4004,9 +3651,9 @@ const DIFFICULTY = {
   NORMAL:  { def: 0.95, rz: -0.7, sim: -1.3, hit: 0.48, fum: 0.62, shed: 1.32, cover: 0.76, drop: 1.55,  run: 0.82, brk: 1.42, pick: 0.6, pbu: 0.66, punch: 0.62 },   // (easier again, twice: their defense covers, picks, hits and strips noticeably less)
   HARD:    { def: 1.09, rz: 0.7,  sim: 1.05, hit: 1.3,  fum: 1.1,  shed: 1.22, cover: 1.24, drop: 0.68, run: 1.14, brk: 0.78, pick: 1.25, pbu: 1.15, punch: 1.2 },
   EXTREME: { def: 1.16, rz: 1.5,  sim: 2.2,  hit: 1.8,  fum: 1.2,  shed: 1.15, cover: 1.5,  drop: 0.42, run: 1.26, brk: 0.72, pick: 1.5,  pbu: 1.3,  punch: 1.45 },
-  UNFAIR:  { def: 1.42, rz: 4,    sim: 6,    hit: 3,    fum: 1.8,  shed: 1.05, cover: 1.95, drop: 0.14, run: 1.6, stars: 6, brk: 0.55, pick: 2.5, pbu: 2,   punch: 2.3 },   // (v0.51: PLAYBOOK LEGEND made much harder)
+  UNFAIR:  { def: 1.42, rz: 4,    sim: 6,    hit: 3,    fum: 1.8,  shed: 1.05, cover: 1.95, drop: 0.14, run: 1.6, stars: 6, brk: 0.55, pick: 2.5, pbu: 2,   punch: 2.3 },   // (PLAYBOOK LEGEND made much harder)
 };   // brk = x how often YOUR break-tackle moves (juke, spin, truck, stiff arm) beat a tackle (flipped on defense: their runner's)
-// v0.86: the hard side of the dice rolls (hit / pick / punch / fum / pbu) is capped at x NORMAL, drop floored at x NORMAL: difficulty should feel fair, not lucky
+// the hard side of the dice rolls (hit / pick / punch / fum / pbu) is capped at x NORMAL, drop floored at x NORMAL: difficulty should feel fair, not lucky
 const DIFF_LUCK_CAP = { keys: ['hit', 'pick', 'punch', 'fum', 'pbu'], HARD: 1.2, EXTREME: 1.35, UNFAIR: 1.5, od: 1.6, drop: { HARD: 0.83, EXTREME: 0.74, UNFAIR: 0.65, od: 0.6 } };
 for (const L of ['HARD', 'EXTREME', 'UNFAIR']) { const r = DIFFICULTY[L], n = DIFFICULTY.NORMAL; for (const k of DIFF_LUCK_CAP.keys) r[k] = Math.min(r[k], n[k] * DIFF_LUCK_CAP[L]); r.drop = Math.max(r.drop, n.drop * DIFF_LUCK_CAP.drop[L]); }
 const DIFF_ONE = { def: 1, rz: 0, sim: 0, hit: 1, fum: 1, shed: 1, cover: 1, drop: 1, run: 1, brk: 1, pick: 1, pbu: 1, punch: 1 };   // (untouched: the tutorial, a user-controlled defender in two-player)
@@ -4024,7 +3671,7 @@ const DIFF_SLIDERS = [
   // pace and rules
   { key: 'speed',    group: 'PACE AND RULES', label: 'GAME SPEED',        side: 'both', e: 1, n: 1,   h: 1, lo: 0.5, hi: 1.5, step: 0.05, w: 1, fmt: 'x' },
   { key: 'audibles', group: 'PACE AND RULES', label: 'AUDIBLES',          side: 'you',  e: 1.5, n: 1,   h: 0.6,  lo: 0.4, hi: 2,   step: 0.1,  w: 1, fmt: 'x', note: 'x the PLAYER QB awareness limit' },
-  // (the old SPEED popup in settings: how fast each side's players run, on top of their ratings; was SETTINGS.cpuSpeed / userSpeed)
+  // (the old SPEED popup in settings: how fast each side's players run, on top of their ratings)
   { key: 'youSpd',   group: 'PACE AND RULES', label: 'PLAYER SPEED',      side: 'you',  e: 1, n: 1, h: 1, lo: 0.8, hi: 1.2, step: 0.05, w: 1, fmt: 'x', fixed: 1, note: 'PLAYER team runs faster / slower' },
   { key: 'cpuSpd',   group: 'PACE AND RULES', label: 'CPU SPEED',         side: 'them', e: 1, n: 1, h: 1, lo: 0.8, hi: 1.2, step: 0.05, w: 1, fmt: 'x', fixed: 1, note: 'CPU players run faster / slower' },
   // blocking (the OL): your line's pass / run blocking, and the CPU's when you play their drives
@@ -4038,7 +3685,7 @@ const DIFF_SLIDERS = [
   { key: 'youAwr',   group: 'MARGIN FOR ERROR', label: 'PLAYER AWARENESS',  side: 'you',  e: 1.15, n: 1, h: 0.9,  o: 0.85, step: 0.05, w: 1, fmt: 'x', note: 'how much AWARENESS pays off' },
   { key: 'cpuAwr',   group: 'MARGIN FOR ERROR', label: 'CPU AWARENESS',     side: 'them', e: 0.85, n: 1, h: 1.12, o: 1.2,  step: 0.05, w: 1, fmt: 'x', note: "CPU QB feel, reads, ball tracking, QB's eyes" },
   { key: 'cpuAcc',   group: 'MARGIN FOR ERROR', label: 'CPU QB ACCURACY',   side: 'them', e: 0.88, n: 1, h: 1.1,  o: 1.15, step: 0.05, w: 1, fmt: 'x', note: 'tighter CPU throws' },
-  // v0.86 phase 2: CPU PASSING / RUNNING = a smarter CPU QB and receivers (behaviour only, never ratings)
+  // CPU PASSING / RUNNING = a smarter CPU QB and receivers (behaviour only, never ratings)
   { key: 'cpuArm',   group: 'MARGIN FOR ERROR', label: 'CPU QB ARM',            side: 'them', e: 0.9, n: 1, h: 1.12, step: 0.02, w: 1, fmt: 'x', note: 'x how far the CPU QB can throw' },
   { key: 'cpuInt',   group: 'MARGIN FOR ERROR', label: 'CPU INT AVOIDANCE',     side: 'them', e: 0.7, n: 1, h: 1.35, step: 0.05, w: 1, fmt: 'x', note: 'CPU QB forces fewer throws into coverage' },
   { key: 'cpuRte',   group: 'MARGIN FOR ERROR', label: 'CPU ROUTE RUNNING',     side: 'them', e: 0.7, n: 1, h: 1.3,  step: 0.05, w: 1, fmt: 'x', note: 'CPU receivers run cleaner routes' },
@@ -4062,7 +3709,7 @@ const DIFF_SLIDERS = [
   { key: 'sim',      group: 'MARGIN FOR ERROR', label: 'SIMULATED DRIVES',  legacy: 1, side: 'them', lo: -3, hi: 4.2, step: 0.1, w: 1, fmt: 'n', note: 'edge for CPU simmed drives' },
   { key: 'injK',     group: 'MARGIN FOR ERROR', label: 'INJURY FREQUENCY',  side: 'both', e: 0.6, n: 1, h: 1.5, lo: 0.3, hi: 2, step: 0.1, w: 1, fmt: 'x', when: 'injuries', note: 'only with INJURIES on' },
   { key: 'wxK',      group: 'MARGIN FOR ERROR', label: 'WEATHER SEVERITY',  side: 'both', e: 0.6, n: 1, h: 1.4, lo: 0.3, hi: 1.8, step: 0.1, w: 1, fmt: 'x', when: 'weather', note: 'only with WEATHER on' },
-  // v0.86 phase 1: PLAYER PASSING = the CPU's backers and DBs get smarter (behaviour and timing only, never ratings; CPU men only via cpuDK)
+  // PLAYER PASSING = the CPU's backers and DBs get smarter (behaviour and timing only, never ratings; CPU men only via cpuDK)
   { key: 'dbReact',  group: 'PASSING', label: 'CPU DB REACTION',        side: 'them', e: 1.4,  n: 1, h: 0.65, step: 0.05, w: 1, fmt: 'x', note: 'x CPU cover men reaction time to the throw' },
   { key: 'dbRec',    group: 'PASSING', label: 'CPU DB RECOVERY',        side: 'them', e: 0.75, n: 1, h: 1.3,  step: 0.05, w: 1, fmt: 'x', note: 'beaten CPU cover men get back on top sooner' },
   { key: 'lbRead',   group: 'PASSING', label: 'CPU LB READS',           side: 'them', e: 0.7,  n: 1, h: 1.3,  step: 0.05, w: 1, fmt: 'x', note: 'CPU backers read run or pass sooner' },
@@ -4089,7 +3736,7 @@ const DIFF_SLIDERS = [
   { key: 'muff', group: 'RETURNS', label: 'MUFFS AND BOUNCES', side: 'both', e: 0.8, n: 1, h: 1.2, o: 1.25, step: 0.05, w: 1, fmt: 'x', note: 'PLAYER returners muff more, CPU less' },
   { key: 'onside', group: 'RETURNS', label: 'ONSIDE RECOVERIES', side: 'you', e: 1.1, n: 1, h: 0.9, o: 0.85, step: 0.05, w: 1, fmt: 'x', note: 'PLAYER hands on an onside kick' },
   { key: 'stam', group: 'PACE AND RULES', label: 'STAMINA DRAIN', side: 'you', e: 0.9, n: 1, h: 1.1, o: 1.15, step: 0.05, w: 1, fmt: 'x', note: 'PLAYER team tires faster' },
-  // penalties (v0.68, GAME RULES: no master, presets / adaptive never move them; only shown lit while penalties are on, see REF / flagsOn)
+  // penalties (GAME RULES: no master, presets / adaptive never move them; only shown lit while penalties are on, see REF / flagsOn)
   { key: 'flags',   group: 'PACE AND RULES', label: 'PENALTIES: ALL',      side: 'both', e: 1, n: 1, h: 1, lo: 0, hi: 3, step: 0.1, w: 1, fmt: 'x', fixed: 1, when: () => refSet('penalties'), ends: ['FEWER', 'MORE'], note: 'x every flag' },
   { key: 'flHold',  group: 'PACE AND RULES', label: 'HOLDING',             side: 'both', e: 1, n: 1, h: 1, lo: 0, hi: 3, step: 0.1, w: 1, fmt: 'x', fixed: 1, when: () => refSet('penalties'), ends: ['FEWER', 'MORE'], note: 'run and pass blocking' },
   { key: 'flDpi',   group: 'PACE AND RULES', label: 'DEF. PASS INTERFERENCE', side: 'both', e: 1, n: 1, h: 1, lo: 0, hi: 3, step: 0.1, w: 1, fmt: 'x', fixed: 1, when: () => refSet('penalties'), ends: ['FEWER', 'MORE'], note: 'early contact on the target' },
@@ -4109,7 +3756,7 @@ const DIFF_SLIDERS = [
 ];
 for (const s of DIFF_SLIDERS) if (s.legacy) { s.pts = DIFF_NAMES.map(k => DIFFICULTY[k][s.key] ?? DIFFICULTY.NORMAL[s.key]); s.e = s.pts[0]; s.n = DIFFICULTY.NORMAL[s.key]; s.h = s.pts[s.pts.length - 1]; }
 // bar range per slider: [lo, hi] as multiples of NORMAL (`sim`: offsets from it); anything not listed runs 0.5x - 1.5x. Wide enough for every preset.
-// v0.86: x how far e / h / o sit from n (applied once at load, before the bar ranges): each master step means more. Not listed = 1.
+// x how far e / h / o sit from n (applied once at load, before the bar ranges): each master step means more. Not listed = 1.
 const DIFF_GAIN = { cpuAcc: 3, cpuBrk: 3, cpuSec: 3, thrPress: 3, disg: 3, pursuit: 3, cpuCall: 3, cpuCatch: 3, youCatch: 2, youAwr: 2, cpuAwr: 2, thrWin: 2 };
 for (const s of DIFF_SLIDERS) { const g = DIFF_GAIN[s.key]; if (!g || s.legacy || s.fixed) continue; s.e = s.n + (s.e - s.n) * g; s.h = s.n + (s.h - s.n) * g; if (s.o != null) s.o = s.n + (s.o - s.n) * g; }
 const DIFF_BAR = { hit: [0.2, 7], pick: [0.1, 5], punch: [0.1, 4.5], fum: [0.2, 3.5], pbu: [0.25, 3.5], cover: [0.5, 3], drop: [0, 2.5], shed: [0.2, 2], brk: [0.1, 2],
@@ -4146,10 +3793,10 @@ const diffMLim = v => Math.max(0, Math.min(DYN.hi, +v));
 const DIFF_X = DIFF_SLIDERS.filter(s => !s.legacy);   // (the sliders diffLvl adds on top of the old fields)
 Object.assign(DIFF_ONE, Object.fromEntries(DIFF_X.map(s => [s.key, s.n])));
 const lerpPts = (xs, ys, x) => { if (x <= xs[0]) return ys[0]; for (let i = 1; i < xs.length; i++) if (x <= xs[i]) return ys[i - 1] + (ys[i] - ys[i - 1]) * (x - xs[i - 1]) / (xs[i] - xs[i - 1]); return ys[ys.length - 1]; };
-const DIFF_EASY = { on: true, pow: 2.4, m: { pp: 1, cp: 1, cr: 1 } };   // A12: coverage (pp) and CPU offense (cp / cr) sliders stay near their easy end low down: below D 0.5 the slider's own D is (D / 0.5)^pow x 0.5 (D 0 / 0.5 / 1 unchanged, so presets keep their values)
+const DIFF_EASY = { pow: 2.4, m: { pp: 1, cp: 1, cr: 1 } };   // A12: coverage (pp) and CPU offense (cp / cr) sliders stay near their easy end low down: below D 0.5 the slider's own D is (D / 0.5)^pow x 0.5 (D 0 / 0.5 / 1 unchanged, so presets keep their values)
 const diffSliderAt = (s, D) => {
   let d = Math.max(0, Math.min(DYN.hi, 0.5 + (D - 0.5) * s.w));
-  if (d < 0.5 && DIFF_EASY.on && DIFF_EASY.m[s.m]) d = 0.5 * Math.pow(d / 0.5, DIFF_EASY.pow);
+  if (d < 0.5 && DIFF_EASY.m[s.m]) d = 0.5 * Math.pow(d / 0.5, DIFF_EASY.pow);
   const at1 = s.pts ? s.pts[s.pts.length - 1] : s.h;
   if (d > 1) return s.o == null ? at1 : at1 + (s.o - at1) * (d - 1) / (DYN.hi - 1);   // (overdrive: D = 1 .. DYN.hi lerps to the slider's `o`)
   return s.pts ? lerpPts(DIFF_XS, s.pts, d) : lerpPts([0, 0.5, 1], [s.e, s.n, s.h], d);
@@ -4159,7 +3806,7 @@ function diffMig(sl) { if (isFinite(sl.catchTol)) { for (const k of ['youCatch',
 const diffNew = () => ({ v: 1, mode: ['dynamic', 'custom'].includes(SETTINGS.diffMode) ? SETTINGS.diffMode : 'preset', preset: 'NORMAL', sliders: diffMig({ ...(SETTINGS.diffSliders || {}) }), masters: { ...diffMastersAt(0.5), ...(SETTINGS.diffMasters || {}) }, dyn: { D: DYN_START, S: 0.5, games: 0, years: 0, lossRun: 0, sD: DYN_START, history: [], M: Object.fromEntries(DYN_IDS.map(id => [id, DYN_START])), P: Object.fromEntries(DYN_IDS.map(id => [id, dynPfresh()])), ev: 0, last: null } });
 var DYN_START = 0.1;   // (a new franchise's dynamic difficulty starts this low: lenient)
 let DIFFV = diffNew();
-// (v0.73: a scrimmage may be CUSTOM: its own sliders / masters live in SETTINGS.exDiff, set from the settings' difficulty page; no adaptive)
+// (a scrimmage may be CUSTOM: its own sliders / masters live in SETTINGS.exDiff, set from the settings' difficulty page; no adaptive)
 const exDiff = () => SETTINGS.exDiff || (SETTINGS.exDiff = { mode: 'preset', sliders: {}, masters: diffMastersAt(0.5) });
 const exCustom = () => !!exhibition && !exhibition.online && !exhibition.lg && !tut && exDiff().mode === 'custom';
 const diffLive = () => exhibition ? exDiff() : DIFFV;   // (where the custom sliders / masters the game reads come from)
@@ -4168,7 +3815,7 @@ const diffD = () => diffMode() === 'dynamic' ? dynNow() : diffMode() === 'custom
 const diffNearest = D => DIFF_NAMES.reduce((a, k) => Math.abs(DIFF_D[k] - D) < Math.abs(DIFF_D[a] - D) ? k : a, 'NORMAL');
 // the resolved value of every slider right now (custom: the chosen one, else neutral)
 const diffLim = (s, v) => Math.max(s.lo, Math.min(s.hi, v));   // (clamped to the slider's range, never rounded: a neutral stays exactly neutral)
-// a master's D: preset / dynamic = the mode's one D (phase 4 splits dynamic), custom = DIFFV.masters (0.5 if unset)
+// a master's D: preset / dynamic = the mode's one D (splits dynamic), custom = DIFFV.masters (0.5 if unset)
 const diffMasterD = (id, m, D, ms) => { const v = diffMasterD0(id, m, D, ms), o = typeof ftMarginD === 'function' ? ftMarginD(id) : 0; return o ? Math.max(0, Math.min(DYN.hi, v + o)) : v; };   // (the rookie's game 1 leans each quarter by the score: ftMarginD)
 const diffMasterD0 = (id, m = diffMode(), D = diffD(), ms = diffLive().masters) => m === 'custom' ? (ms && ms[id] != null ? diffMLim(ms[id]) : 0.5) : m === 'dynamic' && !DIFF_MENU && DYN_IDS.includes(id) ? dynMD(id) : m === 'dynamic' && DYN_PIN.includes(id) ? 0.5 : D;   // (adaptive: each judged master its own D, special teams pinned at PRO)
 // one slider's value: custom = a hand-set value, else its master's D (GAME RULES: n); preset / dynamic = at the mode's D
@@ -4200,7 +3847,7 @@ function diffLoad(x) {   // (a save's `diff`: an old one is just the level's nam
 }
 // (the tutorial always plays on NORMAL; an exhibition has its own setting, which starts at the main screen's)
 // a new franchise's very first game is always on ROOKIE (EASY), whatever level was picked
-const firstGameEasy = () => typeof season !== 'undefined' && !!season && !exhibition && !(typeof tut !== 'undefined' && tut) && LEAGUE.year === 1 && !season.offseason && !LEAGUE.firstPlayed && !(season.played > 0);   // (season.played = games you played: the weeks simmed before a new franchise takes over used to count through DIFFV.dyn.games, so the first game was never on the easy setting)   // (until your first game is finished, whatever the team's rating or the week you took over in)
+const firstGameEasy = () => typeof season !== 'undefined' && !!season && !exhibition && !(typeof tut !== 'undefined' && tut) && LEAGUE.year === 1 && !season.offseason && !LEAGUE.firstPlayed && !(season.played > 0);   // // (until your first game is finished, whatever the team's rating or the week you took over in)
 const curDiff = () => firstGameEasy() ? 'BABY' : exhibition ? exhibition.diff || SETTINGS.difficulty : diffMode() !== 'preset' ? diffNearest(diffD()) : SETTINGS.difficulty;
 // diffLvl's row in dynamic / custom mode: the old fields from the sliders; def / rz / run stay NORMAL's (ratings are never moved), no stars shift
 // the franchise's first game reads how you're playing it: a 0-1 level from your points and the margin (0 = DOODLE, 1 = PRO), eased so it doesn't jump
@@ -4234,7 +3881,7 @@ function diffRow(k) {
 // Target D = base(years played) + skillK x (skill score - 0.5) + team.k x (your team's side rating - team.mid): a better roster = a harder league.
 // The opponent's rating gap is the game's expectation. First `lock` games: D stays at `start`. A loss never raises D; a long losing run eases it further.
 const DYN = { start: 0.1, lock: 3, baseMin: 0.1, baseSpan: 0.3, tau: 3, skillK: 0.5, lo: 0.05, hi: 1.25,   // (years played count for less than they did, how you play for more: it is no longer a ramp that only climbs)
-  rate: 0.25, perGame: 0.05, perSeason: 1, rollCap: 0.05,   // (perSeason: how far D may move from where a season started; it was 0.2 and pinned a winning player at that ceiling all season: now no real cap)
+  rate: 0.25, perGame: 0.05, perSeason: 1, rollCap: 0.05,   // (perSeason: how far D may move from where a season started)
   lossRun: 3, lossEase: 0.02, recent: 8,
   week: 0.14, expK: 0.12, expLo: 0.25, expHi: 0.75,   // week to week: D moves by week x (how you played - how you were expected to play); expected = 0.5 + expK per star you are better than the opponent (clamped): a big day against a good team raises it, a poor one against a weak team eases it
   stat: { ypp: 5.5, pts: 21, cmp: 0.62 },   // an average day: your yards per play, the points you allow, your completion rate (each scored 0-1 around these)
@@ -4324,7 +3971,7 @@ function dynFix(dy) {   // (old saves / new states: every judged master, its own
   if (!isFinite(dy.ev)) dy.ev = 0;
   return dy;
 }
-const dynMD = id => dynEase(id, dynMD0(id));   // (v0.80: a rookie's first defense games of year 2 are capped easier: dynEase)
+const dynMD = id => dynEase(id, dynMD0(id));   // (a rookie's first defense games of year 2 are capped easier: dynEase)
 function dynEase(id, v) {   // the CPU passing master held at FIELD_TUT.easeD for the tutorial franchise's first easeGames year-2 games on defense, then eased back over easeBack games
   const F = typeof LEAGUE !== 'undefined' && LEAGUE && LEAGUE.ft, E = FIELD_TUT.ease; if (!F || !E || !E.ids.includes(id) || F.y0 == null || LEAGUE.year !== F.y0 + 1 || !F.eg || exhibition) return v;
   const k = F.eg <= E.games ? 1 : Math.max(0, 1 - (F.eg - E.games) / (E.back + 1)); return k > 0 && v > E.d ? v + (E.d - v) * k : v;
@@ -4418,7 +4065,7 @@ function dynRoll() {   // (the season rolls over: until testing ends, one more y
 const diffTag = () => tut ? dn('NORMAL') : (diffMode() === 'dynamic' && !exhibition) ? (SETTINGS.hideTools ? 'ADAPTIVE' : `ADAPTIVE: ${Math.round(dynNow() * 100)}%`) : firstGameEasy() ? `FIRST GAME: ${dn(diffNearest(0.5 * (firstT ? firstT.v : FIRST_DYN.base)))}` : diffMode() === 'dynamic' ? `ADAPTIVE: ${dn(diffNearest(DIFFV.dyn.D))} ${Math.round(DIFFV.dyn.D * 100)}%` : diffMode() === 'custom' ? 'CUSTOM' : dn(curDiff());
 const gameSpd = () => { try { return diffMode() === 'custom' && !exhibition && !tut ? diffX('speed') : 1; } catch (e) { return 1; } };   // (GAME SPEED: only your own CUSTOM slider moves it; presets, dynamic and the first-game ease never do)
 const diffX = (key, def = 1) => { try { return diffLvl()[key] ?? def; } catch (e) { return def; } };
-// v0.86: a CPU-only slider for man p: 1 for the PLAYER's men, a man he steers and two humans; else the resolved value
+// a CPU-only slider for man p: 1 for the PLAYER's men, a man he steers and two humans; else the resolved value
 const cpuDK = (p, key) => (!p || diffMineP(p) || (twoP && !twoP.ai) || udCtl(p)) ? 1 : diffX(key);   // (one resolved slider; safe before the game's state exists)
 const diffTO = () => 3;   // (always 3 a half: not tied to QB rating / difficulty)   // (timeouts per half: yours)
 const diffExtra = () => { const v = diffVals(), o = {}; for (const s of DIFF_X) o[s.key] = v[s.key]; return o; };   // (the new fields diffLvl carries)
@@ -4492,12 +4139,12 @@ function hcMainK(lv, side) {
   for (const key in a.k) if (o[key] != null) o[key] *= a.k[key];
   return o;
 }
-// sound job D0: the sound and crowd code below never draws from the game's Math.random (how many rolls a cheer takes depended on the crowd's level and
+// the sound and crowd code below never draws from the game's Math.random (how many rolls a cheer takes depended on the crowd's level and
 // the volume, so sound could move every play after it). One seeded sound-only stream, the pattern of drawRnd (01).
 const SND_RNG = { s: 0x51d2c3a7 };
 function sndRnd() { let t = SND_RNG.s = (SND_RNG.s + 0x6D2B79F5) >>> 0; t = Math.imul(t ^ (t >>> 15), t | 1); t ^= t + Math.imul(t ^ (t >>> 7), t | 61); return ((t ^ (t >>> 14)) >>> 0) / 4294967296; }
 // master volume: HTML audio multiplies by it; synthesized sounds go through one gain node
-let sndAudible = true;   // (v0.79: false while another window has the focus: window blur / focus in 14)
+let sndAudible = true;   // (false while another window has the focus: window blur / focus in 14)
 const sndQuietNow = () => !sndAudible || document.hidden;   // the one shared "can't be heard" flag: off the tab or in another window
 const VOL = () => sndQuietNow() ? 0 : SETTINGS.volume;   // (off the tab / window: silent)
 function sndAudibleSet(on) {   // window blur / focus: the hidden tab's quiet path for SOUND only (the game is not paused here)
@@ -4510,7 +4157,7 @@ function sndAudibleSet(on) {   // window blur / focus: the hidden tab's quiet pa
 // duck = 1 in play, 0 while paused: every sound is multiplied by it, gliding between over DUCK.out / DUCK.in seconds
 let duck = 1;
 const DUCK = { out: 0.8, in: 0.5 };
-// v0.78 sound channels: MASTER (SETTINGS.volume) x one of players / crowd / sfx / menu / music (SETTINGS.vol, settings SOUND; music has nothing yet)
+// MASTER (SETTINGS.volume) x one of players / crowd / sfx / menu / music (SETTINGS.vol, settings SOUND; music has nothing yet)
 const volCh = ch => { const v = SETTINGS.vol && SETTINGS.vol[ch]; return v == null ? 1 : v; };
 const volOf = ch => VOL() * volCh(ch);
 let SFX_CH = null;   // a caller's channel for every sound it starts (btnSndPlay = 'menu'); null = each sound's own
@@ -4543,7 +4190,7 @@ const COLD_SND = {
   dream:    ['audio/dream.mp3', 0.5],     click:   ['audio/click.mp3', 0.4],
   stamp:    ['audio/stamp.mp3', 0.4],     register: ['audio/register.mp3', 0.45],   // (celebration cues: a rubber stamp, a cash register drawer)
   yell:     ['audio/yell.mp3', 0.45],     gasp:    ['audio/gasp.mp3', 0.6],      jeer: ['audio/jeer.mp3', 0.6],   // (a player's shout / the stadium's gasp / the home crowd booing a road player's taunt: 4.8 s)
-  // v0.55 sound pass (replacing synthesized sounds): throws, the goal post, hands, shushes, hits, the chant, the boos, the wind loop
+  // sound pass (replacing synthesized sounds): throws, the goal post, hands, shushes, hits, the chant, the boos, the wind loop
   whoosh1:  ['audio/whoosh1.mp3', 0.45],  whoosh2: ['audio/whoosh2.mp3', 0.6],   // (lob: the softer, longer one / bullet: short and sharp)
   clang:    ['audio/clang.mp3', 0.55],    // (the goal post: 2.7 s with its ring; small hits cut it short)
   highfive: ['audio/highfive.mp3', 0.6],  smack:   ['audio/smack.mp3', 0.6],     // (ONE hit each: a high five / a hand slap)
@@ -4558,8 +4205,8 @@ const SND_USE = { penAt: 8, pencilMs: 420, colMs: 260,   // (colMs: the workshop
   signMs: 700, tickMs: 220, crumpleMs: 480, crumpleFade: 170, crumpleAt: [0, 0.4, 0.85, 1.3, 1.65], pressMs: 1500, pressVol: 0.12,   // stretches the game's own uses play (ms; at = s into the clip)
   wetFrom: 0.55, wetGap: 2500, wetBig: 0.33, wetHit: 0.2, wetDive: 0.25, wetTap: 0.15,   // wet impacts: from this rain (WXI, 0-1: light rain never squelches), ms between two, levels (big hit / tackle / dive landing / toe tap)
   wetOdds: { hit: 0.25, big: 0.45, dive: 0.4, tap: 0.25 },   // (the chance one plays at all, by kind)
-  // v0.55: throw = whoosh levels (lob / bullet); clang = ms of ring for the smallest / biggest post hit; hand = the high five / slap level jitter (+-);
-  // stiff = the stiff arm's soft pad thump level (the thud recording, v0.58); shushBig = a hush beat this strong gets the long shush; chantIn = ms after the pop the chant
+  // throw = whoosh levels (lob / bullet); clang = ms of ring for the smallest / biggest post hit; hand = the high five / slap level jitter (+-);
+  // stiff = the stiff arm's soft pad thump level (the thud recording); shushBig = a hush beat this strong gets the long shush; chantIn = ms after the pop the chant
   // starts, chantK = its level x CELEB.crowd.chantVol, chantLen = s of the chant recording; koCrack / koThud = the knockout's crack / thud levels
   // whoosh = celebration whooshes: rate (playback speed, pitch follows) and level ranges, odds of the softer whoosh1, never the same pick twice running;
   // throwRate = +- playback-rate jitter on a throw's whoosh
@@ -4606,8 +4253,8 @@ const OPP_POPUPS = new Set(['BOOM!', 'SACKED', 'INTERCEPTED', 'KNOCKOUT', 'KNOCK
 // crossfade (s), rise / fall = volume change per second, run = yards past the line for a full-hype run
 // scramble = s of the QB extending the play for full scramble hype (capped at scrambleMax)
 // tense = extra hum in a close, late game (full at max tension), red = extra hum in the red zone (full at the goal line), redZone = yards out it starts
-const CROWD_SFX = { tense: 0.14, red: 0.12, redZone: 20, base: 0.27, peak: 0.8, quiet: 0.17, xfade: 2.5, rise: 0.55, fall: 0.15, run: 20, deep: 35, scramble: 4, scrambleMax: 0.7, turn: 0.6, turnClose: 40 };   // turn / turnClose = a returned turnover's swell (v0.70)
-// sound job part E: the crowd logic's tunables (// --- crowd logic, after updateCrowd). on false = the old flat crowd exactly. fade = s a scene cross-fades; cut = s the
+const CROWD_SFX = { tense: 0.14, red: 0.12, redZone: 20, base: 0.27, peak: 0.8, quiet: 0.17, xfade: 2.5, rise: 0.55, fall: 0.15, run: 20, deep: 35, scramble: 4, scrambleMax: 0.7, turn: 0.6, turnClose: 40 };   // turn / turnClose = a returned turnover's swell
+// cut = s the
 // layers take to drop at the snap; release = crowdCheer / crowdGroan level x (1 + release x the snap's tension); lag = ms a reaction waits [min, max], bigAt = a
 // reaction this big gets a second layer stagger ms later; wallAt / hushAt / restAt = tension / restless a scene starts at; buzzPlays = plays of a home drive for
 // the buzz; blow = points for party / exodus; waveS = s between waves; stunMs / lullMs = how long a stunned / lull lasts; carryS = s of
@@ -4617,13 +4264,13 @@ const CROWD_SFX = { tense: 0.14, red: 0.12, redZone: 20, base: 0.27, peak: 0.8, 
 // exodus; eBed0 + eBed x energy = the bed in a normal scene; ctx = the game's context (stakes0 neutral, po0 the first playoff round, late from week lateFrom,
 // rec = the records' pull, div, mood from win% / streak, road0 + roadRival + roadBowl = the visiting fans' share); ev* = a reaction's level x stakes / momentum /
 // a comeback; the rest = scene levels.
-// v0.79: tailS = [small, big] s a level takes to settle after a reaction / scene exit (bigger moments, higher stakes = longer); fallMin = the shortest s a
+// tailS = [small, big] s a level takes to settle after a reaction / scene exit (bigger moments, higher stakes = longer); fallMin = the shortest s a
 // full peak-to-base drop may take (only the deliberate hushes are faster); live = the in-play rules (crowdLiveTick): pressYd / pressNear = a free rusher
 // this close starts / maxes the pressure, pressUp = the home defense's rise, pressLp = the home QB's anxious murmur, escOoh = the deflating ooh,
 // airMin / airFull = air yards with no / the full held breath, airDip / airLp, openYd / openUp = a deep ball to a man this open rises before the catch,
 // koHang = a plain kickoff's rise while it hangs, puntSigh, nervLp = the murmur while the visitors break one, fumDip / fumLp = the hold over a loose ball,
 // breakPeak = a breakaway that was caught (sigh / relief), oneYd = tackled this close to the goal line = a near miss
-const CROWD_AI = { on: true, minLoopS: 15, osGap: [7, 16], tailS: [8, 15], fallMin: 5.5,
+const CROWD_AI = { minLoopS: 15, osGap: [7, 16], tailS: [8, 15], fallMin: 5.5,
   live: { pressYd: 3, pressNear: 1, pressUp: 0.25, pressLp: 2600, escOoh: 0.4, airMin: 12, airFull: 30, airDip: 0.3, airLp: 1600, openYd: 4, openUp: 0.25,
     koHang: 0.08, puntSigh: 0.18, nervLp: 2400, fumDip: 0.7, fumLp: 1400, breakPeak: 0.8, oneYd: 1.5, missMax: 3 },
   fade: 3, cut: 2.8, release: 1.2, lag: [80, 250], bigAt: 0.7, stagger: 300, wallAt: 0.2, hushAt: 0.22, restAt: 0.6, buzzPlays: 6, blow: 17,
@@ -4642,7 +4289,7 @@ const CROWD_AI = { on: true, minLoopS: 15, osGap: [7, 16], tailS: [8, 15], fallM
 // (fading in over handoffFade s) so a long moment keeps roaring
 // fadeOut = ms a cheer / boo takes to die away into the ambience
 // hugeLong = x the length of a touchdown / pick reaction, hugeLayer = its second clip's volume (x the first's)
-// v0.58 boos (the home crowd at a road team's play, crowdCheer): minLevel = a boo only at this level or more (after gameImpact; a huge play, touchdown / pick, always
+// boos (the home crowd at a road team's play, crowdCheer): minLevel = a boo only at this level or more (after gameImpact; a huge play, touchdown / pick, always
 // qualifies); gapMs = no new boo for this long after one ends; perDrive = most boos a drive (drive = whose ball + the score); decay = each boo in a run (boos less than
 // runMs apart) multiplies the odds of the next by this. A boo plays ONCE and fades: never extended or handed off (a huge play may still layer the second copy once).
 const BOO = { minLevel: 0.85, gapMs: 9000, perDrive: 2, decay: 0.45, runMs: 45000 };
@@ -4660,15 +4307,15 @@ const crowdFx = { until: 0, level: 0, boo: 0, wave: -1e9 };   // (boo / wave: th
 const sfxPlaying = {};
 // returns a handle { a, vol, maxMs, t0 }: raising vol / maxMs while it plays makes it louder / longer
 const sfxCtl = {};
-const SFX_TOUCH = { layers: 2, re: /#(big|road|climax)/ };   // v0.62 phones: at most this many extra crowd layers (#big / #road / #climax copies) play at once (a busy touchdown had ~11 media elements live)
+const SFX_TOUCH = { layers: 2, re: /#(big|road|climax)/ };   // at most this many extra crowd layers (#big / #road / #climax copies) play at once (a busy touchdown had ~11 media elements live)
 const SFX_SLEW = { up: 0.45, down: 0.8 };   // how fast (volume per second) a playing clip's loudness glides to a new level
 function playSfx(src, vol, maxMs, fadeMs, fadeInMs = 0, startAt = 0, rate = 1) {   // startAt: seconds into the clip to begin (a different stretch of it each time); rate: playback speed (pitch follows it)
-  vol = (vol == null ? 1 : vol) * volCh(sndChOf(src));   // (v0.78: its channel's slider)
-  if (celebSndOn) CELEB_SRC.add(src);   // (v0.81: any clip a celebration starts, media element or decoded buffer: celebHush fades it)
-  if (TOUCH && SFX_TOUCH.re.test(src)) { let n = 0; for (const c of sfxLive) if (c.src && SFX_TOUCH.re.test(c.src) && !c.a.paused) n++; if (n >= SFX_TOUCH.layers) return; }   // (v0.62: phones: many media elements at once stutter on iOS)
-  const tr = crowdTrim(src);   // (sound job D2: the crowd clip's level trim, CROWD_CLIP; 1 for everything else)
-  if (sbufOn()) { const bc = sbufStart(src, vol, maxMs, fadeMs, fadeInMs, startAt, rate, tr); if (bc) return bc;   // (v0.70: decoded buffer; else the element below)
-    if (TOUCH && !SBUF.skip.test(src) && liveNow()) { perfNote('sfx skipped ' + src.split('#')[0].replace('audio/', '')); return null; } }   // (v0.74: a phone mid-play: a cue not decoded yet is skipped, a media element's start cost ~33 ms; throwSfx falls back to its synthesized whoosh)
+  vol = (vol == null ? 1 : vol) * volCh(sndChOf(src));   // (its channel's slider)
+  if (celebSndOn) CELEB_SRC.add(src);   // (any clip a celebration starts, media element or decoded buffer: celebHush fades it)
+  if (TOUCH && SFX_TOUCH.re.test(src)) { let n = 0; for (const c of sfxLive) if (c.src && SFX_TOUCH.re.test(c.src) && !c.a.paused) n++; if (n >= SFX_TOUCH.layers) return; }   // (phones: many media elements at once stutter on iOS)
+  const tr = crowdTrim(src);   // (the crowd clip's level trim, CROWD_CLIP; 1 for everything else)
+  if (sbufOn()) { const bc = sbufStart(src, vol, maxMs, fadeMs, fadeInMs, startAt, rate, tr); if (bc) return bc;   // (decoded buffer; else the element below)
+    if (TOUCH && !SBUF.skip.test(src) && liveNow()) { perfNote('sfx skipped ' + src.split('#')[0].replace('audio/', '')); return null; } }   // (a phone mid-play: a cue not decoded yet is skipped, a media element's start cost ~33 ms; throwSfx falls back to its synthesized whoosh)
   try {
     // one audio element per clip, reused (a new Audio every play left hundreds of media players waiting on GC in Chrome); a re-trigger while it still plays
     // takes the clip's second element and fades the old one out over SFX_FIX.retrig ms (a pause() cut it dead: the cheers)
@@ -4691,11 +4338,11 @@ function playSfx(src, vol, maxMs, fadeMs, fadeInMs = 0, startAt = 0, rate = 1) {
     return ctl;
   } catch (e) { /* no audio available */ }
 }
-// v0.60: every playing clip's fades / slew in ONE pass a frame (frame() calls sfxTick; it used to be a requestAnimationFrame loop per clip)
+// every playing clip's fades / slew in ONE pass a frame (frame() calls sfxTick)
 const sfxLive = new Set();
 function sfxTick() {
   if (sbufQ.length && !sbufBusy) sbufPump();   // (decodes waiting for the dead ball)
-  if (sbufRaw.length && !liveNow()) { const f = sbufRaw.shift(), b = sbufRaw.shift(); sbufReady(f, b); }   // (v0.79: one raw decode shaped a frame, never mid-play)
+  if (sbufRaw.length && !liveNow()) { const f = sbufRaw.shift(), b = sbufRaw.shift(); sbufReady(f, b); }   // (one raw decode shaped a frame, never mid-play)
   if (bedQ.length) bedTick();
   if (!sfxLive.size) return;
   const nowT = performance.now();
@@ -4761,7 +4408,7 @@ window.addEventListener('pageshow', audioWake);
 // on a laptop; retrig = ms a re-triggered clip's old play fades out over.
 const SFX_FIX = { force: false, retrig: 60 };
 let sfxVolRO = null;
-// v0.62: iOS / iPadOS are routed whatever the read-back says (newer Safari keeps the number it was given but still plays at full level, so the check alone missed them)
+// iOS / iPadOS are routed whatever the read-back says (newer Safari keeps the number it was given but still plays at full level, so the check alone missed them)
 const sfxIOS = () => { try { const n = navigator; return /iP(hone|ad|od)/.test(n.userAgent) || (n.platform === 'MacIntel' && n.maxTouchPoints > 1); } catch (e) { return false; } };
 function sfxVolCheck() {
   if (sfxVolRO !== null) return sfxVolRO;
@@ -4788,7 +4435,7 @@ function sfxVolShim() {
 let sfxRoute = null;
 const SFX_GAIN = { tc: 0.012 };   // s: the GainNode's ease toward each new level
 function sfxGainSet(g, v) { try { const c = g.context; if (Math.abs(g.gain.value - v) < 0.002) return; g.gain.cancelScheduledValues(c.currentTime); g.gain.setTargetAtTime(v, c.currentTime, SFX_GAIN.tc); } catch (e) { g.gain.value = v; } }
-function sfxGain(a, v) { if (!a) return; v = Math.max(0, +v || 0); if (!a._bed) v = Math.min(a._cap || 1, v); a.volume = v; }   // (_cap: a decoded crowd clip whose CROWD_CLIP trim is above 1)   // (v0.79: a bed loop's handle takes a gain above 1)   // (the volume setter routes + eases when the shim is on)
+function sfxGain(a, v) { if (!a) return; v = Math.max(0, +v || 0); if (!a._bed) v = Math.min(a._cap || 1, v); a.volume = v; }   // (_cap: a decoded crowd clip whose CROWD_CLIP trim is above 1)   // (a bed loop's handle takes a gain above 1)   // (the volume setter routes + eases when the shim is on)
 sfxVolCheck();
 // --- sound buffers (v0.70 phones): starting a media element (pause, seek, play, routed through createMediaElementSource) stalled iOS 300+ ms when a touchdown
 // started several. playSfx plays short recordings from AudioBuffers decoded once (a BufferSource per play, like clipSfx); the returned "element" is a stand-in
@@ -4798,9 +4445,9 @@ sfxVolCheck();
 // that play still goes through the element). Decoding never starts during a live play (sbufPump waits). sbufReport() = decoded sizes.
 const SBUF = { on: 'auto', sr: 32000, hi: /\/(cheer|boo|ooh|whistle|endwhistle|upgrade)\.mp3$/, monoS: 5, cap: { 'audio/disappointed.mp3': 16, 'audio/chant.mp3': 16, 'audio/eraser.mp3': 3, 'audio/pencil.mp3': 3 },
   skip: /\/(crowd2?|rain|wind|classroom|footsteps)\./, attack: 0.006, stop: 0.008,
-  warm: ['whoosh1', 'whoosh2', 'thud', 'ground', 'hitcrack', 'smack', 'whistle', 'endwhistle', 'cheer', 'cheer2', 'cheer3', 'boo', 'boo2', 'jeer', 'disappointed', 'ooh', 'gasp', 'chant', 'boulder',   // (v0.74: the in-play cues first)
+  warm: ['whoosh1', 'whoosh2', 'thud', 'ground', 'hitcrack', 'smack', 'whistle', 'endwhistle', 'cheer', 'cheer2', 'cheer3', 'boo', 'boo2', 'jeer', 'disappointed', 'ooh', 'gasp', 'chant', 'boulder',   // (the in-play cues first)
     'clang', 'highfive', 'shush', 'shush2', 'stamp', 'register', 'yell', 'splash', 'crumple', 'click', 'upgrade',
-    'eraser', 'pencil', 'tear', 'tap', 'flip', 'swoosh'] };   // (v0.72: the menu buttons' page sounds: never warmed, so their first play of a session went through a media element, ~33 ms on a phone; eraser / pencil kept to 3 s, their slices wrap)
+    'eraser', 'pencil', 'tear', 'tap', 'flip', 'swoosh'] };   // (the menu buttons' page sounds: never warmed, so their first play of a session went through a media element, ~33 ms on a phone; eraser / pencil kept to 3 s, their slices wrap)
 const sbuf = {}, sbufSz = {}, sbufQ = []; let sbufBusy = false;
 const sbufOn = () => SBUF.on === 'auto' ? !!(TOUCH || sfxIOS()) : !!SBUF.on;
 function sbufWant(f) { if (sbuf[f] !== undefined || SBUF.skip.test(f)) return; sbuf[f] = 0; sbufQ.push(f); sbufPump(); }
@@ -4811,9 +4458,9 @@ function sbufPump() {
   const done = () => { sbufBusy = false; sbufPump(); };
   fetch(f).then(r => r.ok ? r.arrayBuffer() : Promise.reject(r.status)).then(ab => sbufDecode(ab, f)).then(b => { if (liveNow()) sbufRaw.push(f, b); else sbufReady(f, b); done(); }, () => { sbuf[f] = null; done(); });
 }
-// v0.79: a decode that lands during a live play is kept raw and shaped at the next dead ball (sbufShape copies / mixes the whole file); one a frame (sfxTick)
+// a decode that lands during a live play is kept raw and shaped at the next dead ball (sbufShape copies / mixes the whole file); one a frame (sfxTick)
 const sbufRaw = [];
-function sbufReady(f, b) {   // (v0.85: the shaping (a copy / a mono mix of a long file, 17-49 ms) runs as a sliced chore; the cue stays undecoded (0) until it is done)
+function sbufReady(f, b) {   // (the shaping (a copy / a mono mix of a long file, 17-49 ms) runs as a sliced chore; the cue stays undecoded (0) until it is done)
   const J = sbufShapeJob(b, f);
   if (!J) { sbufSz[f] = b.length * b.numberOfChannels * 4; sbuf[f] = b; bedFire(f); return; }
   chore('sbuf ' + f, until => { if (sbufShapeStep(J, until)) return true; const o = J.o; sbufSz[f] = o.length * o.numberOfChannels * 4; sbuf[f] = o; bedFire(f); return false; }, { key: 'sbuf:' + f });
@@ -4838,21 +4485,10 @@ function sbufShapeStep(J, until) {   // true = more to do
   return false;
 }
 function sbufDecode(ab, f) {
-  let c = actx; if (sbufOn() || !bedFiles.has(f)) try { const OC = window.OfflineAudioContext || window.webkitOfflineAudioContext; c = new OC(1, 1, SBUF.hi.test(f) ? 48000 : SBUF.sr); } catch (e) {}   // (v0.79: a bed loop on a laptop keeps its quality: decoded at the context's own rate)
+  let c = actx; if (sbufOn() || !bedFiles.has(f)) try { const OC = window.OfflineAudioContext || window.webkitOfflineAudioContext; c = new OC(1, 1, SBUF.hi.test(f) ? 48000 : SBUF.sr); } catch (e) {}   // (a bed loop on a laptop keeps its quality: decoded at the context's own rate)
   perfDecN++; perfBlk.dec = 1; const done = () => { perfDecN--; perfBlk.dec = 1; };   // (FRAME TIMES: a decode in flight is tagged on the spike line)
   const pr = new Promise((res, rej) => { const p = c.decodeAudioData(ab, res, rej); if (p && p.then) p.then(res, rej); }); pr.then(done, done); return pr;
 }
-function sbufShape(b, f) {   // (cap a long bed, mix a long file to mono: done once, right after decoding)
-  const cap = SBUF.cap[f], len = cap ? Math.min(b.length, Math.round(cap * b.sampleRate)) : b.length, mono = b.numberOfChannels > 1 && b.duration > SBUF.monoS && (sbufOn() || !bedFiles.has(f));
-  if (len < b.length || mono) {
-    const n = mono ? 1 : b.numberOfChannels, o = actx.createBuffer(n, len, b.sampleRate);
-    for (let ch = 0; ch < n; ch++) { const d = o.getChannelData(ch); if (mono) { const k = 1 / b.numberOfChannels; for (let j = 0; j < b.numberOfChannels; j++) { const s = b.getChannelData(j); for (let i = 0; i < len; i++) d[i] += s[i] * k; } } else d.set(b.getChannelData(ch).subarray(0, len)); }
-    b = o;
-  }
-  sbufSz[f] = b.length * b.numberOfChannels * 4;
-  return b;
-}
-function sbufReport() { let t = 0; const L = Object.keys(sbufSz).sort((a, b) => sbufSz[b] - sbufSz[a]).map(f => { t += sbufSz[f]; return f.slice(6) + ' ' + (sbufSz[f] / 1048576).toFixed(2); }); return { MB: +(t / 1048576).toFixed(2), files: L }; }
 function sbufStart(src, vol, maxMs, fadeMs, fadeInMs, startAt, rate, trim = 1) {   // (null = not decoded yet / no running context: playSfx uses the element)
   const f = src.split('#')[0], b = sbuf[f];
   if (!b) { if (b === undefined) sbufWant(f); return null; }
@@ -4878,7 +4514,7 @@ function sbufStart(src, vol, maxMs, fadeMs, fadeInMs, startAt, rate, trim = 1) {
 }
 
 // --- bed loops (v0.79): the rain, the wind and the crowd's hum beds play from AudioBuffers decoded once (they were media elements on every device, each routed
-// through createMediaElementSource on iOS), through ONE helper:   h = bedLoop(file, o)
+// through createMediaElementSource on iOS), through ONE helper: h = bedLoop(file, o)
 //   o.xfade = s of the tail cross-faded (equal power) into the head so the loop has no seam (BED.xfade; 0 = the file already loops, e.g. wind.mp3);
 //   o.from / o.to = loop only that stretch of the file (a layer: a copy of the stretch is made, baked with its own cross-fade); o.once = play to the end, no loop
 //   (the crowd's two alternating beds); o.at = s into the loop (or the file, once) it starts from; o.vol = starting volume; o.lp = starting low-pass in Hz.
@@ -4886,7 +4522,7 @@ function sbufStart(src, vol, maxMs, fadeMs, fadeInMs, startAt, rate, trim = 1) {
 // startAt, rate, lp(hz, tc) (eased low-pass; no argument = wide open), drop() (stop + forget). Chain: BufferSource (loop) -> BiquadFilter (lowpass) -> Gain ->
 // destination; the caller's volume is absolute (multiply volOf(channel) yourself, as with an element). Fetched + decoded once per file through sbufPump's queue
 // (never during a live play); phones decode at SBUF.sr in mono (sbufShape), laptops at the context's rate in stereo. Until the buffer exists the handle waits
-// silent and starts itself (bedTick); the fetch failing (file://) = the old media element (gain clamped at 1, lp does nothing, a stretch loops by seeking).
+// silent and starts itself (bedTick).
 // Never started through playSfx (the online wrapper would forward it): each device runs its own beds.
 const BED = { xfade: 1.5, rainXf: 2, lpTc: 0.25, open: 22000, q: 0.707 };
 const bedFiles = new Set(), bedBaked = {}, bedQ = [], BED_OK = Promise.resolve();
@@ -4900,7 +4536,7 @@ function bedBuf(h) {   // the buffer this handle plays (null = not ready); a str
     if (liveNow() || h._job) return null;
     const i0 = Math.max(0, Math.round((o.from || 0) * sr)), i1 = Math.max(i0 + 2, Math.min(b.length, Math.round((o.to == null ? b.duration : o.to) * sr)));
     const X = h.once ? 0 : Math.min(Math.round(xf * sr), (i1 - i0) >> 1), n = i1 - i0 - X;
-    // (v0.85: the stretch's copy + cross-fade (13-22 ms) is a sliced chore; the handle waits silent in bedQ meanwhile, bedTick starts it once h.buf is there)
+    // (the stretch's copy + cross-fade (13-22 ms) is a sliced chore; the handle waits silent in bedQ meanwhile, bedTick starts it once h.buf is there)
     const J = h._job = { nb: null, ch: 0, i: 0 };
     chore('bedBuf', until => {
       if (h._job !== J) return false;
@@ -5017,17 +4653,17 @@ const CATCH_CLIPS = withKind('catch', CLIP_TABLE.catch);
 const TACKLE_CLIPS = { big: withKind('tackle', CLIP_TABLE.big), reg: withKind('tackle', CLIP_TABLE.reg) };
 const HIT_CLIPS = withKind('hit', CLIP_TABLE.hit);
 const CLIP_VOL = { catch: 0.6, big: 0.9, reg: 0.6 };
-// v0.58 tackle variety: rate / vol = +- spread (playback rate, pitch follows / level); layerReg / layerBig = odds of a second hit from the recordings at layerVol*;
+// rate / vol = +- spread (playback rate, pitch follows / level); layerReg / layerBig = odds of a second hit from the recordings at layerVol*;
 // regLayers / bigLayers = which COLD_SND cues layer (picked like the clips: never twice running); layerRate = their rate spread; regAlone = the level a recording entry
 // of the regular pool plays at; noRepeat = never the same clip twice running; glance = broken-tackle scuff (level, ms, rate); block = a block's thump level;
-// slapReg / slapBig = indexes into TACKLE_CLIPS.reg / .big that sound like a hand slap (left out of the pools; clips.js is never edited; measured v0.58: reg 1-4 are
+// slapReg / slapBig = indexes into TACKLE_CLIPS.reg / .big that sound like a hand slap (left out of the pools; clips.js is never edited; measured: reg 1-4 are
 // bright with under 5% low energy = slaps); regRec = recordings that join the regular pool as entries of their own (so it has several sounds to rotate)
 const TACKLE_SND = { rate: 0.09, vol: 0.15, layerReg: 0.35, layerBig: 0.6, layerVolReg: 0.35, layerVolBig: 0.55, regLayers: ['thud', 'ground'], bigLayers: ['boulder', 'hitcrack'],
   layerRate: 0.08, regAlone: 0.6, noRepeat: true, glance: { vol: 0.3, ms: 240, rate: 1.15 }, block: 0.22, slapReg: [1, 2, 3, 4], slapBig: [], regRec: ['thud', 'ground'] };
 const TACKLE_POOL = { reg: [...TACKLE_CLIPS.reg.filter((c, i) => !TACKLE_SND.slapReg.includes(i)), ...TACKLE_SND.regRec], big: TACKLE_CLIPS.big.filter((c, i) => !TACKLE_SND.slapBig.includes(i)) };
 const CLIP_FADE = { catch: 0.06, hit: 0.06, tackle: 0.22 };   // seconds faded off the end of each kind of clip (a tackle rings out)
 // the strip is turned into an audio buffer once (when audio starts), so a clip plays the instant it's asked for and stops exactly on time
-// v0.79: done as a chore in slices (the whole strip in one go was an atob of 838 KB + a loop over every sample on the first touch); clipSfx's synthesized
+// done as a chore in slices (the whole strip in one go was an atob of 838 KB + a loop over every sample on the first touch); clipSfx's synthesized
 // stand-ins play until clipBuf exists. CLIP_SLICE = base64 characters decoded a step (a multiple of 8: whole 16-bit samples, never split)
 let clipBuf = null;
 const CLIP_SLICE = 65536;
@@ -5076,7 +4712,7 @@ function oohSfx(vol = 0.6) {
   oohAt = performance.now();
   playSfx('audio/ooh.mp3', vol, 2600, 700, 120);
 }
-// v0.58 tackle variety: a clip that isn't the last one, at a random rate / level inside TACKLE_SND's spread, sometimes a second layer from the recordings
+// a clip that isn't the last one, at a random rate / level inside TACKLE_SND's spread, sometimes a second layer from the recordings
 // (big hits lean on boulder / hitcrack, regular ones on thud / ground)
 const tackLast = {};
 function tackPick(pool, key) {   // an entry of this pool that isn't the last one picked from it
@@ -5119,8 +4755,8 @@ const knockoutSfx = () => { tackleSfx(true); sndRec('hitcrack', SND_USE.koCrack,
 // contact sounds: a truck is a heavy hit (the big tackle clips + a low thump), a stiff arm a sharp pad slap
 const truckSfx = () => { if (!clipSfx(sndPick(TACKLE_CLIPS.big), CLIP_VOL.big * 0.85)) impactSfx({ noiseDur: 0.25, noiseFreq: 520, noiseQ: 0.8, noiseVol: 1.2, thumpHz: 110, thumpDur: 0.3, thumpVol: 1.3 }); };
 const handK = () => 1 - SND_USE.hand + 2 * SND_USE.hand * sndRnd();   // (a hand hit's level, a little different each time)
-const stiffSfx = () => sndRec('thud', SND_USE.stiff * handK(), { fade: 60, ms: 200, tag: 'sa' }) || impactSfx({ noiseDur: 0.07, noiseFreq: 380, noiseQ: 0.8, noiseVol: 0.35, thumpHz: 120, thumpDur: 0.1, thumpVol: 0.45 });   // (v0.58: a soft pad thump, never the slap)
-// the end of the half / game: the referee's triple whistle in audio/endwhistle.mp3 ([start, end] seconds). v0.79: the file is cut to that one whistle with no
+const stiffSfx = () => sndRec('thud', SND_USE.stiff * handK(), { fade: 60, ms: 200, tag: 'sa' }) || impactSfx({ noiseDur: 0.07, noiseFreq: 380, noiseQ: 0.8, noiseVol: 0.35, thumpHz: 120, thumpDur: 0.1, thumpVol: 0.45 });   // (a soft pad thump, never the slap)
+// the end of the half / game: the referee's triple whistle in audio/endwhistle.mp3 ([start, end] seconds). the file is cut to that one whistle with no
 // re-encode (the old 19.5 s file's 15.0-19.45 s; old 15.0 s = new 0.492 s in Chrome's decode, measured with tools/bench/snd/cut-check.js: 0 samples differ)
 const END_WHISTLES = [[0.492, 4.942]];
 // (the end of a quarter has no whistle of its own, just the normal one after the play; the half and the end of the game always get the triple whistle: endWhistle(true))
@@ -5129,7 +4765,7 @@ function endWhistle(triple) {
   endWhistleAt = performance.now();
   fadeSfx(SFX.whistle, SFX_FIX.retrig);   // (never on top of the end-of-play blast)
   const W_ = END_WHISTLES[0];
-  playSfx(SFX.endWhistle, 0.8, (W_[1] - W_[0]) * 1000, 40, 0, W_[0]);   // (v0.79: one reused element / a decoded buffer on phones, never a new Audio a call)
+  playSfx(SFX.endWhistle, 0.8, (W_[1] - W_[0]) * 1000, 40, 0, W_[0]);   // (one reused element / a decoded buffer on phones, never a new Audio a call)
 }
 // the center's snap: a quick slap of the ball into the QB's hands
 const snapSfx = () => impactSfx({ noiseDur: 0.06, noiseFreq: 1500, noiseQ: 1.0, noiseVol: 0.5, thumpHz: 200, thumpDur: 0.08, thumpVol: 0.4 });
@@ -5182,7 +4818,7 @@ function gameImpact() {
 // the home crowd's cheer is one of these clips (one still going is the one a back-to-back play builds on)
 const CHEERS = [SFX.cheer, 'audio/cheer2.mp3', COLD_SND.cheer[0]];
 // a different stretch of a crowd clip each time: where to start (s) so a reaction of ms still fits inside it
-// (sound job D2) ONE table for the crowd's clips, measured with ffmpeg (mono, dB RMS): len = s; body = [from, to] s, the stretch at full cry (a reaction
+// ONE table for the crowd's clips, measured with ffmpeg (mono, dB RMS): len = s; body = [from, to] s, the stretch at full cry (a reaction
 // starts inside it: before, some started in their own fade-out); db = the file's overall level; trim = x on every play of the file (playSfx), so the
 // clips of a pool sit at one level: CHEERS at cheer.mp3's -16.7, BOOS at boo2's -20.2, ooh.mp3 up to gasp's -19.6 (above 1 only plays from a buffer:
 // a media element stops at 1); env (the two hum beds only) = their level every s seconds, which updateCrowd evens out to CROWD_BED.ref (a bed loop
@@ -5210,9 +4846,9 @@ function crowdEnv(file, t) {   // a bed's level correction at t s into the file 
   const g = e.g, x = Math.max(0, Math.min(g.length - 1, t / e.s - 0.5)), i = Math.floor(x), f = x - i;
   return i + 1 < g.length ? g[i] + (g[i + 1] - g[i]) * f : g[i];
 }
-const crowdLast = {};   // (v0.70) the last clip each pool played: never the same one twice in a row
+const crowdLast = {};   // the last clip each pool played: never the same one twice in a row
 const crowdPick = (pool, tag) => { const base = c => c.replace(/#.*/, ''), opts = pool.filter(c => base(c) !== crowdLast[tag]), c = sndPick(opts.length ? opts : pool); crowdLast[tag] = base(c); return c; };
-const crowdStart = (src, ms) => {   // (sound job D2: inside the clip's body; a reaction longer than the body starts at its top and fades out past it)
+const crowdStart = (src, ms) => {   // (inside the clip's body; a reaction longer than the body starts at its top and fades out past it)
   const c = crowdClipOf(src); if (!c) return 0;
   const lo = c.body[0], hi = c.body[1] - ms / 1000;
   return hi > lo ? lo + sndRnd() * (hi - lo) : lo;
@@ -5246,10 +4882,10 @@ function booGate(level, huge) {
 const crowdDefFav = () => (tut && tut.defOn ? 'you' : 'opp');
 const crowdOffFav = () => (tut && tut.defOn ? 'opp' : 'you');
 function crowdCheer(level, fav = 'you', bad = false, sure = false, huge = false) {   // sure = skip the gate (a moment the crowd is already building to); huge = a touchdown / pick: two clips layered, longer
-  if (indoorOn()) return;   // (v0.76: no crowd in the practice gym)
+  if (indoorOn()) return;   // (no crowd in the practice gym)
   let home = fav === MATCH.home;
   if ((!home && bad) || (results && !reelLoud()) || hsHalfQuiet()) return;
-  if (!home && crowdSplitOn()) { home = true; level *= CROWD_AI.split; crowdGroan(level * 0.6, false); }   // (sound job E5: the Paper Bowl's split house: a cheer from one half, the other half's groan under it)   // (no crowd in the menus, but for the reel behind the result screen)
+  if (!home && crowdSplitOn()) { home = true; level *= CROWD_AI.split; crowdGroan(level * 0.6, false); }   // (the Paper Bowl's split house: a cheer from one half, the other half's groan under it)   // (no crowd in the menus, but for the reel behind the result screen)
   playCheered = true;
   level = Math.min(1, level * gameImpact() * crowdRel());   // (crowdRel: x 1 + CROWD_AI.release x the snap's tension; 1 when the crowd logic is off)
   if (!sure && sndRnd() > Math.min(1, (level - CHEER_GATE.floor) / CHEER_GATE.span)) { playCheered = false; return; }   // small plays pass in near silence: only the bigger ones bring the crowd in
@@ -5258,7 +4894,7 @@ function crowdCheer(level, fav = 'you', bad = false, sure = false, huge = false)
     crowdFx.until = Math.max(crowdFx.until, animNow() + 1400 + level * 3000);
     crowdFx.level = Math.max(crowdFx.level * (crowdFx.until > animNow() ? 1 : 0), level);
   }
-  if (!home && !booGate(level, huge)) { playCheered = false; return; }   // (v0.58: boos are rare, once, never looped: BOO)
+  if (!home && !booGate(level, huge)) { playCheered = false; return; }   // (boos are rare, once, never looped: BOO)
   if (!home) crowdFx.boo = Math.max(crowdFx.boo, animNow() + 1200 + level * 1800);   // (the home strips tilt while they boo)
   const ms = (1500 + level * 3500) * (huge ? CROWD_IMPACT.hugeLong : 1), src = home ? pickCheer() : pickBoo(), vol = huge ? 1 : home ? 0.45 + 0.4 * level : 0.42 + 0.4 * level;   // (ordinary reactions top out under full so a touchdown / pick, at full with a second clip on top, stands clearly above them)
   // one already going (back-to-back big plays): it just gets louder and runs longer instead of starting over
@@ -5304,9 +4940,9 @@ function crowdCheer(level, fav = 'you', bad = false, sure = false, huge = false)
 // A crowd's groan when its team's big play comes up empty (synthesized: a mass of voices sliding down).
 // hush = it's the home crowd: the whole place goes quiet for a beat
 // (one groan at a time: another bad play while one's still going just makes it louder, like a cheer)
-// (the recorded disappointed crowd, audio/disappointed.mp3, 37 s, and the "aww" of SFX.boo = the let-downs; v0.55: the road team's good plays get the real
+// (the recorded disappointed crowd, audio/disappointed.mp3, 37 s, and the "aww" of SFX.boo = the let-downs; the road team's good plays get the real
 // boos, boo2.mp3, as two copies so a layered / handed-off boo has a second element)
-const DISAPPOINT = 'audio/disappointed.mp3', BOO_REAL = COLD_SND.boo2[0], BOOS = [BOO_REAL, BOO_REAL + '#b', COLD_SND.jeer[0]];   // (v0.70: the jeer joins the boos; built once at load)
+const DISAPPOINT = 'audio/disappointed.mp3', BOO_REAL = COLD_SND.boo2[0], BOOS = [BOO_REAL, BOO_REAL + '#b', COLD_SND.jeer[0]];   // (the jeer joins the boos; built once at load)
 const pickBoo = () => BOOS.find(c => sfxCtl[c] && !sfxCtl[c].a.paused && !sfxCtl[c].a.ended) || crowdPick(BOOS, 'boo');
 const CROWD_SWAP_MS = 700;   // a cheer / boo / groan still going fades out over this when the other one starts
 function fadeGroan() { fadeSfx(DISAPPOINT, CROWD_SWAP_MS); fadeSfx(DISAPPOINT + '#road', CROWD_SWAP_MS); fadeSfx(SFX.boo, CROWD_SWAP_MS); }
@@ -5318,7 +4954,7 @@ let groanAt = -1e9;
 const CLIMAX = { margin: 8, lateS: 120, scoreS: 60, gap: 350, ms: 9000, shake: 12 };   // a one-score game / NFL seconds left in the 4th for a sealing stop or turnover / for a go-ahead score / ms between the layered clips / how long it lasts / screen shake
 let climaxAt = -1e9;
 function crowdClimax(fav) {   // fav = 'you' | 'opp': whose moment it is
-  if (indoorOn()) return;   // (v0.76: no crowd in the practice gym)
+  if (indoorOn()) return;   // (no crowd in the practice gym)
   if (tut || (typeof simGame !== 'undefined' && simGame) || (results && !reelLoud()) || performance.now() - climaxAt < 4000) return;
   climaxAt = performance.now();
   try {
@@ -5330,7 +4966,7 @@ function crowdClimax(fav) {   // fav = 'you' | 'opp': whose moment it is
   } catch (e) {}
 }
 function crowdMoment(text, kind) {   // (BLUE is always the side with the ball; the points of this play are not on the board yet)
-  if (indoorOn()) return;   // (v0.76: no crowd in the practice gym)
+  if (indoorOn()) return;   // (no crowd in the practice gym)
   if (tut || game.over || patMode !== null) return;
   const q = game.quarter, off = crowdOffFav(), def = crowdDefFav(), lead = game.red - game.blue;   // (lead: the defense's)
   const stop = kind === 'turnover' || /INTERCEPT|PICK SIX|TURNOVER|on downs/i.test(String(text));
@@ -5339,9 +4975,9 @@ function crowdMoment(text, kind) {   // (BLUE is always the side with the ball; 
   if (add && (q >= 5 || (q === 4 && game.secs <= lateS(CLIMAX.scoreS))) && lead >= 0 && add > lead) crowdClimax(off);
 }
 function crowdFinal() {
-  if (indoorOn()) return;   // (v0.76: no crowd in the practice gym)
+  if (indoorOn()) return;   // (no crowd in the practice gym)
   const d = game.blue - game.red;
-  if (!d || (game.quarter < 5 && Math.abs(d) > CLIMAX.margin)) { if (d) crowdAiFinal(d); return; }   // (sound job E: a final that is not close)
+  if (!d || (game.quarter < 5 && Math.abs(d) > CLIMAX.margin)) { if (d) crowdAiFinal(d); return; }   // (a final that is not close)
   climaxAt = -1e9; crowdClimax(d > 0 ? 'you' : 'opp');   // (blue is MATCH.you's score, flipped or not)
 }
 // --- celebration sounds (synthesized: no audio files). A move's keys name them: [second, ease, pose, 'clap'] (or a list; 'name:x' = x times as loud).
@@ -5374,7 +5010,7 @@ function toneSfx(type, parts, dur, vol, key) {   // parts: [Hz, level, Hz at the
 const CELEB_SFX = {
   clap:    v => sndRec('highfive', v * handK(), { fade: 60, tag: 'hf' }) || impactSfx({ noiseDur: 0.07, noiseFreq: 1700, noiseQ: 0.8, noiseVol: 0.75 * v, thumpHz: 320, thumpDur: 0.04, thumpVol: 0.25 * v }),
   snap:    v => impactSfx({ noiseDur: 0.03, noiseFreq: 3400, noiseQ: 2.2, noiseVol: 0.6 * v, thumpHz: 1100, thumpDur: 0.025, thumpVol: 0.2 * v }),
-  tap:     v => sndRec('tap', v, { fade: 60, tag: 'tp' }) || impactSfx({ noiseDur: 0.04, noiseFreq: 900, noiseQ: 1, noiseVol: 0.3 * v, thumpHz: 200, thumpDur: 0.05, thumpVol: 0.2 * v }),   // (v0.58: the showboat helmet tap)
+  tap:     v => sndRec('tap', v, { fade: 60, tag: 'tp' }) || impactSfx({ noiseDur: 0.04, noiseFreq: 900, noiseQ: 1, noiseVol: 0.3 * v, thumpHz: 200, thumpDur: 0.05, thumpVol: 0.2 * v }),   // (the showboat helmet tap)
   slap:    v => sndRec('smack', v * handK(), { fade: 60, tag: 'sl' }) || impactSfx({ noiseDur: 0.09, noiseFreq: 1250, noiseQ: 1, noiseVol: 0.7 * v, thumpHz: 165, thumpDur: 0.09, thumpVol: 0.5 * v }),
   thud:    v => bounceSfx(Math.min(1, 0.7 * v) * 260 * S),
   stomp:   v => sndRec('ground', 0.8 * v, { fade: 150, tag: 'gr' }) || impactSfx({ noiseDur: 0.12, noiseFreq: 260, noiseQ: 0.6, noiseVol: 0.5 * v, thumpHz: 72, thumpDur: 0.2, thumpVol: 1.1 * v }),
@@ -5384,7 +5020,7 @@ const CELEB_SFX = {
   grunt:   () => {},   // (the synthesized grunt buzzed: silent until a recording comes in; the beats stay)
   hit:     () => { shakeKick = Math.max(shakeKick || 0, CELEB.bumpShake * 0.5); tackleSfx(false); },
   bighit:  () => { shakeKick = Math.max(shakeKick || 0, CELEB.bumpShake); tackleSfx(true); },
-  smash:   v => { shakeKick = Math.max(shakeKick || 0, CELEB.bumpShake * (0.6 + v)); tackleSfx(v >= 0.9); sndRec('boulder', 0.8 * v, { fade: 200, tag: 'sm' }) || impactSfx({ noiseDur: 0.16, noiseFreq: 240, noiseQ: 0.6, noiseVol: 0.6 * v, thumpHz: 58, thumpDur: 0.28, thumpVol: 1.2 * v }); },   // (v0.40: two men meeting at full speed; celebFxMen adds the impact ring)
+  smash:   v => { shakeKick = Math.max(shakeKick || 0, CELEB.bumpShake * (0.6 + v)); tackleSfx(v >= 0.9); sndRec('boulder', 0.8 * v, { fade: 200, tag: 'sm' }) || impactSfx({ noiseDur: 0.16, noiseFreq: 240, noiseQ: 0.6, noiseVol: 0.6 * v, thumpHz: 58, thumpDur: 0.28, thumpVol: 1.2 * v }); },   // (two men meeting at full speed; celebFxMen adds the impact ring)
   boom:    v => { const g = celebGen; sndRec('boulder', 0.7 * v, { fade: 250, tag: 'bm' }) || impactSfx({ noiseDur: 0.3, noiseFreq: 190, noiseQ: 0.6, noiseVol: 0.7 * v, thumpHz: 60, thumpDur: 0.4, thumpVol: 1.2 * v }); setTimeout(() => g === celebGen && sweepSfx(3200, 5200, 2400, 0.55, 0.14 * v, 0.6, 'crackle'), 120); },
   shutter: v => { const g = celebGen; CELEB_SFX.snap(v); setTimeout(() => g === celebGen && CELEB_SFX.snap(0.7 * v), 70); },   // (no shutter recording yet)
   flash:   v => CELEB_SFX.snap(0.6 * v),   // (no flash-pop recording yet: a soft snap)
@@ -5397,10 +5033,10 @@ const CELEB_SFX = {
   scream:  v => sndRec('yell', v, { ms: 1250, fade: 300, tag: 'y' }),   // (the scream move's beat had no sound until now)
   jeer:    (v, fav) => { if (crowdQuiet()) return; if (fav && fav !== MATCH.home) { if (booGate(Math.min(1, v * gameImpact()), false)) sndRec('jeer', v, { ms: 4800, fade: 900, in: 150 }); } else crowdCheer(Math.min(1, 0.6 * v), fav, false, true); },   // (a taunt at the stand: the home crowd boos a road player; a home player's own fans cheer it)
   gasp:    v => { if (!crowdQuiet()) sndRec('gasp', v, { fade: 500, in: CROWD_IMPACT.popIn }); },
-  swell:   (v, fav) => { crowdCheer(Math.min(1, v), fav, false, true); if (v >= 1) crowdChant(2); },   // (v0.51: the home crowd turned up, louder each time)
+  swell:   (v, fav) => { crowdCheer(Math.min(1, v), fav, false, true); if (v >= 1) crowdChant(2); },   // (the home crowd turned up, louder each time)
   pop:     (v, fav) => crowdPop(v, fav),
   post:    (v, fav) => postShake(v, fav),
-  pencil:  v => sndRec('pencil', v, { ms: SND_USE.pencilMs, fade: 160, at: sndRnd() * SND_USE.penAt }),   // (v0.43: a pencil line scratched on paper)
+  pencil:  v => sndRec('pencil', v, { ms: SND_USE.pencilMs, fade: 160, at: sndRnd() * SND_USE.penAt }),   // (a pencil line scratched on paper)
   bell:    v => sndRec('bell', 0.8 * v, { ms: 1400, fade: 500, tag: 'cb' }),   // (a bell rung: the recorded school bell)
   click:   v => sndRec('click', v, { tag: 'cc' }),   // (a key turned in a lock: the recorded click)
   chop:    v => { sndRec('whoosh2', 0.5 * v, { ms: 160, fade: 60, tag: 'ch' }) || sweepSfx(700, 2200, 500, 0.14, 0.2 * v, 1.4, 'chopw'); const g = celebGen; setTimeout(() => g === celebGen && impactSfx({ noiseDur: 0.06, noiseFreq: 900, noiseQ: 1.2, noiseVol: 0.55 * v, thumpHz: 140, thumpDur: 0.1, thumpVol: 0.6 * v }), 90); },   // (an axe biting wood)
@@ -5415,7 +5051,7 @@ function postShake(amp = 1, fav) {
 const celebDbg = { sfx: '', at: 0 };   // (the last one fired: the celebration test panel's readout)
 function celebSfx(spec, fav) {
   const [n, x, fl] = String(spec).split(':'), f = CELEB_SFX[n];
-  if (n === 'slflash') { if (SL.on && typeof slFlash === 'function') slFlash(x ? +x : 3); return; }   // (v0.51: the sideline cameras flash on the beat; host only: slFlash checks, the event reaches replays and the guest)
+  if (n === 'slflash') { if (SL.on && typeof slFlash === 'function') slFlash(x ? +x : 3); return; }   // (the sideline cameras flash on the beat; host only: slFlash checks, the event reaches replays and the guest)
   if (!f || (typeof VOL === 'function' && VOL() <= 0)) return;
   celebDbg.sfx = n; celebDbg.at = performance.now();
   celebSndOn = true; try { f(x ? +x : 1, fav, fl); } catch (e) {} celebSndOn = false;
@@ -5423,11 +5059,11 @@ function celebSfx(spec, fav) {
 // --- the crowd at a celebration (celebFxTick, 07): it rises while he builds up, pops on the move's peak (not the whistle), and chants on the biggest
 // ones. All of it goes through crowdCheer / crowdClimax (home cheers, the road team gets the boos with its own fans under them). Tunables: CELEB.crowd.
 let crowdDuckUntil = 0, chantUntil = 0;
-let celebSndOn = false, celebGen = 0, celebHushed = false; const CELEB_SRC = new Set();   // (celebHushed, v0.81: set by celebHush, cleared by celebBegin / celebReset: celebFxMen fires nothing while set; CELEB_SRC = sounds a celebration started, celebGen = a counter its timeouts check)
+let celebSndOn = false, celebGen = 0, celebHushed = false; const CELEB_SRC = new Set();   // (celebHushed, set by celebHush, cleared by celebBegin / celebReset: celebFxMen fires nothing while set; CELEB_SRC = sounds a celebration started, celebGen = a counter its timeouts check)
 const crowdDuck = () => performance.now() < crowdDuckUntil ? CELEB.crowd.duck : 1;   // (the weather loops drop under the pop)
 const crowdQuiet = () => tut || (results && !reelLoud()) || (typeof simGame !== 'undefined' && simGame);
 function crowdPop(k = 1, fav) {   // a short burst on top of whatever is going (the road team's: an ooh)
-  if (indoorOn()) return;   // (v0.76: no crowd in the practice gym)
+  if (indoorOn()) return;   // (no crowd in the practice gym)
   if (crowdQuiet()) return;
   const lv = Math.min(1, k * CELEB.crowdK);
   if (fav && fav !== MATCH.home) { oohSfx(0.35 + 0.3 * lv); return; }
@@ -5436,13 +5072,13 @@ function crowdPop(k = 1, fav) {   // a short burst on top of whatever is going (
   crowdDuckUntil = performance.now() + CELEB.crowd.duckMs;
 }
 function crowdOhh(v = 1) {   // a sack: the deep "OHHH"
-  if (indoorOn()) return;   // (v0.76: no crowd in the practice gym)
+  if (indoorOn()) return;   // (no crowd in the practice gym)
   if (crowdQuiet()) return;
   if (performance.now() - oohAt < 2500) return; oohAt = performance.now();   // (shares the ooh's gap so the two never stack)
   sndRec('gasp', 0.6 + 0.4 * v, { ms: 3200, fade: 700, in: CROWD_IMPACT.popIn });   // (the recorded stadium gasp)
 }
 function crowdChant(bars) {   // the recorded rhythmic chant, bars x 4 beats of the stadium pulse (PULSE.beat) long, fading out (silent if it can't play)
-  if (indoorOn()) return;   // (v0.76: no crowd in the practice gym)
+  if (indoorOn()) return;   // (no crowd in the practice gym)
   const C = CELEB.crowd, now = performance.now(), beat = PULSE.beat, ms = bars * beat * 4;
   if (now < chantUntil) return;
   chantUntil = now + ms; const g = celebGen;
@@ -5450,12 +5086,12 @@ function crowdChant(bars) {   // the recorded rhythmic chant, bars x 4 beats of 
     if (paused || crowdQuiet() || g !== celebGen) return;   // (celebHush since: never starts)
     crowdFx.until = Math.max(crowdFx.until, animNow() + ms);   // (the stands move the whole stretch)
     celebSndOn = true; const ok = sndRec('chant', C.chantVol * SND_USE.chantK, { ms, fade: Math.min(1500, ms * 0.4), in: 300, at: sndRnd() * Math.max(0, SND_USE.chantLen - ms / 1000 - 1) }); celebSndOn = false;
-    if (ok) return;   // (v0.81: no synthesized fallback: the stomp-stomp-clap was the thump)
+    if (ok) return;   // (no synthesized fallback: the stomp-stomp-clap was the thump)
   }, SND_USE.chantIn);
 }
 // phase 'build' (it starts) / 'peak'; hy = its hype 0-1; fav = whose moment; ev = its event ('pick6' = a defensive score)
 function crowdCeleb(phase, hy, fav, ev) {
-  if (indoorOn()) return;   // (v0.76: no crowd in the practice gym)
+  if (indoorOn()) return;   // (no crowd in the practice gym)
   if (crowdQuiet()) return;
   const C = CELEB.crowd, K = CELEB.crowdK, home = fav === MATCH.home, turn = ev === 'pick' || ev === 'pick6' || ev === 'fumRec';
   if (phase === 'build') {
@@ -5481,7 +5117,7 @@ function celebHush(ms = CELEB.hushMs) {
   CELEB_SRC.clear();
 }
 function crowdGroan(level, hush = true) {
-  if (indoorOn()) return;   // (v0.76: no crowd in the practice gym)
+  if (indoorOn()) return;   // (no crowd in the practice gym)
   if (results) return;
   if (hush) { if (performance.now() - groanAt < GROAN_GAP) return; groanAt = performance.now(); }   // (not over and over)
   if (hush) hushUntil = animNow() + 2500;
@@ -5507,8 +5143,8 @@ const playAnt = {};      // anticipation cheers already given this play (air / p
 const ANTICIPATE = { sackAfter: 0.8, sackRange: 4, bigRun: 12, deep: 18, airAt: 0.3, pathMin: 2, pathMax: 70, every: 1100, nearBy: 0.6, lane: 2.5 * YD, cone: 0.35 };   // deep = yards a pass has to travel to build the crowd mid-air; airAt = how far along its flight; path* = yards to the goal line; lane / cone = the width of the runner's open lane (at him / widening per yard ahead)
 // the moment a hyped play is decided in the air or on the ground: a catch brings the roar, a drop or a break-up the groan
 // (your plays: at home the place erupts or sighs; on the road the boos / the home fans' cheers come from crowdCheer)
-function crowdReact(success, bonus = 0) {   // (was a second `crowdMoment`: it hid the game-deciding one above, which never ran)
-  if (indoorOn()) return;   // (v0.76: no crowd in the practice gym)
+function crowdReact(success, bonus = 0) {
+  if (indoorOn()) return;   // (no crowd in the practice gym)
   if (playReact || results || playHype < CROWD_IMPACT.hype) return;
   playReact = true;
   const hype = playHype;
@@ -5548,7 +5184,7 @@ function crowdAnticipate() {
     playAnt.sackAt = now;
     if (MATCH.home === 'you' && th > 0.3) oohSfx(0.5);   // (a gasp only: pressure on the QB never gets a cheer)
   }
-  { const tc = turnCarrier(); if (tc) {   // (v0.70: a pick / fumble return: on its feet from the pick to the whistle, each cheer stacking on the last)
+  { const tc = turnCarrier(); if (tc) {   // (a pick / fumble return: on its feet from the pick to the whistle, each cheer stacking on the last)
     playAnt.big = true;
     if (now - (playAnt.at || 0) > ANTICIPATE.every) { playAnt.at = now; crowdCheer(Math.min(1, turnHype(tc) + 0.1), 'opp', false, true, !playAnt.turn); playAnt.turn = true; }
     return;
@@ -5605,12 +5241,12 @@ function simOoh() {
 }
 let crowdAmb = null, crowdVol = 0;
 const AMBIENTS = [SFX.crowd, 'audio/crowd2.mp3'];   // (each time the loop comes round, the next bed is one of these at random, from a random point)
-const crowdBed = f => bedLoop(f, { once: true, xfade: 0 });   // (v0.79: the two alternating beds are bed loops played once through: their own cross-fade below makes the seam)
+const crowdBed = f => bedLoop(f, { once: true, xfade: 0 });   // (the two alternating beds are bed loops played once through: their own cross-fade below makes the seam)
 // a play that drags on (the QB keeps it alive, a long return, a scramble drill) keeps building the noise: past `at` s after the snap the hum
 // rises over `ramp` s up to `max`, then the crowd cheers (home) or boos (away) once
 const CROWD_LONG = { at: 4, ramp: 8, max: 0.65, burst: 0.55 };
 const longPlayHype = () => ['pocket', 'run', 'flight', 'loose', 'fumble', 'picked'].includes(state) && !kickoffPlay && patMode === null ? CROWD_LONG.max * Math.max(0, Math.min(1, (clock - CROWD_LONG.at) / CROWD_LONG.ramp)) : 0;
-// v0.70: a turnover being returned (a pick, a scooped fumble): the defense carries it, so the moment is the OTHER side's ('opp' in MATCH's terms). It builds
+// a turnover being returned (a pick, a scooped fumble): the defense carries it, so the moment is the OTHER side's ('opp' in MATCH's terms). It builds
 // from the instant he has it and is held to the whistle, louder the nearer he gets (CROWD_SFX.turn = where it starts, turnClose = yd out it starts rising)
 const turnCarrier = () => patMode === null && !kickoffPlay && ['picked', 'run', 'loose', 'fumble'].includes(state) ? allPlayers().find(p => p.hasBall && p.team === 'def') || null : null;
 const turnHype = c => Math.min(1, CROWD_SFX.turn + (1 - CROWD_SFX.turn) * Math.max(0, Math.min(1, 1 - c.x / (CROWD_SFX.turnClose * YL))));
@@ -5637,13 +5273,13 @@ function liveHype0() {
 }
 function updateCrowd(dt) {
   try {
-    const on = !results && !showKeys && !indoorOn(), inGame = on;   // (v0.76: the gym is quiet)   // (the ambience plays only during the game: it fades out on the menu screens)
+    const on = !results && !showKeys && !indoorOn(), inGame = on;   // (the gym is quiet)   // (the ambience plays only during the game: it fades out on the menu screens)
     // leaving the game for a menu: any cheer or boo still going stops with it
     if (!results !== updateCrowd.inGame) {
       updateCrowd.inGame = !results;
-      if (results) { for (const c of [...CHEERS, ...BOOS, DISAPPOINT, SFX.boo]) for (const k of ['', '#big', '#road', '#pop']) fadeSfx(c + k, CROWD_IMPACT.menuFade); cheerUntil = 0; crowdFx.until = 0; }   // (v0.70: faded, never cut)
+      if (results) { for (const c of [...CHEERS, ...BOOS, DISAPPOINT, SFX.boo]) for (const k of ['', '#big', '#road', '#pop']) fadeSfx(c + k, CROWD_IMPACT.menuFade); cheerUntil = 0; crowdFx.until = 0; }   // (faded, never cut)
     }
-    // (v0.79: paused / key sheet / off the tab / another window = silent at once and nothing restarts; back = a fade in from 0)
+    // (paused / key sheet / off the tab / another window = silent at once and nothing restarts; back = a fade in from 0)
     if (paused || showKeys || sndQuietNow() || hushed) { if (!updateCrowd.q) { updateCrowd.q = true; crowdHush(); } return; }
     updateCrowd.q = false;
     if (!crowdAmb) {
@@ -5662,8 +5298,8 @@ function updateCrowd(dt) {
     const base = CROWD_SFX.base + CROWD_SFX.tense * Math.max(0, tense) + CROWD_SFX.red * red;
     let target = base + (CROWD_SFX.peak - base) * Math.max(h >= 0 ? h : -h * CROWD_IMPACT.road, fx);
     if (animNow() < hushUntil) target = CROWD_SFX.quiet;   // the groan: the place goes quiet for a beat
-    if (CROWD_AI.on || CROWD_ST.layOn || CROWD_ST.lp < 21900) target = crowdAiTick(dt, target, on, base);   // (sound job E: the crowd logic's scene, layers and snap latch; off = untouched)
-    if (hsHalfQuiet()) target = HALF_CROWD;   // (v0.81 halftime: the idle crowd, very quiet)
+    target = crowdAiTick(dt, target, on, base);   // (the crowd logic's scene, layers and snap latch; off = untouched)
+    if (hsHalfQuiet()) target = HALF_CROWD;   // (the idle crowd, very quiet)
     if (!on) target = 0;
     crowdVol += Math.max(-CROWD_SFX.fall * dt * (on ? 1 : 3), Math.min(CROWD_SFX.rise * dt, target - crowdVol));
     const a = crowdAmb[crowdAmb.cur], xf = CROWD_SFX.xfade; let b = crowdAmb[1 - crowdAmb.cur];
@@ -5678,11 +5314,11 @@ function updateCrowd(dt) {
     for (const e of crowdAmb) {
       if (e.paused) continue;
       const d = isFinite(e.duration) ? e.duration : Infinity, t = e.currentTime;
-      sfxGain(e, Math.max(0, Math.min(1, crowdVol * volOf('crowd') * duck * Math.sqrt(Math.max(0, Math.min(1, (t - (e.startAt || 0)) / xf, (d - t) / xf))))) * crowdEnv(e.file, t));   // (sound job D2: both beds evened out to CROWD_BED.ref; a decoded bed takes > 1, an element stops at 1)
+      sfxGain(e, Math.max(0, Math.min(1, crowdVol * volOf('crowd') * duck * Math.sqrt(Math.max(0, Math.min(1, (t - (e.startAt || 0)) / xf, (d - t) / xf))))) * crowdEnv(e.file, t));   // (both beds evened out to CROWD_BED.ref; a decoded bed takes > 1, an element stops at 1)
     }
   } catch (e) { /* no audio available */ }
 }
-function crowdHush() {   // (v0.79) the beds and the layers paused at once, gain 0, waiting reactions dropped; updateCrowd fades them back in from 0
+function crowdHush() {   // the beds and the layers paused at once, gain 0, waiting reactions dropped; updateCrowd fades them back in from 0
   crowdVol = 0;
   if (crowdAmb) for (let i = 0; i < crowdAmb.length; i++) { const e = crowdAmb[i]; if (e) try { sfxGain(e, 0); e.pause(); } catch (er) {} }
   for (let i = 0; i < CROWD_LAY_K.length; i++) { const L = CROWD_LAY[CROWD_LAY_K[i]]; L.v = 0; if (L.h) try { sfxGain(L.h, 0); L.h.pause(); } catch (er) {} }
@@ -5693,7 +5329,7 @@ function crowdHush() {   // (v0.79) the beds and the layers paused at once, gain
 // each play; annSit's formulas lifted, never called) and the state carried between plays (CROWD_ST: energy, momentum, restless, carry, tension). Scenes
 // (CROWD_SCENE) shape the hum between reactions (bed level x, low-pass, up to two looping layers cut from existing clips through bedLoop, never playSfx);
 // reactions (CROWD_EV) go through the existing crowd functions, CROWD_AI.lag ms late. Home / road in MATCH's terms only (crowdOffFav / crowdDefFav).
-// Sound and the stands' looks only: it reads the game, never writes it. Rolls: sndRnd only. CROWD_AI.on false = the old flat crowd exactly (tunables beside
+// Sound and the stands' looks only: it reads the game, never writes it. Rolls: sndRnd only
 // CROWD_SFX). Online: scenes run on each device from the snapshot's state; one-shot reactions only on the host (they reach the guest as crowdCheer /
 // playSfx events). Off: tutorial, sims, the gym, menus, the muted reel, the cold open, league tapes, practice drills (crowdAiLive).
 const CROWD_CTX = { hk: '', ak: '', dirty: true, real: false, stakes: 0.3, rival: false, mood0: 0.5, split: false, road: 0.15, e0: 0.5 };
@@ -5702,7 +5338,7 @@ const CROWD_SIT = { down: 1, dist: 10, db: 'm', toGo: 75, zone: 'mid', mar: 0, q
 const CROWD_ST = { energy: 0.5, momentum: 0, restless: 0, carry: 0, tension: 0, playTension: 0, scene: 'normal', bedK: 1, lp: 22000, st: '', hOffSnap: false, peak: 0,
   stunUntil: 0, lullUntil: 0, minMar: 0, drought: false, cameBack: false, osAt: 0, osLast: '', waveAt: 0, booAt: 0, nr: 0, nrAt: 0, layOn: false,
   koG: null, koK: null, koQ: 0, koBig: false, tailV: 0, injOn: false, murUntil: 0, lastScore: '', t: 0, lastFire: '', lastFav: '' };
-// layers: a looping stretch of one of the LONG crowd files (v0.79: never a short one-shot clip: a window under CROWD_AI.minLoopS warns), started at a random
+// layers: a looping stretch of one of the LONG crowd files (never a short one-shot clip: a window under CROWD_AI.minLoopS warns), started at a random
 // spot (sndRnd) and shaped by level k, low-pass lp and playback rate r so the scenes still differ (h = its bedLoop handle, made on first use; v = level now,
 // t = this frame's target). Booing / jeering are one-shots now (a scene's os: CROWD_OS), never a loop.
 const CROWD_LAY = {
@@ -5751,8 +5387,8 @@ const CROWD_EV = {
   kick:    [['pop', 0.4, 'h'],    ['groan', 0.3, 'h']],    // a field goal / PAT made (the old cheer stays: this is on top)
   kickMiss:[['groan', 0.5, 'h'],  null],                   // (the visitors' miss already gets the sarcastic cheer)
   conv3l:  [null,                 ['groan', 0.5, 'h']],    // the visitors convert a third and long: the deflated groan
-  conv:    [['pop', 0.45, 'h'],   ['groan', 0.35, 'h']],   // (v0.79) any other third / fourth down converted
-  stop3:   [['cheer', 0.45, 'h'], null],                   // (v0.79) a third-down stop by the home defense
+  conv:    [['pop', 0.45, 'h'],   ['groan', 0.35, 'h']],   // any other third / fourth down converted
+  stop3:   [['cheer', 0.45, 'h'], null],                   // a third-down stop by the home defense
   swing:   [['pop', 0.8, 'h'],    null],                   // a takeaway / score that flips the momentum to the home team: one tier more
   fail:    [['boo', 0.3, 'h'],    null],                   // a home failure in a restless building
   sarc1:   [['sarc', 0.4, 'h'],   null],                   // the first home first down after long futility
@@ -5766,11 +5402,11 @@ const crowdAwayKey = () => (MATCH.home === 'you' ? MATCH.opp : MATCH.you);
 const crowdHomeMar = () => (MATCH.home === 'you' ? game.blue - game.red : game.red - game.blue);
 const crowdHost = () => !(typeof ONL !== 'undefined' && ONL.on && ONL.guest);
 function crowdAiLive() {   // the crowd logic runs (a game on the field with its crowd)
-  return CROWD_AI.on && !!game && !tut && !results && !hsHalfQuiet() && !showKeys && !indoorOn() && !crowdQuiet() && !LG_SAND && !(typeof CO !== 'undefined' && CO)
+  return !!game && !tut && !results && !hsHalfQuiet() && !showKeys && !indoorOn() && !crowdQuiet() && !LG_SAND && !(typeof CO !== 'undefined' && CO)
     && !(typeof pracLive === 'function' && pracLive()) && state !== 'sim';
 }
-const crowdRel = () => (CROWD_AI.on && crowdAiLive() ? 1 + CROWD_AI.release * CROWD_ST.playTension : 1);   // (crowdCheer / crowdGroan: the play lands harder on a tense snap)
-const crowdSplitOn = () => CROWD_AI.on && CROWD_CTX.split && crowdAiLive();
+const crowdRel = () => (crowdAiLive() ? 1 + CROWD_AI.release * CROWD_ST.playTension : 1);   // (crowdCheer / crowdGroan: the play lands harder on a tense snap)
+const crowdSplitOn = () => CROWD_CTX.split && crowdAiLive();
 function crowdNewGame() {   // (newGame) a new game (or a save resumed: loadFromSlot runs newGame first): the context is rebuilt on the next frame, the state starts over
   const S = CROWD_ST; CROWD_CTX.dirty = true;
   S.momentum = 0; S.restless = 0; S.carry = 0; S.tension = 0; S.playTension = 0; S.peak = 0; S.stunUntil = 0; S.lullUntil = 0; S.minMar = 0; S.drought = false; S.cameBack = false;
@@ -5850,7 +5486,7 @@ function crowdPlayEnd(text, next, kind, ko, pen) {
   const S = CROWD_SIT, ST = CROWD_ST, A = CROWD_AI, M = A.mom, T = String(text || ''), hOff = ST.hOffSnap, was = S.mar, hm = crowdHomeMar(), pts = hm - was;
   if (pen) { if (!pen.fouled) crowdEv('offset', true); else { const onH = (pen.fouled === 'off') !== hOff; crowdEv('flag', onH, onH ? 1 + 0.5 * ST.peak : 1); } return; }   // (a flag that wipes out a home big play: bigger boos)   // (fouled 'off' = the foul is on the defense)
   if (ko || patMode !== null) {   // (a kickoff / punt return, a PAT: just its kick and the points)
-    if (patMode !== null && kind === 'fgmiss') crowdEv('kickMiss', hOff, 0.6);   // (v0.79: a made PAT = the old polite cheer only, the visitors' near silence)
+    if (patMode !== null && kind === 'fgmiss') crowdEv('kickMiss', hOff, 0.6);
     if (ko) crowdKickEnd(T, next, kind === 'td');
     if (pts) { ST.momentum = Math.max(-1, Math.min(1, ST.momentum + (pts > 0 ? M.score : -M.score) * 0.3)); ST.lastScore = pts > 0 ? 'h' : 'a'; }
     return;
@@ -5880,12 +5516,12 @@ function crowdPlayEnd(text, next, kind, ko, pen) {
   // reactions the old crowd did not have
   if (sack) { if (hOff && S.sk >= 2) crowdEv('sack2', false); else crowdEv('sack', !hOff); }
   else if (hOff && ST.restless > A.restAt && (take || downs || kind === 'punt')) crowdEv('fail', true);
-  if (kind === 'fg') crowdEv('kick', hOff, Math.min(1, (0.6 + 0.4 * ST.playTension) * (0.6 + 0.4 * Math.min(1, ((FIELD - los) / YL + 17) / 50))));   // (v0.79: x the distance)
+  if (kind === 'fg') crowdEv('kick', hOff, Math.min(1, (0.6 + 0.4 * ST.playTension) * (0.6 + 0.4 * Math.min(1, ((FIELD - los) / YL + 17) / 50))));   // (x the distance)
   if (kind === 'fgmiss' && hOff) crowdEv('kickMiss', true);
   if (!hOff && first && S.down === 3 && S.db === 'l') crowdEv('conv3l', false);
-  else if (first && S.down >= 3 && !td) crowdEv('conv', hOff);   // (v0.79: a third / fourth down converted)
+  else if (first && S.down >= 3 && !td) crowdEv('conv', hOff);   // (a third / fourth down converted)
   if (S.down === 3 && !first && !td && !take && !sack && !kind) crowdEv('stop3', !hOff);   // (a third-down stop: the home defense's roar)
-  { const P = CROWD_PL, L = A.live, home = MATCH.home;   // (v0.79 in-play results)
+  { const P = CROWD_PL, L = A.live, home = MATCH.home;
     if (!kind && !sack && P.air >= L.airMin && gain === 0 && !first && !nearM) { if (hOff) crowdQ('ooh', 0.3 + 0.2 * Math.min(1, P.air / L.airFull), home); else crowdQ('cheer', 0.35, home); }   // (an incompletion after a real throw)
     else if (P.press >= 0.6 && P.esc && hOff && gain >= 10) crowdQ('cheer', 0.35, home);   // (the home QB got out of it and made something)
     if (!td && !take && !kind && ST.peak >= L.breakPeak && gain >= 15) crowdQ(hOff ? 'ooh' : 'cheer', 0.35, home);   // (a breakaway caught from behind: the sigh / the relief)
@@ -6037,7 +5673,7 @@ function crowdAiTick(dt, target, on, base) {
     if (sc !== 'stunned' && sc !== 'injury' && sc !== 'carry' && sc !== 'victory') target *= bedK;
     // one-shots of the scenes (the host only: they reach the guest as events)
     if (crowdHost() && !paused) {
-      if (D.os && pre && now >= ST.osAt) { const g0 = ST.osAt; ST.osAt = now + (A.osGap[0] + sndRnd() * (A.osGap[1] - A.osGap[0])) * 1000; if (g0) crowdOsFire(D.os, D.ov * (0.6 + 0.4 * ten)); }   // (v0.79: the first chance only arms the gap)
+      if (D.os && pre && now >= ST.osAt) { const g0 = ST.osAt; ST.osAt = now + (A.osGap[0] + sndRnd() * (A.osGap[1] - A.osGap[0])) * 1000; if (g0) crowdOsFire(D.os, D.ov * (0.6 + 0.4 * ten)); }   // (the first chance only arms the gap)
       if (sc === 'party' && pre && now - ST.waveAt > A.waveS * 1000 && !liteOn()) { ST.waveAt = now; crowdFx.wave = animNow(); }
     }
     if (D.hop && !liteOn() && (pre || sc === 'kickBuild')) { const an = animNow(); crowdFx.level = Math.max(an < crowdFx.until ? crowdFx.level : 0, D.hop); crowdFx.until = Math.max(crowdFx.until, an + 300); }
@@ -6061,7 +5697,7 @@ function crowdAiTick(dt, target, on, base) {
     } else if (L.h && !L.h.paused) L.h.pause();
   }
   ST.layOn = any;
-  // the tail (v0.79): a level never drops at once; it settles over tailS (longer for a bigger peak / stakes), never faster than fallMin; the hushes are exempt
+  // the tail: a level never drops at once; it settles over tailS (longer for a bigger peak / stakes), never faster than fallMin; the hushes are exempt
   if (live && !(sc === 'injury' || sc === 'stunned' || sc === 'kickHush' || sc === 'lull')) {
     if (target >= ST.tailV) ST.tailV = target;
     else {
@@ -6074,7 +5710,7 @@ function crowdAiTick(dt, target, on, base) {
   if (crowdAmb) for (let i = 0; i < 2; i++) { const b = crowdAmb[i]; if (!b) continue; const c = b._clp || 22000; if (Math.abs(c - ST.lp) > c * 0.03) { b._clp = ST.lp; b.lp(ST.lp >= 21000 ? null : ST.lp, A.fade / 3); } }
   return target;
 }
-const crowdAiLine = () => { const S = CROWD_ST; return `CROWD ${CROWD_AI.on ? S.scene : 'off'} e${S.energy.toFixed(2)} m${S.momentum >= 0 ? '+' : ''}${S.momentum.toFixed(2)} t${S.tension.toFixed(2)} pt${S.playTension.toFixed(2)} st${CROWD_CTX.stakes.toFixed(2)}${CROWD_CTX.split ? ' split' : ''}`; };
+const crowdAiLine = () => { const S = CROWD_ST; return `CROWD ${S.scene} e${S.energy.toFixed(2)} m${S.momentum >= 0 ? '+' : ''}${S.momentum.toFixed(2)} t${S.tension.toFixed(2)} pt${S.playTension.toFixed(2)} st${CROWD_CTX.stakes.toFixed(2)}${CROWD_CTX.split ? ' split' : ''}`; };
 let los, down, lineToGain, nextLos, nextDown, nextLtg;
 let camX = 33 * YD, camY = MID, zoom = 0.3;
 const keys = {}, lastTap = {};

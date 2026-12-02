@@ -338,7 +338,7 @@ function drawCareer() {
   wsLgRowDraw(WS_LG_ROW.full);
 }
 // touch screens: a hidden text input takes the focus so the phone's keyboard comes up for the name fields
-let KB_TOUCH = IS_MOBILE;   // (v0.87: the same guess as the touch controls, not 'ontouchstart' (a touch-screen laptop typed through a phone keyboard); devInputFix corrects both)
+let KB_TOUCH = IS_MOBILE;   // (the same guess as the touch controls, not 'ontouchstart' (a touch-screen laptop typed through a phone keyboard); devInputFix corrects both)
 let kbIn = null;
 let KB_T = null;   // another text field using the same hidden input (the trade search): { get, set(v), done(key) }; null = the career name fields
 function kbSync() {
@@ -348,7 +348,7 @@ function kbSync() {
   kbIn.value = career[career.focus] || '';
   kbIn.focus({ preventScroll: true });
 }
-window.addEventListener('touchend', e => { if (e.isTrusted && KB_TOUCH && KB_T && kbIn && document.activeElement !== kbIn) try { kbIn.focus({ preventScroll: true }); } catch (x) {} }, true);   // (playtest 2: a field opened by this tap gets the focus again inside the tap's own end, which is what phones need to show the keyboard)
+window.addEventListener('touchend', e => { if (e.isTrusted && KB_TOUCH && KB_T && kbIn && document.activeElement !== kbIn) try { kbIn.focus({ preventScroll: true }); } catch (x) {} }, true);   // (a field opened by this tap gets the focus again inside the tap's own end, which is what phones need to show the keyboard)
 function kbSetup() {
   kbIn = document.createElement('input');
   kbIn.type = 'text'; kbIn.maxLength = 14; kbIn.autocomplete = 'off'; kbIn.autocapitalize = 'words'; kbIn.spellcheck = false; kbIn.enterKeyHint = 'next';
@@ -388,7 +388,7 @@ function drawQuickCareer() {
   menuBtn(QC.go, 'START ▸', IN_GAME_PAPER.green, 26);
   wsLgRowDraw(WS_LG_ROW.quick);
 }
-// v0.77: every new franchise = name -> locker (the questionnaire's locker page alone) -> franchise 2+ one card: ROOKIE (the field tutorial, the setup questions after game 1) or
+// every new franchise = name -> locker (the questionnaire's locker page alone) -> franchise 2+ one card: ROOKIE (the field tutorial, the setup questions after game 1) or
 // VETERAN (everything open, no notes or tours, a "same settings?" card). The first franchise ever skips the card and is ROOKIE (ftFirstEver).
 const QC_PATH = { rook: { x: 412, y: 150, w: 220, h: 160 }, vet: { x: 648, y: 150, w: 220, h: 160 } };   // (inside QC.card)
 const ftFirstEver = () => { let seen = false; try { seen = !!localStorage.getItem(FT_KEY); } catch (e) {} return !seen && !slotMetas().some(m => m); };
@@ -449,7 +449,7 @@ let FT_PATH = null;   // the new-franchise card's answer: 'rookie' | 'vet' (null
 function ftCareer() {   // (end of careerStart)
   let seen = false; try { seen = !!localStorage.getItem(FT_KEY); } catch (e) {}
   const rook = FT_PATH ? FT_PATH === 'rookie' : !seen; career.ftAsk = false; FT_PATH = null;
-  LEAGUE.ft = rook ? ftFresh() : null; if (!rook) career.unlockAll = true; LEAGUE.unl = rook ? unlFresh() : null; if (rook) { ftFirstOpp(); ftRookieFresh(); }   // (v0.77: ROOKIE opens the off-field screens on the UNLOCKS table) ftLog('new franchise: ' + (rook ? 'ROOKIE, field tutorial on' : 'VETERAN, everything open'));
+  LEAGUE.ft = rook ? ftFresh() : null; if (!rook) career.unlockAll = true; LEAGUE.unl = rook ? unlFresh() : null; if (rook) { ftFirstOpp(); ftRookieFresh(); }   // (ROOKIE opens the off-field screens on the UNLOCKS table) ftLog('new franchise: ' + (rook ? 'ROOKIE, field tutorial on': 'VETERAN, everything open'));
 }
 function ftFirstOpp() {   // (A11: a ROOKIE's first game is never against a very good team: a week-17 opponent over FIELD_TUT.firstOpp trades places with a fitting team from another week-17 game)
   if (!season || !season.sched) return; const w = season.week, wk = season.sched[w - 1], me = season.team, R = FIELD_TUT.firstOpp; if (!wk) return;
@@ -493,7 +493,7 @@ const ftSimLock = () => (!!results && campDue()) ||   // (a camp waiting greys S
 const ftDefWait = () => !!(LEAGUE && LEAGUE.ft && (LEAGUE.ft.def == null || LEAGUE.ft.def === 'no1') && !career.unlockAll && !ftNoLock() && season && !exhibition && !tut && !ONL.on);   // (A4: their drives wait for the defense card)
 function simDefOn() { return SETTINGS.simDefense || ftDefWait(); }   // (SIM DEFENSE for this franchise's games: the setting, or the unanswered defense card)
 function ftClearAsk() { if (FT.ask) ftLog('defense card dropped'); FT.ask = 0; FT.args = null; }   // (leaving / loading / a new game: the card is asked again on their next drive)
-function ftEaseCount() { const F = LEAGUE && LEAGUE.ft; if (F && F.y0 != null && LEAGUE.year === F.y0 + 1 && !exhibition && !tut && !LG_SAND && season && !season.offseason && !SETTINGS.simDefense && !career.unlockAll && !career.ftSkip) F.eg = (F.eg || 0) + 1; }   // (v0.80: year 2's games he plays defense in, for dynEase)
+function ftEaseCount() { const F = LEAGUE && LEAGUE.ft; if (F && F.y0 != null && LEAGUE.year === F.y0 + 1 && !exhibition && !tut && !LG_SAND && season && !season.offseason && !SETTINGS.simDefense && !career.unlockAll && !career.ftSkip) F.eg = (F.eg || 0) + 1; }   // (year 2's games he plays defense in, for dynEase)
 function ftNewGame() { ftEaseCount(); ftClearAsk(); FT.pips.length = 0; FT.dmId = ''; FT.oN = ''; FT.bs = {}; FT.bf = ''; FT.chk = 0; FT.inPlay = false; FT.play = FT.defP = null; FT.vis = false; FT.step = ''; FT.slowT = -1; const F = LEAGUE && LEAGUE.ft; if (F && !LG_SAND) { F.drive = 0; F.play = 0; F.side = ''; } }   // (newGame: a real new game, A2)
 const ftDefLock = () => !!(LEAGUE && LEAGUE.ft && (LEAGUE.ft.def == null || LEAGUE.ft.def === 'no1') && !career.unlockAll && !ftNoLock());
 const ftNoRisk = (n = 2) => !!(LEAGUE && LEAGUE.ft && LEAGUE.ft.g < n && !career.unlockAll && !exhibition && !tut && !ONL.on);   // (n = the first tutorial game that follows the saved setting: injuries / extreme weather 2, flags / booth review 3; the saved settings are left alone)
@@ -537,7 +537,7 @@ function ftSnapHold(dt) {   // (A6: aiPre waits while a pre-snap defense note is
 }
 function ftDefHelp(d) { const F = LEAGUE && LEAGUE.ft; return !!F && ftOn() && F.g === 1 && (F.dd || 0) <= 1 && d === ud && FIELD_TUT.defHelp > 0; }   // (A6: game 1's first defensive drive: your steered man leans toward his man)
 function ftSnap() {   // (the snap wrapper, still in 'pre'): count the play, pick what it teaches
-  if (FT.inPlay || !ftOn()) return; FT.inPlay = true; FT.sn = (FT.sn || 0) + 1; game.ftPl = 1; FT.seen = false; FT.s2 = ''; FT.rem = ''; FT.thrown = false; FT.pk2 = 0; const F = LEAGUE.ft;
+  if (FT.inPlay || !ftOn()) return; FT.inPlay = true; FT.tk = null; FT.sn = (FT.sn || 0) + 1; game.ftPl = 1; FT.seen = false; FT.s2 = ''; FT.rem = ''; FT.thrown = false; FT.pk2 = 0; const F = LEAGUE.ft;
   if (!aiOff() && patMode == null) { F.play++; F.pt = (F.pt || 0) + 1; FT.play = ftRunHead(); ftLog('snap: drive ' + F.drive + ' play ' + F.play + (FT.play ? ' (' + FT.play + ' cued if he carries it)' : '')); }
   else if (aiOff()) { F.dsn = (F.dsn || 0) + 1; FT.hold0 = 0; FT.play = FT.defP; ftLog('snap: defense ' + F.dsn + (FT.play ? ' ' + FT.play : '')); }
 }
@@ -545,6 +545,17 @@ function ftNear(c, team) {   // nearest man of a team to c (no garbage); FT.nd =
   let best = null, bd = Infinity; const L = allPlayers();
   for (let i = 0; i < L.length; i++) { const d = L[i]; if (d === c || d.team !== team) continue; const q = Math.hypot(d.x - c.x, d.y - c.y); if (q < bd) { bd = q; best = d; } }
   FT.nd = bd; return best;
+}
+const ftTkOk = (p, c) => !!p && !p.action && !(p.stunUntil > clock) && !p.hasBall && blockersOn(p, c).length === 0;   // (on his feet, nobody on him)
+function ftTackler(c, team) {   // the man most likely to make the tackle soon: free, ahead of the carrier, the soonest pursuit meeting inside FIELD_TUT.tapMeetS; kept for the note's life (FT.tk)
+  if (FT.tk && FT.tk.team === team && ftTkOk(FT.tk, c)) return FT.tk;
+  const L = allPlayers(), dir = c.team === 'off' ? 1 : -1, vx = c.vx || dir, vy = c.vy || 0; let best = null, bt = FIELD_TUT.tapMeetS;
+  for (let i = 0; i < L.length; i++) {
+    const p = L[i]; if (p === ud || p.team !== team || (p.x - c.x) * vx + (p.y - c.y) * vy <= 0 || !ftTkOk(p, c)) continue;
+    const o = ownTop(p), m = pursuitPoint(p, c, isFinite(o) && o > 0 ? o : (p.top || 7 * YD), dir, 1, PP_TK);
+    if (m.met && m.t < bt) { bt = m.t; best = p; }
+  }
+  return FT.tk = best;
 }
 function ftNearRec(d) { let best = null, bd = Infinity; for (let i = 0; i < recs.length; i++) { const r = recs[i], q = Math.hypot(r.x - d.x, r.y - d.y); if (q < bd) { bd = q; best = r; } } return best; }
 function ftShow(step, live, ap, kL, kT, lab, note) {
@@ -560,7 +571,8 @@ function ftSpec() {   // this step's prompt (false = none)
   if (F.g >= 2 && ftSpec2(F, k, ko)) return true;
   // the kick meters: your field goal / PAT (one beat), then your punt and kickoff (the reticle's GO first)
   if (state === 'kick' && k && !k.punt && !k.kickoff && !aiOff() && ftLeft('kick')) {
-    if (k.phase === 'power' || k.phase === 'aim') { FT.kSeen = true; ftShow('kick:' + k.phase, false, null, 'press', 'press', k.phase === 'power' ? 'STOP' : 'IN GREEN', k.phase === 'power' ? 'Yellow: more leg, less aim' : 'Stop it in the green'); FT.sx = W / 2 + 300; FT.sy = TOP_BAR + (k.phase === 'power' ? 32 : 84); return true; }
+    const ph = kickPh();
+    if (ph) { FT.kSeen = true; ftShow('kick:' + ph, false, null, 'press', 'press', ph === 'power' ? 'STOP' : 'IN GREEN', ph === 'power' ? 'Yellow: more leg, less aim' : 'Stop it in the green'); FT.sx = W / 2 + 300; FT.sy = TOP_BAR + (ph === 'power' ? 32 : 84); return true; }
     if (FT.kSeen && k.phase !== 'enter') { FT.kSeen = false; ftDone('kick'); }
     return false;
   }
@@ -617,13 +629,13 @@ function ftSpec() {   // this step's prompt (false = none)
     const id = FT.play || FT.defP;
     if (!ftLeft(id)) return false;   // (done this play: nothing more until the next lesson)
     if (id === 'd1') {
-      if (!FT_DB()) { ftShow('d1:tap', state !== 'pre', lbM, 'press', 'press', 'TAP HIM', 'Pick the man you play'); FT.tap = 'press'; return true; }   // (v0.80: the hand / cursor sits on the defender)
+      if (!FT_DB()) { ftShow('d1:tap', state !== 'pre', lbM, 'press', 'press', 'TAP HIM', 'Pick the man you play'); FT.tap = 'press'; return true; }   // (the hand / cursor sits on the defender)
       if (ftAnyKey(dkeys)) { ftDone('d1'); return false; }
       ftShow('d1:move', state !== 'pre', ud, 'keys', 'joystick', 'MOVE', 'Stay with your man'); FT.keys = FT_K4; FT.dir = ftDir(MIRROR, 0); return true;
     }
     if (id === 'd2' && state === 'pre' && ftReh('d2')) return true;
     if (id === 'd3' && state === 'pre' && (ud === sT || ud === sB) && ftReh('d3')) return true;
-    if (id === 'd2' && state === 'run' && runner && runner.hasBall) {   // (v0.80: game 1 = the hit stick; the dive tackle + the mid-play switch moved to game 2 = d4)
+    if (id === 'd2' && state === 'run' && runner && runner.hasBall) {   // (game 1 = the hit stick; the dive tackle + the mid-play switch moved to game 2 = d4)
       const dU = Math.hypot(ud.x - runner.x, ud.y - runner.y);
       if (FT.step === 'd2:hit' && ud.action) { ftDone('d2'); return false; }
       if (dU < FIELD_TUT.tackleYd * YD) { ftShow('d2:hit', true, ud, 'key1', 'press', 'HIT', 'Press C to hit stick'); FT.ch = 'C'; return true; }
@@ -644,7 +656,7 @@ const FT_MG_O = { pp: 1, pr: 1 }, FT_MG_C = { cp: 1, cr: 1 };   // (A10: his off
 function ftMarginD(id) { const F = typeof LEAGUE !== 'undefined' && LEAGUE && LEAGUE.ft; if (!(F && F.g === 1 && game && ftOn())) return 0; return FT_MG_O[id] ? game.ftMo || 0 : FT_MG_C[id] ? game.ftMc || 0 : 0; }
 function ftSimNudge() { const F = typeof LEAGUE !== 'undefined' && LEAGUE && LEAGUE.ft; return F && F.g === 1 && game && ftOn() ? (game.ftMc || 0) * FIELD_TUT.margin.simK : 0; }   // (A10: their simmed drives feel the CPU offense nudge, 08 simulateDrive's edge)
 function ftMarginTick() {   // (A10: game 1 judged after every drive: two numbers, his offense -> CPU defense (ftMo), his defense -> CPU offense (ftMc); aim = he wins a close one)
-  const M = FIELD_TUT.margin, F = LEAGUE.ft; if (!M.on || !F || F.g !== 1 || !game) return;
+  const M = FIELD_TUT.margin, F = LEAGUE.ft; if (!F || F.g !== 1 || !game) return;
   if (FT.mg !== game) { FT.mg = game; FT.mSide = F.side; FT.mb = game.blue; FT.mr = game.red; game.ftMo = game.ftMo || 0; game.ftMc = game.ftMc || 0; return; }
   if (F.side === FT.mSide) return;
   const was = FT.mSide; FT.mSide = F.side; if (F.side === 'k' && was !== 'off') return;   // (a kick between their drive and his: judged when his drive starts)
@@ -658,7 +670,7 @@ function ftRushK() { const F = typeof LEAGUE !== 'undefined' && LEAGUE && LEAGUE
 function ftPickAuto() { const F = LEAGUE && LEAGUE.ft; return !!F && ftOn() && F.y0 != null && LEAGUE.year <= F.y0 && !F.pk1; }
 function ftPickUsed() { if (ftPickAuto()) LEAGUE.ft.pk1 = 1; }
 function ftTick(dt) {   // (top of update: every game step)
-  if (!ftOn()) { FT.slowOn = false; FT.slowE = 0; if (campLive()) { campTick(dt); return; } FT.vis = false; FT.step = ''; FT.slowT = -1; return; }   // (v0.77 part 2: a camp runs the board itself)
+  if (!ftOn()) { FT.slowOn = false; FT.slowE = 0; if (campLive()) { campTick(dt); return; } FT.vis = false; FT.step = ''; FT.slowT = -1; return; }   // (part 2: a camp runs the board itself)
   const F = LEAGUE.ft; ftMarginTick();
   { const e = FT.slowE || 0, r = dt / ftSlowK() / Math.max(0.01, FIELD_TUT.slowS); FT.slowE = FT.slowOn ? Math.min(1, e + r) : Math.max(0, e - r); }   // (A1: the held slow eases toward FT.slowOn, real s)
   if (FT.game !== game) { FT.game = game; FT.inPlay = false; FT.play = FT.defP = null; }   // (a resumed / loaded game keeps LEAGUE.ft's drive count: only newGame resets it, ftNewGame)
@@ -677,20 +689,21 @@ function ftTick(dt) {   // (top of update: every game step)
   FT.mute = false; FT.slowOn = false; const sp = ftSpec(); if (FT.mute) { FT.vis = false; FT.step = ''; FT.slowT = -1; return; }
   if (FT.chk > 0) FT.chk--;
   if (sp && FT.vis) { ftBoard(FT.sf); ftNoteTake(); FT.slowOn = !!(FT.live && ftSlowOk()); }   // (A1: a new live lesson holds the slow until done / missed / closed; reminders never slow)
-  if (!sp && FIELD_TUT.latch && FT.step && FT.vis && !ftWhistle() && !FT_KMETER.test(FT.step)) { ftBoard(FT.sf); return; }   // (v0.78: an open note stays up, same spot, until the whistle, even once its moment has passed)
+  if (!sp && FIELD_TUT.latch && FT.step && FT.vis && !ftWhistle() && !FT_KMETER.test(FT.step) && FT.chkF !== FT.sf && !(state !== 'pre' && FT_SNAP_GO.includes(FT.sf))) { ftBoard(FT.sf); return; }   // (an open note stays up, same spot, until the whistle, even once its moment has passed)
   if (!sp) { if (FT.step) { ftLog('close ' + FT.step); if (FT_ONCE.includes(FT.sf)) ftDone(FT.sf); } FT.step = ''; FT.vis = false; if (FT.sf) { FT.sf = ''; FT.ver++; } }
 }
 const FT_KMETER = /^(kick|ko|punt):/;   // (a kick meter's own note goes with its screen, never latched into the kick)
+const FT_SNAP_GO = ['hot', 'aud', 'to', 'tired', 'fourth'];   // (pre-snap notes: closed at the snap, never latched into the play)
 const FT_KPRE = ['enter', 'power', 'aim', 'ready', 'target', 'wait', 'gone', 'flag'];   // (kick phases that are a meter screen / dead ball, not a live play)
 const ftKickLive = () => { const k = state === 'kickoff' ? kickoff : kick; return !!(FT.koMine || kickoffPlay || (k && k.phase && !FT_KPRE.includes(k.phase))); };   // (a kick return / coverage / block try in progress)
 const ftWhistle = () => state === 'done' || state === 'sim' || ((state === 'kickoff' || state === 'kick' || state === 'punt') && !ftKickLive());   // (the play is over / a kick's meter screen: a latched note goes; a live return or coverage keeps it)
 function ftDraw() {   // (draw(), after the world: screen space) the coach's board at its fixed spot; on the field only a ring on the man to watch / tap
   if (FT.ask) return ftAskDraw();
   if (paused || (rec && rec.replaying) || hl || HT) return;
-  if (FT.toast) { const age = uiNow() - FT.toast.t; if (FT.toast.sn == null) FT.toast.sn = FT.sn; if (age > FIELD_TUT.toastMax || (age > FIELD_TUT.toastS && FT.sn !== FT.toast.sn)) FT.toast = null; else {   /* (v0.78: up until the next snap, at least toastS s) */ menuMoving = true; ftNote(FT.toast.text, W / 2 - COACH_NOTE.w * ftNk() / 2, TOP_BAR + 70); } }
+  if (FT.toast) { const age = uiNow() - FT.toast.t; if (FT.toast.sn == null) FT.toast.sn = FT.sn; if (age > FIELD_TUT.toastMax || (age > FIELD_TUT.toastS && FT.sn !== FT.toast.sn)) FT.toast = null; else {   /* (up until the next snap, at least toastS s) */ menuMoving = true; ftNote(FT.toast.text, W / 2 - COACH_NOTE.w * ftNk() / 2, TOP_BAR + 70); } }
   const d0 = ctxDepth;
   try {
-    ftFlowDraw();   // (v0.79: the pips, the check flying to its pip, the old note folding away; was a check that stayed put)
+    ftFlowDraw();   // (the pips, the check flying to its pip, the old note folding away)
     if (campLive()) campDraw();   // (a camp: the HOLD TO SKIP tab)
     ftNoteTake();
     if (FT.dN && (ftOn() || campLive())) {   // the note on screen (FT.dN): readable FIELD_TUT.minShow s from its first paint, check or no check, even once its lesson closed
@@ -698,7 +711,7 @@ function ftDraw() {   // (draw(), after the world: screen space) the coach's boa
       if (FT.oN === FT.dN && fa >= 0 && fa < GHOST.foldS * 1000) {}   // (folding away: ftFlowDraw draws it)
       else if (live || FT.dT == null || now - FT.dT < FIELD_TUT.minShow * 1000) {
         if (FT.dT == null) FT.dT = now;
-        const x = live ? FT.bx : FT.dX, y = live ? FT.by : FT.dY, wk = live ? (now - FT.wT) / (GHOST.writeS * 1000) : 1;   // (v0.79: written in left to right)
+        const x = live ? FT.bx : FT.dX, y = live ? FT.by : FT.dY, wk = live ? (now - FT.wT) / (GHOST.writeS * 1000) : 1;   // (written in left to right)
         if (!live || (wk >= 0 && wk < 1)) menuMoving = true;
         if (wk >= 0 && wk < 1) { ctx.save(); ctx.beginPath(); ctx.rect(x - 12, y - 30, (COACH_NOTE.w * ftNk() + 24) * wk, ftNoteH() + 60); ctx.clip(); ftNote(FT.dN, x, y); ctx.restore(); } else ftNote(FT.dN, x, y);
       } else { FT.dN = ''; ftNoteTake(); }
@@ -707,9 +720,9 @@ function ftDraw() {   // (draw(), after the world: screen space) the coach's boa
     const touch = coldTouch(), kind = touch ? FT.kT : FT.kL, O = FT_O, B = FIELD_TUT.board, nh = ftNoteH();
     O.t = FT.t; O.label = FT.lab; O.keys = FT.keys; O.ch = FT.ch;
     if (FT.dir) { O.dir[0] = FT.dir[0]; O.dir[1] = FT.dir[1]; } else { O.dir[0] = 0; O.dir[1] = -1; }
-    if (FT.dmId && (FT.dmId === FT.sf || (FT.sf === 'camp' && CAMPR && FT.dmId === CAMPR.id))) { if (FT.dmT0 < 0 && state === 'pre') FT.dmT0 = uiNow(); const gt = ghostTick(FT.dmId, FT.dmT0); if (gt >= 0) ghostDraw(FT.dmId, gt); }   // (v0.79: the ghost demo: what the move does on the field)
+    if (FT.dmId && (FT.dmId === FT.sf || (FT.sf === 'camp' && CAMPR && FT.dmId === CAMPR.id))) { if (FT.dmT0 < 0 && state === 'pre') FT.dmT0 = uiNow(); const gt = ghostTick(FT.dmId, FT.dmT0); if (gt >= 0) ghostDraw(FT.dmId, gt); }   // (the ghost demo: what the move does on the field)
     if (FT.ap && !FT.reh) ftRing(FT.ap);
-    if (FT.ap && FT.tap && !FT.reh) { const z = camZ(); FT_PT.x = W / 2 + MIRROR * (FT.ap.x - camX) * z; FT_PT.y = viewCenterY() + (FT.ap.y - camY) * z; O.to.x = FT_PT.x + FT.tdx; O.to.y = FT_PT.y; O.label = FT.lab; ftPrompt(FT.tap, O); }   // (v0.80: a man to press / tap: the hand / cursor sits ON him)   // (the "now" cue: a plain ring, never a control on the moving man)
+    if (FT.ap && FT.tap && !FT.reh) { const z = camZ(); FT_PT.x = W / 2 + MIRROR * (FT.ap.x - camX) * z; FT_PT.y = viewCenterY() + (FT.ap.y - camY) * z; O.to.x = FT_PT.x + FT.tdx; O.to.y = FT_PT.y; O.label = FT.lab; ftPrompt(FT.tap, O); }   // (a man to press / tap: the hand / cursor sits ON him)   // (the "now" cue: a plain ring, never a control on the moving man)
     else if (!FT.reh && !FT.rk) { FT_PT.x = FT.sx; FT_PT.y = FT.sy; O.to.x = FT.sx + FT.tdx; O.to.y = FT.sy; ftPrompt(kind, O); }   // (a button / meter: the hand / cursor points at it)
     ftGotDraw();
     const ky = FT.by + nh + 4;
@@ -724,10 +737,10 @@ const FT_KEYCH = { KeyW: 'W', KeyA: 'A', KeyS: 'S', KeyD: 'D' }, FT_CHC = {}, FT
 const ftChCode = ch => FT_CHC[ch] || (FT_CHC[ch] = 'Key' + ch);   // (no new string per paint)
 const ftCapFont = K => FT_CF.k === K ? FT_CF.f : (FT_CF.k = K, FT_CF.f = 'bold ' + Math.round(K * 0.5) + 'px monospace');
 function ftRR(x, y, w, h, r) { wsdRR(x, y, w, h, r); }   // (the workshop desk's rounded rect, 11)
-function ftDbl(t) { const ph = (t * 1.1) % 1; return ph < 0.3 ? Math.sin(ph / 0.15 * Math.PI) ** 2 : 0; }   // (v0.80: two quick bumps a second = double tap)
+function ftDbl(t) { const ph = (t * 1.1) % 1; return ph < 0.3 ? Math.sin(ph / 0.15 * Math.PI) ** 2 : 0; }   // (two quick bumps a second = double tap)
 function ftKeysDraw(cx, cy) {   // the keycaps: lit while held, pulsing for the live cue, green once the move lands
   const B = FIELD_TUT.board, K = B.cap, n = FT.ch ? 1 : (FT.keys ? FT.keys.length : 0); if (!n) return;
-  const tot = n * K + (n - 1) * B.gap, pul = FT.sf === 'juke' ? 1 + 0.16 * ftDbl(FT.t) : FT.live ? 1 + 0.1 * Math.sin(FT.t * B.pulse * 2) : 1, now = uiNow(), ok = FT.chk > 0 && FT.chkF === FT.bf;
+  const mc = FT.ch === 'V' && FT.sf === 'bullet' && !coldTouch(), tot = n * K + (n - 1) * B.gap + (mc ? B.gap + 84 : 0), pul = FT.sf === 'juke' ? 1 + 0.16 * ftDbl(FT.t) : FT.live ? 1 + 0.1 * Math.sin(FT.t * B.pulse * 2) : 1, now = uiNow(), ok = FT.chk > 0 && FT.chkF === FT.bf;
   for (let i = 0; i < n; i++) {
     const code = FT.ch ? ftChCode(FT.ch) : FT.keys[i], ch = FT.ch || FT_KEYCH[code] || '?';
     const lit = !!(keys[code] || dkeys[code]) || (FT.kpC === code && now - FT.kpT < 0.3), dn = lit ? 3 : 0;
@@ -738,6 +751,7 @@ function ftKeysDraw(cx, cy) {   // the keycaps: lit while held, pulsing for the 
     ctx.fillStyle = '#2a2418'; ctx.font = ftCapFont(K); ctx.textAlign = 'center'; ctx.textBaseline = 'middle'; ctx.fillText(ch, 0, dn + 1);
     ctx.restore();
   }
+  if (mc) cDevice(cx + tot / 2 - 40, cy, false);   // (the right button does it too: the mouse beside the V)
   if (ok) ftCheckMark(cx + tot / 2 + 24, cy, 1);
   ftLabel(FT.reh ? 'TRY IT' : FT.lab, cx, cy + K / 2 + 18);
 }
@@ -885,7 +899,7 @@ const GH_DASH = [6, 5], GH_DOT = [2, 6], GH_NONE = [], GH_SND = { ms: 300, fade:
 const ghostIn = () => { GD.inT = uiNow(); };
 window.addEventListener('keydown', ghostIn, true); window.addEventListener('pointerdown', ghostIn, true);
 function ghostTick(id, t0) {   // seconds into the demo, or -1 = not now
-  if (!GHOST.on || !id || t0 < 0 || !GHOST_DEMOS[id] || state !== 'pre' || paused || (rec && rec.replaying) || ONL.on || hl || (typeof CO !== 'undefined' && CO)) return -1;
+  if (!id || t0 < 0 || !GHOST_DEMOS[id] || state !== 'pre' || paused || (rec && rec.replaying) || ONL.on || hl || (typeof CO !== 'undefined' && CO)) return -1;
   if (GD.inT > t0) { GD.why = 'input'; return -1; }
   const t = (uiNow() - t0) / 1000; if (t >= GHOST.loopS * GHOST.loops) { GD.why = 'loops'; return -1; }
   GD.why = 'run'; return t;
@@ -1017,14 +1031,14 @@ function tutXwClose(x, y, w, h, on) {
 // Gated only in a tutorial franchise's year 1 (LEAGUE.ft.y0); the CPU is never gated (only your input sites call these). A lesson's own prompt opens its feature (FT.sf).
 function ftSpecD4() {   // (ftSpec2) game 2: grab the man in his path mid-play, then the dive tackle
   if (aiOff() && ud && ftLeft('d4') && ftDefGapOk('d4', false) && LEAGUE.ft.g >= 2 && state === 'run' && runner && runner.hasBall && runner.team !== ud.team) {
-    const n = ftNear(runner, ud.team), dU = Math.hypot(ud.x - runner.x, ud.y - runner.y);
+    const n = FT.step === 'd4:dive' ? null : ftTackler(runner, ud.team), dU = Math.hypot(ud.x - runner.x, ud.y - runner.y);
     if (FT.step === 'd4:dive' && ud.action) { ftDone('d4'); return false; }
     if (dU < FIELD_TUT.tackleYd * YD) { ftShow('d4:dive', true, ud, 'key1', 'drag', 'DIVE', 'Press V to dive tackle'); FT.ch = 'V'; FT.tdx = -MIRROR * Math.sign(ud.vx || ud.face || 1) * 120; return true; }
-    if (n && n !== ud && FT.step !== 'd4:dive') { ftShow('d4:tap', true, n, 'press', 'press', 'TAP HIM', 'Grab the man in his path'); FT.tap = 'press'; return true; }
+    if (n) { ftShow('d4:tap', true, n, 'press', 'press', 'TAP HIM', 'Grab the man in his path'); FT.tap = 'press'; return true; }
   }
   return false;
 }
-const FT_ONCE = ['fourth', 'onside', 'onsideR', 'flag', 'chal', 'bpt', 'to', 'tired'], FT_PRE = ['aud', 'hot', 'fourth'];   // (playtest 2: the two TIMEOUT notes ('to', 'tired') show once each and never come back as a miss)   // (ONCE: shown once = done; PRE: a snap with it open = a miss)
+const FT_ONCE = ['fourth', 'onside', 'onsideR', 'flag', 'chal', 'bpt', 'to', 'tired'], FT_PRE = ['aud', 'hot', 'fourth'];   // (the two TIMEOUT notes ('to', 'tired') show once each and never come back as a miss)   // (ONCE: shown once = done; PRE: a snap with it open = a miss)
 const FT_FNOTE = { bpt: 'White arrow = he smells a blitz', spin: 'New move: spin out of grabs', juke: 'New move: juke past tacklers', jab: 'Jab: fake one way, cut back', truck: 'New move: truck right through him', stiff: 'New move: stiff arm the tackler',
   hurdle: 'New move: hurdle a diving tackler', dive: 'New move: dive for extra yards', kneel: 'Deep kick? Kneel for a touchback', fair: 'Covered? Signal a fair catch',
   aud: 'Bad look? Audible to new routes', hot: 'Tap a receiver for a new route', to: 'Timeouts stop the clock', onside: 'Behind late? Try an onside kick',
@@ -1035,8 +1049,10 @@ function ftCan(f) { if ((f === 'aud' || f === 'to') && campLive()) return false;
 function ftY2(f) { const F = LEAGUE && LEAGUE.ft; return !!(F && ftNotesOn() && F.y0 != null && (LEAGUE.year > F.y0 || !!(F.camp && F.camp.op[f])) && !F.done[f] && FT_FNOTE[f] && !career.unlockAll && !career.ftSkip && !tut && !ONL.on && !exhibition); }
 function ftY2Note(f) { LEAGUE.ft.done[f] = 1; FT.ver++; FT.toast = { text: FT_FNOTE[f], t: uiNow() }; ftLog('year 2: ' + f + ' on, note shown'); }
 function ftLet(f) { if (ftY2(f)) ftY2Note(f); return ftCan(f); }
-function ftJabNote() { if (ftY2('jab')) ftY2Note('jab'); }   // (v0.89: the jab juke has no lesson; a year-2 franchise's first jab shows its line once)   // (the press is only the fallback: ftShow notes it at the first chance)
-function ftHit(f) { if (CAMPR && CAMPR.id === f && campLive()) CAMPR.hit = true; if (FT.vis && FT.sf === f && ftOn()) ftDone(f); }   // (a camp's rep: the move landed)
+function ftJabNote() { if (ftY2('jab')) ftY2Note('jab'); }   // (the jab juke has no lesson; a year-2 franchise's first jab shows its line once)   // (the press is only the fallback: ftShow notes it at the first chance)
+function ftHit(f) { if (CAMPR && CAMPR.id === f && campLive()) CAMPR.hit = true; if (FT.vis && FT.sf === f && ftOn()) { if (LEAGUE.ft.done[f]) { if (FT.bf === f && FT.chkF !== f) ftCheck(f); } else ftDone(f); } }   // (a note marked done when shown (ftShownOnce) still gets its check)
+function ftShownOnce(id) { const F = LEAGUE.ft; if (!F.done[id]) { F.done[id] = 1; FT.ver++; F.toAt = { g: F.g, p: F.pt || 0 }; } }   // (the two timeout notes: done the moment they show)
+const ftToOk = () => { const F = LEAGUE.ft, A = F.toAt; return !A || A.g !== F.g || (F.pt || 0) - A.p >= FIELD_TUT.toGap; };   // (never the other timeout note on the same play or right after)   // (a camp's rep: the move landed)
 const FT_TIP = { audible: 'aud', 'new routes': 'aud', 'spin away': 'spin', spin: 'spin', 'stiff arm': 'stiff', hurdle: 'hurdle', 'leap over': 'hurdle', dive: 'dive', 'dive ahead': 'dive', 'switch man': 'd1', 'dive tackle': 'd4', 'hit stick': 'd2', 'take a knee': 'kneel' };
 const FT_TIPC = new Map();
 function ftTipRows(rows) {   // (drawKeyTips) the rows of untaught features left out; one array per row list, rebuilt only when FT.ver moves
@@ -1062,9 +1078,9 @@ function ftSpec2(F, k, ko) {   // games 2-3 (and after): one prompt at a time, t
     if (ko.phase === 'flight' && ko.flight && ko.flight.tx > 0) { ftNear(rb, rb.team === 'off' ? 'def' : 'off'); if (FT.s2 === 'fair' || FT.nd < FIELD_TUT.fairYd * YD) { FT.s2 = 'fair'; ftShow('fair', true, rb, 'keys', 'joystick', 'FAIR CATCH', 'Covered? Signal a fair catch'); FT.keys = FT_KD; FT.dir = ftDir(-MIRROR, 0); return true; } }
     else if (FT.s2 === 'fair') { FT.s2 = ''; ftMiss('fair'); }
   }
-  if (ftLeft('fourth') && state === 'pre' && off && down === 4 && patMode == null && FT.pk && FT.pk.x != null) { ftShow('fourth', false, null, 'press', 'press', 'CHOOSE', 'Kick it, or go for it'); ftAt(FT.pk); return true; }
+  if (ftLeft('fourth') && state === 'pre' && off && down === 4 && patMode == null && FT.pk && FT.pk.x != null && !bannerUp() && !(rec && rec.replaying)) { ftShow('fourth', false, null, 'press', 'press', 'CHOOSE', 'Kick it, or go for it'); ftAt(FT.pk); return true; }
   if (state === 'pre' && off && patMode == null && !(rec && rec.replaying)) {
-    if (ftLeft('bpt') && oxOn(BLITZ_PT)) { let bp = null; for (let n = -1; n < recs.length && !bp; n++) { const p = n < 0 ? rb : recs[n]; if (p && p.bpI != null && p.bpI >= 0) bp = p; } if (bp) { ftShow('bpt', false, bp, 'press', 'press', 'BLITZ!', 'White arrow = he smells a blitz'); return true; } }   // (v0.82 blitz points: once)
+    if (ftLeft('bpt') && oxLive()) { let bp = null; for (let n = -1; n < recs.length && !bp; n++) { const p = n < 0 ? rb : recs[n]; if (p && p.bpI != null && p.bpI >= 0) bp = p; } if (bp) { ftShow('bpt', false, bp, 'press', 'press', 'BLITZ!', 'White arrow = he smells a blitz'); return true; } }   // (once)
     if (ftLeft('aud')) { if (!audiblesLeft) ftDone('aud'); else if (!audibleLocked()) { ftShow('aud', false, null, 'press', 'press', 'AUDIBLE', 'Bad look? Call new routes'); ftAt(AUDIBLE_BTN); return true; } }
     if (ftLeft('hot') && F.drive >= 2 && recs.length) { ftShow('hot', false, recs[0], 'press', 'press', 'TAP HIM', 'Tap him for a new route'); FT.tap = 'press'; return true; }   // (the hand on the receiver, not the last button's spot)
 
@@ -1073,11 +1089,11 @@ function ftSpec2(F, k, ko) {   // games 2-3 (and after): one prompt at a time, t
   }
   if (ftL2('rush') && aiOff() && state === 'pre' && ud && dl.includes(ud) && ftReh('rush')) return true;
   const dead = state === 'pre' || (state === 'done' && playSettled());
-  if (ftLeft('to') && (state === 'pre' || (dead && game.runoff > 0)) && patMode == null && !(rec && rec.replaying) && (game.quarter > 2 || (game.quarter === 2 && game.secs <= 120))) {
+  if (ftLeft('to') && ftToOk() && (state === 'pre' || (dead && game.runoff > 0)) && patMode == null && !(rec && rec.replaying) && (game.quarter > 2 || (game.quarter === 2 && game.secs <= 120))) {
     if (userTimeouts() <= 0) { ftDone('to'); return false; }
-    ftShow('to', false, null, 'press', 'press', 'TIMEOUT', 'Two minutes left: stop the clock'); ftAt(TIMEOUT_BTN); return true;
+    ftShow('to', false, null, 'press', 'press', 'TIMEOUT', 'Two minutes left: stop the clock'); ftAt(TIMEOUT_BTN); ftShownOnce('to'); return true;
   }
-  if (ftLeft('tired') && !ftLeft('to') && state === 'pre' && off && patMode == null && F.play >= FIELD_TUT.tiredPlays && userTimeouts() > 0) { ftShow('tired', false, null, 'press', 'press', 'TIMEOUT', 'Tired legs? A timeout helps'); ftAt(TIMEOUT_BTN); return true; }
+  if (ftLeft('tired') && !ftLeft('to') && ftToOk() && state === 'pre' && off && patMode == null && F.play >= FIELD_TUT.tiredPlays && userTimeouts() > 0) { ftShow('tired', false, null, 'press', 'press', 'TIMEOUT', 'Tired legs? A timeout helps'); ftAt(TIMEOUT_BTN); ftShownOnce('tired'); return true; }
   if (state === 'run' && off && runner && runner.hasBall) {
     const c = runner;
     if (FT.s2 === 'hurdle' && c.action === 'hurdle') ftDone('hurdle');
@@ -1104,17 +1120,17 @@ celebNote = (o => function (kind) { if (kind === 'xf' && ftOn() && LEAGUE.ft.g >
 let CAMPR = null;   // the rep being played: { id, n, ph 'reh' | 'snap' | 'live' | 'wait' | 'go', t, hit, frz, tries, sk (hold-to-skip start, uiNow) }
 const CAMP_REP = {   // id -> set (pass = you throw, catch = the camp throws, run, rush), ch / keys, laptop / touch kind, label, laptop note, touch note, rehearse first
   throw: { set: 'pass', kL: 'drag', kT: 'drag', lab: 'THROW', n: 'Drag back from your QB, let go', nT: 'Drag back from your QB, let go' },
-  bullet: { set: 'pass', ch: 'V', kL: 'key1', kT: 'press', lab: 'BULLET', n: 'Hold it. V or right click', nT: 'Hold it. Tap for a bullet' },   // (v0.80: drag back and HOLD, then the toggle, then let go)
-  pocket: { set: 'pocket', keys: ['KeyW', 'KeyA', 'KeyS', 'KeyD'], kL: 'keys', kT: 'joystick', lab: 'MOVE', n: 'Rusher coming! Move away, then throw', nT: 'Rusher coming! Move away, then throw' },   // (v0.78: the QB moves in the pocket)
-  jump: { set: 'catch', lob: true, ch: 'W', kL: 'key1', kT: 'swipe', lab: 'JUMP', n: 'High ball! Press W', nT: 'High ball! Swipe up', key: 'KeyW' },   // (v0.80: no rehearsal: one big key while the ball is up)
+  bullet: { set: 'pass', ch: 'V', kL: 'key1', kT: 'press', lab: 'BULLET', n: 'Hold it. V or right click', nT: 'Hold it. Tap for a bullet' },   // (drag back and HOLD, then the toggle, then let go)
+  pocket: { set: 'pocket', keys: ['KeyW', 'KeyA', 'KeyS', 'KeyD'], kL: 'keys', kT: 'joystick', lab: 'MOVE', n: 'Rusher coming! Move away, then throw', nT: 'Rusher coming! Move away, then throw' },   // (the QB moves in the pocket)
+  jump: { set: 'catch', lob: true, ch: 'W', kL: 'key1', kT: 'swipe', lab: 'JUMP', n: 'High ball! Press W', nT: 'High ball! Swipe up', key: 'KeyW' },   // (no rehearsal: one big key while the ball is up)
   low: { set: 'catch', lob: false, ch: 'S', kL: 'key1', kT: 'swipe', lab: 'SECURE', n: 'Low ball! Press S', nT: 'Low ball! Swipe down', key: 'KeyS' },
-  run: { set: 'run', kL: 'press', kT: 'press', lab: 'RUN', n: 'Click your back to run', nT: 'Tap your back to run' },   // (v0.80: camp 2 opens with a plain run = the run lesson)
+  run: { set: 'run', kL: 'press', kT: 'press', lab: 'RUN', n: 'Click your back to run', nT: 'Tap your back to run' },   // (camp 2 opens with a plain run = the run lesson)
   truck: { set: 'run', ch: 'C', kL: 'key1', kT: 'press', lab: 'HOLD', n: 'Hold C to truck him', nT: 'Hold TRUCK to run through' },
   stiff: { set: 'run', ch: 'Q', kL: 'key1', kT: 'drag', lab: 'HOLD', n: 'Hold Q to stiff arm', nT: 'Swipe back to stiff arm' },
   hurdle: { set: 'run', ch: 'E', kL: 'key1', kT: 'swipe', lab: 'HURDLE', n: 'Press E to hurdle him', nT: 'Swipe up to hurdle' },
   dive: { set: 'run', ch: 'V', kL: 'key1', kT: 'swipe', lab: 'DIVE', n: 'Press V to dive for the line', nT: 'Swipe to dive ahead', togo: 2 },
   rush: { set: 'rush', ch: 'R', kL: 'key1', kT: 'swipe', lab: 'SPIN', n: 'Press R to spin off him', nT: 'Swipe to spin off blocks', reh: true },
-  one: { set: 'catch', lob: true, ch: 'D', key: 'KeyD', keys: ['KeyD'], kL: 'key1', kT: 'swipe', lab: 'ONE HAND', n: 'Press D: one hand', nT: 'Swipe back: one hand', reh: true },   // (playtest 2: the one-hand button alone, no W)
+  one: { set: 'catch', lob: true, ch: 'D', key: 'KeyD', keys: ['KeyD'], kL: 'key1', kT: 'swipe', lab: 'ONE HAND', n: 'Press D: one hand', nT: 'Swipe back: one hand', reh: true },   // (the one-hand button alone, no W)
   yac: { set: 'catch', lob: false, ch: 'A', kL: 'key1', kT: 'press', lab: 'IN STRIDE', n: 'Wide open? Hold A, catch in stride', nT: 'Wide open? Catch in stride', reh: true } };
 const CAMP_NAME = { 1: 'CAMP 1', 2: 'CAMP 2', 3: 'CAMP 3', 4: 'CATCH CAMP' };
 const campsOn = () => !!(LEAGUE && LEAGUE.ft && ftNotesOn() && !career.unlockAll && !career.ftSkip && !ONL.on);
@@ -1172,12 +1188,12 @@ function ftNoteTake() {   // the live note takes the screen (FT.dN) once the not
   if (FT.dN && (FT.dT == null || uiNow() - FT.dT < FIELD_TUT.minShow * 1000)) return;   // (a newer note waits its turn)
   FT.dN = FT.note; FT.dT = null; FT.dX = FT.bx; FT.dY = FT.by;
 }
-function campSnapShow(C, R) {   // (v0.80) his snap: the hand / cursor ON the man to press (a throw = the press that starts the drag; a run = a click on the back)
+function campSnapShow(C, R) {   // his snap: the hand / cursor ON the man to press (a throw = the press that starts the drag; a run = a click on the back)
   const run = R.set === 'run', t = coldTouch(); FT.step = ''; delete FT.bs.camp; FT.bf = '';
   ftShow('camp:' + C.id + ':s', false, run ? rb : qb, run ? 'press' : 'drag', run ? 'press' : 'drag', run ? 'RUN' : 'SNAP', run ? (t ? 'Tap your back to run' : 'Click your back to run') : 'Drag back anywhere behind the line');
   FT.tap = run ? 'press' : 'drag'; FT.tdx = run ? 0 : -MIRROR * GHOST.dragPx; ftBoard(FT.sf); if (!run || C.id === 'run') campDemo(C);   // (a run move: first just the run, the move is shown when the tackler comes)
 }
-function campDemo(C) { if (GHOST.on && state === 'pre' && GHOST_DEMOS[C.id] && (C.tries === 1 || GHOST.replayOnMiss)) { FT.dmId = C.id; FT.dmT0 = uiNow(); } }   // (v0.80: the ghost performs the rep's move once on the board before his turn)
+function campDemo(C) { if (state === 'pre' && GHOST_DEMOS[C.id] && (C.tries === 1 || GHOST.replayOnMiss)) { FT.dmId = C.id; FT.dmT0 = uiNow(); } }   // (the ghost performs the rep's move once on the board before his turn)
 function campRehDone() { const C = CAMPR; if (!C || C.ph !== 'reh') return; ftCheck('camp'); C.ph = 'snap'; C.t = 0; C.frz = false; FT.vis = false; ftLog('camp rehearsed ' + C.id); }
 function campHold(code) { HELD.ai[code] = { k: code }; heldSync(); }   // (the third try: the camp holds the key, cleared with the rep: pracDrillRep's heldClear('ai'))
 const campMan = () => (oo && oo.man) || recs.find(q => q.pos === 'WR') || recs[0];   // (the cast's receiver)
@@ -1188,8 +1204,8 @@ function campMoment(C, R) {   // the moment this rep stops for (the man to ring)
   if (R.set === 'pass') return (state === 'pocket' || state === 'drop') && clock > CAMP.pocketT ? qb : null;
   if (R.set === 'pocket') { if (state === 'pocket' && qb && clock > CAMP.pocket.at) { C.qx = qb.x; C.qy = qb.y; return qb; } return null; }   // (the rusher is on his way: stop, show the move keys)
   if (R.set === 'catch') {
-    if (state === 'flight' && !C.thrown) { C.thrown = true; C.kp0 = uiNow(); FT.vis = false; }   // (playtest 2: he threw it himself)
-    if ((state === 'pocket' || state === 'drop') && !C.thrown) {   // (playtest 2: the whole play is his: he snapped with the drag, now he throws; the camp throws only on the third try or if he never lets go)
+    if (state === 'flight' && !C.thrown) { C.thrown = true; C.kp0 = uiNow(); FT.vis = false; }   // (he threw it himself)
+    if ((state === 'pocket' || state === 'drop') && !C.thrown) {   // (the whole play is his: he snapped with the drag, now he throws; the camp throws only on the third try or if he never lets go)
       const wr = campMan();
       if (!C.tp && clock > CAMP.pocketT && wr) { C.tp = 1; ftShow('camp:' + C.id + ':t', false, wr, 'drag', 'drag', 'THROW', 'Let go to throw to him'); }
       if ((C.tries >= 3 && clock > CAMP.autoThrowT) || clock > CAMP.catchThrowMax) { C.thrown = true; C.kp0 = uiNow(); FT.vis = false; campThrow(R.lob); }
@@ -1207,7 +1223,7 @@ function campMoment(C, R) {   // the moment this rep stops for (the man to ring)
 function campRelease(C, R) {   // while stopped: did he do it (or press the key that does it)?
   const id = C.id;
   if (id === 'throw') return campThrown() && (C.hit = true);
-  if (id === 'bullet') {   // (v0.80: the drag held first, THEN V / the right button / a tap, then let go)
+  if (id === 'bullet') {   // (the drag held first, THEN V / the right button / a tap, then let go)
     if (!C.bs && aim) { C.bs = 1; bulletMode = false; campShow(id, false, qb); }
     if (C.bs && !C.bul && aim && bulletMode) { C.bul = true; FT.chk = FIELD_TUT.board.chkSteps; campShow(id, false, qb, 'Bullet! Now let go', 'drag'); }
     if (!campThrown()) return false;
@@ -1231,7 +1247,7 @@ function campRelease(C, R) {   // while stopped: did he do it (or press the key 
 function campHitNow(C) {   // after letting go: the move itself landed
   if (C.id === 'pocket') { if (!C.slid && qb && qb.x < los && Math.hypot(qb.x - C.qx, qb.y - C.qy) >= CAMP.pocket.yd * YD) { C.slid = true; FT.chk = FIELD_TUT.board.chkSteps; campShow('pocket', false, qb, 'Now throw it', 'drag'); } if (state === 'flight') C.fl = true; return !!(C.slid && C.fl); }   // (slid far enough behind the line, then the throw: a QB who ran it doesn't count)
   const c = runner; if (!c) return false;
-  return C.id === 'truck' ? !!c.truck : C.id === 'stiff' ? !!(c.stiff || c.stiffLock) :   // (v0.80: the move came out = done; Q / C need not still be down on this exact step)
+  return C.id === 'truck' ? !!c.truck : C.id === 'stiff' ? !!(c.stiff || c.stiffLock) :   // (the move came out = done; Q / C need not still be down on this exact step)
     C.id === 'hurdle' || C.id === 'dive' ? c.action === C.id : false;
 }
 function campAuto(C, R) {   // the third try: the camp does it
@@ -1248,7 +1264,7 @@ function campTick(dt) {   // (ftTick, every game step of a camp; before update()
   const C = CAMPR, R = CAMP_REP[C.id]; if (!R) return;
   const rd = dt / ftSlowK();   // (real seconds: the step is slowed at the moment)
   C.t += rd; FT.t += rd; if (FT.chk > 0) FT.chk--;
-  C.slo = Math.max(0, Math.min(1, C.slo + (C.sl ? 1 : -1) * rd / Math.max(0.05, FIELD_TUT.slowS)));   // (v0.80: slow motion eased in / out, never a freeze)
+  C.slo = Math.max(0, Math.min(1, C.slo + (C.sl ? 1 : -1) * rd / Math.max(0.05, FIELD_TUT.slowS)));   // (slow motion eased in / out, never a freeze)
   if (C.sk && uiNow() - C.sk >= CAMP.skipMs) { C.sk = 0; campSkipAll(); return; }
   if (PDR.wait > 0) { C.frz = false; C.sl = false; return; }
   const auto = C.tries >= 3;
@@ -1256,8 +1272,8 @@ function campTick(dt) {   // (ftTick, every game step of a camp; before update()
   if (C.ph === 'snap') {
     C.frz = false;
     if (R.set === 'rush') { if (state !== 'pre') { C.ph = 'live'; C.t = 0; } return; }   // (the computer snaps on defense)
-    // (playtest 2: a catch rep snaps like a throw rep: he presses the QB and drags back, campSnapShow below; was: the camp snapped and threw for him)   // (the board + the ghost's move first, then the camp's QB snaps and throws to him)
-    if (state !== 'pre') { C.ph = 'live'; C.t = 0; FT.vis = false; FT.step = ''; FT.tap = ''; ftLog('camp snapped ' + C.id); if (C.id === 'run') { campShow('run', false, rb, 'Steer him past the line', 'keys'); FT.keys = FT_K4; FT.dir = ftDir(MIRROR, 0); } return; }   // (v0.80: he snapped / handed off himself)
+    // (a catch rep snaps like a throw rep: he presses the QB and drags back, campSnapShow below)   // (the board + the ghost's move first, then the camp's QB snaps and throws to him)
+    if (state !== 'pre') { C.ph = 'live'; C.t = 0; FT.vis = false; FT.step = ''; FT.tap = ''; ftLog('camp snapped ' + C.id); if (C.id === 'run') { campShow('run', false, rb, 'Steer him past the line', 'keys'); FT.keys = FT_K4; FT.dir = ftDir(MIRROR, 0); } return; }   // (he snapped / handed off himself)
     if (!FT.vis) campSnapShow(C, R);
     if (auto && C.t > CAMP.r3Wait && R.set !== 'run') { snap(false); ftLog('camp: third try, the camp snaps'); }   // (only the third try snaps for him; a run never starts without his click)
     return;
@@ -1357,10 +1373,10 @@ function campB3Spec(F) {   // (first in ftSpec2) true = a prompt is up
 // --- reminders (v0.77, one rule for all): only for something learned (or a lesson that timed out, done 2), only after it went unused for FIELD_TUT.remind[id] chances,
 // once per move ever (F.rs), one at a time (FIELD_TUT.remGap plays apart), never while a lesson is open. A board note before the snap: no slow motion, no SIM lock.
 // Tracker LEAGUE.ft.use[id] = { u: uses, c: chances since the last use }, fed by the wrapped throwBall / audible / hotRouteClick / callTimeout and ftTick's play watch.
-const FT_REM = ['throw', 'bullet', 'jump', 'low', 'spin', 'juke', 'truck', 'stiff', 'hurdle', 'dive', 'aud', 'hot', 'pocket'];   // (playtest 2: no 'to': the timeout note shows once, FT_ONCE)
+const FT_REM = ['throw', 'bullet', 'jump', 'low', 'spin', 'juke', 'truck', 'stiff', 'hurdle', 'dive', 'aud', 'hot', 'pocket'];   // (no 'to': the timeout note shows once, FT_ONCE)
 const FT_BASE = ['throw', 'bullet', 'jump', 'low', 'pocket'];   // (learned by default: the cold open taught them)
 const FT_MOVES = ['spin', 'juke', 'truck', 'stiff', 'hurdle', 'dive'];
-const FT_REM_TXT = { throw: 'Drag back from your QB, let go', bullet: 'Hold the drag, then press V', jump: 'High ball? Jump for it', low: 'Low ball? Dive for it',
+const FT_REM_TXT = { throw: 'Drag back from your QB, let go', bullet: 'Hold the drag: V or right-click', jump: 'High ball? Jump for it', low: 'Low ball? Dive for it',
   spin: 'Tackler close? Spin away', juke: 'Juke him, leave him grabbing air', truck: 'Lower the shoulder, run him over', stiff: 'Stiff arm the next tackler',
   hurdle: 'Diving tackler? Hurdle right over', dive: 'Near the line? Dive for it', aud: 'Bad look? Audible to new routes', hot: 'Tap a receiver for a new route',
   to: 'Late in the half? Use a timeout', run: 'Try a run! Tap your back', pocket: 'Feet! Move away from the rush' };
@@ -1393,7 +1409,7 @@ function ftWatch() {   // (ftTick, every step) what this play offers / what he d
   }
   if (state === 'pre' && patMode == null) { FT.pf |= 16; if (game.quarter > 2 || (game.quarter === 2 && game.secs <= 120)) { if (userTimeouts() > 0) FT.pf |= 32; } }
 }
-// v0.80 live reminders (ball in the air): W / S to catch (each its own, once each, one at a time), R to pick on defense (first time + one reminder);
+// live reminders (ball in the air): W / S to catch (each its own, once each, one at a time), R to pick on defense (first time + one reminder);
 // and the first zone / man job he plays on defense gets one line before the snap. All once ever (LEAGUE.ft.rs).
 const FT_RL_IDS = ['jump', 'low'];
 const FT_REM_LIVE = { jump: ['W', 'High ball? Press W', 'High ball? Swipe up'], low: ['S', 'Low ball? Press S', 'Low ball? Swipe down'] };
@@ -1430,7 +1446,7 @@ function ftRemind() {   // (ftSpec, last) a reminder before the snap, if one is 
     if (FT.rem) { rs[FT.rem] = 1; F.remAt = F.pt || 0; FT.stuck = false; ftLog('reminder ' + FT.rem); }
   }
   if (!FT.rem) return false;
-  const id = FT.rem, R = FT_REH[id], txt = FT_REM_TXT[id] || FT_FNOTE[id] || (R && R[3]) || 'Give it a try';
+  const id = FT.rem, R = FT_REH[id], txt = (id === 'bullet' && coldTouch() ? CAMP_REP.bullet.nT : FT_REM_TXT[id]) || FT_FNOTE[id] || (R && R[3]) || 'Give it a try';
   if (id === 'hot' && recs.length) { ftShow('r_' + id, false, recs[0], 'press', 'press', coldTouch() ? 'TAP HIM' : 'CLICK HIM', txt); return true; }
   if (id === 'run' && rb) { ftShow('r_' + id, false, rb, 'press', 'press', coldTouch() ? 'TAP HIM' : 'CLICK HIM', txt); return true; }
   if (id === 'pocket') { ftShow('r_' + id, false, qb, 'keys', 'joystick', 'MOVE', txt); FT.keys = FT_K4; FT.dir = ftDir(-MIRROR, 0); return true; }
@@ -1456,9 +1472,9 @@ startKickoff = (o => function (punt = null, user = false) {
 })(startKickoff);
 simAvailable = (o => function (id) { if (ftSimLock()) return false; return o.apply(this, arguments); })(simAvailable);
 throwBall = (o => function () { if (ftOn() && !aiOff()) { FT.thrown = true; FT.pf |= 1; ftUse('throw'); if (bulletMode) { FT.pf |= 2; ftUse('bullet'); } } return o.apply(this, arguments); })(throwBall);
-audible = (o => function () { const r = o.apply(this, arguments); if (ftOn() && !aiOff()) ftUse('aud'); return r; })(audible);
-hotRouteClick = (o => function () { const r = o.apply(this, arguments); if (r && ftOn()) ftUse('hot'); return r; })(hotRouteClick);
-callTimeout = (o => function (cpu) { if (!cpu && ftOn()) ftUse('to'); return o.apply(this, arguments); })(callTimeout);
+audible = (o => function () { const r = o.apply(this, arguments); if (ftOn() && !aiOff()) { ftUse('aud'); ftHit('aud'); } return r; })(audible);
+hotRouteClick = (o => function () { const r = o.apply(this, arguments); if (r && ftOn()) { ftUse('hot'); ftHit('hot'); } return r; })(hotRouteClick);
+callTimeout = (o => function (cpu) { if (!cpu && ftOn()) { ftUse('to'); ftHit('to'); ftHit('tired'); } return o.apply(this, arguments); })(callTimeout);
 endGame = (o => function () { const r = o.apply(this, arguments); ftGameEnd(); return r; })(endGame);
 function careerClick(p) {
   career.focus = inBtn(p, CAR.first) ? 'first' : inBtn(p, CAR.last) ? 'last' : null;
@@ -1468,7 +1484,7 @@ function careerClick(p) {
     if (wsLgRowClick(p, WS_LG_ROW.quick)) { career.focus = null; return; }
     if (career.focus || !inBtn(p, QC.go)) return;
     if (!String(career.first || '').trim() || !String(career.last || '').trim()) { career.nameErr = performance.now(); career.focus = String(career.first || '').trim() ? 'last' : 'first'; return; }
-    qsOpen(true, 'locker'); return;   // (v0.77: the locker page alone, then the start)
+    qsOpen(true, 'locker'); return;   // (the locker page alone, then the start)
   }
   if (KB_TOUCH) { if (!kbIn) kbSetup(); kbSync(); }
   if (career.focus) return;
@@ -1496,7 +1512,7 @@ function careerStart() {   // the questionnaire's START SEASON: a new franchise
   WSE.prv = null; WSE.prvWas = null; WSE.prvSt = null;   // (the locker's league preview: SIGN applies it for real below)
   wsUnapply(); { const lb = career.lg && wsLeagueBody(career.lg); if (lb) wsApply(lb); delete career.lg; }   // (nor its names / colours; a workshop league picked on the sign card comes in here)
   careerReset(); leagueReset();   // (nor its bought cap / roster spots, XP bank, coach progress, practice, goals, tips)
-  suspended = null; resumeRoster = null; simMenu = false; simMode = 'none';   // (nor the game you left in the old franchise: with the same team, PLAY used to RESUME it here)
+  suspended = null; resumeRoster = null; simMenu = false; simMode = 'none';
   curSlot = null; PST = {}; LPST = {}; HOF = []; pstStash = null;   // (nor its stats: nothing may be written to the old save's slot before the new one is assigned)
   const team = careerTeam();
   if (MATCH.opp === team) MATCH.opp = MATCH.you;
@@ -1529,7 +1545,6 @@ const jobStrength = k => { const R = ROSTER[k], n = {}, tot = { true: [0, 0], fa
   return (tot[true][1] ? tot[true][0] / tot[true][1] : 0) + (tot[false][1] ? tot[false][0] / tot[false][1] : 0); };
 const jobOrder = () => Object.keys(ROSTER).filter(k => NFL[k]).sort((a, b) => jobStrength(a) - jobStrength(b));   // worst first
 const jobRank = k => { const all = jobOrder(); return all.indexOf(k) / all.length; };   // 0 = the worst roster .. ~1 = the best
-// mode (JOB_PREF): 'surprise' = the old pick (weighted to bad rosters), 'rebuild' / 'contender' = an even pick inside that band, 'weak' = the old weights inside the weaker half
 function randomJobTeam(mode = 'surprise') {
   // (never one of the 4 best teams in the league: ranked by their stars' combined edge over the league)
   const all = jobOrder(), band = JOB_PREF[mode];
@@ -1620,7 +1635,7 @@ const TUT_POPUPS = { 'ONE-HANDER': 'onehand', 'ONE-HANDED GRAB': 'onehand', 'JUK
 const TUT_ROUTES = { fade: { name: 'fade', pts: [[4, 0], [30, -3]] }, slant: ROUTES.slant };
 const TUT_KIT = { shell: '#ffffff', stripe: '#111111', jersey: '#ffffff', trim: '#111111', num: '#111111',
                   pants: '#111111', sock: '#111111', glove: '#111111', shoe: '#111111' };   // the nameless practice squad
-var tut = null;          // (var: rz reads it before this line runs) { i: step, passed: this step's move worked this play, okAt, bullet: the last throw was one, bench, saved }
+var tut = null;
 let tutPrompt = null;    // franchise start: 'coach' (you're hired) -> 'ask' (TUTORIAL / SKIP)
 const realRandom = Math.random;
 // the tutorial's dice: seeded per step, so each step plays out the same way every time
@@ -1760,7 +1775,7 @@ function drawTutorial() {
   const st = tutStep(), w = 900, x = W / 2 - w / 2;
   let y = 0;   // (set below once the height is known: the card sits at the bottom of the screen)
   tutSkipBtn = tutResetBtn = null;
-  if (st) tutGhostDraw(st);   // (v0.79: line-up fade-in + the ghost demo)
+  if (st) tutGhostDraw(st);   // (line-up fade-in + the ghost demo)
   if (st && st.id === 'pass' && (state === 'pre' || ((state === 'drop' || state === 'pocket') && !aim))) {   // the pass lesson: a light pencil hatch over the backfield (a drag can start anywhere back there)
     const z = camZ(), sp = (wx, wy) => [W / 2 + MIRROR * (wx - camX) * z, viewCenterY() + (wy - camY) * z], q = [sp(los, 0), sp(los - 12 * YL, 0), sp(los - 12 * YL, FW), sp(los, FW)];
     const xs = q.map(v => v[0]), ys = q.map(v => v[1]), x0 = Math.min(...xs), x1 = Math.max(...xs), y0 = Math.min(...ys), y1 = Math.max(...ys);
@@ -1810,7 +1825,7 @@ function drawTutorial() {
       ctx.fillStyle = RES.line; ctx.font = 'bold 15px monospace'; ctx.fillText('RESET', rs.x + rs.w / 2, rs.y + rs.h / 2 + 1);
       tutResetBtn = { x: W / 2 + (rs.x - W / 2) * tipK(), y: y + (rs.y - y) * tipK(), w: rs.w * tipK(), h: rs.h * tipK() };
     }
-    const xw = tutXwOpen(x, y - 30, w, h);   // (v0.79: a new step's lines are written in behind an eraser)
+    const xw = tutXwOpen(x, y - 30, w, h);   // (a new step's lines are written in behind an eraser)
     ctx.fillStyle = ok ? '#2f8f3a' : RES.line; ctx.font = 'bold 28px monospace';
     ctx.fillText(ok ? `✓ ${st.title}  -  NICE!` : st.title, x + w / 2, y + 30);
     ctx.fillStyle = RES.line; ctx.font = 'bold ' + TIP_FONT + 'px monospace';
@@ -1953,7 +1968,7 @@ function drawTutPrompt() {
 function tutPromptClick(p) {
   if (!tutPrompt) return false;
   if (tutPrompt === 'coach' && LEAGUE.firstRun === 'after') { tutPrompt = null; tourStart('home'); if (!tour) tutPrompt = 'setup'; }   // (first franchise: no tutorial question, the home tour first)
-  else if (tutPrompt === 'coach') tutPrompt = null;   // (v0.77: no tutorial question: ROOKIE / VETERAN was picked before the start)
+  else if (tutPrompt === 'coach') tutPrompt = null;   // (no tutorial question: ROOKIE / VETERAN was picked before the start)
   else if (tutPrompt === 'same') { if (inBtn(p, TUT_ASK.yes)) tutPrompt = null; else if (inBtn(p, TUT_ASK.no)) { tutPrompt = null; LEAGUE.firstRun = 'qs'; settingsOpen = true; qsOpen(false); } }   // (VETERAN: same settings, or the questions)
   else if (tutPrompt === 'ft') { if (inBtn(p, TUT_ASK.yes)) ftChoose(true); else if (inBtn(p, TUT_ASK.no)) ftChoose(false); }
   else if (tutPrompt === 'setup') {
@@ -1974,32 +1989,32 @@ function tutPromptClick(p) {
 // Any page change (menu screens, the team picker, into and out of a game): the old page, snapshotted from the
 // last frame, crumples into a paper ball (a grid of triangles folding in on itself, creases shading in) and
 // gets tossed off the bottom of the screen, uncovering the new one.
-const CRUMPLE = { unc: true, revMs: 460, revFrom: 0.62, ms: 720, fold: 0.55, gx: 8, gy: 5, ball: 95, snapK: 0.6, snapKTouch: 0.3, shades: 16, gl: true, texMax: 1600, texMaxTouch: 1024, glK: 0.36, warmMs: 2500, loadTap: true, glPaintMs: 0, lock: 0.3, goGapMs: 26, goMaxMs: 450, maxGapMs: 34, gapFrames: 2.2 };   // (v0.70: glPaintMs 60 -> 0 = nothing but the mesh runs once the fold starts; the fold waits, held flat, until a frame comes in under goGapMs after the new page's first paint (at most goMaxMs); a later frame gap over maxGapMs holds the fold instead of jumping it)   // (v0.66: gl = the GPU overlay (full resolution, every device); snapK / snapKTouch / shades are only the 2D fallback's now; glPaintMs = the page under the overlay keeps painting this long into the fold)   // (v0.62: snapKTouch 0.4 -> 0.3)   // fold = share of the time spent crumpling; snapK = the snapshot's size vs the canvas (desktop / phones); shades = crease colours kept (v0.55)
+const CRUMPLE = { unc: true, revMs: 460, revFrom: 0.62, ms: 720, fold: 0.55, gx: 8, gy: 5, ball: 95, snapK: 0.6, snapKTouch: 0.3, shades: 16, gl: true, texMax: 1600, texMaxTouch: 1024, glK: 0.36, warmMs: 2500, loadTap: true, glPaintMs: 0, lock: 0.3, goGapMs: 26, goMaxMs: 450, maxGapMs: 34, gapFrames: 2.2 };   // (glPaintMs 60 -> 0 = nothing but the mesh runs once the fold starts; the fold waits, held flat, until a frame comes in under goGapMs after the new page's first paint (at most goMaxMs); a later frame gap over maxGapMs holds the fold instead of jumping it)   // (gl = the GPU overlay (full resolution, every device); snapK / snapKTouch / shades are only the 2D fallback's now; glPaintMs = the page under the overlay keeps painting this long into the fold)   // (snapKTouch 0.4 -> 0.3)   // fold = share of the time spent crumpling; snapK = the snapshot's size vs the canvas (desktop / phones); shades = crease colours kept
 const CRUMPLE_SH = Array.from({ length: CRUMPLE.shades * 2 + 1 }, (_, i) => { const k = (i - CRUMPLE.shades) / CRUMPLE.shades * 0.35; return k > 0 ? `rgba(40,30,10,${k.toFixed(3)})` : `rgba(255,255,255,${(-k * 0.8).toFixed(3)})`; });   // (crease shade k in -0.35..0.35, quantised)
 const crumpleSnap = document.createElement('canvas');
 crumpleSnap.width = W; crumpleSnap.height = H;
 let crumple = null, lastPage = null, crumpleG = CRUMPLE;   // (crumpleG: the grid / timing this crumple was started with)
 const pageKey = () => (results ? results.screen + (teamPick ? ':pick' : '') : tut ? 'tutorial' : 'game') + (slotUI ? ':slots' : '') + (settingsOpen ? ':settings' : '') + (typeof statsView !== 'undefined' && statsView ? ':stats' : '');   // (a player's full stats page is a page too: it crumples in and out) (the save / load and settings screens are pages too)
-// v0.58: a page held while something still animates on it (hi = true) is copied at full canvas resolution into crumpleHi and shown sharp; it is only shrunk to
+// a page held while something still animates on it (hi = true) is copied at full canvas resolution into crumpleHi and shown sharp; it is only shrunk to
 // the snapshot's size (snapK) when the fold starts (drawCrumple). (crumpleHi is freed right after.)
 const crumpleHi = document.createElement('canvas');
 function startCrumple(rect, hi = false, rev = null) {   // (rev = an offPop card opening: the same fold run backwards, uncrumpling; taken mid-frame, so the copy is not brightened yet)   // rect: crumple only that part of the screen (a popup's card), not the whole page
-  if (PHONE_TEST.turn === 'OFF') return;   // (v0.70 phone test switch: pages cut)
+  if (PHONE_TEST.turn === 'OFF') return;   // (pages cut)
   perfNote('crumple');   // (FRAME TIMES spike tag)
   // (just the 16:9 middle. Phones: a half-size snapshot, a quarter of the pixels to copy and to draw through every facet: the copy was the hitch at a page change)
   // (the whole canvas, the widened sides of a phone screen included: the page is DW logical px wide, from -PAD to W + PAD)
   const K = TOUCH ? CRUMPLE.snapKTouch : CRUMPLE.snapK, DW = W + 2 * PAD;
   const R = rect ? { x: rect.x + 3, y: rect.y + 3, w: rect.w - 6, h: rect.h - 6 } : { x: -PAD, y: 0, w: DW, h: H };   // (inset: the card's torn edge and shadow stay out of the piece)
   const held = hi, pm = SETTINGS.perfHud; let pt = pm ? PERF_NOW() : 0;
-  if (TOUCH) hi = false;   // (v0.60 phones: the low-res snapshot only, no full-resolution copy)
-  // (v0.66: the GPU overlay (CGL) takes the canvas itself as its texture, at full resolution: no 2D copy at all unless the page holds first (the hold is drawn on the main canvas))
+  if (TOUCH) hi = false;   // (the low-res snapshot only, no full-resolution copy)
+  // (the GPU overlay (CGL) takes the canvas itself as its texture, at full resolution: no 2D copy at all unless the page holds first (the hold is drawn on the main canvas))
   let gl = !held && cglStart(canvas) ? 'c' : false;
   if (pm) pt = perfMark('crUpload', pt);
   if (!gl) {
-    { const sw = Math.max(2, Math.round(R.w * K)), sh = Math.max(2, Math.round(R.h * K));   // (v0.60: the snapshot canvas is only re-sized when its size changes: setting width reallocated it on every page change)
+    { const sw = Math.max(2, Math.round(R.w * K)), sh = Math.max(2, Math.round(R.h * K));   // (the snapshot canvas is only re-sized when its size changes: setting width reallocated it on every page change)
       if (crumpleSnap.width !== sw || crumpleSnap.height !== sh) { crumpleSnap.width = sw; crumpleSnap.height = sh; } else if (!hi) crumpleSnap.getContext('2d').clearRect(0, 0, sw, sh); }
     const cp = hi ? crumpleHi : crumpleSnap;
-    if (hi) { const hw = Math.max(2, Math.round(R.w * RK)), hh = Math.max(2, Math.round(R.h * RK)); if (crumpleHi.width !== hw || crumpleHi.height !== hh) { crumpleHi.width = hw; crumpleHi.height = hh; } else crumpleHi.getContext('2d').clearRect(0, 0, hw, hh); }   // (v0.66: re-sized only when the size changes)
+    if (hi) { const hw = Math.max(2, Math.round(R.w * RK)), hh = Math.max(2, Math.round(R.h * RK)); if (crumpleHi.width !== hw || crumpleHi.height !== hh) { crumpleHi.width = hw; crumpleHi.height = hh; } else crumpleHi.getContext('2d').clearRect(0, 0, hw, hh); }   // (re-sized only when the size changes)
     cp.getContext('2d').drawImage(canvas, (R.x + PAD) * RK, R.y * RK, R.w * RK, R.h * RK, 0, 0, cp.width, cp.height);
     if (pm) pt = perfMark('crCopy', pt);
     if (!rev) snapUnbright(cp);
@@ -2025,7 +2040,7 @@ function startCrumple(rect, hi = false, rev = null) {   // (rev = an offPop card
     tris.push([a, b, c, r()], [b, d, c, r()]);
   }
   tris.sort(() => r() - 0.5);   // folded paper overlaps every which way
-  // (v0.55: each facet's source-side numbers and page patch, worked out once instead of every frame)
+  // (each facet's source-side numbers and page patch, worked out once instead of every frame)
   const SK = crumpleSnap.width / R.w, T = tris.map(([ia, ib, ic, shade]) => {
     const s0 = pts[ia], s1 = pts[ib], s2 = pts[ic];
     const s1x = s1.sx - s0.sx, s1y = s1.sy - s0.sy, s2x = s2.sx - s0.sx, s2y = s2.sy - s0.sy;
@@ -2036,11 +2051,11 @@ function startCrumple(rect, hi = false, rev = null) {   // (rev = an offPop card
   });
   if (gl) for (const v of pts) { if (gl === 'h') { v.tu = (v.sx - R.x) / R.w; v.tv = (v.sy - R.y) / R.h; } else { v.tu = (v.sx + PAD) / DW; v.tv = v.sy / H; } }   // (texture spots: the whole canvas, or just R's copy)
   crumple = { hiPend: hi, R, cx0: R.x + R.w / 2, cy0: R.y + R.h / 2, t0: performance.now(), made: performance.now(), seen: false, pts, tris: T, P: pts.map(() => [0, 0]), spin: (r() < 0.5 ? -1 : 1) * (4 + 3 * r()), dir: r() < 0.5 ? -1 : 1,
-    gl, glB: (gl === 'h' || rev && gl) && brightOn() ? brightK() : 1, painted: false, go: false, rev, whole: !rect };   // (gl: drawn by the overlay; glB = brightness the shader puts back on an un-brightened copy; painted / go = v0.66's still first frame, see cglTick)
+    gl, glB: (gl === 'h' || rev && gl) && brightOn() ? brightK() : 1, painted: false, go: false, rev, whole: !rect };   // (gl: drawn by the overlay; glB = brightness the shader puts back on an un-brightened copy; painted / go ='s still first frame, see cglTick)
   paperSfx();
 }
 // a short crinkle: filtered noise bursts
-// v0.58: when the other animations on the page are done (ms clock; 0 = nothing): earned credits / XP in the air (coinFly), a bought roster spot (rosterView.buy)
+// when the other animations on the page are done (ms clock; 0 = nothing): earned credits / XP in the air (coinFly), a bought roster spot (rosterView.buy)
 function crumpleBusy() {
   let end = 0;
   if (coinFly.length && xpcBoxSeen()) end = Math.max(end, ...coinFly.map(c => c.t0 + COIN_FLY.time * 1000 + 150));
@@ -2060,21 +2075,21 @@ function paperSfx() {
 }
 function drawCrumple() {
   if (!crumple) return;
-  if (crumple.gl) {   // (v0.66: the fold is the overlay's (cglTick); only a hold is drawn here, on the main canvas)
+  if (crumple.gl) {   // (the fold is the overlay's (cglTick); only a hold is drawn here, on the main canvas)
     if (crumple.full && (!crumple.go || PERF_NOW() < crumple.t0)) { ctx.save(); ctx.setTransform(RK, 0, 0, RK, PAD * RK, 0); ctx.drawImage(crumple.hiPend ? crumpleHi : crumpleSnap, -PAD, 0, W + 2 * PAD, H); spendDrawn = -1; drawSpendFx(); ctx.restore(); }
     return;
   }
-  const now2 = performance.now(), hold = !crumple.seen && (crumple.wait || !crumpleSettle(crumple, now2));   // (lag job: wait = a save still loading under the held page)
-  if (!crumple.seen && !hold) { crumple.seen = true; crumple.t0 += now2 - crumple.made; crumple.lastT = now2; } else if (crumple.seen) crumpleClamp(crumple, now2);   // (v0.60: the clock starts at the first frame actually shown: the new page's first paint (its bakes) under it used to eat the opening of the fold, a jump)
-  const G = crumpleG, p = hold ? 0 : (performance.now() - crumple.t0) / G.ms;   // (v0.70: held flat at p = 0 until a frame comes in on time)
+  const now2 = performance.now(), hold = !crumple.seen && (crumple.wait || !crumpleSettle(crumple, now2));   // (wait = a save still loading under the held page)
+  if (!crumple.seen && !hold) { crumple.seen = true; crumple.t0 += now2 - crumple.made; crumple.lastT = now2; } else if (crumple.seen) crumpleClamp(crumple, now2);
+  const G = crumpleG, p = hold ? 0 : (performance.now() - crumple.t0) / G.ms;   // (held flat at p = 0 until a frame comes in on time)
   if (p >= 1) { crumple = null; return; }
   if (p < 0) {   // (holding the old page while spent credits finish flying into its button)
     ctx.save(); ctx.setTransform(RK, 0, 0, RK, PAD * RK, 0);
-    if (crumple.full) ctx.drawImage(crumple.hiPend ? crumpleHi : crumpleSnap, -PAD, 0, W + 2 * PAD, H);   // (v0.58: the sharp copy while it holds)
+    if (crumple.full) ctx.drawImage(crumple.hiPend ? crumpleHi : crumpleSnap, -PAD, 0, W + 2 * PAD, H);   // (the sharp copy while it holds)
     spendDrawn = -1; drawSpendFx();
     ctx.restore(); return;
   }
-  if (crumple.hiPend) {   // (v0.58: the fold starts: only now down to the snapshot's size; v0.66: the sharp copy is kept, only re-sized when its size changes)
+  if (crumple.hiPend) {   // (the fold starts: only now down to the snapshot's size; the sharp copy is kept, only re-sized when its size changes)
     crumpleSnap.getContext('2d').drawImage(crumpleHi, 0, 0, crumpleSnap.width, crumpleSnap.height);
     crumple.hiPend = false;
   }
@@ -2141,7 +2156,7 @@ function uncDraw(f0) {
 // A second canvas stacked exactly over the game canvas (made here, pointer-events none, hidden while no crumple) with a raw WebGL context. The old page is
 // uploaded ONCE at full canvas resolution as a texture (cglStart), then each frame is one draw call of the same folding mesh (cglTick, run from frame() even
 // on frames the menu doesn't paint): positions from crumple.P, texture spots from sx / sy, the crease shade per facet as a vertex value. It sits over the
-// finished (brightened) frame, so the page under it paints once and idles. No WebGL / context lost = the old 2D path (snapK / snapKTouch are only its sizes).
+// finished (brightened) frame, so the page under it paints once and idles.
 const CGL = { el: null, gl: null, buf: null, tex: null, L: null, dead: false, max: 0, data: null, css: '', shown: false };
 function cglInit() {
   if (CGL.gl || CGL.dead) return CGL.gl;
@@ -2168,13 +2183,13 @@ function cglInit() {
   } catch (e) { CGL.dead = true; CGL.gl = null; console.warn('crumple: no WebGL, 2D path', e); }
   return CGL.gl;
 }
-// (lag job: the first page turn created the WebGL context + compiled the shaders inside its tap (crUpload 79 ms on the phone, 16-23 after): made once ahead, as a chore on an idle menu)
+// (the first page turn created the WebGL context + compiled the shaders inside its tap (crUpload 79 ms on the phone, 16-23 after): made once ahead, as a chore on an idle menu)
 setTimeout(function cglWarm() { if (!CRUMPLE.gl || CGL.gl || CGL.dead) return; if (crumple || HT || typeof CO !== 'undefined' && CO) { setTimeout(cglWarm, 1000); return; } chore('cglWarm', () => { cglInit(); return false; }); }, CRUMPLE.warmMs);
-function crumpleSettle(c, now) {   // (v0.70) true once a frame came in under CRUMPLE.goGapMs since the new page's first paint (bakes, uploads: all while the old page is held flat)
+function crumpleSettle(c, now) {   // true once a frame came in under CRUMPLE.goGapMs since the new page's first paint (bakes, uploads: all while the old page is held flat)
   const gap = c.prevT ? now - c.prevT : 1e9; c.prevT = now; if (!c.waitT) c.waitT = now;
   return gap <= CRUMPLE.goGapMs || now - c.waitT >= CRUMPLE.goMaxMs;
 }
-function crumpleClamp(c, now) {   // (v0.70) a hitch mid-fold: the fold holds for it instead of jumping ahead
+function crumpleClamp(c, now) {   // a hitch mid-fold: the fold holds for it instead of jumping ahead
   const gap = c.lastT ? now - c.lastT : 0; c.lastT = now;
   const lim = Math.max(CRUMPLE.maxGapMs, (typeof fpsInterval === "function" ? fpsInterval() : 16.7) * CRUMPLE.gapFrames); if (gap > lim) c.t0 += gap - lim;
   if (gap > (c.maxGap || 0) && now > c.t0) c.maxGap = gap;   // (test readout)
@@ -2183,7 +2198,7 @@ function cglStart(src) {   // the picture into the texture (src = the canvas its
   if (!CRUMPLE.gl || PHONE_TEST.turn === '2D') return false;
   const gl = cglInit(); if (!gl || gl.isContextLost() || src.width > CGL.max || src.height > CGL.max) return false;
   try {
-    { const cap = TOUCH ? (PHONE_TEST.turnTex !== 'AUTO' ? +PHONE_TEST.turnTex : Math.min(CRUMPLE.texMaxTouch, CRUMPLE.glK * Math.max(src.width, src.height))) : CRUMPLE.texMax,   /* (lag job: glK = the phone texture's share of the canvas) */   /* (resolution job: DEBUG TURN TEX) */ k = Math.min(1, cap / Math.max(src.width, src.height));   // (v0.72 perf: the upload was the whole pause at a page change and grew with the canvas: a scaled-down copy goes up instead; texture coords are 0-1, so the mesh is unchanged)
+    { const cap = TOUCH ? (PHONE_TEST.turnTex !== 'AUTO' ? +PHONE_TEST.turnTex : Math.min(CRUMPLE.texMaxTouch, CRUMPLE.glK * Math.max(src.width, src.height))) : CRUMPLE.texMax,   /* (glK = the phone texture's share of the canvas) */   /* (DEBUG TURN TEX) */ k = Math.min(1, cap / Math.max(src.width, src.height));   // (the upload was the whole pause at a page change and grew with the canvas: a scaled-down copy goes up instead; texture coords are 0-1, so the mesh is unchanged)
       if (k < 1) { const sw = Math.max(2, Math.round(src.width * k)), sh = Math.max(2, Math.round(src.height * k)), sm = CGL.sm || (CGL.sm = document.createElement('canvas'));
         if (sm.width !== sw || sm.height !== sh) { sm.width = sw; sm.height = sh; }
         const sx = sm.getContext('2d'); sx.imageSmoothingEnabled = true; sx.clearRect(0, 0, sw, sh); sx.drawImage(src, 0, 0, sw, sh); src = sm; } }
@@ -2208,7 +2223,7 @@ function cglEnd() {   // crumple over: hidden, texture freed (phones: the drawin
   const gl = CGL.gl; if (gl && CGL.tex) { gl.deleteTexture(CGL.tex); CGL.tex = null; }
   if (TOUCH && CGL.el) { CGL.el.width = CGL.el.height = 1; }
 }
-// (resolution job B1.2: a whole-page turn still holding the old page, or under CRUMPLE.lock of the way through: menu presses / keys are ignored, so a click never lands on the new page's buttons before it shows)
+// (a whole-page turn still holding the old page, or under CRUMPLE.lock of the way through: menu presses / keys are ignored, so a click never lands on the new page's buttons before it shows)
 function pageTurning() { const c = crumple; if (!c || !c.whole || c.rev) return false; if (!(c.gl ? c.go : c.seen)) return true; return (PERF_NOW() - c.t0) / crumpleG.ms < CRUMPLE.lock; }
 const crumpleDirty = () => !!crumple && (!crumple.gl || !crumple.go || PERF_NOW() < crumple.t0 + CRUMPLE.glPaintMs);   // (menuDirty: the overlay's fold doesn't need the page under it painted again)
 function cglTick() {   // frame(), every frame, painted or not
@@ -2216,7 +2231,7 @@ function cglTick() {   // frame(), every frame, painted or not
   if (!c || !c.gl) { if (CGL.shown) cglEnd(); return; }
   const gl = CGL.gl; if (!gl) { crumple = null; return; }
   const now = PERF_NOW(), pm = SETTINGS.perfHud;
-  // v0.66: the first frame shows the old page still (the new page's first paint, its bakes, happens under it); the fold's clock starts on the next frame
+  // the first frame shows the old page still (the new page's first paint, its bakes, happens under it); the fold's clock starts on the next frame
   if (!c.go && c.painted && !c.wait && crumpleSettle(c, now)) { c.go = true; c.t0 += now - c.made; c.lastT = now; }
   if (c.go) crumpleClamp(c, now);
   const p = c.go ? (now - c.t0) / crumpleG.ms : 0;
@@ -2244,8 +2259,8 @@ function cglTick() {   // frame(), every frame, painted or not
 // --- input -------------------------------------------------------------------------------
 
 // forced landscape: held upright on a phone, the page is turned 90 deg by CSS (html.rot), so screen points are mapped back into the turned layout
-function layPt(e) { return document.documentElement.classList.contains('rot') ? { x: e.clientY - ROT_T, y: innerWidth - e.clientX } : { x: e.clientX, y: e.clientY }; }   // (phase 5: ROT_T = the turned page moved down out from under the status bar)
-// phase 5 (the blurry left edge): turned, the page starts ROT_T px down the screen (the top safe-area inset, under the iOS status bar) and is ROT_W px long. DEBUG EDGE: AS IS = the old layout
+function layPt(e) { return document.documentElement.classList.contains('rot') ? { x: e.clientY - ROT_T, y: innerWidth - e.clientX } : { x: e.clientX, y: e.clientY }; }   // (ROT_T = the turned page moved down out from under the status bar)
+// (the blurry left edge): turned, the page starts ROT_T px down the screen (the top safe-area inset, under the iOS status bar) and is ROT_W px long
 let ROT_T = 0, ROT_W = 0, safeProbe = null;
 function safeInsets() {   // (px: env(safe-area-inset-*), read from a probe element; window.BENCH.insets = a test's stand-in)
   if (window.BENCH && window.BENCH.insets) return window.BENCH.insets;
@@ -2255,7 +2270,7 @@ function safeInsets() {   // (px: env(safe-area-inset-*), read from a probe elem
   } catch (e) { return { t: 0, r: 0, b: 0, l: 0 }; }
 }
 const layW = () => document.documentElement.classList.contains('rot') ? (ROT_W || innerHeight) : innerWidth, layH = () => document.documentElement.classList.contains('rot') ? innerWidth : innerHeight;
-function phoneLine() {   // (phase 5: FRAME TIMES hold-to-copy: the page's geometry on this device)
+function phoneLine() {   // (FRAME TIMES hold-to-copy: the page's geometry on this device)
   const I = safeInsets(), vv = window.visualViewport, r = canvas.getBoundingClientRect(), ios = (navigator.userAgent.match(/OS (\d+)[_.](\d+)/) || []).slice(1).join('.');
   let dm = '?'; try { dm = ['fullscreen', 'standalone', 'minimal-ui', 'browser'].find(m => matchMedia('(display-mode: ' + m + ')').matches) || '?'; } catch (e) {}
   return `PHONE inner ${innerWidth}x${innerHeight}  vv ${vv ? Math.round(vv.width) + 'x' + Math.round(vv.height) + '@' + Math.round(vv.offsetLeft) + ',' + Math.round(vv.offsetTop) : '-'}  screen ${screen.width}x${screen.height}  dpr ${window.devicePixelRatio}  safe t${I.t} r${I.r} b${I.b} l${I.l}  standalone ${navigator.standalone === undefined ? '-' : navigator.standalone}  mode ${dm}  rot ${document.documentElement.classList.contains('rot') ? 1 : 0} T${ROT_T} W${ROT_W}  edge ${PHONE_TEST.edge}  canvas css ${r.left.toFixed(1)},${r.top.toFixed(1)} ${r.width.toFixed(1)}x${r.height.toFixed(1)} px ${canvas.width}x${canvas.height}  iOS ${ios || '-'}  ${(1000 / Math.max(1, rafLo)).toFixed(1)}Hz`;
@@ -2312,7 +2327,7 @@ window.addEventListener('pointerup', e => {
   if (hoverPt) btnPress = { ...hoverPt, held: true, upAt: 0 };   // (the release is the click: pressed in for a moment, the bubbling handler below starts the spring back)
   setTimeout(() => { hoverPt = null; }, 220);   // (the lift eases back instead of sticking)
 }, true);
-window.addEventListener('pointerup', e => { if (btnPress && btnPress.held) { try { btnSndPick(btnPress, e.pointerType === 'mouse'); } catch (err) {} btnPress.held = false; btnPress.upAt = performance.now(); } });   // (v0.55: a button with a material queues its press sound: btnSndQ, played in frame())
+window.addEventListener('pointerup', e => { if (btnPress && btnPress.held) { try { btnSndPick(btnPress, e.pointerType === 'mouse'); } catch (err) {} btnPress.held = false; btnPress.upAt = performance.now(); } });   // (a button with a material queues its press sound: btnSndQ, played in frame())
 // the shows' hold-to-skip (HSK, 02): runs before every other pointer listener. The bottom right corner starts a hold (and is never a click);
 // on touch a finger anywhere starts one too and its tap is played on the release instead (a still finger held COLD.skip.ms skips the show)
 function hsTapAt(pt) { if (!hsShowOn()) return; if (!hl) hsNext(); else if (hlBarHit(pt)) hlClick(pt); else hsClip(1); }
@@ -2337,10 +2352,10 @@ window.addEventListener('pointerup', e => {
 window.addEventListener('keyup', e => { if (e.code === 'Escape' && HSK.at && !HSK.f) HSK.at = 0; }, true);
 // A finger on a menu / canvas button: holding it is the mouse's hover (the lift), and the tap is the click, which now happens on the RELEASE (the button
 // presses in for a moment, then the click goes through and it springs back). A finger that drags (a slider, a scrolling list) gets its press at once, at the spot it landed.
-const TAP_DEFER = { move: 12, press: 60, game: 0, look: 130, stale: 1500 };   // (resolution job: stale = ms after which a held menu tap whose release never came is replaced by a new finger)
-// (TAP_DEFER) px a tap may drift, ms before the click goes through: press = menus, game = in-game buttons (perf job: on the release; the pressed-in look plays after, look ms)
+const TAP_DEFER = { move: 12, press: 60, game: 0, look: 130, stale: 1500 };   // (stale = ms after which a held menu tap whose release never came is replaced by a new finger)
+// (TAP_DEFER) px a tap may drift, ms before the click goes through: press = menus, game = in-game buttons (on the release; the pressed-in look plays after, look ms)
 let tapHold = null;
-// phone tap job: a menu tap that lands in no live button moves to the nearest spot inside the NEAREST live button whose edge is within reach units
+// a menu tap that lands in no live button moves to the nearest spot inside the NEAREST live button whose edge is within reach units
 // (the last painted UI_BTNS, only those above a dim: UI_MODAL). Nearest wins, so two small neighbours never fight; a tap inside a button never moves.
 // Touch + menus only, on a still tap (never a drag, the workshop, the save list's scroll or the formation view: those presses aren't held). 0 = off.
 const TAP_SNAP = { reach: 34, inset: 3 };
@@ -2360,7 +2375,7 @@ function tapSnapIn(p, list, from) {   // -> p, or the snapped point; list = rect
 const tapSnap = p => tapSnapIn(p, UI_BTNS, UI_MODAL && UI_MODAL.now ? UI_MODAL.idx : 0);
 const menuScr = () => !!((results && !hlFront()) || settingsOpen || slotUI || paused || showKeys || (tut && tut.defAsk));
 const menuTouch = p => menuScr() || overUiBtn(p);
-function tapEnd(why) { if (!tapHold) return; tapHold = null; if (why !== 'pointerup') perfNote('tapLost ' + why); }   // (resolution job B1.1: every end path; one that isn't its own pointerup is noted, like stickLost)
+function tapEnd(why) { if (!tapHold) return; tapHold = null; if (why !== 'pointerup') perfNote('tapLost ' + why); }   // (every end path; one that isn't its own pointerup is noted, like stickLost)
 function sendMouse(type, pt, target) {
   const r = layRect(canvas), cx = r.left + (pt.x + PAD) * r.width / (W + 2 * PAD), cy = r.top + pt.y * r.height / H;
   const o = { pointerType: 'mouse', pointerId: 1, button: 0, buttons: type === 'pointerup' ? 0 : 1, bubbles: true, cancelable: true };
@@ -2374,9 +2389,9 @@ canvas.addEventListener('pointerdown', e => {
     tapEnd(tapHold.id === e.pointerId ? 'reused' : 'stale');   // (its release never came: this finger replaces it)
   }
   const p = pointerPos(e);
-  if (tipRectAt(p)) return;   // (v0.62: the names / star tips are holds: their press goes through at once, not on the release)
+  if (tipRectAt(p)) return;   // (the names / star tips are holds: their press goes through at once, not on the release)
   if (!menuTouch(p)) return;
-  if (results && results.screen === 'workshop' && !settingsOpen && !slotUI) return;   // (playtest 2 ROOT CAUSE: the workshop's presses were held and replayed from a timer: its text fields focused the hidden input outside a real tap (no phone keyboard), drags began late, and the replayed release went to window, never the canvas's pointerup, so a sleeve tap was cancelled by touchend. It takes its own real presses (taps act on the press, drags end on every end path); a tour's tap goes through tourClick in the same handler)
+  if (results && results.screen === 'workshop' && !settingsOpen && !slotUI) return;   // (ROOT CAUSE: the workshop's presses were held and replayed from a timer: its text fields focused the hidden input outside a real tap (no phone keyboard), drags began late, and the replayed release went to window, never the canvas's pointerup, so a sleeve tap was cancelled by touchend. It takes its own real presses (taps act on the press, drags end on every end path); a tour's tap goes through tourClick in the same handler)
   if (slotUI && !slotUI.confirm && inSlotView(p)) return;   // (the save list: one finger scrolls it, so the press goes through at once to slotDrag, which picks the row on a still release)
   if (fvLive() && inBtn(p, FV.box) && !ROSTER_ARROWS.some(b => inBtn(p, b)) && !(depthOwn(viewTeam()) && inBtn(p, FV_AUTO_BTN))) return;   // (the roster formation view: one finger pans it, so the press goes through at once with its own pointer id)
   e.stopImmediatePropagation();
@@ -2395,13 +2410,13 @@ window.addEventListener('pointerup', e => {
   const pt = pointerPos(e), onIt = Math.hypot(layPt(e).x - h.lp.x, layPt(e).y - h.lp.y) <= TAP_DEFER.move;
   if (!onIt) return;
   const inGame = !(results && !hlFront()) && !settingsOpen && !slotUI && !paused && !showKeys && !(tut && tut.defAsk);
-  if (inGame && !TAP_DEFER.game) {   // (perf job: an in-game button acts on the release; the pressed-in look plays after)
+  if (inGame && !TAP_DEFER.game) {   // (an in-game button acts on the release; the pressed-in look plays after)
     sendMouse('pointerdown', h.p, canvas); sendMouse('pointerup', h.p, window);
     btnPress = { ...h.p, held: true, upAt: 0 };
     setTimeout(() => { if (btnPress && btnPress.held) { btnPress.held = false; btnPress.upAt = performance.now(); } }, TAP_DEFER.look);
     return;
   }
-  const sp = inGame ? h.p : tapSnap(h.p);   // (phone tap job: a near miss lands on the nearest button; press and release share the point)
+  const sp = inGame ? h.p : tapSnap(h.p);   // (a near miss lands on the nearest button; press and release share the point)
   setTimeout(() => { btnPress = { ...sp, held: true, upAt: 0 }; }, 0);   // (pressed in...)
   setTimeout(() => {
     if (!inGame && pageTurning()) { if (btnPress && btnPress.held) { btnPress.held = false; btnPress.upAt = performance.now(); } return; }   // (B1.2: the page is turning: the click is dropped, the button springs back)
@@ -2420,18 +2435,18 @@ for (const ev of ['pointercancel', 'lostpointercapture']) window.addEventListene
 window.addEventListener('touchend', e => { if (slotDrag && !e.touches.length) slotDragEnd({ pointerId: slotDrag.id }, true); }, { passive: true });   // (phones lose pointerups: the last finger off ends it)
 window.addEventListener('touchcancel', e => { if (slotDrag && !e.touches.length) slotDragEnd({ pointerId: slotDrag.id }, false); }, { passive: true });
 canvas.addEventListener('pointerdown', e => {
-  if ((slotUI || settingsOpen || (results && !hlFront())) && pageTurning()) return;   // (resolution job B1.2: a menu press while the page turns is ignored; in-game input never)
-  if (ONL.on && ONL.guest && !results && !settingsOpen && !slotUI) return;   // (v0.73: settings / slots are local, so the guest's clicks on them go through) (online guest: the host plays every tap, aim and click. Running them here too started a second, local throw / snap on the phone that fought the host's)
+  if ((slotUI || settingsOpen || (results && !hlFront())) && pageTurning()) return;   // (a menu press while the page turns is ignored; in-game input never)
+  if (ONL.on && ONL.guest && !results && !settingsOpen && !slotUI) return;   // (settings / slots are local, so the guest's clicks on them go through) (online guest: the host plays every tap, aim and click. Running them here too started a second, local throw / snap on the phone that fought the host's)
   if (oo && !paused && e.button === 0 && ooClick(pointerPos(e))) return;   // (1v1 practice: the force-animation buttons)
   if (celT && !paused && !results && e.button === 0 && celTClick(pointerPos(e))) return;   // (test mode: the celebration panel)
   if (slotUI) { if (e.button === 0) { const p = pointerPos(e); if (e.pointerType === 'touch' && !slotUI.confirm && inSlotView(p)) slotDragStart(e, p); else slotClick(p); } return; }   // (a finger on the list: drag to scroll, a still tap picks the row on the release)
   if (settingsOpen) { if (e.button === 0) settingsClick(pointerPos(e)); return; }
   if (HT && !hl) { if (e.button === 0) hsNext(); return; }   // (a halftime card: a click = NEXT; skipping is a hold: HSK)
-  if (e.button === 0 && !paused && !showKeys && (!results || hlFront()) && !hlDel && tipClick(pointerPos(e))) { pressAt = 0; replayLeft = null; return; }   // (v0.62: the tips first, before snaps / aims / clip skips / the replay's slow-motion hold)
+  if (e.button === 0 && !paused && !showKeys && (!results || hlFront()) && !hlDel && tipClick(pointerPos(e))) { pressAt = 0; replayLeft = null; return; }   // (the tips first, before snaps / aims / clip skips / the replay's slow-motion hold)
   if (hlFront()) {   // watching the highlights: the bar's buttons, else the replay's own mouse controls (hold = slow motion, right-drag = look around)
     const p = pointerPos(e);
     if (hlDel) { if (e.button === 0) hlDelClick(p); return; }   // (the delete card is up)
-    if (e.button === 0 && inBtn(p, PAUSE_BTN)) { hlExit(); return; }   // (v0.62: the exit door where the pause button was)
+    if (e.button === 0 && inBtn(p, PAUSE_BTN)) { hlExit(); return; }   // (the exit door where the pause button was)
     if (e.button === 0) { if (hl.mode === 'half') { if (hlBarHit(p)) hlClick(p); else hsClip(1); return; } if (tipClick(p)) return; if (hlBarHit(p)) hlClick(p); else { pressAt = performance.now(); replayLeft = { sx: p.x, sy: p.y, moved: false }; } }
     else if (e.button === 2) { replayDrag = { sx: p.x, sy: p.y, px: replayPan.x, py: replayPan.y, moved: false }; canvas.setPointerCapture(e.pointerId); }
     return;
@@ -2457,7 +2472,7 @@ canvas.addEventListener('pointerdown', e => {
     if (results.screen === 'online') { if (e.button === 0) olClick(pointerPos(e)); return; }
     if (results.screen === 'onresult') { if (e.button === 0) onResultClick(pointerPos(e)); return; }
     if (e.button === 0 && results.screen === 'home' && !tutPrompt && !teamPick && devOn() && DEV.homeClick(pointerPos(e))) return;   // (dev build: EDIT)
-    if (e.button === 0 && results.screen === 'home' && !tutPrompt && !teamPick && season && unlOn('sched') && inBtn(pointerPos(e), SCHED.btn)) { lgvOpen(); return; }   // (v0.72 SCHEDULE: the league screen)
+    if (e.button === 0 && results.screen === 'home' && !tutPrompt && !teamPick && season && unlOn('sched') && inBtn(pointerPos(e), SCHED.btn)) { lgvOpen(); return; }   // (SCHEDULE: the league screen)
     if (e.button === 0 && results.screen === 'home' && !tutPrompt && !teamPick && unlOn('sched') && awhClick(pointerPos(e))) return;
     if (e.button === 0 && results.screen === 'home' && !tutPrompt && !teamPick) { const pp = pointerPos(e); if (pp.x >= 1150 && pp.x <= 1260 && pp.y >= 22 && pp.y <= 64) { yearCal = !yearCal; try { localStorage.setItem('pocketPasser.yearCal', yearCal ? '1' : '0'); } catch (err) {} return; } }
     if (e.button === 0 && results.screen === 'home' && postOn() && unlOn('sched') && inBtn(pointerPos(e), HOME_POST)) { postOpen(); return; }
@@ -2550,7 +2565,7 @@ canvas.addEventListener('pointerdown', e => {
     const p = pointerPos(e), hit = b => p.x >= b.x && p.x <= b.x + b.w && p.y >= b.y && p.y <= b.y + b.h;
     if (pauseSim && state !== 'sim' && !tut) {   // the sim screen
       if (e.button === 0 && hit(PAUSE_MENU.back)) pauseSim = false;
-      else if (e.button === 0) { const s = PAUSE_MENU.sims.find(b => hit(b) && simAvailable(b.id)); if (s) { pauseSim = false; if (rec && rec.replaying) endReplay(); simAhead(s.id); } }   // (v0.82: a sim never runs with a tape's teams on)
+      else if (e.button === 0) { const s = PAUSE_MENU.sims.find(b => hit(b) && simAvailable(b.id)); if (s) { pauseSim = false; if (rec && rec.replaying) endReplay(); simAhead(s.id); } }   // (a sim never runs with a tape's teams on)
     }
     else if (resetAsk) {   // "reset this game?": YES (the reset spot) or NO (resume's)
       if (e.button === 0 && hit(PAUSE_MENU.reset)) { if (resetAsk === 'leave') leaveGame(); else if (exhibition && (exhibition.test || exhibition.ov) && exhibition.testId) { resetAsk = false; paused = false; patMode = null; patNext = false; fourthPending = false; kickoffNext = false; pendingSim = null; startTest(exhibition.testId); } else { resetAsk = false; goalsReset(); patMode = null; patNext = false; fourthPending = false; kickoffNext = false; pendingSim = null; newGame(); reset(); paused = false; } }   // (a decision screen open when you reset (4th down, the point after) goes away) fresh game, 0-0 (or LEAVE GAME: the matchup screen); test mode: the very situation it started in
@@ -2560,14 +2575,14 @@ canvas.addEventListener('pointerdown', e => {
     else if (e.button === 0 && hit(pmRect('replay'))) pauseReplay();
     else if (e.button === 0 && hit(pmRect('resume'))) pauseResume();
     else if (e.button === 0 && pmItems().includes('goals') && hit(pmRect('goals'))) pauseGoals = true;
-    else if (e.button === 0 && pmItems().includes('challenge') && hit(pmRect('challenge'))) refChallenge();   // (v0.68 booth: challenge the ruling)
+    else if (e.button === 0 && pmItems().includes('challenge') && hit(pmRect('challenge'))) refChallenge();   // (challenge the ruling)
     else if (e.button === 0 && (pmItems().includes('reset') || pmResetOn()) && hit(pmResetRect())) { if (tut) { endTutorial(); paused = false; } else resetAsk = true; }
     else if (e.button === 0 && state !== 'sim' && !tut && hit(pmRect('sim')) && simAnyOK()) pauseSim = true;
     else if (e.button === 0 && pmItems().includes('dc') && hit(pmRect('dc'))) { if (rec && rec.replaying) endReplay(); if (dcWhich()) dcOpen(); }   // (DEPTH CHART: before the snap only)
     else if (e.button === 0 && !tut && hit(leaveBtn()) && leaveOK()) resetAsk = 'leave';
     return;
   }
-  if (rec && rec.replaying && e.button === 0 && !finalReplay() && !halfShown()) { const p = pointerPos(e); if (tipClick(p)) { pressAt = 0; replayLeft = null; return; } pressAt = performance.now(); replayLeft = { sx: p.x, sy: p.y, moved: false }; return; }   // (a replay takes the click before anything under it: a pre-kick / pre-snap replay of the last play used to hand it to the kick meter, PAT switch or kick target)
+  if (rec && rec.replaying && e.button === 0 && !finalReplay() && !halfShown()) { const p = pointerPos(e); if (tipClick(p)) { pressAt = 0; replayLeft = null; return; } pressAt = performance.now(); replayLeft = { sx: p.x, sy: p.y, moved: false }; return; }
   if (e.button === 2 && celebGo(e)) return;   // (one of your players has a celebration waiting: a RIGHT click starts it)
   if (e.pointerType === 'touch' && e.button === 0) {   // (on a phone: a double tap)
     const now = performance.now(), dbl = now - celebTapAt < CELEB_DBL_TAP;
@@ -2578,11 +2593,11 @@ canvas.addEventListener('pointerdown', e => {
   if (halfShown()) { if (e.button === 0 && inBtn(pointerPos(e), HALF_OK_BTN)) halfOK(); return; }   // halftime: only OK moves on
   if (halfHold && !(rec && rec.replaying)) { if (e.button === 0 && replayBtnShowing() && inBtn(pointerPos(e), REPLAY_BTN) && replayBtnOn() && playSettled() && !bannerUp()) { startReplay(); rec.fromClick = true; } else if (e.button === 0 && state === 'done' && !(rec && (rec.replaying || rec.rewind)) && playSettled() && !bannerUp()) halfGo = true; return; }   // (the card isn't up yet: the play is still settling, or a replay is playing)
   if (e.button === 0 && patSwitch() && inBtn(pointerPos(e), PAT_SWITCH_BTN)) { patSwitchClick(); return; }
-  if (e.button === 0 && preKickClick(pointerPos(e))) return;   // (v0.68: the pre-snap FIELD GOAL / PUNT / GO FOR IT buttons, bottom right)
+  if (e.button === 0 && preKickClick(pointerPos(e))) return;   // (the pre-snap FIELD GOAL / PUNT / GO FOR IT buttons, bottom right)
   if (((state === 'pre' && fourthPending) || patMode === 'choose') && e.button === 0 && !(rec && rec.replaying) && dimMine(e)) {   // (the decision dim is up: FIRST, before any on-field picker, and it swallows the chooser's click hit or miss; the side without the ball still picks its men)
     const p = pointerPos(e);
     const hit = decisionButtons().find(b => inBtn(p, b));
-    if (hit && (hit.id === 'punt' || hit.id === 'fg') && preKickLive()) { fourthPending = false; preKickDo(hit.id); }   // (v0.70 your offense: the kick unit comes on with GO FOR IT left in the corner)
+    if (hit && (hit.id === 'punt' || hit.id === 'fg') && preKickLive()) { fourthPending = false; preKickDo(hit.id); }   // (the kick unit comes on with GO FOR IT left in the corner)
     else if (hit && hit.id === 'punt') { if (simSTOn()) doPunt(); else startMyPunt(); }   // (SIM SPECIAL TEAMS: the punt is simulated)
     else if (hit && hit.id === 'fg') startFieldGoal();
     else if (hit && hit.id === 'pat') { patMode = 'kick'; los = 85 * YL; startFieldGoal(); }   // from the 15
@@ -2612,7 +2627,7 @@ canvas.addEventListener('pointerdown', e => {
     if (e.button === 0) { if (state === 'pre' && !tut && !campLive() && inBtn(pointerPos(e), AUDIBLE_BTN)) defAudible(); else defClick(pointerPos(e)); }
     return;
   }   // (their offense is the computer's: a click picks your defender)
-  if (state === 'done' && game && game.penQ && !(rec && rec.replaying)) { if (e.button === 0) penClick(pointerPos(e)); return; }   // (v0.68 a flag: the accept / decline card, nothing else until it's settled)
+  if (state === 'done' && game && game.penQ && !(rec && rec.replaying)) { if (e.button === 0) penClick(pointerPos(e)); return; }   // (the accept / decline card, nothing else until it's settled)
   if (e.button === 0 && iceOpen() && inBtn(pointerPos(e), pvpTO().def)) { iceKick(false); return; }   // (two players: the defense ices the kicker)
   if ((state === 'kick' || (state === 'kickoff' && kick && kick.userKo)) && e.button === 0) { kickClick(); return; }
   if (e.button === 0 && replayBtnShowing() && inBtn(pointerPos(e), REPLAY_BTN)) { if (replayBtnOn() && playSettled()) { startReplay(); rec.fromClick = true; replayTipArm(); } return; }
@@ -2624,7 +2639,7 @@ canvas.addEventListener('pointerdown', e => {
     callTimeout(); ftHit('to'); ftHit('tired');
     return;
   }
-  if (revOn() || pclipOn()) return;   // (v0.68 a booth review: hands off, it plays itself; v0.71 the penalty clip too)
+  if (revOn() || pclipOn()) return;   // (hands off, it plays itself; the penalty clip too)
   if (e.button === 2 && rec && rec.replaying) {
     // right drag pans the replay camera (left: a tap skips, a hold slows it down)
     const p = pointerPos(e);
@@ -2675,7 +2690,7 @@ canvas.addEventListener('pointerdown', e => {
     backfieldPress = { sx: p.x, sy: p.y, pid: e.pointerId }; canvas.setPointerCapture(e.pointerId);
     return;
   }
-  if ((state === 'drop' || state === 'pocket' || canPasserThrow()) && !qbPastLine()) {   // (phase 5: no aim once the QB is past the line)
+  if ((state === 'drop' || state === 'pocket' || canPasserThrow()) && !qbPastLine()) {   // (no aim once the QB is past the line)
     if (aim && aim.pid != null && aim.pid !== e.pointerId) return;   // (another finger is already aiming: this one never takes the aim over)
     if (TOUCH && e.pointerType !== 'mouse' && !canPasserThrow() && !inCircle(p, qb) && !passBackfield(p)) return;   // (touch: a drag from the QB or from anywhere behind the line aims; any other finger is a swipe / the stick)
     aim = { sx: p.x, sy: p.y, cx: p.x, cy: p.y, pid: e.pointerId };
@@ -2709,9 +2724,9 @@ canvas.addEventListener('pointerup', e => {
 canvas.addEventListener('pointercancel', e => { if (backfieldPress && backfieldPress.pid === e.pointerId) backfieldPress = null; });
 // the home screen's schedule: drag its scroll bar (pressed on the bar), or drag the strip itself sideways
 canvas.addEventListener('pointerdown', e => {
-  if (e.button !== 0 || !results || results.screen !== 'home' || teamPick || tutPrompt || settingsOpen || !unlOn('sched')) return;   // (v0.77: no schedule on the day-one home screen)
-  const p = pointerPos(e), B = SCHED.bar, S = SCHED_BOX, A = AWH_BOX;
-  if (inBtn(p, SCHED.btn)) return;   // (v0.72 the SCHEDULE button over the list: never a drag / row click)
+  if (e.button !== 0 || !results || results.screen !== 'home' || teamPick || tutPrompt || settingsOpen || !unlOn('sched')) return;   // (no schedule on the day-one home screen)
+  const p = pointerPos(e), B = SCHED.bar, S = SCHED_BOX;
+  if (inBtn(p, SCHED.btn)) return;   // (the SCHEDULE button over the list: never a drag / row click)
   if (p.x >= B.x - 6 && p.x <= B.x + B.w + 6 && p.y >= B.y && p.y <= B.y + B.h) { SCHED.drag = { bar: true }; schedBarTo(p.y); }
   else if (p.x >= S.x && p.x <= S.x + S.w && p.y >= S.y && p.y <= S.y + S.h) SCHED.drag = { sy: p.y, s0: SCHED.scroll };
 });
@@ -2755,7 +2770,7 @@ canvas.addEventListener('pointermove', e => {
   }
   if (!aim || aiOff() || (ONL.on && ONL.guest)) return;   // (the computer's aim is its own: your mouse doesn't move it; online guest: the aim is the host's)
   if (aim.pid != null && e.pointerId !== aim.pid) return;   // (only the finger that is aiming moves the reticle)
-  if (qbPastLine()) { aim = null; return; }   // (phase 5: a drag in progress when he crosses the line is dropped)
+  if (qbPastLine()) { aim = null; return; }   // (a drag in progress when he crosses the line is dropped)
   const p = pointerPos(e);
   aim.cx = p.x; aim.cy = p.y;
   if (e.pointerType === 'mouse' && !(e.buttons & 1) && !(rec && rec.replaying)) releaseAim();   // (left let go while the right is held)
@@ -2765,8 +2780,8 @@ canvas.addEventListener('pointerup', e => {
   if (!(e.buttons & 2)) replayDrag = null;
   if (e.button === 2) { replayDrag = null; return; }   // (end of a replay pan)
   if (e.button !== 0) return;
-  if (pclipOn()) { replayLeft = null; pclipEnd(true); return; }   // (v0.71 a click skips the penalty clip, and only it)
-  if (revOn()) { pressAt = 0; replayLeft = null; return; }   // (v0.68 a booth review can't be skipped)
+  if (pclipOn()) { replayLeft = null; pclipEnd(true); return; }   // (a click skips the penalty clip, and only it)
+  if (revOn()) { pressAt = 0; replayLeft = null; return; }   // (a booth review can't be skipped)
   if (rec && rec.replaying && !(hl && hl.bg)) {
     if (rec.hl) {   // a highlight loops until you move on: a quick left click goes to the next one (a hold is slow motion, a drag looks around)
       const quick = pressAt && performance.now() - pressAt < 250, dragged = replayLeft && replayLeft.moved;
@@ -2775,7 +2790,7 @@ canvas.addEventListener('pointerup', e => {
       return;
     }
     if (!rec.hl && !rec.intro && !rec.rewind && inBtn(pointerPos(e), replaySaveBtn())) { pressAt = 0; replayLeft = null; rec.fromClick = false; saveReplay(); return; }   // ★ SAVE: into the highlights (not a skip)
-    rec.fromClick = false;   // (the click that started it never set pressAt, so it isn't a skip; a stale flag used to swallow a real click)
+    rec.fromClick = false;   // (the click that started it never set pressAt, so it isn't a skip)
     const dragged = replayLeft && replayLeft.moved, quick = pressAt ? performance.now() - pressAt < 250 : !!replayLeft;   // (a press whose timer a stray move cleared still counts as a tap)
     pressAt = 0; replayLeft = null;
     if (quick && !dragged && !finalReplay()) skipReplay();   // (a left drag does nothing)
@@ -2829,7 +2844,7 @@ canvas.addEventListener('wheel', e => {
     return;
   }
   const k = e.deltaY < 0 ? 1.12 : 1 / 1.12;
-  if (revOn() || pclipOn()) return;   // (v0.68 a booth review: no zoom; v0.71 nor the penalty clip)
+  if (revOn() || pclipOn()) return;   // (no zoom; nor the penalty clip)
   if (rec && rec.replaying && !(hl && hl.bg)) { replayZoomT =Math.max(0.7, Math.min(4, replayZoomT * k)); return; }   // replays: in or out freely
   // live: only before the snap, and never out past the default; the snap puts it back to default
   if (state !== 'pre') return;
@@ -2844,10 +2859,10 @@ canvas.addEventListener('contextmenu', e => {
   if (qsRight()) return;   // (the coaching questionnaire: USE RECOMMENDED)
   if (rec && rec.replaying) return;
   if (performance.now() - celebClickAt < 500 || celebGo(e) || celebSkip() || aiOff()) return;   // (a celebration: started (the right button's own pointerdown may already have done it) or skipped; on defense: no bullet toggle)
-  if (showCarry()) return;   // (v0.51: your carry is live: a right click counts toward showboating, never the bullet toggle)
+  if (showCarry()) return;   // (your carry is live: a right click counts toward showboating, never the bullet toggle)
   bulletMode = !bulletMode;
 });
-// v0.51 showboating: two quick clicks (either button) while your man carries the ball (showClick, 05). Fingers: the tap branch below (3 taps)
+// two quick clicks (either button) while your man carries the ball (showClick, 05). Fingers: the tap branch below (3 taps)
 canvas.addEventListener('pointerdown', e => { if (e.pointerType !== 'touch') showClick(e); });
 
 const GAME_KEYS = ['KeyW', 'KeyA', 'KeyS', 'KeyD', 'KeyQ', 'KeyE', 'KeyR', 'KeyV', 'KeyG', 'KeyO', 'KeyF', 'KeyN', 'KeyC', 'KeyT', 'KeyX', 'Tab', 'ShiftLeft', 'ShiftRight', 'ArrowUp', 'ArrowDown', 'ArrowLeft', 'ArrowRight', 'Space', 'KeyB', 'KeyP'];
@@ -2868,7 +2883,7 @@ const aliasKey = e => {
   const ck = customKey(e.code);   // (a rebound key reads as the final code: no drive flip on top)
   if (ck) return { code: ck, repeat: e.repeat, preventDefault: () => e.preventDefault() };
   const c = REMAP[e.code] || KEY_ALIAS[e.code];
-  const scrubKey = rec && rec.replaying && (e.code === 'KeyA' || e.code === 'KeyD');   // (v0.62: a replay / highlight's A / D scrub time, not the field: never flipped by the drive direction (A rewound on half the tapes, so "it didn't scrub" at a tape's start))
+  const scrubKey = rec && rec.replaying && (e.code === 'KeyA' || e.code === 'KeyD');   // (a replay / highlight's A / D scrub time, not the field: never flipped by the drive direction (A rewound on half the tapes, so "it didn't scrub" at a tape's start))
   const code = scrubKey ? e.code : flipKey(c || e.code, undefined);
   return c || code !== e.code ? { code, repeat: e.repeat, preventDefault: () => e.preventDefault() } : e;
 };
@@ -2882,7 +2897,7 @@ function flipKey(code, def) {
   return code;
 }
 // --- held keys (perf job): every held key has an owner. kb = this keyboard, touch = the stick / swipes / touch buttons (tkey), guest = the online guest's
-// keys replayed by the host (onlGuestKey), ai = the computer's offense (aiPocket / aiRun write HELD.ai the way they used to write keys). keys / dkeys are the
+// keys replayed by the host (onlGuestKey), ai = the computer's offense. keys / dkeys are the
 // union of every owner, rebuilt by heldSync() after each change and at the top of every game step: never write keys / dkeys directly. Blur / hidden clear kb only.
 const HELD = { kb: {}, touch: {}, guest: {}, ai: {} };   // kb / touch / guest: code (kb / guest: the physical code; touch: the logical one tkey was given) -> { k: code held in keys, d: code held in dkeys, a: the alias read at the press, sent / t0: (touch) the code dispatched, when }; ai: code -> true / false
 const HELD_SRC = ['kb', 'touch', 'guest'], HELD_K = {}, HELD_D = {};
@@ -2892,7 +2907,7 @@ function heldMark(code, m) {   // a press holds code in keys (m 'k') or dkeys ('
   const h = M[c.phys] || (M[c.phys] = {}); h[m] = code; if (c.a) h.a = c.a; heldSync();
 }
 function heldUp(src, phys) { const h = HELD[src][phys]; if (h) { if (h.k === 'KeyW' || h.k === 'KeyS') JABK.up[h.k] = performance.now() / 1000; delete HELD[src][phys]; heldSync(); } return h; }
-// v0.89 jab juke input: the last press / release (s, this device's clock: a guest's keys reach onKeyDown / heldUp on the host) of W and S. A jab = the OTHER key tapped
+// the last press / release (s, this device's clock: a guest's keys reach onKeyDown / heldUp on the host) of W and S. A jab = the OTHER key tapped
 // (held under JAB.tap, let go) and this key pressed within JAB.win of its press; a held key (steering) never counts. Read only (never writes keys / dkeys).
 const JABK = { dn: { KeyW: -9, KeyS: -9 }, up: { KeyW: -9, KeyS: -9 } };
 function jabRead(code) {
@@ -2932,7 +2947,7 @@ function inputAudit() {
 }
 function inputAuditFix() {
   for (const o of inputAudit()) {
-    perfNote('stickStuck ' + o.key + ' ' + o.src + ' ' + state);
+    SAFETY_N.audit++; perfNote('stickStuck ' + o.key + ' ' + o.src + ' ' + state);
     if (o.src === 'guest') heldUp('guest', o.key);
     else { if (TUI.held[o.key]) TUI.held[o.key] = false; tkey(o.key, false); heldUp('touch', o.key); }
   }
@@ -2954,13 +2969,13 @@ window.addEventListener('keydown', e => {
     return;
   }
   if (!olKey(e) && !careerKey(e) && !trSearchKey(e) && !faSearchKey(e) && !setSearchKey(e) && !qsKey(e) && !coachKey(e) && !nickKey(e) && !staffNameKey(e)) {
-    if (!onlKeyOk(e)) return;   // (v0.58: Ctrl / Cmd / Alt combos (tab switching...) and F-keys belong to the browser: never a game key, never preventDefault'd; the text fields above keep their own Ctrl+A / Ctrl+Backspace)
+    if (!onlKeyOk(e)) return;   // (Ctrl / Cmd / Alt combos (tab switching...) and F-keys belong to the browser: never a game key, never preventDefault'd; the text fields above keep their own Ctrl+A / Ctrl+Backspace)
     const a = aliasKey(e), ev0 = heldEv; heldEv = { src: ev0 ? ev0.src : 'kb', phys: ev0 ? ev0.phys : e.code, a };   // (each hold remembers what its key was read as at the press: it is let go as that, whatever has changed since (the snap, the drive direction))
     try { onKeyDown(a); } finally { heldEv = ev0; }
   }
 });
 function onKeyDown(e) {
-  if (pageTurning() && ((results && !hlFront()) || settingsOpen || slotUI)) { if (e.preventDefault) e.preventDefault(); return; }   // (resolution job B1.2: menu keys wait for the page)
+  if (pageTurning() && ((results && !hlFront()) || settingsOpen || slotUI)) { if (e.preventDefault) e.preventDefault(); return; }   // (menu keys wait for the page)
   if (dcg && e.code === 'Escape' && !offPop && !teamPick) { e.preventDefault(); if (rosterView.sel != null) { rosterView.sel = null; statsView = null; } else dcClose(); return; }   // (the in-game depth chart: Esc steps back, then closes it)
   if (tour && results) {   // a tutorial is up: Esc skips, Enter / Space / right arrow go on, left arrow goes back
     e.preventDefault();
@@ -2972,9 +2987,9 @@ function onKeyDown(e) {
   if (settingsOpen) { if (diffUI) { diffKey(e); return; } if (e.code === 'Escape') { e.preventDefault(); if (dbgUI) dbgUI = false; else if (spdUI) spdUI = false; else if (htUI) htUI = false; else if (setCat) { setCat = null; rebinding = null; } else settingsOpen = false; } return; }
   if (!paused && !e.repeat && ftKey(e.code)) { if (e.preventDefault) e.preventDefault(); return; }   // (field tutorial: a rehearsal's practice press is eaten)
   if (injuryShowing() && !paused && e.code !== 'Escape') return;   // (answer the injury timeout first)
-  if (state === 'done' && game && game.penQ && !paused && e.code !== 'Escape' && !(rec && rec.replaying)) { e.preventDefault(); if (!e.repeat) penKey(e.code); return; }   // (v0.68 the flag's accept / decline card)
-  if (pclipOn()) { e.preventDefault(); if (!e.repeat) pclipEnd(true); return; }   // (v0.71 any key / Esc skips the penalty clip)
-  if (revOn() && e.code !== 'Escape') { e.preventDefault(); return; }   // (v0.68 a booth review plays itself: no scrub, skip, save or finish)
+  if (state === 'done' && game && game.penQ && !paused && e.code !== 'Escape' && !(rec && rec.replaying)) { e.preventDefault(); if (!e.repeat) penKey(e.code); return; }   // (the flag's accept / decline card)
+  if (pclipOn()) { e.preventDefault(); if (!e.repeat) pclipEnd(true); return; }   // (any key / Esc skips the penalty clip)
+  if (revOn() && e.code !== 'Escape') { e.preventDefault(); return; }   // (a booth review plays itself: no scrub, skip, save or finish)
   if (HT && !hl) { if (e.code === 'Space') e.preventDefault(); if (e.code === 'Escape' || e.code === 'Enter') { e.preventDefault(); if (!e.repeat) { if (e.code === 'Escape') HSK.at = performance.now(); else hsNext(); } } return; }   // (a halftime card: Enter next segment, HOLD Esc skips the show; Space does nothing)
   if (hl && hl.mode === 'half' && !hl.bg) {   // a halftime clip: Enter next clip, Backspace previous clip, Esc skips the show (Space does nothing)
     e.preventDefault();
@@ -3025,14 +3040,14 @@ function onKeyDown(e) {
   if (state === 'pre' && fourthPending && !aiOff() && !(rec && rec.replaying) && GAME_KEYS.includes(e.code) && e.code !== 'KeyT') { e.preventDefault(); return; }   // choose punt or go first (their call on defense: your defender still moves)
   if (!GAME_KEYS.includes(e.code)) return;
   e.preventDefault();
-  if (!e.repeat && preKickKey(e.code)) return;   // (v0.68: B = FIELD GOAL / GO FOR IT, P = PUNT before the snap)
+  if (!e.repeat && preKickKey(e.code)) return;   // (B = FIELD GOAL / GO FOR IT, P = PUNT before the snap)
   if (e.code === 'Space' && !e.repeat && state === 'kickoff' && kick && kick.userKo) { kickClick(); return; }   // (your mirrored kick's meters)
   // T = timeout, on offense and on defense (before the snap, or once the play is over; on defense only once it has fully settled; two players: Shift+T is the defense's)
   if (e.code === 'KeyT' && !e.repeat && (!tut || (tutStep() && tutStep().id === 'timeout')) && (state === 'pre' || state === 'done') && !(rec && rec.replaying) && ftLet('to')) { if (state === 'pre' || !aiOff() || playSettled()) { callTimeout(false, pvpOn() && e.shiftKey); ftHit('to'); ftHit('tired'); } return; }
   if (aiOff() && !(rec && rec.replaying)) { heldMark(e.code, 'd'); if (!e.repeat && defKeyDown(e)) return; }   // (on defense your keys steer your defender; the offense is the computer's)
   else heldMark(e.code, 'k');
   if (e.repeat) return;
-  const jab = (e.code === 'KeyW' || e.code === 'KeyS') && jabRead(e.code); if (e.code === 'KeyW' || e.code === 'KeyS') JABK.dn[e.code] = performance.now() / 1000;   // (v0.89 jab juke: read before this press is noted)
+  const jab = (e.code === 'KeyW' || e.code === 'KeyS') && jabRead(e.code); if (e.code === 'KeyW' || e.code === 'KeyS') JABK.dn[e.code] = performance.now() / 1000;   // (read before this press is noted)
   if (halfShown()) { if (e.code === 'Space' || e.code === 'Enter') halfOK(); return; }
   if (halfHold && !(rec && rec.replaying)) { if (state === 'done' && !(rec && (rec.replaying || rec.rewind)) && playSettled() && !bannerUp() && (e.code === 'Space' || e.code === 'Enter')) halfGo = true; return; }   // (not up yet: Space / Enter moves on to the card; the play may be settling or a replay on)
   if (e.code === 'KeyV' && !(state === 'run' && !passerMode)) { if (!(rec && rec.replaying)) bulletMode = !bulletMode; return; }   // same as right-click (running with the ball, V dives instead)
@@ -3051,7 +3066,7 @@ function onKeyDown(e) {
     if (e.code === 'KeyR') { if (ftLet('spin')) pocketAction('KeyR'); }
     else if (e.code === 'KeyW' || e.code === 'KeyS') {
       const now = performance.now() / 1000;
-      if (jab) { if (ftLet('juke')) pocketAction(e.code, true); lastTap.KeyW = lastTap.KeyS = -1; }   // (v0.89 jab juke: W then S / S then W)
+      if (jab) { if (ftLet('juke')) pocketAction(e.code, true); lastTap.KeyW = lastTap.KeyS = -1; }   // (W then S / S then W)
       else if (now - (lastTap[e.code] || -1) < DOUBLE_TAP) { if (ftLet('juke')) pocketAction(e.code); lastTap[e.code] = -1; }
       else lastTap[e.code] = now;
     }
@@ -3073,7 +3088,7 @@ function onKeyDown(e) {
     else if (e.code === 'KeyE') { if (ftLet('hurdle')) runAction('KeyE'); } // hurdle (needs space)
     else if (['KeyW', 'KeyS'].includes(e.code)) {
       const now = performance.now() / 1000;
-      if (jab) { if (ftLet('juke')) { runAction(e.code, true); ftJabNote(); } lastTap.KeyW = lastTap.KeyS = -1; }   // (v0.89 jab juke: W then S / S then W)
+      if (jab) { if (ftLet('juke')) { runAction(e.code, true); ftJabNote(); } lastTap.KeyW = lastTap.KeyS = -1; }   // (W then S / S then W)
       else if (now - (lastTap[e.code] || -1) < DOUBLE_TAP) { if (ftLet('juke')) runAction(e.code); lastTap[e.code] = -1; }
       else lastTap[e.code] = now;
     }
@@ -3081,8 +3096,8 @@ function onKeyDown(e) {
 }
 window.addEventListener('keyup', e => {   // (never filtered by modifiers: a key let go with Ctrl held must still be let go)
   const h = heldUp(heldEv ? heldEv.src : 'kb', heldEv ? heldEv.phys : e.code), a = (h && h.a) || aliasKey(e); if (a.code === 'KeyD' && !a.def) ignoreD = false; });
-window.addEventListener('blur', () => { heldClear('kb'); sndAudibleSet(false); });   // (v0.79: another window = sound off, the game keeps going)
-window.addEventListener('focus', () => sndAudibleSet(true));   // (perf job: only the keyboard's: a thumb on the stick is still down)
+window.addEventListener('blur', () => { heldClear('kb'); sndAudibleSet(false); });   // (another window = sound off, the game keeps going)
+window.addEventListener('focus', () => sndAudibleSet(true));   // (only the keyboard's: a thumb on the stick is still down)
 document.addEventListener('visibilitychange', () => {
   if (document.hidden) {   // (off the tab: everything goes quiet, in a game or on a menu)
     silenceLoops();
@@ -3113,7 +3128,7 @@ function loopSteps(gapMs) {   // how many fixed steps this frame runs
   if (L.rate) L.acc += Math.round(gapMs * L.rate / 1000) * (1 / F.step) / L.rate;   // (counted: 2, 1, 0.5 or 0.25 steps a refresh, exact in binary; a refresh late = the steps it missed)
   else L.acc += Math.min(gapMs, 1000) / 1000 / F.step;
   let k = Math.floor(L.acc + 1e-6);
-  const mx = L.rate ? F.maxSteps * Math.max(1, Math.round(60 / L.rate)) : F.maxSteps;   // (v0.85: counted mode caps by the refresh: one missed refresh at 30 Hz (4 steps) is caught up, not dropped)
+  const mx = L.rate ? F.maxSteps * Math.max(1, Math.round(60 / L.rate)) : F.maxSteps;   // (counted mode caps by the refresh: one missed refresh at 30 Hz (4 steps) is caught up, not dropped)
   if (k > mx) { k = mx; L.acc -= Math.floor(L.acc + 1e-6); L.drops = (L.drops || 0) + 1; }   // (a longer stall is dropped, as the old 0.05 s clamp did; drops = counted for the online step clock, onlClkStep)
   else L.acc -= k;
   if (L.acc < 1e-6) L.acc = 0;
@@ -3148,7 +3163,7 @@ function loopBlendBack() {   // right after the paint: every stepped value back
   if (ball) { ball.x = B.qb[0]; ball.y = B.qb[1]; if (ball.z != null) ball.z = B.qb[2]; }
   camX = B.qc[0]; camY = B.qc[1]; zoom = B.qc[2];
 }
-// v0.83: the first replay you start yourself: two sticky notes on its controls for REPLAY_TIP.ms (account-wide, pocketPasser.replayTip)
+// the first replay you start yourself: two sticky notes on its controls for REPLAY_TIP.ms (account-wide, pocketPasser.replayTip)
 const REPLAY_TIP = { ms: 8000, t0: 0, key: 'pocketPasser.replayTip' };
 function replayTipArm() { try { if (localStorage.getItem(REPLAY_TIP.key) && !ftSeenFresh('replayTip')) return; ftSeenSet('replayTip'); localStorage.setItem(REPLAY_TIP.key, '1'); } catch (e) { return; } REPLAY_TIP.t0 = uiNow(); }
 function replayTipDraw() {
@@ -3159,9 +3174,9 @@ function replayTipDraw() {
   ftNote(t ? 'Pinch to zoom, drag to look around' : 'Arrow keys look around, wheel zooms', W - 360, H - 230);
 }
 function replayTick(dt) {   // one frame of a replay or highlight
-  if (PCLIP && PCLIP.end) { pclipEnd(); return; }   // (v0.71 the penalty clip ran out)
+  if (PCLIP && PCLIP.end) { pclipEnd(); return; }   // (the penalty clip ran out)
   // A = forward in time (fast), D = back; the arrow keys move the camera around (like a right-drag)
-  const reel = reelOn() || revOn() || pclipOn();   // (v0.68 a booth review too) (a reel plays straight through: no scrubbing or looking around, and a key still held from the game can't stall it)
+  const reel = reelOn() || revOn() || pclipOn();   // (a booth review too) (a reel plays straight through: no scrubbing or looking around, and a key still held from the game can't stall it)
   const scrub = reel ? 0 : keys.KeyA ? REPLAY_FAST : keys.KeyD ? -REPLAY_FAST : touchScrub * REPLAY_FAST;   // (touch: swipe left and hold = fast forward, right = rewind)
   const ax = reel ? 0 : (keys.ArrowRight ? 1 : 0) - (keys.ArrowLeft ? 1 : 0), ay = reel ? 0 : (keys.ArrowDown ? 1 : 0) - (keys.ArrowUp ? 1 : 0);
   if ((ax || ay) && rec.camBase) {
@@ -3184,7 +3199,7 @@ function speedStep(dt) {
   if (saBeatK && !(rec && rec.replaying)) dt *= saTimeK();   // (a stiff arm's hit-stop / slow-motion beat: 07)
   const k = gameSpd();
   if (k === 1 || state === 'pre' || state === 'done' || state === 'sim' || (kickoff && kickoff.forming) || (rec && rec.replaying)) return update(dt);
-  const all = allPlayers(), n = all.length, B = SS_B;   // (v0.85: scratch arrays, no map / Set a step)
+  const all = allPlayers(), n = all.length, B = SS_B;   // (scratch arrays, no map / Set a step)
   if (B.x.length < n) { B.x = new Float64Array(n * 2); B.y = new Float64Array(n * 2); }
   B.p.length = n; for (let i = 0; i < n; i++) { const p = all[i]; B.p[i] = p; B.x[i] = p.x; B.y[i] = p.y; }
   update(dt);
@@ -3207,7 +3222,7 @@ const SS_B = { p: [], x: new Float64Array(64), y: new Float64Array(64) };
 // --- the whole picture a touch brighter (was `filter: brightness(1.12)` on the canvas in index.html: a full-screen filter pass every frame on iOS Safari) ---
 // One colour-dodge fill over the finished frame: c / (1 - g) with g = 1 - 1 / k is c x k, clamped, the same sum the CSS filter did. Anything that COPIES the
 // canvas to draw it back later (page crumple, the Post's page turn, the reel's cross-fade) must call snapUnbright on its copy, or that picture is brightened twice.
-const BRIGHT = { k: 1.12, lo: 0.75, hi: 1.5, touch: false };   // k = brightness at the BRIGHTNESS setting's middle (1 = off), lo / hi = at 0 / 100; touch = phones outside GRAPHICS: QUALITY get the default too (v0.60: off, a full-screen blend every frame; a brightness the player set always applies)
+const BRIGHT = { k: 1.12, lo: 0.75, hi: 1.5, touch: false };   // k = brightness at the BRIGHTNESS setting's middle (1 = off), lo / hi = at 0 / 100; touch = phones outside GRAPHICS: QUALITY get the default too (off, a full-screen blend every frame; a brightness the player set always applies)
 const brightK = () => { const b = SETTINGS.brightness ?? 0.5; return b <= 0.5 ? BRIGHT.lo + (BRIGHT.k - BRIGHT.lo) * b / 0.5 : BRIGHT.k + (BRIGHT.hi - BRIGHT.k) * (b - 0.5) / 0.5; };   // (SETTINGS.brightness 0-1, missing = 0.5)
 const brightOn = () => Math.abs(brightK() - 1) > 0.001 && (!TUI.on || BRIGHT.touch || gfxHi() || Math.abs((SETTINGS.brightness ?? 0.5) - 0.5) > 0.004);
 const brightCol = v => { const s = `color(srgb ${v} ${v} ${v})`, n = Math.round(v * 255); try { const g = document.createElement('canvas').getContext('2d'); g.fillStyle = '#000'; g.fillStyle = s; if (g.fillStyle !== '#000000') return s; } catch (e) {} return `rgb(${n},${n},${n})`; };   // (an exact grey where the browser has color(); the nearest 8-bit one otherwise)
@@ -3220,7 +3235,7 @@ function brightCols() {
 }
 // --- pencil cursor (desktop only: the system pointer is hidden over the canvas). Drawn last in frame(), in screen space (game units), after brightPass ---
 const CURSOR = { len: 34, w: 7, tilt: 0.75, tip: 7, eraser: 6, band: 2.5, press: 3, body: '#f2c230', bodyDark: '#c9971c', wood: '#f1d6a8', lead: '#3a3a3a', eraserCol: '#f08ca0', band2: '#b9bec6', ink: '#2a2a2a', edge: 'rgba(255,255,255,0.9)' };   // px at 1280 wide: length, width, tilt (rad from straight up, leaning right), sharpened tip, eraser, metal band, press-down (px along the pencil when a button is held)
-let curPt = null, curDown = false, cCursorSeen = 0;   // (cCursorSeen: the cold open drew its own prompt cursor this frame: no pencil on top of it)
+let curPt = null, curDown = false;
 window.addEventListener('pointermove', e => { if (e.pointerType === 'mouse') { curPt = pointerPos(e); const d = (e.buttons & 3) !== 0; if (d !== curDown) { curDown = d; cursorSync(); } } }, true);
 window.addEventListener('pointerdown', e => { if (e.pointerType === 'mouse') { curPt = pointerPos(e); curDown = true; cursorSync(); } }, true);
 window.addEventListener('pointerup', e => { if (e.pointerType === 'mouse') { curDown = (e.buttons & 3) !== 0; cursorSync(); } }, true);
@@ -3286,7 +3301,7 @@ let perfVisAt = -1e9; document.addEventListener('visibilitychange', () => { if (
 function perfUpd(ms) { if (!SETTINGS.perfHud) return; perfBlk.own += ms; perfS.uS += ms; perfS.uN++; if (ms > perfS.uM) perfS.uM = ms; perfS.fu = ms; perfS.aUS += ms; perfS.aUN++; if (ms > perfS.aUM) perfS.aUM = ms; }
 function perfSpike(gap) {   // frame(), first thing: was the frame before a spike? (covers frames that returned before painting too)
   const P = perfS, sz = canvas.width + 'x' + canvas.height + '@' + RK, rz = P.sz !== undefined && P.sz !== sz, dec = perfBlk.dec || perfDecN > 0;
-  P.sz = sz; perfBlk.dec = perfDecN > 0 ? 1 : 0;   // (v0.72: the canvas size / scale changed since the last frame (fitScreen, dynResTick, an RK step) = RESIZED; an audio decode ran = DEC)
+  P.sz = sz; perfBlk.dec = perfDecN > 0 ? 1 : 0;   // (the canvas size / scale changed since the last frame (fitScreen, dynResTick, an RK step) = RESIZED; an audio decode ran = DEC)
   const back = PERF_NOW() - perfVisAt < PERF_HUD.backMs;   // (just back from a hidden page: the gap is the browser's, not ours)
   if (SETTINGS.perfHud && !document.hidden && gap < 1000) {
     const work = P.fu + P.fd;
@@ -3294,32 +3309,31 @@ function perfSpike(gap) {   // frame(), first thing: was the frame before a spik
     else if (work > PERF_HUD.spikeMs || gap > PERF_HUD.spikeGap) {
       if (rz) PERF_TAGS.push('RESIZED'); if (dec) PERF_TAGS.push('DEC'); if (back) PERF_TAGS.push('BACK FROM HIDDEN');
       let parts = Object.keys(P.fp).map(k => [k, P.fp[k]]).sort((a, b) => b[1] - a[1]).slice(0, PERF_HUD.parts).filter(a => a[1] >= 1);
-      if (P.fu > P.fd) {   // (v0.74: the update cost more than the paint: name its biggest u.* parts (+ u.other = the step's time no part covers) instead of the paint's)
+      if (P.fu > P.fd) {   // (the update cost more than the paint: name its biggest u.* parts (+ u.other = the step's time no part covers) instead of the paint's)
         const up = Object.keys(P.fp).filter(k => k[0] === 'u' && k[1] === '.').map(k => [k, P.fp[k]]), cov = up.reduce((t, a) => t + a[1], 0);
         if (P.fu - cov >= 1) up.push(['u.other', P.fu - cov]);
         parts = up.sort((a, b) => b[1] - a[1]).slice(0, PERF_HUD.parts).filter(a => a[1] >= 1);
       }
-      const out = Object.keys(PERF_OUT).map(k => [k, PERF_OUT[k]]).sort((a, b) => b[1] - a[1]).filter((a, i) => a[1] >= PERF_BLK.outMin && (i < 2 || (Math.max(work, gap) > PERF_HUD.bigMs && a[1] > PERF_HUD.bigOut)));   // (v0.72: a line over bigMs lists every outside cost over bigOut ms: a save shows each setItem)
+      const out = Object.keys(PERF_OUT).map(k => [k, PERF_OUT[k]]).sort((a, b) => b[1] - a[1]).filter((a, i) => a[1] >= PERF_BLK.outMin && (i < 2 || (Math.max(work, gap) > PERF_HUD.bigMs && a[1] > PERF_HUD.bigOut)));   // (a line over bigMs lists every outside cost over bigOut ms: a save shows each setItem)
       P.spikes.push({ ms: work, gap, u: P.fu, d: P.fd, parts, blk: perfBlk.on ? perfBlk.max : -1, out, st: results ? 'menu:' + results.screen : state + (rec && rec.replaying ? '/replay' : '') + (hl ? '/hl' : ''), tags: PERF_TAGS.slice(), t: Math.round(PERF_NOW() / 100) / 10 });
       if (P.spikes.length > PERF_HUD.keep) P.spikes.shift();
     }
   }
   P.fu = P.fd = 0; P.fp = {}; PERF_TAGS.length = 0;
-  for (const k in PERF_OUT) delete PERF_OUT[k]; perfBlk.max = 0; if (SETTINGS.perfHud) perfBeatOn();   // (v0.70 blocked-time probe, 01)
+  for (const k in PERF_OUT) delete PERF_OUT[k]; perfBlk.max = 0; if (SETTINGS.perfHud) perfBeatOn();   // (01)
 }
 const perfLine = s => `${s.ms.toFixed(0)}ms (gap ${s.gap.toFixed(0)}, upd ${s.u.toFixed(0)}${s.blk >= 0 ? ', blocked ' + s.blk.toFixed(0) : ''})${s.out && s.out.length ? ' out: ' + s.out.map(([k, v]) => k + ' ' + v.toFixed(1)).join(', ') : ''} ${s.st}${s.tags.length ? ' [' + s.tags.join(',') + ']' : ''}${s.parts.length ? '  ' + s.parts.map(([k, v]) => k + ' ' + v.toFixed(0)).join(' ') : ''}`;
 function perfCopy() {   // the spike ring as text, onto the clipboard (pointerup: phones only allow it from a finger's release)
-  // (phase 5: this handler was the phone's 'out: pointerup 77.0 pre [pointerup 14-career-input:2133 76]' = the hold-to-copy itself; its parts are marked 'copy text / copy clip / copy log')
+  // (this handler was the phone's 'out: pointerup 77.0 pre [pointerup 14-career-input:2133 76]' = the hold-to-copy itself; its parts are marked 'copy text / copy clip / copy log')
   return perfTime('copy text', perfCopyTxt, null, []);
 }
 function perfCopyTxt() {
-  const P = perfS, txt = `Paper Passer spikes  ${gfxMode()} L${liteLevel()}  ${canvas.width}x${canvas.height} x${RK.toFixed(2)}  ${phoneTestTxt()}  ${navigator.userAgent}\n` + (P.l1 ? P.l1 + '\n' + P.l2 + '\n' + P.l3 + '\n' : '') + phoneLine() + '\n' + crowdAiLine() + '\n' + (fpsCap.log.length ? 'LOCKS ' + fpsCap.log.join(' | ') + '\n' : '') + P.spikes.map(s => `t${s.t}s  ` + perfLine(s)).join('\n');
+  const P = perfS, txt = `Paper Passer spikes  ${gfxMode()} L${liteLevel()}  ${canvas.width}x${canvas.height} x${RK.toFixed(2)}  ${phoneTestTxt()}  ${navigator.userAgent}\n` + (P.l1 ? P.l1 + '\n' + P.l2 + '\n' + P.l3 + '\n' : '') + phoneLine() + '\n' + crowdAiLine() + '\n' + `SAFETY audit ${SAFETY_N.audit} stuck ${SAFETY_N.stuck} stall ${SAFETY_N.stall} snap ${SAFETY_N.snap} slip ${SAFETY_N.slip}\n` + (fpsCap.log.length ? 'LOCKS ' + fpsCap.log.join(' | ') + '\n' : '') + P.spikes.map(s => `t${s.t}s  ` + perfLine(s)).join('\n');
   return perfTime('copy clip', perfCopyClip, null, [txt]);
 }
 function perfCopyClip(txt) {
   const P = perfS;
-  // (v0.73: the textarea copy first, inside the gesture (iOS: readonly + setSelectionRange); writeText only if that failed, and COPIED only once one really worked.
-  // writeText's promise used to be counted as done, so a rejection on iOS was silent)
+  // (the textarea copy first, inside the gesture (iOS: readonly + setSelectionRange); writeText only if that failed, and COPIED only once one really worked.
   const done = () => { P.copied = PERF_NOW(); P.copyFail = 0; }, fail = () => { P.copyFail = PERF_NOW(); };
   let ok = false;
   try { const ta = document.createElement('textarea'); ta.value = txt; ta.setAttribute('readonly', ''); ta.style.cssText = 'position:fixed;top:0;left:0;opacity:0;font-size:16px'; document.body.appendChild(ta); ta.focus(); ta.select(); ta.setSelectionRange(0, txt.length); ok = document.execCommand('copy'); ta.remove(); } catch (e) {}
@@ -3333,8 +3347,8 @@ let perfTap = null;
 window.addEventListener('pointerdown', e => { perfTap = null; if (!SETTINGS.perfHud || !perfS.box) return; const p = pointerPos(e); if (inBtn(p, perfS.box)) perfTap = { id: e.pointerId, t: PERF_NOW() }; }, true);
 window.addEventListener('pointerup', e => { const T = perfTap; if (!T || T.id !== e.pointerId) return; perfTap = null; if (PERF_NOW() - T.t < PERF_HUD.holdMs) return; e.stopImmediatePropagation(); perfCopy(); }, true);
 window.addEventListener('pointercancel', e => { if (perfTap && perfTap.id === e.pointerId) perfTap = null; }, true);
-for (const t of ['pointerdown', 'pointerup', 'keydown']) window.addEventListener(t, perfEvOff);   // (v0.70: end of a timed pointer / key event, 01's perfEvOn)
-// v0.62: rough MB of canvas backing stores alive (w x h x 4 of every canvas the game keeps: the screen, stands, field cache, desks, button / face / sideline
+for (const t of ['pointerdown', 'pointerup', 'keydown']) window.addEventListener(t, perfEvOff);   // (end of a timed pointer / key event, 01's perfEvOn)
+// rough MB of canvas backing stores alive (w x h x 4 of every canvas the game keeps: the screen, stands, field cache, desks, button / face / sideline
 // sprites, replay snaps, kick bars). Only for the FRAME TIMES line; a canvas freed with freeCanvas counts 0
 function canvasMB() {
   const seen = new Set(); let px = 0;
@@ -3351,28 +3365,19 @@ function perfDraw(ms, now) {
   const fps = Math.round(P.dN * 1000 / Math.max(1, now - P.t0));
   P.l1 = `${fps} FPS: ${fpsReason(fps)}   STEP ${Math.round(P.sN * 1000 / Math.max(1, now - P.t0))}/s ${frameLoop.rate ? 'COUNTED' : 'ACC'} ${Math.round(frameLoop.hz)}Hz   UPD ${f(P.uS / Math.max(1, P.uN))} / ${f(P.uM)}   DRAW ${f(P.dS / Math.max(1, P.dN))} / ${f(P.dM)} ms${ctxLeakN ? '   CTX LEAK ' + ctxLeakN : ''}`;
   P.l2 = `avg / worst   ${gfxMode()}${lv ? ' L' + lv : ''}   ${canvas.width}x${canvas.height} (x${RK.toFixed(2)})  HI${RK_HI}  DM ${dmOn ? 'on' : 'off'}  BTN ${P.btn}`;
-  P.l2 += `  CANVAS ~${canvasMB()} MB  ${phoneTestTxt()}`;   // (v0.70: the phone test switches)   // (v0.62: rough canvas memory alive: Safari drops backing stores past its budget = black frames)
+  P.l2 += `  CANVAS ~${canvasMB()} MB  ${phoneTestTxt()}`;   // (the phone test switches)   // (rough canvas memory alive: Safari drops backing stores past its budget = black frames)
   const top = Object.keys(P.parts).map(k => [k, P.parts[k] / Math.max(1, P.dN)]).sort((a, b) => b[1] - a[1]).slice(0, 2);
   P.l3 = `${Math.round(P.pN * 1000 / Math.max(1, now - P.t0))} paints/s   ` + (top.length ? top.map(([k, v]) => `${k} ${f(v)}`).join('   ') + ' ms' : '');
   P.t0 = now; P.uS = P.uM = P.uN = P.dS = P.dM = P.dN = P.pN = P.sN = 0; P.parts = {};
 }
-// v0.55: per-part timing of the paint block (only while FRAME TIMES is on): t = perfMark('name', t) adds the ms since t to that part and returns now
-function perfUWrap(name, tag) {   // (v0.73 marks: a whole call as a u.* part, nested inside the u.* part that called it; only while FRAME TIMES is on)
+// per-part timing of the paint block (only while FRAME TIMES is on): t = perfMark('name', t) adds the ms since t to that part and returns now
+function perfUWrap(name, tag) {   // (a whole call as a u.* part, nested inside the u.* part that called it; only while FRAME TIMES is on)
   const f = window[name]; if (typeof f !== 'function' || f.__pu) return;
   const w = function () { if (!SETTINGS.perfHud) return f.apply(this, arguments); const t = PERF_NOW(); try { return f.apply(this, arguments); } finally { perfMark(tag, t); } };
   w.__pu = f; window[name] = w;
 }
 function perfMark(name, t) { const n = PERF_NOW(), d = n - t; perfS.parts[name] = (perfS.parts[name] || 0) + d; perfS.fp[name] = (perfS.fp[name] || 0) + d; perfS.all[name] = (perfS.all[name] || 0) + d; if (d > CHORE.warnMs && (name[0] === 'u' || name[0] === 'f') && name[1] === '.' && liveNow()) perfNote('LIVE ' + name + ' ' + Math.round(d)); return n; }
-perfUWrap('reset', 'u.reset'); perfUWrap('liveFormPick', 'u.reset.form');   // (v0.73 marks: a 20-43 ms upd in pre names the new play's set-up)
-// console: perfDump() = every part (paint d.* + step u.* / cam) as ms per painted frame, sorted, + the step's average / max (FRAME TIMES must be on); perfDump(true) also starts a new sum
-function perfDump(reset) {
-  const P = perfS, n = Math.max(1, P.aP), f = v => v.toFixed(2);
-  const rows = Object.keys(P.all).map(k => [k, P.all[k] / n]).sort((a, b) => b[1] - a[1]);
-  const out = [`${P.aP} paints, ${P.aUN} steps   STEP avg ${f(P.aUS / Math.max(1, P.aUN))} max ${f(P.aUM)} ms   PAINT avg ${f(P.aDS / n)} max ${f(P.aDM)} ms`].concat(rows.map(([k, v]) => `${k.padEnd(12)} ${f(v)}`)).join('\n');
-  console.log(out);
-  if (reset) { P.all = {}; P.aP = P.aUS = P.aUM = P.aUN = P.aDS = P.aDM = 0; }
-  return out;
-}
+perfUWrap('reset', 'u.reset'); perfUWrap('liveFormPick', 'u.reset.form');   // (a 20-43 ms upd in pre names the new play's set-up)
 // the end-of-game reel under the result screen's paper: every HLREEL.bgEvery-th frame, into a canvas HLREEL.bgK x the size (the global ctx points at it
 // while draw() runs, with the main ctx's own hooks copied on), blitted under the result screen every frame
 let REEL_BG = null, reelBgN = 0;
@@ -3409,23 +3414,23 @@ function drawPerfHud() {
 }
 function frame(now, bg) {   // bg: stepped by the background ticker (a hidden online tab), which must not start a second rAF chain
   DIFF_FRAME++;   // (a new frame: diffLvl's kept row is rebuilt)
-  if (REV) { try { refRevTick(); } catch (e) { console.warn(e); } }   // (phase 4: the booth review moves along / applies here, not in draw())
+  if (REV) { try { refRevTick(); } catch (e) { console.warn(e); } }   // (the booth review moves along / applies here, not in draw())
   try { spendWatch(); } catch (e) {}   // (credits spent since last frame: animate them into the clicked button; reads last frame's buttons)
   UI_BTNS_PREV = UI_BTNS; UI_BTNS = []; uiModalFrame();
   { const s = inSave(); if (s !== setScope) { setScope = s; setScopeMove(s); } }   // (back to the menu / an exhibition / franchise setup: the defaults apply; a scrimmage of the franchise gives its own settings back when it ends)
   if (pstStash && !exhibition) pstExhibitionOff();   // (left the exhibition: the franchise's stats come back)
   if (!bg) requestAnimationFrame(frame);   // (first, so a bug thrown below shows up in the console but can't stop the loop and freeze the whole game)
   perfSpike(now - last);   // (FRAME TIMES: the frame before, a spike?)
-  if (SETTINGS.perfHud && !perfWrapped) perfWrapAll();   // (v0.70: the save / sync / click timers go on the first time FRAME TIMES is)
+  if (SETTINGS.perfHud && !perfWrapped) perfWrapAll();   // (the save / sync / click timers go on the first time FRAME TIMES is)
   const gapMs = Math.max(0, now - last), dt = Math.min(gapMs / 1000, 0.05);   // (never negative: a timestamp older than the last one would stall the game step)
-  loopRefresh(gapMs);   // (perf job phase 2: the display's refresh -> counted or timed fixed steps)
-  if (!bg) liteTick(now - last, liteWork);   // (performance mode: are the frames still slow? v0.73: judged by the last frame's own work too)
+  loopRefresh(gapMs);   // (the display's refresh -> counted or timed fixed steps)
+  if (!bg) liteTick(now - last, liteWork);   // (performance mode: are the frames still slow?: judged by the last frame's own work too)
   liteWork = 0;
   last = now;
   if (!paused) pauseSim = false;   // (the pause menu always opens on its main screen)
   if (paused || showKeys || settingsOpen) { if (animFrozenAt === null) animFrozenAt = now; }
   else if (animFrozenAt !== null) { animShift += now - animFrozenAt; animFrozenAt = null; }
-  try { lgTapeTick(); } catch (e) { console.warn('league tapes', e); LGJ = null; }   // (v0.52: real league plays made while the matchup screen is up)
+  try { lgTapeTick(); } catch (e) { console.warn('league tapes', e); LGJ = null; }   // (real league plays made while the matchup screen is up)
   if (pgPending && !settingsOpen) pgTry();   // (the pregame show, once a new game's screen is up)
   if (hl && hl.bg && (!results || (results.screen !== 'result' && results.screen !== 'pgx'))) hlClose();   // (the end-of-game reel ends once the result screen is left for good)
   if (HSK.at) hsHoldTick();   // (holding to skip the pregame / halftime show)
@@ -3435,13 +3440,13 @@ function frame(now, bg) {   // bg: stepped by the background ticker (a hidden on
   else if (HT) { if (!settingsOpen) hsTick(); }   // (the halftime show's cards: the game stays stopped)
   else if (!showKeys && !paused && !results && !settingsOpen && !injuryShowing() && !ONL.guest && !(ONL.on && (ONL.away || ONL.lost))) {    // (online guest: the host steps the game, onlGuestStep below draws its snapshots)   // the keybinds page, the pause button, settings, an injury timeout and the result screen stop the game
     if (rec && rec.replaying) replayTick(dt);
-    else {   // (perf job phase 2: 60 fixed steps a second on every screen; a 30 Hz screen runs 2 a refresh, 120 Hz one every 2nd, 75 / 144 Hz an accumulator + the blend)
+    else {   // (60 fixed steps a second on every screen; a 30 Hz screen runs 2 a refresh, 120 Hz one every 2nd, 75 / 144 Hz an accumulator + the blend)
       deskGate = true; const k = loopSteps(gapMs), bl = FRAME_LOOP.blend && !frameLoop.rate; perfS.sN += k;   // (sN: FRAME TIMES' STEP N/s = game steps a second)
       for (let i = 0; i < k; i++) { deskStepped = true; GRAV_K = 1; if (bl) loopPrev(); if (ONL.host) onlClkStep(); speedStep(Math.min(FRAME_LOOP.step * SPEED_BASE * celTSpeed() * ftSlowK(), 0.07)); }
     }
   }
   if (!deskGate) frameLoop.bl.ok = false;   // (the game didn't step this frame: nothing to blend from when it comes back)
-  let pu = SETTINGS.perfHud && ONL.on ? PERF_NOW() : 0;   // (v0.74: the online tick and the score tally as u.* parts, so an update spike names them)
+  let pu = SETTINGS.perfHud && ONL.on ? PERF_NOW() : 0;   // (the online tick and the score tally as u.* parts, so an update spike names them)
   perfUT = pu;
   try { if (ONL.host && !results) onlHostTick(); if (ONL.guest && !results) onlGuestStep(); }
   catch (err) { console.warn('online: snapshot dropped', err); }   // (a bad snapshot never crashes the game loop)
@@ -3461,38 +3466,38 @@ function frame(now, bg) {   // bg: stepped by the background ticker (a hidden on
   try { celTTick(); celebFxTick(); if (devOn()) DEV.tick(); } catch (e) {}   // (celebration sounds, the peak's jolt and the crowd, off whatever clock the cast is drawn by)
   const page = pageKey();   // (the canvas still holds the old page here: that's what crumples)
   if (lastPage !== null && page !== lastPage) {
-    menuInputAt = PERF_NOW();   // (v0.55: a new page paints at full rate for a while)
+    menuInputAt = PERF_NOW();   // (a new page paints at full rate for a while)
     if (btnSndQ) btnSndPlay(BTN_FX.quietPage);   // (the button's own sound first, quieter, then the page's crumple)
     // credits spent on the click that changed the page: the old page holds (coins flying into the button it was) until they land, then crumples
     let hold = 0;
-    try { spendWatch(); const f = spendFxs[spendFxs.length - 1]; if (f) hold = Math.max(0, f.t0 + f.coins.length * SPEND.gap + SPEND.ms + 150 - performance.now()); } catch (e) {}   // (any spend still in the air, whoever started it: the button used to leave before the coins landed)
-    try { hold = Math.max(hold, crumpleBusy() - performance.now()); } catch (e) {}   // (v0.58: earned credits / XP still flying, a bought spot's paper still uncrumpling)
-    if (crumple && crumple.keep) crumple.keep = false;   // (lag job: the page turn already started on the tap (loadFromSlotTap): this page change is the one it was held for)
+    try { spendWatch(); const f = spendFxs[spendFxs.length - 1]; if (f) hold = Math.max(0, f.t0 + f.coins.length * SPEND.gap + SPEND.ms + 150 - performance.now()); } catch (e) {}
+    try { hold = Math.max(hold, crumpleBusy() - performance.now()); } catch (e) {}   // (earned credits / XP still flying, a bought spot's paper still uncrumpling)
+    if (crumple && crumple.keep) crumple.keep = false;   // (the page turn already started on the tap (loadFromSlotTap): this page change is the one it was held for)
     else { fpsQuiet(0, 'page'); startCrumple(undefined, hold > 0);
     if (hold && crumple) { crumple.t0 += hold; crumple.full = true; } }
   }
   lastPage = page;
   if (btnSndQ && PERF_NOW() - btnSndQ.at >= btnSndQ.wait) btnSndPlay(1);   // (no page change: full level; a finger's click lands TAP_DEFER later, so it waits a little)
-  { const lv = liteLevel(), big = results && (results.screen === 'roster' || results.screen === 'tradeb'), hi = results ? (big || (PHONE_TEST.menuRes !== 'OLD' && !lv && (!TUI.on || gfxHi())) ? 2 : 0) : !lv && (!TUI.on || gfxHi()) ? 1 : 0;   // (resolution job: every menu takes the roster's scale on laptops and on phones in QUALITY, so the canvas keeps one size from screen to screen; DEBUG MENU RES: OLD = only the roster / offer builder)
+  { const lv = liteLevel(), big = results && (results.screen === 'roster' || results.screen === 'tradeb'), hi = results ? (big || (!lv && (!TUI.on || gfxHi())) ? 2 : 0) : !lv && (!TUI.on || gfxHi()) ? 1 : 0;   // (every menu takes the roster's scale on laptops and on phones in QUALITY, so the canvas keeps one size from screen to screen; DEBUG MENU RES: OLD = only the roster / offer builder)
   const dn = dynResOn() ? 1 : TUI.on && coldOn() && gfxMode() === 'AUTO' ? 2 : 0; if (hi !== RK_HI || lv !== liteLvl || dn !== dynRes.on) { const ft = PERF_NOW(); RK_HI = hi; liteLvl = lv; dynRes.on = dn; fitScreen(); if (SETTINGS.perfHud) perfMark('fit', ft); } }   // (the roster / offer builder render at full screen resolution; after the page-change snapshot above: a resize clears the canvas, so doing it first crumpled a blank / wrong page)
   { const r = Math.min(100, Math.max(1, now - rafLast)); rafDt += (r - rafDt) * 0.1; rafLo = r < rafLo ? r : rafLo + (r - rafLo) * DYN_RES.floorUp; } rafLast = now;   // (rafLo: the shortest recent rAF interval, fast down / slow up = the display's real refresh)
-  if (TUI.on) dynResTick(Math.min(0.1, rafDt / 1000));   // (v0.62: before the paint, so a resize it makes is painted over in this same frame)
-  if (fitWant) { fitWant = false; fitScreen(); }   // (v0.62: a window resize is applied here, right before a paint, never in the event itself)
-  cglTick();   // (v0.66: the GPU crumple overlay: every frame, even ones the menu below doesn't paint)
-  const force = fitForce; fitForce = false;   // (v0.62: the canvas was resized = cleared: paint this frame whatever the caps say, or a black frame shows)
+  if (TUI.on) dynResTick(Math.min(0.1, rafDt / 1000));   // (before the paint, so a resize it makes is painted over in this same frame)
+  if (fitWant) { fitWant = false; fitScreen(); }   // (a window resize is applied here, right before a paint, never in the event itself)
+  cglTick();   // (the GPU crumple overlay: every frame, even ones the menu below doesn't paint)
+  const force = fitForce; fitForce = false;   // (the canvas was resized = cleared: paint this frame whatever the caps say, or a black frame shows)
   if (!force && TUI.on && now - lastPaint < fpsInterval() - rafDt * FPS_CAP.slack) { choreTick(); return; }   // (phones: at most 60 a second even on a 90 / 120 Hz screen, 30 once locked (fpsInterval); the game steps above are unaffected)
   const blendA = deskGate && FRAME_LOOP.blend && !frameLoop.rate && frameLoop.acc > 0 && !ONL.guest && !(rec && rec.replaying) ? frameLoop.acc : 0;   // (between two steps: drawn at the remainder)
   if (!force && deskSkip(now, deskGate, deskStepped || blendA > 0)) { choreTick(); return; }   // (laptops / high-refresh screens: no step ran = the same picture, keep the last one)
-  if (!force && menuSkip(now)) { choreTick(); return; }   // (v0.55: menus: paced, and nothing painted while nothing on them can change; the canvas keeps its last picture)
+  if (!force && menuSkip(now)) { choreTick(); return; }   // (menus: paced, and nothing painted while nothing on them can change; the canvas keeps its last picture)
   lastPaint = now;
   const paintT0 = performance.now(), pm = SETTINGS.perfHud;
   UI_NOW = UI_LAST = paintT0; menuMoving = false; menuProbeN = 0; performance.now = menuProbe;
   const blended = blendA > 0 && loopBlendSet(blendA); frameLoop.blended = blended;
   try { paintFrame(paintT0, pm, now); } finally { if (blended) loopBlendBack(); delete performance.now; UI_NOW = 0; menuClock = menuProbeN > 0; liteWork += performance.now() - paintT0; }
   if (TUI.on) {   // how long painting took, smoothed: slow frames drop the paint rate to ~30 (so the game keeps up and the thread isn't always behind), fast ones bring it back
-    fpsCapTick(Math.min(0.1, rafDt / 1000), now, performance.now() - paintT0);   // (phase 5: paintAvg is smoothed inside, one-off frames left out)
+    fpsCapTick(Math.min(0.1, rafDt / 1000), now, performance.now() - paintT0);   // (paintAvg is smoothed inside, one-off frames left out)
   }
-  choreTick();   // (v0.71: after the paint: dead-ball chores, a few ms a frame)
+  choreTick();   // (after the paint: dead-ball chores, a few ms a frame)
 }
 // --- menu pacing (v0.55; tunables MENU_PACE in 01-tuning) ---
 // A paint that reads the page clock (performance.now) is animating something; menu buttons read UI_NOW instead, so a still menu reads none.
@@ -3502,7 +3507,7 @@ let menuInputAt = 0, menuClock = true, menuProbeN = 0, rafDt = 16.7, rafLo = 16.
 function menuProbe() { if (!menuProbeN++ && MENU_PACE.debug) menuWhy = new Error().stack.split('\n').slice(2, 5).map(s => s.trim().replace(/\(http[^)]*\/js\//, '(')).join(' < '); return PERF_NOW(); }   // (MENU_PACE.debug: menuWhy = the first clock read of the last paint)
 for (const t of ['pointermove', 'pointerdown', 'pointerup', 'keydown', 'keyup', 'wheel', 'resize', 'focus', 'visibilitychange']) window.addEventListener(t, () => { menuInputAt = PERF_NOW(); }, { capture: true, passive: true });
 const menuPaced = () => !!results && !(hl && !hl.bg) && !HT && !(rec && rec.replaying);
-// (v0.66: a released btnPress is only dirty while it springs back: it is never cleared, so every page after the first click never idled)
+// (a released btnPress is only dirty while it springs back: it is never cleared, so every page after the first click never idled)
 function menuDirty() {
   return menuClock || menuMoving || btnWigDue() || okWigDue() || crumpleDirty() || !!btnPress && (btnPress.held || PERF_NOW() - btnPress.upAt < BTN_PRESS.release + 50) || spendFxs.length > 0 || coinFly.length > 0 || cardShows.length > 0 || !!tour || !!offPop || !!IO.toast || !!hl || !!HT || !!LGJ
     || !!postV.turn || settingsPopUp() || !!slotUI || ONL.on || !!NET.conn || (typeof CO !== 'undefined' && !!CO) || teamPick != null && !!teamPick;
@@ -3516,24 +3521,24 @@ function menuSkip(now) {
   return skip;
 }
 function paintHold() { UI_BTNS = UI_BTNS_PREV; UI_MODAL.now = UI_MODAL.was; UI_MODAL.idx = UI_MODAL.idxWas; spendFrame--; }   // (an unpainted frame: last painted frame's buttons, popup state and frame count stay current)
-// v0.70: not touch, a live game stepping on its own clock, and no step ran this refresh = nothing moved: skip the paint (120 / 144 Hz screens painted
+// not touch, a live game stepping on its own clock, and no step ran this refresh = nothing moved: skip the paint (120 / 144 Hz screens painted
 // every refresh while the game steps ~60 a second). Never skips past the step rate, so a game stopped for any other reason paints as before
 function deskSkip(now, gate, stepped) {
   if (!FPS_CAP.deskSkip || TUI.on || !gate || stepped || CO || results || hl || HT || paused || showKeys || settingsOpen || ONL.guest) return false;
   if (now - lastPaint >= FRAME_LOOP.step * 1000) return false;
   paintHold(); return true;
 }
-// v0.70: the stands and the field cache are built and drawn once while the matchup screen / pregame show is still up, a step a painted frame,
+// the stands and the field cache are built and drawn once while the matchup screen / pregame show is still up, a step a painted frame,
 // so the kickoff's first frame only draws them (it was a ~100 ms build + a ~430 ms first draw). The page paints over the warm-up's picture.
 // Same checks drawCrowd / fieldCacheDraw make (home team, bench kits, stand size, lighting, drive direction, scale): nothing builds twice.
 const WARM = { on: true, cast: 4 };   // (cast = men the warm-up draws a frame in its cast step, after the first one alone)
 let warmSt = null, fieldWarmRK = 0, mtHeavyT = -1e9;   // (mtHeavyT: when the league tapes / a photo last did heavy work: one heavy item a frame)
-const WARM_N = 7, warmDone = () => !warmSt || warmSt.step >= WARM_N || !WARM.on;   // (lag job: steps crowd, pieces, field, other direction, scoreboard, the cast (step 5, a few men a frame: WARM.cast), game frame)
-const warmWorld = () => !WARM.on || ONL.on || !!CO || !!warmSt && warmSt.step >= 4;   // (both drive directions baked: the show may face either way) (online / the cold open never warm up: the old way)   // (the stands and the field cache exist: the show may draw the world)   // (the league tapes wait for the warm-up)   // (fieldWarmRK: while gameWarm draws, the scale fieldCacheDraw bakes the field at; 0 = RK)
+const WARM_N = 7, warmDone = () => !warmSt || warmSt.step >= WARM_N || !WARM.on;   // (steps crowd, pieces, field, other direction, scoreboard, the cast (step 5, a few men a frame: WARM.cast), game frame)
+const warmWorld = () => !WARM.on || ONL.on || !!CO || !!warmSt && warmSt.step >= 4;   // (both drive directions baked: the show may face either way)   // (the stands and the field cache exist: the show may draw the world)   // (the league tapes wait for the warm-up)   // (fieldWarmRK: while gameWarm draws, the scale fieldCacheDraw bakes the field at; 0 = RK)
 const crowdStale = () => !crowdImg || crowdImg.home !== homeKey() || crowdImg.kit !== benchKit() || crowdImg.k !== crowdK() || crowdImg.lit !== crowdLit();
-// v0.85: the other drive direction baked too (into fieldImgAlt), so the first change of possession only swaps (it was a ~83 ms bake on a phone mid-game).
+// the other drive direction baked too (into fieldImgAlt), so the first change of possession only swaps (it was a ~83 ms bake on a phone mid-game).
 // fieldCacheDraw bakes the flipped field under a tiny off-page transform; the next real draw swaps the two back (same key, other MIRROR).
-function fieldWarmDir(gk, mir) {   // (lag job) the field cache baked for drive direction mir at scale gk, off the page
+function fieldWarmDir(gk, mir) {   // the field cache baked for drive direction mir at scale gk, off the page
   if (!FIELD_CACHE.on) return;
   const m0 = MIRROR; MIRROR = mir; ctx.save(); fieldWarmRK = gk;
   try { ctx.setTransform(0.01, 0, 0, 0.01, -1e5, -1e5); fieldCacheDraw(); } catch (e) {} finally { fieldWarmRK = 0; ctx.restore(); MIRROR = m0; }
@@ -3545,26 +3550,26 @@ function fieldWarmAlt(gk) {
 }
 function gameWarm() {
   if (!WARM.on || settingsOpen || crumple || PHOTO_SHOOT || CO || ONL.on) return;
-  const lv = liteOn() ? 1 : 0, gk = rkFor(!lv && (!TUI.on || gfxHi()) ? 1 : 0, DYN_RES.on && TUI.on && gfxMode() === 'AUTO' && !lv ? 1 : 0, lv);   // (resolution job: the coming game's canvas scale: frame()'s hi / dn rules and liteLevel() as they will read once results is closed)
+  const lv = liteOn() ? 1 : 0, gk = rkFor(!lv && (!TUI.on || gfxHi()) ? 1 : 0, DYN_RES.on && TUI.on && gfxMode() === 'AUTO' && !lv ? 1 : 0, lv);   // (the coming game's canvas scale: frame()'s hi / dn rules and liteLevel() as they will read once results is closed)
   const mir = mirrorFor(), sig = [homeKey(), benchKit(), crowdK(), crowdLit(), mir, gk, TUI.on].join('/');   // (mirrorFor = the direction draw() will use: the pregame show runs after the kickoff's sides are set, so a flipped field is rebuilt under it)
   if (!warmSt || warmSt.sig !== sig) warmSt = { sig, step: crowdStale() || !fieldImg || fieldImg.hk !== homeKey() || fieldImg.mir !== mir ? 0 : WARM_N, gk };
   const S = warmSt; if (S.step >= WARM_N) return;
-  if (S.step >= WARM_N - 2 && !results && !HT) { S.step = WARM_N; return; }   // (lag job: a show skipped mid-warm-up: the game's own draw() is that frame)
+  if (S.step >= WARM_N - 2 && !results && !HT) { S.step = WARM_N; return; }   // (a show skipped mid-warm-up: the game's own draw() is that frame)
   menuMoving = true;   // (keeps the menu painting until the warm-up is through)
-  if (results && results.screen === 'matchup' && !mtSettled() || performance.now() - mtHeavyT < 8) return;   // (lag job: one heavy item a frame on every screen, the show too)   // (playtest 3: never during the matchup entrance, never in a frame the league tapes already worked in)
-  BTN_BAKE.warm = UI_LAST;   // (matchup lag job: a frame the warm-up works in bakes no button sprite: btnSprite draws the plain button)
+  if (results && results.screen === 'matchup' && !mtSettled() || performance.now() - mtHeavyT < 8) return;   // (one heavy item a frame on every screen, the show too)   // (never during the matchup entrance, never in a frame the league tapes already worked in)
+  BTN_BAKE.warm = UI_LAST;   // (a frame the warm-up works in bakes no button sprite: btnSprite draws the plain button)
   if (S.step === 0) {
     if (!lightGfx() && crowdStale()) {
-      crowdRebuildSoon(); BTN_BAKE.warm = -1; return;   // (playtest 3: the stands baked a few ms a frame (the 'crowd' chore), not one ~120 ms paint; the step waits until it is through)   // (lag job: under the show too: it called buildCrowd() whole, 105 ms on the phone)
+      crowdRebuildSoon(); BTN_BAKE.warm = -1; return;   // (the stands baked a few ms a frame (the 'crowd' chore), not one ~120 ms paint; the step waits until it is through)   // (under the show too: it called buildCrowd() whole, 105 ms on the phone)
     }
-    if (crowdJ && !crowdJ.swapped) { BTN_BAKE.warm = -1; return; }   // (lag job: the seated set swapped in is enough to draw: the standing fans keep baking in their slices)
+    if (crowdJ && !crowdJ.swapped) { BTN_BAKE.warm = -1; return; }   // (the seated set swapped in is enough to draw: the standing fans keep baking in their slices)
   }
   else if (S.step === 1) { if (crowdImg) for (const v of crowdCanvases(crowdImg)) if (v.width) ctx.drawImage(v, 0, 0, 2, 2, -PAD - 9, -9, 1, 1); }   // (each stand piece drawn once, off the page)
-  // (lag job: the old step 2 was one 429 ms frame on the phone: the field bake, its other direction, the scoreboard and a whole game frame. Now one a frame.)
+  // (Now one a frame.)
   else if (S.step === 2) fieldWarmDir(gk, mir);   // (the field at the game's scale: the show's own drawField reads the same scale (pfWorld), so it is baked once)
   else if (S.step === 3) fieldWarmAlt(gk);
   else if (S.step === 4) { ctx.save(); try { drawScoreboardNow(); } catch (e) {} ctx.restore(); }   // (the scoreboard sprite; painted over below)
-  else if (S.step === 5) {   // (matchup lag job: the cast's first paint (18-31 ms of d.players.newCast, most of it the very first drawPlayer) drawn off the page a few men a frame, the first one alone)
+  else if (S.step === 5) {   // (the cast's first paint (18-31 ms of d.players.newCast, most of it the very first drawPlayer) drawn off the page a few men a frame, the first one alone)
     const ap = allPlayers(), i0 = S.ci || 0, n = i0 ? WARM.cast : 1;
     ctx.save(); const dd = ctxDepth; drawRandOn(); plGame = true;
     try { ctx.setTransform(gk, 0, 0, gk, -1e5, -1e5); for (let i = i0; i < i0 + n && i < ap.length; i++) drawPlayer(ap[i]); } catch (e) {}
@@ -3575,7 +3580,7 @@ function gameWarm() {
   mtHeavyT = performance.now();   // (fieldCacheDraw bakes at the game's scale, not the menu's)   // (the field cache + one whole game frame, painted over below)
   S.step++;
 }
-// v0.74: a paint that throws between a save() + clip() and its restore() leaves that clip on the canvas for every later frame (the guest's missing top bar).
+// a paint that throws between a save() + clip() and its restore() leaves that clip on the canvas for every later frame (the guest's missing top bar).
 // The main ctx counts its open saves (own-property hooks: ctxBake's copies count nothing) and each paint starts from an empty stack (perfNote ctxLeak).
 // drawFail = each different draw() exception, logged once (name + message + top frames) so the null read behind it can be found.
 let ctxDepth = 0, ctxLeakN = 0, drawLastErr = ''; const DRAW_FAIL = new Set();   // (drawLastErr = the last draw() throw's name, logged or not: ctxUnwind's note names it)
@@ -3597,19 +3602,19 @@ function drawFail(e) {
   (window.DRAW_ERRS || (window.DRAW_ERRS = [])).push({ name: e && e.name, msg: e && e.message, state, at });
 }
 function paintFrame(paintT0, pm, now) {
-  drawRandOn(); try {   // (phase 4: the whole paint draws from the draw-only random stream)
+  drawRandOn(); try {   // (the whole paint draws from the draw-only random stream)
   let pt = paintT0;
   ctxUnwind();
   // (touch: the canvas has RK x the pixels, drawn through a scale; the 16:9 game sits in the middle of a wider canvas, PAD logical px in)
   dmFrame();   // (dark mode: wraps / unwraps the canvas calls, clears last frame's backgrounds)
-  DRAW_COV_OK = DRAW_COV && drawCovers() && !settingsOpen && !crumple && !CER; DRAW_COV = false;   // (v0.85: the last paint was a live game frame that covered the canvas, and this one is too: no clear)
+  DRAW_COV_OK = DRAW_COV && drawCovers() && !settingsOpen && !crumple && !CER; DRAW_COV = false;   // (the last paint was a live game frame that covered the canvas, and this one is too: no clear)
   ctx.setTransform(1, 0, 0, 1, 0, 0); if (!DRAW_COV_OK) { ctx.fillStyle = '#111'; ctx.fillRect(0, 0, canvas.width, canvas.height); }
   ctx.save(); ctx.setTransform(RK, 0, 0, RK, PAD * RK, 0);
   if (pm) pt = perfMark('clear', pt);
   const d0 = ctxDepth; try {   // (a throw anywhere below is logged and the frame still gets brightPass: a skipped pass = a darker frame)
-  if (CER && !CER.sim) { gameWarm(); cerFrame(); if (pm) pt = perfMark('cer', pt); }   // (v0.79 the trophy ceremony / walk-off before the result screen)
+  if (CER && !CER.sim) { gameWarm(); cerFrame(); if (pm) pt = perfMark('cer', pt); }   // (the trophy ceremony / walk-off before the result screen)
   else if (hl && hl.bg) { if (results.screen === 'result') { reelBgDraw(); if (pm) pt = perfMark('reel', pt); } drawMenus(); if (pm) pt = perfMark('menus', pt); }   // (the end-of-game reel: the plays, then the result screen over them)
-  else if (hl) { draw(); if (hl) drawHlBar(); hlDelStep(); if (hl) drawHlDel(); if (pm) pt = perfMark('hl', pt); } else if (HT) { gameWarm(); if (warmSt) warmSt.sh = true; if (HT.wait) pgWaitFrame(); else drawHalfShow(); if (pm) pt = perfMark('half', pt); } else if (results) { if (results.screen === 'matchup') gameWarm(); if (!settingsOpen || MENU_PACE.underSettings) { drawMenus(); if (pm) pt = perfMark(crumple ? (crumple.painted ? 'menusUC' : 'menusUC1') : 'menus', pt); } } else { if (warmSt && warmSt.sh && !warmDone() && !liveNow()) gameWarm(); draw(); if (pm) pt = perfMark('draw', pt); }   // (lag job: a skipped show's leftover warm-up keeps its one-item frames)   // (v0.55: settings starts with a full-screen desk: the menu under it isn't drawn)
+  else if (hl) { draw(); if (hl) drawHlBar(); hlDelStep(); if (hl) drawHlDel(); if (pm) pt = perfMark('hl', pt); } else if (HT) { gameWarm(); if (warmSt) warmSt.sh = true; if (HT.wait) pgWaitFrame(); else drawHalfShow(); if (pm) pt = perfMark('half', pt); } else if (results) { if (results.screen === 'matchup') gameWarm(); if (!settingsOpen || MENU_PACE.underSettings) { drawMenus(); if (pm) pt = perfMark(crumple ? (crumple.painted ? 'menusUC' : 'menusUC1') : 'menus', pt); } } else { if (warmSt && warmSt.sh && !warmDone() && !liveNow()) gameWarm(); draw(); if (pm) pt = perfMark('draw', pt); }   // (a skipped show's leftover warm-up keeps its one-item frames)   // (settings starts with a full-screen desk: the menu under it isn't drawn)
   if (settingsOpen) { drawSettings(); if (pm) pt = perfMark('settings', pt); }
   if (slotUI) { drawSlots(); if (pm) pt = perfMark('slots', pt); }
   if (crumple) { drawCrumple(); if (crumple) crumple.painted = true; if (pm) pt = perfMark('crumple', pt); }
@@ -3631,7 +3636,7 @@ function warmUp() {
   if (warmed) return; warmed = true;
   try { ac(); } catch (err) {}
   try {
-    for (const src of Object.values(SFX)) if (typeof src === 'string' && !sfxPlaying[src] && !(sbufOn() && (!SBUF.skip.test(src) || bedFiles.has(src) || src === SFX.crowd))) { const a = new Audio(src); a.preload = 'auto'; try { a.load(); } catch (err) {} sfxPlaying[src] = a; }   // (v0.79: phones play these from buffers, the crowd bed is a bed loop: no element to preload)
+    for (const src of Object.values(SFX)) if (typeof src === 'string' && !sfxPlaying[src] && !(sbufOn() && (!SBUF.skip.test(src) || bedFiles.has(src) || src === SFX.crowd))) { const a = new Audio(src); a.preload = 'auto'; try { a.load(); } catch (err) {} sfxPlaying[src] = a; }   // (phones play these from buffers, the crowd bed is a bed loop: no element to preload)
     for (let i = 0; i < 2; i++) if (!stepEls[i]) { const el = stepEls[i] = new Audio('audio/footsteps.mp3'); el.volume = 0; el.preload = 'auto'; el.preservesPitch = false; el.mozPreservesPitch = false; el.webkitPreservesPitch = false; try { el.load(); } catch (err) {} }
   } catch (err) {}
 }
@@ -3643,11 +3648,11 @@ function hushCheck(quiet) {
   if (quiet === hushed) return;
   hushed = quiet;
   const els = [...Object.values(sfxPlaying), ...(crowdAmb || []), wxRainEl, ...stepEls];
-  // (v0.70 fix: decoded-buffer one-shots have pause() but no play(): they are faded out and never restarted. The context is suspended only
+  // (decoded-buffer one-shots have pause() but no play(): they are faded out and never restarted. The context is suspended only
   // once their fade has run (suspending mid-fade froze the tails and let them burst out on resume, iOS), and resumed BEFORE any element plays)
   if (quiet) {
     for (const el of els) if (el && el.pause && !el.paused) { if (typeof el.play === 'function') el._hushed = true; try { el.pause(); } catch (err) {} }
-    crowdHush();   // (v0.79: the crowd's layers too; updateCrowd brings it all back as a fade in)
+    crowdHush();   // (the crowd's layers too; updateCrowd brings it all back as a fade in)
     const T = HUSH.suspendMs;
     setTimeout(() => { try { if (hushed && actx && actx.state === 'running') actx.suspend(); } catch (err) {} }, T);
     return;
@@ -3658,9 +3663,9 @@ function hushCheck(quiet) {
 }
 const HUSH = { suspendMs: 90 };   // ms after a pause before the audio context is suspended (lets the one-shots' fade-out finish first)
 let lastPaint = 0, paintAvg = 0, fitWant = false, fitForce = false;
-// v0.62 the phone frame cap (FPS_CAP): lock = 30 for the rest of this game (AUTO), over = s the frames have been slow, gap = real ms between the last two paints
-const fpsCap = { lock: false, over: 0, gap: 16.7, lastAt: 0, clean: 0, wait: 0, upAt: -1e9, quiet: 0, sz: 0, why: [], lockMs: 0, log: [] };   // (phase 5: quiet = until when the frames are a one-off's (fpsQuiet), why = [time, reason] of the last few s, lockMs = paintAvg when it locked, log = every lock)
-function fpsQuiet(ms, why) { const n = PERF_NOW(); fpsCap.quiet = Math.max(fpsCap.quiet, n + (ms || FPS_CAP.quietMs)); fpsCap.why.push([n, why]); if (fpsCap.why.length > 16) fpsCap.why.shift(); }   // (phase 5: a one-off's frames never count toward the 30 lock)
+// the phone frame cap (FPS_CAP): lock = 30 for the rest of this game (AUTO), over = s the frames have been slow, gap = real ms between the last two paints
+const fpsCap = { lock: false, over: 0, gap: 16.7, lastAt: 0, clean: 0, wait: 0, upAt: -1e9, quiet: 0, sz: 0, why: [], lockMs: 0, log: [] };   // (quiet = until when the frames are a one-off's (fpsQuiet), why = [time, reason] of the last few s, lockMs = paintAvg when it locked, log = every lock)
+function fpsQuiet(ms, why) { const n = PERF_NOW(); fpsCap.quiet = Math.max(fpsCap.quiet, n + (ms || FPS_CAP.quietMs)); fpsCap.why.push([n, why]); if (fpsCap.why.length > 16) fpsCap.why.shift(); }   // (a one-off's frames never count toward the 30 lock)
 function fpsInterval() {
   if (!FPS_CAP.on || !TUI.on) return 0;
   if (results && !hlFront()) return 1000 / FPS_CAP.menuTouch;   // (menus: also paced by menuSkip)
@@ -3668,7 +3673,7 @@ function fpsInterval() {
   if (m === '30') return 1000 / FPS_CAP.lo; if (m === '60') return 1000 / FPS_CAP.hi;
   return 1000 / (fpsCap.lock || (FPS_CAP.cold && coldOn()) ? FPS_CAP.lo : FPS_CAP.hi);
 }
-function fpsCapTick(dtS, now, ms) {   // (after each paint: is 60 being held? The game's own paint time, smoothed (phase 5: the gap between paints is only read out, see FPS_CAP.gapLock))
+function fpsCapTick(dtS, now, ms) {   // (after each paint: is 60 being held? The game's own paint time, smoothed (the gap between paints is only read out, see FPS_CAP.gapLock))
   const raw = fpsCap.lastAt ? now - fpsCap.lastAt : 0; fpsCap.lastAt = now;
   { const sz = canvas.width * 8192 + canvas.height; if (sz !== fpsCap.sz) { if (fpsCap.sz) fpsQuiet(0, 'RESIZED'); fpsCap.sz = sz; } }
   if (perfDecN > 0) fpsQuiet(0, 'DEC'); if (crumple) fpsQuiet(0, 'crumple'); if (PERF_NOW() - perfVisAt < PERF_HUD.backMs) fpsQuiet(0, 'back');
@@ -3677,31 +3682,31 @@ function fpsCapTick(dtS, now, ms) {   // (after each paint: is 60 being held? Th
   if (raw) fpsCap.gap += (Math.min(100, FPS_CAP.gapClip * (fpsInterval() || 1000 / FPS_CAP.hi), raw) - fpsCap.gap) * 0.1;   // (each sample capped at gapClip frame intervals: a lone stall is not a slow frame rate)
   if (results && !hlFront()) { if (fpsCap.lock) perfNote('fps 60 (between games)'); fpsCap.lock = false; fpsCap.over = 0; fpsCap.wait = 0; return; }   // (between games: back to 60)
   if ((SETTINGS.fps || 'AUTO') !== 'AUTO' || paused) return;
-  if (fpsCap.lock) {   // (v0.72: a clean stretch at 30 = try 60 again at a dead ball; a failed try waits longer next time, so it never flaps)
+  if (fpsCap.lock) {   // (a clean stretch at 30 = try 60 again at a dead ball; a failed try waits longer next time, so it never flaps)
     if (quiet) return;
-    const ok = (!FPS_CAP.gapLock || (raw && raw <= 1000 / FPS_CAP.lo * FPS_CAP.cleanGap)) && paintAvg < FPS_CAP.cleanMs;   // (phase 5: cheap paints are a clean stretch, whatever the gaps)
-    fpsCap.clean = ok ? fpsCap.clean + Math.min(0.1, raw / 1000) : raw > FPS_CAP.freezeMs ? fpsCap.clean : 0;   // (phase 5: real seconds between paints: rafDt per paint made a 30 fps stretch count half)
+    const ok = paintAvg < FPS_CAP.cleanMs;   // (cheap paints are a clean stretch, whatever the gaps)
+    fpsCap.clean = ok ? fpsCap.clean + Math.min(0.1, raw / 1000) : raw > FPS_CAP.freezeMs ? fpsCap.clean : 0;   // (real seconds between paints: rafDt per paint made a 30 fps stretch count half)
     if (fpsCap.clean > (fpsCap.wait || FPS_CAP.retryS) && (state === 'pre' || state === 'done' || state === 'sim')) {
       fpsCap.lock = false; fpsCap.over = 0; fpsCap.clean = 0; fpsCap.gap = 1000 / FPS_CAP.hi; fpsCap.upAt = now; perfNote('fps 60 (retry)'); }
     return;
   }
   if (quiet) return;
-  const slow = paintAvg > FPS_CAP.slowMs || (FPS_CAP.gapLock && fpsInterval() < 20 && fpsCap.gap > Math.max(FPS_CAP.slowMs, rafLo * DYN_RES.gapSlow));   // (perf job phase 2: judged against the display's own refresh: a 30 Hz screen (Low Power Mode) has 33 ms gaps and is not slow)
+  const slow = paintAvg > FPS_CAP.slowMs;   // (judged against the display's own refresh: a 30 Hz screen (Low Power Mode) has 33 ms gaps and is not slow)
   fpsCap.over = slow ? fpsCap.over + dtS : Math.max(0, fpsCap.over - dtS * 0.5);
-  if (fpsCap.over > FPS_CAP.holdS && !(dynResOn() && dynRes.k != null && dynRes.k > DYN_RES.min)) { fpsCap.lock = true; fpsCap.clean = 0; const fail = now - fpsCap.upAt < FPS_CAP.failS * 1000; fpsCap.wait = fail ? Math.min(FPS_CAP.retryMax, (fpsCap.wait || FPS_CAP.retryS) * FPS_CAP.retryK) : FPS_CAP.retryS; fpsLockLog(now, fail); }   // (v0.70: the resolution drops first, the 30 lock is the last resort)
+  if (fpsCap.over > FPS_CAP.holdS && !(dynResOn() && dynRes.k != null && dynRes.k > DYN_RES.min)) { fpsCap.lock = true; fpsCap.clean = 0; const fail = now - fpsCap.upAt < FPS_CAP.failS * 1000; fpsCap.wait = fail ? Math.min(FPS_CAP.retryMax, (fpsCap.wait || FPS_CAP.retryS) * FPS_CAP.retryK) : FPS_CAP.retryS; fpsLockLog(now, fail); }   // (the resolution drops first, the 30 lock is the last resort)
 }
-function fpsLockLog(now, fail) {   // (phase 5: every lock: the gap and paint averages, the state, the one-offs / spike tags of the last 2 s; console fpsCap.log)
+function fpsLockLog(now, fail) {   // (every lock: the gap and paint averages, the state, the one-offs / spike tags of the last 2 s; console fpsCap.log)
   fpsCap.lockMs = paintAvg; const n = PERF_NOW(), tags = fpsCap.why.filter(w => n - w[0] < 2000).map(w => w[1]);
   for (const s of perfS.spikes) if (n - s.t * 1000 < 2000) for (const t of s.tags) tags.push(t);
   const st = results ? 'menu:' + results.screen : state, line = (fail ? 'fps 30 (retry failed, next ' + fpsCap.wait + 's)' : 'fps 30 (locked)') + ' gap ' + fpsCap.gap.toFixed(1) + ' paint ' + paintAvg.toFixed(1) + ' ' + st + (tags.length ? ' [' + [...new Set(tags)].join(',') + ']' : '');
   fpsCap.log.push(line); if (fpsCap.log.length > 20) fpsCap.log.shift(); perfNote(line);
 }
-// perf job phase 2: why the frame rate is what it is (FRAME TIMES line 1): 60 / N (a laptop's refresh) / 30 (display | locked: paint N ms | frames late, paint only N ms | setting | menu | cold open)
-function fpsReason(fps) {   // (fps = the paints a second shown beside it: phase 5, a reason never says 30 while 50+ are painted)
+// why the frame rate is what it is (FRAME TIMES line 1): 60 / N (a laptop's refresh) / 30 (display | locked: paint N ms | frames late, paint only N ms | setting | menu | cold open)
+function fpsReason(fps) {   // (fps = the paints a second shown beside it: a reason never says 30 while 50+ are painted)
   const disp = 1000 / Math.max(1, rafLo), ms = Math.round(paintAvg), m = SETTINGS.fps || 'AUTO', cap = FPS_CAP.on && TUI.on;
   if (cap && results && !hlFront()) return FPS_CAP.menuTouch + ' (menu)';
   if (cap && m === '30') return '30 (setting)';
-  if (cap && m === 'AUTO' && fpsCap.lock) return '30 (locked: paint ' + Math.round(fpsCap.lockMs) + ' ms' + (ms !== Math.round(fpsCap.lockMs) ? ', now ' + ms : '') + ')';   // (phase 5: the paint that locked it)
+  if (cap && m === 'AUTO' && fpsCap.lock) return '30 (locked: paint ' + Math.round(fpsCap.lockMs) + ' ms' + (ms !== Math.round(fpsCap.lockMs) ? ', now ' + ms : '') + ')';   // (the paint that locked it)
   if (disp < 45) return '30 (display)';   // (the screen itself refreshes at 30: Low Power Mode, battery saver)
   if (cap && m === 'AUTO' && FPS_CAP.cold && coldOn()) return '30 (cold open)';
   if (cap && !(fps >= 50) && fpsCap.gap > rafLo * DYN_RES.gapSlow * 1.3 && paintAvg < FPS_CAP.slowMs) return '30 (frames late, paint only ' + ms + ' ms)';   // (the display can do 60, the JS paint is cheap, the frames still land a refresh late: the GPU side. Try DEBUG > GPU)
@@ -3972,7 +3977,7 @@ function wsApply(lg, o = {}) {
   recalcTeamStars();
   return rep;
 }
-// v0.81 EDIT TEAM: one franchise slot's edited team back into the live world (legal, nothing stripped): roster, that slot's identity merged into the current map, staff only if given, team stars
+// EDIT TEAM: one franchise slot's edited team back into the live world (legal, nothing stripped): roster, that slot's identity merged into the current map, staff only if given, team stars
 function wsApplyTeam(k, t, o = {}) {
   if (!t || !WS_STOCK.nfl[k]) return null;
   const c = wsFixTeam(t, true);
@@ -3987,21 +3992,6 @@ function wsApplyTeam(k, t, o = {}) {
 function wsExport(kind, obj) {
   const nm = kind === 'wsPlayer' ? obj && obj.name : obj && (obj.name || [obj.city, obj.nick].filter(Boolean).join(' '));
   return ioExport(kind, obj, `paper-passer-${String(nm || kind).toLowerCase().replace(/[^a-z0-9]+/g, '-')}`);
-}
-function wsImport(kind, done) {
-  ioImport(kind, d => {
-    if (!d || typeof d !== 'object' || kind === 'wsLeague' && (!d.teams || typeof d.teams !== 'object')) { ioToast('NOT A WORKSHOP FILE'); return; }
-    let ch = [];
-    if (kind === 'wsPlayer') ch = wsFixPlayer(d);
-    else if (kind === 'wsTeam') ch = wsFixTeam(d);
-    else {
-      for (const k of Object.keys(d.teams)) if (!WS_STOCK.nfl[k]) delete d.teams[k];
-      const st = wsStockLeague();
-      for (const k of Object.keys(WS_STOCK.nfl)) { if (!d.teams[k]) d.teams[k] = st.teams[k]; const c = wsFixTeam(d.teams[k]); if (c.length) ch.push(`${k}: ${c.join(', ')}`); }
-      d.v = 1;
-    }
-    done(d, ch);
-  });
 }
 // the desk's ACTIVE league for scrimmages (null = stock)
 function wsActiveLeague() { const s = wsLoad(); return s && s.active ? wsLeagueBody(s.active) : null; }
@@ -4066,7 +4056,7 @@ const tuiEl = document.getElementById('tui'), tbtns = document.getElementById('t
 // (the A / D swap follows the drive's direction. A key's RELEASE must be the very code its press sent: the direction can flip in between (a quarter break
 // mid-run), and a release with the new mapping left the other key stuck down, so the player ran the opposite way)
 let tuiLive = false, tuiLastMirror = MIRROR, tuiRetOn = false, tuiRetFlash = 0, tuiRetSide = 0;   // (tuiRetFlash: until when the stick flashes at the start of a kickoff / punt return)
-function tkey(code, down) {   // (perf job: every finger press is held by the 'touch' owner, HELD.touch[logical], with the code it really sent)
+function tkey(code, down) {   // (every finger press is held by the 'touch' owner, HELD.touch[logical], with the code it really sent)
   const logical = code, flip = c => MIRROR > 0 && (c === 'KeyA' || c === 'KeyD') ? (c === 'KeyA' ? 'KeyD' : 'KeyA') : c;
   if (down) { code = flip(code); const h = HELD.touch[logical] || (HELD.touch[logical] = {}); h.sent = code; h.t0 = performance.now(); }
   else { const h = HELD.touch[logical]; code = (h && h.sent) || flip(code); }
@@ -4076,29 +4066,28 @@ function tkey(code, down) {   // (perf job: every finger press is held by the 't
 // touch mode: the canvas fills the whole screen (stretched to the phone's ratio) and the page is forced to landscape
 // (orientation lock where the browser allows it, else html.rot turns the page 90 deg while the phone is held upright)
 let rotNow = false, rotVotes = 0, rotInit = false, fitRK = 0;
-// resolution job: the canvas scale for a page kind (hi 0 menu / 1 game / 2 roster, dn = dynRes.on, lv = liteLevel()), read by fitScreen and by gameWarm (the coming game's scale)
+// the canvas scale for a page kind (hi 0 menu / 1 game / 2 roster, dn = dynRes.on, lv = liteLevel()), read by fitScreen and by gameWarm (the coming game's scale)
 const devK = () => (window.devicePixelRatio || 1) * Math.max(1, layRect(canvas).width) / (W + 2 * PAD);   // (canvas px per game px the screen itself shows)
-const dynResStart = () => Math.max(DYN_RES.min, Math.min(DYN_RES.max, DYN_RES.q ? GAME_RES.touchMax : DYN_RES.start, GAME_RES.touchMax, devK()));   // (AUTO = QUALITY's scale first (DYN_RES.q), stepped down only by the paint's own cost)   // (v0.60 AUTO phones: the first dynamic scale)
+const dynResStart = () => Math.max(DYN_RES.min, Math.min(DYN_RES.max, DYN_RES.q ? GAME_RES.touchMax : DYN_RES.start, GAME_RES.touchMax, devK()));   // (AUTO = QUALITY's scale first (DYN_RES.q), stepped down only by the paint's own cost)   // (AUTO phones: the first dynamic scale)
 function rkFor(hi, dn, lv) {
   let k = TUI.on ? RENDER_K : 1;
   if (lv) k = Math.min(k, LITE.rk) * (lv > 1 ? LITE.slowRk : 1);   // (performance mode: a phone's canvas at 1x; frames still slow: fewer pixels on every device)
-  if (dn === 1) k = dynRes.k == null ? dynResStart() : dynRes.k;   // (v0.60 AUTO phones: the scale dynResTick settled on)
-  if (dn === 2) k = Math.min(k, DYN_RES.min);   // (v0.62: the cold open on a phone (AUTO) runs at the lowest dynamic-resolution tier from its first frame)
+  if (dn === 1) k = dynRes.k == null ? dynResStart() : dynRes.k;   // (AUTO phones: the scale dynResTick settled on)
+  if (dn === 2) k = Math.min(k, DYN_RES.min);   // (the cold open on a phone (AUTO) runs at the lowest dynamic-resolution tier from its first frame)
   if (hi && dn !== 2) k = Math.max(k, Math.min(hi === 1 ? (TUI.on ? GAME_RES.touchMax : GAME_RES.max) : FV.resMax, devK()));   // (formation view: sharp at every zoom; in a game: sharper text, GAME_RES)
-  if (TUI.on && PHONE_TEST.res !== 'AUTO') k = +PHONE_TEST.res;   // (v0.70 phone test switch: a pinned scale)
+  if (TUI.on && PHONE_TEST.res !== 'AUTO') k = +PHONE_TEST.res;   // (a pinned scale)
   return k;
 }
 function fitScreen() {
   const de = document.documentElement;
   // held upright = turned 90 deg. The screen's own orientation decides (the window's size jumps around for a moment on a page change / fullscreen / the address bar and
-  // used to flip the game), and a change has to hold for a few checks before it counts
   const o = screen.orientation && screen.orientation.type, want = TUI.on && (o ? o.startsWith('portrait') : innerHeight > innerWidth);
   if (!rotInit && TUI.on) { rotInit = true; rotNow = want; rotVotes = 0; }   // (the first check counts at once: the game opens in landscape, never turned back after a moment)
   else if (want === rotNow) rotVotes = 0; else if (++rotVotes >= 3 || !TUI.on) { rotNow = want; rotVotes = 0; }
   const rot = rotNow;
   de.classList.toggle('fill', TUI.on);
   de.classList.toggle('rot', rot);
-  { const T = rot && TUI.on && PHONE_TEST.edge === 'INSET' ? Math.round(safeInsets().t) : 0, long = Math.max(screen.width || 0, screen.height || 0);   // (phase 5: out from under the status bar, into the strip the page was losing at the far end)
+  { const T = rot && TUI.on && PHONE_TEST.edge === 'INSET' ? Math.round(safeInsets().t) : 0, long = Math.max(screen.width || 0, screen.height || 0);   // (out from under the status bar, into the strip the page was losing at the far end)
     ROT_T = T; ROT_W = T ? Math.max(1, innerHeight - Math.max(0, long ? innerHeight + T - long : T)) : 0;
     const b = document.body; if (b) { b.style.transform = T ? `translateX(100vw) translateY(${T}px) rotate(90deg)` : ''; b.style.width = T ? ROT_W + 'px' : ''; } }
   // a screen wider than 16:9 gets more field on each side (PAD logical px) instead of black bars: the canvas is as wide as the screen, the HUD stays in the 16:9 middle (never stretched)
@@ -4108,21 +4097,21 @@ function fitScreen() {
   if (dynResOn() && dynRes.k == null) dynRes.k = dynResStart();
   RK = rkFor(RK_HI, dynResOn() ? 1 : dynRes.on === 2 ? 2 : 0, liteLvl);
   const cw = Math.round((W + 2 * PAD) * RK), ch = Math.round(H * RK);
-  if (RK !== fitRK) { fitRK = RK; btnSprClear(); perfNote('RK ' + RK.toFixed(2)); }   // (v0.55: button sprites are made at the canvas's pixel scale)
+  if (RK !== fitRK) { fitRK = RK; btnSprClear(); perfNote('RK ' + RK.toFixed(2)); }   // (button sprites are made at the canvas's pixel scale)
   if (canvas.width !== cw || canvas.height !== ch) { menuInputAt = PERF_NOW(); fitForce = true; }   // (a resize clears the canvas: paint again, this frame)
   if (canvas.width !== cw) canvas.width = cw;
   if (canvas.height !== ch) canvas.height = ch;
   canvas.style.width = PAD ? Math.min(lw, lh * asp) + 'px' : ''; canvas.style.aspectRatio = PAD ? `${W + 2 * PAD} / ${H}` : '';
-  try { cglFit(); } catch (e) {}   // (v0.66: the crumple overlay follows the canvas)
+  try { cglFit(); } catch (e) {}   // (the crumple overlay follows the canvas)
 }
-// v0.60: phones in AUTO: the render scale follows the paint time (DYN_RES); a change is only applied at a dead ball (frame() re-fits when dynRes.on changes)
-const fxShowing = () => { try { return !!(reelOn() || celebBusy()); } catch (e) { return false; } };   // (v0.62: a celebration or a reel is on screen)
+// phones in AUTO: the render scale follows the paint time (DYN_RES); a change is only applied at a dead ball (frame() re-fits when dynRes.on changes)
+const fxShowing = () => { try { return !!(reelOn() || celebBusy()); } catch (e) { return false; } };   // (a celebration or a reel is on screen)
 const dynRes = { k: null, over: 0, under: 0, want: 0, on: 0 };
 const dynResOn = () => DYN_RES.on && TUI.on && gfxMode() === 'AUTO' && !liteOn() && !results;
 function dynResTick(dtS) {
-  if (!dynResOn() || dynRes.k == null || paused || fxShowing()) { dynRes.over = dynRes.under = 0; return; }   // (v0.62: never a resolution step while a celebration or a reel is on screen)
+  if (!dynResOn() || dynRes.k == null || paused || fxShowing()) { dynRes.over = dynRes.under = 0; return; }   // (never a resolution step while a celebration or a reel is on screen)
   if (PERF_NOW() < fpsCap.quiet) return;   // (a one-off's frames (bake, page change, resize) neither count nor reset)
-  const iv = Math.max(fpsInterval(), rafLo), slowGap = !DYN_RES.q && fpsCap.gap > iv * DYN_RES.gapSlow, room = (DYN_RES.q || fpsCap.gap < iv * DYN_RES.gapOk) && paintAvg < DYN_RES.upMs && !fpsCap.lock;   // (DYN_RES.q: the paint's own cost only, never frame gaps)   // (v0.70: the real time between paints, not only the JS paint: a phone can paint in 5 ms and still miss frames)
+  const iv = Math.max(fpsInterval(), rafLo), slowGap = !DYN_RES.q && fpsCap.gap > iv * DYN_RES.gapSlow, room = (DYN_RES.q || fpsCap.gap < iv * DYN_RES.gapOk) && paintAvg < DYN_RES.upMs && !fpsCap.lock;   // (DYN_RES.q: the paint's own cost only, never frame gaps)   // (the real time between paints, not only the JS paint: a phone can paint in 5 ms and still miss frames)
   if (paintAvg > DYN_RES.budget || slowGap) { dynRes.over += dtS; dynRes.under = 0; } else if (room) { dynRes.under += dtS; dynRes.over = 0; } else dynRes.over = dynRes.under = 0;
   const want = dynRes.over > DYN_RES.down ? -1 : dynRes.under > DYN_RES.up ? 1 : 0;
   if (!want || !(state === 'pre' || state === 'done')) return;
@@ -4133,7 +4122,7 @@ function dynResTick(dtS) {
 function lockLandscape() { try { const o = screen.orientation; if (o && o.lock) o.lock('landscape').catch(() => {}); } catch (err) {} }
 const TUT_GONE = ['sprint', 'protect', 'timeout'];   // lessons for buttons the phone no longer has
 function tuiSet(on) { TUI.on = on; TOUCH = on; if (on) for (let i = TUT_STEPS.length - 1; i >= 0; i--) if (TUT_GONE.includes(TUT_STEPS[i].id)) TUT_STEPS.splice(i, 1); tuiEl.classList.toggle('on', on); fitScreen(); if (on) lockLandscape(); }
-addEventListener('resize', () => { fitWant = true; });   // (v0.62: applied at the top of the next frame's paint: resizing clears the canvas)
+addEventListener('resize', () => { fitWant = true; });   // (applied at the top of the next frame's paint: resizing clears the canvas)
 // buttons per state: [label, mode, key, class]; mode: hold (down while pressed), tap, dbl (double-tap), ctx (the right-click)
 const TSETS = {
   // (no timeout / next buttons: a tap anywhere is NEXT; run / kickoff / defense sprint on their own,
@@ -4203,7 +4192,6 @@ const overUiBtn = p => {
 };
 const stickOn = name => STICK_SETS.includes(name) && !preKick() && !(tut && tut.passed) &&   // (the tutorial's "tap for the next play": any tap goes on, the stick is off)
  !(name === 'kickoff' && kick && kick.userKo && kick.punt && kickoff && kickoff.phase === 'flight');
-let stickTapAt = 0;
 // --- the stick (perf job): one state machine. idle = tpad._id null; down = a finger steers; suspended = tpad._sus (a set with no stick, a drive-direction
 // flip, a reset or a not-live layer: its keys are let go, the finger is kept). The suspended finger's next move, once a stick set is live, puts the pad back under
 // the thumb, neutral, and it steers from there. It ends on pointerup / pointercancel / lostpointercapture, or touchend / touchcancel (no touches left, or the
@@ -4256,14 +4244,14 @@ function tuiStickEnd(e) {
 // the stick lives on the side away from where the play is going: opposite the aiming reticle on offense, on the offense's side of the ball on defense
 // (+1 = right half of the screen; the field is drawn mirrored). The buttons take the other side.
 // (the screen splits at the line of scrimmage. On offense: the offensive side aims / throws, the defensive side is the joystick. On defense: the
-// offensive side is the joystick, the defensive side the swipes. Kick returns keep the old rule: away from the way the returner faces.)
+// offensive side is the joystick, the defensive side the swipes
 const onlDefSide = () => !!(ONL.on && !onlIAmOff() && ['pre', 'drop', 'pocket', 'flight', 'run', 'loose', 'fumble', 'picked'].includes(state));   // (this device's player is the online defense in a live play)
 function stickSide() {
   const sw = SETTINGS.swapSides ? -1 : 1;   // (settings: SWAP SIDES)
   let carrying = false;   // (a returner who has the ball: the stick goes where it will be on the following drive from the very first frame, not after the play switches over)
   try { const m = controlledPlayer(); carrying = !!(m && m.hasBall && !aiOff()); } catch (err) {}
   if (TUI.set !== 'kickoff' || carrying) return sw * (aiOff() || onlDefSide() || TUI.set === 'def' ? -MIRROR : MIRROR);   // (the set is the role: 'def' = the defense's controls, whatever the state; the stick always sits on the offense's side for the defender)   // (on offense the stick is on the defensive side, MIRROR; on defense it is on the offensive side, -MIRROR, and the swipes are on the defensive side)   // (the defensive side of the ball is the screen side MIRROR: the stick is there on offense and, now, on defense too; the other side aims on offense and is swipes on defense)
-  // a kick return before he has the ball: the very side he will have it on once he does (the same rule as above; the returner's facing used to decide it and was often wrong
+  // a kick return before he has the ball: the very side he will have it on once he does (the same rule as above
   // in the moment, so the stick, and the flash that shows where it is, jumped sides at the catch)
   const ret = ONL.on ? onlIAmOff() : !aiOff();
   return sw * (ret ? MIRROR : -MIRROR);
@@ -4277,7 +4265,7 @@ function touchHalf(e) {
 }
 window.addEventListener('pointerdown', e => {
   if (coldOn()) return;   // (the cold open reads every finger itself: no stick)
-  if (TUI.on && e.isTrusted && tpad._id != null && tpad._id !== e.pointerId && stickGone()) stickEnd({ clientX: 0, clientY: 0, pointerId: tpad._id }, 'replaced');   // (perf job: its release never came)
+  if (TUI.on && e.isTrusted && tpad._id != null && tpad._id !== e.pointerId && stickGone()) stickEnd({ clientX: 0, clientY: 0, pointerId: tpad._id }, 'replaced');   // (its release never came)
   if (!TUI.on || !e.isTrusted || (e.pointerType !== 'touch' && e.button !== 0) || tpad._id != null || !stickOn(TUI.set) ||   /* (!isTrusted: the other player's presses, replayed here by the online host as mouse events, are never this finger) */ (e.target.closest && e.target.closest('#tbtns'))) return;
   const lp = layPt(e), py = pointerPos(e).y;
   if (overUiBtn(pointerPos(e))) return;
@@ -4307,7 +4295,7 @@ const tpause = document.getElementById('tpause');   // (the real pause button is
 // every frame-ish: which buttons, whether the layer shows at all (not on menus / results / the pause menu), the rotate-me notice
 setInterval(() => {
   fitScreen(); cursorSync();   // (the pencil cursor follows the canvas's on-screen size and the snow)
-  inputAuditFix();   // (perf job: anything held with no finger / swipe / guest behind it is let go and noted)
+  inputAuditFix();   // (anything held with no finger / swipe / guest behind it is let go and noted)
   if (!TUI.on) return;
   if (MIRROR !== tuiLastMirror) {   // the drive switched ends (a quarter break): nothing stays held from the old direction, and the stick waits for the thumb to move
     tuiLastMirror = MIRROR;
@@ -4321,11 +4309,10 @@ setInterval(() => {
   if (tpad._id != null && (!live || !stickOn(name))) stickSuspend();   // (the play ended under his thumb, a pass in the air, a menu: the finger is kept, its keys let go)
   tbtns.style.display = live ? '' : 'none';
   tuiEl.classList.toggle('flip', live && stickOn(name) && stickSide() > 0);   // (stick on the right: the buttons go left)
-  if (tuiEl._dm !== darkOn()) { tuiEl._dm = darkOn(); tuiEl.classList.toggle('dm', tuiEl._dm); }   // (v0.60: the pencil stick's dark-mode ink, index.html #tui.dm)
+  if (tuiEl._dm !== darkOn()) { tuiEl._dm = darkOn(); tuiEl.classList.toggle('dm', tuiEl._dm); }   // (the pencil stick's dark-mode ink, index.html #tui.dm)
   // (sprint is always on there: no button. Not on defense, where the held A key would read as "steering": it ran him toward the line and kept the computer from taking an idle defender over; only a pick return sprints)
-  const sprint = false;   // (no automatic sprint: the phone used to hold A for you, which pushed runners and interception returners the wrong way)
   void name;   // (not while a kick is being set up: a held A / D moves its reticle)
-  if (sprint !== !!TUI.held.KeyA) { TUI.held.KeyA = sprint; tkey('KeyA', sprint); }
+  if (false !== !!TUI.held.KeyA) { TUI.held.KeyA = false; tkey('KeyA', false); }
   if (live && name !== TUI.set) { TUI.set = name; tuiBuild(name); }
   // the tutorial's first stick lessons (the offense's pocket, the defense's switching): the joystick flashes where it will appear, so the player knows where to touch
   try {
@@ -4362,8 +4349,8 @@ window.addEventListener('pointerup', e => {
   if (go && !document.fullscreenElement) Promise.resolve(go.call(de, { navigationUI: 'hide' })).then(() => screen.orientation && screen.orientation.lock && screen.orientation.lock('landscape')).catch(() => {});
 }, true);
 // swipes on the field while the ball is in the air = the catch keys: up = jump (W), down = dive catch (S), with the runner = catch and run (A), against him = one hand (D)
-const SWIPE = { min: 36, zig: 0.7 };   // px a finger must travel to count as a swipe; zig = x min each leg of the jab's zig-zag must travel (v0.89)
-// v0.89 the jab's zig-zag: the path (pts, from the press st) goes one way up / down the screen by zig x min, then back by as much, more up-and-down than across.
+const SWIPE = { min: 36, zig: 0.7 };   // px a finger must travel to count as a swipe; zig = x min each leg of the jab's zig-zag must travel
+// the jab's zig-zag: the path (pts, from the press st) goes one way up / down the screen by zig x min, then back by as much, more up-and-down than across.
 // Returns [first key, second key] (up = W) or null. No allocation but the answer.
 function zigOf(pts, st) {
   if (!pts || pts.length < 3 || !st) return null;
@@ -4390,7 +4377,7 @@ window.addEventListener('pointerup', e => {
   if (now - lastTapAt < 400) { lastTapAt = 0; bulletMode = !bulletMode; popup(qb, bulletMode ? 'BULLET' : 'LOB', '#ffd94a'); }
   else lastTapAt = now;
 }, true);
-let showTap2 = 0;   // (v0.51: when the hurdle's second tap was: a third right after = showboating)
+let showTap2 = 0;   // (when the hurdle's second tap was: a third right after = showboating)
 const HURDLE_TAP = { move: 30, press: 320, gap: 600 };   // the double tap's slack: px a tap may drift, ms a tap may last (past the truck's press it's a hold), ms between the two taps
 const SWIPE_HOLD = { stiff: 450, truck: 350, press: 340 };   // ms the stiff arm key is held after the swipe; press = ms a finger rests on the field before it counts as a hold (the truck)
 // The ball carrier's moves (run / kick return) are one finger: swipe up / down = juke up / down (double-tap W / S), swipe toward / away from the way he runs
@@ -4408,7 +4395,6 @@ function circleSwept(pts) {   // a circle in either direction: the path turns a 
 }
 let swipeFrom = null, runTapAt = 0;
 // every place a swipe is dropped (the stick's finger, the drive direction flipping, the play ending, a cancel, reset): a held stiff arm (Q) / truck (C) is let go with it.
-// (Q used to be released only by that finger's own pointerup: a dropped swipe left keys.KeyQ stuck, so every later carrier stiff-armed, the online guest's too)
 const coldOn = () => typeof CO !== 'undefined' && !!CO;   // (the cold open is running: the phone layer stands down, 15-coldopen reads every finger)
 function swipeEnd() { const s = swipeFrom; swipeFrom = null; if (!s) return; if (s.truck) tkey('KeyC', false); if (s.stiff) tkey('KeyQ', false); s.truck = s.stiff = false; }
 function tuiReleaseAll() {   // (reset: nothing held by a finger carries into the next play)
@@ -4464,13 +4450,13 @@ window.addEventListener('pointerup', e => {
   const lp = layPt(e), dx = lp.x - st.x, dy = lp.y - st.y;
   if (Math.hypot(dx, dy) < HURDLE_TAP.move && !s.multi && (s.set === 'run' || s.set === 'kickoff') && swipeSet() === s.set && performance.now() - s.t0 < HURDLE_TAP.press) {   // a quick tap with the ball: two in a row = the hurdle
     const now = performance.now();
-    if (showCarry() && allPlayers().some(p => p.hasBall && p.show)) { showPhone(); return; }   // (v0.51: showing off: each tap keeps it going)
+    if (showCarry() && allPlayers().some(p => p.hasBall && p.show)) { showPhone(); return; }   // (showing off: each tap keeps it going)
     if (now - runTapAt < HURDLE_TAP.gap) { runTapAt = 0; showTap2 = now; tuiKey('KeyE'); }
     else if (now - showTap2 < HURDLE_TAP.gap) { showTap2 = 0; showPhone(); }   // (a third tap right after the hurdle's two: showboating)
     else runTapAt = now;
     return;
   }
-  if (!s.multi && (s.set === 'run' || s.set === 'kickoff' || s.set === 'pocket') && swipeSet() === s.set && !(s.set === 'pocket' && aim)) {   // v0.89: one zig-zag (up then down / down then up, finger never lifted) = the jab juke: the two keys as a tap then a press
+  if (!s.multi && (s.set === 'run' || s.set === 'kickoff' || s.set === 'pocket') && swipeSet() === s.set && !(s.set === 'pocket' && aim)) {   // one zig-zag (up then down / down then up, finger never lifted) = the jab juke: the two keys as a tap then a press
     const z = zigOf(s.pts, st); if (z) { s.done = true; tkey(z[0], true); tkey(z[0], false); tkey(z[1], true); setTimeout(() => tkey(z[1], false), TUI.tapMs); return; }
   }
   if (Math.hypot(dx, dy) < SWIPE.min || swipeSet() !== s.set) return;
@@ -4559,7 +4545,7 @@ for (const ev of ['pointerup', 'pointercancel']) window.addEventListener(ev, e =
 document.addEventListener('contextmenu', e => { if (TUI.on) e.preventDefault(); });
 document.addEventListener('gesturestart', e => e.preventDefault());   // (Safari's pinch zoom)
 if (TUI.q === '1' || (TUI.q !== '0' && (DEVICE.mobile ?? IS_MOBILE))) tuiSet(true);
-// v0.87 the first REAL press settles phone vs laptop (pointerType touch vs mouse / pen), once, unless ?touch= or the DEBUG switch forces it
+// the first REAL press settles phone vs laptop (pointerType touch vs mouse / pen), once, unless ?touch= or the DEBUG switch forces it
 let devFixed = TUI.q === '1' || TUI.q === '0' || DEVICE.mobile != null;
 function devInputFix(e) {
   if (devFixed || !e.isTrusted || !e.pointerType) return;
@@ -4586,7 +4572,7 @@ for (const [type, k] of [['pointerdown', 'pd'], ['pointermove', 'pm'], ['pointer
     if (onlOverlayPointer(e, p)) { e.stopImmediatePropagation(); return; }   // (the online pause menu / connection overlay)
     if (mouse && e.button !== 0) return;
     if (ONL.gPid != null && ONL.gPid !== e.pointerId && performance.now() - ONL.gPidAt < 1500) return;   // (a second finger: not forwarded)
-    if (onlPreKickTap(p)) { e.stopImmediatePropagation(); return; }   // (v0.70: a corner kick button goes as its id)
+    if (onlPreKickTap(p)) { e.stopImmediatePropagation(); return; }   // (a corner kick button goes as its id)
     ONL.gPid = e.pointerId; ONL.gPidAt = performance.now(); ONL.gLoc = { x: p.x, y: p.y };
     { let bf = false; try { const w = screenToWorld(p); bf = state === 'pre' && !!qb && onlIAmOff() && w.x < los && Math.hypot(w.x - qb.x, w.y - qb.y) < 8 * YD; } catch (err) {} ONL.gPress = { x: p.x, y: p.y, bf }; }   // (a press in your own backfield: the snap drag, onlGuestStep shows its reticle at once)
   } else {
@@ -4596,7 +4582,7 @@ for (const [type, k] of [['pointerdown', 'pd'], ['pointermove', 'pm'], ['pointer
       const now = performance.now(); if (now - ONL.ptrAt < 33) { if (mouse) e.stopImmediatePropagation(); return; } ONL.ptrAt = now;   // (~30 a second)
       if (!e.buttons && mouse) { e.stopImmediatePropagation(); return; }
       ONL.gPidAt = now;
-    } else { if (k === 'pu' && aim && onlIAmOff()) ONL.gRelAt = performance.now(); ONL.gPid = null; }   // (v0.74: a throw release: onlGuestStep hides the reticle at once, ONL_NET.relHide)
+    } else { if (k === 'pu' && aim && onlIAmOff()) ONL.gRelAt = performance.now(); ONL.gPid = null; }   // (a throw release: onlGuestStep hides the reticle at once, ONL_NET.relHide)
   }
   if (k === 'pd') { ONL.gRelAt = 0; onlSendKm(); }   // (a tap can be the kick's click: the meter value this guest saw goes first)
   if (k === 'pd') { ONL.gB = onlBtnAt(p); ONL.gUi = !!ONL.gB || overUiBtn(p); }// (a press on a button stays a screen spot for the whole gesture, never mirrored: no button moves with the drive direction; one on the field goes as a world spot + its pixel move, onlPtField)
