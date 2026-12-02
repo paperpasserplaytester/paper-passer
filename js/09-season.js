@@ -502,12 +502,12 @@ const HOME_TEAM = { x: 800, y: 396, w: 460, h: 212 };          // home: the TEAM
 // home screen schedule: a vertical list down the left (SCHED_BOX); first = y of week 1's entry centre below the box top at scroll 0,
 // gap = px between weeks, scroll = weeks scrolled (bar = scroll bar beside the list)
 const SCHED_BOX = { x: 20, y: 90, w: 290, h: 518 };
-const SCHED = { first: 64.75, gap: 129.5, scroll: 0, at: null, drag: null, bar: { x: 296, y: 100, w: 8, h: 498 } };
+const SCHED = { first: 104, gap: 117.5, band: 48, scroll: 0, at: null, drag: null, bar: { x: 296, y: 142, w: 8, h: 456 } };   // (v0.87: band = the strip at the box's top the LEAGUE button sits in; the rows scroll under it, 4 shown)
 const SCHED_HELMET_R = 28;
 // v0.72 treasure map: the stops sit on a winding dashed path (x = lx + swing * sin(row * wave)); text sits `text` px right of the stop;
 // X = the mark under a played stop; chest = this week's chest (opens over `ms` once per week); btn = SCHEDULE (league screen) over the box top
 Object.assign(SCHED, { lx: 66, swing: 20, wave: 1.1, text: 48, dash: [9, 7], ink: '#8a5a2b', X: 11, chest: { w: 34, h: 20, ms: 900, y: 26 },
-  btn: { x: 140, y: 80, w: 150, h: 40 },   // (straddles the box's top edge, above the first row's title + helmet: was y 94, which covered them)
+  btn: { x: 70, y: 96, w: 170, h: 38 },   // (v0.87: inside the box's top band, above the first row: was straddling the edge over the list)
   // v0.73 parchment behind the box (schedMap, baked once): colours light / dark, burnt edge width, stains, compass size
   map: { img: null, key: '', inset: 3, edge: 26, stains: 4, rose: 16,
     light: { paper: '#f3e2bb', burn: 'rgba(120,70,20,0.38)', stain: 'rgba(150,100,40,0.10)', crease: 'rgba(110,70,30,0.22)', doodle: 'rgba(110,70,30,0.30)' },
@@ -516,7 +516,7 @@ const schedX = i => SCHED.lx + SCHED.swing * Math.sin(i * SCHED.wave);   // i = 
 // the rows: one per week (the bye week included, shown as BYE WEEK) plus the playoffs; the list scrolls in whole rows (the box shows exactly 4)
 const schedRows = () => { const r = []; for (let w = 1; w <= SEASON_WEEKS; w++) r.push(w); r.push(SEASON_WEEKS + 1); return r; };
 const schedY = i => SCHED_BOX.y + SCHED.first + (i - SCHED.scroll) * SCHED.gap;   // i = row index
-const schedVis = () => SCHED_BOX.h / SCHED.gap;
+const schedVis = () => (SCHED_BOX.h - SCHED.band) / SCHED.gap;
 const schedMax = () => Math.max(0, schedRows().length - schedVis());
 function schedBarTo(py) {   // the scroll bar: put the thumb's middle under the mouse
   const B = SCHED.bar, n = schedRows().length;
@@ -2256,7 +2256,8 @@ function offToDraft() {
   results.screen = 'draft';
   const go = () => { dTip('intro'); draftRound(); };   // (the board / phone notes follow: dTip('board') after the intro, dTip('phone') on your first turn)
   let asked = null;
-  try { asked = localStorage.getItem(DRAFTTUT_KEY); } catch (e) {}
+  try { asked = ftSeenFresh('draftTut') ? null : localStorage.getItem(DRAFTTUT_KEY); } catch (e) {}   // (A17: a ROOKIE franchise is asked again)
+  ftSeenSet('draftTut');
   // (the tutorial is for the first draft only: once it has run, the setting flips to off for every later draft)
   if (OFF.tut || asked) { D.tut = !!OFF.tut || asked === 'on'; if (asked === 'on' && !OFF.tut) { try { localStorage.setItem(DRAFTTUT_KEY, 'off'); } catch (e) {} } go(); return; }
   offPopShow({ title: 'DRAFT TUTORIAL?', lines: ['Want a quick tip at each step?'], more: 'A short popup at every step of the draft explains scouting, picking and carrying picks over.',
@@ -3265,7 +3266,7 @@ function aiSetbacks() {
 // attribute point may go. 'off' = none of this runs (no extra Math.random), 'mine' = your team (the CPU keeps aiSetbacks' cliff),
 // 'league' = every team (replaces the cliff). Roster-entry fields, written only when used: mi (mileage), dl / da (ceiling / attribute
 // points lost), dcv ([condition sum, games] this season), dlOut (weeks out on this injury), rust (a temporary -n on every attribute).
-const declineMode = () => { const m = SETTINGS.decline; return m === 'off' || m === 'league' ? m : 'mine'; };
+const declineMode = () => { const m = SETTINGS.decline; return m === 'off' || m === 'mine' ? m : 'league'; };   // (unset = the whole league, recommended)
 const DL_MODES = ['off', 'mine', 'league'], DL_MODE_TXT = { off: 'OFF', mine: 'MY TEAM', league: 'LEAGUE' };   // (settings PLAYER AGING)
 const declineOn = () => !!season && !exhibition && !tut && declineMode() !== 'off';
 const declineLeague = () => declineOn() && declineMode() === 'league';
@@ -3611,6 +3612,7 @@ function tenureTally() {   // once per season, when the Paper Bowl rings are han
     const red = career.redeem || (career.redeem = {}), kind = season.beatOld ? 'blood' : red[season.team] ? 'silver' : null;   // blood = beat a team you left on the way; silver = first title back on a team you left
     delete red[season.team];
     (career.rings = career.rings || []).push({ year: LEAGUE.year, team: season.team, kind });
+    try { if (kind && achLive()) achGive(kind === 'blood' ? 'bloodRing' : 'silverRing'); } catch (e) {}   // (v0.87 the job-move rings' achievements)
     try { (career.banners = career.banners || []).push(poBanner()); } catch (e) { console.warn('banner', e); }   // (the trophy room banner + scrapbook page)
   }
 }

@@ -1335,7 +1335,7 @@ function userPickCheck(dt = 0) {
     j.done = true;
     if (j.dive) { if (dbTouch(d, true, HAND.reach * 1.5)) applyTip(d); return; }
     if (dbTouch(d, true, HAND.reach * 1.3)) applyTip(d);
-  } else if (d.act.t >= d.act.dur * 0.95) { j.done = true; ftPickUsed(); }
+  } else if (d.act.t >= d.act.dur * 0.95) { j.done = true; }   // (A6: a leap with the ball never in reach doesn't use up the rookie's sure pick)
 }
 // where a picking defender's hands are (the spot a pick is drawn in them: see updateBall's air-catch hold): out at the fingertips on a dive, up ahead of him on a leap
 function pickHands(d) {
@@ -1431,6 +1431,7 @@ function userDefMove(d, dt) {
   const px = d.x, py = d.y;
   if (clock < (d.frozenUntil || 0) || d.stiffBy) return;
   let dir = defDir();
+  if (dir && d.man && ftDefHelp(d)) { const t = d.man, tx = t.x - d.x, ty = t.y - d.y, tl = Math.hypot(tx, ty) || 1; if (tl > YD) { const k = FIELD_TUT.defHelp, nx = dir.x + k * tx / tl, ny = dir.y + k * ty / tl, nl = Math.hypot(nx, ny) || 1; FT_DH.x = nx / nl; FT_DH.y = ny / nl; dir = FT_DH; } }   // (A6: a small lean toward his man, game 1's first defensive drive)
   if (dir && state === 'flight' && !ball.pitch && DEF.ballPath.k > 0) dir = ballPathDir(d, dir);   // (a pass in the air: your keys toward it take him onto its catch point)
   // pressed up on his man at the snap, your defender jams him automatically (a landed jam holds the receiver and slows him off the line)
   if (!d.jamTried && (state === 'drop' || state === 'pocket') && d.man && !d.man.action && back7.includes(d)) {
@@ -2326,7 +2327,7 @@ function aiOffense(dt) {
 }
 // their offense calls a timeout when the same clock logic that has them hurrying says every second counts
 function aiTimeout() {
-  if (ai.toDone || game.timeouts <= 0 || game.runoff <= 0 || game.secs <= 0 || game.over || (rec && rec.replaying) || !playSettled()) return;
+  if (ai.toDone || toLocked() || game.timeouts <= 0 || game.runoff <= 0 || game.secs <= 0 || game.over || (rec && rec.replaying) || !playSettled()) return;
   ai.toDone = true;
   if (clockTimeoutWanted(game.quarter, game.secs, game.red - game.blue, game.timeouts)) callTimeout(true);   // (trailing / tied in the two-minute drill and the runoff would cost a play; never when leading)
 }
@@ -2363,6 +2364,7 @@ function aiPre(dt) {
   ai.t += dt;
   if (fourthPending && ai.t >= AI_DECIDE_T) return aiDecide();   // (4th down / a late kick: decided quickly, not after the full pre-snap wait)
   if (ai.t < ai.wait) return;
+  if (ftSnapHold(dt)) return;   // (A6: a pre-snap defense note is up: read it first)
   if (fourthPending) return aiDecide();
   if (!ai.audDone && !tut && !pracLive() && patMode === null) { ai.audDone = true; if (cpu2On() ? cpu2Audible() : aiAudible()) { ai.t = 0; ai.wait = Math.max(ai.wait, 0.8); return; } }   // (an audible with new personnel: subs get time to run on and set before the snap)   // (at most one audible a play, and only now and then)
   ai.snapped = true;
@@ -3223,6 +3225,7 @@ function update(dt) {  if (dt <= 0 || FT.ask) return;   // (field tutorial: the 
     stepFormation(dt);
     if (ut) ut = perfMark('u.pre.jog', ut);   // (v0.73 mark: the formation jog)
     blitzWalk(dt);   // (disguised blitzers creep up late: the read)
+    qbCallTick(dt);   // (v0.88: the QB calls the blitz before the snap)
     // safety net: nobody may hold the snap forever. A man whose formation jog never finished (a stuck target, a lost frame) used to block the play for the rest of the game
     // ("cannot start a play"): after FM_MAX_WAIT seconds every one of them is simply put where he was going
     if (allPlayers().some(fmHolds)) {

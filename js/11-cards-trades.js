@@ -109,7 +109,7 @@ function drawPlayerCard(team, p, kr) {
     Object.assign(TR_STATS_BTN, { x: 990, y: 520, w: 236, h: 62 }); Object.assign(TR_GO_BTN, { x: 990, y: 594, w: 236, h: 68 }); Object.assign(PB_STATS_BTN, { x: 60, y: 600, w: 200, h: 70 });
   }
   if (cardPlayer !== p) { cardPlayer = p; cardSel = -1; cardCmp = null; cardNickOn = false; cardHit = false; }
-  cardHitOn = own && !exhibition && !!ATTRS[g] && !!p.at;   // (the HIT button: your own players)
+  cardHitOn = own && !exhibition && !!ATTRS[g] && !!p.at && unlOn('card');   // (the HIT button: your own players)
   ctx.fillStyle = RES.line; ctx.font = 'bold 36px monospace'; ctx.textAlign = 'center'; ctx.textBaseline = 'middle';
   const title = `${teamFull(team)}`.toUpperCase();
   ctx.fillText(title, W / 2, 46, 620);
@@ -132,7 +132,7 @@ function drawPlayerCard(team, p, kr) {
   ctx.fillStyle = paperInk(trim); ctx.font = 'bold 20px monospace'; ctx.fillText(p.tag, C.x + 54, C.y + 53);
   ctx.fillStyle = RES.dim; ctx.font = 'bold 12px monospace'; ctx.fillText(POS_NAME[p.tag] || g, C.x + 54, C.y + 90, 80);
   // ribbons on the corner: kick returner and Hall of Fame (your own players)
-  if (own && !cardAttrOnly()) {
+  if (own && !cardLite()) {
     drawBookmark(CARD_KR, p === kr, true);
     if (unlOn('hof')) drawBookmark(CARD_HOF, HOF.some(h => h.p.name === p.name), true, 'HOF');
   }
@@ -204,10 +204,10 @@ function drawPlayerCard(team, p, kr) {
     ctx.font = 'bold 18px monospace'; ctx.textAlign = 'center'; ctx.textBaseline = 'middle'; const sw = ctx.measureText('AT PEAK').width + 20; ctx.strokeRect(-sw / 2, -13, sw, 26); ctx.fillText('AT PEAK', 0, 1); ctx.restore();
   }
   // career pencil: growth, prime, decline, mileage, points lost, rust (dlCardPencil, the player decline screens at the end of this file)
-  if (!cardAttrOnly()) dlCardPencil(p, C.noteL.x + 12, C.noteL.w - 24, C.noteL.y + C.noteL.h + 16, own);
+  if (!cardLite()) dlCardPencil(p, C.noteL.x + 12, C.noteL.w - 24, C.noteL.y + C.noteL.h + 16, own);
 
   // left note: age, size, contract, value
-  if (!cardAttrOnly()) cardNote(C.noteL, -C.tilt, (w) => {
+  if (!cardLite()) cardNote(C.noteL, -C.tilt, (w) => {
     ctx.textAlign = 'left'; ctx.textBaseline = 'middle'; ctx.fillStyle = INK; ctx.font = 'bold 20px monospace'; ctx.fillText('BIO', 16, 24);
     const rows = [['AGE', `${p.age}${g === 'QB' ? `  ${p.hand === 'L' ? 'LEFT' : 'RIGHT'}-HANDED` : ''}`], ['HEIGHT / WEIGHT', `${heightStr(p.ht)}  ${p.wt} LB`], ['CONTRACT', contractStr(p)], ...(unlOn('trade') ? [['TRADE VALUE', valueStr(p)]] : []), ['PERSONALITY', cardPersonality(p, own)]];
     let y = 52;
@@ -217,10 +217,10 @@ function drawPlayerCard(team, p, kr) {
     });
     if (own && season && !exhibition && !tut && career.prac) pracTagsDraw(p, w - 150, 12, true);   // (FOCUS / MENTOR / MENTOREE / BATTLE WIN: top right of the BIO note)
   });
-  if (own && !cardAttrOnly()) drawHonors(p, 70, 574, 280, 11, 5);
+  if (own && !cardLite()) drawHonors(p, 70, 574, 280, 11, 5);
   // right note: condition, mood, X-Factor
   const m = own ? moodOf(p) : LEAGUE.morale;
-  if (!cardAttrOnly()) cardNote(C.noteR, C.tilt, (w) => {
+  if (!cardLite()) cardNote(C.noteR, C.tilt, (w) => {
     ctx.textAlign = 'left'; ctx.textBaseline = 'middle'; ctx.fillStyle = INK; ctx.font = 'bold 20px monospace'; ctx.fillText('STATUS', 16, 26);
     const cOn = unlOn('cond') || !!p.inj;   // (CONDITION waits for its unlock; an injury still shows)
     ctx.font = 'bold 14px monospace'; ctx.fillStyle = DIM; if (cOn) ctx.fillText('CONDITION', 16, 60);
@@ -244,7 +244,7 @@ function drawPlayerCard(team, p, kr) {
   if (own && unlOn('upg')) { drawUpgradeBar(p, C.noteR.x + 8, C.noteR.y + C.noteR.h + 60, C.noteR.w - 16, 26, cardMaxed); drawCardPops(p); }   // (under the right note)
   if (own && results && results.screen === 'roster' && xpcCanBuy()) { coinBox(CARD_COIN.x, CARD_COIN.y, LEAGUE.coins, RES.bright); drawXpcCard(p); }   // (the credits / XP box, and what the XP bank buys him)
 
-  if (cardHitOn && !cardAttrOnly()) {   // the attribute-hit table: button in the corner (shows his total hit), the panel when open
+  if (cardHitOn && !cardLite()) {   // the attribute-hit table: button in the corner (shows his total hit), the panel when open
     const ht = attrHitTotals(attrHit(p)), hit = ht.hit + ht.gain;   // (the net: red ink when it is a hit overall, btnMatOf reads the sign)
     menuBtn(CARD_HIT_BTN, cardHit ? 'CLOSE' : Math.abs(hit) < 0.05 ? 'HIT' : `HIT ${hit > 0 ? '+' : ''}${hit.toFixed(1)}`, cardHit ? RES.bright : (hit < -0.05 ? '#f3c4bd' : '#ecd8a0'), 15);
     if (cardHit) drawAttrHit(p, INK, DIM);
@@ -806,7 +806,7 @@ function rosterClick(pt) {
   }
   if (helpClick(pt, ps[rosterView.sel])) return;
   if (inBtn(pt, STATS_BTN)) { statsOpen(ps[rosterView.sel], team, 'roster'); return; }
-  if (own && unlOn('hof') && inBtn(pt, CARD_HOF)) { hofToggle(team, ps[rosterView.sel]); return; }
+  if (own && unlOn('hof') && unlOn('card') && inBtn(pt, CARD_HOF)) { hofToggle(team, ps[rosterView.sel]); return; }
   if (own && xpcCardClick(pt, ps[rosterView.sel])) return;   // (XP bank: boost his potential / buy an upgrade)
   if (own) {   // +1 beside an attribute: spend an upgrade (he may move in the list when his rating changes: keep following him)
     const q = ps[rosterView.sel], i = ATTRS[q.group].findIndex((a, k) => upgOpen(q, a) && inBtn(pt, upgBtn(k)));
@@ -823,7 +823,7 @@ function rosterClick(pt) {
   }
   if (own && !exhibition && !dcg && unlDrop() && inBtn(pt, DROP_BTN)) { dropPlayer(team, ps[rosterView.sel]); return; }
   if (own && !exhibition && season && !dcg && unlOn('trade') && inBtn(pt, TRADE_BTN)) { TR.ret = results.screen; TR.sel = null; TR.v++; TCX = null; tradeStart(team, ps[rosterView.sel]); return; }   // shop him: pick a team, then the offer builder
-  if (own && inBtn(pt, CARD_KR)) { tagReturner(team, ps[rosterView.sel]); return; }
+  if (own && unlOn('card') && inBtn(pt, CARD_KR)) { tagReturner(team, ps[rosterView.sel]); return; }
   if (cardHitOn && inBtn(pt, CARD_HIT_BTN)) { cardHit = !cardHit; return; }   // (HIT: the attribute-hit table)
   if (cardExtrasClick(pt, team, ps[rosterView.sel]) || cardSpokeClick(pt)) return;   // (a spoke's label on the card: tap = what that attribute does)
   const promo = own && unlPromo() && benchable(ps[rosterView.sel]) && !ps[rosterView.sel].benchNext && depthNo(team, ps[rosterView.sel]) > 1 && inBtn(pt, PROMOTE_BTN);
@@ -1474,7 +1474,7 @@ const bookUsed = (c, what) => { const b = bookOf(c); return what === 'circle' ? 
 // --- binder v0.82 (offense job 1.3, OC_LV.on): his level, route pencils (one level up = 2), concept stamps (a whole side = 1), read numbers, beats chips, full-field calls
 const bookOcL = c => Math.ceil((c && c.stars || 1) - 1e-6) + (traitOn(c, 'Mad Scientist') ? 1 : 0);
 const BOOK_PEN_LIST = ['hitch', 'slant', 'flat', 'go', 'speedOut', 'curl', 'drag', 'seam', 'dig', 'post', 'corner', 'comeback', 'out', 'stick', 'snag', 'hook', 'whip', 'wheel', 'deepOut',
-  'skinnyPost', 'cornerDeep', 'pivot', 'sit', 'hitchGo', 'slantGo', 'outUp', 'postCorner', 'cornerPost', 'option', 'blazeOut', 'choice', 'goConv', 'seamConv'];
+  'skinnyPost', 'cornerDeep', 'pivot', 'sit', 'hitchGo', 'slantGo', 'outUp', 'postCorner', 'cornerPost', 'option', 'blazeOut'];
 const BOOK_FULL_MAX = 3;   // whole-field concepts listed on a page (his top ones)
 const bookConceptR = (c, n) => c && (n === 2 ? c.r2 : n === 3 ? c.r3 : null);
 function bookStampOf(b, pre, n) {   // the concept a side's keys spell out (all n men pencilled), else null
@@ -3019,6 +3019,7 @@ function achFinal() {   // pstFinish, after recFinal: the final whistle
   const me = season.team; if (MATCH.you !== me && MATCH.opp !== me) return;
   const my = achMine(), th = achTheirs(), win = my > th, N = ACH.n, defLive = !simDefOn() && !game.defSimmed;
   for (const id of P) { const d = ACH_BY[id]; if (d && (!d.def || defLive)) achGive(id); }
+  { const opp = MATCH.you === me ? MATCH.opp : MATCH.you; if (win && opp && opp !== me && (career.past || []).some(q => q && q.team === opp)) { achGive('beatOld'); if (MATCH.playoff) achGive('beatOldPo'); } }   // (v0.87: a team you left)
   let ic = 0, pn = 0, to = 0;
   for (const s of ROSTER[me] || []) {
     const g = achLine(s.name, me); if (!g) continue;
@@ -3198,6 +3199,10 @@ function achDef(tab, id, name, cap, o) { ACH_DEFS.push(Object.assign({ id, cat: 
   for (const g of ACH.groups) achDef(R, 'pos' + g, '5-STAR ' + g, 'Finish a full season with a five star ' + g + ' starting', { grp: g });
   achDef(R, 'posAll', 'FULL HOUSE', 'A five star starter at every position group', { steps: [ACH.groups.length], prog: () => [ACH.groups.filter(g => achHas('pos' + g)).length, ACH.groups.length] });
   achDef(C, 'midJob', 'NEW SHERIFF', 'Take over a new team in the middle of a season');
+  achDef(C, 'beatOld', 'NO HARD FEELINGS', 'Beat a team you used to coach');   // (v0.87 job moves: career.past = the teams you left)
+  achDef(C, 'beatOldPo', 'SEND THEM PACKING', 'Knock a team you used to coach out of the playoffs');
+  achDef(C, 'bloodRing', 'BAD BLOOD', 'Win the title through a team you left');
+  achDef(C, 'silverRing', 'REDEMPTION', 'Win a title back with a team you once left');
   achDef(C, 'teams3', 'JOURNEYMAN', 'Win games with three different teams', Object.assign({ steps: [N.teams] }, cnt('teams', N.teams)));
   achDef(C, 'tag', 'FRANCHISE TAG', 'Use the franchise tag on one of your players');
   achDef(C, 'battle', 'NEXT MAN UP', 'A backup wins his battle and you start him');
@@ -3536,7 +3541,7 @@ function upgradeAttr(team, p, a) {
 // trainer raises it; counted in p.potBuys, saved on the roster entry) and UPGRADE (one waiting +1, spent with the normal +1 buttons = upgradeAttr, so
 // never past his potential). On a coach's page: TRAIN (bank XP -> coachXP, the stars / traits / abilities come from the progression that was there).
 const XPC_COACH_BTN = { x: 100, y: 566, w: 220, h: 46 };
-const xpcCanBuy = () => xpcOn() && !dcg && !(results && rosterReturn === 'draft' && results.screen !== 'home');
+const xpcCanBuy = () => xpcShow() && !dcg && !(results && rosterReturn === 'draft' && results.screen !== 'home');
 // v0.52: the one XP popup: the first time the bank can buy a potential boost on your roster, your best candidate's card + the bank (said once a career)
 let xpNudgeAt = 0;
 function xpNudge() {
@@ -3724,6 +3729,7 @@ function homeNews() {
     flyCoins(n, false, [HOME_BTNS[2].x + HOME_BTNS[2].w / 2, HOME_BTNS[2].y + HOME_BTNS[2].h / 2]);
   }
   const rb = [HOME_BTNS[2].x + HOME_BTNS[2].w / 2, HOME_BTNS[2].y + HOME_BTNS[2].h / 2];
+  if (!xpcShow()) { LEAGUE.xpSim = 0; LEAGUE.xpNew = 0; }   // (A14: year 1 banks quietly: no flight, no line, no tour)
   if (LEAGUE.xpSim >= 1) { flyXP(LEAGUE.xpSim, rb); LEAGUE.xpSim = 0; }   // (simulated: no popup, the tokens just fly like xpNew's)
   if (LEAGUE.xpNew >= 1) {   // XP banked by players at their potential: tokens fly from the ROSTER button to the credits box (after any credits)
     if (!(career.tut && career.tut.xp) && season && !season.offseason) LEAGUE.xpIntro = 1;   // (v0.80 TUTQ: the XP tour comes the first time he EARNS XP from a game)
@@ -6134,8 +6140,9 @@ function wsdTourAuto(now) {   // each page's tour runs by itself the first time 
   const D = WSD; if (!D || !WSS || (typeof tour !== 'undefined' && tour)) return;
   if (D.view === 'binder' && wsdK(D.openT, now || uiNow() || performance.now(), WS_DESK.coverT) < 1) return;   // (after the cover has swung open)
   const T = WSS.tours || (WSS.tours = {}), id = wsdTourId(); if (id === 'workshop' && WSS.tour) T.workshop = 1;
-  if (T[id]) return; try { tourStart(id, true); } catch (e) {}
-  if (typeof tour !== 'undefined' && tour && tour.id === id) { T[id] = 1; wsdSave(); }   // (playtest 2 ROOT CAUSE: it was marked seen BEFORE tourStart, which refuses while another tour is up, so a page's tour could be lost for good; now only a tour that really started counts)
+  const fr = ftSeenFresh('wsTours') && !career.seen['ws_' + id];   // (A17: a ROOKIE franchise sees each workshop page's tour again)
+  if (T[id] && !fr) return; try { tourStart(id, true); } catch (e) {}
+  if (typeof tour !== 'undefined' && tour && tour.id === id) { T[id] = 1; if (fr) career.seen['ws_' + id] = 1; wsdSave(); }   // (playtest 2 ROOT CAUSE: it was marked seen BEFORE tourStart, which refuses while another tour is up, so a page's tour could be lost for good; now only a tour that really started counts)
 }
 function wsdOpen(from) {
   wsdLoad();

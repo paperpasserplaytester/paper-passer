@@ -430,12 +430,13 @@ function runRoute(r, dt) {
   const seen = scrambling && clock - qb.scrambleAt >= r.scrReact && clock - r.pathDoneAt >= r.scrReact * 0.5;
   if (state === 'drop' || state === 'pocket') qsAdjust(r, dt);   // (v0.82: he reads his QB, QB_SYNC)
   if (seen && routeDone && SCRAMBLE_DRILL.on) {
-    if (r.qsFz && oxOn(QB_SYNC)) { r.speed = 0; return; }   // (v0.82: a low-awareness man freezes)
+    if (r.qsFz && oxOn(QB_SYNC) && !QB_SYNC.late.on) { r.speed = 0; return; }   // (v0.82: a low-awareness man freezes)
     r.speed = Math.max(r.speed, 0.6 * WR_TOP);
     const atLine = r.y < Y_MIN + 2.5 * YD || r.y > Y_MAX - 2.5 * YD;
     let [ux, uy] = atLine && Math.sign(qb.vy) === Math.sign(r.y - MID) ? [1, 0] : [0.3, Math.sign(qb.vy) * 0.85];
-    if (oxOn(QB_SYNC)) { const dep = (r.x - los) / YL; ux = dep > QB_SYNC.scrDeep ? -0.5 : dep < QB_SYNC.scrShort ? 1 : ux;   // (deep men come back, short men go deep; never two in one area)
-      if (routeEndCrowd(r, r.x + ux * 3 * YD, r.y + uy * 3 * YD)) { ux = -ux * 0.5 || 0.5; uy = -uy; } }
+    if (oxOn(QB_SYNC)) { const dep = (r.x - los) / YL; ux = dep > QB_SYNC.scrDeep ? (QB_SYNC.late.on ? ux : -0.5) : dep < QB_SYNC.scrShort ? 1 : ux;   // (v0.88: a deep man keeps working across, never back toward the line)
+        // (deep men come back, short men go deep; never two in one area)
+      if (routeEndCrowd(r, r.x + ux * 3 * YD, r.y + uy * 3 * YD)) { ux = QB_SYNC.late.on && dep > QB_SYNC.scrDeep ? Math.abs(ux) * 0.5 || 0.5 : -ux * 0.5 || 0.5; uy = -uy; } }
     turnMove(r, r.x + ux * 3 * YD, r.y + uy * 3 * YD, step, dt);
     r.y = clampRouteY(r.y);
     return;
@@ -563,7 +564,12 @@ function bptConvert(r) {   // a man who pointed and was right: his hot route (sl
 // a receiver only reads your reticle once his stem is done and he is past it by QB_SYNC.afterYd, and only while he can see the QB:
 // head snapped round (relLook, not from the reticle itself) or running across / back toward the line (not straight away)
 function qsCanSee(r) {
-  const p0 = r.path[r.leg - 1]; if (!p0 || Math.hypot(r.x - p0[0], r.y - p0[1]) < QB_SYNC.afterYd * YD) return false;
+  const L = QB_SYNC.late;
+  if (L.on) {   // v0.88: only past the route's last break, and a route with no break only deep
+    const P = r.path, k = r.route ? routeKind(r.route) : '';
+    if (P.length === 1 || k === 'go' || k === 'seam' || k === 'fade') { if ((r.x - los) / YL < L.minYd) return false; }
+    else { if (r.leg !== P.length - 1) return false; const p1 = P[r.leg - 1]; if (!p1 || Math.hypot(r.x - p1[0], r.y - p1[1]) < L.afterYd * YD) return false; }
+  } else { const p0 = r.path[r.leg - 1]; if (!p0 || Math.hypot(r.x - p0[0], r.y - p0[1]) < QB_SYNC.afterYd * YD) return false; }
   if (r.relLook > clock && !r.qsLook) return true;
   const sp = Math.hypot(r.vx || 0, r.vy || 0); if (sp < YD) return true;
   return (r.vx || 0) / sp < QB_SYNC.lookCos;
@@ -573,15 +579,15 @@ function qsAdjust(r, dt) {
   if (!oxOn(QB_SYNC) && !(r.bpI >= 0)) return;
   if (r.qsP !== runPid) {   // the snap: blitz point hot route, an uncovered man looks at once, per-play rolls
     r.qsP = runPid; r.qsBy = 0; r.qsDone = 0; r.qsLook = 0; r.qsWr = 0;
-    if (r.bpI >= 0 && r.bpOk && oxOn(BLITZ_PT)) bptConvert(r);
+    if (r.bpI >= 0 && r.bpOk && oxOn(BLITZ_PT) && !BLITZ_CALL.on) bptConvert(r);   // (v0.88: set before the snap, qbCallTick)
     if (!oxOn(QB_SYNC)) return;
     const awr = rtSkill(diffAwrZ(r, rz(r, 'awr')));
-    r.qsFz = Math.random() < (1 - awr) * QB_SYNC.scrFreeze ? 1 : 0;
+    r.qsFz = !QB_SYNC.late.on && Math.random() < (1 - awr) * QB_SYNC.scrFreeze ? 1 : 0;
     let near = 1e9; for (const d of back7) if (d) near = Math.min(near, Math.hypot(d.x - r.x, d.y - r.y));
     if (near > QB_SYNC.uncovYd * YD) r.relLook = clock + TOP.look;
     return;
   }
-  if (!oxOn(QB_SYNC) || !r.path || r.teBlock || r.passBlock || r.leg < 1 || !qsAimNow() || !qsCanSee(r)) return;
+  if (!oxOn(QB_SYNC) || !r.path || r.teBlock || r.passBlock || (r.leg < 1 && !(QB_SYNC.late.on && r.path.length === 1)) || !qsAimNow() || !qsCanSee(r)) return;
   const Q = QB_SYNC, awr = rtSkill(diffAwrZ(r, rz(r, 'awr'))), chem = abilOn(qb, 'chemistry') ? Q.chemK : 1;
   const ax = QSA.x - qb.x, ay = QSA.y - qb.y, rx = r.x - qb.x, ry = r.y - qb.y;
   const cos = (ax * rx + ay * ry) / ((Math.hypot(ax, ay) * Math.hypot(rx, ry)) || 1), cone = (Q.cone[0] + (Q.cone[1] - Q.cone[0]) * awr) * chem * (abilOn(r, 'teachersPet') ? 1.3 : 1) * Math.PI / 180;
@@ -592,14 +598,14 @@ function qsAdjust(r, dt) {
   if (!r.qsLook) { r.qsLook = 1; r.relLook = clock + TOP.look * (abilOn(r, 'teachersPet') ? 0.5 : 1); if (Math.random() < Q.wrong) { r.qsWr = 1; r.ocBust = 1; } }   // (head round early; a rare wrong read = a '?')
   if (r.qsDone || !r.route) return;
   const kind = routeKind(r.route), out = Math.sign(r.y - MID) || 1, k = shellKey(coverage), zone = !(k === 'c0' || k === 'c1' || CONCEPT_KEYS[coverage] === '2m');
-  if ((kind === 'go' || kind === 'goconv' || kind === 'seam') && QSA.x < r.x - YL && (QSA.y - r.y) * out > 0 && QSA.still > Q.park) {   // back shoulder: short and outside on a go
+  if (!Q.late.on && (kind === 'go' || kind === 'goconv' || kind === 'seam') && QSA.x < r.x - YL && (QSA.y - r.y) * out > 0 && QSA.still > Q.park) {   // back shoulder: short and outside on a go
     if (Math.random() < (Q.bs[0] + (Q.bs[1] - Q.bs[0]) * awr) * (abilOn(r, 'backShoulder') ? 1.5 : 1)) qsStopAt(r, QSA.x, QSA.y);
     r.qsDone = 1; return;
   }
   const ahead = QSA.x > r.x - YL;
-  if (zone && ahead && QSA.still > Q.park * (1.6 - awr) && Math.hypot(QSA.x - r.x, QSA.y - r.y) < Q.holeYd * YD * (1 + awr)) { qsStopAt(r, QSA.x, QSA.y); r.qsDone = 1; return; }   // sit in the hole
+  if (!Q.late.on && zone && ahead && QSA.still > Q.park * (1.6 - awr) && Math.hypot(QSA.x - r.x, QSA.y - r.y) < Q.holeYd * YD * (1 + awr)) { qsStopAt(r, QSA.x, QSA.y); r.qsDone = 1; return; }   // sit in the hole
   if (ahead && QSA.still > Q.settle) {   // throw him open: he leans toward the reticle (wrong read: a little the other way); playtest 2: only once the reticle has settled on him, never as it sweeps by
-    const bend = Q.bend[0] + (Q.bend[1] - Q.bend[0]) * awr, want = Math.max(-bend, Math.min(bend, (QSA.y - r.y) / YD)) * (r.qsWr ? -0.5 : 1);
+    const B = Q.late.on ? Q.late.bend : Q.bend, bend = B[0] + (B[1] - B[0]) * awr, want = Math.max(-bend, Math.min(bend, (QSA.y - r.y) / YD)) * (r.qsWr ? -0.5 : 1);
     const st = Math.max(-Q.rate * dt, Math.min(Q.rate * dt, want - r.qsBy));
     if (st) { shiftRoute(r, 0, st); r.qsBy += st; }
   }
@@ -632,7 +638,7 @@ function routeTechSet() {
       let near = null, nd = 1e9; for (const d of back7) { if (!d) continue; const dd = Math.hypot(d.x - r.x, d.y - r.y); if (dd < nd) { nd = dd; near = d; } }
       if (near && nd < 10 * YD) { const inside = Math.sign(near.y - r.y) === mid; P[0][1] = clampRouteY(P[0][1] + (inside ? -mid : mid) * T.levYd * awr * YD); }
     }
-    if (rt.stop && man && rt.brk === 'stop' && Math.random() < awr * T.manAwr) {   // vs man: he keeps running out of it
+    if (!T.stopStays && rt.stop && man && rt.brk === 'stop' && Math.random() < awr * T.manAwr) {   // vs man: he keeps running out of it
       const a = P.length > 1 ? P[P.length - 2] : [r.x, r.y], b = P[P.length - 1], l = Math.hypot(b[0] - a[0], b[1] - a[1]) || 1;
       const dy = Math.abs(b[1] - a[1]) > 0.2 * YD ? (b[1] - a[1]) / l : -mid * 0.9, dx = Math.abs(b[1] - a[1]) > 0.2 * YD ? (b[0] - a[0]) / l : 0.3;
       P.push([Math.min(ROUTE_X_MAX, b[0] + dx * T.manRun * YL), clampRouteY(b[1] + dy * T.manRun * YD)]);
@@ -2128,6 +2134,7 @@ function rbpTick(dt) {
   }
 }
 // a lineman at a line he may not cross stops there: no jogging in place against an invisible wall
+function olScreenPlay() { if (rb && rb.route && rb.route.screen) return true; for (let i = 0; i < recs.length; i++) if (recs[i] && recs[i].route && recs[i].route.screen) return true; return false; }   // (v0.87: a screen is on: the line sells it, PRO.stand never holds them)
 function olNoMan(b, rushers) { for (let i = 0; i < rushers.length; i++) { const x = rushers[i]; if (!x.action && dist(x, b) < PRO.free.range * YD) return false; } return true; }   // (playtest 2: no rusher near this free lineman)
 function olHoldAt(b, lim) {
   if (b.x <= lim) return;
@@ -2208,7 +2215,7 @@ function rbpRide(b, dt, speed) {
 function rbpPenalty(kind, next) {
   const p = rbpPen; rbpPen = null;
   if (!p || patMode !== null || kind === 'fg' || kind === 'fgmiss' || kind === 'punt' || (kind !== 'td' && kind !== 'turnover' && !(next > 0))) return null;
-  const spot = Math.max(los - RBP.ride.yds * YL, los / 2);   // (v0.68: never declined here: the fouled side chooses, penChoose / the card)
+  game.toLock = true; const spot = Math.max(los - RBP.ride.yds * YL, los / 2);   // (v0.68: never declined here: the fouled side chooses, penChoose / the card)
   return { spot, sig: 'rfHold', fouled: 'def', key: 'penHold', num: p.num || '', yds: Math.round((los - spot) / YL), text: `HOLDING, offense${p.num ? ' #' + p.num : ''}: ${Math.round((los - spot) / YL)} yards, replay ${['1st', '2nd', '3rd', '4th'][down - 1] || 'the'} down` };
 }
 // --- penalties (v0.68; gate flagsOn(), odds x flagK(its slider) = x PENALTIES: ALL x that penalty's slider; REF tunables in 01). Each is read off what the players
@@ -2572,6 +2579,7 @@ function penWho(pen) {   // (v0.70) the foul and who it was on, for the banners 
   return { name: head.split(',')[0].trim().toUpperCase() || 'PENALTY', on: `${tm}${pen.num ? ' #' + pen.num : ''}${nm ? ' ' + nm : ''}`.trim() };
 }
 function penBanner(pen, head, line) {   // (v0.70) every flag, for or against you, announcers on or off; line = v0.73 the result ("2nd & 20 at your 25")
+  game.toLock = true;   // (v0.87: a flag stopped the clock: no timeout until the next snap)
   const w = penWho(pen), yd = (pen.off2 ? 'replay the down' : pen.first ? 'automatic first down' : (pen.yds || 0) + ' yards') + (line ? '  -  ' + line : '');
   showBanner((head || 'FLAG') + ': ' + w.name, '#ffd23f', '#3a2a00', (w.on ? 'on ' + w.on + '  -  ' : '') + yd + (pen.others ? `  -  ${pen.others} more declined` : ''), true);
   return w;
@@ -3040,6 +3048,26 @@ const screenRelease = b =>state === 'run' && !isRunPlay && !!runner && runner !=
 // pass pro wears down: from `from` seconds into the play the blocks break `shed` s per s sooner, reaching full effect `ramp` s later
 const OL_TIRE = { from: 1.5, ramp: 3, shed: 0.5 };
 const PULL = { speed: 1.25, delay: 0.7 };   // pulling guard: speed x OL_RUN; the man he left is held up this long (the center / tackle slide over)
+// a defender who is not rushing (a zone / man dropper, a dropping end, a peeled blitzer, a spy) never had a sack check: only the rush loop has one, so with the
+// QB drifting into him he stood beside him and dropped on into coverage. Before the throw: any man on his feet, not engaged and not steered by you, inside
+// SACK_RANGE, or a coverage man the QB is moving toward within POS_RULES.qbAtk.yd (less for a low-awareness man: prSkill), becomes a rusher for the rest of
+// the play (blitz / dropZone off) and the rush loop's own escapeSack / holdForThrow / sack path plays him. Both teams; no new random numbers.
+function qbAttack() {
+  const A = POS_RULES.qbAtk; if (!prOn(A) || !qb || qb.action) return;
+  const qv = Math.hypot(qb.vx || 0, qb.vy || 0);
+  for (let g = 0; g < 2; g++) { const L = g ? back7 : dl;
+    for (let i = 0; i < L.length; i++) { const d = L[i];
+      if (!d || (g ? d.blitz : !d.dropZone) || d.action || d.engaged || udCtl(d)) continue;
+      const dx = d.x - qb.x, dy = d.y - qb.y, dd = Math.hypot(dx, dy);
+      let go = dd <= SACK_RANGE;
+      if (!go && qv > A.v * YD && dd <= A.yd * YD * (A.lo + (1 - A.lo) * prSkill(d))) go = ((qb.vx || 0) * dx + (qb.vy || 0) * dy) / (qv * (dd || 1)) >= A.cos;
+      if (!go) continue;
+      if (g) Object.assign(d, { blitz: true, edge: Math.abs(d.y - MID) > 3 * YD, side: Math.sign(d.y - MID) || 1,   // (the same rusher fields a called blitzer gets: alignDefense's blitz())
+        rush: (d.role === 'LB' ? 9.0 : 9.5) * YD * rm(d, 'spd', 'speed') * defTraitK(d, 'rush'), rushV: Math.hypot(d.vx || 0, d.vy || 0), push: YD, shedAt: 99, shed: false, rbHit: false, gapY: null });
+      else d.dropZone = false;
+      d.qbAtk = true; d.man = null;
+    } }
+}
 function updateLine(dt) {
   // wrapped up mid-drag (holdForThrow): he didn't let it go in time (or let go short): the sack lands, whoever's around
   if (qb.hitBy && (state === 'drop' || state === 'pocket') && (clock >= qb.hitUntil || !aim)) return sack(qb.hitBy);
@@ -3058,6 +3086,7 @@ function updateLine(dt) {
   for (const b of blockers) b.engaged = false;
   // a screen is caught: the interior linemen let their men go and get out in front of him
   for (const b of ols) if (screenRelease(b) && !b.released) { b.released = true; b.assign = null; b.lockedTo = null; }
+  if (state === 'drop' || state === 'pocket') qbAttack();   // (a non-rusher on the QB becomes a rusher: see qbAttack)
   // while the QB has it in the pocket, blitzers rush with the line (after that they play the ball/runner)
   const rushers = state === 'drop' || state === 'pocket' ? [...dl.filter(d => !d.dropZone), ...back7.filter(d => d.blitz)] : dl;
   if (state === 'drop' || state === 'pocket') for (const d of dl) if (d.dropZone) zoneDefend(d, dt);   // (a dropping end plays his zone)
@@ -3405,7 +3434,7 @@ function updateLine(dt) {
         const dbl = inside ? rushers.filter(x => !x.action && !x.shed && x.engaged && dist(x, b) < PRO.free.range * YD && blockers.filter(o => o !== b && o.assign === x).length < 2)
           .sort((a, c) => (a.shedAt - clock) - (c.shedAt - clock) || rushRating(c) - rushRating(a))[0] : null;
         if (dbl) { b.assign = dbl; moveToward(b, dbl.x + (qb.x - dbl.x) * 0.3, dbl.y + (qb.y - dbl.y) * 0.3 + (b.y >= dbl.y ? 1 : -1) * 0.9 * YD, OL_SPEED * dt); }
-        else if (pracLive() && olNoMan(b, rushers)) { b.vx = b.vy = 0; b.moving = false; }   // (playtest 2: practice / camps: nobody to block = he stands where he set and stays)
+        else if ((pracLive() || (PRO.stand && !tut && !olScreenPlay())) && olNoMan(b, rushers)) { b.vx = b.vy = 0; b.moving = false; }   // (playtest 2: practice / camps: nobody to block = he stands where he set and stays; v0.87 every game too, PRO.stand, not on a screen)
         else moveToward(b, Math.min(inside ? los - PRO.free.depth * YD : los, qb.x + (POCKET.cup - 0.5 * Math.abs(i)) * YD), qb.y + i * 1.1 * YD, OL_SPEED * 0.6 * dt);
       }
     }
@@ -3957,7 +3986,8 @@ function zoneDefendZone(d, dt) {
   }
   // nothing threatens deep (no receiver running vertical past threatX): the deep safety keeps shallow instead of bailing out
   if (d.role === 'S' && z.deep && !broke && !zdDeepAny(seen)) tx = Math.min(tx, los + SAFETY_SHALLOW.depth * YL);
-  if (strip && !best && !broke && (state === 'drop' || state === 'pocket') && !isRunPlay && prOn(POS_RULES.saf)) ty = prHelp(d, seen, ty, strip);   // (POS_RULES: an empty strip slides toward the nearest deep threat, the QB's side first)
+  if (strip && !best && !broke && (state === 'drop' || state === 'pocket') && !isRunPlay && prOn(POS_RULES.saf)) ty = prHelp(d, seen, ty, strip);
+  if (strip && !broke && (state === 'drop' || state === 'pocket') && !isRunPlay && prOn(POS_RULES.saf) && POS_RULES.saf.over.on && prOver(d, seen, tx, ty, strip, best)) { tx = PR_OV.x; ty = PR_OV.y; }   // (v0.87: help over the top outside his strip; deepest stays deepest)   // (POS_RULES: an empty strip slides toward the nearest deep threat, the QB's side first)
   // a deep zone's first job: stay on top of everybody in it. He's never shallower than the deepest man in his zone (plus a cushion, led by his speed downfield)
   if (z.deep && (state === 'drop' || state === 'pocket') && !isRunPlay) {
     let top = -Infinity;
@@ -4158,6 +4188,33 @@ function prHelp(d, seen, ty, strip) {
   const m = POS_RULES.saf.help * YD * prSkill(d);
   return Math.max(strip.cy - strip.ry, Math.min(strip.cy + strip.ry, ty + Math.max(-m, Math.min(m, pick.y - ty))));
 }
+// v0.87 help over the top (POS_RULES.saf.over): with nothing vertical in his strip (best null) he takes the nearest vertical outside it with nobody on top
+// and works inside-over it; with one in his strip he only keeps deeper than it by its closing time. Writes PR_OV, true = changed. No objects made.
+const PR_OV = { x: 0, y: 0 };
+function prOver(d, seen, tx, ty, strip, best) {
+  if (udCtl(d)) return false;
+  const O = POS_RULES.saf.over, sk = prSkill(d), T = O.lead * (1.3 - 0.6 * sk);
+  if (best) { const p = best.p; if (!p || p.vx < VERT_CARRY.vx * WR_TOP) return false; if (!O.bestLead) return false; const x = p.x + p.vx * T * O.bestLead + O.cushion * YL; if (x <= tx) return false; PR_OV.x = x; PR_OV.y = ty; return true; }
+  let half = true; for (let i = 0; i < back7.length; i++) { const o = back7[i]; if (o !== d && o.role === 'S' && o.zone && o.zone.deep && !o.blitz && !o.man) { half = true; break; } half = false; }
+  const reach = (half ? O.reachHalf : O.reach) * YD, eyeOn = d.qeP === runPid && d.qeW > 0 && dfxOn(QB_EYES);
+  let pick = null, pd = Infinity, eye = false;
+  for (let i = 0; i < seen.length; i++) {
+    const p = seen[i];
+    if (p.x < los + O.minYd * YL || p.vx < VERT_CARRY.vx * WR_TOP || zdInStrip(strip, p)) continue;
+    const g = Math.abs(p.y - d.y); if (g > reach || (O.side && (p.y - MID) * (d.y - MID) < 0 && Math.abs(d.y - MID) > 2 * YD)) continue;
+    let top = false;
+    for (let j = 0; j < back7.length; j++) { const o = back7[j]; if (o !== d && !o.blitz && !o.action && o.x > p.x - O.topYd * YL && Math.abs(o.y - p.y) < O.topW * YD) { top = true; break; } }
+    if (!top && O.ownYd > 0) for (let j = 0; j < back7.length; j++) { const o = back7[j]; if (o !== d && !o.blitz && !o.man && o.zone && o.zone.deep && o.x > p.x - O.ownBack * YL && Math.abs(o.y - p.y) < O.ownYd * YD) { top = true; break; } }
+    if (top) continue;
+    const e = eyeOn && Math.abs(d.qeY - p.y) < O.eyesYd * YD, s = g - (e ? 40 * YD : 0);
+    if (s < pd) { pd = s; pick = p; eye = e; }
+  }
+  if (!pick) return false;
+  const k = Math.min(1, O.slide * sk + (eye ? O.eyes * sk : 0)), gy = pick.y + Math.sign(MID - pick.y) * O.inYd * YD;
+  PR_OV.y = ty + (gy - ty) * k;
+  PR_OV.x = Math.max(tx, pick.x + Math.max(0, pick.vx) * T + O.cushion * YL);
+  return true;
+}
 // a deep safety on a run: holds his depth (shading outside the runner) until the ball is past the line, then comes down as the alley man (pursuit takes the angle)
 function prAlley(d, c, dt) {
   if (!isRunPlay || c !== rb || d.role !== 'S' || !d.zone || !d.zone.deep || d.man || udCtl(d) || !prOn(POS_RULES.saf)) return false;
@@ -4320,8 +4377,14 @@ function pickGetUp(p) {
 // getUp splits it into turn / scale / shear / offset (getUpFrom) and the getup draw eases those to standing, so nothing snaps.
 // Phases by eased progress: legs tuck to a kneel by `kneel`, a lunge by `lunge`, then stand; hands planted on the turf (handDrop
 // sprite units under each shoulder) until `plantOff`, lifting over `plantEase`; hips sink `sink` while on a knee; facing swaps after `turn`.
-const GETUP_LOOK = { kneel: 0.35, lunge: 0.7, plantIn: 0.12, plantOff: 0.5, plantEase: 0.25, handDrop: 8.5, sink: 5, turn: 0.7, fresh: 0.3, armsFrom: 0.2 };   // armsFrom = share of the rise over which the hands ease from where they were last drawn (v0.59)
+const GETUP_LOOK = { kneel: 0.35, lunge: 0.7, plantIn: 0.12, plantOff: 0.5, plantEase: 0.25, handDrop: 8.5, sink: 5, turn: 0.7, fresh: 0.3, armsFrom: 0.2,
+  // v0.87 push-up get-up, side view (drawn by gu2Body / gu2Arms in 07; on false = the old drawing exactly). Shares of the eased rise: by `a` he has turned
+  // from the pose he lay in to lying in profile (`prone` rad off upright, chest down), hands planted from `handIn`; by `b` the arms are straight (`top`),
+  // toes down; by `c` the knees are under him (`kneelA`, hips sunk `sink`); then he stands. Hands leave the turf over `liftW` around c, the arm chain hands
+  // back to the normal arms at `armsOff`; a facing change waits until `turn`. `lift` = body thickness kept off the turf at prone. log = the [GETUP] lines.
+  p2: { on: true, prone: 1.42, top: 1.0, kneelA: 0.34, a: 0.16, b: 0.45, c: 0.72, handIn: 0.05, liftW: 0.08, armsOff: 0.9, turn: 0.86, lift: 3 }, log: false };   // armsFrom = share of the rise over which the hands ease from where they were last drawn (v0.59)
 const GU_KNEEL = [[-3, 0.1, 1.5], [3, -1.5, 0.9]], GU_LUNGE = [[-3, 0.45, 0.9], [3, -0.8, 0.85]], GU_STAND = [[-3.5, 0, 0.05], [3.5, 0, 0.05]];
+const GU_FLAT = [[-1.5, 0, 0.05], [1.5, 0, 0.05]], GU_LEGS = [[0, 0, 0], [0, 0, 0]];   // (v0.87: straight legs, toes down, for the push-up; GU_LEGS = getUpLegs' scratch result)
 const guEase = p => { const u = Math.max(0, Math.min(1, p.act.t / p.act.dur)); return u * u * u * (u * (6 * u - 15) + 10); };
 function getUpFrom(p) {
   const m = p.gPose;
@@ -4333,9 +4396,17 @@ function getUpFrom(p) {
   if (q.sy < 0) q = dec(-(p.face || 1));   // (lying mirrored the other way: he rises that way, then turns)
   return { ...q, e: m.e, f: m.f, z: p.z || 0, legs: p.gLegs ? p.gLegs.map(l => l.slice(0, 3)) : null, hands: p.gHands ? p.gHands.map(h => h.slice()) : null };
 }
+const GU_L0 = [[-3.5, 0, 0], [3.5, 0, 0]];
+function guMix(A, B, k) { const o = GU_LEGS; for (let i = 0; i < 2; i++) { const l = A[Math.min(i, A.length - 1)], b = B[i], r = o[i]; r[0] = l[0] + (b[0] - l[0]) * k; r[1] = l[1] + (b[1] - l[1]) * k; r[2] = l[2] + (b[2] - l[2]) * k; } return o; }   // (no arrays made per frame)
 function getUpLegs(p) {
-  const e = guEase(p), K = GETUP_LOOK, L0 = p.act.g0.legs || [[-3.5, 0, 0], [3.5, 0, 0]];
-  const mix = (A, B, k) => B.map((b, i) => { const l = A[Math.min(i, A.length - 1)]; return [l[0] + (b[0] - l[0]) * k, l[1] + (b[1] - l[1]) * k, l[2] + (b[2] - l[2]) * k]; });
+  const e = guEase(p), K = GETUP_LOOK, L0 = (p.act.g0 && p.act.g0.legs) || GU_L0, mix = guMix;
+  if (K.p2.on && p.act.tkR == null) {   // (v0.87 push-up: legs straight through the press, knees under, a lunge, up)
+    const P = K.p2, m = (P.c + 1) / 2;
+    if (e < P.b) return mix(L0, GU_FLAT, smooth01(e / P.b));
+    if (e < P.c) return mix(GU_FLAT, GU_KNEEL, smooth01((e - P.b) / (P.c - P.b)));
+    if (e < m) return mix(GU_KNEEL, GU_LUNGE, smooth01((e - P.c) / (m - P.c)));
+    return mix(GU_LUNGE, GU_STAND, smooth01((e - m) / (1 - m)));
+  }
   if (e < K.kneel) return mix(L0, GU_KNEEL, smooth01(e / K.kneel));
   if (e < K.lunge) return mix(GU_KNEEL, GU_LUNGE, smooth01((e - K.kneel) / (K.lunge - K.kneel)));
   return mix(GU_LUNGE, GU_STAND, smooth01((e - K.lunge) / (1 - K.lunge)));
@@ -4349,6 +4420,7 @@ function getUp(p) {
   const gl = tk ? null : guLookPick(p, p.action);   // (v0.83 looks only: after the old pick, by the hash; the old pick's time is kept)
   const g0 = getUpFrom(p);   // (the pose he's lying in right now, as last drawn: the rise starts from exactly there)
   p.act = { t: 0, dur: tk ? TK_GETUP : GETUP_ST[gu].dur, angle: p.act.angle ?? 0, from: p.action, tkR, gu, g0, gl };
+  if (GETUP_LOOK.log) { const L = window.GU_LOG || (window.GU_LOG = []); if (L.length < 2000) L.push('[GETUP] ' + p.num + ' ' + p.act.from + ' g0? ' + (g0 ? 1 : 0) + ' ' + gu + ' ' + gl + (tk ? ' tk' : '')); }
   p.action = 'getup'; p.downMiss = false;
   p.tackling = false; p.hitStick = false; p.z = 0;
 }

@@ -4132,8 +4132,10 @@ const diffMLim = v => Math.max(0, Math.min(DYN.hi, +v));
 const DIFF_X = DIFF_SLIDERS.filter(s => !s.legacy);   // (the sliders diffLvl adds on top of the old fields)
 Object.assign(DIFF_ONE, Object.fromEntries(DIFF_X.map(s => [s.key, s.n])));
 const lerpPts = (xs, ys, x) => { if (x <= xs[0]) return ys[0]; for (let i = 1; i < xs.length; i++) if (x <= xs[i]) return ys[i - 1] + (ys[i] - ys[i - 1]) * (x - xs[i - 1]) / (xs[i] - xs[i - 1]); return ys[ys.length - 1]; };
+const DIFF_EASY = { on: true, pow: 2.4, m: { pp: 1, cp: 1, cr: 1 } };   // A12: coverage (pp) and CPU offense (cp / cr) sliders stay near their easy end low down: below D 0.5 the slider's own D is (D / 0.5)^pow x 0.5 (D 0 / 0.5 / 1 unchanged, so presets keep their values)
 const diffSliderAt = (s, D) => {
-  const d = Math.max(0, Math.min(DYN.hi, 0.5 + (D - 0.5) * s.w));
+  let d = Math.max(0, Math.min(DYN.hi, 0.5 + (D - 0.5) * s.w));
+  if (d < 0.5 && DIFF_EASY.on && DIFF_EASY.m[s.m]) d = 0.5 * Math.pow(d / 0.5, DIFF_EASY.pow);
   const at1 = s.pts ? s.pts[s.pts.length - 1] : s.h;
   if (d > 1) return s.o == null ? at1 : at1 + (s.o - at1) * (d - 1) / (DYN.hi - 1);   // (overdrive: D = 1 .. DYN.hi lerps to the slider's `o`)
   return s.pts ? lerpPts(DIFF_XS, s.pts, d) : lerpPts([0, 0.5, 1], [s.e, s.n, s.h], d);
@@ -4153,7 +4155,7 @@ const diffNearest = D => DIFF_NAMES.reduce((a, k) => Math.abs(DIFF_D[k] - D) < M
 // the resolved value of every slider right now (custom: the chosen one, else neutral)
 const diffLim = (s, v) => Math.max(s.lo, Math.min(s.hi, v));   // (clamped to the slider's range, never rounded: a neutral stays exactly neutral)
 // a master's D: preset / dynamic = the mode's one D (phase 4 splits dynamic), custom = DIFFV.masters (0.5 if unset)
-const diffMasterD = (id, m, D, ms) => { const v = diffMasterD0(id, m, D, ms), o = typeof ftMarginD === 'function' ? ftMarginD() : 0; return o ? Math.max(0, Math.min(DYN.hi, v + o)) : v; };   // (the rookie's game 1 leans each quarter by the score: ftMarginD)
+const diffMasterD = (id, m, D, ms) => { const v = diffMasterD0(id, m, D, ms), o = typeof ftMarginD === 'function' ? ftMarginD(id) : 0; return o ? Math.max(0, Math.min(DYN.hi, v + o)) : v; };   // (the rookie's game 1 leans each quarter by the score: ftMarginD)
 const diffMasterD0 = (id, m = diffMode(), D = diffD(), ms = diffLive().masters) => m === 'custom' ? (ms && ms[id] != null ? diffMLim(ms[id]) : 0.5) : m === 'dynamic' && !DIFF_MENU && DYN_IDS.includes(id) ? dynMD(id) : m === 'dynamic' && DYN_PIN.includes(id) ? 0.5 : D;   // (adaptive: each judged master its own D, special teams pinned at PRO)
 // one slider's value: custom = a hand-set value, else its master's D (GAME RULES: n); preset / dynamic = at the mode's D
 const diffValOf = (s, m = diffMode(), D = diffD(), sl = diffLive().sliders, ms = diffLive().masters) => m === 'custom'
@@ -4424,7 +4426,7 @@ function diffSig(a) {   // every piece of state diffLvlRaw's answer depends on (
   a[i++] = exhibition; a[i++] = exhibition && exhibition.diff; { const X = SETTINGS.exDiff; a[i++] = X; a[i++] = X && X.mode; a[i++] = X && X.masters; a[i++] = X && X.sliders; } a[i++] = season; a[i++] = season && season.offseason;
   a[i++] = SETTINGS.difficulty; a[i++] = DIFFV; a[i++] = DIFFV.mode; a[i++] = DIFFV.masters; for (const id of DIFF_MIDS) a[i++] = DIFFV.masters && DIFFV.masters[id]; a[i++] = DIFFV.dyn.D; a[i++] = DIFFV.dyn.games; a[i++] = DIFFV.dyn.M; for (const id of DYN_IDS) a[i++] = DIFFV.dyn.M && DIFFV.dyn.M[id];
   a[i++] = LEAGUE.year; a[i++] = LEAGUE.ft && LEAGUE.ft.eg; a[i++] = LEAGUE.firstPlayed; a[i++] = MATCH.opp; a[i++] = MATCH.playoff; a[i++] = career.hcMain; a[i++] = career.rivals;
-  a[i++] = game && game.ftMg; a[i++] = po; a[i++] = po && po.round; a[i++] = po && po.playing; a[i++] = po && po.over; a[i++] = game;
+  a[i++] = game && game.ftMo; a[i++] = game && game.ftMc; a[i++] = po; a[i++] = po && po.round; a[i++] = po && po.playing; a[i++] = po && po.over; a[i++] = game;
   return i;
 }
 const diffLvl = () => {

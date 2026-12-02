@@ -302,7 +302,7 @@ function drawKickTargetUI() {
   kickBtnFit(); menuBtn(KICK_GO_BTN, kickBtnLabel('SET AIM  (Space)'), IN_GAME_PAPER.green, TOUCH ? KICK_BTN_TOUCH.go.fs : 22);
   ctx.fillStyle = '#fff'; ctx.font = 'bold 18px monospace'; ctx.textAlign = 'center'; ctx.textBaseline = 'middle';
   if (koTipSeen === null) { koTipSeen = false; try { koTipSeen = !!localStorage.getItem(KO_TIP_KEY); } catch (e) {} }
-  const seen = koTipSeen;
+  const seen = koTipSeen && !ftSeenFresh('koTip');   // (A17: a ROOKIE franchise sees it again)
   if (seen) return;   // (the tip is for the first game only)
   ctx.strokeStyle = '#000'; ctx.lineWidth = 4; const s = 'click the field to move the reticle, then set power and aim  -  a better kicker lands closer to it';
   ctx.strokeText(s, W / 2, TOP_BAR + 30); ctx.fillText(s, W / 2, TOP_BAR + 30);
@@ -903,6 +903,7 @@ function kproFlagTick(dt) {
 function kproPenalty() {
   const p = kproPen; kproPen = null;
   if (!p) return null;
+  game.toLock = true;   // (v0.87: no timeout after a flag)
   const spot = Math.min(los + KPRO.off.yds * YL, (los + FIELD) / 2), first = spot + BALL_TIP >= lineToGain;
   return { spot, dead: true, first, sig: 'rfOffside', fouled: 'off', key: 'penOffside', num: p.num || '', yds: Math.round((spot - los) / YL), text: `OFFSIDE, defense${p.num ? ' #' + p.num : ''}: ${Math.round((spot - los) / YL)} yards, ${first ? 'FIRST DOWN' : 'replay the kick'}` };
 }
@@ -2626,7 +2627,7 @@ function simulateDrive(startYd, team = 'RED') {
   // (the difficulty goes on after the bad-offense softening, so it bites at full strength both ways, SIM_DIFF x)
   const UT = team === 'BLUE' && oKey === MATCH.you && !tut ? userSim() : null;
   const MS = UT ? simMatch(oKey, dKey) : null;   // (only your own simmed offense: the league's other games stay as they were)   // (your simmed offense plays the way you do: your tendencies and your recent form)
-  const edge0 = (rawEdge < 0 ? rawEdge * SIM_EDGE.badOff : rawEdge) + (team === 'RED' ? 1 : -1) * simDiffShare(diffLvl().sim) + (UT ? UT.edge : 0)   // (v0.78: the difficulty's share capped and counted once)
+  const edge0 = (rawEdge < 0 ? rawEdge * SIM_EDGE.badOff : rawEdge) + (team === 'RED' ? 1 : -1) * simDiffShare(diffLvl().sim) + (team === 'RED' ? ftSimNudge() : 0) + (UT ? UT.edge : 0)   // (v0.78: the difficulty's share capped and counted once)
     + A5.qb.sim * Math.max(-3, Math.min(3, (attr5((ROSTER[oKey] || []).find(p => p.group === 'QB'), 'awr', RATING_AVG.QB.awr - RATING.bench) - RATING_AVG.QB.awr) / RATING.spread));   // (a weak offense is hurt less than a strong one is helped; QB awareness: smarter drives)
   const edge = Math.max(-SIM_FAIR.edgeMax, Math.min(SIM_FAIR.edgeMax, edge0));   // (the odds below scale with edge: held so no drive is a sure thing)
   const TO = UT ? { ...tendOf(oKey), fourth: UT.fourth } : tendOf(oKey), TD = tendOf(dKey);
@@ -4952,7 +4953,9 @@ function draw() {
   if (!aiOff() && state === 'pre' && !fourthPending && patMode !== 'choose' && !(rec && rec.replaying) && (!ONL.on || onlIAmOff())) {   // (online: only the offense sees its own routes)   // (no art while you choose punt / kick / go for it; on defense you don't see their play; the art is gone the moment the ball's snapped; nor does the next play's art show over a replay)
     catchers().filter(r => !(r === rb && rb.passBlock)).forEach(drawRoute);
     // pass blockers: a short stem ending in a T
-    if (rb.passBlock && !rb.split) drawBlockArt(rb, rb.x + 1.2 * YD, rb.y + (Math.abs(rb.y - MID) > 0.5 * YD ? Math.sign(rb.y - MID) : (Math.sign(rb.runSide || 0) || rb.side || 1)) * 2 * YD);   // (a back right behind the QB sits on MID: a dead band, or the T flipped side to side with every sub-pixel wobble, worst on the online guest)
+    const qcd = BLITZ_CALL.on && rb.qcI >= 0 && back7 && back7[rb.qcI];   // (v0.88: a called pickup: a short line to his man ending in the bar)
+    if (rb.passBlock && !rb.split && qcd) { const a = Math.atan2(qcd.y - rb.y, qcd.x - rb.x), L = Math.max(1.2 * YD, Math.min(4 * YD, dist(rb, qcd) - 1.5 * YD)); drawBlockArt(rb, rb.x + Math.cos(a) * L, rb.y + Math.sin(a) * L); }
+    else if (rb.passBlock && !rb.split) drawBlockArt(rb, rb.x + 1.2 * YD, rb.y + (Math.abs(rb.y - MID) > 0.5 * YD ? Math.sign(rb.y - MID) : (Math.sign(rb.runSide || 0) || rb.side || 1)) * 2 * YD);   // (a back right behind the QB sits on MID: a dead band, or the T flipped side to side with every sub-pixel wobble, worst on the online guest)
     for (const te of recs.filter(r => r.teBlock)) { const sd = Math.sign(te.y - MID) || 1; drawBlockArt(te, te.x - 1.6 * YD, te.y + sd * 0.9 * YD); }
   }   // (no play art once the ball is snapped, a back who stays in to block included)
   if (!(rec && rec.replaying)) drawRushArt();   // (special teams: your rushers' lanes at the kicker / punter before the snap)
@@ -5014,9 +5017,11 @@ function draw() {
   const gpY = goalPostBaseY(), gpF = Math.abs(POST_X - camX) < cullX, gpN = Math.abs(-ENDZONE - camX) < cullX;
   let gpDone = !gpF && !gpN;
   const gpBase = () => { gpDone = true; if (gpF) drawGoalPost(POST_X, 1, 'base'); if (gpN) drawGoalPost(-ENDZONE, -1, 'base'); };   // (the posts' pads + goosenecks, in y order with the players)
-  for (const p of DRAW_ORDER) {
+  for (let i = 0; i < DRAW_ORDER.length; i++) {
+    const p = DRAW_ORDER[i];
     if (Math.abs(p.x - camX) > cullX && p !== holder) continue;
     if (SL.exN) slExUpTo(p.y);
+    const dd = ctxDepth; try {   // (v0.87: a throw drawing one man loses only him this frame: the rest, the near sideline and the popups still paint)
     if (!gpDone && p.y + FOOT > gpY) gpBase();
     if (p.slOut) {   // (hurt and leaving the field: the sideline people's copy of him is the one drawn; with those off he just fades out)
       const al = p.slFade ? 1 - (performance.now() - p.slFade) / (INJURY_EXIT.fade * 1000) : 0;
@@ -5027,6 +5032,7 @@ function draw() {
     if (ballDown && !ballDrawn && p.y + FOOT > ball.y + 4 * S) { drawBall(); ballDrawn = true; }
     drawPlayer(p);
     if (p === holder && !ballDrawn && ball.z < 20 * S) { drawBall(); ballDrawn = true; }
+    } catch (e) { while (ctxDepth > dd) ctx.restore(); ctx.globalAlpha = 1; drawFail(e); }
   }
   plLod = false; plGame = false;
   if (!gpDone) gpBase();
@@ -5120,7 +5126,7 @@ function draw() {
   }
   if (iceOpen() && (!ONL.on || !onlIAmOff())) drawIconButton(pvpTO().def, IN_GAME_PAPER.white, `ICE KICKER (${twoP.to})`, 'timeout', true);   // (two players: a big kick, the defense can call timeout)
   if ((state === 'pre' || state === 'done') && !(rec && rec.replaying) && (!tut || (tutStep() && tutStep().id === 'timeout'))) {   // (no timeouts in the tutorial, except its timeout lesson)
-    const stops = !game.over && ((state === 'done' && game.runoff > 0 && game.secs > 0) || (state === 'pre' && patMode === null) || !!(tut && tutStep() && tutStep().id === 'timeout'));
+    const stops = !game.over && !toLocked() && ((state === 'done' && game.runoff > 0 && game.secs > 0) || (state === 'pre' && patMode === null) || !!(tut && tutStep() && tutStep().id === 'timeout'));
     if (pvpOn()) {   // two players: each side has its own button (the offense's on its side)
       const P = pvpTO();
       if (!ONL.on || onlIAmOff()) drawIconButton(P.off, game.timeouts > 0 && stops ? IN_GAME_PAPER.white : IN_GAME_PAPER.off, `OFF TIMEOUT (${game.timeouts})`, 'timeout', game.timeouts > 0 && stops);
@@ -5323,7 +5329,7 @@ const tipHeld = k => !!(TIP_HOLD.cur && TIP_HOLD.cur.k === k);
 const tipRectAt = p => [NAMES_RECT, STAR_RECT, KEY_TIPS_RECT].some(r => r && p.x >= r.x && p.x <= r.x + r.w && p.y >= r.y && p.y <= r.y + r.h);   // (v0.62: a press here is the tip's on touch too: never deferred, skipped, scrubbed or a stick)
 function tipClick(p) {
   const hit = r => r && p.x >= r.x && p.x <= r.x + r.w && p.y >= r.y && p.y <= r.y + r.h;
-  if (hit(KEY_TIPS_RECT)) { SETTINGS.keyTipsShut = !SETTINGS.keyTipsShut; saveSettings(); return true; }   // (key tips: a click toggles, remembered)
+  if (hit(KEY_TIPS_RECT)) { SETTINGS.keyTipsShut = SETTINGS.keyTipsShut === false; saveSettings(); return true; }   // (key tips: a click toggles, remembered)
   if (hit(NAMES_RECT)) { TIP_HOLD.cur = { k: 'names', t0: performance.now(), x: p.x, y: p.y }; return true; }
   if (hit(STAR_RECT)) {
     if (TOUCH && STAR_SCROLL.max > 0) STAR_SCROLL.drag = { y: p.y, off: STAR_SCROLL.off, moved: false };   // (a long list scrolls with a finger)
@@ -5390,7 +5396,7 @@ function keyTipsShown() {   // v0.73 the key tips box (open or shut) is on scree
 function drawKeyTips() {
   KEY_TIPS_RECT = null;
   const sit = keyTipsShown(); if (!sit) return;
-  const T = KEY_TIPS, tch = !!TOUCH, rows = ftTipRows(KEY_TIP_ROWS[sit][tch ? 1 : 0]), shut = !!SETTINGS.keyTipsShut;
+  const T = KEY_TIPS, tch = !!TOUCH, rows = ftTipRows(KEY_TIP_ROWS[sit][tch ? 1 : 0]), shut = SETTINGS.keyTipsShut !== false;
   const rh = tch ? T.rowTouch : T.row, fs = tch ? T.fontTouch : T.font, w = tch ? T.wTouch : T.w;
   const h = rh + (shut ? 0 : rows.length * rh) + T.pad, x = W - T.edge - w, y = tch ? AUDIBLE_BTN.y + AUDIBLE_BTN.h + T.gap : H - T.bot - h;   // (touch: under the AUDIBLE / TIMEOUT row, never over it: the tips take a press first)
   ctx.save(); ctx.textBaseline = 'middle'; ctx.textAlign = 'left';

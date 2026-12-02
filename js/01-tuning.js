@@ -444,8 +444,9 @@ const GAIT = { on: true, ease: 0.12, padRate: 1.5,   /* (v0.82) pad units a seco
   wr: { on: true, rise: 6, lo: 0.6, hi: 0.15,
         brk: true, brkPad: 0.72, sinkT: 0.22 },   // route job: a receiver's square / stop break plants and drives (gDr) and his pads sink to brkPad through the chop steps (sinkT s after the last)
   stum: { on: true },
-  pos: { on: true, olPass: 0.7, olRun: 0.9, pull: 0.4, dl: 0.85, dlFight: 0.2, lb: 0.7, saf: 0.3, tackle: 0.8, tackleYd: 3 * YD, rbWait: 0.4, rbOpen: 0.1, stalk: 0.7, qb: 0.15, qbBounce: 1, qbHz: 3 },
-  sit: { on: true, goal: 0.15, goalYd: 3, shortYd: 2, tired: 0.2, tiredAt: 0.5, tiredCut: 0.7, wetSwing: 0.85, wetCut: 0.8 } };
+  pos: { on: true, olPass: 0.7, olRun: 0.9, pull: 0.4, dl: 0.85, dlRush: 0.4, dlGetOff: 0.4, dlFight: 0.2, lb: 0.7, saf: 0.3, tackle: 0.8, tackleYd: 3 * YD, rbWait: 0.4, rbOpen: 0.1, stalk: 0.7, qb: 0.15, qbBounce: 1, qbHz: 3 },
+  // (dl = a DL's stance / get-off pad for his first dlGetOff s after the snap, then dlRush while he rushes free; goalS = s after the snap the goal-line / short-yardage pad still applies, linemen and backs only)
+  sit: { on: true, goal: 0.15, goalS: 0.4, goalYd: 3, shortYd: 2, tired: 0.2, tiredAt: 0.5, tiredCut: 0.7, wetSwing: 0.85, wetCut: 0.8 } };
 // block looks (v0.81 overhaul, prompt B; `// --- block looks` in 07; LOOKS ONLY, on false = the old frames exactly). Sprite units on the other man unless noted.
 //  chestY / plateX = his chest plate: height on his body, in front of his middle toward you; handH = the two hands apart on it (thumbs up, inside)
 //  punch = s from cocked at the ribs to full length on first contact (fit = a run fit's: the second step lands with the hands), cock = share of the reach at the start,
@@ -494,9 +495,12 @@ const BT = { k: 0.16, w: { ctc: 0.6, awr: 0.4, cov: 0.4 }, read: 0.35, blind: 0.
 // the wrong way (small, a '?'), chemK = x the cone with CHEMISTRY, uncovYd = nobody this close at the snap = he looks at once, scramble drill: deeper than
 // scrDeep yd comes back, shorter than scrShort goes deep, scrFreeze = chance a low-awareness man freezes
 const QB_SYNC = { on: true, afterYd: 2.5, lookCos: 0.55,   // afterYd = yd past the end of his stem before he reads your reticle; lookCos = he reads it only while running no more than this straight away from the QB (or with his head snapped round)
-  cone: [10, 26], near: 5.5, settle: 0.2, bend: [1, 4],   // (playtest 2: near 9 -> 5.5 yd and settle = s the reticle must sit still before he leans: only the man the reticle is on adjusts)
-  rate: 3, park: 0.45, parkYd: 1.5, holeYd: 3, bs: [0.2, 0.8], wrong: 0.04, chemK: 1.4, uncovYd: 6,
-                  scrDeep: 12, scrShort: 6, scrFreeze: 0.35 };
+  cone: [10, 26], near: 5.5, settle: 0.4, bend: [1, 4],   // (playtest 2: near 9 -> 5.5 yd and settle = s the reticle must sit still before he leans: only the man the reticle is on adjusts; v0.87: settle 0.2 -> 0.4, park 0.45 -> 0.9, holeYd 3 -> 2, bs 0.2-0.8 -> 0.08-0.4: a sit is rare and needs the reticle held still)
+  rate: 3, park: 0.9, parkYd: 1.5, holeYd: 2, bs: [0.08, 0.4], wrong: 0.04, chemK: 1.4, uncovYd: 6,
+                  scrDeep: 12, scrShort: 6, scrFreeze: 0.35,
+                  // v0.88 (the art is the route): late.on = he reads the reticle only on his LAST leg, afterYd past its break (a route with no break: deeper than minYd),
+                  // leans only bend yd, never sits / turns a go into a back shoulder, and a deep man in the scramble drill never comes back or freezes (false = v0.87)
+                  late: { on: true, afterYd: 4, minYd: 12, bend: [0.5, 1.5] } };
 const CPU_EYE = { on: false, x: 0, y: 0 };
 // v0.82 the computer's offense (offense job, phase 4; `// --- the computer's offense v2` in 06; on false = aiPre / aiTarget / aiPocket / aiWantsRun / aiAudible as before).
 // set = s to the top of a 3 / 5 / 7-step drop (the call's drop), readS = s a read by awareness (low .. high, / CPU QB DECISIONS), clock = s after the last read
@@ -517,6 +521,19 @@ const CPU2 = { on: true, set: { 3: 1.2, 5: 1.8, 7: 2.5 }, readS: [0.5, 0.28], cl
 // side within yd (lateral) and depth yd; right = base + per x awareness (- dcShave per star of the DC over 3); a hidden blitzer (dsgHide) only for men past
 // hideAwr (x hideK), a bluffer (dsgFake) draws a false point from unaware men (x fakeK); delay = s before he points (early aware .. late)
 const BLITZ_PT = { on: true, yd: 9, depth: 8, base: 0.35, per: 0.55, hideAwr: 0.6, hideK: 0.6, fakeK: 0.7, dcShave: 0.03, early: 0.2, late: 1.6 };
+// v0.88 blitz walk plans (BLITZ_WALK, played by bwWalk in 03): every real blitzer AND bluffer picks one pre-snap walk from the same table, so the look alone never tells.
+// w = weights by role (mug = walks into the gap early and stands, creep = holds then edges up late with a sideways shuffle, roll = a safety drifting down
+// late like a rotation, none = never moves, sugar = walks up, sits sugarSit s, backpedals to his spot); sharp = x a weight for a sharp man (COVERAGE x DC stars).
+// Delays: ARRIVAL slots gap s apart (+ jit) in a hashed order (muggers first, creepers / rollers last), creepLate / rollLate added; speed yd/s; gapX / mugX = yd off the ball of his gap spot; creepShare = share of the
+// way a creeper edges up; rollX = a roll stops this deep; creepSide / creepHz = his shuffle; bounce / bounceHz = a mugger on his toes; backK = x speed backing out
+const BLITZ_WALK = { on: true, w: { lb: { mug: 3, creep: 4, roll: 0, none: 2, sugar: 2 }, s: { mug: 1, creep: 2, roll: 4, none: 2, sugar: 1 }, cb: { mug: 1, creep: 4, roll: 0, none: 3, sugar: 1 } },
+  sharp: { mug: 0.6, creep: 1.4, roll: 1, none: 1.5, sugar: 1.8 }, delay0: 0.25, gap: 0.9, jit: 0.2, creepLate: 1, rollLate: 0.6, speed: [1.6, 3],
+  gapX: { lb: 2, s: 3.5, cb: 2 }, mugX: { lb: 1.2, s: 2, cb: 1.2 }, creepShare: 0.55, rollX: 7, creepSide: 0.5, creepHz: 2.2, bounce: 0.12, bounceHz: 9, sugarSit: 0.7, backK: 0.6 };
+// v0.88 the QB calls the blitz BEFORE the snap (qbCallTick in 03): each back-seven man is rolled once, BLITZ_PT.early..late s (QB awareness) after he first shows;
+// a no-tell blitzer is rolled after noneT s (x DCALL.dis.hideRead). A read = BLITZ!, the QB points, the back's art redraws as a pickup and he slides shift yd that way
+const BLITZ_CALL = { on: true, noneT: 2.4, shift: 0.5 };
+const BW_KEYS = ['mug', 'creep', 'roll', 'none', 'sugar'];
+const bwH = (a, b, s) => { let h = (Math.imul(a | 0, 374761393) + Math.imul(b | 0, 668265263) + Math.imul(s | 0, -2048144777)) >>> 0; h = Math.imul(h ^ (h >>> 13), 1274126177) >>> 0; return ((h ^ (h >>> 16)) >>> 0) / 4294967296; };   // (0..1 hash, never Math.random)
 const QB_EYES = { on: true, shade: 1.5, k: 0.35, far: 7, err: 5, errMin: 1, lag: 0.3, dwell: 0.35, jump: 4, react: 0.08, wrong: 0.05, near: 3, wide: 8 };
 const SPIRAL = { rate: 22, bullet: 1.4 };   // pass spin (radians/s of the laces rolling round; bullets spin faster)
 const CLASP_REACH = 30;     // (sprite units) once the ball is this close to a reaching catcher his hands close around it
@@ -551,13 +568,17 @@ const STUMBLE_LOOKS = [
 // layRad / uprightRad = a body drawn this far over (laid out) going into a wrap / fall whose pose starts this close to upright stays laid out (no standing back up)
 const ANIM_FIX = { cutBack: 50, cutJump: 250,   // (playtest 3: the picture clock going back more than cutBack ms or forward more than cutJump ms = a cut: eased draw state starts fresh)
   splitDeg: 50, splitLay: 45, splitKnee: 1.0,   // (playtest 3: the pose logger's POSE_SPLIT: a straight leg (knee < splitKnee rad) more than splitDeg (+ splitLay laid flat) off the torso's line)
-  on: true, log: false, popDeg: 40, narrow: 0.3, homeYd: 1.2, carry: 0.1, layRad: 1.0, uprightRad: 0.7, turn: { feet: TURN_ANIM, air: TURN_ANIM * 2 },
+  on: true, log: false, popDeg: 40, narrow: 0.3, homeYd: 1.2, carry: 0.1, layRad: 1.0, uprightRad: 0.7, turn: { feet: TURN_ANIM, air: TURN_ANIM * 2, hold: 0.22, go: 1.5 }, rollW: 0.35,   // (rollW = narrowest width a tackle / fall roll is drawn at: rolls keep his side, never edge-on or mirrored)
+    // (hold = s a new facing must last before a man not in an action is drawn turning; go = yd/s along the field: faster turns at once)
   fall: { squash: 0.66, drop: 5 },
   // the interaction layer (draw-only: reads the game, never writes it). braceS = s to contact a carrier braces under (only for a hit he can see), gatherS = the tackler's
   // last steps, scanYd = how far reactScan looks, nearYd = a bystander this close to a body going down hops / leans clear, rate = channel easing (1/s),
   // hitV = closing yd/s that makes a full-size hit, over = the small overshoot a pose entered at speed settles with (x speed / overV yd/s)
   react: { on: true, braceS: 0.35, gatherS: 0.45, scanYd: 5, nearYd: 1.5, rate: 14, hitV: 10, over: 0.12, overV: 8,
     brace: { drop: 1.6, lean: 0.14, turn: 0.12, tight: 0.35 }, gather: { sink: 2, lean: 0.18, wide: 0.5, reach: 0.35 }, by: { hop: 2.2, lean: 0.14 },
+    // clamp (v0.88 sack): an unblocked rusher within yd of the QB still holding the ball (held off by ucShield / a held drag) wraps him upright: his hands on the QB's hips,
+    // the QB's knees bend (drop), shoulders jolt toward the hit (lean), a half-step stagger off the hit (step px); in at rate, out the moment the fall takes over
+    clamp: { on: true, yd: 1.5, drop: 1.8, lean: 0.16, step: 1.4, rate: 22 },
     // snap: a drawn position that jumps snapMin..snapMax yd at an action's start (a pin onto another man) eases out over snapS s instead (the real x / y untouched);
     // lag: arms (and legs x leg) trail a fast body rotation by k s of it (max rad), catching up at rate (1/s)
     snapMin: 0.3, snapMax: 2.5, snapS: 0.15, track: { acc: 3.5, k: 12, max: 0.6 },   // (track: the dive / wrap / fall drawn-spot follower: acc = most its speed changes in one 60 Hz step (yd/s), k = pull to the spot (1/s), max yd of its own lag)
@@ -668,7 +689,8 @@ const DE_MID = { quick: 0.6, runT: 0.7, runSlow: 0.85 };   // defensive ends mee
 const WEAK_RUSH = { shed: 0.82, quick: 1.4 };   // bad / average pass rushers: x time to beat the block, x instant-win odds
 // pass protection call at the snap (protCall): slide toward the side with slideBy+ more rushers when the back / an in-line TE can take the backside edge
 // (backEdge = s [base, random] that edge holds vs the back); help = a free blocker doubles a man whose rusher is within `losing` s of winning, within `range` yd (+hold s once)
-const PRO = { free: { range: 5, depth: 1.2 }, slideBy: 1,   // free: a free interior lineman doubles an engaged rusher within range yd (soonest to win first, then best rusher), else sits no deeper than depth yd behind the line
+const PRO = { free: { range: 5, depth: 1.2 }, slideBy: 1, stand: true,   // stand (v0.87) = a lineman with no rusher within free.range yd and nobody to help stands where he set instead of dropping with the QB (not screens / the tutorial)
+    // free: a free interior lineman doubles an engaged rusher within range yd (soonest to win first, then best rusher), else sits no deeper than depth yd behind the line
  backEdge: [1.3, 0.8], help: { losing: 0.6, range: 3.5, hold: 0.3 }, awayBias: 2.5 };   // awayBias: yd a blitzer's gap choice leans away from the slide
 // pass-rush moves by rusher type (rushType: power = STRENGTH, speed = SPEED, finesse = PASS RUSH): s added to his win time; react = s per rating step the blocker's answer
 // (power: strength anchor, finesse: blocking, speed: kick-slide speed) adds; offType = odds he uses a move outside his type; switchAt = s into a stalled block he counters
@@ -1593,8 +1615,16 @@ const XPC = {
 // phone (the same test as IS_MOBILE, which is defined much later); BB = how much bigger
 // phones (moved up from 14-career-input so the bar can size from it at load): ?touch=1 / ?touch=0 forces it; TUI.q reads TUI_Q
 const TUI_Q = new URLSearchParams(location.search).get('touch');
-const IS_MOBILE = TUI_Q === '1' || (TUI_Q !== '0' && (/Android|iPhone|iPad|iPod|Mobi/i.test(navigator.userAgent) ||
-  (navigator.platform === 'MacIntel' && navigator.maxTouchPoints > 1) || (matchMedia('(pointer: coarse)').matches && matchMedia('(hover: none)').matches)));
+// v0.87 devPhone(): the ONE guess at load (phone / tablet vs laptop): a phone UA or an iPad posing as a Mac = touch; otherwise a fine pointer that can
+// hover anywhere (any-pointer: fine + any-hover: hover) = a laptop even with a touch screen; else a coarse primary pointer = touch. The first real
+// input corrects it (devInputFix in 14) unless ?touch= or the DEBUG switch (DEVICE.mobile) forces it
+function devPhone() {
+  const mm = q => !!(window.matchMedia && matchMedia(q).matches);
+  if (/Android|iPhone|iPad|iPod|Mobi/i.test(navigator.userAgent) || (navigator.platform === 'MacIntel' && navigator.maxTouchPoints > 1)) return true;
+  if (mm('(any-pointer: fine)') && mm('(any-hover: hover)')) return false;
+  return mm('(pointer: coarse)');
+}
+const IS_MOBILE = TUI_Q === '1' || (TUI_Q !== '0' && devPhone());
 const TOP_BAR_MOBILE_K = 0.82;   // the top bar's height x TOP_BAR_FULL on a phone (a bigger pause button and scoreboard to hit)
 const TOP_BAR_FULL = 64, TOP_BAR_K = IS_MOBILE ? TOP_BAR_MOBILE_K : 0.64, TOP_BAR = Math.round(TOP_BAR_FULL * TOP_BAR_K), HUD_K = TOP_BAR / TOP_BAR_FULL, TOP_PAD = 4, FIELD_BOT = 0;
 const BOT_BAR = (() => { const q = new URLSearchParams(location.search).get('touch'); return q === '1' || (q !== '0' && (/Android|iPhone|iPad|iPod|Mobi/i.test(navigator.userAgent) || (matchMedia('(pointer: coarse)').matches && matchMedia('(hover: none)').matches))) ? 46 : 40; })();   // (phones: was 60, a slimmer bar)
@@ -1668,9 +1698,6 @@ const ROUTES = {
   sit:          { pts: [[7, 0], [6.5, 0.3]], stop: true },  // sits in the hole
   blazeOut:     { pts: [[3, 0], [6, 3], [9, -6]] },         // slant stem, then breaks out
   dinoPost:     { pts: [[6, 0], [6.3, -1.5], [20, 6]], double: true, dbl: { at: 1, kind: 'break' } },   // out fake, then the post
-  choice:       { pts: [[6, 0], [6, 0.3]], stop: true, choice: true },   // 3-way: sit / in / out (conceptChoice at the snap)
-  goConv:       { pts: [[4, 0], [30, -3]], conv: 'go' },    // the go: back shoulder vs a corner on top
-  seamConv:     { pts: [[25, 0]], conv: 'seam' },           // the seam: post vs one safety, bender vs two
   // the double moves (SOLO keeps them by reference, same objects as before)
   hitchGo:      { name: 'Hitch & Go',  pts: [[6, 0], [6.3, 0.4], [35, 0.4]], double: true, chatter: 0.22, w: 0.5, dbl: { at: 0, kind: 'stop' } },   // chatter = s of stutter steps at the hitch
   slantGo:      { name: 'Slant & Go',  pts: [[3, 0], [6, 3], [35, 3]], double: true, w: 0.5, dbl: { at: 1, kind: 'break' } },
@@ -1689,7 +1716,7 @@ const ROUTE_LV = {
   2: ['dig', 'post', 'postShort', 'corner', 'comeback', 'stick', 'snag', 'hook', 'shallow', 'shallowHi', 'inShort', 'speedOutDeep', 'out'],
   3: ['whip', 'wheel', 'deepOut', 'deepCross', 'overDeep', 'skinnyPost', 'seamBend', 'postDig', 'dig15', 'cornerDeep', 'pivot', 'sit'],
   4: ['hitchGo', 'slantGo', 'outUp', 'stutterGo', 'postCorner', 'cornerPost', 'stickNod', 'stopGo', 'option', 'blazeOut', 'dinoPost'],
-  5: ['choice', 'goConv', 'seamConv', 'inUp', 'comebackGo'],
+  5: ['inUp', 'comebackGo'],
 };
 for (const lv in ROUTE_LV) for (const k of ROUTE_LV[lv]) if (ROUTES[k]) ROUTES[k].lv = +lv;
 // --- route concepts (v0.82 offense job). ONE table: every call the offense knows. lv 1-5 (OC_LV gate), size 2 / 3 (a side) or 'full' (the whole field:
@@ -1748,7 +1775,7 @@ const CONCEPT_LIST = [
   cpt('Wheel', 3, 3, null, ['c1', 'c3'], 'corner', { o3: [14, 0.8, ['post', 'whip', 'wheel']], ob: ['c1', 'c3'], tags: ['shot'] }),
   cpt('Stick-Nod', 4, 3, ['go', 'stickNod', 'flat'], ['c3', 'c4'], 'flat', { setup: 'Stick', tags: ['shot'] }),
   cpt('Verts Switch', 4, 3, ['go', 'seamBend', 'wheel'], ['c3', 'c2'], 'mof', { tags: ['shot'] }),
-  cpt('Trips Choice', 5, 3, ['go', 'choice', 'flat'], CB_ALL, 'hook', { tags: ['quick', 'mid'] }),
+  cpt('Trips Choice', 5, 3, ['go', 'sit', 'flat'], CB_ALL, 'hook', { tags: ['quick', 'mid'] }),
   // the whole field
   cpt('Sticks', 1, 'full', { front: ['hitch', 'hitch', 'hitch'], back: ['hitch', 'hitch'], rb: 'Check Down' }, ['c3'], 'hook', { tags: ['quick'] }),
   cpt('Tosser', 1, 'full', { front: ['slant', 'slant2', 'flat'], back: ['slant', 'slant2'] }, ['c0', 'c1'], 'hook', { tags: ['quick'] }),
@@ -1761,12 +1788,12 @@ const CONCEPT_LIST = [
   cpt('Full Dagger', 3, 'full', { front: ['go', 'seam'], back: ['dig15', 'drag'] }, ['c3', 'c2'], 'hook', { tags: ['mid'] }),
   cpt('Full Mills', 3, 'full', { front: ['post', 'dig', 'flat'], back: ['post', 'dig'] }, ['c4'], 'mof', { tags: ['mid', 'shot'] }),
   cpt('Full Flood', 3, 'full', { front: ['go', 'deepOut', 'flat'], back: ['post', 'hitch'] }, ['c3', 'c4'], 'corner', { tags: ['mid'] }),
-  cpt('Verts Benders', 4, 'full', { front: ['go', 'seamConv', 'seamConv'], back: ['go', 'seamConv'] }, ['c2', 't2', 'c3', 'c4'], 'mof', { tags: ['shot'] }),
+  cpt('Verts Benders', 4, 'full', { front: ['go', 'seamBend', 'seamBend'], back: ['go', 'seamBend'] }, ['c2', 't2', 'c3', 'c4'], 'mof', { tags: ['shot'] }),
   cpt('Mesh Rail', 4, 'full', { front: ['corner', 'shallow'], back: ['go', 'shallowHi'], rb: 'Wheel' }, ['c1', '2m'], null, { rbFirst: true, tags: ['rub', 'cross'] }),
   cpt('Drift', 4, 'full', { front: ['go', 'deepCross'], back: ['dig', 'hitch'] }, ['c3', 'c1'], 'mof', { tags: ['mid', 'cross'] }),
   cpt('PA Yankee', 4, 'full', { front: ['go', 'overDeep'], back: ['post', 'hitch'], rb: 'Flat' }, ['c3', 'c1'], 'mof', { pa: true, tags: ['shot'] }),
   cpt('PA Crossers', 4, 'full', { front: ['go', 'deepCross', 'shallow'], back: ['overDeep', 'hitch'] }, ['c3', 'c4'], 'mof', { pa: true, tags: ['mid', 'cross', 'shot'] }),
-  cpt('Choice Verts', 5, 'full', { front: ['go', 'choice', 'seamConv'], back: ['goConv', 'choice'] }, CB_ALL, 'mof', { tags: ['shot'] }),
+  cpt('Choice Verts', 5, 'full', { front: ['go', 'sit', 'seam'], back: ['go', 'sit'] }, CB_ALL, 'mof', { tags: ['shot'] }),
 ];
 const CONCEPTS = {};
 const CONCEPT_OUTLET = { flat: 1, drag: 1, space5c: 1, shallow: 0.5 };   // read last (the outlet)
@@ -1884,7 +1911,8 @@ const rbRouteOf = n => n === 'Texas' ? RB_TEXAS : RB_ROUTES.find(r => r.name ===
 // on false = the old pools exactly. overW = weight of a concept one level up, bust = chance it goes wrong (ONE receiver: depth off by bustYd or the wrong
 // side of an option; Quarterback Whisperer halves it), setupK = x a concept's weight once its setup was called setupN times this game (setupLv+ stars),
 // full = chance a whole-field concept is called instead of one per side, sim = sims' gain nudge per level away from 3 (formCall), simInc = their incompletion nudge
-const OC_LV = { on: true, rbMeshSame: true, rbMesh: 2.5, rbW: { 'Check Down': 1, Flat: 1, Swing: 1, Arrow: 1, Spot: 1 }, overW: 0.15, bust: 0.12, bustYd: 1.6, setupK: 1.8, setupN: 2, setupLv: 4, full: 0.3, sim: 0.04, simInc: 0.015 };
+const OC_LV = { freeYd: 2,   // A5: your back more than rbMesh + freeYd yd from where his pass route started when you hand off = he takes it where he is and runs free
+  on: true, rbMeshSame: true, rbMesh: 2.5, rbW: { 'Check Down': 1, Flat: 1, Swing: 1, Arrow: 1, Spot: 1 }, overW: 0.15, bust: 0.12, bustYd: 1.6, setupK: 1.8, setupN: 2, setupLv: 4, full: 0.3, sim: 0.04, simInc: 0.015 };
 // screens: chance the back runs a swing screen on a pass (an arc out behind the line that turns up the sideline);
 // a screen caught behind the line can be thrown on by the catcher (range / ball speed x, extra spray as a share
 // of the distance), and each defender bites on it (bite) and comes up hard, leaving the deep routes behind
@@ -1894,7 +1922,7 @@ const SCREEN = { rbChance: 0.2, range: 0.75, speed: 0.85, error: 0.12, bite: 0.8
 // and slip at OL_RUN x slipK toward spots measured from where the ball will be caught; spot = [first man's yd inside the catch, yd between the men],
 // behind = yd behind the line they set up, ahead = YL in front of the catch spot at most. sellS = the CPU QB's screen drift timing only (06).
 const SCREEN2 = { on: true, sellS: 0.9, men: 3, slipK: 1.25, spot: [1.2, 2.2], behind: 0.6, ahead: 0.5, nearYd: 4,
-  swingYd: 11, swingIn: 8 };   // route job: the swing screen settles swingYd yd out from the back (never closer than swingIn yd to the sideline), facing the QB
+  swingYd: 6.5, swingIn: 8, swingBack: 1.4 };   // route job: the swing screen settles swingYd yd out from the back (v0.87: 11 -> 6.5, and swingBack yd (YL) deeper behind his start: an arc, not a flat line) (never closer than swingIn yd to the sideline), facing the QB
 const BASE_COVERAGES = ['Cover 2', 'Cover 3', 'Cover 4', 'Cover 1 Press'];
 // (Defensive Logic PDF, Part 3) Cover 1 Blitz = MIKE in the A gap, man + a free safety; Fire Zone = 5 rush with the weak DE dropping to the flat;
 // Sim Pressure = 4 rush (WILL for the weak DE), 7 in coverage; Overload = 5 rush from the strong side
@@ -2020,7 +2048,8 @@ Object.assign(DEF_CALLS, {
   'Safety Edge': { show: 'SAFETY EDGE', sk: 'c3', blitz: true, bw: 0.6, j: { ss: ['b', 1.5, ['m', 8.5], 'peel'], sam: ['z', 5, 'ap', 6, 9, 5], mike: ['z', 5, 'm', 9, 'm', 5], will: ['z', 5, 'ap', 6, 10, 5],
                 cbS: ['z', 7, 'r1', 15, 9, 9, 1], cbW: ['z', 7, 'r1', 15, 9, 9, 1], fs: ['z', 13, 'm', 16, 'm', 9, 1] } },
 });
-Object.assign(DCALL, { peel: { yd: 6, depth: 1, t: 0.35 },   // (t: POS_RULES.peel: the read window after the snap)
+Object.assign(DCALL, { peel: { yd: 6, depth: 1, t: 0.35, qbYd: 3, laneYd: 6 },   // (qbYd / laneYd: no peel once he is that close to the QB, or has a free lane inside laneYd)
+    // (t: POS_RULES.peel: the read window after the snap)
   // disguises (phase 4): odds of each look (x the men's coverage rating by rateK), spots in yd; learnK = extra show-and-drop in the first quarter (up to learnMax),
   // hideRead = how much a no-tell blitz cuts the QB's read; memMin = net times the protection turned one way before later blitzes come from the other side
   dis: { shell: 0.35, show: 0.18, hide: 0.3, bluff: 0.3, rateK: 0.3, twoX: 12.5, twoY: 17, downX: 7.5, downY: 14, oneX: 13.5, showX: 1.4, gapY: 2.5, learnK: 2, learnMax: 4, hideRead: 0.55, memMin: 2 } });   // a peeler takes the back once he leaks out within yd across of him and at least depth yd past the line
@@ -2177,7 +2206,7 @@ const TACKLE_LOOK = { viewCut: 0.55, viewLay: 1, viewAt: 0.7,   // (a toward / a
   on: true, force: null, fall: null, guF: null,
   pool: { thighRoll: 3, chestDrive: 3, dragDown: 4, ankleClip: 4, sideScoop: 3, rideOut: 6, slingDown: 2, standUp: 3, stackDrop: 8, propeller: 1 },
   share: 0.6, fallShare: 0.4, lineYd: 2.5, goalYd: 2, fastV: 5.5, slowV: 3, wtGap: 15, propOdds: 0.25, reachGather: 0.33,
-  gu: { toKnee: 0.3, kipUp: 0.6, kipAgi: 1.08, helmet: 0.7, point: 0.85, ref: 0.6, pulled: 0.5, pullYd: 2, pullS: 0.6 } };
+  gu: { toKnee: 0.3, kipUp: 0.6, kipAgi: 1.08, helmet: 0.7, point: 0, ref: 0.6, pulled: 0.5, pullYd: 2, pullS: 0.6 } };
 const TACKLE2 = { on: true, gatherYd: 2.2, gather: 0.86, gatherTck: 0.03, gatherT: 0.35, miss: 0.85, missTck: 0.05, behindFum: 1.3, helpYd: 3, lineYd: 3, lone: 0.7 };
 const BREAKDOWN = { range: 4.5 * YD, k: 0.72 };   // special-teams coverage: inside range yd of the returner, a man slows to k x his speed (breaks down to tackle)
 // wrap-up tackles: he falls along runner x his velocity + tackler x the tackler's; met head-on he goes over
@@ -2509,6 +2538,7 @@ const DC_LOGIC = { check: 0.7, lag: 0.22, react: 0.2, seam: 0.35, pa: 0.4, ball:
 // peel = a blitzer with a peel reads the back only in the first DCALL.peel.t s (x late by skill) and only on his own side of the line, then rushes for good
 const POS_RULES = { on: true, skill: { k: 0.25, mid: 0.5 },
   peel: { on: true, late: 0.5 },
+  qbAtk: { on: true, yd: 2.5, lo: 0.6, cos: 0.5, v: 0.5 },   // (a coverage man the QB moves toward (heading within acos(cos), faster than v yd/s) inside yd x (lo .. 1 by awareness) attacks him; anyone inside SACK_RANGE always does: qbAttack)
   // saf = safeties: lean = yd a splitting deep safety's midpoint leans toward the QB's eyes (QB_EYES' read, your QB only), turn = share of speed across that
   // makes a post / corner (he stays on top of the post when a corner on that side is deep); help = yd an empty strip slides toward the nearest deep threat
   // (the QB's side first); pa = a deep-zone safety never bites on play action (only a down one can); alley = a deep safety holds his depth on a run until the
@@ -2519,7 +2549,12 @@ const POS_RULES = { on: true, skill: { k: 0.25, mid: 0.5 },
   // squeezes a block in his gap (wrongYd inside when the call spills). cOut / dOut = yd outside the tackle for C / D, reach = yd a backer looks for an open gap,
   // ownYd = how near its owner a gap counts as filled (T-POS-GAP), k = share of his aim moved to the gap spot
   gap: { on: true, cOut: 1.3, dOut: 3.2, reach: 8, fillYL: -0.4, commitYd: 3.5, outYd: 1.4, pullT: 0.35, dcK: 0.08, wrongYd: 0.9, ownYd: 2.5, k: 0.6, flowV: 2, flowYd: 3, shade: 0.25, reachS: 12, readK: 0.7 },   // (shade = share of the way a gap backer slides over his gap when he lines up; reachS = yd the down safety / alley man comes in from for the last gap; readK = share of his top speed he slides with the line while reading)
-  saf: { on: true, lean: 2.5, turn: 0.3, help: 5, pa: true, alleyYd: 2, down: true },   // (down = a down safety / robber in an underneath zone carries a vertical like a backer)
+  saf: { on: true, lean: 2.5, turn: 0.3, help: 5, pa: true, alleyYd: 2, down: true,
+    // v0.87 help over the top (prOver in 05; on false = the game before): a deep safety with nothing vertical in his strip takes the nearest vertical
+    // outside it that has nobody on top (a defender within topYd YL deeper and topW YD across), from minYd field yd past the line, within reach YD
+    // (reachHalf for a half-field man). He works inside-over it (inYd YD inside, slide x skill of the way, + eyes when the QB looks there) and keeps
+    // deeper than it by its closing time: speed x lead s (x (1.3 - 0.6 skill)) + cushion YL. The same lead keeps him deeper than his own strip's verticals.
+    over: { on: true, minYd: 7, topYd: 1, topW: 4, reach: 20, reachHalf: 30, inYd: 2, slide: 0.85, eyes: 0.5, eyesYd: 4, lead: 0.55, cushion: 2, ownYd: 0, ownBack: 4, bestLead: 1, side: false } },   // (ownYd: a vertical with another deep-zone man within ownYd YD across, no more than ownBack YL under him, is his; bestLead x the closing lead on his own strip's vertical; side = never across the middle to a vertical on the far half)   // (down = a down safety / robber in an underneath zone carries a vertical like a backer)
   // cb = corners: a flat (underneath) corner holds flatFloor yd before the throw and sinks under a vertical #1 on his side (to sinkMax yd, x skill).
   // (run contain / cutback = DEF_CALLS run fits, dcFitAim: a scripted contain / fold on top measured worse and jerked the pursuit angle)
   cb: { on: true, flatFloor: 4, sinkMax: 12 },
@@ -2715,7 +2750,7 @@ const HOT = { routes: ['slant', 'go', 'out', 'curl', 'post', 'hitch', 'drag', 'c
   smart: { man: ['slant', 'comeback', 'whip', 'go'], zone: ['curl', 'dig', 'stick', 'hitch'], blitz: ['slant', 'hitch', 'stick'] } };
 let hotUsed = new Set();
 const hotMax = () => Math.max(1, Math.min(3, 1 + Math.floor((qbAwrK() - 9) / A5.qb.hotPer + 0.5))) + (abilOn(qb, 'audibleWizard') ? ABIL_FX.audibleWizard.hot : 0) + (abilOn(qb, 'twoMinute') ? 1 : 0) + (!aiOff() && stT('Quarterback Whisperer', 'off') >= 3 ? 1 : 0);   // (+1: Quarterback Whisperer III)
-const HOT_LV = { 3: ['whip', 'pivot'], 4: ['hitchGo'], 5: ['choice'] };   // v0.82: hot routes your OC's level adds (OC_LV)
+const HOT_LV = { 3: ['whip', 'pivot'], 4: ['hitchGo'] };   // v0.82: hot routes your OC's level adds (OC_LV)
 function hotList(r) {
   if (OC_LV.on && !aiOff() && !tut) { const L = ocLevel(MATCH.you), ex = []; for (const lv in HOT_LV) if (+lv <= L) ex.push(...HOT_LV[lv]); if (ex.length) return hotList0(r).concat(ex); }
   return hotList0(r);
@@ -2913,18 +2948,17 @@ const ROUTE_RUN = { cut: 0.2, sell: 0.3, sellTime: 0.25 };
 // levYd = his stem leans off his man's leverage, manAwr = chance (x awareness) a stop route keeps running vs man (manRun yd on), winYd = a sit slides
 // toward the window between the two nearest underneath men, postSkinny / postMid = yd a post bends skinny vs one deep safety / to the middle vs two.
 // SPEED: sideYd = a go holds this far off the sideline. Per route: comeback = [stem, back to] yd, stemIn = yd a corner stems inside first.
-const ROUTE_TECH = { on: true, chopLo: 1.6, chopHi: 0.85, cutKeep: 0.45, roundYd: 1.2, depthErr: 1.2, levYd: 0.8, manAwr: 0.55, manRun: 4, winYd: 2.5,
+const ROUTE_TECH = { on: true, chopLo: 1.6, chopHi: 0.85, cutKeep: 0.45, roundYd: 1.2, depthErr: 1.2, levYd: 0.8, manAwr: 0.55, manRun: 4, stopStays: true, winYd: 2.5,   // (v0.88 stopStays: a stop route is a stop vs man too: false = the old run-on)
                      postSkinny: 2, postMid: 3, sideYd: 5, comeback: [15, 13], stemIn: 0.9, deepYd: 9, underYd: [3, 12],
                      // route job: by break kind, keep = share of today's cut speed loss (and re-accel time), chop = x the chop-step distance (0 = no chop)
                      brk: { on: true, roll: { keep: 0.35, chop: 0 }, speed: { keep: 0.3, chop: 0 }, square: { keep: 1, chop: 1, plant: 1 }, stop: { keep: 1, chop: 1, plant: 1 }, pivot: { keep: 0.75, chop: 0.5, plant: 0 } },   // plant = he redirects on the spot (no swing past it)
                      jabYd: 1.8,   // an inside leg shorter than this (yd) is run straight off a plant, not swung through his turning circle
                      wbAcc: 9,   // yd/s/s: a settled stop route's work-back builds up from a standstill
-                     stopDec: 12, stopV: 1.2,
-                     convHiYd: 9, convMiss: 0.4 };   // conversions at the snap: a safety this deep (YL) shows high; misread odds x (1 - awareness skill)   // a come-back stop route slows at stopDec yd/s/s into the top, to stopV yd/s at the turn   // yd/s/s: a settled stop route's work-back builds up from a standstill
+                     stopDec: 12, stopV: 1.2 };   // a come-back stop route slows at stopDec yd/s/s into the top, to stopV yd/s at the turn   // yd/s/s: a settled stop route's work-back builds up from a standstill
 // how each route breaks (brk) and stems (stem): speed / square / stop / roll / pivot, in / out / split
-const ROUTE_BRK = { speed: ['go', 'seam', 'seamBend', 'skinnyPost', 'wheel', 'goConv', 'seamConv', 'drag', 'shallow', 'shallowHi'], square: ['dig', 'out', 'deepOut', 'dig15', 'inShort', 'postDig', 'deepCross', 'overDeep'],
-  stop: ['hitch', 'curl', 'comeback', 'stick', 'hook', 'sit', 'option', 'choice', 'snag'], roll: ['speedOut', 'speedOutDeep', 'slant', 'slant2', 'flat', 'post', 'postShort', 'corner', 'cornerDeep'], pivot: ['whip', 'pivot'] };
-const ROUTE_STEM = { in: ['corner', 'cornerDeep', 'out', 'deepOut', 'speedOut'], out: ['slant', 'dig', 'post', 'postShort', 'dig15', 'inShort'], split: ['hitch', 'curl', 'stick', 'option', 'choice', 'go', 'seam'] };
+const ROUTE_BRK = { speed: ['go', 'seam', 'seamBend', 'skinnyPost', 'wheel', 'drag', 'shallow', 'shallowHi'], square: ['dig', 'out', 'deepOut', 'dig15', 'inShort', 'postDig', 'deepCross', 'overDeep'],
+  stop: ['hitch', 'curl', 'comeback', 'stick', 'hook', 'sit', 'option', 'snag'], roll: ['speedOut', 'speedOutDeep', 'slant', 'slant2', 'flat', 'post', 'postShort', 'corner', 'cornerDeep'], pivot: ['whip', 'pivot'] };
+const ROUTE_STEM = { in: ['corner', 'cornerDeep', 'out', 'deepOut', 'speedOut'], out: ['slant', 'dig', 'post', 'postShort', 'dig15', 'inShort'], split: ['hitch', 'curl', 'stick', 'option', 'go', 'seam'] };
 for (const b in ROUTE_BRK) for (const k of ROUTE_BRK[b]) if (ROUTES[k]) ROUTES[k].brk = b;
 for (const b in ROUTE_STEM) for (const k of ROUTE_STEM[b]) if (ROUTES[k]) ROUTES[k].stem = b;
 // route job: every other route object (SOLO, double moves, mesh, made-up ones) gets brk / stem from its name's base route, else from its shape
@@ -5429,14 +5463,17 @@ const ZOOM_EASE = 8;
 // camps (v0.77 progression part 2, `// --- camps` in 14): r3Wait = s the third try waits before the camp does it for him; waitP = share of the pass's flight where a catch rep stops;
 // pocketT / autoThrowT = s after the snap a throw rep stops / the camp's QB lets it go; closeYd / hurdleYd = how near the tackler is when a run rep stops; skipMs = hold to skip;
 // b3Week = season 2's week the catch camp opens; b3Max = its in-game prompts a game; oneReach = yd past him a missed ball lands for the one-hander prompt; openYd = wide open
-const CAMP = { r3Wait: 1.4, waitP: 0.55, pocketT: 0.7, autoThrowT: 0.8, catchThrowMax: 3.2,   // (playtest 2: catchThrowMax = s after the snap a catch rep throws for him if he never lets go)
+const CAMP = { accK: 0.45, rangeK: 1.2,   // A4: camp pass / catch reps only: throw error x accK, max range x rangeK (ftCampPass)
+  r3Wait: 1.4, waitP: 0.55, pocketT: 0.7, autoThrowT: 0.8, catchThrowMax: 3.2,   // (playtest 2: catchThrowMax = s after the snap a catch rep throws for him if he never lets go)
   closeYd: 3.2, hurdleYd: [2.3, 3.5], snapS: 0.6, goS: 2.2, goMax: 4.5, skipMs: 1000, b3Week: 6, b3Max: 2, oneReach: [1.1, 2.6], openYd: 6,
   pocket: { at: 0.45, yd: 2.5, max: 5 },   // v0.78 camp 1 pocket rep: s in the pocket before the stop, yd he must slide, s he has to slide and throw
   slowK: 0.25, restS: 2.4, r3Live: 0.9, catchP: 0.12,   // v0.80: slowK = game speed at a rep's moment (eased in over FIELD_TUT.slowS: slow motion, never a freeze); restS = game s between reps (the check held, men jog back); r3Live = real s the third try waits at a live moment before the camp does it; catchP = share of a catch rep's flight where its board + slow motion start
   reps: { 1: ['throw', 'bullet', 'pocket', 'jump', 'low'], 2: ['run', 'truck', 'stiff'], 3: ['hurdle', 'dive', 'rush'], 4: ['one', 'yac'] }, skip: { w: 230, h: 40 } };
 const GHOST = { on: true, loopS: 1.8, loops: 2, alpha: 0.7, replayOnMiss: true, arcK: 0.35, arcMax: 120, dragPx: 80, writeS: 0.3, foldS: 0.25, flyS: 0.45, pipGap: 18 };   // the ghost demo (14 `// --- ghost demo`): one loop's seconds, loops before it stops, pale pencil alpha, play again after a miss; the pass arc's height (share of its length, px cap) and drag length; the note write-in / fold-away and the flying check's seconds, the pip strip's spacing
-const FIELD_TUT = { minShow: 1.4,   // minShow = s a coach's note stays up even if its lesson closes at once (no 0.1 s flashes)
-  rushK: [1.7, 1.45, 1.2], margin: { on: true, per: 7, step: 0.12, max: 0.36 },   // rushK = x the rushers' time to beat your line in tutorial games 1-3 (instant wins / rushK^2); margin = game 1 adapts each quarter: per pts of lead = one step (x step on the CPU's play), capped at max
+const FIELD_TUT = { firstOpp: { def: 2.5, tot: 6 },   // A11: a ROOKIE's first opponent has at most def defense stars and off + def total, else a fitting week-17 team takes its place (ftFirstOpp)
+  defGap: 3, snapWait: 7, readS: 2.5, defHelp: 0.35,   // A6: defGap = defensive plays with no lesson between two defense lessons / man-zone notes; snapWait = s the CPU waits on a pre-snap defense note at most; readS = s a note-only one holds the snap; defHelp = lean of your steered man toward his man (game 1, first defensive drive)
+  minShow: 1.4,   // minShow = s a coach's note stays up even if its lesson closes at once (no 0.1 s flashes)
+  rushK: [1.7, 1.45, 1.2], margin: { on: true, step: 0.06, max: 0.3, big: 6, stall: 0.5, lead: 10, simK: 2 },   // A10 margin: game 1 judged after every drive: his drive with big+ pts = CPU defense masters (pp / pr) + step, none = - step x stall; their drive held to 0 = CPU offense masters (cp / cr) + step, big+ pts = - step; a lead over `lead` adds a step to both, trailing takes one off; each capped at +-max; simK = stars of sim edge per D of the CPU offense nudge (their simmed drives; SIM_FAIR.cap = 1.2)   // rushK = x the rushers' time to beat your line in tutorial games 1-3 (instant wins / rushK^2); margin = game 1 adapts each quarter: per pts of lead = one step (x step on the CPU's play), capped at max
   slowK: 0.8, slowS: 0.35, tries: 2, accK: 0.6, closeYd: 4, tackleYd: 3.5, runHold: 0.3, deepX: 0.6, shortYd: 4, toastS: 4, fairYd: 8, diveYL: 2.5, tiredPlays: 7, debug: false,
   ease: { ids: ['cp'], d: 0.3, games: 3, back: 2 },   // v0.80 year 2: the CPU passing master (coverage + pass rush vs their throws) capped at D d for his first `games` defense games of year 2 (adaptive only: dynMD), back to the judged value over `back` more
   latch: true, toastMax: 30,   // v0.78: latch = an open note stays to the whistle (false = closes the moment its trigger ends); toasts stay until the next snap, at least toastS s, never past toastMax s
@@ -5452,12 +5489,14 @@ const FIELD_TUT = { minShow: 1.4,   // minShow = s a coach's note stays up even 
 // Order = the order cards show. State per franchise: LEAGUE.unl = { on: {id: 1}, ev: {}, y0 } (made by ftCareer for ROOKIE; none = everything open).
 // unlOn(id) = the ONE reader, used at every display site AND its click site. ONE card a home visit (unlWatch, from tourWatch); due ones queue for later visits.
 const UNLOCKS = {
-  sched:  { y: 1, g: 1, card: null },   // SCHEDULE, standings, credits box, the Post (the hiring card + home tour come with them)
+  sched:  { y: 1, g: 2, card: null },   // SCHEDULE, standings, weekly awards, credits box, the Post (A13: after game 2, with their own home steps TOUR_STEPS.homeSched; after game 1 the home screen is NEXT GAME + TEAM)
   roster: { y: 1, g: 1, card: ['NEW: ROSTER', 'Meet your players: stars and five skills.', 'uRoster', 'Open ROSTER on the home screen. Each card shows his stars and a five-point shape: one point per skill. A bigger shape is a better player. Moving players around opens up later in your career.', 'Stars sell tickets. Shapes win games.', 'pdHelmets'] },
   upg:    { y: 2, w: 1, ev: 'upg', card: ['NEW: UPGRADES', 'Earned XP grows a player. Spend it here.', 'uUpg', 'Players earn XP in games. When the green arrow shows on ROSTER, open his card and pick a skill to raise. UPGRADE ALL spends every waiting upgrade at once. The gold stars show how high he can grow.', 'Grow the young ones first.', 'pdArrowUp'] },
   goalsW: { y: 1, g: 2, card: ['NEW: WEEKLY GOALS', 'Hit goals each game for bonus credits.', 'uGoals', 'Before kickoff the matchup screen has a GOALS button: goals for this game. Each one you hit pays credits. They are in the pause menu too.', 'Credits buy everything. Chase them.', 'pdClip'] },
   cond:   { y: 1, g: 2, card: ['NEW: CONDITION', 'Tired players play worse. Keep them fresh.', 'cond1', 'The TEAM panel now shows CONDITION. Every game wears your players down. Low condition shrinks ratings and brings injuries. Rest and light practice bring it back.', 'Fresh legs beat big names.', 'pdHourglass'] },
   inj:    { ev: 'inj', opt: 'bench', card: ['NEW: INJURIES', 'Someone got hurt. Start his backup.', 'uInj', "Hurt players sit out for a few weeks. Open his backup's card on ROSTER and press PROMOTE to start him. The injury report after each game lists who is out.", 'Next man up. Always.', 'pdWhistle'] },
+  xp:     { y: 2, w: 1, card: null },
+  card:   { y: 1, g: 2, card: null },   // A15: the player card's bio, status, KR / HOF ribbons and HIT   // A14: the XP bank shows from the second season (box flip, flights, spending, its tour); XP keeps banking quietly before
   abil:   { y: 1, g: 3, card: null },   // abilities + STAR FACTORS on the card (its "?" popup explains them)
   hc:     { y: 1, off: true, card: ['HEAD COACH!', 'The owner made it official. This team is yours.', 'uHc', 'No more interim tag. The owner liked your first season and hands you the team for good. This offseason is simple: keep or let go of expiring players, hire coordinators, then draft.', 'Build it your way now.', 'pdDoorSign'] },
   retire: { ev: 'retire', opt: true, card: ['RETIREMENTS', 'Old players hang it up. Plan ahead.', 'uRetire', 'Every player has a career pencil. Each year wears it down. When it is a stub, he retires. Draft young players before it happens.', 'Draft his replacement a year early.', 'pdEraser'] },

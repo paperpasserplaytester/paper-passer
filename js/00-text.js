@@ -990,11 +990,73 @@ const DRAFT_SCHOOLS = ['BAYOU STATE', 'GREAT LAKES TECH', 'NORTH PRAIRIE', 'COAS
   'CEDAR FALLS STATE', 'GULF SHORE', 'HIGH PLAINS', 'MILL CREEK', 'CANYON STATE', 'LAKESHORE', 'EAST TIMBER', 'COPPER MOUNTAIN', 'RIVERBEND', 'STONE HARBOR', 'BLUE MESA', 'WEST DELTA', 'GRANITE STATE TECH',
   'MAGNOLIA', 'SILVER LAKE', 'FORT ASH', 'PALMETTO BAY', 'BIG SKY NORTH', 'CAPITAL CITY', 'THREE RIVERS', 'SAGEBRUSH', 'MAPLE GROVE', 'SOUTH RIDGE', 'TIDEWATER', 'ELK RAPIDS', 'SUNCOAST', 'BLACK HILLS TECH', 'WINDWARD'];
 const CHANGELOG = [
+  { v: "v0.88", secs: [
+    ["TACKLES, DIVES AND THE RUSH", [
+      "Players standing still or shuffling no longer flicker paper-thin, left and right.",
+      "Gator rolls and corkscrew tackles keep both men facing the way they went in: no more slivers mid-tackle.",
+      "Tacklers' hands start where they were, never flaring up over their heads, and nobody grows extra arms.",
+      "A dive up or down the field is drawn head first the way he is going, laid out on the turf with his shadow under him, not lying sideways.",
+      "Short lunges no longer float: the landing bounce matches how far he fell.",
+      "Pass rushers stand up out of their stance, even at the goal line.",
+      "A defender the QB drifts into takes the sack instead of dropping into coverage. Blitzers on the QB stop peeling off after the back.",
+      "Receivers spread out better: plays with two men on top of each other are much rarer.",
+      "Sacks are real tackles now: the rusher wraps the QB the moment he gets there, and they go down together the way he was hit.",
+    ]],
+    ["ROUTES AND BLITZES", [
+      "The route you see before the snap is the route he runs: no more option routes, and a stop route stays a stop against man.",
+      "Receivers never sit down on a deep route or turn a go into a back shoulder. Your aim only nudges a man late in his route, a little.",
+      "In a scramble, deep men keep working across with you instead of coming back or freezing.",
+      "Blitzers walk up on their own clocks, some early, some late, some never. Some walk up and back out into coverage.",
+      "Your QB calls the blitz before the snap: BLITZ!, he points, and the back's play art turns into a pickup.",
+      "Receivers who smell a blitz switch to their hot route before the snap, so the art shows it.",
+    ]],
+    ["YOUR FIRST GAMES", [
+      "A new coach's tip in a play slows the game right down until you do it. Reminders never slow it.",
+      "Break-tackle tips show as soon as you have the ball. The slow motion waits for the tackler.",
+      "Coach's notes no longer flash for a split second.",
+      "Camp throws are easier to put on the right man.",
+      "Clicking your back on a pass play now lets you run free from where he is.",
+      "Defense lessons come one at a time, with a few plays between. The hit stick waits for your first tackle, the safety lesson for your next drive.",
+      "The other team waits for you to read a defense note before it snaps.",
+      "SIM stays locked until each tutorial game's lessons are done, never past the two-minute warning.",
+      "The TIMEOUT tip only shows when a timeout really stops the clock.",
+      "Key tips start closed. Click to open them.",
+    ]],
+    ["A CLOSE FIRST WIN", [
+      "Your first game adjusts after every drive to keep it close and winnable, simmed drives too.",
+      "Easy adaptive difficulty is far easier at the bottom, then climbs.",
+      "A rookie's first opponent is never a powerhouse.",
+    ]],
+    ["YEAR ONE, STEP BY STEP", [
+      "After game 1 the home screen shows only NEXT GAME and TEAM. Schedule, standings, awards, credits and the Post come after game 2, with their own notes.",
+      "XP shows up from your second season.",
+      "Player cards stay simple until game 2. The card tour starts when you open your roster.",
+      "Tour steps that ask you to open a page move on when you do.",
+      "A ROOKIE franchise starts like a brand new account: coach notes on, every first-time tip shown again.",
+      "Player aging now covers the whole league by default.",
+    ]],
+  ] },
   { v: "v0.87", secs: [
+    ["QUICK FIXES", [
+      "No more wasted timeouts: after a flag or a timeout the clock is already stopped, so the button waits for the next snap. The other team plays by the same rule.",
+      "The LEAGUE button sits in its own spot above your schedule instead of covering the first week.",
+      "Puddles are softer and see-through.",
+      "Phones and laptops are told apart better: a touch-screen laptop starts with laptop controls, and your first tap or click settles it.",
+      "A runner no longer gets up pointing for the first down after every big gain."]],
+    ["ROUTES AND THE LINE", [
+      "The swing screen is a short arc out of the backfield now, and the back settles where the art ends.",
+      "Comeback routes draw their work-back leg angled to the sideline instead of on top of the stem.",
+      "Receivers only sit down in a hole when you hold the reticle still on them for a moment.",
+      "Linemen with nobody to block stand their ground instead of drifting back into your QB."]],
+    ["NEW ACHIEVEMENTS", [
+      "Four new coaching achievements for moving on: beat a team you used to coach, knock one out of the playoffs, and win the blood ring or the redemption ring."]],
     ["PLAYING HURT", [
       "Only a mild injury can stay in the game now. Bad and severe ones always come out.",
       "Playing hurt is a real risk again: another hit can make it worse, and then he is done for the day.",
       "Benched with a mild injury? The trainers may clear him after a drive or two. Put him back in yourself from the depth chart.",
+      "Fixed: a scrubbed replay could blank one player, the near sideline and the icons for a frame. One bad pose now loses only that player.",
+      "Getting up is a real push-up now, seen from the side: hands under the shoulders, arms straight, knees under him, then up with his arms at his sides.",
+      "Deep safeties help over the top: with nothing deep in their own half, they drift over a go route the corner has lost and stay deeper than it.",
       "Mild injuries show a HURT tag on the depth chart and can be picked. Worse ones are locked. The game never puts a hurt player in for you.",
     ]],
     ["THE BOOTH TALKS", [

@@ -88,7 +88,8 @@ function offBegin() {
   LEAGUE.capHit = {};   // (no cap penalties any more: clears any left in an older save)
   OFF = offNew(); healAll(); offAwards(); results.screen = 'awards';   // (everyone heals through the offseason)
   let asked = false;
-  try { asked = !!localStorage.getItem(OFFTUT_KEY); } catch (e) {}
+  try { asked = !!localStorage.getItem(OFFTUT_KEY) && !ftSeenFresh('offTut'); } catch (e) {}   // (A17: a ROOKIE franchise is asked again)
+  ftSeenSet('offTut');
   const answer = on => { try { localStorage.setItem(OFFTUT_KEY, on ? 'on' : 'off'); } catch (e) {} OFF.tut = on; offTip('awards'); };
   if (typeof unlFirstOff === 'function' && unlFirstOff() && tutqOn()) { OFF.tut = true; offTip('awards'); return; }   // (v0.83: a rookie's first offseason always explains each step)
   if (!asked) offPopShow({ title: 'OFFSEASON TUTORIAL?', lines: ['Want a quick tip at each step?'], more: 'A short popup at every step of the offseason explains what is going on: awards, contracts, free agents and job offers.',
@@ -212,7 +213,7 @@ function approvalAfterGame(margin) {
 function openResults() { if (cerGate()) return;   // (v0.79 your Paper Bowl title / a playoff loss: the trophy ceremony or the walk-off first)
   choreFlush('openResults');
   SC_SCROLL.off = 0; SC_SCROLL.drag = null;   // (the scoring list starts at the latest score)
-  koTipSeen = true; try { localStorage.setItem(KO_TIP_KEY, '1'); } catch (e) {}   // (one game finished: the kickoff reticle tip is gone for good)
+  koTipSeen = true; ftSeenSet('koTip'); try { localStorage.setItem(KO_TIP_KEY, '1'); } catch (e) {}   // (one game finished: the kickoff reticle tip is gone for good)
   suspended = null; simMode = 'none';   // (a finished game's SIM menu pick must not carry into the next game / tutorial)
   if (twoP && twoP.flipped) flipSides();   // (two players: the result is shown from Player 1's side)
   tallyScores();
@@ -1400,6 +1401,7 @@ const xpcOn = () => !!season && !exhibition && !tut && !(typeof ONL !== 'undefin
 const scoutsOn = () => SETTINGS.scouts !== false && xpcOn();
 const contractsOn = () => SETTINGS.contracts !== false && xpcOn();   // MANAGE CONTRACTS (CONTRACT): on (an old settings file has none: on) + your franchise only; off = AUTO   // the scouts system (SCOUT): setting on (an old settings file has none: on) + your franchise only
 const xpBank = () => career.xpBank || 0;
+const xpcShow = () => xpcOn() && unlOn('xp');   // (A14: the XP bank is seen / spent only once unlocked; it banks either way)
 function xpBankAdd(xp) {   // spare XP -> the bank (x XPC.rate); returns what went in
   if (!xpcOn() || !(xp > 0)) return 0;
   const add = Math.max(0, Math.min(xp * XPC.rate, (XPC.cap || Infinity) - xpBank()));
@@ -1418,7 +1420,7 @@ function xpSpend(n, rect) {   // pay from the bank: false if it can't; rect = th
   }
   return true;
 }
-function xpcFlip(to) { if (xpcBox.xp !== to) { xpcBox.xp = to; xpcBox.t0 = performance.now(); } }   // (one box, two faces: credits and the XP bank)
+function xpcFlip(to) { if (to && !xpcShow()) return; if (xpcBox.xp !== to) { xpcBox.xp = to; xpcBox.t0 = performance.now(); } }   // (one box, two faces: credits and the XP bank)
 // a click on the credits box / the XP box opens where that currency is spent: credits = TEAM UPGRADES (cap room, roster spots) on the roster
 // screen, XP = your players' cards (the upgrades list when one is waiting). Only from the menu screens in COIN_GO (never mid-flow pages).
 const COIN_SPOT = { x: 1120, y: 16 };   // the credits / XP box (every screen but home, which keeps HOME_COIN)
@@ -1431,7 +1433,7 @@ function coinGo(xp) {
 }
 const xpcBoxSeen = () => !!coinAt && typeof spendFrame === 'number' && spendFrame - coinAt.frame <= 2;   // (a credits box was drawn on this page)
 function xpcBoxClick(pt) {   // a click on the box: credits <-> XP bank
-  if (!xpcOn() || !xpcBoxSeen() || (results && results.screen === 'home' && !unlOn('sched')) || !inBtn(pt, { x: coinAt.bx, y: coinAt.by, w: 130, h: 58 })) return false;
+  if (!xpcShow() || !xpcBoxSeen() || (results && results.screen === 'home' && !unlOn('sched')) || !inBtn(pt, { x: coinAt.bx, y: coinAt.by, w: 130, h: 58 })) return false;
   xpcBox.back = null; xpcFlip(!xpcBox.xp);
   return true;
 }
@@ -1930,7 +1932,7 @@ function flyCoins(n, pre, from) {   // pre = the box was already holding them ba
   }
 }
 function flyXP(amt, from) {   // banked XP flies to the box as tokens (it is already in the bank: this is only the show). After any credits in the air
-  if (!(amt >= 1) || !xpcOn()) return;
+  if (!(amt >= 1) || !xpcShow()) return;
   const now = performance.now(), src = from || COIN_FLY.from, n = Math.max(1, Math.min(XPC.tokens, Math.round(amt / XPC.perToken)));
   xpPending += amt;
   for (let i = 0; i < n; i++) {
@@ -2745,7 +2747,7 @@ function drawHome() {
   SCHED.scroll = Math.max(0, Math.min(schedMax(), SCHED.scroll));
   const weeks = [];
   rows.forEach((w, i) => { const y = schedY(i); if (y > SB.y - SCHED.gap && y < SB.y + SB.h + SCHED.gap) weeks.push([y, slot(w), w, schedX(i)]); });
-  ctx.save(); ctx.beginPath(); ctx.rect(SB.x + 2, SB.y + 2, SB.w - 4, SB.h - 4); ctx.clip();
+  ctx.save(); ctx.beginPath(); ctx.rect(SB.x + 2, SB.y + SCHED.band, SB.w - 4, SB.h - SCHED.band - 2); ctx.clip();   // (v0.87: under the LEAGUE button's band)
   { // v0.72 treasure map: one winding dashed trail through every stop (sampled along the row index, only the visible stretch)
     const t0 = Math.max(-1, SCHED.scroll - 1.2), t1 = Math.min(N - 1 + 0.6, SCHED.scroll + schedVis() + 1.2);
     ctx.strokeStyle = SCHED.ink; ctx.lineWidth = 3; ctx.lineCap = 'round'; ctx.setLineDash(SCHED.dash); ctx.beginPath();

@@ -4,7 +4,7 @@
 // undefined. Added one by one, every man walked his own path through the engine's shape tree and every new branch threw the optimized game code
 // back to the slow tiers ("dependent prototype chain changed", ~135 times in 8 plays: the boxed numbers that were most of update()'s garbage).
 // An undefined property reads exactly like a missing one; nothing checks for them with `in` (the online snapshot skips undefined values).
-const PLAYER_LAZY = ['cvN', 'cvMiss', 'kpTry2', 'afLN', 'falterT0', 'stumL', 'stumX', 'stumN', 'stumU', 'pullT', 'afFx', 'afFy', 'afFvx', 'afFvy', 'afFa', 'afGx', 'afGy', 'afQx', 'afQy', 'afRx', 'afRy', 'afRz', 'afLaid', 'afPz', 'afOz', 'afLong', 'afTt', 'afTs', 'afT0', 'afPx', 'afPy', 'afPA', 'afPN', 'afPt', 'afOx', 'afOy', 'afOt', 'afLg', 'rcT', 'rcO', 'rcB', 'rcBs', 'gBr', 'gGa', 'gBy', 'rcAt', 'afHk', 'eyeX', 'faceWhy', 'afM', 'afF', 'afT', 'afAt', 'afN', 'afAct', 'afHave', 'afFA', 'afFc', 'bl2i', 'cRead', 'ceX', 'ceY', 'bpLib', 'bpTo', 'ocBust', 'rtK', 'rtChop', 'qsP', 'qsBy', 'qsDone', 'qsLook', 'qsWr', 'qsFz', 'bpI', 'bpD', 'bpOk', 'rlk', 'rlt', 'rld', 'rlCk', 'falterK', 'gPad', 'gPi', 'gSp', 'gTo', 'gBk', 'gSh', 'gHd', 'gTn', 'gFc', 'gFx', 'gDr', 'gOw', 'gap', 'gapGo', 'jy0', 'jyP', 'jtk', 'jbP', 'gaT', 'gaP', 'tkB', 'qeX', 'qeY', 'qeT', 'qeW', 'qeP', 'qeAx', 'qeAy', 'bpK', 'bpP', 'gtR', 'gtO', 'gtK', 'gtX', 'gtY', 'vlx', 'vly', 'raX', 'raT', 'raK', 'esT', 'esX', 'esY', 'slipS', 'engaged', 'reach', 'cx', 'sideTo', 'sx', 'sy', 'gs', 'fetchBall', 'fetched', 'downMiss', 'cpuJumpRoll', 'scrRoll', 'isPasser', 'screenStay', 'pulling', 'released',
+const PLAYER_LAZY = ['qcS', 'qcR', 'qcCv', 'qcI', 'bwP', 'bwD', 'bwV', 'bwA', 'bwHx', 'bwHy', 'bwGx', 'bwGy', 'afTg', 'afTgAt', 'afH0x', 'afH0y', 'afH1x', 'afH1y', 'afHAt', 'kpTry2', 'afLN', 'falterT0', 'stumL', 'stumX', 'stumN', 'stumU', 'pullT', 'afFx', 'afFy', 'afFvx', 'afFvy', 'afFa', 'afGx', 'afGy', 'afQx', 'afQy', 'afRx', 'afRy', 'afRz', 'afLaid', 'afPz', 'afOz', 'afLong', 'afTt', 'afTs', 'afT0', 'afPx', 'afPy', 'afPA', 'afPN', 'afPt', 'afOx', 'afOy', 'afOt', 'afLg', 'rcT', 'rcO', 'rcB', 'rcBs', 'gBr', 'gCl', 'gGa', 'gBy', 'rcAt', 'afHk', 'eyeX', 'faceWhy', 'afM', 'afF', 'afT', 'afAt', 'afN', 'afAct', 'afHave', 'afFA', 'afFc', 'bl2i', 'cRead', 'ceX', 'ceY', 'bpLib', 'bpTo', 'ocBust', 'rtK', 'rtChop', 'qsP', 'qsBy', 'qsDone', 'qsLook', 'qsWr', 'qsFz', 'bpI', 'bpD', 'bpOk', 'rlk', 'rlt', 'rld', 'rlCk', 'falterK', 'gPad', 'gPi', 'gSp', 'gTo', 'gBk', 'gSh', 'gHd', 'gTn', 'gFc', 'gFx', 'gDr', 'gOw', 'gap', 'gapGo', 'jy0', 'jyP', 'jtk', 'jbP', 'gaT', 'gaP', 'tkB', 'qeX', 'qeY', 'qeT', 'qeW', 'qeP', 'qeAx', 'qeAy', 'bpK', 'bpP', 'gtR', 'gtO', 'gtK', 'gtX', 'gtY', 'vlx', 'vly', 'raX', 'raT', 'raK', 'esT', 'esX', 'esY', 'slipS', 'engaged', 'reach', 'cx', 'sideTo', 'sx', 'sy', 'gs', 'fetchBall', 'fetched', 'downMiss', 'cpuJumpRoll', 'scrRoll', 'isPasser', 'screenStay', 'pulling', 'released',
   'pullHold', 'runWin', 'runPush', 'runDrive', 'runWhP', 'runFastP', 'runE', 'ranPid', 'ranYd', 'cy', 'stride', 'overShoulder', 'tipArms', 'tipK', 'sprPid', 'sprVy', 'sprVx', 'mpx', 'mpy', 'mvx', 'mvy', 'stLoop', 'stCrash',
   'countered', 'helped', 'tryAt', 'olHit', 'chaseKey', 'stuntHold', 'chip', 'pPid', 'pC', 'pAx', 'pAy', 'pHd', 'hy', 'hipOn', 'qbRead', 'paBiteUntil', 'rType', 'hipT',
   'hsy', 'wrAt', 'lockedTo', 'userJump', 'passX0', 'pancakeTried', 'pancakeAt', 'missK', 'settling', 'stopT', 'jamFightOn', 'handfight', 'rbl', 'rbp', 'coast', 'assign',
@@ -590,6 +590,7 @@ function pstPlay(text, next, kind) {
 const pstOL = (b, k) => { const e = b && b.team === 'off' && (ols.includes(b) || recs.includes(b) || b === rb) && pstRec(b.src); if (e) { e[k]++; if (k === 'sa') e.qa++; if (k === 'sa' || k === 'pr') b.pbLost = runPid; } };   // (a tight end / receiver / back blocking counts too)
 let pstSackPid = -1;
 function pstTackle(d, sack) {
+  if (d && d === ud && !sack && aiOff() && LEAGUE && LEAGUE.ft && ftOn()) LEAGUE.ft.tk = (LEAGUE.ft.tk || 0) + 1;   // (A6: his first regular tackle opens the hit stick lesson)
   const D = d && pstRec(d.src); if (D) { D.tk++; if (sack) D.sk++; }
   if (d) { lastTkl = d; lastTklPid = runPid; if (D && sack && d.blitz && d.src.group !== 'DL') D.bs++; for (const o of dl) if (o !== d && dist(o, d) < 2 * YD) { px(o, 'ta'); return pstTackle2(d, sack); } for (const o of back7) if (o !== d && dist(o, d) < 2 * YD) { px(o, 'ta'); break; } }
   pstTackle2(d, sack);
@@ -1791,8 +1792,11 @@ function startHalfKick(recv) {
 // top of each other (under accept yards); crossing paths are fine, the in-play spacing below sorts them out.
 // (Kept low so the call sheet's route weights aren't skewed toward routes that never cross.)
 // Two routes that run side by side (within parallel yards for over share of the way, same combo or not) are a re-roll.
-const ROUTE_SPACING = { yards: 5, release: 3, horizon: 30, tries: 6, accept: 1.2, push: 18, yieldRate: 12, parallel: 3.5, share: 0.4, inPlay: false,
-  combo: 1.0, comboN: 3, rbLag: 2 };   // route job: two men of one combo closer than combo yd for comboN samples in a row count too (never the mesh); the back is sampled rbLag yd behind (he starts from a standstill)
+const ROUTE_SPACING = { yards: 5, release: 3, horizon: 30, tries: 6, accept: 3, push: 18, yieldRate: 12, parallel: 3.5, share: 0.4, inPlay: false,
+  combo: 1.0, comboN: 3, rbPace: 1.4 };   // route job: two men of one combo closer than combo yd for comboN samples in a row count too (never the mesh)
+// (tackle / dive job, phase 6: accept was 1.2 yd = a call with two men 1.2-2.5 yd apart passed on its first roll (9 of 12 crowded plays); the back is sampled
+//  at rbPace x the receivers' yards: measured from the snap spots he is 1.4x as far along his path at 1, 1.5 and 2 s (they lose ground at releases and
+//  breaks, his route is clean). The old model put him rbLag 2 yd BEHIND, 4-6 yd off where he really was)
 const SPACING_EXEMPT = ['Mesh', 'Scissors', 'Sail'];   // combos whose routes cross or stack by design: the in-play 5-yard spacing leaves them alone
 const MESH_BOOST = 6;   // x call odds for Mesh
 // the mesh play: a drag from each side crossing at `depth` yd, the second at `deep` yd over the first, `width` lateral units across; chance = odds a play is a mesh, x (1 + oc x coordinator skill), x man against man / Cover 0
@@ -1846,7 +1850,7 @@ function routeSpacing() {
   const near = runners.map(() => runners.map(() => 0));   // samples each pair spent running side by side
   const cc = runners.map(() => runners.map(() => 0));   // (same combo: samples in a row too close)
   for (let s = ROUTE_SPACING.release; s <= ROUTE_SPACING.horizon; s += 0.5) {
-    const ps = runners.map(r => routePos(r, r === rb ? Math.max(0, s - ROUTE_SPACING.rbLag) : s));
+    const ps = runners.map(r => routePos(r, r === rb ? s * ROUTE_SPACING.rbPace : s));
     samples++;
     for (let i = 0; i < ps.length; i++) for (let j = i + 1; j < ps.length; j++) {
       const d = Math.hypot((ps[i][0] - ps[j][0]) / YL, (ps[i][1] - ps[j][1]) / YD);
@@ -1876,38 +1880,7 @@ function conceptSetupK(c, L) {   // a set-up concept once its setup was called e
   const u = game.ocUse && game.ocUse[c.setup];
   return u >= OC_LV.setupN ? OC_LV.setupK : 1;
 }
-function conceptRoute(n, kOver, lev) {   // a route name -> its route, the conversions / choice read off the shell (kOver = the look he read at the snap, lev = his man's side: -1 inside / +1 outside)
-  const ck = kOver ? null : CONCEPT_KEYS[coverage], k = kOver || shellKey(coverage), zone = k === 'c2' || k === 'c3' || k === 'c4' || ck === 'c6' || ck === 't2' || ck === 'prev';
-  if (n === 'choice') return zone ? ROUTES.sit : lev ? (lev < 0 ? ROUTES.speedOut : ROUTES.inShort) : Math.random() < 0.5 ? ROUTES.inShort : ROUTES.speedOut;
-  if (n === 'goConv') return k === 'c1' || k === 'c0' || ck === '2m' ? CONCEPT_BACKSHOULDER : ROUTES.go;
-  if (n === 'seamConv') return k === 'c0' ? ROUTES.seam : k === 'c1' || k === 'c3' ? ROUTES.skinnyPost : ROUTES.seamBend;
-  return ROUTES[n] || ROUTES.hitch;
-}
-const CONCEPT_BACKSHOULDER = { name: 'Back Shoulder', pts: [[4, 0], [14, -2], [13, -3.5]], stop: true, lv: 5 };
-const CONV_NAMES = { choice: 1, goConv: 1, seamConv: 1 };
-const CONV_OUT = { choice: [ROUTES.sit, ROUTES.inShort, ROUTES.speedOut], goConv: [CONCEPT_BACKSHOULDER, ROUTES.go], seamConv: [ROUTES.seam, ROUTES.skinnyPost, ROUTES.seamBend] };   // (a hot route / audible since: not his conversion any more)
-// route job: at the snap a converting receiver reads the LOOK (the safeties' pre-snap spots, disguise and all), seeing through a disguise by awareness;
-// choice vs man breaks away from his man's leverage (misread the same way). Host only: the guest never runs snap().
-function conceptReadSnap() {
-  if (!oxOn(ROUTE_TECH) || !recs || !sT || !sB) return;
-  const T = ROUTE_TECH, real = shellKey(coverage);
-  let hi = 0; for (const s of [sT, sB]) if (!s.blitz && s.x > los + T.convHiYd * YL) hi++;
-  const shown = hi >= 2 ? 'c2' : hi === 1 ? (real === 'c1' || real === 'c3' ? real : 'c3') : 'c0';
-  for (const r of recs) {
-    const n = r.cvN; if (!n || !r.route || r.teBlock || r.hasBall || !CONV_OUT[n].some(q => q.pts === r.route.pts)) continue;
-    const awr = rtSkill(diffAwrZ(r, rz(r, 'awr'))), miss = Math.random() < (1 - awr) * T.convMiss;
-    let lev = 0;
-    if (n === 'choice') { let d = null; for (const x of back7) if (x && x.man === r) d = x;
-      if (d) { const mid = Math.sign(MID - r.y) || 1; lev = Math.sign(d.y - r.y) === mid ? -1 : 1; if (miss) lev = -lev; } }
-    const rt = conceptRoute(n, miss ? shown : real, lev);
-    r.cvMiss = miss && (n === 'choice' ? lev !== 0 : shown !== real);
-    if (rt === r.route) continue;
-    const s = sides.find(q => q.recs.includes(r)); if (!s) continue;
-    setPath(r, routeTag(rt), s.dir);
-    const P = r.path, a = P.length > 1 ? P[P.length - 2] : [r.x, r.y], b = P[P.length - 1], l = Math.hypot(b[0] - a[0], b[1] - a[1]) || 1;
-    r.cont = { x: (b[0] - a[0]) / l, y: (b[1] - a[1]) / l };
-  }
-}
+function conceptRoute(n) { return ROUTES[n] || ROUTES.hitch; }   // a route name -> its route (v0.88: no option routes: the art is the route)
 function conceptBust(s, row, L) {   // a call one level over his head: ONE man runs it a little wrong
   if (row.lv <= L) return;
   const qw = traitOn((STAFF[MATCH.you] || STAFF.KC).oc, 'Quarterback Whisperer') ? 0.5 : 1;
@@ -1977,7 +1950,7 @@ function assignRoutesOnce() {
     s.cRow = null; s.cFront = false;
     if (full) {
       const R = s === front ? full.full.front : full.full.back;
-      combo = { name: full.name, list: s.recs.map((r, i) => conceptRoute(R[Math.min(i, R.length - 1)])), cv: s.recs.map((r, i) => CONV_NAMES[R[Math.min(i, R.length - 1)]] ? R[Math.min(i, R.length - 1)] : null) };
+      combo = { name: full.name, list: s.recs.map((r, i) => conceptRoute(R[Math.min(i, R.length - 1)])) };
       s.beats = full.beats; s.cRow = full; s.cFront = s === front;
     } else if (ox && s.recs.length > 1) {
       const c = conceptSidePick(s.recs.length === 2 ? 2 : 3, L, comboW);
@@ -1997,7 +1970,7 @@ function assignRoutesOnce() {
       s.beats = c.beats || [];
     }
     s.combo = combo.name + (livePoor(combo.name) ? '  (poor fit)' : '');
-    s.recs.forEach((r, i) => { setPath(r, combo.list[i], s.dir); r.cvN = combo.cv ? combo.cv[i] : null; });
+    s.recs.forEach((r, i) => { setPath(r, combo.list[i], s.dir); });
     // two slants side by side: the outside man takes his stem out first, then cuts in behind the inside man for spacing
     // tight ends do their own thing: stay in and block the edge, or release into a route
     // from the receiver tree
@@ -2071,7 +2044,8 @@ function assignRoutesOnce() {
       const P = (dx, dy) => [rb.x + dx * YL, clampRouteY(rb.y + dy * YD * side)];
       if (oxOn(SCREEN2)) {   // (route job: he settles facing the QB inside the numbers, never drifting onto the sideline paint)
         const yIn = y => Math.max(Y_MIN + SCREEN2.swingIn * YD, Math.min(Y_MAX - SCREEN2.swingIn * YD, y));
-        rb.path = [P(-0.4, 4), P(-0.5, 8.5), P(-0.6, SCREEN2.swingYd)]; for (const q of rb.path) q[1] = yIn(q[1]);
+        const sw = SCREEN2.swingYd, sb = SCREEN2.swingBack;   // (v0.87: a short arc out and back, then he settles)
+        rb.path = [P(-0.55 * sb, 0.4 * sw), P(-0.9 * sb, 0.75 * sw), P(-sb, sw)]; for (const q of rb.path) q[1] = yIn(q[1]);
         rb.path.push([rb.path[2][0], rb.path[2][1]]);   // (kept 4 long for the cont below)
         rb.route = { pts: [], stop: true, screen: true };
       } else {
@@ -2087,11 +2061,13 @@ function assignRoutesOnce() {
 // v0.82 (OC_LV): the back's pass route out of the backfield. The run design (runLane, scheme, runSide, runName) stays as it is for handoff(); his first steps follow
 // the run lane for OC_LV.rbMesh yd (a handoff in that window meets him exactly where it always did), then he breaks into the concept's back route, else one
 // from OC_LV.rbW, to the open side. The art shows this route, never a run arrow.
+const RB_P0 = { x: 0, y: 0 };   // (A5: where the back's pass route started, rbPassRoute; read by handoff)
 function rbPassRoute() {
   const row = ocCall && ocCall.row, cn = row ? (row.full ? row.full.rb : row.rb) : null;
   let R = cn ? rbRouteOf(cn) : null;
   if (!R) { let t = 0; for (const k in OC_LV.rbW) t += OC_LV.rbW[k]; let v = Math.random() * t; for (const k in OC_LV.rbW) { v -= OC_LV.rbW[k]; if (v <= 0) { R = rbRouteOf(k); break; } } }
   if (!R) return;
+  RB_P0.x = rb.x; RB_P0.y = rb.y;
   const run = rb.path, x0 = rb.x, y0 = rb.y, [lx, ly] = run[0], L = Math.hypot(lx - x0, ly - y0) || 1, k = Math.min(1, OC_LV.rbMesh * YD / L);
   const mx = x0 + (lx - x0) * k, my = y0 + (ly - y0) * k;
   const n0 = sides.length > 1 ? sides[0].recs.length : 0, n1 = sides.length > 1 ? sides[1].recs.length : 0;
@@ -2149,10 +2125,11 @@ function blitzWalk(dt) {
   if (state !== 'pre' || tut || (kickoff && kickoff.forming) || coverage === GOAL_LINE) return;
   if (allPlayers().some(p => p.fmTo)) return;   // (still lining up)
   blitzWalkT += dt;
+  if (BLITZ_WALK.on) bwWalk(dt);   // (v0.88: per-man plans)
   if (blitzWalkT < BLITZ_DISGUISE.walk.delay * (aiOff() ? 1 : diffX('disg'))) return;   // (CPU DISGUISE: shows it later)
   for (const d of back7) {
     const w = d.blitzShow;
-    if (!d.blitz || !w || d.action || (d === ud && typeof udCtl === 'function' && udCtl(d))) continue;
+    if (!d.blitz || !w || d.bwP || d.action || (d === ud && typeof udCtl === 'function' && udCtl(d))) continue;
     d.walked = true;
     const px = d.x, py = d.y, gx = w.x - d.x, gy = w.y - d.y, L = Math.hypot(gx, gy), st = BLITZ_DISGUISE.walk.speed * YD * dt;
     if (L > 1) { const k = Math.min(1, st / L); d.x += gx * k; d.y += gy * k; d.face = -1; setVelocity(d, px, py, dt); }
@@ -2164,7 +2141,7 @@ const BLITZ_PRE = { lb: 3.5, s: 4, cb: 3.5, show: 2, edgeY: 6, edgeOut: 1.2, slo
 const DEF_SPACE = { zone: 9, depth: 4, pos: 3.5, iters: 3, rd: { deep: 5, under: 3.5, min: 2, share: 1 } };   // rd = DEF_CALLS zone depth sizes (yd): deep, underneath (max), min, share = yd an underneath zone may reach past the deep floor   // alignDefense spacing: same-level zone landmarks (within depth yd of each other) at least zone yd apart across; pre-snap spots at least pos yd apart
 function alignDefense() {
   const top = sides[0].recs, bot = sides[1].recs;
-  blitzWalkT = 0; for (const d of back7) { d.blitzShow = null; d.walked = false; }
+  blitzWalkT = 0; for (const d of back7) { d.blitzShow = null; d.walked = false; d.bwP = null; }
   dl.forEach((d, i) => { d.dropZone = false; d.zone = null; d.y = MID + [-SPLITS.de, -SPLITS.dt, SPLITS.dt, SPLITS.de][i] * YD; });   // (a re-align after an audible starts from the line again)
   const set = (p, x, y, zone) => { if (p.blitzCov) { p.cov /= p.blitzCov; p.blitzCov = 0; } p.x = los + x * YL; p.y = y; p.zone = zone; p.svx = p.svy = 0; p.turned = false; p.hips = 'square'; p.hipSide = 0; p.hipWant = null; p.zoneSince = 0; p.passOff = 0; p.matchAt = 0; p.recTurn = 0; p.headTo = 'qb'; p.lookAt = null; p.blitz = false; p.man = null; p.coverOn = null; p.carrying = null; p.angleErr = 0; p.mom = 0; p.hx = undefined; p.eyes = null; p.hsx = null; p.breakFx = null; p.fightOn = null; p.gapY = null;
     p.biteUntil = 0; p.biteV = null; p.readOn = null; p.readUntil = 0; p.lungeY = 0; p.attacked = false; };
@@ -2603,8 +2580,17 @@ function dcFits(C) {
 }
 
 // a blitzer with a peel (DEF_CALLS 'peel') turns and runs with the back once the back has leaked out on his side; true = he left the rush
+function dcLaneFree(r) {   // (no blocker within 1.2 yd of the line from him to the QB)
+  const ax = r.x, ay = r.y, bx = qb.x - ax, by = qb.y - ay, l2 = bx * bx + by * by || 1, R = 1.2 * YD;
+  const chk = o => { if (!o || o === qb || o.team !== 'off') return false; const u = ((o.x - ax) * bx + (o.y - ay) * by) / l2; if (u <= 0 || u >= 1) return false; return Math.hypot(o.x - ax - u * bx, o.y - ay - u * by) < R; };
+  for (let i = 0; i < ols.length; i++) if (chk(ols[i])) return false;
+  for (let i = 0; i < recs.length; i++) if (chk(recs[i])) return false;
+  return !chk(rb);
+}
 function dcPeel(r) {
   if (r.peeled || !rb || !rb.route || rb.protect || (state !== 'drop' && state !== 'pocket')) return false;
+  { const dq = Math.hypot(r.x - qb.x, r.y - qb.y);   // (never peels once he is on the QB: inside qbYd, or a free lane to him inside laneYd)
+    if (dq < DCALL.peel.qbYd * YD || (dq < DCALL.peel.laneYd * YD && dcLaneFree(r))) return false; }
   if (prOn(POS_RULES.peel)) {   // (POS_RULES: a snap read only: the back releasing to his side early is taken from in front; after the window or across the line he rushes for good)
     if (clock > DCALL.peel.t * (1 + POS_RULES.peel.late * (1 - 2 * prSkill(r))) || r.x < los) { r.peel = false; return false; }
     const s = Math.sign(r.y - qb.y) || 1;
@@ -2628,14 +2614,98 @@ function dcDisguise() {
     else if (deep.length === 2) { const dn = Math.random() < 0.5 ? sT : sB, up = dn === sT ? sB : sT; dn.x = los + X.downX * YL; dn.y = dn === sT ? fromTop(X.downY) : fromBot(X.downY); up.x = los + X.oneX * YL; up.y = MID; }
   }
   const blz = back7.filter(d => d.blitz), lbs = [lbW, lbM, lbS].filter(d => !d.blitz && !d.man && d.zone && !d.zone.deep);
-  const fake = d => { d.dsgFake = true; d.x = los + X.showX * YL; d.y = MID + (Math.sign(d.y - MID) || 1) * X.gapY * YD; };
+  const fake = d => { d.dsgFake = true; if (BLITZ_WALK.on && !tut) { d.bwGx = los + X.showX * YL; d.bwGy = MID + (Math.sign(d.y - MID) || 1) * X.gapY * YD; return; } d.x = los + X.showX * YL; d.y = MID + (Math.sign(d.y - MID) || 1) * X.gapY * YD; };
   if (!blz.length) {   // show blitz and drop out (more of it early: learning how they protect)
     if (lbs.length && Math.random() < X.show * (early ? X.learnK : 1) * sk(lbs[0])) { fake(lbs[Math.floor(Math.random() * lbs.length)]); if (early) M.shows++; }
   } else {
-    if (Math.random() < X.hide) for (const d of blz) { d.blitzShow = null; d.dsgHide = true; }   // show nothing and bring it
+    if (!(BLITZ_WALK.on && !tut) && Math.random() < X.hide) for (const d of blz) { d.blitzShow = null; d.dsgHide = true; }   // show nothing and bring it
     for (const d of blz) if (d.role === 'S' && abilOn(d, 'lateRotation')) { d.blitzShow = null; d.dsgHide = true; }   // (v0.82 Late Rotation: no tell; a deep one also reads as two-high to the CPU QB: cpu2Shell)
     const side = Math.sign(blz.reduce((s, d) => s + d.y - MID, 0)) || 1, other = lbs.filter(d => Math.sign(d.y - MID) === -side);
     if (other.length && Math.random() < X.bluff) fake(other[0]);   // bluff the other side so the line slides there
+  }
+  bwPlans();
+}
+// v0.88: one walk plan per blitzer / bluffer (BLITZ_WALK), each with his own delay (slots in a hashed order) and speed; 'none' = a blitzer with no tell (dsgHide)
+function bwPlans() {
+  const B = BLITZ_WALK; if (!B.on || tut || coverage === GOAL_LINE) return;
+  const dc = dcCoach(), st = Math.max(0.6, Math.min(1.4, (dc && dc.stars || 3) / 3)), pid = +runPid || 0, walk = [];
+  for (const d of back7) {
+    if (!d || !(d.blitz || d.dsgFake) || (d === ud && typeof udCtl === 'function' && udCtl(d))) continue;
+    const rk = d.role === 'S' ? 's' : d.role === 'CB' ? 'cb' : 'lb', W = B.w[rk], sk = Math.max(0, Math.min(1, (0.5 + 0.25 * rz(d, 'cov')) * st));
+    let tot = 0; for (const k of BW_KEYS) if (!(d.dsgFake && k === 'none')) tot += W[k] * (1 + (B.sharp[k] - 1) * sk);
+    let r = bwH(pid, d.num, 1) * tot, P = 'creep';
+    for (const k of BW_KEYS) { if (d.dsgFake && k === 'none') continue; r -= W[k] * (1 + (B.sharp[k] - 1) * sk); if (r <= 0 && W[k] > 0) { P = k; break; } }
+    if (d.blitz && d.role === 'S' && abilOn(d, 'lateRotation')) P = 'none';
+    const hx = d.x, gy = d.dsgFake ? d.bwGy : d.blitzShow ? d.blitzShow.y : d.y, gl = d.dsgFake ? d.bwGx : los + B.gapX[rk] * YL;
+    d.bwP = P; d.bwA = null; d.bwHx = hx; d.bwHy = d.y; d.bwGy = gy; d.walked = false;
+    d.bwGx = Math.min(hx, P === 'mug' ? Math.min(gl, los + B.mugX[rk] * YL) : P === 'creep' ? hx + (gl - hx) * B.creepShare : P === 'roll' ? Math.max(gl, los + B.rollX * YL) : gl);
+    if (P === 'creep') d.bwGy = d.y + (gy - d.y) * B.creepShare;
+    d.bwV = B.speed[0] + (B.speed[1] - B.speed[0]) * bwH(pid, d.num, 2);
+    if (d.blitz) { d.dsgHide = P === 'none'; d.blitzShow = null; }
+    if (P !== 'none') walk.push(d);
+  }
+  const ord = d => bwH(pid, d.num, 3) + (d.bwP === 'mug' ? -1 : d.bwP === 'creep' || d.bwP === 'roll' ? 1 : 0);   // (muggers early, creepers / rollers late)
+  walk.sort((a, b) => ord(a) - ord(b));
+  let trv = 0; for (const d of walk) trv = Math.max(trv, Math.hypot(d.bwGx - d.x, d.bwGy - d.y) / (d.bwV * YD));
+  walk.forEach((d, i) => {   // slots on the ARRIVAL: each man's start = his slot minus his own walk, so two rarely arrive together
+    const at = B.delay0 + trv + i * B.gap + bwH(pid, d.num, 4) * B.jit + (d.bwP === 'creep' ? B.creepLate : d.bwP === 'roll' ? B.rollLate : 0);
+    d.bwD = Math.max(0, at - Math.hypot(d.bwGx - d.x, d.bwGy - d.y) / (d.bwV * YD));
+  });
+}
+// v0.88 (BLITZ_CALL): the QB's blitz read happens before the snap, for both QBs. One roll per back-seven man, a wait after he first shows; a read = BLITZ!,
+// the QB points at him (bpArm), the back's play art becomes a pickup (rb.qcI, 08) and he slides toward him. A receiver's finished, right blitz point sets his
+// hot route now too (bptConvert), so his art redraws before the snap. Host only (the guest never steps 'pre'); a snap before a man's roll = not read.
+const QBC = { pid: -1, t: 0, on: false };
+function qbCallTick(dt) {
+  if (!BLITZ_CALL.on || state !== 'pre' || !back7 || !rb || !qb || !recs) return;
+  if (QBC.pid !== runPid) {
+    QBC.pid = runPid; QBC.t = 0; QBC.on = false;
+    for (const d of back7) if (d) { d.qbRead = false; d.qcS = -1; d.qcR = false; }
+    for (const p of recs) p.qcCv = 0; rb.qcCv = 0; rb.qcI = -1; qb.bpI = -1;
+  }
+  QBC.t += dt;
+  if (tut || pracLive() || (kickoff && kickoff.forming)) return;
+  if (oxOn(BLITZ_PT)) for (let n = -1; n < recs.length; n++) {
+    const p = n < 0 ? rb : recs[n];
+    if (p && p.bpI >= 0 && p.bpOk && !p.qcCv && QBC.t >= (p.bpD || 0) + BPA.end) { p.qcCv = 1; bptConvert(p); if (p === rb && rb.assign) rb.qcI = back7.indexOf(rb.assign); }
+  }
+  if (QBC.on || rb.split || allPlayers().some(p => p.fmTo)) return;
+  const awr = attr5(qb, 'awr', null), stars = qb.src && qb.src.stars ? qb.src.stars : 2, R = BLITZ_READ;
+  const acc = Math.max(R.floor, Math.min(R.max, awr != null ? R.base + R.perAwr * (awr - R.awrFrom) : R.base + R.perStar * (stars - 1)));
+  const a01 = Math.max(0, Math.min(1, 0.5 + 0.25 * diffAwrZ(qb, rz(qb, 'awr')))), wait = BLITZ_PT.late + (BLITZ_PT.early - BLITZ_PT.late) * a01;
+  for (const d of back7) {
+    if (!d || d.qcR) continue;
+    const near = d.role !== 'CB' && d.x - los < R.depth * YL;
+    if (!(near || ((d.blitz || d.dsgFake) && d.walked) || (d.blitz && d.dsgHide && QBC.t > BLITZ_CALL.noneT))) continue;
+    if (d.qcS < 0) d.qcS = QBC.t;
+    if (QBC.t - d.qcS < wait) continue;
+    d.qcR = true;
+    if (Math.random() < (d.blitz ? acc * (d.dsgHide ? DCALL.dis.hideRead : 1) : (d === ud && defLive() ? acc : (1 - acc) * R.bait))) { qbCall(d); break; }
+  }
+}
+function qbCall(d) {   // the call stands: a bluffer who backs out has won (the back stays in for nobody)
+  QBC.on = true; d.qbRead = true;
+  popup(qb, 'BLITZ!', '#ffd94a');
+  rb.protect = true; rb.passBlock = true; rb.assign = d; rb.qcI = back7.indexOf(d);
+  qb.bpI = rb.qcI; qb.bpD = QBC.t;   // (he points: bpArm's arm out + two helmet taps)
+  rb.y += Math.sign(d.y - rb.y) * Math.min(Math.abs(d.y - rb.y), BLITZ_CALL.shift * YD);
+}
+function bwWalk(dt) {   // (from blitzWalk, before the snap: each planned man on his own delay; never the man you steer)
+  const B = BLITZ_WALK, dk = aiOff() ? 1 : diffX('disg'), t = blitzWalkT;
+  for (const d of back7) {
+    const P = d && d.bwP; if (!P || P === 'none' || d.action || (d === ud && typeof udCtl === 'function' && udCtl(d))) continue;
+    const u = t - d.bwD * dk; if (u <= 0) continue;
+    let gx = d.bwGx, gy = d.bwGy, v = d.bwV;
+    if (P === 'creep') gy += Math.sin(u * B.creepHz) * B.creepSide * YD;
+    if (d.bwA != null) {   // at his spot: a mugger bounces on his toes, a sugar man sits then backs out
+      if (P === 'mug') gx += Math.sin(t * B.bounceHz) * B.bounce * YL;
+      else if (P === 'sugar' && t - d.bwA > B.sugarSit) { gx = d.bwHx; gy = d.bwHy; v *= B.backK; }
+    }
+    const px = d.x, py = d.y, ex = gx - d.x, ey = gy - d.y, L = Math.hypot(ex, ey), stp = v * YD * dt;
+    if (L > 1) { const k = Math.min(1, stp / L); d.x += ex * k; d.y += ey * k; d.face = -1; setVelocity(d, px, py, dt); }
+    else { d.vx = d.vy = 0; d.moving = false; }
+    if (d.bwA == null && Math.hypot(d.bwGx - d.x, d.bwGy - d.y) < 0.3 * YD) d.bwA = t;
+    if (!d.walked && Math.hypot(d.x - d.bwHx, d.y - d.bwHy) > 0.5 * YD) d.walked = true;
   }
 }
 function dcMem() { return game.dcMem || (game.dcMem = { shows: 0, slide: 0 }); }   // this game's notes (game is new each newGame)
@@ -2909,7 +2979,7 @@ function audible() {
 function snap(run = false) {
   if (!run && oo && oo.cfg && oo.cfg.kind === 'rb' && state === 'pre') { handoff(); return; }   // (1v1 RB vs LB is only ever a run play)
   if (fmBusy()) return;   // (everyone has to be set first: a formation change is still being run)
-  sideCheck('snap');
+  sideCheck('snap'); game.toLock = false;   // (v0.87: timeouts open again)
   // no play may start with 0:00 on the clock (only a try after a score)
   if (game.secs <= 0 && patMode === null && !tut && !game.over) { checkQuarterEnd(); if (game.pendingQuarter || game.over) return; }
   if (preSnap && !tut && !exhibition) { preSnap.game.timeouts = game.timeouts; preSnap.play = playCfg(); }   // (the call as it stands at the snap: audibles, hot routes)
@@ -2917,7 +2987,6 @@ function snap(run = false) {
   if (state === 'pre' && patMode === null && flagPreSnap()) return;   // (v0.68: a false start / offside: dead ball, no play)
   state = 'drop';
   clock = 0;
-  conceptReadSnap();   // (route job: conversions / choice read the look at the snap)
   if (SL.on) slFreeze();   // (a crew walk still going stops where it is: nobody on the sideline moves during a play unless he's hit)
   qb.coast = null;
   pstSnap();
@@ -2933,8 +3002,10 @@ function snap(run = false) {
   // the QB reads your man creeping up to the line as a blitz (a sharper QB more often): the back stays in to pick him up
   // (either QB: a backer or safety on the line, or a blitz coming, is read by the QB's AWARENESS. A real blitzer is picked up with that chance; a man who only looks
   //  like one - lined up on the line in a zone, or the one you control creeping up - fools a less aware QB some of the time. What he reads, the protection answers)
-  for (const d of back7) d.qbRead = false;
-  if (!run && !tut && !rb.split && back7.some(d => d.blitz || (d.role !== 'CB' && d.x - los < BLITZ_READ.depth * YL))) {
+  const qc = BLITZ_CALL.on && QBC.pid === runPid;   // (v0.88: the read was made before the snap)
+  if (!qc) for (const d of back7) d.qbRead = false;
+  if (qc) { if (!run && !tut && !rb.split) { readBlitz = back7.some(d => d.qbRead); dcMemNote(); } }
+  else if (!run && !tut && !rb.split && back7.some(d => d.blitz || (d.role !== 'CB' && d.x - los < BLITZ_READ.depth * YL))) {
     const awr = attr5(qb, 'awr', null), stars = qb.src && qb.src.stars ? qb.src.stars : 2;
     const acc = Math.max(BLITZ_READ.floor, Math.min(BLITZ_READ.max, awr != null ? BLITZ_READ.base + BLITZ_READ.perAwr * (awr - BLITZ_READ.awrFrom) : BLITZ_READ.base + BLITZ_READ.perStar * (stars - 1)));
     for (const d of back7) {
@@ -2989,7 +3060,10 @@ function handoff() {
     passProt = null;
   }
   const swing = !!(rb.route && rb.route.screen && rb.path.length);   // his route was a swing: he runs it as an outside run
-  if (rb.route && rb.route.rbPass) { rb.path = rb.runLane.map(p => [...p]); if (rb.runName) rb.routeName = rb.runName; }   // (v0.82: his pass route was the art; the run design comes back)
+  let rbFree = false;   // (A5: your back already out on his pass route when you click him = he takes it where he is and runs free, no run art)
+  if (rb.route && rb.route.rbPass && !aiOff()) rbFree = Math.hypot(rb.x - RB_P0.x, rb.y - RB_P0.y) > (OC_LV.rbMesh + OC_LV.freeYd) * YD;   // (past the stretch his route shares with the run lane)
+  if (rbFree) { rb.path = [[rb.x, rb.y], [rb.x + 4 * YL, rb.y]]; if (rb.runName) rb.routeName = rb.runName; }
+  else if (rb.route && rb.route.rbPass) { rb.path = rb.runLane.map(p => [...p]); if (rb.runName) rb.routeName = rb.runName; }   // (v0.82: his pass route was the art; the run design comes back)
   rb.route = null;
   rb.hole = null;
   rb.awaiting = true;
@@ -3065,7 +3139,7 @@ function handoff() {
   state = 'run';
   // the designed path: outside runs are pitched to him on the way to the edge; inside runs
   // (or a back too far away for a clean mesh) follow the lane after the handoff
-  rb.lane = swing ? rb.path.map(p => [...p]) : rb.runLane;
+  rb.lane = rbFree ? null : swing ? rb.path.map(p => [...p]) : rb.runLane;
   rb.laneLeg = 0;
   // pitched: a swing, the toss sweep, pin & pull, an old-style outside run (no playbook: the tutorial / 1v1), a back lined up too wide to hand it to, or any
   // handoff that can't be made in stride (meshPlan: his path runs away from the QB). Everything else is handed off on the move, the stretch included

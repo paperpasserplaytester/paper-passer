@@ -32,7 +32,7 @@ const handLat = (p, vy) => Math.max(-1, Math.min(1, (vy == null ? p.vy || 0 : vy
 function maxThrow(dx, dy) {
   const d = Math.hypot(dx, dy) || 1, ux = dx / d, uy = dy / d;
   const arm = 1 + RATE_K.armRange * rz(thrower(), 'pow');   // (throw power rating: a big arm goes much further; a weak one is cushioned)
-  let m = MAX_THROW * (0.6 + 0.4 * Math.max(0, ux)) * (arm >= 1 ? Math.min(arm, ARM_RANGE.max) : Math.max(ARM_RANGE.min, 1 - (1 - arm) * ARM_RANGE.low));
+  let m = ftRangeK() * MAX_THROW * (0.6 + 0.4 * Math.max(0, ux)) * (arm >= 1 ? Math.min(arm, ARM_RANGE.max) : Math.max(ARM_RANGE.min, 1 - (1 - arm) * ARM_RANGE.low));
   m *= cpuDK(thrower(), 'cpuArm');   // (CPU QB ARM: the computer's QB only; ARM_RANGE caps above)
   if (xfOn(thrower(), 'armCannon')) m += XFX.armCannon * YL;
   // uses his eased velocity (qb.rvx/rvy), so the range shrinks gradually as he gets moving rather than snapping
@@ -1288,7 +1288,7 @@ const ballInBounds = c => {
 // a runner already laid out on the turf from his own dive stays lying there when he is touched (never stood up for the fall)
 const TACKLE_WET = { push: 0.35, time: 0.2 };   // a tackle's slide on a slick field: x(1 + push*P) the distance, x(1 + time*P) as long (P = rain + snow weight, wxP)
 const onTurfDive = c =>c.action === 'dive' && c.act && c.act.pt != null;
-function wrapTackle(c, d) {
+function wrapTackle(c, d, rnd = Math.random) {   // (rnd: the sack passes a hash stream, sackRnd, so its looks roll no Math.random)
   if (onTurfDive(c)) { c.vx = c.vy = 0; return; }
   const clasped = d && d.action === 'clasp';
   if (d && d.action === 'dive' && d.tkStyle === 'hug' && !d.isKicker) return tkTackle(c, d, 'hug');   // chest to chest, driven over backward
@@ -1297,7 +1297,7 @@ function wrapTackle(c, d) {
   c.action = 'down';
   if (clasped) {
     // tripped up by the man hanging on his ankle: feet stop, the rest of him pitches forward
-    c.act = { t: 0, fall: true, back: false, side: 0, fallTime: 0.38, twist: (Math.random() - 0.5) * 0.5,
+    c.act = { t: 0, fall: true, back: false, side: 0, fallTime: 0.38, twist: (rnd() - 0.5) * 0.5,
               vx: c.vx * 0.5, vy: c.vy * 0.5, slide: 0.35, angle: Math.atan2(c.vy, c.vx || c.face) };
     fallLookPick(c);   // (v0.83 looks only: tripped)
     d.action = 'down'; d.act = { t: 0, angle: d.act.angle }; d.tackling = false; d.z = 0;
@@ -1325,9 +1325,9 @@ function wrapTackle(c, d) {
   // gator roll: he wraps the ankles and rolls, sweeping the legs out sideways
   // (a diving tackler picked his tackle when he launched it: only a dive picked as a gator roll turns into one, so a wrap-up dive
   //  never switches into a second animation at contact; a man arriving on his feet still rolls the dice here)
-  const gator = d && !d.isKicker && (d.action === 'dive' ? d.tkStyle === 'gator' : oo && oo.force.tackle ? oo.force.tackle === 'gator' : Math.random() < (headOn ? GATOR.front : GATOR.other));
+  const gator = d && !d.isKicker && (d.action === 'dive' ? d.tkStyle === 'gator' : oo && oo.force.tackle ? oo.force.tackle === 'gator' : rnd() < (headOn ? GATOR.front : GATOR.other));
   if (gator) {
-    const dir = Math.sign(ny) || (Math.random() < 0.5 ? 1 : -1);
+    const dir = Math.sign(ny) || (rnd() < 0.5 ? 1 : -1);
     c.act = { t: 0, fall: true, back: false, side: 0, fallTime: 0.42, twist: 0, gator: true,   // (he rolls over with the tackler: same roll, same clock)
               vx: nx * 0.5, vy: ny * 0.4 + dir * GATOR.roll * 0.8, slide: GATOR.time, angle: Math.atan2(ny, nx || c.face) };
     const ol = Math.hypot(ox, oy) || 1;
@@ -1342,7 +1342,7 @@ function wrapTackle(c, d) {
   }
   c.act = { t: 0, fall: true, back, side: fromSide ? Math.sign(ny) || -Math.sign(oy) : 0,
             fallTime: Math.max(TACKLE_FALL.fast, Math.min(TACKLE_FALL.slow, TACKLE_FALL.slow - drive / (12 * YD) * (TACKLE_FALL.slow - TACKLE_FALL.fast))),
-            twist: fromSide ? 0 : Math.max(-0.5, Math.min(0.5, ny / (8 * YD))) * (Math.random() < 0.5 ? 1 : 0.6),
+            twist: fromSide ? 0 : Math.max(-0.5, Math.min(0.5, ny / (8 * YD))) * (rnd() < 0.5 ? 1 : 0.6),
             // a side hit carries him sideways with the tackler; otherwise he slides along the combined momentum
             vx: nx * TACKLE_FALL.push * (1 + TACKLE_WET.push * wxP()), vy: ny * (fromSide ? TACKLE_FALL.sideCarry : TACKLE_FALL.push) * (1 + TACKLE_WET.push * wxP()),   // (rain / snow: they slide on further, more in snow, off both men's momentum)
             slide: TACKLE_FALL.slideTime * (1 + TACKLE_WET.time * wxP()) * wxSlideK(), angle: Math.atan2(ny, nx || c.face) };
@@ -1577,6 +1577,11 @@ function sackCall() {
   if (rec && !rec.replaying) rec.big = true;
   crowdCheer(SACK_CROWD, crowdDefFav(), false, true);
 }
+// v0.88: the sack's looks roll from this hash stream (wrapTackle's rnd), never Math.random: T-SAME unchanged
+const SKR = { r: null, n: 0 };
+function sackRnd() { return tlH(runPid, (qb && qb.num) | 0, ((SKR.r && SKR.r.num) | 0) + 301 + SKR.n++); }
+// one pick: a QB-only sack look where the hit calls for one (mid-throw, from behind, low...), else a tackle look like any carrier's
+function sackLook(q, r, thr) { if (!sackLookPick(q, r, thr)) tkLookPick(q, r, false); }
 function sack(r) {
   if (ucShield()) return;   // (still taking the snap under center: he gets there a beat later)
   if (tut && udCtl(r)) tutEvent('dblitz', 'dline');
@@ -1608,7 +1613,7 @@ function sack(r) {
     sackCall();   // (popup() clears the banner: SACK! goes back up after BOOM!)
     if (Math.random() < QB_HIT.fumble * blindMult * strip * rm(r, 'tck', 'fumble')) { qb.vx = hx / hl * 3 * YD; qb.vy = hy / hl * 3 * YD; return fumble(qb, true); }
   } else {
-    qb.act = { t: 0, fall: true, back: true, vx: 0, vy: 0, angle: Math.PI };
+    SKR.r = r; SKR.n = 0; wrapTackle(qb, r, sackRnd);   // (v0.88 looks only: the same pair as any tackle: the rusher pinned to him, the QB driven down the way he was hit; hash rolls, no Math.random)
     // strip sack: he takes the QB down with one arm and punches at the ball with the other
     if (Math.random() < STRIP.trySack * Math.min(3, strip)) {
       r.act.punch = true;
@@ -1619,7 +1624,7 @@ function sack(r) {
       }
     }
   }
-  sackLookPick(qb, r, !!aim || !!(r.act && r.act.punch));   // (v0.83 looks only: hash picks)
+  sackLook(qb, r, !!aim || !!(r.act && r.act.punch));   // (looks only: a sack look or a tackle look, hash picks)
   endPlay(`${big ? 'BOOM!  ' : ''}SACKED by ${who(r)}! -${Math.round((los - qb.x) / YL)} yds`, qb.x);
 }
 

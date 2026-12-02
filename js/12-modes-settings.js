@@ -177,8 +177,8 @@ const mvX = (() => {
     const beh = id === 'blindFold', side = id === 'wrapSling'; Object.assign(A, { face: 1, hasBall: true }); ball.tucked = true;
     B.face = beh ? 1 : -1; B.x = A.x + (beh ? -1.2 : side ? 0.2 : 1.2) * YD; B.y = A.y + (side ? 1.2 * YD : 0); if (side) B.face = 1;
     at(A, t0, () => {
-      A.action = 'down'; A.act = { t: 0, fall: true, back: !beh, side: 0, fallTime: 0.45, vx: (beh ? 2 : -1.5) * YD, vy: 0, angle: beh ? 0 : Math.PI };
-      if (id === 'ankleUp') { B.action = 'down'; B.act = { t: 0, fall: true, back: false, side: 0, fallTime: 0.3, vx: 0, vy: 0, angle: 0 }; } else startDive(B, A.x, A.y, 0.2, 0.95 * YD);
+      if (id === 'ankleUp') { A.action = 'down'; A.act = { t: 0, fall: true, back: !beh, side: 0, fallTime: 0.45, vx: -1.5 * YD, vy: 0, angle: Math.PI }; B.action = 'down'; B.act = { t: 0, fall: true, back: false, side: 0, fallTime: 0.3, vx: 0, vy: 0, angle: 0 }; }
+      else { startDive(B, A.x, A.y, 0.2, 0.95 * YD); SKR.r = B; SKR.n = 0; wrapTackle(A, B, sackRnd); }   // (v0.88: the game's own sack pairing)
       const f0 = MOVE_LOOK.force.sack2; MOVE_LOOK.force.sack2 = id; try { sackLookPick(A, B, id === 'armChop'); } finally { MOVE_LOOK.force.sack2 = f0; } }); };
   // v0.83 tackle / fall / get-up looks (TACKLE_LOOK.force / .fall pinned for the one call; the game's own wrapTackle / fallLookPick / getUp)
   const tkl = id => (A, B) => {
@@ -1383,7 +1383,7 @@ const WX_X = { force: null,   // test: 'storm' / 'bliz' / 'mud' (heavy rain, fie
           streaks: 2.4, streakLen: 2.2 },   // x wind streak count / length
   ai: { run: 0.22, deep: 0.25, short: 0.5 },   // CPU in extreme weather: + run share, x deep-shot weight, x short-pass penalty
   sim: { run: 0.18, pass: 0.72, fum: 1.6 },   // simmed drives: + run share, x pass gains, x fumbles
-  look: { pudA: 0.5, mudA: 0.5, flashA: 0.6, flashMs: 260, dark: 0.12, brewDark: 0.1, sock: 1 },   // puddle / mud alpha, flash alpha + fade ms, extra storm darkness, brewing darkness, windsock size
+  look: { pudA: 0.2, pudRing: 0.3, pudGlint: 0.45, pudGlW: 0.07, mudA: 0.5, flashA: 0.6, flashMs: 260, dark: 0.12, brewDark: 0.1, sock: 1 },   // puddle wash alpha (v0.87: 0.5 -> 0.2, see-through), wet ring / glint as shares of it, glint width (YD), mud alpha, flash alpha + fade ms, extra storm darkness, brewing darkness, windsock size
   calmS: 90,   // game s the crowd stays calm after a lightning delay
 };
 const wxExt = () => wxLive() ? (game.wx.ext || null) : null;
@@ -1485,12 +1485,12 @@ function wxPudOne(p, st, px, py) {   // watercolor blots: a darker wet ring, a f
   {
     const rx = wxPudR(p, st), ry = rx * p.e;
     ctx.save(); ctx.translate(px, py); ctx.rotate(p.a);
-    ctx.fillStyle = st >= 4 ? `rgba(80,56,30,${Lk.mudA * 0.7})` : `rgba(28,52,46,${Lk.pudA * 0.6})`;
+    ctx.fillStyle = st >= 4 ? `rgba(80,56,30,${Lk.mudA * 0.7})` : `rgba(28,52,46,${Lk.pudA * Lk.pudRing})`;
     ctx.beginPath(); ctx.ellipse(0, 0, rx * 1.18, ry * 1.2, 0, 0, Math.PI * 2); ctx.fill();
     let s = p.sd + 1; const r = () => (s = (s * 16807) % 2147483647) / 2147483647;
-    ctx.fillStyle = st >= 4 ? `rgba(120,92,60,${Lk.pudA})` : `rgba(120,150,175,${Lk.pudA})`;
+    ctx.fillStyle = st >= 4 ? `rgba(120,92,60,${Lk.mudA})` : `rgba(120,150,175,${Lk.pudA})`;
     for (let j = 0; j < 3; j++) { ctx.beginPath(); ctx.ellipse((r() - 0.5) * rx * 0.3, (r() - 0.5) * ry * 0.3, rx * (0.7 + 0.25 * r()), ry * (0.7 + 0.25 * r()), (r() - 0.5) * 0.4, 0, Math.PI * 2); ctx.fill(); }
-    ctx.strokeStyle = `rgba(230,240,255,${Lk.pudA * 0.9})`; ctx.lineWidth = 0.12 * YD; ctx.lineCap = 'round';
+    ctx.strokeStyle = `rgba(230,240,255,${Lk.pudA * Lk.pudGlint})`; ctx.lineWidth = Lk.pudGlW * YD; ctx.lineCap = 'round';
     ctx.beginPath(); ctx.ellipse(-rx * 0.15, -ry * 0.2, rx * 0.5, ry * 0.4, 0, Math.PI * 1.1, Math.PI * 1.6); ctx.stroke();
     ctx.restore();
   }
@@ -3662,6 +3662,7 @@ let tour = null;
 // the tour's sticky note: sized to its short line (minW..maxW px), hand font px / line height, the long MORE text in its own size; tilt rad;
 // hand = the pointing hand / cursor on the first lit rect (bob px, rate ms a swing, gap px off the rect), doWait = s a done `do` step stays before moving on
 function upgWaiting() { let n = 0; for (const p of (season && ROSTER[season.team]) || []) n += p.upg || 0; return n; }   // (upgrades waiting on your team)
+function cardLite() { return cardAttrOnly() || !unlOn('card'); }   // (A15: year 1 before game 2: the card has no bio, status, KR / HOF ribbons or HIT)
 function cardAttrOnly() { const st = tour && tour.steps[tour.i]; return !!(st && st.attrOnly); }   // (the roster intro: the player page shows only his five skills)
 const TOUR_HIDE = { rosterMeet: true };   // (tour steps kept in the table but skipped for now: rosterMeet = "Tap a player to meet him" + his card + "Set starters, or let AUTO pick")
 const TOUR_BOX = { minW: 300, turnW: 336, maxW: 470, font: 25, line: 31, moreFont: 17, moreLine: 23, moreW: 600, tilt: -0.014, paper: '#fff27a', band: '#f2df55', curl: '#e6cf45', shadow: 'rgba(0,0,0,0.25)',
@@ -3808,7 +3809,7 @@ const TOUR_STEPS = {
       more: 'SCHEDULE: every game of the season, with the opponent and the result once it is played. Scroll it with the wheel. The box on the top right holds your credits: games, goals and awards pay them.' },
     { scr: 'home', rev: ['next'], rect: () => homeBigRect('next'), text: 'Scout who\'s next, every week.',
       more: 'SCHEDULE: every game of the season, with the opponent and the result once it is played. Scroll it with the wheel. NEXT GAME: this week\'s opponent, with both teams\' ratings and the forecast. Look here before every game.' },
-    { scr: 'home', rev: ['stand'], rect: () => [STANDINGS_PANEL, AWH_BOX], text: 'Who\'s winning. Who\'s red hot.',
+    { scr: 'home', rev: ['stand'], off: () => !unlOn('sched'), rect: () => [STANDINGS_PANEL, AWH_BOX], text: 'Who\'s winning. Who\'s red hot.',
       more: 'STANDINGS: your division. Click the box to switch to the playoff seeding for your conference. WEEKLY AWARDS: the best offensive and defensive player of the week around the league. Click a card to open him.' },
     { scr: 'home', rev: ['team'], rect: () => homeBigRect('team'), text: 'Tired or grumpy players play worse.',
       more: 'TEAM: your offense and defense star ratings, plus condition and morale. Tired or unhappy players play worse.' },
@@ -3827,7 +3828,6 @@ const TOUR_STEPS = {
     { scr: 'roster', can: () => false, off: () => true, rect: () => [WSD_CP.roster], text: 'EDIT changes your team', more: 'EDIT opens a menu: EDIT TEAM changes names, numbers, colours and players in the workshop binder, COPY TEAM photocopies it onto the workshop desk, EXPORT TEAM saves it to a file.' },
   ],
   rosterIntro: [   // v0.83: after the NEW: ROSTER card. Only ROSTER works, then any card, then just the five skills, then the OFFENSE / DEFENSE switch
-    { scr: 'home', rect: () => HOME_BTNS[2], need: () => false, do: () => results.screen === 'roster', text: 'Open your roster.', more: 'ROSTER holds every player on your team.' },
     { scr: 'roster', enter: () => { rosterView.team = null; rosterView.sel = null; rosterView.page = 0; rosterView.side = 'off'; rosterUI.view = 'simple'; rosterReturn = null; }, rect: () => ROSTER_CARDS.slice(0, 8), need: () => false, do: () => rosterView.sel != null, text: 'Tap any player.', more: 'Each card is one player: his stars, his position and his skills.' },
     { scr: 'roster', attrOnly: true, can: () => rosterView.sel != null, rect: () => CARD, text: 'Bigger shape, better player.', more: 'The shape is his five skills, one point each. The dotted line is an average player at his spot. Tap a point to see what that skill does.' },
     { scr: 'roster', attrOnly: true, rect: () => BACK_BTN, need: () => false, do: () => rosterView.sel == null, text: 'Close him when you are done.', more: 'BACK closes his card.' },
@@ -3947,7 +3947,7 @@ function tourStart(id, replay) {
   if (!results || (!season && !TOUR_FREE.includes(id)) || tour) return;
   const scr = results.screen, steps = TOUR_STEPS[id].filter(s => !s.off || !s.off()).filter(s => id !== 'trade' || scr !== 'tradeb' || s.scr === 'tradeb').filter(s => id !== 'hire' || scr !== 'board' || s.scr === 'board');
   if (!career.tut) career.tut = {};
-  career.tut[id] = true; if (!replay) autosaveSoon();
+  career.tut[id] = true; if (id === 'home' && unlOn('sched')) career.tut.homeSched = true; if (!replay) autosaveSoon();   // (A13: a home tour that already had the schedule boxes)
   tutqOpen('tour:' + id);
   tour = { id, steps, i: 0, btns: {}, saved: { scr, sel: TR.sel, page: TR.page, partner: TR.partner, give: TR.give.slice(), get: TR.get.slice(), tab: TR.tab.slice(), pg: TR.pg.slice() } };
   if (id !== 'negotiate') { TR.sel = null; TR.dd = false; teamPick = null; }   // (the NEGOTIATE popup's tour leaves the page under it alone)
@@ -4010,7 +4010,8 @@ const tutqYear1 = () => tutqOn() && unlLive() && unlYear() === 1;   // (a rookie
 const unlTradeCardOK = () => !tutqOn() || (!!season && unlYear() >= 2 && (season.offseason ? unlYear() > 2 : season.week >= 2));
 function tutqShowUnl(id) { const c = UNLOCKS[id].card; offPopShow({ title: c[0], lines: [c[1]], demo: unlDemo(c[2]), more: c[3], tip: { t: c[4], ico: c[5] }, unl: id, btns: [{ label: 'OK', green: true, on: () => unlCardOK(id) }] }); }
 function unlCardOK(id) { UNL.fx = id; UNL.fxT = uiNow(); const W0 = UNL_WALK[id]; if (W0 && !career.tutOff && !(career.tut && career.tut[W0])) tourStart(W0); }   // (v0.83: a new feature's button lights up, and its walk-through starts right there)
-const UNL_WALK = { roster: 'rosterIntro', upg: 'upgWalk' };
+TOUR_STEPS.homeSched = [TOUR_STEPS.home[0], TOUR_STEPS.home[2]];   // (A13: the schedule / credits and standings / awards steps, played when those boxes arrive after game 2)
+const UNL_WALK = { upg: 'upgWalk' };   // (A15: rosterIntro starts the first time HE opens the roster, tourWatch)
 function tourWatch() {   // the first time a tutorial's screen is open in this franchise
   if (results && results.screen !== 'home') UNL.used = false;   // (a new home visit may show the next unlock card)
   if (!tour && !offPop && !tutqCard() && popQ.length) offPop = popQ.shift();   // (a popup that waited behind a tutorial prompt)
@@ -4019,7 +4020,9 @@ function tourWatch() {   // the first time a tutorial's screen is open in this f
   if (offPop) return;
   if (career.tutOff) return;   // (the questionnaire's SHOW PAGE TOURS: off)
   const t = career.tut || {};
-  if (!t.xp && results.screen === 'home' && xpcOn() && unlOn('sched') && LEAGUE.xpIntro && !UNL.used && season && !season.offseason && xpBank() >= 1 && !coinFly.length) { LEAGUE.xpIntro = 0; UNL.used = true; tourStart('xp'); return; }   // (v0.80: the first time he EARNS XP from a game, in season, as this visit's one new thing)
+  if (!t.xp && results.screen === 'home' && xpcShow() && unlOn('sched') && LEAGUE.xpIntro && !UNL.used && season && !season.offseason && xpBank() >= 1 && !coinFly.length) { LEAGUE.xpIntro = 0; UNL.used = true; tourStart('xp'); return; }   // (v0.80: the first time he EARNS XP from a game, in season, as this visit's one new thing)
+  if (!t.homeSched && t.home && results.screen === 'home' && unlOn('sched') && !UNL.used && !coinFly.length) { UNL.used = true; tourStart('homeSched'); return; }   // (A13: the boxes that arrive after game 2 get their own notes)
+  if (!t.rosterIntro && results.screen === 'roster' && unlLive() && unlOn('roster') && rosterView.sel == null && !rosterView.team) { tourStart('rosterIntro'); return; }   // (A15: the card tour when he opens his roster after game 1)
   if (!t.pencil && results.screen === 'roster' && rosterView.sel && DL_CARD.worn) { tourStart('pencil'); return; }   // (player decline: a worn career pencil)
   if (!t.pracAll && results.screen === 'practice' && PR.tab !== 'fac') tourStart('pracAll');
   else if (!t.prac && results.screen === 'practice' && PR.tab === 'fac') tourStart('prac');
@@ -4073,7 +4076,8 @@ function drawTour() {
   if (!tour) return;
   const st = tour.steps[tour.i], rects = st.rect ? [].concat(st.rect()) : [], pad = 6, now = uiNow(), pulse = 0.5 + 0.5 * Math.sin(now / 260);
   menuMoving = true;   // (the outline pulses and the hand bobs: keep painting)
-  if (tourDo(st) && !tourLocked() && st.do(tour.base)) { if (!tour.doneAt) tour.doneAt = now; else if (now - tour.doneAt > TOUR_BOX.doWait * 1000) { tourGo(tour.i + 1); return; } }
+  if (tourDo(st) && st.do(tour.base)) {   // (A16: a do step moves on when it's done even with need: () => false, which only hides NEXT / SKIP: 'Open your roster' used to stay up for good)
+    if (!tour.doneAt) tour.doneAt = now; else if (now - tour.doneAt > TOUR_BOX.doWait * 1000) { tourGo(tour.i + 1); return; } }
   ctx.save();
   ctx.fillStyle = 'rgba(24,18,8,0.6)';
   ctx.beginPath(); ctx.rect(-PAD, 0, W + 2 * PAD, H); rects.forEach(r => ctx.rect(r.x - pad, r.y - pad, r.w + pad * 2, r.h + pad * 2)); ctx.fill('evenodd');
@@ -5139,7 +5143,7 @@ function debugClick(p) {
   else if (inBtn(p, DBG_BTNS.pops)) { ANIM_FIX.log = !ANIM_FIX.log; window.POSE_POPS = 0; }   // (v0.83: [POP] lines in the console, the count on the button)
   else if (inBtn(p, DBG_BTNS.lock)) { FPS_CAP.gapLock = !FPS_CAP.gapLock; fpsCap.lock = false; fpsCap.over = 0; }   // (phase 5: OLD = late gaps alone may lock 30)
   else if (inBtn(p, DBG_BTNS.turn) || inBtn(p, DBG_BTNS.shadow) || inBtn(p, DBG_BTNS.res)) phoneTestNext(inBtn(p, DBG_BTNS.turn) ? 'turn' : inBtn(p, DBG_BTNS.shadow) ? 'shadow' : 'res');
-  else if (inBtn(p, DBG_BTNS.mobile)) { DEVICE.mobile = !TUI.on; saveDevice(); tuiSet(DEVICE.mobile); }   // (touch controls: on by default on a phone / tablet, off on a PC; this overrides that)
+  else if (inBtn(p, DBG_BTNS.mobile)) { DEVICE.mobile = !TUI.on; saveDevice(); tuiSet(DEVICE.mobile); devFixed = true; KB_TOUCH = DEVICE.mobile; }   // (touch controls: on by default on a phone / tablet, off on a PC; this overrides that)
   else if (inBtn(p, DBG_BTNS.zones)) { DBG_OV.zones = !DBG_OV.zones; DBG_OV.key = -1; }
   else if (inBtn(p, DBG_BTNS.routes)) { DBG_OV.routes = !DBG_OV.routes; DBG_OV.key = -1; }
   else if (inBtn(p, DBG_BTNS.back) || !inBtn(p, DBG_PANEL)) dbgUI = false;
@@ -7028,8 +7032,8 @@ const qsCardsOf = id => ({   // rows of [left, right] choices: { demo, name, lin
     { demo: 'tough', name: 'INJURIES OFF', line: 'Everyone always gets right back up.', on: () => SETTINGS.injuries === false, set: () => qsSet('injuries', false) }] },
     { q: 'Player aging', y: 366, h: 136, c: [
       { demo: 'pencilOff', name: 'OFF', line: 'Nobody slows down. Only retirement ends a career.', on: () => declineMode() === 'off', set: () => qsSet('decline', 'off') },
-      { demo: 'pencil', name: 'MY TEAM', line: 'Your vets wear down with age and mileage.', on: () => declineMode() === 'mine', set: () => qsSet('decline', 'mine'), rec: true },
-      { demo: 'pencilLg', name: 'WHOLE LEAGUE', line: 'Every team ages the same way yours does.', on: () => declineMode() === 'league', set: () => qsSet('decline', 'league') }] }],
+      { demo: 'pencil', name: 'MY TEAM', line: 'Your vets wear down with age and mileage.', on: () => declineMode() === 'mine', set: () => qsSet('decline', 'mine') },
+      { demo: 'pencilLg', name: 'WHOLE LEAGUE', line: 'Every team ages the same way yours does.', on: () => declineMode() === 'league', set: () => qsSet('decline', 'league'), rec: true }] }],
   refs: [{ q: 'Tap a card to turn it on or off', y: 220, h: 330, c: [   // (two toggles, not a left / right pick)
     { demo: 'flag', name: 'PENALTIES', line: 'Hold, grab or hit late and the flag flies.', on: () => SETTINGS.penalties !== false, set: () => qsSet('penalties', SETTINGS.penalties === false), rec: true },
     { demo: 'booth', name: 'BOOTH REVIEW', line: 'Close spots get a second look. Challenge the rest.', on: () => SETTINGS.booth !== false, set: () => qsSet('booth', SETTINGS.booth === false), rec: true }] }],
