@@ -146,7 +146,7 @@ const mvX = (() => {
       if (!JUGGLE_BY[style]) { anim.showBall = true; ball.tucked = false; const c0 = clock, prev = A.tick; A.tick = (t, dt) => { prev(t, dt); const e = Math.min(1, (clock - c0) / 0.6);   // (the ball in his hands, as the game's holder code has it: out in front, then in to his chest)
         if (clock - c0 < 0.75) { ball.x = A.x + figX(A, (12 - 7 * e) * S) * A.face; ball.y = A.y; ball.z = (A.z || 0) + figZ(A, (style === 'pickOneHand' ? 22 - 12 * e : 9) * S); ball.rot = 0; } else { anim.showBall = false; ball.tucked = true; } }; }
       if (JUGGLE_BY[style]) { const J = JUGGLE_BY[style]; anim.showBall = true; ball.tucked = false; const c0 = clock; const prev = A.tick; A.tick = (t, dt) => { prev(t, dt); const e = clock - c0, b = Math.abs(Math.sin(e * Math.PI / J.bob)), dn = smooth01((e - J.down) / (J.dur - J.down));
-        if (e < J.dur) { ball.x = A.x + figX(A, (J.x0 + J.xd * dn) * S) * A.face; ball.y = A.y; ball.z = (A.z || 0) + figZ(A, (J.z0 + J.h * b * (1 - dn) + J.zd * dn) * S); ball.rot = e * 9; } else { anim.showBall = false; ball.tucked = true; } }; }
+        if (e < J.dur) { ball.x = A.x + figX(A, (J.x0 + J.xd * dn + (J.ax ? J.ax * Math.sin(Math.PI * dn) : 0)) * S) * A.face; ball.y = A.y; ball.z = (A.z || 0) + figZ(A, (J.z0 + J.h * b * (1 - dn) + J.zd * dn) * S); ball.rot = e * 9; } else { anim.showBall = false; ball.tucked = true; } }; }
     });
   };
   const tip = (st, how) => (A, B) => { A.face = 1; B.x = A.x + 1.2 * YD; B.face = 1;
@@ -168,7 +168,12 @@ const mvX = (() => {
     });
   };
   // v0.83 prompt 3: catch finishes (the pick staging with the look), jump balls (both men up, the loser's look a beat in), sacks (sackLookPick pinned)
-  const C2_HOW = { kneeUpHigh: 'jump', backCorner: 'jump', basketStride: 'run', shoeTopTip: 'run' };
+  const C2_HOW = { kneeUpHigh: 'jump', backCorner: 'jump', basketStride: 'run', shoeTopTip: 'run', mossFront: 'jump' };
+  // v0.89 catch looks: the pick staging with the look; a pair look's defender (k + 'D') stands in close and plays his half on the same clock
+  const C3_HOW = { mossFront: 'jump', mossOverTop: 'jump', oneFull: 'jump', oneFallBack: 'jump', onePinned: 'jump', oneShoulder: 'run', oneHip: 'run', oneTipSelf: null, oneLate: 'run' };
+  const c3 = (k, how) => { const f = pick(k, how); return (A, B) => { f(A, B); if (!CATCH_ST[k + 'D']) return; B.x = A.x + 1.1 * YD; B.face = -1;
+    at(A, t0 + 0.3, () => { const bk = S * figK(B); B.catchFx = { style: k + 'D', t: clock, rx: (A.x - B.x) * B.face / bk, ry: -10 }; }); }; };
+  const toeFo = (A, B) => { A.face = 1; A.hasBall = true; ball.tucked = true; B.x = A.x + 4 * YD; at(A, t0, () => animAct(A, 'toetap', { dur: TOE_FINE.dur, fine: true, out: -1, fo: true })); };
   const jmp = (win, lose, gap) => (A, B) => { pick(win, 'jump')(A, B); B.x = A.x + (gap || 1.1) * YD; B.face = -1;
     at(A, t0 - (lose === 'mistimed' ? 0.18 : 0), () => animAct(B, 'jump', { dur: 0.7, h: 13 * S, over: false }));
     at(A, t0 + 0.3, () => { const bk = S * figK(B); B.catchFx = { style: lose, t: clock, rx: (A.x - B.x) * B.face / bk, ry: -12, h: 1 }; }); };
@@ -201,9 +206,22 @@ const mvX = (() => {
   return {
     tackle: Object.fromEntries(TK_LOOK_KEYS.map(k => [k, tkl(k)])), fall: Object.fromEntries(FALL_LOOK_KEYS.map(k => [k, fll(k)])),
     getup: Object.fromEntries(Object.keys(GU_POSE).map(k => [k, gup(k)])),
-    catch: Object.fromEntries([...C2_KEYS, 'backCorner'].map(k => [k, pick(k, C2_HOW[k])])),
+    catch: { ...Object.fromEntries([...C2_KEYS, 'backCorner'].map(k => [k, pick(k, C2_HOW[k])])), ...Object.fromEntries(Object.keys(C3_HOW).map(k => [k, c3(k, C3_HOW[k])])), toeFallOut: toeFo },
     jump: { shared: jmp('riseWin', 'riseLose'), mistimed: jmp('rippedDown', 'mistimed'), undercut: jmp('riseWin', 'undercutAir'), tangled: jmp('tangledW', 'tangled', 0.4), rippedDown: jmp('rippedDown', 'riseLose'), swatFollow: swatF },
     sack: Object.fromEntries(SACK_LOOK_KEYS.map(k => [k, sck(k)])),
+    // v0.89 punch-out looks (PUNCH_LOOK.force pins each): the strip on a wrap (A = the carrier, B = the tackler) or at the catch (B behind the receiver)
+    punch: Object.fromEntries([...PL_KEYS_TK, 'throughHands', 'overChop'].map(id => [id, (A, B) => {
+      const sw = id === 'throughHands' || id === 'overChop', out = id === 'ambush' || id === 'tugRip';
+      Object.assign(A, { face: 1, hasBall: !sw, moving: !sw, vx: sw ? 0 : 4 * YD }); ball.tucked = true; B.face = 1; B.x = A.x - 1.1 * YD; B.y = A.y + (id === 'secureJab' ? 0.9 * YD : 0);
+      if (id === 'club') B.ht = (A.ht || 72) + 4; if (id === 'uppercut') B.lowDive = true;
+      at(A, t0, () => { const f0 = PUNCH_LOOK.force; PUNCH_LOOK.force = id;
+        try {
+          if (sw) { A.reach = true; animAct(B, 'swat', { dur: 0.3, punch: true }); punchLookPick(B, A, 'swat'); }
+          else { wrapTackle(A, B); A.z = 0; if (id === 'tugRip' && A.action !== 'down') { A.action = 'down'; A.act = { t: 0, fall: true, back: false, side: 0, fallTime: 0.4, vx: 2 * YD, vy: 0, angle: 0 }; }
+            if (B.act) { B.act.punch = true; B.act.target = B.act.target || A; punchLookPick(B, A, 'tk'); } }
+        } finally { PUNCH_LOOK.force = f0; } });
+      if (out && !sw) at(A, t0 + 0.3, () => { A.pkO = 1; A.hasBall = false; });
+    }])),
     throw: { plain: throwC('plain'), cross: throwC('cross'), lane: throwC('lane'), sidearm: throwC('side'), hit: throwC('hit'), hitBack: throwC('hitBack') },
     dive: { longPylon: dive('longPylon'), layout: dive('layout'), superman: dive('superman'), scissor: dive('scissor'), spear: dive('spear'), reach: dive('reach'), tuck: dive('tuck'),
             oneHand: dive('oneHand', A => { A.catchMode = 'diveOne'; A.hand = 1; }), twoHand: dive('twoHand'), sideDive: dive('sideDive'), backOver: dive('backOver'),
@@ -221,7 +239,7 @@ const mvX = (() => {
            pbuOver: tip('pbuOver'), pbuHands: tip('pbuHands'), punch: tip(null, 'punch'), fingertip: tip(null, 'dive') },
   };
 })();
-const MVX_NAMES = { catch: 'CATCH', jump: 'JUMP', sack: 'SACK', tackle: 'TACKLE', fall: 'FALL', getup: 'GETUP', dive: 'DIVE LOOK', slide: 'SLIDE', land: 'LAND', pick: 'PICK', tip: 'TIP / PBU', throw: 'THROW' };
+const MVX_NAMES = { punch: 'PUNCH', catch: 'CATCH', jump: 'JUMP', sack: 'SACK', tackle: 'TACKLE', fall: 'FALL', getup: 'GETUP', dive: 'DIVE LOOK', slide: 'SLIDE', land: 'LAND', pick: 'PICK', tip: 'TIP / PBU', throw: 'THROW' };
 function animEntries(cat) {
   if (cat === 'MOVES') return [
     ['RUN', A => { A.moving = true; A.vx = 7 * YD; }],
@@ -234,6 +252,9 @@ function animEntries(cat) {
         ['JUKE: PLANT CUT', { fam: 'juke', look: 'plantCut', reel: 'jukeAnkles' }], ['JUKE: JUMP CUT', { fam: 'juke', look: 'jumpCut', reel: 'lungeMiss' }],
         ['JUKE: STUTTER', { fam: 'juke', look: 'stutter', reel: 'hipsWrong' }], ['JUKE: SHOULDER DIP', { fam: 'juke', look: 'shoulderDip', reel: 'grabAir' }],
         ['JUKE: DOUBLE', { fam: 'juke', look: 'doubleJuke', reel: 'anklesB', side: -1 }], ['JUKE: DEAD LEG', { fam: 'juke', look: 'deadLeg', reel: 'anklesC' }],
+        ['JUKE: HESI', { fam: 'juke', look: 'hesi', reel: 'lungeMiss' }], ['JUKE: SLIDE STEP', { fam: 'juke', look: 'slideStep', reel: 'grabAir' }], ['JUKE: SKIP CUT', { fam: 'juke', look: 'skipCut', reel: 'anklesB' }],
+        ['JUKE: HEAD FAKE', { fam: 'juke', look: 'headFake', reel: 'hipsWrong' }], ['JUKE: CROSSOVER', { fam: 'juke', look: 'crossover', reel: 'jukeAnkles' }],
+        ['JAB JUKE: PLANT', { fam: 'juke', look: 'jabPlant', reel: 'jukeAnkles', jab: true }], ['JAB JUKE: HOP', { fam: 'juke', look: 'jabHop', reel: 'anklesB', jab: true, side: -1 }],
         ['TRUCK: SHOULDER DOWN', { fam: 'truck', look: 'truckRun', reel: 'none' }], ['TRUCK: RUN HIM OVER', { fam: 'truck', look: 'truckPancake', reel: 'truckBack' }],
         ['TRUCK: BOUNCE OFF', { fam: 'truck', look: 'truckBounce', reel: 'truckStagger' }], ['TIGHTROPE', { fam: 'run', look: 'tightrope' }],
         ['GOAL LINE LEAP', { fam: 'run', look: 'goalLeap' }], ['BALL REACH', { fam: 'run', look: 'ballReach' }],
@@ -392,7 +413,7 @@ function extraEntries() {
     ['HURDLE: BACKWARD', hurdle('back', 'duck')], ['HURDLE: CLASSIC', hurdle('classic', null)],
     // v0.43 looks (mvX): catch dives, slides, landings, picks, tips / breakups
     ...[['dive', ['oneHand', 'twoHand', 'sideDive', 'backOver']], ['slide', ['belly', 'rollOut', 'out', 'slap']], ['land', ['landFeet', 'landOneFoot', 'flipped', 'spinAir']],
-        ['tackle', TK_LOOK_KEYS], ['fall', FALL_LOOK_KEYS], ['getup', Object.keys(GU_POSE)], ['catch', Object.keys(mvX.catch)], ['jump', Object.keys(mvX.jump)], ['sack', SACK_LOOK_KEYS], ['dive', ['longPylon']],
+        ['tackle', TK_LOOK_KEYS], ['fall', FALL_LOOK_KEYS], ['getup', Object.keys(GU_POSE)], ['catch', Object.keys(mvX.catch)], ['jump', Object.keys(mvX.jump)], ['sack', SACK_LOOK_KEYS], ['punch', Object.keys(mvX.punch)], ['dive', ['longPylon']],
         ['throw', ['lane', 'hit']], ['pick', ['pickOneHand', 'pickToeTap', 'pickTipped', 'pickDive', 'pickRun', 'pickAround', 'pickJuggle']], ['tip', ['tipJump', 'tipSwat', 'tipDrop', 'pbuOver', 'pbuHands', 'punch', 'fingertip']]]
       .flatMap(([f, ls]) => ls.map(k => [`${MVX_NAMES[f]}: ${k.replace(/([A-Z])/g, ' $1').toUpperCase()}`, (A, B) => mvStage(A, B, { fam: f, look: k })])),
   ];
@@ -546,7 +567,8 @@ function mvStage(A, B, c) {
     at(MV_T0 + 0.3, () => reel(REEL_BASE.spin, 'spinGrab'));
   });
   if (F === 'juke') at(MV_T0, () => {
-    const sd = c.side || 1, a = { t: 0, dur: 0.3, vx: 1.2 * YD, vy: sd * 1.6 * YD / 0.3, side: sd };
+    const sd = c.side || 1, jab = c.jab || look === 'jabPlant' || look === 'jabHop', a = { t: 0, dur: 0.3, vx: 1.2 * YD, vy: sd * 1.6 * YD / 0.3, side: sd };
+    if (jab) { const v0 = A.vx; A.vx = 1.2 * YD / JAB.fwd; jabStart(A, sd, 1, 1, 1); A.vx = v0; Object.assign(a, A.act); }   // (v0.89: the jab's own two-phase act, the game's jabStart)
     A.action = 'juke'; A.act = a; pick('juke', a);
     anim.mvInfo = `LOOK: ${a.look}`;
     at(MV_T0 + 0.18, () => reel(REEL_BASE.juke, 'jukeLunge'));

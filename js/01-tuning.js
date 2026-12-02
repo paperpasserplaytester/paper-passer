@@ -932,6 +932,10 @@ const MISSED_DOWN = 1.0;       // seconds (was 1.4) a defender whose tackle was 
 // a back on a run within depth yards of the line breaks tackles mult x as often (at least min)
 const INSIDE_BREAK = { depth: 5, mult: 1.35, min: 0.12 };
 const JUKE_COOLDOWN = 0.6;
+// v0.89 jab juke (W then S, or S then W): one hard step the way of the first key, then the cut the way of the second. tap = s the first key may be held (and must be let go),
+// win = s from its press to the second key; dur / fakeS = the move / its fake step (x balMove like the juke); fakeYd / cutYd = sideways yd of each; fwd = x his forward speed;
+// ease = s the sideways speed eases through zero at the switch; missK = x JUKE_MISS for a jab (judged from the cut: jukeT is set when it starts); coolK = x JUKE_COOLDOWN; cpu 0 = computer carriers never jab
+const JAB = { tap: 0.15, win: 0.25, dur: 0.44, fakeS: 0.14, fakeYd: 0.5, cutYd: 1.9, fwd: 0.55, ease: 0.05, missK: 1.15, coolK: 1.3, cpu: 0 };
 const SPIN_MISS_FRONT = 0.56;
 const SPIN_MISS_SIDE = 0.27;
 const SPIN_COOLDOWN = 1.0;
@@ -1193,7 +1197,19 @@ const KICK_VISE = 0.55;   // yards off the returner's line each kick-coverage ma
 const KICK_ANGLE = 0.7;   // x the outside shade each kick-coverage man takes on his approach (lower = tighter angles straight at the returner)
 const PICK_JUGGLE = { dur: 0.68, bob: 0.22, down: 0.44, h: 7, x0: 4, xd: 4, z0: 25, zd: -16 };   // juggled pick (looks only, v0.43): s it's up over his head, s per bobble, s it starts down into his hands, bobble height (sprite units)
 const BOBBLE = { dur: 0.72, bob: 0.3, down: 0.42, h: 6, x0: 11, xd: -4, z0: 12, zd: -3 };   // v0.83 bobble (catch2, looks only): the same path code as PICK_JUGGLE (updateBall's JUGGLE_BY), popped a forearm's length off his gloves and pulled in to his chest; x0 / xd, z0 / zd = start and change of the spot (sprite units)
-const JUGGLE_BY = { pickJuggle: PICK_JUGGLE, bobble: BOBBLE };
+// v0.89 catch looks (looks only): the held ball's path through each look on the same code (h 0 = no bobble: held at x0 / z0, then moved by xd / zd from `down`; ax = bowed forward on the way, sprite units)
+const CATCH3_BALL = {
+  mossFront:   { dur: 0.62, bob: 1, down: 0.3, h: 0, x0: 3, xd: 6, z0: 29, zd: -18 },     // locked out overhead, pulled straight down in front of the facemask
+  mossOverTop: { dur: 0.56, bob: 1, down: 0.22, h: 0, x0: 12, xd: -3, z0: 23, zd: -12 },  // out in front at 45 degrees, folded over on the way down
+  oneFull:     { dur: 0.62, bob: 1, down: 0.3, h: 0, x0: -6, xd: 15, z0: 27, zd: -16, ax: 7 },   // up behind his head, swept down in an arc past the helmet
+  oneFallBack: { dur: 0.7, bob: 1, down: 0.35, h: 0, x0: -8, xd: 12, z0: 16, zd: -8 },    // past his helmet as he falls back, in to the chest mid-fall
+  onePinned:   { dur: 0.56, bob: 1, down: 0.3, h: 0, x0: 4, xd: 5, z0: 27, zd: -16 },
+  oneShoulder: { dur: 0.7, bob: 1, down: 0.45, h: 0, x0: -1, xd: 8, z0: 17, zd: -8 },     // clamped on top of the shoulder pad for two strides, then the tuck
+  oneHip:      { dur: 0.55, bob: 1, down: 0.3, h: 0, x0: 6, xd: 2, z0: 6, zd: 5 },        // pinned to the thigh, scooped up to the ribs
+  oneTipSelf:  { dur: 0.6, bob: 0.42, down: 0.36, h: 6, x0: 9, xd: -2, z0: 17, zd: -7 },  // one pop a foot up off the flat glove, the same hand closes on it
+  oneLate:     { dur: 0.5, bob: 1, down: 0.22, h: 0, x0: 6, xd: 4, z0: 20, zd: -10 },     // stuck at ear height, the body turns round it
+};
+const JUGGLE_BY = { pickJuggle: PICK_JUGGLE, bobble: BOBBLE, ...CATCH3_BALL };
 const HELMET_PIN = { hold: 0.45, x: 3 * S, z: 20 * S };   // helmet catch: the ball stays pinned against his helmet this long (s), x / z = where (ahead of his head, helmet height)
 const HEAD_TOP = { hold: 0.15, dur: 0.45, high: 24 * S, reach: 13 * S };   // head-top catch: held over the helmet hold s, brought in over dur s; ball high above / out toward the defender
 const JUMP_REWARD = { min: 0.5, keep: 0.8, stam: 0.25, freeze: 0.45 };   // jump catch with timing >= min: lands at keep..1 x top speed, +stam, nearby leapers frozen freeze s
@@ -2215,6 +2231,10 @@ const TACKLE_LOOK = { viewCut: 0.55, viewLay: 1, viewAt: 0.7,   // (a toward / a
   pool: { thighRoll: 3, chestDrive: 3, dragDown: 4, ankleClip: 4, sideScoop: 3, rideOut: 6, slingDown: 2, standUp: 3, stackDrop: 8, propeller: 1 },
   share: 0.6, fallShare: 0.4, lineYd: 2.5, goalYd: 2, fastV: 5.5, slowV: 3, wtGap: 15, propOdds: 0.25, reachGather: 0.33,
   gu: { toKnee: 0.3, kipUp: 0.6, kipAgi: 1.08, helmet: 0.7, point: 0, ref: 0.6, pulled: 0.5, pullYd: 2, pullS: 0.6 } };
+// v0.89 punch-out looks (LOOKS ONLY; punchLookPick in 07, a tlH hash of the play + both numbers, made where act.punch is set). on false = today's hammer exactly.
+// force = pin one (hammer secureJab ambush uppercut club tugRip / throughHands overChop); w = pool weights (a look enters only when its situation holds);
+// tomahawk = share of strip sacks that take the tomahawk sack look (else armChop); react = s the man punched shows it (inS ball stays in, outS ball out), flareS = the elbow flare
+const PUNCH_LOOK = { on: true, force: null, w: { hammer: 3, secureJab: 4, ambush: 5, uppercut: 5, club: 4, tugRip: 4, throughHands: 4, overChop: 4 }, tallIn: 2, tomahawk: 0.5, react: { inS: 0.6, outS: 0.45, flareS: 0.07 } };
 const TACKLE2 = { on: true, gatherYd: 2.2, gather: 0.86, gatherTck: 0.03, gatherT: 0.35, miss: 0.85, missTck: 0.05, behindFum: 1.3, helpYd: 3, lineYd: 3, lone: 0.7 };
 const BREAKDOWN = { range: 4.5 * YD, k: 0.72 };   // special-teams coverage: inside range yd of the returner, a man slows to k x his speed (breaks down to tackle)
 // wrap-up tackles: he falls along runner x his velocity + tackler x the tackler's; met head-on he goes over

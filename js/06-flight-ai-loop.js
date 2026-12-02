@@ -3304,7 +3304,7 @@ function update(dt) {  if (dt <= 0 || FT.ask) return;   // (field tutorial: the 
     } else if (holder.hasBall && holder.catchFx && JUGGLE_BY[holder.catchFx.style] && clock >= holder.catchFx.t && clock - holder.catchFx.t < JUGGLE_BY[holder.catchFx.style].dur && (!a || a === 'jump' || a === 'swat')) {
       // a juggled pick (looks only, v0.43): bobbled twice over his head, then pulled down into his hands; v0.83 the catch bobble (BOBBLE) on the same path
       const J = JUGGLE_BY[holder.catchFx.style], e = clock - holder.catchFx.t, b = Math.abs(Math.sin(e * Math.PI / J.bob)), dn = smooth01((e - J.down) / (J.dur - J.down));
-      ball.tucked = false; ball.x = holder.x + figX(holder, (J.x0 + J.xd * dn) * S) * holder.face; ball.y = holder.y; ball.z = holder.z + figZ(holder, (J.z0 + J.h * b * (1 - dn) + J.zd * dn) * S); ball.rot = e * 9;
+      ball.tucked = false; ball.x = holder.x + figX(holder, (J.x0 + J.xd * dn + (J.ax ? J.ax * Math.sin(Math.PI * dn) : 0)) * S) * holder.face; ball.y = holder.y; ball.z = holder.z + figZ(holder, (J.z0 + J.h * b * (1 - dn) + J.zd * dn) * S); ball.rot = e * 9;
     } else if (clasp) {
       // just caught: still out in front of his chest in both hands
       ball.x = holder.x + figX(holder, 12 * S) * holder.face; ball.y = holder.y; ball.z = holder.z + figZ(holder, 9 * S);

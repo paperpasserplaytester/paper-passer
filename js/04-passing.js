@@ -709,7 +709,7 @@ function catchHit(kind) {
                        .sort((a, b) => dist(a, tgt) - dist(b, tgt))[0];
   const jq = (kind === 'jump' || kind === 'jumpOne') ? (tgt.jumpQ || 0) : 0;   // timed it right: secured it at the top
   const pushed = smacker && pushedOff(smacker);   // shoved off his man: he can only punch at it
-  if (smacker && pushed && !smacker.action) { smacker.action = 'swat'; smacker.act = { t: 0, dur: 0.3, punch: true }; }
+  if (smacker && pushed && !smacker.action) { smacker.action = 'swat'; smacker.act = { t: 0, dur: 0.3, punch: true }; punchLookPick(smacker, tgt, 'swat'); }
   const vise = xfOn(tgt, 'viseGrip'), enf = d0 => abilOn(d0, 'enforcer') ? ABIL_FX.enforcer : xfOn(d0, 'bigHitter') ? XFX.bigHitter : 1;   // (Vise Grip: nothing jars it loose; Enforcer / Big Hitter: more smacks)
   if (smacker && !vise && Math.random() < enf(smacker) * (pushed ? SMACK.pushed : smacker.action === 'jump' || smacker.jumped ? SMACK.jumped : SMACK.chance) * (diffFor(smacker).pbu ?? 1) * (1 - JUMP_TIMING.pbu * jq) / rv(tgt, 'ctc', smacker, 'ctc', 'contested')) {
     tgt.hasBall = false;
@@ -726,7 +726,7 @@ function catchHit(kind) {
   if (puncher && !vise && Math.random() < PUNCH.chance * (diffFor(puncher).punch ?? 1) * defTraitK(puncher, "punch") * (1 - JUMP_TIMING.pbu * jq) * (tgt.catchStyle === 'overBasket' ? PUNCH.basket : 1) *
                                  rm(puncher, 'ctc', 'ball') / rv(tgt, 'ctc', puncher, 'ctc', 'contested')) {
     tgt.hasBall = false;
-    puncher.action = 'swat'; puncher.act = { t: 0, dur: 0.3, punch: true };
+    puncher.action = 'swat'; puncher.act = { t: 0, dur: 0.3, punch: true }; punchLookPick(puncher, tgt, 'swat');
     puncher.face = Math.sign(tgt.x - puncher.x) || puncher.face;
     impacts.push({ x: tgt.x, y: tgt.y - 10 * S, t: 0 });
     shakeKick = 8;
@@ -1454,8 +1454,9 @@ function tackleCarrier(c, d, trip) {
   if (!onTurf && Math.random() < odds * showK) return fumble(c, big);
   // going for the strip: as he wraps him up he punches at the ball (QBs hold it loosest)
   if (!big && d && d.act && !d.secure && !c.guard && !xfOn(c, 'secondWind') && Math.random() < (c === qb ? STRIP.trySack : STRIP.tryRun)) {
-    d.act.punch = true;
+    d.act.punch = true; punchLookPick(d, c, 'tk');   // (v0.89 looks only: which punch, and the man punched shows it)
     if (Math.random() < 0.7 * STRIP.fumble * (diffFor(d).punch ?? 1) * defTraitK(d, "punch") * (c === qb ? STRIP.qb : c === rb ? STRIP.rb : 1) * rm(d, 'tck', 'fumble') * abilFumK(c, d, false)) {
+      c.pkO = 1;
       popup(d, 'STRIPPED', '#ff6b6b');
       return fumble(c, false, 'STRIPPED');
     }
@@ -1616,8 +1617,9 @@ function sack(r) {
     SKR.r = r; SKR.n = 0; wrapTackle(qb, r, sackRnd);   // (v0.88 looks only: the same pair as any tackle: the rusher pinned to him, the QB driven down the way he was hit; hash rolls, no Math.random)
     // strip sack: he takes the QB down with one arm and punches at the ball with the other
     if (Math.random() < STRIP.trySack * Math.min(3, strip)) {
-      r.act.punch = true;
+      r.act.punch = true; punchLookPick(r, qb, 'sack');   // (v0.89 looks only)
       if (Math.random() < STRIP.fumble * STRIP.qb * (diffFor(r).punch ?? 1) * defTraitK(r, "punch") * blindMult * strip * rm(r, 'tck', 'fumble')) {
+        qb.pkO = 1;
         popup(qb, 'STRIP SACK', '#ff6b6b');
         qb.vx = (qb.x - r.x) * 2; qb.vy = (qb.y - r.y) * 2;
         return fumble(qb, false, 'STRIP SACK');
@@ -2248,6 +2250,10 @@ function updateAction(p, dt) {
     if (a.t >= a.dur) p.action = null;
   } else if (p.action === 'juke' || p.action === 'spin') {
     a.t += dt;
+    if (a.jab) {   // v0.89 jab juke: the fake step, eased through zero, then the cut; the cut's start is the juke the tackle roll judges
+      const s = smooth01((a.t - a.fk + JAB.ease) / (2 * JAB.ease)); a.vy = a.vy1 * (1 - s) + a.vy2 * s;
+      if (!a.cut && a.t >= a.fk) { a.cut = true; p.jukeT = clock; p.jabT = clock; }
+    }
     p.x += a.vx * dt; p.y += a.vy * dt;
     // (looks only, see move looks: a stumble the game started mid-spin is shown from then on; the look's tail carries on after the move)
     if (p.action === 'spin' && a.stum == null && a.look && clock < (p.falterUntil || 0)) a.stum = a.t;

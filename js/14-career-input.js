@@ -858,7 +858,7 @@ function ftGameEnd() {   // (after endGame) the first game is over: SIM opens, t
 // --- ghost demo (v0.79): a pale pencil-white, dashed "what it does" demo over the field while a lesson waits at 'pre' (GHOST tunables in 01). ghostDraw(id, t) = one frame, a pure function of t
 // (no state, nothing new on the heap); ghostTick = when it plays: GHOST.loops loops, stops on any input (GD.inT, window capture listeners) or the snap, never in replays / online / the cold open.
 // Field tutorial: ftShow opens it for a new lesson at 'pre' (FT.dmId / FT.dmT0; never for a learned one), ftMiss queues one more (dmT0 -1 = start at the next 'pre'). Old tutorial: drawTutorial (TUTX).
-const GHOST_DEMOS = { throw: 'pass', pass: 'pass', bullet: 'bullet', run: 'run', juke: 'juke', spin: 'spin', hurdle: 'hurdle', truck: 'truck', stiff: 'stiff', dive: 'dive',
+const GHOST_DEMOS = { throw: 'pass', pass: 'pass', bullet: 'bullet', run: 'run', juke: 'juke', jab: 'juke', spin: 'spin', hurdle: 'hurdle', truck: 'truck', stiff: 'stiff', dive: 'dive',
   jump: 'high', jumpcatch: 'high', one: 'button', onehand: 'high', low: 'low', divecatch: 'low', aud: 'button', hot: 'button', to: 'button', d1: 'switch', dswitch: 'switch', rush: 'rush', dblitz: 'rush' };
 const GD = { inT: 0, why: '', n: 0, ms: 0, z: 1, x: 0, y: 0, ax: 0, ay: 0, bx: 0, by: 0 };   // (inT = last input; why / n / ms = the console check's readout; the rest = this paint's scratch)
 const GH_DASH = [6, 5], GH_DOT = [2, 6], GH_NONE = [], GH_SND = { ms: 300, fade: 120 };
@@ -1005,7 +1005,7 @@ function ftSpecD4() {   // (ftSpec2) game 2: grab the man in his path mid-play, 
   return false;
 }
 const FT_ONCE = ['fourth', 'onside', 'onsideR', 'flag', 'chal', 'bpt', 'to', 'tired'], FT_PRE = ['aud', 'hot', 'fourth'];   // (playtest 2: the two TIMEOUT notes ('to', 'tired') show once each and never come back as a miss)   // (ONCE: shown once = done; PRE: a snap with it open = a miss)
-const FT_FNOTE = { bpt: 'White arrow = he smells a blitz', spin: 'New move: spin out of grabs', juke: 'New move: juke past tacklers', truck: 'New move: truck right through him', stiff: 'New move: stiff arm the tackler',
+const FT_FNOTE = { bpt: 'White arrow = he smells a blitz', spin: 'New move: spin out of grabs', juke: 'New move: juke past tacklers', jab: 'Jab: fake one way, cut back', truck: 'New move: truck right through him', stiff: 'New move: stiff arm the tackler',
   hurdle: 'New move: hurdle a diving tackler', dive: 'New move: dive for extra yards', kneel: 'Deep kick? Kneel for a touchback', fair: 'Covered? Signal a fair catch',
   aud: 'Bad look? Audible to new routes', hot: 'Tap a receiver for a new route', to: 'Timeouts stop the clock', onside: 'Behind late? Try an onside kick',
   chal: 'Bad spot? Challenge it in pause', d1: 'Tap a defender to switch', d2: 'Press C to hit stick', d4: 'Press V to dive tackle', rush: 'Spin off your blocker' };
@@ -1014,7 +1014,8 @@ function ftCan(f) { if ((f === 'aud' || f === 'to') && campLive()) return false;
   return !ftGate() || !!LEAGUE.ft.done[f] || (FT.vis && FT.sf === f); }
 function ftY2(f) { const F = LEAGUE && LEAGUE.ft; return !!(F && ftNotesOn() && F.y0 != null && (LEAGUE.year > F.y0 || !!(F.camp && F.camp.op[f])) && !F.done[f] && FT_FNOTE[f] && !career.unlockAll && !career.ftSkip && !tut && !ONL.on && !exhibition); }
 function ftY2Note(f) { LEAGUE.ft.done[f] = 1; FT.ver++; FT.toast = { text: FT_FNOTE[f], t: uiNow() }; ftLog('year 2: ' + f + ' on, note shown'); }
-function ftLet(f) { if (ftY2(f)) ftY2Note(f); return ftCan(f); }   // (the press is only the fallback: ftShow notes it at the first chance)
+function ftLet(f) { if (ftY2(f)) ftY2Note(f); return ftCan(f); }
+function ftJabNote() { if (ftY2('jab')) ftY2Note('jab'); }   // (v0.89: the jab juke has no lesson; a year-2 franchise's first jab shows its line once)   // (the press is only the fallback: ftShow notes it at the first chance)
 function ftHit(f) { if (CAMPR && CAMPR.id === f && campLive()) CAMPR.hit = true; if (FT.vis && FT.sf === f && ftOn()) ftDone(f); }   // (a camp's rep: the move landed)
 const FT_TIP = { audible: 'aud', 'new routes': 'aud', 'spin away': 'spin', spin: 'spin', 'stiff arm': 'stiff', hurdle: 'hurdle', 'leap over': 'hurdle', dive: 'dive', 'dive ahead': 'dive', 'switch man': 'd1', 'dive tackle': 'd4', 'hit stick': 'd2', 'take a knee': 'kneel' };
 const FT_TIPC = new Map();
@@ -2863,7 +2864,15 @@ function heldMark(code, m) {   // a press holds code in keys (m 'k') or dkeys ('
   const c = heldEv || { src: 'kb', phys: code }, M = HELD[c.src];
   const h = M[c.phys] || (M[c.phys] = {}); h[m] = code; if (c.a) h.a = c.a; heldSync();
 }
-function heldUp(src, phys) { const h = HELD[src][phys]; if (h) { delete HELD[src][phys]; heldSync(); } return h; }
+function heldUp(src, phys) { const h = HELD[src][phys]; if (h) { if (h.k === 'KeyW' || h.k === 'KeyS') JABK.up[h.k] = performance.now() / 1000; delete HELD[src][phys]; heldSync(); } return h; }
+// v0.89 jab juke input: the last press / release (s, this device's clock: a guest's keys reach onKeyDown / heldUp on the host) of W and S. A jab = the OTHER key tapped
+// (held under JAB.tap, let go) and this key pressed within JAB.win of its press; a held key (steering) never counts. Read only (never writes keys / dkeys).
+const JABK = { dn: { KeyW: -9, KeyS: -9 }, up: { KeyW: -9, KeyS: -9 } };
+function jabRead(code) {
+  const o = code === 'KeyW' ? 'KeyS' : 'KeyW', now = performance.now() / 1000, d = JABK.dn[o], u = JABK.up[o];
+  if (keys[o] || u < d || u - d >= JAB.tap || now - d >= JAB.win) return false;
+  JABK.dn[o] = -9; return true;
+}
 function heldClear(src) { const M = HELD[src]; let any = false; for (const k in M) { delete M[k]; any = true; } if (any) heldSync(); }
 function heldSync() {
   for (const k in HELD_K) delete HELD_K[k]; for (const k in HELD_D) delete HELD_D[k];
@@ -2996,6 +3005,7 @@ function onKeyDown(e) {
   if (aiOff() && !(rec && rec.replaying)) { heldMark(e.code, 'd'); if (!e.repeat && defKeyDown(e)) return; }   // (on defense your keys steer your defender; the offense is the computer's)
   else heldMark(e.code, 'k');
   if (e.repeat) return;
+  const jab = (e.code === 'KeyW' || e.code === 'KeyS') && jabRead(e.code); if (e.code === 'KeyW' || e.code === 'KeyS') JABK.dn[e.code] = performance.now() / 1000;   // (v0.89 jab juke: read before this press is noted)
   if (halfShown()) { if (e.code === 'Space' || e.code === 'Enter') halfOK(); return; }
   if (halfHold && !(rec && rec.replaying)) { if (state === 'done' && !(rec && (rec.replaying || rec.rewind)) && playSettled() && !bannerUp() && (e.code === 'Space' || e.code === 'Enter')) halfGo = true; return; }   // (not up yet: Space / Enter moves on to the card; the play may be settling or a replay on)
   if (e.code === 'KeyV' && !(state === 'run' && !passerMode)) { if (!(rec && rec.replaying)) bulletMode = !bulletMode; return; }   // same as right-click (running with the ball, V dives instead)
@@ -3014,7 +3024,8 @@ function onKeyDown(e) {
     if (e.code === 'KeyR') { if (ftLet('spin')) pocketAction('KeyR'); }
     else if (e.code === 'KeyW' || e.code === 'KeyS') {
       const now = performance.now() / 1000;
-      if (now - (lastTap[e.code] || -1) < DOUBLE_TAP) { if (ftLet('juke')) pocketAction(e.code); lastTap[e.code] = -1; }
+      if (jab) { if (ftLet('juke')) pocketAction(e.code, true); lastTap.KeyW = lastTap.KeyS = -1; }   // (v0.89 jab juke: W then S / S then W)
+      else if (now - (lastTap[e.code] || -1) < DOUBLE_TAP) { if (ftLet('juke')) pocketAction(e.code); lastTap[e.code] = -1; }
       else lastTap[e.code] = now;
     }
   } else if (state === 'kickoff') {
@@ -3035,7 +3046,8 @@ function onKeyDown(e) {
     else if (e.code === 'KeyE') { if (ftLet('hurdle')) runAction('KeyE'); } // hurdle (needs space)
     else if (['KeyW', 'KeyS'].includes(e.code)) {
       const now = performance.now() / 1000;
-      if (now - (lastTap[e.code] || -1) < DOUBLE_TAP) { if (ftLet('juke')) runAction(e.code); lastTap[e.code] = -1; }
+      if (jab) { if (ftLet('juke')) { runAction(e.code, true); ftJabNote(); } lastTap.KeyW = lastTap.KeyS = -1; }   // (v0.89 jab juke: W then S / S then W)
+      else if (now - (lastTap[e.code] || -1) < DOUBLE_TAP) { if (ftLet('juke')) runAction(e.code); lastTap[e.code] = -1; }
       else lastTap[e.code] = now;
     }
   }
@@ -4323,7 +4335,19 @@ window.addEventListener('pointerup', e => {
   if (go && !document.fullscreenElement) Promise.resolve(go.call(de, { navigationUI: 'hide' })).then(() => screen.orientation && screen.orientation.lock && screen.orientation.lock('landscape')).catch(() => {});
 }, true);
 // swipes on the field while the ball is in the air = the catch keys: up = jump (W), down = dive catch (S), with the runner = catch and run (A), against him = one hand (D)
-const SWIPE = { min: 36 };   // px a finger must travel to count as a swipe
+const SWIPE = { min: 36, zig: 0.7 };   // px a finger must travel to count as a swipe; zig = x min each leg of the jab's zig-zag must travel (v0.89)
+// v0.89 the jab's zig-zag: the path (pts, from the press st) goes one way up / down the screen by zig x min, then back by as much, more up-and-down than across.
+// Returns [first key, second key] (up = W) or null. No allocation but the answer.
+function zigOf(pts, st) {
+  if (!pts || pts.length < 3 || !st) return null;
+  const Z = SWIPE.min * SWIPE.zig; let mn = st.y, mx = st.y, iMn = -1, iMx = -1, x0 = st.x, x1 = st.x;
+  for (let i = 0; i < pts.length; i++) { const q = pts[i]; if (q.y < mn) { mn = q.y; iMn = i; } if (q.y > mx) { mx = q.y; iMx = i; } if (q.x < x0) x0 = q.x; if (q.x > x1) x1 = q.x; }
+  const L = pts[pts.length - 1]; if (mx - mn < (x1 - x0) * 1.2) return null;
+  const upFirst = st.y - mn >= Z && L.y - mn >= Z, downFirst = mx - st.y >= Z && mx - L.y >= Z;
+  if (upFirst && (!downFirst || iMn < iMx)) return ['KeyW', 'KeyS'];
+  if (downFirst) return ['KeyS', 'KeyW'];
+  return null;
+}
 // With the ball (run / kick return): up = hurdle (E), down = stiff arm (Q, held), the way he's going = truck (C, held), the other way = dive (V).
 // On defense: up = jump for the ball (W), the way he's going = hit stick (R), the other way = dive (T).
 // a double tap on the field before the throw flips lob / bullet. (A touch in the pocket starts the throw drag, so a tap that doesn't move is
@@ -4418,6 +4442,9 @@ window.addEventListener('pointerup', e => {
     else if (now - showTap2 < HURDLE_TAP.gap) { showTap2 = 0; showPhone(); }   // (a third tap right after the hurdle's two: showboating)
     else runTapAt = now;
     return;
+  }
+  if (!s.multi && (s.set === 'run' || s.set === 'kickoff' || s.set === 'pocket') && swipeSet() === s.set && !(s.set === 'pocket' && aim)) {   // v0.89: one zig-zag (up then down / down then up, finger never lifted) = the jab juke: the two keys as a tap then a press
+    const z = zigOf(s.pts, st); if (z) { s.done = true; tkey(z[0], true); tkey(z[0], false); tkey(z[1], true); setTimeout(() => tkey(z[1], false), TUI.tapMs); return; }
   }
   if (Math.hypot(dx, dy) < SWIPE.min || swipeSet() !== s.set) return;
   if (s.set === 'pocket' && aim) return;   // (releasing a throw)

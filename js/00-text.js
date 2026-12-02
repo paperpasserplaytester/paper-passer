@@ -990,6 +990,21 @@ const DRAFT_SCHOOLS = ['BAYOU STATE', 'GREAT LAKES TECH', 'NORTH PRAIRIE', 'COAS
   'CEDAR FALLS STATE', 'GULF SHORE', 'HIGH PLAINS', 'MILL CREEK', 'CANYON STATE', 'LAKESHORE', 'EAST TIMBER', 'COPPER MOUNTAIN', 'RIVERBEND', 'STONE HARBOR', 'BLUE MESA', 'WEST DELTA', 'GRANITE STATE TECH',
   'MAGNOLIA', 'SILVER LAKE', 'FORT ASH', 'PALMETTO BAY', 'BIG SKY NORTH', 'CAPITAL CITY', 'THREE RIVERS', 'SAGEBRUSH', 'MAPLE GROVE', 'SOUTH RIDGE', 'TIDEWATER', 'ELK RAPIDS', 'SUNCOAST', 'BLACK HILLS TECH', 'WINDWARD'];
 const CHANGELOG = [
+  { v: "v0.89", secs: [
+    ["NEW MOVE: THE JAB JUKE", [
+      "Tap W then S (or S then W) to jab one way and cut the other. On a phone, one zig-zag swipe does it. Works in the pocket too.",
+      "Double tapping W or S is still the old juke. A held key is still just steering.",
+      "Jukes look different from play to play now: hesitations, slide steps, skip cuts, head fakes, crossovers, and two looks of the jab's own.",
+    ]],
+    ["NEW CATCHES", [
+      "Going straight up in front of a defender, going over the top of one, and one-handers for every spot: full stretch, falling backward, with an arm held, on the shoulder, against the hip, tipped to himself and the late hand.",
+      "The defender plays his part in the close ones.",
+    ]],
+    ["PUNCH-OUTS", [
+      "Strips come in five kinds now (jab, from behind, uppercut, club, the two-handed rip), plus two new punches at the catch and a tomahawk on strip sacks.",
+      "The man punched clamps down on the ball, or reaches after it when it comes out.",
+    ]],
+  ] },
   { v: "v0.88", secs: [
     ["SMOOTHER MENUS, SMALLER SAVES, PHONE TAPS", [
       "The matchup screen no longer hitches while the game warms up behind it, and the league highlights wait until you stop touching the screen.",

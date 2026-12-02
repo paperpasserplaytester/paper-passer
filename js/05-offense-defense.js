@@ -1501,7 +1501,7 @@ function showTd() {
   const c = allPlayers().find(p => p.hasBall);
   if (c && (c.show || clock - (c.showEnd ?? -9) < 1)) celebNote('show', c);
 }
-function runAction(code) {
+function runAction(code, jab) {
   const c = runner;
   if (!c || c.action || c.awaiting) return;
   if (keys.KeyG && code !== 'KeyA' && code !== 'Tab') return;   // protecting the ball: no spins or jukes (dives / slides still OK)
@@ -1568,6 +1568,11 @@ function runAction(code) {
     c.hurdleReady = clock + HURDLE.cooldown;
     c.act.wing = !!(space && ahead);   // (big job: the wings go up once he is off the ground: updateAction's hurdle branch)
     if (tut && space) tutEvent('hurdle');
+  } else if (jab && (code === 'KeyW' || code === 'KeyS') && !(c.jukeReady > clock)) {   // v0.89 jab juke: code = the SECOND key (the way he ends up going); still a 'juke' for every reader
+    c.action = 'juke'; wxMoveSlip(c);
+    jabStart(c, code === 'KeyW' ? -1 : 1, balMove(c, 'moveTime'), Math.min(1.25, balMove(c, 'moveSpeed')), 1);
+    moveLookPick(c, 'juke', c.act);   // (looks only)
+    c.jukeReady = clock + JUKE_COOLDOWN * JAB.coolK * moveCoolK(c);
   } else if ((code === 'KeyW' || code === 'KeyS') && !(c.jukeReady > clock)) {
     const side = code === 'KeyW' ? -1 : 1;
     c.action = 'juke'; wxMoveSlip(c);
@@ -2989,9 +2994,20 @@ function escapeSack(r) {
 }
 
 // Pocket moves: double-tap W/S juke, R spin (Q is read as held).
-function pocketAction(code) {
+// v0.89 the jab's act (runner and pocket): side = the cut's way (the second key); bq / bs = balMove time / speed; k = x the sideways yards (the pocket's 1.4 / 1.6 of the runner's)
+// jukeT is NOT set here: updateAction sets it (and jabT) when the cut starts, so the tackle roll judges the real cut
+function jabStart(c, side, bq, bs, k) {
+  const dur = JAB.dur / bq, fk = JAB.fakeS / bq;
+  c.act = { t: 0, dur, fk, jab: true, side, vx: c.vx * JAB.fwd * bs, vy1: -side * JAB.fakeYd * k * YD / fk, vy2: side * JAB.cutYd * k * YD / (dur - fk), vy: 0 };
+  c.act.vy = c.act.vy1;
+}
+function pocketAction(code, jab) {
   const p = thrower();   // the QB, or a screen catcher set up to throw
   if (p.action) return;
+  if (jab && (code === 'KeyW' || code === 'KeyS') && !(p.jukeReady > clock)) {   // v0.89 jab juke in the pocket (no forward carry, the pocket juke's shorter step)
+    p.action = 'juke'; jabStart(p, code === 'KeyW' ? -1 : 1, 1, 1, 1.4 / 1.6); p.act.vx = 0;
+    p.jukeReady = clock + JUKE_COOLDOWN * JAB.coolK * moveCoolK(p); return;
+  }
   if (code === 'KeyR' && !(p.spinReady > clock)) {
     p.action = 'spin';
     p.act = { t: 0, dur: 0.45, vx: p.vx * 0.5, vy: p.vy * 0.5 };
@@ -5057,7 +5073,7 @@ function pursueMove(d, c, dt) {
         const tkc = cpuDK(d, 'tkCon');   // (CPU TACKLE CONSISTENCY: the plain miss only, a move's own odds untouched)
         let miss = Math.max((hit ? HIT_MISS * Math.max(0.3, Math.min(1.3, 1.9 - 1.2 * hitPower)) : BROKEN_TACKLE * power) * tkc,
                             // tight ends are power runners: poor jukes and spins, but trucks that work
-                            juked ? Math.min(hit ? 0.92 : 0.85, (JUKE_MISS + (c.pos === 'SLOT' ? 0.1 : 0)) * (hit ? HIT_STICK_VS.moves : 1) * (c.pos === 'TE' ? 0.45 : 1) * moves) * (ofs ? moveEff('juke') : 1) * jukeK : 0,
+                            juked ? Math.min(hit ? 0.92 : 0.85, (JUKE_MISS + (c.pos === 'SLOT' ? 0.1 : 0)) * (hit ? HIT_STICK_VS.moves : 1) * (c.pos === 'TE' ? 0.45 : 1) * moves) * (ofs ? moveEff('juke') : 1) * jukeK * (c.jabT != null && c.jabT === c.jukeT ? JAB.missK : 1) : 0,
                             spun ? Math.min(hit ? 0.9 : 0.8, (inFront ? SPIN_MISS_FRONT : SPIN_MISS_SIDE) * (hit ? HIT_STICK_VS.moves : 1) * (c.pos === 'TE' ? 0.45 : 1) * moves) * (ofs ? moveEff('spin') : 1) : 0,
                             c.truck ? (rel > 0.3 ? TRUCK_MISS.front : rel < -0.3 ? TRUCK_MISS.behind : TRUCK_MISS.side) * (hit ? HIT_STICK_VS.power : 1) * (c.pos === 'TE' ? 1.4 : 1) * power * 1.1 * (ofs ? moveEff('truck') : 1) : 0);
         if (ofs) { const mv = c.truck ? 'truck' : spun ? 'spin' : juked ? 'juke' : null; if (mv) wearMove(mv); }
