@@ -980,6 +980,12 @@ const ANN_LINES = {
   stk_farewell: { A: ['His last home game, and {p} gives them a show!', 'One last time at home for {p}!', 'The crowd stands for {p} on his farewell tour!', '{p} saying goodbye in style!', 'A farewell play for {p}!', 'Last home game, and look at {p} go!',
       'One more for the home crowd, {p}!', '{p} soaking it in at home one last time!', 'Farewell tour stop, home sweet home for {p}!', 'They will miss {p} here!', 'What a way to say goodbye, {p}!', 'The home fans thank {p}!'],
     B: ['Enjoy it while it lasts.', 'What a career.', 'They will retire that number someday.', 'A legend at home.', 'Soak it in.', 'Goodbyes are hard.', 'One of the greats.', 'The fans love him.', 'What a run it has been.', 'Tip of the cap.'] },
+  stk_record: { A: ['{p} breaks the {bk} record! {old} held it, now it is {mark}!', 'A new {bk} record for {p}: {mark}!', 'There it goes! {p} passes {old} with {mark}!', 'Record book, make room! {p}, {mark}!', '{p} takes the {bk} record from {old}!', 'History! {p} with {mark}, a new {bk} record!'],
+    B: ['{old} had that one a long time.', 'Write that one down.', 'Somebody call the record keepers.', 'That is a mark for the ages.', 'You will see that name in the book now.'] },
+  stk_recordTie: { A: ['{p} ties {old} for the {bk} record at {mark}!', 'Dead even with {old}! {p} matches the {bk} record!', '{mark}! {p} has a share of the {bk} record!'],
+    B: ['One more and it is all his.', 'Sharing the book with {old} now.', 'Company at the top.'] },
+  stk_recordOwn: { A: ['{p} tops his own {bk} record: {mark}!', 'He beats himself! {p} sets a new {bk} best with {mark}!', '{p} raises his own {bk} record to {mark}!'],
+    B: ['Nobody else in the conversation.', 'Chasing himself now.', 'He just keeps raising the bar.'] },
   reel_lgEnd: { B: ['Big day over there.', 'They are rolling too.', 'Keep an eye on them.', 'Busy day around the league.', 'Somebody is having fun.', 'That will make the news.'] },
 };
 
@@ -999,6 +1005,17 @@ const CHANGELOG = [
     ["NEW CATCHES", [
       "Going straight up in front of a defender, going over the top of one, and one-handers for every spot: full stretch, falling backward, with an arm held, on the shoulder, against the hip, tipped to himself and the late hand.",
       "The defender plays his part in the close ones.",
+    ]],
+    ["SMOOTHER BODIES", [
+      "No more freeze-then-whip: dives lay out, get-ups leave the turf and reels turn at an even pace. A man on his back sits up instead of rolling over.",
+      "Ball carriers plant their free hand to get up, and a diving tackler gets up with the man he took down.",
+      "Players hit toward or away from the camera no longer shrink while still upright. Officials no longer jump to the ball.",
+    ]],
+    ["CAMP, COACH'S NOTES AND SHOWS", [
+      "Camp pass reps are just your QB and his receiver, and the line holds its set when nobody is across from it. A bullet rep let go without the bullet is a miss at once. Drag back anywhere behind the line to snap.",
+      "Coach's notes are bigger, most of all on phones, and every note stays up long enough to read. A move's slow motion comes once, at its first real chance after you've tried the key. The pick lesson slows only with the ball in the air near your man.",
+      "Replay controls moved into the KEYS box. Your first halftime show has three quick notes on skipping. No hold-to-show names during shows.",
+      "A new franchise's first season keeps your team out of the record book. A record falling mid-game is called by the announcers.",
     ]],
     ["PUNCH-OUTS", [
       "Strips come in five kinds now (jab, from behind, uppercut, club, the two-handed rip), plus two new punches at the catch and a tomahawk on strip sacks.",

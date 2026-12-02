@@ -692,7 +692,7 @@ const ooPl = c => c.kind === 'ol' ? { qb, off: ols[0], def: dl[0] } : ({ qb, off
 function ooSetup() {
   if (!(exhibition && (exhibition.test || exhibition.ov || exhibition.prac))) { oo = null; return; }
   const m = oo.mode, c = oo.cfg, P = c ? ooPl(c) : null;
-  oo.bench = [];
+  oo.bench = []; oo.man = null;
   for (const p of [...dl, ...back7]) p.sucker = false;
   const lone = (...keep) => defenders().filter(d => !keep.includes(d));
   const D = P ? P.def : m === 'run' || m === 'tackle' ? sT : cbT;   // (the lone defender)
@@ -714,6 +714,9 @@ function ooSetup() {
     const r = P ? P.off : recs[0];
     oo.bench.push(...dl, ...ols, rb, ...recs.filter(o => o !== r), ...lone(D));
     setPath(r, TUT_ROUTES.fade, 1); r.teBlock = false; manOn(r);
+  } else if (m === 'pair') {   // (a camp pass / catch rep: the QB and the cast's receiver, nobody else)
+    const r = oo.man = P ? P.off : recs[0];
+    oo.bench.push(...dl, ...back7, ...ols, rb, ...recs.filter(o => o !== r)); r.teBlock = false;
   } else if (m === 'rings') oo.bench.push(...dl, ...back7);
   else if (m === '7on7') oo.bench.push(...dl, ...ols);   // (practice 7-ON-7: no linemen; oo.drive = the ball moves on, endPlay's 1v1 respot is skipped)   // (practice TARGET RINGS: no defense, everyone runs his route)
   else if (m === 'pocket') { oo.bench.push(...back7, rb, ols[4]); dl[3].x = los + PRAC_DRILL.pocket.off * YL; }   // (practice POCKET DRILL: the line against the four up front, the right tackle out = his end is the free rusher, lined up off the ball)

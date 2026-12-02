@@ -546,6 +546,13 @@ const HELP_UP = { odds: 0.25, range: 6, walk: 0.9, pull: 0.45, max: 3, stuck: 3 
 const AFTER_WHISTLE = { cap: 10, decay: 1.5, ud: 2.6 };
 // the end zone is just more field: chasers who were on the scorer keep running him down through it (full speed, momentum kept) for t s, pulling up once they're on him
 const TD_FINISH = { t: 0.9, range: 9, stop: 1.1, k: 1 };   // cap = fastest yd/s carried past the whistle; decay / ud = 1/s slow-down (lower = keeps his momentum longer)
+// the man he rode down (a wrap or a pinned dive) has started up: the tackler rises with him (wrap = he goes through 'down' first, keeping a tackle look's act)
+function riseWith(p, tg, wrap) {
+  if (lyingDown(tg) || (tg.action && tg.action !== 'getup')) return false;
+  p.vx = p.vy = 0;
+  if (wrap) { p.action = 'down'; if (!p.act.tk) p.act = { t: 0, angle: 0 }; }
+  getUp(p); return true;
+}
 function settle(p, dt) {
   if (p.coast) return coastIn(p, dt);
   if (p.action) {
@@ -2165,11 +2172,12 @@ function updateAction(p, dt) {
       }
     }
     if (a.lowHit && !a.lowHit.done && k2 >= (a.lowHit.kind === 'cut' ? CUT_LOOK.contact : 0.6)) lowContact(p, a.lowHit);   // (cut block / momentum pancake: the hit lands now)
-    if (a.pin && (a.pinT || 0) > 1 && !lyingDown(a.pin.target)) {   // (the runner has stood up: the tackler lets go and gets up on his own, never dragged along behind him)
-      a.pin = null;
+    if (a.pin && (a.pinT || 0) > 1 && !lyingDown(a.pin.target)) {   // (the runner is off the turf: the tackler lets go where he rode him down, never dragged along behind him)
+      const tg = a.pin.target; a.pin = null;
       p.x = lieX; p.y = lieY;   // (the line above had already put him back on the dive's own end spot: the get-up teleport)
       a.fx = a.tx = p.x; a.fy = a.ty = p.y;   // (he stays lying where he rode the runner down: the dive's own path used to snap him back to its end spot)
       if (a.pt == null) { a.pt = 9; a.post = 'skid'; }   // (no landing skid / roll starting now, long after he landed)
+      riseWith(p, tg);
     }
     if (a.pin) { a.pinT = (a.pinT || 0) + dt * 5; const g = Math.min(1, a.pinT); a.angle += wrapAngle(a.pin.angle - a.angle) * Math.min(1, dt * 12); p.x += (a.pin.target.x + a.pin.ox - p.x) * g; p.y += (a.pin.target.y + a.pin.oy - p.y) * g; }   // (a diving tackler rides the runner down, still laid out, helmet swung round to point at the runner and held there)
     // airborne under the same gravity as a jump (diveAir), then he lands on his chest and slides out the rest (no dead stop at the end)
@@ -2299,10 +2307,7 @@ function updateAction(p, dt) {
     if (a.lx == null || a.t <= (a.fallTime || 0.4) || lyingDown(a.target)) { p.x = a.target.x + a.rx; p.y = a.target.y + a.ry; a.lx = p.x; a.ly = p.y; } else { p.x = a.lx; p.y = a.ly; }   // (the runner rising and walking off no longer drags / teleports the man still on the turf: he stays where he lay)
     p.z = 0;
     // (the runner has stood up: the tackler lets go and rises where he lies, never dragged along with the runner or snapped to a new spot)
-    if (a.t > (a.fallTime || 0.4) + 0.25 && !lyingDown(a.target) && (a.target.action === 'getup' || !a.target.action)) {
-      p.vx = p.vy = 0; p.action = 'down'; if (!a.tk) p.act = { t: 0, angle: 0 };
-      getUp(p);
-    }
+    if (a.t > (a.fallTime || 0.4) + 0.25) riseWith(p, a.target, true);
   } else if (p.action === 'clasp') {
     // missed, but hanging onto an ankle: dragged along behind him until he shakes loose (or trips)
     a.t += dt;

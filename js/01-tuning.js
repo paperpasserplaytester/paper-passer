@@ -575,9 +575,10 @@ const STUMBLE_LOOKS = [
 // layRad / uprightRad = a body drawn this far over (laid out) going into a wrap / fall whose pose starts this close to upright stays laid out (no standing back up)
 const ANIM_FIX = { cutBack: 50, cutJump: 250,   // (playtest 3: the picture clock going back more than cutBack ms or forward more than cutJump ms = a cut: eased draw state starts fresh)
   splitDeg: 50, splitLay: 45, splitKnee: 1.0,   // (playtest 3: the pose logger's POSE_SPLIT: a straight leg (knee < splitKnee rad) more than splitDeg (+ splitLay laid flat) off the torso's line)
-  on: true, log: false, popDeg: 40, narrow: 0.3, homeYd: 1.2, carry: 0.1, sizeJump: 0.12, handCarry: 0.08, layRad: 1.0, uprightRad: 0.7, turn: { feet: TURN_ANIM, air: TURN_ANIM * 2, hold: 0.22, go: 1.5 }, rollW: 0.35,   // (rollW = narrowest width a tackle / fall roll is drawn at: rolls keep his side, never edge-on or mirrored)
+  turnMax: 8,   // (rad/s a drawn body turns at most where its look eases between two poses: laying out in a dive, out of the lying pose in a get-up, a reel out of a dive; turnT)
+  winRad: 1.3, winMs: 100, shrinkH: 0.6, shrinkLean: 0.6, guArea: 0.7,   // (the pose logger's body checks, afLogBody: rad in any winMs ms, shrunk upright, a get-up's area)
+  on: true, log: false, popDeg: 40, narrow: 0.3, homeYd: 1.2, carry: 0.1, handCarry: 0.08, layRad: 1.0, uprightRad: 0.7, turn: { feet: TURN_ANIM, air: TURN_ANIM * 2, hold: 0.22, go: 1.5 }, rollW: 0.35,   // (rollW = narrowest width a tackle / fall roll is drawn at: rolls keep his side, never edge-on or mirrored)
     // (hold = s a new facing must last before a man not in an action is drawn turning; go = yd/s along the field: faster turns at once)
-  fall: { squash: 0.66, drop: 5 },
   // the interaction layer (draw-only: reads the game, never writes it). braceS = s to contact a carrier braces under (only for a hit he can see), gatherS = the tackler's
   // last steps, scanYd = how far reactScan looks, nearYd = a bystander this close to a body going down hops / leans clear, rate = channel easing (1/s),
   // hitV = closing yd/s that makes a full-size hit, over = the small overshoot a pose entered at speed settles with (x speed / overV yd/s)
@@ -5509,7 +5510,7 @@ const FIELD_TUT = { firstOpp: { def: 2.5, tot: 6 },   // A11: a ROOKIE's first o
   remind: { bullet: 6, jump: 6, low: 6, spin: 5, juke: 5, truck: 5, stiff: 5, hurdle: 4, dive: 4, aud: 20, hot: 20, to: 6, out: 12, pocket: 6, pick: 6 }, pickYd: 6,   // (v0.80: jump / low remind live with the ball up; pick = defensive flights near his man without R before its reminder, pickYd = how near)
     // (phase D) chances unused before its one reminder (out = plays after a timed-out lesson / the run note)
   remGap: 3, throwPlays: 8, throwStuckS: 4,   // remGap = plays between two reminders; the throw reminder only in his first throwPlays plays, after a sack with no throw or throwStuckS s in the pocket with no drag
-  board: { w: 236, keysH: 84, cap: 46, gap: 10, behindYL: 11, gridX: 40, gridY: 30, topBand: 128, botBand: 70, touchCorner: 330, chkSteps: 54, pulse: 7, ringYd: 0.9 } };   // (phase B: the coach's board, one fixed screen spot per lesson; behindYL = first choice that far behind the QB; chkSteps = steps the green check stays)   // toastS = s the note after a NO on the defense card stays up
+  board: { w: 236, noteK: 1.3, noteKT: 1.75, keysH: 84, cap: 46, gap: 10, behindYL: 11, gridX: 40, gridY: 30, topBand: 128, botBand: 70, touchCorner: 330, chkSteps: 54, pulse: 7, ringYd: 0.9 } };   // (phase B: the coach's board, one fixed screen spot per lesson; behindYL = first choice that far behind the QB; chkSteps = steps the green check stays; noteK / noteKT = the field note's size on a laptop / a phone)   // toastS = s the note after a NO on the defense card stays up
 
 // --- unlocks (v0.77 progression part 3: one table decides WHEN each off-field screen / button appears in a ROOKIE franchise)
 // id -> { y (franchise year, 1 = the first season), g (year-1 games played) | w (season week) | off (that year's offseason), ev (an event that pulls it forward:

@@ -2909,12 +2909,14 @@ function passHelp(b, rushers) {
   if (r && !r.helped) { r.helped = true; r.shedAt += PRO.help.hold; }
   return r || null;
 }
+function offField(p) { return !!((tut && tut.bench.includes(p)) || (oo && oo.bench.includes(p))); }   // (parked on the bench by a tutorial / camp / practice set: nobody blocks or rushes him)
 function protCall() {
+  for (const o of ols) if (o.assign && offField(o.assign)) o.assign = null;
   passProt = { slide: 0, orig: ols.map(o => o.assign) };
   for (const o of ols) o.passX0 = o.x;   // (pass pro: the line holds this depth, it never steps upfield, even at a blitzing backer)
   for (const d of [...dl, ...back7]) { d.stLoop = null; d.stCrash = null; d.rType = null; d.countered = false; d.helped = false; d.tryAt = 0; d.olHit = false; }
   for (const b of [...ols, ...recs]) { b.stuntHold = 0; b.chip = null; }
-  const rushers = [...dl.filter(d => !d.dropZone), ...back7.filter(d => d.blitz && (d.qbRead || tut || d.qbRead == null))];   // (a blitzer the QB didn't read is left out of the slide: nobody is set for him)
+  const rushers = [...dl.filter(d => !d.dropZone && !offField(d)), ...back7.filter(d => d.blitz && !offField(d) && (d.qbRead || tut || d.qbRead == null))];   // (a blitzer the QB didn't read is left out of the slide: nobody is set for him)
   const cnt = s => rushers.filter(r => Math.sign(r.y - MID) === s).length;
   const top = cnt(-1), bot = cnt(1);
   let s = Math.abs(top - bot) >= PRO.slideBy ? (top > bot ? -1 : 1) : 0;
@@ -3104,7 +3106,8 @@ function updateLine(dt) {
   for (const b of ols) if (screenRelease(b) && !b.released) { b.released = true; b.assign = null; b.lockedTo = null; }
   if (state === 'drop' || state === 'pocket') qbAttack();   // (a non-rusher on the QB becomes a rusher: see qbAttack)
   // while the QB has it in the pocket, blitzers rush with the line (after that they play the ball/runner)
-  const rushers = state === 'drop' || state === 'pocket' ? [...dl.filter(d => !d.dropZone), ...back7.filter(d => d.blitz)] : dl;
+  const rushers = state === 'drop' || state === 'pocket' ? [...dl.filter(d => !d.dropZone && !offField(d)), ...back7.filter(d => d.blitz && !offField(d))] : (oo || tut) ? dl.filter(d => !offField(d)) : dl;
+  for (const b of blockers) if (b.assign && offField(b.assign)) b.assign = null;   // (a lineman with nobody to block holds his set)
   if (state === 'drop' || state === 'pocket') for (const d of dl) if (d.dropZone) zoneDefend(d, dt);   // (a dropping end plays his zone)
   // the QB has left the pocket: the line loses its angles and blocks start to break down
   const outOfPocket = state === 'pocket' && inPocket() === 0;

@@ -1957,6 +1957,20 @@ function drawHalfShow() {
   else ({ cards: drawHsCards, lgclips: drawHsLgClip, league: drawHsLeague, hist: drawHsHist, qb: drawHsQB, def: drawHsDef, match: drawHsMatch, road: drawHsRoad })[s.k](s);
   if (HT) drawHsBar();   // (a staged league clip can end the show from its own draw)
   if (HT) { annShow(s); if (ANN_S.cur) { annDraw(H - BOT_BAR - 2 - ANN.pad); } }   // (v0.74 the booth talks over each card, low left: its bottom edge ANN.pad above the show's strip)
+  if (HT) hsTutDraw();
+}
+// the first halftime show he ever sees: three coach's notes (skip a clip, skip the show, turn shows off); once per account, never in a scrimmage or online
+const HS_TUT = { key: 'pocketPasser.htTutDone', stepS: 3.2, t0: 0 };
+function hsTutDraw() {
+  if (HT.pre || exhibition || ONL.on || (hl && hl.bg)) return;
+  if (HS_TUT.t0 < 0) return;
+  if (!HS_TUT.t0) { let seen = true; try { seen = !!localStorage.getItem(HS_TUT.key); localStorage.setItem(HS_TUT.key, '1'); } catch (e) {} HS_TUT.t0 = seen ? -1 : performance.now(); if (seen) return; }   // (t0 -1 = seen: storage read once a session)
+  const i = Math.floor((performance.now() - HS_TUT.t0) / 1000 / HS_TUT.stepS); if (i > 2) { HS_TUT.t0 = -1; return; }
+  const t = !!TOUCH, z = hsHoldZone();
+  const txt = i === 0 ? (t ? 'Tap to skip this clip' : 'Click to skip this clip') : i === 1 ? (t ? 'Hold still to skip it all' : 'Hold Esc to skip it all') : 'Settings, SHOWS turns these off';
+  menuMoving = true;
+  if (i === 1) { ctx.save(); ctx.strokeStyle = '#ffd23f'; ctx.lineWidth = 4; ctx.beginPath(); ctx.ellipse(z.x + (z.w - PAD) / 2, z.y + z.h / 2, z.w / 2, z.h / 2, 0, 0, Math.PI * 2); ctx.stroke(); ctx.restore(); }   // (the corner to hold)
+  ftNote(txt, i === 1 ? z.x - 420 : W / 2 - 200, i === 1 ? z.y - 150 : TOP_BAR + 80);
 }
 function drawHsCards(s) {
   hsFrame('HALFTIME HIGHLIGHTS', 'BEST PLAYS OF THE FIRST HALF');

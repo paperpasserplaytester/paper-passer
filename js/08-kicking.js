@@ -5050,7 +5050,7 @@ function draw() {
   if (PURSUIT.debug) pdbDraw();
   drawImpacts();
   cine = cinemaOn() || reelOn() || coldHud() || pclipOn();   // (CINEMATIC highlights and the halftime / end-of-game reel: nothing drawn over the field or the players)
-  if ((state === 'pre' || (rec && rec.replaying)) && !tossing() && tipHeld('names') && !cine) drawNameTags();   // (fixes job: no plain name text over a reel any more: the reel circles its man, drawHsRing)   // (v0.62: a held names tip shows them over a reel too)   // (Y hides / shows them in a replay too)
+  if ((state === 'pre' || (rec && rec.replaying)) && !tossing() && tipHeld('names') && !cine && !HT) drawNameTags();   // (fixes job: no plain name text over a reel any more: the reel circles its man, drawHsRing)   // (v0.62: a held names tip shows them over a reel too)   // (Y hides / shows them in a replay too)
   if (!tossing() && !cine) drawStarMarks();
   if (!cine) drawPopups();
   if (pt) pt = perfMark('d.tags', pt);
@@ -5089,15 +5089,6 @@ function draw() {
   if (!cine) wxBadge();   // (v0.68: the weather sits at the top bar's right end)
   if (!(game && game.penQ) && !REV && !revWait) drawContHint();   // (v0.68 not over a flag card or a booth review)
   if (pt) pt = perfMark('d.hud', pt);
-  if (rec && rec.replaying && !(hl && hl.mode === 'half') && !cine && !revOn()) {   // replay controls, just under the scoreboard (not on the halftime reel, nor in CINEMATIC)
-    const tip = rec.hl ? 'SPACE pause  |  A/D scrub  |  arrows pan  |  hold click slow-mo  |  wheel zoom  |  right-drag pan' : 'SPACE pause  |  A/D scrub  |  arrows pan  |  hold click slow-mo  |  click skip  |  wheel zoom  |  right-drag pan';
-    ctx.save();
-    ctx.font = 'bold 14px monospace'; ctx.textAlign = 'center'; ctx.textBaseline = 'middle';
-    const tw = ctx.measureText(tip).width + 24;
-    ctx.fillStyle = 'rgba(0,0,0,0.72)'; ctx.fillRect(W / 2 - tw / 2, TOP_BAR + 4, tw, 24);
-    ctx.fillStyle = '#e8e8e8'; ctx.fillText(tip, W / 2, TOP_BAR + 17);
-    ctx.restore();
-  }
   {   // the banner goes UNDER the timeout / audible / replay buttons (they stay usable through it)
     const fadeK = annFade === null ? 1 : 1 - (animNow() - annFade) / ANN_FADE_MS;
     if (fadeK <= 0) clearAnnouncements();
@@ -5332,7 +5323,7 @@ const tipRectAt = p => [NAMES_RECT, STAR_RECT, KEY_TIPS_RECT].some(r => r && p.x
 function tipClick(p) {
   const hit = r => r && p.x >= r.x && p.x <= r.x + r.w && p.y >= r.y && p.y <= r.y + r.h;
   if (hit(KEY_TIPS_RECT)) { SETTINGS.keyTipsShut = SETTINGS.keyTipsShut === false; saveSettings(); return true; }   // (key tips: a click toggles, remembered)
-  if (hit(NAMES_RECT)) { TIP_HOLD.cur = { k: 'names', t0: performance.now(), x: p.x, y: p.y }; return true; }
+  if (hit(NAMES_RECT) && !HT) { TIP_HOLD.cur = { k: 'names', t0: performance.now(), x: p.x, y: p.y }; return true; }
   if (hit(STAR_RECT)) {
     if (TOUCH && STAR_SCROLL.max > 0) STAR_SCROLL.drag = { y: p.y, off: STAR_SCROLL.off, moved: false };   // (a long list scrolls with a finger)
     TIP_HOLD.cur = { k: 'star', t0: performance.now(), x: p.x, y: p.y }; return true;
@@ -5382,6 +5373,8 @@ const KEY_TIP_ROWS = {   // situation -> [desktop rows, touch rows]: [key, a few
   kick: [[['Click', 'power'], ['Click', 'aim and kick']], [['Tap', 'power'], ['Tap', 'aim and kick']]],
   ko: [[['Click', 'power, then aim'], ['WASD', 'run it back'], ['Back key', 'take a knee']], [['Tap', 'power, then aim'], ['Joystick', 'run it back'], ['KNEEL / FAIR', 'take a knee']]],
   cover: [[['WASD', 'steer your man'], ['E', 'switch man']], [['Joystick', 'steer your man'], ['SWITCH', 'switch man']]],
+  replay: [[['SPACE', 'pause'], ['A / D', 'scrub'], ['Arrows', 'pan'], ['Hold click', 'slow motion'], ['Click', 'skip'], ['Wheel', 'zoom'], ['Right-drag', 'pan']], [['Tap', 'skip'], ['Hold', 'slow motion'], ['Pinch', 'zoom']]],
+  replayHl: [[['SPACE', 'pause'], ['A / D', 'scrub'], ['Arrows', 'pan'], ['Hold click', 'slow motion'], ['Wheel', 'zoom'], ['Right-drag', 'pan']], [['Hold', 'slow motion'], ['Pinch', 'zoom']]],
 };
 function keyTipsSit() {
   let cov = false; try { cov = typeof kcuOn === 'function' ? !!kcuOn() : !!kcuOn; } catch (e) {}
@@ -5392,7 +5385,9 @@ function keyTipsSit() {
   return { pre: 'pre', flight: 'flight', run: 'run', loose: 'loose', fumble: 'loose', picked: 'run' }[state] || null;
 }
 function keyTipsShown() {   // v0.73 the key tips box (open or shut) is on screen this frame: shared with annDraw (the announcers move top middle)
-  if (SETTINGS.hideKeyTips || tut || HT || paused || results || game.over || (rec && rec.replaying) || reelOn() || hl || (typeof CO !== 'undefined' && CO)) return null;
+  if (SETTINGS.hideKeyTips || HT || paused || (typeof CO !== 'undefined' && CO)) return null;
+  if (rec && rec.replaying) return (hl && hl.mode === 'half') || revOn() ? null : rec.hl ? 'replayHl' : 'replay';   // (replay controls; not on the halftime reel or a booth review)
+  if (tut || results || game.over || reelOn() || hl) return null;
   return keyTipsSit();
 }
 function drawKeyTips() {
@@ -5415,7 +5410,7 @@ function drawKeyTips() {
 }
 function drawNamesTip() {   // a small tip: click it to hide / show the player names before the snap (and in a replay)
   NAMES_RECT = null;
-  if ((results && !hl) || (state !== 'pre' && !(rec && rec.replaying) && !hl)) return;   // (also over the post-game highlights)
+  if (HT || (results && !hl) || (state !== 'pre' && !(rec && rec.replaying) && !hl)) return;   // (also over the post-game highlights)
   const S = hintScale(), nh = 20 * S, ny = H - BOT_BAR - 4 - nh;
   ctx.save(); ctx.textAlign = 'left'; ctx.textBaseline = 'alphabetic'; ctx.font = `${Math.round(11 * S)}px monospace`;
   const t = tipHeld('names') ? 'Player names  -  let go to hide' : 'Player names  -  hold to show', tw = ctx.measureText(t).width + 16 * S;
