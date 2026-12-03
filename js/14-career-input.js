@@ -1512,7 +1512,7 @@ function careerStart() {   // the questionnaire's START SEASON: a new franchise
   WSE.prv = null; WSE.prvWas = null; WSE.prvSt = null;   // (the locker's league preview: SIGN applies it for real below)
   wsUnapply(); { const lb = career.lg && wsLeagueBody(career.lg); if (lb) wsApply(lb); delete career.lg; }   // (nor its names / colours; a workshop league picked on the sign card comes in here)
   careerReset(); leagueReset();   // (nor its bought cap / roster spots, XP bank, coach progress, practice, goals, tips)
-  suspended = null; resumeRoster = null; simMenu = false; simMode = 'none';
+  gameDiscard(); resumeRoster = null; simMenu = false; simMode = 'none';
   curSlot = null; PST = {}; LPST = {}; HOF = []; pstStash = null;   // (nor its stats: nothing may be written to the old save's slot before the new one is assigned)
   const team = careerTeam();
   if (MATCH.opp === team) MATCH.opp = MATCH.you;
@@ -4012,7 +4012,8 @@ const teamAbbr = k => NFL[k] && NFL[k].abbr || k;
 
 // a new franchise is its own league: every player's ratings and potential shift a little (FRESH.attr / FRESH.pot points), coordinators get
 // new stars (± FRESH.coach), traits and tendencies, a fresh free-agent market is rolled, and your coach gets his own leanings
-const FRESH = { attr: 0, pot: 0, coach: 0, fa: 24 };   // (attr / pot / coach = how far a new franchise's ratings, potentials and coordinator stars may drift from the stock teams: 0 = it starts with exactly the exhibition teams' rosters and stars)
+const FRESH = { attr: 0, pot: 0, coach: 0, fa: 24, keepAge: 25, ageCut: 0.25, potTop: 5 };   // (attr / pot / coach = how far a new franchise's ratings, potentials and coordinator stars may drift from the stock teams: 0 = it starts with exactly the exhibition teams' rosters and stars)
+// keepAge / ageCut / potTop = the new franchise's one-time ceiling trim (league balance): men past keepAge lose ageCut of their room a year past it, then at most potTop 4+ star ceilings a team on average (the lowest-rated go first)
 const ROOKIE_POT = { age: 22, noise: 8, lean: 4 };   // stock rookies (this age or younger) get their potential points shifted each new franchise: a random +-noise, plus a steady +-lean from the player's name
 function randomizeWorld() {
   PST = {}; LPST = {}; HOF = []; CHOF = []; pstStash = null; try { localStorage.removeItem(LPST_KEY); localStorage.removeItem(PST_KEY); localStorage.removeItem(HOF_KEY); } catch (e) {}   // (a new career: its stat lines, and the league's simulated ones, start over)
@@ -4030,6 +4031,7 @@ function randomizeWorld() {
     p.potPts = Math.min(ATTR_TOTAL, Math.max(scoreOf(p), p.potPts + swing));
     p.potential = starsOfScore(p.potPts);
   }
+  freshPotTrim();
   for (const k of Object.keys(STAFF)) {
     for (const c of [STAFF[k].oc, STAFF[k].dc]) { c.stars = Math.max(1, Math.min(5, c.stars + rint(-FRESH.coach, FRESH.coach))); if (Math.random() < 0.5) c.trait = pick(traitPool(coordRole(c))); if (c.quirk === undefined) c.quirk = hireQuirk('oc'); }
     STAFF[k].tend = [pick(['P', 'R']), pick(['O', 'S', 'R']), pick(['H', 'M', 'L']), pick(['2', '3', '3', '4']), Math.random() < 0.25 ? '1' : '0', pick(['P', 'O'])].join(' ');
@@ -4040,6 +4042,16 @@ function randomizeWorld() {
   recalcTeamStars();
 }
 
+// a new franchise's ceilings (once, in randomizeWorld): the stock league comes in with too many sure stars. BIO stays as it is; this copy is trimmed
+function freshPotTrim() {
+  const all = Object.keys(ROSTER).filter(k => NFL[k]).flatMap(k => ROSTER[k]).filter(p => p.raw && p.at && p.potPts != null), cut4 = scoreOfStars(4);
+  for (const p of all) if ((p.age || 25) > FRESH.keepAge) {
+    const s = scoreOf(p), room = Math.max(0, p.potPts - s);
+    p.potPts = s + Math.round(room * Math.max(0, 1 - FRESH.ageCut * (p.age - FRESH.keepAge))); p.potential = starsOfScore(p.potPts);
+  }
+  const top = all.filter(p => p.potPts >= cut4).sort((a, b) => scoreOf(b) - scoreOf(a) || a.age - b.age);
+  for (const p of top.slice(Math.round(FRESH.potTop * Object.keys(ROSTER).filter(k => NFL[k]).length))) { p.potPts = Math.max(scoreOf(p), cut4 - 1); p.potential = starsOfScore(p.potPts); }
+}
 // --- mobile: touch controls, fullscreen / landscape, installable app --------------------------------
 // Detected from the device (?touch=1 / ?touch=0 forces it); a touch on a laptop turns it on too. The controls are an HTML layer over the
 // canvas (a joystick + buttons for the current state) that feeds the real keyboard handlers with synthetic key events, so every

@@ -1101,8 +1101,8 @@ function matchupClick(p) {
   if (ex && onlLobbyActive()) return onlLobbyClick(p);
   if (!ex && season && unlOn('goalsW') && inBtn(p, GOALS_BTN) && goalsEnsure()) { goalsShow('WEEKLY GOALS'); return true; }
   if (!ex && !simLocked() && inBtn(p, SIM_GAME_BTN)) { simMenu = !simMenu; return true; }
-  if (!ex && simMenu && !ftSimLock() && inBtn(p, SIM_ALL_BTN)) { simMenu = false; simMode = 'none'; suspended = null; startSimGame(); return true; }
-  if (!ex && simMenu && !ftSimLock() && (inBtn(p, SIM_O_BTN) || inBtn(p, SIM_D_BTN))) { simMenu = false; suspended = null; simMode = inBtn(p, SIM_O_BTN) ? 'offense' : 'defense'; reset(); return true; }   // (PLAY, with one side simulated)
+  if (!ex && simMenu && !ftSimLock() && inBtn(p, SIM_ALL_BTN)) { simMenu = false; simMode = 'none'; gameDiscard(); startSimGame(); return true; }
+  if (!ex && simMenu && !ftSimLock() && (inBtn(p, SIM_O_BTN) || inBtn(p, SIM_D_BTN))) { simMenu = false; gameDiscard(); simMode = inBtn(p, SIM_O_BTN) ? 'offense' : 'defense'; reset(); return true; }   // (PLAY, with one side simulated)
   if (simMenu) simMenu = false;   // (a click anywhere else closes it, and still does its own thing)
   if (!ex && inBtn(p, EXHIB_BTN)) { startExhibition(undefined); return true; }
   const roles = sideRoles();
@@ -1411,7 +1411,7 @@ const WX_X = { force: null,   // test: 'storm' / 'bliz' / 'mud' (heavy rain, fie
   calmS: 90,   // game s the crowd stays calm after a lightning delay
 };
 const wxExt = () => wxLive() ? (game.wx.ext || null) : null;
-function wxXK(key) { const e = wxExt(); if (!e) return 1; const v = WX_X[e][key]; return v == null ? 1 : v; }
+function wxXK(key) { const e = wxExt(); if (!e) return 1; const v = WX_X[e][key], k = styleX('wx'); return v == null ? 1 : k === 1 ? v : 1 + (v - 1) * k; }
 const wxStage = () => wxLive() ? Math.min(WX_STAGE_MAX, game.wx.pst || 0) : 0;
 const WX_STAGE_MAX = 3;   // (no mud: the wettest field is standing water and puddles)
 const wxStageOf = w => { const A = WX_X.wet.at; let s = 0; while (s < WX_STAGE_MAX && w >= A[s]) s++; return s; };
@@ -2294,7 +2294,7 @@ function injuryHit(p, kind, how) {
   const hurt = !!s.inj;   // playing hurt (kept in, subbed in, cleared with a drop): INJURY.reK x the risk, less with your medical building (FAC_FX.med.again)
   const reK = hurt ? 1 + (INJURY.reK - 1) * (1 - FAC_FX.med.again * facLvl('med')) : 1;
   // (difficulty makes big hits likelier, but never injuries: the hit-stick / sack odds are divided back out)
-  if (Math.random() < reK * INJURY.hit[kind] * condFactor(s) * tired * (1 - FAC_FX.med.hit * facLvl('med')) / (INJURY.diffHit.includes(kind) ? (diffLvl().hit || 1) : 1)) {
+  if (Math.random() < reK * INJURY.hit[kind] * condFactor(s) * tired * injProneK(s) * styleX('inj') * (1 - FAC_FX.med.hit * facLvl('med')) / (INJURY.diffHit.includes(kind) ? (diffLvl().hit || 1) : 1)) {
     if (hurt) {   // reinjured: BAD or worse, out for the game, the longer layoff after it (injuriesAfterGame reads kept + re)
       const i = s.inj; i.w0 = i.weeks > 0 ? i.weeks : 0; i.weeks = null; i.sev = Math.max(1, rollSev(s, stack)); i.re = true; i.kept = true; i.why = why; i.stack = stack; delete i.cl;
       if (seasonEnder(i.sev, true)) i.season = true;
@@ -2351,10 +2351,27 @@ function injClearTick() {
 // with bye weeks after it). Returns lines for the end-of-week screen.
 // an injury can cost a player some of his potential: a chance by how bad it is, then a few attribute points off the most he can
 // reach (a little more for a severe one, nothing is rare); never below what he is now. Returns the points lost.
-const POT_LOSS = { chance: [0.35, 0.6, 0.9], max: [2, 4, 7], none: 0.04, stackK: [0.5, 1, 1.3] };   // stackK = x chance by stacked factors (0 / 1 / 2+) on your in-game injuries: clean ones are kinder
+const POT_LOSS = { chance: [0, 0.6, 0.9], max: [2, 4, 7], none: 0.04, stackK: [0.5, 1, 1.3] };   // stackK = x chance by stacked factors (0 / 1 / 2+) on your in-game injuries: clean ones are kinder; MILD never costs ceiling
+// a BAD / SEVERE / season-ending injury takes attribute points where he was hurt (legs = speed / agility, arm or shoulder = accuracy / power / strength):
+// perm = [min, max] points for good (the ceiling follows), back = points that come back over the rehab (yours: rust, worn off a game played).
+// Injury prone: each injury on file x (1 + proneK) on his later injury odds (up to proneMax of them); proneN+ = INJURY PRONE on his card
+const INJ_BODY = { perm: [[0, 0], [0, 1], [1, 2]], season: [1, 3], back: [0, 1, 2], legs: 0.6, legAt: ['spd', 'agi'], armAt: ['acc', 'pow', 'str'], proneK: 0.2, proneMax: 4, proneN: 3 };
+const styleWk = w => { const k = styleX('injWk'); return k === 1 ? w : Math.max(0, Math.round(w * k)); };   // (playstyle: ARCADE layoffs are shorter; never a season-ender)
+const injProne = s => (s.injN || 0) >= INJ_BODY.proneN;
+const injProneK = s => 1 + INJ_BODY.proneK * Math.min(INJ_BODY.proneMax, s.injN || 0);
+function injBodyHit(s, sev) {
+  if (!s.raw || !s.at || s.group === 'K') return;
+  const B = INJ_BODY, legs = Math.random() < B.legs, A = (legs ? B.legAt : B.armAt).filter(a => ATTRS[s.group].includes(a) && s.raw[a] > 1);
+  const n = Math.max(0, rint(...(s.inj && s.inj.season ? B.season : B.perm[sev])) - (yoursEntry(s) && Math.random() < FAC_FX.med.pot * facLvl('med') ? 1 : 0));   // (your medical staff saves a point now and then)
+  if (!A.length) return;
+  const s0 = scoreOf(s); let d = 0;
+  for (let i = 0; i < n; i++) { const a = A[i % A.length]; if (s.raw[a] > 1) { s.raw[a]--; s.at[a]--; d++; } }
+  if (d) { s.potPts = Math.max(scoreOf(s), ptsOf(s) - (s0 - scoreOf(s))); s.potential = starsOfScore(s.potPts); s.stars = starsOfScore(scoreOf(s)); s.da = (s.da || 0) + d; if (s.inj) s.inj.part = legs ? 'legs' : 'arm'; }
+  if (B.back[sev] && yoursEntry(s) && declineOn()) s.rust = Math.max(s.rust || 0, B.back[sev]);
+}
 function injuryPotential(s, sev, stack) {
-  s.injN = (s.injN || 0) + 1;   // (every new injury counts against his trade value: injury prone)
-  declineSeasonInj(s);   // (player decline: a season-ender may also take ceiling for good)
+  s.injN = (s.injN || 0) + 1;   // (every new injury counts against his trade value and raises his later odds: injury prone)
+  if (sev >= 1) injBodyHit(s, sev);
   if (Math.random() >= POT_LOSS.chance[sev] * (stack == null ? 1 : POT_LOSS.stackK[Math.min(2, stack)])) return 0;
   const now = scoreOf(s); let loss = Math.random() < POT_LOSS.none ? 0 : Math.min(ptsOf(s) - now, 1 + Math.floor(Math.random() * POT_LOSS.max[sev]));
   if (yoursEntry(s)) loss = Math.round(loss * (1 - FAC_FX.med.pot * facLvl('med')));   // (your medical staff saves some of it)
@@ -2383,13 +2400,13 @@ function injuriesAfterGame(passed) {
         let w = rint(...INJURY.weeks[inj.sev]) + Math.max(0, st - 1) * INJURY.stackWk;   // (self-inflicted factors stacked up: longer)
         if (inj.kept) w += (inj.re ? 1 : 0) + rint(0, 1);   // playing on it: a longer layoff
         if (inj.w0) w = Math.max(w, inj.w0);   // (reinjured while out from an earlier week: never shorter than what was left)
-        inj.weeks = inj.season ? INJ_SEASON.weeks : medWeeks(Math.min(Math.max(inj.kept ? INJURY.maxKept : INJURY.max, st >= 2 ? INJURY.maxStack : 0), w));
+        inj.weeks = inj.season ? INJ_SEASON.weeks : styleWk(medWeeks(Math.min(Math.max(inj.kept ? INJURY.maxKept : INJURY.max, st >= 2 ? INJURY.maxStack : 0), w)));
         lost = injuryPotential(s, inj.sev, st); moraleKeyInjury(s); why = inj.why;
       } else if (inj && s.missed) inj.weeks--;   // sat this one out
       else if (!inj && !s.missed && Math.random() < INJURY.post * condFactor(s)) {
         const sev = rollSev(s);
         why = condOf(s) < COND_EDGE.lo ? 'LOW CONDITION' : 'WEAR AND TEAR';
-        s.inj = { sev, weeks: medWeeks(Math.max(1, rint(...INJURY.weeks[sev]))), why }; if (seasonEnder(sev, true)) Object.assign(s.inj, { season: true, weeks: INJ_SEASON.weeks }); injuryBegin(s);
+        s.inj = { sev, weeks: styleWk(medWeeks(Math.max(1, rint(...INJURY.weeks[sev])))), why }; if (seasonEnder(sev, true)) Object.assign(s.inj, { season: true, weeks: INJ_SEASON.weeks }); injuryBegin(s);
         lost = injuryPotential(s, sev); moraleKeyInjury(s);
       }
       if (s.inj && passed > 1) s.inj.weeks -= passed - 1;   // bye weeks count
@@ -2418,9 +2435,9 @@ function leagueInjuries(me) {
   try { for (const x of season.sched[season.week - 2] || []) if (x.hs != null && Math.abs(x.hs - x.as) >= BLOWOUT.lead) blow.add(x.hs > x.as ? x.h : x.a); } catch (e) {}
   for (const k of Object.keys(ROSTER).filter(k => NFL[k] && k !== me)) for (const s of ROSTER[k]) {
     if (s.inj) { if (--s.inj.weeks <= 0) s.inj = null; continue; }
-    if (s.group === 'K' || Math.random() >= (blow.has(k) ? BLOWOUT.simInj : 1) * LEAGUE_INJURY.week * (OFF_GROUPS.includes(s.group) ? 1 : LEAGUE_INJURY.def) * (1 + LEAGUE_INJURY.ageK * Math.max(0, (s.age || 25) - 29))) continue;
+    if (s.group === 'K' || Math.random() >= (blow.has(k) ? BLOWOUT.simInj : 1) * LEAGUE_INJURY.week * (OFF_GROUPS.includes(s.group) ? 1 : LEAGUE_INJURY.def) * (1 + LEAGUE_INJURY.ageK * Math.max(0, (s.age || 25) - 29)) * injProneK(s) * styleX('inj')) continue;
     const sev = rollSev(s);
-    s.inj = { sev, weeks: Math.max(1, rint(...INJURY.weeks[sev])) };
+    s.inj = { sev, weeks: Math.max(1, styleWk(rint(...INJURY.weeks[sev]))) };
     if (seasonEnder(sev, false)) Object.assign(s.inj, { season: true, weeks: INJ_SEASON.weeks });
     injuryPotential(s, sev);
     injNewsAdd(s, k);   // (a big name hurt badly: the week's league injury news)
@@ -3259,7 +3276,8 @@ function scoutCalls(sc, side, pool) {   // BOOM / BUST stamps (p.call + p.callS 
 }
 function scoutDraftOver() {   // the class is gone: named assignments and the prospects' marks go with it
   for (const sc of Object.values(scoutsOf(season.team))) if (sc.asg && sc.asg.names) sc.asg = null;
-  for (const p of [...Object.values(ROSTER).flat(), ...FA_POOL]) if (p.seen || p.flag || p.warn || p.rep || p.scQ || p.call) { delete p.seen; delete p.flag; delete p.warn; delete p.rep; delete p.scQ; delete p.call; delete p.callS; }
+  const mine = ROSTER[season.team] || [];
+  for (const p of [...Object.values(ROSTER).flat(), ...FA_POOL]) if (p.seen || p.flag || p.warn || p.rep || p.scQ || p.call) { if (p.seen && mine.includes(p)) p.devSeen = 1; delete p.seen; delete p.flag; delete p.warn; delete p.rep; delete p.scQ; delete p.call; delete p.callS; }
 }
 function scoutBadge(b, flag, why) {   // on a prospect's card in the draft (warn = Bust Detector: why = the reason)
   const gen = flag === 'gen', warn = flag === 'warn', t = gen ? 'GENERATIONAL' : warn ? why || 'BUST RISK' : 'UNDERRATED';
@@ -4946,7 +4964,7 @@ const SET_X = 90;
 const SET_MAIN = { x: 240, y: 50, w: 800, h: 620 };
 const SET_CAT_ROWS = {
   controls: ['autoSw', 'zoom', 'swap'],   // (+ the keybinds list; swap = touch only, with TOUCH_HELP instead of the keys)
-  rules: ['qtr', 'inj', 'pinj', 'wx', 'morale', 'flags', 'booth', 'dir'],
+  rules: ['style', 'qtr', 'inj', 'pinj', 'wx', 'morale', 'flags', 'booth', 'dir'],   // (style = PLAYSTYLE, SETTINGS.playstyle)
   franchise: ['scouts', 'deals', 'deadline', 'decline', 'simDef', 'spd', 'notes', 'setup', 'bkup'],   // (bkup = BACKUP FOLDER: laptops with a folder picker only, setCatKeys)
   sound: ['vol', 'volP', 'volC', 'volS', 'volM', 'volMu'],   // (vol = volDn + the bar + volUp = MASTER; the rest = one bar per channel, SETTINGS.vol)
   shows: ['ht', 'pg', 'shw', 'rep', 'recPop', 'batPop', 'taunt', 'post', 'ktips', 'ann'],
@@ -4968,7 +4986,7 @@ const SET_RESET = { x: 256, y: 618, w: 210, h: 36, sure: 3 };   // RESET TO DEFA
 let setResetAt = 0;   // (when the first click armed it)
 const SET_RESET_MAP = {   // row key -> the SETTINGS keys it puts back to SETTINGS_FACTORY (missing there = deleted); difficulty keeps its own page and RESET
   autoSw: ['autoSwitch'], zoom: ['camZoom'], swap: ['swapSides'], inj: ['injuries'], pinj: ['pracInjuries'], wx: ['weather'], morale: ['morale'],
-  flags: ['penalties', 'exPenalties'], booth: ['booth', 'exBooth'], dir: ['driveDir'], qtr: ['quarterMin'], scouts: ['scouts'], deals: ['contracts'], deadline: ['deadline'], decline: ['decline'],
+  flags: ['penalties', 'exPenalties'], booth: ['booth', 'exBooth'], dir: ['driveDir'], qtr: ['quarterMin'], scouts: ['scouts'], deals: ['contracts'], deadline: ['deadline'], decline: ['decline'], style: ['playstyle'],
   simDef: ['simDefense'], spd: ['simST'], ann: ['announcers'], shw: ['shows'], rep: ['replays'], recPop: ['hideRecPop'], ktips: ['hideKeyTips'], notes: ['coachNotes'], batPop: ['hideBattlePop'], taunt: ['taunts'],
   post: ['post'], lite: ['liteMode'], fps: ['fps'], dark: ['darkMode'], side: ['sideline'], flash: ['flashes'], volDn: ['volume', 'vol'], briDn: ['brightness'],
   ht: ['halftime', 'ht'], pg: ['pregame', 'pg'], keys: ['binds'] };
@@ -5001,7 +5019,7 @@ const SET_ROW_TEXT = {   // each row's NAME: VALUE (the old button labels on one
   wx: () => `WEATHER: ${SETTINGS.weather !== false ? 'ON' : 'OFF'}`, morale: () => `MORALE: ${SETTINGS.morale !== false ? 'ON' : 'OFF'}`,
   flags: () => `PENALTIES: ${refSet('penalties') ? 'ON' : 'OFF'}`, booth: () => `BOOTH REVIEW: ${refSet('booth') ? 'ON' : 'OFF'}`,
   dir: () => `DRIVE DIRECTION: ${DRIVE_DIRS[SETTINGS.driveDir || 'left'].toUpperCase()}`,
-  bkup: () => bkupText(),
+  bkup: () => bkupText(), style: () => `PLAYSTYLE: ${STYLE_TXT[SETTINGS.playstyle] || 'CLASSIC'}`,
   scouts: () => `SCOUTS: ${SETTINGS.scouts !== false ? 'ON' : 'OFF'}`, deals: () => `CONTRACTS: ${SETTINGS.contracts !== false ? 'MANAGE' : 'AUTO'}`, deadline: () => `TRADE DEADLINE: ${SETTINGS.deadline !== false ? 'ON' : 'OFF'}`, decline: () => `PLAYER AGING: ${DL_MODE_TXT[declineMode()]}`,
   simDef: () => `CPU DEFENSE: ${simDefLocked() || SETTINGS.simDefense ? 'ON' : 'OFF'}`, spd: () => `SIMULATE KICKS: ${SETTINGS.simST ? 'ON' : 'OFF'}`, setup: () => 'SETUP QUESTIONS',
   ann: () => `ANNOUNCERS: ${SETTINGS.announcers === false ? 'OFF' : 'ON'}`, shw: () => `SHOWS: ${SETTINGS.shows === 'SHORT' ? 'SHORT' : 'FULL'}`,
@@ -5039,7 +5057,7 @@ const SL_MODES = ['ALL', 'CREW', 'OFF'];     // SETTINGS.sideline (sideline peop
 // settings opened from a game's pause menu: the ones that change the game being played are locked until it ends
 // a two-player SCRIMMAGE on a phone always has CPU DEFENSE on: the two take turns on offense against the computer's defense (never online: it plays its own way)
 const simDefLocked = () => !!(TOUCH && typeof exhibition !== 'undefined' && exhibition && exhibition.two && !(typeof ONL !== 'undefined' && ONL.on));
-const SET_GAME_LOCK = ['setup', 'flags', 'booth', 'inj', 'pinj', 'wx', 'diff', 'dir', 'simDef', 'spd', 'morale', 'qtr', 'scouts', 'deals', 'decline', 'post', 'save', 'load'];   // (DEBUG is this device's own: open in a game)
+const SET_GAME_LOCK = ['setup', 'flags', 'booth', 'inj', 'pinj', 'wx', 'diff', 'dir', 'simDef', 'spd', 'morale', 'qtr', 'scouts', 'deals', 'decline', 'style', 'post', 'save', 'load'];   // (DEBUG is this device's own: open in a game)
 const setInGame = () => !results && typeof game !== 'undefined' && !!game && !game.over;
 const SET_TIP_Y = 598;   // the main page's one-line tip / note (popups: SET_POP.tipY)
 const SET_TIPS = {   // hover tips: ONE short line each, copy rules (plain, no parentheses / semicolons); functions = different text on / off
@@ -5051,13 +5069,14 @@ const SET_TIPS = {   // hover tips: ONE short line each, copy rules (plain, no p
   flash: () => SETTINGS.flashes === false ? 'LIGHTNING FLASHES: off. Thunder still rolls.' : 'LIGHTNING FLASHES: lightning lights up the screen.',
   batPop: () => SETTINGS.hideBattlePop ? 'BATTLE POPUPS: off. Still in PRACTICE and the Post.' : 'BATTLE POPUPS: a popup when a big battle ends.',
   setup: () => 'SETUP QUESTIONS: answer the coaching questions again.',
+  style: () => ({ ARCADE: 'ARCADE: Big plays, wild finishes.', SIM: 'SIMULATION: Plays like Sunday.' })[SETTINGS.playstyle] || 'CLASSIC: The game as it is.',
   flags: () => refSet('penalties') ? 'PENALTIES: hold, grab or hit late and it costs you.' : 'PENALTIES: off. The refs still spot the ball.',
   booth: () => refSet('booth') ? 'BOOTH REVIEW: close calls get a second look.' : 'BOOTH REVIEW: off. Every spot is perfect.',
   taunt: () => (SETTINGS.taunts || 'NORMAL') === 'OFF' ? 'TAUNTS: off. Nobody taunts.' : 'TAUNTS: how often a celebration gets cheeky.',
   deals: () => SETTINGS.contracts !== false ? 'CONTRACTS: you make every deal.' : 'CONTRACTS: auto. The game handles deals.',
   bkup: () => !BKUP.h ? 'Keep a copy of every save in a folder.' : 'A copy of every save goes in this folder.',
   deadline: () => SETTINGS.deadline !== false ? `Trades shut after week ${TRADE.deadline}.` : 'No deadline. Trade all season long.',
-  decline: () => ({ off: 'PLAYER AGING: off. Nobody slows down.', mine: 'PLAYER AGING: your vets wear down with age.', league: 'PLAYER AGING: every team wears down.' })[declineMode()],
+  decline: () => declineMode() === 'off' ? 'PLAYER AGING: off. Nobody slows down.' : 'PLAYER AGING: every team wears down with age.',
   scouts: () => SETTINGS.scouts !== false ? 'SCOUTS: hire two to sharpen draft reads.' : 'SCOUTS: off. Just the plain SCOUT button.',
   simDef: () => simDefLocked() ? 'CPU DEFENSE: always on for two players on a phone.' : SETTINGS.simDefense ? 'CPU DEFENSE: the computer plays their drives.' : 'CPU DEFENSE: off. You play defense.',
   autoSw: () => 'AUTO SWITCH: grab the defender nearest the ball.',
@@ -5694,7 +5713,8 @@ function settingsClick(p) {
   }
   else if (inBtn(p, B.zoom)) SETTINGS.camZoom = SETTINGS.camZoom === false;
   else if (inBtn(p, B.spd)) SETTINGS.simST = !SETTINGS.simST;
-  else if (inBtn(p, B.decline)) SETTINGS.decline = DL_MODES[(DL_MODES.indexOf(declineMode()) + 1) % DL_MODES.length];   // (OFF / MY TEAM / LEAGUE)
+  else if (inBtn(p, B.style)) SETTINGS.playstyle = STYLES[(STYLES.indexOf(SETTINGS.playstyle || 'CLASSIC') + 1) % STYLES.length];   // (ARCADE / CLASSIC / SIMULATION, per save)
+  else if (inBtn(p, B.decline)) SETTINGS.decline = DL_MODES[(DL_MODES.indexOf(declineMode()) + 1) % DL_MODES.length];   // (OFF / ON)
   else if (inBtn(p, B.bkup)) { bkupClick(); return; }   // (device-only: nothing in SETTINGS, the folder's handle is in the database)
   else if (inBtn(p, B.deadline)) SETTINGS.deadline = SETTINGS.deadline === false;   // (off = no trade deadline for anyone)
   else if (inBtn(p, B.deals)) SETTINGS.contracts = SETTINGS.contracts === false;   // (off = AUTO: the game runs every contract)
@@ -5753,7 +5773,7 @@ function buildSave() { choreFlush('buildSave'); sideCheck('buildSave');
                  league: Object.fromEntries(Object.entries(Object.getOwnPropertyDescriptors(LEAGUE)).filter(([, p]) => 'value' in p).map(([k, p]) => [k, p.value])), po, stars,   // (every stored league number: morale, fans, credits, cap hits, approval...)
                  // everything else the franchise is made of: settings, every roster (contracts, ratings, ages), free agents, coaches, team stars, tendencies, honors, return tags
                  world: { settings: SETTINGS, roster: ROSTER, fa: FA_POOL, staff: STAFF, teamStars: TEAM_STARS, teamEdge: TEAM_EDGE, tend: TEND, honors: HONORS, kr: krTags, ...(wsSaveIdent() ? { ident: wsSaveIdent() } : {}) },   // (ident: a workshop league's names / colours / logos per slot, only when not stock)
-                 live: !results && !game.over && preSnap ? preSnap : suspended && suspended.pre || null,   // (a game you left stays in THIS save: autosaves from the menus keep it)
+                 live: !results && !game.over && preSnap ? savePoint() : suspended && suspended.pre || null,   // (a game you left stays in THIS save: autosaves from the menus keep it; at the whistle = the finished play)
                  liveDiff: suspended ? suspended.diff || null : null,
                  // (after the draft: where the offseason is, so a load picks up at free agency instead of starting it over)
                  off: season && season.offseason && OFF && (OFF.draftDone || draftSaving()) ? { tut: OFF.tut, shown: OFF.shown, confDone: OFF.confDone, retiredYou: OFF.retiredYou, retiredLg: OFF.retiredLg, leagueDone: OFF.leagueDone, draftDone: !!OFF.draftDone, draft: OFF.draftDone ? undefined : draftSaveOf(OFF.draft) } : null };   // (a draft in progress too, pick by pick: draftSaveOf / draftLoadOf in 09)
@@ -6354,7 +6374,15 @@ function bigGet(k) {   // -> the value (parts put back together), undefined = no
   if (!bigOn()) return Promise.resolve(undefined);
   return bigTx('readonly', s => s.get(k)).then(v => !v || !v.__parts ? v : bigTx('readonly', s => s.getAll(bigPartR(k, v.g))).then(ps => { const o = {}; for (const q of ps) Object.assign(o, q); return o; }));
 }
-function bigWrite(k, o, keep) {   // -> a promise that resolves once the head landed (small values: one put)
+// stat tracking job ROOT CAUSE: two writes of one key at once (the end-of-game bigSave and the save right after it) each deleted the other's parts when its
+// head landed, leaving a head that points at parts that are gone = an empty PST on the next load. Writes of one key now wait for the one before (BIG_CHAIN).
+const BIG_CHAIN = new Map();
+function bigWrite(k, o, keep) {
+  const run = (BIG_CHAIN.get(k) || Promise.resolve()).catch(() => {}).then(() => bigWrite1(k, o, keep));
+  BIG_CHAIN.set(k, run); run.then(() => { if (BIG_CHAIN.get(k) === run) BIG_CHAIN.delete(k); }, () => { if (BIG_CHAIN.get(k) === run) BIG_CHAIN.delete(k); });
+  return run;
+}
+function bigWrite1(k, o, keep) {   // -> a promise that resolves once the head landed (small values: one put)
   const ks = o && typeof o === 'object' && !Array.isArray(o) ? Object.keys(o) : null;
   if (!ks || ks.length <= BIG.part) return bigPut(k, o, keep);
   const g = Date.now().toString(36) + (bigGenN++).toString(36), n = Math.ceil(ks.length / BIG.part);
@@ -6632,7 +6660,7 @@ function loadFromSlot(i, pre) { choreFlush('loadFromSlot'); SAVE_FP = {}; ftClea
   let d = pre || null;   // (pre = the slot's data, already parsed by loadSlotStep)
   if (!d) try { d = lsJson(localStorage.getItem(SLOT_KEY(i))); } catch (e) {}
   if (!d || !d.season) { note('NO SAVED GAME'); return; }
-  curSlot = i; slotUI = null; payToFly = 0; coinPending = 0; coinFly = []; xpPending = 0; loadQuiet = true; payFrom = null; suspended = null; resumeRoster = null; pstLoadSlot(i);
+  curSlot = i; slotUI = null; payToFly = 0; coinPending = 0; coinFly = []; xpPending = 0; loadQuiet = true; payFrom = null; suspended = null; resumeRoster = null; pstLoadSlot(i); pstGame = null;
   slNewGame();   // (sideline people: a fresh cast, put on their spots at the next reset; nothing of them is saved)
   { const sd = typeof d.diff === 'string' ? d.diff : d.diff && d.diff.preset || (d.world && d.world.settings && d.world.settings.difficulty); if (DIFFS.includes(sd)) SETTINGS.difficulty = sd; diffLoad(d.diff); }   // (diffLoad: mode / sliders / dynamic state; an old save's name = preset mode)
   { const own = d.setV && d.world && d.world.settings;   // (this save's own settings; a save without them gets a copy of the defaults. Volume and replays stay the global ones)
@@ -7088,7 +7116,7 @@ const QS_PAGES = [   // id, tab label, tab colour, the coach's line
   { id: 'style',   tab: 'STYLE',    col: '#e3d9ff', say: 'A little swagger never hurt anybody.' },
   { id: 'sign',    tab: 'SIGN',     col: '#f6d6ff', say: "Looks good. Sign it and let's go win some games!" },
 ];
-const QS_REC = { simDefense: false, contracts: true, scouts: true, injuries: true, weather: true, taunts: 'NORMAL', replays: 'BIG PLAYS', tours: true, penalties: true, booth: true, decline: 'mine' };   // USE RECOMMENDED (this save's answers; GENERAL's device-wide ones are left as they are)
+const QS_REC = { simDefense: false, contracts: true, scouts: true, injuries: true, weather: true, taunts: 'NORMAL', replays: 'BIG PLAYS', tours: true, penalties: true, booth: true, decline: 'on' };   // USE RECOMMENDED (this save's answers; GENERAL's device-wide ones are left as they are)
 const QS_TAB = i => { const st = Math.min(72, Math.floor(612 / qsPages().length)); return { x: QS_BOARD.x + QS_BOARD.w - 6, y: 96 + i * st, w: 66, h: st - 6 }; };   // (9 tabs with the locker: a little tighter so the last ends on the board)
 const QS_BTN = { back: { x: 338, y: 630, w: 136, h: 54 }, rec: { x: 524, y: 630, w: 196, h: 54 }, next: { x: 768, y: 630, w: 136, h: 54 } };
 const QS_CARD = (i, y = 200, h = 300, n = 2) => n >= 3 ? { x: 350 + i * 184, y, w: 172, h } : { x: 350 + i * 284, y, w: 262, h };   // (n = cards in the group: three narrower ones still fit inside the paper, 322..918)
@@ -7222,7 +7250,6 @@ const QS_DEMO = {
     }
   },
   pencilOff(x, y, w, h, t) { dlPencilDemo(x, y, w, h, t, 0); },   // (player aging: the career pencil)
-  pencil(x, y, w, h, t) { dlPencilDemo(x, y, w, h, t, 1); },
   pencilLg(x, y, w, h, t) { dlPencilDemo(x, y, w, h, t, 2); },
   tough(x, y, w, h, t) {   // a tackle, then he pops right up
     qsTurf(x, y, w, h); const u = (t % 3) / 3, cy = y + h * 0.62, meet = Math.min(1, u / 0.3), px = x + w * 0.5;
@@ -7314,8 +7341,7 @@ const qsCardsOf = id => ({   // rows of [left, right] choices: { demo, name, lin
     { demo: 'tough', name: 'INJURIES OFF', line: 'Everyone always gets right back up.', on: () => SETTINGS.injuries === false, set: () => qsSet('injuries', false) }] },
     { q: 'Player aging', y: 366, h: 136, c: [
       { demo: 'pencilOff', name: 'OFF', line: 'Nobody slows down. Only retirement ends a career.', on: () => declineMode() === 'off', set: () => qsSet('decline', 'off') },
-      { demo: 'pencil', name: 'MY TEAM', line: 'Your vets wear down with age and mileage.', on: () => declineMode() === 'mine', set: () => qsSet('decline', 'mine') },
-      { demo: 'pencilLg', name: 'WHOLE LEAGUE', line: 'Every team ages the same way yours does.', on: () => declineMode() === 'league', set: () => qsSet('decline', 'league'), rec: true }] }],
+      { demo: 'pencilLg', name: 'ON', line: 'Every team ages with time and mileage.', on: () => declineMode() === 'on', set: () => qsSet('decline', 'on'), rec: true }] }],
   refs: [{ q: 'Tap a card to turn it on or off', y: 220, h: 330, c: [   // (two toggles, not a left / right pick)
     { demo: 'flag', name: 'PENALTIES', line: 'Hold, grab or hit late and the flag flies.', on: () => SETTINGS.penalties !== false, set: () => qsSet('penalties', SETTINGS.penalties === false), rec: true },
     { demo: 'booth', name: 'BOOTH REVIEW', line: 'Close spots get a second look. Challenge the rest.', on: () => SETTINGS.booth !== false, set: () => qsSet('booth', SETTINGS.booth === false), rec: true }] }],

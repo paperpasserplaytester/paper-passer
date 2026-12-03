@@ -219,11 +219,13 @@ function throwBall() {
   for (const d of back7) { d.eyes = Math.hypot(d.x - tgt.x, d.y - tgt.y) < DB_SKILL.look * YD * Math.min(1.5, dbSkill(d)) ? 'ball' : 'receiver';
     if (d.eyes === 'ball' && d.man && d.headTo !== 'ball' && Math.random() > Math.min(1, (d.hips === 'trail' ? DB_TURN.locateTrail : DB_TURN.locate) * covOf(d))) d.eyes = 'receiver';   // (a man DB who hasn't turned his head finds the ball late: no ball-eyes bonus on PBU / picks)
     d.tipArms = false; d.tipK = 0; }   // (a ball hawk turns for it from further off)
+  const unK = P === qb && qbpOn() ? qbpUnset() : 0;   // (the computer QB's feet at the release: unset = he falls away, looks only)
   state = 'flight';
   qb.cradle = false; qb.cock = false; qb.ready = false;
   for (const q of [P, ...ols, ...(catchers().includes(rb) ? [] : [rb]), ...recs.filter(r => r.teBlock)]) { const sp = Math.hypot(q.vx || 0, q.vy || 0); q.coast = sp > QB_COAST.min * YD ? { vx: q.vx, vy: q.vy, t: 0 } : null; }   // (the QB and the blockers keep their momentum after the release: no freezing)
   P.action = 'throw';                 // follow-through: throwing arm out in front
   P.act = { t: 0, dur: 0.4 * (abilOn(P, 'quickRelease') ? ABIL_FX.quickRelease : 1) };
+  if (unK > QB_LOOK.unset.min) P.act.un = unK;
   // a bullet on the move is sometimes slung sidearm: lower release, the arm whipped round flat
   const slingSp = Math.hypot(P.vx || 0, P.vy || 0) / YD;
   if (bullet && !grounded && Math.random() < (slingSp >= SIDEARM.run ? SIDEARM.moving : SIDEARM.still)) { P.act.side = true; ball.z0 *= SIDEARM.low; }
@@ -245,8 +247,9 @@ function dirFrom(up, dn, left, right) {
   return d ? { x: x / d, y: y / d } : null;
 }
 const arrowDir = () => dirFrom(keys.ArrowUp, keys.ArrowDown, keys.ArrowLeft, keys.ArrowRight);
-// the QB in the pocket hasn't got a sprint: A moves him forward (toward the line) like the left arrow
-const pocketDir = () => dirFrom(keys.KeyW || keys.ArrowUp, keys.KeyS || keys.ArrowDown,
+// the QB in the pocket hasn't got a sprint: A moves him forward (toward the line) like the left arrow; the computer's CPU2 QB walks to his launch spot
+// (qbpDir: direction + pace k) unless a scramble rule's keys have taken over
+const pocketDir = () => qbpOn() && !qbpKeys() ? qbpDir() : dirFrom(keys.KeyW || keys.ArrowUp, keys.KeyS || keys.ArrowDown,
                                 keys.KeyA || keys.ArrowLeft, keys.KeyD || keys.ArrowRight);
 
 // out the moment any part of a shoe (stride included) touches the inner edge of the white boundary paint
@@ -363,7 +366,7 @@ function endPlay(text, next, kind) {
   const qbRan = !wasKickoff && !isRunPlay && patMode === null && !tut && runner === qb && qb.x > los;
   qbRunStreak = qbRan ? Math.min(QB_RUN_STREAK.max, qbRunStreak + 1) : Math.max(0, qbRunStreak - QB_RUN_STREAK.cool);
   if (!game.revRedo) pstSpecial(text, next, kind);
-  if (!wasKickoff && !(pen && pen.dead) && !game.revRedo) { recordPlayStats(text, next, kind); pstPlay(text, next, kind); if (patMode === null) simFormNote(aiOff() ? 'red' : 'blue', kind === 'turnover' || !Number.isFinite(next) ? 0 : (next - los) / YL, kind === 'turnover' ? 1 : 0, 1, 0); }   // (the game so far, for simmed drives)   // (a dead-ball flag is no play; a touchdown given after review is not counted twice)
+  if (!wasKickoff && !(pen && pen.dead) && !game.revRedo) { pstPlay(text, next, kind); if (patMode === null) simFormNote(aiOff() ? 'red' : 'blue', kind === 'turnover' || !Number.isFinite(next) ? 0 : (next - los) / YL, kind === 'turnover' ? 1 : 0, 1, 0); }   // (the game so far, for simmed drives)   // (a dead-ball flag is no play; a touchdown given after review is not counted twice)
   else playPass = null;
   recLive();   // (records that fell this play)
   hsScoreRec(text, next, kind);   // (the halftime reel: how good a highlight was it)
@@ -464,7 +467,7 @@ function endPlay(text, next, kind) {
                   /out of bounds|incomplete|sideline catch|pushed out/i.test(text);
   if (/out of bounds|pushed out|stepped out/i.test(text)) showTopCallout('OUT OF BOUNDS');
   stopClock = false;
-  game.runoff = game.runoffTotal = stopped ? 0 : runoffSecs(isRunPlay) * (/takes a knee/.test(text) ? KNEEL_CLOCK : 1);
+  game.runoff = game.runoffTotal = stopped ? 0 : runoffSecs(isRunPlay) * (/takes a knee/.test(text) ? KNEEL_CLOCK : 1) * styleX('runoff');
   checkQuarterEnd();
   setTimeout(whistle, 150);
   // the crowd reacts to what just happened: big gains and first downs that matter
@@ -474,7 +477,7 @@ function endPlay(text, next, kind) {
   // or a gain of 20+ yards)
   const togo = Math.round((lineToGain - los) / YL);
   firstDownBig = firstDownCall && (down === 4 || (down >= 2 && togo >= 7) || gain > BIG_PLAY);
-  if (rec && (firstDownBig || gain > BIG_PLAY)) rec.big = true;
+  if (rec && (firstDownBig || gain > BIG_PLAY * styleX('reel'))) rec.big = true;   // (playstyle: ARCADE replays shorter gains, SIM only the long ones)
   if (gain >= POST.hugeYds && !tut && patMode === null && kind !== 'fg' && kind !== 'fgmiss' && (!game.big || gain > game.big.gain) && !(twoP && twoP.flipped)) { const hp = isRunPlay ? runner : playCatcher; if (hp && hp.team === 'off') game.big = { gain, who: (hp.name || (hp.src && hp.src.name) || ''), run: !!isRunPlay, td: kind === 'td' }; }   // (your longest play of the game: a Post story)
   if (kind === 'turnover') crowdCheer(0.9, crowdDefFav());   // (the defense's: in MATCH's terms the side with the ball is 'you', flipped or not)
   else if (firstDownBig) crowdCheer(down === 4 || gain > BIG_PLAY ? 0.85 : 0.7);
@@ -850,6 +853,7 @@ function catchBall(text, kind = 'normal') {
                     (tgt.catchMode === 'secure' || tgt.catchMode === 'diveOne') && (tgt.action === 'dive' || /dive/i.test(kind)) ? 'divecatch' : null,   // (he has to actually lay out and make the catch)
                     tgt.runCatch && !tgt.action ? 'runcatch' : null);
   const secure = tgt.catchMode === 'secure';
+  playCatcher = tgt;   // (stat tracking job ROOT CAUSE: set here, before the end-zone and sideline returns below; it was set after them, so a touchdown catch or a toe-tap catch gave no catch, yards or TD to the receiver or the QB)
   if (ball.tipped) hsEv('tipcatch', tgt);   // (tipped, then caught anyway: a halftime reel moment; no callout of its own)
   annCatch(tgt);   // (the announcers: caught; tipped then caught = a crazy play)
   pstCatch();
@@ -1197,7 +1201,6 @@ function intercept(d, diving = false) {
   msg = `INTERCEPTED by ${who(d)}!`;
   pstInt(d); playPick = { d, x: d.x }; xfPicker = d;
   for (const p of allPlayers()) { p.pickHeldUntil = p.pickBlockReady = 0; p.pickBlocker = null; }
-  if (patMode === null && statOf(qb)) statOf(qb).int++;
   moraleEvent(qb, 'pick');
   showBanner('INTERCEPTION!');
   if (rec) rec.big = rec.int = true;   // (rec.int: an interception is replayed whenever replays are on)
@@ -1433,7 +1436,7 @@ function tackleCarrier(c, d, trip) {
   const odds = abilFumBase(d, base) * FUMBLE_SCALE * (aiOff() ? DEF_FUMBLE : diffFor(d).fum) * (c === qb ? QB_FUMBLE * qbHitFumble(d) : c === rb ? RB_FUMBLE / rbVis(RB_VISION.fumble) : 1) * (c.sprint ? SPRINT_FUMBLE : 1) * (d && d.role === 'LB' ? 1.5 : 1) * (big && d && udCtl(d) ? USER_HIT.fumble : 1) * rm(d, 'tck', 'fumble') * rm(d, 'str', FUMBLE_STR) / rm(c, 'str', 'powerResist') / rm(c, 'str', FUMBLE_STR) * (c.guard ? PROTECT.fumble : 1) * (d && d.secure ? DEF.secure.fumble : 1)   // (a strong carrier keeps the ball secure)
               * (big && (moveOdds > 0 || hurdleHit) ? HIT_MOVE_FUMBLE : 1)   // (hit stick on a man mid break-tackle move)
               * (d && d.tkB === runPid && dfxLive() ? TACKLE2.behindFum : 1)   // (TACKLE2: from behind he punches at the ball as he wraps)
-              * WEAR.zoneFum[wearZone(c)] / moraleMulP(c) * abilFumK(c, d, big) * (c.reachGoal ? REACH_FUMBLE : 1) * (c.star ? 1 : BACKUP_FUMBLE) * (1 + WXF.fumble * wxP()) * wxXK('fumble');   // (a backup's low ratings made him fumble a lot: tamed; tired = looser ball; Truzz: no tackle jars it)
+              * WEAR.zoneFum[wearZone(c)] / moraleMulP(c) * abilFumK(c, d, big) * (c.reachGoal ? REACH_FUMBLE : 1) * (c.star ? 1 : BACKUP_FUMBLE) * (1 + WXF.fumble * wxP()) * wxXK('fumble') * styleX('turn');   // (a backup's low ratings made him fumble a lot: tamed; tired = looser ball; Truzz: no tackle jars it)
   let showK = 1;
   if (sh) {   // x SHOW.fumK, x hitK more from behind (he is not looking), x 1.3 more with the ball held out
     const vx = c.vx || c.face, blind = d && (d.x - c.x) * Math.sign(vx) < 0;
@@ -1550,7 +1553,6 @@ function fumble(c, big, called) {   // called = already announced (STRIPPED / ST
   moraleEvent(c, 'fumble');
   if (annGate()) { if (c.team === 'off') ANN_S.pl.fumOff = true; annSay('fumble', { pri: 4 }); }   // (the announcers)
   // a fumble goes in the books whoever ends up with it
-  if (patMode === null && c.team === 'off') { const s = statOf(c); if (s) s.fum++; }
   ball.x = c.x; ball.y = c.y; ball.z = 12 * S;
   ball.fumbleX = c.x;
   ball.loose = ball.live = true;
@@ -1849,7 +1851,7 @@ function runFade(p) {
   const y = p.ranPid === runPid ? p.ranYd || 0 : 0, R = RUN_FADE;
   const f = y <= R.yd ? R.max * y / R.yd : R.max + (y - R.yd) / R.per * 0.01;
   const fl = game && game.quarter >= 4 ? facLvl('rec') : 0, late = fl && p.src && yoursEntry(p.src) ? 1 - FAC_FX.rec.late * fl : 1;   // (your Recovery Center: fresher legs in the 4th quarter and overtime)
-  return 1 - Math.min(R.cap, f) * (p.retPid === runPid ? R.ret : 1) * late * staffFade(p);   // (retPid: he's this play's kick / punt returner)
+  return 1 - Math.min(R.cap, f) * (p.retPid === runPid ? R.ret : 1) * late * staffFade(p) * styleX('wear');   // (retPid: he's this play's kick / punt returner)
 }
 function staffFade(p) {   // staff traits on your men late: Fresh Legs III (4th quarter), Fourth Quarter Legs (4th; II = overtime too); Tempo Freak II = their defense fades more
   if (!game || !p) return 1;

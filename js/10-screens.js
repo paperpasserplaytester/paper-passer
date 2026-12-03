@@ -125,48 +125,28 @@ const newStats = () => LEAGUE.roster.map(([, pos]) => ({ pos, def: pos === 'DL' 
   yds: 0, td: 0, tck: 0, int: 0, sack: 0, fum: 0, ff: 0, fg: 0, fga: 0, xp: 0, xpa: 0 }));
 let STATS = newStats();
 let playCatcher = null;   // who caught it this play (for passing / receiving yards)
-// (only the star on the stat sheet himself: a bench player filling in for him, hurt or not, records nothing)
-const statOf = p => {
-  const i = p && p.src ? LEAGUE.roster.findIndex(r => r[2] === p.src) : -1;
-  return i >= 0 && i < 4 ? STATS[i] : null;
-};
+// one book (stat tracking job): the rows are never written during a game; pstFinish fills them from each star's PST line for this game
+function statsFromPst() {
+  const S = newStats(), id = pstGame && pstGame.id;
+  LEAGUE.roster.forEach(([, pos, p], i) => {
+    const e = p && p.name && PST[p.name], g = e && id != null ? e.games.filter(x => x.id === id).pop() : null, s = S[i]; if (!g || !s) return;
+    const v = k => g[k] || 0;
+    if (pos === 'K') Object.assign(s, { fg: v('fg'), fga: v('fa'), xp: v('xp'), xpa: v('xa') });
+    else if (s.def) Object.assign(s, { tck: v('tk'), int: v('ic'), sack: v('sk'), ff: v('ff') });
+    else if (pos === 'QB') Object.assign(s, { yds: v('py') + v('cy'), td: v('pt') + v('ct'), int: v('pi'), sack: v('sq'), fum: v('fl') });
+    else Object.assign(s, { yds: v('ry') + v('cy'), td: v('rt') + v('ct'), fum: v('fl') });
+  });
+  return S;
+}
 // XP earned is proportional to the stat line; XP_LEVEL in a game is a level up
 function statXP(s) {
   return Math.max(0, Math.round(s.yds / 10 + s.td * 6 + s.tck * 2 + s.ff * 4 + s.fg * 3 + s.xp +
     (s.def ? s.int * 6 + s.sack * 4 : -s.int * 3 - s.sack) - s.fum * 3));
 }
-// what a play that just ended adds to the stat lines (scrimmage plays and kicks; turnovers are counted where they happen)
-function recordPlayStats(text, next, kind) {
-  if (aiOff()) return;   // (their offense isn't on your stat sheet)
-  const K = STATS[7];
-  if (patMode === 'kick') { K.xpa++; if (kind === 'fg') K.xp++; return; }
-  if (kind === 'fg') { K.fg++; K.fga++; return; }
-  if (kind === 'fgmiss') { K.fga++; return; }
-  if (kind === 'turnover' || kind === 'punt' || patMode !== null) return;
-  const Q = statOf(qb);
-  if (/SACKED/.test(text)) { if (Q) Q.sack++; return; }
-  const gain = Math.round(((kind === 'td' ? FIELD : next) - los) / YL);
-  if (playCatcher) {
-    if (Q) { Q.yds += gain; if (kind === 'td') Q.td++; }
-    const s = statOf(playCatcher);
-    if (s) { s.yds += gain; if (kind === 'td') s.td++; }
-  } else if (runner) {
-    const s = statOf(runner);
-    if (s) { s.yds += gain; if (kind === 'td') s.td++; }
-  }
-}
 // a simulated play by the other team: some of it goes to your defenders on the roster
 function creditDefense(flag, made, who) {   // who: the roster player the play-by-play named (his line, if he has one)
   // (a defender who's out, hurt or benched, records nothing)
-  pstSimDef(flag, made, who);   // (the player stats: any of your starting defenders)
-  const D = [4, 5, 6].filter(i => !LEAGUE.roster[i][2] || !isOut(LEAGUE.roster[i][2])).map(i => STATS[i]);
-  const at = who ? [4, 5, 6].find(i => LEAGUE.roster[i][2] === who) : null, named = who ? (at != null ? STATS[at] : { sack: 0, tck: 0, ff: 0, int: 0 }) : null, one = () => named || pick(D);
-  if (!D.length) return;
-  if (flag === 'sack') { const d = one(); d.sack++; d.tck++; }
-  else if (flag === 'int') { if (named) named.int++; else { const lbs = D.filter(s => s.pos === 'LB'); if (lbs.length) pick(lbs).int++; } }
-  else if (flag === 'fumble' || flag === 'fumblekept') { const d = one(); d.ff++; d.tck++; }
-  else if (flag === 'strip') { const d = one(); d.sack++; d.ff++; d.tck++; }
-  else if (made && (named || Math.random() < 0.45)) one().tck++;
+  pstSimDef(flag, made, who);   // (the player stats, any of your starting defenders; the STATS rows are read from them at pstFinish)
 }
 const SCORE_KIND = { 1: 'EXTRA POINT', 2: 'SAFETY', 3: 'FIELD GOAL', 6: 'TOUCHDOWN', 7: 'TD + KICK', 8: 'TD + 2PT' };
 const RECORD_KEY = 'pocketPasser.record';
@@ -213,7 +193,7 @@ function openResults() { if (cerGate()) return;   // (your Paper Bowl title / a 
   choreFlush('openResults');
   SC_SCROLL.off = 0; SC_SCROLL.drag = null;   // (the scoring list starts at the latest score)
   koTipSeen = true; ftSeenSet('koTip'); try { localStorage.setItem(KO_TIP_KEY, '1'); } catch (e) {}   // (one game finished: the kickoff reticle tip is gone for good)
-  suspended = null; simMode = 'none';   // (a finished game's SIM menu pick must not carry into the next game / tutorial)
+  gameDiscard(); simMode = 'none';   // (a finished game's SIM menu pick must not carry into the next game / tutorial)
   if (twoP && twoP.flipped) flipSides();   // (two players: the result is shown from Player 1's side)
   tallyScores();
   try { goalsGameEnd(); } catch (e) {}
@@ -2017,11 +1997,11 @@ function drawCoinFly() {
 // Screen 'pgx'; BACK returns to the result. Injury clipboard = drawInjAlert (RES_INJ_BTN reopens it).
 const PGX = { tab: 'post' };
 const PGX_TABS = [['post', 'THE POST'], ['team', 'TEAM STATS'], ['badge', 'BADGES'], ['table', 'STANDINGS']].map(([t, label], i) => ({ t, label, x: 147 + i * 250, y: 92, w: 236, h: 48 }));
-// TEAM STATS: both teams' totals from this game (yards from game.ty, counts summed over every player's line, hsLines)
+// TEAM STATS: both teams' totals from this game (yards from game.ty, counts summed over every player's line (hsLines) + the plays of men with no line (game.tf))
 function drawPgxTeam(x, y, w, h) {
   thinPanel(x, y, w, h);
   const L = hsLines(), ty = game.ty || { you: { rush: 0, pass: 0 }, opp: { rush: 0, pass: 0 } };
-  const side = me => { const T = L.filter(q => q.me === me), sm = k => T.reduce((n, q) => n + (q.g[k] || 0), 0), Y = ty[me ? 'you' : 'opp'] || { rush: 0, pass: 0 };
+  const side = me => { const T = L.filter(q => q.me === me), F = (game.tf && game.tf[me ? 'you' : 'opp']) || {}, sm = k => T.reduce((n, q) => n + (q.g[k] || 0), F[k] || 0), Y = ty[me ? 'you' : 'opp'] || { rush: 0, pass: 0 };   // (game.tf: plays by men with no stat line)
     return { pts: me ? game.blue : game.red, tot: Y.rush + Y.pass, pass: Y.pass, rush: Y.rush, cmp: `${sm('pc')}/${sm('pa')}`, ptd: sm('pt'), rtd: sm('ct'), int: sm('pi'), car: sm('ca'), tk: sm('tk'), sk: sm('sk'), ic: sm('ic'), pd: sm('pd') }; };
   const A = side(true), B = side(false);
   const rows = [['POINTS', 'pts'], ['TOTAL YARDS', 'tot'], ['PASSING YARDS', 'pass'], ['RUSHING YARDS', 'rush'], ['COMP / ATT', 'cmp'], ['PASSING TDs', 'ptd'], ['RUSHES', 'car'], ['RUSHING TDs', 'rtd'],
@@ -3253,7 +3233,7 @@ const payOf = p => p.salary == null ? CAP.minPay : p.capCut && p.capCut.y === LE
 const payroll = (team, side) => (side ? ROSTER[team].filter(p => OFF_GROUPS.includes(p.group) === (side === 'off')) : ROSTER[team]).reduce((t, p) => t + payOf(p), 0);
 const CAP_LEAGUE_SHARE = 0.5;   // for every $M you add to your own cap, the rest of the league adds this much to theirs (50M -> 25M)
 const capBase = team => team === MATCH.you ? (LEAGUE.cap || CAP.start) + conPerk('cap') /* (your HC deal's CAP BUMP perk) */ + originK('cap') /* (a CAP WIZARD origin early on) */ :LEAGUE.capHold && LEAGUE.capHold[team] != null ? LEAGUE.capHold[team] : CAP.start + Math.max(0, (LEAGUE.cap || CAP.start) - CAP.start) * CAP_LEAGUE_SHARE;
-const capOf = team => capBase(team);   // (no overage penalty: the hard cap is enforced before the season instead, capBlocked / aiCapCuts)
+const capOf = team => capBase(team) - deadOf(team);   // (no overage penalty: the hard cap is enforced before the season instead, capBlocked / aiCapCuts; a computer team's dead money comes off it)
 function aiCapCuts(me) {
   for (const k of Object.keys(ROSTER).filter(k => NFL[k] && k !== me)) aiCapFixTeam(me, k);
 }
@@ -3335,7 +3315,7 @@ function drawCapBar(team, x, y, w, skip = [], low = false, plus = []) {   // low
   const plusPay = side => plus.filter(p => side == null || OFF_GROUPS.includes(p.group) === (side === 'off')).reduce((t, p) => t + (p.ask ? p.ask.salary : 0), 0);
   const used = payroll(team) - skipPay() + plusPay(), cap = capShownOf(team), over = used > cap;
   ctx.textBaseline = 'middle'; ctx.textAlign = 'left'; ctx.font = 'bold 20px monospace'; ctx.fillStyle = RES.line;
-  ctx.fillText(`SALARY CAP: ${fmtM(used)} / ${fmtM(cap)}`, x, y);
+  ctx.fillText(`SALARY CAP: ${fmtM(used)} / ${fmtM(cap)}${deadOf(team) ? `  DEAD ${fmtM(deadOf(team))}` : ''}`, x, y);
   if (plus.length) { const pulse = 0.55 + 0.45 * Math.sin(performance.now() / 160); ctx.fillStyle = `rgba(30,140,60,${pulse})`; ctx.textAlign = 'right'; ctx.fillText(`+${fmtM(plusPay())}`, x + w - 4, low ? y + 72 : y + 52); ctx.textAlign = 'left'; }   // (the amount flashes bottom right, under the bar, until the mouse leaves it: clear of the OVER stamp)
   if (over) {   // a bold red stamp (over the cap matters)
     const s = `${fmtM(used - cap)} OVER`; ctx.font = 'bold 22px monospace'; const tw = ctx.measureText(s).width, cx = x + w - tw / 2 - 12, cy = low ? y + 52 : y;

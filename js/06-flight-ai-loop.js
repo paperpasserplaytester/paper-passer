@@ -325,13 +325,13 @@ function updateFlight(dt) {
       const rival = w.act.rival;
       if (rival && dist(rival, ball) <= 1.8 * YD) {
         const r = Math.random();
-        const jc = Math.min(0.9, JUMP_BALL.catch * (w.jumpMult || 1) * (1 + JUMP_TIMING.contest * w.jumpQ));   // tall wideouts (and good timing) win more of them
+        const jc = Math.min(0.9, JUMP_BALL.catch * (w.jumpMult || 1) * (1 + JUMP_TIMING.contest * w.jumpQ) * styleX('jump'));   // tall wideouts (and good timing) win more of them
         if (r < jc) {
           // now and then the DB gets both hands on it first and the receiver rips it right out of them (a Moss)
           if (!oneHand && Math.random() < Math.min(MOSS_RIP.max, MOSS_RIP.chance * rm(w, 'ctc', 'catch') * rm(w, 'str', 0.5))) w.ripNext = rival;
           return catchBall('Won the jump ball!');
         }
-        if (r < jc + JUMP_BALL.pick * (1 - JUMP_TIMING.pbu * w.jumpQ) * rm(rival, 'ctc', 'ball') * pickK() && facingPlay(rival)) return intercept(rival);
+        if (r < jc + JUMP_BALL.pick * (1 - JUMP_TIMING.pbu * w.jumpQ) * rm(rival, 'ctc', 'ball') * pickK() * styleX('jump') && facingPlay(rival)) return intercept(rival);
         return breakUp(rival);
       }
       return tryCatch(oneHand ? 'ONE-HANDED GRAB!' : jumpMode ? 'HIGH-POINTED IT!' : 'JUMPING CATCH!', oneHand ? 'jumpOne' : 'jump');
@@ -1753,7 +1753,7 @@ function formCall(key, ocS, c, pass) {
   const play = pick(good ? ok : bad.length ? bad : ok) || { n: t === 'run' ? 'Run' : 'Pass' };
   const K = good ? FORM.good : FORM.bad, D = dcSimCall(pass);   // (DEF_CALLS: the defense's call, through its counters only)
   const oL = pass ? ocLevel(key) - 3 : 0;   // (his book's size, a small nudge on passes)
-  return { f, play, good, sack: f.sack * (D ? D.s : 1), inc: K.inc + (D ? D.i : 0) - OC_LV.simInc * oL, gain: K.gain * (1 + FORM.sitGain * (f.sit[sit] - 0.6)) * (f === fav ? FORM.favGain : 1) * depthSimK(key, f) * (D ? D.g : 1) * (1 + OC_LV.sim * oL),
+  return { f, play, good, sack: f.sack * (D ? D.s : 1), inc: K.inc + (D ? D.i : 0) - OC_LV.simInc * oL, gain: K.gain * (1 + FORM.sitGain * (f.sit[sit] - 0.6)) * (f === fav ? FORM.favGain : 1) * depthSimK(key, f) * (D ? D.g : 1) * (1 + OC_LV.sim * oL) * styleX('sim'),
            tag: `[${f.short}: ${play.n.toUpperCase()}${D ? ' vs ' + D.show : ''}]`, dc: D && D.c };
 }
 // who lines up where for a team (your roster's formation view, the live fullback, the sims): your depth chart's locked slots first
@@ -2029,7 +2029,7 @@ function sheetGoP(c) {
     else if (lead > 0 && pct <= SHEET_BANDS.late) p = pos >= 50 && t <= 1 ? Math.min(p, G.coin) : G.kick;
   }
   p = Math.max(0.02, Math.min(0.97, p));
-  const k = c.fourth || 1;
+  const k = (c.fourth || 1) * styleX('go') * styleClose(trail);
   return p * k / (p * k + 1 - p);
 }
 // 6) go for two? late in the game at the margin after the touchdown (down 2, 5, 8, up 1, 5, 8); a poor coordinator keeps to the old list
@@ -2056,7 +2056,7 @@ function sheetWant(c) {
   else if (pos >= 40 && goal > 20) w.shot *= 1.25;   // midfield to the opponent's 40: seek the explosive play
   w.shot *= trail > 0 ? 1.25 : trail < 0 && q >= 3 ? 0.6 : 1;   // protect the ball when ahead, take the high-variance one when behind
   if (q >= 4 && secs <= lateS(120) && trail > 0) { w.shot *= 1.4; w.screen *= 0.2; }
-  w.shot *= DEEP_CALL.shot; w.mid *= DEEP_CALL.mid;   // (more deep and intermediate concepts called, every down)
+  w.shot *= DEEP_CALL.shot * styleX('shots') * styleClose(trail); w.mid *= DEEP_CALL.mid;   // (more deep and intermediate concepts called, every down)
   if (down === 4 && t <= 4) { w.shot *= 0.15; w.mid *= 0.35; w.screen *= 0.3; w.quick = Math.max(w.quick, 1); w.rub = Math.max(w.rub, 0.9); w.cross = Math.max(w.cross, 0.7); }   // (4th & short: the safe way to the sticks, no shot)
   if ((q === 2 || q >= 4) && secs <= SHEET.hail && pos < 62) return { shot: 1, quick: 0, mid: 0, screen: 0, rub: 0, cross: 0 };   // Hail Mary
   for (const k in w) w[k] = Math.max(0, Math.min(1, w[k]));
@@ -2222,8 +2222,6 @@ function cpu2Plan() {   // at the snap: the drop's timing, his reads in order, t
   if (C.alert) { C.reads.splice(C.reads.indexOf(C.alert), 1); C.reads.unshift(C.alert); C.set = Math.min(C.set, CPU2.set[3]); }
   C2S.ok = false; cpu2See(true); qb.ceX = null;   // (everything fresh at the snap)
   ai.throwAt = C.set + C.reads.length * C.readS + CPU2.clock;   // (the old timers that still run read the end of his progression)
-  ai.roll = false; ai.scr = C.type === 'scr'; ai.stepUp = !(row && row.drop === 3);
-  ai.forceRoll = C.type === 'gun' && Math.random() < AI_DEEP.force;   // (only a gunslinger forces it deep; the rest check down, throw it away or run)
   return C;
 }
 const cpu2Front = r => { const s = sides.find(q => q.recs.includes(r)); return !!(s && s.cFront); };
@@ -2272,10 +2270,167 @@ function cpu2Audible() {   // a rule, not dice: his call doesn't beat the shell 
   audible(); popup(qb, 'AUDIBLE', '#ffffff');
   return true;
 }
-function cpu2Feet(keys) {   // quick game = still; a screen = he drifts back to loft it; 5 / 7 steps climb (the old step-up) and slide (the repel code)
-  const C = ai.c2;
-  if (C.screen && clock > SCREEN2.sellS * 0.8 && qb.x > los - CPU2.scrDrift * YL - DEF.maxDrop * YL * 0.5 && !qb.action) keys.KeyD = true;
+// --- CPU QB pocket (CPU2 dropbacks; tunables CPU_POCKET)
+// A launch spot, not keys: each step one pass over the rushers he feels rates spots inside the pocket (between the tackles, from his deepest interior
+// lineman back to the call's drop depth) by the time before any of them can get there (each man's own speed through steerTop, a blocked man's shed
+// clock), and pocketDir steers him to the spot with a 0-1 pace. gx / gy = spots deep / across; reach = yd a rusher's arms add; engT = s a blocked rusher
+// not about to win still needs; actT = s a man busy in an action loses; front = x his feel radius for a free man in front of him, blind = for a free man
+// behind his off shoulder; cap = s, past it a spot is clean; travel = x his walk there taken off a spot; fwd = s for the front of the pocket (climb; not
+// on a 3-step drop); mid = s a yd off the pocket's middle; better = s a new spot must beat the kept one by, hold = s a spot is kept at least
+// (/ CPU QB DECISIONS); need = s a spot must give him or he is flushed (x his type's needK, x 1.2 - 0.4 x read); room = yd the pocket runs past the
+// drop's depth; body = yd kept behind his interior line (the old step-up's 4.5 yd: never into bodies); arrive = yd = there; paceYd = yd he slows into it over; slideSp = yd/s cap on a slide (under the gait's crossover); reset = s his feet come back
+// under him after a move (x 1.3 - 0.6 x read); hitchYd / hitchN = the hitch's step up, one per read change; poor = read under which heat backs him up
+// (backYd deeper, back = s a yd) and he looks at the rush while moved (eyeHeat); plant = s to set before the throw (x 1 - plantAwr x read, / CPU QB
+// DECISIONS), heatCut = share heat takes off it, past skipHeat a poor QB throws without it; setSp = x QB_SPEED under which his feet are still; unset =
+// the throw's moving share for unset feet (CPU_QB.runErr), setHeat = share of CPU_QB.heatErr left with his feet set; drop = yd added to the drop by the
+// call's 3 / 5 / 7 steps (under center); secure = read for two hands on it (PROTECT) in a sack he can't avoid (secureT s, a free man within secureYd);
+// esc = s between escape moves, close = yd a free rusher sets one off, escW = weights by angle (front / edge / inside / stiff arm)
+const CPU_POCKET = { gx: 4, gy: 5, reach: 1, engT: 1.1, actT: 0.4, front: 1.5, blind: 0.45, cap: 2.5, travel: 0.3, fwd: 0.15, mid: 0.03, better: 0.3, hold: 0.5,
+  need: 1.4, urgent: 1.2, room: 2, body: 4.5, arrive: 0.35, paceYd: 1.2, slideSp: 3.6, reset: 0.25, hitchYd: 0.7, hitchN: 2, poor: 0.35, backYd: 2.5, back: 0.12, eyeHeat: 0.25,
+  plant: 0.12, plantAwr: 0.5, heatCut: 1, skipHeat: 0.2, setSp: 0.35, unset: 0.6, setHeat: 0.6, drop: { 3: -1.5, 5: 0, 7: 2 },
+  secure: 0.45, secureT: 0.15, secureYd: 1.3, esc: 1.1, close: 1.8, escW: { spin: 0.5, juke: 0.6, climb: 0.8, stiff: 0.35 } };
+// his type (cpu2Type) instead of dice: needK = x the time a spot must give him (a scrambler leaves sooner), climb = steps up / hitches,
+// lane / roll / commit = tucks it through a lane / on the edge / when nobody is open, away = throws it away on 1st / 2nd down, force = forces one deep
+const CPU_QB_TYPE = { pp: { needK: 0.8, climb: true, lane: false, roll: true, commit: false, away: true, force: false },
+  scr: { needK: 1.5, climb: false, lane: true, roll: true, commit: true, away: false, force: false },
+  gun: { needK: 0.7, climb: true, lane: false, roll: false, commit: false, away: false, force: true },
+  mgr: { needK: 1, climb: true, lane: true, roll: true, commit: false, away: true, force: false } };
+const QBP = { ai: null, sx: 0, sy: 0, at: 0, mv: 'set', nx: null, k: 0, still: 0, lc: 0, dt: 0, ri: 0, hitch: 0, resetT: 0, bestT: 9, side: 0, plantS: 0.01, pl: -9, wait: false,
+  escN: 0, t: 0, top: 1, xB: 0, xF: 0, ym: 0, fw: 0, bk: 0, fr: null, n: 0, rx: new Float64Array(16), ry: new Float64Array(16), rv: new Float64Array(16), rd: new Float64Array(16) };
+const QB_RUSH = [];   // this step's rushers (dl, then blitzing back7), filled once by qbRushFill
+function qbRushFill() { QB_RUSH.length = 0; for (let i = 0; i < dl.length; i++) QB_RUSH.push(dl[i]); for (let i = 0; i < back7.length; i++) if (back7[i].blitz) QB_RUSH.push(back7[i]); }
+function qbRushAhead(back, R) { for (let i = 0; i < QB_RUSH.length; i++) { const r = QB_RUSH[i]; if (r.x > qb.x - back && dist(r, qb) < R) return true; } return false; }
+function qbRushNear(back, R) { for (let i = 0; i < QB_RUSH.length; i++) { const r = QB_RUSH[i]; if (!r.action && r.x >= qb.x - back && dist(r, qb) < R) return true; } return false; }
+const PD_CPU = { x: 0, y: 0, k: 1 };
+const qbpOn = () => state === 'pocket' && !!ai && !!ai.c2 && QBP.ai === ai && aiOff();
+const qbpKeys = () => HELD.ai.KeyW || HELD.ai.KeyS || HELD.ai.KeyA || HELD.ai.KeyD;   // (a scramble rule has taken over: its keys steer him)
+const qbpMv = () => (qbpOn() ? QBP.mv : null);
+const qbpIQ = () => Math.max(0.3, Math.min(2, diffX('qbIQ', 1)));
+const qbpHash = n => { const s = Math.sin(n * 12.9898 + 78.233) * 43758.5453; return s - Math.floor(s); };
+function qbpDir() {   // pocketDir's computer branch: toward the spot, length 1 with k = the pace
+  const P = QBP; if (P.wait || P.k <= 0 || qb.guard) return null;
+  const dx = P.sx - qb.x, dy = P.sy - qb.y, d = Math.hypot(dx, dy); if (d < 1e-6) return null;
+  PD_CPU.x = dx / d; PD_CPU.y = dy / d; PD_CPU.k = P.k; return PD_CPU;
 }
+const qbpDrop = () => { const r = ai && ai.c2 && ai.c2.row; return DROP_DEPTH + CPU_QB.extraDrop + (CPU_POCKET.drop[r ? r.drop : 5] || 0) * YD; };   // (under center: the call's drop)
+function qbpFeel() {   // the rushers he feels this step: spot, speed, delay into QBP's lanes
+  const P = QBP, Q = CPU_POCKET, awK = Math.max(AI_POCKET.min, Math.min(AI_POCKET.max, 1 + AI_POCKET.per * diffAwrZ(qb, rz(qb, 'awr')))) * Math.sqrt(qbpIQ()), bs = qb.lefty ? -1 : 1;
+  P.n = 0;
+  for (let k = 0; k < QB_RUSH.length && P.n < 16; k++) {
+    const r = QB_RUSH[k];
+    if (grounded(r)) continue;
+    const winning = r.engaged && r.shedAt < 50 && r.shedAt - clock < AI_POCKET.winT;   // (about to beat his block)
+    if (r.engaged && !winning && awK < AI_POCKET.feelEng) continue;   // (a low-awareness QB only feels the free rushers and the ones breaking free)
+    let R = (winning ? AI_POCKET.winR : r.engaged ? 5.5 : 6.5) * YD * awK;
+    if (!r.engaged) R *= r.x < qb.x - YD && (r.y - qb.y) * bs > 0 ? Q.blind : r.x >= qb.x ? Q.front : 1;   // (he sees the front; behind his off shoulder he feels it late)
+    if (dist(r, qb) > R) continue;
+    P.rx[P.n] = r.x; P.ry[P.n] = r.y; P.rv[P.n] = Math.max(YD, steerTop(r, effTop(r, r.top || 6 * YD)));
+    P.rd[P.n] = (r.engaged ? (winning ? Math.max(0, r.shedAt - clock) : Q.engT) : 0) + (r.action ? Q.actT : 0);
+    P.n++;
+  }
+}
+function qbpT(x, y) {   // s before any rusher he feels can be on that spot (capped)
+  const P = QBP, rc = CPU_POCKET.reach * YD; let t = CPU_POCKET.cap;
+  for (let i = 0; i < P.n; i++) { const q = Math.max(0, Math.hypot(P.rx[i] - x, P.ry[i] - y) - rc) / P.rv[i] + P.rd[i]; if (q < t) t = q; }
+  return t;
+}
+function qbpScore(x, y) {   // a spot's worth: its time, less the walk there, + the front of a clear pocket, + depth for a poor QB under heat, - off the middle
+  const P = QBP, Q = CPU_POCKET, t = qbpT(x, y); P.t = t;
+  return t - Q.travel * Math.hypot(x - qb.x, y - qb.y) / P.top + P.fw * (x - P.xB) / Math.max(YD, P.xF - P.xB) + P.bk * (qb.x - x) / YD - Q.mid * Math.abs(y - P.ym) / YD;
+}
+function qbpClear() {   // the old step-up rule: none of his line or theirs within 4.5 yd ahead of him
+  for (let i = 0; i < ols.length; i++) { const r = ols[i]; if (r.x > qb.x - YD && dist(r, qb) < 4.5 * YD) return false; }
+  for (let i = 0; i < dl.length; i++) { const r = dl[i]; if (r.x > qb.x - YD && dist(r, qb) < 4.5 * YD) return false; }
+  return true;
+}
+function cpu2Feet(heat) {   // the CPU2 reads' feet: the launch spot, the named move to it (climb / slide / hitch / reset / flush / drift), escapes, two hands on a lost cause
+  const C = ai.c2, P = QBP, Q = CPU_POCKET, T = CPU_QB_TYPE[C.type] || CPU_QB_TYPE.pp;
+  if (P.ai !== ai) {   // (a new play: his type sets what the old dice did)
+    P.ai = ai; P.sx = qb.x; P.sy = qb.y; P.at = clock; P.mv = 'set'; P.nx = null; P.k = 0; P.still = 0; P.lc = clock; P.ri = 0; P.hitch = 0; P.resetT = 0; P.escN = 0; P.side = 0; P.plantS = 0.01; P.pl = -9;
+    ai.flush = false; ai.laneRoll = T.lane; ai.rollRun = T.roll; ai.commitRoll = T.commit; ai.forceRoll = T.force; ai.awayRoll = T.away && down <= 2;
+  }
+  P.dt = Math.max(0, clock - P.lc); P.lc = clock; P.wait = false;
+  P.still = Math.hypot(qb.vx || 0, qb.vy || 0) < Q.setSp * QB_SPEED && !qb.action ? P.still + P.dt : 0;
+  qbpFeel();
+  // the pocket: between the tackles, from his deepest interior lineman (less body room) back to the call's depth (deeper for a poor QB under heat)
+  let yLo = 1e9, yHi = -1e9, xF = los;
+  for (let i = 0; i < ols.length; i++) { const o = ols[i]; if (o.y < yLo) yLo = o.y; if (o.y > yHi) yHi = o.y; }
+  if (yLo > yHi) { yLo = qb.y - 3 * YD; yHi = qb.y + 3 * YD; }
+  for (let i = 0; i < ols.length; i++) { const o = ols[i]; if (o.y > yLo && o.y < yHi && o.x - Q.body * YD < xF) xF = o.x - Q.body * YD; }
+  yLo -= POCKET.width; yHi += POCKET.width;   // (the pocket's own edge past the tackles, as inPocket)
+  const poorK = C.aw < Q.poor ? 1 - C.aw / Q.poor : 0, need = Q.need * T.needK * (1.2 - 0.4 * C.aw);
+  P.xB = Math.min(qb.x, los - (shotgun ? qbDepth + SHOTGUN.step : qbpDrop())) - (Q.room + poorK * heat * Q.backYd) * YD; P.xF = Math.max(P.xB, xF); P.ym = (yLo + yHi) / 2;
+  P.top = Math.max(effTop(qb, QB_RUN * qbTire(true)) * CARRY_BASE, QB_RUN * POCKET_MOVE.topMin);
+  P.fw = T.climb && !(C.row && C.row.drop === 3) ? Q.fwd : 0; P.bk = Q.back * heat * poorK;
+  let bs = -1e9, bx = qb.x, by = qb.y, bt = 0;
+  for (let i = 0; i < Q.gx; i++) for (let j = 0; j < Q.gy; j++) {
+    const x = P.xB + (P.xF - P.xB) * i / (Q.gx - 1), y = yLo + (yHi - yLo) * j / (Q.gy - 1), s = qbpScore(x, y);
+    if (s > bs) { bs = s; bx = x; by = y; bt = P.t; }
+  }
+  const cs = qbpScore(P.sx, P.sy), ct = P.t; qbpScore(qb.x, qb.y);
+  P.bestT = Math.max(bt, ct, P.t);
+  // the nearest free rusher: escapes and ball security
+  let fr = null, fd = 1e9; for (let i = 0; i < QB_RUSH.length; i++) { const r = QB_RUSH[i]; if (!r.engaged && !r.action) { const q = dist(r, qb); if (q < fd) { fd = q; fr = r; } } }
+  P.fr = fr;
+  qb.guard = !!fr && fd < Q.secureYd * YD && P.bestT < Q.secureT && C.aw >= Q.secure && !qb.action;   // (a sack he can't get out of: an aware QB puts two hands on it)
+  if (P.mv === 'flush' || (P.bestT < need && clock > DEF.minHold && !C.screen)) {   // FLUSH: no spot gives him enough time: out the open side, ball up, still reading
+    if (P.mv !== 'flush') { P.mv = 'flush'; ai.flush = true; P.side = qbpT(qb.x, yLo - 3 * YD) > qbpT(qb.x, yHi + 3 * YD) ? -1 : 1; if (toSideline(qb) < 8 * YD && Math.sign(qb.y - MID) === P.side) P.side = -P.side; }
+    P.sx = Math.min(los - YD, qb.x + 0.5 * YD); P.sy = P.side < 0 ? Y_MIN + 6 * YD : Y_MAX - 6 * YD; P.k = 1;
+  } else {
+    if (C.screen && clock > SCREEN2.sellS * 0.8) { P.sx = Math.min(P.sx, los - CPU2.scrDrift * YL - DEF.maxDrop * YL * 0.5); P.nx = 'drift'; }   // (a screen: he drifts back to loft it)
+    else if (bs > cs + Q.better && (clock - P.at >= Q.hold / qbpIQ() || ct < need)) { P.sx = bx; P.sy = by; P.at = clock; P.nx = null; }   // (kept until another is clearly better)
+    if (T.climb && C.ri > P.ri) {   // HITCH: one short step up as a read changes, on a clean pocket
+      if (P.hitch < Q.hitchN && P.bestT >= Q.cap * 0.8 && qb.x + Q.hitchYd * YD <= P.xF) { P.sx = qb.x + Q.hitchYd * YD; P.sy = qb.y; P.at = clock; P.hitch++; P.nx = 'hitch'; }
+      P.ri = C.ri;
+    }
+    if (fr && fd < Q.close * YD && !qb.action && !qb.guard && clock >= (ai.moveAt || 0)) { ai.moveAt = clock + Q.esc; qbpEscape(fr); }
+    const dx = P.sx - qb.x, dy = P.sy - qb.y, d = Math.hypot(dx, dy);
+    if (d < Q.arrive * YD) {   // RESET: there; his feet come back under him before the next move
+      if (P.mv !== 'set' && P.mv !== 'reset') { P.mv = 'reset'; P.resetT = clock + Q.reset * (1.3 - 0.6 * C.aw); P.nx = null; } else if (P.mv === 'reset' && clock >= P.resetT) P.mv = 'set';
+      P.k = 0;
+    } else if (P.mv === 'reset' && clock < P.resetT && ct >= need) P.k = 0;
+    else {
+      P.mv = P.nx || (Math.abs(dx) > Math.abs(dy) ? (dx > 0 ? 'climb' : 'drift') : 'slide');   // (CLIMB up between the guards and tackles, SLIDE away from a pushed middle)
+      P.k = Math.min(1, d / (Q.paceYd * YD));
+      if (P.mv === 'slide' && ct >= Q.urgent) P.k = Math.min(P.k, Q.slideSp * YD / P.top);   // (short shuffle steps, shoulders square, unless the rush is nearly there)
+    }
+  }
+}
+function qbpEscape(r) {   // a free rusher on him: the move by the rusher's angle (like aiMoveWeights), weighted by his ratings, picked by a hash of the play
+  const P = QBP, W = CPU_POCKET.escW, ay = r.y - qb.y, front = r.x - qb.x > Math.abs(ay) * 0.7, edge = !front && Math.abs(r.y - P.ym) > Math.abs(qb.y - P.ym);
+  const agi = Math.max(0.1, 1 + 0.5 * rz(qb, 'agi')), spd = Math.max(0.1, 1 + 0.5 * rz(qb, 'spd')), awr = Math.max(0.1, 1 + 0.5 * diffAwrZ(qb, rz(qb, 'awr'))), str = Math.max(0.05, 1 + 0.8 * rz(qb, 'str'));
+  const wS = front ? W.spin * agi : edge ? W.spin * agi * 0.3 : 0, wJ = edge ? 0 : W.juke * (front ? spd : agi), wC = edge ? W.climb * awr : front ? W.climb * awr * 0.3 : 0, wT = W.stiff * str * str;
+  let h = qbpHash(runPid * 31 + P.escN++) * (wS + wJ + wC + wT);
+  if ((h -= wS) < 0) pocketAction('KeyR');   // (in his face: spin out)
+  else if ((h -= wJ) < 0) pocketAction(ay > 0 ? 'KeyW' : 'KeyS');   // (from inside: slide away)
+  else if ((h -= wC) < 0) { P.sx = Math.min(Math.max(P.xF, qb.x), qb.x + 1.5 * YD); P.sy = qb.y + Math.sign(P.ym - qb.y) * YD; P.at = clock; P.nx = 'climb'; }   // (off the edge: climb under him)
+  else ai.stiffUntil = clock + 0.7;   // (a strong QB: the stiff arm)
+}
+function qbpRush(heat) {   // a poor QB looks at the rush while he is moved: his progression waits (the read clock is pushed back)
+  const P = QBP, C = ai.c2;
+  if (C.aw >= CPU_POCKET.poor || heat < CPU_POCKET.eyeHeat || P.k <= 0 || P.mv === 'flush' || !P.fr) return false;
+  C.set += P.dt; CPU_EYE.on = true; CPU_EYE.x = P.fr.x; CPU_EYE.y = P.fr.y;
+  return true;
+}
+function qbpSet(heat) {   // feet set for the throw: a short plant (shorter with his read and CPU QB DECISIONS); heat shortens it, a poor QB under heat skips it
+  const P = QBP, Q = CPU_POCKET, aw = ai.c2.aw;
+  P.pl = clock;   // (planting for a throw now: the plant look)
+  let s = Q.plant * (1 - Q.plantAwr * aw) / qbpIQ();
+  if (heat > Q.skipHeat || P.mv === 'flush') { s *= 1 - Q.heatCut * heat; P.plantS = Math.max(0.01, s); if (aw < Q.poor || P.mv === 'flush') return true; }   // (flushed: he throws on the run)
+  P.plantS = Math.max(0.01, s);
+  return P.still >= s;
+}
+function qbpClimb(pick, heat) {   // CLIMB before a big throw (long, or a good part of his range: the step-up buff): to the front of a clean pocket, then plant
+  const P = QBP, Q = CPU_POCKET;
+  if (!P.fw || heat >= 0.45 || P.bestT < Q.cap * 0.8 || qb.action || clock >= ai.throwAt + 2.2 || qb.x >= P.xF - Q.arrive * YD) return false;
+  if (pick.px - qb.x <= DEF.deepThrow * 0.75 * YL && Math.hypot(pick.px - qb.x, pick.py - qb.y) <= 0.7 * maxThrow(pick.px - qb.x, pick.py - qb.y)) return false;
+  if (P.nx !== 'climb') { P.sx = P.xF; P.sy = qb.y; P.at = clock; P.nx = 'climb'; }
+  return true;
+}
+const qbpUnset = () => 1 - Math.min(1, QBP.still / QBP.plantS);   // (0 = set feet)
+// (looks only, read by gaitCalc: how far through a hitch he is (0-1 over the step up to the arrive radius), and how set his plant for a throw is)
+const qbpHitchK = () => { const Q = CPU_POCKET, d = Math.max(0, QBP.sx - qb.x) / YD; return Math.max(0, Math.min(1, (Q.hitchYd - d) / Math.max(0.05, Q.hitchYd - Q.arrive))); };
+const qbpPlantK = () => (clock >= QBP.pl && clock - QBP.pl < 0.1 && QBP.mv !== 'flush' ? 1 - qbpUnset() : 0);
 function cpu2Pick(heat, blitzClose) {   // one read at a time on the drop's clock; the hot man first when a free rusher comes from his side
   const C = ai.c2, bar = CPU2.bar.base + (down >= 3 && togoNow() >= 7 || (game.quarter >= 4 && game.red - game.blue < 0) ? CPU2.bar.need : 0) + (game.quarter >= 4 && game.red - game.blue > 0 ? CPU2.bar.lead : 0);
   let free = null; for (const r of dl) if (!r.engaged && !r.action && dist(r, qb) < 6 * YD) free = r; if (!free) for (const r of back7) if (r && r.blitz && !r.engaged && !r.action && dist(r, qb) < 6 * YD) free = r;
@@ -2599,34 +2754,37 @@ function aiPocket() {
   let heat = pressure();
   if (!hold && !tut && aiCollapsing()) heat = Math.max(heat, AI_QB.collapseHeat);   // (a collapsing pocket counts as heavy pressure: he gets out / lets it go)
   // a rusher on him: he escapes it like you would (a juke, a spin or a stiff arm) and drifts away from it, stepping up when there's room
-  const rusher = !hold && [...dl, ...back7.filter(d => d.blitz)].filter(r => !r.engaged && !r.action).sort((a, b) => dist(a, qb) - dist(b, qb))[0];
-  if (ai.c2) cpu2Feet(keys);   // (the call sets his feet, no dice)
-  if (ai.scr == null) {   // (decided once a play: a fast QB rolls out and throws on the run, an accurate one climbs the pocket)
+  qbRushFill();
+  let rusher = null;
+  if (!hold) { let rd = 1e9; for (let i = 0; i < QB_RUSH.length; i++) { const r = QB_RUSH[i]; if (!r.engaged && !r.action) { const q = dist(r, qb); if (q < rd) { rd = q; rusher = r; } } } }
+  if (ai.c2) cpu2Feet(heat);   // (the call sets his feet: a spot, his type, no dice)
+  else if (ai.scr == null) {   // (decided once a play: a fast QB rolls out and throws on the run, an accurate one climbs the pocket)
     ai.scr = Math.random() < Math.max(0.05, Math.min(0.95, AI_DEEP.scr + (qb.spdMult - 1) * 3));
     ai.roll = !hold && Math.random() < Math.max(0.03, Math.min(0.8, CPU_QB.rollBase + CPU_QB.rollPer * rz(qb, 'spd')));
     ai.stepUp = Math.random() < Math.max(0.15, Math.min(0.95, CPU_QB.stepBase + CPU_QB.stepPer * rz(qb, 'acc')));
   }
   // good blocking and a pocket that has formed: he stays in it (no rollout, no tucking it) until it breaks down or somebody is on him
   const solid = !hold && !tut && heat < AI_PAT.solidHeat * Math.max(0.6, 1 + AI_PAT.solidAwr * diffAwrZ(qb, rz(qb, 'awr'))) && inPocket() > 0 && !aiCollapsing() && !(qb.escapedAt != null && clock - qb.escapedAt < ESCAPE.time);
+  let pushed = QBP.mv === 'flush' || QBP.bestT < CPU_POCKET.cap * 0.5;   // (CPU2: the spot search says the rush is on him)
+  if (!ai.c2) {   // the scripted plays (tutorial, 1v1, field tutorial, two-point tries): the old keys
   if (ai.roll && !solid && !hold && !tut && !qb.action && qb.x < los + YD && clock < ai.throwAt + 1.2 && toSideline(qb) > CPU_QB.rollTo * YD) keys[qb.y < MID ? 'KeyW' : 'KeyS'] = true;   // (rolling out toward the nearer sideline, not past the line)
   if (ai.flush == null) ai.flush = Math.random() < Math.max(0.1, Math.min(0.9, AI_PAT.flushBase + AI_PAT.flushPer * (rz(qb, 'spd') + rz(qb, 'agi'))));   // (a fast, shifty QB leaves the pocket under pressure)
   if (ai.flush && !hold && !tut && !qb.action && rusher && heat > AI_PAT.flushHeat * Math.max(0.5, 1 + AI_PAT.flushAwr * diffAwrZ(qb, rz(qb, 'awr'))) && qb.x < los + YD && toSideline(qb) > CPU_QB.rollTo * 0.5 * YD) { keys[rusher.y > qb.y ? 'KeyW' : 'KeyS'] = true; keys.KeyA = qb.x < los - 2 * YD; }   // (flushed out: away from the closest rusher, up toward the line, and he can still throw on the run)
   // the line repels him: every rusher near pushes him the other way (a blocked one only up close), and with a clean pocket he climbs it
-  const threats = hold ? [] : [...dl, ...back7.filter(d => d.blitz)];   // (a lineman on the ground is still in the way: he steps around him)
-  let rx = 0, ry = 0;
+  let rx = 0, ry = 0;   // (a lineman on the ground is still in the way: he steps around him)
   const awK = Math.max(AI_POCKET.min, Math.min(AI_POCKET.max, 1 + AI_POCKET.per * diffAwrZ(qb, rz(qb, 'awr'))));   // (awareness: how early and how far he feels the rush)
-  for (const r of threats) {
-    const winning = r.engaged && r.shedAt < 50 && r.shedAt - clock < AI_POCKET.winT;   // (about to beat his block)
+  if (!hold) for (let i = 0; i < QB_RUSH.length; i++) {
+    const r = QB_RUSH[i], winning = r.engaged && r.shedAt < 50 && r.shedAt - clock < AI_POCKET.winT;   // (about to beat his block)
     if (r.engaged && !winning && awK < AI_POCKET.feelEng) continue;   // (a low-awareness QB only feels the free rushers and the ones breaking free)
     const dd = dist(r, qb) || 0.1, R = (winning ? AI_POCKET.winR : r.engaged ? 5.5 : 6.5) * YD * awK;   // (a lineman tied up with a blocker still gets a wide berth: he can shed or lunge)
     if (dd < R) { const w = (1 - dd / R) * (winning ? AI_POCKET.winW : 1); rx += (qb.x - r.x) / dd * w; ry += (qb.y - r.y) / dd * w; }
   }
-  const pushed = Math.hypot(rx, ry) > 0.08;
+  pushed = Math.hypot(rx, ry) > 0.08;
   if (pushed && !qb.action) {
     if (Math.abs(ry) > 0.05) keys[ry < 0 ? 'KeyW' : 'KeyS'] = true; else keys[qb.y > MID ? 'KeyW' : 'KeyS'] = true;
     // (backing up is risky: a bigger sack, and worse range / accuracy moving backward, so he bails sideways once he's 6 yd deep)
     if (rx > 0.15 && qb.x < los - 1.5 * YD) keys.KeyA = true; else if (rx < -0.15 && qb.x > los - 6 * YL) keys.KeyD = true;
-  } else if (!hold && !qb.action && ai.stepUp && !ai.roll && qb.x < los - CPU_QB.stepStop && clock < ai.throwAt + 1 && !threats.some(r => r.x > qb.x - 2 * YD && dist(r, qb) < 8 * YD) && ![...ols, ...dl].some(r => r.x > qb.x - YD && dist(r, qb) < 4.5 * YD)) keys.KeyA = true;   // (clean pocket: step up into it, never into the bodies: his own line and theirs stay 4.5 yd away, and he stops 5 yd behind the line)
+  } else if (!hold && !qb.action && ai.stepUp && !ai.roll && qb.x < los - CPU_QB.stepStop && clock < ai.throwAt + 1 && !qbRushAhead(2 * YD, 8 * YD) && qbpClear()) keys.KeyA = true;   // (clean pocket: step up into it, never into the bodies: his own line and theirs stay 4.5 yd away, and he stops 5 yd behind the line)
   if (rusher && dist(rusher, qb) < 4.5 * YD && !qb.action) {
     if (dist(rusher, qb) < 1.8 * YD && clock >= (ai.moveAt || 0)) {
       ai.moveAt = clock + 1.1;
@@ -2635,11 +2793,13 @@ function aiPocket() {
       else ai.flush = true;
     }
   }
+  }
   if (clock < (ai.stiffUntil || 0) && !aiStiffNear(qb)) ai.stiffUntil = 0;   // (nobody on his feet within stiff-arm reach any more: the arm comes in)
   if (clock < (ai.stiffUntil || 0) || (qb.stiffLock && clock < qb.stiffLock.until)) keys.KeyQ = true;
   if (!hold && !tut && qb.x < los + YD && toSideline(qb) < 4 * YD) { const out = qb.y < MID ? 'KeyW' : 'KeyS', inn = qb.y < MID ? 'KeyS' : 'KeyW'; keys[out] = false; keys[inn] = true; }   // (behind the line he never runs out of bounds: that's a sack)
   // the line's getting close, even through a block: he gives ground (a little, not out of the pocket)
-  if (!hold && !rusher && !qb.action && qb.x > los - DEF.maxDrop * YL && [...dl, ...back7.filter(d => d.blitz)].some(r => !r.action && r.x >= qb.x - YD && dist(r, qb) < DEF.backAway * YD)) keys.KeyD = true;
+  if (!ai.c2 && !hold && !rusher && !qb.action && qb.x > los - DEF.maxDrop * YL && qbRushNear(YD, DEF.backAway * YD)) keys.KeyD = true;
+  if (ai.c2 && qb.guard) return;   // (two hands on it, going down)
   if (clock < DEF.minHold) return;   // (the snap, the drop and a look: no pass leaves his hand in the first beat, whatever the pressure)
   if (ai.spike && !tut) { if (!qb.action) aiSpike(); return; }
   if (!ai.c2 && clock < ai.throwAt && (hold || heat < DEF.rushHeat + 0.04 * e)) {   // (a good offense's QB stands in longer... unless somebody is clearly open: then he lets it go as soon as he's read it)
@@ -2647,11 +2807,12 @@ function aiPocket() {
     const look = aiTarget(false), moving = Math.hypot(qb.vx, qb.vy) > 0.3 * QB_SPEED;
     if (!look || look.sep < (moving ? CPU_OFF.earlyRun : CPU_OFF.early) + ((look.px - los) / YL < AI_PAT.shortYd ? AI_PAT.shortSep : 0)) return;   // (on the move he throws sooner: an open man beats a scramble; a short one has to be wide open to beat the release time)
   }
-  const blitzClose = !hold && !tut && [...dl, ...back7.filter(d => d.blitz)].some(r => !r.engaged && !r.action && dist(r, qb) < 5.5 * YD && r.x >= qb.x - 2 * YD);   // (a free rusher closing: he takes what's there)
+  let blitzClose = false;   // (a free rusher closing: he takes what's there)
+  if (!hold && !tut) for (let i = 0; i < QB_RUSH.length; i++) { const r = QB_RUSH[i]; if (!r.engaged && !r.action && dist(r, qb) < 5.5 * YD && r.x >= qb.x - 2 * YD) { blitzClose = true; break; } }
+  if (ai.c2 && qbpRush(heat)) { qb.ceX = CPU_EYE.x; qb.ceY = CPU_EYE.y; return; }   // (a poor QB moved by the rush looks at it: his reads wait)
   const pick = ai.c2 ? cpu2Pick(heat, blitzClose) : aiTarget(clock > ai.throwAt + CPU_OFF.hold || (!hold && (heat > 0.5 || (blitzClose && clock > ai.throwAt * 0.6))));   // (his reads, one at a time)
   if (ai.c2 && pick) cpu2Place(pick);   // (placement)
   if (ai.c2) { qb.ceX = CPU_EYE.on ? CPU_EYE.x : null; qb.ceY = CPU_EYE.y; }   // (his eyes for the head look, a plain synced / taped prop)
-  if (ai.c2 && !pick && ai.c2.done) { const t = ai.c2.type; if (t === 'scr') ai.commitRoll = true; else if (t !== 'gun') ai.forceRoll = false; }
   ai.noOpen = !pick;   // (a scrambler only runs when nobody is open)   // (a rusher closing in: he lets it go sooner)
   const scrOK = hold || tut || ai.runCommit || aiScrambleOK();   // (no suicidal scrambles: see AI_QB)
   // his best throw is into tight coverage but there's a clear lane in front of him: he tucks it and runs (a faster QB more often)
@@ -2702,17 +2863,21 @@ function aiPocket() {
     if (!hold && !tut && !scrOK && !qb.action && down < 4 && heat > AI_QB.awayHeat) { aiThrowAway(); return; }   // (a scramble into pursuit is out: the ball goes away, not into a sack)
     if (!hold && ai.commitRoll && scrOK && (heat > 0.2|| clock > ai.throwAt + 0.6) && (clock > ai.throwAt + 0.2 || heat > 0.5)) {   // (heavy pressure: he takes off right away)
       ai.runCommit = true; keys.KeyA = true;
-      const dlm = [...dl, ...back7.filter(d => d.blitz)].filter(r => !r.action && r.x > qb.x - 3 * YD).sort((a, b) => dist(a, qb) - dist(b, qb))[0];   // (he runs away from the closest lineman: up the side that is open)
-      if (dlm && dist(dlm, qb) < 8 * YD) { keys.KeyW = dlm.y > qb.y; keys.KeyS = !keys.KeyW; }
+      let dlm = null, dd = 1e9;   // (he runs away from the closest lineman: up the side that is open)
+      for (let i = 0; i < QB_RUSH.length; i++) { const r = QB_RUSH[i]; if (!r.action && r.x > qb.x - 3 * YD) { const q = dist(r, qb); if (q < dd) { dd = q; dlm = r; } } }
+      if (dlm && dd < 8 * YD) { keys.KeyW = dlm.y > qb.y; keys.KeyS = !keys.KeyW; }
     }
     return;
   }
   // a big throw: he climbs the pocket first (the step-up bonus is the same one you get), if there's room and nobody's on him
-  const bigThrow = pick.px - qb.x > DEF.deepThrow * 0.75 * YL || dist(qb, { x: pick.px, y: pick.py }) > 0.7 * maxThrow(pick.px - qb.x, pick.py - qb.y);   // (long in yards, or a good part of his range: the step-up buff matters)
-  if (!hold && bigThrow && heat < 0.45 && qb.x < los - 1.5 * YD && clock < ai.throwAt + 2.2 && !qb.action &&
-      ![...dl, ...back7.filter(d => d.blitz)].some(r => !r.action && (dist(r, qb) < DEF.backAway * 0.7 * YD || (!r.engaged && r.x >= qb.x - 2 * YD && dist(r, qb) < 5 * YD)))) { keys.KeyA = true; keys.KeyD = false; return; }   // (a big one: he steps up into the pocket first, but not with a free rusher about to get there: he'd take the sack)
+  if (!ai.c2 && !hold && heat < 0.45 && qb.x < los - 1.5 * YD && clock < ai.throwAt + 2.2 && !qb.action && (pick.px - qb.x > DEF.deepThrow * 0.75 * YL || Math.hypot(pick.px - qb.x, pick.py - qb.y) > 0.7 * maxThrow(pick.px - qb.x, pick.py - qb.y))) {   // (long in yards, or a good part of his range: the step-up buff matters)
+    let near = false; for (let i = 0; i < QB_RUSH.length; i++) { const r = QB_RUSH[i]; if (!r.action && (dist(r, qb) < DEF.backAway * 0.7 * YD || (!r.engaged && r.x >= qb.x - 2 * YD && dist(r, qb) < 5 * YD))) { near = true; break; } }
+    if (!near) { keys.KeyA = true; keys.KeyD = false; return; }   // (a big one: he steps up into the pocket first, but not with a free rusher about to get there: he'd take the sack)
+  }
+  if (ai.c2 && qbpClimb(pick, heat)) return;   // (CPU2: a big throw climbs to the front of a clean pocket first)
+  if (ai.c2 && !qbpSet(heat)) { QBP.wait = true; return; }   // (CPU2: set, then throw: the plant before the release)
   const accK = rm(qb, 'acc', 'accuracy');   // (a QB's accuracy rating: a good arm is on the money, a poor one is off)
-  const dx = pick.px - qb.x, dy = pick.py - qb.y, d = Math.hypot(dx, dy), a = Math.random() * Math.PI * 2, err = DEF.aimErr * Math.max(0.35, 1 - 0.1 * e) * (0.5 + Math.random()) * d / Math.max(0.4, accK) * CPU_OFF.aim * (tut ? 1 : CPU_QB.errUp * (1 + CPU_QB.heatErr * heat * moveAcc(qb) * ACC_PEN) * (1 + CPU_QB.runErr * Math.min(1, Math.hypot(qb.vx, qb.vy) / (0.6 * QB_SPEED)) * moveAcc(qb) * ACC_PEN)) * (tut && !(tutStep() || {}).target ? TUT_BAD_AIM : tut || (exhibition && exhibition.forceInt) ? 0 : 1) * (pick.px < los && !tut ? BEHIND_LOS.err * Math.max(0.4, accK) : 1) * (ai.c2 && ai.c2.hurry ? CPU2.hotErr : 1);   // (a hot / hurried throw is less accurate)   // (a target behind the line: the same near-perfect aim as yours, throwBall then applies BEHIND_LOS again)
+  const dx = pick.px - qb.x, dy = pick.py - qb.y, d = Math.hypot(dx, dy), a = Math.random() * Math.PI * 2, err = DEF.aimErr * Math.max(0.35, 1 - 0.1 * e) * (0.5 + Math.random()) * d / Math.max(0.4, accK) * CPU_OFF.aim * (tut ? 1 : CPU_QB.errUp * (1 + CPU_QB.heatErr * heat * (ai.c2 ? CPU_POCKET.setHeat + (1 - CPU_POCKET.setHeat) * qbpUnset() : 1) * moveAcc(qb) * ACC_PEN) * (1 + CPU_QB.runErr * Math.max(Math.min(1, Math.hypot(qb.vx, qb.vy) / (0.6 * QB_SPEED)), ai.c2 ? CPU_POCKET.unset * qbpUnset() : 0) * moveAcc(qb) * ACC_PEN)) * (tut && !(tutStep() || {}).target ? TUT_BAD_AIM : tut || (exhibition && exhibition.forceInt) ? 0 : 1) * (pick.px < los && !tut ? BEHIND_LOS.err * Math.max(0.4, accK) : 1) * (ai.c2 && ai.c2.hurry ? CPU2.hotErr : 1);   // (a hot / hurried throw is less accurate)   // (a target behind the line: the same near-perfect aim as yours, throwBall then applies BEHIND_LOS again)
   bulletMode = d < 13 * YL && !(ai.c2 && pick.r && pick.r.route && pick.r.route.screen);   // (a screen is lofted over the rush)   // (short, quick throws are bullets: aiTarget leads them at bullet speed under 13 yd, so a lob there landed late)
   aim = { sx: 0, sy: 0, cx: -MIRROR * (dx + Math.cos(a) * err) / AIM_POWER, cy: -(dy + Math.sin(a) * err) / AIM_POWER };
   throwBall(); ball.forced = !tut && pick.sep < 1.5;   // (into coverage: a chance of a circus catch)
@@ -2757,7 +2922,7 @@ function aiRun(dt) {
       ai.mv = AI_MOVE.cd / cpuDK(c, 'cpuMvTry');   // (CPU MOVE TRIES)
       if (c.x > FIELD - 2.5 * YL || (c === qb && down === 4 && c.x < lineToGain && c.x + 3.2 * YD >= lineToGain)) runAction('Tab');   // (the goal line, or the computer QB diving for the 4th-down marker)
       else if (!mIn && c.x > FIELD - 2.5 * YL) ai.mv = 0;   // (out in the hurdle window by the goal line: wait for the dive)
-      else if (Math.random() < Math.max(0.2, Math.min(0.95, DEF.moveOdds * AI_MOVE.odds * AI_MOVE.oddsK * (c === qb ? DEF.qbMoves : 1) * (1 + 0.1 * cpuEdge()) * cpuDK(c, 'cpuMvTry'))) * (mIn ? 1 : AI_MOVE.hurdleOdds)) {
+      else if (Math.random() < Math.max(0.2, Math.min(0.95, DEF.moveOdds * AI_MOVE.odds * styleX('aiMoves') * AI_MOVE.oddsK * (c === qb ? DEF.qbMoves : 1) * (1 + 0.1 * cpuEdge()) * cpuDK(c, 'cpuMvTry'))) * (mIn ? 1 : AI_MOVE.hurdleOdds)) {
         // (everything the player can do: spin, juke, truck, stiff arm; his speed picks the jukes and spins, his strength the trucks and stiff arms)
         // (the move depends on where he's coming from: from the side a stiff arm; head-on a juke, spin or truck, and rarely a hurdle.
         //  Build and speed set the taste: a big back trucks and almost never hurdles, a light quick one jukes and spins; nothing is ruled out)
@@ -2874,7 +3039,7 @@ function drawDefOverlay(g) {
   ctx.strokeStyle = '#ffd94a'; ctx.lineWidth = 3;
   if (g && !(ud.hasBall && (state === 'picked' || state === 'run')) && ringFree(ud)) { penRingHatch(sx, fy, 1.3 * YD * z, 0.55 * YD * z, '#ffd94a', 41); penEllipse(sx, fy, 1.3 * YD * z, 0.55 * YD * z, 41); ctx.stroke(); }   // (the ball carrier already has the flashing ring: no second one under your returner)
   // during the play: a line from your defender to each assignment, no text. Man: his man. Zone: the receivers inside it (and the zone itself)
-  ctx.lineWidth = 2; ctx.globalAlpha = 0.8;
+  ctx.lineWidth = 2; ctx.globalAlpha = 0.8; let lnS = 61;
   const line = (px, py) => { if (g) return; ctx.beginPath(); penDashLine(sx, fy, px, py, lnS += 7, 6, 6, 1); ctx.stroke(); };   // (pencil dashes, each line its own seed in a fixed order)
   if (state === 'flight' && tgt) { const [tx, ty] = sp(tgt); line(tx, ty + FOOT * z); }   // once it's thrown, his one job is the man it's thrown to...
   else if (state === 'run' && runner && runner.team === 'off' && runner.hasBall && !runner.awaiting) { const [tx, ty] = sp(runner); line(tx, ty + FOOT * z); }   // ...then whoever has the ball

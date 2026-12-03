@@ -449,6 +449,12 @@ const GAIT = { ease: 0.12, padRate: 1.5,   /* pad units a second a man in a bloc
   pos: { olPass: 0.7, olRun: 0.9, pull: 0.4, dl: 0.85, dlRush: 0.4, dlGetOff: 0.4, dlFight: 0.2, lb: 0.7, saf: 0.3, tackle: 0.8, tackleYd: 3 * YD, rbWait: 0.4, rbOpen: 0.1, stalk: 0.7, qb: 0.15, qbBounce: 1, qbHz: 3 },
   // (dl = a DL's stance / get-off pad for his first dlGetOff s after the snap, then dlRush while he rushes free; goalS = s after the snap the goal-line / short-yardage pad still applies, linemen and backs only)
   sit: { goal: 0.15, goalS: 0.4, goalYd: 3, shortYd: 2, tired: 0.2, tiredAt: 0.5, tiredCut: 0.7, wetSwing: 0.85, wetCut: 0.8 } };
+// the computer QB's pocket moves (QBP.mv, 06), LOOKS ONLY, drawn through gaitCalc's channels gQc / gQh / gQp / gQf (07). climb: pad = tall pads, pitch = rad back
+// (chin up), knee = extra knee lift (firm steps), swing = x the thigh scissor; hitch: hop = sprite units up, rock = rad forward at the top of the hop-step;
+// plant: sink = units the hips drop as the back foot digs in, wide = units the back foot goes out, coil = rad the shoulders turn back, ease = s (the plant is
+// shorter than GAIT.ease); unset: a throw with feet not set past min falls away, lean = rad back at full; flush: pad, pitch, raise = units the ball comes up in both hands
+const QB_LOOK = { climb: { pad: 0.05, pitch: -0.06, knee: 0.7, swing: 0.8 }, hitch: { hop: 1.6, rock: 0.16 }, plant: { sink: 1.2, wide: 1.4, coil: -0.1, ease: 0.03 },
+  unset: { min: 0.3, lean: 0.3 }, flush: { pad: 0.15, pitch: -0.05, raise: 2.5 } };
 // block looks (prompt B; `// --- block looks` in 07). Sprite units on the other man unless noted.
 //  chestY / plateX = his chest plate: height on his body, in front of his middle toward you; handH = the two hands apart on it (thumbs up, inside)
 //  punch = s from cocked at the ribs to full length on first contact (fit = a run fit's: the second step lands with the hands), cock = share of the reach at the start,
@@ -903,7 +909,7 @@ const SHOESTRING = { start: 0.9, dive: 3.2 * YD, range: 2.4 * YD, chance: 0.75, 
 const JUKE_LEAD = 0.15;
 const SPIN_LEAD = 0.2;   // (a spin this many s before the tackler's lunge still beats him)
 const MV_WIN = { hurdleMin: 1.2 };   // (MOVE TIMING WINDOW: the hurdle's nearest clearable gap never below this many yd)
-const mvWinK = c => { if (!c || c.team !== 'off' || aiOff()) return 1; let me = null; try { me = controlledPlayer(); } catch (e) {} return c === me ? diffX('mvWin') : 1; };   // (x the PLAYER runner's move timing windows; the CPU runner untouched)
+const mvWinK = c => { if (!c || c.team !== 'off' || aiOff()) return styleX('moves'); let me = null; try { me = controlledPlayer(); } catch (e) {} return (c === me ? diffX('mvWin') : 1) * styleX('moves'); };   // (x the PLAYER runner's move timing windows; the CPU runner untouched)
 const JUKE_MISS = 0.31;
 const JUKE_MULTI = 0.4;   // each defender a juke already got to leaves the next one this much as likely to be fooled by the same juke
 // break-tackle moves (juke, spin, truck, stiff) get read when overused: each use leaves that move x per as effective
@@ -1583,7 +1589,7 @@ const flagsTest = () => !!REF.force;
 const refGate = () => !(typeof tut !== 'undefined' && tut) && !(typeof CO !== 'undefined' && CO) && !(typeof oo !== 'undefined' && oo) &&!(exhibition && exhibition.test && !flagsTest()) && !(typeof LG_SAND !== 'undefined' && LG_SAND);
 const refSet = k => exhibition ? SETTINGS['ex' + k[0].toUpperCase() + k.slice(1)] === true : SETTINGS[k] !== false;   // ('penalties' / 'booth': franchise default on, scrimmage / online default off)
 function flagsOn() { return refGate() && (refSet('penalties') || REF.force != null) && !ftNoRisk(3); }   // (field tutorial games 1-2: no flags)
-const flagK = key => flagsOn() ? REF.rate * diffX('flags') * diffX(key) : 0;   // (a penalty's odds multiplier: 0 with penalties off)
+const flagK = key => flagsOn() ? REF.rate * styleX('flags') * diffX('flags') * diffX(key) : 0;   // (a penalty's odds multiplier: 0 with penalties off)
 function boothOn() { return refGate() && (refSet('booth') || REF.force === 'spot' || REF.force === 'spotGoal') && !ftNoRisk(3); }   // (field tutorial games 1-2: no booth review)
 // Contracts (SETTINGS.contracts, gate contractsOn(); code: `// --- contracts` in 11-cards-trades): your head coach deal (credits, paid at the
 // season's end), staff extensions / poach alerts, player extensions. Off = AUTO.
@@ -2107,6 +2113,8 @@ function dcSitPick(t, not) {   // a situation's call, at its odds (a crossed-out
   return null;
 }
 const dcBlitzK = () => (dfxLive() && DCS.sit && DCALL.sit.blitz[DCS.sit]) || 1;
+// ARCADE close games (STYLE.close): the defense blitzes more when the offense on the field (game.blue) leads, less when it trails
+const styleBlitzK = () => { if (styleNow() !== 'ARCADE') return 1; const d = game.blue - game.red; return d > 0 ? 1 + STYLE.close.blitz : d < 0 ? 1 - STYLE.close.soft : 1; };
 // --- sims (prompt 2 phase 6): a simmed play draws one call by the same shares (blitz roll, then a base call and its family); only its counters move
 // the odds: s = sack x, i = incompletion +, g = gain x for [run, pass]. A call's own `sim` overrides its shell's (DC_SIM by sk); blitz calls add DC_SIM.blitz.
 const DC_SIM = { c0: { s: 1.15, i: 0.02, g: [1.04, 1.08] }, c1: { s: 1, i: 0.03, g: [1.02, 1.03] }, c2: { s: 0.95, i: -0.01, g: [1.07, 0.93] },
@@ -2439,7 +2447,7 @@ function dcPick(not, chk) {   // the engine's call; chk = a pre-snap check after
   dcGuess();
   // blitz share as before (tendencies, short yardage, red zone, heat, CPU BLITZ FREQUENCY, situation), split by bw; base calls by COVERAGE_ODDS + DCALL.w
   const inRz = redZone();
-  const rate = Math.min(0.9, ((T ? T.blitzCall : COVERAGE_ODDS.blitzRate) + (shortToGo() ? SHORT_YARDAGE.blitz : 0) + (inRz ? REDZONE_D.blitz : 0) + ad * ADAPT.blitz * (runStack() * RUN_STREAK.blitz + qbHeat() * QB_RUN_STREAK.blitz + passHeat() * PASS_STREAK.blitz)) * (aiOff() ? 1 : diffX('blitz')) * dcBlitzK());
+  const rate = Math.min(0.9, ((T ? T.blitzCall : COVERAGE_ODDS.blitzRate) + (shortToGo() ? SHORT_YARDAGE.blitz : 0) + (inRz ? REDZONE_D.blitz : 0) + ad * ADAPT.blitz * (runStack() * RUN_STREAK.blitz + qbHeat() * QB_RUN_STREAK.blitz + passHeat() * PASS_STREAK.blitz)) * (aiOff() ? 1 : diffX('blitz')) * dcBlitzK() * styleX('blitz') * styleBlitzK());
   let bwT = 0, baseT = 0;
   for (const c of DC_BLITZ) bwT += DEF_CALLS[c].bw;
   for (const c of BASE_COVERAGES) baseT += COVERAGE_ODDS.base[c] * DC_FAMW[c];
@@ -2731,7 +2739,7 @@ const pickK = () => {
   let k = 1;
   if (tgt) k /= rm(tgt, 'awr', A5.wr.pick);
   if (qb) k /= rm(qb, 'awr', aiOff() ? A5.qb.aiPick : A5.qb.pick);
-  return Math.max(0.5, Math.min(1.6, k));
+  return Math.max(0.5, Math.min(1.6, k)) * styleX('turn');
 };
 // a zone defender vs an aware receiver (he sat down in the window): 1 = no edge; man coverage gets none
 const zoneAwr = d => d && !d.man && tgt ? Math.max(0.7, Math.min(1.4, rm(tgt, 'awr', A5.wr.zone))) : 1;
@@ -3334,18 +3342,17 @@ const AGING = {
   weather: [0.75, 1.3],   // how fast lines / bags come (x the years past each stage)
   glOdds: 0.55, jawOdds: 0.3,   // coaches: share who need glasses late / get a heavier jaw
 };
-// player decline + longer careers (engine in 09-season `// --- player decline`). SETTINGS.decline 'off' | 'mine' | 'league' (none = 'mine'), per save.
+// player decline + longer careers (engine in 09-season `// --- player decline`). SETTINGS.decline 'off' | 'on' (none = on; old 'mine' / 'league' = on), per save.
 // Mileage p.mi (0-999) = how hard his body has been used; age past his position's prime end decides when decline may start, mileage how fast.
 const DECLINE = {
   prime: 30,                 // prime end = this + RETIRE_POS[group] (+ KICKER_LATE for K): RB 27, CB 28, QB 33, K 36
   mi: { game: 1, hurtK: 1.5, sat: 0.5, med: 0.08, tr: 0.1, max: 999,   // a full game = game; x hurtK when he played under INJURY.whyCond; + sat a week out hurt; - med a Medical level / - tr a Bone Setter level
         cpuGame: 0.8, cpuStar: [4, 8, 12, 15, 16], seed: 11, seedK: [0.5, 0.75, 1, 1.15, 1.25] },   // other teams: x cpuGame a game on file (no file: cpuStar by stars); old saves seed (age - 22) x seed x seedK by stars
-  roll: { base: 0.22, perYr: 0.1, miRef: 90, miK: 0.006, max: 0.92,   // chance a year past prime = base + perYr x (years past - 1), x (1 + miK x mileage over miRef)
+  roll: { base: 0.15, perYr: 0.08, miRef: 90, miK: 0.006, max: 0.92,   // chance a year past prime = base + perYr x (years past - 1), x (1 + miK x mileage over miRef)
           moraleK: [1.3, 0.7], condK: [[80, 0.9], [60, 1], [0, 1.15]],   // morale 0 -> 100 = x 1.3 -> 0.7; season-average condition band
-          loss: [1, 2], yrMax: 3, attr: 0.15, attrMax: 1, kK: 0.25, paidK: 0.4,   // ceiling points lost (cap a year); attr = odds 1 attribute point goes once the ceiling is under him
+          loss: [1, 2], yrMax: 3, kK: 0.25, paidK: 0.4,   // attribute points lost a hit (+1 past miRef mileage, cap yrMax); the ceiling follows
           phys: ['spd', 'str', 'agi', 'sta', 'bal', 'acc', 'pow'], never: ['awr', 'cov', 'poi'] },   // physical first; awareness-type never
   rust: { weeks: 6, pts: [1, 2], game: 0.6, week: 0.25 },   // out 6+ weeks: a -1 / -2 dip on every attribute (like condShift), worn off a game played / a week
-  seasonInj: { odds: 0.3, pts: [1, 3] },   // a season-ending injury: an extra permanent ceiling roll on top of injuryPotential
   force: null,               // test: 'roll' = every eligible player rolls a hit, 'letter' = the retirement letter shows every tab
   ext: {                     // longer careers (extOptions / retireShift): years taken off his retire age, odds, costs
     ring: 1, rec: 1, mentor: 0.75,           // automatic (yours + 'league' CPU): ring chasing (made the playoffs, no title with this team), near a career record, mentoring a kid
@@ -3358,6 +3365,34 @@ const DECLINE = {
     unret: { stars: 3, yrs: 1, weeks: 6, odds: 0.12, pay: 0.6 },   // a 3+ star gone within a year phones (odds a week) on a 6+ week injury at his spot; salary = his ask x pay, 1 year
   },
   ask: true,                 // your retirees wait for the retirement letter (dlLettersShow); false = they go at once
+};
+// development types (offTick's growth): each player is one, from a hash of his name (devType, no saved field). Potential is his best case:
+// share of the league, x the yearly growth share, odds a year gives nothing (late = before lateAge, then lateK to lateEnd), close = room he closes in one go
+// playstyles (SETTINGS.playstyle per save, settings row next to difficulty): how the game FEELS, the same for both teams. Difficulty decides who wins.
+// Each key is an x at its hook (CLASSIC has none = 1: today's game). Online, the tutorial, the cold open, camps and practice always play CLASSIC (styleNow).
+// moves = break-tackle / move win odds and windows, aiMoves = how often the computer tries one, iconic = iconic miss reels, pursuit = pursuit angle error,
+// jump = jump-ball catches AND picks, reel = highlight bar + the replays' big-gain bar, injWk = weeks out, celeb = celebration odds, wear = stamina drain + in-play fade, inj = injury odds, flags = penalties,
+// wx = extreme weather's effects (pulled toward 1), turn = fumbles + pick odds, runoff = clock between plays, shots / go = the sheet's deep calls / 4th-down tries,
+// blitz = the DC's blitz share, sim = simmed drives' gains (wider scores)
+const STYLE = {
+  ARCADE: { moves: 1.25, aiMoves: 1.35, iconic: 2.5, pursuit: 1.3, jump: 1.15, reel: 0.7, celeb: 1.5, wear: 0.6, inj: 0.6, injWk: 0.6, flags: 0.15, wx: 0.4, turn: 1.3, runoff: 0.6, shots: 1.4, go: 1.6, blitz: 1.25, sim: 1.3 },
+  CLASSIC: {},
+  SIM: { moves: 0.85, aiMoves: 0.9, iconic: 0.35, pursuit: 0.75, jump: 0.8, reel: 1.5, celeb: 0.6, shots: 0.9, go: 0.85 },
+  // ARCADE close games, play calling only (no ratings, speed or dice by score): the offense that trails takes shots / goes for it (x 1 + trail), the one
+  // that leads goes conservative (x 1 - lead); the defense blitzes more when the offense leads (x 1 + blitz) and less when it trails (x 1 - soft)
+  close: { trail: 0.5, lead: 0.35, blitz: 0.5, soft: 0.3 },
+};
+const STYLES = ['ARCADE', 'CLASSIC', 'SIM'], STYLE_TXT = { ARCADE: 'ARCADE', CLASSIC: 'CLASSIC', SIM: 'SIMULATION' };
+const styleNow = () => { const s = SETTINGS.playstyle; return (s === 'ARCADE' || s === 'SIM') && oxLive() && !ONL.on && !pracLive() ? s : 'CLASSIC'; };   // (runtime only)
+const styleX = key => { const v = STYLE[styleNow()][key]; return v == null ? 1 : v; };
+// ARCADE: x on the offense's shot / 4th-down calls from its deficit (trail > 0 = behind); 1 in the other styles
+const styleClose = trail => styleNow() !== 'ARCADE' || !trail ? 1 : trail > 0 ? 1 + STYLE.close.trail : 1 - STYLE.close.lead;
+const GROW = {
+  types: [['bust', 0.1], ['slow', 0.2], ['steady', 0.5], ['late', 0.2]],
+  k: { bust: 0.3, slow: 0.6, steady: 1.2, late: 0.35 }, zero: { bust: 0.55, slow: 0.3, steady: 0.05, late: 0.35 },
+  lateAge: 25, lateEnd: 29, lateK: 0.35, lateZero: 0.05, close: 3, closeOf: ['steady', 'late'],
+  playK: 0.4, moodK: 0.3, spot: 0.12,   // a full season played = x (1 + playK / 2 .. 1 - playK / 2) on the zero odds; morale the same for yours; a trainer star = spot odds a year to read one of yours
+  word: { bust: 'BUST RISK', slow: 'SLOW GROWER', steady: 'STEADY', late: 'LATE BLOOMER' },
 };
 const ageHash = (s, salt) => { let h = 2166136261 ^ salt; for (const ch of String(s || '')) h = Math.imul(h ^ ch.charCodeAt(0), 16777619); return ((h >>> 0) % 100000) / 100000; };
 function agingGenes(f, name) {   // his own clock, from his name (or the face itself when nameless)
@@ -4915,7 +4950,7 @@ function wearPlay() {   // a scrimmage play just ended: everyone on the field ti
   const run = isRunPlay;
   for (const p of allPlayers()) {
     if (p.wk == null) continue;
-    let k = WEAR.play * bodyWear(p) * limitedWearP(p);   // (a LIMITED player tires faster)
+    let k = WEAR.play * bodyWear(p) * limitedWearP(p) * styleX('wear');   // (a LIMITED player tires faster)
     if (run && p === rb) k *= WEAR.run.rb * (1 + runHeat() * RUN_STREAK.wear);   // (run after run wears the back and the line down faster)
     else if (run && ols.includes(p)) k *= WEAR.run.ol * (1 + runHeat() * RUN_STREAK.wear);
     else if (!run && dl.includes(p)) k *= WEAR.rush;

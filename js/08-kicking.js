@@ -2949,7 +2949,7 @@ function simAhead(id) {
   if (!simAvailable(id)) return;
   if (patNext || patMode === 'choose') {   // a touchdown's try that nobody has played: it's auto-kicked, then the kickoff follows
     patNext = false; patMode = null;
-    if (Math.random() < SIM_XP) { game.blue += 1; if (STATS && STATS[7]) { STATS[7].xpa++; STATS[7].xp++; } } else if (STATS && STATS[7]) STATS[7].xpa++;
+    if (Math.random() < SIM_XP) { game.blue += 1; pstSimKick('xp', true); } else pstSimKick('xp', false);
     pendingSim = pendingSim || { how: 'kickoff' };
     if (id === 'defdrive') {   // their drive after the kickoff, in the sim box, then you're back on offense
       const k = kickoffPreface('BLUE', true); pendingSim = null; paused = false; rec = null; aim = null; fourthPending = false; simFast = null; simGame = false;
@@ -3151,23 +3151,10 @@ function startSim(startYd, preface = [], team = 'RED') {
 
 // a play in YOUR simulated offense goes on the stat sheet (QB / RB / WR / TE / K lines; benched or hurt stars record nothing)
 function simStat(s) {
-  const live = i => !(LEAGUE.roster[i][2] && (isOut(LEAGUE.roster[i][2]) || LEAGUE.roster[i][2].restGame));   // (resting in a blowout: no line either)
-  const Q = live(0) ? STATS[0] : null, K = STATS[7];
-  if (s.kick) { K.fga++; if (s.good) K.fg++; return; }
-  if (s.xp) { K.xpa++; if (s.good) K.xp++; return; }
+  if (s.kick) return pstSimKick('fg', s.good);
+  if (s.xp) return pstSimKick('xp', s.good);
   const r = Math.random(), recvI = r < 0.45 ? 2 : r < 0.65 ? 3 : r < 0.85 ? 1 : -1, runI = Math.random() < 0.85 ? 1 : 0;   // (WR / TE / RB / a bench receiver; the back, now and then the QB keeps it)
-  pstSimOff(s, 0, s.qbRun ? 0 : s.pass || s.incompl ? recvI : runI);   // (the player stats get the same play)
-  if (s.sacked) { if (Q) Q.sack++; return; }
-  if (s.flag === 'int') { if (Q) Q.int++; return; }
-  if (s.incompl) return;
-  if (s.qbRun) { if (Q) { Q.yds += s.gain; if (s.td) Q.td++; } } else
-  if (s.pass) {
-    if (Q) { Q.yds += s.gain; if (s.td) Q.td++; }
-    if (recvI >= 0 && live(recvI)) { STATS[recvI].yds += s.gain; if (s.td) STATS[recvI].td++; }
-  } else {
-    if (live(runI)) { STATS[runI].yds += s.gain; if (s.td) STATS[runI].td++; }
-  }
-  if (s.flag === 'fumble' && Q) Q.fum++;
+  pstSimOff(s, 0, s.qbRun ? 0 : s.pass || s.incompl ? recvI : runI);   // (the player stats: one book, STATS is read from these lines at pstFinish)
 }
 // a click steps the drive along; at the end the result is applied and the next play starts
 function simAdvance() {
@@ -3175,6 +3162,7 @@ function simAdvance() {
   if (sim.i < sim.lines.length) {
     const l = sim.lines[sim.i++];
     sim.shown.push(l);
+    if (l.statO && (l.statO.kick || l.statO.xp)) pstSimKick(l.statO.kick ? 'fg' : 'xp', !!l.statO.good, teamOf(sim.team));   // (their simulated kicks: their kicker's line)
     if (l.statO && !l.statO.kick && !l.statO.xp) { const r = Math.random(), o = l.statO; pstSimOff(o, o.qbRun ? 0 : 0, o.qbRun ? 0 : o.pass || o.incompl ? (r < 0.45 ? 2 : r < 0.7 ? 3 : r < 0.85 ? 1 : -1) : (r < 0.88 ? 1 : 0), teamOf(sim.team)); }   // (their simulated plays: their stars' lines)
     if (l.stat) simStat(l.stat);   // (your offense's simmed plays go on the stat sheet as they're shown)
     if (l.clk != null) { game.secs = l.clk; game.quarter = l.q; }   // the scoreboard clock runs down play by play
@@ -4551,12 +4539,64 @@ function rateStash(list, keys) {
     else { p._r0 = { pid: runPid }; for (const k of keys) p._r0[k] = p[k]; }
   }
 }
-const leaveOK = () => state === 'pre' || state === 'done' || game.over || !!exhibition;   // (a franchise game can't be left in the middle of a play; an exhibition can, any time)
+// at the whistle a franchise game is parked with the finished play and what the next click does queued (donePoint), except while a card waits for an
+// answer (flag, review, injury), the clock runs off, the halftime banner / show is up or your mirrored kick's return is still flipped
+const leaveDoneOK = () => !game.fastRunoff && !REV && !revWait && !game.penQ && !injuryCall && !halfHold && !HT && !(twoP && twoP.koOnly);
+const leaveOK = () => state === 'pre' || (state === 'done' && (!!exhibition || game.over || leaveDoneOK())) || game.over || !!exhibition;   // (a franchise game can't be left in the middle of a play; an exhibition can, any time)
+// the save point of a finished play: the game as the whistle left it, the next spot, and the queued step (q) that RESUME hands to proceed()
+function donePoint() {
+  syncPre();
+  const cp = o => o == null ? null : JSON.parse(JSON.stringify(o));
+  return { yl: YL, fl: !!(twoP && twoP.flipped && twoP.ai), game: cp(game), los: nextLos, down: nextDown, ltg: nextLtg, patMode, stats: cp(STATS), pg: cp(pstGame), sm: simMode,
+           q: { patNext, kickoffNext, tryFlip, ps: cp(pendingSim) } };
+}
+// the point a save / leave keeps: at the whistle the finished play (never the snap before it), otherwise the last pre-snap (mid-play saves are not built)
+function savePoint() {
+  if (!preSnap) return null;
+  syncPre();
+  return Object.assign({}, state === 'done' && !game.over && !exhibition && !tut && leaveDoneOK() ? donePoint() : preSnap, { xf: xfPark(), po: poKey() });
+}
+const poKey = () => po && po.playing && MATCH.playoff ? { r: po.round, h: po.playing.h, a: po.playing.a } : null;   // (a playoff game: which bracket game it is)
+// the ONLY place a parked game is thrown away (SIM GAME / a sim on the matchup screen, a new career, another game finished, the week moved on): its
+// stat lines and this game's on-field record calls go with it
+function gameDiscard() {
+  const S = suspended; suspended = null;
+  const id = S && S.pre && S.pre.pg && S.pre.pg.id;
+  if (id == null) return;
+  for (const e of Object.values(PST)) if (e && e.games && e.games.length && e.games.some(x => x.id === id)) e.games = e.games.filter(x => x.id !== id);
+  if (RB_CALLED.gid === id) { RB_CALLED.clear(); RB_CALLED.gid = null; }
+  if (pstGame && pstGame.id === id) pstGame = null;
+}
+// a parked game a screen may still resume: this week's, and in the playoffs this bracket game (o = the bracket game asked about, or the one being played). Read-only (drawn)
+function parkedFor(o) {
+  const S = suspended; if (!S) return false;
+  if (season && S.week !== season.week) return false;
+  const k = S.pre && S.pre.po, g = o || (po && po.playing);
+  if (!k && !g) return true;
+  return !!(k && g && k.h === g.h && k.a === g.a && (!po || k.r === po.round));
+}
+// trades / signings / drops while a game is parked: its line-up holds the same men, so they wait until it is finished
+function parkedBlock() {
+  if (!suspended) return false;
+  offPopShow({ title: 'FINISH YOUR GAME FIRST', lines: ['Resume it or sim it, then make moves.'], btns: [{ label: 'OK', green: true }] });
+  return true;
+}
+// both teams' STAR FACTOR state, by team and name: a reload runs newGame (xfNewGame), RESUME puts it back
+function xfPark() {
+  const o = {};
+  for (const t of [MATCH.you, MATCH.opp]) { const m = o[t] = {}; for (const s of ROSTER[t] || []) if (s && s.name && s.xf) m[s.name] = JSON.parse(JSON.stringify(s.xf)); }
+  return o;
+}
+function xfUnpark(o) {
+  if (!o) return;
+  for (const t in o) for (const s of ROSTER[t] || []) if (s && s.name && o[t][s.name]) s.xf = o[t][s.name];
+}
 const leaveBtn = () => pmRect('leave');   // the pause menu's LEAVE GAME (last in the list)
 // LEAVE GAME: drop this game and go back to the matchup screen it was started from (an exhibition: the exhibition screen)
-// In a franchise, leaving a game keeps it: the score, clock, spot, down, possession and stats of its last pre-snap (preSnap) and the roster as it was.
+// In a franchise, leaving a game PARKS it (no newGame: wear, reels, STAR FACTORS, the booth stay as they were): the score, clock, spot, down, possession
+// and stat-line id of its save point (savePoint: the last pre-snap, or the finished play at the whistle) and the roster as it was.
 // RESUME on the matchup screen brings it back; roster changes made meanwhile come back only after the game (resumeRoster).
-let suspended = null;    // { pre, roster, bench, week }
+let suspended = null;    // { pre (savePoint), roster, bench, week, diff }
 let resumeRoster = null; // while a resumed game is on: the roster you edited (put back when the game ends or you leave again)
 function restoreRoster() {
   if (!resumeRoster) return;
@@ -4564,11 +4604,11 @@ function restoreRoster() {
   ROSTER[MATCH.you] = R.roster; R.roster.forEach((s, i) => { s.benchNext = R.bench[i]; });
   recalcTeamStars();
 }
-function suspendGame() {
+function suspendGame(pt) {
   if (!preSnap || exhibition || tut || !season || game.over || (twoP && !twoP.ai)) { suspended = null; return; }
-  syncPre();
+  pt = pt || savePoint();
   const r = ROSTER[MATCH.you];
-  suspended = { pre: JSON.parse(JSON.stringify(preSnap)), roster: r.slice(), bench: r.map(s => s.benchNext), week: season.week, diff: diffSave() };   // (diff: this game keeps the difficulty it started on)
+  suspended = { pre: JSON.parse(JSON.stringify(pt)), roster: r.slice(), bench: r.map(s => s.benchNext), week: season.week, diff: diffSave() };   // (diff: this game keeps the difficulty it started on)
   restoreRoster();
 }
 function resumeGame() {
@@ -4577,35 +4617,46 @@ function resumeGame() {
   resumeRoster = { roster: ROSTER[MATCH.you], bench: ROSTER[MATCH.you].map(s => s.benchNext) };
   ROSTER[MATCH.you] = S.roster; S.roster.forEach((s, i) => { s.benchNext = S.bench[i]; });
   recalcTeamStars();
-  simMode = 'none';
-  if (S.pre.fl && twoP && twoP.ai && !twoP.flipped) flipSides();   // (left during their drive: it resumes as their ball, not yours with their points)
-  Object.assign(game, S.pre.game, { fastRunoff: false, runoff: 0 });
+  simMode = S.pre.sm || 'none';   // (a game started with SIM OFFENSE / SIM DEFENSE comes back that way)
+  if (twoP && twoP.flipped) flipSides();
+  twoP = simMode === 'offense' || (!simDefOn() && simMode !== 'defense') ? { flipped: false, to: 3, ai: true, simO: simMode === 'offense' } : null;   // (newGame's own rule, from the saved sim mode and today's settings)
+  if (S.pre.fl && !twoP) twoP = { flipped: false, to: 3, ai: true, simO: false };   // (left during their drive played live: it stays live to its end, whatever CPU DEFENSE says now)
+  if (S.pre.fl) flipSides();   // (left during their drive: it resumes as their ball, not yours with their points)
+  xfUnpark(S.pre.xf);
+  const q = S.pre.q;   // (left at the whistle: the finished play stands, the queued step runs now)
+  Object.assign(game, S.pre.game, { fastRunoff: false, runoff: q ? S.pre.game.runoff || 0 : 0 });
   const yk = ylFix(S.pre.yl);   // (a save from before the yard change: its spots in px are rescaled to today's yard)
-  nextLos = S.pre.los * yk; nextDown = S.pre.down; nextLtg = S.pre.ltg * yk; patMode = S.pre.patMode;
+  nextLos = S.pre.los * yk; nextDown = S.pre.down; nextLtg = S.pre.ltg * yk;
   STATS = S.pre.stats;
+  if (S.pre.pg) pstGame = S.pre.pg;   // (the same game's stat lines, not a second line from here on)
   results = null;   // (reset only clears the menu screen itself when game.over; the restored game isn't over)
   pgPending = false;   // (a resumed game never replays the pregame show)
-  pendingSim = null; patNext = false; kickoffNext = false; kickoffPlay = false; patMode = S.pre.patMode;   // (no leftover "score just happened" flags from before you left)
-  reset();
-  applyPlayCfg(S.pre.play);
+  kickoffPlay = false; patMode = S.pre.patMode;
+  patNext = !!(q && q.patNext); kickoffNext = !!(q && q.kickoffNext); tryFlip = q && q.tryFlip || null; pendingSim = q && q.ps || null;
+  if (q) { state = 'done'; proceed(); }   // (exactly what the next click would have done)
+  else { reset(); applyPlayCfg(S.pre.play); }
   sideCheck('resumeGame');
 }
 function leaveGame() {
   ftClearAsk();   // (A1: a defense card up when you leave is asked again on their next drive)
   if (pracLive()) { pracDrillEnd(true); return; }   // (LEAVE PRACTICE: the session ends with what was scored, back to the practice screen)
+  const dp = state === 'done' && season && !exhibition && !tut && !ONL.on && !game.over && leaveDoneOK() ? savePoint() : null;   // (at the whistle: taken in the frame of the play, before the sides swap back)
   if (twoP && twoP.flipped) flipSides();   // (two players: back to Player 1's side first)
   endReplay();   // (leaving mid-replay: the tape's teams / weather / players go back first)
   // (franchise safety net: still on the other team's side after that (their drive, a mirrored kick / punt return, a replay) = swap back, so you never leave as them)
   if (season && !exhibition && !tut && twoP && MATCH.you !== season.team && MATCH.opp === season.team) flipSides();
   sideCheck('leaveGame');
-  suspendGame();
-  if (season && !exhibition && !tut && !ONL.on) autosaveSoon(true);   // (leaving a franchise game saves it, so it is ready to resume when you come back)
+  suspendGame(dp);
   let record = { w: 0, l: 0, t: 0 };
   try { record = { ...record, ...JSON.parse(localStorage.getItem(RECORD_KEY) || '{}') }; } catch (e) {}
   if (rec && !rec.replaying) keepHighlight(rec);   // (the last play)
   rec = null; aim = null; simGame = false; simFast = null; sim = null; simStop = false; simMode = 'none';
   paused = false; pauseSim = false; resetAsk = false;
-  newGame(); STATS = newStats();
+  // parked, not a new game: only the live play and its queued steps are cleared (they ride in suspended.pre); newGame runs when a new game starts
+  kick = null; kickoff = null; kickoffPlay = false; popups = []; heldClear('ai'); kitHold = false;
+  patNext = false; patMode = null; tryFlip = null; pendingSim = null; kickoffNext = false; fourthPending = false;
+  if (suspended) { pstGame = null; STATS = newStats(); } else { newGame(); STATS = newStats(); }   // (nothing parked: a scrimmage, two players, a final: the full clear)
+  if (season && !exhibition && !tut && !ONL.on) autosaveSoon(true);   // (leaving a franchise game saves it, so it is ready to resume when you come back)
   if (season && !exhibition && !tut && MATCH.you !== season.team) { Object.assign(MATCH, matchFixed({ ...MATCH })); applyKits(); }   // (whatever happened above, the franchise screens are always your own team)
   state = 'pre'; game.over = true;   // (so PLAY (reset) clears the menus and starts a fresh game)
   results = { record, screen: exhibition ? exHome() : 'matchup' };
@@ -5020,7 +5071,7 @@ function draw() {
   // (a ball in someone's hands goes right on top of him, but under anyone standing in front of him)
   const holder = allPlayers().find(p => p.hasBall) || (qb.cradle && !ball.inAir ? qb : null);   // (a QB holding it at his chest in the pocket: hasBall is false there, but the ball is in his hands and must draw over him, not behind)
   const ballDown = !ball.tucked && ball.z < 20 * S && !holder;
-  let ballDrawn = ball.tucked || tossing();
+  let ballDrawn = ball.tucked || tossing() || dvBallOut(holder);   // (a carrier's dive: drawn in his hands by drawPlayer)
   const cullX = (W / 2 + PAD) / camZ() + 8 * YD;   // (players far off the sides of the screen aren't drawn: the sidelines hold a lot of bodies)
   if (defOverlayOn()) {   // the defense's ground art (zone hatch, the yellow rings) under the players: same screen maths and button clip as the top pass
     ctx.save(); ctx.setTransform(DEF_SCR); ctx.beginPath(); ctx.rect(-PAD, TOP_BAR, W + 2 * PAD, H - TOP_BAR - FIELD_BOT);

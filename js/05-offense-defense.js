@@ -14,7 +14,7 @@ function updateQB(dt) {
     // under center: the full drop; in the gun he catches the snap and just takes a short setup step
     const still = tut && (tutStep() || {}).still;   // (the blitz lesson: the QB stands where he is, no drop)
     const p = still ? 1 : Math.min(clock / (shotgun ? SHOTGUN.time : DROP_TIME), 1);
-    const from = qbDepth, to = shotgun ? qbDepth + SHOTGUN.step : DROP_DEPTH + (aiOff() && !tut ? CPU_QB.extraDrop : 0);   // (the computer QB drops a little deeper)
+    const from = qbDepth, to = shotgun ? qbDepth + SHOTGUN.step : aiOff() && ai && ai.c2 ? qbpDrop() : DROP_DEPTH + (aiOff() && !tut ? CPU_QB.extraDrop : 0);   // (the computer QB drops a little deeper; CPU2: by the call's 3 / 5 / 7 steps)
     qb.x = still ? los - qbDepth : los - from - (to - from) * p;
     qb.pvx = qb.pvy = 0;
     if (p >= 1) state = 'pocket';
@@ -24,7 +24,7 @@ function updateQB(dt) {
     else {
       // he can't flip direction on a dime: his velocity builds toward where he wants to go, a reversal takes a beat
       const d = pocketDir(), top = Math.max(effTop(qb, QB_RUN * qbTire(true)) * CARRY_BASE, QB_RUN * POCKET_MOVE.topMin);   // (the same top speed as once he crosses the line; a slow QB still slides around the pocket at a floor)
-      const wx = d ? d.x * top : 0, wy = d ? d.y * top : 0;
+      const wx = d ? d.x * top * (d.k ?? 1) : 0, wy = d ? d.y * top * (d.k ?? 1) : 0;   // (k = the computer QB's pace to his spot)
       qb.pvx = qb.pvx || 0; qb.pvy = qb.pvy || 0;
       const ax = wx - qb.pvx, ay = wy - qb.pvy, al = Math.hypot(ax, ay), m = QB_POCKET_ACCEL * dt * Math.max(POCKET_MOVE.accelMin, Math.min(2.2, rm(qb, 'spd', 0.4)));   // (a faster QB changes direction faster; a slow one is floored so he can still move behind the line)
       if (al > m) { qb.pvx += ax / al * m; qb.pvy += ay / al * m; } else { qb.pvx = wx; qb.pvy = wy; }
@@ -5260,7 +5260,7 @@ function pursueMove(d, c, dt) {
   }
   const plantK = koCov && clock - (d.plantT ?? -9) < COVER_REACT.plant ? COVER_REACT.plantK : 1;
   const chase = d.top * (lastLine ? PURSUIT.lastLine : PURSUIT.chase) * (1 + 0.08 * (d.mom || 0)) * (closing ? BREAKDOWN.k : 1) * PURSUIT.boost * (koCov ? diffRetCov(c) * (kickoff && kickoff.punt ? PUNT.chaseK * PUNT_COVER.speed : KICK_COVER.speed) : 1) * plantK * (koCov && d.koBust ? KO_V56.bustK : 1);   // (their punt = the same coverage speed as yours)
-  const errP = d.team === 'def' && !aiOff() ? 1 + (err - 1) / diffX('pursuit') : err;   // (CPU PURSUIT ANGLES: a smaller angle error)
+  const errD = d.team === 'def' && !aiOff() ? 1 + (err - 1) / diffX('pursuit') : err, errS = styleX('pursuit'), errP = errS === 1 ? errD : 1 + (errD - 1) * errS;   // (CPU PURSUIT ANGLES: a smaller angle error; the playstyle widens / tightens everyone's)
   const aimAt = pursuitPoint(d, c, chase, c.team === 'off' ? 1 : -1, closing ? Math.min(errP, 1) : errP, PP_AIM), base = ppCopy(PP_BASE, aimAt), cdir = c.team === 'off' ? 1 : -1;
   // he commits to his angle: the planned meeting point is held, re-planned only on a real cut (the carrier's smoothed heading turns over P.cutDeg) or when the
   // meeting point has moved over P.replanYd; inside P.holdNear yd he tracks it live (scrimmage chases only: kick coverage keeps its own lanes)

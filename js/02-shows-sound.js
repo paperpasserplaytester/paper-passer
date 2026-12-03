@@ -30,7 +30,7 @@ function tapeShift(src, Kv, tk) {   // ({ ...src, [tk]: on the tape clock }, or 
 }
 function tapeMate(p) { const o = bl2Mate(p); if (!o) return -1; const A = allPlayers(); for (let i = 0; i < A.length; i++) if (A[i] === o) return i; return -1; }   // (his block mate as an index into the cast)
 function tapeFill(o, p, K) {
-  o.stB = p.stB; o.stKey = p.stKey; o.gPad = p.gPad; o.gPi = p.gPi; o.gSp = p.gSp; o.gTo = p.gTo; o.gBk = p.gBk; o.gSh = p.gSh; o.gTn = p.gTn; o.gFx = p.gFx; o.gDr = p.gDr; o.gOw = p.gOw; o.falterK = p.falterK; o.xfg = xfGlowLive(p); o.x = p.x; o.y = p.y; o.z = p.z;
+  o.stB = p.stB; o.stKey = p.stKey; o.gPad = p.gPad; o.gPi = p.gPi; o.gSp = p.gSp; o.gTo = p.gTo; o.gBk = p.gBk; o.gSh = p.gSh; o.gTn = p.gTn; o.gFx = p.gFx; o.gDr = p.gDr; o.gOw = p.gOw; o.gQc = p.gQc; o.gQh = p.gQh; o.gQp = p.gQp; o.gQf = p.gQf; o.falterK = p.falterK; o.xfg = xfGlowLive(p); o.x = p.x; o.y = p.y; o.z = p.z;
   o.face = p.face; o.vx = p.vx; o.vy = p.vy; o.action = p.action; o.act = p.act ? (K && tapeSame(p.act, K.act) ? K.act : { ...p.act }) : null; o.isUd = p === ud && aiOff();
   o.moving = p.moving; o.run = p.run; o.stride = p.stride; o.reach = p.reach; o.engaged = p.engaged; o.churn = !!p.stiffBy;
   o.hasBall = p.hasBall; o.catchMode = p.catchMode; o.hand = p.hand; o.lefty = p.lefty; o.ballSide = p.ballSide; o.stiffSide = p.stiffSide;
@@ -997,7 +997,7 @@ function hsCollect(r) {
   if (!m || m.done || r.replaying || r.hl) return;
   m.done = true;
   { const c = hsCelOf(r), W = HLREEL; if (c) { m.cel = c; m.score += W.ev.celeb; m.apex = [...(m.apex || []), { t: c.t, k: 'celeb', i: -1 }]; } }   // (a big celebration: noted by celebBegin, after the whistle that scored the play)
-  if (m.score < HLREEL.minScore || !htOn('highlights') || !hsOn()) { r.hsJob = null; return; }
+  if (m.score < HLREEL.minScore * styleX('reel') || !htOn('highlights') || !hsOn()) { r.hsJob = null; return; }
   const { lowH, lowG, inH, inG } = hsWhere(m, m.score);
   if (!inH && !inG) { r.hsJob = null; return; }
   const e = { score: m.score, title: m.title, label: r.label || '', kind: m.kind, who: m.who, stat: m.stat, fav: m.fav, apex: m.apex || [], def: !!m.def, shows: r.played ? 1 : 0, air: m.air, ci: m.ci, type: m.type, stk: m.stk || null, stv: m.stv || null };   // (air / ci / type: the Post's photos pick their frame from them)   // (shows: the live instant replay already showed it once; one that plays after this is counted in startReplay via r.hsClip)
@@ -1018,7 +1018,7 @@ function hsPrep(r, until) {
   if (!m || m.done || r.replaying || r.hl || SETTINGS.replays === 'NONE' || !r.cast || !r.castLive || !r.frames || r.frames.length < 10) return false;
   if (!r.hsJob) {
     const c = hsCelOf(r), score = m.score + (c ? HLREEL.ev.celeb : 0);
-    if (score < HLREEL.minScore || !htOn('highlights') || !hsOn()) return false;
+    if (score < HLREEL.minScore * styleX('reel') || !htOn('highlights') || !hsOn()) return false;
     const w = hsWhere(m, score); if (!w.inH && !w.inG) return false;
     const S = hsTapeSel(r, m, c || m.cel); if (!S) return false;
     r.hsJob = tapeCopyInit(r); r.hsJob.sel = S.sel;
@@ -1362,7 +1362,7 @@ function lgTryStart(g) {
 }
 function lgTryEnd(g) {   // the play is over: a good one joins the game's pool (its best few only), and after LG_TAPE.tries the game keeps its pick
   const J = LGJ, m = rec && rec.hs, C = J.cur || {};
-  if (m && m.score >= HLREEL.minScore && rec.cast && rec.castLive && rec.frames && rec.frames.length >= 10) {
+  if (m && m.score >= HLREEL.minScore * styleX('reel') && rec.cast && rec.castLive && rec.frames && rec.frames.length >= 10) {
     const tm = m.def ? C.D : C.O, tag = lgTag(m, rec.ev || [], C), head = String(m.title || '').split('  -  ')[0] || 'BIG PLAY';
     let c = null;
     try { c = Object.assign({ score: m.score, title: `${hsTn(tm)}  -  ${tag || head}`, label: tag || head, kind: m.kind, who: m.who, stat: '', fav: 'you', apex: m.apex || [], def: !!m.def, lg: true, lgH: tm === g.h,
@@ -4075,7 +4075,7 @@ const DIFF_ATTR = { def: 1, rz: 0 };   // (blocking - shed / run - now moves on 
 // two players (exhibition): the difficulty still works, on the CPU players on the field; the defender a user controls is never touched by it
 const diffFor = p => twoP && !twoP.ai && p && (p === ud || defenders()[udIdx] === p) ? { ...DIFFICULTY.NORMAL, ...DIFF_ONE } : diffLvl();
 const BRK_CAP = 2.2;   // (the most the difficulty can buff your break-tackle moves, even BABY / the first game; a runner nobody is steering never gets the buff)
-const brkK = (c, d) => { if (!(c && c.team === 'off')) return 1; let k = diffFor(d).brk ?? 1; if (k > 1) { let me = null; try { me = controlledPlayer(); } catch (e) {} k = c === me ? Math.min(k, BRK_CAP) : 1; } if (aiOff()) { let me = null; try { me = controlledPlayer(); } catch (e) {} if (c !== me) k *= diffX('cpuBrk'); } return k; };   // (CPU BREAK TACKLES: x the CPU runner's odds, same roll)   // difficulty on a break-tackle move by ball carrier c against tackler d (the offense's runner only: a return by the other side is untouched)
+const brkK = (c, d) => { if (!(c && c.team === 'off')) return 1; let k = diffFor(d).brk ?? 1; if (k > 1) { let me = null; try { me = controlledPlayer(); } catch (e) {} k = c === me ? Math.min(k, BRK_CAP) : 1; } if (aiOff()) { let me = null; try { me = controlledPlayer(); } catch (e) {} if (c !== me) k *= diffX('cpuBrk'); } return k * styleX('moves'); };   // (CPU BREAK TACKLES: x the CPU runner's odds, same roll)   // difficulty on a break-tackle move by ball carrier c against tackler d (the offense's runner only: a return by the other side is untouched)
 // diffLvl is asked hundreds of times a frame (every rating read of a defender: rz -> diffFor), and building the row walks every slider. So the row is built
 // once and kept until the next frame / game step (DIFF_FRAME, bumped in frame() and update()) or until anything it reads changes (diffSig). Read-only: callers
 // only ever read fields off it, never write to it.

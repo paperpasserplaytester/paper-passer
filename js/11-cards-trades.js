@@ -101,6 +101,8 @@ function cardNote(b, tilt, body) {   // a yellow sticky note taped on at the top
 }
 let cardStatsOnly = false;   // a retired player's card (the new-season popup): nothing but STATS and BACK
 const RETIRE_FX = { gap: 0.16, drop: 0.38, stamp: 0.2, from: 260 };   // retirement cards: seconds between cards, the drop, the RETIRED stamp; px they fall from
+// the BIO note's OUTLOOK row: his development type once a scout / trainer read it (yours), INJURY PRONE for anyone with a history
+const cardOutlook = (p, own) => { const t = [own && p.devSeen && season && !exhibition ? devWord(p) : '', injProne(p) ? 'INJURY PRONE' : ''].filter(Boolean); return t.length ? [['OUTLOOK', t.join(', ')]] : []; };
 function drawPlayerCard(team, p, kr) {
   const od = offDetail();   // (offseason screens: the same card for draft / FA / re-sign / trade / Paper Bowl players, their action buttons sit in the right column)
   const C = CARD, own = team === MATCH.you && !od && !cardStatsOnly, g = p.group, at = ATTRS[g], { main, trim } = sideKit(team, p), INK = '#3b3320', DIM = 'rgba(59,51,32,0.6)';
@@ -209,7 +211,7 @@ function drawPlayerCard(team, p, kr) {
   // left note: age, size, contract, value
   if (!cardLite()) cardNote(C.noteL, -C.tilt, (w) => {
     ctx.textAlign = 'left'; ctx.textBaseline = 'middle'; ctx.fillStyle = INK; ctx.font = 'bold 20px monospace'; ctx.fillText('BIO', 16, 24);
-    const rows = [['AGE', `${p.age}${g === 'QB' ? `  ${p.hand === 'L' ? 'LEFT' : 'RIGHT'}-HANDED` : ''}`], ['HEIGHT / WEIGHT', `${heightStr(p.ht)}  ${p.wt} LB`], ['CONTRACT', contractStr(p)], ...(unlOn('trade') ? [['TRADE VALUE', valueStr(p)]] : []), ['PERSONALITY', cardPersonality(p, own)]];
+    const rows = [['AGE', `${p.age}${g === 'QB' ? `  ${p.hand === 'L' ? 'LEFT' : 'RIGHT'}-HANDED` : ''}`], ['HEIGHT / WEIGHT', `${heightStr(p.ht)}  ${p.wt} LB`], ['CONTRACT', contractStr(p)], ...(unlOn('trade') ? [['TRADE VALUE', valueStr(p)]] : []), ['PERSONALITY', cardPersonality(p, own)], ...cardOutlook(p, own)];
     let y = 52;
     rows.forEach(([k, v]) => {
       ctx.font = 'bold 14px monospace'; ctx.fillStyle = DIM; ctx.fillText(k, 16, y);
@@ -820,7 +822,7 @@ function rosterClick(pt) {
       else rosterView.sel = at < 0 ? null : at;
       return; }
   }
-  if (own && !exhibition && !dcg && unlDrop() && inBtn(pt, DROP_BTN)) { dropPlayer(team, ps[rosterView.sel]); return; }
+  if (own && !exhibition && !dcg && unlDrop() && inBtn(pt, DROP_BTN)) { if (parkedBlock()) return; dropPlayer(team, ps[rosterView.sel]); return; }
   if (own && !exhibition && season && !dcg && unlOn('trade') && inBtn(pt, TRADE_BTN)) { TR.ret = results.screen; TR.sel = null; TR.v++; TCX = null; tradeStart(team, ps[rosterView.sel]); return; }   // shop him: pick a team, then the offer builder
   if (own && unlOn('card') && inBtn(pt, CARD_KR)) { tagReturner(team, ps[rosterView.sel]); return; }
   if (cardHitOn && inBtn(pt, CARD_HIT_BTN)) { cardHit = !cardHit; return; }   // (HIT: the attribute-hit table)
@@ -4347,15 +4349,15 @@ function tradeCounter(me, k, giveA, getA) {
   return null;
 }
 // the other teams trade with each other: a seller offers a player or pick and the first partner asset both sides like goes
-function aiTrades(me, tries) {
+function aiTrades(me, tries, fire) {   // fire = a teardown team's fire sale: it sells, a contender (if any) buys, every star is for sale
   if (!season || (!season.offseason && tradeDeadOn() && season.week > TRADE.deadline)) return;
   const teams = Object.keys(ROSTER).filter(k => NFL[k] && k !== me);
   for (let t = 0; t < tries; t++) {
     TCX = null;
-    if (Math.random() > TRADE.aiChance) continue;
-    const A = pick(teams), B = pick(teams.filter(k => k !== A));
+    if (!fire && Math.random() > TRADE.aiChance) continue;
+    const A = fire || pick(teams), others = teams.filter(k => k !== A), con = fire ? others.filter(k => tcx()[k].mode === 'contend') : [], B = pick(con.length ? con : others);
     // every one-for-one swap both teams like (the lower of the two ratios must clear the bar); the pricier ones are likelier
-    const sale = [...playersOf(A).filter(a => a.p.stars >= 3 && a.p.group !== 'K' && !(a.p.stars >= TRADE.starKeep && !(tcx()[A].rb > 0.4 && a.p.age >= 28) && Math.random() < TRADE.keepStar)), ...picksOf(A).filter(a => a.round <= 3)];   // (most of the time their stars aren't for sale)
+    const sale = [...playersOf(A).filter(a => a.p.stars >= 3 && a.p.group !== 'K' && !(!fire && a.p.stars >= TRADE.starKeep && !(tcx()[A].rb > 0.4 && a.p.age >= 28) && Math.random() < TRADE.keepStar)), ...(fire ? [] : picksOf(A).filter(a => a.round <= 3))];   // (most of the time their stars aren't for sale)
     const buy = [...playersOf(B).filter(a => a.p.stars >= 2 && a.p.group !== 'K'), ...picksOf(B)], deals = [];
     const blunder = Math.random() < AI_SETBACK.blunder;   // (now and then a front office gets fleeced: it takes a deal well under value)
     for (const x of sale) for (const y of buy) {
@@ -4366,7 +4368,7 @@ function aiTrades(me, tries) {
     const withPick = deals.filter(d => d[0].kind === 'pick' || d[1].kind === 'pick'), pool = withPick.length && Math.random() < 0.4 ? withPick : deals;
     const [x, best] = pick(pool.sort((a, b) => b[2] - a[2]).slice(0, 5));
     const star = [x, best].find(a => a.kind === 'player' && a.p.stars >= 4);
-    if (star && Math.random() < TRADE.bigKeep) continue;   // (a 4+ star deal: most of the time it falls through)
+    if (star && !fire && Math.random() < TRADE.bigKeep) continue;   // (a 4+ star deal: most of the time it falls through)
     tradeMove([x], A, B); tradeMove([best], B, A);
     { const big = [x, best].find(a => a.kind === 'player' && a.p.stars >= 3.5); if (big) { const [fr, tt, gt] = big === x ? [A, B, best] : [B, A, x], text = `${fr} sends ${assetName(big)} to ${tt} for ${gt.kind === 'pick' ? 'the ' : ''}${assetName(gt)}`; postNote('trade', { text }, { w: 4 + big.p.stars, text }); } }
     if (star && (LEAGUE.tradeNews || (LEAGUE.tradeNews = [])).length < 8) {
@@ -4619,7 +4621,7 @@ function trBookmark(p) {
 }
 const trDDItems = () => [...FA_POSITIONS.filter(pos => pos === 'ALL' || !TR.side || OFF_GROUPS.includes(pos) === (TR.side === 'off')), 'BM']
   .map((pos, i) => ({ label: pos === 'BM' ? 'BOOKMARKS' : pos, pos, b: { x: FA_TITLE_BTN.x, y: FA_TITLE_BTN.y + FA_TITLE_BTN.h + 4 + i * 38, w: FA_TITLE_BTN.w, h: 36 } }));
-function tradeOpen(ret) { TR.ret = ret; TR.sel = null; TR.page = 0; TR.dd = false; TR.q = ''; if (TR.qFoc) trSearchFocus(false); TR.v++; TCX = null; results.screen = 'trade'; }
+function tradeOpen(ret) { if (parkedBlock()) return; TR.ret = ret; TR.sel = null; TR.page = 0; TR.dd = false; TR.q = ''; if (TR.qFoc) trSearchFocus(false); TR.v++; TCX = null; results.screen = 'trade'; }
 function tradePartner(k) {   // a team was picked to trade with
   TR.partner = k; TR.give = TR.pendingGive || []; TR.get = []; TR.tab = TR.give.length ? [1, 0] : [0, 1]; TR.pg = [0, 0]; TR.grp = ['ALL', 'ALL']; TR.pendingGive = null;
   teamPick = null; results.screen = 'tradeb';
@@ -4665,7 +4667,10 @@ function drawTrade() {
       rosterCard(p, bb, k, null, `${fmtM(payOf(p))} ${p.years}Y`);
       const pts = `${+scoreOf(p).toFixed(2)} PTS`;
       ctx.font = 'bold 14px monospace'; ctx.fillStyle = RES.line; ctx.textAlign = 'left'; ctx.textBaseline = 'middle';
-      ctx.textAlign = 'center'; ctx.fillText(`${k}  ${pts}`, bb.x + bb.w / 2, bb.y + 238);
+      if (SETTINGS.injuries && injProne(p)) {   // (trade talks: an injury-prone man says so, in red, after his points)
+        const t1 = `${k}  ${pts}  `, w1 = ctx.measureText(t1).width, w2 = ctx.measureText('INJURY PRONE').width, x0 = bb.x + (bb.w - w1 - w2) / 2;
+        ctx.fillText(t1, x0, bb.y + 238, bb.w); ctx.fillStyle = '#c81b1b'; ctx.fillText('INJURY PRONE', x0 + w1, bb.y + 238);
+      } else { ctx.textAlign = 'center'; ctx.fillText(`${k}  ${pts}`, bb.x + bb.w / 2, bb.y + 238); }
       drawBookmark(TR_BM[i], TR_BM_SET.has(p.name), true, '');   // (blank: a bookmark to find him under BOOKMARKS)
       if (k === me) drawTrFlag(TR_FLAG[i], p, true);
       cardFoil(p, bb, i);
@@ -5631,7 +5636,7 @@ function drawMatchupF() {
   if (diffMode() === 'dynamic') { const dy = DIFFV.dyn, h = dy.history, tr = h.length > 1 ? Math.sign(Math.round((h[h.length - 1].D - h[h.length - 2].D) * 1000)) : 0;
     ctx.save(); ctx.fillStyle = RES.dim; ctx.font = 'bold 14px monospace'; ctx.textAlign = 'center'; ctx.textBaseline = 'middle';
     ctx.fillText(`${diffTag()}  -  year ${LEAGUE.year || 1}, skill ${Math.round(dy.S * 100)}%, ${tr > 0 ? 'rising' : tr < 0 ? 'easing' : 'steady'}`, W / 2, 712); ctx.restore(); }
-  menuBtn(MENU_NEXT, suspended ? 'RESUME ▸' : 'PLAY ▸', IN_GAME_PAPER.green);
+  menuBtn(MENU_NEXT, parkedFor() ? 'RESUME ▸' : 'PLAY ▸', IN_GAME_PAPER.green);
   if (season && unlOn('goalsW') && goalsEnsure()) { menuBtn(GOALS_BTN, 'GOALS', RES.bright, 24); unlFlash(GOALS_BTN, 'goalsW'); }   // (weekly goals open after game 2)
 }
 // a team's stars on the matchup screen: always on the outside of the OFFENSE / DEFENSE label (left team's run left, right team's run right).
@@ -5725,7 +5730,7 @@ function dlCardPencil(p, ax, aw, ay, own) {
   DL_CARD.worn = on && (lost > 0 || rust > 0 || bites > 0);
 }
 const dlPencilClick = pt => !!(DL_CARD.rect && inBtn(pt, DL_CARD.rect) && (DL_CARD.more = !DL_CARD.more, true));
-// questionnaire demo: 0 = off (the pencil only gets shorter), 1 = yours wears down, 2 = two teams' pencils wear down
+// questionnaire demo: 0 = off (the pencil only gets shorter), 2 = on (two teams' pencils wear down)
 function dlPencilDemo(x, y, w, h, t, mode) {
   ctx.save(); ctx.fillStyle = '#e9dcc0'; ctx.fillRect(x, y, w, h);
   const u = (t % 4) / 4, rows = mode === 2 ? [0.38, 0.68] : [0.52];
@@ -5737,7 +5742,7 @@ function dlPencilDemo(x, y, w, h, t, mode) {
 }
 // MENTOR sticker on the vet's roster card, an apple on the kid's (roster cards: rosterCard)
 function dlRosterTag(p, bb, team) {
-  if (!bb || !declineFor(team)) return;
+  if (!bb || !declineOn()) return;
   const x = dlExtOf(p); if (!x) return;
   if (x.mentor) {
     const w = 70, h = 30; ctx.save(); ctx.translate(bb.x + 6 + w / 2, bb.y - 6 + h / 2); ctx.rotate(-0.08);
@@ -5759,7 +5764,7 @@ function dlCardView(S) {   // a clicked row's player page (only BACK works), lik
 // --- PHYSICALS (offseason: who lost a step, who held up, who is rusty) ---
 function dlPhysShow() {
   const P = OFF && OFF.phys; if (!P || !season) return;
-  const me = season.team, R = ROSTER[me] || [], mine = P.mine.filter(r => R.includes(r.p)), lg = declineLeague() ? P.lg.filter(r => r.k).slice(0, 24) : [];
+  const me = season.team, R = ROSTER[me] || [], mine = P.mine.filter(r => R.includes(r.p)), lg = declineOn() ? P.lg.filter(r => r.k).slice(0, 24) : [];
   if (!mine.length && !lg.length) return;
   const sc = r => r.dl + r.a.length * 2 + (r.rust ? 0.5 : 0);
   mine.sort((a, b) => sc(b) - sc(a)); lg.sort((a, b) => sc(b) - sc(a));
@@ -5899,7 +5904,7 @@ function dlLetterClick(S, pt) {
 }
 // --- home screen: the farewell tour note (preseason) and the unretirement phone ---
 function dlHomeNews() {
-  if (!season || !declineFor(season.team) || season.offseason) return;
+  if (!season || !declineOn() || season.offseason) return;
   if (LEAGUE.dlCall && !LEAGUE.dlCall.shown) { LEAGUE.dlCall.shown = 1; offPopShow({ title: 'PHONE', custom: dlPhoneCtl() }); }
   if (!season.played && LEAGUE.fwAsk !== LEAGUE.year) {
     LEAGUE.fwAsk = LEAGUE.year;
@@ -5964,7 +5969,7 @@ function dlPhoneCtl() {
 // the formation view (depth chart): a pencil line from a mentored kid's card to his mentor's; a mentor who isn't on this page = a MENTOR tag
 // with his name under the kid's card (view units, inside drawFormView's zoom; looks only, no hit areas)
 function dlFormLines(team, L, people, C, over) {   // over false = the lines (drawn before the cards: only the gaps show), true = the bench mentors' tags
-  if (!declineFor(team)) return;
+  if (!declineOn()) return;
   const at = new Map(); for (const c of L) { const p = people[c.i]; if (p) at.set(p, c); }
   ctx.save(); ctx.strokeStyle = RES.line; ctx.lineCap = 'round';
   try { for (const [p, c] of at) {

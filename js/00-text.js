@@ -997,6 +997,43 @@ const DRAFT_SCHOOLS = ['BAYOU STATE', 'GREAT LAKES TECH', 'NORTH PRAIRIE', 'COAS
   'MAGNOLIA', 'SILVER LAKE', 'FORT ASH', 'PALMETTO BAY', 'BIG SKY NORTH', 'CAPITAL CITY', 'THREE RIVERS', 'SAGEBRUSH', 'MAPLE GROVE', 'SOUTH RIDGE', 'TIDEWATER', 'ELK RAPIDS', 'SUNCOAST', 'BLACK HILLS TECH', 'WINDWARD'];
 const CHANGELOG = [
   { v: "v0.90", secs: [
+    ["A LEAGUE THAT RISES AND FALLS, AND PLAYSTYLES", [
+      "New franchises start with fewer sure-fire stars, and draft classes hold fewer big ceilings: a five-star prospect is a real find.",
+      "Potential is a best case now. Every player grows his own way: steady, slow, a late bloomer, or a bust. Your scouts and trainers can tell you which.",
+      "Veterans past their prime lose real speed and strength, not just ceiling. Smart old quarterbacks stay smart. Fading players retire sooner, great ones hang on a little longer. PLAYER AGING is now simply ON or OFF: every team ages the same way.",
+      "Bad and severe injuries cost a player for good, legs or arm depending on where he was hurt. Players who keep getting hurt are marked INJURY PRONE.",
+      "Badly run teams hand out long, pricey deals to aging players and pay for cutting them. Old contenders can blow it up, sell their stars for picks and rebuild over a few seasons, with a fire sale before the deadline.",
+      "Fixed: other teams' draft picks who didn't make the roster vanished from the league. Raw rookies with big ceilings now stick, the rest become free agents.",
+      "PLAYSTYLE in settings: ARCADE for big plays and wild finishes, CLASSIC for the game as it is, SIMULATION for football like Sunday. Both teams play by the same style.",
+    ]],
+    ["THEIR QB IN THE POCKET", [
+      "The computer's quarterback finds the open spot in the pocket and walks to it: no more twitching side to side.",
+      "He climbs when the edges win, slides away from a collapsing middle, hitches up between reads and gets out the open side when nothing is left.",
+      "He sets his feet before he throws. A sharp passer keeps reading under pressure and shortens his plant, a shaky one looks at the rush, backs up and throws before his feet are set.",
+      "Rushers from behind his blind shoulder get there before he feels them, and an aware passer facing a sure sack puts two hands on the ball.",
+      "His style comes from his ratings: pocket passers climb, scramblers leave early and run, gunslingers force it deep, game managers throw it away.",
+      "Escapes depend on where the rusher comes from: a spin in his face, a climb under an edge rusher, a slide away from an inside rusher, a stiff arm from a strong passer.",
+      "The drop is 3, 5 or 7 steps deep like the call.",
+      "You can see each move: firm climbing steps with his chin up, a hop-step hitch that rocks forward, the back foot digging in before he throws, and a flush with the ball up in both hands.",
+      "When he throws before his feet are set, he falls away with his weight on his back foot.",
+    ]],
+    ["STATS YOU CAN TRUST", [
+      "Touchdown catches and toe-tap catches at the sideline now count for the receiver and the quarterback: passing TDs no longer go missing from TEAM STATS.",
+      "A game you leave and resume, or save and load, keeps one stat line per player: nothing from before the break disappears from the game stats, halftime show or player of the game.",
+      "RESET GAME no longer leaves the abandoned game's lines in season totals.",
+      "TEAM STATS counts every play, including catches, tackles and picks by players filling in, and a pass caught by one of them still counts for the quarterback.",
+      "One stat book: your stars' result-screen lines and their XP come from the same numbers as the stats pages, so live picks, sacks and tackles on defense count there too.",
+      "Their field goals no longer land on your kicker. A score the booth reverses into a touchdown counts for the scorer. Simulated catches always have a receiver, and their simulated kicks count.",
+      "Fixed: saving right after a game could wipe the stats copy on the device.",
+    ]],
+    ["LEAVE GAME KEEPS YOUR GAME", [
+      "Leaving after the whistle keeps the play: a pick, a sack or a touchdown is never undone by LEAVE and RESUME. Saving at that moment keeps it too.",
+      "A game you leave is put on hold, not restarted: tired legs, STAR FACTORS, the highlight reels and SIM OFFENSE / SIM DEFENSE all come back with it.",
+      "Left a playoff game? Its PLAY button on the bracket says RESUME and picks up where you were.",
+      "Left during their drive, then changed CPU DEFENSE? It still comes back as their ball.",
+      "Trades, signings and drops wait until your game is finished. A game you sim instead takes its stat lines with it.",
+      "The ball on a dive stays in the diver's hands from the launch to the turf: no more ball floating ahead of him or vanishing as he lands.",
+    ]],
     ["FIELD GOALS, NEW TIMING", [
       "The power click snaps the ball. The aim arrow keeps swinging through the hold and your second click kicks it.",
       "No second click? He kicks on his own a moment after the hold.",

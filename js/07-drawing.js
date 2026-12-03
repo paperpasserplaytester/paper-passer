@@ -3130,6 +3130,7 @@ function refRevApply() {   // the fix, while the ball is still dead (state 'done
   if (r.kind === 'td') {   // (ruled short: it was a touchdown)
     game.revRedo = true;
     try { touchdown(); } finally { game.revRedo = false; }
+    try { pstTdLate(); } catch (e) {}   // (the play's stat lines get the touchdown too)
     msg = 'REVERSED: TOUCHDOWN!  -  click';
     return;
   }
@@ -4492,6 +4493,20 @@ function diveHands(p, reach) {
   if (!tl) { const ang = p.act && p.act.angle != null ? p.act.angle : (p.face > 0 ? 0 : Math.PI); return { x: p.x + Math.cos(ang) * reach, y: p.y + Math.sin(ang) * reach }; }
   return { x: p.x + Math.sin(tl.w) * reach, y: p.y - Math.cos(tl.w) * reach * tl.fore };
 }
+// a carrier's own dive (not a catch, not a look with its own hands), launch to rest: a man tackled in it stays in his dive (tackleCarrier's onTurf), so this
+// covers the hit and the landing too. The ball is drawn by drawPlayer in the hands it draws (dvBallArms), never the world ball (draw's ballDrawn), which sat
+// at diveHands' game tilt (not the drawn one) and went tucked out of sight on landing. ball.x / y / z are untouched.
+function dvBallOut(p) {
+  if (!p || p.action !== 'dive' || !p.hasBall || ball.inAir || ball.loose || !p.act) return false;
+  const L = diveLook(p); return !p.diveCaught && !p.jumpCaught && !p.oneHanded && !(L && L.hands);
+}
+// both hands push the ball out ahead of his helmet as he tips over (sprite frame: up = along the dive once laid out); it stays in his gloves to the turf
+function dvBallArms(t, skin, p, bob, tv) {
+  const e = smooth01(Math.min(1, p.act.t / Math.max(0.08, p.act.dur * 0.45))), hx = 5 - 3 * e, hy = -8 + bob - 18.5 * e;
+  drawArmTo(t, skin, -1, -10.5 + bob, hx - 1.2, hy + 1, 7, 7.5, 1, 4);
+  drawArmTo(t, skin, 2, -9 + bob, hx + 1.2, hy - 0.5, 7, 7.5, -1, 4);
+  ctx.save(); ctx.translate(hx + 0.4, hy - 3.6 * e); ctx.rotate(-1.45 * e + TUCK_BALL.tilt * (1 - e)); drawFootball(7 * BALL_HELD * tuckK(tv), 4.5 * BALL_HELD * tuckK(tv), 1, -0.3); ctx.restore();
+}
 // After a dive lands (any dive: catches, misses, tips, whiffed tackles, a leap that came down off his feet) he skids on his chest
 // (heels kicked up, turf spraying, a scuff behind him) or rolls over once along his body, still going the way he dove; 'back' = came
 // down on his back, legs up. State on the dive's act: post ('skid' | 'roll' | 'back'), pt = s since he landed, rdx/rdy = the roll's extra
@@ -4744,7 +4759,7 @@ function saOobHit(p, a) {
 function iconicOdds(c, d, kind) {
   const edge = kind === 'juke' || kind === 'spin' ? rm(c, agil(c), 'moves') : rm(c, 'str', 'power') * Math.max(0.5, 1 + 0.3 * wz(c));
   const tk = rm(d, 'tck', 'tackle');
-  return Math.min(ICONIC.max, ICONIC.base * edge / tk);
+  return Math.min(ICONIC.max * Math.max(1, styleX('iconic')), ICONIC.base * edge / tk * styleX('iconic'));
 }
 // a tackler beaten by a move: his reaction (base or, rarely, iconic). Returns true when iconic (announced here)
 function missReel(c, d, kind, base) {
@@ -8703,7 +8718,7 @@ function celebAsk(ev, hero, o) {
   const side = !!(E.side || (o && o.side));   // (o.side: this one runs beside the play's main celebration)
   if (!side && ((celebUsed && E.pri < 4) || (celebQ && celebQ.pri >= E.pri))) return false;   // (one a play, the bigger one; only a won game may follow one already played)
   const key = celebNeedsKey(hero);
-  if (!(key && CELEB.always.includes(ev)) && Math.random() >= (CELEB.odds[ev] ?? 1)) return false;   // (your own player on a first down / big broken tackle always gets the choice: it waits for your click as before)
+  if (!(key && CELEB.always.includes(ev)) && Math.random() >= (CELEB.odds[ev] ?? 1) * styleX('celeb')) return false;   // (your own player on a first down / big broken tackle always gets the choice: it waits for your click as before)
   const q = { ev, hero, pri: E.pri, at: clock + CELEB.delay, till: clock + CELEB.delay + (key ? CELEB.keyWait : CELEB.wait), o: o || {}, side, key, own: celebOwn(hero) };
   if (side) { if (!celebSides.some(s => s.hero === hero)) celebSides.push(q); } else celebQ = q;
   return true;
@@ -11531,7 +11546,7 @@ function dpLegs(a0, a1, a2, b0, b1, b2) { const A = DP_LEGS[0], B = DP_LEGS[1]; 
 // gaitCalc fills GT (drawPlayer's own scratch, never leaves it) from synced / taped state (vx, vy, face, top, state, role, engaged, hasBall,
 // breakFx, falterUntil / falterK, stam, los). The eased channels p.g* ease on the draw clock like p.stB, are left alone in a replay (the tape plays
 // them back) and sit in ONL_HOST_ONLY (each device eases its own from the same synced inputs). A man sinks his hips to change direction, rises to run.
-const GT = { blk: 0, on: false, w: 0, pad: 0, sink: 0, R: 0, sx: 1, sy: 1, tx: 0, ty: 0, swing: 1, knee: 0.15, kneeK: 1, kick: 0, bk: 0, sh: 0, cross: 0, arm: 1, tv: 1, cutK: 1, stum: 0, stumK: 1 };
+const GT = { blk: 0, on: false, w: 0, pad: 0, sink: 0, R: 0, sx: 1, sy: 1, tx: 0, ty: 0, swing: 1, knee: 0.15, kneeK: 1, kick: 0, bk: 0, sh: 0, cross: 0, arm: 1, tv: 1, cutK: 1, stum: 0, stumK: 1, qh: 0, qp: 0 };
 function gaitEase(cur, want, dt) { return cur == null || cur !== cur ? want : cur + (want - cur) * Math.min(1, dt / GAIT.ease); }
 function gaitSlew(cur, want, dt) { const n = gaitEase(cur, want, dt); if (cur == null || cur !== cur || !GAIT.padRate) return n; const m = GAIT.padRate * dt; return n > cur + m ? cur + m : n < cur - m ? cur - m : n; }   // (a block's pad / lean never jumps faster than padRate)
 // --- block looks (v0.81 overhaul, prompt B; tunables BLOCK_LOOK2 in 01). LOOKS ONLY: reads engaged / lockedTo / assign / blockers / vx / vy / gs / run, never writes the game.
@@ -11850,10 +11865,18 @@ function gaitCalc(p, ac, dt, striding, own, plant, bf) {
   // ---- the gait by job: backpedal (velocity against his facing), shuffle / crossover (sideways for a man set in his read or pass set)
   let wBk = 0, wSh = 0;
   if (live && sp > G.back.min && fwd < -0.3 && (!p.hasBall || p === qb)) wBk = Math.min(1, (-fwd - 0.3) / 0.4);
-  const shJob = pre && !p.hasBall && ((p.team === 'def' && isB7) || (isOL && !isRunPlay));
+  const shJob = pre && ((!p.hasBall && ((p.team === 'def' && isB7) || (isOL && !isRunPlay))) || (p === qb && qbpMv() === 'slide'));   // (the computer QB's pocket slide: the pass-set shuffle)
   if (shJob && sp > 0.5 * YD && wBk < 0.5) wSh = Math.max(0, Math.min(1, (Math.abs(to) - 0.55) / 0.3));
   if (gk) { wBk = gk === 'backpedal' ? 1 : 0; wSh = gk === 'shuffle' || gk === 'cross' ? 1 : 0; }
   else if (BL2.p === p && BL2.m && live) { wBk = 0; wSh = 0; }   // (blocks fix: a man in a block look never reads as a backpedal / shuffle off a jittering velocity: the block's own lean and feet run him)
+  // ---- the computer QB's pocket moves (QB_LOOK): climb / flush / plant weights eased on the draw clock, the hitch's progress as the game has it (frozen in a replay)
+  const isQ = p === qb, QL = QB_LOOK;
+  if (isQ && !rp && dt > 0) {
+    const qm = pre && !gk ? qbpMv() : null;
+    p.gQc = gaitEase(p.gQc, qm === 'climb' ? 1 : 0, dt); p.gQf = gaitEase(p.gQf, qm === 'flush' ? 1 : 0, dt);
+    const pq = p.gQp || 0; p.gQp = pq + ((qm ? qbpPlantK() : 0) - pq) * Math.min(1, dt / QL.plant.ease); p.gQh = qm === 'hitch' ? qbpHitchK() : 0;
+  }
+  const qC = isQ ? p.gQc || 0 : 0, qF = isQ ? p.gQf || 0 : 0, qP = isQ ? p.gQp || 0 : 0, qH = isQ ? p.gQh || 0 : 0;
   // ---- pad level
   let pad = G.run.stand, pitch = 0, swing = 1, arm = 1;
   const acc = (sp - (p.gSp ?? sp)) / top * G.run.accK;   // (> 0 speeding up; gSp = his eased speed)
@@ -11877,6 +11900,9 @@ function gaitCalc(p, ac, dt, striding, own, plant, bf) {
       if (d < G.pos.tackleYd) pad = Math.max(pad, G.pos.tackle * (1 - d / G.pos.tackleYd) + pad * d / G.pos.tackleYd);
     }
   }
+  if (qC > 0) pad += (QL.climb.pad - pad) * qC;   // (climb: tall, chin up; flush: head up, running)
+  if (qF > 0) pad += (QL.flush.pad - pad) * qF;
+  if (isQ) pitch += QL.climb.pitch * qC + QL.flush.pitch * qF + QL.hitch.rock * Math.sin(Math.PI * qH) + QL.plant.coil * qP;   // (the hitch rocks forward, the plant coils back)
   let bpi = 0;
   if (BL2.p === p && BL2.m && (live || (anim && p.blk2K))) {   // (block looks: pad level and lean by what the block is doing; the feet in bl2Leg)
     const L = BLOCK_LOOK2, m = BL2.m, k = m === 2 ? 'drive' : m === 3 ? 'lose' : m === 4 ? 'set' : 'fight'; pad = L.pad[k]; pitch = 0; bpi = L.pitch[k]; T.blk = m;   // (blocks fix: the run's speed-up / slow-down lean off a jittering velocity is dropped too, like its pad)
@@ -11919,12 +11945,19 @@ function gaitCalc(p, ac, dt, striding, own, plant, bf) {
   T.sx = 1 - G.run.bank * Math.abs(p.gTn || 0) * w; T.ty = G.run.bankY * Math.abs(p.gTn || 0) * w;
   if (p.gFx > 0) T.sx *= 1 - 0.2 * Math.sin(Math.PI * (1 - p.gFx / G.back.flip));
   T.tx = G.view.sway * Math.sin(p.run || 0) * t2 * w * (striding ? 1 : 0);
-  if (p === qb && pre && !striding) T.ty -= G.pos.qbBounce * Math.abs(Math.sin(ac * Math.PI * G.pos.qbHz)) * w;
+  if (p === qb && pre && !striding) T.ty -= G.pos.qbBounce * Math.abs(Math.sin(ac * Math.PI * G.pos.qbHz)) * w * (1 - qP);   // (planted: the feet stop bouncing)
   T.swing = 1 + (swing * (1 - (1 - G.swingLo) * pd) * (1 - (1 - G.view.swing) * t2) * wetK - 1) * w;
   T.kneeK = 1 + G.view.lift * Math.max(0, tE) * Math.max(0, tE) * w + (f > G.run.top ? 0.3 : 0) * w; T.kick = tE < 0 ? G.view.kick * t2 * w : 0;   // (knees lift coming at the camera, heels kick going away)
   T.bk = bk * w; T.sh = sh * w; T.cross = gk === 'cross' ? 1 : gk === 'shuffle' ? 0 : sp > G.shuf.crossSp ? 1 : 0;
   T.arm = 1 + ((1 - 0.4 * pd) * (1 - 0.5 * t2) * (1 - 0.5 * bk) * arm - 1) * w;
   T.tv = 1 - G.view.turn * Math.max(0, tE) * Math.max(0, tE) * w;   // (no back view of the torso exists: going away keeps the side view)
+  T.qh = 0; T.qp = 0;
+  if (isQ) {   // (the pocket moves: firm climbing steps, the hitch's hop, the plant's dug-in back foot, a flush with the shoulders kept downfield)
+    T.kneeK += QL.climb.knee * qC * w; T.swing *= 1 - (1 - QL.climb.swing) * qC * w;
+    T.ty -= QL.hitch.hop * Math.sin(Math.PI * qH) * w; T.sink += QL.plant.sink * qP * w;
+    T.tv += (1 - T.tv) * qF * w;
+    T.qh = w > 0.5 ? qH : 0; T.qp = qP * w;
+  }
   if (bf && bf.a != null) T.cutK = 1 + (G.cut.sink * Math.min(1.5, bf.a / G.cut.ang) * Math.min(1.2, (bf.v || 0) / top) * Math.max(0.6, Math.min(1.3, bf.g || 1)) * cut - 1) * w;
   if (!p.action && (p.hasBall || p.team === 'off') && ac < (p.falterUntil || 0)) { T.stum = p.falterK || 0; T.stumK = (1 - 0.4 * pd) * stumAmp(p); }   // (sized per stumble, mostly minor)
   return T;
@@ -11953,6 +11986,16 @@ function gaitLegs(p, A, ac) {
     th *= 1 - shw; kn += (T.knee - kn) * shw;
     Li[0] = sd * (1.5 + shw * G.shuf.spread * (0.5 + 0.5 * Math.cos(2 * f0))); Li[1] = th; Li[2] = kn;
   }
+  return gaitQbLegs(L);
+}
+function gaitQbLegs(L) {   // the computer QB's hitch (back foot, then front: a hop-step) and plant (back foot dug in wide, knee loaded), blended over the legs in L (0 = back, 1 = front)
+  const T = GT, h = T.qh, q = T.qp, A = L[0], B = L[1];
+  if (h > 0 && h < 1) {
+    const k = Math.min(1, Math.min(h, 1 - h) * 6), a = Math.sin(Math.PI * Math.min(1, h * 2)), b = Math.sin(Math.PI * Math.max(0, h * 2 - 1));
+    A[0] += (-2.5 - A[0]) * k; A[1] += (0.45 - 0.2 * b - A[1]) * k; A[2] += (0.2 + 0.9 * a - A[2]) * k;
+    B[0] += (2.5 - B[0]) * k; B[1] += (-0.25 - 0.3 * b - B[1]) * k; B[2] += (0.1 + 0.7 * b - B[2]) * k;
+  }
+  if (q > 0) { A[0] -= QB_LOOK.plant.wide * q; A[1] += (0.35 - A[1]) * q; A[2] += (0.45 - A[2]) * q; B[1] += (-0.2 - B[1]) * q; }
   return L;
 }
 // --- pose pop logger
@@ -12403,12 +12446,9 @@ function dpArmChain(DQ_) {
     drawArmTo(t, skin, -1, -10.5 + bob, 2.5, -1 + bob, 4.5, 5, -1, 3.6);
     drawArmTo(t, skin, 2, -9 + bob, hx, hy, 7, 7.5, -1, 4);
     ctx.save(); ctx.translate(hx + 2.4 * ca * e, hy + 2.4 * sa * e); ctx.rotate(TUCK_BALL.tilt + (ang - TUCK_BALL.tilt) * e); { const bk = BALL_HELD + (1 - BALL_HELD) * e; drawFootball(7 * bk, 4.5 * bk, 1, -0.3); } ctx.restore();   // (grows to the celebrations' ball size as it reaches out)
-  } else if (p.action === 'dive' && p.hasBall && diveLook(p) && diveLook(p).ballUp) {
-    // the goal-line leap (move looks): laid out over the pile, the ball held out in both hands over his head toward the goal line
-    const e = smooth01(Math.min(1, p.act.t / Math.max(0.08, p.act.dur * 0.45))), hx = 5 - 3 * e, hy = -8 + bob - 18.5 * e;   // (straight up past his helmet in his own frame: along the dive, toward the goal line)
-    drawArmTo(t, skin, -1, -10.5 + bob, hx - 1.2, hy + 1, 7, 7.5, 1, 4);
-    drawArmTo(t, skin, 2, -9 + bob, hx + 1.2, hy - 0.5, 7, 7.5, -1, 4);
-    ctx.save(); ctx.translate(hx + 0.4, hy - 3.6 * e); ctx.rotate(-1.45 * e + TUCK_BALL.tilt * (1 - e)); drawFootball(7 * BALL_HELD * tuckK(tv), 4.5 * BALL_HELD * tuckK(tv), 1, -0.3); ctx.restore();
+  } else if (p.action === 'dive' && !(armsUp && !(fx && (fx.arms || fx.hands || fx.cel || fx.mvl))) && dvBallOut(p)) {
+    // a carrier's dive the raised arms don't draw (landed with it, ball tucked, a pose with its own arms): the ball still out in both hands (dvBallArms)
+    dvBallArms(t, skin, p, bob, tv);
   } else if (fx && fx.hands) {
     for (const h of fx.hands) mlHand(t, skin, h, bob, bl);   // a beaten man's reaching / grabbing / bracing hands (REEL_SKIN), a pick / tip look's hands (to the ball by h[8])
   } else if (fx && fx.arms) {
@@ -12603,10 +12643,11 @@ function dpArmChain(DQ_) {
     // the QB starts with it in both hands up on his chest (ball standing between them); scrambling he moves it to his throwing hand, carried on that side
     // with the arm pumping, while the other arm pumps free. cs = how far into the one-hand carry; the ball is always placed from where the hands are drawn
     const isQb = p === qb, rd = isQb ? 1 : 0;
-    const spd = isQb ? Math.hypot(p.vx || 0, p.vy || 0) / QB_SPEED : 0, cs = isQb ? smooth01(Math.max(0, Math.min(1, (spd - 0.3) / 0.4))) : 0;
+    const qF = isQb ? p.gQf || 0 : 0, qR = QB_LOOK.flush.raise * qF;   // (the computer QB flushed: both hands stay on it, up)
+    const spd = isQb ? Math.hypot(p.vx || 0, p.vy || 0) / QB_SPEED : 0, cs = isQb ? smooth01(Math.max(0, Math.min(1, (spd - 0.3) / 0.4))) * (1 - qF) : 0;
     const pump = Math.sin(ac * 13) * Math.min(1, spd), lnx = isQb ? Math.max(-1, Math.min(1, (p.vx || 0) * p.face / QB_SPEED)) * 0.9 : 0;   // (arm swing with the stride, lean into the run)
     const lz = (a, b) => a + (b - a) * cs;
-    const twoTop = { x: 6 - 1.5 * rd + lnx, y: -9 - 3 * rd + bob }, twoBot = { x: 6 - 1.5 * rd, y: -5.5 - 3 * rd + bob };
+    const twoTop = { x: 6 - 1.5 * rd + lnx, y: -9 - 3 * rd + bob - qR }, twoBot = { x: 6 - 1.5 * rd, y: -5.5 - 3 * rd + bob - qR };
     if (isQb && p.snapIn != null) {   // (the snap just landed: the ball comes up from where he took it to his chest, SNAP_LOOK.bring)
       const su = 1 - smooth01(p.snapIn / SNAP_LOOK.bring), sT = shotgun ? SNAP_LOOK.gun : SNAP_LOOK.uc, sdx = su * (sT[0] - 4.5), sdy = su * (10.25 - sT[1]);
       twoTop.x += sdx; twoTop.y += sdy; twoBot.x += sdx; twoBot.y += sdy;
@@ -12908,6 +12949,7 @@ function dpDrawUpArms(DQ_) {
       }
     }
     if (tipOne && A0) { mlHand(t, skin, [2, -11, onBall ? bl.x : 4.5, onBall ? bl.y : -8 - 19 * raise, -1, 'tips', 7, 8], 0); return; }   // (only his fingertips get there)
+    if (diveArms && !wrapping && dvBallOut(p)) { dvBallArms(t, skin, p, 0, 0); return; }   // (a carrier's dive: the ball out in both hands, drawn here, not the world ball)
     const dvH = diveArms && !wrapping ? diveLook(p) : null;
     if (dvH && dvH.hands) { for (const h of dvH.hands(raise, bl, onBall)) mlHand(t, skin, h, 0); return; }
     if (ripOn && !diveArms) {   // both hands follow the ball down from the DB's grip to his chest
@@ -13200,7 +13242,7 @@ function drawPlayer0(p) {
       ctx.rotate(side * TACKLE_LEAN.tilt * toward * push * (1 - dd / TACKLE_LEAN.range));
     }
   }
-  if (throwing) ctx.rotate(0.15);      // stepping into the throw
+  if (throwing) ctx.rotate(0.15 - (0.15 + QB_LOOK.unset.lean) * Math.min(1, (p.act && p.act.un) || 0));      // stepping into the throw (the computer QB's feet not set: falling away)
   const truck = p.truck && !p.action;
   if (truck && !cq) ctx.rotate(0.35);         // head down, lowering the shoulder
   if (oneHand && p.action !== 'dive') ctx.rotate(((p.hand || 1) * p.face > 0 ? 1 : -1) * 0.28);   // whole body stretching toward the one-hand reach
@@ -13225,7 +13267,7 @@ function drawPlayer0(p) {
   if (plant) { const k = Math.sin(Math.PI * bage / CUT_ANIM.plant) * gt.cutK; ctx.translate(0, 2 * k); ctx.rotate(-0.28 * k); }   // sits on the plant foot
   const bwK = figBuild(p);   // (build: see FIGURE.build; replaces the old big-men-only widening)
   if (bwK !== 1) ctx.scale(1 + (bwK - 1) * FIGURE.build.body, 1 + (p.big ? 0.08 * bulkOf(p) : 0));
-  const tucked = !(cq && cq.ball) && !(p.refToss > 0) && ball.tucked && (p.hasBall || (p === qb && (runner === qb || sackPlay))) && !(p.action === 'down' && p.act && p.act.reachOut) && !(diveLook(p) && diveLook(p).ballUp) && (!p.action || p.action === 'getup' || (p.action === 'down' && p.hasBall) || falling || (p === qb && sackPlay && p.action === 'down') || p.action === 'juke' || p.action === 'spin' || p.action === 'hurdle' || ((p.action === 'dive' || p.action === 'jump') && p.hasBall && heldTuckK(p, ac) >= 1) || (p.action === 'kneel' && !p.holding));   // (a slide is the two-arm cradle instead)
+  const tucked = !(cq && cq.ball) && !(p.refToss > 0) && ball.tucked && (p.hasBall || (p === qb && (runner === qb || sackPlay))) && !(p.action === 'down' && p.act && p.act.reachOut) && !dvBallOut(p) && (!p.action || p.action === 'getup' || (p.action === 'down' && p.hasBall) || falling || (p === qb && sackPlay && p.action === 'down') || p.action === 'juke' || p.action === 'spin' || p.action === 'hurdle' || ((p.action === 'dive' || p.action === 'jump') && p.hasBall && heldTuckK(p, ac) >= 1) || (p.action === 'kneel' && !p.holding));   // (a slide is the two-arm cradle instead)
 
   if (p.action === 'hurdle' && !cq && p.act && p.act.backward && !HURDLE_ST[p.act.style]) ctx.rotate(-0.7 * Math.sin(Math.PI * Math.min(1, p.act.t / p.act.dur)));   // spin-hurdle: goes over leaning backwards
   if (p.action === 'sit') {   // sat down, legs out (slip / jammed down / ankles): eases down and back up, never a one-frame pop
@@ -13298,6 +13340,7 @@ function drawPlayer0(p) {
     legs = dpLegs(-2.5, 0.35 * a, 1.2 * a, 2.5, -0.25 * a, 0.9 * a);
   }
   else if (together) { const A = DP_LEGS[0], B = DP_LEGS[1]; A[0] = -3.5; A[1] = 0; A[2] = 0; B[0] = 3.5; B[1] = 0; B[2] = 0; legs = DP_LEGS; }
+  else if (throwing && p.act && p.act.un) { const u = Math.min(1, p.act.un); legs = dpLegs(-3.5 + u, 0.4 - 0.3 * u, 0.15 + 0.25 * u, 3.5, -0.35 - 0.35 * u, 0.1 + 0.6 * u); }   // (feet not set: the weight on the back foot, the front one coming off the turf)
   else if ((p.action === 'juke' && !striding) || throwing) legs = dpLegs(-3.5, 0.4, 0.15, 3.5, -0.35, 0.1);   // (a juke at speed keeps the stride going)
   else if (plant) legs = gt.on && gt.cutK !== 1 ? dpLegs(-3.5 - gt.cutK, 0.6 * gt.cutK, 0.45 * gt.cutK, 3.5, -0.3, 0.1) : dpLegs(-4.5, 0.6, 0.45, 3.5, -0.3, 0.1);   // (GAIT: the plant foot a shoe outside his frame on a hard cut at speed)
   else if (p.action === 'hurdle') legs = dpLegs(-1.5, 1.0, 1.4, 2, -0.9, 0.5);   // lead leg reaching out over him, trail knee tucked up   // planted foot out wide, knee loaded to push off
@@ -13306,7 +13349,7 @@ function drawPlayer0(p) {
     const A = LEG_SWING * (p.hasBall ? 0.9 : 1) * (chop ? 0.35 : p.stride ?? 1);
     const f0 = (chop ? ac * 45 : p.run) + 0, f1 = (chop ? ac * 45 : p.run) + Math.PI, kb = chop ? 0.5 : 0.15, kk = LEG_KNEE * (chop ? 0.4 : 1);
     const L0 = DP_LEGS[0], L1 = DP_LEGS[1]; L0[0] = -1.5; L0[1] = -A * Math.sin(f0); L0[2] = kb + kk * Math.max(0, Math.cos(f0)); L1[0] = 1.5; L1[1] = -A * Math.sin(f1); L1[2] = kb + kk * Math.max(0, Math.cos(f1)); legs = DP_LEGS;
-  } else { const kn = gt.on && !fx ? 0.05 + (gt.knee - 0.15) : 0.05, A = DP_LEGS[0], B = DP_LEGS[1]; A[0] = -3.5; A[1] = 0; A[2] = kn; B[0] = 3.5; B[1] = 0; B[2] = kn; legs = DP_LEGS; }
+  } else { const kn = gt.on && !fx ? 0.05 + (gt.knee - 0.15) : 0.05, A = DP_LEGS[0], B = DP_LEGS[1]; A[0] = -3.5; A[1] = 0; A[2] = kn; B[0] = 3.5; B[1] = 0; B[2] = kn; legs = gt.on && !fx && (gt.qh || gt.qp) ? gaitQbLegs(DP_LEGS) : DP_LEGS; }
   if (gNote) p.gLegs = legs.map(l => l.slice(0, 3));
   if (st) {   // stance legs, blended with his normal ones by how far into the stance he is (the later leg is the near one: receivers put the inside foot
               // forward, DBs the outside one, linemen drop the inside one back)
