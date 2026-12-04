@@ -150,7 +150,8 @@ function throwBall() {
   if (!(tut && tutStep() && tutStep().target) && (scramble > 0.1 || heat > 0 || hitNow || shaky || deepErr > 0 || across > 0 || backing > 0.05 || crossField > 0)) {
     // (under pressure the miss is less predictable: sometimes near-perfect, sometimes way off)
     const wild = hitNow || heat > 0.5 ? Math.random() ** 0.6 * 1.5 : 0.35 + 0.65 * Math.random();
-    let err = (((scramble * MOVING_ERROR + across * CROSS_BODY * onRun + backing * BACKPEDAL.err * shortK(t.dist) + crossField * CROSS_FIELD.err) * (trick ? 1 : moveAcc(P)) * (1 + SCRAMBLE_QB.err * (trick ? 0 : immobileQB(qb))) * onRun + (heat * PRESSURE_THROW.err * shortK(t.dist) + (hitNow ? PRESSURE_THROW.hitErr : 0)) * (aiOff() ? 1 : diffX('thrPress'))) * (1 - POCKET.accuracy * inPocket()) * ACC_PEN / rm(P, 'acc', 'accuracy') + shaky + deepErr) * t.dist * distK(t.dist) * wild * dots * (trick ? 1 : 1 - HANDED.acc * handLat(qb)) * (trick ? 1 : 1 - STEP_ACC * stepUp()) * (trick || (tut && tut.defOn) ? 1 : accHelp(P)) * (trick ? 1 : pulseErr(P) * scrambleAwr(aimX, aimY)), a = Math.random() * Math.PI * 2;
+    const tpK = aiOff() ? 1 : diffX('thrPress'), tpE = Math.min(1, tpK);   // (THROW UNDER PRESSURE: x the pressure term; below PRO it also damps every other miss term, so PRO and above are untouched)
+    let err = (((scramble * MOVING_ERROR + across * CROSS_BODY * onRun + backing * BACKPEDAL.err * shortK(t.dist) + crossField * CROSS_FIELD.err) * (trick ? 1 : moveAcc(P)) * (1 + SCRAMBLE_QB.err * (trick ? 0 : immobileQB(qb))) * onRun * tpE + (heat * PRESSURE_THROW.err * shortK(t.dist) + (hitNow ? PRESSURE_THROW.hitErr : 0)) * tpK) * (1 - POCKET.accuracy * inPocket()) * ACC_PEN / rm(P, 'acc', 'accuracy') + shaky * tpE + deepErr * tpE) * t.dist * distK(t.dist) * wild * dots * (trick ? 1 : 1 - HANDED.acc * handLat(qb)) * (trick ? 1 : 1 - STEP_ACC * stepUp()) * (trick || (tut && tut.defOn) ? 1 : accHelp(P)) * (trick ? 1 : pulseErr(P) * scrambleAwr(aimX, aimY)), a = Math.random() * Math.PI * 2;
     if (aimX < los) err *= BEHIND_LOS.err * Math.max(0.4, rm(P, 'acc', 'accuracy'));   // (a screen / swing behind the line: very accurate, and the rating (divided out above) doesn't change it)
     err *= abK; err /= aiOff() ? diffX('cpuAcc') : diffX('thrWin'); if (!aiOff()) err *= ftAccK();   // (field tutorial: drive 1 help)   // (CPU QB ACCURACY / THROW ACCURACY WINDOW)
     err = Math.min(err, MISS_CAP * YL);
@@ -867,10 +868,11 @@ function catchBall(text, kind = 'normal') {
   tgt.claspUntil = clock + CLASP_TIME;   // hands clamped on it out front for a beat before he tucks it
   tgt.catchFrom = { x: ball.x, y: ball.y, z: ball.z, t: clock };   // (the ball glides into his hands from where it was)
   const spec = catchAnim(kind, secure), specText = CATCH_TEXT[spec];   // the catch animation (spectacular ones are called out)
+  const specIco = spec === 'longPylon' ? false : catchIco(kind, spec);   // (the pylon flight gets no callout over his head)
   if (tut && (/one/i.test(kind) || /one/i.test(spec || ''))) tutEvent('onehand');   // (a spectacular one-hander is still a one-handed catch)
   if (specText || /one/i.test(kind) || tgt.action === 'dive' || back7.some(d => dist(d, tgt) <= CELEB.contestYd * YD)) celebNote('catch', tgt);   // (a good catch: called out, one-handed, diving or contested)
   if (ballX(tgt) >= FIELD) {
-    popup(tgt, specText || 'CAUGHT', '#ff9f1c', undefined, !specText, false, catchIco(kind, spec));
+    popup(tgt, specText || 'CAUGHT', '#ff9f1c', undefined, !specText, false, specIco);
     tgt.hasBall = true; ball.inAir = ball.loose = ball.live = false;
     // a catch for the score at the side or back of the end zone: he gets his feet down first
     if (tgt.action !== 'dive' && edgeClose(tgt)) toeDown(tgt, tgt.toe ? tgt.toe === 'tap' : !secure && (tgt.action === 'jump' || ball.z > 16 * S || Math.random() < 0.5));
@@ -880,7 +882,7 @@ function catchBall(text, kind = 'normal') {
     // sideline catch: he gets both feet down (he was in bounds where he caught it and where he lands: checked above)
     const tap = tgt.toe ? tgt.toe === 'tap' : !secure && (tgt.action === 'jump' || ball.z > 16 * S || Math.random() < 0.5);
     toeDown(tgt, tap);
-    popup(tgt, specText || 'CAUGHT', '#ff9f1c', undefined, !specText, false, catchIco(kind, spec));
+    popup(tgt, specText || 'CAUGHT', '#ff9f1c', undefined, !specText, false, specIco);
     tgt.hasBall = true;
     ball.inAir = ball.loose = ball.live = false;
     return endPlay(`${tap ? 'Toe-tap' : 'Toe-drag'} sideline catch, ${yardsFrom(tgt.x)} yds`, tgt.x);
@@ -911,9 +913,9 @@ function catchBall(text, kind = 'normal') {
     tgt.headTop = { t: clock, ox, oy: (topped.y - tgt.y) * 0.5, one: kind === 'one' || kind === 'jumpOne' || kind === 'diveOne' };   // (one: a one-handed head top)
     tgt.claspUntil = clock + HEAD_TOP.hold + HEAD_TOP.dur + 0.25;   // still out in both hands a moment after
   }
-  else if (specText) popup(tgt, specText, '#ff9f1c', undefined, false, false, catchIco(kind, spec));
-  else if (kind === 'one' || kind === 'jumpOne' || kind === 'diveOne') popup(tgt, 'ONE-HANDED GRAB', '#ffd94a', undefined, false, false, catchIco(kind, spec));
-  else popup(tgt, 'CAUGHT', '#7dff8a', undefined, false, false, catchIco(kind, spec));
+  else if (specText) popup(tgt, specText, '#ff9f1c', undefined, false, false, specIco);
+  else if (kind === 'one' || kind === 'jumpOne' || kind === 'diveOne') popup(tgt, 'ONE-HANDED GRAB', '#ffd94a', undefined, false, false, specIco);
+  else popup(tgt, 'CAUGHT', '#7dff8a', undefined, false, false, specIco);
   if (tgt.action !== 'dive' && catchHit(kind)) return;
   if (topped && !ripD) popup(tgt, 'MOSSED', '#ffd94a');
   if (tgt.action === 'dive') {
@@ -2042,14 +2044,14 @@ function noteDefCut(p, dt) {
 }
 
 // Top speed after stamina drain and broken-tackle wear.
-// settings SPEED: the CPU's players / yours run faster or slower without touching ratings. Only the custom sliders (PLAYER SPEED / CPU SPEED) do it: a difficulty
-// preset never changes speed. dyn = the DYNAMIC difficulty's own nudge on the CPU side at D 0 / 0.5 / 1 (that mode only; [1, 1, 1] = none)
-const SPEED_SET = { lo: 0.8, hi: 1.2, step: 0.05, dyn: [0.97, 1, 1.04] };
+// settings SPEED: the CPU's players / yours run faster or slower without touching ratings. PLAYER SPEED moves only by hand (CUSTOM); CPU SPEED also
+// follows the presets and adaptive (0.9 at DOODLE .. 1.2 at PLAYBOOK LEGEND, its row in DIFF_SLIDERS)
+const SPEED_SET = { lo: 0.8, hi: 1.5, step: 0.05 };
 let spdK = { t: -1, cpu: 1, me: 1 };
 function speedSetK(p) {
   if (!p || tut || (typeof ONL !== 'undefined' && ONL.on)) return 1;   // (online: both sides untouched so the two games agree)
   const now = performance.now();
-  if (now - spdK.t > 250) { let dk = 1; try { if (diffMode() === 'dynamic') dk = lerpPts([0, 0.5, 1], SPEED_SET.dyn, diffD()); } catch (e) {} spdK = { t: now, cpu: diffX('cpuSpd') * dk, me: diffX('youSpd') }; }
+  if (now - spdK.t > 250) spdK = { t: now, cpu: diffX('cpuSpd'), me: diffX('youSpd') };
   const pvp = twoP && !twoP.ai, mine = pvp || p.team === (aiOff() ? 'def' : 'off');
   return mine ? spdK.me : spdK.cpu;
 }

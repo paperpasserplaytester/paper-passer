@@ -2728,8 +2728,8 @@ function bwPlans() {
   });
 }
 // (BLITZ_CALL): the QB's blitz read happens before the snap, for both QBs. One roll per back-seven man, a wait after he first shows; a read = BLITZ!,
-// the QB points at him (bpArm), the back's play art becomes a pickup (rb.qcI, 08) and he slides toward him. A receiver's finished, right blitz point sets his
-// hot route now too (bptConvert), so his art redraws before the snap. Host only (the guest never steps 'pre'); a snap before a man's roll = not read.
+// the QB points at him (bpArm), the back's play art becomes a pickup (rb.qcI, 08) and he slides toward him. On the computer's offense a receiver's finished, right
+// blitz point sets his hot route now too (bptConvert), so his art redraws before the snap. Host only (the guest never steps 'pre'); a snap before a man's roll = not read.
 const QBC = { pid: -1, t: 0, on: false };
 function qbCallTick(dt) {
   if (state !== 'pre' || !back7 || !rb || !qb || !recs) return;
@@ -2740,7 +2740,7 @@ function qbCallTick(dt) {
   }
   QBC.t += dt;
   if (tut || pracLive() || (kickoff && kickoff.forming)) return;
-  if (oxLive()) for (let n = -1; n < recs.length; n++) {
+  if (oxLive() && aiOff()) for (let n = -1; n < recs.length; n++) {   // (only the computer's offense hot-routes itself: a human's men run what he called until he changes it)
     const p = n < 0 ? rb : recs[n];
     if (p && p.bpI >= 0 && p.bpOk && !p.qcCv && QBC.t >= (p.bpD || 0) + BPA.end) { p.qcCv = 1; bptConvert(p); if (p === rb && rb.assign) rb.qcI = back7.indexOf(rb.assign); }
   }
@@ -3117,6 +3117,7 @@ function snap(run = false) {
 // Run play: the QB hands it off at the mesh, or (sometimes, from an offset back) pitches it.
 const RUN_QUEUE = 3;   // s a hand-off clicked while the formation is still setting waits for everyone to be set (then it goes)
 let runQ = 0;          // when that click was made (performance.now(); 0 = none)
+const runDiffK = () => Math.log(Math.max(0.2, diffLvl().run * (aiOff() ? 1 / diffX('cpuRun') : 1 / diffX('runBlk')))) * RUN_BLOCK.diffK;   // (> 0 = the front stops the run better: a stronger CPU RUN BLOCK / PLAYER RUN BLOCK shrinks it)
 function handoff() {
   if (fmBusy()) { runQ = performance.now(); return; }   // (online the guest sees the jog end late: his click on the back landed here and "did nothing")
   runQ = 0;
@@ -3195,7 +3196,7 @@ function handoff() {
   }  // (ratings: the line's run blocking and the back's awareness against each lineman's run stopping)
   // one matchup roll per lineman (RUN_BLOCK, runBlockRoll): ratings, size, a double team, the scheme's leverage and his move decide his block; nothing from earlier plays
   runPatience = 0;
-  const sy = shortToGo(), dk = Math.log(Math.max(0.2, diffLvl().run * (aiOff() ? diffX('cpuRun') : 1 / diffX('runBlk')))) * RUN_BLOCK.diffK;   // (short yardage: sold out for it; the difficulty as before)
+  const sy = shortToGo(), dk = runDiffK();   // (short yardage: sold out for it; the difficulty as before)
   for (const r of dl) runBlockRoll(r, sy, dk);
   // runBlock (read by the hole code / patience): won at the point of attack = big, 2+ quick losses there = stuffed (outside runs stay normal)
   runBlock = 'normal';

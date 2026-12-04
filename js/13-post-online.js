@@ -1897,7 +1897,7 @@ function drawStartBtns() {
   }
 }
 function titleStamp(cx, cy) { qsStamp(cx, cy - 12, 'PAPER PASSER', '#c0392b', -0.005, 1, 60, { distress: 7 }); }   // (centre of the title sheet, inside its own tilt)
-const MENU_HL_BTN = { x: W - 244, y: H - 80, w: 214, h: 56 }, BUILD_STAMP = '2026-12-01 BLITZ-62';   // (rb.qcI / qb.bpI = the pre-snap blitz call)   // (qb.ceX / ceY synced)   // (rush / block move looks: rlk / rlt / rld in snapshots)   // (defensive calls: new coverage names + dsgFake in snapshots)   // (side-view celebrations port)   // (an announcer line carries n = its name variant)   // (announcer lines travel by index, so new line tables need matching builds; the host decides the lobby's teams, step-clock stamps, key presses on both channels, each device's own camera, field presses as world spots)
+const MENU_HL_BTN = { x: W - 244, y: H - 80, w: 214, h: 56 }, BUILD_STAMP = '2026-12-02 LINK-63';   // (rb.qcI / qb.bpI = the pre-snap blitz call)   // (qb.ceX / ceY synced)   // (rush / block move looks: rlk / rlt / rld in snapshots)   // (defensive calls: new coverage names + dsgFake in snapshots)   // (side-view celebrations port)   // (an announcer line carries n = its name variant)   // (announcer lines travel by index, so new line tables need matching builds; the host decides the lobby's teams, step-clock stamps, key presses on both channels, each device's own camera, field presses as world spots)
 let hlFlash = -1e9;   // when the main menu's HIGHLIGHT button was last clicked
 let quickMenu = false;   // QUICK PLAY (START_BTNS.ex) drop down: EXHIBITION / 1V1 / ONLINE take the place of FRANCHISE / CAREER / TUTORIAL (same buttons, same size)
 function startClick(p) {
@@ -1926,21 +1926,23 @@ function startClick(p) {
 // NET.send / NET.onmsg, so PeerJS (WebRTC data channels, loaded only when ONLINE is tapped) can be swapped for another transport. Nothing here touches the
 // franchise, injuries, XP, credits or stats.
 const NET_CFG = {
-  peerSrc: 'https://unpkg.com/peerjs@1.5.4/dist/peerjs.min.js',   // (pinned; offline play never loads it)
+  peerSrc: ['lib/peerjs.min.js', 'https://unpkg.com/peerjs@1.5.4/dist/peerjs.min.js'],   // (pinned 1.5.4: our own copy first, unpkg only if it fails; offline play never loads it)
   prefix: 'ppass-',                                 // peer id = prefix + code
   alphabet: 'ABCDEFGHJKMNPQRSTUVWXYZ23456789',      // (no 0 O 1 I L)
-  connectMs: 25000,   // a join that hasn't connected by then shows CAN'T CONNECT (a relayed TURN link takes longer than a direct one)
+  joinTryMs: 12000,   // a join try that hasn't connected by then fails (then the next try, joinTries below; a relayed TURN link takes longer than a direct one)
   // laptop <-> phone is usually across two NATs (home wi-fi vs cellular): direct links fail there, so both sides get STUN here plus the TURN relay below
   // (the shared public relays were removed: they were the silent fallback that ran at 165 ms and then failed)
   ice: { iceCandidatePoolSize: 4, iceServers: [
     { urls: ['stun:stun.l.google.com:19302', 'stun:stun1.l.google.com:19302', 'stun:global.stun.twilio.com:3478', 'stun:stun.cloudflare.com:3478'] },
   ] },
   // YOUR OWN TURN RELAY (what makes two different networks work: phone on cellular, laptop on wi-fi) = Cloudflare TURN through a Worker: `meteredUrl` returns
-  // a fresh iceServers array (short-lived credentials) and is fetched at every connect, waiting at most `turnWaitMs` (then STUN only).
+  // a fresh iceServers list (short-lived credentials), fetched when the ONLINE screen opens (relayWarm) and kept `turnKeepMs`; a failed fetch is tried once more.
   // `turn` = fixed servers instead, e.g. [{ urls: ['turn:HOST:80', 'turns:HOST:443?transport=tcp'], username: '...', credential: '...' }] (empty: the Worker covers it)
   turn: [],
   meteredUrl: 'https://pp-turn.brandongaming913.workers.dev',
-  turnWaitMs: 3000,   // ms: a slower answer from the Worker is ignored so the lobby never waits on it
+  turnWaitMs: 3000,   // ms: one fetch of the relay list waits this long (a slower answer counts as failed)
+  turnKeepMs: 600000, // ms: a fetched relay list is reused this long (its credentials outlive it)
+  joinTries: 2,       // a guest link that fails before it opens is tried this many more times (each with a fresh relay list) before CAN'T CONNECT
   pingMs: 2000,       // heartbeat: ping / pong this often
   unstableRtt: 250,   // ms: above this the ping badge says "unstable connection"
   chunk: 12000,       // characters: bigger messages are split in parts (the JSON data channel limit is ~16 KB)
@@ -1958,8 +1960,10 @@ const NET_CFG = {
   sim: null,          // test bench: { ms, jit, loss } = fake lag on everything this device RECEIVES (set from DEBUG > FAKE LAG, NET_SIM; or by hand in the console)
 };
 // FAKE LAG presets (one-way: each device delays what it receives, so turn it on in both tabs to cover both directions). The reliable channel is only delayed
-// (in order, never dropped); the fast channel may reorder and drops `loss` of its messages.
-const NET_SIM = { OFF: null, WIFI: { ms: 20, jit: 5, loss: 0 }, PHONE: { ms: 60, jit: 25, loss: 0.02 }, BAD: { ms: 125, jit: 50, loss: 0.05 } };
+// (in order, never dropped); the fast channel may reorder and drops `loss` of its messages. stallEvery / stallMs = a hiccup: every stallEvery ms nothing arrives
+// for stallMs, then all of it at once, in order (a cellular link or a TCP relay).
+const NET_SIM = { OFF: null, WIFI: { ms: 20, jit: 5, loss: 0 }, PHONE: { ms: 60, jit: 25, loss: 0.02 }, BAD: { ms: 125, jit: 50, loss: 0.05 },
+  RELAY: { ms: 45, jit: 18, loss: 0.01 }, CELL: { ms: 70, jit: 30, loss: 0.03, stallEvery: 4000, stallMs: 220 } };
 NET_CFG.sim = NET_SIM[SETTINGS.netSim] || null;
 function netSimNext() { const k = Object.keys(NET_SIM), i = k.indexOf(SETTINGS.netSim || 'OFF'); SETTINGS.netSim = k[(i + 1) % k.length]; NET_CFG.sim = NET_SIM[SETTINGS.netSim]; }
 const NET = {
@@ -1967,18 +1971,48 @@ const NET = {
   onmsg: null, onclose: null, onopen: null, onerror: null,
   _timer: 0, _tick: 0, _n: 0, _rx: 0,
   fast: null, fastRx: false, fastOk: false,   // the fast channel (see NET_CFG.fast); fastRx: we hear the other side on it, fastOk: the other side hears us (so it is safe to send on)
-  link: '', kbps: 0, _bytes: 0, _statAt: 0, _statB: 0,   // link: 'DIRECT' / 'RELAY' (from the connection's own stats); kbps: kB a second, sent + received on this device
+  link: '', kbps: 0, _bytes: 0, _statAt: 0, _statB: 0,   // link: 'DIRECT' / 'RELAY' (the candidate pair in use); kbps: kB a second, sent + received on this device
+  linkInfo: null, linkWhy: '', _pairIt: null,   // linkInfo = { l, r, proto, relayProto } of the pair in use; linkWhy = why it is a relay (SAMENET / NAT / NOUDP / FORCED), asked once
   peerOpts(cfg) { return { config: cfg, ...(NET_CFG.server || {}) }; },
-  _load(ok, bad) {
+  _load(ok, bad, i = 0) {   // PeerJS from the first source in peerSrc that loads
     if (window.Peer) return ok();
-    const s = document.createElement('script'); s.src = NET_CFG.peerSrc; s.onload = ok; s.onerror = () => bad('LOAD'); document.head.appendChild(s);
+    const src = NET_CFG.peerSrc[i]; if (!src) return bad('LOAD');
+    const s = document.createElement('script'); s.src = src; s.onload = ok; s.onerror = () => { s.remove(); NET._load(ok, bad, i + 1); }; document.head.appendChild(s);
   },
-  _ice(cb) {   // the ICE config: the built-in STUN / relays plus your own TURN (NET_CFG.turn / meteredUrl)
-    let sent = false, tm = 0;
-    const done = more => { if (sent) return; sent = true; clearTimeout(tm); const m = Array.isArray(more) ? more : []; cb({ ...NET_CFG.ice, iceServers: [...NET_CFG.ice.iceServers, ...NET_CFG.turn, ...m] }); };
-    if (!NET_CFG.meteredUrl) return done([]);
-    tm = setTimeout(() => done([]), NET_CFG.turnWaitMs || 3000);
-    try { fetch(NET_CFG.meteredUrl).then(r => r.json()).then(done).catch(() => done([])); } catch (e) { done([]); }
+  relay: '', relayMenu: '', _relayL: null, _relayAt: 0, _relayCb: null,   // relay: 'ok' / 'none' = the relay list this connect had; _relayL = the kept list, fetched at _relayAt
+  _iceList(j) {   // the Worker's answer as an iceServers array (an array, { iceServers: array } or { iceServers: object }), port-53 urls dropped; null = unusable
+    const a = Array.isArray(j) ? j : j && j.iceServers ? (Array.isArray(j.iceServers) ? j.iceServers : [j.iceServers]) : null;
+    if (!a) return null;
+    const out = [];
+    for (let i = 0; i < a.length; i++) {
+      const sv = a[i]; if (!sv || !sv.urls) continue;
+      const u = (Array.isArray(sv.urls) ? sv.urls : [sv.urls]).filter(x => typeof x === 'string' && !/:53(\?|$)/.test(x));   // (browsers refuse port 53: it only adds a timeout)
+      if (u.length) out.push(Object.assign({}, sv, { urls: u }));
+    }
+    return out.length ? out : null;
+  },
+  relayWarm(cb, fresh) {   // fetches the relay list (tried twice) unless a kept one is fresh enough; cb(list or null)
+    if (!NET_CFG.meteredUrl) { if (cb) cb(null); return; }
+    if (!fresh && NET._relayL && performance.now() - NET._relayAt < NET_CFG.turnKeepMs) { if (cb) cb(NET._relayL); return; }
+    if (NET._relayCb) { if (cb) NET._relayCb.push(cb); return; }   // (one fetch at a time: later askers wait for it)
+    NET._relayCb = cb ? [cb] : [];
+    const end = L => { NET.relayMenu = L ? 'ok' : 'none'; if (L) { NET._relayL = L; NET._relayAt = performance.now(); } else if (fresh) NET._relayL = null; const q = NET._relayCb; NET._relayCb = null; for (let i = 0; i < q.length; i++) q[i](L); };
+    const go = n => {
+      let sent = false;
+      const fin = L => { if (sent) return; sent = true; clearTimeout(tm); if (L || n >= 1) end(L); else go(n + 1); };
+      const tm = setTimeout(() => fin(null), NET_CFG.turnWaitMs);
+      try { fetch(NET_CFG.meteredUrl, { cache: 'no-store' }).then(r => r.json()).then(j => fin(NET._iceList(j))).catch(() => fin(null)); } catch (e) { fin(null); }
+    };
+    go(0);
+  },
+  _ice(cb, fresh) {   // the ICE config: the built-in STUN plus your own TURN (NET_CFG.turn + the kept / fetched relay list); fresh = refetch the list
+    NET.relayWarm(L => {
+      const m = L || [];
+      NET.relay = m.length || NET_CFG.turn.length ? 'ok' : 'none';
+      const c = { ...NET_CFG.ice, iceServers: [...NET_CFG.ice.iceServers, ...NET_CFG.turn, ...m] };
+      if (SETTINGS.netRelay === 'RELAY') c.iceTransportPolicy = 'relay';   // (DEBUG > LINK: FORCE RELAY)
+      cb(c);
+    }, fresh);
   },
   newCode() { let c = ''; for (let i = 0; i < 4; i++) c += NET_CFG.alphabet[Math.floor(Math.random() * NET_CFG.alphabet.length)]; return c; },
   host(onready) {   // opens a room; onready(code) when its id is registered (a taken id is re-rolled)
@@ -1986,12 +2020,16 @@ const NET = {
     NET._load(() => NET._ice(cfg => {
       const open = n => {
         const code = NET.newCode(), peer = NET.peer = new Peer(NET_CFG.prefix + code, NET.peerOpts(cfg));
+        NET.why = '';
         peer.on('open', () => { NET.code = code; onready(code); });
         peer.on('disconnected', () => { try { if (!peer.destroyed) peer.reconnect(); } catch (e) {} });   // (the signaling link dropped: the room keeps its code)
         peer.on('error', err => {
           if (ONL.on) return;   // (in a match: a stray error never tears the room down; the watchdog decides)
-          if (err.type === 'unavailable-id' && n < 8) { try { peer.destroy(); } catch (e) {} open(n + 1); }
-          else NET._fail(err.type === 'unavailable-id' ? 'LOAD' : 'TIMEOUT');
+          NET.why = 'peer ' + err.type;
+          if (err.type === 'unavailable-id' && n < 8) { try { peer.destroy(); } catch (e) {} open(n + 1); return; }
+          // (PeerJS destroys the peer only for errors it can't come back from; a socket / network error on a registered room only disconnects it, and the
+          //  'disconnected' handler reconnects with the same code. The destroy follows the error event, so it is checked a moment later.)
+          setTimeout(() => { if (NET.peer === peer && peer.destroyed && !ONL.on) NET._fail(err.type === 'unavailable-id' ? 'LOAD' : 'TIMEOUT'); }, 0);
         });
         peer.on('connection', c => {
           if (NET.conn && NET.conn.open) { c.on('open', () => { try { c.send({ t: 'full' }); } catch (e) {} setTimeout(() => { try { c.close(); } catch (e) {} }, 400); }); return; }   // (one guest only)
@@ -2001,21 +2039,37 @@ const NET = {
       open(0);
     }), NET._fail);
   },
-  join(code) {
-    NET.close(); NET.role = 'guest'; NET.code = code;
+  joinTry: 0,   // the guest's current try (0 = the first; the join screen says TRYING AGAIN past it)
+  join(code) { NET.close(); NET.role = 'guest'; NET.code = code; NET.joinTry = 0; NET._joinGo(code, false); },
+  _failCode() { return NET.relay === 'none' ? 'NORELAY' : /^ice|^link/.test(NET.why || '') ? 'NOLINK' : 'TIMEOUT'; },
+  _joinFail(why) {   // a guest link that failed before it opened: try again with a fresh relay list, CAN'T CONNECT after the last try
+    if (NET.role !== 'guest' || ONL.on) return;
+    NET.why = why;
+    if (NET.joinTry >= NET_CFG.joinTries) { NET._fail(NET._failCode()); return; }
+    clearTimeout(NET._timer);
+    const c = NET.conn, p = NET.peer; NET.conn = null; NET.peer = null;
+    try { if (c) c.close(); } catch (e) {} try { if (p) p.destroy(); } catch (e) {}
+    NET.joinTry++; NET._joinGo(NET.code, true);
+  },
+  _joinGo(code, fresh) {
+    const tryN = NET.joinTry;
     NET._load(() => NET._ice(cfg => {
-      if (NET.role !== 'guest') return;   // (cancelled while the relay list was loading)
-      NET._timer = setTimeout(() => NET._fail('TIMEOUT'), NET_CFG.connectMs);
+      if (NET.role !== 'guest' || NET.joinTry !== tryN) return;   // (cancelled while the relay list was loading)
+      NET._timer = setTimeout(() => NET._joinFail(NET.why || 'timeout'), NET_CFG.joinTryMs);
       const peer = NET.peer = new Peer(NET.peerOpts(cfg));
       NET.why = 'no signaling';   // (replaced as the link gets further: shown under CAN'T CONNECT to tell where it stopped)
       peer.on('open', () => {
         NET.why = 'no answer from host';
         const c = peer.connect(NET_CFG.prefix + code, { reliable: true, serialization: 'json' });
-        c.on('iceStateChanged', s => { NET.why = 'ice ' + s; });
+        c.on('iceStateChanged', s => { NET.why = 'ice ' + s; if (s === 'failed' && !c.open && NET.conn === c) NET._joinFail('ice failed'); });
+        try {   // (no local candidate at all = no path can form, and ICE never says 'failed' for it: the try ends as soon as gathering does)
+          const pc = c.peerConnection; let n = 0;
+          if (pc) { pc.addEventListener('icecandidate', e => { if (e.candidate) n++; }); pc.addEventListener('icegatheringstatechange', () => { if (pc.iceGatheringState === 'complete' && !n && !c.open && NET.conn === c) NET._joinFail('ice no candidates'); }); }
+        } catch (e) {}
         NET._attach(c);
       });
-      peer.on('error', err => { NET.why = 'peer ' + err.type; NET._fail(err.type === 'peer-unavailable' ? 'NOTFOUND' : 'TIMEOUT'); });
-    }), NET._fail);
+      peer.on('error', err => { if (NET.peer !== peer) return; NET.why = 'peer ' + err.type; NET._fail(err.type === 'peer-unavailable' ? 'NOTFOUND' : NET._failCode()); });
+    }, fresh), NET._fail);
   },
   send(msg, s) {   // s: the message's JSON text when the caller already made it. Returns the characters sent (0 = not sent)
     // (the JSON channel refuses ~16 KB messages: big ones (a cast) go as numbered parts, put back together by _attach)
@@ -2055,6 +2109,7 @@ const NET = {
     const s = NET_CFG.sim; if (!s) return fn();
     if (fast && s.loss && Math.random() < s.loss) return;
     const now = performance.now(); let at = now + Math.max(0, s.ms + (Math.random() * 2 - 1) * (s.jit || 0));
+    if (s.stallEvery) { const ph = at % s.stallEvery; if (ph < s.stallMs) at += s.stallMs - ph; }   // (inside a stall: delivered at its end)
     if (!fast) { at = Math.max(at, NET._simLast); NET._simLast = at; }   // (reliable: in order)
     const Q = NET._simQ; let i = Q.length; while (i > 0 && Q[i - 1].at > at) i--; Q.splice(i, 0, { at, fn });
     setTimeout(NET.simPump, at - now + 1);
@@ -2099,24 +2154,60 @@ const NET = {
     if (NET._statAt) { const dt = (now - NET._statAt) / 1000; if (dt > 0.5) NET.kbps = (NET._bytes - NET._statB) / 1024 / dt; else return; }
     NET._statAt = now; NET._statB = NET._bytes;
   },
-  _statWant: 0, _pingRef: 0, _pingN: 0,
-  _stats() {   // is the link direct or relayed: asked only when _statWant is due (open + statsFirst, an ICE change, a ping step), never mid-play
+  _statWant: 0, _pingRef: 0, _pingN: 0, _whyWant: false,
+  _linkSet(l, r, proto, relayProto) {   // the pair in use: DIRECT / RELAY + what it is made of (types host / srflx / prflx / relay)
+    const relay = l === 'relay' || r === 'relay';
+    NET.link = relay ? 'RELAY' : 'DIRECT'; NET.linkInfo = { l, r, proto: proto || '', relayProto: relayProto || '' };
+    if (relay && !NET.linkWhy) { if (SETTINGS.netRelay === 'RELAY') NET.linkWhy = 'FORCED'; else NET._whyWant = true; }
+  },
+  _pairHook(c) {   // reads the pair in use from the link's own ICE transport at open and on every change (no getStats); false = this browser lacks the API
+    try {
+      const pc = c.peerConnection, it = pc && pc.sctp && pc.sctp.transport && pc.sctp.transport.iceTransport;
+      if (!it || typeof it.getSelectedCandidatePair !== 'function') return false;
+      const rd = () => { if (NET.conn !== c) return; const p = it.getSelectedCandidatePair(); if (p && p.local && p.remote) NET._linkSet(p.local.type, p.remote.type, p.local.protocol, p.local.relayProtocol); };
+      it.addEventListener('selectedcandidatepairchange', rd); NET._pairIt = it; rd();
+      return true;
+    } catch (e) { return false; }
+  },
+  _stats() {   // getStats, never mid-play: once to name WHY a link is relayed, and where the transport API is missing, the link type itself (open + statsFirst,
+               // an ICE change, a lasting ping step)
     const now = performance.now(); NET._kbps(now);
-    const pr = NET._pingRef, pg = NET.ping || 0;   // (a lasting ping step = the route may have changed)
-    if (pr && pg && Math.abs(pg - pr) > Math.max(NET_CFG.statsStepMs, NET_CFG.statsStep * pr)) { if (++NET._pingN >= NET_CFG.statsBeats && !NET._statWant) NET._statWant = now; } else NET._pingN = 0;
-    if (!NET._statWant || now < NET._statWant || liveNow()) return;
-    NET._statWant = 0; NET._pingN = 0; NET._pingRef = pg || NET._pingRef;
+    if (!NET._pairIt) {
+      const pr = NET._pingRef, pg = NET.ping || 0;   // (a lasting ping step = the route may have changed)
+      if (pr && pg && Math.abs(pg - pr) > Math.max(NET_CFG.statsStepMs, NET_CFG.statsStep * pr)) { if (++NET._pingN >= NET_CFG.statsBeats && !NET._statWant) NET._statWant = now; } else NET._pingN = 0;
+    }
+    const wantLink = !NET._pairIt && NET._statWant && now >= NET._statWant;
+    if (!(wantLink || NET._whyWant) || liveNow()) return;
+    if (wantLink) { NET._statWant = 0; NET._pingN = 0; NET._pingRef = NET.ping || NET._pingRef; }
+    const wantWhy = NET._whyWant; NET._whyWant = false;
     try {
       const pc = NET.conn && NET.conn.peerConnection; if (!pc || !pc.getStats) return;
       pc.getStats().then(st0 => perfOutRun('net getStats cb', st => {   // (the report walk timed on its own)
-        let pair = null;
-        st.forEach(r => { if (r.type === 'transport' && r.selectedCandidatePairId) pair = st.get(r.selectedCandidatePairId) || pair; });
-        if (!pair) st.forEach(r => { if (!pair && r.type === 'candidate-pair' && r.state === 'succeeded' && (r.selected || r.nominated)) pair = r; });
-        if (!pair) return;
-        const l = st.get(pair.localCandidateId), r = st.get(pair.remoteCandidateId);
-        NET.link = (l && l.candidateType === 'relay') || (r && r.candidateType === 'relay') ? 'RELAY' : 'DIRECT';
+        if (wantLink) {
+          let pair = null;
+          st.forEach(r => { if (r.type === 'transport' && r.selectedCandidatePairId) pair = st.get(r.selectedCandidatePairId) || pair; });
+          if (!pair) st.forEach(r => { if (!pair && r.type === 'candidate-pair' && r.state === 'succeeded' && (r.selected || r.nominated)) pair = r; });
+          if (!pair) return;
+          const l = st.get(pair.localCandidateId), r = st.get(pair.remoteCandidateId);
+          if (l && r) NET._linkSet(l.candidateType, r.candidateType, l.protocol, l.relayProtocol);
+        }
+        if ((wantWhy || NET._whyWant) && !NET.linkWhy) { NET._whyWant = false; NET.linkWhy = NET._whyOf(st); }
       }, null, [st0], 1)).catch(() => {});
     } catch (e) {}
+  },
+  _whyOf(st) {   // why the link is relayed, from the candidates both sides offered (addresses are compared here and never kept)
+    const ls = new Set(), rs = new Set(), byId = {}; let tcp = false, direct = false;
+    st.forEach(r => {
+      if (r.type === 'local-candidate' || r.type === 'remote-candidate') {
+        byId[r.id] = r; const a = r.address || r.ip;
+        if (r.candidateType === 'srflx' && a) (r.type === 'local-candidate' ? ls : rs).add(a);
+        if (r.type === 'local-candidate' && r.candidateType === 'relay' && (r.relayProtocol === 'tcp' || r.relayProtocol === 'tls')) tcp = true;
+      }
+    });
+    st.forEach(r => { if (r.type === 'candidate-pair' && r.state === 'succeeded') { const l = byId[r.localCandidateId], q = byId[r.remoteCandidateId]; if (l && q && l.candidateType !== 'relay' && q.candidateType !== 'relay') direct = true; } });
+    if (tcp || !ls.size) return 'NOUDP';
+    for (const a of ls) if (rs.has(a)) return direct ? 'NAT' : 'SAMENET';
+    return 'NAT';
   },
   _parts: {},
   _attach(c) {
@@ -2124,7 +2215,7 @@ const NET = {
     // (NET.send has already made the message's JSON text to measure it: PeerJS's JSON channel is handed that text instead of stringifying the same object again.
     //  Anything else it sends, or a PeerJS without this hook, is serialized as before)
     try { if (c.serialization === 'json' && typeof c.stringify === 'function') { const js = c.stringify; c.stringify = d => (d === NET._pre && NET._preS != null ? NET._preS : js(d)); } } catch (e) {}
-    c.on('open', () => { clearTimeout(NET._timer); NET._rx = performance.now(); NET.off = NET._offT = null; NET._offS = []; NET._offN = 0; NET.link = ''; NET.kbps = 0; NET._statAt = 0; NET._statWant = performance.now() + NET_CFG.statsFirst; NET._pingRef = 0; NET._pingN = 0; NET._fastOpen(c); NET._beat(); if (NET.onopen) NET.onopen(); });
+    c.on('open', () => { c._ppOpen = true; clearTimeout(NET._timer); NET._rx = performance.now(); NET.off = NET._offT = null; NET._offS = []; NET._offN = 0; NET.link = ''; NET.linkInfo = null; NET.linkWhy = ''; NET._whyWant = false; NET._pairIt = null; NET.kbps = 0; NET._statAt = 0; NET._pingRef = 0; NET._pingN = 0; NET._statWant = NET._pairHook(c) ? 0 : performance.now() + NET_CFG.statsFirst; NET._fastOpen(c); NET._beat(); if (NET.onopen) NET.onopen(); });
     c.on('data', d0 => { NET._rx = performance.now(); NET._rxT = d0 && d0.t; NET._simIn(false, () => { let d = d0;
       try {
         if (!d || typeof d !== 'object') return;
@@ -2139,9 +2230,10 @@ const NET = {
         if (NET.onmsg) { if (d0 && d0.t === '_part') perfOutRun('net rel ' + d.t + ' (parts)', NET.onmsg, NET, [d]); else NET.onmsg(d); }   // (a message sent in parts is named by its own type too)
       } catch (err) { console.warn('net message dropped', err); }   // (never crashes the game loop)
     }); });
-    const gone = why => { if (NET.conn !== c) return; NET.conn = null; NET.fast = null; NET.fastRx = NET.fastOk = false; NET.closeWhy = typeof why === 'string' ? why : 'closed'; clearInterval(NET._tick); NET.ping = 0; if (NET.onclose) NET.onclose(); };   // (closeWhy: shown after OPPONENT DISCONNECTED, to tell a dead link from a closed one)
+    // a link that closes before it ever opened is a failed JOIN, never a disconnect: the host drops it and keeps the room, the guest tries again
+    const gone = why => { if (NET.conn !== c) return; if (!c._ppOpen && !ONL.on) { if (NET.role === 'guest') NET._joinFail('link ' + (typeof why === 'string' ? why : 'closed')); else NET.conn = null; return; } NET.conn = null; NET.fast = null; NET.fastRx = NET.fastOk = false; NET.closeWhy = typeof why === 'string' ? why : 'closed'; clearInterval(NET._tick); NET.ping = 0; if (NET.onclose) NET.onclose(); };   // (closeWhy: shown after OPPONENT DISCONNECTED, to tell a dead link from a closed one)
     c.on('close', () => gone('closed ' + (NET.ice || ''))); c.on('error', e => gone('error ' + ((e && e.type) || '')));
-    c.on('iceStateChanged', s => { if (NET.ice && s !== NET.ice) NET._statWant = performance.now(); NET.ice = s; });
+    c.on('iceStateChanged', s => { if (NET.ice && s !== NET.ice && !NET._pairIt) NET._statWant = performance.now(); NET.ice = s; });
     NET._gone = () => gone('silent ' + Math.round((performance.now() - NET._rx) / 1000) + 's');
   },
   _beat() {
@@ -2166,15 +2258,22 @@ const NET = {
   _fail(code) { clearTimeout(NET._timer); NET.close(); if (NET.onerror) NET.onerror(code); },
   close() {   // tears the link down (the handlers stay)
     clearTimeout(NET._timer); clearInterval(NET._tick);
-    const c = NET.conn, p = NET.peer; NET.conn = null; NET.peer = null; NET.ping = 0; NET.role = null; NET.fast = null; NET.fastRx = NET.fastOk = false; NET.link = '';
+    const c = NET.conn, p = NET.peer; NET.conn = null; NET.peer = null; NET.ping = 0; NET.role = null; NET.fast = null; NET.fastRx = NET.fastOk = false; NET.link = ''; NET.linkInfo = null; NET._pairIt = null;
     try { if (c) c.close(); } catch (e) {} try { if (p) p.destroy(); } catch (e) {}
   },
 };
+const ONL_WHY_TXT = { SAMENET: 'RELAY: THIS WI-FI KEEPS DEVICES APART (VPN ON?)', NAT: 'RELAY: DIFFERENT NETWORKS', NOUDP: 'RELAY: THIS NETWORK BLOCKS FAST LINKS', FORCED: 'RELAY: FORCED IN DEBUG' };   // (the lobby's line under a relayed link)
+function netLinkLine() {   // the LINK line of the FRAME TIMES copy (no addresses)
+  const I = NET.linkInfo;
+  return `LINK ${NET.link || '--'} ${I ? I.l + '/' + I.r + ' ' + (I.relayProto || I.proto || '') : ''} why ${NET.linkWhy || '--'} relay ${NET.relay || '--'} tries ${NET.joinTry}${SETTINGS.netRelay === 'RELAY' ? ' FORCED' : ''}\n`;
+}
 const ol = { view: 'menu', input: '', err: '', note: '', team: null, peerTeam: null, copied: 0, joining: false, hostCode: '' };
 const OL_ERR = {
   NOTFOUND: 'NOT FOUND\nCHECK THE CODE',
   FULL: 'ROOM FULL',
-  TIMEOUT: "CAN'T CONNECT\nSTRICT WI-FI OR CELLULAR NAT MAY BLOCK DIRECT CONNECTIONS. TRY THE SAME WI-FI OR ANOTHER NETWORK",
+  TIMEOUT: "CAN'T CONNECT\nNO ANSWER FROM THE OTHER DEVICE. TRY AGAIN",
+  NORELAY: "CAN'T REACH THE RELAY\nCHECK YOUR CONNECTION AND TRY AGAIN",
+  NOLINK: "CAN'T CONNECT\nTHIS NETWORK BLOCKS GAME LINKS",
   LOAD: "CAN'T REACH THE ONLINE SERVICE\nCHECK YOUR INTERNET CONNECTION",
   VER: 'UPDATE REQUIRED\nBOTH DEVICES MUST RUN THE SAME VERSION: RELOAD THE PAGE',
   DROP: 'OPPONENT DISCONNECTED',
@@ -2192,13 +2291,14 @@ function olOpen() {
   Object.assign(ol, { view: 'menu', input: '', err: '', note: '', peerTeam: null, joining: false, hostCode: '' });
   if (!ol.team) ol.team = Object.keys(NFL)[Math.floor(Math.random() * Object.keys(NFL).length)];
   results.screen = 'online';
+  NET.relayWarm();   // (the relay list is fetched now, so a join doesn't wait on it)
 }
 function olBack() { NET.send({ t: 'bye' }); NET.close(); ol.peerTeam = null; ol.selEarly = ol.selPend = null; ol.joining = false; ol.hostCode = ''; ol.note = ''; }
 function olHello() { NET.send({ t: 'hello', ver: BUILD_STAMP, team: ol.team }); }
 NET.onerror = code => { if (ONL.on) { ONL.joinBusy = false; return; }   // (a rejoin that failed: the watchdog tries again)
-  ol.joining = false; ol.hostCode = ''; ol.err = (OL_ERR[code] || OL_ERR.TIMEOUT).replace('\n', code === 'TIMEOUT' && NET.why ? ' [' + NET.why.toUpperCase() + ']\n' : '\n');   /* the reason rides on the title line: the box has only two */ ol.view = NET.role === 'host' || ol.view === 'host' ? 'menu' : 'join'; };
+  ol.joining = false; ol.hostCode = ''; ol.err = (OL_ERR[code] || OL_ERR.TIMEOUT).replace('\n', (code === 'TIMEOUT' || code === 'NOLINK') && NET.why ? ' [' + NET.why.toUpperCase() + ']\n' : '\n');   /* the reason rides on the title line: the box has only two */ ol.view = NET.role === 'host' || ol.view === 'host' ? 'menu' : 'join'; };
 NET.onopen = () => {
-  if (ONL.on) { if (ONL.guest) { ONL.joinBusy = false; ONL.lost = null; NET.send({ t: 'rejoin' }); } return; }   // (a guest coming back to the room: the host sends the whole cast again)
+  if (ONL.on) { if (ONL.guest) { ONL.joinBusy = false; ONL.lost = null; NET.send({ t: 'rejoin' }); } else ONL.inQ = null; return; }   // (inQ: a rejoining guest's numbers may start again)   // (a guest coming back to the room: the host sends the whole cast again)
   ol.err = ''; ol.joining = false; olHello(); };
 const dropWhy = () => OL_ERR.DROP + (NET.closeWhy ? ' [' + NET.closeWhy.toUpperCase() + ']' : '');
 NET.onclose = () => { if (ONL.on) { onlLinkDown(); return; } if (onlLobbyActive()) { onlLobbyLeave(dropWhy(), true); return; } ol.err = dropWhy(); ol.view = 'menu'; ol.peerTeam = null; NET.close(); };
@@ -2271,6 +2371,7 @@ function onlLobbyClick(p) {   // matchupClick for the online lobby (true: the cl
   if (inBtn(p, BALL_BTN)) { if (host) { MATCH.ball = (MATCH.ball + 1) % BALLS.length; onlSendCfg(); } return true; }
   if (SETTINGS.weather !== false && inBtn(p, EX_WX_BTN)) { if (host) { wxPickNext(); onlSendCfg(); } return true; }
   if (inBtn(p, ONL_FEEL_BTN)) { if (host) { exhibition.feel = onlFeel() === 'DELAY' ? 'PREDICT' : 'DELAY'; onlSendCfg(); } return true; }   // (CONTROL FEEL: the host's pick)
+  if (host && inBtn(p, ONL_DIFF_BTN)) { nextDiff(); return true; }
   if (inBtn(p, BACK_BTN)) { onlLobbyLeave(''); return true; }
   if (inBtn(p, EX_SET_BTN)) { settingsOpen = true; return true; }
   return false;
@@ -2343,19 +2444,19 @@ const ONL_NET = {
   logMs: 25, logGapMs: 150, logN: 8,   // online event log (FRAME TIMES only): a host frame whose game step + snapshot work runs this long, a guest stretch with no new picture this long; the worst logN are kept
   kmHold: 1.5,         // s: after the guest taps a kick meter it stays on the tapped value until the host's phase change lands (or this long)
   castKeep: 0.6,       // a line-up change where at least this share of the new list was already on the field goes as a partial cast (only the new men whole)
-  hz: 20, hzFast: 30,   // snapshots a second, host -> guest (hzFast: a kick meter, the aiming reticle, a run or any live play; hzDirect below overrides both on a clean link)
+  hz: 20, hzFast: 30,   // snapshots a second, host -> guest (hzFast: a kick meter, the aiming reticle, a run or any live play; hzClean below overrides both on a clean link)
   fastPlay: true,       // hzFast for every snap from the line-up through the whistle (the guest's presses: hot routes, the snap, his man, the throw), not only aim / kick meter / runs
   pressSnap: true, pressMin: 12,   // a guest press / release sends the next snapshot at once (after the host's frame acted on it) instead of waiting for the hz tick; pressMin = ms since the last snapshot it needs (no flood from key repeats)
   hzSlow: 10,           // ... while the link is backed up
-  trimRate: 4, trimWait: 3, trimBack: 0, trimMax: 60,   // adaptive margin: ms a second it comes down after trimWait s with nothing past the newest snapshot; trimBack = share kept when it is (0 = all of it back at once); trimMax = the most taken off
-  hzDirect: 60, directNet: 2, directHitch: 1,   // a clean link sends at the step rate: NET.link DIRECT, not backed up, the host's snapshot work under directNet ms, the guest's HITCH under directHitch / s (0 = off)
+  hzClean: 60, cleanNet: 4, cleanJit: 12,   // a clean link (direct or relayed) sends at the step rate: not backed up, the host's snapshot work under cleanNet ms and the guest's jitter under cleanJit ms (hzClean 0 = off)
+                        // (cleanNet, measured with 22 players: a laptop host ~2.5 ms a snapshot, a phone-class host (4x CPU throttle) ~8: the phone stays on the old rates)
   slowMs: 1500,         // ms the slow rate holds after a backed-up tick
   // the guest's playback clock (ONL.pt, see onlGuestStep): it stays the travel time + a margin behind the host, the margin = see delayMin.. below (the late tail of arrivals),
   // kept within delayMin..delayMax ms. It drifts there by running up to `stretch` faster / slower (steerMs: ms off for the full stretch); jumpMs off = jumps
   delayMin: 30, delayGaps: 1.5, delayMax: 220, gapK: 1.0, tailN: 60, tailQ: 0.95, tailGap: 0.5, stretch: 0.04, steerMs: 500, jumpMs: 400, dlyEase: 1.5, ahead: 0.6,   // dlyEase = 1/s the delay target eases at; ahead = clock rate while the picture runs too far ahead (never backwards); margin = max(delayMin, delayGaps gaps, gapK gaps + the tailQ quantile of the last tailN arrivals' lateness + tailGap gap)
   curve: true,          // positions on a curve that follows each snapshot's speeds (false = straight lines between snapshots, as before)
   curveFit: 0.5, curveSlack: 0.1 * YD,   // ... only when both speeds x the gap are within this share of the move made (+ slack px): a blocked / pushed man's speed isn't his movement
-  extrapMs: 40,         // ms the guest carries every move on past the newest snapshot (a late / lost one), along its speed (0 = off: no guessing at all)...
+  extrapMs: 40, extrapMax: 120,   // ms the guest carries every move on past the newest snapshot (a late / lost one), along its speed: this link's late tail + half a gap, kept within extrapMs..extrapMax (extrapMs 0 = no guessing at all)...
   extrapEase: 30,       // ... then eases to a stop over about this long
   fixMin: 0.4 * YD,     // a correction this big (a spot off from the last frame's by more than he could move) is faded out instead of popping...
   fixMs: 150,           // ... over this long (0 = off)
@@ -2450,34 +2551,44 @@ const ONL_COARSE = new Set(['vx', 'vy', 'svx', 'svy', 'rvx', 'rvy']);   // speed
 const onlRound = v => Math.abs(v) >= 10 ? Math.round(v * 10) / 10 : Math.round(v * 100) / 100;   // (a tenth of a unit is far finer than the eye: 2-3 characters a number less)
 // The host notes, per property, the snapshot number it last changed at (st.s); a snapshot then carries everything that changed since the last one the guest
 // is KNOWN to have (its ack), so a snapshot lost on the fast channel is simply covered by the next. st: v = last value (objects as JSON text), o = the slim
-// object to send again, x = properties that went away (and when), m = seen-this-tick marks, r = the last object seen for an ONL_STATIC property.
-const onlNewSt = () => ({ v: {}, s: {}, o: {}, x: {}, m: {}, r: {} });
+// object to send again, x = properties that went away (and when), n = how many properties st.v holds, r = the last object seen for an ONL_STATIC property,
+// m = seen marks, written only by the marking walk that finds what went away.
+const onlNewSt = () => ({ v: {}, s: {}, o: {}, x: {}, m: {}, r: {}, n: 0 });
 function onlNote(st, seq, k, r, o) {
-  st.m[k] = seq;
-  if (st.v[k] !== r || !(k in st.v)) { st.v[k] = r; st.s[k] = seq; if (o !== undefined) st.o[k] = o; else if (k in st.o) delete st.o[k]; if (k in st.x) delete st.x[k]; }
+  const had = k in st.v;
+  if (st.v[k] !== r || !had) { st.v[k] = r; st.s[k] = seq; if (o !== undefined) st.o[k] = o; else if (k in st.o) delete st.o[k]; if (k in st.x) delete st.x[k]; if (!had) st.n++; }
 }
+// A player is a slow-properties object (~500 own properties, most of them PLAYER_LAZY declared undefined), so every key and every write here costs: one walk
+// counts what it keeps, and only when that count is under st.n (a property went away) does a second, marking walk find which.
 function onlDelta(p, pm, st, seq) {   // pm: Map(player -> index)
-  for (const k in p) {   // (for-in, no key array: a player carries ~230 PLAYER_LAZY props declared undefined, skipped first)
-    const v = p[k];
+  if (onlWalk(p, pm, st, seq, false) === st.n) return;
+  onlWalk(p, pm, st, seq, true);
+  for (const k in st.v) if (st.m[k] !== seq) { delete st.m[k]; delete st.v[k]; delete st.s[k]; delete st.o[k]; delete st.r[k]; st.x[k] = seq; st.n--; }
+}
+function onlWalk(p, pm, st, seq, mark) {   // notes every property the guest gets, returns how many
+  let n = 0;
+  const ks = Object.keys(p);   // (measured on a live host: a slow object's keys come out of Object.keys ~25% faster than out of for-in, which re-checks each key)
+  for (let i = 0; i < ks.length; i++) {
+    const k = ks[i], v = p[k];
     if (v === undefined) continue;
     if (k[0] === '_' && k[1] === '_') continue;
     if (ONL_HOST_ONLY.has(k)) continue;
     let r, o;
     if (v !== null && typeof v === 'object') {
       if (ONL_STATIC.has(k)) {
-        if (st.r[k] === v && k in st.o) { st.m[k] = seq; continue; }   // (the same object as last tick: nothing to slim or compare)
+        if (st.r[k] === v && k in st.o) { n++; if (mark) st.m[k] = seq; continue; }   // (the same object as last tick: nothing to slim or compare)
         st.r[k] = v; o = k === 'src' ? onlSrcOut(v, pm) : slim(v, pm);
       } else o = slim(v, pm);
       if (o === undefined) continue; r = JSON.stringify(o);
     }
     else {
-      if (typeof v === 'function' || v === undefined) continue;
+      if (typeof v === 'function') continue;
       r = typeof v === 'number' ? (v === v && Math.abs(v) !== Infinity ? (ONL_COARSE.has(k) ? Math.round(v) : onlRound(v)) : null) : v;
     }
-    onlNote(st, seq, k, r, o);
+    onlNote(st, seq, k, r, o); n++; if (mark) st.m[k] = seq;
   }
-  { const sx = p.src && p.src.tier === 'X' && p.src.xf; if (sx) { const o = slim(sx); onlNote(st, seq, 'sxf', JSON.stringify(o), o); } }   // (a Star Factor's state: the one part of src that moves mid-play)
-  for (const k in st.m) if (st.m[k] !== seq) { delete st.m[k]; delete st.v[k]; delete st.s[k]; delete st.o[k]; delete st.r[k]; st.x[k] = seq; }
+  { const sx = p.src && p.src.tier === 'X' && p.src.xf; if (sx) { const o = slim(sx); onlNote(st, seq, 'sxf', JSON.stringify(o), o); n++; if (mark) st.m.sxf = seq; } }   // (a Star Factor's state: the one part of src that moves mid-play)
+  return n;
 }
 function onlSince(st, base) {   // [ { changed since snapshot `base` }, [ gone since ] or 0 ]
   const set = {}; let del = 0;
@@ -2618,9 +2729,9 @@ function onlHostTick() {
   // folded into the next. Input and sound events still go through)
   let backed = false;
   try { const dc = NET.conn && NET.conn.dataChannel, fc = NET.fast; backed = !!((dc && dc.bufferedAmount > ONL_BACKLOG) || (fc && fc.bufferedAmount > ONL_BACKLOG)); } catch (e) {}
-  if (backed) ONL.slowUntil = now + ONL_NET.slowMs;
-  const fastW = onlKickerSets() || aim || onlRunLive() || (ONL_NET.fastPlay && onlPlayLive()), slowW = now < (ONL.slowUntil || 0), dir = !slowW && onlDirectOk(now);
-  const gap = 1000 / (dir ? ONL_NET.hzDirect : fastW ? ONL_NET.hzFast : slowW ? ONL_NET.hzSlow : ONL_NET.hz);   // (a kick meter / aim in progress: faster, so it stays smooth; a clean direct link: every step, onlDirectOk)
+  if (backed) { if (now >= (ONL.slowUntil || 0)) ONL.slowN = (ONL.slowN || 0) + 1; ONL.slowUntil = now + ONL_NET.slowMs; }   // (slowN: times the slow rate began, SLOW on the host's FRAME TIMES line)
+  const fastW = onlKickerSets() || aim || onlRunLive() || (ONL_NET.fastPlay && onlPlayLive()), slowW = now < (ONL.slowUntil || 0), dir = !slowW && onlCleanOk(now);
+  const gap = 1000 / (dir ? ONL_NET.hzClean : fastW ? ONL_NET.hzFast : slowW ? ONL_NET.hzSlow : ONL_NET.hz);   // (a kick meter / aim in progress: faster, so it stays smooth; a clean direct link: every step, onlDirectOk)
   const press = ONL.pressNow && now - ONL.snapAt >= ONL_NET.pressMin;   // (a guest press since the last snapshot: this frame already acted on it, send now)
   if (now - ONL.snapAt < gap - 2 && !press) return;
   ONL.pressNow = false;
@@ -2630,7 +2741,7 @@ function onlHostTick() {
   if (backed) return;
   const ps = allPlayers(), key = ps.map(p => p.__id || (p.__id = ++ONL.nid)).join(',');
   const pm = new Map(); for (let i = 0; i < ps.length; i++) pm.set(ps[i], i);   // (player -> index, once a tick: slim looked each nested object up with indexOf)
-  if (key !== ONL.castKey) onlHostCast(ps, pm, key);
+  const cast = key !== ONL.castKey; if (cast) onlHostCast(ps, pm, key);
   perfU('u.net.cast');
   const seq = ++ONL.seq, base = Math.max(ONL.ack || 0, ONL.castSeq || 0, ONL.relSeq || 0);   // (what the guest surely has: its last ack, the cast, or the last snapshot that went on the reliable channel)
   const d = [], x = []; let gone = false;
@@ -2645,13 +2756,14 @@ function onlHostTick() {
   if (gone) m.x = x;
   if (!NET.sendFast(m)) ONL.relSeq = seq;
   perfU('u.net.send');
-  { const w = performance.now() - now; ONL.uNetAvg = ONL.uNetAvg == null ? w : ONL.uNetAvg * 0.95 + w * 0.05; }   // (this tick's own work: onlDirectOk)
+  if (!cast) { const w = performance.now() - now; ONL.uNetAvg = ONL.uNetAvg == null ? w : ONL.uNetAvg * 0.95 + w * 0.05; }   // (a snapshot's own work, for onlCleanOk; a cast tick is left out: it is sent once a new cast whatever the rate)
 }
-// snapshots at the step rate (ONL_NET.hzDirect) only on a clean link: DIRECT, neither channel backed up (the caller checks the slow rate), the host's own
-// snapshot work under directNet ms on average, and the guest's last report (under 5 s old) with HITCH under directHitch a second
-function onlDirectOk(now) {
-  if (!ONL_NET.hzDirect || NET.link !== 'DIRECT' || (ONL.uNetAvg || 0) >= ONL_NET.directNet) return false;
-  const G = ONL.gStat; return !(G && now - G.at < 5000 && (G.hi || 0) >= ONL_NET.directHitch);
+// snapshots at the step rate (ONL_NET.hzClean) on a link that behaves cleanly, whatever its route: neither channel backed up (the caller checks the slow
+// rate), the host's own snapshot work under cleanNet ms on average, and the guest's last report (under 5 s old) with jitter under cleanJit ms. The guest's
+// HITCH is not asked: its bursts come from a stalled page, which sends nothing at any rate, so a slower rate only adds latency
+function onlCleanOk(now) {
+  if (!ONL_NET.hzClean || (ONL.uNetAvg || 0) >= ONL_NET.cleanNet) return false;
+  const G = ONL.gStat; return !(G && now - G.at < 5000 && (G.jit || 0) >= ONL_NET.cleanJit);
 }
 // guest: the cast arrives whole (everyone's properties), after which snapshots are deltas on it
 function onlGotCast(m) {
@@ -2772,7 +2884,7 @@ function onlDelayTarget() {
   const sp = ONL_NET.spreadK * (ONL.hgDev || 0), hi = Math.max(ONL_NET.delayMax, Math.min(ONL_NET.spreadCap, ONL_NET.delayMax + sp));   // (an unevenly sending host needs a deeper buffer, or the picture runs out and guesses ahead)
   const gap = ONL.gapAvg || 1000 / ONL_NET.hz, tail = (ONL.tail || 0) + ONL_NET.tailGap * gap;   // (the late tail + half a gap, not 2 x the mean jitter)
   const fl = Math.max(ONL_NET.delayMin, ONL_NET.delayGaps * gap);
-  return (ONL.tr || 0) + Math.max(fl, Math.min(hi, ONL_NET.gapK * gap + tail + sp) - (ONL.mTrim || 0));   // (mTrim: the adaptive trim, onlTrimTick)
+  return (ONL.tr || 0) + Math.max(fl, Math.min(hi, ONL_NET.gapK * gap + tail + sp));
 }
 const onlHerm = (p0, m0, p1, m1, t) => { const t2 = t * t, t3 = t2 * t; return (2 * t3 - 3 * t2 + 1) * p0 + (t3 - 2 * t2 + t) * m0 + (-2 * t3 + 3 * t2) * p1 + (t3 - t2) * m1; };
 // guest, every frame: the state at the playback clock, positions on a curve between the two snapshots around it
@@ -2795,9 +2907,10 @@ function onlGuestStep() {
   while (buf.length > 2 && buf[1].at <= rt) { const e = buf.shift(); if (!e.ap) onlApply(e, ps); }
   const a = buf[0], b = buf[1], span = b ? b.at - a.at : 0;
   let t = b && span > 0 ? Math.max(0, (rt - a.at) / span) : 0, past = 0;
-  // (past the newest snapshot: carry on along the newest speeds for up to extrapMs, then ease to a stop. past = eased game seconds beyond b)
+  // (past the newest snapshot: carry on along the newest speeds for as long as this link's snapshots are usually late (onlExtrapMs), then ease to a stop.
+  //  past = eased game seconds beyond b)
   const cr = b && span > 0 ? Math.max(0, Math.min(2, (b.c - a.c) / (span / 1000))) : 1;   // (game seconds per real second: slow motion)
-  if (t > 1) { const ms = rt - b.at, E = ONL_NET.extrapMs, ez = ONL_NET.extrapEase, e = E <= 0 ? 0 : ms < E ? ms : E + (ez > 0 ? ez * (1 - Math.exp(-(ms - E) / ez)) : 0); past = e / 1000 * cr; t = 1; }
+  if (t > 1) { const ms = rt - b.at, E = onlExtrapMs(), ez = ONL_NET.extrapEase, e = E <= 0 ? 0 : ms < E ? ms : E + (ez > 0 ? ez * (1 - Math.exp(-(ms - E) / ez)) : 0); past = e / 1000 * cr; t = 1; }
   const S = ONL.st, ext = rt > ne.at;
   const g = a.g, L = (p, q, k) => p + (q - p) * k, A = a.pos, B = b && b.pos, VA = a.vel, VB = b && b.vel, NA = a.an, NB = b && b.an;
   if (!a.ap) onlApply(a, ps);
@@ -2922,14 +3035,12 @@ function onlGuestStep() {
       Object.assign(S, { t0: now, f: 0, ex: 0, sn: 0, sl: 0, hi: 0, gSum: 0, gN: 0, gMax: 0, bSum: 0, bN: 0, rMin: Infinity, rMax: -Infinity });
     }
   }
-  ONL.extPrev = ext; onlTrimTick(now, dtR, ext || hitchMen > 0);
+  ONL.extPrev = ext;
 }
-// the margin comes down while the picture has stayed inside the snapshots for trimWait s (trimRate ms a second), and goes back up at once
-// (to trimBack of itself) the first frame it runs past the newest one
-function onlTrimTick(now, dtR, bad) {
-  const N = ONL_NET; if (!N.trimRate) { ONL.mTrim = 0; return; }
-  if (bad || ONL.calmAt == null) { ONL.calmAt = now; if (bad) ONL.mTrim = (ONL.mTrim || 0) * N.trimBack; return; }
-  if (now - ONL.calmAt > N.trimWait * 1000) ONL.mTrim = Math.min(N.trimMax, (ONL.mTrim || 0) + N.trimRate * dtR);
+// ms the guest carries moves on past the newest snapshot: the late tail of this link's arrivals + half a gap, within extrapMs..extrapMax (0 = off)
+function onlExtrapMs() {
+  const N = ONL_NET; if (N.extrapMs <= 0) return 0;
+  return Math.min(N.extrapMax, Math.max(N.extrapMs, (ONL.tail || 0) + 0.5 * (ONL.gapAvg || 1000 / N.hz)));
 }
 const onlStNew = () => ({ t0: performance.now(), f: 0, ex: 0, sn: 0, sl: 0, hi: 0, rMin: Infinity, rMax: -Infinity, gSum: 0, gN: 0, gMax: 0, bSum: 0, bN: 0, ahead: 0, show: null });   // ONL.st: the guest's smoothness counters
 // The guest's own player answers his keys at once: he is drawn ahead of the host's (late) picture by where the held keys take him in the time the picture is
@@ -3108,9 +3219,23 @@ function onlGuestPtr(m) {
 }
 // the guest's press ends without a throw: the offline pointercancel's aim = null (no pointerup, so nothing is released)
 function onlGuestCancel() { ONL.gDown = false; aim = null; }
+// the guest's presses and releases ride both channels (onlSendIn), so they can arrive twice and out of order. Per stream (a key code, the pointer) they apply in
+// q order: one older than the newest applied is a stale copy and dropped; a release (p = its press's q) that beats its press waits for it.
+function onlInOrder(m, sk, fn) {
+  if (m.q == null) { fn(m); return; }
+  const O = ONL.inQ || (ONL.inQ = {}), S = O[sk] || (O[sk] = { last: 0, wait: null });
+  if (m.q <= S.last) return;
+  if (m.p != null && m.p > S.last) { if (!S.wait || m.q > S.wait.q) S.wait = m; return; }
+  S.last = m.q; fn(m);
+  const w = S.wait; if (w) { if (w.p === S.last) { S.wait = null; S.last = w.q; fn(w); } else if (w.p < S.last) S.wait = null; }
+}
 function onlHandleInput(m) {
   if (!ONL.host || !ONL.on) return;
-  if (m.k === 'kd' && m.q != null) { const Q = ONL.kqSeen || (ONL.kqSeen = new Set()); if (Q.has(m.q)) return; Q.add(m.q); if (Q.size > 64) Q.delete(Q.values().next().value); }   // (the same press on the other channel)
+  if (m.k === 'kd' || m.k === 'ku') { onlInOrder(m, m.c, onlHandleIn1); return; }
+  if (m.k === 'pd' || m.k === 'pu' || m.k === 'pc') { onlInOrder(m, '_ptr', onlHandleIn1); return; }
+  onlHandleIn1(m);
+}
+function onlHandleIn1(m) {
   if (m.k === 'kd' || m.k === 'pd') ONL.inputAt.guest = performance.now();   // (AFK: the guest is there)
   if ((m.k === 'kd' || m.k === 'pd') && m.l != null) { const l = +m.l; ONL.gLag = Math.max(0, Math.min(ONL_NET.lagMax, isFinite(l) && l >= 0 && l <= ONL_NET.lagBad ? l : (NET.ping || 0) / 2 + ONL_NET.lagFall)); }   // (how late the guest's picture was when he pressed: lag compensation)
   if (m.k === 'st') { ONL.gStat = { ...m, at: performance.now() }; return; }   // (the guest's readout numbers, shown on the host's FRAME TIMES)
@@ -3148,12 +3273,15 @@ function onlDelayKey(e) {   // true: this host key was taken and will be replaye
   setTimeout(() => window.dispatchEvent(new KeyboardEvent(e.type, o)), ONL_NET.inDelayMs);
   return true;
 }
+// a guest press / release goes on both channels: a lost or held-up packet on the reliable one no longer delays it (the host keeps the first, onlInOrder)
+function onlSendIn(m) { NET.send(m); if (NET.fast && NET.fastOk) NET.sendFast(m); }
+function onlKeyUpSend(code) { const mc = ONL.gHeld[code], H = ONL.gHq || {}; delete ONL.gHeld[code]; onlSendIn({ t: 'in', k: 'ku', c: mc, q: ONL.kq = (ONL.kq || 0) + 1, p: H[code] }); delete H[code]; }
 window.addEventListener('keydown', e => {
   if (!ONL.on || results || onlLocalUi()) return;
   if (ONL.guest) {
     if (!onlKeyOk(e)) return;
     e.preventDefault(); e.stopImmediatePropagation();
-    if (!ONL.gHeld[e.code]) { const mc = onlKeyOut(e.code); ONL.gHeld[e.code] = mc; (ONL.gSrc = ONL.gSrc || {})[e.code] = heldEv ? heldEv.src : 'kb'; onlSendKm(); const km = { t: 'in', k: 'kd', c: mc, l: onlMyLag(), q: ONL.kq = (ONL.kq || 0) + 1 }; NET.send(km); if (NET.fast && NET.fastOk) NET.sendFast(km); }   // (a press goes on both channels, the host keeps the first: q)   // (mc: left / right as the host's screen has them)
+    if (!ONL.gHeld[e.code]) { const mc = onlKeyOut(e.code); ONL.gHeld[e.code] = mc; (ONL.gSrc = ONL.gSrc || {})[e.code] = heldEv ? heldEv.src : 'kb'; onlSendKm(); const q = ONL.kq = (ONL.kq || 0) + 1; (ONL.gHq = ONL.gHq || {})[e.code] = q; onlSendIn({ t: 'in', k: 'kd', c: mc, l: onlMyLag(), q }); }   // (both channels, the host keeps the first: q; gHq = the press's q, sent with its release)   // (mc: left / right as the host's screen has them)
   } else if (ONL.host) {
     if (e.isTrusted) ONL.inputAt.host = performance.now();
     if (e.code === 'Escape') { e.preventDefault(); e.stopImmediatePropagation(); if (!e.repeat) onlPauseToggle('host'); }   // (the pause key: the online pause menu, not the offline one)
@@ -3164,9 +3292,9 @@ window.addEventListener('keydown', e => {
 window.addEventListener('keyup', e => {
   if (ONL.on && ONL.host && onlDelayKey(e)) { e.stopImmediatePropagation(); return; }   // (DELAY: the release waits as long as the press did, so the order holds)
   if (!ONL.on || !ONL.guest || results || onlLocalUi()) return;
-  if (ONL.gHeld[e.code]) { const mc = ONL.gHeld[e.code]; delete ONL.gHeld[e.code]; NET.send({ t: 'in', k: 'ku', c: mc }); e.stopImmediatePropagation(); }
+  if (ONL.gHeld[e.code]) { onlKeyUpSend(e.code); e.stopImmediatePropagation(); }
 }, true);
-window.addEventListener('blur', () => { if (ONL.on && ONL.guest) { const S = ONL.gSrc || {}; for (const c of Object.keys(ONL.gHeld)) if ((S[c] || 'kb') === 'kb') { NET.send({ t: 'in', k: 'ku', c: ONL.gHeld[c] }); delete ONL.gHeld[c]; } } });   // (a blur lets go of the keyboard's keys only: the stick's thumb is still down)
+window.addEventListener('blur', () => { if (ONL.on && ONL.guest) { const S = ONL.gSrc || {}; for (const c of Object.keys(ONL.gHeld)) if ((S[c] || 'kb') === 'kb') onlKeyUpSend(c); } });   // (a blur lets go of the keyboard's keys only: the stick's thumb is still down)
 for (const [type, k] of [['pointerdown', 'pd'], ['pointermove', 'pm'], ['pointerup', 'pu']]) window.addEventListener(type, e => {
   if (!ONL.on || results || !e.isTrusted || (onlLocalUi() && !ONL.lost)) return;
   const p = pointerPos(e);
@@ -3182,7 +3310,7 @@ window.addEventListener('contextmenu', e => {
 function onlBeginMatch(c, asHost) {   // c: what the lobby settled on (teams, uniforms, ball, weather); both devices run this on PLAY
   if (ONL.on || !onlLobbyActive()) return;
   ONL.host = !!asHost; ONL.guest = !asHost;
-  ONL.on = true; ONL.gView = null; ONL.vSentAt = 0; ONL.gHP = null; ONL.buf = []; ONL.full = []; ONL.gPrev = null; ONL.st = onlStNew(); ONL.pt = null; ONL.ptHi = null; ONL.dly = null; ONL.evQ = []; ONL.tr = null; ONL.lateS = []; ONL.tail = 0; ONL.mTrim = 0; ONL.calmAt = null; ONL.kqSeen = null; ONL.kq = 0; ONL.extPrev = false; ONL.uNetAvg = null; ONL.gapAvg = 0; ONL.jit = 0; ONL.hgDev = 0; ONL.lastArr = 0; ONL.lastH = null; ONL.pred = null; ONL.predOff = false; ONL.pq = 0; ONL.gQ = 0; ONL.castKey = ''; ONL.slRef = undefined; ONL.slGot = -1; ONL.gHeld = {}; ONL.gSrc = {}; ONL.gDown = false; ONL.seq = 0;
+  ONL.on = true; ONL.gView = null; ONL.vSentAt = 0; ONL.gHP = null; ONL.buf = []; ONL.full = []; ONL.gPrev = null; ONL.st = onlStNew(); ONL.pt = null; ONL.ptHi = null; ONL.dly = null; ONL.evQ = []; ONL.tr = null; ONL.lateS = []; ONL.tail = 0; ONL.slowN = 0; ONL.inQ = null; ONL.kqSeen = null; ONL.kq = 0; ONL.extPrev = false; ONL.uNetAvg = null; ONL.gapAvg = 0; ONL.jit = 0; ONL.hgDev = 0; ONL.lastArr = 0; ONL.lastH = null; ONL.pred = null; ONL.predOff = false; ONL.pq = 0; ONL.gQ = 0; ONL.castKey = ''; ONL.slRef = undefined; ONL.slGot = -1; ONL.gHeld = {}; ONL.gSrc = {}; ONL.gDown = false; ONL.seq = 0;
   ONL.feel = c.fl === 'DELAY' ? 'DELAY' : 'PREDICT'; if (ONL.feel === 'DELAY') { ONL.predOff = true; ONL.predWhy = 'CONTROL FEEL: DELAY'; }   // (CONTROL FEEL: DELAY = no prediction on the guest; the host's own keys wait ONL_NET.inDelayMs, onlDelayKey)
   ONL.gLag = 0; ONL.gStat = null; ONL_HIST.length = 0;
   ONL.savedSimDef = SETTINGS.simDefense; SETTINGS.simDefense = false;   // (defense is always played: the saved setting is ignored, and never written back)
@@ -3473,6 +3601,7 @@ function drawOnline() {
     ctx.lineTo(back.x + 42, back.y + 60); ctx.closePath(); ctx.fill();
   });
   const dots = '.'.repeat(1 + Math.floor(performance.now() / 400) % 3);
+  if (NET.relayMenu) olText(NET.relayMenu === 'ok' ? 'RELAY READY' : 'NO RELAY: SAME WI-FI ONLY', W / 2, 700, 18, RES.dim);   // (from relayWarm's answer)
   if (ol.view === 'menu') {
     menuBtn(OL.host, 'HOST GAME', RES.bright, 32); menuBtn(OL.join, 'JOIN GAME', RES.bright, 32);
   } else if (ol.view === 'host') {
@@ -3490,7 +3619,7 @@ function drawOnline() {
     const shown = (ol.input + (ol.joining ? '' : '_')).padEnd(4, ' ').slice(0, 4);
     olText(shown.split('').join(' '), W / 2, 200, 100, RES.line);
     for (const k of OL.keys) menuBtn(k, k.ch === '<' ? 'DEL' : k.ch, RES.bright, k.ch === '<' ? 20 : 30, undefined, !ol.joining);
-    if (ol.joining) { olText('CONNECTING' + dots, W / 2, 262, 24, RES.line); menuBtn(OL.cancel, 'CANCEL', RES.bright, 24); }   // (right under the code)
+    if (ol.joining) { olText((NET.joinTry ? 'TRYING AGAIN' : 'CONNECTING') + dots, W / 2, 262, 24, RES.line); menuBtn(OL.cancel, 'CANCEL', RES.bright, 24); }   // (right under the code)
     else {
       menuBtn(OL.go, 'JOIN', ol.input.length === 4 ? IN_GAME_PAPER.green : RES.bright, 32, undefined, ol.input.length === 4);
       menuBtn(OL.paste, 'PASTE', RES.bright, 22);
@@ -3536,7 +3665,7 @@ function drawNetBadge() {   // the connection readout in a corner of an online g
   if (!NET.conn || !NET.conn.open || results || !ONL.on) return;
   if (SETTINGS.hideTools) return;   // (the ms / DIRECT / RELAY readout is a debug tool: only with the extra tools shown; the bookkeeping above keeps running)
   const pz = !!(ONL.pz || (ONL.view && ONL.view.pz)), bad = NET.ping > NET_CFG.unstableRtt;
-  let t = (NET.ping ? Math.round(NET.ping) : '--') + ' ms' + (NET.link ? '  ' + NET.link : '');
+  let t = (NET.ping ? Math.round(NET.ping) : '--') + ' ms' + (NET.link ? '  ' + NET.link : '') + (pz && NET.link === 'RELAY' && NET.linkInfo ? ' ' + (NET.linkInfo.relayProto || NET.linkInfo.proto || '').toUpperCase() : '');
   if (pz) t += `  ${Math.round(NET.kbps)} kB/s  ${NET.fms ? Math.round(1000 / NET.fms) : '--'} FPS${NET.fast && NET.fastOk ? '  FAST' : ''}${typeof liteOn === 'function' && liteOn() ? (liteSlow ? '  LITE+' : '  LITE') : ''}`;
   if (bad) t += pz ? '  UNSTABLE CONNECTION' : '  UNSTABLE';
   ctx.save(); ctx.font = `bold ${pz ? 14 : 12}px monospace`; ctx.textAlign = 'right'; ctx.textBaseline = 'middle'; ctx.globalAlpha = pz ? 1 : NET_BADGE.alpha;
@@ -3553,7 +3682,7 @@ function drawNetBadge() {   // the connection readout in a corner of an online g
   }
   const G = ONL.host && SETTINGS.perfHud && ONL.gStat;   // (host: the guest's numbers, sent every 2 s; grey once they're stale)
   if (G) {
-    const t3 = `GUEST  LAG ${G.lag}  GAP ${G.gap}  JIT ${G.jit}  AHEAD ${G.ah}  EXT ${G.ex}/s  HITCH ${G.hi != null ? G.hi : '--'}/s  SNAP ${G.sn}/s  ${G.fps} FPS  COMP ${ONL_NET.lagComp ? Math.round(ONL.gLag || 0) : 'OFF'}${ONL.feel === 'DELAY' ? '  DELAY' : ''}`;
+    const t3 = `GUEST  LAG ${G.lag}  GAP ${G.gap}  JIT ${G.jit}  AHEAD ${G.ah}  EXT ${G.ex}/s  HITCH ${G.hi != null ? G.hi : '--'}/s  SNAP ${G.sn}/s  ${G.fps} FPS  COMP ${ONL_NET.lagComp ? Math.round(ONL.gLag || 0) : 'OFF'}${ONL.feel === 'DELAY' ? '  DELAY' : ''}  SLOW ${ONL.slowN || 0}`;
     const w3 = ctx.measureText(t3).width + 16, y3 = pz ? y - 24 : y + 20;
     ctx.fillStyle = 'rgba(0,0,0,0.55)'; ctx.fillRect(x - w3, y3, w3, pz ? 22 : 18);
     ctx.fillStyle = now - G.at > 5000 ? '#8a8a8a' : '#cfe8ff'; ctx.fillText(t3, x - 8, y3 + (pz ? 11 : 9));
@@ -3566,13 +3695,15 @@ function drawNetBadge() {   // the connection readout in a corner of an online g
 }
 // the online lobby's extras (drawn by drawMatchup): CONTROL FEEL (host picks, both see it) and a pencil note when the link is relayed or weak
 const ONL_FEEL_BTN = { x: 806, y: 646, w: 212, h: 44 };   // (between the GAME NOTES strip and KICKOFF)
+const ONL_DIFF_BTN = { x: W / 2 - 125, y: 134, w: 250, h: 28 };   // the host's difficulty flames (a click = the next preset; the settings gear has the sliders)
 function drawOnlLobbyExtras() {
   ctx.save(); ctx.fillStyle = RES.dim; ctx.textAlign = 'center'; ctx.textBaseline = 'middle'; ctx.font = 'bold 14px monospace';
   ctx.fillText('CONTROL FEEL', ONL_FEEL_BTN.x + ONL_FEEL_BTN.w / 2, 630); ctx.restore();
   menuBtn(ONL_FEEL_BTN, onlFeel(), RES.bright, 20, undefined, onlHostOnly());
+  if (onlHostOnly()) drawFlameMeter(ONL_DIFF_BTN, performance.now());   // (only the host's game reads it)
   const relay = NET.link === 'RELAY', weak = NET.ping > NET_CFG.unstableRtt;
   if (!relay && !weak) return;
-  const t = weak ? 'WEAK CONNECTION: EXPECT SOME LAG' : 'RELAYED CONNECTION: EXPECT A LITTLE LAG';
+  const t = weak ? 'WEAK CONNECTION: EXPECT SOME LAG' : ONL_WHY_TXT[NET.linkWhy] || 'RELAY: DIFFERENT NETWORKS';
   ctx.save(); ctx.translate(455, 598); ctx.rotate(-0.012);
   ctx.font = 'bold 15px monospace'; ctx.textAlign = 'center'; ctx.textBaseline = 'middle';
   ctx.fillStyle = weak ? '#c0392b' : '#a8741a'; ctx.fillText(t, 0, 0);

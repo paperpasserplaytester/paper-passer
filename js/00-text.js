@@ -996,6 +996,76 @@ const DRAFT_SCHOOLS = ['BAYOU STATE', 'GREAT LAKES TECH', 'NORTH PRAIRIE', 'COAS
   'CEDAR FALLS STATE', 'GULF SHORE', 'HIGH PLAINS', 'MILL CREEK', 'CANYON STATE', 'LAKESHORE', 'EAST TIMBER', 'COPPER MOUNTAIN', 'RIVERBEND', 'STONE HARBOR', 'BLUE MESA', 'WEST DELTA', 'GRANITE STATE TECH',
   'MAGNOLIA', 'SILVER LAKE', 'FORT ASH', 'PALMETTO BAY', 'BIG SKY NORTH', 'CAPITAL CITY', 'THREE RIVERS', 'SAGEBRUSH', 'MAPLE GROVE', 'SOUTH RIDGE', 'TIDEWATER', 'ELK RAPIDS', 'SUNCOAST', 'BLACK HILLS TECH', 'WINDWARD'];
 const CHANGELOG = [
+  { v: "v0.92", secs: [
+    ["DIFFICULTY YOU CAN FEEL", [
+      "Every preset step is felt now: ROOKIE sits halfway between DOODLE and PRO, the sliders reach further on the easy side, and the hard side gets tougher through smarter play (reads, reactions, routes, calls), not luckier dice.",
+      "Fixed: on hard the CPU's run blocking got worse and its runners lost their break-tackle edge. A harder level now makes the CPU offense better on every play.",
+      "Easier passing on the easy levels: fewer wild throws on the run, across your body and under pressure, and a new CPU PASS RUSH SPEED slider slows their rush a little.",
+      "CPU SPEED now follows the presets and adaptive, from 0.9x on DOODLE to 1.2x on PLAYBOOK LEGEND. PLAYER and CPU SPEED go up to 1.5x, fast players included.",
+      "Your CUSTOM sliders are kept when you try a preset: press CUSTOM again and they're all back.",
+      "Speed sliders show EASY and HARD on the right ends.",
+      "Star Factors: separate sliders for your stars and the CPU's, the tip shows the live number of plays needed, and the hidden rules are gone (a cap on stars at once, the slower comeback after a knockout, the drain on a turnover)."
+    ]],
+    ["HONEST INTERCEPTIONS", [
+      "Fixed: a pick could fling your defender yards through the air to the ball. A leap now keeps the momentum it left with: the ball has to come near his hands, then he can only reach and lean a little for it."
+    ]],
+    ["BACKS WHO READ THE RUN", [
+      "Running backs read every run like the real thing: they press the hole, watch the right man for the play, and make one clean cut. Inside zone, stretch, duo, power, counter, trap, toss, draw and the goal-line dive each have their own read. Sharper backs decide earlier."
+    ]],
+    ["GAME SPEED THAT WORKS", [
+      "Fixed: any GAME SPEED other than 1.0x broke every play (players crawling at 0.9x, kickoffs landing with nobody near). The slider now scales the players evenly."
+    ]],
+    ["SHARPER TUTORIAL NOTES", [
+      "Fixed: a lesson sometimes ignored the move you just did. A quick tap of stiff arm or truck, or a spin, hurdle or dive that ended in the tackle, now counts.",
+      "Fixed: the trade tutorial lit up empty spots on the board. It now points at the real cards, rows and tabs.",
+      "Fixed: the pregame show could start on a bare loading backdrop while the stadium was still being built behind it. The stadium starts loading the moment you leave the menu.",
+      "Fixed: \"Got it!\" and every coach's toast flashed for one frame; they stay up now. Tapped keys light on the board, and a done camp rep shows its green check.",
+      "Reminders show before the snap and go when the play starts. High and low ball reminders moved before the snap too.",
+      "The blitz tip shows only when a red arrow is on the field and points at the blitzer. 4th down says Punt it when only PUNT is there, and the hand and label sit on the button.",
+      "Fixed: some notes drew their control twice. The runner's ring stays steady in a camp rep."
+    ]],
+    ["EDGE RUSH", [
+      "Fixed: an edge rusher and his blocker could slide up the field together past the QB. Once he's level with the QB he works back at him, and the blocker stays in front of him instead of on top of him."
+    ]]
+  ] },
+  { v: "v0.91", secs: [
+    ["ONLINE THAT CONNECTS", [
+      "Joining across two networks is far more reliable: the relay list loads when you open ONLINE, a failed link tries again by itself, and a link that never opened no longer closes the host's room or says OPPONENT DISCONNECTED.",
+      "Clearer errors: CAN'T REACH THE RELAY or THIS NETWORK BLOCKS GAME LINKS instead of always blaming the Wi-Fi. The online library now ships with the game.",
+      "The lobby says why a link is relayed: same Wi-Fi keeping devices apart, different networks, or a network that blocks fast links. DEBUG > LINK can force the relay to test it.",
+      "A relayed link plays like a direct one: a clean relay now gets every snapshot, the picture keeps its safety margin, players keep moving through a late snapshot instead of freezing, and key releases and taps can't get stuck behind a lost packet. The host builds each snapshot faster, so a laptop host now actually sends every snapshot.",
+      "FAKE LAG adds RELAY and CELL, with cellular-style hiccups.",
+    ]],
+    ["SCRIMMAGE GUESTS", [
+      "ALL-STARS on the scrimmage board: play the AFC or NFC ALL-STARS, the 32 best of that conference from the rosters in play, on either side.",
+      "CUSTOM plays any team from your workshop binders. Binders that are not full yet show what they still need.",
+      "A guest only borrows that side's team for the scrimmage: it goes back the moment you switch teams or leave. Not online, never in franchise games.",
+      "Team names show a custom team's own abbreviation instead of the slot's."
+    ]],
+    ["SPECIAL TEAMS AND SIMS", [
+      "SIM works before the snap on every special teams play: field goals, extra points, your punts and their punts. The kick is simulated, then the sim you picked runs.",
+      "Field goal and extra point protection holds its men until the kick is on its way: a slow kick no longer hands the rush a block. Blocks come from a rusher beating his man clean, and those are rarer too.",
+      "The computer's kicker works like a real operation: set, snapped and kicked in about a second and a half. Fixed: it sometimes took forever to kick, or never kicked at all.",
+      "Fixed: NEXT OFFENSE DRIVE before their kickoff simulated your own drive. Now only the kickoff is simulated and you get the ball.",
+    ]],
+    ["ON THE FIELD", [
+      "Your receivers and quarterback never change your routes on their own. Only the computer's offense makes blitz hot routes.",
+      "The FB RUN ring is gone when it would sit on top of the RUN or PASS ring.",
+      "Celebrations no longer play tackle sounds, grunts or yells.",
+      "No more FLYING TO THE PYLON callout over the catcher's head.",
+      "Fixed: a ball dropped on the turf behind a celebrating player was drawn on top of him.",
+      "Fixed: the announcers said a team was going for it before it decided to punt. The fourth-down call waits on the coach now.",
+    ]],
+    ["MENUS", [
+      "Online: the host picks the difficulty in the lobby, flames or custom sliders in settings.",
+      "The result screen leads with your team: BEARS TOP RAVENS or BEARS FALL TO RAVENS, next to your logo.",
+      "Facilities: each building's long text moved behind a MORE popup.",
+      "The recovery room shows player cards instead of name lists, with far less text.",
+      "Fewer popups after a week: league news, scouting, facilities, staff and job market news come in one THIS WEEK card.",
+      "The roster's EDIT menu buttons animate on hover, and clicks no longer go through to the roster behind it.",
+      "Editing a team in the workshop is quiet: no sound effects.",
+    ]],
+  ] },
   { v: "v0.90", secs: [
     ["A LEAGUE THAT RISES AND FALLS, AND PLAYSTYLES", [
       "New franchises start with fewer sure-fire stars, and draft classes hold fewer big ceilings: a five-star prospect is a real find.",
@@ -3971,10 +4041,10 @@ const ANN_MORE = {
     B: 'Sticks are right there.|Quick throw beats this look.|Find the soft spot.|Drive lives or dies here.|Has to be on time.|Middle of the field opens.|Get it past the marker.|Classic third down call.|Ball out fast here.|Pressure might be coming.|A slant would do it.|Convert and keep rolling.' },
   sit_3l: { A: 'Third and long.|Third and a mile.|Long way to go.|Third and forever.|Long third down.|Deep hole now.|Third and lots.|Tough third down.|Third and ugly.|Big ask here.|Third and plenty.|Third down, way back.',
     B: 'Defense pins its ears back.|Rush is coming for sure.|Need a big chunk.|Play for the punt maybe.|Throw it past the sticks.|Hard spot for any offense.|Screen would not surprise me.|Protection has to hold.|They put themselves here.|Some throw underneath, some take shots.|Down and distance favors the defense.|Long odds right here.' },
-  sit_4s: { A: 'Going for it!|Fourth and short!|They stay out there!|Fourth down try!|Gamble time!|No punt here!|Fourth and inches!|Rolling the dice!|Fourth and a yard!|They want it!|Gutsy call coming!|Fourth down, short!',
-    B: 'Bold call. I like it.|That is coaching with guts.|Make it and the crowd erupts.|Miss and it is a short field.|You have to trust your line.|Analytics would love this.|Big swing play right here.|Their whole sideline is standing.|Fortune favors the brave.|Fail and it hurts.|Push the pile, move the chains.|This could flip the game.' },
-  sit_4l: { A: 'Fourth and long!|Going for it!|Desperation down!|Fourth down, way back!|Big fourth down!|All or nothing!|They have to go!|Fourth and a mile!|Last chance here!|No choice now!|Fourth down heave?|Do or die!',
-    B: 'They really have no choice.|Somebody has to make a play.|A miss ends this drive.|Throw it up, see who wins.|Defense smells blood here.|This is a long shot.|Need a hero on this one.|Time to empty the playbook.|Protection, just give him time.|Every eye on the quarterback.|Hold your breath.|Season moment right here.' },
+  sit_4s: { A: 'Fourth and short!|Fourth down!|Decision time!|Fourth and inches!|Big call coming!|Fourth and a yard!|What will they do?|Fourth down, short!|Choice to make!|Fourth and a foot!|All eyes on the coach!|Fourth down here!',
+    B: 'Kick it or go for it?|The coach has a choice to make.|Short enough to think about it.|Let us see what they decide.|A big call either way.|The sideline is talking it over.|You could argue both ways.|Every coach would think twice.|Gut call right here.|Field position or the chains?|Tough call for the head coach.|This could swing the game.' },
+  sit_4l: { A: 'Fourth and long!|Fourth down!|Big fourth down!|Fourth down, way back!|Decision time!|Fourth and a mile!|Long way to go!|Fourth and plenty!|What now?|Fourth down here!|Tough spot!|Choice to make!',
+    B: 'A long way to the sticks.|Probably the kicking unit here.|Let us see what they decide.|The drive stalls right here.|Hard to go for that one.|The coach has a decision.|Field position matters now.|Not a lot of good options.|They will think about it.|A big call either way.|The defense did its job.|Every eye on the sideline.' },
   sit_goal: { A: 'Goal to go.|First and goal.|Knocking on the door.|Goal line now.|Inside the five.|Close to paydirt.|Goal to go here.|Right at the door.|Goal line stand?|Almost there.|Red paint ahead.|Short field, goal to go.',
     B: 'Time to punch it in.|No room to throw out here.|Bodies everywhere now.|Settle for three? Never.|This is where games turn.|Power football time.|Defense digs in deep.|Every inch is a fight here.|Nobody can get cute now.|Finish the drive.|Seven, not three, please.|The field just shrank.' },
   sit_red: { A: 'Into the red zone.|Red zone now.|Inside the twenty.|Scoring range.|Deep in their end.|Threatening now.|Red zone trip.|Into scoring range.|Getting close.|Field shrinks now.|Red zone chance.|Twenty and in.',

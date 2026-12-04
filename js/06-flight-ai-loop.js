@@ -1081,7 +1081,7 @@ const DEF = {
   idle: 0.6,            // s with no defensive keys before the computer steers your defender (any key hands him straight back; 0 = never)
   ballPath: { cone: 0.2, k: 0.7, look: 24 },   // ball in the air, you steering: keys within acos(cone) of his best catch point bend k of the way onto it (the earliest / highest spot he can get to in time); look = samples along the flight
   pick: { reach: 1.35, high: 10 * S, timing: 1.3, magnet: 2.5, magnetQ: 0.3, hands: 1.25, twoHand: 0.95,
-          pull: 14, pull0: 0.5, pullAcc: 70, grab: 0.7, look: 0.6 },   // your R leap: x catch distance, + height he still gets, x the timing window, yd/s he drifts toward the ball in the air (x timing q, from q >= magnetQ). A won pick: he is carried (pull yd/s, starting at pull0 of it, reached at pullAcc yd/s/s) so his HANDS meet the ball's path (looking look s ahead), and it is only caught once hands-to-ball <= grab yd
+          pull: 7, pull0: 0.5, pullAcc: 40, grab: 0.7, look: 0.6, carry: 0.75 },   // your R leap: x roll distance, + height the roll still allows, x the timing window, yd/s he drifts toward the ball in the air (x timing q, from q >= magnetQ). The leap keeps his launch momentum: a pick is only won when the ball's path passes within grab + carry yd of where his hands are going; then his hands / lean adjust (pull yd/s, from pull0 of it at pullAcc yd/s/s) toward the path, the drift and the adjustment together at most carry yd (x DEFENDER ASSIST), and it is caught only with hands-to-ball <= grab yd and the ball no higher than his hands
 };
 const dkeys = {};
 const DEF_INPUT = ['KeyW', 'KeyA', 'KeyS', 'KeyD', 'ArrowUp', 'ArrowDown', 'ArrowLeft', 'ArrowRight', 'KeyC', 'KeyV', 'KeyF', 'KeyG', 'KeyR', 'KeyT', 'Tab'];   // (held: you're steering your defender)
@@ -1311,8 +1311,8 @@ function userPickCheck(dt = 0) {
   if (j.look && Math.abs(ball.x - d.x) > 0.15 * YD) { d.face = ball.x > d.x ? 1 : -1; if (d.act) d.act.face = d.face; }   // (eyes on the ball all the way up)
   if (j.won) return pickCarry(d, j, dt);   // (the pick is already his: carry his hands to the ball, caught only when they get there)
   if (!j.dive && j.q >= DEF.pick.magnetQ && dt > 0) {   // a well-timed leap drifts in under the ball (the better the timing, the more)
-    const gx = ball.x - d.x, gy = ball.y - d.y, g = Math.hypot(gx, gy), m = Math.min(g, DEF.pick.magnet * diffX('astDef') * YD * j.q * dt);
-    if (g > 0.05 * YD) { d.x += gx / g * m; d.y += gy / g * m; clampField(d); }
+    const gx = ball.x - d.x, gy = ball.y - d.y, g = Math.hypot(gx, gy), m = Math.min(g, DEF.pick.magnet * diffX('astDef') * YD * j.q * dt, pickCapLeft(j));
+    if (g > 0.05 * YD && m > 0) { d.x += gx / g * m; d.y += gy / g * m; clampField(d); j.cd = (j.cd || 0) + m; }
   }
   if (d.act.t < d.act.dur * (tut ? 0.1 : 0.35)) return;
   const rk = reachK(d) * (tut ? TUT_PICK.reach : 1);   // (tutorial: a much bigger window)
@@ -1325,8 +1325,9 @@ function userPickCheck(dt = 0) {
     const pickP = Math.max(0, Math.min(0.97, Math.min(0.95, base * ctc * (j.one ? DEF.oneHandPick : 1)) + JUMP_SKILL.flat + JUMP_SKILL.per * (ctc - 1)));
     const twoHands = !j.one && dd <= DEFLECT_RANGE * DEF.pick.hands;   // (the ball's right in his hands: that's a pick, tips are for a ball just out of reach)
     const perfect = (j.q >= DEF.jump.perfect && !j.dive) || ftPickAuto();   // (perfect timing: whenever the ball is in reach it is a pick, one hand or two, whatever his hands; the rookie's first R press too)
-    ftPickUsed();
-    if (tut || perfect ? (tut || Math.random() < 0.99) : ((twoHands && Math.random() < DEF.pick.twoHand) || Math.random() < pickP)) {
+    const inPath = pickPathIn(d, j);
+    if (inPath) ftPickUsed();   // (a ball his leap can't reach doesn't use up the rookie's sure pick)
+    if (inPath && (tut || perfect ? (tut || Math.random() < 0.99) : ((twoHands && Math.random() < DEF.pick.twoHand) || Math.random() < pickP))) {   // (a path out of his reach is never a pick: tip or miss)
       // (rolled once: the pick is his, but it is only caught where his hands really are: pickCarry takes them to the ball first)
       j.won = { perf: j.q >= DEF.jump.perfect && dd <= DEFLECT_RANGE * DEF.pick.hands, v: 0 };
       d.diveTip = false;
@@ -1349,28 +1350,51 @@ function pickShift(d, x, y, step) {
   d.x += gx / g * m; d.y += gy / g * m; clampField(d);
   if (d.action === 'dive' && d.act && d.act.fx != null) { const sx = d.x - ox, sy = d.y - oy; d.act.fx += sx; d.act.tx += sx; d.act.fy += sy; d.act.ty += sy; }
 }
-// a won user pick: his hands are carried (eased, speed-capped) to the earliest point still to come on the ball's path they can get to; caught there
+// px of in-air adjustment this leap has left (the drift and the hands' carry share one cap)
+function pickCapLeft(j) { return Math.max(0, DEF.pick.carry * diffX('astDef') * YD - (j.cd || 0)); }
+// the ball is in his hands' reach: within grab yd and (a leap) no higher than his hands at his height now
+function pickInHands(d, j, h) {
+  if (Math.hypot(ball.x - h.x, ball.y - h.y) > DEF.pick.grab * YD) return false;
+  return !!j.dive || ball.z <= (d.reachZ || 44 * S) * reachK(d) + d.z + 12 * S;
+}
+// does the ball's path still to come pass within grab + the cap left of where his hands go on his launch momentum (before his leap / dive ends)?
+function pickPathIn(d, j) {
+  const h = pickHands(d), r = DEF.pick.grab * YD + pickCapLeft(j);
+  const rem = (1 - ball.p) * ball.T, look = Math.max(0, Math.min(rem, DEF.pick.look, d.act ? d.act.dur - d.act.t : rem));
+  const vx = d.action === 'dive' ? 0 : d.vx || 0, vy = d.action === 'dive' ? 0 : d.vy || 0;   // (a dive's flight carries his hands in pickHands itself)
+  for (let i = 0; i <= 12; i++) {
+    const t = look * i / 12, p = Math.min(1, ball.p + t / ball.T);
+    const x = ball.fx + (ball.tx - ball.fx) * p, y = ball.fy + (ball.ty - ball.fy) * p;
+    if (Math.hypot(x - h.x - vx * t, y - h.y - vy * t) <= r) return true;
+  }
+  return false;
+}
+// a won user pick: his hands / lean adjust (eased, speed-capped, at most the cap left) toward the earliest point still to come on the ball's path they can get to; caught there
 function pickCarry(d, j, dt) {
   const P = DEF.pick, grab = P.grab * YD;
   let h = pickHands(d);
-  if (Math.hypot(ball.x - h.x, ball.y - h.y) <= grab) return pickGrab(d, j);
+  if (pickInHands(d, j, h)) return pickGrab(d, j);
   if (ball.p >= 1 || (d.act && d.act.t >= d.act.dur)) return pickLost(d, j);
   if (dt <= 0) return;
-  const vMax = P.pull * (tut ? TUT_PICK.pull : 1) * diffX('astDef') * YD;
+  const vMax = P.pull * diffX('astDef') * YD, left = pickCapLeft(j);
   j.won.v = Math.min(vMax, Math.max(j.won.v, vMax * P.pull0) + P.pullAcc * YD * dt);
+  if (left <= 0) return;
   const rem = (1 - ball.p) * ball.T, look = Math.max(dt, Math.min(rem, P.look, d.act ? d.act.dur - d.act.t : rem));   // (only a point he gets to before his leap / dive is over)
-  let ax = ball.x, ay = ball.y, best = Infinity;
-  for (let i = 1; i <= 12; i++) {   // (the hands go to meet it, never chase it from behind)
+  const vx = d.action === 'dive' ? 0 : d.vx || 0, vy = d.action === 'dive' ? 0 : d.vy || 0;
+  for (let i = 1; i <= 12; i++) {   // (the hands go to meet it, never chase it from behind; no reachable point = no adjustment)
     const t = look * i / 12, p = Math.min(1, ball.p + t / ball.T);
     const x = ball.fx + (ball.tx - ball.fx) * p, y = ball.fy + (ball.ty - ball.fy) * p;
-    const short = Math.hypot(x - h.x, y - h.y) - grab * 0.5 - vMax * t;
-    if (short <= 0) { ax = x; ay = y; break; }
-    if (short < best) { best = short; ax = x; ay = y; }
+    const hx = h.x + vx * t, hy = h.y + vy * t;
+    if (Math.hypot(x - hx, y - hy) - grab * 0.5 - Math.min(vMax * t, left) <= 0) {
+      const ox = d.x, oy = d.y;
+      pickShift(d, d.x + x - hx, d.y + y - hy, Math.min(j.won.v * dt, left));
+      j.cd = (j.cd || 0) + Math.hypot(d.x - ox, d.y - oy);
+      break;
+    }
   }
-  pickShift(d, d.x + ax - h.x, d.y + ay - h.y, j.won.v * dt);
   if (Math.abs(ball.x - d.x) > 0.15 * YD) d.face = ball.x > d.x ? 1 : -1;
   h = pickHands(d);
-  if (Math.hypot(ball.x - h.x, ball.y - h.y) <= grab) return pickGrab(d, j);
+  if (pickInHands(d, j, h)) return pickGrab(d, j);
 }
 function pickGrab(d, j) {
   j.done = true;
@@ -2563,6 +2587,7 @@ function aiDecide(prevAt) {
 }
 // their kicker works the power and aim meters. Whether it's good is rolled first, the way the sim does (extra points DEF.xp, field goals by
 // distance); a good one clicks inside the green, a bad one is short or wide
+const CPU_FG_OP = { set: 0.25, snap: 0.2, aim: 0.05, enterMax: 4.5 };   // the computer's field goal / PAT: s set before the snap (yours: 0.6), s into the power phase it snaps, s after the snap the kick click lands (the kicker still waits for the hold), most s the unit's run-on may take
 function aiKick() {
   if (!kick) return;
   if (kick.aiGood == null) {
@@ -2578,8 +2603,10 @@ function aiKick() {
     kick.aiPow = Math.min(1, short ? Math.max(0.2, kick.need - 0.12) : dk && dk.bar ? kick.need + 0.01 : kick.need + 0.1 + Math.random() * 0.08);   // (well over what the kick needs; a crossbar doink just makes it)
     kick.aiTol = dk ? kick.window * (dk.side ? 0.97 : 0.3) : kick.aiGood ? kick.window * 0.3 : kick.window * (short ? 0.3 : 1.8);   // (a good one clicks dead center; an upright doink on the edge)
   }
-  if (kick.phase === 'power' && kick.meter >= kick.aiPow && kick.t > 0.5) kickClick();
-  else if (kickPh() === 'aim' && Math.abs(kick.pos) <= kick.aiTol && (kick.phase === 'aim' ? kick.t : kick.at) > 0.35) kickClick();
+  // (a real operation: snapped as soon as the unit is set, struck as soon as the hold is down. The meters are not waited on: the click lands on the
+  // rolled power, and on the edge of aiTol, where the old sweep-and-wait first caught it)
+  if (kick.phase === 'power' && kick.t >= CPU_FG_OP.snap) { kick.meter = kick.aiPow; kickClick(); }
+  else if (kickPh() === 'aim' && (kick.phase === 'aim' ? kick.t : kick.at) >= CPU_FG_OP.aim) { kick.pos = (Math.random() < 0.5 ? -1 : 1) * kick.aiTol * (0.85 + 0.15 * Math.random()); kickClick(); }
 }
 // who to throw to: the most open receiver he can reach, a little favoring depth (force: no waiting for someone to come open)
 const togoNow = () => (lineToGain - los) / YL;   // yards to the first down

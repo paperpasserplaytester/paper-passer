@@ -1347,7 +1347,7 @@ function btnSndPick(p, mouse) {
   for (const b of UI_BTNS) if (b && b._snd && b.w && inBtn(p, b) && (!best || b.w * b.h < best.w * best.h)) best = b;
   if (best) btnSndQ = { k: best._snd.k, at: performance.now(), wait: mouse ? 0 : 200 };
 }
-function btnSndPlay(v) { const q = btnSndQ; btnSndQ = null; if (!q) return; SFX_CH = 'menu'; try { const K = BTN_KIND[q.k]; if (K && K.snd) K.snd(v * BTN_FX.sndVol); } catch (e) {} SFX_CH = null; }   // (button sounds = the MENU channel)
+function btnSndPlay(v) { const q = btnSndQ; btnSndQ = null; if (!q) return; if (wsdQuiet()) return; SFX_CH = 'menu'; try { const K = BTN_KIND[q.k]; if (K && K.snd) K.snd(v * BTN_FX.sndVol); } catch (e) {} SFX_CH = null; }   // (button sounds = the MENU channel)
 function drawStar(cx, cy, r, fill, stroke = '#0b1a3a', lw = 2) {
   ctx.beginPath();
   for (let i = 0; i < 10; i++) {
@@ -1602,10 +1602,9 @@ const RES_UI = {
   potg: { y: 432, h: 148 },                          // Player of the Game card
   potgMin: 1,                                        // least score (AWARD points) a player needs to be named
 };
-function resHeadline() {   // "<NICK> TOP <NICK> 31-14" (or LOSE TO / TIE)
-  const w = game.blue > game.red, t = game.blue === game.red, hi = Math.max(game.blue, game.red), lo = Math.min(game.blue, game.red);
-  const a = NFL[w || t ? MATCH.you : MATCH.opp].nick.toUpperCase(), b = NFL[w || t ? MATCH.opp : MATCH.you].nick.toUpperCase();
-  return t ? `${a} TIE ${b} ${hi}-${lo}` : `${a} TOP ${b} ${hi}-${lo}`;
+function resHeadline() {   // your team first (its logo is on the left): "<YOU> TOP <THEM> 31-14" / "<YOU> FALL TO <THEM> 22-23" / TIE
+  const a = NFL[MATCH.you].nick.toUpperCase(), b = NFL[MATCH.opp].nick.toUpperCase(), y = game.blue, o = game.red;
+  return `${a} ${y > o ? 'TOP' : y < o ? 'FALL TO' : 'TIE'} ${b} ${y}-${o}`;
 }
 function potgPick() {   // best single line from either team, scored with the weekly award weights (cached per game)
   if (results.potg !== undefined && results.potgId === (pstGame && pstGame.id)) return results.potg;
@@ -1842,6 +1841,7 @@ function drawMenus() {
      awards: drawAwards, pbowl: drawPbowl, resign: drawResign, draft: drawDraft, fa: drawFA, offers: drawOffers, trade: drawTrade, tradeb: drawTradeB, toffers: drawTOffers,
      exhibition: () => drawMatchup(true), exstats: drawExStats, hof: drawHof, trophy: drawTrophyRoom, scrap: drawScrap, post: drawPost, pawards: drawPAwards, dboard: drawDBoard, book: drawBook, ach: drawAch, workshop: drawWorkshop, jobs: drawJobs, records: drawRecords, league: drawLeague, chof: drawCoachHof, practice: drawPractice, hire: drawHire, board: drawBoard, test: drawTest, onevone: drawOneVOne, oopick: drawOvPick, anims: drawAnims, coach: drawCoachEd, online: drawOnline, onresult: drawOnResult, devedit: () => { if (devOn()) DEV.edDraw(); else results.screen = 'home'; } })[results.screen]();   // (devedit = the dev build's franchise editor, js/16-dev.js)
   if (teamPick) drawTeamPicker();
+  if (EXG.open && results.screen === 'exhibition') drawExGuest();
   drawTutPrompt();
   tourWatch(); drawTour();
   if (offPop) drawOffPop();

@@ -109,7 +109,7 @@ const DIVS = ['EAST', 'NORTH', 'SOUTH', 'WEST'];
 const divTeams = (conf, d) => Object.keys(NFL).filter(k => NFL[k].conf === `${conf} ${DIVS[d]}`);
 const shortName = k => { for (const o in NFL) if (o !== k && NFL[o].city === NFL[k].city) return NFL[k].nick; return NFL[k].city; };   // (two teams in one city: the nickname; workshop leagues can share any city)
 const CITY_AB = { LAR: "LA", LAC: "LA", NYG: "NY", NYJ: "NY" };   // (city + team name together: the city is abbreviated, CIN Bengals; the city alone stays spelled out)
-const teamFull = k => NFL[k] ? `${CITY_AB[k] || k}. ${NFL[k].nick}` : String(k);
+const teamFull = k => NFL[k] ? `${NFL[k].abbr || CITY_AB[k] || k}. ${NFL[k].nick}` : String(k);
 function seasonGames() {
   const games = [], add = (h, a) => games.push({ h, a }), rnd = n => Math.floor(Math.random() * n);
   const r = 1 + rnd(3), s = rnd(4), s2 = (s + 1 + rnd(3)) % 4;   // conference division pairing (d ^ r), the two cross-conference shifts

@@ -10421,6 +10421,15 @@ function celebAfter(p, q) {
   }
   if (q.mv.coach && q.cel.co && !p.coach) celebDrawCoach(p, q);
   if (q.cel.hb && !q.cel.i) celebHangDraw(q);
+  if (!celebBallBehind(p, q)) celebBallDraw(p, q);
+}
+// the loose scripted ball lying on the turf behind his feet (further up the screen): drawn before his body (drawPlayer0), never over him
+function celebBallBehind(p, q) {
+  const b = q.ball; if (!b || b.hand) return false;
+  const bk = S * figK(p), a = p.cel && p.cel.ba, ay = a ? a[1] : p.y;   // (celebBallW's y / z, without its object)
+  return b.h * bk < 2 * S && ay + (b.y || 0) * bk < p.y;
+}
+function celebBallDraw(p, q) {
   if (!q.ball || q.ball.hand) return;
   const one = (b, alpha, shadow) => {
     const w = celebBallW(p, b);
@@ -13101,6 +13110,7 @@ function drawPlayer0(p) {
   if (cq && cq.cel && cq.mv && cq.mv.wall && cq.u > 0.05 && cq.cel.wh) {   // (up on a wall: a small contact shadow on its top, under his feet; drawn here, before him, so it never covers his shoes)
     const u = smooth01(Math.min(1, cq.u)), bw = S * FIGURE.grow; ctx.fillStyle = `rgba(0,0,0,${0.3 * u})`; ctx.beginPath(); ctx.ellipse(p.x, p.y + FOOT - cq.u * cq.cel.wh * S * figK(p), 7 * bw, 1.8 * bw, 0, 0, Math.PI * 2); ctx.fill();
   }
+  if (cq && !cq.mvl && celebBallBehind(p, cq)) celebBallDraw(p, cq);
 
   ctx.save();
   const sz = figK(p);   // (his size x FIGURE.grow)

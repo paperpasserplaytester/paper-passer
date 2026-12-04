@@ -779,7 +779,7 @@ function rosterClick(pt) {
       if (inBtn(pt, ROSTER_TITLE_BTN) || inBtn(pt, ROSTER_TABS.off) || inBtn(pt, HOF_ROSTER_BTN) || inBtn(pt, BUY_SPOT_BTN) || inBtn(pt, UPG_BTN) || inBtn(pt, UPG_ALL_BTN)) return;
       if (inBtn(pt, ROSTER_VIEW_TAB) && (dcg.st || rosterView.side !== 'off')) return;
     }
-    if (wsdFrOn() && unlOn('league') && inBtn(pt, ROSTER_TITLE_BTN)) { if (!suspended) wsdRM = { team, fresh: true }; return; }   // (a franchise's roster title = the EDIT menu)
+    if (wsdFrOn() && unlOn('league') && inBtn(pt, ROSTER_TITLE_BTN)) { if (!suspended) wsdRM = { team }; return; }   // (a franchise's roster title = the EDIT menu)
     if (unlOn('league') && inBtn(pt, ROSTER_TITLE_BTN)) { teamPick = 'roster'; pickConf = NFL[team].conf.slice(0, 3); return; }   // (the title: look at any team's roster)
     if (rosterView.side !== 'upg' && inBtn(pt, ROSTER_TABS.off)) { rosterView.side = rosterUI.side = rosterView.side === 'off' ? 'def' : 'off'; rosterView.pos = null; rosterView.page = 0; rosterUISave(); return; }   // OFFENSE <-> DEFENSE
     if (rosterView.side === 'off' && !rosterView.statsOnly && unlOn('form') && inBtn(pt, ROSTER_VIEW_TAB)) { rosterUI.view = rosterUI.view === 'form' ? 'simple' : 'form'; rosterView.page = 0; rosterUISave(); return; }   // FORMATION <-> SIMPLE
@@ -3719,6 +3719,15 @@ function celFineNews() {
   if (F.length > 40) LEAGUE.celFines = F.slice(-40);
   if (lines.length) offPopShow({ title: 'LEAGUE OFFICE', lines: lines.flatMap(t => wrapLines(t, 54)) });
 }
+const NEWS_DIG = { first: 1, w: 54 };   // the week's digest: each section's first `first` item on the card, everything behind MORE
+function newsDigest(dig) {   // [[section, items]]: one section = its own popup as before; several = one THIS WEEK card (the first item of each, the rest behind MORE)
+  if (!dig.length) return;
+  const jobs = dig.some(d => d[0] === 'JOB MARKET'), btns = jobs ? [{ label: 'OK' }, { label: 'JOB MARKET', green: true, on: () => jmOpen() }] : undefined;
+  if (dig.length === 1) { const [t, L] = dig[0]; offPopShow({ title: t, lines: L.flatMap(x => wrapLines(x, NEWS_DIG.w)), btns }); return; }
+  const lines = [], more = [];
+  for (const [t, L] of dig) { lines.push(t + (L.length > NEWS_DIG.first ? `  +${L.length - NEWS_DIG.first}` : '')); for (const x of L.slice(0, NEWS_DIG.first)) lines.push(...wrapLines(x, NEWS_DIG.w)); more.push(t + ': ' + L.join('  ')); }
+  offPopShow({ title: 'THIS WEEK', lines, more: more.join('   '), btns });
+}
 function homeNews() {
   const up = LEAGUE.upgNew || [], tr = LEAGUE.tradeNews || [];
   if (loadQuiet) { loadQuiet = false; LEAGUE.upgCoins = 0; LEAGUE.xpNew = 0; LEAGUE.xpSim = 0; coinFly = []; coinPending = 0; xpPending = 0; payToFly = 0; payFrom = null; }   // (opened from the load screen: already banked, no tokens fly)
@@ -3740,11 +3749,12 @@ function homeNews() {
   if (up.length && !LEAGUE.upgTipSeen) { LEAGUE.upgTipSeen = 1; const me = MATCH.you, cards = up.map(n => plOf(n, me)).filter(Boolean).map(p => ({ p, team: me, ico: 'up', icoCol: '#2f9a4a', sub: '+1 READY' }));
     if (cards.length) catPopShow({ title: 'UPGRADES READY', cats: [{ name: 'PRESS +1 ON HIS CARD', cards }], noOpen: true });
     else offPopShow({ title: 'UPGRADES READY', lines: [...wrapLines(up.slice(0, 8).join(', '), 54), '', 'Open the player on your ROSTER and press +1.'] }); }
-  if (tr.length) offPopShow({ title: 'AROUND THE LEAGUE', lines: tr.slice(0, 5).flatMap(t => wrapLines(t, 54)) });
+  const dig = [];   // the week's text news (league, scouts, facilities, staff, job market): ONE popup at the end (newsDigest), never one each
+  if (tr.length) dig.push(['AROUND THE LEAGUE', tr.slice(0, 5)]);
   LEAGUE.injNews = [];   // (league injuries: no popup, the Post's wire carries them, written in injNewsAdd)
   LEAGUE.upgNew = []; LEAGUE.tradeNews = []; if (season && !season.offseason) LEAGUE.tradeCards = [];   // (in-season deals were told here: the new-season popup shows the offseason ones)
   scoutWeek();
-  { const sn = LEAGUE.scoutNews || []; if (sn.length && scoutsOn() && unlOn('scouts')) offPopShow({ title: 'SCOUTING REPORT', lines: [...sn.slice(0, 4).flatMap(t => wrapLines(t, 54)), '', 'Assign your scouts on the FACILITIES campus.'] }); LEAGUE.scoutNews = []; }
+  { const sn = LEAGUE.scoutNews || []; if (sn.length && scoutsOn() && unlOn('scouts')) dig.push(['SCOUTS', sn.slice(0, 4)]); LEAGUE.scoutNews = []; }
   { const R = LEAGUE.rbk, rx = R ? R.newsX || [] : [], fresh = !!LEAGUE.recFresh;   // the record book: only league / franchise marks that really fell, only on the first home screen after a game; ties and chases stay in the Post
     if (fresh && rx.length && !SETTINGS.hideRecPop && !tutqYear1()) {   // (not in a rookie's first year)
       const cats = rx.slice(-6).map(r => { const p = r.team ? null : plOf(r.n, r.t);
@@ -3762,16 +3772,17 @@ function homeNews() {
   }
   LEAGUE.pracNews = [];
   const fn = LEAGUE.facNews || [];
-  if (fn.length) offPopShow({ title: 'FACILITIES', lines: fn.flatMap(t => wrapLines(t, 54)) });
+  if (fn.length) dig.push(['FACILITIES', fn]);
   LEAGUE.facNews = [];
   LEAGUE.diffNews = [];
   try { conNews(); } catch (e) { console.warn('contracts', e); }   // (extensions signed, a poach attempt on your staff, deals running out)
   const cn = LEAGUE.coachNews || [];
-  if (cn.length) offPopShow({ title: 'COACHING STAFF', lines: cn.flatMap(t => wrapLines(t, 54)) });
+  if (cn.length) dig.push(['COACHING STAFF', cn]);
   LEAGUE.coachNews = [];
   { const J = LEAGUE.jobs, jn = (J && J.news) || [];   // (the job market's week: offers, cooling, pulls, leaks)
-    if (jn.length && jobsOn()) offPopShow({ title: 'JOB MARKET', lines: jn.slice(-5).flatMap(t => wrapLines(t, 54)), btns: [{ label: 'OK' }, { label: 'JOB MARKET', green: true, on: () => jmOpen() }] });
+    if (jn.length && jobsOn()) dig.push(['JOB MARKET', jn.slice(-5)]);
     if (J) J.news = []; }
+  newsDigest(dig);
   { const S = STAFF[MATCH.you] || {}, seen = LEAGUE.staffAlert || (LEAGUE.staffAlert = {}), ready = [];   // a coordinator with a trait upgrade (3 stars) or a second trait (5 stars) waiting: said once each
     for (const r of ['oc', 'dc']) {
       const c = S[r]; if (!c || tut || exhibition || !unlFO()) continue;   // (not seen while the FRONT OFFICE is shut: it shows once it opens)
@@ -5020,6 +5031,7 @@ function exNeighbor(role, dir) {
   return MATCH[role];
 }
 function exStep(role, dir, online) {
+  wsGuestOff(MATCH[role]);
   MATCH[role] = exNeighbor(role, dir);
   if (online) { applyKits(); onlSendSel(); } else defaultKits();
 }
@@ -5029,6 +5041,70 @@ function exQuickApply() {
   randomTeam('you'); randomTeam('opp');
   if (SETTINGS.weather !== false) exhibition.wx = EX_WX_POOL[Math.floor(Math.random() * EX_WX_POOL.length)];
   MATCH.ball = Math.floor(Math.random() * BALLS.length);
+}
+// --- scrimmage guests: ALL-STARS / CUSTOM put a team that is no slot on one side (offline scrimmage only; wsGuestOn borrows the slot that side shows)
+const EXG = { open: null, t: null, pg: 0 };   // open 'all' | 'cus' | null; t = the picked team (then HOME / ROAD); pg = the binder list's page
+const EXG_BTNS = { all: { x: 12, y: 520, w: 112, h: 54 }, cus: { x: 1156, y: 520, w: 112, h: 54 } };   // left / right edge, clear of the names' notes, BACK and KICKOFF
+const EXG_P = { card: { x: 330, y: 110, w: 620, h: 500 }, rows: 6, row: { x: 370, y: 190, w: 540, h: 50, gap: 8 },
+  conf: [{ x: 400, y: 240, w: 480, h: 84 }, { x: 400, y: 344, w: 480, h: 84 }], side: [{ x: 390, y: 300, w: 230, h: 90 }, { x: 660, y: 300, w: 230, h: 90 }],
+  prev: { x: 370, y: 548, w: 110, h: 44 }, next: { x: 800, y: 548, w: 110, h: 44 }, cancel: { x: 545, y: 548, w: 190, h: 44 } };
+const EXG_ROWS = Array.from({ length: EXG_P.rows }, (_, i) => ({ x: EXG_P.row.x, y: EXG_P.row.y + i * (EXG_P.row.h + EXG_P.row.gap), w: EXG_P.row.w, h: EXG_P.row.h }));
+const exGuestOk = () => !!(exhibition && !exhibition.online && !exhibition.test && !exhibition.ov && !onlLobbyActive());
+const exgNeeds = t => wsdNeeds(t, 0) || wsdNeeds(t, 1);
+function exgStars(t, sd) {   // a binder's side: the mean stars of its best men in the sleeves' counts
+  let s = 0, n = 0;
+  for (const [g, c] of WS_DESK.sleeves) if (wsdSideOf(g) === sd) { const m = t.roster.filter(p => p.group === g).map(p => p.stars || 0).sort((a, b) => b - a).slice(0, c); for (const v of m) { s += v; n++; } }
+  return n ? Math.round(s / n * 2) / 2 : 0;
+}
+function drawExGuest() {
+  uiModal();
+  const P = EXG_P, C = P.card, ink = RES.line;
+  paperCard(C, RES.bright, () => {
+    ctx.fillStyle = ink; ctx.textAlign = 'center'; ctx.textBaseline = 'middle'; ctx.font = 'bold 30px monospace';
+    ctx.fillText(EXG.t ? `${EXG.t.city} ${EXG.t.nick}`.slice(0, 26) : EXG.open === 'all' ? 'ALL-STARS' : 'CUSTOM TEAMS', C.x + C.w / 2, C.y + 44);
+  });
+  if (EXG.t) {
+    ctx.fillStyle = ink; ctx.font = '20px monospace'; ctx.textAlign = 'center'; ctx.fillText('Which side?', C.x + C.w / 2, 250);
+    menuBtn(P.side[0], 'HOME', RES.bright, 28); menuBtn(P.side[1], 'ROAD', RES.bright, 28);
+  } else if (EXG.open === 'all') {
+    ['AFC', 'NFC'].forEach((c, i) => menuBtn(P.conf[i], '', RES.bright, 24, b => {
+      const I = ALLSTAR[c]; ctx.fillStyle = I.home[0]; ctx.beginPath(); ctx.arc(b.x + 50, b.y + b.h / 2, 24, 0, Math.PI * 2); ctx.fill();
+      ctx.fillStyle = ink; ctx.font = 'bold 26px monospace'; ctx.textAlign = 'left'; ctx.textBaseline = 'middle'; ctx.fillText(`${c} ALL-STARS`, b.x + 96, b.y + b.h / 2);
+    }));
+  } else {
+    const L = wsdLoad().teams, pgs = Math.max(1, Math.ceil(L.length / P.rows));
+    if (!L.length) { ctx.fillStyle = ink; ctx.font = '22px monospace'; ctx.textAlign = 'center'; ctx.textBaseline = 'middle'; ctx.fillText('Make a team in the WORKSHOP first', C.x + C.w / 2, 330); }
+    for (let i = 0; i < P.rows; i++) {
+      const t = L[EXG.pg * P.rows + i]; if (!t) break;
+      const miss = exgNeeds(t);
+      menuBtn(EXG_ROWS[i], '', miss ? MENU_LOCK_GREY : RES.bright, 18, b => {
+        const cy = b.y + b.h / 2; ctx.textBaseline = 'middle';
+        ctx.fillStyle = t.home[0]; ctx.fillRect(b.x + 14, cy - 15, 18, 30); ctx.fillStyle = t.home[1]; ctx.fillRect(b.x + 32, cy - 15, 18, 30);
+        ctx.fillStyle = ink; ctx.textAlign = 'left'; ctx.font = 'bold 18px monospace'; ctx.fillText(`${t.city} ${t.nick}`.slice(0, 24), b.x + 62, cy);
+        ctx.textAlign = 'right'; ctx.font = miss ? '13px monospace' : 'bold 16px monospace';
+        if (miss) { ctx.fillStyle = '#a02020'; ctx.fillText(miss.slice(0, 26), b.x + b.w - 12, cy); }
+        else { ctx.fillText(`${exgStars(t, 0)} / ${exgStars(t, 1)}`, b.x + b.w - 40, cy); drawStar(b.x + b.w - 22, cy, 10, '#ffd23f', '#8a5a00'); }
+      }, !miss);
+    }
+    if (pgs > 1) { menuBtn(P.prev, '<', RES.bright, 24, undefined, EXG.pg > 0); menuBtn(P.next, '>', RES.bright, 24, undefined, EXG.pg < pgs - 1); }
+  }
+  menuBtn(P.cancel, 'CANCEL', RES.bright, 22);
+}
+function exGuestClick(p) {
+  const P = EXG_P;
+  if (inBtn(p, P.cancel)) { EXG.open = null; EXG.t = null; return; }
+  if (EXG.t) {
+    const s = P.side.findIndex(b => inBtn(p, b)); if (s < 0) return;
+    const role = s === 0 ? MATCH.home : MATCH.home === 'you' ? 'opp' : 'you';
+    wsGuestOn(MATCH[role], EXG.t); defaultKits();
+    EXG.open = null; EXG.t = null; return;
+  }
+  if (EXG.open === 'all') { const c = P.conf.findIndex(b => inBtn(p, b)); if (c >= 0) EXG.t = wsAllStar(c ? 'NFC' : 'AFC'); return; }
+  const L = wsdLoad().teams, pgs = Math.max(1, Math.ceil(L.length / P.rows));
+  if (pgs > 1 && inBtn(p, P.prev)) { EXG.pg = Math.max(0, EXG.pg - 1); return; }
+  if (pgs > 1 && inBtn(p, P.next)) { EXG.pg = Math.min(pgs - 1, EXG.pg + 1); return; }
+  const r = EXG_ROWS.findIndex(b => inBtn(p, b)), t = r >= 0 && L[EXG.pg * P.rows + r];
+  if (t && !exgNeeds(t)) EXG.t = t;
 }
 // PLAY on the exhibition: the helmets bump first, then the game loads (advanceResults)
 function exPlay() {
@@ -5302,6 +5378,7 @@ function drawMatchupEx() {
     if (hov || (hoverPt && inBtn(hoverPt, cardB))) { ctx.fillStyle = RES.dim; ctx.font = 'italic 14px monospace'; ctx.textAlign = 'center'; ctx.fillText(scoutNote(key), x, 598, 420); }
     ctx.textAlign = 'center';
   });
+  if (exGuestOk()) { menuBtn(EXG_BTNS.all, 'ALL-STARS', RES.bright, 17); menuBtn(EXG_BTNS.cus, 'CUSTOM', RES.bright, 17); }   // (guest teams: the edges' free spots)
   // QUICK MATCH (not online: each player picks their own team), small, beside KICKOFF
   if (!online) menuBtn(QM_BTN, '', RES.bright, 20, b => {
     drawDie(b.x + 24, b.y + b.h / 2, 11, b.ink);
@@ -6041,7 +6118,8 @@ function wsdDivs() {
   return (WSD_DIVS = order.map(c => ({ name: c, keys: d[c] })));
 }
 const WSD_SND = { eraser: { ms: 450, fade: 120 }, swoosh: { ms: 300, fade: 120 }, tear: { ms: 380, fade: 120 } };   // a stretch of each long recording (eraser 6.5 s, swoosh 5 s, tear 0.9 s); short cues play whole
-function wsdSnd(k, v, o) { try { if (typeof sndRec === 'function') sndRec(k, v == null ? 0.6 : v, o || WSD_SND[k]); } catch (e) {} }   // (o = sndRec's options)   // (o = sndRec's options: a stretch of a long recording)
+const wsdQuiet = () => !!(WSD && WSD.btIn && WSD.btIn.fr && results && results.screen === 'workshop');   // editing a franchise team: the workshop plays no sound effects
+function wsdSnd(k, v, o) { if (wsdQuiet()) return; try { if (typeof sndRec === 'function') sndRec(k, v == null ? 0.6 : v, o || WSD_SND[k]); } catch (e) {} }   // (o = sndRec's options)   // (o = sndRec's options: a stretch of a long recording)
 
 // store
 function wsdLoad() {
@@ -6937,7 +7015,7 @@ function wsdFxDraw(now) {
 function wsdFxFly(f, t) {   // peeled off the stack (a curl), one flip in the air, lands with a bounce + a paper slap
   const S = WS_DESK.stack, M = WS_DESK.mini, k = Math.min(1, t / WS_DESK.fly), e = wsdEase(k);
   const x = S.x + 25 + (f.x1 - S.x - 25) * e, y = S.y + 30 + (f.y1 - S.y - 30) * e - Math.sin(e * Math.PI) * 110;
-  let by = 0; if (k >= 1) { const b = (t - WS_DESK.fly) / WS_DESK.land; if (!f.snd) { f.snd = 1; try { paperSfx(); } catch (er) {} } by = -Math.sin(Math.min(1, b) * Math.PI) * 10; if (b >= 1) { if (WSD.hide === f.p) WSD.hide = null; return true; } }
+  let by = 0; if (k >= 1) { const b = (t - WS_DESK.fly) / WS_DESK.land; if (!f.snd) { f.snd = 1; if (!wsdQuiet()) try { paperSfx(); } catch (er) {} } by = -Math.sin(Math.min(1, b) * Math.PI) * 10; if (b >= 1) { if (WSD.hide === f.p) WSD.hide = null; return true; } }
   const sx = k < 1 ? Math.cos(e * Math.PI * 2) : 1, sc = 1 + Math.sin(e * Math.PI) * 0.25;
   ctx.translate(x + M.w / 2, y + by + M.h / 2); ctx.scale(sx * sc, sc); ctx.rotate((1 - e) * -0.2);
   if (Math.abs(sx) < 0.02) return false;
@@ -7191,12 +7269,13 @@ function wsdBoxDown(pt) {
 const WSD_RM = { box: { x: 450, y: 200, w: 380, h: 300 }, items: [['EDIT TEAM', 'edit'], ['COPY TEAM', 'copy'], ['EXPORT TEAM', 'exp']] };
 let wsdRM = null;   // the open menu: { team }
 const wsdFrOn = () => typeof season !== 'undefined' && !!season && !!season.team && !exhibition && !(typeof tut !== 'undefined' && tut);   // (a franchise: the roster's button is EDIT)
-function wsdRmRect(i) { const B = WSD_RM.box; WSD_R.x = B.x + 40; WSD_R.y = B.y + 74 + i * 68; WSD_R.w = B.w - 80; WSD_R.h = 54; return WSD_R; }
+const WSD_RM_B = WSD_RM.items.map(() => ({ x: 0, y: 0, w: 0, h: 0 }));   // one button object per item, kept frame to frame: menuBtn's hover easing / press look stick to it
+function wsdRmRect(i) { const B = WSD_RM.box, b = WSD_RM_B[i]; b.x = B.x + 40; b.y = B.y + 74 + i * 68; b.w = B.w - 80; b.h = 54; return b; }
 function wsdRmDraw() {   // dim + uiModal like every popup
   const B = WSD_RM.box; ctx.fillStyle = 'rgba(0,0,0,0.45)'; ctx.fillRect(0, 0, W, H); uiModal();
   ctx.fillStyle = 'rgba(40,25,10,0.35)'; ctx.fillRect(B.x + 6, B.y + 8, B.w, B.h); ctx.fillStyle = RES.bright; ctx.fillRect(B.x, B.y, B.w, B.h); ctx.strokeStyle = RES.line; ctx.lineWidth = 2.5; ctx.strokeRect(B.x, B.y, B.w, B.h);
   ctx.fillStyle = RES.line; ctx.font = wsdF(26); ctx.textAlign = 'center'; ctx.textBaseline = 'middle'; ctx.fillText(`${(NFL[wsdRM.team] || {}).nick || wsdRM.team}`.toUpperCase(), B.x + B.w / 2, B.y + 36, B.w - 30);
-  for (let i = 0; i < WSD_RM.items.length; i++) menuBtn(Object.assign({}, wsdRmRect(i)), WSD_RM.items[i][0], i === 0 ? IN_GAME_PAPER.yellow : RES.bright, 20);
+  for (let i = 0; i < WSD_RM.items.length; i++) menuBtn(wsdRmRect(i), WSD_RM.items[i][0], i === 0 ? IN_GAME_PAPER.yellow : RES.bright, 20);
 }
 function wsdRmClick(p) {   // (the capture listener, while the menu is up: it eats every click)
   const k = wsdRM.team; let it = null; for (let i = 0; i < WSD_RM.items.length; i++) if (inBtn(p, wsdRmRect(i))) it = WSD_RM.items[i][1];
@@ -7400,9 +7479,11 @@ function wsdCopyBtn(kind, b, obj) { if (results && results.screen === 'workshop'
     else wsdCopyBtn('team', WSD_CP.roster, k); }
     if (wsdRM) wsdRmDraw(); } catch (e) {} };
 }
-window.addEventListener('pointerdown', e => {   // (before the screen's own handler: the copy button sits over a page that has its own clicks)
-  if (wsdRM && wsdRM.fresh) { wsdRM.fresh = false; return; }   // (ROOT CAUSE: this listener runs after the canvas's, so the press that opened the EDIT menu reached it too and shut it at once)
-  if (wsdRM && results && results.screen !== 'workshop') { if (e.button) return; e.stopPropagation(); e.preventDefault(); wsdRmClick(pointerPos(e)); return; }   // (the EDIT menu is modal)
+window.addEventListener('pointerdown', e => {   // the EDIT menu is modal: capture phase, so the page under it (and the touch tap deferral) never sees a press while it is up
+  if (!wsdRM || !results || results.screen === 'workshop') return;
+  e.stopImmediatePropagation(); e.preventDefault(); if (!e.button) wsdRmClick(pointerPos(e));
+}, true);
+window.addEventListener('pointerdown', e => {   // (after the screen's own handler: the copy button sits over a page that has its own clicks)
   const h = wsdCopyHit; if (!h || !results || results.screen === 'workshop' || h.at !== UI_LAST || e.button) return;
   const p = pointerPos(e); if (!inBtn(p, h.b)) return;
   e.stopPropagation(); e.preventDefault(); wsdCopyHit = null;

@@ -205,7 +205,7 @@ const PRE_KICK_BTNS = new Map();
 const pkMe = () => ONL.on && (ONL.guest || ONL.fromGuest) ? 'g' : 'h';
 const pkMine = who => !ONL.on || (state === 'pre' && !preKickBack ? (who === 'g' ? !onlHostIsOff() : onlHostIsOff()) : !!preKickBack && preKickBack.who === who);
 function preKickBtns(who = pkMe()) {
-  FT.pk = null;   // (the field tutorial's 4th-down note points at this frame's kick button only)
+  FT.pk = null; FT.pkY = H;   // (the field tutorial's 4th-down note points at this frame's kick button only)
   if (!preKickBase() || paused || game.over || (rec && rec.replaying) || results || settingsOpen || !pkMine(who)) return [];
   const L = [];
   if (state === 'pre' && !aiOff() && patMode === null && !fourthPending && !bannerUp()) {
@@ -219,7 +219,7 @@ function preKickBtns(who = pkMe()) {
   const T = TOUCH ? PRE_KICK.touch : PRE_KICK, n = L.length, tot = n * T.w + (n - 1) * PRE_KICK.gap;
   return L.map((o, i) => {
     const stk = TOUCH && T.stack, x = stk ? W / 2 - T.w / 2 : TOUCH ? W / 2 - tot / 2 + i * (T.w + PRE_KICK.gap) : W - PRE_KICK.right - tot + i * (T.w + PRE_KICK.gap), y = H - FIELD_BOT - BOT_BAR * PRE_KICK.band - PRE_KICK.bot - T.h - (stk ? (n - 1 - i) * (T.h + PRE_KICK.gap) : 0);
-    const k = `${o.id}:${o.label}:${x}:${y}:${TOUCH ? 1 : 0}`, b = PRE_KICK_BTNS.get(k) || PRE_KICK_BTNS.set(k, { ...o, x, y, w: T.w, h: T.h }).get(k); if (o.id === 'fg' || o.id === 'punt') FT.pk = b;   // (the same object frame to frame: menuBtn's hover easing sticks)
+    const k = `${o.id}:${o.label}:${x}:${y}:${TOUCH ? 1 : 0}`, b = PRE_KICK_BTNS.get(k) || PRE_KICK_BTNS.set(k, { ...o, x, y, w: T.w, h: T.h }).get(k); if (o.id === 'fg' || o.id === 'punt') { FT.pk = b; FT.pkY = Math.min(FT.pkY, y); }   // (FT.pkY = the top of the kick buttons, a phone stacks them)   // (the same object frame to frame: menuBtn's hover easing sticks)
     return b;
   });
 }
@@ -542,6 +542,7 @@ function doinkHit(dk) {
   msg = dk.good ? 'Off the post...' : 'Off the post!';
 }
 
+const cpuFgOn = () => !!kick && !kick.punt && !kick.kickoff && (aiOff() || simSTOn());   // (the field goals / PATs aiKick works: the computer's, or yours under SIM SPECIAL TEAMS)
 function updateKick(dt) {
   kick.t += dt;
   if (kick.kickoff) return updateKickoffKick(dt);
@@ -553,7 +554,7 @@ function updateKick(dt) {
       if (to.pace == null) { to.pace = (0.75 + Math.random() * 0.5) * 1.9; to.delay = Math.random() * 0.25; }   // (each man his own pace and his own start: nobody in lockstep)
       if (kick.t < to.delay) { busy = !fmOut(p) || busy; continue; }
       const step = (to.fast ? 9 : 4.5) * to.pace * YD * dt, dx = to.x - p.x, dy = to.y - p.y, d = Math.hypot(dx, dy);
-      if (d <= step || kick.t > (kick.punt ? 9 : 7)) {
+      if (d <= step || kick.t > (kick.punt ? 9 : cpuFgOn() ? CPU_FG_OP.enterMax : 7)) {
         p.x = to.x; p.y = to.y; p.fgTo = null; p.moving = false; p.face = p.team === 'def' ? -1 : 1;
         if (to.leave) fgExit = fgExit.filter(g => g !== p);
         continue;
@@ -563,7 +564,7 @@ function updateKick(dt) {
     }
     ball.x = ols[2].x + 0.45 * YD; ball.y = ols[2].y; ball.z = 3 * S;
     kick.setT = busy ? 0 : (kick.setT || 0) + dt;   // (everyone set for a beat before the kick can start)
-    if (!busy && kick.setT >= 0.6) { slSubFlush(); fgExit = []; if (!kick.punt) { qb.action = 'kneel'; qb.act = { t: 0 }; } kick.phase = 'power'; kick.t = 0; }
+    if (!busy && kick.setT >= (cpuFgOn() ? CPU_FG_OP.set : 0.6)) { slSubFlush(); fgExit = []; if (!kick.punt) { qb.action = 'kneel'; qb.act = { t: 0 }; } kick.phase = 'power'; kick.t = 0; }
     return;
   }
   if (kick.phase === 'power') {
@@ -792,13 +793,13 @@ const KPRO = { lateHand: 0.04,   // (a held rusher's late leap / layout off his 
   rushOff: 1.0, backOff: 1.9, backGap: 1.5,           // rushers: YL past the line; the three behind: YL back, yd apart
   point: 1.5,                                         // the block point: yards along the field (YL) in front of the ball's spot, on its path
   set: 0.45, stepIn: 0.3, anchor: 4.5, slide: 0.85,    // protection: yd the line sets back, yd each man steps down inside, his speed (yd/s), the most (yd) he ever slides
-  edgeMax: 2, clean: 0.0071, cleanK: 0.9,   /* 0.0055 -> 0.0071 and patClean 0.55 -> 0.33 after the full-speed rush (blocks FG 2.0% / PAT 0.9%, 2 seeds x 1k) */ cleanAt: [0.3, 0.7],   // beaten clean: odds at even ratings, e^(cleanK x rating edge); seconds after the snap he is through. the main way a block happens (a man beaten late or off the edge cannot reach the block point in time): tuned with all 11 rushing to about 2.2% FG / 1% PAT live (measured 1k each in test mode, the meters held a moment like a real kick: a kick snapped the instant the unit sets catches the rush still settling and blocks far less)
+  edgeMax: 2, clean: 0.0055, cleanK: 0.9, cleanAt: [0.3, 0.7],   // beaten clean: odds at even ratings, e^(cleanK x rating edge); seconds after the snap he is through. the main way a block happens (a man beaten late or off the edge cannot reach the block point in time): tuned with all 11 rushing to about 2.2% FG / 1% PAT live (measured 1k each in test mode, the meters held a moment like a real kick: a kick snapped the instant the unit sets catches the rush still settling and blocks far less)
   drive: 0.75, dbl: 1.6, driveMax: 4.6, driveVar: [0.5, 1.6],   // a bull rush: yd/s the blocker gives at even strength; x when doubled (MIDDLE); most yd given; each drive's own luck (x from - to)
   // the block battle (the line's logic): shed = s [base, + random] until he beats his man at even ratings (x e^(-shedK x rating edge), never under shedMin unless beaten clean);
   // moveK = x the line's own move / answer / counter seconds (RUSH.shed, RUSH.react, RUSH.switchGain); switchAt = s into a stalled block he counters; soft / longarm = x the
   // bull's drive for a finesse move / a long arm; reblock = odds the next protector within reLane yd picks a freed man up (x his blocking), for reHold s [base, + random];
   // a protector with nobody helps from helpAfter s on a man within helpYd yd who is about to win; stun = s a beaten blocker is out of it; hop = yd the winning move carries him
-  fight: { shed: [1.4, 1.4], shedK: 0.12, shedMin: 1.0, moveK: 0.5, switchAt: 0.5, soft: 0.2, longarm: 0.75, reblock: 0.35, reLane: 1.3, reHold: [0.5, 0.5], helpAfter: 0.35, helpYd: 1.7, stun: 0.6, hop: 0.5 },
+  fight: { shed: [1.4, 1.4], shedK: 0.12, shedMin: 1.0, moveK: 0.5, switchAt: 0.5, soft: 0.2, longarm: 0.75, reblock: 0.35, reLane: 1.3, reHold: [0.5, 0.5], helpAfter: 0.35, helpYd: 1.7, stun: 0.6, hop: 0.5, holdTo: 0.4 },   // holdTo = a held man (not a clean win) gets off his block no earlier than this many s before the kick is struck
   // hands up: share of the line's rushers / of the men behind them who try it at all; only within lane yd of the ball's path; each from his own moment, lead s [from, to] before the kick; down again hold s after it
   up: { line: 0.3, back: 0.5, lane: 2.6, lead: [0.04, 0.3], hold: 0.45 },
   edgeHold: 0.45, widen: 1.5, wingPunch: 0.3,   // EDGE: odds the wing gets a hand on the free man (he is run wide by widen yd at widenSlow x speed); s the wing spends on his inside man first
@@ -1292,7 +1293,7 @@ function kproTick(dt) {   // every frame of a placekick (true = it was blocked: 
     if (r.action) { updateAction(r, dt); if (r.kp.jf && r.action === 'jump') r.x -= r.kp.jf * dt; continue; }
     const R = r.kp, b = r.kickBlocker, bk = snap ? kproBurst(R, kick.t) : 1, top = (r.top || K.top * YD) * bk;   // (every rusher at his own full top speed, no 10.5 yd/s cap, no widenSlow)
     if (snap && kick.t < (R.rt || 0)) { r.vx = r.vy = 0; r.moving = false; continue; }   // (not off the ball yet)
-    if (!R.free && snap && (kick.t >= r.kickBeat || (r === me && R.gapOpen))) {   // (yours lined up in an open gap: through at the snap)   // off his block: the next protector over may pick him up once (never a clean win, never yours), else he is through
+    if (!R.free && snap && ((kick.t >= r.kickBeat && (R.quick || r === me || kick.t >= fgKickT() - K.fight.holdTo)) || (r === me && R.gapOpen))) {   // (a held man, not beaten clean, is held until holdTo s before the foot meets it: a slow operation never hands him the kick; yours lined up in an open gap: through at the snap)   // off his block: the next protector over may pick him up once (never a clean win, never yours), else he is through
       const nb = b && r !== me && !R.quick && !R.reTried && R.role === 'line' ? kproReblock(r, b, bp, [...P.line, ...P.wings], kick.t) : null;
       R.reTried = true;
       if (nb) { if (b.kpB) b.kpB.stun = kick.t + K.fight.stun; r.kickBlocker = nb; r.kickBeat = kick.t + K.fight.reHold[0] + Math.random() * K.fight.reHold[1]; R.engAt = null; R.v = 0; }
@@ -2922,9 +2923,34 @@ function simTargetQ(id) {
 }
 const simAnyOK = () => PAUSE_MENU.sims.some(b => simAvailable(b.id));
 const simLocked = () => !!season && !exhibition && !tut && !LEAGUE.firstPlayed && !career.unlockAll;   // (a VETERAN sims and leaves any game, his first too)   // (until your first game is finished: SIM GAME and sim-to-the-end are greyed out; sim-ahead drives and leaving a game work)
+// a special-teams unit lined up, nothing snapped yet: 'fg' = a field goal / extra point (yours, or theirs on defense), 'punt' = your mirrored punt,
+// 'punt0' = your punt on your own side (startPunt), 'ret' = their punt to you
+function stPreKick() {
+  if (state === 'kick' && kick && kick.punt && !kick.kickoff && !aiOff() && (kick.phase === 'enter' || kick.phase === 'power' || kick.phase === 'aim')) return 'punt0';
+  if (state === 'kick' && kick && !kick.punt && !kick.kickoff && !kick.userKo && !kick.iced && (kick.phase === 'enter' || kick.phase === 'power')) return 'fg';
+  if (state === 'kickoff' && kick && kick.userKo && kick.punt && kickoff && ['wait', 'target', 'power'].includes(kick.phase)) return 'punt';
+  if (state === 'kickoff' && kickoff && kickoff.punt && !kickoff.user && kickoff.phase === 'ready') return 'ret';
+  return null;
+}
+function stPreKickSim(st) {   // the kick is simulated with the sim's own odds (stSimFG, doPunt, simReturn); the sim that was picked then runs from where it leaves the game
+  if (st === 'fg') { stSimFG(); return; }
+  if (st === 'punt0') { kick = null; preKickBack = null; doPunt(); return; }
+  if (st === 'ret') { const P = kickoff.punt; kickoff = null; kick = null; kickoffPlay = false; puntRetPlay = false; simReturn(P); return; }
+  const B = preKickBack; preKickBack = null;   // your punt: undo mirrorFlip (as GO FOR IT does), then the punt is simulated from your own side
+  kick = null; kickoff = null; flipSides(); if (twoP && twoP.koOnly) twoP = null; kickoffPlay = false; puntRetPlay = false;
+  if (B) { nextLos = B.los; nextDown = B.down; nextLtg = B.ltg; }
+  reset(); doPunt();
+}
 function simAvailable(id) {
   if (simLocked() && id === 'end') return false;   // (first game: no sim to the end)
-  if (game.over || (patMode !== null && patMode !== 'choose') || (twoP && !twoP.ai)) return false;   // (two players: no sim ahead; before a try (choose) is fine: it's auto-kicked)
+  if (game.over || (twoP && !twoP.ai)) return false;   // (two players: no sim ahead)
+  const st = stPreKick();
+  if (st) {   // before a special-teams snap: any sim (theirs on defense: the drive after it)
+    if (st === 'fg' && aiOff()) return id === 'offdrive';
+    const q = game.pendingQuarter ? game.quarter + 1 : game.quarter, qOver = game.pendingQuarter || game.secs <= 0;
+    return id === 'quarter' ? !qOver && q <= 3 : id === 'half' ? !qOver && q <= 2 : id === 'offdrive' ? st === 'ret' || aiOff() : true;
+  }
+  if (patMode !== null && patMode !== 'choose') return false;   // (before a try (choose) is fine: it's auto-kicked)
   if (state === 'kickoff' && kickoff && !kickoff.punt && kickoff.phase === 'ready' && !tut && (id === 'offdrive' || id === 'defdrive')) return id === 'defdrive' ? (!!kickoff.user || (!!twoP && !aiOff())) : true;   // (before a kickoff: the drive that follows it; NEXT OFF DRIVE also when you kick: their drive is simmed and you're back on offense)
   const koWait = state === 'kickoff' && kickoff && !kickoff.punt && kickoff.phase === 'ready' && !tut && id !== 'defdrive' && id !== 'offdrive';   // (a kickoff nobody has kicked yet: sim it)
   if (state !== 'pre' && state !== 'done' && state !== 'sim' && !koWait) return false;   // (no simming in the middle of a play)
@@ -2947,6 +2973,14 @@ const SIM_XP = 0.94;   // a try nobody played (simmed ahead from a touchdown): o
 let simFast = null;   // { endQ, keep: was this already a simmed game }
 function simAhead(id) {
   if (!simAvailable(id)) return;
+  { const st = stPreKick(); if (st) {
+    paused = false; aim = null; fourthPending = false;
+    stPreKickSim(st);
+    if (stPreKick()) return;   // (never loops)
+    if (simAvailable(id)) return simAhead(id);
+    if (state === 'sim' && sim) { sim.quick = true; sim.timer = 0; sim.readyAt = 0; }   // (your punt: their drive is up in the box: it runs at the fast pace)
+    return;
+  } }
   if (patNext || patMode === 'choose') {   // a touchdown's try that nobody has played: it's auto-kicked, then the kickoff follows
     patNext = false; patMode = null;
     if (Math.random() < SIM_XP) { game.blue += 1; pstSimKick('xp', true); } else pstSimKick('xp', false);
@@ -2964,6 +2998,11 @@ function simAhead(id) {
     if (state === 'sim' && sim) { sim.quick = true; sim.timer = 0; sim.readyAt = 0; return; }   // (sim box, your drive up: it speeds up, then theirs plays out in the box)
     twoP.simD = twoP.simDQuick = true;   // (the next time they get the ball, startSim simulates it, at the sim box's fast pace)
     return;
+  }
+  if (id === 'offdrive' && state === 'kickoff' && kickoff && !kickoff.punt && !kickoff.user) {   // their kickoff to you: your offense is the next drive, so only the kickoff is simulated and you take the ball live
+    paused = false; rec = null; aim = null; fourthPending = false;
+    kickoff = null; kick = null; kickoffPlay = false; pendingSim = null; kickoffNext = false; game.kickPending = null;
+    return simReturn(null);
   }
   if (id === 'offdrive' && aiOff()) {   // on defense: the rest of their drive is simulated, then your offense takes over
     paused = false; aim = null; fourthPending = false; rec = null;
@@ -5041,7 +5080,7 @@ function draw() {
     penRingHatch(tgt.x, tgt.y + FOOT, PICK_R * 0.85, PICK_R * 0.42, '#ffd94a', 23);
     penEllipse(tgt.x, tgt.y + FOOT, PICK_R * 0.85, PICK_R * 0.42, 23); ctx.stroke(); ctx.restore();
   }
-  if (carrierNow && Math.floor(animNow() / 180) % 3 !== 2) {
+  if (carrierNow && (campLive() || Math.floor(animNow() / 180) % 3 !== 2)) {   // (a camp rep: steady, the flash read as a dropout under the slow motion)
     const pulse = 1 + Math.sin(animNow() / 120) * 0.08;
     const cpuHas = ONL.on ? carrierNow.team === 'off' : !(twoP && !twoP.ai) && (carrierNow.team === 'off' ? aiOff() : !aiOff());   // (online: white = the offense's carrier, yellow = the defense's, like the control rings)
     ctx.strokeStyle = cpuHas ? '#ffffff' : '#ffd94a';
@@ -5134,7 +5173,7 @@ function draw() {
   if (CAM.debug) camDebugDraw();   // (dev only: the camera's safe zone / must-fit box / centres / zooms)
   if (coldHud()) return;   // (the cold open's dream: the field and nothing else)
   if (pclipOn()) { ctx.fillStyle = '#16211a'; ctx.fillRect(0, 0, W, TOP_BAR); pclipNote(); return; }
-  if (FT.vis || FT.ask || FT.toast || CAMPR || ftFxOn()) ftDraw();   // (field tutorial: the prompt, or the defense card)
+  if (FT.vis || FT.ask || FT.dK || CAMPR || ftFxOn()) ftDraw();   // (field tutorial: the prompt, or the defense card)
   if (PCLIP_FADE) pclipFadeDraw();   // (the live picture fades back in after the penalty clip)   // (the play and nothing else, like a reel)
   if (reelOn()) { ctx.fillStyle = '#16211a'; ctx.fillRect(0, 0, W, TOP_BAR); if (hlFront()) { drawPauseIcons(); drawNamesTip(); } return; }   // (the exit door + the names tip sit in the top bar strip, nothing over the play; the halftime reel's announcers are drawn after this, in drawHsClipUI)   // (a reel: the play and nothing else. No scoreboard, buttons, down and distance or text)
   if (rec && rec.replaying && !rec.intro && !rec.rewind && !(hl && hl.mode === 'half') && !cine && !revOn()) {   // (none in a booth review) (the badge waits for the rewind to finish; none on the halftime reel): a torn red paper scrap, and SAVE beside it
@@ -5518,7 +5557,7 @@ function drawStarHud() {
   const rows = list.map(s => {
     const D = ABIL_DEFS[s.ability], x = xfs(s), on = !!x.on, mine = xfTeam(s) === MATCH.you;
     const head = `${xfName(s)} - ${abilName(s.ability)}  ${on ? `ON (+${XF_BOOST.amt} ${ABIL_ATTR_NAME[D.attr] || ''})` : `${Math.round(xfProg(s) * 100)}%`}`;
-    const line2 = on ? `OFF: ${D.offT}` : `ON: ${D.onT}${x.ko ? ' (x' + (XF_FLOW.again ** Math.min(x.ko, XF_FLOW.againMax)).toFixed(1) + ' after a knockout)' : ''}`;
+    const R = XF_RULES[s.ability], line2 = on ? `OFF: ${R ? xfTipT(D.offT, R.off, xfOffK(s)) : D.offT}` : `ON: ${R ? xfTipT(D.onT, R.on, xfNeedK(s)) : D.onT}`;   // (the live standard: moves with the STAR FACTOR sliders)
     return { head, line2, on, mine };
   });
   const h = hh;

@@ -3608,7 +3608,7 @@ if (!REPLAY_MODES.includes(SETTINGS.replays)) SETTINGS.replays = 'BIG PLAYS';   
 if (SETTINGS.liteMode === 'ON') SETTINGS.liteMode = 'PERFORMANCE'; else if (SETTINGS.liteMode === 'OFF') SETTINGS.liteMode = 'QUALITY';   // (the old performance-mode values; see gfxMode)
 // Settings scopes: SETTINGS_DEF = the defaults (main menu / exhibitions / a new franchise, kept in localStorage); SETTINGS = the working copy.
 // Inside a franchise save (inSave) the working copy is that save's own (stored in its world.settings); only GLOBAL_SET (volume, replays) is shared by all.
-const GLOBAL_SET = ['volume', 'vol', 'replays', 'hideTools', 'darkMode', 'cinema', 'liteMode', 'fps', 'sideline', 'taunts', 'perfHud', 'netSim', 'flashes', 'announcers', 'hideKeyTips', 'keyTipsShut', 'coachNotes', 'notesOff', 'shows'];
+const GLOBAL_SET = ['volume', 'vol', 'replays', 'hideTools', 'darkMode', 'cinema', 'liteMode', 'fps', 'sideline', 'taunts', 'perfHud', 'netSim', 'netRelay', 'flashes', 'announcers', 'hideKeyTips', 'keyTipsShut', 'coachNotes', 'notesOff', 'shows'];
 const showOutcomes = () => !SETTINGS.hideTools;   // (a decision's numbers / stakes / what it changed only show with the extra tools on, for debug; the story text always prints)
 const devOn = () => typeof DEV === 'object' && !!DEV && !SETTINGS.hideTools;
 const devOff = () => { if (typeof DEV === 'object' && DEV && DEV.off) DEV.off(); };   // (leaving a test: the dev tools drop every pin they set, tools shown or not)   // (dev build: js/16-dev.js defines DEV and is never copied to the site by make-site.ps1; call only from code that runs after load)
@@ -3647,7 +3647,7 @@ function setScopeMove(s) {   // frame(): inSave() changed to s
 // pick = x their DBs' interception tries, pbu = x their pass breakups / balls knocked out on the catch, punch = x their strip / punch-out tries
 const DIFFICULTY = {
   BABY:    { def: 0.62, rz: -4,   sim: -5,   hit: 0.12, fum: 0.15, shed: 2.6,  cover: 0.45, drop: 3.5,  run: 0.55, stars: 0.5, brk: 2.6, pick: 0.12, pbu: 0.25, punch: 0.12 },   // (much much easier)
-  EASY:    { def: 0.9,  rz: -0.7, sim: -1.7, hit: 0.5,  fum: 0.6,  shed: 1.35, cover: 0.66, drop: 1.7,  run: 0.8,  brk: 1.55, pick: 0.5,  pbu: 0.58, punch: 0.52 },
+  EASY:    { def: 0.767, rz: -2.35, sim: -3.15, hit: 0.24, fum: 0.305, shed: 1.853, cover: 0.585, drop: 2.329, run: 0.672, brk: 1.921, pick: 0.268, pbu: 0.406, punch: 0.273 },   // (halfway between BABY and NORMAL: geometric, rz / sim arithmetic)
   NORMAL:  { def: 0.95, rz: -0.7, sim: -1.3, hit: 0.48, fum: 0.62, shed: 1.32, cover: 0.76, drop: 1.55,  run: 0.82, brk: 1.42, pick: 0.6, pbu: 0.66, punch: 0.62 },   // (easier again, twice: their defense covers, picks, hits and strips noticeably less)
   HARD:    { def: 1.09, rz: 0.7,  sim: 1.05, hit: 1.3,  fum: 1.1,  shed: 1.22, cover: 1.24, drop: 0.68, run: 1.14, brk: 0.78, pick: 1.25, pbu: 1.15, punch: 1.2 },
   EXTREME: { def: 1.16, rz: 1.5,  sim: 2.2,  hit: 1.8,  fum: 1.2,  shed: 1.15, cover: 1.5,  drop: 0.42, run: 1.26, brk: 0.72, pick: 1.5,  pbu: 1.3,  punch: 1.45 },
@@ -3669,11 +3669,11 @@ const DIFF_XS = Object.values(DIFF_D);
 const DIFF_NAMES = Object.keys(DIFF_D);
 const DIFF_SLIDERS = [
   // pace and rules
-  { key: 'speed',    group: 'PACE AND RULES', label: 'GAME SPEED',        side: 'both', e: 1, n: 1,   h: 1, lo: 0.5, hi: 1.5, step: 0.05, w: 1, fmt: 'x' },
+  { key: 'speed',    group: 'PACE AND RULES', label: 'GAME SPEED',        side: 'both', e: 1, n: 1,   h: 1, lo: 0.5, hi: 1.5, step: 0.05, w: 1, fmt: 'x', ends: ['EASY', 'HARD'] },
   { key: 'audibles', group: 'PACE AND RULES', label: 'AUDIBLES',          side: 'you',  e: 1.5, n: 1,   h: 0.6,  lo: 0.4, hi: 2,   step: 0.1,  w: 1, fmt: 'x', note: 'x the PLAYER QB awareness limit' },
   // (the old SPEED popup in settings: how fast each side's players run, on top of their ratings)
-  { key: 'youSpd',   group: 'PACE AND RULES', label: 'PLAYER SPEED',      side: 'you',  e: 1, n: 1, h: 1, lo: 0.8, hi: 1.2, step: 0.05, w: 1, fmt: 'x', fixed: 1, note: 'PLAYER team runs faster / slower' },
-  { key: 'cpuSpd',   group: 'PACE AND RULES', label: 'CPU SPEED',         side: 'them', e: 1, n: 1, h: 1, lo: 0.8, hi: 1.2, step: 0.05, w: 1, fmt: 'x', fixed: 1, note: 'CPU players run faster / slower' },
+  { key: 'youSpd',   group: 'PACE AND RULES', label: 'PLAYER SPEED',      side: 'you',  e: 1, n: 1, h: 1, lo: 0.8, hi: 1.5, step: 0.05, w: 1, fmt: 'x', fixed: 1, ends: ['HARD', 'EASY'], note: 'PLAYER team runs faster / slower' },
+  { key: 'cpuSpd',   group: 'PACE AND RULES', label: 'CPU SPEED',         side: 'them', e: 0.9, n: 1, h: 1.2, lo: 0.8, hi: 1.5, step: 0.05, w: 1, fmt: 'x', ends: ['EASY', 'HARD'], note: 'CPU players run faster / slower' },
   // blocking (the OL): your line's pass / run blocking, and the CPU's when you play their drives
   { key: 'shed',     group: 'BLOCKING', label: 'PLAYER PASS BLOCK', legacy: 1, side: 'you', lo: 0.5, hi: 1.6, step: 0.05, w: 1, fmt: 'x', note: 'OL holds rushers longer' },
   { key: 'runBlk',   group: 'BLOCKING', label: 'PLAYER RUN BLOCK',  side: 'you',  e: 1.3, n: 1, h: 0.7, lo: 0.5, hi: 1.5, step: 0.05, w: 1, fmt: 'x', note: 'OL opens bigger run holes' },
@@ -3718,7 +3718,8 @@ const DIFF_SLIDERS = [
   { key: 'tkCon',    group: 'PASSING', label: 'CPU TACKLE CONSISTENCY', side: 'them', e: 1.25, n: 1, h: 0.8,  step: 0.05, w: 1, fmt: 'x', note: 'x CPU plain missed tackles (moves untouched)' },
   { key: 'dbStum',   group: 'PASSING', label: 'CPU DEFENDER STUMBLES',  side: 'them', e: 1.4,  n: 1, h: 0.6,  step: 0.05, w: 1, fmt: 'x', note: 'x how often CPU defenders stumble on cuts' },
   { key: 'thrWin', group: 'PASSING', label: 'THROW ACCURACY WINDOW', side: 'you', e: 1.15, n: 1, h: 0.9, o: 0.85, step: 0.05, w: 1, fmt: 'x', note: 'PLAYER off-target throws stray less' },
-  { key: 'thrPress', group: 'PASSING', label: 'THROW UNDER PRESSURE', side: 'you', e: 0.9, n: 1, h: 1.1, o: 1.15, step: 0.05, w: 1, fmt: 'x', note: 'spray on a rushed / hit PLAYER throw' },
+  { key: 'thrPress', group: 'PASSING', label: 'THROW UNDER PRESSURE', side: 'you', e: 0.25, n: 1, h: 1.35, o: 1.5, step: 0.05, w: 1, fmt: 'x', note: 'spray on a rushed / hit PLAYER throw' },
+  { key: 'rushSpd',  group: 'PASSING', label: 'CPU PASS RUSH SPEED', side: 'them', e: 0.8, n: 1, h: 1, step: 0.05, w: 1, fmt: 'x', note: 'CPU rushers on your dropback (easier only)' },
   { key: 'rushMv', group: 'PASSING', label: 'CPU PASS RUSH MOVES', side: 'them', e: 0.9, n: 1, h: 1.1, o: 1.15, step: 0.05, w: 0.35, fmt: 'x', note: 'CPU rushers win sooner' },
   { key: 'blitz', group: 'PASSING', label: 'CPU BLITZ FREQUENCY', side: 'them', e: 0.9, n: 1, h: 1.1, o: 1.15, step: 0.05, w: 0.35, fmt: 'x', note: 'how often the CPU defense blitzes' },
   { key: 'disg', group: 'PASSING', label: 'CPU DISGUISE', side: 'them', e: 0.9, n: 1, h: 1.1, o: 1.15, step: 0.05, w: 1, fmt: 'x', note: 'CPU blitzers show it later' },
@@ -3745,9 +3746,10 @@ const DIFF_SLIDERS = [
   { key: 'flOff',   group: 'PACE AND RULES', label: 'OFFSIDE',              side: 'both', e: 1, n: 1, h: 1, lo: 0, hi: 3, step: 0.1, w: 1, fmt: 'x', fixed: 1, when: () => refSet('penalties'), ends: ['FEWER', 'MORE'], note: 'jumping early' },
   { key: 'flFalse', group: 'PACE AND RULES', label: 'FALSE START',          side: 'both', e: 1, n: 1, h: 1, lo: 0, hi: 3, step: 0.1, w: 1, fmt: 'x', fixed: 1, when: () => refSet('penalties'), ends: ['FEWER', 'MORE'], note: 'moving before the snap' },
   // X-Factors (both teams)
-  { key: 'xfDur',    group: 'STAR FACTORS', label: 'STAR FACTOR DURATION',    side: 'both', e: 1.3, n: 1, h: 0.7, lo: 0.4, hi: 1.8, step: 0.05, w: 1, fmt: 'x' },
-  { key: 'xfMax',    group: 'STAR FACTORS', label: 'STAR FACTORS AT ONCE',    side: 'both', e: 1.4, n: 1, h: 0.6, lo: 0.4, hi: 2,   step: 0.05, w: 1, fmt: 'x', note: 'x the cap per team' },
-  { key: 'xfEase',   group: 'STAR FACTORS', label: 'STAR FACTOR ACTIVATION',  side: 'both', e: 1.3, n: 1, h: 0.7, lo: 0.4, hi: 1.8, step: 0.05, w: 1, fmt: 'x', note: 'higher = easier to get in the zone' },
+  { key: 'xfEaseY',  group: 'STAR FACTORS', label: 'PLAYER STAR FACTOR ACTIVATION', side: 'you',  e: 1.3, n: 1, h: 0.7, lo: 0.4, hi: 1.8, step: 0.05, w: 1, fmt: 'x', note: 'higher = your stars get in the zone sooner' },
+  { key: 'xfDurY',   group: 'STAR FACTORS', label: 'PLAYER STAR FACTOR DURATION',   side: 'you',  e: 1.3, n: 1, h: 0.7, lo: 0.4, hi: 1.8, step: 0.05, w: 1, fmt: 'x', note: 'higher = harder to knock your stars out' },
+  { key: 'xfEaseC',  group: 'STAR FACTORS', label: 'CPU STAR FACTOR ACTIVATION',    side: 'them', e: 0.7, n: 1, h: 1.3, lo: 0.4, hi: 1.8, step: 0.05, w: 1, fmt: 'x', note: 'higher = CPU stars get in the zone sooner' },
+  { key: 'xfDurC',   group: 'STAR FACTORS', label: 'CPU STAR FACTOR DURATION',      side: 'them', e: 0.7, n: 1, h: 1.3, lo: 0.4, hi: 1.8, step: 0.05, w: 1, fmt: 'x', note: 'higher = harder to knock CPU stars out' },
   // assists (yours only)
   { key: 'astDef',   group: 'ASSISTS', label: 'DEFENDER ASSIST',  side: 'you', e: 1.5, n: 1, h: 0.5, lo: 0, hi: 2, step: 0.1, w: 1, fmt: 'x', note: 'ball-path, pick magnet, wrap-up help' },
   { key: 'astThrow', group: 'ASSISTS', label: 'THROW ASSIST',     side: 'you', e: 1.5, n: 1, h: 0.5, lo: 0, hi: 2, step: 0.1, w: 1, fmt: 'x', note: 'misses steered away from other receivers' },
@@ -3755,26 +3757,9 @@ const DIFF_SLIDERS = [
   { key: 'info',     group: 'INFORMATION', label: 'HINTS SHOWN',  side: 'you', e: 1, n: 1, h: 0.5, lo: 0, hi: 1, step: 0.1, w: 1, fmt: 'x', note: 'share of coverage / blitz / OPEN hints shown' },
 ];
 for (const s of DIFF_SLIDERS) if (s.legacy) { s.pts = DIFF_NAMES.map(k => DIFFICULTY[k][s.key] ?? DIFFICULTY.NORMAL[s.key]); s.e = s.pts[0]; s.n = DIFFICULTY.NORMAL[s.key]; s.h = s.pts[s.pts.length - 1]; }
-// bar range per slider: [lo, hi] as multiples of NORMAL (`sim`: offsets from it); anything not listed runs 0.5x - 1.5x. Wide enough for every preset.
-// x how far e / h / o sit from n (applied once at load, before the bar ranges): each master step means more. Not listed = 1.
-const DIFF_GAIN = { cpuAcc: 3, cpuBrk: 3, cpuSec: 3, thrPress: 3, disg: 3, pursuit: 3, cpuCall: 3, cpuCatch: 3, youCatch: 2, youAwr: 2, cpuAwr: 2, thrWin: 2 };
-for (const s of DIFF_SLIDERS) { const g = DIFF_GAIN[s.key]; if (!g || s.legacy || s.fixed) continue; s.e = s.n + (s.e - s.n) * g; s.h = s.n + (s.h - s.n) * g; if (s.o != null) s.o = s.n + (s.o - s.n) * g; }
-const DIFF_BAR = { hit: [0.2, 7], pick: [0.1, 5], punch: [0.1, 4.5], fum: [0.2, 3.5], pbu: [0.25, 3.5], cover: [0.5, 3], drop: [0, 2.5], shed: [0.2, 2], brk: [0.1, 2],
-  runBlk: [0.5, 1.5], cpuPass: [0.5, 1.5], cpuRun: [0.5, 1.5], qbIQ: [0.5, 1.75], cpuCov: [0.5, 1.5], youCatch: [0.6, 1.5], cpuCatch: [0.6, 1.4], mvWin: [0.5, 2.1], youAwr: [0.5, 1.5], cpuAwr: [0.5, 1.5], thrWin: [0.5, 1.5], cpuAcc: [0.5, 1.5], tackTol: [0.75, 1.25],
-  astDef: [0, 2], astThrow: [0, 2], audibles: [0.25, 2], info: [0, 1], xfDur: [0.5, 1.5], xfEase: [0.5, 1.5], xfMax: [0.5, 2], injK: [0.25, 2], wxK: [0.25, 2], sim: [-4, 9] };
-// overdrive: the value at D = DYN.hi (adaptive only; presets stop at D = 1). A slider not listed holds its D = 1 value past 1.
-const DIFF_OD = { hit: 0.77, fum: 0.99, punch: 0.99, pick: 0.96, pbu: 1.06, cover: 2.15, drop: 0.93, shed: 0.98, brk: 0.5, sim: 7.5, runBlk: 0.6, cpuPass: 1.45, cpuRun: 1.45,
-  qbIQ: 1.55, cpuCov: 1.45, tackTol: 0.84, astDef: 0.25, astThrow: 0.25, info: 0.3, audibles: 0.5 };
-for (const s of DIFF_SLIDERS) {
-  if (DIFF_OD[s.key] != null) s.o = DIFF_OD[s.key];
-  if (s.fixed) continue;
-  const b = DIFF_BAR[s.key] || [0.5, 1.5];
-  if (s.key === 'sim') { s.lo = s.n + b[0]; s.hi = s.n + b[1]; } else { s.lo = s.n * b[0]; s.hi = s.n * b[1]; }
-  if (!s.legacy) for (const f of ['e', 'h', 'o']) if (s[f] != null) s[f] = Math.max(s.lo, Math.min(s.hi, s[f]));   // (a DIFF_GAIN'd point stays inside its bar)
-}
 // master sliders: one D (0 .. DYN.hi, 0.5 = PRO) per area moves every slider with that `m`; sliders with no master = GAME RULES
 const DIFF_MASTERS = [
-  { id: 'pp', label: 'PLAYER PASSING', keys: ['shed', 'cover', 'cpuCov', 'pick', 'pbu', 'drop', 'youCatch', 'youAwr', 'thrWin', 'thrPress', 'rushMv', 'blitz', 'disg', 'dbReact', 'dbRec', 'lbRead', 'eyesRd', 'fakeBite', 'tkCon', 'dbStum'] },
+  { id: 'pp', label: 'PLAYER PASSING', keys: ['shed', 'cover', 'cpuCov', 'pick', 'pbu', 'drop', 'youCatch', 'youAwr', 'thrWin', 'thrPress', 'rushSpd', 'rushMv', 'blitz', 'disg', 'dbReact', 'dbRec', 'lbRead', 'eyesRd', 'fakeBite', 'tkCon', 'dbStum'] },
   { id: 'pr', label: 'PLAYER RUNNING', keys: ['runBlk', 'brk', 'mvWin', 'hit', 'fum', 'punch', 'pursuit'] },
   { id: 'cp', label: 'CPU PASSING', keys: ['qbIQ', 'cpuPass', 'cpuCatch', 'cpuAwr', 'cpuAcc', 'cpuCall', 'cpuArm', 'cpuInt', 'cpuRte'] },
   { id: 'cr', label: 'CPU RUNNING', keys: ['cpuRun', 'cpuBrk', 'cpuSec', 'cpuMvTry'] },
@@ -3788,6 +3773,26 @@ const DYN_IDS = ['pp', 'pr', 'cp', 'cr'];   // (the masters adaptive judges; hi 
 const DYN_PIN = ['pk', 'ck', 'rc'];         // (special teams: adaptive leaves them at PRO, D 0.5 = a no-op, and never judges kicks)
 let DIFF_MENU = false;   // (the difficulty page drawn in the menus: adaptive shows its default start, not a franchise's masters)
 for (const M of DIFF_MASTERS) for (const k of M.keys) { const s = DIFF_SLIDERS.find(q => q.key === k); if (s) s.m = M.id; }
+// bar range per slider: [lo, hi] as multiples of NORMAL (`sim`: offsets from it); anything not listed runs 0.5x - 1.5x. Wide enough for every preset.
+// x how far e / h / o sit from n (applied once at load, before the bar ranges): each master step means more. Not listed = DIFF_GAIN_M on a master
+// (thrPress / rushSpd are set by hand: 1), else 1. DIFF_HARD = x the hard side (h / o) only of the behaviour sliders: harder through play, not dice.
+const DIFF_GAIN = { cpuAcc: 3.5, cpuBrk: 3.5, cpuSec: 3.5, disg: 3.5, pursuit: 3.5, cpuCall: 3.5, cpuCatch: 3.5, youCatch: 2.6, youAwr: 2.6, cpuAwr: 2.6, thrWin: 2.6, thrPress: 1, rushSpd: 1 }, DIFF_GAIN_M = 1.6;
+const DIFF_HARD = { k: 1.5, keys: ['dbReact', 'dbRec', 'lbRead', 'eyesRd', 'fakeBite', 'tkCon', 'dbStum', 'cpuCov', 'pursuit', 'qbIQ', 'cpuAcc', 'cpuInt', 'cpuRte', 'cpuCall', 'mvWin'] };
+for (const s of DIFF_SLIDERS) { const g = DIFF_GAIN[s.key] ?? (s.m ? DIFF_GAIN_M : 1); if (g === 1 || s.legacy || s.fixed) continue; s.e = s.n + (s.e - s.n) * g; s.h = s.n + (s.h - s.n) * g; if (s.o != null) s.o = s.n + (s.o - s.n) * g; }
+const DIFF_BAR = { hit: [0.2, 7], pick: [0.1, 5], punch: [0.1, 4.5], fum: [0.2, 3.5], pbu: [0.25, 3.5], cover: [0.5, 3], drop: [0, 2.5], shed: [0.2, 2], brk: [0.1, 2],
+  runBlk: [0.5, 1.5], cpuPass: [0.5, 1.5], cpuRun: [0.5, 1.5], qbIQ: [0.5, 1.75], cpuCov: [0.5, 1.5], youCatch: [0.6, 1.5], cpuCatch: [0.6, 1.4], mvWin: [0.5, 2.1], youAwr: [0.5, 1.5], cpuAwr: [0.5, 1.5], thrWin: [0.5, 1.5], cpuAcc: [0.5, 1.5], tackTol: [0.75, 1.25],
+  astDef: [0, 2], astThrow: [0, 2], audibles: [0.25, 2], info: [0, 1], xfEaseY: [0.5, 1.5], xfDurY: [0.5, 1.5], xfEaseC: [0.5, 1.5], xfDurC: [0.5, 1.5], injK: [0.25, 2], wxK: [0.25, 2], cpuSpd: [0.8, 1.5], thrPress: [0.25, 1.5], sim: [-4, 9] };
+// overdrive: the value at D = DYN.hi (adaptive only; presets stop at D = 1). A slider not listed holds its D = 1 value past 1.
+const DIFF_OD = { hit: 0.77, fum: 0.99, punch: 0.99, pick: 0.96, pbu: 1.06, cover: 2.15, drop: 0.93, shed: 0.98, brk: 0.5, sim: 7.5, runBlk: 0.6, cpuPass: 1.45, cpuRun: 1.45,
+  qbIQ: 1.55, cpuCov: 1.45, tackTol: 0.84, astDef: 0.25, astThrow: 0.25, info: 0.3, audibles: 0.5 };
+for (const s of DIFF_SLIDERS) {
+  if (DIFF_OD[s.key] != null) s.o = DIFF_OD[s.key];
+  if (s.fixed) continue;
+  if (DIFF_HARD.keys.includes(s.key)) { s.h = Math.max(0.02 * s.n, s.n + (s.h - s.n) * DIFF_HARD.k); if (s.o != null) s.o = Math.max(0.02 * s.n, s.n + (s.o - s.n) * DIFF_HARD.k); }   // (a multiplier never reaches 0)
+  const b = DIFF_BAR[s.key] || [0.5, 1.5];
+  if (s.key === 'sim') { s.lo = s.n + b[0]; s.hi = s.n + b[1]; } else { s.lo = s.n * b[0]; s.hi = s.n * b[1]; }
+  if (!s.legacy) for (const f of ['e', 'h', 'o']) if (s[f] != null) { s.lo = Math.min(s.lo, s[f]); s.hi = Math.max(s.hi, s[f]); }   // (the bar widens to every stretched point: no clamp cuts a preset)
+}
 const diffMastersAt = D => Object.fromEntries(DIFF_MIDS.map(id => [id, D]));
 const diffMLim = v => Math.max(0, Math.min(DYN.hi, +v));
 const DIFF_X = DIFF_SLIDERS.filter(s => !s.legacy);   // (the sliders diffLvl adds on top of the old fields)
@@ -3802,13 +3807,14 @@ const diffSliderAt = (s, D) => {
   return s.pts ? lerpPts(DIFF_XS, s.pts, d) : lerpPts([0, 0.5, 1], [s.e, s.n, s.h], d);
 };
 // per-franchise difficulty state (saved in the save's `diff`): mode 'dynamic' | 'preset' (SETTINGS.difficulty) | 'custom' (sliders)
-function diffMig(sl) { if (isFinite(sl.catchTol)) { for (const k of ['youCatch', 'cpuCatch']) if (!isFinite(sl[k])) sl[k] = +sl.catchTol; delete sl.catchTol; } return sl; }   // (CATCH TOLERANCE split in two: an old value goes into both)
+const DIFF_XF_MIG = [['xfEase', 'xfEaseY', 'xfEaseC'], ['xfDur', 'xfDurY', 'xfDurC']];   // (STAR FACTOR sliders split by side: an old value goes into both)
+function diffMig(sl) { for (const [o, a, b] of DIFF_XF_MIG) { if (isFinite(sl[o])) for (const k of [a, b]) if (!isFinite(sl[k])) sl[k] = +sl[o]; delete sl[o]; } delete sl.xfMax; if (isFinite(sl.catchTol)) { for (const k of ['youCatch', 'cpuCatch']) if (!isFinite(sl[k])) sl[k] = +sl.catchTol; delete sl.catchTol; } return sl; }   // (CATCH TOLERANCE split in two: an old value goes into both)
 const diffNew = () => ({ v: 1, mode: ['dynamic', 'custom'].includes(SETTINGS.diffMode) ? SETTINGS.diffMode : 'preset', preset: 'NORMAL', sliders: diffMig({ ...(SETTINGS.diffSliders || {}) }), masters: { ...diffMastersAt(0.5), ...(SETTINGS.diffMasters || {}) }, dyn: { D: DYN_START, S: 0.5, games: 0, years: 0, lossRun: 0, sD: DYN_START, history: [], M: Object.fromEntries(DYN_IDS.map(id => [id, DYN_START])), P: Object.fromEntries(DYN_IDS.map(id => [id, dynPfresh()])), ev: 0, last: null } });
 var DYN_START = 0.1;   // (a new franchise's dynamic difficulty starts this low: lenient)
 let DIFFV = diffNew();
 // (a scrimmage may be CUSTOM: its own sliders / masters live in SETTINGS.exDiff, set from the settings' difficulty page; no adaptive)
 const exDiff = () => SETTINGS.exDiff || (SETTINGS.exDiff = { mode: 'preset', sliders: {}, masters: diffMastersAt(0.5) });
-const exCustom = () => !!exhibition && !exhibition.online && !exhibition.lg && !tut && exDiff().mode === 'custom';
+const exCustom = () => !!exhibition && !exhibition.lg && !tut && exDiff().mode === 'custom';   // (online: the host's own sliders; the guest's are never read, the host runs the game)
 const diffLive = () => exhibition ? exDiff() : DIFFV;   // (where the custom sliders / masters the game reads come from)
 const diffMode = () => exCustom() ? 'custom' : tut || exhibition || !season ? 'preset' : DIFFV.mode;   // (the tutorial, exhibitions and the menus are always a preset: NORMAL; a scrimmage may be CUSTOM)
 const diffD = () => diffMode() === 'dynamic' ? dynNow() : diffMode() === 'custom' ? 0.5 : (DIFF_D[curDiff()] ?? 0.5);
@@ -3822,12 +3828,14 @@ const diffMasterD0 = (id, m = diffMode(), D = diffD(), ms = diffLive().masters) 
 const diffValOf = (s, m = diffMode(), D = diffD(), sl = diffLive().sliders, ms = diffLive().masters) => m === 'custom'
   ? (sl[s.key] != null ? diffLim(s, sl[s.key]) : s.m ? diffSliderAt(s, diffMasterD(s.m, m, D, ms)) : s.n) : diffSliderAt(s, s.m ? diffMasterD(s.m, m, D, ms) : D);
 const diffVals = (m = diffMode(), D = diffD(), sl = diffLive().sliders, ms = diffLive().masters) => { const o = {}; for (const s of DIFF_SLIDERS) o[s.key] = diffValOf(s, m, D, sl, ms); return o; };   // (an untouched custom slider at a 0.5 master is exactly neutral)
-const diffSave = () => ({ v: 1, mode: DIFFV.mode, preset: SETTINGS.difficulty, sliders: { ...DIFFV.sliders }, masters: { ...DIFFV.masters }, dyn: JSON.parse(JSON.stringify(DIFFV.dyn)) });
+const diffSave = () => ({ v: 1, mode: DIFFV.mode, preset: SETTINGS.difficulty, sliders: { ...DIFFV.sliders }, masters: { ...DIFFV.masters }, dyn: JSON.parse(JSON.stringify(DIFFV.dyn)), ...(DIFFV.cs ? DIFF_CS : null) });
+const DIFF_CS = { cs: 1 };   // (a custom set has been made: diffSeedCustom keeps it)
 function diffLoad(x) {   // (a save's `diff`: an old one is just the level's name = preset mode)
   DIFFV = diffNew(); DIFFV.mode = 'preset';
   if (!x || typeof x !== 'object') return;
   if (['dynamic', 'preset', 'custom'].includes(x.mode)) DIFFV.mode = x.mode;
   if (DIFF_D[x.preset] != null) DIFFV.preset = x.preset;
+  if (x.cs || x.mode === 'custom') DIFFV.cs = 1;
   DIFFV.sliders = {}; DIFFV.masters = diffMastersAt(0.5);
   if (x.masters) for (const id of DIFF_MIDS) if (isFinite(x.masters[id])) DIFFV.masters[id] = diffMLim(x.masters[id]);
   if (x.sliders && isFinite(x.sliders.catchTol)) for (const k of ['youCatch', 'cpuCatch']) if (!isFinite(x.sliders[k])) x.sliders[k] = +x.sliders.catchTol;   // (CATCH TOLERANCE was split in two: an old value goes into both)
@@ -4074,8 +4082,8 @@ const diffExtra = () => { const v = diffVals(), o = {}; for (const s of DIFF_X) 
 const DIFF_ATTR = { def: 1, rz: 0 };   // (blocking - shed / run - now moves on every level: a bigger difficulty swing)
 // two players (exhibition): the difficulty still works, on the CPU players on the field; the defender a user controls is never touched by it
 const diffFor = p => twoP && !twoP.ai && p && (p === ud || defenders()[udIdx] === p) ? { ...DIFFICULTY.NORMAL, ...DIFF_ONE } : diffLvl();
-const BRK_CAP = 2.2;   // (the most the difficulty can buff your break-tackle moves, even BABY / the first game; a runner nobody is steering never gets the buff)
-const brkK = (c, d) => { if (!(c && c.team === 'off')) return 1; let k = diffFor(d).brk ?? 1; if (k > 1) { let me = null; try { me = controlledPlayer(); } catch (e) {} k = c === me ? Math.min(k, BRK_CAP) : 1; } if (aiOff()) { let me = null; try { me = controlledPlayer(); } catch (e) {} if (c !== me) k *= diffX('cpuBrk'); } return k * styleX('moves'); };   // (CPU BREAK TACKLES: x the CPU runner's odds, same roll)   // difficulty on a break-tackle move by ball carrier c against tackler d (the offense's runner only: a return by the other side is untouched)
+const BRK_CAP = 2.2;   // (the most the difficulty can buff your break-tackle moves, even BABY / the first game; a PLAYER-team runner nobody is steering never gets the buff; a CPU carrier on a live CPU drive keeps the flipped value)
+const brkK = (c, d) => { if (!(c && c.team === 'off')) return 1; let k = diffFor(d).brk ?? 1; if (k > 1) { let me = null; try { me = controlledPlayer(); } catch (e) {} k = c === me || aiOff() ? Math.min(k, BRK_CAP) : 1; } if (aiOff()) { let me = null; try { me = controlledPlayer(); } catch (e) {} if (c !== me) k *= diffX('cpuBrk'); } return k * styleX('moves'); };   // (CPU BREAK TACKLES: x the CPU runner's odds, same roll)   // difficulty on a break-tackle move by ball carrier c against tackler d (the offense's runner only: a return by the other side is untouched)
 // diffLvl is asked hundreds of times a frame (every rating read of a defender: rz -> diffFor), and building the row walks every slider. So the row is built
 // once and kept until the next frame / game step (DIFF_FRAME, bumped in frame() and update()) or until anything it reads changes (diffSig). Read-only: callers
 // only ever read fields off it, never write to it.
@@ -5017,10 +5025,10 @@ const CELEB_SFX = {
   clang:   v => { if (sndRec('clang', v, { ms: SND_USE.clang[0] + (SND_USE.clang[1] - SND_USE.clang[0]) * Math.max(0, Math.min(1, (v - 0.6) / 0.8)), fade: 450, tag: 'cl' })) return; toneSfx('sine', [[523, 1, 512], [1318, 0.6], [1975, 0.4], [2790, 0.25]], 0.75, 0.3 * v, 'clang'); impactSfx({ noiseDur: 0.04, noiseFreq: 2900, noiseQ: 1.6, noiseVol: 0.5 * v, thumpHz: 410, thumpDur: 0.06, thumpVol: 0.4 * v }); },
   whoosh:  v => celebWhoosh(v),   // (the whoosh recordings, varied: celebWhoosh)
   scrape:  v => sweepSfx(900, 650, 500, 0.3, 0.16 * v, 0.7),
-  grunt:   () => {},   // (the synthesized grunt buzzed: silent until a recording comes in; the beats stay)
-  hit:     () => { shakeKick = Math.max(shakeKick || 0, CELEB.bumpShake * 0.5); tackleSfx(false); },
-  bighit:  () => { shakeKick = Math.max(shakeKick || 0, CELEB.bumpShake); tackleSfx(true); },
-  smash:   v => { shakeKick = Math.max(shakeKick || 0, CELEB.bumpShake * (0.6 + v)); tackleSfx(v >= 0.9); sndRec('boulder', 0.8 * v, { fade: 200, tag: 'sm' }) || impactSfx({ noiseDur: 0.16, noiseFreq: 240, noiseQ: 0.6, noiseVol: 0.6 * v, thumpHz: 58, thumpDur: 0.28, thumpVol: 1.2 * v }); },   // (two men meeting at full speed; celebFxMen adds the impact ring)
+  grunt:   () => {},   // (celebrations make no grunts: the beats stay silent)
+  hit:     () => { shakeKick = Math.max(shakeKick || 0, CELEB.bumpShake * 0.5); },   // (celebrations play no tackle sounds: only the camera jolt)
+  bighit:  () => { shakeKick = Math.max(shakeKick || 0, CELEB.bumpShake); },
+  smash:   v => { shakeKick = Math.max(shakeKick || 0, CELEB.bumpShake * (0.6 + v)); sndRec('boulder', 0.8 * v, { fade: 200, tag: 'sm' }) || impactSfx({ noiseDur: 0.16, noiseFreq: 240, noiseQ: 0.6, noiseVol: 0.6 * v, thumpHz: 58, thumpDur: 0.28, thumpVol: 1.2 * v }); },   // (two men meeting at full speed; celebFxMen adds the impact ring)
   boom:    v => { const g = celebGen; sndRec('boulder', 0.7 * v, { fade: 250, tag: 'bm' }) || impactSfx({ noiseDur: 0.3, noiseFreq: 190, noiseQ: 0.6, noiseVol: 0.7 * v, thumpHz: 60, thumpDur: 0.4, thumpVol: 1.2 * v }); setTimeout(() => g === celebGen && sweepSfx(3200, 5200, 2400, 0.55, 0.14 * v, 0.6, 'crackle'), 120); },
   shutter: v => { const g = celebGen; CELEB_SFX.snap(v); setTimeout(() => g === celebGen && CELEB_SFX.snap(0.7 * v), 70); },   // (no shutter recording yet)
   flash:   v => CELEB_SFX.snap(0.6 * v),   // (no flash-pop recording yet: a soft snap)
@@ -5030,7 +5038,7 @@ const CELEB_SFX = {
   foam:    v => sndRec('thud', 0.6 * v, { fade: 80, tag: 'fm' }) || CELEB_SFX.thud(0.7 * v),   // (the soft thud recording; the ball thump if it can't play)
   stamp:   v => sndRec('stamp', v, { fade: 80, tag: 'st' }),
   register: v => sndRec('register', v, { fade: 120 }),
-  scream:  v => sndRec('yell', v, { ms: 1250, fade: 300, tag: 'y' }),   // (the scream move's beat had no sound until now)
+  scream:  () => {},   // (celebrations make no player yells: the beat stays silent)
   jeer:    (v, fav) => { if (crowdQuiet()) return; if (fav && fav !== MATCH.home) { if (booGate(Math.min(1, v * gameImpact()), false)) sndRec('jeer', v, { ms: 4800, fade: 900, in: 150 }); } else crowdCheer(Math.min(1, 0.6 * v), fav, false, true); },   // (a taunt at the stand: the home crowd boos a road player; a home player's own fans cheer it)
   gasp:    v => { if (!crowdQuiet()) sndRec('gasp', v, { fade: 500, in: CROWD_IMPACT.popIn }); },
   swell:   (v, fav) => { crowdCheer(Math.min(1, v), fav, false, true); if (v >= 1) crowdChant(2); },   // (the home crowd turned up, louder each time)
