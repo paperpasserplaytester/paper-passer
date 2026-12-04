@@ -4290,9 +4290,7 @@ function tuiStickEnd(e) {
   }
   if (e.pointerId === tpad._id && (state === 'pocket' || state === 'drop') && e.type === 'pointerup' && performance.now() - tpad._t0 < 300) {
     const lp = layPt(e), now = performance.now();
-    if (Math.hypot(lp.x - tpad._p0.x, lp.y - tpad._p0.y) < 14) {
-      bulletMode = !bulletMode; popup(qb, bulletMode ? 'BULLET' : 'LOB', '#ffd94a');   // (one quick tap on the stick side)
-    }
+    if (Math.hypot(lp.x - tpad._p0.x, lp.y - tpad._p0.y) < 14) bulletFlipTap();   // (one quick tap on the stick side)
   }
   tuiStick(e, true); tpad._id = null; tpad._sus = false; tpad.style.display = 'none'; }
 // the stick lives on the side away from where the play is going: opposite the aiming reticle on offense, on the offense's side of the ball on defense
@@ -4428,7 +4426,7 @@ window.addEventListener('pointerup', e => {
   const lp = layPt(e), now = performance.now();
   if (Math.hypot(lp.x - s.x, lp.y - s.y) > 14 || now - s.t > 300 || (state !== 'pocket' && state !== 'drop')) return;
   aim = null;   // (a tap is not a throw)
-  if (now - lastTapAt < 400) { lastTapAt = 0; bulletMode = !bulletMode; popup(qb, bulletMode ? 'BULLET' : 'LOB', '#ffd94a'); }
+  if (now - lastTapAt < 400) { lastTapAt = 0; bulletFlipTap(); }
   else lastTapAt = now;
 }, true);
 let showTap2 = 0;   // (when the hurdle's second tap was: a third right after = showboating)
@@ -4475,6 +4473,12 @@ canvas.addEventListener('pointerdown', e => {
     if (swipeFrom === ns && !ns.done && !ns.multi && Math.hypot(q.x - p.x, q.y - p.y) < SWIPE.min * 0.6) { ns.done = ns.truck = true; tkey('KeyC', true); }
   }, SWIPE_HOLD.press);
 }, true);
+// a touch lob / bullet flip. Online the host owns bulletMode (the guest's copy is replaced by every snapshot): the guest's flip goes to it as the V key, and
+// only while the guest is the one throwing
+function bulletFlipTap() {
+  if (ONL.on && ONL.guest) { if (onlIAmOff()) tuiKey('KeyV'); return; }
+  bulletMode = !bulletMode; popup(qb, bulletMode ? 'BULLET' : 'LOB', '#ffd94a');
+}
 function tuiKey(code, hold = TUI.tapMs) { tkey(code, true); setTimeout(() => tkey(code, false), hold); }
 window.addEventListener('pointermove', e => {
   const s = swipeFrom;
@@ -4664,7 +4668,7 @@ for (const [type, k] of [['pointerdown', 'pd'], ['pointermove', 'pm'], ['pointer
   if (k === 'pu') ONL.hostIds.delete(e.pointerId);
 }, true);
 // while a finger is held on the field its spot is repeated a few times a second, so the host can tell "held still" from "the release got lost"
-setInterval(() => { if (ONL.on && ONL.guest && ONL.gPid != null && ONL.gLastP && !document.hidden) { ONL.gPidAt = performance.now(); NET.sendFast({ t: 'in', k: 'pm', x: ONL.gLastP.x, y: ONL.gLastP.y, q: ONL.pq = (ONL.pq || 0) + 1 }); } }, 300);   // (gPidAt too: a finger held still keeps the aim, a second finger can't take it over)
+setInterval(() => { if (ONL.on && ONL.guest && ONL.gPid != null && ONL.gLastP && !document.hidden) { ONL.gPidAt = performance.now(); NET.sendFast({ t: 'in', k: 'pm', ...ONL.gLastP, q: ONL.pq = (ONL.pq || 0) + 1 }); } }, 300);   // (gPidAt too: a finger held still keeps the aim, a second finger can't take it over)
 // online on a laptop: switching tabs must not stop the match. A hidden tab gets no animation frames and slow timers, so a worker's timer (not throttled like the
 // page's) steps the game and the heartbeat instead.
 try {

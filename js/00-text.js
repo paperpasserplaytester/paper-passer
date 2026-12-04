@@ -997,6 +997,11 @@ const DRAFT_SCHOOLS = ['BAYOU STATE', 'GREAT LAKES TECH', 'NORTH PRAIRIE', 'COAS
   'MAGNOLIA', 'SILVER LAKE', 'FORT ASH', 'PALMETTO BAY', 'BIG SKY NORTH', 'CAPITAL CITY', 'THREE RIVERS', 'SAGEBRUSH', 'MAPLE GROVE', 'SOUTH RIDGE', 'TIDEWATER', 'ELK RAPIDS', 'SUNCOAST', 'BLACK HILLS TECH', 'WINDWARD'];
 const CHANGELOG = [
   { v: "v0.92", secs: [
+    ["ONLINE THROWS", [
+      "Throwing as the guest: the aim follows your own finger instantly instead of stepping with the host, and it no longer vanishes when you hold your finger still.",
+      "A quick tap on the stick side flips lob and bullet as the guest too.",
+      "The yellow and white rings under each player's man online are hand-drawn pencil rings now.",
+    ]],
     ["DIFFICULTY YOU CAN FEEL", [
       "Every preset step is felt now: ROOKIE sits halfway between DOODLE and PRO, the sliders reach further on the easy side, and the hard side gets tougher through smarter play (reads, reactions, routes, calls), not luckier dice.",
       "Fixed: on hard the CPU's run blocking got worse and its runners lost their break-tackle edge. A harder level now makes the CPU offense better on every play.",

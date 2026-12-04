@@ -1897,7 +1897,7 @@ function drawStartBtns() {
   }
 }
 function titleStamp(cx, cy) { qsStamp(cx, cy - 12, 'PAPER PASSER', '#c0392b', -0.005, 1, 60, { distress: 7 }); }   // (centre of the title sheet, inside its own tilt)
-const MENU_HL_BTN = { x: W - 244, y: H - 80, w: 214, h: 56 }, BUILD_STAMP = '2026-12-02 LINK-63';   // (rb.qcI / qb.bpI = the pre-snap blitz call)   // (qb.ceX / ceY synced)   // (rush / block move looks: rlk / rlt / rld in snapshots)   // (defensive calls: new coverage names + dsgFake in snapshots)   // (side-view celebrations port)   // (an announcer line carries n = its name variant)   // (announcer lines travel by index, so new line tables need matching builds; the host decides the lobby's teams, step-clock stamps, key presses on both channels, each device's own camera, field presses as world spots)
+const MENU_HL_BTN = { x: W - 244, y: H - 80, w: 214, h: 56 }, BUILD_STAMP = '2026-12-03 AIM-64';   // (rb.qcI / qb.bpI = the pre-snap blitz call)   // (qb.ceX / ceY synced)   // (rush / block move looks: rlk / rlt / rld in snapshots)   // (defensive calls: new coverage names + dsgFake in snapshots)   // (side-view celebrations port)   // (an announcer line carries n = its name variant)   // (announcer lines travel by index, so new line tables need matching builds; the host decides the lobby's teams, step-clock stamps, key presses on both channels, each device's own camera, field presses as world spots)
 let hlFlash = -1e9;   // when the main menu's HIGHLIGHT button was last clicked
 let quickMenu = false;   // QUICK PLAY (START_BTNS.ex) drop down: EXHIBITION / 1V1 / ONLINE take the place of FRANCHISE / CAREER / TUTORIAL (same buttons, same size)
 function startClick(p) {
@@ -3012,7 +3012,7 @@ function onlGuestStep() {
   ONL.hostMirror = gn.mi;
   if (aim) {   // (the host's aim is a drag on the host's screen. Only its vector matters (throwTarget): the same vector here, flipped when the two screens are mirrored apart, never scaled)
     if (onlFlip()) { aim.sx = W - aim.sx; aim.cx = W - aim.cx; }
-    if (ONL.gPid != null && ONL.gLoc && ONL.gPress && !ONL.gUi && onlIAmOff() && qb && qb.hasBall) { aim.sx = ONL.gPress.x; aim.sy = ONL.gPress.y; aim.cx = ONL.gLoc.x; aim.cy = ONL.gLoc.y; }   // (your own throw: your own press and finger, this frame, not the host's echo of them)
+    if (ONL.gPid != null && ONL.gLoc && ONL.gPress && !ONL.gUi && onlIAmOff() && qb && (state === 'drop' || state === 'pocket') && !ball.inAir) { aim.sx = ONL.gPress.x; aim.sy = ONL.gPress.y; aim.cx = ONL.gLoc.x; aim.cy = ONL.gLoc.y; }   // (your own throw: your own press and finger, this frame, not the host's echo of them)
   }
   if (aim && ONL.gRelAt && now - ONL.gRelAt < ONL_NET.relHide * 1000 && onlIAmOff()) aim = null;   // (your release hides your reticle now; the host's throw follows in the picture)
   else if (!aim) ONL.gRelAt = 0;

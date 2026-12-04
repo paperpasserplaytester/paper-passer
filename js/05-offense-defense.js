@@ -1874,7 +1874,13 @@ function rbpPinRead(c) {
 }
 // the back's read on every other called run (RB_READ): the scheme's man, read off the blocks as they stand (no new roll), ONE decision, then findHole past it.
 // Computer backs and yours until you steer (a movement key drops the lane and the read with it). Pin & pull keeps rbpPinRead
-const rbFree = d => !!d && !d.action && (!!d.shed || !(d.blockers && d.blockers.length));
+const rbFree = d => !!d && !d.action && (!!d.shed || (!d.engaged && !(d.blockers && d.blockers.length)));   // (a down lineman's block = d.engaged; the back seven's = d.blockers)
+function rbBlk(d) {   // the man blocking him (null = nobody we can name)
+  if (d.blockers && d.blockers.length) return d.blockers[0];
+  for (let i = 0; i < ols.length; i++) if (ols[i].engaged && ols[i].assign === d) return ols[i];
+  for (let i = 0; i < recs.length; i++) if (recs[i].engaged && recs[i].assign === d) return recs[i];
+  return null;
+}
 const rbAwrZ = c => diffAwrZ(c, rz(c, 'awr'));   // (CPU / PLAYER AWARENESS sliders by side)
 function rbEmpty(yP, R) {   // no free defender within RB_READ.empty yd of that spot just past the line
   const x = los + YL, y = MID + R.s * yP, r = RB_READ.empty * YD;
@@ -1905,7 +1911,7 @@ function rbRead(c) {
   } else if (sch === 'outsideZone') {   // the end man: reached = bounce, widens = bang inside him, penetration = bend back
     const m = R.SDE, f = rbpWho('FORCE');
     if (m && rbFree(m) && m.x < los - 0.3 * YL) { call = 'bend'; y = aim - gap; }
-    else if (m && !rbFree(m) && P(m.blockers[0]) > P(m) - 0.2 * YD && !(rbFree(f) && P(f) > P(m))) { call = 'bounce'; y = P(m) + 2 * YD; }   // (never outside with the edge unblocked)
+    else if (m && !rbFree(m) && rbBlk(m) && P(rbBlk(m)) > P(m) - 0.2 * YD && !(rbFree(f) && P(f) > P(m))) { call = 'bounce'; y = P(m) + 2 * YD; }   // (never outside with the edge unblocked)
     else if (m && P(m) > aim + YD) y = P(m) - 1.5 * YD;
   } else if (sch === 'duo') {   // the Mike: press the double, go opposite the way he fills
     const M = R.MIKE;
@@ -1915,7 +1921,7 @@ function rbRead(c) {
     if (K) { call = 'kick'; y = Math.max(aim - gap, Math.min(aim + gap, P(K) - 1.2 * YD)); }
   } else if (sch === 'sweep') {   // the force: sealed inside = outside, kicked out / free = cut up inside him
     const F = rbpWho('FORCE');
-    if (F) { const sealed = !rbFree(F) && P(F.blockers[0]) > P(F); call = sealed ? 'out' : 'in'; y = sealed ? P(F) + 2.5 * YD : P(F) - 1.5 * YD; }
+    if (F) { const bk = rbFree(F) ? null : rbBlk(F), sealed = !!bk && P(bk) > P(F); call = sealed ? 'out' : 'in'; y = sealed ? P(F) + 2.5 * YD : P(F) - 1.5 * YD; }
   } else if (sch === 'draw') {   // the widest lane the rush left
     const o = [R.BT, R.BG, R.C, R.PG, R.PT]; let best = -1;
     for (let i = 0; i + 1 < o.length; i++) {
@@ -1933,7 +1939,7 @@ function rbRead(c) {
     if (b.engaged && b.x > c.x && b.x < los + 2 * YL && Math.abs(P(b) - y) < 0.9 * YD) y = P(b) + (y <= P(b) ? -1 : 1) * YD;
   }
   rbp.rd = call;
-  const Y = clampRouteY(MID + R.s * y), x1 = Math.max(c.x + 0.8 * YD, los + 0.5 * YL);   // (never backward)
+  const back = y < aim - 0.5 * gap, Y = clampRouteY(MID + R.s * y), x1 = back ? Math.max(c.x + 0.3 * YD, Math.min(c.x + 0.8 * YD, los - 0.6 * YL)) : Math.max(c.x + 0.8 * YD, los + 0.5 * YL);   // (never backward; a cutback crosses behind the line's backs, then turns up)
   c.lane = [[x1, Y], [los + 10 * YL, Y]]; c.laneLeg = 0;
   if (Math.abs(y - P(c)) > 0.5 * gap) noteBreak(c, 'plant');
 }

@@ -5315,8 +5315,8 @@ function draw() {
     const z = camZ(), ring = (p, col) => {
       if (!p || !ringFree(p)) return;
       const sx = W / 2 + MIRROR * (p.x - camX) * z, sy = viewCenterY() + (p.y - camY) * z + FOOT * z;
-      ctx.save(); ctx.strokeStyle = col; ctx.lineWidth = 3; ctx.globalAlpha = 0.95;
-      ctx.beginPath(); ctx.ellipse(sx, sy, 1.3 * YD * z, 0.55 * YD * z, 0, 0, Math.PI * 2); ctx.stroke(); ctx.restore();
+      ctx.save(); ctx.strokeStyle = col; ctx.lineWidth = 3; ctx.globalAlpha = 0.95;   // (the pencil ring of your own defender's: drawDefOverlay)
+      penRingHatch(sx, sy, 1.3 * YD * z, 0.55 * YD * z, col, 41); penEllipse(sx, sy, 1.3 * YD * z, 0.55 * YD * z, 41); ctx.stroke(); ctx.restore();
     };
     // (never a second ring where the game already draws one: the offense's own pick circles before the snap, the flashing ring under the ball carrier, the defender's own
     // assignment ring, your cover man's kick-return ring)
@@ -5327,7 +5327,7 @@ function draw() {
   if (kcuOn() && !paused && !bannerUp() && !(rec && rec.replaying) && ringFree(kcu)) {   // your cover man on a live kick return: a yellow ring under him
     const z = camZ(), sx = W / 2 + MIRROR * (kcu.x - camX) * z, sy = viewCenterY() + (kcu.y - camY) * z + FOOT * z;
     ctx.save(); ctx.strokeStyle = '#ffd94a'; ctx.lineWidth = 3;
-    ctx.beginPath(); ctx.ellipse(sx, sy, 1.3 * YD * z, 0.55 * YD * z, 0, 0, Math.PI * 2); ctx.stroke(); ctx.restore();
+    penRingHatch(sx, sy, 1.3 * YD * z, 0.55 * YD * z, '#ffd94a', 41); penEllipse(sx, sy, 1.3 * YD * z, 0.55 * YD * z, 41); ctx.stroke(); ctx.restore();
   }
   if (goalToast) {   // a goal was just finished
     const age = performance.now() - goalToast.t0;
