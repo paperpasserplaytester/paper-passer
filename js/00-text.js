@@ -998,7 +998,7 @@ const DRAFT_SCHOOLS = ['BAYOU STATE', 'GREAT LAKES TECH', 'NORTH PRAIRIE', 'COAS
 const CHANGELOG = [
   { v: "v0.92", secs: [
     ["GEAR ON THE FIELD", [
-      "Every player but the kicker now wears his own gear: gloves, wrist tape and bands, arm sleeves, tattoos, cleats and spats, a towel at the waist and a visor.",
+      "Every player now wears his own gear: gloves, wrist tape and bands, arm sleeves, tattoos, cleats and spats, a towel at the waist and a visor.",
       "Each player keeps the same gear every game, and his card shows his eye black, arm sleeves and tattoos too.",
     ]],
     ["WORKSHOP SAVES", [
