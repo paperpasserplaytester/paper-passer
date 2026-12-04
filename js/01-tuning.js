@@ -707,7 +707,7 @@ const PRO = { free: { range: 5, depth: 1.2 }, slideBy: 1, stand: true,   // stan
 // (power: strength anchor, finesse: blocking, speed: kick-slide speed) adds; offType = odds he uses a move outside his type; switchAt = s into a stalled block he counters
 // (switchGain s sooner), overset = odds a speed rush sets up the inside counter (slideWith = odds the tackle slides with it, x blocking)
 const RUSH = { shed: { bull: 0.45, longarm: 0.3, swim: -0.45, spin: -0.35, rip: -0.4, speed: -0.3, inside: -0.3, stutter: 0.35, pushpull: -0.2, hump: -0.2, cliprip: -0.42, clubswim: -0.42, chop: -0.38, swipe: -0.36, ispin: -0.35, dip: -0.36, s2p: -0.12, stack: 0 }, react: 0.18, offType: 0.2, switchAt: 1.0, switchGain: 0.35, overset: 0.35, slideWith: 0.5 };
-// stunts / twists: chance per pass play (x 1 + dcK x the DC's coaching), loop = s the looper takes to come around, depth = yd past the line he loops,
+// stunts / twists: chance per pass play (x 1 + dcK x the DC's coaching), loop = s the looper takes to come around (a missed pass-off frees him no sooner than QUICK_WIN_T.floor), depth = yd past the line he loops,
 // pick = base odds the line passes it off (x blocking), held = s [base, random] he's held if picked up, penCost = s the crasher gives up, crashSpd yd/s sideways
 const STUNT = { chance: 0.09, dcK: 0.6, loop: 0.55, depth: 0.5, pick: 0.62, held: [1.3, 0.9], penCost: 0.4, crashSpd: 3.5 };
 const CHIP = { chance: 0.5, range: 4, time: 0.6, stick: 0.25, hold: 0.45 };   // a TE running a route chips the end on his side first (odds, yd to reach him, s max, s of contact, s it adds)
@@ -1203,7 +1203,15 @@ const RET_AI = { held: 0.7, wall: 0.2,
 const KICK_VISE = 0.55;   // yards off the returner's line each kick-coverage man keeps (his side) until contact, so two tacklers close from opposite sides (small: two arriving together leave no gap between them)
 const KICK_ANGLE = 0.7;   // x the outside shade each kick-coverage man takes on his approach (lower = tighter angles straight at the returner)
 const PICK_JUGGLE = { dur: 0.68, bob: 0.22, down: 0.44, h: 7, x0: 4, xd: 4, z0: 25, zd: -16 };   // juggled pick (looks only): s it's up over his head, s per bobble, s it starts down into his hands, bobble height (sprite units)
-const BOBBLE = { dur: 0.72, bob: 0.3, down: 0.42, h: 6, x0: 11, xd: -4, z0: 12, zd: -3 };   // bobble (catch2, looks only): the same path code as PICK_JUGGLE (updateBall's JUGGLE_BY), popped a forearm's length off his gloves and pulled in to his chest; x0 / xd, z0 / zd = start and change of the spot (sprite units)
+// a bobble (rolled inside the catch: bobRoll / bobTick, 04): p = odds a made catch is bobbled at average hands, x ctc^-ctcK; open / cont / one / dive / wet = x the odds;
+// size 0-1 sets look + length (dur = s from size 0 to 1): base + spread x a roll, + cont / hit / one / dive / wet, - open, - ctc x (hands - 1); drop = odds it falls out at size 1 (x size^dropPow / hands);
+// hitYd / hitV = a defender this close closing this fast (yd/s) jars it; lateAt = share of the bobble after which liveK of those hits are a catch and a live fumble;
+// secWin = s after control a hit gets fumK x the fumble odds and punchK x the punch-out odds; rip = the very rare rip (long juggles of size ripSize+, a man within ripYd on the ball side); pop = the ball's path (sprite units)
+const BOBBLE = { p: 0.07, ctcK: 1.6, open: 0.5, cont: 1.8, one: 1.5, dive: 1.4, wet: 1.5,
+                 size: { base: 0.3, spread: 0.3, cont: 0.2, hit: 0.15, one: 0.15, dive: 0.12, wet: 0.15, open: 0.15, ctc: 0.6 },
+                 dur: [0.3, 1.2], drop: 0.4, dropPow: 1.5, hitYd: 0.9, hitV: 3, lateAt: 0.75, liveK: 0.2, secWin: 0.6, fumK: 2.5, punchK: 2,
+                 rip: 0.05, ripSize: 0.7, ripYd: 1.1, ripAt: [0.3, 0.65],
+                 pop: { h: 3, hK: 12, x0: 11, xK: 6, z0: 11, up: 0.75 } };
 // catch looks (looks only): the held ball's path through each look on the same code (h 0 = no bobble: held at x0 / z0, then moved by xd / zd from `down`; ax = bowed forward on the way, sprite units)
 const CATCH3_BALL = {
   mossFront:   { dur: 0.62, bob: 1, down: 0.3, h: 0, x0: 3, xd: 6, z0: 29, zd: -18 },     // locked out overhead, pulled straight down in front of the facemask
@@ -1216,7 +1224,7 @@ const CATCH3_BALL = {
   oneTipSelf:  { dur: 0.6, bob: 0.42, down: 0.36, h: 6, x0: 9, xd: -2, z0: 17, zd: -7 },  // one pop a foot up off the flat glove, the same hand closes on it
   oneLate:     { dur: 0.5, bob: 1, down: 0.22, h: 0, x0: 6, xd: 4, z0: 20, zd: -10 },     // stuck at ear height, the body turns round it
 };
-const JUGGLE_BY = { pickJuggle: PICK_JUGGLE, bobble: BOBBLE, ...CATCH3_BALL };
+const JUGGLE_BY = { pickJuggle: PICK_JUGGLE, ...CATCH3_BALL };
 const HELMET_PIN = { hold: 0.45, x: 3 * S, z: 20 * S };   // helmet catch: the ball stays pinned against his helmet this long (s), x / z = where (ahead of his head, helmet height)
 const HEAD_TOP = { hold: 0.15, dur: 0.45, high: 24 * S, reach: 13 * S };   // head-top catch: held over the helmet hold s, brought in over dur s; ball high above / out toward the defender
 const JUMP_REWARD = { min: 0.5, keep: 0.8, stam: 0.25, freeze: 0.45 };   // jump catch with timing >= min: lands at keep..1 x top speed, +stam, nearby leapers frozen freeze s
@@ -2739,13 +2747,14 @@ const balMove = (c, k) => Math.max(0.7, Math.min(1.4, rm(c, 'bal', A5.rb[k])));
 const attr5 = (p, a, dflt) => p && p.at && p.at[a] != null ? p.at[a] : dflt;
 const qbAwr = () => attr5(qb, 'awr', 9) * moraleMulP(qb);   // (his read: a shaken QB sees the field worse; a fired-up one better)
 const qbAwrK = () => 10 + diffAwrZ(qb, (qbAwr() - 10) / RATING.spread) * RATING.spread;   // (the same read through PLAYER AWARENESS: audibles, hot routes, reveals)
-const audMax = () => { const b = Math.max(2, Math.min(A5.qb.audMax, 2 + Math.floor((qbAwrK() - 10) / A5.qb.audPer + 0.5))); const w = abilOn(qb, 'audibleWizard') ? ABIL_FX.audibleWizard.aud : 0; const qw = !aiOff() && stT('Quarterback Whisperer', 'off') >= 2 ? 1 : 0; try { return Math.max(1, Math.round(b * diffLvl().audibles)) + w + qw; } catch (e) { return b + w + qw; } };   // (+1: Quarterback Whisperer II)   // (Audible Wizard: +2)   // (difficulty: x the awareness limit, yours)
+const pcrCapL = (k, v) => typeof pcrCap === 'function' ? pcrCap(k, v) : v;   // (17-player-career.js loads last: a reset during load has no CAREER yet)
+const audMax = () => { const b = Math.max(2, Math.min(A5.qb.audMax, 2 + Math.floor((qbAwrK() - 10) / A5.qb.audPer + 0.5))); const w = abilOn(qb, 'audibleWizard') ? ABIL_FX.audibleWizard.aud : 0; const qw = !aiOff() && stT('Quarterback Whisperer', 'off') >= 2 ? 1 : 0; try { return pcrCapL('aud', Math.max(1, Math.round(b * diffLvl().audibles)) + w + qw); } catch (e) { return pcrCapL('aud', b + w + qw); } };   // (CAREER: no more than coach trust allows)   // (+1: Quarterback Whisperer II)   // (Audible Wizard: +2)   // (difficulty: x the awareness limit, yours)
 // fewer picks: the target's awareness (adjusts to a bad ball), the QB's (the computer's QB a lot more)
 const pickK = () => {
   let k = 1;
   if (tgt) k /= rm(tgt, 'awr', A5.wr.pick);
   if (qb) k /= rm(qb, 'awr', aiOff() ? A5.qb.aiPick : A5.qb.pick);
-  return Math.max(0.5, Math.min(1.6, k)) * styleX('turn');
+  return Math.max(0.5, Math.min(1.6, k)) * styleX('turn') * pcrPerkK(qb, 'qbRead');   // (a CAREER QB's FILM JUNKIE)
 };
 // a zone defender vs an aware receiver (he sat down in the window): 1 = no edge; man coverage gets none
 const zoneAwr = d => d && !d.man && tgt ? Math.max(0.7, Math.min(1.4, rm(tgt, 'awr', A5.wr.zone))) : 1;
@@ -2759,7 +2768,7 @@ function scrambleAwr(ax, ay) {
 function awrFeetIn(p) {
   if (!p || p.team !== 'off' || attr5(p, 'awr', null) == null) return false;
   const L = landingSpot(p), over = Math.max(0, Y_MIN + OOB_FOOT - Math.min(p.y, L.y), Math.max(p.y, L.y) - (Y_MAX - OOB_FOOT), Math.max(p.x, L.x) - (FIELD + ENDZONE - OOB_FOOT));
-  if (over <= 0 || over > A5.wr.feetRoom * YD || (!abilOn(p, 'toeTapper') && Math.random() >= Math.min(0.7, A5.wr.feet * rm(p, 'awr', A5.wr.feetK)) + (abilOn(p, 'sidelineSense') ? ABIL_FX.sidelineSense : 0))) return false;   // (Toe Tapper: always; Sideline Sense: +10%)
+  if (over <= 0 || over > A5.wr.feetRoom * YD || (!abilOn(p, 'toeTapper') && Math.random() >= Math.min(0.7, A5.wr.feet * rm(p, 'awr', A5.wr.feetK) * pcrPerkK(p, 'wrFeet')) + (abilOn(p, 'sidelineSense') ? ABIL_FX.sidelineSense : 0))) return false;   // (Toe Tapper: always; Sideline Sense: +10%)
   // (no snapping him back inside the line any more: the catch counts where he is, then he's out of bounds at the spot)
   popup(p, 'FEET IN!', '#7dff8a');
   return true;
@@ -2780,7 +2789,7 @@ function awrSticks() {
 const HOT = { routes: ['slant', 'go', 'out', 'curl', 'post', 'hitch', 'drag', 'corner', 'comeback'],
   smart: { man: ['slant', 'comeback', 'whip', 'go'], zone: ['curl', 'dig', 'stick', 'hitch'], blitz: ['slant', 'hitch', 'stick'] } };
 let hotUsed = new Set();
-const hotMax = () => Math.max(1, Math.min(3, 1 + Math.floor((qbAwrK() - 9) / A5.qb.hotPer + 0.5))) + (abilOn(qb, 'audibleWizard') ? ABIL_FX.audibleWizard.hot : 0) + (abilOn(qb, 'twoMinute') ? 1 : 0) + (!aiOff() && stT('Quarterback Whisperer', 'off') >= 3 ? 1 : 0);   // (+1: Quarterback Whisperer III)
+const hotMax = () => pcrCapL('hot', Math.max(1, Math.min(3, 1 + Math.floor((qbAwrK() - 9) / A5.qb.hotPer + 0.5))) + (abilOn(qb, 'audibleWizard') ? ABIL_FX.audibleWizard.hot : 0) + (abilOn(qb, 'twoMinute') ? 1 : 0) + (!aiOff() && stT('Quarterback Whisperer', 'off') >= 3 ? 1 : 0));   // (+1: Quarterback Whisperer III)
 const HOT_LV = { 3: ['whip', 'pivot'], 4: ['hitchGo'] };   // hot routes your OC's level adds (OC_LV)
 function hotList(r) {
   if (!aiOff() && !tut) { const L = ocLevel(MATCH.you), ex = []; for (const lv in HOT_LV) if (+lv <= L) ex.push(...HOT_LV[lv]); if (ex.length) return hotList0(r).concat(ex); }
@@ -2793,7 +2802,9 @@ function hotList0(r) {
 }
 function hotRouteClick(pt) {
   const r = [...recs, ...(rb.split ? [rb] : [])].find(q => inCircle(pt, q));   // (a back lined up as a receiver can be hot-routed too)
-  if (!r) return false;
+  return !!r && hotRoute(r);
+}
+function hotRoute(r) {   // his next hot route (a click on him, or a CAREER receiver's own R)
   const s = sides.find(s => s.recs.includes(r));
   if (!s) return false;
   if (!hotUsed.has(r) && hotUsed.size >= hotMax()) { popup(r, `${hotMax()} HOT ROUTE${hotMax() > 1 ? 'S' : ''} MAX`, '#ff6b6b'); return true; }
@@ -2809,7 +2820,9 @@ function hotRouteClick(pt) {
 }
 // --- stadium pulse (never shown, except a light shake when you're the road team): a loud home crowd hurts the road offense a little
 // (QB spray, drops) and lifts the home team (more on defense). Level 0..1 from the game situation, not the sound settings.
-const PULSE = { base: 0.3, tense: 0.45, red: 0.25, third: 0.12, err: 0.07, drop: 0.05, homeDef: 0.04, homeOff: 0.015, calm: 0.1, shake: 2.6, shakeFrom: 0.55, beat: 290 };   // (beat: ms a beat of the crowd's stomp-stomp-clap, crowdChant)
+const PULSE = { base: 0.3, tense: 0.45, red: 0.25, third: 0.12, err: 0.07, drop: 0.05, homeDef: 0.04, homeOff: 0.015, calm: 0.1, shake: 2.6, shakeFrom: 0.55, beat: 290,
+                crowd: { lo: 0.6, hi: 1.5, tw: 0.5 },   // the shake and the road offense's throw / catch nudge x lo (a quiet home crowd) .. hi (a loud one): CROWD_ST energy, blended tw with the play's tension (pulseCrowdK)
+                wrong: { from: 0.7, p: 0.08, cap: 0.06, awr: 0.15, lateS: 300, close: 8 } };   // a road receiver runs the wrong route (pulseBust): only on big downs (3rd / 4th, red zone, late and close: lateS clock s, close points) past pulse level from; p = odds at level 1, x his awareness^-awr steps, capped at cap a snap   // (beat: ms a beat of the crowd's stomp-stomp-clap, crowdChant)
 function pulseLvl() {
   if (!MATCH.home || tut || state === 'sim' || game.over || indoorOn()) return 0;   // (no pulse in the gym)
   const imp = Math.max(0, Math.min(1, (gameImpact() - CROWD_IMPACT.min) / (CROWD_IMPACT.max - CROWD_IMPACT.min)));
@@ -2817,13 +2830,17 @@ function pulseLvl() {
   return Math.max(0, Math.min(1, PULSE.base + PULSE.tense * imp + PULSE.red * red + (down >= 3 ? PULSE.third : 0))) * (typeof wxPulseK === 'function' ? wxPulseK() : 1);   // (thunderstorm: a soaked crowd; after a lightning delay: calm)
 }
 const roadOff = () => MATCH.home !== 'you';   // (the offense on the field is always 'you': see offHomeTop)
-const pulseErr = P => { const l = pulseLvl(); return !l ? 1 : roadOff() ? 1 + PULSE.err * l / Math.max(0.7, rm(P, 'awr', PULSE.calm)) : 1 - PULSE.homeOff * l; };
-const pulseCatch = () => { const l = pulseLvl(); return !l ? 1 : roadOff() ? 1 - PULSE.drop * l : 1 + PULSE.homeOff * l; };
+// the new home edge (crowd-driven nudge, wrong routes): never in a two-player SCRIMMAGE, online, the tutorial, the cold open or camps
+const pulseXOn = () => oxLive() && !pvpOn() && !(typeof ONL !== 'undefined' && ONL.on);
+const pulseCrowdK = () => { if (!pulseXOn() || !crowdAiLive()) return 1; const C = PULSE.crowd, S = CROWD_ST; return C.lo + (C.hi - C.lo) * Math.max(0, Math.min(1, S.energy * (1 - C.tw) + S.playTension * C.tw)); };   // (what the home crowd is doing now: the crowd's own state, never the game's random numbers)
+const pulseLive = () => { const l = pulseLvl(); return l ? Math.min(1, l * pulseCrowdK()) : 0; };
+const pulseErr = P => { const l = pulseLive(); return !l ? 1 : roadOff() ? 1 + PULSE.err * l / Math.max(0.7, rm(P, 'awr', PULSE.calm)) : 1 - PULSE.homeOff * l; };
+const pulseCatch = () => { const l = pulseLive(); return !l ? 1 : roadOff() ? 1 - PULSE.drop * l : 1 + PULSE.homeOff * l; };
 const pulseDef = () => { const l = pulseLvl(); return l && roadOff() ? 1 + PULSE.homeDef * l : 1; };
 function stadiumShake() {
   let s = 0;
   if (!pvpOn() && !aiOff() && roadOff() && !indoorOn() && !(rec && rec.replaying) && (state === 'pre' || state === 'drop' || state === 'pocket')) {
-    const l = pulseLvl(); if (l > PULSE.shakeFrom) s = PULSE.shake * (l - PULSE.shakeFrom) / (1 - PULSE.shakeFrom);
+    const l = pulseLive(); if (l > PULSE.shakeFrom) s = PULSE.shake * (l - PULSE.shakeFrom) / (1 - PULSE.shakeFrom);
   }
   if (state === 'kick' && kick && kick.nv && (kick.phase === 'power' || kick.phase === 'aim' || kick.phase === 'snap')) s = Math.max(s, ICE.shake * kick.nv / kickPoise(rb));
   return s;
@@ -2849,7 +2866,7 @@ function iceKick(cpu) {
   kick.iced = true; kick.nv = kAb(rb, 'buzzerBeater') ? 0 : ICE.iced * diffX('kIce') * wxXK('ice'); if (kAb(rb, 'buzzerBeater')) kick.window = Math.min(1, (kick.window || 0) * ABIL_FX.goldStar);   // (Buzzer Beater: icing only fires him up) kick.phase = 'power'; kick.t = 0; kick.meter = 0;
   if (twoP && twoP.to > 0) twoP.to--;
   showBanner(`TIMEOUT  -  ${teamName('RED')}`.toUpperCase(), '#ffffff', '#1b2a3a', 'ICING THE KICKER');
-  setTimeout(whistle, 0);
+  sndLater(whistle, 0);
   msg = `${cpu ? 'They' : 'The defense'} called timeout to ice the kicker  -  click to lock the power`;
 }
 // the meters' opacity on a big kick, after the first click (poise keeps more of them on screen)
@@ -5706,7 +5723,7 @@ const ACH = {
     hc: [3, 4, 5], oc: [3, 4, 5], dc: [3, 4, 5], side: [4, 4.5, 5],
   },
   groups: ['QB', 'RB', 'WR', 'TE', 'OL', 'DL', 'LB', 'CB', 'S', 'K'],   // (one 5-star starter sticker each + the collection)
-  cats: { fr: 'FRANCHISE' },   // (category -> binder tab: ONLINE / CAREER are later rows of ACH_DEFS with their own cat)
+  cats: { fr: 'FRANCHISE', car: 'CAREER' },   // (category -> binder tab: ONLINE / CAREER are later rows of ACH_DEFS with their own cat)
   tabs: ['GAME', 'SEASON', 'LEGACY', 'STARS', 'COACH', 'SECRET'],
 };
 // coach creator unlocks: [face field, value (an appended option; xt = its bit), achievement]: only the top step of a tiered sticker unlocks

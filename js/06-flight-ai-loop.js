@@ -43,6 +43,7 @@ function flightPose(b) {
   if (b.duck) b.nose += b.duck * (0.5 * Math.sin(b.age * 11) + 0.25 * Math.sin(b.age * 4.3));   // wobbling end over end-ish
 }
 function updateFlight(dt) {
+  if (ball.bob) return bobTick(dt);   // (a bobble in his hands: 04)
   const bx0 = ball.x, by0 = ball.y;   // (where it was last frame: the body check sweeps the whole step, so a fast ball can't skip over a defender)
   ball.age += dt;
   ball.p = Math.min(ball.p + dt / ball.T, 1);
@@ -325,7 +326,7 @@ function updateFlight(dt) {
       const rival = w.act.rival;
       if (rival && dist(rival, ball) <= 1.8 * YD) {
         const r = Math.random();
-        const jc = Math.min(0.9, JUMP_BALL.catch * (w.jumpMult || 1) * (1 + JUMP_TIMING.contest * w.jumpQ) * styleX('jump'));   // tall wideouts (and good timing) win more of them
+        const jc = Math.min(0.9, JUMP_BALL.catch * pcrPerkK(w, 'wrJump') * (w.jumpMult || 1) * (1 + JUMP_TIMING.contest * w.jumpQ) * styleX('jump'));   // tall wideouts (and good timing) win more of them
         if (r < jc) {
           // now and then the DB gets both hands on it first and the receiver rips it right out of them (a Moss)
           if (!oneHand && Math.random() < Math.min(MOSS_RIP.max, MOSS_RIP.chance * rm(w, 'ctc', 'catch') * rm(w, 'str', 0.5))) w.ripNext = rival;
@@ -2088,7 +2089,7 @@ function sheetWant(c) {
 }
 const sheetFit = (c, want) => { const tags = SHEET_TAGS[c.name]; return tags ? tags.reduce((s, k) => s + (want[k] ?? 0.3), 0) / tags.length : 0.5; };
 // the live offense's coordinator calls this play from the sheet? (decided once a play)
-const aiFollows = () => ai.follows != null ? ai.follows : (ai.follows = !tut && Math.random() < sheetFollow(ocSkill()) * diffX('cpuCall'));   // (CPU PLAY-CALLING: follows the down-and-distance sheet more)
+const aiFollows = () => ai.follows != null ? ai.follows : (ai.follows = !tut && Math.random() < sheetFollow(ocSkill()) * (pcrOn() ? 1 : diffX('cpuCall')));   // (CAREER: your own coordinator gets no difficulty dial)   // (CPU PLAY-CALLING: follows the down-and-distance sheet more)
 
 // --- their offense, played by the computer ---
 // How good their offense is, the way simulateDrive works it out: their offense's stars (the difficulty's, if set) against your defense's,
@@ -2587,7 +2588,7 @@ function aiDecide(prevAt) {
 }
 // their kicker works the power and aim meters. Whether it's good is rolled first, the way the sim does (extra points DEF.xp, field goals by
 // distance); a good one clicks inside the green, a bad one is short or wide
-const CPU_FG_OP = { set: 0.25, snap: 0.2, aim: 0.05, enterMax: 4.5 };   // the computer's field goal / PAT: s set before the snap (yours: 0.6), s into the power phase it snaps, s after the snap the kick click lands (the kicker still waits for the hold), most s the unit's run-on may take
+const CPU_FG_OP = { set: 1.25, snap: 0.7, aim: 0.05, enterMax: 4.5 };   // the computer's field goal / PAT: s set before the snap (yours: 0.6), s into the power phase it snaps, s after the snap the kick click lands (the kicker still waits for the hold), most s the unit's run-on may take
 function aiKick() {
   if (!kick) return;
   if (kick.aiGood == null) {
@@ -2637,7 +2638,7 @@ function aiTarget(force) {
   const sf = !tut && aiFollows() ? 1 : 0, sk = sf ? 0.6 + 0.9 * sheetFollow(ocSkill()) : 1, trail = game.red - game.blue, late = game.quarter >= 3;
   const needSticks = down >= 3 || (down === 2 && (lineToGain - los) / YL >= 7), short4 = !tut && down === 4;   // (4th down, any distance: get the first down, not yards: depth counts for little, being open and past the marker for more, a throw short of it hardly at all)
   const depthK = (sf && late ? (trail > 0 ? 2.2 : trail < 0 ? 0.5 : 1) : 1) * (short4 ? 0.2 : 1), safeK = (sf && late && trail < 0 ? 1.25 : 1) * (short4 ? 1.6 : 1);
-  const qbK = Math.max(0.3, diffX('qbIQ', 1));   // (difficulty: CPU QB DECISIONS: a smarter CPU QB reads it with less noise and misreads less)
+  const qbK = Math.max(0.3, pcrOn() ? 1 : diffX('qbIQ', 1));   // (CAREER: your own QB gets no difficulty dial)   // (difficulty: CPU QB DECISIONS: a smarter CPU QB reads it with less noise and misreads less)
   const powK = Math.max(0.4, 1 + CPU_QB.powPer * rz(qb, 'pow')), accQ = Math.max(0.5, rm(qb, 'acc', 'accuracy')) * qbK;   // (a strong arm hunts deep, a weak one checks down; a sharper QB reads it with less noise)
   const stopClk = !tut && clockStopWanted(game.quarter, game.secs, trail);   // (the clock needs stopping: a throw toward the sideline is worth more)
   const runLane = !aimUd && !tut && qb.x < los + 3 * YD ? qbRunLane() : null;   // (clear grass ahead of the QB: he can run it past the line instead)
@@ -2707,7 +2708,7 @@ function aiTarget(force) {
       side = -(AI_SIDE.cross + (runLane != null ? AI_SIDE.crossRun : 0)) * cross + ((py - MID) * (qb.y - MID) >= 0 ? AI_SIDE.same : -AI_SIDE.same);
       if (Math.abs(qb.vy) > 0.15 * QB_SPEED && Math.abs(r.vy) > 0.15 * WR_TOP) side += (qb.vy * r.vy > 0 ? 1 : -1) * AI_SIDE.dir;
     }
-    const score = aimUd ? -dist(r, ud) : side + sep * safeK + zb - 2.4 * across - 0.9 * Math.max(0, crowd - 1) + Math.min(LANE.max, lane) * LANE.weight + (!tut && needSticks && px >= lineToGain ? (short4 ? 4 : down >= 3 ? 1.4 : 0.7) * sk : 0) + (!tut && needSticks && px < lineToGain - (short4 ? 0.5 : 4) * YL ? -(short4 ? 3.5 : 0.8) * sk : 0) + Math.min(AI_DEEP.cap, (px - los) / YL) * AI_DEEP.per * depthK * powK * wxAiDeep() * (AI_ONLY ? 0 : 1) - (!tut && (px - los) / YL < AI_DEEP.shortYd ? AI_DEEP.shortPen * wxAiShort() * Math.min(1, (AI_DEEP.shortYd - (px - los) / YL) / AI_DEEP.shortYd) : 0) + ((px - los) / YL >= AI_DEEP.at && !short4 ? AI_DEEP.bonus * powK * wxAiDeep() * (clock - (qb.escapedAt ?? -9) < ESCAPE.time ? ESCAPE.deep : 1) : 0) + (aimUd || tut || r === rb ? 0 : (rm(r, 'ctc', 'contested') - 1) * CPU_OFF.star) + (aimUd || tut || !xfLit(r) ? 0 : CPU_OFF.xfTarget) + (aimUd || tut ? 0 : aiDepthBias((px - los) / YL, sep, hp0)) + (stopClk && toSideline({ y: py }) < AI_CLOCK.oobYd * YD ? AI_CLOCK.oobBonus : 0) + Math.random() * Math.max(0.2, 1.2 - 0.2 * e) * (aimUd || tut ? 1 : CPU_QB.noise / accQ);   // (a better offense reads it better; he likes his better wideouts and tight ends)
+    const score = aimUd ? -dist(r, ud) : side + sep * safeK + zb - 2.4 * across - 0.9 * Math.max(0, crowd - 1) + Math.min(LANE.max, lane) * LANE.weight + (!tut && needSticks && px >= lineToGain ? (short4 ? 4 : down >= 3 ? 1.4 : 0.7) * sk : 0) + (!tut && needSticks && px < lineToGain - (short4 ? 0.5 : 4) * YL ? -(short4 ? 3.5 : 0.8) * sk : 0) + Math.min(AI_DEEP.cap, (px - los) / YL) * AI_DEEP.per * depthK * powK * wxAiDeep() * (AI_ONLY ? 0 : 1) - (!tut && (px - los) / YL < AI_DEEP.shortYd ? AI_DEEP.shortPen * wxAiShort() * Math.min(1, (AI_DEEP.shortYd - (px - los) / YL) / AI_DEEP.shortYd) : 0) + ((px - los) / YL >= AI_DEEP.at && !short4 ? AI_DEEP.bonus * powK * wxAiDeep() * (clock - (qb.escapedAt ?? -9) < ESCAPE.time ? ESCAPE.deep : 1) : 0) + (aimUd || tut || r === rb ? 0 : (rm(r, 'ctc', 'contested') - 1) * CPU_OFF.star) + (aimUd || tut || !xfLit(r) ? 0 : CPU_OFF.xfTarget) + (aimUd || tut ? 0 : aiDepthBias((px - los) / YL, sep, hp0)) + (stopClk && toSideline({ y: py }) < AI_CLOCK.oobYd * YD ? AI_CLOCK.oobBonus : 0) + Math.random() * Math.max(0.2, 1.2 - 0.2 * e) * (aimUd || tut ? 1 : CPU_QB.noise / accQ) + (aimUd || tut ? 0 : pcrTgtK(r));   // (pcrTgtK: a CAREER receiver who called for it) (a better offense reads it better; he likes his better wideouts and tight ends)
     const crossed = !aimUd && !tut && Math.abs(py - qb.y) > (CROSS_FIELD.from + 0.5 * CROSS_FIELD.span) * FW;
     if (!best || score > best.score) best = { px, py, sep, score, crowd, crossed, r };
     if (sep >= openMin && sep >= 0.9 * (1 - hp0) && crowd < 3 && (!bestOpen || score > bestOpen.score)) bestOpen = { px, py, sep, score, crowd, crossed, r };
@@ -3003,6 +3004,7 @@ const ringSeen = new Set();
 const ringFree = p => { if (!p || ringSeen.has(p)) return false; ringSeen.add(p); return true; };
 // g = the GROUND pass (zone hatch / ellipses, the yellow rings under a man): draw() calls it before the players so they stand on it;
 // the plain call (after the world) draws the rest on top: labels, MAN lines, blitz arrows, the CHOP ring, the hint strip
+const OVL_DASH = { dash: 12, gap: 12, amp: 2.5, play: 15 };   // the overlay's pencil dashes in WORLD px (x the camera zoom, ~0.4 pre-snap = about 5 screen px: they hold still on the field as it pans / zooms); play = your defender's lines during the play
 function drawDefOverlay(g) {
   if (rec && rec.replaying && aiOff()) {   // in the replay: a yellow circle under the defender you were playing at that moment
     const me = defenders().find(p => p.isUd);
@@ -3035,7 +3037,7 @@ function drawDefOverlay(g) {
       ctx.strokeStyle = ctx.fillStyle = '#ff3b30';
       for (const r of [...dl, ...back7.filter(b => b.blitz)].filter(r => !(tut && tut.bench.includes(r)) && !(oo && oo.bench.includes(r)))) {   // (a benched tutorial defender is parked off the field: no lines from him)
         const [rx, ry] = sp(r), ry2 = ry + FOOT * z, qy2 = qy + FOOT * z, L = Math.hypot(qx - rx, qy2 - ry2) || 1, ux = (qx - rx) / L, uy = (qy2 - ry2) / L, ex = qx - ux * 58 * z, ey = qy2 - uy * 58 * z;   // (stops well short of the QB)
-        ctx.beginPath(); penDashLine(rx, ry2, ex, ey, (r.num | 0) * 13 + 1, 5, 5, 1); ctx.stroke();
+        ctx.beginPath(); penDashLine(rx, ry2, ex, ey, (r.num | 0) * 13 + 1, OVL_DASH.dash, OVL_DASH.gap, OVL_DASH.amp, z); ctx.stroke();
         ctx.beginPath(); ctx.moveTo(ex + ux * 9, ey + uy * 9); ctx.lineTo(ex - uy * 6, ey + ux * 6); ctx.lineTo(ex + uy * 6, ey - ux * 6); ctx.closePath(); ctx.fill();
       } }
     for (const d of back7) {
@@ -3046,7 +3048,7 @@ function drawDefOverlay(g) {
       if (d.man) {
         if (g) continue;
         const [mx, my] = sp(d.man);
-        ctx.beginPath(); penDashLine(dx, dy + FOOT * z, mx, my + FOOT * z, (d.num | 0) * 13 + 5, 5, 5, 1); ctx.stroke();
+        ctx.beginPath(); penDashLine(dx, dy + FOOT * z, mx, my + FOOT * z, (d.num | 0) * 13 + 5, OVL_DASH.dash, OVL_DASH.gap, OVL_DASH.amp, z); ctx.stroke();
         ctx.fillText('MAN', dx, dy - 40 * z);
       } else if (d.zone) {
         const zs = zoneShape(d), [zx, zy] = sp({ x: los + (d.zone.d || 0) * YL, y: zs.cy }), rr = zs.rx * z, rv = zs.ry * z;
@@ -3056,7 +3058,7 @@ function drawDefOverlay(g) {
           penEllipse(zx, zy, rr, rv, (d.num | 0) * 13 + 7); ctx.stroke(); continue;
         }
         ctx.fillText(d.zone.deep ? 'DEEP' : 'ZONE', zx, zy - 8 * z);
-        ctx.beginPath(); penDashLine(zx, zy, dx, dy + FOOT * z, (d.num | 0) * 13 + 9, 5, 5, 1); ctx.stroke();   // (the middle of his zone to the man who owns it)
+        ctx.beginPath(); penDashLine(zx, zy, dx, dy + FOOT * z, (d.num | 0) * 13 + 9, OVL_DASH.dash, OVL_DASH.gap, OVL_DASH.amp, z); ctx.stroke();   // (the middle of his zone to the man who owns it)
       }
     }
   }
@@ -3067,7 +3069,7 @@ function drawDefOverlay(g) {
   if (g && !(ud.hasBall && (state === 'picked' || state === 'run')) && ringFree(ud)) { penRingHatch(sx, fy, 1.3 * YD * z, 0.55 * YD * z, '#ffd94a', 41); penEllipse(sx, fy, 1.3 * YD * z, 0.55 * YD * z, 41); ctx.stroke(); }   // (the ball carrier already has the flashing ring: no second one under your returner)
   // during the play: a line from your defender to each assignment, no text. Man: his man. Zone: the receivers inside it (and the zone itself)
   ctx.lineWidth = 2; ctx.globalAlpha = 0.8; let lnS = 61;
-  const line = (px, py) => { if (g) return; ctx.beginPath(); penDashLine(sx, fy, px, py, lnS += 7, 6, 6, 1); ctx.stroke(); };   // (pencil dashes, each line its own seed in a fixed order)
+  const line = (px, py) => { if (g) return; ctx.beginPath(); penDashLine(sx, fy, px, py, lnS += 7, OVL_DASH.play, OVL_DASH.play, OVL_DASH.amp, z); ctx.stroke(); };   // (pencil dashes, each line its own seed in a fixed order)
   if (state === 'flight' && tgt) { const [tx, ty] = sp(tgt); line(tx, ty + FOOT * z); }   // once it's thrown, his one job is the man it's thrown to...
   else if (state === 'run' && runner && runner.team === 'off' && runner.hasBall && !runner.awaiting) { const [tx, ty] = sp(runner); line(tx, ty + FOOT * z); }   // ...then whoever has the ball
   else if ((state === 'drop' || state === 'pocket') && !ud.blitz && !dl.includes(ud)) {
@@ -3280,6 +3282,8 @@ function update(dt) {  if (dt <= 0 || FT.ask) return;   // (field tutorial: the 
   hipHands(dt);
   if (aiOff()) { aiOffense(dt); defTick(dt); }
   else if (pvpDef()) defTick(dt);
+  else if (pcrQbOn()) pcrQbTick(dt);   // (CAREER: the coordinator's call, a run call's hand-off and back, the play after your throw)
+  else if (pcrWrOn()) pcrWrTick(dt);   // (CAREER receiver: the computer QB's offense around you)
   else if (ai) { ai = null; heldClear('ai'); }
   if (state === 'pre') qb.scrT = 0;   // (scrambling time this play, for qbTire)
   else if ((state === 'pocket' || (state === 'run' && runner === qb)) && Math.hypot(qb.vx, qb.vy) > QB_TIRE.speed * YD) qb.scrT = (qb.scrT || 0) + dt;

@@ -78,6 +78,7 @@ function jobOffersClick(pt) {
 function capBlocked() {
   const me = season.team, over = payroll(me) - capOf(me);
   if (over <= 0.05) return false;
+  btnSndAs('locked');
   offPopShow({ title: 'OVER THE SALARY CAP', lines: [`${fmtM(over)} over. Cut or trade to play.`], more: `This league has a hard cap. Your payroll is ${fmtM(payroll(me))} against a cap of ${fmtM(capOf(me))}: you are ${fmtM(over)} over. Drop or trade players to get under it before the season starts.`,
                btns: [{ label: 'BACK' }, { label: 'TRADES', on: () => tradeOpen(results.screen) }, { label: 'ROSTER', green: true, on: () => offOpenRoster() }] });
   return true;
@@ -87,6 +88,7 @@ function capBlocked() {
 function offBegin() {
   LEAGUE.capHit = {};   // (no cap penalties any more: clears any left in an older save)
   OFF = offNew(); healAll(); offAwards(); results.screen = 'awards';   // (everyone heals through the offseason)
+  if (pcrOn()) return;   // (a CAREER: no offseason tutorial, nothing of it is yours to run)
   let asked = false;
   try { asked = !!localStorage.getItem(OFFTUT_KEY) && !ftSeenFresh('offTut'); } catch (e) {}   // (A17: a ROOKIE franchise is asked again)
   ftSeenSet('offTut');
@@ -97,7 +99,7 @@ function offBegin() {
 }
 function offClick(pt) {
   const s = results.screen;
-  if (!OFF && !(moveMode && s === 'offers')) { results.screen = 'home'; return; }
+  if (!OFF && !(moveMode && s === 'offers')) { results.screen = homeScr(); return; }
   if (s === 'awards') {
     if (OFF.awSel) { if (helpClick(pt, OFF.awSel.p)) return; if (inBtn(pt, BACK_BTN)) OFF.awSel = null; return; }   // (a winner's player card: BACK returns to the awards)
     if (OFF.allPro) {
@@ -351,21 +353,21 @@ function deskBg() {
 // and a strip of tape on some corners
 const PANEL_NOTE = { wobble: 1.6, rule: 26, margin: 34, tape: 0.45, minRule: 70 };
 const PANEL_CACHE = new Map();
-function panelShape(x, y, w, h) {
-  const key = `${x},${y},${w},${h}`;
+function panelShape(w, h) {   // (pts from the panel's origin, one shape per size: a panel in a scrolled list keeps its edge; callers add x / y)
+  const key = `${w},${h}`;
   let s = PANEL_CACHE.get(key);
   if (!s) {
-    const r = seeded(Math.round(x * 7 + y * 13 + w * 3 + h) + 5), j = () => (r() - 0.5) * 2 * PANEL_NOTE.wobble, pts = [];
+    const r = seeded(Math.round(w * 3 + h) + 5), j = () => (r() - 0.5) * 2 * PANEL_NOTE.wobble, pts = [];
     const edge = (x0, y0, x1, y1, n) => { for (let i = 0; i < n; i++) pts.push([x0 + (x1 - x0) * i / n + j(), y0 + (y1 - y0) * i / n + j()]); };
     const nx = Math.max(3, Math.round(w / 40)), ny = Math.max(3, Math.round(h / 40));
-    edge(x, y, x + w, y, nx); edge(x + w, y, x + w, y + h, ny); edge(x + w, y + h, x, y + h, nx); edge(x, y + h, x, y, ny);
+    edge(0, 0, w, 0, nx); edge(w, 0, w, h, ny); edge(w, h, 0, h, nx); edge(0, h, 0, 0, ny);
     s = { pts, tape: [r() < PANEL_NOTE.tape, r() < PANEL_NOTE.tape] };   // (no tilt: the contents are drawn in screen space)
     PANEL_CACHE.set(key, s);
   }
   return s;
 }
 function resPanel(x, y, w, h, labels = [], bg = RES.bg) {
-  const sh = panelShape(x, y, w, h), path = () => { ctx.beginPath(); sh.pts.forEach(([px, py], i) => i ? ctx.lineTo(px, py) : ctx.moveTo(px, py)); ctx.closePath(); };
+  const sh = panelShape(w, h), path = () => { ctx.beginPath(); sh.pts.forEach(([px, py], i) => i ? ctx.lineTo(x + px, y + py) : ctx.moveTo(x + px, y + py)); ctx.closePath(); };
   ctx.save(); ctx.translate(4, 5); path(); ctx.fillStyle = RES.shade; ctx.fill(); ctx.restore();
   ctx.fillStyle = bg; ctx.strokeStyle = RES.line; ctx.lineWidth = 3;
   path(); ctx.fill(); ctx.stroke();
@@ -393,14 +395,14 @@ function resPanel(x, y, w, h, labels = [], bg = RES.bg) {
 // the three menu styles: heavy frame = resPanel (one per screen, the hero); thinPanel = scroll lists / card containers;
 // openSection = title at left + a rule, no box (short data blocks); textBtn = plain text button (hover wash, no paper)
 function wobLine(x0, y0, x1, y1, lw = 1.5, col = RES.line) {   // a hand-drawn line: seeded jitter along its length, the same every frame
-  const r = seeded(Math.round(x0 * 7 + y0 * 13 + x1 * 3 + y1) + 9), n = Math.max(2, Math.round(Math.hypot(x1 - x0, y1 - y0) / 40)), j = () => (r() - 0.5) * 2 * PANEL_NOTE.wobble * 0.7;
+  const r = seeded(Math.round((x1 - x0) * 3 + (y1 - y0)) + 9), n = Math.max(2, Math.round(Math.hypot(x1 - x0, y1 - y0) / 40)), j = () => (r() - 0.5) * 2 * PANEL_NOTE.wobble * 0.7;
   ctx.strokeStyle = col; ctx.lineWidth = lw; ctx.beginPath(); ctx.moveTo(x0, y0 + j());
   for (let i = 1; i < n; i++) ctx.lineTo(x0 + (x1 - x0) * i / n + j(), y0 + (y1 - y0) * i / n + j());
   ctx.lineTo(x1, y1 + j()); ctx.stroke();
 }
 function thinPanel(x, y, w, h) {   // thin wobbly outline, same torn edge as resPanel but no shadow / ruling / tape
-  const sh = panelShape(x, y, w, h);
-  ctx.beginPath(); sh.pts.forEach(([px, py], i) => i ? ctx.lineTo(px, py) : ctx.moveTo(px, py)); ctx.closePath();
+  const sh = panelShape(w, h);
+  ctx.beginPath(); sh.pts.forEach(([px, py], i) => i ? ctx.lineTo(x + px, y + py) : ctx.moveTo(x + px, y + py)); ctx.closePath();
   ctx.fillStyle = RES.bright; ctx.fill(); ctx.strokeStyle = RES.line; ctx.lineWidth = 1.5; ctx.stroke();
 }
 function openSection(x, y, w, title, ink = RES.line) {   // returns the y just under the rule
@@ -432,16 +434,24 @@ function tornPath(b) {
   tornPts(b);
   ctx.beginPath(); b.torn.pts.forEach(([x, y], i) => i ? ctx.lineTo(x, y) : ctx.moveTo(x, y)); ctx.closePath();
 }
-function tornPts(b) {   // (the scrap's jagged outline, made once per rect: no path built)
-  if (!b.torn || b.torn.x !== b.x || b.torn.y !== b.y || b.torn.w !== b.w || b.torn.h !== b.h) {
-    const r = seeded(Math.round(b.x * 7 + b.y * 13 + b.w * 3 + b.h) + 1), pts = [], j = () => (r() - 0.5) * 5;
-    const edge = (x0, y0, x1, y1, n) => { for (let i = 0; i < n; i++) pts.push([x0 + (x1 - x0) * i / n + j(), y0 + (y1 - y0) * i / n + j()]); };
+function tornId(v) {   // (a rect's stable identity for its tear: b.tid = a number, or a label hashed; never its position)
+  if (typeof v === 'number') return v | 0;
+  let h = 0; if (typeof v === 'string') for (let i = 0; i < v.length; i++) h = (h * 31 + v.charCodeAt(i)) | 0;
+  return h;
+}
+function tornPts(b) {   // (the scrap's jagged outline and tilt, made once per size + identity: `rel` from the rect's origin, `pts` = rel moved to where the rect is)
+  const id = tornId(b.tid);
+  let T = b.torn;
+  if (!T || T.w !== b.w || T.h !== b.h || T.id !== id) {
+    const r = seeded(Math.round(b.w * 3 + b.h) + id * 7 + 1), rel = [], j = () => (r() - 0.5) * 5;
+    const edge = (x0, y0, x1, y1, n) => { for (let i = 0; i < n; i++) rel.push([x0 + (x1 - x0) * i / n + j(), y0 + (y1 - y0) * i / n + j()]); };
     const nx = Math.max(4, Math.round(b.w / 14)), ny = Math.max(3, Math.round(b.h / 14));
-    edge(b.x, b.y, b.x + b.w, b.y, nx); edge(b.x + b.w, b.y, b.x + b.w, b.y + b.h, ny);
-    edge(b.x + b.w, b.y + b.h, b.x, b.y + b.h, nx); edge(b.x, b.y + b.h, b.x, b.y, ny);
-    b.torn = { key: `${b.x},${b.y},${b.w},${b.h}`, x: b.x, y: b.y, w: b.w, h: b.h, pts, tilt: (r() - 0.5) * 0.035 };
+    edge(0, 0, b.w, 0, nx); edge(b.w, 0, b.w, b.h, ny);
+    edge(b.w, b.h, 0, b.h, nx); edge(0, b.h, 0, 0, ny);
+    T = b.torn = { id, x: NaN, y: NaN, w: b.w, h: b.h, rel, pts: rel.map(p => [p[0], p[1]]), tilt: (r() - 0.5) * 0.035 };
   }
-  return b.torn;
+  if (T.x !== b.x || T.y !== b.y) { const R = T.rel, P = T.pts; for (let i = 0; i < R.length; i++) { P[i][0] = R[i][0] + b.x; P[i][1] = R[i][1] + b.y; } T.x = b.x; T.y = b.y; }
+  return T;
 }
 // --- dark mode (SETTINGS.darkMode, settings > EXTRAS): the menus' white paper turns grey. Looks only.
 // While it's on, dmFrame wraps the main ctx's fill / stroke / text calls (never the field: draw() holds it over the world, and
@@ -677,7 +687,7 @@ function optFanClick(id, p, anchor, items) {
 // flickUp(S, cancel) from the owner's press / move / release (flickUp -> true = it was a tap: moved no more than TAP_DEFER.move), flickTick(S, max, now, ease)
 // once a paint (clamp, glide, ease v to t; menuMoving only while it moves). Every end path lets go: the window's pointercancel / lostpointercapture /
 // touchend / touchcancel (and a pointerup the owner missed) end any drag still held (FLICK_ON), so a lost release never leaves a list stuck to a finger.
-const FLICK = { ease: 14, glide: 0.92, velK: 0.25, stop: 0.02, maxVel: 4 };   // (glide = speed kept a 60 Hz step after the release; vel in units a ms)
+const FLICK = { ease: 14, glide: 0.92, velK: 0.25, stop: 0.02, maxVel: 4, hoverMs: 120 };   // (hoverMs = no button hover until a scroller has been still this long)   // (glide = speed kept a 60 Hz step after the release; vel in units a ms)
 const FLICK_ON = new Set();
 const flickNew = () => ({ t: 0, v: 0, vel: 0, at: 0, g: null });
 function flickDown(S, y) { S.g = { y0: y, o: S.t, ly: y, lt: uiNow(), moved: false }; S.vel = 0; FLICK_ON.add(S); }
@@ -693,9 +703,18 @@ function flickTick(S, max, now, ease) {
   now = now || uiNow(); const dt = uiDt(S.at, now);
   if (!S.g && Math.abs(S.vel) > FLICK.stop) { S.t += S.vel * dt * 1000; S.vel *= Math.pow(FLICK.glide, dt * 60); menuMoving = true; } else if (!S.g) S.vel = 0;
   if (S.t < 0 || S.t > max) { S.t = Math.max(0, Math.min(max, S.t)); if (!S.g) S.vel = 0; }
-  const d = S.t - S.v; if (Math.abs(d) > 0.5) { S.v += d * Math.min(1, (ease || FLICK.ease) * dt); menuMoving = true; } else S.v = S.t;
+  const d = S.t - S.v; if (Math.abs(d) > 0.5) { S.v += d * Math.min(1, (ease || FLICK.ease) * dt); menuMoving = true; FLICK_AT = now; } else S.v = S.t;
+  if (S.g && S.g.moved) FLICK_AT = now;
   S.at = now; return S.v;
 }
+// Wheel lists whose own variable is the shown scroll (save slots, keybinds, settings, difficulty, matchup notes, scoring list, stickers, deals, changelog):
+// the wheel moves the target (wheelBy), the paint eases the variable to it (wheelShow). A drag or a jump that wrote the variable moves the scroller with it.
+let FLICK_AT = -1e9;   // (uiNow() of the last paint a scroller moved: menuBtn holds hover still while rows pass under a still mouse)
+const WHEEL_S = {};
+const wheelS = (k, cur) => { const S = WHEEL_S[k] || (WHEEL_S[k] = flickNew()); if (cur !== S.v) { S.t = S.v = cur; S.vel = 0; } return S; };
+function wheelBy(k, cur, d) { wheelS(k, cur).t += d; menuMoving = true; }
+function wheelShow(k, cur, max) { return flickTick(wheelS(k, cur), max); }
+const flickBusy = () => uiNow() - FLICK_AT < FLICK.hoverMs;
 { const end = () => { for (const S of FLICK_ON) flickUp(S, true); };
   for (const t of ['pointercancel', 'lostpointercapture', 'touchcancel']) window.addEventListener(t, end, true);
   window.addEventListener('touchend', e => { if (!e.touches.length) setTimeout(end, 0); }, true);   // (after the owner's own release had its turn)
@@ -753,17 +772,19 @@ function menuBtn(b, label, bg, size = 24, face, on = true) {
   }
   if (b.lockGrey) { bg = MENU_LOCK_GREY; on = false; }   // (a locked setting: flat grey, no hover or press)
   UI_BTNS.push(b);
+  if (b.tid === undefined) b.tid = label;   // (its tear follows the button, not where a scrolled list puts it)
   const now = uiNow(), dt = uiDt(b.at, now);
   b.at = now; if (b === BACK_BTN || b === HOME_BACK) { backDrawn = now; backBtnNow = b; }
   const still = uiBehind() || (!!offPop && !popBtnDraw) || (settingsPopUp() && !setPopDraw) || ((!!tour || tutPrompt === 'ask' || tutPrompt === 'ft' || tutPrompt === 'coach' || tutPrompt === 'ready' || tutPrompt === 'setup' || tutPrompt === 'same') && !tourBtnDraw);   // (a popup or tutorial tip is up: the buttons behind it hold still)
-  const over = on && !still && hoverPt && inBtn(hoverPt, b);
+  const busy = flickBusy(); if (busy) menuMoving = true;   // (a list scrolling under a still mouse: no hover until it settles, then one more paint brings it back)
+  const over = on && !still && !busy && hoverPt && inBtn(hoverPt, b);
   b.hov = (b.hov || 0) + ((over ? 1 : 0) - (b.hov || 0)) * Math.min(1, dt * 12);
   if (Math.abs((over ? 1 : 0) - b.hov) > 0.01) menuMoving = true;   // (still easing: the menu keeps painting)
   const paper = bg === SEL ? '#fff3a0' : !bg || bg === RES.bright || bg === RES.bg ? '#fffdf4' : bg;
   b.ink = paperInk(paper);
   // pressed: the scrap flattens onto the desk, so its own torn shadow tucks in under it (no square shadow)
   const d = on && !still ? pressDepth(b) : 0, up = (1 - d) * b.hov;
-  b._snd = null; b._bgPaper = paper;
+  b._snd = null; b._off = !on; b._bgPaper = paper;
   const mat = on && BTN_MAT_ON ? btnMatOf(b, label) : null;   // (a button with a material: its own paper object, icon, flourish and sound)
   if (mat && btnMatDraw(b, label, size, face, mat, up, d, still)) return;
   if (up <= 0.01 && d <= 0.01 && BTN_SPR_ON && btnSprite(b, label, paper, size, face, on)) return;   // (at rest = one cached image; hovered / pressed = drawn live below)
@@ -810,32 +831,32 @@ function btnSprite(b, label, paper, size, face, on) {
     const r = dmBgAt(cx, cy), sc = dmRgb(stroke); if (r && r.ch && sc) stroke = dmFix(stroke, sc, r) || stroke;
     const o = dmRgb(paper), g = grey && dmRgb(grey), ic = dmRgb(ink); if (o && g && ic) ink = dmFix(ink, ic, { o, m: g }) || ink;
   }
-  const key = `${b.x},${b.y},${b.w},${b.h}|${label}|${paper}|${size}|${on ? 1 : 0}|${s}|${grey || ''}|${stroke}|${ink}`;
+  const key = `${b.w},${b.h},${T.id}|${label}|${paper}|${size}|${on ? 1 : 0}|${s}|${grey || ''}|${stroke}|${ink}`;
   let c = BTN_SPR.get(key);
   if (!c) {
     if (BTN_BAKE.at !== UI_LAST) { BTN_BAKE.at = UI_LAST; BTN_BAKE.ms = BTN_BAKE.n = BTN_BAKE.skip = 0; }
     if (BTN_BAKE.ms > BTN_FX.bakeMs || BTN_BAKE.warm === UI_LAST) { BTN_BAKE.skip++; menuMoving = true; ctx.restore(); return false; }   // (over this paint's budget: drawn the plain way, baked on a later frame)
     const bt0 = PERF_NOW();
     perfNote('btnSprite'); if (BTN_SPR.size >= BTN_SPR_MAX) btnSprClear();
-    const P = BTN_SPR_PAD, x0 = b.x - P, y0 = b.y - P;
+    const P = BTN_SPR_PAD, lx = b.w / 2, ly = b.h / 2;   // (baked from the rect's origin: any rect of this size + identity blits it)
     c = document.createElement('canvas'); c.width = Math.ceil((b.w + 2 * P) * s); c.height = Math.ceil((b.h + 2 * P) * s);
-    const g = c.getContext('2d'), path = () => { g.beginPath(); T.pts.forEach(([x, y], i) => i ? g.lineTo(x, y) : g.moveTo(x, y)); g.closePath(); };
-    g.setTransform(s, 0, 0, s, -x0 * s, -y0 * s);
+    const g = c.getContext('2d'), path = () => { g.beginPath(); T.rel.forEach(([x, y], i) => i ? g.lineTo(x, y) : g.moveTo(x, y)); g.closePath(); };
+    g.setTransform(s, 0, 0, s, P * s, P * s);
     g.save(); g.translate(3, 4); path(); g.fillStyle = 'rgba(40,25,5,0.28)'; g.fill(); g.restore();
     path(); g.fillStyle = grey || paper; g.fill(); g.strokeStyle = stroke; g.lineWidth = 1.2; g.stroke();
     if (!plain) {
-      const gr = g.createLinearGradient(0, b.y, 0, b.y + b.h);
+      const gr = g.createLinearGradient(0, 0, 0, b.h);
       gr.addColorStop(0, 'rgba(255,255,255,0.16)'); gr.addColorStop(0.5, 'rgba(255,255,255,0)'); gr.addColorStop(1, 'rgba(0,0,0,0.08)');
       g.fillStyle = gr; g.fill();
     }
     g.fillStyle = ink; g.font = `bold ${size}px ${HAND_FONT}`; g.textAlign = 'center'; g.textBaseline = 'middle';   // (the main ctx's own hooks, done here by hand: monospace = the hand font, "3.5 stars" = the star sign)
     const lines = label.split('\n');
-    lines.forEach((l, i) => g.fillText(l.includes('*') || /star/i.test(l) ? l.replace(/(\d(?:\.\d)?)(?:\s*\*|\s+stars?\b)/gi, '$1★') : l, cx, cy + 2 + (i - (lines.length - 1) / 2) * (size + 6)));
-    c._x = x0; c._y = y0; c._w = b.w + 2 * P; c._h = b.h + 2 * P;
+    lines.forEach((l, i) => g.fillText(l.includes('*') || /star/i.test(l) ? l.replace(/(\d(?:\.\d)?)(?:\s*\*|\s+stars?\b)/gi, '$1★') : l, lx, ly + 2 + (i - (lines.length - 1) / 2) * (size + 6)));
+    c._w = b.w + 2 * P; c._h = b.h + 2 * P;
     BTN_SPR.set(key, c);
     BTN_BAKE.ms += PERF_NOW() - bt0; BTN_BAKE.n++; mtHeavyT = PERF_NOW();   // (a frame that baked a sprite counts as heavy: gameWarm / the league tapes wait a frame)
   }
-  ctx.drawImage(c, c._x, c._y, c._w, c._h);
+  const P = BTN_SPR_PAD; ctx.drawImage(c, Math.round((b.x - P) * s) / s, Math.round((b.y - P) * s) / s, c._w, c._h);   // (on whole canvas pixels: a list eased to a fractional offset stays sharp)
   if (dmOn) { const o = dmRgb(paper); if (o) dmNote(dmBox(b.x, b.y, b.x + b.w, b.y + b.h), o, grey ? dmRgb(grey) : o); }   // (face text / icons on the paper are fixed for it)
   if (face) face(b);
   ctx.restore();
@@ -1055,7 +1076,7 @@ const BTN_KIND = {
   stamp: { hero: true, paper: '#fffdf4', ink: '#2f6b3a', shape: bmTorn,
     body(b) { bmFill(bmTorn, b, '#fffdf4'); ctx.strokeStyle = 'rgba(47,138,70,0.8)'; ctx.lineWidth = 2.2; ctx.strokeRect(b.x + 7, b.y + 7, b.w - 14, b.h - 14); ctx.lineWidth = 1; ctx.strokeRect(b.x + 10, b.y + 10, b.w - 20, b.h - 20); },
     fx(st, b) { if (st.d > 0.04) bmStampText('APPROVED', b.x + b.w / 2, b.y + b.h / 2, '#2f8a46', 1.3 - 0.3 * st.d, Math.min(1, st.d * 1.4), -0.14); },   // (the stamp thunks down)
-    snd: v => { if (sndRec('stamp', v, { fade: 80, tag: 'bs' })) return; toneSfx('sine', [[150, 1, 70]], 0.16, 0.35 * v, 'btnThunk'); sndRec('tap', v); } },   // (the recorded stamp; the thunk if it can't play)
+    snd: v => sndRec('stamp', v, { fade: 80, tag: 'bs' }) },   // (the recorded stamp)
   redpen: { hero: true, paper: null, ink: '#a52a22', shape: bmTorn,
     body(b, m, paper) { bmFill(bmTorn, b, paper); },
     xf(st, b) { if (st.d < 0.01) return; const cx = b.x + b.w / 2, cy = b.y + b.h / 2; ctx.translate(cx, cy); ctx.rotate(0.08 * st.d); ctx.scale(1 - 0.1 * st.d, 1 - 0.12 * st.d); ctx.translate(-cx, -cy); },   // (it crumples)
@@ -1067,7 +1088,7 @@ const BTN_KIND = {
     body(b) { bmFill(bmTorn, b, '#fffdf4'); },
     fx(st, b, ic) { if (!ic) return; const t = bmSec(st), s = ic.r * 0.42;   // (they rattle on hover, roll on the press)
       for (let i = 0; i < 2; i++) bmDie(ic.x + (i ? 0.5 : -0.5) * ic.r, ic.y + (i ? 0.3 : -0.25) * ic.r + Math.sin(t * 45 + i * 2) * 1.5 * st.k, s, (i ? 0.3 : -0.2) + Math.sin(t * 38 + i) * 0.25 * st.k + st.d * 1.2, i ? 5 : 3); },
-    snd: v => { sweepSfx(2600, 3400, 2000, 0.22, 0.12 * v, 3, 'btnDice1'); setTimeout(() => sweepSfx(2200, 3000, 1800, 0.18, 0.1 * v, 3, 'btnDice2'), 90); } },
+    snd: null },   // (dice buttons make no sound)
   card: { paper: null, shape: bmTorn,
     body(b, m, paper) { bmFill(bmTorn, b, paper); if (paper !== '#fffdf4' && paper !== '#fff3a0') bmSheen(bmTorn, b); },
     snd: v => sndRec('tap', 0.6 * v) },
@@ -1384,14 +1405,31 @@ function btnMatDraw(b, label, size, face, mat, up, d, still) {
 }
 // the press sound: on the release that clicks a button with a material (menus only, never in a play); a click that changes the page plays it first,
 // quieter (BTN_FX.quietPage), before the page's own crumple
-let btnSndQ = null;
+let btnSndQ = null, btnSndNext = null;
+const BTN_SND = { wait: 40, nextMs: 400 };   // (a default press sound waits wait ms, so a card the press opened has painted and it plays the card sound; nextMs = how long btnSndAs's kind waits for its press)
 function btnSndPick(p, mouse) {
-  if (!BTN_MAT_ON || !(results || settingsOpen || slotUI) || !p) return;
+  if (!BTN_MAT_ON || !(results || settingsOpen || slotUI || paused) || !p) return;
   let best = null;
   for (const b of UI_BTNS) if (b && b._snd && b.w && inBtn(p, b) && (!best || b.w * b.h < best.w * best.h)) best = b;
-  if (best) btnSndQ = { k: best._snd.k, at: performance.now(), wait: mouse ? 0 : 200 };
+  if (best) { btnSndQ = { k: best._snd.k, at: performance.now(), wait: mouse ? 0 : 200 }; btnSndNext = null; return; }
+  for (const b of UI_BTNS) if (b && b.w && inBtn(p, b) && (!best || b.w * b.h < best.w * best.h)) best = b;   // (no material: the default kind, btnSndKind)
+  const nx = btnSndNext && performance.now() - btnSndNext.at < BTN_SND.nextMs ? btnSndNext.k : null; btnSndNext = null;
+  if (best || nx) btnSndQ = { k: nx || btnSndKind(best), def: true, cw: cardAt === UI_LAST, at: performance.now(), wait: Math.max(mouse ? 0 : 200, BTN_SND.wait) };
 }
-function btnSndPlay(v) { const q = btnSndQ; btnSndQ = null; if (!q) return; if (wsdQuiet()) return; SFX_CH = 'menu'; try { const K = BTN_KIND[q.k]; if (K && K.snd) K.snd(v * BTN_FX.sndVol); } catch (e) {} SFX_CH = null; }   // (button sounds = the MENU channel)
+// a click handler that knows what its press did (a blocked move, a card opened) names the sound: it replaces a default press sound, never a material one
+function btnSndAs(k) { if (btnSndQ && btnSndQ.def) btnSndQ.k = k; else if (!btnSndQ) btnSndNext = { k, at: performance.now() }; }
+const BTN_SND_DEF = { btn: v => sndRec('btn', v, { fade: 20 }), folder: v => sndRec('folder', v, { fade: 40 }), locked: v => sndRec('locked', v, { fade: 40 }), card: v => sndRec('card', v, { fade: 40 }) };
+// the default press sound by button: greyed / locked = locked, a folder or binder tab = folder (the lists below), anything else = btn
+const btnSndTabs = () => [AWD_TABS, DB_TABS, PGX_TABS, LGV_TABS, SV_TABS, REC_TABS, BOOK_TABS, FO_TAB_BTNS, TR_TABS, ANIM_TABS, BOARD_TABS, PR_TAB_BTNS, COACH_TAB_BTNS, POST_TABS];
+function btnSndKind(b) {
+  if (b.lockGrey || b._off) return 'locked';
+  if (b === ROSTER_VIEW_TAB || b === ROSTER_TABS.off || b === ROSTER_TABS.def || b === GS_TABS.home || b === GS_TABS.away) return 'folder';
+  for (const L of btnSndTabs()) if (L.includes(b)) return 'folder';
+  for (const r of PM_RECTS.values()) if (r === b) return 'folder';   // (the pause menu's binder tabs)
+  return 'btn';
+}
+function menuSnd(k, v = 1) { if (wsdQuiet()) return; SFX_CH = 'menu'; try { sndRec(k, v, { fade: 60 }); } catch (e) {} SFX_CH = null; }   // (a menu cue that is no press: credits landing, approval rising)
+function btnSndPlay(v) { const q = btnSndQ; btnSndQ = null; if (!q) return; if (q.def && q.k === 'btn' && !q.cw && cardAt === UI_LAST && UI_LAST > q.at) q.k = 'card'; if (wsdQuiet()) return; SFX_CH = 'menu'; try { const K = BTN_KIND[q.k], f = (K && K.snd) || BTN_SND_DEF[q.k]; if (f) f(v * BTN_FX.sndVol); } catch (e) {} SFX_CH = null; }   // (button sounds = the MENU channel)
 function drawStar(cx, cy, r, fill, stroke = '#0b1a3a', lw = 2) {
   ctx.beginPath();
   for (let i = 0; i < 10; i++) {
@@ -1452,7 +1490,7 @@ function drawFace(cx, cy, r, fill = '#ffd23a', mood = null) {   // the morale sm
 // last home screen in played / simulated games (homeNews flies or reports them).
 const xpcBox = { xp: false, t0: -1e9, back: null, doneAt: null };   // xp = the face showing; back = the face to go back to after an XP flight
 let xpPending = 0;   // bank XP still in the air (the box counts up as the tokens land)
-const xpcOn = () => !!season && !exhibition && !tut && !(typeof ONL !== 'undefined' && ONL.on);   // your franchise only
+const xpcOn = () => !!season && !exhibition && !tut && !(typeof ONL !== 'undefined' && ONL.on) && !pcrOn();   // your franchise only (never a CAREER: no coach contracts, jobs, XP bank, staff, scouts or franchise stickers)
 const scoutsOn = () => SETTINGS.scouts !== false && xpcOn();
 const contractsOn = () => SETTINGS.contracts !== false && xpcOn();   // MANAGE CONTRACTS (CONTRACT): on (an old settings file has none: on) + your franchise only; off = AUTO   // the scouts system (SCOUT): setting on (an old settings file has none: on) + your franchise only
 const xpBank = () => career.xpBank || 0;
@@ -1794,7 +1832,7 @@ function drawResultsNow() {
   let b = 0, rd = 0;
   const rows = game.log.map(s => { if (s.team === 'blue') b += s.pts; else rd += s.pts; return { ...s, score: `${b}-${rd}` }; });
   const shown = rows, SS = SC_SCROLL;   // (every score: the list scrolls, SC_SCROLL.off = px up from the latest)
-  SS.max = Math.max(0, (rows.length - SC.rows) * SC.rowH); SS.off = Math.max(0, Math.min(SS.max, SS.off));
+  SS.max = Math.max(0, (rows.length - SC.rows) * SC.rowH); SS.off = wheelShow('score', Math.max(0, Math.min(SS.max, SS.off)), SS.max);
   SS.box = { x: R, y: SC.y + 24, w: RW, h: SC.h - 24 };
   ctx.font = 'bold 20px monospace'; ctx.textBaseline = 'middle';
   if (!shown.length) { ctx.fillStyle = RES.dim; ctx.textAlign = 'center'; ctx.fillText('NO SCORING', R + RW / 2, SC.y + SC.h / 2); }
@@ -1883,7 +1921,7 @@ function drawPayOverlay() {
 function drawMenus() {
   ({ start: drawStart, franchise: drawCareer, qsetup: drawQs, result: drawResults, pgx: drawPgx, home: drawHome, matchup: drawMatchup, roster: drawRoster, staff: drawStaff, playoffs: drawPlayoffs,
      awards: drawAwards, pbowl: drawPbowl, resign: drawResign, draft: drawDraft, fa: drawFA, offers: drawOffers, trade: drawTrade, tradeb: drawTradeB, toffers: drawTOffers,
-     exhibition: () => drawMatchup(true), exstats: drawExStats, hof: drawHof, trophy: drawTrophyRoom, scrap: drawScrap, post: drawPost, pawards: drawPAwards, dboard: drawDBoard, book: drawBook, ach: drawAch, workshop: drawWorkshop, jobs: drawJobs, records: drawRecords, league: drawLeague, chof: drawCoachHof, practice: drawPractice, hire: drawHire, board: drawBoard, test: drawTest, onevone: drawOneVOne, oopick: drawOvPick, anims: drawAnims, coach: drawCoachEd, online: drawOnline, onresult: drawOnResult, devedit: () => { if (devOn()) DEV.edDraw(); else results.screen = 'home'; } })[results.screen]();   // (devedit = the dev build's franchise editor, js/16-dev.js)
+     exhibition: () => drawMatchup(true), exstats: drawExStats, hof: drawHof, trophy: drawTrophyRoom, scrap: drawScrap, post: drawPost, pawards: drawPAwards, dboard: drawDBoard, book: drawBook, ach: drawAch, workshop: drawWorkshop, jobs: drawJobs, records: drawRecords, league: drawLeague, chof: drawCoachHof, practice: drawPractice, hire: drawHire, board: drawBoard, test: drawTest, onevone: drawOneVOne, oopick: drawOvPick, anims: drawAnims, coach: drawCoachEd, pcrnew: () => pcrNewDraw(), pcrdraft: () => pcrDraftDraw(), pcrhome: () => pcrHomeDraw(), pcrperks: () => pcrPerksDraw(), pcrcollege: () => pcrCollegeDraw(), pcrhof: () => pcrHofDraw(), pcrgear: () => pcrGearDraw(), online: drawOnline, onresult: drawOnResult, devedit: () => { if (devOn()) DEV.edDraw(); else results.screen = 'home'; } })[results.screen]();   // (devedit = the dev build's franchise editor, js/16-dev.js)
   if (teamPick) drawTeamPicker();
   if (EXG.open && results.screen === 'exhibition') drawExGuest();
   drawTutPrompt();
@@ -2022,7 +2060,7 @@ function drawCoinFly() {
       if (!(c.xp && busy)) icon(c.sx, c.sy, R);
       continue;
     }
-    if (k >= 1) { if (!c.done) { c.done = true; if (c.xp) xpPending = Math.max(0, xpPending - c.xp); else coinPending = Math.max(0, coinPending - 1); } continue; }
+    if (k >= 1) { if (!c.done) { c.done = true; if (c.xp) xpPending = Math.max(0, xpPending - c.xp); else { coinPending = Math.max(0, coinPending - 1); if (!coinPending) menuSnd('coin'); } } continue; }   // (the coin cue once, as the last credit lands)
     const SPL = 0.3;   // first 30%: split out from the source; the rest: arc into the box
     if (k < SPL) {
       const s = k / SPL, e = s * s * (3 - 2 * s);
@@ -2592,7 +2630,7 @@ function lgvPlayoffs(T, me) {   // both conferences' seeds (today's, or the brac
 function lgvClick(pt) {
   const t = LGV_TABS.find(b => inBtn(pt, b)); if (t) { LGV.tab = t.t; return; }
   if (inBtn(pt, LGV_ROSTERS)) { rosterReturn = 'league'; results.screen = 'roster'; rosterView.team = null; rosterView.sel = null; rosterView.page = 0; if (rosterView.side === 'upg') rosterView.side = 'off'; teamPick = 'roster'; pickConf = NFL[season.team].conf.slice(0, 3); return; }
-  if (inBtn(pt, BACK_BTN)) { results.screen = 'home'; return; }
+  if (inBtn(pt, BACK_BTN)) { results.screen = homeScr(); return; }
   if (LGV.tab === 'SCHED') { const a = LGV_ARROWS.findIndex(b => inBtn(pt, b)); if (a >= 0) LGV.wk = Math.max(1, Math.min(SEASON_WEEKS, LGV.wk + (a ? 1 : -1))); }
 }
 // the schedule's click (home screen): a played game's result (what is saved: the final score + every player's stat line) with a STATS button
@@ -3286,7 +3324,7 @@ function aiCapFixTeam(me, k) {   // one computer team over its cap: shops (aiCap
   {
     for (let g = 0; payroll(k) > capOf(k) && g < 40; g++) {
       const keep = new Set(Object.keys(STARTERS).flatMap(gr => R.filter(q => q.group === gr).sort((a, b) => b.stars - a.stars).slice(0, STARTERS[gr]))), c = R.filter(p => !keep.has(p));
-      const noStars = (c.length ? c : R).filter(p => p.stars < TRADE.starKeep && !potwNow(p)), pool = noStars.length ? noStars : c.length ? c : R;   // (their stars are the last to go)
+      const noStars = (c.length ? c : R).filter(p => p.stars < TRADE.starKeep && !potwNow(p) && !p.me), pool = noStars.length ? noStars : c.length ? c : R.filter(p => !p.me);   // (their stars are the last to go)
       const out = pool.reduce((m, p) => (p.stars - 0.5) / payOf(p) < (m.stars - 0.5) / payOf(m) ? p : m);   // the least stars for the money
       gone.push(out);
       if (aiCapTrade(me, k, out)) continue;   // (traded away for a pick first; only cut when nobody will give anything for him)
@@ -3390,9 +3428,9 @@ const heightStr = ht => `${Math.floor(ht / 12)}'${ht % 12}"`;
 function drawBookmark(b, on, big, label = 'KR') {
   const { x, y, w, h } = b, hof = label === 'HOF';   // (the Hall of Fame banner is black with gold letters)
   // torn edges (the same every frame) and the button feel: lifts and brightens while hovered, presses in when clicked (the big ones on a player page)
-  const key = `${x},${y},${w},${h}`;
+  const key = `${w},${h},${big ? 1 : 0}`;   // (pts from the ribbon's origin: the same edge wherever a list scrolls it)
   if (!b.rough || b.rough.key !== key) {
-    const r = seeded(Math.round(x * 7 + y * 13 + w * 3 + h) + 5), pts = [], c = [[x, y], [x + w, y], [x + w, y + h], [x + w / 2, y + h - w * 0.35], [x, y + h]];
+    const r = seeded(Math.round(w * 3 + h) + 5), pts = [], c = [[0, 0], [w, 0], [w, h], [w / 2, h - w * 0.35], [0, h]];
     c.forEach(([x0, y0], i) => { const [x1, y1] = c[(i + 1) % c.length], n = Math.max(3, Math.round(Math.hypot(x1 - x0, y1 - y0) / (big ? 9 : 6)));
       for (let k = 0; k < n; k++) pts.push([x0 + (x1 - x0) * k / n + (r() - 0.5) * (big ? 4.5 : 2.5), y0 + (y1 - y0) * k / n + (r() - 0.5) * (big ? 4.5 : 2.5)]); });
     b.rough = { key, pts };
@@ -3402,7 +3440,7 @@ function drawBookmark(b, on, big, label = 'KR') {
   b.hov = (b.hov || 0) + ((over ? 1 : 0) - (b.hov || 0)) * Math.min(1, dt * 12);
   if (Math.abs((over ? 1 : 0) - b.hov) > 0.01) menuMoving = true;
   const d = big ? pressDepth(b) : 0, up = (1 - d) * b.hov;
-  const path = () => { ctx.beginPath(); b.rough.pts.forEach(([px, py], i) => i ? ctx.lineTo(px, py) : ctx.moveTo(px, py)); ctx.closePath(); };
+  const path = () => { ctx.beginPath(); b.rough.pts.forEach(([px, py], i) => i ? ctx.lineTo(x + px, y + py) : ctx.moveTo(x + px, y + py)); ctx.closePath(); };
   ctx.save();
   if (big) { ctx.save(); ctx.translate((2 + 2 * up) * (1 - d) + d, (3 + 3 * up) * (1 - d) + d); path(); ctx.fillStyle = `rgba(40,25,5,${0.28 - 0.1 * d})`; ctx.fill(); ctx.restore(); }   // (its torn shadow)
   ctx.translate(0, -3 * up + 3 * d);

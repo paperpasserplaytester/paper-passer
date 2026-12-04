@@ -115,7 +115,7 @@ function coldStart(mode) {
   if (CO || (typeof ONL !== 'undefined' && ONL.on) || !results || results.screen !== 'start') return;
   coldHand = null; coldIntro = null; quickMenu = false; paused = false; showKeys = false;
   const act = !!(navigator.userActivation && navigator.userActivation.hasBeenActive);
-  CO = { first: mode === 'intro' && !slotMetas().some(m => m), mode: mode || null, i: act ? 0 : -1, t: 0, T: 0, last: performance.now(), rate: 0, rateTo: 0, fired: 0, back: results, pl: null, q: null, fx: null, board: null, cam: null, roll: 0,
+  CO = { first: mode === 'intro' && !frSaved(), mode: mode || null, i: act ? 0 : -1, t: 0, T: 0, last: performance.now(), rate: 0, rateTo: 0, fired: 0, back: results, pl: null, q: null, fx: null, board: null, cam: null, roll: 0,
          beat: null, amb: null, shot: null, snd: new Set(), keys: {}, skipAt: 0, ptr: null, nfl: {} };
   if (mode === 'intro') { CO.warm = true; results = null; }   // (no field or stands to build: the intro never shows the game. results = null: draw() runs, so coldDraw does)
   else coldDreamOn();
@@ -2228,10 +2228,10 @@ function coldWipeDraw(now) {
   startClick = function (p) {
     if (coldIntro && !coldIntro.handOn) return;   // (nothing until the hand is there)
     if (!quickMenu && !SETTINGS.hideTools && inBtn(p, COLD_BTN) && !coldLocked()) { coldStart(); return; }
-    if (inBtn(p, START_BTNS.fr) && !quickMenu && !coldSeen() && !slotMetas().some(m => m)) { coldHand = null; coldStart('fr'); if (CO) return; }   // (the first FRANCHISE press: the whole cold open, then the sign card)
+    if (inBtn(p, START_BTNS.fr) && !quickMenu && !coldSeen() && !frSaved()) { coldHand = null; coldStart('fr'); if (CO) return; }   // (the first FRANCHISE press: the whole cold open, then the sign card)
     if (coldLocked()) {   // only FRANCHISE, the settings gear, ACCOUNT (a returning player's saves) and the debug stack work
       if (inBtn(p, COLD_FR_BTN) || inBtn(p, START_BTNS.fr)) { coldHand = null;
-        if (!coldSeen() && !slotMetas().some(m => m)) { coldStart('fr'); if (CO) return; }   // (the first START YOUR FRANCHISE: the whole cold open, then the sign card)
+        if (!coldSeen() && !frSaved()) { coldStart('fr'); if (CO) return; }   // (the first START YOUR FRANCHISE: the whole cold open, then the sign card)
         return c({ x: START_BTNS.fr.x + START_BTNS.fr.w / 2, y: START_BTNS.fr.y + START_BTNS.fr.h / 2 }); }
       const o = coldBtns().find(q => q.lock && inBtn(p, q.b)); if (o) { coldWig = { b: o.b, t0: performance.now() }; return; }
       if (inBtn(p, START_BTNS.diff) || inBtn(p, ACCT_BTN)) return c(p);
@@ -2245,10 +2245,10 @@ function coldWipeDraw(now) {
 })();
 // the very first launch: straight into the cold open (never while joining an online game from a link)
 try {
-  if (slotMetas().some(m => m)) { localStorage.setItem(COLD.key, '1'); localStorage.setItem(COLD.intro, '1'); localStorage.removeItem(COLD_LOCK); }   // (saves already here, e.g. a cloud pull reloaded the page: no intro, no cold open, no lock)
+  if (frSaved()) { localStorage.setItem(COLD.key, '1'); localStorage.setItem(COLD.intro, '1'); localStorage.removeItem(COLD_LOCK); }   // (saves already here, e.g. a cloud pull reloaded the page: no intro, no cold open, no lock)
   if (coldSeen()) localStorage.setItem(COLD.intro, '1');   // (saw the whole cold open before the intro was split off: not again)
   try { coldUnPend = localStorage.getItem(COLD_UNLOCKED) === '1'; } catch (e) {}
   localStorage.removeItem(COLD_LOCK);   // (an older build's lock)
-  if (introSeen() && !coldSeen() && !slotMetas().some(m => m)) coldHand = { t0: performance.now() };
+  if (introSeen() && !coldSeen() && !frSaved()) coldHand = { t0: performance.now() };
 } catch (e) {}
 try { if (!introSeen() && results && results.screen === 'start' && !(typeof ONL !== 'undefined' && ONL.on) && !/[?&#]join=/i.test(location.href)) coldStart('intro'); } catch (e) { console.warn('cold open', e); CO = null; }

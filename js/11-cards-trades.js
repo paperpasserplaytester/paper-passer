@@ -19,7 +19,7 @@ const CARD_HELP5 = {
 CARD_HELP5.TE = CARD_HELP5.WR; CARD_HELP5.CB = CARD_HELP5.S = CARD_HELP5.LB;
 const cardHelp = (p, a) => (ATTR_HELP[p.group] || {})[a] || (CARD_HELP5[p.group] || {})[a] || '';
 let cardMaxed = false;   // the card's player has nothing left to upgrade (AT PEAK stamp instead of the XP bar's text)
-let cardSel = -1, cardSpokes = [], cardPlayer = null;   // the spoke tapped (its explanation stays up), spoke label boxes (hover / click)
+let cardSel = -1, cardSpokes = [], cardPlayer = null, cardAt = 0;   // (cardAt: the paint (UI_LAST) a card was last drawn in, so the press that opened one plays the card sound: btnSndPlay)   // the spoke tapped (its explanation stays up), spoke label boxes (hover / click)
 // card extras: COMPARE tab (cycles through his position group's teammates; the other pentagon is laid over his), editable nickname (p.nick is saved with the roster),
 // a personality tag and a scouting blurb (both worked out from his ratings and mood each frame: looks only, nothing is saved)
 const CARD_NICK = { x: 0, y: 0, w: 220, h: 30 }, CARD_NICK_MAX = 14, CARD_CMP_COL = '#2a62b0';
@@ -152,6 +152,7 @@ function drawPlayerCard(team, p, kr) {
     Object.assign(SIGN_BTN, { x: 990, y: 560, w: 236, h: 66 }); Object.assign(DRAFT_SCOUT_BTN, { x: 990, y: 520, w: 236, h: 62 }); Object.assign(DRAFT_PICK_BTN, { x: 990, y: 594, w: 236, h: 66 });
     Object.assign(TR_STATS_BTN, { x: 990, y: 520, w: 236, h: 62 }); Object.assign(TR_GO_BTN, { x: 990, y: 594, w: 236, h: 68 }); Object.assign(PB_STATS_BTN, { x: 60, y: 600, w: 200, h: 70 });
   }
+  cardAt = UI_LAST;
   if (cardPlayer !== p) { cardPlayer = p; cardSel = -1; cardCmp = null; cardNickOn = false; cardHit = false; }
   cardHitOn = own && !exhibition && !!ATTRS[g] && !!p.at && unlOn('card');   // (the HIT button: your own players)
   ctx.fillStyle = RES.line; ctx.font = 'bold 36px monospace'; ctx.textAlign = 'center'; ctx.textBaseline = 'middle';
@@ -1928,7 +1929,7 @@ const MEMO_BTN = { clear: { x: 230, y: 548, w: 220, h: 80 }, done: { x: 830, y: 
 const MEMO_STAMPS = [], memoStamp = (i, n) => MEMO_STAMPS[i] || (MEMO_STAMPS[i] = { x: MEMO_P.x + 30 + i * (820 / Math.max(3, n)), y: MEMO_P.y + 120, w: 820 / Math.max(3, n) - 10, h: 110 });
 const MEMO_SAW = [{ x: MEMO_P.x + 40, y: MEMO_P.y + 300, w: 380, h: 110 }, { x: MEMO_P.x + 460, y: MEMO_P.y + 300, w: 380, h: 110 }];
 function memoTend(k, a) {   // a = the team's tendency letters (array); your coordinators' memo overrides them
-  if (!season || exhibition || k !== season.team) return a;
+  if (!season || exhibition || k !== season.team || pcrOn()) return a;   // (a CAREER: your team's computer coordinators keep their own lean)
   const s = STAFF[k] || {}, o = s.oc && s.oc.book && s.oc.book.memo, d = s.dc && s.dc.book && s.dc.book.memo;
   if (o && o.lean) a[0] = o.lean;
   if (d) { if (d.shell) a[3] = d.shell; if (d.blitz) a[2] = d.blitz; if (d.press) a[5] = d.press; }
@@ -2400,7 +2401,7 @@ const pdTrack = () => ({ x: PD.x + PD.w + 4, y: PD.rowY, w: PD.thumbW, h: PD.lis
 const pdMax = () => Math.max(0, conPlList().length * PD.rowH - PD.listH);
 function pdScroll(v) { FOT.pd.sc = Math.max(0, Math.min(pdMax(), v)); }
 function pdTrackTo(y) { const T = pdTrack(); pdScroll((y - T.y) / T.h * (pdMax() + PD.listH) - PD.listH / 2); }   // (a click / drag on the bar centres the thumb there)
-const pdWheel = dy => { if (!contractsOn() || FOT.tab !== 'pl' || NG || offPop || !hoverPt || !inBtn(hoverPt, { x: PD.x, y: PD.rowY, w: PD.w + 20, h: PD.listH })) return false; pdScroll((FOT.pd.sc || 0) + dy); return true; };
+const pdWheel = dy => { if (!contractsOn() || FOT.tab !== 'pl' || NG || offPop || !hoverPt || !inBtn(hoverPt, { x: PD.x, y: PD.rowY, w: PD.w + 20, h: PD.listH })) return false; wheelBy('pd', FOT.pd.sc || 0, dy); return true; };
 function conPlList() { const R = (ROSTER[season.team] || []).filter(p => p.salary != null), L = FOT.pd.filter === 'exp' ? R.filter(p => (p.years || 1) <= 1) : R.slice(); return L.sort((a, b) => b.stars - a.stars); }
 function drawPlTab() {
   const me = season.team, S = FOT.pd, L = conPlList(), open = conPlOpen();
@@ -2422,7 +2423,7 @@ function drawPlTab() {
     ctx.textAlign = 'right'; ctx.fillStyle = '#22305a'; ctx.fillText(`${fmtM(a.salary)}/${a.years}Y`, b.x + b.w - 12, cy);
   });
   ctx.restore();
-  { const mx = pdMax(), T = pdTrack(); if (mx > 0) { const th = Math.max(30, T.h * PD.listH / (mx + PD.listH)), ty = T.y + (T.h - th) * (S.sc || 0) / mx; ctx.fillStyle = 'rgba(244,239,224,0.25)'; ctx.fillRect(T.x, T.y, T.w, T.h); ctx.fillStyle = '#f4efe0'; ctx.fillRect(T.x, ty, T.w, th); } }
+  { const mx = pdMax(), T = pdTrack(); S.sc = wheelShow('pd', S.sc || 0, mx); if (mx > 0) { const th = Math.max(30, T.h * PD.listH / (mx + PD.listH)), ty = T.y + (T.h - th) * (S.sc || 0) / mx; ctx.fillStyle = 'rgba(244,239,224,0.25)'; ctx.fillRect(T.x, T.y, T.w, T.h); ctx.fillStyle = '#f4efe0'; ctx.fillRect(T.x, ty, T.w, th); } }
   // the salary cap, previewing the selected player's ask (his current deal off, the new one on)
   foSheet(PD.x, PD.cap.y, PD.w, PD.cap.h, 'SALARY CAP');
   { const q = S.sel, pv = q && open && (q.years || 1) <= 1 ? [{ group: q.group, ask: { salary: conPlAsk(q).salary } }] : []; drawCapBar(me, PD.x + 18, PD.cap.y + 58, PD.w - 36, pv.length ? [q] : [], false, pv); }
@@ -2686,7 +2687,7 @@ function jmCardDraw(J) {   // the clipped ad
 }
 function jmDo(k, how) {
   const r = jobTake(k, how);
-  if (r !== 'ok') { offPopShow({ title: 'NO DEAL', lines: [String(r)] }); return; }
+  if (r !== 'ok') { btnSndAs('locked'); offPopShow({ title: 'NO DEAL', lines: [String(r)] }); return; }
   if (how === 'shake') { JM.sel = null; return; }
   JM = null; results.screen = 'home';
 }
@@ -2776,6 +2777,10 @@ const GOAL_DEFS = [   // per level 1-5: min = yards a play needs to count, n = h
   { id: 'fgLong', side: 'st', ev: 'fglong', min: [35, 40, 45, 50, 55], n: [1, 1, 1, 1, 1], text: (m, n) => `MAKE A ${m}+ YARD FIELD GOAL` },
   { id: 'stTd', side: 'st', ev: 'sttd', rare: 1, n: [1, 1, 1, 1, 1], text: () => 'SCORE A KICK / PUNT RETURN TOUCHDOWN' },
   { id: 'retYd', side: 'st', ev: 'retyd', cum: 1, n: [40, 60, 90, 120, 160], text: (m, n) => `GET ${n} KICK / PUNT RETURN YARDS` },
+  // a CAREER receiver's own (side 'car': never in a franchise's pool; fired from 17's pcrTally, NO DROPS checked at the end of the game)
+  { id: 'wrRec', side: 'car', ev: 'wrRec', cum: 1, n: [3, 4, 5, 6, 8], text: (m, n) => `MAKE ${n} CATCHES` },
+  { id: 'wrNoDrop', side: 'car', hold: 'drop', n: [1, 1, 1, 1, 1], text: () => 'NO DROPS ALL GAME' },
+  { id: 'wr3rd', side: 'car', ev: 'wr3rd', n: [1, 2, 2, 3, 3], text: (m, n) => `MAKE ${n} THIRD-DOWN CATCH${n > 1 ? 'ES' : ''}` },
 ];
 const GOAL_SIDE_MAX = { def: 2, st: 1 };   // most defense / special teams goals in one week; rare goals make the pool only this often
 const GOAL_RARE = 0.35;
@@ -2812,11 +2817,12 @@ const goalLabel = q => { if (q.yr) return YGOAL_BY[q.id].text(q.n); const d = GO
 const goalCount = () => GOAL.base + (hcStars(meK()) >= 3.5 ? 1 : 0) + (hcStars(meK()) >= 5 ? 1 : 0);
 function goalsEnsure() {   // this week's goals (made the first time they're needed)
   if (!season || exhibition || tut || !LEAGUE) return null;
+  if (pcrOn()) return pcrGoals();   // (CAREER: your own three, on pcr)
   const key = `${LEAGUE.year}:${season.week}`;
   try { ygEnsure(); } catch (e) {}   // (this season's yearly goals, made with the first weekly ones)
   if (career.goals && career.goals.key === key) return career.goals;
   const hasX = (ROSTER[meK()] || []).some(p => p.tier === 'X' && !isOut(p));
-  const pool = GOAL_DEFS.filter(d => (d.id !== 'xf' || hasX) && (d.side !== 'def' || !simDefOn()) && (!d.rare || Math.random() < GOAL_RARE)), list = [], per = {};
+  const pool = GOAL_DEFS.filter(d => d.side !== 'car' && (d.id !== 'xf' || hasX) && (d.side !== 'def' || !simDefOn()) && (!d.rare || Math.random() < GOAL_RARE)), list = [], per = {};
   while (list.length < goalCount() && pool.length) {
     const d = pool.splice(Math.floor(Math.random() * pool.length), 1)[0];
     if (d.side && (per[d.side] || 0) >= GOAL_SIDE_MAX[d.side]) continue;
@@ -2862,6 +2868,7 @@ function goalPopup(p, text) {   // a move popup on the runner: a juke, spin, hur
 }
 function goalDone(q) {
   q.done = true;
+  if (pcrOn()) { pcrGoalDone(q); return; }   // (CAREER: yours pay you)
   const cr = q.lv + (hcAbil('TASKMASTER') ? 1 : 0), xp = GOAL.xp * q.lv;
   LEAGUE.coins += cr; payToFly += cr;
   const bx = goalXpBank(cr);   // (+ bank XP, your franchise only: flies to the box on the next home screen like the credits)
@@ -3257,6 +3264,17 @@ function achDef(tab, id, name, cap, o) { ACH_DEFS.push(Object.assign({ id, cat: 
   achDef(X, 'champion', 'PAPER BOWL CHAMPS', 'Win the Paper Bowl in a game you played', { secret: true });
   achDef(X, 'history', 'HISTORY MAKER', 'Break a league season or career record', { secret: true });
   achDef(X, 'blizzard21', 'ICE COLD COMEBACK', 'Come back from 21 down to win', { secret: true });
+  // CAREER (cat 'car'): fired only by a Career's own moments (17-player-career.js, pcrAch)
+  const K = { cat: 'car' };
+  achDef(L, 'carDraft', 'DRAFT DAY', 'Hear your name called in CAREER', K);
+  achDef(L, 'carStart', 'FIRST START', 'Start a game in CAREER', K);
+  achDef(G, 'carTd', 'SIX ON THE BOARD', 'Score touchdowns in CAREER', { ...K, steps: [1, 10, 50] });
+  achDef(L, 'carInk', 'INKED', 'Earn INK in CAREER', { ...K, steps: [1, 4, 8] });
+  achDef(L, 'carXf', 'STAR POWER', 'Earn a STAR FACTOR in CAREER', K);
+  achDef(S, 'carBowl', 'PAPER BOWL CHAMP', 'Win the Paper Bowl in CAREER', K);
+  achDef(S, 'carMvp', 'MOST VALUABLE', 'Win MVP in CAREER', K);
+  achDef(L, 'carHof', 'HALL OF FAMER', 'Retire into the CAREER HALL OF FAME', K);
+  achDef(L, 'carUdfa', 'NOBODY TO STARTER', 'Go undrafted, then win the starting job', K);
 })();
 const ACH_BY = Object.fromEntries(ACH_DEFS.map(d => [d.id, d]));
 const achCats = () => [...new Set(ACH_DEFS.map(d => d.cat))];   // (the binder tabs: FRANCHISE now, ONLINE / CAREER when their rows are added)
@@ -3365,7 +3383,7 @@ function drawAch() {
   menuBtn(TOUR_Q_BTN, '?', RES.bright, 30);
   menuBtn(BACK_BTN, '', RES.bright, 22, backArrow);
   const L = achList(), now = uiNow(); let anim = false, hov = null, peeling = 0;
-  P.max = Math.max(0, G.y0 + Math.ceil(L.length / G.cols) * G.ch - G.bot + 8); P.sc = Math.max(0, Math.min(P.max, P.sc));
+  P.max = Math.max(0, G.y0 + Math.ceil(L.length / G.cols) * G.ch - G.bot + 8); P.sc = wheelShow('ach', Math.max(0, Math.min(P.max, P.sc)), P.max);
   ctx.save(); ctx.beginPath(); ctx.rect(0, G.top, W, G.bot - G.top); ctx.clip();
   L.forEach((d, i) => {
     const { cx, cy } = achCell(i); if (cy < G.top - 90 || cy > G.bot + 90) return;
@@ -3453,7 +3471,7 @@ window.addEventListener('pointerdown', e => {
   const p = pointerPos(e); if (!inBtn(p, ACH_TB)) return;
   e.stopPropagation(); e.preventDefault(); const bk = results.screen; ACH_T = null; ACH_TQ.length = 0; achOpen(bk); menuMoving = true;
 }, true);
-function achWheel(dy) { if (ACHP) ACHP.sc = Math.max(0, Math.min(ACHP.max, ACHP.sc + dy)); }
+function achWheel(dy) { if (ACHP) wheelBy('ach', ACHP.sc, dy); }
 function achDragEnd() { if (ACHP) ACHP.drag = null; }
 canvas.addEventListener('pointerdown', e => { if (results && results.screen === 'ach' && ACHP) { const p = pointerPos(e); if (p.y > ACH_PG.top && p.y < ACH_PG.bot) ACHP.drag = { y: p.y, sc: ACHP.sc }; } });
 canvas.addEventListener('pointermove', e => { const P = ACHP; if (P && P.drag && results.screen === 'ach') { const dy = pointerPos(e).y - P.drag.y; if (Math.abs(dy) > 8) { P.sel = null; P.sc = Math.max(0, Math.min(P.max, P.drag.sc - dy)); } } });
@@ -4446,7 +4464,7 @@ const ofA = a => Array.isArray(a) ? a : [a];   // (an offer side: always a list)
 const tvSum = L => L.reduce((t, a) => t + (assetTV(a) || 0), 0);
 function aiOffers(me) {
   PENDING_OFFERS = [];
-  if (!season || season.offseason || tradeClosed()) return;
+  if (!season || season.offseason || tradeClosed() || pcrOn()) return;   // (offers go to a coach: never in a CAREER)
   for (let n = 0; n < OFFERS.max; n++) {
     if (Math.random() > OFFERS.chance) continue;
     TCX = null;
@@ -4942,7 +4960,7 @@ function tradePropose() {
   const c = D.lock ? null : tradeCounter(me, k, TR.give, TR.get);
   const lines = [D.lock ? `THE ${nick} WON'T MOVE A 4 OR 5 STAR QB WITHOUT A BIG WIN.` : D.roll ? 'So close, but they want a little more for this.' : 'They want more for this.'];
   if (c) lines.push(`They would do it if you added: ${assetName(c)}.`);
-  say('REJECTED', lines, c ? [{ label: 'NO THANKS' }, { label: 'ADD IT', green: true, on: () => { TR.give.push(c); } }] : undefined);
+  btnSndAs('locked'); say('REJECTED', lines, c ? [{ label: 'NO THANKS' }, { label: 'ADD IT', green: true, on: () => { TR.give.push(c); } }] : undefined);
 }
 function tradeClick(pt) {
   if (!season) return;
@@ -5578,7 +5596,7 @@ function mtSticky(x, y, side, p, head, lines) {
   ctx.font = `${N.font}px "Segoe Print","Comic Sans MS",cursive`;
   const rows = []; for (const l of lines) for (const [i, w] of mtWrap(l, N.w - 30).entries()) rows.push((i ? '   ' : '- ') + w);
   const view = N.h - N.top - 8, total = rows.length * N.lh, max = Math.max(0, total - view);
-  MT_SC[side] = Math.max(0, Math.min(max, MT_SC[side] || 0));
+  MT_SC[side] = wheelShow(side ? 'mt1' : 'mt0', Math.max(0, Math.min(max, MT_SC[side] || 0)), max);
   MT_NOTE_AT[side] = { x, y, w: N.w, h: N.h, max };
   ctx.save(); ctx.beginPath(); ctx.rect(-hw, -hh + N.top, N.w, view + 4); ctx.clip();
   rows.forEach((r, i) => ctx.fillText(r, -hw + 12, -hh + N.top + 2 + i * N.lh - MT_SC[side], N.w - 22));
@@ -6489,18 +6507,22 @@ function wsdRowMax(row) { if (row === 'sv') return wsdSvMax(wsdSvList()); const 
 function wsdBoxRect(i) { const B = WS_DESK.box; WSD_R.x = B.x + i * (B.w + B.gap) - (WSD && WSD.lgO || 0); WSD_R.y = B.y; WSD_R.w = B.w; WSD_R.h = B.h; return WSD_R; }
 // the saves shelf (bottom row, laptop + phone): one LINKED box per used save slot, read straight from the slot when opened; nothing is stored,
 // a save box is read-only (an edit first makes a real copy: wsdSvFork), never trashed, never the scrimmage league itself
-const WSD_SV = { x: 296, y: 622, w: 552, h: 92, bw: 124, gap: 12, nameMax: 12 }, WSD_SVR = { x: 0, y: 0, w: 0, h: 0 };
-function wsdSvName(m) { const nm = String(m.name || 'Coach').toUpperCase(); return nm.length <= WSD_SV.nameMax ? nm : 'COACH ' + nm.split(' ').pop(); }
+const WSD_SV = { x: 412, y: 622, w: 436, h: 92, bw: 124, gap: 12, nameMax: 12 }, WSD_SVR = { x: 0, y: 0, w: 0, h: 0 };
+const WSD_SVTAB = [{ x: 296, y: 622, w: 108, h: 44 }, { x: 296, y: 670, w: 108, h: 44 }];   // the shelf's tabs: FRANCHISE saves / CAREER saves (WSD.svTab 'car')
+function wsdSvName(m) { const nm = String(m.name || 'Coach').toUpperCase(); return nm.length <= WSD_SV.nameMax ? nm : (m.pcr ? '' : 'COACH ') + nm.split(' ').pop(); }
 function wsdSvList() {   // rebuilt only when the slot metas change (a new save, a deleted slot, a renamed coach)
-  const D = WSD, M = slotMetas(); if (D.svM === M) return D.svL;
+  const D = WSD, M = slotMetas(), car = D.svTab === 'car'; if (D.svM === M && D.svT === car) return D.svL;
   const out = [];
-  for (let i = 0; i < SLOTS; i++) { const m = M[i]; if (!m || !m.team) continue; let c = null; try { const st = WS_STOCK.nfl[m.team]; c = wsdLgCols({ teams: { [m.team]: m.id ? { ...st, ...m.id } : st } }); } catch (e) {} out.push({ slot: i, m, name: wsdSvName(m), c, sv: true }); }
-  D.svM = M; D.svL = out; D.svO = Math.min(D.svO || 0, wsdSvMax(out)); return out;
+  for (let i = 0; i < SLOTS; i++) { const m = M[i]; if (!m || !m.team || !!m.pcr !== car) continue; let c = null; try { const st = WS_STOCK.nfl[m.team]; c = wsdLgCols({ teams: { [m.team]: m.id ? { ...st, ...m.id } : st } }); } catch (e) {} out.push({ slot: i, m, name: wsdSvName(m), c, sv: true }); }
+  D.svM = M; D.svT = car; D.svL = out; D.svO = Math.min(D.svO || 0, wsdSvMax(out)); return out;
 }
 function wsdSvMax(L) { const S = WSD_SV; return Math.max(0, L.length * (S.bw + S.gap) - S.gap - S.w); }
 function wsdSvRect(i) { const S = WSD_SV, R = WSD_SVR; R.x = S.x + i * (S.bw + S.gap) - (WSD.svO || 0); R.y = S.y; R.w = S.bw; R.h = S.h; return R; }
 function wsdSvDraw() {
-  const L = wsdSvList(); if (!L.length) return; const S = WSD_SV;
+  if (!slotMetas().some(Boolean)) return;
+  menuBtn(WSD_SVTAB[0], 'FRANCHISE', WSD.svTab !== 'car' ? SEL : RES.bright, 15); menuBtn(WSD_SVTAB[1], 'CAREER', WSD.svTab === 'car' ? SEL : RES.bright, 15);
+  const L = wsdSvList(), S = WSD_SV;
+  if (!L.length) { ctx.fillStyle = 'rgba(255,248,225,0.85)'; ctx.font = wsdF(16); ctx.textAlign = 'center'; ctx.textBaseline = 'middle'; ctx.fillText(WSD.svTab === 'car' ? 'NO CAREER SAVES YET' : 'NO FRANCHISE SAVES YET', S.x + S.w / 2, S.y + S.h / 2); return; }
   ctx.save();
   try {
     ctx.beginPath(); ctx.rect(S.x, S.y - 4, S.w, S.h + 8); ctx.clip();
@@ -6528,7 +6550,7 @@ function wsdSvOpen(e) {   // read + build in slices (a slot's text is big); the 
 }
 function wsdSvFork() {   // an edit on a save box: a stored copy first, the edit lands on it (the save is never changed)
   const D = WSD, L = D.L; if (!L || !L.sv) return L;
-  const C = wsdAddLeague(JSON.parse(JSON.stringify(L.teams)), 'COACH ' + String(L.sv.m.name || '').toUpperCase().split(' ').pop() + ' (COPY)'); if (!C) return null;   // (a full shelf: no copy, no edit)
+  const C = wsdAddLeague(JSON.parse(JSON.stringify(L.teams)), (L.sv.m.pcr ? '' : 'COACH ') + String(L.sv.m.name || '').toUpperCase().split(' ').pop() + ' (COPY)'); if (!C) return null;   // (a full shelf: no copy, no edit)
   D.Lm = WSS.leagues[WSS.leagues.length - 1]; D.L = C; return C;
 }
 function wsdSvEdit(pt) {   // the box view's presses that change the league
@@ -7187,7 +7209,7 @@ function wsdSnapPt(pt) {
     add(WS_DESK.stack); add(WSD_B.imp); if (D.from && D.from !== 'start') add(WSD_B.cpMine);
     if (C.length > n) { add(WSD_B.pgL); add(WSD_B.pgR); } if (T.length + 1 > nb) { add(WSD_B.bpgL); add(WSD_B.bpgR); }
     { const mt = WS_DESK.mat, sh = WSD_T.shelf; box(mt.x, mt.y, mt.w, mt.h); box(sh.x, sh.y, sh.w, sh.h); }   // (the scrolled cards / binders: their whole areas, never one card)
-    box(WSD_LGR.x, WSD_LGR.y, WSD_LGR.w, WSD_LGR.h); box(WSD_NEWB.x, WSD_NEWB.y, WSD_NEWB.w, WSD_NEWB.h); if (wsdSvList().length) box(WSD_SV.x, WSD_SV.y, WSD_SV.w, WSD_SV.h);   // (the scrolled shoebox rows: whole areas)
+    box(WSD_LGR.x, WSD_LGR.y, WSD_LGR.w, WSD_LGR.h); box(WSD_NEWB.x, WSD_NEWB.y, WSD_NEWB.w, WSD_NEWB.h); if (wsdSvList().length) box(WSD_SV.x, WSD_SV.y, WSD_SV.w, WSD_SV.h); if (slotMetas().some(Boolean)) { add(WSD_SVTAB[0]); add(WSD_SVTAB[1]); }   // (the scrolled shoebox rows: whole areas)
   } else if (D.view === 'card') {   // (a phone's editor: its magnets, STAR FACTORS, BODY, SAVE, OPTIONS; the card itself never pulls or moves a press)
     if (D.pp || optFanOpen('wsCard')) return pt;   // (a popup / the fan takes the press as it is)
     const P = WSD_T, K = wsdCzR(WS_DESK.card); box(K.x - 28, K.y - 28, K.w + 56, K.h + 56);
@@ -7227,6 +7249,7 @@ function wsdDown(pt) {
   const B = WS_DESK.binder, nb = B.cols * B.rows, T = WSS.teams;
   if (T.length + 1 > nb) { const mx = Math.floor(T.length / nb); if (inBtn(pt, WSD_B.bpgL)) { D.bpg = Math.max(0, D.bpg - 1); return; } if (inBtn(pt, WSD_B.bpgR)) { D.bpg = Math.min(mx, D.bpg + 1); return; } }
   if (!TOUCH) for (let i = 0; i < nb; i++) { const r = wsdBinderRect(i), j = D.bpg * nb + i; if (!inBtn(pt, r) || j > T.length) continue; if (j === T.length) { if (!wsdRoom('team')) return; const t = wsdNewTeam(); T.push(t); wsdSave(); wsdOpenBinder(t, null); } else wsdOpenBinder(T[j], null); return; }
+  if (slotMetas().some(Boolean)) for (let i = 0; i < 2; i++) if (inBtn(pt, WSD_SVTAB[i])) { D.svTab = i ? 'car' : 'fr'; D.svO = 0; return; }   // (the shelf's FRANCHISE / CAREER tabs)
   if (inBtn(pt, WSD_SV) && wsdSvList().length) { D.drag = { k: 'svs', row: 'sv', x: pt.x, o: D.svO || 0 }; return; }   // (the two shoebox rows: a drag scrolls, a still release opens a box: wsdUp)
   if (inBtn(pt, WSD_NEWB)) { if (wsdRoom('league')) { wsdNewLeague('stock'); D.fx.push({ k: 'copy', t0: now, kind: 'box', snd: 0 }); } return; }
   if (inBtn(pt, WSD_LGR)) { D.drag = { k: 'svs', row: 'lg', x: pt.x, o: D.lgO || 0 }; return; }

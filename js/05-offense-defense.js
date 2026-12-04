@@ -34,6 +34,7 @@ function updateQB(dt) {
   }
   qb.stiff = state === 'pocket' && keys.KeyQ && !qb.action && (aiOff() || ftCan('stiff')) ? (qb.stiff || { t: 0 }) : (runner === qb ? qb.stiff : null);
   setVelocity(qb, px, py, dt);
+  if (qb.stiffLock && runner !== qb && updateStiffLock(qb)) return;   // (the pocket QB's hold-off: the carrier's own struggle; once he runs, updateCarrier owns it)
   // eased velocity for throw range only (accuracy on the run still uses his real speed)
   // (the drop itself doesn't count: it starts from standing once he's set in the pocket)
   const ease = state === 'pocket' ? Math.min(1, dt / SCRAMBLE_RANGE_EASE) : 0;
@@ -227,7 +228,7 @@ function relDecide(r) {
   if (!R.press || !d || d.jamTried || d.action) { R.res = 'free'; return; }
   const m = R.m, cov = rpt(d, 'cov');
   const prs = 0.5 * zpt(d, 'str') + 0.5 * zpt(d, 'cov') + (abilOn(d, 'jammer') ? REL.bottleneck : abilOn(d, 'strongJam') ? REL.bottleneck * ABIL_FX.strongJamRel : 0) + (abilOn(d, 'copycat') ? REL.bottleneck * ABIL_FX.copycat : 0) + REL.body * Math.log(jamBody(r, d));
-  let tot = REL.base + relTotal(r, m) + (m.type === 'speed' ? -1 : m.type === 'combo' ? 2 : m.type === 'free' ? 0 : 1) + (R.good ? REL.good : 0) + (R.poor ? REL.poor : 0) - (R.slow ? REL.quick : 0);
+  let tot = pcrRelK(r) + REL.base + relTotal(r, m) + (m.type === 'speed' ? -1 : m.type === 'combo' ? 2 : m.type === 'free' ? 0 : 1) + (R.good ? REL.good : 0) + (R.poor ? REL.poor : 0) - (R.slow ? REL.quick : 0);
   if ((m.type === 'fake' || m.type === 'combo') && cov >= REL.read) tot -= REL.readPen;   // a man who reads it isn't fooled by footwork
   const tech = dfxLive() && !udCtl(d) ? jam2Tech(d, r) : null, J = JAM2;   // (JAM2: his technique moves his press score)
   const diff = m.type === 'speed' && 0.5 * (rpt(d, 'str') + cov) < REL.weakPress ? 99 : tot - (tech ? prs + (tech === 'two' ? J.twoPrs : tech === 'mirror' ? J.mirPrs : J.offPrs) : prs) + (Math.random() * 2 - 1) * REL.noise;
@@ -489,10 +490,10 @@ function runRoute(r, dt) {
         if (cos < 0.5) {
           // the sharper the break, the more speed he sheds (slots lose less), and he's slow to get back up to speed
           // (chop steps coming in already bled some of it: he ends up no slower than the cut alone would leave him)
-          const sharp = Math.min(1, (0.5 - cos) / 1.5);
-          const after = (r.chopFrom ?? r.speed) * (1 - (1 - (r.cut || CUT_SLOW)) * (abilOn(r, 'cleanBreaks') ? ABIL_FX.cleanBreaks : 1) * (0.5 + 0.5 * sharp) * 1.15 * (1 + WXF.cut * wxP()) * (r.rtK ?? 1) * (BK ? BK.keep : 1));   // (slick field: more speed lost on the break)   // (agility keeps speed out of the cut)
+          const sharp = Math.min(1, (0.5 - cos) / 1.5), pk = pcrBrkK(r);   // (pk: a CAREER receiver's timed cut keeps more of his speed)
+          const after = (r.chopFrom ?? r.speed) * (1 - (1 - (r.cut || CUT_SLOW)) * (abilOn(r, 'cleanBreaks') ? ABIL_FX.cleanBreaks : 1) * (0.5 + 0.5 * sharp) * 1.15 * (1 + WXF.cut * wxP()) * (r.rtK ?? 1) * (BK ? BK.keep : 1) * pk);   // (slick field: more speed lost on the break)   // (agility keeps speed out of the cut)
           r.speed = Math.min(r.speed, after);
-          r.cutUntil = clock + CUT_REACCEL.base + CUT_REACCEL.sharp * sharp * (BK ? BK.keep : 1);
+          r.cutUntil = clock + CUT_REACCEL.base + CUT_REACCEL.sharp * sharp * (BK ? BK.keep : 1) * pk;
           sellCut(r);
         }
         if (cos < Math.cos(CUT_ANIM.plantAngle)) noteBreak(r, cos < Math.cos(CUT_ANIM.chopAngle) ? 'chop' : 'plant', true);
@@ -1398,7 +1399,7 @@ const showFoes = (c, yd) => allPlayers().some(d => d.team !== c.team && !lyingDo
 // may this click / tap start or keep it? (online: the host counts both its own clicks and the guest's, each for his own man: celebOwn)
 function showCan(c, e) {
   if (!c || !c.hasBall || !showLive() || tut || (typeof CO !== 'undefined' && CO) || (rec && rec.replaying) || paused) return false;
-  if (ONL.on) return ONL.host && celebOwn(c) === (e && !e.isTrusted ? 'g' : 'h');
+  if (ONL.on) return ONL.host && celebOwn(c) === (e && ONL.fromGuest ? 'g' : 'h');
   return c === controlledPlayer();
 }
 const showCarry = () => { const c = allPlayers().find(p => p.hasBall); return !!c && showCan(c, null); };   // (a carry of yours is live: right-click is no bullet toggle)
@@ -2672,7 +2673,7 @@ function penAsk(text, next, kind, pen) {   // (endPlay) park a live-ball foul; f
   game.penQ = { text, next, kind, pen, st: state, t0: performance.now(), ph: 'call', mine: penHuman(pen.fouled) ? 'card' : 'cpu', rec: rec0, sel: rec0, play: penOut(play), acc: penOut({ pen }) };
   state = 'done'; doneAt = performance.now(); aim = null;
   game.penQ.who = penBanner(pen); msg = 'FLAG: ' + game.penQ.who.name + (game.penQ.who.on ? ' on ' + game.penQ.who.on : '');
-  setTimeout(whistle, 150);
+  sndLater(whistle, 150);
   try { refPenCall(pen); } catch (e) {}
   try { annSay(pen.key || 'flag', { pri: 3, vars: { yd: pen.yds || 0, num: pen.num || null } }); annFlag(pen); } catch (e) {}
   return true;
@@ -3008,7 +3009,7 @@ function protCall() {
     if (de && dist(te, de) < CHIP.range * YD && Math.random() < CHIP.chance) te.chip = { d: de, until: clock + CHIP.time, hit: false };
   }
 }
-// the looper arrives: the line passes it off (each takes the new man in his gap) or the original blocker chases the crasher and the looper is free
+// the looper arrives: the line passes it off (each takes the new man in his gap) or his old blocker rides him until he wins (stuntResolve sets the time)
 function stuntResolve(L) {
   const s = L.stLoop; s.done = true;
   const { A, B, P } = s;
@@ -3016,9 +3017,9 @@ function stuntResolve(L) {
     A.assign = P; B.assign = L; A.lockedTo = B.lockedTo = null;
     L.shedAt = clock + STUNT.held[0] + Math.random() * STUNT.held[1];
     popup(B, 'PICKED UP', '#7fe3ff');
-  } else {
-    A.assign = B.assign = P;
-    L.shed = true; L.freedAt = clock;
+  } else {   // (missed: his old blocker rides him and is beaten like any rush win, no sooner than QUICK_WIN_T.floor s after the snap)
+    A.assign = P; A.lockedTo = null;
+    L.shedAt = Math.min(L.shedAt, Math.max(clock, QUICK_WIN_T.floor));
     popup(L, 'STUNT', '#ff9b6b');
   }
 }
@@ -3026,20 +3027,24 @@ function stuntResolve(L) {
 // --- the line -----------------------------------------------------------------------
 
 // The QB can make a rusher miss in the pocket: a well-timed juke or spin, or a stiff arm (Q held).
+// the pocket QB's stiff arm (Q held): never mid-throw, and only with his off arm (the ball is in his throwing hand: a rusher on that side gets no arm)
+const qbStiffOK = r => !!qb.stiff && !qb.cock && qb.action !== 'throw' && dist(r, qb) <= STIFF_RANGE && (Math.sign(r.y - qb.y) || 1) !== (qb.face || 1) * (qb.lefty ? -1 : 1);
 function escapeSack(r) {
   if (abilOn(r, 'containRules') && (qb.y - MID) * (r.y - MID) > 0 && !(clock - (r.missedQB || -9) < 1)) return false;   // (Contain Rules: the QB never escapes his side)
   if (clock - (r.missedQB || -9) < 1) return true;   // already beaten, still recovering
   const juked = clock - (qb.jukeT ?? -9) < 0.4, spun = clock - (qb.spinT ?? -9) < 0.45;
   // (ratings: QB change of direction vs the rusher's speed, strength vs strength; the rusher's tackling finishes it)
-  const moves = rm(qb, 'spd', 'moves') / (rm(r, 'spd', 'moveResist') * rm(r, 'str', 0.09)), power = rv(qb, 'str', r, 'str', 'power');
-  const chance = Math.min(0.9, Math.max(juked ? 0.55 * moves : 0, spun ? 0.5 * moves : 0, qb.stiff ? 0.4 * power : 0) / rm(r, 'tck', 'tackle') * rm(qb, 'awr', A5.qb.pocket));   // (awareness: he feels the rush and slips it)
+  if (qb.stiffLock && qb.stiffLock.d === r) return true;   // (held off on the end of his arm: updateStiffLock decides it)
+  if (qbStiffOK(r)) { const tk = stiffArm(qb, r); if (tk || (qb.stiffLock && qb.stiffLock.d === r)) return true; }   // (the carrier's stiff arm: its odds, hold-off and looks; a tackle out of it is the sack)
+  const moves = rm(qb, 'spd', 'moves') / (rm(r, 'spd', 'moveResist') * rm(r, 'str', 0.09));
+  const chance = Math.min(0.9, Math.max(juked ? 0.55 * moves : 0, spun ? 0.5 * moves : 0) / rm(r, 'tck', 'tackle') * rm(qb, 'awr', A5.qb.pocket) * pcrPerkK(qb, 'qbRun'));   // (awareness: he feels the rush and slips it)
   if (!chance || Math.random() >= chance) return false;
   r.missedQB = clock; qb.escapedAt = clock; xfEvent(qb.src, 'escape');
   for (const d of back7) if (!d.action) d.slow = Math.max(d.slow || 0, ESCAPE.slow);   // (a broken play: the coverage breaks down behind him, so the shot downfield is there)
-  const kind = qb.stiff ? 'stiff' : spun ? 'spin' : 'juke';
+  const kind = spun ? 'spin' : 'juke';
   const ico = missReel(qb, r, kind);   // the beaten rusher reacts like a tackler beaten by a ball carrier (juke / spin / stiff-arm reels, iconic ones)
   r.recoverUntil = clock + 0.9;
-  if (!ico) popup(qb.stiff || spun ? qb : r, qb.stiff ? 'STIFF ARM' : spun ? 'SPUN AWAY' : 'JUKED', '#ffd94a');   // (steam off the QB's helmet / tornado round him / broken ankle at the rusher's feet)
+  if (!ico) popup(spun ? qb : r, spun ? 'SPUN AWAY' : 'JUKED', '#ffd94a');   // (tornado round him / broken ankle at the rusher's feet)
   return true;
 }
 
@@ -5117,7 +5122,7 @@ function pursueMove(d, c, dt) {
         const tkc = cpuDK(d, 'tkCon');   // (CPU TACKLE CONSISTENCY: the plain miss only, a move's own odds untouched)
         let miss = Math.max((hit ? HIT_MISS * Math.max(0.3, Math.min(1.3, 1.9 - 1.2 * hitPower)) : BROKEN_TACKLE * power) * tkc,
                             // tight ends are power runners: poor jukes and spins, but trucks that work
-                            juked ? Math.min(hit ? 0.92 : 0.85, (JUKE_MISS + (c.pos === 'SLOT' ? 0.1 : 0)) * (hit ? HIT_STICK_VS.moves : 1) * (c.pos === 'TE' ? 0.45 : 1) * moves) * (ofs ? moveEff('juke') : 1) * jukeK * (c.jabT != null && c.jabT === c.jukeT ? JAB.missK : 1) : 0,
+                            juked ? Math.min(hit ? 0.92 : 0.85, (JUKE_MISS + (c.pos === 'SLOT' ? 0.1 : 0)) * pcrPerkK(c, 'wrYac') * (hit ? HIT_STICK_VS.moves : 1) * (c.pos === 'TE' ? 0.45 : 1) * moves) * (ofs ? moveEff('juke') : 1) * jukeK * (c.jabT != null && c.jabT === c.jukeT ? JAB.missK : 1) : 0,
                             spun ? Math.min(hit ? 0.9 : 0.8, (inFront ? SPIN_MISS_FRONT : SPIN_MISS_SIDE) * (hit ? HIT_STICK_VS.moves : 1) * (c.pos === 'TE' ? 0.45 : 1) * moves) * (ofs ? moveEff('spin') : 1) : 0,
                             c.truck ? (rel > 0.3 ? TRUCK_MISS.front : rel < -0.3 ? TRUCK_MISS.behind : TRUCK_MISS.side) * (hit ? HIT_STICK_VS.power : 1) * (c.pos === 'TE' ? 1.4 : 1) * power * 1.1 * (ofs ? moveEff('truck') : 1) : 0);
         if (ofs) { const mv = c.truck ? 'truck' : spun ? 'spin' : juked ? 'juke' : null; if (mv) wearMove(mv); }

@@ -386,6 +386,7 @@ function postArcs(r, off) {   // advance due arcs, maybe start a new one; return
 }
 // ---- events ----
 function postEventMake(id, arc, r) {
+  if (pcrOn()) return false;   // (a CAREER: the Post's decisions are the coach's; your own come from PCR_EVENTS, never two in a week)
   const P = postS(), e = EVENTS.find(x => x.id === id); if (!e) return false;
   const me = season.team, slots = {}, pr = career.prac ? career.prac : prac();
   if (pr && pr.tr) { slots.toff = pr.tr.off.name; slots.tdef = pr.tr.def.name; }
@@ -425,7 +426,7 @@ function postFx(list, E, r, out) {   // the effects of a choice; returns true if
     if (f[0] === 'coins') { LEAGUE.coins = Math.max(0, LEAGUE.coins + f[1]); say(`${f[1] < 0 ? 'It cost you' : 'You gained'} ${Math.abs(f[1])} credits.`); }
     else if (f[0] === 'morale') { moraleShiftAll(f[1]); say(`Team morale ${f[1] >= 0 ? 'rose' : 'fell'} (${sg(f[1])}).`); }
     else if (f[0] === 'fans') { LEAGUE.fans = cl1(LEAGUE.fans + f[1]); say(`The fans ${f[1] >= 0 ? 'liked it' : 'were not happy'} (${sg(Math.round(f[1] * 100))}%).`); }
-    else if (f[0] === 'appr') { LEAGUE.approval = cl1(LEAGUE.approval + f[1]); say(`The owner's approval ${f[1] >= 0 ? 'went up' : 'dropped'} (${sg(Math.round(f[1] * 100))}%).`); }
+    else if (f[0] === 'appr') { LEAGUE.approval = cl1(LEAGUE.approval + f[1]); if (f[1] > 0) menuSnd('approve'); say(`The owner's approval ${f[1] >= 0 ? 'went up' : 'dropped'} (${sg(Math.round(f[1] * 100))}%).`); }
     else if (f[0] === 'mood') { if (star && star.team === season.team) { moraleShift(star.p, f[2]); say(`${star.p.name}'s mood ${f[2] >= 0 ? 'improved' : 'got worse'} (${sg(f[2])}).`); } }
     else if (f[0] === 'unit') { for (const s of ROSTER[season.team] || []) { if (s.group !== 'K' && OFF_GROUPS.includes(s.group) === (f[1] === 'off')) moraleShift(s, f[2]); } say(`The ${f[1] === 'off' ? 'offense' : 'defense'}'s mood ${f[2] >= 0 ? 'improved' : 'got worse'} (${sg(f[2])}).`); }
     else if (f[0] === 'roll') { good = r() < f[1] * postRollK; if (E.rolls) E.rolls.push(good); good = postFx(good ? f[2] : f[3], E, r, out) && good; }
@@ -1064,9 +1065,9 @@ function postIssue(kind, g) {
   const T = seasonTable(), roll = []; const notable = [];
   for (const k of Object.keys(ROSTER)) if (NFL[k]) for (const p of ROSTER[k]) if (p.stars >= 4) notable.push([p, k]);
   for (let i = 0; i < 3 && notable.length; i++) { const [p, k] = rPick(r, notable), sl = snapSlots(snapOf(p, k), { team: pTeam(k) }); roll.push(postFill(rPick(r, RUMORS), sl)); }
-  const city = pTeam(me), L = [rPick(r, LETTERS), rPick(r, LETTERS)];
+  const city = pTeam(me), car = pcrOn() && pcrMe(), pl = t => t.replace(/\{n\}/g, car.name).replace(/\{t\}/g, NFL[me] ? NFL[me].nick : me), L = car ? [pl(rPick(r, PCR_LETTERS)), pl(rPick(r, PCR_LETTERS))] : [rPick(r, LETTERS), rPick(r, LETTERS)];   // (a CAREER: the fans write about your player, not the coach)
   if (P.fanLetter) { L[1] = P.fanLetter; P.fanLetter = null; }   // (the public's call about one man, from postStatStories)
-  if (LEAGUE.morale >= POST.moodHi) L[0] = rPick(r, LETTERS_MOOD.hi); else if (LEAGUE.morale <= POST.moodLo) L[0] = rPick(r, LETTERS_MOOD.lo);
+  if (!car && LEAGUE.morale >= POST.moodHi) L[0] = rPick(r, LETTERS_MOOD.hi); else if (!car && LEAGUE.morale <= POST.moodLo) L[0] = rPick(r, LETTERS_MOOD.lo);
   const myStk = kind === 'wk' ? teamStreak(me, wk) : 0, lastG = kind === 'wk' ? gameOf(wk) : null;
   const edk = myStk >= POST.streakMin ? 'streakW' : myStk <= -POST.streakMin ? 'streakL' : lastG && lastG.hs != null ? ((lastG.h === me ? lastG.hs > lastG.as : lastG.as > lastG.hs) ? 'win' : 'loss') : 'idle';
   const fa = FA_POOL.slice().sort((a, b) => b.stars - a.stars).slice(0, 6).map(p => ({ n: p.name, ps: p.tag, s: p.stars, a: p.age, sal: p.salary, y: p.years }));
@@ -1750,7 +1751,7 @@ function drawPostInner() {
 }
 function postClick(pt) {
   if (postV.turn) return;
-  if (inBtn(pt, BACK_BTN)) { results.screen = 'home'; return; }
+  if (inBtn(pt, BACK_BTN)) { results.screen = homeScr(); return; }
   for (let i = postV.hits.length - 1; i >= 0; i--) { const h = postV.hits[i]; if (inBtn(pt, h)) { h.fn(); return; } }
 }
 // ---- blurb on the matchup screen / home badge ----
@@ -1802,7 +1803,7 @@ function changelogPage(i) {   // i = index in CHANGELOG (0 = newest)
 }
 // a plain popup ({ title, lines, btns }) turned into a scrollable card (the changelog's), so long text always fits
 const scrollPop = o => { const lines = o.lines.map(t => ({ t, head: false })), P = { ...o, log: true, head: o.title, lines, scroll: 0, card: CL_CARD }; if (P.demo) popDemoLayout(P); P.max = Math.max(0, lines.length * (P.lh || CL_LH) - (P.view || CL_VIEW).h); return P; };   // (a popup with a demo gets its own fitted card / view: popDemoLayout)
-const clScroll = d => { if (offPop && offPop.log) offPop.scroll = Math.max(0, Math.min(offPop.max, offPop.scroll + d)); };
+const clScroll = d => { if (offPop && offPop.log) wheelBy('log', offPop.scroll, d); };
 function drawChangelog(P) {
   const c = P.card || CL_CARD, v = P.view || CL_VIEW, lh = P.lh || CL_LH, dm = !!P.demo;
   ctx.save();
@@ -1815,6 +1816,7 @@ function drawChangelog(P) {
   if (P.head && !dm) popHeadIco(P, W / 2, c.y + 58, Math.min(ctx.measureText(P.head).width, c.w - 60));   // (a scrolling popup's header doodle; never the changelog)
   if (dm) popDemoDraw(P);   // (the tier tag, the looping demo, the tier strip: 12's popup demos)
   else { ctx.fillStyle = RES.dim; uiText(P.max ? 'SCROLL FOR MORE  -  ESC CLOSES' : 'ESC CLOSES', W / 2, c.y + 100, 600, 26, 15, 1); }
+  P.scroll = wheelShow('log', P.scroll, P.max);
   ctx.save(); ctx.beginPath(); ctx.rect(v.x, v.y, v.w, v.h); ctx.clip();
   ctx.textAlign = dm ? 'center' : 'left';
   P.lines.forEach((l, k) => {
@@ -1885,7 +1887,7 @@ function drawStartBtns() {
   });
   if (quickMenu) { menuBtn(START_BTNS.fr, 'SCRIMMAGE', RES.bright, 32); menuBtn(START_BTNS.car, '1V1', RES.bright, 32); menuBtn(START_BTNS.ws, 'ONLINE', IN_GAME_PAPER.green, 32); }   // (the drop down covers the three under QUICK PLAY)
   else { menuBtn(START_BTNS.fr, 'FRANCHISE', RES.bright, 32); menuBtn(START_BTNS.car, 'CAREER', RES.bright, 32); wsdStartBtn(); }
-  menuBtn(START_BTNS.tut, 'TUTORIAL', IN_GAME_PAPER.green, 32);   // (CAREER: not built yet)
+  menuBtn(START_BTNS.tut, 'TUTORIAL', IN_GAME_PAPER.green, 32);
   menuBtn(START_BTNS.diff, '', '#8b8e90', 24, gearIcon);
   if (!SETTINGS.hideTools) { menuBtn(TEST_BTN, 'TEST MODE', RES.bright, 24); menuBtn(ANIM_BTN, 'ANIMATION LIBRARY', RES.bright, 18); }   // (hidden by default: DEBUG > HIDE EXTRA TOOLS)
   achBtnDraw();   // (ACHIEVEMENTS: the account's sticker sheet)
@@ -1916,7 +1918,8 @@ function startClick(p) {
   if (inBtn(p, MENU_HL_BTN)) { if (savedHighlights.length) hlOpen(savedHighlights, 'saved'); else ioImport('highlights', hlImportData); return; }
   if (!SETTINGS.hideTools && inBtn(p, ANIM_BTN)) openAnimLib();
   else if (!SETTINGS.hideTools && inBtn(p, TEST_BTN)) startTestMode();
-  else if (inBtn(p, START_BTNS.fr)) { if (!slotMetas().some(m => m)) newCareerScreen(); else slotUI = { mode: 'franchise', scroll: 0, confirm: null }; }   // FRANCHISE: pick a saved team (or NEW CAREER); no saves at all = straight to a new career
+  else if (inBtn(p, START_BTNS.car)) { if (pcrSaved()) slotUI = { mode: 'career', scroll: 0, confirm: null }; else pcrOpenNew(); }   // CAREER: pick a saved player (or NEW PLAYER)
+  else if (inBtn(p, START_BTNS.fr)) { if (!frSaved()) newCareerScreen(); else slotUI = { mode: 'franchise', scroll: 0, confirm: null }; }   // FRANCHISE: pick a saved team (or NEW CAREER); no saves at all = straight to a new career
   else if (inBtn(p, START_BTNS.tut)) startTutorial();
   else if (inBtn(p, START_BTNS.diff)) settingsOpen = true;
 }
@@ -3241,7 +3244,7 @@ function onlHandleIn1(m) {
   if (m.k === 'st') { ONL.gStat = { ...m, at: performance.now() }; return; }   // (the guest's readout numbers, shown on the host's FRAME TIMES)
   if (ONL_NET.pressSnap && (m.k === 'kd' || m.k === 'ku' || m.k === 'pd' || m.k === 'pu')) ONL.pressNow = true;   // (onlHostTick: the next snapshot goes at once)
   if (m.k === 'kd' || m.k === 'ku') onlGuestKey(m.c, m.k === 'kd');
-  else if (m.k === 'cm') { if (!results) { const r = layRect(canvas); touchLong = false; canvas.dispatchEvent(new MouseEvent('contextmenu', { bubbles: true, cancelable: true, clientX: r.left + 10, clientY: r.top + 10 })); } }
+  else if (m.k === 'cm') { if (!results) { const r = layRect(canvas); touchLong = false; ONL.fromGuest = true; try { canvas.dispatchEvent(new MouseEvent('contextmenu', { bubbles: true, cancelable: true, clientX: r.left + 10, clientY: r.top + 10 })); } finally { ONL.fromGuest = false; } } }
   else if (m.k === 'cl') { for (const c of Object.keys(HELD.guest)) onlGuestKey(c, false); }
   else if (m.k === 'pk') { if (!results && !ONL.pz) preKickNet(m.id); }   // (the guest's PUNT / FIELD GOAL / GO FOR IT corner button)
   else if (m.k === 'km') ONL.km = { ph: m.ph, v: m.v, at: performance.now() };   // (the guest's meter value, used by the very next kick click)

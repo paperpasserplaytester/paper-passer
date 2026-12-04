@@ -158,6 +158,31 @@ const POST_NAMES = ['Murray Block', 'Pat Hollis', 'Dee Marlowe', 'Skip Calder', 
 //              toGood / toBad (by how its roll came out), say (words for "Coach X chose to ..."), def (what happens if you never answer), stamp / tone / q (press answer) / card ('p' / 'o' / an invented name) /
 //              mark (circle / x / star) / word / ln (marker line) / ring / hang (phone) / bin (letter) }] }.
 //     Team-level sagas use who: 'team' (subject = your team, drawn with the logo); gates are in arcGate.
+// CAREER events (17-player-career.js): at most one a week. pos = only for that position (none = anyone); ch = [label, effects] with
+// t = coach trust, c = chemistry with your REPS man, cr = credits, f = fans (0-1 scale x 0.01), m = locker room morale, e = energy (condition)
+const PCR_EVENTS = [
+  { id: 'media', title: 'MIC IN YOUR FACE', line: 'A reporter asks about the last loss', ch: [['OWN IT', { t: 3, m: 2 }], ['BLAME THE LINE', { t: -4, m: -4, f: 1 }]] },
+  { id: 'team', title: 'TEAM DINNER', line: 'The vets want you there tonight', ch: [['GO', { c: 8, m: 3, e: -6 }], ['STAY IN AND REST', { e: 8, c: -3 }]] },
+  { id: 'money', title: 'SHOE DEAL', line: 'A brand wants you in an ad', ch: [['SIGN IT', { cr: 3, t: -2 }], ['NOT NOW', { t: 1 }]] },
+  { id: 'coach', title: 'EXTRA FILM?', line: 'Coach offers a late film session', ch: [['STAY LATE', { t: 4, e: -5 }], ['HEAD HOME', { e: 4, t: -1 }]] },
+  { id: 'fan', title: 'FAN LETTER', line: 'A kid asks for your gloves', ch: [['SEND THEM', { f: 2, cr: -1 }], ['SIGN A PHOTO', { f: 1 }]] },
+  { id: 'bet', title: 'RIVAL BET', line: 'Their star bets you dinner on the game', ch: [['YOU ARE ON', { t: -1, m: 3, f: 1 }], ['NO BETS', { t: 1 }]] },
+  { id: 'targets', pos: 'WR', title: 'WANT MORE TARGETS?', line: 'You barely saw the ball last week', ch: [['TELL THE COACH', { t: -3, c: -2 }], ['KEEP WORKING', { t: 2 }], ['TALK TO THE QB', { c: 6, t: -1 }]] },
+  { id: 'trash', pos: 'WR', title: 'TRASH TALK', line: 'Their corner says you are soft', ch: [['FIRE BACK', { f: 2, t: -2 }], ['LET YOUR PLAY TALK', { t: 2 }]] },
+  { id: 'huddle', pos: 'QB', title: 'HUDDLE LEADER', line: 'The offense looks flat in practice', ch: [['FIRE THEM UP', { m: 4, c: 3 }], ['LEAD BY EXAMPLE', { t: 2, e: -3 }]] },
+];
+// CAREER college prologue: the stay / transfer card, a key drive's result by how it went (big / quiet / rough), the combine interview (ch = [label, stock, trust])
+const PCR_COLLEGE = {
+  stay: ['Your coach wants you back for one more year.', 'A bigger program is calling.'],
+  drive: { big: ['You took over the fourth quarter.', 'Scouts were writing fast.', 'Three scores, no mistakes.'],
+    quiet: ['A steady day. Nobody noticed much.', 'You did your job.', 'Solid, not special.'],
+    rough: ['Two bad drives in a row.', 'The scouts left early.', 'A day to forget.'] },
+  ask: [{ q: 'Why should we take you?', ch: [['I WIN GAMES', 0.02, 0], ['I OUTWORK EVERYONE', 0.01, 5]] },
+        { q: 'Your worst game. What happened?', ch: [['I OWN IT', 0.01, 4], ['BAD LUCK', -0.02, 0]] }],
+};
+// CAREER: letters to the editor about your player (the Post, in place of the coach's mail). {n} = your name, {t} = your team
+const PCR_LETTERS = ['Give {n} the ball more. That kid is special.', 'I bought a {n} jersey. Do not make me regret it.', 'Is {n} the real deal? Ask me in December.',
+  'My daughter wants to grow up to be {n}.', '{n} needs to protect the football. Simple as that.', 'The {t} finally have someone worth watching.'];
 const ARCS = {
   fall: { name: 'Off-Field Trouble', w: 1, who: 'active', min: 3.5, safe: true, first: 'incident', bridge: 'looking',
     st: {
@@ -996,6 +1021,67 @@ const DRAFT_SCHOOLS = ['BAYOU STATE', 'GREAT LAKES TECH', 'NORTH PRAIRIE', 'COAS
   'CEDAR FALLS STATE', 'GULF SHORE', 'HIGH PLAINS', 'MILL CREEK', 'CANYON STATE', 'LAKESHORE', 'EAST TIMBER', 'COPPER MOUNTAIN', 'RIVERBEND', 'STONE HARBOR', 'BLUE MESA', 'WEST DELTA', 'GRANITE STATE TECH',
   'MAGNOLIA', 'SILVER LAKE', 'FORT ASH', 'PALMETTO BAY', 'BIG SKY NORTH', 'CAPITAL CITY', 'THREE RIVERS', 'SAGEBRUSH', 'MAPLE GROVE', 'SOUTH RIDGE', 'TIDEWATER', 'ELK RAPIDS', 'SUNCOAST', 'BLACK HILLS TECH', 'WINDWARD'];
 const CHANGELOG = [
+  { v: "v0.93", secs: [
+    ["NEW SOUNDS", [
+      "Every menu button now clicks. Opening a card flips it, tabs snap like a folder, and greyed or blocked buttons thunk.",
+      "Credits landing in your box make a coin drop, and the owner's approval going up chimes.",
+      "The ball snap is a real recorded pop. Celebrations got real finger snaps, camera shutters and marker squeaks, and all their sounds are quieter, the heavy thuds most of all.",
+      "Dice buttons are silent, and the old synthesized backup sounds are gone.",
+    ]],
+    ["BOBBLES, STIFF ARMS AND KICKS", [
+      "Bobbles are real now: a quick double clutch up to a long juggle. He can still drop it, get it knocked loose, or very rarely have it ripped away for a pick. Stats and celebrations wait until he has it.",
+      "Good hands and open receivers bobble less and shorter. Traffic, hits, rain, one-handed and diving tries bobble more and longer.",
+      "The quarterback's stiff arm in the pocket is the same stiff arm a runner uses, with the same odds and looks. He uses his free arm, and never while he is throwing.",
+      "Loud road games: the shake and the nerves follow what the home crowd is really doing. On big downs a road receiver may now and then run the wrong route.",
+      "Field goals and extra points are easier on every level: a wider green, most of all for weak kickers, and a slower arrow. The computer takes more time before it snaps a kick.",
+      "Blitz bluffers backpedal out, eyes on the offense, instead of turning around.",
+      "Step-over and stand-over taunts finally play: the man on the turf stays down for them.",
+      "Simmed games no longer lean toward the other team: your simmed offense keeps your play calling but not your results. Both teams get the player matchups, and the home team gets a small edge.",
+      "Fixed: the block-the-kick note and key card stayed on screen after the kick.",
+    ]],
+    ["OFFENSE VS GOOD DEFENSES", [
+      "On the easier levels, a good defense eases off a little: blocks hold longer, coverage gives more room, the rush is a step slower. The easier the level, the more it eases.",
+      "Fixed: a stunt the line missed put a free rusher on the quarterback before he had the ball. Stunts now take as long as any other pass rush win.",
+      "Fixed: whistles kept blowing on the menus after a game.",
+      "Fixed: scrolled lists jittered. Buttons keep their torn edge and tilt as they scroll, the wheel glides, and hover waits until the list stops.",
+      "Fixed: the dashed lines from defenders to their man crawled when the camera moved. They stay put on the field now.",
+      "Fixed: online on a phone, GO FOR IT, FIELD GOAL and PUNT only flashed and did nothing.",
+    ]],
+    ["CAREER MODE", [
+      "CAREER on the main menu: be one drafted player instead of the coach. The computer runs your team.",
+      "NEW PLAYER: pick quarterback or receiver, your name, face, throwing hand, hometown, difficulty, recruit type and archetype.",
+      "Recruit types: FIVE-STAR starts strong with a short leash, THREE-STAR is balanced, WALK-ON starts low with a high ceiling.",
+      "Draft day: teams weigh your stock, their need at your spot, how you fit their scheme and your hometown.",
+      "Career saves share the 10 save slots. FRANCHISE lists only franchises, CAREER lists only careers.",
+      "Play a career in any workshop league: pick it on NEW PLAYER. The workshop desk shelves career saves on their own CAREER tab.",
+      "Coach-only settings are set for you in a career: CPU defense and simulated kicks are always on.",
+      "Quarterback game day: your coordinator calls every play on a card before the snap. Runs go by themselves, passes are yours until the ball is out.",
+      "Coach trust: completions, touchdowns, wins and goals raise it, picks, sacks and fumbles drop it. More trust = more audibles and hot routes, then waving off runs, then calling your own plays.",
+      "Too many turnovers and you sit for a series. A backup or a hurt quarterback watches the game simmed.",
+      "Three goals a game for you: XP, trust and a credit each.",
+      "Career home: your card, coach trust, the depth battle, next opponent and links to standings, stats, the Post and the Hall of Fame.",
+      "Practice: three slots a week. DRILL plays your position's drill for a grade, REPS builds chemistry, FILM scouts the opponent, REST recovers.",
+      "Win the depth battle to pass the man ahead of you. The coach asks who should start, and listens more the more he trusts you.",
+      "XP is yours alone: spend upgrades on your own card. A salary pays credits every game: buy a trainer, rehab or the film room.",
+      "Receiver game day: the computer QB runs the offense around you. Time your release and your cut, call for the ball, then it's yours to catch and run.",
+      "Coach trust buys more calls for the ball, then changing your own route, then one sure look a drive. Rookie receivers return kicks live.",
+      "Plays you sit out or only block on speed by.",
+      "Perks: unlock them by what you do, buy ranks with upgrades, wear up to three (more with stars). Your archetype starts with its signature perk.",
+      "INK: league titles and five straight games of goals raise one attribute's ceiling for good. A STAR FACTOR pick comes at four stars.",
+      "Play like another archetype for a season and you can switch to it. Your player never retires unless you say so.",
+      "Weekly events: media, teammates, money, the coach, fans and rivals. Your choices move trust, chemistry, credits and energy.",
+      "Hurt: a mild knock in a game is your call. Out, pick RUSH, NORMAL or CAREFUL rehab. Film still counts.",
+      "Contracts: negotiate your next deal with up to three counters before they walk, ask for a no-trade clause, pay an agent to see their max, or test free agency.",
+      "Moves: demand a trade, or get traded unless you have a no-trade clause. The offseason runs itself around you: a five-week training block, a wishlist for the front office, then the preseason battle.",
+      "College first: stay or transfer, four key drives and the combine move your draft stock. Slide in the draft for extra XP, or go undrafted and pick a tryout. SKIP goes straight to the draft.",
+      "A rival defender on a division rival, with your head-to-head on the home screen.",
+      "GEAR: pick your own gloves, tape, sleeves, tattoos, cleats, towel, visor and eye black on NEW PLAYER or your career home.",
+      "REPS matter: a QB throws cleaner to his practice partner, a receiver gets more looks from his. A drill's focus attribute gives XP back when you upgrade it.",
+      "Backups start when the man ahead is hurt. Buried on the chart, you can be cut and take a tryout. Deals pay a signing bonus and a yardage incentive.",
+      "RETIRE any offseason: a legacy score, and a card in the account's CAREER HALL OF FAME when it is good enough. It syncs across devices.",
+      "CAREER stickers on the achievements page, and the Post's letters write about you.",
+    ]],
+  ] },
   { v: "v0.92", secs: [
     ["GEAR ON THE FIELD", [
       "Every player now wears his own gear: gloves, wrist tape and bands, arm sleeves, tattoos, cleats and spats, a towel at the waist and a visor.",
