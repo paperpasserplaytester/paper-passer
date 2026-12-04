@@ -4464,6 +4464,15 @@ function drawPauseIcons(gear = true) {
   if (hlFront()) { ctx.save(); menuBtn(PAUSE_BTN, '', IN_GAME_PAPER.red, 16, exitIcon); ctx.restore(); return; }
   ctx.save(); menuBtn(PAUSE_BTN, '', IN_GAME_PAPER.green, 16, pauseIcon); ctx.restore();
   if (gear && pauseGearOn()) { ctx.save(); menuBtn(PAUSE_GEAR, '', '#8b8e90', 16, pauseGearIcon); ctx.restore(); }
+  drawTapLog();
+}
+function drawTapLog() {   // DEBUG > TAPS (tapLogNote, 14): the last presses while paused, over the sheet
+  if (!PHONE_TEST.taps || !paused || !TAP_LOG.length) return;
+  const x = PAUSE_BTN.x, y = PAUSE_BTN.y + PAUSE_BTN.h + 8;
+  ctx.save(); ctx.font = 'bold 15px monospace'; ctx.textAlign = 'left'; ctx.textBaseline = 'top';
+  ctx.fillStyle = 'rgba(0,0,0,0.8)'; ctx.fillRect(x, y, 780, TAP_LOG.length * 19 + 10);
+  ctx.fillStyle = '#7dff8a'; for (let i = 0; i < TAP_LOG.length; i++) ctx.fillText(TAP_LOG[i], x + 6, y + 5 + i * 19);
+  ctx.restore();
 }
 function drawTrace() {   // the sheet; returns the y of its bottom edge (slides down from the top bar each time a pause starts)
   const now = performance.now();

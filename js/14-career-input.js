@@ -2281,6 +2281,17 @@ function layRect(el) {
   const o = { left: 0, top: 0 }; for (let n = el; n && n !== document.body; n = n.offsetParent) { o.left += n.offsetLeft; o.top += n.offsetTop; }
   return { left: o.left, top: o.top, width: el.offsetWidth, height: el.offsetHeight };
 }
+// DEBUG > TAPS: while paused, every press / lift / cancel this device reports (pointer and touch), where it landed in the layout, what it hit and the pause state:
+// listed over the pause sheet (drawTapLog, 08) for a screenshot on the real phone
+const TAP_LOG = [];
+function tapLogNote(e) {
+  if (!PHONE_TEST.taps || !paused) return;
+  const t = e.changedTouches && e.changedTouches[0], src = t || e, p = pointerPos(src), tg = (e.target && (e.target.id || e.target.tagName)) || '?';
+  TAP_LOG.push(`${e.type.replace('pointer', 'p:').replace('touch', 't:')} ${e.pointerType || ''} b${e.button ?? '-'} ${e.isTrusted ? 'T' : 'F'} ${Math.round(src.clientX)},${Math.round(src.clientY)} > ${Math.round(p.x)},${Math.round(p.y)} pb${overPauseButton(p) ? 1 : 0} rs${inBtn(p, pmRect('resume')) ? 1 : 0} cl${pauseClosing() ? 1 : 0} ${tg}`);
+  if (TAP_LOG.length > 9) TAP_LOG.shift();
+  menuInputAt = performance.now();   // (a still pause repaints for the new line)
+}
+for (const k of ['pointerdown', 'pointerup', 'pointercancel', 'touchstart', 'touchend', 'touchcancel']) window.addEventListener(k, tapLogNote, { capture: true, passive: true });
 function pointerPos(e) {
   const r = layRect(canvas), p = layPt(e);
   return { x: (p.x - r.left) * (W + 2 * PAD) / r.width - PAD, y: (p.y - r.top) * H / r.height };
