@@ -841,7 +841,7 @@ function ftNote(text, x, y) {   // the coach's sticky note (popTipNote's look), 
   ctx.save(); ctx.translate(Math.max(8, Math.min(W - COACH_NOTE.w * k - 8, x)), y); ctx.scale(k, k);
   popTipNote(FT_NOTE, FT_NC); ctx.restore();
 }
-function ftAskDraw() {   // the defense card (drawDefAsk's look): PLAY DEFENSE? -> NO -> ARE YOU SURE?
+function ftAskDraw() {   // the field tutorial's defense card: PLAY DEFENSE? -> NO -> ARE YOU SURE?
   ctx.save();
   ctx.fillStyle = 'rgba(30,25,10,0.55)'; ctx.fillRect(0, 0, W, H); uiModal();
   const card = { x: W / 2 - 340, y: 230, w: 680, h: 320 };
@@ -1737,7 +1737,6 @@ function tutPark() {
 // each frame: keep the bench benched; runs and scrambles that get far enough count
 function tutFrame() {
   tutPark();
-  if (tut.defWant && !tut.defAsked && (state === 'pre' || (state === 'done' && playSettled() && !(rec && rec.replaying)))) { tut.defAsked = true; tut.defAsk = true; }
   if (state === 'pre') tut.pocketY = qb.y;
   else if (state === 'pocket' && tut.pocketY != null && Math.abs(qb.y - tut.pocketY) > 3 * YL && qb.x < los) tutEvent('pocket');   // (the pocket lesson: slid a few yards sideways behind the line)
   if (state !== 'run' || !runner) return;
@@ -1753,8 +1752,6 @@ function tutFrame() {
 // end of every tutorial play: nothing counts, same spot again (the next step if this one worked)
 function tutAfterPlay() {
   if (tut.passed) { tut.i++; tut.passed = false; }
-  if (TUT_STEPS[tut.i] && TUT_STEPS[tut.i].side === 'def' && !tut.defAsked) tut.defWant = true;   // (the offense lessons are done: play defense or sim it? asked once the play is fully over, see tutFrame)
-  while (tut.defSim && TUT_STEPS[tut.i] && TUT_STEPS[tut.i].side === 'def') tut.i++;   // (no defense lessons when you picked SIM DEFENSE in the tutorial's card; the card is asked every time, whatever the setting)
   const nextStep = TUT_STEPS[tut.i], startYd = (nextStep && nextStep.yd) || TUT_LOS_YD;   // (the celebration step starts in the red zone)
   Object.assign(game, { blue: 0, red: 0, secs: QUARTER_SECS, runoff: 0, runoffTotal: 0, lastRunoff: 0, pendingQuarter: false, over: false, fastRunoff: false });
   game.qs = { blue: [0, 0, 0, 0], red: [0, 0, 0, 0] }; game.log = [];
@@ -1769,10 +1766,7 @@ const tipLH = () => 30;
 const TIP_FONT = 22;   // the lesson text's size
 let tutResetBtn = null;      // (touch) the RESET button's screen rect, next to SKIP
 let tutSkipBtn = null;       // the SKIP button's screen rect (set while the card shows a step)
-// a defense lesson is current but the "play defense or sim it?" card hasn't been answered: no lesson card, no joystick flash yet
-const tutDefHold = () => !!(tut && tutStep() && tutStep().side === 'def' && ((tut.defWant && !tut.defAsked) || tut.defAsk));
 function drawTutorial() {
-  if (tutDefHold()) { tutSkipBtn = tutResetBtn = null; if (tut.defAsk) drawDefAsk(); return; }   // (the card itself must still be drawn: it is what unfreezes the play)
   const st = tutStep(), w = 900, x = W / 2 - w / 2;
   let y = 0;   // (set below once the height is known: the card sits at the bottom of the screen)
   tutSkipBtn = tutResetBtn = null;
@@ -1813,7 +1807,7 @@ function drawTutorial() {
   if (st) {
     const ok = tut.passed && performance.now() - tut.okAt < 99999;
     ctx.fillStyle = RES.dim; ctx.font = 'bold 15px monospace';
-    const shown = TUT_STEPS.filter(s => !(tut.defSim && s.side === 'def')), at = shown.indexOf(st);
+    const shown = TUT_STEPS, at = shown.indexOf(st);
     ctx.fillText(`TUTORIAL  ${at + 1} / ${shown.length}`, x + 90, y + 24);
     const sk = { x: x + w - 96, y: y + 14, w: 80, h: 26 };   // SKIP: top right of the card
     ctx.fillStyle = '#e8e2cc'; ctx.fillRect(sk.x, sk.y, sk.w, sk.h); ctx.strokeStyle = RES.line; ctx.lineWidth = 2; ctx.strokeRect(sk.x, sk.y, sk.w, sk.h);
@@ -1843,30 +1837,8 @@ function drawTutorial() {
   }
   ctx.restore();
   ctx.restore();
-  if (tut.defAsk) drawDefAsk();
 }
-// after the offense lessons: do you want to play defense yourself? (explains what simming it does)
-const DEF_ASK = { play: { x: W / 2 - 290, y: 440, w: 270, h: 76 }, sim: { x: W / 2 + 20, y: 440, w: 270, h: 76 } };
-function drawDefAsk() {
-  ctx.save();
-  ctx.fillStyle = 'rgba(30,25,10,0.55)'; ctx.fillRect(0, 0, W, H); uiModal();
-  const card = { x: W / 2 - 360, y: 150, w: 720, h: 400 };
-  ctx.save(); ctx.translate(4, 6); tornPath(card); ctx.fillStyle = 'rgba(0,0,0,0.3)'; ctx.fill(); ctx.restore();
-  tornPath(card); ctx.fillStyle = '#fffdf4'; ctx.fill();
-  ctx.fillStyle = '#c0392b'; ctx.beginPath(); ctx.arc(W / 2, card.y + 10, 7, 0, Math.PI * 2); ctx.fill();
-  ctx.textAlign = 'center'; ctx.textBaseline = 'middle'; ctx.fillStyle = RES.line; ctx.font = 'bold 30px monospace';
-  ctx.fillText('PLAY DEFENSE?', W / 2, card.y + 50);
-  ctx.font = 'bold 17px monospace';
-  ['On defense you drive one defender on the other team\'s drives:', 'cover receivers, rush the QB, jump for passes, make tackles,',
-   'and carry any interception back yourself.', '', 'CPU DEFENSE lets the computer play their drives for you instead:',
-   'their possessions are simulated in a moment and the defense',
-   'lessons are skipped. (Change it any time in Settings.)'].forEach((l, i) => ctx.fillText(l, W / 2, card.y + 100 + i * 26));
-  tourBtnDraw = true;
-  menuBtn(DEF_ASK.play, 'PLAY DEFENSE', IN_GAME_PAPER.green, 22);
-  menuBtn(DEF_ASK.sim, 'CPU DEFENSE', IN_GAME_PAPER.blue, 22);
-  tourBtnDraw = false;
-  ctx.restore();
-}
+const DEF_ASK = { play: { x: W / 2 - 290, y: 440, w: 270, h: 76 }, sim: { x: W / 2 + 20, y: 440, w: 270, h: 76 } };   // (the field tutorial's defense card: ftAskDraw)
 // franchise start: the TUTORIAL / SKIP card, then a pencil arrow at the one button that works
 function drawTutPrompt() {
   if (!tutPrompt || teamPick) return;
@@ -1990,7 +1962,7 @@ function tutPromptClick(p) {
 // Any page change (menu screens, the team picker, into and out of a game): the old page, snapshotted from the
 // last frame, crumples into a paper ball (a grid of triangles folding in on itself, creases shading in) and
 // gets tossed off the bottom of the screen, uncovering the new one.
-const CRUMPLE = { unc: true, revMs: 460, revFrom: 0.62, ms: 720, fold: 0.55, gx: 8, gy: 5, ball: 95, snapK: 0.6, snapKTouch: 0.3, shades: 16, gl: true, texMax: 1600, texMaxTouch: 1024, glK: 0.36, warmMs: 2500, loadTap: true, glPaintMs: 0, lock: 0.3, goGapMs: 26, goMaxMs: 450, maxGapMs: 34, gapFrames: 2.2 };   // (glPaintMs 60 -> 0 = nothing but the mesh runs once the fold starts; the fold waits, held flat, until a frame comes in under goGapMs after the new page's first paint (at most goMaxMs); a later frame gap over maxGapMs holds the fold instead of jumping it)   // (gl = the GPU overlay (full resolution, every device); snapK / snapKTouch / shades are only the 2D fallback's now; glPaintMs = the page under the overlay keeps painting this long into the fold)   // (snapKTouch 0.4 -> 0.3)   // fold = share of the time spent crumpling; snapK = the snapshot's size vs the canvas (desktop / phones); shades = crease colours kept
+const CRUMPLE = { unc: true, revMs: 460, revFrom: 0.62, ms: 720, fold: 0.55, gx: 8, gy: 5, ball: 95, snapK: 0.6, snapKTouch: 0.3, shades: 16, gl: true, texMax: 1600, texMaxTouch: 1024, glK: 0.36, warmMs: 2500, loadTap: true, glPaintMs: 0, lock: 0.3, goGapMs: 26, goGapFrames: 1.56, goMaxMs: 450, maxGapMs: 34, gapFrames: 2.2 };   // (glPaintMs 60 -> 0 = nothing but the mesh runs once the fold starts; the fold waits, held flat, until a frame comes in under goGapMs after the new page's first paint (at most goMaxMs); a later frame gap over maxGapMs holds the fold instead of jumping it)   // (gl = the GPU overlay (full resolution, every device); snapK / snapKTouch / shades are only the 2D fallback's now; glPaintMs = the page under the overlay keeps painting this long into the fold)   // (snapKTouch 0.4 -> 0.3)   // fold = share of the time spent crumpling; snapK = the snapshot's size vs the canvas (desktop / phones); shades = crease colours kept
 const CRUMPLE_SH = Array.from({ length: CRUMPLE.shades * 2 + 1 }, (_, i) => { const k = (i - CRUMPLE.shades) / CRUMPLE.shades * 0.35; return k > 0 ? `rgba(40,30,10,${k.toFixed(3)})` : `rgba(255,255,255,${(-k * 0.8).toFixed(3)})`; });   // (crease shade k in -0.35..0.35, quantised)
 const crumpleSnap = document.createElement('canvas');
 crumpleSnap.width = W; crumpleSnap.height = H;
@@ -2007,12 +1979,12 @@ function startCrumple(rect, hi = false, rev = null) {   // (rev = an offPop card
   const K = TOUCH ? CRUMPLE.snapKTouch : CRUMPLE.snapK, DW = W + 2 * PAD;
   const R = rect ? { x: rect.x + 3, y: rect.y + 3, w: rect.w - 6, h: rect.h - 6 } : { x: -PAD, y: 0, w: DW, h: H };   // (inset: the card's torn edge and shadow stay out of the piece)
   const held = hi, pm = SETTINGS.perfHud; let pt = pm ? PERF_NOW() : 0;
-  if (TOUCH) hi = false;   // (the low-res snapshot only, no full-resolution copy)
-  // (the GPU overlay (CGL) takes the canvas itself as its texture, at full resolution: no 2D copy at all unless the page holds first (the hold is drawn on the main canvas))
+  if (!rect) hi = true;   // (a whole page, phones too: the hold is drawn on the main canvas from a sharp full-resolution copy; the low-res mesh shows from the first frame that moves)
+  // (the GPU overlay (CGL) takes the canvas itself as its texture: the 2D copy is only the hold's)
   let gl = !held && cglStart(canvas) ? 'c' : false;
   if (pm) pt = perfMark('crUpload', pt);
-  if (!gl) {
-    { const sw = Math.max(2, Math.round(R.w * K)), sh = Math.max(2, Math.round(R.h * K));   // (the snapshot canvas is only re-sized when its size changes: setting width reallocated it on every page change)
+  if (!gl || hi) {
+    if (!gl) { const sw = Math.max(2, Math.round(R.w * K)), sh = Math.max(2, Math.round(R.h * K));   // (the snapshot canvas is only re-sized when its size changes: setting width reallocated it on every page change)
       if (crumpleSnap.width !== sw || crumpleSnap.height !== sh) { crumpleSnap.width = sw; crumpleSnap.height = sh; } else if (!hi) crumpleSnap.getContext('2d').clearRect(0, 0, sw, sh); }
     const cp = hi ? crumpleHi : crumpleSnap;
     if (hi) { const hw = Math.max(2, Math.round(R.w * RK)), hh = Math.max(2, Math.round(R.h * RK)); if (crumpleHi.width !== hw || crumpleHi.height !== hh) { crumpleHi.width = hw; crumpleHi.height = hh; } else crumpleHi.getContext('2d').clearRect(0, 0, hw, hh); }   // (re-sized only when the size changes)
@@ -2077,16 +2049,16 @@ function paperSfx() {
 function drawCrumple() {
   if (!crumple) return;
   if (crumple.gl) {   // (the fold is the overlay's (cglTick); only a hold is drawn here, on the main canvas)
-    if (crumple.full && (!crumple.go || PERF_NOW() < crumple.t0)) { ctx.save(); ctx.setTransform(RK, 0, 0, RK, PAD * RK, 0); ctx.drawImage(crumple.hiPend ? crumpleHi : crumpleSnap, -PAD, 0, W + 2 * PAD, H); spendDrawn = -1; drawSpendFx(); ctx.restore(); }
+    if (crumple.whole && (!crumple.go || PERF_NOW() < crumple.t0)) { ctx.save(); ctx.setTransform(RK, 0, 0, RK, PAD * RK, 0); ctx.drawImage(crumple.hiPend ? crumpleHi : crumpleSnap, -PAD, 0, W + 2 * PAD, H); spendDrawn = -1; drawSpendFx(); ctx.restore(); }
     return;
   }
   const now2 = performance.now(), hold = !crumple.seen && (crumple.wait || !crumpleSettle(crumple, now2));   // (wait = a save still loading under the held page)
   if (!crumple.seen && !hold) { crumple.seen = true; crumple.t0 += now2 - crumple.made; crumple.lastT = now2; } else if (crumple.seen) crumpleClamp(crumple, now2);
   const G = crumpleG, p = hold ? 0 : (performance.now() - crumple.t0) / G.ms;   // (held flat at p = 0 until a frame comes in on time)
   if (p >= 1) { crumple = null; return; }
-  if (p < 0) {   // (holding the old page while spent credits finish flying into its button)
+  if (p < 0 || hold && crumple.whole) {   // (the hold: the old page, sharp, until the fold moves; also while spent credits finish flying into its button)
     ctx.save(); ctx.setTransform(RK, 0, 0, RK, PAD * RK, 0);
-    if (crumple.full) ctx.drawImage(crumple.hiPend ? crumpleHi : crumpleSnap, -PAD, 0, W + 2 * PAD, H);   // (the sharp copy while it holds)
+    if (crumple.whole) ctx.drawImage(crumple.hiPend ? crumpleHi : crumpleSnap, -PAD, 0, W + 2 * PAD, H);   // (the sharp copy while it holds)
     spendDrawn = -1; drawSpendFx();
     ctx.restore(); return;
   }
@@ -2188,7 +2160,7 @@ function cglInit() {
 setTimeout(function cglWarm() { if (!CRUMPLE.gl || CGL.gl || CGL.dead) return; if (crumple || HT || typeof CO !== 'undefined' && CO) { setTimeout(cglWarm, 1000); return; } chore('cglWarm', () => { cglInit(); return false; }); }, CRUMPLE.warmMs);
 function crumpleSettle(c, now) {   // true once a frame came in under CRUMPLE.goGapMs since the new page's first paint (bakes, uploads: all while the old page is held flat)
   const gap = c.prevT ? now - c.prevT : 1e9; c.prevT = now; if (!c.waitT) c.waitT = now;
-  return gap <= CRUMPLE.goGapMs || now - c.waitT >= CRUMPLE.goMaxMs;
+  return gap <= Math.max(CRUMPLE.goGapMs, (typeof fpsInterval === 'function' ? fpsInterval() : 16.7) * CRUMPLE.goGapFrames) || now - c.waitT >= CRUMPLE.goMaxMs;   // (follows the refresh, as crumpleClamp: a 30 Hz screen never has a 26 ms frame)
 }
 function crumpleClamp(c, now) {   // a hitch mid-fold: the fold holds for it instead of jumping ahead
   const gap = c.lastT ? now - c.lastT : 0; c.lastT = now;
@@ -2237,7 +2209,7 @@ function cglTick() {   // frame(), every frame, painted or not
   if (c.go) crumpleClamp(c, now);
   const p = c.go ? (now - c.t0) / crumpleG.ms : 0;
   if (p >= 1) { crumple = null; cglEnd(); return; }
-  if (p < 0) { cglHide(); return; }   // (the hold: the main canvas draws it)
+  if (!c.go && c.whole || p < 0) { cglHide(); return; }   // (a whole page's hold: the main canvas draws the sharp copy; a card keeps its flat overlay)
   if (!CGL.shown) { CGL.shown = true; CGL.el.style.display = 'block'; }
   cglFit();
   const f = crumplePts(Math.max(0, p)), P = c.P, V = c.pts, n = c.tris.length * 15;
@@ -2387,7 +2359,7 @@ function tapSnapIn(p, list, from) {   // -> p, or the snapped point; list = rect
   return { x: Math.min(Math.max(p.x, best.x + ix), best.x + best.w - ix), y: Math.min(Math.max(p.y, best.y + iy), best.y + best.h - iy) };
 }
 const tapSnap = p => tapSnapIn(p, UI_BTNS, UI_MODAL && UI_MODAL.now ? UI_MODAL.idx : 0);
-const menuScr = () => !!((results && !hlFront()) || settingsOpen || slotUI || paused || showKeys || (tut && tut.defAsk));
+const menuScr = () => !!((results && !hlFront()) || settingsOpen || slotUI || paused || showKeys);
 const menuTouch = p => menuScr() || overUiBtn(p);
 function tapEnd(why) { if (!tapHold) return; tapHold = null; if (why !== 'pointerup') perfNote('tapLost ' + why); }   // (every end path; one that isn't its own pointerup is noted, like stickLost)
 function sendMouse(type, pt, target) {
@@ -2423,7 +2395,7 @@ window.addEventListener('pointerup', e => {
   tapHold = null;
   const pt = pointerPos(e), onIt = Math.hypot(layPt(e).x - h.lp.x, layPt(e).y - h.lp.y) <= TAP_DEFER.move;
   if (!onIt) return;
-  const inGame = !(results && !hlFront()) && !settingsOpen && !slotUI && !paused && !showKeys && !(tut && tut.defAsk);
+  const inGame = !(results && !hlFront()) && !settingsOpen && !slotUI && !paused && !showKeys;
   if (inGame && !TAP_DEFER.game) {   // (an in-game button acts on the release; the pressed-in look plays after)
     sendMouse('pointerdown', h.p, canvas); sendMouse('pointerup', h.p, window);
     btnPress = { ...h.p, held: true, upAt: 0 };
@@ -2545,14 +2517,6 @@ canvas.addEventListener('pointerdown', e => {
   if (injuryShowing() && !paused && !showKeys && !overPauseButton(pointerPos(e))) { if (e.button === 0) injuryClick(pointerPos(e)); return; }   // the injury timeout
   if (FT.ask) { if (e.button === 0) ftAskClick(pointerPos(e)); return; }   // (field tutorial: the defense card)
   if (e.button === 0 && !paused && ftBoardTap(pointerPos(e))) return;   // (the board's GOT IT tab, or a rehearsal's practice tap)
-  if (tut && tut.defAsk) {   // the offense lessons are done: play the defense lessons, or let the computer play defense
-    if (e.button === 0) {
-      const p = pointerPos(e);
-      if (inBtn(p, DEF_ASK.play)) { tut.defAsk = false; if (state === 'done') reset(); }   // (asked right after the kickoff lesson, still mid-flip: start the first defense lesson now)
-      else if (inBtn(p, DEF_ASK.sim)) { tut.defAsk = false; tut.defSim = true; SETTINGS.simDefense = true; saveSettings(); while (TUT_STEPS[tut.i] && TUT_STEPS[tut.i].side === 'def') tut.i++; reset(); }
-    }
-    return;
-  }
   if (tut && !paused && !showKeys && e.button === 0 && !overPauseButton(pointerPos(e))) {
     if (!tutStep()) { if (season && LEAGUE && !LEAGUE.tutPaid) { LEAGUE.tutPaid = 1; LEAGUE.coins += TUT_BONUS; payToFly += TUT_BONUS; } endTutorial(); return; }                             // tutorial complete: any click heads home
     if (tutSkipBtn && inBtn(pointerPos(e), tutSkipBtn)) { tut.passed = true; tutNext(); return; }   // SKIP: on to the next part
@@ -2991,9 +2955,9 @@ window.addEventListener('keydown', e => {
 function onKeyDown(e) {
   if (pageTurning() && ((results && !hlFront()) || settingsOpen || slotUI)) { if (e.preventDefault) e.preventDefault(); return; }   // (menu keys wait for the page)
   if (dcg && e.code === 'Escape' && !offPop && !teamPick) { e.preventDefault(); if (rosterView.sel != null) { rosterView.sel = null; statsView = null; } else dcClose(); return; }   // (the in-game depth chart: Esc steps back, then closes it)
-  if (tour && results) {   // a tutorial is up: Esc skips, Enter / Space / right arrow go on, left arrow goes back
+  if (tour && results && !tourPopUp() && !(kbIn && document.activeElement === kbIn)) {   // a tutorial is up (keys go to its step's own popup / typing first): Esc ends it, Enter / Space / right arrow go on, left arrow goes back
     e.preventDefault();
-    if (e.repeat) return;
+    if (e.repeat || tourLocked()) return;
     if (e.code === 'Escape') tourEnd(); else if (e.code === 'Enter' || e.code === 'Space' || e.code === 'ArrowRight') tourGo(tour.i + 1); else if (e.code === 'ArrowLeft' && tour.i > 0) tourGo(tour.i - 1);
     return;
   }
@@ -3823,6 +3787,17 @@ function wsWorldLeague() {
   }
   return { id: 'world', name: 'FRANCHISE', v: 1, teams };
 }
+// a saved franchise's league, from the save object alone (never the live globals): same shape as wsWorldLeague
+function wsLeagueFromSave(d, name) {
+  const w = d && d.world; if (!w || !w.roster) return null;
+  const teams = {};
+  for (const k of Object.keys(WS_STOCK.nfl)) {
+    const s = WS_STOCK.nfl[k], id = w.ident && w.ident[k] || null, f = fl => id && id[fl] != null ? id[fl] : s[fl];
+    teams[k] = { id: 'save-' + k, src: id && id.src || k, city: f('city'), nick: f('nick'), abbr: id && id.abbr || k, helmet: f('helmet'), home: f('home').slice(), away: f('away').slice(), alt: f('alt').slice(),
+                 logo: id && id.logo || null, climate: id && id.climate || k, ez: id && id.ez || f('nick'), roster: wsClone(w.roster[k] || []), staff: w.staff && w.staff[k] ? wsClone(w.staff[k]) : null };
+  }
+  return { id: 'save', name: name || 'SAVE', v: 1, teams };
+}
 // a player made legal (in place): returns what was changed
 function wsFixPlayer(p, keep) {   // keep = a franchise's own man (EDIT TEAM): his per-franchise fields (contract, condition, XP...) stay
   const ch = [];
@@ -4379,7 +4354,7 @@ setInterval(() => {
   if (live && name !== TUI.set) { TUI.set = name; tuiBuild(name); }
   // the tutorial's first stick lessons (the offense's pocket, the defense's switching): the joystick flashes where it will appear, so the player knows where to touch
   try {
-    const sid = tut && tutStep() && !tutDefHold() && tutStep().id, now = performance.now();
+    const sid = tut && tutStep() && tutStep().id, now = performance.now();
     if (sid && tut.flashId !== sid) { tut.flashId = sid; tut.flashUntil = TUT_STICK_FLASH.ids.includes(sid) ? now + TUT_STICK_FLASH.ms : 0; }
     if (tpad._id == null) {
       // a kickoff / punt return starts: the stick flashes a few times where it will appear, once per return

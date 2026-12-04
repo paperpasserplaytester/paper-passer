@@ -889,7 +889,7 @@ const offPopClose = () => { offPop = popQ.shift() || null; };
 const offPopNow = p => { if (offPop) popQ.unshift(offPop); offPop = p; };   // (jumps the queue: shown at once)
 // copy rule: a popup shows ONE short line.
 // POP_MORE: tab size px, wrap = chars a line of the long text. `tip` = { t, ico } = an optional coach sticky note on the card (COACH_TIPS).
-const POP_MORE = { w: 84, h: 30, pad: 18, wrap: 58, font: 15 };
+const POP_MORE = { w: 84, h: 30, pad: 18, wrap: 58, font: 15, t: { w: 128, h: 50, pad: 12, font: 22 } };   // t = the tab's size on TOUCH
 const popMoreText = P => typeof P.more === 'function' ? P.more() : P.more;
 function popMoreFlip(P) {   // swaps the short line and the long text; the card is laid out again
   if (!P._short) P._short = P.lines.slice();
@@ -914,11 +914,11 @@ function popChecks(list, cx, y) {
   ctx.restore();
 }
 // a coach's sticky note on a popup card (P.tip = { t, ico }): small, tilted, over the card's bottom-left corner. COACH_NOTE = size / look
-const COACH_NOTE = { w: 210, font: 16, lh: 19, wrap: 20, tilt: -0.06, ico: 15, paper: '#fff27a', ink: '#2a2418' };
+const COACH_NOTE = { w: 210, font: 16, lh: 19, wrap: 20, tilt: -0.06, ico: 15, paper: '#fff27a', ink: '#2a2418', popK: { lap: 1.2, touch: 1.6 } };   // popK = the popup's tip note scale (laptop / TOUCH)
 function popTipNote(P, c) {
   const T = P.tip; if (!T || !T.t) return;
-  const N = COACH_NOTE, ls = wrapLines(T.t, N.wrap), h = 40 + ls.length * N.lh, x = c.x - 40, y = c.y + c.h - h * 0.45;   // (hangs off the bottom-left corner, clear of the text and the check row)
-  ctx.save(); ctx.translate(x + N.w / 2, y + h / 2); ctx.rotate(N.tilt); ctx.translate(-N.w / 2, -h / 2);
+  const N = COACH_NOTE, k = TOUCH ? N.popK.touch : N.popK.lap, ls = wrapLines(T.t, N.wrap), h = 40 + ls.length * N.lh, x = Math.max(6 - PAD, c.x - 40 * k), y = Math.min(H - h * k - 6, c.y + c.h - h * k * 0.45);   // (hangs off the bottom-left corner, clear of the text and the check row)
+  ctx.save(); ctx.translate(x + N.w * k / 2, y + h * k / 2); ctx.rotate(N.tilt); ctx.scale(k, k); ctx.translate(-N.w / 2, -h / 2);
   ctx.fillStyle = 'rgba(0,0,0,0.22)'; ctx.fillRect(4, 5, N.w, h); ctx.fillStyle = N.paper; ctx.fillRect(0, 0, N.w, h);
   ctx.fillStyle = 'rgba(200,170,40,0.35)'; ctx.fillRect(N.w / 2 - 30, -8, 60, 16);   // (tape)
   if (T.ico && DOODLE[T.ico]) { ctx.save(); ctx.translate(22, 22); ctx.scale(N.ico / 2, N.ico / 2); ctx.lineJoin = ctx.lineCap = 'round'; ddSeed = 7919; try { DOODLE[T.ico]({ k: T.ico, c: "#3b3320", p: 1, seed: 7 }, 1, 1); } catch (e) {} ctx.restore(); }
@@ -928,8 +928,9 @@ function popTipNote(P, c) {
 }
 function popMoreTab(P, c) {   // the MORE / LESS tab, top right of the card c
   if (!P.more) return;
-  P.moreBtn = Object.assign(P.moreBtn || {}, { x: c.x + c.w - POP_MORE.w - POP_MORE.pad, y: c.y + POP_MORE.pad, w: POP_MORE.w, h: POP_MORE.h });
-  popBtnDraw = true; menuBtn(P.moreBtn, P.moreOn ? 'LESS' : 'MORE', RES.bright, POP_MORE.font); popBtnDraw = false;
+  const M = TOUCH ? POP_MORE.t : POP_MORE;
+  P.moreBtn = Object.assign(P.moreBtn || {}, { x: c.x + c.w - M.w - M.pad, y: c.y + M.pad, w: M.w, h: M.h });
+  popBtnDraw = true; menuBtn(P.moreBtn, P.moreOn ? 'LESS' : 'MORE', RES.bright, M.font); popBtnDraw = false;
 }
 const popMoreClick = (P, pt) => !!(P.more && P.moreBtn && inBtn(pt, P.moreBtn) && (popMoreFlip(P), true));
 function offPopClick(pt) {
@@ -1975,7 +1976,7 @@ function drawFA() {
     UI_BTNS.push(b);
     ctx.beginPath(); ctx.moveTo(b.x, b.y + b.h); ctx.lineTo(b.x + 2, b.y + 6); ctx.quadraticCurveTo(b.x + 3, b.y, b.x + 9, b.y); ctx.lineTo(b.x + b.w - 9, b.y); ctx.quadraticCurveTo(b.x + b.w - 3, b.y, b.x + b.w - 2, b.y + 6); ctx.lineTo(b.x + b.w, b.y + b.h); ctx.closePath();
     ctx.fillStyle = on ? '#fff3a0' : dim ? '#b9a98f' : '#f3e6c8'; ctx.fill(); ctx.strokeStyle = 'rgba(70,45,15,0.7)'; ctx.lineWidth = 1.5; ctx.stroke();
-    ctx.fillStyle = dim ? 'rgba(70,55,30,0.45)' : '#3a2410'; ctx.font = 'bold 14px monospace'; ctx.textAlign = 'center'; ctx.textBaseline = 'middle'; ctx.fillText(t.pos, b.x + b.w / 2, b.y + 13);
+    ctx.fillStyle = dim ? 'rgba(70,55,30,0.45)' : '#3a2410'; ctx.textAlign = 'center'; ctx.textBaseline = 'middle'; uiText(t.pos, b.x + b.w / 2, b.y + 13, b.w - 4, 24, 14, 1);
   });
   const pg = list.slice(F.page * OFFSEASON.perPage, (F.page + 1) * OFFSEASON.perPage);
   cardOrder(pg.length).forEach(i => {
@@ -1997,7 +1998,7 @@ function drawFA() {
   });
   if (pages > 1) {
     ROSTER_ARROWS.forEach((b, i) => menuBtn(b, i ? '▸' : '◂', RES.bright, 30));
-    ctx.font = 'bold 16px monospace'; ctx.fillStyle = RES.dim; ctx.textAlign = 'center'; ctx.textBaseline = 'middle'; ctx.fillText(`PAGE ${F.page + 1} / ${pages}`, W / 2, 620);
+    ctx.fillStyle = RES.dim; ctx.textAlign = 'center'; ctx.textBaseline = 'middle'; uiText(`PAGE ${F.page + 1} / ${pages}`, W / 2, 620, 300, 30, 16, 1);
   }
   OFF_ROSTER_BTN.w = 160; menuBtn(OFF_ROSTER_BTN, 'ROSTER', RES.bright, 22); menuBtn(TR_SUG_BTN, 'SUGGESTIONS', RES.bright, 20);   // (ROSTER is narrowed here: the cap meter sits beside it, FA_CAP_BOX)
   if (F.browse) menuBtn(BACK_BTN, '', RES.bright, 22, backArrow); else menuBtn(MENU_NEXT, OFF.draftDone ? 'NEXT ▸' : 'DRAFT ▸', IN_GAME_PAPER.green);
@@ -2519,7 +2520,7 @@ function drawDraftCell(c, r) {
   ctx.save(); ctx.beginPath(); ctx.rect(b.x, by, b.w, bh); ctx.clip();
   if (e.p) {
     drawPortrait(e.p, b.x + 30, cy + 20, 1.5, e.k);
-    ctx.fillStyle = RES.line; ctx.textAlign = 'left'; ctx.textBaseline = 'middle'; ctx.font = 'bold 13px monospace'; ctx.fillText(e.p.short || e.p.name, b.x + 58, cy - 24, b.w - 62);
+    ctx.fillStyle = RES.line; ctx.textAlign = 'left'; ctx.textBaseline = 'middle'; uiText(e.p.short || e.p.name, b.x + 58, cy - 24, b.w - 62, 20, 13, 1, undefined, b.w - 62);
     if (e.p.call && scoutsOn()) scoutStamp(b.x + b.w - 30, cy + 22, e.p.call, e.p.callS, 0.62);   // (your scout's stamp)
     ctx.font = 'bold 17px monospace'; ctx.fillText(e.p.tag, b.x + 58, cy - 2);
     drawStar(b.x + 66, cy + 22, 8, '#ffd23f', '#8a5a00', 1.5);
@@ -2532,7 +2533,7 @@ function drawDraftCell(c, r) {
       ctx.fillStyle = RES.line; ctx.font = 'bold 14px monospace';
       ctx.globalAlpha = 0.6 + 0.4 * Math.sin(performance.now() / 260);
       ctx.fillText(mine ? 'YOUR' : 'ON THE', b.x + 34 + (b.w - 34) / 2, cy - 9); ctx.fillText(mine ? 'PICK' : 'CLOCK', b.x + 34 + (b.w - 34) / 2, cy + 9); ctx.globalAlpha = 1;
-    } else if (e.skip) { ctx.fillStyle = RES.dim; ctx.font = 'bold 13px monospace'; ctx.fillText(mine ? 'PASSED' : 'NO PICK', cx, by + bh - 12); }
+    } else if (e.skip) { ctx.fillStyle = RES.dim; uiText(mine ? 'PASSED' : 'NO PICK', cx, by + bh - 12, b.w - 8, 22, 13, 1); }
   }
   ctx.restore();
   ctx.strokeStyle = mine ? '#1f8a3b' : hov ? RES.gold : RES.line; ctx.lineWidth = mine ? 3.5 : hov ? 3 : 1.5; ctx.strokeRect(b.x, b.y, b.w, b.h);
@@ -2591,7 +2592,7 @@ function drawDraft0() {
   list.slice(D.page * OFFSEASON.perPage, (D.page + 1) * OFFSEASON.perPage).forEach((p, i) => { rosterCard(p, ROSTER_CARDS[i], me, null, `${fmtM(p.salary)} ${p.years}Y`); if (recN.includes(p.name)) draftRecRing(ROSTER_CARDS[i], i); if (p.flag && scoutsOn()) scoutBadge(ROSTER_CARDS[i], p.flag); else if (p.warn && scoutsOn()) scoutBadge(ROSTER_CARDS[i], 'warn', p.warn); if (p.call && scoutsOn()) scoutStamp(ROSTER_CARDS[i].x + ROSTER_CARDS[i].w - 48, ROSTER_CARDS[i].y + 34, p.call, p.callS, 0.8); });
   if (pages > 1) {
     ROSTER_ARROWS.forEach((b, i) => menuBtn(b, i ? '▸' : '◂', RES.bright, 30));
-    ctx.font = 'bold 16px monospace'; ctx.fillStyle = RES.dim; ctx.textAlign = 'center'; ctx.textBaseline = 'middle'; ctx.fillText(`SCREEN ${D.page + 1} / ${pages}`, W / 2, 620);
+    ctx.fillStyle = RES.dim; ctx.textAlign = 'center'; ctx.textBaseline = 'middle'; uiText(`SCREEN ${D.page + 1} / ${pages}`, W / 2, 620, 300, 30, 16, 1);
   }
   offCapBar();
   menuBtn(MENU_NEXT, D.turn ? 'SKIP\nROUND ▸' : 'DRAFT\nBOARD ▸', IN_GAME_PAPER.green);
@@ -2616,10 +2617,10 @@ function drawDraftPage(p) {
   if (p.drafted) return;   // (a pick already made: just his card)
   const spot = faHasSpot(me, p), can = !p.scout && D.scouts > 0, mine = spot && D.turn;
   menuBtn(DRAFT_SCOUT_BTN, p.scout ? 'SCOUTED' : `SCOUT\n${D.scouts} LEFT`, can ? RES.bright : CARD_GRAY, 20, null, can);
-  if (scoutsOn() && p.flag) { ctx.font = 'bold 14px monospace'; ctx.textAlign = 'left'; ctx.textBaseline = 'middle'; ctx.fillStyle = RES.line; ctx.fillText(p.flag === 'gen' ? 'SCOUT REPORT: GENERATIONAL' : 'SCOUT REPORT: UNDERRATED', DRAFT_SCOUT_BTN.x, DRAFT_SCOUT_BTN.y - 20, 480); }   // (just the report, above the SCOUT button: the scout's read range was a tip running under the panel)
+  if (scoutsOn() && p.flag) { ctx.textAlign = 'left'; ctx.textBaseline = 'middle'; ctx.fillStyle = RES.line; uiText(p.flag === 'gen' ? 'SCOUT REPORT: GENERATIONAL' : 'SCOUT REPORT: UNDERRATED', DRAFT_SCOUT_BTN.x, DRAFT_SCOUT_BTN.y - 20, 480, 26, 14, 1, undefined, 480); }   // (just the report, above the SCOUT button: the scout's read range was a tip running under the panel)
   if (scoutsOn() && p.call) scoutStamp(DRAFT_SCOUT_BTN.x - 60, DRAFT_SCOUT_BTN.y + DRAFT_SCOUT_BTN.h / 2, p.call, p.callS, 1.1);   // (BOOM / BUST stamp beside the SCOUT button)
   menuBtn(DRAFT_PICK_BTN, D.turn ? `DRAFT\n${fmtM(p.salary)} / ${p.years}Y` : 'NOT YOUR\nPICK YET', mine ? IN_GAME_PAPER.green : CARD_GRAY, 19, null, mine);
-  if (!spot) { ctx.font = 'bold 14px monospace'; ctx.textAlign = 'left'; ctx.textBaseline = 'middle'; ctx.fillStyle = '#c81b1b'; ctx.fillText('NO ROSTER SPOT: BACK, THEN ROSTER > DROP', 130, 660); }
+  if (!spot) { ctx.textAlign = 'left'; ctx.textBaseline = 'middle'; ctx.fillStyle = '#c81b1b'; uiText('NO ROSTER SPOT: BACK, THEN ROSTER > DROP', 130, 660, 600, 30, 14, 1); }
 }
 function draftClick(pt) {
   const D = OFF.draft, me = season.team;
@@ -2823,7 +2824,9 @@ function boardMock(C) {
 const DB = { tab: 0, pos: 'ALL', page: 0, sel: null, mock: null, back: 'staff' };
 const DB_TABS = [{ x: 60, y: 104, w: 150, h: 44 }, { x: 218, y: 104, w: 150, h: 44 }, { x: 376, y: 104, w: 150, h: 44 }], DB_TAB_N = ['BIG BOARD', 'MOCK DRAFT', 'REPORTS'], DB_POS = ['ALL', 'QB', 'RB', 'WR', 'TE', 'OL', 'DL', 'LB', 'CB', 'S'];
 const DB_CHIPS = DB_POS.map((g, i) => ({ x: 544 + i * 68, y: 104, w: 62, h: 44 })), DB_ROWS = [];
-const dbRow = i => DB_ROWS[i] || (DB_ROWS[i] = { x: 60, y: 160 + i * 42, w: 1160, h: 38 });
+const DB_GEO = { lap: { y0: 160, step: 42, h: 38, sh: 30, k: 1 }, touch: { rows: 8, y0: 160, step: 56, h: 52, sh: 42, k: 1.3 } };   // board rows: first y, px apart, height, SCOUT button height, type scale; touch = fewer, taller rows (it pages)
+const dbGeo = () => TOUCH ? DB_GEO.touch : DB_GEO.lap, dbPer = () => TOUCH ? DB_GEO.touch.rows : BOARD.rows;
+const dbRow = i => DB_ROWS[i] || (DB_ROWS[i] = { x: 60, y: dbGeo().y0 + i * dbGeo().step, w: 1160, h: dbGeo().h });
 const DB_PREV = { x: 500, y: 640, w: 90, h: 52 }, DB_NEXT = { x: 690, y: 640, w: 90, h: 52 };
 function dboardOpen(back) { DB.back = back; DB.sel = null; DB.page = 0; DB.mock = null; results.screen = 'dboard'; }
 function dboardRows(C) {   // what the open tab lists: [{ p, rk, pick }]
@@ -2860,36 +2863,36 @@ function drawDBoard() {
   if (scoutsOn()) drawDbScouts();
   if (DB.tab === 2) { drawDbReports(C); menuBtn(BACK_BTN, '', RES.bright, 22, backArrow); return; }
   DB_CHIPS.forEach((b, i) => menuBtn(b, DB_POS[i], DB.pos === DB_POS[i] ? SEL : RES.bright, 16, i ? bb => { ctx.fillStyle = POS_COL[DB_POS[i]]; ctx.fillRect(bb.x + 6, bb.y + bb.h - 8, bb.w - 12, 3); } : null));
-  const rows = dboardRows(C), per = BOARD.rows, pages = Math.max(1, Math.ceil(rows.length / per));
+  const rows = dboardRows(C), per = dbPer(), pages = Math.max(1, Math.ceil(rows.length / per));
   DB.page = Math.min(DB.page, pages - 1);
   if (!rows.length) { ctx.fillStyle = RES.dim; ctx.font = 'bold 22px monospace'; ctx.textAlign = 'center'; ctx.fillText('NOBODY HERE', W / 2, 360); }
   rows.slice(DB.page * per, DB.page * per + per).forEach((e, i) => {
     const p = e.p, own = e.pick && e.pick.k === me;
     menuBtn(dbRow(i), '', own ? SEL : RES.bright, 16, b => {
-      const cy = b.y + b.h / 2 + 1, d = p.bd.r && e.rk ? p.bd.r - e.rk : 0, [lo, hi] = boardRange(me, p);
-      ctx.textBaseline = 'middle'; ctx.textAlign = 'left'; ctx.fillStyle = b.ink; ctx.font = 'bold 20px monospace';
-      if (e.pick) { ctx.fillText(`#${e.pick.n}`, b.x + 12, cy); drawLogo(e.pick.k, b.x + 86, cy - 1, 30); ctx.font = 'bold 13px monospace'; ctx.fillText(e.pick.k + (e.pick.o !== e.pick.k ? ` (${e.pick.o})` : ''), b.x + 106, cy, 90); }
+      const cy = b.y + b.h / 2 + 1, d = p.bd.r && e.rk ? p.bd.r - e.rk : 0, [lo, hi] = boardRange(me, p), K = dbGeo().k, fK = n => `bold ${Math.round(n * K)}px monospace`;
+      ctx.textBaseline = 'middle'; ctx.textAlign = 'left'; ctx.fillStyle = b.ink; ctx.font = fK(20);
+      if (e.pick) { ctx.fillText(`#${e.pick.n}`, b.x + 12, cy); drawLogo(e.pick.k, b.x + 86, cy - 1, 30); uiText(e.pick.k + (e.pick.o !== e.pick.k ? ` (${e.pick.o})` : ''), b.x + 106, cy, 100, b.h - 4, 13, 1, undefined, 90); }
       else {
         ctx.fillText(String(e.rk), b.x + 14, cy);
-        ctx.font = 'bold 15px monospace'; ctx.fillStyle = d > 0 ? '#2e8b57' : d < 0 ? '#c81b1b' : RES.dim; ctx.fillText(d > 0 ? `▲${d}` : d < 0 ? `▼${-d}` : '-', b.x + 76, cy);
+        ctx.font = fK(15); ctx.fillStyle = d > 0 ? '#2e8b57' : d < 0 ? '#c81b1b' : RES.dim; ctx.fillText(d > 0 ? `▲${d}` : d < 0 ? `▼${-d}` : '-', b.x + 76, cy);
       }
-      ctx.fillStyle = POS_COL[p.group] || RES.line; ctx.fillRect(b.x + 204, cy - 12, 50, 23);
-      ctx.fillStyle = '#ffffff'; ctx.font = 'bold 15px monospace'; ctx.textAlign = 'center'; ctx.fillText(p.tag, b.x + 229, cy);
-      ctx.textAlign = 'left'; ctx.fillStyle = b.ink; ctx.font = 'bold 18px monospace'; ctx.fillText(p.name.toUpperCase(), b.x + 268, cy, 250);
-      if (p.flag && scoutsOn()) { ctx.font = 'bold 12px monospace'; ctx.fillStyle = p.flag === 'gen' ? RES.gold : '#2e8b57'; ctx.fillText(p.flag === 'gen' ? 'GEN' : 'UNDER', b.x + 526, cy); }
-      ctx.font = 'bold 13px monospace'; ctx.fillStyle = RES.dim; ctx.fillText(boardSchool(p), b.x + 574, cy, 190);
+      ctx.fillStyle = POS_COL[p.group] || RES.line; ctx.fillRect(b.x + 204, cy - 12 * K, 50, 23 * K);
+      ctx.fillStyle = '#ffffff'; ctx.font = fK(15); ctx.textAlign = 'center'; ctx.fillText(p.tag, b.x + 229, cy, 46);
+      ctx.textAlign = 'left'; ctx.fillStyle = b.ink; ctx.font = fK(18); ctx.fillText(p.name.toUpperCase(), b.x + 268, cy, 250);
+      if (p.flag && scoutsOn()) { ctx.fillStyle = p.flag === 'gen' ? RES.gold : '#2e8b57'; uiText(p.flag === 'gen' ? 'GEN' : 'UNDER', b.x + 526, cy, 44, b.h - 4, 12, 1); }
+      ctx.fillStyle = RES.dim; uiText(boardSchool(p), b.x + 574, cy, 200, b.h - 4, 13, 1, undefined, 190);
       starsRow(b.x + 786, cy, p.stars, 8); potRow(b.x + 786, cy, p.stars, hi, 8);
-      ctx.fillStyle = b.ink; ctx.font = 'bold 13px monospace'; ctx.fillText(`${lo === hi ? `POT ${lo}` : `POT ${lo}-${hi}`}${p.rep ? ' ✓' : ''}`, b.x + 880, cy);
+      ctx.fillStyle = b.ink; uiText(`${lo === hi ? `POT ${lo}` : `POT ${lo}-${hi}`}${p.rep ? ' ✓' : ''}`, b.x + 880, cy, 104, b.h - 4, 13, 1);
       dbSpark(b.x + 990, b.y + 8, scoutsOn() ? 62 : 144, b.h - 16, p.bd.h);
     });
     if (scoutsOn() && !boardLive(C)) { const sb = dbScoutBtn(i), st = p.rep ? 'REPORT' : p.scQ ? '⏱ OUT' : scoutUsed(scoutSide(p)) >= scoutSlots(scoutSide(p)) ? 'FULL' : 'SCOUT';
       menuBtn(sb, st, st === 'REPORT' ? '#6cc070' : st === 'SCOUT' ? '#ffd23f' : CARD_GRAY, 13, null, st === 'SCOUT' || st === 'REPORT'); }
   });
   if (pages > 1) { menuBtn(DB_PREV, '◂', RES.bright, 26); menuBtn(DB_NEXT, '▸', RES.bright, 26); }
-  ctx.font = 'bold 16px monospace'; ctx.fillStyle = RES.dim; ctx.textAlign = 'center'; ctx.textBaseline = 'middle'; ctx.fillText(`${DB.page + 1} / ${pages}`, W / 2, 667);
+  ctx.fillStyle = RES.dim; ctx.textAlign = 'center'; ctx.textBaseline = 'middle'; uiText(`${DB.page + 1} / ${pages}`, W / 2, 667, 200, 30, 16, 1);
   menuBtn(BACK_BTN, '', RES.bright, 22, backArrow);
 }
-const DB_SBTN = [], dbScoutBtn = i => DB_SBTN[i] || (DB_SBTN[i] = { x: 1120, y: 164 + i * 42, w: 92, h: 30 });   // (a row's SCOUT button, inside the 38 px row)
+const DB_SBTN = [], dbScoutBtn = i => DB_SBTN[i] || (DB_SBTN[i] = { x: 1120, y: dbGeo().y0 + (dbGeo().h - dbGeo().sh) / 2 + i * dbGeo().step, w: 92, h: dbGeo().sh });   // (a row's SCOUT button, inside the 38 px row)
 const DB_SCARD = { off: { x: 820, y: 618, w: 210, h: 86 }, def: { x: 1040, y: 618, w: 210, h: 86 } };
 function drawDbScouts() {   // your two scouts, bottom right: face, stars, trait sticker, who he is watching, slots left
   const S = scoutsOf(season.team);
@@ -2952,7 +2955,7 @@ function dboardClick(pt) {
   if (DB.tab === 2) { const L = C.pool.filter(p => p.rep); for (let i = 0; i < 11; i++) if (L[i] && inBtn(pt, dbRepRow(i))) { DB.rp = i; return; } return; }
   const c = DB_CHIPS.findIndex(b => inBtn(pt, b));
   if (c >= 0) { DB.pos = DB_POS[c]; DB.page = 0; return; }
-  const rows = dboardRows(C), per = BOARD.rows, pages = Math.max(1, Math.ceil(rows.length / per));
+  const rows = dboardRows(C), per = dbPer(), pages = Math.max(1, Math.ceil(rows.length / per));
   if (pages > 1 && inBtn(pt, DB_PREV)) { DB.page = (DB.page - 1 + pages) % pages; return; }
   if (pages > 1 && inBtn(pt, DB_NEXT)) { DB.page = (DB.page + 1) % pages; return; }
   for (let i = 0; i < per; i++) if (inBtn(pt, dbRow(i))) {

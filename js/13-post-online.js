@@ -1814,7 +1814,7 @@ function drawChangelog(P) {
   ctx.font = 'bold 36px monospace'; ctx.fillText(P.head || `CHANGELOG ${P.title}`, W / 2, c.y + 58, c.w - 60);
   if (P.head && !dm) popHeadIco(P, W / 2, c.y + 58, Math.min(ctx.measureText(P.head).width, c.w - 60));   // (a scrolling popup's header doodle; never the changelog)
   if (dm) popDemoDraw(P);   // (the tier tag, the looping demo, the tier strip: 12's popup demos)
-  else { ctx.font = 'bold 15px monospace'; ctx.fillStyle = RES.dim; ctx.fillText(P.max ? 'SCROLL FOR MORE  -  ESC CLOSES' : 'ESC CLOSES', W / 2, c.y + 100); }
+  else { ctx.fillStyle = RES.dim; uiText(P.max ? 'SCROLL FOR MORE  -  ESC CLOSES' : 'ESC CLOSES', W / 2, c.y + 100, 600, 26, 15, 1); }
   ctx.save(); ctx.beginPath(); ctx.rect(v.x, v.y, v.w, v.h); ctx.clip();
   ctx.textAlign = dm ? 'center' : 'left';
   P.lines.forEach((l, k) => {
@@ -1872,7 +1872,7 @@ function drawStartStill() {   // (what drawStart bakes: never anything that chan
   ctx.fillStyle = 'rgba(80,140,210,0.35)'; for (let y = t.y + 40; y < t.y + t.h - 6; y += 30) ctx.fillRect(t.x + 6, y, t.w - 12, 1.5);
   ctx.fillStyle = RES.line; ctx.textAlign = 'center'; ctx.textBaseline = 'middle';
   titleStamp(cx, cy);   // (the logo: PAPER PASSER stamped in worn red ink, as the cold open stamps it)
-  ctx.font = 'bold 24px monospace'; ctx.fillStyle = '#c0392b'; ctx.fillText('★ FOOTBALL ★', cx, cy + 46);
+  const k = t.h / 160; ctx.font = `bold ${Math.round(24 * k)}px monospace`; ctx.fillStyle = '#c0392b'; ctx.fillText('★ FOOTBALL ★', cx, cy + 46 * k);
   ctx.restore();
 }
 function drawStartBtns() {
@@ -1896,7 +1896,7 @@ function drawStartBtns() {
     ctx.fillStyle = RES.line; ctx.font = 'bold 20px monospace'; ctx.textAlign = 'center'; ctx.textBaseline = 'middle'; ctx.fillText('NO HIGHLIGHTS SAVED YET', W - 225, H - 120); ctx.restore();
   }
 }
-function titleStamp(cx, cy) { qsStamp(cx, cy - 12, 'PAPER PASSER', '#c0392b', -0.005, 1, 60, { distress: 7 }); }   // (centre of the title sheet, inside its own tilt)
+function titleStamp(cx, cy) { const k = START_TITLE.h / 160; qsStamp(cx, cy - 12 * k, 'PAPER PASSER', '#c0392b', -0.005, 1, Math.round(60 * k), { distress: 7 }); }   // (centre of the title sheet, inside its own tilt; scaled to the sheet's height)
 const MENU_HL_BTN = { x: W - 244, y: H - 80, w: 214, h: 56 }, BUILD_STAMP = '2026-12-03 AIM-64';   // (rb.qcI / qb.bpI = the pre-snap blitz call)   // (qb.ceX / ceY synced)   // (rush / block move looks: rlk / rlt / rld in snapshots)   // (defensive calls: new coverage names + dsgFake in snapshots)   // (side-view celebrations port)   // (an announcer line carries n = its name variant)   // (announcer lines travel by index, so new line tables need matching builds; the host decides the lobby's teams, step-clock stamps, key presses on both channels, each device's own camera, field presses as world spots)
 let hlFlash = -1e9;   // when the main menu's HIGHLIGHT button was last clicked
 let quickMenu = false;   // QUICK PLAY (START_BTNS.ex) drop down: EXHIBITION / 1V1 / ONLINE take the place of FRANCHISE / CAREER / TUTORIAL (same buttons, same size)

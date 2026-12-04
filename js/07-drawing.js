@@ -3223,6 +3223,7 @@ function slColP(p) {
   const rm = SL.rm; for (let j = 0; j < rm.length; j++) { const i = rm[j]; if (ppl[i] && ppl[i].s === s && !ppl[i].ez) slHitTest(p, i, ppl[i]); }   // (anyone off his home spot: a walk, a cameraman)
 }
 function slPropTest(p, j, P) {   // a prop's collider (oval, or a box): he is slid off it; it rocks, or tips over when he hits it fast
+  if (p.fmTo || p.fgTo) return;   // (a man jogging to his spot goes round props, never pushed back off his path)
   const r = SL.R[j]; if (r && r.k === 3 && SL.now >= r.t0 && SL.now < r.t1) return;
   const cy = P.y - FOOT, dx = p.x - P.x, dy = p.y - cy;
   if (P.bx) {
@@ -3250,6 +3251,7 @@ function slHitTest(p, i, P) {
   const c = SIDELINE.col[P.k] || SIDELINE.col[3], b0 = SIDELINE.body, z = FIGURE.grow * P.z, cx = SL_P.x, cy = SL_P.y, f = SL_P.f;
   const safe = slSafeMover(p);
   if (SL.dead || safe) slSteer(p, cx, cy, (c.along * z + b0) * YD, (c.across * z + b0) * YD, safe);   // (a slow man or a jog on / off steers round people even in a live ball)
+  if (p.fmTo || p.fgTo) return;   // (a man jogging to his spot only steers round people: a push back out of bounds every step would undo his jog for good)
   if (slPush(p, P.ez ? -1 : P.s, cx, cy, (c.along * z + b0) * YD, (c.across * z + b0) * YD)) { slBump(i, P, slSp, -slNx, -slNy, p); return; }
   if (P.k <= SLK.BOX) { const r = (SIDELINE.poleR + b0) * YD; if (slPush(p, P.s, cx + f * slPoleOff(P), cy, r, r)) slBump(i, P, slSp, -slNx, -slNy, p); }   // (the thin pole in front of him)
 }
@@ -10606,6 +10608,8 @@ function afHandStart(p, a) {   // (latched once on the action: where its two han
   const ok = p.afHAt != null && p.afH0x != null && p.afH1x != null && Math.abs(lookNow() - p.afHAt) < 250;
   a.ahT = a.t || 0; a.ah0x = ok ? p.afH0x : 9; a.ah0y = ok ? p.afH0y : -14; a.ah1x = ok ? p.afH1x : 11; a.ah1y = ok ? p.afH1y : -6;
 }
+// the man being painted: his packed gear (GEAR, set by drawPlayer around drawPlayer0; 0 = none) and whether this arm is his far one (one-arm gear skips it)
+let GEAR_D = 0, GEAR_FAR = false;
 function drawArm(t, skin, sx, sy, a, l1, bend, l2, glove = 4.4) {
   if (AF_LIMB.on) {   // (a player's own paint only: trailing a fast turn, reaching wide in a tackler's gather, tucked tight in a brace)
     a += AF_LIMB.lag; if (AF_LIMB.wide) a += wrapAngle(ANIM_FIX.react.gather.reach - a) * AF_LIMB.wide; if (AF_LIMB.tight) bend *= 1 + AF_LIMB.tight;
@@ -10615,14 +10619,22 @@ function drawArm(t, skin, sx, sy, a, l1, bend, l2, glove = 4.4) {
   ctx.save();
   ctx.translate(sx, sy); ctx.rotate(a);
   if (DP.lv) dpBox(-1, -2, l1 + 4, 4);                                   // (doodle: the upper arm's pencil edge)
-  ctx.fillStyle = skin;          ctx.fillRect(2, -1.7, l1 + 1, 3.4);    // biceps / triceps
+  const g = GEAR_D, gS = g ? gearBit(g, 'sleeve') : 0, gSl = gS === 2 || (gS === 1 && !GEAR_FAR), gC = GEAR.col;
+  const gSk = gSl ? (g & (3 << 8)) === 0 ? t.jersey : (g & (3 << 8)) === (1 << 8) ? gC.black : gC.white : skin, gT = g && !gSl && !plLod ? gearBit(g, 'tat') : 0;   // (arm sleeve over the skin; tattoos only on a bare arm)
+  ctx.fillStyle = gSk;           ctx.fillRect(2, -1.7, l1 + 1, 3.4);    // biceps / triceps
+  if (gT >= 2) { ctx.fillStyle = gC.tat; ctx.fillRect(3.6, -1.2, 1.6, 1.7); ctx.fillRect(5.6, -0.2, 1.3, 1.1); if (l1 > 3.5) ctx.fillRect(3.2 + l1 * 0.75, -1.1, 1, 1.4); }   // (upper-arm tattoo: a few pencil marks a shade darker)
   ctx.fillStyle = t.jersey;      ctx.fillRect(-1, -2, 5, 4);            // sleeve
   dpStreak(2.5, -1.1, l1, 0.7);
   ctx.translate(3 + l1, 0); ctx.rotate(bend);
   if (DP.lv) { dpBox(-0.6, -1.4, l2 + 0.6, 2.8); if (DP.lv >= 3) dpBox(l2 - 0.5, -glove / 2, glove, glove); }   // (forearm; QUALITY: the glove too)
-  ctx.fillStyle = skin;          ctx.fillRect(-0.6, -1.4, l2 + 0.6, 2.8);   // forearm
+  ctx.fillStyle = gSk;           ctx.fillRect(-0.6, -1.4, l2 + 0.6, 2.8);   // forearm
+  if (gT === 1 || gT === 3) { ctx.fillStyle = gC.tat; ctx.fillRect(0.9, -1, 1.5, 1.5); ctx.fillRect(l2 * 0.55, -0.4, 1.6, 0.9); }   // (forearm tattoo)
   if (!plLod) { ctx.fillStyle = 'rgba(0,0,0,0.18)'; ctx.fillRect(-1.2, -1.5, 2.2, 3); }   // elbow
-  ctx.fillStyle = t.glove;       ctx.fillRect(l2 - 0.5, -glove / 2, glove, glove);
+  const gW = g ? gearBit(g, 'wrist') : 0, gG = g ? gearBit(g, 'glove') : 0;
+  if (gW && (gW === 2 || gW === 4 || !GEAR_FAR)) { ctx.fillStyle = gW <= 2 ? gC.white : t.jersey; ctx.fillRect(l2 - 1.9, -1.55, 1.5, 3.1); }   // (wrist tape / wristband)
+  ctx.fillStyle = gG === 0 ? t.glove : gG === 1 ? skin : gG === 2 ? gC.white : gG === 3 ? gC.black : t.glove;
+  ctx.fillRect(l2 - 0.5, -glove / 2, glove, glove);
+  if (gG === 4) { ctx.fillStyle = gC.white; ctx.fillRect(l2 - 0.5, 0, glove, glove / 2); }   // (two-tone glove: a white palm half)
   if (ARM_NOTE) ARM_NOTE.push(ctx.getTransform().transformPoint(new DOMPoint(l2 + glove / 2 - 0.5, 0)));   // (a grounded man's hands as drawn: his get-up starts its arms from them)
   ctx.restore();
   // the arm comes out from under the shoulder pad: a pad cap over the joint
@@ -10654,8 +10666,10 @@ function drawLeg(t, hx, hy, a, bend, tip) {
   ctx.fillStyle = t.pants;            ctx.fillRect(-2.5, -0.6, 5, 2.6);     // knee / lower pant leg
   if (!plLod) { ctx.fillStyle = 'rgba(0,0,0,0.15)'; ctx.fillRect(-2.5, -0.6, 5, 1.3); }   // knee crease
   ctx.fillStyle = t.sock;             ctx.fillRect(-2.5, 2, 5, 3);          // shin
-  ctx.fillStyle = t.shoe || '#111';
+  const gK = GEAR_D ? gearBit(GEAR_D, 'cleat') : 0;
+  ctx.fillStyle = gK === 1 ? GEAR.col.white : gK === 2 ? GEAR.col.black : t.shoe || '#111';
   if (tip) ctx.fillRect(-1.5, 5, 3.5, 3.5); else ctx.fillRect(-2.5, 5, 6.5, 2);   // shoe, toe forward
+  if (gK === 3) { ctx.fillStyle = GEAR.col.white; ctx.fillRect(-2.5, 3.6, 5, 1.6); }   // (high-top cleat: the tape spat over the ankle)
   ctx.restore();
 }
 
@@ -12348,7 +12362,8 @@ function drawPlayer(p) {
   const f0 = p.face, x0 = p.x, y0 = p.y, z0 = p.z, sh = afSnapOff(p), dz = tlDiveK(p, TACKLE_LOOK.diveDown);
   if (sh) { p.x += AFX.ox; p.y += AFX.oy; p.z = (p.z || 0) + AFX.oz; }
   if (dz) p.z = (p.z || 0) * (1 - dz);   // (a low diver's tackle: drawn down onto the turf, not hanging at the carrier's waist)
-  try { return drawPlayer0(p); } finally { p.face = f0; if (sh) { p.x = x0; p.y = y0; } if (sh || dz) p.z = z0; AF_LIMB.on = false; AF_HAND.p = null; AF_LIMB.lag = AF_LIMB.wide = AF_LIMB.tight = 0; }
+  const gd0 = GEAR_D, gf0 = GEAR_FAR; GEAR_D = p.gear | 0; GEAR_FAR = false;
+  try { return drawPlayer0(p); } finally { GEAR_D = gd0; GEAR_FAR = gf0; p.face = f0; if (sh) { p.x = x0; p.y = y0; } if (sh || dz) p.z = z0; AF_LIMB.on = false; AF_HAND.p = null; AF_LIMB.lag = AF_LIMB.wide = AF_LIMB.tight = 0; }
 }
 // drawPlayer0's old closures as top-level functions. Each reads a per-call scratch object (DPQ_*) filled at its call site and
 // destructured on its first line, so a drawPlayer re-entered from inside (a coach drawn by celebAfter) never sees the outer call's values change. Same code, same order.
@@ -12817,6 +12832,11 @@ function dpUpperBody(DQ_) {
   ctx.fillStyle = skin;
   ctx.fillRect(3.5, hy - 1, 4, 5.5);
   if (look && look.beard) { ctx.fillStyle = look.hair; ctx.fillRect(3.5, hy + 2.8, 4, 1.7); }
+  if (GEAR_D) {   // (GEAR: his portrait's eye black under the eye, the visor across the eye slot)
+    const eb = gearBit(GEAR_D, 'eb'), vz = gearBit(GEAR_D, 'visor');
+    if (eb) { ctx.fillStyle = GEAR.col.eb; ctx.fillRect(eb === 5 ? 6 : 4.6, hy + 0.7, eb === 3 ? 1.4 : eb === 5 ? 1.5 : 2.8, eb === 2 ? 1.3 : 0.8); }
+    if (vz) { ctx.fillStyle = vz === 2 ? GEAR.col.smoke : GEAR.col.clear; ctx.fillRect(3.5, hy - 1.2, 4.6, 1.9); }
+  }
   ctx.restore();
   if (yawCam > 0.75) {   // turned toward the camera: the visor fully shows, and the face fills it (his skin behind the cage, not the shell's colour)
     const u = Math.min(1, (yawCam - 0.75) / (NECK.max - 0.75));
@@ -13384,7 +13404,7 @@ function drawPlayer0(p) {
 
   if (sideArm && striding && !p.hasBall && !stArms && !rlA) {   // (rlArms draws both arms: no third one)
     // far arm, swinging opposite the near one, half hidden behind the body
-    drawArm(t, '#a8734b', -1, -9 + bob, Math.PI / 2 - s * pump, 2.5, -1.1 + s * 0.3, 3.5, 3);
+    GEAR_FAR = true; drawArm(t, '#a8734b', -1, -9 + bob, Math.PI / 2 - s * pump, 2.5, -1.1 + s * 0.3, 3.5, 3); GEAR_FAR = false;
   }
   const cSide = !!(cq && cq.cel && (cq.cel.sv || (cq.tv || 0) > 0.5));   // (a front one turning in / out: the far arm swaps behind the jersey at tv 0.5, where it sits at the jersey's edge)
   if (cSide) celebArms(t, skin, cq, 'far');   // (side-view celebration: the far arm behind the jersey)   // view this frame: 0 = front, 1 = side (a pure function of the pose, never stored)
@@ -13392,6 +13412,9 @@ function drawPlayer0(p) {
   const tw = (FIGURE.torso + (FS.torso - FIGURE.torso) * tv) * bwT, pw = (FIGURE.pads + (FS.pads - FIGURE.pads) * tv) * bwT, trx = (FIGURE.trim + (FS.trim - FIGURE.trim) * tv) * bwT;   // (jersey / pad half-widths)
   const numK = Math.max(0, 1 - tv / FS.numAt);
   if (DP.lv) dpBox(-tw, -9 + bob, tw * 2, 12, true);   // (doodle: the torso's pencil edge)
+  if ((GEAR_D & (1 << GEAR.bits.towel[0])) && tv > 0.4 && !plLod) {   // (GEAR towel: off the back of the waistband, under the jersey's hem, swinging with his stride)
+    ctx.save(); ctx.translate(-tw * 0.75, 1.6 + bob); ctx.rotate(0.22 + s * 0.3); ctx.fillStyle = GEAR.col.white; ctx.fillRect(-1.3, 0, 2.6, 6.2); ctx.restore();
+  }
   ctx.fillStyle = t.jersey;
   ctx.fillRect(-tw, -9 + bob, tw * 2, 12);
   ctx.fillStyle = 'rgba(0,0,0,0.35)';

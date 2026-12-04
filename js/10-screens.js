@@ -700,6 +700,46 @@ function flickTick(S, max, now, ease) {
   for (const t of ['pointercancel', 'lostpointercapture', 'touchcancel']) window.addEventListener(t, end, true);
   window.addEventListener('touchend', e => { if (!e.touches.length) setTimeout(end, 0); }, true);   // (after the owner's own release had its turn)
   window.addEventListener('pointerup', () => setTimeout(end, 0), true); }
+// --- menu text fit: small menu text set larger on phones. uiText draws a line where the laptop drew it (same font, spot and size: no pixel moves there);
+// on TOUCH it starts at size x touchK (at least floorTouch when that is near) and fits the box (x, y = the laptop's anchor, read with ctx's textAlign / textBaseline;
+// w x h around it): up to `lines` lines, then a smaller size, never under the laptop's own (the scan lists any under floorTouch). Fits are cached per text + box. Never on the live game frame.
+const UI_TEXT = { touchK: 1.5, floorTouch: 20, lineK: 1.15, max: 800, btnK: 1.35, btnPad: 46 };   // btnK = a menuBtn label's start on TOUCH (a long one wraps to two lines first); btnPad = px kept clear across (material buttons letter wider)
+const UI_FIT = new Map();
+let UI_TEXT_REC = null;   // (the overlap scan's list of drawn text boxes: null = nothing kept)
+function uiFit(txt, w, h, size, lines, k, font) {   // { s, ls }: the biggest size from size x k down that fits txt in w x h on <= lines lines
+  const key = txt + '|' + w + '|' + h + '|' + size + '|' + lines + '|' + k + '|' + font;
+  let f = UI_FIT.get(key); if (f) return f;
+  const words = String(txt).split(' '), lk = UI_TEXT.lineK, f0 = ctx.font;
+  for (let s = Math.max(Math.round(size * k), Math.min(UI_TEXT.floorTouch, Math.round(size * k * 1.4))); s >= size && !f; s--) {   // (a tight box: anything between the laptop size and the start)
+    ctx.font = font.replace('#', s);
+    const ls = []; let cur = '', ok = true;
+    for (let i = 0; i < words.length && ok; i++) {
+      const t = cur ? cur + ' ' + words[i] : words[i];
+      if (ctx.measureText(t).width <= w || !cur) cur = t; else { ls.push(cur); cur = words[i]; }
+      if (ctx.measureText(cur).width > w) ok = false;
+    }
+    if (cur) ls.push(cur);
+    if (ok && ls.length <= lines && (ls.length - 1) * s * lk + s <= h) f = { s, ls };
+  }
+  ctx.font = f0;
+  if (!f) f = { s: size, ls: [String(txt)] };
+  if (UI_FIT.size > UI_TEXT.max) UI_FIT.clear();
+  UI_FIT.set(key, f); return f;
+}
+function uiText(txt, x, y, w, h, size, lines = 2, font = 'bold #px monospace', mw) {   // mw = the laptop draw's maxWidth
+  if (!TOUCH) { ctx.font = font.replace('#', size); if (mw) ctx.fillText(txt, x, y, mw); else ctx.fillText(txt, x, y); if (UI_TEXT_REC) uiTextRec([String(txt)], x, y, w, h, size, size, mw); return; }
+  const f = uiFit(txt, w, h, size, lines, UI_TEXT.touchK, font), n = f.ls.length, lh = f.s * UI_TEXT.lineK, bl = ctx.textBaseline;
+  ctx.font = font.replace('#', f.s);
+  for (let i = 0; i < n; i++) ctx.fillText(f.ls[i], x, bl === 'middle' ? y + (i - (n - 1) / 2) * lh : bl === 'top' || bl === 'hanging' ? y + i * lh : y - (n - 1 - i) * lh, w);   // (w: nothing fits = the laptop size, squeezed into the box like the laptop's maxWidth)
+  if (UI_TEXT_REC) uiTextRec(f.ls, x, y, w, h, size, f.s, w);
+}
+function uiTextRec(ls, x, y, w, h, size, s, mw) {   // (the scan only: the box and the drawn lines' extent, in game units like UI_BTNS)
+  const a = ctx.textAlign, bl = ctx.textBaseline, n = ls.length;
+  let tw = 0; for (let i = 0; i < n; i++) tw = Math.max(tw, ctx.measureText(ls[i]).width); if (mw) tw = Math.min(tw, mw);
+  const bx = a === 'center' ? x - w / 2 : a === 'right' || a === 'end' ? x - w : x, by = bl === 'middle' ? y - h / 2 : bl === 'top' || bl === 'hanging' ? y : y - h;
+  const th = (n - 1) * s * UI_TEXT.lineK + s, tx = a === 'center' ? x - tw / 2 : a === 'right' || a === 'end' ? x - tw : x, ty = bl === 'middle' ? y - th / 2 : bl === 'top' || bl === 'hanging' ? y : y - th + s * 0.2;
+  UI_TEXT_REC.push({ txt: ls.join(' / '), box: { x: bx, y: by, w, h }, ink: { x: tx, y: ty, w: tw, h: th }, s, size, i: UI_BTNS.length });
+}
 function menuBtn(b, label, bg, size = 24, face, on = true) {
   if (label === 'OK' && on && !b._okIn && !uiBehind() && !liteOn()) {   // (the popup OK: drawn through the same button, scaled / turned about its centre)
     const A = okAnim(b, uiNow()), cx = b.x + b.w / 2, cy = b.y + b.h / 2;
@@ -707,11 +747,15 @@ function menuBtn(b, label, bg, size = 24, face, on = true) {
     try { menuBtn(b, label, bg, size, face, on); } finally { ctx.restore(); b._okIn = false; }
     return;
   }
+  if (TOUCH && results && label && !face && !tourBtnDraw) {   // (a phone menu: the label starts bigger, a long one wraps to two lines before it shrinks)
+    const f = uiFit(label.indexOf('\n') < 0 ? label : label.replace(/\n/g, ' '), b.w - UI_TEXT.btnPad, b.h - 12, size, 2, UI_TEXT.btnK, 'bold #px monospace');
+    if (f.s > size || f.ls.length > 1) { label = f.ls.length > 1 ? f.ls.join('\n') : f.ls[0]; size = f.s; }
+  }
   if (b.lockGrey) { bg = MENU_LOCK_GREY; on = false; }   // (a locked setting: flat grey, no hover or press)
   UI_BTNS.push(b);
   const now = uiNow(), dt = uiDt(b.at, now);
   b.at = now; if (b === BACK_BTN || b === HOME_BACK) { backDrawn = now; backBtnNow = b; }
-  const still = uiBehind() || (!!offPop && !popBtnDraw) || (settingsPopUp() && !setPopDraw) || ((!!tour || tutPrompt === 'ask' || tutPrompt === 'ft' || tutPrompt === 'coach' || tutPrompt === 'ready' || tutPrompt === 'setup' || tutPrompt === 'same' || !!(tut && tut.defAsk)) && !tourBtnDraw);   // (a popup or tutorial tip is up: the buttons behind it hold still)
+  const still = uiBehind() || (!!offPop && !popBtnDraw) || (settingsPopUp() && !setPopDraw) || ((!!tour || tutPrompt === 'ask' || tutPrompt === 'ft' || tutPrompt === 'coach' || tutPrompt === 'ready' || tutPrompt === 'setup' || tutPrompt === 'same') && !tourBtnDraw);   // (a popup or tutorial tip is up: the buttons behind it hold still)
   const over = on && !still && hoverPt && inBtn(hoverPt, b);
   b.hov = (b.hov || 0) + ((over ? 1 : 0) - (b.hov || 0)) * Math.min(1, dt * 12);
   if (Math.abs((over ? 1 : 0) - b.hov) > 0.01) menuMoving = true;   // (still easing: the menu keeps painting)
@@ -1864,7 +1908,7 @@ function staffShowCard(c) {   // the folder drawn by the show (looks only): role
   const b = c.bb, st = c.st, R = HIRE_ROLE[c.role] || {}, col = c.role === 'oc' || (c.role !== 'dc' && R.side === 'off') ? FOLDER.role.oc : FOLDER.role.dc;
   ctx.fillStyle = FOLDER.manila; ctx.fillRect(b.x, b.y, b.w, b.h); ctx.strokeStyle = RES.line; ctx.lineWidth = 3; ctx.strokeRect(b.x, b.y, b.w, b.h);
   ctx.fillStyle = col; ctx.fillRect(b.x + 12, b.y + 10, b.w - 24, 34); ctx.lineWidth = 2.5; ctx.strokeRect(b.x + 12, b.y + 10, b.w - 24, 34);
-  ctx.fillStyle = '#fff'; ctx.font = 'bold 14px monospace'; ctx.textAlign = 'center'; ctx.textBaseline = 'middle'; ctx.fillText(R.label || R.short || st.role || 'STAFF', b.x + b.w / 2, b.y + 27, b.w - 36);
+  ctx.fillStyle = '#fff'; ctx.textAlign = 'center'; ctx.textBaseline = 'middle'; uiText(R.label || R.short || st.role || 'STAFF', b.x + b.w / 2, b.y + 27, b.w - 36, 24, 14, 1, undefined, b.w - 36);
   ctx.fillStyle = '#e8eef6'; ctx.fillRect(b.x + 16, b.y + 56, 96, 110); ctx.strokeStyle = RES.line; ctx.lineWidth = 2; ctx.strokeRect(b.x + 16, b.y + 56, 96, 110);
   if (st.face) try { drawAvatar(st.face, b.x + 64, b.y + 111, 40); } catch (e) {}
   ctx.fillStyle = RES.line; ctx.textAlign = 'left'; ctx.font = 'bold 18px monospace';
@@ -2013,10 +2057,9 @@ function drawPgxTeam(x, y, w, h) {
   ctx.strokeStyle = RES.line; ctx.lineWidth = 2; ctx.beginPath(); ctx.moveTo(x + 30, y + 52); ctx.lineTo(x + w - 30, y + 52); ctx.stroke();
   rows.forEach(([t, k], i) => {
     const yy = y + 74 + i * rh, a = A[k], b = B[k], na = typeof a === 'number', better = na && a !== b ? (k === 'int' ? (a < b ? 'a' : 'b') : (a > b ? 'a' : 'b')) : null;
-    ctx.font = 'bold 17px monospace'; ctx.fillStyle = RES.dim; ctx.fillText(t, cx, yy, w * 0.36);
-    ctx.font = 'bold 20px monospace';
-    ctx.fillStyle = better === 'a' ? RES.gold : RES.line; ctx.fillText(String(a), ax, yy);
-    ctx.fillStyle = better === 'b' ? RES.gold : RES.line; ctx.fillText(String(b), bx, yy);
+    ctx.fillStyle = RES.dim; uiText(t, cx, yy, w * 0.36, rh, 17, 1, undefined, w * 0.36);
+    ctx.fillStyle = better === 'a' ? RES.gold : RES.line; uiText(String(a), ax, yy, w * 0.22, rh, 20, 1);
+    ctx.fillStyle = better === 'b' ? RES.gold : RES.line; uiText(String(b), bx, yy, w * 0.22, rh, 20, 1);
   });
 }
 const PGX_BTN = { x: 40, y: 605, w: 300, h: 75 }, PGX_BACK = { x: 20, y: 620, w: 84, h: 80 };
@@ -2085,7 +2128,7 @@ function drawPgxPost(x, y, w, h) {
   const S = pgxStory(), po0 = season && !exhibition && season.lastPO != null ? PO_ROUNDS[season.lastPO] : null;
   ctx.fillStyle = RES.line; ctx.textAlign = 'center'; ctx.textBaseline = 'middle'; ctx.font = 'bold 40px monospace'; ctx.fillText('THE POST', x + w / 2, y + 38);
   wobLine(x + 30, y + 66, x + w - 30, y + 66, 3); wobLine(x + 30, y + 72, x + w - 30, y + 72, 1);
-  ctx.font = 'bold 14px monospace'; ctx.fillStyle = RES.dim; ctx.fillText(po0 ? `${po0}  EDITION` : (season && !exhibition ? `WEEK ${season.last || ''} EDITION` : 'SCRIMMAGE EDITION'), x + w / 2, y + 88);
+  ctx.fillStyle = RES.dim; uiText(po0 ? `${po0}  EDITION` : (season && !exhibition ? `WEEK ${season.last || ''} EDITION` : 'SCRIMMAGE EDITION'), x + w / 2, y + 88, w - 40, 22, 14, 1);
   const colW = w - 320;
   ctx.textAlign = 'left'; ctx.fillStyle = RES.line; ctx.font = 'bold 34px monospace';
   let yy = y + 130; for (const l of wrapLines(S.head.toUpperCase(), 28)) { ctx.fillText(l, x + 40, yy, colW); yy += 40; }
@@ -2097,7 +2140,7 @@ function drawPgxPost(x, y, w, h) {
     ctx.save(); ctx.beginPath(); ctx.rect(px, py, 210, 230); ctx.clip(); ctx.fillStyle = '#d9e2f2'; ctx.fillRect(px, py, 210, 230);
     drawAvatar(S.P.face, px + 105, py + 230 - 4 - 95 * 0.98, 95, { shirt: main, trim, num: S.P.p.num }); ctx.restore();
     ctx.strokeStyle = RES.line; ctx.lineWidth = 3; ctx.strokeRect(px, py, 210, 230);
-    ctx.textAlign = 'center'; ctx.fillStyle = RES.line; ctx.font = 'bold 16px monospace'; ctx.fillText(S.P.p.name, px + 105, py + 252, 210); ctx.fillStyle = RES.dim; ctx.font = '14px monospace'; ctx.fillText('PLAYER OF THE GAME', px + 105, py + 274, 210);
+    ctx.textAlign = 'center'; ctx.fillStyle = RES.line; uiText(S.P.p.name, px + 105, py + 252, 210, 22, 16, 1, undefined, 210); ctx.fillStyle = RES.dim; uiText('PLAYER OF THE GAME', px + 105, py + 274, 210, 22, 14, 1, '#px monospace', 210);
   }
 }
 function drawPgxBadges(x, y, w, h) {
@@ -2113,7 +2156,7 @@ function drawPgxTable(x, y, w, h) {
   const me = season.team, T = seasonTable();
   ctx.textBaseline = 'middle'; ctx.textAlign = 'left'; ctx.fillStyle = RES.line; ctx.font = 'bold 22px monospace';
   ctx.fillText(String(S.conf).toUpperCase(), x + 30, y + 30); ctx.fillText(`${S.conf.slice(0, 3)} SEEDS`, x + w / 2 + 30, y + 30);
-  ctx.font = 'bold 15px monospace'; ctx.fillStyle = RES.dim; ctx.fillText('TEAM            W-L-T     PF-PA', x + 30, y + 62); ctx.fillText('SEED  TEAM            W-L-T', x + w / 2 + 30, y + 62);
+  ctx.fillStyle = RES.dim; uiText('TEAM            W-L-T     PF-PA', x + 30, y + 62, w / 2 - 50, 26, 15, 1); uiText('SEED  TEAM            W-L-T', x + w / 2 + 30, y + 62, w / 2 - 50, 26, 15, 1);
   S.div.forEach((r, i) => { const yy = y + 96 + i * 40; ctx.fillStyle = r[0] === me ? RES.gold : RES.line; ctx.font = 'bold 20px monospace'; ctx.fillText(shortName(r[0]).padEnd(13).slice(0, 13) + ` ${r[1]}-${r[2]}${r[3] ? '-' + r[3] : ''}`.padEnd(10) + `${r[4]}-${r[5]}`, x + 30, yy); });
   S.seeds.forEach((r, i) => { const yy = y + 96 + i * 40; ctx.fillStyle = r[0] === me ? RES.gold : RES.line; ctx.font = 'bold 20px monospace'; ctx.fillText(`${i + 1}`.padEnd(5) + shortName(r[0]).padEnd(15).slice(0, 15) + ` ${r[1]}-${r[2]}${r[3] ? '-' + r[3] : ''}`, x + w / 2 + 30, yy); });
   wobLine(x + w / 2, y + 20, x + w / 2, y + h - 20, 1.5, RES.dim);
@@ -2602,8 +2645,9 @@ function gsKeyStats(p, line) {
   if (!line) return [];
   return statCols(p.group, 'basic').filter(c => !GS_SKIP.has(c[0])).map(([lab, f]) => [lab, statStr(typeof f === 'function' ? f(line) : line[f])]).filter(([, v]) => !/^[\s0\/.%-]*$/.test(v));
 }
+const GS_BACK_T = { n: 6, step: 30, font: 21 };   // a card back's stat rows on TOUCH: how many, px apart, font
 function gsBack(p, bb, team, line, rowsIn) {   // the back of a card: his name, then only the stats he actually recorded (rowsIn = ready [label, value] rows, e.g. the Paper Bowl box score)
-  const { main, trim } = sideKit(team, p), rows = (rowsIn || gsKeyStats(p, line)).slice(0, 9);
+  const { main, trim } = sideKit(team, p), rows = (rowsIn || gsKeyStats(p, line)).slice(0, TOUCH ? GS_BACK_T.n : 9);
   const bgL = 0.5 * lum(main) + 0.5, ink = [main, trim].filter(c => /^#[0-9a-f]{6}$/i.test(c)).sort((a, c) => Math.abs(lum(c) - bgL) - Math.abs(lum(a) - bgL))[0], INK = ink && Math.abs(lum(ink) - bgL) > 0.3 ? ink : RES.line;   // (the stats are inked in the team's main or secondary colour, whichever stands out from the card's background)
   menuBtn(bb, '', mixHex(main, 0.5, 255), 20, b => {
     let fs = 22; ctx.font = `bold ${fs}px monospace`;
@@ -2611,10 +2655,10 @@ function gsBack(p, bb, team, line, rowsIn) {   // the back of a card: his name, 
     ctx.fillStyle = INK; ctx.textAlign = 'center'; ctx.textBaseline = 'middle'; ctx.fillText(p.name, b.x + b.w / 2, b.y + 28);
     ctx.strokeStyle = INK; ctx.lineWidth = 2; ctx.beginPath(); ctx.moveTo(b.x + 20, b.y + 46); ctx.lineTo(b.x + b.w - 20, b.y + 46); ctx.stroke();
     if (!rows.length) { ctx.fillStyle = RES.dim; ctx.font = 'bold 20px monospace'; ctx.fillText('NO STATS', b.x + b.w / 2, b.y + b.h / 2 + 10); return; }
-    const step = rows.length > 7 ? 21 : 26;
+    const step = TOUCH ? GS_BACK_T.step : rows.length > 7 ? 21 : 26;
     rows.forEach(([lab, v], i) => {
       const y = b.y + 66 + i * step;
-      ctx.font = 'bold 16px monospace'; ctx.fillStyle = INK; ctx.globalAlpha = 0.8; ctx.textAlign = 'left'; ctx.fillText(lab, b.x + 20, y, b.w - 100); ctx.globalAlpha = 1;
+      ctx.font = TOUCH ? `bold ${GS_BACK_T.font}px monospace` : 'bold 16px monospace'; ctx.fillStyle = INK; ctx.globalAlpha = 0.8; ctx.textAlign = 'left'; ctx.fillText(lab, b.x + 20, y, b.w - 100); ctx.globalAlpha = 1;
       ctx.fillStyle = INK; ctx.textAlign = 'right'; ctx.fillText(v, b.x + b.w - 20, y, 90);
     });
   });
@@ -2629,7 +2673,7 @@ function drawExStats() {
     ctx.fillStyle = RES.line; ctx.font = 'bold 36px monospace'; ctx.textAlign = 'center'; ctx.textBaseline = 'middle';
     let fs = 36; while (fs > 20 && ctx.measureText(title).width > b.w - 150) ctx.font = `bold ${--fs}px monospace`;
     ctx.fillText(title, b.x + b.w / 2, b.y + 30);
-    ctx.font = 'bold 13px monospace'; ctx.fillStyle = RES.dim; ctx.fillText(`${NFL[G.h].nick.toUpperCase()} ${G.hs}  -  ${G.as} ${NFL[G.a].nick.toUpperCase()}${canPick ? '   (click for other games)' : ''}`, b.x + b.w / 2, b.y + 58, b.w - 150);   // (the EXHIBITION title keeps no paper button: see below)
+    ctx.fillStyle = RES.dim; uiText(`${NFL[G.h].nick.toUpperCase()} ${G.hs}  -  ${G.as} ${NFL[G.a].nick.toUpperCase()}${canPick ? '   (click for other games)' : ''}`, b.x + b.w / 2, b.y + 58, b.w - 150, 20, 13, 1, undefined, b.w - 150);   // (the EXHIBITION title keeps no paper button: see below)
     drawLogo(G.h, b.x + 40, b.y + b.h / 2, 46); drawLogo(G.a, b.x + b.w - 40, b.y + b.h / 2, 46);
   };
   if (GS.ex) titleFace(GS_TITLE); else menuBtn(GS_TITLE, '', RES.bright, 20, titleFace, canPick);   // (an exhibition's title has no paper button behind it)
@@ -2779,7 +2823,7 @@ function drawHome() {
     ctx.font = 'bold 20px monospace'; ctx.fillText(s.vs, tx, y + 8, tw);
     ctx.fillStyle = RES.line;
     if (s.score) ctx.fillText(s.score, tx, y + 34, tw);
-    if (s.opp && isRival(s.opp)) { ctx.fillStyle = '#e01b1b'; ctx.font = 'bold 16px monospace'; ctx.fillText('RIVAL', tx, y + 56); }
+    if (s.opp && isRival(s.opp)) { ctx.fillStyle = '#e01b1b'; uiText('RIVAL', tx, y + 56, tw, 22, 16, 1); }
   }
   ctx.restore();
   menuBtn(SCHED.btn, 'LEAGUE', RES.bright, 24);   // // (over the list's top: opens the league screen; the list scrolls under it)
@@ -2796,7 +2840,7 @@ function drawHome() {
   ctx.textBaseline = 'middle';
   if (sch) { const div = NFL[me].conf, title = showSeeds ? `${conf} SEEDS` : div, ry = openSection(P.x, P.y, P.w, title);   // (open section: title + a dim toggle beside it, W L T headings on the title row; the whole section is the click target)
     ctx.font = 'bold 22px monospace'; const tw = ctx.measureText(title).width;
-    ctx.fillStyle = RES.dim; ctx.font = 'bold 16px monospace'; ctx.textAlign = 'left'; ctx.fillText(showSeeds ? 'DIVISION ›' : 'SEEDS ›', P.x + tw + 18, P.y + 13);
+    ctx.fillStyle = RES.dim; ctx.textAlign = 'left'; uiText(showSeeds ? 'DIVISION ›' : 'SEEDS ›', P.x + tw + 18, P.y + 13, 150, 26, 16, 1);
     ctx.fillStyle = RES.line; ctx.font = 'bold 20px monospace'; ctx.textAlign = 'center';
     ['W', 'L', 'T'].forEach((h, j) => ctx.fillText(h, P.x + 306 + j * 50, P.y + 12));
     const list = showSeeds ? playoffSeeds(conf, T) : standSort(divTeams(conf, DIVS.indexOf(div.slice(4))).map(k => T[k]), T, 'div');
@@ -2844,8 +2888,8 @@ function drawHome() {
       const sf = v => (v % 1 ? v.toFixed(1) : String(v)) + '★', bw = (N.w - 48 - 16) / 2, by = N.y + (fcOn ? 232 : 219);
       [['off', 'YOUR OFF', 'THEIR DEF', LEAGUE.offense, teamStars(oppK).def], ['def', 'YOUR DEF', 'THEIR OFF', LEAGUE.defense, teamStars(oppK).off]].forEach(([sd, a, b, mine, theirs], i) => {
         const bx = N.x + 24 + i * (bw + 16), cx2 = bx + bw / 2, col = mine > theirs ? UI_GOOD : mine < theirs ? UI_BAD : RES.line;
-        ctx.textBaseline = 'middle'; ctx.textAlign = 'center'; ctx.fillStyle = RES.line; ctx.font = 'bold 14px monospace';
-        ctx.fillText(`${a} vs ${b}`, cx2, by + 8, bw);
+        ctx.textBaseline = 'middle'; ctx.textAlign = 'center'; ctx.fillStyle = RES.line;
+        uiText(`${a} vs ${b}`, cx2, by + 8, bw, 20, 14, 1, undefined, bw);
         ctx.font = 'bold 24px monospace';
         const s1 = sf(mine), s2 = ` vs ${sf(theirs)}`, w1 = ctx.measureText(s1).width, w2 = ctx.measureText(s2).width, x0 = cx2 - (w1 + w2) / 2;
         ctx.textAlign = 'left'; ctx.fillStyle = col; ctx.fillText(s1, x0, by + 34); ctx.fillStyle = RES.line; ctx.fillText(s2, x0 + w1, by + 34);
@@ -3475,14 +3519,14 @@ function drawRoster() {
     ctx.fillStyle = RES.line; ctx.font = 'bold 36px monospace'; ctx.textAlign = 'center'; ctx.textBaseline = 'middle';
     let fs = 36; while (fs > 20 && ctx.measureText(title).width > b.w - 150) ctx.font = `bold ${--fs}px monospace`;
     ctx.fillText(title, b.x + b.w / 2, b.y + 30);
-    ctx.font = 'bold 13px monospace'; ctx.fillStyle = RES.dim; { const tip = wsdFrOn() ? (suspended ? 'finish the game to edit' : TOUCH ? 'tap to edit' : 'click to edit') : 'click to view another team'; ctx.fillText(wkStats ? `${NFL[team].city.toUpperCase()}  -  ${tip}` : tip, b.x + b.w / 2, b.y + 58); }   // (in a franchise the title opens the EDIT menu; ROSTERS on the league screen views other teams)
+    ctx.fillStyle = RES.dim; { const tip = wsdFrOn() ? (suspended ? 'finish the game to edit' : TOUCH ? 'tap to edit' : 'click to edit') : 'click to view another team'; uiText(wkStats ? `${NFL[team].city.toUpperCase()}  -  ${tip}` : tip, b.x + b.w / 2, b.y + 58, b.w - 140, 20, 13, 1); }   // (in a franchise the title opens the EDIT menu; ROSTERS on the league screen views other teams)
     drawLogo(team, b.x + 40, b.y + b.h / 2, 46); drawLogo(team, b.x + b.w - 40, b.y + b.h / 2, 46);
   });
   if (rosterView.side !== 'upg') {   // (the upgrades list shows both sides together: no tabs) left = OFFENSE / DEFENSE toggle, right = FORMATION / SIMPLE view (defense: simple only)
     menuBtn(ROSTER_TABS.off, rosterView.side === 'off' ? 'OFFENSE' : 'DEFENSE', dcg ? CARD_GRAY : SEL, 26, undefined, !dcg);
     const canForm = rosterView.side === 'off' && !rosterView.statsOnly && !(dcg && dcg.st);
     if (unlOn('form')) { menuBtn(ROSTER_VIEW_TAB, canForm && rosterUI.view === 'form' ? 'FORMATION' : 'SIMPLE', RES.bright, 18, undefined, canForm); unlFlash(ROSTER_VIEW_TAB, 'form'); }
-    const tipUnder = (b, s) => { ctx.font = 'bold 12px monospace'; ctx.fillStyle = RES.dim; ctx.textAlign = 'center'; ctx.textBaseline = 'middle'; ctx.fillText(s, b.x + b.w / 2, b.y + b.h + 10); };   // (what a click on the toggle brings up)
+    const tipUnder = (b, s) => { ctx.fillStyle = RES.dim; ctx.textAlign = 'center'; ctx.textBaseline = 'middle'; uiText(s, b.x + b.w / 2, b.y + b.h + 10, b.w + 20, 20, 12, 1); };   // (what a click on the toggle brings up)
     const verb = TOUCH ? 'tap' : 'click';
     if (!dcg) tipUnder(ROSTER_TABS.off, `${verb} for ${rosterView.side === 'off' ? 'defense' : 'offense'}`);
     if (canForm && unlOn('form')) tipUnder(ROSTER_VIEW_TAB, `${verb} for ${rosterUI.view === 'form' ? 'simple' : 'formation'}`);
@@ -3624,9 +3668,9 @@ function rosterCard(p, bb, team, kr, extra) {
     starsRow(b.x + b.w / 2 - 4.4 * 13, b.y + 220, p.stars, 13);
     if (!extra && p.raw && ATTRS[p.group]) {   // his best attribute, so cards compare without opening them
       let ba = null; for (const a of ATTRS[p.group]) if (ba == null || p.raw[a] > p.raw[ba]) ba = a;
-      ctx.font = 'bold 12px monospace'; ctx.fillStyle = RES.dim; ctx.textAlign = 'center'; ctx.fillText(`${String(attrName(p, ba)).toUpperCase()} ${Math.round(p.raw[ba])}/15`, b.x + b.w / 2, b.y + 239);
+      ctx.fillStyle = RES.dim; ctx.textAlign = 'center'; uiText(`${String(attrName(p, ba)).toUpperCase()} ${Math.round(p.raw[ba])}/15`, b.x + b.w / 2, b.y + 239, b.w - 20, 14, 12, 1);   // (14: the stars row sits right above it)
     }
-    if (extra && results.screen === 'draft' && !p.scout) { ctx.font = 'bold 13px monospace'; ctx.fillStyle = RES.dim; ctx.fillText('POTENTIAL ?????', b.x + b.w / 2, b.y + 241); }   // (a rookie nobody scouted)
+    if (extra && results.screen === 'draft' && !p.scout) { ctx.fillStyle = RES.dim; uiText('POTENTIAL ?????', b.x + b.w / 2, b.y + 241, b.w - 20, 14, 13, 1); }   // (a rookie nobody scouted)
     else if (extra && results.screen !== 'trade') potRow(b.x + b.w / 2 - 4.4 * 13, b.y + 220, p.stars, shownPotential(p).stars, 13);   // (a free agent's room to grow: gold outlines; nobody's on the trade list)
     if (team === MATCH.you && upgSpendable(p) && !offDetail() && !rosterView.statsOnly) {   // an attribute upgrade is ready: a green arrow badge
       upgArrow(px + (p === kr ? 44 : 8), py + 6);
@@ -3658,7 +3702,7 @@ const FV = {
   offOut: 1.1,                                   // off the ball: how far (card widths) past the end of the line a wide man may sit
   pad: 34, zMax: 2.6, resMax: 2.5,               // fit padding (view units); max zoom = fit x zMax; resMax = most canvas px per logical px here (sharp at any zoom)
   tapPx: 8, dblMs: 320, minTap: 36,              // press movement that makes a pan; double-tap window (ms); smallest on-screen tap box (px)
-  dd: { w: 290, row: 34, max: 9 },               // the slot dropdown (screen px): width, row height, rows shown before it scrolls
+  dd: { w: 290, row: 34, max: 9, k: 1 }, ddT: { w: 400, row: 50, max: 6, k: 1.38 },   // the slot dropdown (screen px): width, row height, rows shown before it scrolls; ddT = on TOUCH (k = its type and columns' scale)
   name: { x: W / 2 - 230, y: 84, w: 460, h: 30 },   // the page name under the title card (tap: the quick-pick list)
   info: { x: W / 2 + 236, y: 84, w: 30, h: 30 },    // the formation guide's notes (strengths, plays ...) as a popup
 };
@@ -3896,13 +3940,13 @@ function fvOverlay(team) {
 }
 // the slot dropdown (screen px, under its arrow; above it when there's no room): "J. Smith ★★★", men starting elsewhere last with their slot
 function fvDDBox() {
-  const D = FVS.dd, F = FV.dd, n = Math.min(F.max, D.list.length), h = n * F.row + 8;
+  const D = FVS.dd, F = TOUCH ? FV.ddT : FV.dd, n = Math.min(F.max, D.list.length), h = n * F.row + 8;
   let x = Math.max(8, Math.min(W - F.w - 8, D.b.x + D.b.w / 2 - F.w / 2)), y = D.b.y + D.b.h + 4;
   if (y + h > H - 8) y = Math.max(8, D.b.y - h - 4);
   return { x, y, w: F.w, h, n };
 }
 function fvDrawDD() {
-  const D = FVS.dd, F = FV.dd; if (!D) return;
+  const D = FVS.dd, F = TOUCH ? FV.ddT : FV.dd, K = F.k; if (!D) return;
   { const C0 = FVS.cand[D.i]; if (C0) Object.assign(D, { list: C0.list, holder: C0.holder, k: C0.k, cur: C0.idx }); else { FVS.dd = null; return; } }
   const bx = fvDDBox(), max = Math.max(0, D.list.length - bx.n); D.scroll = Math.max(0, Math.min(max, D.scroll || 0));
   ctx.save(); ctx.shadowColor = 'rgba(40,25,5,0.35)'; ctx.shadowBlur = 10; ctx.fillStyle = RES.bright; ctx.fillRect(bx.x, bx.y, bx.w, bx.h); ctx.restore();
@@ -3913,15 +3957,16 @@ function fvDrawDD() {
     const b = FVS.ddRows[j] || (FVS.ddRows[j] = {}); Object.assign(b, { x: bx.x + 4, y: bx.y + 4 + j * F.row, w: bx.w - 8, h: F.row - 3 });
     rows.push({ idx, b });
     menuBtn(b, '', idx === D.cur ? SEL : busy ? '#e4e6ea' : RES.bright, 15, q => {
-      ctx.textBaseline = 'middle'; ctx.textAlign = 'left'; ctx.font = 'bold 15px monospace';
-      if (!p) { ctx.fillStyle = RES.dim; ctx.fillText('— EMPTY —', q.x + 10, q.y + q.h / 2 + 1); return; }
-      ctx.fillStyle = POS_COL[p.group] || RES.line; ctx.font = 'bold 13px monospace'; ctx.fillText(p.group, q.x + 8, q.y + q.h / 2 + 1);
-      ctx.font = 'bold 15px monospace'; ctx.fillStyle = hurtLocked(p) && p.inj ? sevColor(p.inj) : isOut(p) ? '#c81b1b' : RES.line;
-      let nm = fvShort(p); while (nm.length > 4 && ctx.measureText(nm).width > 104) nm = nm.slice(0, -1);
-      ctx.fillText(nm, q.x + 36, q.y + q.h / 2 + 1);
-      fvStarIcons(q.x + 146, q.y + q.h / 2, p.stars || 0, 6.5);
+      const f15 = `bold ${Math.round(15 * K)}px monospace`, f13 = `bold ${Math.round(13 * K)}px monospace`;
+      ctx.textBaseline = 'middle'; ctx.textAlign = 'left'; ctx.font = f15;
+      if (!p) { ctx.fillStyle = RES.dim; ctx.fillText('— EMPTY —', q.x + 10 * K, q.y + q.h / 2 + 1); return; }
+      ctx.fillStyle = POS_COL[p.group] || RES.line; ctx.font = f13; ctx.fillText(p.group, q.x + 8 * K, q.y + q.h / 2 + 1);
+      ctx.font = f15; ctx.fillStyle = hurtLocked(p) && p.inj ? sevColor(p.inj) : isOut(p) ? '#c81b1b' : RES.line;
+      let nm = fvShort(p); while (nm.length > 4 && ctx.measureText(nm).width > 104 * K) nm = nm.slice(0, -1);
+      ctx.fillText(nm, q.x + 36 * K, q.y + q.h / 2 + 1);
+      fvStarIcons(q.x + 146 * K, q.y + q.h / 2, p.stars || 0, 6.5 * K);
       const tag = canPlayHurt(p) ? 'HURT' : isOut(p) ? 'OUT' : busy ? at : idx === 0 ? '✓' : '';
-      if (tag) { ctx.textAlign = 'right'; ctx.fillStyle = busy ? '#d9822b' : RES.dim; ctx.font = 'bold 13px monospace'; ctx.fillText(tag, q.x + q.w - 8, q.y + q.h / 2 + 1); }
+      if (tag) { ctx.textAlign = 'right'; ctx.fillStyle = busy ? '#d9822b' : RES.dim; ctx.font = f13; ctx.fillText(tag, q.x + q.w - 8, q.y + q.h / 2 + 1); }
     });
   }
   D.rows = rows;

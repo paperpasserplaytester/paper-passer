@@ -3261,7 +3261,6 @@ function update(dt) {  if (dt <= 0 || FT.ask) return;   // (field tutorial: the 
   if (CAMPR && CAMPR.frz && PDR) return;   // (a camp: the game waits for him at the moment)
   if (PDR && pracDrillTick(dt)) return;   // (a practice drill: the next rep / the session's end, on the game clock)
   // (no DIFF_FRAME bump per game step any more: the kept diffLvl row is reused while diffSig is unchanged; frame() still bumps it once a frame for sliders edited in place)
-  if (tut && tut.defAsk) return;   // (the tutorial's "play defense or sim it?" card: nothing moves until you pick)
   if (wxDelayUp()) return;   // (the lightning delay card: everything waits)
   clock += dt;
   if (ANN_S.cur) annTick(); else annLull();   // (the announcers' queue: real time; quiet = season talk)
@@ -3416,16 +3415,10 @@ function update(dt) {  if (dt <= 0 || FT.ask) return;   // (field tutorial: the 
     if (ut) ut = perfMark('u.pre.jog', ut);   // (the formation jog)
     blitzWalk(dt);   // (disguised blitzers creep up late: the read)
     qbCallTick(dt);   // (the QB calls the blitz before the snap)
-    // safety net: nobody may hold the snap forever
-    // ("cannot start a play"): after FM_MAX_WAIT seconds every one of them is simply put where he was going
-    if (allPlayers().some(fmHolds)) {
-      fmWait += dt;
-      if (fmWait > FM_MAX_WAIT) { for (const p of allPlayers()) if (p.fmTo) { const t = p.fmTo; p.x = t.x; p.y = t.y; p.fmTo = null; p.vx = p.vy = 0; p.moving = false; if (t.leave) fgExit = fgExit.filter(g => g !== p); } fmWait = 0; }
-    } else {
-      fmWait = 0;
+    if (!fmBusy()) {
       if (runQ) { const q = runQ; runQ = 0; if (performance.now() - q < RUN_QUEUE * 1000 && !fourthPending && !paused && patMode !== 'choose' && !(rec && rec.replaying)) handoff(); }   // (the hand-off clicked during the jog: everyone is set now)
     }
-  } else fmWait = 0;
+  }
   if (ut) ut = perfMark('u.play', ut);   // (whatever the state branch did that no mark above took)
   separatePlayers(dt);
   if (ut) ut = perfMark('u.sep', ut);

@@ -22,7 +22,7 @@ const PLAYER_LAZY = ['pkR', 'pkO', 'jabT', 'jkP', 'jkN', 'rrDt', 'rrUx', 'rrUy',
 function makePlayer(team, x, y, num, extra = {}) {
   const p = Object.assign({ team, x, y, z: 0, vx: 0, vy: 0, svx: 0, svy: 0, speed: 0, run: 0, moving: false,
     action: null, act: null, face: team === 'off' ? 1 : -1, num, big: false, hasBall: false,
-    stam: 1, slow: 0, fatigue: 0 }, extra);
+    stam: 1, slow: 0, fatigue: 0, gear: 0 }, extra);
   for (let i = 0; i < PLAYER_LAZY.length; i++) { const k = PLAYER_LAZY[i]; if (!(k in p)) p[k] = undefined; }
   return p;
 }
@@ -74,7 +74,7 @@ function placeRoster(team, slots) {
     p.spd0 = s ? s.at.spd : null; p.spd0At = s ? p.at : null;   // (top speed reads his unshifted SPEED: rz while p.at is still this object)
     p.name = s ? s.short : null;
     p.lefty = grp === 'QB' && !!s && s.hand === 'L';   // (a lefty throws with his left arm; see HANDED)
-    p.ht = s ? s.ht : null; p.wt = s ? s.wt : null; p.look = s ? s.look : null;
+    p.ht = s ? s.ht : null; p.wt = s ? s.wt : null; p.look = s ? s.look : null; p.gear = s ? gearFill(s, grp) : 0;   // (on-field gear: GEAR)
     if (s) p.num = jerseyNum(s.num);
     else { let n = jerseyNum(p.num); while (used.has(String(n))) n = n % 99 + 1; p.num = String(n); used.add(p.num); }
   });
@@ -2902,14 +2902,14 @@ const FM = { chance: 0.7, speed: 8 * YD, accel: 14 * YD, turn: 4 * YD };   // ac
 // a man subbed out who is already past his sideline (SIDELINE.sub.inPad) with a bench seat waiting (slArr): the play no longer waits on him, he walks on and sits
 // (slSubTick), or finishes as a sideline person at the snap (slSubFlush). Sideline people off: he still runs all the way off (no seat to hand him to)
 const fmOut = p => { const to = p.fmTo || p.fgTo, pad = SIDELINE.sub.inPad * YD; return !!(to && to.leave && p.slArr && SL.on && SL.cast && (p.y < -pad || p.y > FW + pad)); };
-const fmHolds = p => !!p.fmTo && !p.fmTo.tov && !fmOut(p);
-const fmBusy = () => state === 'pre' && allPlayers().some(fmHolds);   // (tov: the old units jogging off after a change of possession never hold up the snap)
-let fmWait = 0;
-const FM_MAX_WAIT = 8;   // seconds the snap may wait for the formation to settle before everyone is put in place
+const fmHolds = p => { const to = p.fmTo || p.fgTo; return !!to && !to.tov && !fmOut(p); };
+const fmBusy = () => allPlayers().some(fmHolds);   // (the one wait for the snap, the kickoff, the punt and the field goal unit; tov: the old units jogging off after a change of possession never hold anything up)
+const FM_STALL_S = 8;   // a man still jogging to his spot after this many s is counted (SAFETY_N.stall: the bench asserts 0), never moved
+// a jog's start on the sideline (y = the edge): moved along it to a gap no sideline person or prop covers, as slSubTo seats a man
+const fmStart = (x, y) => SL.on && SL.cast ? slSubFree({ x, y }, y > MID ? 1 : 0) : { x, y };
 // the offense's own sideline: the home team's bench is the top one (the visitors' the bottom), so everyone running on or off goes that way
 const offHomeTop = () => MATCH.home === 'you';   // (flipSides already swaps MATCH.home with the ball, so 'you' is always the offense on the field: no second flip)
 const ownEdge = () => offHomeTop() ? Y_MIN - 3 * YD : Y_MAX + 3 * YD;
-const fmEdge = y => ownEdge();
 const leaveEdge = () => ownEdge() + (offHomeTop() ? -1 : 1) * 16 * YD;   // (a man subbed out runs fully off screen before he's removed)
 // who ends up where: put the players back where they were and have them run to the new spots
 function fmRun(snap) {
@@ -2938,7 +2938,7 @@ function audibleFormation() {
   } else {
     const old = how === 'toSlot' ? pick(tes) : pick(sides.flatMap(s => s.recs.filter((r, i) => i && !r.isTE && r !== rb)));
     const s = sides.find(q => q.recs.includes(old)), i = s.recs.indexOf(old), already = s.recs.filter(q => q.isTE && q !== old).length;
-    const sub = makePlayer('off', los - 6 * YL, fmEdge(old.y), '');
+    const st = fmStart(los - 6 * YL, ownEdge()), sub = makePlayer('off', st.x, st.y, '');
     Object.assign(sub, { isTE: how === 'toTE', num: old.num, color: old.color, pos: how === 'toTE' ? 'TE' : 'SLOT' }, recBase({ isTE: how === 'toTE', pos: 'SLOT' }));
     if (how === 'toSlot') { sub.isTE = false; delete sub.isTE; }
     s.recs[i] = sub; recs[recs.indexOf(old)] = sub;
@@ -2966,6 +2966,7 @@ function stepFormation(dt) {
     if (!to) continue;
     if (to.pace == null) { to.pace = 0.8 + Math.random() * 0.4; to.delay = Math.random() * 0.5; to.t = 0; }   // (each man his own pace and his own start)
     if ((to.t += dt) < to.delay) continue;
+    if (to.t > FM_STALL_S && !to.st) { to.st = 1; SAFETY_N.stall++; }
     const dx = to.x - p.x, dy = to.y - p.y, d = Math.hypot(dx, dy);
     // (eased: he builds up to his jog and slows into his spot, no instant start / dead stop; and he only turns his back for a real run along the field)
     to.sp = Math.min((to.v || (to.leave && SL.on ? SIDELINE.sub.v * YD : FM.speed)) * to.pace, (to.sp || 0) + FM.accel * dt, Math.sqrt(2 * FM.accel * d) + 0.6 * YD);

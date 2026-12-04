@@ -4,7 +4,7 @@ const PERF_TAGS = [];
 let perfUT = 0;   // (the u.* clock handed to code inside a marked block (the online host tick), so its parts split that block instead of overlapping it)
 function perfU(n) { if (perfUT) perfUT = perfMark(n, perfUT); }
 // safety nets that may hide a root cause: how often each one fired since the page loaded (the SAFETY line of the FRAME TIMES copy). Counting only.
-// audit = inputAuditFix let go of a hold nobody held, stuck = the cold open restarted a stalled play, stall = a practice kick unit put on its spots,
+// audit = inputAuditFix let go of a hold nobody held, stuck = the cold open restarted a stalled play, stall = a man still jogging to his spot after FM_STALL_S (counted only: the bench asserts 0),
 // snap = afSnapOff eased out a jump of a player's spot, slip = steps a carrier slipped past his own teammate (carrierSlip)
 const SAFETY_N = { audit: 0, stuck: 0, stall: 0, snap: 0, slip: 0 };
 function perfNote(tag) { if (typeof SETTINGS === 'undefined' || !SETTINGS.perfHud) return; if (PERF_TAGS.length < 12 && !PERF_TAGS.includes(tag)) PERF_TAGS.push(tag); }
@@ -3305,6 +3305,47 @@ const faceWPick = (r, w) => { let t = r() * w.reduce((a, b) => a + b, 0); for (l
 const FACE_MORE = { eb: 0.21, ebW: { LB: 2.1, CB: 2.1, S: 2.1, WR: 1.7, RB: 1.7, QB: 0.6, TE: 0.9, DL: 1, OL: 0.4, K: 0.08 },   // eye black: share x group weight
   ebKinds: [5, 1.4, 2, 1.3, 0.35], ebSmearDef: 3,   // strips / smeared / sticker / triangles / one side (rare); smeared x this on defenders
   heavy: 270, slim: 200, old: 32, older: 36, pen: 0.55 };   // jaw by weight (lb), forehead lines / grey by age; pen = width share of the uneven second pencil pass
+// On-field gear (looks only): small ints rolled once from his name (gearFill, its own seeded stream), packed into f.gear on his face (saved with it)
+// and copied to the on-field man as one int p.gear (+ the portrait's eye black f.eb), drawn by drawArm / drawLeg / dpUpperBody / drawPlayer0.
+// Kinds, 0 = the kit look: glove 0 kit / bare / white / black / two-tone; wrist 0 / tape one / tape both / band one / band both; sleeve 0 / one / both,
+// sleeveC team / black / white; tat 0 / forearm / upper arm / both; cleat 0 kit / white / black / high-top spat; towel; visor 0 / clear / smoke.
+// grp = a group's weight on every non-zero kind (missing / 0 = never rolled, no field eye black): other groups are one number away.
+const GEAR = { keys: ['glove', 'wrist', 'sleeve', 'sleeveC', 'tat', 'cleat', 'towel', 'visor', 'eb'],
+  bits: { glove: [0, 3], wrist: [3, 3], sleeve: [6, 2], sleeveC: [8, 2], tat: [10, 2], cleat: [12, 2], towel: [14, 1], visor: [15, 2], eb: [17, 3] },
+  grp: { QB: 1, WR: 1, RB: 1, TE: 1, CB: 1, S: 1, LB: 1, OL: 1, DL: 1 },
+  odds: { glove: [5, 1.2, 1, 1.2, 0.8], wrist: [5, 1.2, 1.6, 1, 1.2], sleeve: [6, 1.6, 0.9], sleeveC: [2, 1.4, 1], tat: [6, 1.4, 1, 1.2],
+    cleat: [5, 1.5, 1.2, 0.7], towel: [5, 1.3], visor: [6, 0.8, 1] },
+  by: { QB: { glove: [5, 3, 0.6, 0.8, 0.4], towel: [5, 2], visor: [7, 0.6, 0.5] }, WR: { glove: [2, 0.2, 1.4, 1.8, 1.6], sleeve: [4, 1.8, 1.2] } },   // a group's own weights for an item
+  col: { white: '#ffffff', black: '#151517', tat: 'rgba(28,12,4,0.55)', eb: '#121212', clear: 'rgba(205,232,255,0.5)', smoke: 'rgba(18,20,28,0.78)' } };
+const gearBit = (v, k) => { const b = GEAR.bits[k]; return (v >> b[0]) & ((1 << b[1]) - 1); };
+// his packed gear (roster entry s): f.gear once rolled / picked, else a roll for a geared group (stored on the face), else 0; + f.eb for the field
+function gearFill(s, grp) {
+  if (!s) return 0;
+  const f = s.face, gw = GEAR.grp[grp || s.group] || 0;
+  let v = f && f.gear != null ? f.gear : null;
+  if (v == null) {
+    if (!gw) return 0;
+    const name = s.name || s.short || '';
+    let h = [...name].reduce((t, ch) => (t * 37 + ch.charCodeAt(0)) % 2147483647, 7919) + 104729;
+    const rr = () => (h = (h * 16807 + 11) % 2147483647) / 2147483647, by = GEAR.by[grp || s.group] || {};
+    v = 0;
+    for (let i = 0; i < GEAR.keys.length - 1; i++) {
+      const k = GEAR.keys[i], w = (by[k] || GEAR.odds[k]).map((x, j) => j ? x * gw : x);
+      v |= faceWPick(rr, w) << GEAR.bits[k][0];
+    }
+    if (f) f.gear = v;
+  }
+  return v | (f ? (Math.min(7, f.eb | 0) << GEAR.bits.eb[0]) : 0);
+}
+// the CAREER creator's hooks: gearOf(p) = { glove, wrist, ... eb } of a roster entry or on-field man; gearSet(p, key, v) = pick one kind
+function gearOf(p) { const s = p && (p.src || p), v = gearFill(s), o = {}; for (const k of GEAR.keys) o[k] = gearBit(v, k); return o; }
+function gearSet(p, key, v) {
+  const s = p && (p.src || p), b = GEAR.bits[key], f = s && s.face;
+  if (!f || !b) return;
+  if (key === 'eb') f.eb = v | 0;
+  else { const m = ((1 << b[1]) - 1) << b[0]; f.gear = ((gearFill(s) & ((1 << GEAR.bits.eb[0]) - 1)) & ~m) | ((v << b[0]) & m); }
+  if (p.src) p.gear = gearFill(s);
+}
 const faceDer = f => ((f.skin * 7 + f.shape * 13 + f.hair * 17 + f.hc * 19 + f.facial * 23 + f.eyes * 29 + f.expr * 31 + (f.acc | 0) * 37 + 5) * 2654435761) >>> 0;
 function faceMore(f, name, grp, p, r) {
   if (!f) return f;
@@ -3331,6 +3372,7 @@ function faceMore(f, name, grp, p, r) {
   if (f.chin == null) f.chin = faceWPick(rr, [7, 1.3, 1.2, f.jaw === 2 ? 2 : 1]);
   if (f.bag == null) f.bag = p && p.age ? (p.age >= M.older ? 2 : p.age >= M.old + 2 ? 1 : 0) : co ? faceWPick(rr, [3, 3, 2]) : 0;
   if (f.tat == null) f.tat = f.mk ? faceWPick(rr, [co ? 30 : 14, 1, 1]) : 0;
+  if (f.gear == null && name && GEAR.grp[grp]) gearFill({ face: f, name }, grp);   // (on-field gear: rolled here too, so the portrait has it before his first game)
   return f;
 }
 // --- aging (v0.66): staff ages read from their looks, and a yearly "picture day" that moves the age marks UP (never down) ---
@@ -3513,7 +3555,7 @@ for (const t of Object.keys(FACES)) for (const p of ROSTER[t]) {
 // draft screens draw dozens a frame. drawAvatar0 = the real drawing (swaps the global ctx while it bakes, so it never reads ctx's font patch: HAND_FONT)
 const AV_CACHE = new Map(), AV = { max: 180, minPx: 6, maxPx: 300 };
 const FACE_KEYS = ['skin', 'shape', 'hair', 'hc', 'facial', 'eyes', 'expr', 'acc', 'cap', 'bc', 'brow', 'eyeSh', 'nose', 'mo', 'frk', 'hx', 'jaw', 'ln', 'gr', 'eb', 'stud',
-  'hv', 'tip', 'lip', 'ear', 'chin', 'bag', 'tat', 'hl', 'hat', 'gl', 'hs', 'mth', 'fit', 'xt', 'er'];   // (every field drawAvatar0 reads: the cache key; a new drawn field goes here)
+  'hv', 'tip', 'lip', 'ear', 'chin', 'bag', 'tat', 'hl', 'hat', 'gl', 'hs', 'mth', 'fit', 'xt', 'er', 'gear'];   // (every field drawAvatar0 reads: the cache key; a new drawn field goes here)
 const faceMix = (a, b, t) => { const p = c => [1, 3, 5].map(i => parseInt(c.slice(i, i + 2), 16)), A = p(a), B = p(b); return '#' + A.map((v, i) => Math.round(v + (B[i] - v) * t).toString(16).padStart(2, '0')).join(''); };
 function drawAvatar(f, cx, cy, R, o = {}) {
   const t = ctx.getTransform(), k = Math.hypot(t.a, t.b) || 1, pr = R * k;
@@ -3650,6 +3692,16 @@ function drawAvatar0(f, cx, cy, R, o = {}) {
     for (const s of [-1, 1]) { ctx.beginPath(); ctx.moveTo(s * (nw + 1), 18); ctx.lineTo(s * 1, 23); ctx.lineTo(s * 7, 29); ctx.lineTo(s * (nw + 6), 23); ctx.closePath(); fin('#ffffff'); }
     const vp = () => { ctx.beginPath(); ctx.moveTo(-36, 52); ctx.lineTo(-31, 33); ctx.quadraticCurveTo(-27, 25, -14, 23.5); ctx.lineTo(0, 42); ctx.lineTo(14, 23.5); ctx.quadraticCurveTo(27, 25, 31, 33); ctx.lineTo(36, 52); ctx.closePath(); };
     shp(vp, shirt, () => { hatch(-36, 22, 36, 52, mixHex(shirt, 0.3, 255), 0.3, 2.6, 0.8, 0.5); hatch(-36, 22, 36, 52, mixHex(shirt, 0.3), 0.2, 3.4, 0.8, -0.5); });
+  }
+  if (fit === 0 && f.gear) {   // (GEAR: the upper arm under each jersey sleeve's edge: an arm sleeve, or bare skin with his upper-arm tattoo; one-arm gear = his right)
+    const g = f.gear, sl = gearBit(g, 'sleeve'), sc = gearBit(g, 'sleeveC'), tu = gearBit(g, 'tat') >= 2;
+    if (sl || tu) for (const s of [-1, 1]) {
+      const on = sl === 2 || (sl === 1 && s > 0);
+      ctx.beginPath(); ctx.moveTo(s * 50, 52); ctx.lineTo(s * 50, 23); ctx.quadraticCurveTo(s * 36, 25, s * 28, 33.5); ctx.lineTo(s * 24, 52); ctx.closePath();
+      fin(on ? (sc === 1 ? GEAR.col.black : sc === 2 ? '#f2f2ee' : mixHex(shirt, 0.3)) : skin);
+      ctx.save(); ctx.strokeStyle = mixHex(shirt, 0.35); ctx.lineWidth = 1.6; ctx.beginPath(); ctx.moveTo(s * 50, 23); ctx.quadraticCurveTo(s * 36, 25, s * 28, 33.5); ctx.stroke(); ctx.restore();   // (the jersey sleeve's hem)
+      if (!on && tu) { ctx.save(); ctx.strokeStyle = GEAR.col.tat; ctx.lineWidth = 1; ctx.beginPath(); ctx.moveTo(s * 31, 34.5); ctx.bezierCurveTo(s * 32.5, 32.5, s * 34.5, 34.5, s * 37, 30.5); ctx.moveTo(s * 32, 38); ctx.lineTo(s * 35.5, 35.8); ctx.moveTo(s * 38.5, 28.5); ctx.lineTo(s * 40.5, 27.5); ctx.stroke(); ctx.restore(); }   // (a few pencil tattoo marks)
+    }
   }
   // neck tattoo (made-up faces), chain, whistle on a lanyard, towel on the shoulder
   if (tat) { ctx.save(); ctx.strokeStyle = '#2e4a6a'; ctx.globalAlpha = 0.6; ctx.lineWidth = 0.8; const x = (dv(3, 2) ? 1 : -1) * (nw - 3.4); ctx.beginPath();

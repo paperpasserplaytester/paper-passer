@@ -2186,7 +2186,7 @@ function drawWxCard(ex) {
       ctx.font = 'bold 15px monospace'; ctx.fillText(lab, b.x + b.w / 2, b.y + b.h * 0.76, b.w - 8);
       return;
     }
-    ctx.font = 'bold 15px monospace'; ctx.fillText(head, b.x + b.w / 2, b.y + 15);
+    uiText(head, b.x + b.w / 2, b.y + 15, b.w - 8, 24, 15, 1);
     wxIcon(code, b.x + 26, b.y + 45, 12, dome, RES.line);
     ctx.font = 'bold 19px monospace'; ctx.fillText(lab, b.x + b.w / 2 + 14, b.y + (sub ? 40 : 46));
     if (sub) { ctx.font = 'bold 13px monospace'; ctx.fillText(sub, b.x + b.w / 2 + 14, b.y + 60); }
@@ -2685,7 +2685,6 @@ const PRAC_DRILL = { wait: 1.6, cpuSnap: 0.6, hud: { x: 12, y: 8, w: 300, h: 92,
   pick: { pbu: 0.7, inc: 0.4, tkl: 0.3 },   // PICK DRILL: a pick = 1, your hand on it = pbu, any other incompletion / no throw = inc, a catch you tackle = tkl less a 30th a yard
   duel: { fast: 2, slow: 4.5, reach: 1.3 },   // PASS RUSH DUEL: at the QB (within reach yd) by fast s from the snap = 1, down to 0 at slow s (the rep ends there)
   pocket: { scrYd: 10, scrMax: 0.5, inc: 0.1, off: 4 },   // POCKET DRILL: a catch = 1; past the line = a scramble worth up to scrMax at scrYd (the rep ends there), an incompletion = inc, a sack 0; off = yd the free rusher lines up off the ball   // TARGET RINGS: the ring sits `at` yd along each route, radius r yd; a catch outside it = off, down to 0 fade yd further out
-  stall: 5,                         // game s a kick unit may take to run on before everyone is put on his spot (pracDrillTick)
   repMax: 25,                       // game s a rep may run (snap or no snap) before it ends with no result, scored 0 (a drill's own `cap` overrides it)
   chalk: 'rgba(255,255,255,0.8)' };
 let PDR = null;
@@ -2843,9 +2842,7 @@ function pracDrillRep(text, next, kind, o) {   // from endPlay (the step): the r
 }
 function pracDrillTick(dt) {   // top of update(): true = this step moved to the next rep / ended the session (the rest of the step is skipped)
   const P = PDR; if (!P) return false;
-  if (!(P.wait > 0)) {   // (a kick unit's run-on that never sets: everyone to his spot, as the formation jog's FM_MAX_WAIT does before a snap; seen on a CPU punt after a blocked punt rep)
-    if (kickoff && kickoff.forming) { if ((P.fm = (P.fm || 0) + dt) > PRAC_DRILL.stall) { P.fm = 0; SAFETY_N.stall++; for (const p of allPlayers()) if (p.fmTo) { const t = p.fmTo; p.x = t.x; p.y = t.y; p.fmTo = null; p.vx = p.vy = 0; p.moving = false; } } }
-    else P.fm = 0;
+  if (!(P.wait > 0)) {
     const d = P.drills[P.di];
     if (d && d.cpu) udInputAt = -1e12;   // (a battle rep the computer runs: your defender is the computer's from the snap, whatever is pressed)
     if (d && d.tick) d.tick(P, dt);   // (a drill's own per-step check: a catch through a ring, a scramble, the rusher home; may score the rep itself)
@@ -3314,10 +3311,10 @@ function drawPracScouts() {
     menuBtn(PR_SCOUT[side], '', RES.bright, 20, b => {
       ctx.save(); ctx.beginPath(); ctx.rect(b.x + 12, b.y + 14, 64, 70); ctx.clip(); ctx.fillStyle = '#d9e2f2'; ctx.fillRect(b.x + 12, b.y + 14, 64, 70); drawAvatar(sc.face, b.x + 44, b.y + 52, 32, { shirt: side === 'off' ? '#2a62b0' : '#b82a30' }); ctx.restore();
       ctx.strokeStyle = RES.line; ctx.lineWidth = 2; ctx.strokeRect(b.x + 12, b.y + 14, 64, 70);
-      ctx.fillStyle = RES.dim; ctx.font = 'bold 12px monospace'; ctx.textAlign = 'left'; ctx.textBaseline = 'middle'; ctx.fillText(side === 'off' ? 'OFFENSE SCOUT' : 'DEFENSE SCOUT', b.x + 86, b.y + 22);
-      ctx.fillStyle = RES.line; ctx.font = 'bold 16px monospace'; ctx.fillText(sc.name, b.x + 86, b.y + 42, b.w - 96);
+      ctx.fillStyle = RES.dim; ctx.textAlign = 'left'; ctx.textBaseline = 'middle'; uiText(side === 'off' ? 'OFFENSE SCOUT' : 'DEFENSE SCOUT', b.x + 86, b.y + 22, b.w - 96, 18, 12, 1);
+      ctx.fillStyle = RES.line; uiText(sc.name, b.x + 86, b.y + 42, b.w - 96, 22, 16, 1, undefined, b.w - 96);
       starsRow(b.x + 92, b.y + 64, sc.stars, 9);
-      ctx.fillStyle = RES.gold; ctx.font = 'bold 13px monospace'; ctx.fillText(scoutAsgText(sc), b.x + 14, b.y + 100, b.w - 28);
+      ctx.fillStyle = RES.gold; uiText(scoutAsgText(sc), b.x + 14, b.y + 100, b.w - 28, 20, 13, 1, undefined, b.w - 28);
     });
   }
 }
@@ -3505,15 +3502,15 @@ function drawHireCard(b, p, role, i, big) {
   ctx.save(); ctx.beginPath(); ctx.rect(px, py, pw, ph); ctx.clip(); drawAvatar(p.face, b.x + b.w / 2, py + ph / 2 + 4, 54, { shirt: HIRE_ROLE[role].side === 'off' ? '#2a62b0' : '#b82a30' }); ctx.restore();
   ctx.strokeRect(px, py, pw, ph);
   ctx.fillStyle = RES.line; ctx.textAlign = 'center'; ctx.textBaseline = 'middle';
-  ctx.font = 'bold 14px monospace'; ctx.fillText(HIRE_ROLE[role].label, b.x + b.w / 2, b.y + 150, b.w - 16);
+  uiText(HIRE_ROLE[role].label, b.x + b.w / 2, b.y + 150, b.w - 16, 24, 14, 1, undefined, b.w - 16);
   ctx.font = 'bold 22px monospace'; ctx.fillText(p.name, b.x + b.w / 2, b.y + 176, b.w - 20);
   starsRow(b.x + b.w / 2 - 4.4 * 12, b.y + 202, p.stars, 12);
-  ctx.font = 'bold 14px monospace'; ctx.fillStyle = RES.gold; ctx.fillText(`${p.spec}${p.interim ? '  (INTERIM)' : ''}`, b.x + b.w / 2, b.y + 228, b.w - 16);
+  ctx.fillStyle = RES.gold; uiText(`${p.spec}${p.interim ? '  (INTERIM)' : ''}`, b.x + b.w / 2, b.y + 228, b.w - 16, 24, 14, 1, undefined, b.w - 16);
   ctx.fillText(traitName(p).toUpperCase(), b.x + b.w / 2, b.y + 248, b.w - 16);
   ctx.fillStyle = RES.line; ctx.font = '14px monospace';
   const left = p.years, under = p.sal < salOf(role, p.stars) * HIRE.poach;
   ctx.fillText(`AGE ${p.age}   $${p.sal.toFixed(1)}M   ${left} YR${left === 1 ? '' : 'S'} LEFT`, b.x + b.w / 2, b.y + 276, b.w - 12);
-  if (under) { ctx.fillStyle = '#c81b1b'; ctx.font = 'bold 13px monospace'; ctx.fillText('UNDERPAID: OTHER TEAMS MAY POACH HIM', b.x + b.w / 2, b.y + 296, b.w - 12); }
+  if (under) { ctx.fillStyle = '#c81b1b'; uiText('UNDERPAID: OTHER TEAMS MAY POACH HIM', b.x + b.w / 2, b.y + 296, b.w - 12, 24, 13, 1, undefined, b.w - 12); }
   ctx.fillStyle = RES.dim; ctx.font = '13px monospace'; ctx.textAlign = 'left';
   ctx.fillText('IMPACT', b.x + 16, b.y + 320);
   ctx.fillStyle = RES.line;
@@ -3704,14 +3701,20 @@ function boardClick(pt) {
 // saved with the career) and the "?" button replays it. `tour` = the one running: steps (each lights up part of a screen with a
 // short note; `scr` = the screen it is on, `enter` sets the practice trade up), i, saved (the screen / trade you were in, put back at the end).
 let tour = null;
-// the tour's sticky note: sized to its short line (minW..maxW px), hand font px / line height, the long MORE text in its own size; tilt rad;
-// hand = the pointing hand / cursor on the first lit rect (bob px, rate ms a swing, gap px off the rect), doWait = s a done `do` step stays before moving on
+// the tour's sticky note: sized to its short line, the long MORE text in its own size; tilt rad;
+// hand = the pointing hand / cursor on the first lit rect (bob px, rate ms a swing, gap px off the rect), doWait = s a done `do` step waits once its action has settled
 function upgWaiting() { let n = 0; for (const p of (season && ROSTER[season.team]) || []) n += p.upg || 0; return n; }   // (upgrades waiting on your team)
 function cardLite() { return cardAttrOnly() || !unlOn('card'); }   // (A15: year 1 before game 2: the card has no bio, status, KR / HOF ribbons or HIT)
 function cardAttrOnly() { const st = tour && tour.steps[tour.i]; return !!(st && st.attrOnly); }   // (the roster intro: the player page shows only his five skills)
 const TOUR_HIDE = { rosterMeet: true };   // (tour steps kept in the table but skipped for now: rosterMeet = "Tap a player to meet him" + his card + "Set starters, or let AUTO pick")
-const TOUR_BOX = { minW: 300, turnW: 336, maxW: 470, font: 25, line: 31, moreFont: 17, moreLine: 23, moreW: 600, tilt: -0.014, paper: '#fff27a', band: '#f2df55', curl: '#e6cf45', shadow: 'rgba(0,0,0,0.25)',
-  hand: { bob: 7, rate: 420, gap: 8, h: 78 }, doWait: 0.4 };
+const TOUR_BOX = { tilt: -0.014, paper: '#fff27a', band: '#f2df55', curl: '#e6cf45', shadow: 'rgba(0,0,0,0.25)', cover: 0.55, fontMin: 22, gx: 24, gy: 18,
+  lap: { minW: 440, turnW: 440, maxW: 560, moreW: 720, font: 30, line: 37, moreFont: 22, moreLine: 28, head: 38, hdFont: 17, tagW: 104, tagFont: 16, btnW: 120, btnH: 48, gap: 10, btnFont: 19, doFont: 22, hand: 78 },
+  touch: { minW: 700, turnW: 700, maxW: 780, moreW: 940, font: 40, line: 48, moreFont: 30, moreLine: 38, head: 54, hdFont: 24, tagW: 150, tagFont: 23, btnW: 186, btnH: 76, gap: 12, btnFont: 26, doFont: 28, hand: 118 },
+  hand: { bob: 7, rate: 420, gap: 8 }, doWait: 0.4 };
+// lap / touch = the note's sizes (TOUCH picks): text font / line px, the MORE text's, header band h + its font, the MORE / END TOUR tabs, the SKIP STEP / BACK / NEXT buttons (w x h, gap), YOUR TURN! / NICE!, hand h;
+// cover = the most of the screen a note may cover (wider first, then the font steps down to fontMin); gx / gy = the placement search's grid px
+const tourSz = () => TOUCH ? TOUR_BOX.touch : TOUR_BOX.lap;
+const tourClip = r => ({ x: r.x, y: r.y, w: Math.min(r.w, W - 8 - r.x), h: Math.min(r.h, H - 8 - r.y) });   // (a scrolling area lights only its part on screen)
 function tourWrap(t, maxW) {   // word wrap by width in px (ctx's font)
   const out = []; let line = '';
   for (const w of String(t).split(/\s+/)) { const tt = line ? line + ' ' + w : w; if (line && ctx.measureText(tt).width > maxW) { out.push(line); line = w; } else line = tt; }
@@ -3741,8 +3744,8 @@ const TOUR_STEPS = {
   // one tour per workshop page (// --- workshop desk in 11); ? starts the tour of the page you are on (wsdTourId), each runs by itself the first time (WSS.tours). drag = the hand moves along [x0, y0, x1, y1]
   workshop: [   // the desk
     { scr: 'workshop', rect: () => [WS_DESK.stack], text: 'The stack makes new cards', more: 'Every card is a player you build: name, number, position, numbers, body, face and STAR FACTOR. Nothing here costs anything.' },   // (look-only, like the rest of the desk tour: nothing on the desk can be pressed until it ends)
-    { scr: 'workshop', rect: () => { const M = WS_DESK.mini; return [{ x: M.x0, y: M.y0, w: (M.cols - 1) * M.gx + M.w, h: (M.rows - 1) * M.gy + M.h }]; }, text: 'Tap a loose card to edit', more: 'Your loose cards live on the mat. Tap one to open it in the card editor.' },
-    { scr: 'workshop', rect: () => { const B = WS_DESK.binder; return [{ x: B.x, y: B.y, w: B.cols * (B.w + B.gap), h: 2 * B.h + B.rowGap }]; }, text: 'A binder is a team', more: 'Tap a binder to open it, or the empty slot for NEW TEAM. Inside: the cover is the name, colours and logo, the sleeves are the roster.', do: () => !!WSD && WSD.view === 'binder' },
+    { scr: 'workshop', rect: () => { const M = WS_DESK.mini; return [tourClip({ x: M.x0, y: M.y0, w: (M.cols - 1) * M.gx + M.w, h: (M.rows - 1) * M.gy + M.h })]; }, text: 'Tap a loose card to edit', more: 'Your loose cards live on the mat. Tap one to open it in the card editor.' },
+    { scr: 'workshop', rect: () => { const B = WS_DESK.binder; return [TOUCH ? WSD_T.shelf : tourClip({ x: B.x, y: B.y, w: B.cols * (B.w + B.gap), h: 2 * B.h + B.rowGap })]; }, text: 'A binder is a team', more: 'Tap a binder to open it, or the empty slot for NEW TEAM. Inside: the cover is the name, colours and logo, the sleeves are the roster.', do: () => !!WSD && WSD.view === 'binder' },
     { scr: 'workshop', can: () => !!WSD && WSD.view === 'desk', rect: () => { const B = WS_DESK.box; return [{ x: B.x, y: B.y, w: B.max * (B.w + B.gap), h: B.h }]; }, text: 'A shoebox is a league', more: 'A shoebox holds a whole league of 32 teams. Tap one to open it. NEW LEAGUE makes one with every team as it is now: change anything in it, the real league never changes.', do: () => !!WSD && WSD.view === 'box' },
     { scr: 'workshop', can: () => !!WSD && WSD.view === 'desk', rect: () => [WS_DESK.copier], text: 'COPY buttons land here', more: 'Any player card or roster in the game has a COPY button. The copy comes out of this copier onto the desk.' },
     { scr: 'workshop', can: () => !!WSD && WSD.view === 'desk', rect: () => [WSD_B.imp], text: 'IMPORT brings a friend\'s file', more: 'A friend can EXPORT a card, a team or a league to a file. IMPORT puts it on your desk, made legal first.' },
@@ -3996,10 +3999,11 @@ function tourStart(id, replay) {
   if (!career.tut) career.tut = {};
   career.tut[id] = true; if (id === 'home' && unlOn('sched')) career.tut.homeSched = true; if (!replay) autosaveSoon();   // (A13: a home tour that already had the schedule boxes)
   tutqOpen('tour:' + id);
-  tour = { id, steps, i: 0, btns: {}, saved: { scr, sel: TR.sel, page: TR.page, partner: TR.partner, give: TR.give.slice(), get: TR.get.slice(), tab: TR.tab.slice(), pg: TR.pg.slice() } };
+  tour = { id, steps, i: 0, btns: {}, pop0: id === 'negotiate' ? offPop : null, saved: { scr, sel: TR.sel, page: TR.page, partner: TR.partner, give: TR.give.slice(), get: TR.get.slice(), tab: TR.tab.slice(), pg: TR.pg.slice() } };
   if (id !== 'negotiate') { TR.sel = null; TR.dd = false; teamPick = null; }   // (the NEGOTIATE popup's tour leaves the page under it alone)
   if (id === 'home') for (const k in HOME_REV) delete HOME_REV[k];
-  tourGo(0);
+  const at = career.tut._at, j = at && at.id === id ? steps.indexOf(TOUR_STEPS[id][at.k]) : -1; delete career.tut._at;   // (he left this tour mid-way: back at that step)
+  tourGo(Math.max(0, j));
 }
 function tourGo(i) {
   if (i >= tour.steps.length) { tourEnd(); return; }
@@ -4009,12 +4013,12 @@ function tourGo(i) {
   if (st.rev) for (let j = 0; j < st.rev.length; j++) if (!HOME_REV[st.rev[j]]) HOME_REV[st.rev[j]] = uiNow();   // (the home panel this step names flashes in)
   if (st.enter) st.enter();
   else if (tour.id === 'trade' && st.scr === 'tradeb' && !TR.partner) tourPractice(0);
-  tour.more = false; tour.doneAt = 0; tour.base = st.doBase ? st.doBase() : null;   // (`do` steps: doBase = what to compare against, read once as the step opens)
+  tour.more = false; tour.doneAt = 0; tour.unsetAt = 0; tour.fresh = true; tour.base = st.doBase ? st.doBase() : null;   // (`do` steps: doBase = what to compare against, read once as the step opens)
 }
-function tourEnd() {
+function tourEnd(stay) {   // stay = he left the tour's page: keep the page he is on
   const s = tour.saved;
   if (tour.id === 'trade') { Object.assign(TR, { sel: s.sel, page: s.page, partner: s.partner, give: s.give, get: s.get, tab: s.tab, pg: s.pg }); TR.v++; TCX = null; }
-  results.screen = s.scr; const was = tour.id; tour = null; TUTQ.open = '';
+  if (!stay) results.screen = s.scr; const was = tour.id; tour = null; TUTQ.open = '';
   if (!offPop && popQ.length) offPop = popQ.shift();   // (TUTQ: a popup that waited behind the tour comes up now)
   if (was === 'pracAll') PR.tab = 'field';
   if (was === 'home') tutPrompt = LEAGUE.firstRun === 'after' ? 'setup' : null;   // (no old tutorial question)   // (the intro is over: continue to the football tutorial? first franchise: the setup questions first)
@@ -4063,6 +4067,7 @@ function tourWatch() {   // the first time a tutorial's screen is open in this f
   if (results && results.screen !== 'home') UNL.used = false;   // (a new home visit may show the next unlock card)
   if (!tour && !offPop && !tutqCard() && popQ.length) offPop = popQ.shift();   // (a popup that waited behind a tutorial prompt)
   if (tour || !results || !season || exhibition || teamPick || offPop || tutPrompt) return;
+  const at = career.tut && career.tut._at; if (at && results.screen === at.scr && !pageTurning()) { tourStart(at.id, true); return; }   // (a tour he walked away from picks up where he left it)
   unlWatch();
   if (offPop) return;
   if (career.tutOff) return;   // (the questionnaire's SHOW PAGE TOURS: off)
@@ -4094,7 +4099,7 @@ const tourDo = st => !!(st && st.do && (!st.can || st.can()));   // (a do-it-to-
 const TOUR_DRAG = { loop: 1900, move: 1300 };   // a step's drag path: ms a loop, ms of it moving (then it rests at the end)
 function tourHandSpot(rects, pad) {   // where the pointing hand goes: under the first lit rect, over it near the bottom, inside a huge one; returns its tip + box
   const r = rects[0]; if (!r) return null;
-  const hh = TOUR_BOX.hand.h, g = TOUR_BOX.hand.gap + pad, cx = r.x + r.w / 2;
+  const hh = tourSz().hand, g = TOUR_BOX.hand.gap + pad, cx = r.x + r.w / 2;
   if (r.y + r.h + g + hh < H - 6) return { x: cx, y: r.y + r.h + g, up: true, box: { x: cx - 30, y: r.y + r.h + g, w: 70, h: hh } };
   if (r.y - g - hh > 6) return { x: cx, y: r.y - g, up: false, box: { x: cx - 40, y: r.y - g - hh, w: 70, h: hh } };
   return { x: cx, y: r.y + r.h / 2, up: true, box: { x: cx - 30, y: r.y + r.h / 2, w: 70, h: hh } };
@@ -4103,7 +4108,7 @@ function tourHand(hs) {   // the cold open's pointing hand (touch) or ghost curs
   if (!hs || typeof cHand !== 'function') return;
   const now = uiNow(), b = Math.sin(now / TOUR_BOX.hand.rate) * TOUR_BOX.hand.bob; menuMoving = true;
   ctx.save(); ctx.translate(hs.x, hs.y + (hs.up ? 1 : -1) * (Math.abs(b) + 2)); if (!hs.up) ctx.rotate(Math.PI);
-  if (coldTouch()) cHand(0, 0, TOUR_BOX.hand.h / COLD.hand.h * 0.82); else cCursor(0, 0, 1.15);
+  if (coldTouch()) cHand(0, 0, tourSz().hand / COLD.hand.h * 0.82); else cCursor(0, 0, 1.15 * tourSz().hand / TOUR_BOX.lap.hand);
   ctx.restore();
 }
 function tourPic(k, cx, cy, now) {   // a small drawing on the note. 'tiers' = FIT > ABILITY > STAR FACTOR with a pencil circle walking along it
@@ -4119,55 +4124,101 @@ function tourPic(k, cx, cy, now) {   // a small drawing on the note. 'tiers' = F
   });
   ctx.restore();
 }
+const tourRectOK = r => !!r && r.w > 0 && r.h > 0 && r.x + r.w > 0 && r.x < W && r.y + r.h > 0 && r.y < H;
+function tourStepFits(st) {   // this step belongs on the page that is up: its screen, and something it lights is on screen
+  if (st.scr && results.screen !== st.scr) return false;
+  if (!st.rect) return true;
+  let R; try { R = [].concat(st.rect()); } catch (e) { return false; }
+  for (let i = 0; i < R.length; i++) if (tourRectOK(R[i])) return true;
+  return false;
+}
+function tourFollow() {   // he left the step's page (or what it points at is gone): the next step made for this page, else the tour ends here and resumes when he is back
+  const st = tour.steps[tour.i];
+  if (tourStepFits(st)) return;
+  for (let j = tour.i + 1; j < tour.steps.length; j++) if (tour.steps[j].scr === results.screen) { tourGo(j); return; }
+  const k = TOUR_STEPS[tour.id] ? TOUR_STEPS[tour.id].indexOf(st) : -1, id = tour.id;
+  tourEnd(true);
+  if (st.scr && k >= 0 && career.tut) career.tut._at = { id, k, scr: st.scr };
+}
+const tourPopUp = () => !!(tour && offPop && offPop !== tour.pop0);   // (a popup that came up over the tour: its own step's, or one that waited)
+function tourSettled() {   // a done `do` step's action is over: no popup it opened, no finger down on the desk, no typing, no page turn, no credits flying
+  if (tourPopUp() || settingsPopUp() || pageTurning()) return false;
+  if (typeof WSD !== 'undefined' && WSD && (WSD.down || WSD.dr)) return false;
+  if (kbIn && document.activeElement === kbIn) return false;
+  return !coinFly.length && !payToFly;
+}
+function tourLayout(st, more, extraW) {   // the note's size: as big as fits under TOUR_BOX.cover of the screen (wider first, then a smaller font)
+  const Z = tourSz(), B = TOUR_BOX, txt = more ? (typeof st.more === 'function' ? st.more() : st.more) : (typeof st.text === 'function' ? st.text() : st.text);
+  let fs = more ? Z.moreFont : Z.font, maxW = more ? Z.moreW : Z.maxW;
+  const picH = st.pic && !more ? Math.round(Z.font * 1.7) : 0, picW = st.pic === 'tiers' ? 440 : 0, btnRow = Z.btnH + 16;
+  for (let n = 0; n < 12; n++) {
+    const lh = Math.round(fs * (more ? Z.moreLine / Z.moreFont : Z.line / Z.font));
+    ctx.font = `bold ${fs}px monospace`;
+    const lines = tourWrap(txt, maxW - 40);
+    let wMax = 0; for (let i = 0; i < lines.length; i++) wMax = Math.max(wMax, ctx.measureText(lines[i]).width);
+    const bw = Math.min(W - 32, Math.max(Z.minW, picW, extraW, Math.min(maxW, wMax + 44))), bh = Z.head + lines.length * lh + 16 + picH + btnRow;
+    if (bw * bh <= B.cover * W * H || fs <= B.fontMin) return { fs, lh, lines, bw, bh, picH, btnRow };
+    if (maxW < W - 32) maxW = W - 32; else fs = Math.max(B.fontMin, fs - 2);
+  }
+}
 function drawTour() {
   if (!tour) return;
+  if (pageTurning() || (tourPopUp() && !tourDo(tour.steps[tour.i]))) return;   // (a page turn, or a popup over a look-at step: the tour waits under it)
+  if (tour.fresh) tour.fresh = false;   // (the step's own page is drawn from the next frame)
+  else if (!(tourDo(tour.steps[tour.i]) && tour.doneAt)) { tourFollow(); if (!tour) return; }
   const st = tour.steps[tour.i], rects = st.rect ? [].concat(st.rect()) : [], pad = 6, now = uiNow(), pulse = 0.5 + 0.5 * Math.sin(now / 260);
   menuMoving = true;   // (the outline pulses and the hand bobs: keep painting)
-  if (tourDo(st) && st.do(tour.base)) {
-    if (!tour.doneAt) tour.doneAt = now; else if (now - tour.doneAt > TOUR_BOX.doWait * 1000) { tourGo(tour.i + 1); return; } }
+  if (tourDo(st) && st.do(tour.base)) {   // done: NICE!, then on once whatever he started has settled, after a short beat
+    if (!tour.doneAt) tour.doneAt = now;
+    if (!tourSettled()) tour.unsetAt = now;
+    else if (now - tour.doneAt > TOUR_BOX.doWait * 1000 && now - tour.unsetAt > TOUR_BOX.doWait * 1000) { tourGo(tour.i + 1); return; }
+  }
   ctx.save();
   ctx.fillStyle = 'rgba(24,18,8,0.6)';
   ctx.beginPath(); ctx.rect(-PAD, 0, W + 2 * PAD, H); rects.forEach(r => ctx.rect(r.x - pad, r.y - pad, r.w + pad * 2, r.h + pad * 2)); ctx.fill('evenodd');
   ctx.strokeStyle = tour.doneAt ? '#6cc070' : '#e8b61c'; ctx.lineWidth = 3 + pulse * 2;
   rects.forEach(r => ctx.strokeRect(r.x - pad, r.y - pad, r.w + pad * 2, r.h + pad * 2));
   // the sticky note, sized to its line, goes wherever it covers the least of what is lit up (and the hand), as near the target as it can
-  const B = TOUR_BOX, more = tour.more && st.more, fs = more ? B.moreFont : B.font, lh = more ? B.moreLine : B.line;
-  ctx.font = `bold ${fs}px monospace`;
-  const lines = tourWrap(more ? (typeof st.more === 'function' ? st.more() : st.more) :(typeof st.text === 'function' ? st.text() : st.text), (more ? B.moreW : B.maxW) - 36);
-  let hs = tourHandSpot(rects, pad); if (st.drag && hs) { const d = st.drag(), k = Math.min(1, (now % TOUR_DRAG.loop) / TOUR_DRAG.move), e = k * k * (3 - 2 * k), x = d[0] + (d[2] - d[0]) * e, y = d[1] + (d[3] - d[1]) * e; hs = { x, y, up: true, box: { x: x - 30, y, w: 70, h: TOUR_BOX.hand.h } }; }   // (a drag step: the hand moves along its path)
+  const B = TOUR_BOX, Z = tourSz(), more = tour.more && st.more, locked = tourLocked(), doing = tourDo(st);
+  const L = tourLayout(st, more, doing || st.need ? Z.turnW : 0), { fs, lh, lines, bw, bh, picH, btnRow } = L, headH = Z.head;
+  let hs = tourHandSpot(rects, pad); if (st.drag && hs) { const d = st.drag(), k = Math.min(1, (now % TOUR_DRAG.loop) / TOUR_DRAG.move), e = k * k * (3 - 2 * k), x = d[0] + (d[2] - d[0]) * e, y = d[1] + (d[3] - d[1]) * e; hs = { x, y, up: true, box: { x: x - 30, y, w: 70, h: Z.hand } }; }   // (a drag step: the hand moves along its path)
   const avoid = hs ? rects.concat([hs.box]) : rects;
-  const picH = st.pic && !more ? 50 : 0, picW = st.pic === 'tiers' ? 440 : 0;
-  const bw = Math.max(B.minW, picW, st.do || st.need ? B.turnW : 0, Math.min(more ? B.moreW : B.maxW, Math.max(...lines.map(l => ctx.measureText(l).width)) + 40)), headH = 30, btnH = 52, bh = headH + lines.length * lh + 14 + picH + btnH;
   const tx = rects[0] ? rects[0].x + rects[0].w / 2 : W / 2, ty = rects[0] ? rects[0].y + rects[0].h / 2 : H / 2;
-  let best = null;
-  for (let x = 16; x <= W - bw - 16; x += 48) for (let y = 12; y <= H - bh - 8; y += 36) {
-    const ov = avoid.reduce((t, r) => t + Math.max(0, Math.min(x + bw, r.x + r.w + pad) - Math.max(x, r.x - pad)) * Math.max(0, Math.min(y + bh, r.y + r.h + pad) - Math.max(y, r.y - pad)), 0);
-    const sc = ov * 10 + Math.hypot(x + bw / 2 - tx, y + bh / 2 - ty);
-    if (!best || sc < best.sc) best = { x, y, sc };
+  let key = bw + ',' + bh; for (let i = 0; i < avoid.length; i++) { const r = avoid[i]; key += ',' + (r.x | 0) + ',' + (r.y | 0) + ',' + (r.w | 0) + ',' + (r.h | 0); }
+  if (tour.placeKey !== key) {   // (the placement search runs when the note or its targets move; covering the rect it points at costs 3x)
+    let best = null;
+    for (let x = 16; x <= W - bw - 16; x += B.gx) for (let y = 8; y <= H - bh - 8; y += B.gy) {
+      let ov = 0;
+      for (let i = 0; i < avoid.length; i++) { const r = avoid[i]; ov += (i ? 1 : 3) * Math.max(0, Math.min(x + bw, r.x + r.w + pad) - Math.max(x, r.x - pad)) * Math.max(0, Math.min(y + bh, r.y + r.h + pad) - Math.max(y, r.y - pad)); }
+      const sc = ov * 10 + Math.hypot(x + bw / 2 - tx, y + bh / 2 - ty);
+      if (!best || sc < best.sc) best = { x, y, sc };
+    }
+    tour.placeKey = key; tour.place = best ? { x: best.x, y: best.y } : { x: Math.max(8, (W - bw) / 2), y: Math.max(4, (H - bh) / 2) };
   }
-  const bx = best ? best.x : 20, by = best ? best.y : 12, cu = 18;
+  const bx = tour.place.x, by = tour.place.y, cu = 18;
+  tour.box = { x: bx, y: by, w: bw, h: bh };
   ctx.save(); ctx.translate(bx + bw / 2, by + bh / 2); ctx.rotate(B.tilt); ctx.translate(-bx - bw / 2, -by - bh / 2);
   ctx.fillStyle = B.shadow; ctx.fillRect(bx + 4, by + 5, bw, bh);
   ctx.fillStyle = B.paper; ctx.beginPath(); ctx.moveTo(bx, by); ctx.lineTo(bx + bw, by); ctx.lineTo(bx + bw, by + bh - cu); ctx.lineTo(bx + bw - cu, by + bh); ctx.lineTo(bx, by + bh); ctx.closePath(); ctx.fill();
   ctx.fillStyle = B.band; ctx.fillRect(bx, by, bw, headH - 4);
   ctx.fillStyle = B.curl; ctx.beginPath(); ctx.moveTo(bx + bw, by + bh - cu); ctx.lineTo(bx + bw - cu * 0.9, by + bh - cu * 0.9); ctx.lineTo(bx + bw - cu, by + bh); ctx.closePath(); ctx.fill();
-  ctx.textAlign = 'left'; ctx.textBaseline = 'middle'; ctx.fillStyle = 'rgba(40,34,20,0.7)'; ctx.font = 'bold 14px monospace';
+  ctx.textAlign = 'left'; ctx.textBaseline = 'middle'; ctx.fillStyle = 'rgba(40,34,20,0.7)'; ctx.font = `bold ${Z.hdFont}px monospace`;
   ctx.fillText(`${TOUR_NAMES[tour.id] || (tour.id.startsWith('prac') ? 'PRACTICE' : 'TOUR')}  ${tour.i + 1}/${tour.steps.length}`, bx + 14, by + headH / 2 - 1);
   ctx.fillStyle = '#2a2418'; ctx.font = `bold ${fs}px monospace`;
-  lines.forEach((ln, j) => ctx.fillText(ln, bx + 18, by + headH + 8 + lh / 2 + j * lh));
+  lines.forEach((ln, j) => ctx.fillText(ln, bx + 20, by + headH + 8 + lh / 2 + j * lh));
   if (picH) tourPic(st.pic, bx + bw / 2, by + headH + 8 + lines.length * lh + picH / 2, now);
   ctx.restore();
-  const yb = by + bh - btnH + 6, last = tour.i === tour.steps.length - 1;
+  const yb = by + bh - btnRow + 6, last = tour.i === tour.steps.length - 1, bW = Z.btnW, bH = Z.btnH, g = Z.gap, tH = headH - 8;
   const tb = tour.btns;   // (moved in place so each button keeps its hover / press animation)
-  tour.btns = { skip: Object.assign(tb.skip || {}, { x: bx + 12, y: yb, w: 84, h: 36 }), back: Object.assign(tb.back || {}, { x: bx + 102, y: yb, w: 84, h: 36 }), next: Object.assign(tb.next || {}, { x: bx + bw - 104, y: yb, w: 92, h: 36 }),
-    more: Object.assign(tb.more || {}, { x: bx + bw - 78, y: by + 2, w: 70, h: headH - 6 }) };
-  tourBtnDraw = true;
-  const locked = tourLocked(), doing = tourDo(st);   // (a forced step, like picking the head coach's main ability: no NEXT / SKIP until it is done)
-  if (st.more) menuBtn(tour.btns.more, more ? 'LESS' : 'MORE', RES.bright, 13);
-  if (!locked) menuBtn(tour.btns.skip, 'SKIP', RES.bright, 15);
-  if (tour.i > 0 && !locked) menuBtn(tour.btns.back, 'BACK', RES.bright, 15);
-  if (locked || doing) { ctx.fillStyle = tour.doneAt ? '#2f8f3a' : '#c0392b'; ctx.font = 'bold 17px monospace'; ctx.textAlign = 'right'; ctx.fillText(tour.doneAt ? 'NICE!' : 'YOUR TURN!', bx + bw - 16, yb + 18); }
-  else menuBtn(tour.btns.next, last ? 'DONE' : 'NEXT', '#6cc070', 15);
+  tour.btns = { skip: Object.assign(tb.skip || {}, { x: bx + 12, y: yb, w: bW, h: bH }), back: Object.assign(tb.back || {}, { x: bx + 12 + bW + g, y: yb, w: bW, h: bH }), next: Object.assign(tb.next || {}, { x: bx + bw - 12 - bW, y: yb, w: bW, h: bH }),
+    more: Object.assign(tb.more || {}, { x: bx + bw - 8 - Z.tagW, y: by + 2, w: Z.tagW, h: tH }), end: Object.assign(tb.end || {}, { x: bx + bw - 8 - Z.tagW * (st.more ? 2 : 1) - (st.more ? g : 0), y: by + 2, w: Z.tagW, h: tH }) };
+  tourBtnDraw = true;   // (a forced step, like picking the head coach's main ability: no SKIP STEP / END TOUR until it is done)
+  if (st.more) menuBtn(tour.btns.more, more ? 'LESS' : 'MORE', RES.bright, Z.tagFont);
+  if (!locked) menuBtn(tour.btns.end, 'END TOUR', RES.bright, Z.tagFont);
+  if (!locked) menuBtn(tour.btns.skip, last ? 'SKIP' : 'SKIP STEP', RES.bright, Z.btnFont);
+  if (tour.i > 0 && !locked) menuBtn(tour.btns.back, 'BACK', RES.bright, Z.btnFont);
+  if (locked || doing) { ctx.fillStyle = tour.doneAt ? '#2f8f3a' : '#c0392b'; ctx.font = `bold ${Z.doFont}px monospace`; ctx.textAlign = 'right'; ctx.fillText(tour.doneAt ? 'NICE!' : 'YOUR TURN!', bx + bw - 16, yb + bH / 2); }
+  else menuBtn(tour.btns.next, last ? 'DONE' : 'NEXT', '#6cc070', Z.btnFont);
   tourBtnDraw = false;
   ctx.restore();
   tourHand(hs);
@@ -4177,18 +4228,19 @@ function hcMainCycle() {   // the head coach page's main ability button: NONE ->
   const i = HC_MAIN.findIndex(a => a.id === career.hcMain), nx = i + 1 < HC_MAIN.length ? HC_MAIN[i + 1] : null;
   career.hcMain = nx ? nx.id : null; if (career.hcMain) upgradeSfx(); autosaveSoon();
 }
-function tourClick(pt) {   // 'pass' = a click inside a `do` step's lit rects: the caller hands it on to the real screen
-  const b = tour.btns, st = tour.steps[tour.i];
+function tourClick(pt) {   // 'pass' = the click goes on to the real screen: a `do` step's lit rects, or a popup over the tour
+  if (tourPopUp()) return 'pass';
+  if (pageTurning()) return;
+  const b = tour.btns, st = tour.steps[tour.i], locked = tourLocked();
+  const inLit = () => [].concat(st && st.rect ? st.rect() : []).some(r => pt.x >= r.x - 6 && pt.x <= r.x + r.w + 6 && pt.y >= r.y - 6 && pt.y <= r.y + r.h + 6);
   if (st && st.more && b.more && inBtn(pt, b.more)) { tour.more = !tour.more; return; }
   if (st && st.hc && inBtn(pt, HC_MAIN_BTN)) { hcMainCycle(); return; }   // (the lit-up button works through the tutorial)
-  if (!tourLocked() && b.skip && inBtn(pt, b.skip)) { if (typeof wsdTourSkip === 'function') wsdTourSkip(tour.id); tourEnd(); return; }
-  if (!tourLocked() && b.next && inBtn(pt, b.next)) { tourGo(tour.i + 1); return; }
-  if (!tourLocked() && tour.i > 0 && b.back && inBtn(pt, b.back)) { tourGo(tour.i - 1); return; }
-  if (tourDo(st) && !tour.doneAt && [].concat(st.rect ? st.rect() : []).some(r => pt.x >= r.x - 6 && pt.x <= r.x + r.w + 6 && pt.y >= r.y - 6 && pt.y <= r.y + r.h + 6)) return 'pass';
-  if (tourLocked()) return;
-  if (inBtn(pt, b.skip)) { if (typeof wsdTourSkip === 'function') wsdTourSkip(tour.id); tourEnd(); }
-  else if (inBtn(pt, b.next)) tourGo(tour.i + 1);
-  else if (tour.i > 0 && inBtn(pt, b.back)) tourGo(tour.i - 1);
+  if (!locked && b.end && inBtn(pt, b.end)) { if (typeof wsdTourSkip === 'function') wsdTourSkip(tour.id); tourEnd(); return; }
+  if (!locked && b.skip && inBtn(pt, b.skip)) { tourGo(tour.i + 1); return; }   // (SKIP STEP: this step only, a do-it step too)
+  if (!locked && !tourDo(st) && b.next && inBtn(pt, b.next)) { tourGo(tour.i + 1); return; }
+  if (!locked && tour.i > 0 && b.back && inBtn(pt, b.back)) { tourGo(tour.i - 1); return; }
+  if (tourDo(st) && inLit()) return 'pass';
+  if (!locked && !tourDo(st) && st && st.rect && inLit()) tourGo(tour.i + 1);   // (a look-at step: tapping the lit thing = NEXT)
 }
 // the TV meter on the offer builder: how the other team sees it. Marker position = their ratio (TRADE.accept / TRADE.maybe split the colours)
 function drawTradeMeter(k) {
@@ -4215,7 +4267,7 @@ const PR_TABS = [['field', 'FIELD'], ['battles', 'BATTLES'], ['week', 'REPORT'],
 const PR_TAB_BTNS = PR_TABS.map((t, i) => ({ k: t[0], x: 96 + i * 250, y: 14, w: 240, h: 50 }));
 const PR_FOCUS_BTNS = PRAC_GROUPS.map((g, i) => ({ g, x: 50, y: 138 + i * 50, w: 120, h: 40 }));
 const PR_CELLS = { field: { x: 30, y: 90, w: 206, h: 190 }, weight: { x: 242, y: 90, w: 206, h: 190 }, film: { x: 454, y: 90, w: 206, h: 190 }, med: { x: 30, y: 290, w: 206, h: 180 }, rec: { x: 242, y: 290, w: 206, h: 180 }, lounge: { x: 454, y: 290, w: 206, h: 180 } };   // the campus: 3 x 2
-const PR_TILE = { w: 310, h: 190, k: 0.7, top: 4, tagH: 44, paths: [239, 451] };   // the buildings are drawn for a w x h cell and scaled by k into the smaller ones; tagH = the two-line name tag; paths = the vertical paths' x
+const PR_TILE = { w: 310, h: 190, k: 0.7, top: 4, tagH: 44, tagT: { h: 62, name: 21, lv: 19 }, paths: [239, 451] };   // tagT = the name tag on TOUCH (taller, bigger type); the buildings are drawn for a w x h cell and scaled by k into the smaller ones; tagH = the two-line name tag; paths = the vertical paths' x
 const PR_SIDE = { x: 690, y: 86, w: 560, h: 392 };   // the panel beside the campus (injury report / team morale)
 const PR_CARD = { off: { x: 690, y: 90, w: 560, h: 196 }, def: { x: 690, y: 300, w: 560, h: 196 } };
 const PR_STAFF = { x: 130, y: 625, w: 250, h: 80 };
@@ -4352,7 +4404,7 @@ function drawRecRoom() {
   ctx.fillStyle = RES.line; ctx.font = 'bold 20px monospace'; ctx.fillText(`${Math.round(cnd)}%`, x, S.y + 56);
   pencilBar(x + 70, S.y + 48, r - x - 70, 16, cnd / 100, condTone(cnd), 16, 5);
   REC_HITS = [];
-  if (!SETTINGS.injuries) { ctx.fillStyle = RES.dim; ctx.font = 'bold 16px monospace'; ctx.fillText('INJURIES ARE OFF: nobody needs a slot', x, S.y + 140, r - x); return; }
+  if (!SETTINGS.injuries) { ctx.fillStyle = RES.dim; uiText('INJURIES ARE OFF: nobody needs a slot', x, S.y + 140, r - x, 50, 16, 2, undefined, r - x); return; }
   for (let i = 0; i < REC_ROOM.slots[REC_ROOM.slots.length - 1]; i++) {   // the slots: one card each
     const c = REC_CARD[i], cx = c.x + c.w / 2, e = i < n ? L[i] : null;
     if (i >= n || !e) {
@@ -4366,7 +4418,7 @@ function drawRecRoom() {
     ctx.fillStyle = hurt ? '#f6ddd6' : e.kind === 'rest' ? '#e4f1dc' : '#f6e2dc'; ctx.fillRect(c.x, c.y, c.w, c.h); ctx.strokeStyle = RES.line; ctx.lineWidth = 2; ctx.strokeRect(c.x, c.y, c.w, c.h);
     ctx.globalAlpha = auto ? 0.6 : 1;
     ctx.save(); ctx.beginPath(); ctx.rect(c.x + 2, c.y + 2, c.w - 4, 60); ctx.clip(); drawPortrait(s0, cx, c.y + 62, 2.1, MATCH.you); ctx.restore();
-    ctx.textAlign = 'center'; ctx.fillStyle = RES.line; ctx.font = 'bold 13px monospace'; ctx.fillText(s0.short || s0.name, cx, c.y + 71, c.w - 8);
+    ctx.textAlign = 'center'; ctx.fillStyle = RES.line; uiText(s0.short || s0.name, cx, c.y + 71, c.w - 8, 20, 13, 1, undefined, c.w - 8);
     ctx.font = 'bold 11px monospace';
     if (hurt) { ctx.fillStyle = sevColor(s0.inj); ctx.fillText(`${s0.group} ${recCondTxt(s0)}`, cx, c.y + 86, c.w - 8); }
     else { const a = condOf(s0), b = recProj(s0, e.kind); ctx.fillStyle = '#2e8b57'; ctx.fillText(`${s0.group} ${a}>${b}`, cx, c.y + 86, c.w - 8); pencilBar(c.x + 8, c.y + 93, c.w - 16, 8, a / 100, condTone(a), 8, 9 + i); }
@@ -4378,7 +4430,7 @@ function drawRecRoom() {
   const M = REC_UI.mini, ly = S.y + REC_UI.listY, inSlot = new Set(L.map(e => e.s)), per = M.cols * M.rows;
   const all = (ROSTER[MATCH.you] || []).filter(q => q.group !== 'K' && !inSlot.has(q)).sort((a, b) => (recHurt(b) - recHurt(a)) || condOf(a) - condOf(b));
   const pages = Math.max(1, Math.ceil(all.length / per)), pg = PR.recPg = Math.max(0, Math.min(pages - 1, PR.recPg || 0));
-  ctx.textAlign = 'left'; ctx.fillStyle = RES.dim; ctx.font = 'bold 13px monospace'; ctx.fillText(`TAP TO REST  ${pg + 1}/${pages}`, x, ly - 18);
+  ctx.textAlign = 'left'; ctx.fillStyle = RES.dim; uiText(`TAP TO REST  ${pg + 1}/${pages}`, x, ly - 18, 300, 22, 13, 1);
   menuBtn(REC_PG.prev, '<', RES.bright, 14, null, pg > 0); menuBtn(REC_PG.next, '>', RES.bright, 14, null, pg < pages - 1);
   all.slice(pg * per, pg * per + per).forEach((q, j) => {
     const mx = x + (j % M.cols) * (M.w + M.gap), my = ly + Math.floor(j / M.cols) * (M.h + M.gap), rc = { x: mx, y: my, w: M.w, h: M.h };
@@ -4387,7 +4439,7 @@ function drawRecRoom() {
     ctx.save(); ctx.beginPath(); ctx.rect(mx + 1, my + 1, M.w - 2, 44); ctx.clip(); drawPortrait(q, mx + 26, my + 45, 1.5, MATCH.you); ctx.restore();
     ctx.textAlign = 'right'; ctx.fillStyle = recCondCol(q); ctx.font = 'bold 11px monospace'; ctx.fillText(recCondTxt(q), mx + M.w - 4, my + 12);
     ctx.fillStyle = RES.dim; ctx.fillText(q.group, mx + M.w - 4, my + 28);
-    ctx.textAlign = 'center'; ctx.fillStyle = RES.line; ctx.font = 'bold 11px monospace'; ctx.fillText(q.short || q.name, mx + M.w / 2, my + 52, M.w - 6);
+    ctx.textAlign = 'center'; ctx.fillStyle = RES.line; uiText(q.short || q.name, mx + M.w / 2, my + 52, M.w - 6, 18, 11, 1, undefined, M.w - 6);
     if (!recHurt(q)) pencilBar(mx + 5, my + 58, M.w - 10, 5, condOf(q) / 100, condTone(condOf(q)), 6, 20 + j);
   });
 }
@@ -4413,7 +4465,7 @@ function pracDevPanel(k) {
   ctx.textBaseline = 'middle'; ctx.textAlign = 'left'; ctx.fillStyle = RES.line; ctx.font = 'bold 44px monospace'; ctx.fillText(`+${bonus}%`, x, S.y + 96);
   ctx.fillStyle = RES.dim; ctx.font = 'bold 18px monospace'; ctx.fillText(k === 'field' ? 'DEVELOPMENT, EVERYONE' : `DEVELOPMENT: ${F.groups.join(' ')}`, x + 170, S.y + 100, r - x - 170);
   pencilBar(x, S.y + 134, S.w - 48, 22, lv / FAC_MAX, lv >= FAC_MAX ? 'green' : null, FAC_MAX * 3, 6);
-  ctx.fillStyle = RES.dim; ctx.font = 'bold 13px monospace'; ctx.fillText(`LEVEL ${lv} OF ${FAC_MAX}  (+${Math.round(F.dev * 100)}% A LEVEL)`, x, S.y + 170);
+  ctx.fillStyle = RES.dim; uiText(`LEVEL ${lv} OF ${FAC_MAX}  (+${Math.round(F.dev * 100)}% A LEVEL)`, x, S.y + 170, 440, 22, 13, 1);
   let y = S.y + 204;
   if (k === 'field') {
     const rep = P.report;
@@ -4424,7 +4476,7 @@ function pracDevPanel(k) {
   }
   // the men in these groups closest to their next +1 (XP toward it / its cost)
   const L = (ROSTER[MATCH.you] || []).filter(s => F.groups.includes(s.group) && upgRoom(s) > 0).map(s => [s, Math.min(1, (s.xp || 0) / upgCost(s))]).sort((a, b) => b[1] - a[1]).slice(0, 5);
-  ctx.fillStyle = RES.dim; ctx.font = 'bold 14px monospace'; ctx.fillText('CLOSEST TO THEIR NEXT +1', x, y); y += 26;
+  ctx.fillStyle = RES.dim; uiText('CLOSEST TO THEIR NEXT +1', x, y, 440, 26, 14, 1); y += 26;
   if (!L.length) { ctx.fillStyle = RES.line; ctx.font = 'bold 16px monospace'; ctx.fillText('NOBODY IN THESE GROUPS HAS ROOM TO GROW', x, y); }
   L.forEach(([s, f], i) => {
     const yy = y + i * 26;
@@ -4458,7 +4510,7 @@ function pracSidePanel(k) {
       ctx.textAlign = 'left'; ctx.fillStyle = RES.line; ctx.font = 'bold 18px monospace'; ctx.fillText(s.name, x, y, 280); ctx.fillStyle = RES.dim; ctx.fillText(s.group, x + 296, y);
       ctx.textAlign = 'right'; ctx.fillStyle = sevColor(s.inj); ctx.fillText(s.inj.season ? 'THE SEASON' : exact ? `${w} GAME${w > 1 ? 'S' : ''}` : `${Math.max(1, w - 1)}-${w + 1} GAMES`, r, y);
     });
-    ctx.textAlign = 'left'; ctx.fillStyle = RES.dim; ctx.font = 'bold 14px monospace'; ctx.fillText(exact ? 'Returns are exact.' : `Returns are a range until MEDICAL reaches LV ${FAC_FX.report.exact + 1}.`, x, S.y + S.h - 24);
+    ctx.textAlign = 'left'; ctx.fillStyle = RES.dim; uiText(exact ? 'Returns are exact.' : `Returns are a range until MEDICAL reaches LV ${FAC_FX.report.exact + 1}.`, x, S.y + S.h - 24, S.x + S.w - 16 - x, 36, 14, 2);
   } else if (k === 'lounge') {
     const m = LEAGUE.morale == null ? MORALE.neutral : LEAGUE.morale;
     ctx.font = 'bold 44px monospace'; ctx.fillText(`${m}`, x, S.y + 96); ctx.font = 'bold 20px monospace'; ctx.fillStyle = RES.dim; ctx.fillText(moraleTier(m), x + 96, S.y + 100); drawFace(r - 22, S.y + 96, 20, '#ffd23a', m);
@@ -4798,10 +4850,11 @@ function drawPracFac(plan) {   // plan = the TRAINING PLAN tab (load sliders, tr
     ctx.restore();
     if (PR.sel === k) { ctx.strokeStyle = '#e8b61c'; ctx.lineWidth = 4; ctx.setLineDash([10, 6]); ctx.strokeRect(c.x + 4, c.y + 2, c.w - 8, c.h - 4); ctx.setLineDash([]); }
     // name tag
-    const tw = c.w - 20, tx = c.x + 10, th = PR_TILE.tagH, ty = c.y + c.h - th - 6;   // (two lines: the name, then the level and the build's weeks left)
+    const tw = c.w - 20, tx = c.x + 10, TT = TOUCH ? PR_TILE.tagT : null, th = TT ? TT.h : PR_TILE.tagH, ty = c.y + c.h - th - 6;   // (two lines: the name, then the level and the build's weeks left)
     ctx.fillStyle = RES.bright; ctx.fillRect(tx, ty, tw, th); ctx.strokeStyle = RES.line; ctx.lineWidth = 1.5; ctx.strokeRect(tx, ty, tw, th);
     ctx.fillStyle = RES.line; ctx.font = 'bold 14px monospace'; ctx.textAlign = 'left'; ctx.textBaseline = 'middle';
-    ctx.fillText(PRAC_FAC[k].name, tx + 8, ty + 12, tw - 16); ctx.fillText(`LV ${F.lvl}${F.build ? ` > ${F.lvl + 1}` : ''}`, tx + 8, ty + 31);
+    if (TT) { ctx.font = `bold ${TT.name}px monospace`; ctx.fillText(PRAC_FAC[k].name, tx + 8, ty + 17, tw - 16); ctx.font = `bold ${TT.lv}px monospace`; ctx.fillText(`LV ${F.lvl}${F.build ? ` > ${F.lvl + 1}` : ''}`, tx + 8, ty + 44, tw - 16); }
+    else { ctx.fillText(PRAC_FAC[k].name, tx + 8, ty + 12, tw - 16); ctx.fillText(`LV ${F.lvl}${F.build ? ` > ${F.lvl + 1}` : ''}`, tx + 8, ty + 31); }
     if (F.build) { const fr = 1 - F.build.left / F.build.total, bx = tx + 78; ctx.fillStyle = RES.bright; ctx.fillRect(bx, ty + 24, 30, 14); ctx.fillStyle = '#f0a014'; ctx.fillRect(bx, ty + 24, 30 * fr, 14); ctx.strokeRect(bx, ty + 24, 30, 14); ctx.fillStyle = RES.line; ctx.fillText(`${F.build.left}W LEFT`, bx + 36, ty + 31); }
   }
   pracSidePanel(PR.sel);
@@ -4816,7 +4869,7 @@ function drawPracFac(plan) {   // plan = the TRAINING PLAN tab (load sliders, tr
     const free = !F.build && F.lvl < FAC_MAX;
     menuBtn(PR_UP, free ? 'UPGRADE' : '', can ? '#6cc070' : RES.bright, 22, null, free);
     if (!free) { ctx.fillStyle = RES.dim; ctx.font = 'bold 20px monospace'; ctx.textAlign = 'center'; ctx.fillText(F.build ? 'BUILDING' : 'MAXED', PR_UP.x + PR_UP.w / 2, PR_UP.y + PR_UP.h / 2); }
-    if (!can && !F.build && F.lvl < FAC_MAX) { ctx.fillStyle = RES.dim; ctx.font = 'bold 12px monospace'; ctx.textAlign = 'center'; ctx.fillText('NOT ENOUGH ¤', PR_UP.x + PR_UP.w / 2, PR_UP.y + PR_UP.h + 8); }
+    if (!can && !F.build && F.lvl < FAC_MAX) { ctx.fillStyle = RES.dim; ctx.textAlign = 'center'; uiText('NOT ENOUGH ¤', PR_UP.x + PR_UP.w / 2, PR_UP.y + PR_UP.h + 8, PR_UP.w + 20, 18, 12, 1); }
   }
   } else {   // the training plan
   resPanel(30, 84, 636, 520, [['MENTOR PAIRS', 24]], RES.bright);
@@ -4834,7 +4887,7 @@ function drawPracFac(plan) {   // plan = the TRAINING PLAN tab (load sliders, tr
     ctx.strokeStyle = RES.line; ctx.lineWidth = 2; ctx.strokeRect(C.x + 10, C.y + 12, 50, 52);
     ctx.fillText(`${tr.name}  ${tr.age}  $${tr.sal.toFixed(1)}M`, C.x + 72, C.y + 30, 400);
     for (let i = 0; i < 5; i++) drawStar(C.x + 80 + i * 20, C.y + 52, 7, i < tr.stars ? '#f2c230' : '#d8d4c4', '#0b1a3a', 1.5);
-    ctx.font = 'bold 13px monospace'; ctx.fillStyle = RES.gold; ctx.fillText(`${sp.id}${tr.trait ? ', ' + traitName(tr).toUpperCase() : ''}`, C.x + 190, C.y + 52, 205);
+    ctx.fillStyle = RES.gold; uiText(`${sp.id}${tr.trait ? ', ' + traitName(tr).toUpperCase() : ''}`, C.x + 190, C.y + 52, 205, 20, 13, 1, undefined, 205);
     menuBtn(PR_REP[side], 'HIRE TRAINER', RES.bright, 14);
     // slider
     ctx.fillStyle = '#e2dcc6'; ctx.fillRect(S.x, S.y, S.w, S.h); ctx.strokeStyle = RES.line; ctx.lineWidth = 2; ctx.strokeRect(S.x, S.y, S.w, S.h);
@@ -5132,6 +5185,7 @@ function setQtrFromX(x) {
 }
 const canSave = () => !!season && !exhibition && !tut && !aiOff();
 const note = text => { settingsNote = { text, t0: performance.now() }; };
+const TOUCH_HELP_T = { lap: { key: 19, val: 16, dy: 20, row: 45 }, touch: { key: 22, val: 20, dy: 23, row: 48 } };   // the touch-controls list's sizes (9 rows fit BIND_LIST)
 const TOUCH_HELP = [
   ['JOYSTICK (left)', 'Move / steer / run'],
   ['BUTTONS (right)', 'Snap, moves, sprint, dive... change with the play'],
@@ -5310,7 +5364,11 @@ function setSrchCard() {   // a tip's card over the page: title, its line(s), th
   ctx.save(); ctx.fillStyle = RES.line; ctx.textAlign = 'left'; ctx.textBaseline = 'top'; let y = P.y + 70;
   ctx.font = `bold 22px ${HAND_FONT}`; for (const l of C.lines) for (const r of wrapLines(l, 52)) { ctx.fillText(r, P.x + 30, y); y += 28; }
   if (C.tip) { ctx.fillStyle = RES.dim; ctx.fillText(C.tip, P.x + 30, y + 6); y += 40; }
-  ctx.font = 'bold 14px monospace'; ctx.fillStyle = RES.dim; for (const r of wrapLines(C.more || '', 78).slice(0, 14)) { ctx.fillText(r, P.x + 30, y); y += 19; }
+  ctx.fillStyle = RES.dim;
+  if (TOUCH) {   // (bigger type: as many lines as the card holds, the last cut with ...)
+    ctx.font = 'bold 21px monospace'; const ls = tourWrap(C.more || '', P.w - 60), n = Math.max(1, Math.floor((P.y + P.h - 16 - y) / 26));
+    for (let i = 0; i < Math.min(n, ls.length); i++) { ctx.fillText(i === n - 1 && ls.length > n ? ls[i].slice(0, ls[i].lastIndexOf(' ') + 1) + '...' : ls[i], P.x + 30, y); y += 26; }
+  } else { ctx.font = 'bold 14px monospace'; for (const r of wrapLines(C.more || '', 78).slice(0, 14)) { ctx.fillText(r, P.x + 30, y); y += 19; } }
   ctx.restore();
 }
 function setSrchClick(p) {   // true = taken (main page only)
@@ -5395,7 +5453,7 @@ function diffGaugeD() {   // 0 = easiest .. 1 = hardest: a preset's place in DIF
 function diffGaugeFace(q) {
   const G = SET_GAUGE, cx = q.x + q.w / 2, cy = q.y + q.h - 26, r = G.r, grey = q.lockGrey, n = G.cols.length, hov = q.hov || 0;
   ctx.save();
-  ctx.fillStyle = q.ink; ctx.font = 'bold 16px monospace'; ctx.textAlign = 'center'; ctx.textBaseline = 'middle'; ctx.fillText('DIFFICULTY', cx, q.y + 15);
+  ctx.fillStyle = q.ink; ctx.textAlign = 'center'; ctx.textBaseline = 'middle'; uiText('DIFFICULTY', cx, q.y + 15, q.w - 12, 24, 16, 1);
   ctx.lineWidth = G.lw; ctx.lineCap = 'butt';
   for (let i = 0; i < n; i++) { ctx.beginPath(); ctx.arc(cx, cy, r, Math.PI + i * Math.PI / n, Math.PI + (i + 1) * Math.PI / n); ctx.strokeStyle = grey ? (i % 2 ? '#a9a9a9' : '#bdbdbd') : G.cols[i]; ctx.stroke(); }
   ctx.strokeStyle = q.ink; ctx.lineWidth = 1.5;
@@ -5442,7 +5500,7 @@ function setLocks(keys) {   // a padlock in the corner of each locked setting on
 function setTipLine(y, x, w) {   // the note (LOCKED...) or a one-line tip for the setting under the mouse
   ctx.textAlign = 'center'; ctx.textBaseline = 'middle';
   if (settingsNote && performance.now() - settingsNote.t0 >= 2500) settingsNote = null;   // (gone once shown: no clock read after)
-  if (settingsNote) { ctx.font = 'bold 17px monospace'; ctx.fillStyle = RES.gold; ctx.fillText(settingsNote.text, x, y); return; }
+  if (settingsNote) { ctx.fillStyle = RES.gold; uiText(settingsNote.text, x, y, w, 30, 17, 1); return; }
   const keys = setCatKeys(), popTop = !setCat || !(dbgUI || htUI || spdUI);
   const hk = popTop && hoverPt && Object.keys(SET_TIPS).find(k => keys.includes(k) && inBtn(hoverPt, SET_BTNS[k]));
   if (hk) {}   // (the small hover tip under the setting is no longer drawn; SET_TIPS stays for the settings search)
@@ -5478,9 +5536,10 @@ function drawSetCat() {
   if (!K) return;
   if (TUI.on) {   // phones / tablets: no keys to rebind, the touch controls instead
     ctx.textAlign = 'left'; ctx.textBaseline = 'middle'; let ty = BIND_LIST.top + 4;
+    const Z = TOUCH ? TOUCH_HELP_T.touch : TOUCH_HELP_T.lap;
     for (const [k, v] of TOUCH_HELP) {
-      ctx.fillStyle = RES.line; ctx.font = 'bold 19px monospace'; ctx.fillText(k, P.keyX, ty);
-      ctx.fillStyle = RES.dim; ctx.font = '16px monospace'; ctx.fillText(v, P.keyX, ty + 20); ty += 45;
+      ctx.fillStyle = RES.line; ctx.font = `bold ${Z.key}px monospace`; ctx.fillText(k, P.keyX, ty, P.keyW);
+      ctx.fillStyle = RES.dim; ctx.font = `${Z.val}px monospace`; ctx.fillText(v, P.keyX, ty + Z.dy, P.keyW); ty += Z.row;
     }
     return;
   }
@@ -5883,7 +5942,7 @@ const SYNC_KEY = 'pocketPasser.account';   // this device's sign-in (never synce
 let syncDirty = true;
 var syncKT = {};   // when each pocketPasser.* key was last written here (ms), kept with the sign-in as acct.kt at every sync: the newest side wins a key both changed
 (function () {
-  const P = Storage.prototype, set0 = P.setItem, rem0 = P.removeItem, mark = (s, k) => { if (s === window.localStorage && typeof k === 'string' && k.startsWith('pocketPasser.') && k !== SYNC_KEY) { syncDirty = true; syncKT[k] = Date.now(); } };
+  const P = Storage.prototype, set0 = P.setItem, rem0 = P.removeItem, mark = (s, k) => { if (s === window.localStorage && typeof k === 'string' && k.startsWith('pocketPasser.') && k !== SYNC_KEY && !syncDevKey(k)) { syncDirty = true; syncKT[k] = Date.now(); } };
   P.setItem = function (k, v) { mark(this, k); return set0.call(this, k, v); };
   P.removeItem = function (k) { mark(this, k); return rem0.call(this, k); };
 })();
@@ -5899,15 +5958,16 @@ function b64(a) { let s = ''; for (let i = 0; i < a.length; i += 0x8000) s += St
 function unb64(s) { const b = atob(s), a = new Uint8Array(b.length); for (let i = 0; i < b.length; i++) a[i] = b.charCodeAt(i); return a; }
 async function hexHash(algo, a) { return [...new Uint8Array(await crypto.subtle.digest(algo, a))].map(x => x.toString(16).padStart(2, '0')).join(''); }
 async function squeeze(a, zip) { return new Uint8Array(await new Response(new Blob([a]).stream().pipeThrough(zip ? new CompressionStream('gzip') : new DecompressionStream('gzip'))).arrayBuffer()); }
-function syncBundle() {   // this device's data as one string (keys sorted, so the same data always hashes the same); device-only data never goes in (SYNC_DEV, the settings' GLOBAL_SET fields)
+function syncBundle() {   // this device's data as one string (keys sorted, so the same data always hashes the same); device-only data never goes in (syncDevKey, the settings' GLOBAL_SET fields)
   const ks = [], o = {};
-  for (let i = 0; i < localStorage.length; i++) { const k = localStorage.key(i); if (k && k.startsWith('pocketPasser.') && k !== SYNC_KEY && k !== DEVICE_KEY && !SYNC_DEV.includes(k) && !bigKey(k)) ks.push(k); }   // (bigKey: a slot's stats travel in their own file, bigSyncUp)
+  for (let i = 0; i < localStorage.length; i++) { const k = localStorage.key(i); if (k && k.startsWith('pocketPasser.') && k !== SYNC_KEY && k !== DEVICE_KEY && !syncDevKey(k) && !bigKey(k)) ks.push(k); }   // (bigKey: a slot's stats travel in their own file, bigSyncUp)
   ks.sort().forEach(k => { const v = localStorage.getItem(k); o[k] = k === SET_LS ? syncSetStrip(v) : v; });
   return JSON.stringify(o);
 }
 // --- v0.78 per-key merge: each side's changed keys are known from the per-key hashes of the last synced bundle (acct.kh). Changed on one side only = that side, no question;
 // changed on both: a save slot (+ its saveMeta row) = the choice popup for those slots only, anything else = the newer write (acct.kt here, the file's kt there)
-const SYNC_DEV = ['pocketPasser.rosterUI', 'pocketPasser.persistAsked'], SET_LS = 'pocketPasser.settings';   // (device-only keys: never synced, never counted)
+const SET_LS = 'pocketPasser.settings';   // (device-only keys: never synced, never counted)
+function syncDevKey(k) { return k === 'pocketPasser.rosterUI' || k === 'pocketPasser.persistAsked' || k === WS_KEY || k.startsWith(WS_LG); }   // device-only: these keys + the workshop (cards, teams, shoeboxes stay on this device)
 const SYNC_SLOT = /^pocketPasser\.save\.(\d+)$/;
 function syncSetStrip(v) { try { const o = JSON.parse(v); if (!o || typeof o !== 'object') return v; for (const k of GLOBAL_SET) delete o[k]; return JSON.stringify(o); } catch (e) { return v; } }
 function syncSetDev() { const o = {}; try { const S = JSON.parse(localStorage.getItem(SET_LS) || '{}'); for (const k of GLOBAL_SET) if (k in S) o[k] = S[k]; } catch (e) {} return o; }   // (this device's own settings fields)
@@ -6037,7 +6097,7 @@ function syncApply(data, first) {   // first = [key, value]: a small record writ
   const wipe = () => Object.keys(JSON.parse(syncBundle())).forEach(k => localStorage.removeItem(k));
   let need = 0, fit = 0; for (const k in o) need += k.length + o[k].length;
   const dev = syncSetDev();   // (this device's looks / device settings stay its own)
-  try { wipe(); if (first) localStorage.setItem(first[0], first[1]); for (const k in o) { if (SYNC_DEV.includes(k) || bigKey(k)) continue; localStorage.setItem(k, o[k]); fit += k.length + o[k].length; } syncSetPatch(dev); }
+  try { wipe(); if (first) localStorage.setItem(first[0], first[1]); for (const k in o) { if (syncDevKey(k) || bigKey(k)) continue; localStorage.setItem(k, o[k]); fit += k.length + o[k].length; } syncSetPatch(dev); }
   catch (e) {
     try { if (first) localStorage.removeItem(first[0]); wipe(); for (const k in old) localStorage.setItem(k, old[k]); } catch (e2) { console.error('sync: could not put the old data back', e2); }   // (the first record goes too: the old data must get its exact room back)
     const err = new Error('space'); err.need = need; err.fit = fit; console.warn('sync: cloud save too big for this device', mbOf(need), 'needed,', mbOf(fit), 'fit'); storeReport(true); throw err;
@@ -6780,7 +6840,7 @@ function drawSlots() {
       ctx.fillText(`${m.year}`, q.x + q.w - 22, q.y + 60);
       ctx.font = 'bold 18px monospace'; ctx.fillStyle = RES.dim;
       ctx.fillText(`YEAR ${m.years} AS HEAD COACH`, q.x + q.w - 22, q.y + 84);
-      if (curSlot === i && U.mode !== 'franchise') { ctx.fillStyle = RES.gold; ctx.font = 'bold 16px monospace'; ctx.textAlign = 'left'; ctx.fillText('CURRENT', q.x + 22, q.y + q.h / 2 + 24); }
+      if (curSlot === i && U.mode !== 'franchise') { ctx.fillStyle = RES.gold; ctx.textAlign = 'left'; uiText('CURRENT', q.x + 22, q.y + q.h / 2 + 24, 160, 22, 16, 1); }
     }, usable && !U.confirm);
     if (m) menuBtn(SLOT_TRASH[pos], '', '#e8c9c4', 24, q => trashIcon(q.x + q.w / 2, q.y + q.h / 2, 0.7), !U.confirm);   // (delete this save: asks first)
     if (m) menuBtn(SLOT_EXP[pos], 'EXPORT', RES.bright, 13, null, !U.confirm);   // (writes this slot's save to a file)
@@ -6879,10 +6939,10 @@ const nextDiff = () => {
   if (exhibition) { exhibition.diff = n; exDiff().mode = 'preset'; } else SETTINGS.difficulty = n;   // (the board's flames: back to a preset)
   saveSettings();
 };
-const START_BTNS = { ex: { x: 470, y: 268, w: 340, h: 72 }, fr: { x: 470, y: 352, w: 340, h: 72 }, car: { x: 470, y: 436, w: 340, h: 72 }, ws: { x: 470, y: 520, w: 340, h: 72 }, tut: { x: 470, y: 604, w: 340, h: 72 },   // (five in the old band of four, 72 px, 12 apart)
+const START_BTNS = { ex: { x: 470, y: 200, w: 340, h: 85 }, fr: { x: 470, y: 297, w: 340, h: 85 }, car: { x: 470, y: 394, w: 340, h: 85 }, ws: { x: 470, y: 491, w: 340, h: 85 }, tut: { x: 470, y: 588, w: 340, h: 85 },   // (five under the title sheet, 85 px, 12 apart)
     // (same size, same gap)
                      diff: { x: W - 114, y: 30, w: 84, h: 80 } };   // diff = the settings gear, top right
-const START_TITLE = { x: 330, y: 90, w: 620, h: 160 };
+const START_TITLE = { x: 330, y: 66, w: 620, h: 120 };   // (titleStamp and the FOOTBALL line scale with h: 160 = full size)
 const FIRSTS = ['Marquis', 'Tyler', 'Dante', 'Jake', 'Luis', 'Andre', 'Cole', 'Darius', 'Mike', 'Trey', 'Ben', 'Kenji', 'Omar', 'Ryan'];
 const LASTS = ['Hodge', 'Walker', 'Brooks', 'Ramirez', 'Nguyen', 'Carter', 'Mills', 'Foster', 'Bishop', 'Price', 'Okafor', 'Kim', 'Reed'];
 // --- coach creator

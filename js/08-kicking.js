@@ -547,24 +547,22 @@ function updateKick(dt) {
   kick.t += dt;
   if (kick.kickoff) return updateKickoffKick(dt);
   if (kick.phase === 'enter') {   // the unit change before their kick: everyone jogs to his spot (the swapped-out offense runs to the sideline and is gone)
-    let busy = false;
     for (const p of allPlayers()) {
       const to = p.fgTo;
       if (!to) continue;
       if (to.pace == null) { to.pace = (0.75 + Math.random() * 0.5) * 1.9; to.delay = Math.random() * 0.25; }   // (each man his own pace and his own start: nobody in lockstep)
-      if (kick.t < to.delay) { busy = !fmOut(p) || busy; continue; }
+      if (kick.t < to.delay) continue;
       const step = (to.fast ? 9 : 4.5) * to.pace * YD * dt, dx = to.x - p.x, dy = to.y - p.y, d = Math.hypot(dx, dy);
       if (d <= step || kick.t > (kick.punt ? 9 : cpuFgOn() ? CPU_FG_OP.enterMax : 7)) {
         p.x = to.x; p.y = to.y; p.fgTo = null; p.moving = false; p.face = p.team === 'def' ? -1 : 1;
         if (to.leave) fgExit = fgExit.filter(g => g !== p);
         continue;
       }
-      if (!fmOut(p)) busy = true;   // (a man going off who is already out of bounds never holds the kick: slSubFlush seats him)
       p.x += dx / d * step; p.y += dy / d * step; p.moving = true; p.vx = dx / d * step / dt; p.vy = dy / d * step / dt; p.face = dx > 0 ? 1 : -1;   // (the legs follow this speed: see the stride loop in update)
     }
     ball.x = ols[2].x + 0.45 * YD; ball.y = ols[2].y; ball.z = 3 * S;
-    kick.setT = busy ? 0 : (kick.setT || 0) + dt;   // (everyone set for a beat before the kick can start)
-    if (!busy && kick.setT >= (cpuFgOn() ? CPU_FG_OP.set : 0.6)) { slSubFlush(); fgExit = []; if (!kick.punt) { qb.action = 'kneel'; qb.act = { t: 0 }; } kick.phase = 'power'; kick.t = 0; }
+    kick.setT = fmBusy() ? 0 : (kick.setT || 0) + dt;   // (everyone set for a beat before the kick can start)
+    if (kick.setT > 0 && kick.setT >= (cpuFgOn() ? CPU_FG_OP.set : 0.6)) { slSubFlush(); fgExit = []; if (!kick.punt) { qb.action = 'kneel'; qb.act = { t: 0 }; } kick.phase = 'power'; kick.t = 0; }
     return;
   }
   if (kick.phase === 'power') {
@@ -3675,7 +3673,7 @@ function stFill(p, s, grp, team, used) {
   p.grp = s ? s.group : grp; p.src = s || null; p.star = !!s;
   p.at = !s ? benchAt(grp, team) : team === MATCH.you ? condAt(s, form) : s.at;
   p.spd0 = s ? s.at.spd : null; p.spd0At = s ? p.at : null;   // (top speed = his unshifted SPEED)
-  p.name = s ? s.short : null; p.ht = s ? s.ht : null; p.wt = s ? s.wt : null; p.look = s ? s.look : null;
+  p.name = s ? s.short : null; p.ht = s ? s.ht : null; p.wt = s ? s.wt : null; p.look = s ? s.look : null; p.gear = s ? gearFill(s) : 0;
   if (s) { p.num = jerseyNum(s.num); used.add(String(p.num)); }
   else { let n = jerseyNum(p.num); while (used.has(String(n))) n = n % 99 + 1; p.num = String(n); used.add(p.num); }
 }
@@ -3797,7 +3795,7 @@ function startKickoff(punt = null, user = false) { choreFlush('startKickoff'); s
                   split: false, hole: null, rbHit: false, shed: false, move: null, blockers: null, falterDone: false, armTried: false,
                   stiffLock: null, stiffBy: null, kv: 0, rushBeat: null, rushFree: false, rushWin: false, reblocked: false,
                   z: 0, holding: false, stiff: null, truck: false, sprint: false, reach: false, coast: null, cel: null, recoverUntil: 0,
-                  pickHeldUntil: 0, pickBlocker: null, pickBlockReady: 0, eyes: null };   // (no leftover pose from the last play)
+                  pickHeldUntil: 0, pickBlocker: null, pickBlockReady: 0, eyes: null, fmTo: null, fgTo: null };   // (no leftover pose or jog target from the last play)
   const slots = 10, spread = FW * 0.86, ys = i => MID + (i - (slots - 1) / 2) * spread / (slots - 1);
   // your team: ten across the front, the returner deep
   // special teams: the five "linemen" up front are TE-type blockers (not OL): quicker, lighter, no OL ratings
@@ -3893,7 +3891,7 @@ function startKickoff(punt = null, user = false) { choreFlush('startKickoff'); s
     const to = { x: o.p.x, y: o.p.y };
     if (Math.hypot(to.x - o.x, to.y - o.y) < 0.5 * YD) continue;
     // (each unit runs on from its own team's sideline, the bench side: the home team's is the top one)
-    const sx = Math.max(-ENDZONE, to.x - 4 * YL), sy = o.p.team === 'off' ? ownEdge() : (offHomeTop() ? Y_MAX + 3 * YD : Y_MIN - 3 * YD);
+    const st = fmStart(Math.max(-ENDZONE, to.x - 4 * YL), o.p.team === 'off' ? ownEdge() : (offHomeTop() ? Y_MAX + 3 * YD : Y_MIN - 3 * YD)), sx = st.x, sy = st.y;
     to.v = Math.max(FM.speed, Math.hypot(to.x - sx, to.y - sy) / 2.5);
     o.p.fmTo = to; o.p.x = sx; o.p.y = sy;
   }
@@ -4011,7 +4009,7 @@ function updateKickoff(dt) {
   k.t += dt;
   const all = [qb, rb, ...ols, ...recs, ...dl, ...back7];
   for (const p of all) { if (p.action) updateAction(p, dt); }
-  k.forming = k.phase === 'ready' && all.some(p => p.fmTo);
+  k.forming = k.phase === 'ready' && fmBusy();
   if (k.wasForming && !k.forming && rec && !rec.replaying) { rec.frames = []; rec.t = 0; }   // (the replay starts once the units are set, at the snap / kick, not when they run on)
   k.wasForming = k.forming;
   if (k.forming) {   // still lining up: nobody kicks until everyone is set
@@ -4575,7 +4573,7 @@ function dcApply(which) {
     const gone = Object.assign(b.clone, { fmTo: Object.assign(slSubTo(los + (off ? -6 : 6) * YL, off ? 1 : 2, (off ? offHomeTop() : !offHomeTop()) ? 0 : 1, 0, 1, b.clone), { leave: true }), hasBall: false, action: null, act: null });
     fgExit.push(gone);
     if (p.hasBall) continue;   // (the center keeps the ball: he just swaps in place)
-    const to = { x: p.x, y: p.y }; p.y = fmEdge(p.y); p.x = los + (off ? -6 : 6) * YL; p.fmTo = to;
+    const to = { x: p.x, y: p.y }, st = fmStart(los + (off ? -6 : 6) * YL, ownEdge()); p.x = st.x; p.y = st.y; p.fmTo = to;
   }
   if (n.length) showTopCallout(n.length === 1 ? `${(n[0].name || 'SUB').toUpperCase()} COMES IN` : `${n.length} SUBS COME IN`);
 }

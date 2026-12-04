@@ -997,6 +997,33 @@ const DRAFT_SCHOOLS = ['BAYOU STATE', 'GREAT LAKES TECH', 'NORTH PRAIRIE', 'COAS
   'MAGNOLIA', 'SILVER LAKE', 'FORT ASH', 'PALMETTO BAY', 'BIG SKY NORTH', 'CAPITAL CITY', 'THREE RIVERS', 'SAGEBRUSH', 'MAPLE GROVE', 'SOUTH RIDGE', 'TIDEWATER', 'ELK RAPIDS', 'SUNCOAST', 'BLACK HILLS TECH', 'WINDWARD'];
 const CHANGELOG = [
   { v: "v0.92", secs: [
+    ["GEAR ON THE FIELD", [
+      "Every player but the kicker now wears his own gear: gloves, wrist tape and bands, arm sleeves, tattoos, cleats and spats, a towel at the waist and a visor.",
+      "Each player keeps the same gear every game, and his card shows his eye black, arm sleeves and tattoos too.",
+    ]],
+    ["WORKSHOP SAVES", [
+      "Every franchise save now shows up on the workshop desk as its own shoebox, named after its coach. Look through its teams and copy any team or player.",
+      "Changing anything in a save's box makes a copy first: your saves are never touched from the workshop.",
+      "In a team binder, a card slid onto a man of the same position replaces him. Onto anyone else, he is added instead.",
+      "Swipe the shoebox row to see every league you've made, with a scroll bar under it and NEW LEAGUE always at the end: up to 10 leagues, 32 custom teams and 150 player cards a desk.",
+      "Workshop leagues, teams and cards stay on this device: cloud sync leaves them out.",
+    ]],
+    ["MENUS AND KICKS", [
+      "Main page: the logo sits higher and the buttons are bigger.",
+      "The tutorial goes straight from the offense lessons into the defense lessons, no more PLAY DEFENSE? card.",
+      "Fixed: a punt or kickoff could wait forever while one player stood stuck on the sideline. Every kick unit now runs on and lines up.",
+      "Menus are quiet: the league clips playing behind the menus make no sound, and the game's crowd and hits fade out when a menu opens.",
+      "Page turns stay sharp until the paper starts to crinkle, phones too, and they start on time on 30 Hz screens.",
+    ]],
+    ["TOURS THAT FOLLOW YOU", [
+      "Page tours skip one step at a time: SKIP STEP moves on (even on a YOUR TURN! step), END TOUR in the note's header ends it.",
+      "A YOUR TURN! step waits until you have finished what you started (a popup closed, a finger lifted, typing done) before moving on, and a popup it opened takes your taps.",
+      "Leave a page mid-tour and the note goes with you to the step for that page, or picks up where you left off when you come back. Tapping the lit-up thing on a look-at step goes on too.",
+      "Much bigger notes, text and buttons, on phones above all, and the note keeps clear of what it points at. The coach's tip and MORE tab on popups are bigger too.",
+      "Phones: menu button labels start bigger and wrap to two lines instead of shrinking, and captions, page numbers and card labels on the roster, player card, home, trades, free agents, draft, staff, hiring, practice, difficulty, saves and popups are set larger where they have room.",
+      "Phones: the player card's BIO and STATUS notes use big type and turn pages when they don't fit (tap the note), facility name tags, the depth-chart pick list and the touch-controls help are bigger, and button labels keep a margin.",
+      "Phones: the draft board shows 8 taller rows a page in bigger type, the stats tiles, BY SEASON table, team stats and game card backs read larger.",
+    ]],
     ["ONLINE THROWS", [
       "Throwing as the guest: the aim follows your own finger instantly instead of stepping with the host, and it no longer vanishes when you hold your finger still.",
       "A quick tap on the stick side flips lob and bullet as the guest too.",

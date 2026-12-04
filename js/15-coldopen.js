@@ -2048,7 +2048,7 @@ let coldWipe = null;
 const COLD_BTN = { x: 30, y: 380, w: 210, h: 70 };   // (start screen, bottom left: the top of the debug stack, above ANIMATION LIBRARY and TEST MODE)
 const COLD_WIPE = { ms: 620, skip: 800 };   // skip = the sheet that turns away when the cold open is skipped
 const COLD_LOCK = 'pocketPasser.coldLock', COLD_UNLOCKED = 'pocketPasser.coldUnlockFx';   // the first-launch lock ('1'); the one-time eraser pass once it opens
-const COLD_FR_BTN = { x: 450, y: 368, w: 380, h: 104 };   // (locked: START YOUR FRANCHISE, a little bigger than FRANCHISE, on its spot)
+const COLD_FR_BTN = { x: 450, y: START_BTNS.fr.y + START_BTNS.fr.h / 2 - 52, w: 380, h: 104 };   // (locked: START YOUR FRANCHISE, a little bigger than FRANCHISE, on its spot)
 let coldIntro = null;   // the start screen's way in after the cold open: { t0 ms, rip { c (the page), tear } | null, skip, thump, handOn }
 let coldWig = null, coldUnfx = null, coldUnPend = false;   // a locked button wiggling { b, t0 }; the unlock's eraser pass { t0 }; it is waiting for the start screen
 const coldLocked = () => false;   // (the menu is never locked; COLD_LOCK is only cleared from older builds' saves. The cold open still plays on the first FRANCHISE press)

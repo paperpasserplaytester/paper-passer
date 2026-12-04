@@ -1335,15 +1335,15 @@ function lgPut(S) {
 function lgSwap(on) {
   const J = LGJ;
   if (on) {
-    J.real = lgGrab(); J.knobs = { vol: SETTINGS.volume, sd: SETTINGS.simDefense, idle: DEF.idle };
+    J.real = lgGrab(); J.knobs = { sd: SETTINGS.simDefense, idle: DEF.idle };
     if (J.sand) lgPut(J.sand);
     else { results = null; simMode = 'none'; HT = null; }
     if (!exhibition || !exhibition.lg) exhibition = { from: 'lg', lg: true, diff: 'NORMAL', saved: { you: MATCH.you, opp: MATCH.opp, youKit: MATCH.youKit, oppKit: MATCH.oppKit, home: MATCH.home } };   // (a sandbox play that ended its 'game' cleared it, and the next try's start threw (forceInt))
-    SETTINGS.volume = 0; SETTINGS.simDefense = false; DEF.idle = 0; LG_SAND = true;
+    SETTINGS.simDefense = false; DEF.idle = 0; LG_SAND = true;
     J.awr = aiWantsRun; aiWantsRun = () => { const k = LGJ && LGJ.cur && LGJ.cur.kd; return k === 'rush' ? true : k ? false : J.awr(); };   // (the call fits the try's family; put back in the swap out)
   } else {
     LG_SAND = false; if (J.awr) { aiWantsRun = J.awr; J.awr = null; } J.sand = lgGrab(); lgPut(J.real); J.real = null;
-    SETTINGS.volume = J.knobs.vol; SETTINGS.simDefense = J.knobs.sd; DEF.idle = J.knobs.idle;
+    SETTINGS.simDefense = J.knobs.sd; DEF.idle = J.knobs.idle;
   }
 }
 function lgTryStart(g) {
@@ -1744,7 +1744,7 @@ function pfMan(src, q, side, kind, j, me) {
   const m = animMk(src, 0, 1);
   Object.assign(m, { team: side, src: null, cv: null, lgX: false, pk: kind, pj: j, pme: me, pd: me ? -1 : 1, pcx: (me ? 0.3 : 0.7) * FIELD, po: pfRnd(j * 7 + (me ? 3 : 11) + kind.length) * 3,
     psx: 0, psy: 0, px: 0, py: 0, armsUp: false, hide: false, hang: false, pw: 0 });
-  if (q) Object.assign(m, { name: q.short, look: q.look || m.look, ht: q.ht, wt: q.wt, num: jerseyNum(q.num) }); else m.name = '';
+  if (q) Object.assign(m, { name: q.short, look: q.look || m.look, gear: gearFill(q), ht: q.ht, wt: q.wt, num: jerseyNum(q.num) }); else m.name = '';
   return m;
 }
 function pfNew(n) {   // the scene's state (scratch objects made once here: pfWorld / pfBalls write into them)
@@ -4318,6 +4318,7 @@ const sfxCtl = {};
 const SFX_TOUCH = { layers: 2, re: /#(big|road|climax)/ };   // at most this many extra crowd layers (#big / #road / #climax copies) play at once (a busy touchdown had ~11 media elements live)
 const SFX_SLEW = { up: 0.45, down: 0.8 };   // how fast (volume per second) a playing clip's loudness glides to a new level
 function playSfx(src, vol, maxMs, fadeMs, fadeInMs = 0, startAt = 0, rate = 1) {   // startAt: seconds into the clip to begin (a different stretch of it each time); rate: playback speed (pitch follows it)
+  if (LG_SAND) return null;   // (a league tape's sandbox play is silent: nothing starts)
   vol = (vol == null ? 1 : vol) * volCh(sndChOf(src));   // (its channel's slider)
   if (celebSndOn) CELEB_SRC.add(src);   // (any clip a celebration starts, media element or decoded buffer: celebHush fades it)
   if (TOUCH && SFX_TOUCH.re.test(src)) { let n = 0; for (const c of sfxLive) if (c.src && SFX_TOUCH.re.test(c.src) && !c.a.paused) n++; if (n >= SFX_TOUCH.layers) return; }   // (phones: many media elements at once stutter on iOS)
@@ -4348,7 +4349,14 @@ function playSfx(src, vol, maxMs, fadeMs, fadeInMs = 0, startAt = 0, rate = 1) {
 }
 // every playing clip's fades / slew in ONE pass a frame (frame() calls sfxTick)
 const sfxLive = new Set();
+const SND_MENU = { fadeMs: 400, ch: { crowd: 1, players: 1, sfx: 1 } };   // a menu taking the screen fades the game's live clips (these channels) over fadeMs, once
+let sndMenuWas = false;
+function sndMenuHush() {   // (menu-channel clips play on)
+  const now = performance.now();
+  for (const c of sfxLive) if (SND_MENU.ch[sndChOf(c.src)] && !c.a.paused && !c.a.ended && !c.fadeAt) { c.fadeAt = now; c.fadeMs2 = SND_MENU.fadeMs; }
+}
 function sfxTick() {
+  const menu = !!(results && !reelLoud()); if (menu && !sndMenuWas) sndMenuHush(); sndMenuWas = menu;   // (the change to a menu: the end-of-game reel's own sound, reelLoud, keeps going)
   if (sbufQ.length && !sbufBusy) sbufPump();   // (decodes waiting for the dead ball)
   if (sbufRaw.length && !liveNow()) { const f = sbufRaw.shift(), b = sbufRaw.shift(); sbufReady(f, b); }   // (one raw decode shaped a frame, never mid-play)
   if (bedQ.length) bedTick();
@@ -4389,7 +4397,7 @@ function fadeSfx(src, ms = 600) {
 let actx = null, noiseBuf = null;
 function ac() {
   try {
-    if (document.hidden) return null;
+    if (document.hidden || LG_SAND) return null;   // (LG_SAND: no synthesized or decoded sound starts inside a league tape's sandbox play)
     if (!actx) {
       try { actx = new (window.AudioContext || window.webkitAudioContext)({ latencyHint: 'interactive' }); } catch (e) { actx = new (window.AudioContext || window.webkitAudioContext)(); }
       noiseBuf = actx.createBuffer(1, actx.sampleRate, actx.sampleRate);
