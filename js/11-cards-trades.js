@@ -4363,11 +4363,7 @@ function tradeLegal(me, k, giveA, getA) {   // me sends giveA to k and gets getA
       const n = ROSTER[t].filter(q => OFF_GROUPS.includes(q.group) === side).length, after = n - out.filter(p => OFF_GROUPS.includes(p.group) === side).length + inn.filter(p => OFF_GROUPS.includes(p.group) === side).length;
       if (after > spotsOf(t, side ? 'off' : 'def') + (t !== season.team && bonusSpot(t) ? 1 : 0) && after > n) return `${tn(t)} HAVE NO ROSTER SPOT ON ${side ? 'OFFENSE' : 'DEFENSE'}. DROP SOMEONE FIRST.`;
     }
-    if (t !== season.team) for (const g of Object.keys(STARTERS)) {   // (a computer team keeps at least one named player at every position)
-      const c = ROSTER[t].filter(q => q.group === g).length, after = c - out.filter(p => p.group === g).length + inn.filter(p => p.group === g).length;
-      if (c > 0 && after < 1) return `${tn(t)} WOULD HAVE NOBODY AT ${g}.`;
-    }
-  }
+  }   // (a computer team left with nobody at a spot fills it itself: a filler plays it, then free agents / the draft)
   return null;
 }
 function tradeMove(list, from, to) {

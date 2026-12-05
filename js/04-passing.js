@@ -331,6 +331,7 @@ function endPlay(text, next, kind) {
   if (pq) { pen = pick === 'accept' ? pq.pen : null; game.penDeclined = pick !== 'accept'; game.penPick = null; game.penQ = null; if (!pen) text += '  -  flag declined'; }
   if (pen) { text = pen.text; next = los; kind = ''; if (pen.dead || !pq) try { let ln = ''; try { ln = penResLine(penOut({ pen }), penMine()); } catch (e) {} penBanner(pen, null, ln); } catch (e) {} }   // (a dead-ball flag says what and on whom too; + what it means now, and a live foul settled without a choice gets one too)   // (a dead-ball flag says what and on whom too)
   else celebWhistle(text, kind);   // (celebrations: a blocked kick, a pick, a recovery, a sack)
+  if (pen && pen.fouled === 'off' && game.secs <= 0 && patMode === null && !game.over) game.untimed = 1;   // (a foul on the defense as time runs out: the offense gets one untimed down; a foul on the offense ends the period)
   if (!pen && !kind && /SACKED/.test(text) && state !== 'done') sackCall();   // (whatever path ended it: the banner is up at the whistle)
   for (const p of allPlayers()) if (!p.hasBall) { p.tipArms = false; p.tipK = 0; p.reach = false; p.overShoulder = false; }   // (the pass is dead: nobody keeps his hands up for a catch / tip that didn't happen)
   kickoffPlay = false;

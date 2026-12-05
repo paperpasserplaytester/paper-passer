@@ -888,6 +888,8 @@ const wrapLines = (text, n) => {
 const POP_ARROWS = ['◂', '▸'];
 const offPopShow = p => { if (offPop || (typeof tutqHold === 'function' && tutqHold(p))) popQ.push(p); else offPop = p; };   // (TUTQ: a popup waits behind a running page tour)
 const offPopClose = () => { offPop = popQ.shift() || null; };
+// Esc may close only a popup with a plain close (no buttons, or one button with no action): one that asks for an answer waits for it
+const offPopEscOk = (P) => !P.lock && (P.custom || !(P.btns || []).length || (P.btns.length === 1 && !P.btns[0].on));
 const offPopNow = p => { if (offPop) popQ.unshift(offPop); offPop = p; };   // (jumps the queue: shown at once)
 // copy rule: a popup shows ONE short line.
 // POP_MORE: tab size px, wrap = chars a line of the long text. `tip` = { t, ico } = an optional coach sticky note on the card (COACH_TIPS).
@@ -3185,13 +3187,13 @@ function aiFill(me, most) {
   for (const k of Object.keys(ROSTER).filter(k => NFL[k] && k !== me)) {
     const R = ROSTER[k], total = spotsOf(k, 'off') + spotsOf(k, 'def');
     if (!AI_FILL[k]) AI_FILL[k] = Math.max(STARTER_TOTAL + AI_DEPTH.extra, Math.round(total * (AI_ROSTER.share[0] + Math.random() * (AI_ROSTER.share[1] - AI_ROSTER.share[0]))));
-    for (let added = 0; added < most && R.length < AI_FILL[k]; added++) {
+    for (let added = 0; added < most && (R.length < AI_FILL[k] || emptyStarts(k) > 0); added++) {   // (an empty starting spot is the first need even at the roster target: a trade can leave one)
       const empty = g => R.filter(q => q.group === g).length < (STARTERS[g] || 0);
       const needy = g => { const G = R.filter(q => q.group === g), st = [...G].sort((a, b) => b.stars - a.stars).slice(0, STARTERS[g] || 0); return G.length < (STARTERS[g] || 0) || !st.length || st[0].stars < 3; };
       const ok = p => R.filter(q => OFF_GROUPS.includes(q.group) === OFF_GROUPS.includes(p.group)).length < spotsOf(k, OFF_GROUPS.includes(p.group) ? 'off' : 'def') && aiCanPay(k, p);
       const best = list => Math.random() < FRONT_OFFICE.fillRandom * (1 - foSkill(k)) ? pick(list) : [...list].sort((a, b) => b.stars - a.stars || a.salary - b.salary)[0];   // (a bad front office grabs whoever)
       const fav = list => { const f = list.filter(p => leanBias(k, p.group) > 0); return f.length && Math.random() < LEAN.fill ? f : list; };   // (depth goes to the side it favors)
-      const p = best(FA_POOL.filter(p => empty(p.group) && ok(p))) || best(fav(FA_POOL.filter(p => needy(p.group) && ok(p)))) || best(fav(FA_POOL.filter(ok)));
+      const p = best(FA_POOL.filter(p => empty(p.group) && ok(p))) || (R.length >= AI_FILL[k] ? null : best(fav(FA_POOL.filter(p => needy(p.group) && ok(p)))) || best(fav(FA_POOL.filter(ok))));
       if (!p) break;
       R.splice(depthAt(R, p), 0, p); p.signed = true; delete p.from; FA_POOL.splice(FA_POOL.indexOf(p), 1);
     }

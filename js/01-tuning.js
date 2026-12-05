@@ -981,7 +981,7 @@ const STIFF_LOOK = {
 };
 // ball arm: a carrier tucks it in his outside arm (the one nearest the near sideline); he only switches once he's `hyst` yd past the middle, and a
 // switch takes `swap` s (ball in both hands: no stiff arm with it). The CPU returner's quick stiff arm lasts ret [min, max] s
-const BALL_ARM = { hyst: 3, swap: 0.25, ret: [0, 1.4], retTry: 0.1 };
+const BALL_ARM = { hyst: 3, swap: 0.25, ret: [0, 1.4] };
 const STIFF_AIM = { hyst: 0.5, hold: 0.3 };   // stiff arm held with nobody on it: the arm points at the nearest man; hyst = yd across he must be past to swap sides, hold = s between swaps (no flicker between two men)   // retTry = s between the CPU returner's looks for a man to stiff-arm
 // a stiff arm or truck that wins: for time seconds the runner gets speed x top speed and breaks tackles x break
 const POWER_BOOST = { time: 1.3, speed: 1.08, break: 1.35 };
@@ -1197,9 +1197,8 @@ const UNDER_CENTER = { time: 1.6, fade: 0.6, hold: 0.45, push: 0.5, pickup: 1.2,
 // (the snap exchange: an under-center QB can't be hit before UNDER_CENTER.freeHit, so a blitzer timed on the snap no longer blows him up at the mesh)
 const ucShield = () => !shotgun && !isRunPlay && (state === 'drop' || state === 'pocket') && clock < UNDER_CENTER.freeHit;   // pickup s: a free interior DT is picked up by the nearest idle guard / center (within reach x BLOCK_RANGE); minShed s = earliest an interior rusher wins; sackAfter = no engaged-man sack before this
 // the computer's kick / punt returner: held = x how much a cover man tied up in a block counts against a lane, wall = bonus for a lane behind
-// one of his blockers; moves: range yd, closing yd/s, odds (x agility) of a break-tackle move, cd = s between tries
-const RET_AI = { held: 0.7, wall: 0.2,
- range: 2.8, closing: 1.5, odds: 0.55, cd: 1.0 };
+// one of his blockers (his break-tackle moves are aiMovePick's, like a computer runner's)
+const RET_AI = { held: 0.7, wall: 0.2 };
 const KICK_VISE = 0.55;   // yards off the returner's line each kick-coverage man keeps (his side) until contact, so two tacklers close from opposite sides (small: two arriving together leave no gap between them)
 const KICK_ANGLE = 0.7;   // x the outside shade each kick-coverage man takes on his approach (lower = tighter angles straight at the returner)
 const PICK_JUGGLE = { dur: 0.68, bob: 0.22, down: 0.44, h: 7, x0: 4, xd: 4, z0: 25, zd: -16 };   // juggled pick (looks only): s it's up over his head, s per bobble, s it starts down into his hands, bobble height (sprite units)
@@ -1239,9 +1238,9 @@ const DIVE_PICK = { range: 1.9, late: 0.6, z: 20 * S, chance: 0.2, catch: 0.35, 
 // and otherwise hold a chaser for hold seconds
 // interception returns: blockers whiff whiff of the time, hold their man hold seconds, retry after retry s;
 // a man a teammate is already on costs taken extra yards to pick, one behind the returner behind yards
-// offense chasing the return: tackle = base chance a lunge brings him down (x big for linemen, x square when
-// meeting him head-on); they pursue at chase x top speed with accel yd/s^2 and lunge from lunge x the usual range
-const PICK_RETURN = { moveMiss: 0.35, tackle: 0.85, big: 1.4, square: 1.15, chase: 1.08, accel: 16, lunge: 1.25, hit: 0.25, hitTackle: 0.9,   // hit = chance a square, fast chaser lays the big hit
+// offense chasing the return: offTck = x an offensive man's tackling (off his strength: no TACKLING rating) in the carrier's tackle roll (tackleMiss);
+// they pursue at chase x top speed with accel yd/s^2 and lunge from lunge x the usual range
+const PICK_RETURN = { offTck: 0.5, chase: 1.08, accel: 16, lunge: 1.25, hit: 0.25,   // hit = chance a square, fast chaser lays the big hit
                       bigHit: 0.5, bigSpeed: 0.5, fumble: 0.1, bigFumble: 1.3,   // linemen (big): hit chance / speed needed (x top); big-hit fumble odds (x bigFumble for a lineman)
                       whiff: 0.25, hold: [0.7, 1.5], retry: 0.8, taken: 6, behind: 5 };
 const BAT_DOWN = 0.5;
@@ -2718,12 +2717,12 @@ const A5 = {
         blitzFrom: 8, blitzSpan: 6,   // your QB sees blitzers (red arrows): share of them shown = (awareness - from) / span
         openFrom: 7, openSpan: 7, openYd: 6, openRun: 0.85, openStem: 8, openAhead: 1 },   // openAhead s = where he's heading must be open too   // OPEN calls: share of open men he spots, yards of room that's "open" (x openRun on the run); only after the route's stem (its first break; a one-leg route once openStem yd deep)
   wr: { zone: 0.16,     // AWARENESS vs zone: PBUs / picks by zone defenders x 1 / this
-        space: 0.15,    // a finished route: how well / how often he finds open space (ROUTE_END)
+        space: 0.05,    // a finished route: how well / how often he finds open space (ROUTE_END)
         scramble: 0.2,  // QB out of the pocket: less spray on throws his way
         pick: 0.14,     // adjusts to a bad ball: fewer picks on throws to him
         jam: 0.1,       // off the jam sooner
         feet: 0.32, feetK: 0.6, feetRoom: 0.45,   // a catch just over the sideline (within feetRoom yd): odds he gets his feet in (x his rating)
-        sticks: 0.45, sticksK: 0.5, sticksYd: 2.5,   // 3rd / 4th down: odds a stop route short of the sticks (within sticksYd) is run past them
+        sticks: 0.15, sticksK: 0.5, sticksYd: 1,   // 3rd / 4th down: odds a stop route short of the sticks (within sticksYd) is run past them (the same shape, a longer stem; once a play)
         smart: 11 },    // this aware or better: his hot-route list starts with the routes that beat the look
   ol: { speed: 0.015, quick: 0.045 },   // SPEED: top speed (small: linemen were all one speed before), acceleration / change of direction
   rb: { stumble: 0.2, moveSpeed: 0.06, moveTime: 0.08 },   // BALANCE: stumbles (odds, how long, how slow), speed kept through jukes / spins, how quick they are
@@ -2781,7 +2780,7 @@ function awrSticks() {
     const last = r.path[r.path.length - 1][0], short = lineToGain - last;
     if (short <= 0 || short > A5.wr.sticksYd * YL || Math.random() >= Math.min(0.9, A5.wr.sticks * rm(r, 'awr', A5.wr.sticksK))) continue;
     const dx = short + 0.6 * YL;
-    r.path = r.path.map(([x, y]) => [Math.min(x + dx, ROUTE_X_MAX), y]);
+    r.path = r.path.map(([x, y]) => [Math.min(x + dx, ROUTE_X_MAX), y]);   // (one pass a play, one shift a receiver)
   }
 }
 // --- hot routes: before the snap, click a receiver to cycle his route. The QB's AWARENESS sets how many men a play (1-3);

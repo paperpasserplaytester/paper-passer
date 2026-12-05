@@ -5025,6 +5025,70 @@ function pdbDraw() {
 }
 
 // Once the ball is caught or run, every defender has his eyes on the ball carrier.
+// the break-tackle roll: the chance tackler d misses carrier c, from both men's ratings and the move (juked / spun / truck); one rule for every carrier,
+// a runner on offense and a returner alike (chaseReturner adds the offensive tackler's own strength x PICK_RETURN.offTck)
+function tackleMiss(c, d, juked, spun, truck) {
+  // where is he coming from, relative to the runner's path?
+  const cs = Math.hypot(c.vx, c.vy) || 1, ad = Math.hypot(d.act.fx - c.x, d.act.fy - c.y) || 1;
+  const rel = ((d.act.fx - c.x) * c.vx + (d.act.fy - c.y) * c.vy) / (cs * ad);
+  const inFront = rel > 0;
+  // a big hit is all-in: juke or spin and he flies right past, but lowering a shoulder into it rarely works
+  const hit = d.hitStick;
+  // a faster hitter (and one who built up a head of steam running at one spot) rarely whiffs
+  const hitPower = Math.min(1.3, (d.hitSpeed || 0.7) * (1 + 0.2 * (d.mom || 0)));
+  // ratings: the runner's strength (breaks, trucks) vs the tackler's; his change of direction (jukes,
+  // spins) vs the tackler's speed; then the tackler's tackling on all of it
+  const power = rv(c, 'str', d, 'str', 'power'), moves = rm(c, agil(c), 'moves') / (rm(d, 'spd', 'moveResist') * rm(d, 'str', 0.09));
+  // the same move over and over gets read: it wears down (see MOVE_WEAR)
+  const ofs = c.team === 'off';
+  // one juke only fools so many men: every defender it already got to (c.jukeN) makes the next one less likely to bite
+  const jukeK = juked ? Math.pow(JUKE_MULTI, c.jukeNT === c.jukeT ? c.jukeN || 0 : 0) : 1;
+  if (juked) { c.jukeN = (c.jukeNT === c.jukeT ? c.jukeN || 0 : 0) + 1; c.jukeNT = c.jukeT; }
+  const tkc = cpuDK(d, 'tkCon');   // (CPU TACKLE CONSISTENCY: the plain miss only, a move's own odds untouched)
+  let miss = Math.max((hit ? HIT_MISS * Math.max(0.3, Math.min(1.3, 1.9 - 1.2 * hitPower)) : BROKEN_TACKLE * power) * tkc,
+                      // tight ends are power runners: poor jukes and spins, but trucks that work
+                      juked ? Math.min(hit ? 0.92 : 0.85, (JUKE_MISS + (c.pos === 'SLOT' ? 0.1 : 0)) * pcrPerkK(c, 'wrYac') * (hit ? HIT_STICK_VS.moves : 1) * (c.pos === 'TE' ? 0.45 : 1) * moves) * (ofs ? moveEff('juke') : 1) * jukeK * (c.jabT != null && c.jabT === c.jukeT ? JAB.missK : 1) : 0,
+                      spun ? Math.min(hit ? 0.9 : 0.8, (inFront ? SPIN_MISS_FRONT : SPIN_MISS_SIDE) * (hit ? HIT_STICK_VS.moves : 1) * (c.pos === 'TE' ? 0.45 : 1) * moves) * (ofs ? moveEff('spin') : 1) : 0,
+                      truck ? (rel > 0.3 ? TRUCK_MISS.front : rel < -0.3 ? TRUCK_MISS.behind : TRUCK_MISS.side) * (hit ? HIT_STICK_VS.power : 1) * (c.pos === 'TE' ? 1.4 : 1) * power * 1.1 * (ofs ? moveEff('truck') : 1) : 0);
+  if (ofs) { const mv = truck ? 'truck' : spun ? 'spin' : juked ? 'juke' : null; if (mv) wearMove(mv); }
+  miss /= rm(d, 'tck', 'tackle');
+  if (d.secure) miss *= DEF.secure.miss;   // G: a sure wrap-up
+  if (d.gaP === runPid && clock - (d.gaT ?? -9) < TACKLE2.gatherT && dfxLive()) miss *= Math.max(0.5, TACKLE2.miss - TACKLE2.missTck * Math.max(-2, Math.min(2, rz(d, 'tck'))));   // (TACKLE2: broke down first = a surer tackle)
+  if (hit && udCtl(d)) miss = Math.min(0.95, miss * USER_HIT.miss);   // your big hits whiff more often
+  if (c.pos === 'WR') miss *= 0.8;          // big wideouts are easier to bring down
+  if (d.role === 'LB') miss *= 0.6 * (isRunPlay ? WR_BLOCK.lbTackle : 1);   // linebackers are sure tacklers (best of all against the run)
+  if (d.eyes === 'ball') miss *= 1.3;        // he was watching the ball, not the man
+  else if (d.eyes === 'receiver') miss *= 0.8;
+  if (d.role === 'DE' || d.role === 'DT') miss = Math.max(miss, DL_MISS);
+  if (d.isKicker) miss = Math.max(miss, KICKER.miss);   // the kicker: arm tackles and prayers
+  if (clock - (d.freedAt ?? -9) < JUST_FREED) miss = Math.max(miss, 0.15);   // still getting off the block
+  if (clock < (c.falterUntil || 0)) miss *= 0.5;                             // stumbling runner is easy pickings
+  if (clock - (c.jumpLandT ?? -9) < AFTER_JUMP.window) miss *= AFTER_JUMP.miss;   // just landed from a leap: no base to break it
+  if (c.sprint) miss *= SPRINT_BREAK;
+  if (c === qb) miss *= 0.7;                 // QBs aren't built to run through people
+  // a back hitting the hole on a run, near the line, runs through arm tackles in the trash
+  if (c === rb && isRunPlay && c.x < los + INSIDE_BREAK.depth * YL) miss = Math.max(miss * INSIDE_BREAK.mult, INSIDE_BREAK.min);
+  if (rel < -0.3) miss *= BEHIND_MISS;       // from behind there's nothing to juke or truck
+  if (clock < (c.boostUntil ?? -9)) miss = Math.min(0.95, miss * POWER_BOOST.break);   // rolling after a won stiff arm / truck
+  if (c.guard) miss *= 0.85;              // both arms on the ball: nothing to fight him off with
+  if (!juked && !spun && !truck && !hit) miss *= NO_MOVE_MISS;   // (no move from the runner, no big hit: a free break, rarer than before)
+  const first = !c.xfSeen; c.xfSeen = true;   // (the first tackle attempt on this carrier: several abilities key on it)
+  if (kickoffPlay && d.lane !== undefined && !d.isKicker) {   // (kickoff coverage tackles better, and the first man to get a hand on him is the surest: squared up, hot feet)
+    miss *= KICK_COVER.tackle * (c.koFirst ? 1 : KICK_COVER.first);
+    c.koFirst = true;
+    if (!juked && !spun && !truck) miss = Math.min(miss, KICK_COVER.cap);   // (a plain run can't slip a gang of them; only a move does)
+  }
+  if (juked || spun || truck) miss *= brkK(c, d) * diffX('tackTol');   // (difficulty: easier = your moves work more often; tackTol = the margin for both teams)
+  if (d.sucker && (juked || spun || truck)) miss = 1;
+  if (tut && c.guard) miss = 0;   // (tutorial: protecting the ball always gets you tackled)
+  const tutSure = tut && udCtl(d);   // (your own tackles in the defense steps always stick: no broken tackles, no shrugged-off hits)
+  if (tutSure) miss = 0;
+  else miss = Math.min(0.95, miss * (1 + WXF.miss * wxP()) * wxXK('miss'));   // (wet / snowy: tackles slip off)
+  if (!tutSure) miss = abilMiss(c, d, miss, { juked, spun, hit, first });   // (abilities: may make it sure either way)
+  // a held truck is never a sure thing: the strength x tackling ratings can multiply past 100% against a weak tackler (Freight Train / the tutorial excepted)
+  if (truck && !d.sucker && !tutSure && miss < 1) miss = Math.min(miss, Math.min(TRUCK_MISS.max, TRUCK_MISS.cap * Math.sqrt(brkK(c, d))) * TRUCK_MISS.chain ** Math.max(0, (ofs ? playMoves.truck || 1 : 1) - 1));
+  return miss;
+}
 function pursue(d, c, dt) {
   d.fightOn = null;   // the hand fight's over once someone has the ball
   // first frame chasing this carrier: his steering speed picks up from how fast he was really moving (coverage and scramble moves
@@ -5103,65 +5167,8 @@ function pursueMove(d, c, dt) {
       if (dist(d, c) <= CONTACT && c.action !== 'slide' && !hurdled) {
         if (c.stiff && !lowTk(d)) { stiffArm(c, d); return; }   // (before d.resolved is set: stiffArm rolls only a diver that's still unresolved, so setting it first made every held Q a sure win)
         d.resolved = true;
-        // where is he coming from, relative to the runner's path?
-        const cs = Math.hypot(c.vx, c.vy) || 1, ad = Math.hypot(d.act.fx - c.x, d.act.fy - c.y) || 1;
-        const rel = ((d.act.fx - c.x) * c.vx + (d.act.fy - c.y) * c.vy) / (cs * ad);
-        const inFront = rel > 0;
-        // a big hit is all-in: juke or spin and he flies right past, but lowering a shoulder into it rarely works
-        const hit = d.hitStick;
-        // a faster hitter (and one who built up a head of steam running at one spot) rarely whiffs
-        const hitPower = Math.min(1.3, (d.hitSpeed || 0.7) * (1 + 0.2 * (d.mom || 0)));
-        // ratings: the runner's strength (breaks, trucks) vs the tackler's; his change of direction (jukes,
-        // spins) vs the tackler's speed; then the tackler's tackling on all of it
-        const power = rv(c, 'str', d, 'str', 'power'), moves = rm(c, agil(c), 'moves') / (rm(d, 'spd', 'moveResist') * rm(d, 'str', 0.09));
-        // the same move over and over gets read: it wears down (see MOVE_WEAR)
-        const ofs = c.team === 'off';
-        // one juke only fools so many men: every defender it already got to (c.jukeN) makes the next one less likely to bite
-        const jukeK = juked ? Math.pow(JUKE_MULTI, c.jukeNT === c.jukeT ? c.jukeN || 0 : 0) : 1;
-        if (juked) { c.jukeN = (c.jukeNT === c.jukeT ? c.jukeN || 0 : 0) + 1; c.jukeNT = c.jukeT; }
-        const tkc = cpuDK(d, 'tkCon');   // (CPU TACKLE CONSISTENCY: the plain miss only, a move's own odds untouched)
-        let miss = Math.max((hit ? HIT_MISS * Math.max(0.3, Math.min(1.3, 1.9 - 1.2 * hitPower)) : BROKEN_TACKLE * power) * tkc,
-                            // tight ends are power runners: poor jukes and spins, but trucks that work
-                            juked ? Math.min(hit ? 0.92 : 0.85, (JUKE_MISS + (c.pos === 'SLOT' ? 0.1 : 0)) * pcrPerkK(c, 'wrYac') * (hit ? HIT_STICK_VS.moves : 1) * (c.pos === 'TE' ? 0.45 : 1) * moves) * (ofs ? moveEff('juke') : 1) * jukeK * (c.jabT != null && c.jabT === c.jukeT ? JAB.missK : 1) : 0,
-                            spun ? Math.min(hit ? 0.9 : 0.8, (inFront ? SPIN_MISS_FRONT : SPIN_MISS_SIDE) * (hit ? HIT_STICK_VS.moves : 1) * (c.pos === 'TE' ? 0.45 : 1) * moves) * (ofs ? moveEff('spin') : 1) : 0,
-                            c.truck ? (rel > 0.3 ? TRUCK_MISS.front : rel < -0.3 ? TRUCK_MISS.behind : TRUCK_MISS.side) * (hit ? HIT_STICK_VS.power : 1) * (c.pos === 'TE' ? 1.4 : 1) * power * 1.1 * (ofs ? moveEff('truck') : 1) : 0);
-        if (ofs) { const mv = c.truck ? 'truck' : spun ? 'spin' : juked ? 'juke' : null; if (mv) wearMove(mv); }
-        miss /= rm(d, 'tck', 'tackle');
-        if (d.secure) miss *= DEF.secure.miss;   // G: a sure wrap-up
-        if (d.gaP === runPid && clock - (d.gaT ?? -9) < TACKLE2.gatherT && dfxLive()) miss *= Math.max(0.5, TACKLE2.miss - TACKLE2.missTck * Math.max(-2, Math.min(2, rz(d, 'tck'))));   // (TACKLE2: broke down first = a surer tackle)
-        if (hit && udCtl(d)) miss = Math.min(0.95, miss * USER_HIT.miss);   // your big hits whiff more often
-        if (c.pos === 'WR') miss *= 0.8;          // big wideouts are easier to bring down
-        if (d.role === 'LB') miss *= 0.6 * (isRunPlay ? WR_BLOCK.lbTackle : 1);   // linebackers are sure tacklers (best of all against the run)
-        if (d.eyes === 'ball') miss *= 1.3;        // he was watching the ball, not the man
-        else if (d.eyes === 'receiver') miss *= 0.8;
-        if (d.role === 'DE' || d.role === 'DT') miss = Math.max(miss, DL_MISS);
-        if (d.isKicker) miss = Math.max(miss, KICKER.miss);   // the kicker: arm tackles and prayers
-        if (clock - (d.freedAt ?? -9) < JUST_FREED) miss = Math.max(miss, 0.15);   // still getting off the block
-        if (clock < (c.falterUntil || 0)) miss *= 0.5;                             // stumbling runner is easy pickings
-        if (clock - (c.jumpLandT ?? -9) < AFTER_JUMP.window) miss *= AFTER_JUMP.miss;   // just landed from a leap: no base to break it
-        if (c.sprint) miss *= SPRINT_BREAK;
-        if (c === qb) miss *= 0.7;                 // QBs aren't built to run through people
-        // a back hitting the hole on a run, near the line, runs through arm tackles in the trash
-        if (c === rb && isRunPlay && c.x < los + INSIDE_BREAK.depth * YL) miss = Math.max(miss * INSIDE_BREAK.mult, INSIDE_BREAK.min);
-        if (rel < -0.3) miss *= BEHIND_MISS;       // from behind there's nothing to juke or truck
-        if (clock < (c.boostUntil ?? -9)) miss = Math.min(0.95, miss * POWER_BOOST.break);   // rolling after a won stiff arm / truck
-        if (c.guard) miss *= 0.85;              // both arms on the ball: nothing to fight him off with
-        if (!juked && !spun && !c.truck && !hit) miss *= NO_MOVE_MISS;   // (no move from the runner, no big hit: a free break, rarer than before)
-        const first = !c.xfSeen; c.xfSeen = true;   // (the first tackle attempt on this carrier: several abilities key on it)
-        if (kickoffPlay && d.lane !== undefined && !d.isKicker) {   // (kickoff coverage tackles better, and the first man to get a hand on him is the surest: squared up, hot feet)
-          miss *= KICK_COVER.tackle * (c.koFirst ? 1 : KICK_COVER.first);
-          c.koFirst = true;
-          if (!juked && !spun && !c.truck) miss = Math.min(miss, KICK_COVER.cap);   // (a plain run can't slip a gang of them; only a move does)
-        }
-        if (juked || spun || c.truck) miss *= brkK(c, d) * diffX('tackTol');   // (difficulty: easier = your moves work more often; tackTol = the margin for both teams)
-        if (d.sucker && (juked || spun || c.truck)) miss = 1;
-        if (tut && c.guard) miss = 0;   // (tutorial: protecting the ball always gets you tackled)
-        const tutSure = tut && udCtl(d);   // (your own tackles in the defense steps always stick: no broken tackles, no shrugged-off hits)
-        if (tutSure) miss = 0;
-        else miss = Math.min(0.95, miss * (1 + WXF.miss * wxP()) * wxXK('miss'));   // (wet / snowy: tackles slip off)
-        if (!tutSure) miss = abilMiss(c, d, miss, { juked, spun, hit, first });   // (abilities: may make it sure either way)
-        // a held truck is never a sure thing: the strength x tackling ratings can multiply past 100% against a weak tackler (Freight Train / the tutorial excepted)
-        if (c.truck && !d.sucker && !tutSure && miss < 1) miss = Math.min(miss, Math.min(TRUCK_MISS.max, TRUCK_MISS.cap * Math.sqrt(brkK(c, d))) * TRUCK_MISS.chain ** Math.max(0, (ofs ? playMoves.truck || 1 : 1) - 1));
+        const hit = d.hitStick, power = rv(c, 'str', d, 'str', 'power'), tutSure = tut && udCtl(d), ofs = c.team === 'off';
+        let miss = tackleMiss(c, d, juked, spun, c.truck);
         if (CAMPR && campLive() && ((CAMPR.id === 'truck' && c.truck) || (CAMPR.id === 'stiff' && (c.stiff || c.stiffLock)))) miss = 1;   // (a camp's truck / stiff arm rep: the move works, so he sees what it does)
         // a big hit can be shrugged off (like a truck): rare, likelier for a heavy, strong carrier. He stumbles and loses speed, but keeps the ball
         const hitBreak = !tutSure && hit && ofs && !c.truck && !juked && !spun && Math.random() < Math.min(HIT_BREAK.max, HIT_BREAK.base * power * Math.max(0.3, 1 + HIT_BREAK.weight * wz(c)) * (c === qb ? 0.5 : 1));

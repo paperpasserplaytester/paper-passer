@@ -1080,7 +1080,7 @@ function teamPickClick(p) {
   }
   else if (b && /^oo:/.test(teamPick)) { OV.slot = teamPick.slice(3); OV.team = b.key; teamPick = null; results.screen = 'oopick'; }   // (1v1: that team's roster, to pick a man)
   else if (b && teamPick === 'fav') { career.team = b.key; teamPick = null; }
-  else if (b && teamPick === 'roster') { rosterView.team = b.key === MATCH.you ? null : b.key; rosterView.sel = null; rosterView.page = 0; teamPick = null; }
+  else if (b && teamPick === 'roster') { rosterView.team = b.key === MATCH.you ? null : b.key; rosterView.sel = null; rosterView.page = 0; teamPick = null; if (results.screen !== 'roster') { rosterReturn = results.screen; results.screen = 'roster'; } }   // (opened from another page: BACK goes there)
   else if (b && teamPick === 'front') { staffView.team = b.key === MATCH.you ? null : b.key; staffView.sel = null; POA = null; teamPick = null; }
   else if (b && teamPick === 'records') { recView.team = b.key; recView.open = null; recView.page = 0; teamPick = null; }   // (the record book's FRANCHISE tab)
   else if (b && teamPick === 'tradeTeam') { TR.team = b.key; TR.page = 0; TR.v++; teamPick = null; }

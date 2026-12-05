@@ -193,6 +193,7 @@ function approvalAfterGame(margin) {
 }
 function openResults() { if (cerGate()) return;   // (your Paper Bowl title / a playoff loss: the trophy ceremony or the walk-off first)
   choreFlush('openResults');
+  fadeSfx(SFX.endWhistle, SFX_FIX.retrig);   // (the final whistle's clip runs 4.45 s: it never plays on over the result screen)
   SC_SCROLL.off = 0; SC_SCROLL.drag = null;   // (the scoring list starts at the latest score)
   koTipSeen = true; ftSeenSet('koTip'); try { localStorage.setItem(KO_TIP_KEY, '1'); } catch (e) {}   // (one game finished: the kickoff reticle tip is gone for good)
   gameDiscard(); simMode = 'none';   // (a finished game's SIM menu pick must not carry into the next game / tutorial)
@@ -2629,7 +2630,7 @@ function lgvPlayoffs(T, me) {   // both conferences' seeds (today's, or the brac
 }
 function lgvClick(pt) {
   const t = LGV_TABS.find(b => inBtn(pt, b)); if (t) { LGV.tab = t.t; return; }
-  if (inBtn(pt, LGV_ROSTERS)) { rosterReturn = 'league'; results.screen = 'roster'; rosterView.team = null; rosterView.sel = null; rosterView.page = 0; if (rosterView.side === 'upg') rosterView.side = 'off'; teamPick = 'roster'; pickConf = NFL[season.team].conf.slice(0, 3); return; }
+  if (inBtn(pt, LGV_ROSTERS)) { rosterView.team = null; rosterView.sel = null; rosterView.page = 0; if (rosterView.side === 'upg') rosterView.side = 'off'; teamPick = 'roster'; pickConf = NFL[season.team].conf.slice(0, 3); return; }   // (the screen turns to the roster only once a team is picked: a cancel stays on LEAGUE)
   if (inBtn(pt, BACK_BTN)) { results.screen = homeScr(); return; }
   if (LGV.tab === 'SCHED') { const a = LGV_ARROWS.findIndex(b => inBtn(pt, b)); if (a >= 0) LGV.wk = Math.max(1, Math.min(SEASON_WEEKS, LGV.wk + (a ? 1 : -1))); }
 }

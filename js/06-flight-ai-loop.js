@@ -511,11 +511,6 @@ function updateReturner(d, dt) {
       else if (ch) ch.resolved = false;   // (he hung on through it: free to go for the tackle again, rolled on contact as usual)
       d.stiffDiver = false;
     }
-  } else if (clock - (d.stiffAt ?? -9) > 1.5 && clock >= (d.stiffNext || 0) && !udCtl(d)) {
-    const ch = [qb, rb, ...ols, ...recs].filter(p => !p.action && p.x < d.x + 0.3 * YD && dist(p, d) <= STIFF_RANGE).sort((a, b) => dist(a, d) - dist(b, d))[0];
-    d.stiffNext = clock + BALL_ARM.retTry;
-    const fresh = ch && ch !== d.stiffRolled; if (ch) d.stiffRolled = ch;   // (one roll per man)
-    if (fresh && Math.random() < 0.6) { d.stiffAt = clock; d.stiff = { t: 0, t0: clock }; saCount(d); d.saAng = saAngle(d, ch); d.stiffTgt = ch; d.stiffEnd = clock + 0.3 + Math.random() * 0.25; ch.tackling = false; ch.resolved = true; }
   } else if (udCtl(d) && dkeys.KeyQ && clock - (d.stiffAt ?? -9) > 0.5) {   // (your return: hold Q and the arm goes out on the first man to close in)
     const ch = retStiffTgt(d);
     if (ch) retStiffOn(d, ch);
@@ -588,27 +583,28 @@ function updateReturner(d, dt) {
   }
 }
 
-// the computer's kick / punt returner: a cover man closing on him inside range yd (coming at him faster than closing yd/s) draws a move, with
-// odds x his agility, at most once per cd s. The move is picked by angle and build (aiMoveWeights, the same taste as a computer runner)
+// the computer's kick / punt / interception returner: the same move decision as a computer runner (aiMovePick: who is closing, the windows,
+// the odds, the move by angle and build); the move then rolls on contact like any carrier's (tackleMiss in chaseReturner, the stiff arm's struggle)
 function cpuReturnMove(d) {
-  if (d.action || clock < (d.aiMvAt || 0)) return;
-  const ch = [qb, rb, ...ols, ...recs].filter(p => !p.action && !(clock < (p.pickHeldUntil || 0)) && dist(p, d) < RET_AI.range * YD)
-    .sort((a, b) => dist(a, d) - dist(b, d))[0];
+  if (d.action || tut || !aiMoveReady()) return;
+  let ch = null, dd = 1e9;
+  for (let i = -2, n = ols.length + recs.length; i < n; i++) {   // (qb, rb, the line, the receivers: no array a frame)
+    const p = i === -2 ? qb : i === -1 ? rb : i < ols.length ? ols[i] : recs[i - ols.length];
+    if (!p || p.action || clock < (p.pickHeldUntil || 0)) continue; const q = dist(p, d); if (q < dd) { dd = q; ch = p; }
+  }
   if (!ch) return;
-  const dd = dist(ch, d) || 1, closing = ((ch.vx || 0) * (d.x - ch.x) + (ch.vy || 0) * (d.y - ch.y)) / dd - ((d.vx || 0) * (d.x - ch.x) + (d.vy || 0) * (d.y - ch.y)) / dd;
-  if (closing < RET_AI.closing * YD) return;
-  d.aiMvAt = clock + RET_AI.cd;
-  if (Math.random() >= Math.max(0.1, Math.min(0.9, RET_AI.odds * rm(d, agil(d), 'hurdle')))) return;
-  const w = aiMoveWeights(d, ch), tot = w.spin + w.juke + w.truck + w.stiff + w.hurdle, side = ch.y > d.y ? -1 : 1;
-  let r = Math.random() * tot;
-  const act = (code, kind) => { const saved = runner; runner = d; try { runAction(code); } finally { runner = saved; } d.retMove = { until: clock + 0.55, kind }; };
-  if ((r -= w.spin) < 0) act('KeyR', 'spin');
-  else if ((r -= w.juke) < 0) act(side < 0 ? 'KeyW' : 'KeyS', 'juke');
-  else if ((r -= w.truck) < 0) { d.retMove = { until: clock + 0.6, truck: true, kind: 'truck' }; popup(d, 'TRUCK', '#ffd94a'); }
-  else if ((r -= w.stiff) < 0) { if (lowTk(ch)) return; d.stiff = { t: 0, t0: clock }; saCount(d); d.saAng = saAngle(d, ch); d.stiffTgt = ch; d.stiffEnd = clock + 0.35; d.stiffAt = clock; ch.tackling = false; ch.resolved = true; d.retMove = { until: clock + 0.6, kind: 'stiff' }; }
-  else if (Math.hypot(d.vx, d.vy) > 2 * YD && !(d.hurdleReady > clock)) {
+  dd = dd || 1;
+  const mIn = dd < DEF.moveRange * YD, hIn = dd >= HURDLE.minGap * YD && dd <= HURDLE.maxGap * YD;
+  if (!(mIn || hIn) || aiClosing(ch, d, dd) <= 1.5 * YD) return;
+  const mv = aiMovePick(d, ch, mIn, hIn), side = ch.y > d.y ? -1 : 1;
+  const act = (code) => { const saved = runner; runner = d; try { runAction(code); } finally { runner = saved; } };
+  if (mv === 'spin') act('KeyR');
+  else if (mv === 'juke') act(side < 0 ? 'KeyW' : 'KeyS');
+  else if (mv === 'truck') { d.truckUntil = clock + 0.6; popup(d, 'TRUCK', '#ffd94a'); }
+  else if (mv === 'stiff') { if (!lowTk(ch)) retStiffOn(d, ch); }
+  else if (mv === 'hurdle' && Math.hypot(d.vx, d.vy) > 2 * YD && !(d.hurdleReady > clock)) {
     d.action = 'hurdle'; d.act = { t: 0, dur: HURDLE.userDur, vx: d.vx, vy: d.vy, h: HURDLE.userH, user: false, space: true, cleared: [], style: hurdleStyle(false) }; hurdleWings(d, false);
-    d.hurdleReady = clock + HURDLE.cooldown; d.retMove = { until: clock + HURDLE.userDur };   // (wings only if he gets over someone: chaseReturner)
+    d.hurdleReady = clock + HURDLE.cooldown;   // (wings only if he gets over someone: chaseReturner)
   }
 }
 // a pick (or scoop) return that ends in the returner's own end zone is a touchback (ball at INT_TB.yard), whatever ended it
@@ -650,14 +646,19 @@ function chaseReturner(p, d, dt) {
     if (p.tackling && !p.resolved && dist(p, d) <= CONTACT && !(d.pickSafePid === runPid && clock < (d.pickSafe || 0))) {   // (not before the ball is actually in his hands)
       p.resolved = true;
       const firstTry = puntRet && !d.puntFirst; d.puntFirst = true;   // (the first punt-team man to reach him is the surest)
-      // offensive players aren't sure tacklers, but a lineman or a man coming square at him usually gets him down
-      const square = ((p.x - d.x) * (d.vx || -1) + (p.y - d.y) * (d.vy || 0)) > 0;
-      const odds = Math.min(p.big ? 0.98 : 0.95, (p.hitStick ? PICK_RETURN.hitTackle : PICK_RETURN.tackle) * (p.big ? PICK_RETURN.big : 1) * (square ? PICK_RETURN.square : 1))
-        * (puntRet ? PUNT.tackleK * (firstTry ? PUNT.firstK : 1) : 1) * (d.retMove && clock < d.retMove.until ? PICK_RETURN.moveMiss : 1) / (!puntRet ? defTraitK(d, 'ret') : 1);   // (a move you timed: the tackle is much likelier to miss; Takeaway Culture III: your returner breaks more)
+      // the carrier's own rule (tackleMiss: both men's ratings and his move); an offensive man tackles off his own strength x PICK_RETURN.offTck
+      const juked = d.jukeT >= p.lungeAt - JUKE_LEAD * mvWinK(d), spun = d.spinT >= p.lungeAt - SPIN_LEAD * mvWinK(d), truck = clock < (d.truckUntil || 0);
+      let hurdled = false;
+      if (d.action === 'hurdle' && d.act && d.act.space) {   // (over him only sometimes, the offense's hurdle roll)
+        const cl = d.act.cleared || (d.act.cleared = []);
+        hurdled = cl.includes(p) || (cl.length < HURDLE.maxClear && Math.random() < HURDLE.overChance * rm(d, agil(d), 'hurdle') * (p.hitStick ? HURDLE.hitStickK : 1) * Math.max(0.3, 1 - HURDLE.heavy * 1.5 * wz(d) + HURDLE.tallMe * hz(d)) && (cl.push(p), true));
+      }
+      const miss = hurdled ? 1 : Math.min(0.95, tackleMiss(d, p, juked, spun, truck) / (p.at && p.at.tck != null ? 1 : rm(p, 'str', 'tackle') * PICK_RETURN.offTck)
+        / (puntRet ? PUNT.tackleK * (firstTry ? PUNT.firstK : 1) : 1) * (!puntRet ? defTraitK(d, 'ret') : 1));   // (the punt team's first man is the surest; Takeaway Culture III: your returner breaks more)
       // (a returner who dove for it and is still on the ground: any touch puts him down)
-      if (Math.random() < odds || d.action === 'dive' || d.action === 'getup') return downed(p.hitStick);
-      // beaten by a move: the same break-tackle reactions as on offense (his reel, rarely the iconic one); no move = bounced / slid off
-      const mv = d.retMove && clock < d.retMove.until ? d.retMove.kind : null, kind = REEL_BASE[mv] ? mv : 'plain';
+      if (Math.random() >= miss || d.action === 'dive' || d.action === 'getup') return downed(p.hitStick);
+      // beaten: the same break-tackle reactions as on offense (his reel, rarely the iconic one); no move = bounced / slid off
+      const kind = truck ? 'truck' : spun ? 'spin' : juked ? 'juke' : 'plain';
       const ico = missReel(d, p, kind);
       if (!ico && d.action === 'hurdle') popup(d, 'HURDLE', '#7fe3ff');   // (over him: wings round the returner)
       else if (!ico && !(kind === 'plain' && moveCalled(d))) popup(kind === 'plain' || kind === 'stiff' || kind === 'spin' ? d : p, { juke: 'JUKED', spin: 'SPIN MOVE', truck: 'TRUCKED', stiff: 'STIFF ARM', plain: 'BROKEN TACKLE' }[kind], '#ffd94a');
@@ -717,7 +718,7 @@ function chaseReturner(p, d, dt) {
     startDive(p, aimT.x, aimT.y, dur, LUNGE_DIST * PICK_RETURN.lunge * (p.hitStick ? 1.3 : 1));
     p.tkStyle = p.hitStick ? 'hit' : Math.random() < (square ? GATOR.front : GATOR.other) + saAdapt(p, d) ? 'gator' : 'wrap';   // (picked at launch: a gator roll goes under a stiff arm)
     p.lowDive = !p.hitStick && Math.random() < (square ? 0 : 0.5) + saAdapt(p, d);   // (from behind: often at the ankles)
-    p.tackling = true; p.resolved = false; p.recoverUntil = clock + 0.95;
+    p.tackling = true; p.resolved = false; p.lungeAt = clock; p.recoverUntil = clock + 0.95;   // (lungeAt: a move made around it fools him, as on offense)
   }
 }
 
@@ -1112,7 +1113,7 @@ function pvpKey(e) {
 }
 const udCtl = d => d === ud && defLive() && !udAuto;   // (udAuto: you've left him alone, the computer runs him: see defTick)
 const AI_DECIDE_T = 0.6;   // s the computer takes to pick kick / punt / go for it (after a turnover too)
-const newAi = () => ({ t: 0, wait: 2 + Math.random() * 3, snapped: false, throwAt: 0, mv: 0, truckUntil: 0 });   // (wait: snaps at a random 2-5 s)
+const newAi = () => ({ t: 0, wait: 2 + Math.random() * 3, snapped: false, throwAt: 0, truckUntil: 0 });   // (wait: snaps at a random 2-5 s)
 const defDir = () => dirFrom(dkeys.KeyW || dkeys.ArrowUp, dkeys.KeyS || dkeys.ArrowDown, dkeys.KeyA || dkeys.ArrowLeft, dkeys.KeyD || dkeys.ArrowRight);
 
 let udFlight = null;   // while a pass is in the air: { manual: you switched yourself, next: when to re-pick the closest man }
@@ -1185,7 +1186,7 @@ function defKeyDown(e) {
   else if (c === 'KeyR') { if (ud.engaged && (dl.includes(ud) || ud.blitz || ud.userBlockUntil > clock)) { if (ftLet('rush')) { userSpin(ud); ftHit('rush'); } } else defJump(); }   // R: leap for the ball (a mistimed one can still knock it away); engaged: spin
   return true;
 }
-// a break-tackle move for the defender you carry the interception with (the chasers' tackles are likelier to miss for a moment)
+// a break-tackle move for the defender you carry the interception with (rolled on contact like any carrier's: tackleMiss)
 function returnMove(code) {
   const d = ud;
   if (d.action) return;
@@ -1193,31 +1194,30 @@ function returnMove(code) {
     const pyl = d.x < PYLON.dive.depth && d.x > 0 && Math.min(d.y, FW - d.y) < PYLON.dive.range ? (d.y < MID ? 0 : FW) : null;
     if (pyl !== null) { startDive(d, -0.6 * YL, pyl, PYLON.dive.dur, PYLON.dive.lunge); d.act.pylon = true; popup(d, 'PYLON DIVE', '#ffd94a'); }
     else { const L = Math.hypot(d.vx, d.vy) || 1; startDive(d, d.x + (d.vx / L || -1) * 3 * YD, d.y + (d.vy / L || 0) * 3 * YD, 0.4, 2.5 * YD); }
-    d.retDive = true; d.retMove = { until: clock + 0.6 };
+    d.retDive = true;
     return;
   }
   if (code === 'KeyE') {   // hurdle (needs some speed)
     if (Math.hypot(d.vx, d.vy) < 2 * YD || d.hurdleReady > clock) return;
     d.action = 'hurdle'; d.act = { t: 0, dur: HURDLE.userDur, vx: d.vx, vy: d.vy, h: HURDLE.userH, user: false, space: true, cleared: [], style: hurdleStyle(false) }; hurdleWings(d, false);
-    d.hurdleReady = clock + HURDLE.cooldown; d.retMove = { until: clock + HURDLE.userDur };   // (wings only if he gets over someone: chaseReturner)
+    d.hurdleReady = clock + HURDLE.cooldown;   // (wings only if he gets over someone: chaseReturner)
     return;
   }
   if (code === 'KeyR' || code === 'KeyF') {
     const dir = defDir(), saved = runner; runner = d;
     try { runAction(code === 'KeyR' ? 'KeyR' : (dir && dir.y < 0 ? 'KeyW' : 'KeyS')); } finally { runner = saved; }
-    d.retMove = { until: clock + 0.55, kind: code === 'KeyR' ? 'spin' : 'juke' };
-  } else if (code === 'KeyC') { d.retMove = { until: clock + 0.6, truck: true, kind: 'truck' }; }
+  } else if (code === 'KeyC') d.truckUntil = clock + 0.6;
   else retStiffOn(d, retStiffTgt(d));   // Q: the arm always goes out (on the nearest man closing in, a diver too, else straight ahead)
 }
 // your return's stiff arm: chasers often leave their feet before they reach STIFF_RANGE, so a man already diving at him counts too
-// (his tackle is still rolled on contact, with the stiff arm's miss bonus via retMove; a man on his feet is held off like before)
+// (a man on his feet is held off in the arm's struggle; a diver's tackle is rolled on contact)
 function retStiffTgt(d) {
   return [qb, rb, ...ols, ...recs].filter(p => (!p.action || (p.action === 'dive' && !p.resolved && !lowTk(p))) && p.x < d.x + 0.3 * YD && dist(p, d) <= STIFF_RANGE)
     .sort((a, b) => dist(a, d) - dist(b, d))[0];   // (a man going at his legs goes under the arm)
 }
 function retStiffOn(d, ch) {
   if (ch && d.stiffTgt && d.stiffTgt !== ch && d.stiffLock && d.stiffLock.ret) return;   // (one arm: only one man held off at a time)
-  d.stiffAt = clock; if (!d.stiff) { d.stiff = { t: 0, t0: clock }; saCount(d); } d.retMove = { until: clock + 0.6, kind: 'stiff' };
+  d.stiffAt = clock; if (!d.stiff) { d.stiff = { t: 0, t0: clock }; saCount(d); }
   d.stiffTgt = ch || null; d.stiffDiver = false;
   d.saAng = ch ? saAngle(d, ch) : null;   // (the angle, read once: before his dive is cancelled below)
   d.stiffEnd = clock + 0.35;
@@ -2926,9 +2926,28 @@ function aiMoveWeights(c, d) {
   else { w.stiff *= 3; w.spin *= 0.4; w.juke *= 0.4; w.truck *= 0.15; w.hurdle = 0; }
   return w;
 }
+// ONE move decision for every computer ball carrier (a runner on offense, a kick / punt / interception returner): a tackler closing on him (ahead,
+// closing faster than 1.5 yd/s, mIn = in reach of a move, hIn = in the hurdle's window) draws a try at most once per AI_MOVE.cd s (x CPU MOVE TRIES),
+// with the odds of AI_MOVE / styleX('aiMoves'); the move by angle and build (aiMoveWeights). Returns 'spin' | 'juke' | 'truck' | 'stiff' | 'hurdle' or null
+const AI_MV = { at: 0, pid: -1 };   // (the try cooldown: one ball carrier at a time, keyed by the play)
+const aiMoveReady = () => AI_MV.pid !== runPid || clock >= AI_MV.at;
+function aiMoveSpend(c) { AI_MV.pid = runPid; AI_MV.at = clock + AI_MOVE.cd / cpuDK(c, 'cpuMvTry'); }
+function aiMovePick(c, ahead, mIn, hIn) {
+  aiMoveSpend(c);
+  if (Math.random() >= Math.max(0.2, Math.min(0.95, DEF.moveOdds * AI_MOVE.odds * styleX('aiMoves') * AI_MOVE.oddsK * (c === qb ? DEF.qbMoves : 1) * (1 + 0.1 * cpuEdge()) * cpuDK(c, 'cpuMvTry'))) * (mIn ? 1 : AI_MOVE.hurdleOdds)) return null;
+  // (everything the player can do: spin, juke, truck, stiff arm; his speed picks the jukes and spins, his strength the trucks and stiff arms)
+  // (the move depends on where he's coming from: from the side a stiff arm; head-on a juke, spin or truck, and rarely a hurdle.
+  //  Build and speed set the taste: a big back trucks and almost never hurdles, a light quick one jukes and spins; nothing is ruled out)
+  const w = aiMoveWeights(c, ahead);
+  if (hIn && w.hurdle > 0) w.hurdle *= AI_MOVE.hurdleW / AI_MOVE.hurdle; else w.hurdle = 0;   // (a hurdle only where it can clear him)
+  if (!mIn) w.spin = w.juke = w.truck = w.stiff = 0;   // (out of reach of the rest: the hurdle or nothing)
+  let r = Math.random() * (w.spin + w.juke + w.truck + w.stiff + w.hurdle);
+  return (r -= w.spin) < 0 ? 'spin' : (r -= w.juke) < 0 ? 'juke' : (r -= w.truck) < 0 ? 'truck' : (r -= w.stiff) < 0 ? 'stiff' : w.hurdle > 0 ? 'hurdle' : null;
+}
+// how fast man a is coming at carrier c (yd/s x YD, his own run only), and the move windows at distance dd
+const aiClosing = (a, c, dd) => ((a.vx || 0) * (c.x - a.x) + (a.vy || 0) * (c.y - a.y)) / dd;
 function aiRun(dt) {
   const c = runner, keys = HELD.ai;   // (the computer's own held keys)
-  ai.mv -= dt;
   if (clock < ai.truckUntil) keys.KeyC = true;
   if (clock < (ai.stiffUntil || 0) && !aiStiffNear(c)) ai.stiffUntil = 0;   // (broken free / the man is gone: no arm out at nobody)
   if (clock < (ai.stiffUntil || 0) || (c && c.stiffLock && clock < c.stiffLock.until)) keys.KeyQ = true;   // (and he keeps the arm out for the whole hold, like a player would: letting go early gave it the worse "early" odds every time)
@@ -2937,32 +2956,26 @@ function aiRun(dt) {
   if (kickoffPlay && c.retWall != null && clock - runStart < KPRO.pt.retFollow) {   // a punt returner first heads for the called wall (yours just gets the blocks)
     keys.ArrowLeft = true; keys.KeyA = true; if (c.retWall < c.y - YD) keys.KeyW = true; else if (c.retWall > c.y + YD) keys.KeyS = true; return;
   }
-  if (c.x < los + 2 * YL) { if (c === qb && !isRunPlay && !tut && c.x >= los - YD) keys.KeyA = true; return; }   // (a scrambling QB keeps running through the line: no keys here let him coast and slow down)
-  if (c === rb && c.lane && c.lane[c.laneLeg] && isRunPlay) { keys.KeyA = true; return; }   // (a designed run follows the play art: any steering key would drop the lane)
+  // steering and moves are two decisions: near the line / on a designed run's lane only the steering keys are the play's, the moves are still his
+  const nearLine = c.x < los + 2 * YL, inLane = c === rb && c.lane && c.lane[c.laneLeg] && isRunPlay;
+  if (nearLine) { if (c === qb && !isRunPlay && !tut && c.x >= los - YD) keys.KeyA = true; }   // (a scrambling QB keeps running through the line: no keys here let him coast and slow down)
+  else if (inLane) keys.KeyA = true;   // (a designed run follows the play art: any steering key would drop the lane)
   const ahead = defenders().filter(d => !d.engaged && d.x > c.x - YD && Math.abs(d.y - c.y) < 6 * YD).sort((a, b) => dist(a, c) - dist(b, c))[0];
-  keys.ArrowLeft = true;
+  if (!nearLine && !inLane) keys.ArrowLeft = true;
   if (ahead && dist(ahead, c) < 6 * YD) {
     const s = toSideline(c) < 3 * YD ? (c.y < MID ? 1 : -1) : Math.sign(c.y - ahead.y) || 1;
-    if (s > 0) keys.KeyS = true; else keys.KeyW = true;
-    const dd2 = dist(ahead, c) || 1, closing = ((ahead.vx || 0) * (c.x - ahead.x) + (ahead.vy || 0) * (c.y - ahead.y)) / dd2;   // (how fast the defender is coming at him: moves go on a man who's really there, never at air)
+    if (!nearLine && !inLane) { if (s > 0) keys.KeyS = true; else keys.KeyW = true; }
+    const dd2 = dist(ahead, c) || 1, closing = aiClosing(ahead, c, dd2);   // (how fast the defender is coming at him: moves go on a man who's really there, never at air)
     const mIn = dd2 < DEF.moveRange * YD, hIn = dd2 >= HURDLE.minGap * YD && dd2 <= HURDLE.maxGap * YD;   // (the hurdle has its own window, farther out than the other moves)
-    if (!tut && (mIn || hIn) && closing > 1.5 * YD && ai.mv <= 0 && !ahead.action) {
-      ai.mv = AI_MOVE.cd / cpuDK(c, 'cpuMvTry');   // (CPU MOVE TRIES)
-      if (c.x > FIELD - 2.5 * YL || (c === qb && down === 4 && c.x < lineToGain && c.x + 3.2 * YD >= lineToGain)) runAction('Tab');   // (the goal line, or the computer QB diving for the 4th-down marker)
-      else if (!mIn && c.x > FIELD - 2.5 * YL) ai.mv = 0;   // (out in the hurdle window by the goal line: wait for the dive)
-      else if (Math.random() < Math.max(0.2, Math.min(0.95, DEF.moveOdds * AI_MOVE.odds * styleX('aiMoves') * AI_MOVE.oddsK * (c === qb ? DEF.qbMoves : 1) * (1 + 0.1 * cpuEdge()) * cpuDK(c, 'cpuMvTry'))) * (mIn ? 1 : AI_MOVE.hurdleOdds)) {
-        // (everything the player can do: spin, juke, truck, stiff arm; his speed picks the jukes and spins, his strength the trucks and stiff arms)
-        // (the move depends on where he's coming from: from the side a stiff arm; head-on a juke, spin or truck, and rarely a hurdle.
-        //  Build and speed set the taste: a big back trucks and almost never hurdles, a light quick one jukes and spins; nothing is ruled out)
-        const w = aiMoveWeights(c, ahead);
-        if (hIn && w.hurdle > 0) w.hurdle *= AI_MOVE.hurdleW / AI_MOVE.hurdle; else w.hurdle = 0;   // (a hurdle only where it can clear him)
-        if (!mIn) w.spin = w.juke = w.truck = w.stiff = 0;   // (out of reach of the rest: the hurdle or nothing)
-        const tot = w.spin + w.juke + w.truck + w.stiff + w.hurdle;
-        let r = Math.random() * tot;
-        if ((r -= w.spin) < 0) runAction('KeyR'); else if ((r -= w.juke) < 0) runAction(s > 0 ? 'KeyS' : 'KeyW'); else if ((r -= w.truck) < 0) ai.truckUntil = clock + 0.6; else if ((r -= w.stiff) < 0) ai.stiffUntil = clock + 0.8; else if (w.hurdle > 0) runAction('KeyE');
+    if (!tut && (mIn || hIn) && closing > 1.5 * YD && aiMoveReady() && !ahead.action) {
+      if (c.x > FIELD - 2.5 * YL || (c === qb && down === 4 && c.x < lineToGain && c.x + 3.2 * YD >= lineToGain)) { aiMoveSpend(c); runAction('Tab'); }   // (the goal line, or the computer QB diving for the 4th-down marker)
+      else {
+        const mv = aiMovePick(c, ahead, mIn, hIn);
+        if (mv === 'spin') runAction('KeyR'); else if (mv === 'juke') runAction(s > 0 ? 'KeyS' : 'KeyW'); else if (mv === 'truck') ai.truckUntil = clock + 0.6; else if (mv === 'stiff') ai.stiffUntil = clock + 0.8; else if (mv === 'hurdle') runAction('KeyE');
       }
     }
   }
+  if (nearLine || inLane) return;
   // down late (or the end of the half) he takes it to the sideline to stop the clock, unless the end zone is right there
   const openLane = !defenders().some(d => !d.action && d.x > c.x - YD && d.x - c.x < 16 * YD && Math.abs(d.y - c.y) < 4.5 * YD);   // (nobody in front of him: an open path to the end zone beats the sideline, even with the clock running down)
   if (!tut && aiOff() && !openLane && c.x < FIELD - 8 * YL && clockStopWanted(game.quarter, game.secs, game.red - game.blue)) {
@@ -3260,7 +3273,6 @@ function update(dt) {  if (dt <= 0 || FT.ask) return;   // (field tutorial: the 
   ftTick(dt);
   let ut = SETTINGS.perfHud ? PERF_NOW() : 0;   // (FRAME TIMES: u.* parts of the game step, perfDump(); 0 = off, every mark below is skipped)
   heldSync();   // (keys / dkeys = what every owner holds, at the top of every game step)
-  if (CAMPR && CAMPR.frz && PDR) return;   // (a camp: the game waits for him at the moment)
   if (PDR && pracDrillTick(dt)) return;   // (a practice drill: the next rep / the session's end, on the game clock)
   // (no DIFF_FRAME bump per game step any more: the kept diffLvl row is reused while diffSig is unchanged; frame() still bumps it once a frame for sliders edited in place)
   if (wxDelayUp()) return;   // (the lightning delay card: everything waits)
@@ -3291,6 +3303,7 @@ function update(dt) {  if (dt <= 0 || FT.ask) return;   // (field tutorial: the 
   if (downPend) downTick();   // a tackled runner still going down: the play ends when his body hits the turf
   // the game clock runs in real time while the ball is live (not on tries), then 3 more seconds after
   // in-bounds plays (incompletions, out of bounds, turnovers and scores take none)
+  if (game.untimed === 1 && (LIVE_STATES.has(state) || (state === 'kick' && kick && kick.phase === 'snap'))) game.untimed = 2;   // (the untimed down is under way: its whistle ends the period)
   if (LIVE_STATES.has(state) && patMode === null && !game.over && !game.pendingQuarter) game.secs = Math.max(0, game.secs - dt);
   if (state === 'done' && game.runoff > 0) {
     const s = Math.min(dt * (game.fastRunoff ? game.fastRate : 1), game.runoff);
