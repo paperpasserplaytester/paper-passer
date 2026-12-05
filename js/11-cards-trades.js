@@ -3174,7 +3174,7 @@ function achToastDraw() {   // frame(): the unlock strip, on whatever screen is 
     ctx.fillStyle = tc; ctx.beginPath(); ctx.arc(cx, cy, 21, 0, Math.PI * 2); ctx.fill();
     drawStar(cx, cy, 11, '#fffdf4', '#3a3a3a');
     ctx.fillStyle = '#2b2b2b'; ctx.textAlign = 'left'; ctx.textBaseline = 'middle';
-    ctx.font = 'bold 16px monospace'; ctx.fillText(T.d.secret ? 'SECRET STICKER!' : T.d.steps ? ACH_TIER_NAME[T.tier] + ' STICKER!' : 'NEW STICKER!', cx + 40, cy - 14);
+    ctx.font = 'bold 16px monospace'; ctx.fillText((T.d.secret ? 'SECRET STICKER!' : T.d.steps ? ACH_TIER_NAME[T.tier] + ' STICKER!' : 'NEW STICKER!') + (T.d.reward ? '  + ' + T.d.reward.name : ''), cx + 40, cy - 14);
     ctx.font = 'bold 24px monospace'; ctx.fillText(T.d.name, cx + 40, cy + 12);
   } finally { ctx.restore(); }
 }
@@ -3268,13 +3268,32 @@ function achDef(tab, id, name, cap, o) { ACH_DEFS.push(Object.assign({ id, cat: 
   const K = { cat: 'car' };
   achDef(L, 'carDraft', 'DRAFT DAY', 'Hear your name called in CAREER', K);
   achDef(L, 'carStart', 'FIRST START', 'Start a game in CAREER', K);
-  achDef(G, 'carTd', 'SIX ON THE BOARD', 'Score touchdowns in CAREER', { ...K, steps: [1, 10, 50] });
+  achDef(G, 'carTd', 'SIX ON THE BOARD', 'Score touchdowns in CAREER', { ...K, steps: [1, 10, 50], reward: { kind: 'celeb', id: 'pcBallSpin', name: 'BALL SPIN' } });
   achDef(L, 'carInk', 'INKED', 'Earn INK in CAREER', { ...K, steps: [1, 4, 8] });
   achDef(L, 'carXf', 'STAR POWER', 'Earn a STAR FACTOR in CAREER', K);
-  achDef(S, 'carBowl', 'PAPER BOWL CHAMP', 'Win the Paper Bowl in CAREER', K);
-  achDef(S, 'carMvp', 'MOST VALUABLE', 'Win MVP in CAREER', K);
-  achDef(L, 'carHof', 'HALL OF FAMER', 'Retire into the CAREER HALL OF FAME', K);
+  achDef(S, 'carBowl', 'PAPER BOWL CHAMP', 'Win the Paper Bowl in CAREER', { ...K, reward: { kind: 'celeb', id: 'pcKissRing', name: 'KISS THE RING' } });
+  achDef(S, 'carMvp', 'MOST VALUABLE', 'Win MVP in CAREER', { ...K, reward: { kind: 'gear', id: 'chain:1', name: 'GOLD CHAIN' } });
+  achDef(L, 'carHof', 'HALL OF FAMER', 'Retire into the CAREER HALL OF FAME', { ...K, reward: { kind: 'jacket', id: 'gold', name: 'GOLD JACKET' } });
   achDef(L, 'carUdfa', 'NOBODY TO STARTER', 'Go undrafted, then win the starting job', K);
+  // CAREER stickers with a reward only they give (17: pcrOwns, the UPGRADE screen): reward = { kind: 'gear' | 'celeb' | 'iconic' | 'jacket', id (QB: the quarterback's item), name }
+  const Rw = (kind, id, name, QB) => ({ ...K, reward: { kind, id, name, QB } });
+  achDef(L, 'carTopTen', 'TOP TEN', 'Get drafted in the first ten picks', Rw('celeb', 'pcCapTip', 'CAP TIP'));
+  achDef(L, 'carPress', 'PRESS DARLING', 'Raise your stock with every press answer', Rw('celeb', 'pcMicDrop', 'MIC DROP'));
+  achDef(G, 'carCentury', 'CENTURY', '100 receiving yards or 300 passing yards in a game', Rw('gear', 'glove:5', 'GOLD-TRIM GLOVES', 'wrist:5'));
+  achDef(G, 'carCalled', 'CALLED IT', 'Score on a ball you called for', Rw('celeb', 'pcToldYou', 'TOLD YOU'));
+  achDef(G, 'carIce', 'ICE WATER', 'A go-ahead touchdown in the last two minutes', Rw('iconic', 'pcCold', 'COLD BLOODED'));
+  achDef(L, 'carHands', 'ALL HANDS', 'Ten one-handed catches or ten deep completions', Rw('iconic', 'pcPalm', 'PALMED IT', 'pcFollow'));
+  achDef(G, 'carKrTd', 'TAKE IT BACK', 'Return a kick for a touchdown', Rw('celeb', 'pcAirplane', 'AIRPLANE'));
+  achDef(L, 'carJob', 'WON THE JOB', 'Win three position battles', Rw('gear', 'eb:6', 'PENCIL EYE BLACK'));
+  achDef(L, 'carFilm', 'FILM JUNKIE', 'Read every look right in ten film sessions', Rw('gear', 'visor:3', 'TINTED VISOR'));
+  achDef(S, 'carIron', 'IRON MAN', 'Play a full season without missing a game', Rw('gear', 'cleat:3', 'TAPED ANKLES'));
+  achDef(S, 'carThousand', 'THOUSAND', 'A 1,000-yard receiving or 4,000-yard passing season', Rw('gear', 'towelC:1', 'TEAM TOWEL'));
+  achDef(L, 'carTrust', 'FULL TRUST', 'Reach the top tier of coach trust', Rw('gear', 'patch:1', 'CAPTAIN PATCH'));
+  achDef(L, 'carRival', 'OLD RIVAL', 'Beat your rival three times', Rw('celeb', 'pcWaveBye', 'WAVE GOODBYE'));
+  achDef(G, 'carHome', 'HOMETOWN HERO', 'Beat your hometown team', Rw('gear', 'cleatH:1', 'HOMETOWN CLEATS'));
+  achDef(L, 'carLifer', 'LIFER', 'Five seasons with one team', Rw('gear', 'sleeveT:1', 'TALLY SLEEVE'));
+  achDef(L, 'carJourney', 'JOURNEYMAN', 'Play for three teams', Rw('celeb', 'pcSuitcase', 'SUITCASE'));
+  for (const d of ACH_DEFS) if (d.reward) d.unl = { name: d.reward.name, pic: (x, y, r) => pcrRewardPic(d.reward, x, y, r) };   // (the sticker's note: UNLOCKS + a picture, faded until earned)
 })();
 const ACH_BY = Object.fromEntries(ACH_DEFS.map(d => [d.id, d]));
 const achCats = () => [...new Set(ACH_DEFS.map(d => d.cat))];   // (the binder tabs: FRANCHISE now, ONLINE / CAREER when their rows are added)
@@ -3411,6 +3430,7 @@ function drawAch() {
     ctx.font = 'bold 13px monospace'; ctx.textAlign = 'center'; ctx.textBaseline = 'middle'; ctx.lineJoin = 'round';
     const nm = g || !d.secret ? d.name : '? ? ?'; ctx.strokeStyle = 'rgba(255,248,230,0.9)'; ctx.lineWidth = 4; ctx.strokeText(nm, cx, cy + G.r + 22, G.cw - 8);   // (a light outline: readable on the wood)
     ctx.fillStyle = g ? '#2b2b2b' : '#5d5a55'; ctx.fillText(nm, cx, cy + G.r + 22, G.cw - 8);
+    if (d.reward) { ctx.font = 'bold 11px monospace'; ctx.fillStyle = g ? '#8a5a00' : 'rgba(70,70,70,0.4)'; ctx.fillText(g ? '★ ' + d.reward.name : '? ? ?', cx, cy + G.r + 38, G.cw - 8); }   // (its reward: a grey silhouette until earned)
     const hp = hoverPt; if (hp && hp.y > G.top && hp.y < G.bot && Math.abs(hp.x - cx) < G.cw / 2 && Math.abs(hp.y - cy) < G.ch / 2) hov = { d, cx, cy };
     else if (!hov && P.sel === d.id) hov = { d, cx, cy };
   });
@@ -3554,8 +3574,8 @@ const UPG_POPS = [];   // { p, i, box, at }: upgrades just spent (pop on the new
 const upgradeSfx = () => playSfx('audio/upgrade.mp3', 0.7, 3000, 250);   // any upgrade: a player's +1, a coach's trait / ability, more cap
 const coachUpgReady = (c, team) => team === MATCH.you && !!season && !exhibition && !tut && (c.hc ? !career.hcMain : unlOn('book') && ((c.stars >= 5 && !c.trait2) || traitUpReady(c)));   // (coordinator upgrades show only once PLAYBOOKS unlocks: 'Coordinators learn traits too')   // (head coach: no main ability equipped yet)
 const upgPulse = () => 0.5 + 0.5 * Math.sin(performance.now() / 1000 * UPG_FX.pulse * Math.PI * 2);
-function upgGlowBtn(i) {   // soft green glow behind a ready +1 (drawn before the button)
-  const b = upgBtn(i), k = upgPulse();
+function upgGlowBtn(i, bb) {   // soft green glow behind a ready +1 (drawn before the button; bb = another screen's + button)
+  const b = bb || upgBtn(i), k = upgPulse();
   ctx.save(); ctx.shadowColor = `rgba(90,230,130,${0.45 + 0.4 * k})`; ctx.shadowBlur = UPG_FX.glow * (0.6 + 0.6 * k);
   ctx.fillStyle = `rgba(90,230,130,${0.18 + 0.2 * k})`; ctx.fillRect(b.x - 3, b.y - 3, b.w + 6, b.h + 6); ctx.restore();
 }
@@ -6504,7 +6524,8 @@ function wsdBoxRect(i) { const B = WS_DESK.box; WSD_R.x = B.x + i * (B.w + B.gap
 // the saves shelf (bottom row, laptop + phone): one LINKED box per used save slot, read straight from the slot when opened; nothing is stored,
 // a save box is read-only (an edit first makes a real copy: wsdSvFork), never trashed, never the scrimmage league itself
 const WSD_SV = { x: 412, y: 622, w: 436, h: 92, bw: 124, gap: 12, nameMax: 12 }, WSD_SVR = { x: 0, y: 0, w: 0, h: 0 };
-const WSD_SVTAB = [{ x: 296, y: 622, w: 108, h: 44 }, { x: 296, y: 670, w: 108, h: 44 }];   // the shelf's tabs: FRANCHISE saves / CAREER saves (WSD.svTab 'car')
+const WSD_SVTAB = [{ x: 856, y: 622, w: 108, h: 44, mat: BM('ticket') }, { x: 856, y: 670, w: 108, h: 44, mat: BM('idcard') }];   // the shelf's tabs at its right end, under NEW LEAGUE: FRANCHISE saves / CAREER saves (WSD.svTab 'car'); their own looks (no icon), not the big start buttons' by label
+const wsdTabSz = (t, w) => Math.min(15, Math.floor(w / (t.length * 0.62)));   // (a monospace label fitted to its tab's inner width)
 function wsdSvName(m) { const nm = String(m.name || 'Coach').toUpperCase(); return nm.length <= WSD_SV.nameMax ? nm : (m.pcr ? '' : 'COACH ') + nm.split(' ').pop(); }
 function wsdSvList() {   // rebuilt only when the slot metas change (a new save, a deleted slot, a renamed coach)
   const D = WSD, M = slotMetas(), car = D.svTab === 'car'; if (D.svM === M && D.svT === car) return D.svL;
@@ -6516,7 +6537,8 @@ function wsdSvMax(L) { const S = WSD_SV; return Math.max(0, L.length * (S.bw + S
 function wsdSvRect(i) { const S = WSD_SV, R = WSD_SVR; R.x = S.x + i * (S.bw + S.gap) - (WSD.svO || 0); R.y = S.y; R.w = S.bw; R.h = S.h; return R; }
 function wsdSvDraw() {
   if (!slotMetas().some(Boolean)) return;
-  menuBtn(WSD_SVTAB[0], 'FRANCHISE', WSD.svTab !== 'car' ? SEL : RES.bright, 15); menuBtn(WSD_SVTAB[1], 'CAREER', WSD.svTab === 'car' ? SEL : RES.bright, 15);
+  menuBtn(WSD_SVTAB[0], 'FRANCHISE', WSD.svTab !== 'car' ? SEL : RES.bright, wsdTabSz('FRANCHISE', WSD_SVTAB[0].w * 0.8 - 20)); menuBtn(WSD_SVTAB[1], 'CAREER', WSD.svTab === 'car' ? SEL : RES.bright, wsdTabSz('CAREER', WSD_SVTAB[1].w - 60));
+  { const t = WSD_SVTAB[WSD.svTab === 'car' ? 1 : 0]; penOutline(t.x - 5, t.y - 4, t.w + 10, t.h + 8, 9, '#ffd23f', 3); }   // (the open tab: materials keep their own paper, so a yellow pencil box marks it)
   const L = wsdSvList(), S = WSD_SV;
   if (!L.length) { ctx.fillStyle = 'rgba(255,248,225,0.85)'; ctx.font = wsdF(16); ctx.textAlign = 'center'; ctx.textBaseline = 'middle'; ctx.fillText(WSD.svTab === 'car' ? 'NO CAREER SAVES YET' : 'NO FRANCHISE SAVES YET', S.x + S.w / 2, S.y + S.h / 2); return; }
   ctx.save();

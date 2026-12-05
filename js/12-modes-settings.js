@@ -698,7 +698,7 @@ function ooSetup() {
   for (const p of [...dl, ...back7]) p.sucker = false;
   const lone = (...keep) => defenders().filter(d => !keep.includes(d));
   const D = P ? P.def : m === 'run' || m === 'tackle' ? sT : cbT;   // (the lone defender)
-  const manOn = r => { if (D !== cbT) { Object.assign(D, { man: r, jamTried: true, passed: false, zone: { d: 8, y: r.y, r: 8 }, coverOn: r, blitz: false }); D.x = r.x + 6 * YL; D.y = r.y; } };   // (a safety covers the slot man to man; the zone object stays: defendBall reads zone.deep once the ball is up)
+  const manOn = r => { Object.assign(D, { man: r, jamTried: D !== cbT, passed: false, zone: { d: 8, y: r.y, r: 8 }, coverOn: r, blitz: false }); if (D !== cbT) { D.x = r.x + 6 * YL; D.y = r.y; } };   // (one receiver against one defender: always man, the corner from where he lined up)   // (a safety covers the slot man to man; the zone object stays: defendBall reads zone.deep once the ball is up)
   if (m === 'run') {
     oo.bench.push(...dl, ...ols, ...lone(D), ...recs);
     D.x = los + (P ? 7 : 13) * YL; D.y = MID;
@@ -2095,7 +2095,7 @@ function controlledPlayer() {
   if (!['drop', 'pocket', 'flight', 'run', 'picked', 'loose', 'fumble', 'kickoff', 'punt'].includes(state)) return null;
   let c = null;
   if (aiOff()) c = ud && defLive() ? ud : null;
-  else if (pcrWatch()) c = null;   // (CAREER: the catcher / the back are the computer's)
+  else if (pcrWatch()) c = pcrWrAny() && PCR_LIVE.has(state) ? pcrMineR() : null;   // (CAREER: a receiver steers his own man from the snap; a QB's catcher / back are the computer's)
   else if (kcuOn()) c = kcu;
   else c = allPlayers().find(p => p.hasBall && p.team === 'off') || (runner && runner.team === 'off' ? runner : null) || (state === 'drop' || state === 'pocket' ? qb : null) || (state === 'flight' && tgt ? tgt : null);
   return c && !pcrShowFor(c) ? null : c;   // (CAREER: your own man or nobody, in every state: a kick returner only when he is you)
@@ -2673,6 +2673,7 @@ function pracSesRun(unit, len = 'full', grade = null, hero = null, who = null) {
 //        hud / hudKey (the baked whiteboard strip), set / qs (the franchise's SETTINGS / QUARTER_SECS, put back at the end) }
 const PRAC_DRILL = { wait: 1.6, cpuSnap: 0.6, hud: { x: 12, y: 8, w: 300, h: 92, gap: 8 },   // wait = game s from a rep's whistle to the next rep; hud = the strip (y below the top bar; gap = px right of the key tips box while it shows)
   yacYd: 20,                        // 1V1 ROUTES: a catch = 0.5, + yards after it / yacYd (from the pass's target spot, ball.tx)
+  qbAcc: 0.35,                      // a drill whose hero is the receiver (a WR Career, a WR battle): the QB's miss x this
   runYd: 12, brokeK: 0.2,           // GAUNTLET: yards / runYd x (1 - brokeK), + brokeK for a broken tackle
   markYd: 5, markFade: 8,           // ANGLE TACKLE: the chalk line markYd past the line; a tackle past it loses 1 / markFade a yard
   ladder: [25, 32, 39, 46, 53],     // ACCURACY LADDER: field goal length of each kick (yd)
@@ -2822,6 +2823,8 @@ function pracDrillNext() {   // the next rep, the next drill, or the end (game s
   exhibition.ov = c ? { kind: c.kind, cast: { qb: c.qb, off: c.off, def: c.def } } : null;   // (the 1v1 cast: placeRoster puts these men on those spots)
   pdClean(); d.setup(true);
   P.hero = d.hero ? d.hero(c) || null : null;   // (after the setup: a returner is only known once the unit is on the field)
+  if (P.pcr) pcrDrillCast(P, c);   // (a WR Career: he is the receiver, the computer QB throws)
+  P.wrAcc = !!c && c.kind === 'wr' && P.hero === c.off && (!!P.pcrG || (!!P.bat && P.bat.g === 'WR'));   // (the receiver is the hero: the QB's miss x PRAC_DRILL.qbAcc)
   if (d.men && !P.men) P.men = d.men();
 }
 function pracDrillRep(text, next, kind, o) {   // from endPlay (the step): the rep's score; the next rep comes PRAC_DRILL.wait game s later (o = result fields a probe forces)
@@ -2868,6 +2871,7 @@ function pracDrillEnd(left) {   // the last rep's whistle, or LEAVE PRACTICE (le
   results = { record, screen: 'practice' };
   endExhibition('practice'); pstExhibitionOff();
   if (P.camp) return campEnd(P, left);
+  if (P.pcr && P.bat) return pcrBatDone(P, left);   // (a CAREER battle: back home, settled there)
   if (P.pcr) return pcrDrillDone(P, grade);   // (a CAREER drill: the grade goes in your week's slot, back home)   // (a camp pays and costs nothing: no session, grade or sticker; home again)
   pracOpen(P.bat ? 'battles' : 'field');
   if (P.bat) return pracBattleDone(P, left);   // (a battle pays no session: the winner's boost)
@@ -3125,12 +3129,14 @@ function pracBattleSettle(bt, winner, keep) {
   const loser = winner === a ? b : a, R = ROSTER[me], at = keep ? R.map((s, i) => s.group === g ? i : -1).filter(i => i >= 0) : null, was = at && at.map(i => R[i]);
   const all = Math.round((BATTLE.minBoost + Math.random() * (BATTLE.maxBoost - BATTLE.minBoost)) * 2 * STAR_HALF / SCORE_K), ps = BATTLE.potShare, want = Math.round(all * (1 - (ps[0] + Math.random() * (ps[1] - ps[0]))));
   const p0 = ptsOf(winner), to = Math.min(ATTR_TOTAL, p0 + (all - want) * SCORE_K);   // (most of a win raises his ceiling, the way BOOST HIS POTENTIAL does)
-  if (to > p0) { winner.potPts = to; winner.potFixed = true; winner.potCaps = null; winner.potential = starsOfScore(to); }
-  const pot = Math.max(0, ptsOf(winner) - p0) / (2 * STAR_HALF), got = pracBoost(winner, want), stars = got * SCORE_K / (2 * STAR_HALF);   // (the rest only fills room under his potential: never past it)
+  const mine = !!winner.me && !!pcr;   // (a CAREER's own player: his win pays XP, never the boost)
+  if (to > p0 && !mine) { winner.potPts = to; winner.potFixed = true; winner.potCaps = null; winner.potential = starsOfScore(to); }
+  const pot = Math.max(0, ptsOf(winner) - p0) / (2 * STAR_HALF), got = mine ? 0 : pracBoost(winner, want), stars = got * SCORE_K / (2 * STAR_HALF);   // (the rest only fills room under his potential: never past it)
+  if (mine) pcrXp(PCR.battle.xp);
   if (keep) at.forEach((i, j) => { R[i] = was[j]; });   // (the boost's upgrades re-sorted the group: put it back, START HIM? decides)
   else resortGroup(me, g);   // (a backup who passed the starter takes the job)
   const big = Math.max(a.stars, b.stars) >= BATTLE.bigStars, took = cx.st.has(loser) && !startersOf(me).has(loser);
-  const line = `${g} battle: ${winner.short} beat ${loser.short}${pot > 0.01 ? `, ▲${pot.toFixed(1)}★ potential` : ''}${got ? `, ▲${stars.toFixed(1)}★ rating` : ''}${took ? ', starter' : ''}`;
+  const line = `${g} battle: ${winner.short} beat ${loser.short}${pot > 0.01 ? `, ▲${pot.toFixed(1)}★ potential` : ''}${got ? `, ▲${stars.toFixed(1)}★ rating` : ''}${mine ? ', +XP' : ''}${took ? ', starter' : ''}`;
   const rec = { g, win: winner.name, lose: loser.name, stars, pot, got, took, big, wk: season ? season.week : 0, yr: LEAGUE.year, line };
   P.hist.unshift(rec); P.hist.length = Math.min(P.hist.length, BATTLE.hist);
   if (big) (LEAGUE.pracNews = LEAGUE.pracNews || []).push(rec);   // (the whole record: the home popup draws both cards)
@@ -3811,8 +3817,25 @@ const TOUR_STEPS = {
   pcrHome: [   // CAREER: the career home
     { scr: 'pcrhome', rect: () => [{ x: 690, y: 172, w: 545, h: 60 }], text: 'Win the job. Earn trust.', more: 'Beat the man ahead of you on the depth chart. Coach trust unlocks more freedom on the field.' },
     { scr: 'pcrhome', rect: () => [PCR.homeUi.prac(0), PCR.homeUi.prac(1), PCR.homeUi.prac(2), PCR.homeUi.prac(3)], text: 'Three slots. Play them or sim.', more: 'DRILL and REPS are live sessions, SIM takes the lowest grade. REPS builds chemistry with your partner. FILM quizzes you on the next opponent: get two right for a game-day tip. REST heals condition or an injury, or take a quiet day that costs no trust.' },
-    { scr: 'pcrhome', rect: () => [{ x: 40, y: 90, w: 600, h: 440 }], text: 'Upgrades land on your card.', more: 'XP comes from games, goals and practice. A ready upgrade shows a + beside each attribute.' },
+    { scr: 'pcrhome', rect: () => [PCR.homeUi.links(2)], text: 'Spend upgrades and credits here.', more: 'XP comes from games, goals and practice and buys attributes, perks and STAR FACTORS. Credits are your pay and buy gear and celebrations.' },
     { scr: 'pcrhome', rect: () => [MENU_NEXT], text: 'The coach calls the plays.', more: 'On game day a card shows the call before every snap. Play your part and the computer does the rest.' },
+  ],
+  pcrUpg: [   // CAREER: the UPGRADE screen (first visit, and its ?)
+    { scr: 'pcrupg', rect: () => [PCRU.xp], text: 'XP comes from playing well.', more: 'Stats, wins, goals and practice fill this bar. It is the same XP every franchise player earns.' },
+    { scr: 'pcrupg', rect: () => [PCRU.xpBadge], text: 'Full bar. One upgrade.', more: 'Each full bar banks one upgrade. Upgrades buy attributes, perk ranks and a STAR FACTOR.' },
+    { scr: 'pcrupg', enter: () => { PCRU.tab = 0; }, rect: () => [PCRU.plus(0), PCRU.plus(1), PCRU.plus(2), PCRU.plus(3), PCRU.plus(4)], text: 'Spend it here.', more: 'Press a green + to raise that attribute. The gold line is your ceiling.',
+      can: () => !!pcrMe() && pcrMe().upg > 0 && PCRU.tab === 0, doBase: () => (pcrMe() ? pcrMe().upg : 0), do: b => !pcrMe() || pcrMe().upg !== b },
+    { scr: 'pcrupg', rect: () => [HOME_COIN], text: 'Credits are your paycheck.', more: 'Every game pays credits, and goals and incentives add more. Credits never buy attributes.' },
+    { scr: 'pcrupg', rect: () => [PCRU.tabs(1)], text: 'Credits buy the look.', more: 'Gloves, tape, sleeves, cleats and more. Buy an item once and switch to it for free.' },
+    { scr: 'pcrupg', rect: () => [PCRU.tabs(2)], text: 'And how you celebrate.', more: 'Buy celebrations for touchdowns, first downs and big plays, and equip the ones you want. Iconic animations play on the biggest moments.' },
+    { scr: 'pcrupg', rect: () => [PCRU.tabs(3)], text: 'Perks change how you play.', more: 'Perks unlock from your stats. Ranks cost upgrades, and only the perks in your slots work on the field.' },
+  ],
+  pcrPerks: [   // CAREER: the UPGRADE screen's PERKS tab
+    { scr: 'pcrupg', rect: () => [{ x: 410, y: 182, w: 830, h: 284 }], text: 'Feats unlock perks.', more: 'Each perk unlocks from a career total, like catches or passing yards. Your archetype starts with its own.' },
+    { scr: 'pcrupg', rect: () => pcrPkLit('buy'), text: 'Upgrades buy ranks.', more: 'A rank costs waiting upgrades, more for each rank. Three ranks a perk.' },
+    { scr: 'pcrupg', rect: () => pcrPkLit('slot'), text: 'Three slots. Pick your three.', more: 'Only slotted perks work in games. More stars give more slots.',
+      can: () => !!pcr && pcrPkLit('slot', true).length > 0 && (pcr.slot || []).length < pcrSlots(), doBase: () => (pcr.slot || []).length, do: b => (pcr.slot || []).length !== b },
+    { scr: 'pcrupg', rect: () => [PCRU.xfBox], text: 'STAR FACTORS come later.', more: 'At four stars three STAR FACTORS show up here. Buy one with upgrades and it lights up when you get hot.' },
   ],
   jobs: [   // the job market (the Post's classifieds)
     { scr: 'jobs', rect: () => [{ x: 150, y: 190, w: 470, h: 360 }], text: 'Teams with an opening call here.',
@@ -4082,7 +4105,7 @@ function tourWatch() {   // the first time a tutorial's screen is open in this f
   const at = career.tut && career.tut._at; if (at && results.screen === at.scr && !pageTurning()) { tourStart(at.id, true); return; }   // (a tour he walked away from picks up where he left it)
   unlWatch();
   if (offPop) return;
-  if (results.screen === 'pcrhome' && pcrOn() && !pcrPop && !pcr.retired && pcrTourAuto()) return;   // (CAREER: once an account, before the franchise's tour switch)
+  if ((results.screen === 'pcrhome' || results.screen === 'pcrupg') && pcrOn() && !pcrPop && !pcr.retired && pcrTourAuto()) return;   // (CAREER: once an account, before the franchise's tour switch)
   if (career.tutOff) return;   // (the questionnaire's SHOW PAGE TOURS: off)
   const t = career.tut || {};
   if (!t.xp && results.screen === 'home' && xpcShow() && unlOn('sched') && LEAGUE.xpIntro && !UNL.used && season && !season.offseason && xpBank() >= 1 && !coinFly.length) { LEAGUE.xpIntro = 0; UNL.used = true; tourStart('xp'); return; }   // (the first time he EARNS XP from a game, in season, as this visit's one new thing)

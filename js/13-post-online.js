@@ -1877,6 +1877,35 @@ function drawStartStill() {   // (what drawStart bakes: never anything that chan
   const k = t.h / 160; ctx.font = `bold ${Math.round(24 * k)}px monospace`; ctx.fillStyle = '#c0392b'; ctx.fillText('★ FOOTBALL ★', cx, cy + 46 * k);
   ctx.restore();
 }
+// QUICK PLAY's drop down, top to bottom ONLINE / SCRIMMAGE / 1V1 on the three buttons' spots, each with its own look (passed by button, not label)
+const qpHelm = (x, y, r, c, flip) => { ctx.save(); ctx.translate(x, y); ctx.scale(flip ? -r : r, r); DOODLE.helmet({ c }, 0); ctx.restore(); };
+Object.assign(BTN_KIND, {
+  qpOnline: { hero: true, anim: true, paper: '#2c5f9e', ink: '#f4f8ff', lx: -0.12, shape: (p, b) => p.rect(b.x, b.y, b.w, b.h),
+    body(b) { bmFill((p, q) => p.rect(q.x, q.y, q.w, q.h), b, '#2c5f9e', 'rgba(15,40,80,0.7)');
+      ctx.strokeStyle = 'rgba(255,255,255,0.22)'; ctx.lineWidth = 1; ctx.beginPath(); for (let x = b.x + 6; x < b.x + b.w; x += 12) { ctx.moveTo(x + ddRand(), b.y); ctx.lineTo(x + ddRand(), b.y + b.h); } for (let y = b.y + 6; y < b.y + b.h; y += 12) { ctx.moveTo(b.x, y + ddRand()); ctx.lineTo(b.x + b.w, y + ddRand()); } ctx.stroke();
+      ctx.strokeStyle = 'rgba(255,255,255,0.65)'; ctx.strokeRect(b.x + 4, b.y + 4, b.w - 8, b.h - 8);
+      const r = 11, y = b.y + b.h / 2 + 6; bmCan(b.x + b.w - 92, y, r); bmCan(b.x + b.w - 24, y, r); },
+    fx(st, b) {   // the string between the cans: a wavy white pencil line, wiggling on hover, taut on the press
+      const y = b.y + b.h / 2 - 2, x0 = b.x + b.w - 92, x1 = b.x + b.w - 24, t = bmSec(st), w = (1 - st.d) * (2.5 + 2.5 * st.k);
+      ctx.strokeStyle = 'rgba(255,255,255,0.9)'; ctx.lineWidth = 1.6; ctx.beginPath(); ctx.moveTo(x0, y);
+      for (let i = 1; i <= 16; i++) { const u = i / 16; ctx.lineTo(x0 + (x1 - x0) * u, y - 10 * Math.sin(Math.PI * u) * (1 - st.d) + Math.sin(u * 14 - t * 10 * st.k) * w); }
+      ctx.stroke(); },
+    snd: BTN_KIND.cans.snd },
+  qpScrim: { hero: true, paper: '#fffdf4', ly: 4, lx: -0.08, shape: BTN_KIND.clipboard.shape, body: BTN_KIND.clipboard.body,
+    fx(st, b) { BTN_KIND.clipboard.fx(st, b);   // the clip, and a whistle on its lanyard swinging off it
+      const px = b.x + b.w / 2 + 24, py = b.y + 4, sw = Math.sin(bmSec(st) * 5) * 6 * st.k * (1 - st.d);   // (the lanyard runs to the board's right end, clear of the label)
+      const wx = b.x + b.w - 44 + sw, wy = b.y + b.h / 2 + 6;
+      ctx.strokeStyle = '#c0392b'; ctx.lineWidth = 1.8; ctx.beginPath(); ctx.moveTo(px, py); ctx.quadraticCurveTo((px + wx) / 2, wy + 10, wx - 10, wy); ctx.stroke();
+      ctx.save(); ctx.translate(wx, wy); ctx.scale(13, 13); DOODLE.btnWhistle({ c: '#9aa0a6' }, 0); ctx.restore(); if (st.k > 0.01) menuMoving = true; },
+    snd: BTN_KIND.clipboard.snd },
+  qpVs: { hero: true, paper: '#fbfaf3', ink: '#3b3320', lx: -0.14, shape: bmTorn,
+    body(b) { bmFill(bmTorn, b, '#fbfaf3'); ctx.fillStyle = 'rgba(200,60,60,0.5)'; ctx.fillRect(b.x + 4, b.y + 14, b.w - 8, 1.4); bmLines(b, b.x + 4, b.x + b.w - 4, b.y + 28, 13, 'rgba(80,140,210,0.28)');
+      const y = b.y + b.h / 2 + 4, x = b.x + b.w - 66; qpHelm(x - 30, y, 15, '#2a62b0', false); qpHelm(x + 30, y, 15, '#c0392b', true);
+      ctx.fillStyle = '#4a4a4a'; ctx.font = `bold 15px ${HAND_FONT}`; ctx.textAlign = 'center'; ctx.textBaseline = 'middle'; ctx.fillText('VS', x, y - 2); },
+    xf(st, b) { if (st.d < 0.01) return; const cx = b.x + b.w - 66, cy = b.y + b.h / 2; ctx.translate(cx, cy); ctx.rotate(0.02 * st.d); ctx.translate(-cx, -cy); },
+    snd: v => sndRec('tap', v) },
+});
+const QP_BTNS = [{ ...START_BTNS.fr, mat: BM('qpOnline') }, { ...START_BTNS.car, mat: BM('qpScrim') }, { ...START_BTNS.ws, mat: BM('qpVs') }];
 function drawStartBtns() {
   if (typeof WSE === 'object' && WSE.prv) wsLgPreview(false);   // (backed out of a new career: the locker's league preview goes)
   menuBtn(START_BTNS.ex, 'QUICK PLAY', quickMenu ? SEL : RES.bright, 32, b => {   // (the old EXHIBITION button: drops down EXHIBITION / 1V1 / ONLINE over the three buttons below it)
@@ -1885,7 +1914,7 @@ function drawStartBtns() {
     if (quickMenu) { ctx.moveTo(ax - 11, ay + 6); ctx.lineTo(ax + 11, ay + 6); ctx.lineTo(ax, ay - 8); } else { ctx.moveTo(ax - 11, ay - 6); ctx.lineTo(ax + 11, ay - 6); ctx.lineTo(ax, ay + 8); }
     ctx.closePath(); ctx.fill();
   });
-  if (quickMenu) { menuBtn(START_BTNS.fr, 'SCRIMMAGE', RES.bright, 32); menuBtn(START_BTNS.car, '1V1', RES.bright, 32); menuBtn(START_BTNS.ws, 'ONLINE', IN_GAME_PAPER.green, 32); }   // (the drop down covers the three under QUICK PLAY)
+  if (quickMenu) { menuBtn(QP_BTNS[0], 'ONLINE', RES.bright, 32); menuBtn(QP_BTNS[1], 'SCRIMMAGE', RES.bright, 32); menuBtn(QP_BTNS[2], '1V1', RES.bright, 32); }   // (the drop down covers the three under QUICK PLAY)
   else { menuBtn(START_BTNS.fr, 'FRANCHISE', RES.bright, 32); menuBtn(START_BTNS.car, 'CAREER', RES.bright, 32); wsdStartBtn(); }
   menuBtn(START_BTNS.tut, 'TUTORIAL', IN_GAME_PAPER.green, 32);
   menuBtn(START_BTNS.diff, '', '#8b8e90', 24, gearIcon);
@@ -1905,9 +1934,9 @@ let quickMenu = false;   // QUICK PLAY (START_BTNS.ex) drop down: EXHIBITION / 1
 function startClick(p) {
   if (quickMenu) {   // (the drop down takes the click; anywhere else just closes it)
     quickMenu = false;
-    if (inBtn(p, START_BTNS.fr)) { startExhibition('start', true); return; }
-    if (inBtn(p, START_BTNS.car)) { openOneVOne(); return; }
-    if (inBtn(p, START_BTNS.ws)) { startExhibition('start'); exhibition.fromOnl = true; olOpen(); return; }   // ONLINE: straight to the host / join screen
+    if (inBtn(p, QP_BTNS[0])) { startExhibition('start'); exhibition.fromOnl = true; olOpen(); return; }   // ONLINE: straight to the host / join screen
+    if (inBtn(p, QP_BTNS[1])) { startExhibition('start', true); return; }
+    if (inBtn(p, QP_BTNS[2])) { openOneVOne(); return; }
     if (inBtn(p, START_BTNS.ex)) return;
   }
   else if (inBtn(p, START_BTNS.ws)) { wsdOpen('start'); return; }   // the workshop desk (// --- workshop desk)

@@ -140,7 +140,7 @@ function carDiffFace(cx, cy, r, lvl, col) {   // a pencil doodle face that gets 
 }
 function drawCareer() {
   if (career.quick) return drawQuickCareer();
-  paperBg();
+  deskBg();
   const now = performance.now(), T = now / 1000, k = career.team, [tc, tc2] = carCols(k), ink = RES.line;
   // changes (a new face / team) make the doodle and the pass bounce; a roll shuffles it all
   const sig = JSON.stringify(career.face) + k;
@@ -371,7 +371,7 @@ function kbSetup() {
 // card and the tours come after that first game (LEAGUE.firstRun: 'game' -> 'after' -> 'qs' -> cleared). Returning players and later franchises keep the full flow.
 const QC = { card: { x: 390, y: 52, w: 500, h: 360 }, go: { x: 530, y: 300, w: 220, h: 72 } };
 function drawQuickCareer() {
-  paperBg();
+  deskBg();   // (the wood desk, PAD-wide, under the sign card)
   if (career.path === 'ask') return ftPathDraw();   // (franchise 2+: ROOKIE or VETERAN, after the locker)
   const C = QC.card, now = performance.now(), ink = RES.line;
   ctx.save(); ctx.translate(4, 6); tornPath(C); ctx.fillStyle = 'rgba(0,0,0,0.25)'; ctx.fill(); ctx.restore();
@@ -387,6 +387,7 @@ function drawQuickCareer() {
   if (career.nameErr && now - career.nameErr < 2500) { ctx.fillStyle = '#d52b2b'; ctx.font = `bold 17px ${CAR_HAND}`; ctx.textAlign = 'center'; ctx.fillText('sign both lines to go on!', W / 2, 272); }
   menuBtn(QC.go, 'START ▸', IN_GAME_PAPER.green, 26);
   wsLgRowDraw(WS_LG_ROW.quick);
+  menuBtn(BACK_BTN, '', RES.bright, 22, backArrow);   // (back to the start screen, unsigned; Esc presses it)
 }
 // every new franchise = name -> locker (the questionnaire's locker page alone) -> franchise 2+ one card: ROOKIE (the field tutorial, the setup questions after game 1) or
 // VETERAN (everything open, no notes or tours, a "same settings?" card). The first franchise ever skips the card and is ROOKIE (ftFirstEver).
@@ -512,7 +513,7 @@ function ftSlowOk() {
   if (row[1] && !row[1]()) return false;
   fc[id] = FT.openT; ftLog('first chance ' + id); return true;
 }
-function ftSlowK() { if (CAMPR && campLive()) return 1 - (1 - CAMP.slowK) * (CAMPR.slo || 0); const e = FT.slowE || 0; return e <= 0 ? 1 : 1 - (1 - CAMP.slowK) * e * e * (3 - 2 * e); }   // (one held slow for camps and games: CAMP.slowK, eased in / out over FIELD_TUT.slowS while a new live lesson is open, FT.slowOn)
+function ftSlowK() { if (PCR_TUT.slo > 0) return 1 - (1 - CAMP.slowK) * PCR_TUT.slo * PCR_TUT.slo * (3 - 2 * PCR_TUT.slo); if (CAMPR && campLive()) return 1 - (1 - CAMP.slowK) * (CAMPR.slo || 0); const e = FT.slowE || 0; return e <= 0 ? 1 : 1 - (1 - CAMP.slowK) * e * e * (3 - 2 * e); }   // (one held slow for camps and games: CAMP.slowK, eased in / out over FIELD_TUT.slowS while a new live lesson is open, FT.slowOn)
 function ftCampPass() { if (!CAMPR || !campLive() || aiOff()) return false; const R = CAMP_REP[CAMPR.id]; return !!R && (R.set === 'pass' || R.set === 'catch'); }   // (A4: a camp rep that needs a throw to its man)
 function ftRangeK() { return ftCampPass() ? CAMP.rangeK : 1; }   // (A4: read in maxThrow)
 function ftAccK() { if (ftCampPass()) return CAMP.accK; return ftOn() && LEAGUE.ft.g === 1 && LEAGUE.ft.drive === 1 && !aiOff() ? FIELD_TUT.accK : 1; }   // (drive 1 of the first game: a quiet accuracy help, never shown)
@@ -1481,6 +1482,7 @@ function careerClick(p) {
   if (career.quick) {   // (the first-launch card: the name lines and START only)
     if (KB_TOUCH) { if (!kbIn) kbSetup(); kbSync(); }
     if (career.path === 'ask') { career.focus = null; ftPathClick(p); return; }
+    if (inBtn(p, BACK_BTN)) { career.focus = null; results.screen = 'start'; return; }   // (unsigned: the start screen, as the full page's BACK)
     if (wsLgRowClick(p, WS_LG_ROW.quick)) { career.focus = null; return; }
     if (career.focus || !inBtn(p, QC.go)) return;
     if (!String(career.first || '').trim() || !String(career.last || '').trim()) { career.nameErr = performance.now(); career.focus = String(career.first || '').trim() ? 'last' : 'first'; return; }
@@ -2493,7 +2495,7 @@ canvas.addEventListener('pointerdown', e => {
     if (results.screen === 'workshop') { if (e.button === 0) wsdDown(pointerPos(e)); return; }   // (// --- workshop desk)
     if (results.screen === 'league') { if (e.button === 0) lgvClick(pointerPos(e)); return; }
     if (results.screen === 'chof') { if (e.button === 0) chofClick(pointerPos(e)); return; }
-    if (results.screen === 'pcrnew' || results.screen === 'pcrdraft' || results.screen === 'pcrhome' || results.screen === 'pcrperks' || results.screen === 'pcrcollege' || results.screen === 'pcrhof' || results.screen === 'pcrgear') { if (e.button === 0) ({ pcrnew: pcrNewClick, pcrdraft: pcrDraftClick, pcrhome: pcrHomeClick, pcrperks: pcrPerksClick, pcrcollege: pcrCollegeClick, pcrhof: pcrHofClick, pcrgear: pcrGearClick })[results.screen](pointerPos(e)); return; }   // (CAREER: 17-player-career.js)
+    if (results.screen === 'pcrnew' || results.screen === 'pcrdraft' || results.screen === 'pcrhome' || results.screen === 'pcrupg' || results.screen === 'pcrcollege' || results.screen === 'pcrhof' || results.screen === 'pcrgear' || results.screen === 'pcrfilm') { if (e.button === 0) ({ pcrnew: pcrNewClick, pcrdraft: pcrDraftClick, pcrhome: pcrHomeClick, pcrupg: pcrUpgClick, pcrcollege: pcrCollegeClick, pcrhof: pcrHofClick, pcrgear: pcrGearClick, pcrfilm: pcrFilmClick })[results.screen](pointerPos(e)); return; }   // (CAREER: 17-player-career.js)
     if (results.screen === 'result' && results.pay && !results.injAlert) { if (e.button === 0) payClick(); return; }
     if (e.button === 0 && exhibition && results.screen === 'result' && inBtn(pointerPos(e), EX_STATS_BTN)) { gsOpen('result'); results.screen = 'exstats'; return; }
     if (e.button === 0 && !exhibition && results.screen === 'result' && !results.injAlert && !results.pay && inBtn(pointerPos(e), RES_STATS_BTN)) { gsOpen('result'); results.screen = 'exstats'; return; }   // (this game's player stats; BACK = the result)
@@ -2605,7 +2607,8 @@ canvas.addEventListener('pointerdown', e => {
     if (e.button === 0) { if (state === 'pre' && !tut && !campLive() && inBtn(pointerPos(e), AUDIBLE_BTN)) defAudible(); else defClick(pointerPos(e)); }
     return;
   }   // (their offense is the computer's: a click picks your defender)
-  if (pcrWrOn() && (state === 'pre' || PCR_LIVE.has(state)) && e.button === 0 && pcrWrDown(e, pointerPos(e))) return;   // (CAREER receiver: a tap = E, CALL FOR IT, your route; acted on at its release)
+  if (pcrLive() && e.button === 0 && pcrTutDown(e, pointerPos(e))) return;   // (CAREER tutorial: a press held on the note skips it)
+  if (pcrWrAny() && (state === 'pre' || PCR_LIVE.has(state)) && e.button === 0 && pcrWrDown(e, pointerPos(e))) return;   // (CAREER receiver: a tap = E, CALL FOR IT, your route; acted on at its release)
   if (state === 'done' && game && game.penQ && !(rec && rec.replaying)) { if (e.button === 0) penClick(pointerPos(e)); return; }   // (the accept / decline card, nothing else until it's settled)
   if (e.button === 0 && iceOpen() && inBtn(pointerPos(e), pvpTO().def)) { iceKick(false); return; }   // (two players: the defense ices the kicker)
   if ((state === 'kick' || (state === 'kickoff' && kick && kick.userKo)) && e.button === 0) { kickClick(); return; }
@@ -3513,7 +3516,7 @@ function deskSkip(now, gate, stepped) {
 // so the kickoff's first frame only draws them (it was a ~100 ms build + a ~430 ms first draw). The page paints over the warm-up's picture.
 // Same checks drawCrowd / fieldCacheDraw make (home team, bench kits, stand size, lighting, drive direction, scale): nothing builds twice.
 const WARM = { on: true, cast: 4 };   // (cast = men the warm-up draws a frame in its cast step, after the first one alone)
-let warmSt = null, fieldWarmRK = 0, mtHeavyT = -1e9;   // (mtHeavyT: when the league tapes / a photo last did heavy work: one heavy item a frame)
+let warmSt = null, fieldWarmRK = 0, fieldScene = false, mtHeavyT = -1e9;   // (mtHeavyT: when the league tapes / a photo last did heavy work: one heavy item a frame)
 const WARM_N = 7, warmDone = () => !warmSt || warmSt.step >= WARM_N || !WARM.on;   // (steps crowd, pieces, field, other direction, scoreboard, the cast (step 5, a few men a frame: WARM.cast), game frame)
 const warmWorld = () => !WARM.on || ONL.on || !!CO || !!warmSt && warmSt.step >= 4;   // (both drive directions baked: the show may face either way)   // (the stands and the field cache exist: the show may draw the world)   // (the league tapes wait for the warm-up)   // (fieldWarmRK: while gameWarm draws, the scale fieldCacheDraw bakes the field at; 0 = RK)
 const crowdStale = () => !crowdImg || crowdImg.home !== homeKey() || crowdImg.kit !== benchKit() || crowdImg.k !== crowdK() || crowdImg.lit !== crowdLit();

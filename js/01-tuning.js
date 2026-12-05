@@ -3330,12 +3330,13 @@ const FACE_MORE = { eb: 0.21, ebW: { LB: 2.1, CB: 2.1, S: 2.1, WR: 1.7, RB: 1.7,
 // sleeveC team / black / white; tat 0 / forearm / upper arm / both; cleat 0 kit / white / black / high-top spat; towel; visor 0 / clear / smoke.
 // grp = a group's weight on every non-zero kind (missing / 0 = never rolled, no field eye black): other groups are one number away.
 const GEAR = { keys: ['glove', 'wrist', 'sleeve', 'sleeveC', 'tat', 'cleat', 'towel', 'visor', 'eb'],
-  bits: { glove: [0, 3], wrist: [3, 3], sleeve: [6, 2], sleeveC: [8, 2], tat: [10, 2], cleat: [12, 2], towel: [14, 1], visor: [15, 2], eb: [17, 3] },
+  bits: { glove: [0, 3], wrist: [3, 3], sleeve: [6, 2], sleeveC: [8, 2], tat: [10, 2], cleat: [12, 2], towel: [14, 1], visor: [15, 2], eb: [17, 3], towelC: [20, 1], patch: [21, 1], chain: [22, 1], cleatH: [23, 1], sleeveT: [24, 1] },
+  xkeys: ['towelC', 'patch', 'chain', 'cleatH', 'sleeveT'], xAt: 20,   // (CAREER reward items: kept in f.gx, never rolled for anyone)
   grp: { QB: 1, WR: 1, RB: 1, TE: 1, CB: 1, S: 1, LB: 1, OL: 1, DL: 1, K: 1 },
   odds: { glove: [5, 1.2, 1, 1.2, 0.8], wrist: [5, 1.2, 1.6, 1, 1.2], sleeve: [6, 1.6, 0.9], sleeveC: [2, 1.4, 1], tat: [6, 1.4, 1, 1.2],
     cleat: [5, 1.5, 1.2, 0.7], towel: [5, 1.3], visor: [6, 0.8, 1] },
   by: { QB: { glove: [5, 3, 0.6, 0.8, 0.4], towel: [5, 2], visor: [7, 0.6, 0.5] }, WR: { glove: [2, 0.2, 1.4, 1.8, 1.6], sleeve: [4, 1.8, 1.2] } },   // a group's own weights for an item
-  col: { white: '#ffffff', black: '#151517', tat: 'rgba(28,12,4,0.55)', eb: '#121212', clear: 'rgba(205,232,255,0.5)', smoke: 'rgba(18,20,28,0.78)' } };
+  col: { white: '#ffffff', black: '#151517', tat: 'rgba(28,12,4,0.55)', eb: '#121212', clear: 'rgba(205,232,255,0.5)', smoke: 'rgba(18,20,28,0.78)', tint: 'rgba(214,138,40,0.62)', gold: '#e0b021' } };
 const gearBit = (v, k) => { const b = GEAR.bits[k]; return (v >> b[0]) & ((1 << b[1]) - 1); };
 // his packed gear (roster entry s): f.gear once rolled / picked, else a roll for a geared group (stored on the face), else 0; + f.eb for the field
 function gearFill(s, grp) {
@@ -3354,14 +3355,15 @@ function gearFill(s, grp) {
     }
     if (f) f.gear = v;
   }
-  return v | (f ? (Math.min(7, f.eb | 0) << GEAR.bits.eb[0]) : 0);
+  return v | (f ? (Math.min(7, f.eb | 0) << GEAR.bits.eb[0]) | ((f.gx | 0) << GEAR.xAt) : 0);
 }
 // the CAREER creator's hooks: gearOf(p) = { glove, wrist, ... eb } of a roster entry or on-field man; gearSet(p, key, v) = pick one kind
-function gearOf(p) { const s = p && (p.src || p), v = gearFill(s), o = {}; for (const k of GEAR.keys) o[k] = gearBit(v, k); return o; }
+function gearOf(p) { const s = p && (p.src || p), v = gearFill(s), o = {}; for (const k of GEAR.keys) o[k] = gearBit(v, k); for (const k of GEAR.xkeys) o[k] = gearBit(v, k); return o; }
 function gearSet(p, key, v) {
   const s = p && (p.src || p), b = GEAR.bits[key], f = s && s.face;
   if (!f || !b) return;
   if (key === 'eb') f.eb = v | 0;
+  else if (GEAR.xkeys.includes(key)) { const m = ((1 << b[1]) - 1) << (b[0] - GEAR.xAt); f.gx = ((f.gx | 0) & ~m) | ((v << (b[0] - GEAR.xAt)) & m); }
   else { const m = ((1 << b[1]) - 1) << b[0]; f.gear = ((gearFill(s) & ((1 << GEAR.bits.eb[0]) - 1)) & ~m) | ((v << b[0]) & m); }
   if (p.src) p.gear = gearFill(s);
 }

@@ -2142,6 +2142,7 @@ function aiWantsRun() {
   const st = tut && tutStep();
   if (st && st.play) return st.play === 'run';
   if (oo && oo.play) return oo.play === 'run';   // (1v1 practice)
+  { const p = pcrTutPlay(); if (p) return p === 'run'; }   // (CAREER tutorial: the lesson's play)
   if (patMode !== null || rb.split) return false;   // (like you: no run call when the back is split out of the backfield)
   const togo = (lineToGain - los) / YL, t = tendOf(MATCH.you), lean = t.pass ? TEND_PASS : -TEND_PASS;
   const follows = aiFollows(), { hurry, milk, plan } = sheetClock(sheetCtx(), follows);   // (the decision sheet: its clock plan, down and distance, field position)
@@ -2548,8 +2549,9 @@ function aiPre(dt) {
   if (!ai.tempo) {   // (tempo by the clock plan: no-huddle when hurrying, the play clock run down when milking a lead)
     ai.tempo = true;
     if (aiFollows()) { const k = sheetClock(sheetCtx(), true); if (k.hurry) ai.wait = 0.4 + Math.random() * 0.8; else if (k.milk) ai.wait = 5 + Math.random(); }
+    if (pcrWrAny() && ai.wait > 1.25) ai.wait = Math.max(ai.wait, PCR.wr.preWait);   // (CAREER receiver: time to read his route, SPACE = ready; a hurry-up keeps its short wait)
   }
-  if (pracLive() && !ai.pracW) { ai.pracW = true; ai.wait = Math.min(ai.wait, PRAC_DRILL.cpuSnap); }   // (practice: the computer's offense snaps quickly)
+  if (pracLive() && !ai.pracW && !pcrWrDrill()) { ai.pracW = true; ai.wait = Math.min(ai.wait, PRAC_DRILL.cpuSnap); }   // (practice: the computer's offense snaps quickly)
   ai.t += dt;
   if (fourthPending && ai.t >= AI_DECIDE_T) return aiDecide();   // (4th down / a late kick: decided quickly, not after the full pre-snap wait)
   if (ai.t < ai.wait) return;
@@ -3307,6 +3309,7 @@ function update(dt) {  if (dt <= 0 || FT.ask) return;   // (field tutorial: the 
   else if (pvpDef()) defTick(dt);
   else if (pcrQbOn()) pcrQbTick(dt);   // (CAREER: the coordinator's call, a run call's hand-off and back, the play after your throw)
   else if (pcrWrOn()) pcrWrTick(dt);   // (CAREER receiver: the computer QB's offense around you)
+  else if (pcrWrDrill()) pcrWrDrillTick(dt);   // (a WR Career's drill: the computer QB throws to you)
   else if (ai) { ai = null; heldClear('ai'); }
   if (state === 'pre') qb.scrT = 0;   // (scrambling time this play, for qbTire)
   else if ((state === 'pocket' || (state === 'run' && runner === qb)) && Math.hypot(qb.vx, qb.vy) > QB_TIRE.speed * YD) qb.scrT = (qb.scrT || 0) + dt;

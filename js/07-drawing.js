@@ -4106,6 +4106,7 @@ function drawFieldNumbers() {
 }
 // the line of scrimmage and the first-down line (drawField: last, on top of any snow)
 function drawPlayLines() {
+  if (fieldScene) return;   // (a scene drawn on the field, the pregame: no live play marks)
   if (state === 'pre' ? (rec && rec.replaying) : (state === 'kickoff' || kickoffPlay || noPlayLines || (state === 'kick' && kick && kick.kickoff) || (rec && rec.replaying))) return;   // (before a snap the lines are always there: a stale kickoff flag from a quickly skipped play must not hide them)   // no line of scrimmage (nor in any replay: they belong to the next play) or first-down line on a kickoff (nor in its replay)
   ctx.lineWidth = 6;
   const bury = game.wx && game.wx.ext === 'bliz' && wxLive() ? WX_X.bliz.lineHide * Math.min(1, game.wx.coat || 0) : 0;   // (a blizzard buries the lines; the chain crew's sticks stay)
@@ -4821,7 +4822,7 @@ function missReel(c, d, kind, base) {
   if (!c || !d || tut) { if (d && base) startReel(d, base, c); return false; }
   const cs = Math.hypot(c.vx || 0, c.vy || 0) || 1, dd = Math.hypot(d.x - c.x, d.y - c.y) || 1;
   const dot = cs > 1 ? ((d.x - c.x) * c.vx + (d.y - c.y) * c.vy) / (cs * dd) : (d.x - c.x) * c.face > 0 ? 1 : 0, front = dot > 0.35, back = cs > 1 && dot < -0.35;
-  const ico = !!ICONIC_TEXT[kind] && Math.random() < iconicOdds(c, d, kind);   // (no iconic version of a plain broken tackle)
+  const ico = !!ICONIC_TEXT[kind] && Math.random() < iconicOdds(c, d, kind) && pcrIcoOK(c, kind);   // (a CAREER player's iconic move only once he owns it: checked after the roll)   // (no iconic version of a plain broken tackle)
   const style = ico ? (kind === 'stiff' ? saIconic(c, d, front, back)
                        : kind === 'truck' ? 'icoTruck' : kind === 'juke' ? 'icoAnkles' : 'icoSpin')
                     : base || pickOf(REEL_BASE[kind]);
@@ -8767,6 +8768,7 @@ function celebPick(q) {
     const r = Math.random() * sum;
     return pool[ws.findIndex(w => r < w)] || pool[0] || null;
   };
+  if (!forced && !q.chained && pcrMineP(h)) { const M = pcrCelebPool(q.ev); if (M) return from(M); }   // (a CAREER player: only the moves he owns and has equipped)
   if (q.chained && q.hang) return from((q.ev === 'test' ? CELEB_EVENTS.td : E).moves);   // (after the hanging ball: a ball-less solo move of this event's own pool)
   if (q.chained) return from(Object.assign({}, ...Object.values(CELEB_EVENTS).filter(e => e.cap === E.cap && !e.kick).map(e => e.moves)));   // (a chain's second move: any solo one of that size)
   if (E.team && celebMates(h, CELEB.teamRange).length >= 3 && Math.random() < CELEB.teamOdds * (0.5 + CELEB.teamHype * (q.hy == null ? 0.5 : q.hy))) { const id = from(E.team); if (id) return id; }   // (a score with teammates round him: a team one instead)
@@ -9104,6 +9106,90 @@ Object.assign(CELEB_MOVES, {
     ctx.beginPath(); ctx.ellipse(cx - p.face * 6 * bk, cy, 9 * bk, 15 * bk, 0, 0, Math.PI * 2); ctx.moveTo(cx + p.face * 8 * bk, cy - 4 * bk); ctx.lineTo(cx + p.face * 17 * bk, cy - 8 * bk); ctx.moveTo(cx + p.face * 8 * bk, cy + 4 * bk); ctx.lineTo(cx + p.face * 17 * bk, cy + 8 * bk); ctx.stroke(); } },
 });
 Object.assign(CELEB_EVENTS.td.moves, { dreamNap: 0.15, reportCard: 0.15, paperCrown: 0.15, ringCheck: 0.15, rewriteIt: 0.15, snowAngel: 0.15 });   // (low weight: a treat, not a habit)
+// CAREER celebrations and iconic animations (17's UPGRADE screen sells / rewards them): in no event pool, so they play only for a CAREER player who has one equipped (pcrCelebPool)
+const PC_BALL_N = { hand: 'n', rot: 0 };   // (a ball held up in the near hand)
+Object.assign(CELEB_MOVES, {
+  pcCapTip: { tag: 'N', secs: 2.0, cast: 1, needs: null, pk: 1.35, ach: 'carTopTen', keys: [   // pulls a draft cap low over the helmet, then tips its brim to the crowd with two fingers
+    [0.20, 'out', { nh: [4, -27], fh: [-2, -27], hd: 0.1 }],
+    [0.50, 'io',  { nh: [5, -23], fh: [-1, -23], hd: 0.28 }, 'whoosh:0.4'],
+    [0.80, 'io',  { nh: [3, 2], fh: [0, 0.5], hd: 0 }],
+    [1.10, 'out', { nh: [8, -24], hd: -0.1 }],
+    [1.35, 'snap', { nh: [13, -26], hd: -0.15 }, 'click'],
+    [1.70, 'io',  { nh: [6, -6] }],
+    [2.00, 'lin', {}],
+  ] },
+  pcMicDrop: { tag: 'N', secs: 3.0, cast: 1, needs: null, pk: 1.3, ach: 'carPress', keys: [   // a pencil microphone out at arm's length, the hand opens, he watches it fall, walks off
+    [0.30, 'out', { nh: [14, -14], al: 1.15, hd: -0.05 }],
+    [1.10, 'lin', { nh: [14, -14] }],
+    [1.30, 'snap', { nh: [15, -11] }],
+    [1.80, 'io',  { nh: [5, 0], al: 1, hd: 0.3 }],
+    [2.40, 'io',  { nh: [3, 2], hd: -0.1, ox: -4 }],
+    [3.00, 'lin', { ox: -8 }],
+  ], after: (p, q) => { const t = q.t, bk = S * figK(p), h = achHand(q, 'nh', [14, -14]), dt = Math.max(0, t - 1.3), y = Math.min(13, h[1] + 70 * dt * dt), [wx, wy] = dfW(p, q, h[0], y), lie = y >= 13;
+    ctx.save(); ctx.translate(wx, wy); ctx.rotate(lie ? 1.5 : 0.25 + dt * 3); ctx.fillStyle = '#3a3a3a'; ctx.fillRect(-0.6 * bk, 0, 1.2 * bk, 5 * bk); ctx.fillStyle = '#6d6d6d'; ctx.beginPath(); ctx.arc(0, -0.4 * bk, 1.5 * bk, 0, Math.PI * 2); ctx.fill(); ctx.restore(); } },
+  pcBallSpin: { tag: 'N', secs: 2.7, pk: 0.66, cast: 1, needs: null, ach: 'carTd', ball: celebTopBall, keys: [   // sets the ball on its point, spins it like a top, steps back with both palms out
+    [0,    'io',   { nh: [5, -6] }],
+    [0.14, 'out',  { k: 0.92, sink: 1, ...CLG.bend, nh: [8, -1], fh: [-3, 1] }],
+    [0.40, 'io',   { k: 0.8, sink: 3, ...CLG.crouch, R: 0.34, nh: [11, 8.5], fh: [-4, 3], hd: 0.32 }],
+    [0.52, 'io',   { nh: [9, 8] }],
+    [0.66, 'snap', { nh: [15, 6.5] }, 'snap'],
+    [0.80, 'out',  { nh: [14, 1], R: 0.26 }, 'whoosh:0.4'],
+    [1.20, 'io',   { k: 1.03, sink: 0, R: -0.05, ...CLG.stand, ox: -5, nh: [10, -7], fh: [8, -6], hd: 0.25 }],
+    [1.80, 'io',   { nh: [11, -8], fh: [9, -7] }],
+    [2.50, 'lin',  {}],
+  ] },
+  pcToldYou: { tag: 'N', secs: 2.2, cast: 1, needs: null, pk: 0.95, ach: 'carCalled', keys: [   // taps his chest twice, points at the sideline, a slow nod
+    [0.15, 'out', { nh: [7, -12] }], [0.30, 'snap', { nh: [3, -11] }, 'slap:0.4'],
+    [0.45, 'out', { nh: [7, -12] }], [0.60, 'snap', { nh: [3, -11] }, 'slap:0.4'],
+    [0.95, 'out', { nh: [15, -16], al: 1.15 }, 'whoosh:0.5'],
+    [1.30, 'io',  { hd: 0.22 }], [1.60, 'io', { hd: -0.05 }], [1.85, 'io', { hd: 0.22 }],
+    [2.20, 'lin', {}],
+  ] },
+  pcAirplane: { tag: 'N', secs: 2.6, cast: 1, needs: null, pk: 0.8, ach: 'carKrTd', keys: [   // arms out wide, banking left and right through the end zone
+    [0.30, 'out', { nh: [11, -15], fh: [-11, -15], al: 1.2 }, 'whoosh:0.5'],
+    [0.80, 'io',  { R: 0.2, ox: 3 }], [1.40, 'io', { R: -0.2, ox: 6 }], [2.00, 'io', { R: 0.15, ox: 9 }],
+    [2.60, 'lin', { R: 0, ox: 10 }],
+  ] },
+  pcWaveBye: { tag: 'N', secs: 2.8, cast: 1, needs: null, pk: 0.7, ach: 'carRival', keys: [   // a slow open-hand wave at the other bench, then he jogs off
+    [0.30, 'out', { nh: [7, -26] }], [0.70, 'io', { nh: [11, -25] }], [1.10, 'io', { nh: [7, -26] }], [1.50, 'io', { nh: [11, -25] }],
+    [1.90, 'io',  { nh: [3, 2], hd: -0.1, ox: -3 }],
+    [2.80, 'lin', { ox: -9 }],
+  ] },
+  pcSuitcase: { tag: 'N', secs: 3.2, cast: 1, needs: null, pk: 2.2, ach: 'carJourney', keys: [   // sets down a suitcase, snaps the latches, pulls out the ball
+    [0.30, 'out', { nh: [10, 4], ...CLG.bend, sink: 1, R: 0.2 }],
+    [0.70, 'io',  { nh: [11, 9], sink: 2.5, ...CLG.crouch, R: 0.3 }],
+    [1.00, 'snap', { nh: [9, 8], fh: [13, 8] }, 'click'], [1.20, 'snap', { nh: [9, 7.5], fh: [13, 7.5] }, 'click'],
+    [1.70, 'out', { nh: [11, 6], fh: [4, 2] }],
+    [2.20, 'snap', { nh: [9, -22], sink: 0, ...CLG.stand, R: 0, hd: -0.15 }, 'whoosh'],
+    [3.20, 'lin', {}],
+  ], after: (p, q) => { const t = q.t, bk = S * figK(p), h = t < 0.7 ? achHand(q, 'nh', [10, 4]) : [12, 11], [wx, wy] = dfW(p, q, h[0], h[1]), w = 9 * bk, hh = 5.5 * bk;
+    ctx.save(); ctx.fillStyle = '#8a5a2b'; ctx.strokeStyle = 'rgba(40,24,10,0.9)'; ctx.lineWidth = 0.6 * bk; ctx.fillRect(wx - w / 2, wy - hh / 2, w, hh); ctx.strokeRect(wx - w / 2, wy - hh / 2, w, hh);
+    ctx.fillStyle = '#e0b021'; ctx.fillRect(wx - w * 0.3, wy - hh / 2 - 0.4 * bk, 1.2 * bk, 1 * bk); ctx.fillRect(wx + w * 0.3 - 1.2 * bk, wy - hh / 2 - 0.4 * bk, 1.2 * bk, 1 * bk); ctx.restore(); } },
+  pcKissRing: { tag: 'N', secs: 2.4, cast: 1, needs: null, pk: 1.5, ach: 'carBowl', keys: [   // fist up, kisses the knuckle, shows it to the camera
+    [0.30, 'out', { nh: [7, -24] }],
+    [0.80, 'io',  { nh: [7, -19], hd: 0.15 }],
+    [1.10, 'lin', { nh: [7, -19] }],
+    [1.50, 'snap', { nh: [13, -20], al: 1.1, hd: -0.05 }, 'click'],
+    [2.40, 'lin', {}],
+  ], after: (p, q) => { if (q.t < 1.5) return; const bk = S * figK(p), h = achHand(q, 'nh', [13, -20]), [wx, wy] = dfW(p, q, h[0], h[1]); ctx.save(); ctx.strokeStyle = '#e0b021'; ctx.lineWidth = 0.8 * bk; ctx.beginPath(); ctx.arc(wx, wy, 1.4 * bk, 0, Math.PI * 2); ctx.stroke(); ctx.restore(); } },
+  pcCold: { tag: 'N', secs: 3.0, cast: 1, needs: null, pk: 1.2, ach: 'carIce', keys: [   // ICONIC: blows on his fingertips, one shiver from the shoulders down, then dead still, arms crossed
+    [0.30, 'out', { nh: [7, -19], fh: [6, -19], hd: 0.05 }, 'whoosh:0.3'],
+    [0.80, 'lin', { nh: [7, -19], fh: [6, -19] }],
+    [1.00, 'snap', { R: 0.05, sink: 0.4 }], [1.08, 'snap', { R: -0.05 }], [1.16, 'snap', { R: 0.04 }], [1.24, 'snap', { R: -0.03 }], [1.32, 'io', { R: 0, sink: 0 }],
+    [1.70, 'io',  { nh: [-1, -9], fh: [3, -8], hd: -0.05 }],
+    [3.00, 'lin', {}],
+  ] },
+  pcPalm: { tag: 'N', secs: 1.6, cast: 1, needs: null, pk: 0.25, ach: 'carHands', ball: () => PC_BALL_N, keys: [   // ICONIC (receiver): the catch finishes with the ball palmed high over his head
+    [0.25, 'snap', { nh: [4, -30], al: 1.25, hd: -0.1 }, 'whoosh:0.5'],
+    [1.30, 'lin', { nh: [4, -30], al: 1.25 }],
+    [1.60, 'lin', {}],
+  ] },
+  pcFollow: { tag: 'N', secs: 1.4, cast: 1, needs: null, pk: 0.15, ach: 'carHands', keys: [   // ICONIC (QB): the throwing arm held in the follow-through
+    [0.15, 'snap', { nh: [12, -6], al: 1.2, fh: [-6, -4], R: 0.12 }],
+    [1.10, 'lin', { nh: [12, -6], al: 1.2, fh: [-6, -4], R: 0.12 }],
+    [1.40, 'lin', {}],
+  ] },
+});
 function cpAttach(id, k, f) { const m = CELEB_MOVES[id]; if (!m) return; const o = m[k]; m[k] = o ? (k === 'props' ? (q, t, T) => { o(q, t, T); f(q, t, T); } : (p, q) => { o(p, q); f(p, q); }) : f; }
 const cpFarOK = q => !q.cel || !q.cel.sv || q.fh[0] > FIGURE.side.torso;
 function cpArmDir(q, s) { const sh = celebSh(q, s), h = q[s], dx = h[0] - sh[0], dy = h[1] - sh[1], L = Math.hypot(dx, dy) || 1; return [dx / L, dy / L]; }
@@ -10698,6 +10784,7 @@ function drawArm(t, skin, sx, sy, a, l1, bend, l2, glove = 4.4) {
   const g = GEAR_D, gS = g ? gearBit(g, 'sleeve') : 0, gSl = gS === 2 || (gS === 1 && !GEAR_FAR), gC = GEAR.col;
   const gSk = gSl ? (g & (3 << 8)) === 0 ? t.jersey : (g & (3 << 8)) === (1 << 8) ? gC.black : gC.white : skin, gT = g && !gSl && !plLod ? gearBit(g, 'tat') : 0;   // (arm sleeve over the skin; tattoos only on a bare arm)
   ctx.fillStyle = gSk;           ctx.fillRect(2, -1.7, l1 + 1, 3.4);    // biceps / triceps
+  if (gSl && ((g >> GEAR.bits.sleeveT[0]) & 1) && !plLod) { ctx.fillStyle = 'rgba(30,30,30,0.7)'; for (let i = 0; i < 4; i++) ctx.fillRect(2.7 + i * 0.85, -1.3, 0.35, 2.6); ctx.fillRect(2.4, -0.15, 3.5, 0.35); }   // (CAREER reward: five pencil tally marks on the sleeve)
   if (gT >= 2) { ctx.fillStyle = gC.tat; ctx.fillRect(3.6, -1.2, 1.6, 1.7); ctx.fillRect(5.6, -0.2, 1.3, 1.1); if (l1 > 3.5) ctx.fillRect(3.2 + l1 * 0.75, -1.1, 1, 1.4); }   // (upper-arm tattoo: a few pencil marks a shade darker)
   ctx.fillStyle = t.jersey;      ctx.fillRect(-1, -2, 5, 4);            // sleeve
   dpStreak(2.5, -1.1, l1, 0.7);
@@ -10707,10 +10794,11 @@ function drawArm(t, skin, sx, sy, a, l1, bend, l2, glove = 4.4) {
   if (gT === 1 || gT === 3) { ctx.fillStyle = gC.tat; ctx.fillRect(0.9, -1, 1.5, 1.5); ctx.fillRect(l2 * 0.55, -0.4, 1.6, 0.9); }   // (forearm tattoo)
   if (!plLod) { ctx.fillStyle = 'rgba(0,0,0,0.18)'; ctx.fillRect(-1.2, -1.5, 2.2, 3); }   // elbow
   const gW = g ? gearBit(g, 'wrist') : 0, gG = g ? gearBit(g, 'glove') : 0;
-  if (gW && (gW === 2 || gW === 4 || !GEAR_FAR)) { ctx.fillStyle = gW <= 2 ? gC.white : t.jersey; ctx.fillRect(l2 - 1.9, -1.55, 1.5, 3.1); }   // (wrist tape / wristband)
+  if (gW && (gW === 2 || gW === 4 || !GEAR_FAR)) { const pb = gW === 5; ctx.fillStyle = gW <= 2 || pb ? gC.white : t.jersey; ctx.fillRect(l2 - (pb ? 2.7 : 1.9), -1.55, pb ? 2.3 : 1.5, 3.1); if (pb) { ctx.fillStyle = '#2a62b0'; ctx.fillRect(l2 - 2.4, -0.9, 1.6, 1.8); } }   // (wrist tape / wristband; 5 = the QB's playbook band)
   ctx.fillStyle = gG === 0 ? t.glove : gG === 1 ? skin : gG === 2 ? gC.white : gG === 3 ? gC.black : t.glove;
   ctx.fillRect(l2 - 0.5, -glove / 2, glove, glove);
   if (gG === 4) { ctx.fillStyle = gC.white; ctx.fillRect(l2 - 0.5, 0, glove, glove / 2); }   // (two-tone glove: a white palm half)
+  else if (gG === 5) { ctx.fillStyle = gC.gold; ctx.fillRect(l2 - 0.5, -glove / 2, 0.8, glove); }   // (gold-trim glove: a gold cuff)
   if (ARM_NOTE) ARM_NOTE.push(ctx.getTransform().transformPoint(new DOMPoint(l2 + glove / 2 - 0.5, 0)));   // (a grounded man's hands as drawn: his get-up starts its arms from them)
   ctx.restore();
   // the arm comes out from under the shoulder pad: a pad cap over the joint
@@ -10743,7 +10831,7 @@ function drawLeg(t, hx, hy, a, bend, tip) {
   if (!plLod) { ctx.fillStyle = 'rgba(0,0,0,0.15)'; ctx.fillRect(-2.5, -0.6, 5, 1.3); }   // knee crease
   ctx.fillStyle = t.sock;             ctx.fillRect(-2.5, 2, 5, 3);          // shin
   const gK = GEAR_D ? gearBit(GEAR_D, 'cleat') : 0;
-  ctx.fillStyle = gK === 1 ? GEAR.col.white : gK === 2 ? GEAR.col.black : t.shoe || '#111';
+  ctx.fillStyle = (GEAR_D >> GEAR.bits.cleatH[0]) & 1 ? pcrHomeCol() : gK === 1 ? GEAR.col.white : gK === 2 ? GEAR.col.black : t.shoe || '#111';   // (cleatH: the CAREER player's hometown colour)
   if (tip) ctx.fillRect(-1.5, 5, 3.5, 3.5); else ctx.fillRect(-2.5, 5, 6.5, 2);   // shoe, toe forward
   if (gK === 3) { ctx.fillStyle = GEAR.col.white; ctx.fillRect(-2.5, 3.6, 5, 1.6); }   // (high-top cleat: the tape spat over the ankle)
   ctx.restore();
@@ -12910,8 +12998,9 @@ function dpUpperBody(DQ_) {
   if (look && look.beard) { ctx.fillStyle = look.hair; ctx.fillRect(3.5, hy + 2.8, 4, 1.7); }
   if (GEAR_D) {   // (GEAR: his portrait's eye black under the eye, the visor across the eye slot)
     const eb = gearBit(GEAR_D, 'eb'), vz = gearBit(GEAR_D, 'visor');
-    if (eb) { ctx.fillStyle = GEAR.col.eb; ctx.fillRect(eb === 5 ? 6 : 4.6, hy + 0.7, eb === 3 ? 1.4 : eb === 5 ? 1.5 : 2.8, eb === 2 ? 1.3 : 0.8); }
-    if (vz) { ctx.fillStyle = vz === 2 ? GEAR.col.smoke : GEAR.col.clear; ctx.fillRect(3.5, hy - 1.2, 4.6, 1.9); }
+    if (eb === 6) { ctx.fillStyle = GEAR.col.eb; ctx.fillRect(4.5, hy + 0.5, 3, 0.4); ctx.fillRect(4.5, hy + 1.3, 3, 0.4); }   // (two pencil stripes)
+    else if (eb) { ctx.fillStyle = GEAR.col.eb; ctx.fillRect(eb === 5 ? 6 : 4.6, hy + 0.7, eb === 3 ? 1.4 : eb === 5 ? 1.5 : 2.8, eb === 2 ? 1.3 : 0.8); }
+    if (vz) { ctx.fillStyle = vz === 2 ? GEAR.col.smoke : vz === 3 ? GEAR.col.tint : GEAR.col.clear; ctx.fillRect(3.5, hy - 1.2, 4.6, 1.9); }
   }
   ctx.restore();
   if (yawCam > 0.75) {   // turned toward the camera: the visor fully shows, and the face fills it (his skin behind the cage, not the shell's colour)
@@ -13489,10 +13578,12 @@ function drawPlayer0(p) {
   const numK = Math.max(0, 1 - tv / FS.numAt);
   if (DP.lv) dpBox(-tw, -9 + bob, tw * 2, 12, true);   // (doodle: the torso's pencil edge)
   if ((GEAR_D & (1 << GEAR.bits.towel[0])) && tv > 0.4 && !plLod) {   // (GEAR towel: off the back of the waistband, under the jersey's hem, swinging with his stride)
-    ctx.save(); ctx.translate(-tw * 0.75, 1.6 + bob); ctx.rotate(0.22 + s * 0.3); ctx.fillStyle = GEAR.col.white; ctx.fillRect(-1.3, 0, 2.6, 6.2); ctx.restore();
+    ctx.save(); ctx.translate(-tw * 0.75, 1.6 + bob); ctx.rotate(0.22 + s * 0.3); ctx.fillStyle = (GEAR_D >> GEAR.bits.towelC[0]) & 1 ? t.trim || GEAR.col.white : GEAR.col.white; ctx.fillRect(-1.3, 0, 2.6, 6.2); ctx.restore();
   }
   ctx.fillStyle = t.jersey;
   ctx.fillRect(-tw, -9 + bob, tw * 2, 12);
+  if ((GEAR_D >> GEAR.bits.patch[0]) & 1) { ctx.fillStyle = t.trim || GEAR.col.white; ctx.fillRect(tw * 0.2, -7.8 + bob, 2.2, 2.2); ctx.fillStyle = t.jersey; ctx.fillRect(tw * 0.2 + 0.6, -7.2 + bob, 1.6, 1); }   // (CAREER reward: a captain's C patch)
+  if ((GEAR_D >> GEAR.bits.chain[0]) & 1) { ctx.strokeStyle = GEAR.col.gold; ctx.lineWidth = 0.55; ctx.beginPath(); ctx.arc(0, -10.2 + bob, tw * 0.5, 0.25 * Math.PI, 0.75 * Math.PI); ctx.stroke(); }   // (CAREER reward: a gold chain doodle over the collar)
   ctx.fillStyle = 'rgba(0,0,0,0.35)';
   ctx.fillRect(-tw, 1.5 + bob, tw * 2, 1.5);
   dpStreak(-tw + 1, -6.5 + bob, tw * 2 - 2, 0.8);   // (QUALITY: a lighter marker streak across the jersey)

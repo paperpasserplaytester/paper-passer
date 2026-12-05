@@ -938,8 +938,8 @@ function updateReceiver(r, dt) {
     // the receiver closest to where it's coming down goes for it too, targeted or not (to where he reads it landing)
     const o = btOff(r), t = ballOrSpot(r, ball.tx + o.x, Math.max(Y_MIN + 4, Math.min(Y_MAX - 4, ball.ty + o.y)));
     moveToward(r, t.x, t.y, step);
-  } else {   // (everyone else keeps running his route: receivers only block once it's caught, on a run, or when the QB scrambles)
-    runRoute(r, dt);
+  } else {   // (everyone else keeps running his route: receivers only block once it's caught, on a run, or when the QB scrambles; a CAREER receiver once he has steered: pcrWrSteer)
+    if (!pcrWrSteer(r, dt)) runRoute(r, dt);
   }
   clampField(r);
   setVelocity(r, px, py, dt);

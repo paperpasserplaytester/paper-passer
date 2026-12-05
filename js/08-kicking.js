@@ -4794,6 +4794,7 @@ const KEYBINDS_MOBILE = [
   ['AUDIBLE', 'New route combos (2-4 per play, by QB awareness)'],
   ['Tap a receiver', 'Hot route: cycles his route (1-3 men a play, by QB awareness)'],
   ['CALL FOR IT (career)', 'A career receiver asks for the ball this play (uses by coach trust)'],
+  ['READY (career)', 'A career receiver: the QB snaps it now'],
   ['Tap the field (career)', 'A career receiver: right after the snap = release, at the break = a sharp cut'],
   ['FIELD GOAL / PUNT', 'Before the snap: kick it (punt on 4th down). GO FOR IT puts your play back'],
   ['LOB / BULLET', 'Toggle lob / bullet - any time'],
@@ -4840,6 +4841,7 @@ const KEYBINDS = [
   ['Q / AUDIBLE button', 'Audible: new route combos (2-4 per play, by QB awareness)'],
   ['Click a receiver', 'Before the snap: hot route (cycles his route; 1-3 men a play, by QB awareness)'],
   ['F (career)', 'A career receiver: CALL FOR IT before the snap (uses by coach trust)'],
+  ['SPACE (career)', 'A career receiver: READY, the QB snaps it now'],
   ['E (career)', 'A career receiver: right after the snap = release off the line, at the break = a sharp cut'],
   ['R (career)', 'A career receiver with enough coach trust: change your own route before the snap'],
   ['B / FIELD GOAL button', 'Before the snap: kick a field goal (any down, in range). With the kick unit lined up: GO FOR IT puts your play back'],
@@ -5153,8 +5155,8 @@ function draw() {
   drawField();
   if (DBG_OV.zones || DBG_OV.routes) dbgOvWorld();   // (DEBUG > ZONES / ROUTES: after the field, before the players)
   if (!aiOff() && state === 'pre' && !fourthPending && patMode !== 'choose' && !(rec && rec.replaying) && (!ONL.on || onlIAmOff())) {   // (online: only the offense sees its own routes)   // (no art while you choose punt / kick / go for it; on defense you don't see their play; the art is gone the moment the ball's snapped; nor does the next play's art show over a replay)
-    { const L = catchers(); let me = null; for (let i = 0; i < L.length; i++) { const r = L[i]; if (r === rb && rb.passBlock) continue; if (pcrMineP(r)) me = r; else drawRoute(r); }
-      if (me) { const c = PCR.game.hl; drawRoute(me, c); if (ringFree(me)) { ctx.save(); ctx.strokeStyle = c; ctx.lineWidth = 5; penRingHatch(me.x, me.y + FOOT, PICK_R * 0.85, PICK_R * 0.42, c, 23); penEllipse(me.x, me.y + FOOT, PICK_R * 0.85, PICK_R * 0.42, 23); ctx.stroke(); ctx.restore(); } } }   // (CAREER: your own route on top in the highlight colour, with your ring)
+    { const L = catchers(); let me = null; for (let i = 0; i < L.length; i++) { const r = L[i]; if (r === rb && rb.passBlock) continue; if (pcrMineP(r) || (pcrWrDrill() && r.src === pcrMe())) me = r; else drawRoute(r); }
+      if (me) drawRoute(me, PCR.game.hl); }   // (CAREER: your own route on top in the highlight colour; its ring is pcrRingDraw's)
     // pass blockers: a short stem ending in a T
     const qcd = rb.qcI >= 0 && back7 && back7[rb.qcI];   // (a called pickup: a short line to his man ending in the bar)
     if (rb.passBlock && !rb.split && qcd) { const a = Math.atan2(qcd.y - rb.y, qcd.x - rb.x), L = Math.max(1.2 * YD, Math.min(4 * YD, dist(rb, qcd) - 1.5 * YD)); drawBlockArt(rb, rb.x + Math.cos(a) * L, rb.y + Math.sin(a) * L); }
@@ -5167,13 +5169,14 @@ function draw() {
   // (any man holding it, the QB in the pocket included: yellow for you, white for the computer; two players: both yellow)
   const carrierNow = (state === 'run' || state === 'picked' || state === 'drop' || state === 'pocket' || state === 'kickoff') &&
     (allPlayers().find(p => p.hasBall) || (runner === qb ? qb : null) || ((state === 'drop' || state === 'pocket') && qb.cradle && !ball.inAir ? qb : null));
+  if (pcrGameOn() || pcrWrDrill()) pcrRingDraw(carrierNow);   // (CAREER: one steady ring under you, and your route through the live play)
   if (carrierNow) ringFree(carrierNow);   // (the carrier's flashing ring is his one circle, even in its blink-off beat)
   if (state === 'flight' && tgt && ball.inAir && !aiOff() && !(rec && rec.replaying) && !(ONL.on && !onlIAmOff()) && pcrShowFor(tgt) && ringFree(tgt)) {   // your pass in the air: a yellow ring under the man it's thrown to (the one your keys move)
     ctx.save(); ctx.strokeStyle = '#ffd94a'; ctx.lineWidth = 5;
     penRingHatch(tgt.x, tgt.y + FOOT, PICK_R * 0.85, PICK_R * 0.42, '#ffd94a', 23);
     penEllipse(tgt.x, tgt.y + FOOT, PICK_R * 0.85, PICK_R * 0.42, 23); ctx.stroke(); ctx.restore();
   }
-  if (carrierNow && pcrShowFor(carrierNow) && (campLive() || Math.floor(animNow() / 180) % 3 !== 2)) {   // (CAREER: only under you)   // (a camp rep: steady, the flash read as a dropout under the slow motion)
+  if (carrierNow && !pcrGameOn() && (campLive() || Math.floor(animNow() / 180) % 3 !== 2)) {   // (CAREER: only under you)   // (a camp rep: steady, the flash read as a dropout under the slow motion)
     const pulse = 1 + Math.sin(animNow() / 120) * 0.08;
     const cpuHas = ONL.on ? carrierNow.team === 'off' : !(twoP && !twoP.ai) && (carrierNow.team === 'off' ? aiOff() : !aiOff());   // (online: white = the offense's carrier, yellow = the defense's, like the control rings)
     ctx.strokeStyle = cpuHas ? '#ffffff' : '#ffd94a';
@@ -5267,7 +5270,7 @@ function draw() {
   if (coldHud()) return;   // (the cold open's dream: the field and nothing else)
   if (pclipOn()) { ctx.fillStyle = '#16211a'; ctx.fillRect(0, 0, W, TOP_BAR); pclipNote(); return; }
   if (FT.vis || FT.ask || FT.dK || CAMPR || ftFxOn()) ftDraw();
-  pcrCardDraw(); pcrWrCardDraw();   // (CAREER: the coordinator's call / your route)   // (field tutorial: the prompt, or the defense card)
+  pcrCardDraw(); pcrWrCardDraw(); pcrTutDraw();   // (CAREER: the coordinator's call / your route)   // (field tutorial: the prompt, or the defense card)
   if (PCLIP_FADE) pclipFadeDraw();   // (the live picture fades back in after the penalty clip)   // (the play and nothing else, like a reel)
   if (reelOn()) { ctx.fillStyle = '#16211a'; ctx.fillRect(0, 0, W, TOP_BAR); if (hlFront()) { drawPauseIcons(); drawNamesTip(); } return; }   // (the exit door + the names tip sit in the top bar strip, nothing over the play; the halftime reel's announcers are drawn after this, in drawHsClipUI)   // (a reel: the play and nothing else. No scoreboard, buttons, down and distance or text)
   if (rec && rec.replaying && !rec.intro && !rec.rewind && !(hl && hl.mode === 'half') && !cine && !revOn()) {   // (none in a booth review) (the badge waits for the rewind to finish; none on the halftime reel): a torn red paper scrap, and SAVE beside it

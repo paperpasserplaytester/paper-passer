@@ -1507,7 +1507,7 @@ const pgOn = k => SETTINGS.pregame !== false && (!SETTINGS.pg || SETTINGS.pg[k] 
 function pgTry() {
   if (!pgPending || results || HT || hl || slotUI) return;
   pgPending = false;
-  if (!hsOn() || simGame || simFast || SETTINGS.pregame === false || (exhibition && exhibition.testId) || game.over) return;
+  if (!hsOn() || simGame || simFast || SETTINGS.pregame === false || (exhibition && (exhibition.testId || exhibition.pcrCol)) || game.over) return;
   if (season && !exhibition && (LEAGUE.firstRun === 'game' && !LEAGUE.firstPlayed || LEAGUE.ft && LEAGUE.ft.g === 1)) return;   // (a franchise's first ever game / the field tutorial's game 1: straight to the kickoff)
   const segs = [], add = (key, k, fn) => { if (pgOn(key)) segs.push({ k, fn }); };   // (only listed here; each card's data is built in a frame of its own by pgWaitFrame)
   if (MATCH.playoff && po) { add('title', 'title', pgTitle); if (!showsShort()) { if (po.round >= 2) add('path', 'path', pgPath); if (po.round === PO_ROUNDS.length - 1) add('stars', 'stars', pgStars); } }   // (the round stamped, the runs, the bowl's stars)
@@ -1974,6 +1974,13 @@ function pfDrills() {   // (pfBuild, once) every man's anchor and compiled legs;
   }
 }
 function pfEaseInv(legs, i, a) { const g = legs[i], h = legs[i + 1], w = h[1] - g[1]; if (!(Math.abs(w) > 1e-6)) return 0; const f = (a - g[1]) / w; let lo = 0, hi = 1; for (let n = 0; n < 12; n++) { const mid = (lo + hi) / 2; if (pfEase(mid, g[5]) < f) lo = mid; else hi = mid; } return lo; }   // (the share of a leg's time at which its way reaches a)
+function pfBallAt(x0, y0, x1, y1, u, h, z0, z1, kind) {   // kind 0 spiral, 1 end over end, 2 lying still, 3 in his hands (one scratch ball, drawn by the game's own drawBallBody)
+  const b = PFS.b; b.x = x0 + (x1 - x0) * u; b.y = y0 + (y1 - y0) * u; b.z = kind === 2 ? 0 : Math.max(0, (z0 + (z1 - z0) * u) * S + Math.sin(Math.PI * u) * h);
+  b.nose = kind === 3 ? 0 : Math.atan2(y1 - y0, x1 - x0); b.inAir = kind === 0; b.loose = kind === 1 || kind === 2; b.spiral = kind === 3 ? 0 : PFS.t * 28; b.rot = kind === 1 ? PFS.t * 16 : 0.5;
+  if (kind === 1) { PFS.tb.dx = Math.cos(b.nose); PFS.tb.dy = Math.sin(b.nose); b.tumbling = PFS.tb; } else b.tumbling = null;
+  ball = b; drawBallBody();
+}
+function pfHeld(m) { pfBallAt(m.x + m.face * 0.32 * YD, m.y + 0.15 * YD, m.x, m.y, 0, 0, m.armsUp ? 44 : 27, 0, 3); }
 function pfBalls() {   // the drills' balls, from the same legs as the men
   const P = PF_PASS, L = YL, Y = YD;
   for (let i = 0; i < 2; i++) {
@@ -2048,7 +2055,8 @@ function pfWorld() {   // the world under the scene: field (its cache), stands, 
     ctx.translate(W / 2, viewCenterY());
     const z = camZ(); ctx.scale(MIRROR * z, z); ctx.translate(-camX, -camY);
     fieldWarmRK = warmSt && warmSt.gk || 0;   // (the field cache at the coming game's scale: the one bake gameWarm made, not a second at the menu's)
-    try { drawField(); } finally { fieldWarmRK = 0; }
+    fieldScene = true;   // (the scene's field: no line of scrimmage, line to gain, awareness or legs dots from the live play behind it)
+    try { drawField(); } finally { fieldWarmRK = 0; fieldScene = false; }
     if (SL.on) slDrawSide(0);
     drawGoalPost(POST_X, 1, 'base'); drawGoalPost(-ENDZONE, -1, 'base');
     const O = PFS.ord, cull = (W / 2 + PAD) / z + 6 * YD; O.length = 0;
@@ -4856,8 +4864,9 @@ function endWhistle(triple) {
   const W_ = END_WHISTLES[0];
   playSfx(SFX.endWhistle, 0.8, (W_[1] - W_[0]) * 1000, 40, 0, W_[0]);   // (one reused element / a decoded buffer on phones, never a new Audio a call)
 }
-// the center's snap: a quick slap of the ball into the QB's hands
-const snapSfx = () => sndRec('ballsnap', 1, { fade: 40, tag: 'bs' });
+// the center's snap: a soft leather hit, one of the catch clips played low and slowed (SNAP_SND); before the clips are decoded, the old snap at half level
+const SNAP_SND = { clip: 0, vol: 0.27, rate: 0.8, rec: 0.5 };
+const snapSfx = () => { const c = CATCH_CLIPS[SNAP_SND.clip]; if (!(c && clipSfx(c, SNAP_SND.vol, SNAP_SND.rate))) sndRec('ballsnap', SNAP_SND.rec, { fade: 40, tag: 'bs' }); };
 // a kick (kickoff, field goal, extra point): the deep thump of the foot through the ball
 // (one of the recorded ball-on-turf hits, loud)
 const kickSfx = () => { clipSfx(sndPick(HIT_CLIPS), 1); };
