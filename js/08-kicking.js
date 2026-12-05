@@ -5,6 +5,50 @@
 const GOAL_UP = { h: 85, w: 6, bar: 50 };   // upright height above the crossbar line (S units), thickness, crossbar height (looks only: a good kick is flown high enough to clear the bar between them)
 const GOAL_HALF = FW * 0.34 / 2;          // half the width of the uprights (drawn wider than the real 18.5 ft so they read; the aim window scales with it)
 const POST_X = FIELD + ENDZONE;             // the goal posts stand on the back line
+// the net behind each goal post: looks, plus where a kick's ball goes once it has passed the posts (the kick's result, its timing to endPlay, its popups and rolls never change).
+// back = YD behind the end line (between the post pad and the end wall); half = half its width (x GOAL_HALF); h = its top (z units x S: a ball crossing its plane under it is
+// caught); lean = YL the top cord hangs back (so the mesh reads from above); keep = s of the ball's speed that becomes the pocket's depth, deep = the deepest pocket (YD);
+// sag = share of it the ball's weight holds; tIn = s the pocket takes to deepen, hang = s the ball hangs in it; slide = how fast it slides down (z units / s), ramp = s to get
+// to that speed, tumble = its spin (rad / s); hop = its hop off the turf (z units / s), out = YD / s it rolls back off the net; spring = s the mesh takes to settle, freq = its
+// overshoot (rad / s); ripple = YD / s the ripple runs out to the poles, rAmp = its size, dip = the top cord's dip (both x the pocket); sy / sz = the pocket's half size
+// across (YD) / up (z units); strands / rows = the mesh's lines; ink / cord / pole = the pencil for the mesh / top cord / poles, shadow = the turf shadow's alpha
+const GNET = { back: 3.9, half: 1.1, h: 180, lean: 0.9, keep: 0.018, deep: 0.8, sag: 0.3, tIn: 0.09, hang: 0.3, slide: 130, ramp: 0.35, tumble: 5, hop: 40, out: 0.6,
+  spring: 0.8, freq: 16, ripple: 16, rAmp: 0.3, dip: 0.6, sy: 2.2, sz: 40, strands: 16, rows: 8, ink: 'rgba(55,55,60,0.2)', cord: 'rgba(45,45,50,0.42)', pole: 'rgba(60,60,65,0.55)', shadow: 0.08 };
+const netX = s => (s > 0 ? POST_X : -ENDZONE) + s * GNET.back * YD;   // the net's plane (world x) behind the far (s 1) / near (s -1) post
+// a ball in the net: h = the hit record ball.netH = [clock it hit, y, z, pocket depth px, post side s] (taped on the replay clock like a doink's hitP), t = s since.
+// Fills NBQ (scratch): the ball's spot / spin, the pocket's centre (y, z) and depth, when the ball leaves the mesh (end). Pure in t: the step moves the ball with it,
+// the paint bulges the mesh with it.
+const NBQ = { x: 0, z: 0, rot: 0, hy: 0, cz: 0, d: 0, end: 0, t: 0 };
+const netSlideT = z => z <= GNET.slide * S * GNET.ramp / 2 ? Math.sqrt(2 * GNET.ramp * z / (GNET.slide * S)) : z / (GNET.slide * S) + GNET.ramp / 2;
+function netBall(h, t) {
+  const tH = GNET.tIn + GNET.hang, tE = tH + netSlideT(h[2]), u = Math.max(0, t - tH), v = GNET.slide * S;
+  const z = Math.max(0, h[2] - (u < GNET.ramp ? v * u * u / (2 * GNET.ramp) : v * (u - GNET.ramp / 2)));
+  const rest = GNET.sag * Math.max(0, Math.min(1, (tE - t) / 0.25));   // (the ball's weight holds part of the pocket while it is on the mesh)
+  let k;
+  if (t < GNET.tIn) k = Math.sin(Math.PI / 2 * Math.max(0, t) / GNET.tIn);   // (deepens fast)
+  else { const s = t - GNET.tIn; k = rest + (1 - rest) * Math.exp(-5 * s / GNET.spring) * Math.cos(s * GNET.freq); }   // (springs back with soft overshoots)
+  NBQ.t = t; NBQ.end = tE; NBQ.hy = h[1]; NBQ.cz = z; NBQ.d = h[3] * k; NBQ.z = z;
+  NBQ.x = netX(h[4]) + h[4] * Math.max(0, NBQ.d) * 0.9; NBQ.rot = GNET.tumble * (u + 0.3 * Math.min(t, tH));
+}
+// the step side: a kick whose line crosses the far net's plane inside its width and under its top is caught there (x0 / y0 / z0 = the ball before this step's move)
+function netCatch(x0, y0, z0, f) {
+  const nx = netX(1);
+  if (!(x0 < nx && ball.x >= nx)) return;
+  const k = (nx - x0) / (ball.x - x0), cy = y0 + (ball.y - y0) * k, cz = z0 + (ball.z - z0) * k;
+  if (Math.abs(cy - MID) > GNET.half * GOAL_HALF || cz <= 0 || cz > GNET.h * S) return;
+  ball.netH = [clock, cy, cz, Math.min(GNET.deep * YD, Math.abs(f.tx - f.fx) / f.T * GNET.keep), 1];
+  ball.net = { rot0: ball.rot }; ball.inAir = false; ball.tumbling = null;
+  netBallStep();
+}
+// moves a caught ball with the net (updateKick's flight, then updateBall); off the mesh at its foot it hops and the loose-ball code takes it
+function netBallStep() {
+  const h = ball.netH, n = ball.net;
+  if (!h || !n) return;
+  netBall(h, clock - h[0]);
+  if (NBQ.t < NBQ.end) { ball.x = NBQ.x; ball.y = h[1]; ball.z = NBQ.z; ball.rot = n.rot0 + NBQ.rot; return; }
+  ball.net = null;
+  Object.assign(ball, { x: netX(h[4]), y: h[1], z: 0, loose: true, live: false, fumble: false, blocked: false, inAir: false, tumbling: null, vx: -h[4] * GNET.out * YD, vy: 0, vz: GNET.hop * S, spin: 6 });
+}
 // range / rangeSpan: yards of range at power 0 / added at power 1. powerPeriod / aimPeriod: seconds per meter
 // cycle (bigger = slower, easier to time). The green aim window is window0 wide minus windowPerYd per yard of
 // kick, never under windowMin; pressureWobble = how far a rattled kicker can push it off line.
@@ -733,17 +777,22 @@ function updateKick(dt) {
     if (f.t > 0.3) { qb.holding = false; if (qb.action === 'kneel') qb.action = null; }
     if (f.t > 0.45) { rb.kickSwing = false; rb.kickK = 0; rb.kickWind = 0; rb.moving = false; }
     const p = Math.min(1, f.t / f.T);
-    ball.x = f.fx + (f.tx - f.fx) * p;
-    ball.y = f.fy + (f.ty - f.fy) * p;
-    ball.z = kickArcZ(p, f.h) + (f.z0 || 0) * (1 - p) + (f.zEnd || 0) * p;   // (a doink's legs start / end up at the post)
-    ball.rot += dt * 16; ball.tumbling = p < 1 ? { dx: f.tx - f.fx, dy: f.ty - f.fy } : null;
+    if (ball.net) netBallStep();   // (caught in the net: it carries the ball now; the flight's clock still runs to the whistle)
+    else {
+      const x0 = ball.x, y0 = ball.y, z0 = ball.z;
+      ball.x = f.fx + (f.tx - f.fx) * p;
+      ball.y = f.fy + (f.ty - f.fy) * p;
+      ball.z = kickArcZ(p, f.h) + (f.z0 || 0) * (1 - p) + (f.zEnd || 0) * p;   // (a doink's legs start / end up at the post)
+      ball.rot += dt * 16; ball.tumbling = p < 1 ? { dx: f.tx - f.fx, dy: f.ty - f.fy } : null;
+      netCatch(x0, y0, z0, f);
+    }
     if (p >= 1 && kick.doink && kick.doink.i < kick.doink.hits.length) return doinkHit(kick.doink);
     if (p >= 1) {
       const good = kick.good, why = kick.reason, dk = kick.doink;
       if (dk) popup(rb, dk.reason, dk.good ? '#7dff8a' : '#ff8a5a');
       // the ball doesn't just stop: it comes down past the posts (or short), hops and rolls on out of the picture
       const sp = 0.7 / f.T;
-      Object.assign(ball, { loose: true, live: false, fumble: false, blocked: false, inAir: false,
+      if (!ball.net) Object.assign(ball, { loose: true, live: false, fumble: false, blocked: false, inAir: false,
                             vx: (f.tx - f.fx) * sp, vy: (f.ty - f.fy) * sp, vz: 120 * S, spin: 14 });
       kick = null;
       if (good) { if (!dk) popup(rb, 'GOOD!', '#7dff8a'); endPlay('FIELD GOAL IS GOOD!  -  3 points', 0, 'fg'); }

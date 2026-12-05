@@ -371,7 +371,7 @@ const CAM_MAN = { spots: [[20, 5, 35, 1], [80, 65, 95, 2], [7, -6, 16, 2], [93, 
   // end mirrored); span = share of the width each may drift; arc = YD the ball can be off across before he steps; walk = YD/s; react = s before a reaction;
   // runAt / runY = a carrier heading in this many YL from the end line and YD across: he kneels; backAt = this close: he backpedals backYd YD for backT s;
   // run = carrier speed toward them (YD/s) that counts as heading in; duckV / duckX = a field goal / PAT flying at them faster than duckV YD/s within duckX YL of the end line: that end's crew ducks
-  ez: { back: 3.3, ys: [0.19, 0.36, 0.77], edge: { ys: [0.06], back: 2.4, tier: 1 },   // edge = the corner crews at both ends (ys from the near sideline, mirrored for the far one: one at each corner), closer in (back yd) so the stands' corner arcs stay clear, a lower lite tier
+  ez: { back: 3.3, ys: [0.19, 0.25, 0.77], edge: { ys: [0.06], back: 2.4, tier: 1 },   // edge = the corner crews at both ends (ys from the near sideline, mirrored for the far one: one at each corner), closer in (back yd) so the stands' corner arcs stay clear, a lower lite tier
         span: 0.06, arc: 4, walk: 1.2, react: [0.05, 0.3], run: 3, runAt: 18, runY: 9, backAt: 5, backYd: 0.9, backT: 1.6, duckV: 6, duckX: 35 } };
 // (cart spots are in the cart sprite's own units, x from its middle toward its nose: seatX / seatH = the driver; bedX = where the hurt man's feet go (he lies along the bed, head toward the cab),
 // bedH = the deck's height; trX = where the two trainers sit on the bed for the ride back)
@@ -682,6 +682,7 @@ const PRESSURE_THROW = { range: 0.55, err: 0.32, power: 0.08, hitErr: 0.55, hitP
 // without beating his man, push at `slow` x so the edge stays closed
 // a QB scrambling faster than speed x his top: free rushers aim k of the way to where he'll be (up to max s ahead)
 const SCRAMBLE_ANGLE = { speed: 0.35, k: 0.85, max: 0.9 };
+const POCKET_ROOM = COLLIDE.r * 2 + 0.3 * YD;   // pass pro: an engaged blocker's spot never comes closer to the QB than this (a body's room), and his line to the rusher is held once the rusher is this close
 const ENGAGED_SIDE = 0.2;   // pass pro: x the sideways part of an engaged rusher's push toward the QB (1 = the pair shadows the QB's every sideways move)
 const QB_RB_GAP = { gap: 1.6, speed: 1.1 };   // the QB and the back step apart sideways when closer than gap yd (speed = yd/s of that nudge, shared): qbRbGap in separatePlayers
 const DE_CONTAIN = { width: 4.8, after: 0.8, slow: 0.7, edgeSpeed: 1.5, lead: 0.45, keep: 1.4, hyst: 0.6, ease: 7 };   // hyst = the cut-off lets go under edgeSpeed x hyst; ease = /s an end's aim point follows its target (no one-frame target snaps)   // edgeSpeed/lead/keep: a QB running at an end's side (yd/s) is cut off from the sideline: the end aims lead s ahead of him and keep yd outside
@@ -988,7 +989,7 @@ const POWER_BOOST = { time: 1.3, speed: 1.08, break: 1.35 };
 // protect the ball (hold G): both arms wrapped round it, slow x top speed, fumble x fumble chance, no moves
 const PROTECT = { slow: 0.82, fumble: 0.1 };
 // D-line swim move: slips past the block by pass / run yards (and runShed s sooner on runs); anim = arm-over seconds
-const DL_SWIM = { pass: 0.8, run: 0.6, runShed: 0.3, anim: 0.4 };
+const DL_SWIM = { pass: 0.8, run: 0.6, runShed: 0.3, anim: 0.4 };   // pass / run = yd a named move win carries him past his man, run over anim s as a burst on top of his rush speed
 // fumble on the turf: the first man there scoops it with open - perOpp x (opponents within traffic) chance, else
 // he dives on it; a scoop comes up clean x clean (bobbled = the ball squirts and he can't try again for retry s)
 // loose ball on the ground: everyone near it sprints at it (accel = x his acceleration), and at `at` yd he either dives on it or runs through to scoop it (picked for him).
@@ -1573,6 +1574,7 @@ const REF = {
     think: 0.25, jog: 4.2, run: 6.6,          // s between each man's looks; yd/s jogging between plays / running in a live play
     R: { back: 13, side: 5 }, U: { deep: 6 }, B: { deep: 20, lead: 11 }, L: { out: 0.9, lag: 2 },   // pre-snap / live spots (R behind the backfield to the QB's arm side, U over the ball, B deep, L on the far sideline)
     ko: { rBack: 5, rIn: 4, pylon: 0.6, pBack: 2, pSide: 5, uIn: 2, deep: 5, wide: 6 },   // kicks (refKickSpot): referee YL behind the kicker / YD in from his sideline, deep men YD in from the pylons; punts: referee YL behind / YD beside the punter, umpire YD in on the line, deep man YL past / YD wide of the returner
+    post: { back: 0.5, out: 0.6 },             // field goal / try: the two under the posts stand this share of POST_PAD.back behind the end line (in front of the pad) and YD outside each upright
     gl: { yd: 10, live: 6 },                   // goal line: los within yd YL = line judge on the goal line, deep man on the end line; live ball within `live` YL = the line judge holds the goal line
     run2: { yd: 6, rTrail: 7, uDeep: 5 },      // a run still within yd YL of the line: referee YL behind the back, umpire YL off the ball over the middle
     sellYd: 1.5,                               // yd from a sideline an incompletion counts as a close call the sideline man sells

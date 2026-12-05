@@ -3352,10 +3352,7 @@ function updateLine(dt) {
         rlWin(r, eng);   // (looks only: his move's finish, the beaten blocker's look)
         if (r.move && MOVE_NAME[r.move]) {
           // arm over the top (or spun / ripped through, or around the edge) and he's past him, toward the QB or the ball carrier
-          const dx = goal.x - r.x, dy = goal.y - r.y, dl2 = Math.hypot(dx, dy) || 1;
-          const step = (state !== 'run' ? DL_SWIM.pass : DL_SWIM.run) * YD;
-          r.x += dx / dl2 * step; r.y += dy / dl2 * step;
-          px += dx / dl2 * step; py += dy / dl2 * step;   // (the swim's hop is not speed: else the velocity spikes and he is flung once the play ends)
+          r.shedBurstT = clock + DL_SWIM.anim; r.shedBurstV = (state !== 'run' ? DL_SWIM.pass : DL_SWIM.run) * YD / DL_SWIM.anim;   // (the yards past him are run over the move's own time: added to his rush speed below)
           if (RUSH_SPIN[r.move]) r.spinFx = 0.5; else r.swimLeft = DL_SWIM.anim;
           if (eng[0]) r.swimSide = Math.sign(eng[0].y - r.y) || 1;
           popup(r, MOVE_NAME[r.move], '#ff9b6b');
@@ -3408,7 +3405,11 @@ function updateLine(dt) {
             runner.falterUntil = clock + 0.9; runner.falterK = 3;
           }
         }
-        const ul = Math.hypot(ux, uy) || 1;
+        const ul = Math.hypot(ux, uy) || 1, passSt = state === 'drop' || state === 'pocket';
+        let vx = ux / ul, vy = uy / ul;
+        if (passSt) {   // (a rusher on top of the QB: his line to him swings with every small move, so the blocker's side of him is held)
+          if (r.engUx !== undefined && dist(r, qb) < POCKET_ROOM + BLOCK_RANGE) { vx = r.engUx; vy = r.engUy; } else { r.engUx = vx; r.engUy = vy; }
+        }
         eng.forEach((b, i) => {
           const off = eng.length > 1 ? (i ? 1 : -1) * 0.3 * YD : 0;
           // blocking him out: the lineman seals the hole side of his man
@@ -3417,7 +3418,11 @@ function updateLine(dt) {
           const seal = blockOut && ols.includes(b) && r.driveAway !== undefined ? r.driveAway * 0.5 * YD * r.sealK : 0;
           b.lockedTo = r;
           // he works over to his spot on the man at a run rather than appearing there
-          const gx = r.x + ux / ul * BLOCK_RANGE * 0.8 - uy / ul * off, gy = r.y + uy / ul * BLOCK_RANGE * 0.8 + ux / ul * off - seal;   // (on the unit direction: the push's cut sideways part must not pull his spot inside the rusher)
+          let gx = r.x + vx * BLOCK_RANGE * 0.8 - vy * off, gy = r.y + vy * BLOCK_RANGE * 0.8 + vx * off - seal;   // (on the unit direction: the push's cut sideways part must not pull his spot inside the rusher)
+          if (passSt) {   // (never inside the QB's body room: he gives ground out from the QB, never onto him)
+            const qx = gx - qb.x, qy = gy - qb.y, ql = Math.hypot(qx, qy);
+            if (ql < POCKET_ROOM) { if (ql > 1e-6) { gx = qb.x + qx / ql * POCKET_ROOM; gy = qb.y + qy / ql * POCKET_ROOM; } else { gx = qb.x - vx * POCKET_ROOM; gy = qb.y - vy * POCKET_ROOM; } }
+          }
           moveToward(b, gx, gy, 9 * YD * dt);
           b.engaged = true; b.moving = true;
         });
@@ -3437,7 +3442,7 @@ function updateLine(dt) {
         continue;
       }
     }
-    if (state === 'run') { pursue(r, runner, dt); continue; }
+    if (state === 'run') { pursue(r, runner, dt); if (clock < (r.shedBurstT || 0) && runner) { moveToward(r, runner.x, runner.y, r.shedBurstV * dt); clampField(r); } continue; }
     if (udCtl(r)) {   // you steer him yourself; he still gets the QB if he's close enough
       userRushMove(r, dt, px, py);
       if (dist(r, qb) <= SACK_RANGE && (state === 'drop' || state === 'pocket')) {
@@ -3450,7 +3455,7 @@ function updateLine(dt) {
     // a blitzer has to get going from a standstill (and builds speed again after a block); linemen fire off as before
     if (r.blitz) r.rushV = Math.min(r.rush, (r.rushV || 0) + BLITZ_ACCEL * rm(r, 'spd', 'accel') * dt);
     if (r.stLoop && clock < r.stLoop.until) { tx = r.stLoop.x; ty = r.stLoop.y; }   // (the looper comes around behind the crasher)
-    moveToward(r, tx, ty, (r.blitz ? r.rushV : r.rush) * (clock < (r.paWait || 0) ? PA_RUSH.speed : 1) * dt * (aiOff() ? 1 : diffX('rushSpd')));   // (CPU PASS RUSH SPEED: the CPU's rushers on a PLAYER dropback; your own rushers never)
+    moveToward(r, tx, ty, (r.blitz ? r.rushV : r.rush) * (clock < (r.paWait || 0) ? PA_RUSH.speed : 1) * dt * (aiOff() ? 1 : diffX('rushSpd')) + (clock < (r.shedBurstT || 0) ? r.shedBurstV * dt : 0));   // (CPU PASS RUSH SPEED: the CPU's rushers on a PLAYER dropback; your own rushers never)
     clampField(r);
     setVelocity(r, px, py, dt);
     if (dist(r, qb) <= SACK_RANGE && (state === 'drop' || state === 'pocket')) {

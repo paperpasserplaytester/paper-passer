@@ -1036,6 +1036,15 @@ const CHANGELOG = [
       "Interception returns no longer shrug off almost every tackle. Offensive players chasing a return tackle off their own strength.",
       "The computer's running backs now try moves near the line and on designed runs.",
     ]],
+    ["GOAL POSTS", [
+      "A net now hangs behind each goal post. A kick that flies into it bulges the mesh, hangs, then slides down and drops at its foot. Replays show it too.",
+      "On field goals and tries the two officials under the posts stand just outside the uprights, not inside the post's pad.",
+    ]],
+    ["THE POCKET", [
+      "Blockers no longer pile onto the quarterback with their rusher: they give ground and the QB keeps his spot.",
+      "A pass rusher's swim or spin win carries him past his man smoothly instead of jumping.",
+      "Computer quarterbacks feel a pocket being pushed back at them and slide or climb away sooner.",
+    ]],
     ["CLOCK AND FLAGS", [
       "A half can't end while a flag or a review is still open.",
       "An accepted foul on the defense as time runs out gives the offense one untimed down.",

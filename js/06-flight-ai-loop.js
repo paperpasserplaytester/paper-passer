@@ -973,6 +973,7 @@ function ballWall(x0, y0) {
   if (hit) { ball.spin = -(ball.spin || 0) * 0.6; bounceSfx(Math.hypot(ball.vx, ball.vy) * 0.5); }
 }
 function updateBall(dt) {
+  if (ball.net) return netBallStep();   // (a kick in the net behind the posts: it carries the ball until it drops off at its foot)
   // a ball that lands in the stands is absorbed by the crowd: it stops, fades and is gone
   if ((ball.loose || ball.inAir) && inStands() && !ball.hasHolder && !(ball.rollOut && state === 'done')) {   // (a dead kick rolling out keeps going off the screen)
     ball.absorbT = (ball.absorbT || 0) + dt;
@@ -2313,7 +2314,8 @@ function cpu2Audible() {   // a rule, not dice: his call doesn't beat the shell 
 const CPU_POCKET = { gx: 4, gy: 5, reach: 1, engT: 1.1, actT: 0.4, front: 1.5, blind: 0.45, cap: 2.5, travel: 0.3, fwd: 0.15, mid: 0.03, better: 0.3, hold: 0.5,
   need: 1.4, urgent: 1.2, room: 2, body: 4.5, arrive: 0.35, paceYd: 1.2, slideSp: 3.6, reset: 0.25, hitchYd: 0.7, hitchN: 2, poor: 0.35, backYd: 2.5, back: 0.12, eyeHeat: 0.25,
   plant: 0.12, plantAwr: 0.5, heatCut: 1, skipHeat: 0.2, setSp: 0.35, unset: 0.6, setHeat: 0.6, drop: { 3: -1.5, 5: 0, 7: 2 },
-  secure: 0.45, secureT: 0.15, secureYd: 1.3, esc: 1.1, close: 1.8, escW: { spin: 0.5, juke: 0.6, climb: 0.8, stiff: 0.35 } };
+  secure: 0.45, secureT: 0.15, secureYd: 1.3, esc: 1.1, close: 1.8, escW: { spin: 0.5, juke: 0.6, climb: 0.8, stiff: 0.35 },
+  engNear: 2.5, engFall: 3, engCl: 1 };   // a blocked rusher: every QB feels him inside engNear yd; his delay (engT at a stalemate) falls to 0 over the last engFall yd before SACK_RANGE, and to engCl x his time to SACK_RANGE at the speed the pair closes on the QB
 // his type (cpu2Type) instead of dice: needK = x the time a spot must give him (a scrambler leaves sooner), climb = steps up / hitches,
 // lane / roll / commit = tucks it through a lane / on the edge / when nobody is open, away = throws it away on 1st / 2nd down, force = forces one deep
 const CPU_QB_TYPE = { pp: { needK: 0.8, climb: true, lane: false, roll: true, commit: false, away: true, force: false },
@@ -2345,12 +2347,20 @@ function qbpFeel() {   // the rushers he feels this step: spot, speed, delay int
     const r = QB_RUSH[k];
     if (grounded(r)) continue;
     const winning = r.engaged && r.shedAt < 50 && r.shedAt - clock < AI_POCKET.winT;   // (about to beat his block)
-    if (r.engaged && !winning && awK < AI_POCKET.feelEng) continue;   // (a low-awareness QB only feels the free rushers and the ones breaking free)
+    const dq = dist(r, qb), near = r.engaged && !winning && dq < Q.engNear * YD;   // (a blocked man on top of him: every QB feels that)
+    if (r.engaged && !winning && !near && awK < AI_POCKET.feelEng) continue;   // (a low-awareness QB only feels the free rushers and the ones breaking free)
     let R = (winning ? AI_POCKET.winR : r.engaged ? 5.5 : 6.5) * YD * awK;
+    if (near && R < Q.engNear * YD) R = Q.engNear * YD;
     if (!r.engaged) R *= r.x < qb.x - YD && (r.y - qb.y) * bs > 0 ? Q.blind : r.x >= qb.x ? Q.front : 1;   // (he sees the front; behind his off shoulder he feels it late)
-    if (dist(r, qb) > R) continue;
+    if (dq > R) continue;
     P.rx[P.n] = r.x; P.ry[P.n] = r.y; P.rv[P.n] = Math.max(YD, steerTop(r, effTop(r, r.top || 6 * YD)));
-    P.rd[P.n] = (r.engaged ? (winning ? Math.max(0, r.shedAt - clock) : Q.engT) : 0) + (r.action ? Q.actT : 0);
+    let eT = Q.engT;
+    if (r.engaged && !winning) {   // (a pair driven back at him is pressure: the delay falls with the room left and the speed it closes; a stalemate at the line stays engT)
+      const room = Math.max(0, dq - SACK_RANGE), cl = P.dt > 0 && r.cx != null && qb.cx != null ? (Math.hypot(r.cx - qb.cx, r.cy - qb.cy) - dq) / P.dt : 0;
+      eT = Math.min(Q.engT, Q.engT * room / (Q.engFall * YD));
+      if (cl > 0.1 * YD) eT = Math.min(eT, Q.engCl * room / cl);
+    }
+    P.rd[P.n] = (r.engaged ? (winning ? Math.max(0, r.shedAt - clock) : eT) : 0) + (r.action ? Q.actT : 0);
     P.n++;
   }
 }
@@ -2398,7 +2408,7 @@ function cpu2Feet(heat) {   // the CPU2 reads' feet: the launch spot, the named 
   let fr = null, fd = 1e9; for (let i = 0; i < QB_RUSH.length; i++) { const r = QB_RUSH[i]; if (!r.engaged && !r.action) { const q = dist(r, qb); if (q < fd) { fd = q; fr = r; } } }
   P.fr = fr;
   qb.guard = !!fr && fd < Q.secureYd * YD && P.bestT < Q.secureT && C.aw >= Q.secure && !qb.action;   // (a sack he can't get out of: an aware QB puts two hands on it)
-  if (P.mv === 'flush' || (P.bestT < need && clock > DEF.minHold && !C.screen)) {   // FLUSH: no spot gives him enough time: out the open side, ball up, still reading
+  if (P.mv === 'flush' || (P.bestT < need && clock > QUICK_WIN_T.floor && !C.screen)) {   // FLUSH: no spot gives him enough time: out the open side, ball up, still reading
     if (P.mv !== 'flush') { P.mv = 'flush'; ai.flush = true; P.side = qbpT(qb.x, yLo - 3 * YD) > qbpT(qb.x, yHi + 3 * YD) ? -1 : 1; if (toSideline(qb) < 8 * YD && Math.sign(qb.y - MID) === P.side) P.side = -P.side; }
     P.sx = Math.min(los - YD, qb.x + 0.5 * YD); P.sy = P.side < 0 ? Y_MIN + 6 * YD : Y_MAX - 6 * YD; P.k = 1;
   } else {
@@ -3152,7 +3162,8 @@ function separatePlayers(dt) {
     if (!mh[i]) { ms[i] = colMass(a); mh[i] = 1; } if (!mh[j]) { ms[j] = colMass(b); mh[j] = 1; } let ma = ms[i], mb = ms[j];
     // (a blocker locked up on his man is never moved by a teammate: a back or receiver running past slides round him instead of
     //  shoving him off his block and dragging him along on the route)
-    if (a.team === b.team && !!a.engaged !== !!b.engaged) { if (a.engaged) { ma = 1; mb = 0; } else { ma = 0; mb = 1; } }
+    //  (the QB in his pocket is the exception: his locked-up blocker gives the ground, out toward his rusher, and the QB keeps his spot)
+    if (a.team === b.team && !!a.engaged !== !!b.engaged) { const qp = (a === qb || b === qb) && runner !== qb && (state === 'drop' || state === 'pocket'); if (!!a.engaged !== qp) { ma = 1; mb = 0; } else { ma = 0; mb = 1; } }
     const cm = a.team === b.team && (a === runner || b === runner) && state === 'run' ? (a === runner ? a : b) : null;   // (the ball carrier against his own teammate)
     if (!soft && !cm && a.cx != null && b.cx != null && dx * (b.cx - a.cx) + dy * (b.cy - a.cy) < 0) {   // (flipped sides since last frame: did the paths cross inside the bodies?)
       const px = b.cx - a.cx, py = b.cy - a.cy, sx = dx - px, sy = dy - py, s2 = sx * sx + sy * sy;

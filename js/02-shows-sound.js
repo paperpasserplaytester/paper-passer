@@ -122,7 +122,8 @@ function captureFrame() {
     __proto__: TAPE_FP,
     t: rec.t,
     ball: { x: ball.x, y: ball.y, z: ball.z, lift: ballLift(), rot: ball.rot, nose: ball.nose, snapNose: ball.snapNose, spiral: ball.spiral, wob: ball.wob, tucked: ball.tucked, inAir: ball.inAir, tx: ball.tx, ty: ball.ty, live: ball.live, dk: ball.dk,
-      hitP: ball.hitP ? [rec.t - (clock - ball.hitP[0]), ball.hitP[1], ball.hitP[2]] : null },   // (a doink: the post's ring on the replay clock)
+      hitP: ball.hitP ? [rec.t - (clock - ball.hitP[0]), ball.hitP[1], ball.hitP[2]] : null,
+      netH: ball.netH ? [rec.t - (clock - ball.netH[0]), ball.netH[1], ball.netH[2], ball.netH[3], ball.netH[4]] : null },   // (a kick in the net: its hit on the replay clock)   // (a doink: the post's ring on the replay clock)
     cam: [camX, camY, zoom * passPull],
     sb: tapeSb(T),   // (the scoreboard as it was this frame: replays / highlights show the clock running and a touchdown's 6 landing)
     popups: tapePops(T, ps),

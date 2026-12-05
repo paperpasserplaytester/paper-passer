@@ -694,6 +694,8 @@ function drawGoalPost(px = POST_X, s = 1, part = 'all') {   // (one stands at th
   if (part !== 'base') { ctx.save();
   ctx.globalAlpha = 0.22;
   pole(0.45 * YL * s, 0.2 * YD, '#000', '#000', 8);
+  const nx = netX(s), nw = GNET.lean * YL, hw = GNET.half * GOAL_HALF;   // (the net's soft shadow on the turf behind it)
+  ctx.globalAlpha = GNET.shadow; ctx.fillStyle = '#000'; ctx.fillRect(s > 0 ? nx : nx - nw, MID - hw + 0.2 * YD, nw, 2 * hw);
   ctx.restore(); }
   if (part === 'shadow') return;
   // padded base behind the end line, with the gooseneck curving up to the pole
@@ -717,6 +719,7 @@ function drawGoalPost(px = POST_X, s = 1, part = 'all') {   // (one stands at th
 const goalPostBaseY = () => MID + POST_PAD.y * YD + POST_PAD.wide * YD;
 // the pole and uprights are drawn after the players (drawGoalPostTop, from the world draw) so a man running under the post passes behind them
 function drawGoalPostTop(px = POST_X, s = 1) {
+  netDraw(s);   // (the net behind it first: the post is drawn over it)
   const wob = postShakeAt(px), tip = wob * CELEB.post.tip;   // (a goalpost celebration: the crossbar shakes, the uprights' tops whip further)
   px += wob;
   const y0 = MID - GOAL_HALF, y1 = MID + GOAL_HALF;
@@ -725,6 +728,51 @@ function drawGoalPostTop(px = POST_X, s = 1) {
   pencilStick(px, y0 + 6, px + tip, y0 - GOAL_UP.h * S, GOAL_UP.w, null, 'eraser'); pencilStick(px, y1 + 6, px - tip, y1 - GOAL_UP.h * S, GOAL_UP.w, null, 'eraser');
   if (typeof wxSock === 'function') wxSock(px - tip, y1 - GOAL_UP.h * S);   // (the windsock doodle: which way and how hard it blows)
   for (const [x, y, r] of [[px, MID, 0], [px, y0, 0.6], [px, y1, -0.6]]) { ctx.save(); ctx.translate(x, y); ctx.rotate(r); ctx.fillStyle = 'rgba(245,245,240,0.82)'; ctx.fillRect(-13, -9, 26, 18); ctx.strokeStyle = 'rgba(120,120,110,0.45)'; ctx.lineWidth = 1; ctx.strokeRect(-13, -9, 26, 18); ctx.restore(); }   // (tape at the joints)
+}
+// the net behind a post (08 GNET): fine pencil strands at low alpha, a darker top cord, two thin poles; a kick in it (ball.netH, taped on the replay clock)
+// bulges the mesh away from the field at the ball (netBall's pocket, following it down as it slides), a ripple runs out to the poles and the top cord dips.
+// Drawn in the posts' top pass; no game random numbers, no objects made.
+const NETP = { x: 0, y: 0, live: false, nx: 0, s: 1, hw: 0, H: 0, rt: 0 };
+function netPt(yy, zz) {   // world spot (yy across, zz up) on the mesh -> NETP.x / y on screen
+  const P = NETP, s = P.s, H = P.H;
+  let dx = 0, dz = 0;
+  if (P.live) {
+    const dy = yy - NBQ.hy, pin = Math.sin(Math.PI * Math.max(0, Math.min(1, (yy - MID + P.hw) / (2 * P.hw))));   // (the poles hold it)
+    const g = Math.exp(-(dy * dy) / (GNET.sy * GNET.sy * YD * YD) - ((zz - NBQ.cz) * (zz - NBQ.cz)) / (GNET.sz * GNET.sz * S * S));
+    const ad = Math.abs(dy), front = GNET.ripple * YD * P.rt;
+    const rip = ad < front ? GNET.rAmp * NBQ.d * Math.exp(-2.5 * P.rt / GNET.spring) * Math.sin((front - ad) / (1.1 * YD)) : 0;
+    dx = (NBQ.d * g + rip) * pin;
+    dz = GNET.dip * Math.max(0, NBQ.d) * Math.exp(-(dy * dy) / (4 * GNET.sy * GNET.sy * YD * YD)) * pin * zz / H;
+  }
+  P.x = P.nx + s * (GNET.lean * YL * zz / H + dx); P.y = yy - (zz - dz);
+}
+function netDraw(s) {
+  const P = NETP, h = ball && ball.netH, hw = GNET.half * GOAL_HALF, H = GNET.h * S, nS = GNET.strands, nR = GNET.rows;
+  P.nx = netX(s); P.s = s; P.hw = hw; P.H = H; P.live = false;
+  if (h && h[4] === s) { const t = (rec && rec.replaying ? rec.rt : clock) - h[0]; if (t >= 0) { netBall(h, t); P.rt = t; P.live = t < NBQ.end + 2 * GNET.spring; } }
+  const segY = P.live ? nS : 1, segZ = P.live ? nR : 1;   // (still: straight strands, two points each)
+  ctx.save();
+  ctx.lineCap = 'round'; ctx.lineJoin = 'round';
+  ctx.strokeStyle = GNET.ink; ctx.lineWidth = 1.2;
+  ctx.beginPath();
+  for (let i = 0; i <= nS; i++) {   // up strands
+    const yy = MID - hw + 2 * hw * i / nS;
+    for (let j = 0; j <= segZ; j++) { netPt(yy, H * j / segZ); if (j) ctx.lineTo(P.x, P.y); else ctx.moveTo(P.x, P.y); }
+  }
+  for (let j = 0; j < nR; j++) {   // across strands
+    const zz = H * j / nR;
+    for (let i = 0; i <= segY; i++) { netPt(MID - hw + 2 * hw * i / segY, zz); if (i) ctx.lineTo(P.x, P.y); else ctx.moveTo(P.x, P.y); }
+  }
+  ctx.stroke();
+  ctx.strokeStyle = GNET.cord; ctx.lineWidth = 2.4;   // the top cord
+  ctx.beginPath();
+  for (let i = 0; i <= segY; i++) { netPt(MID - hw + 2 * hw * i / segY, H); if (i) ctx.lineTo(P.x, P.y); else ctx.moveTo(P.x, P.y); }
+  ctx.stroke();
+  ctx.strokeStyle = GNET.pole; ctx.lineWidth = 3.5;   // the poles
+  ctx.beginPath();
+  for (let i = -1; i <= 1; i += 2) { const yy = MID + i * hw; ctx.moveTo(P.nx, yy); ctx.lineTo(P.nx + s * GNET.lean * YL, yy - H); }
+  ctx.stroke();
+  ctx.restore();
 }
 // a hexagonal yellow pencil from (x0, y0) to (x1, y1), w wide: facets along it, an eraser + ferrule or a sharpened tip on either end (looks only)
 function pencilStick(x0, y0, x1, y1, w, end0, end1) {
@@ -2588,8 +2636,9 @@ function refSpotFor(P, i) {   // where this official wants to be right now -> { 
     if (state === 'done' || state === 'sim') return null;   // (the whistle's jobs move them; a simmed drive has nobody to watch)
     if (state === 'kick' && kick && !kick.punt) {   // (field goal / try: two under the posts, the referee behind the kicker)
       const px = typeof POST_X !== 'undefined' ? POST_X : FIELD + ENDZONE;
-      if (P.rr === 'B') return { x: px + 1.2 * YL, y: MID - 1.8 * YD, ff: -1, v: Rc.jog };
-      if (P.rr === 'L') return { x: px + 1.2 * YL, y: MID + 1.8 * YD, ff: -1, v: Rc.jog };
+      const ox = px + Rc.post.back * POST_PAD.back * YL, oy = GOAL_HALF + Rc.post.out * YD;   // (just outside each upright, between the end line and the pad: clear of the pad, the gooseneck and the net)
+      if (P.rr === 'B') return { x: ox, y: MID - oy, ff: -1, v: Rc.jog };
+      if (P.rr === 'L') return { x: ox, y: MID + oy, ff: -1, v: Rc.jog };
       if (P.rr === 'R') return { x: los - 10 * YL, y: MID + 4 * YD, ff: 1, v: Rc.jog };
       return { x: los + 4 * YL, y: MID - 5 * YD, ff: -1, v: Rc.jog };
     }

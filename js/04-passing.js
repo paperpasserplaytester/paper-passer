@@ -2038,6 +2038,8 @@ function clampField(p) {
 const POST_PAD = { back: 0.85, deep: 0.85, y: 0.5, wide: 2.6, body: 0.45 };
 function postBump(p) {
   if (p.x <= FIELD && p.x >= 0) return;   // (only behind the goal lines)
+  const ns = p.x > FIELD ? 1 : -1, nx = netX(ns), nr = POST_PAD.body * YD;   // (the net behind the post (08 GNET) is a wall too: he is slid to the side of it he came from)
+  if (Math.abs(p.x - nx) < nr && Math.abs(p.y - MID) < GNET.half * GOAL_HALF + nr) p.x = nx + (ns * (p.x - nx) > 0 ? nr : -nr) * ns;
   if (p.cel && CELEB_MOVES[p.cel.id] && CELEB_MOVES[p.cel.id].pad) return;   // (the post hug: the one move that lets him onto the pad)
   const far = p.x > FIELD, cx = (far ? FIELD + ENDZONE : -ENDZONE) + (far ? 1 : -1) * (POST_PAD.back + POST_PAD.deep / 2) * YL, cy = MID + (POST_PAD.y + POST_PAD.wide / 2) * YD;
   const a = POST_PAD.deep / 2 * YL + POST_PAD.body * YD, b = (POST_PAD.wide / 2 + POST_PAD.body) * YD;   // (an oval around the pad: running into it turns him along it, so he slides round instead of stopping dead)
