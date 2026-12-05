@@ -2643,6 +2643,7 @@ canvas.addEventListener('pointerdown', e => {
       return;
     }
     if (STOP_SIM_BTN.x !== undefined && inBtn(p, STOP_SIM_BTN)) { stopSim(); return; }
+    if (PCR_SIM_BTN.x !== undefined && inBtn(p, PCR_SIM_BTN)) { pcr.g.cont = true; if (sim) sim.timer = 0; return; }   // (CAREER: CONTINUE runs the box fast to your next snap)
     if (simFast) return;   // fast-forwarding: let it run
     const s = SIM_BOX_BTNS.find(b => b.x !== undefined && inBtn(p, b) && simAvailable(b.id));
     if (s) simAhead(s.id); else { simAdvance(); if (sim) { sim.quick = true; sim.timer = SIM_QUICK; } }   // (a click speeds the rest of this drive up)

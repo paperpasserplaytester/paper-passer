@@ -177,8 +177,17 @@ const PCR_COLLEGE = {
   drive: { big: ['You took over the fourth quarter.', 'Scouts were writing fast.', 'Three scores, no mistakes.'],
     quiet: ['A steady day. Nobody noticed much.', 'You did your job.', 'Solid, not special.'],
     rough: ['Two bad drives in a row.', 'The scouts left early.', 'A day to forget.'] },
-  ask: [{ q: 'Why should we take you?', ch: [['I WIN GAMES', 0.02, 0], ['I OUTWORK EVERYONE', 0.01, 5]] },
-        { q: 'Your worst game. What happened?', ch: [['I OWN IT', 0.01, 4], ['BAD LUCK', -0.02, 0]] }],
+  // the combine's podium questions (a few drawn at random per career): each answer = [label, draft stock, coach trust, crowd reaction laugh / murmur / scribble]
+  ask: [{ q: 'Why should we take you?', ch: [['I WIN GAMES', 0.03, -2, 'murmur'], ['I OUTWORK EVERYONE', 0.01, 3, 'scribble'], ['ASK MY TAPE', 0.02, 0, 'laugh'], ['I DO WHAT COACH SAYS', -0.01, 5, 'scribble']] },
+        { q: 'Your worst game. What happened?', ch: [['I OWN IT', 0, 4, 'scribble'], ['BAD LUCK', -0.02, 1, 'murmur'], ['THE LINE GAVE UP', 0.01, -4, 'murmur'], ['WHAT WORST GAME?', 0.03, -3, 'laugh']] },
+        { q: 'Who is the best player in this class?', ch: [['ME, OBVIOUSLY', 0.03, -3, 'laugh'], ['MY TEAMMATE', -0.01, 4, 'scribble'], ['ASK ME IN MAY', 0.01, 0, 'laugh'], ['NOBODY YET', 0.02, -1, 'murmur']] },
+        { q: 'Any red flags we should know about?', ch: [['NONE AT ALL', -0.01, 2, 'murmur'], ['I MISSED CURFEW ONCE', 0.01, 1, 'laugh'], ['I HATE LOSING TOO MUCH', 0.02, -2, 'scribble'], ['THAT STAYS PRIVATE', -0.02, 3, 'murmur']] },
+        { q: 'Would you play special teams?', ch: [['ANYWHERE, ANYTIME', -0.01, 5, 'scribble'], ['IF I HAVE TO', 0, 1, 'murmur'], ['I AM A STARTER', 0.03, -4, 'murmur'], ['I RETURN KICKS TOO', 0.02, 0, 'scribble']] },
+        { q: 'What do you do on a day off?', ch: [['WATCH FILM', 0, 4, 'scribble'], ['VIDEO GAMES', 0.01, -1, 'laugh'], ['WHAT DAY OFF?', 0.02, 2, 'laugh'], ['BUILD MY BRAND', 0.03, -4, 'murmur']] },
+        { q: 'A coach screams at you. Your move?', ch: [['SAY YES SIR', -0.01, 5, 'scribble'], ['SCREAM BACK', 0.02, -5, 'murmur'], ['FIX IT NEXT PLAY', 0.01, 3, 'scribble'], ['ASK WHY, CALMLY', 0, 1, 'murmur']] },
+        { q: 'Which team do you want to play for?', ch: [['WHOEVER PICKS ME', -0.01, 4, 'scribble'], ['MY HOMETOWN TEAM', 0.01, 0, 'murmur'], ['A WINNER', 0.02, -2, 'murmur'], ['THE ONE THAT PAYS', 0.03, -5, 'laugh']] },
+        { q: 'Describe yourself in one word.', ch: [['RELENTLESS', 0.01, 2, 'scribble'], ['CLUTCH', 0.02, -1, 'murmur'], ['HUNGRY', 0, 3, 'scribble'], ['HANDSOME', 0.02, -3, 'laugh']] },
+        { q: 'How fast is your forty?', ch: [['FASTER THAN YOURS', 0.03, -3, 'laugh'], ['FAST ENOUGH', 0, 1, 'murmur'], ['WATCH ME RUN', 0.02, 0, 'scribble'], ['I PLAY FASTER', 0.01, 2, 'scribble']] }],
 };
 // CAREER: letters to the editor about your player (the Post, in place of the coach's mail). {n} = your name, {t} = your team
 const PCR_LETTERS = ['Give {n} the ball more. That kid is special.', 'I bought a {n} jersey. Do not make me regret it.', 'Is {n} the real deal? Ask me in December.',
@@ -1042,6 +1051,24 @@ const CHANGELOG = [
       "Computer teams take trades that leave them short at a position, then fill the spot themselves.",
       "Camps ask for the move only at the moment itself. Slow motion ends once you press the key, and coach tips close when the next play starts.",
       "Receivers change their called routes much less often.",
+    ]],
+    ["CAREER: GAME DAY", [
+      "You only control your own player now. Rings, run and pass circles and the celebrate prompt show only for you, and before the snap your route is drawn in yellow.",
+      "Snaps you are not on the field for are simmed one play at a time, and the game hands back the moment you are in. Backup receivers dress and wait their turn.",
+      "The sim box has one CONTINUE button that runs fast to your next snap. The fast-forward watch speed is gone.",
+      "Fixed: NEXT DEF DRIVE now speeds the sim box up, and the SIM STOPPED banner is no longer half dark.",
+    ]],
+    ["CAREER: COLLEGE AND DRAFT NIGHT", [
+      "Your school and its rivals come from Paper Passer College, with their felt pennants on your card.",
+      "Each key drive is a real drive you play, with the score and clock on the line. SIM IT still skips it.",
+      "The combine is a podium interview: mics, flashes and a pencil crowd. Every answer trades something, and you only see what moved after.",
+      "Draft night runs pick by pick on the draft board. SIM TO MY PICK stops when your name is called. Nobody calls it? Three tryouts.",
+    ]],
+    ["CAREER: PAGES AND PRACTICE", [
+      "Career pages use the franchise's panels, pencil bars, popups and animated buttons. Leaving the Career home asks first.",
+      "The gear page shows your whole player in his kit with everything you pick.",
+      "REPS is a live session for chemistry, FILM is a three-card quiz with a game-day tip, and REST lets you pick what it heals.",
+      "Recruit cards keep their one-liners behind a ?. The difficulty shows its real name and the STAY OR GO line holds still.",
     ]],
   ] },
   { v: "v0.93", secs: [

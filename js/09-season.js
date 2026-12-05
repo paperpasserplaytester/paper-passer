@@ -953,6 +953,11 @@ function offPopClick(pt) {
   if (b.keep) { b.on(); return; }   // (a paging arrow: the popup stays)
   btnSndAs('folder'); offPopClose(); if (b.on) b.on();
 }
+function popCardFrame(card) {   // a popup's torn paper card: shadow, paper, the pin at its top centre (drawOffPop, the Career's popups)
+  ctx.save(); ctx.translate(4, 6); tornPath(card); ctx.fillStyle = 'rgba(0,0,0,0.3)'; ctx.fill(); ctx.restore();
+  tornPath(card); ctx.fillStyle = '#fffdf4'; ctx.fill();
+  ctx.fillStyle = '#c0392b'; ctx.beginPath(); ctx.arc(card.x + card.w / 2, card.y + 10, 7, 0, Math.PI * 2); ctx.fill();   // the pin
+}
 function drawOffPop() {
   const P = offPop;
   if (P.custom) { P.custom.draw(); return; }
@@ -1000,9 +1005,7 @@ function drawOffPop() {
   const dh0 = P.demo ? POP_DEMO.hs + 16 : 0;   // (a popup's demo box under the title)
   const xo = P.xpBig != null ? 110 : 0;   // (the big XP number pushes the lines down: counted in the card's height too, so the buttons never sit on them)
   const pc = P.player, w = pc ? 1000 : 760, h = Math.max(150 + dh0 + xo + P.lines.length * 28 + 70 + nb * POP_BAR.h + (nb ? 14 : 0) + (P.price ? 44 : 0) + (P.checks ? 56 : 0), pc ? 430 : 0), card = P.card || (P.card = { x: W / 2 - w / 2, y: Math.max(20, Math.round((H - h) / 2)), w, h });
-  ctx.save(); ctx.translate(4, 6); tornPath(card); ctx.fillStyle = 'rgba(0,0,0,0.3)'; ctx.fill(); ctx.restore();
-  tornPath(card); ctx.fillStyle = '#fffdf4'; ctx.fill();
-  ctx.fillStyle = '#c0392b'; ctx.beginPath(); ctx.arc(W / 2, card.y + 10, 7, 0, Math.PI * 2); ctx.fill();   // the pin
+  popCardFrame(card);
   const tx = pc ? card.x + 300 + (w - 300) / 2 : W / 2, tw = pc ? w - 340 : w - 50;
   if (pc) { ctx.save(); rosterCard(pc.p, { x: card.x + 30, y: card.y + 70, w: 270, h: 248 }, pc.k, null, `${fmtM(payOf(pc.p))} ${pc.p.years}Y`); ctx.restore(); }
   ctx.fillStyle = RES.line; ctx.textAlign = 'center'; ctx.textBaseline = 'middle';
@@ -2228,6 +2231,7 @@ function draftChoice(k, pool, got, gk, live, at) {
     const ready = (scoreOf(r) - 40) / 8, ceil = ((r.potPts || scoreOf(r)) - scoreOf(r)) / 8 + (22 - (r.age || 22)) * A.youth;   // 6. timeline: ready now vs ceiling and youth
     s += A.time * (PIC.now - 1) * (ready - ceil) + ((r.potential || r.stars) - r.stars) * MGMT.pot * (fo - 0.5) * 2;   // (+ the front office's old potential lean)
     s += A.lean * leanBias(k, r.group);                                                           // 7. scheme / tendency fit
+    if (r.me) s += pcrDraftTie(k);                                                               //    (a CAREER's own man: need, fit and hometown as a tiebreak)
     s -= dup * A.dup + (last === r.group ? A.dupBack : 0);                                        // 8. already taken in this draft
     s += bad * (A.hype * Math.max(0, A.look - rank) + (key === 'QB' || key === 'WR' || key === 'RB' ? A.flash : 0));   // a poor front office: hype and flash
     if (bdHash(`${k}|${r.name}|${yr}|love`) < bad * A.love) s += A.loveBonus;                    // (it fell for him: seeded, the same all spring)
@@ -2245,6 +2249,7 @@ function draftAI(k) {
   D.pool.splice(D.pool.indexOf(best), 1); delete best.bd; try { postDrafted(best, k); } catch (e) {}
   D.n++; if (D.n <= 32 || best.stars >= 3.5) postWire('draft', best, k, { n: D.n }); D.log.push(`${D.n} ${k} ${best.short} ${best.tag}`); if (D.log.length > 4) D.log.shift();
   best.drafted = true;
+  if (best.me) { uniqueNum(R, best); R.splice(depthAt(R, best), 0, best); D.meTeam = k; D.meN = D.n; D.meR = D.round; return best; }   // (a CAREER's draft night: his name is called, he always makes the team)
   const side = OFF_GROUPS.includes(best.group), G = R.filter(q => q.group === best.group);
   const weakest = [...G].sort((a, b) => draftKeepV(a) - draftKeepV(b))[0];
   if (G.length < (STARTERS[best.group] || 0) && rosterSide(k, side ? 'off' : 'def').length < spotsOf(k, side ? 'off' : 'def')) { uniqueNum(R, best); R.splice(depthAt(R, best), 0, best); return best; }
@@ -2297,13 +2302,13 @@ function draftPass(e) {   // you pass on the slot on the clock (a round with no 
 }
 function draftStep() {
   const D = OFF.draft, me = season.team;
-  if (!D || D.done || D.turn || D.call) return false;   // (a scout on the phone holds the draft)
+  if (!D || D.done || D.turn || D.call || (D.watch && D.meTeam && !D.rest)) return false;   // (a scout on the phone holds the draft; draft night stops on his pick)
   saveFreeze();   // (a sim pick is no input: a save still packing takes its text first, so it holds whole picks)
   if (D.pi >= draftCur().length && !draftRound()) return false;
   const e = draftCur()[D.pi];
   if (!e) return true;   // (an empty round: on to the next one)
   if (!e.x) e.k = pickOwner(D.year, D.round, e.o);
-  e.me = e.k === me && !pcrOn() ? 1 : 0;   // (a CAREER: your team's picks are the computer's)
+  e.me = e.k === me && !pcrOn() && !D.watch ? 1 : 0;   // (a CAREER, its draft night too: every pick is the computer's)
   if (e.me) {
     if (!D.skipAll && D.passR !== D.round) { draftTurnOn(true); return false; }
     draftPass(e); return true;
@@ -2315,7 +2320,7 @@ function draftStep() {
 }
 function draftSim(now) {   // to your pick / the end: one computer pick every DRAFT_GRID.simGap s, each popping in (draftSimTick from the board's draw); now = all at once (the old loop)
   if (!now) { draftSimQ = { at: performance.now(), n: 0 }; draftSimTick(); return; }
-  draftSimQ = null; let n = 0; while (draftStep() && ++n < 600) {} const D = OFF.draft; if (D && !D.done) D.viewR = D.round;
+  draftSimQ = null; let n = 0; while (draftStep() && ++n < 600) {} const D = OFF && OFF.draft; if (D && !D.done) D.viewR = D.round;   // (OFF is gone once a Career's draft night has finished)
 }
 let draftSimQ = null;   // a sim running pick by pick: { at (ms of the last pick), n } (never saved; a click anywhere finishes it at once)
 function draftSimTick() {
@@ -2324,7 +2329,7 @@ function draftSimTick() {
   const gap = DRAFT_GRID.simGap * 1000, now = performance.now();
   for (let k = 0; k < 3 && (Q.n === 0 || now - Q.at >= gap); k++) {   // (a slow frame catches up a few picks, never a burst)
     Q.at = Q.n === 0 ? now : Q.at + gap;
-    if (!draftStep() || ++Q.n >= 600) { draftSimQ = null; const D = OFF.draft; if (D && !D.done) D.viewR = D.round; return; }
+    if (!draftStep() || ++Q.n >= 600) { draftSimQ = null; const D = OFF && OFF.draft; if (D && !D.done) D.viewR = D.round; return; }
     try { sndRec('tick', DRAFT_GRID.simVol, { ms: SND_USE.tickMs }); } catch (e) {}
   }
 }
@@ -2487,9 +2492,11 @@ function draftSkip(all) {   // pass on your picks in this round (or in the whole
 function draftFinish() {
   const D = OFF.draft;
   D.done = true; OFF.draftDone = true;
+  if (D.watch) D.pool = D.pool.filter(r => !r.me);   // (draft night: an undrafted Career man is not a free agent: tryouts)
   for (const key of Object.keys(LEAGUE.picks || {})) if (+key.split(':')[0] <= D.year) delete LEAGUE.picks[key];   // (this year's picks are spent)
   D.pool.forEach(r => { r.salary = CAP.minPay; r.years = 2; r.trade = 7; delete r.fresh; delete r.bd; r.from = null; r.undrafted = true; FA_POOL.push(r); });   // (everyone nobody drafted joins free agency)
   recalcTeamStars(); if (scoutsOn()) scoutDraftOver();
+  if (D.watch) { pcrDraftNightEnd(); return; }
   if (pcrOn()) pcrDraftNews();
   const lines = pcrOn() ? ['Your team made its picks.'] : D.mine.length ? D.mine.slice(0, 8).map(p => `${p.name} (${p.tag}, ${p.stars} stars)`) : ['You made no picks.'];
   if (LEAGUE.carry.length) lines.push(`Picks carried to next year: ${LEAGUE.carry.map(r => 'round ' + r).join(', ')}.`);
@@ -2511,7 +2518,7 @@ function draftCells(r) {
 }
 // one slot of the board: the team's band (round.pick, team), then the rookie's card (face, name, position, stars), ON THE CLOCK, or the logo waiting
 function drawDraftCell(c, r) {
-  const D = OFF.draft, me = season.team, G = DRAFT_GRID, { e, i, b } = c, cur = r === D.round && i === D.pi && !D.done, mine = e.k === me;
+  const D = OFF.draft, me = season.team, G = DRAFT_GRID, { e, i, b } = c, cur = r === D.round && i === D.pi && !D.done, mine = D.watch ? !!D.meTeam && r === D.meR && e.n === D.meN : e.k === me;   // (draft night: the watcher's own pick is the green one)
   const col = kitColors(e.k, 'home')[0], cx = b.x + b.w / 2, by = b.y + G.band, bh = b.h - G.band, cy = by + bh / 2;
   const pk = draftPop && draftPop.r === r && draftPop.i === i ? Math.max(0, Math.min(1, (performance.now() - draftPop.t0) / ((draftSimQ ? G.simPop : G.pop) * 1000))) : 1;
   const hov = !!e.p && hoverPt && inBtn(hoverPt, b) && !uiBehind();
@@ -2554,6 +2561,7 @@ function drawDraftBoard() {
   ctx.fillText(`ROUND ${r}/${DRAFT.rounds}   ${D.label} CLASS   ${D.turn ? 'YOU ARE ON THE CLOCK' : e ? `ON THE CLOCK: ${e.k}` : 'END OF THE ROUND'}`, W / 2, 66);
   for (const c of draftCells(r)) drawDraftCell(c, r);
   if (D.round > 1) DRAFT_ARROWS.forEach((b, i) => { const on = i ? r < D.round : r > 1; menuBtn(b, i ? '▸' : '◂', RES.bright, 30, null, on); });
+  if (D.watch) { if (D.meTeam) menuBtn(MENU_NEXT, 'CONTINUE', IN_GAME_PAPER.green); else menuBtn(DRAFT_SIM_BTN, 'SIM TO\nMY PICK ▸▸', RES.bright, 20); return; }   // (draft night: the watcher has no team, one button)
   if (!D.turn) menuBtn(DRAFT_SIM_BTN, draftMineAhead() ? 'SIM TO\nMY PICK ▸▸' : 'SIM TO\nTHE END ▸▸', RES.bright, 20);
   menuBtn(DRAFT_VIEW_BTN, 'PROSPECTS', RES.bright, 19);
   offCapBar();
@@ -2561,6 +2569,13 @@ function drawDraftBoard() {
 }
 function draftBoardClick(pt) {
   const D = OFF.draft;
+  if (D.watch) {   // draft night: SIM TO MY PICK, then CONTINUE finishes the draft at once
+    if (D.meTeam && inBtn(pt, MENU_NEXT)) { D.rest = true; draftSim(true); }
+    else if (!D.meTeam && !draftSimQ && inBtn(pt, DRAFT_SIM_BTN)) draftSim();
+    else if (D.round > 1 && inBtn(pt, DRAFT_ARROWS[0])) { if (D.viewR > 1) D.viewR--; }
+    else if (D.round > 1 && inBtn(pt, DRAFT_ARROWS[1])) { if (D.viewR < D.round) D.viewR++; }
+    return;
+  }
   if (inBtn(pt, DRAFT_VIEW_BTN)) { D.view = 'pool'; D.page = 0; dTip('list'); return; }
   if (!D.turn && inBtn(pt, DRAFT_SIM_BTN)) { draftSim(); return; }
   if (inBtn(pt, OFF_ROSTER_BTN)) { offOpenRoster(); return; }

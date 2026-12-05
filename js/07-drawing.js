@@ -4162,7 +4162,7 @@ function dbgOvText() {   // screen space: the coverage and each side's combo, bo
 const HG_ART = { back: 1.2, side: 0.9 };
 const CB_ART = { side: 2.2, cos: -0.6 };   // a stop route's leg that comes back down its stem (cos to the stem under `cos`: comeback, curl) is drawn at least `side` yd (YD) toward the sideline so it never sits on the stem; art only, the run is unchanged   // hitch & go route art: the hitch jabs back this many yards (YL) and across (YD)
 const ROUTE_PTS = [];
-function drawRoute(r) {
+function drawRoute(r, col) {   // col = a highlight colour (a Career player's own route), else his own
   if (!r.route || !r.path || !r.path.length || !r.cont) return;   // (the online guest can draw a man a frame before his route arrives: it threw inside the field clip)
   // hitch & go (before the hitch): stem, a short jab back and across (the hitch), then straight up the field
   const hg = r.route.chatter && r.leg < 2, hit = hg && r.path[0];
@@ -4179,7 +4179,7 @@ function drawRoute(r) {
   const [lx, ly] = pts[pts.length - 1];
   if (!r.route.stop) pts.push([lx + r.cont.x * 5 * YD, clampRouteY(ly + r.cont.y * 5 * YD)]);
   const off = FOOT - 2;
-  ctx.strokeStyle = ctx.fillStyle = r.color;
+  ctx.strokeStyle = ctx.fillStyle = col || r.color;
   ctx.lineWidth = 6; ctx.lineCap = 'round';
   ctx.beginPath();
   const rs = Math.round((r.num | 0) * 31 + r.x * 0.01);   // (pencil: hand-drawn dashes of uneven length, a thin second pass over them, an open scribbled arrowhead)
@@ -8648,7 +8648,7 @@ let celebFlags = {};      // noted during the play for celebPlayEnd: catch / mis
 let celebClickAt = 0;   // (when a click last started one: the right button's contextmenu event follows its pointerdown)
 let celebTapAt = 0;     // (a phone: the last tap, for the double tap that starts one)
 const CELEB_DBL_TAP = 350;   // ms between the two taps of a double tap
-const celebNeedsKey = p => !tut && (ONL.on || (twoP && !twoP.ai) || (aiOff() ? p.team === 'def' : p.team === 'off'));   // (online: every hero waits for his own player's click, see celebOwn)
+const celebNeedsKey = p => !tut && (pcrGameOn() ? pcrMineP(p) : ONL.on || (twoP && !twoP.ai) || (aiOff() ? p.team === 'def' : p.team === 'off'));   // (online: every hero waits for his own player's click, see celebOwn)
 const celebOwn = p => ONL.on ? ((p.team === 'off') === onlHostIsOff() ? 'h' : 'g') : null;   // online: whose device starts this man's celebration (host 'h' / guest 'g')
 const celebWaitBits = () => state === 'done' && !paused && !(rec && rec.replaying) ? [celebQ, ...celebSides].reduce((b, q) => celebHeld(q) && clock >= q.at ? b | (q.own === 'g' ? 2 : 1) : b, 0) : 0;   // 1 = one waits for the host (or offline: you), 2 = for the guest
 const celebPromptHere = () => !ONL.on ? celebWaiting() : ONL.host ? !!(celebWaitBits() & 1) : !!((ONL.cw || 0) & 2);   // (the RIGHT CLICK - CELEBRATE line, on the device that owns the wait)

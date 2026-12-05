@@ -2801,6 +2801,7 @@ function hotList0(r) {
 }
 function hotRouteClick(pt) {
   const r = [...recs, ...(rb.split ? [rb] : [])].find(q => inCircle(pt, q));   // (a back lined up as a receiver can be hot-routed too)
+  if (r && pcrWrOn()) { if (pcrMineP(r)) pcrWrKey('KeyR'); return true; }   // (a CAREER receiver: only his own route, through R's trust gate; a click on anyone else does nothing)
   return !!r && hotRoute(r);
 }
 function hotRoute(r) {   // his next hot route (a click on him, or a CAREER receiver's own R)

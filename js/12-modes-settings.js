@@ -797,8 +797,7 @@ function celTStage(mv, h) {
   else if (nd.includes('mascot') || nd.includes('mascot2')) { const i = near(SLK.MASCOT); if (i >= 0) by(i, 5); }
   else if (nd.includes('bench')) { const b = celebBenchAt(h); if (b) { h.x = b.x + 4 * YD; h.y = b.s ? Y_MAX - 3 * YD : Y_MIN + 3 * YD; } }
 }
-const celTSpeed = () => celT && state === 'done' && !(rec && rec.replaying) ? CELT.speeds[celT.spd] : devOn() && DEV.at && !(rec && rec.replaying) ? DEV.atSpeed() : pcrSpeedL();   // (+ the dev build's FIELD LOOKS speed, a CAREER receiver's watch speed)
-const pcrSpeedL = () => typeof pcrSpeedK === 'function' ? pcrSpeedK() : 1;   // (17-player-career.js loads last: frames run before it)
+const celTSpeed = () => celT && state === 'done' && !(rec && rec.replaying) ? CELT.speeds[celT.spd] : devOn() && DEV.at && !(rec && rec.replaying) ? DEV.atSpeed() : 1;   // (+ the dev build's FIELD LOOKS speed)
 const celTSync = () => { CELEB.force = celT.force ? celT.id : null; CELEB.forceHype = celT.force ? celT.hy : null; CELEB.forceView = CELT_VIEWS[celT.view || 0]; };
 function celTIs(id, f) {
   const m = CELEB_MOVES[id], tg = [].concat(m.tag), n = celebCastN(m).pop(), rx = tg.includes('R');
@@ -2094,15 +2093,12 @@ const STEPS = { from: 0.503, to: 3.353, vol: 0.12, other: 0.3, rate: [0.55, 1.9]
 const stepEls = [null, null];
 function controlledPlayer() {
   if (!['drop', 'pocket', 'flight', 'run', 'picked', 'loose', 'fumble', 'kickoff', 'punt'].includes(state)) return null;
-  if (aiOff()) return ud && defLive() ? ud : null;
-  if (pcrWatch()) return null;   // (CAREER: the catcher / the back are the computer's)
-  if (kcuOn()) return kcu;
-  const carrier = allPlayers().find(p => p.hasBall && p.team === 'off');
-  if (carrier) return carrier;
-  if (runner && runner.team === 'off') return runner;
-  if (state === 'drop' || state === 'pocket') return qb;
-  if (state === 'flight' && tgt) return tgt;
-  return null;
+  let c = null;
+  if (aiOff()) c = ud && defLive() ? ud : null;
+  else if (pcrWatch()) c = null;   // (CAREER: the catcher / the back are the computer's)
+  else if (kcuOn()) c = kcu;
+  else c = allPlayers().find(p => p.hasBall && p.team === 'off') || (runner && runner.team === 'off' ? runner : null) || (state === 'drop' || state === 'pocket' ? qb : null) || (state === 'flight' && tgt ? tgt : null);
+  return c && !pcrShowFor(c) ? null : c;   // (CAREER: your own man or nobody, in every state: a kick returner only when he is you)
 }
 // the footsteps' loop as a decoded buffer (needs the audio context; from a file:// page the fetch fails and the HTML audio loop below stays)
 let stepBuf = null, stepTried = false;
@@ -3814,7 +3810,7 @@ const TOUR_STEPS = {
   ],
   pcrHome: [   // CAREER: the career home
     { scr: 'pcrhome', rect: () => [{ x: 690, y: 172, w: 545, h: 60 }], text: 'Win the job. Earn trust.', more: 'Beat the man ahead of you on the depth chart. Coach trust unlocks more freedom on the field.' },
-    { scr: 'pcrhome', rect: () => [PCR.homeUi.prac(0), PCR.homeUi.prac(1), PCR.homeUi.prac(2), PCR.homeUi.prac(3)], text: 'Three practice slots a week.', more: 'DRILL plays a drill for a grade. REPS builds chemistry. FILM scouts the next opponent. REST gets your legs back.' },
+    { scr: 'pcrhome', rect: () => [PCR.homeUi.prac(0), PCR.homeUi.prac(1), PCR.homeUi.prac(2), PCR.homeUi.prac(3)], text: 'Three slots. Play them or sim.', more: 'DRILL and REPS are live sessions, SIM takes the lowest grade. REPS builds chemistry with your partner. FILM quizzes you on the next opponent: get two right for a game-day tip. REST heals condition or an injury, or take a quiet day that costs no trust.' },
     { scr: 'pcrhome', rect: () => [{ x: 40, y: 90, w: 600, h: 440 }], text: 'Upgrades land on your card.', more: 'XP comes from games, goals and practice. A ready upgrade shows a + beside each attribute.' },
     { scr: 'pcrhome', rect: () => [MENU_NEXT], text: 'The coach calls the plays.', more: 'On game day a card shows the call before every snap. Play your part and the computer does the rest.' },
   ],

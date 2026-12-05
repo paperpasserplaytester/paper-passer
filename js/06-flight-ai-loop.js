@@ -3324,7 +3324,7 @@ function update(dt) {  if (dt <= 0 || FT.ask) return;   // (field tutorial: the 
   if (state !== 'pre' && state !== 'done') recordSnap();
   // a simmed game ticks itself along
   // (fast while simming ahead)
-  if (state === 'sim' && simGame && sim && !halfHold && (sim.timer -= dt) <= 0) { simAdvance(); if (sim) sim.timer = simFast ? SIM_FAST : sim.quick ? SIM_QUICK : SIM_AUTO; }
+  if (state === 'sim' && sim && (simGame || sim.quick || pcrSimGo()) && !halfHold && (sim.timer -= dt) <= 0) { simAdvance(); if (sim) sim.timer = simFast || pcrSimGo() ? SIM_FAST : sim.quick ? SIM_QUICK : SIM_AUTO; }   // (pcrSimGo: a Career's CONTINUE)
   if (ut) ut = perfMark('u.misc', ut);
   if (state === 'run') lineCheck();   // (a passer running: past the line = no throw)
 

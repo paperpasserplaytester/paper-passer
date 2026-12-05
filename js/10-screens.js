@@ -235,7 +235,7 @@ function openResults() { if (cerGate()) return;   // (your Paper Bowl title / a 
 const RES = { bg: '#fbf8ee', line: '#22305a', gold: '#b07a10', dim: '#7a86a3', bright: '#fffdf5', shade: 'rgba(70,50,20,0.18)', strip: '#f6e27a' };
 const SEL = '#2d4f7a';   // menuBtn bg for a selected button (drawn highlighted)
 // a pencilled-in bar like the attribute boxes: `frac` 0-1 of n boxes scribbled in graphite (tone 'green' / 'red' = coloured pencil, for a great / poor condition)
-const PENCIL_TONE = { green: ['rgba(40,150,60,0.8)', 'rgba(20,110,40,0.7)'], red: ['rgba(200,50,50,0.8)', 'rgba(140,20,20,0.7)'] };
+const PENCIL_TONE = { green: ['rgba(40,150,60,0.8)', 'rgba(20,110,40,0.7)'], red: ['rgba(200,50,50,0.8)', 'rgba(140,20,20,0.7)'], yellow: ['rgba(215,165,20,0.85)', 'rgba(160,115,0,0.7)'], blue: ['rgba(42,98,176,0.82)', 'rgba(25,65,130,0.7)'] };
 // every bar is penciled in: penHatch = diagonal graphite (or coloured pencil) strokes over a light wash, penOutline = a slightly
 // wobbly box. Both are seeded (strokes are indexed from the bar's left edge), so they never flicker and a growing fill just reveals more.
 const PEN = { gap: 5, wobble: 1.1, alpha: 0.8, wash: 0.2, lw: 1.4, graphite: '#4a4a55' };
@@ -2971,14 +2971,15 @@ function drawHome() {
   if (pracShown()) { menuBtn(HOME_PRAC, 'PRACTICE', RES.bright, HOME_FS); unlFlash(HOME_PRAC, 'prac'); unlFlash(HOME_PRAC, 'battles'); }
   // (no upgrade arrow next to PRACTICE, ever: practice news waits inside the screen)   // (news from practice: a battle, an injury, a new mentor pairing)
   menuBtn(MENU_NEXT, season.offseason ? (offHomeStage() === 'resign' ? 'RE-SIGN ▸' : offHomeStage() === 'fa' ? (unlFirstOff() ? 'DRAFT ▸' : 'FREE\nAGENCY ▸') : 'OFFSEASON ▸') : campDue() ? 'PRACTICE ▸' : wk > SEASON_WEEKS ? 'PLAYOFFS ▸' : 'CONTINUE ▸', IN_GAME_PAPER.green, HOME_FS);
-  if (homeLeave) {   // ARE YOU SURE? before leaving the franchise for the main menu
-    ctx.fillStyle = 'rgba(0,0,0,0.55)'; ctx.fillRect(0, 0, W, H); uiModal();
-    resPanel(340, 200, 600, 300, [['ARE YOU SURE?', null]], RES.bright);
-    ctx.fillStyle = RES.line; ctx.font = 'bold 22px monospace'; ctx.textAlign = 'center'; ctx.textBaseline = 'middle';
-    ctx.fillText('Going back to the main menu leaves', W / 2, 310); ctx.fillText('this franchise. Unsaved progress will', W / 2, 342);
-    ctx.fillText('be lost: save the game first!', W / 2, 374);
-    menuBtn(LEAVE_YES, 'LEAVE', RES.bright, 26); menuBtn(LEAVE_NO, 'STAY', RES.bright, 26);
-  }
+  if (homeLeave) drawLeaveBox('franchise');
+}
+function drawLeaveBox(what) {   // ARE YOU SURE? before leaving the franchise / the Career for the main menu (click: 14, Esc = STAY)
+  ctx.fillStyle = 'rgba(0,0,0,0.55)'; ctx.fillRect(-PAD, 0, W + 2 * PAD, H); uiModal();
+  resPanel(340, 200, 600, 300, [['ARE YOU SURE?', null]], RES.bright);
+  ctx.fillStyle = RES.line; ctx.font = 'bold 22px monospace'; ctx.textAlign = 'center'; ctx.textBaseline = 'middle';
+  ctx.fillText('Going back to the main menu leaves', W / 2, 310); ctx.fillText(`this ${what}. Unsaved progress will`, W / 2, 342);
+  ctx.fillText('be lost: save the game first!', W / 2, 374);
+  menuBtn(LEAVE_YES, 'LEAVE', RES.bright, 26); menuBtn(LEAVE_NO, 'STAY', RES.bright, 26);
 }
 let homeLeave = false;
 const LEAVE_YES = { x: 380, y: 405, w: 240, h: 70 }, LEAVE_NO = { x: 660, y: 405, w: 240, h: 70 };
