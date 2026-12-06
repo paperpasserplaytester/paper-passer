@@ -1851,7 +1851,7 @@ function drawChangelog(P) {
 const VER_BTN = { x: 8, y: 8, w: 96, h: 36 };
 let START_BAKE = null;   // (the version + the title sheet, baked; rebuilt when the version, dark mode or the pixel scale changes)
 function startBake() {   // (also called by the cold open's c4 to build it before the ending needs it)
-  const t = START_TITLE, s = Math.round(Math.hypot(DM_P.getTransform.call(ctx).a, DM_P.getTransform.call(ctx).b) * 8) / 8, key = `${GAME_VERSION}|${dmOn ? 1 : 0}|${s}`;
+  const t = START_TITLE, s = Math.round(Math.hypot(DM_P.getTransform.call(ctx).a, DM_P.getTransform.call(ctx).b) * 8) / 8, key = `${GAME_VERSION}|${dmKey()}|${s}`;
   if (!START_BAKE || START_BAKE._k !== key) { freeCanvas(START_BAKE); START_BAKE = ctxBake(0, 0, t.x + t.w + 30, t.y + t.h + 30, drawStartStill); START_BAKE._k = key; }
   return START_BAKE;
 }
@@ -2507,7 +2507,7 @@ const ONL_NET = {
   lagMax: 250,          // ms: the most the host ever rewinds for him (his reported draw delay + half the ping)
   lagBad: 1000, lagFall: 100,   // ms: a reported delay over lagBad (or not a number) is a wrong reading: use half the ping + lagFall instead
   histS: 0.4,           // s of player / ball spots the host keeps for that (ONL_HIST)
-  relHide: 0.6,         // s the guest's own reticle is hidden after his release, until the host's picture shows the throw (looks only)
+  kretMs: 600,          // the guest's own kickoff / punt reticle spot (onlKickRet) is kept this long after his last tap / key on it, then the host's (the same spot by then)
   inDelayMs: 50,        // CONTROL FEEL: DELAY = the host's own keys for his player are held this long, so both players' presses land evenly (no prediction that game)
 };
 const SNAP_DELAY = 100;   // ms the guest is taken to draw behind before its playback clock starts (see ONL_NET.delayMin / delayMax)
@@ -2818,8 +2818,9 @@ function onlCastSlIn(m) {
   else if (ONL.slGot !== m.sv || (m.sn != null && !SL.cast)) { const now = performance.now(); if (!ONL.slqAt || now - ONL.slqAt > 1500) { ONL.slqAt = now; NET.send({ t: 'slq' }); } }
   else if (m.sn != null) { SL.now = m.sn; SL.pn = performance.now(); slAnchor(m.sn); }
 }
-// guest: a partial cast (onlHostCastPart). Kept men keep their objects (and their __rx / __ex corrections); the picture's clock (ONL.pt) runs on. The buffered
-// snapshots' property changes go onto the players first (they name players by the old indices), then their positions are re-indexed for playback.
+// guest: a partial cast (onlHostCastPart). Kept men keep their objects; the picture's clock (ONL.pt) runs on. The buffered snapshots' property changes go onto
+// the players first (they name players by the old indices), then their positions are re-indexed for playback and they take the new globals (indices), but each
+// keeps its own line-up count (e.rz): the cut (onlGuestStep) lands on the first snapshot of the new line-up, where every man's correction is dropped.
 function onlGotCastP(m) {
   const old = allPlayers().slice(), sz = m.sizes, cnt = 2 + sz[0] + sz[1] + sz[2] + sz[3] + sz[4], map = m.map;
   if (!ONL.full.length || !ONL.pos || map.length !== cnt || map.some(j => j >= old.length)) { console.warn('net: partial cast does not fit, asking for a full one'); NET.send({ t: 'slq' }); return; }
@@ -2884,7 +2885,7 @@ function onlGotSnap(m) {
   if (S && last && m.c > last.c && at > last.at) { const r = (m.c - last.c) / ((at - last.at) / 1000); S.rMin = Math.min(S.rMin, r); S.rMax = Math.max(S.rMax, r); }   // (RATE: game s per s between two snapshots; a host stamping off its step clock keeps it flat)
   if (S && (m.__len || SETTINGS.perfHud)) { S.bSum += m.__len || JSON.stringify(m).length; S.bN++; }   // (fast-channel snapshots carry their size: counted always, free)
   const gFull = Object.assign({}, ONL.gPrev || {}, m.g); ONL.gPrev = gFull;   // (the globals arrive as a delta: put back together)
-  ONL.buf.push({ at, c: m.c, g: gFull, pos, vel, an, d: m.d, x: m.x || null, ap: false });
+  ONL.buf.push({ at, c: m.c, g: gFull, rz: gFull.rz, pos, vel, an, d: m.d, x: m.x || null, ap: false });
   while (ONL.buf.length > 40) { const e = ONL.buf.shift(); if (!e.ap) onlApply(e, allPlayers()); }   // (a stalled picture: nothing is ever skipped, the changes are in order)
 }
 // a snapshot's changes go onto the players once, when the picture reaches it (only what changed: copying every property of every player 20 times a second
@@ -2952,11 +2953,11 @@ function onlGuestStep() {
   if (!a.u) a.u = { ball: unslim(g.ball, ps), po: g.po.filter(q => q.i >= 0).map(q => ({ p: ps[q.i], text: q.text, color: q.color, t: q.t, t0: q.t, ico: q.ico })), im: g.im.map(q => { const o = unslim(q, ps); o.__t0 = o.t; return o; }), pp: g.pp ? unslim(g.pp, ps) : null };
   const fixK = Math.exp(-3 * dtR * 1000 / ONL_NET.fixMs), bd = b && b.d;
   let snaps = 0, slips = 0, hitchMen = 0; const me = ONL.pred && ONL.pred.p;
-  // a host reset (g.rz) between a and b: the new line-up is a cut, never a slide (a is held until b is due); cutNow = the first frame drawn from the new line-up
+  // a host line-up change (rz: the snapshot's own count, never rewritten by a partial cast) between a and b: a cut, never a slide (a is held until b is due); cutNow = the first frame drawn from the new line-up
   // (the first snapshots after a reset can still carry a few stale spots: for cutWin ms of host time after it every snapshot is drawn as a cut too, so a late spot snaps, never slides)
-  const newRz = a.g && a.g.rz !== ONL.drawRz; if (newRz) { ONL.drawRz = a.g.rz; ONL.rzAt = a.at; }
+  const newRz = a.rz !== ONL.drawRz; if (newRz) { ONL.drawRz = a.rz; ONL.rzAt = a.at; }
   const inWin = ONL.rzAt != null && a.at - ONL.rzAt < ONL_NET.cutWin;
-  const rzCut = !!(b && b.g && a.g && (b.g.rz !== a.g.rz || inWin)), cutNow = newRz || (inWin && a !== ONL.cutA); ONL.cutA = a;
+  const rzCut = !!(b && (b.rz !== a.rz || inWin)), cutNow = newRz || (inWin && a !== ONL.cutA); ONL.cutA = a;
   if (newRz) { ONL.cutN = (ONL.cutN || 0) + 1; runPid++; }   // (runPid: a new play for the camera's per-play state too, as reset() does on the host)
   for (let i = 0, j = 0, k = 0; i < ps.length; i++, j += 3, k += 2) {
     const p = ps[i]; let x = A[j], y = A[j + 1], z = A[j + 2];
@@ -3039,18 +3040,11 @@ function onlGuestStep() {
   popups = a.u.po; impacts = a.u.im;
   { const s = Math.max(0, clk - a.c); for (const q of popups) q.t = q.t0 + s; for (const q of impacts) q.t = q.__t0 + s; }   // (they age between snapshots too)
   g.py.forEach((q, i) => Object.assign(pylons[i], q));
-  const gn = ne.g;   // (the reticle and the kick meters follow your own finger / taps: the newest snapshot, not the late picture)
+  const gn = ne.g;   // (the host's reticle and the kick meters: the newest snapshot, not the late picture)
   if (!ne.un) ne.un = { aim: gn.aim ? unslim(gn.aim, ps) : null, kick: gn.kick ? unslim(gn.kick, ps) : null, kof: gn.kof ? unslim(gn.kof, ps) : null };
-  aim = ne.un.aim ? { ...ne.un.aim } : null; kick = ne.un.kick ? { ...ne.un.kick } : null; kickoff = ne.un.kof ? { ...ne.un.kof } : null; puntPlay = a.u.pp ? { ...a.u.pp } : null;
+  kick = ne.un.kick ? { ...ne.un.kick } : null; kickoff = ne.un.kof ? { ...ne.un.kof } : null; puntPlay = a.u.pp ? { ...a.u.pp } : null;
   ONL.hostMirror = gn.mi;
-  if (aim) {   // (the host's aim is a drag on the host's screen. Only its vector matters (throwTarget): the same vector here, flipped when the two screens are mirrored apart, never scaled)
-    if (onlFlip()) { aim.sx = W - aim.sx; aim.cx = W - aim.cx; }
-    if (ONL.gPid != null && ONL.gLoc && ONL.gPress && !ONL.gUi && onlIAmOff() && qb && (state === 'drop' || state === 'pocket') && !ball.inAir) { aim.sx = ONL.gPress.x; aim.sy = ONL.gPress.y; aim.cx = ONL.gLoc.x; aim.cy = ONL.gLoc.y; }   // (your own throw: your own press and finger, this frame, not the host's echo of them)
-  }
-  if (aim && ONL.gRelAt && now - ONL.gRelAt < ONL_NET.relHide * 1000 && onlIAmOff()) aim = null;   // (your release hides your reticle now; the host's throw follows in the picture)
-  else if (!aim) ONL.gRelAt = 0;
-  { const P = ONL.gPress, Q = ONL.gLoc;   // (your snap drag: the reticle is up under your finger the moment the drag snaps it here, not a round trip later when the host's aim comes back)
-    if (!aim && P && P.bf && Q && ONL.gPid != null && !ONL.gUi && onlIAmOff() && qb && ['pre', 'drop', 'pocket'].includes(state) && Math.hypot(Q.x - P.x, Q.y - P.y) >= BACKFIELD_DRAG) aim = { sx: P.x, sy: P.y, cx: Q.x, cy: Q.y }; }
+  aim = onlGuestAim(ne); onlKickRet(now, dtR);
   onlKickAnchor(); { const L = onlKickLocal(); if (L) { if (L.ph === 'power') kick.meter = L.v; else kick.pos = L.v; } }
   onlPredict(now);
   // the camera is this device's own, framed for this screen, from what this picture shows. While the host's camera is placed by a script (g.cs: a replay,
@@ -3069,6 +3063,33 @@ function onlGuestStep() {
     }
   }
   ONL.extPrev = ext;
+}
+// the guest's throw reticle. Your own throw: drawn from your own press and finger this frame (passPressKind decided at the press what it starts, as the host's
+// handler will: a throw drag at once, a pre-snap drag once it is BACKFIELD_DRAG long), never a round trip later from the host's echo; it goes the moment your
+// finger lifts. The host's aim only for the host's throws: a drag on the host's screen, only its vector matters (throwTarget): the same vector here, flipped when
+// the two screens are mirrored apart, never scaled
+function onlGuestAim(ne) {
+  if (onlIAmOff()) {
+    const P = ONL.gPress, Q = ONL.gLoc;
+    if (!P || !P.k || !Q || ONL.gPid == null || ONL.gUi || !qb || ball.inAir || !(state === 'pre' || state === 'drop' || state === 'pocket' || canPasserThrow())) return null;
+    if (P.k === 'snap' && Math.hypot(Q.x - P.x, Q.y - P.y) < BACKFIELD_DRAG) return null;
+    return { sx: P.x, sy: P.y, cx: Q.x, cy: Q.y };
+  }
+  const h = ne.un.aim; if (!h) return null;
+  const a = { ...h }; if (onlFlip()) { a.sx = W - a.sx; a.cx = W - a.cx; }
+  return a;
+}
+// your kickoff / punt reticle on the guest: moved by your own tap (onlKickTap) and held keys this frame through the same setKickTarget the host runs on the world
+// spot / keys you send; the host's spot comes back once you have left it alone for ONL_NET.kretMs (by then it is the same spot)
+function onlKickTap(p) { if (reticleOn() && onlKickOwner()) { const w = screenToWorld(p); ONL.gKT = { x: w.x, y: w.y, at: performance.now() }; } }
+function onlKickRet(now, dt) {
+  if (!reticleOn() || !onlKickOwner()) { ONL.gKT = null; return; }
+  const h = ONL.gHeld, f = onlFlip() ? -1 : 1;   // (the host's keys are yours in its left / right: onlKeyOut)
+  const dx = f * ((h.KeyA || h.ArrowLeft || h.KeyJ ? 1 : 0) - (h.KeyD || h.ArrowRight || h.KeyL ? 1 : 0)), dy = (h.KeyS || h.ArrowDown || h.KeyK ? 1 : 0) - (h.KeyW || h.ArrowUp || h.KeyI ? 1 : 0);
+  let t = ONL.gKT;
+  if (dx || dy) { const o = t || kick.target, d = RETICLE.keySpeed * YL * dt * SPEED_BASE; t = ONL.gKT = { x: o.x + dx * d, y: o.y + dy * d, at: now }; }
+  if (!t || now - t.at > ONL_NET.kretMs) { ONL.gKT = null; return; }
+  kick.target = { x: t.x, y: t.y }; setKickTarget(t.x, t.y); t.x = kick.target.x; t.y = kick.target.y;   // (clamped as the host clamps it)
 }
 // ms the guest carries moves on past the newest snapshot: the late tail of this link's arrivals + half a gap, within extrapMs..extrapMax (0 = off)
 function onlExtrapMs() {

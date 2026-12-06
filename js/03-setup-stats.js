@@ -1603,7 +1603,7 @@ const catchers = () => {
   return rb.route && !rb.protect ? [...rs, rb] : rs;
 };
 
-let RESET_N = 0;   // counts reset() calls: online snapshots carry it (g.rz) so the guest cuts every player at a new line-up instead of sliding them there
+let RESET_N = 0;   // counts line-up changes (reset() and the kicks' / subs' placements: startKickoff, startFieldGoal, startPunt, dcApply): online snapshots carry it (g.rz) so the guest cuts every player at a new line-up instead of sliding them there
 function reset() { choreFlush('reset'); RESET_N++; lineOver = false; if (typeof FT !== 'undefined') FT.pk = null;
   runPid++;   // (a new play: everyone's yards run start over)
   annReset();   // (the announcers: a finished line goes, one still being written runs into the pre-snap)
@@ -1776,6 +1776,7 @@ function reset() { choreFlush('reset'); RESET_N++; lineOver = false; if (typeof 
   if (tut && tutStep() && tutStep().kick && !tut.koMirror) { const k = tutStep().kick; if (k === 'fg') startFieldGoal(); else if (k === 'punt') startPunt(); else { tut.koMirror = true; try { startMyKickoff([]); } finally { tut.koMirror = false; } } return; }   // (the kicking lessons: straight to the kick; the kickoff is the real one, with the aiming reticle)
   // the opening kickoff (and the one to start the second half) comes before any snap
   if (game.kickPending && !tut) { const recv = game.kickPending; game.kickPending = null; startHalfKick(recv); }
+  if (state === 'pre' && !tut && typeof pcrGameOn === 'function' && pcrGameOn()) pcrPreSim();   // (CAREER: a line-up he is not in goes to the sim box in this same step, never painted first; typeof: 17 loads later and reset runs once at load)
 }
 // coin toss: recvFirst gets the opening kickoff, the other team the second-half kickoff
 const secondHalfRecv = () => game.recvFirst === 'RED' ? 'BLUE' : 'RED';

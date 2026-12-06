@@ -1031,7 +1031,16 @@ const DRAFT_SCHOOLS = ['BAYOU STATE', 'GREAT LAKES TECH', 'NORTH PRAIRIE', 'COAS
   'MAGNOLIA', 'SILVER LAKE', 'FORT ASH', 'PALMETTO BAY', 'BIG SKY NORTH', 'CAPITAL CITY', 'THREE RIVERS', 'SAGEBRUSH', 'MAPLE GROVE', 'SOUTH RIDGE', 'TIDEWATER', 'ELK RAPIDS', 'SUNCOAST', 'BLACK HILLS TECH', 'WINDWARD'];
 const CHANGELOG = [
   { v: "v0.94", secs: [
-    ["SAVES, PHONES, RUN MARKER AND TOURS", [
+    ["CAREER: RETURNS, CALLS AND THE HOME", [
+      "Your kick returner is you: kickoffs and their punts come to you live with your yellow ring, tagged or just the fastest man. Returns you are not on are simmed.",
+      "The coach makes 4th down and try calls by his own stars, before anyone lines up: a kick you are not on goes straight to the sim, a go for it lines up once. No more line-up flash before a simmed snap.",
+      "Designed pass plays and drills with no back show no run arrow. Career sticky notes sit on the backfield side, whichever way the drive goes. SPACE no longer says READY.",
+      "CONTINUE stays greyed until the week's three practice slots are used, and a press lists what is left. TEAM is a drop up with ROSTER and a view-only FRONT OFFICE. HALL OF FAME left the home, it is on the roster.",
+      "Your team's front office runs like every computer team's: in-season trades, rebuilds and dead money by its own ratings. Career saves show only your player's stars.",
+      "Fixed: drills after a game drew your route from the last game's spot, the wrong way round. Fixed: dark mode left some buttons white after light mode. Big white sheets show their notebook lines again.",
+    ]],
+    ["SAVES, PHONES, ONLINE, RUN MARKER AND TOURS", [
+      "Online, the guest's throw reticle and kickoff / punt aim sit under the finger the moment it moves, not a round trip later. A new line-up (each play, kickoffs, field goals, subs) appears in place on the guest's screen instead of players sliding there. The open receiver's green hand shows on the guest again.",
       "A new franchise takes its save slot at its first real save. Hiding the tab, the autosave and leaving a game only ever write to the slot you have open.",
       "Before the snap, a pencil arrow marks the gap your run is designed to hit.",
       "Phone text fits its buttons: arrow labels, folder tabs, PLAN IN FORCE, the quarter row, draft board chips, the touch controls list. FA TRADES and the playbook key no longer sit under other buttons.",

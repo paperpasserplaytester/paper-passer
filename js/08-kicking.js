@@ -123,6 +123,7 @@ function tensionTick(dt) {
 function startFieldGoal(prev, set) {   // set (from proceed) = the unit is simply placed: no run-on   // prev = where everyone stood before the lineup (their kick decided before they set: the unit runs on from there)
   if (patMode === 'kick' && Math.abs(los - 85 * YL) > 1) patMode = null;   // (only the real extra point, from the 15, is a 1-point kick; any other field goal is 3)
   if (game.secs <= 0 && patMode === null && !tut && !game.over) { checkQuarterEnd(); if (game.pendingQuarter || game.over) return; }
+  RESET_N++;   // (the units are placed: a new line-up)
   fourthPending = false;
   sackPlay = false;
   isRunPlay = false;
@@ -2143,6 +2144,7 @@ const puntNet = x => Math.round((x - los) / YL);
 
 function startPunt(prev) {
   if (game.secs <= 0 && !tut && !game.over) { checkQuarterEnd(); if (game.pendingQuarter || game.over) return; }
+  RESET_N++;   // (the units are placed: a new line-up)
   fourthPending = false;
   sackPlay = false;
   isRunPlay = false;
@@ -2736,7 +2738,7 @@ function simulateDrive(startYd, team = 'RED', o = null) {   // o = { down, togo,
   const TACKLE_W = { run: { DL: 2, LB: 3, S: 1.5, CB: 0.7 }, pass: { CB: 2, S: 2, LB: 2.5, DL: 0.3 } }, SACK_W = { DL: 4, LB: 1.5, CB: 0.3, S: 0.3 }, PICK_W = { CB: 3, S: 2.5, LB: 1 };
   let tk = null;   // this play's tackler / sack taker / interceptor
   const ocS = ocSkillOf(oKey);   // (the offensive coordinator: how closely the drive follows the decision sheet)
-  let cut = null;
+  let cut = null, livePunt = null;   // (livePunt: their punt to a Career returner: the drive stops at the kick and the return is played, simAdvance)
   while (plays < 24) {
     tk = null;
     if (o && o.one && plays) { type = 'cut'; nextYd = Math.round(pos); cut = { pos, down, togo, clk, q }; break; }   // (one play run and the drive goes on: handed back live)
@@ -2789,6 +2791,7 @@ function simulateDrive(startYd, team = 'RED', o = null) {   // o = { down, togo,
         type = 'punt';
         // and the return
         if (land >= 100) { out(`It goes into the end zone: touchback.`); nextYd = 20; }
+        else if (team === 'RED' && !pBlk && !simGame && pcrRetLive()) { livePunt = { from: pos, land, togo }; nextYd = Math.max(3, Math.round(100 - land)); }   // (CAREER: you are the returner: you field it live)
         else {
           const c = Math.max(3, Math.round(100 - land));
           if (rnd() < 0.35) { out(`${D} signals for a fair catch at its own ${c}.`); nextYd = c; }
@@ -2966,7 +2969,7 @@ function simulateDrive(startYd, team = 'RED', o = null) {   // o = { down, togo,
   // (the clock's already been run down line by line: secs = 0; endClk / endQ = where the drive leaves it)
   simFormNote(red ? 'red' : 'blue', pos - startYd, type === 'turnover' || type === 'deftd' ? 1 : 0, plays, o && o.one ? 0 : 1);   // (the game so far: simmed drives count too)
   return { lines, type, team, offPts, defPts, nextYd, redPts: red ? offPts : defPts, bluePts: red ? defPts : offPts,
-           blueYd: nextYd, secs: 0, endClk: Math.max(0, Math.round(clk)), endQ: q, summary, cps, cut };
+           blueYd: nextYd, secs: 0, endClk: Math.max(0, Math.round(clk)), endQ: q, summary, cps, cut, livePunt };
 }
 
 // --- sim ahead (pause menu / sim box): play the game out drive by drive in the sim box, to the end of a quarter ---
@@ -3218,6 +3221,7 @@ function simCutBack() {   // a one-play sim is over and the drive goes on: the n
   game.secs = Math.max(1, Math.round(c.clk));
   nextLos = Math.max(1, Math.min(99, c.pos)) * YL; nextDown = c.down; nextLtg = Math.min(FIELD, nextLos + c.togo * YL);
   reset();
+  fourthSet();   // (a 4th down after the simmed snap: decided before the line-up shows)
 }
 function startSimGame() {
   results = null; newGame(); STATS = newStats(); game.kickPending = null; reset();
@@ -3335,14 +3339,14 @@ function simAdvance() {
     // (a score with zeros on the clock at the half: no kickoff)
     const half = game.pendingQuarter && (game.quarter === 2 || game.quarter === 4);
     const scored = (sim.type === 'td' || sim.type === 'fg' || sim.type === 'safety') && !half;
-    sim.shown.push({ t: sim.type === 'deftd' && !half ? `${D} kicks off to ${O}.   ${scoreLine()}.` : scored ? `${O} kicks off to ${D}.   ${scoreLine()}.`
+    sim.shown.push({ t: sim.type === 'deftd' && !half ? `${D} kicks off to ${O}.   ${scoreLine()}.` : scored ? `${O} kicks off to ${D}.   ${scoreLine()}.` : sim.livePunt && !half ? `${D} sends its returner back.   ${scoreLine()}.`
                                : `${D} ball at ${nextLos / YL <= 50 ? 'its own ' + Math.round(nextLos / YL) : `the ${O} ` + Math.round(100 - nextLos / YL)}.   ${scoreLine()}.`, final: true });
     return;
   }
   if (game.pendingQuarter && game.quarter === 2 && !sim.halfShown) { sim.halfShown = true; announceHalf(); return; }   // (the HALFTIME line was clicked: the banner)
   const st = sim.team, redScored = sim.type === 'td' || sim.type === 'fg' || (sim.type === 'deftd' && st === 'BLUE');
   const blueDefTD = sim.type === 'deftd' && st === 'RED';
-  const redConceded = sim.type === 'safety' && st === 'RED';
+  const redConceded = sim.type === 'safety' && st === 'RED', pn = st === 'RED' && sim.type === 'punt' ? sim.livePunt : null;
   sim = null;
   // (zeros at the half, or at the end of a tied 4th: no kickoff, reset takes it to the second half / overtime)
   const breakNow = game.pendingQuarter && (game.quarter === 2 || game.quarter === 4);
@@ -3363,6 +3367,12 @@ function simAdvance() {
     if (game.pendingQuarter) nextPeriod();
     if (cpuOnside('RED')) return;
     startKickoff();
+    return;
+  }
+  if (pn && !game.over && !breakNow) {   // (CAREER returner: their punt is fielded live, the same set-up as a played drive's punt, twoPlayerBall)
+    if (game.pendingQuarter) nextPeriod();
+    const los0 = FIELD - pn.from * YL;
+    startKickoff({ los: los0, punterX: Math.min(FIELD + ENDZONE - YL, los0 + PUNT.depth * YL), land: FIELD - pn.land * YL, ltg: los0 - (pn.togo || 10) * YL });
     return;
   }
   reset();
@@ -3600,7 +3610,7 @@ function proceed() {
     const prevAt = unitSnapshot();
     reset();
     camJump = true;   // (the try starts on its own shot: no long pan from the replay / touchdown hold)
-    if (pcrLive() && !pcrFourthOK() && !tut) { fourthPending = true; aiDecide(prevAt); }   // (a CAREER's try: the coordinator's, told on a note first; with the fourth-down milestone it is the franchise's own choice below)
+    if (pcrLive() && !pcrFourthOK() && !tut) { fourthPending = true; aiDecide('set'); }   // (a CAREER's try: the coordinator's, told on a note first; with the fourth-down milestone it is the franchise's own choice below)
     else if (twoP && twoP.ai && twoP.flipped && !tut) {   // their try is decided before they line up: the goal-line unit, or their kicker (no choose menu)
       if (aiGoTwo()) { patMode = 'two'; fourthPending = false; }
       else { patMode = 'kick'; fourthPending = false; los = 85 * YL; startFieldGoal(null, true); }   // (the kicking unit runs on from where the touchdown play ended)
@@ -3624,8 +3634,13 @@ function proceed() {
   pendingSim = null;
   const prevAt = unitSnapshot();
   reset();
-  // their 4th down / late field goal is decided before the unit lines up: the kicking team runs on straight from where the last play ended
-  if (fourthPending && (aiOff() || (pcrLive() && !pcrFourthOK())) && !tut && patMode === null && !game.over && state === 'pre') aiDecide('set');   // (CAREER: your coordinator decides yours, unless the fourth-down milestone made it yours)
+  fourthSet();
+}
+// their 4th down / late field goal is decided in the step the down is set, before anyone is seen lined up: the kicking team is placed, never swapped in
+function fourthSet() {
+  if (!(fourthPending && (aiOff() || (pcrLive() && !pcrFourthOK())) && !tut && patMode === null && !game.over && state === 'pre')) return;   // (CAREER: your coordinator decides yours, unless the fourth-down milestone made it yours)
+  aiDecide('set');
+  if (state === 'pre' && pcrGameOn()) pcrPreSim();   // (CAREER: going for it with a line-up he is not in: that snap goes to the box now)
 }
 const unitSnapshot = () => [qb, rb, ...ols, ...recs, ...dl, ...back7].map(p => ({ p, x: p.x, y: p.y }));
 
@@ -3841,6 +3856,7 @@ function mirrorDone() {
 let safetyKick = false;   // the kickoff about to start follows a safety: the kicker lines up KICKOFF.safetyBack yd further back (cleared when it starts)
 function startKickoff(punt = null, user = false) { choreFlush('startKickoff'); sideCheck('startKickoff');
   if (!user && simSTOn() && !(twoP && twoP.koOnly) && !pcrRetLive()) return simReturn(punt);   // (CAREER: your returner takes it back live)   // (SIM SPECIAL TEAMS: their kick is returned in the sim, no live return)
+  RESET_N++;   // (the units are placed: a new line-up)
   const koSafety = safetyKick; safetyKick = false;
   if (pvpOn() && !punt) user = true;   // (two players: the kicking player always sets the power and aim, the other returns it: no computer kickoff)
   runPid++; rb.retPid = runPid;   // (your returner tires very slowly: RUN_FADE.ret)
@@ -3886,7 +3902,7 @@ function startKickoff(punt = null, user = false) { choreFlush('startKickoff'); s
   // the returner is your kick returner (tagged on the roster): his ratings, name and number on the back's sprite
   const kr = kickReturner(MATCH.you);
   if (kr) {
-    Object.assign(rb, { grp: kr.group, at: kr.at, name: kr.short, num: kr.num, star: true, ht: kr.ht, wt: kr.wt, look: kr.look });
+    Object.assign(rb, { src: kr, grp: kr.group, at: kr.at, name: kr.short, num: kr.num, star: true, ht: kr.ht, wt: kr.wt, look: kr.look });
     rb.spdRel = rm(rb, 'spd', 'speed');
     { const a = absTop(rb); rb.spdMult = a ? a / RB_RUN : rb.spdRel * (KR_PACE[kr.group] || 1); }   // (the shared speed scale: his SPEED means what it means on offense or defense; KR_PACE only for a lineman / QB back there)
     rb.cut = Math.min(0.95, 0.6 * rm(rb, 'agi' in kr.at ? 'agi' : 'spd', 'cut'));
@@ -4649,6 +4665,7 @@ function dcApply(which) {
     if (p.hasBall) continue;   // (the center keeps the ball: he just swaps in place)
     const to = { x: p.x, y: p.y }, st = fmStart(los + (off ? -6 : 6) * YL, ownEdge()); p.x = st.x; p.y = st.y; p.fmTo = to;
   }
+  if (n.length) RESET_N++;   // (subs placed at the sideline: a new line-up)
   if (n.length) showTopCallout(n.length === 1 ? `${(n[0].name || 'SUB').toUpperCase()} COMES IN` : `${n.length} SUBS COME IN`);
 }
 // rateDefense builds on each defender's own numbers: they're kept the first time a play is rated, put back before a re-rate
@@ -5162,7 +5179,7 @@ function draw() {
     if (pcrRunArtOn()) pcrRunArtDraw(true);   // (CAREER: the coach called a run: the run's whiteboard, never route art)
     else { const L = catchers(); let me = null; for (let i = 0; i < L.length; i++) { const r = L[i]; if (r === rb && rb.passBlock) continue; if (pcrMineP(r) || (pcrWrDrill() && r.src === pcrMe())) me = r; else drawRoute(r); }
       if (me) drawRoute(me, PCR.game.hl);   // (CAREER: your own route on top in the highlight colour; its ring is pcrRingDraw's)
-      runMk = true; }   // (the hole marker shows with the route art: drawn over the players below, the line's bodies stand on the gap; the Career's run whiteboard above already shows the gap)
+      runMk = runMarkOn(); }   // (the hole marker shows with the route art: drawn over the players below, the line's bodies stand on the gap; the Career's run whiteboard above already shows the gap)
     // pass blockers: a short stem ending in a T
     const qcd = !pcrRunArtOn() && rb.qcI >= 0 && back7 && back7[rb.qcI];   // (a called pickup: a short line to his man ending in the bar)
     if (rb.passBlock && !rb.split && qcd) { const a = Math.atan2(qcd.y - rb.y, qcd.x - rb.x), L = Math.max(1.2 * YD, Math.min(4 * YD, dist(rb, qcd) - 1.5 * YD)); drawBlockArt(rb, rb.x + Math.cos(a) * L, rb.y + Math.sin(a) * L); }

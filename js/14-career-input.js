@@ -2519,7 +2519,7 @@ canvas.addEventListener('pointerdown', e => {
     if (results.screen === 'workshop') { if (e.button === 0) wsdDown(pointerPos(e)); return; }   // (// --- workshop desk)
     if (results.screen === 'league') { if (e.button === 0) lgvClick(pointerPos(e)); return; }
     if (results.screen === 'chof') { if (e.button === 0) chofClick(pointerPos(e)); return; }
-    if (results.screen === 'pcrnew' || results.screen === 'pcrdraft' || results.screen === 'pcrhome' || results.screen === 'pcrupg' || results.screen === 'pcrcollege' || results.screen === 'pcrhof' || results.screen === 'pcrgear' || results.screen === 'pcrfilm') { if (e.button === 0) ({ pcrnew: pcrNewClick, pcrdraft: pcrDraftClick, pcrhome: pcrHomeClick, pcrupg: pcrUpgClick, pcrcollege: pcrCollegeClick, pcrhof: pcrHofClick, pcrgear: pcrGearClick, pcrfilm: pcrFilmClick })[results.screen](pointerPos(e)); return; }   // (CAREER: 17-player-career.js)
+    if (results.screen === 'pcrnew' || results.screen === 'pcrdraft' || results.screen === 'pcrhome' || results.screen === 'pcrupg' || results.screen === 'pcrcollege' || results.screen === 'pcrhof' || results.screen === 'pcrgear' || results.screen === 'pcrfilm' || results.screen === 'pcrfo') { if (e.button === 0) ({ pcrnew: pcrNewClick, pcrdraft: pcrDraftClick, pcrhome: pcrHomeClick, pcrupg: pcrUpgClick, pcrcollege: pcrCollegeClick, pcrhof: pcrHofClick, pcrgear: pcrGearClick, pcrfilm: pcrFilmClick, pcrfo: pcrFoClick })[results.screen](pointerPos(e)); return; }   // (CAREER: 17-player-career.js)
     if (results.screen === 'result' && results.pay && !results.injAlert) { if (e.button === 0) payClick(); return; }
     if (e.button === 0 && exhibition && results.screen === 'result' && inBtn(pointerPos(e), EX_STATS_BTN)) { gsOpen('result'); results.screen = 'exstats'; return; }
     if (e.button === 0 && !exhibition && results.screen === 'result' && !results.injAlert && !results.pay && inBtn(pointerPos(e), RES_STATS_BTN)) { gsOpen('result'); results.screen = 'exstats'; return; }   // (this game's player stats; BACK = the result)
@@ -2686,20 +2686,11 @@ canvas.addEventListener('pointerdown', e => {
     if (!pcrQbOn() && clickedRB(p) && (!inCircle(p, qb) || rbCloser(p))) { handoff(); return; }   // (where the two rings overlap: the run play, unless the click is nearer the QB; CAREER QB on a pass call: the backs can't be run)
     if ((!tut || (tutStep() || {}).id === 'hot') && !inCircle(p, qb) && ftLet('hot') && hotRouteClick(p)) { ftHit('hot'); return; }   // clicking a receiver: his next hot route
     if (tut && tutStep() && tutStep().def !== 'none' && !tutStep().recs) return;   // (the tutorial's run steps: only the hand-off)
-    // clicking the QB snaps it; anywhere else in the backfield (behind the line, between the sidelines) only
-    // snaps once you drag from there (a plain click does nothing)
-    const w = screenToWorld(p), backfield = w.x < los && w.x > los - BACKFIELD_CLICK * YL && w.y >= 0 && w.y <= FW;
-    if (!inCircle(p, qb)) {
-      if (backfield) { backfieldPress = { sx: p.x, sy: p.y, pid: e.pointerId }; canvas.setPointerCapture(e.pointerId); }
-      return;
-    }
-    // on the QB too: only a drag snaps it (a plain click does nothing)
-    backfieldPress = { sx: p.x, sy: p.y, pid: e.pointerId }; canvas.setPointerCapture(e.pointerId);
+    if (passPressKind(p) === 'snap') { backfieldPress = { sx: p.x, sy: p.y, pid: e.pointerId }; canvas.setPointerCapture(e.pointerId); }   // (only a drag snaps it: a plain click does nothing)
     return;
   }
-  if ((state === 'drop' || state === 'pocket' || canPasserThrow()) && !qbPastLine()) {   // (no aim once the QB is past the line)
+  if (passPressKind(p, TOUCH && e.pointerType !== 'mouse') === 'aim') {
     if (aim && aim.pid != null && aim.pid !== e.pointerId) return;   // (another finger is already aiming: this one never takes the aim over)
-    if (TOUCH && e.pointerType !== 'mouse' && !canPasserThrow() && !inCircle(p, qb) && !passBackfield(p)) return;   // (touch: a drag from the QB or from anywhere behind the line aims; any other finger is a swipe / the stick)
     aim = { sx: p.x, sy: p.y, cx: p.x, cy: p.y, pid: e.pointerId };
     canvas.setPointerCapture(e.pointerId);
   }
@@ -2709,6 +2700,23 @@ window.addEventListener('pointerup', () => { if (barDrag) barDragEnd(); qtrDrag 
 // a press in the backfield before the snap: dragging BACKFIELD_DRAG px from it snaps the ball and starts the aim there
 let backfieldPress = null;
 const BACKFIELD_DRAG = 10;
+// what a press on the field starts for the passer. Read-only: the online guest asks it at its press too (its own reticle, onlGuestAim), as the host's handler will.
+// 'snap' = before the snap: a drag from here (the QB's ring, or anywhere in the backfield: behind the line, between the sidelines) snaps it and aims; 'aim' = a
+// throw drag (none once the QB is past the line); '' = nothing. touch = a finger: only a drag from the QB or from behind the line aims (any other is a swipe /
+// the stick). rings = also leave out the presses the pre-snap handler takes first (the run rings, a receiver's hot route): the guest's press asks before them
+function passPressKind(p, touch, rings) {
+  if (!qb) return '';
+  if (state === 'pre') {
+    const onQb = inCircle(p, qb), w = screenToWorld(p);
+    if (rings) {
+      const f = clickedFB(p);
+      if ((clickedRB(p) && (!onQb || rbCloser(p))) || (f && (!onQb || Math.hypot(w.x - f.x, w.y - f.y) < Math.hypot(w.x - qb.x, w.y - qb.y))) || (!onQb && hotRouteMan(p))) return '';
+    }
+    return onQb || (w.x < los && w.x > los - BACKFIELD_CLICK * YL && w.y >= 0 && w.y <= FW) ? 'snap' : '';
+  }
+  if (!(state === 'drop' || state === 'pocket' || canPasserThrow()) || qbPastLine()) return '';
+  return touch && !canPasserThrow() && !inCircle(p, qb) && !passBackfield(p) ? '' : 'aim';
+}
 canvas.addEventListener('pointermove', e => {
   if (!backfieldPress || e.pointerId !== backfieldPress.pid) return;   // (only the finger that pressed counts: the stick's finger never drags it)
   const p = pointerPos(e), b = backfieldPress;
@@ -4653,7 +4661,7 @@ for (const [type, k] of [['pointerdown', 'pd'], ['pointermove', 'pm'], ['pointer
     if (onlPreKickTap(p)) { e.stopImmediatePropagation(); return; }   // (a corner kick button goes as its id)
     if (tipClick(p)) { e.stopImmediatePropagation(); return; }   // (the names / star tips are this screen's own: held here, never sent to the host)
     ONL.gPid = e.pointerId; ONL.gPidAt = performance.now(); ONL.gLoc = { x: p.x, y: p.y };
-    { let bf = false; try { const w = screenToWorld(p); bf = state === 'pre' && !!qb && onlIAmOff() && w.x < los && Math.hypot(w.x - qb.x, w.y - qb.y) < 8 * YD; } catch (err) {} ONL.gPress = { x: p.x, y: p.y, bf }; }   // (a press in your own backfield: the snap drag, onlGuestStep shows its reticle at once)
+    { let k = ''; try { if (onlIAmOff()) k = passPressKind(p, false, true); } catch (err) {} ONL.gPress = { x: p.x, y: p.y, k }; }   // (what this press starts for your passer, as the host will replay it (a mouse: no finger rule): onlGuestAim draws its reticle from your finger at once)
   } else {
     if (ONL.gPid !== e.pointerId) { if (mouse && k === 'pm') e.stopImmediatePropagation(); return; }
     if (k === 'pm') {
@@ -4661,10 +4669,10 @@ for (const [type, k] of [['pointerdown', 'pd'], ['pointermove', 'pm'], ['pointer
       const now = performance.now(); if (now - ONL.ptrAt < 33) { if (mouse) e.stopImmediatePropagation(); return; } ONL.ptrAt = now;   // (~30 a second)
       if (!e.buttons && mouse) { e.stopImmediatePropagation(); return; }
       ONL.gPidAt = now;
-    } else { if (k === 'pu' && aim && onlIAmOff()) ONL.gRelAt = performance.now(); ONL.gPid = null; }   // (a throw release: onlGuestStep hides the reticle at once, ONL_NET.relHide)
+    } else ONL.gPid = null;   // (a throw release: your reticle goes at once, onlGuestAim)
   }
-  if (k === 'pd') { ONL.gRelAt = 0; onlSendKm(); }   // (a tap can be the kick's click: the meter value this guest saw goes first)
-  if (k === 'pd') { ONL.gB = onlBtnAt(p); ONL.gUi = !!ONL.gB || overUiBtn(p); }// (a press on a button stays a screen spot for the whole gesture, never mirrored: no button moves with the drive direction; one on the field goes as a world spot + its pixel move, onlPtField)
+  if (k === 'pd') onlSendKm();   // (a tap can be the kick's click: the meter value this guest saw goes first)
+  if (k === 'pd') { ONL.gB = onlBtnAt(p); ONL.gUi = !!ONL.gB || overUiBtn(p); if (!ONL.gUi) onlKickTap(p); }// (a press on a button stays a screen spot for the whole gesture, never mirrored: no button moves with the drive direction; one on the field goes as a world spot + its pixel move, onlPtField)
   const hp = ONL.gUi ? { x: Math.round(p.x), y: Math.round(p.y) } : onlPtField(p);   // (a button: its screen spot; the field: the world spot + the drag's pixel move, onlPtField)
   { const pm = { t: 'in', k, ...hp, q: ONL.pq = (ONL.pq || 0) + 1 }; if (ONL.gB) pm.b = ONL.gB; if (k === 'pd') { pm.l = onlMyLag(); ONL.gPdQ = pm.q; } else if (k !== 'pm') pm.p = ONL.gPdQ; if (k === 'pm') NET.sendFast(pm); else onlSendIn(pm); }   // (q: the order they were made in; p = a release's press. A drag's moves may be lost (the next one replaces them): the fast channel; down / up go on both, onlInOrder)
   ONL.gLastP = hp; ONL.gClient = { x: e.clientX, y: e.clientY };

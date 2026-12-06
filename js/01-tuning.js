@@ -2807,8 +2807,9 @@ function hotList0(r) {
   const key = shellKey(coverage), sm = back7.some(d => d.blitz) ? HOT.smart.blitz : key === 'c0' || key === 'c1' ? HOT.smart.man : HOT.smart.zone;
   return [...sm, ...HOT.routes.filter(n => !sm.includes(n))];
 }
+const hotRouteMan = pt => [...recs, ...(rb.split ? [rb] : [])].find(q => inCircle(pt, q));   // the receiver whose ring a press is on (a back lined up as a receiver can be hot-routed too)
 function hotRouteClick(pt) {
-  const r = [...recs, ...(rb.split ? [rb] : [])].find(q => inCircle(pt, q));   // (a back lined up as a receiver can be hot-routed too)
+  const r = hotRouteMan(pt);
   if (r && pcrWrOn()) { if (pcrMineP(r)) pcrWrKey('KeyR'); return true; }   // (a CAREER receiver: only his own route, through R's trust gate; a click on anyone else does nothing)
   return !!r && hotRoute(r);
 }
@@ -2935,7 +2936,7 @@ function awrTick() {
     // (and running into space: where he'll be in A5.qb.openAhead s has room too, not a defender sitting in his path)
     const ax = r.x + (r.vx || 0) * A5.qb.openAhead, ay = r.y + (r.vy || 0) * A5.qb.openAhead;
     const nearAhead = Math.min(...[...dl, ...back7].map(d => Math.hypot(d.x + (d.vx || 0) * A5.qb.openAhead * 0.5 - ax, d.y + (d.vy || 0) * A5.qb.openAhead * 0.5 - ay)));
-    if (near >= room && nearAhead >= room * 0.9) { r.openCalled = true; r.openOn = true; r.openT0 = performance.now(); r.openUntil = clock + 1.1; }   // (no OPEN callout: a green waving hand over his head, drawOpenWave)
+    if (near >= room && nearAhead >= room * 0.9) { r.openCalled = true; r.openOn = true; r.openT0 = clock; r.openUntil = clock + 1.1; }   // (openT0 on the game clock: online the guest draws it against the host's clock, not its own performance.now) (no OPEN callout: a green waving hand over his head, drawOpenWave)
   }
 }
 // the open receiver's signal: a green hand waving over his helmet (drawn on top of the players, from drawPopups)
@@ -2945,7 +2946,7 @@ function drawOpenWave() {
   const now = performance.now(), W0 = OPEN_WAVE;
   for (const r of catchers()) {
     if (!r.openOn || r === qb) continue;
-    const g = Math.min(1, (now - (r.openT0 || now)) / 1000 / W0.pop), R = W0.size * YD * (0.4 + 0.6 * g), sw = Math.sin(now / 1000 * W0.rate) * W0.swing;
+    const g = Math.min(1, (clock - (r.openT0 ?? clock)) / W0.pop), R = W0.size * YD * (0.4 + 0.6 * g), sw = Math.sin(now / 1000 * W0.rate) * W0.swing;
     ctx.save();
     ctx.translate(r.x, r.y - W0.up * S); ctx.scale(MIRROR, 1);
     ctx.translate(0, R * 0.45); ctx.rotate(sw);   // (just a green hand, rocking from the wrist)

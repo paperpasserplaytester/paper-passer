@@ -6477,9 +6477,10 @@ let curSlot = null;   // the slot the franchise you're in saves to (null = not s
 let slotPend = false;   // a new franchise with a free slot waiting: the first autosave (something the player did) or a pressed SAVE takes it, so a franchise never played keeps none
 let slotUI = null;    // the save / load screen: { mode: 'save' | 'load' | 'franchise', scroll, confirm: null | { kind: 'over' | 'load', i } }
 let slotMetaCache = null;
+function pcrMetaStars(d, team) { const R = (d.world && d.world.roster && d.world.roster[team]) || []; for (let i = 0; i < R.length; i++) if (R[i] && R[i].me) return R[i].stars; return null; }   // (a CAREER save's row: his own stars)
 function metaOfData(d) {
   const team = d.match.you, sc = ((d.world && d.world.teamStars) || {})[team] || { off: 3, def: 3 }, yrs = (d.league && d.league.year) || 1;
-  return { team, name: [d.career.first, d.career.last].filter(Boolean).join(' ') || 'Coach', face: d.career.face, off: sc.off, def: sc.def, year: nflYear(yrs), years: yrs, live: !!d.live, t: Date.now(), ...(d.world && d.world.ident && d.world.ident[team] ? { id: d.world.ident[team] } : {}), ...(d.pcr ? { pcr: true, name: d.pcr.name, face: d.pcr.face, pos: d.pcr.pos, years: yrs - (d.pcr.yr0 || 1) + 1 } : d.pcrPro && d.pcrPro.me ? { pcr: true, pro: pcrProSchool(d.pcrPro), name: d.pcrPro.me.name, face: d.pcrPro.face, pos: d.pcrPro.pos, years: 0 } : {}) };   // (a CAREER save shows your player)   // (a custom team's names / colours / logo, so the save screens show it)
+  return { team, name: [d.career.first, d.career.last].filter(Boolean).join(' ') || 'Coach', face: d.career.face, off: sc.off, def: sc.def, year: nflYear(yrs), years: yrs, live: !!d.live, t: Date.now(), ...(d.world && d.world.ident && d.world.ident[team] ? { id: d.world.ident[team] } : {}), ...(d.pcr ? { pcr: true, name: d.pcr.name, face: d.pcr.face, pos: d.pcr.pos, years: yrs - (d.pcr.yr0 || 1) + 1, st: pcrMetaStars(d, team) } : d.pcrPro && d.pcrPro.me ? { pcr: true, pro: pcrProSchool(d.pcrPro), name: d.pcrPro.me.name, face: d.pcrPro.face, pos: d.pcrPro.pos, years: 0 } : {}) };   // (a CAREER save shows your player)   // (a custom team's names / colours / logo, so the save screens show it)
 }
 const SLOT_LG = new Map();   // (a saved custom team's logo, baked once per spec)
 function slotLogo(m) { const id = m && m.id; if (!id) return null; const k = m.team + '|' + JSON.stringify(id.logo || id.src || ''); let c = SLOT_LG.get(k); if (c === undefined) { try { c = wsLogoFor(m.team, id) || null; } catch (e) { c = null; } SLOT_LG.set(k, c); } return c; }
@@ -6912,7 +6913,8 @@ function drawSlots() {
       ctx.fillText(m.pcr ? `${m.pos} ${m.name}` : `COACH ${m.name}`, q.x + 232, q.y + 60);
       ctx.fillText(`${m.live ? 'saved mid-game' : ''}`, q.x + 232, q.y + 84);
       ctx.fillStyle = q.ink; ctx.textAlign = 'right'; ctx.font = 'bold 22px monospace';
-      ctx.fillText(`OFF ${m.off}★   DEF ${m.def}★`, q.x + q.w - 22, q.y + 30);
+      if (!m.pcr) ctx.fillText(`OFF ${m.off}★   DEF ${m.def}★`, q.x + q.w - 22, q.y + 30);
+      else if (m.st != null) ctx.fillText(`${m.pos} ${m.st}★`, q.x + q.w - 22, q.y + 30);   // (a CAREER: only your player's stars)
       ctx.fillText(`${m.year}`, q.x + q.w - 22, q.y + 60);
       ctx.font = 'bold 18px monospace'; ctx.fillStyle = RES.dim;
       ctx.fillText(m.pro ? `COLLEGE: ${m.pro}` : m.pcr ? `CAREER YEAR ${m.years}` : `YEAR ${m.years} AS HEAD COACH`, q.x + q.w - 22, q.y + 84);

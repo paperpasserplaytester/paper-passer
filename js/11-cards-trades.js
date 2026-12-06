@@ -1449,16 +1449,19 @@ function foCard(i, team, c, label, lines, role) {
   lines.filter(Boolean).slice(0, big ? 5 : 3).forEach((l, j) => ctx.fillText(l, b.x + 16, b.y + 146 + j * 19, b.w - 32));
   if (!role) return;
   conStamp(b.x + 84, b.y + b.h - 27, `${yrWord(c.years)} · $${c.sal.toFixed(1)}M`, '#22305a', -0.03, 13);   // (his contract)
+  if (foRO) return;
   menuBtn(FO_POACH[i], foOn() ? 'REPORT' : poachLocked(c) ? 'NO' : 'POACH', foOn() ? RES.bright : poachLocked(c) ? CARD_GRAY : '#6cc070', 16, null, foOn() || !poachLocked(c));   // (the POACH button lives on his report now)
 }
-function drawFoView(team) {
+let foRO = false;   // (drawFoView for a Career's own team: view only, no POACH / SCOUT, no credits)
+function drawFoView(team, ro) {
+  foRO = !!ro;
   const s = foFill(team), st = staffOf(team), t = (s.tend || TEND_RAW[team] || 'P S M 3 0 O').split(' '), word = { O: 'OFTEN', S: 'SOMETIMES', R: 'RARELY' }, fav = ocFavForm(team);
-  menuBtn(FO_TITLE_BTN, '', RES.bright, 20, b => {
+  const title = b => {
     ctx.fillStyle = RES.line; ctx.font = 'bold 34px monospace'; ctx.textAlign = 'center'; ctx.textBaseline = 'middle';
-    const title = `${NFL[team].city.toUpperCase()} FRONT OFFICE ▾`; ctx.fillText(title, b.x + b.w / 2, b.y + b.h / 2, b.w - 150);
-    const tw = Math.min(b.w - 150, ctx.measureText(title).width) / 2; drawLogo(team, b.x + b.w / 2 - tw - 36, b.y + b.h / 2, 46); drawLogo(team, b.x + b.w / 2 + tw + 36, b.y + b.h / 2, 46);
-  });
-  coinBox(STAFF_COIN.x, STAFF_COIN.y, LEAGUE.coins, RES.bright);
+    const t = `${NFL[team].city.toUpperCase()} FRONT OFFICE${ro ? '' : ' ▾'}`; ctx.fillText(t, b.x + b.w / 2, b.y + b.h / 2, b.w - 150);
+    const tw = Math.min(b.w - 150, ctx.measureText(t).width) / 2; drawLogo(team, b.x + b.w / 2 - tw - 36, b.y + b.h / 2, 46); drawLogo(team, b.x + b.w / 2 + tw + 36, b.y + b.h / 2, 46);
+  };
+  if (ro) title(FO_TITLE_BTN); else { menuBtn(FO_TITLE_BTN, '', RES.bright, 20, title); coinBox(STAFF_COIN.x, STAFF_COIN.y, LEAGUE.coins, RES.bright); }   // (view only: a plain title, no team picker or credits)
   { const D = { x: 28, y: 88, w: 1224, h: 528 }; ctx.fillStyle = FOLDER.inside; ctx.fillRect(D.x, D.y, D.w, D.h); ctx.strokeStyle = '#555a64'; ctx.lineWidth = 2.5; ctx.strokeRect(D.x, D.y, D.w, D.h); }   // (the drawer)
   foCard(0, team, { name: s.hc.name, face: s.hc.face, stars: hcStars(team) }, s.hc.interim ? 'INTERIM COACH' : 'HEAD COACH', ['TENDENCIES', `PREFERS TO ${t[0] === 'P' ? 'PASS' : 'RUN'}`, `GOES FOR IT ON 4TH: ${word[t[1]] || 'SOMETIMES'}`], null);
   foCard(1, team, s.oc, 'OFFENSIVE COORDINATOR', [...st[1].lines, `GO-TO CALLS: ${ocCalls(team, fav).map(c => c.n).join(', ')}`], 'oc');
@@ -1467,7 +1470,7 @@ function drawFoView(team) {
   foCard(4, team, s.tr.def, 'DEFENSE TRAINER', [pracSpecOf('def', s.tr.def.spec).text], 'td');
   if (scoutsOn()) for (const [i, r] of [[5, 'so'], [6, 'sd']]) { const sc = hireFill(s.sc[HIRE_ROLE[r].side], r); foCard(i, team, sc, HIRE_ROLE[r].label, [`READS POTENTIAL WITHIN ${(DRAFT.scoutErr * scoutErrK(sc)).toFixed(1)} PTS`], r); }
   ctx.textAlign = 'center'; ctx.textBaseline = 'middle'; ctx.font = 'bold 15px monospace'; ctx.fillStyle = RES.dim;
-  ctx.fillText(`YOUR STAFF PAYROLL $${crewPay().toFixed(1)}M OF $${staffBudget().toFixed(1)}M`, W / 2, 630);
+  if (!ro) ctx.fillText(`YOUR STAFF PAYROLL $${crewPay().toFixed(1)}M OF $${staffBudget().toFixed(1)}M`, W / 2, 630);
   if (foMsg && performance.now() - foMsg.t < 3500) { ctx.fillStyle = RES.line; ctx.font = 'bold 18px monospace'; ctx.fillText(foMsg.text, W / 2, 662); }
   menuBtn(BACK_BTN, '', RES.bright, 22, backArrow);
   if (POA) drawPoach();
@@ -4455,8 +4458,8 @@ function aiTrades(me, tries, fire) {   // fire = a teardown team's fire sale: it
     if (!fire && Math.random() > TRADE.aiChance) continue;
     const A = fire || pick(teams), others = teams.filter(k => k !== A), con = fire ? others.filter(k => tcx()[k].mode === 'contend') : [], B = pick(con.length ? con : others);
     // every one-for-one swap both teams like (the lower of the two ratios must clear the bar); the pricier ones are likelier
-    const sale = [...playersOf(A).filter(a => a.p.stars >= 3 && a.p.group !== 'K' && !(!fire && a.p.stars >= TRADE.starKeep && !(tcx()[A].rb > 0.4 && a.p.age >= 28) && Math.random() < TRADE.keepStar)), ...(fire ? [] : picksOf(A).filter(a => a.round <= 3))];   // (most of the time their stars aren't for sale)
-    const buy = [...playersOf(B).filter(a => a.p.stars >= 2 && a.p.group !== 'K'), ...picksOf(B)], deals = [];
+    const sale = [...playersOf(A).filter(a => a.p.stars >= 3 && a.p.group !== 'K' && !a.p.me && !(!fire && a.p.stars >= TRADE.starKeep && !(tcx()[A].rb > 0.4 && a.p.age >= 28) && Math.random() < TRADE.keepStar)), ...(fire ? [] : picksOf(A).filter(a => a.round <= 3))];   // (most of the time their stars aren't for sale)
+    const buy = [...playersOf(B).filter(a => a.p.stars >= 2 && a.p.group !== 'K' && !a.p.me), ...picksOf(B)], deals = [];   // (a CAREER's own player moves only through his own trade talk)
     const blunder = Math.random() < AI_SETBACK.blunder;   // (now and then a front office gets fleeced: it takes a deal well under value)
     for (const x of sale) for (const y of buy) {
       const sa = tradeSide(A, [y], [x]), sb = tradeSide(B, [x], [y]);

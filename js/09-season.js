@@ -636,12 +636,13 @@ function poAfter() {
 function poPlay(g) {
   MATCH.you = season.team; MATCH.opp = g.h === season.team ? g.a : g.h; MATCH.home = g.h === season.team ? 'you' : 'opp';
   MATCH.playoff = true; po.playing = g; defaultKits();
-  if (!parkedFor(g)) gameDiscard();   // (the game you left in this round: the bracket's PLAY says RESUME and brings it back)
+  if (!parkedFor(g)) { gameDiscard(); if (pcrOn()) pcrGameNew(); }   // (a Career: this playoff game's own state)   // (the game you left in this round: the bracket's PLAY says RESUME and brings it back)
   simMenu = false; simMode = 'none';   // (a stale sim menu made PLAY on the matchup screen do nothing)
   results.screen = 'matchup';
 }
 function poGameDone(blue, red) {
   const g = po.playing; po.playing = null; MATCH.playoff = false;
+  if (pcrOn()) pcr.g = null;   // (a Career: the game day is over)
   if (!g) return;
   unlGameDone();
   if (g.h === season.team) { g.hs = blue; g.as = red; } else { g.hs = red; g.as = blue; }
@@ -3024,6 +3025,7 @@ const MGMT = { chance: 0.42, keep: 0.5,  coach: 0.15, spread: 2.2, pay: 0.25, ex
                // dead = share of a cut man's pay that stays on a computer team's cap for each year left on his deal (LEAGUE.dead)
                badFo: 0.3, badDeal: 0.6, badAge: 30, overpay: [0.3, 0.6], badYrs: [4, 5], goodFo: 0.7, goodYrs: 2, dead: 0.4 };
 const clamp01 = x => Math.max(0, Math.min(1, x));
+const humanK = k => !!season && k === season.team && !pcrOn();   // (a team the player runs: your franchise; a CAREER's team is run by its own front office, like every computer team)
 function foDeal(k, p, d) {   // a computer team's deal { salary, years } for p, by its front office (MGMT.bad* / good*)
   const fo = foSkill(k), risky = (p.age || 25) >= MGMT.badAge || injProne(p);
   if (!risky) return d;
@@ -3033,7 +3035,7 @@ function foDeal(k, p, d) {   // a computer team's deal { salary, years } for p, 
 }
 // dead money (computer teams): a man cut with years left keeps MGMT.dead of his pay on the team's cap for each of them (capOf), a year off in offTick
 function deadCut(p, team) {
-  if (!season || team === season.team || !NFL[team] || p.rookie || !(p.salary > 0) || !(p.years > 1)) return;
+  if (!season || humanK(team) || !NFL[team] || p.rookie || !(p.salary > 0) || !(p.years > 1)) return;
   ((LEAGUE.dead || (LEAGUE.dead = {}))[team] || (LEAGUE.dead[team] = [])).push({ amt: Math.round(p.salary * MGMT.dead * 10) / 10, yrs: p.years - 1, name: p.name });
 }
 const deadOf = team => { const L = LEAGUE && LEAGUE.dead && LEAGUE.dead[team]; return L ? Math.round(L.reduce((t, d) => t + d.amt, 0) * 10) / 10 : 0; };
@@ -3053,7 +3055,7 @@ function rbRoll(k) {
   else if (n >= MGMT.rbGoodN || wp >= MGMT.rbGoodWin) r = rbAged(k) && Math.random() < MGMT.rbOldOdds ? 1 : 0;   // (good rosters and winners never tank, unless they are old or capped out)
   else if (n > MGMT.rbGoodN - 0.15) r *= (MGMT.rbGoodN - n) / 0.15;
   else if (n < 0.25 && wp < 0.4) r = clamp01(r * 1.4 + 0.1);   // (a bad team that is losing tanks far more readily)
-  if (r >= MGMT.rbStart && season && k !== season.team) {
+  if (r >= MGMT.rbStart && season && !humanK(k)) {
     A[k] = { st: 'tear', y: 1 }; r = MGMT.arc.tear.r;
     try { const text = `${k} blows it up: the veterans are for sale`; postNote('trade', { text }, { w: 6, text }); } catch (e) {}
   }
@@ -3064,7 +3066,7 @@ function rbAged(k) {   // old or capped out: its 4+ star starters past prime on 
   return (st.length >= 2 && st.reduce((t, p) => t + p.age - primeEnd(p), 0) / st.length > 0) || deadOf(k) > MGMT.rbDead * capBase(k);
 }
 const rbTear = k => !!(LEAGUE.rbS && LEAGUE.rbS[k] && LEAGUE.rbS[k].st === 'tear');
-const rbOf = k => season && k === season.team ? 0 : ((LEAGUE.rb || {})[k] != null ? LEAGUE.rb[k] : rbRoll(k));   // (your team never rebuilds on its own)
+const rbOf = k => humanK(k) ? 0 : ((LEAGUE.rb || {})[k] != null ? LEAGUE.rb[k] : rbRoll(k));   // (your franchise never rebuilds on its own)
 function foRoll() {
   const F = LEAGUE.fo || (LEAGUE.fo = {});
   for (const k of Object.keys(ROSTER).filter(k => NFL[k])) {
@@ -3258,14 +3260,14 @@ function leagueWeek(me) {
     const c = R.filter(p => !p.rookie && !p.me && !potwNow(p) && p.stars < TRADE.starKeep && n[p.group] > (STARTERS[p.group] || 0) && (p.stars <= AI_ROSTER.terrible || payOf(p) > AI_ROSTER.overpaid * askOf(p).salary + 1));   // (never their stars)
     if (!c.length) continue;
     const p = pick(c);
-    if (!tradeClosed() && aiCapTrade(me, k, p)) continue;   // (he's shopped for a pick before he's let go)
+    if (!tradeClosed() && aiCapTrade(cm, k, p)) continue;   // (he's shopped for a pick before he's let go)
     faRelease(p, k); vacate(k, p);   // (only a short position gets a backup in his place)
   }
   leagueInjuries(me);
   aiPickups(cm, WEEKLY.pickupBy, WEEKLY.perTeam);
   aiFill(cm, AI_ROSTER.weekly);
-  aiTrades(me, TRADE.weekly);
-  fireSale(me);
+  aiTrades(cm, TRADE.weekly);   // (a CAREER: your team trades by its own front office too; your player is never in a computer trade, aiTrades)
+  fireSale(cm);
   aiOffers(me);
   FA_POOL = FA_POOL.filter(p => !(retireAge(p) >= 33 && Math.random() < 0.2));
   FA_POOL.sort((a, b) => b.stars - a.stars || a.age - b.age); FA_POOL.length = Math.min(FA_POOL.length, 80);

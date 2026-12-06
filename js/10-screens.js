@@ -350,7 +350,9 @@ function deskBg() {
 // a panel with titles sitting in gaps cut into its top border (lx = null centers the title)
 // panels are notes torn out of a notebook: slightly uneven edges (seeded per box), faint ruled lines, a red margin,
 // and a strip of tape on some corners
-const PANEL_NOTE = { wobble: 1.6, rule: 26, margin: 34, tape: 0.45, minRule: 70 };
+const PANEL_NOTE = { wobble: 1.6, rule: 26, margin: 34, tape: 0.45, minRule: 70, line: 0.34, marg: 0.45 };   // line / marg = the ruling's and margin's ink: strong enough to stay on the page through brightPass (fainter ones turned the sheet pure white)
+const PANEL_INK = { line: `rgba(80,140,210,${PANEL_NOTE.line})`, marg: `rgba(220,70,70,${PANEL_NOTE.marg})` };
+const panelPaper = bg => bg === RES.bg || bg === RES.bright || bg === '#fffdf4';   // (the menu papers that are notebook sheets)
 const PANEL_CACHE = new Map();
 function panelShape(w, h) {   // (pts from the panel's origin, one shape per size: a panel in a scrolled list keeps its edge; callers add x / y)
   const key = `${w},${h}`;
@@ -370,10 +372,10 @@ function resPanel(x, y, w, h, labels = [], bg = RES.bg) {
   ctx.save(); ctx.translate(4, 5); path(); ctx.fillStyle = RES.shade; ctx.fill(); ctx.restore();
   ctx.fillStyle = bg; ctx.strokeStyle = RES.line; ctx.lineWidth = 3;
   path(); ctx.fill(); ctx.stroke();
-  if ((bg === RES.bg || bg === RES.bright) && h >= PANEL_NOTE.minRule) {
+  if (panelPaper(bg) && h >= PANEL_NOTE.minRule) {
     ctx.save(); path(); ctx.clip();
-    ctx.fillStyle = 'rgba(80,140,210,0.16)'; for (let ly = y + PANEL_NOTE.rule; ly < y + h - 4; ly += PANEL_NOTE.rule) ctx.fillRect(x, ly, w, 1);
-    if (w >= 160) { ctx.fillStyle = 'rgba(220,70,70,0.28)'; ctx.fillRect(x + PANEL_NOTE.margin, y, 1.5, h); }
+    ctx.fillStyle = PANEL_INK.line; for (let ly = y + PANEL_NOTE.rule; ly < y + h - 4; ly += PANEL_NOTE.rule) ctx.fillRect(x, ly, w, 1);
+    if (w >= 160) { ctx.fillStyle = PANEL_INK.marg; ctx.fillRect(x + PANEL_NOTE.margin, y, 1.5, h); }
     ctx.restore();
   }
   ctx.font = 'bold 22px monospace'; ctx.textBaseline = 'middle'; ctx.textAlign = 'left';
@@ -383,7 +385,7 @@ function resPanel(x, y, w, h, labels = [], bg = RES.bg) {
     ctx.fillStyle = bg; ctx.fillRect(tx - 8, y - up, tw + 16, up + dn);
     ctx.fillStyle = RES.line; ctx.fillText(t, tx, y);
   }
-  if ((bg === RES.bg || bg === RES.bright) && h >= PANEL_NOTE.minRule && !noTape) {   // (the tape goes over the titles too)
+  if (panelPaper(bg) && h >= PANEL_NOTE.minRule && !noTape) {   // (the tape goes over the titles too)
       sh.tape.forEach((on, i) => {   // a translucent strip of tape across a top corner
         if (!on) return;
         ctx.save(); ctx.translate(i ? x + w - 6 : x + 6, y + 2); ctx.rotate(i ? 0.7 : -0.7);
@@ -464,6 +466,7 @@ const DM = { L: 0.8, chroma: 40, base: 70, span: 110, tint: 0.3,   // fills: lig
   maxC: 7, minC: 1.5, opaque: 0.85, minArea: 150, thin: 3,   // contrast kept (capped at maxC; text under minC on the paper was meant faint), what counts as a background, thin = rules drawn as ink
   inkArea: 2500, inkLum: 0.3, inkChroma: 60 };   // a fill smaller than inkArea (page px), darker than inkLum and greyish (max-min <= inkChroma, never a team colour) is an icon: fixed like ink
 let dmOn = false, dmDesk = false, dmHold = 0, dmRecs = [], dmPath = null, dmPid = 0, DM_KEEP = null;   // (dmPid = the path being built: a shape's outline is checked against what's behind the shape, not its own fill)
+const dmKey = () => dmOn ? (dmDesk ? 2 : 1) : 0;   // (a bake's dark-mode part of its key: the light desk turns the wrappers on too (dmDesk, no greying), so dmOn alone would hand a desk bake to dark mode)
 const DM_P = CanvasRenderingContext2D.prototype, DM_RGB = new Map(), DM_FILL = new Map(), DM_FIX = new Map(), DM_FONT = new Map();
 function dmRgb(c) {   // a colour string -> [r, g, b, a] (null: a gradient / pattern / unknown)
   if (typeof c !== 'string') return null;
@@ -1359,7 +1362,7 @@ function btnMatClear() { for (const L of BTN_MAT_SPR.values()) { freeCanvas(L.sh
 function btnMatLayers(b, label, size, mat, K, paper, f) {
   const s = sprK(Math.hypot(DM_P.getTransform.call(ctx).a, DM_P.getTransform.call(ctx).b));
   const ss = K.state ? K.state(b, label) : '';   // (a kind's state (scaffold / sweat / week + opponent) is part of the key: it re-bakes only when that changes)
-  const key = `${mat.k}|${mat.ico || ''}|${mat.job || ''}|${b.x},${b.y},${b.w},${b.h}|${label}|${size}|${paper}|${s}|${dmOn ? 1 : 0}|${ss}`;
+  const key = `${mat.k}|${mat.ico || ''}|${mat.job || ''}|${b.x},${b.y},${b.w},${b.h}|${label}|${size}|${paper}|${s}|${dmKey()}|${ss}`;
   let L = BTN_MAT_SPR.get(key);
   const P = BTN_FX.pad, x0 = b.x - P, y0 = b.y - P - 6, w = b.w + 2 * P, h = b.h + 2 * P + 6;
   if (!L) {
@@ -1953,7 +1956,7 @@ function drawPayOverlay() {
 function drawMenus() {
   ({ start: drawStart, franchise: drawCareer, qsetup: drawQs, result: drawResults, pgx: drawPgx, home: drawHome, matchup: drawMatchup, roster: drawRoster, staff: drawStaff, playoffs: drawPlayoffs,
      awards: drawAwards, pbowl: drawPbowl, resign: drawResign, draft: drawDraft, fa: drawFA, offers: drawOffers, trade: drawTrade, tradeb: drawTradeB, toffers: drawTOffers,
-     exhibition: () => drawMatchup(true), exstats: drawExStats, hof: drawHof, trophy: drawTrophyRoom, scrap: drawScrap, post: drawPost, pawards: drawPAwards, dboard: drawDBoard, book: drawBook, ach: drawAch, workshop: drawWorkshop, jobs: drawJobs, records: drawRecords, league: drawLeague, chof: drawCoachHof, practice: drawPractice, hire: drawHire, board: drawBoard, test: drawTest, onevone: drawOneVOne, oopick: drawOvPick, anims: drawAnims, coach: drawCoachEd, pcrnew: () => pcrNewDraw(), pcrdraft: () => pcrDraftDraw(), pcrhome: () => pcrHomeDraw(), pcrupg: () => pcrUpgDraw(), pcrcollege: () => pcrCollegeDraw(), pcrhof: () => pcrHofDraw(), pcrgear: () => pcrGearDraw(), pcrfilm: () => pcrFilmDraw(), online: drawOnline, onresult: drawOnResult, devedit: () => { if (devOn()) DEV.edDraw(); else results.screen = 'home'; } })[results.screen]();   // (devedit = the dev build's franchise editor, js/16-dev.js)
+     exhibition: () => drawMatchup(true), exstats: drawExStats, hof: drawHof, trophy: drawTrophyRoom, scrap: drawScrap, post: drawPost, pawards: drawPAwards, dboard: drawDBoard, book: drawBook, ach: drawAch, workshop: drawWorkshop, jobs: drawJobs, records: drawRecords, league: drawLeague, chof: drawCoachHof, practice: drawPractice, hire: drawHire, board: drawBoard, test: drawTest, onevone: drawOneVOne, oopick: drawOvPick, anims: drawAnims, coach: drawCoachEd, pcrnew: () => pcrNewDraw(), pcrdraft: () => pcrDraftDraw(), pcrhome: () => pcrHomeDraw(), pcrupg: () => pcrUpgDraw(), pcrcollege: () => pcrCollegeDraw(), pcrhof: () => pcrHofDraw(), pcrgear: () => pcrGearDraw(), pcrfilm: () => pcrFilmDraw(), pcrfo: () => pcrFoDraw(), online: drawOnline, onresult: drawOnResult, devedit: () => { if (devOn()) DEV.edDraw(); else results.screen = 'home'; } })[results.screen]();   // (devedit = the dev build's franchise editor, js/16-dev.js)
   if (teamPick) drawTeamPicker();
   drawTutPrompt();
   tourWatch(); drawTour();

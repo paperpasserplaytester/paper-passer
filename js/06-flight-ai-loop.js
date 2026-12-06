@@ -2575,7 +2575,7 @@ function aiPre(dt) {
 }
 // one or two, decided once, with the sim's own rule (down 2, 5 or 8 late, up 5 or 12 in the 4th, down 2 in the 3rd, a rare hunch)
 function aiGoTwo() {
-  return sheetGoTwo(game.blue - game.red, game.quarter, ocSkill(), Math.random) || Math.random() < 0.02;
+  return sheetGoTwo(game.blue - game.red, game.quarter, pcrGameOn() ? pcrHcSkill() : ocSkill(), Math.random) || Math.random() < 0.02;   // (CAREER: the try is the head coach's call, by his stars)
 }
 // their 4th down / try: the kicker, the punter, or going for it
 const NO_FG_SECS = 150;   // NFL-clock seconds left (lateS scales it): trailing by more than 3 inside this, the computer never takes the field goal
@@ -2599,7 +2599,7 @@ function aiDecideKind() {   // the try / 4th down / late kick decision: 'two' | 
   if (down < 4 && !lastKick && !clockSituation()) return null;
   if (down === 4 && pcrKeyGo() && !((!PCR_TUT.live || PCR_TUT.fin) && trail >= 0 && trail <= 3 && pos >= 117 - 55 * wxXK('kick') * wxFgWind())) return 'go';   // (a Career key drive goes for it, unless a field goal ties or wins once the tutorial is done)
   const needTD = noHope || (q4 && trail > 3 && (left <= lateS(SIM_CLOCK_MGMT.late) || (togo <= 6 && Math.random() < 0.9)));
-  const follows = aiFollows(), sheetGo = down === 4 && follows && Math.random() < sheetGoP(sheetCtx());   // (the decision sheet's 4th down chart, its overrides and the team's 4th down tendency)
+  const follows = pcrGameOn() ? Math.random() < sheetFollow(pcrHcSkill()) : aiFollows(), sheetGo = down === 4 && follows && Math.random() < sheetGoP(sheetCtx());   // (CAREER: 4th down is the head coach's call: how closely he keeps to the chart = his stars)   // (the decision sheet's 4th down chart, its overrides and the team's 4th down tendency)
   if ((pos >= 117 - 55 * wxXK('kick') * wxFgWind() && !needTD && !sheetGo) || lastKick) return 'fg';   // (extreme weather: a shorter leg, so a shorter try)
   const desperate = (noHope || q4 && trail > 0 && left < lateS(60)) && pos >= 30;
   if (down < 4 || needTD || desperate || sheetGo || (!follows && ((togo <= 2 && pos >= 40 && Math.random() < 0.7 * tendFourth) || (togo <= 4 && pos >= 55 && Math.random() < 0.35 * tendFourth)))) return down < 4 ? null : 'go';   // goes for it

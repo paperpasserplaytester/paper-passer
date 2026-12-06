@@ -4280,6 +4280,13 @@ function runMarkSpot() {
 }
 // Shown when the pre-snap route art is (08 draw sets runMk), drawn after the players so the line's bodies don't hide it. That gate has no oxLive(): the field tutorial's run lesson
 // and camp reps show it on purpose (the lesson's note points at it); only the cold open is left out here.
+// the hole marker only where a run can come: never on a Career's designed pass (the coach's call is the play; a run call shows the whiteboard instead,
+// only YOUR CALL leaves it open), and never with the back parked off the field (a drill / 1v1 with no back: oo.bench)
+function runMarkOn() {
+  if (oo && oo.bench && oo.bench.indexOf(rb) >= 0) return false;
+  if (pcrGameOn()) return pcr.pos === 'QB' && !!pcr.g.call && !!pcr.g.call.own;
+  return !pcrWrDrill();
+}
 function drawRunMark() {
   if ((typeof CO !== 'undefined' && CO) || hl || !runMarkSpot()) return;
   const M = RUN_MARK_AT, k = RUN_MARK.len * YD / 2, s0 = ddSeed;
