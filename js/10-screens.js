@@ -276,42 +276,40 @@ function pencilBar(x, y, w, h, frac, tone, n = 20, seed = 7) {
 const barAnims = {};
 const condTone = c => c >= 90 ? 'green' : c < 30 ? 'red' : null;   // (+1 / -1 to every attribute, see condShift)
 // a seeded random (same numbers every frame for the same seed): paper creases, torn edges
-const seeded = s => () => (s = (s * 16807 + 11) % 2147483647) / 2147483647;
-// the menus' backgrounds, drawn once: slightly wrinkled notebook paper, and the school desk (start screen)
-const PAPER_COLOR = '#FAFAF7';   // the notebook paper's base colour (near white: text stays readable)
+const seeded = s => { if (s < 0) s = s % 2147483647 + 2147483647; return () => (s = (s * 16807 + 11) % 2147483647) / 2147483647; };   // (a negative seed, e.g. a label's hash, is moved into range first: % keeps the sign, and every value must be 0-1)
+// the menus' backgrounds, drawn once: a light wooden board, and the school desk (start screen)
+const PAPER_COLOR = '#FAFAF7';   // the menus' page colour as text and dark mode know it (the board is drawn over it)
+// the board: the start screen's desk (deskBg), its ink lightened where it sits on the wood (dmDesk); dark mode = dark planks with grain, a seam and nails per plank
+const MENU_WOOD = { ph: 90, grain: 9, dark: ['#4a3222', '#3f2a1c', '#523826'], lineDk: 'rgba(0,0,0,0.25)', seamDk: 'rgba(0,0,0,0.5)' };
 let PAPER_BG = null, DESK_BG = null;
+const DESK_INK_BG = '#a8743f';   // the desk's tone as the ink fixer reads it (deskBg's wood under its vignette)
 function paperBg() {
-  if (PAPER_BG && PAPER_BG.dk !== darkOn()) { freeCanvas(PAPER_BG); PAPER_BG = null; }   // (dark mode builds its own grey sheet)
+  if (!darkOn()) {   // the desk; text written straight on it is fixed like dark mode's (the wrapped calls, no greying): pen ink would vanish on the wood
+    deskBg();
+    if (!dmOn) { dmDesk = dmOn = true; for (const k of Object.keys(DM_WRAP)) ctx[k] = DM_WRAP[k]; }
+    dmBgNote(PAPER_COLOR, DESK_INK_BG);
+    return;
+  }
   if (!PAPER_BG) {
-    // (built DESK_X wider on each side, with the blotches, ruling, creases and grain spread across all of it: a widened touch screen gets the same paper to its edges)
+    // (built DESK_X wider on each side, planks and grain across all of it: a widened touch screen gets the same board to its edges)
     const PX = DESK_X, FW2 = W + 2 * PX, c = PAPER_BG = document.createElement('canvas'); c.width = FW2; c.height = H;
-    const g = c.getContext('2d'), r = seeded(7), dk = c.dk = darkOn(), hi = a => `rgba(255,255,255,${dk ? a * DM.paperHi : a})`;
+    const g = c.getContext('2d'), r = seeded(7), Wd = MENU_WOOD, cols = Wd.dark, x0 = -PX, x1 = W + PX;
     g.translate(PX, 0);
-    g.fillStyle = dk ? DM.page : PAPER_COLOR; g.fillRect(-PX, 0, FW2, H);
-    for (const [fx, fy, fx2, fy2] of [[W / 3, 0, W / 3 + 6, H], [0, H / 2, W, H / 2 - 5], [2 * W / 3, 0, 2 * W / 3 - 8, H]]) {   // fold marks: a shadow beside a highlight
-      for (const [col, o] of [['rgba(90,80,60,0.07)', 0], [hi(0.7), 2.5]]) { g.strokeStyle = col; g.lineWidth = 2.5; g.beginPath(); g.moveTo(fx + o, fy + o); g.lineTo(fx2 + o, fy2 + o); g.stroke(); }
-    }
-    for (let i = 0; i < 9; i++) {   // soft light / shadow blotches
-      const x = -PX + r() * FW2, y = r() * H, rad = 150 + r() * 300, gr = g.createRadialGradient(x, y, 0, x, y, rad);
-      gr.addColorStop(0, r() < 0.5 ? hi(0.35) : 'rgba(120,100,60,0.07)'); gr.addColorStop(1, 'rgba(0,0,0,0)');
-      g.fillStyle = gr; g.fillRect(-PX, 0, FW2, H);
-    }
-    g.fillStyle = 'rgba(80,140,210,0.32)';   // the ruled lines and the red margin
-    for (let y = 92; y < H; y += 32) g.fillRect(-PX, y, FW2, 1.5);
-    g.fillStyle = 'rgba(220,70,70,0.4)'; g.fillRect(84, 0, 2, H);
-    for (let i = 0; i < 14; i++) {   // creases: a light edge beside a dark one, a few kinks each
-      let x = -PX + r() * FW2, y = r() * H; const a = r() * Math.PI, len = 120 + r() * 380, steps = 5;
-      const pts = [[x, y]];
-      for (let s = 0; s < steps; s++) { x += Math.cos(a + (r() - 0.5) * 0.5) * len / steps; y += Math.sin(a + (r() - 0.5) * 0.5) * len / steps; pts.push([x, y]); }
-      for (const [col, off] of [[hi(0.55), -1.2], ['rgba(90,70,40,0.09)', 1.2]]) {
-        g.strokeStyle = col; g.lineWidth = 1.6; g.beginPath();
-        pts.forEach(([px, py], j) => j ? g.lineTo(px + off, py + off) : g.moveTo(px + off, py + off)); g.stroke();
+    for (let y = 0; y < H; y += Wd.ph) {
+      g.fillStyle = cols[Math.floor(r() * cols.length) % cols.length]; g.fillRect(x0, y, x1 - x0, Wd.ph);
+      g.strokeStyle = Wd.lineDk; g.lineWidth = 1.2;
+      for (let j = 0; j < Wd.grain; j++) {
+        const gy = y + 6 + (Wd.ph - 12) * (j + r()) / Wd.grain, a = 2 + 4 * r(), f = 0.004 + 0.006 * r(), ph = 6.3 * r();
+        g.beginPath(); for (let x = x0; x <= x1; x += 24) { const yy = gy + a * Math.sin(x * f + ph); x === x0 ? g.moveTo(x, yy) : g.lineTo(x, yy); } g.stroke();
       }
+      const sx = x0 + (x1 - x0) * r(), sm = Wd.seamDk;
+      g.strokeStyle = sm; g.lineWidth = 2; g.beginPath(); g.moveTo(sx, y); g.lineTo(sx, y + Wd.ph); g.moveTo(x0, y + Wd.ph); g.lineTo(x1, y + Wd.ph); g.stroke();   // (plank end + seam)
+      g.fillStyle = sm; for (const nx of [sx - 10, sx + 10]) for (const ny of [y + 14, y + Wd.ph - 14]) { g.beginPath(); g.arc(nx, ny, 2.5, 0, 7); g.fill(); }   // (nails)
     }
-    for (let i = 0; i < 2500; i++) { g.fillStyle = `rgba(90,70,40,${r() * 0.05})`; g.fillRect(-PX + r() * FW2, r() * H, 2, 2); }   // grain
+    for (let i = 0; i < 2500; i++) { g.fillStyle = `rgba(90,60,30,${r() * 0.05})`; g.fillRect(x0 + r() * FW2, r() * H, 2, 2); }   // grain specks
   }
   ctx.drawImage(PAPER_BG, -DESK_X, 0);
-  dmBgNote(PAPER_COLOR, PAPER_BG.dk ? DM.page : PAPER_COLOR);   // (dark mode: text on the bare page knows it went grey)
+  dmBgNote(PAPER_COLOR, DM.page);   // (dark mode: text on the bare board knows it went dark)
 }
 const DESK_X = 240;   // px of desk built past each side of the 16:9 page (WIDE_MAX's extra width is at most 224)
 function deskBg() {
@@ -380,8 +378,9 @@ function resPanel(x, y, w, h, labels = [], bg = RES.bg) {
   }
   ctx.font = 'bold 22px monospace'; ctx.textBaseline = 'middle'; ctx.textAlign = 'left';
   for (const [t, lx] of labels) {
-    const tw = ctx.measureText(t).width, tx = lx === null ? x + (w - tw) / 2 : x + lx;
-    ctx.fillStyle = bg; ctx.fillRect(tx - 8, y - 6, tw + 16, 12);
+    const m = ctx.measureText(t), tw = m.width, tx = lx === null ? x + (w - tw) / 2 : x + lx;
+    const up = (m.actualBoundingBoxAscent || 11) + 4, dn = (m.actualBoundingBoxDescent || 11) + 4;   // (the label's paper covers the whole word: it sits across the panel's top edge)
+    ctx.fillStyle = bg; ctx.fillRect(tx - 8, y - up, tw + 16, up + dn);
     ctx.fillStyle = RES.line; ctx.fillText(t, tx, y);
   }
   if ((bg === RES.bg || bg === RES.bright) && h >= PANEL_NOTE.minRule && !noTape) {   // (the tape goes over the titles too)
@@ -449,7 +448,7 @@ function tornPts(b) {   // (the scrap's jagged outline and tilt, made once per s
     const nx = Math.max(4, Math.round(b.w / 14)), ny = Math.max(3, Math.round(b.h / 14));
     edge(0, 0, b.w, 0, nx); edge(b.w, 0, b.w, b.h, ny);
     edge(b.w, b.h, 0, b.h, nx); edge(0, b.h, 0, 0, ny);
-    T = b.torn = { id, x: NaN, y: NaN, w: b.w, h: b.h, rel, pts: rel.map(p => [p[0], p[1]]), tilt: (r() - 0.5) * 0.035 };
+    T = b.torn = { id, x: NaN, y: NaN, w: b.w, h: b.h, rel, pts: rel.map(p => [p[0], p[1]]), tilt: (r() - 0.5) * 0.035 * BTN_FX.tilt };
   }
   if (T.x !== b.x || T.y !== b.y) { const R = T.rel, P = T.pts; for (let i = 0; i < R.length; i++) { P[i][0] = R[i][0] + b.x; P[i][1] = R[i][1] + b.y; } T.x = b.x; T.y = b.y; }
   return T;
@@ -464,7 +463,7 @@ const DM = { L: 0.8, chroma: 40, base: 70, span: 110, tint: 0.3,   // fills: lig
   page: '#303236', paperHi: 0.15,   // the bare notebook page's grey, and how much of its white crease highlights stay
   maxC: 7, minC: 1.5, opaque: 0.85, minArea: 150, thin: 3,   // contrast kept (capped at maxC; text under minC on the paper was meant faint), what counts as a background, thin = rules drawn as ink
   inkArea: 2500, inkLum: 0.3, inkChroma: 60 };   // a fill smaller than inkArea (page px), darker than inkLum and greyish (max-min <= inkChroma, never a team colour) is an icon: fixed like ink
-let dmOn = false, dmHold = 0, dmRecs = [], dmPath = null, dmPid = 0, DM_KEEP = null;   // (dmPid = the path being built: a shape's outline is checked against what's behind the shape, not its own fill)
+let dmOn = false, dmDesk = false, dmHold = 0, dmRecs = [], dmPath = null, dmPid = 0, DM_KEEP = null;   // (dmPid = the path being built: a shape's outline is checked against what's behind the shape, not its own fill)
 const DM_P = CanvasRenderingContext2D.prototype, DM_RGB = new Map(), DM_FILL = new Map(), DM_FIX = new Map(), DM_FONT = new Map();
 function dmRgb(c) {   // a colour string -> [r, g, b, a] (null: a gradient / pattern / unknown)
   if (typeof c !== 'string') return null;
@@ -486,7 +485,8 @@ const dmLum = c => 0.2126 * dmLin(c[0]) + 0.7152 * dmLin(c[1]) + 0.0722 * dmLin(
 const dmCon = (a, b) => { const x = dmLum(a), y = dmLum(b); return (Math.max(x, y) + 0.05) / (Math.min(x, y) + 0.05); };
 const dmOver = (c, bg) => c[3] >= 1 ? c : [0, 1, 2].map(k => c[k] * c[3] + bg[k] * (1 - c[3])).concat(1);   // (a see-through colour as it shows on bg)
 const dmKeep = () => DM_KEEP || (DM_KEEP = new Set(['#ffffff', '#f2f2f2', ...Object.values(NFL).flatMap(t => [t.helmet, ...t.home, ...t.away, ...t.alt.slice(1)])].map(c => dmRgb(c) ? dmHex(dmRgb(c)) : c)));
-function dmFillCol(s) {   // the grey a fill is drawn in (null = it stays)
+function dmFillCol(s) {   // the grey a fill is drawn in (null = it stays; the desk's ink fixing greys nothing)
+  if (dmDesk) return null;
   let r = DM_FILL.get(s); if (r !== undefined) return r;
   r = null; const c = dmRgb(s);
   if (c && !(c[3] >= 1 && dmKeep().has(dmHex(c)))) {
@@ -595,6 +595,7 @@ const DM_WRAP = {
 if (DM_P.roundRect) DM_WRAP.roundRect = function (x, y, w, h, r) { if (!dmHold) dmGrow(x, y, x + w, y + h); return DM_P.roundRect.call(ctx, x, y, w, h, r); };
 function dmFrame() {   // once a frame, before anything is drawn
   dmRecs.length = 0; dmHold = 0; dmPath = null;
+  if (dmDesk) { dmDesk = dmOn = false; for (const k of Object.keys(DM_WRAP)) delete ctx[k]; }   // (paperBg turns it on again on a desk page)
   const on = darkOn();   // (performance mode: off in a game, the wrapping costs a call on every canvas draw)
   if (on === dmOn) return;
   dmOn = on;
@@ -723,7 +724,7 @@ const flickBusy = () => uiNow() - FLICK_AT < FLICK.hoverMs;
 // --- menu text fit: small menu text set larger on phones. uiText draws a line where the laptop drew it (same font, spot and size: no pixel moves there);
 // on TOUCH it starts at size x touchK (at least floorTouch when that is near) and fits the box (x, y = the laptop's anchor, read with ctx's textAlign / textBaseline;
 // w x h around it): up to `lines` lines, then a smaller size, never under the laptop's own (the scan lists any under floorTouch). Fits are cached per text + box. Never on the live game frame.
-const UI_TEXT = { touchK: 1.5, floorTouch: 20, lineK: 1.15, max: 800, btnK: 1.35, btnPad: 46 };   // btnK = a menuBtn label's start on TOUCH (a long one wraps to two lines first); btnPad = px kept clear across (material buttons letter wider)
+const UI_TEXT = { wrapMin: 0.55, touchK: 1.5, floorTouch: 20, lineK: 1.15, max: 800, btnK: 1.35, btnPad: 46, btnMin: 0.6 };   // btnK = a menuBtn label's start on TOUCH (a long one wraps to two lines first); btnPad = px kept clear across (material buttons letter wider), never under btnMin x the width (arrow buttons)
 const UI_FIT = new Map();
 let UI_TEXT_REC = null;   // (the overlap scan's list of drawn text boxes: null = nothing kept)
 function uiFit(txt, w, h, size, lines, k, font) {   // { s, ls }: the biggest size from size x k down that fits txt in w x h on <= lines lines
@@ -753,6 +754,32 @@ function uiText(txt, x, y, w, h, size, lines = 2, font = 'bold #px monospace', m
   for (let i = 0; i < n; i++) ctx.fillText(f.ls[i], x, bl === 'middle' ? y + (i - (n - 1) / 2) * lh : bl === 'top' || bl === 'hanging' ? y + i * lh : y - (n - 1 - i) * lh, w);   // (w: nothing fits = the laptop size, squeezed into the box like the laptop's maxWidth)
   if (UI_TEXT_REC) uiTextRec(f.ls, x, y, w, h, size, f.s, w);
 }
+function uiWrapFit(txt, w, h, size, lines, gap, font = 'bold #px monospace') {   // { s, ls } on laptop AND touch: the biggest size from size (x touchK on TOUCH) down to UI_TEXT.wrapMin x size that wraps txt into w x h on <= lines lines (gap = px between lines)
+  const k = TOUCH ? UI_TEXT.touchK : 1, key = 'W|' + txt + '|' + w + '|' + h + '|' + size + '|' + lines + '|' + gap + '|' + k + '|' + font;
+  let f = UI_FIT.get(key); if (f) return f;
+  const words = String(txt).replace(/\n/g, ' ').split(' '), f0 = ctx.font, lo = Math.max(8, Math.round(size * UI_TEXT.wrapMin));
+  for (let s = Math.round(size * k); s >= lo && !f; s--) {
+    ctx.font = font.replace('#', s);
+    const ls = []; let cur = '', ok = true;
+    for (let i = 0; i < words.length && ok; i++) {
+      const t = cur ? cur + ' ' + words[i] : words[i];
+      if (ctx.measureText(t).width <= w || !cur) cur = t; else { ls.push(cur); cur = words[i]; }
+      if (ctx.measureText(cur).width > w) ok = false;
+    }
+    if (cur) ls.push(cur);
+    if (ok && ls.length <= lines && ls.length * s + (ls.length - 1) * (gap == null ? s * (UI_TEXT.lineK - 1) : gap) <= h) f = { s, ls };
+  }
+  ctx.font = f0;
+  if (!f) f = { s: lo, ls: [String(txt).replace(/\n/g, ' ')] };
+  if (UI_FIT.size > UI_TEXT.max) UI_FIT.clear();
+  UI_FIT.set(key, f); return f;
+}
+function uiWrap(txt, x, y, w, h, size, lines = 2, font = 'bold #px monospace') {   // uiText that wraps and shrinks to its box on a laptop too (centred lines about y when the baseline is middle)
+  const f = uiWrapFit(txt, w, h, size, lines, null, font), n = f.ls.length, lh = f.s * UI_TEXT.lineK, bl = ctx.textBaseline;
+  ctx.font = font.replace('#', f.s);
+  for (let i = 0; i < n; i++) ctx.fillText(f.ls[i], x, bl === 'middle' ? y + (i - (n - 1) / 2) * lh : bl === 'top' || bl === 'hanging' ? y + i * lh : y - (n - 1 - i) * lh, w);
+  if (UI_TEXT_REC) uiTextRec(f.ls, x, y, w, h, size, f.s, w);
+}
 function uiTextRec(ls, x, y, w, h, size, s, mw) {   // (the scan only: the box and the drawn lines' extent, in game units like UI_BTNS)
   const a = ctx.textAlign, bl = ctx.textBaseline, n = ls.length;
   let tw = 0; for (let i = 0; i < n; i++) tw = Math.max(tw, ctx.measureText(ls[i]).width); if (mw) tw = Math.min(tw, mw);
@@ -767,8 +794,11 @@ function menuBtn(b, label, bg, size = 24, face, on = true) {
     try { menuBtn(b, label, bg, size, face, on); } finally { ctx.restore(); b._okIn = false; }
     return;
   }
-  if (TOUCH && results && label && !face && !tourBtnDraw) {   // (a phone menu: the label starts bigger, a long one wraps to two lines before it shrinks)
-    const f = uiFit(label.indexOf('\n') < 0 ? label : label.replace(/\n/g, ' '), b.w - UI_TEXT.btnPad, b.h - 12, size, 2, UI_TEXT.btnK, 'bold #px monospace');
+  if (b.wrap && label && !face) {   // (b.wrap = up to that many lines, then smaller: the label fits its button on laptop and touch)
+    const f = uiWrapFit(label, b.w - (b.wrapPad || 16), b.h - 8, size, b.wrap, 6);
+    label = f.ls.join('\n'); size = f.s;
+  } else if (TOUCH && results && label && (!face || b.fit) && !tourBtnDraw) {   // (a phone menu: the label starts bigger, a long one wraps to two lines before it shrinks)
+    const f = uiFit(label.indexOf('\n') < 0 ? label : label.replace(/\n/g, ' '), Math.max(b.w * UI_TEXT.btnMin, b.w - UI_TEXT.btnPad), b.h - 12, size, 2, UI_TEXT.btnK, 'bold #px monospace');
     if (f.s > size || f.ls.length > 1) { label = f.ls.length > 1 ? f.ls.join('\n') : f.ls[0]; size = f.s; }
   }
   if (b.lockGrey) { bg = MENU_LOCK_GREY; on = false; }   // (a locked setting: flat grey, no hover or press)
@@ -885,6 +915,7 @@ function ctxBake(x0, y0, w, h, draw) {
 // press squashes toward the desk, release springs back (BTN_PRESS). Looks / sound only: click areas (inBtn) never change.
 // Sprites: per material + label + size + pixel scale + dark mode, BTN_FX.frames boil frames (different ddSeed wobble); only the hovered one cycles.
 const BTN_FX = { bakeMs: 6,   // ms of button-sprite baking a paint may spend (the rest are drawn the plain way and baked on the next frames)
+  tilt: 0.25,   // x every button's resting tilt (the torn scrap's and a material's own): near level, a hint of hand-placed
   lift: 3, squash: 0.04, boilFps: 8, idleWiggle: [8, 10], wiggleS: 0.35, sndVol: 0.55, frames: 3, pad: 16, ico: 0.3, glow: 0.18, quietPage: 0.6,
   gagEvery: [180, 420], gagS: { ant: 5, ring: 6 }, tiredCond: 75 };   // rare idle gags: one every gagEvery s (random in range), lasting gagS s; tiredCond = PRACTICE sweats under this average roster condition
 const BTN_JOB = { go: '#2f5fa8', gold: '#c99a1b', danger: '#c0392b', ok: '#2f8a46' };   // category stripe: blue = go somewhere, gold = credits / XP, red = danger, green = confirm
@@ -1386,7 +1417,7 @@ function btnMatDraw(b, label, size, face, mat, up, d, still) {
   const st = { k, up, d, t: now / 1000, b, mat, still, save: mat.k === 'folder' && slotUI && slotUI.mode === 'save' && SLOT_BTNS.includes(b) };
   const cx = b.x + b.w / 2, cy = b.y + b.h / 2;
   ctx.save();
-  ctx.translate(cx, cy); ctx.rotate(T.tilt + (K.tilt || 0) + wig); ctx.translate(-cx, -cy);
+  ctx.translate(cx, cy); ctx.rotate(T.tilt + (K.tilt || 0) * BTN_FX.tilt + wig); ctx.translate(-cx, -cy);
   if (K.xf) K.xf(st, b);
   const sh = L.sh; ctx.save(); ctx.globalAlpha *= (0.28 - 0.1 * d) / 0.28; ctx.drawImage(sh, sh._x + (3 + 2 * up) * (1 - d) + d, sh._y + (4 + 3 * up) * (1 - d) + d, sh._w, sh._h); ctx.restore();
   ctx.translate(0, -BTN_FX.lift * up + 3 * d);
@@ -1442,8 +1473,8 @@ function drawStar(cx, cy, r, fill, stroke = '#0b1a3a', lw = 2) {
 }
 // a team's stars in a row; a half star is clipped to its left half
 // (in the team's colours: offense primary, defense secondary; key = the team, kit = which uniform, default home)
-function teamStarRow(x, y, n, r, step, def, key, kit = 'home') {
-  const fill = kitColors(key, kit)[def ? 1 : 0], rim = kitColors(key, kit)[def ? 0 : 1];   // (outline = the team's other colour)
+function teamStarRow(x, y, n, r, step, def, key, kit = 'home') {   // (key: a team, or its [main, second] colours)
+  const C = Array.isArray(key) ? key : kitColors(key, kit), fill = C[def ? 1 : 0], rim = C[def ? 0 : 1];   // (outline = the team's other colour)
   for (let s = 0; s < Math.ceil(n - 0.01); s++) {
     const f = Math.min(1, n - s), cx = x + s * step;
     if (f < 1) drawStar(cx, y, r, 'rgba(0,0,0,0.18)', rim);   // (the empty half)
@@ -1924,7 +1955,6 @@ function drawMenus() {
      awards: drawAwards, pbowl: drawPbowl, resign: drawResign, draft: drawDraft, fa: drawFA, offers: drawOffers, trade: drawTrade, tradeb: drawTradeB, toffers: drawTOffers,
      exhibition: () => drawMatchup(true), exstats: drawExStats, hof: drawHof, trophy: drawTrophyRoom, scrap: drawScrap, post: drawPost, pawards: drawPAwards, dboard: drawDBoard, book: drawBook, ach: drawAch, workshop: drawWorkshop, jobs: drawJobs, records: drawRecords, league: drawLeague, chof: drawCoachHof, practice: drawPractice, hire: drawHire, board: drawBoard, test: drawTest, onevone: drawOneVOne, oopick: drawOvPick, anims: drawAnims, coach: drawCoachEd, pcrnew: () => pcrNewDraw(), pcrdraft: () => pcrDraftDraw(), pcrhome: () => pcrHomeDraw(), pcrupg: () => pcrUpgDraw(), pcrcollege: () => pcrCollegeDraw(), pcrhof: () => pcrHofDraw(), pcrgear: () => pcrGearDraw(), pcrfilm: () => pcrFilmDraw(), online: drawOnline, onresult: drawOnResult, devedit: () => { if (devOn()) DEV.edDraw(); else results.screen = 'home'; } })[results.screen]();   // (devedit = the dev build's franchise editor, js/16-dev.js)
   if (teamPick) drawTeamPicker();
-  if (EXG.open && results.screen === 'exhibition') drawExGuest();
   drawTutPrompt();
   tourWatch(); drawTour();
   if (offPop) drawOffPop();
@@ -2225,7 +2255,7 @@ const PO_UI = {
   cardDelay: 1800,                                          // ms after the bracket fills before the champion card shows
   bad: { to: 2, fgm: 1, third: 0.4 },                       // "what went wrong" flags: turnovers, missed FGs, 3rd-down rate under
 };
-const TROPHY_BTN = { x: 780, y: 620, w: 240, h: 80 };
+const TROPHY_BTN = { x: 760, y: 620, w: 240, h: 80 };
 const TR_UI = { perPage: 4, cols: 4, w: 250, h: 240, gapX: 40, gapY: 18, y0: 78, shelf: { per: 10, cols: 5, w: 210, y: [478, 630], s: 46 } };   // trophy room: Paper Bowl banners along the top, a shelf of the other trophies (two rows of cols) under them
 // career.trophies = [{ kind, year, team, note }] (per save: career is reset per franchise). Kinds: playoff round wins, accomplishments, awards; drawn by trophyDraw
 const TROPHY_K = {
@@ -2260,7 +2290,9 @@ function trophyDraw(t, cx, by, s) {   // one trophy standing on y = by (s = abou
   ctx.restore();
 }
 const trShelfSlot = i => { const S = TR_UI.shelf, row = Math.floor(i / S.cols), col = i % S.cols; return { cx: W / 2 + (col - (S.cols - 1) / 2) * S.w, by: S.y[row] - 52 }; };
-const trTrophies = () => ((career && career.trophies) || []).slice().sort((a, b) => a.year - b.year);
+const TR_MINE = ['MVP', 'SBMVP', 'OPOY', 'DPOY', 'OROTY', 'DROTY', 'record'];   // (a CAREER's trophy room: awards and league records that are his own, never the team's)
+const trMine = t => { const me = pcrMe() || pcr.retired; return !!me && TR_MINE.includes(t.kind) && (t.note === me.name || t.note === rbShort(me.name)); };
+const trTrophies = () => ((career && career.trophies) || []).filter(t => !pcrOn() || trMine(t)).sort((a, b) => a.year - b.year);
 const trPages = () => Math.max(1, Math.ceil(trBanners().length / TR_UI.perPage), Math.ceil(trTrophies().length / TR_UI.shelf.per));
 const trView = { page: 0, sel: null };
 const poGame = () => !!(season && !exhibition && season.lastPO != null && season.team === MATCH.you);
@@ -2364,7 +2396,8 @@ function poBanner() {   // a title for career.banners (called once from tenureTa
   const pb = season.pb, me = season.team;
   return { year: LEAGUE.year, team: me, ws: pb.ws, ls: pb.ls, opp: pb.lose, rec: offRec(seasonTable()[me]), path: pb.path || [], mvp: pb.mvp || null, leaders: seasonLeaders() };
 }
-function trBanners() {   // your titles, oldest first; a save from before banners existed gets year-only ones from career.rings
+function trBanners() {   // your titles, oldest first; a save from before banners existed gets year-only ones from career.rings (a CAREER: none, titles are the team's)
+  if (pcrOn()) return [];
   const b = (career && career.banners) || [], have = new Set(b.map(x => x.year));
   return [...b, ...((career && career.rings) || []).filter(r => !have.has(r.year)).map(r => ({ year: r.year, team: r.team, legacy: true }))].sort((a, c) => a.year - c.year);
 }
@@ -2372,10 +2405,10 @@ const trSlot = i => ({ x: (W - (TR_UI.cols * TR_UI.w + (TR_UI.cols - 1) * TR_UI.
 function drawTrophyRoom() {
   paperBg(); ctx.fillStyle = RES.line; ctx.font = 'bold 44px monospace'; ctx.textAlign = 'center'; ctx.textBaseline = 'middle'; ctx.fillText('TROPHY ROOM', W / 2, 46);
   const L = trBanners(), TL = trTrophies(), pages = trPages(); trView.page = Math.min(trView.page, pages - 1);
-  if (!L.length) { ctx.fillStyle = RES.dim; ctx.font = 'bold 22px monospace'; ctx.fillText('NO PAPER BOWL TITLES YET', W / 2, 190); }
+  if (!L.length && !pcrOn()) { ctx.fillStyle = RES.dim; ctx.font = 'bold 22px monospace'; ctx.fillText('NO PAPER BOWL TITLES YET', W / 2, 190); }
   // the shelf: two wooden boards, a trophy per accomplishment, its name and year under it
   for (const y of TR_UI.shelf.y) { ctx.fillStyle = '#8a5a2b'; ctx.fillRect(110, y - 52, W - 220, 12); ctx.strokeStyle = RES.line; ctx.lineWidth = 2; ctx.strokeRect(110, y - 52, W - 220, 12); }
-  if (!TL.length) { ctx.fillStyle = RES.dim; ctx.font = 'bold 18px monospace'; ctx.fillText('PLAYOFF WINS, TITLES AND AWARDS GO ON THE SHELF', W / 2, TR_UI.shelf.y[0] - 90); }
+  if (!TL.length) { ctx.fillStyle = RES.dim; ctx.font = 'bold 18px monospace'; ctx.fillText(pcrOn() ? 'YOUR AWARDS AND RECORDS GO ON THE SHELF' : 'PLAYOFF WINS, TITLES AND AWARDS GO ON THE SHELF', W / 2, TR_UI.shelf.y[0] - 90); }
   TL.slice(trView.page * TR_UI.shelf.per, (trView.page + 1) * TR_UI.shelf.per).forEach((t, i) => {
     const s = trShelfSlot(i), K = TROPHY_K[t.kind]; if (!K) return;
     trophyDraw(t, s.cx, s.by, TR_UI.shelf.s);
@@ -2393,7 +2426,7 @@ function drawTrophyRoom() {
     ctx.font = 'bold 26px monospace'; ctx.fillText(e.legacy ? 'CHAMPIONS' : `${e.ws}-${e.ls}`, s.x + s.w / 2, s.y + 182, s.w - 20);
   });
   if (pages > 1) ROSTER_ARROWS.forEach((b, i) => menuBtn(b, i ? '▸' : '◂', RES.bright, 30));
-  ctx.textAlign = 'center'; ctx.fillStyle = RES.dim; ctx.font = 'bold 18px monospace'; ctx.fillText(`${L.length} TITLE${L.length === 1 ? '' : 'S'}  ·  ${TL.length} TROPH${TL.length === 1 ? 'Y' : 'IES'}  ·  PAGE ${trView.page + 1} / ${pages}`, W / 2, 686);
+  ctx.textAlign = 'center'; ctx.fillStyle = RES.dim; ctx.font = 'bold 18px monospace'; ctx.fillText(`${pcrOn() ? '' : `${L.length} TITLE${L.length === 1 ? '' : 'S'}  ·  `}${TL.length} TROPH${TL.length === 1 ? 'Y' : 'IES'}  ·  PAGE ${trView.page + 1} / ${pages}`, W / 2, 686);
   menuBtn(BACK_BTN, '', RES.bright, 22, backArrow);
 }
 function trophyClick(pt) {
@@ -2786,6 +2819,29 @@ function homeBig(id) {   // ctx.save + the panel's grow transform (homeBigEnd re
   ctx.translate(R.x, R.y); ctx.scale(s, s); ctx.translate(-src.x, -src.y);
 }
 const UNL_FO = ['goalsY', 'book', 'deals', 'poach', 'league', 'hc'], UNL_RO = ['upg', 'bench', 'drop', 'inj', 'abil', 'extend'];   // (unlock ids whose feature sits behind FRONT OFFICE / ROSTER: those buttons flash after the card)
+// the home's year box (top right, beside the credits): a click flips YEAR n <-> the calendar year (yearCal, 14); franchise and Career homes
+function homeYearBox() {
+  resPanel(1150, 22, 110, 42, [], RES.bright);
+  ctx.fillStyle = RES.line; ctx.font = 'bold 22px monospace'; ctx.textAlign = 'center'; ctx.textBaseline = 'middle';
+  ctx.fillText(`${nflYear()}`, 1205, 44);
+}
+function homeYearClick(p) {
+  if (p.x < 1150 || p.x > 1260 || p.y < 22 || p.y > 64) return false;
+  yearCal = !yearCal; try { localStorage.setItem('pocketPasser.yearCal', yearCal ? '1' : '0'); } catch (err) {}
+  return true;
+}
+// the home's top bar: your team in its main colour, then where the season stands (week / bye week / playoff round / offseason)
+function homeTitle(me, wk) {
+  const gNow = gameOf(wk), poNow = typeof po !== 'undefined' && po && !po.over && po.round != null ? PO_ROUNDS[po.round] : null;
+  const wkTxt = season.offseason ? 'OFFSEASON' : wk > SEASON_WEEKS ? (poNow || 'PLAYOFFS') : `WEEK ${wk}${gNow ? '' : ' - BYE WEEK'}`;
+  { const teamTxt = `${teamFull(me)}`, sep = ' - ', main = kitColors(me, 'home')[0];   // "CITY TEAM - WEEK 9" (or playoff round / bye week / offseason) with the team in its main colour
+    ctx.font = 'bold 34px monospace'; ctx.textAlign = 'left';
+    const w1 = ctx.measureText(teamTxt + sep).width, w2 = ctx.measureText(wkTxt).width, sc = Math.min(1, 760 / (w1 + w2)), x0 = 640 - (w1 + w2) * sc / 2;
+    ctx.save(); ctx.translate(x0, 44); ctx.scale(sc, sc);
+    ctx.fillStyle = main; ctx.strokeStyle = RES.line; ctx.lineWidth = 3; ctx.lineJoin = 'round'; ctx.strokeText(teamTxt, 0, 0); ctx.fillText(teamTxt, 0, 0);
+    ctx.fillStyle = RES.line; ctx.fillText(sep + wkTxt, ctx.measureText(teamTxt).width, 0);
+    ctx.restore(); ctx.textAlign = 'center'; }
+}
 function drawHome() {
   if (!season || season.team !== MATCH.you) newSeason(MATCH.you);
   const T = seasonTable(), me = season.team, wk = season.week;
@@ -2796,20 +2852,10 @@ function drawHome() {
   if (postOn() && sch && homeRev('sched')) postHomeBtn(HOME_POST);
   if (devOn()) DEV.homeBtn();   // (dev build only: EDIT beside the Post)
   if (sch && homeRev('sched')) coinBox(HOME_COIN.x, HOME_COIN.y, LEAGUE.coins, RES.bright);
-  resPanel(1150, 22, 110, 42, [], RES.bright);
-  ctx.fillStyle = RES.line; ctx.font = 'bold 22px monospace'; ctx.textAlign = 'center'; ctx.textBaseline = 'middle';
-  ctx.fillText(`${nflYear()}`, 1205, 44);   // (click the box: coaching year <-> calendar year)
-  // the top bar: where the season stands (week / bye week / playoff round / offseason) and your team
+  homeYearBox();
   const gNow = gameOf(wk), poNow = typeof po !== 'undefined' && po && !po.over && po.round != null ? PO_ROUNDS[po.round] : null;
-  const wkTxt = season.offseason ? 'OFFSEASON' : wk > SEASON_WEEKS ? (poNow || 'PLAYOFFS') : `WEEK ${wk}${gNow ? '' : ' - BYE WEEK'}`;
   const oppK = gNow && wk <= SEASON_WEEKS && !season.offseason ? (gNow.h === me ? gNow.a : gNow.h) : null;   // (this week's opponent: bye / playoffs / offseason have none)
-  { const teamTxt = `${teamFull(me)}`, sep = ' - ', main = kitColors(me, 'home')[0];   // "CITY TEAM - WEEK 9" (or playoff round / bye week / offseason) with the team in its main colour
-    ctx.font = 'bold 34px monospace'; ctx.textAlign = 'left';
-    const w1 = ctx.measureText(teamTxt + sep).width, w2 = ctx.measureText(wkTxt).width, sc = Math.min(1, 760 / (w1 + w2)), x0 = 640 - (w1 + w2) * sc / 2;
-    ctx.save(); ctx.translate(x0, 44); ctx.scale(sc, sc);
-    ctx.fillStyle = main; ctx.strokeStyle = RES.line; ctx.lineWidth = 3; ctx.lineJoin = 'round'; ctx.strokeText(teamTxt, 0, 0); ctx.fillText(teamTxt, 0, 0);
-    ctx.fillStyle = RES.line; ctx.fillText(sep + wkTxt, ctx.measureText(teamTxt).width, 0);
-    ctx.restore(); ctx.textAlign = 'center'; }
+  homeTitle(me, wk);
   noTape = true;   // (the home panels go without the tape strips: less clutter)
 
   // the schedule: a vertical, scrollable list down the left side (a played game shows its result and a W / L / T coloured dot)
@@ -2834,8 +2880,8 @@ function drawHome() {
   const weeks = [];
   rows.forEach((w, i) => { const y = schedY(i); if (y > SB.y - SCHED.gap && y < SB.y + SB.h + SCHED.gap) weeks.push([y, slot(w), w, schedX(i)]); });
   ctx.save(); ctx.beginPath(); ctx.rect(SB.x + 2, SB.y + SCHED.band, SB.w - 4, SB.h - SCHED.band - 2); ctx.clip();   // (under the LEAGUE button's band)
-  { // one winding dashed trail through every stop (sampled along the row index, only the visible stretch)
-    const t0 = Math.max(-1, SCHED.scroll - 1.2), t1 = Math.min(N - 1 + 0.6, SCHED.scroll + schedVis() + 1.2);
+  { // one winding dashed trail through every stop (sampled along the row index up to the visible stretch; the clip hides the rest)
+    const t0 = -1, t1 = Math.min(N - 1 + 0.6, SCHED.scroll + schedVis() + 1.2);   // (always sampled from the path's start: the dashes sit on the path and scroll with the helmets, never crawl along it)
     ctx.strokeStyle = SCHED.ink; ctx.lineWidth = 3; ctx.lineCap = 'round'; ctx.setLineDash(SCHED.dash); ctx.beginPath();
     for (let t = t0; t <= t1 + 1e-6; t += 0.08) { const px = schedX(t), py = schedY(t) + 22; t === t0 ? ctx.moveTo(px, py) : ctx.lineTo(px, py); }
     ctx.stroke(); ctx.setLineDash([]); ctx.lineCap = 'butt';
@@ -2865,7 +2911,7 @@ function drawHome() {
     if (s.opp && isRival(s.opp)) { ctx.fillStyle = '#e01b1b'; uiText('RIVAL', tx, y + 56, tw, 22, 16, 1); }
   }
   ctx.restore();
-  menuBtn(SCHED.btn, 'LEAGUE', RES.bright, 24);   // // (over the list's top: opens the league screen; the list scrolls under it)
+  menuBtn(SCHED.btn, 'LEAGUE', RES.bright, 28);   // // (over the list's top: opens the league screen; the list scrolls under it)
   // the scroll bar
   const B = SCHED.bar, vis = schedVis(), thumbH = Math.max(40, B.h * Math.min(1, vis / N));
   const thumbY = B.y + (B.h - thumbH) * (schedMax() ? SCHED.scroll / schedMax() : 0);
@@ -3505,6 +3551,7 @@ function srchKey(S, e) {   // a key while the field has the focus: true = taken
 }
 // the roster's team name is a button: it opens the swap screen to look at any team (their potential stays hidden)
 const viewTeam = () => rosterView.team || MATCH.you;
+const rosterOwn = team => team === MATCH.you && !rosterView.ro;   // (ro = the Career's TEAM button: his team's roster, view only)
 const UPG_ALL_BTN = { x: 20, y: 14, w: 154, h: 56 };   // roster list, top left (the credits / XP boxes are top right): spends one ready upgrade (random attribute) for every player who has one
 const ROSTER_TITLE_BTN = { x: W / 2 - 250, y: 8, w: 500, h: 72 };
 const CARD_GRAY = '#c9ccd2';   // benched / backup players
@@ -3571,11 +3618,11 @@ function drawRoster() {
     if (!dcg) tipUnder(ROSTER_TABS.off, `${verb} for ${rosterView.side === 'off' ? 'defense' : 'offense'}`);
     if (canForm && unlOn('form')) tipUnder(ROSTER_VIEW_TAB, `${verb} for ${rosterUI.view === 'form' ? 'simple' : 'formation'}`);
   }
-  if (team === MATCH.you && xpcOn() && !dcg) coinBox(ROSTER_COIN.x, ROSTER_COIN.y, LEAGUE.coins, RES.bright);   // (credits / XP bank, top right)
+  if (rosterOwn(team) && xpcOn() && !dcg) coinBox(ROSTER_COIN.x, ROSTER_COIN.y, LEAGUE.coins, RES.bright);   // (credits / XP bank, top right)
   const starting = dcg && dcg.field ? dcg.field : startersOf(team);   // (in-game depth chart: the men on the field this play)
   for (const p of ps) p.backup = !starting.has(p);
   const pages = rosterPages(ps, rosterView.side, team), pg = Math.min(rosterView.page || 0, pages - 1);
-  const upgView = rosterView.side === 'upg', nUpg = team === MATCH.you ? upgTotal(team) : 0;
+  const upgView = rosterView.side === 'upg', nUpg = rosterOwn(team) ? upgTotal(team) : 0;
   const spots = rosterView.pos ? 0 : spotsOf(team, rosterView.side), buy = rosterView.buy && rosterView.buy.side === rosterView.side && !rosterView.statsOnly ? rosterView.buy : null, tNow = buy ? performance.now() : uiNow();   // (the page clock only while a bought spot animates)
   const slideK = buy && buy.slide ? Math.max(0, (tNow - buy.t0) / (SPOT.slide * 1000)) : 1;   // (0..1 while the list scrolls to the bought spot's page)
   const crumpK = buy ? Math.max(0, Math.min(1, (tNow - buy.t0 - (buy.slide ? SPOT.slide * 1000 : 0)) / (SPOT.crumple * 1000))) : 1;
@@ -3590,14 +3637,14 @@ function drawRoster() {
     drawPage(buy.slide.from, -sg * W * e); drawPage(buy.slide.to, sg * W * (1 - e));
   } else drawPage(pg, 0);
   if (upgView && !ps.length) { ctx.font = 'bold 26px monospace'; ctx.fillStyle = RES.dim; ctx.textAlign = 'center'; ctx.textBaseline = 'middle'; ctx.fillText('NO UPGRADES AVAILABLE', W / 2, 340); }
-  if (!rosterView.statsOnly && unlOn('upg') && (nUpg > 0 || (upgView && team === MATCH.you))) menuBtn(UPG_BTN, upgView ? 'BACK TO\nROSTER' : `${nUpg} UPGRADE${nUpg === 1 ? '' : 'S'}`, '#7fd48f', upgView ? 22 : 21);
-  if (!rosterView.statsOnly && unlOn('upg') && team === MATCH.you && upgView && nUpg > 0) menuBtn(UPG_ALL_BTN, 'UPGRADE\nALL', '#7fd48f', 16);
+  if (!rosterView.statsOnly && unlOn('upg') && (nUpg > 0 || (upgView && rosterOwn(team)))) menuBtn(UPG_BTN, upgView ? 'BACK TO\nROSTER' : `${nUpg} UPGRADE${nUpg === 1 ? '' : 'S'}`, '#7fd48f', upgView ? 22 : 21);
+  if (!rosterView.statsOnly && unlOn('upg') && rosterOwn(team) && upgView && nUpg > 0) menuBtn(UPG_ALL_BTN, 'UPGRADE\nALL', '#7fd48f', 16);
   ROSTER_ARROWS.forEach((b, i) => menuBtn(b, i ? '▸' : '◂', RES.bright, 30));   // (formation view: they flip formation / special-teams pages)
   const autoOn = rosterAutoOn(team);   // (AUTO = a small overlay in the view's bottom left, like the zoom / pan hint)
   if (autoOn) menuBtn(FV_AUTO_BTN, rosterAutoList() ? 'AUTO' : FVS.autoDD ? 'AUTO ▴' : 'AUTO ▾', FVS.autoDD ? SEL : RES.bright, FV_AUTO_BTN.h < 40 ? 16 : 20);
   if (!dcg && !rosterView.statsOnly && unlOn('drop')) drawCapBar(team, 150, 636, 480, [], true);   // (the salary cap, bottom left beside BACK)
   if (!dcg && !rosterView.statsOnly) {   // bottom right: TEAM UPGRADES (yours) and the HALL OF FAME
-    if (team === MATCH.you && season && !exhibition && unlOn('shop')) { menuBtn(BUY_SPOT_BTN, 'TEAM\nUPGRADES', RES.bright, 20); unlFlash(BUY_SPOT_BTN, 'shop'); }
+    if (rosterOwn(team) && season && !exhibition && unlOn('shop')) { menuBtn(BUY_SPOT_BTN, 'TEAM\nUPGRADES', RES.bright, 20); unlFlash(BUY_SPOT_BTN, 'shop'); }
     if (unlOn('hof')) { menuBtn(HOF_ROSTER_BTN, 'HALL OF\nFAME', '#2b2b2b', 22); unlFlash(HOF_ROSTER_BTN, 'hof'); }
   }
   menuBtn(BACK_BTN, '', RES.bright, 22, backArrow);
@@ -3691,7 +3738,7 @@ function rosterCard(p, bb, team, kr, extra) {
     ctx.fillStyle = '#fff'; ctx.textAlign = 'center'; ctx.textBaseline = 'middle'; ctx.fillText(gl, px + pw - tw / 2 - 6, py + 21);
     if (!offDetail() && !extra) {   // hurt: plasters; worn out (your own players): red TIRED tape
       if (injLabel(p)) bandage(px + pw - 40, py + ph - 52, false);
-      else if (team === MATCH.you && season && !exhibition && condOf(p) < TIRED_COND) bandage(px + pw - 44, py + ph - 52, true);
+      else if (rosterOwn(team) && season && !exhibition && condOf(p) < TIRED_COND) bandage(px + pw - 44, py + ph - 52, true);
     }
     if (p === kr) drawBookmark({ x: px + 8, y: py, w: 30, h: 40 }, true);
     const tag = offDetail() ? (results.screen === 'draft' && p.scout ? 'SCOUTED' : p.rookie ? 'ROOKIE' : null) : injLabel(p) ? `INJ ${p.inj.weeks > 0 ? p.inj.weeks + ' WK' : ''}` : p.benchNext ? 'BENCHED' : p.rookie ? 'ROOKIE' : p.backup && !depthTagOn(team, p) ? 'BACKUP' : null;   // hurt / sitting next game / not a starter (the roster shows his depth number instead)
@@ -3712,11 +3759,11 @@ function rosterCard(p, bb, team, kr, extra) {
     }
     if (extra && results.screen === 'draft' && !p.scout) { ctx.fillStyle = RES.dim; uiText('POTENTIAL ?????', b.x + b.w / 2, b.y + 241, b.w - 20, 14, 13, 1); }   // (a rookie nobody scouted)
     else if (extra && results.screen !== 'trade') potRow(b.x + b.w / 2 - 4.4 * 13, b.y + 220, p.stars, shownPotential(p).stars, 13);   // (a free agent's room to grow: gold outlines; nobody's on the trade list)
-    if (team === MATCH.you && upgSpendable(p) && !offDetail() && !rosterView.statsOnly) {   // an attribute upgrade is ready: a green arrow badge
+    if (rosterOwn(team) && upgSpendable(p) && !offDetail() && !rosterView.statsOnly) {   // an attribute upgrade is ready: a green arrow badge
       upgArrow(px + (p === kr ? 44 : 8), py + 6);
     }
     drawHonors(p, b.x + 8, b.y + 222, b.x + b.w - 8, 9, 3);   // medals bottom left, rings bottom right
-    if ((p.newWk || 0) > 0 && team === MATCH.you) {   // acquired in the last two weeks: a yellow NEW tag
+    if ((p.newWk || 0) > 0 && rosterOwn(team)) {   // acquired in the last two weeks: a yellow NEW tag
       ctx.font = 'bold 14px monospace'; const nw = ctx.measureText('NEW').width + 12, nx = b.x + b.w - nw - 8, ny = b.y + b.h - 32;
       ctx.fillStyle = '#ffd94a'; ctx.fillRect(nx, ny, nw, 22); ctx.strokeStyle = RES.line; ctx.lineWidth = 2; ctx.strokeRect(nx, ny, nw, 22);
       ctx.fillStyle = RES.line; ctx.textAlign = 'center'; ctx.textBaseline = 'middle'; ctx.fillText('NEW', nx + nw / 2, ny + 12);
@@ -4128,7 +4175,7 @@ function chartSlotsOf(f) {   // FORMS slot index -> offense chart slot (null = n
   CHART_MAP.set(f, out);
   return out;
 }
-const depthOwn = team => !!team && team === meK() && !!season && !exhibition && !tut;   // (meK: your team even while the sides are flipped for a kick)
+const depthOwn = team => !!team && !rosterView.ro && team === meK() && !!season && !exhibition && !tut;   // (meK: your team even while the sides are flipped for a kick)
 const depthRaw = unit => { const u = (LEAGUE.depth && LEAGUE.depth[unit]) || {}; return unit === 'kr' && krTags[meK()] ? { ...u, KR: krTags[meK()] } : u; };   // (the KR slot = the kick-returner tag)
 // a unit's locked slots as roster entries ({ slot: player }); hurt / benched men only when show (the roster view)
 function depthLocks(team, show = false, unit = 'off') {

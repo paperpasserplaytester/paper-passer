@@ -863,6 +863,8 @@ function updateReceiver(r, dt) {
     clampField(r); setVelocity(r, px, py, dt); r.face = 1; r.moving = true;
     return;
   }
+  if (pcrWrSteer(r, dt)) { clampField(r); setVelocity(r, px, py, dt); r.moving = true; return; }   // (CAREER: your receiver while you steer him)
+  if (PCR_WR_ST === r) pcrWrResume(r);
   // the release off the line (picked at the snap; its footwork runs until it's done, then the route)
   if ((state === 'drop' || state === 'pocket') && r !== rb && r.route && r.path && r.path.length && !r.teBlock) {
     if (!r.rel) pickRelease(r);
@@ -938,8 +940,8 @@ function updateReceiver(r, dt) {
     // the receiver closest to where it's coming down goes for it too, targeted or not (to where he reads it landing)
     const o = btOff(r), t = ballOrSpot(r, ball.tx + o.x, Math.max(Y_MIN + 4, Math.min(Y_MAX - 4, ball.ty + o.y)));
     moveToward(r, t.x, t.y, step);
-  } else {   // (everyone else keeps running his route: receivers only block once it's caught, on a run, or when the QB scrambles; a CAREER receiver once he has steered: pcrWrSteer)
-    if (!pcrWrSteer(r, dt)) runRoute(r, dt);
+  } else {   // (everyone else keeps running his route: receivers only block once it's caught, on a run, or when the QB scrambles)
+    runRoute(r, dt);
   }
   clampField(r);
   setVelocity(r, px, py, dt);
@@ -1625,6 +1627,7 @@ function updateBlocker(b, dt, speed) {
   if (b.action) { const r = updateAction(b, dt); diveUp(b); return r; }
   if (rbpRide(b, dt, speed)) return;   // (beaten: riding his man)
   if (b.stunUntil > clock || !runner) { b.moving = false; return; }
+  { const px = b.x, py = b.y; if (pcrSteerBlock(b, dt)) { clampField(b); setVelocity(b, px, py, dt); b.moving = true; return; } }   // (CAREER: your player steered on a run / after the catch)
   if (rbpSkill(b, dt, speed)) return;   // (the FB's path, a stalk's stem, the toss lead, draw routes)
   const c = runner, px = b.x, py = b.y;
   const leadBlock = recs.includes(b) && !kickoffPlay && (isRunPlay || runner === qb);   // (receivers on a run / QB run block out in front of him, never back toward him)

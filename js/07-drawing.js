@@ -4212,12 +4212,13 @@ function dbgOvText() {   // screen space: the coverage and each side's combo, bo
 const HG_ART = { back: 1.2, side: 0.9 };
 const CB_ART = { side: 2.2, cos: -0.6 };   // a stop route's leg that comes back down its stem (cos to the stem under `cos`: comeback, curl) is drawn at least `side` yd (YD) toward the sideline so it never sits on the stem; art only, the run is unchanged   // hitch & go route art: the hitch jabs back this many yards (YL) and across (YD)
 const ROUTE_PTS = [];
-function drawRoute(r, col) {   // col = a highlight colour (a Career player's own route), else his own
+function drawRoute(r, col, sx, sy) {   // col = a highlight colour (a Career player's own route), else his own; sx / sy = a fixed start (his snap spot: the whole route, however he moves)
   if (!r.route || !r.path || !r.path.length || !r.cont) return;   // (the online guest can draw a man a frame before his route arrives: it threw inside the field clip)
+  const fx = sx != null, ox = fx ? sx : r.x, oy = fx ? sy : r.y;
   // hitch & go (before the hitch): stem, a short jab back and across (the hitch), then straight up the field
-  const hg = r.route.chatter && r.leg < 2, hit = hg && r.path[0];
+  const hg = r.route.chatter && (fx || r.leg < 2), hit = hg && r.path[0];
   const jog = hg ? [hit[0] - HG_ART.back * YL, hit[1] + (Math.sign(r.path[r.path.length - 1][1] - hit[1]) || 1) * HG_ART.side * YD] : null;
-  const pts = hg ? [[r.x, r.y], hit, jog, [r.path[r.path.length - 1][0], jog[1]]] : [[r.x, r.y], ...r.path];
+  const pts = hg ? [[ox, oy], hit, jog, [r.path[r.path.length - 1][0], jog[1]]] : [[ox, oy], ...r.path];
   if (r.route.stop && !hg && pts.length >= 3) {   // (the work-back leg angled off the stem, its arrowhead at its own end)
     const n = pts.length, A = pts[n - 3], B = pts[n - 2], C = pts[n - 1], sx = (B[0] - A[0]) / YL, sy = (B[1] - A[1]) / YD, cx = (C[0] - B[0]) / YL, cy = (C[1] - B[1]) / YD;
     const ls = Math.hypot(sx, sy), lc = Math.hypot(cx, cy);
@@ -4232,7 +4233,7 @@ function drawRoute(r, col) {   // col = a highlight colour (a Career player's ow
   ctx.strokeStyle = ctx.fillStyle = col || r.color;
   ctx.lineWidth = 6; ctx.lineCap = 'round';
   ctx.beginPath();
-  const rs = Math.round((r.num | 0) * 31 + r.x * 0.01);   // (pencil: hand-drawn dashes of uneven length, a thin second pass over them, an open scribbled arrowhead)
+  const rs = Math.round((r.num | 0) * 31 + ox * 0.01);   // (pencil: hand-drawn dashes of uneven length, a thin second pass over them, an open scribbled arrowhead)
   const F = ROUTE_PTS; F.length = 0; for (const q of pts) F.push(q[0], q[1] + off);   // (a reused flat list: the route's own path arrays are never touched)
   penDash(F, rs, 24, 16, 2);
   ctx.stroke();
@@ -4251,6 +4252,44 @@ function drawRoute(r, col) {   // col = a highlight colour (a Career player's ow
   ctx.lineTo(bx + Math.cos(a + 2.5) * rr * 1.05, by + off + Math.sin(a + 2.5) * rr * 0.95);
   ctx.lineTo(bx + Math.cos(a - 2.5) * rr * 0.95, by + off + Math.sin(a - 2.5) * rr * 1.05);
   ctx.closePath(); ctx.globalAlpha *= 0.85; ctx.fill(); ctx.globalAlpha /= 0.85; ctx.stroke();
+}
+// The hole marker: where the back's run design (rb.runLane) crosses the line of scrimmage, read from the lane itself (no hole worked out here).
+// Outside runs (an outside call, sweep / toss, pin & pull) sit outside the last blocker on rb.runSide and lean that way. Fills RUN_MARK_AT; false = no design.
+const RUN_MARK_AT = { x: 0, y: 0, a: 0, out: false };
+const RUN_MARK_PTS = [[-1, -0.2], [0.15, -0.2], [0.15, -0.55], [1, 0], [0.15, 0.55], [0.15, 0.2], [-1, 0.2]];   // (unit arrow pointing +x = downfield)
+function runMarkSpot() {
+  const L = rb && !rb.split && rb.runLane;
+  if (!L || !L.length) return false;
+  const M = RUN_MARK_AT, sd = Math.sign(rb.runSide || 0) || 1;
+  let y = L[L.length - 1][1], best = Infinity, hit = false;
+  for (let i = 0; i + 1 < L.length; i++) {   // (the lane's own crossing of los)
+    const ax = L[i][0], bx = L[i + 1][0];
+    if ((ax - los) * (bx - los) <= 0 && ax !== bx) { const t = (los - ax) / (bx - ax); y = L[i][1] + (L[i + 1][1] - L[i][1]) * t; hit = true; break; }
+  }
+  if (!hit) for (let i = 0; i < L.length; i++) { const d = Math.abs(L[i][0] - los); if (d < best) { best = d; y = L[i][1]; } }   // (no crossing: its point nearest the line)
+  M.out = rb.runType === 'outside' || rb.scheme === 'sweep' || rb.scheme === 'pinPull';
+  if (M.out) {   // (outside the end man on his side: the outermost lineman, then an inline tight end next to him)
+    let e = MID;
+    for (let i = 0; i < ols.length; i++) if ((ols[i].y - e) * sd > 0) e = ols[i].y;
+    for (let k = 0; k < 2; k++) for (let i = 0; i < recs.length; i++) { const r = recs[i]; if (r.isTE && (r.y - e) * sd > 0 && Math.abs(r.y - e) <= RUN_MARK.teGap * YD) e = r.y; }
+    const edge = e + sd * RUN_MARK.out * YD;
+    if ((edge - y) * sd > 0) y = edge;
+  }
+  M.x = los; M.y = clampRouteY(y); M.a = M.out ? sd * RUN_MARK.lean : 0;
+  return true;
+}
+// Shown when the pre-snap route art is (08 draw sets runMk), drawn after the players so the line's bodies don't hide it. That gate has no oxLive(): the field tutorial's run lesson
+// and camp reps show it on purpose (the lesson's note points at it); only the cold open is left out here.
+function drawRunMark() {
+  if ((typeof CO !== 'undefined' && CO) || hl || !runMarkSpot()) return;
+  const M = RUN_MARK_AT, k = RUN_MARK.len * YD / 2, s0 = ddSeed;
+  ctx.save();
+  ctx.translate(M.x - RUN_MARK.back * YL + Math.cos(M.a) * k,M.y + FOOT - 2 + Math.sin(M.a) * k);
+  ctx.rotate(M.a); ctx.scale(k, k);
+  ddSeed = RUN_MARK.seed;   // (one fixed wobble: it never boils with the frame rate; the doodle generator, never the game's random numbers)
+  ddShape(RUN_MARK_PTS, RUN_MARK.col);
+  ddSeed = s0;
+  ctx.restore();
 }
 
 // --- break-tackle & catch animations (Vibe Coding_4.pdf)
@@ -4559,8 +4598,11 @@ function dvBallArms(t, skin, p, bob, tv) {
   const e = smooth01(Math.min(1, p.act.t / Math.max(0.08, p.act.dur * 0.45))), hx = 5 - 3 * e, hy = -8 + bob - 18.5 * e;
   drawArmTo(t, skin, -1, -10.5 + bob, hx - 1.2, hy + 1, 7, 7.5, 1, 4);
   drawArmTo(t, skin, 2, -9 + bob, hx + 1.2, hy - 0.5, 7, 7.5, -1, 4);
-  ctx.save(); ctx.translate(hx + 0.4, hy - 3.6 * e); ctx.rotate(-1.45 * e + TUCK_BALL.tilt * (1 - e)); drawFootball(7 * BALL_HELD * tuckK(tv), 4.5 * BALL_HELD * tuckK(tv), 1, -0.3); ctx.restore();
+  ctx.save(); ctx.translate(hx + 0.4, hy - 3.6 * e);
+  ctx.scale(1 / Math.max(0.25, Math.abs(DV_SQX)), 1 / (Math.max(0.25, DV_SQY) * FIGURE.tall));   // (the dive's roll / foreshortening squash the body, never the ball: it stays the one ball size)
+  ctx.rotate(-1.45 * e + TUCK_BALL.tilt * (1 - e)); const k = heldBallK(tv, hx, hy); drawFootball(7 * BALL_HELD * k, 4.5 * BALL_HELD * k, 1, -0.3); ctx.restore();
 }
+let DV_SQX = 1, DV_SQY = 1;   // (drawPlayer0's dive squash this paint, across / along his body: dvBallArms undoes it on the ball)
 // After a dive lands (any dive: catches, misses, tips, whiffed tackles, a leap that came down off his feet) he skids on his chest
 // (heels kicked up, turf spraying, a scuff behind him) or rolls over once along his body, still going the way he dove; 'back' = came
 // down on his back, legs up. State on the dive's act: post ('skid' | 'roll' | 'back'), pt = s since he landed, rdx/rdy = the roll's extra
@@ -8768,6 +8810,7 @@ function celebPick(q) {
     const r = Math.random() * sum;
     return pool[ws.findIndex(w => r < w)] || pool[0] || null;
   };
+  if (!forced && q.o && q.o.pcrSolo) { const M = pcrSoloPool(q.ev); return M ? from(M) : null; }   // (CAREER: his celebration of a teammate's play: his equipped solo moves only)
   if (!forced && !q.chained && pcrMineP(h)) { const M = pcrCelebPool(q.ev); if (M) return from(M); }   // (a CAREER player: only the moves he owns and has equipped)
   if (q.chained && q.hang) return from((q.ev === 'test' ? CELEB_EVENTS.td : E).moves);   // (after the hanging ball: a ball-less solo move of this event's own pool)
   if (q.chained) return from(Object.assign({}, ...Object.values(CELEB_EVENTS).filter(e => e.cap === E.cap && !e.kick).map(e => e.moves)));   // (a chain's second move: any solo one of that size)
@@ -8790,6 +8833,7 @@ function celebAsk(ev, hero, o) {
   const q = { ev, hero, pri: E.pri, at: clock + CELEB.delay, till: clock + CELEB.delay + (key ? CELEB.keyWait : CELEB.wait), o: o || {}, side, key, own: celebOwn(hero) };
   if (side) { if (!celebSides.some(s => s.hero === hero)) celebSides.push(q); } else celebQ = q;
   celebDownKeep(q, E);
+  if (!side) pcrCelebSide(ev, hero, q);   // (CAREER: a teammate's moment: his own player may celebrate it too, solo, if he asks)
   return true;
 }
 // a pool with a step-over / stand-over move: the downed opponent nearest the hero (the man tackled or the tackler on the turf) stays down for it
@@ -10782,7 +10826,7 @@ function drawArm(t, skin, sx, sy, a, l1, bend, l2, glove = 4.4) {
   ctx.translate(sx, sy); ctx.rotate(a);
   if (DP.lv) dpBox(-1, -2, l1 + 4, 4);                                   // (doodle: the upper arm's pencil edge)
   const g = GEAR_D, gS = g ? gearBit(g, 'sleeve') : 0, gSl = gS === 2 || (gS === 1 && !GEAR_FAR), gC = GEAR.col;
-  const gSk = gSl ? (g & (3 << 8)) === 0 ? t.jersey : (g & (3 << 8)) === (1 << 8) ? gC.black : gC.white : skin, gT = g && !gSl && !plLod ? gearBit(g, 'tat') : 0;   // (arm sleeve over the skin; tattoos only on a bare arm)
+  const gSk = gSl ? (g & (3 << 8)) === 0 ? t.jersey : (g & (3 << 8)) === (1 << 8) ? gC.black : (g & (3 << 8)) === (2 << 8) ? gC.white : t.trim || t.jersey : skin, gT = g && !gSl && !plLod ? gearBit(g, 'tat') : 0;   // (arm sleeve over the skin; tattoos only on a bare arm)
   ctx.fillStyle = gSk;           ctx.fillRect(2, -1.7, l1 + 1, 3.4);    // biceps / triceps
   if (gSl && ((g >> GEAR.bits.sleeveT[0]) & 1) && !plLod) { ctx.fillStyle = 'rgba(30,30,30,0.7)'; for (let i = 0; i < 4; i++) ctx.fillRect(2.7 + i * 0.85, -1.3, 0.35, 2.6); ctx.fillRect(2.4, -0.15, 3.5, 0.35); }   // (CAREER reward: five pencil tally marks on the sleeve)
   if (gT >= 2) { ctx.fillStyle = gC.tat; ctx.fillRect(3.6, -1.2, 1.6, 1.7); ctx.fillRect(5.6, -0.2, 1.3, 1.1); if (l1 > 3.5) ctx.fillRect(3.2 + l1 * 0.75, -1.1, 1, 1.4); }   // (upper-arm tattoo: a few pencil marks a shade darker)
@@ -13000,7 +13044,7 @@ function dpUpperBody(DQ_) {
     const eb = gearBit(GEAR_D, 'eb'), vz = gearBit(GEAR_D, 'visor');
     if (eb === 6) { ctx.fillStyle = GEAR.col.eb; ctx.fillRect(4.5, hy + 0.5, 3, 0.4); ctx.fillRect(4.5, hy + 1.3, 3, 0.4); }   // (two pencil stripes)
     else if (eb) { ctx.fillStyle = GEAR.col.eb; ctx.fillRect(eb === 5 ? 6 : 4.6, hy + 0.7, eb === 3 ? 1.4 : eb === 5 ? 1.5 : 2.8, eb === 2 ? 1.3 : 0.8); }
-    if (vz) { ctx.fillStyle = vz === 2 ? GEAR.col.smoke : vz === 3 ? GEAR.col.tint : GEAR.col.clear; ctx.fillRect(3.5, hy - 1.2, 4.6, 1.9); }
+    if (vz) { ctx.fillStyle = vz === 2 ? GEAR.col.smoke : vz === 3 ? GEAR.col.tint : GEAR.col.clear; ctx.fillRect(3.5, hy - 1.2, 4.1, 2.95); }   // (the whole upper half of the face opening, edge to edge above the cage)
   }
   ctx.restore();
   if (yawCam > 0.75) {   // turned toward the camera: the visor fully shows, and the face fills it (his skin behind the cage, not the shell's colour)
@@ -13009,6 +13053,7 @@ function dpUpperBody(DQ_) {
     ctx.fillStyle = skin; ctx.fillRect(3.5 - 9 * u, hy + 0.5, 4 + 9 * u, 7);
     // the facemask seen head-on: a grid of bars across most of the face (no eyes or mouth drawn)
     const x0 = 3.5 - 9 * u, x1 = 7.5, y0 = hy + 0.5, y1 = hy + 7.5;   // (low on the helmet like the real thing: the shell fills the top half, the mask the bottom)
+    if (GEAR_D) { const vz = gearBit(GEAR_D, 'visor'); if (vz) { ctx.fillStyle = vz === 2 ? GEAR.col.smoke : vz === 3 ? GEAR.col.tint : GEAR.col.clear; ctx.fillRect(x0, y0, x1 - x0, (y1 - y0) / 2); } }   // (GEAR visor head-on: the upper half of the opening, side to side, under the bars)
     ctx.strokeStyle = '#d0d0d0'; ctx.lineWidth = 1.2; ctx.globalAlpha = Math.min(1, u * 1.5);
     // (like the real thing head-on: a brow bar across the top, the eye area open, a mouth bar, two uprights between the bars and a chin bar)
     const ym = y0 + (y1 - y0) * 0.62, xm = (x0 + x1) / 2, w3 = (x1 - x0) / 3;
@@ -13210,7 +13255,7 @@ function bwLook(st, p, k) {   // a blitz walker at his spot (bwWalk's bwA): a mu
 }
 function dpStance(k, stk) { const S = STANCE[k]; let o = DP_STC[k]; if (!o) o = DP_STC[k] = {}; for (const f in S) o[f] = S[f]; o.lean = S.lean * stk; o.sink = S.sink * stk; return o; }
 function drawPlayer0(p) {
-  BALL_HELD = BALL_K / (figK(p) || 1); HB_P = p;
+  BALL_HELD = BALL_K / (figK(p) || 1); HB_P = p; DV_SQX = DV_SQY = 1;
   dpBegin(p);   // (the doodle look's level and this frame's edge offset: see DOODLE_PL)
   const t = p.coach ? celebCoachKit(TEAMS[p.team]) : TEAMS[p.team];   // (the head coach in a celebration: see celebrations)
   if (p.action === 'jump' && p.act && p.act.over === undefined && !(rec && rec.replaying)) p.act.over = overJumpOK(p);
@@ -13251,7 +13296,7 @@ function drawPlayer0(p) {
   const rlA = rlPose(p, ac);   // (rush / block move looks: RL)
   const swim = !rlA && !p.action && p.swimLeft > 0;     // D-lineman's swim: one arm whipping over the blocker's shoulder
   const runPump = !p.hasBall && !p.action && !p.engaged && !(p.swimLeft > 0) && Math.hypot(p.vx || 0, p.vy || 0) > (recs.includes(p) || p === rb || (p === qb && runner !== qb) ? 1.5 : 4) * YD;   // (a receiver slowed coming off a jam / rip still pumps his arms)   // running free: the arms always pump (only the ball carrier keeps his own)
-  const armsOut = !runPump && !armsUp && !oneHand && !stiff && !overShoulder && !cradle && !swim && (locked || (p.reach && reachOn) || (p.reachGoal && p.action === 'down') || (p.action === 'toedrag' && !(p.act && 'was' in p.act)) || p.action === 'wrap' || p.action === 'kneel');
+  const armsOut = !runPump && !armsUp && !oneHand && !stiff && !overShoulder && !cradle && !swim && (locked || (p.reach && reachOn) || (p.reachGoal && p.action === 'down') || (p.action === 'toedrag' && !(p.act && 'was' in p.act)) || p.action === 'wrap' || (p.action === 'kneel' && (p.holding || (p === qb && state === 'kick' && kick && !kick.punt))));   // (a kneel reaches out only as the holder: anyone else keeps his hands in)
   // breaking: quick chatter steps (arms and feet) into a sharp cut, or one big plant on a milder one
   bl2Read(p, lockO, ac);
   if (p.engaged && lockO) { const s = BL2_ST.get(p); if (s) s.le = ac; }   // (block looks: his man, the mode, the punch clock; BL2.m 0 = none / BLOCK_LOOK2 off)
@@ -13329,10 +13374,10 @@ function drawPlayer0(p) {
     ctx.scale(tl.face, 1);   // mirrored the way he launched: no flipping mid-air if he turns his head to the ball
     { const dv = diveLook(p);   // (his look: the body pitches along the arc, nose up leaving the ground, nose down coming in)
       if (dv && !pd && p.act.airT > 0) ctx.rotate(-dv.arch * Math.cos(Math.PI * Math.max(0, Math.min(1, (p.act.at || 0) / p.act.airT))) * (tl.e ?? 1));
-      if (dv && dv.tw != null) ctx.scale(mlTw(1 + (dv.tw - 1) * (pd ? Math.max(0, 1 - (p.act.pt || 0) / 0.3) : (tl.e ?? 1))), 1); }   // (rolled onto his side / chest up in the air, turning flat as he lands)
-    if (tl.fore < 1) ctx.scale(1, tl.fore);
+      if (dv && dv.tw != null) { const k = mlTw(1 + (dv.tw - 1) * (pd ? Math.max(0, 1 - (p.act.pt || 0) / 0.3) : (tl.e ?? 1))); ctx.scale(k, 1); DV_SQX *= k; } }   // (rolled onto his side / chest up in the air, turning flat as he lands)
+    if (tl.fore < 1) { ctx.scale(1, tl.fore); DV_SQY *= tl.fore; }
     if (pd && pd.up) { ctx.rotate(-tl.w * pd.up * tl.face); ctx.translate(0, 6 * pd.up); ctx.scale(1, 1 - 0.3 * pd.up); }   // (slid out of bounds: sitting up)
-    if (pd && pd.tw != null) ctx.scale(pd.tw, 1);   // rolling over along his body
+    if (pd && pd.tw != null) { ctx.scale(pd.tw, 1); DV_SQX *= pd.tw; }   // rolling over along his body
   } else if (lying) { ctx.rotate(p.act.angle + Math.PI / 2); if (fs0 < 0) ctx.scale(-1, 1); }   // (lying keeps the mirror he went down with: facing only decides chest up / down)
   else if (gu2On(p)) gu2Body(p, fs0, layout, sz);   // (side view)
   else if (p.action === 'getup' && p.act.g0) {
@@ -13462,7 +13507,7 @@ function drawPlayer0(p) {
   if (plant) { const k = Math.sin(Math.PI * bage / CUT_ANIM.plant) * gt.cutK; ctx.translate(0, 2 * k); ctx.rotate(-0.28 * k); }   // sits on the plant foot
   const bwK = figBuild(p);   // (build: see FIGURE.build; replaces the old big-men-only widening)
   if (bwK !== 1) ctx.scale(1 + (bwK - 1) * FIGURE.build.body, 1 + (p.big ? 0.08 * bulkOf(p) : 0));
-  const tucked = !(cq && cq.ball) && !(p.refToss > 0) && ball.tucked && (p.hasBall || (p === qb && (runner === qb || sackPlay))) && !(p.action === 'down' && p.act && p.act.reachOut) && !dvBallOut(p) && (!p.action || p.action === 'getup' || (p.action === 'down' && p.hasBall) || falling || (p === qb && sackPlay && p.action === 'down') || p.action === 'juke' || p.action === 'spin' || p.action === 'hurdle' || ((p.action === 'dive' || p.action === 'jump') && p.hasBall && heldTuckK(p, ac) >= 1) || (p.action === 'kneel' && !p.holding));   // (a slide is the two-arm cradle instead)
+  const tucked = !(cq && cq.ball) && !(p.refToss > 0) && ball.tucked && (p.hasBall || (p === qb && (runner === qb || sackPlay))) && !(p.action === 'down' && p.act && p.act.reachOut) && !dvBallOut(p) && (!p.action || p.action === 'getup' || (p.action === 'down' && p.hasBall) || falling || (p === qb && sackPlay && p.action === 'down') || p.action === 'juke' || p.action === 'spin' || p.action === 'hurdle' || ((p.action === 'dive' || p.action === 'jump') && p.hasBall && heldTuckK(p, ac) >= 1) || (p.action === 'kneel' && !p.holding)) || (p.action === 'kneel' && p.hasBall && !p.holding && !armsOut && !(cq && cq.ball));   // (a slide is the two-arm cradle instead; a man on a knee with the ball keeps it tucked)
 
   if (p.action === 'hurdle' && !cq && p.act && p.act.backward && !HURDLE_ST[p.act.style]) ctx.rotate(-0.7 * Math.sin(Math.PI * Math.min(1, p.act.t / p.act.dur)));   // spin-hurdle: goes over leaning backwards
   if (p.action === 'sit') {   // sat down, legs out (slip / jammed down / ankles): eases down and back up, never a one-frame pop
@@ -13578,7 +13623,7 @@ function drawPlayer0(p) {
   const numK = Math.max(0, 1 - tv / FS.numAt);
   if (DP.lv) dpBox(-tw, -9 + bob, tw * 2, 12, true);   // (doodle: the torso's pencil edge)
   if ((GEAR_D & (1 << GEAR.bits.towel[0])) && tv > 0.4 && !plLod) {   // (GEAR towel: off the back of the waistband, under the jersey's hem, swinging with his stride)
-    ctx.save(); ctx.translate(-tw * 0.75, 1.6 + bob); ctx.rotate(0.22 + s * 0.3); ctx.fillStyle = (GEAR_D >> GEAR.bits.towelC[0]) & 1 ? t.trim || GEAR.col.white : GEAR.col.white; ctx.fillRect(-1.3, 0, 2.6, 6.2); ctx.restore();
+    ctx.save(); ctx.translate(-tw * 0.75, 1.6 + bob); ctx.rotate(0.22 + s * 0.3); ctx.fillStyle = (GEAR_D >> GEAR.bits.towelC2[0]) & 1 ? t.trim || GEAR.col.white : (GEAR_D >> GEAR.bits.towelC[0]) & 1 ? t.jersey || GEAR.col.white : GEAR.col.white; ctx.fillRect(-1.3, 0, 2.6, 6.2); ctx.restore();
   }
   ctx.fillStyle = t.jersey;
   ctx.fillRect(-tw, -9 + bob, tw * 2, 12);
@@ -14014,6 +14059,7 @@ function toLocked() { return !!game.toLock && !(tut && tutStep() && tutStep().id
 function callTimeout(cpu = false, defense = false) {   // defense: two players, the defender's side calls it (its timeouts are twoP.to)
   const mine = !cpu && (defense || (aiOff() && !!twoP));
   if ((mine ? twoP.to : game.timeouts) <= 0 || game.over || (rec && rec.replaying)) return;
+  if (!cpu && !defense && pcrToLocked()) return;   // (CAREER: timeouts are his only past the trust milestone)
   if (game.secs <= 0 && state !== 'pre') return;   // time has expired on that play: too late to stop the clock
   if (toLocked()) return;   // (a flag or a timeout already stopped it: never spend one)
   if (SL.on) { slTvWalk(); refSignal('timeout'); }   // (the TV timeout official walks on: looks only; the referee signals it)
@@ -14042,7 +14088,7 @@ let fourthPending = false;
 const PAT_SWITCH_BTN = { x: W / 2 - 160, y: H - BOT_BAR - 62, w: 320, h: 44 };
 function patSwitch() {
   if (state === 'kickoff' && kick && kick.userKo && kick.kickoff && (kick.phase === 'power' || kick.phase === 'target') && ftCan('onside')) return { id: 'onside', label: 'ONSIDE KICK', fill: '#ffd94a' };   // (your mirrored kickoff)
-  if (tut || fourthPending || aiOff() || (rec && rec.replaying)) return null;   // (on defense it's their call, not yours; none during an instant replay)
+  if (tut || fourthPending || aiOff() || (rec && rec.replaying) || pcrCoachCalls()) return null;   // (on defense it's their call, not yours; none during an instant replay; CAREER: the coordinator's, below the fourth-down milestone)
   if (state === 'pre' && patMode === 'two') return { id: 'toPat', label: 'KICK THE PAT INSTEAD (1)', fill: '#2a6fe0' };
   if (state === 'kick' && patMode === 'kick' && kick && kick.phase === 'power') return { id: 'toTwo', label: 'GO FOR TWO INSTEAD (2)', fill: '#ffd94a' };
   if (state === 'kick' && kick && kick.kickoff && kick.phase === 'power' && ftCan('onside')) return kick.onside ? { id: 'regular', label: 'KICK IT DEEP INSTEAD', fill: '#2a6fe0' } : { id: 'onside', label: 'ONSIDE KICK', fill: '#ffd94a' };
@@ -14064,7 +14110,7 @@ function patSwitchClick() {
 // or the game a field goal is available on any down.
 function decisionButtons() {
   const opts = [];
-  if (aiOff()) return opts;
+  if (aiOff() || pcrCoachCalls()) return opts;   // (CAREER: the coordinator decides below the fourth-down milestone)
   if (patMode === 'choose') {
     opts.push({ id: 'pat', label: 'KICK THE PAT (1)', fill: '#2f8f3a', txt: '#fff' }, { id: 'two', label: 'GO FOR TWO (2)', fill: '#ffd94a', txt: '#111' });
     const w = 240, gap = 12, total = 2 * w + gap;

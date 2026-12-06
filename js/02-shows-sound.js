@@ -2592,6 +2592,7 @@ function iconFor(p, text) {
   if (ICON_HIDE.has(text)) return false;
   const b = ICON_TEXT[text];
   if (b && b.k === 'ankle' && p && (p.hasBall || p === runner)) return false;   // (the ball carrier stumbling / slipping isn't announced)
+  if (!b && p && p.team) return false;   // (words with no doodle are never written over a player's head: JARRED LOOSE and the like; the hooks still run)
   return b || null;
 }
 function icoSide(p) {
@@ -2619,7 +2620,7 @@ let ddSeed = 1;
 const ddRand = () => { ddSeed = ddSeed * 16807 % 2147483647; return ddSeed / 2147483647 - 0.5; };
 function ddPath(pts, closed, j) {
   ctx.beginPath();
-  pts.forEach(([x, y], i) => { const X = x + ddRand() * j, Y = y + ddRand() * j; if (i) ctx.lineTo(X, Y); else ctx.moveTo(X, Y); });
+  for (let i = 0; i < pts.length; i++) { const X = pts[i][0] + ddRand() * j, Y = pts[i][1] + ddRand() * j; if (i) ctx.lineTo(X, Y); else ctx.moveTo(X, Y); }   // (index loop: drawn every frame, no closure)
   if (closed) ctx.closePath();
 }
 function ddInk(c) {
@@ -2628,7 +2629,7 @@ function ddInk(c) {
 }
 function ddShape(pts, fill, ink = ddInk(fill), w = 0.09) {
   let x0 = 9, x1 = -9, y0 = 9, y1 = -9;
-  for (const [x, y] of pts) { x0 = Math.min(x0, x); x1 = Math.max(x1, x); y0 = Math.min(y0, y); y1 = Math.max(y1, y); }
+  for (let i = 0; i < pts.length; i++) { const x = pts[i][0], y = pts[i][1]; x0 = Math.min(x0, x); x1 = Math.max(x1, x); y0 = Math.min(y0, y); y1 = Math.max(y1, y); }
   const a = ctx.globalAlpha;
   ctx.save();
   ddPath(pts, true, 0); ctx.clip();
@@ -4268,7 +4269,7 @@ const COLD_SND = {
   crack:    ['audio/crack.mp3', 0.75],    // the sharp lightning strike
   heartbeat: ['audio/heartbeat.mp3', 0.9],   // ONE beat (lub-dub): the caller sets the rhythm
   pencil:   ['audio/pencil.mp3', 0.5],    // 9 s of writing: play a stretch (o.at / o.ms)
-  eraser:   ['audio/eraser.mp3', 0.6],    // 6.5 s of rubbing
+  eraser:   ['audio/eraser.mp3', 0.6],    // 5.8 s of rubbing (starts at once: no silent head)
   tear:     ['audio/tear.mp3', 0.6],      crumple: ['audio/crumple.mp3', 0.55],  flip: ['audio/flip.mp3', 0.55],
   swoosh:   ['audio/swoosh.mp3', 0.5],    riser:   ['audio/riser.mp3', 0.5],     splash: ['audio/splash.mp3', 0.5],
   cheer:    ['audio/cheer3.mp3', 0.9],    press:   ['audio/press.mp3', 0.45],    phone: ['audio/phone.mp3', 0.6],
@@ -4427,7 +4428,7 @@ function playSfx(src, vol, maxMs, fadeMs, fadeInMs = 0, startAt = 0, rate = 1) {
     sfxGain(a, fadeInMs ? 0 : Math.min(1, vol * tr * VOL()));
     const p = a.play();
     if (p && p.catch) p.catch(() => {});
-    const ctl = sfxCtl[src] = a._ctl = { src, a, vol, maxMs, t0: performance.now(), fadeMs: fadeMs, fadeIn: fadeInMs, startAt, rate, tr };
+    const ctl = sfxCtl[src] = a._ctl = { src, a, vol, maxMs, t0: performance.now(), fadeMs: fadeMs, fadeIn: fadeInMs, startAt, rate, tr, sh: 0 };
     sfxLive.add(ctl);
     return ctl;
   } catch (e) { /* no audio available */ }
@@ -4450,16 +4451,17 @@ function sfxTick() {
   for (const ctl of sfxLive) {
     const a = ctl.a;
     if (a._ctl !== ctl) { sfxLive.delete(ctl); continue; }   // (the element was reused for a newer play of this clip)
+    if ((a.ended || a.paused) && !ctl.sh) sndShortChk(ctl, nowT, a.ended ? 'end' : 'stop');
     if (a.ended || a.paused && nowT - ctl.t0 > 400) { sfxLive.delete(ctl); continue; }
     const end = Math.min(ctl.maxMs, isFinite(a.duration) && a.duration > 0 ? (a.duration - ctl.startAt) * 1000 / ctl.rate : ctl.maxMs);
     const e = nowT - ctl.t0;
-    if (e >= end) { a.pause(); sfxLive.delete(ctl); continue; }
+    if (e >= end) { sndShortChk(ctl, nowT, 'max'); a.pause(); sfxLive.delete(ctl); continue; }
     const fin = ctl.fadeIn ? Math.min(1, e / ctl.fadeIn) : 1;          // fade in...
     const fo = Math.min(ctl.fadeMs, end * 0.6);   // (a short clip's fade is never longer than most of it)
     const fout = e > end - fo ? Math.max(0, (end - e) / fo) : 1;   // ...and out
     // (fadeSfx / a re-trigger: told to bow out early, it fades from wherever it is)
     const early = ctl.fadeAt ? Math.max(0, 1 - (nowT - ctl.fadeAt) / ctl.fadeMs2) : 1;
-    if (!early) { a.pause(); sfxLive.delete(ctl); continue; }
+    if (!early) { sndShortChk(ctl, nowT, 'fade'); a.pause(); sfxLive.delete(ctl); continue; }
     // (a louder target is glided up to, never jumped to)
     const dtS = Math.min(0.1, (nowT - (ctl.lastT || nowT)) / 1000);
     ctl.lastT = nowT;
@@ -4468,6 +4470,16 @@ function sfxTick() {
   }
 }
 
+// crowd sounds that stop within SND_SHORT.ms of starting (the online guest's short crowd pops, not reproduced headless): counted on this device with the file,
+// how long it sounded, how it ended and the audio state then, shown on the CROWD line of the FRAME TIMES copy (log = the last few)
+const SND_SHORT = { ms: 250, n: 0, log: [] };
+function sndShortChk(ctl, nowT, why) { ctl.sh = 1; if (nowT - ctl.t0 < SND_SHORT.ms) sndShortNote(ctl.src, nowT - ctl.t0, why); }
+function sndShortNote(src, ms, why) {
+  if (sndChOf(src) !== 'crowd') return;
+  const S = SND_SHORT; S.n++;
+  S.log.push(String(src).replace('audio/', '') + ' ' + Math.round(ms) + 'ms ' + why + ' ' + state + (paused ? ' pz' : '') + (hushed ? ' hush' : '') + (sndQuietNow() ? ' quiet' : '') + (actx ? ' ' + actx.state : '') + (ONL.on ? (ONL.guest ? ' guest' : ' host') : ''));
+  if (S.log.length > 6) S.log.shift();
+}
 // one blast at the end of a play; a play that ends the half or the game gets the long end whistle instead
 let endWhistleAt = -1e9;
 function whistle() { if (performance.now() - endWhistleAt > 5000) playSfx(SFX.whistle, 0.8, 1600, 600, 150); }
@@ -4611,7 +4623,7 @@ function sbufStart(src, vol, maxMs, fadeMs, fadeInMs, startAt, rate, trim = 1) {
     pause() { if (this.paused) return; this.paused = true; try { const t = c.currentTime; g.gain.cancelScheduledValues(t); g.gain.setTargetAtTime(0, t, SBUF.stop); s.stop(t + SBUF.stop * 4); } catch (e) {} } };
   s.onended = () => { a.ended = a.paused = true; try { g.disconnect(); } catch (e) {} };
   sfxPlaying[src] = a;
-  const ctl = sfxCtl[src] = a._ctl = { src, a, vol, maxMs, t0: performance.now(), fadeMs, fadeIn: fadeInMs, startAt, rate, tr: trim };
+  const ctl = sfxCtl[src] = a._ctl = { src, a, vol, maxMs, t0: performance.now(), fadeMs, fadeIn: fadeInMs, startAt, rate, tr: trim, sh: 0 };
   sfxLive.add(ctl);
   return ctl;
 }
@@ -4689,6 +4701,7 @@ function bedEl(h) {
 }
 function bedStop(h) {
   const s = h.src, g = h.g; h.src = null;
+  if (s && actx) { const ms = (actx.currentTime - h.t0) * 1000; if (ms < SND_SHORT.ms) sndShortNote(h.file, ms, 'bed'); }
   if (s) try { const t = actx.currentTime; g.gain.cancelScheduledValues(t); g.gain.setTargetAtTime(0, t, SBUF.stop); s.stop(t + SBUF.stop * 4); } catch (e) {}
 }
 function bedTick() { for (let i = bedQ.length - 1; i >= 0; i--) { const h = bedQ[i]; if (h._p || bedGo(h)) { bedQ[i] = bedQ[bedQ.length - 1]; bedQ.pop(); } } }   // (sfxTick, only while one waits)
@@ -5806,7 +5819,7 @@ function crowdAiTick(dt, target, on, base) {
   if (crowdAmb) for (let i = 0; i < 2; i++) { const b = crowdAmb[i]; if (!b) continue; const c = b._clp || 22000; if (Math.abs(c - ST.lp) > c * 0.03) { b._clp = ST.lp; b.lp(ST.lp >= 21000 ? null : ST.lp, A.fade / 3); } }
   return target;
 }
-const crowdAiLine = () => { const S = CROWD_ST; return `CROWD ${S.scene} e${S.energy.toFixed(2)} m${S.momentum >= 0 ? '+' : ''}${S.momentum.toFixed(2)} t${S.tension.toFixed(2)} pt${S.playTension.toFixed(2)} st${CROWD_CTX.stakes.toFixed(2)}${CROWD_CTX.split ? ' split' : ''}`; };
+const crowdAiLine = () => { const S = CROWD_ST; return `CROWD ${S.scene} e${S.energy.toFixed(2)} m${S.momentum >= 0 ? '+' : ''}${S.momentum.toFixed(2)} t${S.tension.toFixed(2)} pt${S.playTension.toFixed(2)} st${CROWD_CTX.stakes.toFixed(2)}${CROWD_CTX.split ? ' split' : ''}${SND_SHORT.n ? `  SHORT ${SND_SHORT.n}: ${SND_SHORT.log.join(' | ')}` : ''}`; };
 let los, down, lineToGain, nextLos, nextDown, nextLtg;
 let camX = 33 * YD, camY = MID, zoom = 0.3;
 const keys = {}, lastTap = {};

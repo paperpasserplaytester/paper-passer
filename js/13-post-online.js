@@ -1062,6 +1062,7 @@ function postIssue(kind, g) {
   const stories = pickd.map(c => c.st);
   if (!stories.length) { const sl = { team: pTeam(me) }; stories.push(mkStory('off', 'Quiet Week Around the League', 'Not much happened, and the editors are not even sorry.', null, false)); }
   if (kind === 'wk' || kind === 'po') { try { photoAttach(stories, me); } catch (e) { console.warn('post photos', e); } } else PHOTO_PEND = [];   // (this game's pictures)
+  if (pcrOn() && pcr.td && pcr.td.post) { stories.unshift(mkStory('off', pcr.td.post.h, pcr.td.post.b, null, true)); pcr.td.post = null; }   // (a CAREER: the front office's answer to his trade demand)
   const T = seasonTable(), roll = []; const notable = [];
   for (const k of Object.keys(ROSTER)) if (NFL[k]) for (const p of ROSTER[k]) if (p.stars >= 4) notable.push([p, k]);
   for (let i = 0; i < 3 && notable.length; i++) { const [p, k] = rPick(r, notable), sl = snapSlots(snapOf(p, k), { team: pTeam(k) }); roll.push(postFill(rPick(r, RUMORS), sl)); }
@@ -3214,6 +3215,7 @@ function onlMayPoint(guestSide, pt) {   // may this player's pointer act here? B
   if (hit(T.def) || hit(A.def)) return !off;
   if (hit(T.off) || hit(A.off)) return off;
   if (overPauseButton(pt)) return true;
+  if (!guestSide && tipRectAt(pt)) return true;   // (the host's own names / star tips: local holds, whichever side he plays)
   if (onlKickerSets()) return !off;
   if (!off && ['pre', 'drop', 'pocket'].includes(state)) {   // (the defender's tap on one of his men: switching defenders before / just after the snap, also while the offense chooses on 4th down / after a TD)
     const w = screenToWorld(pt);

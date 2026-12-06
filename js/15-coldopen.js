@@ -453,9 +453,17 @@ function coldPrompt(kind, target, opts = {}) {
       cShape(cRound(kx, ky - (on ? 2 * pulse : 0), K, K, 9), on ? `rgba(255,${222 + 20 * pulse | 0},70,1)` : (darkOn() ? '#3a3d45' : RES.bright), 631 + ch.charCodeAt(0), { w: on ? 2.8 : 2 });
       cText(ch, kx + K / 2, ky + K / 2 - (on ? 2 * pulse : 0), K * 0.55, cInk(), { align: 'center', seed: ch.charCodeAt(0), a: on ? 1 : 0.45 });
       if (on && opts.hold) cText('HOLD', kx + K / 2, ky - 14, 14, '#c0392b', { align: 'center', seed: 5 }); };
-    const ox = x - K * 1.5 - g, oy = y - K - g / 2;
-    cap('KeyW', 'W', ox + K + g, oy); cap('KeyA', 'A', ox, oy + K + g); cap('KeyS', 'S', ox + K + g, oy + K + g); cap('KeyD', 'D', ox + 2 * (K + g), oy + K + g);
-    ly = oy + 2 * K + g + 34;
+    if (want.length && !want.some(c => c === 'KeyW' || c === 'KeyA' || c === 'KeyS' || c === 'KeyD')) {   // (a single key: only that cap, SPACE wide)
+      const c = want[0], sp = c === 'Space', kw = sp ? K * 3 : K, ch = sp ? 'SPACE' : c.replace('Key', ''), kx = x - kw / 2, ky = y - K / 2 - 2 * pulse;
+      cShape(cRound(kx + 3, y - K / 2 + 5, kw, K, 9), 'rgba(40,50,90,0.2)', 630, { ink: null });
+      cShape(cRound(kx, ky, kw, K, 9), `rgba(255,${222 + 20 * pulse | 0},70,1)`, 631 + c.charCodeAt(3), { w: 2.8 });
+      cText(ch, x, ky + K / 2, K * (sp ? 0.4 : 0.55), cInk(), { align: 'center', seed: c.charCodeAt(3) });
+      ly = y + K / 2 + 34;
+    } else {
+      const ox = x - K * 1.5 - g, oy = y - K - g / 2;
+      cap('KeyW', 'W', ox + K + g, oy); cap('KeyA', 'A', ox, oy + K + g); cap('KeyS', 'S', ox + K + g, oy + K + g); cap('KeyD', 'D', ox + 2 * (K + g), oy + K + g);
+      ly = oy + 2 * K + g + 34;
+    }
   } else if (kind === 'joystick') {
     const R = opts.r || 56, d = opts.dir || [0, -1], dl = Math.hypot(d[0], d[1]) || 1, u = (t % 1.2) / 1.2, k = u < 0.5 ? cEase(u / 0.5) : 1, kx = x + d[0] / dl * R * 0.62 * k, ky = y + d[1] / dl * R * 0.62 * k;
     cLine(cEll(x, y, R, R, 26), cInk(), 2.6, 640, 1, true);

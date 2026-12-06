@@ -99,6 +99,7 @@ const ROSTER_SPOTS = 16;   // roster spots per side of the ball (8 per page)
 // firstOff = the one-time ROSTER FULL offer's price share (LEAGUE.spotOffer = offered once a franchise, LEAGUE.spotSale = live until bought / LATER: spotCost)
 const SPOT = { cost: 10, max: 24, slide: 0.45, crumple: 0.95, leagueEvery: 2, firstOff: 0.5 };
 const spotsOf = (team, side) => {
+  if (typeof exhibition !== 'undefined' && exhibition && exGuestT(team)) return Math.min(SPOT.max, Math.max(ROSTER_SPOTS, (ROSTER[team] || []).filter(p => OFF_GROUPS.includes(p.group) === (side === 'off')).length));   // (a scrimmage guest: as many spots as it brought, the all-stars up to SPOT.max)
   if (typeof season === 'undefined' || !season || exhibition || !LEAGUE) return ROSTER_SPOTS;
   if (team === season.team) return LEAGUE.spots ? (LEAGUE.spots[side] || ROSTER_SPOTS) : ROSTER_SPOTS;
   const x = LEAGUE.aiSpots && LEAGUE.aiSpots[team];
@@ -2933,6 +2934,7 @@ const leaveEdge = () => ownEdge() + (offHomeTop() ? -1 : 1) * 16 * YD;   // (a m
 // who ends up where: put the players back where they were and have them run to the new spots
 function fmRun(snap) {
   for (const s of snap) {
+    if (oo && oo.bench.includes(s.p)) continue;   // (a 1v1 stage's parked men stay parked: ooPark puts them back every step, a jog would never end)
     if (s.p.team === 'def' && typeof udCtl === 'function' && udCtl(s.p) && DEF_INPUT.slice(0, 8).some(k => dkeys[k])) { s.p.x = s.x; s.p.y = s.y; continue; }   // (an audible never drags your defender back to his spot while you're steering him)
     const to = { x: s.p.x, y: s.p.y }; if (Math.hypot(to.x - s.x, to.y - s.y) < 0.3 * YD) continue; s.p.fmTo = to; s.p.x = s.x; s.p.y = s.y; }
 }
@@ -3068,7 +3070,7 @@ function audible() {
 function snap(run = false) {
   if (pcrRunCall()) run = true;   // (CAREER: the coordinator called a run, whoever snaps it)
   if (!run && oo && oo.cfg && oo.cfg.kind === 'rb' && state === 'pre') { handoff(); return; }   // (1v1 RB vs LB is only ever a run play)
-  if (fmBusy()) return;   // (everyone has to be set first: a formation change is still being run)
+  if (fmBusy() || pcrSnapHeld()) return;   // (everyone has to be set first: a formation change is still being run; a Career lesson is still being read)
   sideCheck('snap'); game.toLock = false;   // (timeouts open again)
   // no play may start with 0:00 on the clock (only a try after a score)
   if (game.secs <= 0 && patMode === null && !tut && !game.over) { checkQuarterEnd(); if (game.pendingQuarter || game.over) return; }
@@ -3313,5 +3315,5 @@ function runBlockRoll(r, sy, dk) {
   const deK = r.role !== 'DE' ? 1 : win === 'slow' ? DE_MID.runSlow : B.sh[win] <= 0 ? DE_MID.runT : 1;   // (DE_MID: an end doesn't take forever to get off a run block)
   r.shedAt = clock + (t[0] + Math.random() * t[1]) * deK;
 }
-const RUN_HELP ='WASD / IJKL / arrows run  2xW/2xS juke  V dive  R spin  hold Q stiff arm  hold C truck  hold G protect';
+const RUN_HELP ='WASD / IJKL / arrows run  double-tap W or S juke  V dive  R spin  hold Q stiff arm  hold C truck  hold G protect';
 

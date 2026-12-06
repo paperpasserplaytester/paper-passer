@@ -409,17 +409,17 @@ function ftPathClick(p) {
 function vetCareerGo() {   // VETERAN: everything open, straight to the home screen, one "same settings?" card
   career.quick = false; career.hire = career.hire || 'surprise';
   careerStart(); career.tutOff = true; career.unlockAll = true; career.ftSkip = true; LEAGUE.ft = null;
-  if (curSlot === null) return;   // (every slot full: the save picker is up first)
-  tutPrompt = 'same'; autosaveSoon();
+  if (curSlot === null && !slotPend) return;   // (every slot full: the save picker is up first)
+  tutPrompt = 'same';
 }
 function firstCareerGo() {
   for (const [k, v] of Object.entries(QS_REC)) if (k !== 'tours' && k !== 'simDefense') SETTINGS[k] = v;   // (field tutorial: the defense card asks it in the game) (the recommended answers: the questions themselves come after the first game)
   saveSettings();
   career.quick = false; career.hire = career.hire || 'surprise';
   careerStart(); career.tutOff = false;
-  if (curSlot === null) return;   // (every slot full: the save picker is up, the normal hiring card follows)
+  if (curSlot === null && !slotPend) return;   // (every slot full: the save picker is up, the normal hiring card follows)
   LEAGUE.firstRun = 'game'; tutPrompt = null;
-  if (campsOn() && campN() === 1 && campOpen()) { autosaveSoon(); return; }   // (camp 1 first: campEnd takes him onto the field once it is finished or skipped)
+  if (campsOn() && campN() === 1 && campOpen()) return;   // (camp 1 first: campEnd takes him onto the field once it is finished or skipped)
   ftGame1();
 }
 function ftGame1() { seasonMatch(); results.screen = 'matchup'; simMode = 'none'; reset(); }   // (as PLAY on the matchup screen: onto the field for game 1)
@@ -604,7 +604,7 @@ function ftSpec() {   // this step's prompt (false = none)
   if (state === 'pre' && !aiOff() && patMode == null && !(rec && rec.replaying)) {
     const h = ftRunHead();   // (step by step: before the snap only the run, the hand ON the back; the move itself is cued live as the tackler closes)
     if (h && rb && (F.runAsk || 0) < FIELD_TUT.runAsk * 2) { ftShow('run:' + h, false, rb, 'press', 'press', coldTouch() ? 'TAP HIM' : 'CLICK HIM', coldTouch() ? 'Tap your back to run it' : 'Click your back to run it'); FT.tap = 'press'; return true; }
-    if (ftLeft('run') && F.g === 1 && (F.runAsk || 0) < FIELD_TUT.runAsk && rb) { ftShow('run', false, rb, 'press', 'press', coldTouch() ? 'TAP HIM' : 'CLICK HIM', 'Try a run! Tap your back'); FT.tap = 'press'; return true; }
+    if (ftLeft('run') && F.g === 1 && (F.runAsk || 0) < FIELD_TUT.runAsk && rb) { ftShow('run', false, rb, 'press', 'press', coldTouch() ? 'TAP HIM' : 'CLICK HIM', 'The arrow is your hole'); FT.tap = 'press'; return true; }
   }
   // the run moves: cued as the first tackler closes (on any carry: no run is forced)
   if (FT.play && !aiOff() && FT_RUN.includes(FT.play) && moveDidSince(FT.play, 0)) { ftDone(FT.play); FT.play = null; return false; }   // (the move started this play: a tap, a swipe, one that ended in the tackle all count)
@@ -1198,7 +1198,8 @@ function ftNoteTake() {   // the live note takes the screen (FT.dN) once the not
 }
 function campSnapShow(C, R) {   // his snap: the hand / cursor ON the man to press (a throw = the press that starts the drag; a run = a click on the back)
   const run = R.set === 'run', t = coldTouch(); FT.step = ''; delete FT.bs.camp; FT.bf = '';
-  ftShow('camp:' + C.id + ':s', false, run ? rb : qb, run ? 'press' : 'drag', run ? 'press' : 'drag', run ? 'RUN' : 'SNAP', run ? (t ? 'Tap your back to run' : 'Click your back to run') : 'Drag back anywhere behind the line');
+  const hole = run && C.id === 'run';   // (the run lesson: the coach's note points at the hole marker, the label over the hand still says press your back)
+  ftShow('camp:' + C.id + ':s', false, run ? rb : qb, run ? 'press' : 'drag', run ? 'press' : 'drag', hole ? (t ? 'TAP HIM' : 'CLICK HIM') : run ? 'RUN' : 'SNAP', hole ? 'The arrow is your hole' : run ? (t ? 'Tap your back to run' : 'Click your back to run') : 'Drag back anywhere behind the line');
   FT.tap = run ? 'press' : 'drag'; FT.tdx = run ? 0 : -MIRROR * GHOST.dragPx; ftBoard(FT.sf); if (!run || C.id === 'run') campDemo(C);   // (a run move: first just the run, the move is shown when the tackler comes)
 }
 function campDemo(C) { if (state === 'pre' && GHOST_DEMOS[C.id] && (C.tries === 1 || GHOST.replayOnMiss)) { FT.dmId = C.id; FT.dmT0 = uiNow(); } }   // (the ghost performs the rep's move once on the board before his turn)
@@ -1529,8 +1530,8 @@ function careerStart() {   // the questionnaire's START SEASON: a new franchise
   career.setupDone = true;
   results.screen = 'home';
   tutPrompt = 'coach';
-  autoAssignSlot();   // (always its own new slot; every slot full = the save screen opens so you pick one to replace)
-  if (curSlot === null) { slotUI = { mode: 'save', scroll: 0, confirm: null }; note('SLOTS FULL: PICK ONE TO SAVE YOUR NEW FRANCHISE'); }
+  slotPend = slotMetas().some(m => !m);   // (a free slot waits for the first real save: a franchise never played keeps none; every slot full = the save screen opens so you pick one to replace)
+  if (!slotPend) { slotUI = { mode: 'save', scroll: 0, confirm: null }; note('SLOTS FULL: PICK ONE TO SAVE YOUR NEW FRANCHISE'); }
   ftCareer();   // (field tutorial: forced the first time ever, a choice afterwards)
 }
 // the first team: your hiring preference (career.hire: fav / rebuild / contender / surprise), held to the weaker half if your origin says so (job 'weak')
@@ -1596,7 +1597,7 @@ const TOUCH_TUT_FIX = [   // lessons whose wording changes on a phone (the remov
   [/While blocked: A or D toward the blocker and QB to bull rush, \{up\} or \{down\} to swim/, 'While blocked: push the stick toward the blocker and QB to bull rush, up or down to swim'],
   [/press \{spin\}/, 'draw a circle with a finger'],
 ];
-const tutText = s => TOUCH ? TOUCH_TUT_FIX.reduce((t, [re, to]) => t.replace(re, to), s).replace(/\{(\w+)\}/g, (m, id) => TOUCH_TUT[id] || m).replace(/\b(?:press|hold) (swipe|tap)/g, '$1') : s.replace(/\{(\w+)\}/g, (m, id) => id === 'move' ? (['up', 'left', 'down', 'right'].some(k => SETTINGS.binds && SETTINGS.binds[k]) ? ['up', 'left', 'down', 'right'].map(boundKey).join(' ') : 'WASD') : BIND_ACTIONS.some(a => a[0] === id) ? boundKey(id) : m);
+const tutText = s => TOUCH ? TOUCH_TUT_FIX.reduce((t, [re, to]) => t.replace(re, to), s).replace(/\{(\w+)\}/g, (m, id) => TOUCH_TUT[id] || m).replace(/\b(?:press|hold) (swipe|tap)/g, '$1') : s.replace(/\{(\w+)\}/g, (m, id) => id === 'move' ? (['up', 'sprint', 'down', 'right'].some(k => SETTINGS.binds && SETTINGS.binds[k]) ? ['up', 'sprint', 'down', 'right'].map(boundKey).join(' / ') : 'WASD') : BIND_ACTIONS.some(a => a[0] === id) ? boundKey(id) : m);
 // (TUT_STEPS = the steps: a text table in js/00-text.js)
 // the same steps with touch wording (shown instead of a step's text on a phone / tablet): swipes and the on-screen buttons only
 const TUT_MOBILE = {
@@ -1604,10 +1605,10 @@ const TUT_MOBILE = {
   bullet: 'Tap the joystick side: a bullet. Hit the slant.',
   jumpcatch: 'Throw, then swipe UP to leap.',
   divecatch: 'Throw low, then swipe DOWN to dive.',
-  onehand: 'In the air, swipe BACK: one hand.',
-  runcatch: 'In the air, swipe FORWARD to run.',
+  onehand: 'Ball in the air? Swipe BACK for a one-hand grab.',
+  runcatch: 'Ball in the air? Swipe FORWARD to catch on the run.',
   pocket: 'Slide with the joystick, then throw.',
-  scramble: 'Run past the line with the joystick.',
+  scramble: 'Aim behind you to tuck it. Run past the line of scrimmage.',
   run: 'Tap the RB. Steer. Gain 5 yards.',
   sprint: 'Hand off and go. Sprinting is automatic.',
   juke: 'Swipe UP or DOWN at the defender.',
@@ -1767,6 +1768,32 @@ const tipLH = () => 30;
 const TIP_FONT = 22;   // the lesson text's size
 let tutResetBtn = null;      // (touch) the RESET button's screen rect, next to SKIP
 let tutSkipBtn = null;       // the SKIP button's screen rect (set while the card shows a step)
+// the tutorial card's RESET / SKIP: torn paper scraps with a coloured top strip; a hovered one lifts and its mark moves (RESET's arrow turns, SKIP's arrows slide)
+const TUT_CARD_BTN = { w: 108, h: 38, gap: 10, font: 18, lift: 3, ease: 0.25, col: { reset: '#e0a43a', skip: '#3d8fd6' } };
+const TUT_BTN_HOV = { reset: 0, skip: 0 };   // (eased hover, looks only)
+function tutCardBtn(r, label, k, scr) {
+  const B = TUT_CARD_BTN, over = !!(hoverPt && inBtn(hoverPt, scr)), t = performance.now() / 1000;
+  const hv = TUT_BTN_HOV[k] += ((over ? 1 : 0) - TUT_BTN_HOV[k]) * B.ease, up = B.lift * hv;
+  ctx.save();
+  ctx.save(); ctx.translate(2 + up, 3 + up); tornPath(r); ctx.fillStyle = 'rgba(0,0,0,0.28)'; ctx.fill(); ctx.restore();
+  ctx.translate(0, -up);
+  tornPath(r); ctx.fillStyle = over ? '#fff7d6' : '#fffdf4'; ctx.fill(); ctx.strokeStyle = RES.line; ctx.lineWidth = 2; ctx.stroke();
+  ctx.save(); tornPath(r); ctx.clip(); ctx.fillStyle = B.col[k]; ctx.fillRect(r.x, r.y, r.w, 6); ctx.restore();
+  const cy = r.y + r.h / 2 + 2, ix = r.x + 20;
+  ctx.strokeStyle = B.col[k]; ctx.fillStyle = B.col[k]; ctx.lineWidth = 3; ctx.lineCap = 'round';
+  if (k === 'reset') {   // (a circular arrow, turning while hovered)
+    const a0 = hv * t * 6; ctx.beginPath(); ctx.arc(ix, cy, 8, a0, a0 + 4.6); ctx.stroke();
+    const ex = ix + Math.cos(a0 + 4.6) * 8, ey = cy + Math.sin(a0 + 4.6) * 8, ta = a0 + 4.6 + Math.PI / 2;
+    ctx.beginPath(); ctx.moveTo(ex + Math.cos(ta) * 5, ey + Math.sin(ta) * 5); ctx.lineTo(ex + Math.cos(ta - 2.3) * 5, ey + Math.sin(ta - 2.3) * 5); ctx.lineTo(ex + Math.cos(ta + 2.3) * 5, ey + Math.sin(ta + 2.3) * 5); ctx.fill();
+  } else {   // (two chevrons that run forward, faster while hovered)
+    const o = ((t * (1 + 2 * hv)) % 1) * 6;
+    for (let i = 0; i < 2; i++) { const cx = r.x + r.w - 26 + i * 8 + o - 3; ctx.globalAlpha = 1 - (o / 6) * (i ? 1 : 0.4); ctx.beginPath(); ctx.moveTo(cx - 4, cy - 7); ctx.lineTo(cx + 3, cy); ctx.lineTo(cx - 4, cy + 7); ctx.stroke(); }
+    ctx.globalAlpha = 1;
+  }
+  ctx.fillStyle = RES.line; ctx.font = `bold ${B.font}px monospace`; ctx.textAlign = 'center'; ctx.textBaseline = 'middle';
+  ctx.fillText(label, k === 'reset' ? r.x + r.w / 2 + 10 : r.x + r.w / 2 - 10, cy);
+  ctx.restore();
+}
 function drawTutorial() {
   const st = tutStep(), w = 900, x = W / 2 - w / 2;
   let y = 0;   // (set below once the height is known: the card sits at the bottom of the screen)
@@ -1810,17 +1837,11 @@ function drawTutorial() {
     ctx.fillStyle = RES.dim; ctx.font = 'bold 15px monospace';
     const shown = TUT_STEPS, at = shown.indexOf(st);
     ctx.fillText(`TUTORIAL  ${at + 1} / ${shown.length}`, x + 90, y + 24);
-    const sk = { x: x + w - 96, y: y + 14, w: 80, h: 26 };   // SKIP: top right of the card
-    ctx.fillStyle = '#e8e2cc'; ctx.fillRect(sk.x, sk.y, sk.w, sk.h); ctx.strokeStyle = RES.line; ctx.lineWidth = 2; ctx.strokeRect(sk.x, sk.y, sk.w, sk.h);
-    ctx.fillStyle = RES.line; ctx.font = 'bold 15px monospace'; ctx.fillText('SKIP ▸', sk.x + sk.w / 2, sk.y + sk.h / 2 + 1);
-    tutSkipBtn = { x: W / 2 + (sk.x - W / 2) * tipK(), y: y + (sk.y - y) * tipK(), w: sk.w * tipK(), h: sk.h * tipK() };
-    tutResetBtn = null;
-    if (TOUCH) {   // phones: RESET sits next to SKIP (the keyboard's Backspace starts the step over)
-      const rs = { x: sk.x - 98, y: sk.y, w: 86, h: sk.h };   // (left of SKIP, in the top row: the lesson text never reaches it)
-      ctx.fillStyle = '#e8e2cc'; ctx.fillRect(rs.x, rs.y, rs.w, rs.h); ctx.strokeStyle = RES.line; ctx.lineWidth = 2; ctx.strokeRect(rs.x, rs.y, rs.w, rs.h);
-      ctx.fillStyle = RES.line; ctx.font = 'bold 15px monospace'; ctx.fillText('RESET', rs.x + rs.w / 2, rs.y + rs.h / 2 + 1);
-      tutResetBtn = { x: W / 2 + (rs.x - W / 2) * tipK(), y: y + (rs.y - y) * tipK(), w: rs.w * tipK(), h: rs.h * tipK() };
-    }
+    const B = TUT_CARD_BTN, sk = { x: x + w - 14 - B.w, y: y + 10, w: B.w, h: B.h };   // SKIP: top right of the card
+    const rs = { x: sk.x - B.gap - B.w, y: sk.y, w: B.w, h: B.h };   // RESET, left of SKIP on every device: starts the step over (in the top row: the lesson text never reaches it)
+    const scr = r => ({ x: W / 2 + (r.x - W / 2) * tipK(), y: y + (r.y - y) * tipK(), w: r.w * tipK(), h: r.h * tipK() });
+    tutSkipBtn = scr(sk); tutResetBtn = scr(rs);
+    tutCardBtn(rs, 'RESET', 'reset', tutResetBtn); tutCardBtn(sk, 'SKIP', 'skip', tutSkipBtn);
     const xw = tutXwOpen(x, y - 30, w, h);   // (a new step's lines are written in behind an eraser)
     ctx.fillStyle = ok ? '#2f8f3a' : RES.line; ctx.font = 'bold 28px monospace';
     ctx.fillText(ok ? `✓ ${st.title}  -  NICE!` : st.title, x + w / 2, y + 30);
@@ -2247,7 +2268,7 @@ const layW = () => document.documentElement.classList.contains('rot') ? (ROT_W |
 function phoneLine() {   // (FRAME TIMES hold-to-copy: the page's geometry on this device)
   const I = safeInsets(), vv = window.visualViewport, r = canvas.getBoundingClientRect(), ios = (navigator.userAgent.match(/OS (\d+)[_.](\d+)/) || []).slice(1).join('.');
   let dm = '?'; try { dm = ['fullscreen', 'standalone', 'minimal-ui', 'browser'].find(m => matchMedia('(display-mode: ' + m + ')').matches) || '?'; } catch (e) {}
-  return `PHONE inner ${innerWidth}x${innerHeight}  vv ${vv ? Math.round(vv.width) + 'x' + Math.round(vv.height) + '@' + Math.round(vv.offsetLeft) + ',' + Math.round(vv.offsetTop) : '-'}  screen ${screen.width}x${screen.height}  dpr ${window.devicePixelRatio}  safe t${I.t} r${I.r} b${I.b} l${I.l}  standalone ${navigator.standalone === undefined ? '-' : navigator.standalone}  mode ${dm}  rot ${document.documentElement.classList.contains('rot') ? 1 : 0} T${ROT_T} W${ROT_W}  edge ${PHONE_TEST.edge}  canvas css ${r.left.toFixed(1)},${r.top.toFixed(1)} ${r.width.toFixed(1)}x${r.height.toFixed(1)} px ${canvas.width}x${canvas.height}  iOS ${ios || '-'}  ${(1000 / Math.max(1, rafLo)).toFixed(1)}Hz`;
+  return `PHONE inner ${innerWidth}x${innerHeight}  vv ${vv ? Math.round(vv.width) + 'x' + Math.round(vv.height) + '@' + Math.round(vv.offsetLeft) + ',' + Math.round(vv.offsetTop) : '-'}  screen ${screen.width}x${screen.height}  dpr ${window.devicePixelRatio}  safe t${I.t} r${I.r} b${I.b} l${I.l}  standalone ${navigator.standalone === undefined ? '-' : navigator.standalone}  mode ${dm}  rot ${document.documentElement.classList.contains('rot') ? 1 : 0} T${ROT_T} W${ROT_W}  wide ${layW()}x${layH()} pad ${PAD} cssw ${canvas.style.width || '-'}  edge ${PHONE_TEST.edge}  canvas css ${r.left.toFixed(1)},${r.top.toFixed(1)} ${r.width.toFixed(1)}x${r.height.toFixed(1)} px ${canvas.width}x${canvas.height}  iOS ${ios || '-'}  ${(1000 / Math.max(1, rafLo)).toFixed(1)}Hz`;
 }
 function layRect(el) {
   if (!document.documentElement.classList.contains('rot')) return el.getBoundingClientRect();
@@ -2336,6 +2357,9 @@ window.addEventListener('pointerup', e => {
   const held = HSK.at; HSK.f = null; HSK.at = 0;
   if (!F.zone && held && !F.moved) hsTapAt({ x: F.x, y: F.y });   // (touch: a short tap = NEXT, as before)
 }, true);
+for (const ev of ['pointercancel', 'lostpointercapture']) window.addEventListener(ev, e => { const F = HSK.f; if (F && F.id === e.pointerId) { HSK.f = null; HSK.at = 0; } }, true);   // (a cancelled finger: no tap, no skip)
+const hsTouchGone = e => { const F = HSK.f; if (!F || e.touches.length) return; setTimeout(() => { if (HSK.f === F) { HSK.f = null; HSK.at = 0; } }, 0); };   // (phones lose pointerups: the last finger off ends the hold, after the pointerup had its turn)
+window.addEventListener('touchend', hsTouchGone, true); window.addEventListener('touchcancel', hsTouchGone, true);
 window.addEventListener('keyup', e => { if (e.code === 'Escape' && HSK.at && !HSK.f) HSK.at = 0; }, true);
 // A finger on a menu / canvas button: holding it is the mouse's hover (the lift), and the tap is the click, which now happens on the RELEASE (the button
 // presses in for a moment, then the click goes through and it springs back). A finger that drags (a slider, a scrolling list) gets its press at once, at the spot it landed.
@@ -2429,7 +2453,7 @@ canvas.addEventListener('pointerdown', e => {
   if (slotUI) { if (e.button === 0) { const p = pointerPos(e); if (e.pointerType === 'touch' && !slotUI.confirm && inSlotView(p)) slotDragStart(e, p); else slotClick(p); } return; }   // (a finger on the list: drag to scroll, a still tap picks the row on the release)
   if (settingsOpen) { if (e.button === 0) settingsClick(pointerPos(e)); return; }
   if (HT && !hl) { if (e.button === 0) hsNext(); return; }   // (a halftime card: a click = NEXT; skipping is a hold: HSK)
-  if (e.button === 0 && !paused && !showKeys && (!results || hlFront()) && !hlDel && tipClick(pointerPos(e))) { pressAt = 0; replayLeft = null; return; }   // (the tips first, before snaps / aims / clip skips / the replay's slow-motion hold)
+  if (e.button === 0 && !paused && !showKeys && (!results || hlFront()) && !hlDel && !ONL.fromGuest && tipClick(pointerPos(e))) { pressAt = 0; replayLeft = null; return; }   // (the tips first, before snaps / aims / clip skips / the replay's slow-motion hold)
   if (hlFront()) {   // watching the highlights: the bar's buttons, else the replay's own mouse controls (hold = slow motion, right-drag = look around)
     const p = pointerPos(e);
     if (hlDel) { if (e.button === 0) hlDelClick(p); return; }   // (the delete card is up)
@@ -2440,7 +2464,7 @@ canvas.addEventListener('pointerdown', e => {
   }
   if (results) {   // CONTINUE / PLAY (and SIM GAME on the matchup screen)
     if (homeLeave) {   // the ARE YOU SURE box on the franchise home screen
-      if (e.button === 0) { const q = pointerPos(e); if (inBtn(q, LEAVE_YES)) { homeLeave = false; results.screen = 'start'; if (season && !exhibition && !tut && !ONL.on) saveSoon(); else syncSoon(); } else if (inBtn(q, LEAVE_NO)) homeLeave = false; }
+      if (e.button === 0) { const q = pointerPos(e); if (inBtn(q, LEAVE_YES)) { homeLeave = false; results.screen = 'start'; if (season && !exhibition && !tut && !ONL.on) saveSoon(); else syncSoon(); pcrForm = null; } else if (inBtn(q, LEAVE_NO)) homeLeave = false; }
       return;
     }
     if (tour && !(e.button === 0 && tourClick(pointerPos(e)) === 'pass')) return;   // (a `do` step's lit rects take the click: it falls through to the screen below)
@@ -2461,7 +2485,7 @@ canvas.addEventListener('pointerdown', e => {
     if (e.button === 0 && results.screen === 'home' && !tutPrompt && !teamPick && devOn() && DEV.homeClick(pointerPos(e))) return;   // (dev build: EDIT)
     if (e.button === 0 && results.screen === 'home' && !tutPrompt && !teamPick && season && unlOn('sched') && inBtn(pointerPos(e), SCHED.btn)) { lgvOpen(); return; }   // (SCHEDULE: the league screen)
     if (e.button === 0 && results.screen === 'home' && !tutPrompt && !teamPick && unlOn('sched') && awhClick(pointerPos(e))) return;
-    if (e.button === 0 && results.screen === 'home' && !tutPrompt && !teamPick) { const pp = pointerPos(e); if (pp.x >= 1150 && pp.x <= 1260 && pp.y >= 22 && pp.y <= 64) { yearCal = !yearCal; try { localStorage.setItem('pocketPasser.yearCal', yearCal ? '1' : '0'); } catch (err) {} return; } }
+    if (e.button === 0 && results.screen === 'home' && !tutPrompt && !teamPick) { if (homeYearClick(pointerPos(e))) return; }
     if (e.button === 0 && results.screen === 'home' && postOn() && unlOn('sched') && inBtn(pointerPos(e), HOME_POST)) { postOpen(); return; }
     if (e.button === 0 && results.screen === 'home' && unlOn('roster') && inBtn(pointerPos(e), HOME_BTNS[2])) { results.screen = 'roster'; rosterView.page = 0; rosterView.sel = null; if (rosterView.side === 'upg') rosterView.side = rosterUI.side; rosterReturn = null; return; }
     if (e.button === 0 && results.screen === 'home') {
@@ -2522,7 +2546,7 @@ canvas.addEventListener('pointerdown', e => {
   if (tut && !paused && !showKeys && e.button === 0 && !overPauseButton(pointerPos(e))) {
     if (!tutStep()) { if (season && LEAGUE && !LEAGUE.tutPaid) { LEAGUE.tutPaid = 1; LEAGUE.coins += TUT_BONUS; payToFly += TUT_BONUS; } endTutorial(); return; }                             // tutorial complete: any click heads home
     if (tutSkipBtn && inBtn(pointerPos(e), tutSkipBtn)) { tut.passed = true; tutNext(); return; }   // SKIP: on to the next part
-    if (tutResetBtn && inBtn(pointerPos(e), tutResetBtn)) { tut.passed = false; aim = null; reset(); return; }   // RESET (touch): start this step over, like Backspace
+    if (tutResetBtn && inBtn(pointerPos(e), tutResetBtn)) { tut.passed = false; aim = null; reset(); return; }   // RESET: start this step over
     if (tut.passed || state === 'done') { if (state === 'done' && !playSettled()) return; tutNext(); return; }   // any click: the next play
   }
   if (showKeys) {
@@ -2545,7 +2569,7 @@ canvas.addEventListener('pointerdown', e => {
     const p = pointerPos(e), hit = b => p.x >= b.x && p.x <= b.x + b.w && p.y >= b.y && p.y <= b.y + b.h;
     if (pauseSim && state !== 'sim' && !tut) {   // the sim screen
       if (e.button === 0 && hit(PAUSE_MENU.back)) pauseSim = false;
-      else if (e.button === 0) { const s = PAUSE_MENU.sims.find(b => hit(b) && simAvailable(b.id)); if (s) { pauseSim = false; if (rec && rec.replaying) endReplay(); simAhead(s.id); } }   // (a sim never runs with a tape's teams on)
+      else if (e.button === 0) { const s = pmSims().find(b => hit(b) && simAvailable(b.id)); if (s) { pauseSim = false; if (rec && rec.replaying) endReplay(); simAhead(s.id); } }   // (a sim never runs with a tape's teams on)
     }
     else if (resetAsk) {   // "reset this game?": YES (the reset spot) or NO (resume's)
       if (e.button === 0 && hit(PAUSE_MENU.reset)) { if (resetAsk === 'leave') leaveGame(); else if (exhibition && (exhibition.test || exhibition.ov) && exhibition.testId) { resetAsk = false; paused = false; patMode = null; patNext = false; fourthPending = false; kickoffNext = false; pendingSim = null; startTest(exhibition.testId); } else { resetAsk = false; goalsReset(); patMode = null; patNext = false; fourthPending = false; kickoffNext = false; pendingSim = null; newGame(); reset(); paused = false; } }   // (a decision screen open when you reset (4th down, the point after) goes away) fresh game, 0-0 (or LEAVE GAME: the matchup screen); test mode: the very situation it started in
@@ -2607,7 +2631,6 @@ canvas.addEventListener('pointerdown', e => {
     if (e.button === 0) { if (state === 'pre' && !tut && !campLive() && inBtn(pointerPos(e), AUDIBLE_BTN)) defAudible(); else defClick(pointerPos(e)); }
     return;
   }   // (their offense is the computer's: a click picks your defender)
-  if (pcrLive() && e.button === 0 && pcrTutDown(e, pointerPos(e))) return;   // (CAREER tutorial: a press held on the note skips it)
   if (pcrWrAny() && (state === 'pre' || PCR_LIVE.has(state)) && e.button === 0 && pcrWrDown(e, pointerPos(e))) return;   // (CAREER receiver: a tap = E, CALL FOR IT, your route; acted on at its release)
   if (state === 'done' && game && game.penQ && !(rec && rec.replaying)) { if (e.button === 0) penClick(pointerPos(e)); return; }   // (the accept / decline card, nothing else until it's settled)
   if (e.button === 0 && iceOpen() && inBtn(pointerPos(e), pvpTO().def)) { iceKick(false); return; }   // (two players: the defense ices the kicker)
@@ -2646,7 +2669,7 @@ canvas.addEventListener('pointerdown', e => {
       return;
     }
     if (STOP_SIM_BTN.x !== undefined && inBtn(p, STOP_SIM_BTN)) { stopSim(); return; }
-    if (PCR_SIM_BTN.x !== undefined && inBtn(p, PCR_SIM_BTN)) { pcr.g.cont = true; if (sim) sim.timer = 0; return; }   // (CAREER: CONTINUE runs the box fast to your next snap)
+    if (PCR_SIM_BTN.x !== undefined && inBtn(p, PCR_SIM_BTN) && !pcrTutLock()) { pcr.g.cont = true; if (sim) sim.timer = 0; return; }   // (CAREER: CONTINUE runs the box fast to your next snap)
     if (simFast) return;   // fast-forwarding: let it run
     const s = SIM_BOX_BTNS.find(b => b.x !== undefined && inBtn(p, b) && simAvailable(b.id));
     if (s) simAhead(s.id); else { simAdvance(); if (sim) { sim.quick = true; sim.timer = SIM_QUICK; } }   // (a click speeds the rest of this drive up)
@@ -2657,9 +2680,10 @@ canvas.addEventListener('pointerdown', e => {
   if (state === 'done') { if (!playSettled() || (bannerUp() && rec && rec.frames.length && !rec.played && replayWanted())) return; if (rec && rec.frames.length && !rec.played && !game.fastRunoff && replayWanted()) { startReplay(); rec.fromClick = true; } else proceed(); return; }
   if (state === 'pre') {
     const b = AUDIBLE_BTN;
-    if (p.x >= b.x && p.x <= b.x + b.w && p.y >= b.y && p.y <= b.y + b.h && ftLet('aud')) { audible(); ftHit('aud'); return; }
-    { const f = clickedFB(p), w0 = screenToWorld(p); if (f && (!inCircle(p, qb) || Math.hypot(w0.x - f.x, w0.y - f.y) < Math.hypot(w0.x - qb.x, w0.y - qb.y))) { fbCarry(f); handoff(); return; } }   // (the fullback's RUN ring: he carries it; overlapping the QB's ring, the nearer man wins)
-    if (clickedRB(p) && (!inCircle(p, qb) || rbCloser(p))) { handoff(); return; }   // (where the two rings overlap: the run play, unless the click is nearer the QB)
+    if (p.x >= b.x && p.x <= b.x + b.w && p.y >= b.y && p.y <= b.y + b.h && !pcrWrOn() && ftLet('aud')) { audible(); ftHit('aud'); return; }
+    if (pcrQbOn() && pcrRunCall()) { const m = pcrRunMan(); if (m && pcrCallReady() && inCircle(p, m)) { if (m !== rb) fbCarry(m); handoff(); } return; }   // (CAREER QB, a run call: only its carrier's circle starts the play)
+    if (!pcrQbOn()) { const f = clickedFB(p), w0 = screenToWorld(p); if (f && (!inCircle(p, qb) || Math.hypot(w0.x - f.x, w0.y - f.y) < Math.hypot(w0.x - qb.x, w0.y - qb.y))) { fbCarry(f); handoff(); return; } }   // (the fullback's RUN ring: he carries it; overlapping the QB's ring, the nearer man wins)
+    if (!pcrQbOn() && clickedRB(p) && (!inCircle(p, qb) || rbCloser(p))) { handoff(); return; }   // (where the two rings overlap: the run play, unless the click is nearer the QB; CAREER QB on a pass call: the backs can't be run)
     if ((!tut || (tutStep() || {}).id === 'hot') && !inCircle(p, qb) && ftLet('hot') && hotRouteClick(p)) { ftHit('hot'); return; }   // clicking a receiver: his next hot route
     if (tut && tutStep() && tutStep().def !== 'none' && !tutStep().recs) return;   // (the tutorial's run steps: only the hand-off)
     // clicking the QB snaps it; anywhere else in the backfield (behind the line, between the sidelines) only
@@ -2690,7 +2714,7 @@ canvas.addEventListener('pointermove', e => {
   const p = pointerPos(e), b = backfieldPress;
   if (state !== 'pre' || paused) { backfieldPress = null; return; }
   if (Math.hypot(p.x - b.sx, p.y - b.sy) < BACKFIELD_DRAG) return;
-  if (fmBusy()) return;   // (the formation is still settling: the drag waits for it, it isn't thrown away)
+  if (fmBusy() || pcrSnapHeld()) return;   // (the formation is still settling / a Career lesson is up: the drag waits for it, it isn't thrown away)
   backfieldPress = null;
   snap();
   if ((state === 'drop' || state === 'pocket') && !qbPastLine()) aim = { sx: b.sx, sy: b.sy, cx: p.x, cy: p.y, pid: e.pointerId };
@@ -2990,7 +3014,7 @@ function onKeyDown(e) {
     return;
   }
   if (offPop && e.code === 'Escape') { e.preventDefault(); if (!e.repeat && offPopEscOk(offPop)) offPopClose(); return; }   // (Esc closes the popup on top, one at a time, when it has a plain close: a choice waits for its answer)
-  if (results && teamPick && e.code === 'Escape') { teamPick = null; return; }
+  if (results && teamPick && e.code === 'Escape') { teamPick = null; exgShut(); return; }
   if (results && e.code === 'Escape' && !offPop && (performance.now() - backDrawn < 500 || backDrawn === UI_LAST)) {   // (or drawn in the last painted frame: a still menu isn't repainted)   // (500 ms: a slow frame must not make Esc miss)   // Esc = the screen's BACK button
     e.preventDefault(); const r = canvas.getBoundingClientRect(), bb = backBtnNow || BACK_BTN;
     if (homeLeave) { homeLeave = false; return; }   // (the home screen's ARE YOU SURE?: Esc = STAY)
@@ -3020,7 +3044,6 @@ function onKeyDown(e) {
   if (finalReplay() && !e.repeat && e.code === 'Enter') { e.preventDefault(); finishLive(); return; }   // (the game's over: Enter = FINISH GAME, any time)
   if (!e.repeat) celebSkip();   // (any key ends a celebration)
   if (e.def && !(rec && rec.replaying)) { e.preventDefault(); heldMark(e.code, 'd'); if (!e.repeat) defKeyDown({ code: e.code }); return; }   // (two players: the defender's keys; the offense's fall through as the usual codes)
-  if (tut && tutStep() && e.code === 'Backspace' && !e.repeat) { e.preventDefault(); tut.passed = false; aim = null; reset(); return; }   // start this step over
   if (state === 'pre' && fourthPending && !aiOff() && !(rec && rec.replaying) && GAME_KEYS.includes(e.code) && e.code !== 'KeyT') { e.preventDefault(); return; }   // choose punt or go first (their call on defense: your defender still moves)
   if (!GAME_KEYS.includes(e.code)) return;
   e.preventDefault();
@@ -3043,7 +3066,7 @@ function onKeyDown(e) {
     else if (state === 'sim') simAdvance();
     else if (state === 'kick') kickClick();
   } else if (e.code === 'KeyQ') {
-    if (state === 'pre') { if (pcrWave()) return; if (ftLet('aud')) { audible(); ftHit('aud'); } }   // while running, Q is read as held (stiff arm)
+    if (state === 'pre') { if (pcrWave()) return; if (!pcrWrOn() && ftLet('aud')) { audible(); ftHit('aud'); } }   // while running, Q is read as held (stiff arm)
     else if (kcuOn()) { const rt = allPlayers().find(p => p.hasBall) || (puntPlay && puntPlay.ret); if (rt) kcuPick(rt, kcu); }   // (kick coverage: Q switches the man too)
   } else if (state === 'flight') flightAction(e.code);
   else if (kcuOn()) { const rt = allPlayers().find(p => p.hasBall) || (puntPlay && puntPlay.ret); if (['KeyE', 'KeyO'].includes(e.code) && rt) kcuPick(rt, kcu); }   // your kick coverage: switch to the man nearest the returner
@@ -3989,8 +4012,9 @@ function wsGuestOn(k, t0) {
   wsGuestOff(k);
   const t = wsClone(t0); wsFixTeam(t);
   const G = exhibition.guest || (exhibition.guest = {});
-  G[k] = { roster: ROSTER[k], mine: t.roster, id0: WSE.cur && WSE.cur[k] || null, stars: TEAM_STARS[k] ? { ...TEAM_STARS[k] } : null, eo: TEAM_EDGE[k + 'off'], ed: TEAM_EDGE[k + 'def'] };
-  ROSTER[k] = t.roster;
+  G[k] = { roster: ROSTER[k], mine: t.roster, id0: WSE.cur && WSE.cur[k] || null, stars: TEAM_STARS[k] ? { ...TEAM_STARS[k] } : null, eo: TEAM_EDGE[k + 'off'], ed: TEAM_EDGE[k + 'def'],
+    t: t0, logo: LOGOS[k], name: teamFull(k), cols: NFL[k].home.slice() };   // (t: the guest itself, to move it to another slot; logo / name / cols: the slot's own team, which the picker's divisions keep showing)
+  ROSTER[k] = t.roster; tapeMemo = null;   // (the board's tale of the tape is read again: its memo only watches the first slot)
   const ident = Object.assign({}, WSE.cur || {}); ident[k] = wsIdentOf(k, t); wsIdentSet(ident);
   recalcTeamStars();
   return true;
@@ -4000,7 +4024,7 @@ function wsGuestOff(k) {   // slot k back as it was (nothing when it holds no gu
   if (!g) return;
   delete G[k];
   if (ROSTER[k] !== g.mine) return;   // (a franchise was loaded meanwhile: it brought its own)
-  ROSTER[k] = g.roster;
+  ROSTER[k] = g.roster; tapeMemo = null;
   const ident = Object.assign({}, WSE.cur || {}); if (g.id0) ident[k] = g.id0; else delete ident[k]; wsIdentSet(ident);
   if (g.stars) Object.assign(TEAM_STARS[k], g.stars); else delete TEAM_STARS[k];
   TEAM_EDGE[k + 'off'] = g.eo; TEAM_EDGE[k + 'def'] = g.ed;
@@ -4014,12 +4038,15 @@ function wsAllStar(conf) {
     for (const p of (G && G[k] ? G[k].roster : ROSTER[k]) || []) (by[p.group] || (by[p.group] = [])).push(p);
   }
   for (const g of Object.keys(by)) by[g].sort((a, b) => (b.stars || 0) - (a.stars || 0) || scoreOf(b) - scoreOf(a));
-  let tot = 0;
-  for (const [g, c] of WS_DESK.sleeves.concat([['K', 1]])) { n[g] = (n[g] || 0) + c; tot += c; }
-  for (const g of A.bench) if (tot < A.size) { n[g] = (n[g] || 0) + 1; tot++; }
+  const tot = [0, 0], cap = SPOT.max;   // (each side of the ball as deep as a roster may go: spotsOf gives an all-star guest SPOT.max spots a side)
+  for (const [g, c] of WS_DESK.sleeves.concat([['K', 1]])) { n[g] = (n[g] || 0) + c; tot[wsdSideOf(g)] += c; }
+  for (let grew = true; grew;) {   // (then the next best of each bench group in turn, until a side is full or the conference runs out)
+    grew = false;
+    for (const g of A.bench) { const sd = wsdSideOf(g); if (tot[sd] < cap && (by[g] || []).length > (n[g] || 0)) { n[g] = (n[g] || 0) + 1; tot[sd]++; grew = true; } }
+  }
   const roster = [];
   for (const g of Object.keys(n)) for (const p of (by[g] || []).slice(0, n[g])) roster.push(wsdCopyPlayer(p));
-  return { id: 'as' + conf, src: null, city: conf, nick: A.nick, abbr: conf, helmet: I.helmet, home: I.home.slice(), away: I.away.slice(), alt: I.alt.slice(),
+  return { id: 'as' + conf, src: null, city: `${conf} ${A.nick}`, nick: conf, abbr: conf, helmet: I.helmet, home: I.home.slice(), away: I.away.slice(), alt: I.alt.slice(),   // (nick = the conference: the scoreboard, drive and toss lines say AFC / NFC; the board's name and the end zones say ALL-STARS)
     logo: Object.assign({}, I.logo), climate: A.climate, ez: A.nick, roster, staff: null };
 }
 // files: a workshop player / team / league ('wsPlayer' | 'wsTeam' | 'wsLeague'); an import is made legal before done(obj, changes)
@@ -4624,6 +4651,7 @@ for (const [type, k] of [['pointerdown', 'pd'], ['pointermove', 'pm'], ['pointer
     if (mouse && e.button !== 0) return;
     if (ONL.gPid != null && ONL.gPid !== e.pointerId && performance.now() - ONL.gPidAt < 1500) return;   // (a second finger: not forwarded)
     if (onlPreKickTap(p)) { e.stopImmediatePropagation(); return; }   // (a corner kick button goes as its id)
+    if (tipClick(p)) { e.stopImmediatePropagation(); return; }   // (the names / star tips are this screen's own: held here, never sent to the host)
     ONL.gPid = e.pointerId; ONL.gPidAt = performance.now(); ONL.gLoc = { x: p.x, y: p.y };
     { let bf = false; try { const w = screenToWorld(p); bf = state === 'pre' && !!qb && onlIAmOff() && w.x < los && Math.hypot(w.x - qb.x, w.y - qb.y) < 8 * YD; } catch (err) {} ONL.gPress = { x: p.x, y: p.y, bf }; }   // (a press in your own backfield: the snap drag, onlGuestStep shows its reticle at once)
   } else {

@@ -208,15 +208,16 @@ for (const f of ['fillText', 'strokeText', 'measureText']) {
 {
   const fill = CanvasRenderingContext2D.prototype.fillText, meas = CanvasRenderingContext2D.prototype.measureText;
   const fontPx = c => parseFloat((c.font.match(/(\d+(?:\.\d+)?)px/) || [])[1]) || 16;
+  const CW = 1.4, CX = 0.07;   // (the coin's slot = the eraser's real drawn width, about 1.14 x the font px, + a gap each side; CX = its centre's offset right of the drawn shape's middle)
   CanvasRenderingContext2D.prototype.measureText = function (t) {
     if (typeof t !== 'string' || !t.includes('¤')) return meas.call(this, t);
     const n = t.split('¤').length - 1, m = meas.call(this, t.replace(/¤/g, ''));
-    return { width: m.width + n * fontPx(this) * 0.9 };
+    return { width: m.width + n * fontPx(this) * CW };
   };
   const strk = CanvasRenderingContext2D.prototype.strokeText;
   CanvasRenderingContext2D.prototype.strokeText = function (t, x, y, maxW) {   // (an outlined ¤: the words are stroked and the gap left for the eraser that fillText draws, never the raw glyph)
     if (typeof t !== 'string' || !t.includes('¤')) return strk.call(this, t, x, y, maxW);
-    const px = fontPx(this), cw = px * 0.9, parts = t.split('¤'), w = meas.call(this, parts.join('')).width + (parts.length - 1) * cw;
+    const px = fontPx(this), cw = px * CW, parts = t.split('¤'), w = meas.call(this, parts.join('')).width + (parts.length - 1) * cw;
     const al = this.textAlign; let cx = al === 'center' ? x - w / 2 : al === 'right' || al === 'end' ? x - w : x;
     this.save(); this.textAlign = 'left';
     parts.forEach((s, i) => { if (s) { strk.call(this, s, cx, y); cx += meas.call(this, s).width; } if (i < parts.length - 1) cx += cw; });
@@ -224,7 +225,7 @@ for (const f of ['fillText', 'strokeText', 'measureText']) {
   };
   CanvasRenderingContext2D.prototype.fillText = function (t, x, y, maxW) {
     if (typeof t !== 'string' || !t.includes('¤')) return fill.call(this, t, x, y, maxW);
-    const px = fontPx(this), cw = px * 0.9, parts = t.split('¤'), w = meas.call(this, parts.join('')).width + (parts.length - 1) * cw;
+    const px = fontPx(this), cw = px * CW, parts = t.split('¤'), w = meas.call(this, parts.join('')).width + (parts.length - 1) * cw;
     const al = this.textAlign, bl = this.textBaseline, col = this.fillStyle, fnt = this.font;
     if (maxW && w > maxW) {   // (too wide: shrink the font so the text and its coin fit maxW)
       this.font = fnt.replace(/(\d+(?:\.\d+)?)px/, (m, n) => `${n * maxW / w}px`);
@@ -237,7 +238,7 @@ for (const f of ['fillText', 'strokeText', 'measureText']) {
       this.fillStyle = col; this.font = fnt; this.textAlign = 'left'; this.textBaseline = bl;
       if (s) { fill.call(this, s, cx, y); cx += meas.call(this, s).width; }
       if (i < parts.length - 1) {
-        eraserIcon(cx + cw / 2, cy, px * 0.3, -0.5, this); cx += cw;   // (the credits icon is the pink eraser)
+        eraserIcon(cx + cw / 2 - px * CX, cy, px * 0.3, -0.5, this); cx += cw;   // (the credits icon is the pink eraser)
       }
     });
     this.restore();
@@ -996,6 +997,7 @@ const DL_SWIM = { pass: 0.8, run: 0.6, runShed: 0.3, anim: 0.4 };   // pass / ru
 // Dive odds = base + perOpp x opponents within FUMBLE_SCOOP.traffic (always for linemen / the QB / special plays); a diver gets it if it's within reach yd of his hands
 // (pulled in with one arm). On the turf with it: an opponent within touch yd downs him; untouched he gets up and runs (maxHold s at most).
 const LOOSE_DIVE = { range: 15, accel: 1.8, at: 2.6, base: 0.15, perOpp: 0.45, dur: 0.45, reach: 1.1, body: 0.8, touch: 1.1, maxHold: 3, far: 0.45 };   // far = share of top speed a man beyond range jogs toward the ball
+const FUMBLE_FALL = { carry: 0.55, slide: 0.45, time: 0.32, minV: 1.5 };   // falling on a loose ball (looks only): share of his speed he slides on, slide s, fall s; under minV yd/s he goes down toward the ball, not his run
 const FUMBLE_SCOOP = { open: 0.85, perOpp: 0.3, traffic: 4 * YD, clean: 0.7, retry: 0.6, diveWeight: 1, diveMax: 2 };   // diveWeight = extra traffic per opponent already diving on it; diveMax = this many diving and he falls on it too
 // for a lineman with no roll this play: drive = how far linemen block their men away from the hole; push = the DL's give (negative = driven back)
 const RUN_HOLE = {
@@ -2625,6 +2627,10 @@ function dcCheck() {
 }
 const ROUTE_COLORS = ['#ffffff', '#ffd94a', '#7fe3ff', '#ff9ed2'];
 const RB_COLOR = '#b7ff7a';   // every back's route art and pick circle: the halfback, the fullback, both split backs
+// the hole marker before the snap (drawRunMark, 07): a pencil arrow at the gap the back's run design crosses the line, pointing downfield.
+// col = its fill (no route colour), len = arrow length (YD), out = outside runs sit this far outside the last blocker (YD), teGap = a tight end within this of the end man counts as the last blocker (YD),
+// lean = outside runs tilt toward their side (radians), back = the arrow's tail sits this far behind the line (YL), seed = its fixed pencil wobble
+const RUN_MARK = { col: '#ff9a3c', len: 2.6, out: 1.5, teGap: 3, lean: 0.55, back: 0.5, seed: 4242 };
 
 // Each position sees the play differently: lag = how stale his read of the
 // receivers is, react = how long before he breaks on a throw. (lag / react about 20% quicker; were CB 0.11 / 0.24, S 0.2 / 0.16, LB 0.19 / 0.14)
@@ -3330,8 +3336,8 @@ const FACE_MORE = { eb: 0.21, ebW: { LB: 2.1, CB: 2.1, S: 2.1, WR: 1.7, RB: 1.7,
 // sleeveC team / black / white; tat 0 / forearm / upper arm / both; cleat 0 kit / white / black / high-top spat; towel; visor 0 / clear / smoke.
 // grp = a group's weight on every non-zero kind (missing / 0 = never rolled, no field eye black): other groups are one number away.
 const GEAR = { keys: ['glove', 'wrist', 'sleeve', 'sleeveC', 'tat', 'cleat', 'towel', 'visor', 'eb'],
-  bits: { glove: [0, 3], wrist: [3, 3], sleeve: [6, 2], sleeveC: [8, 2], tat: [10, 2], cleat: [12, 2], towel: [14, 1], visor: [15, 2], eb: [17, 3], towelC: [20, 1], patch: [21, 1], chain: [22, 1], cleatH: [23, 1], sleeveT: [24, 1] },
-  xkeys: ['towelC', 'patch', 'chain', 'cleatH', 'sleeveT'], xAt: 20,   // (CAREER reward items: kept in f.gx, never rolled for anyone)
+  bits: { glove: [0, 3], wrist: [3, 3], sleeve: [6, 2], sleeveC: [8, 2], tat: [10, 2], cleat: [12, 2], towel: [14, 1], visor: [15, 2], eb: [17, 3], towelC: [20, 1], patch: [21, 1], chain: [22, 1], cleatH: [23, 1], sleeveT: [24, 1], towelC2: [25, 1] },
+  xkeys: ['towelC', 'patch', 'chain', 'cleatH', 'sleeveT', 'towelC2'], xAt: 20,   // (towelC2: the towel row's TEAM 2, with towelC on)   // (CAREER reward items: kept in f.gx, never rolled for anyone)
   grp: { QB: 1, WR: 1, RB: 1, TE: 1, CB: 1, S: 1, LB: 1, OL: 1, DL: 1, K: 1 },
   odds: { glove: [5, 1.2, 1, 1.2, 0.8], wrist: [5, 1.2, 1.6, 1, 1.2], sleeve: [6, 1.6, 0.9], sleeveC: [2, 1.4, 1], tat: [6, 1.4, 1, 1.2],
     cleat: [5, 1.5, 1.2, 0.7], towel: [5, 1.3], visor: [6, 0.8, 1] },
@@ -3719,7 +3725,7 @@ function drawAvatar0(f, cx, cy, R, o = {}) {
     if (sl || tu) for (const s of [-1, 1]) {
       const on = sl === 2 || (sl === 1 && s > 0);
       ctx.beginPath(); ctx.moveTo(s * 50, 52); ctx.lineTo(s * 50, 23); ctx.quadraticCurveTo(s * 36, 25, s * 28, 33.5); ctx.lineTo(s * 24, 52); ctx.closePath();
-      fin(on ? (sc === 1 ? GEAR.col.black : sc === 2 ? '#f2f2ee' : mixHex(shirt, 0.3)) : skin);
+      fin(on ? (sc === 1 ? GEAR.col.black : sc === 2 ? '#f2f2ee' : sc === 3 ? mixHex(shirt, 0.6, 255) : mixHex(shirt, 0.3)) : skin);
       ctx.save(); ctx.strokeStyle = mixHex(shirt, 0.35); ctx.lineWidth = 1.6; ctx.beginPath(); ctx.moveTo(s * 50, 23); ctx.quadraticCurveTo(s * 36, 25, s * 28, 33.5); ctx.stroke(); ctx.restore();   // (the jersey sleeve's hem)
       if (!on && tu) { ctx.save(); ctx.strokeStyle = GEAR.col.tat; ctx.lineWidth = 1; ctx.beginPath(); ctx.moveTo(s * 31, 34.5); ctx.bezierCurveTo(s * 32.5, 32.5, s * 34.5, 34.5, s * 37, 30.5); ctx.moveTo(s * 32, 38); ctx.lineTo(s * 35.5, 35.8); ctx.moveTo(s * 38.5, 28.5); ctx.lineTo(s * 40.5, 27.5); ctx.stroke(); ctx.restore(); }   // (a few pencil tattoo marks)
     }
@@ -5527,8 +5533,8 @@ const NFL = {
 };
 // This game: your team (in-game 'blue' / 'off') against the opponent ('red' / 'def'), what each wears, and the ball.
 const KITS = ['away', 'home', 'alt'];
-// SCRIMMAGE ALL-STARS (wsAllStar, 14): a conference's best on one roster: the workshop's sleeves + K first, then one more of each `bench` group (in order) up to `size`
-const ALLSTAR = { size: 32, bench: ['QB', 'RB', 'WR', 'TE', 'OL', 'DL', 'LB', 'CB', 'S'], nick: 'ALL-STARS', climate: 'BUF',
+// SCRIMMAGE ALL-STARS (wsAllStar, 14): a conference's best on one roster: the workshop's sleeves + K first, then the next of each `bench` group in turn until each side holds SPOT.max (nick = the end zone word)
+const ALLSTAR = { stars: 5, bench: ['QB', 'RB', 'WR', 'TE', 'OL', 'DL', 'LB', 'CB', 'S'], nick: 'ALL-STARS', climate: 'BUF',
   AFC: { helmet: '#c0392b', home: ['#c0392b', '#ffffff'], away: ['#ffffff', '#c0392b'], alt: ['ALT', '#7b1d14', '#ffffff'], logo: { shape: 'star', text: 'AFC', c1: '#c0392b', c2: '#ffffff' } },
   NFC: { helmet: '#1f4e9c', home: ['#1f4e9c', '#ffffff'], away: ['#ffffff', '#1f4e9c'], alt: ['ALT', '#0f2a5a', '#ffffff'], logo: { shape: 'star', text: 'NFC', c1: '#1f4e9c', c2: '#ffffff' } } };
 const MATCH = { you: 'CHI', opp: 'DET', youKit: 'away', oppKit: 'home', ball: 0, home: 'opp' };   // home = whose stadium

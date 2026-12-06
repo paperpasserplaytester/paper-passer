@@ -509,7 +509,7 @@ const SCHED_HELMET_R = 28;
 // the stops sit on a winding dashed path (x = lx + swing * sin(row * wave)); text sits `text` px right of the stop;
 // X = the mark under a played stop; chest = this week's chest (opens over `ms` once per week); btn = SCHEDULE (league screen) over the box top
 Object.assign(SCHED, { lx: 66, swing: 20, wave: 1.1, text: 48, dash: [9, 7], ink: '#8a5a2b', X: 11, chest: { w: 34, h: 20, ms: 900, y: 26 },
-  btn: { x: 70, y: 96, w: 170, h: 38 },   // (inside the box's top band, above the first row: was straddling the edge over the list)
+  btn: { x: 32, y: 94, w: 256, h: 42 },   // (inside the box's top band, above the first row: nearly the map's full width)
   // parchment behind the box (schedMap, baked once): colours light / dark, burnt edge width, stains, compass size
   map: { img: null, key: '', inset: 3, edge: 26, stains: 4, rose: 16,
     light: { paper: '#f3e2bb', burn: 'rgba(120,70,20,0.38)', stain: 'rgba(150,100,40,0.10)', crease: 'rgba(110,70,30,0.22)', doodle: 'rgba(110,70,30,0.30)' },
@@ -1836,7 +1836,7 @@ function folderTab(b, label, col, badge, badgeCol) {   // a notebook divider tab
   ctx.beginPath(); ctx.moveTo(x0 - sl, H); ctx.lineTo(x0, y0 + 12); ctx.quadraticCurveTo(x0 + 2, y0, x0 + 14, y0); ctx.lineTo(x1 - 14, y0); ctx.quadraticCurveTo(x1 - 2, y0, x1, y0 + 12); ctx.lineTo(x1 + sl, H); ctx.closePath();
   ctx.shadowColor = 'rgba(0,0,0,0.3)'; ctx.shadowBlur = 8; ctx.shadowOffsetY = -2; ctx.fillStyle = col; ctx.fill(); ctx.shadowColor = 'transparent';
   ctx.strokeStyle = 'rgba(40,50,70,0.55)'; ctx.lineWidth = 2; ctx.stroke();
-  ctx.fillStyle = paperInk(col); ctx.font = 'bold 20px monospace'; ctx.textAlign = 'center'; ctx.textBaseline = 'middle'; ctx.fillText(label, b.x + b.w / 2, y0 + 34);
+  ctx.fillStyle = paperInk(col); ctx.font = 'bold 20px monospace'; ctx.textAlign = 'center'; ctx.textBaseline = 'middle'; uiText(label, b.x + b.w / 2, y0 + 34, b.w - 16, 36, 20, 1);
   if (badge) {
     ctx.fillStyle = badgeCol || '#c81b1b'; ctx.beginPath(); ctx.arc(x1 - 8, y0 + 8, 13, 0, 7); ctx.fill(); ctx.strokeStyle = '#fffdf4'; ctx.lineWidth = 2; ctx.stroke();
     ctx.fillStyle = '#fff'; ctx.font = 'bold 15px monospace'; ctx.fillText(String(badge), x1 - 8, y0 + 9);
@@ -2013,7 +2013,7 @@ function drawFA() {
   if (F.dd) { uiModal(); faDDItems().forEach(it => menuBtn(it.b, it.label, (F.pos || 'ALL') === it.pos ? SEL : RES.bright, 20)); }   // (the open menu: its own buttons animate, everything drawn before it holds still)
 }
 // the filter dropdown: ALL, then OFFENSE with its positions, then DEFENSE with its positions; once a side is picked the other side's entries grey out
-const FA_TRADES_BTN = { x: 240, y: 12, w: 160, h: 56 };   // free agents' TRADES button (its own rect: the trade screen's team filter moved)
+const FA_TRADES_BTN = { x: 880, y: 12, w: 160, h: 56 };   // free agents' TRADES button (right of the title: the search magnifier sits left of it)
 const FA_DD = FA_TITLE_BTN;   // the FREE AGENTS title is the position dropdown; OFFENSE / DEFENSE beside it filter the side
 const FA_SIDE_BTNS = [{ side: 'off', label: 'OFFENSE', b: { x: 20, y: 12, w: 200, h: 60 } }, { side: 'def', label: 'DEFENSE', b: { x: W - 220, y: 12, w: 200, h: 60 } }];   // (same spots as ROSTER_TABS)
 const faDDItems = () => FA_POSITIONS.filter(p => p === 'ALL' || OFF.fa.filter === 'all' || OFF_GROUPS.includes(p) === (OFF.fa.filter === 'off'))
@@ -2561,7 +2561,7 @@ function drawDraftBoard() {
   ctx.fillText(`ROUND ${r}/${DRAFT.rounds}   ${D.label} CLASS   ${D.turn ? 'YOU ARE ON THE CLOCK' : e ? `ON THE CLOCK: ${e.k}` : 'END OF THE ROUND'}`, W / 2, 66);
   for (const c of draftCells(r)) drawDraftCell(c, r);
   if (D.round > 1) DRAFT_ARROWS.forEach((b, i) => { const on = i ? r < D.round : r > 1; menuBtn(b, i ? '▸' : '◂', RES.bright, 30, null, on); });
-  if (D.watch) { if (D.meTeam) menuBtn(MENU_NEXT, 'CONTINUE', IN_GAME_PAPER.green); else menuBtn(DRAFT_SIM_BTN, 'SIM TO\nMY PICK ▸▸', RES.bright, 20); return; }   // (draft night: the watcher has no team, one button)
+  if (D.watch) { if (D.meTeam) menuBtn(MENU_NEXT, 'CONTINUE', IN_GAME_PAPER.green); else { menuBtn(DRAFT_SIM_BTN, 'SIM TO\nMY PICK ▸▸', RES.bright, 20); menuBtn(MENU_NEXT, 'NEXT\nPICK ▸', IN_GAME_PAPER.green); } return; }   // (draft night: the watcher has no team: one pick at a time, or sim to his)
   if (!D.turn) menuBtn(DRAFT_SIM_BTN, draftMineAhead() ? 'SIM TO\nMY PICK ▸▸' : 'SIM TO\nTHE END ▸▸', RES.bright, 20);
   menuBtn(DRAFT_VIEW_BTN, 'PROSPECTS', RES.bright, 19);
   offCapBar();
@@ -2572,6 +2572,7 @@ function draftBoardClick(pt) {
   if (D.watch) {   // draft night: SIM TO MY PICK, then CONTINUE finishes the draft at once
     if (D.meTeam && inBtn(pt, MENU_NEXT)) { D.rest = true; draftSim(true); }
     else if (!D.meTeam && !draftSimQ && inBtn(pt, DRAFT_SIM_BTN)) draftSim();
+    else if (!D.meTeam && !draftSimQ && inBtn(pt, MENU_NEXT)) draftStep();
     else if (D.round > 1 && inBtn(pt, DRAFT_ARROWS[0])) { if (D.viewR > 1) D.viewR--; }
     else if (D.round > 1 && inBtn(pt, DRAFT_ARROWS[1])) { if (D.viewR < D.round) D.viewR++; }
     return;
@@ -2845,7 +2846,7 @@ function boardMock(C) {
 // school, stars now + your scouts' potential range, rank trend. A row opens the player card with this week's stat line and the scout's note.
 const DB = { tab: 0, pos: 'ALL', page: 0, sel: null, mock: null, back: 'staff' };
 const DB_TABS = [{ x: 60, y: 104, w: 150, h: 44 }, { x: 218, y: 104, w: 150, h: 44 }, { x: 376, y: 104, w: 150, h: 44 }], DB_TAB_N = ['BIG BOARD', 'MOCK DRAFT', 'REPORTS'], DB_POS = ['ALL', 'QB', 'RB', 'WR', 'TE', 'OL', 'DL', 'LB', 'CB', 'S'];
-const DB_CHIPS = DB_POS.map((g, i) => ({ x: 544 + i * 68, y: 104, w: 62, h: 44 })), DB_ROWS = [];
+const DB_CHIPS = DB_POS.map((g, i) => ({ x: 544 + i * 68, y: 104, w: 62, h: 44, fit: true })), DB_ROWS = [];   // (fit: the label is fitted on a phone though the chip has a face: the face is only its colour bar)
 const DB_GEO = { lap: { y0: 160, step: 42, h: 38, sh: 30, k: 1 }, touch: { rows: 8, y0: 160, step: 56, h: 52, sh: 42, k: 1.3 } };   // board rows: first y, px apart, height, SCOUT button height, type scale; touch = fewer, taller rows (it pages)
 const dbGeo = () => TOUCH ? DB_GEO.touch : DB_GEO.lap, dbPer = () => TOUCH ? DB_GEO.touch.rows : BOARD.rows;
 const dbRow = i => DB_ROWS[i] || (DB_ROWS[i] = { x: 60, y: dbGeo().y0 + i * dbGeo().step, w: 1160, h: dbGeo().h });
@@ -3098,10 +3099,11 @@ function recalcTeamStars() {
     // one base formula for every team, every mode, the whole career: nothing is ranked or stretched against the rest of the league, and the difficulty never shows here
     for (const t of teams) {
       TEAM_EDGE[t + side] = edge(t, off); if (!TEAM_STARS[t]) TEAM_STARS[t] = { off: 3, def: 3 };
-      TEAM_STARS[t][side] = cap(t, off, sideRating(t, off));
+      TEAM_STARS[t][side] = asGuest(t) ? ALLSTAR.stars : cap(t, off, sideRating(t, off));   // (a conference's ALL-STARS are rated at the top: they have no staff for the formula)
     }
   }
 }
+const asGuest = t => { const G = exhibition && exhibition.guest, g = G && G[t]; return !!(g && g.t && String(g.t.id || '').startsWith('as')); };   // (slot t holds a scrimmage ALL-STARS team)
 const NO_NAME_MAX = 4.5;   // the most stars a side can have with a no-name (unrostered) starter in its lineup
 // --- side rating: one base formula for every team, offense and defense, every mode, the whole career (never relative to other teams, never the difficulty)
 // raw = P x starters' stars (weighted by SIDE_W; an empty slot = empty, a whole group missing = hole for each slot and the side capped at holeCap) + C x coordinator + H x 3 + D x depth
