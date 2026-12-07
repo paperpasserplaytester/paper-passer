@@ -6,7 +6,7 @@ function perfU(n) { if (perfUT) perfUT = perfMark(n, perfUT); }
 // safety nets that may hide a root cause: how often each one fired since the page loaded (the SAFETY line of the FRAME TIMES copy). Counting only.
 // audit = inputAuditFix let go of a hold nobody held, stuck = the cold open restarted a stalled play, stall = a man still jogging to his spot after FM_STALL_S (counted only: the bench asserts 0),
 // snap = afSnapOff eased out a jump of a player's spot, slip = steps a carrier slipped past his own teammate (carrierSlip)
-const SAFETY_N = { audit: 0, stuck: 0, stall: 0, snap: 0, slip: 0 };
+const SAFETY_N = { audit: 0, stuck: 0, stall: 0, snap: 0, slip: 0, mesh: 0 };
 function perfNote(tag) { if (typeof SETTINGS === 'undefined' || !SETTINGS.perfHud) return; if (PERF_TAGS.length < 12 && !PERF_TAGS.includes(tag)) PERF_TAGS.push(tag); }
 // timers on the work outside the frame's timed parts (saves, sync, clicks, league tapes). perfTime(tag, f) runs f; with FRAME TIMES on, a run over PERF_SLOW.tag ms
 // tags the spike 'tag ms'. perfWrapAll() (14's frame, the first frame FRAME TIMES is on: nothing is wrapped before) swaps the PERF_WRAP functions for timed ones.
@@ -893,6 +893,7 @@ const XFX = {
   eraser: { yd: 20, reach: 7 },     // Eraser: deep = 20+ yd throws into his half, from within reach yd of the catch
   moonShot: 10,                     // Moon Shot: + yards of range
   unblockable: 1.5,                 // Unblockable: s after the snap he wins every rush move
+  unblockFloor: 0.8,                // Unblockable: never free sooner than this (s after the snap)
 };
 const XF_BOOST = { amt: 2, spdPer: 0.012 };   // a lit Star Factor: +amt points (1-15 scale) on his def's `attr`, read through rz / effTop only (never saved; stars, value, asks untouched); spdPer = top speed per point when attr is spd
 const XF_SIM = 0.35;     // edge (in star steps) each active X-Factor adds to its side of a simulated drive
@@ -2671,6 +2672,16 @@ const K_POISE = { ARI: 10, ATL: 12, BAL: 10, BUF: 10, CAR: 10, CHI: 11, CIN: 11,
   LV: 10, LAC: 11, LAR: 10, MIA: 9, MIN: 12, NE: 10, NO: 11, NYG: 9, NYJ: 10, PHI: 11, PIT: 13, SF: 11, SEA: 12, TB: 11, TEN: 10, WAS: 9 };
 // a player's star score counts every attribute but is kept on the old four-attribute scale (out of 60): sum x SCORE_K
 const SCORE_K = 4 / 5;
+// job security (09 `// --- job security`): one meter (0-100) per starter of every team but your franchise, moved each week by his last game against what his
+// stars promise. start = base + star x (stars - 3) + pay (his $M, capped); step = points a full-bad (or full-good) game moves it, x leash[group] when bad,
+// x up when good; a bad game in a win counts x win[group] (a QB's slump only counts while losing); at = meter under which each stage is the target (noticed,
+// split reps, short leash, benched); a stage moves one a week. Benched: the next man of his group takes the job if his rating is within gap of the starter's.
+// ex = the line's measure, its expected value at 3 stars (+ per star) and the scale of a full game either way
+const JOBSEC = { base: 62, star: 5, pay: 10, step: 24, up: 0.6, at: [60, 45, 30, 15], gap: 6,
+  leash: { QB: 0.6, RB: 1.4, WR: 1.1, TE: 1.0, OL: 0.5, DL: 1.0, LB: 0.9, CB: 1.2, S: 1.1, K: 1.6 },
+  win: { QB: 0, OL: 0.3, K: 1 }, winK: 0.5,
+  ex: { QB: [6.2, 0.5, 2.5], RB: [4.2, 0.3, 1.8], WR: [45, 10, 35], TE: [30, 8, 25], K: [0.8, 0.04, 0.25], DL: [0.5, 0.2, 1], LB: [5, 1, 4], CB: [0.4, 0.1, 0.8], S: [0.4, 0.1, 0.8] },
+  say: ['', 'COACH NOTICED YOUR SLUMP', 'SPLITTING REPS THIS WEEK', 'SHORT LEASH', 'BENCHED'] };
 // an old save's player who has no 5th attribute yet: gets one near the average of his others (and his ceiling grows to match)
 function fill5(p) {
   if (!p || !p.raw || !ATTRS[p.group]) return;

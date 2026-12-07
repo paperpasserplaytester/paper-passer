@@ -1463,7 +1463,7 @@ function btnSndKind(b) {
   for (const r of PM_RECTS.values()) if (r === b) return 'folder';   // (the pause menu's binder tabs)
   return 'btn';
 }
-function menuSnd(k, v = 1) { if (wsdQuiet()) return; SFX_CH = 'menu'; try { sndRec(k, v, { fade: 60 }); } catch (e) {} SFX_CH = null; }   // (a menu cue that is no press: credits landing, approval rising)
+function menuSnd(k, v = 1, o) { if (wsdQuiet()) return; SFX_CH = 'menu'; try { sndRec(k, v, o || { fade: 60 }); } catch (e) {} SFX_CH = null; }   // (a menu cue that is no press: credits landing, approval rising)
 function btnSndPlay(v) { const q = btnSndQ; btnSndQ = null; if (!q) return; if (q.def && q.k === 'btn' && !q.cw && cardAt === UI_LAST && UI_LAST > q.at) q.k = 'card'; if (wsdQuiet()) return; SFX_CH = 'menu'; try { const K = BTN_KIND[q.k], f = (K && K.snd) || BTN_SND_DEF[q.k]; if (f) f(v * BTN_FX.sndVol); } catch (e) {} SFX_CH = null; }   // (button sounds = the MENU channel)
 function drawStar(cx, cy, r, fill, stroke = '#0b1a3a', lw = 2) {
   ctx.beginPath();
@@ -1849,7 +1849,8 @@ function drawResultsNow() {
   drawMomentum(L, U.graph.y, LW, U.graph.h);
 
   // season tiles (an exhibition doesn't count: a button to this game's player stats instead)
-  if (exhibition) {   // (a plain button: menuBtn's own hover / press easing; EX_STATS_BTN is the click test too)
+  if (pcrOn() && PCR_RES) pcrResPanel(L, U.tiles.y, LW, U.tiles.h);   // (a Career: your COACH TRUST instead of the team's season)
+  else if (exhibition) {   // (a plain button: menuBtn's own hover / press easing; EX_STATS_BTN is the click test too)
     menuBtn(EX_STATS_BTN, 'PLAYER STATS ▸', RES.bright, 28);
   }
   else if (pg) drawPoPanel(L, U.tiles.y, LW, U.tiles.h, lostPO);

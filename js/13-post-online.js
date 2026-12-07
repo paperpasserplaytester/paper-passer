@@ -1660,9 +1660,9 @@ function pTabBtn(label, x, y, w, fn) {
   ctx.fillStyle = PP.soft; ctx.fillRect(x, y, w, 24); ctx.strokeStyle = PP.ink; ctx.lineWidth = 1; ctx.strokeRect(x + 0.5, y + 0.5, w - 1, 23);
   ctx.fillStyle = PP.ink; ctx.font = `bold 12px ${PF}`; ctx.textAlign = 'center'; ctx.textBaseline = 'middle'; ctx.fillText(label, x + w / 2, y + 13); pHit(x, y, w, 24, fn);
 }
-function postGo(pg) {   // flip to another section with a page-turn (the old page is snapshotted and folded away)
+function postGo(pg, tab) {   // flip to another section with a page-turn (the old page is snapshotted and folded away); tab = a section tab's press, whose own sound is the flip
   if (pg === postV.pg || postV.turn) return;
-  sndRec('flip');
+  if (!tab) sndRec('flip');
   try { if (!POST_SNAP) POST_SNAP = document.createElement('canvas'); POST_SNAP.width = W; POST_SNAP.height = H; POST_SNAP.getContext('2d').drawImage(canvas, PAD * RK, 0, W * RK, H * RK, 0, 0, W, H); snapUnbright(POST_SNAP); postV.turn = { t0: performance.now(), dir: pg > postV.pg ? 1 : -1 }; } catch (e) { postV.turn = null; }
   postV.pg = pg;
 }
@@ -1712,7 +1712,7 @@ function drawPostInner() {
   POST_PAGES.forEach((nm, i) => {   // Paper Passer scrap buttons (the open section is the yellow one)
     const b = POST_TABS[i], on = i === postV.pg;
     menuBtn(b, nm, on ? PP.soft : PP.paper, 22, bb => { ctx.fillStyle = pGrain(); tornPath(bb); ctx.fill(); });   // (newsprint like the page: its colour and grain; the open section is the darker sheet)
-    pHit(b.x, b.y, b.w, b.h, () => postGo(i));
+    pHit(b.x, b.y, b.w, b.h, () => postGo(i, true));
   });
   menuBtn(BACK_BTN, '', RES.bright, 22, backArrow);
   const T = postV.turn;

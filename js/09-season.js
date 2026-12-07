@@ -1166,10 +1166,12 @@ function seasonEnds() {
 // --- awards
 const NAME_FIRST = 'Aaron Brandon Caleb Damon Elijah Felix Gavin Hunter Isaiah Jalen Keon Landon Malik Nolan Omar Preston Quinn Rashad Shawn Tariq Uriah Victor Wesley Xavier Yusuf Zane Andre Bryce Cedric Devin Eli Francis Grant Harlan Ivan Jerome Kyle Lamar Marcus Nate'.split(' ');
 const NAME_LAST = 'Abbott Bennett Calloway Dunham Ellison Fairley Gaines Holloway Ingram Jennings Kendrick Lawson Mercer Norwood Odom Pruitt Quarles Rollins Sutton Tillman Underwood Vance Whitaker Yancey Zimmer Ashby Booker Coleman Dawkins Easley Forbes Gentry Hartley Irvin Jarrett Knox Lockett Mayfield Nixon'.split(' ');
-// (more names, so generated players / coaches are new people instead of recycling the same few: ~150 x ~150 pairs)
+// (more names, so generated players / coaches are new people instead of recycling the same few: ~430 x ~416 pairs)
 NAME_FIRST.push(...'Archer Beckett Calder Dashiell Everett Fitch Garrett Hollis Jasper Kellan Lachlan Merrick Neville Orion Pierce Quentin Reuben Sterling Thatcher Ulysses Vaughn Weston Yancy Zeke Anders Boone Corbin Dexter Emmett Fenwick Griffin Heath Ignatius Jonas Kendall Leland Maddox Nash Otis Phelps Rhett Silas Tobias Ulric Vance Wyatt Xander York Zephyr Ambrose Bishop Colton Dorian Easton Flynn Gideon Hendrix Idris Jude Knox Leroy Mateo Nico Oren Pascal Quincy Roman Santiago Tavian Urban Valen Wilder Yosef Zander Alonzo Bodie Cassius Deshawn Elroy Finnegan Gunnar Hayes Ismael Jabari Khalil Lorenzo Mekhi Nasir Osiris Percy Quest Ronan Soren Trey Umar Vidal Wendell Xzavier Yael Zayden'.split(' '));
 NAME_LAST.push(...'Aldridge Blackwell Cranston Delacroix Eastwood Fontaine Galloway Hargrove Iverson Jessup Kingsley Lockhart Montague Northcutt Oakley Pemberton Quillen Rutledge Stanton Thornbury Upshaw Vandermeer Wexler Yardley Zeller Armistead Beaumont Chandler Driscoll Eckhart Fitzgerald Granger Halloran Ingersoll Kowalski Lindqvist Marchetti Nakamura Okafor Pellegrino Ramsey Sandoval Teague Ulrich Valdez Winslow Yoshida Zamora Abernathy Brightwell Castellano Dorsey Escobar Fenton Gallagher Hollister Isaacs Jorgensen Kessler Lamberton Maddox Newcombe Ostrander Prescott Radcliffe Sheridan Tolliver Vasquez Wolcott Ximenes Yarborough Zielinski Ballard Cutler Dunning Everhart Falkner Grimaldi Hathaway Itkin Jaworski Kincaid Landry Merriweather Navarro Oyelaran Pickett Rasmussen Salazar Trujillo Underhill Villanueva Wadsworth Yamamoto'.split(' '));
-// a made-up player name not in `used` or the honors list. Only ~1,560 first/last pairs exist, so once the league is crowded
+NAME_FIRST.push(...'Adrian Alden Alec Amari Amir Angelo Antoine Ari Arlo Asher Atticus August Austin Axel Barrett Baylor Benson Blaine Blake Bo Booker Braden Bram Brannon Brooks Bruno Cade Cairo Callum Camden Carlos Carson Carter Case Cason Chance Channing Chase Clay Clinton Cody Cohen Conrad Cooper Cormac Cruz Cullen Curtis Cyrus Dallas Dalton Damian Dane Darnell Darren Davion Dawson Deacon Dean Declan Demetrius Denver Deon Derrick Desmond Dillon Dominic Donovan Drake Duke Duncan Dustin Dwayne Eamon Edgar Edwin Elias Elliot Ellis Emilio Enzo Ephraim Ezekiel Ezra Fabian Fernando Fletcher Ford Forrest Foster Franklin Frazier Gage Gannon Garrison Gentry Gerald Giovanni Graham Grady Graydon Greer Gus Hakeem Hank Harris Harvey Hassan Hector Henrik Holden Houston Hugo Ian Ike Imani Ira Isaac Jace Jackson Jaden Jairo Jamal Jamison Jarvis Javier Jaxon Jaylen Jefferson Jensen Jericho Jett Joaquin Joel Johan Jordan Josiah Julian Julius Kade Kaleb Kamari Kane Karson Keanu Keegan Keith Kelvin Kenji Kenyon Kieran King Kirby Kobe Kody Kofi Lance Lane Langston Lars Lawson Lennox Leo Levi Lincoln Linus Lionel Logan London Lucas Luther Mack Major Malachi Malcolm Marcel Marlon Marquis Marshall Mason Maverick Maxwell Memphis Micah Miles Milo Mitchell Montez Moses Murphy Myles Nathaniel Neil Nelson Niko Noel Obadiah Octavio Odell Omari Oscar Otto Owen Pablo Parker Paxton Pedro Peyton Phoenix Porter Prince Rafael Raheem Ramon Randall Raphael Raymond Reece Reggie Reid Remy Rex Ridge Riley River Rocco Roderick Rohan Roland Rory Roscoe Rowan Royce Rudy Russell Ryder Ryker Salvador Samir Saul Sawyer Scott Sebastian Sergio Seth Shane Shiloh Sidney Simeon Solomon Spencer Stefan Stetson Sullivan Talon Tanner Tate Terrance Theo Thaddeus Tiago Titus Tomas Travis Trenton Tristan Tucker Turner Tyree Tyson Uriel Valentino Van Vernon Vince Walker Wallace Warren Waylon Wells Wes Wiley Willis Wilson Winston Wolfe Woodrow Zachariah Zaire Zion'.split(' '));
+NAME_LAST.push(...'Acosta Adair Addison Alcott Alvarado Ambrose Anders Applewhite Arceneaux Ashford Atwater Avery Babcock Bainbridge Bancroft Barksdale Barlow Bassett Baxter Bellamy Benton Birdsong Blanchard Bledsoe Bolden Bonner Boudreaux Bowden Braddock Bramble Brennan Bridger Broussard Buckner Burnett Byers Cabrera Caldwell Callahan Cantrell Carmichael Carrington Cassidy Cavanaugh Chamberlain Christensen Clanton Claiborne Clemons Colbert Collier Conway Copeland Corbett Cortez Covington Crawford Crenshaw Crowder Culpepper Dalrymple Daugherty Davenport Deveraux Dockery Donahue Dupree Durham Eaves Edmonds Eldridge Ellsworth Emerson Espinoza Estrada Fairbanks Farnsworth Faulk Figueroa Finley Fitzpatrick Flanagan Fontenot Foxworth Fuentes Fulton Gaither Gallardo Garza Gibbons Gilchrist Goodwin Greenwood Grissom Guerrero Guidry Haddix Hagler Hammond Hancock Harkness Hawthorne Haywood Hendricks Herrera Hightower Hinton Holcomb Honeycutt Huddleston Hutchins Ibarra Ingalls Ishikawa Jacoby Jamison Janowski Jeffcoat Joyner Juarez Kavanagh Keating Kellerman Kilpatrick Kirkland Kobayashi Kramer Lachance Langford Larkin Latimer Ledbetter Leighton Lindsey Livingston Lombardi Loomis Lovelace Lundgren MacAllister Macias Mahoney Malone Mansfield Marlowe Marquez Matsuda McAllister McBrayer McClendon McCullough McKinnon Meadows Medina Middleton Milburn Monroe Montoya Moreau Moseley Mulligan Nakagawa Nesbitt Nettles Nightingale Noland Nunez Oakes Obrien Ocampo Ogletree Olmstead Ortega Osborne Overton Pacheco Paddock Paxton Peralta Pettigrew Pinkerton Plummer Pomeroy Poindexter Quintero Rafferty Rainey Rawlings Redmond Renfro Reyes Ridgeway Rios Rockwell Romero Roswell Rourke Sabatino Sanderson Santoro Satterfield Sawyer Schofield Seabrook Sexton Shackleford Shelby Sinclair Slater Solis Spearman Stallworth Stoddard Strickland Sweeney Takahashi Talbot Tanaka Tennyson Thibodeaux Thorne Tidwell Toliver Townsend Treadwell Trevino Tunstall Urbina Valentine Vandenberg Vega Verrett Vickers Villarreal Wainwright Wakefield Walden Wardlow Weatherby Westbrook Wheatley Whitfield Whitlock Wilkerson Winfield Witherspoon Woodard Wyndham Yates Yeager Zaragoza Zavala Ziegler Abrams Adkins Albright Arrington Beckham Bixby Blount Bouchard Brantley Calhoun Chatman Cisneros Delgado Dempsey Drummond Fairchild Garland Hartwell Kimbrough Lattimore Mabry Okonkwo Pruett Quigley Rucker Saldana Tatum Varner Whitlow Zuniga'.split(' '));
+// a made-up player name not in `used` or the honors list. Only ~179,000 first/last pairs exist, so once the league is crowded
 // (long franchises) it adds Jr. / II / III... instead of re-rolling forever (that froze the offseason)
 function freshName(used) {
   const free = n => !used.has(n) && !HONORS[n];
@@ -1189,7 +1191,7 @@ function offAwards() {
     if (rookie) { let r = c.filter(({ p }) => p.age <= OFFSEASON.rookieAge); if (r.length < 3) r = c.filter(({ p }) => p.age <= OFFSEASON.rookieAge + 2); if (r.length) c = r; }
     let top = null, ts = -1e9;
     // (a team that already took an award this year is much less likely to take another: they spread around the league)
-    for (const x of c) { const s = x.p.stars + bonus[x.p.group] + q(x.k) * (rookie ? 0.4 : 0.9) + Math.random() * 1.8 - 1.6 * list.filter(a => a.team === x.k).length; if (s > ts) { ts = s; top = x; } }
+    for (const x of c) { const s = x.p.stars + (x.p.me && pcrOn() ? pcrGpaK(PCR.gr.awardK) : 0) + bonus[x.p.group] + q(x.k) * (rookie ? 0.4 : 0.9) + Math.random() * 1.8 - 1.6 * list.filter(a => a.team === x.k).length; if (s > ts) { ts = s; top = x; } }
     return top;
   };
   const won = [], list = [], add = (id, x) => { won.push(x.p); list.push({ id, team: x.k, name: x.p.name }); };
@@ -3244,11 +3246,53 @@ function fireSale(me) {
     aiTrades(me, TRADE.offseason, k);
   }
 }
+// --- job security: every team's starters (your franchise keeps its own depth chart) earn or lose the job game by game (JOBSEC). Stored on LEAGUE.jsec
+// = name -> { m (meter), st (stage 0 fine / 1 noticed / 2 split reps / 3 short leash / 4 benched), n (game lines judged) }. A Career's own man gets the coach's line.
+const jsecLast = p => { const a = (PST[p.name] || { games: [] }).games, b = (LPST[p.name] || { games: [] }).games, x = a[a.length - 1], y = b[b.length - 1];
+  return { n: a.length + b.length, g: !x ? y : !y ? x : ((x.yr || 0) * 100 + (+x.wk || 0) >= (y.yr || 0) * 100 + (+y.wk || 0) ? x : y) }; };
+function jsecForm(p, g) {   // his last game against what his stars promise: -1 (a full bad game) .. +1
+  const X = JOBSEC.ex[p.group]; if (!X || !g) return 0;
+  const v = p.group === 'QB' ? ((g.py || 0) + 20 * (g.pt || 0) - 45 * (g.pi || 0)) / Math.max(1, g.pa || 0) : p.group === 'RB' ? ((g.cy || 0) - 20 * (g.fl || 0)) / Math.max(1, g.ca || 0)
+    : p.group === 'WR' || p.group === 'TE' ? (g.ry || 0) - 10 * Math.max(0, (g.tg || 0) - (g.rc || 0)) : p.group === 'K' ? ((g.fg || 0) + (g.xp || 0)) / Math.max(1, (g.fa || 0) + (g.xa || 0))
+    : p.group === 'DL' ? (g.sk || 0) : p.group === 'LB' ? (g.tk || 0) : (p.group === 'CB' || p.group === 'S') ? (g.ic || 0) + 0.5 * (g.pd || 0) : null;
+  if (v == null) return /^W/.test(g.res || '') ? 0.3 : /^L/.test(g.res || '') ? -0.3 : 0;   // (the line: his team's result)
+  if ((p.group === 'QB' && !(g.pa > 0)) || (p.group === 'RB' && !(g.ca > 0)) || (p.group === 'K' && !((g.fa || 0) + (g.xa || 0) > 0))) return 0;
+  return Math.max(-1, Math.min(1, (v - (X[0] + X[1] * ((p.stars || 3) - 3))) / X[2]));
+}
+function jsecWeek(me) {   // (leagueWeek) one judged game each for every starter, then the benchings
+  const J = LEAGUE.jsec || (LEAGUE.jsec = {}), Q = JOBSEC, mine = pcrOn() ? pcrMe() : null;
+  for (const k of Object.keys(ROSTER)) {
+    if (!NFL[k] || humanK(k)) continue;
+    const R = ROSTER[k], seen = {};
+    for (let i = 0; i < R.length; i++) {
+      const s = R[i], G = s.group, n0 = STARTERS[G] || 0; if (!n0 || isOut(s)) continue;
+      if ((seen[G] = (seen[G] || 0) + 1) > n0) continue;   // (only the starters carry a meter this week)
+      const L = jsecLast(s), e = J[s.name] || (J[s.name] = { m: Math.min(100, Q.base + Q.star * ((s.stars || 3) - 3) + Math.min(Q.pay, payOf(s) || 0)), st: 0, n: L.n });
+      if (L.n <= e.n) continue; e.n = L.n;
+      const f = jsecForm(s, L.g), lost = /^L/.test((L.g && L.g.res) || '');
+      e.m = Math.max(0, Math.min(100, e.m + (f < 0 ? Q.step * f * (Q.leash[G] || 1) * (lost ? 1 : Q.win[G] ?? Q.winK) : Q.step * f * Q.up)));
+      let tgt = 0; for (let j = 0; j < Q.at.length; j++) if (e.m < Q.at[j]) tgt = j + 1;
+      const st0 = e.st; e.st += Math.sign(tgt - e.st);   // (one stage a week, either way)
+      if (s === mine && e.st > st0) (pcr.news || (pcr.news = [])).push(Q.say[e.st]);
+      if (e.st === 4) jsecBench(k, s, e, mine);
+    }
+  }
+}
+function jsecBench(k, s, e, mine) {   // benched: the best healthy man behind him in his group takes the job if he is close enough (between games: the depth chart's order)
+  const R = ROSTER[k], i = R.indexOf(s); let b = null;
+  for (let j = i + 1; j < R.length; j++) { const q = R[j]; if (q.group === s.group && !isOut(q) && (!b || scoreOf(q) > scoreOf(b))) b = q; }
+  if (!b || scoreOf(b) < scoreOf(s) - JOBSEC.gap) return;
+  R[R.indexOf(b)] = s; R[i] = b;
+  const J = LEAGUE.jsec; e.st = 0; e.m = JOBSEC.at[1];   // (on the bench he starts over, a step from the job)
+  J[b.name] = { m: JOBSEC.base, st: 0, n: jsecLast(b).n };
+  if (b === mine) (pcr.news || (pcr.news = [])).push(`YOU TAKE THE JOB FROM ${s.short}`);
+}
 function leagueWeek(me) {
   try { conWeek(); } catch (e) { console.warn('contracts', e); }   // (another team may call for one of your staff)
   try { boardWeek(); } catch (e) { console.warn('board', e); }   // (the draft board: this week's prospect form)
   try { unretWeek(); } catch (e) { console.warn('unretire', e); }   // (player decline: a recent retiree may call)
   try { jobsWeek(me); } catch (e) { console.warn('jobs', e); }   // (head coach firings / hires, offers to you and pulls)
+  try { jsecWeek(me); } catch (e) { console.warn('jsec', e); }   // (starters earn or lose their jobs: JOBSEC)
   for (const k of Object.keys(ROSTER)) for (const q of ROSTER[k]) if (q.susp > 0) q.susp--;   // (saga suspensions: one game served a week)
   if (FA_POOL.length < 10) for (let i = 0; i < 14; i++) FA_POOL.push(genFreeAgent());
   const cm = pcrOn() ? '' : me;   // (a CAREER: your team's cuts, pickups and depth are the computer's too)

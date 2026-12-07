@@ -490,6 +490,7 @@ function hofCard(h, bb) {
     starsRow(b.x + b.w / 2 - 4.4 * 11, b.y + 216, p.stars, 11);
   });
 }
+const HOF_ACH_BTN = { x: 140, y: 620, w: 240, h: 80 };   // ACHIEVEMENTS on both Halls of Fame (beside BACK)
 function drawHof() {
   paperBg();
   if (statsView && statsView.from === 'hof') return drawStatsPage();
@@ -504,6 +505,7 @@ function drawHof() {
   ctx.fillStyle = RES.dim; ctx.font = 'bold 18px monospace'; ctx.fillText(`PAGE ${hofView.page + 1} / ${pages}`, W / 2, 660);
   menuBtn(REC_BTN, 'RECORDS', RES.bright, 24);
   if (career && season) menuBtn(TROPHY_BTN, 'TROPHY ROOM', RES.bright, 24);
+  menuBtn(HOF_ACH_BTN, 'ACHIEVEMENTS', RES.bright, 22);
   menuBtn(BACK_BTN, '', RES.bright, 22, backArrow);
 }
 function hofClick(pt) {
@@ -514,6 +516,7 @@ function hofClick(pt) {
   const i = HOF_CARDS.findIndex((b, k) => hofView.page * HOF_CARDS.length + k < list.length && inBtn(pt, b));
   if (i >= 0) { const h = list[hofView.page * HOF_CARDS.length + i]; statsOpen(h.p, h.team, 'hof'); return; }
   if (inBtn(pt, REC_BTN)) { recOpen(); results.screen = 'records'; return; }
+  if (inBtn(pt, HOF_ACH_BTN)) { achOpen('hof'); return; }
   if (career && season && inBtn(pt, TROPHY_BTN)) { trView.page = 0; trView.sel = null; results.screen = 'trophy'; return; }
   if (inBtn(pt, BACK_BTN)) { results.screen = hofReturn; hofReturn = 'roster'; }
 }
@@ -1024,6 +1027,7 @@ function drawStaffCard(b, c, team) {   // a manila personnel folder: role tab, p
   ctx.fillText(c.hc ? (top ? top.name : 'NO ABILITY YET') : traitName(c).toUpperCase(), b.x + b.w / 2, sy + Math.max(20, sh * 0.3), b.w - 40);   // (no effect line under it: name + XP bar, centred on the sheet)
   const xpY = sy + Math.max(56, sh * 0.66), xpLbl = coachBar(b.x + 30, xpY, b.w - 60, kind, c);   // the XP bar, label and the next reward under it
   ctx.fillStyle = RES.line; ctx.font = 'bold 13px monospace'; ctx.textAlign = 'left'; ctx.fillText(xpLbl, b.x + 30, xpY - 12);
+  if (c.hc && pcrOn() && team === season.team) { ctx.fillStyle = '#a33a2a'; ctx.font = 'bold 15px monospace'; ctx.textAlign = 'center'; ctx.fillText(pcrCoachStyle(team).n, b.x + b.w / 2, (sy + Math.max(20, sh * 0.3) + xpY - 12) / 2 + 6, b.w - 40); }   // (a Career: how your coach grades, one word)
   ctx.textAlign = 'center';
   if (team === MATCH.you) drawHonors(c, b.x + 20, sy + sh - 14, b.x + b.w - 20, 10, 3);   // (rings from your Paper Bowl wins, bottom right like a player's card)
 }

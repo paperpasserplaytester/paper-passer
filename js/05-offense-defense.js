@@ -1147,7 +1147,7 @@ function findHole(c, dir) {
 // are shorter: one smooth build-up from the snap, set once and never touched again, so he is still accelerating through it. If even that can't work (he runs
 // away from the QB) it is pitched. Pitch: thrown to where he will be (his velocity x the flight time), chest high, out in front of him.
 // Only a QB who can't move (hit, the tutorial's still steps) or a missing play art falls back to the old "come to his hip"; a draw's pass set is the play itself.
-const RUN_MESH = { after: 0.04, behindLos: 1.0, aheadQB: 2,   // s after the snap lands before it can change hands; least yd behind the line it does; a pitch is out before he is this far ahead of the QB
+const RUN_MESH = { after: 0.04, behindLos: 1.0, aheadQB: 2, offset: 0.5,   // offset = yd beside the QB that makes the back offset: his inside run goes to the other side (assignRoutes)  // s after the snap lands before it can change hands; least yd behind the line it does; a pitch is out before he is this far ahead of the QB
   side: 0.6, reach: 1.15, far: 3,        // handoff: the QB's spot is side yd beside the back's path; it changes hands within reach yd; the ball starts going out to him far yd away
   start: 4.5, accel: 12, speed: 7.5,     // the back's build-up down his path before he has it: first-step yd/s, yd/s^2, top yd/s
   slow: 0.5, lead: 0.03, minD: 0.8,      // a mesh that comes too soon for the ball: his first step is no faster than slow x the even speed to it; the ball is there lead s early; a mesh under minD yd down his path = a pitch instead
@@ -1163,7 +1163,7 @@ const PITCH = { speed: 12, tMin: 0.2, tMax: 0.42, arc: 5, wind: 0.16, thru: 0.32
 const EXCH = {
   insideZone: ['open', 'gun', 'pistol', 'pocket'], zoneRead: ['open', 'ride', 'ride', 'pocket'], duo: ['open', 'gun', 'pistol', 'pocket'], goalLine: ['low', 'low', 'low', 'lowTake'],
   power: ['reverse', 'gun', 'pistol', 'jab'], counter: ['reverse', 'gun', 'pistol', 'jab'], trap: ['reverse', 'gun', 'pistol', 'jab'],
-  outsideZone: ['stretch', 'gun', 'pistol', 'open'], sweep: ['toss', 'flip', 'flip', 'pitch'], pinPull: ['toss', 'flip', 'flip', 'pitch'], draw: ['draw', 'draw', 'draw', 'set'] };
+  outsideZone: ['stretch', 'stretch', 'stretch', 'open'], sweep: ['toss', 'flip', 'flip', 'pitch'], pinPull: ['toss', 'flip', 'flip', 'pitch'], draw: ['draw', 'draw', 'draw', 'set'] };
 // the QB's moves. v = footwork yd/s to the mesh, range = most yd he goes to meet the back, deep = yd behind his usual hand-off depth (reverse pivot: a deep handoff),
 // turn = s with his back to the line, ext = how far the ball is held out (sprite units), y = hand height (sprite units below the belt), ride = s his hands stay on it in the back's belly
 const EXCH_QB = {
@@ -1732,7 +1732,7 @@ const RBP = {
   kick: { push: 1.6, wrong: 0.22, wrongHold: 0.35, squeeze: 0.8 },   // kick-out / log drive yd/s, wrong-arm odds, s the spilled block lasts, a force man this far inside the hole = squeezed (log him)
   stalk: { x: 5, z: 4, gun: 3, rel: 10, push: 0.8, hips: 2 },   // stem yd (X on the line, Z / slot off it, shotgun / pistol), release once the runner is rel yd past him or his DB turns and runs (hips yd/s), wall drive yd/s
   lead: { show: 1.5, first: 5, down: 0.5 },   // FB / near back: a backer within show yd of the hole, coming downhill at down yd/s or faster, shows; else the nearest unblocked man within first yd of it
-  lane: { insideZone: 1.2, duo: 0.5, goalLine: 1.5, power: 1.5, counter: 1.5, trap: 0.8, draw: 0.5, step: 0.7 },   // the back's aiming point (x SPLITS.ol off the middle: IZ = the playside guard's outside hip, power / counter / the goal-line dive = B gap, trap = just inside the trapped man, iso / draw = A gap); step = counter step yd
+  lane: { insideZone: 1.2, duo: 0.5, goalLine: 1.5, power: 1.5, counter: 1.5, trap: 0.8, draw: 0.5, step: 0.7, stretch: [[-2, 2.4], [0.5, 5.5], [10, 8.5]] },   // the back's aiming point (x SPLITS.ol off the middle: IZ = the playside guard's outside hip, power / counter / the goal-line dive = B gap, trap = just inside the trapped man, iso / draw = A gap); step = counter step yd
   toss: { t: 0.34, pro: 0.32, pin: 0.46 },   // the toss sweep leaves the QB's hands this many s after the snap (pro set: pro; pin = the pin & pull's catch-and-flip in the gun, never before the snap is in)
   // pin & pull (shotgun, to the offset back's side). w = call weight (x the outside-run share); min5 = never inside this many yd of the goal line;
   // wide = the end this many yd outside the pin man is reached instead of pinned (reachLoss s off that block); out = the back's aiming point, yd outside the pin;
@@ -1997,7 +1997,7 @@ function rbpStart(draw, swing) {
     rb.scheme = 'draw'; rb.runType = 'inside';
     const y = MID + R.s * RBP.lane.draw * SPLITS.ol * YD;
     rb.runLane = [[Math.min(rb.x, los - 1.2 * YL), y], [los + 2 * YL, y], [los + 10 * YL, y]];
-  } else if (clock < 0.6 && rbpCheck(R)) rbp.R = R = rbpRoles();
+  } else if (clock < 0.6 && !pcrGameOn() && rbpCheck(R)) rbp.R = R = rbpRoles();   // (a Career checked once at the call: pcrArtTick)
   const sch = rb.scheme;
   rbp.play = draw ? 'draw' : sch === 'insideZone' && shotgun && (liveForm !== 'PISTOL' || Math.random() < RBP.read.pistol) ? 'zoneRead'
     : sch === 'duo' && liveForm === 'GOAL LINE' ? 'goalLine' : RBP_PLAYS[sch] ? sch : 'insideZone';
@@ -3343,7 +3343,7 @@ function updateLine(dt) {
       if (tut && tut.defOn && r.shedAt < 50 && (state === 'drop' || state === 'pocket')) r.shedAt -= TUT_PROTECT * dt;
       if (r.shedAt < 50 && (state === 'drop' || state === 'pocket') && clock > OL_TIRE.from) r.shedAt -= OL_TIRE.shed * Math.min(1, (clock - OL_TIRE.from) / OL_TIRE.ramp) * dt;   // (the longer the play goes, the sooner the rush wins)
       if (udCtl(r) && userEngage(r, eng, dt)) continue;   // (you: bull rush / swim / let go)
-      const rushFloor = (state === 'drop' || state === 'pocket') && !udCtl(r) && !abilOn(r, 'speedRusher') && !xfOn(r, 'unblockable') ? QUICK_WIN_T.floor : 0;   // (quick, never instant)
+      const rushFloor = (state === 'drop' || state === 'pocket') && !udCtl(r) && !r.srNow ? (xfOn(r, 'unblockable') ? XFX.unblockFloor : QUICK_WIN_T.floor) : 0;   // (quick, never instant: only the Speed Rusher rush being spent skips it, a lit Unblockable wins from XFX.unblockFloor)
       if (clock >= Math.max(rushFloor, r.shedAt + (eng.length > 1 && !(state === 'run' && r.runWin) ? DOUBLE_TEAM_BONUS : 0))) {   // (a run block's double is already in its matchup roll)
         r.shed = true;
         if ((state === 'drop' || state === 'pocket') && eng[0]) ppHold(r, eng[0]);   // (he grabs instead of letting go: maybe a flag)

@@ -4504,6 +4504,10 @@ const DIVE_ST = {
     hands: (r, bl, near) => { const hx = near ? bl.x : 4.5 * r, hy = near ? bl.y : -8 - 23 * r; return [[-1, -10.5, hx - 1, hy - 1, 1, null, 8, 8.5], [2, -9, hx + 1, hy + 1, -1, null, 8, 8.5]]; } },
   backOver: { arch: -0.18, legs: [[-2.5, 0.35, 0.6], [2.5, -0.05, 0.2]],    sp: 0,    len: 1,    lead: 0,    land: { back: 3, rollOut: 1.15 }, tw: -0.72,     // a ball from behind / above: chest turned up, the far arm reaching back over him, one-handed
     hands: (r, bl, near) => [[-1, -10.5, near ? bl.x : -7 * r, near ? bl.y : -8 - 17 * r, 1, near ? 'tips' : 'open', 7, 8], [2, -9, 4, -5, -1, null]] },
+  frontOver: { arch: 0.03, legs: [[-3.6, 0.04, 0.04], [3.6, -0.03, 0.06]], sp: 0, len: 1.14, lead: 0, land: { belly: 4, skid: 1 }, tw: 0.9, hd: -0.32,   // a ball leading him: laid out flat and long, chest to the turf, both arms stretched past his helmet, eyes up at it dropping over his shoulder into his fingertips; lands on chest and forearms and slides (belly: the pencil scuffs)
+    hands: (r, bl, near) => { const hx = near ? bl.x : -1.2 * r, hy = near ? bl.y : -9 - 27 * r; return [[-1, -10.5, hx - 1.2, hy, 1, near ? 'tips' : 'open', 8, 8.5], [2, -9, hx + 1.2, hy - 0.4, -1, near ? 'tips' : 'open', 8, 8.5]]; } },
+  frontOverOne: { arch: 0.05, legs: [[-3.4, 0.08, 0.06], [3.4, -0.03, 0.08]], sp: 0, len: 1.2, lead: 1, land: { belly: 3, skid: 1 }, tw: 0.85, hd: -0.3,   // the same at the very edge of his reach: one arm at full stretch, the other along his side
+    hands: (r, bl, near) => [[-1, -10.5, near ? bl.x : -1.5 * r, near ? bl.y : -9 - 29 * r, 1, near ? 'tips' : 'open', 8, 8.5], [2, -9, 4, -4, -1, null, 7, 8]] },
   // kick blocks (a dive with p.diveKick: FG / PAT / punt rush): kickLay = laid out across the block point, rolled toward the kick, both hands up high and open;
   // kickSmother = straight at the spot, low, both hands out in front to smother it off the foot
   kickLay:  { arch: 0.12,  legs: [[-1.8, 0.25, 0.2], [1.8, 0.12, 0.15]],   sp: 0,    len: 1.1,  lead: 0,    land: { side: 2, skid: 1, rollOut: 1 }, tw: 0.5,
@@ -4530,7 +4534,7 @@ const DIVE_POOL = {   // which looks each kind of dive may get (weights)
   run:    { layout: 2, superman: 2, reach: 1 },            // a ball carrier's dive for yards
   pylon:  { reach: 3, superman: 2 },                       // the corner of the end zone
   tackle: { spear: 3, layout: 2, scissor: 1 },             // a diving tackle
-  ball:   { layout: 2, superman: 1, reach: 2, scissor: 1, twoHand: 3 },   // a pass: catches, tips, picks (sideDive / backOver by where the ball is: diveLookPick)
+  ball:   { layout: 2, superman: 1, reach: 2, scissor: 1, twoHand: 3 },   // a pass: catches, tips, picks (sideDive / backOver / frontOver by where the ball is: diveLookPick)
   loose:  { layout: 2, tuck: 2, scissor: 1 },              // a ball on the turf
   short:  { spear: 1, layout: 1 },                         // barely off the ground (under DIVE_SHORT s in the air)
   goal:   { goalLeap: 1 },                                 // a carrier's dive at the goal line with a body in front of him (mlGoalLeap)
@@ -4543,13 +4547,15 @@ function diveLookPick(p, a) {
   if (a.lowHit || p.hitStick || (p.tackling && tkLunge(p.tkStyle))) return null;   // (cut blocks, hit sticks, hug / fold tackles: their own poses)
   if (MOVE_LOOK.force.dive && DIVE_ST[MOVE_LOOK.force.dive]) return MOVE_LOOK.force.dive;   // (the MOVES test)
   if (a.tipOne) return 'reach';
-  if (p.catchMode === 'diveOne') return 'oneHand';
+  const lead = ball.inAir && p.team === 'off' && (ball.x - p.x) * p.face > MOVE_LOOK.frontYd * YD;   // (a pass leading the catcher)
+  if (p.catchMode === 'diveOne') return lead && Math.random() < MOVE_LOOK.frontOne ? 'frontOverOne' : 'oneHand';
   if (p.diveKick && (state === 'kick' || state === 'kickoff')) return Math.abs(Math.sin(a.angle || 0)) > MOVE_LOOK.sideSin ? 'kickLay' : pickW(DIVE_POOL.kick);   // (a block try: laid out across the path, or smothering it head on)
   const kind = a.pylon ? 'pylon' : (p.hasBall || p.runDive) && mlGoalLeap(p) ? 'goal' : p.hasBall || p.runDive ? 'run' : p.tackling ? 'tackle' : a.kin && a.kin.airT < DIVE_SHORT ? 'short' : state === 'fumble' || ball.loose ? 'loose' : 'ball';
   if (kind === 'ball' && ball.inAir) {   // (a pass: one from behind him / over his head is reached for back over; a dive straight across his run rolls him onto his side)
     { const o = diveOverPick(p, a); if (o) return o; }   // (still facing downfield)
     if ((ball.x - p.x) * p.face < -MOVE_LOOK.backYd * YD) return 'backOver';
     if (Math.abs(Math.sin(a.angle || 0)) > MOVE_LOOK.sideSin && Math.random() < MOVE_LOOK.sideOdds) return 'sideDive';
+    if (lead && Math.random() < MOVE_LOOK.front) return 'frontOver';   // (the most common catch dive)
   }
   const pk = pickW(DIVE_POOL[kind]);   // (the old roll always happens: the iconic pylon look below is a hash on top of it)
   if (kind === 'pylon' && Math.hypot(FIELD - p.x, Math.min(p.y - Y_MIN, Y_MAX - p.y)) >= MOVE_LOOK.pylonFar * YD && tlH(runPid, p.num, 91) < MOVE_LOOK.pylonOdds) { popup(p, CATCH_TEXT.longPylon, '#ffd23f', undefined, true); return 'longPylon'; }
@@ -4564,6 +4570,7 @@ function diveOverPick(p, a) {   // the ball travelling roughly the way he runs a
   if (p.catchMode === 'diveOne') return 'fingertip';
   if (toSideline(p) < M.sideYd * YD) return 'dragOver';
   if ((ball.z || 0) < M.lowZ * YD && (ball.vz || 0) < 0) return 'shoelace';
+  if (Math.random() < MOVE_LOOK.frontOverK) return 'frontOver';   // (chest down, eyes up over his shoulder: the most common of these too)
   const w = { ...DIVE_POOL.over }; if (dl.concat(back7).some(d => d.team !== p.team && Math.hypot(d.x - p.x, d.y - p.y) < M.tightYd * YD)) w.pinned *= M.tightK;
   return pickW(w);
 }
@@ -9417,9 +9424,11 @@ function celebRollView(mv) {
   if (f === 'side' || mv.side === 'only') return 1;   // (test mode: any move, so an unconverted one can be judged side-on)
   return celebSideOK(mv) && Math.random() < CELEB.side.odds ? 1 : 0;
 }
-// the booth talks about the celebration: the line set from the move's own data (rude / taunt / post / mascot / camera / crowd / dance / prop / group /
-// tag S / anything else), ONE call per celebration at a low priority, queued behind the score call (annSay's add); nothing in sims, replays or the tutorial
+// the booth talks about the celebration: the move's own set ('cm_' + id, ANN_CELEB in 00) names what he is doing; a move without one (or a new id) falls
+// back to the set from its data (rude / taunt / post / mascot / camera / crowd / dance / prop / group / tag S / anything else). ONE call per celebration at
+// a low priority, queued behind the score call (annSay's add), drawn from the booth's own numbers (annSayOwn); nothing in sims, replays or the tutorial
 function annCelebKey(id, mv, n) {
+  if (ANN_LINES['cm_' + id]) return 'cm_' + id;
   const T = CELEB_TAGS, has = k => T[k] && T[k].includes(id), nd = mv.needs;
   if (has('rude') || /^rd[A-Z]/.test(id)) return 'cel_rude';
   if (has('taunt') || nd === 'foe' || /^tn[A-Z]/.test(id)) return 'cel_taunt';
@@ -9436,7 +9445,7 @@ function annCelebKey(id, mv, n) {
 function annCeleb(id, mv, h, n) {
   if (!mv || mv.tag === 'R' || tut || (rec && rec.replaying) || simGame || simFast || (typeof stSimming !== 'undefined' && stSimming) || (ONL.on && ONL.guest)) return;
   const key = annCelebKey(id, mv, n); annCeleb.last = key;
-  try { annSay(key, { pri: 0.5, add: true, vars: { num: h && h.num || null } }); } catch (e) {}
+  try { annSayOwn(key, { pri: 0.5, add: true, vars: { num: h && h.num || null } }); } catch (e) {}
 }
 function celebBegin(q) {
   perfNote('celebBegin');   // (FRAME TIMES spike tag)
@@ -10945,6 +10954,7 @@ function headYaw(p, watch) {
   return p.yaw;
 }
 function headLook(p, bl, hy, watch) {
+  if (rec && rec.replaying) return p.headRec == null ? null : p.headRec;   // (a replay / reel tips a taped man's head as it was in the play, never re-eased on the page clock (it stops while paused); an untaped body (a celebration's extra) looks straight ahead)
   const now = animNow(), dt = Math.min(0.05, Math.max(0, (now - (p.headAt || now)) / 1000));
   p.headAt = now;
   const fwd = p.face > 0 ? 0 : Math.PI;
@@ -10997,6 +11007,7 @@ const MOVE_LOOK = {
   reachYd: 1.5, reachIn: 0.2,         // ball reach: tackled within this many yd short of the goal line / the line to gain; s the arm takes to lock out
   over: { dot: 0.5, minV: 2.5, ahead: 1.5, sideYd: 1.6, lowZ: 0.45, tightYd: 1, tightK: 4 },   // over-the-shoulder dives (diveOverPick): ball velocity. his (cos) above dot, he runs minV yd/s+, the ball no more than `ahead` yd in front of him; dragOver within sideYd of a sideline, shoelace under lowZ yd and dropping, pinned x tightK with a defender within tightYd
   backYd: 0.6, sideSin: 0.75, sideOdds: 0.6,   // catch dives: a pass this many yd behind his facing = backOver; a dive this square across his facing (|sin|) = sideDive at sideOdds
+  frontYd: 0.3, front: 0.6, frontOne: 0.5, frontOverK: 0.45,   // a pass this many yd ahead of a catcher's facing: frontOver at `front` (else the ball pool), frontOverOne at frontOne of his one-handed dives; over-the-shoulder dives: frontOver at frontOverK
   outYd: 0.4,                         // a dive that lands within this many yd of the sideline (or past it) ends sitting up
   oneFootV: 4.5, catchHit: 0.3,       // landings: a catch coming down faster than this (yd/s) lands on one foot; hit this many s after the catch = at the catch point (spinAir)
   pickIcon: 0.06, pickRun: 4, pickToe: 0.6,   // picks: chance (x his hands) of an iconic look (reached round his man / juggled); yd/s for a pick in stride; share of sideline picks that are toe drags
@@ -13060,7 +13071,13 @@ function dpUpperBody(DQ_) {
     ctx.fillStyle = skin; ctx.fillRect(3.5 - 9 * u, hy + 0.5, 4 + 9 * u, 7);
     // the facemask seen head-on: a grid of bars across most of the face (no eyes or mouth drawn)
     const x0 = 3.5 - 9 * u, x1 = 7.5, y0 = hy + 0.5, y1 = hy + 7.5;   // (low on the helmet like the real thing: the shell fills the top half, the mask the bottom)
-    if (GEAR_D) { const vz = gearBit(GEAR_D, 'visor'); if (vz) { ctx.fillStyle = vz === 2 ? GEAR.col.smoke : vz === 3 ? GEAR.col.tint : GEAR.col.clear; ctx.fillRect(x0, y0, x1 - x0, (y1 - y0) / 2); } }   // (GEAR visor head-on: the upper half of the opening, side to side, under the bars)
+    if (GEAR_D) { const vz = gearBit(GEAR_D, 'visor'), eb = gearBit(GEAR_D, 'eb');
+      if (vz) { ctx.fillStyle = vz === 2 ? GEAR.col.smoke : vz === 3 ? GEAR.col.tint : GEAR.col.clear; ctx.fillRect(x0, y0, x1 - x0, (y1 - y0) / 2); }   // (GEAR visor head-on: the upper half of the opening, side to side, under the bars)
+      if (eb) {   // (eye black head-on: both cheeks, just under the eye slot, in the side view's style)
+        const cw = (x1 - x0) * 0.3 * (eb === 3 || eb === 5 ? 0.55 : 1), cy = y0 + (y1 - y0) * 0.5, ch = eb === 2 ? 1.3 : 0.8, xa = x0 + (x1 - x0) * 0.08, xb = x1 - (x1 - x0) * 0.08 - cw;
+        ctx.fillStyle = GEAR.col.eb;
+        if (eb === 6) { ctx.fillRect(xa, cy - 0.2, cw, 0.4); ctx.fillRect(xa, cy + 0.6, cw, 0.4); ctx.fillRect(xb, cy - 0.2, cw, 0.4); ctx.fillRect(xb, cy + 0.6, cw, 0.4); }
+        else { ctx.fillRect(xa, cy, cw, ch); ctx.fillRect(xb, cy, cw, ch); } } }
     ctx.strokeStyle = '#d0d0d0'; ctx.lineWidth = 1.2; ctx.globalAlpha = Math.min(1, u * 1.5);
     // (like the real thing head-on: a brow bar across the top, the eye area open, a mouth bar, two uprights between the bars and a chin bar)
     const ym = y0 + (y1 - y0) * 0.62, xm = (x0 + x1) / 2, w3 = (x1 - x0) / 3;
@@ -14063,10 +14080,10 @@ function pressDepth(b) {
 // your timeouts: on defense (their offense is the computer's, BLUE) yours are the other side's, twoP.to; cpu = the computer calling its own
 const userTimeouts = () => aiOff() && twoP ? twoP.to : game.timeouts;
 function toLocked() { return !!game.toLock && !(tut && tutStep() && tutStep().id === 'timeout'); }   // (the clock is already stopped by a flag / a timeout; the tutorial's lesson stays open)
-function callTimeout(cpu = false, defense = false) {   // defense: two players, the defender's side calls it (its timeouts are twoP.to)
+function callTimeout(cpu = false, defense = false, coach = false) {   // defense: two players, the defender's side calls it (its timeouts are twoP.to); coach = a Career's head coach calls yours (below the timeout milestone)
   const mine = !cpu && (defense || (aiOff() && !!twoP));
   if ((mine ? twoP.to : game.timeouts) <= 0 || game.over || (rec && rec.replaying)) return;
-  if (!cpu && !defense && pcrToLocked()) return;   // (CAREER: timeouts are his only past the trust milestone)
+  if (!cpu && !defense && !coach && pcrToLocked()) return;   // (CAREER: timeouts are his only past the trust milestone)
   if (game.secs <= 0 && state !== 'pre') return;   // time has expired on that play: too late to stop the clock
   if (toLocked()) return;   // (a flag or a timeout already stopped it: never spend one)
   if (SL.on) { slTvWalk(); refSignal('timeout'); }   // (the TV timeout official walks on: looks only; the referee signals it)

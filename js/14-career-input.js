@@ -3343,7 +3343,7 @@ function perfCopy() {   // the spike ring as text, onto the clipboard (pointerup
   return perfTime('copy text', perfCopyTxt, null, []);
 }
 function perfCopyTxt() {
-  const P = perfS, txt = `Paper Passer spikes  ${gfxMode()} L${liteLevel()}  ${canvas.width}x${canvas.height} x${RK.toFixed(2)}  ${phoneTestTxt()}  ${navigator.userAgent}\n` + (P.l1 ? P.l1 + '\n' + P.l2 + '\n' + P.l3 + '\n' : '') + phoneLine() + '\n' + crowdAiLine() + '\n' + netLinkLine() + `SAFETY audit ${SAFETY_N.audit} stuck ${SAFETY_N.stuck} stall ${SAFETY_N.stall} snap ${SAFETY_N.snap} slip ${SAFETY_N.slip}\n` + (fpsCap.log.length ? 'LOCKS ' + fpsCap.log.join(' | ') + '\n' : '') + P.spikes.map(s => `t${s.t}s  ` + perfLine(s)).join('\n');
+  const P = perfS, txt = `Paper Passer spikes  ${gfxMode()} L${liteLevel()}  ${canvas.width}x${canvas.height} x${RK.toFixed(2)}  ${phoneTestTxt()}  ${navigator.userAgent}\n` + (P.l1 ? P.l1 + '\n' + P.l2 + '\n' + P.l3 + '\n' : '') + phoneLine() + '\n' + crowdAiLine() + '\n' + netLinkLine() + `SAFETY audit ${SAFETY_N.audit} stuck ${SAFETY_N.stuck} stall ${SAFETY_N.stall} snap ${SAFETY_N.snap} slip ${SAFETY_N.slip} mesh ${SAFETY_N.mesh}\n` + (fpsCap.log.length ? 'LOCKS ' + fpsCap.log.join(' | ') + '\n' : '') + P.spikes.map(s => `t${s.t}s  ` + perfLine(s)).join('\n');
   return perfTime('copy clip', perfCopyClip, null, [txt]);
 }
 function perfCopyClip(txt) {

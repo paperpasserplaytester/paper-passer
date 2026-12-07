@@ -1044,9 +1044,9 @@ function popLoose(by, text, up, spread) {
   if (/^(Broken up|Tipped|Batted down)/.test(text) && by && by.team === 'def' && ((ball.tx - ball.fx) / YL >= ANTICIPATE.deep * 0.65 || playHype >= CROWD_IMPACT.hype))
     crowdCheer(0.5 + 0.4 * Math.min(1, playHype), 'opp', false, true);
   if (by && by.team === 'def' && label !== 'DROPPED' && (label || /^(Broken up|Knocked loose|Smacked out|Got a fingertip)/.test(text))) celebNote('pbu', by);   // (every clean break-up by a defender)
-  if (text === 'Dropped!' || text === 'Dropped the pick!' || text === 'Bobbled!') dropSfx();
+  if (text === 'Dropped!' || text === 'Dropped the pick!' || text === 'Bobbled!') handSfx();
   if (text === 'Dropped!' && by && by.team === 'off') moraleEvent(by, 'drop');
-  if (label === 'TIPPED') catchSfx();   // (the ball off a defender's hands)
+  if (label === 'TIPPED') handSfx();   // (the ball off a defender's hands)
   if (tgt) { tgt.svx = tgt.vx; tgt.svy = tgt.vy; }
   state = 'loose';
   msg = text;
@@ -2147,12 +2147,19 @@ function hurdleWings(c, cleared) {
 function autoBreak(c, d) {
   if (c.action) return;
   const sp = Math.hypot(c.vx, c.vy), vx = sp > YD ? c.vx : c.face * 4 * YD, vy = sp > YD ? c.vy : 0;
-  if (d.action === 'dive' && !d.hitStick && Math.random() < HURDLE.chance) {
+  let mv = null;
+  if (c.team === 'def' ? !udCtl(c) : cpuRun(c)) {   // (a computer carrier (a pick returner unless it is your defender): the look the computer's move table picks for this angle; a hurdle only over a low dive)
+    const w = aiMoveWeights(c, d); let r = Math.random() * (w.spin + w.juke + w.truck + w.stiff + w.hurdle);
+    mv = (r -= w.hurdle) < 0 ? (d.action === 'dive' && !d.hitStick ? 'hurdle' : null) : (r -= w.spin) < 0 ? 'spin' : null;   // (juke / truck / stiff arm: his shrug is the beaten man's own reaction, missReel)
+  } else if (d.action === 'dive' && !d.hitStick && Math.random() < HURDLE.chance) mv = 'hurdle';   // (yours: only the hop over a diver, never a move you didn't press)
+  if (mv === 'hurdle') {
     c.action = 'hurdle';
     c.act = { t: 0, dur: HURDLE.dur, vx, vy, h: HURDLE.h, style: hurdleStyle(false), wing: false };   // (wings once he is in the air)
     moveLookPick(c, 'hurdle', c.act);   // (looks only)
+  } else if (mv === 'spin') {   // (spun off him: the spin's look, no spin credit for the next tackler)
+    c.action = 'spin'; c.act = { t: 0, dur: 0.45 / balMove(c, 'moveTime'), vx: vx * 0.8, vy: vy * 0.8 };
+    moveLookPick(c, 'spin', c.act);
   }
-  // (no automatic jukes / spins / stiff arms / trucks: those only come from the player's keys)
 }
 // A missed tackle that still gets a hand on an ankle: the runner drags him a step or two, slowed,
 // and sometimes trips over him (see the 'clasp' action and the trip check in pursueMove).

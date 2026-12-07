@@ -2720,9 +2720,10 @@ function simulateDrive(startYd, team = 'RED', o = null) {   // o = { down, togo,
   // timeouts: yours are game.timeouts; the other side's are tracked per half in game.simTO
   const half = () => simHalf(q);
   if (!game.simTO || game.simTO.half !== half()) { const n = q >= 5 && !postseason() ? OT.timeouts : 3; game.simTO = { half: half(), RED: n, BLUE: n }; }
-  const toLeft = () => team === 'BLUE' ? (simGame ? game.timeouts : 0) : game.simTO.RED;   // (your timeouts are only called for you when the game is being simmed)
+  const coachTO = simGame || pcrToLocked();   // (your timeouts are only called for you when the game is being simmed, or by a Career's coach below the timeout milestone)
+  const toLeft = () => team === 'BLUE' ? (coachTO ? game.timeouts : 0) : game.simTO.RED;
   const useTO = () => { if (team === 'BLUE') game.timeouts--; else game.simTO.RED--; return toLeft(); };
-  const defTOLeft = () => team === 'BLUE' ? game.simTO.RED : (simGame ? game.timeouts : 0);
+  const defTOLeft = () => team === 'BLUE' ? game.simTO.RED : (coachTO ? game.timeouts : 0);
   const defUseTO = () => { if (team === 'BLUE') game.simTO.RED--; else game.timeouts--; return defTOLeft(); };
   const cps = [];   // the situation before each play (at = its first line), so STOP SIM can hand you the ball mid-drive
   // names for the play-by-play: the defense's starters by position (who sacks, tackles or picks it off) and the offense's back
@@ -5294,7 +5295,7 @@ function draw() {
   if (coldHud()) return;   // (the cold open's dream: the field and nothing else)
   if (pclipOn()) { ctx.fillStyle = '#16211a'; ctx.fillRect(0, 0, W, TOP_BAR); pclipNote(); return; }
   if (FT.vis || FT.ask || FT.dK || CAMPR || ftFxOn()) ftDraw();
-  pcrCardDraw(); pcrWrCardDraw(); pcrSayDraw(); pcrTutDraw();   // (CAREER: the coordinator's call / your route)   // (field tutorial: the prompt, or the defense card)
+  PCR_STACK.y = NaN; pcrCardDraw(); pcrWrCardDraw(); pcrSayDraw(); pcrTutDraw();   // (CAREER: the coordinator's call / your route)   // (field tutorial: the prompt, or the defense card)
   if (PCLIP_FADE) pclipFadeDraw();   // (the live picture fades back in after the penalty clip)   // (the play and nothing else, like a reel)
   if (reelOn()) { ctx.fillStyle = '#16211a'; ctx.fillRect(0, 0, W, TOP_BAR); if (hlFront()) { drawPauseIcons(); drawNamesTip(); } return; }   // (the exit door + the names tip sit in the top bar strip, nothing over the play; the halftime reel's announcers are drawn after this, in drawHsClipUI)   // (a reel: the play and nothing else. No scoreboard, buttons, down and distance or text)
   if (rec && rec.replaying && !rec.intro && !rec.rewind && !(hl && hl.mode === 'half') && !cine && !revOn()) {   // (none in a booth review) (the badge waits for the rewind to finish; none on the halftime reel): a torn red paper scrap, and SAVE beside it
@@ -5316,6 +5317,7 @@ function draw() {
   drawScoreboard();
   if (pt) pt = perfMark('d.score', pt);
   if (!cine) wxBadge();   // (the weather sits at the top bar's right end)
+  if (!cine && GRS.t >= 0) grsDraw();   // (the Career grade corner: under the top bar's right end)
   if (!(game && game.penQ) && !REV && !revWait) drawContHint();   // (not over a flag card or a booth review)
   if (pt) pt = perfMark('d.hud', pt);
   const simUp = state === 'sim' && !halfHold;   // (the sim box's dark layer covers the field: the banner goes over it, drawn right after drawSim)
@@ -5465,7 +5467,7 @@ function draw() {
   if (tut && !paused) drawTutorial();
   if (oo && !paused && !(rec && rec.replaying)) drawOO();
   replayTipDraw();   // (the first replay's control notes)
-  if (PDR && !paused && !(rec && rec.replaying)) pracDrillHud();   // (a practice drill's whiteboard strip, 12)
+  if (PDR && !paused && !(rec && rec.replaying)) { pracDrillHud(); pracDrillFb(); }   // (a practice drill's whiteboard strip + the last rep's feedback, 12)
   if (celT && !paused && !(rec && rec.replaying)) drawCelT();   // (test mode: the celebration panel)
   if (devOn() && DEV.at && !paused && !(rec && rec.replaying)) DEV.atDraw();   // (dev build: the field animation test panel)
   if (injuryShowing() && !paused) drawInjuryCall();

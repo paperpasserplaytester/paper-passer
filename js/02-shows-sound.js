@@ -39,7 +39,7 @@ function tapeFill(o, p, K) {
   o.penS = p.penS; o.penL = p.penL; o.penD = p.penD; o.penDx = p.penDx; o.penDy = p.penDy; o.pk = p.pk;
   o.exSet = p.exSet; o.pitchK = p.pitchK; o.twoArm = p.twoArm; o.fakeArms = p.fakeArms; o.exLean = p.exLean; o.cock = p.cock;
   o.ready = p.ready; o.guard = p.guard; o.swimLeft = p.swimLeft || 0; o.catchStyle = p.catchStyle; o.catchSide = p.catchSide; o.tipArms = p.tipArms;
-  o.tipK = p.tipK; o.watch = watchingBall(p); o.handAim = p.action === 'jump' || p.action === 'toetap' || (!p.action && p.tipArms) ? jumpAim(p) : null; o.yawRec = p.yaw || 0; o.kickSwing = p.kickSwing; o.kickK = p.kickK;
+  o.tipK = p.tipK; o.watch = watchingBall(p); o.handAim = p.action === 'jump' || p.action === 'toetap' || (!p.action && p.tipArms) ? jumpAim(p) : null; o.yawRec = p.yaw || 0; o.headRec = p.headW === undefined ? null : p.headW; o.kickSwing = p.kickSwing; o.kickK = p.kickK;
   o.kickWind = p.kickWind; o.fightOn = p.fightOn || null; o.hitStick = p.hitStick; o.spinFx = p.spinFx; o.bullFx = p.bullFx; o.jumpCaught = p.jumpCaught;
   o.diveCaught = p.diveCaught; o.holding = p.holding; o.tackling = p.tackling; o.hipOn = p.hipOn; o.reachGoal = p.reachGoal; o.fairSig = p.fairSig;
   o.mom = p.mom; o.faceShow = p.faceShow; o.eyeX = p.eyeX; o.gBr = p.gBr; o.gGa = p.gGa; o.gBy = p.gBy; o.afHk = p.afHk; o.breakFx = p.breakFx ? tapeShift(p.breakFx, K && K.breakFx, 't') : null; o.relFx = p.relFx ? tapeShift(p.relFx, K && K.relFx, 't') : null; o.headTop = p.headTop ? tapeShift(p.headTop, K && K.headTop, 't') : null; o.catchFx = p.catchFx ? tapeShift(p.catchFx, K && K.catchFx, 't') : null;
@@ -2941,6 +2941,7 @@ const annFill = (t, v) => t.replace(ANN_NEED_RX, '').replace(/\{(\w+)\}/g, (m, k
 // precomputed at load: the tokens each line needs (ANN_TK[key.who][i], null = none) and ANN_MORE (00: 'line|line' strings) merged in; recents = a Set of 'key.who#i' in hearing order
 for (const k in (typeof ANN_PAIRS !== 'undefined' ? ANN_PAIRS : {})) ANN_LINES[k] = { A: ANN_PAIRS[k].map(r => r[0]), B: ANN_PAIRS[k].map(r => r[1]) };   // (A[i] / B[i] = one pair)
 for (const k in (typeof ANN_ANSWER !== 'undefined' ? ANN_ANSWER : {})) if (ANN_ANSWER[k].B) { const L = ANN_LINES[k] || (ANN_LINES[k] = {}); L.B = (L.B || []).concat(ANN_ANSWER[k].B); }   // (B answering A)
+for (const k in (typeof ANN_CELEB !== 'undefined' ? ANN_CELEB : {})) { const c = ANN_CELEB[k]; ANN_LINES['cm_' + k] = { A: c.A.split('|'), B: c.B ? c.B.split('|') : [] }; }   // (the exact celebration's own set: annCelebKey)
 for (const k in (typeof ANN_MORE !== 'undefined' ? ANN_MORE : {})) for (const w of ['A', 'B']) { const m = ANN_MORE[k][w]; if (m) { const L = ANN_LINES[k] || (ANN_LINES[k] = {}); L[w] = (L[w] || []).concat(typeof m === 'string' ? m.split('|') : m); } }
 // the booth's own random numbers: everything added (name swaps, the new calls, the reel's named line) draws from annRnd, never
 // Math.random, so the game's random stream (and T-SAME) is untouched; the old calls keep their exact draws (annR = Math.random while they run)
@@ -4014,13 +4015,18 @@ const DYN_M = {
     pk: { base: 0.85, perD: 0.06, scale: 0.2 },                            // field goal / extra point make rate (a block is a miss)
     ck: { base: 0.85, perD: 0.06, scale: 0.2 },
     ppd: { base: 2.0, star: 0.35, perD: 0.5, scale: 1.5, w: 0.5, dtd: 7 } } };   // points a drive, added to pp / pr (and cp / cr) by their share of the plays; a defensive TD = -dtd
+// a Career: adaptive follows HIS play. share = his own tally's part of each judged surprise (the team's is the rest), step = the step size, mast = x each master's step
+// (a master he barely touches barely moves), cpFollow = x DYN_M.follow for the CPU offense's never-judged masters
+const DYN_PCR = { share: { QB: 0.8, RB: 0.7, WR: 0.6, TE: 0.6 }, step: { QB: 1, RB: 0.8, WR: 0.65, TE: 0.65 },
+  mast: { QB: { pp: 1, pr: 0.5 }, RB: { pr: 1, pp: 0.5 }, WR: { pp: 1, pr: 0.3 }, TE: { pp: 1, pr: 0.3 } }, cpFollow: 0.5 };
+const dynPcrPos = () => pcrOn() && pcr && DYN_PCR.step[pcr.pos] != null ? pcr.pos : null;   // (his position in a Career, else null: the franchise judges the team alone)
 let DYN_BT = 0;   // broken tackles this play (missReel), read by dynLiveNote
 const dynSide = () => ({ pa: 0, pc: 0, py: 0, ptd: 0, pi: 0, sk: 0, sky: 0, ca: 0, cy: 0, bt: 0, fl: 0, dr: 0, pts: 0, dtd: 0 });
 function dynLiveNote(text, next, kind, pp) {   // (from pstPlay: one live play into game.dynLive)
   const bt = DYN_BT; DYN_BT = 0;
   if (tut || exhibition || !season || LG_SAND || (typeof stSimming !== 'undefined' && stSimming) || typeof game === 'undefined' || !game) return;
   const L = game.dynLive || (game.dynLive = { p: dynSide(), c: dynSide(), kp: { t: 0, m: 0, b: 0, pn: 0, py: 0 }, kc: { t: 0, m: 0, b: 0, pn: 0, py: 0 }, side: null, end: true });
-  const s = aiOff() ? 'c' : 'p', S = L[s];
+  const s = aiOff() ? 'c' : 'p', S = L[s], me = s === 'p' && dynPcrPos() ? pcrMe() : null;
   if (kind === 'fg' || kind === 'fgmiss') { if (kind === 'fg' && patMode === null) S.pts += 3; if (patMode === null) L.end = true; return; }   // (kicks are not judged: only the points and the drive's end count)
   if (patMode !== null) return;   // (two-point tries are not judged)
   if (kind === 'punt') { L.end = true; return; }
@@ -4028,11 +4034,19 @@ function dynLiveNote(text, next, kind, pp) {   // (from pstPlay: one live play i
   L.side = s; L.end = false;
   const td = kind === 'td', yds = kind === 'turnover' || !Number.isFinite(td ? FIELD : next) ? 0 : Math.round(((td ? FIELD : next) - los) / YL);
   const defTd = td && !!runner && runner.team === 'def', lost = kind === 'turnover' || defTd;
-  if (/SACKED/.test(text)) { S.sk++; S.sky += Math.min(0, yds); if (lost) S.fl++; }
-  else if (pp) { S.pa++; if (playCatcher && !defTd) { S.pc++; S.py += yds; if (td) S.ptd++; } if (lost) { if (playCatcher) S.fl++; else S.pi++; } }
-  else if (runner) { S.ca++; if (!defTd) S.cy += yds; S.bt += bt; if (lost) S.fl++; }
+  const sack = /SACKED/.test(text);
+  dynAdd(S, sack, pp, yds, td, lost, defTd, bt);
+  if (me) {   // (a Career: the plays HIS man decided go on his own tally too. QB: every dropback and his runs; others: his targets and his carries)
+    const mine = pcr.pos === 'QB' ? !!qb && qb.src === me && (sack || pp || runner === qb) : pp ? (!!tgt && tgt.src === me) || (!!playCatcher && playCatcher.src === me) : !!runner && runner.src === me;
+    if (mine) dynAdd(L.me || (L.me = dynSide()), sack, pp, yds, td, lost, defTd, bt);
+  }
   if (defTd) S.dtd++; else if (td) S.pts += 7;
   if (td || lost || (down === 4 && !(next >= lineToGain))) L.end = true;
+}
+function dynAdd(S, sack, pp, yds, td, lost, defTd, bt) {   // (one play into a tally)
+  if (sack) { S.sk++; S.sky += Math.min(0, yds); if (lost) S.fl++; }
+  else if (pp) { S.pa++; if (playCatcher && !defTd) { S.pc++; S.py += yds; if (td) S.ptd++; } if (lost) { if (playCatcher) S.fl++; else S.pi++; } }
+  else if (runner) { S.ca++; if (!defTd) S.cy += yds; S.bt += bt; if (lost) S.fl++; }
 }
 function dynPfresh() { return { A: null, AS: 0, h: [], mode: 'test', n: 0 }; }   // (hoisted: diffNew uses it at load)
 function dynFix(dy) {   // (old saves / new states: every judged master, its own state)
@@ -4058,19 +4072,27 @@ function dynUnit(id) {   // unit stars edge: PLAYER offense vs CPU defense (pp /
 function dynStarsNow(id) { try { const a = teamStars(season.team); return id === 'pp' || id === 'pr' ? a.off : id === 'cp' || id === 'cr' ? a.def : 0; } catch (e) { return 0; } }
 function dynJudge(L, M, edge = dynUnit) {   // -> { id: { n (sample), w, exp, act, m } } for each master with a live sample
   const X = DYN_M.ex, F = DYN_M.full, out = {};
-  const one = (id, S, act, n, sgn, share) => {   // sgn -1 = the PLAYER's own unit (higher D = less expected), +1 = the CPU's (higher D = more expected of the CPU)
+  const one = (o, id, S, act, n, sgn, share) => {   // sgn -1 = the PLAYER's own unit (higher D = less expected), +1 = the CPU's (higher D = more expected of the CPU)
     if (!(n > 0)) return;
     const x = X[id], D = M[id], exp = x.base + (x.star || 0) * edge(id) + sgn * x.perD * (D - 0.5);
     let z = -sgn * (act - exp) / x.scale;
     if (S && S.dr > 0 && share > 0) { const P = X.ppd, pa = (S.pts - P.dtd * S.dtd) / S.dr, pe = P.base + P.star * edge(id) + sgn * P.perD * (D - 0.5); z += P.w * share * -sgn * (pa - pe) / P.scale; }
-    out[id] = { n, w: Math.min(1, n / F[id]), exp, act, m: Math.tanh(z) };
+    o[id] = { n, w: Math.min(1, n / F[id]), exp, act, m: Math.tanh(z) };
   };
   const ny = S => (S.py + 20 * S.ptd - 45 * S.pi + S.sky) / (S.pa + S.sk), yc = (S, x) => (S.cy + x.bt * S.bt - x.fl * S.fl) / S.ca;
   const p = L.p, c = L.c, pA = p.pa + p.sk, cA = c.pa + c.sk, pP = pA + p.ca || 1, cP = cA + c.ca || 1;
-  if (pA) one('pp', p, ny(p), pA, -1, pA / pP);
-  if (p.ca) one('pr', p, yc(p, X.pr), p.ca, -1, p.ca / pP);
-  if (cA) one('cp', c, ny(c), c.dr, 1, cA / cP);
-  if (c.ca) one('cr', c, yc(c, X.cr), c.dr, 1, c.ca / cP);
+  if (pA) one(out, 'pp', p, ny(p), pA, -1, pA / pP);
+  if (p.ca) one(out, 'pr', p, yc(p, X.pr), p.ca, -1, p.ca / pP);
+  if (cA) one(out, 'cp', c, ny(c), c.dr, 1, cA / cP);
+  if (c.ca) one(out, 'cr', c, yc(c, X.cr), c.dr, 1, c.ca / cP);
+  const pos = dynPcrPos(), e = L.me;
+  if (pos && e) {   // (a Career: his own surprise blended with the team's by DYN_PCR.share; no points-a-drive term on his tally)
+    const me = {}, eA = e.pa + e.sk, sh = DYN_PCR.share[pos];
+    if (eA) one(me, 'pp', null, ny(e), eA, -1, 0);
+    if (e.ca) one(me, 'pr', null, yc(e, X.pr), e.ca, -1, 0);
+    for (const id in me) { const t = out[id], j = me[id];
+      out[id] = t ? { n: t.n, w: Math.max(t.w, j.w), exp: t.exp, act: t.act, m: sh * j.m + (1 - sh) * t.m, mp: j.m, mt: t.m } : { n: j.n, w: j.w, exp: j.exp, act: j.act, m: j.m, mp: j.m, mt: null }; }
+  }
   return out;
 }
 function dynClampM(dy, yr1) {   // spread around the average, the limits, year 1's ceiling; dyn.D = the average
@@ -4091,7 +4113,7 @@ function dynAfterGame(blue, red, simmed) {
   dy.S = e.S = dynScore(dy);
   if (yr1 && dy.games <= DYN.lock) { for (const id of DYN_IDS) M[id] = DYN.start; dy.D = DYN.start; }
   else {
-    const step = {};
+    const step = {}, pcrPos = dynPcrPos();
     for (const id of DYN_IDS) {
       const j = J[id], P = dy.P[id], testing = !yr1 && (phase === 'test' || P.mode === 'retest');
       let st = 0;
@@ -4103,6 +4125,7 @@ function dynAfterGame(blue, red, simmed) {
       }
       if (phase === 'settled' && P.mode !== 'retest' && P.A != null) st += (P.A + DYN.team.k * (dynStarsNow(id) - P.AS) - M[id]) * Q.settlePull;   // (settled: anchor + roster)
       step[id] = Q.cpuIds.includes(id) ? st * Q.cpuStepK : st;   // (the CPU offense moves in smaller steps)
+      if (pcrPos && !Q.cpuIds.includes(id)) step[id] *= DYN_PCR.step[pcrPos] * (DYN_PCR.mast[pcrPos][id] ?? 1);   // (a Career: his position's step, x how much this master is his)
     }
     if (loss) {   // (a loss: single masters may rise, the average may not)
       let pos = 0, neg = 0; for (const id of DYN_IDS) if (step[id] > 0) pos += step[id]; else neg += step[id];
@@ -4111,9 +4134,9 @@ function dynAfterGame(blue, red, simmed) {
     for (const id of DYN_IDS) M[id] += step[id];
     if (dy.lossRun >= DYN.lossRun) for (const id of DYN_IDS) M[id] -= DYN.lossEase;
     const judged = DYN_IDS.filter(id => dy.P[id].n > 0);
-    if (judged.length) { const a = judged.reduce((t, id) => t + M[id], 0) / judged.length; for (const id of DYN_IDS) if (!dy.P[id].n) M[id] += (a - M[id]) * Q.follow; }   // (never judged, e.g. SIM DEFENSE's cp / cr: drifts after the others)
+    if (judged.length) { const a = judged.reduce((t, id) => t + M[id], 0) / judged.length; for (const id of DYN_IDS) if (!dy.P[id].n) M[id] += (a - M[id]) * Q.follow * (pcrPos && Q.cpuIds.includes(id) ? DYN_PCR.cpFollow : 1); }   // (never judged, e.g. SIM DEFENSE's cp / cr: drifts after the others)
     dynClampM(dy, yr1);
-    for (const id of DYN_IDS) { const j = J[id]; dy.last.J[id] = j ? { n: j.n, w: +j.w.toFixed(2), exp: +j.exp.toFixed(2), act: +j.act.toFixed(2), m: +j.m.toFixed(2), step: +step[id].toFixed(3) } : { step: +step[id].toFixed(3) }; }
+    for (const id of DYN_IDS) { const j = J[id]; dy.last.J[id] = j ? { n: j.n, w: +j.w.toFixed(2), exp: +j.exp.toFixed(2), act: +j.act.toFixed(2), m: +j.m.toFixed(2), step: +step[id].toFixed(3), mp: j.mp == null ? null : +j.mp.toFixed(2), mt: j.mt == null ? null : +j.mt.toFixed(2) } : { step: +step[id].toFixed(3) }; }
   }
   if (phase === 'test') {   // (testing: evidence banks by the played share; at the end each master keeps its anchor)
     dy.ev = (dy.ev || 0) + share;
@@ -4309,8 +4332,11 @@ const SND_USE = { penAt: 8, pencilMs: 420, colMs: 260,   // (colMs: the workshop
   warm: [['whoosh1', 'th'], ['whoosh2', 'th'], ['thud', 'sa'], ['hitcrack', 'ko'], ['boulder', 'ko']] };   // (fast cues loaded when audio starts, so the first one isn't late)
 // plays cue k at level v (x its table gain). o: ms (stop after), fade (out, ms), in (fade in, ms), at (s into the clip), tag (its own copy, so it can overlap itself),
 // rate (playback speed, pitch not preserved)
+// SND_ONCE = cue -> ms: a one-stroke recording asked for again inside that stretch is dropped (one stroke per event, whoever asks)
+const SND_ONCE = { marker: 540 }, sndOnceT = {};
 function sndRec(k, v = 1, o = {}) {
   const c = COLD_SND[k]; if (!c) return null;
+  if (SND_ONCE[k]) { const t = performance.now(); if (t - (sndOnceT[k] || -1e9) < SND_ONCE[k]) return null; sndOnceT[k] = t; }
   const src = c[0] + (o.tag ? '#' + o.tag : '');
   return playSfx(src, Math.min(1, c[1] * v), o.ms || 60000, o.fade == null ? 250 : o.fade, o.in || 0, o.at || 0, o.rate || 1);
 }
@@ -4906,7 +4932,8 @@ function throwSfx(bullet) {
   src.start(t); src.stop(t + dur + 0.02);
   impactSfx(THROW_REL);   // release
 }
-const dropSfx = () => impactSfx({ noiseDur: 0.09, noiseFreq: 1100, noiseQ: 0.9, noiseVol: 0.3, thumpHz: 170, thumpDur: 0.12, thumpVol: 0.3 });
+const HAND_HIT_VOL = 0.32;   // the ball off a man's hands (drop, bobble, tip): a soft recorded hit
+const handSfx = () => clipSfx(sndPick(HIT_CLIPS), HAND_HIT_VOL);
 // a ball hitting the turf: harder bounces are louder and deeper
 // (one clip per hit: harder hits are louder)
 const bounceSfx = v => {

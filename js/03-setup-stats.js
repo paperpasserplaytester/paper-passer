@@ -4,7 +4,7 @@
 // undefined. Added one by one, every man walked his own path through the engine's shape tree and every new branch threw the optimized game code
 // back to the slow tiers ("dependent prototype chain changed", ~135 times in 8 plays: the boxed numbers that were most of update()'s garbage).
 // An undefined property reads exactly like a missing one; nothing checks for them with `in` (the online snapshot skips undefined values).
-const PLAYER_LAZY = ['pcrSteer', 'truckUntil', 'shedBurstT', 'shedBurstV', 'engUx', 'engUy', 'bob', 'bobOk', 'bobSec', 'pkR', 'pkO', 'jabT', 'jkP', 'jkN', 'rrDt', 'rrUx', 'rrUy', 'rrP', 'rrRi', 'rrS', 'rrI', 'rrB', 'rrC', 'rrH', 'rrPr', 'rrT', 'rrOk', 'rrK', 'rrX', 'rrY', 'rrE', 'rrFs', 'rrLy', 'rrL', 'afHc', 'afD0x', 'afD0y', 'afD1x', 'afD1y', 'afDAt', 'afHb', 'afHn', 'afC0x', 'afC0y', 'afC1x', 'afC1y', 'hbK', 'hbT', 'qcS', 'qcR', 'qcCv', 'qcI', 'bwP', 'bwD', 'bwV', 'bwA', 'bwHx', 'bwHy', 'bwGx', 'bwGy', 'afTg', 'afTgAt', 'afH0x', 'afH0y', 'afH1x', 'afH1y', 'afHAt', 'kpTry2', 'afLN', 'falterT0', 'stumL', 'stumX', 'stumN', 'stumU', 'pullT', 'afFx', 'afFy', 'afFvx', 'afFvy', 'afFa', 'afGx', 'afGy', 'afQx', 'afQy', 'afRx', 'afRy', 'afRz', 'afLaid', 'afCd', 'afRs', 'afWr', 'afWu', 'afWp', 'afWk', 'afWt', 'afSt', 'afGa', 'afGd', 'afPz', 'afOz', 'afLong', 'afTt', 'afTs', 'afT0', 'afPx', 'afPy', 'afPA', 'afPN', 'afPt', 'afOx', 'afOy', 'afOt', 'afLg', 'rcT', 'rcO', 'rcB', 'rcBs', 'gBr', 'gCl', 'gGa', 'gBy', 'rcAt', 'afHk', 'eyeX', 'faceWhy', 'afM', 'afF', 'afT', 'afAt', 'afN', 'afAct', 'afHave', 'afFA', 'afFc', 'bl2i', 'cRead', 'ceX', 'ceY', 'bpLib', 'bpTo', 'ocBust', 'rtK', 'rtChop', 'qsP', 'qsBy', 'qsDone', 'qsLook', 'qsWr', 'qsFz', 'bpI', 'bpD', 'bpOk', 'rlk', 'rlt', 'rld', 'rlCk', 'falterK', 'gPad', 'gPi', 'gSp', 'gTo', 'gBk', 'gSh', 'gHd', 'gTn', 'gFc', 'gFx', 'gDr', 'gOw', 'gQc', 'gQh', 'gQp', 'gQf', 'gap', 'gapGo', 'jy0', 'jyP', 'jtk', 'jbP', 'gaT', 'gaP', 'tkB', 'qeX', 'qeY', 'qeT', 'qeW', 'qeP', 'qeAx', 'qeAy', 'bpK', 'bpP', 'gtR', 'gtO', 'gtK', 'gtX', 'gtY', 'vlx', 'vly', 'raX', 'raT', 'raK', 'esT', 'esX', 'esY', 'slipS', 'engaged', 'reach', 'cx', 'sideTo', 'sx', 'sy', 'gs', 'fetchBall', 'fetched', 'downMiss', 'cpuJumpRoll', 'scrRoll', 'isPasser', 'screenStay', 'pulling', 'released',
+const PLAYER_LAZY = ['srNow', 'pcrSteer', 'truckUntil', 'shedBurstT', 'shedBurstV', 'engUx', 'engUy', 'bob', 'bobOk', 'bobSec', 'pkR', 'pkO', 'jabT', 'jkP', 'jkN', 'rrDt', 'rrUx', 'rrUy', 'rrP', 'rrRi', 'rrS', 'rrI', 'rrB', 'rrC', 'rrH', 'rrPr', 'rrT', 'rrOk', 'rrK', 'rrX', 'rrY', 'rrE', 'rrFs', 'rrLy', 'rrL', 'afHc', 'afD0x', 'afD0y', 'afD1x', 'afD1y', 'afDAt', 'afHb', 'afHn', 'afC0x', 'afC0y', 'afC1x', 'afC1y', 'hbK', 'hbT', 'qcS', 'qcR', 'qcCv', 'qcI', 'bwP', 'bwD', 'bwV', 'bwA', 'bwHx', 'bwHy', 'bwGx', 'bwGy', 'afTg', 'afTgAt', 'afH0x', 'afH0y', 'afH1x', 'afH1y', 'afHAt', 'kpTry2', 'afLN', 'falterT0', 'stumL', 'stumX', 'stumN', 'stumU', 'pullT', 'afFx', 'afFy', 'afFvx', 'afFvy', 'afFa', 'afGx', 'afGy', 'afQx', 'afQy', 'afRx', 'afRy', 'afRz', 'afLaid', 'afCd', 'afRs', 'afWr', 'afWu', 'afWp', 'afWk', 'afWt', 'afSt', 'afGa', 'afGd', 'afPz', 'afOz', 'afLong', 'afTt', 'afTs', 'afT0', 'afPx', 'afPy', 'afPA', 'afPN', 'afPt', 'afOx', 'afOy', 'afOt', 'afLg', 'rcT', 'rcO', 'rcB', 'rcBs', 'gBr', 'gCl', 'gGa', 'gBy', 'rcAt', 'afHk', 'eyeX', 'faceWhy', 'afM', 'afF', 'afT', 'afAt', 'afN', 'afAct', 'afHave', 'afFA', 'afFc', 'bl2i', 'cRead', 'ceX', 'ceY', 'bpLib', 'bpTo', 'ocBust', 'rtK', 'rtChop', 'qsP', 'qsBy', 'qsDone', 'qsLook', 'qsWr', 'qsFz', 'bpI', 'bpD', 'bpOk', 'rlk', 'rlt', 'rld', 'rlCk', 'falterK', 'gPad', 'gPi', 'gSp', 'gTo', 'gBk', 'gSh', 'gHd', 'gTn', 'gFc', 'gFx', 'gDr', 'gOw', 'gQc', 'gQh', 'gQp', 'gQf', 'gap', 'gapGo', 'jy0', 'jyP', 'jtk', 'jbP', 'gaT', 'gaP', 'tkB', 'qeX', 'qeY', 'qeT', 'qeW', 'qeP', 'qeAx', 'qeAy', 'bpK', 'bpP', 'gtR', 'gtO', 'gtK', 'gtX', 'gtY', 'vlx', 'vly', 'raX', 'raT', 'raK', 'esT', 'esX', 'esY', 'slipS', 'engaged', 'reach', 'cx', 'sideTo', 'sx', 'sy', 'gs', 'fetchBall', 'fetched', 'downMiss', 'cpuJumpRoll', 'scrRoll', 'isPasser', 'screenStay', 'pulling', 'released',
   'pullHold', 'runWin', 'runPush', 'runDrive', 'runWhP', 'runFastP', 'runE', 'ranPid', 'ranYd', 'cy', 'stride', 'overShoulder', 'tipArms', 'tipK', 'sprPid', 'sprVy', 'sprVx', 'mpx', 'mpy', 'mvx', 'mvy', 'stLoop', 'stCrash',
   'countered', 'helped', 'tryAt', 'olHit', 'chaseKey', 'stuntHold', 'chip', 'pPid', 'pC', 'pAx', 'pAy', 'pHd', 'hy', 'hipOn', 'qbRead', 'paBiteUntil', 'rType', 'hipT',
   'hsy', 'wrAt', 'lockedTo', 'userJump', 'passX0', 'pancakeTried', 'pancakeAt', 'missK', 'settling', 'stopT', 'jamFightOn', 'handfight', 'rbl', 'rbp', 'coast', 'assign',
@@ -101,7 +101,7 @@ const SPOT = { cost: 10, max: 24, slide: 0.45, crumple: 0.95, leagueEvery: 2, fi
 const spotsOf = (team, side) => {
   if (typeof exhibition !== 'undefined' && exhibition && exGuestT(team)) return Math.min(SPOT.max, Math.max(ROSTER_SPOTS, (ROSTER[team] || []).filter(p => OFF_GROUPS.includes(p.group) === (side === 'off')).length));   // (a scrimmage guest: as many spots as it brought, the all-stars up to SPOT.max)
   if (typeof season === 'undefined' || !season || exhibition || !LEAGUE) return ROSTER_SPOTS;
-  if (team === season.team) return LEAGUE.spots ? (LEAGUE.spots[side] || ROSTER_SPOTS) : ROSTER_SPOTS;
+  if (humanK(team)) return LEAGUE.spots ? (LEAGUE.spots[side] || ROSTER_SPOTS) : ROSTER_SPOTS;
   const x = LEAGUE.aiSpots && LEAGUE.aiSpots[team];
   return Math.min(SPOT.max, ROSTER_SPOTS + ((x && x[side]) || 0));
 };
@@ -228,7 +228,8 @@ function rateTrenches() {
       / (abilOn(o, 'strongBase') && rt === 'power' ? ABIL_FX.strongBase : 1) / (abilOn(o, 'quickFeet') && rt === 'speed' ? ABIL_FX.quickFeet : 1);
     if (d.shedAt < 50) d.shedAt *= ak * ftRushK();   // (the rookie's first games: the rush gets home slower, ftRushK)
     if (!abilOn(o, 'brickWall') && Math.random() < QUICK_WIN * (d.role === 'DE' ? DE_MID.quick : 1) / ftRushK() ** 2 * (aiOff() ? 1 : diffX('rushMv')) / Math.sqrt(diffFor(d).shed) * (weak ? WEAK_RUSH.quick : 1) * rm(d, 'str', 'quickWin') * rm(d, 'prs', A5.dl.quickWin) / rmo(o, 'blk', 'quickWin')) d.shedAt = Math.min(d.shedAt, QUICK_WIN_T.min + Math.random() * QUICK_WIN_T.rnd);
-    if (abilOn(d, 'speedRusher') && d.src && !noCount() && d.src.srDrive !== ABIL_ST.drive) { d.src.srDrive = ABIL_ST.drive; d.shedAt = Math.min(d.shedAt, ABIL_FX.speedRush); }   // (Speed Rusher: his first rush each drive wins)
+    d.srNow = false;
+    if (abilOn(d, 'speedRusher') && d.src && !noCount() && d.src.srDrive !== ABIL_ST.drive) { d.src.srDrive = ABIL_ST.drive; d.srNow = true; d.shedAt = Math.min(d.shedAt, ABIL_FX.speedRush); }   // (Speed Rusher: his first rush each drive wins; srNow = this is the rush he spends it on, the only one the quick-win floor skips)
     if (xfOn(d, 'unblockable')) d.shedAt = Math.min(d.shedAt, XFX.unblockable);   // (Unblockable: free inside 1.5 s)
     if (xfOn(o, 'fortress') && !xfOn(d, 'unblockable')) d.shedAt = 99;              // (Fortress: his man never gets home)
   }
@@ -917,7 +918,8 @@ const rbOn = () => !RB_PRE && !!season && !exhibition && !tut && !pstStash && !!
 // ---- the made-up history (fast, no game engine, no per-player objects, nothing but the top 5s kept) ----
 const rbGauss = r => Math.sqrt(-2 * Math.log(Math.max(1e-12, r()))) * Math.cos(6.2831853 * r());   // N(0, 1) (a real tail: the season #1s need room above #5)
 const rbGum = r => -Math.log(-Math.log(Math.min(1 - 1e-9, Math.max(1e-9, r()))));   // a tail draw: the best of many
-const rbName = r => `${NAME_FIRST[Math.floor(r() * NAME_FIRST.length)][0]}. ${RB_SURN[Math.floor(r() * RB_SURN.length)]}`;
+let RB_FIRST = null;   // the first 140 of NAME_FIRST (09), frozen so a seeded book reads the same holders whatever names are added later
+const rbName = r => { const F = RB_FIRST || (RB_FIRST = NAME_FIRST.slice(0, 140)); return `${F[Math.floor(r() * F.length)][0]}. ${RB_SURN[Math.floor(r() * RB_SURN.length)]}`; };
 function rbKeep(top, s, o) {   // top RB.top by raw score, highest first (a tie keeps the earlier one)
   if (top.length >= RB.top && s <= top[top.length - 1].s) return;
   o.s = s; let i = top.length; top.push(o);
@@ -2109,13 +2111,15 @@ function assignRoutesOnce() {
     const call = liveRunCall();   // (a formation: the scheme comes from what fits it, by the coordinator)
     const outside = call ? call.outside : !tut && Math.random() < 0.45;   // (the tutorial always runs it inside)
     const nearBack = liveForm === 'PRO SET' && !tut && recs.find(r => r.fb);   // (pro set: the play goes to the near back's side; he leads, the far back carries)
-    const side = nearBack ? (Math.sign(nearBack.y - MID) || 1) : outside ? (rb.side || 1) : (Math.random() < 0.5 ? -1 : 1);   // +1 = bottom of the screen
+    const scheme = call ? call.scheme : pickScheme(outside), off = rb.y - qb.y, cross = Math.abs(off) > RUN_MESH.offset * YD && scheme !== 'sweep' && scheme !== 'pinPull';   // (an offset back's handoff crosses the QB's face: away from his side, so it meshes; a toss goes to his own side)
+    const side = nearBack ? (Math.sign(nearBack.y - MID) || 1) : cross ? -Math.sign(off) : outside ? (rb.side || 1) : (Math.random() < 0.5 ? -1 : 1);   // +1 = bottom of the screen
     const L = (dx, dy) => [los + dx * YL, clampRouteY(MID + dy * YD * side)];
     rb.runType = outside ? 'outside' : 'inside';
-    rb.scheme = call ? call.scheme : pickScheme(outside);
+    rb.scheme = scheme;
     rb.runSide = side;
     rb.runLane = outside && rb.scheme === 'pinPull' ? rbpPinLane(L)   // flat to 2 yd outside the pin, then up
-                         : outside ? [L(-2.5, 5), L(0.5, 8.5), L(10, 9)]      // bounce it to the edge, turn it up
+                         : outside && rb.scheme === 'outsideZone' ? RBP.lane.stretch.map(([x, y]) => L(x, y))   // the stretch: a handoff, aimed at the end man's outside hip
+                         : outside ? [L(-2.5, 5), L(0.5, 8.5), L(10, 9)]      // the toss: bounce it to the edge, turn it up
                          : rbpLane(rb.scheme, L);                   // downhill at the scheme's aiming point (playbook: IZ guard's hip, B gap, iso A gap, counter step)
     rb.path = rb.runLane.map(p => [...p]);
     if (!outside && ols.length > 1 && Math.abs(rb.y - MID) < 5 * YD && rb.x < los - 0.5 * YL) {   // (only a back lined up in the backfield: one lined up wide as a receiver just runs his route) (as a route out of the backfield he slips through a gap between two linemen, not through a lineman: the nearest gap to his lane; a handoff still follows the run lane)
@@ -3154,7 +3158,7 @@ function handoff() {
     for (const d of dl) { d.stLoop = null; d.stCrash = null; d.paWait = 0; }
     passProt = null;
   }
-  const swing = !!(rb.route && rb.route.screen && rb.path.length);   // his route was a swing: he runs it as an outside run
+  const swing = !!(rb.route && rb.route.screen && rb.path.length) && !(pcrGameOn() && pcrPlayRun());   // his route was a swing: he runs it as an outside run (a Career coach's run call runs the called run, as its art shows)
   let rbFree = false;   // (A5: your back already out on his pass route when you click him = he takes it where he is and runs free, no run art)
   if (rb.route && rb.route.rbPass && !aiOff()) rbFree = Math.hypot(rb.x - RB_P0.x, rb.y - RB_P0.y) > (OC_LV.rbMesh + OC_LV.freeYd) * YD;   // (past the stretch his route shares with the run lane)
   if (rbFree) { rb.path = [[rb.x, rb.y], [rb.x + 4 * YL, rb.y]]; if (rb.runName) rb.routeName = rb.runName; }
@@ -3240,7 +3244,7 @@ function handoff() {
   // handoff that can't be made in stride (meshPlan: his path runs away from the QB). Everything else is handed off on the move, the stretch included
   ball.pitch = null; qb.exGive = qb.exThru = null; qb.exRide = 0;
   let pitched = swing || rb.scheme === 'sweep' || rb.scheme === 'pinPull' || (rb.runType === 'outside' && !rbpLive()) || Math.abs(rb.y - qb.y) > 3 * YD;
-  if (!pitched) pitched = meshPlan(rb, meshState(), RB_RUN).none;
+  if (!pitched && meshPlan(rb, meshState(), RB_RUN).none) { if (clock > RUN_MESH.snapWin) pitched = true; else SAFETY_N.mesh++; }   // (a called handoff always meshes: no plan = counted, he still comes to the QB's hip; late out of a pass set = pitched)
   if (pitched) {
     const side = rb.runSide || Math.sign(rb.y - qb.y) || 1, snapIn = snapFly ? snapFly.dur + RUN_MESH.after : 0;
     // when it leaves his hands (s after the snap, never before the snap is in): the toss at RBP.toss, the others at OUTSIDE_RUN.lead; called late (out of a pass set): a beat from now

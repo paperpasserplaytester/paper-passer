@@ -226,7 +226,7 @@ const mvX = (() => {
     }])),
     throw: { plain: throwC('plain'), cross: throwC('cross'), lane: throwC('lane'), sidearm: throwC('side'), hit: throwC('hit'), hitBack: throwC('hitBack') },
     dive: { longPylon: dive('longPylon'), layout: dive('layout'), superman: dive('superman'), scissor: dive('scissor'), spear: dive('spear'), reach: dive('reach'), tuck: dive('tuck'),
-            oneHand: dive('oneHand', A => { A.catchMode = 'diveOne'; A.hand = 1; }), twoHand: dive('twoHand'), sideDive: dive('sideDive'), backOver: dive('backOver'),
+            oneHand: dive('oneHand', A => { A.catchMode = 'diveOne'; A.hand = 1; }), twoHand: dive('twoHand'), sideDive: dive('sideDive'), backOver: dive('backOver'), frontOver: dive('frontOver'), frontOverOne: dive('frontOverOne', A => { A.catchMode = 'diveOne'; A.hand = 1; }),
             basket: dive('basket'), fingertip: dive('fingertip'), lookBack: dive('lookBack'), lateHands: dive('lateHands'), pinned: dive('pinned'), shoelace: dive('shoelace'), dragOver: dive('dragOver') },   // (over the shoulder)
     slide: { skid: slide('skid'), belly: slide('belly'), roll: slide('roll'), rollOut: slide('rollOut'), side: slide('side'), back: slide('back'), out: slide('belly', { out: true }), slap: slide('skid', { slap: true }) },
     land: { landFeet: leap(A => at(A, t0 + 0.62, () => { A.mvFx = { k: 'landFeet', t: clock, o: 0 }; })), landOneFoot: leap(A => at(A, t0 + 0.62, () => { A.mvFx = { k: 'landOneFoot', t: clock, o: 0 }; })),
@@ -414,7 +414,7 @@ function extraEntries() {
     ['HURDLE: TUCK (DUCK)', hurdle('tuck', 'duck')], ['HURDLE: SPLIT (GRAB)', hurdle('split', 'grab')], ['HURDLE: SCISSOR (FLINCH)', hurdle('scissor', 'flinch')],
     ['HURDLE: BACKWARD', hurdle('back', 'duck')], ['HURDLE: CLASSIC', hurdle('classic', null)],
     // looks (mvX): catch dives, slides, landings, picks, tips / breakups
-    ...[['dive', ['oneHand', 'twoHand', 'sideDive', 'backOver']], ['slide', ['belly', 'rollOut', 'out', 'slap']], ['land', ['landFeet', 'landOneFoot', 'flipped', 'spinAir']],
+    ...[['dive', ['frontOver', 'frontOverOne', 'oneHand', 'twoHand', 'sideDive', 'backOver']], ['slide', ['belly', 'rollOut', 'out', 'slap']], ['land', ['landFeet', 'landOneFoot', 'flipped', 'spinAir']],
         ['tackle', TK_LOOK_KEYS], ['fall', FALL_LOOK_KEYS], ['getup', Object.keys(GU_POSE)], ['catch', Object.keys(mvX.catch)], ['jump', Object.keys(mvX.jump)], ['sack', SACK_LOOK_KEYS], ['punch', Object.keys(mvX.punch)], ['dive', ['longPylon']],
         ['throw', ['lane', 'hit']], ['pick', ['pickOneHand', 'pickToeTap', 'pickTipped', 'pickDive', 'pickRun', 'pickAround', 'pickJuggle', 'pickRip']], ['tip', ['tipJump', 'tipSwat', 'tipDrop', 'pbuOver', 'pbuHands', 'punch', 'fingertip']]]
       .flatMap(([f, ls]) => ls.map(k => [`${MVX_NAMES[f]}: ${k.replace(/([A-Z])/g, ' $1').toUpperCase()}`, (A, B) => mvStage(A, B, { fam: f, look: k })])),
@@ -2538,7 +2538,7 @@ const PRAC_FAC = {
 };
 // my facility's finished levels above 1 (what FAC_FX multiplies): 0 outside your franchise (scrimmage, 1v1, online, tutorial), so every effect is neutral there
 function facLvl(k) {
-  if (typeof career === 'undefined' || !career || !career.prac || !season || exhibition || tut) return 0;
+  if (typeof career === 'undefined' || !career || !career.prac || !season || exhibition || tut || pcrOn()) return 0;   // (a Career's team has no franchise facilities)
   const F = career.prac.fac[k];
   return F ? Math.max(0, F.lvl - 1) : 0;
 }
@@ -2711,6 +2711,12 @@ const PRAC_DRILL = { wait: 1.6, cpuSnap: 0.6, hud: { x: 12, y: 8, w: 300, h: 92,
   pick: { pbu: 0.7, inc: 0.4, tkl: 0.3 },   // PICK DRILL: a pick = 1, your hand on it = pbu, any other incompletion / no throw = inc, a catch you tackle = tkl less a 30th a yard
   duel: { fast: 2, slow: 4.5, reach: 1.3 },   // PASS RUSH DUEL: at the QB (within reach yd) by fast s from the snap = 1, down to 0 at slow s (the rep ends there)
   pocket: { scrYd: 10, scrMax: 0.5, inc: 0.1, off: 4 },   // POCKET DRILL: a catch = 1; past the line = a scramble worth up to scrMax at scrYd (the rep ends there), an incompletion = inc, a sack 0; off = yd the free rusher lines up off the ball   // TARGET RINGS: the ring sits `at` yd along each route, radius r yd; a catch outside it = off, down to 0 fade yd further out
+  red: { yd: 85, catchK: 0.4 },     // RED ZONE: from their 15 (yd from your goal), a TD = 1, any other catch = catchK
+  hot: { t: 1.6, late: 0.6 },       // BLITZ PICKUP: a catch thrown within t s of the snap = 1, a later one = late
+  run: { v: 2.5, stand: 0.4 },      // THROW ON THE RUN: the ring's score x 1 when he throws at v+ yd/s, x stand from a standstill
+  toe: { yd: 4, mid: 0.5 },         // SIDELINE TOE-TAP: a catch within yd of a sideline = 1, anywhere else = mid
+  fb: { secs: 1.6, good: 0.6, flame: 3, rise: 26 },   // rep feedback: shown secs at the spot, a score of good+ = a check (else the fix line), a streak of flame lights the flame, rise = px it floats up
+  clock: { back: 7, r: 1.6 },       // 7-ON-7 sack clock: a chalk dial back yd behind the line, radius r yd, filled as the throw clock (two.hold) runs
   repMax: 25,                       // game s a rep may run (snap or no snap) before it ends with no result, scored 0 (a drill's own `cap` overrides it)
   chalk: 'rgba(255,255,255,0.8)' };
 let PDR = null;
@@ -2724,10 +2730,15 @@ function pdrUnflip() { if (twoP && twoP.flipped) flipSides(); twoP = null; }   /
 function pdrDef() { if (!twoP) twoP = { flipped: false, to: 3, ai: true }; twoPlayerBall(25, []); }   // (a defense rep after the first: startTest's oo-db / oo-tackle without newGame)
 const pdrRet = () => { const l0 = FIELD - 35 * YL; startKickoff({ los: l0, punterX: Math.min(FIELD + ENDZONE - YL, l0 + PUNT.depth * YL), land: FIELD - 80 * YL, ltg: l0 - 10 * YL }); };   // (startTest 'pr': their punt from their 35)
 const pdrOwn = s => s && (ROSTER[pdrMe()] || []).includes(s) ? s : null;
-function pdrOO(first, mode, def) {   // (a drill on the 1v1 engine with its own bench, ooSetup's mode; def = the computer has the ball)
+function pdrOO(first, mode, def, yd) {   // (a drill on the 1v1 engine with its own bench, ooSetup's mode; def = the computer has the ball; yd = the line, yd from your goal, default 25)
   if (first) { pdrNew(); oo = { mode, bench: [], force: {}, defOn: !!def, play: def ? 'pass' : null, target: null, cfg: exhibition && exhibition.ov || null }; }
-  if (def) pdrDef(); else { pdrSpot(25, 1, 10); reset(); }
+  if (def) pdrDef(); else { pdrSpot(yd || 25, 1, 10); reset(); }
 }
+function pdrThrowNote(P) {   // (a drill's tick) the throw: s after the snap (thT) and the QB's speed as he let it go (thV, yd/s)
+  if (state === 'pre') { P.thT = null; P.thV = null; return; }
+  if (P.thT == null && state === 'flight' && qb) { P.thT = clock; P.thV = Math.hypot(qb.vx, qb.vy) / YD; }
+}
+const pdrThrowClock = () => { if ((state === 'drop' || state === 'pocket') && clock > PRAC_DRILL.two.hold) endPlay('Held it too long  -  dead ball', los, ''); };   // (7-on-7: no rush, the throw clock ends the play)
 function pdrRingOf(p, out) {   // (TARGET RINGS: the spot PRAC_DRILL.ring.at yd along his route)
   if (!p || !p.route || !p.path || !p.path.length || p.teBlock || p.passBlock) return;
   let x0 = p.x, y0 = p.y, left = PRAC_DRILL.ring.at * YL;
@@ -2761,7 +2772,7 @@ const PRAC_DRILLS = [
   { id: 'routes', unit: 'off', name: '1V1 ROUTES', reps: 3, tip: 'Beat your man, then run.',
     cast: () => ({ kind: 'wr', qb: pdBest('QB'), off: pdBest('WR'), def: pdBest('CB') }), hero: c => c.off,
     setup: first => { if (first) startTest('oo-wr'); else { pdrSpot(25, 1, 10); reset(); } },
-    score: r => !r.caught ? 0 : r.kind === 'td' ? 1 : Math.min(1, 0.5 + Math.max(0, r.yac) / PRAC_DRILL.yacYd) },
+    score: r => !r.caught ? 0 : r.kind === 'td' ? 1 : Math.min(1, 0.5 + Math.max(0, r.yac) / PRAC_DRILL.yacYd), ok: 'CLEAN BREAK', fix: 'Sell it, then cut hard.' },
   { id: 'gauntlet', unit: 'off', name: 'GAUNTLET', reps: 3, tip: 'Make him miss. Find yards.',
     cast: () => ({ kind: 'rb', qb: pdBest('QB'), off: pdBest('RB'), def: pdBest('LB') }), hero: c => c.off,
     setup: first => { if (first) startTest('oo-run'); else { pdrSpot(25, 1, 10); reset(); } },
@@ -2769,10 +2780,10 @@ const PRAC_DRILLS = [
   { id: 'rings', unit: 'off', name: 'TARGET RINGS', reps: 4, tip: 'Drop it in the chalk ring.', rings: true,
     cast: () => ({ kind: 'wr', qb: pdBest('QB'), off: pdBest('WR'), def: pdBest('CB') }), hero: c => c.qb,
     setup: first => { pdrOO(first, 'rings'); pdrRings(PDR); }, tick: pdrRingTick,
-    score: r => r.ring != null ? r.ring : 0 },   // (lob or bullet: only where he caught it counts; an incompletion / a QB run = 0)
+    score: r => r.ring != null ? r.ring : 0, ok: 'IN THE RING', fix: 'Lead him into the chalk.' },   // (lob or bullet: only where he caught it counts; an incompletion / a QB run = 0)
   { id: 'pocket', unit: 'off', name: 'POCKET DRILL', reps: 3, tip: 'Dodge him. Throw before the line.',
     cast: () => ({ kind: 'wr', qb: pdBest('QB'), off: pdBest('WR'), def: pdBest('CB') }), hero: c => c.qb,
-    setup: first => pdrOO(first, 'pocket'), tick: pdrPocketTick,
+    setup: first => pdrOO(first, 'pocket'), tick: pdrPocketTick, ok: 'ON TIME', fix: 'Slide away, then fire.',
     score: r => { const D = PRAC_DRILL.pocket; return r.caught ? 1 : r.qbRan ? D.scrMax * Math.max(0, Math.min(1, r.yds / D.scrYd)) : /incomplete/i.test(r.text) ? D.inc : 0; } },   // (a sack, a pick, a fumble = 0)
   { id: 'duel', unit: 'def', name: 'PASS RUSH DUEL', reps: 3, tip: 'Beat him. Get to the QB.',
     cast: () => ({ kind: 'ol', qb: pdBest('QB'), off: pdBest('OL'), def: pdBest('DL') }), hero: c => c.def,
@@ -2780,10 +2791,34 @@ const PRAC_DRILLS = [
     score: r => { const D = PRAC_DRILL.duel, t = r.home != null ? r.home : /SACK/i.test(r.text) ? clock : 99; return Math.max(0, Math.min(1, (D.slow - t) / (D.slow - D.fast))); } },
   { id: 'twomin', unit: 'off', name: '7-ON-7 TWO-MINUTE', reps: 1, tip: 'Score before the clock hits zero.', cap: 400,
     cast: () => ({ kind: 'wr', qb: pdBest('QB'), off: pdBest('WR'), def: pdBest('CB') }), hero: c => c.qb,
-    setup: first => { pdrOO(first, '7on7'); oo.drive = true; game.secs = PRAC_DRILL.two.secs; },
-    tick: () => { if (state === 'pre' && game.secs <= 0) pracDrillRep('Out of time', los, '', {}); else if ((state === 'drop' || state === 'pocket') && clock > PRAC_DRILL.two.hold) endPlay('Held it too long  -  dead ball', los, ''); },   // (the clock ran out between plays; the 7-on-7 throw clock)
+    setup: first => { pdrOO(first, '7on7'); oo.drive = true; game.secs = PRAC_DRILL.two.secs; }, sackClock: true, ok: 'SIX POINTS', fix: 'Take the short gain.',
+    tick: () => { if (state === 'pre' && game.secs <= 0) pracDrillRep('Out of time', los, '', {}); else pdrThrowClock(); },   // (the clock ran out between plays; the 7-on-7 throw clock)
     drive: r => !(r.kind === 'td' || r.kind === 'turnover' || /INTERCEPT|FUMBLE/i.test(r.text) || (down >= 4 && !(r.next >= lineToGain)) || !(r.next > 0) || game.secs <= 0),   // (true = the drive goes on)
     score: r => { const D = PRAC_DRILL.two, x0 = D.from * YL, x = r.kind === 'turnover' || /INTERCEPT|FUMBLE/i.test(r.text) || !Number.isFinite(r.next) ? los : Math.max(los, r.next); return r.kind === 'td' ? 1 : D.yardK * Math.max(0, Math.min(1, (x - x0) / (FIELD - x0))); } },
+  { id: 'redzone', unit: 'off', name: 'RED ZONE 7-ON-7', reps: 3, tip: 'Tight field. Find the window.', sackClock: true,
+    cast: () => ({ kind: 'wr', qb: pdBest('QB'), off: pdBest('WR'), def: pdBest('CB') }), hero: c => c.qb,
+    setup: first => pdrOO(first, '7on7', false, PRAC_DRILL.red.yd), tick: pdrThrowClock,
+    score: r => r.kind === 'td' ? 1 : r.caught ? PRAC_DRILL.red.catchK : 0, ok: r => r.kind === 'td' ? 'SIX POINTS' : 'MOVED THE CHAINS', fix: 'Throw it before he turns.' },
+  { id: 'hot', unit: 'off', name: 'BLITZ PICKUP', reps: 3, tip: 'He is coming. Hit the hot man.',
+    cast: () => ({ kind: 'wr', qb: pdBest('QB'), off: pdBest('WR'), def: pdBest('CB') }), hero: c => c.qb,
+    setup: first => pdrOO(first, 'pocket'), tick: P => { pdrThrowNote(P); pdrPocketTick(P); },
+    score: r => r.caught ? (PDR && PDR.thT != null && PDR.thT <= PRAC_DRILL.hot.t ? 1 : PRAC_DRILL.hot.late) : 0, ok: 'FOUND THE HOT MAN', fix: r => r.caught ? 'Quicker. Ball out now.' : 'Throw before he gets there.' },
+  { id: 'onrun', unit: 'off', name: 'THROW ON THE RUN', reps: 4, tip: 'Roll out. Hit the ring moving.', rings: true,
+    cast: () => ({ kind: 'wr', qb: pdBest('QB'), off: pdBest('WR'), def: pdBest('CB') }), hero: c => c.qb,
+    setup: first => { pdrOO(first, 'rings'); pdrRings(PDR); }, tick: P => { pdrThrowNote(P); pdrRingTick(P); },
+    score: r => (r.ring != null ? r.ring : 0) * (PDR && PDR.thV >= PRAC_DRILL.run.v ? 1 : PRAC_DRILL.run.stand), ok: 'ON THE MOVE', fix: r => PDR && PDR.thV >= PRAC_DRILL.run.v ? 'Lead him into the chalk.' : 'Roll out, then throw.' },
+  { id: 'release', unit: 'off', name: 'RELEASE VS PRESS', reps: 3, tip: 'Win the first step.',
+    cast: () => ({ kind: 'wr', qb: pdBest('QB'), off: pdBest('WR'), def: pdBest('CB') }), hero: c => c.off,
+    setup: first => { if (first) startTest('oo-wr'); else { pdrSpot(25, 1, 10); reset(); } },
+    score: r => r.caught ? 1 : r.pbu ? 0 : 0.2, ok: 'CLEAN RELEASE', fix: 'Swipe his hands. Get by.' },
+  { id: 'contest', unit: 'off', name: 'CONTESTED CATCH', reps: 3, tip: 'Go up and take it.',
+    cast: () => ({ kind: 'wr', qb: pdBest('QB'), off: pdBest('WR'), def: pdBest('CB') }), hero: c => c.off,
+    setup: first => { if (first) startTest('oo-wr'); else { pdrSpot(25, 1, 10); reset(); } },
+    score: r => r.caught ? 1 : 0, ok: 'HIGH POINT', fix: 'Attack the ball in the air.' },
+  { id: 'toetap', unit: 'off', name: 'SIDELINE TOE-TAP', reps: 3, tip: 'Catch it. Keep both feet in.',
+    cast: () => ({ kind: 'wr', qb: pdBest('QB'), off: pdBest('WR'), def: pdBest('CB') }), hero: c => c.off,
+    setup: first => { if (first) startTest('oo-wr'); else { pdrSpot(25, 1, 10); reset(); } },
+    score: r => !r.caught ? 0 : Math.min(r.cy - Y_MIN, Y_MAX - r.cy) <= PRAC_DRILL.toe.yd * YD ? 1 : PRAC_DRILL.toe.mid, ok: 'TOES IN', fix: r => r.caught ? 'Drift to the sideline.' : 'Look it in first.' },
   { id: 'lockdown', unit: 'def', name: 'LOCKDOWN', reps: 3, tip: 'Stick to him. Swat it away.',
     cast: () => ({ kind: 'wr', qb: pdBest('QB'), off: pdBest('WR'), def: pdBest('CB') }), hero: c => c.def,
     setup: first => { if (first) startTest('oo-db'); else pdrDef(); },
@@ -2860,11 +2895,14 @@ function pracDrillRep(text, next, kind, o) {   // from endPlay (the step): the r
   let car = null; for (const p of allPlayers()) if (p.hasBall) { car = p; break; }
   const caught = !!(car && car !== qb && car.team === 'off' && recs.includes(car));
   const r = { text: String(text || ''), next, kind, yds, caught, yac: caught && Number.isFinite(end) && Number.isFinite(ball.tx) ? (end - ball.tx) / YL : 0, broke: !!celebFlags.miss, pbu: !!celebFlags.pbu, qbRan: runner === qb && Number.isFinite(next) && next > los,
-    ret: rb && rb.retFromPid === runPid && rb.retFrom != null && Number.isFinite(end) ? (end - rb.retFrom) / YL : null };
+    ret: rb && rb.retFromPid === runPid && rb.retFrom != null && Number.isFinite(end) ? (end - rb.retFrom) / YL : null, cy: car ? car.y : NaN };
   if (o) Object.assign(r, o);
   if (d.drive && !r.cap && d.drive(r)) return;   // (a drive drill: this play didn't end the drive, the game plays on)
   let s = 0; if (!r.cap) try { s = +d.score(r) || 0; } catch (e) { s = 0; }   // (cap = the rep ran out of time: 0)
   (P.sc[P.di] || (P.sc[P.di] = [])).push(Math.max(0, Math.min(1, s)));
+  const F = PRAC_DRILL.fb, good = s >= F.good, sp = car || ball, say = good ? d.ok : d.fix;   // (the rep's feedback at the spot: drawn by pracDrillFb, looks only)
+  P.streak = good ? (P.streak || 0) + 1 : 0;
+  P.fb = { at: uiNow(), good, s, x: sp.x, y: sp.y, txt: (typeof say === 'function' ? say(r) : say) || (good ? 'NICE REP' : d.tip), n: P.streak };
   P.rep++; P.wait = P.camp ? Math.max(PRAC_DRILL.wait, CAMP.restS) : PRAC_DRILL.wait;   // (a camp: a longer beat with the check up)
   heldClear('ai');
 }
@@ -2944,11 +2982,34 @@ function pdHudPaint(d, sc, x, y, H) {
 const PDR_DASH = [0.9 * YD, 0.6 * YD];   // (one array: the chalk is drawn every frame)
 function pracDrillWorld() {
   const P = PDR; if (!P || P.di < 0 || (rec && rec.replaying)) return;
-  const d = P.drills[P.di], D = PRAC_DRILL; if (!d.mark && !d.box && !d.rings) return;
+  const d = P.drills[P.di], D = PRAC_DRILL; if (d.sackClock) pdrClockDraw(); if (!d.mark && !d.box && !d.rings) return;
   ctx.save(); ctx.strokeStyle = D.chalk; ctx.lineWidth = 0.35 * YD; ctx.setLineDash(PDR_DASH);
   if (d.rings) { const R = P.rings || []; for (let i = 0; i < R.length; i++) { ctx.beginPath(); ctx.arc(R[i].x, R[i].y, D.ring.r * YD, 0, 2 * Math.PI); ctx.stroke(); } }
   else if (d.mark) { const x = los + D.markYd * YL; ctx.beginPath(); ctx.moveTo(x, Y_MIN); ctx.lineTo(x, Y_MAX); ctx.stroke(); }
   else { ctx.strokeRect(0, Y_MIN, D.box * YL, Y_MAX - Y_MIN); ctx.fillStyle = 'rgba(255,255,255,0.10)'; ctx.fillRect(0, Y_MIN, D.box * YL, Y_MAX - Y_MIN); }
+  ctx.restore();
+}
+function pdrClockDraw() {   // (world space) the 7-on-7 sack clock: a chalk dial in the backfield, filled as the throw clock runs (full = the whistle)
+  const C = PRAC_DRILL.clock, x = los - C.back * YL, y = MID, r = C.r * YD, live = state === 'drop' || state === 'pocket', f = live ? Math.min(1, clock / PRAC_DRILL.two.hold) : 0;
+  ctx.save(); ctx.strokeStyle = PRAC_DRILL.chalk; ctx.lineWidth = 0.3 * YD;
+  ctx.beginPath(); ctx.arc(x, y, r, 0, 2 * Math.PI); ctx.stroke();
+  if (f > 0) { ctx.fillStyle = f >= 1 ? 'rgba(230,80,60,0.55)' : 'rgba(255,255,255,0.45)'; ctx.beginPath(); ctx.moveTo(x, y); ctx.arc(x, y, r, -Math.PI / 2, -Math.PI / 2 + f * 2 * Math.PI); ctx.closePath(); ctx.fill(); }
+  ctx.beginPath(); ctx.moveTo(x, y); ctx.lineTo(x, y - r * 0.8); ctx.stroke();
+  ctx.restore();
+}
+function pracDrillFb() {   // (screen space, after the HUD) the last rep's feedback where it ended: a pencil check + what was right, or an X + the fix; the streak's flame from PRAC_DRILL.fb.flame
+  const P = PDR, F = P && P.fb, K = PRAC_DRILL.fb; if (!F) return;
+  const age = (uiNow() - F.at) / 1000; if (age > K.secs) { P.fb = null; return; }
+  const z = camZ(), sx = W / 2 + MIRROR * (F.x - camX) * z, sy = viewCenterY() + (F.y - camY) * z - 40 - K.rise * age / K.secs, a = Math.min(1, (K.secs - age) / 0.3);
+  ctx.save(); ctx.globalAlpha = a; ctx.lineCap = 'round'; ctx.lineJoin = 'round'; ctx.lineWidth = 5;
+  ctx.strokeStyle = F.good ? '#2f8a46' : '#c0392b'; ctx.beginPath();
+  if (F.good) { ctx.moveTo(sx - 12, sy); ctx.lineTo(sx - 3, sy + 9); ctx.lineTo(sx + 14, sy - 12); } else { ctx.moveTo(sx - 10, sy - 10); ctx.lineTo(sx + 10, sy + 10); ctx.moveTo(sx + 10, sy - 10); ctx.lineTo(sx - 10, sy + 10); }
+  ctx.stroke();
+  ctx.font = 'bold 20px monospace'; ctx.textAlign = 'center'; ctx.textBaseline = 'top'; ctx.lineWidth = 4; ctx.strokeStyle = 'rgba(0,0,0,0.7)'; ctx.fillStyle = F.good ? '#e9ffd8' : '#ffe2dc';
+  ctx.strokeText(F.txt, sx, sy + 18); ctx.fillText(F.txt, sx, sy + 18);
+  if (F.n >= 2) { const t = 'x' + F.n, fx = sx + ctx.measureText(F.txt).width / 2 + 22, fy = sy + 28;
+    if (F.n >= K.flame) { ctx.fillStyle = '#ff8a1e'; ctx.beginPath(); ctx.moveTo(fx, fy - 22); ctx.quadraticCurveTo(fx + 13, fy - 4, fx, fy + 6); ctx.quadraticCurveTo(fx - 13, fy - 4, fx, fy - 22); ctx.fill(); ctx.fillStyle = '#ffd23f'; ctx.beginPath(); ctx.moveTo(fx, fy - 10); ctx.quadraticCurveTo(fx + 6, fy, fx, fy + 4); ctx.quadraticCurveTo(fx - 6, fy, fx, fy - 10); ctx.fill(); }
+    ctx.fillStyle = '#fff'; ctx.textAlign = 'left'; ctx.strokeText(t, fx + 12, sy + 18); ctx.fillText(t, fx + 12, sy + 18); }
   ctx.restore();
 }
 // --- practice battles (a planned battle watched or played: the drill runner, both men from one group, each runs the same rep against the same man of the other unit)
@@ -3182,7 +3243,7 @@ function pracBuild(n) {   // construction ticks down; a finished one is a level 
 }
 // a year goes by (offTick): construction goes on, and young players may gain potential
 function pracOffseason() {
-  if (exhibition) return;
+  if (exhibition || pcrOn()) return;   // (a Career: the franchise's camp stays as it was)
   const P = prac(), lines = [];
   pracBuild(PRAC.offWeeks);
   if (PR.done) { lines.push(PR.done); PR.done = null; LEAGUE.facNews = []; }   // (said here: not again on the home screen)
@@ -3200,7 +3261,7 @@ function pracOffseason() {
 }
 // offseason growth multiplier for one of your players (offTick): the practice dev multiplier at your load, part of it
 function pracGrow(p) {
-  if (!career.prac || !(ROSTER[MATCH.you] || []).includes(p) || p.group === 'K') return 1;
+  if (!career.prac || pcrOn() || !(ROSTER[MATCH.you] || []).includes(p) || p.group === 'K') return 1;
   const side = OFF_GROUPS.includes(p.group) ? 'off' : 'def', c = pracCalc(p, side, prac().load[side]);
   return 1 + PRAC.growSpec * Math.max(0, c.dev - 0.85) * (0.3 + 0.7 * pracCurve(prac().load[side]));
 }
@@ -7023,8 +7084,6 @@ const START_BTNS = { ex: { x: 470, y: 200, w: 340, h: 85 }, fr: { x: 470, y: 297
     // (same size, same gap)
                      diff: { x: W - 114, y: 30, w: 84, h: 80 } };   // diff = the settings gear, top right
 const START_TITLE = { x: 330, y: 66, w: 620, h: 120 };   // (titleStamp and the FOOTBALL line scale with h: 160 = full size)
-const FIRSTS = ['Marquis', 'Tyler', 'Dante', 'Jake', 'Luis', 'Andre', 'Cole', 'Darius', 'Mike', 'Trey', 'Ben', 'Kenji', 'Omar', 'Ryan'];
-const LASTS = ['Hodge', 'Walker', 'Brooks', 'Ramirez', 'Nguyen', 'Carter', 'Mills', 'Foster', 'Bishop', 'Price', 'Okafor', 'Kim', 'Reed'];
 // --- coach creator
 // Your head coach's look is a face object (see `// --- faces`: drawAvatar draws it like every other coach card), saved on its own under
 // pocketPasser.coach and used for every new career; the creator edits career.face (so a loaded franchise's coach changes too).
@@ -7256,7 +7315,7 @@ function coachKey(e) {   // arrows / Q E 1-5 (tabs) / R / T / Enter on the creat
   e.preventDefault(); return true;
 }
 const coachLook = () => coachLoad() || makeFace(Math.random, true);
-const randCareer = () => ({ first: pick(FIRSTS), last: pick(LASTS), face: coachLook() });   // (a new career: your created coach, or a random one until you make one)
+const randCareer = () => ({ first: pick(NAME_FIRST), last: pick(NAME_LAST), face: coachLook() });   // (a new career: your created coach, or a random one until you make one)
 const career = { ...randCareer(), team: pick(Object.keys(ROSTER).filter(k => NFL[k])), fav: false, hire: 'surprise', origin: 'slate', focus: null, tut: {} };   // (team = the pinned favorite; hire = HIRING PREFERENCE; origin = ORIGINS id)
 const CAR = { first: { x: 500, y: 134, w: 330, h: 50 }, last: { x: 500, y: 196, w: 330, h: 50 },   // (the signature lines; see `// --- new career: your rookie year`)
   dyn: { x: 834, y: 518, w: 40, h: 40 }, random: { x: 150, y: 622, w: 240, h: 84 } };
