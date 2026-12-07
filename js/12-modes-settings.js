@@ -99,6 +99,7 @@ function testClick(p) {
   if (inBtn(p, BACK_BTN)) { endExhibition('start'); return; }
   const t = TEST_BTNS.find(b => inBtn(p, b));
   if (t && t.id === 'moves') { if (devOn()) DEV.openMoveTest(); }   // (dev build: MOVE LOOKS)
+  else if (t && t.id === 'devpar') { if (devOn()) DEV.parToggle(); }   // (dev build: ROUTE PARITY, a console readout of a WR Career's reps)
   else if (t) startTest(t.id);
 }
 // --- animation library -----------------------------------------------------------------------
@@ -691,14 +692,15 @@ const OO_FORCE = {
 // the three men of a QUICK PLAY 1v1 on the field this play: QB, the offensive man (outside WR / slot / RB) and his defender (CB / safety / LB)
 const ooPl = c => c.kind === 'ol' ? { qb, off: ols[0], def: dl[0] } : ({ qb, off: c.kind === 'rb' ? rb : c.kind === 'slot' ? (recs.find(r => r.pos === 'SLOT') || recs[recs.length - 1]) : (recs.find(r => r.pos === 'WR') || recs[0]),
   def: c.kind === 'wr' ? cbT : c.kind === 'slot' ? sT : lbM });   // (ol = practice PASS RUSH DUEL: the left tackle against the end over him)
+const OO_ALIGN_YD = 3;   // a 1v1's cover man further across than this from his man is re-spotted across from him (the top corner is only across from a receiver on his side)
 function ooSetup() {
   if (!(exhibition && (exhibition.test || exhibition.ov || exhibition.prac || exhibition.pcrCol))) { oo = null; return; }   // (pcrCol: a Career key drive's quiet field, pcrTutQuiet)
   const m = oo.mode, c = oo.cfg, P = c ? ooPl(c) : null;
   oo.bench = []; oo.man = null;
   for (const p of [...dl, ...back7]) p.sucker = false;
   const lone = (...keep) => defenders().filter(d => !keep.includes(d));
-  const D = P ? P.def : m === 'run' || m === 'tackle' ? sT : cbT;   // (the lone defender)
-  const manOn = r => { Object.assign(D, { man: r, jamTried: D !== cbT, passed: false, zone: { d: 8, y: r.y, r: 8 }, coverOn: r, blitz: false }); if (D !== cbT) { D.x = r.x + 6 * YL; D.y = r.y; } };   // (one receiver against one defender: always man, the corner from where he lined up)   // (a safety covers the slot man to man; the zone object stays: defendBall reads zone.deep once the ball is up)
+  const D0 = P ? P.def : m === 'run' || m === 'tackle' ? sT : cbT, D = D0;   // (the lone defender)
+  const manOn = (r, D = D0) => { Object.assign(D, { man: r, jamTried: D !== cbT, passed: false, zone: { d: 8, y: r.y, r: 8 }, coverOn: r, blitz: false }); if (D !== cbT || Math.abs(D.y - r.y) > OO_ALIGN_YD * YD) { D.x = r.x + 6 * YL; D.y = r.y; } };   // (one receiver against one defender: always man, the corner from where he lined up)   // (a safety covers the slot man to man; the zone object stays: defendBall reads zone.deep once the ball is up)
   if (m === 'run') {
     oo.bench.push(...dl, ...ols, ...lone(D), ...recs);
     D.x = los + (P ? 7 : 13) * YL; D.y = MID;
@@ -721,7 +723,7 @@ function ooSetup() {
     const r = oo.man = P ? P.off : (oo.who && oo.who()) || recs[0];   // (who: the Career's own receiver)
     oo.bench.push(...dl, ...back7, ...ols, rb, ...recs.filter(o => o !== r)); r.teBlock = false;
   } else if (m === 'rings') oo.bench.push(...dl, ...back7);
-  else if (m === '7on7') oo.bench.push(...dl, ...ols);   // (practice 7-ON-7: no linemen; oo.drive = the ball moves on, endPlay's 1v1 respot is skipped)   // (practice TARGET RINGS: no defense, everyone runs his route)
+  else if (m === '7on7') { oo.bench.push(...dl, ...ols); if (PDR && PDR.pcr && pcr && pcr.pos === 'WR') { const r = pcrMineR(); let c = null; for (const d of back7) if (d.role === 'CB' && (!c || Math.abs(d.y - r.y) < Math.abs(c.y - r.y))) c = d; if (r && c) manOn(r, c); } }   // (a WR Career's 7-on-7: the corner on his side plays him man to man)   // (practice 7-ON-7: no linemen; oo.drive = the ball moves on, endPlay's 1v1 respot is skipped)   // (practice TARGET RINGS: no defense, everyone runs his route)
   else if (m === 'pocket') { oo.bench.push(...back7, rb, ols[4]); dl[3].x = los + PRAC_DRILL.pocket.off * YL; }   // (practice POCKET DRILL: the line against the four up front, the right tackle out = his end is the free rusher, lined up off the ball)
   else if (m === 'duel') {   // (practice PASS RUSH DUEL: you are the end, one tackle in front of you, the QB holds it)
     const O = P ? P.off : ols[0], R = P ? P.def : dl[0];
@@ -2300,7 +2302,7 @@ function rollSev(s, stack = 0) {
   return r < w[0] ? 0 : r < w[0] + w[1] ? 1 : 2;
 }
 // ratings x for one of your stars on the field: his condition, and playing hurt
-const starForm = s => !injuriesOn() ? 1 : (1 - INJURY.play * (1 - condOf(s) / 100)) * (s.inj ? (s.inj.cl ? INJURY.clear.hurt : INJURY.hurt[s.inj.sev]) : 1) * (isLimited(s) ? RECOVERY.limited.ratings : 1);
+const starForm = s => !injuriesOn() ? 1 : (1 - INJURY.play * (1 - condOf(s) / 100)) * (s.inj ? (s.inj.hid ? 1 : s.inj.cl ? INJURY.clear.hurt : INJURY.hurt[s.inj.sev]) : 1) * (isLimited(s) ? RECOVERY.limited.ratings : 1);
 // what made an injury likelier (shown on the injury card and the week's notes) and how many self-inflicted factors stacked up
 const INJ_KIND_WHY = { stick: 'BIG HIT', sack: 'SACK', blind: 'BLINDSIDE SACK', qbOpen: 'QB IN THE OPEN' };
 function injuryWhy(s, z, kind, how, snow, hurt) {
@@ -2323,11 +2325,11 @@ function injuryHit(p, kind, how) {
   const tired = WEAR.zoneInj[z] * (1 + WXF.inj * snow) * diffX('injK');   // (difficulty: injuryK; legs zone: red legs get hurt; so does a man on a frozen field)
   if (s.inj && s.inj.re) return;   // (reinjured already: he is on his way off)
   const hurt = !!s.inj;   // playing hurt (kept in, subbed in, cleared with a drop): INJURY.reK x the risk, less with your medical building (FAC_FX.med.again)
-  const reK = hurt ? 1 + (INJURY.reK - 1) * (1 - FAC_FX.med.again * facLvl('med')) : 1;
+  const reK = (hurt ? 1 + (INJURY.reK - 1) * (1 - FAC_FX.med.again * facLvl('med')) : 1) * (hurt && s.inj.hid ? PCR.off.inj.hideK : 1);   // (hid = a CAREER player hiding it: likelier to get worse)
   // (difficulty makes big hits likelier, but never injuries: the hit-stick / sack odds are divided back out)
   if (Math.random() < reK * INJURY.hit[kind] * condFactor(s) * tired * injProneK(s) * styleX('inj') * (1 - FAC_FX.med.hit * facLvl('med')) / (INJURY.diffHit.includes(kind) ? (diffLvl().hit || 1) : 1)) {
     if (hurt) {   // reinjured: BAD or worse, out for the game, the longer layoff after it (injuriesAfterGame reads kept + re)
-      const i = s.inj; i.w0 = i.weeks > 0 ? i.weeks : 0; i.weeks = null; i.sev = Math.max(1, rollSev(s, stack)); i.re = true; i.kept = true; i.why = why; i.stack = stack; delete i.cl;
+      const i = s.inj; if (i.hid) { delete i.hid; pcrInjFound(s); } i.w0 = i.weeks > 0 ? i.weeks : 0; i.weeks = null; i.sev = Math.max(1, rollSev(s, stack)); i.re = true; i.kept = true; i.why = why; i.stack = stack; delete i.cl;
       if (seasonEnder(i.sev, true)) i.season = true;
       s.playHurt = false; injuryBegin(s);
       injuryCall = { p, s, re: true, why }; popup(p, 'REINJURED', '#ff6b6b'); injuryAuto();
@@ -2364,6 +2366,7 @@ function injClearTick() {
   const C = INJURY.clear;
   for (const s of yourStars()) {
     const i = s.inj;
+    if (s.pcrChk != null) { pcrChkBack(s); continue; }   // (a CAREER player checked out for the series: back on the clock, no roll)
     if (!s.outGame || !i || i.sev !== 0 || i.re || i.season || i.weeks != null || s.clr) continue;
     const sat = Math.floor((game.drN - (s.outD || 0)) / 2);   // (two changes of possession = one of his drives sat out)
     if (sat < C.minDrives) continue;
@@ -2819,6 +2822,23 @@ const PRAC_DRILLS = [
     cast: () => ({ kind: 'wr', qb: pdBest('QB'), off: pdBest('WR'), def: pdBest('CB') }), hero: c => c.off,
     setup: first => { if (first) startTest('oo-wr'); else { pdrSpot(25, 1, 10); reset(); } },
     score: r => !r.caught ? 0 : Math.min(r.cy - Y_MIN, Y_MAX - r.cy) <= PRAC_DRILL.toe.yd * YD ? 1 : PRAC_DRILL.toe.mid, ok: 'TOES IN', fix: r => r.caught ? 'Drift to the sideline.' : 'Look it in first.' },
+  { id: 'wr7', unit: 'car', name: '7-ON-7 ROUTES', reps: 3, tip: 'Get open. Make him find you.',   // (a WR Career's drill only: unit 'car' keeps it out of the franchise's pools)
+    cast: () => ({ kind: 'wr', qb: pdBest('QB'), off: pdBest('WR'), def: pdBest('CB') }), hero: c => c.off,
+    setup: first => pdrOO(first, '7on7'), tick: pdrThrowClock,
+    score: r => r.mine ? (r.kind === 'td' ? 1 : Math.min(1, 0.7 + Math.max(0, r.yac) / PRAC_DRILL.yacYd * 0.3)) : r.caught ? 0.3 : 0, ok: 'FOUND THE WINDOW', fix: 'Sit in the soft spot.' },
+  // the Career combine's field events and the receivers' GAUNTLET (17: pcbFieldTick steps the rep itself, self; cbKind = its PCB_FX entry; unit 'car' = never in the franchise's pools)
+  { id: 'cb40', unit: 'car', name: '40-YARD DASH', reps: 1, tip: 'Hold to set, let go.', self: true, cbKind: 'forty', cbDraw: P => pcbFieldDraw(P),
+    cast: () => ({ kind: 'wr', qb: pdBest('QB'), off: pdBest('WR'), def: pdBest('CB') }), hero: c => c.qb && c.qb.me ? c.qb : c.off,
+    setup: first => pdrOO(first, 'rings'), tick: (P, dt) => pcbFieldTick(P, dt), score: r => r.q || 0, ok: 'FAST TIME', fix: 'Time your steps.' },
+  { id: 'cbcone', unit: 'car', name: '3-CONE', reps: 1, tip: 'Steer, tap at each cone.', self: true, cbKind: 'cone', cbDraw: P => pcbFieldDraw(P),
+    cast: () => ({ kind: 'wr', qb: pdBest('QB'), off: pdBest('WR'), def: pdBest('CB') }), hero: c => c.qb && c.qb.me ? c.qb : c.off,
+    setup: first => pdrOO(first, 'rings'), tick: (P, dt) => pcbFieldTick(P, dt), score: r => r.q || 0, ok: 'SHARP CUTS', fix: 'Cut at the cone.' },
+  { id: 'cbshuttle', unit: 'car', name: '20-YARD SHUTTLE', reps: 1, tip: 'Tap as you reach the line.', self: true, cbKind: 'shuttle', cbDraw: P => pcbFieldDraw(P),
+    cast: () => ({ kind: 'wr', qb: pdBest('QB'), off: pdBest('WR'), def: pdBest('CB') }), hero: c => c.qb && c.qb.me ? c.qb : c.off,
+    setup: first => pdrOO(first, 'rings'), tick: (P, dt) => pcbFieldTick(P, dt), score: r => r.q || 0, ok: 'QUICK FEET', fix: 'Touch it on time.' },
+  { id: 'wrgaunt', unit: 'car', name: 'THE GAUNTLET', reps: 1, tip: 'Tap as each ball arrives.', self: true, cbKind: 'wrgaunt', cbDraw: P => pcbFieldDraw(P),
+    cast: () => ({ kind: 'wr', qb: pdBest('QB'), off: pdBest('WR'), def: pdBest('CB') }), hero: c => c.qb && c.qb.me ? c.qb : c.off,
+    setup: first => pdrOO(first, 'rings'), tick: (P, dt) => pcbFieldTick(P, dt), score: r => r.q || 0, ok: 'CLEAN HANDS', fix: 'Eyes to the next one.' },
   { id: 'lockdown', unit: 'def', name: 'LOCKDOWN', reps: 3, tip: 'Stick to him. Swat it away.',
     cast: () => ({ kind: 'wr', qb: pdBest('QB'), off: pdBest('WR'), def: pdBest('CB') }), hero: c => c.def,
     setup: first => { if (first) startTest('oo-db'); else pdrDef(); },
@@ -2858,11 +2878,12 @@ function pracKits() {
   MATCH.oppKit = NFL[t].home[0] === NFL[t].away[0] ? 'alt' : 'away';
   applyKits();
 }
-function pracDrillBegin(unit, len, drills, bat, pcrD) {   // (a session's drills, or a battle's reps: bat = { g, a, b, p0, play } from pracBattleGo; pcrD = a CAREER drill: your player is the hero)
+function pracDrillBegin(unit, len, drills, bat, pcrD, pre) {   // (a session's drills, or a battle's reps: bat = { g, a, b, p0, play } from pracBattleGo; pcrD = a CAREER drill: your player is the hero)
   if (!drills.length) return false;
   PDR = { unit, len, drills, di: -1, rep: 0, sc: [], hero: null, wait: 0, rt: 0, hud: null, hudKey: null, set: JSON.parse(JSON.stringify(SETTINGS)), qs: QUARTER_SECS, bat: bat || null, pcr: !!pcrD };
   startExhibition('prac');   // (from !== 'start': your franchise's ROSTER stays)
   exhibition.prac = { unit, len }; exhibition.wx = 0;   // (clear skies: no weather in a drill)
+  if (pre) pre();   // (a Career prologue drill: his copy put on his team's roster, 17's pcbRun)
   MATCH.you = exhibition.saved.you; pracKits();   // (your own defense in your away jersey, your men cast into it through oo.cfg.cast)
   pracDrillNext();
   return true;
@@ -2893,8 +2914,8 @@ function pracDrillRep(text, next, kind, o) {   // from endPlay (the step): the r
   const P = PDR; if (!P || P.di < 0 || P.wait > 0) return;
   const d = P.drills[P.di], yds = Number.isFinite(next) ? (next - los) / YL : 0, end = kind === 'td' ? FIELD : next;
   let car = null; for (const p of allPlayers()) if (p.hasBall) { car = p; break; }
-  const caught = !!(car && car !== qb && car.team === 'off' && recs.includes(car));
-  const r = { text: String(text || ''), next, kind, yds, caught, yac: caught && Number.isFinite(end) && Number.isFinite(ball.tx) ? (end - ball.tx) / YL : 0, broke: !!celebFlags.miss, pbu: !!celebFlags.pbu, qbRan: runner === qb && Number.isFinite(next) && next > los,
+  const caught = !!(car && car !== qb && car.team === 'off' && recs.includes(car)), mine = !!(car && car === P.hero);   // (mine = the hero has it)
+  const r = { text: String(text || ''), next, kind, yds, caught, mine, yac: caught && Number.isFinite(end) && Number.isFinite(ball.tx) ? (end - ball.tx) / YL : 0, broke: !!celebFlags.miss, pbu: !!celebFlags.pbu, qbRan: runner === qb && Number.isFinite(next) && next > los,
     ret: rb && rb.retFromPid === runPid && rb.retFrom != null && Number.isFinite(end) ? (end - rb.retFrom) / YL : null, cy: car ? car.y : NaN };
   if (o) Object.assign(r, o);
   if (d.drive && !r.cap && d.drive(r)) return;   // (a drive drill: this play didn't end the drive, the game plays on)
@@ -2911,7 +2932,7 @@ function pracDrillTick(dt) {   // top of update(): true = this step moved to the
   if (!(P.wait > 0)) {
     const d = P.drills[P.di];
     if (d && d.cpu) udInputAt = -1e12;   // (a battle rep the computer runs: your defender is the computer's from the snap, whatever is pressed)
-    if (d && d.tick) d.tick(P, dt);   // (a drill's own per-step check: a catch through a ring, a scramble, the rusher home; may score the rep itself)
+    if (d && d.tick && d.tick(P, dt) === true && d.self) return true;   // (a drill's own per-step check: a catch through a ring, a scramble, the rusher home; may score the rep itself. self = it stepped the rep itself, the rest of update waits: the combine's field events)
     if (!(P.wait > 0) && (P.rt += dt) > (d && d.cap || PRAC_DRILL.repMax)) pracDrillRep('Out of time', los, '', { cap: true });
     return false;
   }
@@ -2982,7 +3003,7 @@ function pdHudPaint(d, sc, x, y, H) {
 const PDR_DASH = [0.9 * YD, 0.6 * YD];   // (one array: the chalk is drawn every frame)
 function pracDrillWorld() {
   const P = PDR; if (!P || P.di < 0 || (rec && rec.replaying)) return;
-  const d = P.drills[P.di], D = PRAC_DRILL; if (d.sackClock) pdrClockDraw(); if (!d.mark && !d.box && !d.rings) return;
+  const d = P.drills[P.di], D = PRAC_DRILL; if (d.cbDraw) { d.cbDraw(P); return; } if (d.sackClock) pdrClockDraw(); if (!d.mark && !d.box && !d.rings) return;
   ctx.save(); ctx.strokeStyle = D.chalk; ctx.lineWidth = 0.35 * YD; ctx.setLineDash(PDR_DASH);
   if (d.rings) { const R = P.rings || []; for (let i = 0; i < R.length; i++) { ctx.beginPath(); ctx.arc(R[i].x, R[i].y, D.ring.r * YD, 0, 2 * Math.PI); ctx.stroke(); } }
   else if (d.mark) { const x = los + D.markYd * YL; ctx.beginPath(); ctx.moveTo(x, Y_MIN); ctx.lineTo(x, Y_MAX); ctx.stroke(); }
@@ -5052,6 +5073,7 @@ function drawPracFac(plan) {   // plan = the TRAINING PLAN tab (load sliders, tr
 // the injury timeout: he's down on the field; keep him in or bench him (reinjured: he's out, OK)
 const INJ_BTNS = { keep: { x: W / 2 - 290, y: 440, w: 270, h: 66 }, bench: { x: W / 2 + 20, y: 440, w: 270, h: 66 }, ok: { x: W / 2 - 135, y: 440, w: 270, h: 66 } };
 function drawInjuryCall() {
+  if (pcrInjMine(injuryCall)) return pcrInjDraw();   // (a CAREER: his own injury is his call, 17)
   const { s, re } = injuryCall, sev = s.inj.sev, [lo, hi] = INJURY.weeks[sev], szn = !!s.inj.season;
   ctx.fillStyle = 'rgba(0,0,0,0.45)'; ctx.fillRect(-PAD, TOP_BAR, W + 2 * PAD, H - TOP_BAR - FIELD_BOT);
   resPanel(W / 2 - 340, 210, 680, 320, [['INJURY TIMEOUT', null]], RES.bright);
@@ -5078,6 +5100,7 @@ function drawInjuryCall() {
 // only a MILD injury can stay in (BAD / SEVERE / season-ending: always benched)
 const keepAllowed = s => s.inj.sev === 0 && !s.inj.season;
 function injuryClick(pt) {
+  if (pcrInjMine(injuryCall)) return pcrInjClick(pt);
   const c = injuryCall, keep = !c.re && keepAllowed(c.s) && inBtn(pt, INJ_BTNS.keep);
   if (!(c.re ? inBtn(pt, INJ_BTNS.ok) : keep || inBtn(pt, INJ_BTNS.bench))) return;   // (a refused KEEP click does nothing)
   if (keep) { c.s.inj.kept = true; annInjury(c.p, c.s, false); } else injBench(c);   // (he leaves the field: limps off, is helped to the tent, or the cart comes out)
@@ -7120,7 +7143,7 @@ const COACH_OPTS = [   // tab = COACH_TABS index, k = the face field, sw = swatc
   { tab: 4, k: 'mth', label: 'MOUTH', names: FACE_NAMES.mth },
   { tab: 4, k: 'fit', label: 'OUTFIT', names: FACE_NAMES.fit, thumb: true },
   { tab: 4, k: 'xt', label: 'EXTRAS', bits: ['PENCIL', 'WHISTLE', 'TOWEL', 'CHAIN'] },
-  { tab: 4, k: 'xt', label: 'MORE EXTRAS', bits: ['GOLD', 'RING', 'BOARD', 'PIN', 'RED', 'PHONE'], b0: 4 },   // (achievement gear: xt bits 16-512, locked until earned)
+  { tab: 4, k: 'xt', label: 'MORE EXTRAS', bits: ['GOLD', 'RING', 'BOARD', 'PIN', 'RED', 'PHONE', 'DEPTH', 'SUB'], b0: 4 },   // (achievement gear: xt bits 16-2048, locked until earned)
   { tab: 4, k: 'er', label: 'EARRINGS', names: FACE_NAMES.er },
 ];
 const COACH_UI = { row0: 180, rh: 48, lx: 526, ax: 770, vx: 830, vw: 312, bx: 1152, aw: 48, ah: 42, tabY: 122, tabH: 44, thumbR: 21, thumbDx: 92 };   // label / left arrow / value area / right arrow columns; the tab strip above

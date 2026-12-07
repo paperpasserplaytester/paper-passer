@@ -158,18 +158,65 @@ const POST_NAMES = ['Murray Block', 'Pat Hollis', 'Dee Marlowe', 'Skip Calder', 
 //              toGood / toBad (by how its roll came out), say (words for "Coach X chose to ..."), def (what happens if you never answer), stamp / tone / q (press answer) / card ('p' / 'o' / an invented name) /
 //              mark (circle / x / star) / word / ln (marker line) / ring / hang (phone) / bin (letter) }] }.
 //     Team-level sagas use who: 'team' (subject = your team, drawn with the logo); gates are in arcGate.
-// CAREER events (17-player-career.js): at most one a week. pos = only for that position (none = anyone); ch = [label, effects] with
-// t = coach trust, c = chemistry with your REPS man, cr = credits, f = fans (0-1 scale x 0.01), m = locker room morale, e = energy (condition)
-const PCR_EVENTS = [
-  { id: 'media', title: 'MIC IN YOUR FACE', line: 'A reporter asks about the last loss', ch: [['OWN IT', { t: 3, m: 2 }], ['BLAME THE LINE', { t: -4, m: -4, f: 1 }]] },
-  { id: 'team', title: 'TEAM DINNER', line: 'The vets want you there tonight', ch: [['GO', { c: 8, m: 3, e: -6 }], ['STAY IN AND REST', { e: 8, c: -3 }]] },
-  { id: 'money', title: 'SHOE DEAL', line: 'A brand wants you in an ad', ch: [['SIGN IT', { cr: 3, t: -2 }], ['NOT NOW', { t: 1 }]] },
-  { id: 'coach', title: 'EXTRA FILM?', line: 'Coach offers a late film session', ch: [['STAY LATE', { t: 4, e: -5 }], ['HEAD HOME', { e: 4, t: -1 }]] },
-  { id: 'fan', title: 'FAN LETTER', line: 'A kid asks for your gloves', ch: [['SEND THEM', { f: 2, cr: -1 }], ['SIGN A PHOTO', { f: 1 }]] },
-  { id: 'bet', title: 'RIVAL BET', line: 'Their star bets you dinner on the game', ch: [['YOU ARE ON', { t: -1, m: 3, f: 1 }], ['NO BETS', { t: 1 }]] },
-  { id: 'targets', pos: 'WR', title: 'WANT MORE TARGETS?', line: 'You barely saw the ball last week', ch: [['TELL THE COACH', { t: -3, c: -2 }], ['KEEP WORKING', { t: 2 }], ['TALK TO THE QB', { c: 6, t: -1 }]] },
-  { id: 'trash', pos: 'WR', title: 'TRASH TALK', line: 'Their corner says you are soft', ch: [['FIRE BACK', { f: 2, t: -2 }], ['LET YOUR PLAY TALK', { t: 2 }]] },
-  { id: 'huddle', pos: 'QB', title: 'HUDDLE LEADER', line: 'The offense looks flat in practice', ch: [['FIRE THEM UP', { m: 4, c: 3 }], ['LEAD BY EXAMPLE', { t: 2, e: -3 }]] },
+// CAREER press (17-player-career.js: pcrPressRoll): the Post's question of the week in a Career, in EVENTS' format. need = what just happened (pcrPressNeed: any / big / win / loss /
+// benched / req / td / deal / back / rival / blame / crit / race / home / exT / rookie / want / comb / prom), pos = only for that spot. An option's fx = [['pcr', { ... }]] with
+// t = coach trust, pt = his partner's trust (a QB's, or a QB's first receiver's), qb = the receiver who wants the ball, cr = credits, f = fans (x 0.01), m = locker room morale,
+// e = energy, lev = leverage (fades), rv = rivalry heat, bet = GUARANTEE A WIN, prom = a promise kept for later (what he said). def = the answer when nobody answers
+const PCR_PRESS = [
+  { id: 'big', w: 3, need: 'big', cat: 'media', verb: 'press', title: 'STAR OF THE SHOW', body: '{me} lit it up. Who gets the credit?',
+    opts: [{ l: 'TAKE THE CREDIT', t: 'Bold. The fans ate it up. The locker room noticed.', fx: [['pcr', { f: 2, lev: 0.04, t: -2, pt: -2 }]] }, { l: 'CREDIT THE LINE', t: 'The big men will remember that.', fx: [['pcr', { t: 2, m: 3, lev: -0.01 }]] }, { l: 'CREDIT {mate}', t: 'A shout-out that goes a long way.', fx: [['pcr', { pt: 4, t: 1, f: -1 }]], def: true }] },
+  { id: 'loss', w: 2.5, need: 'loss', cat: 'media', verb: 'press', title: 'TOUGH LOSS', body: 'The cameras find {me} at his locker after the loss.',
+    opts: [{ l: 'OWN IT', t: 'He took the blame. Coach respected it.', fx: [['pcr', { t: 3, f: -1, lev: -0.02 }]] }, { l: 'BLAME THE CALLS', t: 'The fans agree. The coach does not.', fx: [['pcr', { t: -5, f: 2, lev: 0.03 }]] }, { l: 'NO COMMENT', t: 'He walked out. It looked worse than it was.', fx: [['pcr', { f: -1 }]], def: true }] },
+  { id: 'benched', w: 4, need: 'benched', cat: 'media', verb: 'press', title: 'LOST THE JOB?', body: '{me} is not starting this week. Is that fair?',
+    opts: [{ l: 'BACK THE COACH', t: 'A team answer. Quiet in the front office.', fx: [['pcr', { t: 4, lev: -0.03 }]] }, { l: 'I SHOULD BE OUT THERE', t: 'Headlines everywhere. Coach was not amused.', fx: [['pcr', { t: -4, f: 2, lev: 0.05 }]] }, { l: 'NO COMMENT', t: 'He kept it in house.', fx: [['pcr', { f: -1 }]], def: true }] },
+  { id: 'req', w: 3, need: 'req', cat: 'league', verb: 'press', title: 'TRADE TALK', body: '{me} asked the team for help at {what}. Is he frustrated?',
+    opts: [{ l: 'I AM PATIENT', t: 'Calm words. The pressure eases.', fx: [['pcr', { t: 2, lev: -0.03 }]] }, { l: 'TURN UP THE HEAT', t: 'Now everyone knows what he wants.', fx: [['pcr', { lev: 0.06, t: -3, f: -1 }]] }, { l: 'JOKE IT OFF', t: 'A laugh, and nothing more.', fx: [['pcr', { f: 1, lev: -0.01 }]], def: true }] },
+  { id: 'td', w: 3, need: 'td', cat: 'league', verb: 'press', title: 'WANTS OUT?', body: 'Word is {me} wants a trade. Does he?',
+    opts: [{ l: 'DENY IT', t: 'He says he is staying. Reporters wrote it down.', fx: [['pcr', { t: 2, lev: -0.04, prom: 'he was staying' }]] }, { l: 'CONFIRM IT', t: 'Out in the open now.', fx: [['pcr', { lev: 0.07, t: -5, f: -2 }]] }, { l: 'NO COMMENT', t: 'Which says plenty.', fx: [['pcr', { lev: 0.02, t: -1 }]], def: true }] },
+  { id: 'deal', w: 2, need: 'deal', cat: 'money', verb: 'press', title: 'CONTRACT YEAR', body: 'The last year of his deal. Will {me} take a hometown discount?',
+    opts: [{ l: 'SHOW ME THE MONEY', t: 'The front office heard it loud and clear.', fx: [['pcr', { lev: 0.05, f: -2 }]] }, { l: 'I LOVE IT HERE', t: 'The fans melt. The agent sighs.', fx: [['pcr', { t: 2, f: 2, lev: -0.05, prom: 'he loved it here' }]] }, { l: 'LET MY PLAY TALK', t: 'A safe answer.', fx: [['pcr', { lev: 0.01 }]], def: true }] },
+  { id: 'back', w: 4, need: 'back', cat: 'medical', verb: 'press', title: 'ARE YOU 100 PERCENT?', body: '{me} is back from his injury. How does he feel?',
+    opts: [{ l: '100 PERCENT', t: 'Big words. Now he has to play like it.', fx: [['pcr', { f: 1, lev: 0.03, e: -5 }]] }, { l: 'EASING IN', t: 'Honest. The coach will bring him along.', fx: [['pcr', { t: 2, e: 6, lev: -0.02 }]] }, { l: 'ASK THE TRAINERS', t: 'Nobody learned a thing.', fx: [['pcr', { t: 1, f: -1 }]], def: true }] },
+  { id: 'rival', w: 3, need: 'rival', cat: 'media', verb: 'press', title: 'RIVAL WEEK', body: '{rival} says he owns {me}.',
+    opts: [{ l: 'FIRE BACK', t: 'Now the whole league is watching this one.', fx: [['pcr', { rv: 3, f: 2, t: -1 }]] }, { l: 'RESPECT HIM', t: 'Classy. A little boring.', fx: [['pcr', { t: 2, rv: -1, f: -1 }]] }, { l: 'SEE YOU SUNDAY', t: 'Short and sharp.', fx: [['pcr', { rv: 1 }]], def: true }] },
+  { id: 'blame', w: 3, need: 'blame', cat: 'locker', verb: 'tab', title: 'IN THE ROOM', body: 'A teammate hinted {me} and {mate} are not on the same page.',
+    opts: [{ l: 'FIRE BACK', t: 'It got loud. It got printed.', fx: [['pcr', { pt: -4, f: 1, lev: 0.02 }]] }, { l: 'TALK IT OUT', t: 'An hour after practice. It helped.', fx: [['pcr', { pt: 5, e: -4 }]] }, { l: 'BLAME THE QB', t: 'Said out loud, on the record.', fx: [['pcr', { pt: -8, f: 2, t: -2 }]] }, { l: 'SAY NOTHING', t: 'It lingers.', fx: [['pcr', { pt: -1 }]], def: true }] },
+  { id: 'crit', w: 3, need: 'crit', cat: 'media', verb: 'press', title: 'COACH CALLS YOU OUT', body: '{coach} said {me} has to be better.',
+    opts: [{ l: 'HE IS RIGHT', t: 'Humble pie. Coach liked the taste.', fx: [['pcr', { t: 4, f: -1, lev: -0.02 }]] }, { l: 'I DISAGREE', t: 'A public split. Everyone has an opinion.', fx: [['pcr', { t: -4, f: 2, lev: 0.03 }]] }, { l: 'EXTRA FILM', t: 'He was the last one out of the building.', fx: [['pcr', { t: 3, e: -6 }]], def: true }] },
+  { id: 'guarantee', w: 0.8, need: 'any', cat: 'media', verb: 'press', title: 'GUARANTEE A WIN?', body: 'A reporter dares {me} to guarantee a win over {opp}.',
+    opts: [{ l: 'GUARANTEE IT', t: 'Bulletin board material, both locker rooms.', fx: [['pcr', { bet: 1, f: 1 }]] }, { l: 'ONE GAME AT A TIME', t: 'The oldest answer there is.', fx: [['pcr', { t: 1, f: -1 }]], def: true }, { l: 'LAUGH IT OFF', t: 'A grin and a shrug.', fx: [['pcr', { f: 1, t: -1 }]] }] },
+  { id: 'shoe', w: 0.8, need: 'any', cat: 'money', verb: 'stamp', title: 'SHOE DEAL', body: 'A brand wants {me} in an ad.',
+    opts: [{ l: 'SIGN IT', t: 'Nice money. Coach thinks his mind is elsewhere.', fx: [['pcr', { cr: 3, t: -2, f: 1 }]] }, { l: 'ASK FOR MORE', t: 'They paid. The shoot ran long.', fx: [['pcr', { cr: 5, t: -3, e: -4 }]] }, { l: 'NOT NOW', t: 'Football first.', fx: [['pcr', { t: 1, f: -1 }]], def: true }] },
+  { id: 'dinner', w: 0.8, need: 'any', cat: 'locker', verb: 'tab', title: 'TEAM DINNER', body: 'The vets want {me} there tonight.',
+    opts: [{ l: 'GO', t: 'Late night, good stories.', fx: [['pcr', { pt: 4, m: 3, e: -6 }]] }, { l: 'PICK UP THE TAB', t: 'Expensive. Unforgettable.', fx: [['pcr', { cr: -2, m: 5, pt: 3 }]] }, { l: 'STAY IN AND REST', t: 'Fresh legs, a few raised eyebrows.', fx: [['pcr', { e: 8, pt: -2 }]], def: true }] },
+  { id: 'charity', w: 0.7, need: 'any', cat: 'fans', verb: 'letter', title: 'CHARITY VISIT', body: 'A children\'s hospital asks {me} to visit on his day off.',
+    opts: [{ l: 'GO', t: 'The pictures made the front page.', fx: [['pcr', { f: 3, e: -5 }]] }, { l: 'SEND GEAR', t: 'Kind, if a little distant.', fx: [['pcr', { f: 1, cr: -1 }]] }, { l: 'NOT THIS WEEK', t: 'Nobody wrote about it. Yet.', fx: [['pcr', { e: 3, f: -1 }]], def: true }] },
+  { id: 'film', w: 0.7, need: 'any', cat: 'locker', verb: 'tab', title: 'EXTRA FILM?', body: '{coach} offers {me} a late film session.',
+    opts: [{ l: 'STAY LATE', t: 'Coach saw him in the front row.', fx: [['pcr', { t: 4, e: -5 }]] }, { l: 'HEAD HOME', t: 'Rest is part of the job too.', fx: [['pcr', { e: 4, t: -1 }]], def: true }] },
+  { id: 'letter', w: 0.6, need: 'any', cat: 'fans', verb: 'letter', title: 'FAN LETTER', body: 'A kid asks {me} for his gloves.',
+    opts: [{ l: 'SEND THEM', t: 'A fan for life.', fx: [['pcr', { f: 2, cr: -1 }]] }, { l: 'SIGN A PHOTO', t: 'A nice keepsake.', fx: [['pcr', { f: 1 }]], def: true }] },
+  { id: 'targets', w: 0.8, need: 'any', pos: 'WR', cat: 'locker', verb: 'tab', title: 'WANT MORE TARGETS?', body: 'Is {me} getting the ball enough?',
+    opts: [{ l: 'TELL THE COACH', t: 'Coach heard him. He did not love it.', fx: [['pcr', { t: -3, lev: 0.02 }]] }, { l: 'TALK TO {mate}', t: 'Two of them, one whiteboard.', fx: [['pcr', { pt: 5, t: -1 }]] }, { l: 'KEEP WORKING', t: 'Heads down.', fx: [['pcr', { t: 2, lev: -0.01 }]], def: true }] },
+  { id: 'trash', w: 0.6, need: 'any', pos: 'WR', cat: 'media', verb: 'press', title: 'TRASH TALK', body: 'Their corner says {me} is soft.',
+    opts: [{ l: 'FIRE BACK', t: 'Fans love a feud.', fx: [['pcr', { f: 2, t: -2 }]] }, { l: 'LET MY PLAY TALK', t: 'Coach approves.', fx: [['pcr', { t: 2, f: -1 }]], def: true }] },
+  { id: 'huddle', w: 0.8, need: 'any', pos: 'QB', cat: 'locker', verb: 'tab', title: 'HUDDLE LEADER', body: 'The offense looks flat in practice.',
+    opts: [{ l: 'FIRE THEM UP', t: 'Loud, and it worked.', fx: [['pcr', { m: 4, pt: 3, e: -3 }]] }, { l: 'LEAD BY EXAMPLE', t: 'First in, last out.', fx: [['pcr', { t: 2, e: -4 }]], def: true }] },
+  { id: 'winpost', w: 1.5, need: 'win', cat: 'fans', verb: 'tab', title: 'AFTER THE WIN', body: '{team} won. What does {me} post?',
+    opts: [{ l: 'THANK THE FANS', t: 'The comments are all hearts.', fx: [['pcr', { f: 2, t: -1 }]] }, { l: 'THANK {mate}', t: 'A photo of the two of them.', fx: [['pcr', { pt: 3, f: -1 }]] }, { l: 'HIS OWN HIGHLIGHT', t: 'Big numbers. Some eye rolls.', fx: [['pcr', { f: 1, lev: 0.03, t: -1 }]], def: true }] },
+  { id: 'race', w: 2, need: 'race', cat: 'league', verb: 'press', title: 'AWARD RACE', body: '{me} leads the league at his spot. Does he want the award?',
+    opts: [{ l: 'I WANT IT', t: 'Honest. The front office noticed.', fx: [['pcr', { lev: 0.05, t: -1, f: 1 }]] }, { l: 'TEAM FIRST', t: 'Coach smiled.', fx: [['pcr', { t: 3, lev: -0.02 }]] }, { l: 'NO COMMENT', t: 'He let the numbers talk.', fx: [['pcr', { lev: 0.01 }]], def: true }] },
+  { id: 'home', w: 3, need: 'home', cat: 'fans', verb: 'tab', title: 'HOMETOWN GAME', body: '{me} plays in front of {home} this week.',
+    opts: [{ l: 'TICKETS FOR ALL', t: 'Half the stadium knows him.', fx: [['pcr', { cr: -3, f: 3 }]] }, { l: 'JUST ANOTHER GAME', t: 'Nobody believes him.', fx: [['pcr', { t: 2, f: -1 }]] }, { l: 'PUT ON A SHOW', t: 'He promised the old neighborhood.', fx: [['pcr', { f: 2, lev: 0.02, t: -1 }]], def: true }] },
+  { id: 'exT', w: 3, need: 'exT', cat: 'media', verb: 'press', title: 'REVENGE GAME', body: '{opp} traded {me} away. Now he faces them.',
+    opts: [{ l: 'THEY WILL REGRET IT', t: 'Circled on every calendar.', fx: [['pcr', { f: 2, lev: 0.03, t: -1 }]] }, { l: 'NO HARD FEELINGS', t: 'Grown-up stuff.', fx: [['pcr', { t: 2, f: -1 }]] }, { l: 'NO COMMENT', t: 'The silence was loud.', fx: [['pcr', { lev: 0.01 }]], def: true }] },
+  { id: 'rookie', w: 1.5, need: 'rookie', cat: 'locker', verb: 'tab', title: 'ROOKIE DINNER BILL', body: 'The veterans hand {me} the bill for the team dinner.',
+    opts: [{ l: 'PAY IT', t: 'Ouch. The vets cheered.', fx: [['pcr', { cr: -3, m: 4, pt: 3 }]] }, { l: 'SPLIT IT', t: 'Fair, and a little awkward.', fx: [['pcr', { cr: -1, m: -1 }]], def: true }, { l: 'SKIP OUT', t: 'They will not forget.', fx: [['pcr', { pt: -4, m: -3, f: 1 }]] }] },
+  { id: 'want', w: 4, need: 'want', pos: 'QB', cat: 'locker', verb: 'tab', title: 'WANTS THE BALL', body: '{who} says he is open and never sees the ball.',
+    opts: [{ l: 'GET HIM INVOLVED', t: 'A promise to look his way.', fx: [['pcr', { qb: 5, t: -1 }]] }, { l: 'HE HAS TO GET OPEN', t: 'Cold, and maybe true.', fx: [['pcr', { qb: -6, t: 1 }]] }, { l: 'TALK IN PRIVATE', t: 'Kept in the building.', fx: [['pcr', { qb: 3, e: -2 }]], def: true }] },
+  { id: 'comb', w: 1.5, need: 'comb', cat: 'league', verb: 'press', title: 'COMBINE NUMBERS', body: 'Scouts still talk about {me}\'s combine. Do the numbers matter now?',
+    opts: [{ l: 'PROVE THEM RIGHT', t: 'Confident. Maybe too much.', fx: [['pcr', { f: 1, lev: 0.02, t: -1 }]] }, { l: 'NUMBERS ARE NUMBERS', t: 'Coach liked the focus.', fx: [['pcr', { t: 2, f: -1 }]], def: true }, { l: 'THEY DOUBTED ME', t: 'A chip on his shoulder, on the record.', fx: [['pcr', { f: 2, t: -1 }]] }] },
+  { id: 'prom', w: 3, need: 'prom', cat: 'media', verb: 'press', title: 'YOU SAID IT', body: '{me} once said {said}. Did he mean it?',
+    opts: [{ l: 'I MEANT IT', t: 'Consistent. People like that.', fx: [['pcr', { t: 2, f: 1, lev: -0.02 }]] }, { l: 'THINGS CHANGE', t: 'A turn. The front office took note.', fx: [['pcr', { lev: 0.04, f: -2, t: -2 }]] }, { l: 'NO COMMENT', t: 'He let it go.', fx: [['pcr', {}]], def: true }] },
 ];
 // CAREER college prologue: the stay / transfer card, a key drive's result by how it went (big / quiet / rough), the combine interview (ch = [label, stock, trust])
 const PCR_COLLEGE = {
@@ -187,7 +234,21 @@ const PCR_COLLEGE = {
         { q: 'A coach screams at you. Your move?', ch: [['SAY YES SIR', -0.01, 5, 'scribble'], ['SCREAM BACK', 0.02, -5, 'murmur'], ['FIX IT NEXT PLAY', 0.01, 3, 'scribble'], ['ASK WHY, CALMLY', 0, 1, 'murmur']] },
         { q: 'Which team do you want to play for?', ch: [['WHOEVER PICKS ME', -0.01, 4, 'scribble'], ['MY HOMETOWN TEAM', 0.01, 0, 'murmur'], ['A WINNER', 0.02, -2, 'murmur'], ['THE ONE THAT PAYS', 0.03, -5, 'laugh']] },
         { q: 'Describe yourself in one word.', ch: [['RELENTLESS', 0.01, 2, 'scribble'], ['CLUTCH', 0.02, -1, 'murmur'], ['HUNGRY', 0, 3, 'scribble'], ['HANDSOME', 0.02, -3, 'laugh']] },
-        { q: 'How fast is your forty?', ch: [['FASTER THAN YOURS', 0.03, -3, 'laugh'], ['FAST ENOUGH', 0, 1, 'murmur'], ['WATCH ME RUN', 0.02, 0, 'scribble'], ['I PLAY FASTER', 0.01, 2, 'scribble']] }],
+        { q: 'How fast is your forty?', ch: [['FASTER THAN YOURS', 0.03, -3, 'laugh'], ['FAST ENOUGH', 0, 1, 'murmur'], ['WATCH ME RUN', 0.02, 0, 'scribble'], ['I PLAY FASTER', 0.01, 2, 'scribble']] },
+        // (need = a combine result that must have happened: pcbNeed)
+        { q: 'That forty turned heads. Planned?', need: 'cbFast', ch: [['I WAS BORN FAST', 0.02, -2, 'laugh'], ['I TRAINED ALL WINTER', 0.01, 3, 'scribble'], ['WAIT TILL GAME DAY', 0.02, 0, 'murmur'], ['THANK MY TRAINER', -0.01, 4, 'scribble']] },
+        { q: 'Your forty was slow. Worried?', need: 'cbSlow', ch: [['I PLAY FAST', 0.01, 1, 'murmur'], ['BAD START', -0.01, 2, 'murmur'], ['THE TAPE KNOWS', 0.02, -1, 'scribble'], ['I WILL GET FASTER', 0, 3, 'scribble']] },
+        { q: 'Only a few bench reps. Strong enough?', need: 'cbWeak', ch: [['I CATCH, NOT LIFT', 0.01, -2, 'laugh'], ['THE WEIGHT ROOM AWAITS', 0, 3, 'scribble'], ['STRONG WHERE IT COUNTS', 0.02, 0, 'murmur'], ['FAIR QUESTION', -0.01, 2, 'murmur']] },
+        { q: 'You skipped some drills. Why?', need: 'cbSim', ch: [['MY TAPE SPEAKS', 0.01, -2, 'murmur'], ['SAVING IT FOR PRO DAY', 0, 0, 'murmur'], ['A TIGHT HAMSTRING', -0.02, 2, 'scribble'], ['NO EXCUSES', 0, 3, 'scribble']] },
+        { q: 'Scouts call you the riser. Feel it?', need: 'cbStar', ch: [['I FEEL GREAT', 0.02, 0, 'scribble'], ['JUST GETTING STARTED', 0.03, -1, 'murmur'], ['THANK MY COACHES', 0, 4, 'scribble'], ['RISERS FALL TOO', -0.01, 3, 'laugh']] }],
+  // the combine scorecard: a scout's one-word note by event, [great, middle, poor]; tips = each event's prompts in order (6 words max)
+  note: { forty: ['BURNER', 'QUICK', 'PLODDER'], bench: ['STRONG', 'SOLID', 'LIGHT'], vert: ['EXPLOSIVE', 'SPRINGY', 'HEAVY'], broad: ['EXPLOSIVE', 'SOLID', 'STIFF'],
+    cone: ['NATURAL', 'FLUID', 'STIFF'], shuttle: ['SUDDEN', 'QUICK', 'STIFF'] },
+  tips: { weigh: ['Step on the scale'], forty: ['Hold to set, let go', 'Tap on every step', 'Tap to lean'], bench: ['Hold to lower, let go', 'Keep the bar level'],
+    vert: ['Hold, let go at top', 'Tap at the peak'], broad: ['Let go at full power', 'Tap at a good angle', 'Tap to stick it'], cone: ['Steer, tap at each cone'],
+    shuttle: ['Tap as you reach the line'], wrgaunt: ['Tap as each ball arrives'] },
+  injLines: ['WALK IT OFF: stay in and play through it', 'GET CHECKED: sit a series, learn how bad', 'HIDE IT: full speed, but it could get worse'],   // (the Career injury card's three choices)
+  evName: { weigh: 'WEIGH-IN', forty: '40-YARD DASH', bench: 'BENCH PRESS', vert: 'VERTICAL JUMP', broad: 'BROAD JUMP', cone: '3-CONE', shuttle: '20-YARD SHUTTLE' },
 };
 // CAREER: letters to the editor about your player (the Post, in place of the coach's mail). {n} = your name, {t} = your team
 const PCR_LETTERS = ['Give {n} the ball more. That kid is special.', 'I bought a {n} jersey. Do not make me regret it.', 'Is {n} the real deal? Ask me in December.',
@@ -1031,13 +1092,50 @@ const DRAFT_SCHOOLS = ['BAYOU STATE', 'GREAT LAKES TECH', 'NORTH PRAIRIE', 'COAS
   'MAGNOLIA', 'SILVER LAKE', 'FORT ASH', 'PALMETTO BAY', 'BIG SKY NORTH', 'CAPITAL CITY', 'THREE RIVERS', 'SAGEBRUSH', 'MAPLE GROVE', 'SOUTH RIDGE', 'TIDEWATER', 'ELK RAPIDS', 'SUNCOAST', 'BLACK HILLS TECH', 'WINDWARD'];
 const CHANGELOG = [
   { v: "v0.94", secs: [
+    ["CAREER: THE COMBINE", [
+      "After your last college drive comes the combine: a clipboard scorecard with a rival prospect's numbers beside yours. Play or sim every row.",
+      "Weigh-in, 40-yard dash, bench, vertical, broad jump, 3-cone and shuttle: each is a hold, a release or a well timed tap. Your ratings set the range, your play sets the number.",
+      "Then your position's drills, including a new receiver GAUNTLET. A great day lifts your draft stock and your ceiling, and the press asks about it.",
+      "Your 40 and vertical are on your draft card."]],
+    ["CAREER: PLAYING HURT", [
+      "Hurt in a game? Walk it off, get checked, or hide it. Hiding it keeps you at full speed until it gets worse and the coach finds out.",
+      "Out for weeks: play a rehab rep, mentor your backup or stay away. The hurt spot wears a brace for the season and shows on your upgrade page.",
+      "Your first game back has a snap count, and if your backup played well you win the job back in a position battle."]],
+    ["CAREER: PULL, REQUESTS AND QB TRUST", [
+      "Leverage now comes from what you do: your numbers against the league at your spot, wins in your starts, how hard you are to replace, your deal, awards and the fans. Getting hurt costs you pull.",
+      "REQUEST A TRADE in the TEAM menu: ask for help at a spot, or name a player. Coach trust decides what you may ask, leverage gets the yes. A broken promise makes the next ask a yes.",
+      "Turned down? Remind him, have your agent call, go public or hold out. Bluff with no pull and it backfires: a fine, a series on the bench, a story in the Post.",
+      "Your QB trusts you too. Cold, he looks for you last. Hot, he throws you contested balls and red zone looks. Locked in, he hits the route you made up. REPS builds it most, a drop costs more than a catch gives.",
+      "Gunslingers trust fast and force it, game managers want you open, veterans take time with a rookie, rookies start cold and learn fast. Pick which QB you take REPS with.",
+      "CALL FOR IT now needs your coach and your QB. A nod over the QB means trust sent it to you, a head shake means trust sent it elsewhere.",
+      "The Post asks you the questions now: big games, losses, benchings, contract years, rival weeks, a guarantee you have to back up. Every answer costs something.",
+    ]],
+    ["ROUTE RUNNING", [
+      "Career receivers: E is your technique. E and a direction off the line picks your release: speed, slip, jab, cross-face, diamond, rocker, or swim, rip and club in his face.",
+      "On the route, E and a turn is a real cut: speed cut, plant or stop by the angle. Fake one way and go the other, stop and go, out and up. E alone runs your route's next break.",
+      "Jammed? E and a direction to get off it, while he walks you off your line. Q swats a hand off you. Ball in the air: tap Q for a forearm, hold it for a shove the refs flag.",
+      "A ? before the snap shows every move as key pictures. A corner you shove into a flag turns to the official, palms up.",
+      "Taking over mid-route keeps your speed, the defense's hands slow you the same steered or not, and steering along your route no longer counts as freelancing.",
+    ]],
+    ["MORE STICKERS", [
+      "Career gets its own binder tabs, with PLAYER in place of COACH, and about a hundred new stickers across game, season, legacy, stars, player and secret.",
+      "Old single stat stickers now have bronze, silver and gold steps. New franchise stickers for big games, seasons and careers, benched-star wins and tough presets.",
+      "Career stickers pay credits for each step, once per account. New rewards: titles, card foils, helmet decals, new gear, seven celebrations and two iconic moves.",
+    ]],
     ["SOUNDS, HALLS OF FAME AND GEAR", [
       "A ball off a man's hands, a drop, a bobble or a tip, sounds like a real hit, not the turf. The marker stroke plays once per mark.",
       "Career: closing a card erases in one short rub, and upgrades, perk ranks and STAR FACTORS play the upgrade sound. The ATTRIBUTES tab fills its panel with one border.",
       "ACHIEVEMENTS sits on both Halls of Fame. Flipping Post sections plays one sound. Eye black and visors show when a player faces the camera.",
+      "A button behind a popup or a drop-up menu never sinks or plays its sound for a press meant for the button on top. A click plays one sound, never two at once. Hall of Fame cards follow the player's page and name changes.",
+      "Defenders returning a turnover break far fewer tackles. Pregame players carry the ball tucked in their arm. No more folded corner on ACHIEVEMENTS, and no coach questions in the Post during a Career.",
     ]],
     ["CAREER: CONTROL, CALLS, DRILLS AND JOBS", [
       "A scrambling QB keeps control of himself after he crosses the line.",
+      "Drills and reps only ever give you your own player: in a QB drill the catch and run are the computer's. A press corner in a receiver drill always covers you, even when you steer off the line: he lines up across from you, never freezes on a read of a route you left, and plays you man in 7-ON-7 too. With the ball in the air to you, the direction you hold keeps steering you. New 7-ON-7 ROUTES drill for receivers.",
+      "No more pass route flash on a called run before the handoff. In the key drive lessons the QB keeps his call instead of switching at the last second.",
+      "The front office shows your head coach and both coordinators as folders, with trust, how he grades and their tendencies. Coordinators upgrade on their own, with no news about it. Trust unlocks show on a card back home, not in the game.",
+      "Bigger upgrade + buttons and roomier attribute bars, half stars on your card, the grade circled in red pencil, HEAD is now AWARENESS. BEFORE YOU CONTINUE lists DRILL / REPS / FILM / REST with OK under them, and CONTINUE really greys out. The season grade ? explains what counts.",
+      "Animation previews play smoothly. Film's coverage buttons move like the others. Towels come in more colours: TEAM 1, TEAM 2 and more.",
       "The run whiteboard only shows for a run call: no more run art flashing before a pass. The coach's decision note sits above the call card.",
       "Called handoffs from the gun go away from the back, so they mesh: no more surprise pitches. The stretch is a real handoff, and the art always matches the run that happens.",
       "Below the timeout milestone your coach calls the timeouts, the kneel and the spike, and says so on his note.",
@@ -4967,6 +5065,15 @@ const ANN_CELEB = {
   pcCold: { A: 'Ice cold!|Blows on the fingers, a shiver!|Number {num} is frozen still!|Arms crossed, cold!', B: 'Freezer.|Iconic.|Ice in the veins.' },
   pcPalm: { A: 'He palms it high!|One hand up top!|Number {num} holds it up!|Palmed!', B: 'Big hands.|Iconic.|Show it.' },
   pcFollow: { A: 'Holding the follow-through!|Arm out, admiring it!|Number {num} holds the pose!|Look at that throw!', B: 'Textbook.|Iconic.|Pretty.' },
+  pcRecess: { A: 'He rings the bell!|Recess is on!|Number {num} yanks the rope!|Ding ding!', B: 'School is out.|Recess.|Loud.' },
+  pcEraser: { A: 'He erases it!|Scrubbing out the mistake!|Number {num} wipes the slate!|Dust off!', B: 'Never happened.|Clean slate.|Gone.' },
+  pcStraightA: { A: 'He writes a big A!|Underlined twice!|Number {num} grades himself!|Straight A!', B: 'Honor roll.|Smart.|Top marks.' },
+  pcRingCount: { A: 'He counts the rings!|One finger at a time!|Number {num} counts them off!|How many?', B: 'Champion.|Jewelry.|Hardware.' },
+  pcSubIn: { A: 'Off comes the jacket!|He is checking in!|Number {num} cracks his neck!|Put me in!', B: 'Fresh legs.|Ready.|Here he comes.' },
+  pcReportCard: { A: 'The report card!|He reads it and shakes his head!|Number {num} flicks it away!|Grade: fail!', B: 'Harsh.|Ouch.|Graded.' },
+  pcValedictorian: { A: 'Cap in the air!|Caught behind the back!|Number {num} takes a bow!|Graduation day!', B: 'Class act.|Top of the class.|Smooth.' },
+  pcLongGone: { A: 'Long gone!|Looking back at them!|Number {num} high steps in!|Nobody close!', B: 'Iconic.|See ya.|Gone.' },
+  pcNoNotes: { A: 'No notes!|He waves him off!|Number {num} does not even look!|Brushed aside!', B: 'Iconic.|Cold.|Disrespect.' },
 };
 
 // --- name variants (fixes job): the same events as ANN_LINES with the man's name, merged into them at load by 02 like ANN_MORE (annPick's bag mixes both).

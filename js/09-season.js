@@ -642,7 +642,7 @@ function poPlay(g) {
 }
 function poGameDone(blue, red) {
   const g = po.playing; po.playing = null; MATCH.playoff = false;
-  if (pcrOn()) pcr.g = null;   // (a Career: the game day is over)
+  if (pcrOn()) { pcrStickGame(pcr.g, blue, red, true); pcr.g = null; if (blue > red) pcrPoWin(); }   // (a Career: its playoff stickers, then the game day is over)
   if (!g) return;
   unlGameDone();
   if (g.h === season.team) { g.hs = blue; g.as = red; } else { g.hs = red; g.as = blue; }

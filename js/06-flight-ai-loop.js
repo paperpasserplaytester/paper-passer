@@ -2238,6 +2238,7 @@ function cpu2Plan() {   // at the snap: the drop's timing, his reads in order, t
   const need = down >= 3 || (down === 2 && (lineToGain - los) / YL >= 7);
   if (need) C.reads.sort((a, b) => (b.path[b.path.length - 1][0] >= lineToGain ? 1 : 0) - (a.path[a.path.length - 1][0] >= lineToGain ? 1 : 0));   // (3rd / 4th: past the sticks first)
   if (clockStopWanted(game.quarter, game.secs, game.red - game.blue)) C.reads.sort((a, b) => toSideline({ y: a.path[a.path.length - 1][1] }) - toSideline({ y: b.path[b.path.length - 1][1] }));   // (two-minute: sideline reads first)
+  pcrPtReads(C.reads);   // (a Career receiver's game: his QB's trust moves the read order)
   if (!hurry) {
     // 2) safeties: a mirror call reads the side that beats the shell first
     if (aw >= P[1] && row && row.kind === 'mirror') { const sh = cpu2Shell(), backFirst = sh === 'c2' || sh === 'c4' || sh === '2m'; C.reads.sort((a, b) => cpu2Front(a) === backFirst ? 1 : cpu2Front(b) === backFirst ? -1 : 0); }
@@ -2493,7 +2494,7 @@ function cpu2Pick(heat, blitzClose) {   // one read at a time on the drop's cloc
     if (r.jammer && clock < (r.jamUntil || 0)) { CPU_EYE.on = true; CPU_EYE.x = r.x; CPU_EYE.y = r.y; if (clock < tRead(C.ri) + 2 * C.readS) return null; }   // (jammed: the window is pushed back)
     CPU_EYE.on = true; CPU_EYE.x = r.x; CPU_EYE.y = r.y;
     AI_ONLY = r; const p = aiTarget(false); AI_ONLY = null;
-    if (p && p.sep >= bar * (1 - 0.4 * heat) * Math.sqrt(cpuDK(qb, 'cpuInt'))) return p;   // (CPU INT AVOIDANCE: a careful QB wants a wider window)
+    if (p && (p.sep >= bar * (1 - 0.4 * heat) * Math.sqrt(cpuDK(qb, 'cpuInt')) || pcrPtForce(p))) return p;   // (CPU INT AVOIDANCE: a careful QB wants a wider window)
     if (clock < tRead(C.ri) + C.readS) return heat > 0.6 || blitzClose ? cpu2Force(r) : null;
     C.ri++;
   }
@@ -2699,8 +2700,9 @@ function aiTarget(force) {
       if (stT('Disguise Artist', 'def') >= 3 && yourDefLive() && sep < 1.5 && Math.random() < TRAIT_BY['Disguise Artist'].into) sep += 2;
     }
     if (offJam && sep < openMin) continue;
+    if (pcrPtCold(r, sep, openMin)) continue;   // (a Career receiver his QB is COLD on: wide open only)
     // (still in his stem, before the break: only when he's wide open; a back / flat man near the line isn't held to it)
-    if (!aimUd && !tut && r !== rb && r.route && r.path && r.path.length >= 2 && !(r.leg >= 1) && r.x - los > AI_STEM.minYd * YL && sep < openMin * AI_STEM.open * Math.max(0.6, 1 + AI_STEM.awr * rz(qb, 'awr'))) continue;
+    if (!aimUd && !tut && r !== rb && r.route && r.path && r.path.length >= 2 && !(r.leg >= 1) && r.x - los > AI_STEM.minYd * YL && sep < openMin * AI_STEM.open * Math.max(0.6, 1 + AI_STEM.awr * rz(qb, 'awr')) && !pcrPtEarly(r)) continue;   // (pcrPtEarly: a Career receiver his QB is WARM on is thrown before the break)
     // (a little extra look at the man or the zone you're covering: they test you)
     let zb = 0;
     if (ud && !aimUd && !tut) {
@@ -2738,7 +2740,7 @@ function aiTarget(force) {
     if (!best || score > best.score) best = { px, py, sep, score, crowd, crossed, r };
     if (sep >= openMin && sep >= 0.9 * (1 - hp0) && crowd < 3 && (!bestOpen || score > bestOpen.score)) bestOpen = { px, py, sep, score, crowd, crossed, r };
   }
-  if (bestOpen && !aimUd && !tut) best = bestOpen;
+  if (bestOpen && !aimUd && !tut && !pcrPtForce(best)) best = bestOpen;   // (pcrPtForce: a HOT QB still throws the contested ball to his Career receiver)
   if (best && best.crossed && runLane != null && !force && !(clock > ai.throwAt + CPU_OFF.hold)) return null;   // (open grass in front of him: a cross-field throw isn't worth it, he runs it)
   if (aimUd && best) {   // (the interception lesson: he throws it right to your defender, where he'll be when it gets there)
     let px = ud.x, py = ud.y;
@@ -2746,7 +2748,7 @@ function aiTarget(force) {
     return { ...best, px, py };
   }
   const hp = tut ? 0 : pressure();   // (pressure bends his decisions: he settles for less open throws, and misreads more)
-  if (best && !aimUd && !tut && (best.sep < 0.9 * (1 - hp) || best.crowd >= 3 && hp < 0.4) && !(clock > ai.throwAt + CPU_OFF.hold)) return null;   // (nobody he'd trust: no throw into a crowd, he moves or throws it away)
+  if (best && !aimUd && !tut && (best.sep < 0.9 * (1 - hp) || best.crowd >= 3 && hp < 0.4) && !(clock > ai.throwAt + CPU_OFF.hold) && !pcrPtForce(best)) return null;   // (nobody he'd trust: no throw into a crowd, he moves or throws it away)
   if (!best || (!force && !aimUd && best.sep < Math.max(1, DEF.open - 0.35 * e) * (1 - 0.5 * hp) && clock < ai.throwAt + CPU_OFF.soon)) return null;
   if (!tut && !aimUd && !force && hp < 0.5 && (best.px - los) / YL < AI_PAT.shortYd && best.sep < DEF.open + AI_PAT.shortSep && clock < ai.throwAt + AI_PAT.shortWait) return null;   // (a short throw that isn't clearly open: he waits for the play to develop instead of forcing a dump-off)
   // not perfect: now and then he misreads the defense and goes to someone else (a worse coordinator and a lesser QB do it more)
@@ -3373,6 +3375,7 @@ function update(dt) {  if (dt <= 0 || FT.ask) return;   // (field tutorial: the 
   else if (pcrQbOn()) pcrQbTick(dt);   // (CAREER: the coordinator's call, a run call's hand-off and back, the play after your throw)
   else if (pcrWrOn()) pcrWrTick(dt);   // (CAREER receiver: the computer QB's offense around you)
   else if (pcrWrDrill()) pcrWrDrillTick(dt);   // (a WR Career's drill: the computer QB throws to you)
+  else if (pcrQbDrill()) pcrQbDrillTick(dt);   // (a QB Career's drill: the catch and run are the computer's)
   else if (ai) { ai = null; heldClear('ai'); }
   if (state === 'pre') qb.scrT = 0;   // (scrambling time this play, for qbTire)
   else if ((state === 'pocket' || (state === 'run' && runner === qb)) && Math.hypot(qb.vx, qb.vy) > QB_TIRE.speed * YD) qb.scrT = (qb.scrT || 0) + dt;

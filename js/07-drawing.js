@@ -4869,7 +4869,7 @@ function saOobHit(p, a) {
 function iconicOdds(c, d, kind) {
   const edge = kind === 'juke' || kind === 'spin' ? rm(c, agil(c), 'moves') : rm(c, 'str', 'power') * Math.max(0.5, 1 + 0.3 * wz(c));
   const tk = rm(d, 'tck', 'tackle');
-  return Math.min(ICONIC.max * Math.max(1, styleX('iconic')), ICONIC.base * edge / tk * styleX('iconic'));
+  return Math.min(ICONIC.max * Math.max(1, styleX('iconic')), ICONIC.base * edge / tk * styleX('iconic')) * (c.team === 'def' ? DEF_CARRY.iconic : 1);   // (a defender returning a turnover: rarely the big reel)
 }
 // a tackler beaten by a move: his reaction (base or, rarely, iconic). Returns true when iconic (announced here)
 function missReel(c, d, kind, base) {
@@ -5732,6 +5732,7 @@ const PEN_POSE = {
   drive: () => ({ R: 0.42, legs: penBr(1) }), low: u => ({ R: 0.62 * penIn(u, 0.4), legs: penBr(1) }),
   lurch: (u, s) => ({ R: 0.3 * s * Math.sin(Math.PI * Math.min(1, u * 1.5)), legs: penBr(0.8) }), over: () => ({ R: 0.35, legs: penBr(1) }),
   helmet: () => ({ R: -0.12, legs: penBk(0.3) }), slow: () => ({ R: 0.42, legs: penBr(0.9) }),
+  plead: u => ({ R: -0.08 - 0.06 * Math.sin(u * 14), legs: penBk(0.25) }),   // (leaning back a touch, a shrug on every beat)
 };
 function poseFx(p, ac) {
   const ak = p.act && p.act.dur ? Math.min(1, Math.max(0, p.act.t / p.act.dur)) : 0;
@@ -9247,6 +9248,72 @@ Object.assign(CELEB_MOVES, {
     [1.10, 'lin', { nh: [12, -6], al: 1.2, fh: [-6, -4], R: 0.12 }],
     [1.40, 'lin', {}],
   ] },
+  pcRecess: { tag: 'N', secs: 2.6, cast: 1, needs: null, pk: 0.45, ach: 'carGmTd', keys: [   // RECESS BELL: two yanks on a bell rope, up on his toes each pull, then a hand cupped to his ear for the crowd
+    [0.25, 'out',  { nh: [4, -30], fh: [3, -28], al: 1.2 }],
+    [0.45, 'snap', { nh: [4, -18], fh: [3, -16], lift: 1.5 }, 'bell'],
+    [0.75, 'io',   { nh: [4, -30], fh: [3, -28], lift: 0 }],
+    [0.95, 'snap', { nh: [4, -18], fh: [3, -16], lift: 1.5 }, 'bell'],
+    [1.30, 'io',   { nh: [5, -2], fh: [-8, -20], lift: 0, hd: -0.1 }],
+    [2.20, 'lin',  { fh: [-8, -20], hd: -0.18 }],
+    [2.60, 'lin',  {}],
+  ] },
+  pcEraser: { tag: 'N', secs: 2.8, cast: 1, needs: null, pk: 1.5, ach: 'carGmComeback', keys: [   // ERASER: crouched, both hands scrub the turf, blows the dust off a palm, stands and dusts his shoulders
+    [0.30, 'out',  { k: 0.85, sink: 3, ...CLG.crouch, R: 0.3, nh: [12, 9], fh: [6, 9] }],
+    [0.50, 'io',   { nh: [15, 9], fh: [9, 9] }, 'scrape:0.4'], [0.70, 'io', { nh: [11, 9], fh: [5, 9] }], [0.90, 'io', { nh: [15, 9], fh: [9, 9] }, 'scrape:0.4'], [1.10, 'io', { nh: [11, 9], fh: [5, 9] }],
+    [1.50, 'io',   { k: 1, sink: 0, ...CLG.stand, R: 0, nh: [9, -17], fh: [3, 2], hd: 0.1 }, 'whoosh:0.3'],
+    [1.90, 'io',   { nh: [6, -12], hd: 0 }],
+    [2.10, 'snap', { nh: [-3, -13] }, 'slap:0.3'], [2.35, 'snap', { nh: [5, -6], fh: [4, -13] }, 'slap:0.3'],
+    [2.80, 'lin',  {}],
+  ] },
+  pcStraightA: { tag: 'N', secs: 2.9, cast: 1, needs: null, pk: 1.9, ach: 'carSsnGpa', keys: [   // STRAIGHT A'S: licks a fingertip, writes a big letter in the air, underlines it twice, taps his temple
+    [0.25, 'out',  { nh: [8, -19], hd: 0.05 }], [0.45, 'lin', { nh: [8, -19] }],
+    [0.75, 'io',   { nh: [14, -26], al: 1.15 }], [0.95, 'io', { nh: [17, -12] }], [1.10, 'io', { nh: [15, -19] }], [1.25, 'io', { nh: [12, -19] }],
+    [1.45, 'io',   { nh: [10, -9] }], [1.60, 'io', { nh: [18, -9] }, 'whoosh:0.3'], [1.75, 'io', { nh: [10, -8] }], [1.90, 'io', { nh: [18, -8] }, 'whoosh:0.3'],
+    [2.30, 'io',   { nh: [7, -23], hd: -0.1 }], [2.45, 'snap', { nh: [6, -22] }, 'click'],
+    [2.90, 'lin',  {}],
+  ] },
+  pcRingCount: { tag: 'N', secs: 2.9, cast: 1, needs: null, pk: 0.7, ach: 'carCarBowls', keys: [   // RING COUNT: one hand up, a finger counted off a beat for each title, then the full hand waved at the stands
+    [0.30, 'out',  { nh: [10, -26], al: 1.1 }],
+    [0.70, 'snap', { nh: [11, -27] }, 'click:0.4'], [1.10, 'snap', { nh: [10, -26] }, 'click:0.4'], [1.50, 'snap', { nh: [11, -27] }, 'click:0.4'],
+    [1.90, 'io',   { nh: [14, -25], hd: -0.1 }], [2.20, 'io', { nh: [10, -27] }], [2.50, 'io', { nh: [14, -25] }],
+    [2.90, 'lin',  {}],
+  ] },
+  pcSubIn: { tag: 'N', secs: 3.1, cast: 1, needs: null, pk: 0.9, ach: 'carPlBench', keys: [   // SUB IN: peels off a warm-up jacket, tosses it, cracks his neck both ways, jogs in place
+    [0.30, 'out',  { nh: [-2, -14], fh: [3, -14] }],
+    [0.60, 'io',   { nh: [-6, -8], fh: [-4, -10], R: -0.1 }],
+    [0.90, 'snap', { nh: [16, -18], fh: [3, 2], R: 0.05, al: 1.2 }, 'whoosh:0.4'],
+    [1.20, 'io',   { nh: [3, 2], hd: 0.3 }], [1.45, 'snap', { hd: -0.3 }, 'click:0.3'], [1.70, 'snap', { hd: 0.3 }, 'click:0.3'], [1.95, 'io', { hd: 0 }],
+    [2.10, 'io',   { lift: 1, nh: [5, -6], fh: [-3, -5] }], [2.25, 'io', { lift: 0 }], [2.40, 'io', { lift: 1 }], [2.55, 'io', { lift: 0 }], [2.70, 'io', { lift: 1 }], [2.85, 'io', { lift: 0 }],
+    [3.10, 'lin',  {}],
+  ] },
+  pcReportCard: { tag: 'N', secs: 3.0, cast: 1, needs: null, pk: 2.45, ach: 'carPlRevenge', keys: [   // REPORT CARD: pulls a card from his waistband, reads it, a slow head shake, flicks it at the ground
+    [0.30, 'out',  { nh: [6, 1] }],
+    [0.60, 'io',   { nh: [11, -14], fh: [9, -14], hd: 0.25 }], [1.20, 'lin', { nh: [11, -14], fh: [9, -14] }],
+    [1.45, 'io',   { hd: 0.05 }], [1.70, 'io', { hd: 0.35 }], [1.95, 'io', { hd: 0.05 }], [2.20, 'io', { hd: 0.3 }],
+    [2.45, 'snap', { nh: [16, 4], fh: [3, 2], hd: 0.3 }, 'whoosh:0.4'],
+    [3.00, 'lin',  {}],
+  ], after: (p, q) => { const t = q.t; if (t < 0.3) return; const bk = S * figK(p), h = achHand(q, 'nh', [11, -14]), dt = Math.max(0, t - 2.45), y = Math.min(13, h[1] + 60 * dt * dt), [wx, wy] = dfW(p, q, dt ? h[0] + 6 * dt : h[0], dt ? y : h[1]);
+    ctx.save(); ctx.translate(wx, wy); ctx.rotate(dt ? 0.4 + dt * 5 : -0.2); ctx.fillStyle = '#fffdf4'; ctx.strokeStyle = 'rgba(40,40,40,0.8)'; ctx.lineWidth = 0.4 * bk; ctx.fillRect(-2.2 * bk, -1.5 * bk, 4.4 * bk, 3 * bk); ctx.strokeRect(-2.2 * bk, -1.5 * bk, 4.4 * bk, 3 * bk); ctx.fillStyle = '#d93a3a'; ctx.fillRect(-1.6 * bk, -0.9 * bk, 1.2 * bk, 1.2 * bk); ctx.restore(); } },
+  pcValedictorian: { tag: 'N', secs: 3.0, cast: 1, needs: null, pk: 1.6, ach: 'carSxPerfect', keys: [   // VALEDICTORIAN: tosses a cap straight up, chin rising to watch it, catches it behind his back and bows
+    [0.25, 'out',  { nh: [5, -24], hd: 0 }],
+    [0.45, 'snap', { nh: [6, -34], al: 1.25, hd: -0.3 }, 'whoosh:0.4'],
+    [1.00, 'io',   { nh: [4, -8], hd: -0.45 }], [1.40, 'io', { hd: -0.2 }],
+    [1.60, 'snap', { nh: [-5, 0], fh: [-6, 1], hd: 0 }, 'click:0.4'],
+    [2.00, 'io',   { R: 0.35, hd: 0.2, nh: [-4, 2] }], [2.60, 'io', { R: 0, hd: 0 }],
+    [3.00, 'lin',  {}],
+  ], after: (p, q) => { const t = q.t; if (t < 0.25 || t > 1.6) return; const bk = S * figK(p), u = Math.max(0, t - 0.45), y = t < 0.45 ? -26 : -34 - 60 * u + 52 * u * u, [wx, wy] = dfW(p, q, 6, y);
+    ctx.save(); ctx.translate(wx, wy); ctx.rotate(u * 6); ctx.fillStyle = '#1d1d22'; ctx.fillRect(-2.6 * bk, -0.5 * bk, 5.2 * bk, 1 * bk); ctx.fillStyle = '#f2c84b'; ctx.fillRect(1.6 * bk, 0, 0.5 * bk, 2 * bk); ctx.restore(); } },
+  pcLongGone: { tag: 'N', secs: 1.8, cast: 1, needs: null, pk: 0.1, ach: 'carGmLong', ball: () => PC_BALL_N, keys: [   // ICONIC: head turned back over his shoulder, the ball held out wide at arm's length, high steps
+    [0.10, 'snap', { nh: [13, -10], al: 1.25, hd: -0.5 }],
+    [0.40, 'io',   { lift: 1.5 }], [0.60, 'io', { lift: 0 }], [0.80, 'io', { lift: 1.5 }], [1.00, 'io', { lift: 0 }], [1.20, 'io', { lift: 1.5 }], [1.40, 'io', { lift: 0, hd: 0 }],
+    [1.80, 'lin',  {}],
+  ] },
+  pcNoNotes: { tag: 'N', secs: 1.2, cast: 1, needs: null, pk: 0.35, ach: 'carStAttr', keys: [   // ICONIC: a back-handed flick of the wrist at the man he just shed, eyes never leaving the field
+    [0.15, 'out',  { nh: [-4, -12] }],
+    [0.35, 'snap', { nh: [-12, -10], al: 1.15 }, 'whoosh:0.4'],
+    [0.60, 'io',   { nh: [-8, -6] }],
+    [1.20, 'lin',  {}],
+  ] },
 });
 function cpAttach(id, k, f) { const m = CELEB_MOVES[id]; if (!m) return; const o = m[k]; m[k] = o ? (k === 'props' ? (q, t, T) => { o(q, t, T); f(q, t, T); } : (p, q) => { o(p, q); f(p, q); }) : f; }
 const cpFarOK = q => !q.cel || !q.cel.sv || q.fh[0] > FIGURE.side.torso;
@@ -9456,6 +9523,7 @@ function celebBegin(q) {
   const hy = q.hy, mv = CELEB_MOVES[id];
   const mates = ((q.mates && q.mates.get(mv)) || []).filter(p => !p.cel && !p.action);
   if (mates.length < celebCastN(mv)[0] - 1) return;
+  pcrCelebNote(q, h, mv);   // (CAREER stickers: a teammate's score, a taunt)
   celebHushed = false;   // (a new celebration plays its sounds again)
   if (!q.side && !q.chained) annCeleb(id, mv, h, mates.length);   // (one announcer line per celebration)
   // a seeded move: roll this celebration's version (never the same branches as the last time this move was played)
@@ -9693,7 +9761,7 @@ function celebFxMen(list, ac, live, mute) {   // live: not a replay / the librar
     if (hero && (c.pr || c.po) && !mute) celebClipBeats(c, mv, uA, u, fav);   // (lead-in / exit beats)
     if (!(dt > 0)) continue;
     const g = c.g || 0, q = celebAt(mv, t, c), lift = q.lift || 0;
-    if (!mute) for (const [bt, sfx] of celebBeatsOf(celebRole(mv, c))) if (bt + g > t0 && bt + g <= t) { celebSfx(sfx, fav); if (!c.i && String(sfx).slice(0, 5) === 'smash' && celebParts()) impacts.push({ x: p.x + p.face * 1.5 * YD, y: p.y - 14 * S, t: 0 }); }
+    if (!mute) for (const [bt, sfx] of celebBeatsOf(celebRole(mv, c))) if (bt + g > t0 && bt + g <= t) { celebSfx(sfx, fav); if (String(sfx).slice(0, 5) === 'post:') pcrPostNote(p); if (!c.i && String(sfx).slice(0, 5) === 'smash' && celebParts()) impacts.push({ x: p.x + p.face * 1.5 * YD, y: p.y - 14 * S, t: 0 }); }
     s.top = Math.max(s.top, lift);
     if (s.lift > CELEB_SND.landAt && lift <= CELEB_SND.landAt && s.top >= CELEB_SND.landLift) {   // back on his feet (or his back) after a jump / flip
       if (!mute) clipSfx(sndPick(TACKLE_CLIPS.reg), CELEB_SND.landVol * (s.top >= CELEB_SND.landBig ? 1.6 : 1));
@@ -10831,7 +10899,7 @@ function afHandStart(p, a) {   // (latched once on the action: where its two han
   a.ahT = a.t || 0; a.ah0x = ok ? p.afH0x : 9; a.ah0y = ok ? p.afH0y : -14; a.ah1x = ok ? p.afH1x : 11; a.ah1y = ok ? p.afH1y : -6;
 }
 // the man being painted: his packed gear (GEAR, set by drawPlayer around drawPlayer0; 0 = none) and whether this arm is his far one (one-arm gear skips it)
-let GEAR_D = 0, GEAR_FAR = false;
+let GEAR_D = 0, GEAR_FAR = false, GEAR_Y = 0;   // (GEAR_Y = his CAREER sticker items: GEAR.ybits)
 function drawArm(t, skin, sx, sy, a, l1, bend, l2, glove = 4.4) {
   if (AF_LIMB.on) {   // (a player's own paint only: trailing a fast turn, reaching wide in a tackler's gather, tucked tight in a brace)
     a += AF_LIMB.lag; if (AF_LIMB.wide) a += wrapAngle(ANIM_FIX.react.gather.reach - a) * AF_LIMB.wide; if (AF_LIMB.tight) bend *= 1 + AF_LIMB.tight;
@@ -10841,8 +10909,8 @@ function drawArm(t, skin, sx, sy, a, l1, bend, l2, glove = 4.4) {
   ctx.save();
   ctx.translate(sx, sy); ctx.rotate(a);
   if (DP.lv) dpBox(-1, -2, l1 + 4, 4);                                   // (doodle: the upper arm's pencil edge)
-  const g = GEAR_D, gS = g ? gearBit(g, 'sleeve') : 0, gSl = gS === 2 || (gS === 1 && !GEAR_FAR), gC = GEAR.col;
-  const gSk = gSl ? (g & (3 << 8)) === 0 ? t.jersey : (g & (3 << 8)) === (1 << 8) ? gC.black : (g & (3 << 8)) === (2 << 8) ? gC.white : t.trim || t.jersey : skin, gT = g && !gSl && !plLod ? gearBit(g, 'tat') : 0;   // (arm sleeve over the skin; tattoos only on a bare arm)
+  const g = GEAR_D, gX = (GEAR_Y >> 3) & 3, gXa = gX === 2 || (gX === 1 && !GEAR_FAR), gS = g ? gearBit(g, 'sleeve') : 0, gSl = gXa || gS === 2 || (gS === 1 && !GEAR_FAR), gC = GEAR.col;   // (gX: GOLD ARM SLEEVE on the near arm / WHITE-OUT both)
+  const gSk = gXa ? (gX === 2 ? '#eef4ff' : gC.gold) : gSl ? (g & (3 << 8)) === 0 ? t.jersey : (g & (3 << 8)) === (1 << 8) ? gC.black : (g & (3 << 8)) === (2 << 8) ? gC.white : t.trim || t.jersey : skin, gT = g && !gSl && !plLod ? gearBit(g, 'tat') : 0;   // (arm sleeve over the skin; tattoos only on a bare arm)
   ctx.fillStyle = gSk;           ctx.fillRect(2, -1.7, l1 + 1, 3.4);    // biceps / triceps
   if (gSl && ((g >> GEAR.bits.sleeveT[0]) & 1) && !plLod) { ctx.fillStyle = 'rgba(30,30,30,0.7)'; for (let i = 0; i < 4; i++) ctx.fillRect(2.7 + i * 0.85, -1.3, 0.35, 2.6); ctx.fillRect(2.4, -0.15, 3.5, 0.35); }   // (CAREER reward: five pencil tally marks on the sleeve)
   if (gT >= 2) { ctx.fillStyle = gC.tat; ctx.fillRect(3.6, -1.2, 1.6, 1.7); ctx.fillRect(5.6, -0.2, 1.3, 1.1); if (l1 > 3.5) ctx.fillRect(3.2 + l1 * 0.75, -1.1, 1, 1.4); }   // (upper-arm tattoo: a few pencil marks a shade darker)
@@ -10852,9 +10920,11 @@ function drawArm(t, skin, sx, sy, a, l1, bend, l2, glove = 4.4) {
   if (DP.lv) { dpBox(-0.6, -1.4, l2 + 0.6, 2.8); if (DP.lv >= 3) dpBox(l2 - 0.5, -glove / 2, glove, glove); }   // (forearm; QUALITY: the glove too)
   ctx.fillStyle = gSk;           ctx.fillRect(-0.6, -1.4, l2 + 0.6, 2.8);   // forearm
   if (gT === 1 || gT === 3) { ctx.fillStyle = gC.tat; ctx.fillRect(0.9, -1, 1.5, 1.5); ctx.fillRect(l2 * 0.55, -0.4, 1.6, 0.9); }   // (forearm tattoo)
+  if (((GEAR_Y >> 19) & 3) === 2) { ctx.fillStyle = '#f2f2ee'; ctx.fillRect(0.2, -1.55, l2 * 0.55, 3.1); }   // (a CAREER injury: tape over the forearm)
   if (!plLod) { ctx.fillStyle = 'rgba(0,0,0,0.18)'; ctx.fillRect(-1.2, -1.5, 2.2, 3); }   // elbow
   const gW = g ? gearBit(g, 'wrist') : 0, gG = g ? gearBit(g, 'glove') : 0;
   if (gW && (gW === 2 || gW === 4 || !GEAR_FAR)) { const pb = gW === 5; ctx.fillStyle = gW <= 2 || pb ? gC.white : t.jersey; ctx.fillRect(l2 - (pb ? 2.7 : 1.9), -1.55, pb ? 2.3 : 1.5, 3.1); if (pb) { ctx.fillStyle = '#2a62b0'; ctx.fillRect(l2 - 2.4, -0.9, 1.6, 1.8); } }   // (wrist tape / wristband; 5 = the QB's playbook band)
+  if (gW === 6 && !GEAR_FAR) { ctx.fillStyle = '#2a62b0'; ctx.fillRect(l2 - 1.9, -1.55, 1.5, 3.1); ctx.fillStyle = '#ffd23f'; ctx.fillRect(l2 - 1.6, -0.45, 0.9, 0.9); }   // (HONOR ROLL: a blue ribbon band with a gold dot)
   ctx.fillStyle = gG === 0 ? t.glove : gG === 1 ? skin : gG === 2 ? gC.white : gG === 3 ? gC.black : t.glove;
   ctx.fillRect(l2 - 0.5, -glove / 2, glove, glove);
   if (gG === 4) { ctx.fillStyle = gC.white; ctx.fillRect(l2 - 0.5, 0, glove, glove / 2); }   // (two-tone glove: a white palm half)
@@ -10866,6 +10936,12 @@ function drawArm(t, skin, sx, sy, a, l1, bend, l2, glove = 4.4) {
   ctx.beginPath(); ctx.ellipse(sx, sy, 3.6, 3, 0, 0, Math.PI * 2); ctx.fill();
 }
 
+function dpDecals(hy) {   // (the helmet's back, GEAR_Y's decal bits: a gold star, five small stars, a glass slipper; a few px, plain fills)
+  let x = -5.6; const y = hy - 2.2;
+  if ((GEAR_Y >> 16) & 1) { ctx.fillStyle = '#ffd23f'; ctx.fillRect(x - 0.7, y - 0.7, 1.4, 1.4); ctx.fillRect(x - 1.1, y - 0.25, 2.2, 0.5); x += 1.9; }
+  if ((GEAR_Y >> 17) & 1) { ctx.fillStyle = '#fff4b0'; for (let i = 0; i < 5; i++) ctx.fillRect(x - 3.4 + i * 0.85, y + 2.2, 0.55, 0.55); }
+  if ((GEAR_Y >> 18) & 1) { ctx.fillStyle = '#bfe6ff'; ctx.fillRect(-4.4, y + 3.4, 2, 0.7); ctx.fillRect(-3.1, y + 2.8, 0.7, 0.7); }
+}
 // Same arm, but the hand goes to a point (tx, ty): two-bone IK. elbow = +1 / -1 picks which way the elbow bends.
 function drawArmTo(t, skin, sx, sy, tx, ty, l1, l2, elbow = 1, glove = 4.4) {
   const L1 = 3 + l1, L2 = l2 + glove / 2 - 0.5;
@@ -10890,10 +10966,13 @@ function drawLeg(t, hx, hy, a, bend, tip) {
   ctx.fillStyle = t.pants;            ctx.fillRect(-2.5, -0.6, 5, 2.6);     // knee / lower pant leg
   if (!plLod) { ctx.fillStyle = 'rgba(0,0,0,0.15)'; ctx.fillRect(-2.5, -0.6, 5, 1.3); }   // knee crease
   ctx.fillStyle = t.sock;             ctx.fillRect(-2.5, 2, 5, 3);          // shin
-  const gK = GEAR_D ? gearBit(GEAR_D, 'cleat') : 0;
-  ctx.fillStyle = (GEAR_D >> GEAR.bits.cleatH[0]) & 1 ? pcrHomeCol() : gK === 1 ? GEAR.col.white : gK === 2 ? GEAR.col.black : t.shoe || '#111';   // (cleatH: the CAREER player's hometown colour)
+  if (((GEAR_Y >> 19) & 3) === 1) { ctx.fillStyle = '#2b2b2b'; ctx.fillRect(-2.8, -1.2, 5.6, 2.8); if (!plLod) { ctx.fillStyle = '#9aa3ab'; ctx.fillRect(-2.8, -0.2, 5.6, 0.6); } }   // (a CAREER injury: a knee brace)
+  const gK = GEAR_D ? gearBit(GEAR_D, 'cleat') : 0, gKx = GEAR_Y & 3;   // (gKx: ROOKIE STRIPE / SPEED LINES / GOLD cleats)
+  ctx.fillStyle = gKx === 3 ? GEAR.col.gold : (GEAR_D >> GEAR.bits.cleatH[0]) & 1 ? pcrHomeCol() : gK === 1 ? GEAR.col.white : gK === 2 ? GEAR.col.black : t.shoe || '#111';   // (cleatH: the CAREER player's hometown colour)
   if (tip) ctx.fillRect(-1.5, 5, 3.5, 3.5); else ctx.fillRect(-2.5, 5, 6.5, 2);   // shoe, toe forward
   if (gK === 3) { ctx.fillStyle = GEAR.col.white; ctx.fillRect(-2.5, 3.6, 5, 1.6); }   // (high-top cleat: the tape spat over the ankle)
+  if (gKx === 1 && !tip) { ctx.fillStyle = '#d93a3a'; ctx.fillRect(-1.5, 5.6, 4.5, 0.6); }   // (ROOKIE STRIPE: a red stripe down the shoe)
+  else if (gKx === 2 && !plLod) { ctx.fillStyle = 'rgba(40,40,40,0.55)'; ctx.fillRect(-5.6, 5.3, 2.4, 0.3); ctx.fillRect(-6.2, 6.1, 3, 0.3); ctx.fillRect(-5.2, 6.9, 2, 0.3); }   // (SPEED LINES: pencil streaks behind the heel)
   ctx.restore();
 }
 
@@ -11693,6 +11772,7 @@ function heldBallK(tv, hx, hy) {
 let HB_P = null;   // (the man drawPlayer0 is painting: heldBallK's eased size lives on him)   // the carried ball's size at this view (side-on = TUCK_BALL.side.scale): every ball held against / out from the body, so a tuck, a move look, a reach and a celebration's ball never pop
 function stanceOf(p) {   // 'two' | 'three' | 'four' | 'wr' | 'cb' | 's' | 'lb' | null
   if (p.action || p.moving || p.hasBall || p.fgTo || p.fmTo || (rec && rec.replaying)) return null;
+  if (p.cbSt) return p.cbSt;   // (a combine event's own stance: the 40's three-point set)
   if (state === 'pre') {
     const toGo = (lineToGain - los) / YL, goalLn = (FIELD - los) / YL <= STANCE.goal;
     const short = toGo <= STANCE.short && (goalLn || down >= 3), pass = !short && down >= 2 && toGo >= STANCE.long;
@@ -12588,8 +12668,8 @@ function drawPlayer(p) {
   const f0 = p.face, x0 = p.x, y0 = p.y, z0 = p.z, sh = afSnapOff(p), dz = tlDiveK(p, TACKLE_LOOK.diveDown);
   if (sh) { p.x += AFX.ox; p.y += AFX.oy; p.z = (p.z || 0) + AFX.oz; }
   if (dz) p.z = (p.z || 0) * (1 - dz);   // (a low diver's tackle: drawn down onto the turf, not hanging at the carrier's waist)
-  const gd0 = GEAR_D, gf0 = GEAR_FAR; GEAR_D = p.gear | 0; GEAR_FAR = false;
-  try { return drawPlayer0(p); } finally { GEAR_D = gd0; GEAR_FAR = gf0; p.face = f0; if (sh) { p.x = x0; p.y = y0; } if (sh || dz) p.z = z0; AF_LIMB.on = false; AF_HAND.p = null; AF_LIMB.lag = AF_LIMB.wide = AF_LIMB.tight = 0; }
+  const gd0 = GEAR_D, gf0 = GEAR_FAR, gy0 = GEAR_Y; GEAR_D = p.gear | 0; GEAR_Y = p.gearY | 0; GEAR_FAR = false;
+  try { return drawPlayer0(p); } finally { GEAR_D = gd0; GEAR_Y = gy0; GEAR_FAR = gf0; p.face = f0; if (sh) { p.x = x0; p.y = y0; } if (sh || dz) p.z = z0; AF_LIMB.on = false; AF_HAND.p = null; AF_LIMB.lag = AF_LIMB.wide = AF_LIMB.tight = 0; }
 }
 // drawPlayer0's old closures as top-level functions. Each reads a per-call scratch object (DPQ_*) filled at its call site and
 // destructured on its first line, so a drawPlayer re-entered from inside (a coach drawn by celebAfter) never sees the outer call's values change. Same code, same order.
@@ -12800,6 +12880,7 @@ function dpArmChain(DQ_) {
     else if (K === 10) { const sh = Math.sin(Math.PI * Math.min(1, e / 0.5)); A2([6, -5 - sh + bob], [sx + 7, sy + 4.5 - 1.5 * sh]); }
     else if (K === 11) { drawArmTo(t, skin, -1, -10 + bob, 0, -1 + bob, 6.3, 7.3, -1, 5); const h = reach(13, -3); drawArmTo(t, skin, sx, sy, h[0], h[1], 6.5, 7.5, -1, 5.2); }
     else if (K === 12) A2([5, 2 + bob], [sx + 5, sy + 12.5]);
+    else if (K === 13) { const sh = 0.5 + 0.5 * Math.sin(e * 14), up = rise * (2.5 + 1.5 * sh); A2([-7, -4 - up + bob], [sx + 8, sy + 6 - up], 1, 1); }   // 13 pleading with the official: elbows in, forearms out to his sides, open hands up (the shrug lifts them)
     else { const k = rise * (0.6 + 0.6 * sv); drawArm(t, skin, -1, -10 + bob, 1.6 - 3.6 * k, 4.5, 0.3, 5.5, 4.2); drawArm(t, skin, sx, sy, 1.4 - 2.9 * k, 4.5, 0.3, 5.5, 4.5); }
   } else if (!p.action && p === SKC.r && (p.gCl || 0) > 0.05 && gM0 && qb) {
     // upright, both hands clamped on the QB's hips (the sack's wrap starts its hands from here: afHandStart)
@@ -13054,6 +13135,7 @@ function dpUpperBody(DQ_) {
     if (DP.rain) { ctx.strokeStyle = DOODLE_PL.rainInk; ctx.lineWidth = DOODLE_PL.w * DOODLE_PL.rainW * 2; ctx.stroke(); }
     ctx.strokeStyle = DOODLE_PL.ink; ctx.lineWidth = DOODLE_PL.w * 1.3; ctx.stroke();
   } else { ctx.beginPath(); ctx.arc(0, hy, 7.5, 0, Math.PI * 2); ctx.fill(); }
+  if (GEAR_Y >> 16 && !plLod) dpDecals(hy);   // (CAREER pride stickers on the back of the shell)
   ctx.save(); ctx.translate(0, hy); ctx.scale(faceW, 1); ctx.translate(0, -hy); ctx.globalAlpha *= faceA;
   ctx.fillStyle = skin;
   ctx.fillRect(3.5, hy - 1, 4, 5.5);
@@ -13064,6 +13146,7 @@ function dpUpperBody(DQ_) {
     else if (eb) { ctx.fillStyle = GEAR.col.eb; ctx.fillRect(eb === 5 ? 6 : 4.6, hy + 0.7, eb === 3 ? 1.4 : eb === 5 ? 1.5 : 2.8, eb === 2 ? 1.3 : 0.8); }
     if (vz) { ctx.fillStyle = vz === 2 ? GEAR.col.smoke : vz === 3 ? GEAR.col.tint : GEAR.col.clear; ctx.fillRect(3.5, hy - 1.2, 4.1, 2.95); }   // (the whole upper half of the face opening, edge to edge above the cage)
   }
+  if ((GEAR_Y >> 2) & 1) { ctx.fillStyle = GEAR.col.goldV; ctx.fillRect(3.5, hy - 1.2, 4.1, 2.95); }   // (GOLD VISOR)
   ctx.restore();
   if (yawCam > 0.75) {   // turned toward the camera: the visor fully shows, and the face fills it (his skin behind the cage, not the shell's colour)
     const u = Math.min(1, (yawCam - 0.75) / (NECK.max - 0.75));
@@ -13071,8 +13154,8 @@ function dpUpperBody(DQ_) {
     ctx.fillStyle = skin; ctx.fillRect(3.5 - 9 * u, hy + 0.5, 4 + 9 * u, 7);
     // the facemask seen head-on: a grid of bars across most of the face (no eyes or mouth drawn)
     const x0 = 3.5 - 9 * u, x1 = 7.5, y0 = hy + 0.5, y1 = hy + 7.5;   // (low on the helmet like the real thing: the shell fills the top half, the mask the bottom)
-    if (GEAR_D) { const vz = gearBit(GEAR_D, 'visor'), eb = gearBit(GEAR_D, 'eb');
-      if (vz) { ctx.fillStyle = vz === 2 ? GEAR.col.smoke : vz === 3 ? GEAR.col.tint : GEAR.col.clear; ctx.fillRect(x0, y0, x1 - x0, (y1 - y0) / 2); }   // (GEAR visor head-on: the upper half of the opening, side to side, under the bars)
+    if (GEAR_D || GEAR_Y) { const vz = (GEAR_Y >> 2) & 1 ? 4 : gearBit(GEAR_D, 'visor'), eb = gearBit(GEAR_D, 'eb');
+      if (vz) { ctx.fillStyle = vz === 4 ? GEAR.col.goldV : vz === 2 ? GEAR.col.smoke : vz === 3 ? GEAR.col.tint : GEAR.col.clear; ctx.fillRect(x0, y0, x1 - x0, (y1 - y0) / 2); }   // (GEAR visor head-on: the upper half of the opening, side to side, under the bars)
       if (eb) {   // (eye black head-on: both cheeks, just under the eye slot, in the side view's style)
         const cw = (x1 - x0) * 0.3 * (eb === 3 || eb === 5 ? 0.55 : 1), cy = y0 + (y1 - y0) * 0.5, ch = eb === 2 ? 1.3 : 0.8, xa = x0 + (x1 - x0) * 0.08, xb = x1 - (x1 - x0) * 0.08 - cw;
         ctx.fillStyle = GEAR.col.eb;
@@ -13647,10 +13730,12 @@ function drawPlayer0(p) {
   const numK = Math.max(0, 1 - tv / FS.numAt);
   if (DP.lv) dpBox(-tw, -9 + bob, tw * 2, 12, true);   // (doodle: the torso's pencil edge)
   if ((GEAR_D & (1 << GEAR.bits.towel[0])) && tv > 0.4 && !plLod) {   // (GEAR towel: off the back of the waistband, under the jersey's hem, swinging with his stride)
-    ctx.save(); ctx.translate(-tw * 0.75, 1.6 + bob); ctx.rotate(0.22 + s * 0.3); ctx.fillStyle = (GEAR_D >> GEAR.bits.towelC2[0]) & 1 ? t.trim || GEAR.col.white : (GEAR_D >> GEAR.bits.towelC[0]) & 1 ? t.jersey || GEAR.col.white : GEAR.col.white; ctx.fillRect(-1.3, 0, 2.6, 6.2); ctx.restore();
+    ctx.save(); ctx.translate(-tw * 0.75, 1.6 + bob); ctx.rotate(0.22 + s * 0.3); const tx = (GEAR_D >> GEAR.bits.towelX[0]) & 7; ctx.fillStyle = tx ? GEAR.col.towel[tx - 1] || GEAR.col.white : (GEAR_D >> GEAR.bits.towelC2[0]) & 1 ? t.trim || GEAR.col.white : (GEAR_D >> GEAR.bits.towelC[0]) & 1 ? t.jersey || GEAR.col.white : GEAR.col.white; ctx.fillRect(-1.3, 0, 2.6, 6.2); ctx.restore();
   }
+  if ((GEAR_Y >> 5) & 1 && tv > 0.4 && !plLod) { ctx.save(); ctx.translate(tw * 0.55, 2.2 + bob); ctx.rotate(-0.12 + s * 0.15); ctx.fillStyle = '#ffe14d'; ctx.fillRect(-1.2, 0, 2.4, 3.6); ctx.fillStyle = 'rgba(60,60,60,0.6)'; ctx.fillRect(-0.8, 1, 1.6, 0.3); ctx.fillRect(-0.8, 1.9, 1.6, 0.3); ctx.restore(); }   // (HALL PASS: a yellow slip tucked in the waistband)
   ctx.fillStyle = t.jersey;
   ctx.fillRect(-tw, -9 + bob, tw * 2, 12);
+  { const px2 = (GEAR_Y >> 6) & 3; if (px2) { ctx.fillStyle = px2 === 1 ? GEAR.col.gold : '#7a4a22'; ctx.fillRect(-tw * 0.2 - 2.2, -7.8 + bob, 2.2, 2.2); ctx.fillStyle = px2 === 1 ? t.jersey : GEAR.col.gold; ctx.fillRect(-tw * 0.2 - 1.6, -7.2 + bob, 1.6, 1); } }   // (GOLD C / FOUNDER'S PATCH on the other side of the chest)
   if ((GEAR_D >> GEAR.bits.patch[0]) & 1) { ctx.fillStyle = t.trim || GEAR.col.white; ctx.fillRect(tw * 0.2, -7.8 + bob, 2.2, 2.2); ctx.fillStyle = t.jersey; ctx.fillRect(tw * 0.2 + 0.6, -7.2 + bob, 1.6, 1); }   // (CAREER reward: a captain's C patch)
   if ((GEAR_D >> GEAR.bits.chain[0]) & 1) { ctx.strokeStyle = GEAR.col.gold; ctx.lineWidth = 0.55; ctx.beginPath(); ctx.arc(0, -10.2 + bob, tw * 0.5, 0.25 * Math.PI, 0.75 * Math.PI); ctx.stroke(); }   // (CAREER reward: a gold chain doodle over the collar)
   ctx.fillStyle = 'rgba(0,0,0,0.35)';
@@ -14068,8 +14153,12 @@ const inBtn = (p, b) => p.x >= b.x && p.x <= b.x + b.w && p.y >= b.y && p.y <= b
 const BTN_PRESS = { depth: 4, release: 140 };
 let btnPress = null;   // { x, y, held, upAt }
 const behindPop = () => !!offPop && !popBtnDraw;   // a popup is up: the buttons / cards behind it don't hover or press
+// a press belongs to the button on top where it landed (top = uiTopAt on the frame on screen; false = it landed on nothing over a popup's dim):
+// a button under it, or one under a closed popup, never sinks for it (null = no menu button there: any button the point is in, e.g. a card)
+const btnPressAt = p => { const t = uiTopAt(p); return { x: p.x, y: p.y, held: true, upAt: 0, top: t || (UI_MODAL.now ? false : null) }; };
 function pressDepth(b) {
   if (behindPop() || !btnPress || !inBtn(btnPress, b)) return 0;
+  const t = btnPress.top; if (t === false || (t && (t.x !== b.x || t.y !== b.y || t.w !== b.w || t.h !== b.h))) return 0;
   if (btnPress.held) return 1;
   return Math.max(0, 1 - (performance.now() - btnPress.upAt) / BTN_PRESS.release);
 }

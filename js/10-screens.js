@@ -929,7 +929,7 @@ const BTN_LABEL_MAT = {   // label (newlines read as spaces, ▸ and "(n)" dropp
   'FRANCHISE': BM('ticket', 'btnFootball'), 'WORKSHOP': BM('cutmat'), 'QUICK PLAY': BM('sticky', 'bolt'), 'ONLINE': BM('cans'),
   'CONTINUE': BM('clip', 'btnArrow'), 'SAVE GAME': BM('folder', 'btnFolder'), 'LOAD GAME': BM('folder', 'btnFolder'), 'ACCOUNT': BM('tag', 'cloud'),
   'ROSTER': BM('clipboard', 'btnJersey'), 'STATS': BM('graph', 'btnBars'), 'PLAYER STATS': BM('graph', 'btnBars'), 'TRADES': BM('carbon', 'btnSwap'),
-  'DRAFT BOARD': BM('cork'), 'PROSPECTS': BM('cork'), 'BOARD': BM('cork'), 'HALL OF FAME': BM('foil', 'star'), 'ACHIEVEMENTS': BM('foil', 'star'), 'THE POST': BM('news'),
+  'DRAFT BOARD': BM('cork'), 'PROSPECTS': BM('cork'), 'BOARD': BM('cork'), 'FRONT OFFICE': BM('folder', 'btnFolder'), 'HALL OF FAME': BM('foil', 'star'), 'ACHIEVEMENTS': BM('foil', 'star'), 'THE POST': BM('news'),
   'YES': BM('stamp', 'check'), 'LEAVE': BM('stamp', 'check'), 'ACCEPT': BM('stamp', 'check'),
   'NO': BM('redpen', 'btnX'), 'STAY': BM('stamp', 'check'), 'DELETE': BM('redpen', 'btnX'),
   'SIM': BM('dice', 'dice'), 'SIM GAME': BM('dice', 'dice'), 'SIM OFFENSE': BM('dice', 'dice'), 'SIM DEFENSE': BM('dice', 'dice'), 'CPU DEFENSE': BM('dice', 'dice'),
@@ -1444,15 +1444,17 @@ let btnSndQ = null, btnSndNext = null;
 const BTN_SND = { wait: 40, nextMs: 400 };   // (a default press sound waits wait ms, so a card the press opened has painted and it plays the card sound; nextMs = how long btnSndAs's kind waits for its press)
 function btnSndPick(p, mouse) {
   if (!BTN_MAT_ON || !(results || settingsOpen || slotUI || paused) || !p) return;
-  let best = null;
-  for (const b of UI_BTNS) if (b && b._snd && b.w && inBtn(p, b) && (!best || b.w * b.h < best.w * best.h)) best = b;
-  if (best) { btnSndQ = { k: best._snd.k, at: performance.now(), wait: mouse ? 0 : 200 }; btnSndNext = null; return; }
-  for (const b of UI_BTNS) if (b && b.w && inBtn(p, b) && (!best || b.w * b.h < best.w * best.h)) best = b;   // (no material: the default kind, btnSndKind)
-  const nx = btnSndNext && performance.now() - btnSndNext.at < BTN_SND.nextMs ? btnSndNext.k : null; btnSndNext = null;
-  if (best || nx) btnSndQ = { k: nx || btnSndKind(best), def: true, cw: cardAt === UI_LAST, at: performance.now(), wait: Math.max(mouse ? 0 : 200, BTN_SND.wait) };
+  let best = null; const L = UI_BTNS, lo = UI_MODAL.now ? UI_MODAL.idx : 0;   // (the frame on screen's buttons: never one behind a popup's dim, uiTopAt's rule)
+  for (let i = lo; i < L.length; i++) { const b = L[i]; if (b && b._snd && b.w && inBtn(p, b) && (!best || b.w * b.h < best.w * best.h)) best = b; }
+  if (best) { btnSndQ = { k: best._snd.k, at: performance.now(), wait: mouse ? 0 : 200 }; btnSndNext = null; return; }   // (a material's own sound: a named cue never plays on top of it)
+  for (let i = lo; i < L.length; i++) { const b = L[i]; if (b && b.w && inBtn(p, b) && (!best || b.w * b.h < best.w * best.h)) best = b; }   // (no material: the default kind, btnSndKind)
+  const N = btnSndNext && performance.now() - btnSndNext.at < BTN_SND.nextMs ? btnSndNext : null; btnSndNext = null;
+  if (best || N) btnSndQ = { k: N ? N.k : btnSndKind(best), cue: N && N.cue, def: true, cw: cardAt === UI_LAST, at: performance.now(), wait: Math.max(mouse ? 0 : 200, BTN_SND.wait) };
 }
 // a click handler that knows what its press did (a blocked move, a card opened) names the sound: it replaces a default press sound, never a material one
 function btnSndAs(k) { if (btnSndQ && btnSndQ.def) btnSndQ.k = k; else if (!btnSndQ) btnSndNext = { k, at: performance.now() }; }
+// a click handler's own recorded cue (k, sndRec options o) in place of the press sound: it replaces a default press sound, and a material's own sound wins over it (one sound a press)
+function btnSndCue(k, o) { const cue = [k, o || { fade: 60 }]; if (btnSndQ) { if (btnSndQ.def) { btnSndQ.k = 'none'; btnSndQ.cue = cue; btnSndQ.wait = 0; } return; } btnSndNext = { k: 'none', cue, at: performance.now() }; }
 const BTN_SND_DEF = { btn: v => sndRec('btn', v, { fade: 20 }), folder: v => sndRec('folder', v, { fade: 40 }), locked: v => sndRec('locked', v, { fade: 40 }), card: v => sndRec('card', v, { fade: 40 }), tap: v => sndRec('tap', v), pencil: v => sndRec('pencil', v, { ms: 300, at: 2, fade: 100 }), flip: v => sndRec('flip', v, { ms: 420, fade: 120 }) };
 // the default press sound by button: greyed / locked = locked, a folder or binder tab = folder (the lists below), anything else = btn
 const btnSndTabs = () => [AWD_TABS, DB_TABS, PGX_TABS, LGV_TABS, SV_TABS, REC_TABS, BOOK_TABS, FO_TAB_BTNS, TR_TABS, ANIM_TABS, BOARD_TABS, PR_TAB_BTNS, COACH_TAB_BTNS, POST_TABS];
@@ -1464,7 +1466,7 @@ function btnSndKind(b) {
   return 'btn';
 }
 function menuSnd(k, v = 1, o) { if (wsdQuiet()) return; SFX_CH = 'menu'; try { sndRec(k, v, o || { fade: 60 }); } catch (e) {} SFX_CH = null; }   // (a menu cue that is no press: credits landing, approval rising)
-function btnSndPlay(v) { const q = btnSndQ; btnSndQ = null; if (!q) return; if (q.def && q.k === 'btn' && !q.cw && cardAt === UI_LAST && UI_LAST > q.at) q.k = 'card'; if (wsdQuiet()) return; SFX_CH = 'menu'; try { const K = BTN_KIND[q.k], f = (K && K.snd) || BTN_SND_DEF[q.k]; if (f) f(v * BTN_FX.sndVol); } catch (e) {} SFX_CH = null; }   // (button sounds = the MENU channel)
+function btnSndPlay(v) { const q = btnSndQ; btnSndQ = null; if (!q) return; if (q.def && q.k === 'btn' && !q.cw && cardAt === UI_LAST && UI_LAST > q.at) q.k = 'card'; if (wsdQuiet()) return; SFX_CH = 'menu'; try { if (q.cue) sndRec(q.cue[0], 1, q.cue[1]); else { const K = BTN_KIND[q.k], f = (K && K.snd) || BTN_SND_DEF[q.k]; if (f) f(v * BTN_FX.sndVol); } } catch (e) {} SFX_CH = null; }   // (button sounds = the MENU channel)
 function drawStar(cx, cy, r, fill, stroke = '#0b1a3a', lw = 2) {
   ctx.beginPath();
   for (let i = 0; i < 10; i++) {
@@ -1957,7 +1959,7 @@ function drawPayOverlay() {
 function drawMenus() {
   ({ start: drawStart, franchise: drawCareer, qsetup: drawQs, result: drawResults, pgx: drawPgx, home: drawHome, matchup: drawMatchup, roster: drawRoster, staff: drawStaff, playoffs: drawPlayoffs,
      awards: drawAwards, pbowl: drawPbowl, resign: drawResign, draft: drawDraft, fa: drawFA, offers: drawOffers, trade: drawTrade, tradeb: drawTradeB, toffers: drawTOffers,
-     exhibition: () => drawMatchup(true), exstats: drawExStats, hof: drawHof, trophy: drawTrophyRoom, scrap: drawScrap, post: drawPost, pawards: drawPAwards, dboard: drawDBoard, book: drawBook, ach: drawAch, workshop: drawWorkshop, jobs: drawJobs, records: drawRecords, league: drawLeague, chof: drawCoachHof, practice: drawPractice, hire: drawHire, board: drawBoard, test: drawTest, onevone: drawOneVOne, oopick: drawOvPick, anims: drawAnims, coach: drawCoachEd, pcrnew: () => pcrNewDraw(), pcrdraft: () => pcrDraftDraw(), pcrhome: () => pcrHomeDraw(), pcrupg: () => pcrUpgDraw(), pcrcollege: () => pcrCollegeDraw(), pcrhof: () => pcrHofDraw(), pcrgear: () => pcrGearDraw(), pcrfilm: () => pcrFilmDraw(), pcrfo: () => pcrFoDraw(), online: drawOnline, onresult: drawOnResult, devedit: () => { if (devOn()) DEV.edDraw(); else results.screen = 'home'; } })[results.screen]();   // (devedit = the dev build's franchise editor, js/16-dev.js)
+     exhibition: () => drawMatchup(true), exstats: drawExStats, hof: drawHof, trophy: drawTrophyRoom, scrap: drawScrap, post: drawPost, pawards: drawPAwards, dboard: drawDBoard, book: drawBook, ach: drawAch, workshop: drawWorkshop, jobs: drawJobs, records: drawRecords, league: drawLeague, chof: drawCoachHof, practice: drawPractice, hire: drawHire, board: drawBoard, test: drawTest, onevone: drawOneVOne, oopick: drawOvPick, anims: drawAnims, coach: drawCoachEd, pcrnew: () => pcrNewDraw(), pcrdraft: () => pcrDraftDraw(), pcrhome: () => pcrHomeDraw(), pcrupg: () => pcrUpgDraw(), pcrcollege: () => pcrCollegeDraw(), pcrcombine: () => pcrCombineDraw(), pcrhof: () => pcrHofDraw(), pcrgear: () => pcrGearDraw(), pcrfilm: () => pcrFilmDraw(), pcrfo: () => pcrFoDraw(), online: drawOnline, onresult: drawOnResult, devedit: () => { if (devOn()) DEV.edDraw(); else results.screen = 'home'; } })[results.screen]();   // (devedit = the dev build's franchise editor, js/16-dev.js)
   if (teamPick) drawTeamPicker();
   drawTutPrompt();
   tourWatch(); drawTour();
@@ -2434,7 +2436,7 @@ function drawTrophyRoom() {
   menuBtn(BACK_BTN, '', RES.bright, 22, backArrow);
 }
 function trophyClick(pt) {
-  if (inBtn(pt, BACK_BTN)) { results.screen = 'hof'; return; }
+  if (inBtn(pt, BACK_BTN)) { hofOpen(); return; }
   const L = trBanners(), pages = trPages(), a = ROSTER_ARROWS.findIndex(b => inBtn(pt, b));
   if (a >= 0) { if (pages > 1) trView.page = (trView.page + (a ? 1 : -1) + pages) % pages; return; }
   for (let i = 0; i < TR_UI.perPage; i++) { const e = L[trView.page * TR_UI.perPage + i]; if (e && !e.legacy && inBtn(pt, trSlot(i))) { trView.sel = e; results.screen = 'scrap'; return; } }
@@ -3975,7 +3977,7 @@ function drawFormView(team) {
   // the cards hover and press like the simple view's: the pointer goes into view units while they draw
   const hp0 = hoverPt, bp0 = btnPress, panning = FVS.press && FVS.press.moved;
   hoverPt = hp0 && inBtn(hp0, B) && !FVS.dd && !panning ? fvToView(hp0.x, hp0.y) : null;
-  btnPress = bp0 && inBtn(bp0, B) && !panning ? { ...bp0, ...fvToView(bp0.x, bp0.y) } : null;
+  btnPress = bp0 && inBtn(bp0, B) && !panning ? { ...bp0, ...fvToView(bp0.x, bp0.y), top: null } : null;
   dlFormLines(team, FVS.lay.L, people, C, false);   // (player decline: mentor <-> kid pencil line, under the cards)
   try {
     for (const c of FVS.lay.L) {

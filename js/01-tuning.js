@@ -932,6 +932,7 @@ function wearMove(k) {
 const TUT_LOS_YD = 30, TUT_SUCKER_WINDOW = 1.0;
 const WR_IN_SLOT = 0.22;       // chance a star wideout lines up in the slot this play (usually he's outside)
 const BROKEN_TACKLE = 0.05;    // free break with no move from the runner: uncommon
+const DEF_CARRY = { miss: 0.5, iconic: 0.35 };   // a defender with the ball (a pick / fumble return): x his broken-tackle odds, x his odds of the iconic break-tackle reel
 const NO_MOVE_MISS = 0.6;      // every miss chance with no runner move and no hit stick (floors included) x this: automatic broken tackles are rarer
 const MISSED_DOWN = 1.0;       // seconds a defender whose tackle was broken stays on the turf before getting up
 // a back on a run within depth yards of the line breaks tackles mult x as often (at least min)
@@ -1543,7 +1544,7 @@ const REF = {
   user: { dpiV: 1.5, opiV: 1.5, aim: 0.5 },   // aim = how squarely his held direction must point at the other man (cos)
   edge: { clear: 0.4, miss: [0.04, 0.35], wrong: 0.002, farK: 3, dpi: 0.12, opi: 0.35, rough: 0.12, hold: 0.35, s: [0.05, 0.3] },
   flagCam: { lead: 0.7, hold: 1.3, fall: 0.9, push: 1.9, pan: 0.85 },   // a flagged play's replay (always a BIG PLAY): s before the foul the camera starts pushing in on it, s held, s easing back to the play; zoom x push, share of the way panned to the foul
-  look: { dur: { pphold: 0.85, hold: 0.85, dpi: 0.65, opi: 0.55, rough: 0.6, grab: 0.8, tackle: 0.75, false: 0.5, offside: 0.5, encroach: 0.6, guilty: 1.1, point: 0.9, slow: 1.6 } },   // (x 0.7 + 0.6 x his severity)
+  look: { dur: { pphold: 0.85, hold: 0.85, dpi: 0.65, opi: 0.55, rough: 0.6, grab: 0.8, tackle: 0.75, false: 0.5, offside: 0.5, encroach: 0.6, guilty: 1.1, point: 0.9, slow: 1.6, plead: 1.8 } },   // (x 0.7 + 0.6 x his severity)
   // two rolls a foul: it HAPPENS (its look always plays, severity s rolled in sev[kind]), then it is CALLED (REF.edge decides; near / far = the official's
   // distance band it uses; k / s0 / farK / max are only read when no officials are on the field); at most `most` flags a play
   call: { near: 8, far: 32, farK: 0.3, s0: 0.25, max: 0.95, most: 3,
@@ -3348,13 +3349,16 @@ const FACE_MORE = { eb: 0.21, ebW: { LB: 2.1, CB: 2.1, S: 2.1, WR: 1.7, RB: 1.7,
 // sleeveC team / black / white; tat 0 / forearm / upper arm / both; cleat 0 kit / white / black / high-top spat; towel; visor 0 / clear / smoke.
 // grp = a group's weight on every non-zero kind (missing / 0 = never rolled, no field eye black): other groups are one number away.
 const GEAR = { keys: ['glove', 'wrist', 'sleeve', 'sleeveC', 'tat', 'cleat', 'towel', 'visor', 'eb'],
-  bits: { glove: [0, 3], wrist: [3, 3], sleeve: [6, 2], sleeveC: [8, 2], tat: [10, 2], cleat: [12, 2], towel: [14, 1], visor: [15, 2], eb: [17, 3], towelC: [20, 1], patch: [21, 1], chain: [22, 1], cleatH: [23, 1], sleeveT: [24, 1], towelC2: [25, 1] },
-  xkeys: ['towelC', 'patch', 'chain', 'cleatH', 'sleeveT', 'towelC2'], xAt: 20,   // (towelC2: the towel row's TEAM 2, with towelC on)   // (CAREER reward items: kept in f.gx, never rolled for anyone)
+  bits: { glove: [0, 3], wrist: [3, 3], sleeve: [6, 2], sleeveC: [8, 2], tat: [10, 2], cleat: [12, 2], towel: [14, 1], visor: [15, 2], eb: [17, 3], towelC: [20, 1], patch: [21, 1], chain: [22, 1], cleatH: [23, 1], sleeveT: [24, 1], towelC2: [25, 1], towelX: [26, 3] },
+  // CAREER sticker items past the first word: their own int f.gy (never rolled), read by gearOf / gearSet, on the field as p.gearY (drawPlayer's GEAR_Y)
+  ybits: { cleatX: [0, 2], visorG: [2, 1], sleeveX: [3, 2], pass: [5, 1], patchX: [6, 2], title: [8, 5], foil: [13, 3], decS: [16, 1], decF: [17, 1], decG: [18, 1], brace: [19, 2] },   // (brace: a CAREER injury's look for the season, 1 = knee brace, 2 = taped forearm)
+  xkeys: ['towelC', 'patch', 'chain', 'cleatH', 'sleeveT', 'towelC2', 'towelX'], xAt: 20,   // (towelX: a towel colour from col.towel, 1-up; 0 = white / team by towelC)   // (towelC2: the towel row's TEAM 2, with towelC on)   // (CAREER reward items: kept in f.gx, never rolled for anyone)
   grp: { QB: 1, WR: 1, RB: 1, TE: 1, CB: 1, S: 1, LB: 1, OL: 1, DL: 1, K: 1 },
   odds: { glove: [5, 1.2, 1, 1.2, 0.8], wrist: [5, 1.2, 1.6, 1, 1.2], sleeve: [6, 1.6, 0.9], sleeveC: [2, 1.4, 1], tat: [6, 1.4, 1, 1.2],
     cleat: [5, 1.5, 1.2, 0.7], towel: [5, 1.3], visor: [6, 0.8, 1] },
   by: { QB: { glove: [5, 3, 0.6, 0.8, 0.4], towel: [5, 2], visor: [7, 0.6, 0.5] }, WR: { glove: [2, 0.2, 1.4, 1.8, 1.6], sleeve: [4, 1.8, 1.2] } },   // a group's own weights for an item
-  col: { white: '#ffffff', black: '#151517', tat: 'rgba(28,12,4,0.55)', eb: '#121212', clear: 'rgba(205,232,255,0.5)', smoke: 'rgba(18,20,28,0.78)', tint: 'rgba(214,138,40,0.62)', gold: '#e0b021' } };
+  col: { white: '#ffffff', black: '#151517', tat: 'rgba(28,12,4,0.55)', eb: '#121212', clear: 'rgba(205,232,255,0.5)', smoke: 'rgba(18,20,28,0.78)', tint: 'rgba(214,138,40,0.62)', gold: '#e0b021', goldV: 'rgba(232,186,40,0.85)',
+    towel: ['#151517', '#c62828', '#1f4fa8', '#e0b021', '#2e8b57', '#ef7fb0', '#f08a24'] } };   // (towelX 1..7: black, red, blue, gold, green, pink, orange)
 const gearBit = (v, k) => { const b = GEAR.bits[k]; return (v >> b[0]) & ((1 << b[1]) - 1); };
 // his packed gear (roster entry s): f.gear once rolled / picked, else a roll for a geared group (stored on the face), else 0; + f.eb for the field
 function gearFill(s, grp) {
@@ -3376,9 +3380,11 @@ function gearFill(s, grp) {
   return v | (f ? (Math.min(7, f.eb | 0) << GEAR.bits.eb[0]) | ((f.gx | 0) << GEAR.xAt) : 0);
 }
 // the CAREER creator's hooks: gearOf(p) = { glove, wrist, ... eb } of a roster entry or on-field man; gearSet(p, key, v) = pick one kind
-function gearOf(p) { const s = p && (p.src || p), v = gearFill(s), o = {}; for (const k of GEAR.keys) o[k] = gearBit(v, k); for (const k of GEAR.xkeys) o[k] = gearBit(v, k); return o; }
+const gearY = s => (s && s.face && s.face.gy) | 0, gearYBit = (v, k) => { const b = GEAR.ybits[k]; return (v >> b[0]) & ((1 << b[1]) - 1); };
+function gearOf(p) { const s = p && (p.src || p), v = gearFill(s), y = gearY(s), o = {}; for (const k of GEAR.keys) o[k] = gearBit(v, k); for (const k of GEAR.xkeys) o[k] = gearBit(v, k); for (const k in GEAR.ybits) o[k] = gearYBit(y, k); return o; }
 function gearSet(p, key, v) {
-  const s = p && (p.src || p), b = GEAR.bits[key], f = s && s.face;
+  const s = p && (p.src || p), yb = GEAR.ybits[key], b = GEAR.bits[key], f = s && s.face;
+  if (f && yb) { const m = ((1 << yb[1]) - 1) << yb[0]; f.gy = ((f.gy | 0) & ~m) | ((v << yb[0]) & m); if (p.src) p.gearY = f.gy; return; }
   if (!f || !b) return;
   if (key === 'eb') f.eb = v | 0;
   else if (GEAR.xkeys.includes(key)) { const m = ((1 << b[1]) - 1) << (b[0] - GEAR.xAt); f.gx = ((f.gx | 0) & ~m) | ((v << (b[0] - GEAR.xAt)) & m); }
@@ -4147,6 +4153,8 @@ function drawAvatar0(f, cx, cy, R, o = {}) {
     if (xt0 & 128) { ell(-13, 32, 2.8, 2.8, '#e94f4f'); ell(-13.6, 31.4, 1.2, 1.2, '#3d8fd6', false); }   // suitcase-sticker lapel pin
     if (xt0 & 256) { ctx.save(); ctx.translate(rx + 1.2, -10.5); ctx.rotate(-0.85); ctx.lineWidth = 0.7; rr(-8, -1.2, 13, 2.4, 0.4, '#d93a3a'); ctx.restore(); }   // the pencil behind the ear, in red
     if (xt0 & 512) { ctx.save(); ctx.translate(rx + 3.5, 8); ctx.rotate(0.5); rr(-2.6, -7, 5.2, 13, 1.2, '#26262c'); ctx.restore(); }   // a phone pinned to the shoulder
+    if (xt0 & 1024) { ctx.lineWidth = 0.9; rr(30, 34, 15, 19, 1, '#b07a3c'); rr(32.5, 36.5, 10, 15, 0.5, '#fffdf4'); ctx.beginPath(); for (let i = 0; i < 4; i++) { ctx.moveTo(34, 39.5 + i * 3); ctx.lineTo(41, 39.5 + i * 3); } ctx.stroke(); }   // clipboard of backups: a depth sheet, every line filled
+    if (xt0 & 2048) { ctx.strokeStyle = '#3d8fd6'; ctx.lineWidth = 1.4; ctx.beginPath(); ctx.moveTo(-9, 24); ctx.lineTo(-2, 42); ctx.moveTo(9, 24); ctx.lineTo(2, 42); ctx.stroke(); rr(-4, 41, 8, 9, 0.8, '#fffdf4'); ctx.fillStyle = '#d93a3a'; ctx.fillRect(-3, 42.5, 6, 1.6); ctx.strokeStyle = line; }   // substitute lanyard: a badge on a blue cord
     ctx.restore();
   }
   ctx.restore();
@@ -5144,7 +5152,7 @@ function xfCount(conds, ctr, e, v, k) {
 function xfTurnOn(s, x) {
   x.on = true; x.c = []; x.o = [];
   if (state !== 'sim' && ols && ols.length) { celebNote('xf', allPlayers().find(p => p.src === s)); annSay('xf', { pri: 5 }); }   // (he celebrates it at the next whistle: see celebrations)
-  XF_NOTES.push({ s, on: true });
+  XF_NOTES.push({ s, on: true }); if (!xfSimming) pcrXfLit(s);
   if (xfTeam(s) === meK() && !xfSimming) goalEvent('xf');   // (lit in a simulated drive: no goal credit)
 }
 // something happened to star `s` (see the event names in ABIL_DEFS' on / off conditions)
@@ -5737,19 +5745,38 @@ const ACH = {
   v: 1, toastMs: 3600, snd: 'bell', sndV: 0.6,   // (the unlock strip at the final whistle: how long one shows, its cue through sndRec)
   minThrows: 15, perfect: 158.3, qualPa: 250, kMin: 15,   // (a perfect / no-incompletion game needs this many throws; a no-pick season this many; a no-miss kicker this many tries)
   n: {   // thresholds: a list = bronze / silver / gold steps of ONE sticker (only the top step unlocks anything), a number = a single sticker
-    passYd: [400, 450, 500], passTd: [5, 6, 7], dual: [300, 100], rushYd: [150, 175, 200], rushTd: 4, allP: [100, 100], longRun: 80,
-    recYd: [150, 175, 200], catches: [10, 12, 15], recTd: 3, longTd: 99, sacks: 3, picks: 3, under: 100, fgLong: [50, 55, 60], fgs: 5,
-    pts: 50, yds: 600, winBy: 40, comeback: 21,
-    sPassYd: [4000, 4500, 5000], sPassTd: [40, 45, 50], sRushYd: [1500, 1750, 2000], sRecYd: [1400, 1600, 1800], sCatch: 100, sSacks: [15, 17, 20], sWins: [10, 12, 13],
-    wins: [10, 50, 100], bowls: [1, 2, 3], careerPt: 300, careerCy: 10000, teams: 3,
+    passYd: [400, 450, 500], passTd: [5, 6, 7], dual: [300, 100], rushYd: [150, 175, 200], rushTd: [4, 5, 6], allP: [100, 100], longRun: [80, 90, 99],
+    recYd: [150, 175, 200], catches: [10, 12, 15], recTd: [3, 4, 5], longTd: 99, sacks: [3, 4, 5], picks: [3, 4, 5], under: 100, fgLong: [50, 55, 60], fgs: [5, 6, 7],
+    pts: [50, 60, 70], yds: [600, 700, 800], winBy: [40, 50, 60], comeback: [21, 24, 28],
+    qbRush: [75, 100, 150], teYd: [100, 125, 150], rbRec: [75, 100, 125], tackles: [10, 13, 16], teamSacks: [5, 7, 9], takeaways: [3, 4, 5], recs100: [2, 3, 4], rec100: 100,
+    sPassYd: [4000, 4500, 5000], sPassTd: [40, 45, 50], sRushYd: [1500, 1750, 2000], sRecYd: [1400, 1600, 1800], sCatch: [100, 115, 130], sSacks: [15, 17, 20], sWins: [10, 12, 13],
+    sQbRush: [500, 750, 1000], sRushTd: [15, 18, 22], sRecTd: [12, 15, 18], sPicks: [6, 8, 10], sTackles: [100, 120, 140], sPts: [400, 475, 550],
+    wins: [10, 50, 100], bowls: [1, 2, 3], careerPt: [300, 400, 500], careerCy: [10000, 13000, 16000], teams: 3,
+    careerPy: [30000, 45000, 60000], careerRy: [8000, 11000, 14000], careerRec: [600, 800, 1000], careerSk: [75, 100, 150], careerRt: [60, 90, 120], careerKp: [800, 1100, 1400],
+    benchWin: [1, 2, 3], benchBy: 14, benchQb: [250, 325, 400], benchRb: [100, 125, 150], benchYds: [350, 450, 550], benchRun: [3, 6, 10],   // (benchWin steps: a win / by benchBy / a playoff win)
+    diff: [1, 2, 3],   // (a difficulty sticker's steps = achDiffStep: the middle preset / one above / the top)
     hc: [3, 4, 5], oc: [3, 4, 5], dc: [3, 4, 5], side: [4, 4.5, 5],
+  },
+  diffStep: { NORMAL: 1, HARD: 2, EXTREME: 2, UNFAIR: 3 },   // (presets that earn a difficulty step: below NORMAL, custom and adaptive earn none)
+  pay: [0, 1, 2, 3], paySingle: 2, paySecret: 3,   // (credits a CAREER sticker pays the Career that earned it: a tier's step, a single, a secret; once per account per step: A.pay)
+  // CAREER thresholds: a list = bronze / silver / gold, by position where the stat differs (pos -> list)
+  car: {
+    gmYd: { QB: [250, 350, 450], WR: [100, 150, 200], RB: [100, 150, 200] }, gmTd: { QB: [3, 4, 5], WR: [2, 3, 4], RB: [2, 3, 4] }, gmCatch: { QB: [20, 25, 30], WR: [6, 9, 12], RB: [6, 9, 12] },
+    gmLegs: [40, 70, 100], gmLong: [50, 75, 90], gmBreak: [3, 5, 7], gmBlock: [1, 2, 3], gmThird: [3, 5, 7], gmGrade: [82, 87, 93], gmComeback: [14, 21, 28],
+    cleanQb: 10, cleanWr: 6, five: 5,
+    ssnYd: { QB: [3000, 4000, 5000], WR: [800, 1200, 1600], RB: [1000, 1400, 1800] }, ssnTd: { QB: [25, 35, 45], WR: [8, 12, 16], RB: [8, 12, 16] },
+    ssnGpa: [77, 82, 87], ssnWeek: [1, 3, 6], ssnPlayoff: [1, 2, 3], ssnStreak: [4, 8, 12], ssnFull: 2,   // (ssnFull = games a full season may miss)
+    carYd: { QB: [15000, 30000, 50000], WR: [4000, 8000, 12000], RB: [4000, 8000, 12000] }, carWins: [10, 50, 100], carYears: [3, 7, 12], carBowls: [1, 2, 3], carMvps: [1, 2, 3], carRec: [1, 2, 3],
+    stRate: [3, 4, 5], stAttr: [1, 3, 5], stLit: [1, 10, 50], stPerk: [3, 6, 8], stXp: [900, 2300, 4300], stRook: 4, stAnim: [1, 3, 8], stCel: [5, 10, 16],
+    plTrust: [1, 3], plBook: [1, 5, 20], plFree: [1, 5, 15], plHot: [1, 5, 15], plDrill: [5, 20, 50], plReps: [4, 10, 17], plCheer: [1, 10, 25], plKr: [75, 125, 175],
   },
   groups: ['QB', 'RB', 'WR', 'TE', 'OL', 'DL', 'LB', 'CB', 'S', 'K'],   // (one 5-star starter sticker each + the collection)
   cats: { fr: 'FRANCHISE', car: 'CAREER' },   // (category -> binder tab: ONLINE / CAREER are later rows of ACH_DEFS with their own cat)
-  tabs: ['GAME', 'SEASON', 'LEGACY', 'STARS', 'COACH', 'SECRET'],
+  tabs: { fr: ['GAME', 'SEASON', 'LEGACY', 'STARS', 'COACH', 'SECRET'], car: ['GAME', 'SEASON', 'LEGACY', 'STARS', 'PLAYER', 'SECRET'] },   // (each binder tab's own row of tabs)
 };
 // coach creator unlocks: [face field, value (an appended option; xt = its bit), achievement]: only the top step of a tiered sticker unlocks
 const ACH_GEAR = [['hat', 7, 'bowls'], ['hat', 8, 'blizWin'], ['hat', 9, 'offStars'], ['hs', 3, 'wins'], ['fit', 7, 'stormWin'],
-  ['xt', 16, 'hcStars'], ['xt', 32, 'bowls'], ['xt', 64, 'defStars'], ['xt', 128, 'teams3'], ['xt', 256, 'draft1'], ['xt', 512, 'trade1']];
-const ACH_XT_NAMES = { 16: 'GOLD WHISTLE', 32: 'CHAMPION RING', 64: 'TOWEL CLIPBOARD', 128: 'SUITCASE PIN', 256: 'RED PENCIL', 512: 'SHOULDER PHONE' };
+  ['xt', 16, 'hcStars'], ['xt', 32, 'bowls'], ['xt', 64, 'defStars'], ['xt', 128, 'teams3'], ['xt', 256, 'draft1'], ['xt', 512, 'trade1'],
+  ['xt', 1024, 'benchWin'], ['xt', 2048, 'benchBowl']];
+const ACH_XT_NAMES = { 16: 'GOLD WHISTLE', 32: 'CHAMPION RING', 64: 'TOWEL CLIPBOARD', 128: 'SUITCASE PIN', 256: 'RED PENCIL', 512: 'SHOULDER PHONE', 1024: 'CLIPBOARD OF BACKUPS', 2048: 'SUBSTITUTE LANYARD' };
 const ACH_HAT_BASE = { 7: 2, 8: 5, 9: 3 }, ACH_HS_BASE = { 3: 1 }, ACH_FIT_BASE = { 7: 1 }, ACH_PONCHO = '#f2d43a';   // (the look each new option is drawn over)

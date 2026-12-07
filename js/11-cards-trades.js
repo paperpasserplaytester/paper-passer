@@ -165,6 +165,7 @@ function drawPlayerCard(team, p, kr) {
   resPanel(C.x, C.y, C.w, C.h, [], RES.bright);
   ctx.strokeStyle = main; ctx.lineWidth = 3; ctx.strokeRect(C.x + 10, C.y + 10, C.w - 20, C.h - 20);
   ctx.lineWidth = 1; ctx.strokeStyle = RES.dim; ctx.strokeRect(C.x + 16, C.y + 16, C.w - 32, C.h - 32);
+  pcrFoilDraw(p, C.x, C.y, C.w, C.h);   // (a CAREER player's card foil, baked)
   // nameplate and the position badge
   const np = { x: C.cx - 170, y: C.y + 18, w: 340, h: 42 };
   ctx.fillStyle = main; ctx.fillRect(np.x, np.y, np.w, np.h); ctx.strokeStyle = trim; ctx.lineWidth = 2; ctx.strokeRect(np.x + 3, np.y + 3, np.w - 6, np.h - 6);
@@ -173,6 +174,7 @@ function drawPlayerCard(team, p, kr) {
   const nm = `${p.num != null ? '#' + p.num + '  ' : ''}${p.name.toUpperCase()}${p.nick || cardNickOn ? ` "${(p.nick || '').toUpperCase()}${cardNickOn && Math.floor(performance.now() / 500) % 2 ? '|' : ''}"` : ''}`; let nf = 22; ctx.font = `bold ${nf}px monospace`;
   while (nf > 12 && ctx.measureText(nm).width > np.w - 24) ctx.font = `bold ${--nf}px monospace`;
   ctx.fillText(nm, C.cx, np.y + np.h / 2 + 1);
+  { const tl = pcrTitle(p); if (tl) { ctx.fillStyle = '#8a5a00'; ctx.font = 'italic bold 15px monospace'; ctx.fillText(tl, C.cx, np.y + np.h + 12, np.w); } }   // (a CAREER player's TITLE, pencilled under the plate)
   ctx.fillStyle = trim; ctx.beginPath(); ctx.arc(C.x + 54, C.y + 52, 28, 0, Math.PI * 2); ctx.fill(); ctx.strokeStyle = main; ctx.lineWidth = 3; ctx.stroke();
   ctx.fillStyle = paperInk(trim); ctx.font = 'bold 20px monospace'; ctx.fillText(p.tag, C.x + 54, C.y + 53);
   ctx.fillStyle = RES.dim; uiText(POS_NAME[p.tag] || g, C.x + 54, C.y + 90, 104, 22, 12, 1, undefined, 80);
@@ -459,6 +461,15 @@ function hofToggle(team, p) {
   else { HOF.push({ team, p: { name: p.name, tag: p.tag, group: p.group, stars: p.stars, face: p.face, num: p.num, age: p.age } }); postWire('hof', p, team); }
   bigSave(pstKey(HOF_KEY), HOF);
 }
+const HOF_KEEP = ['tag', 'group', 'stars', 'face', 'num', 'age'];
+function hofOpen(from) {   // the Hall of Fame page: each card first takes his live page's looks (name changes follow through wsdRenameAll), so a card is never an old copy
+  if (from) hofReturn = from;
+  results.screen = 'hof';
+  const live = new Map(); for (const k of Object.keys(ROSTER)) for (const q of ROSTER[k] || []) live.set(q.name, q); for (const q of FA_POOL || []) if (!live.has(q.name)) live.set(q.name, q);
+  let ch = false;
+  for (const h of HOF) { const q = h && h.p && live.get(h.p.name); if (!q) continue; for (const f of HOF_KEEP) if (q[f] !== undefined && q[f] !== h.p[f]) { h.p[f] = q[f]; ch = true; } }
+  if (ch) bigSave(pstKey(HOF_KEY), HOF);
+}
 function hofCard(h, bb) {
   const p = h.p;
   menuBtn(bb, '', '#6b4120', 20, b => {
@@ -606,7 +617,7 @@ function recClick(pt) {
   const t = recTabs().find(b => inBtn(pt, b)); if (t) { recView.tab = t.t; recView.open = null; recView.page = 0; return; }
   const b = REC_BOOKS.find(b => inBtn(pt, b)); if (b) { recView.book = b.t; recView.open = null; recView.page = 0; return; }
   if (recView.book === 'F' && inBtn(pt, REC_TEAM_BTN)) { teamPick = 'records'; pickConf = NFL[recBook()].conf.slice(0, 3); return; }
-  if (inBtn(pt, BACK_BTN)) { results.screen = 'hof'; return; }
+  if (inBtn(pt, BACK_BTN)) { hofOpen(); return; }
   const { rows, pages } = recPage(), a = ROSTER_ARROWS.findIndex(b => inBtn(pt, b));
   if (a >= 0) { if (pages > 1) { recView.page += (a ? 1 : -1) * (REC_ROW.per - 1); recPage(); } return; }
   const i = Math.floor((pt.y - REC_ROW.y) / REC_ROW.h), r = pt.x >= 70 && pt.x <= 1210 && i >= 0 ? rows[i] : null;
@@ -852,7 +863,7 @@ function rosterClick(pt) {
       if (n) upgradeSfx();
       return;
     }
-    if (!dcg && !rosterView.statsOnly && unlOn('hof') && inBtn(pt, HOF_ROSTER_BTN)) { hofReturn = 'roster'; results.screen = 'hof'; return; }   // HALL OF FAME
+    if (!dcg && !rosterView.statsOnly && unlOn('hof') && inBtn(pt, HOF_ROSTER_BTN)) { hofOpen('roster'); return; }   // HALL OF FAME
     if (!dcg && own && !rosterView.statsOnly && season && !exhibition && unlOn('shop') && inBtn(pt, BUY_SPOT_BTN)) { if (rosterView.side === 'upg') rosterView.side = rosterUI.side; rosterView.tu = true; return; }   // TEAM UPGRADES popup
     if (own && !rosterView.statsOnly && unlOn('upg') && (upgTotal(team) > 0 || rosterView.side === 'upg') && inBtn(pt, UPG_BTN)) { rosterView.side = rosterView.side === 'upg' ? 'off' : 'upg'; rosterView.page = 0; return; }
     const pages = rosterPages(ps, rosterView.side, team), a = formView() ? -1 : ROSTER_ARROWS.findIndex(b => inBtn(pt, b));
@@ -983,8 +994,8 @@ function staffTip(c) {
 function teamEdge(team) {   // the page edge in the team colour (Front Office and Roster)
   // (border removed on purpose: the edge is no longer drawn)
 }
-function drawStaffCard(b, c, team) {   // a manila personnel folder: role tab, paper-clipped photo, typed name label, stamped stars, a ruled sheet (ability + XP), the contract stamp
-  const [main] = kitColors(team, 'home'), kind = c.hc ? 'hc' : c.role[0] === 'O' ? 'oc' : 'dc', bcol = FOLDER.role[kind], mine = team === MATCH.you && contractsOn();
+function drawStaffCard(b, c, team, pc) {   // a manila personnel folder: role tab, paper-clipped photo, typed name label, stamped stars, a ruled sheet (ability + XP), the contract stamp; pc = a Career's view: the sheet lists these lines instead (no ?, XP, contract or honors)
+  const [main] = kitColors(team, 'home'), kind = c.hc ? 'hc' : c.role[0] === 'O' ? 'oc' : 'dc', bcol = FOLDER.role[kind], mine = !pc && team === MATCH.you && contractsOn();
   const tx = b.x + 12, tw = b.w - 76;
   ctx.fillStyle = bcol; ctx.fillRect(tx, b.y + 10, tw, 36);   // the role tab, with the role's doodle
   ctx.strokeStyle = RES.line; ctx.lineWidth = 2.5; ctx.strokeRect(tx, b.y + 10, tw, 36);
@@ -1003,9 +1014,8 @@ function drawStaffCard(b, c, team) {   // a manila personnel folder: role tab, p
   ctx.strokeStyle = RES.line; ctx.lineWidth = 2; ctx.strokeRect(px, py, ps, ps);
   ctx.restore();
   ctx.strokeStyle = '#7d828c'; ctx.lineWidth = 3; ctx.lineCap = 'round'; ctx.beginPath(); ctx.moveTo(px + 24, py + 20); ctx.lineTo(px + 24, py - 12); ctx.arc(px + 31, py - 12, 7, Math.PI, 0); ctx.lineTo(px + 38, py + 12); ctx.stroke(); ctx.lineCap = 'butt';   // (the clip)
-  const tb = staffTipBtn(b);   // the ? in the corner: what this coach does
-  menuBtn(tb, '?', RES.bright, 20);
-  if (coachUpgReady(c, team)) upgArrow(px + 8, py + 8);   // an upgrade is waiting on his page: the corner sticker
+  if (!pc) { menuBtn(staffTipBtn(b), '?', RES.bright, 20);   // the ? in the corner: what this coach does
+    if (coachUpgReady(c, team)) upgArrow(px + 8, py + 8); }   // an upgrade is waiting on his page: the corner sticker
   if (mine) {   // the contract stamp under the ? tab, and the EXTEND sticker on a deal that is running out
     const d = c.hc ? hcDeal() : hireFill(c, kind), left = c.hc ? d.yrs : Math.max(0, d.years || 0);
     conStamp(b.x + 266, b.y + 84, c.hc ? `${yrWord(left)} · ${d.pay} ¤` : `${yrWord(left)} · $${d.sal.toFixed(1)}M`);
@@ -1022,6 +1032,11 @@ function drawStaffCard(b, c, team) {   // a manila personnel folder: role tab, p
   const sy = b.y + 298, sh = b.h - 306;   // the ruled sheet sticking out of the folder: ability text + XP bar
   ctx.fillStyle = RES.bright; ctx.fillRect(b.x + 14, sy, b.w - 28, sh); ctx.strokeStyle = 'rgba(70,50,20,0.5)'; ctx.lineWidth = 1.5; ctx.strokeRect(b.x + 14, sy, b.w - 28, sh);
   ctx.fillStyle = FOLDER.rule; for (let ry = sy + 28; ry < sy + sh - 4; ry += 18) ctx.fillRect(b.x + 20, ry, b.w - 40, 1.5);
+  if (pc) {   // (a Career: what the player sees of his coaches, one line a rule)
+    ctx.textAlign = 'center'; ctx.textBaseline = 'alphabetic';
+    for (let j = 0; j < pc.length && j < 7; j++) { ctx.fillStyle = j ? RES.line : RES.gold; ctx.font = `bold ${j ? 14 : 16}px monospace`; ctx.fillText(pc[j], b.x + b.w / 2, sy + 22 + j * 18, b.w - 40); }
+    return;
+  }
   const top = c.hc ? HC_ABIL.filter(a => hcStars(team) >= a.at).pop() : null;
   ctx.font = 'bold 18px monospace'; ctx.fillStyle = c.hc && !top ? RES.line : RES.gold; ctx.textAlign = 'center'; ctx.textBaseline = 'alphabetic';
   ctx.fillText(c.hc ? (top ? top.name : 'NO ABILITY YET') : traitName(c).toUpperCase(), b.x + b.w / 2, sy + Math.max(20, sh * 0.3), b.w - 40);   // (no effect line under it: name + XP bar, centred on the sheet)
@@ -2971,7 +2986,7 @@ const coachNeed = (role, stars) => role === 'hc' ? COACH.hcBase + COACH.hcPer * 
 function coachXP(add) {
   const me = meK(), S = STAFF[me];
   if (!season || exhibition || tut || !S) return;
-  const X = career.cxp || (career.cxp = { hc: 0, oc: 0, dc: 0 }), k = hcAbil('LEGEND') ? COACH.legend : 1, news = LEAGUE.coachNews || (LEAGUE.coachNews = []);
+  const X = career.cxp || (career.cxp = { hc: 0, oc: 0, dc: 0 }), k = hcAbil('LEGEND') ? COACH.legend : 1, quiet = pcrOn(), news = quiet ? [] : LEAGUE.coachNews || (LEAGUE.coachNews = []);   // (a Career: the coaches climb on their own, nothing announced)
   let up = false;
   for (const r of ['hc', 'oc', 'dc']) {
     if (!add[r]) continue;
@@ -2985,6 +3000,7 @@ function coachXP(add) {
       const c = S[r];
       while (c.stars < 5 && X[r] >= coachNeed(r, c.stars)) { X[r] -= coachNeed(r, c.stars); c.stars++; up = true; news.push(`${c.name} (${r.toUpperCase()}) reached ${c.stars} stars!${c.stars === 3 ? ' He can upgrade his trait.' : c.stars === 5 ? ' He can equip a second trait.' : ''}`); }
       if (c.stars >= 5) X[r] = Math.min(X[r], coachNeed(r, 5));
+      if (quiet) { while (traitUpReady(c)) c.tlvl = (c.tlvl || 1) + 1; if (c.stars >= 5 && !c.trait2) c.trait2 = traitChoices(c)[0] || null; }   // (a Career: his trait levels up by itself)
     }
   }
   if (up) recalcTeamStars();
@@ -3052,9 +3068,15 @@ function achGive(id, tier = 1, quiet) {
   tier = Math.max(1, Math.min(d.steps ? d.steps.length : 1, tier | 0 || 1));
   const g = A.got[id]; if (g && (g.t || 1) >= tier) return false;
   A.got[id] = { t: tier, y: (LEAGUE && LEAGUE.year) || 1, w: season ? season.week : 0, tm: season ? season.team : '' };
+  if (d.cat === 'car') achPay(d, tier);
   const i = A.seen.indexOf(id); if (i >= 0) A.seen.splice(i, 1);   // (a new tier peels in again on the page)
   achSave(); if (!quiet) achToast(d, tier);
   return true;
+}
+function achPay(d, tier) {   // a CAREER sticker's credits to the Career that earned it, each step once per account (A.pay = { id: highest step paid })
+  const A = achData(), P = A.pay || (A.pay = {}), t0 = P[d.id] || 0; if (tier <= t0 || typeof pcr === 'undefined' || !pcr) return;
+  let n = 0; for (let t = t0 + 1; t <= tier; t++) n += achPayOf(d, t);
+  P[d.id] = tier; pcr.coins = (pcr.coins || 0) + n;
 }
 function achCount(id, add = 1) { const A = achData(); A.n[id] = (A.n[id] || 0) + add; achSave(); return A.n[id]; }
 function achSteps(id, v) {   // a counted sticker: the highest step v reaches
@@ -3074,7 +3096,7 @@ function achEvent(ev, val) {   // goalEvent (with its side rules) + a few play s
   else if (ev === 'fg') game.achFg = [achMine(), achTheirs()];
   else if (ev === 'td' && game.quarter >= 4 && game.secs <= 0) game.achLT = achTheirs();   // (a touchdown on the game's last play: their score then)
 }
-function achPlayEnd() { if (!game || !achLive()) return; const d = achTheirs() - achMine(); if (d > (game.achDef || 0)) game.achDef = d; if (game.quarter <= 2) game.achH = d; }   // (endPlay: biggest deficit, the deficit at the half)
+function achPlayEnd() { if (!game || !(achLive() || (typeof pcr !== 'undefined' && pcr && pcrAchOK()))) return; const d = achTheirs() - achMine(); if (d > (game.achDef || 0)) game.achDef = d; if (game.quarter <= 2) game.achH = d; }   // (endPlay: biggest deficit, the deficit at the half)
 function achLine(name, me) {   // his line of this game
   const L = PST[name] && PST[name].games; if (!L || !pstGame) return null;
   for (let i = L.length - 1; i >= Math.max(0, L.length - 3); i--) { const g = L[i]; if (g && g.id === pstGame.id && (g.tm == null || g.tm === me)) return g; }
@@ -3088,41 +3110,71 @@ function achFinal() {   // pstFinish, after recFinal: the final whistle
   const my = achMine(), th = achTheirs(), win = my > th, N = ACH.n, defLive = !simDefOn() && !game.defSimmed;
   for (const id of P) { const d = ACH_BY[id]; if (d && (!d.def || defLive)) achGive(id); }
   { const opp = MATCH.you === me ? MATCH.opp : MATCH.you; if (win && opp && opp !== me && (career.past || []).some(q => q && q.team === opp)) { achGive('beatOld'); if (MATCH.playoff) achGive('beatOldPo'); } }   // (a team you left)
-  let ic = 0, pn = 0, to = 0;
+  let ic = 0, pn = 0, to = 0, sk = 0, fr = 0, bq = 0, br = 0, r100 = 0;
   for (const s of ROSTER[me] || []) {
     const g = achLine(s.name, me); if (!g) continue;
     ic += g.ic || 0; pn += g.pn || 0; to += (g.pi || 0) + (g.fl || 0);
     achSteps('passYd', g.py || 0); achSteps('passTd', g.pt || 0);
     if ((g.pa || 0) >= ACH.minThrows && g.pc === g.pa) achGive('noInc');
     if ((g.py || 0) >= N.dual[0] && (g.cy || 0) >= N.dual[1]) achGive('dualQb');
-    achSteps('rushYd', g.cy || 0); if ((g.ct || 0) >= N.rushTd) achGive('rushTd4');
+    achSteps('rushYd', g.cy || 0); achSteps('rushTd4', g.ct || 0);
     if ((g.cy || 0) >= N.allP[0] && (g.ry || 0) >= N.allP[1]) achGive('allPurpose');
-    if ((g.lr || 0) >= N.longRun) achGive('longRun');
-    achSteps('recYd', g.ry || 0); achSteps('catches', g.rc || 0); if ((g.rt || 0) >= N.recTd) achGive('recTd3');
+    achSteps('longRun', g.lr || 0);
+    achSteps('recYd', g.ry || 0); achSteps('catches', g.rc || 0); achSteps('recTd3', g.rt || 0);
     if ((g.lc || 0) >= N.longTd && (g.rt || 0) > 0) achGive('td99');
-    if (defLive && (g.sk || 0) >= N.sacks) achGive('sack3');
-    achSteps('fgLong', g.fgl || 0); if ((g.fg || 0) >= N.fgs) achGive('fg5');
+    if (defLive) { achSteps('sack3', g.sk || 0); achSteps('tackles', g.tk || 0); sk += g.sk || 0; fr += g.fr || 0; }
+    achSteps('fgLong', g.fgl || 0); achSteps('fg5', g.fg || 0);
+    if (s.group === 'QB') { achSteps('qbRush', g.cy || 0); if ((g.py || 0) > bq) bq = g.py; }
+    if (s.group === 'TE') achSteps('teYd', g.ry || 0);
+    if (s.group === 'RB') { achSteps('rbRec', g.ry || 0); if ((g.cy || 0) > br) br = g.cy; }
+    if ((g.ry || 0) >= N.rec100) r100++;
     if ((g.pa || 0) >= ACH.minThrows && rbRate(g) >= ACH.perfect) achGive('perfect');
     if (win && s.group === 'QB' && s.rookie && (g.pa || 0) >= ACH.minThrows) achGive('rookieQb');
   }
   const ty = game.ty || {}, yds = o => o ? (o.rush || 0) + (o.pass || 0) : 0;
-  if (defLive && ic >= N.picks) achGive('picks3');
+  if (defLive) { achSteps('picks3', ic); achSteps('teamSacks', sk); achSteps('takeaways', ic + fr); }
+  achSteps('recs100', r100);
   if (defLive && th === 0) achGive('shutout');
   if (defLive && ty.opp && yds(ty.opp) < N.under) achGive('under100');
-  if (my >= N.pts) achGive('pts50'); if (yds(ty.you) >= N.yds) achGive('yds600');
+  achSteps('pts50', my); achSteps('yds600', yds(ty.you));
   if (pn === 0 && to === 0) achGive('clean');
-  if (win && my - th >= N.winBy) achGive('win40');
+  if (win) achSteps('win40', my - th);
   if (win && game.quarter >= 5) achGive('otWin');
   const F = game.achFg; if (win && F && F[1] === th && (my === F[0] || my - F[0] === 3) && my - 3 <= th) achGive('fgWin');
   const wx = game.wx || {}, ext = wx.ext, def = game.achDef || 0;
   if (win && ext === 'bliz') achGive('blizWin'); if (win && ext === 'storm') achGive('stormWin');
   if (win && game.achLT != null && game.achLT === th && def > 0 && (ext === 'storm' || (wx.rain || 0) > 0)) achGive('dream');
-  if (win && (def >= N.comeback || (ext === 'bliz' && (game.achH || 0) > 0))) achGive('blizzard21');
-  if (win && MATCH.playoff && typeof po !== 'undefined' && po && po.round >= PO_ROUNDS.length - 1) achGive('champion');
+  if (win) achSteps('blizzard21', ext === 'bliz' && (game.achH || 0) > 0 ? Math.max(def, N.comeback[0]) : def);
+  const champ = win && MATCH.playoff && typeof po !== 'undefined' && po && po.round >= PO_ROUNDS.length - 1;
+  if (champ) achGive('champion');
+  const dl = achDiffGame(); if (win && dl) { achGive('dWin', dl); if (champ) achGive('dBowl', dl); }
+  if (achBenched(me)) {   // every healthy star sat by your depth chart
+    achSteps('benchQb', bq); achSteps('benchRb', br); achSteps('benchYds', yds(ty.you));
+    if (win) {
+      achGive('benchWin', MATCH.playoff ? 3 : my - th >= N.benchBy ? 2 : 1);
+      if (!MATCH.playoff) { const B = LEAGUE.achBR && LEAGUE.achBR.y === LEAGUE.year ? LEAGUE.achBR : (LEAGUE.achBR = { y: LEAGUE.year, n: 0 }); achSteps('benchRun', ++B.n); }
+      if (champ) achGive('benchBowl');
+    }
+  }
 }
+function achBenched(me) {   // none of your stars (LEAGUE.roster, kickers aside) has a line this game, and at least half of them were healthy: sat, not hurt
+  let n = 0, sat = 0; const R = LEAGUE.roster || [];
+  for (let i = 0; i < R.length; i++) { const p = R[i] && R[i][2]; if (!p || !p.name || p.group === 'K') continue; n++; if (achLine(p.name, me)) return false; if (!isOut(p)) sat++; }
+  return n > 0 && sat * 2 >= n;
+}
+// difficulty stickers: a game counts at the lowest preset step any of its snaps was on (game.achDL, achSnap from snap()); a season at its lowest game (LEAGUE.achDY)
+const achDiffStep = () => diffMode() === 'preset' && !firstGameEasy() ? ACH.diffStep[SETTINGS.difficulty] || 0 : 0;
+function achSnap() { if (!game || tut || exhibition || LG_SAND) return; const v = achDiffStep(); if (game.achDL == null || v < game.achDL) game.achDL = v; }
+const achDiffGame = () => game && game.achDL != null ? Math.min(game.achDL, achDiffStep()) : achDiffStep();
+function achDiffYear() {   // (a franchise / Career game is done, played or simmed) the season's lowest step so far
+  const D = LEAGUE.achDY && LEAGUE.achDY.y === LEAGUE.year ? LEAGUE.achDY : (LEAGUE.achDY = { y: LEAGUE.year, lo: 3 });
+  D.lo = Math.min(D.lo, achDiffGame()); return D.lo;
+}
+const achDiffLo = () => LEAGUE.achDY && LEAGUE.achDY.y === LEAGUE.year ? LEAGUE.achDY.lo : 0;
 function achGameDone(blue, red) {   // seasonGameDone: every franchise game, played or simmed
   if (!achLive()) return;
   const Y = LEAGUE.achY; if (!Y || Y.y !== LEAGUE.year) LEAGUE.achY = { y: LEAGUE.year, w0: season.week };   // (the first week you coached this year: stars need week 1)
+  achDiffYear();
   if (blue > red) {
     const A = achData(), k = 'tw_' + season.team;
     achSteps('wins', achCount('wins'));
@@ -3132,18 +3184,26 @@ function achGameDone(blue, red) {   // seasonGameDone: every franchise game, pla
 function achSeasonEnd() {   // tenureTally: once a season, after the Paper Bowl
   if (!achLive()) return;
   const me = season.team, T = seasonTable()[me] || {}, N = ACH.n, Y = LEAGUE.achY, full = !!Y && Y.y === LEAGUE.year && Y.w0 === 1 && !season.mine;
-  if (((season.fin || {})[me] || 0) > 0) achGive('playoffs');
+  const poMade = ((season.fin || {})[me] || 0) > 0, dlo = achDiffLo(); if (poMade) achGive('playoffs');
+  if (poMade && full && dlo > 0) achGive('dPlayoff', dlo);
   if (season.pb && season.pb.win === me) achSteps('bowls', achCount('bowls'));
   for (const s of ROSTER[me] || []) {   // careers (any team he played for)
     let pt = 0, cy = 0; for (const g of pstGames(s.name)) if (g.wk !== 'PO') { pt += g.pt || 0; cy += g.cy || 0; }
-    if (pt >= N.careerPt) achGive('careerPt'); if (cy >= N.careerCy) achGive('careerCy');
+    achSteps('careerPt', pt); achSteps('careerCy', cy);
+  }
+  for (const s of ROSTER[me] || []) {   // careers on the new LEGACY rows (every game in the book, playoffs too)
+    let py = 0, ry = 0, rc = 0, sk = 0, ct = 0, kp = 0; for (const g of pstGames(s.name)) { py += g.py || 0; ry += g.ry || 0; rc += g.rc || 0; sk += g.sk || 0; ct += g.ct || 0; kp += 3 * (g.fg || 0) + (g.xp || 0); }
+    if (s.group === 'QB') achSteps('careerPy', py); if (s.group === 'WR' || s.group === 'TE') { achSteps('careerRy', ry); achSteps('careerRec', rc); }
+    if (!OFF_GROUPS.includes(s.group)) achSteps('careerSk', sk); if (s.group === 'RB') achSteps('careerRt', ct); if (s.group === 'K') achSteps('careerKp', kp);
   }
   if (!full) return;   // (the rest: a regular season you coached from week 1)
-  achSteps('sWins', T.w || 0); if ((T.w || 0) > 0 && !(T.l > 0)) achGive('unbeaten');
+  achSteps('sWins', T.w || 0); if ((T.w || 0) > 0 && !(T.l > 0)) { achGive('unbeaten'); if (dlo === 3) achGive('dUnbeaten'); }
+  achSteps('sPts', T.pf || 0);
   for (const s of ROSTER[me] || []) {
-    const t = {}; for (const g of pstGames(s.name)) if (g.yr === LEAGUE.year && g.wk !== 'PO' && (g.tm == null || g.tm === me)) for (const k of ['pa', 'py', 'pt', 'pi', 'cy', 'ry', 'rc', 'sk', 'fg', 'fa']) t[k] = (t[k] || 0) + (g[k] || 0);
+    const t = {}; for (const g of pstGames(s.name)) if (g.yr === LEAGUE.year && g.wk !== 'PO' && (g.tm == null || g.tm === me)) for (const k of ['pa', 'py', 'pt', 'pi', 'cy', 'ct', 'ry', 'rc', 'rt', 'sk', 'ic', 'tk', 'fg', 'fa']) t[k] = (t[k] || 0) + (g[k] || 0);
     achSteps('sPassYd', t.py); achSteps('sPassTd', t.pt); if (t.pa >= ACH.qualPa && !t.pi) achGive('noPickSsn');
-    achSteps('sRushYd', t.cy); achSteps('sRecYd', t.ry); if (t.rc >= N.sCatch) achGive('catch100'); achSteps('sSacks', t.sk);
+    achSteps('sRushYd', t.cy); achSteps('sRecYd', t.ry); achSteps('catch100', t.rc); achSteps('sSacks', t.sk);
+    if (s.group === 'QB') achSteps('sQbRush', t.cy); achSteps('sRushTd', t.ct); achSteps('sRecTd', t.rt); achSteps('sPicks', t.ic); achSteps('sTackles', t.tk);
     if (s.group === 'K' && t.fa >= ACH.kMin && t.fg === t.fa) achGive('perfectK');
   }
   achSteps('hcStars', hcStars(me)); const S = STAFF[me] || {};
@@ -3154,6 +3214,7 @@ function achSeasonEnd() {   // tenureTally: once a season, after the Paper Bowl
   achSteps('posAll', ACH.groups.filter(g => achHas('pos' + g)).length);
 }
 function achRecord(c, book, res, e) {   // rbNote: a record broken by your team
+  if (res && res.broke && e && typeof pcr !== 'undefined' && pcr && pcrAchOK() && pcrMe() && e.n === pcrMe().name) pcrRecAch(c, book);   // (a Career: a record he broke)
   if (!res || !res.broke || !e || !season || e.t !== season.team || !achLive()) return;
   if (book !== 'L') { achGive('recFr'); return; }
   achGive('recLg'); const sc = c.scope || c.s || String(c.id || '').split('_')[0]; if (sc === 's' || sc === 'c') achGive('history');
@@ -3162,7 +3223,8 @@ function achCard(tag, p) { if (!achLive()) return; if (tag === 'DRAFTED') achGiv
 function achMerge(a, b) {   // cloud sync: union of stickers (higher tier wins, the earlier date kept), max of each counter, union of seen
   let A = null, B = null; try { A = JSON.parse(a); } catch (e) {} try { B = JSON.parse(b); } catch (e) {}
   if (!A || typeof A !== 'object') return b; if (!B || typeof B !== 'object') return a;
-  const o = { v: Math.max(A.v || 1, B.v || 1), got: {}, n: {}, seen: [] }, ga = A.got || {}, gb = B.got || {};
+  const o = { v: Math.max(A.v || 1, B.v || 1), got: {}, n: {}, seen: [], pay: {} }, ga = A.got || {}, gb = B.got || {};
+  { const pa = A.pay || {}, pb = B.pay || {}; for (const k of new Set([...Object.keys(pa), ...Object.keys(pb)])) o.pay[k] = Math.max(+pa[k] || 0, +pb[k] || 0); }   // (credits paid: the higher step, so no second payout)
   for (const id of new Set([...Object.keys(ga), ...Object.keys(gb)])) {
     const x = ga[id], y = gb[id]; if (!x || !y) { o.got[id] = x || y; continue; }
     const hi = (x.t || 1) >= (y.t || 1) ? x : y, lo = hi === x ? y : x, early = (lo.y || 0) < (hi.y || 0) || ((lo.y || 0) === (hi.y || 0) && (lo.w || 0) < (hi.w || 0));
@@ -3202,52 +3264,72 @@ const ACH_DEFS = [];
 function achDef(tab, id, name, cap, o) { ACH_DEFS.push(Object.assign({ id, cat: 'fr', tab, name, cap }, o || {})); }
 (() => {
   const N = ACH.n, st = k => ({ steps: N[k] }), cnt = (k, need) => ({ prog: () => [achData().n[k] || 0, typeof need === 'function' ? need() : need] });
-  const G = 'GAME', S = 'SEASON', L = 'LEGACY', R = 'STARS', C = 'COACH', X = 'SECRET', D = { def: true };
+  const G = 'GAME', S = 'SEASON', L = 'LEGACY', R = 'STARS', C = 'COACH', PL = 'PLAYER', X = 'SECRET', D = { def: true };
   achDef(G, 'passYd', 'AIR RAID', 'Throw for 400 yards in a single game', st('passYd'));
   achDef(G, 'passTd', 'TOUCHDOWN MACHINE', 'Throw five touchdown passes in one game', st('passTd'));
   achDef(G, 'noInc', 'PINPOINT', 'Complete every single pass on fifteen throws or more');
   achDef(G, 'dualQb', 'DUAL THREAT', 'Throw for 300 and run for 100 yards');
   achDef(G, 'rushYd', 'WORKHORSE', 'Run for 150 yards in a single game', st('rushYd'));
-  achDef(G, 'rushTd4', 'GOAL LINE BULLY', 'Score four rushing touchdowns in one game');
+  achDef(G, 'rushTd4', 'GOAL LINE BULLY', 'One back piles up rushing touchdowns in a game', st('rushTd'));
   achDef(G, 'allPurpose', 'SWISS ARMY BACK', 'Run for 100 and catch for 100 yards');
-  achDef(G, 'longRun', 'GONE!', 'Break off a run of 80 yards or more');
+  achDef(G, 'longRun', 'GONE!', 'Break off a long run nobody can catch', st('longRun'));
   achDef(G, 'recYd', 'BIG PLAY MAGNET', 'Catch passes for 150 yards in one game', st('recYd'));
   achDef(G, 'catches', 'SURE HANDS', 'Haul in ten catches in a single game', st('catches'));
-  achDef(G, 'recTd3', 'END ZONE REGULAR', 'Catch three touchdown passes in a single game');
+  achDef(G, 'recTd3', 'END ZONE REGULAR', 'One receiver keeps catching touchdowns in a game', st('recTd'));
   achDef(G, 'td99', 'NINETY-NINE', 'Score on a catch that goes 99 yards');
-  achDef(G, 'sack3', 'QB HUNTER', 'One defender sacks the quarterback three times', D);
-  achDef(G, 'picks3', 'BALL HAWKS', 'Your defense picks off three passes in one game', D);
+  achDef(G, 'sack3', 'QB HUNTER', 'One defender keeps sacking the quarterback in a game', { ...D, ...st('sacks') });
+  achDef(G, 'picks3', 'BALL HAWKS', 'Your defense keeps picking off passes in one game', { ...D, ...st('picks') });
   achDef(G, 'pick6', 'PICK SIX', 'Take an interception all the way back', D);
   achDef(G, 'shutout', 'SHUTOUT', 'Keep them off the scoreboard for the whole game', D);
   achDef(G, 'under100', 'BRICK WALL', 'Hold them under 100 total yards all game', D);
   achDef(G, 'safety', 'TWO FOR US', 'Tackle them in their own end zone', D);
   achDef(G, 'goalLine', 'GOAL LINE STAND', 'Stop them on downs right at your goal line', D);
   achDef(G, 'fgLong', 'BIG LEG', 'Boot a field goal from 50 yards out', st('fgLong'));
-  achDef(G, 'fg5', 'POINT COLLECTOR', 'Make five field goals in a single game');
+  achDef(G, 'fg5', 'POINT COLLECTOR', 'Your kicker splits the uprights again and again', st('fgs'));
   achDef(G, 'fgWin', 'ICE IN THE VEINS', 'Win the game with a field goal');
   achDef(G, 'retTd', 'TAKE IT BACK', 'Return a kick or punt for a touchdown');
   achDef(G, 'kickBlock', 'SWAT TEAM', 'Get a hand on their kick and block it');
-  achDef(G, 'pts50', 'HALF A HUNDRED', 'Put up 50 points in a single game');
-  achDef(G, 'yds600', 'YARD SALE', 'Pile up 600 yards of offense in one game');
+  achDef(G, 'pts50', 'HALF A HUNDRED', 'Light up the scoreboard in a single game', st('pts'));
+  achDef(G, 'yds600', 'YARD SALE', 'Pile up a mountain of offense in one game', st('yds'));
   achDef(G, 'clean', 'CLEAN SHEET', 'No punts and no turnovers for a whole game');
-  achDef(G, 'win40', 'BLOWOUT', 'Win a game by 40 points or more');
+  achDef(G, 'win40', 'BLOWOUT', 'Win a game by a whole lot of points', st('winBy'));
   achDef(G, 'otWin', 'BONUS TIME', 'Win a game that goes to overtime');
   achDef(G, 'hurdle2', 'DOUBLE HURDLE', 'Hurdle two defenders on the very same play');
   achDef(G, 'moveMix', 'ALL THE MOVES', 'Juke, spin and truck on the same run');
   achDef(G, 'starLit', 'STAR POWER', 'Light up a star factor during a game');
   achDef(G, 'blizWin', 'SNOW DAY', 'Win a game played in a blizzard');
   achDef(G, 'stormWin', 'STORM CHASER', 'Win a game played in a thunderstorm');
+  achDef(G, 'qbRush', 'HAPPY FEET', 'Your quarterback runs wild in a single game', st('qbRush'));
+  achDef(G, 'teYd', 'SEAM BUSTER', 'Your tight end racks up catch yards in a game', st('teYd'));
+  achDef(G, 'rbRec', 'OUT OF THE BACKFIELD', 'A running back piles up catch yards in a game', st('rbRec'));
+  achDef(G, 'tackles', 'EVERYWHERE', 'One defender makes tackle after tackle in a game', { ...D, ...st('tackles') });
+  achDef(G, 'teamSacks', 'MEET AT THE QB', 'Your defense swarms the quarterback for sacks', { ...D, ...st('teamSacks') });
+  achDef(G, 'takeaways', 'FINDERS KEEPERS', 'Your defense takes the ball away again and again', { ...D, ...st('takeaways') });
+  achDef(G, 'recs100', 'SHARE THE WEALTH', 'Several receivers top 100 yards in one game', st('recs100'));
+  achDef(G, 'benchWin', 'BENCH MOB', 'Win with every one of your stars on the bench', st('benchWin'));
+  achDef(G, 'benchQb', 'UNDERSTUDY', 'Your backup quarterback airs it out, stars all benched', st('benchQb'));
+  achDef(G, 'benchRb', 'SPARE TIRE', 'Your backup back runs wild, stars all benched', st('benchRb'));
+  achDef(G, 'benchYds', 'WHO NEEDS STARS', 'Pile up yards with every star on the bench', st('benchYds'));
+  achDef(G, 'dWin', 'TOUGH GRADER', 'Win a game you played on a tough preset', { steps: N.diff, diff: true });
   achDef(S, 'sPassYd', 'GUNSLINGER', 'One passer throws for 4,000 yards in a season', st('sPassYd'));
   achDef(S, 'sPassTd', 'TD FACTORY', 'One passer throws forty touchdowns in a season', st('sPassTd'));
   achDef(S, 'noPickSsn', 'NO GIFTS', 'A full passing season without a single interception');
   achDef(S, 'sRushYd', 'GROUND KING', 'One back runs for 1,500 yards in a season', st('sRushYd'));
   achDef(S, 'sRecYd', 'NUMBER ONE TARGET', 'One receiver catches for 1,400 yards in a season', st('sRecYd'));
-  achDef(S, 'catch100', 'CENTURY CLUB', 'One receiver hauls in 100 catches in a season');
+  achDef(S, 'catch100', 'CENTURY CLUB', 'One receiver hauls in a pile of catches in a season', st('sCatch'));
   achDef(S, 'sSacks', 'SACK MASTER', 'One defender piles up 15 sacks in a season', st('sSacks'));
   achDef(S, 'perfectK', 'AUTOMATIC', 'Your kicker never misses a field goal all season');
   achDef(S, 'sWins', 'WINNING SEASON', 'Win ten games in a regular season', st('sWins'));
   achDef(S, 'playoffs', 'POSTSEASON', 'Lead your team into the playoffs');
   achDef(S, 'rookieQb', 'ROOKIE STARTER', 'A rookie quarterback wins a game you played');
+  achDef(S, 'sQbRush', 'DUAL ENGINE', 'Your quarterback runs for a pile of yards all season', st('sQbRush'));
+  achDef(S, 'sRushTd', 'PAYDIRT', 'One back keeps finding the end zone all season', st('sRushTd'));
+  achDef(S, 'sRecTd', 'RED ZONE MAGNET', 'One receiver keeps catching touchdowns all season', st('sRecTd'));
+  achDef(S, 'sPicks', 'NO FLY ZONE', 'One defender keeps picking off passes all season', st('sPicks'));
+  achDef(S, 'sTackles', 'TACKLE MACHINE', 'One defender keeps making tackles all season long', st('sTackles'));
+  achDef(S, 'sPts', 'SCOREBOARD OPERATOR', 'Your team scores a pile of points all season', st('sPts'));
+  achDef(S, 'benchRun', 'SECOND STRING SEASON', 'Win games in one season with every star benched', st('benchRun'));
+  achDef(S, 'dPlayoff', 'HARD ROAD', 'Make the playoffs with every game on a tough preset', { steps: N.diff, diff: true });
   achDef(L, 'wins', 'WINNER', 'Win games with any of your franchises', Object.assign(st('wins'), cnt('wins', () => N.wins[Math.min(2, achTier('wins'))])));
   achDef(L, 'bowls', 'CHAMPION', 'Win the Paper Bowl with any franchise', Object.assign(st('bowls'), cnt('bowls', () => N.bowls[Math.min(2, achTier('bowls'))])));
   achDef(L, 'recFr', 'RECORD BREAKER', 'Break one of your franchise records');
@@ -3255,8 +3337,15 @@ function achDef(tab, id, name, cap, o) { ACH_DEFS.push(Object.assign({ id, cat: 
   achDef(L, 'trade1', 'DEALMAKER', 'Pull off your very first trade');
   achDef(L, 'draft1', 'DRAFT DAY', 'Make your very first draft pick');
   achDef(L, 'fa5', 'BIG FISH', 'Sign a five star free agent');
-  achDef(L, 'careerPt', 'ARM OF A LEGEND', 'A quarterback reaches 300 career touchdown passes');
-  achDef(L, 'careerCy', 'TEN THOUSAND', 'A back reaches 10,000 career rushing yards');
+  achDef(L, 'careerPt', 'ARM OF A LEGEND', 'A quarterback piles up career touchdown passes', st('careerPt'));
+  achDef(L, 'careerCy', 'TEN THOUSAND', 'A back piles up career rushing yards', st('careerCy'));
+  achDef(L, 'careerPy', 'PAPER TRAIL', 'A quarterback piles up career passing yards', st('careerPy'));
+  achDef(L, 'careerRy', 'LIFETIME TARGET', 'A receiver piles up career receiving yards', st('careerRy'));
+  achDef(L, 'careerRec', 'CATCH COLLECTOR', 'A receiver hauls in catch after catch, career long', st('careerRec'));
+  achDef(L, 'careerSk', 'CAREER MENACE', 'A defender piles up career sacks', st('careerSk'));
+  achDef(L, 'careerRt', 'END ZONE LANDLORD', 'A back piles up career rushing touchdowns', st('careerRt'));
+  achDef(L, 'careerKp', 'POINT PRINTER', 'A kicker piles up career points', st('careerKp'));
+  achDef(L, 'dBowl', 'HIGHEST MARKS', 'Win the Paper Bowl on a tough preset', { steps: N.diff, diff: true });
   achDef(R, 'hcStars', 'TOP COACH', 'Finish a full season as a three star coach', st('hc'));
   achDef(R, 'ocStars', 'PLAY CALLER', 'Your offensive coordinator ends a season at three stars', st('oc'));
   achDef(R, 'dcStars', 'DEFENSIVE MIND', 'Your defensive coordinator ends a season at three stars', st('dc'));
@@ -3279,38 +3368,45 @@ function achDef(tab, id, name, cap, o) { ACH_DEFS.push(Object.assign({ id, cat: 
   achDef(X, 'unbeaten', 'UNBEATEN', 'Go through a whole regular season without a loss', { secret: true });
   achDef(X, 'champion', 'PAPER BOWL CHAMPS', 'Win the Paper Bowl in a game you played', { secret: true });
   achDef(X, 'history', 'HISTORY MAKER', 'Break a league season or career record', { secret: true });
-  achDef(X, 'blizzard21', 'ICE COLD COMEBACK', 'Come back from 21 down to win', { secret: true });
+  achDef(X, 'blizzard21', 'ICE COLD COMEBACK', 'Climb out of a deep hole to win', { secret: true, ...st('comeback') });
+  achDef(X, 'benchBowl', 'SUBSTITUTE TEACHER', 'Win the Paper Bowl with every star on the bench', { secret: true });
+  achDef(X, 'dUnbeaten', 'NO ERASER', 'An unbeaten regular season on the toughest preset', { secret: true, diff: true });
   // CAREER (cat 'car'): fired only by a Career's own moments (17-player-career.js, pcrAch)
   const K = { cat: 'car' };
   achDef(L, 'carDraft', 'DRAFT DAY', 'Hear your name called in CAREER', K);
   achDef(L, 'carStart', 'FIRST START', 'Start a game in CAREER', K);
-  achDef(G, 'carTd', 'SIX ON THE BOARD', 'Score touchdowns in CAREER', { ...K, steps: [1, 10, 50], reward: { kind: 'celeb', id: 'pcBallSpin', name: 'BALL SPIN' } });
+  achDef(G, 'carTd', 'SIX ON THE BOARD', 'Score touchdowns in CAREER', { ...K, steps: [1, 10, 50], rwAny: true, reward: { kind: 'celeb', id: 'pcBallSpin', name: 'BALL SPIN' } });
   achDef(L, 'carInk', 'INKED', 'Earn INK in CAREER', { ...K, steps: [1, 4, 8] });
-  achDef(L, 'carXf', 'STAR POWER', 'Earn a STAR FACTOR in CAREER', K);
+  achDef(R, 'carXf', 'STAR POWER', 'Earn a STAR FACTOR in CAREER', K);
   achDef(S, 'carBowl', 'PAPER BOWL CHAMP', 'Win the Paper Bowl in CAREER', { ...K, reward: { kind: 'celeb', id: 'pcKissRing', name: 'KISS THE RING' } });
   achDef(S, 'carMvp', 'MOST VALUABLE', 'Win MVP in CAREER', { ...K, reward: { kind: 'gear', id: 'chain:1', name: 'GOLD CHAIN' } });
   achDef(L, 'carHof', 'HALL OF FAMER', 'Retire into the CAREER HALL OF FAME', { ...K, reward: { kind: 'jacket', id: 'gold', name: 'GOLD JACKET' } });
-  achDef(L, 'carUdfa', 'NOBODY TO STARTER', 'Go undrafted, then win the starting job', K);
+  achDef(PL, 'carUdfa', 'NOBODY TO STARTER', 'Go undrafted, then win the starting job', K);
   // CAREER stickers with a reward only they give (17: pcrOwns, the UPGRADE screen): reward = { kind: 'gear' | 'celeb' | 'iconic' | 'jacket', id (QB: the quarterback's item), name }
   const Rw = (kind, id, name, QB) => ({ ...K, reward: { kind, id, name, QB } });
   achDef(L, 'carTopTen', 'TOP TEN', 'Get drafted in the first ten picks', Rw('celeb', 'pcCapTip', 'CAP TIP'));
-  achDef(L, 'carPress', 'PRESS DARLING', 'Raise your stock with every press answer', Rw('celeb', 'pcMicDrop', 'MIC DROP'));
+  achDef(PL, 'carPress', 'PRESS DARLING', 'Raise your stock with every press answer', Rw('celeb', 'pcMicDrop', 'MIC DROP'));
   achDef(G, 'carCentury', 'CENTURY', '100 receiving yards or 300 passing yards in a game', Rw('gear', 'glove:5', 'GOLD-TRIM GLOVES', 'wrist:5'));
   achDef(G, 'carCalled', 'CALLED IT', 'Score on a ball you called for', Rw('celeb', 'pcToldYou', 'TOLD YOU'));
   achDef(G, 'carIce', 'ICE WATER', 'A go-ahead touchdown in the last two minutes', Rw('iconic', 'pcCold', 'COLD BLOODED'));
   achDef(L, 'carHands', 'ALL HANDS', 'Ten one-handed catches or ten deep completions', Rw('iconic', 'pcPalm', 'PALMED IT', 'pcFollow'));
   achDef(G, 'carKrTd', 'TAKE IT BACK', 'Return a kick for a touchdown', Rw('celeb', 'pcAirplane', 'AIRPLANE'));
-  achDef(L, 'carJob', 'WON THE JOB', 'Win three position battles', Rw('gear', 'eb:6', 'PENCIL EYE BLACK'));
-  achDef(L, 'carFilm', 'FILM JUNKIE', 'Read every look right in ten film sessions', Rw('gear', 'visor:3', 'TINTED VISOR'));
+  achDef(PL, 'carJob', 'WON THE JOB', 'Win three position battles', Rw('gear', 'eb:6', 'PENCIL EYE BLACK'));
+  achDef(PL, 'carFilm', 'FILM JUNKIE', 'Read every look right in ten film sessions', Rw('gear', 'visor:3', 'TINTED VISOR'));
   achDef(S, 'carIron', 'IRON MAN', 'Play a full season without missing a game', Rw('gear', 'cleat:3', 'TAPED ANKLES'));
-  achDef(S, 'carThousand', 'THOUSAND', 'A 1,000-yard receiving or 4,000-yard passing season', Rw('gear', 'towelC:1', 'TEAM TOWEL'));
-  achDef(L, 'carTrust', 'FULL TRUST', 'Reach the top tier of coach trust', Rw('gear', 'patch:1', 'CAPTAIN PATCH'));
+  achDef(S, 'carThousand', 'THOUSAND', 'A 1,000-yard receiving or 4,000-yard passing season', Rw('gear', 'towel:2', 'TEAM TOWEL'));
+  achDef(PL, 'carTrust', 'FULL TRUST', 'Reach the top tier of coach trust', Rw('gear', 'patch:1', 'CAPTAIN PATCH'));
   achDef(L, 'carRival', 'OLD RIVAL', 'Beat your rival three times', Rw('celeb', 'pcWaveBye', 'WAVE GOODBYE'));
   achDef(G, 'carHome', 'HOMETOWN HERO', 'Beat your hometown team', Rw('gear', 'cleatH:1', 'HOMETOWN CLEATS'));
   achDef(L, 'carLifer', 'LIFER', 'Five seasons with one team', Rw('gear', 'sleeveT:1', 'TALLY SLEEVE'));
   achDef(L, 'carJourney', 'JOURNEYMAN', 'Play for three teams', Rw('celeb', 'pcSuitcase', 'SUITCASE'));
-  for (const d of ACH_DEFS) if (d.reward) d.unl = { name: d.reward.name, pic: (x, y, r) => pcrRewardPic(d.reward, x, y, r) };   // (the sticker's note: UNLOCKS + a picture, faded until earned)
 })();
+function achDone(d) {   // a row's last touches (here and for rows added by later files): the note's UNLOCKS picture, a difficulty sticker's preset names
+  if (d.reward && !d.unl) d.unl = { name: d.reward.name, pic: (x, y, r) => pcrRewardPic(d.reward, x, y, r) };   // (faded until earned)
+  if (d.diff && d.steps && !d.goals) d.goals = () => [dn('NORMAL'), dn('HARD'), dn('UNFAIR')];
+  if (d.id === 'benchWin') d.goals = ['WIN', 'BY ' + ACH.n.benchBy, 'PLAYOFF WIN'];
+}
+for (const d of ACH_DEFS) achDone(d);
 const ACH_BY = Object.fromEntries(ACH_DEFS.map(d => [d.id, d]));
 const achCats = () => [...new Set(ACH_DEFS.map(d => d.cat))];   // (the binder tabs: FRANCHISE now, ONLINE / CAREER when their rows are added)
 if (typeof conTag === 'function') { const conTag0 = conTag; conTag = function (p) { const r = conTag0.apply(this, arguments); if (p && p.tagged && achLive()) achGive('tag'); return r; }; }   // (the franchise tag: only when it went through)
@@ -3324,12 +3420,13 @@ const ACH_BTN = { x: W - 244, y: H - 162, w: 214, h: 70 };   // (start screen, b
 const ACH_PG = { x0: 136, y0: 172, cw: 139, ch: 152, cols: 8, top: 162, bot: 714, r: 42, peelS: 0.9, stagger: 0.22, tilt: 0.08, drop: 90, squash: 0.14, dust: 6, note: { w: 330 },
   flipS: 0.28,   // (a tap on a tiered sticker flips it to its next tier, this many s)
   wood: { ph: 92, grain: 11, knots: 5, light: ['#b9834f', '#a8743f', '#c08d58'], dark: ['#4a3222', '#3f2a1c', '#523826'], seam: 'rgba(30,15,5,0.55)', line: 'rgba(60,30,10,0.22)' } };   // (the wooden board behind the stickers, baked once)
-const ACH_TAB_COL = { GAME: '#e94f4f', SEASON: '#3d8fd6', LEGACY: '#8e5bd1', STARS: '#f2a33b', COACH: '#3fae6a', SECRET: '#2c2c54' };
+const ACH_TAB_COL = { GAME: '#e94f4f', SEASON: '#3d8fd6', LEGACY: '#8e5bd1', STARS: '#f2a33b', COACH: '#3fae6a', PLAYER: '#1f9e9a', SECRET: '#2c2c54' };
 const ACH_LABELS = [[44, 10, 380, 54, -0.012], [44, 108, 194, 42, 0.01]];   // (x, y, w, h, tilt)
 const achCatBtn = i => ({ x: 640 + i * 186, y: 12, w: 176, h: 46 });
 const achTabBtn = i => ({ x: 250 + i * 170, y: 106, w: 160, h: 46 });
 let ACHP = null;   // { cat, tab, sc (scroll), max, sel (tapped id), drag, pt (peel start per id), pq }
-function achOpen(back) { ACHP = { back: back || null, cat: achCats()[0], tab: ACH.tabs[0], sc: 0, max: 0, sel: null, drag: null, moved: false, pt: {}, pq: 0, spr: {}, fresh: {}, view: {}, flip: null, bg: null }; achSeeAll(ACHP); results.screen = 'ach'; }
+const achTabs = cat => ACH.tabs[cat] || ACH.tabs.fr;   // (the open binder tab's row of tabs)
+function achOpen(back) { const c0 = achCats()[0]; ACHP = { back: back || null, cat: c0, tab: achTabs(c0)[0], sc: 0, max: 0, sel: null, drag: null, moved: false, pt: {}, pq: 0, spr: {}, fresh: {}, view: {}, flip: null, bg: null }; achSeeAll(ACHP); results.screen = 'ach'; }
 function achSeeAll(P) {   // (opening the page clears every tally; the new stickers still peel in when they scroll into view: P.fresh)
   const A = achData(); let n = 0; for (const id in A.got) if (!A.seen.includes(id)) { A.seen.push(id); P.fresh[id] = 1; n++; }
   if (n) achSave();
@@ -3362,6 +3459,7 @@ function achShape(tab, r, dx = 0, dy = 0) {   // the die-cut outline by tab
   if (tab === 'SEASON') { const s = r * 0.9, q = r * 0.3; ctx.moveTo(dx - s + q, dy - s); ctx.arcTo(dx + s, dy - s, dx + s, dy + s, q); ctx.arcTo(dx + s, dy + s, dx - s, dy + s, q); ctx.arcTo(dx - s, dy + s, dx - s, dy - s, q); ctx.arcTo(dx - s, dy - s, dx + s, dy - s, q); ctx.closePath(); }
   else if (tab === 'LEGACY') { ctx.moveTo(dx, dy - r); ctx.lineTo(dx + r * 0.85, dy - r * 0.62); ctx.quadraticCurveTo(dx + r * 0.85, dy + r * 0.55, dx, dy + r); ctx.quadraticCurveTo(dx - r * 0.85, dy + r * 0.55, dx - r * 0.85, dy - r * 0.62); ctx.closePath(); }
   else if (tab === 'STARS') { for (let i = 0; i < 24; i++) { const a = i / 24 * Math.PI * 2 - Math.PI / 2, rr = i % 2 ? r * 0.84 : r; ctx.lineTo(dx + Math.cos(a) * rr, dy + Math.sin(a) * rr); } ctx.closePath(); }
+  else if (tab === 'PLAYER') { const s = r * 0.92, q = r * 0.34; ctx.moveTo(dx - q, dy - s); ctx.lineTo(dx + q, dy - s); ctx.lineTo(dx + s, dy - s * 0.55); ctx.lineTo(dx + s * 0.78, dy - s * 0.05); ctx.lineTo(dx + s * 0.56, dy - s * 0.12); ctx.lineTo(dx + s * 0.56, dy + s); ctx.lineTo(dx - s * 0.56, dy + s); ctx.lineTo(dx - s * 0.56, dy - s * 0.12); ctx.lineTo(dx - s * 0.78, dy - s * 0.05); ctx.lineTo(dx - s, dy - s * 0.55); ctx.closePath(); }   // (a jersey die-cut)
   else if (tab === 'COACH') { for (let i = 0; i < 6; i++) { const a = i / 6 * Math.PI * 2 + Math.PI / 6; ctx.lineTo(dx + Math.cos(a) * r, dy + Math.sin(a) * r); } ctx.closePath(); }
   else ctx.arc(dx, dy, r, 0, Math.PI * 2);
 }
@@ -3372,6 +3470,7 @@ function achGlyph(tab, R, col, earnedSecret) {   // the pencil doodle in the mid
   else if (tab === 'GAME') { ctx.beginPath(); ctx.ellipse(0, 0, s * 1.1, s * 0.62, -0.5, 0, Math.PI * 2); ctx.stroke(); ctx.save(); ctx.rotate(-0.5); ctx.beginPath(); ctx.moveTo(-s * 0.45, 0); ctx.lineTo(s * 0.45, 0); for (let i = -2; i <= 2; i++) { ctx.moveTo(i * s * 0.18, -s * 0.14); ctx.lineTo(i * s * 0.18, s * 0.14); } ctx.stroke(); ctx.restore(); }
   else if (tab === 'SEASON') { ctx.strokeRect(-s, -s * 0.75, s * 2, s * 1.65); ctx.beginPath(); ctx.moveTo(-s, -s * 0.3); ctx.lineTo(s, -s * 0.3); ctx.moveTo(-s * 0.5, -s); ctx.lineTo(-s * 0.5, -s * 0.55); ctx.moveTo(s * 0.5, -s); ctx.lineTo(s * 0.5, -s * 0.55); ctx.stroke(); for (let i = 0; i < 3; i++) for (let j = 0; j < 2; j++) ctx.fillRect(-s * 0.7 + i * s * 0.55, s * 0.05 + j * s * 0.4, s * 0.25, s * 0.2); }
   else if (tab === 'LEGACY') { ctx.beginPath(); ctx.moveTo(-s * 0.7, -s * 0.8); ctx.lineTo(s * 0.7, -s * 0.8); ctx.quadraticCurveTo(s * 0.7, s * 0.2, 0, s * 0.3); ctx.quadraticCurveTo(-s * 0.7, s * 0.2, -s * 0.7, -s * 0.8); ctx.moveTo(0, s * 0.3); ctx.lineTo(0, s * 0.75); ctx.moveTo(-s * 0.45, s * 0.8); ctx.lineTo(s * 0.45, s * 0.8); ctx.moveTo(-s * 0.7, -s * 0.6); ctx.quadraticCurveTo(-s * 1.15, -s * 0.5, -s * 0.6, -s * 0.05); ctx.moveTo(s * 0.7, -s * 0.6); ctx.quadraticCurveTo(s * 1.15, -s * 0.5, s * 0.6, -s * 0.05); ctx.stroke(); }
+  else if (tab === 'PLAYER') { ctx.beginPath(); ctx.moveTo(-s * 0.35, -s); ctx.quadraticCurveTo(0, -s * 0.7, s * 0.35, -s); ctx.lineTo(s * 0.95, -s * 0.6); ctx.lineTo(s * 0.7, -s * 0.15); ctx.lineTo(s * 0.5, -s * 0.25); ctx.lineTo(s * 0.5, s); ctx.lineTo(-s * 0.5, s); ctx.lineTo(-s * 0.5, -s * 0.25); ctx.lineTo(-s * 0.7, -s * 0.15); ctx.lineTo(-s * 0.95, -s * 0.6); ctx.closePath(); ctx.stroke(); ctx.font = `bold ${Math.round(R * 0.5)}px monospace`; ctx.textAlign = 'center'; ctx.textBaseline = 'middle'; ctx.fillText('1', 0, s * 0.3); }   // (a jersey outline with a number)
   else if (tab === 'STARS') { ctx.beginPath(); for (let i = 0; i < 10; i++) { const a = i / 10 * Math.PI * 2 - Math.PI / 2, rr = i % 2 ? s * 0.45 : s * 1.05; ctx.lineTo(Math.cos(a) * rr, Math.sin(a) * rr); } ctx.closePath(); ctx.stroke(); }
   else { ctx.beginPath(); ctx.arc(s * 0.25, s * 0.2, s * 0.55, 0, Math.PI * 2); ctx.moveTo(-s * 0.2, -s * 0.15); ctx.lineTo(-s * 1.05, -s * 0.15); ctx.lineTo(-s * 1.05, s * 0.2); ctx.lineTo(-s * 0.3, s * 0.2); ctx.moveTo(s * 0.25, -s * 0.35); ctx.quadraticCurveTo(s * 0.4, -s * 1.2, -s * 0.6, -s * 1.0); ctx.stroke(); }
   ctx.restore();
@@ -3414,7 +3513,7 @@ function drawAch() {
   ctx.fillStyle = RES.line; ctx.font = 'bold 38px monospace'; ctx.textAlign = 'left'; ctx.textBaseline = 'middle'; ctx.fillText('ACHIEVEMENTS', 60, 37, 400);
   ctx.font = 'bold 22px monospace'; ctx.fillText(`${inCat.filter(d => A.got[d.id]).length} / ${inCat.length} STICKERS`, 56, 129, 172);
   cats.forEach((c, i) => { menuBtn(achCatBtn(i), ACH.cats[c] || c.toUpperCase(), P.cat === c ? SEL : RES.bright, 20); redDot(achCatBtn(i), achUnseen(c)); });   // (the red tally on the exact category / tab holding new stickers)
-  ACH.tabs.forEach((t, i) => { const L = inCat.filter(d => d.tab === t); menuBtn(achTabBtn(i), `${t} ${L.filter(d => A.got[d.id]).length}/${L.length}`, P.tab === t ? SEL : RES.bright, 16); redDot(achTabBtn(i), achUnseen(P.cat, t)); });
+  achTabs(P.cat).forEach((t, i) => { const L = inCat.filter(d => d.tab === t); menuBtn(achTabBtn(i), `${t} ${L.filter(d => A.got[d.id]).length}/${L.length}`, P.tab === t ? SEL : RES.bright, 16); redDot(achTabBtn(i), achUnseen(P.cat, t)); });
   menuBtn(TOUR_Q_BTN, '?', RES.bright, 30);
   menuBtn(BACK_BTN, '', RES.bright, 22, backArrow);
   const L = achList(), now = uiNow(); let anim = false, hov = null, peeling = 0;
@@ -3462,7 +3561,7 @@ function achNote(d, cx, cy, viewOf) {   // the sticky note: name, the line, when
   ctx.save();
   try {
     ctx.font = 'bold 15px monospace'; const cap = achWrap(hide ? 'A secret sticker. Keep playing to find it.' : d.cap, w - 30);
-    const pr = !hide && d.prog ? d.prog() : null, un = !hide && d.unl ? d.unl : null, h = 58 + cap.length * 20 + (g ? 24 : 0) + (goal != null && !hide ? 24 : 0) + (pr ? 30 : 0) + (un ? 54 : 0);
+    const pr = !hide && d.prog ? d.prog() : null, un = !hide && d.unl ? d.unl : null, pay = achPayOf(d, sh || 1), h = 58 + cap.length * 20 + (g ? 24 : 0) + (goal != null && !hide ? 24 : 0) + (d.diff && !hide ? 22 : 0) + (pay ? 30 : 0) + (pr ? 30 : 0) + (un ? 54 : 0);
     let x = cx + 70, y = cy - h / 2; if (x + w > W - 12) x = cx - 70 - w; y = Math.max(ACH_PG.top + 4, Math.min(H - h - 8, y));
     ctx.translate(x + w / 2, y + h / 2); ctx.rotate(-0.015); ctx.translate(-w / 2, -h / 2);
     ctx.fillStyle = 'rgba(0,0,0,0.2)'; ctx.fillRect(5, 6, w, h); ctx.fillStyle = '#fff176'; ctx.fillRect(0, 0, w, h);
@@ -3470,7 +3569,9 @@ function achNote(d, cx, cy, viewOf) {   // the sticky note: name, the line, when
     ctx.fillStyle = '#2b2b2b'; ctx.textAlign = 'left'; ctx.textBaseline = 'middle';
     ctx.font = 'bold 20px monospace'; ctx.fillText(hide ? '? ? ?' : d.name + (d.steps && sh ? '  ' + ACH_TIER_NAME[sh] : ''), 15, 32, w - 30);
     ctx.font = 'bold 15px monospace'; let yy = 58; for (const l of cap) { ctx.fillText(l, 15, yy); yy += 20; }
-    if (goal != null && !hide) { ctx.fillText(`${ACH_TIER_NAME[sh]}: ${goal}${g ? '  ✓' : ''}`, 15, yy + 2); yy += 24; }   // (the shown tier's goal)
+    if (goal != null && !hide) { ctx.fillText(`${ACH_TIER_NAME[sh]}: ${achGoalTxt(d, sh)}${g ? '  ✓' : ''}`, 15, yy + 2, w - 30); yy += 24; }   // (the shown tier's goal)
+    if (d.diff && !hide) { ctx.font = 'bold 13px monospace'; ctx.fillStyle = '#8a3a00'; ctx.fillText('PRESET DIFFICULTY ONLY', 15, yy + 1); ctx.fillStyle = '#2b2b2b'; ctx.font = 'bold 15px monospace'; yy += 22; }
+    if (pay) { for (let i = 0; i < pay; i++) achCoin(24 + i * 26, yy + 2); yy += 30; }   // (the credits this step pays a Career: coins, no words)
     if (g) { ctx.fillStyle = '#5a4a00'; ctx.fillText(`Y${g.y} WK ${g.w}  ${g.tm || ''}`, 15, yy + 2); yy += 24; ctx.fillStyle = '#2b2b2b'; }
     if (pr) {   // pencil progress bar
       const bw = w - 110, k = Math.max(0, Math.min(1, pr[0] / pr[1]));
@@ -3480,6 +3581,12 @@ function achNote(d, cx, cy, viewOf) {   // the sticky note: name, the line, when
     if (un) { ctx.font = 'bold 14px monospace'; ctx.fillText('UNLOCKS: ' + un.name, 15, yy + 4, w - 80); try { achUnlPic(un, w - 38, yy + 4, !!g && achTier(d.id) >= (d.steps ? d.steps.length : 1)); } catch (e) {} }
   } finally { ctx.restore(); }
 }
+function achGoalTxt(d, t) {   // a step's goal: its own words (goals), else the number (thousands with commas)
+  const G = d.goals ? (typeof d.goals === 'function' ? d.goals() : d.goals) : null, v = G ? G[t - 1] : d.steps[t - 1];
+  return typeof v === 'number' ? String(v).replace(/\B(?=(\d{3})+(?!\d))/g, ',') : String(v);
+}
+function achPayOf(d, t) { return d.cat !== 'car' ? 0 : d.secret ? ACH.paySecret : d.steps ? ACH.pay[Math.min(t, 3)] || 0 : ACH.paySingle; }   // (credits one step pays a Career)
+function achCoin(x, y) { ctx.save(); ctx.fillStyle = '#f2c84b'; ctx.strokeStyle = '#8a5a00'; ctx.lineWidth = 2; ctx.beginPath(); ctx.arc(x, y, 10, 0, Math.PI * 2); ctx.fill(); ctx.stroke(); ctx.fillStyle = '#8a5a00'; ctx.font = 'bold 12px monospace'; ctx.textAlign = 'center'; ctx.textBaseline = 'middle'; ctx.fillText('¤', x, y + 1); ctx.restore(); }
 function achUnlPic(un, x, y, got) {   // a small picture of the unlock (fills it)
   ctx.save(); ctx.globalAlpha = got ? 1 : 0.45; ctx.strokeStyle = '#3a3a3a'; ctx.lineWidth = 2; ctx.beginPath(); ctx.arc(x, y, 20, 0, Math.PI * 2); ctx.stroke();
   if (typeof un.pic === 'function') un.pic(x, y, 20); ctx.restore();
@@ -3488,8 +3595,8 @@ function achClick(p) {
   const P = ACHP; if (!P) return;
   if (inBtn(p, BACK_BTN)) { achClose(); return; }
   if (inBtn(p, TOUR_Q_BTN)) { tourStart('ach', true); return; }
-  const cats = achCats(); for (let i = 0; i < cats.length; i++) if (inBtn(p, achCatBtn(i))) { P.cat = cats[i]; P.sc = 0; P.sel = null; return; }
-  for (let i = 0; i < ACH.tabs.length; i++) if (inBtn(p, achTabBtn(i))) { P.tab = ACH.tabs[i]; P.sc = 0; P.sel = null; return; }
+  const cats = achCats(); for (let i = 0; i < cats.length; i++) if (inBtn(p, achCatBtn(i))) { if (P.cat !== cats[i]) P.tab = achTabs(cats[i])[0]; P.cat = cats[i]; P.sc = 0; P.sel = null; return; }
+  const T = achTabs(P.cat); for (let i = 0; i < T.length; i++) if (inBtn(p, achTabBtn(i))) { P.tab = T[i]; P.sc = 0; P.sel = null; return; }
   if (p.y < ACH_PG.top || p.y > ACH_PG.bot) { P.sel = null; return; }
   const L = achList(); P.sel = null;
   for (let i = 0; i < L.length; i++) { const { cx, cy } = achCell(i); if (Math.abs(p.x - cx) < ACH_PG.cw / 2 && Math.abs(p.y - cy) < ACH_PG.ch / 2) {
@@ -3513,9 +3620,9 @@ canvas.addEventListener('pointerdown', e => { if (results && results.screen === 
 canvas.addEventListener('pointermove', e => { const P = ACHP; if (P && P.drag && results.screen === 'ach') { const dy = pointerPos(e).y - P.drag.y; if (Math.abs(dy) > 8) { P.sel = null; P.sc = Math.max(0, Math.min(P.max, P.drag.sc - dy)); } } });
 for (const t of ['pointerup', 'pointercancel', 'lostpointercapture']) canvas.addEventListener(t, achDragEnd);
 window.addEventListener('touchend', achDragEnd); window.addEventListener('touchcancel', achDragEnd);
-function achBtnDraw() {   // start screen: the button, its peeled corner, the red tally of stickers not looked at yet
+function achBtnDraw() {   // start screen: the button and the red tally of stickers not looked at yet
   const b = ACH_BTN; menuBtn(b, 'ACHIEVEMENTS', '#fff4c9', 19);
-  ctx.save(); ctx.fillStyle = '#efe9da'; ctx.strokeStyle = '#8f897b'; ctx.lineWidth = 1.5; ctx.beginPath(); ctx.moveTo(b.x + b.w - 22, b.y + b.h); ctx.lineTo(b.x + b.w, b.y + b.h - 22); ctx.lineTo(b.x + b.w - 18, b.y + b.h - 18); ctx.closePath(); ctx.fill(); ctx.stroke();
+  ctx.save();
   const n = achUnseen();
   if (n) { ctx.fillStyle = '#d93a3a'; ctx.beginPath(); ctx.arc(b.x + b.w - 6, b.y + 6, 15, 0, Math.PI * 2); ctx.fill(); ctx.fillStyle = '#fff'; ctx.font = 'bold 16px monospace'; ctx.textAlign = 'center'; ctx.textBaseline = 'middle'; ctx.fillText(n > 99 ? '99' : String(n), b.x + b.w - 6, b.y + 7); }
   ctx.restore();
@@ -3526,7 +3633,7 @@ const achTop = id => { const d = ACH_BY[id]; return !!d && achTier(id) >= (d.ste
 const ACH_GEAR_BY = Object.fromEntries(ACH_GEAR.map(([k, v, id]) => [k + ':' + v, id]));
 function achUnlocked(kind, key) {
   if (kind === 'gear') { const id = ACH_GEAR_BY[key]; return !id || achTop(id); }
-  if (kind === 'celeb') { const m = CELEB_MOVES[key]; return !m || !m.ach || achHas(m.ach); }
+  if (kind === 'celeb') { const m = CELEB_MOVES[key], d = m && ACH_BY[m.ach]; return !m || !m.ach || achTop(m.ach) || (!!d && !!d.rwAny && achHas(m.ach)); }
   return true;
 }
 function achGearLocked(k, v) {
@@ -3588,7 +3695,7 @@ const upgBtn = i => UPG_BTNS[i] || (UPG_BTNS[i] = { x: 1000, y: 138 + i * ATTR_R
 const UPG_FX = { pulse: 1.4, glow: 14, pop: 0.45, float: 0.9, rise: 46, badge: 2.5 };
 const UPG_POPS = [];   // { p, i, box, at }: upgrades just spent (pop on the new box + floating +1)
 const upgradeSfx = () => playSfx('audio/upgrade.mp3', 0.7, 3000, 250);   // any upgrade: a player's +1, a coach's trait / ability, more cap
-const coachUpgReady = (c, team) => team === MATCH.you && !!season && !exhibition && !tut && (c.hc ? !career.hcMain : unlOn('book') && ((c.stars >= 5 && !c.trait2) || traitUpReady(c)));   // (coordinator upgrades show only once PLAYBOOKS unlocks: 'Coordinators learn traits too')   // (head coach: no main ability equipped yet)
+const coachUpgReady = (c, team) => team === MATCH.you && !!season && !pcrOn() && !exhibition && !tut && (c.hc ? !career.hcMain : unlOn('book') && ((c.stars >= 5 && !c.trait2) || traitUpReady(c)));   // (coordinator upgrades show only once PLAYBOOKS unlocks: 'Coordinators learn traits too')   // (head coach: no main ability equipped yet)
 const upgPulse = () => 0.5 + 0.5 * Math.sin(performance.now() / 1000 * UPG_FX.pulse * Math.PI * 2);
 function upgGlowBtn(i, bb) {   // soft green glow behind a ready +1 (drawn before the button; bb = another screen's + button)
   const b = bb || upgBtn(i), k = upgPulse();
@@ -3603,6 +3710,7 @@ function upgGain(p, xp) {   // true if this earned him a new upgrade
   upgCash(p);
   const had = p.upg || 0;
   p.xp = (p.xp || 0) + xp * UPG.xpK;   // (xpK: 60% less XP per game)
+  if (p.me && typeof pcr !== 'undefined' && pcr) pcr.xpT = (pcr.xpT || 0) + xp * UPG.xpK;   // (BOOKWORM: every XP a Career earns)
   for (let g = 0; g < 20 && upgRoom(p) > 0 && p.xp >= upgCost(p); g++) { p.xp -= upgCost(p); p.upg = (p.upg || 0) + 1; }
   if (upgRoom(p) <= 0 && p.xp > 0 && xpcOn()) { xpBankAdd(p.xp); p.xp = 0; }   // (at his ceiling: his spare XP goes to the team's XP bank, x XPC.rate)
   return (p.upg || 0) > had;
@@ -7517,8 +7625,9 @@ function wsdRenameAll(k, ren) {   // a renamed man keeps what was keyed by his n
     if (krTags[k] === a) krTags[k] = b;
     if (a in TR_TAGS) { TR_TAGS[b] = TR_TAGS[a]; delete TR_TAGS[a]; }
     const bat = career && career.prac && career.prac.bat; if (Array.isArray(bat)) for (const x of bat) { if (x.a === a) x.a = b; if (x.b === a) x.b = b; }
-    for (const h of HOF) if (h && h.team === k && h.p && h.p.name === a) h.p.name = b;
+    for (const h of HOF) if (h && h.p && h.p.name === a) h.p.name = b;
   }
+  if (ren.length) bigSave(pstKey(HOF_KEY), HOF);   // (the renamed cards kept)
   if (ren.length) try { localStorage.setItem(KR_KEY, JSON.stringify(krTags)); localStorage.setItem(TR_TAG_KEY, JSON.stringify(TR_TAGS)); } catch (e) {}
 }
 // BACK with unsaved changes asks first: SAVE & EXIT / DISCARD / KEEP EDITING (card, binder, shoebox)

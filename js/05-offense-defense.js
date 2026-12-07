@@ -170,6 +170,13 @@ const REL_POSE = {
   sink:     () => ({ ty: 2.4, R: 0.12, sy: 0.96 }),
   shoulder: (k, L) => ({ R: 0.14, sx: 0.85 }),   // (the head turns sideways: see headFakeTurn in drawPlayer)
   nod:      k => ({ R: 0.34 * Math.sin(Math.PI * Math.min(1, k * 2)), ty: 1 }),
+  // a Career receiver's hands (pcrRrQ / pcrRrPush / pcrRrStep): swat = the near forearm chops down across the hand on him, lost = it lands on a locked
+  // arm and his shoulder is tugged back, pop = the bent forearm's short pop at chest height, push = the arm locked straight out, reroute = leaning into the jam
+  swat:     k => ({ R: 0.08, arms: [[-1, -10.5, -1.2 + 2.6 * smooth01(Math.min(1, k * 2.2)), 0.5], [2, -9, 0.4, -0.3]] }),
+  swatLost: k => ({ R: -0.18 * Math.sin(Math.PI * Math.min(1, k * 1.4)), tx: -1 * Math.sin(Math.PI * k), arms: [[-1, -10.5, -1.2 + 1.4 * smooth01(Math.min(1, k * 2)), 0.5], [2, -9, 0.4, -0.3]] }),
+  pop:      k => ({ R: 0.1, arms: [[2, -10, 0.6 - 0.8 * Math.sin(Math.PI * Math.min(1, k * 1.6)), 1.3], [-1, -10.5, 1.6, 0.6]] }),
+  push:     k => ({ R: 0.22 * smooth01(Math.min(1, k * 2)), arms: [[2, -10, -0.15, 0.05 + 1.1 * (1 - smooth01(Math.min(1, k * 2.5)))], [-1, -10.5, 1.4, 0.6]] }),
+  reroute:  (k, L) => ({ R: 0.2, sx: 0.9, ty: 0.9 * L, legs: [[-4, 0.4, 0.2], [3, -0.4, 0.2]], arms: [[2, -10, -0.4, 0.9], [-1, -10.5, -0.2, 0.9]] }),
 };
 const rpt = (p, a) => (p && p.grp && RATING_AVG[p.grp] && RATING_AVG[p.grp][a] != null ? RATING_AVG[p.grp][a] : 9) + rz(p, a) * RATING.spread;   // rating points (1-15 scale)
 const sellK = r => Math.max(SELL.min, Math.min(SELL.max, rm(r, 'agi', SELL.agi) * rm(r, 'awr', SELL.awr) * rm(r, 'spd', SELL.spd) * (xfOn(r, 'stepAhead') ? SELL.xf : 1)) * (xfOn(r, 'doubleDutch') ? ABIL_FX.doubleDutch : 1));   // (Double Dutch: every DB bites on his first move)
@@ -271,7 +278,7 @@ function relStep(r, dt) {
   }
   if (st[4] === 'stutter') noteBreak(r, 'chop', true);
   if (st[4] === 'hands' && R.d && dist(r, R.d) < 2 * YD) r.jamFightOn = R.d;
-  if (st[5] && !R.decided && R.t >= st[0] * 0.7) relDecide(r);
+  if (st[5] && !R.decided && R.t >= st[0] * 0.7 && !(R.uw > clock)) relDecide(r);   // (uw: a Career receiver's E combo may still change the move: pcrRrRel)
   if (R.done) return;
   if (R.t >= st[0]) { R.i++; R.t = 0; if (R.i >= R.m.steps.length) { R.done = true; if (!R.decided) relDecide(r); } }
 }
@@ -291,23 +298,25 @@ function routeTech(r, bc, dt) {
   // head & shoulder fake the other way before a breaking cut (double moves sell their own way)
   if (!T.fake && !dbl && bc < 0.85 && Math.abs(lat) > 1.5 * YD && toB < TOP.fake.yd) {
     T.fake = true;
-    if (Math.random() < skill(TOP.fake)) {
-      setRelFx(r, 'shoulder', 0.3, -Math.sign(lat));
-      const d = coverMan(r, 4);
-      if (d && Math.random() < TOP.fake.odds * biteMult(d) * sellK(r) * (d.attacked ? REL.attackBite : 1) / rm(d, 'cov', A5.cov.sell) * (abilOn(d, 'filmStudy') ? ABIL_FX.filmStudy : 1)) {
-        d.biteUntil = clock + TOP.fake.bite * sellK(r) / cpuDK(d, 'dbRec'); d.biteV = { x: 0, y: -Math.sign(lat) * d.top * 0.5 };
-      }
-    }
+    if (Math.random() < skill(TOP.fake)) topFake(r, -Math.sign(lat));
   }
   // stutter at the top of a vertical break (post / corner): choppy steps freeze the man on him
   if (!T.stut && !dbl && nx[0] - pt[0] > 3 * YL && Math.abs(lat) > 1.5 * YD && toB < TOP.stutter.yd) {
     T.stut = true;
-    if (Math.random() < skill(TOP.stutter)) {
-      r.chatterUntil = clock + TOP.stutter.t; setRelFx(r, 'stutter', TOP.stutter.t);
-      const d = coverMan(r, 6);
-      if (d && Math.random() < TOP.stutter.odds * sellK(r) / rm(d, 'cov', A5.cov.sell) * (abilOn(d, 'filmStudy') ? ABIL_FX.filmStudy : 1)) sellStumble(d, r);
-    }
+    if (Math.random() < skill(TOP.stutter)) topStutter(r);
   }
+}
+function topFake(r, side) {   // the head & shoulder fake toward world side (+1 / -1 y): the man on him may bite that way (routeTech; a Career receiver's E fake)
+  setRelFx(r, 'shoulder', 0.3, side);
+  const d = coverMan(r, 4);
+  if (d && Math.random() < TOP.fake.odds * biteMult(d) * sellK(r) * (d.attacked ? REL.attackBite : 1) / rm(d, 'cov', A5.cov.sell) * (abilOn(d, 'filmStudy') ? ABIL_FX.filmStudy : 1)) {
+    d.biteUntil = clock + TOP.fake.bite * sellK(r) / cpuDK(d, 'dbRec'); d.biteV = { x: 0, y: side * d.top * 0.5 };
+  }
+}
+function topStutter(r) {   // choppy steps at the top: the man on him may freeze (routeTech; a Career receiver's E with no break left)
+  r.chatterUntil = clock + TOP.stutter.t; setRelFx(r, 'stutter', TOP.stutter.t);
+  const d = coverMan(r, 6);
+  if (d && Math.random() < TOP.stutter.odds * sellK(r) / rm(d, 'cov', A5.cov.sell) * (abilOn(d, 'filmStudy') ? ABIL_FX.filmStudy : 1)) sellStumble(d, r);
 }
 // stack the defender: on a long stem he works onto the deep man's line so the man can't see the break (eases back off it near the break)
 function stackDrift(r, lx, ly) {
@@ -409,6 +418,21 @@ function sellCut(r) {
   }
 }
 
+// one break of a route, run at (nx, ny) next: the plant, the speed it sheds and the slow re-accel, the sell rolls, the cut look. runRoute's breaks and a
+// Career receiver's hand-made technique cuts (pcrRrCut) both come here. sq > 0 = squeezed by the man on his hip: x (1 + sq) the loss, no sell
+function routeCut(r, cos, nx, ny, BK, sq) {
+  if (BK && BK.plant && cos < 0.5 && (cos > -0.5 || r.speed < 2 * YD)) r.hd = Math.atan2(ny - r.y, nx - r.x);   // (a square / stop / pivot break is planted, not swung)
+  if (cos < 0.5) {
+    // the sharper the break, the more speed he sheds (slots lose less), and he's slow to get back up to speed
+    // (chop steps coming in already bled some of it: he ends up no slower than the cut alone would leave him)
+    const sharp = Math.min(1, (0.5 - cos) / 1.5), pk = pcrBrkK(r);   // (pk: a CAREER receiver's timed cut keeps more of his speed)
+    const after = (r.chopFrom ?? r.speed) * (1 - (1 - (r.cut || CUT_SLOW)) * (abilOn(r, 'cleanBreaks') ? ABIL_FX.cleanBreaks : 1) * (0.5 + 0.5 * sharp) * 1.15 * (1 + WXF.cut * wxP()) * (r.rtK ?? 1) * (BK ? BK.keep : 1) * pk * (sq ? 1 + sq : 1));   // (slick field: more speed lost on the break)   // (agility keeps speed out of the cut)
+    r.speed = Math.min(r.speed, after);
+    r.cutUntil = clock + CUT_REACCEL.base + CUT_REACCEL.sharp * sharp * (BK ? BK.keep : 1) * pk;
+    if (!sq) sellCut(r);
+  }
+  if (cos < Math.cos(CUT_ANIM.plantAngle)) noteBreak(r, cos < Math.cos(CUT_ANIM.chopAngle) ? 'chop' : 'plant', true);
+}
 function settleStep(r, tx, ty, step) {
   const dx = tx - r.x, dy = ty - r.y, d = Math.hypot(dx, dy);
   if (d <= step) { r.x = tx; r.y = ty; return true; }
@@ -428,7 +452,7 @@ function runRoute(r, dt) {
   // he needs a beat to see the QB's on the move (and the scramble has to last) before he breaks off to help
   if (!scrambling) qb.scrambleAt = null; else if (qb.scrambleAt == null) qb.scrambleAt = clock;
   if (r.scrReact == null) r.scrReact = (SCRAMBLE_DRILL.react[0] + Math.random() * (SCRAMBLE_DRILL.react[1] - SCRAMBLE_DRILL.react[0])) / (r === rb ? rbVis(RB_VISION.catchK) : 1);
-  const seen = scrambling && clock - qb.scrambleAt >= r.scrReact && clock - r.pathDoneAt >= r.scrReact * 0.5;
+  const seen = scrambling && clock - qb.scrambleAt >= r.scrReact * pcrPtReact(r) && clock - r.pathDoneAt >= r.scrReact * 0.5;   // (pcrPtReact: a QB Career's receivers who trust him break back sooner)
   if (state === 'drop' || state === 'pocket') qsAdjust(r, dt);   // (he reads his QB, QB_SYNC)
   if (seen && routeDone && SCRAMBLE_DRILL.on) {
     if (r.qsFz && oxLive() && false) { r.speed = 0; return; }   // (a low-awareness man freezes)
@@ -485,18 +509,7 @@ function runRoute(r, dt) {
       if (r.route.chatter && r.leg === 1) r.chatterUntil = clock + r.route.chatter;
       const next = r.leg < r.path.length ? r.path[r.leg] : null;
       if (next) {
-        const cos = bc;
-        if (BK && BK.plant && cos < 0.5 && (cos > -0.5 || r.speed < 2 * YD)) r.hd = Math.atan2(next[1] - r.y, next[0] - r.x);   // (a square / stop / pivot break is planted, not swung)
-        if (cos < 0.5) {
-          // the sharper the break, the more speed he sheds (slots lose less), and he's slow to get back up to speed
-          // (chop steps coming in already bled some of it: he ends up no slower than the cut alone would leave him)
-          const sharp = Math.min(1, (0.5 - cos) / 1.5), pk = pcrBrkK(r);   // (pk: a CAREER receiver's timed cut keeps more of his speed)
-          const after = (r.chopFrom ?? r.speed) * (1 - (1 - (r.cut || CUT_SLOW)) * (abilOn(r, 'cleanBreaks') ? ABIL_FX.cleanBreaks : 1) * (0.5 + 0.5 * sharp) * 1.15 * (1 + WXF.cut * wxP()) * (r.rtK ?? 1) * (BK ? BK.keep : 1) * pk);   // (slick field: more speed lost on the break)   // (agility keeps speed out of the cut)
-          r.speed = Math.min(r.speed, after);
-          r.cutUntil = clock + CUT_REACCEL.base + CUT_REACCEL.sharp * sharp * (BK ? BK.keep : 1) * pk;
-          sellCut(r);
-        }
-        if (cos < Math.cos(CUT_ANIM.plantAngle)) noteBreak(r, cos < Math.cos(CUT_ANIM.chopAngle) ? 'chop' : 'plant', true);
+        routeCut(r, bc, next[0], next[1], BK, 0);
         if (r === rb && abilOn(r, 'texasTwoStep')) for (const d of back7) if (d.man === r && d.role === 'LB' && !udCtl(d) && !(d.biteUntil > clock)) { d.biteUntil = clock + ABIL_FX.texasTwoStep; d.biteV = { x: 0, y: -Math.sign(r.vy || 1) * d.top * 0.5 }; }   // (Texas Two-Step: a free step on the backer out of his break)
       } else if (r.route.stop) r.speed = 0;
       r.chopFrom = null;
@@ -805,6 +818,15 @@ function ballOrSpot(p, x, y) {
   const k = Math.min(bd, BALL_MEET.step * YD) / bd;
   return { x: x + dx * k, y: Math.max(Y_MIN + 4, Math.min(Y_MAX - 4, y + dy * k)) };
 }
+// a route runner's top speed while the defense has hands on him: jammed / hand-fought / stumbling (Infinity = free). One rule for the route code and a
+// steered Career receiver (pcrRrStep's steer top), so the defense's hands slow him the same whoever drives
+function wrCapTop(r, jammed, fighting) {
+  let c = Infinity;
+  if (r.falterUntil && !r.hasBall && r !== runner && clock < r.falterUntil) c = JAM.stumSpeed * WR_TOP;
+  if (jammed) c = Math.min(c, JAM.slow * WR_TOP);
+  else if (fighting) c = Math.min(c, (r.pos === 'SLOT' ? HANDFIGHT.slot : HANDFIGHT.slow) * WR_TOP);
+  return c;
+}
 function updateReceiver(r, dt) {
   if (state !== 'flight') { r.missK = null; r.settling = false; r.stopT = 0; }
   if (r.action) return updateAction(r, dt);
@@ -817,7 +839,7 @@ function updateReceiver(r, dt) {
     // corners are the best press players; slots slip jams quicker; the right release (climb / chip avoidance) dodges most of them
     if (d && Math.random() < Math.min(1, 1 / rm(r, 'agi', 'jamEvade')) * (r.rel && r.rel.good ? REL.zoneJam : 1)) landJam(r, d);
   }
-  if (clock < (r.jamUntil || 0) && (state === 'drop' || state === 'pocket') && r.jammer && r.ripTries < RIP.tries && clock >= r.ripAt) {
+  if (clock < (r.jamUntil || 0) && (state === 'drop' || state === 'pocket') && r.jammer && r.ripTries < RIP.tries && clock >= r.ripAt && !pcrRrMe(r)) {   // (a Career receiver rips on his own E: pcrRrRip)
     // a jammed receiver fights to get off it: a rip (swim) through the jammer's hands, a couple of tries while he's held
     r.ripTries++; r.ripAt = clock + RIP.gap;
     if (Math.random() < Math.min(RIP.max, RIP.base * rm(r, 'str', 'jam') * rm(r, 'agi', 'jamEvade') / (rm(r.jammer, 'str', 'jam') * jamBody(r, r.jammer)))) {
@@ -849,8 +871,8 @@ function updateReceiver(r, dt) {
   r.jamFightOn = jammed && r.jammer ? r.jammer : (state === 'drop' || state === 'pocket') && !r.action ? back7.find(d => (d.fightOn === r || (d.man === r && r.handfight)) && dist(d, r) < 1.7 * YD) || null : null;
   const fighting = r.handfight;
   r.handfight = false;
-  if (jammed) r.speed = Math.min(r.speed, JAM.slow * WR_TOP);
-  else if (fighting) r.speed = Math.min(r.speed, (r.pos === 'SLOT' ? HANDFIGHT.slot : HANDFIGHT.slow) * WR_TOP);
+  const cap = wrCapTop(r, jammed, fighting && !(clock < PRR.hfT && pcrRrMe(r)));   // (a Career receiver who swatted the hand off runs free of it: pcrRrQ)
+  if (cap < r.speed) r.speed = cap;
   // chip and release (protCall): the tight end bumps the end on his side, then gets into his route
   if (r.chip && (state === 'drop' || state === 'pocket') && clock < r.chip.until) {
     const d = r.chip.d;
@@ -863,7 +885,7 @@ function updateReceiver(r, dt) {
     clampField(r); setVelocity(r, px, py, dt); r.face = 1; r.moving = true;
     return;
   }
-  if (pcrWrSteer(r, dt)) { clampField(r); setVelocity(r, px, py, dt); r.moving = true; return; }   // (CAREER: your receiver while you steer him)
+  if (pcrRrStep(r, dt, cap)) { clampField(r); setVelocity(r, px, py, dt); r.moving = true; return; }   // (CAREER: your receiver while you steer him, or his own release / cut)
   if (PCR_WR_ST === r) pcrWrResume(r);
   // the release off the line (picked at the snap; its footwork runs until it's done, then the route)
   if ((state === 'drop' || state === 'pocket') && r !== rb && r.route && r.path && r.path.length && !r.teBlock) {
@@ -878,7 +900,7 @@ function updateReceiver(r, dt) {
   }
 
   if (r === tgt && state === 'flight' && (keys.ShiftLeft || keys.ShiftRight || keys.KeyA)) r.runCatch = true;   // Shift held as it's thrown counts too
-  const steerDir = arrowDir(), step = r.speed * dt;
+  const steerDir = arrowDir() || (r === tgt && state === 'flight' && pcrWrAny() && r.src === pcrMe() ? dirFrom(keys.KeyW, keys.KeyS, keys.KeyA, keys.KeyD) : null), step = r.speed * dt;   // (a Career receiver: the direction he holds keeps steering him with the ball in the air, as before the throw; a fresh press is still its catch move)
   const pf = r.face; let holdFace = false;   // (settled under the ball: tiny creeping steps must not flip which way he faces)
   const picker = back7.find(d => d.hasBall);
   if (r === tgt && state === 'flight' && steerDir) {
@@ -2406,7 +2428,7 @@ function flagRoute() {
 // 4 roughing shove, 5 a jump early / into his man, 6 an early tackle on a route, 7 a jersey grab on a route; his man: 8 held (ripping an arm free), 9 shoved / grabbed (arms flung out)),
 // p.penS severity 0-1 (how big the look is), p.penL s left of p.penD, p.penDx / penDy = world offset to his man (kept up to date by penLookTick from PEN_V, never stored on him)
 function penTape(x, y) { if (rec && !rec.replaying) { rec.flagBig = true; (rec.flags || (rec.flags = [])).push({ x, y, t: rec.t || 0 }); } }   // a flagged play is a BIG PLAY: its replay pushes in on each foul (flagCam, 02)
-const PEN_LK = { pphold: 1, hold: 1, dpi: 2, opi: 3, rough: 4, false: 5, offside: 5, encroach: 5, tackle: 6, grab: 7, guilty: 10, point: 11, slow: 12 }, PEN_VK = { pphold: 8, hold: 8, opi: 9, encroach: 9, tackle: 9, dpi: 9, grab: 9 }, PEN_V = new Map();
+const PEN_LK = { pphold: 1, hold: 1, dpi: 2, opi: 3, rough: 4, false: 5, offside: 5, encroach: 5, tackle: 6, grab: 7, guilty: 10, point: 11, slow: 12, plead: 13 }, PEN_VK = { pphold: 8, hold: 8, opi: 9, encroach: 9, tackle: 9, dpi: 9, grab: 9 }, PEN_V = new Map();
 // look variants (looks only), like MV_LOOKS: kind -> [id, severity from, to, his man's reaction, fits (p, v) = this situation calls for it]; p.penV = the id (drawn in 07: arms in
 // drawPlayer's foul block, body lean / legs in PEN_POSE via poseFx). A fitting variant is picked 3 times in 4. Victim ids: rip / spun / dragged (held, K8), flung / stagger / floored / stumble (K9)
 const PEN_VARS = {
@@ -2415,12 +2437,12 @@ const PEN_VARS = {
   grab: [['waist', 0, 1, 'stumble'], ['arm', 0, 1, 'stumble'], ['jersey', 0.15, 1, 'stumble']],
   tackle: [['wrap', 0, 1, 'stumble']],
   dpi: [['armbar', 0, 0.6, 'flung'], ['early', 0.5, 1, 'stumble'], ['hookturn', 0.3, 0.9, 'spun'], ['pin', 0.2, 0.8, 'flung'], ['back', 0.6, 1, 'stumble', (p, v) => v && (v.x - p.x) * (v.vx || 0) > 0]],
-  opi: [['push', 0, 1, 'stagger'], ['pick', 0, 1, 'floored', p => Math.abs(p.vy || 0) > Math.abs(p.vx || 0)], ['pull', 0.4, 1, 'floored', p => (p.z || 0) > 0.4 * S]],
+  opi: [['push', 0, 1, 'stagger'], ['pick', 0, 1, 'floored', p => Math.abs(p.vy || 0) > Math.abs(p.vx || 0)], ['pull', 0.4, 1, 'floored', p => (p.z || 0) > 0.4 * S], ['shove', 2, 2, 'floored']],   // (shove: only a Career receiver's full extension asks for it, opiPush; never rolled)
   rough: [['shove', 0, 0.75], ['drive', 0.6, 1], ['low', 0.5, 1]],
   false: [['flinch', 0, 0.35], ['pop', 0.3, 0.75], ['lurch', 0.7, 1]],
   offside: [['timed', 0, 1], ['over', 0, 0.5]],
   encroach: [['into', 0, 1, 'flung']],
-  guilty: [['helmet', 0, 1], ['palms', 0, 1]], point: [['point', 0, 1]], slow: [['slow', 0, 1]],
+  guilty: [['helmet', 0, 1], ['palms', 0, 1]], point: [['point', 0, 1]], slow: [['slow', 0, 1]], plead: [['plead', 0, 1]],
 };
 const PEN_VKV = { rip: 8, spun: 8, dragged: 8, flung: 9, stagger: 9, floored: 9, stumble: 9 };
 function penVar(kind, s, p, v) {
@@ -2456,7 +2478,7 @@ function penLookTick(dt) {   // (update) the looks run out; his hand stays on hi
   for (const p of allPlayers()) {
     if (!p) continue;
     if (p.penJump) { const st = Math.sign(p.penJump) * Math.min(Math.abs(p.penJump), REF.pre.jumpV * YL * dt); p.x += st; p.penJump -= st; if (Math.abs(p.penJump) < 0.01) p.penJump = 0; }
-    if (p.penAf && state === 'done' && !p.action && !(p.penL > 0)) { const k = p.penAf; p.penAf = 0; penLook(p, k === 1 ? 'guilty' : k === 3 ? 'slow' : 'point', null, 0.6); p.penDx = p.penFx - p.x; p.penDy = p.penFy - p.y; }
+    if (p.penAf && state === 'done' && !p.action && !(p.penL > 0)) { const k = p.penAf; p.penAf = 0; penLook(p, k === 1 ? 'guilty' : k === 3 ? 'slow' : k === 4 ? 'plead' : 'point', null, 0.6); p.penDx = p.penFx - p.x; p.penDy = p.penFy - p.y; }
     if (!(p.penL > 0)) continue;
     p.penL -= dt; const v = PEN_V.get(p);
     if (p.penL <= 0 || (p.action && p.penK !== 5)) { p.penL = 0; p.penK = 0; PEN_V.delete(p); } else if (v) { p.penDx = v.x - p.x; p.penDy = v.y - p.y; }
@@ -2464,6 +2486,23 @@ function penLookTick(dt) {   // (update) the looks run out; his hand stays on hi
 }
 // the pass in the air (updateFlight): a defender running into the target before the ball gets there (DPI), the target shoving off at the catch (OPI),
 // a rusher who gets to the QB well after the ball is gone and finishes the hit (roughing; he can pull up instead)
+// a Career receiver's push-off with the ball in the air (pcrRrPush): the second way into his OPI beside userInto. big = the full extension (the shove
+// look, called at the normal OPI odds); the forearm is the push look, flagged only at PCR.rr.pop.call. True = flagged
+function opiPush(r, d, big) {
+  if (!flagsOn() || (rec && rec.replaying) || r.opiPid === runPid) return false;
+  r.opiPid = runPid;
+  const x = (d.x + r.x) / 2, y = (d.y + r.y) / 2;
+  let f;
+  if (big) { penLook(r, 'opi', d, 0.8, 'shove'); f = flagCall('opi', r, x, y, { odds: REF.opi.odds, v: d, looked: true }); }
+  else if (Math.random() >= PCR.rr.pop.call) return false;
+  else { penLook(r, 'opi', d, 0.8, 'shove'); f = flagCall('opi', r, x, y, { foul: true, v: d, looked: true }); }
+  if (f) {   // the man he shoved pleads with the nearest official at the whistle: palms up toward him (penLookTick's after-look 4)
+    d.penAf = 4;
+    const i = typeof SL !== 'undefined' && SL.cast && SL.cast.rf ? refNearest(d.x, d.y) : -1;
+    if (i >= 0) { const a = refAt(i); d.penFx = a.x; d.penFy = a.y; }
+  }
+  return f;
+}
 function flagFlight(rem) {
   if (!flagsOn() || !tgt || (rec && rec.replaying)) return;
   const D = REF.dpi, O = REF.opi, R = REF.rough, fd = REF.force;
@@ -2895,7 +2934,7 @@ function rushFitIn(m, r, b) {
 }
 function rushShedFit(m, r, b) {   // s added to his shed time by how well the move suits the matchup
   const sk = rushSeen(m, r);
-  return -RUSH2.fitK * Math.max(-1, Math.min(1, rushSize(m, r, b) - 1)) + (sk < 1 ? RUSH2.offShed : sk > 1 ? -RUSH2.offShed : 0);
+  return -RUSH2.fitK * Math.max(-1, Math.min(1, rushSize(m, r, b) - 1)) + (sk < 1 ? RUSH2.offShed : sk > 1 ? -RUSH2.offShed : 0) + pcrPtLineS();   // (pcrPtLineS: a QB Career's line trust)
 }
 function rushPickIn(r, b, only, from) {   // weighted pick over his types (only = one type); from = the move being countered (its counters x off)
   const t = rushType(r), canSpd = r.role === 'DE' || r.edge;
@@ -4214,7 +4253,7 @@ function bpPhase(d, remaining) {
   return inPh ? 1 : 0;
 }
 // the catch: his try's odds by where he is (i 0 = pick, 1 = breakup); 1 when off or not read this play
-function bpMul(d, i) { return d && d.bpP === runPid && d.bpK && dfxLive() ? BALL_PHASE[d.bpK][i] : 1; }
+function bpMul(d, i) { return (d && d.bpP === runPid && d.bpK && dfxLive() ? BALL_PHASE[d.bpK][i] : 1) * pcrPushK(d); }   // (pcrPushK: a Career receiver's push-off took this man out of the contest)
 // QB_EYES: his guess at where your QB's aim points (d.qeX / qeY, trust d.qeW 0-1, for play d.qeP). Live only while he looks at the QB in a drop /
 // pocket with an aim set, not past the line, not rolling out / looking to run, never for the computer's QB. No Math.random: the offset comes from the play +
 // his number. True = the guess is usable this frame
@@ -4293,6 +4332,7 @@ function rrSnap() {
 function rrTick(d) {
   if (d.rrP !== runPid || udCtl(d) || !dfxLive() || !(state === 'drop' || state === 'pocket')) return 0;
   const T = ROUTE_READ, r = rrRec(d.rrRi); if (!r || r.hasBall) return 0;
+  if (r.offRoute === runPid) { d.rrK = 0; return 0; }   // (he left his route: a steered Career receiver's legs never reach the break, so there is no route to read; the cover man plays the man)
   if (!d.rrL) { if (r.leg > 0 || r.x - d.rrS >= d.rrT * Math.max(YL, d.rrE - d.rrS)) d.rrL = 1; else return 0; }
   if (!d.rrK) return 0;
   const past = !d.rrOk && d.rrI < 0 ? r.x > d.rrX + T.near * YL : r.leg > d.rrI;
@@ -5074,6 +5114,7 @@ function tackleMiss(c, d, juked, spun, truck) {
   if (clock - (c.jumpLandT ?? -9) < AFTER_JUMP.window) miss *= AFTER_JUMP.miss;   // just landed from a leap: no base to break it
   if (c.sprint) miss *= SPRINT_BREAK;
   if (c === qb) miss *= 0.7;                 // QBs aren't built to run through people
+  if (c.team === 'def') miss *= DEF_CARRY.miss;   // a defender returning a turnover isn't a ball carrier
   // a back hitting the hole on a run, near the line, runs through arm tackles in the trash
   if (c === rb && isRunPlay && c.x < los + INSIDE_BREAK.depth * YL) miss = Math.max(miss * INSIDE_BREAK.mult, INSIDE_BREAK.min);
   if (rel < -0.3) miss *= BEHIND_MISS;       // from behind there's nothing to juke or truck

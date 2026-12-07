@@ -4864,7 +4864,8 @@ const KEYBINDS = [
   ['Click a receiver', 'Before the snap: hot route (cycles his route; 1-3 men a play, by QB awareness)'],
   ['F (career)', 'A career receiver: CALL FOR IT before the snap (uses by coach trust)'],
   ['SPACE (career)', 'A career receiver: READY, the QB snaps it now'],
-  ['E (career)', 'A career receiver: right after the snap = release off the line, at the break = a sharp cut'],
+  ['E + direction (career)', 'A career receiver\'s technique. Off the line: E + downfield = speed / attack, + side = slip, side then other side = jab / cross-face, three sides = diamond, downfield then back = rocker, in contact: swim / rip / club, E alone = the release the look wants. On the route: E + a turn = a sharp cut (speed cut / plant / stop by the angle), side then other side = fake, back then downfield = stop & go, side then downfield = out & up, E alone = your route\'s next break. Jammed: E + side / diagonal / downfield = swim / rip / club off it'],
+  ['Q (career)', 'A career receiver before the ball: HAND FIGHT a hand on you. Ball in the air to you: tap = forearm push-off (rarely flagged), hold = full extension (gets flagged as pass interference)'],
   ['R (career)', 'A career receiver with enough coach trust: change your own route before the snap'],
   ['B / FIELD GOAL button', 'Before the snap: kick a field goal (any down, in range). With the kick unit lined up: GO FOR IT puts your play back'],
   ['P / PUNT button', 'Before the snap on 4th down: punt'],
@@ -5467,7 +5468,7 @@ function draw() {
   if (tut && !paused) drawTutorial();
   if (oo && !paused && !(rec && rec.replaying)) drawOO();
   replayTipDraw();   // (the first replay's control notes)
-  if (PDR && !paused && !(rec && rec.replaying)) { pracDrillHud(); pracDrillFb(); }   // (a practice drill's whiteboard strip + the last rep's feedback, 12)
+  if (PDR && !paused && !(rec && rec.replaying)) { pracDrillHud(); pracDrillFb(); pcbHud(); }   // (a practice drill's whiteboard strip + the last rep's feedback, 12)
   if (celT && !paused && !(rec && rec.replaying)) drawCelT();   // (test mode: the celebration panel)
   if (devOn() && DEV.at && !paused && !(rec && rec.replaying)) DEV.atDraw();   // (dev build: the field animation test panel)
   if (injuryShowing() && !paused) drawInjuryCall();

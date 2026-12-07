@@ -336,7 +336,7 @@ function arcFire(arc, stage, r) {
   if (st.end) { arc.end = true; arc.endYr = yr; if (!arc.p.team) { P.cool[arc.p.n] = yr; if (arc.o) P.cool[arc.o.n] = yr; } if (P.pins.includes(arc.id)) postKeepsake(arc, st); P.pins = P.pins.filter(x => x !== arc.id); }
   else arc.at = postClock() + rInt(r, ...(st.wait || [2, 4]));
   let ask = false;
-  if (!st.end && st.ask && mine && !P.ev && postClock() - P.lastEv >= POST.eventGap) {   // the stage asks you: the week's one interactive item
+  if (!st.end && st.ask && mine && !P.ev && !pcrOn() && postClock() - P.lastEv >= POST.eventGap) {   // the stage asks you: the week's one interactive item (never in a CAREER: the Post's questions are the coach's)
     P.ev = { id: 'arc:' + arc.id, arc: arc.id, stage, slots: { ...sl, star: arc.p.team ? '' : arc.p.n }, yr, wk: postWeek(), star: arc.p.team ? null : arc.p.n, o: arc.o ? arc.o.n : null, verb: st.ask.verb || 'tab', born: postBuilding };
     P.lastEv = postClock(); ask = true;
   }
@@ -386,7 +386,7 @@ function postArcs(r, off) {   // advance due arcs, maybe start a new one; return
 }
 // ---- events ----
 function postEventMake(id, arc, r) {
-  if (pcrOn()) return false;   // (a CAREER: the Post's decisions are the coach's; your own come from PCR_EVENTS, never two in a week)
+  if (pcrOn()) return false;   // (a CAREER: never the coach's decisions; the player's own come from pcrPressRoll)
   const P = postS(), e = EVENTS.find(x => x.id === id); if (!e) return false;
   const me = season.team, slots = {}, pr = career.prac ? career.prac : prac();
   if (pr && pr.tr) { slots.toff = pr.tr.off.name; slots.tdef = pr.tr.def.name; }
@@ -408,6 +408,7 @@ function postEventMake(id, arc, r) {
   return true;
 }
 function postEventRoll(r) {
+  if (pcrOn()) { pcrPressRoll(r); return; }   // (a CAREER: the press asks the player, PCR_PRESS)
   const P = postS(); if (P.ev || postClock() - P.lastEv < POST.eventGap || r() >= POST.eventOdds) return;
   const cand = EVENTS.filter(e => e.w > 0);
   for (let t = 0; t < 4; t++) { const e = rWeighted(r, cand, x => x.w); if (e && postEventMake(e.id, null, r)) return; }
@@ -423,6 +424,7 @@ function postFx(list, E, r, out) {   // the effects of a choice; returns true if
     if (f[0] === 'promise') { postS().promise = { sz: f[1], yr: LEAGUE.year, wk: season.week, w: f[2] || '' }; say('The next game settles it.'); continue; }
     if (f[0] === 'talks') { if (star && star.team === season.team && contractsOn() && conPlOpen()) { postTalks = star.p; say("Talks move to the front office."); } continue; }
     if (f[0] === 'quote') { postS().quote = { t: f[1], by: coachName() }; continue; }
+    if (f[0] === 'pcr') { pcrPressFx(f[1], E, say); continue; }   // (a Career answer's effects)
     if (f[0] === 'coins') { LEAGUE.coins = Math.max(0, LEAGUE.coins + f[1]); say(`${f[1] < 0 ? 'It cost you' : 'You gained'} ${Math.abs(f[1])} credits.`); }
     else if (f[0] === 'morale') { moraleShiftAll(f[1]); say(`Team morale ${f[1] >= 0 ? 'rose' : 'fell'} (${sg(f[1])}).`); }
     else if (f[0] === 'fans') { LEAGUE.fans = cl1(LEAGUE.fans + f[1]); say(`The fans ${f[1] >= 0 ? 'liked it' : 'were not happy'} (${sg(Math.round(f[1] * 100))}%).`); }
@@ -443,6 +445,7 @@ function postItemDef(E) {   // { title, body, opts, verb, cat, arc } or null
     const h = a.hist.find(x => x.st === E.stage) || a.hist[a.hist.length - 1];
     return { title: h ? h.h : d.name, body: st.ask.q, opts: st.ask.opts, verb: st.ask.verb || 'tab', cat: st.ask.cat || d.cat || 'news', arc: a, hl: st.ask.hl, who: st.ask.who, nm: d.name };
   }
+  if (E.pcr) return pcrPressDef(E);
   const d = EVENTS.find(x => x.id === E.id); if (!d) return null;
   return { title: d.title, body: d.body, opts: d.opts, verb: d.verb || 'tab', cat: d.cat || 'news', hl: d.hl, who: d.who };
 }
@@ -460,7 +463,7 @@ function postAnswer(E, o, opt = {}) {
   const bars = postBarDiff(before, postBarSnap(E)), title = postFill(D.title, E.slots), lab = postFill(o.l, E.slots);
   const say = showOutcomes() ? out : out.filter(t => !/^You gained|XP went into the bank/.test(t)).map(t => t.replace(/\s*\([+-]?[\d.]+%?\)/g, ''));   // (no numbers in the follow-up unless the extra tools are on)
   const txt = o.t ? postFill(o.t, E.slots) : (good ? 'It worked out for you.' : 'It did not go your way.') + (say.length ? ' ' + say.join(' ') : '');
-  const coach = career.last ? 'Coach ' + career.last : coachName(), chose = opt.auto ? (opt.arc ? `${coach} never weighed in, so the story ran its own course.` : `${coach} never weighed in, so it was decided for the team.`) : `${coach} chose to ${postSay(o, E)}.`;
+  const car = pcrOn() && pcrMe(), coach = car ? car.short || car.name : career.last ? 'Coach ' + career.last : coachName(), chose = opt.auto ? (opt.arc ? `${coach} never weighed in, so the story ran its own course.` : `${coach} never weighed in, so it was decided for the team.`) : `${coach} chose to ${postSay(o, E)}.`;
   if (D.verb === 'press' && !opt.auto) P.quote = { t: postFill(o.q || o.l, E.slots), by: coach };   // (your answer is next issue's pull quote)
   if (D.arc) {
     const a = D.arc, h = a.hist.find(x => x.st === E.stage) || a.hist[a.hist.length - 1];
@@ -709,6 +712,7 @@ function pcChipList(o, E) {
     else if (f[0] === 'promise') L.push({ d: true, t: 'NEXT GAME' });
     else if (f[0] === 'sign') L.push({ a: 1, t: 'SIGNS' });
     else if (f[0] === 'talks') L.push({ a: 0, t: 'TALKS' });
+    else if (f[0] === 'pcr') pcrPressChips(f[1], L);
   }
   return L;
 }
@@ -1062,7 +1066,6 @@ function postIssue(kind, g) {
   const stories = pickd.map(c => c.st);
   if (!stories.length) { const sl = { team: pTeam(me) }; stories.push(mkStory('off', 'Quiet Week Around the League', 'Not much happened, and the editors are not even sorry.', null, false)); }
   if (kind === 'wk' || kind === 'po') { try { photoAttach(stories, me); } catch (e) { console.warn('post photos', e); } } else PHOTO_PEND = [];   // (this game's pictures)
-  if (pcrOn() && pcr.td && pcr.td.post) { stories.unshift(mkStory('off', pcr.td.post.h, pcr.td.post.b, null, true)); pcr.td.post = null; }   // (a CAREER: the front office's answer to his trade demand)
   const T = seasonTable(), roll = []; const notable = [];
   for (const k of Object.keys(ROSTER)) if (NFL[k]) for (const p of ROSTER[k]) if (p.stars >= 4) notable.push([p, k]);
   for (let i = 0; i < 3 && notable.length; i++) { const [p, k] = rPick(r, notable), sl = snapSlots(snapOf(p, k), { team: pTeam(k) }); roll.push(postFill(rPick(r, RUMORS), sl)); }

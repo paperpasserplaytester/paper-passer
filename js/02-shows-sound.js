@@ -1980,7 +1980,7 @@ function pfBallAt(x0, y0, x1, y1, u, h, z0, z1, kind) {   // kind 0 spiral, 1 en
   if (kind === 1) { PFS.tb.dx = Math.cos(b.nose); PFS.tb.dy = Math.sin(b.nose); b.tumbling = PFS.tb; } else b.tumbling = null;
   ball = b; drawBallBody();
 }
-function pfHeld(m) { pfBallAt(m.x + m.face * 0.32 * YD, m.y + 0.15 * YD, m.x, m.y, 0, 0, m.armsUp ? 44 : 27, 0, 3); }
+function pfHeld(m) { if (m.armsUp) pfBallAt(m.x + figX(m, 6 * S) * m.face, m.y, m.x, m.y, 0, 0, 24, 0, 3); }   // (a tucked ball is drawPlayer's own, in his arm: pfWorld draws the men with the scene's ball tucked; only a ball held up is drawn here, at updateBall's spot)
 function pfBalls() {   // the drills' balls, from the same legs as the men
   const P = PF_PASS, L = YL, Y = YD;
   for (let i = 0; i < 2; i++) {
@@ -2062,7 +2062,9 @@ function pfWorld() {   // the world under the scene: field (its cache), stands, 
     const O = PFS.ord, cull = (W / 2 + PAD) / z + 6 * YD; O.length = 0;
     for (const m of PFS.men) if (!m.hide && Math.abs(m.x - camX) < cull) O.push(m);
     O.sort(pfByY);
+    ball = PFS.b; PFS.b.tucked = true;   // (a man with the ball carries it tucked, drawn by drawPlayer like a game's carrier; K.ball goes back below)
     for (const m of O) drawPlayer(m);
+    PFS.b.tucked = false;
     if (PFS.n) pfCerWorld(); else pfBalls();
     if (SL.on) slDrawSide(1);
     const vc = viewCenterY();
@@ -2256,7 +2258,7 @@ function pfStars(D, tau) {   // top three a team on tape strips, sliding in from
     pfTape(0, 0, 470, 108, 70 + j * 11 + c * 5);
     drawPortrait(p, -170, 44, 2.6, S.team);
     ctx.textAlign = 'left'; ctx.textBaseline = 'middle'; ctx.fillStyle = RES.line; ctx.font = 'bold 24px monospace'; ctx.fillText(p.name, -110, -22, 320);
-    ctx.fillStyle = RES.dim; ctx.font = 'bold 14px monospace'; ctx.fillText(`${hsTn(S.team)}  ${p.group}`, -110, 4, 320);
+    ctx.fillStyle = RES.dim; ctx.font = 'bold 14px monospace'; ctx.fillText(`${hsTn(S.team)}  ${p.group}${pcrTitle(p) ? '  "' + pcrTitle(p) + '"' : ''}`, -110, 4, 320);   // (a CAREER player's TITLE)
     starsRow(-110, 24, p.stars || 0, 11);
     ctx.restore();
   }

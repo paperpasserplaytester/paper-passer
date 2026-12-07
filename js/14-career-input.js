@@ -2329,10 +2329,10 @@ const dimMine = e => ONL.on ? (ONL.fromGuest ? !onlHostIsOff() : onlHostIsOff())
 let replayDrag = null;   // right-mouse drag panning the replay camera
 let replayLeft = null;   // left press in a replay: { sx, sy, moved } (moved = a drag, which does nothing)
 // a mouse presses on the way down. A finger: holding it on a button is the hover (the lift); a tap is the click (it presses in on the release, then springs back)
-canvas.addEventListener('pointerdown', e => { if (e.pointerType === 'mouse') { if (e.button === 0) btnPress = { ...pointerPos(e), held: true, upAt: 0 }; } else hoverPt = pointerPos(e); }, true);
+canvas.addEventListener('pointerdown', e => { if (e.pointerType === 'mouse') { if (e.button === 0) btnPress = btnPressAt(pointerPos(e)); } else hoverPt = pointerPos(e); }, true);
 window.addEventListener('pointerup', e => {
   if (e.pointerType === 'mouse') return;
-  if (hoverPt) btnPress = { ...hoverPt, held: true, upAt: 0 };   // (the release is the click: pressed in for a moment, the bubbling handler below starts the spring back)
+  if (hoverPt) btnPress = btnPressAt(hoverPt);   // (the release is the click: pressed in for a moment, the bubbling handler below starts the spring back)
   setTimeout(() => { hoverPt = null; }, 220);   // (the lift eases back instead of sticking)
 }, true);
 window.addEventListener('pointerup', e => { if (btnPress && btnPress.held) { try { btnSndPick(btnPress, e.pointerType === 'mouse'); } catch (err) {} btnPress.held = false; btnPress.upAt = performance.now(); } });   // (a button with a material queues its press sound: btnSndQ, played in frame())
@@ -2403,6 +2403,7 @@ canvas.addEventListener('pointerdown', e => {
   if (tipRectAt(p)) return;   // (the names / star tips are holds: their press goes through at once, not on the release)
   if (!menuTouch(p)) return;
   if (results && results.screen === 'workshop' && !settingsOpen && !slotUI) return;   // (ROOT CAUSE: the workshop's presses were held and replayed from a timer: its text fields focused the hidden input outside a real tap (no phone keyboard), drags began late, and the replayed release went to window, never the canvas's pointerup, so a sleeve tap was cancelled by touchend. It takes its own real presses (taps act on the press, drags end on every end path); a tour's tap goes through tourClick in the same handler)
+  if (pcbLive()) return;   // (a Career page event (the combine, the REHAB rep): its press is a hold, taken at once with its own pointer id)
   if (slotUI && !slotUI.confirm && inSlotView(p)) return;   // (the save list: one finger scrolls it, so the press goes through at once to slotDrag, which picks the row on a still release)
   if (fvLive() && inBtn(p, FV.box) && !ROSTER_ARROWS.some(b => inBtn(p, b)) && !(depthOwn(viewTeam()) && inBtn(p, FV_AUTO_BTN))) return;   // (the roster formation view: one finger pans it, so the press goes through at once with its own pointer id)
   e.stopImmediatePropagation();
@@ -2423,12 +2424,12 @@ window.addEventListener('pointerup', e => {
   const inGame = !(results && !hlFront()) && !settingsOpen && !slotUI && !paused && !showKeys;
   if (inGame && !TAP_DEFER.game) {   // (an in-game button acts on the release; the pressed-in look plays after)
     sendMouse('pointerdown', h.p, canvas); sendMouse('pointerup', h.p, window);
-    btnPress = { ...h.p, held: true, upAt: 0 };
+    btnPress = btnPressAt(h.p);
     setTimeout(() => { if (btnPress && btnPress.held) { btnPress.held = false; btnPress.upAt = performance.now(); } }, TAP_DEFER.look);
     return;
   }
   const sp = inGame ? h.p : tapSnap(h.p);   // (a near miss lands on the nearest button; press and release share the point)
-  setTimeout(() => { btnPress = { ...sp, held: true, upAt: 0 }; }, 0);   // (pressed in...)
+  setTimeout(() => { btnPress = btnPressAt(sp); }, 0);   // (pressed in...)
   setTimeout(() => {
     if (!inGame && pageTurning()) { if (btnPress && btnPress.held) { btnPress.held = false; btnPress.upAt = performance.now(); } return; }   // (B1.2: the page is turning: the click is dropped, the button springs back)
     sendMouse('pointerdown', sp, canvas); sendMouse('pointerup', sp, window);
@@ -2519,7 +2520,7 @@ canvas.addEventListener('pointerdown', e => {
     if (results.screen === 'workshop') { if (e.button === 0) wsdDown(pointerPos(e)); return; }   // (// --- workshop desk)
     if (results.screen === 'league') { if (e.button === 0) lgvClick(pointerPos(e)); return; }
     if (results.screen === 'chof') { if (e.button === 0) chofClick(pointerPos(e)); return; }
-    if (results.screen === 'pcrnew' || results.screen === 'pcrdraft' || results.screen === 'pcrhome' || results.screen === 'pcrupg' || results.screen === 'pcrcollege' || results.screen === 'pcrhof' || results.screen === 'pcrgear' || results.screen === 'pcrfilm' || results.screen === 'pcrfo') { if (e.button === 0) ({ pcrnew: pcrNewClick, pcrdraft: pcrDraftClick, pcrhome: pcrHomeClick, pcrupg: pcrUpgClick, pcrcollege: pcrCollegeClick, pcrhof: pcrHofClick, pcrgear: pcrGearClick, pcrfilm: pcrFilmClick, pcrfo: pcrFoClick })[results.screen](pointerPos(e)); return; }   // (CAREER: 17-player-career.js)
+    if (results.screen === 'pcrnew' || results.screen === 'pcrdraft' || results.screen === 'pcrhome' || results.screen === 'pcrupg' || results.screen === 'pcrcollege' || results.screen === 'pcrcombine' || results.screen === 'pcrhof' || results.screen === 'pcrgear' || results.screen === 'pcrfilm' || results.screen === 'pcrfo') { if (e.button === 0) ({ pcrnew: pcrNewClick, pcrdraft: pcrDraftClick, pcrhome: pcrHomeClick, pcrupg: pcrUpgClick, pcrcollege: pcrCollegeClick, pcrcombine: pcrCombineClick, pcrhof: pcrHofClick, pcrgear: pcrGearClick, pcrfilm: pcrFilmClick, pcrfo: pcrFoClick })[results.screen](pointerPos(e)); return; }   // (CAREER: 17-player-career.js)
     if (results.screen === 'result' && results.pay && !results.injAlert) { if (e.button === 0) payClick(); return; }
     if (e.button === 0 && exhibition && results.screen === 'result' && inBtn(pointerPos(e), EX_STATS_BTN)) { gsOpen('result'); results.screen = 'exstats'; return; }
     if (e.button === 0 && !exhibition && results.screen === 'result' && !results.injAlert && !results.pay && inBtn(pointerPos(e), RES_STATS_BTN)) { gsOpen('result'); results.screen = 'exstats'; return; }   // (this game's player stats; BACK = the result)
@@ -3055,6 +3056,7 @@ function onKeyDown(e) {
   if (state === 'pre' && fourthPending && !aiOff() && !(rec && rec.replaying) && GAME_KEYS.includes(e.code) && e.code !== 'KeyT') { e.preventDefault(); return; }   // choose punt or go first (their call on defense: your defender still moves)
   if (!GAME_KEYS.includes(e.code)) return;
   e.preventDefault();
+  if (pcbFieldOn()) { heldMark(e.code, 'k'); return; }   // (a combine field event: keys are only held, read by its own step: no snap, no timeout)
   if (!e.repeat && preKickKey(e.code)) return;   // (B = FIELD GOAL / GO FOR IT, P = PUNT before the snap)
   if (e.code === 'Space' && !e.repeat && state === 'kickoff' && kick && kick.userKo) { kickClick(); return; }   // (your mirrored kick's meters)
   // T = timeout, on offense and on defense (before the snap, or once the play is over; on defense only once it has fully settled; two players: Shift+T is the defense's)
@@ -4651,7 +4653,7 @@ for (const [type, k] of [['pointerdown', 'pd'], ['pointermove', 'pm'], ['pointer
   const mouse = e.pointerType === 'mouse', p = pointerPos(e);
   if (mouse) {   // (this capture handler swallows the mouse before the canvas's own hover / press handlers: keep the button animations (hover lift, press-in) alive here)
     if (k === 'pm') hoverPt = p;
-    else if (k === 'pd' && e.button === 0) btnPress = { ...p, held: true, upAt: 0 };
+    else if (k === 'pd' && e.button === 0) btnPress = btnPressAt(p);
     else if (k === 'pu' && btnPress && btnPress.held) { btnPress.held = false; btnPress.upAt = performance.now(); }
   }
   if (k === 'pd') {
@@ -4692,7 +4694,7 @@ for (const [type, k] of [['pointerdown', 'pd'], ['pointermove', 'pm'], ['pointer
   if (!ONL.on || !ONL.host || !e.isTrusted) { if (k === 'pu') ONL.hostIds.delete(e.pointerId); return; }
   if (results || (onlLocalUi() && !ONL.lost) || ONL.lost || (ONL.view && ONL.view.pz)) return;
   if (e.pointerType === 'mouse' && k === 'pm') hoverPt = pointerPos(e);   // (swallowed moves below must still hover the buttons)
-  if (k === 'pd') { if (onlMayPoint(false, pointerPos(e))) ONL.hostIds.add(e.pointerId); else { if (e.pointerType === 'mouse' && e.button === 0) btnPress = { ...pointerPos(e), held: true, upAt: 0 }; e.stopImmediatePropagation(); } return; }
+  if (k === 'pd') { if (onlMayPoint(false, pointerPos(e))) ONL.hostIds.add(e.pointerId); else { if (e.pointerType === 'mouse' && e.button === 0) btnPress = btnPressAt(pointerPos(e)); e.stopImmediatePropagation(); } return; }
   if (!ONL.hostIds.has(e.pointerId)) { if (e.pointerType === 'mouse' && k === 'pu' && btnPress && btnPress.held) { btnPress.held = false; btnPress.upAt = performance.now(); } e.stopImmediatePropagation(); return; }
   if (k === 'pu') ONL.hostIds.delete(e.pointerId);
 }, true);

@@ -661,7 +661,7 @@ function tryCatch(text, kind) {
   if (toSideline(tgt) < SIDELINE_ZONE && !secure) prob *= 0.93;
   if (onHim >= 2) prob *= (secure ? CONTESTED_DOUBLE.secure : CONTESTED_DOUBLE.normal) * Math.pow(CONTESTED_DOUBLE.extra, onHim - 2);
   else if (onHim === 1) prob *= secure ? CONTESTED_SECURE : CONTESTED;
-  if (onHim) prob *= mm * HC_HANDS_CONTESTED() * defTraitK(null, 'cov');   // (your DC's Bend Don't Break / Third Down Specialist, contested balls only)
+  if (onHim) prob *= mm * HC_HANDS_CONTESTED() * defTraitK(null, 'cov') * pcrPtFight(tgt);   // (pcrPtFight: a QB Career's receiver who trusts him fights for it) (your DC's Bend Don't Break / Third Down Specialist, contested balls only)
   if (onHim && (tgt === rb || tgt.pos === 'RB')) prob *= RB_CONTESTED;
   if (onHim) prob = Math.min(0.99, prob * traffic * AB.cont);
   if (onHim && ball.forced && Math.random() < CPU_OFF.crazy * Math.max(0.5, rm(tgt, 'ctc', 'contested'))) { prob = Math.max(prob, 0.9); popup(tgt, 'CRAZY CATCH', '#ffd94a'); }   // (a throw the computer's QB forced into coverage: now and then the receiver makes a circus catch)
@@ -1949,7 +1949,7 @@ function steer(p, tx, ty, top, accel, dt) {
   if (p.retPid === runPid && (p.svx || p.svy)) retReverse(p, (p.team === 'off' ? 1 : -1) * p.svx / Math.hypot(p.svx, p.svy), dt);   // (the returner's real heading)
   if (wxLive()) { const v = { x: wx, y: wy }; wxSteer(p, v, top, dt); wx = v.x; wy = v.y; }   // (weather: wind at his back / in his face, slips)
   let m = accel * (1 - WEAR.accel * (p.wear || 0)) * (p.fresh > 0 ? 1 + WEAR.fresh.accel : 1) * dt * wxGrip();   // (a tired player is slower to get going and to cut; a wet / snowy field is slick)
-  if (p.team === 'off' && p.svx < -REVERSE.min * YD && wx > 0) { m *= REVERSE.accel; p.revAt = clock; }   // (offense going backward and then forward: a slow turnaround)
+  if (p.team === 'off' && p !== PCR_NOREV && p.svx < -REVERSE.min * YD && wx > 0) { m *= REVERSE.accel; p.revAt = clock; }   // (offense going backward and then forward: a slow turnaround)
   if (p.revAt != null && clock - p.revAt < REVERSE.dur) { wx *= REVERSE.top; wy *= REVERSE.top; }
   if (p.grp && p.at && p.at.agi != null) m *= Math.max(0.5, Math.min(1.8, rm(p, 'agi', COD_K)));   // (agility is change of direction: how fast his velocity turns)
   m *= Math.max(LAT_SPD.min, Math.min(LAT_SPD.max, 1 + LAT_SPD.k * ((p.spdRel ?? p.spdMult ?? 1) - 1)));
