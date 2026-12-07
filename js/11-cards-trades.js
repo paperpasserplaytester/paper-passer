@@ -832,6 +832,7 @@ const benchable = p => !exhibition && !(SETTINGS.injuries && p.inj && p.inj.week
 // hurt: "BAD INJURY (2 WK)"; null if he's fine
 const injLabel = p => SETTINGS.injuries && p.inj ? (p.inj.season ? 'OUT FOR THE SEASON' : `${SEV_NAME[p.inj.sev]} INJURY${p.inj.weeks > 0 ? ` (${p.inj.weeks} WK)` : ''}`) : null;
 function rosterClick(pt) {
+  if (wsdRM) { wsdRmClick(pt); return; }   // (the EDIT menu is modal: drawn with uiModal, it takes every click on the release like any popup)
   const team = viewTeam(), own = rosterOwn(team), ps = rosterPs(team);
   if (statsView && statsView.from === 'roster') {
     if (rosterView.sel == null) statsView = null;
@@ -2241,16 +2242,16 @@ function ngOpen(o) {
   const N = CONTRACT.neg, hc = o.kind === 'hc', a = o.ask;
   LEAGUE.conTouched = LEAGUE.year;   // (any talks this season: no automatic extensions at its end)
   NG = { ...o, ask0: { ...a }, me: { ...a }, on: (o.on || []).slice(), tries: N.tries, msg: '',
-    lim: { yrs: o.yrs, pay: hc ? [CONTRACT.hc.pay[0], CONTRACT.hc.pay[1] + 5] : [Math.max(CAP.minPay, r1(a.pay * N.payLo)), r1(a.pay * N.payHi)], bonus: [0, hc ? CONTRACT.hc.bonusMax : N.bonusMax] },
-    step: { yrs: 1, pay: hc ? CONTRACT.hc.payStep : Math.max(N.payStep, r1(a.pay * 0.02)), bonus: 1 } };
+    lim: o.lim ? { yrs: o.yrs, ...o.lim } : { yrs: o.yrs, pay: hc ? [CONTRACT.hc.pay[0], CONTRACT.hc.pay[1] + 5] : [Math.max(CAP.minPay, r1(a.pay * N.payLo)), r1(a.pay * N.payHi)], bonus: [0, hc ? CONTRACT.hc.bonusMax : N.bonusMax] },
+    step: o.step || { yrs: 1, pay: hc ? CONTRACT.hc.payStep : Math.max(N.payStep, r1(a.pay * 0.02)), bonus: 1 } };   // (o.lim / o.step / o.labels / o.chipDef / o.perPay / o.bonusK / o.fail: a kind's own rules, the Career's 'pcr')
 }
 function ngInterest(m = NG.me, chips = NG.on) {   // 0-1: COLD < cold <= WARM < signs <= SIGNS
   const N = CONTRACT.neg, a = NG.ask, d = NG.dir, hc = NG.kind === 'hc';
-  const bonus = hc ? -N.perPay * CONTRACT.hc.bonusK * (m.bonus - a.bonus) / Math.max(1, a.pay * Math.max(1, m.yrs)) : N.perBonus * (m.bonus - a.bonus);
-  return Math.max(0, Math.min(1, N.base + d * N.perPay * (m.pay / a.pay - 1) - N.perYr * Math.abs(m.yrs - a.yrs) + bonus + NG.chipK * chips.length + (NG.mod || 0)));
+  const bonus = NG.bonusK != null ? -NG.bonusK * (m.bonus - a.bonus) : hc ? -N.perPay * CONTRACT.hc.bonusK * (m.bonus - a.bonus) / Math.max(1, a.pay * Math.max(1, m.yrs)) : N.perBonus * (m.bonus - a.bonus);
+  return Math.max(0, Math.min(1, N.base + d * (NG.perPay != null ? NG.perPay : N.perPay) * (m.pay / a.pay - 1) - N.perYr * Math.abs(m.yrs - a.yrs) + bonus + NG.chipK * chips.length + (NG.mod || 0)));
 }
 const ngFmt = (k, v) => k === 'yrs' ? yrWord(v) : k === 'bonus' || NG.unit === 'C' ? `${v} ¤` : `$${v.toFixed(1)}M`;
-function ngEnd(text, lock) { if (lock) NG.who.ngLock = poachNow() + CONTRACT.neg.lockWeeks; if (text) conSay(text); NG = null; autosaveSoon(); }
+function ngEnd(text, lock) { if (NG.fail) { const f = NG.fail; NG = null; f(text || '', lock); autosaveSoon(); return; } if (lock) NG.who.ngLock = poachNow() + CONTRACT.neg.lockWeeks; if (text) conSay(text); NG = null; autosaveSoon(); }
 function ngDone() {
   const err = NG.check ? NG.check(NG.me, NG.on) : null;
   if (err) { NG.msg = err; return; }
@@ -2268,31 +2269,31 @@ function ngSend() {
   if (v >= N.cold) {   // warm: his ask comes part of the way toward you (never past the floor)
     const lim = NG.ask0.pay * (1 - NG.dir * N.floor), to = a.pay + (NG.me.pay - a.pay) * N.give, st = NG.step.pay;
     a.pay = NG.dir > 0 ? Math.max(lim, to) : Math.min(lim, to); a.pay = NG.unit === 'C' ? Math.round(a.pay) : Math.round(a.pay / st) * st; a.pay = r1(a.pay);
-    NG.msg = NG.dir > 0 ? 'WARM: HE COMES DOWN A LITTLE' : 'WARM: THE OWNER COMES UP A LITTLE';
+    NG.msg = NG.dir > 0 ? 'WARM: HE COMES DOWN A LITTLE' : NG.labels && NG.labels.warm || 'WARM: THE OWNER COMES UP A LITTLE';
   } else NG.msg = 'COLD: NO MOVEMENT. A LOWBALL ENDS THE TALKS';
 }
 function drawNegotiate() {
-  const P = NG_P, N = CONTRACT.neg, hc = NG.kind === 'hc', v = ngInterest(), lx = P.x + 30, rx = P.x + 620;
+  const P = NG_P, N = CONTRACT.neg, hc = NG.kind === 'hc', v = ngInterest(), lx = P.x + 30, rx = P.x + 620, Lb = NG.labels, CD = NG.chipDef || (hc ? CONTRACT.perks : CONTRACT.inc);
   ctx.fillStyle = 'rgba(0,0,0,0.55)'; ctx.fillRect(0, 0, W, H); uiModal();
   resPanel(P.x, P.y, P.w, P.h, [[`NEGOTIATE: ${NG.name}`.toUpperCase().slice(0, 60), 30]], RES.bright);
   ctx.textAlign = 'left'; ctx.textBaseline = 'middle'; ctx.fillStyle = RES.dim; ctx.font = 'bold 17px monospace'; ctx.fillText(NG.sub || '', lx, P.y + 74, P.w - 60);
   ctx.fillStyle = RES.line; ctx.font = 'bold 22px monospace';
-  ctx.fillText(hc ? 'THE OWNER OFFERS' : 'HIS ASK', lx, P.y + 114); ctx.fillText('YOUR COUNTER', rx, P.y + 114);
+  ctx.fillText(Lb ? Lb.left : hc ? 'THE OWNER OFFERS' : 'HIS ASK', lx, P.y + 114); ctx.fillText('YOUR COUNTER', rx, P.y + 114);
   ctx.fillRect(lx, P.y + 132, 540, 2); ctx.fillRect(rx, P.y + 132, 540, 2);
   ctx.strokeStyle = RES.shade; ctx.lineWidth = 2; ctx.beginPath(); ctx.moveTo(P.x + 595, P.y + 104); ctx.lineTo(P.x + 595, P.y + 316); ctx.stroke();
   NG_ROWS.forEach((k, i) => {
-    const y = P.y + 172 + i * 58, lab = k === 'yrs' ? 'YEARS' : k === 'pay' ? (hc ? 'CREDITS / SEASON' : 'SALARY / YEAR') : (hc ? 'SIGNING BONUS (YOURS)' : 'SIGNING BONUS (CREDITS)'), fixed = NG.lim[k][0] === NG.lim[k][1];
+    const y = P.y + 172 + i * 58, lab = k === 'yrs' ? 'YEARS' : Lb ? Lb[k] : k === 'pay' ? (hc ? 'CREDITS / SEASON' : 'SALARY / YEAR') : (hc ? 'SIGNING BONUS (YOURS)' : 'SIGNING BONUS (CREDITS)'), fixed = NG.lim[k][0] === NG.lim[k][1];
     ctx.textAlign = 'left'; ctx.fillStyle = RES.dim; ctx.font = 'bold 17px monospace'; ctx.fillText(lab, lx, y);
     ctx.textAlign = 'right'; ctx.fillStyle = RES.line; ctx.font = 'bold 25px monospace'; ctx.fillText(ngFmt(k, NG.ask[k]), lx + 540, y);
     ctx.textAlign = 'center'; ctx.fillStyle = NG.me[k] === NG.ask[k] ? RES.line : RES.gold; ctx.font = 'bold 27px monospace'; ctx.fillText(ngFmt(k, NG.me[k]), P.x + 903, y);
     menuBtn(NG_STEP[i].m, '-', fixed ? CARD_GRAY : RES.bright, 28, null, !fixed); menuBtn(NG_STEP[i].p, '+', fixed ? CARD_GRAY : RES.bright, 28, null, !fixed);
   });
   ctx.textAlign = 'left'; ctx.fillStyle = RES.dim; ctx.font = 'bold 17px monospace';
-  ctx.fillText(hc ? `PERKS: ASK FOR UP TO ${NG.chipMax} (EACH COSTS YOU SOME GOODWILL)` : 'INCENTIVES: HE LIKES THEM, YOU PAY ONLY IF THEY ARE HIT', lx, P.y + 328, P.w - 60);
-  NG.chips.forEach((id, i) => { const on = NG.on.includes(id), c = hc ? CONTRACT.perks[id] : CONTRACT.inc[id]; menuBtn(NG_CHIPS[i], hc ? c.name : `${c.name} ${c.pl}¤`, on ? SEL : RES.bright, 17); });
+  ctx.fillText(Lb ? Lb.chips : hc ? `PERKS: ASK FOR UP TO ${NG.chipMax} (EACH COSTS YOU SOME GOODWILL)` : 'INCENTIVES: HE LIKES THEM, YOU PAY ONLY IF THEY ARE HIT', lx, P.y + 328, P.w - 60);
+  NG.chips.forEach((id, i) => { const on = NG.on.includes(id), c = CD[id]; menuBtn(NG_CHIPS[i], hc || NG.chipDef ? c.name : `${c.name} ${c.pl}¤`, on ? SEL : RES.bright, 17); });
   { const hov = hoverPt ? NG.chips.findIndex((id, i) => inBtn(hoverPt, NG_CHIPS[i])) : -1, mods = (NG.mods || []).filter(Boolean);
     ctx.fillStyle = RES.dim; ctx.font = '17px monospace'; ctx.textAlign = 'left';
-    ctx.fillText(hov >= 0 && hc ? CONTRACT.perks[NG.chips[hov]].text.toUpperCase() : mods.slice(0, 3).join('   '), lx, P.y + 410, P.w - 60);
+    ctx.fillText(hov >= 0 && (hc || NG.chipDef) ? CD[NG.chips[hov]].text.toUpperCase() : mods.slice(0, 3).join('   '), lx, P.y + 410, P.w - 60);
     if (mods.length > 3 && hov < 0) ctx.fillText(mods.slice(3).join('   '), lx, P.y + 432, P.w - 60); }
   // the interest meter
   const mx = lx, my = P.y + 450, mw = 860, mh = 34, zones = [[0, N.cold, 'COLD', '#9db8d8'], [N.cold, N.signs, 'WARM', '#f2c94c'], [N.signs, 1, 'SIGNS', '#6cc070']];
@@ -2308,7 +2309,7 @@ function drawNegotiate() {
   ctx.textAlign = 'center'; ctx.font = 'bold 19px monospace'; ctx.fillStyle = err ? '#c81b1b' : RES.line; ctx.fillText(err || NG.msg || (v >= N.signs ? 'THIS OFFER GETS SIGNED' : 'EACH COUNTER COSTS A TRY'), P.x + P.w / 2, P.y + 518, P.w - 60);
   ctx.fillStyle = RES.shade; ctx.fillRect(P.x + 16, P.y + P.h - 80, P.w - 32, 2);   // the bottom strip
   menuBtn(NG_Q, '?', RES.bright, 30);   // (the deal's tour: TOUR_STEPS.negotiate)
-  menuBtn(NG_B.walk, 'NOT NOW', RES.bright, 26); menuBtn(NG_B.meet, hc ? 'TAKE OFFER' : 'MEET ASK', RES.bright, 26); menuBtn(NG_B.send, 'SEND COUNTER', err ? CARD_GRAY : '#6cc070', 26, null, !err);
+  menuBtn(NG_B.walk, 'NOT NOW', RES.bright, 26); menuBtn(NG_B.meet, hc || NG.dir < 0 ? 'TAKE OFFER' : 'MEET ASK', RES.bright, 26); menuBtn(NG_B.send, 'SEND COUNTER', err ? CARD_GRAY : '#6cc070', 26, null, !err);
 }
 const NG_Q = { x: NG_P.x + NG_P.w - 62, y: NG_P.y + 6, w: 48, h: 48 };   // NEGOTIATE popup: the ? (top right of the panel, under the coin box)
 function ngClick(pt) {
@@ -3416,7 +3417,7 @@ if (typeof conTag === 'function') { const conTag0 = conTag; conTag = function (p
 // degrees off; tiers stack bronze < silver < gold with the old one peeking out; locked = a dashed pencil outline + faint doodle; secret = a plain "?".
 // Each sticker is baked once (ctxBake, ACHP.spr keyed id | tier | mode | dark) and freed on BACK. A still page paints nothing: only the peel-in
 // of a newly earned sticker reads the clock (uiNow + menuMoving while it plays). Drag / wheel scrolls the grid.
-const ACH_BTN = { x: W - 244, y: H - 162, w: 214, h: 70 };   // (start screen, bottom right, above HIGHLIGHTS)
+const ACH_BTN = { x: 30, y: 540, w: 210, h: 70 };   // (start screen, left column: right above ACCOUNT, HIGHLIGHTS above it)
 const ACH_PG = { x0: 136, y0: 172, cw: 139, ch: 152, cols: 8, top: 162, bot: 714, r: 42, peelS: 0.9, stagger: 0.22, tilt: 0.08, drop: 90, squash: 0.14, dust: 6, note: { w: 330 },
   flipS: 0.28,   // (a tap on a tiered sticker flips it to its next tier, this many s)
   wood: { ph: 92, grain: 11, knots: 5, light: ['#b9834f', '#a8743f', '#c08d58'], dark: ['#4a3222', '#3f2a1c', '#523826'], seam: 'rgba(30,15,5,0.55)', line: 'rgba(60,30,10,0.22)' } };   // (the wooden board behind the stickers, baked once)
@@ -3578,7 +3579,7 @@ function achNote(d, cx, cy, viewOf) {   // the sticky note: name, the line, when
       ctx.strokeStyle = '#3a3a3a'; ctx.lineWidth = 1.5; ctx.strokeRect(15, yy - 7, bw, 14); ctx.fillStyle = '#7d8a96'; ctx.fillRect(16, yy - 6, (bw - 2) * k, 12);
       ctx.fillStyle = '#2b2b2b'; ctx.fillText(`${Math.min(pr[0], pr[1])} / ${pr[1]}`, 25 + bw, yy); yy += 30;
     }
-    if (un) { ctx.font = 'bold 14px monospace'; ctx.fillText('UNLOCKS: ' + un.name, 15, yy + 4, w - 80); try { achUnlPic(un, w - 38, yy + 4, !!g && achTier(d.id) >= (d.steps ? d.steps.length : 1)); } catch (e) {} }
+    if (un) { ctx.font = 'bold 14px monospace'; ctx.fillText((un.kind === 'celeb' ? 'UNLOCKS CELEBRATION: ' : 'UNLOCKS: ') + un.name, 15, yy + 4, w - 80); try { achUnlPic(un, w - 38, yy + 4, !!g && achTier(d.id) >= (d.steps ? d.steps.length : 1)); } catch (e) {} }
   } finally { ctx.restore(); }
 }
 function achGoalTxt(d, t) {   // a step's goal: its own words (goals), else the number (thousands with commas)
@@ -3676,7 +3677,7 @@ const ACH_CEL_PIC = {
 const ACH_CEL_NAME = { dreamNap: 'DREAM NAP', reportCard: 'REPORT CARD', paperCrown: 'PAPER CROWN', ringCheck: 'RING CHECK', rewriteIt: 'REWRITE IT', snowAngel: 'SNOW ANGEL' };
 (() => {   // fill each sticker's `unl` (one picture: the first thing it unlocks)
   for (const [k, v, id] of ACH_GEAR) { const d = ACH_BY[id]; if (!d) continue; const nm = achGearName(k, v); d.unl = d.unl ? Object.assign(d.unl, { name: d.unl.name + ' + ' + nm }) : { kind: 'gear', key: k + ':' + v, name: nm, pic: achGearPic(k, v) }; }
-  for (const id in CELEB_MOVES) { const m = CELEB_MOVES[id], d = m.ach && ACH_BY[m.ach]; if (d) d.unl = { kind: 'celeb', key: id, name: ACH_CEL_NAME[id] || id, pic: ACH_CEL_PIC[id] }; }
+  for (const id in CELEB_MOVES) { const m = CELEB_MOVES[id], d = m.ach && ACH_BY[m.ach]; if (d) d.unl = { kind: 'celeb', key: id, name: ACH_CEL_NAME[id] || (d.reward && d.reward.id === id && d.reward.name) || id, pic: ACH_CEL_PIC[id] }; }
 })();
 
 // --- player upgrades ------------------------------------------------------------------------------
@@ -6336,7 +6337,7 @@ const WSD_B = {   // desk / editor / binder / box buttons
 };
 let WSS = null, WSD = null, WSD_SLOTS = null, WSD_DIVS = null, wsdN = 0;   // WSS = the loaded index; WSD = the open desk (null = closed)
 const WSD_F = {}, wsdF = n => WSD_F[n] || (WSD_F[n] = `bold ${n}px monospace`);   // (font strings made once)
-const WSD_PT = { x: 0, y: 0 }, WSD_R = { x: 0, y: 0, w: 0, h: 0 };   // scratch: belong to the function that fills them, never kept
+const WSD_PT = { x: 0, y: 0, s: 0 }, WSD_R = { x: 0, y: 0, w: 0, h: 0 };   // scratch: belong to the function that fills them, never kept
 const wsdId = k => `${k}${Date.now().toString(36)}${(wsdN++).toString(36)}`;
 const wsdK = (t0, now, T) => Math.max(0, Math.min(1, (now - t0) / 1000 / T));
 const wsdEase = k => 1 - (1 - k) * (1 - k);
@@ -6984,12 +6985,15 @@ const WSD_T = { abRow: 80, abFont: 26, abStar: 22, abTitle: 26, arrL: { x: 990, 
   dmat: { x: 290, y: 112, w: 650, h: 500 }, mini: { w: 150, h: 204, gx: 160, gy: 226, cols: 4, rows: 99, x0: 300, y0: 128 },
   binder: { x: 960, y: 112, w: 150, h: 236, gap: 10, cols: 99, rows: 2, rowGap: 26 }, shelf: { x: 950, y: 104, w: 325, h: 512 }, stack: { x: 66, y: 392, w: 150, h: 196 },
   cpStock: { x: 36, y: 202, w: 230, h: 80 }, cpMine: { x: 36, y: 290, w: 230, h: 80 },
-  tray: { n: 999, x: 132, dx: 108, y: 586, w: 95, h: 130, x0: 124, x1: 690 }, pgH: 492 };   // (tray: the sleeves page's loose cards, scrolled sideways; pgH = the sleeve pages' height over it)
+  tray: { n: 999, x: 132, dx: 108, y: 586, w: 95, h: 130, x0: 124, x1: 690 }, pgH: 492,
+  // the logo stamp's buttons and swatches: three 36 px rows that end above the shorter phone page (pgH); the stamp itself shrinks to the page in wsdLogoBox
+  lgb: [{ x: 860, y: 462, w: 50, h: 36 }, { x: 920, y: 462, w: 50, h: 36 }, { x: 860, y: 503, w: 250, h: 36 }, { x: 860, y: 544, w: 250, h: 36 }],
+  lgSw: [{ k: 'lg1', lab: 'LOGO', x: 1130, y: 503, w: 100, h: 36 }, { k: 'lg2', lab: 'LETTERS', x: 1130, y: 544, w: 100, h: 36 }] };   // (tray: the sleeves page's loose cards, scrolled sideways; pgH = the sleeve pages' height over it)
 // the phone tables go into the workshop's own tables while TOUCH is on (the laptop's are kept and put back), so every reader keeps one rect
 const WSD_LAY = { on: null, keep: null };
 function wsdLay() {
   if (WSD_LAY.on === TOUCH) return;
-  const P = WSD_T, T = [[WS_DESK, 'mini', P.mini], [WS_DESK, 'binder', P.binder], [WS_DESK, 'mat', P.dmat], [WS_DESK, 'stack', P.stack], [WSD_B, 'cpStock', P.cpStock], [WSD_B, 'cpMine', P.cpMine], [WSD_PB, null, P.pb], [WSD_E, 'sheet', P.pop]];
+  const P = WSD_T, T = [[WS_DESK, 'mini', P.mini], [WS_DESK, 'binder', P.binder], [WS_DESK, 'mat', P.dmat], [WS_DESK, 'stack', P.stack], [WSD_B, 'cpStock', P.cpStock], [WSD_B, 'cpMine', P.cpMine], [WSD_PB, null, P.pb], [WSD_E, 'sheet', P.pop], [WSD_LGB, null, P.lgb], [WSD_CP2, 'lgSw', P.lgSw]];
   if (!WSD_LAY.keep) WSD_LAY.keep = T.map(([o, k]) => JSON.parse(JSON.stringify(k ? o[k] : o))).concat([JSON.parse(JSON.stringify(WSD_TRAY)), WSD_PG.l.h]);
   T.forEach(([o, k, ph], i) => Object.assign(k ? o[k] : o, TOUCH ? ph : WSD_LAY.keep[i]));
   Object.assign(WSD_TRAY, TOUCH ? P.tray : WSD_LAY.keep[T.length]); WSD_PG.l.h = WSD_PG.r.h = TOUCH ? P.pgH : WSD_LAY.keep[T.length + 1];
@@ -7131,11 +7135,11 @@ function wsdCoverPage(t, now) {
   wsdColPage(t, now);   // the right page: tap the helmet, a jersey, its number or a swatch; the pencils under them colour it
   const lg = wsdLogoBox();   // the logo stamp maker
   ctx.fillStyle = RES.dim; ctx.font = wsdF(12); ctx.textAlign = 'left'; ctx.fillText(t.logo ? 'LOGO STAMP' : 'DEFAULT LOGO', lg.x, lg.y - 10);
-  ctx.fillStyle = '#f7f2e3'; ctx.fillRect(lg.x, lg.y, 150, 150); ctx.strokeStyle = RES.dim; ctx.strokeRect(lg.x, lg.y, 150, 150);
+  const ls = lg.s, lh = ls / 2; ctx.fillStyle = '#f7f2e3'; ctx.fillRect(lg.x, lg.y, ls, ls); ctx.strokeStyle = RES.dim; ctx.strokeRect(lg.x, lg.y, ls, ls);
   if (t.logo) { if (D.logoV !== D.lv || !D.logoC) { if (D.logoC) try { freeCanvas(D.logoC); } catch (e) {} D.logoC = wsLogoBake(t.logo, 256, true); D.logoV = D.lv; }
-    const pk = wsdK(D.lgT || 0, now, 0.25); if (pk < 1) menuMoving = true; const s = 1 + (1 - wsdEase(pk)) * 0.25;
-    ctx.save(); ctx.translate(lg.x + 75, lg.y + 75); ctx.rotate(-0.05); ctx.scale(s, s); ctx.globalAlpha = 0.92; ctx.drawImage(D.logoC, -62, -62, 124, 124); ctx.restore(); }
-  else if (t.src) try { drawLogo(t.src, lg.x + 75, lg.y + 75, 120); } catch (e) {}
+    const pk = wsdK(D.lgT || 0, now, 0.25); if (pk < 1) menuMoving = true; const s = 1 + (1 - wsdEase(pk)) * 0.25, r = lh * 0.78;   // (r: at its biggest the pop (x 1.25) still ends inside the box)
+    ctx.save(); ctx.translate(lg.x + lh, lg.y + lh); ctx.rotate(-0.05); ctx.scale(s, s); ctx.globalAlpha = 0.92; ctx.drawImage(D.logoC, -r, -r, 2 * r, 2 * r); ctx.restore(); }
+  else if (t.src) try { drawLogo(t.src, lg.x + lh, lg.y + lh, ls * 0.8); } catch (e) {}
   menuBtn(wsdLgBtn(0), '<', RES.bright, 20); menuBtn(wsdLgBtn(1), '>', RES.bright, 20); menuBtn(wsdLgBtn(2), t.logo ? `LETTERS: ${t.logo.text || '-'}` : 'MAKE A STAMP', RES.bright, 16);
   if (t.logo && t.src) menuBtn(wsdLgBtn(3), 'DEFAULT LOGO', RES.bright, 16);
 }
@@ -7192,7 +7196,7 @@ function wsdColPage(t, now) {
   }
 }
 const wsdClimRect = () => { WSD_R.x = 70; WSD_R.y = 420; WSD_R.w = 300; WSD_R.h = 44; return WSD_R; };
-const wsdLogoBox = () => { WSD_PT.x = 690; WSD_PT.y = 462; return WSD_PT; };
+const wsdLogoBox = () => { WSD_PT.x = 690; WSD_PT.y = 462; WSD_PT.s = Math.min(150, WSD_PG.r.y + WSD_PG.r.h - 8 - WSD_PT.y); return WSD_PT; };   // (s = its side: the shorter phone page (WSD_T.pgH) shrinks it to stay on the page)
 const WSD_LGB = [{ x: 860, y: 462, w: 50, h: 44 }, { x: 920, y: 462, w: 50, h: 44 }, { x: 860, y: 512, w: 250, h: 44 }, { x: 860, y: 562, w: 250, h: 44 }];
 const wsdLgBtn = i => WSD_LGB[i];
 function wsdSleevePage(t, now) {
@@ -7579,7 +7583,7 @@ function wsdRmDraw() {   // dim + uiModal like every popup
   ctx.fillStyle = RES.line; ctx.font = wsdF(26); ctx.textAlign = 'center'; ctx.textBaseline = 'middle'; ctx.fillText(`${(NFL[wsdRM.team] || {}).nick || wsdRM.team}`.toUpperCase(), B.x + B.w / 2, B.y + 36, B.w - 30);
   for (let i = 0; i < WSD_RM.items.length; i++) menuBtn(wsdRmRect(i), WSD_RM.items[i][0], i === 0 ? IN_GAME_PAPER.yellow : RES.bright, 20);
 }
-function wsdRmClick(p) {   // (the capture listener, while the menu is up: it eats every click)
+function wsdRmClick(p) {   // (from rosterClick while the menu is up: a click off its buttons closes it)
   const k = wsdRM.team; let it = null; for (let i = 0; i < WSD_RM.items.length; i++) if (inBtn(p, wsdRmRect(i))) it = WSD_RM.items[i][1];
   wsdRM = null; if (!it || !ROSTER[k]) return;
   if (it === 'copy') wsdCopyIn('team', wsdTeamOf(k, ROSTER[k]));
@@ -7783,15 +7787,10 @@ function wsdCopyBtn(kind, b, obj) { if (results && results.screen === 'workshop'
     else wsdCopyBtn('team', WSD_CP.roster, k); }
     if (wsdRM) wsdRmDraw(); } catch (e) {} };
 }
-window.addEventListener('pointerdown', e => {   // the EDIT menu is modal: capture phase, so the page under it (and the touch tap deferral) never sees a press while it is up
-  if (!wsdRM || !results || results.screen === 'workshop') return;
-  e.stopImmediatePropagation(); e.preventDefault(); if (!e.button) wsdRmClick(pointerPos(e));
-}, true);
 window.addEventListener('pointerdown', e => {   // (after the screen's own handler: the copy button sits over a page that has its own clicks)
   const h = wsdCopyHit; if (!h || !results || results.screen === 'workshop' || h.at !== UI_LAST || e.button) return;
   const p = pointerPos(e); if (!inBtn(p, h.b)) return;
   e.stopPropagation(); e.preventDefault(); wsdCopyHit = null;
-  if (h.kind === 'edit') { wsdRM = { team: h.obj }; return; }
   if (h.kind === 'card') wsdCopyIn('card', h.obj);
   else { const k = h.obj; if (ROSTER[k]) wsdCopyIn('team', wsdTeamOf(k, ROSTER[k])); }
 }, true);

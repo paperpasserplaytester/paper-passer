@@ -53,8 +53,8 @@ function endExhibition(screen) {
 // --- test mode ------------------------------------------------------------------------------
 // TEST MODE (start screen, bottom left): pick the two teams (home on the left, as in an exhibition), then jump straight into one situation
 // (a kickoff return, a punt, a field goal...). It is an exhibition underneath (nothing counts); LEAVE GAME comes back to this screen.
-const ACCT_BTN = { x: 30, y: 620, w: 210, h: 70 };   // (start screen, bottom left; the debug tools stack above it)
-const TEST_BTN = { x: 30, y: 540, w: 210, h: 70 };
+const ACCT_BTN = { x: 30, y: 620, w: 210, h: 70 };   // (start screen, bottom left; ACHIEVEMENTS and HIGHLIGHTS stack above it, the debug tools above them)
+const TEST_BTN = { x: 30, y: 386, w: 210, h: 70 };
 const TESTS = [['KICKOFF', 'ko'], ['KICKOFF RETURN', 'kr'], ['PUNT', 'punt'], ['PUNT RETURN', 'pr'], ['FIELD GOAL', 'fg'], ['EXTRA POINT', 'xp'], ['TWO-POINT TRY', 'two'],
                ['4TH DOWN CHOICE', 'fourth'], ['GOAL LINE', 'goal'], ['PLAY DEFENSE', 'def'], ['ONSIDE KICK', 'onside'], ['OVERTIME', 'ot'], ['INTERCEPTION RETURN', 'intr'], ['1V1: YOU DEFEND WR', 'oo-db'], ['1V1: YOU ARE WR', 'oo-wr'], ['1V1: YOU RUN', 'oo-run'], ['1V1: YOU TACKLE', 'oo-tackle'], ['PLAY OFFENSE', 'off'], ['CELEBRATIONS', 'celeb']];   // (the dev build adds MOVE LOOKS and FIELD LOOKS: js/16-dev.js)   // (celeb: a drive with the celebration test panel, see celT)
 const TEST_BTNS = TESTS.map(([label, id], i) => ({ label, id, x: 30 + (i % 4) * 305, y: 120 + Math.floor(i / 4) * 52, w: 290, h: 44 }));
@@ -105,7 +105,7 @@ function testClick(p) {
 // --- animation library -----------------------------------------------------------------------
 // ANIMATION LIBRARY (start screen, above TEST MODE): every move, break-tackle reaction, catch, tackle style and celebration, played on a loop with the real
 // drawing / action code (a cloned ball carrier `A` and defender `B` on a small stage). Pick one on the left; REPLAY restarts it. Nothing counts.
-const ANIM_BTN = { x: 30, y: 460, w: 210, h: 70 };
+const ANIM_BTN = { x: 30, y: 306, w: 210, h: 70 };
 const ANIM_CATS = ['MOVES', 'REACTIONS', 'CATCHES', 'TACKLES', 'EXTRAS', 'CELEBRATE', 'SIDELINE'];
 const ANIM_TABS = ANIM_CATS.map((c, i) => ({ cat: c, x: 20 + i * 89, y: 64, w: 85, h: 46 }));   // (seven tabs, all left of the stage's title)
 const ANIM_STAGE = { x: 650, y: 130, w: 610, h: 480, zoom: 2.1 };   // (2.4 before the FIGURE size-up)
@@ -717,14 +717,21 @@ function ooSetup() {
   } else if (m === 'wr') {
     const r = P ? P.off : recs[0];
     oo.bench.push(...dl, ...ols, rb, ...recs.filter(o => o !== r), ...lone(D));
-    const car = PDR && PDR.pcr;   // (a Career's drill / reps: a different route each rep, run to the inside or the outside as it should be)
-    setPath(r, car ? pcrRepRoute() : TUT_ROUTES.fade, car ? (r.y < MID ? 1 : -1) : 1); r.teBlock = false; manOn(r);
+    const car = PDR && PDR.pcr, dr = PDR && PDR.drills[PDR.di], sl = dr && dr.side;   // (a Career's drill / reps: a different route each rep, run to the inside or the outside as it should be; a drill's side list: a sideline route each rep, run to his own sideline)
+    const sk = sl ? sl[Math.floor(Math.random() * sl.length)] : null;
+    setPath(r, sk ? ROUTES[sk] || TUT_ROUTES[sk] : car ? pcrRepRoute() : TUT_ROUTES.fade, car || sk ? (r.y < MID ? 1 : -1) : 1); r.teBlock = false; manOn(r);
   } else if (m === 'pair') {   // (a camp pass / catch rep: the QB and the cast's receiver, nobody else)
     const r = oo.man = P ? P.off : (oo.who && oo.who()) || recs[0];   // (who: the Career's own receiver)
     oo.bench.push(...dl, ...back7, ...ols, rb, ...recs.filter(o => o !== r)); r.teBlock = false;
-  } else if (m === 'rings') oo.bench.push(...dl, ...back7);
+  } else if (m === 'rings') {
+    const cs = pdrCarSet();
+    if (cs === 'reps') { const pm = typeof pcrRepsMan === 'function' ? pcrRepsMan() : null, r = recs.find(o => pm && o.src === pm) || (P ? P.off : recs[0]); oo.bench.push(...dl, ...back7, ...ols, rb, ...recs.filter(o => o !== r)); }   // (Career REPS: the QB and his partner, nobody else)
+    else if (cs === 'drill') oo.bench.push(...dl);   // (a Career drill: the coverage stays on the field)
+    else oo.bench.push(...dl, ...back7);
+  }
   else if (m === '7on7') { oo.bench.push(...dl, ...ols); if (PDR && PDR.pcr && pcr && pcr.pos === 'WR') { const r = pcrMineR(); let c = null; for (const d of back7) if (d.role === 'CB' && (!c || Math.abs(d.y - r.y) < Math.abs(c.y - r.y))) c = d; if (r && c) manOn(r, c); } }   // (a WR Career's 7-on-7: the corner on his side plays him man to man)   // (practice 7-ON-7: no linemen; oo.drive = the ball moves on, endPlay's 1v1 respot is skipped)   // (practice TARGET RINGS: no defense, everyone runs his route)
-  else if (m === 'pocket') { oo.bench.push(...back7, rb, ols[4]); dl[3].x = los + PRAC_DRILL.pocket.off * YL; }   // (practice POCKET DRILL: the line against the four up front, the right tackle out = his end is the free rusher, lined up off the ball)
+  else if (m === 'pocket' || m === 'pocketRush') {   // (practice POCKET DRILL: the line against the four up front, the right tackle out = his end is the free rusher, lined up off the ball; pocketRush = PRAC_DRILL.pocket.rush free rushers: blockers out from the edges in, the center stays)
+    const n = m === 'pocketRush' ? PRAC_DRILL.pocket.rush : 1; oo.bench.push(...back7, rb); for (let i = 0; i < n && i < POCKET_OUT.length; i++) oo.bench.push(ols[POCKET_OUT[i]]); dl[3].x = los + PRAC_DRILL.pocket.off * YL; }
   else if (m === 'duel') {   // (practice PASS RUSH DUEL: you are the end, one tackle in front of you, the QB holds it)
     const O = P ? P.off : ols[0], R = P ? P.def : dl[0];
     oo.bench.push(...ols.filter(o => o !== O), rb, ...recs, ...dl.filter(d => d !== R), ...back7);
@@ -2302,7 +2309,7 @@ function rollSev(s, stack = 0) {
   return r < w[0] ? 0 : r < w[0] + w[1] ? 1 : 2;
 }
 // ratings x for one of your stars on the field: his condition, and playing hurt
-const starForm = s => !injuriesOn() ? 1 : (1 - INJURY.play * (1 - condOf(s) / 100)) * (s.inj ? (s.inj.hid ? 1 : s.inj.cl ? INJURY.clear.hurt : INJURY.hurt[s.inj.sev]) : 1) * (isLimited(s) ? RECOVERY.limited.ratings : 1);
+const starForm = s => !injuriesOn() ? 1 : (1 - INJURY.play * (1 - condOf(s) / 100)) * (s.inj ? (s.inj.hid || s.inj.shot ? 1 : s.inj.cl ? INJURY.clear.hurt : INJURY.hurt[s.inj.sev]) : 1) * (isLimited(s) ? RECOVERY.limited.ratings : 1);
 // what made an injury likelier (shown on the injury card and the week's notes) and how many self-inflicted factors stacked up
 const INJ_KIND_WHY = { stick: 'BIG HIT', sack: 'SACK', blind: 'BLINDSIDE SACK', qbOpen: 'QB IN THE OPEN' };
 function injuryWhy(s, z, kind, how, snow, hurt) {
@@ -2325,7 +2332,7 @@ function injuryHit(p, kind, how) {
   const tired = WEAR.zoneInj[z] * (1 + WXF.inj * snow) * diffX('injK');   // (difficulty: injuryK; legs zone: red legs get hurt; so does a man on a frozen field)
   if (s.inj && s.inj.re) return;   // (reinjured already: he is on his way off)
   const hurt = !!s.inj;   // playing hurt (kept in, subbed in, cleared with a drop): INJURY.reK x the risk, less with your medical building (FAC_FX.med.again)
-  const reK = (hurt ? 1 + (INJURY.reK - 1) * (1 - FAC_FX.med.again * facLvl('med')) : 1) * (hurt && s.inj.hid ? PCR.off.inj.hideK : 1);   // (hid = a CAREER player hiding it: likelier to get worse)
+  const reK = (hurt ? 1 + (INJURY.reK - 1) * (1 - FAC_FX.med.again * facLvl('med')) : 1) * (hurt && s.inj.hid ? PCR.off.inj.hideK : 1) * (hurt && s.inj.shot ? PCR_BUY_BY.shot.reK : 1);   // (hid = a CAREER player hiding it, shot = a PAIN SHOT: likelier to get worse)
   // (difficulty makes big hits likelier, but never injuries: the hit-stick / sack odds are divided back out)
   if (Math.random() < reK * INJURY.hit[kind] * condFactor(s) * tired * injProneK(s) * styleX('inj') * (1 - FAC_FX.med.hit * facLvl('med')) / (INJURY.diffHit.includes(kind) ? (diffLvl().hit || 1) : 1)) {
     if (hurt) {   // reinjured: BAD or worse, out for the game, the longer layoff after it (injuriesAfterGame reads kept + re)
@@ -2452,7 +2459,7 @@ function injuriesAfterGame(passed) {
       if (!s.missed) s.iron = why !== null || (game.redSeen || {})[s.name] ? 0 : (s.iron || 0) + 1;   // (iron man: played and stayed out of red; red legs or an injury start it over)
       s.cond = !s.missed && passed === 1 ? Math.max(0, condOf(s) - (INJURY.weekly + rint(0, INJURY.weeklyRnd)) * playShareK(s) * (1 - FAC_FX.rec.reset * facLvl('rec')) * (s.iron >= INJURY.ironAt ? INJURY.ironK : 1)) : 100;   // (the more of the game he played, the more condition it cost)
     }
-    s.benchNext = false; s.outGame = false; s.playHurt = false; s.clr = false; s.treatK = 0; if (s.inj) { delete s.inj.cl; delete s.inj.w0; }   // (TREATMENT lasts one game; playing hurt / cleared: this game only)
+    s.benchNext = false; s.outGame = false; s.playHurt = false; s.clr = false; s.treatK = 0; if (s.inj) { delete s.inj.cl; delete s.inj.w0; delete s.inj.shot; }   // (TREATMENT lasts one game; playing hurt / cleared: this game only)
   }
   blowoutClear();   // (blowout rests last one game)
   autoPromote(MATCH.you);   // (a hurt starter with a healthy backup on the roster: the backup starts)
@@ -2701,19 +2708,21 @@ function pracSesRun(unit, len = 'full', grade = null, hero = null, who = null) {
 // nothing counts while pracLive(); the reps run on the game step: endPlay -> pracDrillRep, update -> pracDrillTick -> pracDrillNext / pracDrillEnd)
 // PDR = { unit, len, drills, di (drill on), rep (reps played of it), sc[di] = [rep scores 0..1], hero (roster entry you control), wait (game s to the next rep),
 //        hud / hudKey (the baked whiteboard strip), set / qs (the franchise's SETTINGS / QUARTER_SECS, put back at the end) }
+const POCKET_OUT = [4, 0, 3, 1];   // (the POCKET DRILL's blockers taken out, in order: right tackle, left tackle, right guard, left guard)
 const PRAC_DRILL = { wait: 1.6, cpuSnap: 0.6, hud: { x: 12, y: 8, w: 300, h: 92, gap: 8 },   // wait = game s from a rep's whistle to the next rep; hud = the strip (y below the top bar; gap = px right of the key tips box while it shows)
-  yacYd: 20,                        // 1V1 ROUTES: a catch = 0.5, + yards after it / yacYd (from the pass's target spot, ball.tx)
+  yacYd: 20, catchK: 0.7,           // 1V1 ROUTES: a catch = catchK (a good rep: over fb.good, the route needn't be exact), + yards after it / yacYd (from the pass's target spot, ball.tx)
   qbAcc: 0.35,                      // a drill whose hero is the receiver (a WR Career, a WR battle): the QB's miss x this
   runYd: 12, brokeK: 0.2,           // GAUNTLET: yards / runYd x (1 - brokeK), + brokeK for a broken tackle
   markYd: 5, markFade: 8,           // ANGLE TACKLE: the chalk line markYd past the line; a tackle past it loses 1 / markFade a yard
   ladder: [25, 32, 39, 46, 53],     // ACCURACY LADDER: field goal length of each kick (yd)
   puntFrom: 45, box: 10, boxOut: 20, // COFFIN CORNER: punt from your own 45; dead inside the box (yd from their goal) = 1, down to 0.4 at boxOut, 0 by boxOut + 25
   retYd: 15,                        // RETURN: return yards / retYd; a fair catch or touchback = 0.2
-  ring: { at: 11, r: 2, off: 0.3, fade: 4 },
+  ring: { at: 11, r: 2, off: 0.3, fade: 4, shrink: 0.8, minR: 0.8 },   // (shrink = the next ring's radius x this after a rep in the ring, never under minR yd; back to r for each new drill)
   two: { secs: 120, from: 25, yardK: 0.6, hold: 4 },   // 7-ON-7 TWO-MINUTE: one drive from your own `from` with secs on the clock; a TD = 1, else yardK x the share of the field gained; hold = the throw clock (s: no rush, so the play is dead after it)
   pick: { pbu: 0.7, inc: 0.4, tkl: 0.3 },   // PICK DRILL: a pick = 1, your hand on it = pbu, any other incompletion / no throw = inc, a catch you tackle = tkl less a 30th a yard
   duel: { fast: 2, slow: 4.5, reach: 1.3 },   // PASS RUSH DUEL: at the QB (within reach yd) by fast s from the snap = 1, down to 0 at slow s (the rep ends there)
-  pocket: { scrYd: 10, scrMax: 0.5, inc: 0.1, off: 4 },   // POCKET DRILL: a catch = 1; past the line = a scramble worth up to scrMax at scrYd (the rep ends there), an incompletion = inc, a sack 0; off = yd the free rusher lines up off the ball   // TARGET RINGS: the ring sits `at` yd along each route, radius r yd; a catch outside it = off, down to 0 fade yd further out
+  pocket: { scrYd: 10, scrMax: 0.5, inc: 0.1, off: 4, rush: 4 },   // rush = free rushers in the POCKET DRILL itself (the BLITZ PICKUP drill keeps one)
+    // POCKET DRILL: a catch = 1; past the line = a scramble worth up to scrMax at scrYd (the rep ends there), an incompletion = inc, a sack 0; off = yd the free rusher lines up off the ball   // TARGET RINGS: the ring sits `at` yd along each route, radius r yd; a catch outside it = off, down to 0 fade yd further out
   red: { yd: 85, catchK: 0.4 },     // RED ZONE: from their 15 (yd from your goal), a TD = 1, any other catch = catchK
   hot: { t: 1.6, late: 0.6 },       // BLITZ PICKUP: a catch thrown within t s of the snap = 1, a later one = late
   run: { v: 2.5, stand: 0.4 },      // THROW ON THE RUN: the ring's score x 1 when he throws at v+ yd/s, x stand from a standstill
@@ -2732,6 +2741,7 @@ function pdrNew() { oo = null; celTOff(); simMode = 'none'; results = null; newG
 function pdrUnflip() { if (twoP && twoP.flipped) flipSides(); twoP = null; }   // (before every rep: back on your own side; a defense rep / a mirrored punt flips again)
 function pdrDef() { if (!twoP) twoP = { flipped: false, to: 3, ai: true }; twoPlayerBall(25, []); }   // (a defense rep after the first: startTest's oo-db / oo-tackle without newGame)
 const pdrRet = () => { const l0 = FIELD - 35 * YL; startKickoff({ los: l0, punterX: Math.min(FIELD + ENDZONE - YL, l0 + PUNT.depth * YL), land: FIELD - 80 * YL, ltg: l0 - 10 * YL }); };   // (startTest 'pr': their punt from their 35)
+const pdrCarSet = () => !PDR || !PDR.pcr || PDR.bat || (typeof PCB_RUN !== 'undefined' && PCB_RUN) ? null : PDR.drills[PDR.di] && PDR.drills[PDR.di].self ? null : PDR.reps ? 'reps' : 'drill';   // (a Career practice: REPS = you and one partner, a drill = a fuller field)
 const pdrOwn = s => s && (ROSTER[pdrMe()] || []).includes(s) ? s : null;
 function pdrOO(first, mode, def, yd) {   // (a drill on the 1v1 engine with its own bench, ooSetup's mode; def = the computer has the ball; yd = the line, yd from your goal, default 25)
   if (first) { pdrNew(); oo = { mode, bench: [], force: {}, defOn: !!def, play: def ? 'pass' : null, target: null, cfg: exhibition && exhibition.ov || null }; }
@@ -2748,6 +2758,7 @@ function pdrRingOf(p, out) {   // (TARGET RINGS: the spot PRAC_DRILL.ring.at yd 
   for (const [x, y] of p.path) { const L = Math.hypot(x - x0, y - y0); if (L >= left) { const k = left / L; out.push({ p, x: x0 + (x - x0) * k, y: y0 + (y - y0) * k }); return; } left -= L; x0 = x; y0 = y; }
   out.push({ p, x: x0, y: y0 });
 }
+const pdrRingR = P => Math.max(PRAC_DRILL.ring.minR, PRAC_DRILL.ring.r * (P.ringK || 1));   // (this rep's ring radius, yd)
 function pdrRings(P) { const out = P.rings || (P.rings = []); out.length = 0; for (let i = 0; i < recs.length; i++) pdrRingOf(recs[i], out); pdrRingOf(rb, out); }   // (at the setup and once at the snap: a hot route moves a ring)
 const pdrCarrier = () => { for (let i = 0; i < recs.length; i++) if (recs[i].hasBall) return recs[i]; return rb && rb.hasBall ? rb : null; };
 function pdrPocketTick(P) {   // (POCKET DRILL, each step: a catch ends the rep (nobody covers him); the QB scrambling past the line ends it scr yd out)
@@ -2767,7 +2778,9 @@ function pdrRingTick(P) {   // (TARGET RINGS, each step: rings again at the snap
   const c = state === 'run' ? pdrCarrier() : null; if (!c) return;
   const R = PRAC_DRILL.ring; let d = Infinity;
   for (let i = 0; i < P.rings.length; i++) if (P.rings[i].p === c) d = Math.hypot(c.x - P.rings[i].x, c.y - P.rings[i].y) / YD;
-  pracDrillRep('Caught', c.x, '', { caught: true, ring: d <= R.r ? 1 : Math.max(0, R.off * (1 - (d - R.r) / R.fade)) });
+  const r = pdrRingR(P), inR = d <= r;
+  pracDrillRep('Caught', c.x, '', { caught: true, ring: inR ? 1 : Math.max(0, R.off * (1 - (d - r) / R.fade)) });
+  if (inR) P.ringK = (P.ringK || 1) * R.shrink;   // (in the chalk: the next ring is smaller)
 }
 // { id, unit, name, reps, tip, cast() -> { kind, qb, off, def } (the 1v1 cast, oo.cfg; none = the situation's own men), hero(cast) (called after the first setup), setup(first), score(result) -> 0..1, mark / box = chalk drawn by pracDrillWorld }
 // result (pracDrillRep, from endPlay) = { text, next, kind, yds (gain from the line), caught (a receiver has it), yac, broke (a broken tackle this play), ret (return yards, null = no return) }
@@ -2775,7 +2788,7 @@ const PRAC_DRILLS = [
   { id: 'routes', unit: 'off', name: '1V1 ROUTES', reps: 3, tip: 'Beat your man, then run.',
     cast: () => ({ kind: 'wr', qb: pdBest('QB'), off: pdBest('WR'), def: pdBest('CB') }), hero: c => c.off,
     setup: first => { if (first) startTest('oo-wr'); else { pdrSpot(25, 1, 10); reset(); } },
-    score: r => !r.caught ? 0 : r.kind === 'td' ? 1 : Math.min(1, 0.5 + Math.max(0, r.yac) / PRAC_DRILL.yacYd), ok: 'CLEAN BREAK', fix: 'Sell it, then cut hard.' },
+    score: r => !r.caught ? 0 : r.kind === 'td' ? 1 : Math.min(1, PRAC_DRILL.catchK + Math.max(0, r.yac) / PRAC_DRILL.yacYd), ok: 'CLEAN BREAK', fix: 'Sell it, then cut hard.' },
   { id: 'gauntlet', unit: 'off', name: 'GAUNTLET', reps: 3, tip: 'Make him miss. Find yards.',
     cast: () => ({ kind: 'rb', qb: pdBest('QB'), off: pdBest('RB'), def: pdBest('LB') }), hero: c => c.off,
     setup: first => { if (first) startTest('oo-run'); else { pdrSpot(25, 1, 10); reset(); } },
@@ -2786,7 +2799,7 @@ const PRAC_DRILLS = [
     score: r => r.ring != null ? r.ring : 0, ok: 'IN THE RING', fix: 'Lead him into the chalk.' },   // (lob or bullet: only where he caught it counts; an incompletion / a QB run = 0)
   { id: 'pocket', unit: 'off', name: 'POCKET DRILL', reps: 3, tip: 'Dodge him. Throw before the line.',
     cast: () => ({ kind: 'wr', qb: pdBest('QB'), off: pdBest('WR'), def: pdBest('CB') }), hero: c => c.qb,
-    setup: first => pdrOO(first, 'pocket'), tick: pdrPocketTick, ok: 'ON TIME', fix: 'Slide away, then fire.',
+    setup: first => pdrOO(first, 'pocketRush'), tick: pdrPocketTick, ok: 'ON TIME', fix: 'Slide away, then fire.',
     score: r => { const D = PRAC_DRILL.pocket; return r.caught ? 1 : r.qbRan ? D.scrMax * Math.max(0, Math.min(1, r.yds / D.scrYd)) : /incomplete/i.test(r.text) ? D.inc : 0; } },   // (a sack, a pick, a fumble = 0)
   { id: 'duel', unit: 'def', name: 'PASS RUSH DUEL', reps: 3, tip: 'Beat him. Get to the QB.',
     cast: () => ({ kind: 'ol', qb: pdBest('QB'), off: pdBest('OL'), def: pdBest('DL') }), hero: c => c.def,
@@ -2818,7 +2831,7 @@ const PRAC_DRILLS = [
     cast: () => ({ kind: 'wr', qb: pdBest('QB'), off: pdBest('WR'), def: pdBest('CB') }), hero: c => c.off,
     setup: first => { if (first) startTest('oo-wr'); else { pdrSpot(25, 1, 10); reset(); } },
     score: r => r.caught ? 1 : 0, ok: 'HIGH POINT', fix: 'Attack the ball in the air.' },
-  { id: 'toetap', unit: 'off', name: 'SIDELINE TOE-TAP', reps: 3, tip: 'Catch it. Keep both feet in.',
+  { id: 'toetap', unit: 'off', name: 'SIDELINE TOE-TAP', reps: 3, tip: 'Catch it. Keep both feet in.', side: ['out', 'corner', 'fade', 'comeback'],   // (side: only routes that end at the sideline, ooSetup)
     cast: () => ({ kind: 'wr', qb: pdBest('QB'), off: pdBest('WR'), def: pdBest('CB') }), hero: c => c.off,
     setup: first => { if (first) startTest('oo-wr'); else { pdrSpot(25, 1, 10); reset(); } },
     score: r => !r.caught ? 0 : Math.min(r.cy - Y_MIN, Y_MAX - r.cy) <= PRAC_DRILL.toe.yd * YD ? 1 : PRAC_DRILL.toe.mid, ok: 'TOES IN', fix: r => r.caught ? 'Drift to the sideline.' : 'Look it in first.' },
@@ -2898,7 +2911,7 @@ function pracDrillNext() {   // the next rep, the next drill, or the end (game s
   P.wait = 0; P.rt = 0;
   let d = P.drills[P.di];
   if (P.di >= 0 && P.rep < d.reps) { pdrUnflip(); pdClean(); d.setup(false); return; }
-  P.di++; P.rep = 0;
+  P.di++; P.rep = 0; P.ringK = 1;
   if (P.di >= P.drills.length) { pracDrillEnd(false); return; }
   d = P.drills[P.di];
   pdrUnflip();
@@ -2909,6 +2922,7 @@ function pracDrillNext() {   // the next rep, the next drill, or the end (game s
   if (P.pcr) pcrDrillCast(P, c);   // (a WR Career: he is the receiver, the computer QB throws)
   P.wrAcc = !!c && c.kind === 'wr' && P.hero === c.off && (!!P.pcrG || (!!P.bat && P.bat.g === 'WR'));   // (the receiver is the hero: the QB's miss x PRAC_DRILL.qbAcc)
   if (d.men && !P.men) P.men = d.men();
+  if (P.pcr && !P.bat && !P.camp && !P.noteSeen) { P.note = d; P.noteSeen = true; }   // (a Career drill / reps: its name on a sticky note before the first rep, once a session)
 }
 function pracDrillRep(text, next, kind, o) {   // from endPlay (the step): the rep's score; the next rep comes PRAC_DRILL.wait game s later (o = result fields a probe forces)
   const P = PDR; if (!P || P.di < 0 || P.wait > 0) return;
@@ -2929,6 +2943,7 @@ function pracDrillRep(text, next, kind, o) {   // from endPlay (the step): the r
 }
 function pracDrillTick(dt) {   // top of update(): true = this step moved to the next rep / ended the session (the rest of the step is skipped)
   const P = PDR; if (!P) return false;
+  if (P.note) return true;   // (the drill's sticky note is up: the rep waits for GOT IT)
   if (!(P.wait > 0)) {
     const d = P.drills[P.di];
     if (d && d.cpu) udInputAt = -1e12;   // (a battle rep the computer runs: your defender is the computer's from the snap, whatever is pressed)
@@ -2965,6 +2980,32 @@ function pracDrillEnd(left) {   // the last rep's whistle, or LEAVE PRACTICE (le
   if (res) { res.score = score; res.left = !!left; PR.unit = res.unit; PR.land = { t: uiNow(), i: prac().ses.done.length - 1, res }; PR.pv = null; }
   return res;
 }
+// a Career drill / reps' sticky note (PDR.note = the drill): its name, its tip, GOT IT. The tour note's paper; the press is acted on at its release,
+// every end path clears it (pdrNoteDown from the game's pointerdown, which swallows every other press while it is up)
+const PDR_NOTE = { card: { x: 370, y: 210, w: 540, h: 250 }, btn: { x: 560, y: 384, w: 160, h: 56 } };
+let pdrNoteTap = null;
+function pdrNoteDraw() {   // (draw(), after the drill's HUD)
+  const P = PDR, d = P && P.note; if (!d || paused || (rec && rec.replaying)) return;
+  const C = PDR_NOTE.card, B = TOUR_BOX, d0 = ctxDepth;
+  try {
+    ctx.save(); ctx.translate(C.x + C.w / 2, C.y + C.h / 2); ctx.rotate(B.tilt);
+    ctx.fillStyle = B.shadow; ctx.fillRect(-C.w / 2 + 6, -C.h / 2 + 8, C.w, C.h);
+    ctx.fillStyle = B.paper; ctx.fillRect(-C.w / 2, -C.h / 2, C.w, C.h);
+    ctx.fillStyle = B.band; ctx.fillRect(-C.w / 2, -C.h / 2, C.w, 18);
+    ctx.fillStyle = '#2b2616'; ctx.textAlign = 'center'; ctx.textBaseline = 'middle';
+    uiText(String(d.name || ''), 0, -C.h / 2 + 64, C.w - 48, 44, 34, 1, `bold #px ${CAR_HAND}`, C.w - 48);
+    uiText(String(d.tip || ''), 0, -C.h / 2 + 118, C.w - 48, 40, 24, 1, `#px ${CAR_HAND}`, C.w - 48);
+    ctx.restore();
+    menuBtn(PDR_NOTE.btn, 'GOT IT', pdrNoteTap ? IN_GAME_PAPER.yellow : IN_GAME_PAPER.white, 24);
+  } catch (e) { drawFail(e); } finally { while (ctxDepth > d0) ctx.restore(); }
+}
+function pdrNoteDown(e, p) { pdrNoteTap = inBtn(p, PDR_NOTE.btn) ? e.pointerId : null; }
+function pdrNoteGo() { pdrNoteTap = null; if (PDR) PDR.note = null; }
+canvas.addEventListener('pointerup', e => { if (pdrNoteTap == null || e.pointerId !== pdrNoteTap) return; if (PDR && PDR.note && inBtn(pointerPos(e), PDR_NOTE.btn)) pdrNoteGo(); else pdrNoteTap = null; });
+canvas.addEventListener('pointercancel', e => { if (e.pointerId === pdrNoteTap) pdrNoteTap = null; });
+canvas.addEventListener('lostpointercapture', e => { if (e.pointerId === pdrNoteTap) pdrNoteTap = null; });
+for (const ev of ['touchend', 'touchcancel']) window.addEventListener(ev, e => { if (pdrNoteTap != null && !(e.touches && e.touches.length)) { if (ev === 'touchend' && PDR && PDR.note) pdrNoteGo(); else pdrNoteTap = null; } }, true);   // (phones lose pointerups: the press began on GOT IT)
+window.addEventListener('blur', () => { pdrNoteTap = null; });
 // the HUD: a small whiteboard strip under the top bar (drill, rep dots, score bar, the tip). Baked; rebuilt only when the drill / rep / dark mode changes
 function pracDrillHud() {
   const P = PDR; if (!P || P.di < 0 || state !== 'pre' || (P.pcr && !P.bat)) return;   // (only between plays: hidden while a rep is live; never on a Career's drill / reps)
@@ -3005,7 +3046,7 @@ function pracDrillWorld() {
   const P = PDR; if (!P || P.di < 0 || (rec && rec.replaying)) return;
   const d = P.drills[P.di], D = PRAC_DRILL; if (d.cbDraw) { d.cbDraw(P); return; } if (d.sackClock) pdrClockDraw(); if (!d.mark && !d.box && !d.rings) return;
   ctx.save(); ctx.strokeStyle = D.chalk; ctx.lineWidth = 0.35 * YD; ctx.setLineDash(PDR_DASH);
-  if (d.rings) { const R = P.rings || []; for (let i = 0; i < R.length; i++) { ctx.beginPath(); ctx.arc(R[i].x, R[i].y, D.ring.r * YD, 0, 2 * Math.PI); ctx.stroke(); } }
+  if (d.rings) { const R = P.rings || []; for (let i = 0; i < R.length; i++) { ctx.beginPath(); ctx.arc(R[i].x, R[i].y, pdrRingR(P) * YD, 0, 2 * Math.PI); ctx.stroke(); } }
   else if (d.mark) { const x = los + D.markYd * YL; ctx.beginPath(); ctx.moveTo(x, Y_MIN); ctx.lineTo(x, Y_MAX); ctx.stroke(); }
   else { ctx.strokeRect(0, Y_MIN, D.box * YL, Y_MAX - Y_MIN); ctx.fillStyle = 'rgba(255,255,255,0.10)'; ctx.fillRect(0, Y_MIN, D.box * YL, Y_MAX - Y_MIN); }
   ctx.restore();
@@ -3928,11 +3969,28 @@ const TOUR_STEPS = {
   pcrHome: [   // CAREER: the career home
     { scr: 'pcrhome', rect: () => [{ x: 690, y: 172, w: 545, h: 60 }], text: 'Win the job. Earn trust.', more: 'Beat the man ahead of you on the depth chart. Coach trust unlocks more freedom on the field.' },
     { scr: 'pcrhome', rect: () => [PCR.homeUi.prac(0), PCR.homeUi.prac(1), PCR.homeUi.prac(2), PCR.homeUi.prac(3)], text: 'Three slots. Play them or sim.', more: 'DRILL and REPS are live sessions, SIM takes the lowest grade. REPS builds chemistry with your partner. FILM quizzes you on the next opponent: get two right for a game-day tip. REST heals condition or an injury, or take a quiet day that costs no trust.' },
-    { scr: 'pcrhome', rect: () => [PCR.homeUi.links(3)], text: 'Spend upgrades and credits here.', more: 'XP comes from games, goals and practice and buys attributes, perks and STAR FACTORS. Credits are your pay and buy gear and celebrations.' },
-    { scr: 'pcrhome', rect: () => [PCR.homeUi.shop4(3)], text: 'Want out? Ask here.', more: 'A trade demand takes two or three weeks. Leverage from your stars, your spot and your contract decides it. Going public or holding out pushes harder but costs you.' },
+    { scr: 'pcrhome', rect: () => [PCR.homeUi.links(3)], text: 'Your player, your deal.', more: 'XP comes from games, goals and practice and buys attributes, perks and STAR FACTORS. Credits are your pay and buy gear and celebrations. Your contract lives here too.' },
+    { scr: 'pcrhome', rect: () => [PCR.homeUi.hatch], text: 'Credits buy help here.', more: 'Trainers, film, a better agent, gifts for teammates and things that are yours for good. What you buy waits in your locker until it is used up.' },
+    { scr: 'pcrhome', rect: () => [PCR.homeUi.links(2)], text: 'Want out? Front office.', more: 'TEAM opens the FRONT OFFICE, where you can request a trade or demand one. Leverage from your stars, your spot and your contract decides it. Going public or holding out pushes harder but costs you.' },
     { scr: 'pcrhome', rect: () => [MENU_NEXT], text: 'The coach calls the plays.', more: 'On game day a card shows the call before every snap. Play your part and the computer does the rest.' },
   ],
-  pcrUpg: [   // CAREER: the UPGRADE screen (first visit, and its ?)
+  pcrPanel: [   // CAREER: the home's right panel (its ? top right): one part at a time
+    { scr: 'pcrhome', rect: () => [{ x: 690, y: 100, w: 500, h: 66 }], text: 'Your record, this week\'s opponent.', more: 'Your team, its record and who you play this week. A bye week means no game, but practice still counts.' },
+    { scr: 'pcrhome', rect: () => [{ x: 690, y: 170, w: 545, h: 32 }], text: 'Pass the man ahead.', more: 'Fill the bar and you pass the man ahead of you on the depth chart. Empty it and the man behind you passes you.' },
+    { scr: 'pcrhome', rect: () => [{ x: 690, y: 202, w: 545, h: 32 }], text: 'Trust earns freedom.', more: 'Every tick is a milestone. Reach it and the coach gives you more freedom on the field. Trust comes slowly and goes fast.' },
+    { scr: 'pcrhome', rect: () => [PCR.homeUi.slot(0), PCR.homeUi.slot(1), PCR.homeUi.slot(2)], text: 'Three practice slots a week.', more: 'Each slot keeps what you did with it. A drill, reps or film earns a medal: bronze, silver or gold.' },
+    { scr: 'pcrhome', rect: () => [PCR.homeUi.prac(0), PCR.homeUi.prac(1), PCR.homeUi.prac(2), PCR.homeUi.prac(3)], text: 'Fill them here.', more: 'DRILL builds XP and wins the depth battle. REPS builds chemistry with your partner. FILM quizzes you on the next opponent. REST heals condition or an injury.' },
+    { scr: 'pcrhome', rect: () => [{ x: 690, y: 394, w: 545, h: 32 }], text: 'Your partner\'s trust in you.', more: 'A receiver: how much your QB trusts you. A QB: how much your first receiver does. Reps and good games raise it.' },
+    { scr: 'pcrhome', rect: () => [{ x: 1040, y: 236, w: 196, h: 32 }], text: 'Your season grade.', more: () => (pcr && pcr.pos === 'QB' ? 'Each game is graded on READS, POCKET, ACCURACY and COMMAND.' : 'Each game is graded on ROUTES, BLOCKING, HANDS and AWARENESS.') + ' Every game grade is averaged here. Your coach weighs one subject more than the rest.' },
+    { scr: 'pcrhome', rect: () => [PCR.homeUi.hatch], text: 'Spend credits here.', more: 'Each object has its price on a tag. What you buy goes into your locker, its uses as tally marks.' },
+    { scr: 'pcrhome', rect: () => [{ x: 690, y: PCR.homeUi.rival - 12, w: 540, h: 24 }], text: 'Your rival.', more: 'Your head-to-head record against him. Beat him three times for a sticker.' },
+  ],
+  pcrDeal: [   // CAREER: the PLAYER screen's CONTRACT folder
+    { scr: 'pcrupg', enter: () => { PCRU.tab = 4; }, rect: () => [PCRU_CON.sheet], text: 'Your deal, in credits.', more: 'Your pay every game, the years left, your last signing bonus, your incentive and how close you are, and the no-trade clause.' },
+    { scr: 'pcrupg', rect: () => [{ x: PCRU_CON.btn.x, y: 186, w: PCRU_CON.btn.w, h: 120 }], text: 'Leverage moves the offer.', more: 'Your numbers, wins, grade, stars and fans make your leverage. The team offers about what you are worth.' },
+    { scr: 'pcrupg', rect: () => [PCRU_CON.btn], text: 'Ask in your last year.', more: 'EXTEND in the last year of your deal, or RENEGOTIATE once a season with strong leverage. Push too far and the coach cools on you, with no talks for a few weeks.' },
+  ],
+  pcrUpg: [   // CAREER: the PLAYER screen (first visit, and its ?)
     { scr: 'pcrupg', rect: () => [PCRU.tabs(0)], text: 'XP comes from playing well.', more: 'Stats, wins, goals and practice fill the XP bar on your home card. It is the same XP every franchise player earns.' },
     { scr: 'pcrupg', rect: () => [PCRU.xpBadge], text: 'Full bar. One upgrade.', more: 'Each full bar banks one upgrade. Upgrades buy attributes, perk ranks and a STAR FACTOR.' },
     { scr: 'pcrupg', enter: () => { PCRU.tab = 0; }, rect: () => [PCRU.plus(0), PCRU.plus(1), PCRU.plus(2), PCRU.plus(3), PCRU.plus(4)], text: 'Spend it here.', more: 'Press a green + to raise that attribute. The gold line is your ceiling.',
@@ -6859,13 +6917,18 @@ function autoAssignSlot() {   // a brand-new career: saved at once, to the first
 }
 // (loadFromSlot took 96 ms inside the pointerup on the phone: the tap starts the page turn at once and holds it (crumple.wait: no fold, input locked by
 // pageTurning) while the load runs as a chore; crumple.keep = the page change the load makes doesn't start a second turn. The load itself is unchanged.)
+// LOAD line of the FRAME TIMES copy: the last franchise load's parts in ms (read = the sliced read's slices summed, n of them; apply parts from loadFromSlot;
+// hold = the load's end to the page turn's fold starting = the new page's first paints under the held page, cglTick)
+const LOAD_T = { read: 0, n: 0, at: 0, p: {}, s: '' };
+function loadLine(hold) { const P = LOAD_T.p; let s = `read ${LOAD_T.read.toFixed(0)} (${LOAD_T.n})`; for (const k in P) s += ` ${k} ${P[k].toFixed(0)}`; LOAD_T.s = s + (hold != null ? ` hold ${hold.toFixed(0)}` : ''); }
 function loadFromSlotTap(i) {
   const c = !CRUMPLE.loadTap || PHONE_TEST.turn === 'OFF' ? null : (startCrumple(), crumple); if (c) { c.wait = true; c.keep = true; }   // (no page turn: the same sliced load without it; the stats may sit in the database)
-  const st = { k: -1, J: null, txt: null, pre: new Map() };
+  const st = { k: -1, J: null, txt: null, pre: new Map() }; LOAD_T.read = 0; LOAD_T.n = 0; LOAD_T.at = 0;
   chore('loadSlot', until => {
-    let more = false;
+    let more = false; const t0 = PERF_NOW();
     try { more = loadSlotStep(i, st, until); } catch (e) { console.warn('load', e); more = false; }
-    if (!more) { if (c) { c.wait = false; if (crumple !== c) c.keep = false; } }
+    if (more) { LOAD_T.read += PERF_NOW() - t0; LOAD_T.n++; }
+    if (!more) { LOAD_T.at = c ? PERF_NOW() : 0; loadLine(null); if (c) { c.wait = false; if (crumple !== c) c.keep = false; } }
     return more;
   });
 }
@@ -6904,14 +6967,15 @@ function loadFromSlot(i, pre) { choreFlush('loadFromSlot'); SAVE_FP = {}; ftClea
   let d = pre || null;   // (pre = the slot's data, already parsed by loadSlotStep)
   if (!d) try { d = lsJson(localStorage.getItem(SLOT_KEY(i))); } catch (e) {}
   if (!d || !d.season) { note('NO SAVED GAME'); return; }
-  curSlot = i; slotPend = false; slotUI = null; payToFly = 0; coinPending = 0; coinFly = []; xpPending = 0; loadQuiet = true; payFrom = null; suspended = null; resumeRoster = null; pstLoadSlot(i); pstGame = null;
+  const LP = LOAD_T.p; for (const k in LP) delete LP[k]; let lm = PERF_NOW(); const LM = k => { const n = PERF_NOW(); LP[k] = n - lm; lm = n; };   // (the LOAD line's apply parts)
+  curSlot = i; slotPend = false; slotUI = null; payToFly = 0; coinPending = 0; coinFly = []; xpPending = 0; loadQuiet = true; spendLg = null; spendClick = null; payFrom = null; suspended = null; resumeRoster = null; pstLoadSlot(i); pstGame = null; LM('pst');
   slNewGame();   // (sideline people: a fresh cast, put on their spots at the next reset; nothing of them is saved)
   { const sd = typeof d.diff === 'string' ? d.diff : d.diff && d.diff.preset || (d.world && d.world.settings && d.world.settings.difficulty); if (DIFFS.includes(sd)) SETTINGS.difficulty = sd; diffLoad(d.diff); }   // (diffLoad: mode / sliders / dynamic state; an old save's name = preset mode)
   { const own = d.setV && d.world && d.world.settings;   // (this save's own settings; a save without them gets a copy of the defaults. Volume and replays stay the global ones)
     const src = own ? d.world.settings : SETTINGS_DEF;
     for (const k of Object.keys(SETTINGS_DEF)) if (k !== 'difficulty' && k !== 'hitboxes' && !GLOBAL_SET.includes(k) && k in src) SETTINGS[k] = JSON.parse(JSON.stringify(src[k]));
     setScope = true; }   // (the frame check must not swap the defaults back in while this load finishes)   // (the save keeps its difficulty until it's changed again)
-  Object.assign(MATCH, d.match); if (d.season) Object.assign(MATCH, matchFixed({ ...MATCH }, d.season)); careerReset(); Object.assign(career, d.career); career.tut = career.tut || {}; leagueReset(); Object.assign(LEAGUE, d.league); photosLoad(i); pcrLoad(d); pcrProLoad(d);   // (wiped first: what this save doesn't hold must not stay from the franchise open before it)
+  Object.assign(MATCH, d.match); if (d.season) Object.assign(MATCH, matchFixed({ ...MATCH }, d.season)); careerReset(); Object.assign(career, d.career); career.tut = career.tut || {}; leagueReset(); Object.assign(LEAGUE, d.league); photosLoad(i); pcrLoad(d); pcrProLoad(d); LM('league');   // (wiped first: what this save doesn't hold must not stay from the franchise open before it)
   season = d.season; exhibition = null; teamPick = null; tutPrompt = null;
   wsUnapply(); if (d.world && d.world.ident) wsIdentSet(d.world.ident);   // (a workshop league's identity; none = stock)
   if (d.world) {   // (a save from before the full save only brings back the franchise numbers and your stars)
@@ -6922,13 +6986,14 @@ function loadFromSlot(i, pre) { choreFlush('loadFromSlot'); SAVE_FP = {}; ftClea
     FA_POOL = w.fa || []; TEND = w.tend || { games: [], cur: tendNew() }; HONORS = w.honors || {}; krTags = w.kr || {};
     OFF = null;
   } else { resetWorld(); healAll(); }   // (an old save has no rosters in it: everyone starts fresh, from the stock league)
+  LM('world');
   for (const [i, v] of Object.entries(d.stars || {})) if (ROSTER[MATCH.you][i]) Object.assign(ROSTER[MATCH.you][i], v);
   fillMorale();   // (old saves: morale 50, no rehab, not limited)
-  for (const p of [...Object.values(ROSTER).flat(), ...(FA_POOL || [])]) { fill5(p); abilMigrate(p); if (p.rookie && !p.fresh && (p.age || 22) >= ROOKIE_OLD) delete p.rookie; }   // (saves from before the 5th attribute / the abilities; old saves never cleared ROOKIE: drafted at 21-23, so 24+ is past his first year)
+  for (const p of [...Object.values(ROSTER).flat(), ...(FA_POOL || [])]) { fill5(p); abilMigrate(p); if (p.rookie && !p.fresh && (p.age || 22) >= ROOKIE_OLD) delete p.rookie; } LM('fill5');   // (saves from before the 5th attribute / the abilities; old saves never cleared ROOKIE: drafted at 21-23, so 24+ is past his first year)
   if (career.hcStars == null) career.hcStars = 0.5;
   career.prac = d.career.prac || null; career.tut = d.career.tut || {}; tour = null; PR.draft = null;   // (older saves: a fresh camp)
-  staffMigrate();   // (renamed traits)
-  recalcTeamStars();   // (older saves: re-rated with the side-rating formula)
+  staffMigrate(); LM('staff');   // (renamed traits)
+  recalcTeamStars(); LM('stars');   // (older saves: re-rated with the side-rating formula)
   injuryCall = null; paused = false; rec = null; aim = null; simGame = false; simFast = null; sim = null;
   twoP = SETTINGS.simDefense || pcrOn() ? null : { flipped: false, to: 3, ai: true };
   pendingSim = null; patNext = false; kickoffNext = false; kickoffPlay = false;
@@ -6943,6 +7008,7 @@ function loadFromSlot(i, pre) { choreFlush('loadFromSlot'); SAVE_FP = {}; ftClea
       if (!d.off.draftDone) { delete OFF.draftDone; if (dr && draftLoadOf(dr)) results.screen = 'draft'; } }   // (saved mid-draft: back on the same pick)
     if (pcrForm && pcrForm.col) results.screen = 'pcrcollege';   // (a CAREER's prologue: back on the college page at its step, never NEW PLAYER)
   }
+  LM('rest');
 }
 
 // --- save / load screens ------------------------------------------------------------------

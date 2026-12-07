@@ -1092,6 +1092,42 @@ const DRAFT_SCHOOLS = ['BAYOU STATE', 'GREAT LAKES TECH', 'NORTH PRAIRIE', 'COAS
   'MAGNOLIA', 'SILVER LAKE', 'FORT ASH', 'PALMETTO BAY', 'BIG SKY NORTH', 'CAPITAL CITY', 'THREE RIVERS', 'SAGEBRUSH', 'MAPLE GROVE', 'SOUTH RIDGE', 'TIDEWATER', 'ELK RAPIDS', 'SUNCOAST', 'BLACK HILLS TECH', 'WINDWARD'];
 const CHANGELOG = [
   { v: "v0.94", secs: [
+    ["FIELD: CATCHES, THE LINE AND GAME DAY", [
+      "Receivers pick one catch a throw and go two hands first: in stride, over the shoulder, up for it, running through it, laid out. One hand is the last try, mostly when a defender ties an arm up.",
+      "A one-hander now stretches out for it: the body leans and twists, the arm goes long, the far leg kicks out. A little more reach, earned.",
+      "Diving catches at the sideline can drag both toes in before he slides out.",
+      "Ends locked up with a tackle move like men now, not sliders: slower, no jerks or sudden turns. The pair moves together.",
+      "Career: a receiver sees only his own line, no block marks. A QB's back runs his route unless you check him in.",
+      "Career: a pick or a lost fumble costs a whole letter on your grade, red eraser and all. Half or nothing when it wasn't on you. You can earn it back.",
+      "Career drills: the drill's name and goal on a sticky note before the first rep. The toe-tap drill only throws sideline routes.",
+      "Career receivers on a phone: no more buttons. Tap for READY, then tap to CALL FOR IT. Swipe for route moves, corners for combos. The tutorial shows the finger.",
+    ]],
+    ["CAREER: HOME, CONTRACT AND THE EQUIPMENT ROOM", [
+      "The home's two panels run taller: your attributes spread out, the RIVAL line sits inside, and a ? in the corner walks the right panel part by part.",
+      "UPGRADE is now PLAYER, a little ID card with your number on it. Its + buttons are much bigger, and a fifth folder, CONTRACT, shows your deal on paper.",
+      "Your contract is all credits: pay a game, signing bonus, incentive, years and a no-trade clause. EXTEND in your last year, or RENEGOTIATE once a season with strong leverage, in the same talks as the coach's deal. Push too far and the coach cools on you, with no talks for a few weeks. An expiring deal and free agency use the same talks.",
+      "Trade requests and demands moved to the FRONT OFFICE. RETIRE moved to the CONTRACT folder.",
+      "Drills, reps and film earn medals that swing down onto their slot: bronze lands with a knock, silver rings, gold spins, rings and shines.",
+      "Greyed buttons keep their look, just dimmed. REST is a little bed now.",
+      "SPEND CREDITS is now an equipment room: trainer, film room, rehab, a pain shot, a better agent, a position coach, a nutrition plan, a film pass, a body program, gifts and dinners for teammates, a charity night, and a car, a house, a hometown field and a number fund for your legacy shelf. What you buy waits in your locker with tally marks, calls out the first time it helps in a game, and gets a line on the result screen.",
+      "Signature moves: dead leg, ankle breaker, goal-line leap, back-corner toe tap and fingertip dive to buy, and helmet catch, Moss, long pylon dive and wings from four new stickers. They only change how a move you were already making looks.",
+    ]],
+    ["MENUS: POLISH AND A SHOP CART", [
+      "A shopping cart sits beside THE POST on the franchise home. Nothing to buy yet, but its wheels roll when you point at it.",
+      "Start screen: ACHIEVEMENTS and HIGHLIGHTS stack above ACCOUNT on the left.",
+      "Loading a save with fewer credits than the one before no longer flies credits into the save folder.",
+      "EDIT TEAM, COPY TEAM and EXPORT TEAM press and click like every other button, and act when you let go.",
+      "Phones: button labels stay inside their paper, clear of borders, icons and props. The team binder's logo stamp stays on the page. Weekly awards is a ruled notebook page like the other panels.",
+      "Phones: a wider landscape screen, like Safari with its bars showing, now fills edge to edge instead of showing black bars. FRAME TIMES has a LOAD line that times a franchise load.",
+    ]],
+    ["CAREER: PLAYTEST FIXES", [
+      "Coach trust comes slower and goes faster, losses cost more, and grade letters are harder to earn. Fall under a milestone and the coach takes that privilege back, with a card at home.",
+      "Fourth downs and tries that are your call swing trust and your grade a lot, made or missed. Goals now show the XP they give.",
+      "Receivers: CALL FOR IT shows your green waving hand instead of a banner. Route moves are on F and hand moves on R. Before the snap F is still CALL FOR IT and R still changes your route.",
+      "Receivers: no blocking minus for a man you had no time to reach, a light pull toward your block when you steer at him, and the computer QB gets more time and holds it a beat longer.",
+      "QBs: the back never checks into a block on his own. Click him before the snap to keep his route or keep him in to BLOCK. A pick or a wild miss no longer earns read or pocket credit, and you no longer act out your receivers' celebrations.",
+      "Drills: only your own ring shows, the pocket drill sends four rushers, the target rings shrink after every ring hit, and any catch in 1V1 ROUTES is a good rep. QB REPS are just you and your partner, QB drills keep the coverage on.",
+      "Big plays and penalties now pop up on a yellow sticky note. Study film's buttons are back. The recruit ? sits in the panel's corner with a bigger tap area on phones. Achievement notes name the celebration they unlock. Store-bought ICONIC moves show a picture and come four times as often."]],
     ["CAREER: THE COMBINE", [
       "After your last college drive comes the combine: a clipboard scorecard with a rival prospect's numbers beside yours. Play or sim every row.",
       "Weigh-in, 40-yard dash, bench, vertical, broad jump, 3-cone and shuttle: each is a hold, a release or a well timed tap. Your ratings set the range, your play sets the number.",

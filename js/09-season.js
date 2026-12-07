@@ -531,7 +531,7 @@ function awhMax() { return 0; }
 function awhList() { const out = [], e = (LEAGUE.awards || []).slice(-1)[0]; if (e && e.yr === LEAGUE.year) { /* a new season starts with no winners showing; last year's stay in the history */ out.push({ e, t: 'OFFENSE', w: e.off }); out.push({ e, t: 'DEFENSE', w: e.def }); } return out.filter(x => x.w); }   // (only the latest week's two winners)
 function drawHomeAwards() {
   const A = AWH_BOX, list = awhList();
-  thinPanel(A.x, A.y, A.w, A.h);
+  resPanel(A.x, A.y, A.w, A.h, [], RES.bright);   // (the ruled notebook page of the other home panels)
   ctx.fillStyle = RES.line; ctx.font = 'bold 18px monospace'; ctx.textAlign = 'center'; ctx.textBaseline = 'middle';
   ctx.fillText('WEEKLY AWARDS', A.x + A.w / 2, A.y + 20);
   const pc = AWH.hit && AWH.hit.card, nowT = uiNow(), dtc = uiDt(AWH.t, nowT);   // (the card eases up while the mouse is on it)
@@ -552,8 +552,8 @@ function drawHomeAwards() {
     ctx.save(); ctx.translate(cx + 5000 * cs, cy + 5000 * cs); ctx.scale(cs, cs); rosterCard(p, bb, w.team, null); ctx.restore();
     ctx.restore();
   } else {
-    ctx.fillStyle = '#fffdf4'; ctx.fillRect(cx, cy, cw, ch); ctx.strokeStyle = RES.line; ctx.lineWidth = 2; ctx.strokeRect(cx, cy, cw, ch);
-    ctx.fillStyle = RES.line; ctx.font = 'bold 18px monospace'; ctx.fillText(w.name, cx + cw / 2, cy + ch / 2, cw - 10);
+    resPanel(cx, cy, cw, ch, [], RES.bright);   // (no roster entry: a ruled card with his name)
+    ctx.fillStyle = RES.line; ctx.font = 'bold 18px monospace'; ctx.textAlign = 'center'; ctx.textBaseline = 'middle'; ctx.fillText(w.name, cx + cw / 2, cy + ch / 2, cw - 10);
   }
   ctx.fillStyle = w.mine ? RES.gold : RES.line; ctx.font = 'bold 18px monospace'; ctx.textAlign = 'center'; ctx.textBaseline = 'middle';
   ctx.fillText(`${t}${w.mine ? `  +${AWARD.pay} Credits` : ''}`, A.x + A.w / 2, cy + ch + label / 2 + 2, A.w - 20);

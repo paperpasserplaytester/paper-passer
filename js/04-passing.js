@@ -888,7 +888,10 @@ function catchBall(text, kind = 'normal') {
   catchReach(tgt);
   hsEv('catch', tgt);   // (the ball is in his hands: where a highlight's throw ends)
   // out of bounds is never luck: any part of a foot on or past the inner edge of the line, now or where he lands, is out
-  if ((!feetInBounds(tgt) || !feetInBounds(landingSpot(tgt))) && !awrFeetIn(tgt)) {
+  // (a diving toe tap: toes in as he catches it, then he slides out: his feet now are what count)
+  const toeDive = tgt.action === 'dive' && !!tgt.act && !!tgt.act.toeDive && feetInBounds(tgt);
+  if (toeDive) tgt.act.tc = tgt.act.t;
+  if ((!feetInBounds(tgt) || (!toeDive && !feetInBounds(landingSpot(tgt)))) && !awrFeetIn(tgt)) {
     // he still makes the catch (the catch animation, toe tap / drag attempt and all), it just doesn't count: incomplete, no gain, clock stopped
     catchSfx();
     tgt.diveCaught = tgt.action === 'dive' ? clock : 0; tgt.jumpCaught = tgt.action === 'jump' ? clock : 0;   // (a diving / leaping catch: tucked in during / after it)
@@ -1256,7 +1259,7 @@ function intercept(d, diving = false) {
   catchSfx(); oohSfx(0.7);
   pickTimer = 1.6;
   msg = `INTERCEPTED by ${who(d)}!`;
-  pstInt(d); playPick = { d, x: d.x }; xfPicker = d;
+  pstInt(d); playPick = { d, x: d.x }; xfPicker = d; ball.picked = true;   // (ball.picked: the Career grade's drop-into-a-pick)
   for (const p of allPlayers()) { p.pickHeldUntil = p.pickBlockReady = 0; p.pickBlocker = null; }
   moraleEvent(qb, 'pick');
   showBanner('INTERCEPTION!');
@@ -1665,6 +1668,7 @@ function sack(r) {
   // a rusher arriving untouched at full speed can blow the QB up; the ball often comes out
   const big = qb.hitBy === r && qb.hitBig != null ? qb.hitBig : bigSackRoll(r);
   const blindMult = qbHitFumble(r) * WEAR.zoneFum[wearZone(qb)] / moraleMulP(qb), blindHit = r && qbBlind(r) > INJURY.blindAt;   // (read before the hit turns him; tired = looser ball)
+  ball.blindStrip = !!blindHit;   // (a blindside strip: not the Career QB's fault, pcrGrPlay)
   tackleLunge(r, qb.x, qb.y, 0.2, 0.95 * YD);   // (a ground distance: it was written in sprite units)
   tackleSfx(big);
   injuryHit(qb, big ? 'stick' : blindHit ? 'blind' : 'sack');   // (blindside = hit from where he isn't looking)
@@ -2141,7 +2145,7 @@ function stumbleCheck(c) {
 // gets hurdled; otherwise he shrugs it off with a quick side-step away from the man.
 // the wings icon goes up on EVERY hurdle (any state, either team); only one that clears a man is the HURDLE callout (crowd, goals, highlights)
 function hurdleWings(c, cleared) {
-  if (cleared) { if (c.act) c.act.called = true; popup(c, 'HURDLE', '#7fe3ff'); }
+  if (cleared) { if (c.act) c.act.called = true; popup(c, 'HURDLE', '#7fe3ff', undefined, false, false, pcrSigWings(c) ? { k: 'wings' } : undefined); pcrSigNote('hurdle', c); }   // (a CAREER player's WINGS signature: the wings doodle on his own)
   else popup(c, 'MOVE TRIED', '#7fe3ff', undefined, true, true, { k: 'wings' });
 }
 function autoBreak(c, d) {

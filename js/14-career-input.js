@@ -2227,7 +2227,7 @@ function cglTick() {   // frame(), every frame, painted or not
   const gl = CGL.gl; if (!gl) { crumple = null; return; }
   const now = PERF_NOW(), pm = SETTINGS.perfHud;
   // the first frame shows the old page still (the new page's first paint, its bakes, happens under it); the fold's clock starts on the next frame
-  if (!c.go && c.painted && !c.wait && crumpleSettle(c, now)) { c.go = true; c.t0 += now - c.made; c.lastT = now; }
+  if (!c.go && c.painted && !c.wait && crumpleSettle(c, now)) { c.go = true; c.t0 += now - c.made; c.lastT = now; if (LOAD_T.at) { loadLine(now - LOAD_T.at); LOAD_T.at = 0; } }
   if (c.go) crumpleClamp(c, now);
   const p = c.go ? (now - c.t0) / crumpleG.ms : 0;
   if (p >= 1) { crumple = null; cglEnd(); return; }
@@ -2453,6 +2453,7 @@ canvas.addEventListener('pointerdown', e => {
   if (celT && !paused && !results && e.button === 0 && celTClick(pointerPos(e))) return;   // (test mode: the celebration panel)
   if (slotUI) { if (e.button === 0) { const p = pointerPos(e); if (e.pointerType === 'touch' && !slotUI.confirm && inSlotView(p)) slotDragStart(e, p); else slotClick(p); } return; }   // (a finger on the list: drag to scroll, a still tap picks the row on the release)
   if (settingsOpen) { if (e.button === 0) settingsClick(pointerPos(e)); return; }
+  if (PDR && PDR.note && !paused && !results) { if (e.button === 0) pdrNoteDown(e, pointerPos(e)); return; }   // (a Career drill's sticky note: GOT IT, nothing else)
   if (HT && !hl) { if (e.button === 0) hsNext(); return; }   // (a halftime card: a click = NEXT; skipping is a hold: HSK)
   if (e.button === 0 && !paused && !showKeys && (!results || hlFront()) && !hlDel && !ONL.fromGuest && tipClick(pointerPos(e))) { pressAt = 0; replayLeft = null; return; }   // (the tips first, before snaps / aims / clip skips / the replay's slow-motion hold)
   if (hlFront()) {   // watching the highlights: the bar's buttons, else the replay's own mouse controls (hold = slow motion, right-drag = look around)
@@ -3345,7 +3346,7 @@ function perfCopy() {   // the spike ring as text, onto the clipboard (pointerup
   return perfTime('copy text', perfCopyTxt, null, []);
 }
 function perfCopyTxt() {
-  const P = perfS, txt = `Paper Passer spikes  ${gfxMode()} L${liteLevel()}  ${canvas.width}x${canvas.height} x${RK.toFixed(2)}  ${phoneTestTxt()}  ${navigator.userAgent}\n` + (P.l1 ? P.l1 + '\n' + P.l2 + '\n' + P.l3 + '\n' : '') + phoneLine() + '\n' + crowdAiLine() + '\n' + netLinkLine() + `SAFETY audit ${SAFETY_N.audit} stuck ${SAFETY_N.stuck} stall ${SAFETY_N.stall} snap ${SAFETY_N.snap} slip ${SAFETY_N.slip} mesh ${SAFETY_N.mesh}\n` + (fpsCap.log.length ? 'LOCKS ' + fpsCap.log.join(' | ') + '\n' : '') + P.spikes.map(s => `t${s.t}s  ` + perfLine(s)).join('\n');
+  const P = perfS, txt = `Paper Passer spikes  ${gfxMode()} L${liteLevel()}  ${canvas.width}x${canvas.height} x${RK.toFixed(2)}  ${phoneTestTxt()}  ${navigator.userAgent}\n` + (P.l1 ? P.l1 + '\n' + P.l2 + '\n' + P.l3 + '\n' : '') + phoneLine() + '\n' + crowdAiLine() + '\n' + netLinkLine() + `SAFETY audit ${SAFETY_N.audit} stuck ${SAFETY_N.stuck} stall ${SAFETY_N.stall} snap ${SAFETY_N.snap} slip ${SAFETY_N.slip} mesh ${SAFETY_N.mesh}\n` + (fpsCap.log.length ? 'LOCKS ' + fpsCap.log.join(' | ') + '\n' : '') + (LOAD_T.s ? 'LOAD ' + LOAD_T.s + '\n' : '') + P.spikes.map(s => `t${s.t}s  ` + perfLine(s)).join('\n');
   return perfTime('copy clip', perfCopyClip, null, [txt]);
 }
 function perfCopyClip(txt) {

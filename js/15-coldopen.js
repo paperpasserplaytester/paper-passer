@@ -2053,7 +2053,7 @@ function coldTearDraw(pts, xa, xb, gap, side) {
 
 // --- cold open: the start screen (the wipe that reveals it, the pointing hand beside FRANCHISE, the COLD OPEN debug button), first launch
 let coldWipe = null;
-const COLD_BTN = { x: 30, y: 380, w: 210, h: 70 };   // (start screen, bottom left: the top of the debug stack, above ANIMATION LIBRARY and TEST MODE)
+const COLD_BTN = { x: 30, y: 226, w: 210, h: 70 };   // (start screen, bottom left: the top of the debug stack, above ANIMATION LIBRARY and TEST MODE)
 const COLD_WIPE = { ms: 620, skip: 800 };   // skip = the sheet that turns away when the cold open is skipped
 const COLD_LOCK = 'pocketPasser.coldLock', COLD_UNLOCKED = 'pocketPasser.coldUnlockFx';   // the first-launch lock ('1'); the one-time eraser pass once it opens
 const COLD_FR_BTN = { x: 450, y: START_BTNS.fr.y + START_BTNS.fr.h / 2 - 52, w: 380, h: 104 };   // (locked: START YOUR FRANCHISE, a little bigger than FRANCHISE, on its spot)

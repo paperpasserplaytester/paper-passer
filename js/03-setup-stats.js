@@ -4,7 +4,7 @@
 // undefined. Added one by one, every man walked his own path through the engine's shape tree and every new branch threw the optimized game code
 // back to the slow tiers ("dependent prototype chain changed", ~135 times in 8 plays: the boxed numbers that were most of update()'s garbage).
 // An undefined property reads exactly like a missing one; nothing checks for them with `in` (the online snapshot skips undefined values).
-const PLAYER_LAZY = ['srNow', 'cbSt', 'offRoute', 'pcrSteer', 'truckUntil', 'shedBurstT', 'shedBurstV', 'engUx', 'engUy', 'bob', 'bobOk', 'bobSec', 'pkR', 'pkO', 'jabT', 'jkP', 'jkN', 'rrDt', 'rrUx', 'rrUy', 'rrP', 'rrRi', 'rrS', 'rrI', 'rrB', 'rrC', 'rrH', 'rrPr', 'rrT', 'rrOk', 'rrK', 'rrX', 'rrY', 'rrE', 'rrFs', 'rrLy', 'rrL', 'afHc', 'afD0x', 'afD0y', 'afD1x', 'afD1y', 'afDAt', 'afHb', 'afHn', 'afC0x', 'afC0y', 'afC1x', 'afC1y', 'hbK', 'hbT', 'qcS', 'qcR', 'qcCv', 'qcI', 'bwP', 'bwD', 'bwV', 'bwA', 'bwHx', 'bwHy', 'bwGx', 'bwGy', 'afTg', 'afTgAt', 'afH0x', 'afH0y', 'afH1x', 'afH1y', 'afHAt', 'kpTry2', 'afLN', 'falterT0', 'stumL', 'stumX', 'stumN', 'stumU', 'pullT', 'afFx', 'afFy', 'afFvx', 'afFvy', 'afFa', 'afGx', 'afGy', 'afQx', 'afQy', 'afRx', 'afRy', 'afRz', 'afLaid', 'afCd', 'afRs', 'afWr', 'afWu', 'afWp', 'afWk', 'afWt', 'afSt', 'afGa', 'afGd', 'afPz', 'afOz', 'afLong', 'afTt', 'afTs', 'afT0', 'afPx', 'afPy', 'afPA', 'afPN', 'afPt', 'afOx', 'afOy', 'afOt', 'afLg', 'rcT', 'rcO', 'rcB', 'rcBs', 'gBr', 'gCl', 'gGa', 'gBy', 'rcAt', 'afHk', 'eyeX', 'faceWhy', 'afM', 'afF', 'afT', 'afAt', 'afN', 'afAct', 'afHave', 'afFA', 'afFc', 'bl2i', 'cRead', 'ceX', 'ceY', 'bpLib', 'bpTo', 'ocBust', 'rtK', 'rtChop', 'qsP', 'qsBy', 'qsDone', 'qsLook', 'qsWr', 'qsFz', 'bpI', 'bpD', 'bpOk', 'rlk', 'rlt', 'rld', 'rlCk', 'falterK', 'gPad', 'gPi', 'gSp', 'gTo', 'gBk', 'gSh', 'gHd', 'gTn', 'gFc', 'gFx', 'gDr', 'gOw', 'gQc', 'gQh', 'gQp', 'gQf', 'gap', 'gapGo', 'jy0', 'jyP', 'jtk', 'jbP', 'gaT', 'gaP', 'tkB', 'qeX', 'qeY', 'qeT', 'qeW', 'qeP', 'qeAx', 'qeAy', 'bpK', 'bpP', 'gtR', 'gtO', 'gtK', 'gtX', 'gtY', 'vlx', 'vly', 'raX', 'raT', 'raK', 'esT', 'esX', 'esY', 'slipS', 'engaged', 'reach', 'cx', 'sideTo', 'sx', 'sy', 'gs', 'fetchBall', 'fetched', 'downMiss', 'cpuJumpRoll', 'scrRoll', 'isPasser', 'screenStay', 'pulling', 'released',
+const PLAYER_LAZY = ['srNow', 'cbSt', 'offRoute', 'pcrSteer', 'truckUntil', 'shedBurstT', 'shedBurstV', 'engUx', 'engUy', 'bob', 'bobOk', 'bobSec', 'pkR', 'pkO', 'jabT', 'jkP', 'jkN', 'rrDt', 'rrUx', 'rrUy', 'rrP', 'rrRi', 'rrS', 'rrI', 'rrB', 'rrC', 'rrH', 'rrPr', 'rrT', 'rrOk', 'rrK', 'rrX', 'rrY', 'rrE', 'rrFs', 'rrLy', 'rrL', 'afHc', 'afD0x', 'afD0y', 'afD1x', 'afD1y', 'afDAt', 'afHb', 'afHn', 'afC0x', 'afC0y', 'afC1x', 'afC1y', 'hbK', 'hbT', 'qcS', 'qcR', 'qcCv', 'qcI', 'bwP', 'bwD', 'bwV', 'bwA', 'bwHx', 'bwHy', 'bwGx', 'bwGy', 'afTg', 'afTgAt', 'afH0x', 'afH0y', 'afH1x', 'afH1y', 'afHAt', 'kpTry2', 'afLN', 'falterT0', 'stumL', 'stumX', 'stumN', 'stumU', 'pullT', 'afFx', 'afFy', 'afFvx', 'afFvy', 'afFa', 'afGx', 'afGy', 'afQx', 'afQy', 'afRx', 'afRy', 'afRz', 'afLaid', 'afCd', 'afRs', 'afWr', 'afWu', 'afWp', 'afWk', 'afWt', 'afSt', 'afGa', 'afGd', 'afPz', 'afOz', 'afLong', 'afTt', 'afTs', 'afT0', 'afPx', 'afPy', 'afPA', 'afPN', 'afPt', 'afOx', 'afOy', 'afOt', 'afLg', 'rcT', 'rcO', 'rcB', 'rcBs', 'gBr', 'gCl', 'gGa', 'gBy', 'rcAt', 'afHk', 'eyeX', 'faceWhy', 'afM', 'afF', 'afT', 'afAt', 'afN', 'afAct', 'afHave', 'afFA', 'afFc', 'bl2i', 'cRead', 'ceX', 'ceY', 'bpLib', 'bpTo', 'ocBust', 'rtK', 'rtChop', 'qsP', 'qsBy', 'qsDone', 'qsLook', 'qsWr', 'qsFz', 'bpI', 'bpD', 'bpOk', 'rlk', 'rlt', 'rld', 'rlCk', 'falterK', 'gPad', 'gPi', 'gSp', 'gTo', 'gBk', 'gSh', 'gHd', 'gTn', 'gFc', 'gFx', 'gDr', 'gOw', 'gQc', 'gQh', 'gQp', 'gQf', 'gap', 'gapGo', 'jy0', 'jyP', 'jtk', 'jbP', 'gaT', 'gaP', 'tkB', 'qeX', 'qeY', 'qeT', 'qeW', 'qeP', 'qeAx', 'qeAy', 'bpK', 'bpP', 'gtR', 'gtO', 'gtK', 'gtX', 'gtY', 'vlx', 'vly', 'raX', 'raT', 'raK', 'esT', 'esX', 'esY', 'slipS', 'engaged', 'reach', 'cx', 'sideTo', 'sx', 'sy', 'gs', 'fetchBall', 'fetched', 'downMiss', 'cPlan', 'cpRoll', 'cpAx', 'cpAy', 'cpPid', 'ohK', 'ohD', 'ohT', 'evx', 'evy', 'evAt', 'scrRoll', 'isPasser', 'screenStay', 'pulling', 'released',
   'pullHold', 'runWin', 'runPush', 'runDrive', 'runWhP', 'runFastP', 'runE', 'ranPid', 'ranYd', 'cy', 'stride', 'overShoulder', 'tipArms', 'tipK', 'sprPid', 'sprVy', 'sprVx', 'mpx', 'mpy', 'mvx', 'mvy', 'stLoop', 'stCrash',
   'countered', 'helped', 'tryAt', 'olHit', 'chaseKey', 'stuntHold', 'chip', 'pPid', 'pC', 'pAx', 'pAy', 'pHd', 'hy', 'hipOn', 'qbRead', 'paBiteUntil', 'rType', 'hipT',
   'hsy', 'wrAt', 'lockedTo', 'userJump', 'passX0', 'pancakeTried', 'pancakeAt', 'missK', 'settling', 'stopT', 'jamFightOn', 'handfight', 'rbl', 'rbp', 'coast', 'assign',
@@ -16,7 +16,7 @@ const PLAYER_LAZY = ['srNow', 'cbSt', 'offRoute', 'pcrSteer', 'truckUntil', 'she
   'catchFrom', 'fpT', 'guard', 'stiffSide', 'ballPid', 'ballSide', 'ballSwapUntil', 'truck', 'sprint', 'vsx', 'vsy', 'velAt', 'scrambleAt', 'tech', 'fwdX', 'fwdRun',
   'fwdAt', 'hole', 'joyA', 'xfSeen', 'reachGoal', 'hurdleAir', 'bullFx', 'cutUntil', 'stiffBy', 'push', 'pinT', 'pinPid', 'fightPid', 'fightRoll', 'trailAll', 'stiffTgt',
   'stiffSet', 'relLook', 'catchPull', 'diveCaught', 'jumpCaught', 'oneHanded', 'oneAt', 'claspUntil', 'catchFx', 'ripNext', 'exRide', 'awaiting', 'lane', 'laneLeg',
-  'noCutUntil', 'wrapUntil', 'stunUntil', 'catchSide', 'catchAt', 'exLean', 'faceHold', 'flat', 'oneTried', 'hand', 'helper', 'helpTarget', 'helpT', 'openT0', 'rbpPush',
+  'noCutUntil', 'wrapUntil', 'stunUntil', 'catchSide', 'catchAt', 'exLean', 'faceHold', 'flat', 'hand', 'helper', 'helpTarget', 'helpT', 'openT0', 'rbpPush',
   'stumRec', 'swipeT', 'hipWait', 'diveCatch', 'jamDone', 'jammer', 'jamUntil', 'ripTries', 'ripAt', 'jamFall', 'jamTrip', 'stickUntil', 'contPid', 'contX', 'falterUntil',
   'falterRoll', 'stumbleRec', 'spinFx', 'rbpFrz'];
 function makePlayer(team, x, y, num, extra = {}) {
@@ -2134,7 +2134,7 @@ function assignRoutesOnce() {
     rb.cont = { x: (bx - ax) / len, y: (by - ay) / len };
     rb.routeName = `${outside ? 'Outside' : 'Inside'} run ${side > 0 ? 'bottom' : 'top'}` + (call ? ` (${SCHEMES[rb.scheme].name}${call.poor ? ', poor fit' : ''})` : '');
     // on a pass he either stays in to block all play or runs that path as his route (shown in the play art)
-    rb.passBlock = Math.random() < RB_PASS_BLOCK;
+    rb.passBlock = Math.random() < RB_PASS_BLOCK && !(typeof pcrQbOn === "function" && pcrQbOn());   // (a Career QB: the back runs the called route; only the player's check (pcrRbCheck) keeps him in. The roll stays: same order. typeof: the first reset runs at load, before 17)
     if (!tut && Math.random() < (SCREEN.rbChance + (want ? SHEET.screen * oc * want.screen : 0)) * ((liveCalls() || {}).screen || 1)) {
       // swing screen: a shallow arc out to the side behind the line, dipping back, then turning up the sideline
       rb.passBlock = false;
@@ -2786,8 +2786,9 @@ function qbCallTick(dt) {
 function qbCall(d) {   // the call stands: a bluffer who backs out has won (the back stays in for nobody)
   QBC.on = true; d.qbRead = true;
   popup(qb, 'BLITZ!', '#ffd94a');
-  rb.protect = true; rb.passBlock = true; rb.assign = d; rb.qcI = back7.indexOf(d);
-  qb.bpI = rb.qcI; qb.bpD = QBC.t;   // (he points: bpArm's arm out + two helmet taps)
+  qb.bpI = back7.indexOf(d); qb.bpD = QBC.t;   // (he points: bpArm's arm out + two helmet taps)
+  if (pcrQbOn()) return;   // (a Career QB: the back stays on his call unless the player checks him, pcrRbCheck)
+  rb.protect = true; rb.passBlock = true; rb.assign = d; rb.qcI = qb.bpI;
   rb.y += Math.sign(d.y - rb.y) * Math.min(Math.abs(d.y - rb.y), BLITZ_CALL.shift * YD);
 }
 function bwWalk(dt) {   // (from blitzWalk, before the snap: each planned man on his own delay; never the man you steer)
@@ -3110,7 +3111,7 @@ function snap(run = false) {
       const looks = d.blitz || (d.role !== 'CB' && d.x - los < BLITZ_READ.depth * YL);
       if (looks && Math.random() < (d.blitz ? acc * (d.dsgHide ? DCALL.dis.hideRead : 1) : (d === ud && defLive() ? acc : (1 - acc) * BLITZ_READ.bait))) d.qbRead = true;   // (DEF_CALLS: a no-tell blitz is read less)
     }
-    if (back7.some(d => d.qbRead)) { rb.protect = true; rb.passBlock = true; readBlitz = true; popup(qb, 'BLITZ!', '#ffd94a'); }
+    if (back7.some(d => d.qbRead) && !pcrQbOn()) { rb.protect = true; rb.passBlock = true; readBlitz = true; popup(qb, 'BLITZ!', '#ffd94a'); }   // (a Career QB: only the player checks the back, pcrRbCheck)
     dcMemNote();
   }
   if (dfxLive()) { dcCallMade(coverage); dcMrRoll(); }
@@ -3119,7 +3120,7 @@ function snap(run = false) {
   rb.pickedUp = readBlitz;   // (a read blitz: he stays in for the whole play)
   passer = null; passerMode = false;
   for (const p of allPlayers()) if (p.team === 'def' && !p.action && !p.fmTo && Math.hypot(p.vx || 0, p.vy || 0) < 0.3 * YD) { p.moving = false; p.stride = null; }   // (a defender still flagged as moving when the ball is snapped starts from a standing pose)
-  for (const p of allPlayers()) { p.downMiss = false; p.cpuJumpRoll = null; p.scrRoll = null; p.isPasser = false; p.screenStay = false; p.pulling = false; p.released = false; p.pullHold = 0; p.runWin = null; p.rlk = null; }
+  for (const p of allPlayers()) { p.downMiss = false; p.scrRoll = null; p.isPasser = false; p.screenStay = false; p.pulling = false; p.released = false; p.pullHold = 0; p.runWin = null; p.rlk = null; }
   // play action after run after run: the back seven bite (a handoff right after the snap cancels it)
   const heat = run ? 0 : Math.min(1, runHeat() / RUN_STREAK.max * (aiOff() && !tut ? 0.8 + 0.6 * ocSkill() : 1));   // (a good coordinator sets up play action after a run series: the defense bites harder)
   let bit = null;

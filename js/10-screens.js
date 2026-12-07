@@ -311,7 +311,7 @@ function paperBg() {
   ctx.drawImage(PAPER_BG, -DESK_X, 0);
   dmBgNote(PAPER_COLOR, DM.page);   // (dark mode: text on the bare board knows it went dark)
 }
-const DESK_X = 240;   // px of desk built past each side of the 16:9 page (WIDE_MAX's extra width is at most 224)
+const DESK_X = 410;   // px of desk built past each side of the 16:9 page (WIDE_MAX's extra width is at most 404)
 function deskBg() {
   if (!DESK_BG) {
     // (built DESK_X wider on each side, so a widened touch screen gets real desk, with the same vignette, out to its edges)
@@ -801,8 +801,14 @@ function menuBtn(b, label, bg, size = 24, face, on = true) {
     const f = uiWrapFit(label, b.w - (b.wrapPad || 16), b.h - 8, size, b.wrap, 6);
     label = f.ls.join('\n'); size = f.s;
   } else if (TOUCH && results && label && (!face || b.fit) && !tourBtnDraw) {   // (a phone menu: the label starts bigger, a long one wraps to two lines before it shrinks)
-    const f = uiFit(label.indexOf('\n') < 0 ? label : label.replace(/\n/g, ' '), Math.max(b.w * UI_TEXT.btnMin, b.w - UI_TEXT.btnPad), b.h - 12, size, 2, UI_TEXT.btnK, 'bold #px monospace');
+    const m0 = BTN_MAT_ON ? btnMatOf(b, label) : null, K0 = m0 && BTN_KIND[m0.k];   // (a material button: fitted to its kind's label box, the same one btnMatLabel places it in)
+    const bw = K0 ? btnLabBox(b, K0, m0).w : Math.max(b.w * UI_TEXT.btnMin, b.w - UI_TEXT.btnPad);
+    const f = uiFit(label.indexOf('\n') < 0 ? label : label.replace(/\n/g, ' '), bw, b.h - 12, size, 2, UI_TEXT.btnK, 'bold #px monospace');
     if (f.s > size || f.ls.length > 1) { label = f.ls.length > 1 ? f.ls.join('\n') : f.ls[0]; size = f.s; }
+    else if (K0) {   // (not even the laptop size fits its kind's box: smaller, so it never runs over the border or the props)
+      const f0 = ctx.font; ctx.font = `bold ${size}px monospace`; let mw = 0; for (const l of label.split('\n')) mw = Math.max(mw, ctx.measureText(l).width); ctx.font = f0;
+      if (mw > bw) size = Math.max(10, Math.floor(size * bw / mw));
+    }
   }
   if (b.lockGrey) { bg = MENU_LOCK_GREY; on = false; }   // (a locked setting: flat grey, no hover or press)
   UI_BTNS.push(b);
@@ -819,8 +825,11 @@ function menuBtn(b, label, bg, size = 24, face, on = true) {
   // pressed: the scrap flattens onto the desk, so its own torn shadow tucks in under it (no square shadow)
   const d = on && !still ? pressDepth(b) : 0, up = (1 - d) * b.hov;
   b._snd = null; b._off = !on; b._bgPaper = paper;
-  const mat = on && BTN_MAT_ON ? btnMatOf(b, label) : null;   // (a button with a material: its own paper object, icon, flourish and sound)
-  if (mat && btnMatDraw(b, label, size, face, mat, up, d, still)) return;
+  const mat = BTN_MAT_ON && !b.lockGrey ? btnMatOf(b, label) : null;   // (a button with a material: its own paper object, icon, flourish and sound)
+  if (mat && !on) {   // (greyed: the same object, still and dimmed; no hover, press or sound)
+    ctx.save(); ctx.globalAlpha *= BTN_FX.offA;
+    try { if (btnMatDraw(b, label, size, face, mat, 0, 0, true)) return; } finally { ctx.restore(); }
+  } else if (mat && btnMatDraw(b, label, size, face, mat, up, d, still)) return;
   if (up <= 0.01 && d <= 0.01 && BTN_SPR_ON && btnSprite(b, label, paper, size, face, on)) return;   // (at rest = one cached image; hovered / pressed = drawn live below)
   {
     ctx.save();
@@ -919,6 +928,7 @@ function ctxBake(x0, y0, w, h, draw) {
 // Sprites: per material + label + size + pixel scale + dark mode, BTN_FX.frames boil frames (different ddSeed wobble); only the hovered one cycles.
 const BTN_FX = { bakeMs: 6,   // ms of button-sprite baking a paint may spend (the rest are drawn the plain way and baked on the next frames)
   tilt: 0.25,   // x every button's resting tilt (the torn scrap's and a material's own): near level, a hint of hand-placed
+  offA: 0.5,   // a greyed button with a material: drawn still at this alpha
   lift: 3, squash: 0.04, boilFps: 8, idleWiggle: [8, 10], wiggleS: 0.35, sndVol: 0.55, frames: 3, pad: 16, ico: 0.3, glow: 0.18, quietPage: 0.6,
   gagEvery: [180, 420], gagS: { ant: 5, ring: 6 }, tiredCond: 75 };   // rare idle gags: one every gagEvery s (random in range), lasting gagS s; tiredCond = PRACTICE sweats under this average roster condition
 const BTN_JOB = { go: '#2f5fa8', gold: '#c99a1b', danger: '#c0392b', ok: '#2f8a46' };   // category stripe: blue = go somewhere, gold = credits / XP, red = danger, green = confirm
@@ -1124,7 +1134,7 @@ const BTN_KIND = {
     fx(st, b, ic) { if (!ic) return; const t = bmSec(st), s = ic.r * 0.42;   // (they rattle on hover, roll on the press)
       for (let i = 0; i < 2; i++) bmDie(ic.x + (i ? 0.5 : -0.5) * ic.r, ic.y + (i ? 0.3 : -0.25) * ic.r + Math.sin(t * 45 + i * 2) * 1.5 * st.k, s, (i ? 0.3 : -0.2) + Math.sin(t * 38 + i) * 0.25 * st.k + st.d * 1.2, i ? 5 : 3); },
     snd: null },   // (dice buttons make no sound)
-  card: { paper: null, shape: bmTorn,
+  card: { paper: null, lpad: 16, rpad: 16, shape: bmTorn,   // (lpad / rpad: clear of the torn edge)
     body(b, m, paper) { bmFill(bmTorn, b, paper); if (paper !== '#fffdf4' && paper !== '#fff3a0') bmSheen(bmTorn, b); },
     snd: v => sndRec('tap', 0.6 * v) },
 };
@@ -1183,7 +1193,30 @@ function calState() {   // the home calendar: week text + this week's opponent (
   return `WEEK ${season.week}|${opp}`;
 }
 Object.assign(BTN_KIND, {
-  cutmat: { hero: true, paper: '#3f7d55', ink: '#ffffff', shape: (p, b) => p.rect(b.x, b.y, b.w, b.h),   // WORKSHOP: a green cutting mat, a blank card on it, a pencil across its corner
+  cart: { hero: true, paper: '#fffdf4', shape: bmTorn,   // the home screen's shop: a pencil-doodled cart on a torn scrap; its wheels roll a little on hover (fx, no clock)
+    body(b) {
+      bmFill(bmTorn, b, '#fffdf4');
+      const x = b.x + b.w / 2 - 26, y = b.y + b.h / 2 - 16; ctx.strokeStyle = '#3b3a44'; ctx.lineCap = 'round'; ctx.lineJoin = 'round';
+      for (let i = 0; i < 2; i++) {   // (two pencil passes, the second a hair off: a hand-drawn line)
+        const o = i * 0.8; ctx.lineWidth = i ? 1.2 : 2.4; ctx.beginPath();
+        ctx.moveTo(x - 6 + o, y - 4); ctx.lineTo(x + 4, y - 3 + o); ctx.lineTo(x + 12 + o, y + 22);   // handle + back of the basket
+        ctx.lineTo(x + 46, y + 21 - o); ctx.lineTo(x + 52 - o, y + 4); ctx.lineTo(x + 6, y + 3 + o);   // basket
+        ctx.moveTo(x + 12, y + 22); ctx.lineTo(x + 14 + o, y + 28); ctx.lineTo(x + 46, y + 28 - o);   // the frame under it
+        ctx.stroke();
+      }
+      ctx.lineWidth = 1; ctx.strokeStyle = 'rgba(59,58,68,0.55)'; ctx.beginPath();
+      for (let k = 1; k < 4; k++) { const t = k / 4; ctx.moveTo(x + 6 + 46 * t, y + 3 + t); ctx.lineTo(x + 12 + 34 * t, y + 22 - t); }   // (the basket's wires)
+      ctx.moveTo(x + 9, y + 12); ctx.lineTo(x + 49, y + 12.5); ctx.stroke();
+    },
+    fx(st, b) {   // the two wheels, drawn live: hover turns them and rolls the cart's shadow on a hair
+      const x = b.x + b.w / 2 - 26, y = b.y + b.h / 2 - 16, a = 2.4 * st.k * (1 - st.d), dx = 2 * st.k * (1 - st.d);
+      ctx.strokeStyle = '#3b3a44'; ctx.lineWidth = 2;
+      for (let i = 0; i < 2; i++) { const wx = x + 18 + 24 * i;
+        ctx.beginPath(); ctx.arc(wx + dx, y + 33, 4.5, 0, 7); ctx.fillStyle = '#fffdf4'; ctx.fill(); ctx.stroke();
+        ctx.beginPath(); ctx.moveTo(wx + dx - Math.cos(a) * 4, y + 33 - Math.sin(a) * 4); ctx.lineTo(wx + dx + Math.cos(a) * 4, y + 33 + Math.sin(a) * 4); ctx.lineWidth = 1.2; ctx.stroke(); ctx.lineWidth = 2;
+      }
+    }, snd: v => sndRec('tap', 0.6 * v) },
+  cutmat: { hero: true, paper: '#3f7d55', ink: '#ffffff', lpad: 58, shape: (p, b) => p.rect(b.x, b.y, b.w, b.h),   // WORKSHOP: a green cutting mat, a blank card on it, a pencil across its corner
     body(b) {
       bmFill((p, q) => p.rect(q.x, q.y, q.w, q.h), b, '#3f7d55', 'rgba(15,45,25,0.7)');
       ctx.fillStyle = 'rgba(255,255,255,0.12)'; for (let x = b.x + 8; x < b.x + b.w; x += 12) ctx.fillRect(x, b.y, 1, b.h); for (let y = b.y + 6; y < b.y + b.h; y += 12) ctx.fillRect(b.x, y, b.w, 1);   // (the grid)
@@ -1333,12 +1366,17 @@ function btnIco(k, x, y, r) {
   ctx.restore();
 }
 // the label (+ icon at the left, in the room left of the label; no room = no icon) and the job stripe, baked; returns the icon's spot for live icons
+const BLB = { x0: 0, x1: 0, ir: 0, w: 0 };   // btnLabBox's answer (read at once, never kept)
+function btnLabBox(b, K, mat) {   // a kind's label box: its insets (lpad / rpad, a ticket's stub through lx) less the icon's room (2 x its largest radius + gaps)
+  BLB.x0 = b.x + (K.lpad || 10); BLB.x1 = b.x + b.w * (1 + Math.min(0, K.lx || 0) * 2) - (K.rpad || 10);
+  BLB.ir = mat && mat.ico ? Math.min(b.h * BTN_FX.ico, 15) : 0; BLB.w = BLB.x1 - BLB.x0 - (BLB.ir ? 2 * BLB.ir + 8 : 0); return BLB;
+}
 function btnMatLabel(b, label, size, mat, K, paper) {
   const lines = label ? label.split('\n') : [];
   ctx.font = `bold ${size}px monospace`;
   const tw = lines.length ? Math.max(...lines.map(l => ctx.measureText(l).width)) : 0, cy = b.y + b.h / 2 + (K.ly || 0);
-  const x0 = b.x + (K.lpad || 10), x1 = b.x + b.w * (1 + Math.min(0, K.lx || 0) * 2) - (K.rpad || 10);
-  let ir = mat.ico && lines.length ? Math.min(b.h * BTN_FX.ico, 15, (b.w - tw) / 2 - 12) : 0;
+  const LB = btnLabBox(b, K, mat), x0 = LB.x0, x1 = LB.x1;
+  let ir = lines.length ? Math.min(LB.ir, (b.w - tw) / 2 - 12) : 0;
   if (ir < 7) ir = 0;
   const ix = x0 + ir + 2, roomL = ir ? ix + ir + 6 : x0;
   let lx = b.x + b.w / 2 + (K.lx || 0) * b.w;
@@ -2856,7 +2894,8 @@ function drawHome() {
   const sch = unlOn('sched');   // (the day-one home screen has no schedule, standings, Post or credits box: they open after game 1)
   homeBigK(sch);
   if (postOn() && sch && homeRev('sched')) postHomeBtn(HOME_POST);
-  if (devOn()) DEV.homeBtn();   // (dev build only: EDIT beside the Post)
+  if (sch && homeRev('sched') && !exhibition) menuBtn(HOME_CART, '', RES.bright, HOME_FS);   // the shop cart (nothing to buy yet)
+  if (devOn()) DEV.homeBtn();   // (dev build only: EDIT beside the cart)
   if (sch && homeRev('sched')) coinBox(HOME_COIN.x, HOME_COIN.y, LEAGUE.coins, RES.bright);
   homeYearBox();
   const gNow = gameOf(wk), poNow = typeof po !== 'undefined' && po && !po.over && po.round != null ? PO_ROUNDS[po.round] : null;
@@ -3050,6 +3089,7 @@ function gearIcon(gb, col = '#ffffff') {
 const HOME_FS = 22;   // one font size for every home button
 const HOME_BTNS = [{ x: 20, y: 14, w: 76, h: 66 }, { x: 132, y: 620, w: 209, h: 80 }, { x: 359, y: 620, w: 209, h: 80 },
                    { x: 586, y: 620, w: 209, h: 80 }];
+const HOME_CART = { x: 216, y: 14, w: 96, h: 66, mat: BM('cart') };   // home screen: the shop cart, right of THE POST (press look and sound only for now)
 const HOME_PRAC = { x: 813, y: 620, w: 209, h: 80 };   // home screen: PRACTICE (beside FACILITIES; opens the practice load screen)
 const pracBtn = () => HOME_PRAC;   // (the row recentres, so PRACTICE keeps its own object)
 const HOME_ROW = { c: 586, w: 209, gap: 18, off: -9999 };   // the middle of the bottom row (between BACK and the green button): its centre, button width and gap
@@ -4112,7 +4152,7 @@ function fvHit(h, team) {   // depth chart buttons: cycle arrow / START / padloc
   if (h.kind === 'lock') { depthSet(pg.unit, h.k, null); FVS.cyc = {}; return true; }
   return false;
 }
-const fvLive = () => results && results.screen === 'roster' && formView() && FVS.lay && !teamPick && !offPop && !tour && !settingsOpen && !slotUI && !FVS.pick && !FVS.autoDD && !FVS.dd;
+const fvLive = () => results && results.screen === 'roster' && formView() && FVS.lay && !teamPick && !offPop && !tour && !settingsOpen && !slotUI && !FVS.pick && !FVS.autoDD && !FVS.dd && !wsdRM;
 canvas.addEventListener('pointerdown', e => {
   if (!fvLive() || (e.pointerType === 'mouse' && e.button !== 0)) return;
   const p = pointerPos(e);

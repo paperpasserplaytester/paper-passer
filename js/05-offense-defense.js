@@ -569,7 +569,7 @@ function qsAimNow() {   // this frame's reticle (cached per step)
 }
 function bptConvert(r) {   // a man who pointed and was right: his hot route (slant / hitch / fade by leverage); the back picks the man up
   const d = back7[r.bpI]; if (!d || pracLive()) return;
-  if (r === rb) { rb.passBlock = true; rb.protect = true; rb.assign = d; return; }
+  if (r === rb) { if (!pcrQbOn()) { rb.passBlock = true; rb.protect = true; rb.assign = d; } return; }   // (a Career QB: only the player checks the back)
   const s = sides.find(q => q.recs.includes(r)); if (!s) return;
   const inside = Math.abs(d.y - MID) < Math.abs(r.y - MID);
   setPath(r, ROUTES[d.role === "CB" ? "go" : inside ? "slant" : "hitch"], s.dir);
@@ -2957,6 +2957,7 @@ function pickRushMove(r, b) {
   const mv = r.move = rushPickIn(r, b, null, null), t = MOVE_TYPE[mv];
   r.shedAt += RUSH.shed[mv] + rushShedFit(mv, r, b) + (b && ols.includes(b) ? RUSH.react * zc(rz(b, MOVE_BEAT[t])) : 0) + (t === 'speed' ? wxRushSlow() : 0);
   if (!aiOff()) r.shedAt -= (diffX('rushMv') - 1) * DIFF_HOOK.rushMvSec;   // (CPU PASS RUSH MOVES)
+  if (pcrWrOn()) r.shedAt += PCR.wr.pocketS;   // (a Career receiver's game: his line holds a little longer)
 }
 function rushCounter(r, b) {
   r.countered = true;
@@ -3181,6 +3182,18 @@ function qbAttack() {
       d.qbAtk = true; d.man = null;
     } }
 }
+// one mover for a locked-up pair (ENGAGED): the rusher's velocity (r.evx / evy) eases toward the push (wx, wy, yd/s x YD) under an acceleration
+// limit and a cap from his own top speed (lower for an end riding his tackle, lower again against a stronger blocker); a new lock starts from rest
+function engMove(r, wx, wy, b, edge, dt) {
+  const E = ENGAGED, ot = ownTop(r), top = ot < Infinity ? ot : (r.top || 6 * YD);
+  let cap = E.cap * top * (edge ? E.edge : 1);
+  if (b) cap /= 1 + E.str * Math.max(0, rm(b, 'str', 'shed') - 1);
+  const wl = Math.hypot(wx, wy); if (wl > cap) { wx *= cap / wl; wy *= cap / wl; }
+  if (r.evx == null || clock - (r.evAt ?? -9) > 2.5 * dt) { r.evx = 0; r.evy = 0; }
+  const dvx = wx - r.evx, dvy = wy - r.evy, dl = Math.hypot(dvx, dvy), mx = E.accel * dt;
+  if (dl > mx) { r.evx += dvx / dl * mx; r.evy += dvy / dl * mx; } else { r.evx = wx; r.evy = wy; }
+  r.x += r.evx * dt; r.y += r.evy * dt; r.evAt = clock;
+}
 function updateLine(dt) {
   // wrapped up mid-drag (holdForThrow): he didn't let it go in time (or let go short): the sack lands, whoever's around
   if (qb.hitBy && (state === 'drop' || state === 'pocket') && (clock >= qb.hitUntil || !aim)) return sack(qb.hitBy);
@@ -3350,6 +3363,13 @@ function updateLine(dt) {
     }
     // a QB who has stopped moving: a free rusher near him drops the contain / angle and goes straight for the sack
     if (!r.engaged && (state === 'drop' || state === 'pocket') && Math.hypot(qb.vx, qb.vy) < RUSH_STILL.qbSpeed * QB_SPEED && dist(r, qb) < RUSH_STILL.range * YD) { tx = qb.x; ty = qb.y; }
+    // an engaged end in pass pro: up the arc and out wide until he has bent the corner, then back at the QB, blended over ENGAGED.band and
+    // taken through the eased aim below (the pair bows the line into a cup)
+    if (r.engaged && !r.shed && !r.blitz && (r.role === 'DE' || r.edge) && (state === 'drop' || state === 'pocket') && !udCtl(r)) {
+      const es = r.side || Math.sign(r.y - qb.y) || 1, ak = Math.max(0, Math.min(1, (r.x - qb.x - POCKET_ARC.bend * YL) / (ENGAGED.band * YL)));
+      const ax = qb.x - POCKET_ARC.depth * YD, ay = Math.abs(r.y - qb.y) < POCKET_ARC.maxWide * YD ? r.y + es * POCKET_ARC.width * YD : r.y;
+      tx = qb.x + (ax - qb.x) * ak; ty = qb.y + (ay - qb.y) * ak;
+    }
     // (an edge rusher's aim point eases between contain / turned / cut-off / angle instead of snapping between them in one frame (the stutter); not yours)
     if ((r.role === 'DE' || r.edge) && !udCtl(r)) {
       if (r.etPid !== runPid || r.etx == null) { r.etPid = runPid; r.etx = tx; r.ety = ty; }
@@ -3403,11 +3423,7 @@ function updateLine(dt) {
         // pass pro forms a pocket: the tackles ride the edge rushers wide and up the arc past the QB's depth,
         // while the guards and center anchor (interior push cut) so the middle holds for him to step up into
         const passPro = (state === 'drop' || state === 'pocket') && !r.blitz;
-        const edgeMan = passPro && (r.role === 'DE' || r.edge);
-        if (edgeMan && r.x > qb.x + POCKET_ARC.bend * YL) {   // the edge rusher rounds the corner: up the arc and out wide (never in toward the middle), the pair bowing the line into a cup
-          const es = r.side || Math.sign(r.y - qb.y) || 1;
-          tx = qb.x - POCKET_ARC.depth * YD; ty = Math.abs(r.y - qb.y) < POCKET_ARC.maxWide * YD ? r.y + es * POCKET_ARC.width * YD : r.y;
-        } else if (edgeMan) { tx = qb.x; ty = qb.y; }   // (level with the QB: the corner is turned, he works back at the QB instead of riding on past him)
+        const edgeMan = passPro && (r.role === 'DE' || r.edge);   // (his aim, the arc then the QB, was set above through the eased aim)
         const dx = tx - r.x, dy = ty - r.y, d = Math.hypot(dx, dy) || 1, ux = dx / d;
         // (a locked-up pair doesn't slide sideways with the QB: the lateral part of the push is cut, so they hold the line and are driven back; the edge pair keeps its arc)
         const uy = dy / d * (edgeMan ? POCKET_ARC.edgeSide : passPro ? ENGAGED_SIDE : 1);
@@ -3421,9 +3437,9 @@ function updateLine(dt) {
         else if (passPro && (r.role === 'DE' || r.edge)) push *= POCKET_ARC.edge;
         if (passPro && eng[0] && ols.includes(eng[0])) push *= POCKET_ARC.slot[Math.min(2, Math.abs(ols.indexOf(eng[0]) - (ols.length - 1) / 2) | 0)];
         // an end who can't beat his man quickly stops forcing the issue and holds the edge (contain) on a pass play
-        if (passPro && (r.role === 'DE' || r.edge) && r.engAt != null && clock - r.engAt > DE_CONTAIN.after) push *= DE_CONTAIN.slow;
+        if (passPro && (r.role === 'DE' || r.edge) && r.engAt != null && clock - r.engAt > DE_CONTAIN.after) push *= 1 - (1 - DE_CONTAIN.slow) * Math.min(1, (clock - r.engAt - DE_CONTAIN.after) / ENGAGED.slowIn);   // (eased in)
         push /= eng.length;
-        r.x += ux * push * dt; r.y += uy * push * dt;
+        engMove(r, ux * push, uy * push, eng[0], edgeMan, dt);
         // inside run: the linemen don't just hold their men, they block them out, driving each one
         // away from the hole (up to a point) so a lane opens for the back
         // (how far depends on this play's blocking roll, and on how patient the back is being)
@@ -3465,7 +3481,8 @@ function updateLine(dt) {
             const qx = gx - qb.x, qy = gy - qb.y, ql = Math.hypot(qx, qy);
             if (ql < POCKET_ROOM) { if (ql > 1e-6) { gx = qb.x + qx / ql * POCKET_ROOM; gy = qb.y + qy / ql * POCKET_ROOM; } else { gx = qb.x - vx * POCKET_ROOM; gy = qb.y - vy * POCKET_ROOM; } }
           }
-          moveToward(b, gx, gy, 9 * YD * dt);
+          b.x += r.evx * dt; b.y += r.evy * dt;   // (the pair moves as one: the rusher's velocity, then the rest to his spot)
+          moveToward(b, gx, gy, ENGAGED.fix * dt);
           b.engaged = true; b.moving = true;
         });
         // the pair face each other (a rusher driven back past his blocker flips them both)

@@ -4815,9 +4815,8 @@ const KEYBINDS_MOBILE = [
   ['SNAP / NEXT', 'Snap the ball / start the next play'],
   ['AUDIBLE', 'New route combos (2-4 per play, by QB awareness)'],
   ['Tap a receiver', 'Hot route: cycles his route (1-3 men a play, by QB awareness)'],
-  ['CALL FOR IT (career)', 'A career receiver asks for the ball this play (uses by coach trust)'],
-  ['READY (career)', 'A career receiver: the QB snaps it now'],
-  ['Tap the field (career)', 'A career receiver: right after the snap = release, at the break = a sharp cut'],
+  ['Tap (career)', 'A career receiver, on the half away from the joystick: before the snap = READY (the QB snaps it now; your own circle = change your route), after the snap = CALL FOR IT (uses by coach trust)'],
+  ['Swipe (career)', 'A career receiver after the snap: the route move that way, read from where he runs (downfield = forward). Corners = combos: back then forward = rocker, one side then the other = fake and cut. A swipe along the drawn break = cut the way the route cuts'],
   ['FIELD GOAL / PUNT', 'Before the snap: kick it (punt on 4th down). GO FOR IT puts your play back'],
   ['LOB / BULLET', 'Toggle lob / bullet - any time'],
   ['TIMEOUT', 'Timeout once the play is over (stops the runoff)'],
@@ -4862,11 +4861,12 @@ const KEYBINDS = [
   ['Click the RB circle', 'Run play: snap, hand off or pitch to the back'],
   ['Q / AUDIBLE button', 'Audible: new route combos (2-4 per play, by QB awareness)'],
   ['Click a receiver', 'Before the snap: hot route (cycles his route; 1-3 men a play, by QB awareness)'],
-  ['F (career)', 'A career receiver: CALL FOR IT before the snap (uses by coach trust)'],
+  ['Click the back (career QB)', 'Before the snap on a pass call: the back runs his called route or stays in to BLOCK (he never checks into a block on his own)'],
+  ['F (career)', 'A career receiver: CALL FOR IT before the snap (uses by coach trust); after the snap F + direction = route moves (see below)'],
   ['SPACE (career)', 'A career receiver: READY, the QB snaps it now'],
-  ['E + direction (career)', 'A career receiver\'s technique. Off the line: E + downfield = speed / attack, + side = slip, side then other side = jab / cross-face, three sides = diamond, downfield then back = rocker, in contact: swim / rip / club, E alone = the release the look wants. On the route: E + a turn = a sharp cut (speed cut / plant / stop by the angle), side then other side = fake, back then downfield = stop & go, side then downfield = out & up, E alone = your route\'s next break. Jammed: E + side / diagonal / downfield = swim / rip / club off it'],
-  ['Q (career)', 'A career receiver before the ball: HAND FIGHT a hand on you. Ball in the air to you: tap = forearm push-off (rarely flagged), hold = full extension (gets flagged as pass interference)'],
-  ['R (career)', 'A career receiver with enough coach trust: change your own route before the snap'],
+  ['F + direction (career)', 'A career receiver\'s technique. Off the line: F + downfield = speed / attack, + side = slip, side then other side = jab / cross-face, three sides = diamond, downfield then back = rocker, in contact: swim / rip / club, F alone = the release the look wants. On the route: F + a turn = a sharp cut (speed cut / plant / stop by the angle), side then other side = fake, back then downfield = stop & go, side then downfield = out & up, F alone = your route\'s next break. Jammed: F + side / diagonal / downfield = swim / rip / club off it'],
+  ['R after the snap (career)', 'A career receiver before the ball: HAND FIGHT a hand on you. Ball in the air to you: tap = forearm push-off (rarely flagged), hold = full extension (gets flagged as pass interference)'],
+  ['R before the snap (career)', 'A career receiver with enough coach trust: change your own route before the snap'],
   ['B / FIELD GOAL button', 'Before the snap: kick a field goal (any down, in range). With the kick unit lined up: GO FOR IT puts your play back'],
   ['P / PUNT button', 'Before the snap on 4th down: punt'],
   ['A / D, Enter (flag card)', 'A penalty against the other team: pick ACCEPT or DECLINE, Enter takes it (or click one)'],
@@ -5068,10 +5068,11 @@ function drawTopCallout() {
   ctx.save();
   ctx.globalAlpha *= a;
   ctx.font = 'bold 26px monospace'; ctx.textAlign = 'center'; ctx.textBaseline = 'middle';
-  const w = Math.min(W - 40, ctx.measureText(topCallout.text).width + 36), h = 38, y = TOP_BAR + 8 - drop;   // (a long call, like a record falling, squeezes to fit)
-  ctx.fillStyle = 'rgba(0,0,0,0.78)'; ctx.fillRect(W / 2 - w / 2, y, w, h);
-  ctx.fillStyle = '#ff6b6b'; ctx.fillRect(W / 2 - w / 2, y + h - 3, w, 3);
-  ctx.fillStyle = topCallout.color; ctx.fillText(topCallout.text, W / 2, y + h / 2 + 1, w - 36);
+  const N = COACH_NOTE, w = Math.min(W - 40, ctx.measureText(topCallout.text).width + 44), h = 44, y = TOP_BAR + 10 - drop;   // (the coach's yellow sticky note; a long call, like a record falling, squeezes to fit)
+  ctx.translate(W / 2, y + h / 2); ctx.rotate(N.tilt * 0.5);
+  ctx.fillStyle = 'rgba(0,0,0,0.22)'; ctx.fillRect(-w / 2 + 4, -h / 2 + 5, w, h); ctx.fillStyle = N.paper; ctx.fillRect(-w / 2, -h / 2, w, h);
+  ctx.fillStyle = 'rgba(200,170,40,0.35)'; ctx.fillRect(-30, -h / 2 - 8, 60, 16);   // (tape)
+  ctx.fillStyle = N.ink; ctx.fillText(topCallout.text, 0, 2, w - 36);
   ctx.restore();
 }
 // a banner strip torn from a notebook: ragged top and bottom edges (same every frame), blue ruled lines, a red margin line
@@ -5183,10 +5184,11 @@ function draw() {
       if (me) drawRoute(me, PCR.game.hl);   // (CAREER: your own route on top in the highlight colour; its ring is pcrRingDraw's)
       runMk = runMarkOn(); }   // (the hole marker shows with the route art: drawn over the players below, the line's bodies stand on the gap; the Career's run whiteboard above already shows the gap)
     // pass blockers: a short stem ending in a T
-    const qcd = !pcrRunArtOn() && rb.qcI >= 0 && back7 && back7[rb.qcI];   // (a called pickup: a short line to his man ending in the bar)
+    const blkArt = !pcrRunArtOn() && !(pcrGameOn() && !pcrQbOn());   // (a receiver's Career shows only his own line: no block marks. A QB's keeps them: who stays in)
+    const qcd = blkArt && rb.qcI >= 0 && back7 && back7[rb.qcI];   // (a called pickup: a short line to his man ending in the bar)
     if (rb.passBlock && !rb.split && qcd) { const a = Math.atan2(qcd.y - rb.y, qcd.x - rb.x), L = Math.max(1.2 * YD, Math.min(4 * YD, dist(rb, qcd) - 1.5 * YD)); drawBlockArt(rb, rb.x + Math.cos(a) * L, rb.y + Math.sin(a) * L); }
-    else if (rb.passBlock && !rb.split && !pcrRunArtOn()) drawBlockArt(rb, rb.x + 1.2 * YD, rb.y + (Math.abs(rb.y - MID) > 0.5 * YD ? Math.sign(rb.y - MID) : (Math.sign(rb.runSide || 0) || rb.side || 1)) * 2 * YD);   // (a back right behind the QB sits on MID: a dead band, or the T flipped side to side with every sub-pixel wobble, worst on the online guest)
-    if (!pcrRunArtOn()) for (const te of recs.filter(r => r.teBlock)) { const sd = Math.sign(te.y - MID) || 1; drawBlockArt(te, te.x - 1.6 * YD, te.y + sd * 0.9 * YD); }
+    else if (rb.passBlock && !rb.split && blkArt) drawBlockArt(rb, rb.x + 1.2 * YD, rb.y + (Math.abs(rb.y - MID) > 0.5 * YD ? Math.sign(rb.y - MID) : (Math.sign(rb.runSide || 0) || rb.side || 1)) * 2 * YD);   // (a back right behind the QB sits on MID: a dead band, or the T flipped side to side with every sub-pixel wobble, worst on the online guest)
+    if (blkArt) for (const te of recs.filter(r => r.teBlock)) { const sd = Math.sign(te.y - MID) || 1; drawBlockArt(te, te.x - 1.6 * YD, te.y + sd * 0.9 * YD); }
   }   // (no play art once the ball is snapped, a back who stays in to block included)
   if (!(rec && rec.replaying)) drawRushArt();   // (special teams: your rushers' lanes at the kicker / punter before the snap)
   if (PDR) pracDrillWorld();   // (a practice drill's chalk: line / box, 12)
@@ -5194,14 +5196,14 @@ function draw() {
   // (any man holding it, the QB in the pocket included: yellow for you, white for the computer; two players: both yellow)
   const carrierNow = (state === 'run' || state === 'picked' || state === 'drop' || state === 'pocket' || state === 'kickoff') &&
     (allPlayers().find(p => p.hasBall) || (runner === qb ? qb : null) || ((state === 'drop' || state === 'pocket') && qb.cradle && !ball.inAir ? qb : null));
-  if (pcrGameOn() || pcrWrDrill()) pcrRingDraw(carrierNow);   // (CAREER: one steady ring under you, and your route through the live play)
+  if (pcrViewOn()) pcrRingDraw(carrierNow);   // (CAREER: one steady ring under you, and your route through the live play)
   if (carrierNow) ringFree(carrierNow);   // (the carrier's flashing ring is his one circle, even in its blink-off beat)
   if (state === 'flight' && tgt && ball.inAir && !aiOff() && !(rec && rec.replaying) && !(ONL.on && !onlIAmOff()) && pcrShowFor(tgt) && ringFree(tgt)) {   // your pass in the air: a yellow ring under the man it's thrown to (the one your keys move)
     ctx.save(); ctx.strokeStyle = '#ffd94a'; ctx.lineWidth = 5;
     penRingHatch(tgt.x, tgt.y + FOOT, PICK_R * 0.85, PICK_R * 0.42, '#ffd94a', 23);
     penEllipse(tgt.x, tgt.y + FOOT, PICK_R * 0.85, PICK_R * 0.42, 23); ctx.stroke(); ctx.restore();
   }
-  if (carrierNow && !pcrGameOn() && (campLive() || Math.floor(animNow() / 180) % 3 !== 2)) {   // (CAREER: only under you)   // (a camp rep: steady, the flash read as a dropout under the slow motion)
+  if (carrierNow && !pcrViewOn() && (campLive() || Math.floor(animNow() / 180) % 3 !== 2)) {   // (CAREER: only under you)   // (a camp rep: steady, the flash read as a dropout under the slow motion)
     const pulse = 1 + Math.sin(animNow() / 120) * 0.08;
     const cpuHas = ONL.on ? carrierNow.team === 'off' : !(twoP && !twoP.ai) && (carrierNow.team === 'off' ? aiOff() : !aiOff());   // (online: white = the offense's carrier, yellow = the defense's, like the control rings)
     ctx.strokeStyle = cpuHas ? '#ffffff' : '#ffd94a';
@@ -5468,7 +5470,7 @@ function draw() {
   if (tut && !paused) drawTutorial();
   if (oo && !paused && !(rec && rec.replaying)) drawOO();
   replayTipDraw();   // (the first replay's control notes)
-  if (PDR && !paused && !(rec && rec.replaying)) { pracDrillHud(); pracDrillFb(); pcbHud(); }   // (a practice drill's whiteboard strip + the last rep's feedback, 12)
+  if (PDR && !paused && !(rec && rec.replaying)) { pracDrillHud(); pracDrillFb(); pcbHud(); pdrNoteDraw(); }   // (a practice drill's whiteboard strip + the last rep's feedback, 12)
   if (celT && !paused && !(rec && rec.replaying)) drawCelT();   // (test mode: the celebration panel)
   if (devOn() && DEV.at && !paused && !(rec && rec.replaying)) DEV.atDraw();   // (dev build: the field animation test panel)
   if (injuryShowing() && !paused) drawInjuryCall();

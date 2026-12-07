@@ -175,7 +175,7 @@ const uiNow = () => UI_NOW || performance.now();   // (menu buttons read this, n
 const uiDt = (at, now) => { const d = now - (at || now); return d > 100 ? 1 / 60 : d / 1000; };   // (a hover's easing step; after a rest with no paints it eases from where it was instead of snapping)
 const uiEase = (v, over) => { if (Math.abs((over ? 1 : 0) - v) > 0.01) menuMoving = true; };   // (a hover still easing keeps the menu painting)
 let PAD = 0;   // touch mode on a screen wider than 16:9: logical px of extra view on each side of the 1280-wide game (see fitScreen); everything is drawn shifted by it
-const WIDE_MAX = 2.4;   // the widest screen shape used (width / height); past that the sides stay black
+const WIDE_MAX = 2.9;   // the widest screen shape used (width / height); past that the sides stay black (2.9: a Safari landscape page with its bars up, e.g. 932 x 330, still fills its width)
 const touchText = t => typeof t !== 'string' ? t : t
   .replace(/\s*-\s*WASD[^-]*/g, '').replace(/\s*-\s*right-click toggles lob\/bullet/g, '')
   .replace(/\s*\((?:Space|Esc|Tab|Enter|[A-Z])\)/g, '').replace(/\)\s+[A-Z]$/, ')')
@@ -733,6 +733,11 @@ const BLITZ_READ = { depth: 4.5, base: 0.15, perStar: 0.17, perAwr: 0.07, awrFro
 const PASS_PRO = 0.9;        // x how long pass blocks hold (lower = the rush gets home sooner)
 // the pocket: engaged edge rushers get ridden toward a point width yards outside the QB, depth yards behind him;
 // inside rushers' push x inside (the interior anchors)
+// a locked-up pair moves as one body (engMove): the rusher's velocity eases toward what the push asks at most accel yd/s a second, capped at
+// cap x his own top speed (x edge for an end riding a tackle up the arc, / (1 + str x how much stronger his blocker is)); band = YL over which
+// an engaged end's aim bends from the arc to the QB (no one-step turn at POCKET_ARC.bend); slowIn = s DE_CONTAIN.slow takes to come in;
+// the blocker moves with the rusher's velocity and closes the rest to his spot at fix yd/s
+const ENGAGED = { accel: 6 * YD, cap: 0.3, edge: 0.7, str: 0.6, band: 1.2, slowIn: 0.5, fix: 9 * YD };
 const POCKET_ARC = { bend: 0.5, width: 3.6, depth: 3.8, inside: 0.5, edge: 0.75, edgeSide: 0.55, maxWide: 9, slot: [0.35, 0.8, 1.75] };   // (width = yd wider than where the edge man is each step he's aimed; edgeSide = x the sideways part of that push; maxWide = yd from the QB past which he stops widening; bend = YL in front of the QB's depth where the engaged edge man stops riding the arc and works back at the QB)   // slot = x the push by how far the blocker is from the center (center / guard / tackle): the middle holds, the edges get walked back, so the line bows into a cup instead of a flat wall;   // x the push of a tackle's / guard's rusher (inside) and an edge rusher (edge: his DE push is bigger, so this evens out the momentum)
 const JUST_FREED = 0.8;        // seconds after shedding a block where his tackling is shaky
 const DL_MISS = 0.08;         // linemen in pursuit are shakier tacklers
@@ -1133,7 +1138,17 @@ const DIVE_PACE = { reach: 0.35, slide: 0.22, slideMin: 0.5, air: 0.12, window: 
 const SIDELINE_ZONE = 1 * YD;     // feet this close to the line make it a sideline catch
 const SIDELINE_REACH = 0.7;       // catch radius multiplier there
 const ONE_HAND_REACH = 0.7 * YD;
-const ONE_HAND_AUTO = { near: 0.08, far: 0.85 };   // chance an uncalled catch goes one-handed: near = barely outside his radius, + far at the very edge of his reach
+// one-handers contort for it: reach = extra yd a one-hander gets (stretched out, shoulder dropped); the look (draw only) eases in over the last
+// in s before the ball and out over out s, sized by how far past from yd the ball is (span yd = full): base share at a ball just outside,
+// tilt = body lean (rad), arm = extra arm length (sprite units), drop = catching shoulder down / forward, counter = off arm swung back (rad),
+// kick = far leg kicked out the other way (rad)
+const ONE_STRETCH = { reach: 0.2 * YD, in: 0.2, out: 0.25, from: 0.9, span: 1.1, base: 0.25, tilt: 0.36, arm: 3, drop: 1.5, counter: 0.7, kick: 0.6 };
+// the catch plan (no catch called): ONE decision a throw, made once the landing is readable (at = s before it arrives) and kept on the receiver
+// (re-made only when where he'll be moves over replan yd: knocked off his line). Two hands first: in stride / over the shoulder, a two-hand leap,
+// running through it, a two-hand dive; one hand only past those reaches or with an arm taken away (a jam on him, a DB within dbYd on the
+// ball side, a crosser with the ball over behind yd behind his frame). try x catching (ctc), at most tryMax = odds he goes for the one-hander at all (rolled once a play);
+// oneZ = how much higher than his two-hand leap one arm gets
+const CATCH_PLAN = { at: 0.5, replan: 0.8 * YD, try: 0.15, tryMax: 0.25, dbYd: 1.2 * YD, behind: 0.5 * YD, oneZ: 10 * S };
 // Catches are reliable; incompletions should mostly come from bad throws, PBUs, picks and the sideline.
 const CATCH_PROB = { normal: 0.97, jump: 0.93, dive: 0.95, autoDive: 0.93, one: 0.86, secure: 0.98,
                      jumpOne: 0.82, diveOne: 0.82 };
@@ -1181,9 +1196,9 @@ const HURDLE = { stack: 0.6, userClear: 0.24,   // (minGap / maxGap 1.5 / 4.5 ->
   tall: 0.12, chance: 0.14,   // userClear = odds a hurdle clears a defender in front (minus tall x his height above average)
  dur: 0.38, h: 16 * S, shrug: 0.5, userDur: 0.5, userH: 22 * S, minGap: 2.2, maxGap: 3.6, cooldown: 1.5, airFumble: 0.3,
  hitStickK: 1.5, heavy: 0.12, maxClear: 2, overChance: 0.45, backFumble: 1.6, tallMe: 0.1, fumbleK: 0.576 };   // tallMe = per height step of the hurdler, more clears; fumbleK = scale on fumbles when tackled mid-hurdle   // maxClear = most defenders one hurdle can clear; overChance = odds each close defender is actually cleared (else he tackles); backFumble = fumble multiplier on a spin-hurdle   // plain broken tackle vs a diving tackler: hurdle out of it (chance); otherwise shrug-step sideways (shrug chance)
-// the computer's receivers leaping on their own: base + ctc x (catching - 1) = odds he's a jumper this play; reach = x catch radius a leap covers;
-// contest = yards a defender has to be from the ball to count as a contested catch; oneDive = share of long lay-outs taken one-handed (x catching)
-const CPU_JUMP = { base: 0.55, ctc: 1.2, reach: 1.45, contest: 2.6 * YD, oneDive: 0.12 };
+// the computer's receivers leaping on their own (the catch plan's leap rung): reach = x catch radius a leap covers;
+// contest = yards a defender has to be from the ball to count as a contested catch
+const CPU_JUMP = { reach: 1.45, contest: 2.6 * YD };
 const DIVE_TUCK = { wait: 0.03, dur: 0.2, in: 18 };   // a diving catch: s after the catch before he pulls it in, s to bring it to his chest, sprite units the hands come in
 const CPU_STRIDE = { z: 38 * S };   // the computer's receivers catch an uncontested ball up to this high in stride (hands up / over the shoulder, run after it) instead of leaping for everything
 // PUNT_COVER speed / accel = x your kick / punt coverage's chase speed and acceleration (change of direction) on their live returns
@@ -2821,6 +2836,7 @@ function hotList0(r) {
 }
 const hotRouteMan = pt => [...recs, ...(rb.split ? [rb] : [])].find(q => inCircle(pt, q));   // the receiver whose ring a press is on (a back lined up as a receiver can be hot-routed too)
 function hotRouteClick(pt) {
+  if (pcrRbCheck(pt)) return true;   // (a Career QB: a click on the back = his route or BLOCK)
   const r = hotRouteMan(pt);
   if (r && pcrWrOn()) { if (pcrMineP(r)) pcrWrKey('KeyR'); return true; }   // (a CAREER receiver: only his own route, through R's trust gate; a click on anyone else does nothing)
   return !!r && hotRoute(r);
@@ -2954,11 +2970,16 @@ function awrTick() {
 // the open receiver's signal: a green hand waving over his helmet (drawn on top of the players, from drawPopups)
 const OPEN_WAVE = { keep: 0.7, up: 78, size: 0.62, rate: 9, swing: 0.45, pop: 0.18 };   // keep = room share he must keep to stay "open"; up = height over his feet (S); size = YD; rate / swing = wave speed (rad/s) / angle; pop = grow-in s
 function drawOpenWave() {
+  const cf = pcrCfWave();   // (a Career receiver's CALL FOR IT: his green hand, from the call to the throw)
+  if (cf) openHand(cf, pcrWG().cfT0);
   if (aiOff() || tut || (rec && rec.replaying) || !(state === 'drop' || state === 'pocket')) return;
+  const L = catchers();
+  for (let i = 0; i < L.length; i++) { const r = L[i]; if (r.openOn && r !== qb && r !== cf) openHand(r, r.openT0); }
+}
+function openHand(r, t0) {   // one green hand over a receiver's helmet, grown in from t0 (game clock)
   const now = performance.now(), W0 = OPEN_WAVE;
-  for (const r of catchers()) {
-    if (!r.openOn || r === qb) continue;
-    const g = Math.min(1, (clock - (r.openT0 ?? clock)) / W0.pop), R = W0.size * YD * (0.4 + 0.6 * g), sw = Math.sin(now / 1000 * W0.rate) * W0.swing;
+  {
+    const g = Math.min(1, (clock - (t0 ?? clock)) / W0.pop), R = W0.size * YD * (0.4 + 0.6 * g), sw = Math.sin(now / 1000 * W0.rate) * W0.swing;
     ctx.save();
     ctx.translate(r.x, r.y - W0.up * S); ctx.scale(MIRROR, 1);
     ctx.translate(0, R * 0.45); ctx.rotate(sw);   // (just a green hand, rocking from the wrist)
