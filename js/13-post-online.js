@@ -1004,8 +1004,9 @@ function pcResult(C, b, y, body) {
   if (!C.scr || C.rub >= 1) { popBtnDraw = true; menuBtn(cpOK(), 'OK', IN_GAME_PAPER.green, 24); popBtnDraw = false; }
 }
 // the pending question on the paper (CLASSIFIEDS box, under its saga story): tap an option to answer it right here (same answer as the card)
+const postAskOn = () => postV.ai === 0 && !pcrOn();   // (the coach's question on the paper: never in a player career, where nobody coaches)
 function postAskBox(x, y, w, h) {
-  const P = postS(), E = P.ev, D = postItemDef(E); if (!D || postV.ai !== 0) return y;
+  const P = postS(), E = P.ev, D = postItemDef(E); if (!D || !postAskOn()) return y;
   const opts = postOpts(D).filter(o => !o.ring && !o.hang); if (!opts.length) return y;
   ctx.fillStyle = PP.soft; ctx.fillRect(x, y, w, h); ctx.save(); ctx.strokeStyle = PP.red; ctx.lineWidth = 2; ctx.setLineDash([7, 4]); ctx.strokeRect(x + 1, y + 1, w - 2, h - 2); ctx.restore();
   const [dk, dc] = pcCat(D); drawDoodle(dk, x + 22, y + 24, 30, dc, pcLite() ? 0 : pcNow() / 1000, 3);
@@ -1418,7 +1419,7 @@ function pStory(it, s, x, y, w, bottom, o = {}) {   // headline, optional portra
   const hl = Math.max(1, Math.min(o.hl || 3, Math.floor((bottom - y - ex - 4 - 2 * lh - 22) / (hs * 1.12))));
   if (s.big && !o.noExtra) { ctx.fillStyle = PP.red; ctx.fillRect(x, yy, 62, 17); ctx.fillStyle = '#fff'; ctx.font = `bold 12px ${PF}`; ctx.textAlign = 'center'; ctx.textBaseline = 'middle'; ctx.fillText('EXTRA!', x + 31, yy + 9); yy += 21; }
   yy = pFlow(s.t, x, yy, w, hs * 1.12, `bold ${hs}px ${PF}`, PP.ink, hl) + 4;
-  const P = postS(), A = s.a ? P.arcs.find(q => q.id === s.a) : null, E = P.ev, askHere = !!(A && E && E.arc === A.id && postV.ai === 0 && postItemDef(E));
+  const P = postS(), A = s.a ? P.arcs.find(q => q.id === s.a) : null, E = P.ev, askHere = !!(A && E && E.arc === A.id && postAskOn() && postItemDef(E));
   if (s.nm) { ctx.font = `italic 11px ${PF}`; ctx.fillStyle = PP.red; ctx.textAlign = 'left'; ctx.textBaseline = 'top'; const nt = sagaTitle(s.nm); ctx.fillText(nt, x, yy); if (A && !A.end) pDeveloping(x + ctx.measureText(nt).width + 8, yy - 1); yy += 15; }
   const extra = askHere && bottom - yy > 106 + 2 * lh + 20 ? 108 : A && !o.noTrk && bottom - yy > 40 + 3 * lh + 20 ? 36 : 0;
   const f = `${o.bs || 14}px ${PF}`, avail = Math.max(1, Math.floor((bottom - yy - 20 - extra) / lh));
@@ -1481,7 +1482,7 @@ function pageFront(it) {
   const hp = photoOf(h), phH = Math.round(cw / POST_PHOTO.ar);   // (the banner's photo runs the column's full width, the story below it)
   let ly = hp ? (pPhoto(hp, 34, y, cw, phH), pFlow(h.b, 34, y + phH + 20, cw, 24, `18px ${PF}`, PP.ink, Math.max(2, Math.min(11, Math.floor((bot - 40 - (y + phH + 20)) / 24))))) : h.s || h.lg ? Math.max(pFlowBeside(h.b, 34, y, cw, 24, `18px ${PF}`, PP.ink, 11, 182, 206), y + 190 + 18, (pPortrait(h.s || { n: '' }, 34, y, 170, 190, h.s ? null : h.lg), 0)) : pFlow(h.b, 34, y, cw, 24, `18px ${PF}`, PP.ink, 11);
   { const P = postS(), A = h.a && P.arcs.find(q => q.id === h.a), E = P.ev;   // (the banner story's saga: its question, or its tracker strip)
-    if (A && E && E.arc === A.id && postV.ai === 0 && postItemDef(E) && bot - ly > 130) { postAskBox(34, ly + 4, cw, 100); ly += 106; }
+    if (A && E && E.arc === A.id && postAskOn() && postItemDef(E) && bot - ly > 130) { postAskBox(34, ly + 4, cw, 100); ly += 106; }
     else if (A && bot - ly > 90) { pTracker(A, 34, ly + 6, 300, 28); ly += 38; }
     if (h.gold) pGold(26, 128, 30); if (h.ring) pRing(W - 70, 160, 30, 5); if (h.bad) pBleed(34, y, cw, 200, 9);
     if (h.a) pPin(h, 34 + cw - 86, ly + 10); }
@@ -1602,7 +1603,7 @@ function pageLife(it) {
   }
   const P = postS(), evl = P.evLog || [];
   let ey = 360;
-  if (postV.ai === 0 && postItemDef(P.ev)) { ey = pSection('A QUESTION FOR THE COACH', 890, ey, 350); ey = postAskBox(890, ey, 350, 124) + 10; }   // (the week's question lives on the paper until it is answered)
+  if (postAskOn() && postItemDef(P.ev)) { ey = pSection('A QUESTION FOR THE COACH', 890, ey, 350); ey = postAskBox(890, ey, 350, 124) + 10; }   // (the week's question lives on the paper until it is answered)
   if (evl.length && postV.ai === 0 && ey < POST_BOT - 70) { ey = pSection('MIDWEEK NEWS', 890, ey, 350); evl.slice(0, ey > 450 ? 1 : 3).forEach(e => { if (ey > POST_BOT - 50) return; ctx.font = `bold 12px ${PF}`; ctx.fillStyle = PP.red; ctx.textAlign = 'left'; ctx.textBaseline = 'top'; ctx.fillText(e.t, 894, ey, 340); ey = pFlow(e.b, 894, ey + 14, 340, 14, `12px ${PF}`, PP.ink, 3) + 6; }); }
 }
 function pageArchive() {
@@ -1925,14 +1926,14 @@ function drawStartBtns() {
   if (!SETTINGS.hideTools) { menuBtn(TEST_BTN, 'TEST MODE', RES.bright, 24); menuBtn(ANIM_BTN, 'ANIMATION LIBRARY', RES.bright, 18); }   // (hidden by default: DEBUG > HIDE EXTRA TOOLS)
   achBtnDraw();   // (ACHIEVEMENTS: the account's sticker sheet)
   menuBtn(ACCT_BTN, acct ? `ACCOUNT\n${acct.user.toUpperCase()}` : 'ACCOUNT', IN_GAME_PAPER.red, acct ? 20 : 24);   // (cloud sync popup: acctOpen)
-  menuBtn(MENU_HL_BTN, savedHighlights.length ? `HIGHLIGHTS (${savedHighlights.length})` : 'IMPORT\nHIGHLIGHTS', IN_GAME_PAPER.yellow, 22);   // (none saved: the button imports a file)
+  menuBtn(MENU_HL_BTN, savedHighlights.length ? `HIGHLIGHTS\n${savedHighlights.length} SAVED` : 'IMPORT\nHIGHLIGHTS', IN_GAME_PAPER.yellow, 22);   // (none saved: the button imports a file; two lines leave the film roll room)
   if (uiNow() - hlFlash < 4000 && performance.now() - hlFlash < 4000) {   // (nothing saved yet) (the page clock only while the note is up)
-    ctx.save(); ctx.fillStyle = '#fffdf4'; ctx.fillRect(30, MENU_HL_BTN.y - 48, 390, 40); ctx.strokeStyle = RES.line; ctx.lineWidth = 3; ctx.strokeRect(30, MENU_HL_BTN.y - 48, 390, 40);
-    ctx.fillStyle = RES.line; ctx.font = 'bold 20px monospace'; ctx.textAlign = 'center'; ctx.textBaseline = 'middle'; ctx.fillText('NO HIGHLIGHTS SAVED YET', 225, MENU_HL_BTN.y - 28); ctx.restore();
+    ctx.save(); ctx.fillStyle = '#fffdf4'; ctx.fillRect(MENU_HL_BTN.x + MENU_HL_BTN.w - 390, MENU_HL_BTN.y - 48, 390, 40); ctx.strokeStyle = RES.line; ctx.lineWidth = 3; ctx.strokeRect(MENU_HL_BTN.x + MENU_HL_BTN.w - 390, MENU_HL_BTN.y - 48, 390, 40);
+    ctx.fillStyle = RES.line; ctx.font = 'bold 20px monospace'; ctx.textAlign = 'center'; ctx.textBaseline = 'middle'; ctx.fillText('NO HIGHLIGHTS SAVED YET', MENU_HL_BTN.x + MENU_HL_BTN.w - 195, MENU_HL_BTN.y - 28); ctx.restore();
   }
 }
 function titleStamp(cx, cy) { const k = START_TITLE.h / 160; qsStamp(cx, cy - 12 * k, 'PAPER PASSER', '#c0392b', -0.005, 1, Math.round(60 * k), { distress: 7 }); }   // (centre of the title sheet, inside its own tilt; scaled to the sheet's height)
-const MENU_HL_BTN = { x: 30, y: 466, w: 210, h: 64 }, BUILD_STAMP = '2026-12-03 AIM-64';   // (rb.qcI / qb.bpI = the pre-snap blitz call)   // (qb.ceX / ceY synced)   // (rush / block move looks: rlk / rlt / rld in snapshots)   // (defensive calls: new coverage names + dsgFake in snapshots)   // (side-view celebrations port)   // (an announcer line carries n = its name variant)   // (announcer lines travel by index, so new line tables need matching builds; the host decides the lobby's teams, step-clock stamps, key presses on both channels, each device's own camera, field presses as world spots)
+const MENU_HL_BTN = { x: W - 270, y: 620, w: 240, h: 70, mat: BM('card', 'btnFilm', 'go') }, BUILD_STAMP = '2026-12-07 POSE-1';   // (rb.qcI / qb.bpI = the pre-snap blitz call)   // (qb.ceX / ceY synced)   // (rush / block move looks: rlk / rlt / rld in snapshots)   // (defensive calls: new coverage names + dsgFake in snapshots)   // (side-view celebrations port)   // (an announcer line carries n = its name variant)   // (announcer lines travel by index, so new line tables need matching builds; the host decides the lobby's teams, step-clock stamps, key presses on both channels, each device's own camera, field presses as world spots)
 let hlFlash = -1e9;   // when the main menu's HIGHLIGHT button was last clicked
 let quickMenu = false;   // QUICK PLAY (START_BTNS.ex) drop down: EXHIBITION / 1V1 / ONLINE take the place of FRANCHISE / CAREER / TUTORIAL (same buttons, same size)
 function startClick(p) {

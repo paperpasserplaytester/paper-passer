@@ -132,13 +132,14 @@ const PCR = {
   medal: { s: 1.5, drop: 0.35, big: 56, small: 16, ribbon: 1.9, spark: 6, col: { bronze: ['#a8683a', '#d9965f'], silver: ['#8d99a6', '#dfe6ee'], gold: ['#d9a21b', '#ffe27a'] }, rib: { bronze: '#7d4a2a', silver: '#3d5a80', gold: '#b02a2a' } },
   // signature moves (PCR_SIG): achievement counts for the rare ones, bronze / silver / gold
   sig: { oneH: [5, 15, 30], pylon: [1, 4, 10], jump: [3, 10, 25], hurdle: [3, 10, 25], goalYd: 3 },
-  homeUi: { right: { x: 680, y: 90, w: 560, h: 510 }, card: { x: 40, y: 90, w: 600, h: 510 }, slot: pcrRects(i => ({ x: 696 + i * 182, y: 274, w: 170, h: 50 })), prac: pcrRects(i => ({ x: 696 + i * 136, y: 338, w: 128, h: 48, mat: i === 3 ? BM('pcrBed') : undefined })),
+  homeUi: { right: { x: 680, y: 90, w: 560, h: 510 }, card: { x: 40, y: 90, w: 600, h: 510 }, slot: pcrRects(i => ({ x: 696 + i * 182, y: 274, w: 170, h: 50 })),   // (an empty slot is a + that opens the DRILL / REPS / FILM / REST card, pcrPop 'prac')
     q: { x: 1192, y: 98, w: 40, h: 36 }, hatch: { x: 692, y: 432, w: 536, h: 136 }, shelf: pcrRects(i => ({ x: 742 + i * 88, y: 466, w: 80, h: 92, mat: BM('pcrShelf') })), shPg: pcrRects(i => ({ x: i ? 1188 : 698, y: 488, w: 36, h: 48 })),
+    hatchS: { x: 692, y: 372, w: 536, h: 196 }, shelfS: pcrRects(i => ({ x: 742 + i * 88, y: 452, w: 80, h: 92, mat: BM('pcrShelf') })), shPgS: pcrRects(i => ({ x: i ? 1188 : 698, y: 474, w: 36, h: 48 })),   // (in season the practice row is gone: the room is taller, its objects well under its title)
     locker: { x: 56, y: 536, w: 280, h: 56 }, legacy: { x: 344, y: 536, w: 280, h: 56 }, rival: 584,   // (shelf = the hatch's objects, shPg = its page arrows; locker / legacy = the strips at the card's foot; rival = the RIVAL line, inside the panel)
     links: pcrRects(i => ({ x: 141 + i * 223, y: 620, w: 211, h: 80, wrap: 2, mat: i === 2 ? BM('pcrTeam', 'btnJersey') : i === 3 ? BM('pcrId') : undefined })),   // (links: HOME_BACK / MENU_NEXT's row, even gaps; the settings gear = the franchise home's HOME_BTNS[0]; TEAM = its own locker-felt look)
     team: pcrRects(i => ({ x: 141 + 2 * 223, y: 620 - (i + 1) * 88, w: 211, h: 80 })),   // (TEAM's drop up, over the card: 0 = ROSTER, 1 = FRONT OFFICE) plus: pcrRects(j => ({ x: 600, y: 286 + j * 34, w: 30, h: 26 })),
     pop: { x: 290, y: 210, w: 700, h: 260 }, popTodo: { x: 290, y: 150, w: 700, h: 380 }, popCards: { x: 290, y: 30, w: 700, h: 660, cw: 270, ch: 248, gap: 40, cy: 130, bar: 22 },   // popCards = WHO STARTS? / POSITION BATTLE: the two men as player cards (cw x ch, cy below the top), each with his attribute bars under it (bar = px a row) cslot: pcrRects(i => ({ x: 696 + i * 106, y: 274, w: 98, h: 50 })), camp: pcrRects(i => ({ x: 696 + i * 90, y: 338, w: 84, h: 48 })),
-    wish: pcrRects(i => ({ x: 816 + i * 82, y: 392, w: 76, h: 38 })), rehab: pcrRects(i => ({ x: 816 + i * 136, y: 392, w: 128, h: 36 })) },
+    wish: pcrRects(i => ({ x: 816 + i * 82, y: 392, w: 76, h: 38 })), rehab: pcrRects(i => ({ x: 816 + i * 136, y: 332, w: 128, h: 36 })) },
   // receiver game day: relWin = s after the snap E counts as the release (relK = release score it adds, early / late = -relK / 2), brkWin = s before a cut E sharpens it
   // (+brkAgi per agility / awareness point over 9), brkK = the cut keeps this share of its speed loss, callW = CALL FOR IT's weight in the QB's target score (callLowW = a call past the trust tier's count), sureW = the once-a-drive ask,
   // watch = game speed while you are off the field or only blocking
@@ -193,11 +194,12 @@ const PCR = {
   shop: { gear: { glove: 4, wrist: 3, sleeve: 3, sleeveC: 2, tat: 6, cleat: 4, towel: 2, visor: 5, eb: 2, patch: 6, chain: 6, cleatH: 5, sleeveT: 4, foil: 6 },
     celeb: { td: [['flexDouble', 4], ['flexOne', 4], ['topSpin', 6], ['dnRobot', 6], ['dnRunningMan', 6], ['headstand', 8], ['dnWorm', 8], ['backflip', 10], ['pcBallSpin', null], ['pcCapTip', null], ['pcMicDrop', null], ['pcToldYou', null], ['pcAirplane', null], ['pcWaveBye', null], ['pcSuitcase', null], ['pcKissRing', null], ['pcRecess', null], ['pcEraser', null], ['pcStraightA', null], ['pcRingCount', null], ['pcSubIn', null], ['pcReportCard', null], ['pcValedictorian', null]],
       first: [['flexOne', 4], ['armWindmill', 5], ['fdFin', 5], ['fdPointChains', 6], ['fdStareDown', 6], ['fdMoveChains', 7], ['fdSpinPoint', 8]],
-      big: [['chestPound', 4], ['helmetTap', 4], ['catchSignal', 5], ['stickyHands', 5], ['scream', 5], ['shoulderDust', 6], ['tnByeWave', 7], ['tnTooSmall', 8]] },
-    icoK: 4,   // x the iconic odds of a bought, equipped iconic broken tackle (still capped by the roll's own odds x this)
+      big: [['chestPound', 4], ['helmetTap', 4], ['catchSignal', 5], ['stickyHands', 5], ['scream', 5], ['shoulderDust', 6], ['tnByeWave', 7], ['tnTooSmall', 8]],
+      team: [['hsShoulderBump', 4], ['hsFootTap', 5], ['hsMirror', 6], ['hsRPS', 6], ['hsBehindBack', 7], ['hsDrumline', 8], ['groupJump', 8], ['hsChain6', 10]] },   // (team = TEAMMATES: moves with his teammates, played on his touchdowns)
+    icoK: 4, teamK: 0.6,   // x the iconic odds of a bought, equipped iconic broken tackle (still capped by the roll's own odds x this)
     iconic: [['icoJuke', 15], ['icoSpin', 18], ['icoStiff', 20], ['icoTruck', 25], ['pcCold', null], ['pcPalm', null, 'WR'], ['pcFollow', null, 'QB'], ['pcLongGone', null], ['pcNoNotes', null],
       ['sgDead', 10], ['sgLeap', 10], ['sgAnkle', 12], ['sgToe', 12, 'WR'], ['sgFinger', 14, 'WR'], ['sgHelmet', null, 'WR'], ['sgMoss', null, 'WR'], ['sgPylon', null], ['sgWings', null]],   // (sg* = signature moves: PCR_SIG)
-    starter: { td: ['spike', 'fistPump', 'fdSkyPoint'], first: ['spike', 'fistPump', 'firstDownPoint'], big: ['spike', 'fistPump', 'fdSkyPoint'] }, eqMax: 4, jacket: '#d4a017' },
+    starter: { td: ['spike', 'fistPump', 'fdSkyPoint'], first: ['spike', 'fistPump', 'firstDownPoint'], big: ['spike', 'fistPump', 'fdSkyPoint'], team: ['hsChestBump'] }, eqMax: 4, jacket: '#d4a017' },
   ach: { iceSecs: 120, century: { WR: ['ry', 100], QB: ['py', 300] }, thousand: { WR: ['ry', 1000], QB: ['py', 4000] }, hands: 10, deepYd: 20, job: 3, film: 10, lifer: 5, teams: 3, rival: 3 },   // (Career stickers' bars)
   // INK: +1 to one attribute's potential cap, max per attribute / a career; xfStars = the overall stars that offer a STAR FACTOR; drift = a season line that looks like another archetype
   ink: { per: 2, max: 8, streak: 5 }, xfStars: 4,
@@ -259,15 +261,15 @@ const PCR = {
   // audYd = yards for an audible / hot route that worked; keys = the PST keys the marks read; expect = the grade the coach wants from a starter / a backup (curveK trust a point
   // off it at the whistle); styles = the head coach's strictness (minus marks x, expected grade +), lean = his hidden subject x leanK; mid = an average grade: the season average
   // moves the depth gap (depthK points a grade point), the deal's top offer (dealK share) and the award score (awardK)
-  gr: { mixLo: 0.25, mixHi: 0.75, trustK: 1.2, gainK: 0.6, lossK: 1.5, decTrust: 5, base: 60, span: 40, prior: 2, openYd: 2.5, covYd: 1.2, routeYd: 1.5, routeBad: 3, routeV: 6, routeSlack: 0.6, blkS: 0.6, blkMinS: 1.2, missYd: 3,
+  gr: { mixLo: 0.25, mixHi: 0.75, trustK: 1.2, gainK: 0.6, lossK: 1.5, decTrust: 3, base: 60, span: 40, prior: 2, openYd: 2.5, covYd: 1.2, routeYd: 1.5, routeBad: 3, routeV: 6, routeSlack: 0.6, blkS: 0.6, blkMinS: 1.2, missYd: 3,
     sackS: 3, audYd: 5, to: { pts: 15, half: 0.5, heaveS: 5, trust: 0.3 }, expect: [70, 60], curveK: 0.12, mid: 70, depthK: 0.1, dealK: 1, awardK: 0.04, leanK: 1.3,
     kind: { ROUTES: 'ob', BLOCKING: 'ob', HANDS: 'pr', AWARENESS: 'pr', READS: 'ob', POCKET: 'ob', ACCURACY: 'pr', COMMAND: 'pr' },
     keys: { QB: ['pc', 'pt', 'pi', 'sq', 'fm', 'py', 'cy', 'ct'], WR: ['rc', 'rt', 'dr', 'fm'] },
     marks: {
-      QB: { decOk: ['COMMAND', 3], decBad: ['COMMAND', -4], open: ['READS', 1], cov: ['READS', -1.25], clean: ['POCKET', 0.5], sackBad: ['POCKET', -1.5], scramble: ['POCKET', -1], comp: ['ACCURACY', 1], td: ['ACCURACY', 1.5],
-        cmd: ['COMMAND', 1] },   // (a pick / lost fumble is a flat hit outside the marks: pcrGrTo)
-      WR: { decOk: ['AWARENESS', 3], decBad: ['AWARENESS', -4], route: ['ROUTES', 1], routeBad: ['ROUTES', -1], blkOk: ['BLOCKING', 1], blkWrong: ['BLOCKING', -0.75], blkMiss: ['BLOCKING', -1.5], blkEff: ['BLOCKING', 0.75], pancake: ['BLOCKING', 1.5],
-        multi: ['BLOCKING', 1], cfOpen: ['AWARENESS', 0.75], cfCov: ['AWARENESS', -1], cfFall: ['AWARENESS', -1], catch: ['HANDS', 1], td: ['HANDS', 1.5], drop: ['HANDS', -2],
+      QB: { decOk: ['COMMAND', 2], decBad: ['COMMAND', -4], open: ['READS', 0.4], cov: ['READS', -1.25], clean: ['POCKET', 0.25], sackBad: ['POCKET', -1.5], scramble: ['POCKET', -1], comp: ['ACCURACY', 0.6], td: ['ACCURACY', 1.5],
+        cmd: ['COMMAND', 0.6] },   // (the expected plays, the open read, a clean pocket, a completion, his command, are small plusses: the job, not a gold star)   // (a pick / lost fumble is a flat hit outside the marks: pcrGrTo)
+      WR: { decOk: ['AWARENESS', 2], decBad: ['AWARENESS', -4], route: ['ROUTES', 0.5], routeBad: ['ROUTES', -1], blkOk: ['BLOCKING', 0.5], blkWrong: ['BLOCKING', -0.75], blkMiss: ['BLOCKING', -1.5], blkEff: ['BLOCKING', 0.75], pancake: ['BLOCKING', 1.5],
+        multi: ['BLOCKING', 1], cfOpen: ['AWARENESS', 0.35], cfCov: ['AWARENESS', -1], cfFall: ['AWARENESS', -1], catch: ['HANDS', 1], td: ['HANDS', 1.5], drop: ['HANDS', -2],
         push: ['ROUTES', 0.5], opi: ['ROUTES', -1.5] },
       RB: null },
     cut: [[96, 'A+'], [91, 'A'], [86, 'A-'], [81, 'B+'], [76, 'B'], [71, 'B-'], [65, 'C+'], [59, 'C'], [53, 'C-'], [47, 'D+'], [42, 'D'], [37, 'D-']],
@@ -539,7 +541,7 @@ function pcrDraftDraw() {
 function pcrDraftClick(p) { if (OFF && OFF.draft && OFF.draft.watch) { draftBoardClick(p); return; } if (inBtn(p, MENU_NEXT)) results.screen = 'pcrhome'; }
 // --- player career: home and the week
 // pcr.wk = this week's practice { key, slots: ['drill:gold' | 'reps:gold' | 'film:gold' ('film' = simmed) | 'rest:cond' / 'rest:heal' / 'rest:quiet'], film = the opponent a FILM tip is for, ss }; pcr.dep = the depth-battle bar (-1..1) against the man ahead of you
-const PCR_PRAC = ['DRILL', 'REPS', 'FILM', 'REST'], PCR_LINKS = ['STANDINGS', 'STATS', 'TEAM', 'PLAYER'], PCR_TEAM = ['ROSTER', 'FRONT OFFICE'];   // (the Hall of Fame is on the roster screen)
+const PCR_LINKS = ['STANDINGS', 'STATS', 'TEAM', 'PLAYER'], PCR_TEAM = ['ROSTER', 'FRONT OFFICE'];   // (the Hall of Fame is on the roster screen)
 let pcrTeamMenu = false;   // TEAM's drop up (like QUICK PLAY's): ROSTER / FRONT OFFICE
 Object.assign(BTN_KIND, {
   pcrTeam: { hero: true, paper: '#1f5a3a', ink: '#f4f8ff', lx: -0.1, shape: (p, b) => p.rect(b.x, b.y, b.w, b.h),   // (locker-room felt with white stitching)
@@ -560,6 +562,8 @@ const pcrPopText = () => { const P = pcrPop;
   if (P.k === 'td') return pcrTdText();
   if (P.k === 'retire') return ['RETIRE?', `Your legacy so far: ${pcrLegacy()}`];
   if (P.k === 'reps') { const m = pcrRepsMan(); return ['REPS', m ? `Five balls with ${m.short}` : 'Five balls with your partner']; }
+  if (P.k === 'prac') return ['THIS WEEK', 'How do you spend this slot?'];
+  if (P.k === 'buy') return [`BUY ${P.r.name}?`, `${P.r.line}.  ${P.r.price}¤`];
   if (P.k === 'rest') return ['REST', 'What should today heal?'];
   if (P.k === 'rehab') return ['REHAB', 'A band pull, then a first jog'];
   if (P.k === 'out') return ['WHILE YOU ARE OUT', 'One choice this week'];
@@ -575,12 +579,15 @@ const pcrPopLabels = () => { const P = pcrPop;
   if (P.k === 'retire') return ['HANG THEM UP', 'KEEP PLAYING'];
   if (P.k === 'fa') return P.offers.map(o => `${NFL[o.team] ? NFL[o.team].abbr || o.team : o.team} ${o.role}\n${o.pay}¤ x${o.yrs}`);
   if (P.k === 'reps') return pcrRepsQbs() ? ['PLAY', 'SIM  BRONZE', `QB: ${pcrRepsMan().short}`] : ['PLAY', 'SIM  BRONZE'];
+  if (P.k === 'buy') return ['YES', 'NO'];
+  if (P.k === 'prac') { const h = pcrHurt(); return [h ? 'REHAB' : 'DRILL', 'REPS', 'FILM', 'REST', 'BACK']; }
   if (P.k === 'rest') return ['CONDITION', 'HEAL', 'QUIET DAY'];
   if (P.k === 'rehab') return ['PLAY', 'SIM'];
   if (P.k === 'out') return ['MENTOR YOUR BACKUP', 'STAY AWAY', 'FILM'];
   if (P.k === 'bat') return ['PLAY', 'SIM'];
   return P.k === 'drill' ? ['PLAY', 'SIM  BRONZE'] : P.k === 'ss' ? [P.a.short, P.b.short] : P.k === 'drift' ? ['SWITCH', 'STAY'] : []; };
 const PCR_POPB = [0, 1, 2, 3, 4, 5, 6].map(() => ({ x: 0, y: 0, w: 0, h: 0 }));
+const PCR_BED_MAT = BM('pcrBed');   // (REST on any card: the bed, never the sticky note)
 const pcrPopCards = () => !!pcrPop && (pcrPop.k === 'ss' || pcrPop.k === 'bat');   // (the popup shows two player cards)
 const pcrPopRect = () => pcrPopCards() ? PCR.homeUi.popCards : pcrPop && pcrPop.k === 'todo' ? PCR.homeUi.popTodo : PCR.homeUi.pop;
 function pcrTodoBtns(P) {   // BEFORE YOU CONTINUE's buttons: [label, what it opens]; practice left = DRILL / REPS / FILM / REST, then the other business (OK goes under them all)
@@ -590,6 +597,12 @@ function pcrTodoBtns(P) {   // BEFORE YOU CONTINUE's buttons: [label, what it op
   return B;
 }
 const pcrHurt = () => { const me = pcrMe(); return !!(me && me.inj && me.inj.weeks > 0); };
+function pcrPracPick(i) {   // the practice card's choice i (DRILL / REHAB, REPS, FILM, REST): a hurt man gets REHAB once, then FILM and REST only
+  const hurt = pcrHurt();
+  if (hurt && i === 0 && !pcrWk().rehab) { pcrSnd('folder'); pcrPop = { k: 'rehab' }; return; }
+  if (hurt && i < 2) { pcrSnd('locked'); pcrPop = { k: 'prac' }; return; }
+  pcrSnd('folder'); if (i === 2) { pcrFilmOpen(); return; } pcrPop = { k: ['drill', 'reps', '', 'rest'][i] };
+}
 const PCR_POPC = [0, 1].map(() => ({ x: 0, y: 0, w: 0, h: 0 }));
 function pcrPopCard(i) { const P = PCR.homeUi.popCards, b = PCR_POPC[i]; b.w = P.cw; b.h = P.ch; b.x = P.x + P.w / 2 + (i ? P.gap / 2 : -P.gap / 2 - P.cw); b.y = P.y + P.cy; return b; }   // (card i of the two)
 const pcrPopMen = () => pcrPop.k === 'ss' ? [pcrPop.a, pcrPop.b] : [pcrMe(), pcrBatFoe()];
@@ -714,14 +727,15 @@ function pcrHomeDraw() {
   if (season.offseason) pcrCampDraw(); else {
   ctx.fillStyle = RES.dim; ctx.textAlign = 'left'; uiText('THIS WEEK', 700, 256, 300, 22, 17, 1);
   pcrGpaDraw();
-  for (let i = 0; i < PCR.week.slots; i++) { const b = U.slot(i), sl = Wk.slots[i]; ctx.strokeStyle = RES.dim; ctx.lineWidth = 2; ctx.setLineDash(sl ? [] : [6, 5]); ctx.strokeRect(b.x, b.y, b.w, b.h); ctx.setLineDash([]);
+  const open = Wk.slots.length < PCR.week.slots && !season.offseason;
+  for (let i = 0; i < PCR.week.slots; i++) { const b = U.slot(i), sl = Wk.slots[i];
+    if (!sl && open) { menuBtn(b, '+', RES.bright, 30); continue; }   // (an empty slot: the + opens the practice card)
+    ctx.strokeStyle = RES.dim; ctx.lineWidth = 2; ctx.setLineDash(sl ? [] : [6, 5]); ctx.strokeRect(b.x, b.y, b.w, b.h); ctx.setLineDash([]);
     if (sl) { const [k, gr] = sl.split(':'), md = PCR_MEDAL_OF[gr]; ctx.fillStyle = gr === 'gold' ? '#d9a21b' : gr === 'silver' ? '#8d99a6' : gr === 'bronze' ? '#a8683a' : RES.line; ctx.textAlign = 'center'; uiText(gr ? `${k.toUpperCase()} ${gr.toUpperCase()}` : k.toUpperCase(), b.x + b.w / 2 - (md ? 14 : 0), b.y + b.h / 2, b.w - (md ? 34 : 10), b.h - 8, 18, 1);
       if (md && !PCR_MDL.q.some(e => e.i === i)) pcrMedalAt(md, b.x + b.w - 26, b.y + b.h / 2, PCR.medal.small); } }   // (the medal it earned sits over the word, once its show has played)
-  const open = Wk.slots.length < PCR.week.slots && !season.offseason;
-  { const hurt = pcrHurt(); PCR_PRAC.forEach((t, i) => menuBtn(U.prac(i), hurt && i === 0 ? 'REHAB' : t, RES.bright, 20, null, open && !(hurt && i === 0 && pcrWk().rehab))); }   // (out: DRILL is the week's REHAB rep)
-  if (me && me.inj && me.inj.weeks > 0) { ctx.fillStyle = IN_GAME_PAPER.red; ctx.textAlign = 'left'; uiText(`OUT ${me.inj.weeks} WK`, 700, 410, 110, 24, 17, 1); ['rush', 'normal', 'careful'].forEach((k, i) => menuBtn(U.rehab(i), k.toUpperCase(), (pcr.rehab || 'normal') === k ? SEL : RES.bright, 16)); }
-  else if (Wk.film && NFL[Wk.film]) { const t = tendOf(Wk.film); ctx.fillStyle = RES.line; ctx.textAlign = 'left'; uiText(`FILM: ${NFL[Wk.film].nick.toUpperCase()} ${t.blitz > 1.1 ? 'BLITZ A LOT' : 'SIT BACK'}, ${t.press ? 'PRESS' : 'PLAY OFF'}`, 700, 410, 520, 24, 17, 1); }
-  else if (pcrPtLive()) pcrPtRow(700, 410);
+  if (me && me.inj && me.inj.weeks > 0) { ctx.fillStyle = IN_GAME_PAPER.red; ctx.textAlign = 'left'; uiText(`OUT ${me.inj.weeks} WK`, 700, 350, 110, 24, 17, 1); ['rush', 'normal', 'careful'].forEach((k, i) => menuBtn(U.rehab(i), k.toUpperCase(), (pcr.rehab || 'normal') === k ? SEL : RES.bright, 16)); }
+  else if (Wk.film && NFL[Wk.film]) { const t = tendOf(Wk.film); ctx.fillStyle = RES.line; ctx.textAlign = 'left'; uiText(`FILM: ${NFL[Wk.film].nick.toUpperCase()} ${t.blitz > 1.1 ? 'BLITZ A LOT' : 'SIT BACK'}, ${t.press ? 'PRESS' : 'PLAY OFF'}`, 700, 348, 520, 24, 17, 1); }
+  else if (pcrPtLive()) pcrPtRow(700, 348);   // (spans 331 .. 366: clear of the slots above and the equipment room below)
   }
   pcrHatchDraw();
   if (pcr.rival) { const R = pcr.rival, g = gameOf(season.week); ctx.fillStyle = g && (g.h === R.team || g.a === R.team) ? IN_GAME_PAPER.red : RES.dim; ctx.textAlign = 'left'; uiText(`RIVAL ${R.short} (${R.team})  ${R.w}-${R.g - R.w}${g && (g.h === R.team || g.a === R.team) ? '  THIS WEEK' : ''}`, 700, U.rival, 520, 20, 15, 1); }
@@ -751,7 +765,7 @@ function pcrPopDraw() {   // the small card over the home, FRONT OFFICE or the P
   if ((pcrPop.k === 'demand' || pcrPop.k === 'td' || pcrPop.k === 'req') && pcr) { pcrLevDraw(P, pcrPop.k === 'req' ? pcr.req : pcr.td);
     PCR_TD_Q.x = P.x + P.w - 62; PCR_TD_Q.y = P.y + 16; drawHelpIcon(PCR_TD_Q); }   // (his leverage as a pencil bar; ? = one line)
   if (pcrPopCards()) { const M = pcrPopMen(); for (let i = 0; i < 2; i++) if (M[i]) { const b = pcrPopCard(i); rosterCard(M[i], b, season.team, null, pcrSeasonLine(M[i])); pcrPopBars(M[i], b); } }   // (WHO STARTS?: the cards are the buttons; POSITION BATTLE: him and his rival over PLAY / SIM)
-  const L = pcrPopCards() && pcrPop.k === 'ss' ? [] : pcrPopLabels(); for (let i = 0; i < L.length; i++) { const lock = (pcrPop.k === 'todo' && (L[i] === 'DRILL' || L[i] === 'REPS') && pcrHurt()) || pcrReqLock(i); menuBtn(pcrPopBtn(i, L.length), L[i], lock ? MENU_LOCK_GREY : i === 0 && (pcrPop.k === 'drill' || pcrPop.k === 'reps') ? IN_GAME_PAPER.green : RES.bright, L.length > 2 && !(pcrPop.k === 'todo' && i === L.length - 1) ? 16 : 22, null, !lock); }
+  const L = pcrPopCards() && pcrPop.k === 'ss' ? [] : pcrPopLabels(); for (let i = 0; i < L.length; i++) { const lock = (pcrPop.k === 'todo' && (L[i] === 'DRILL' || L[i] === 'REPS') && pcrHurt()) || (pcrPop.k === 'prac' && pcrHurt() && (i === 1 || (i === 0 && pcrWk().rehab))) || pcrReqLock(i); const pb = pcrPopBtn(i, L.length); pb.mat = L[i] === 'REST' ? PCR_BED_MAT : undefined; menuBtn(pb, L[i], lock ? MENU_LOCK_GREY : i === 0 && (pcrPop.k === 'drill' || pcrPop.k === 'reps') ? IN_GAME_PAPER.green : RES.bright, L.length > 2 && !(pcrPop.k === 'todo' && i === L.length - 1) ? 16 : 22, null, !lock); }
 }
 function pcrPopClick(p) {   // a press while the card is up (true = it took the press)
   if (!pcrPop) return false;
@@ -761,6 +775,8 @@ function pcrPopClick(p) {   // a press while the card is up (true = it took the 
   pcrPop = null; const a = i === 0, n0 = pcrWk().slots.length, c0 = pcr.coins;
   if (Pp.k === 'drill') { if (a) pcrDrill(); else pcrSlot('drill', 'bronze'); }
   else if (Pp.k === 'reps') { if (a) pcrDrill('reps'); else if (i === 1) pcrSlot('reps', 'bronze'); else { pcrRepsNext(); pcrPop = Pp; } }   // (QB: the QB the REPS go to)
+  else if (Pp.k === 'prac') { if (i < 4) pcrPracPick(i); }   // (BACK: the card just closes)
+  else if (Pp.k === 'buy') { if (a) pcrBuy(Pp.r, Pp.b); }
   else if (Pp.k === 'rest') pcrSlot('rest', ['cond', 'heal', 'quiet'][i]);
   else if (Pp.k === 'rehab') { if (a) pcbStart('rehab', 'pcrhome'); else pcrRehabRep(0.5, true); }
   else if (Pp.k === 'out') pcrOutPick(i);
@@ -790,7 +806,7 @@ function pcrHomeClick(p) {
   if (homeYearClick(p)) return;
   if (inBtn(p, MENU_NEXT)) { const L = pcrTodo(); if (L.length) { pcrSnd('folder'); pcrPop = { k: 'todo', L }; return; } pcrWeek(); return; }
   if (inBtn(p, HOME_POST)) { if (postOn()) postOpen(); return; }
-  if (pcrWk().slots.length < PCR.week.slots && !season.offseason) for (let i = 0; i < PCR_PRAC.length; i++) if (inBtn(p, U.prac(i))) { const hurt = me && me.inj && me.inj.weeks > 0; if (hurt && i === 0 && !pcrWk().rehab) { pcrSnd('folder'); pcrPop = { k: 'rehab' }; return; } if (hurt && i < 2) { pcrSnd('locked'); return; } pcrSnd('folder'); if (i === 2) { pcrFilmOpen(); return; } pcrPop = { k: ['drill', 'reps', '', 'rest'][i] }; return; }   // (a hurt man: FILM and REST only)
+  if (pcrWk().slots.length < PCR.week.slots && !season.offseason) for (let i = 0; i < PCR.week.slots; i++) if (!pcrWk().slots[i] && inBtn(p, U.slot(i))) { pcrSnd('folder'); pcrPop = { k: 'prac' }; return; }
   if (pcrHatchClick(p)) return;
   if (season.offseason) { for (let i = 0; i < PCR_CAMP.length; i++) if (inBtn(p, U.camp(i))) { pcrCampDo(i); return; } for (let i = 0; i < PCR_WISH.length; i++) if (inBtn(p, U.wish(i))) { pcrWishToggle(PCR_WISH[i][0]); return; } }
   if (me && me.inj && me.inj.weeks > 0) for (let i = 0; i < 3; i++) if (inBtn(p, U.rehab(i))) { pcrRehab(['rush', 'normal', 'careful'][i]); return; }
@@ -982,21 +998,26 @@ function pcrTag(x, y, text, dim, rot) {   // the paper price tag (one look every
   ctx.restore();
 }
 function pcrHatchDraw() {   // (home, right panel) the equipment room's hatch: a wooden shelf, one page of objects with price tags, page arrows
-  const U = PCR.homeUi, H0 = U.hatch, pg = PCR_SHOP.pg;
+  const U = PCR.homeUi, Hs = pcrHatchU(), H0 = Hs.h, pg = PCR_SHOP.pg;
   ctx.save(); ctx.fillStyle = '#5a3b22'; ctx.fillRect(H0.x, H0.y, H0.w, H0.h); ctx.fillStyle = '#7a5232'; ctx.fillRect(H0.x + 6, H0.y + 6, H0.w - 12, H0.h - 12);
   ctx.strokeStyle = 'rgba(40,25,10,0.35)'; ctx.lineWidth = 1; for (let y = H0.y + 14; y < H0.y + H0.h - 8; y += 9) { ctx.beginPath(); ctx.moveTo(H0.x + 8, y); ctx.lineTo(H0.x + H0.w - 8, y + 1.5); ctx.stroke(); }   // (the wall's grain)
   ctx.fillStyle = '#9b6b40'; ctx.fillRect(H0.x + 6, H0.y + H0.h - 22, H0.w - 12, 12); ctx.fillStyle = 'rgba(0,0,0,0.25)'; ctx.fillRect(H0.x + 6, H0.y + H0.h - 10, H0.w - 12, 4);   // (the shelf board)
   ctx.fillStyle = '#f4e9c8'; ctx.textAlign = 'left'; ctx.textBaseline = 'middle'; uiText(`EQUIPMENT ROOM: ${PCR_BUY_PG[pg]}`, H0.x + 14, H0.y + 17, H0.w - 28, 18, 15, 1);
   ctx.restore();
   const L = PCR_BUY.filter(r => r.page === pg);
-  for (let i = 0; i < L.length; i++) { const r = L[i], b = U.shelf(i); b.it = r; menuBtn(b, '', RES.bright, 14, null, !pcrBuyWhy(r)); }
-  menuBtn(U.shPg(0), '◂', RES.bright, 20); menuBtn(U.shPg(1), '▸', RES.bright, 20);
+  for (let i = 0; i < L.length; i++) { const r = L[i], b = Hs.shelf(i); b.it = r; menuBtn(b, '', RES.bright, 14, null, !pcrBuyWhy(r)); }
+  menuBtn(Hs.shPg(0), '◂', RES.bright, 20); menuBtn(Hs.shPg(1), '▸', RES.bright, 20);
+}
+const PCR_HATCH_S = { h: null, shelf: null, shPg: null }, PCR_HATCH_O = { h: null, shelf: null, shPg: null };
+function pcrHatchU() {   // the equipment room's rects: taller in season (the practice row is gone), the offseason keeps room for the camp's rows
+  const U = PCR.homeUi, off = season && season.offseason, R = off ? PCR_HATCH_O : PCR_HATCH_S;
+  R.h = off ? U.hatch : U.hatchS; R.shelf = off ? U.shelf : U.shelfS; R.shPg = off ? U.shPg : U.shPgS; return R;
 }
 function pcrHatchClick(p) {
-  const U = PCR.homeUi;
+  const U = pcrHatchU();
   for (let i = 0; i < 2; i++) if (inBtn(p, U.shPg(i))) { PCR_SHOP.pg = (PCR_SHOP.pg + (i ? 1 : PCR_BUY_PG.length - 1)) % PCR_BUY_PG.length; pcrSnd('flip'); return true; }
   const L = PCR_BUY.filter(r => r.page === PCR_SHOP.pg);
-  for (let i = 0; i < L.length; i++) if (inBtn(p, U.shelf(i))) { pcrBuy(L[i], U.shelf(i)); return true; }
+  for (let i = 0; i < L.length; i++) if (inBtn(p, U.shelf(i))) { if (pcrBuyWhy(L[i]) || !pcrMe()) { pcrSnd('locked'); return true; } pcrSnd('folder'); pcrPop = { k: 'buy', r: L[i], b: U.shelf(i) }; return true; }   // (ARE YOU SURE? first: what it does, YES / NO)
   return false;
 }
 function pcrStripDraw() {   // (home, the card's foot) LOCKER: what is working now, its uses as tally marks (spent ones crossed); LEGACY: what he owns for good
@@ -1042,8 +1063,8 @@ function pcrMedalAt(kind, x, y, r, rotY, rot) {   // a medal (centre of its disc
   ctx.drawImage(c, c._x, c._y, c._w, c._h); ctx.restore();
 }
 function pcrMedalQ(i, kind) { if (PCR_MEDAL_OF[kind]) PCR_MDL.q.push({ i, kind, t0: null, ph: 0 }); }   // (pcrSlot: slot i graded)
-function pcrMedalSnd(kind, ms) {   // (the landing: a dull knock, a ring, a bright ring + the sparkles' pencil)
-  setTimeout(() => { if (kind === 'bronze') sndRec('press', 0.7, { fade: 60 }); else { sndRec('bell', kind === 'gold' ? 0.9 : 0.5, { fade: 120 }); if (kind === 'gold') sndRec('pencil', 0.5, { ms: 300, fade: 100 }); } }, ms);
+function pcrMedalSnd(kind, ms) {   // (the landing: the stamp, harder for a better medal; gold adds the sparkles' pencil)
+  setTimeout(() => { sndRec('stamp', kind === 'gold' ? 1 : kind === 'silver' ? 0.85 : 0.7, { fade: 80, tag: 'md' }); if (kind === 'gold') sndRec('pencil', 0.5, { ms: 300, fade: 100 }); }, ms);
 }
 function pcrMedalDraw() {   // (pcrHomeDraw, after everything but popups) the queue's head: big over the home, then small onto its slot
   const Q = PCR_MDL.q, E = Q[0]; if (!E) return;
@@ -1901,12 +1922,14 @@ function pcrBlockLive(me) {   // (world space, the live play while he blocks) a 
   ctx.restore();
 }
 let pcrRingN = 0;   // (painted frames with your ring: the checks read it)
+const pcrIsMe = (p, you) => !!p && !!you && p.src === you;   // (this body is your Career player, game or drill)
 function pcrRingDraw(carrierNow) {   // (08 draw, world space) the yellow ring is always on your Career player: before the snap (a receiver: the QB's PASS circle is his) and every live state; a receiver's route stays drawn through the live play
   if ((rec && rec.replaying) || (ONL.on)) return;
   const pre = state === 'pre', live = PCR_LIVE.has(state) || state === 'kickoff' || state === 'punt';
   if (!(pre || live) || (pre && (fourthPending || patMode === 'choose' || pcr.pos === 'QB'))) return;
   const r = pcrMineR();
-  const me = pcrMineP(qb) ? qb : r || (runner && pcrMineP(runner) ? runner : null) || (carrierNow && pcrMineP(carrierNow) ? carrierNow : null) || (kickoffPlay && pcrMineP(rb) ? rb : null);   // (a kick return: the returner is you before the catch too)
+  const you = pcrMe();   // (games and drills: pcrMineP is false in a drill, which left the ring off his reps)
+  const me = pcrIsMe(qb, you) ? qb : r || (pcrIsMe(runner, you) ? runner : null) || (pcrIsMe(carrierNow, you) ? carrierNow : null) || (kickoffPlay && pcrIsMe(rb, you) ? rb : null);   // (a kick return: the returner is you before the catch too)
   if (!me) return;
   const c = PCR.game.hl;
   if (!pre && PCR_LIVE.has(state) && !pcrWrHas()) { if (me === r && (isRunPlay || pcrArtLive() || pcrBlocking(r))) pcrBlockLive(r);   /* (a called run before the hand-off is a run too: never a flash of his pass route) */ else if (me === qb && pcrRunCall() && state === 'run' && runner !== qb) pcrBlockLive(qb); else if (me === r) { const G = pcrWG(); drawRoute(me, c, G.sx, G.sy); } }   // (blocking: a live line to the man he should block now; else his route as it was at the snap)
@@ -4337,20 +4360,24 @@ function pcrGearDraw() {
   menuBtn(BACK_BTN, '', RES.bright, 22, backArrow);
 }
 // the gear page's figure: the in-game body in his team's home kit with every picked item on, large; baked once per gear / kit / dark mode (a still menu paints nothing)
-const PCR_FIG = { c: null, key: '', gy: 0, box: { x: 70, y: 110, w: 300, h: 480 }, k: 3.5, oy: 430 };   // (k = the figure's scale: about 122 x 52 px at 1; oy = where his own origin goes)
+const PCR_FIG = { c: null, key: '', gy: 0, box: { x: 70, y: 110, w: 300, h: 480 }, k: 3.5, oy: 430, front: false, btn: { x: 150, y: 548, w: 140, h: 44 }, pose: 'flexDouble' };   // (front = the PLAYER screen's FRONT VIEW toggle (btn): him facing the camera, a celebration's rest pose (pose at its first instant))   // (k = the figure's scale: about 122 x 52 px at 1; oy = where his own origin goes)
 function pcrGearFig(m, kt, gv) {   // (gv = the gear to show: the GEAR rows' preview)
-  const g = gv != null ? gv : gearFill(m, m.group), F = PCR_FIG, B = F.box, y = gv != null ? F.gy | 0 : gearY(m), key = g + '|' + y + '|' + kt + '|' + darkOn();
-  if (F.key !== key) { F.key = key; F.c = ctxBake(B.x, B.y, B.w, B.h, () => pcrFigPaint(m, kt, g, y)); fpsQuiet(); }
+  const g = gv != null ? gv : gearFill(m, m.group), F = PCR_FIG, B = F.box, y = gv != null ? F.gy | 0 : gearY(m), front = F.front && results && results.screen === 'pcrupg', key = g + '|' + y + '|' + kt + '|' + darkOn() + '|' + front;
+  if (F.key !== key) { F.key = key; F.c = ctxBake(B.x, B.y, B.w, B.h, () => pcrFigPaint(m, kt, g, y, front)); fpsQuiet(); }
   ctx.drawImage(F.c, B.x, B.y, B.w, B.h);
 }
-function pcrFigPaint(m, kt, g, y) {
-  const keep = Object.assign({}, TEAMS.off), F = PCR_FIG, B = F.box;
+function pcrFigPaint(m, kt, g, y, front) {
+  const keep = Object.assign({}, TEAMS.off), F = PCR_FIG, B = F.box, c0 = clock;
   Object.assign(TEAMS.off, makeKit(kt, 'home'));
   try {
     const p = makePlayer('off', 0, 0, m.num || 1, { grp: m.group, group: m.group, look: m.look, gear: g, gearY: y | 0 });
     p.faceShow = p.face;
+    if (front) {   // facing the camera: the celebration pose's rest at its first instant (the same front-on body the celebrations draw), his own scratch body
+      clock = 0; const c = celebMake(F.pose, p, [], { t0: 0, keep: true, env: { away: 1, goalX: 1.5 * YD, postX: 2.2 * YD, mid: 0, yLo: -1e9, yHi: 1e9 } });
+      if (c) { c.cast.forEach((q, k2) => { q.cel = c.cels[k2]; }); celebPlace(c, 0); p.x = 0; p.y = 0; }
+    }
     ctx.save(); ctx.translate(B.x + B.w / 2, F.oy); ctx.scale(F.k, F.k); drawPlayer(p); ctx.restore();
-  } finally { Object.assign(TEAMS.off, keep); }
+  } finally { clock = c0; Object.assign(TEAMS.off, keep); }
 }
 function pcrGearClick(p) {
   const m = pcrGearMan();
@@ -4361,13 +4388,13 @@ function pcrGearClick(p) {
 // --- player career: PLAYER screen (pcrupg): ATTRIBUTES (XP) / GEAR (credits) / ANIMATIONS (credits) / PERKS (XP) / CONTRACT, the player's figure on the left, both wallets top right
 // two wallets, never mixed: XP = franchise's own (upgGain / upgradeAttr / upgCost), credits = pcr.coins. Owned: pcr.own { gear: ['key:opt'], celeb: [id], iconic: [id] };
 // option 0 of a gear row and PCR.shop.starter are free; an item a Career sticker gives (11's ACH_DEFS reward) is owned on every Career of the account once earned, and never sold
-const PCRU_TABS = ['ATTRIBUTES', 'GEAR', 'ANIMATIONS', 'PERKS', 'CONTRACT'], PCRU_SH = ['td', 'first', 'big', 'ico'], PCRU_SHN = ['TOUCHDOWN', 'FIRST DOWN', 'BIG PLAY', 'ICONIC'];
+const PCRU_TABS = ['ATTRIBUTES', 'GEAR', 'ANIMATIONS', 'PERKS', 'CONTRACT'], PCRU_SH = ['td', 'first', 'big', 'team', 'ico'], PCRU_SHN = ['TOUCHDOWN', 'FIRST DOWN', 'BIG PLAY', 'TEAMMATES', 'ICONIC'];
 const PCRU = { tab: 0, shelf: 0, page: 0, sel: null, cv: null, bg: null, gv: null, gcat: 0, rw: null,
-  tabs: pcrRects(i => ({ x: 400 + i * 170, y: 106, w: 160, h: 44 })), q: { x: 940, y: 22, w: 48, h: 42 },
+  tabs: pcrRects(i => ({ x: 410 + i * 166, y: 106, w: 154, h: 44 })), q: { x: 940, y: 22, w: 48, h: 42 },   // (tabs: a tab's base flares 8 px each side, so the first and last stay on the panel)
   xpBadge: { x: 1150, y: 62, w: 90, h: 22 }, xfBox: { x: 410, y: 480, w: 830, h: 120 },
   plus: pcrRects(j => { const R = PCR_CARD_ROWS.upg; return { x: 400 + 850 - R.cut + 200 + 14, y: 150 + 196 + j * R.gap + (R.bar - R.plusH) / 2, w: R.plusW, h: R.plusH }; }),   // (beside pcrCard's big rows)
   gl: pcrRects(i => ({ x: 660, y: 222 + i * 62, w: 46, h: 46 })), gr: pcrRects(i => ({ x: 868, y: 222 + i * 62, w: 46, h: 46 })), gb: pcrRects(i => ({ x: 934, y: 222 + i * 62, w: 210, h: 46 })),   // (GEAR: one category's rows)
-  sh: pcrRects(i => ({ x: 410 + i * 170, y: 160, w: 152, h: 46 })), pg: pcrRects(i => ({ x: 1134 + i * 58, y: 160, w: 48, h: 46 })),   // (shelf tabs and page arrows: one row, apart)
+  sh: pcrRects(i => ({ x: 410 + i * 142, y: 160, w: 132, h: 46 })), pg: pcrRects(i => ({ x: 1134 + i * 58, y: 160, w: 48, h: 46 })),   // (shelf tabs and page arrows: one row, apart)
   card: pcrRects(i => ({ x: 410 + (i % 4) * 208, y: 214 + Math.floor(i / 4) * 196, w: 196, h: 184 })),
   cb: pcrRects(i => { const b = PCRU.card(i); return { x: b.x + 12, y: b.y + b.h - 50, w: b.w - 24, h: 42 }; }), pv: pcrRects(i => { const b = PCRU.card(i); return { x: b.x, y: b.y, w: b.w, h: b.h - 54 }; }),   // (pv = the card's preview button above its strip)
   xf: pcrRects(i => ({ x: 410 + i * 280, y: 480, w: 270, h: 120 })), xfb: pcrRects(i => { const b = PCRU.xf(i); return { x: b.x + b.w - 140, y: b.y + b.h - 50, w: 130, h: 40 }; }),
@@ -4447,6 +4474,7 @@ function pcrCelebPool(ev) {   // (celebPick, his own celebrations only: the shel
   if (ev === 'td' && pcr.g && pcr.g.ice && pcrIcoOn('pcCold')) return { pcCold: 1 };   // (ICE WATER's iconic move on a late go-ahead score)
   if (ev === 'td' && pcr.g && pcr.g.lng && pcrIcoOn('pcLongGone')) return { pcLongGone: 1 };   // (LONG DIVISION's iconic move on a long score)
   const M = {}, L = pcrCelEq(g);
+  if (g === 'td') { const T = pcrCelEq('team'); for (let i = 0; i < T.length; i++) if (CELEB_MOVES[T[i]]) M[T[i]] = 1; }   // (his equipped TEAMMATES moves join his touchdowns: the teammates come in when they are near)
   if (ev === 'catch' && pcrIcoOn('pcPalm')) M.pcPalm = 2;
   if (ev === 'miss' && pcrIcoOn('pcNoNotes')) M.pcNoNotes = 2;
   for (let i = 0; i < L.length; i++) if (CELEB_MOVES[L[i]]) M[L[i]] = 1;
@@ -4743,9 +4771,10 @@ function pcrTabDraw(b, label, on, badge) {   // a folder tab standing on the pag
 function pcrUpgDraw() {
   const me = pcrMe(); if (!pcr || !me) { results.screen = pcr ? 'pcrhome' : 'start'; return; }
   uiModal(); achWoodBg(PCRU);
-  resPanel(60, 100, 320, 500, [], RES.bright);
+  resPanel(60, 100, 320, 512, [], RES.bright);   // (its foot level with the right panel's, 150 + 462)
   const kt = season.team;
   pcrGearFig(me, kt, PCRU.tab === 1 ? pcrGearPv(me) : null); pcrInjMark(me);
+  menuBtn(PCR_FIG.btn, PCR_FIG.front ? 'SIDE VIEW' : 'FRONT VIEW', RES.bright, 16);   // (the figure turns to face the camera: his gear as it looks from the front)
   ctx.fillStyle = '#fffdf4'; ctx.textAlign = 'center'; ctx.textBaseline = 'middle'; uiText('PLAYER', 220, 56, 300, 44, 40, 1);
   coinBox(HOME_COIN.x, HOME_COIN.y, pcr.coins, RES.bright);
   { const rdy = me.upg || 0;   // (the XP bar lives on the home page's card)
@@ -4763,6 +4792,7 @@ function pcrUpgClick(p) {
   if (pcrPopClick(p)) return;
   if (inBtn(p, BACK_BTN)) { pcrUpgClose(); return; }
   if (inBtn(p, PCRU.q)) { tourStart(PCRU.tab === 3 ? 'pcrPerks' : PCRU.tab === 4 ? 'pcrDeal' : 'pcrUpg', true); return; }
+  if (inBtn(p, PCR_FIG.btn)) { PCR_FIG.front = !PCR_FIG.front; pcrSnd('flip'); return; }
   for (let i = 0; i < PCRU_TABS.length; i++) if (inBtn(p, PCRU.tabs(i))) { if (PCRU.tab !== i) { PCRU.tab = i; PCRU.gv = null; pcrPvFree(); pcrSnd('flip'); } return; }
   if (PCRU.tab === 0) pcrUpgAttrClick(p, me); else if (PCRU.tab === 1) pcrGearRowsClick(p, me); else if (PCRU.tab === 2) pcrAnimClick(p); else if (PCRU.tab === 3) pcrUpgPerksClick(p); else pcrConClick(p);
 }
@@ -4844,17 +4874,18 @@ function pcrCvFrame(cd, i) {   // bake frame i of a card's move (game state put 
   Object.assign(TEAMS.off, makeKit(kt, 'home'));
   try {
     if (!cd.c) {
-      const mv = CELEB_MOVES[cd.id]; if (!mv || !m || celebCastN(mv).pop() > 1) { cd.bad = true; return; }
+      const mv = CELEB_MOVES[cd.id]; if (!mv || !m) { cd.bad = true; return; }
       const p = makePlayer('off', 0, 0, m.num || 1, { grp: m.group, group: m.group, look: m.look, gear: gearFill(m, m.group), gearY: gearY(m) }); p.faceShow = p.face;
+      const mates = []; for (let j = 1; j < celebCastN(mv)[0]; j++) { const q = makePlayer('off', 0, 0, 80 + j * 3, { grp: j % 2 ? 'OL' : 'WR', group: j % 2 ? 'OL' : 'WR' }); q.faceShow = q.face; mates.push(q); }   // (a TEAMMATES move: its fewest teammates, plain bodies in his kit)
       clock = 0;
-      const c = celebMake(cd.id, p, [], { t0: 0, keep: true, env: { away: 1, goalX: 1.5 * YD, postX: 2.2 * YD, mid: 0, yLo: -1e9, yHi: 1e9 } });
+      const c = celebMake(cd.id, p, mates, { t0: 0, keep: true, env: { away: 1, goalX: 1.5 * YD, postX: 2.2 * YD, mid: 0, yLo: -1e9, yHi: 1e9 } });
       Object.assign(c.cels[0], { aim: 0.2, dist: 1 }); c.cast.forEach((q, k2) => { q.cel = c.cels[k2]; });
       cd.p = p; cd.c = c; cd.secs = c.mv.secs;
     }
     const N = PCRU.cardN, t = cd.secs * i / (N - 1), p = cd.p; clock = t;
     pcrCvPose(cd, t);
     ctx.save(); ctx.setTransform(PCRU.cardK, 0, 0, PCRU.cardK, 0, 0);   // (a capped bake scale: small frames, never canvas-sized ones)
-    try { cd.fr[i] = ctxBake(0, 0, b.w, b.h, () => { ctx.save(); ctx.translate(b.w / 2, oy); ctx.scale(k, k); drawPlayer(p); ctx.restore(); }); } finally { ctx.restore(); }
+    try { cd.fr[i] = ctxBake(0, 0, b.w, b.h, () => { ctx.save(); ctx.translate(b.w / 2, oy); ctx.scale(k * pcrCvK(cd), k * pcrCvK(cd)); pcrCvMen(cd); ctx.restore(); }); } finally { ctx.restore(); }
     cd.n = i + 1;
   } catch (e) { console.warn(e); cd.bad = true; }
   finally { clock = c0; Object.assign(TEAMS.off, keep); }
@@ -4871,7 +4902,9 @@ function pcrCvTick(V) {   // a slice of the page's bakes: frame 0 of every card 
   if (V.t0 < 0) { V.t0 = uiNow(); for (let j = 0; j < V.cards.length; j++) V.cards[j].t0 = V.t0; }   // (every bake ready: all play once together)
   return true;
 }
-function pcrCvPose(cd, t) { celebPlace(cd.c, Math.max(0, Math.min(cd.secs, celebWarp(cd.c.mv, cd.c.cels[0], t)))); cd.p.x = 0; cd.p.y = 0; }   // (the card's man at move time t: his own scratch body, nothing of the game's)
+function pcrCvPose(cd, t) { celebPlace(cd.c, Math.max(0, Math.min(cd.secs, celebWarp(cd.c.mv, cd.c.cels[0], t)))); const hx = cd.p.x, hy = cd.p.y, C = cd.c.cast; for (let i = 0; i < C.length; i++) { C[i].x -= hx; C[i].y -= hy; } }   // (the card's men at move time t, the hero at the card's spot: their own scratch bodies, nothing of the game's)
+const pcrCvK = cd => cd.c && cd.c.cast.length > 1 ? PCR.shop.teamK : 1;   // (a TEAMMATES card: the group drawn smaller so it fits)
+function pcrCvMen(cd) { const C = cd.c ? cd.c.cast.slice().sort((a, b) => a.y - b.y) : [cd.p]; for (let i = 0; i < C.length; i++) drawPlayer(C[i]); }   // (back to front)   // (the card's man at move time t: his own scratch body, nothing of the game's)
 function pcrCvDraw(cd, b) {   // a card's preview: the first frame, the move played live at the paint rate, then its last frame held
   const n = cd.n; if (!n) return;
   let i = 0;
@@ -4880,7 +4913,7 @@ function pcrCvDraw(cd, b) {   // a card's preview: the first frame, the move pla
       menuMoving = true;
       const kt = season.team, F = PCR_FIG, B = F.box, k = F.k * b.h / B.h, oy = (F.oy - B.y) * b.h / B.h, c0 = clock, keep = Object.assign({}, TEAMS.off);
       Object.assign(TEAMS.off, makeKit(kt, 'home')); ctx.save();
-      try { clock = u; pcrCvPose(cd, u); ctx.beginPath(); ctx.rect(b.x, b.y, b.w, b.h); ctx.clip(); ctx.translate(b.x + b.w / 2, b.y + oy); ctx.scale(k, k); drawPlayer(cd.p); }
+      try { clock = u; pcrCvPose(cd, u); ctx.beginPath(); ctx.rect(b.x, b.y, b.w, b.h); ctx.clip(); ctx.translate(b.x + b.w / 2, b.y + oy); ctx.scale(k * pcrCvK(cd), k * pcrCvK(cd)); pcrCvMen(cd); }
       catch (e) { console.warn(e); cd.bad = true; }
       finally { ctx.restore(); clock = c0; Object.assign(TEAMS.off, keep); }
       return; } }

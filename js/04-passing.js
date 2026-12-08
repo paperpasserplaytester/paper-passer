@@ -197,9 +197,9 @@ function throwBall() {
   const windK = grounded ? 1 : wxThrow(P, t, bullet);   // (wind: carries the ball along / across, faster with it, slower into it)
   const dist = Math.hypot(t.x - P.x, t.y - P.y), speed = (bullet ? bulletSpeed(dist) : BALL_SPEED) * windK * (1 + STEP_UP * stepUp()) * (trick ? SCREEN.speed : 1) * Math.min(ARM_RANGE.speedMax, rm(P, 'pow', 'armPower')) * gameSpd()   // (a cannon's ceiling is capped; GAME SPEED slider = ball speed)
               * (1 - PRESSURE_THROW.power * heat - (hitNow ? PRESSURE_THROW.hitPower : 0));
-  const relX = P.x - (P.cock ? COCK_BALL.back * S * P.face : 0);   // (it leaves from the cocked hand, never jumps to his middle)
+  const relX = P.x - (P.cock ? COCK_BALL.back * S * P.face : 0);   // (a set throw leaves the cocked hand beside his helmet, the instant he throws, at its height: no climb from the chest)
   ball = {
-    x: relX, y: P.y, z: 0, inAir: true, loose: false, live: false, age: 0, bullet, rot: 0, spin: 0, chest: !trick && P.cradle ? (7 + 3 * (P === qb || P.ready ? 1 : 0)) * S : null,
+    x: relX, y: P.y, z: 0, inAir: true, loose: false, live: false, age: 0, bullet, rot: 0, spin: 0,
     duck: hitNow ? 1 : heat > 0.5 ? (heat - 0.5) * PRESSURE_THROW.duck * 2 : 0,   // a wounded duck
     fx: relX, fy: P.y, tx: t.x, ty: t.y,
     p: 0, T: dist / speed * (grounded ? 1 : PASS_ARC.time) * (1 + CROSS_FIELD.time * crossField), h: grounded ? 2 * S : arcHeight(dist, bullet), z0: Math.max(0, RELEASE_BASE * S + BODY.release * S * hz(P)) * RELEASE_K,
@@ -280,7 +280,15 @@ const SNAP_FLY = { gun: 0.42, center: 0.2, pistol: 0.42 };   // seconds the snap
 // uc / gun = where the QB takes it, sprite units from his hips [ahead, up] (under center: between his hands under the center's seat; gun / pistol: between belt and chest);
 // arc = the gun snap's rise (sprite units), spin = its spiral (rad/s); ucLet / gunLet = share of the flight the center's hand stays on the ball (then it comes up to block);
 // close = share of the flight after which the QB's hands close on it; bring = s he takes to bring it up to his chest; reach = the center's snap arm [upper, fore] lengths
-const SNAP_LOOK = { x: 0.45, z: 2.2, uc: [9.75, -0.25], gun: [7.75, 3.25], arc: 3, spin: 30, ucLet: 0.8, gunLet: 0.3, close: 0.45, bring: 0.22, reach: [5.5, 6.5], headUp: 0.5 };   // headUp = share of his lean the center's head undoes
+const SNAP_LOOK = { vary: { chest: 3, low: 0.12, lowZ: -2.5, high: 0.1, highZ: 7, rate: 0.5 },   // vary = the gun snap's height vs gun[1]: chest units up mostly, `low` share at lowZ, `high` share at highZ
+  x: 0.45, z: 2.2, uc: [9.75, -0.25], gun: [7.75, 3.25], arc: 3, spin: 30, ucLet: 0.8, gunLet: 0.3, close: 0.45, bring: 0.22, reach: [5.5, 6.5], headUp: 0.5 };   // headUp = share of his lean the center's head undoes
+// this snap's height, rolled once at the snap from a hash (no random number): in the gun mostly at the chest, now and then low (he scoops it) or high
+// (hands up by his helmet); under center it is always in his hands (0)
+function snapHeight() {
+  if (!shotgun || (oo && oo.cfg)) return 0;
+  const S2 = SNAP_LOOK.vary, cen = ols && ols[2], h = tlH(runPid, (cen && cen.num) | 0, 71), k = cen ? 1 / rm(cen, 'blk', S2.rate) : 1;   // (a better center: fewer off-target snaps)
+  return h < S2.low * k ? S2.lowZ : h > 1 - S2.high * k ? S2.highZ : S2.chest;
+}
 // the ball in the center's hand / on its way back to the QB. Sets ball x / y / z / rot (+ snapNose for the gun's spiral) and the two men's hand timers; false = no snap going on
 function snapBall() {
   const cen = ols && ols[2];
@@ -297,14 +305,14 @@ function snapBall() {
 function snapPath(cen, q, k, gun) {
   const gx = cen.x + figX(cen, SNAP_LOOK.x * YD), gz = SNAP_LOOK.z * S - FOOT;   // (on the turf under his hand)
   if (k == null) { ball.x = gx; ball.y = cen.y; ball.z = gz; ball.rot = 0; cen.snapArm = 0; return; }
-  const T = gun ? SNAP_LOOK.gun : SNAP_LOOK.uc, tx = q.x + figX(q, T[0] * S) * q.face, tz = q.z + figZ(q, T[1] * S);
+  const T = gun ? SNAP_LOOK.gun : SNAP_LOOK.uc, tx = q.x + figX(q, T[0] * S) * q.face, tz = q.z + figZ(q, (T[1] + ((snapFly && snapFly.hz) || 0)) * S);
   ball.x = gx + (tx - gx) * k; ball.y = cen.y + (q.y - cen.y) * k;
   ball.z = gz + (tz - gz) * k + (gun ? Math.sin(Math.PI * k) * SNAP_LOOK.arc * S : 0);
   if (gun) { ball.snapNose = Math.atan2(-(tz - gz) - Math.PI * SNAP_LOOK.arc * S * Math.cos(Math.PI * k), tx - gx); ball.spiral = clock * SNAP_LOOK.spin; ball.rot = 0; }   // (a low spiral back through his legs)
   else ball.rot = k * Math.PI / 2;   // (under center: lifted back with a quarter turn)
   cen.snapArm = k; q.snapK = Math.max(0.001, k);
 }
-let snapFly = null;      // { dur } while the ball is on its way from the center
+let snapFly = null;      // { dur, hz } while the ball is on its way from the center (hz = sprite units above / below the QB's catch spot)
 let playWho = '';        //"Caught by X (from Y)" / "X ran the ball" for the line under the scoreboard
 let stopClock = false;   // set by incomplete(): no runoff after this play
 // a kick play worth a replay on BIG PLAYS: a block, a turnover / muff / onside recovery, a return touchdown, a long return, a long or clutch field goal (ST_BIG)
@@ -547,7 +555,12 @@ function coastIn(p, dt) {
   p.moving = c.v > YD;
 }
 
-const HELP_UP = { odds: 0.25, range: 6, walk: 0.9, pull: 0.45, max: 3, stuck: 3 };   // stuck = s after the whistle a man still pinned on the turf (act.pin never let go) is freed to get up   // after a tackle, odds a nearby opponent (the first one up) helps the carrier up; range yd; seconds to walk over / to pull; give-up time
+const HELP_UP = { pat: 0.55, odds: 0.25, mate: 0.35, mateRange: 5, range: 6, walk: 0.9, pull: 0.45, max: 3, stuck: 3 };   // mate = odds (a hash, no random number) the nearest teammate on his feet within mateRange yd jogs over and hauls a downed man up   // stuck = s after the whistle a man still pinned on the turf (act.pin never let go) is freed to get up   // after a tackle, odds a nearby opponent (the first one up) helps the carrier up; range yd; seconds to walk over / to pull; give-up time
+// after the whistle a man down waits base + hit x (how hard he went down, 0 slip .. 1 big hit) + spread x (his own hash: two men rarely rise together) s,
+// and his rise lasts 1 + len x hit as long (live-play get-ups keep their lengths)
+const GETUP_WAIT = { base: 0.35, hit: 1.1, spread: 1.6, len: 0.7 };
+function guHitK(p) { const a = p.act; if (!a) return 0.3; if (a.fallTime) return Math.max(0, Math.min(1, (TACKLE_FALL.slow - a.fallTime) / (TACKLE_FALL.slow - TACKLE_FALL.fast))); return a.target || a.tk || a.tkL ? 0.6 : 0.3; }
+function guWait(p) { return GETUP_WAIT.base + GETUP_WAIT.hit * guHitK(p) + GETUP_WAIT.spread * tlH(runPid, p.num | 0, 31); }
 // After the whistle nobody stops dead: they coast and settle.
 const AFTER_WHISTLE = { cap: 10, decay: 1.5, ud: 2.6 };
 // the end zone is just more field: chasers who were on the scorer keep running him down through it (full speed, momentum kept) for t s, pulling up once they're on him
@@ -570,10 +583,16 @@ function settle(p, dt) {
           const q = allPlayers().filter(o => o.team !== p.team && !o.action && !o.coast && !o.cel && !o.helpTarget && dist(o, p) < HELP_UP.range * YD).sort((a, b) => dist(a, p) - dist(b, p))[0];
           if (q) { q.helpTarget = p; q.helpT = 0; p.helper = q; p.upAfter = 99; }
         }
+        if (!p.helper && tlH(runPid, p.num | 0, 41) < HELP_UP.mate) {   // (a teammate: jogs over, plants, a hand down, one pull)
+          let q = null, best = HELP_UP.mateRange * YD; const ap = allPlayers();
+          for (let i = 0; i < ap.length; i++) { const o = ap[i]; if (o === p || o.team !== p.team || o.action || o.coast || o.cel || o.helpTarget || o.celWalk || o.fetchBall) continue; const d = dist(o, p); if (d < best) { best = d; q = o; } }
+          if (q) { q.helpTarget = p; q.helpT = 0; p.helper = q; p.upAfter = 99; Math.random(); }   // (the wait roll he no longer needs is still drawn: the same random sequence after it)
+        }
       }
       p.lieT = (p.lieT || 0) + dt;
-      if (p.helper && (p.helper.helpTarget !== p || p.lieT > HELP_UP.max + 0.5)) { if (p.helper.helpTarget === p) { p.helper.helpTarget = null; p.helper.reach = false; } p.helper = null; p.upAfter = 0.2; }   // (his helper gave up / got there, or never could (taken by a celebration / a coast / an action): up now)
-      if (p.lieT > (p.upAfter ??= 0.6 + Math.random() * 0.7)) { p.lieT = 0; p.upAfter = null; getUp(p); }
+      if (p.helper && (p.helper.helpTarget !== p || p.lieT > HELP_UP.max + 0.5)) { p.pullBy = p.helper.helpTarget !== p && p.helper.helpT > HELP_UP.walk ? p.helper : null; if (p.helper.helpTarget === p) { p.helper.helpTarget = null; p.helper.reach = false; } p.helper = null; p.upAfter = p.pullBy ? 0 : 0.2; }   // (hauled up: he rises on the pull, the pulledUp look)   // (his helper gave up / got there, or never could (taken by a celebration / a coast / an action): up now)
+      if (p.upAfter == null) { Math.random(); p.upAfter = guWait(p); }   // (the old roll's call stays where it was: the same random sequence for everything after it)
+      if (p.lieT > p.upAfter) { p.lieT = 0; p.upAfter = null; getUp(p); }
     } else p.lieT = 0;
     updateAction(p, dt);
     return;
@@ -586,7 +605,7 @@ function settle(p, dt) {
     else if (dist(p, { x: gx, y: gy }) > 0.35 * YD && p.helpT < HELP_UP.walk) { p.helpT += dt; moveToward(p, gx, gy, 5 * YD * dt); p.face = Math.sign(t.x - p.x) || p.face; setVelocity(p, px, py, dt); }
     else {
       p.helpT += dt; p.vx = p.vy = 0; p.moving = false; p.reach = true; p.face = Math.sign(t.x - p.x) || p.face;
-      if (p.helpT > HELP_UP.walk + HELP_UP.pull) { p.helpTarget = null; p.reach = false; }   // (the tug: he's up, and they part)
+      if (p.helpT > HELP_UP.walk + HELP_UP.pull) { if (t.team === p.team) { p.patOn = t; p.patT = clock; } p.helpTarget = null; p.reach = false; }   // (the tug: he's up, a teammate pats his helmet as they turn away, and they part)
     }
     return;
   }
@@ -631,7 +650,13 @@ function incomplete(text) {
   endPlay(text, los);
 }
 
-function tryCatch(text, kind) {
+// --- the catch decision (pose rework 4.1): the old tryCatch, split. catchDecide rolls the same odds with the same Math.random calls in the same order and
+// returns the outcome in CDEC (no side effects); catchApply plays it. updateFlight decides about CATCH_DECIDE.at s before the ball arrives, on everyone's
+// spot as it will be then (catchEarly), steers the defender who wins it onto the ball's path so his hand meets it first (catchWin), and the receiver's own
+// catch check reads that outcome (tryCatch). A ball nobody decided early (a late pass, a tipped one) is decided when it arrives, as before.
+const CDEC = { pid: -1, b: null, tgt: null, res: '', who: null, kind: '', onHim: 0, nearest: 0, one: false, crazy: false, fight: false, sure: false, sw: null, ax: 0, ay: 0 };   // (pid / b = the play and the throw it was decided for; ax / ay = the spot on the ball's path the winner goes to)
+function catchDecide(kind) {
+  const D = CDEC; D.res = ''; D.who = null; D.kind = kind; D.crazy = false; D.fight = false; D.sw = null; D.sure = false;
   const secure = tgt.catchMode === 'secure';
   if (secure && kind === 'normal') kind = 'secure';
   const mm = moraleMulP(tgt);   // (morale: his hands, a bit more in traffic)
@@ -645,14 +670,14 @@ function tryCatch(text, kind) {
   const deepB = (ball.tx - los) / YL >= XFX.eraser.yd;   // (Center Fielder: contests deep balls from further; Eraser: every deep ball into his half)
   const cover = defs.filter(d => dist(d, tgt) <= CONTEST_RANGE * 1.2 * (deepB && abilOn(d, 'centerFielder') ? ABIL_FX.centerFielder : 1)).sort((a, b) => dist(a, tgt) - dist(b, tgt))[0];
   const eraser = deepB && back7.find(d => !d.action && xfOn(d, 'eraser') && Math.sign(d.y - MID || 1) === Math.sign(ball.ty - MID || 1) && dist(d, tgt) <= XFX.eraser.reach * YD);
-  if (eraser) return breakUp(eraser);
+  if (eraser) { D.res = 'pbu'; D.who = eraser; return D; }
   const jq0 = (kind === 'jump' || kind === 'jumpOne') ? (tgt.jumpQ || 0) : 0;   // (well-timed leap: above the DB's hands)
   // (ratings: the DB's hands against the receiver's catching in traffic)
   const traffic = cover ? rv(tgt, 'ctc', cover, 'ctc', 'contested') : 1;
-  const AB = abilCatchFx(tgt, cover, onHim, kind); xfCont = onHim;   // (abilities: hands, clutch, mismatches, Lockdown)
-  if (AB.lock) return Math.random() < XFX.lockdown.pick * pickK() ? intercept(cover) : breakUp(cover);
+  const AB = abilCatchFx(tgt, cover, onHim, kind); D.onHim = onHim;   // (abilities: hands, clutch, mismatches, Lockdown)
+  if (AB.lock) { D.res = Math.random() < XFX.lockdown.pick * pickK() ? 'pick' : 'pbu'; D.who = cover; return D; }
   if (cover && !AB.noPbu && Math.random() < PBU.contest * (diffFor(cover).pbu ?? 1) * covOf(cover) / zoneAwr(cover) * (cover.eyes === 'ball' ? 1.3 : 1) * (onHim >= 2 ? 1.4 : 1) * (secure ? 0.75 : 1) * (1 - JUMP_TIMING.pbu * jq0) * AB.pbu * bpMul(cover, 1) / traffic) {
-    return breakUp(cover);   // (breakUp's loose ball calls it: TIPPED)
+    D.res = 'pbu'; D.who = cover; return D;   // (breakUp's loose ball calls it: TIPPED)
   }
   const air = (ball.tx - ball.fx) / YL;
   if (air > 10) prob *= Math.max(0.85, 1 - (air - 10) * 0.006);
@@ -664,7 +689,7 @@ function tryCatch(text, kind) {
   if (onHim) prob *= mm * HC_HANDS_CONTESTED() * defTraitK(null, 'cov') * pcrPtFight(tgt);   // (pcrPtFight: a QB Career's receiver who trusts him fights for it) (your DC's Bend Don't Break / Third Down Specialist, contested balls only)
   if (onHim && (tgt === rb || tgt.pos === 'RB')) prob *= RB_CONTESTED;
   if (onHim) prob = Math.min(0.99, prob * traffic * AB.cont);
-  if (onHim && ball.forced && Math.random() < CPU_OFF.crazy * Math.max(0.5, rm(tgt, 'ctc', 'contested'))) { prob = Math.max(prob, 0.9); popup(tgt, 'CRAZY CATCH', '#ffd94a'); }   // (a throw the computer's QB forced into coverage: now and then the receiver makes a circus catch)
+  if (onHim && ball.forced && Math.random() < CPU_OFF.crazy * Math.max(0.5, rm(tgt, 'ctc', 'contested'))) { prob = Math.max(prob, 0.9); D.crazy = true; }   // (a throw the computer's QB forced into coverage: now and then the receiver makes a circus catch)
   // bullets come in hot: harder off-target, and hard to snag with one hand
   // accuracy: how far the throw's spot was from where he is
   const off = Math.min(1, Math.hypot(tgt.x - ball.tx, tgt.y - ball.ty) / CATCH_RADIUS);
@@ -683,31 +708,45 @@ function tryCatch(text, kind) {
   if (oneHanded) prob *= 1 - ONE_HAND_DROP.base - (onHim >= 1 ? ONE_HAND_DROP.cover : 0);
   if (tgt.runCatch && nearest <= OPEN_RANGE) prob *= RUN_CATCH.prob;   // running before he's secured it, in traffic
   const fightOne = tgt.fightOne;
-  tgt.fightOne = false;
+  D.fight = fightOne;
   if (fightOne) prob *= HANDFIGHT.catch;   // one arm tied up by the DB
   if (ball.duck) prob *= 1 - DUCK_DROP * Math.min(1, ball.duck);   // a wobbler from a hit QB is hard to haul in, even when open
   if (!oneHanded && !fightOne && !onHim) prob = 1 - (1 - prob) * TWO_HAND_DROP;   // a ball that hits both hands is almost never dropped (one-handers keep their odds)
   prob = 1 - (1 - prob) * (1 + WXF.drop * wxP()) * wxXK('drop') * (oneHanded || onHim >= 1 ? wxXK('dropHard') : 1);   // (a wet / snowy ball is slicker; thunderstorm / blizzard: much more, most when contested or one-handed)
   prob = 1 - (1 - prob) / diffX(aiOff() ? 'cpuCatch' : 'youCatch');   // (difficulty: PLAYER CATCHING, or CPU CATCHING when the CPU has the ball)
   prob = Math.max(AB.sure, Math.min(0.995, prob + AB.add));   // (abilities: Soft Hands / Clutch Gene / Chemistry / Shutdown; Vise Grip / Moss Mode floors)
-  if (Math.random() < prob) return bobRoll(text, kind, onHim, oneHanded, nearest) || catchBall(text, kind);
-  if (fightOne) {
-    // lost it out of the one hand, or the DB he's fighting slapped it out: no callout either way
-    const swatter = Math.random() < HANDFIGHT.swat ? back7.find(d => d.fightOn === tgt) : null;
-    ball.z = Math.max(ball.z, 8 * S);
-    if (swatter) { swatter.action = 'swat'; swatter.act = { t: 0, dur: 0.3 }; popLoose(tgt, 'Knocked away', 50 * S, 3 * YD); }
-    else popLoose(tgt, 'Pass falls', 30 * S, 1.5 * YD);
-    return;
+  D.nearest = nearest; D.one = oneHanded;
+  if (Math.random() < prob) { D.res = 'catch'; return D; }
+  if (fightOne) {   // lost it out of the one hand, or the DB he's fighting slapped it out
+    D.sw = Math.random() < HANDFIGHT.swat ? back7.find(d => d.fightOn === tgt) || null : null; D.res = 'fight'; return D;
   }
   // fought for and lost: the DB on him often rips it away himself, else he knocks it down
   if (cover && dist(cover, tgt) <= CONTEST_RANGE) {
-    if (Math.random() < CONTEST_PICK * (cover.eyes === 'ball' ? 1.3 : 1) * (1 - JUMP_TIMING.pbu * jq) * rm(cover, 'ctc', 'ball') * (1 + DUCK_PICK * (ball.duck || 0)) * pickK() * bpMul(cover, 0)) return intercept(cover);
-    return breakUp(cover);
+    D.res = Math.random() < CONTEST_PICK * (cover.eyes === 'ball' ? 1.3 : 1) * (1 - JUMP_TIMING.pbu * jq) * rm(cover, 'ctc', 'ball') * (1 + DUCK_PICK * (ball.duck || 0)) * pickK() * bpMul(cover, 0) ? 'pick' : 'pbu'; D.who = cover; return D;
   }
+  D.res = Math.random() < 0.6 ? 'dropLow' : 'dropHigh'; return D;
+}
+const CD_SURE = { sure: true };
+function catchApply(D, text, kind) {
+  xfCont = D.onHim; tgt.fightOne = false; D.pid = -1;
+  if (D.crazy) popup(tgt, 'CRAZY CATCH', '#ffd94a');
+  if (D.res === 'catch') return bobRoll(text, kind, D.onHim, D.one, D.nearest) || catchBall(text, kind);
+  if (D.res === 'pick') return intercept(D.who);
+  if (D.res === 'pbu') return breakUp(D.who, D.sure ? CD_SURE : undefined);
   ball.z = Math.max(ball.z, 8 * S);
+  if (D.res === 'fight') {   // (no callout either way)
+    if (D.sw) { D.sw.action = 'swat'; D.sw.act = { t: 0, dur: 0.3 }; popLoose(tgt, 'Knocked away', 50 * S, 3 * YD); }
+    else popLoose(tgt, 'Pass falls', 30 * S, 1.5 * YD);
+    return;
+  }
   xfDrop = true;
-  if (Math.random() < 0.6) { popLoose(tgt, 'Dropped!', 0, 1 * YD); ball.vz = -60 * S; }
+  if (D.res === 'dropLow') { popLoose(tgt, 'Dropped!', 0, 1 * YD); ball.vz = -60 * S; }
   else popLoose(tgt, 'Dropped!', 70 * S, 2 * YD);
+}
+// the receiver's catch check: an outcome decided early for this throw is played, else it is decided now
+function tryCatch(text, kind) {
+  const D = CDEC.pid === runPid && CDEC.res && CDEC.b === ball && CDEC.tgt === tgt ? CDEC : catchDecide(kind);
+  return catchApply(D, text, kind);
 }
 
 // A defender arriving at full speed as the ball gets there can lay him out on the spot.
@@ -895,7 +934,7 @@ function catchBall(text, kind = 'normal') {
     // he still makes the catch (the catch animation, toe tap / drag attempt and all), it just doesn't count: incomplete, no gain, clock stopped
     catchSfx();
     tgt.diveCaught = tgt.action === 'dive' ? clock : 0; tgt.jumpCaught = tgt.action === 'jump' ? clock : 0;   // (a diving / leaping catch: tucked in during / after it)
-  tgt.oneHanded = /one/i.test(kind) && !!tgt.action; tgt.oneAt = tgt.act ? tgt.act.t : 0;
+  tgt.oneHanded = /one/i.test(kind); tgt.ctT = clock; tgt.ctPid = runPid;
     catchAnim(kind, tgt.catchMode === 'secure');
     tgt.catchMode = null;
     tgt.claspUntil = clock + CLASP_TIME;
@@ -919,7 +958,7 @@ function catchBall(text, kind = 'normal') {
   if (xfOn(tgt, 'showAndTell')) crowdPop(ABIL_FX.showAndTell.crowd, crowdOffFav());   // (Show and Tell: a louder crowd)
   crowdReact(true, (ball.tx - ball.fx) / YL);   // (the crowd that was rising with the ball erupts as it's caught)
   tgt.diveCaught = tgt.action === 'dive' ? clock : 0; tgt.jumpCaught = tgt.action === 'jump' ? clock : 0;   // (a diving / leaping catch: tucked in during / after it)
-  tgt.oneHanded = /one/i.test(kind) && !!tgt.action; tgt.oneAt = tgt.act ? tgt.act.t : 0;   // (pulled in with one hand: drawn in bringIn)
+  tgt.oneHanded = /one/i.test(kind); tgt.ctT = clock; tgt.ctPid = runPid;   // (pulled in with one hand: drawn in bringIn)
   tgt.catchMode = null;
   tgt.claspUntil = clock + CLASP_TIME;   // hands clamped on it out front for a beat before he tucks it
   tgt.catchFrom = { x: ball.x, y: ball.y, z: ball.z, t: clock };   // (the ball glides into his hands from where it was)
@@ -1015,13 +1054,12 @@ const DB_LEAP = { ball: 0.55, eyesBall: 0.9, low: 0.7, one: 0.75 };   // eyesBal
 const DB_SKILL = { ctc: 0.18, xf: 0.3, look: 8.5, pbu: 0.8, dive: 1.2 };   // (pbu / dive = how much of the skill counts toward breakups / diving picks)
 const dbSkill = d => Math.max(0.7, 1 + DB_SKILL.ctc * rz(d, 'ctc') + (xfLit(d) ? DB_SKILL.xf : 0));
 // a one-handed catch made in the air: 0..1 how far he has pulled the ball in from full reach to his chest (act time since the catch)
-const ONE_BRING = 0.4, ONE_BRING_WAIT = 0.08;
-// how far a catch / pick made in the air has been pulled in to his chest (0..1): one-handers over ONE_BRING, two-handed dives and leaps over DIVE_TUCK
-function airTuckK(p, c = clock) {
-  if (!p.oneHanded && (p.action === 'dive' || p.action === 'jump')) { const t0 = p.action === 'dive' ? p.diveCaught : p.jumpCaught; if (t0) return smooth01(Math.max(0, Math.min(1, (c - t0 - DIVE_TUCK.wait) / DIVE_TUCK.dur))); }
-  return oneBringK(p);
+// ONE catch-to-tuck clock from the first touch (catchBall / intercept: ctT): hands on it, pulled to the chest, tucked, never restarted by a landing,
+// a toe tap or a toe drag (the footwork only moves his feet). A one-hander takes CATCH_TUCK.one x as long. No catch this play = already tucked (1)
+function catchTuckK(p, c = clock) {
+  if (p.ctT == null || (p.ctPid !== runPid && !(rec && rec.replaying))) return 1;   // (a taped man: his catch clock is on the tape's own clock)
+  return smooth01((c - p.ctT - CATCH_TUCK.wait) / (CATCH_TUCK.dur * (p.oneHanded ? CATCH_TUCK.one : 1)));
 }
-const oneBringK = p => p.act ? smooth01((p.act.t - (p.oneAt || 0) - ONE_BRING_WAIT) / ONE_BRING) : 1;
 function popLoose(by, text, up, spread) {
   if (tut && by && by === ud && aiOff() && /Tipped|Batted|pick/.test(text) && state === 'flight') {   // (tutorial: your defender's hands on it = a pick, never a tip; carried into his hands like any won pick)
     const j = by.userJump;
@@ -1151,9 +1189,9 @@ const TIP_ODDS = { placed: 0.45, facing: 0.1 };   // x the odds a computer defen
 function breakUp(d, opts) {
   if (ball.bob) return;   // (a bobble: bobTick decides the hits)
   if (grounded(d)) return;
-  if (back7.includes(d) && !opts && state === 'flight' && Math.random() < (xfOn(d, 'magnetHands') ? XFX.magnetConv : abilOn(d, 'ballhawk') ? ABIL_FX.ballhawkConv : 0) * pickK()) return intercept(d);   // (Magnet Hands / Ballhawk: a breakup becomes a pick try)
+  if (back7.includes(d) && (!opts || opts.sure) && state === 'flight' && Math.random() < (xfOn(d, 'magnetHands') ? XFX.magnetConv : abilOn(d, 'ballhawk') ? ABIL_FX.ballhawkConv : 0) * pickK()) return intercept(d);   // (Magnet Hands / Ballhawk: a breakup becomes a pick try)
   xfEvent(d.src, 'pbu');
-  if (!(udCtl(d) && d.userJump) && tgt && (state === 'flight' || state === 'loose')) {
+  if (!(udCtl(d) && d.userJump) && tgt && (state === 'flight' || state === 'loose') && !(opts && opts.sure)) {   // (sure = an early catch decision already rolled this on the spots of the catch: catchEarly)
     const placed = dist(tgt, ball) < dist(d, ball);
     if (Math.random() > (placed ? TIP_ODDS.placed : 1) * (facingReceiver(d) ? TIP_ODDS.facing : 1)) return;
   }
@@ -1208,6 +1246,7 @@ function intercept(d, diving = false) {
   if (d.engaged && dl.includes(d)) return;   // a lineman tied up with a block can't pick it off
   // he has to get his hands up to it: a ball over his reach (standing, or at the top of his leap) sails on, never "magnets" into his hands
   if (!diving && (ball.inAir || state === 'flight') && ball.z > ((d.z || 0) > 2 * S ? (d.z || 0) + PICK_HANDS.air : PICK_HANDS.stand) + (d === ud && d.userJump ? DEF.pick.high : 0)) return;   // (your own leap: DEF.pick.high more)
+  if (!diving && d.action !== 'dive' && (ball.inAir || state === 'flight') && ball.z < CATCH_LOW * S) return;   // (at his ankles on his feet: no pick, it goes to the turf)
   // eyes on his man (not the ball) or turned away from the throw: he never sees it coming, so he can't pick it.
   // Right on the receiver at the catch he can still play through his hands and knock it away; otherwise it goes by.
   const blind = d.team === 'def' && (state === 'flight' || state === 'loose') && (d.eyes === 'receiver' || !facingPlay(d)) && !(d.userJump && udCtl(d))
@@ -1237,14 +1276,14 @@ function intercept(d, diving = false) {
   }
   if (d.team === 'def' && xfOn(thrower(), 'whiteOut')) { xfEvent(thrower().src, 'int'); return popLoose(d, 'Dropped the pick!', 0); }   // (White-Out: his next would-be pick is dropped, then the star goes off)
   d.pickSafe =clock + CATCH_GLIDE + 0.03; d.pickSafePid = runPid;   // (nobody can tackle him until the ball has reached his hands)
-  d.hasBall = true;
+  d.hasBall = true; d.ctT = clock; d.ctPid = runPid;   // (the catch-to-tuck clock starts at the pick too)
   d.catchFrom = { x: ball.x, y: ball.y, z: ball.z, t: clock };   // (and into a defender's hands on a pick)
   if (tut && udCtl(d)) tutEvent('dpick');
   // the catch look (catchAnim, as for a receiver: base poses, iconic one-handers / over the top of his man): a leaping pick stays a leap,
   // a standing one is a quick grab (swat + pick), a diving one finishes the dive, then he gets up and runs
   const leap = !diving && d.action === 'jump';
   const one = diving ? !!(d.act && d.act.tipOne) : Math.random() < ONE_HAND_PICK * (leap ? PICK_LOOK.jumpOne : 1) + HIGH_PICK.one * highK;   // the rare one-handed pick (more often at the top of a leap)
-  d.oneHanded = one && (leap || diving); d.oneAt = d.act ? d.act.t : 0; d.diveCaught = diving ? clock : 0; d.jumpCaught = leap ? clock : 0;   // (a pick in the air is tucked in like a catch)
+  d.oneHanded = one && (leap || diving); d.diveCaught = diving ? clock : 0; d.jumpCaught = leap ? clock : 0;   // (a pick in the air is tucked in like a catch)
   if (!diving && !leap) { d.action = 'swat'; d.act = one ? { t: 0, dur: 0.5, one: true, pick: true } : { t: 0, dur: 0.3, pick: true }; }
   const pst = catchAnim(one ? (diving ? 'diveOne' : leap ? 'jumpOne' : 'one') : diving ? 'dive' : 'normal', false, d, catchers());
   // every pick: a shield where the ball was picked (green yours, red theirs, white two-player; diving / one-handed / spectacular = iconic)
@@ -1762,7 +1801,7 @@ function homeLunge(d, c, dt, fooled) {
 // push / vMin / vMax = yd/s; friction = yd/s^2 on the turf; slideMax = most of an untimed dive's length spent sliding; over = s he lands after the catch
 // point of a timed dive; minT = shortest dive (s)
 const DIVE = { push: 3, vMin: 4.5, vMax: 14, plant: 0.7, friction: 40, slideMax: 0.3, over: 0.05, minT: 0.12,
-  topRef: 8.5, topK: [0.8, 1.15], wtRef: 200, wtExp: 0.5, wtK: [0.8, 1.12], gather: 0.12, htRef: 74, htExp: 1, htK: [0.95, 1.05], launchRule: true, gatherMax: 0.6, minAir: 0.1 };   // htRef in (his height / htRef)^htExp clamped htK = a taller man covers a bit more; vMin = a standing man's floor; gather = most s a timed dive spends on his feet (at the pace he had, never braking below it)
+  topRef: 8.5, topK: [0.8, 1.15], wtRef: 200, wtExp: 0.5, wtK: [0.8, 1.12], gather: 0.12, htRef: 74, htExp: 1, htK: [0.95, 1.05], launchRule: true, gatherMax: 1.1, minAir: 0.1 };   // htRef in (his height / htRef)^htExp clamped htK = a taller man covers a bit more; vMin = a standing man's floor; gather = most s a timed dive spends on his feet (at the pace he had, never braking below it)
 const DIVE_FEEL = { min: 0.55, fullSpeed: 8 * YD };   // reach: x the lunge standing still .. the full lunge at fullSpeed or faster
 // a dive for the ball is never longer than lunge yd and never aims more than oob yd past a sideline (balls sailing out of bounds made players "teleport" after them)
 const DIVE_CAP = { lunge: 4.5, oob: 1.2 };

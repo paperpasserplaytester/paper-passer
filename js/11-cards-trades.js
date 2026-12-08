@@ -3417,7 +3417,7 @@ if (typeof conTag === 'function') { const conTag0 = conTag; conTag = function (p
 // degrees off; tiers stack bronze < silver < gold with the old one peeking out; locked = a dashed pencil outline + faint doodle; secret = a plain "?".
 // Each sticker is baked once (ctxBake, ACHP.spr keyed id | tier | mode | dark) and freed on BACK. A still page paints nothing: only the peel-in
 // of a newly earned sticker reads the clock (uiNow + menuMoving while it plays). Drag / wheel scrolls the grid.
-const ACH_BTN = { x: 30, y: 540, w: 210, h: 70 };   // (start screen, left column: right above ACCOUNT, HIGHLIGHTS above it)
+const ACH_BTN = { x: 30, y: 540, w: 210, h: 70 };   // (start screen, left column: right above ACCOUNT)
 const ACH_PG = { x0: 136, y0: 172, cw: 139, ch: 152, cols: 8, top: 162, bot: 714, r: 42, peelS: 0.9, stagger: 0.22, tilt: 0.08, drop: 90, squash: 0.14, dust: 6, note: { w: 330 },
   flipS: 0.28,   // (a tap on a tiered sticker flips it to its next tier, this many s)
   wood: { ph: 92, grain: 11, knots: 5, light: ['#b9834f', '#a8743f', '#c08d58'], dark: ['#4a3222', '#3f2a1c', '#523826'], seam: 'rgba(30,15,5,0.55)', line: 'rgba(60,30,10,0.22)' } };   // (the wooden board behind the stickers, baked once)

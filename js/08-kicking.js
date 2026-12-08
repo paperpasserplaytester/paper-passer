@@ -12,7 +12,7 @@ const POST_X = FIELD + ENDZONE;             // the goal posts stand on the back 
 // to that speed, tumble = its spin (rad / s); hop = its hop off the turf (z units / s), out = YD / s it rolls back off the net; spring = s the mesh takes to settle, freq = its
 // overshoot (rad / s); ripple = YD / s the ripple runs out to the poles, rAmp = its size, dip = the top cord's dip (both x the pocket); sy / sz = the pocket's half size
 // across (YD) / up (z units); strands / rows = the mesh's lines; ink / cord / pole = the pencil for the mesh / top cord / poles, shadow = the turf shadow's alpha
-const GNET = { back: 3.9, half: 1.1, h: 180, lean: 0.9, keep: 0.018, deep: 0.8, sag: 0.3, tIn: 0.09, hang: 0.3, slide: 130, ramp: 0.35, tumble: 5, hop: 40, out: 0.6,
+const GNET = { back: 3.9, half: 1.1, h: 180, lean: 0.9, keep: 0.018, deep: 0.8, sag: 0.3, tIn: 0.09, hang: 0.12, slide: 320, ramp: 0.22, tumble: 5, hop: 40, out: 0.6,
   spring: 0.8, freq: 16, ripple: 16, rAmp: 0.3, dip: 0.6, sy: 2.2, sz: 40, strands: 16, rows: 8, ink: 'rgba(55,55,60,0.2)', cord: 'rgba(45,45,50,0.42)', pole: 'rgba(60,60,65,0.55)', shadow: 0.08 };
 const netX = s => (s > 0 ? POST_X : -ENDZONE) + s * GNET.back * YD;   // the net's plane (world x) behind the far (s 1) / near (s -1) post
 // a ball in the net: h = the hit record ball.netH = [clock it hit, y, z, pocket depth px, post side s] (taped on the replay clock like a doink's hitP), t = s since.
@@ -1269,8 +1269,8 @@ function kproBlocked(r, at) {   // off his hands: the ball pops loose where he m
 function kproBlockReact(r) {
   reelQuiet = true;
   try {
-    if (qb && !qb.action || (qb && qb.action === 'kneel')) { qb.holding = false; startReel(qb, 'truckStagger', r, 1.3, 0.7); }
-    if (rb && (!rb.action || rb.action === 'kneel')) startReel(rb, 'bounceOff', r, 1.2, 0.8);
+    if (qb && !qb.action || (qb && qb.action === 'kneel')) { qb.holding = false; startReel(qb, 'truckStagger', r, 1.3, 0.7, true); }
+    if (rb && (!rb.action || rb.action === 'kneel')) startReel(rb, 'bounceOff', r, 1.2, 0.8, true);
   } finally { reelQuiet = false; }
 }
 // a free rusher with a chance at the kick tries for it: a leap when he is on top of the spot, a layout from up to lunge + tryExtra yd on the kick's clock,
@@ -1303,7 +1303,7 @@ function kproTick(dt) {   // every frame of a placekick (true = it was blocked: 
   if (P.flag) return kproFlagTick(dt);
   if (snap && !P.go) {   // the snap: everyone's get-off; rarely somebody guessed early
     const off = kproGetOff(kick.rush, P, me, tut ? 0 : K.off.side * (patMode === 'kick' ? K.off.sidePat : 1) * (REF.force === 'offside' ? 1e9 : flagK('flOff')));   // (only with penalties on, x the OFFSIDE / PENALTIES sliders)
-    if (off) { P.flag = { r: off, t: 0 }; kick.phase = 'flag'; kick.t = 0; popup(off, 'OFFSIDE', '#ffd23f'); whistle(); msg = 'FLAG  -  offside, defense'; return true; }
+    if (off) { P.flag = { r: off, t: 0 }; kick.phase = 'flag'; kick.t = 0; popup(off, 'OFFSIDE', '#ffd23f'); if (pcrGameOn()) showTopCallout('FLAG  -  OFFSIDE', '#ffd23f'); whistle(); msg = 'FLAG  -  offside, defense'; return true; }
     kproRead(P);
   }
   if (snap && P.late > 0 && kick.t >= KICK_SNAP && !P.effort) {   // the rush sees the bobble: one second effort from everyone still held
@@ -3304,7 +3304,7 @@ function simAdvance() {
   if (simGame) {
     // on to the next drive (or the result screen)
     if (game.over) return;   // the final whistle: FINISH GAME takes it from here
-    if (game.pendingQuarter && game.quarter === 2 && !sim.halfShown) { sim.halfShown = true; announceHalf(); return; }   // (the HALFTIME line was clicked: the banner)
+    if (game.pendingQuarter && game.quarter === 2 && !sim.halfShown) { sim.halfShown = true; if (!game.halfSeen) { announceHalf(); return; } }   // (a half already announced at the whistle (game.halfSeen) is never shown a second time)   // (the HALFTIME line was clicked: the banner)
     const scored = sim.type === 'td' || sim.type === 'fg' || sim.type === 'safety', s = sim;
     sim = null;
     let team = s.team === 'RED' ? 'BLUE' : 'RED', yd = s.nextYd, preface = [];
@@ -3344,7 +3344,7 @@ function simAdvance() {
                                : `${D} ball at ${nextLos / YL <= 50 ? 'its own ' + Math.round(nextLos / YL) : `the ${O} ` + Math.round(100 - nextLos / YL)}.   ${scoreLine()}.`, final: true });
     return;
   }
-  if (game.pendingQuarter && game.quarter === 2 && !sim.halfShown) { sim.halfShown = true; announceHalf(); return; }   // (the HALFTIME line was clicked: the banner)
+  if (game.pendingQuarter && game.quarter === 2 && !sim.halfShown) { sim.halfShown = true; if (!game.halfSeen) { announceHalf(); return; } }   // (a half already announced at the whistle (game.halfSeen) is never shown a second time)   // (the HALFTIME line was clicked: the banner)
   const st = sim.team, redScored = sim.type === 'td' || sim.type === 'fg' || (sim.type === 'deftd' && st === 'BLUE');
   const blueDefTD = sim.type === 'deftd' && st === 'RED';
   const redConceded = sim.type === 'safety' && st === 'RED', pn = st === 'RED' && sim.type === 'punt' ? sim.livePunt : null;
@@ -3976,6 +3976,7 @@ function startKickoff(punt = null, user = false) { choreFlush('startKickoff'); s
                      pow: kickPow(kicker), acc: kickAcc(kicker), aimSlow: Math.max(0.6, Math.min(1.9, 1 + KICKING.slow * rz(kicker, 'kac') * 0.75)),
                      target: punt ? { x: punt.land, y: MID } : { x: 0, y: MID }, tLos: punt ? punt.los : 0 };   // (your kick's reticle: click to move it, KICK / Space to go; the kicker's accuracy = how close it lands to it)
   else if (kick && kick.userKo) kick = null;   // (the computer's kick: a reticle left over from your kick (a restart, the coin toss going the other way) goes)
+  if (punt && !tut) kproSetPunt(kickoff);   // (the punt's ragged set is where each man jogs to: made after they were down it stood them up and set them again)
   for (const o of oldAt) {   // the unit change: everyone runs to his spot (about 2.5 s at most) and the kick waits until all are set
     const to = { x: o.p.x, y: o.p.y };
     if (Math.hypot(to.x - o.x, to.y - o.y) < 0.5 * YD) continue;
@@ -4128,7 +4129,6 @@ function updateKickoff(dt) {
     if (k.punt) {
       // the punt: the long snap to the punter, his few long steps with it, then the kick. The line blocks the rush; the gunners are off at the snap
       const T0 = 0.3, K = k.kicker, ps = k.punt;
-      if (!tut && !k.kp) kproSetPunt(k);   // (the set is made before the snap, so its looks show and nobody jumps at the snap)
       const px = K.x, py = K.y;
       if (k.t < T0) { runUp = 0; ball.x = ps.los + 0.2 * YL; ball.y = MID; ball.z = 3 * S; }
       else if (k.t < T0 + PUNT.snapT) {
@@ -5180,7 +5180,7 @@ function draw() {
   if (DBG_OV.zones || DBG_OV.routes) dbgOvWorld();   // (DEBUG > ZONES / ROUTES: after the field, before the players)
   if (!aiOff() && state === 'pre' && !fourthPending && patMode !== 'choose' && !(rec && rec.replaying) && (!ONL.on || onlIAmOff()) && (!pcrGameOn() || pcrCallReady())) {   // (CAREER: no art until the coach's call is settled)   // (online: only the offense sees its own routes)   // (no art while you choose punt / kick / go for it; on defense you don't see their play; the art is gone the moment the ball's snapped; nor does the next play's art show over a replay)
     if (pcrRunArtOn()) pcrRunArtDraw(true);   // (CAREER: the coach called a run: the run's whiteboard, never route art)
-    else { const L = catchers(); let me = null; for (let i = 0; i < L.length; i++) { const r = L[i]; if (r === rb && rb.passBlock) continue; if (pcrMineP(r) || (pcrWrDrill() && r.src === pcrMe())) me = r; else drawRoute(r); }
+    else { const L = catchers(); let me = null; for (let i = 0; i < L.length; i++) { const r = L[i]; if ((r === rb && rb.passBlock) || r.teBlock) continue;   /* (one mark per man: a blocker (back, TE, H-back) gets only his block mark below) */ if (pcrMineP(r) || (pcrWrDrill() && r.src === pcrMe())) me = r; else drawRoute(r); }
       if (me) drawRoute(me, PCR.game.hl);   // (CAREER: your own route on top in the highlight colour; its ring is pcrRingDraw's)
       runMk = runMarkOn(); }   // (the hole marker shows with the route art: drawn over the players below, the line's bodies stand on the gap; the Career's run whiteboard above already shows the gap)
     // pass blockers: a short stem ending in a T
@@ -5233,7 +5233,7 @@ function draw() {
   // (a ball in someone's hands goes right on top of him, but under anyone standing in front of him)
   const holder = allPlayers().find(p => p.hasBall) || (qb.cradle && !ball.inAir ? qb : null);   // (a QB holding it at his chest in the pocket: hasBall is false there, but the ball is in his hands and must draw over him, not behind)
   const ballDown = !ball.tucked && ball.z < 20 * S && !holder;
-  let ballDrawn = ball.tucked || tossing() || dvBallOut(holder);   // (a carrier's dive: drawn in his hands by drawPlayer)
+  let ballDrawn = ball.tucked || tossing() || heldInHands(holder) || handBall(holder);   // (a carrier's dive, a catch pulled in, the ball reach: drawn in his hands by drawPlayer)
   const cullX = (W / 2 + PAD) / camZ() + 8 * YD;   // (players far off the sides of the screen aren't drawn: the sidelines hold a lot of bodies)
   if (defOverlayOn()) {   // the defense's ground art (zone hatch, the yellow rings) under the players: same screen maths and button clip as the top pass
     ctx.save(); ctx.setTransform(DEF_SCR); ctx.beginPath(); ctx.rect(-PAD, TOP_BAR, W + 2 * PAD, H - TOP_BAR - FIELD_BOT);
@@ -5246,7 +5246,7 @@ function draw() {
   DRAW_ORDER.length = 0; if (!tossing()) { const ap = allPlayers(); for (let i = 0; i < ap.length; i++) DRAW_ORDER.push(ap[i]); }   // (its own list: allPlayers' array is shared, never sorted in place)
   DRAW_ORDER.sort(byDrawY);
   reactScan(DRAW_ORDER);   // (who sees what coming, once a painted frame)
-  plLod = plLodNow(); plGame = true;   // (small on screen: the tiniest details are skipped, see PLAYER_LOD; off again right after the loop. plGame: see DOODLE_PL)
+  plLod = plLodNow(); plGame = true; REF_HAS.relay = refBallHidden();   // (REF_HAS: the officials' relay has the ball, so no player paints one in his hands)   // (small on screen: the tiniest details are skipped, see PLAYER_LOD; off again right after the loop. plGame: see DOODLE_PL)
   const gpY = goalPostBaseY(), gpF = Math.abs(POST_X - camX) < cullX, gpN = Math.abs(-ENDZONE - camX) < cullX;
   let gpDone = !gpF && !gpN;
   const gpBase = () => { gpDone = true; if (gpF) drawGoalPost(POST_X, 1, 'base'); if (gpN) drawGoalPost(-ENDZONE, -1, 'base'); };   // (the posts' pads + goosenecks, in y order with the players)
@@ -5267,7 +5267,7 @@ function draw() {
     if (p === holder && !ballDrawn && ball.z < 20 * S) { drawBall(); ballDrawn = true; }
     } catch (e) { while (ctxDepth > dd) ctx.restore(); ctx.globalAlpha = 1; drawFail(e); }
   }
-  plLod = false; plGame = false;
+  plLod = false; plGame = false; REF_HAS.relay = false;
   if (!gpDone) gpBase();
   if (!ballDrawn) drawBall();
   if (pt) { const ap = allPlayers(), nc = ap !== drawCastAP; drawCastAP = ap; pt = perfMark(nc ? 'd.players.newCast' : 'd.players', pt); }   // (the first paint of a new line-up / cast has its own name)

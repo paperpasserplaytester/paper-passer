@@ -53,7 +53,7 @@ function endExhibition(screen) {
 // --- test mode ------------------------------------------------------------------------------
 // TEST MODE (start screen, bottom left): pick the two teams (home on the left, as in an exhibition), then jump straight into one situation
 // (a kickoff return, a punt, a field goal...). It is an exhibition underneath (nothing counts); LEAVE GAME comes back to this screen.
-const ACCT_BTN = { x: 30, y: 620, w: 210, h: 70 };   // (start screen, bottom left; ACHIEVEMENTS and HIGHLIGHTS stack above it, the debug tools above them)
+const ACCT_BTN = { x: 30, y: 620, w: 210, h: 70 };   // (start screen, bottom left; ACHIEVEMENTS above it, the debug tools above that; HIGHLIGHTS is bottom right, MENU_HL_BTN)
 const TEST_BTN = { x: 30, y: 386, w: 210, h: 70 };
 const TESTS = [['KICKOFF', 'ko'], ['KICKOFF RETURN', 'kr'], ['PUNT', 'punt'], ['PUNT RETURN', 'pr'], ['FIELD GOAL', 'fg'], ['EXTRA POINT', 'xp'], ['TWO-POINT TRY', 'two'],
                ['4TH DOWN CHOICE', 'fourth'], ['GOAL LINE', 'goal'], ['PLAY DEFENSE', 'def'], ['ONSIDE KICK', 'onside'], ['OVERTIME', 'ot'], ['INTERCEPTION RETURN', 'intr'], ['1V1: YOU DEFEND WR', 'oo-db'], ['1V1: YOU ARE WR', 'oo-wr'], ['1V1: YOU RUN', 'oo-run'], ['1V1: YOU TACKLE', 'oo-tackle'], ['PLAY OFFENSE', 'off'], ['CELEBRATIONS', 'celeb']];   // (the dev build adds MOVE LOOKS and FIELD LOOKS: js/16-dev.js)   // (celeb: a drive with the celebration test panel, see celT)
@@ -3968,9 +3968,9 @@ const TOUR_STEPS = {
   ],
   pcrHome: [   // CAREER: the career home
     { scr: 'pcrhome', rect: () => [{ x: 690, y: 172, w: 545, h: 60 }], text: 'Win the job. Earn trust.', more: 'Beat the man ahead of you on the depth chart. Coach trust unlocks more freedom on the field.' },
-    { scr: 'pcrhome', rect: () => [PCR.homeUi.prac(0), PCR.homeUi.prac(1), PCR.homeUi.prac(2), PCR.homeUi.prac(3)], text: 'Three slots. Play them or sim.', more: 'DRILL and REPS are live sessions, SIM takes the lowest grade. REPS builds chemistry with your partner. FILM quizzes you on the next opponent: get two right for a game-day tip. REST heals condition or an injury, or take a quiet day that costs no trust.' },
+    { scr: 'pcrhome', rect: () => [PCR.homeUi.slot(0), PCR.homeUi.slot(1), PCR.homeUi.slot(2)], text: 'Three slots. Play them or sim.', more: 'DRILL and REPS are live sessions, SIM takes the lowest grade. REPS builds chemistry with your partner. FILM quizzes you on the next opponent: get two right for a game-day tip. REST heals condition or an injury, or take a quiet day that costs no trust.' },
     { scr: 'pcrhome', rect: () => [PCR.homeUi.links(3)], text: 'Your player, your deal.', more: 'XP comes from games, goals and practice and buys attributes, perks and STAR FACTORS. Credits are your pay and buy gear and celebrations. Your contract lives here too.' },
-    { scr: 'pcrhome', rect: () => [PCR.homeUi.hatch], text: 'Credits buy help here.', more: 'Trainers, film, a better agent, gifts for teammates and things that are yours for good. What you buy waits in your locker until it is used up.' },
+    { scr: 'pcrhome', rect: () => [pcrHatchU().h], text: 'Credits buy help here.', more: 'Trainers, film, a better agent, gifts for teammates and things that are yours for good. What you buy waits in your locker until it is used up.' },
     { scr: 'pcrhome', rect: () => [PCR.homeUi.links(2)], text: 'Want out? Front office.', more: 'TEAM opens the FRONT OFFICE, where you can request a trade or demand one. Leverage from your stars, your spot and your contract decides it. Going public or holding out pushes harder but costs you.' },
     { scr: 'pcrhome', rect: () => [MENU_NEXT], text: 'The coach calls the plays.', more: 'On game day a card shows the call before every snap. Play your part and the computer does the rest.' },
   ],
@@ -3979,10 +3979,10 @@ const TOUR_STEPS = {
     { scr: 'pcrhome', rect: () => [{ x: 690, y: 170, w: 545, h: 32 }], text: 'Pass the man ahead.', more: 'Fill the bar and you pass the man ahead of you on the depth chart. Empty it and the man behind you passes you.' },
     { scr: 'pcrhome', rect: () => [{ x: 690, y: 202, w: 545, h: 32 }], text: 'Trust earns freedom.', more: 'Every tick is a milestone. Reach it and the coach gives you more freedom on the field. Trust comes slowly and goes fast.' },
     { scr: 'pcrhome', rect: () => [PCR.homeUi.slot(0), PCR.homeUi.slot(1), PCR.homeUi.slot(2)], text: 'Three practice slots a week.', more: 'Each slot keeps what you did with it. A drill, reps or film earns a medal: bronze, silver or gold.' },
-    { scr: 'pcrhome', rect: () => [PCR.homeUi.prac(0), PCR.homeUi.prac(1), PCR.homeUi.prac(2), PCR.homeUi.prac(3)], text: 'Fill them here.', more: 'DRILL builds XP and wins the depth battle. REPS builds chemistry with your partner. FILM quizzes you on the next opponent. REST heals condition or an injury.' },
-    { scr: 'pcrhome', rect: () => [{ x: 690, y: 394, w: 545, h: 32 }], text: 'Your partner\'s trust in you.', more: 'A receiver: how much your QB trusts you. A QB: how much your first receiver does. Reps and good games raise it.' },
+    { scr: 'pcrhome', rect: () => [PCR.homeUi.slot(0), PCR.homeUi.slot(1), PCR.homeUi.slot(2)], text: 'Tap a + to fill one.', more: 'DRILL builds XP and wins the depth battle. REPS builds chemistry with your partner. FILM quizzes you on the next opponent. REST heals condition or an injury.' },
+    { scr: 'pcrhome', rect: () => [{ x: 690, y: 330, w: 545, h: 34 }], text: 'Your partner\'s trust in you.', more: 'A receiver: how much your QB trusts you. A QB: how much your first receiver does. Reps and good games raise it.' },
     { scr: 'pcrhome', rect: () => [{ x: 1040, y: 236, w: 196, h: 32 }], text: 'Your season grade.', more: () => (pcr && pcr.pos === 'QB' ? 'Each game is graded on READS, POCKET, ACCURACY and COMMAND.' : 'Each game is graded on ROUTES, BLOCKING, HANDS and AWARENESS.') + ' Every game grade is averaged here. Your coach weighs one subject more than the rest.' },
-    { scr: 'pcrhome', rect: () => [PCR.homeUi.hatch], text: 'Spend credits here.', more: 'Each object has its price on a tag. What you buy goes into your locker, its uses as tally marks.' },
+    { scr: 'pcrhome', rect: () => [pcrHatchU().h], text: 'Spend credits here.', more: 'Each object has its price on a tag. What you buy goes into your locker, its uses as tally marks.' },
     { scr: 'pcrhome', rect: () => [{ x: 690, y: PCR.homeUi.rival - 12, w: 540, h: 24 }], text: 'Your rival.', more: 'Your head-to-head record against him. Beat him three times for a sticker.' },
   ],
   pcrDeal: [   // CAREER: the PLAYER screen's CONTRACT folder
@@ -7169,7 +7169,7 @@ const nextDiff = () => {
   if (exhibition) { exhibition.diff = n; exDiff().mode = 'preset'; } else SETTINGS.difficulty = n;   // (the board's flames: back to a preset)
   saveSettings();
 };
-const START_BTNS = { ex: { x: 470, y: 200, w: 340, h: 85 }, fr: { x: 470, y: 297, w: 340, h: 85 }, car: { x: 470, y: 394, w: 340, h: 85 }, ws: { x: 470, y: 491, w: 340, h: 85 }, tut: { x: 470, y: 588, w: 340, h: 85 },   // (five under the title sheet, 85 px, 12 apart)
+const START_BTNS = { ex: { x: 470, y: 217, w: 340, h: 85 }, fr: { x: 470, y: 314, w: 340, h: 85 }, car: { x: 470, y: 411, w: 340, h: 85 }, ws: { x: 470, y: 508, w: 340, h: 85 }, tut: { x: 470, y: 605, w: 340, h: 85 },   // (five under the title sheet, 85 px, 12 apart; the last one's foot level with ACCOUNT's and HIGHLIGHTS' at 690)
     // (same size, same gap)
                      diff: { x: W - 114, y: 30, w: 84, h: 80 } };   // diff = the settings gear, top right
 const START_TITLE = { x: 330, y: 66, w: 620, h: 120 };   // (titleStamp and the FOOTBALL line scale with h: 160 = full size)

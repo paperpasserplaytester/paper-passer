@@ -1091,6 +1091,47 @@ const DRAFT_SCHOOLS = ['BAYOU STATE', 'GREAT LAKES TECH', 'NORTH PRAIRIE', 'COAS
   'CEDAR FALLS STATE', 'GULF SHORE', 'HIGH PLAINS', 'MILL CREEK', 'CANYON STATE', 'LAKESHORE', 'EAST TIMBER', 'COPPER MOUNTAIN', 'RIVERBEND', 'STONE HARBOR', 'BLUE MESA', 'WEST DELTA', 'GRANITE STATE TECH',
   'MAGNOLIA', 'SILVER LAKE', 'FORT ASH', 'PALMETTO BAY', 'BIG SKY NORTH', 'CAPITAL CITY', 'THREE RIVERS', 'SAGEBRUSH', 'MAPLE GROVE', 'SOUTH RIDGE', 'TIDEWATER', 'ELK RAPIDS', 'SUNCOAST', 'BLACK HILLS TECH', 'WINDWARD'];
 const CHANGELOG = [
+  { v: "v0.95", secs: [
+    ["SMOOTHER BODIES: TACKLES, TUCKS AND GET-UPS", [
+      "Every pose blends in and out now: lowering the shoulder, the crouch after a catch, a stiff arm. Nothing snaps on or off in one frame.",
+      "Turning players step through a front view instead of going paper thin. Bodies stay full size when they fall or dive.",
+      "The tucked ball is clearly in the arm, glove on its nose, in either arm. A diving catch shows the ball in the glove all the way in.",
+      "Two-hand blocks and tackles bend the elbows out, no crossed arms. A form tackle wraps one arm behind him and clamps the other on his thigh.",
+      "Tacklers keep their eyes on the runner through the fall. Nobody is drawn blocking from the turf.",
+      "Get-ups are one motion, sized to the hit, and rarely in sync. Teammates sometimes haul a man up. Step-over celebrations go to the man on the ground.",
+      "The QB holds it two ways: both hands at the chest in the pocket, high in the throwing hand on the run. The throw whips through from the ear.",
+      "Officials walk and run like the players.",
+      "No catches off the turf or at the ankles on your feet. Over-the-shoulder leaps depend on where the ball comes from.",
+      "Picks and breakups are played out: the defender who wins it gets his hand to the ball first, no more balls jumping to him. Catches come in to the chest in one motion.",
+      "A trucked defender flies back off the runner, never through him. Pass rushers beat the blocker with the move, then burst off his shoulder.",
+      "Gun snaps vary: most at the chest, some low, some high. Mesh is only called when both sides can run it.",
+      "Diving catches: a ball behind you usually gets the chest-down, eyes-over-the-shoulder dive. The face-up reach is rarer, and catch dives fly at full speed instead of floating.",
+      "A celebration held on its last frame drops its motion trails.",
+      "No more two footballs after the whistle: once the officials take the ball, the man who had it is drawn empty-handed.",
+    ]],
+    ["THE CROWD, KICKS AND LOOSE BALLS", [
+      "Cheers start right away on every device and sit lower in the mix. Ordinary plays no longer set off a sudden roar.",
+      "The crowd stays on its feet for a runner in open field, even after a short catch.",
+      "A kick in the net drops out of it much faster.",
+      "A fumble that rolls out of bounds keeps bouncing like any ball. The play is still dead where it crossed.",
+      "The punt units get down once and stay down until the snap.",
+      "Halftime's stats card shows once, not again after a simmed drive.",
+    ]],
+    ["CAREER", [
+      "THIS WEEK's empty slots are + signs: tap one to pick DRILL, REPS, FILM or REST. The equipment room gets the room.",
+      "Every buy in the equipment room asks first, with what it does and its price.",
+      "PLAYER screen: a FRONT VIEW button shows your gear facing the camera. The panels line up.",
+      "TEAMMATES celebrations in the shop, with a chest bump to start.",
+      "Your ring is back under you in drills and reps. No run arrow on drill passes.",
+      "A flag is called out at the top of the screen.",
+      "Doing your job is expected: the open read, a clean pocket and a good route earn smaller bumps to your grade and the coach's trust.",
+      "Medals land with a stamp. The Post has no coach's question in a player career.",
+    ]],
+    ["MENUS", [
+      "HIGHLIGHTS is back in the bottom right with its film roll, and the main buttons line up with it.",
+      "League schedule: team names no longer run into the score.",
+    ]],
+  ] },
   { v: "v0.94", secs: [
     ["FIELD: CATCHES, THE LINE AND GAME DAY", [
       "Receivers pick one catch a throw and go two hands first: in stride, over the shoulder, up for it, running through it, laid out. One hand is the last try, mostly when a defender ties an arm up.",

@@ -454,7 +454,9 @@ const GAIT = { ease: 0.12, padRate: 1.5,   /* pad units a second a man in a bloc
 // (chin up), knee = extra knee lift (firm steps), swing = x the thigh scissor; hitch: hop = sprite units up, rock = rad forward at the top of the hop-step;
 // plant: sink = units the hips drop as the back foot digs in, wide = units the back foot goes out, coil = rad the shoulders turn back, ease = s (the plant is
 // shorter than GAIT.ease); unset: a throw with feet not set past min falls away, lean = rad back at full; flush: pad, pitch, raise = units the ball comes up in both hands
-const QB_LOOK = { climb: { pad: 0.05, pitch: -0.06, knee: 0.7, swing: 0.8 }, hitch: { hop: 1.6, rock: 0.16 }, plant: { sink: 1.2, wide: 1.4, coil: -0.1, ease: 0.03 },
+const QB_LOOK = { hold: 0.15, holdV: 0.5, noseUp: -1.05,   // (hold = s a change of the QB's hold blends over; holdV = share of QB_SPEED that is 'on the move' (one hand); noseUp = the two-hand ball's tilt)
+  throwT: { whip: 0.3, a0: -2.3, b0: 1.7, a1: -0.25, b1: 0.1, a2: 1.25, b2: 0.5 },   // (the set throw on act.t / act.dur: from the cocked spot by the ear (a0 / b0 = upper-arm angle / elbow bend) the arm whips through to straight out front (a1 / b1) by `whip`, then follows through down across his body (a2 / b2)
+  climb: { pad: 0.05, pitch: -0.06, knee: 0.7, swing: 0.8 }, hitch: { hop: 1.6, rock: 0.16 }, plant: { sink: 1.2, wide: 1.4, coil: -0.1, ease: 0.03 },
   unset: { min: 0.3, lean: 0.3 }, flush: { pad: 0.15, pitch: -0.05, raise: 2.5 } };
 // block looks (prompt B; `// --- block looks` in 07). Sprite units on the other man unless noted.
 //  chestY / plateX = his chest plate: height on his body, in front of his middle toward you; handH = the two hands apart on it (thumbs up, inside)
@@ -467,8 +469,9 @@ const QB_LOOK = { climb: { pad: 0.05, pitch: -0.06, knee: 0.7, swing: 0.8 }, hit
 // rush / block move looks (07 RLOOKS): lost = s still to his shed that shows a stoned attempt; seatZ = strength z edge that puts a beaten blocker on his seat;
 // stickV = the blocker's own yd/s at his man that makes a block arrival a stick hit; lost only after RUSH.switchAt s on the block; cutAcross = |cos| under which a cut is the scoop across his path; meetZ = the man's strength + weight edge that meets a stick block; rulerYd = by the sideline; piv = lean pivot (sprite y)
 const RL_TUNE = { lost: 1.0, seatZ: 1.2, cutAcross: 0.5, meetZ: 0.8, rulerYd: 2, piv: 8, stickV: 5.5, blend: 0.12, minGap: 0.15 };   // blend = s a rush / block look eases in from his pose and out to standing; minGap = s left at which the same look may restart (before that a repeat try keeps it playing)
+const RUSH_EXIT = { yd: 0.9, hold: 0.1, holdV: 0.8, acc: 45, peak: 1.3, peakS: 0.8, plain: 0.6 };   // hold s in place (holdV yd/s) while the move plays, then acc yd/s^2 up to peak x rush speed for peakS s; plain = share of the swim look a no-name win's shed gets   // a pass rusher who wins with a named move leaves off the blocker's shoulder this many yd to the side the move went, then turns for the QB
 const BLOCK_LOOK2 = { chestY: -8, plateX: 2.5, handH: 1.6, punch: 0.12, fit: 0.24, cock: 0.35, jolt: 1.2, joltS: 0.1, drive: 0.9 * YD, lose: 0.6 * YD,
-  fight: 1.1, fightK: 2.2, low: 3, keep: 0.3,   // keep = s a block look holds through a gap in engaged (same man, still in range)
+  fight: 1.1, fightK: 2.2, low: 3, range: 1.15,   // range = x BLOCK_RANGE a man may be from his blocker and still be drawn in the block look (the look ends at the shed: no hold, no nearest-man fallback)
   feet: { wide: 2.6, chop: 0.22, dig: 0.3, drive: 0.32, anchor: 3.2, sit: 0.28, hop: 0.12, kick: 0.45, drag: 0.2, set: 2.4 },
   pad: { fight: 0.7, drive: 0.8, lose: 0.95, set: 0.72 }, pitch: { fight: 0.05, drive: 0.24, lose: -0.14, set: 0 }, fleck: 0.35,
   smooth: 0.25, leaveK: 0.5, hold: 0.35 };   // (blocks fix) the mode reads the push eased over smooth s (draw clock), leaves drive / lose / kick-slide only under leaveK x its enter number, and holds each mode at least hold s; the lean eases through gPi like the pad
@@ -581,7 +584,9 @@ const ANIM_FIX = { cutBack: 50, cutJump: 250,   // (the picture clock going back
   splitDeg: 50, splitLay: 45, splitKnee: 1.0,   // (the pose logger's POSE_SPLIT: a straight leg (knee < splitKnee rad) more than splitDeg (+ splitLay laid flat) off the torso's line)
   turnMax: 8,   // (rad/s a drawn body turns at most where its look eases between two poses: laying out in a dive, out of the lying pose in a get-up, a reel out of a dive; turnT)
   winRad: 1.3, winMs: 100, shrinkH: 0.6, shrinkLean: 0.6, guArea: 0.7,   // (the pose logger's body checks, afLogBody: rad in any winMs ms, shrunk upright, a get-up's area)
-  log: false, popDeg: 40, narrow: 0.3, homeYd: 1.2, carry: 0.1, handCarry: 0.08, layRad: 1.0, uprightRad: 0.7, turn: { feet: TURN_ANIM, air: TURN_ANIM * 2, hold: 0.22, go: 1.5 }, rollW: 0.35,   // (rollW = narrowest width a tackle / fall roll is drawn at: rolls keep his side, never edge-on or mirrored)
+  pose: { carry: 0.14, tvRate: 5, gaitRate: 6 }, floor: 0.6, catchLock: 0.18,   // (catchLock = s before the ball reaches the receiver his drawn facing stops turning, held until the tuck)
+    // (pose = a pose source turning on / off with no action change blends over carry s; tvRate / gaitRate = 1/s the drawn view and the gait's share ease; floor = narrowest share of his width a turn / twist is drawn at)
+  log: false, popDeg: 40, homeYd: 1.2, carry: 0.1, handCarry: 0.08, layRad: 1.0, uprightRad: 0.7, turn: { feet: TURN_ANIM, air: TURN_ANIM * 2, hold: 0.22, go: 1.5 }, rollW: 0.35,   // (rollW = narrowest width a tackle / fall roll is drawn at: rolls keep his side, never edge-on or mirrored)
     // (hold = s a new facing must last before a man not in an action is drawn turning; go = yd/s along the field: faster turns at once)
   // the interaction layer (draw-only: reads the game, never writes it). braceS = s to contact a carrier braces under (only for a hit he can see), gatherS = the tackler's
   // last steps, scanYd = how far reactScan looks, nearYd = a bystander this close to a body going down hops / leans clear, rate = channel easing (1/s),
@@ -764,7 +769,6 @@ const DEEP_ARM = { from: 28, err: 0.05, k: 0.45, min: 0.08 };
 const RELEASE_K = 1.1;        // x the ball's release height off the QB's hand
 const COCK_BALL = { back: 9 };
 const HANDS_DOWN = 0.7;   // s a receiver who landed from a leap without the ball keeps his hands down (no catch reach)
-const THROW_LIFT = 0.09;   // s a throw takes to bring the ball up from the two-hand chest hold (hands stay on it) before the arm whips out and it's let go
 const SIDEARM = { run: 3, moving: 0.4, still: 0.04, low: 0.6 };   // bullets: chance of a sidearm sling when the QB is moving at least `run` yd/s / standing; release height x low   // aiming: the ball held up over his head in the throwing hand, this far (sprite units) behind his helmet
 const RELEASE_BASE = 19;     // the ball leaves from the top of the throwing arm: this high (sprite units) for an average-height QB, plus BODY.release per height step
 const CROSS_FIELD = { from: 0.22, span: 0.5, err: 0.5, time: 0.18 };   // throwing from one side of the field to the other: the sideways reach (x field width) it starts at / takes to hit full, extra throw error (x distance) at full, extra hang time (x flight) at full
@@ -1126,7 +1130,9 @@ const LOOK_BALL = { behind: 2, tiltAfter: 0.2, near: 8, rate: 9, up: 1.57, upNea
 // over-the-shoulder leap: a WR / DB going up for a ball dropping in from behind him (flight going the way he faces,
 // he's running with it at speed+ yd/s, heading within align (cos) of its line, ball not more than ahead yd out in front)
 // takes it over his shoulder, head turned back, eyes on it all the way into his hands. chance = how often he does
-const OVER_JUMP = { chance: 0.85, align: 0.5, speed: 3, ahead: 1 };
+const OVER_JUMP = { align: 0.5, speed: 3, ahead: 1 };
+const CATCH_DECIDE = { at: 0.25, near: 1.6, ahead: 0.35, hand: 1.3 };   // the catch is decided `at` s before the ball arrives (if he will be within `near` x his catch radius of where it comes down); the defender who wins it goes for the ball's path `ahead` yd before the receiver's reach, and plays it once it is `hand` yd from him
+const CATCH_LOW = 5;   // sprite units: the lowest a ball can be for a catch on his feet (shin height); lower = a dive / scoop look or nothing
 const DIVE_NEED = 1.1;         // auto-dives only when running flat out leaves him this x his catch radius short
 const DIVE_LUNGE = 2.8 * YD;     // (the reach of a dive for the ball; its speed and flight are the one dive physics, DIVE in 04-passing)
 const DIVE_ATTEMPT = 4.5 * YD;
@@ -1199,7 +1205,8 @@ const HURDLE = { stack: 0.6, userClear: 0.24,   // (minGap / maxGap 1.5 / 4.5 ->
 // the computer's receivers leaping on their own (the catch plan's leap rung): reach = x catch radius a leap covers;
 // contest = yards a defender has to be from the ball to count as a contested catch
 const CPU_JUMP = { reach: 1.45, contest: 2.6 * YD };
-const DIVE_TUCK = { wait: 0.03, dur: 0.2, in: 18 };   // a diving catch: s after the catch before he pulls it in, s to bring it to his chest, sprite units the hands come in
+const CATCH_TUCK = { wait: 0.06, dur: 0.3, one: 1.4 };   // every catch / pick: s before he starts pulling it in, s to bring it to the chest and tuck it (x one for a one-hander): catchTuckK
+const DIVE_TUCK = { in: 18 };   // a diving catch: s after the catch before he pulls it in, s to bring it to his chest, sprite units the hands come in
 const CPU_STRIDE = { z: 38 * S };   // the computer's receivers catch an uncontested ball up to this high in stride (hands up / over the shoulder, run after it) instead of leaping for everything
 // PUNT_COVER speed / accel = x your kick / punt coverage's chase speed and acceleration (change of direction) on their live returns
 // every kick coverage man reacts to the returner: once he commits upfield (over commitV yd/s, commitU share of it straight up the field) the lanes squeeze (lane hold x squeeze);
@@ -1609,14 +1616,14 @@ const REF = {
       hand: 1.2, shovel: 6, pTime: 0.45, pDelay: 0.5, upWait: 1.4, far: 25, boyToss: 0.8, boyMax: 18,
       celebPoll: 0.3, celebMax: 14, boyOut: 0, boyIn: 2, giveRetry: 0.25, giveMax: 8,
       fetch: 12, fetchNear: 9, fetchV: 4.2, fetchMax: 6, over: 16, overT: 0.7 },   // a dead ball no one holds with the nearest official over fetch yd away: a player on his feet within fetchNear yd jogs (fetchV yd/s, gives up after fetchMax s) to it and gives it; an overhand toss (refTossK 3, overT s in the air) out to `over` yd
-    follow: { lead: 0.9, still: 0.8, stillS: 0.4, keepPh: 0.4, reS: 0.5, smooth: 0.5, jump: 2.5 },   // (refs fix) a spot still moving = a follow leg: aimed lead s ahead along its velocity, pace = its speed + the gap / lead, no planned stop (a1 0), re-aimed when under reS s is left; braking leg once the spot has been under still yd/s for stillS s; a leg starting within keepPh s of the last one's end keeps its stride phase; smooth = old share of the spot velocity per look; a move over jump x pace = a jump to a new spot, not motion
+    follow: { lead: 0.9, still: 0.8, stillS: 0.4, reS: 0.5, smooth: 0.5, jump: 2.5 },   // (refs fix) a spot still moving = a follow leg: aimed lead s ahead along its velocity, pace = its speed + the gap / lead, no planned stop (a1 0), re-aimed when under reS s is left; braking leg once the spot has been under still yd/s for stillS s; a leg starting within keepPh s of the last one's end keeps its stride phase; smooth = old share of the spot velocity per look; a move over jump x pace = a jump to a new spot, not motion
     backMax: 2.2, backYd: 3.5,                 // fastest backpedal (yd/s) / longest backpedal leg (yd): past either he turns and runs, then turns back to the ball
     kSlide: 0.07, kSlideMax: 0.7,              // yd per yd/s of the hit, at most kSlideMax yd (his walk ends where he was hit)   // giveRetry = s between looks while the hand-off waits (official close and up, the man up), giveMax = longest it waits before the official walks to the spot himself   // boyOut = yd past a sideline the loose ball counts as out (ball boy), boyIn = yd inside the line the official takes the boy's toss   // a celebration in progress: the relay looks again every celebPoll s and waits up to celebMax s for it to end (never two balls)
     skipNear: 3,                              // yd: after a time skip (CONTINUE click / a replay) an official further than this from his new pre-snap spot is put this close to it (refReset)   // the man with the ball hands it over within hand yd, shovels it underhand within shovel yd (pTime s in the air, pDelay s after the whistle); an incompletion past far YL = a ball boy tosses a fresh one in (boyToss s; boyMax yd off his sideline he throws from)
     sig: 0.35, flagFly: 0.5, flagAt: 0.22,     // s after the whistle the signals start; a flag's flight s; s into the throw it leaves the hand
     stripes: { n: 3, nFar: 2 },   // an official's shirt: n black stripes close up (nFar far off, lod 0-1) between white ones, every band the same width
     shape: { torso: 0.84, shoulder: 1.12 },
-    gait: { acc: 0.35, dec: 0.3, walkV: 1.6, runV: 6.6, cyc: [1.5, 2.9], leg: [0.42, 0.85], kn: [0.08, 0.7], arm: [0.3, 0.95], armFwd: 0.25, el: [0.2, 1.5], lean: [0.04, 0.2], bob: 0, phDt: 1 / 24, backK: 0.6, backLean: 0.1, blend: 0.45, carry: 0.6 },   // blend = s a backpedal <-> run look eases over on a new leg; carry = share of acc a re-aimed leg takes to go from the speed he had to the new one   // an official's gait: s to speed up / slow down at each end of a walk; walkV..runV yd/s = walk..full run; [walk, run] stride cycle yd, leg / arm swing, knee bend, elbow, lean; bob = run bounce; backpedal = steps x backK, leaning back   // an official's torso width x / shoulders x hips (a slimmer, squarer block like a player's; others use SL_FIG.shoulder)
+    gait: { acc: 0.35, dec: 0.3, carry: 0.6 },   // an official's walk record: s to speed up / slow down at each end of a walk; carry = share of acc a re-aimed leg takes to go from the speed he had to the new one (his legs: the players' own stride, SL_GAIT)
     build: { tall: [0.93, 1.08], wide: [0, 0.45] } },  // each official's seeded height (x his scale) and build width (P.bw 0 lean .. 1 heavy)
 };
 const flagsTest = () => !!REF.force;
@@ -2255,10 +2262,10 @@ function prSkill(d) { const a = attr5(d, 'cov', attr5(d, 'prs', 10)), S = POS_RU
 // force = pin a TK_LOOKS id (tackles), fall = pin a FALL_LOOKS id, guF = pin a get-up look; pool = weights among the looks the situation allows; share / fallShare = how
 // often a plain wrap / hit fall gets a tackle look / else a fall look; lineYd = sideline band for rideOut; goalYd (YL) = stackDrop; fastV / slowV = closing yd/s;
 // wtGap lb; propOdds = propeller share of side hits in the air; gu = get-up look odds when its condition holds (pullYd = a free teammate that close)
-const TACKLE_LOOK = { viewCut: 0.55, viewLay: 1, viewAt: 0.7,   // (a toward / away hit's lean is cut by viewCut mid-fall; from viewAt of the look to its settle the cut is taken back by viewLay: the settle is laid flat again)
+const TACKLE_LOOK = { viewCut: 0.25, viewLay: 1, viewAt: 0.7,   // (a toward / away hit's lean is cut by viewCut mid-fall; from viewAt of the look to its settle the cut is taken back by viewLay: the settle is laid flat again)
   pace: 0.82, paceFrom: 0.25, upDeg: 60, diveDown: 0.25, diveArms: 0.15,   // (a low diver who made the tackle: drawn down onto the turf over diveDown s, hands onto the carrier's ankles over diveArms s; paint only)
     // (drawn clock only: the fall after paceFrom of the look runs so the whole look ends at pace of its time)
-  viewSy: 0.5, viewTy: 5, viewW: 0,   // (a toward / away hit shortens a laid-out body along its length by viewSy x how laid out it is DRAWN, shifts it viewTy px; viewW = width squash (old 0.35: shrank both axes))
+  viewSy: 0.15, viewTy: 5, viewW: 0,   // (a toward / away hit shortens a laid-out body along its length by viewSy x how laid out it is DRAWN, shifts it viewTy px; viewW = width squash (old 0.35: shrank both axes))
   legView: 0.8,   // (a toward / away hit's legs follow the cut lean (thighs fully, knees by this share))
   force: null, fall: null, guF: null,
   pool: { thighRoll: 3, chestDrive: 3, dragDown: 4, ankleClip: 4, sideScoop: 3, rideOut: 6, slingDown: 2, standUp: 3, stackDrop: 8, propeller: 1 },

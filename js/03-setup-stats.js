@@ -4,7 +4,7 @@
 // undefined. Added one by one, every man walked his own path through the engine's shape tree and every new branch threw the optimized game code
 // back to the slow tiers ("dependent prototype chain changed", ~135 times in 8 plays: the boxed numbers that were most of update()'s garbage).
 // An undefined property reads exactly like a missing one; nothing checks for them with `in` (the online snapshot skips undefined values).
-const PLAYER_LAZY = ['srNow', 'cbSt', 'offRoute', 'pcrSteer', 'truckUntil', 'shedBurstT', 'shedBurstV', 'engUx', 'engUy', 'bob', 'bobOk', 'bobSec', 'pkR', 'pkO', 'jabT', 'jkP', 'jkN', 'rrDt', 'rrUx', 'rrUy', 'rrP', 'rrRi', 'rrS', 'rrI', 'rrB', 'rrC', 'rrH', 'rrPr', 'rrT', 'rrOk', 'rrK', 'rrX', 'rrY', 'rrE', 'rrFs', 'rrLy', 'rrL', 'afHc', 'afD0x', 'afD0y', 'afD1x', 'afD1y', 'afDAt', 'afHb', 'afHn', 'afC0x', 'afC0y', 'afC1x', 'afC1y', 'hbK', 'hbT', 'qcS', 'qcR', 'qcCv', 'qcI', 'bwP', 'bwD', 'bwV', 'bwA', 'bwHx', 'bwHy', 'bwGx', 'bwGy', 'afTg', 'afTgAt', 'afH0x', 'afH0y', 'afH1x', 'afH1y', 'afHAt', 'kpTry2', 'afLN', 'falterT0', 'stumL', 'stumX', 'stumN', 'stumU', 'pullT', 'afFx', 'afFy', 'afFvx', 'afFvy', 'afFa', 'afGx', 'afGy', 'afQx', 'afQy', 'afRx', 'afRy', 'afRz', 'afLaid', 'afCd', 'afRs', 'afWr', 'afWu', 'afWp', 'afWk', 'afWt', 'afSt', 'afGa', 'afGd', 'afPz', 'afOz', 'afLong', 'afTt', 'afTs', 'afT0', 'afPx', 'afPy', 'afPA', 'afPN', 'afPt', 'afOx', 'afOy', 'afOt', 'afLg', 'rcT', 'rcO', 'rcB', 'rcBs', 'gBr', 'gCl', 'gGa', 'gBy', 'rcAt', 'afHk', 'eyeX', 'faceWhy', 'afM', 'afF', 'afT', 'afAt', 'afN', 'afAct', 'afHave', 'afFA', 'afFc', 'bl2i', 'cRead', 'ceX', 'ceY', 'bpLib', 'bpTo', 'ocBust', 'rtK', 'rtChop', 'qsP', 'qsBy', 'qsDone', 'qsLook', 'qsWr', 'qsFz', 'bpI', 'bpD', 'bpOk', 'rlk', 'rlt', 'rld', 'rlCk', 'falterK', 'gPad', 'gPi', 'gSp', 'gTo', 'gBk', 'gSh', 'gHd', 'gTn', 'gFc', 'gFx', 'gDr', 'gOw', 'gQc', 'gQh', 'gQp', 'gQf', 'gap', 'gapGo', 'jy0', 'jyP', 'jtk', 'jbP', 'gaT', 'gaP', 'tkB', 'qeX', 'qeY', 'qeT', 'qeW', 'qeP', 'qeAx', 'qeAy', 'bpK', 'bpP', 'gtR', 'gtO', 'gtK', 'gtX', 'gtY', 'vlx', 'vly', 'raX', 'raT', 'raK', 'esT', 'esX', 'esY', 'slipS', 'engaged', 'reach', 'cx', 'sideTo', 'sx', 'sy', 'gs', 'fetchBall', 'fetched', 'downMiss', 'cPlan', 'cpRoll', 'cpAx', 'cpAy', 'cpPid', 'ohK', 'ohD', 'ohT', 'evx', 'evy', 'evAt', 'scrRoll', 'isPasser', 'screenStay', 'pulling', 'released',
+const PLAYER_LAZY = ['srNow', 'cbSt', 'offRoute', 'pcrSteer', 'truckUntil', 'shedBurstT', 'shedBurstV', 'engUx', 'engUy', 'bob', 'bobOk', 'bobSec', 'pkR', 'pkO', 'jabT', 'jkP', 'jkN', 'rrDt', 'rrUx', 'rrUy', 'rrP', 'rrRi', 'rrS', 'rrI', 'rrB', 'rrC', 'rrH', 'rrPr', 'rrT', 'rrOk', 'rrK', 'rrX', 'rrY', 'rrE', 'rrFs', 'rrLy', 'rrL', 'patOn', 'patT', 'ctT', 'ctPid', 'shedX', 'shedY', 'pullBy', 'afSg', 'afTv', 'afGw', 'afVt', 'afHc', 'afD0x', 'afD0y', 'afD1x', 'afD1y', 'afDAt', 'afHb', 'afHn', 'afC0x', 'afC0y', 'afC1x', 'afC1y', 'hbK', 'hbT', 'qcS', 'qcR', 'qcCv', 'qcI', 'bwP', 'bwD', 'bwV', 'bwA', 'bwHx', 'bwHy', 'bwGx', 'bwGy', 'afTg', 'afTgAt', 'afH0x', 'afH0y', 'afH1x', 'afH1y', 'afHAt', 'kpTry2', 'afLN', 'falterT0', 'stumL', 'stumX', 'stumN', 'stumU', 'pullT', 'afFx', 'afFy', 'afFvx', 'afFvy', 'afFa', 'afGx', 'afGy', 'afQx', 'afQy', 'afRx', 'afRy', 'afRz', 'afLaid', 'afCd', 'afRs', 'afWr', 'afWu', 'afWp', 'afWk', 'afWt', 'afSt', 'afGa', 'afGd', 'afPz', 'afOz', 'afLong', 'afTt', 'afTs', 'afT0', 'afPx', 'afPy', 'afPA', 'afPN', 'afPt', 'afOx', 'afOy', 'afOt', 'afLg', 'rcT', 'rcO', 'rcB', 'rcBs', 'gBr', 'gCl', 'gGa', 'gBy', 'rcAt', 'afHk', 'eyeX', 'faceWhy', 'afM', 'afF', 'afT', 'afAt', 'afN', 'afAct', 'afHave', 'afFA', 'afFc', 'bl2i', 'cRead', 'ceX', 'ceY', 'bpLib', 'bpTo', 'ocBust', 'rtK', 'rtChop', 'qsP', 'qsBy', 'qsDone', 'qsLook', 'qsWr', 'qsFz', 'bpI', 'bpD', 'bpOk', 'rlk', 'rlt', 'rld', 'rlCk', 'falterK', 'gPad', 'gPi', 'gSp', 'gTo', 'gBk', 'gSh', 'gHd', 'gTn', 'gFc', 'gFx', 'gDr', 'gOw', 'gQc', 'gQh', 'gQp', 'gQf', 'gap', 'gapGo', 'jy0', 'jyP', 'jtk', 'jbP', 'gaT', 'gaP', 'tkB', 'qeX', 'qeY', 'qeT', 'qeW', 'qeP', 'qeAx', 'qeAy', 'bpK', 'bpP', 'gtR', 'gtO', 'gtK', 'gtX', 'gtY', 'vlx', 'vly', 'raX', 'raT', 'raK', 'esT', 'esX', 'esY', 'slipS', 'engaged', 'reach', 'cx', 'sideTo', 'sx', 'sy', 'gs', 'fetchBall', 'fetched', 'downMiss', 'cPlan', 'cpRoll', 'cpAx', 'cpAy', 'cpPid', 'ohK', 'ohD', 'ohT', 'evx', 'evy', 'evAt', 'scrRoll', 'isPasser', 'screenStay', 'pulling', 'released',
   'pullHold', 'runWin', 'runPush', 'runDrive', 'runWhP', 'runFastP', 'runE', 'ranPid', 'ranYd', 'cy', 'stride', 'overShoulder', 'tipArms', 'tipK', 'sprPid', 'sprVy', 'sprVx', 'mpx', 'mpy', 'mvx', 'mvy', 'stLoop', 'stCrash',
   'countered', 'helped', 'tryAt', 'olHit', 'chaseKey', 'stuntHold', 'chip', 'pPid', 'pC', 'pAx', 'pAy', 'pHd', 'hy', 'hipOn', 'qbRead', 'paBiteUntil', 'rType', 'hipT',
   'hsy', 'wrAt', 'lockedTo', 'userJump', 'passX0', 'pancakeTried', 'pancakeAt', 'missK', 'settling', 'stopT', 'jamFightOn', 'handfight', 'rbl', 'rbp', 'coast', 'assign',
@@ -15,7 +15,7 @@ const PLAYER_LAZY = ['srNow', 'cbSt', 'offRoute', 'pcrSteer', 'truckUntil', 'she
   'exThru', 'exGive', 'pvy', 'pvx', 'rvx', 'rvy', 'snapK', 'ready', 'fakeArms', 'twoArm', 'pk', 'exSet', 'pitchK', 'protect', 'pickedUp', 'fakeUntil', 'snapArm',
   'catchFrom', 'fpT', 'guard', 'stiffSide', 'ballPid', 'ballSide', 'ballSwapUntil', 'truck', 'sprint', 'vsx', 'vsy', 'velAt', 'scrambleAt', 'tech', 'fwdX', 'fwdRun',
   'fwdAt', 'hole', 'joyA', 'xfSeen', 'reachGoal', 'hurdleAir', 'bullFx', 'cutUntil', 'stiffBy', 'push', 'pinT', 'pinPid', 'fightPid', 'fightRoll', 'trailAll', 'stiffTgt',
-  'stiffSet', 'relLook', 'catchPull', 'diveCaught', 'jumpCaught', 'oneHanded', 'oneAt', 'claspUntil', 'catchFx', 'ripNext', 'exRide', 'awaiting', 'lane', 'laneLeg',
+  'stiffSet', 'relLook', 'catchPull', 'diveCaught', 'jumpCaught', 'oneHanded', 'claspUntil', 'catchFx', 'ripNext', 'exRide', 'awaiting', 'lane', 'laneLeg',
   'noCutUntil', 'wrapUntil', 'stunUntil', 'catchSide', 'catchAt', 'exLean', 'faceHold', 'flat', 'hand', 'helper', 'helpTarget', 'helpT', 'openT0', 'rbpPush',
   'stumRec', 'swipeT', 'hipWait', 'diveCatch', 'jamDone', 'jammer', 'jamUntil', 'ripTries', 'ripAt', 'jamFall', 'jamTrip', 'stickUntil', 'contPid', 'contX', 'falterUntil',
   'falterRoll', 'stumbleRec', 'spinFx', 'rbpFrz'];
@@ -404,7 +404,8 @@ function halfOK() {
   const go = () => { if ((state === 'done' || (state === 'sim' && sim && sim.halfShown)) && !game.over) proceed(); };
   if (!hsBegin(go)) go();   // (the halftime show first, if there is one; it calls go when it ends)
 }   // (from the sim panel: straight on to the second half, not back to the same sim screen)
-function announceHalf() { endWhistle(true); if (simGame || simFast) return; halfHold = true; halfGo = false; halfT0 = halfLeave = 0; }   // (drawTurnoverBanner shows HALFTIME once the other banners are done)
+function announceHalf() { if (game.halfSeen) return; endWhistle(true); if (simGame || simFast) return; game.halfSeen = true; halfHold = true;   // (once a game: checkQuarterEnd runs again while the half is pending, and the sim box has its own HALFTIME line)
+  halfGo = false; halfT0 = halfLeave = 0; }   // (drawTurnoverBanner shows HALFTIME once the other banners are done)
 // the final whistle: the horn sounds; a live game then shows the last play's replay with FINISH GAME over it
 function endGame() { choreFlush('endGame'); game.over = true; endWhistle(true); crowdFinal(); celebGameEnd(); try { postDecider(); } catch (e) { console.warn('Post decider', e); } setTimeout(() => { if (game.over && !(hl && hl.mode === 'half' && !hl.bg)) annClear(true); }, 4000); }   // (the announcers' baked canvases go once the last line has had its say)   // (the winners celebrate before the result screen: see celebrations)
 const finalReplay = () => game.over && !results && state === 'done' && !ONL.on;
@@ -1567,7 +1568,7 @@ function newGame() {
   if (hl && hl.bg) hlClose(); HTS.clips = []; HTS.cards = []; HTS.game = []; HT = null; pgPending = true;   // (and no halftime reel left from the old game; the pregame show comes up once the game screen does)
   kick = null; kickoff = null; aim = null;   // (a restart: no reticle or meters left over from the old game's kick)
   patNext = false; patMode = null; tryFlip = null; pendingSim = null; kickoffNext = false; kickoffPlay = false; fourthPending = false;   // (left right after a score: the old game's try / kickoff must not carry into this one)
-  Object.assign(game, { dynLive: null, blue: 0, red: 0, quarter: 1, secs: QUARTER_SECS, over: false, pendingQuarter: false, runoff: 0, runoffTotal: 0,
+  Object.assign(game, { dynLive: null, halfSeen: false, blue: 0, red: 0, quarter: 1, secs: QUARTER_SECS, over: false, pendingQuarter: false, runoff: 0, runoffTotal: 0,
                         timeouts: diffTO(), lastRunoff: 0, qs: { blue: [0, 0, 0, 0], red: [0, 0, 0, 0] }, log: [], ot: null, simTO: null,
                         defSimmed: false, ty: { you: { rush: 0, pass: 0 }, opp: { rush: 0, pass: 0 } }, tf: { you: {}, opp: {} }, scriptN: 0, hot: {} });   // ty = team rushing / passing yards this game (live plays); scriptN = your snaps so far (Script Writer); hot = catches / good runs (Feed the Hot Hand)
   if (!exhibition && xpcOn() && stT('Two-Minute Professor') >= 3) game.timeouts++;   // (Two-Minute Professor III: one free clock stop a half)
@@ -2001,10 +2002,25 @@ function conceptReads(s) {   // read order on each man (1 = first): the binder's
     r.cRead = bk && bk[i] ? bk[i] : row.read.indexOf(base + Math.min(i, n - 1)) + 1;
   }
 }
+// a whole-field concept fits the formation's split when every crossing route in each side's list has a receiver to run it (3x1 Mesh: the lone
+// side has nobody for its shallow, so no Mesh). FULL_CROSS = the routes that make a concept a crossing one; FULL_FILL = what an extra receiver
+// runs, the first one his side isn't already running (never a duplicate)
+const FULL_CROSS = new Set(['shallow', 'shallowHi', 'deepCross', 'drag']), FULL_FILL = ['flat', 'hitch', 'out', 'go', 'sit'];
+function conceptFits(c) {
+  const fr = Math.max(sides[0].recs.length, sides[1].recs.length), bk = Math.min(sides[0].recs.length, sides[1].recs.length), F = c.full;
+  for (let i = 0; i < F.front.length; i++) if (FULL_CROSS.has(F.front[i]) && i >= fr) return false;
+  for (let i = 0; i < F.back.length; i++) if (FULL_CROSS.has(F.back[i]) && i >= bk) return false;
+  return true;
+}
+function fullRoute(R, i) {   // receiver i of a side running list R: his route, or a complementary one past the list's end
+  if (i < R.length) return R[i];
+  let k = 0; for (let j = 0; j < FULL_FILL.length; j++) if (!R.includes(FULL_FILL[j])) { if (k === i - R.length) return FULL_FILL[j]; k++; }
+  return R[R.length - 1];
+}
 function conceptFullPick(L, comboW) {   // a whole-field concept for the play (before the per-side pool)
   if (sides.length < 2 || Math.random() >= OC_LV.full) return null;
   const pool = [];
-  for (const c of CONCEPT_LIST) if (c.full && conceptLvW(c, L) > 0)
+  for (const c of CONCEPT_LIST) if (c.full && conceptLvW(c, L) > 0 && conceptFits(c))
     pool.push({ name: c.name, routes: c.full.front.concat(c.full.back), beats: conceptBeats(c, coverage) ? c.beats.concat(shellKey(coverage)) : c.beats, pro: true, row: c });
   return pool.length ? wpick(pool, x => comboW(x) * conceptLvW(x.row, L) * conceptSetupK(x.row, L)).row : null;
 }
@@ -2044,7 +2060,7 @@ function assignRoutesOnce() {
     s.cRow = null; s.cFront = false;
     if (full) {
       const R = s === front ? full.full.front : full.full.back;
-      combo = { name: full.name, list: s.recs.map((r, i) => conceptRoute(R[Math.min(i, R.length - 1)])) };
+      combo = { name: full.name, list: s.recs.map((r, i) => conceptRoute(fullRoute(R, i))) };
       s.beats = full.beats; s.cRow = full; s.cFront = s === front;
     } else if (ox && s.recs.length > 1) {
       const c = conceptSidePick(s.recs.length === 2 ? 2 : 3, L, comboW);
@@ -3089,7 +3105,7 @@ function snap(run = false) {
   if (SL.on) slFreeze();   // (a crew walk still going stops where it is: nobody on the sideline moves during a play unless he's hit)
   qb.coast = null;
   pstSnap();
-  snapFly ={ dur: oo && oo.cfg ? 0.01 : shotgun ? (qbDepth < SHOTGUN.depth ? SNAP_FLY.pistol : SNAP_FLY.gun) : SNAP_FLY.center };   // (1v1: he snaps it to himself, the ball is already in his hands)
+  snapFly ={ dur: oo && oo.cfg ? 0.01 : shotgun ? (qbDepth < SHOTGUN.depth ? SNAP_FLY.pistol : SNAP_FLY.gun) : SNAP_FLY.center, hz: snapHeight() };   // (1v1: he snaps it to himself, the ball is already in his hands)
   playMoves = {};
   snapSfx();
   keepHighlight(rec); if (rec && rec.frames && rec.frames.length > 5 && !rec.replaying) lastRec = rec; rec = { frames: [], t: 0, doneT: 0, replaying: false };

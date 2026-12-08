@@ -1189,14 +1189,14 @@ const EXCH = {
 // the QB's moves. v = footwork yd/s to the mesh, range = most yd he goes to meet the back, deep = yd behind his usual hand-off depth (reverse pivot: a deep handoff),
 // turn = s with his back to the line, ext = how far the ball is held out (sprite units), y = hand height (sprite units below the belt), ride = s his hands stay on it in the back's belly
 const EXCH_QB = {
-  open:    { v: 4.5, range: 2,   deep: 0,    turn: 0,    ext: 8, y: 1 },     // inside run under center: opens to the play side, steps back at an angle, ball out belt-high in both hands
-  reverse: { v: 5,   range: 2.5, deep: 0.6,  turn: 0.32, ext: 8, y: 1 },     // power / counter / trap: back to the line, a deep handoff
-  stretch: { v: 6.5, range: 4,   deep: 0.3,  turn: 0,    ext: 9, y: 0.5 },   // stretch: opens and runs flat to the mesh with the ball reached out
-  gun:     { v: 4,   range: 1.5, deep: 0,    turn: 0,    ext: 8, y: 1 },     // shotgun: catch, one pivot step, held out as the back crosses his face
-  ride:    { v: 4,   range: 1.5, deep: 0,    turn: 0,    ext: 8, y: 1, ride: 0.12 },   // zone read: rides it in the back's belly, eyes on the read key
-  pistol:  { v: 4,   range: 1.5, deep: 0.3,  turn: 0,    ext: 7, y: 1 },     // pistol: catch, open to one side, hand back to the back coming downhill
-  draw:    { v: 3.5, range: 3,   deep: 0,    turn: 0,    ext: 6, y: 3 },     // draw: slipped low to the back out of the pass set
-  low:     { v: 5,   range: 1.5, deep: -0.3, turn: 0,    ext: 7, y: 3 },     // goal line: quick and low, off the snap
+  open:    { v: 4.5, range: 2,   deep: 0,    turn: 0,    ext: 8, y: 0 },     // inside run under center: opens to the play side, steps back at an angle, ball out belt-high in both hands
+  reverse: { v: 5,   range: 2.5, deep: 0.6,  turn: 0.32, ext: 8, y: 0 },     // power / counter / trap: back to the line, a deep handoff
+  stretch: { v: 6.5, range: 4,   deep: 0.3,  turn: 0,    ext: 9, y: 0 },   // stretch: opens and runs flat to the mesh with the ball reached out
+  gun:     { v: 4,   range: 1.5, deep: 0,    turn: 0,    ext: 8, y: 0 },     // shotgun: catch, one pivot step, held out as the back crosses his face
+  ride:    { v: 4,   range: 1.5, deep: 0,    turn: 0,    ext: 8, y: 0, ride: 0.12 },   // zone read: rides it in the back's belly, eyes on the read key
+  pistol:  { v: 4,   range: 1.5, deep: 0.3,  turn: 0,    ext: 7, y: 0 },     // pistol: catch, open to one side, hand back to the back coming downhill
+  draw:    { v: 3.5, range: 3,   deep: 0,    turn: 0,    ext: 6, y: 1.5 },     // draw: slipped low to the back out of the pass set
+  low:     { v: 5,   range: 1.5, deep: -0.3, turn: 0,    ext: 7, y: 1.5 },     // goal line: quick and low, off the snap
   toss:    { turn: 0.3 }, flip: { turn: 0 } };                                // pitches: the toss reverse-pivots first; the flip is one motion off the catch
 // the defense keys an outside run late: until this many s after the snap the back seven stay in their reads (unless the back is within near yd of them), as they
 // did while a pitch sat in the QB's hands for a second. The exchange is early and in stride now; this keeps what the defense is given the same (toss / stretch / pin & pull)
@@ -2340,7 +2340,10 @@ function flagSeen(type, s, x, y) {   // the chance a foul of severity s at (x, y
   return Math.min(1, p * flagK(FLAG_SLIDER[type] || 'flHold'));
 }
 function flagCount() { return flagPen ? 1 + (flagPen.more ? flagPen.more.length : 0) : 0; }
-function flagNote(e) { if (!flagPen) flagPen = e; else (flagPen.more || (flagPen.more = [])).push(e); }
+function flagNote(e) {
+  if (!flagPen) flagPen = e; else (flagPen.more || (flagPen.more = [])).push(e);
+  if (!e.ghost && pcrGameOn() && !LG_SAND) showTopCallout(`FLAG  -  ${FLAG_NAME[e.type] || 'PENALTY'}`, '#ffd23f');   // (a Career: his camera is on him, often far from the flag, so the call is told at the top of the screen)
+}
 // a foul: o = { odds (chance it happens), foul (it already happened), s (severity), v (his man), looked, look (look kind) }; true = flagged. A clean play is never flagged here (borderline plays: flagEdge)
 function flagCall(type, p, x, y, o = {}) {
   if ((type === 'hold' || type === 'pphold') && p && xfOn(p, "teachersNotLooking")) return false;   // (Teacher's Not Looking: beaten, he rides the rusher with no flag)
@@ -3416,8 +3419,10 @@ function updateLine(dt) {
           // arm over the top (or spun / ripped through, or around the edge) and he's past him, toward the QB or the ball carrier
           r.shedBurstT = clock + DL_SWIM.anim; r.shedBurstV = (state !== 'run' ? DL_SWIM.pass : DL_SWIM.run) * YD / DL_SWIM.anim;   // (the yards past him are run over the move's own time: added to his rush speed below)
           if (RUSH_SPIN[r.move]) r.spinFx = 0.5; else r.swimLeft = DL_SWIM.anim;
-          if (eng[0]) r.swimSide = Math.sign(eng[0].y - r.y) || 1;
+          if (eng[0]) { r.swimSide = Math.sign(eng[0].y - r.y) || 1; const b = eng[0], sd = Math.sign(r.y - b.y) || -r.swimSide; r.shedX = b.x - Math.sign(b.x - qb.x || 1) * 0.3 * YD; r.shedY = b.y + sd * RUSH_EXIT.yd * YD; }   // (he comes off the blocker's shoulder on the side the move went, never through him: RUSH_EXIT)
           popup(r, MOVE_NAME[r.move], '#ff9b6b');
+        } else if (eng[0] && (state === 'drop' || state === 'pocket')) {   // (a win with no named move: a plain shed off his shoulder, the near hand clubbing him aside; never nothing)
+          const b = eng[0], sd = Math.sign(r.y - b.y) || 1; r.shedX = b.x - Math.sign(b.x - qb.x || 1) * 0.3 * YD; r.shedY = b.y + sd * RUSH_EXIT.yd * YD; r.swimLeft = DL_SWIM.anim * RUSH_EXIT.plain; r.swimSide = -sd;
         }
       } else {
         // pass pro forms a pocket: the tackles ride the edge rushers wide and up the arc past the QB's depth,
@@ -3514,7 +3519,11 @@ function updateLine(dt) {
     // a blitzer has to get going from a standstill (and builds speed again after a block); linemen fire off as before
     if (r.blitz) r.rushV = Math.min(r.rush, (r.rushV || 0) + BLITZ_ACCEL * rm(r, 'spd', 'accel') * dt);
     if (r.stLoop && clock < r.stLoop.until) { tx = r.stLoop.x; ty = r.stLoop.y; }   // (the looper comes around behind the crasher)
-    moveToward(r, tx, ty, (r.blitz ? r.rushV : r.rush) * (clock < (r.paWait || 0) ? PA_RUSH.speed : 1) * dt * (aiOff() ? 1 : diffX('rushSpd')) + (clock < (r.shedBurstT || 0) ? r.shedBurstV * dt : 0));   // (CPU PASS RUSH SPEED: the CPU's rushers on a PLAYER dropback; your own rushers never)
+    else if (clock < (r.shedBurstT || 0) && r.shedX != null && Math.hypot(r.shedX - r.x, r.shedY - r.y) > 0.3 * YD) { tx = r.shedX; ty = r.shedY; }   // (the move's exit: past the blocker's shoulder first, then at the QB)
+    let rv = (r.blitz ? r.rushV : r.rush) * (clock < (r.paWait || 0) ? PA_RUSH.speed : 1) * (aiOff() ? 1 : diffX('rushSpd'));
+    { const E = RUSH_EXIT, sw = r.freedAt != null && clock >= r.freedAt && r.shedX != null ? clock - r.freedAt : 9;   // (a win: the move plays in place against the blocker for `hold` s, then he accelerates off the shoulder to `peak` x his rush speed and settles back to it: the old burst folded into the ramp)
+      if (sw < E.hold + E.peakS) rv = sw < E.hold ? E.holdV * YD : Math.min(rv * (r.move && MOVE_NAME[r.move] ? E.peak : 1), E.acc * YD * (sw - E.hold)); }   // (a plain shed had no burst: it ramps back to his rush speed only)
+    moveToward(r, tx, ty, rv * dt);   // (CPU PASS RUSH SPEED: the CPU's rushers on a PLAYER dropback; your own rushers never)
     clampField(r);
     setVelocity(r, px, py, dt);
     if (dist(r, qb) <= SACK_RANGE && (state === 'drop' || state === 'pocket')) {
@@ -4491,6 +4500,7 @@ function qeReact(d) {
 }
 function defendBall(d, dt) {
   if (d.action) return updateAction(d, dt);
+  if (catchWinMove(d, dt)) return;   // (he wins this throw: to its path, 4.1)
   if (fooled(d, dt)) return;
   // a deep shot: the safeties read it off the QB's arm and go get it
   const deepShot = d.role === 'S' && !d.blitz && ball.tx > los + DEEP_BALL.air * YL;
@@ -4613,19 +4623,20 @@ function getUpFrom(p) {
   return { ...q, e: m.e, f: m.f, z: p.z || 0, legs: p.gLegs ? p.gLegs.map(l => l.slice(0, 3)) : null, hands: p.gHands ? p.gHands.map(h => h.slice()) : null };
 }
 const GU_L0 = [[-3.5, 0, 0], [3.5, 0, 0]];
-function guMix(A, B, k) { const o = GU_LEGS; for (let i = 0; i < 2; i++) { const l = A[Math.min(i, A.length - 1)], b = B[i], r = o[i]; r[0] = l[0] + (b[0] - l[0]) * k; r[1] = l[1] + (b[1] - l[1]) * k; r[2] = l[2] + (b[2] - l[2]) * k; } return o; }   // (no arrays made per frame)
+// the rise's legs as one curve through four poses (Catmull-Rom per number, k = 0..1 between B and C), so the knees never stop between stages
+function guMix4(A, B, C, D, k) { const o = GU_LEGS; for (let i = 0; i < 2; i++) { const a = A[Math.min(i, A.length - 1)], b = B[Math.min(i, B.length - 1)], c = C[i], d = D[i], r = o[i]; for (let j = 0; j < 3; j++) r[j] = guCR(-1, 0, 1, 2, a[j], b[j], c[j], d[j], k); } return o; }
 function getUpLegs(p) {
-  const e = guEase(p), K = GETUP_LOOK, L0 = (p.act.g0 && p.act.g0.legs) || GU_L0, mix = guMix;
+  const e = guEase(p), K = GETUP_LOOK, L0 = (p.act.g0 && p.act.g0.legs) || GU_L0;
   if (p.act.tkR == null) {   // (legs straight through the press, knees under, a lunge, up)
     const P = K.p2, m = (P.c + 1) / 2;
-    if (e < P.b) return mix(L0, GU_FLAT, smooth01(e / P.b));
-    if (e < P.c) return mix(GU_FLAT, GU_KNEEL, smooth01((e - P.b) / (P.c - P.b)));
-    if (e < m) return mix(GU_KNEEL, GU_LUNGE, smooth01((e - P.c) / (m - P.c)));
-    return mix(GU_LUNGE, GU_STAND, smooth01((e - m) / (1 - m)));
+    if (e < P.b) return guMix4(L0, L0, GU_FLAT, GU_KNEEL, e / P.b);
+    if (e < P.c) return guMix4(L0, GU_FLAT, GU_KNEEL, GU_LUNGE, (e - P.b) / (P.c - P.b));
+    if (e < m) return guMix4(GU_FLAT, GU_KNEEL, GU_LUNGE, GU_STAND, (e - P.c) / (m - P.c));
+    return guMix4(GU_KNEEL, GU_LUNGE, GU_STAND, GU_STAND, (e - m) / (1 - m));
   }
-  if (e < K.kneel) return mix(L0, GU_KNEEL, smooth01(e / K.kneel));
-  if (e < K.lunge) return mix(GU_KNEEL, GU_LUNGE, smooth01((e - K.kneel) / (K.lunge - K.kneel)));
-  return mix(GU_LUNGE, GU_STAND, smooth01((e - K.lunge) / (1 - K.lunge)));
+  if (e < K.kneel) return guMix4(L0, L0, GU_KNEEL, GU_LUNGE, e / K.kneel);
+  if (e < K.lunge) return guMix4(L0, GU_KNEEL, GU_LUNGE, GU_STAND, (e - K.kneel) / (K.lunge - K.kneel));
+  return guMix4(GU_KNEEL, GU_LUNGE, GU_STAND, GU_STAND, (e - K.lunge) / (1 - K.lunge));
 }
 // Back on his feet after hitting the turf: a short get-up before he can chase again.
 function getUp(p) {
@@ -4635,7 +4646,8 @@ function getUp(p) {
   const gu = tk ? null : pickGetUp(p);   // (every get-up picks one of a few looks: push-up, spring, slow, stagger)
   const gl = tk ? null : guLookPick(p, p.action);
   const g0 = getUpFrom(p);   // (the pose he's lying in right now, as last drawn: the rise starts from exactly there)
-  p.act = { t: 0, dur: tk ? TK_GETUP : GETUP_ST[gu].dur, angle: p.act.angle ?? 0, from: p.action, tkR, gu, g0, gl };
+  const lenK = state === 'done' ? 1 + GETUP_WAIT.len * guHitK(p) : 1;   // (after the whistle: a big hit = a long, heavy rise; live-play get-ups unchanged)
+  p.act = { t: 0, dur: (tk ? TK_GETUP : GETUP_ST[gu].dur) * lenK, angle: p.act.angle ?? 0, from: p.action, tkR, gu, g0, gl };
   if (GETUP_LOOK.log) { const L = window.GU_LOG || (window.GU_LOG = []); if (L.length < 2000) L.push('[GETUP] ' + p.num + ' ' + p.act.from + ' g0? ' + (g0 ? 1 : 0) + ' ' + gu + ' ' + gl + (tk ? ' tk' : '')); }
   p.action = 'getup'; p.downMiss = false;
   p.tackling = false; p.hitStick = false; p.z = 0;
@@ -5254,7 +5266,7 @@ function pursueMove(d, c, dt) {
           else {
             // beaten: his own reaction to the move (juke / spin, rarely the iconic one, announced instead); no move = bounced off / arms slid off / spun off;
             // a big hit the runner shrugged off = he bounces off him
-            const ico = hitBreak ? (startReel(d, 'bounceOff', c), false) : missReel(c, d, spun ? 'spin' : juked ? 'juke' : 'plain');
+            const ico = hitBreak ? (startReel(d, 'bounceOff', c, 1, 0, true), false) : missReel(c, d, spun ? 'spin' : juked ? 'juke' : 'plain');
             if (!hitBreak && !ico && !(moveCalled(c) && !spun && !juked)) {
               if (spun) popup(c, 'SPIN MOVE', '#ffd94a');   // (tornado round the runner)
               else if (juked) popup(d, 'JUKED', '#ffd94a');   // (broken ankle at the beaten tackler's feet)

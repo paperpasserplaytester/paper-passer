@@ -2658,6 +2658,7 @@ function lgvStandings(conf, T, me) {   // the conference's 4 divisions, 2 x 2, e
     });
   });
 }
+const LGV_NAME_W = 148;   // (px a team name may take beside its logo: it stops short of the score in the middle, about 100 px wide at 22 px bold)
 function lgvSchedule(me) {   // one week's games (scores once played) + who is on a bye
   const w = LGV.wk, games = lgvGames(w);
   LGV_ARROWS.forEach((b, i) => menuBtn(b, i ? '▸' : '◂', RES.bright, 28, null, i ? w < SEASON_WEEKS : w > 1));
@@ -2667,8 +2668,8 @@ function lgvSchedule(me) {   // one week's games (scores once played) + who is o
     if (g.h === me || g.a === me) { ctx.fillStyle = LGV_ME; ctx.fillRect(x - 6, y - 23, wd + 12, 46); }
     drawLogo(g.a, x + 20, y, 34); drawLogo(g.h, x + wd - 20, y, 34);
     const ink = (mine, theirs) => played && mine < theirs ? RES.dim : RES.line;
-    ctx.font = 'bold 20px monospace'; ctx.textAlign = 'left'; ctx.fillStyle = ink(g.as, g.hs); ctx.fillText(shortName(g.a).toUpperCase(), x + 46, y, 170);
-    ctx.textAlign = 'right'; ctx.fillStyle = ink(g.hs, g.as); ctx.fillText(shortName(g.h).toUpperCase(), x + wd - 46, y, 170);
+    ctx.font = 'bold 20px monospace'; ctx.textAlign = 'left'; ctx.fillStyle = ink(g.as, g.hs); ctx.fillText(shortName(g.a).toUpperCase(), x + 46, y, LGV_NAME_W);
+    ctx.textAlign = 'right'; ctx.fillStyle = ink(g.hs, g.as); ctx.fillText(shortName(g.h).toUpperCase(), x + wd - 46, y, LGV_NAME_W);
     ctx.textAlign = 'center'; ctx.fillStyle = played ? RES.line : RES.dim; ctx.font = played ? 'bold 22px monospace' : 'bold 18px monospace';
     ctx.fillText(played ? `${g.as} - ${g.hs}` : 'at', x + wd / 2, y);
   });
