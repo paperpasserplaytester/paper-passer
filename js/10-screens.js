@@ -148,7 +148,7 @@ function statXP(s) {
 // a simulated play by the other team: some of it goes to your defenders on the roster
 function creditDefense(flag, made, who) {   // who: the roster player the play-by-play named (his line, if he has one)
   // (a defender who's out, hurt or benched, records nothing)
-  pstSimDef(flag, made, who);   // (the player stats, any of your starting defenders; the STATS rows are read from them at pstFinish)
+  return pstSimDef(flag, made, who);   // (the player stats, any of your starting defenders; the STATS rows are read from them at pstFinish)
 }
 const SCORE_KIND = { 1: 'EXTRA POINT', 2: 'SAFETY', 3: 'FIELD GOAL', 6: 'TOUCHDOWN', 7: 'TD + KICK', 8: 'TD + 2PT' };
 const RECORD_KEY = 'pocketPasser.record';

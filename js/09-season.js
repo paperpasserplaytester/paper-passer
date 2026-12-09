@@ -313,7 +313,7 @@ function seasonByeStep() {
   season.facts = null;
   try { postIssue('wk'); } catch (e) { console.warn('post', e); }
   seasonMatch();
-  homeNews();
+  if (pcrOn()) pcrHomeIn(); else homeNews();   // (a Career goes back to its own home: never the franchise's coach popups)
   autosaveSoon(true);   // (after the page paints, never inside the tap)
 }
 // --- weekly awards: after each week one Offensive and one Defensive Player of the Week from every game in the league (AWARD tunables at the top).

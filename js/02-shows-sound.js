@@ -3519,7 +3519,7 @@ function annDraw(showBot) {   // showBot = a show (HT): the box's bottom edge (c
   const now = annNow(), lite = annLite(), n = ANN.card, dk = darkOn();
   if (S.fcDark !== dk) { for (let j = 0; j < 2; j++) { freeCanvas(S.fc[j]); S.fc[j] = null; } if (S.card) { freeCanvas(S.card.b); freeCanvas(S.card.f); S.card = null; } annFreeLine(c); S.fcDark = dk; }   // (dark mode flipped: everything is baked again)
   const out = c.hold ? 1 : 1 - cClamp((now - (c.end + ANN.hold)) / ANN.fade); if (out <= 0) { S.rect = null; return; }
-  let x = PAUSE_BTN.x, y = Math.max(bannerUp() ? TOP_BAR + ANN.bannerY : 0, (pvpOn() ? LEFT_TO_BTN.y + LEFT_TO_BTN.h + ANN.pvpGap : TOP_BAR + ANN.pad) + (TOUCH ? ANN.touchY : 0)),   /* (a banner up: the box sits under it) */   /* (two players: under the left timeout / audible buttons) */ pc = lite ? 1 : cBack((now - S.popAt) / ANN.pop);
+  let x = PAUSE_BTN.x, y = Math.max(bannerUp() ? TOP_BAR + ANN.bannerY : 0, rec && rec.replaying ? REPLAY_BADGE.y + REPLAY_BADGE.h + ANN.pad : 0, (pvpOn() ? LEFT_TO_BTN.y + LEFT_TO_BTN.h + ANN.pvpGap : TOP_BAR + ANN.pad) + (TOUCH ? ANN.touchY : 0)),   /* (a banner up / the replay badge and REWIND label: the box sits under them) */   /* (two players: under the left timeout / audible buttons) */ pc = lite ? 1 : cBack((now - S.popAt) / ANN.pop);
   // bake the faces / card / bubble HERE, at the screen's own scale: baked inside the pop-in's scale (tiny on its first frames) they came out blurry and stayed so
   { const m = DM_P.getTransform.call(ctx), s0 = sprK(Math.hypot(m.a, m.b)) || 1, stale = cv => cv && cv._s < s0 - 0.01;   // (ROOT CAUSE: s0 in ctxBake's own steps (1/8 of RK): absolute 1/8 steps called every bake stale at an RK like 1.1, a re-bake of the faces / card / bubble every frame)
     for (let j = 0; j < 2; j++) if (stale(S.fc[j])) { freeCanvas(S.fc[j]); S.fc[j] = null; }
@@ -4018,9 +4018,10 @@ const DYN_M = {
     ck: { base: 0.85, perD: 0.06, scale: 0.2 },
     ppd: { base: 2.0, star: 0.35, perD: 0.5, scale: 1.5, w: 0.5, dtd: 7 } } };   // points a drive, added to pp / pr (and cp / cr) by their share of the plays; a defensive TD = -dtd
 // a Career: adaptive follows HIS play. share = his own tally's part of each judged surprise (the team's is the rest), step = the step size, mast = x each master's step
-// (a master he barely touches barely moves), cpFollow = x DYN_M.follow for the CPU offense's never-judged masters
-const DYN_PCR = { share: { QB: 0.8, RB: 0.7, WR: 0.6, TE: 0.6 }, step: { QB: 1, RB: 0.8, WR: 0.65, TE: 0.65 },
-  mast: { QB: { pp: 1, pr: 0.5 }, RB: { pr: 1, pp: 0.5 }, WR: { pp: 1, pr: 0.3 }, TE: { pp: 1, pr: 0.3 } }, cpFollow: 0.5 };
+// (a master he barely touches barely moves), cpFollow = x DYN_M.follow for the CPU offense's never-judged masters; def = a defender: his tally is the CPU offense's plays at him,
+// judged on the CPU masters (cp / cr: a defensive back moves their passing game most)
+const DYN_PCR = { share: { QB: 0.8, RB: 0.7, WR: 0.6, TE: 0.6, DB: 0.5 }, step: { QB: 1, RB: 0.8, WR: 0.65, TE: 0.65, DB: 0.8 },
+  mast: { QB: { pp: 1, pr: 0.5 }, RB: { pr: 1, pp: 0.5 }, WR: { pp: 1, pr: 0.3 }, TE: { pp: 1, pr: 0.3 }, DB: { cp: 1, cr: 0.3 } }, def: { DB: 1 }, cpFollow: 0.5 };
 const dynPcrPos = () => pcrOn() && pcr && DYN_PCR.step[pcr.pos] != null ? pcr.pos : null;   // (his position in a Career, else null: the franchise judges the team alone)
 let DYN_BT = 0;   // broken tackles this play (missReel), read by dynLiveNote
 const dynSide = () => ({ pa: 0, pc: 0, py: 0, ptd: 0, pi: 0, sk: 0, sky: 0, ca: 0, cy: 0, bt: 0, fl: 0, dr: 0, pts: 0, dtd: 0 });
@@ -4028,7 +4029,7 @@ function dynLiveNote(text, next, kind, pp) {   // (from pstPlay: one live play i
   const bt = DYN_BT; DYN_BT = 0;
   if (tut || exhibition || !season || LG_SAND || (typeof stSimming !== 'undefined' && stSimming) || typeof game === 'undefined' || !game) return;
   const L = game.dynLive || (game.dynLive = { p: dynSide(), c: dynSide(), kp: { t: 0, m: 0, b: 0, pn: 0, py: 0 }, kc: { t: 0, m: 0, b: 0, pn: 0, py: 0 }, side: null, end: true });
-  const s = aiOff() ? 'c' : 'p', S = L[s], me = s === 'p' && dynPcrPos() ? pcrMe() : null;
+  const s = aiOff() ? 'c' : 'p', S = L[s], pos0 = dynPcrPos(), me = pos0 && (s === 'c') === !!DYN_PCR.def[pos0] ? pcrMe() : null;
   if (kind === 'fg' || kind === 'fgmiss') { if (kind === 'fg' && patMode === null) S.pts += 3; if (patMode === null) L.end = true; return; }   // (kicks are not judged: only the points and the drive's end count)
   if (patMode !== null) return;   // (two-point tries are not judged)
   if (kind === 'punt') { L.end = true; return; }
@@ -4039,7 +4040,8 @@ function dynLiveNote(text, next, kind, pp) {   // (from pstPlay: one live play i
   const sack = /SACKED/.test(text);
   dynAdd(S, sack, pp, yds, td, lost, defTd, bt);
   if (me) {   // (a Career: the plays HIS man decided go on his own tally too. QB: every dropback and his runs; others: his targets and his carries)
-    const mine = pcr.pos === 'QB' ? !!qb && qb.src === me && (sack || pp || runner === qb) : pp ? (!!tgt && tgt.src === me) || (!!playCatcher && playCatcher.src === me) : !!runner && runner.src === me;
+    const cov = DYN_PCR.def[pcr.pos] ? (pp ? !!pp.cov && pp.cov.src === me : !!lastTkl && lastTkl.src === me && lastTklPid === runPid) : false;   // (a defender: throws at the man he covers, runs he tackled)
+    const mine = DYN_PCR.def[pcr.pos] ? cov : pcr.pos === 'QB' ? !!qb && qb.src === me && (sack || pp || runner === qb) : pp ? (!!tgt && tgt.src === me) || (!!playCatcher && playCatcher.src === me) : !!runner && runner.src === me;
     if (mine) dynAdd(L.me || (L.me = dynSide()), sack, pp, yds, td, lost, defTd, bt);
   }
   if (defTd) S.dtd++; else if (td) S.pts += 7;
@@ -4089,9 +4091,9 @@ function dynJudge(L, M, edge = dynUnit) {   // -> { id: { n (sample), w, exp, ac
   if (c.ca) one(out, 'cr', c, yc(c, X.cr), c.dr, 1, c.ca / cP);
   const pos = dynPcrPos(), e = L.me;
   if (pos && e) {   // (a Career: his own surprise blended with the team's by DYN_PCR.share; no points-a-drive term on his tally)
-    const me = {}, eA = e.pa + e.sk, sh = DYN_PCR.share[pos];
-    if (eA) one(me, 'pp', null, ny(e), eA, -1, 0);
-    if (e.ca) one(me, 'pr', null, yc(e, X.pr), e.ca, -1, 0);
+    const me = {}, eA = e.pa + e.sk, sh = DYN_PCR.share[pos], dfn = !!DYN_PCR.def[pos];
+    if (eA) one(me, dfn ? 'cp' : 'pp', null, ny(e), eA, dfn ? 1 : -1, 0);
+    if (e.ca) one(me, dfn ? 'cr' : 'pr', null, yc(e, X[dfn ? 'cr' : 'pr']), e.ca, dfn ? 1 : -1, 0);
     for (const id in me) { const t = out[id], j = me[id];
       out[id] = t ? { n: t.n, w: Math.max(t.w, j.w), exp: t.exp, act: t.act, m: sh * j.m + (1 - sh) * t.m, mp: j.m, mt: t.m } : { n: j.n, w: j.w, exp: j.exp, act: j.act, m: j.m, mp: j.m, mt: null }; }
   }
@@ -4127,7 +4129,7 @@ function dynAfterGame(blue, red, simmed) {
       }
       if (phase === 'settled' && P.mode !== 'retest' && P.A != null) st += (P.A + DYN.team.k * (dynStarsNow(id) - P.AS) - M[id]) * Q.settlePull;   // (settled: anchor + roster)
       step[id] = Q.cpuIds.includes(id) ? st * Q.cpuStepK : st;   // (the CPU offense moves in smaller steps)
-      if (pcrPos && !Q.cpuIds.includes(id)) step[id] *= DYN_PCR.step[pcrPos] * (DYN_PCR.mast[pcrPos][id] ?? 1);   // (a Career: his position's step, x how much this master is his)
+      if (pcrPos && Q.cpuIds.includes(id) === !!DYN_PCR.def[pcrPos]) step[id] *= DYN_PCR.step[pcrPos] * (DYN_PCR.mast[pcrPos][id] ?? 1);   // (a Career: his position's step, x how much this master is his: a defender's are the CPU offense's)
     }
     if (loss) {   // (a loss: single masters may rise, the average may not)
       let pos = 0, neg = 0; for (const id of DYN_IDS) if (step[id] > 0) pos += step[id]; else neg += step[id];
@@ -4164,14 +4166,23 @@ const diffTag = () => tut ? dn('NORMAL') : (diffMode() === 'dynamic' && !exhibit
 const gameSpd = () => { try { return diffMode() === 'custom' && !exhibition && !tut ? diffX('speed') : 1; } catch (e) { return 1; } };   // (GAME SPEED: only your own CUSTOM slider moves it; presets, dynamic and the first-game ease never do)
 const diffX = (key, def = 1) => { try { return diffLvl()[key] ?? def; } catch (e) { return def; } };
 // a CPU-only slider for man p: 1 for the PLAYER's men, a man he steers and two humans; else the resolved value
-const cpuDK = (p, key) => (!p || diffMineP(p) || (twoP && !twoP.ai) || udCtl(p)) ? 1 : diffX(key);   // (one resolved slider; safe before the game's state exists)
+const cpuDK = (p, key) => (!p || diffMineP(p) || (twoP && !twoP.ai) || udCtl(p) || pcrDiffOff(p)) ? 1 : diffX(key);   // (one resolved slider; safe before the game's state exists)
 const diffTO = () => 3;   // (always 3 a half: not tied to QB rating / difficulty)   // (timeouts per half: yours)
 const diffExtra = () => { const v = diffVals(), o = {}; for (const s of DIFF_X) o[s.key] = v[s.key]; return o; };   // (the new fields diffLvl carries)
 // (EASY..EXTREME only change how well the defense covers - cover, drops, hits, the sim - never the players' own attributes:
 // speed, ratings, shedding blocks, stopping the run. Only BABY and UNFAIR touch those)
 const DIFF_ATTR = { def: 1, rz: 0 };   // (blocking - shed / run - now moves on every level: a bigger difficulty swing)
 // two players (exhibition): the difficulty still works, on the CPU players on the field; the defender a user controls is never touched by it
-const diffFor = p => twoP && !twoP.ai && p && (p === ud || defenders()[udIdx] === p) ? { ...DIFFICULTY.NORMAL, ...DIFF_ONE } : diffLvl();
+let PCR_DF = -1, PCR_DM = null;   // (pcrDiffOff's man for this DIFF_FRAME)
+function pcrDiffOff(p) {   // (diffFor / cpuDK) true = a defender nowhere near your Career receiver / back (17): the difficulty leaves him at PRO, so the other receivers' and backs' plays are the plain game
+  if (!p || p.team !== 'def' || typeof pcrWrOn !== 'function' || !pcr) return false;   // (17 loads last: rating reads at load time come before it)
+  if (PCR_DF !== DIFF_FRAME) { PCR_DF = DIFF_FRAME; PCR_DM = pcrWrOn() ? pcrMineR() : null; }
+  const m = PCR_DM; if (!m) return false;
+  return !(p.man === m || p.coverOn === m || Math.hypot(p.x - m.x, p.y - m.y) <= PCR.wr.diffYd * YD);
+}
+let DIFF_PLAIN = null; const diffPlain = () => DIFF_PLAIN || (DIFF_PLAIN = { ...DIFFICULTY.NORMAL, ...DIFF_ONE });   // (the neutral row, made once: read-only like diffLvl's)
+// a Career receiver / back: only the defenders around him play to the difficulty (pcrDiffOff), the rest of the field is neutral
+const diffFor = p => (twoP && !twoP.ai && p && (p === ud || defenders()[udIdx] === p)) || pcrDiffOff(p) ? diffPlain() : diffLvl();
 const BRK_CAP = 2.2;   // (the most the difficulty can buff your break-tackle moves, even BABY / the first game; a PLAYER-team runner nobody is steering never gets the buff; a CPU carrier on a live CPU drive keeps the flipped value)
 const brkK = (c, d) => { if (!(c && c.team === 'off')) return 1; let k = diffFor(d).brk ?? 1; if (k > 1) { let me = null; try { me = controlledPlayer(); } catch (e) {} k = c === me || aiOff() ? Math.min(k, BRK_CAP) : 1; } if (aiOff()) { let me = null; try { me = controlledPlayer(); } catch (e) {} if (c !== me) k *= diffX('cpuBrk'); } return k * styleX('moves'); };   // (CPU BREAK TACKLES: x the CPU runner's odds, same roll)   // difficulty on a break-tackle move by ball carrier c against tackler d (the offense's runner only: a return by the other side is untouched)
 // diffLvl is asked hundreds of times a frame (every rating read of a defender: rz -> diffFor), and building the row walks every slider. So the row is built

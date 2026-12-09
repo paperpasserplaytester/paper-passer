@@ -133,7 +133,7 @@ function startFieldGoal(prev, set) {   // set (from proceed) = the unit is simpl
   aim = null;
   keepHighlight(rec); if (rec && rec.frames && rec.frames.length > 5 && !rec.replaying) lastRec = rec;   /* (kick tapes too: the pause menu's replay) */ rec = { frames: [], t: 0, doneT: 0, replaying: false, st: true, pat: patMode === 'kick' };
   // (their kick: where everyone stood, so the field-goal unit can run on and the offense off)
-  const swap = !tut && !set ? prev || [qb, rb, ...ols, ...recs, ...dl, ...back7].map(p => ({ p, x: p.x, y: p.y })) : null;
+  const swap = !tut && !set && !(simSTOn() && pcrLive()) ? prev || [qb, rb, ...ols, ...recs, ...dl, ...back7].map(p => ({ p, x: p.x, y: p.y })) : null;   // (a Career's simmed kick: no run-on, the result at once)
   const unitMen = [recs[0], recs[1], recs[2], recs[3]].filter(Boolean);   // (the wings: receivers already on the field who are on the unit too just walk to their spot; no clone jogs off while he runs on)
   const gone = swap ? [qb, rb, ...recs.filter(r => !r.isTE && !unitMen.includes(r))].map(p => { const o = swap.find(s => s.p === p) || p; return Object.assign({}, p, { x: o.x, y: o.y, hasBall: false }); }) : [];
   for (const p of [qb, rb, ...ols, ...recs]) {
@@ -217,7 +217,7 @@ function startFieldGoal(prev, set) {   // set (from proceed) = the unit is simpl
     kick.phase = 'enter';
   }
   msg = 'FIELD GOAL  -  click to set the power';
-  if (simSTOn()) { if (kick.phase === 'enter' && pcrLive() && !pcrSimGo()) pcrStWait = true; else stSimFG(); }   // (SIM SPECIAL TEAMS: no meters, the result at once; CAREER: once the unit change is done, his walk off included)
+  if (simSTOn()) stSimFG();   // (SIM SPECIAL TEAMS: no meters, the result at once; a Career sims it with no unit change: swap above)
 }
 
 // --- your kickoff / punt reticle: the kick comes down at the reticle plus the kicker's miss (RETICLE yards at accuracy 1, less for a better kicker);
@@ -1593,7 +1593,7 @@ const KOK_DEEP = { reach: 1.6, reachZ: 55 };
 const KOK_TB = { catchT: 0.35, kneelT: 0.85, doneT: 1.8 };   // their end-zone touchback, shown: seconds until the catch, the knee, then the banner
 const KOK = { field: 0.42, fieldMax: 0.75, runT: 1.25, rate: 10, flightT: 2.85, deep: [30, -8.5], wobble: 0.07, aim: 0.5, cover: 8.5 * YD, retMin: 14, retSpan: 22, green: { pow: 0.05, wob: 0.3, lock: 0.35, perfect: 0.3, inRing: 0.55 } };   // perfect = the miss x when both the power and the aim click are green;   // green = a click on the power marker (within pow) / inside the aim window: the kicker's wobble x wob, the aim offset x lock;   // seconds run-up, leg cycle rate, hang time; where it lands (yards from their goal line) at power 0 / 1; sideways reach; coverage speed; their return yards
 // SIM SPECIAL TEAMS (settings, off by default): your kickoffs, punts, field goals / extra points and the returns of their kicks are simulated instead of played
-const simSTOn = () => (!!SETTINGS.simST || pcrOn()) && !tut && !oo && !(twoP && !twoP.ai) && !(typeof ONL !== 'undefined' && ONL.on) && !(typeof CO !== 'undefined' && CO);
+const simSTOn = () => (!!SETTINGS.simST || pcrSimST()) && !tut && !oo && !(twoP && !twoP.ai) && !(typeof ONL !== 'undefined' && ONL.on) && !(typeof CO !== 'undefined' && CO);
 const ST_SIM = { fgSecs: 5 };   // NFL-clock seconds a simulated field goal takes off the clock (lateS scales it); tries take none
 let stSimming = false;   // (a simulated kick is going through endPlay: no celebration, no replay)
 // one banner per simulated special-teams play: the result, then the line that says where the ball ended up
@@ -2896,7 +2896,7 @@ function simulateDrive(startYd, team = 'RED', o = null) {   // o = { down, togo,
     }
     desc += stopNote;
     if (!tut) desc += xfSim(oKey, dKey, { pass, shot, gain, sacked, incompl, int: flag === 'int', down, togo, pos, qbRun, fum: flag === 'fumble' || flag === 'fumblekept', lost: flag === 'fumble' });   // (X-Factors turning on / off)
-    if (team === 'RED') creditDefense(sacked ? (flag === 'fumble' || flag === 'stripkept' ? 'strip' : 'sack') : flag, !desc.includes('incomplete') && pos + gain < 100, tk);   // (your defense's stats)
+    const dMan = team === 'RED' ? creditDefense(sacked ? (flag === 'fumble' || flag === 'stripkept' ? 'strip' : 'sack') : flag, !desc.includes('incomplete') && pos + gain < 100, tk) : null;   // (your defense's stats)
     { const ty = (game.ty || (game.ty = { you: { rush: 0, pass: 0 }, opp: { rush: 0, pass: 0 } }))[team === 'RED' ? 'opp' : 'you']; if (!tut && gain > 0) ty[pass && !qbRun ? 'pass' : 'rush'] += gain; }   // (team yards from simulated drives too: the halftime defense comparison)
     pos += gain;
     const ps = { pass: pass && !qbRun, qbRun, gain, flag, incompl, sacked, td: pos >= 100 };
@@ -2907,15 +2907,15 @@ function simulateDrive(startYd, team = 'RED', o = null) {   // o = { down, togo,
       if (rnd() < SIM_DEF_TD[flag]) {
         out(`${flag === 'int' ? 'PICK SIX' : 'SCOOP AND SCORE'}! ${D} returns it for a TOUCHDOWN!`, 1);
         // the return is worth 6; then the scoring team tries for 1 (kick) or 2 (run / pass)
-        defPts = 6;
+        defPts = 6; simDefTd(team, dMan);
         const dLead = theirScore() + 6 - myScore(), dLate = q >= 4;
         const dTwo = (dLate && [-2, -5, -8, 5, 12].includes(dLead)) || rnd() < 0.04;
         if (q >= 5 && dLead > 0) { /* it ends overtime: no try */ }
         else if (dTwo) {
           if (rnd() < defTry(dKey, oKey).two) { out(`${D} goes for two... and gets it! 2 more points.`, 0.7, 'D'); defPts += 2; }
           else out(`${D} goes for two... and ${O} stops them!`, 0.7, 'O');
-        } else if (rnd() < kickOdds(kickerFor(dKey), 20, true) * (1 - KPRO.sim.pat)) { out(`${D} kicks the extra point. 1 more.`); defPts += 1; }
-        else out(`${D}'s extra point is NO GOOD!`, 0.5, 'O', true);
+        } else if (rnd() < kickOdds(kickerFor(dKey), 20, true) * (1 - KPRO.sim.pat)) { out(`${D} kicks the extra point. 1 more.`); defPts += 1; if (!tut) pstSimKick('xp', true, dKey); }
+        else { out(`${D}'s extra point is NO GOOD!`, 0.5, 'O', true); if (!tut) pstSimKick('xp', false, dKey); }
         type = 'deftd'; nextYd = 25;
       }
       break;
@@ -3234,7 +3234,8 @@ function startSimGame() {
 function startSim(startYd, preface = [], team = 'RED', o = null) {   // o: simulateDrive's mid-drive / one-play options
   if (tut) { kick = null; return endPlay(preface[preface.length - 1] || 'Kicked away', Math.max(YL, Math.min(FIELD - YL, (100 - startYd) * YL)), 'punt'); }   // (the kicking lessons: no drive to simulate, the play just ends)
   // SIM OFFENSE: your drives run in the sim box (as a simmed game does), and when they end their drive plays live
-  if (twoP && twoP.simO && simGame && team === 'RED') { simGame = false; if (twoP.simOnce) twoP.simO = twoP.simOnce = false; return twoPlayerBall(startYd, preface); }
+  const sitD = team === 'RED' && !(twoP && twoP.flipped) && pcrDbSit();   // (a Career defensive back sat for their drive, or out: it runs in the box like his own offense's)
+  if (!sitD && twoP && twoP.simO && simGame && team === 'RED') { simGame = false; if (twoP.simOnce) twoP.simO = twoP.simOnce = false; return twoPlayerBall(startYd, preface); }
   if (twoP && twoP.simO && team === 'BLUE') simGame = true;
   if (twoP && !simGame && team === 'RED') {
     if (twoP.simD) { twoP.simD = false; if (twoP.flipped) flipSides(); }   // (a drive they were set to simulate: it falls through to the sim box; if the sides were still flipped from your punt / kickoff, back to your side first or their points land on your score)
@@ -3258,6 +3259,13 @@ function startSim(startYd, preface = [], team = 'RED', o = null) {   // o: simul
   msg = `${NFL[teamOf(team)].nick} drive`;
 }
 
+// a simulated pick six / scoop and score: the man with the ball gets the TD on his line (your defense on their drive: dMan from creditDefense);
+// their defense has no simulated lines, so theirs goes on the team tally like a filler's
+function simDefTd(team, dMan) {
+  if (tut || LG_SAND || !game) return;
+  const g = dMan && pstRec(dMan); if (g) { g.dt++; return; }
+  const T = (game.tf || (game.tf = { you: {}, opp: {} }))[team === 'RED' ? 'you' : 'opp']; T.dt = (T.dt || 0) + 1;
+}
 // a play in YOUR simulated offense goes on the stat sheet (QB / RB / WR / TE / K lines; benched or hurt stars record nothing)
 function simStat(s) {
   if (s.kick) return pstSimKick('fg', s.good);
@@ -4758,7 +4766,7 @@ function resumeGame() {
   recalcTeamStars();
   simMode = S.pre.sm || 'none';   // (a game started with SIM OFFENSE / SIM DEFENSE comes back that way)
   if (twoP && twoP.flipped) flipSides();
-  twoP = simMode === 'offense' || (!simDefOn() && simMode !== 'defense') ? { flipped: false, to: 3, ai: true, simO: simMode === 'offense' } : null;   // (newGame's own rule, from the saved sim mode and today's settings)
+  twoP = simMode === 'offense' || (!simDefOn() && simMode !== 'defense') ? { flipped: false, to: 3, ai: true, simO: simMode === 'offense' || pcrSimOff() } : null;   // (newGame's own rule, from the saved sim mode and today's settings)
   if (S.pre.fl && !twoP) twoP = { flipped: false, to: 3, ai: true, simO: false };   // (left during their drive played live: it stays live to its end, whatever CPU DEFENSE says now)
   if (S.pre.fl) flipSides();   // (left during their drive: it resumes as their ball, not yours with their points)
   xfUnpark(S.pre.xf);
@@ -4862,8 +4870,10 @@ const KEYBINDS = [
   ['Q / AUDIBLE button', 'Audible: new route combos (2-4 per play, by QB awareness)'],
   ['Click a receiver', 'Before the snap: hot route (cycles his route; 1-3 men a play, by QB awareness)'],
   ['Click the back (career QB)', 'Before the snap on a pass call: the back runs his called route or stays in to BLOCK (he never checks into a block on his own)'],
-  ['F (career)', 'A career receiver: CALL FOR IT before the snap (uses by coach trust); after the snap F + direction = route moves (see below)'],
-  ['SPACE (career)', 'A career receiver: READY, the QB snaps it now'],
+  ['F (career)', 'A career receiver: after the snap F + direction = the release and the cut (see below). A career defensive back: F before the snap = press or off, after it = the jam / the hip flip'],
+  ['E (career)', 'CALL FOR IT: a career receiver, before the snap or until the throw (uses by coach trust). A career back before the snap: GIVE ME THE BALL. With the ball E stays the hurdle'],
+  ['Space (career)', 'A career receiver or back: READY before the snap, the QB snaps it now'],
+  ['Enter / NEXT (career)', 'The coach note before the snap: the next note, then the snap (SKIP = a lesson you already know)'],
   ['F + direction (career)', 'A career receiver\'s technique. Off the line: F + downfield = speed / attack, + side = slip, side then other side = jab / cross-face, three sides = diamond, downfield then back = rocker, in contact: swim / rip / club, F alone = the release the look wants. On the route: F + a turn = a sharp cut (speed cut / plant / stop by the angle), side then other side = fake, back then downfield = stop & go, side then downfield = out & up, F alone = your route\'s next break. Jammed: F + side / diagonal / downfield = swim / rip / club off it'],
   ['R after the snap (career)', 'A career receiver before the ball: HAND FIGHT a hand on you. Ball in the air to you: tap = forearm push-off (rarely flagged), hold = full extension (gets flagged as pass interference)'],
   ['R before the snap (career)', 'A career receiver with enough coach trust: change your own route before the snap'],
@@ -5190,6 +5200,7 @@ function draw() {
     else if (rb.passBlock && !rb.split && blkArt) drawBlockArt(rb, rb.x + 1.2 * YD, rb.y + (Math.abs(rb.y - MID) > 0.5 * YD ? Math.sign(rb.y - MID) : (Math.sign(rb.runSide || 0) || rb.side || 1)) * 2 * YD);   // (a back right behind the QB sits on MID: a dead band, or the T flipped side to side with every sub-pixel wobble, worst on the online guest)
     if (blkArt) for (const te of recs.filter(r => r.teBlock)) { const sd = Math.sign(te.y - MID) || 1; drawBlockArt(te, te.x - 1.6 * YD, te.y + sd * 0.9 * YD); }
   }   // (no play art once the ball is snapped, a back who stays in to block included)
+  if (aiOff() && state === 'pre') pcrDbArtDraw();   // (CAREER defensive back: his job in pencil)
   if (!(rec && rec.replaying)) drawRushArt();   // (special teams: your rushers' lanes at the kicker / punter before the snap)
   if (PDR) pracDrillWorld();   // (a practice drill's chalk: line / box, 12)
   // flashing yellow ring under whoever is carrying the ball
@@ -5284,7 +5295,7 @@ function draw() {
   cine = cinemaOn() || reelOn() || coldHud() || pclipOn();   // (CINEMATIC highlights and the halftime / end-of-game reel: nothing drawn over the field or the players)
   if ((state === 'pre' || (rec && rec.replaying)) && !tossing() && tipHeld('names') && !cine && !HT) drawNameTags();   // (no plain name text over a reel any more: the reel circles its man, drawHsRing)   // (a held names tip shows them over a reel too)   // (Y hides / shows them in a replay too)
   if (!tossing() && !cine) drawStarMarks();
-  if (!cine) drawPopups();
+  if (!cine) { drawPopups(); if (pcrViewOn()) pcrCovDraw(); }   // (CAREER back: the COVER UP meter over the players)
   if (pt) pt = perfMark('d.tags', pt);
   if (kickAim) drawKickReticle('arc');   // (the kick's arc: over the players and everything else on the field)
   drawHsFreeze();   // (the halftime reel's freeze frame: the man of the play of the half, circled)
@@ -5298,7 +5309,7 @@ function draw() {
   if (coldHud()) return;   // (the cold open's dream: the field and nothing else)
   if (pclipOn()) { ctx.fillStyle = '#16211a'; ctx.fillRect(0, 0, W, TOP_BAR); pclipNote(); return; }
   if (FT.vis || FT.ask || FT.dK || CAMPR || ftFxOn()) ftDraw();
-  PCR_STACK.y = NaN; pcrCardDraw(); pcrWrCardDraw(); pcrSayDraw(); pcrTutDraw();   // (CAREER: the coordinator's call / your route)   // (field tutorial: the prompt, or the defense card)
+  PCR_STACK.y = NaN; pcrCardDraw(); pcrWrCardDraw(); pcrCovBtnDraw(); pcrDbCardDraw(); pcrSayDraw(); pcrTutDraw(); pcrRemDraw(); pcrGcDraw();   // (CAREER: the coordinator's call / your route)   // (field tutorial: the prompt, or the defense card)
   if (PCLIP_FADE) pclipFadeDraw();   // (the live picture fades back in after the penalty clip)   // (the play and nothing else, like a reel)
   if (reelOn()) { ctx.fillStyle = '#16211a'; ctx.fillRect(0, 0, W, TOP_BAR); if (hlFront()) { drawPauseIcons(); drawNamesTip(); } return; }   // (the exit door + the names tip sit in the top bar strip, nothing over the play; the halftime reel's announcers are drawn after this, in drawHsClipUI)   // (a reel: the play and nothing else. No scoreboard, buttons, down and distance or text)
   if (rec && rec.replaying && !rec.intro && !rec.rewind && !(hl && hl.mode === 'half') && !cine && !revOn()) {   // (none in a booth review) (the badge waits for the rewind to finish; none on the halftime reel): a torn red paper scrap, and SAVE beside it
@@ -5328,7 +5339,7 @@ function draw() {
   if (!cine && ANN_S.cur) { const ta = pt ? PERF_NOW() : 0; annDraw(); if (ta) perfMark('announcer', ta); }   // (the announcers' corner, under the pause icon: see `// --- announcers`)
   ctx.font = 'bold 18px monospace';
   const inReplay = !!(rec && rec.replaying);   // (no audible buttons over a replay)
-  if (state === 'pre' && !inReplay && aiOff() && !tut && !paused && !campLive()) drawIconButton(AUDIBLE_BTN, defAudLeft ? IN_GAME_PAPER.yellow : IN_GAME_PAPER.off, `AUDIBLE (${defAudLeft})`, 'audible', defAudLeft > 0);
+  if (state === 'pre' && !inReplay && aiOff() && !tut && !paused && !campLive() && !pcrDbOn()) drawIconButton(AUDIBLE_BTN, defAudLeft ? IN_GAME_PAPER.yellow : IN_GAME_PAPER.off, `AUDIBLE (${defAudLeft})`, 'audible', defAudLeft > 0);
   if (state === 'pre' && !inReplay && pvpDef() && !paused) {   // two players: both audibles, each on its side, each with its own count
     const A = pvpAud(), c = audiblesLeft ? IN_GAME_PAPER.yellow : IN_GAME_PAPER.off, cd = defAudLeft ? IN_GAME_PAPER.yellow : IN_GAME_PAPER.off;
     if (!ONL.on || onlIAmOff()) drawIconButton(A.off, c, `OFF AUDIBLE (${audiblesLeft})`, 'audible', audiblesLeft > 0);   // (online: only your own side's buttons)

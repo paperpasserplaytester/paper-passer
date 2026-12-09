@@ -4,10 +4,10 @@
 // undefined. Added one by one, every man walked his own path through the engine's shape tree and every new branch threw the optimized game code
 // back to the slow tiers ("dependent prototype chain changed", ~135 times in 8 plays: the boxed numbers that were most of update()'s garbage).
 // An undefined property reads exactly like a missing one; nothing checks for them with `in` (the online snapshot skips undefined values).
-const PLAYER_LAZY = ['srNow', 'cbSt', 'offRoute', 'pcrSteer', 'truckUntil', 'shedBurstT', 'shedBurstV', 'engUx', 'engUy', 'bob', 'bobOk', 'bobSec', 'pkR', 'pkO', 'jabT', 'jkP', 'jkN', 'rrDt', 'rrUx', 'rrUy', 'rrP', 'rrRi', 'rrS', 'rrI', 'rrB', 'rrC', 'rrH', 'rrPr', 'rrT', 'rrOk', 'rrK', 'rrX', 'rrY', 'rrE', 'rrFs', 'rrLy', 'rrL', 'patOn', 'patT', 'ctT', 'ctPid', 'shedX', 'shedY', 'pullBy', 'afSg', 'afTv', 'afGw', 'afVt', 'afHc', 'afD0x', 'afD0y', 'afD1x', 'afD1y', 'afDAt', 'afHb', 'afHn', 'afC0x', 'afC0y', 'afC1x', 'afC1y', 'hbK', 'hbT', 'qcS', 'qcR', 'qcCv', 'qcI', 'bwP', 'bwD', 'bwV', 'bwA', 'bwHx', 'bwHy', 'bwGx', 'bwGy', 'afTg', 'afTgAt', 'afH0x', 'afH0y', 'afH1x', 'afH1y', 'afHAt', 'kpTry2', 'afLN', 'falterT0', 'stumL', 'stumX', 'stumN', 'stumU', 'pullT', 'afFx', 'afFy', 'afFvx', 'afFvy', 'afFa', 'afGx', 'afGy', 'afQx', 'afQy', 'afRx', 'afRy', 'afRz', 'afLaid', 'afCd', 'afRs', 'afWr', 'afWu', 'afWp', 'afWk', 'afWt', 'afSt', 'afGa', 'afGd', 'afPz', 'afOz', 'afLong', 'afTt', 'afTs', 'afT0', 'afPx', 'afPy', 'afPA', 'afPN', 'afPt', 'afOx', 'afOy', 'afOt', 'afLg', 'rcT', 'rcO', 'rcB', 'rcBs', 'gBr', 'gCl', 'gGa', 'gBy', 'rcAt', 'afHk', 'eyeX', 'faceWhy', 'afM', 'afF', 'afT', 'afAt', 'afN', 'afAct', 'afHave', 'afFA', 'afFc', 'bl2i', 'cRead', 'ceX', 'ceY', 'bpLib', 'bpTo', 'ocBust', 'rtK', 'rtChop', 'qsP', 'qsBy', 'qsDone', 'qsLook', 'qsWr', 'qsFz', 'bpI', 'bpD', 'bpOk', 'rlk', 'rlt', 'rld', 'rlCk', 'falterK', 'gPad', 'gPi', 'gSp', 'gTo', 'gBk', 'gSh', 'gHd', 'gTn', 'gFc', 'gFx', 'gDr', 'gOw', 'gQc', 'gQh', 'gQp', 'gQf', 'gap', 'gapGo', 'jy0', 'jyP', 'jtk', 'jbP', 'gaT', 'gaP', 'tkB', 'qeX', 'qeY', 'qeT', 'qeW', 'qeP', 'qeAx', 'qeAy', 'bpK', 'bpP', 'gtR', 'gtO', 'gtK', 'gtX', 'gtY', 'vlx', 'vly', 'raX', 'raT', 'raK', 'esT', 'esX', 'esY', 'slipS', 'engaged', 'reach', 'cx', 'sideTo', 'sx', 'sy', 'gs', 'fetchBall', 'fetched', 'downMiss', 'cPlan', 'cpRoll', 'cpAx', 'cpAy', 'cpPid', 'ohK', 'ohD', 'ohT', 'evx', 'evy', 'evAt', 'scrRoll', 'isPasser', 'screenStay', 'pulling', 'released',
+const PLAYER_LAZY = ['__relPq', 'srNow', 'cbSt', 'offRoute', 'pcrSteer', 'truckUntil', 'shedBurstT', 'shedBurstV', 'engUx', 'engUy', 'bob', 'bobOk', 'bobSec', 'pkR', 'pkO', 'jabT', 'jkP', 'jkN', 'rrDt', 'rrUx', 'rrUy', 'rrP', 'rrRi', 'rrS', 'rrI', 'rrB', 'rrC', 'rrH', 'rrPr', 'rrT', 'rrOk', 'rrK', 'rrX', 'rrY', 'rrE', 'rrFs', 'rrLy', 'rrL', 'patOn', 'patT', 'ctT', 'ctPid', 'shedX', 'shedY', 'pullBy', 'afSg', 'afTv', 'afGw', 'afVt', 'afHc', 'afD0x', 'afD0y', 'afD1x', 'afD1y', 'afDAt', 'afHb', 'afHn', 'afC0x', 'afC0y', 'afC1x', 'afC1y', 'hbK', 'hbT', 'qcS', 'qcR', 'qcCv', 'qcI', 'bwP', 'bwD', 'bwV', 'bwA', 'bwHx', 'bwHy', 'bwGx', 'bwGy', 'afTg', 'afTgAt', 'afH0x', 'afH0y', 'afH1x', 'afH1y', 'afHAt', 'kpTry2', 'afLN', 'falterT0', 'stumL', 'stumX', 'stumN', 'stumU', 'pullT', 'afFx', 'afFy', 'afFvx', 'afFvy', 'afFa', 'afGx', 'afGy', 'afQx', 'afQy', 'afRx', 'afRy', 'afRz', 'afLaid', 'afCd', 'afRs', 'afWr', 'afWu', 'afWp', 'afWk', 'afWt', 'afSt', 'afGa', 'afGd', 'afPz', 'afOz', 'afLong', 'afTt', 'afTs', 'afT0', 'afPx', 'afPy', 'afPA', 'afPN', 'afPt', 'afOx', 'afOy', 'afOt', 'afLg', 'rcT', 'rcO', 'rcB', 'rcBs', 'gBr', 'gCl', 'gGa', 'gBy', 'rcAt', 'afHk', 'eyeX', 'faceWhy', 'afM', 'afF', 'afT', 'afAt', 'afN', 'afAct', 'afHave', 'afFA', 'afFc', 'bl2i', 'cRead', 'ceX', 'ceY', 'bpLib', 'bpTo', 'ocBust', 'rtK', 'rtChop', 'qsP', 'qsBy', 'qsDone', 'qsLook', 'qsWr', 'qsFz', 'bpI', 'bpD', 'bpOk', 'rlk', 'rlt', 'rld', 'rlCk', 'falterK', 'gPad', 'gPi', 'gSp', 'gTo', 'gBk', 'gSh', 'gHd', 'gTn', 'gFc', 'gFx', 'gDr', 'gOw', 'gQc', 'gQh', 'gQp', 'gQf', 'gap', 'gapGo', 'jy0', 'jyP', 'jtk', 'jbP', 'gaT', 'gaP', 'tkB', 'qeX', 'qeY', 'qeT', 'qeW', 'qeP', 'qeAx', 'qeAy', 'bpK', 'bpP', 'gtR', 'gtO', 'gtK', 'gtX', 'gtY', 'vlx', 'vly', 'raX', 'raT', 'raK', 'esT', 'esX', 'esY', 'slipS', 'engaged', 'reach', 'cx', 'sideTo', 'sx', 'sy', 'gs', 'fetchBall', 'fetched', 'downMiss', 'cPlan', 'cpRoll', 'cpAx', 'cpAy', 'cpPid', 'ohK', 'ohD', 'ohT', 'evx', 'evy', 'evAt', 'scrRoll', 'isPasser', 'screenStay', 'pulling', 'released',
   'pullHold', 'runWin', 'runPush', 'runDrive', 'runWhP', 'runFastP', 'runE', 'ranPid', 'ranYd', 'cy', 'stride', 'overShoulder', 'tipArms', 'tipK', 'sprPid', 'sprVy', 'sprVx', 'mpx', 'mpy', 'mvx', 'mvy', 'stLoop', 'stCrash',
   'countered', 'helped', 'tryAt', 'olHit', 'chaseKey', 'stuntHold', 'chip', 'pPid', 'pC', 'pAx', 'pAy', 'pHd', 'hy', 'hipOn', 'qbRead', 'paBiteUntil', 'rType', 'hipT',
-  'hsy', 'wrAt', 'lockedTo', 'userJump', 'passX0', 'pancakeTried', 'pancakeAt', 'missK', 'settling', 'stopT', 'jamFightOn', 'handfight', 'rbl', 'rbp', 'coast', 'assign',
+  'hsy', 'wrAt', 'lockedTo', 'userJump', 'passX0', 'pancakeTried', 'pancakeAt', 'missK', 'settling', 'jamFightOn', 'handfight', 'rbl', 'rbp', 'coast', 'assign',
   'bt', 'breakFx', 'sealK', 'engAt', 'move', '__miss', 'diveRolled', 'divePick', 'paWait', 'hipAt', 'catchStyle', 'lieT', 'fightOn', 'eyes', 'recoverUntil', 'jumpPress',
   'divePress', 'jumpQ', 'toe', 'tackling', 'stiff', 'cradle', 'cock', 'etPid', 'etx', 'ety', 'engagedAtThrow', 'batRolled', 'leapBat', 'freezeUntil', 'driveY0',
   'driveAway', 'rblAdj', 'angleErr', 'mom', 'hx', 'tkStyle', 'resolved', 'blockers', 'clipMate', 'whiffed', 'blockUntil', 'blockMove', 'helpRoll', 'upAfter', 'hitStick',
@@ -128,6 +128,8 @@ function startersOf(team) {
 // game.blowout = the resting team, game.restShare[name] = share of regulation played when he sat (a simmed game's condition cost, playShareK).
 const blowoutOn = () => !!game && !tut && !exhibition && !(oo && oo.cfg) && !ONL.on && !(typeof CO !== 'undefined' && CO);   // (reset runs once at load, before 15-coldopen defines CO)
 const gameShare = () => ((Math.min(game.quarter, 4) - 1) * QUARTER_SECS + QUARTER_SECS - game.secs) / (4 * QUARTER_SECS);
+// (a Career's own player never rests: his snaps are the game, and a rest only left drives he watched live with nobody to play. 17 loads later than reset's first run)
+const restKeep = s => typeof pcrOn === 'function' && pcrOn() && s === pcrMe();
 function blowoutTick() {   // true = starters just came out
   if (!blowoutOn()) return false;
   const lead = game.blue - game.red, m = Math.abs(lead), up = lead > 0 ? MATCH.you : MATCH.opp;
@@ -137,7 +139,7 @@ function blowoutTick() {   // true = starters just came out
   const S = startersOf(up), R = ROSTER[up] || [], el = gameShare(), sh = game.restShare || (game.restShare = {});
   let n = 0;
   for (const g of BLOWOUT.groups) {
-    const st = R.filter(s => S.has(s) && s.group === g && !isOut(s)), bk = R.filter(s => !S.has(s) && s.group === g && !isOut(s)).length;
+    const st = R.filter(s => S.has(s) && s.group === g && !isOut(s) && !restKeep(s)), bk = R.filter(s => !S.has(s) && s.group === g && !isOut(s)).length;
     for (const s of st.slice(0, bk)) { s.restGame = true; sh[s.name] = el; n++; }
   }
   if (n) game.blowout = up;
@@ -681,19 +683,19 @@ function pstTackle2(d, sack) {
   }
 }
 // a simulated defensive play of theirs: a tackle / sack / pick for one of your starters (a named star first)
-function pstSimDef(flag, made, who) {
-  if (tut) return;
+function pstSimDef(flag, made, who) {   // -> the man who has the ball after a pick / fumble / strip (a defensive TD's scorer), else null
+  if (tut) return null;
   const st = startersOf(MATCH.you), D = (ROSTER[MATCH.you] || []).filter(p => st.has(p) && !OFF_GROUPS.includes(p.group) && !isOut(p));
-  if (!D.length) return;
+  if (!D.length) return null;
   const w = { tk: { LB: 3, S: 2, DL: 1.5, CB: 1.5 }, sk: { DL: 3, LB: 1.5, CB: 0.2, S: 0.2 }, ic: { CB: 3, S: 3, LB: 1, DL: 0 } };
   const choose = k => { const ws = D.map(p => w[k][p.group] || 0), t = ws.reduce((a, b) => a + b, 0); if (!t) return null; let r = Math.random() * t; return D.find((p, i) => (r -= ws[i]) < 0) || D[0]; };
   const named = who && D.find(p => p === who);
   const give = (k, p) => { const g = p && pstRec(p); if (g) g[k]++; };
   const rnd = Math.random, extra = (k, n = 1) => give(k, choose('tk'));
   for (const p of D) { const e = pstRec(p); if (e) { e.sn++; if (p.group === 'DL') e.prn++; else e.cs++; } }
-  if (flag === 'sack' || flag === 'strip') { const p = named || choose('sk'); give('sk', p); give('tk', p); give('prw', p); give('tfl', p); if (p && p.group !== 'DL') give('bs', p); if (flag === 'strip') give('ff', p); }
-  else if (flag === 'int') { const p = named || choose('ic'); give('ic', p); give('pd', p); const g = p && pstRec(p); if (g) g.icy += Math.round(rnd() * 25); }
-  else if (flag === 'fumble' || flag === 'fumblekept') { const p = named || choose('tk'); give('tk', p); if (flag === 'fumble') { give('ff', p); extra('fr'); } }
+  if (flag === 'sack' || flag === 'strip') { const p = named || choose('sk'); give('sk', p); give('tk', p); give('prw', p); give('tfl', p); if (p && p.group !== 'DL') give('bs', p); if (flag === 'strip') { give('ff', p); return p; } }
+  else if (flag === 'int') { const p = named || choose('ic'); give('ic', p); give('pd', p); const g = p && pstRec(p); if (g) g.icy += Math.round(rnd() * 25); return p; }
+  else if (flag === 'fumble' || flag === 'fumblekept') { const p = named || choose('tk'); give('tk', p); if (flag === 'fumble') { give('ff', p); const f = choose('tk'); give('fr', f); return f; } }
   else if (made) {
     const p = named || choose('tk'); give('tk', p);
     if (rnd() < 0.55) extra('ta');
@@ -702,6 +704,7 @@ function pstSimDef(flag, made, who) {
     if (rnd() < 0.3) give('rs', p);
     if (rnd() < 0.12) extra('hu');
   } else if (rnd() < 0.18) extra('pd');
+  return null;
 }
 // a simulated kick of yours (simStat, the auto-kicked try): your kicker's line
 function pstSimKick(k, good, team) { if (tut) return; const K = kickerFor(team || MATCH.you), g = K && K.name ? pstRec(K) : null; if (!g) return; if (k === 'fg') { g.fa++; if (good) g.fg++; } else { g.xa++; if (good) g.xp++; } }
@@ -1559,7 +1562,7 @@ function newGame() {
   if (rec && rec.replaying) endReplay();   // (RESET GAME mid-replay: the tape's teams go back first)
   kitHold = false;
   if (twoP && twoP.flipped) flipSides();   // (quit mid-game: back to Player 1's side first)
-  twoP = exhibition && exhibition.two && !tut ? { flipped: false, to: 3, def: !SETTINGS.simDefense && !simDefLocked() } : (simMode === 'offense' || (!simDefOn() && simMode !== 'defense')) && !tut ? { flipped: false, to: 3, ai: true, simO: simMode === 'offense' } : null;   // (def: the other player defends live, IJKL / U / O, unless the settings' SIM DEFENSE is on; ai: you play their drives on defense)
+  twoP = exhibition && exhibition.two && !tut ? { flipped: false, to: 3, def: !SETTINGS.simDefense && !simDefLocked() } : (simMode === 'offense' || (!simDefOn() && simMode !== 'defense')) && !tut ? { flipped: false, to: 3, ai: true, simO: simMode === 'offense' || pcrSimOff() } : null;   // (def: the other player defends live, IJKL / U / O, unless the settings' SIM DEFENSE is on; ai: you play their drives on defense)
   sideCheck('newGame');
   moveWear = { juke: 1, spin: 1, truck: 1, stiff: 1 }; lastMove = null; moveStreak = 0;
   SA_GAME = {};   // (stiff-arm wins this game, per runner: smart tacklers adapt, see saAdapt)
@@ -3064,6 +3067,7 @@ function applyPlayCfg(c) {
 function audible() {
   runQ = 0;   // (a new look: a waiting hand-off click is forgotten)
   if (state !== 'pre' || audiblesLeft <= 0 || audibleLocked() || fmBusy()) return;
+  if (pcrOn()) pcrFirst('aud');   // (a Career QB's first audible: its note waits for the next menu)
   audiblesLeft--;
   for (const s of sides) s.recs.forEach((r, i) => { if (r !== rb && !r.isTE) r.x = los - (i ? 1.2 : 0.8) * YD; });
   const moved = audibleFormation();
@@ -3098,6 +3102,7 @@ function snap(run = false) {
   if (game.secs <= 0 && patMode === null && !tut && !game.over) { checkQuarterEnd(); if (game.pendingQuarter || game.over) return; }
   if (preSnap && !tut && !exhibition) { preSnap.game.timeouts = game.timeouts; preSnap.play = playCfg(); }   // (the call as it stands at the snap: audibles, hot routes)
   annSnap();   // (the announcers: cleared at the snap)
+  goalToast = null;   // (a finished goal's plaque goes as the next play starts)
   achSnap();   // (difficulty stickers: the lowest preset step any snap of this game was on)
   if (state === 'pre' && patMode === null && flagPreSnap()) return;   // (a false start / offside: dead ball, no play)
   state = 'drop';

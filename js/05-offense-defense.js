@@ -89,7 +89,7 @@ const REL = {
   smart: { base: 0.3, per: 0.09, min: 0.1, max: 0.95 },   // odds he picks a release that suits the look: base + per x (awareness - 9)
   fit: 1.25,                 // among those he leans to the one that suits him: weight x fit per rating point over 9
   cleanStumble: 0.5,         // x the odds a cleanly beaten press man also stumbles
-  win: 2.3, hold: -0.6, noise: 2.5, base: 0, body: 1,   // roll (body = x log(jamBody): size / strength edge): base + receiver total - press total + noise (points over each one's position average); over win = clean, over hold = delayed, else jammed
+  win: 2.9, hold: -0.6, noise: 2.5, base: 0, body: 1,   // roll (body = x log(jamBody): size / strength edge): base + receiver total - press total + noise (points over each one's position average); over win = clean, over hold = delayed, else jammed
   good: 1, poor: -1.5,       // a release that suits the look / a poor one for it
   read: 12, readPen: 1.5,    // a man with this much COVERAGE reads fakes (jab / stutter / rocker / diamond)
   weakPress: 6,              // a speed release beats a man whose press (str + cov average) is under this outright
@@ -101,7 +101,43 @@ const REL = {
   freeAccel: 1.15,           // free release: x accel off the line
   zoneJam: 0.35,             // a zone defender at the line lands his jam this x as often on a man who picked the right release
   call: false,               // callouts on a clean release vs press
+  firstStep: 1.5,            // First Step STAR FACTOR: + to his release roll vs press
+  // repertoire: the relQ a man needs to know a release (unlisted = everyone knows it); a look whose releases he doesn't know falls back to these
+  rep: { jab: 0.1, stutter: 0.15, rip: 0.2, club: 0.2, swim: 0.25, swipe: 0.25, jabGo: 0.25, stemBend: 0.25, rub: 0.2, switch: 0.2, slip: 0.3, hop: 0.3, bang: 0.3,
+         rocker: 0.35, pushPull: 0.35, crossFace: 0.4, hesi: 0.45, shake: 0.45, dblSwipe: 0.5, diamond: 0.52 },
+  repFall: { press: 'speed', other: 'free' },
+  sig: 2.5,                  // his signature release (a hash of his name among the ones he knows): x weight when it suits the look
 };
+// release looks (looks only): the lower body plays the footwork, the upper body what is really in front of him, both decided in relStep
+const REL_ANIM = {
+  handYd: 1.6,               // yd: the press man's hands can be on him (hand work shows only then)
+  ease: 0.12,                // s an upper-body channel (hands there / a man watching) takes to ease in or out
+  late: 0.35,                // share of a step a poor releaser's hands come late (x (1 - relQ))
+  fakeAlone: 0.35,           // a fake's body sell with nobody watching him, x
+  qPer: 0.22, qMix: [0.4, 0.3, 0.3],   // relQ = 0.5 + qPer x (agility, strength, awareness z-scores mixed by qMix), 0-1
+  amp: [0.6, 1.15],          // body sell x at relQ 0 / 1
+  snap: [1.35, 0.75],        // pose time warp (k ^ this) at relQ 0 / 1: poor = slow into it, good = snaps into it
+  wide: [1.3, 0.95],         // leg spread x at relQ 0 / 1 (poor = wide, choppy steps)
+  jamT: 0.55,                // s the receiver's knocked-back look after a jam lands
+  turnD: 1.5,                // a clean win this far past REL.win turns the press man all the way around
+  spar: 0.6,                 // s both men's spar look on a delayed release
+  pump: [[2, -9, 1.35, 0.9], [-1, -10.5, 1.55, 0.9]],   // arms the hand work eases out of / into (close to the running arms)
+  glance: { every: 2.6, share: 0.22, yaw: 0.5 },   // pre-snap: a look at the press man every s, for this share of it, this far round (rad)
+};
+const relQ = r => Math.max(0, Math.min(1, 0.5 + REL_ANIM.qPer * (REL_ANIM.qMix[0] * rz(r, 'agi') + REL_ANIM.qMix[1] * rz(r, 'str') + REL_ANIM.qMix[2] * rz(r, 'awr'))));
+const relQAt = (at, grp) => { const A = RATING_AVG[grp], z = a => at && A && at[a] != null ? (at[a] - A[a]) / RATING.spread : 0;   // (relQ from a roster entry's ratings: the card, the signature)
+  return Math.max(0, Math.min(1, 0.5 + REL_ANIM.qPer * (REL_ANIM.qMix[0] * z('agi') + REL_ANIM.qMix[1] * z('str') + REL_ANIM.qMix[2] * z('awr')))); };
+const relKnows = (n, q) => !(REL.rep[n] > q);
+const REL_SIG_POOL = ['jabGo', 'rip', 'swim', 'club', 'crossFace', 'stutter', 'rocker', 'slip', 'diamond', 'hesi', 'swipe', 'dblSwipe', 'pushPull', 'hop', 'shake', 'stemBend'];
+function relSig(name, at, grp) {   // his signature release: a hash of his name among the releases his ratings know (null = no name / none known)
+  if (!name || (grp !== 'WR' && grp !== 'TE')) return null;
+  const q = relQAt(at, grp); let n = 0;
+  for (let i = 0; i < REL_SIG_POOL.length; i++) if (relKnows(REL_SIG_POOL[i], q)) n++;
+  if (!n) return null;
+  let k = Math.floor(abilHash(name + ':rel') * n);
+  for (let i = 0; i < REL_SIG_POOL.length; i++) if (relKnows(REL_SIG_POOL[i], q) && k-- === 0) return REL_SIG_POOL[i];
+  return null;
+}
 const REL_MOVES = {
   speed:     { type: 'speed', name: 'SPEED RELEASE', steps: [[0.42, 1, 0.45, 1.05, 'burst', 1]] },
   quick:     { type: 'speed', name: 'QUICK RELEASE', steps: [[0.25, 1, 0.3, 1.05, 'burst', 1]] },
@@ -120,17 +156,30 @@ const REL_MOVES = {
   climb:     { type: 'free', steps: [[0.45, 1, 0.25, 1, 'burst']] },             // zone release: an angle to his landmark
   chip:      { type: 'free', steps: [[0.35, 0.8, 0.7, 0.95, 'burst']] },         // widen / tighten around a backer's chip
   stack:     { type: 'free', steps: [[0.4, 0.9, 0.6, 1, 'burst']] },             // the back man of a stack goes opposite the front one
+  hesi:      { type: 'fake', name: 'HESITATION', slow: true, steps: [[0.22, 0.1, 0, 0.15, 'hesi', 1], [0.3, 1, 0.35, 1.06, 'burst']] },   // dead stop off the line, then gone
+  swipe:     { type: 'hands', name: 'SWIPE RELEASE', steps: [[0.12, 0.6, 0.3, 0.6, 'hands'], [0.28, 1, 0.5, 0.92, 'swipe', 1]] },     // the near hand chops his hands down
+  dblSwipe:  { type: 'hands', name: 'DOUBLE SWIPE', steps: [[0.12, 0.6, 0.3, 0.6, 'hands'], [0.15, 0.6, 0.4, 0.7, 'swipe'], [0.26, 1, 0.5, 0.9, 'swipe2', 1]] },
+  pushPull:  { type: 'hands', name: 'PUSH-PULL', steps: [[0.18, 0.5, 0.1, 0.5, 'push'], [0.26, 1, 0.7, 0.95, 'pull', 1]] },        // lean into him, then yank past
+  hop:       { type: 'fake', name: 'HOP RELEASE', steps: [[0.2, 0.15, 0, 0.3, 'hop', 1], [0.3, 1, 0.45, 1.02, 'burst']] },          // a two-foot reset of his feet, then a side
+  shake:     { type: 'fake', name: 'SHAKE RELEASE', steps: [[0.12, 0.25, -1, 0.65, 'jab'], [0.12, 0.25, 1, 0.65, 'jab', 1], [0.3, 1, 0.5, 0.98, 'burst']] },   // a quick jab-jab-go
+  stemBend:  { type: 'free', steps: [[0.3, 1, 0.55, 1.02, 'bend'], [0.2, 1, -0.15, 1.02, 'burst']] },   // off coverage: angle at his leverage, then straighten
+  arc:       { type: 'free', steps: [[0.5, 0.6, 1, 0.95, 'burst']] },             // a TE's wide loop round the end
+  flex:      { type: 'free', steps: [[0.4, 0.9, 0.5, 1, 'burst']] },              // a TE's flex release into the seam
+  bang:      { type: 'free', steps: [[0.25, 0.4, -0.3, 0.55, 'chipHit'], [0.35, 1, 0.4, 0.95, 'burst']] },   // a TE chips the end, then releases
+  rub:       { type: 'free', steps: [[0.4, 0.85, -0.7, 0.98, 'burst']] },         // bunch / stack: cross under the teammate
+  switch:    { type: 'free', steps: [[0.42, 0.9, 0.75, 1, 'burst']] },            // bunch / stack: swap sides with him
 };
 // the look -> every release he might try, the right ones, the poor ones (PDF 5); L = release side (+1 inside, -1 outside, 0 = his route's way)
-const REL_PRESS = ['speed', 'jab', 'jabGo', 'stutter', 'rocker', 'swim', 'rip', 'club', 'slip', 'crossFace', 'diamond'];
+const REL_PRESS = ['speed', 'jab', 'jabGo', 'stutter', 'rocker', 'swim', 'rip', 'club', 'slip', 'crossFace', 'diamond', 'hesi', 'swipe', 'dblSwipe', 'pushPull', 'hop', 'shake'];
 const REL_LOOK = {
-  pressIn:  { all: REL_PRESS, good: ['jabGo', 'rip', 'swim', 'speed'], poor: ['slip', 'stutter'], L: -1 },
-  pressOut: { all: REL_PRESS, good: ['crossFace', 'jab', 'speed'], poor: ['rip'], L: 1 },
-  pressSq:  { all: REL_PRESS, good: ['stutter', 'rocker', 'swim', 'club', 'diamond'], poor: ['speed'], L: 0 },
-  off:      { all: ['free', 'attack', 'speed', 'jab', 'stutter', 'swim', 'rip'], good: ['free', 'attack'], poor: ['swim', 'rip', 'club'], L: 0 },
+  pressIn:  { all: REL_PRESS, good: ['jabGo', 'rip', 'swim', 'speed', 'swipe', 'shake'], poor: ['slip', 'stutter', 'hop'], L: -1 },
+  pressOut: { all: REL_PRESS, good: ['crossFace', 'jab', 'speed', 'swipe', 'pushPull'], poor: ['rip'], L: 1 },
+  pressSq:  { all: REL_PRESS, good: ['stutter', 'rocker', 'swim', 'club', 'diamond', 'hesi', 'hop', 'dblSwipe'], poor: ['speed'], L: 0 },
+  off:      { all: ['free', 'attack', 'speed', 'jab', 'stutter', 'swim', 'rip', 'stemBend', 'hesi'], good: ['free', 'attack', 'stemBend'], poor: ['swim', 'rip', 'club'], L: 0 },
   zone:     { all: ['climb', 'free', 'speed', 'jab', 'stutter', 'rocker'], good: ['climb', 'free'], poor: ['jab', 'stutter', 'rocker', 'diamond'], L: 0 },
   chip:     { all: ['chip', 'climb', 'free'], good: ['chip'], poor: ['free'], L: 0 },
-  stack:    { all: ['stack', 'free', 'climb'], good: ['stack'], poor: [], L: 0 },
+  stack:    { all: ['stack', 'free', 'climb', 'rub', 'switch'], good: ['stack', 'rub', 'switch'], poor: [], L: 0 },
+  te:       { all: ['arc', 'flex', 'bang', 'climb', 'free'], good: ['arc', 'flex', 'bang'], poor: ['free'], L: 0 },   // a TE off the line with no press man and no backer to chip
 };
 // top of the route (PDF 3)
 const TOP = {
@@ -158,12 +207,12 @@ const SELL = {
 };
 // release / top-of-route poses (sprite space, +x = the way he faces; L = world-y side): R lean, tx/ty shift, sx/sy squash, legs, arms [sx, sy, a, bend]
 const REL_POSE = {
-  burst:    k => ({ R: 0.3 * (1 - 0.4 * k) }),
+  burst:    k => ({ R: 0.3 * (1 - 0.4 * k) + 0.12 * (1 - smooth01(Math.min(1, k * 3))), ty: 1.4 * (1 - smooth01(Math.min(1, k * 2.5))) }),   // (a low drive step out of the stance, then the lean of the sprint)
   jab:      (k, L) => ({ R: 0.1, ty: 1.3 * L * Math.sin(Math.PI * k), sy: 0.95, legs: [[-3, 0.2, 0.25], [5, -0.75, 0.5]] }),
-  stutter:  () => ({ R: 0.12, ty: 1 }),
+  stutter:  k => { const c = Math.sin(Math.PI * 8 * k); return { R: 0.12, ty: 1 + 0.4 * Math.abs(c), legs: [[-2.5, 0.15 + 0.3 * c, 0.35], [2.5, -0.15 - 0.3 * c, 0.35]] }; },   // (chopping feet in place)
   rock:     k => ({ R: -0.22 * Math.sin(Math.PI * Math.min(1, k * 1.3)), tx: -1.5 * Math.sin(Math.PI * k), legs: [[-5, 0.55, 0.35], [2.5, -0.15, 0.1]] }),
-  hands:    () => ({ R: 0.16 }),
-  swim:     () => ({ R: 0.2 }),
+  hands:    () => ({ R: 0.16, ty: 0.8, legs: [[-3.5, 0.3, 0.3], [3, -0.35, 0.35]], arms: [[2, -10, -0.2, 1.1], [-1, -10.5, -0.1, 1.1]] }),   // (feet set, both hands up in front ready for his)
+  swim:     k => ({ R: 0.2 + 0.1 * Math.sin(Math.PI * k), arms: [[2, -10.5, -0.6 - 1.8 * smooth01(Math.min(1, k * 1.6)), 0.5], [-1, -10, 0.25 + 0.5 * smooth01(Math.min(1, k * 2)), 0.8]] }),   // (the near arm over the top of his, the far hand presses his arm down)
   rip:      k => ({ R: 0.38, sy: 0.93, arms: [[2, -9, 1.3 - 2.8 * smooth01(Math.min(1, k * 1.5)), -0.35], [-1, -10.5, 2.3, 0.5]] }),
   club:     k => ({ R: 0.22, arms: [[-1, -10.5, -1.4 + 2.6 * smooth01(Math.min(1, k * 1.8)), 0.3], [2, -9, 0.5, -0.4]] }),
   slip:     (k, L) => ({ R: 0.06, sx: 0.78, ty: 0.8 * L, legs: [[-4, 0.35, 0.15], [4, -0.35, 0.15]] }),
@@ -177,22 +226,113 @@ const REL_POSE = {
   pop:      k => ({ R: 0.1, arms: [[2, -10, 0.6 - 0.8 * Math.sin(Math.PI * Math.min(1, k * 1.6)), 1.3], [-1, -10.5, 1.6, 0.6]] }),
   push:     k => ({ R: 0.22 * smooth01(Math.min(1, k * 2)), arms: [[2, -10, -0.15, 0.05 + 1.1 * (1 - smooth01(Math.min(1, k * 2.5)))], [-1, -10.5, 1.4, 0.6]] }),
   reroute:  (k, L) => ({ R: 0.2, sx: 0.9, ty: 0.9 * L, legs: [[-4, 0.4, 0.2], [3, -0.4, 0.2]], arms: [[2, -10, -0.4, 0.9], [-1, -10.5, -0.2, 0.9]] }),
+  // a cover man's (relDecide's jam results for every press man, a Career defensive back's hands, rrTick's bite): jamTwo = both hands punched into the chest, jamOne = one stiff
+  // hand on the shoulder steering him wide, jamMiss = lunged past him at air, spar = forearms sparring at the top of the route, tug = a fist on the jersey (the flag's look),
+  // beaten = one arm reaching back, a half stumble, then the head down into the sprint
+  jamTwo:   k => ({ R: 0.24 * smooth01(Math.min(1, k * 2.5)), arms: [[2, -10, -0.1, 0.05 + 1.1 * (1 - smooth01(Math.min(1, k * 3)))], [-1, -10.5, -0.05, 0.05 + 1.1 * (1 - smooth01(Math.min(1, k * 3)))]] }),
+  jamOne:   (k, L) => ({ R: 0.16, ty: 0.6 * L, arms: [[2, -10.5, -0.35, 0.1 + 0.9 * (1 - smooth01(Math.min(1, k * 3)))], [-1, -10.5, 1.4, 0.6]] }),
+  jamMiss:  (k, L) => ({ R: 0.42 * Math.sin(Math.PI * Math.min(1, k * 1.2)), tx: 2 * Math.sin(Math.PI * k), ty: 1.2 * L, sy: 0.94, arms: [[2, -9, -0.25, 0.25], [-1, -10.5, -0.35, 0.3]], legs: [[5, -0.6, 0.35], [-4, 0.45, 0.3]] }),
+  spar:     k => ({ R: 0.12, arms: [[2, -10, 0.5 - 0.9 * Math.sin(Math.PI * Math.min(1, k * 2)), 1.2], [-1, -10.5, 0.5 - 0.9 * Math.sin(Math.PI * Math.min(1, Math.max(0, k * 2 - 0.6))), 1.2]] }),
+  tug:      k => ({ R: -0.14 * Math.sin(Math.PI * Math.min(1, k * 1.5)), tx: -0.8 * Math.sin(Math.PI * k), arms: [[2, -9.5, -0.3 + 0.5 * smooth01(Math.min(1, k * 2)), 0.9], [-1, -10.5, 1.3, 0.6]] }),
+  hesi:     k => ({ R: -0.06 + 0.1 * smooth01(Math.max(0, k * 1.5 - 0.5)), ty: 1.8 * Math.sin(Math.PI * Math.min(1, k * 1.2)), sy: 0.95, legs: [[-4.5, 0.45, 0.45], [4, -0.5, 0.45]] }),   // (sinks and freezes, then leans out of it)
+  swipe:    k => ({ R: 0.14, arms: [[2, -10.5, -1.1 + 2.5 * smooth01(Math.min(1, k * 2.2)), 0.45], [-1, -10.5, 0.4, 0.8]] }),   // (the near forearm chops down across his hands)
+  swipe2:   k => ({ R: 0.18, arms: [[2, -9, 1.2, 0.6], [-1, -10.5, -1.1 + 2.5 * smooth01(Math.min(1, k * 2.2)), 0.45]] }),     // (then the far one)
+  pull:     (k, L) => ({ R: 0.36 * smooth01(Math.min(1, k * 2)), ty: 0.9 * L * smooth01(k), arms: [[2, -10, -0.2 + 1.7 * smooth01(Math.min(1, k * 1.8)), 0.4], [-1, -10.5, 1.2, 0.7]] }),   // (yanks his hand off and leans past)
+  hop:      k => ({ ty: -2.2 * Math.sin(Math.PI * k), R: 0.05, legs: [[-2, 0.25 + 0.35 * Math.sin(Math.PI * k), 0.9 * Math.sin(Math.PI * k)], [2, 0.15 + 0.35 * Math.sin(Math.PI * k), 0.9 * Math.sin(Math.PI * k)]] }),   // (both feet off, tucked, and down set)
+  bend:     (k, L) => ({ R: 0.26, ty: 0.7 * L * Math.sin(Math.PI * k) }),   // (leaning into the angle at his leverage)
+  chipHit:  k => ({ R: 0.28 * Math.sin(Math.PI * Math.min(1, k * 1.3)), sx: 0.92, arms: [[2, -10, -0.1, 0.4 + 0.7 * (1 - smooth01(Math.min(1, k * 2.5)))], [-1, -10.5, 0, 0.9]] }),   // (a shoulder and a pop into the end)
+  // the receiver knocked back by a jam: popped upright, shoulders turned, the back foot catches him (the hand fight draws his arms)
+  jammed:   (k, L) => ({ R: -0.3 * Math.sin(Math.PI * Math.min(1, k * 1.6)), tx: -1.5 * Math.sin(Math.PI * k), ty: 0.8 * L * Math.sin(Math.PI * k), sx: 1 - 0.18 * Math.sin(Math.PI * k), legs: [[-5, 0.5, 0.4], [3, -0.2, 0.3]] }),
+  // a press man beaten clean: hips opened the wrong way then flipped, or turned all the way round to chase
+  hipsWrong: (k, L) => ({ R: 0.18 * Math.sin(Math.PI * Math.min(1, k * 1.4)), sx: 1 - 0.2 * Math.sin(Math.PI * k), ty: 1 * L * Math.sin(Math.PI * k), legs: [[4, -0.5, 0.3], [-3, 0.6, 0.35]], arms: [[2, -9.5, 0.4, 0.5], [-1, -10.5, 1.3, 0.6]] }),
+  turned:   k => ({ R: 0.2 * Math.sin(Math.PI * k), tw: Math.cos(Math.PI * Math.sin(Math.PI * k)), arms: [[2, -10, -0.5 + 0.6 * k, 0.3], [-1, -10.5, 1.3, 0.6]] }),
+  beaten:   k => ({ R: k < 0.5 ? -0.18 * Math.sin(Math.PI * k * 2) : 0.34 * smooth01((k - 0.5) * 2), tx: -1 * Math.sin(Math.PI * Math.min(1, k * 2)), arms: [[2, -10, -0.6 + 0.4 * k, 0.2], [-1, -10.5, 1.4, 0.6]] }),
 };
 const rpt = (p, a) => (p && p.grp && RATING_AVG[p.grp] && RATING_AVG[p.grp][a] != null ? RATING_AVG[p.grp][a] : 9) + rz(p, a) * RATING.spread;   // rating points (1-15 scale)
 const sellK = r => Math.max(SELL.min, Math.min(SELL.max, rm(r, 'agi', SELL.agi) * rm(r, 'awr', SELL.awr) * rm(r, 'spd', SELL.spd) * (xfOn(r, 'stepAhead') ? SELL.xf : 1)) * (xfOn(r, 'doubleDutch') ? ABIL_FX.doubleDutch : 1));   // (Double Dutch: every DB bites on his first move)
 const setRelFx = (r, kind, dur, L = 0) => { r.relFx = { kind, t: clock, dur, L }; };
 const coverMan = (r, yd) => back7.find(d => d.man === r && !d.action && !d.blitz) || back7.filter(d => !d.blitz && !d.action && dist(d, r) < yd * YD).sort((a, b) => dist(a, r) - dist(b, r))[0];
-const REL_ARM_NEAR = 3 * YD;   // a release only throws its arms (swipe / rip / club) with a defender this close to hit them off
+const REL_ARM_NEAR = 3 * YD;   // a contact look's arms / a fake's full sell need an opponent this close
+// the upper body's channels (hands on him / a man watching him) are 0 / 1 targets switched in the step at an age of the look (ht / wt, s after f.t, so a replay's
+// shifted t keeps them), eased over REL_ANIM.ease from the weight they had when they switched (h0 / w0)
+const relChan = (a, t0, v0, age) => a == null ? 0 : v0 + (a - v0) * smooth01((age - t0) / REL_ANIM.ease);
+const REL_FAKE = { jab: 1, stutter: 1, rock: 1, slip: 1, hesi: 1, hop: 1 };   // (body fakes: sold only as hard as someone is there to sell them to)
+function relFoe(p) {   // an opponent close enough for a contact look's arms
+  const A = p.team === 'def' ? recs : back7, r2 = REL_ARM_NEAR * REL_ARM_NEAR;
+  for (let i = 0; i < A.length; i++) { const o = A[i], dx = o.x - p.x, dy = o.y - p.y; if (dx * dx + dy * dy < r2) return true; }
+  return false;
+}
 function relPose(p, ac) {
   const f = p.relFx, P = f && REL_POSE[f.kind];
   if (!P || p.action || p.hasBall) return null;
   const age = ac - f.t;
   if (age < 0 || age > f.dur) return null;
-  const e = Math.min(0.07, f.dur / 3), w = smooth01(age / e) * (1 - smooth01((age - f.dur + e) / e));
-  const q = P(age / f.dur, f.L || 0);
-  const foe = back7.some(d => Math.hypot(d.x - p.x, d.y - p.y) < REL_ARM_NEAR);   // (nobody to swipe at: the body fake stays, the arms don't)
-  return { R: (q.R || 0) * w, tx: (q.tx || 0) * w, ty: (q.ty || 0) * w, sx: 1 + ((q.sx || 1) - 1) * w, sy: 1 + ((q.sy || 1) - 1) * w, tw: null,
-           legs: w > 0.35 ? q.legs : null, arms: w > 0.2 && foe ? q.arms : null };
+  const A = REL_ANIM, e = Math.min(0.07, f.dur / 3), w = smooth01(age / e) * (1 - smooth01((age - f.dur + e) / e));
+  const rl = !!f.rl, qq = f.q == null ? 0.5 : f.q;
+  const k0 = age / f.dur, q = P(rl ? Math.pow(k0, A.snap[0] + (A.snap[1] - A.snap[0]) * qq) : k0, f.L || 0);
+  let amp = 1, hw = 0, arms = q.arms, legs = w > 0.35 ? q.legs : null;
+  if (rl) {   // (a release step: sharper by relQ, fakes sold to whoever is watching, hand work only on hands that are there)
+    amp = A.amp[0] + (A.amp[1] - A.amp[0]) * qq;
+    if (REL_FAKE[f.kind]) amp *= A.fakeAlone + (1 - A.fakeAlone) * relChan(f.wa, f.wt, f.w0, age);
+    hw = relChan(f.ha, f.ht + (f.ha ? A.late * (1 - qq) * f.dur : 0), f.h0, age);
+    if (f.sp) arms = REL_POSE.spar(k0).arms;
+  } else if (arms) hw = relFoe(p) ? 1 : 0;
+  const o = p.__relPq || (p.__relPq = { R: 0, tx: 0, ty: 0, sx: 1, sy: 1, tw: null, legs: null, arms: null, la: [[0, 0, 0], [0, 0, 0]], aa: [[0, 0, 0, 0], [0, 0, 0, 0]] });
+  const wa = w * amp;
+  o.R = (q.R || 0) * wa; o.tx = (q.tx || 0) * wa; o.ty = (q.ty || 0) * wa; o.sx = 1 + ((q.sx || 1) - 1) * wa; o.sy = 1 + ((q.sy || 1) - 1) * wa;
+  o.tw = q.tw == null ? null : 1 + (q.tw - 1) * w;
+  if (legs && rl) {   // (a poor releaser's steps are wide and choppy)
+    const sp = A.wide[0] + (A.wide[1] - A.wide[0]) * qq, la = o.la;
+    for (let i = 0; i < 2; i++) { la[i][0] = legs[i][0] * sp; la[i][1] = legs[i][1] * Math.min(1.2, amp); la[i][2] = legs[i][2]; }
+    legs = la;
+  }
+  o.legs = legs;
+  if (!arms || w <= 0.2 || hw <= 0.05) o.arms = null;
+  else if (!rl) o.arms = arms;
+  else {   // (eased out of / into the running arms)
+    const aa = o.aa, pm = A.pump;
+    for (let i = 0; i < 2; i++) for (let j = 0; j < 4; j++) aa[i][j] = pm[i][j] + (arms[i][j] - pm[i][j]) * hw;
+    o.arms = aa;
+  }
+  return o;
+}
+// a footwork step's look: the upper-body channels carry on from the step before
+function relFxStep(r, R, st) {
+  const o = r.relFx; setRelFx(r, st[4], st[0], Math.sign(st[2] * R.L * R.inS));
+  const f = r.relFx; f.rl = 1; f.q = R.q == null ? 0.5 : R.q;
+  if (o && o.rl) { const d = o.t - f.t; f.ha = o.ha; f.ht = o.ht + d; f.h0 = o.h0; f.wa = o.wa; f.wt = o.wt + d; f.w0 = o.w0; f.sp = o.sp; }
+  else { f.ha = 0; f.ht = -9; f.h0 = 0; f.wa = 0; f.wt = -9; f.w0 = 0; f.sp = 0; }
+}
+// hands on him: the press man in reach before the roll, while his jam look plays, through a delayed release's hand fight, or a chipping backer
+function relHands(r, R) {
+  const d = R.d; if (!d) return false;
+  if (r.jamFightOn) return true;
+  const dx = d.x - r.x, dy = d.y - r.y, h = REL_ANIM.handYd * YD;
+  if (dx * dx + dy * dy > h * h) return false;
+  if (R.key === 'chip') return true;
+  if (!R.press) return false;
+  const jf = d.relFx;
+  return !R.decided || clock < (d.stickUntil || 0) || (!!jf && (jf.kind === 'jamTwo' || jf.kind === 'jamOne' || jf.kind === 'spar') && clock - jf.t < jf.dur);
+}
+function relWatch(r) {   // a cover man near enough to sell a fake to
+  const r2 = REL_ARM_NEAR * REL_ARM_NEAR;
+  for (let i = 0; i < back7.length; i++) { const d = back7[i]; if (d.blitz) continue; const dx = d.x - r.x, dy = d.y - r.y; if (dx * dx + dy * dy < r2) return true; }
+  return false;
+}
+function relChanTick(r, R) {
+  const f = r.relFx; if (!f || !f.rl) return;
+  const age = clock - f.t, h = relHands(r, R) ? 1 : 0, w = relWatch(r) ? 1 : 0;
+  if (h !== f.ha) { f.h0 = relChan(f.ha, f.ht, f.h0, age); f.ha = h; f.ht = age; }
+  if (w !== f.wa) { f.w0 = relChan(f.wa, f.wt, f.w0, age); f.wa = w; f.wt = age; }
+}
+// pre-snap (looks only): a look at the press man in front of him now and then
+function relGlance(p) {
+  const G = REL_ANIM.glance, bx = REL.pressYd * YL, by = REL.pressYd * YD;
+  let d = null;
+  for (let i = 0; i < back7.length; i++) { const b = back7[i]; if (Math.abs(b.x - p.x) < bx && Math.abs(b.y - p.y) < by) { d = b; break; } }
+  if (!d) return 0;
+  const ph = (lookNow() / 1000 / G.every + (p.num || 0) * 0.37) % 1;
+  return ph > G.share ? 0 : G.yaw * Math.sin(Math.PI * ph / G.share) * (Math.sign(d.y - p.y) || 1);
 }
 const zpt = (p, a) => rz(p, a) * RATING.spread;   // rating points over his position's star average (rolls compare these, so WR and CB scales don't matter)
 const relTotal = (r, m) => {
@@ -214,18 +354,20 @@ function pickRelease(r) {
   else if (back) { key = 'stack'; if (!mate.rel) pickRelease(mate); }
   else if (chipper && (r.isTE || r.pos === 'SLOT')) { key = 'chip'; d = chipper; }
   else key = man ? 'off' : 'zone';
-  const look = REL_LOOK[key], all = [...look.all], good = [...look.good], poor = [...look.poor];
+  if (r.isTE && (key === 'off' || key === 'zone')) key = 'te';
+  const look = REL_LOOK[key], q = relQ(r), all = look.all.filter(n => relKnows(n, q)), good = look.good.filter(n => relKnows(n, q)), poor = [...look.poor];
+  if (!all.length) all.push(press ? REL.repFall.press : REL.repFall.other);
   const quickRoute = (r.path[0][0] - r.x) / YL <= 3.5;
   if (blitz) { if (!all.includes('quick')) all.push('quick'); good.push('quick'); poor.push('stutter', 'diamond', 'rocker'); }
   const smart = Math.max(REL.smart.min, Math.min(REL.smart.max, REL.smart.base + REL.smart.per * (rpt(r, 'awr') - 9)));
-  const okGood = good.filter(n => all.includes(n));
-  const name = Math.random() < smart && okGood.length ? wpick(okGood.map(n => ({ n, w: REL.fit ** (relFitPt(r, REL_MOVES[n]) - 9) }))).n : all[Math.floor(Math.random() * all.length)];
+  const okGood = good.filter(n => all.includes(n)), src = r.src, sig = src ? relSig(src.name, src.at, r.grp) : null;
+  const name = Math.random() < smart && okGood.length ? wpick(okGood.map(n => ({ n, w: REL.fit ** (relFitPt(r, REL_MOVES[n]) - 9) * (n === sig ? REL.sig : 1) }))).n : all[Math.floor(Math.random() * all.length)];
   let L = look.L;
   if (key === 'stack') L = -((mate.rel && mate.rel.L) || 1);
   else if (key === 'chip') L = Math.sign((r.y - chipper.y) * inS) || -1;   // widen or tighten away from him
   else if (!L) { const p1 = r.path[Math.min(1, r.path.length - 1)]; L = Math.sign((p1[1] - r.y) * inS) || (Math.random() < 0.5 ? 1 : -1); }
   const m = REL_MOVES[name];
-  r.rel = { vy: 0, name, m, key, d, L, inS, i: 0, t: 0, done: !m.steps.length, press, good: good.includes(name), poor: poor.includes(name), slow: !!m.slow && (blitz || quickRoute), res: press ? null : 'free', decided: !press };
+  r.rel = { vy: 0, name, m, key, d, L, inS, i: 0, t: 0, done: !m.steps.length, press, good: good.includes(name), poor: poor.includes(name), slow: !!m.slow && (blitz || quickRoute), res: press ? null : 'free', decided: !press, q };
   if (name === 'attack' && d) d.attacked = true;
 }
 // the release roll against press (PDF 6)
@@ -235,32 +377,34 @@ function relDecide(r) {
   if (!R.press || !d || d.jamTried || d.action) { R.res = 'free'; return; }
   const m = R.m, cov = rpt(d, 'cov');
   const prs = 0.5 * zpt(d, 'str') + 0.5 * zpt(d, 'cov') + (abilOn(d, 'jammer') ? REL.bottleneck : abilOn(d, 'strongJam') ? REL.bottleneck * ABIL_FX.strongJamRel : 0) + (abilOn(d, 'copycat') ? REL.bottleneck * ABIL_FX.copycat : 0) + REL.body * Math.log(jamBody(r, d));
-  let tot = pcrRelK(r) + REL.base + relTotal(r, m) + (m.type === 'speed' ? -1 : m.type === 'combo' ? 2 : m.type === 'free' ? 0 : 1) + (R.good ? REL.good : 0) + (R.poor ? REL.poor : 0) - (R.slow ? REL.quick : 0);
+  let tot = pcrRelK(r) + REL.base + (xfOn(r, 'firstStep') ? REL.firstStep : 0) + relTotal(r, m) + (m.type === 'speed' ? -1 : m.type === 'combo' ? 2 : m.type === 'free' ? 0 : 1) + (R.good ? REL.good : 0) + (R.poor ? REL.poor : 0) - (R.slow ? REL.quick : 0);
   if ((m.type === 'fake' || m.type === 'combo') && cov >= REL.read) tot -= REL.readPen;   // a man who reads it isn't fooled by footwork
   const tech = dfxLive() && !udCtl(d) ? jam2Tech(d, r) : null, J = JAM2;   // (JAM2: his technique moves his press score)
-  const diff = m.type === 'speed' && 0.5 * (rpt(d, 'str') + cov) < REL.weakPress ? 99 : tot - (tech ? prs + (tech === 'two' ? J.twoPrs : tech === 'mirror' ? J.mirPrs : J.offPrs) : prs) + (Math.random() * 2 - 1) * REL.noise;
+  const diff = pcrDbJamD(d, R, m.type === 'speed' && 0.5 * (rpt(d, 'str') + cov) < REL.weakPress ? 99 : tot - (tech ? prs + (tech === 'two' ? J.twoPrs : tech === 'mirror' ? J.mirPrs : J.offPrs) : prs) + (Math.random() * 2 - 1) * REL.noise);   // (pcrDbJamD: a Career defensive back's own jam)
   d.jamTried = true;
   if (diff >= REL.win) {
-    R.res = 'clean';
+    R.res = 'clean'; setRelFx(d, diff >= REL.win + REL_ANIM.turnD ? 'turned' : ((d.num | 0) + (runPid | 0)) % 2 ? 'hipsWrong' : 'jamMiss', diff >= REL.win + REL_ANIM.turnD ? 0.6 : 0.5, -R.L * R.inS);   // (the look: turned all the way round on a big win, else lunged past him or hips opened the wrong way)
     d.falseStepUntil = clock + JAM.missStep * REL.beat * (tech === 'two' ? J.two[2] : 1); d.lungeY = -R.L * R.inS;   // lunged at air, toward the fake side
     if (tech === 'two') d.jbP = runPid;   // (JAM2: beat a two-hand jam = he starts the route out of phase)
     if (REL.call) popup(r, m.name, '#7fe3ff', undefined, true);
     if (Math.random() < SELL.stumble * REL.cleanStumble * sellK(r) * cpuDK(d, 'dbStum')) { reelQuiet = true; try { routeStumble(d, r); } finally { reelQuiet = false; } }   // (a clean release can leave the press man stumbling)
   } else if (diff >= REL.hold) {
-    R.res = 'delay'; r.slow = Math.max(r.slow || 0, REL.delay.slow); d.stickUntil = clock + REL.delay.stick;
+    R.res = 'delay'; r.slow = Math.max(r.slow || 0, REL.delay.slow); d.stickUntil = clock + REL.delay.stick; relSpar(r, d);
   } else if (tech === 'mirror') {   // (JAM2: no hands thrown: a stalemate, he is on him in phase)
-    R.res = 'delay'; r.slow = Math.max(r.slow || 0, REL.delay.slow); d.stickUntil = clock + JAM.stick * J.stick;
+    R.res = 'delay'; r.slow = Math.max(r.slow || 0, REL.delay.slow); d.stickUntil = clock + JAM.stick * J.stick; relSpar(r, d);
   } else if (tech) {
-    R.res = 'jam'; R.done = true; const T = tech === 'two' ? J.two : J.off, jm = r.jamMult; r.jamMult = (jm || 1) * T[1]; landJam(r, d); r.jamMult = jm;   // (rerouted: longer off two hands)
+    R.res = 'jam'; R.done = true; const T = tech === 'two' ? J.two : J.off, jm = r.jamMult; r.jamMult = (jm || 1) * T[1]; landJam(r, d); r.jamMult = jm; setRelFx(d, tech === 'two' ? 'jamTwo' : 'jamOne', 0.45, R.L * R.inS); setRelFx(r, 'jammed', REL_ANIM.jamT, -R.L * R.inS);   // (rerouted: longer off two hands)
   } else {
-    R.res = 'jam'; R.done = true; landJam(r, d);
+    R.res = 'jam'; R.done = true; landJam(r, d); setRelFx(d, 'jamTwo', 0.45); setRelFx(r, 'jammed', REL_ANIM.jamT, -R.L * R.inS);
   }
 }
+const relSpar = (r, d) => { if (r.relFx && r.relFx.rl) r.relFx.sp = 1; setRelFx(d, 'spar', REL_ANIM.spar); };   // (a delayed release: both men's hands fight)
 // one frame of the release footwork
 function relStep(r, dt) {
   const R = r.rel, st = R.m.steps[R.i];
   if (!st) { R.done = true; if (!R.decided) relDecide(r); return; }
-  if (R.t === 0) { setRelFx(r, st[4], st[0], Math.sign(st[2] * R.L * R.inS)); if (st[4] === 'swim') r.swimLeft = DL_SWIM.anim; }
+  if (R.t === 0) { relFxStep(r, R, st); if (st[4] === 'swim') r.swimLeft = DL_SWIM.anim; }
+  relChanTick(r, R);
   R.t += dt;
   const want = st[3] * effTop(r, r.topBase || WR_TOP) * runFade(r) * (R.res === 'delay' ? 1 - REL.delay.slow : 1);
   r.speed += Math.max(-3 * WR_ACCEL * dt, Math.min(1.6 * WR_ACCEL * accelK(r) * (R.name === 'free' ? REL.freeAccel : 1) * dt, want - r.speed));
@@ -828,7 +972,7 @@ function wrCapTop(r, jammed, fighting) {
   return c;
 }
 function updateReceiver(r, dt) {
-  if (state !== 'flight') { r.missK = null; r.settling = false; r.stopT = 0; }
+  if (state !== 'flight') { r.missK = null; r.settling = false; }
   if (r.action) return updateAction(r, dt);
   const px = r.x, py = r.y;
   r.speed = Math.min(effTop(r, r.topBase || WR_TOP) * runFade(r), r.speed + WR_ACCEL * accelK(r) * (clock < (r.cutUntil || 0) ? CUT_REACCEL.accel : 1) * (clock < (r.burstUntil || 0) ? SELL.burst * Math.min(1.3, sellK(r)) : 1) * dt);
@@ -918,7 +1062,7 @@ function updateReceiver(r, dt) {
     const mp = btMeet(r, topNow, r.catchMode === 'jump' || r.catchMode === 'jumpOne' ? JUMP_REACH : STRIDE_HEIGHT, catchRadius(r), !r.runCatch, dt);
     const bx = mp.x, by = Math.max(Y_MIN + 4, Math.min(Y_MAX - 4, mp.y));
     const miss = routeMiss(r);   // (off his route: he gets to it a little slower)
-    r.speed *= 1 - ROUTE_MATCH.slow * miss * Math.min(1, dt * 6);
+    r.speed = Math.min(r.speed, topNow * (1 - ROUTE_MATCH.slow * miss));   // (slow x slower at most: a cap, never a decay that compounds every step)
     if (r.route.stop && r.leg >= r.path.length && !r.runCatch) { const t = ballOrSpot(r, bx, by); moveToward(r, t.x, t.y, step); }   // hitch/comeback: settle under it
     else {
       // keep running through the catch: ease off to arrive with the ball, but never pull up and wait
@@ -931,9 +1075,8 @@ function updateReceiver(r, dt) {
       if (settling) {
         r.settling = true;
         const gap = d;   // (the landing spot itself, not the ball's moving spot in the air)
-        // there (or nearly): he stops and waits for it; only if he's been standing a while and is still off the spot does he step to it
-        if (gap <= 0.5 * YD || (gap <= 1.4 * YD && (r.stopT || 0) < 0.5)) r.stopT = (r.stopT || 0) + dt;
-        else { moveToward(r, bx, by, Math.min(step, step * Math.max(0.35, gap / (0.8 * YD)))); if (gap > 1.4 * YD) r.stopT = 0; }
+        // on the spot: he waits for it; anywhere farther he keeps stepping to it, slower as he gets close (never stands short of a catchable ball)
+        if (gap > TRACK.stand * YD) moveToward(r, bx, by, Math.min(step, step * Math.max(0.35, gap / (0.8 * YD))));
         holdFace = true;
       }
       const behind = hs > YD && (dx * r.vx + dy * r.vy) < 0 && d < TRACK.overrun * YD;
@@ -972,7 +1115,7 @@ function updateReceiver(r, dt) {
   if (holdFace && Math.hypot(r.vx, r.vy) < 2.5 * YD || nearSpot && Math.hypot(r.vx, r.vy) < 5 * YD) r.face = pf;
   if (jammed && r.jammer && !r.action) jamFace(r, r.jammer);
   if (jammed || fighting) tire(r, WR_TOP, dt);   // an untouched route runner keeps his legs
-  else r.slow = Math.max(0, (r.slow || 0) - WR_RECOVER * dt);   // ...and shakes off a jam's slowdown, back up to full speed
+  else r.slow = Math.max(0, (r.slow || 0) - WR_RECOVER * (pcrMineP(r) ? PCR.wr.jamRec : 1) * dt);   // ...and shakes off a jam's slowdown, back up to full speed
   r.engaged = jammed || fighting;
   const near = dist(r, ball);
   const inReachZ = ball.z <= (r.reachZ || 44 * S) * 1.5 + (r.z || 0);   // (a ball sailing over his head, out of reach: hands come down, not frozen up)
@@ -1004,7 +1147,7 @@ function updateCarrier(c, top, dt) {
   // held keys: stiff arm (Q), truck (C), sprint (A), protect the ball (G: no stiff arm / truck)
   // (a screen catcher set up to throw has the QB's pocket controls: no truck, no sprint)
   const setUp = passerMode && c === passer;
-  c.guard = !setUp && !!keys.KeyG && (!c.action || c.action === 'dive' || c.action === 'slide');
+  c.guard = !setUp && (!!keys.KeyG || pcrCovHold(c)) && (!c.action || c.action === 'dive' || c.action === 'slide');   // (pcrCovHold: a Career back's timed COVER UP clamps it for a beat)
   c.stiff = ((keys.KeyQ && (aiOff() || ftCan('stiff'))) || (c.stiffLock && clock - (c.stiffLock.t0 ?? 0) < STIFF.minHold)) && !c.action && !c.guard ? (c.stiff || { t: 0, t0: clock }) : null;   // (a hold-off that has started lasts at least STIFF.minHold, even on a tap)
   if (!c.stiff) c.stiffSide = 0;   // (a new hold picks the arm again)
   if (c.stiff || c.stiffLock) moveDid('stiff');
@@ -1051,6 +1194,7 @@ function updateCarrier(c, top, dt) {
   if (c.stiffLock) cap *= c.stiffLock.slow ?? STIFF.slow;   // fighting a man off with the arm (stronger / heavier than him: barely slowed; weaker: nearly stopped)
   if (c.guard) cap *= PROTECT.slow;
   if (clock < (c.boostUntil ?? -9)) cap *= POWER_BOOST.speed;   // fresh off a won stiff arm / truck
+  cap *= pcrRbTopK(c);   // (a Career back: the burst at the line, HOME RUN, COVER UP's beat)
   // on a run, hitting the hole too early means the blocks haven't had time to set up
   const pinWait = rbpLive() && rbp.play === 'pinPull' && c === rb && !!rbp.pp && !rbp.pp.read;   // pin & pull, before the read: the pullers need the time
   cap *= rbpPinK(c, dt) * rbReadK(c, dt);   // (on his play art before the read: the scheme's tempo / pin & pull's patience behind puller 1's outside hip; eased, never a snap)
@@ -3238,7 +3382,7 @@ function updateLine(dt) {
   if (blockers.includes(rb) && !rb.action) {
     // stick with the man he's on until that man beats him; otherwise find the most dangerous free rusher
     const cur = rb.assign;
-    const pv = rbVis(RB_VISION.pickup) * (abilOn(rb, 'blitzPupil') ? ABIL_FX.blitzPupil : 1);   // (Blitz Pupil)   // blocker recognition: spots rushers from farther out, blitzers first
+    const pv = rbVis(RB_VISION.pickup) * (abilOn(rb, 'blitzPupil') ? ABIL_FX.blitzPupil : 1) * pcrPerkK(rb, 'rbFilm');   // (Blitz Pupil)   // blocker recognition: spots rushers from farther out, blitzers first
     const free = rushers.filter(r => !r.action && !r.rbHit && (r.shed || !ols.some(b => b.assign === r))).filter(r => dist(r, qb) < 7 * YD * pv);
     const doubling = !!cur && !cur.shed && ols.some(b => b.assign === cur);   // (already helping a lineman on his man)
     const keep = cur && rushers.includes(cur) && !cur.action && !(cur.rbHit && cur.shed) && dist(cur, qb) < 8 * YD * pv && !(doubling && free.length);
@@ -3291,7 +3435,7 @@ function updateLine(dt) {
       if (Math.random() < Math.min(0.95, OL_REBLOCK.odds * rmo(eng[0], 'blk', 0.6))) { r.shed = false; r.shedAt = clock + OL_REBLOCK.hold[0] + Math.random() * OL_REBLOCK.hold[1]; r.move = null; r.engAt = null; r.countered = false; r.tryAt = clock + 0.3; popup(eng[0], 'RE-ENGAGED', '#7fe3ff'); }
       else eng = [];
     }
-    if (eng.includes(rb) && !r.rbHit && r.shed) { r.rbHit = true; r.shed = false; r.shedAt = clock + (1 + Math.random() * 0.8) * rbVis(RB_VISION.pickup); }
+    if (eng.includes(rb) && !r.rbHit && r.shed) { r.rbHit = true; r.shed = false; r.shedAt = clock + (1 + Math.random() * 0.8) * rbVis(RB_VISION.pickup) * pcrPerkK(rb, 'rbGuard'); }
     // a blitzer who gets picked up is held a moment (the back: briefly; the center: a bit longer)
     if (r.blitz && eng.length && r.shedAt === 99) {
       const ghost = xfOn(r, 'freeBlitz') || (abilOn(r, 'blitzGhost') && r.ghostPid !== runPid && (r.ghostPid = runPid, true));   // (Free Blitz: never picked up; Blitz Ghost: not on the first try)
@@ -3632,7 +3776,7 @@ function landJam(r, d) {
   r.jamDone = true; r.jammer = d; r.jamUntil = clock + jamTime(r, d) * eff;
   r.ripTries = 0; r.ripAt = clock + RIP.delay;
   d.jamWon = true;   // (won at the line: he covers him better the rest of the play)
-  r.slow = Math.max(r.slow, JAM.after * eff);
+  r.slow = Math.max(r.slow, JAM.after * eff * (pcrMineP(r) ? PCR.wr.jamAfter : 1));   // (a Career receiver comes off it quicker: PCR.wr)
   d.stickUntil = r.jamUntil + JAM.stick;
   r.jamFall = null; r.jamTrip = 0;
   popup(r, 'JAMMED', '#ffb36b');
@@ -4274,6 +4418,7 @@ function bpPhase(d, remaining) {
   const along = vs > 0.5 * YD ? (rx * tgt.vx + ry * tgt.vy) / vs : rx;
   const ux = (ball.fx ?? qb.x) - tgt.x, uy = (ball.fy ?? qb.y) - tgt.y, ul = Math.hypot(ux, uy) || 1, lane = (rx * ux + ry * uy) / ul, side = Math.abs(rx * uy - ry * ux) / ul;
   d.bpK = along < -B.trailYd * YD || (d.jbP === runPid && along < B.topYd * YD) ? 'trail' : lane > B.underYd * YD && side < B.laneYd * YD ? 'under' : rx > B.topYd * YD ? 'top' : 'trail'; d.bpP = runPid;
+  { const pk = pcrDbPhase(d); if (pk) d.bpK = pk; }   // (a Career defensive back's hip flip decides it)
   const inPh = d.bpK !== 'trail' && Math.hypot(rx, ry) <= B.phaseYd * YD;
   if (inPh && remaining < B.lookT) d.eyes = 'ball';
   return inPh ? 1 : 0;
@@ -4337,7 +4482,7 @@ function rrSnap() {
   let nL = 0, nR = 0, dk = 1; if (!aiOff()) try { dk = diffX('cpuCov'); } catch (e) {}   // (CPU COVERAGE difficulty: harder = right more often and sooner; your own defenders have no such slider)
   for (let i = 0; i < back7.length; i++) {
     const d = back7[i]; d.rrP = -1;
-    if (d.blitz || d.spy || udCtl(d) || (!d.man && !d.zone) || (!d.man && (d.zone.deep ? !T.zdeep : !T.under))) continue;   // (under / zdeep 0 = underneath / deep zone men do not read)
+    if (d.blitz || d.spy || udCtl(d) || pcrDbRrSkip(d) || (!d.man && !d.zone) || (!d.man && (d.zone.deep ? !T.zdeep : !T.under))) continue;   // (under / zdeep 0 = underneath / deep zone men do not read)
     const ri = d.man ? (d.man === rb ? recs.length : recs.indexOf(d.man)) : rrZoneMan(d), r = rrRec(ri);
     if (!r || !r.route || !r.path || !r.path.length || r.hasBall) continue;
     const rt = r.route, k = prSkill(d);
@@ -4367,7 +4512,7 @@ function rrTick(d) {
       if (!d.rrDt) d.rrDt = clock;
       if (clock - d.rrDt < T.driveS) { RRQ.x = r.x + d.rrUx * T.driveYd * YD; RRQ.y = r.y + d.rrUy * T.driveYd * YD; return 2; }
     }
-    if (!d.rrOk && !d.rrB) { d.rrB = 1; d.rrFs = clock + T.biteS / rm(d, 'agi', 'cut'); d.rrLy = Math.sign(d.rrY - r.y); if (d.man) { d.falseStepUntil = Math.max(d.falseStepUntil || 0, d.rrFs); d.lungeY = d.rrLy * 0.5; } }
+    if (!d.rrOk && !d.rrB) { d.rrB = 1; d.rrFs = clock + T.biteS / rm(d, 'agi', 'cut'); d.rrLy = Math.sign(d.rrY - r.y); setRelFx(d, 'beaten', 0.7); if (d.man) { d.falseStepUntil = Math.max(d.falseStepUntil || 0, d.rrFs); d.lungeY = d.rrLy * 0.5; } }
     return 0;
   }
   RRQ.x = d.rrX; RRQ.y = d.rrY;
@@ -5122,9 +5267,9 @@ function tackleMiss(c, d, juked, spun, truck) {
   const jukeK = juked ? Math.pow(JUKE_MULTI, c.jukeNT === c.jukeT ? c.jukeN || 0 : 0) : 1;
   if (juked) { c.jukeN = (c.jukeNT === c.jukeT ? c.jukeN || 0 : 0) + 1; c.jukeNT = c.jukeT; }
   const tkc = cpuDK(d, 'tkCon');   // (CPU TACKLE CONSISTENCY: the plain miss only, a move's own odds untouched)
-  let miss = Math.max((hit ? HIT_MISS * Math.max(0.3, Math.min(1.3, 1.9 - 1.2 * hitPower)) : BROKEN_TACKLE * power) * tkc,
+  let miss = Math.max((hit ? HIT_MISS * Math.max(0.3, Math.min(1.3, 1.9 - 1.2 * hitPower)) : BROKEN_TACKLE * power * pcrPerkK(c, 'rbTruck')) * tkc,
                       // tight ends are power runners: poor jukes and spins, but trucks that work
-                      juked ? Math.min(hit ? 0.92 : 0.85, (JUKE_MISS + (c.pos === 'SLOT' ? 0.1 : 0)) * pcrPerkK(c, 'wrYac') * (hit ? HIT_STICK_VS.moves : 1) * (c.pos === 'TE' ? 0.45 : 1) * moves) * (ofs ? moveEff('juke') : 1) * jukeK * (c.jabT != null && c.jabT === c.jukeT ? JAB.missK : 1) : 0,
+                      juked ? Math.min(hit ? 0.92 : 0.85, (JUKE_MISS + (c.pos === 'SLOT' ? 0.1 : 0)) * pcrPerkK(c, 'wrYac') * pcrPerkK(c, 'rbJuke') * (hit ? HIT_STICK_VS.moves : 1) * (c.pos === 'TE' ? 0.45 : 1) * moves) * (ofs ? moveEff('juke') : 1) * jukeK * (c.jabT != null && c.jabT === c.jukeT ? JAB.missK : 1) : 0,
                       spun ? Math.min(hit ? 0.9 : 0.8, (inFront ? SPIN_MISS_FRONT : SPIN_MISS_SIDE) * (hit ? HIT_STICK_VS.moves : 1) * (c.pos === 'TE' ? 0.45 : 1) * moves) * (ofs ? moveEff('spin') : 1) : 0,
                       truck ? (rel > 0.3 ? TRUCK_MISS.front : rel < -0.3 ? TRUCK_MISS.behind : TRUCK_MISS.side) * (hit ? HIT_STICK_VS.power : 1) * (c.pos === 'TE' ? 1.4 : 1) * power * 1.1 * (ofs ? moveEff('truck') : 1) : 0);
   if (ofs) { const mv = truck ? 'truck' : spun ? 'spin' : juked ? 'juke' : null; if (mv) wearMove(mv); }
@@ -5132,6 +5277,7 @@ function tackleMiss(c, d, juked, spun, truck) {
   if (d.secure) miss *= DEF.secure.miss;   // G: a sure wrap-up
   if (d.gaP === runPid && clock - (d.gaT ?? -9) < TACKLE2.gatherT && dfxLive()) miss *= Math.max(0.5, TACKLE2.miss - TACKLE2.missTck * Math.max(-2, Math.min(2, rz(d, 'tck'))));   // (TACKLE2: broke down first = a surer tackle)
   if (hit && udCtl(d)) miss = Math.min(0.95, miss * USER_HIT.miss);   // your big hits whiff more often
+  miss /= hit ? pcrPerkK(d, 'dbHit') : 1 / pcrPerkK(d, 'dbSure');   // (a Career defensive back: ENFORCER lands more hit sticks, SURE TACKLER misses fewer wrap-ups)
   if (c.pos === 'WR') miss *= 0.8;          // big wideouts are easier to bring down
   if (d.role === 'LB') miss *= 0.6 * (isRunPlay ? WR_BLOCK.lbTackle : 1);   // linebackers are sure tacklers (best of all against the run)
   if (d.eyes === 'ball') miss *= 1.3;        // he was watching the ball, not the man
@@ -5148,6 +5294,7 @@ function tackleMiss(c, d, juked, spun, truck) {
   if (c === rb && isRunPlay && c.x < los + INSIDE_BREAK.depth * YL) miss = Math.max(miss * INSIDE_BREAK.mult, INSIDE_BREAK.min);
   if (rel < -0.3) miss *= BEHIND_MISS;       // from behind there's nothing to juke or truck
   if (clock < (c.boostUntil ?? -9)) miss = Math.min(0.95, miss * POWER_BOOST.break);   // rolling after a won stiff arm / truck
+  if (pcrCovFeet(c)) miss = Math.max(miss, PCR.rb.cover.feet);   // (a Career back's perfect COVER UP: he takes the hit and keeps his feet)
   if (c.guard) miss *= 0.85;              // both arms on the ball: nothing to fight him off with
   if (!juked && !spun && !truck && !hit) miss *= NO_MOVE_MISS;   // (no move from the runner, no big hit: a free break, rarer than before)
   const first = !c.xfSeen; c.xfSeen = true;   // (the first tackle attempt on this carrier: several abilities key on it)

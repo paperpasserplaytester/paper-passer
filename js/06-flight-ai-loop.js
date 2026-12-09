@@ -282,7 +282,7 @@ function updateFlight(dt) {
     // no catch called: the catch plan (one decision a throw, catchPlanTick); a called catch is never overridden
     if (mode === null && !w.runCatch && ball.age > WR_READ && ball.p > 0.2 && remaining <= CATCH_PLAN.at) catchPlanTick(w, R, remaining, cpuStride);
     const plan = mode === null && !w.runCatch && w.cpPid === runPid ? w.cPlan : null;   // (this play's plan only)
-    const zS = cpuStride ? CPU_STRIDE.z : STRIDE_HEIGHT;
+    const mine = pcrAutoCatch(w), zS = cpuStride || mine ? CPU_STRIDE.z : STRIDE_HEIGHT;   // (a Career receiver catches a chest / head high ball on him like the computer's men do)
     if (!jumpMode && mode !== 'diveOne' && mode !== 'secure' && ball.p > 0.2 && ball.z <= zS * (oneHand ? 1.4 : 1) && ball.z >= CATCH_LOW * S && reachGap() <= R * (oneHand ? 1.1 : 0.87) &&
         !(plan === 'one' && w.fightOne)) {
       return tryCatch(oneHand ? 'ONE-HANDED CATCH!' : 'CAUGHT!', oneHand ? 'one' : 'normal');
@@ -294,8 +294,8 @@ function updateFlight(dt) {
     }
 
     const look = JUMP_TIME / 2;
-    // (he only leaps when YOU press W; nothing jumps for you. A computer-run receiver (cpuRun: the CPU's, a Career teammate) goes up for it himself)
-    if (!w.jumped && remaining > 0.05 && ((mode === null && !w.runCatch && cpuRun(w)) || jumpMode)) {
+    // (he only leaps when YOU press W. A computer-run receiver (cpuRun: the CPU's, a Career teammate) and your own Career receiver (pcrAutoCatch) go up for it themselves)
+    if (!w.jumped && remaining > 0.05 && ((mode === null && !w.runCatch && (cpuRun(w) || mine)) || jumpMode)) {
       // (a ball too high where it passes is taken lower on the way down: he turns back to it and meets it inside his radius)
       const spot = ballSpot(w, R * (jumpMode ? (oneHand ? 1.6 : 1.4) : 1), look, Math.max(Math.hypot(w.vx, w.vy), w.topBase || WR_TOP), JUMP_REACH, handX, jumpMode);   // (W pressed: the highest point he can reach; automatic: the ball's height where it gets to him, so he only leaps for a ball that really is high or a fight)
       const bx = spot.x, by = spot.y, bz = spot.z, tSpot = spot.t;
@@ -969,6 +969,7 @@ function updateFumble(dt) {
     // scoop and run, or fall on it? In the open he picks it up; in traffic he usually just dives on it.
     // A scoop can be bobbled: the ball squirts away and the scramble goes on. (Linemen and the QB always fall on it.)
     const canScoop = !timeUp && looseCanRun(near);
+    if (pcrLooseWin(near)) return canScoop ? scoop(near) : fallOnBall(near);   // (a Career back's timed COVER UP press on a loose ball: his, clean)
     const opps = players.filter(p => p.team !== near.team && dist(p, ball) < FUMBLE_SCOOP.traffic);
     const diving = opps.filter(p => p.action === 'dive' || p.action === 'down').length;   // (defenders already going to the turf for it)
     const traffic = opps.filter(p => p.action !== 'down').length + diving * FUMBLE_SCOOP.diveWeight;
@@ -1200,7 +1201,7 @@ const DEF = {
 const dkeys = {};
 const DEF_INPUT = ['KeyW', 'KeyA', 'KeyS', 'KeyD', 'ArrowUp', 'ArrowDown', 'ArrowLeft', 'ArrowRight', 'KeyC', 'KeyV', 'KeyF', 'KeyG', 'KeyR', 'KeyT', 'Tab'];   // (held: you're steering your defender)
 let udInputAt = 0, udAuto = false;   // performance.now() of your last defensive key; udAuto = the computer has your defender this frame
-const udIdle = () => !tut && DEF.idle > 0 && performance.now() - udInputAt > DEF.idle * 1000;
+const udIdle = () => !tut && pcrDbIdle() > 0 && performance.now() - udInputAt > pcrDbIdle() * 1000;   // (a Career defensive back: his assignment at once)
 const aiOff = () => !!((twoP && twoP.ai && twoP.flipped) || (tut && tut.defOn));
 // this offensive man is run by the computer: the CPU offense, or a Career teammate (never your Career player; on your own offense outside a Career the player has the ball / the target)
 const cpuRun = p => !!p && p.team === 'off' && (aiOff() || (pcrGameOn() && !pcrMineP(p)));
@@ -1263,7 +1264,7 @@ function defClick(p) {
   const w0 = screenToWorld(p);
   if (TOUCH && ud && ud.stiffBy && Math.hypot(ud.x - w0.x, ud.y - w0.y) < 2.5 * YD) { saChop(); return; }   // (touch: a tap on your held defender = CHOP)
   const w = w0, best = defenders().sort((a, b) => Math.hypot(a.x - w.x, a.y - w.y) - Math.hypot(b.x - w.x, b.y - w.y))[0];
-  if (best && Math.hypot(best.x - w.x, best.y - w.y) < 2.5 * YD) { if (udFlight) udFlight.manual = true; pickUd(best); if (tut) tutEvent('dswitch'); }
+  if (best && Math.hypot(best.x - w.x, best.y - w.y) < 2.5 * YD && !pcrDbOn()) { if (udFlight) udFlight.manual = true; pickUd(best); if (tut) tutEvent('dswitch'); }
 }
 // CHOP: your defender held off by a stiff arm (either path: the carrier's lock or the returner's) chops at the arm. In the window (every
 // STIFF.chop.every s of the hold, for `window` s: drawDefOverlay flashes it) his grip goes toward tearing it off; a mistimed one gives the runner ground
@@ -1286,6 +1287,7 @@ function defKeyDown(e) {
   if (state === 'done' || state === 'sim' || state === 'kickoff' || state === 'kick') return false;
   if (c === 'KeyX') { if (ftLet('rush')) saChop(); return true; }   // X: CHOP at the arm that's holding you off (in its window)
   if (state === 'picked' && ud && ud.hasBall && udCtl(ud) && ['KeyR', 'KeyF', 'KeyC', 'KeyQ', 'KeyE', 'KeyV', 'Tab'].includes(c)) { if (ftLet(FT_RET[c])) returnMove(c); return true; }   // the return: R spin, F juke, C truck, Q stiff arm, E hurdle, V / Tab dive (the pylon near the corner)
+  if (pcrDbOn() && pcrDbKey(c)) return true;   // (CAREER defensive back: his technique keys, no switching)
   if (c === 'KeyQ' && state === 'pre') { defAudible(); return true; }   // Q: the defensive audible
   if ((c === 'KeyO' || c === 'KeyQ' || c === 'KeyE') && !ftLet('d1')) return true;   // (field tutorial: switching opens with its lesson)
   if (c === 'KeyE' && state !== 'pre' && !ftLet('d4')) return true;   // (E's mid-play switch to the nearest man is game 2's lesson)
@@ -1437,7 +1439,7 @@ function userPickCheck(dt = 0) {
     // catching ratings decide the pick; a one-hander is mostly a tip. Whatever he doesn't hold on to is a tip.
     const ctc = rm(d, 'ctc', 'ball'), base = j.q >= DEF.jump.perfect ? DEF.jump.pick : 0.1 + 0.7 * j.q;
     // (his own jump: fewer tips and more picks by the same amount, the better his ball skills the more of it)
-    const pickP = Math.max(0, Math.min(0.97, Math.min(0.95, base * ctc * (j.one ? DEF.oneHandPick : 1)) + JUMP_SKILL.flat + JUMP_SKILL.per * (ctc - 1)));
+    const pickP = Math.max(0, Math.min(0.97, Math.min(0.95, base * ctc * (j.one ? DEF.oneHandPick : 1)) * pcrPerkK(d, 'dbHawk') + JUMP_SKILL.flat + JUMP_SKILL.per * (ctc - 1)));   // (BALL HAWK: a Career defensive back holds on to more)
     const twoHands = !j.one && dd <= DEFLECT_RANGE * DEF.pick.hands;   // (the ball's right in his hands: that's a pick, tips are for a ball just out of reach)
     const perfect = (j.q >= DEF.jump.perfect && !j.dive) || ftPickAuto();   // (perfect timing: whenever the ball is in reach it is a pick, one hand or two, whatever his hands; the rookie's first R press too)
     const inPath = pickPathIn(d, j);
@@ -1537,11 +1539,12 @@ function defTick(dt) {
   if (auto !== udAuto) { if (auto) udAuto = true; else udTakeBack(); }
   if (aiOff() && msg) msg = msg.replace(/^(Release to throw|Drag the QB circle).*$/, '');   // (the offense's prompts aren't yours on defense)
   if (!ud || !defenders().includes(ud)) ud = defenders()[udIdx] || lbM;
+  if (pcrDbOn()) pcrDbUd();   // (CAREER defensive back: his man is ud, always)
   if (pvpDef() && kickoffPlay && state === 'run' && runner && koUdAt !== runStart) {   // two players, a kick return: only the kicker is the computer's, the other player steers the cover man nearest the returner
     koUdAt = runStart;
     pickUd(defenders().filter(d => !d.action && !d.isKicker).sort((a, b) => dist(a, runner) - dist(b, runner))[0]);
   }
-  if (state === 'flight' && !tut && SETTINGS.autoSwitch) {   // a pass in the air: you're the defender closest to where it's headed (unless you've picked someone yourself since the throw)
+  if (state === 'flight' && !tut && SETTINGS.autoSwitch && !pcrDbOn()) {   // a pass in the air: you're the defender closest to where it's headed (unless you've picked someone yourself since the throw)
     if (!udFlight) { udFlight = { manual: false, next: 0 }; }
     if (!udFlight.manual && !ud.action && performance.now() >= udFlight.next) {
       udFlight.next = performance.now() + 150;
@@ -1549,14 +1552,14 @@ function defTick(dt) {
       if (near && near !== ud) pickUd(near);
     }
   } else udFlight = null;
-  if (state === 'pre' && !ud.action && !bannerUp()) {   // before the snap you can shuffle around, but not past the ball into the offense's side
+  if (state === 'pre' && !ud.action && !bannerUp() && pcrDbPreMove()) {   // before the snap you can shuffle around, but not past the ball into the offense's side
     userDefMove(ud, dt);
     // (pinned at the line he stops dead: no running start into the backfield. Only linemen and blitzers may stand on the ball.)
     const lim = los + (dl.includes(ud) || ud.blitz || ud.role === 'CB' ? 0.4 : 1.1) * YL;   // (a press corner lines up on the ball; he was getting shoved back off it every frame)
     if (ud.x < lim) { ud.x = lim; ud.svx = ud.svy = 0; ud.vx = ud.vy = 0; ud.mom = 0; }
   }
   if (back7.includes(ud) && (state === 'drop' || state === 'pocket')) {
-    if (!ud.blitz && ud.x < los + YL) {
+    if (!ud.blitz && ud.x < los + YL && !pcrDbNoBlitz()) {
       Object.assign(ud, { blitz: true, edge: Math.abs(ud.y - MID) > 3 * YD, side: Math.sign(ud.y - MID) || 1, rush: ud.rush || (ud.role === 'LB' ? 9 : 9.5) * YD, rushV: 0, push: YD, shedAt: 99, shed: false, rbHit: false, gapY: null });
     } else if (ud.blitz && !ud.engaged) {   // (a disguised blitzer starts off the ball: he only drops out of the blitz once you back him up past where he was at the snap)
       if (ud.bx0Pid !== runPid) { ud.bx0Pid = runPid; ud.bx0 = ud.x; }
@@ -1573,7 +1576,7 @@ function userDefMove(d, dt) {
   if (dir && d.man && ftDefHelp(d)) { const t = d.man, tx = t.x - d.x, ty = t.y - d.y, tl = Math.hypot(tx, ty) || 1; if (tl > YD) { const k = FIELD_TUT.defHelp, nx = dir.x + k * tx / tl, ny = dir.y + k * ty / tl, nl = Math.hypot(nx, ny) || 1; FT_DH.x = nx / nl; FT_DH.y = ny / nl; dir = FT_DH; } }   // (A6: a small lean toward his man, game 1's first defensive drive)
   if (dir && state === 'flight' && !ball.pitch && DEF.ballPath.k > 0) dir = ballPathDir(d, dir);   // (a pass in the air: your keys toward it take him onto its catch point)
   // pressed up on his man at the snap, your defender jams him automatically (a landed jam holds the receiver and slows him off the line)
-  if (!d.jamTried && (state === 'drop' || state === 'pocket') && d.man && !d.man.action && back7.includes(d)) {
+  if (!d.jamTried && (state === 'drop' || state === 'pocket') && d.man && !d.man.action && back7.includes(d) && pcrDbAutoJam(d)) {
     const r = d.man, dj = dist(d, r);
     if (dj <= JAM_RANGE * 1.6) { d.jamTried = true; if (Math.random() < JAM.chance * rm(d, 'str', 'jam') / rm(r, 'agi', 'jamEvade') * jamBody(r, d)) landJam(r, d); }
     else if (clock > 0.6) d.jamTried = true;
@@ -1589,6 +1592,7 @@ function userDefMove(d, dt) {
       else { for (const b of bl) { b.stunUntil = clock + 0.8; b.assign = null; } d.userFreeUntil = clock + 1.5; d.userBlockUntil = 0; d.freedAt = clock; }
     }
   }
+  blockSc *= pcrDbSpdK(d);   // (CAREER defensive back: beaten / bit, an on-time flip, CLOSING SPEED)
   if (dir) steer(d, d.x + dir.x * 10 * YD, d.y + dir.y * 10 * YD, effTop(d, Math.max(d.top, d.zoneTop || 0)) * blockSc, (d.accel || 12 * YD) * DEF.turn * blockSc, dt);   // (always at a sprint; DEF.turn = snappier cuts than the AI's)
   else { const k = Math.max(0, 1 - DEF.coast * dt); d.svx *= k; d.svy *= k; d.x += d.svx * dt; d.y += d.svy * dt; }   // (no keys: he coasts on the momentum he had, e.g. the moment you switch to him)
   const face0 = d.face;
@@ -2669,6 +2673,7 @@ function aiPre(dt) {
     if (pcrWrAny() && ai.wait > 1.25) ai.wait = Math.max(ai.wait, PCR.wr.preWait);   // (CAREER receiver: time to read his route, SPACE = ready; a hurry-up keeps its short wait)
   }
   if (pracLive() && !ai.pracW && !pcrWrDrill()) { ai.pracW = true; ai.wait = Math.min(ai.wait, PRAC_DRILL.cpuSnap); }   // (practice: the computer's offense snaps quickly)
+  if (pcrDrillWait()) { msg = TOUCH ? 'TAP: READY' : 'SPACE: READY'; return; }   // (a Career drill rep: no snap until READY)
   ai.t += dt;
   if (fourthPending && pcrWrOn() && pcrFourthOK()) return;   // (CAREER receiver with the fourth-down milestone: the choice is his)
   if (fourthPending && ai.t >= AI_DECIDE_T) return aiDecide();   // (4th down / a late kick: decided quickly, not after the full pre-snap wait)
@@ -2799,6 +2804,7 @@ function aiTarget(force) {
     if (aimUd) {   // (the interception lesson: the throw leads him by the real flight time, so it is a good ball on the fade that only the defender can stop)
       for (let k = 0; k < 3; k++) { T = Math.hypot(px - qb.x, py - qb.y) / BALL_SPEED * PASS_ARC.time; px = r.x + r.vx * T; py = Math.max(Y_MIN + 2 * YD, Math.min(Y_MAX - 2 * YD, r.y + r.vy * T)); }
     }   // (the interception lesson: the throw leads him a full step, a good ball on the fade that only the defender can stop)
+    if (pdrSideOn()) py = pdrSideY(r.y);   // (a sideline drill: the ball always goes to the boundary, he has to get there and tap in)
     if (Math.hypot(px - qb.x, py - qb.y) > maxThrow(px - qb.x, py - qb.y) * 0.95) continue;
     if (!aimUd && !tut && (px < qb.x + 2 * YD || r.x < qb.x + 0.5 * YD)) continue;   // (and never to a man who is standing behind him: the lead on a moving receiver made a backwards throw look like a forward one)   // (never a pass backwards: he moves, throws it away or forces one downfield)
     const so = !!AI_ONLY && C2S.ok;   // (the computer QB's stale picture of defenders outside his eyes' cone)
@@ -2814,8 +2820,8 @@ function aiTarget(force) {
     // (a little extra look at the man or the zone you're covering: they test you)
     let zb = 0;
     if (ud && !aimUd && !tut) {
-      if (ud.man === r) zb = DEF.userZone;
-      else if (ud.zone) { const rr = Math.max(2, ud.zone.r || 5) * YD, zx = los + (ud.zone.d || 0) * YL; if (((r.x - zx) / rr) ** 2 + ((r.y - ud.zone.y) / (rr * 0.6)) ** 2 <= 1.15) zb = DEF.userZone; }
+      if (ud.man === r) zb = pcrDbRep(DEF.userZone);   // (pcrDbRep: a Career defensive back's reputation)
+      else if (ud.zone) { const rr = Math.max(2, ud.zone.r || 5) * YD, zx = los + (ud.zone.d || 0) * YL; if (((r.x - zx) / rr) ** 2 + ((r.y - ud.zone.y) / (rr * 0.6)) ** 2 <= 1.15) zb = pcrDbRep(DEF.userZone); }
     }
     // (a throwing lane between the defenders: the straight line to him, ignoring the man covering him, fewer tips and picks; lower priority than being open)
     let lane = LANE.max;
@@ -2968,17 +2974,18 @@ function aiPocket() {
   if (!ai.c2 && !hold && !rusher && !qb.action && qb.x > los - DEF.maxDrop * YL && qbRushNear(YD, DEF.backAway * YD)) keys.KeyD = true;
   if (ai.c2 && qb.guard) return;   // (two hands on it, going down)
   if (clock < DEF.minHold) return;   // (the snap, the drop and a look: no pass leaves his hand in the first beat, whatever the pressure)
+  const tq = pcrTutQb(); if (tq && !pcrTutThrowNow()) return;   // (a Career PRACTICE rep: the throw comes on the rep's cue, to its man)
   if (ai.spike && !tut) { if (!qb.action) aiSpike(); return; }
-  if (!ai.c2 && clock < ai.throwAt && (hold || heat < DEF.rushHeat + 0.04 * e)) {   // (a good offense's QB stands in longer... unless somebody is clearly open: then he lets it go as soon as he's read it)
+  if (!tq && !ai.c2 && clock < ai.throwAt && (hold || heat < DEF.rushHeat + 0.04 * e)) {   // (a good offense's QB stands in longer... unless somebody is clearly open: then he lets it go as soon as he's read it)
     if (hold || clock < DEF.minHold + 0.25) return;
     const look = aiTarget(false), moving = Math.hypot(qb.vx, qb.vy) > 0.3 * QB_SPEED;
     if (!look || look.sep < (moving ? CPU_OFF.earlyRun : CPU_OFF.early) + ((look.px - los) / YL < AI_PAT.shortYd ? AI_PAT.shortSep : 0)) return;   // (on the move he throws sooner: an open man beats a scramble; a short one has to be wide open to beat the release time)
   }
   let blitzClose = false;   // (a free rusher closing: he takes what's there)
   if (!hold && !tut) for (let i = 0; i < QB_RUSH.length; i++) { const r = QB_RUSH[i]; if (!r.engaged && !r.action && dist(r, qb) < 5.5 * YD && r.x >= qb.x - 2 * YD) { blitzClose = true; break; } }
-  if (ai.c2 && qbpRush(heat)) { qb.ceX = CPU_EYE.x; qb.ceY = CPU_EYE.y; return; }   // (a poor QB moved by the rush looks at it: his reads wait)
-  const toMe = pcrWrDrill();   // (a WR Career's drill / reps: the QB never runs, it always comes to you)
-  const pick = ai.c2 ? cpu2Pick(heat, blitzClose) : aiTarget(toMe || clock > ai.throwAt + CPU_OFF.hold || (!hold && (heat > 0.5 || (blitzClose && clock > ai.throwAt * 0.6))));   // (his reads, one at a time)
+  if (!tq && ai.c2 && qbpRush(heat)) { qb.ceX = CPU_EYE.x; qb.ceY = CPU_EYE.y; return; }   // (a poor QB moved by the rush looks at it: his reads wait)
+  const toMe = pcrWrDrill() || tq;   // (a WR Career's drill / reps: the QB never runs, it always comes to you)
+  const pick = tq ? aiTarget(true) : ai.c2 ? cpu2Pick(heat, blitzClose) : aiTarget(toMe || clock > ai.throwAt + CPU_OFF.hold || (!hold && (heat > 0.5 || (blitzClose && clock > ai.throwAt * 0.6))));   // (his reads, one at a time)
   if (ai.c2 && pick) cpu2Place(pick);   // (placement)
   if (ai.c2) { qb.ceX = CPU_EYE.on ? CPU_EYE.x : null; qb.ceY = CPU_EYE.y; }   // (his eyes for the head look, a plain synced / taped prop)
   ai.noOpen = !pick;   // (a scrambler only runs when nobody is open)   // (a rusher closing in: he lets it go sooner)
@@ -3479,12 +3486,13 @@ function update(dt) {  if (dt <= 0 || FT.ask) return;   // (field tutorial: the 
   if (state !== 'kick' && !(typeof CO !== 'undefined' && CO)) for (const p of allPlayers()) if (p.armsUp && !(p.armsUpT > clock)) p.armsUp = false;   // (kick-block hands come down once the kick is over (blocked, scooped...): never taped up on a runner; armsUpT = a short hold, BATTED BACK)
   hipHands(dt);
   pcrMyCallTick();   // (CAREER: a 4th down / try that was his call, judged at its whistle)
-  if (aiOff()) { aiOffense(dt); defTick(dt); }
+  if (aiOff()) { aiOffense(dt); defTick(dt); if (pcrDbOn()) pcrDbTick(dt); }   // (CAREER defensive back: his snap, his marks)
   else if (pvpDef()) defTick(dt);
   else if (pcrQbOn()) pcrQbTick(dt);   // (CAREER: the coordinator's call, a run call's hand-off and back, the play after your throw)
   else if (pcrWrOn()) pcrWrTick(dt);   // (CAREER receiver: the computer QB's offense around you)
   else if (pcrWrDrill()) pcrWrDrillTick(dt);   // (a WR Career's drill: the computer QB throws to you)
   else if (pcrQbDrill()) pcrQbDrillTick(dt);   // (a QB Career's drill: the catch and run are the computer's)
+  else if (pcrRbDrill()) pcrRbDrillTick(dt);   // (a Career back's drill: COVER UP)
   else if (ai) { ai = null; heldClear('ai'); }
   if (state === 'pre') qb.scrT = 0;   // (scrambling time this play, for qbTire)
   else if ((state === 'pocket' || (state === 'run' && runner === qb)) && Math.hypot(qb.vx, qb.vy) > QB_TIRE.speed * YD) qb.scrT = (qb.scrT || 0) + dt;

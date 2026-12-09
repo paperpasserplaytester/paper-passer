@@ -2203,9 +2203,10 @@ function slSubSeat(g, put) {
 function slSubFlush(put) { if (!SL.on || !SL.cast || !fgExit.length) return; for (const g of fgExit) if (g.slArr && !g.slGone && slSubSeat(g, put || slOffView(g.x, g.y))) g.slGone = 1; }
 // a time skip (the first tick after a replay / banner / sim box / pause, SIDELINE.sub.skip s or more of real time): every sub walking off moves on by that time; anyone who
 // would have arrived, or is off camera, is simply seated; only the stragglers still on screen keep walking. The chain crew the same (slCrewSkip).
+const SL_LIVE = new Set(['drop', 'pocket', 'run', 'flight', 'loose', 'fumble', 'picked', 'kick', 'punt', 'kickoff']);   // (the states a snap / kick is live in: slSkipCheck never jumps anyone then)
 function slSkipCheck() {
   const t = performance.now(), gap = SL.tkAt ? (t - SL.tkAt) / 1000 : 0; SL.tkAt = t;
-  if (gap < SIDELINE.sub.skip) return;
+  if (gap < SIDELINE.sub.skip || SL_LIVE.has(state)) return;   // (never during a live play: a pause / replay / hitch mid-play must not pop the crew or the officials, they walk on from where they are)
   for (const g of fgExit) {
     if (!g.slArr || g.slGone) continue;
     const to = g.fmTo || g.fgTo, sp = (to && to.v) || FM.speed, d = Math.hypot(g.slArr.x - g.x, g.slArr.y - g.y);
@@ -5155,7 +5156,7 @@ function catchAnim(kind, secure, r = tgt, opp = back7) {
   if (!st) st = r.catchStyle === 'over' || r.catchStyle === 'overBasket' || (jump && r.act && r.act.over) ? 'overShoulder'
           : !dive && (secure || r.catchStyle === 'body' || near.length) ? 'possession' : null;
   if (!st) return null;
-  if (!pick) st = pcrSigLook(r, 'catch', st);   // (a CAREER signature catch: the look only, the catch was already chosen)
+  st = pcrSigLook(r, pick ? 'pick' : 'catch', st);   // (a CAREER signature catch / pick: the look only, the catch was already chosen)
   const rv = pick && tgt && tgt !== r ? tgt : null, rbk = S * figK(r);
   r.catchFx = { style: st, t: clock, rx: rv ? (rv.x - r.x) * r.face / rbk : null, ry: rv ? (rv.y - r.y) / rbk - 10 : null };   // (rx / ry: his man's chest, for pickAround)
   if (topped) { if (!rv) { r.catchFx.rx = (topped.x - r.x) * r.face / rbk; r.catchFx.ry = (topped.y - r.y - ((topped.z || 0) - (r.z || 0))) / rbk - 10; } jump2Lose(r, topped); }   // (the man he beat gets his own look, one scene)
@@ -5454,6 +5455,7 @@ function punchLookPick(d, c, kind) {
   }
   let x = tlH(runPid, (d.num | 0) * 100 + (c.num | 0), 95) * tot; a.pl = 'hammer';
   for (let i = 0; i < L.length; i++) { x -= W[i]; if (W[i] > 0 && x <= 0) { a.pl = L[i]; break; } }
+  a.pl = pcrSigLook(d, 'punch', a.pl, kind);   // (a CAREER signature punch: the look only)
 }
 const PL_W = [0, 0, 0, 0, 0, 0];
 // is his near arm the punching arm right now (the strip's, a sack's or the catch's)? Every arm branch that could draw that arm asks this: never a third arm
@@ -11768,6 +11770,7 @@ const STANCE = { goal: 2, short: 1, long: 7,
   wr:    { lean: 0.3,  sink: 1.4, front: [2, -0.8, 0.85], back: [-2, -0.25, 0.95, true], down: 0 },   // receiver: tall, inside foot forward, weight on it, back heel up, hands at the hips
   // heights: DBs stand tallest, then linebackers, then the line (three / four)
   cb:    { lean: 0.4,  sink: 1.8, front: [1.8, -0.75, 1.0], back: [-1.8, -0.4, 1.15, true], down: 0 },  // corner: narrow heel-to-toe stagger, OUTSIDE foot forward, knees bent, chest over the knees, arms loose
+  cbPress: { lean: 0.3, sink: 2.0, front: [1.1, -0.9, 1.1, true], back: [-1.1, -0.9, 1.1, true], down: 0 },   // press corner: square to the receiver, feet under the shoulders, on the toes, hands open at the chest (STANCE_HANDS)
   s:     { lean: 0.45, sink: 2.0, front: [1.5, -0.75, 1.05], back: [-1.5, -0.4, 1.2, true], down: 0 }, // safety: hips sunk, flat back, narrow stagger, on the balls of the feet
   lb:    { lean: 0.55, sink: 3.0, front: [3, -0.9, 1.6, true], back: [-3, -0.9, 1.6, true], down: 0 },   // linebacker: square, shoulder-width, heels up, hips hinged, hands out front
   // QB / backs: picked from the formation + the situation, never from the run / pass call (no tells). up = share of the lean the head undoes (head up);
@@ -11788,11 +11791,13 @@ const stVictory = () => { if (stVicC.pid !== runPid) { stVicC = { pid: runPid, v
 const stLowSit = () => liveForm === 'GOAL LINE' || (FIELD - los) / YL <= STANCE.goal || ((lineToGain - los) / YL <= STANCE.short && down >= 3);
 // into / out = seconds to settle into the stance / come up out of it at the snap; arms = how far in (0-1) before the arms leave his sides
 const STANCE_ANIM = { into: 0.5, out: 0.25, arms: 0.25 };
+const STANCE_PRESS = 2;   // yd off the ball a man-to-man corner stands in the press stance (further = the off stance, 'cb')
 // QB / back stance hands, sprite units from his hips (+x = the way he faces, + y = down; belt = 2, chest = -8): [far hand x, y, near hand x, y, elbow bend side]
 // (elbow -1 = the elbow hangs below the line from shoulder to hand: elbows down and in, forearms out front. +1 lifts the elbows over the hands: wrong for these)
 const STANCE_HANDS = { qbUC: [9.5, -0.5, 10, 1, -1], qbGL: [10, 0.5, 10.5, 2, -1], qbVic: [9.5, -0.5, 10, 1, -1],   // reaching forward under the center
   qbGun: [7.5, -4.5, 8, -2, -1], qbHurry: [8, -7.5, 8.5, -5, -1],                                               // open, belt to chest / already up
-  rb2: [5.5, 4, 6.5, 4.6, -1], rbLow: [6, 4.4, 7, 5, -1], rbGun: [4.6, 4, 5.6, 4.6, -1] };                      // on the thigh pads
+  rb2: [5.5, 4, 6.5, 4.6, -1], rbLow: [6, 4.4, 7, 5, -1], rbGun: [4.6, 4, 5.6, 4.6, -1],
+  cbPress: [6, -9, 6.5, -8, -1] };                                                                                // (open, at chest height)                      // on the thigh pads
 const TUCK_BALL = { out: { x: 1, y: -8, in: 3, full: 8, rate: 6 },   // (a hand within `in` units of the tuck spot (x, y) draws the tucked size, past `full` the full ball)
   scale: 0.74, in: 0.6, tilt: 0.7, qb: 0.72, nose: 0.85,   // nose = how far toward the ball's nose (share of its half length) the near carrying hand sits; qb = the QB's two-hand chest ball (drop / pocket) vs the ball in the air; scale = tucked ball size vs the ball in the air (7 x 4.5); in = px it sits closer (out.rate = most the held size moves a second) to the body; tilt = radians its nose is turned down toward the hand
   // the tuck on the side-on torso (tv = 1; lerped by the view, tv = 0 = the numbers above / the old arm): ball centre x per hold (sprite units, + = the way he faces),
@@ -11823,7 +11828,7 @@ function stanceOf(p) {   // 'two' | 'three' | 'four' | 'wr' | 'cb' | 's' | 'lb' 
     if (recs.includes(p)) return p.isTE && Math.abs(p.y - MID) < 5 * YD ? 'three' : 'wr';
     if (p === rb && qb && (Math.abs(p.y - qb.y) > 6 * YL || p.x > los - 2.5 * YL)) return 'wr';   // (a back split out or on the line is a receiver: receiver's stance)
     if (p === rb) return oo && oo.cfg ? null : shotgun && qbDepth >= SHOTGUN.depth ? 'rbGun' : stLowSit() ? 'rbLow' : 'rb2';   // (the pistol's back is behind the QB: the normal two-point)
-    if (back7.includes(p)) return p.role === 'CB' ? 'cb' : p.role === 'S' ? 's' : p.role === 'LB' ? 'lb' : null;
+    if (back7.includes(p)) return p.role === 'CB' ? (p.man && !p.blitz && Math.abs(p.x - los) < STANCE_PRESS * YL ? 'cbPress' : 'cb') : p.role === 'S' ? 's' : p.role === 'LB' ? 'lb' : null;   // (a corner up on his man: the press stance)
     return null;
   }
   if (state === 'kick' && kick && !kick.kickoff && (kick.phase === 'power' || kick.phase === 'aim' || kick.phase === 'wait' || kick.phase === 'snap')) {   // field goal / PAT (and the old punt)
@@ -12835,9 +12840,9 @@ function dpArmChain(DQ_) {
   } else if (p.action === 'dive' && !(armsUp && !(fx && (fx.arms || fx.hands || fx.cel || fx.mvl))) && dvBallOut(p)) {
     // a carrier's dive the raised arms don't draw (landed with it, ball tucked, a pose with its own arms): the ball still out in both hands (dvBallArms)
     dvBallArms(t, skin, p, bob, tv);
-  } else if (fx && fx.hands) {
+  } else if (fx && fx.hands && !(p.jamFightOn && !p.action && p.team === 'off')) {   // (a jammed receiver always fights the hands: below)
     for (const h of fx.hands) mlHand(t, skin, h, bob, bl);   // a beaten man's reaching / grabbing / bracing hands (REEL_SKIN), a pick / tip look's hands (to the ball by h[8])
-  } else if (fx && fx.arms) {
+  } else if (fx && fx.arms && !(p.jamFightOn && !p.action && p.team === 'off')) {
     for (const [sx, sy, a, b] of fx.arms) drawArm(t, skin, sx, sy + bob, a, 4.5, b, 5, 3.6);   // a beaten tackler's flailing / bracing arms
   } else if (p.action === 'down' && p.act && p.act.thr && p.act.t < THROW_LOOK.hitArm) {
     // hit as he lets it go: the throwing arm still whips through the release as he goes down, the other arm flung back
@@ -13186,6 +13191,7 @@ function dpUpperBody(DQ_) {
   // head & shoulder fake: the head swivels round toward the back shoulder and snaps back (as far as the neck goes)
   const hf = p.relFx && p.relFx.kind === 'shoulder' && !p.action && !p.hasBall ? (ac - p.relFx.t) / p.relFx.dur : -1;
   if (hf >= 0 && hf <= 1) yaw = NECK.max * Math.sin(Math.PI * hf);
+  else if (state === 'pre' && p.team === 'off' && p.route && !p.action && !cq && !(rec && rec.replaying)) { const g = relGlance(p); if (g) yaw = g; }   // (reading the press man's leverage before the snap)
   yaw = Math.max(-NECK.max, Math.min(NECK.max, yaw));
   const yawCam = yaw;   // (+ = toward the near sideline: the camera)
   const faceW = Math.max(NECK.minFace, Math.cos(yaw)), faceA = yawCam < -NECK.awayFade ? Math.max(0.1, 1 - (-yawCam - NECK.awayFade) / (NECK.max - NECK.awayFade + 0.05)) : 1;

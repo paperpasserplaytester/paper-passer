@@ -329,6 +329,14 @@ function extraEntries() {
     animAct(A, 'hurdle', { dur: HURDLE.userDur, vx: 4 * YD, vy: 0, h: HURDLE.userH, user: false, space: true, cleared: [], style, backward: style === 'back' });
     if (kind) { hurdledBy(A, B); if (B.act) B.act.kind = kind; } };
   const stance = k => A => { A.stHold = k; A.stKey = k; A.stB = 0; };   // (QB / back pre-snap stances: he settles into it)
+  const relLk = k => (A, B) => { A.face = 1; B.x = A.x + 1.3 * YD; B.face = -1; A.tick = () => { if (!A.relFx || clock - A.relFx.t > 0.9) setRelFx(A, k, 0.6, 1); }; };   // (a cover man's REL_POSE look, again every 0.9 s)
+  // a receiver's release on a loop: hd = the press man's hands on him (else nobody touching him), q = relQ (sharpness)
+  const relWr = (name, hd, q) => (A, B) => { A.face = 1; B.x = A.x + 1.3 * YD; B.face = -1; let si = -1;
+    const st = REL_MOVES[name].steps, T = st.reduce((n, x) => n + x[0], 0) + 0.4;
+    A.tick = t => { let u = t % T, i = 0; while (i < st.length && u >= st[i][0]) { u -= st[i][0]; i++; }
+      if (i >= st.length || i === si) return; si = i;
+      setRelFx(A, st[i][4], st[i][0], Math.sign(st[i][2]) || 1); Object.assign(A.relFx, { rl: 1, q, ha: hd, ht: -9, h0: hd, wa: 1, wt: -9, w0: 1, sp: 0 });
+      if (hd && i === 0) setRelFx(B, 'jamTwo', 0.45); }; };
   // a snap: B = the center, A = the QB (gun = yd back, 0 = under center); a beat in their stances, the snap, then he brings it in
   const snapClip = (gun, dur) => (A, B) => {
     const d = gun ? gun * YD : UC_DEPTH - YD, t0 = 0.9;
@@ -389,7 +397,12 @@ function extraEntries() {
     ['PITCH: TOSS', exClip('toss')], ['PITCH: SHOTGUN FLIP', exClip('flip')], ['FAKE: PLAY ACTION', exClip('pa')],
     ['SNAP: UNDER CENTER', snapClip(0, SNAP_FLY.center)], ['SNAP: SHOTGUN', snapClip(4.5, SNAP_FLY.gun)], ['SNAP: PISTOL', snapClip(3.2, SNAP_FLY.pistol)],
     ['STANCE: QB UNDER C', stance('qbUC')], ['STANCE: QB GOAL LINE', stance('qbGL')], ['STANCE: QB SHOTGUN', stance('qbGun')], ['STANCE: QB HURRY-UP', stance('qbHurry')], ['STANCE: QB VICTORY', stance('qbVic')],
-    ['STANCE: RB 2-POINT', stance('rb2')], ['STANCE: RB LOW', stance('rbLow')], ['STANCE: RB SHOTGUN', stance('rbGun')], ['STANCE: FULLBACK', stance('fb')],
+    ['STANCE: RB 2-POINT', stance('rb2')], ['STANCE: RB LOW', stance('rbLow')], ['STANCE: RB SHOTGUN', stance('rbGun')], ['STANCE: FULLBACK', stance('fb')], ['STANCE: CB PRESS', stance('cbPress')], ['STANCE: CB OFF', stance('cb')],
+    ['DB: JAM TWO HANDS', relLk('jamTwo')], ['DB: JAM ONE HAND', relLk('jamOne')], ['DB: JAM MISSED', relLk('jamMiss')], ['DB: HAND FIGHT', relLk('spar')], ['DB: JERSEY TUG', relLk('tug')], ['DB: BEATEN', relLk('beaten')],
+    ['DB: HIPS WRONG WAY', relLk('hipsWrong')], ['DB: TURNED AROUND', relLk('turned')], ['WR: JAMMED BACK', relLk('jammed')],
+    ...['speed', 'jab', 'stutter', 'rocker', 'slip', 'crossFace', 'diamond', 'swim', 'rip', 'club', 'hesi', 'swipe', 'dblSwipe', 'pushPull', 'hop', 'shake'].map(n => ['WR: ' + REL_MOVES[n].name + ' VS PRESS', relWr(n, 1, 0.8)]),
+    ...[['stemBend', 'STEM & BEND VS OFF'], ['arc', 'TE ARC'], ['flex', 'TE FLEX'], ['bang', 'TE BANG'], ['rub', 'STACK RUB'], ['switch', 'STACK SWITCH']].map(([n, t]) => ['WR: ' + t, relWr(n, n === 'bang' ? 1 : 0, 0.8)]),
+    ['WR: SWIM, NOBODY ON HIM', relWr('swim', 0, 0.8)], ['WR: RIP, POOR RELEASER', relWr('rip', 1, 0.1)], ['WR: JAB, POOR RELEASER', relWr('jab', 1, 0.1)],
     ['DIVE: CHEST SKID', dive('skid')], ['DIVE: ROLL OVER', dive('roll')], ['DIVE: ONTO HIS SIDE', dive('side')],
     ...['backpedal', 'shuffle', 'cross', 'flip', 'cut', 'stum1', 'stum2', 'stum3', 'stum4'].flatMap(k => ['along', 'toward', 'away'].map(d => ['GAIT: ' + (k === 'cut' ? 'CUT 90' : k.startsWith('stum') ? 'STUMBLE ' + k.slice(4) : k.toUpperCase()) + ' ' + d.toUpperCase(), gaitLk(k, d)])),
     ...STUMBLE_LOOKS.map((o, n) => ['GAIT: STUMBLE LOOK ' + o.id.toUpperCase(), gaitLk('sl' + n, 'along')]),   // (each stumble look; STUMBLE_LOOK.libX = the extremity they play at)
@@ -699,7 +712,7 @@ function ooSetup() {
   oo.bench = []; oo.man = null;
   for (const p of [...dl, ...back7]) p.sucker = false;
   const lone = (...keep) => defenders().filter(d => !keep.includes(d));
-  const D0 = P ? P.def : m === 'run' || m === 'tackle' ? sT : cbT, D = D0;   // (the lone defender)
+  const own = oo.dWho && oo.dWho(), D0 = own && defenders().includes(own) ? own : P ? P.def : m === 'run' || m === 'tackle' || m === 'pairTk' ? sT : cbT, D = D0;   // (the lone defender; dWho = a Career defender's own body)
   const manOn = (r, D = D0) => { Object.assign(D, { man: r, jamTried: D !== cbT, passed: false, zone: { d: 8, y: r.y, r: 8 }, coverOn: r, blitz: false }); if (D !== cbT || Math.abs(D.y - r.y) > OO_ALIGN_YD * YD) { D.x = r.x + 6 * YL; D.y = r.y; } };   // (one receiver against one defender: always man, the corner from where he lined up)   // (a safety covers the slot man to man; the zone object stays: defendBall reads zone.deep once the ball is up)
   if (m === 'run') {
     oo.bench.push(...dl, ...ols, ...lone(D), ...recs);
@@ -715,20 +728,33 @@ function ooSetup() {
     setPath(r, TUT_ROUTES.fade, 1); r.teBlock = false; manOn(r);
     ud = null; udIdx = Math.max(0, defenders().indexOf(D));
   } else if (m === 'wr') {
-    const r = P ? P.off : recs[0];
+    const r = P ? P.off : (oo.who && oo.who()) || recs[0];
     oo.bench.push(...dl, ...ols, rb, ...recs.filter(o => o !== r), ...lone(D));
     const car = PDR && PDR.pcr, dr = PDR && PDR.drills[PDR.di], sl = dr && dr.side;   // (a Career's drill / reps: a different route each rep, run to the inside or the outside as it should be; a drill's side list: a sideline route each rep, run to his own sideline)
     const sk = sl ? sl[Math.floor(Math.random() * sl.length)] : null;
     setPath(r, sk ? ROUTES[sk] || TUT_ROUTES[sk] : car ? pcrRepRoute() : TUT_ROUTES.fade, car || sk ? (r.y < MID ? 1 : -1) : 1); r.teBlock = false; manOn(r);
-  } else if (m === 'pair') {   // (a camp pass / catch rep: the QB and the cast's receiver, nobody else)
+    if (sk && r.path.length) { r.path[r.path.length - 1][1] = pdrSideY(r.y); if (!r.route.stop) r.cont = { x: 1, y: 0 }; }   // (a sideline drill: every route ends on his own sideline, then runs up it)   // (keep: the Career tutorial's one-on-one keeps the called route)
+  } else if (m === 'pair' || m === 'pairTk') {   // (a camp pass / catch rep: the QB and the cast's receiver, nobody else; pairTk = one tackler deep in the middle, for the move after the catch)
     const r = oo.man = P ? P.off : (oo.who && oo.who()) || recs[0];   // (who: the Career's own receiver)
-    oo.bench.push(...dl, ...back7, ...ols, rb, ...recs.filter(o => o !== r)); r.teBlock = false;
+    oo.bench.push(...dl, ...(m === 'pair' ? back7 : lone(D)), ...ols, rb, ...recs.filter(o => o !== r)); r.teBlock = false;
+    if (m === 'pairTk') { Object.assign(D, { man: null, blitz: false, coverOn: null, zone: { d: OO_TK.yd, y: r.y, r: OO_TK.r } }); D.x = los + OO_TK.yd * YL; D.y = r.y; }   // (sits in his lane: he meets the catch head on)
+  } else if (m === 'wrRun') {   // (a Career receiver's run play: his QB, the back, him and the corner on him; he blocks)
+    const r = oo.man = (oo.who && oo.who()) || recs[0];
+    oo.bench.push(...dl, ...ols, ...recs.filter(o => o !== r), ...lone(D)); r.teBlock = false; manOn(r);
+  } else if (m === 'qbRush') {   // (a Career QB's pocket rep: one receiver with a corner on him, one free rusher off the edge)
+    const r = oo.man = recs.find(o => o.pos === 'WR') || recs[0], E = dl[0];
+    oo.bench.push(...dl.filter(d => d !== E), ...ols, rb, ...recs.filter(o => o !== r), ...lone(D, E)); r.teBlock = false; manOn(r);
   } else if (m === 'rings') {
     const cs = pdrCarSet();
     if (cs === 'reps') { const pm = typeof pcrRepsMan === 'function' ? pcrRepsMan() : null, r = recs.find(o => pm && o.src === pm) || (P ? P.off : recs[0]); oo.bench.push(...dl, ...back7, ...ols, rb, ...recs.filter(o => o !== r)); }   // (Career REPS: the QB and his partner, nobody else)
     else if (cs === 'drill') oo.bench.push(...dl);   // (a Career drill: the coverage stays on the field)
     else oo.bench.push(...dl, ...back7);
   }
+  else if (m === 'rbAlone') { oo.bench.push(...dl, ...back7, ...ols, ...recs); oo.man = rb; }   // (a Career back's first lessons: his QB, nobody else)
+  else if (m === 'rbAir') {   // (a Career back's ROUTES ON AIR: his QB and him on a back's route, nobody else)
+    oo.bench.push(...dl, ...back7, ...ols, ...recs); rb.split = false; rb.protect = false; rb.passBlock = false; oo.man = rb;
+    setPath(rb, RB_ROUTES[Math.floor(Math.random() * RB_ROUTES.length)], rb.y < MID ? -1 : 1); }
+  else if (m === 'rb9') oo.bench.push(...recs.filter(r => !r.isTE), cbT, cbB, sT, sB);   // (a Career back's INSIDE RUN 9-ON-7: no wideouts, no secondary)
   else if (m === '7on7') { oo.bench.push(...dl, ...ols); if (PDR && PDR.pcr && pcr && pcr.pos === 'WR') { const r = pcrMineR(); let c = null; for (const d of back7) if (d.role === 'CB' && (!c || Math.abs(d.y - r.y) < Math.abs(c.y - r.y))) c = d; if (r && c) manOn(r, c); } }   // (a WR Career's 7-on-7: the corner on his side plays him man to man)   // (practice 7-ON-7: no linemen; oo.drive = the ball moves on, endPlay's 1v1 respot is skipped)   // (practice TARGET RINGS: no defense, everyone runs his route)
   else if (m === 'pocket' || m === 'pocketRush') {   // (practice POCKET DRILL: the line against the four up front, the right tackle out = his end is the free rusher, lined up off the ball; pocketRush = PRAC_DRILL.pocket.rush free rushers: blockers out from the edges in, the center stays)
     const n = m === 'pocketRush' ? PRAC_DRILL.pocket.rush : 1; oo.bench.push(...back7, rb); for (let i = 0; i < n && i < POCKET_OUT.length; i++) oo.bench.push(ols[POCKET_OUT[i]]); dl[3].x = los + PRAC_DRILL.pocket.off * YL; }
@@ -737,8 +763,18 @@ function ooSetup() {
     oo.bench.push(...ols.filter(o => o !== O), rb, ...recs, ...dl.filter(d => d !== R), ...back7);
     ud = null; udIdx = Math.max(0, defenders().indexOf(R));
   }
+  if (oo.quiet) ooQuiet(D);
   for (const p of oo.bench) if (p === rb || recs.includes(p)) { p.route = null; p.path = []; if (p !== rb) p.teBlock = true; else p.passBlock = true; }
   ooPark();
+}
+// a Career PRACTICE rep (oo.quiet): the center stays over the ball (he snaps it, then sets), the rep's own route (oo.route) and a pressed corner shaded to
+// a set side (oo.press: +1 inside / -1 outside)
+const OO_TK = { yd: 10, r: 3 }, OO_PRESS = { yd: 1.2, shade: 0.8 };   // pairTk's tackler: yd deep in the receiver's lane, his zone's radius (yd); press: yd off his man, yd of shade
+function ooQuiet(D) {
+  const c = ols[2]; let i; while ((i = oo.bench.indexOf(c)) >= 0) oo.bench.splice(i, 1);
+  const r = oo.man || (oo.who && oo.who()) || (D && D.man);
+  if (oo.route && r) { const rt = ROUTES[oo.route] || TUT_ROUTES[oo.route] || RB_ROUTES.find(x => x.name === oo.route); if (rt) { setPath(r, rt, r.y < MID ? 1 : -1); if (r === rb) { rb.split = false; rb.protect = false; rb.passBlock = false; } else r.teBlock = false; } }
+  if (oo.press && D && D.man) { const m = D.man; D.x = m.x + OO_PRESS.yd * YL; D.y = m.y + oo.press * (Math.sign(MID - m.y) || 1) * OO_PRESS.shade * YD; }
 }
 function ooPark() {
   for (const p of oo.bench) {
@@ -2717,12 +2753,12 @@ const PRAC_DRILL = { wait: 1.6, cpuSnap: 0.6, hud: { x: 12, y: 8, w: 300, h: 92,
   ladder: [25, 32, 39, 46, 53],     // ACCURACY LADDER: field goal length of each kick (yd)
   puntFrom: 45, box: 10, boxOut: 20, // COFFIN CORNER: punt from your own 45; dead inside the box (yd from their goal) = 1, down to 0.4 at boxOut, 0 by boxOut + 25
   retYd: 15,                        // RETURN: return yards / retYd; a fair catch or touchback = 0.2
-  ring: { at: 11, r: 2, off: 0.3, fade: 4, shrink: 0.8, minR: 0.8 },   // (shrink = the next ring's radius x this after a rep in the ring, never under minR yd; back to r for each new drill)
-  two: { secs: 120, from: 25, yardK: 0.6, hold: 4 },   // 7-ON-7 TWO-MINUTE: one drive from your own `from` with secs on the clock; a TD = 1, else yardK x the share of the field gained; hold = the throw clock (s: no rush, so the play is dead after it)
+  ring: { at: 11, past: 4, r: 2, off: 0.3, fade: 4, shrink: 0.8, minR: 0.8 },   // (shrink = the next ring's radius x this after a rep in the ring, never under minR yd; back to r for each new drill)
+  two: { secs: 120, from: 25, yardK: 0.6, hold: 4, runYd: 2.5 },   // 7-ON-7 TWO-MINUTE: one drive from your own `from` with secs on the clock; a TD = 1, else yardK x the share of the field gained; hold = the throw clock (s: no rush, so the play is dead after it)
   pick: { pbu: 0.7, inc: 0.4, tkl: 0.3 },   // PICK DRILL: a pick = 1, your hand on it = pbu, any other incompletion / no throw = inc, a catch you tackle = tkl less a 30th a yard
   duel: { fast: 2, slow: 4.5, reach: 1.3 },   // PASS RUSH DUEL: at the QB (within reach yd) by fast s from the snap = 1, down to 0 at slow s (the rep ends there)
   pocket: { scrYd: 10, scrMax: 0.5, inc: 0.1, off: 4, rush: 4 },   // rush = free rushers in the POCKET DRILL itself (the BLITZ PICKUP drill keeps one)
-    // POCKET DRILL: a catch = 1; past the line = a scramble worth up to scrMax at scrYd (the rep ends there), an incompletion = inc, a sack 0; off = yd the free rusher lines up off the ball   // TARGET RINGS: the ring sits `at` yd along each route, radius r yd; a catch outside it = off, down to 0 fade yd further out
+    // POCKET DRILL: a catch = 1; past the line = a scramble worth up to scrMax at scrYd (the rep ends there), an incompletion = inc, a sack 0; off = yd the free rusher lines up off the ball   // TARGET RINGS: the ring sits past each route's last break (pdrRingOf: `past` yd into the last leg, at least `at` yd along it), radius r yd; a catch outside it = off, down to 0 fade yd further out
   red: { yd: 85, catchK: 0.4 },     // RED ZONE: from their 15 (yd from your goal), a TD = 1, any other catch = catchK
   hot: { t: 1.6, late: 0.6 },       // BLITZ PICKUP: a catch thrown within t s of the snap = 1, a later one = late
   run: { v: 2.5, stand: 0.4 },      // THROW ON THE RUN: the ring's score x 1 when he throws at v+ yd/s, x stand from a standstill
@@ -2736,12 +2772,16 @@ const pracLive = () => !!(exhibition && exhibition.prac);   // (the drill sandbo
 const noCount = () => !!(exhibition && !exhibition.world);   // (a game on the loaded franchise's own rosters that counts for nothing: a practice drill or the matchup screen's plain SCRIMMAGE; every gate that keeps it out of the season (morale, goals, ability counters on roster entries) reads this. A main-menu exhibition has its own stock world)
 const pdrMe = () => exhibition && exhibition.saved && exhibition.saved.you || MATCH.you;   // (your franchise: MATCH.you is the other side while a kick is mirrored / you defend)
 const pdBest = grp => { const R = ROSTER[pdrMe()] || []; if (PDR && PDR.pcr) { const m = R.find(s => s.me && s.group === grp); if (m) return m; } return R.find(s => s.group === grp && !isOut(s)) || R.find(s => s.group === grp) || null; };
+const pdDbCast = () => { const me = PDR && PDR.pcr && typeof pcrMe === 'function' ? pcrMe() : null, sl = !!me && me.group === 'S';   // (a Career defensive back's 1v1: a corner on the outside receiver, a safety on the slot)
+  return { kind: sl ? 'slot' : 'wr', qb: pdBest('QB'), off: sl ? (pdBest('TE') || pdBest('WR')) : pdBest('WR'), def: pdBest(sl ? 'S' : 'CB') }; };
 const pdrSpot = (yd, d, togo) => { nextLos = yd * YL; nextDown = d; nextLtg = Math.min(FIELD, nextLos + togo * YL); };
 function pdrNew() { oo = null; celTOff(); simMode = 'none'; results = null; newGame(); STATS = newStats(); game.kickPending = null; }   // (a drill's first rep: startTest's own start, for the drills that place the ball themselves)
 function pdrUnflip() { if (twoP && twoP.flipped) flipSides(); twoP = null; }   // (before every rep: back on your own side; a defense rep / a mirrored punt flips again)
 function pdrDef() { if (!twoP) twoP = { flipped: false, to: 3, ai: true }; twoPlayerBall(25, []); }   // (a defense rep after the first: startTest's oo-db / oo-tackle without newGame)
 const pdrRet = () => { const l0 = FIELD - 35 * YL; startKickoff({ los: l0, punterX: Math.min(FIELD + ENDZONE - YL, l0 + PUNT.depth * YL), land: FIELD - 80 * YL, ltg: l0 - 10 * YL }); };   // (startTest 'pr': their punt from their 35)
 const pdrCarSet = () => !PDR || !PDR.pcr || PDR.bat || (typeof PCB_RUN !== 'undefined' && PCB_RUN) ? null : PDR.drills[PDR.di] && PDR.drills[PDR.di].self ? null : PDR.reps ? 'reps' : 'drill';   // (a Career practice: REPS = you and one partner, a drill = a fuller field)
+const pdrSideY = y => y < MID ? Y_MIN + 2.5 * YD : Y_MAX - 2.5 * YD;   // (a sideline drill's boundary spot on the side of y: as wide as a route may go, clampRouteY)
+const pdrSideOn = () => !!(PDR && PDR.di >= 0 && PDR.drills[PDR.di] && PDR.drills[PDR.di].side);
 const pdrOwn = s => s && (ROSTER[pdrMe()] || []).includes(s) ? s : null;
 function pdrOO(first, mode, def, yd) {   // (a drill on the 1v1 engine with its own bench, ooSetup's mode; def = the computer has the ball; yd = the line, yd from your goal, default 25)
   if (first) { pdrNew(); oo = { mode, bench: [], force: {}, defOn: !!def, play: def ? 'pass' : null, target: null, cfg: exhibition && exhibition.ov || null }; }
@@ -2751,12 +2791,16 @@ function pdrThrowNote(P) {   // (a drill's tick) the throw: s after the snap (th
   if (state === 'pre') { P.thT = null; P.thV = null; return; }
   if (P.thT == null && state === 'flight' && qb) { P.thT = clock; P.thV = Math.hypot(qb.vx, qb.vy) / YD; }
 }
-const pdrThrowClock = () => { if ((state === 'drop' || state === 'pocket') && clock > PRAC_DRILL.two.hold) endPlay('Held it too long  -  dead ball', los, ''); };   // (7-on-7: no rush, the throw clock ends the play)
-function pdrRingOf(p, out) {   // (TARGET RINGS: the spot PRAC_DRILL.ring.at yd along his route)
+const pdrThrowClock = () => { if ((state === 'drop' || state === 'pocket') && clock > PRAC_DRILL.two.hold && !(qb && qb.x > los - PRAC_DRILL.two.runYd * YL)) endPlay('Held it too long  -  dead ball', los, ''); };   // (7-on-7: no rush, the throw clock ends the play; a QB taking off for the line is running it, not holding it)
+function pdrRingOf(p, out) {   // (TARGET RINGS: on his route well past its last break, stem and double move included: a stop route's spot, else PRAC_DRILL.ring.past yd into the last leg, never nearer than ring.at yd)
   if (!p || !p.route || !p.path || !p.path.length || p.teBlock || p.passBlock) return;
-  let x0 = p.x, y0 = p.y, left = PRAC_DRILL.ring.at * YL;
+  const R = PRAC_DRILL.ring, n = p.path.length;
+  let x0 = p.x, y0 = p.y, brk = 0, tot = 0;
+  for (let i = 0; i < n; i++) { tot += Math.hypot(p.path[i][0] - x0, p.path[i][1] - y0); x0 = p.path[i][0]; y0 = p.path[i][1]; if (i === n - 2) brk = tot; }
+  let left = p.route.stop ? tot : Math.max(R.at * YL, n > 1 ? brk + R.past * YL : 0);
+  x0 = p.x; y0 = p.y;
   for (const [x, y] of p.path) { const L = Math.hypot(x - x0, y - y0); if (L >= left) { const k = left / L; out.push({ p, x: x0 + (x - x0) * k, y: y0 + (y - y0) * k }); return; } left -= L; x0 = x; y0 = y; }
-  out.push({ p, x: x0, y: y0 });
+  out.push({ p, x: Math.min(FIELD + ENDZONE - 2 * YL, x0 + p.cont.x * left), y: clampRouteY(y0 + p.cont.y * left) });   // (past the drawn path: on along the way he keeps running)
 }
 const pdrRingR = P => Math.max(PRAC_DRILL.ring.minR, PRAC_DRILL.ring.r * (P.ringK || 1));   // (this rep's ring radius, yd)
 function pdrRings(P) { const out = P.rings || (P.rings = []); out.length = 0; for (let i = 0; i < recs.length; i++) pdrRingOf(recs[i], out); pdrRingOf(rb, out); }   // (at the setup and once at the snap: a hot route moves a ring)
@@ -2811,10 +2855,10 @@ const PRAC_DRILLS = [
     tick: () => { if (state === 'pre' && game.secs <= 0) pracDrillRep('Out of time', los, '', {}); else pdrThrowClock(); },   // (the clock ran out between plays; the 7-on-7 throw clock)
     drive: r => !(r.kind === 'td' || r.kind === 'turnover' || /INTERCEPT|FUMBLE/i.test(r.text) || (down >= 4 && !(r.next >= lineToGain)) || !(r.next > 0) || game.secs <= 0),   // (true = the drive goes on)
     score: r => { const D = PRAC_DRILL.two, x0 = D.from * YL, x = r.kind === 'turnover' || /INTERCEPT|FUMBLE/i.test(r.text) || !Number.isFinite(r.next) ? los : Math.max(los, r.next); return r.kind === 'td' ? 1 : D.yardK * Math.max(0, Math.min(1, (x - x0) / (FIELD - x0))); } },
-  { id: 'redzone', unit: 'off', name: 'RED ZONE 7-ON-7', reps: 3, tip: 'Tight field. Find the window.', sackClock: true,
+  { id: 'redzone', unit: 'off', name: 'RED ZONE 7-ON-7', reps: 3, tip: 'Tight field. Throw it or run it in.', sackClock: true,
     cast: () => ({ kind: 'wr', qb: pdBest('QB'), off: pdBest('WR'), def: pdBest('CB') }), hero: c => c.qb,
     setup: first => pdrOO(first, '7on7', false, PRAC_DRILL.red.yd), tick: pdrThrowClock,
-    score: r => r.kind === 'td' ? 1 : r.caught ? PRAC_DRILL.red.catchK : 0, ok: r => r.kind === 'td' ? 'SIX POINTS' : 'MOVED THE CHAINS', fix: 'Throw it before he turns.' },
+    score: r => r.kind === 'td' ? 1 : r.caught ? PRAC_DRILL.red.catchK : 0, ok: r => r.kind === 'td' ? 'SIX POINTS' : 'MOVED THE CHAINS', fix: r => r.caught ? 'So close. Finish it in the end zone.' : 'Throw it in or run it in.' },
   { id: 'hot', unit: 'off', name: 'BLITZ PICKUP', reps: 3, tip: 'He is coming. Hit the hot man.',
     cast: () => ({ kind: 'wr', qb: pdBest('QB'), off: pdBest('WR'), def: pdBest('CB') }), hero: c => c.qb,
     setup: first => pdrOO(first, 'pocket'), tick: P => { pdrThrowNote(P); pdrPocketTick(P); },
@@ -2835,6 +2879,28 @@ const PRAC_DRILLS = [
     cast: () => ({ kind: 'wr', qb: pdBest('QB'), off: pdBest('WR'), def: pdBest('CB') }), hero: c => c.off,
     setup: first => { if (first) startTest('oo-wr'); else { pdrSpot(25, 1, 10); reset(); } },
     score: r => !r.caught ? 0 : Math.min(r.cy - Y_MIN, Y_MAX - r.cy) <= PRAC_DRILL.toe.yd * YD ? 1 : PRAC_DRILL.toe.mid, ok: 'TOES IN', fix: r => r.caught ? 'Drift to the sideline.' : 'Look it in first.' },
+  // a Career back's (unit 'car': never in the franchise's pools): his REPS (a few men) and team DRILLS; he is the cast's back
+  { id: 'rbmesh', unit: 'car', name: 'MESH AND HOLE READ', reps: 3, tip: 'Take it. Find the hole.', cast: () => ({ kind: 'rb', qb: pdBest('QB'), off: pdBest('RB'), def: pdBest('LB') }), hero: c => c.off,
+    setup: first => { if (first) startTest('oo-run'); else { pdrSpot(25, 1, 10); reset(); } }, score: r => r.kind === 'td' ? 1 : /FUMBLE/i.test(r.text) ? 0 : Math.min(1, Math.max(0, r.yds) / PRAC_DRILL.runYd), ok: 'HIT THE HOLE', fix: 'Press the line, then cut.' },
+  { id: 'rbblitz', unit: 'car', name: 'BLITZ PICKUP', reps: 3, tip: 'He is coming. Stop him.', cast: () => ({ kind: 'rb', qb: pdBest('QB'), off: pdBest('RB'), def: pdBest('LB') }), hero: c => c.off,
+    setup: first => { pdrOO(first, 'pocket'); rb.route = null; rb.path = []; rb.protect = true; rb.passBlock = true; }, score: r => /SACK/i.test(r.text) ? 0 : 1, ok: 'PICKED HIM UP', fix: 'Square up. Meet him early.' },
+  { id: 'rbswing', unit: 'car', name: 'ROUTES ON AIR', reps: 3, tip: 'Swing, angle, wheel. Catch it.', cast: () => ({ kind: 'rb', qb: pdBest('QB'), off: pdBest('RB'), def: pdBest('LB') }), hero: c => c.off,
+    setup: first => pdrOO(first, 'rbAir'), score: r => r.caught ? 1 : 0, ok: 'SOFT HANDS', fix: 'Look it in. Then turn up.' },
+  { id: 'rbopen', unit: 'car', name: 'OPEN FIELD 1V1', reps: 3, tip: 'One man. Make him miss.', cast: () => ({ kind: 'rb', qb: pdBest('QB'), off: pdBest('RB'), def: pdBest('S') }), hero: c => c.off,
+    setup: first => { if (first) startTest('oo-run'); else { pdrSpot(25, 1, 10); reset(); } }, score: r => r.kind === 'td' ? 1 : /FUMBLE/i.test(r.text) ? 0 : Math.min(1, Math.max(0, r.yds) / PRAC_DRILL.runYd * (1 - PRAC_DRILL.brokeK) + (r.broke ? PRAC_DRILL.brokeK : 0)), ok: 'ANKLES', fix: 'Set him up, then cut.' },
+  { id: 'rb9', unit: 'car', name: 'INSIDE RUN 9-ON-7', reps: 3, tip: 'Find the crease inside.', cast: () => ({ kind: 'rb', qb: pdBest('QB'), off: pdBest('RB'), def: pdBest('LB') }), hero: c => c.off,
+    setup: first => { pdrOO(first, 'rb9'); oo.play = 'run'; }, score: r => r.kind === 'td' ? 1 : /FUMBLE/i.test(r.text) ? 0 : Math.min(1, Math.max(0, r.yds) / PRAC_DRILL.runYd), ok: 'DOWNHILL', fix: 'Trust the lane. Hit it.' },
+  { id: 'rbblitzT', unit: 'car', name: 'BLITZ PERIOD', reps: 3, tip: 'Find the blitzer. Stop him.', cast: () => ({ kind: 'rb', qb: pdBest('QB'), off: pdBest('RB'), def: pdBest('LB') }), hero: c => c.off,
+    setup: first => { pdrOO(first, 'full'); oo.play = 'pass'; rb.route = null; rb.path = []; rb.protect = true; rb.passBlock = true; }, score: r => /SACK/i.test(r.text) ? 0 : r.caught ? 1 : 0.6, ok: 'CLEAN POCKET', fix: 'Eyes inside out. Take the blitzer.' },
+  { id: 'rbscreen', unit: 'car', name: 'SCREEN PERIOD', reps: 3, tip: 'Let them come. Catch and go.', cast: () => ({ kind: 'rb', qb: pdBest('QB'), off: pdBest('RB'), def: pdBest('LB') }), hero: c => c.off,
+    setup: first => { pdrOO(first, 'full'); oo.play = 'pass'; }, score: r => !r.caught ? 0 : r.kind === 'td' ? 1 : Math.min(1, PRAC_DRILL.catchK + Math.max(0, r.yac) / PRAC_DRILL.yacYd), ok: 'BEHIND THE WALL', fix: 'Catch it first. Then follow blocks.' },
+  { id: 'rbgoal', unit: 'car', name: 'GOAL LINE', reps: 3, tip: 'Three yards. Get in.', cast: () => ({ kind: 'rb', qb: pdBest('QB'), off: pdBest('RB'), def: pdBest('LB') }), hero: c => c.off,
+    setup: first => { pdrOO(first, 'full', false, 97); oo.play = 'run'; }, score: r => r.kind === 'td' ? 1 : /FUMBLE/i.test(r.text) ? 0 : 0.2, ok: 'SIX POINTS', fix: 'Low pads. Reach the ball over.' },
+  { id: 'rbtwo', unit: 'car', name: 'TWO-MINUTE', reps: 1, tip: 'Check down. Get out of bounds.', cap: 400, cast: () => ({ kind: 'rb', qb: pdBest('QB'), off: pdBest('RB'), def: pdBest('LB') }), hero: c => c.off,
+    setup: first => { pdrOO(first, 'full'); oo.drive = true; game.secs = PRAC_DRILL.two.secs; }, sackClock: true, ok: 'SIX POINTS', fix: 'Short gains. Then the sideline.',
+    tick: () => { if (state === 'pre' && game.secs <= 0) pracDrillRep('Out of time', los, '', {}); },
+    drive: r => !(r.kind === 'td' || r.kind === 'turnover' || /INTERCEPT|FUMBLE/i.test(r.text) || (down >= 4 && !(r.next >= lineToGain)) || !(r.next > 0) || game.secs <= 0),
+    score: r => { const D = PRAC_DRILL.two, x0 = D.from * YL, x = r.kind === 'turnover' || /INTERCEPT|FUMBLE/i.test(r.text) || !Number.isFinite(r.next) ? los : Math.max(los, r.next); return r.kind === 'td' ? 1 : D.yardK * Math.max(0, Math.min(1, (x - x0) / (FIELD - x0))); } },
   { id: 'wr7', unit: 'car', name: '7-ON-7 ROUTES', reps: 3, tip: 'Get open. Make him find you.',   // (a WR Career's drill only: unit 'car' keeps it out of the franchise's pools)
     cast: () => ({ kind: 'wr', qb: pdBest('QB'), off: pdBest('WR'), def: pdBest('CB') }), hero: c => c.off,
     setup: first => pdrOO(first, '7on7'), tick: pdrThrowClock,
@@ -2864,6 +2930,23 @@ const PRAC_DRILLS = [
     cast: () => ({ kind: 'rb', qb: pdBest('QB'), off: pdBest('RB'), def: pdBest('LB') }), hero: c => c.def,
     setup: first => { if (first) startTest('oo-tackle'); else pdrDef(); },
     score: r => r.kind === 'td' ? 0 : r.kind === 'turnover' ? 1 : r.yds <= PRAC_DRILL.markYd ? 1 : Math.max(0, 1 - (r.yds - PRAC_DRILL.markYd) / PRAC_DRILL.markFade) },
+  // a Career defensive back's REPS / DRILLS (unit 'car': never in the franchise's pools): he is the cover man (a corner against the outside receiver, a safety against the slot)
+  { id: 'dbpress', unit: 'car', name: 'PRESS 1V1', reps: 3, tip: 'Jam him. Ride his hip.', cast: () => pdDbCast(), hero: c => c.def,
+    setup: first => { if (first) startTest('oo-db'); else pdrDef(); }, ok: 'LOCKED UP', fix: 'Win the first step.',
+    score: r => /INTERCEPT|PICK/i.test(r.text) ? 1 : /incomplete/i.test(r.text) ? 0.85 : r.kind === 'td' ? 0 : r.caught ? Math.max(0, 0.3 - Math.max(0, r.yds) / 30) : 0.5 },
+  { id: 'dbbreak', unit: 'car', name: 'BACKPEDAL AND BREAK', reps: 3, tip: 'Sit. Read him. Break on it.', cast: () => pdDbCast(), hero: c => c.def,
+    setup: first => { if (first) startTest('oo-db'); else pdrDef(); }, ok: 'ON TIME', fix: 'Flip your hips at his cut.',
+    score: r => { const D = PRAC_DRILL.pick; return /INTERCEPT|PICK/i.test(r.text) ? 1 : /incomplete/i.test(r.text) ? (r.pbu ? D.pbu : D.inc) : r.kind === 'td' ? 0 : r.caught ? Math.max(0, D.tkl - Math.max(0, r.yds) / 30) : D.inc; } },
+  { id: 'dbtip', unit: 'car', name: 'TIP DRILL', reps: 3, tip: 'Eyes on the ball. Take it.', cast: () => pdDbCast(), hero: c => c.def,
+    setup: first => { if (first) startTest('oo-db'); else pdrDef(); }, ok: 'BALL SKILLS', fix: 'Attack it at its highest.',
+    score: r => /INTERCEPT|PICK/i.test(r.text) ? 1 : r.pbu ? 0.7 : /incomplete/i.test(r.text) ? 0.4 : 0 },
+  { id: 'dbtackle', unit: 'car', name: 'OPEN FIELD TACKLE', reps: 3, tip: 'Break down. Wrap him up.', mark: true,
+    cast: () => ({ kind: 'rb', qb: pdBest('QB'), off: pdBest('RB'), def: pdDbCast().def }), hero: c => c.def,
+    setup: first => { if (first) startTest('oo-tackle'); else pdrDef(); }, ok: 'WRAPPED UP', fix: 'Take a good angle.',
+    score: r => r.kind === 'td' ? 0 : r.kind === 'turnover' ? 1 : r.yds <= PRAC_DRILL.markYd ? 1 : Math.max(0, 1 - (r.yds - PRAC_DRILL.markYd) / PRAC_DRILL.markFade) },
+  { id: 'db7', unit: 'car', name: '7-ON-7 DEFENSE', reps: 3, tip: 'Read the QB. Close fast.', cast: () => pdDbCast(), hero: c => c.def,
+    setup: first => { if (first) startTest('oo-db'); else pdrDef(); }, ok: 'NOTHING OPEN', fix: 'Stay in phase. Swat it.',
+    score: r => /INTERCEPT|PICK/i.test(r.text) ? 1 : /incomplete/i.test(r.text) ? 0.8 : r.kind === 'td' ? 0 : r.caught ? Math.max(0, 0.4 - Math.max(0, r.yds) / 25) : 0.5 },
   { id: 'ladder', unit: 'kick', name: 'ACCURACY LADDER', reps: 5, tip: 'Every kick backs up. Stay true.',
     hero: () => pdrOwn(kickerFor(pdrMe(), 'fg')),
     setup: first => { if (first) pdrNew(); const L = PRAC_DRILL.ladder; pdrSpot(117 - L[Math.min(L.length - 1, PDR ? PDR.rep : 0)], 4, 10); reset(); startFieldGoal(); },   // (117 - length = the line: 10 yd of end zone + 7 to the hold)
@@ -2908,7 +2991,7 @@ function pdClean() {   // before every rep: nothing held, no try / kickoff / run
 }
 function pracDrillNext() {   // the next rep, the next drill, or the end (game step / click only)
   const P = PDR; if (!P) return;
-  P.wait = 0; P.rt = 0;
+  P.wait = 0; P.rt = 0; P.go = false;
   let d = P.drills[P.di];
   if (P.di >= 0 && P.rep < d.reps) { pdrUnflip(); pdClean(); d.setup(false); return; }
   P.di++; P.rep = 0; P.ringK = 1;
@@ -2943,12 +3026,13 @@ function pracDrillRep(text, next, kind, o) {   // from endPlay (the step): the r
 }
 function pracDrillTick(dt) {   // top of update(): true = this step moved to the next rep / ended the session (the rest of the step is skipped)
   const P = PDR; if (!P) return false;
+  if (P.pcrCamp) pcrGcTick(P);   // (a Career camp: its notes hold the snap)
   if (P.note) return true;   // (the drill's sticky note is up: the rep waits for GOT IT)
   if (!(P.wait > 0)) {
     const d = P.drills[P.di];
     if (d && d.cpu) udInputAt = -1e12;   // (a battle rep the computer runs: your defender is the computer's from the snap, whatever is pressed)
     if (d && d.tick && d.tick(P, dt) === true && d.self) return true;   // (a drill's own per-step check: a catch through a ring, a scramble, the rusher home; may score the rep itself. self = it stepped the rep itself, the rest of update waits: the combine's field events)
-    if (!(P.wait > 0) && (P.rt += dt) > (d && d.cap || PRAC_DRILL.repMax)) pracDrillRep('Out of time', los, '', { cap: true });
+    if (!(P.wait > 0) && !(P.pcr && !P.camp && !P.pcrCamp && !P.bat && state === 'pre') && (P.rt += dt) > (d && d.cap || PRAC_DRILL.repMax)) pracDrillRep('Out of time', los, '', { cap: true });   // (a Career drill / reps rep's clock starts at the snap: it waits for READY / his own snap; camps and battles keep theirs)
     return false;
   }
   P.wait -= dt;
@@ -2958,7 +3042,7 @@ function pracDrillTick(dt) {   // top of update(): true = this step moved to the
 const pdScore = P => { const tot = P.drills.reduce((t, d) => t + d.reps, 0); let sum = 0; for (const a of P.sc) if (a) for (const v of a) sum += v; return tot ? sum / tot : 0; };   // (unplayed reps = 0)
 function pracDrillEnd(left) {   // the last rep's whistle, or LEAVE PRACTICE (left): back to the practice screen, the session paid by its score
   const P = PDR; if (!P) return null;
-  PDR = null; if (P.hud) P.hud.width = P.hud.height = 0;
+  PDR = null; P.left = !!left; if (P.hud) P.hud.width = P.hud.height = 0;
   const score = pdScore(P), C = PRAC_SES.cut, grade = score >= C.gold ? 'gold' : score >= C.silver ? 'silver' : 'bronze';
   heldClear('ai'); heldClear('kb'); heldClear('touch'); pdrUnflip();
   for (const k of Object.keys(SETTINGS)) if (!(k in P.set) && !GLOBAL_SET.includes(k)) delete SETTINGS[k];   // (the scrimmage swapped the franchise's settings for the defaults, and made its own exDiff: back as they were)
@@ -3896,39 +3980,40 @@ function tourPractice(stage) {   // sets up the demo trade on the builder: 0 = e
 }
 const tourTabs = t => () => { TR.tab = [t, t]; TR.pg = [0, 0]; };
 // a step's keep = rects its note must not cover besides the lit ones (the page's other buttons)
-const TOUR_KEEP_PCRNEW = [{ x: 440, y: 100, w: 812, h: 425 }, { x: 60, y: 290, w: 320, h: 310 }, { x: 440, y: 555, w: 560, h: 60 }, MENU_NEXT];
+const TOUR_KEEP_PCRNEW = [{ x: 540, y: 84, w: 600, h: 524 }, { x: 140, y: 280, w: 380, h: 328 }, MENU_NEXT], TOUR_KEEP_PCRBUILD = [{ x: 530, y: 84, w: 720, h: 522 }, { x: 60, y: 100, w: 458, h: 500 }, MENU_NEXT];
 const TOUR_STEPS = {
   // one tour per workshop page (// --- workshop desk in 11); ? starts the tour of the page you are on (wsdTourId), each runs by itself the first time (WSS.tours). drag = the hand moves along [x0, y0, x1, y1]
   workshop: [   // the desk
     { scr: 'workshop', rect: () => [WS_DESK.stack], text: 'The stack makes new cards', more: 'Every card is a player you build: name, number, position, numbers, body, face and STAR FACTOR. Nothing here costs anything.' },   // (look-only, like the rest of the desk tour: nothing on the desk can be pressed until it ends)
     { scr: 'workshop', rect: () => { const M = WS_DESK.mini; return [tourClip({ x: M.x0, y: M.y0, w: (M.cols - 1) * M.gx + M.w, h: (M.rows - 1) * M.gy + M.h })]; }, text: 'Tap a loose card to edit', more: 'Your loose cards live on the mat. Tap one to open it in the card editor.' },
-    { scr: 'workshop', rect: () => { const B = WS_DESK.binder; if (TOUCH) return [WSD_T.shelf]; const r = [tourClip({ x: B.x, y: B.y, w: B.cols * (B.w + B.gap), h: 2 * B.h + B.rowGap })]; if (WSS && WSS.teams.length + 1 > B.cols * B.rows) r.push(WSD_B.bpgL, WSD_B.bpgR); return r; }, text: 'A binder is a team', more: 'Tap a binder to open it, or the empty slot for NEW TEAM. Inside: the cover is the name, colours and logo, the sleeves are the roster.', do: () => !!WSD && WSD.view === 'binder' },   // (the page arrows too when NEW TEAM is on a later page)
-    { scr: 'workshop', enter: wsdTourDesk, can: () => !!WSD && WSD.view === 'desk', rect: () => { const B = WS_DESK.box; return [{ x: B.x, y: B.y, w: B.max * (B.w + B.gap), h: B.h }]; }, text: 'A shoebox is a league', more: 'A shoebox holds a whole league of 32 teams. Tap one to open it. NEW LEAGUE makes one with every team as it is now: change anything in it, the real league never changes.', doBase: () => WSS ? WSS.leagues.length : 0, do: b => !!WSD && WSD.view === 'box' || !!WSS && WSS.leagues.length > b },   // (NEW LEAGUE stays on the desk: a new box counts)
-    { scr: 'workshop', enter: wsdTourDesk, can: () => !!WSD && WSD.view === 'desk', rect: () => [WS_DESK.copier], text: 'COPY buttons land here', more: 'Any player card or roster in the game has a COPY button. The copy comes out of this copier onto the desk.' },
-    { scr: 'workshop', can: () => !!WSD && WSD.view === 'desk', rect: () => [WSD_B.imp], text: 'IMPORT brings a friend\'s file', more: 'A friend can EXPORT a card, a team or a league to a file. IMPORT puts it on your desk, made legal first.' },
+    { scr: 'workshop', rect: () => { const B = WS_DESK.binder; if (TOUCH) return [WSD_T.shelf]; const r = [tourClip({ x: B.x, y: B.y, w: B.cols * (B.w + B.gap), h: 2 * B.h + B.rowGap })]; if (WSS && WSS.teams.length + 1 > B.cols * B.rows) r.push(WSD_B.bpgL, WSD_B.bpgR); return r; }, text: 'A binder is a team', more: 'Tap the empty slot for NEW TEAM. Inside, the cover is its look and the sleeves its roster.' },   // (the page arrows too when NEW TEAM is on a later page)
+    { scr: 'workshop', enter: wsdTourDesk, rect: () => { const B = WS_DESK.box; return [{ x: B.x, y: B.y, w: B.max * (B.w + B.gap), h: B.h }]; }, text: 'A shoebox is a league', more: 'A shoebox holds a whole league of 32 teams. Tap one to open it. NEW LEAGUE makes one with every team as it is now: change anything in it, the real league never changes.' },
+    { scr: 'workshop', enter: wsdTourDesk, rect: () => [WS_DESK.copier], text: 'COPY buttons land here', more: 'Any player card or roster in the game has a COPY button. The copy comes out of this copier onto the desk.' },
+    { scr: 'workshop', rect: () => [WSD_B.imp], text: 'IMPORT brings a friend\'s file', more: 'A friend can EXPORT a card, a team or a league to a file. IMPORT puts it on your desk, made legal first.' },
+    { scr: 'workshop', off: () => !WSD || !wsdTrashHere(), rect: () => [WSD_RD.trash], text: 'Trash can deletes what you tap', more: 'Red means it is on. The green check keeps the deletions, the white X brings them all back.' },
+    { scr: 'workshop', off: () => !slotMetas().some(Boolean), rect: () => [WSD_SV].concat(WSD_SVTAB), text: 'Your saves sit on this shelf', more: 'The FRANCHISE and CAREER tabs sort them. A save opens as a shoebox. Editing one makes a copy first, the save never changes.' },
   ],
   wsCard: [   // the card editor
-    { scr: 'workshop', rect: () => [wsdCzR(WSD_E.name)], text: 'Tap the name to rename', doBase: () => WSD && WSD.ed ? WSD.ed.p.name : '', do: b => !!WSD && !!WSD.ed && WSD.ed.p.name !== b },
-    { scr: 'workshop', rect: () => [{ x: WSD_PB.x, y: WSD_PB.y - 4, w: (WSD_POS.length - 1) * WSD_PB.dx + WSD_PB.w, h: WSD_PB.h + 4 }], text: 'Pick his position', doBase: () => WSD && WSD.ed ? WSD.ed.p.tag : '', do: b => !!WSD && !!WSD.ed && WSD.ed.p.tag !== b },
+    { scr: 'workshop', rect: () => [wsdCzR(WSD_E.name)], text: 'Tap the name to rename' },
+    { scr: 'workshop', rect: () => [{ x: WSD_PB.x, y: WSD_PB.y - 4, w: (WSD_POS.length - 1) * WSD_PB.dx + WSD_PB.w, h: WSD_PB.h + 4 }], text: 'Pick his position' },
     { scr: 'workshop', rect: () => [wsdCzR({ x: WSD_E.cx - 150, y: WSD_E.cy - 150, w: 300, h: 290 })], text: 'Drag a corner or tap it', more: 'Drag a corner out along its line, or tap its number and type one. There is no budget: make him as good as you like. A padlock means that number is at its limit. SPEED stops at 16.',
       drag: () => { const p = WSD && WSD.ed && WSD.ed.p, v = p ? p.raw[ATTRS[p.group][0]] : 8, a = wsdCorner(0, v), x0 = a.x, y0 = a.y, b = wsdCorner(0, Math.min(WS_DESK.attrMax, v + 5)), Z = TOUCH ? WSD_T.cz : { k: 1, ox: 0, oy: 0 }; return [x0 * Z.k + Z.ox, y0 * Z.k + Z.oy, b.x * Z.k + Z.ox, b.y * Z.k + Z.oy]; },   // (phone: the card is drawn 1.4x)
-      doBase: () => WSD && WSD.ed ? JSON.stringify(WSD.ed.p.raw) : '', do: b => !!WSD && !!WSD.ed && JSON.stringify(WSD.ed.p.raw) !== b },
+    },
     { scr: 'workshop', rect: () => TOUCH ? [WSD_T.body] : [WSD_E.ru, WSD_E.sc], text: 'Ruler is height, scale weight', off: () => TOUCH, more: 'Drag the ruler for his height and the scale for his weight, or tap either one to type the number.' },
     { scr: 'workshop', rect: () => [TOUCH ? WSD_T.star : WSD_E.sheet], text: 'Peel a STAR FACTOR on', more: 'Tap a sticker to put that STAR FACTOR on his card. Tap it again to peel it off. Only the ones his position can use are on the sheet.' },
-    { scr: 'workshop', rect: () => [TOUCH ? WSD_T.body : WSD_B.extras], text: TOUCH ? 'Height, weight, age, pay' : 'EXTRAS: age, pay, years, hand', more: 'The drawer under the card holds his age, potential, pay, contract years and throwing hand. A greyed button means that number is at its end.', do: () => !!WSD && (!!WSD.dr || WSD.pp === 'body') },
+    { scr: 'workshop', rect: () => [TOUCH ? WSD_T.body : WSD_B.extras], text: TOUCH ? 'Height, weight, age, pay' : 'EXTRAS: age, pay, years, hand', more: 'The drawer under the card holds his age, potential, pay, contract years and throwing hand. A greyed button means that number is at its end.' },
     { scr: 'workshop', rect: () => [WSD_B.face], text: 'EDIT FACE draws his face', off: () => TOUCH, more: 'The face editor is the same one you made your coach with: skin, hair, beard, eyes and the rest.' },
     { scr: 'workshop', rect: () => TOUCH ? [WSD_T.save, WSD_T.opt] : [WSD_B.save, WSD_RD.rst.card], text: TOUCH ? 'SAVE stamps it, OPTIONS has more' : 'SAVE stamps it, RESET undoes', more: 'SAVE keeps the card. RESET puts the card back the way it was when you opened it, after one more tap to make sure.' },
   ],
   wsCover: [   // the binder's cover page
     { scr: 'workshop', rect: () => [{ x: 64, y: 108, w: 312, h: 248 }], text: 'Tap a field to name it', more: 'CITY, NICKNAME, ABBR and END ZONE: tap one and type. ABBR is the short name on the scoreboard.' },
-    { scr: 'workshop', rect: () => [{ x: 676, y: 112, w: 556, h: 336 }], text: 'Tap a part, then a pencil', more: 'Tap the helmet, a jersey, its number or one of the swatches under them. The yellow outline shows what the pencils will colour. The pencil already that colour stands taller.',
-      doBase: () => WSD && WSD.bt ? JSON.stringify([WSD.bt.helmet, WSD.bt.home, WSD.bt.away, WSD.bt.alt]) : '', do: b => !!WSD && !!WSD.bt && JSON.stringify([WSD.bt.helmet, WSD.bt.home, WSD.bt.away, WSD.bt.alt]) !== b },
+    { scr: 'workshop', rect: () => [{ x: 676, y: 112, w: 556, h: 336 }], text: 'Tap a part, then a pencil', more: 'Tap the helmet, a jersey, its number or one of the swatches under them. The yellow outline shows what the pencils will colour. The pencil already that colour stands taller.' },
     { scr: 'workshop', rect: () => [{ x: 684, y: 450, w: 552, h: 166 }], text: 'Make your own logo stamp', more: 'Pick a shape with the arrows, tap LETTERS for up to two letters, and colour LOGO and LETTERS with the pencils. STOCK LOGO goes back to the real one.' },
     { scr: 'workshop', rect: () => [wsdClimRect()], text: 'Pick the home weather', more: 'Tap to cycle through the real cities. Your team gets that city\'s weather at home.' },
   ],
   wsSleeves: [   // the binder's sleeves
     { scr: 'workshop', rect: () => [{ x: 170, y: 620, w: 464, h: 100 }, WSD_PG.l, WSD_PG.r], text: 'Pick a card, tap a sleeve', more: 'Tap a loose card in the tray, then tap a sleeve. The card stays on your desk, so the same player can go in as many sleeves as you like. Every card keeps its own position: slid onto a filled sleeve, it goes in front of that man.',
-      drag: () => [204, 664, WSD_PG.l.x + 82, WSD_PG.l.y + 104], doBase: () => WSD ? WSD.slid : 0, do: b => !!WSD && WSD.slid > b },
+      drag: () => [204, 664, WSD_PG.l.x + 82, WSD_PG.l.y + 104] },
     { scr: 'workshop', rect: () => [WSD_PG.l, WSD_PG.r], text: 'Red NEEDS lists missing spots', more: 'Every team needs 1 QB, 1 RB, 3 WR, 1 TE, 5 OL, a kicker, 4 DL, 3 LB, 2 CB and 2 S. The red note over each page lists what is still missing. A NEW CARD sleeve adds a blank player: set his position on his card.' },
     { scr: 'workshop', rect: () => [WSD_PG.l, WSD_PG.r], text: 'Scroll each page for everyone', more: 'Each page lists that side by position, then one NEW CARD sleeve. A side holds up to 24 men, the first kicker aside. Scroll with the wheel or drag a page.' },
     { scr: 'workshop', rect: () => [WSD_PG.r], text: 'Tap a card to edit him' },
@@ -3937,10 +4022,9 @@ const TOUR_STEPS = {
   wsBox: [   // a shoebox (league)
     { scr: 'workshop', rect: () => [WSD_CORK], text: 'Each index card is a division' },
     { scr: 'workshop', rect: () => [WSD_CORK], text: 'Drag a pin onto another', more: 'Drop a team\'s pin on another pin and the two teams swap places in the league.',
-      drag: () => { const a = wsdPinXY(0, 0), x0 = a.x + 30, y0 = a.y, b = wsdPinXY(0, 2); return [x0, y0, b.x + 30, b.y]; }, doBase: () => WSD ? WSD.swaps || 0 : 0, do: b => !!WSD && (WSD.swaps || 0) > b },
+      drag: () => { const a = wsdPinXY(0, 0), x0 = a.x + 30, y0 = a.y, b = wsdPinXY(0, 2); return [x0, y0, b.x + 30, b.y]; } },
     { scr: 'workshop', rect: () => [WSD_B.open], text: 'Tap a pin, then OPEN', more: 'With a pin picked, OPEN edits that team in its binder.' },
-    { scr: 'workshop', enter: () => { if (WSD && WSD.L && !WSD.sel) { const dv = wsdDivs(); if (dv[0] && dv[0].keys[0]) WSD.sel = dv[0].keys[0]; } }, rect: () => [{ x: 960, y: 186, w: 292, h: 264 }], text: 'Swap in your own team', more: 'With a pin picked, the list shows every team you can put in that slot. Your own binders come first, with a gold edge. Tap one and it takes the slot.',
-      doBase: () => WSD && WSD.L && WSD.sel && WSD.L.teams[WSD.sel] ? WSD.L.teams[WSD.sel].id : '', do: b => !!WSD && !!WSD.L && !!WSD.sel && !!WSD.L.teams[WSD.sel] && WSD.L.teams[WSD.sel].id !== b },
+    { scr: 'workshop', enter: () => { if (WSD && WSD.L && !WSD.sel) { const dv = wsdDivs(); if (dv[0] && dv[0].keys[0]) WSD.sel = dv[0].keys[0]; } }, rect: () => [{ x: 960, y: 186, w: 292, h: 264 }], text: 'Swap in your own team', more: 'With a pin picked, the list shows every team you can put in that slot. Your own binders come first, with a gold edge. Tap one and it takes the slot.' },
     { scr: 'workshop', rect: () => [WSD_B.use], text: 'USE IN SCRIMMAGE', more: 'Your scrimmages are played in this league. Starting a new franchise shows a LEAGUE row where you can pick this shoebox.' },
   ],
   ach: [{ scr: 'ach', rect: () => [{ x: 130, y: 160, w: 1120, h: 400 }], text: 'Franchise stickers unlock new gear.', more: 'Stickers are earned only in your franchise, and every save shares one sheet. Some count up from bronze to silver to gold. Secret ones stay hidden until you earn them. Earned stickers unlock coach gear and new celebrations.' }],   // (the start screen's ACHIEVEMENTS page)
@@ -3960,11 +4044,17 @@ const TOUR_STEPS = {
     { scr: 'qsetup', rect: () => (L => ({ x: Math.min(...L.map(r => r.x)), y: Math.min(...L.map(r => r.y)), w: Math.max(...L.map(r => r.x + r.w)) - Math.min(...L.map(r => r.x)), h: Math.max(...L.map(r => r.y + r.h)) - Math.min(...L.map(r => r.y)) }))(QS_HIRE.map((_, i) => QS_HNOTE(i))), text: 'Choose who gets to call you.',
       more: 'HIRING PREFERENCE decides who hires you: your favorite team, a rebuild, a contender or a surprise. Some origins only get calls from the weaker half of the league.' },
   ],
-  pcrNew: [   // CAREER: NEW PLAYER
-    { scr: 'pcrnew', keep: TOUR_KEEP_PCRNEW, rect: () => [PCR.ui.pos(0), PCR.ui.pos(1)], text: 'Pick your position.', more: 'A quarterback plays every snap of his offense. A receiver runs routes, calls for the ball and runs with it once it is his.' },
-    { scr: 'pcrnew', keep: TOUR_KEEP_PCRNEW, rect: () => [PCR.ui.rec(0), PCR.ui.rec(1), PCR.ui.rec(2)], text: 'Talent now, or later.', more: 'FIVE-STAR starts strong but the coach loses trust fast. WALK-ON starts low with the highest ceiling.' },
-    { scr: 'pcrnew', keep: TOUR_KEEP_PCRNEW, rect: () => [{ x: 440, y: 330, w: 812, h: 190 }], text: 'Your style and ceiling.', more: 'Blue bars are where you start, the outline is how high each can grow. A red bar is the one that stays low.' },
-    { scr: 'pcrnew', keep: TOUR_KEEP_PCRNEW, rect: () => [MENU_NEXT], text: 'Then go get drafted.' },
+  pcrNew: [   // CAREER: NEW PLAYER, page 1 (WHO)
+    { scr: 'pcrnew', keep: TOUR_KEEP_PCRNEW, rect: () => pcrNewPg(1) ? [PCR.ui.face, PCR.ui.first, PCR.ui.last] : [], text: 'Make him look like you.' },
+    { scr: 'pcrnew', keep: TOUR_KEEP_PCRNEW, rect: () => pcrNewPg(1) ? [PCR.ui.side(0), PCR.ui.side(1), pcrPosBtn(pcrForm.side | 0, 0)] : [], text: 'Pick your position.' },
+    { scr: 'pcrnew', keep: TOUR_KEEP_PCRNEW, rect: () => pcrNewPg(1) ? [PCR.ui.rec(0), PCR.ui.rec(1), PCR.ui.rec(2)] : [], text: 'Talent now, or later.' },
+    { scr: 'pcrnew', keep: TOUR_KEEP_PCRNEW, rect: () => pcrNewPg(1) ? [MENU_NEXT] : [], text: 'Next, build his body.' },
+  ],
+  pcrBuild: [   // CAREER: NEW PLAYER, page 2 (BUILD)
+    { scr: 'pcrnew', keep: TOUR_KEEP_PCRBUILD, rect: () => pcrNewPg(2) ? [PCR_FIG.box] : [], text: 'This is you. Dress him up.' },
+    { scr: 'pcrnew', keep: TOUR_KEEP_PCRBUILD, rect: () => pcrNewPg(2) ? [PCR.ui.ru, PCR.ui.sc] : [], text: 'Drag to set height and weight.' },
+    { scr: 'pcrnew', keep: TOUR_KEEP_PCRBUILD, rect: () => pcrNewPg(2) ? [{ x: 550, y: 130, w: 680, h: 300 }] : [], text: 'Your style and ceiling.' },
+    { scr: 'pcrnew', keep: TOUR_KEEP_PCRBUILD, rect: () => pcrNewPg(2) ? [MENU_NEXT] : [], text: 'Then go get drafted.' },
   ],
   pcrHome: [   // CAREER: the career home
     { scr: 'pcrhome', rect: () => [{ x: 690, y: 172, w: 545, h: 60 }], text: 'Win the job. Earn trust.', more: 'Beat the man ahead of you on the depth chart. Coach trust unlocks more freedom on the field.' },
@@ -3981,7 +4071,7 @@ const TOUR_STEPS = {
     { scr: 'pcrhome', rect: () => [PCR.homeUi.slot(0), PCR.homeUi.slot(1), PCR.homeUi.slot(2)], text: 'Three practice slots a week.', more: 'Each slot keeps what you did with it. A drill, reps or film earns a medal: bronze, silver or gold.' },
     { scr: 'pcrhome', rect: () => [PCR.homeUi.slot(0), PCR.homeUi.slot(1), PCR.homeUi.slot(2)], text: 'Tap a + to fill one.', more: 'DRILL builds XP and wins the depth battle. REPS builds chemistry with your partner. FILM quizzes you on the next opponent. REST heals condition or an injury.' },
     { scr: 'pcrhome', rect: () => [{ x: 690, y: 330, w: 545, h: 34 }], text: 'Your partner\'s trust in you.', more: 'A receiver: how much your QB trusts you. A QB: how much your first receiver does. Reps and good games raise it.' },
-    { scr: 'pcrhome', rect: () => [{ x: 1040, y: 236, w: 196, h: 32 }], text: 'Your season grade.', more: () => (pcr && pcr.pos === 'QB' ? 'Each game is graded on READS, POCKET, ACCURACY and COMMAND.' : 'Each game is graded on ROUTES, BLOCKING, HANDS and AWARENESS.') + ' Every game grade is averaged here. Your coach weighs one subject more than the rest.' },
+    { scr: 'pcrhome', rect: () => [{ x: 1040, y: 236, w: 196, h: 32 }], text: 'Your season grade.', more: () => (pcr && pcr.pos === 'QB' ? 'Each game is graded on READS, POCKET, ACCURACY and COMMAND.' : pcr && pcr.pos === 'RB' ? 'Each game is graded on VISION, PROTECTION, RUNNING and SECURITY.' : 'Each game is graded on ROUTES, BLOCKING, HANDS and AWARENESS.') + ' Every game grade is averaged here. Your coach weighs one subject more than the rest.' },
     { scr: 'pcrhome', rect: () => [pcrHatchU().h], text: 'Spend credits here.', more: 'Each object has its price on a tag. What you buy goes into your locker, its uses as tally marks.' },
     { scr: 'pcrhome', rect: () => [{ x: 690, y: PCR.homeUi.rival - 12, w: 540, h: 24 }], text: 'Your rival.', more: 'Your head-to-head record against him. Beat him three times for a sticker.' },
   ],
@@ -3993,8 +4083,7 @@ const TOUR_STEPS = {
   pcrUpg: [   // CAREER: the PLAYER screen (first visit, and its ?)
     { scr: 'pcrupg', rect: () => [PCRU.tabs(0)], text: 'XP comes from playing well.', more: 'Stats, wins, goals and practice fill the XP bar on your home card. It is the same XP every franchise player earns.' },
     { scr: 'pcrupg', rect: () => [PCRU.xpBadge], text: 'Full bar. One upgrade.', more: 'Each full bar banks one upgrade. Upgrades buy attributes, perk ranks and a STAR FACTOR.' },
-    { scr: 'pcrupg', enter: () => { PCRU.tab = 0; }, rect: () => [PCRU.plus(0), PCRU.plus(1), PCRU.plus(2), PCRU.plus(3), PCRU.plus(4)], text: 'Spend it here.', more: 'Press a green + to raise that attribute. The gold line is your ceiling.',
-      can: () => !!pcrMe() && pcrMe().upg > 0 && PCRU.tab === 0, doBase: () => (pcrMe() ? pcrMe().upg : 0), do: b => !pcrMe() || pcrMe().upg !== b },
+    { scr: 'pcrupg', enter: () => { PCRU.tab = 0; }, rect: () => [PCRU.plus(0), PCRU.plus(1), PCRU.plus(2), PCRU.plus(3), PCRU.plus(4)], text: 'Spend it here.', more: 'Press a green + to raise that attribute. The gold line is your ceiling.' },
     { scr: 'pcrupg', rect: () => [HOME_COIN], text: 'Credits are your paycheck.', more: 'Every game pays credits, and goals and incentives add more. Credits never buy attributes.' },
     { scr: 'pcrupg', rect: () => [PCRU.tabs(1)], text: 'Credits buy the look.', more: 'Gloves, tape, sleeves, cleats and more. Buy an item once and switch to it for free.' },
     { scr: 'pcrupg', rect: () => [PCRU.tabs(2)], text: 'And how you celebrate.', more: 'Buy celebrations for touchdowns, first downs and big plays, and equip the ones you want. Iconic animations play on the biggest moments.' },
@@ -4003,8 +4092,7 @@ const TOUR_STEPS = {
   pcrPerks: [   // CAREER: the UPGRADE screen's PERKS tab
     { scr: 'pcrupg', rect: () => [{ x: 410, y: 182, w: 830, h: 284 }], text: 'Feats unlock perks.', more: 'Each perk unlocks from a career total, like catches or passing yards. Your archetype starts with its own.' },
     { scr: 'pcrupg', rect: () => pcrPkLit('buy'), text: 'Upgrades buy ranks.', more: 'A rank costs waiting upgrades, more for each rank. Three ranks a perk.' },
-    { scr: 'pcrupg', rect: () => pcrPkLit('slot'), text: 'Three slots. Pick your three.', more: 'Only slotted perks work in games. More stars give more slots.',
-      can: () => !!pcr && pcrPkLit('slot', true).length > 0 && (pcr.slot || []).length < pcrSlots(), doBase: () => (pcr && pcr.slot || []).length, do: b => (pcr && pcr.slot || []).length !== b },
+    { scr: 'pcrupg', rect: () => pcrPkLit('slot'), text: 'Three slots. Pick your three.', more: 'Only slotted perks work in games. More stars give more slots.' },
     { scr: 'pcrupg', rect: () => [PCRU.xfBox], text: 'STAR FACTORS come later.', more: 'At four stars three STAR FACTORS show up here. Buy one with upgrades and it lights up when you get hot.' },
   ],
   jobs: [   // the job market (the Post's classifieds)
@@ -4120,7 +4208,7 @@ const TOUR_STEPS = {
       more: 'It can also TRAIN a coordinator on his FRONT OFFICE page. The tip under the box shows what a click flips it to.' },
   ],
   prac: [   // FACILITIES (the campus alone)
-    { scr: 'practice', enter: () => { PR.tab = 'fac'; }, rect: () => Object.values(PR_CELLS), doBase: () => PR.tapN || 0, do: b => (PR.tapN || 0) !== b, text: 'Six buildings. Tap one.',
+    { scr: 'practice', enter: () => { PR.tab = 'fac'; }, rect: () => Object.values(PR_CELLS), text: 'Six buildings. Each one helps.',
       more: 'FACILITIES: six buildings (field, weight room, film room, medical, recovery, lounge). Click one to see what it does and what an upgrade costs.' },
     { scr: 'practice', enter: () => { PR.tab = 'fac'; PR.sel = 'rec'; }, rect: () => [PR_CELLS.med, PR_CELLS.rec, PR_CELLS.lounge, PR_SIDE], text: 'Heal faster. Rest better. Smile more.',
       more: 'Medical / Rehab: shorter injuries, fewer of them, and your injury report. Recovery Center: tired players get their legs back faster, in games and between them. Its RECOVERY ROOM has weekly slots: REST a tired player (no practice XP that week) or TREAT a hurt one. Empty weeks fill with your most tired starters. More slots, stronger slots a level. Player Lounge: lifts team morale. Morale gives a small edge on catches and fumbles.' },
@@ -4140,7 +4228,7 @@ const TOUR_STEPS = {
   pracField: [
     { scr: 'practice', enter: () => { PR.tab = 'field'; }, rect: () => PRAC_SES.units.map((u, i) => prMag(i)), text: 'Tap a unit to see them.',
       more: 'Each magnet is a unit: offense, defense, kicking, punting, returns. Its players are pinned below with their XP bar, condition bar and a green arrow when an upgrade is close. Hover a magnet to preview a session.' },
-    { scr: 'practice', enter: () => { PR.tab = 'field'; }, rect: () => PR.pick ? PRAC_SES.units.map((u, i) => prPickUnit(i)).concat([prPickLen(0), prPickLen(1)]) : [PR_START],   /* (the picker open: the units and QUICK / FULL) */ can: () => pracSesLeft() > 0 && !!season, doBase: () => prac().ses.done.length, do: b => prac().ses.done.length > b, text: 'Run a session. Earn a sticker.',
+    { scr: 'practice', enter: () => { PR.tab = 'field'; }, rect: () => PR.pick ? PRAC_SES.units.map((u, i) => prPickUnit(i)).concat([prPickLen(0), prPickLen(1)]) : [PR_START],   /* (the picker open: the units and QUICK / FULL) */ text: 'Run a session. Earn a sticker.',
       more: 'START PRACTICE: pick a unit, then QUICK (1 drill) or FULL (3 drills) and play them. The better the drills go, the better the sticker and the XP. The unit also loses a little condition. Each extra session of the same unit that week gives less. LEAVE PRACTICE in the pause menu ends it early.' },
     { scr: 'practice', enter: () => { PR.tab = 'field'; }, rect: () => [0, 1, 2].map(i => ({ x: PR_BOARD.slotX + (i - 1) * PR_BOARD.slotGap - PR_BOARD.slotR, y: PR_BOARD.slotY - PR_BOARD.slotR, w: PR_BOARD.slotR * 2, h: PR_BOARD.slotR * 2 })), text: 'Three a week. Gold pays most.',
       more: 'Three sessions a week. A gold sticker gives the most XP, bronze the least. They reset after every game.' },
@@ -4186,7 +4274,7 @@ const TOUR_STEPS = {
   pracAll: [   // the first visit to PRACTICE: every page in turn
     { scr: 'practice', enter: () => { PR.tab = 'field'; }, rect: () => PR_TAB_BTNS, text: 'Your practice field. Run sessions here.',
       more: 'WELCOME TO PRACTICE. Run up to three sessions a week on the FIELD. Tap the ? on any page to replay its tips.' },
-    { scr: 'practice', enter: () => { PR.tab = 'field'; }, rect: () => PR.pick ? PRAC_SES.units.map((u, i) => prPickUnit(i)).concat([prPickLen(0), prPickLen(1)]) : [PR_START],   /* (the picker open: the units and QUICK / FULL) */ can: () => pracSesLeft() > 0 && !!season, doBase: () => prac().ses.done.length, do: b => prac().ses.done.length > b, text: 'Start one. Pick a unit.',
+    { scr: 'practice', enter: () => { PR.tab = 'field'; }, rect: () => PR.pick ? PRAC_SES.units.map((u, i) => prPickUnit(i)).concat([prPickLen(0), prPickLen(1)]) : [PR_START],   /* (the picker open: the units and QUICK / FULL) */ text: 'Start one. Pick a unit.',
       more: 'START PRACTICE: pick a unit, then QUICK or FULL and play the drills. The sticker shows how it went and the XP lands with it.' },
     { scr: 'practice', enter: () => { PR.tab = 'week'; }, rect: () => [{ x: 30, y: 84, w: 600, h: 530 }, { x: 650, y: 84, w: 600, h: 530 }], text: "Last week's report card.",
       more: 'REPORT: the last practice week: XP earned, upgrades ready, injuries, battles and mentors.' },
@@ -4207,6 +4295,7 @@ function tourStart(id, replay) {
   if (id !== 'negotiate') { TR.sel = null; TR.dd = false; teamPick = null; }   // (the NEGOTIATE popup's tour leaves the page under it alone)
   if (id === 'home') for (const k in HOME_REV) delete HOME_REV[k];
   const at = career.tut._at, j = at && at.id === id ? steps.indexOf(TOUR_STEPS[id][at.k]) : -1; delete career.tut._at;   // (he left this tour mid-way: back at that step)
+  tour.wait = TOUR_WAIT.includes(id) && (!replay || j >= 0);   // (only a first-time walkthrough's own run shows YOUR TURN: a ? replay never waits)
   tourGo(Math.max(0, j));
 }
 function tourGo(i) {
@@ -4272,6 +4361,7 @@ function tourWatch() {   // the first time a tutorial's screen is open in this f
   if (!tour && !offPop && !tutqCard() && popQ.length) offPop = popQ.shift();   // (a popup that waited behind a tutorial prompt)
   if (!tour && results && results.screen === 'pcrnew' && !offPop && !teamPick && !settingsOpen && pcrTourAuto()) return;   // (CAREER's creator: no season yet)
   if (tour || !results || !season || exhibition || teamPick || offPop || tutPrompt) return;
+  if (pcrFirstShow()) return;   // (CAREER: a first-time note waiting from 17's PCR_FIRST)
   const at = career.tut && career.tut._at; if (at && results.screen === at.scr && !pageTurning()) { tourStart(at.id, true); return; }   // (a tour he walked away from picks up where he left it)
   unlWatch();
   if (offPop) return;
@@ -4301,7 +4391,8 @@ function tourQClick(pt) {   // true when the "?" was hit
   tourStart(id, true); return true;
 }
 const TOUR_NAMES = { negotiate: 'NEGOTIATING', bookDef: 'DEFENSE BINDER', trade: 'TRADES', prac: 'FACILITIES', home: 'YOUR FRANCHISE', deals: 'CONTRACTS', carDiff: 'DIFFICULTY', locker: 'LOCKER ROOM', hire: 'HIRING', xp: 'XP BANK', scouts: 'SCOUTS', pencil: 'PLAYER AGING' };
-const tourDo = st => !!(st && st.do && (!st.can || st.can()));   // (a do-it-to-advance step: no NEXT, the lit rects take clicks, done = it moves on by itself)
+const TOUR_WAIT = ['home', 'rosterIntro', 'upgWalk'];   // the walkthroughs whose first automatic run waits on `do` steps; every other tour shows NEXT on them
+const tourDo = st => !!(tour && tour.wait && st && st.do && (!st.can || st.can()));   // (a do-it-to-advance step: no NEXT, the lit rects take clicks, done = it moves on by itself)
 const TOUR_DRAG = { loop: 1900, move: 1300 };   // a step's drag path: ms a loop, ms of it moving (then it rests at the end)
 function tourHandSpot(rects, pad) {   // where the pointing hand goes: under the first lit rect, over it near the bottom, inside a huge one; returns its tip + box
   const r = rects[0]; if (!r) return null;
@@ -4507,7 +4598,7 @@ function pracClick(pt) {
     if (scoutsOn()) for (const side of ['off', 'def']) if (inBtn(pt, PR_SCOUT[side])) { if (xpcOn() && boardClass()) dboardOpen(results.screen); else SCU = { side, page: 0 }; return; }   // (assigning lives on the draft board now)
     if (PR.sel === 'rec' && inBtn(pt, PR_SIDE)) { rrClick(pt); return; }   // (the recovery room's slots and roster list)
     if (inBtn(pt, PR_MORE)) { facMore(PR.sel); return; }
-    for (const k of Object.keys(PR_CELLS)) if (inBtn(pt, PR_CELLS[k])) { PR.sel = k; PR.tapN = (PR.tapN || 0) + 1; if (inBtn(pt, PR_UP) ) break; return; }   // (tapN: any tap on a building, the selected one too: the facilities tour's first step)
+    for (const k of Object.keys(PR_CELLS)) if (inBtn(pt, PR_CELLS[k])) { PR.sel = k; if (inBtn(pt, PR_UP) ) break; return; }
     if (inBtn(pt, PR_UP)) pracUpgrade(PR.sel);
     return;
   }
@@ -7006,7 +7097,7 @@ function loadFromSlot(i, pre) { choreFlush('loadFromSlot'); SAVE_FP = {}; ftClea
     game.over = true;   // (PLAY starts a fresh game)
     if (d.off && season.offseason) { const dr = d.off.draft; OFF = Object.assign(offNew(), d.off); delete OFF.draft; results.screen = 'fa';   // (saved after the draft: back to free agency)
       if (!d.off.draftDone) { delete OFF.draftDone; if (dr && draftLoadOf(dr)) results.screen = 'draft'; } }   // (saved mid-draft: back on the same pick)
-    if (pcrForm && pcrForm.col) results.screen = 'pcrcollege';   // (a CAREER's prologue: back on the college page at its step, never NEW PLAYER)
+    if (pcrForm && pcrForm.col) { results.screen = 'pcrcollege'; pcrColFix(pcrForm.col); }   // (a CAREER's prologue: back on the college page at its step, never NEW PLAYER)
   }
   LM('rest');
 }
@@ -8507,6 +8598,7 @@ Object.assign(ABIL_DEMO, {
   mossMode: { scene: 'catch', jump: 'tall', labels: [LA('every jump ball', 'me', 60, -30)] },
   viseGrip: { scene: 'catch', vise: true, labels: [LA('no drops', 'vise', -60, -10)] },
   stepAhead: { scene: 'catch', step: true, drop: false, labels: [LA('free step', 'step', 0, -24)] },
+  firstStep: { scene: 'catch', step: true, drop: false, labels: [LA('beats the press', 'step', 0, -24)] },
   afterburner: { scene: 'catch', burn: true, drop: false, labels: [LA(() => `${XFX.afterburner.t} s burst`, 'flame', -70, -30)] },
   // TE
   sealBlock: { scene: 'line', seal: true, labels: [LA(() => `run blocks ${pdPc(ABIL_FX.sealBlock)} better`, 'ol', -40, -40)] },

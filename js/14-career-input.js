@@ -492,20 +492,22 @@ function ftMustLeft() {   // (A7: this game's table only; from the two-minute wa
 const ftSimLock = () => (!!results && campDue()) ||   // (a camp waiting greys SIM on the home screen only, never inside a game)
   !!(LEAGUE && LEAGUE.ft && LEAGUE.ft.g <= 3 && !ftNoLock() && !career.unlockAll && !exhibition && ftMustLeft());
 const ftDefWait = () => !!(LEAGUE && LEAGUE.ft && (LEAGUE.ft.def == null || LEAGUE.ft.def === 'no1') && !career.unlockAll && !ftNoLock() && season && !exhibition && !tut && !ONL.on);   // (A4: their drives wait for the defense card)
-function simDefOn() { return SETTINGS.simDefense || ftDefWait() || pcrOn(); }   // (SIM DEFENSE for this franchise's games: the setting, or the unanswered defense card)
+function simDefOn() { return pcrOn() ? pcrSimDef() : SETTINGS.simDefense || ftDefWait(); }   // (SIM DEFENSE for this franchise's games: the setting, or the unanswered defense card; a Career: by his row's side)
 function ftClearAsk() { if (FT.ask) ftLog('defense card dropped'); FT.ask = 0; FT.args = null; }   // (leaving / loading / a new game: the card is asked again on their next drive)
 function ftEaseCount() { const F = LEAGUE && LEAGUE.ft; if (F && F.y0 != null && LEAGUE.year === F.y0 + 1 && !exhibition && !tut && !LG_SAND && season && !season.offseason && !SETTINGS.simDefense && !career.unlockAll && !career.ftSkip) F.eg = (F.eg || 0) + 1; }   // (year 2's games he plays defense in, for dynEase)
 function ftNewGame() { ftEaseCount(); ftClearAsk(); FT.pips.length = 0; FT.dmId = ''; FT.oN = ''; FT.bs = {}; FT.bf = ''; FT.chk = 0; FT.inPlay = false; FT.play = FT.defP = null; FT.vis = false; FT.step = ''; FT.slowT = -1; const F = LEAGUE && LEAGUE.ft; if (F && !LG_SAND) { F.drive = 0; F.play = 0; F.side = ''; } }   // (newGame: a real new game, A2)
 const ftDefLock = () => !!(LEAGUE && LEAGUE.ft && (LEAGUE.ft.def == null || LEAGUE.ft.def === 'no1') && !career.unlockAll && !ftNoLock());
 const ftNoRisk = (n = 2) => !!(LEAGUE && LEAGUE.ft && LEAGUE.ft.g < n && !career.unlockAll && !exhibition && !tut && !ONL.on);   // (n = the first tutorial game that follows the saved setting: injuries / extreme weather 2, flags / booth review 3; the saved settings are left alone)
 const ftLeft = id => !LEAGUE.ft.done[id];
-function ftDone(id) { const F = LEAGUE.ft; if (!F.done[id]) { F.done[id] = 1; FT.ver++; if (FT.bf === id) ftCheck(id); ftLog('done ' + id + (FT_MUST.includes(id) || FT_DEF.includes(id) ? ' (must; left: ' + (ftMustLeft() || 'none: SIM open') + ')' : '')); } }
+function ftDone(id) { const F = LEAGUE.ft; basicFt(id); if (!F.done[id]) { F.done[id] = 1; FT.ver++; if (FT.bf === id) ftCheck(id); ftLog('done ' + id + (FT_MUST.includes(id) || FT_DEF.includes(id) ? ' (must; left: ' + (ftMustLeft() || 'none: SIM open') + ')' : '')); } }
 function ftMiss(id) { const F = LEAGUE.ft; if (F.done[id]) return; F.tries[id] = (F.tries[id] || 0) + 1; if (GHOST.replayOnMiss && GHOST_DEMOS[id]) { FT.dmId = id; FT.dmT0 = -1; } ftLog('miss ' + id + ' (' + F.tries[id] + ')'); if (F.tries[id] > FIELD_TUT.tries) { F.done[id] = 2; FT.ver++; ftLog('timed out ' + id + ' (open, not learned: left: ' + (ftMustLeft() || 'none: SIM open') + ')'); } }   // (A3: done 2 = open but not learned, a reminder later)
 const ftLearned = id => !!(LEAGUE && LEAGUE.ft && LEAGUE.ft.done[id] === 1);
 // first chance: a move lesson in FT_FIRST slows only once he has been told its key (rehearsed, FT_REH) and only at its FIRST real chance (F.fc[id] = that showing's openT)
 const ftPickNear = () => state === 'flight' && !!(ud && tgt) && Math.hypot(ud.x - tgt.x, ud.y - tgt.y) <= FIELD_TUT.pickYd * YD;   // (the ball in the air to his man's area, and he is there)
 const FT_FIRST = { 'd2:hit': ['d2'], 'd3:move': ['d3', ftPickNear], 'd3:jump': ['d3', ftPickNear], r_pick: ['pick', ftPickNear], 'd4:tap': ['d4t'], 'd4:dive': ['d4'], hurdle: ['hurdle'], dive: ['dive'] };   // step -> [lesson id, a real chance now?]
+const FT_NOSLOW = ['ret', 'pkret'];   // (steering lessons: no opponent near, no timed press, so no slow motion)
 function ftSlowOk() {
+  if (FT_NOSLOW.includes(FT.step)) return false;
   const row = FT_FIRST[FT.step]; if (!row) return !FT.rem && FT.step.slice(0, 2) !== 'r_';
   const F = LEAGUE.ft, fc = F.fc || (F.fc = {}), id = row[0];
   if (fc[id]) return fc[id] === FT.openT;   // (had its first chance: only that showing keeps its slow)
@@ -513,8 +515,8 @@ function ftSlowOk() {
   if (row[1] && !row[1]()) return false;
   fc[id] = FT.openT; ftLog('first chance ' + id); return true;
 }
-function ftSlowK() { if (PCR_TUT.slo > 0) return 1 - (1 - CAMP.slowK) * PCR_TUT.slo * PCR_TUT.slo * (3 - 2 * PCR_TUT.slo); if (CAMPR && campLive()) return 1 - (1 - CAMP.slowK) * (CAMPR.slo || 0); const e = FT.slowE || 0; return e <= 0 ? 1 : 1 - (1 - CAMP.slowK) * e * e * (3 - 2 * e); }   // (one held slow for camps and games: CAMP.slowK, eased in / out over FIELD_TUT.slowS while a new live lesson is open, FT.slowOn)
-function ftCampPass() { if (!CAMPR || !campLive() || aiOff()) return false; const R = CAMP_REP[CAMPR.id]; return !!R && (R.set === 'pass' || R.set === 'catch'); }   // (A4: a camp rep that needs a throw to its man)
+function ftSlowK() { const ps = PCR_TUT.slo; if (ps > 0) return 1 - (1 - CAMP.slowK) * ps * ps * (3 - 2 * ps); if (CAMPR && campLive()) return 1 - (1 - CAMP.slowK) * (CAMPR.slo || 0); const e = FT.slowE || 0; return e <= 0 ? 1 : 1 - (1 - CAMP.slowK) * e * e * (3 - 2 * e); }   // (one held slow for camps and games: CAMP.slowK, eased in / out over FIELD_TUT.slowS while a new live lesson is open, FT.slowOn)
+function ftCampPass() { if (pcrTutPass()) return true; if (!CAMPR || !campLive() || aiOff()) return false; const R = CAMP_REP[CAMPR.id]; return !!R && (R.set === 'pass' || R.set === 'catch'); }   // (A4: a camp rep that needs a throw to its man)
 function ftRangeK() { return ftCampPass() ? CAMP.rangeK : 1; }   // (A4: read in maxThrow)
 function ftAccK() { if (ftCampPass()) return CAMP.accK; return ftOn() && LEAGUE.ft.g === 1 && LEAGUE.ft.drive === 1 && !aiOff() ? FIELD_TUT.accK : 1; }   // (drive 1 of the first game: a quiet accuracy help, never shown)
 function ftRunHead() { const F = LEAGUE.ft; for (let i = 0; i < FT_RUN.length; i++) if (ftLeft(FT_RUN[i]) && !campAhead(FT_RUN[i])) return i < 2 || F.drive >= 2 || F.g > 1 ? FT_RUN[i] : null; return null; }
@@ -833,7 +835,7 @@ function ftGotDraw() {   // the small GOT IT tab on every board note: known for 
 function ftGotTap(p) {
   const G = ftGotRect(); if (p.x < G.x - 6 || p.x > G.x + G.w + 6 || p.y < G.y - 6 || p.y > G.y + G.h + 6) return false;
   const F = LEAGUE.ft, f = FT.sf; if (!f) return false;
-  if (FT.rem) { ftRemSeen(FT.rem); FT.rem = ''; } else { if (!F.done[f] || F.done[f] === 2) { F.done[f] = 1; FT.ver++; } (F.rh || (F.rh = {}))[f] = 1; }
+  if (FT.rem) { ftRemSeen(FT.rem); FT.rem = ''; } else { if (!F.done[f] || F.done[f] === 2) { F.done[f] = 1; FT.ver++; } (F.rh || (F.rh = {}))[f] = 1; basicFt(f); }
   (F.got || (F.got = {}))[f] = 1; ftLog('GOT IT ' + f); FT.vis = false; FT.step = ''; FT.slowT = -1; if (FT.play === f) FT.play = null; if (FT.s2 === f) FT.s2 = '';
   return true;
 }
@@ -1329,7 +1331,7 @@ function campSkipAll() {   // hold to skip: the camp's moves open now, each with
 function campEnd(P, left) {   // (pracDrillEnd, after its clean-up) home again; a camp with every rep done is finished and its moves learned
   const F = LEAGUE.ft, K = campOf(F), n = P.camp; CAMPR = null; FT.vis = false; FT.step = ''; FT.sf = ''; FT.ap = null;
   results.screen = 'home';
-  if (!K.fin[n] && campReps(n).every(id => K.done[id])) { K.fin[n] = 1; for (const id of campReps(n)) if (CAMP_OF[id]) F.done[id] = 1; FT.ver++; ftToast('Camp done! Bring it to the game'); }
+  if (!K.fin[n] && campReps(n).every(id => K.done[id])) { K.fin[n] = 1; for (const id of campReps(n)) if (CAMP_OF[id]) { F.done[id] = 1; basicFt(id); } FT.ver++; ftToast('Camp done! Bring it to the game'); }
   else if (K.skip[n]) ftToast('Camp skipped: notes in the game');
   ftLog('camp ' + n + (K.fin[n] ? ' finished' : ' left at ' + (campReps(n).find(id => !K.done[id]) || '?')));
   autosaveSoon();
@@ -2454,6 +2456,7 @@ canvas.addEventListener('pointerdown', e => {
   if (slotUI) { if (e.button === 0) { const p = pointerPos(e); if (e.pointerType === 'touch' && !slotUI.confirm && inSlotView(p)) slotDragStart(e, p); else slotClick(p); } return; }   // (a finger on the list: drag to scroll, a still tap picks the row on the release)
   if (settingsOpen) { if (e.button === 0) settingsClick(pointerPos(e)); return; }
   if (PDR && PDR.note && !paused && !results) { if (e.button === 0) pdrNoteDown(e, pointerPos(e)); return; }   // (a Career drill's sticky note: GOT IT, nothing else)
+  if (!paused && !results && e.button === 0 && pcrNoteDown(e, pointerPos(e))) return;   // (a Career note's NEXT / SKIP)
   if (HT && !hl) { if (e.button === 0) hsNext(); return; }   // (a halftime card: a click = NEXT; skipping is a hold: HSK)
   if (e.button === 0 && !paused && !showKeys && (!results || hlFront()) && !hlDel && !ONL.fromGuest && tipClick(pointerPos(e))) { pressAt = 0; replayLeft = null; return; }   // (the tips first, before snaps / aims / clip skips / the replay's slow-motion hold)
   if (hlFront()) {   // watching the highlights: the bar's buttons, else the replay's own mouse controls (hold = slow motion, right-drag = look around)
@@ -2622,17 +2625,19 @@ canvas.addEventListener('pointerdown', e => {
   const defOwner = !ONL.on || (ONL.fromGuest ? onlHostIsOff() : !onlHostIsOff());   // (online: only the player on defense picks defenders; the offense's taps never switch them)
   if (pvpDef() && defOwner && e.button === 0 && !(rec && rec.replaying) && (['pre', 'run', 'flight', 'loose', 'fumble', 'picked'].includes(state) || (ONL.on && ONL.host && (state === 'drop' || state === 'pocket')))) {   // (online, in the pocket: the defender's tap only, never the quarterback's own aiming drag)   // (two players: click a defender to take him over, unless it's the offense's own click on the QB / back)
     const p = pointerPos(e), w = screenToWorld(p), best = defenders().filter(d => d.action !== 'down').sort((a, b) => Math.hypot(a.x - w.x, a.y - w.y) - Math.hypot(b.x - w.x, b.y - w.y))[0];
-    if (best && Math.hypot(best.x - w.x, best.y - w.y) < 2.5 * YD && !(state === 'pre' && (inCircle(p, qb) || clickedRB(p)))) { if (udFlight) udFlight.manual = true; pickUd(best); return; }
+    if (best && Math.hypot(best.x - w.x, best.y - w.y) < 2.5 * YD && !(state === 'pre' && (inCircle(p, qb) || clickedRB(p))) && !pcrDbOn()) { if (udFlight) udFlight.manual = true; pickUd(best); return; }
   }
   if (state === 'kickoff' && kick && kick.userKo && e.button === 0) {   // (your mirrored kick: the reticle, KICK button)
     if (reticleOn()) { const p = pointerPos(e); if (inBtn(p, KICK_GO_BTN)) kickClick(); else if (patSwitch() && inBtn(p, PAT_SWITCH_BTN)) patSwitchClick(); else placeKickTarget(p); }
     else kickClick();
     return;
   }
+  if (e.button === 0 && !pcrWrAny() && pcrDrillReady()) return;   // (a Career defender's / back's drill rep: a tap = READY)
   if (aiOff() && !(rec && rec.replaying) && ['pre', 'drop', 'pocket', 'run', 'flight', 'loose', 'fumble', 'picked'].includes(state)) {
-    if (e.button === 0) { if (state === 'pre' && !tut && !campLive() && inBtn(pointerPos(e), AUDIBLE_BTN)) defAudible(); else defClick(pointerPos(e)); }
+    if (e.button === 0) { if (pcrDbDown(e, pointerPos(e))) return; if (state === 'pre' && !tut && !campLive() && inBtn(pointerPos(e), AUDIBLE_BTN) && !pcrDbOn()) defAudible(); else defClick(pointerPos(e)); }   // (pcrDbDown: a CAREER defensive back's taps / swipes)
     return;
   }   // (their offense is the computer's: a click picks your defender)
+  if (e.button === 0 && pcrCovDown(e, pointerPos(e))) return;   // (CAREER back: the COVER UP button while its meter is up)
   if (pcrWrAny() && (state === 'pre' || PCR_LIVE.has(state)) && e.button === 0 && pcrWrDown(e, pointerPos(e))) return;   // (CAREER receiver: a tap = E, CALL FOR IT, your route; acted on at its release)
   if (state === 'done' && game && game.penQ && !(rec && rec.replaying)) { if (e.button === 0) penClick(pointerPos(e)); return; }   // (the accept / decline card, nothing else until it's settled)
   if (e.button === 0 && iceOpen() && inBtn(pointerPos(e), pvpTO().def)) { iceKick(false); return; }   // (two players: the defense ices the kicker)
@@ -3053,6 +3058,7 @@ function onKeyDown(e) {
   if (paused) return;
   if (finalReplay() && !e.repeat && e.code === 'Enter') { e.preventDefault(); finishLive(); return; }   // (the game's over: Enter = FINISH GAME, any time)
   if (!e.repeat) celebSkip();   // (any key ends a celebration)
+  if (!e.repeat && !(rec && rec.replaying)) { if (pcrNoteKey(e.code)) { e.preventDefault(); return; } pcrTutKeySeen(e.code); }   // (CAREER: Enter = NEXT on a note; a PRACTICE lesson's key)
   if (e.def && !(rec && rec.replaying)) { e.preventDefault(); heldMark(e.code, 'd'); if (!e.repeat) defKeyDown({ code: e.code }); return; }   // (two players: the defender's keys; the offense's fall through as the usual codes)
   if (state === 'pre' && fourthPending && !aiOff() && !(rec && rec.replaying) && GAME_KEYS.includes(e.code) && e.code !== 'KeyT') { e.preventDefault(); return; }   // choose punt or go first (their call on defense: your defender still moves)
   if (!GAME_KEYS.includes(e.code)) return;
@@ -3062,10 +3068,12 @@ function onKeyDown(e) {
   if (e.code === 'Space' && !e.repeat && state === 'kickoff' && kick && kick.userKo) { kickClick(); return; }   // (your mirrored kick's meters)
   // T = timeout, on offense and on defense (before the snap, or once the play is over; on defense only once it has fully settled; two players: Shift+T is the defense's)
   if (e.code === 'KeyT' && !e.repeat && (!tut || (tutStep() && tutStep().id === 'timeout')) && (state === 'pre' || state === 'done') && !(rec && rec.replaying) && ftLet('to')) { if (state === 'pre' || !aiOff() || playSettled()) { callTimeout(false, pvpOn() && e.shiftKey); ftHit('to'); ftHit('tired'); } return; }
+  if (e.code === 'Space' && !e.repeat && pcrDrillReady()) return;   // (a Career drill rep waits for READY)
   if (aiOff() && !(rec && rec.replaying)) { heldMark(e.code, 'd'); if (!e.repeat && defKeyDown(e)) return; }   // (on defense your keys steer your defender; the offense is the computer's)
   else if (pcrWatch() && !(rec && rec.replaying)) { heldMark(e.code, 'd'); if (!e.repeat) pcrWrKey(e.code); return; }   // (CAREER: the computer has the ball, your keys steer nobody; a receiver's E / F / R)
   else heldMark(e.code, 'k');
   if (e.repeat) return;
+  if (pcrRbKey(e.code)) return;   // (CAREER back with the ball: F = the burst, G times COVER UP)
   const jab = (e.code === 'KeyW' || e.code === 'KeyS') && jabRead(e.code); if (e.code === 'KeyW' || e.code === 'KeyS') JABK.dn[e.code] = performance.now() / 1000;   // (read before this press is noted)
   if (halfShown()) { if (e.code === 'Space' || e.code === 'Enter') halfOK(); return; }
   if (halfHold && !(rec && rec.replaying)) { if (state === 'done' && !(rec && (rec.replaying || rec.rewind)) && playSettled() && !bannerUp() && (e.code === 'Space' || e.code === 'Enter')) halfGo = true; return; }   // (not up yet: Space / Enter moves on to the card; the play may be settling or a replay on)

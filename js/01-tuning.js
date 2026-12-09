@@ -480,10 +480,10 @@ const SL_GAIT = { lod: 1, still: 1.2, knee: 0.5, arm: 0.85, el: 1.2, bob: 0.6, l
 // kickoff kick: the leg swings through in time s (kickK 0..1), comes back down by done; the kicker carries
 // on past the tee at follow yd/s (or 0.8x his run-up speed), slowing at decel yd/s^2
 const KICK_ANIM = { time: 0.28, done: 1.6, follow: 7 * YD, decel: 5 * YD };
-// ball tracking (both sides): receivers start tracking a throw after WR_READ x read; one who's run past the spot by
+// ball tracking (both sides): settling under it (within settle yd) he waits only once within stand yd, else keeps stepping to it; receivers start tracking a throw after WR_READ x read; one who's run past the spot by
 // more than overrun yards turns back for it; on a loose ball he steers at looseAccel; defenders aim for the earliest
 // point on the ball's path they can reach at def x their top speed
-const TRACK = { settle: 1.2, read: 0.6, overrun: 0.8, looseAccel: 11 * YD, def: 1.0 };
+const TRACK = { settle: 1.2, stand: 0.4, read: 0.6, overrun: 0.8, looseAccel: 11 * YD, def: 1.0 };
 // reading a pass in the air (receivers and the back seven; helpers at `// --- ball tracking` in 05). Skill 0-1 = 0.5 + k x (catching x w.ctc
 // + awareness x w.awr + coverage x w.cov, each as a rating z-score; a man only has the ones his position has).
 //  read = how much skill moves the time before he locates the ball (x 1 -/+ read); blind = extra s for a receiver running away from the passer
@@ -1807,7 +1807,7 @@ const CONCEPT_LIST = [
   cpt('Slot Fade', 2, 2, ['hitch', 'go'], ['c1', 'c3'], 'corner', { tags: ['quick'] }),
   cpt('Mills', 3, 2, null, ['c4', 'c1'], 'mof', { o2: [9, 1.4, ['post', 'dig']], o3: [9, 1.4, ['post', 'dig', 'flat']], ob: ['c4', 'c1'], tags: ['mid', 'shot'] }),
   cpt('Post-Wheel', 3, 2, ['post', 'wheel'], ['c3', 'c1'], 'corner', { tags: ['shot'] }),
-  cpt('Dagger', 3, 2, ['seam', 'dig15'], ['c3', 'c2'], 'hook', { r3: ['seam', 'dig15', 'curl'], op: [1, ['seam', 'dig15'], ['seam', 'dig15', 'curl'], ['c3', 'c4']], tags: ['mid'] }),
+  cpt('Dagger', 3, 2, ['dig15', 'seam'], ['c3', 'c2'], 'hook', { r3: ['dig15', 'seam', 'curl'], op: [1, ['dig15', 'seam'], ['dig15', 'seam', 'curl'], ['c3', 'c4']], tags: ['mid'] }),   // (outside-in: the outside man digs under the slot's seam)
   cpt('Scissors', 3, 2, ['post', 'cornerDeep'], ['c4', 'c2'], 'mof', { r3: ['post', 'cornerDeep', 'hitch'], op: [6, ['post', 'cornerDeep'], ['post', 'cornerDeep', 'hitch'], ['c4', 'c2']], tags: ['mid'] }),
   cpt('Sail', 3, 2, ['deepOut', 'cornerDeep'], ['c3', 'c4'], 'corner', { r3: ['deepOut', 'cornerDeep', 'flat'], o2: [14, 0.6, ['comeback', 'cornerDeep']], o3: [12, 0.6, ['skinnyPost', 'cornerDeep', 'flat']],
     op: [8, ['deepOut', 'cornerDeep'], ['deepOut', 'cornerDeep', 'flat'], ['c3', 'c4']], ob: ['c3', 'c4'], tags: ['mid', 'shot'] }),
@@ -4455,6 +4455,8 @@ const ABIL_DEFS = {
     on: [{ e: 'catch', n: 3, drive: true }], off: [{ e: 'drop', n: 2 }, { e: 'tgtInc', n: 3, c: true, r: ['catch'] }], onT: '3 catches in one drive', offT: '2 drops or 3 targets in a row without a catch' }),
   stepAhead: ab('X', 'WR', 'Step Ahead', 'A free step of separation on every route break.', { attr: 'agi',
     on: [{ e: 'catch', n: 2, v: 15 }], off: [{ e: 'tgtInc', n: 4, c: true, r: ['catch'] }], onT: '2 catches of 15+ yd', offT: '4 targets in a row without a catch' }),
+  firstStep: ab('X', 'WR', 'First Step', 'Wins a step off the line against every press man.', { attr: 'str',
+    on: [{ e: 'catch', n: 2, v: 10 }], off: [{ e: 'tgtInc', n: 3, c: true, r: ['catch'] }], onT: '2 catches of 10+ yd', offT: '3 targets in a row without a catch' }),
   afterburner: ab('X', 'WR', 'Afterburner', 'A speed burst for 3 s after every catch.', { attr: 'spd',
     on: [{ e: 'recYds', n: 50, sum: true }], off: [{ e: 'catchStuff', n: 2 }], onT: '50 receiving yd', offT: 'tackled for no gain after a catch twice' }),
   // TE
@@ -5237,7 +5239,7 @@ function xfAnnounce() {
   }
 }
 // activation feedback: a STAR FACTOR banner, a crowd pop and the star's own doodle over him (the glow is xfGlow)
-const XF_ICON = { laserMode: 'lock', untouchable: 'butter', tunnelVision: 'hands', armCannon: 'impact', mossMode: 'glove', viseGrip: 'glove', stepAhead: 'ankle',
+const XF_ICON = { laserMode: 'lock', untouchable: 'butter', tunnelVision: 'hands', armCannon: 'impact', mossMode: 'glove', viseGrip: 'glove', stepAhead: 'ankle', firstStep: 'ankle',
   afterburner: 'steam', matchupNightmare: 'glove', goalLineMagnet: 'hands', humanWall: 'shield', unstoppable: 'bull', jukeMachine: 'tornado', freightTrain: 'bull',
   secondWind: 'wings', fortress: 'shield', bulldozer: 'pancake', leadWall: 'shield', unblockable: 'chain', ballPunch: 'punch', wallSwatter: 'finger',
   doubleTeamMagnet: 'chain', heatSeeker: 'steam', boneCrusher: 'bone', freeBlitz: 'wings', lockdown: 'lock', magnetHands: 'hands', houseCall: 'wings',
