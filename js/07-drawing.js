@@ -2860,6 +2860,7 @@ function fetchStep(p, dt) {   // (settle, 04: a real move, so the tape and the g
   if (clock > f.till) { stop(); return refRelay(ball.x, Math.max(Y_MIN + YD, Math.min(Y_MAX - YD, ball.y)), f.X2); }   // (couldn't get there: the official walks to it)
   if (Math.abs(ball.x - p.x) > 0.3 * YD) p.face = Math.sign(ball.x - p.x);
   if (Math.hypot(ball.x - p.x, ball.y - p.y) > 0.55 * YD) { moveToward(p, ball.x, ball.y, rl.fetchV * YD * dt); return setVelocity(p, px, py, dt); }
+  if (ball.z > 0.5 * S || Math.hypot(ball.vx || 0, ball.vy || 0) > 0.6 * YD) { p.vx = p.vy = 0; p.moving = false; return; }   // (at it, but it is still bouncing: he waits for it to settle, never takes it out of the air)
   stop(); p.hasBall = true; p.fetched = true; ball.loose = false; ball.vx = ball.vy = ball.vz = 0;
   if (SL.rfLog) SL.rfLog.push('picked');
   refRelayStart(slClampXA(ball.x), Math.max(Y_MIN + YD, Math.min(Y_MAX - YD, ball.y)), f.X2, false, true, true);
@@ -14241,7 +14242,7 @@ function drawPopups() {
     ctx.fillText(pp.text, 0, 0);
     ctx.restore();
   }
-  if (yardsTag && !(rec && rec.replaying)) {   // the play's yardage, a line above any callout
+  if (yardsTag && !(rec && rec.replaying) && !bannerShown()) {   // the play's yardage, a line above any callout (not under a banner: it sat on the scorer line)
     const y = yardsTag, k = y.t / YARDS_TAG_LIFE;
     ctx.save();
     ctx.globalAlpha = Math.min(1, 3 * (1 - k), y.t * 6);

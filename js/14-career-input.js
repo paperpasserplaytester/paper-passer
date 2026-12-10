@@ -519,6 +519,7 @@ function ftSlowK() { const ps = PCR_TUT.slo; if (ps > 0) return 1 - (1 - CAMP.sl
 function ftCampPass() { if (pcrTutPass()) return true; if (!CAMPR || !campLive() || aiOff()) return false; const R = CAMP_REP[CAMPR.id]; return !!R && (R.set === 'pass' || R.set === 'catch'); }   // (A4: a camp rep that needs a throw to its man)
 function ftRangeK() { return ftCampPass() ? CAMP.rangeK : 1; }   // (A4: read in maxThrow)
 function ftAccK() { if (pcrTutLive()) return 0; if (ftCampPass()) return CAMP.accK; return ftOn() && LEAGUE.ft.g === 1 && LEAGUE.ft.drive === 1 && !aiOff() ? FIELD_TUT.accK : 1; }   // (drive 1 of the first game: a quiet accuracy help, never shown)
+function ftBackHome() { const F = typeof LEAGUE !== 'undefined' && LEAGUE && LEAGUE.ft; return !!F && ftOn() && !aiOff() && patMode == null && (F.runAsk || 0) < FIELD_TUT.runAsk * 2 && (!!ftRunHead() || (ftLeft('run') && F.g === 1)); }   // (a run lesson is due before this snap: ooBackHome keeps the back home, ftSpec's pre-snap run asks)
 function ftRunHead() { const F = LEAGUE.ft; for (let i = 0; i < FT_RUN.length; i++) if (ftLeft(FT_RUN[i]) && !campAhead(FT_RUN[i])) return i < 2 || F.drive >= 2 || F.g > 1 ? FT_RUN[i] : null; return null; }
 function ftDefHead() {   // (A6: one defense lesson a play, FIELD_TUT.defGap plays between two, the hit stick after his first tackle, the safety lesson on a later defensive drive)
   const F = LEAGUE.ft; if (F.def == null || SETTINGS.simDefense || !aiOff()) return null;
@@ -903,7 +904,7 @@ function ftGameEnd() {   // (after endGame) the first game is over: SIM opens, t
 // (no state, nothing new on the heap); ghostTick = when it plays: GHOST.loops loops, stops on any input (GD.inT, window capture listeners) or the snap, never in replays / online / the cold open.
 // Field tutorial: ftShow opens it for a new lesson at 'pre' (FT.dmId / FT.dmT0; never for a learned one), ftMiss queues one more (dmT0 -1 = start at the next 'pre'). Old tutorial: drawTutorial (TUTX).
 const GHOST_DEMOS = { throw: 'pass', pass: 'pass', bullet: 'bullet', run: 'run', juke: 'juke', jab: 'juke', spin: 'spin', hurdle: 'hurdle', truck: 'truck', stiff: 'stiff', dive: 'dive',
-  jump: 'high', jumpcatch: 'high', one: 'button', onehand: 'high', low: 'low', divecatch: 'low', aud: 'button', hot: 'button', to: 'button', d1: 'switch', dswitch: 'switch', rush: 'rush', dblitz: 'rush', qscram: 'scram' };
+  jump: 'high', jumpcatch: 'high', one: 'button', onehand: 'high', low: 'low', divecatch: 'low', aud: 'button', hot: 'button', to: 'button', d1: 'switch', dswitch: 'switch', rush: 'rush', dblitz: 'rush', qscram: 'scram', qlos: 'los' };
 const GD = { inT: 0, why: '', n: 0, ms: 0, z: 1, x: 0, y: 0, ax: 0, ay: 0, bx: 0, by: 0 };   // (inT = last input; why / n / ms = the console check's readout; the rest = this paint's scratch)
 const GH_DASH = [6, 5], GH_DOT = [2, 6], GH_NONE = [], GH_SND = { ms: 300, fade: 120 };
 const ghostIn = () => { GD.inT = uiNow(); };
@@ -974,6 +975,24 @@ function ghostDraw(id, t) {   // one frame of the demo (screen space, world spot
       if (u < 0.12) ghRing(qx, qy, 6 + u * 160);
       if (u < 0.8) ghHand(qx + (hx - qx) * a, qy + (hy - qy) * a, u > 0.05 && u < 0.75);
       if (e > 0) { ctx.beginPath(); ctx.moveTo(qx, qy); const tx = qx + (ex - qx) * e, ty = qy + (ey - qy) * e; ctx.lineTo(tx, ty); ctx.stroke(); ghHead(qx, qy, tx, ty); }
+    } else if (kind === 'los') {   // (throw only from behind the line: a throw from behind it = check, then past the line he runs and a throw = crossed out)
+      ghP(los, qb.y - 7 * YD); const lx0 = GD.x, ly0 = GD.y; ghP(los, qb.y + 7 * YD); const lx1 = GD.x, ly1 = GD.y;
+      ctx.setLineDash(GH_NONE); ctx.lineWidth = 4; ctx.beginPath(); ctx.moveTo(lx0, ly0); ctx.lineTo(lx1, ly1); ctx.stroke(); ctx.lineWidth = 2.5; ctx.setLineDash(GH_DASH);
+      ghP(qb.x, qb.y); const qx = GD.x, qy = GD.y;
+      if (u < 0.48) {   // behind the line: the throw is good
+        ghP(los + 8 * YL, qb.y - 2 * YD); const tx = GD.x, ty = GD.y, s = Math.min(1, Math.max(0, (u - 0.05) / 0.25)), H = Math.min(GHOST.arcMax, Math.hypot(tx - qx, ty - qy) * GHOST.arcK);
+        if (u < 0.12) ghRing(qx, qy, 6 + u * 160);
+        ctx.beginPath(); ctx.moveTo(qx, qy); for (let i = 1; i <= 12; i++) { const k = s * i / 12; ctx.lineTo(qx + (tx - qx) * k, qy + (ty - qy) * k - Math.sin(Math.PI * k) * H); } ctx.stroke();
+        if (u > 0.32) { ctx.setLineDash(GH_NONE); ftCheckMark(tx, ty - 20, 1); ctx.setLineDash(GH_DASH); }
+      } else {   // past the line: he is a runner now, no throw
+        ghP(los + 3 * YL, qb.y + 1.5 * YD); const rx = GD.x, ry = GD.y, e = Math.min(1, (u - 0.48) / 0.22), cx = qx + (rx - qx) * e, cy = qy + (ry - qy) * e;
+        ctx.beginPath(); ctx.moveTo(qx, qy); ctx.lineTo(cx, cy); ctx.stroke(); ghHead(qx, qy, cx, cy);
+        if (u > 0.72) {
+          ghP(los + 10 * YL, qb.y - 1 * YD); const tx = rx + (GD.x - rx) * 0.6, ty = ry + (GD.y - ry) * 0.6, mx = (rx + tx) / 2, my = (ry + ty) / 2 - 18;
+          ctx.setLineDash(GH_DOT); ctx.beginPath(); ctx.moveTo(rx, ry); ctx.lineTo(mx, my); ctx.lineTo(tx, ty); ctx.stroke();
+          if (u > 0.78) { ctx.setLineDash(GH_NONE); ctx.strokeStyle = '#ff6b6b'; ctx.lineWidth = 4; ctx.beginPath(); ctx.moveTo(mx - 12, my - 12); ctx.lineTo(mx + 12, my + 12); ctx.moveTo(mx + 12, my - 12); ctx.lineTo(mx - 12, my + 12); ctx.stroke(); }
+        }
+      }
     } else if (kind === 'switch' || kind === 'rush') {
       if (kind === 'switch') { const i = Math.floor(u * 4) % 4, d = i === 0 ? cbT : i === 1 ? lbM : i === 2 ? sT : cbB; if (!d) return; ghP(d.x, d.y); ctx.setLineDash(GH_NONE); ghRing(GD.x, GD.y, 16 * GD.z * 1.4 + 4 * Math.sin(u * 25)); }
       else { const d = dl[1] || dl[0]; if (!d) return; ghP(d.x, d.y); const x0 = GD.x, y0 = GD.y; ghP(los - 1.5 * YL, d.y + 0.6 * YD); const e = Math.min(1, u / 0.6), x1 = x0 + (GD.x - x0) * e, y1 = y0 + (GD.y - y0) * e;
@@ -3939,6 +3958,7 @@ function wsFixTeam(t, keep) {   // keep: see wsFixPlayer
     if (JSON.stringify(v) !== JSON.stringify(t.alt)) { t.alt = v; ch.push('alt'); } }
   if (t.logo != null) {
     const L = t.logo, v = typeof L === 'object' ? { shape: typeof L.shape === 'string' ? L.shape : 'disc', text: String(L.text == null ? t.abbr : L.text).slice(0, 4), c1: wsHex(L.c1, t.home[0]), c2: wsHex(L.c2, t.home[1]) } : null;
+    if (v && typeof L.img === 'string' && /^data:image\/(png|jpeg|webp);base64,/.test(L.img) && L.img.length < 400000) v.img = L.img;   // (an imported logo picture, the workshop's IMPORT)
     if (JSON.stringify(v) !== JSON.stringify(t.logo)) { t.logo = v; ch.push('logo'); }
   } else t.logo = null;
   if (!WS_STOCK.clim[t.climate]) { t.climate = t.src || 'KC'; ch.push('climate'); }

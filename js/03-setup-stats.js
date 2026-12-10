@@ -61,7 +61,7 @@ function placeRoster(team, slots) {
     slots.forEach(([, grp, tags], i) => { if (!picks[i]) { const t = [...tags]; t.strict = true; picks[i] = take(pool, grp, t); } });
     slots.forEach(([, grp, tags], i) => { if (!picks[i]) picks[i] = take(pool, grp, tags); });
   }
-  if (yours && typeof pcrPlace === 'function') pcrPlace(slots, picks);   // (CAREER: a receiver's spot)
+  if (typeof pcrPlace === 'function' && (yours || (season && team === season.team))) pcrPlace(slots, picks, !yours);   // (CAREER: a receiver's / back's spot; !yours = your team on defense: a defender's)
   // a star who's out: the bench player who takes his spot is a real backup, RATING.backup points worse again
   const outN = {};
   for (const s of ROSTER[team] || []) if (isOut(s)) outN[s.group] = (outN[s.group] || 0) + 1;
@@ -1735,7 +1735,7 @@ function reset() { choreFlush('reset'); RESET_N++; lineOver = false; if (typeof 
   // now and then the back splits out as the innermost receiver and runs his part of that side's concept
   // (running the clock out - ahead late in the 4th - the back stays in the backfield, except on 3rd / 4th and long)
   const clockOut = game.quarter === 4 && game.blue > game.red && game.secs <= CLOCK_OUT.secs && !(down >= 3 && (lineToGain - los) / YL >= CLOCK_OUT.longYds);
-  rb.split = tut ? (tutStep() || {}).id === 'scramble' : LF && LF.split != null ? LF.split : !clockOut && Math.random() < 0.15;
+  rb.split = tut ? (tutStep() || {}).id === 'scramble' : ooBackHome() ? false : LF && LF.split != null ? LF.split : !clockOut && Math.random() < 0.15;   // (ooBackHome: a practice cast built around the back in the backfield)
   if (liveForm === 'SHOTGUN' && rb.split) liveForm = 'EMPTY';   // (the tutorial's scramble step: always)
   if (rb.split) {
     const s = sides[formation.startsWith('3x1') ? (tripsTop ? 1 : 0) : (Math.random() < 0.5 ? 0 : 1)];
@@ -2940,7 +2940,7 @@ function preSnapMsg() {
 }
 
 // the tutorial keeps audibles locked until its audible step
-const audibleLocked = () => !!tut && (tutStep() || {}).id !== 'audible';
+const audibleLocked = () => (!!tut && (tutStep() || {}).id !== 'audible') || pcrTutLive();   // (a Career PRACTICE calls no audibles)
 // Formation changes: an audible can move a receiver across the formation (2x2 <-> 3x1) or swap a tight end for a slot receiver (or back).
 // The players really jog there (p.fmTo, stepFormation) and the snap waits until everybody's set; subs run on from the sideline as the man they
 // replace jogs off.

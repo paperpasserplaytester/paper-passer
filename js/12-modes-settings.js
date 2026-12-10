@@ -706,6 +706,8 @@ const OO_FORCE = {
 const ooPl = c => c.kind === 'ol' ? { qb, off: ols[0], def: dl[0] } : ({ qb, off: c.kind === 'rb' ? rb : c.kind === 'slot' ? (recs.find(r => r.pos === 'SLOT') || recs[recs.length - 1]) : (recs.find(r => r.pos === 'WR') || recs[0]),
   def: c.kind === 'wr' ? cbT : c.kind === 'slot' ? sT : lbM });   // (ol = practice PASS RUSH DUEL: the left tackle against the end over him)
 const OO_ALIGN_YD = 3;   // a 1v1's cover man further across than this from his man is re-spotted across from him (the top corner is only across from a receiver on his side)
+const OO_BACK_HOME = { run: 1, rbAlone: 1, rbAir: 1 };   // practice casts built around the back in the backfield: he never splits out, no empty set (the roll in assignRoutes, liveFormPick)
+const ooBackHome = () => !!(oo && OO_BACK_HOME[oo.mode]) || ftBackHome();   // (+ the field tutorial's run lesson: its back is in the backfield to be handed the ball)
 function ooSetup() {
   if (!(exhibition && (exhibition.test || exhibition.ov || exhibition.prac || exhibition.pcrCol))) { oo = null; return; }   // (pcrCol: a Career key drive's quiet field, pcrTutQuiet)
   const m = oo.mode, c = oo.cfg, P = c ? ooPl(c) : null;
@@ -717,7 +719,7 @@ function ooSetup() {
   if (m === 'run') {
     oo.bench.push(...dl, ...ols, ...lone(D), ...recs);
     D.x = los + (P ? 7 : 13) * YL; D.y = MID;
-    if (P) { rb.split = false; rb.x = qb.x - 4 * YL; rb.y = qb.y + 1.6 * YD; rb.home = { x: rb.x, y: rb.y }; }   // (the back is always lined up in the backfield, behind the QB)
+    if (P) { rb.x = qb.x - 4 * YL; rb.y = qb.y + 1.6 * YD; rb.home = { x: rb.x, y: rb.y }; }   // (the back is always lined up in the backfield, behind the QB)
   } else if (m === 'tackle') {
     oo.bench.push(...ols, ...recs, ...lone(D));
     D.x = los + (P ? 6 : 8) * YL; D.y = MID;
@@ -752,7 +754,7 @@ function ooSetup() {
   }
   else if (m === 'rbAlone') { oo.bench.push(...dl, ...back7, ...ols, ...recs); oo.man = rb; }   // (a Career back's first lessons: his QB, nobody else)
   else if (m === 'rbAir') {   // (a Career back's ROUTES ON AIR: his QB and him on a back's route, nobody else)
-    oo.bench.push(...dl, ...back7, ...ols, ...recs); rb.split = false; rb.protect = false; rb.passBlock = false; oo.man = rb;
+    oo.bench.push(...dl, ...back7, ...ols, ...recs); rb.protect = false; rb.passBlock = false; oo.man = rb;
     setPath(rb, RB_ROUTES[Math.floor(Math.random() * RB_ROUTES.length)], rb.y < MID ? -1 : 1); }
   else if (m === 'rb9') oo.bench.push(...recs.filter(r => !r.isTE), cbT, cbB, sT, sB);   // (a Career back's INSIDE RUN 9-ON-7: no wideouts, no secondary)
   else if (m === '7on7') { oo.bench.push(...dl, ...ols); if (PDR && PDR.pcr && pcr && pcr.pos === 'WR') { const r = pcrMineR(); let c = null; for (const d of back7) if (d.role === 'CB' && (!c || Math.abs(d.y - r.y) < Math.abs(c.y - r.y))) c = d; if (r && c) manOn(r, c); } }   // (a WR Career's 7-on-7: the corner on his side plays him man to man)   // (practice 7-ON-7: no linemen; oo.drive = the ball moves on, endPlay's 1v1 respot is skipped)   // (practice TARGET RINGS: no defense, everyone runs his route)
@@ -3960,7 +3962,7 @@ const TOUR_HIDE = { rosterMeet: true };   // (tour steps kept in the table but s
 const TOUR_BOX = { tilt: -0.014, paper: '#fff27a', band: '#f2df55', curl: '#e6cf45', shadow: 'rgba(0,0,0,0.25)', cover: 0.55, fontMin: 22, gx: 24, gy: 18,
   lap: { minW: 440, turnW: 440, maxW: 560, moreW: 720, font: 30, line: 37, moreFont: 22, moreLine: 28, head: 38, hdFont: 17, endW: 136, tagFont: 16, btnW: 120, btnH: 48, gap: 10, btnFont: 19, doFont: 22, hand: 78 },
   touch: { minW: 700, turnW: 700, maxW: 780, moreW: 940, font: 40, line: 48, moreFont: 30, moreLine: 38, head: 54, hdFont: 24, endW: 196, tagFont: 23, btnW: 186, btnH: 76, gap: 12, btnFont: 26, doFont: 28, hand: 118 },
-  hand: { bob: 7, rate: 420, gap: 8 }, doWait: 0.4 };
+  hand: { bob: 7, rate: 420, gap: 8 }, doWait: 0.4, nextStay: 2 };   // nextStay = the placement weight on keeping NEXT where the last step had it (x its px moved)
 // lap / touch = the note's sizes (TOUCH picks): text font / line px, the MORE text's, header band h + its font, the MORE / END TOUR tabs (both endW wide), the SKIP STEP / BACK / NEXT buttons (w x h, gap), YOUR TURN! / NICE!, hand h;
 // cover = the most of the screen a note may cover (wider first, then the font steps down to fontMin); gx / gy = the placement search's grid px
 const tourSz = () => TOUCH ? TOUR_BOX.touch : TOUR_BOX.lap;
@@ -4057,8 +4059,8 @@ const TOUR_STEPS = {
   ],
   pcrNew: [   // CAREER: NEW PLAYER, page 1 (WHO)
     { scr: 'pcrnew', keep: TOUR_KEEP_PCRNEW, rect: () => pcrNewPg(1) ? [PCR.ui.face, PCR.ui.first, PCR.ui.last] : [], text: 'Make him look like you.' },
-    { scr: 'pcrnew', keep: TOUR_KEEP_PCRNEW, rect: () => pcrNewPg(1) ? [PCR.ui.side(0), PCR.ui.side(1), pcrPosBtn(pcrForm.side | 0, 0)] : [], text: 'Pick your position.' },
-    { scr: 'pcrnew', keep: TOUR_KEEP_PCRNEW, rect: () => pcrNewPg(1) ? [PCR.ui.rec(0), PCR.ui.rec(1), PCR.ui.rec(2)] : [], text: 'Talent now, or later.' },
+    { scr: 'pcrnew', keep: TOUR_KEEP_PCRNEW, rect: () => pcrNewPg(1) ? pcrNewPosRects() : [], use: pt => !inBtn(pt, PCR.ui.side(0)) && !inBtn(pt, PCR.ui.side(1)), text: 'Pick your position.' },
+    { scr: 'pcrnew', keep: TOUR_KEEP_PCRNEW, rect: () => pcrNewPg(1) ? [PCR.ui.rec(0), PCR.ui.rec(1), PCR.ui.rec(2)] : [], use: () => true, text: 'Talent now, or later.' },
     { scr: 'pcrnew', keep: TOUR_KEEP_PCRNEW, rect: () => pcrNewPg(1) ? [MENU_NEXT] : [], text: 'Next, build his body.' },
   ],
   pcrBuild: [   // CAREER: NEW PLAYER, page 2 (BUILD)
@@ -4304,7 +4306,7 @@ const TOUR_STEPS = {
       more: 'BATTLES: close starter vs backup fights. FACILITIES (its own button on the home screen) upgrades the buildings.' },
   ],
 };
-const TOUR_FREE = ['pcrNew', 'carDiff', 'locker', 'workshop', 'wsCard', 'wsCover', 'wsSleeves', 'wsBox', 'ach'];   // (ROOT CAUSE of the achievements ? doing nothing: the sticker sheet opens from the start screen, with no franchise loaded, and 'ach' was not a free tour)   // tours that run before a franchise exists (the new career screen, the questionnaire)
+const TOUR_FREE = ['pcrNew', 'pcrBuild', 'carDiff', 'locker', 'workshop', 'wsCard', 'wsCover', 'wsSleeves', 'wsBox', 'ach'];   // (ROOT CAUSE of the achievements ? doing nothing: the sticker sheet opens from the start screen, with no franchise loaded, and 'ach' was not a free tour)   // tours that run before a franchise exists (the new career screen, the questionnaire)
 function tourStart(id, replay) {
   if (!results || (!season && !TOUR_FREE.includes(id)) || tour) return;
   const scr = results.screen, steps = TOUR_STEPS[id].filter(s => !s.off || !s.off()).filter(s => id !== 'trade' || scr !== 'tradeb' || s.scr === 'tradeb').filter(s => id !== 'hire' || scr !== 'board' || s.scr === 'board');
@@ -4503,11 +4505,11 @@ function drawTour() {
   const tx = rects[0] ? rects[0].x + rects[0].w / 2 : W / 2, ty = rects[0] ? rects[0].y + rects[0].h / 2 : H / 2;
   let key = bw + ',' + bh; for (let i = 0; i < avoid.length; i++) { const r = avoid[i]; key += ',' + (r.x | 0) + ',' + (r.y | 0) + ',' + (r.w | 0) + ',' + (r.h | 0); }
   if (tour.placeKey !== key) {   // (the placement search runs when the note or its targets move; covering the rect it points at costs 3x)
-    let best = null;
+    let best = null; const pn = tour.i > 0 && tour.btns.next && tour.btns.next.w ? tour.btns.next : null;   // (pn: last step's NEXT: the note stays where NEXT already is when it can)
     for (let x = 16; x <= W - bw - 16; x += B.gx) for (let y = 8; y <= H - bh - 8; y += B.gy) {
       let ov = 0;
       for (let i = 0; i < avoid.length; i++) { const r = avoid[i]; ov += (i ? 1 : 3) * Math.max(0, Math.min(x + bw, r.x + r.w + pad) - Math.max(x, r.x - pad)) * Math.max(0, Math.min(y + bh, r.y + r.h + pad) - Math.max(y, r.y - pad)); }
-      const sc = ov * 10 + Math.hypot(x + bw / 2 - tx, y + bh / 2 - ty);
+      const sc = ov * 10 + Math.hypot(x + bw / 2 - tx, y + bh / 2 - ty) + (pn ? B.nextStay * Math.hypot(x + bw - 12 - Z.btnW - pn.x, y + bh - L.btnRow + 6 - pn.y) : 0);
       if (!best || sc < best.sc) best = { x, y, sc };
     }
     tour.placeKey = key; tour.place = best ? { x: best.x, y: best.y } : { x: Math.max(8, (W - bw) / 2), y: Math.max(4, (H - bh) / 2) };
@@ -4531,8 +4533,9 @@ function drawTour() {
     more: Object.assign(tb.more || {}, { x: bx + bw - 8 - Z.endW, y: by + 2, w: Z.endW, h: tH }), end: Object.assign(tb.end || {}, { x: bx + bw - 8 - Z.endW - (st.more ? Z.endW + g : 0), y: by + 2, w: Z.endW, h: tH }) };   // (MORE and END TOUR: one tab size, side by side)
   tourBtnDraw = true;   // (a forced step, like picking the head coach's main ability: no SKIP STEP / END TOUR until it is done)
   if (st.more) menuBtn(tour.btns.more, more ? 'LESS' : 'MORE', RES.bright, Z.tagFont);
-  if (!locked) menuBtn(tour.btns.end, 'END TOUR', RES.bright, Z.tagFont);
-  if (!locked) menuBtn(tour.btns.skip, last ? 'SKIP' : 'SKIP STEP', RES.bright, Z.btnFont);
+  const one = tour.steps.length === 1;   // (a one-step note: DONE and MORE only)
+  if (!locked && !one) menuBtn(tour.btns.end, 'END TOUR', RES.bright, Z.tagFont);
+  if (!locked && !one) menuBtn(tour.btns.skip, last ? 'SKIP' : 'SKIP STEP', RES.bright, Z.btnFont);
   if (tour.i > 0 && !locked) menuBtn(tour.btns.back, 'BACK', RES.bright, Z.btnFont);
   if (locked || doing) { ctx.fillStyle = tour.doneAt ? '#2f8f3a' : '#c0392b'; ctx.font = `bold ${Z.doFont}px monospace`; ctx.textAlign = 'right'; ctx.fillText(tour.doneAt ? 'NICE!' : 'YOUR TURN!', bx + bw - 16, yb + bH / 2); }
   else menuBtn(tour.btns.next, last ? 'DONE' : 'NEXT', '#6cc070', Z.btnFont);
@@ -4552,12 +4555,12 @@ function tourClick(pt) {   // 'pass' = the click goes on to the real screen: a `
   const inLit = () => [].concat(st && st.rect ? st.rect() : []).some(r => pt.x >= r.x - 6 && pt.x <= r.x + r.w + 6 && pt.y >= r.y - 6 && pt.y <= r.y + r.h + 6);
   if (st && st.more && b.more && inBtn(pt, b.more)) { tour.more = !tour.more; return; }
   if (st && st.hc && inBtn(pt, HC_MAIN_BTN)) { hcMainCycle(); return; }   // (the lit-up button works through the tutorial)
-  if (!locked && b.end && inBtn(pt, b.end)) { if (typeof wsdTourSkip === 'function') wsdTourSkip(tour.id); tourEnd(); return; }
-  if (!locked && b.skip && inBtn(pt, b.skip)) { tourGo(tour.i + 1); return; }   // (SKIP STEP: this step only, a do-it step too)
+  if (!locked && tour.steps.length > 1 && b.end && inBtn(pt, b.end)) { if (typeof wsdTourSkip === 'function') wsdTourSkip(tour.id); tourEnd(); return; }
+  if (!locked && tour.steps.length > 1 && b.skip && inBtn(pt, b.skip)) { tourGo(tour.i + 1); return; }   // (SKIP STEP: this step only, a do-it step too)
   if (!locked && !tourDo(st) && b.next && inBtn(pt, b.next)) { tourGo(tour.i + 1); return; }
   if (!locked && tour.i > 0 && b.back && inBtn(pt, b.back)) { tourGo(tour.i - 1); return; }
   if (tourDo(st) && inLit()) return 'pass';
-  if (!locked && !tourDo(st) && st && st.rect && inLit()) tourGo(tour.i + 1);   // (a look-at step: tapping the lit thing = NEXT)
+  if (!locked && !tourDo(st) && st && st.rect && inLit()) { if (st.use) { if (st.use(pt)) tourGo(tour.i + 1); return 'pass'; } tourGo(tour.i + 1); }   // (a look-at step: tapping the lit thing = NEXT; use = the click works on the screen too, and is NEXT when use(pt) says so)
 }
 // the TV meter on the offer builder: how the other team sees it. Marker position = their ratio (TRADE.accept / TRADE.maybe split the colours)
 function drawTradeMeter(k) {
@@ -6733,7 +6736,7 @@ let slotMetaCache = null;
 function pcrMetaStars(d, team) { const R = (d.world && d.world.roster && d.world.roster[team]) || []; for (let i = 0; i < R.length; i++) if (R[i] && R[i].me) return R[i].stars; return null; }   // (a CAREER save's row: his own stars)
 function metaOfData(d) {
   const team = d.match.you, sc = ((d.world && d.world.teamStars) || {})[team] || { off: 3, def: 3 }, yrs = (d.league && d.league.year) || 1;
-  return { team, name: [d.career.first, d.career.last].filter(Boolean).join(' ') || 'Coach', face: d.career.face, off: sc.off, def: sc.def, year: nflYear(yrs), years: yrs, live: !!d.live, t: Date.now(), ...(d.world && d.world.ident && d.world.ident[team] ? { id: d.world.ident[team] } : {}), ...(d.pcr ? { pcr: true, name: d.pcr.name, face: d.pcr.face, pos: d.pcr.pos, school: pcrSchoolLabel(d.pcr.school), years: yrs - (d.pcr.yr0 || 1) + 1, st: pcrMetaStars(d, team) } : d.pcrPro && d.pcrPro.me ? { pcr: true, pro: pcrProSchool(d.pcrPro), sk: d.pcrPro.col && d.pcrPro.col.school, name: d.pcrPro.me.name, face: d.pcrPro.face, pos: d.pcrPro.pos, years: 0 } : {}) };   // (a CAREER save shows your player)   // (a custom team's names / colours / logo, so the save screens show it)
+  return { team, name: [d.career.first, d.career.last].filter(Boolean).join(' ') || 'Coach', face: d.career.face, off: sc.off, def: sc.def, year: nflYear(yrs), years: yrs, live: !!d.live, t: Date.now(), ...(d.world && d.world.ident && d.world.ident[team] ? { id: d.world.ident[team] } : {}), ...(d.pcr ? { pcr: true, name: d.pcr.name, face: d.pcr.face, pos: d.pcr.pos, school: pcrSchoolLabel(d.pcr.school), years: yrs - (d.pcr.yr0 || 1) + 1, st: pcrMetaStars(d, team) } : d.pcrPro && d.pcrPro.me ? { pcr: true, pro: pcrProSchool(d.pcrPro), stg: pcrProStage(d.pcrPro.col), sk: d.pcrPro.col && d.pcrPro.col.school, name: d.pcrPro.me.name, face: d.pcrPro.face, pos: d.pcrPro.pos, years: 0 } : {}) };   // (a CAREER save shows your player)   // (a custom team's names / colours / logo, so the save screens show it)
 }
 const SLOT_LG = new Map();   // (a saved custom team's logo, baked once per spec)
 function slotSchoolLogo(sk) { if (!sk || typeof pcrSchool !== 'function') return null; const k = 'school|' + sk; let c = SLOT_LG.get(k); if (c === undefined) { try { const S = pcrSchool(sk); c = wsBakeLogo({ shape: 'shield', text: S.mono, c1: S.col[0], c2: S.col[1] }) || null; } catch (e) { c = null; } SLOT_LG.set(k, c); } return c; }   // (a CAREER save still in college: the school's shield, as pcrColTeam draws it)
@@ -7179,7 +7182,7 @@ function drawSlots() {
       else if (m.st != null) ctx.fillText(`${m.pos} ${m.st}★`, q.x + q.w - 22, q.y + 30);   // (a CAREER: only your player's stars)
       ctx.fillText(`${m.year}`, q.x + q.w - 22, q.y + 60);
       ctx.font = 'bold 18px monospace'; ctx.fillStyle = RES.dim;
-      ctx.fillText(m.pro ? 'COLLEGE KEY DRIVES' : m.pcr ? `CAREER YEAR ${m.years}` : `YEAR ${m.years} AS HEAD COACH`, q.x + q.w - 22, q.y + 84);
+      ctx.fillText(m.pro ? m.stg || 'COLLEGE KEY DRIVES' : m.pcr ? `CAREER YEAR ${m.years}` : `YEAR ${m.years} AS HEAD COACH`, q.x + q.w - 22, q.y + 84);
       if (m.pcr && (U.mode === 'save' || U.mode === 'load')) { ctx.fillStyle = IN_GAME_PAPER.blue; ctx.textAlign = 'left'; uiText('CAREER', q.x + 22, q.y + q.h / 2 - 26, 160, 22, 14, 1); }
       if (curSlot === i && U.mode !== 'franchise' && U.mode !== 'career') { ctx.fillStyle = RES.gold; ctx.textAlign = 'left'; uiText('CURRENT', q.x + 22, q.y + q.h / 2 + 24, 160, 22, 16, 1); }
     }, usable && !U.confirm);

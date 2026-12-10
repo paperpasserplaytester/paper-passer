@@ -269,7 +269,7 @@ const catchRadius = w => CATCH_RADIUS * (toSideline(w) < SIDELINE_ZONE ? SIDELIN
 let firstDownBig = false;    // that first down was an important one (the crowd cheers when he signals it)
 let firstDownCall = false;  // first down just made (the crowd, the banner, the celebration roll)
 let patMode = null;   // after a touchdown: 'choose' (kick it or go for two), then 'kick' or 'two' for the try itself
-let patNext = false;  // a touchdown was just scored: the extra point decision comes next
+let patNext = false;  // a touchdown was just scored: the extra point decision comes next (never in a Career key drive: the touchdown ends it, pcrColTick)
 // a click may only skip a finished play once the carrier is on the turf and CLICK_DELAY ms have passed
 let doneAt = 0;
 const CLICK_DELAY = 1000;
@@ -391,7 +391,7 @@ function endPlay(text, next, kind) {
     const nm = p => p.name || ('#' + (p.num || '?'));
     playWho = gainer === playCatcher ? `Caught by ${nm(gainer)}${qb && qb !== gainer ? ' (from ' + nm(qb) + ')' : ''}` : gainer === qb && /SACK/i.test(text) ? `${nm(gainer)} was sacked` : gainer === qb ? `${nm(gainer)} ran it` : `${nm(gainer)} ran the ball`;
   }
-  if (!wasKickoff && patMode === null && gainer && kind !== 'turnover' && kind !== 'fg' && kind !== 'fgmiss' && !/incomplete/i.test(text)) {
+  if (!wasKickoff && patMode === null && gainer && kind !== 'turnover' && kind !== 'fg' && kind !== 'fgmiss' && !/incomplete/i.test(text) && !pcrTutLive()) {   // (a Career tutorial rep is a drill: its whistles spot the ball at the line, no yardage to show)
     const yds = Math.round(((kind === 'td' ? FIELD : next) - los) / YL);
     yardsTag = { p: gainer, text: `${yds > 0 ? '+' : ''}${yds} YDS`, color: yds > 0 ? '#ffffff' : yds < 0 ? '#ff6b6b' : '#dddddd', t: 0 };   // (its own tag, above any callout)
   }
@@ -452,7 +452,7 @@ function endPlay(text, next, kind) {
   msg = `${text}${note && !(note === 'Turnover on downs' && /^Blocked kick/.test(text)) ? '  -  ' + note : ''}  -  click`;   // (a blocked kick reads BLOCKED, not turnover on downs)
   // six; the point after comes next (with zeros on the clock only if it can still decide the game)
   // (a touchdown always gets its try, even with 0:00 on the clock; except in overtime when it ends the game)
-  if (kind === 'td') { game.blue += 6; patNext = !game.over && !(game.quarter >= 5 && game.ot && game.ot.done.RED && game.blue > game.red); }
+  if (kind === 'td') { game.blue += 6; patNext = !game.over && !pcrKeyGo() && !(game.quarter >= 5 && game.ot && game.ot.done.RED && game.blue > game.red); }
   if (kind === 'fg') { game.blue += 3; crowdCheer(0.9); showBanner("IT'S GOOD!", '#7dff8a', '#0a3a14', who(rb) || 'Field goal'); celebAsk(clutch ? 'bigKick' : 'fg', rb); }
   else if (kind === 'fgmiss') { crowdCheer(0.6, 'opp', true); if (!/block/i.test(text)) showBanner('MISSED!'); if (!/block/i.test(text)) celebAsk('fgMiss', [...dl, ...back7].sort((a, b) => dist(a, rb) - dist(b, rb))[0]); }
   // a defensive stop on 3rd or 4th down gets the crowd going
@@ -748,9 +748,14 @@ function catchApply(D, text, kind) {
   if (D.res === 'dropLow') { popLoose(tgt, 'Dropped!', 0, 1 * YD); ball.vz = -60 * S; }
   else popLoose(tgt, 'Dropped!', 70 * S, 2 * YD);
 }
-// the receiver's catch check: an outcome decided early for this throw is played, else it is decided now
+// an early breakup / pick whose defender's hand is not at the ball: it can never be played from where he stands (the ball would jump to him)
+const cdecFar = D => (D.res === 'pick' || D.res === 'pbu') && !!D.who && Math.hypot(D.who.x - ball.x, D.who.y - ball.y) > CATCH_DECIDE.hand * YD;
+// the receiver's catch check: an outcome decided early for this throw is played, else it is decided now (an early breakup / pick whose defender
+// is not at the ball lapses: the receiver got there first)
 function tryCatch(text, kind) {
-  const D = CDEC.pid === runPid && CDEC.res && CDEC.b === ball && CDEC.tgt === tgt ? CDEC : catchDecide(kind);
+  const early = CDEC.pid === runPid && CDEC.res && CDEC.b === ball && CDEC.tgt === tgt;
+  if (early && cdecFar(CDEC)) CDEC.res = '';
+  const D = early && CDEC.res ? CDEC : catchDecide(kind);
   return catchApply(D, text, kind);
 }
 
@@ -880,7 +885,7 @@ function catchReach(p) {
 }
 // --- bobbles
 // rolled inside the catch: the ball is in his hands but not his (ball.bob, p.bob) until bobTick secures it; catchBall (yards, stats, crowd, celebrations) waits for control
-const bobLift = (size, e) => { const P = BOBBLE.pop, n = 1 + Math.floor(size * 2.99); return e < P.up ? Math.abs(Math.sin(Math.PI * n * e / P.up)) * (P.h + P.hK * size) : 0; };   // (sprite units over his gloves: 1-3 pops by size)
+const bobLift = (size, e) => { const P = BOBBLE.pop, n = 1 + (size >= BOBBLE.pops[0]) + (size >= BOBBLE.pops[1]); return e < P.up ? Math.abs(Math.sin(Math.PI * n * e / P.up)) * (P.h + P.hK * size) : 0; };   // (sprite units over his gloves: one pop, a second / third only on the big ones)
 function bobRoll(text, kind, onHim, one, nearest) {   // true = a bobble started (catchBall runs at control)
   if (!oxLive() || !tgt || tgt.team !== 'off') return false;
   const B = BOBBLE, Z = B.size, ctc = rm(tgt, 'ctc', 'catch'), open = nearest > OPEN_RANGE, dive = tgt.action === 'dive' || /dive/i.test(kind), wet = typeof wxP === 'function' ? wxP() : 0;
@@ -889,7 +894,7 @@ function bobRoll(text, kind, onHim, one, nearest) {   // true = a bobble started
   if (Math.random() >= odds) return false;
   const size = Math.max(0, Math.min(1, Z.base + Z.spread * (Math.random() * 2 - 1) + (onHim ? Z.cont : 0) + (hit ? Z.hit : 0) + (one ? Z.one : 0) + (dive ? Z.dive : 0) + Z.wet * wet - (open ? Z.open : 0) - Z.ctc * (ctc - 1)));
   const dur = B.dur[0] + (B.dur[1] - B.dur[0]) * size;
-  ball.bob = { p: tgt, t: 0, dur, size, text, kind, hit: false, ripT: false, rip: false };
+  ball.bob = { p: tgt, t: 0, dur, size, text, kind, hit: false, ripT: false, rip: false, rxD: undefined, rxT: 0 };
   tgt.bob = { t: clock, dur, size };
   tgt.catchFx = { style: size < 0.35 ? 'bobClutch' : size < 0.7 ? 'bobble' : 'bobJuggle', t: clock, dur, size };
   ball.inAir = false; ball.live = true; ball.loose = false; catchReach(tgt); bobPlace(ball.bob);
@@ -906,6 +911,33 @@ function bobPlace(B) {   // the ball over his gloves: a function of size + time 
   ball.x = p.x + figX(p, (P.x0 + P.xK * B.size * Math.sin(Math.PI * Math.min(1, e / P.up)) - 4 * dn) * S) * p.face; ball.y = p.y; ball.z = (p.z || 0) + figZ(p, (P.z0 + up + bobLift(B.size, e) - 3 * dn) * S);
 }
 function bobEnd(B) { ball.bob = null; B.p.bob = null; }
+function bobLost(B, text, by) {   // it gets away: off his hands and onto the turf (away from the man who knocked it, else ahead of him), and he stumbles after it
+  const p = B.p, F = BOBBLE.fall; bobEnd(B); p.catchFx = null; p.reach = false;
+  incomplete(text);
+  const a = by ? Math.atan2(p.y - by.y, p.x - by.x) + (Math.random() - 0.5) * 0.9 : (p.face > 0 ? 0 : Math.PI) + (Math.random() - 0.5) * 1.6, v = (F.v[0] + (F.v[1] - F.v[0]) * Math.random()) * YD;
+  ball.vx = (p.vx || 0) * 0.5 + Math.cos(a) * v; ball.vy = (p.vy || 0) * 0.5 + Math.sin(a) * v; ball.vz = F.up * S;
+  p.slow = Math.max(p.slow || 0, F.slow); p.falterK = 1;
+  if (Math.abs(ball.vx) > 0.5 * YD) p.face = Math.sign(ball.vx);
+}
+function bobReact(B) {   // the nearest defender in reach reads the bobble and plays it by where he is: ball side = a swat at it, behind / the side = a punch at it
+  const p = B.p, R = BOBBLE.react;
+  if (B.rxD === undefined) {   // (who: picked once, the moment someone is close enough)
+    let best = null, bd = R.yd * YD;
+    for (let i = 0; i < back7.length; i++) { const d = back7[i], dd = dist(d, p); if (dd < bd && !lyingDown(d) && !d.action) { bd = dd; best = d; } }
+    if (!best) return false;
+    B.rxD = best; B.rxT = B.t + R.t[1] - (R.t[1] - R.t[0]) * Math.max(0, Math.min(1, rm(best, 'awr', 'awareness') - 0.5));
+  }
+  const d = B.rxD; if (!d || B.t < B.rxT) return false;
+  B.rxD = null;   // (one try a bobble)
+  if (dist(d, p) > R.yd * 1.3 * YD || lyingDown(d) || d.action) return false;
+  const front = (d.x - p.x) * p.face > -0.3 * YD;   // (the ball is held out in front of him)
+  d.action = 'swat'; d.act = { t: 0, dur: 0.3, punch: !front }; d.eyes = 'ball'; d.face = Math.sign(p.x - d.x) || d.face;
+  if (!front) punchLookPick(d, p, 'swat');
+  const odds = (front ? R.swat : R.punch) * rm(d, 'cov', 'cover') / Math.max(0.5, rm(p, 'ctc', 'catch'));
+  if (Math.random() < odds) { popup(p, front ? 'SWATTED LOOSE' : 'PUNCHED LOOSE', '#ff6b6b'); bobLost(B, front ? 'Swatted loose!' : 'Punched loose!', d); return true; }
+  B.dur = Math.min(B.dur, B.t + R.clutch);   // (he fights it in: clutched to his chest now)
+  return false;
+}
 function bobSecure(B) { bobEnd(B); B.p.bobOk = runPid; B.p.bobSec = clock + BOBBLE.secWin; catchBall(B.text, B.kind); }
 function bobTick(dt) {   // every step of a bobble (updateFlight): a hit jars it loose, the rare rip, then the drop roll at the end
   const B = ball.bob, p = B.p, Z = BOBBLE; B.t += dt; bobPlace(B);
@@ -916,7 +948,7 @@ function bobTick(dt) {   // every step of a bobble (updateFlight): a hit jars it
     if (!d.tackling && ((d.vx || 0) * (p.x - d.x) + (d.vy || 0) * (p.y - d.y)) / Math.max(1, dd) < Z.hitV * YD) continue;
     B.hit = true;
     if (e >= Z.lateAt && Math.random() < Z.liveK) { bobSecure(B); if (state === 'run' && runner === p && p.hasBall) fumble(p, true); return; }
-    bobEnd(B); p.catchFx = null; popup(p, 'JARRED LOOSE', '#ff6b6b'); return incomplete('Jarred loose!');
+    popup(p, 'JARRED LOOSE', '#ff6b6b'); return bobLost(B, 'Jarred loose!', d);
   }
   if (!B.ripT && B.size >= Z.ripSize && e >= Z.ripAt[0] && e <= Z.ripAt[1] && bobLift(B.size, e) > Z.pop.h) {   // (once, at the top of a pop)
     B.ripT = true;
@@ -931,8 +963,9 @@ function bobTick(dt) {   // every step of a bobble (updateFlight): a hit jars it
       return;
     }
   }
+  if (!B.hit && bobReact(B)) return;
   if (B.t < B.dur) return;
-  if (Math.random() < Z.drop * Math.pow(B.size, Z.dropPow) / Math.max(0.5, rm(p, 'ctc', 'catch'))) { bobEnd(B); p.catchFx = null; return incomplete('Bobbled!'); }
+  if (Math.random() < Z.drop * Math.pow(B.size, Z.dropPow) / Math.max(0.5, rm(p, 'ctc', 'catch'))) return bobLost(B, 'Bobbled!', null);
   bobSecure(B);
 }
 function catchBall(text, kind = 'normal') {

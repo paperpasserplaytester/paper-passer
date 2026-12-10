@@ -5948,9 +5948,6 @@ function drawMatchupF() {
     ctx.lineTo(back.x + 64, back.y + 32); ctx.lineTo(back.x + 64, back.y + 48); ctx.lineTo(back.x + 42, back.y + 48);
     ctx.lineTo(back.x + 42, back.y + 60); ctx.closePath(); ctx.fill();
   });
-  if (diffMode() === 'dynamic') { const dy = DIFFV.dyn, h = dy.history, tr = h.length > 1 ? Math.sign(Math.round((h[h.length - 1].D - h[h.length - 2].D) * 1000)) : 0;
-    ctx.save(); ctx.fillStyle = RES.dim; ctx.font = 'bold 14px monospace'; ctx.textAlign = 'center'; ctx.textBaseline = 'middle';
-    ctx.fillText(`${diffTag()}  -  year ${LEAGUE.year || 1}, skill ${Math.round(dy.S * 100)}%, ${tr > 0 ? 'rising' : tr < 0 ? 'easing' : 'steady'}`, W / 2, 712); ctx.restore(); }
   menuBtn(MENU_NEXT, parkedFor() ? 'RESUME ▸' : 'PLAY ▸', IN_GAME_PAPER.green);
   if (season && unlOn('goalsW') && goalsEnsure()) { menuBtn(GOALS_BTN, 'GOALS', RES.bright, 24); unlFlash(GOALS_BTN, 'goalsW'); }   // (weekly goals open after game 2)
 }
@@ -6591,6 +6588,7 @@ function wsLogoBake(spec, px, stamp) {   // -> a canvas px square with the stamp
   px = Math.max(16, Math.round(px || 128)); spec = spec || {};
   const c = document.createElement('canvas'); c.width = c.height = px; const g = c.getContext('2d');
   g.scale(px / 100, px / 100); g.lineJoin = 'round';
+  if (spec.img) { wsLogoImgOn(c, spec.img); return c; }   // (an imported picture: drawn in when it has decoded)
   wsdLogoPath(g, spec.shape); g.fillStyle = spec.c1 || '#2e86c1'; g.fill(); g.lineWidth = 5; g.strokeStyle = spec.c2 || '#ffffff'; g.stroke();
   const t = String(spec.text || '').slice(0, 3).toUpperCase();   // (the desk's typing gives two letters; the all-stars' AFC / NFC are three)
   if (t) {
@@ -6600,6 +6598,34 @@ function wsLogoBake(spec, px, stamp) {   // -> a canvas px square with the stamp
   }
   if (stamp) { let s = 99; const r = () => (s = s * 16807 % 2147483647) / 2147483647; g.globalCompositeOperation = 'destination-out'; for (let i = 0; i < 70; i++) { g.globalAlpha = 0.25 + r() * 0.6; g.beginPath(); g.arc(r() * 100, r() * 100, 0.6 + r() * 2.2, 0, Math.PI * 2); g.fill(); } }
   return c;
+}
+// an imported logo picture: one decoded Image per data URL (WS_LOGO_IMG); a canvas baked before it decoded is filled in place when it does, so
+// every copy (LOGOS, the cover, the binder spine) shows it without a rebake. Fitted inside the square, its shape kept.
+const WS_LOGO_IMG = new Map();
+function wsLogoImgOn(c, url) {
+  let im = WS_LOGO_IMG.get(url);
+  if (!im) { im = new Image(); im.src = url; WS_LOGO_IMG.set(url, im); }
+  const put = () => { const g = c.getContext('2d'), n = c.width, k = Math.min(n / im.naturalWidth, n / im.naturalHeight), w = im.naturalWidth * k, h = im.naturalHeight * k; g.setTransform(1, 0, 0, 1, 0, 0); g.clearRect(0, 0, n, n); g.drawImage(im, (n - w) / 2, (n - h) / 2, w, h); };
+  if (im.complete && im.naturalWidth) put(); else im.addEventListener('load', put, { once: true });
+}
+const WS_LOGO_PX = 200;   // an imported logo picture is stored this size (px square, PNG data URL in the team file)
+function wsdLogoImport(t) {   // IMPORT on the cover's logo box: a picture file becomes the team's logo
+  const inp = document.createElement('input'); inp.type = 'file'; inp.accept = 'image/*';
+  inp.onchange = () => { const f = inp.files && inp.files[0]; if (!f) return; const rd = new FileReader();
+    rd.onerror = () => ioToast('COULD NOT READ THE FILE');
+    rd.onload = () => { const im = new Image();
+      im.onerror = () => ioToast('NOT A PICTURE');
+      im.onload = () => {
+        const n = WS_LOGO_PX, c = document.createElement('canvas'); c.width = c.height = n;
+        const k = Math.min(n / im.naturalWidth, n / im.naturalHeight), w = im.naturalWidth * k, h = im.naturalHeight * k;
+        c.getContext('2d').drawImage(im, (n - w) / 2, (n - h) / 2, w, h);
+        let url = ''; try { url = c.toDataURL('image/png'); } catch (e) {} try { freeCanvas(c); } catch (e) {}
+        if (!url) { ioToast('NOT A PICTURE'); return; }
+        wsdLogoOn(t); t.logo.img = url; if (WSD) { WSD.lgT = uiNow(); WSD.lv++; } wsdSnd('stamp', 0.4);
+      };
+      im.src = rd.result; };
+    rd.readAsDataURL(f); };
+  inp.click();
 }
 
 // drawing: the baked desk + copier, then the view, then the fx on top
@@ -7003,7 +7029,7 @@ const WSD_T = { abRow: 80, abFont: 26, abStar: 22, abTitle: 26, arrL: { x: 990, 
   cpStock: { x: 36, y: 202, w: 230, h: 80 }, cpMine: { x: 36, y: 290, w: 230, h: 80 },
   tray: { n: 999, x: 132, dx: 108, y: 586, w: 95, h: 130, x0: 124, x1: 690 }, pgH: 492,
   // the logo stamp's buttons and swatches: three 36 px rows that end above the shorter phone page (pgH); the stamp itself shrinks to the page in wsdLogoBox
-  lgb: [{ x: 860, y: 462, w: 50, h: 36 }, { x: 920, y: 462, w: 50, h: 36 }, { x: 860, y: 503, w: 250, h: 36 }, { x: 860, y: 544, w: 250, h: 36 }],
+  lgb: [{ x: 860, y: 462, w: 50, h: 36 }, { x: 920, y: 462, w: 50, h: 36 }, { x: 860, y: 503, w: 250, h: 36 }, { x: 860, y: 544, w: 250, h: 36 }, { x: 980, y: 462, w: 130, h: 36 }],
   lgSw: [{ k: 'lg1', lab: 'LOGO', x: 1130, y: 503, w: 100, h: 36 }, { k: 'lg2', lab: 'LETTERS', x: 1130, y: 544, w: 100, h: 36 }] };   // (tray: the sleeves page's loose cards, scrolled sideways; pgH = the sleeve pages' height over it)
 // the phone tables go into the workshop's own tables while TOUCH is on (the laptop's are kept and put back), so every reader keeps one rect
 const WSD_LAY = { on: null, keep: null };
@@ -7150,14 +7176,15 @@ function wsdCoverPage(t, now) {
   else { ctx.fillStyle = '#f2c94c'; ctx.beginPath(); ctx.arc(ix, iy, 9, 0, Math.PI * 2); ctx.fill(); ctx.strokeStyle = '#e67e22'; for (let i = 0; i < 8; i++) { const a = i * Math.PI / 4; ctx.beginPath(); ctx.moveTo(ix + 12 * Math.cos(a), iy + 12 * Math.sin(a)); ctx.lineTo(ix + 17 * Math.cos(a), iy + 17 * Math.sin(a)); ctx.stroke(); } }
   wsdColPage(t, now);   // the right page: tap the helmet, a jersey, its number or a swatch; the pencils under them colour it
   const lg = wsdLogoBox();   // the logo stamp maker
-  ctx.fillStyle = RES.dim; ctx.font = wsdF(12); ctx.textAlign = 'left'; ctx.fillText(t.logo ? 'LOGO STAMP' : 'DEFAULT LOGO', lg.x, lg.y - 10);
+  ctx.fillStyle = RES.dim; ctx.font = wsdF(12); ctx.textAlign = 'left'; ctx.fillText(t.logo ? (t.logo.img ? 'LOGO PICTURE' : 'LOGO STAMP') : 'DEFAULT LOGO', lg.x, lg.y - 10);
   const ls = lg.s, lh = ls / 2; ctx.fillStyle = '#f7f2e3'; ctx.fillRect(lg.x, lg.y, ls, ls); ctx.strokeStyle = RES.dim; ctx.strokeRect(lg.x, lg.y, ls, ls);
   if (t.logo) { if (D.logoV !== D.lv || !D.logoC) { if (D.logoC) try { freeCanvas(D.logoC); } catch (e) {} D.logoC = wsLogoBake(t.logo, 256, true); D.logoV = D.lv; }
     const pk = wsdK(D.lgT || 0, now, 0.25); if (pk < 1) menuMoving = true; const s = 1 + (1 - wsdEase(pk)) * 0.25, r = lh * 0.78;   // (r: at its biggest the pop (x 1.25) still ends inside the box)
     ctx.save(); ctx.translate(lg.x + lh, lg.y + lh); ctx.rotate(-0.05); ctx.scale(s, s); ctx.globalAlpha = 0.92; ctx.drawImage(D.logoC, -r, -r, 2 * r, 2 * r); ctx.restore(); }
   else if (t.src) try { drawLogo(t.src, lg.x + lh, lg.y + lh, ls * 0.8); } catch (e) {}
-  menuBtn(wsdLgBtn(0), '<', RES.bright, 20); menuBtn(wsdLgBtn(1), '>', RES.bright, 20); menuBtn(wsdLgBtn(2), t.logo ? `LETTERS: ${t.logo.text || '-'}` : 'MAKE A STAMP', RES.bright, 16);
+  menuBtn(wsdLgBtn(0), '<', RES.bright, 20); menuBtn(wsdLgBtn(1), '>', RES.bright, 20); menuBtn(wsdLgBtn(2), t.logo && !t.logo.img ? `LETTERS: ${t.logo.text || '-'}` : 'MAKE A STAMP', RES.bright, 16);
   if (t.logo && t.src) menuBtn(wsdLgBtn(3), 'DEFAULT LOGO', RES.bright, 16);
+  menuBtn(wsdLgBtn(4), 'IMPORT', IN_GAME_PAPER.yellow, 16);   // (a picture file as the logo)
 }
 const wsdFieldRect = i => { WSD_R.x = 70; WSD_R.y = 130 + i * 66; WSD_R.w = i === 2 ? 120 : 300; WSD_R.h = 40; return WSD_R; };
 const WSD_CP2 = { hx: 750, hy: 190, hr: 60, jx: 878, jdx: 122, jy: 136, js: 1.15, swY: 270, swW: 44, swH: 30, pnY: 330, pnDx: 62, pnX: 676, pnRow: 9, pnW: 28, pnH: 52, pnHit: 56, pnRowDy: 58, up: 8,
@@ -7213,7 +7240,7 @@ function wsdColPage(t, now) {
 }
 const wsdClimRect = () => { WSD_R.x = 70; WSD_R.y = 420; WSD_R.w = 300; WSD_R.h = 44; return WSD_R; };
 const wsdLogoBox = () => { WSD_PT.x = 690; WSD_PT.y = 462; WSD_PT.s = Math.min(150, WSD_PG.r.y + WSD_PG.r.h - 8 - WSD_PT.y); return WSD_PT; };   // (s = its side: the shorter phone page (WSD_T.pgH) shrinks it to stay on the page)
-const WSD_LGB = [{ x: 860, y: 462, w: 50, h: 44 }, { x: 920, y: 462, w: 50, h: 44 }, { x: 860, y: 512, w: 250, h: 44 }, { x: 860, y: 562, w: 250, h: 44 }];
+const WSD_LGB = [{ x: 860, y: 462, w: 50, h: 44 }, { x: 920, y: 462, w: 50, h: 44 }, { x: 860, y: 512, w: 250, h: 44 }, { x: 860, y: 562, w: 250, h: 44 }, { x: 980, y: 462, w: 130, h: 44 }];
 const wsdLgBtn = i => WSD_LGB[i];
 function wsdSleevePage(t, now) {
   const D = WSD, S = wsdSleeves(t), SC = WSD_SC;
@@ -7538,6 +7565,8 @@ function wsdBinderDown(pt) {
     for (let i = 0; i < WS_DESK.pencils.length; i++) if (inBtn(pt, wsdPencilRect(i))) { wsdColSet(t, D.colT, WS_DESK.pencils[i]); wsdSnd('scratch', 0.4, { fade: 60, tag: 'wsp' }); return; }
     if (inBtn(pt, wsdClimRect())) { const ks = Object.keys(WX_CLIMATE).filter(k => NFL[k]), i = ks.indexOf(t.climate); t.climate = ks[(i + 1) % ks.length]; return; }
     const B = WSD_LGB, sh = WS_DESK.shapes;
+    if (inBtn(pt, B[4])) { wsdLogoImport(t); return; }
+    if ((inBtn(pt, B[0]) || inBtn(pt, B[1]) || inBtn(pt, B[2])) && t.logo && t.logo.img) { delete t.logo.img; D.lv++; D.lgT = now; wsdSnd('stamp', 0.4); return; }   // (a picture logo: the stamp tools turn it back into a stamp)
     if (inBtn(pt, B[0]) || inBtn(pt, B[1])) { wsdLogoOn(t); const i = sh.indexOf(t.logo.shape); t.logo.shape = sh[(i + (inBtn(pt, B[0]) ? sh.length - 1 : 1)) % sh.length]; D.lgT = now; wsdSnd('stamp', 0.4); return; }
     if (inBtn(pt, B[2])) { const was = !!t.logo; wsdLogoOn(t); if (was) { wsdType(() => t.logo.text, v => { t.logo.text = v.toUpperCase().replace(/[^A-Z0-9]/g, '').slice(0, 2); D.lv++; }, 2, false, B[2]); wsdTyK('lgt'); } D.lgT = now; return; }
     if (t.logo && t.src && inBtn(pt, B[3])) { t.logo = null; D.lv++; return; }

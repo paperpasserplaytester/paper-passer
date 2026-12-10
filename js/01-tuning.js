@@ -1230,14 +1230,16 @@ const KICK_VISE = 0.55;   // yards off the returner's line each kick-coverage ma
 const KICK_ANGLE = 0.7;   // x the outside shade each kick-coverage man takes on his approach (lower = tighter angles straight at the returner)
 const PICK_JUGGLE = { dur: 0.68, bob: 0.22, down: 0.44, h: 7, x0: 4, xd: 4, z0: 25, zd: -16 };   // juggled pick (looks only): s it's up over his head, s per bobble, s it starts down into his hands, bobble height (sprite units)
 // a bobble (rolled inside the catch: bobRoll / bobTick, 04): p = odds a made catch is bobbled at average hands, x ctc^-ctcK; open / cont / one / dive / wet = x the odds;
-// size 0-1 sets look + length (dur = s from size 0 to 1): base + spread x a roll, + cont / hit / one / dive / wet, - open, - ctc x (hands - 1); drop = odds it falls out at size 1 (x size^dropPow / hands);
+// size 0-1 sets look + length (dur = s from size 0 to 1; pops = the sizes that get a second / third pop): base + spread x a roll, + cont / hit / one / dive / wet, - open, - ctc x (hands - 1); drop = odds it falls out at size 1 (x size^dropPow / hands);
 // hitYd / hitV = a defender this close closing this fast (yd/s) jars it; lateAt = share of the bobble after which liveK of those hits are a catch and a live fumble;
 // secWin = s after control a hit gets fumK x the fumble odds and punchK x the punch-out odds; rip = the very rare rip (long juggles of size ripSize+, a man within ripYd on the ball side); pop = the ball's path (sprite units)
 const BOBBLE = { p: 0.07, ctcK: 1.6, open: 0.5, cont: 1.8, one: 1.5, dive: 1.4, wet: 1.5,
                  size: { base: 0.3, spread: 0.3, cont: 0.2, hit: 0.15, one: 0.15, dive: 0.12, wet: 0.15, open: 0.15, ctc: 0.6 },
-                 dur: [0.3, 1.2], drop: 0.4, dropPow: 1.5, hitYd: 0.9, hitV: 3, lateAt: 0.75, liveK: 0.2, secWin: 0.6, fumK: 2.5, punchK: 2,
+                 dur: [0.25, 0.75], pops: [0.6, 0.92], drop: 0.4, dropPow: 1.5, hitYd: 0.9, hitV: 3, lateAt: 0.75, liveK: 0.2, secWin: 0.6, fumK: 2.5, punchK: 2,
                  rip: 0.05, ripSize: 0.7, ripYd: 1.1, ripAt: [0.3, 0.65],
                  dropLook: 0.6, dropSize: 0.55,   // a plain drop plays the bobble look this long (s) at this size: he reacts to it getting away
+                 react: { yd: 1.7, t: [0.12, 0.32], swat: 0.32, punch: 0.26, clutch: 0.12 },   // the nearest defender within yd plays it after t s (sharp .. slow by awareness): on the ball side a swat, from behind / the side a punch, x his cover / the receiver's hands; survived = he clutches it in within clutch s
+                 fall: { v: [1.6, 3], up: 70, slow: 0.5 },   // a ball that gets away pops off his hands: yd/s along the ground (away from whoever knocked it, else ahead of him), up = vz (sprite units); slow = his stumble after it
                  pop: { h: 3, hK: 12, x0: 11, xK: 6, z0: 11, up: 0.75, reach: 28, zDive: 2, diveK: 0.6, zJump: 12 } };   // (reach / zDive = the dive's hands (sprite units), diveK = pops x on the turf, zJump = the leap's raised hands over z0)
 // catch looks (looks only): the held ball's path through each look on the same code (h 0 = no bobble: held at x0 / z0, then moved by xd / zd from `down`; ax = bowed forward on the way, sprite units)
 const CATCH3_BALL = {

@@ -2224,7 +2224,7 @@ function coldWipeDraw(now) {
     else if (fk < 1) coldCover(START_BTNS.fr, 1 - fk);
     if (U) { const ws = n * C.unGap + C.unRub; if (us > ws) { const r = cText('The rest of the notebook is open.', W / 2, H - 26, 22, '#fffdf4', { align: 'center', seed: 32, n: (us - ws) * 30, messy: 0.4 }); if (!r.done) cTip(r.tip[0] + 2, r.tip[1] + 8, -0.55, 0.8); }
       if (us > ws + 3.5) coldUnfx = null; }
-    if (I && fk >= 1 && !I.handOn) { I.handOn = true; coldHand = { t0: now, slide: true }; }
+    if (I && fk >= 1 && !I.handOn) { I.handOn = true; if (lk || !(frSaved() || pcrSaved())) coldHand = { t0: now, slide: true }; }   // (no hand once a franchise or a Career is saved)
     if (I && I.handOn && now - coldHand.t0 > C.handIn * 1000 + 200) coldIntro = null;
     if (coldHand) {   // the pointing hand beside FRANCHISE (locked: until FRANCHISE is pressed; else until the first click anywhere)
       const b = lk ? COLD_FR_BTN : START_BTNS.fr, t = (now - coldHand.t0) / 1000, sl = coldHand.slide ? (1 - cOut(t / C.handIn)) * 140 : 0;
@@ -2259,6 +2259,6 @@ try {
   if (coldSeen()) localStorage.setItem(COLD.intro, '1');   // (saw the whole cold open before the intro was split off: not again)
   try { coldUnPend = localStorage.getItem(COLD_UNLOCKED) === '1'; } catch (e) {}
   localStorage.removeItem(COLD_LOCK);   // (an older build's lock)
-  if (introSeen() && !coldSeen() && !frSaved()) coldHand = { t0: performance.now() };
+  if (introSeen() && !coldSeen() && !frSaved() && !pcrSaved()) coldHand = { t0: performance.now() };
 } catch (e) {}
 try { if (!introSeen() && results && results.screen === 'start' && !(typeof ONL !== 'undefined' && ONL.on) && !/[?&#]join=/i.test(location.href)) coldStart('intro'); } catch (e) { console.warn('cold open', e); CO = null; }

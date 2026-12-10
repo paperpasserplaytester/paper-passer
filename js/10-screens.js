@@ -1271,9 +1271,9 @@ Object.assign(BTN_KIND, {
       if (c > 1) { ctx.fillStyle = 'rgba(40,25,5,0.28)'; ctx.beginPath(); ctx.moveTo(x1 - c, y1); ctx.lineTo(x1, y1); ctx.lineTo(x1, y1 - c); ctx.closePath(); ctx.fill(); ctx.fillStyle = '#f1ead8'; ctx.beginPath(); ctx.moveTo(x1 - c, y1); ctx.lineTo(x1, y1 - c); ctx.lineTo(x1 - c * 1.1, y1 - c * 1.1); ctx.closePath(); ctx.fill(); ctx.strokeStyle = 'rgba(120,100,70,0.5)'; ctx.lineWidth = 1; ctx.stroke(); }
       if (st.d > 0.02) { ctx.strokeStyle = `rgba(120,100,70,${(0.7 * st.d).toFixed(3)})`; ctx.lineWidth = 1; ctx.beginPath(); for (let x = b.x; x <= b.x + b.w; x += 6) ctx.lineTo(x, b.y + 18 + ((x - b.x) / 6 % 2 ? 2 : -1)); ctx.stroke(); }   // (the torn edge)
     }, snd: v => sndRec('tear', v, { ms: 380, fade: 120 }) },
-  paperball: { hero: true, paper: '#fffdf4', shape: bmTorn,
+  paperball: { hero: true, paper: '#3f8a5a', ink: '#ffffff', shape: bmTorn,   // (the matchup's PLAY: green paper, the go button)
     body(b) {
-      bmFill(bmTorn, b, '#fffdf4');
+      bmFill(bmTorn, b, '#3f8a5a');
       const px = b.x + b.w - 24, by = b.y + b.h - 10, top = b.y + 12, cb = b.y + b.h * 0.5;   // (finger goalposts: a fist, two fingers up)
       for (const [x0, y0, x1, y1] of [[px, by, px, cb], [px - 11, cb, px + 11, cb], [px - 11, cb, px - 11, top], [px + 11, cb, px + 11, top]]) { bmLn(x0, y0, x1, y1, '#7a4a2a', 6); bmLn(x0, y0, x1, y1, '#efc29a', 4); }
     },
@@ -3070,8 +3070,9 @@ function drawLeaveBox(what) {   // ARE YOU SURE? before leaving the franchise / 
   ctx.fillStyle = 'rgba(0,0,0,0.55)'; ctx.fillRect(-PAD, 0, W + 2 * PAD, H); uiModal();
   resPanel(340, 200, 600, 300, [['ARE YOU SURE?', null]], RES.bright);
   ctx.fillStyle = RES.line; ctx.font = 'bold 22px monospace'; ctx.textAlign = 'center'; ctx.textBaseline = 'middle';
-  ctx.fillText('Going back to the main menu leaves', W / 2, 310); ctx.fillText(`this ${what}. Unsaved progress will`, W / 2, 342);
-  ctx.fillText('be lost: save the game first!', W / 2, 374);
+  ctx.fillText('Going back to the main menu leaves', W / 2, 310);
+  if (what === 'career') { ctx.fillText('your career. It is saved, so you', W / 2, 342); ctx.fillText('can pick it up right here later.', W / 2, 374); }   // (a Career autosaves)
+  else { ctx.fillText(`this ${what}. Unsaved progress will`, W / 2, 342); ctx.fillText('be lost: save the game first!', W / 2, 374); }
   menuBtn(LEAVE_YES, 'LEAVE', RES.bright, 26); menuBtn(LEAVE_NO, 'STAY', RES.bright, 26);
 }
 let homeLeave = false;

@@ -229,9 +229,9 @@ const PCR_PRESS = [
 // CAREER college prologue: the stay / transfer card, a key drive's result by how it went (big / quiet / rough), the combine interview (ch = [label, stock, trust])
 const PCR_COLLEGE = {
   stay: ['Your coach wants you back for one more year.', 'A bigger program is calling.'],
-  drive: { big: ['You took over the fourth quarter.', 'Scouts were writing fast.', 'Three scores, no mistakes.'],
+  drive: { big: ['You owned that drive.', 'Scouts were writing fast.', 'Not one mistake all drive.'],
     quiet: ['A steady day. Nobody noticed much.', 'You did your job.', 'Solid, not special.'],
-    rough: ['Two bad drives in a row.', 'The scouts left early.', 'A day to forget.'],
+    rough: ['That drive went nowhere.', 'The scouts left early.', 'A day to forget.'],
     dbbig: ['You shut the door.', 'Scouts loved the stand.', 'Nothing got past you.'], dbquiet: ['They kicked one. You held.', 'Bent, did not break.'], dbrough: ['They marched right through.', 'The scouts saw the long one.'] },   // (a defensive back's stands)
   // the combine's podium questions (a few drawn at random per career): each answer = [label, draft stock, coach trust, crowd reaction laugh / murmur / scribble]
   ask: [{ q: 'Why should we take you?', ch: [['I WIN GAMES', 0.03, -2, 'murmur'], ['I OUTWORK EVERYONE', 0.01, 3, 'scribble'], ['ASK MY TAPE', 0.02, 0, 'laugh'], ['I DO WHAT COACH SAYS', -0.01, 5, 'scribble']] },
@@ -1101,6 +1101,37 @@ const DRAFT_SCHOOLS = ['BAYOU STATE', 'GREAT LAKES TECH', 'NORTH PRAIRIE', 'COAS
   'MAGNOLIA', 'SILVER LAKE', 'FORT ASH', 'PALMETTO BAY', 'BIG SKY NORTH', 'CAPITAL CITY', 'THREE RIVERS', 'SAGEBRUSH', 'MAPLE GROVE', 'SOUTH RIDGE', 'TIDEWATER', 'ELK RAPIDS', 'SUNCOAST', 'BLACK HILLS TECH', 'WINDWARD'];
 const CHANGELOG = [
   { v: "v0.96", secs: [
+    ["A CALMER CROWD", [
+      "The crowd hums quieter between plays and no longer cheers at nothing.",
+      "No more swell while a play is still being decided: the crowd reacts to the catch, the hit, the whistle.",
+      "More variety: clapping and big-play spikes under the cheers, boos come back more often.",
+      "Tackles have more takes again, sometimes two layered together.",
+      "Celebration sounds sit at the same level as the other sounds on the field.",
+      "Menu music starts off. Turn it on in SOUND."]],
+    ["BOBBLES", [
+      "Bobbles are quick now: one or two pops.",
+      "A defender in reach plays it: a swat from in front, a punch from behind.",
+      "A ball that gets away pops off his hands and he stumbles after it.",
+      "Nobody grabs a dead ball until it stops bouncing: no more ball vanishing from his hands.",
+      "A defender a step away can no longer knock the ball out of a receiver's hands: the ball stopped jumping to the DB."]],
+    ["TUTORIAL AND MENU FIXES", [
+      "No more 0 YDS after every Career practice rep.",
+      "QB practice shows it: throw from behind the line, or run past it.",
+      "The tutorial's run lesson always lines your back up behind the QB.",
+      "Matchup: a green PLAY button and no difficulty line at the bottom.",
+      "Workshop: IMPORT a picture as your team's logo."]],
+    ["CAREER PRACTICE FIXES", [
+      "The back never splits out on a rep built around him: the hand-off and run reps always work.",
+      "Your defensive back is always on the field in college, in practice and key drives.",
+      "Practice notes wait for the camera, then stay off you, your man and whoever is ringed. A note always shows.",
+      "Spin, juke and hurdle reps give you room to make the move. Reads and low balls are thrown on time.",
+      "Pick your position during the new player tour. The body page tour runs the first time too.",
+      "Throw lessons only pass on a throw. The push-off counts only when the ball is close.",
+      "Practice has no score, clock, timeouts, audibles or weather, and the pause menu says LEAVE PRACTICE.",
+      "Key drives: SIM DRIVE in the pause menu, no extra point after a touchdown, the drive's result line before practice.",
+      "A defensive back's tackle rep whistles AGAIN once the runner is past him.",
+      "Clearer notes: bullets name V, the scramble and touch notes say what to do, and one-step notes show only DONE.",
+    ]],
     ["CAREER CAMPS, COMBINE AND COLLEGE", [
       "Camp reps teach a break-tackle move with a move that always works. The free rusher stays down once you beat him, then you throw it in slow motion.",
       "Slow motion on every mid-play command in receiver camp. The curl rep tells you to cut with F, and a manual cut on a curl now turns you back to the QB.",
@@ -1234,6 +1265,19 @@ const CHANGELOG = [
       "The player card shows RELEASE stars and his signature move.",
       "New STAR FACTOR: First Step. He wins a step off the line against every press man.",
       "Press men hold up a little better so the new moves don't run away with it.",
+    ]],
+    ["ONLINE FIXES", [
+      "A guest's pass only leaves when the guest lets go. The host clicking a defender used to throw it.",
+      "Holding back as the guest no longer sends your quarterback running over the line.",
+      "A guest's snap drag always snaps. It could land on one of the host's buttons and do nothing.",
+      "The next play waits for both of you. Tap when you're ready, or it goes a few seconds after the first tap. Celebrations play out for both.",
+      "Crowd and celebration sounds fade the same way on both screens, no more pops.",
+      "The host can pick CUSTOM difficulty in the lobby. The guest sees it but can't change it.",
+      "OPPONENT IS KICKING and the next-play wait show on the coach's sticky note. Connection speed only shows on the pause menu.",
+      "In the snow, white route art turns dark like the aim line.",
+    ]],
+    ["FIELD GOALS", [
+      "The power click no longer snaps the ball. You get 3 seconds to aim, or tap in the green early to snap and kick right away.",
     ]],
   ] },
   { v: "v0.95", secs: [

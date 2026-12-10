@@ -1942,7 +1942,7 @@ function drawStartBtns() {
   menuBtn(MENU_HL_BTN, savedHighlights.length ? `GALLERY\n${savedHighlights.length} SAVED` : 'GALLERY', IN_GAME_PAPER.yellow, 22);   // (the saved highlights page: // --- gallery)
 }
 function titleStamp(cx, cy) { const k = START_TITLE.h / 160; qsStamp(cx, cy - 12 * k, 'PAPER PASSER', '#c0392b', -0.005, 1, Math.round(60 * k), { distress: 7 }); }   // (centre of the title sheet, inside its own tilt; scaled to the sheet's height)
-const MENU_HL_BTN = { x: W - 270, y: 620, w: 240, h: 70, mat: BM('card', 'btnFilm', 'go') }, BUILD_STAMP = '2026-12-08 REL-1';   // (rb.qcI / qb.bpI = the pre-snap blitz call)   // (qb.ceX / ceY synced)   // (rush / block move looks: rlk / rlt / rld in snapshots)   // (defensive calls: new coverage names + dsgFake in snapshots)   // (side-view celebrations port)   // (an announcer line carries n = its name variant)   // (announcer lines travel by index, so new line tables need matching builds; the host decides the lobby's teams, step-clock stamps, key presses on both channels, each device's own camera, field presses as world spots)
+const MENU_HL_BTN = { x: W - 270, y: 620, w: 240, h: 70, mat: BM('card', 'btnFilm', 'go') }, BUILD_STAMP = '2026-12-09 REL-2';   // (rb.qcI / qb.bpI = the pre-snap blitz call)   // (qb.ceX / ceY synced)   // (rush / block move looks: rlk / rlt / rld in snapshots)   // (defensive calls: new coverage names + dsgFake in snapshots)   // (side-view celebrations port)   // (an announcer line carries n = its name variant)   // (announcer lines travel by index, so new line tables need matching builds; the host decides the lobby's teams, step-clock stamps, key presses on both channels, each device's own camera, field presses as world spots)
 let quickMenu = false;   // QUICK PLAY (START_BTNS.ex) drop down: EXHIBITION / 1V1 / ONLINE take the place of FRANCHISE / CAREER / TUTORIAL (same buttons, same size)
 function startClick(p) {
   if (quickMenu) {   // (the drop down takes the click; anywhere else just closes it)
@@ -3315,8 +3315,8 @@ function onlPredict(now) {
 // two players can drive different ways on their own screens (each has his own DRIVE setting): is this guest's screen mirrored against the host's?
 const onlFlip = () => !!(ONL.on && ONL.guest && ONL.hostMirror != null && MIRROR !== ONL.hostMirror);
 // a guest key goes as its meaning on HIS screen (flipKey with his own MIRROR: A / left = toward the end zone his screen shows), and the host turns it into its own
-// screen's key with ITS MIRROR at that moment (onlGuestKey). Never through a copy of the host's mirror: a stale one around a change of possession sent a held
-// "back" as "forward" (the QB ran over the line)
+// screen's key with ITS MIRROR at that moment (onlGuestKey). Never through a copy of the host's mirror: a stale copy (around a change of possession) would
+// send a held "back" as "forward" and run the QB over the line
 const onlKeyOut = code => flipKey(code === 'KeyJ' || code === 'KeyL' ? KEY_ALIAS[code] : code);
 // each device has its own camera, so a guest's field press can't travel as a spot on a shared picture. One gesture rule, written once on each side:
 // a press on the field goes as the WORLD spot under it (w); the host puts it on its own screen with its own camera (onlWorldPt). A drag also carries the guest's
@@ -3332,8 +3332,8 @@ function onlMyView() {   // this screen's view as a world rectangle [left, right
   return [Math.round(camX - hw), Math.round(camX + hw), Math.round(camY - (vc - TOP_BAR) / z), Math.round(camY + (H - FIELD_BOT - vc) / z)];
 }
 const onlWorldPt = (x, y) => { const z = camZ(); return { x: W / 2 + MIRROR * (x - camX) * z, y: viewCenterY() + (y - camY) * z }; };   // (screenToWorld's inverse, this device's camera)
-// the guest's pointer, replayed on the host, has its own pointer id: the host's real mouse is pointer 1, and with the same id a host click (picking a defender)
-// let go of the guest's aim (a throw he never released) or dropped his backfield press (a snap drag that did nothing)
+// the guest's pointer, replayed on the host, has its own pointer id: the host's real mouse is pointer 1, and sharing it a host click (picking a defender)
+// would let go of the guest's aim (a throw he never released) or drop his backfield press (a snap drag that does nothing)
 const ONL_GPID = 0x7ff1;
 const onlGuestDrag = () => !!((aim && aim.pid === ONL_GPID) || (backfieldPress && backfieldPress.pid === ONL_GPID));   // (a drag from the guest's press)
 const ONL_K = { ph: '', t: 0, at: 0, ht: 0 };
@@ -3354,11 +3354,13 @@ function onlKickLocal() {   // { ph, v }: the meter value this guest is showing 
 }
 function onlSendKm() { const L = onlKickLocal(); if (L) { NET.send({ t: 'in', k: 'km', ph: L.ph, v: Math.round(L.v * 10000) / 10000 }); if (!ONL_K.fz) ONL_K.fz = { ph: L.ph, v: L.v, at: performance.now() }; } }
 // one-shot events: the host forwards these calls (outermost call only), the guest plays them through the original functions
-for (const name of ['showBanner', 'playSfx', 'clipSfx', 'impactSfx', 'throwSfx', 'crowdCheer', 'endWhistle']) {
+// (fadeSfx too: every clip on the guest comes from the host, so its fades do as well: a crowd reaction / celebration sound the host fades at a scene
+// change must fade on the guest too, never play on and cut off)
+for (const name of ['showBanner', 'playSfx', 'clipSfx', 'impactSfx', 'throwSfx', 'crowdCheer', 'endWhistle', 'fadeSfx']) {
   const orig = window[name]; if (typeof orig !== 'function') continue;
   ONL.orig[name] = orig;
   window[name] = function (...a) {
-    if (ONL.guest && ONL.on && !ONL.evPlay && name !== 'showBanner') return;   // (the guest only plays what the host sent: its own copy of the game state must never make sounds of its own, those came out as random noises)
+    if (ONL.guest && ONL.on && !ONL.evPlay && name !== 'showBanner' && !(name === 'fadeSfx' && results)) return;   // (the guest only plays what the host sent: its own copy of the game state must never make sounds of its own, those came out as random noises; off the field its own fades are its own)
     const fwd = ONL.host && ONL.on && ONL.depth === 0;
     if (fwd) { try { NET.send({ t: 'ev', f: name, a: slim(a), h: onlStamp() }); } catch (e) {} }   // (h: when, on the host's clock: the guest plays it when its picture gets there)
     ONL.depth++; try { return orig.apply(this, a); } finally { ONL.depth--; }
@@ -3929,8 +3931,10 @@ function drawNetBadge() {   // the connection readout in a corner of an online g
   if (bad) t += pz ? '  UNSTABLE CONNECTION' : '  UNSTABLE';
   ctx.save(); ctx.font = `bold ${pz ? 14 : 12}px monospace`; ctx.textAlign = 'right'; ctx.textBaseline = 'middle'; ctx.globalAlpha = pz ? 1 : NET_BADGE.alpha;
   const w = ctx.measureText(t).width + 16, x = W - 8, y = pz ? H - 30 : NET_BADGE.y;
-  ctx.fillStyle = 'rgba(0,0,0,0.55)'; ctx.fillRect(x - w, y, w, pz ? 22 : 18);
-  ctx.fillStyle = bad ? '#ff8a7a' : NET.link === 'RELAY' ? '#ffd94a' : '#9fe3a8'; ctx.fillText(t, x - 8, y + (pz ? 11 : 9));
+  if (pz) {   // (the connection readout only on the pause menu: never over the play)
+    ctx.fillStyle = 'rgba(0,0,0,0.55)'; ctx.fillRect(x - w, y, w, 22);
+    ctx.fillStyle = bad ? '#ff8a7a' : NET.link === 'RELAY' ? '#ffd94a' : '#9fe3a8'; ctx.fillText(t, x - 8, y + 11);
+  }
   // the guest's smoothness readout (DEBUG > FRAME TIMES): snapshot gaps, jitter, buffer ahead, size, frames guessed past the newest, corrections
   const S = ONL.guest && SETTINGS.perfHud && ONL.st, sh = S && S.show;
   if (sh) {
@@ -3976,5 +3980,5 @@ setInterval(() => {
   const S = ONL.on && ONL.guest && ONL.st, sh = S && S.show; if (!sh || !NET.conn) return;
   NET.send({ t: 'in', k: 'st', gap: Math.round(sh.gap), jit: Math.round(ONL.jit || 0), ah: Math.round(S.ahead || 0), ex: Math.round(sh.ex), hi: Math.round((sh.hi || 0) * 10) / 10, sn: Math.round(sh.sn), lag: Math.round(onlDrawLag()), fps: NET.fms ? Math.round(1000 / NET.fms) : 0 });
 }, 2000);
-const NET_BADGE = { y: TOP_BAR + 6, alpha: 0.8 };   // the in-play readout: its top edge (just under the top bar, right) and how see-through it is
+const NET_BADGE = { y: TOP_BAR + 6, alpha: 0.8 };   // in play (FRAME TIMES' online lines only: the ms / link readout is the pause menu's): their top edge (just under the top bar, right) and how see-through they are
 

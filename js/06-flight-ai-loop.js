@@ -86,7 +86,10 @@ function catchWinMove(d, dt) {
 // the winner's hand meets the ball first: played there (a refused pick / breakup lets the ball go on, decided again at the receiver)
 function catchWin() {
   const D = CDEC; if (D.pid !== runPid || D.b !== ball || D.tgt !== tgt || !D.who || (D.res !== 'pick' && D.res !== 'pbu')) return false;
-  if (Math.hypot(D.who.x - ball.x, D.who.y - ball.y) > CATCH_DECIDE.hand * YD && dist(tgt, ball) > catchRadius(tgt) * 0.87) return false;
+  if (cdecFar(D)) {   // (his hand is not at the ball yet)
+    if (dist(tgt, ball) <= catchRadius(tgt) * 0.87) D.res = '';   // (the receiver got to it first: the decision lapses and his own catch decides it live, never played from a defender a step away)
+    return false;
+  }
   catchApply(D, '', D.kind);
   return state !== 'flight' || !ball.inAir;
 }
@@ -1364,7 +1367,7 @@ function pvpAudibleCall() {
   return pick(pool);
 }
 function defAudible() {
-  if (state !== 'pre' || defAudLeft <= 0 || fmBusy() || tut) return;
+  if (state !== 'pre' || defAudLeft <= 0 || fmBusy() || tut || pcrTutLive()) return;
   defAudLeft--;
   coverage = pvpDef() ? pvpAudibleCall() : pickCoverage(coverage);
   const dOld = defenders().map(p => ({ p, x: p.x, y: p.y }));
@@ -2004,7 +2007,7 @@ function liveFormPick() {
   const milk = c.q >= 4 && c.trail < 0 && c.secs <= CLOCK_OUT.secs;   // (protecting a lead late: no empty sets)
   const sit = formSit({ down: c.down, togo: c.togo, pos: c.pos, hurry });
   const sharp = hurry && !aiOff() && stT('Two-Minute Professor', 'off') ? 2 : 1;   // (Two-Minute Professor: sharper formation picks in the hurry-up)
-  const w = FORMS.map(f => { const L = LIVE_FORM[f.id]; return !L || (L.gun && !gunOK) || (f.id === 'EMPTY' && milk) ? 0 : Math.pow(f.sit[sit], (1 + FORM.sitSharp * oc) * sharp) * (f === fav ? FORM.favW : 1) * (L.w || 1) * bookFormK(f.id); });
+  const w = FORMS.map(f => { const L = LIVE_FORM[f.id]; return !L || (L.gun && !gunOK) || (f.id === 'EMPTY' && (milk || ooBackHome())) ? 0 : Math.pow(f.sit[sit], (1 + FORM.sitSharp * oc) * sharp) * (f === fav ? FORM.favW : 1) * (L.w || 1) * bookFormK(f.id); });
   let r = Math.random() * w.reduce((a, b) => a + b, 0);
   for (let i = 0; i < FORMS.length; i++) if ((r -= w[i]) <= 0 && w[i] > 0) return FORMS[i].id;
   return gunOK ? 'SHOTGUN' : 'SINGLEBACK';
