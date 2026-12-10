@@ -1096,7 +1096,7 @@ const SL_STRIDE = 1.6;   // yd walked per stride cycle (the walk table's legs fo
 const SL_MARGIN = 3 * YD;   // px a person can be off his home x (a squad sliding clear of the crew, a lift, a knockdown): the x-sorted search looks this far past the edges
 const SL = { sk: [], rbK: -1, rbO: null, coHide: [-1e9, -1e9], on: false, cast: null, W: [], A: [], H: [], crewOn: 1, crewHid: false, fresh: false, now: 0, pn: 0, seed: 1, key: '', fl: false, m: -1,
   cap: 0, PT: null, sp: [], l0: null, l1: null, n0: 0, n1: 0, ex: null, exY: null, exN: 0, exI: 0, one: new Int16Array(1), lod: 2, cssK: 1, cssN: 0,
-  TW: [], TA: [], TH: [], tp: null, tpI: 0, tpT: 0, tOn: 1, w: null, a: null, h: null, c: null, ok: false, cA: -1, cB: -1, cv: null, y0: 0, y1: 0,
+  TW: [], TA: [], TH: [], W0: [], A0: [], TW0: [], TA0: [], w0: null, a0: null, tp: null, tpI: 0, tpT: 0, tOn: 1, w: null, a: null, h: null, c: null, ok: false, cA: -1, cB: -1, cv: null, y0: 0, y1: 0,
   rEnd: [0, 0], rMag: [0, 0], rLift: [0, 0], last: ['', ''], sfxT: -9,
   R: [], F: null, U: 0, TR: [], tF: null, tU: 0, r: null, f: null, u: 0, t: 0, lvl: 0,   // prop records / camera flashes / bench units on the field (live, tape, the frame's source)
   cx: 0, cy: 0, cf: 1, cOn: 0, xt: null, tin: [], cm: [], cmT: [],
@@ -1104,7 +1104,7 @@ const SL = { sk: [], rbK: -1, rbO: null, coHide: [-1e9, -1e9], on: false, cast: 
 const SL_INDOOR = { [SLK.COACH]: 1, [SLK.STAFF]: 1, [SLK.BENCH]: 1, [SLK.WATER]: 1, [SLK.TECH]: 1, [SLK.BALLBOY]: 1, [SLK.KICKER]: 1, [SLK.MEDIC]: 1, [SLK.GETBACK]: 1 };   // (who is on the gym's sideline)
 const SL_VM = new WeakMap();   // cast -> its visible lists for the current setting / performance level (kept off the cast so tapes stay plain data)
 const SL_Q = new Float32Array(SL_CH), SL_QW = new Float32Array(SL_CH);   // (scratch: the pose being built, the walk overlay)
-const SL_P = { x: 0, y: 0, f: 1, dig: 0, wd: -1, hk: -1, ht: 0, md: -1, lt: 0, lq: 0, up: 0, hid: false };          // (scratch: where he is, facing, marker digit, distance walked or -1, hit kind / time)
+const SL_P = { x: 0, y: 0, f: 1, dig: 0, wd: -1, hk: -1, ht: 0, md: -1, lt: 0, lq: 0, up: 0, hid: false, lk: 1, lf: 1 };          // (scratch: where he is, facing, marker digit, distance walked or -1, hit kind / time)
 const SL_PROF = { d: 0, c: 0, n: 0 };
 const slSmooth = u => u * u * (3 - 2 * u);
 const slOffMode = () => (SETTINGS.sideline || 'ALL') === 'OFF';   // (OFF builds the cast like CREW but shows only the officials: crew, cameras, benches hidden)
@@ -1125,7 +1125,7 @@ const slBack = h => 1.5 * h.L / (SIDELINE.walkSpeed * YD) + 0.01;   // (the walk
 function slHitLen(h) { const k = h.k; return k === 0 ? 1.1 : k === 3 ? 1.3 : k === 2 ? SL_HOP + 0.8 + slBack(h) : SL_TF + SIDELINE.downT + (h.dw || 0) + SL_TG + slBack(h); }
 function slWhere(P, w, h, t) {   // where he is at time t (home / walk / hit offset) -> SL_P
   let x = P.hx, y = P.hy, f = P.f, dig = P.dg;
-  SL_P.wd = -1; SL_P.hk = -1; SL_P.md = -1; SL_P.up = 0; SL_P.hid = false; SL_P.gv = -1;
+  SL_P.wd = -1; SL_P.hk = -1; SL_P.md = -1; SL_P.up = 0; SL_P.hid = false; SL_P.gv = -1; SL_P.lk = 1; SL_P.lf = 1;
   if (w && w.pa) {
     const pa = w.pa, n = pa.length / 3, tE = pa[(n - 1) * 3];
     SL_P.hid = (w.hid > 0 && t >= w.hid) || (slXk(P) && t < pa[0]);
@@ -1139,6 +1139,12 @@ function slWhere(P, w, h, t) {   // where he is at time t (home / walk / hit off
         const m = w.md[j], fa = w.fa ? w.fa[j] : 0;
         SL_P.md = m; SL_P.lt = t - ta; SL_P.lq = q;
         if (fa) f = fa; else if (dx > 1) f = 1; else if (dx < -1) f = -1;
+        // (a path's legs ease into each other like records (SL_BLEND): lk = how much of this leg's own routine shows, where the routine changes at either end;
+        // lf = the turn from the last leg's facing, -1 at the waypoint to 1)
+        const B = SL_BLEND.secs;
+        if (j > 0 && w.md[j - 1] !== m && t - ta < B) SL_P.lk = (t - ta) / B;
+        if ((j < n - 2 ? w.md[j + 1] : -1) !== m && tb - t < B) SL_P.lk = Math.min(SL_P.lk, Math.max(0, tb - t) / B);
+        if (j > 0 && t - ta < B) { const pdx = pa[a + 1] - pa[a - 2], pfa = w.fa ? w.fa[j - 1] : 0, pf = pfa || (pdx > 1 ? 1 : pdx < -1 ? -1 : f); if (pf !== f) { const e = (t - ta) / B; SL_P.lf = 2 * e * e * (3 - 2 * e) - 1; } }
         if (m >= 1 && m <= 4 || m === 11) SL_P.wd = dist + Math.hypot(dx, dy) * q;
         if (tb > ta) SL_P.gv = Math.hypot(dx, dy) / (tb - ta) / YD;   // (his speed on this leg, yd/s: the players' stride cycle reads it)
         if (m >= 6 && m !== 9 && m !== 10 && m !== 11) { const ck = SIDELINE.cartK * S * FIGURE.grow, E = INJURY_EXIT; SL_P.up = m === 6 ? E.seatH * ck : m === 7 ? E.bedH * ck - 5 * S * FIGURE.grow : m === 8 ? E.bedH * ck * slSmooth(q) : E.bedH * ck; }   // (on the cart: the driver's seat, sitting on the bed, being lifted onto it, lying on it)
@@ -1158,7 +1164,7 @@ function slWhere(P, w, h, t) {   // where he is at time t (home / walk / hit off
       const t1 = k === 2 ? SL_HOP : SL_TF, t2 = k === 2 ? t1 + 0.8 : t1 + SIDELINE.downT + (h.dw || 0) + SL_TG, tb = slBack(h); len = t2 + tb;
       if (ht < t1) { const q = ht / t1; e = k === 2 ? slSmooth(q) : 1 - (1 - q) * (1 - q); }
       else if (ht < t2) e = 1;
-      else if (ht < len) { const s2 = slSmooth((ht - t2) / tb); e = 1 - s2; wd = s2 * h.L; }
+      else if (ht < len) { const q2 = (ht - t2) / tb, s2 = slSmooth(q2); e = 1 - s2; wd = s2 * h.L; SL_P.gv = h.L * 6 * q2 * (1 - q2) / tb / YD; }   // (gv: his speed walking back, so the gait eases in and out with it)
     }
     if (ht < len) {
       x += h.dx * e; y += h.dy * e; SL_P.hk = k; SL_P.ht = ht;
@@ -1184,7 +1190,30 @@ function slAim(P, a, t) {   // a cameraman's aim at time t (world angle): his la
   const q = e - 1, o = CAM_MAN.over;
   return a.a0 + (a.a1 - a.a0) * (1 + (o + 1) * q * q * q + o * q * q);
 }
-function slPose(P, w, a, h, t) {   // position + pose at time t -> SL_P / SL_Q (pure: nothing is stored)
+// a sideline person's new walk / routine / facing eases in from the pose he had under his previous records (w0 / a0, kept beside each record by every
+// place that applies one: slEvent, slNet, slTapeAt) over SL_BLEND.secs: arms, legs, lean, and a facing change turns through edge-on. Never his spot, never
+// a hit. Pure like slPoseAt: the same records and time give the same pose on the host, the guest and in a tape
+const SL_BLEND = { secs: 0.18 };
+const SL_QB = new Float32Array(SL_CH), SL_QB2 = new Float32Array(SL_CH);   // (scratch: the old pose; the pose under a path leg's routine)
+const slBlendK = (r, t) => { const t0 = r.r0 !== undefined ? r.r0 : r.t0; return t >= t0 && t - t0 < SL_BLEND.secs ? (t - t0) / SL_BLEND.secs : 1; };
+const slPrev = (cur, old, t) => cur && slBlendK(cur, t) < 1 ? old : cur;   // (the record a new one blends from: a record replaced while it is still easing in (refFace then a walk on one frame) keeps the pose before both)
+const slHitPoseLen = h => h.k === 1 ? SL_TF + SIDELINE.downT + (h.dw || 0) + SL_TG : h.k === 0 ? SL_TB : h.k === 2 ? SL_HOP : h.k === 3 ? SL_TT : 0;   // (how long a hit's own routine holds his pose)
+function slPose(P, w, a, h, t, w0, a0) {
+  let ws = w0 !== undefined && w ? slBlendK(w, t) : 1, as = a0 !== undefined && a ? slBlendK(a, t) : 1, e = ws < as ? ws : as;   // (w0 / a0 null = he was home / idle: blended from that; undefined = not known (a tape's start, a new cast pack): no blend)
+  let he = 1;   // (a hit's routine just over: eased out of its last pose)
+  if (h && t >= h.t0) { const u = t - h.t0, L = slHitPoseLen(h); if (u < L) return slPoseAt(P, w, a, h, t); if (u - L < SL_BLEND.secs) he = (u - L) / SL_BLEND.secs; }   // (the hit itself lands at once)
+  if (e >= 1 && he >= 1) return slPoseAt(P, w, a, h, t);
+  const Q = SL_Q;
+  if (he < e) { e = he; ws = as = 1; slPoseAt(P, w, a, h, h.t0 + slHitPoseLen(h) - 1e-4); }
+  else slPoseAt(P, ws < 1 ? w0 : w, as < 1 ? a0 : a, h, t);
+  for (let j = 0; j < SL_CH; j++) SL_QB[j] = Q[j];
+  const g0 = SL_P.f * Q[SL_C.tw];
+  slPoseAt(P, w, a, h, t);
+  const k = e * e * (3 - 2 * e), g1 = SL_P.f * Q[SL_C.tw];
+  for (let j = 0; j < SL_CH; j++) Q[j] = SL_QB[j] + (Q[j] - SL_QB[j]) * k;
+  Q[SL_C.tw] = (g0 + (g1 - g0) * k) * SL_P.f;   // (facing x turn, eased: a flip passes through edge-on, slPrep draws the far side past the middle)
+}
+function slPoseAt(P, w, a, h, t) {   // position + pose at time t from his current records -> SL_P / SL_Q (pure: nothing is stored)
   slWhere(P, w, h, t);
   if (P.rail) SL_P.wd = -1;   // (the dolly rolls: no steps)
   const Q = SL_Q, hk = SL_P.hk, ht = SL_P.ht;
@@ -1199,24 +1228,28 @@ function slPose(P, w, a, h, t) {   // position + pose at time t -> SL_P / SL_Q (
   else if (hk === 2 && ht < SL_HOP) { slSample(SLR[SLRI.hop], ht, Q); done = true; }
   else if (hk === 3 && ht < SL_TT) { slSample(SLR[SLRI.tilt], ht, Q); done = true; }
   if (!done) {
-    let r = null, tt = 0;
-    if (a && a.id !== undefined) { const r0 = a.r0 !== undefined ? a.r0 : a.t0, R = SLR[a.id]; if (t >= r0 && R && (R.loop || t - r0 <= R.secs)) { r = R; tt = t - r0; } }   // (r0: a cameraman's routine riding on his aim record)
+    let r = null, tt = 0, rx = null, xk = 1;
+    if (a && a.id !== undefined) { const r0 = a.r0 !== undefined ? a.r0 : a.t0, R = SLR[a.id]; if (t >= r0 && R && (R.loop || t - r0 <= R.secs)) { r = R; tt = t - r0; } else if (R && !R.loop && t - r0 > R.secs && t - r0 - R.secs < SL_BLEND.secs) { rx = R; xk = (t - r0 - R.secs) / SL_BLEND.secs; } }   // (r0: a cameraman's routine riding on his aim record; rx = one that just ran out, eased into what follows)
     if (!r) { r = SLR[P.idle]; tt = t + P.stg; }
     slSample(r, tt, Q);
+    if (rx) { slSample(rx, rx.secs, SL_QB2); const k = xk * xk * (3 - 2 * xk); for (let j = 0; j < SL_CH; j++) Q[j] = SL_QB2[j] + (Q[j] - SL_QB2[j]) * k; }
   }
   const md = SL_P.md;
   if (md > 1 && !down) {   // a path walk's leg: its own routine (by the distance covered when he is moving, else by the time in the leg)
-    const R = SLR[SL_MDI[md]];
+    const R = SLR[SL_MDI[md]], lk = SL_P.lk;
+    if (lk < 1) for (let j = 0; j < SL_CH; j++) SL_QB2[j] = Q[j];
     slSample(R, SL_P.wd >= 0 ? SL_P.wd / (SL_STRIDE * YD) * R.secs : SL_P.lt, Q);
+    if (lk < 1) { const k = lk * lk * (3 - 2 * lk); for (let j = 0; j < SL_CH; j++) Q[j] = SL_QB2[j] + (Q[j] - SL_QB2[j]) * k; }
     SL_P.wd = -1;
   }
   if (SL_P.wd >= 0 && !down && (SL.lod >= SL_GAIT.lod || slRefK(P)) && SL_P.gv >= 0) {   // walking / running: the players' own leg cycle (STRIDE: phase = distance covered, swing by speed)
     const v = SL_P.gv, amp = Math.max(STRIDE.ampMin, Math.min(1, v * YD / STRIDE.full)), z = Math.min(1, v / SL_GAIT.still), on = z * z * (3 - 2 * z), A = amp * on;
     const ph = STRIDE.rate * SL_P.wd / YD, sn = Math.sin(ph), cs = Math.abs(Math.cos(ph));
-    Q[6] = LEG_SWING * A * sn; Q[7] = -LEG_SWING * A * sn; Q[8] = LEG_KNEE * SL_GAIT.knee * A * (0.55 + 0.45 * cs);
-    Q[0] = SL_GAIT.bob * amp * on * (0.5 + 0.5 * Math.cos(2 * ph)); Q[1] = Q[1] + SL_GAIT.lean * amp * on;
-    Q[2] = -SL_GAIT.arm * A * sn; Q[4] = SL_GAIT.el * (0.4 + 0.6 * amp) * on;
-    if (P.k > SLK.BOX && !P.hp && P.k !== SLK.CAM && !(w && w.pump)) { Q[3] = SL_GAIT.arm * A * sn; Q[5] = Q[4]; }   // (the crew keeps the pole up; a hand holding something stays put; pump = his arm pumping overhead as he runs along)
+    // (eased in from the pose he stands in by his speed (on): a walk that starts or ends slowly never snaps the arms / legs; at speed it is the stride as it was)
+    Q[6] += (LEG_SWING * A * sn - Q[6]) * on; Q[7] += (-LEG_SWING * A * sn - Q[7]) * on; Q[8] += (LEG_KNEE * SL_GAIT.knee * A * (0.55 + 0.45 * cs) - Q[8]) * on;
+    Q[0] += (SL_GAIT.bob * amp * (0.5 + 0.5 * Math.cos(2 * ph)) - Q[0]) * on; Q[1] = Q[1] + SL_GAIT.lean * amp * on;
+    Q[2] += (-SL_GAIT.arm * A * sn - Q[2]) * on; Q[4] += (SL_GAIT.el * (0.4 + 0.6 * amp) - Q[4]) * on;
+    if (P.k > SLK.BOX && !P.hp && P.k !== SLK.CAM && !(w && w.pump)) { Q[3] += (SL_GAIT.arm * A * sn - Q[3]) * on; Q[5] = Q[4]; }   // (the crew keeps the pole up; a hand holding something stays put; pump = his arm pumping overhead as he runs along)
   } else if (SL_P.wd >= 0 && !down) {   // walking at low detail: legs (and a free arm) from the stride table, by the distance covered
     slSample(SL_WALK, SL_P.wd / (SL_STRIDE * YD) * SL_WALK.secs, SL_QW);
     Q[0] = 0; Q[2] = SL_QW[2]; Q[6] = SL_QW[6]; Q[7] = SL_QW[7]; Q[8] = SL_QW[8];
@@ -1224,7 +1257,7 @@ function slPose(P, w, a, h, t) {   // position + pose at time t -> SL_P / SL_Q (
   }
   if (P.k === SLK.CAM) {   // his shoulders and head turn with the camera (never by which way he walks)
     const am = slAim(P, a, t), c = Math.cos(am); SL_P.dig = am; SL_P.f = 1; Q[12] = c >= 0 ? (c < 0.35 ? 0.35 : c) : (c > -0.35 ? -0.35 : c);
-  }
+  } else if (SL_P.lf < 1) Q[SL_C.tw] *= SL_P.lf;   // (a path leg's turn from the last leg's facing)
 }
 let slX0 = 0, slYf = 0, slUx = 0, slUy = 0, slTw = 1, slCr = 1, slSr = 0, slRot = 0;
 function slPut(o, j, sx, sy) {   // a sprite point (feet on sy = 14, x forward) -> world, into slot offset o, point j
@@ -1780,10 +1813,10 @@ function slFrame() {   // once a frame (draw()'s far pass): the source (live or 
   let C, t, on;
   if (rec && rec.replaying) {
     const tp = rec.sl; if (!tp || !tp.c) return false;   // (a tape with no sideline data (league clips, old tapes): nobody)
-    slTapeAt(tp, rec.rt); C = tp.c; SL.w = SL.TW; SL.a = SL.TA; SL.h = SL.TH; SL.r = SL.TR; SL.f = SL.tF; SL.u = SL.tU; t = rec.rt + tp.off; on = SL.tOn;
+    slTapeAt(tp, rec.rt); C = tp.c; SL.w = SL.TW; SL.a = SL.TA; SL.h = SL.TH; SL.w0 = SL.TW0; SL.a0 = SL.TA0; SL.r = SL.TR; SL.f = SL.tF; SL.u = SL.tU; t = rec.rt + tp.off; on = SL.tOn;
   } else {
     C = SL.cast; if (!C) return false;
-    SL.w = SL.W; SL.a = SL.A; SL.h = SL.H; SL.r = SL.R; SL.f = SL.F; SL.u = SL.U; on = SL.crewOn;
+    SL.w = SL.W; SL.a = SL.A; SL.h = SL.H; SL.w0 = SL.W0; SL.a0 = SL.A0; SL.r = SL.R; SL.f = SL.F; SL.u = SL.U; on = SL.crewOn;
     if (ONL.on && ONL.guest) t = slGuestT();
     else t = SL.now;
   }
@@ -1801,7 +1834,7 @@ function slFrame() {   // once a frame (draw()'s far pass): the source (live or 
   const cs = C.cs, jd = C.jd | 0, un = SL.u, hz = SIDELINE.liteHz, e = SL.ve;
   if (on && (cs ? sv1 : sv0)) for (let q = slOffMode() ? 3 : 0; q < 4; q++) {   // (SIDELINE OFF: the down judge only)
     if (q === 3 && !jd) break;
-    const i = q < 3 ? q : jd, P = ppl[i]; slPose(P, SL.w[i], SL.a[i], SL.h[i], t); slPrep(k, P); SL.sp[k] = P;
+    const i = q < 3 ? q : jd, P = ppl[i]; slPose(P, SL.w[i], SL.a[i], SL.h[i], t, SL.w0[i], SL.a0[i]); slPrep(k, P); SL.sp[k] = P;
     if (i === 0) SL.cA = k; else if (i === 1) SL.cB = k;
     if (SL_P.x > vL && SL_P.x < vR) { if (cs) SL.lc[SL.nc++] = k; else SL.l0[SL.n0++] = k; }   // (on the bottom sideline the crew is painted last: the down box is never hidden behind the tent)
     k++;
@@ -1815,7 +1848,7 @@ function slFrame() {   // once a frame (draw()'s far pass): the source (live or 
       const i = A[j], P = ppl[i]; if (P.hx > vR + M) break;
       if (P.un && (un >> (s * 2 + P.un - 1)) & 1 && !(SL.w[i] && SL.w[i].sub)) continue;   // (his unit is out on the field; a sub walking to his seat shows: slSubSeat)
       if (P.k === SLK.COACH && performance.now() - SL.coHide[s] < 150) continue;   // (he is out in a celebration: celebDrawCoach)
-      slPose(P, SL.w[i], SL.a[i], SL.h[i], lvl >= 2 ? 0 : lvl === 1 && P.k === SLK.BENCH ? Math.floor(t * hz) / hz : t);   // (performance mode: the bench at a lower rate; level 2: frozen)
+      slPose(P, SL.w[i], SL.a[i], SL.h[i], lvl >= 2 ? 0 : lvl === 1 && P.k === SLK.BENCH ? Math.floor(t * hz) / hz : t, SL.w0[i], SL.a0[i]);   // (performance mode: the bench at a lower rate; level 2: frozen)
       if (SL_P.x < vL || SL_P.x > vR || (lvl >= 2 && slOnField())) continue;
       slPrep(k, P); SL.sp[k] = P;
       if (P.dp) { if (s) SL.d1[SL.m1++] = k; else SL.d0[SL.m0++] = k; } else if (s) SL.l1[SL.n1++] = k; else SL.l0[SL.n0++] = k;
@@ -1827,7 +1860,7 @@ function slFrame() {   // once a frame (draw()'s far pass): the source (live or 
       if (Math.max(w.fx, w.tx) < vL - M || Math.min(w.fx, w.tx) > vR + M) continue;
       const P = ppl[i];
       if (P.un && (un >> (s * 2 + P.un - 1)) & 1 && !w.sub) continue;
-      slPose(P, w, SL.a[i], SL.h[i], lvl >= 2 ? 0 : t);
+      slPose(P, w, SL.a[i], SL.h[i], lvl >= 2 ? 0 : t, SL.w0[i], SL.a0[i]);
       if (SL_P.x < vL || SL_P.x > vR || (lvl >= 2 && slOnField())) continue;
       slPrep(k, P); SL.sp[k] = P;
       if (P.dp) { if (s) SL.d1[SL.m1++] = k; else SL.d0[SL.m0++] = k; } else if (s) SL.l1[SL.n1++] = k; else SL.l0[SL.n0++] = k;
@@ -1835,7 +1868,7 @@ function slFrame() {   // once a frame (draw()'s far pass): the source (live or 
     }
     const cm = e.cam[s];
     for (let j = 0; j < cm.length; j++) {
-      const i = cm[j], P = ppl[i]; slPose(P, SL.w[i], SL.a[i], SL.h[i], t);
+      const i = cm[j], P = ppl[i]; slPose(P, SL.w[i], SL.a[i], SL.h[i], t, SL.w0[i], SL.a0[i]);
       if (SL_P.x < vL || SL_P.x > vR) continue;
       slPrep(k, P); SL.sp[k] = P; SL.PT[k * SL_STR + 48] = slFlashB(i, SL.f, t);
       if (s) SL.e1[SL.q1++] = k; else SL.e0[SL.q0++] = k;
@@ -1857,7 +1890,7 @@ function slFrame() {   // once a frame (draw()'s far pass): the source (live or 
       const r = slHurtOf(P);
       if (r) { slWhere(P, w, null, t); if (SL_P.hid || SL_P.x < vL - SL_PM || SL_P.x > vR + SL_PM) continue; if (SL.exN < SIDELINE.exMax) { SL.hf.push({ r, x: SL_P.x, y: SL_P.y, f: SL_P.f, md: SL_P.md, lt: SL_P.lt || 0, wd: SL_P.wd, up: SL_P.up }); SL.ex[SL.exN] = -1 - SL.hf.length; SL.exY[SL.exN++] = SL_P.y; } continue; }
     }
-    slPose(P, w, SL.a[i], SL.h[i], t);
+    slPose(P, w, SL.a[i], SL.h[i], t, SL.w0[i], SL.a0[i]);
     if (SL_P.hid || SL_P.x < vL || SL_P.x > vR || (lvl >= 2 && slOnField())) continue;
     const y = SL_P.y; slPrep(k, P); SL.sp[k] = P; SL.sk[i] = k;
     if (y > Y_MIN && y < Y_MAX) { if (SL.exN < SIDELINE.exMax) { SL.ex[SL.exN] = k; SL.exY[SL.exN++] = y; } }
@@ -1866,7 +1899,7 @@ function slFrame() {   // once a frame (draw()'s far pass): the source (live or 
   }
   const rf = C.rf;   // every sideline setting and performance level; in y order with the players while on the field
   if (rf && !refHidden()) for (let j = 0; j < rf.length; j++) {
-    const i = rf[j], P = ppl[i]; slPose(P, SL.w[i], SL.a[i], SL.h[i], t);
+    const i = rf[j], P = ppl[i]; slPose(P, SL.w[i], SL.a[i], SL.h[i], t, SL.w0[i], SL.a0[i]);
     if (SL_P.x < vL || SL_P.x > vR) continue;
     const y = SL_P.y; slPrep(k, P); SL.sp[k] = P; SL.sk[i] = k;
     if (y > Y_MIN - SIDELINE.gap * YD && y < Y_MAX + SIDELINE.gap * YD) { if (SL.exN < SIDELINE.exMax) { SL.ex[SL.exN] = k; SL.exY[SL.exN++] = y; } }
@@ -1877,7 +1910,7 @@ function slFrame() {   // once a frame (draw()'s far pass): the source (live or 
   const ez = C.ez;   // end-zone crews: inside the field's width, so drawn in y order with the players (slExUpTo)
   if (ez && e.mt >= 0 && !e.io) for (let j = 0; j < ez.length; j++) {
     const i = ez[j], P = ppl[i]; if (P.hx < vL - M || P.hx > vR + M || SL.exN >= SIDELINE.exMax) continue;
-    slPose(P, SL.w[i], SL.a[i], SL.h[i], lvl >= 2 ? 0 : lvl === 1 ? Math.floor(t * hz) / hz : t);
+    slPose(P, SL.w[i], SL.a[i], SL.h[i], lvl >= 2 ? 0 : lvl === 1 ? Math.floor(t * hz) / hz : t, SL.w0[i], SL.a0[i]);
     if (SL_P.x < vL || SL_P.x > vR || SL_P.y < vTop - YD || SL_P.y - 3 * YD > vBot) continue;
     slPrep(k, P); SL.sp[k] = P; SL.PT[k * SL_STR + 48] = slFlashB(i, SL.f, t);
     SL.ex[SL.exN] = k; SL.exY[SL.exN++] = SL_P.y; k++;
@@ -1949,7 +1982,7 @@ function slDrawSide(s) {   // draw(): s = 0 before the players (the far, top sid
 // --- the one way anything changes: applied here, put on the open tape, sent to the guest (host). k: 0 walk, 1 anim, 2 hit (person i), 3 crew shown (o = 1 / 0; i = -1),
 // 4 a prop's record (prop i), 5 the cameras' flashes ({ t0, m }), 6 the bench units on the field (bits)
 function slEvent(i, k, o) {
-  if (k === 0) { SL.W[i] = o; if (i > 2 && SL.rm.indexOf(i) < 0) SL.rm.push(i); } else if (k === 1) SL.A[i] = o; else if (k === 2) SL.H[i] = o; else if (k === 3) SL.crewOn = o; else if (k === 4) SL.R[i] = o; else if (k === 5) SL.F = o; else SL.U = o;
+  if (k === 0) { SL.W0[i] = slPrev(SL.W[i], SL.W0[i], SL.now); SL.W[i] = o; if (i > 2 && SL.rm.indexOf(i) < 0) SL.rm.push(i); } else if (k === 1) { SL.A0[i] = slPrev(SL.A[i], SL.A0[i], SL.now); SL.A[i] = o; } else if (k === 2) SL.H[i] = o; else if (k === 3) SL.crewOn = o; else if (k === 4) SL.R[i] = o; else if (k === 5) SL.F = o; else SL.U = o;
   const r = rec; if (r && r.sl && !r.replaying) r.sl.ev.push(SL.now, i, k, o);
   if (ONL.on && ONL.host) { try { NET.send({ t: 'sl', n: Math.round(SL.now * 1000) / 1000, i, k, o }); } catch (e) {} }
 }
@@ -1959,11 +1992,11 @@ function slTapeAt(tp, tau) {   // a tape's sideline state at tape time tau -> SL
   if (SL.tp !== tp || ts < SL.tpT) {
     SL.tp = tp; SL.tpI = 0; SL.tOn = tp.on; SL.tF = tp.F || null; SL.tU = tp.U || 0;
     const np = tp.c.people.length, R0 = tp.R || [], nr = tp.c.props ? tp.c.props.length : 0;   // (people / props added after the tape began start with no record)
-    for (let i = 0; i < np; i++) { SL.TW[i] = i < n ? tp.W[i] : null; SL.TA[i] = i < n ? tp.A[i] : null; SL.TH[i] = i < n ? tp.H[i] : null; }
+    for (let i = 0; i < np; i++) { SL.TW[i] = i < n ? tp.W[i] : null; SL.TA[i] = i < n ? tp.A[i] : null; SL.TH[i] = i < n ? tp.H[i] : null; SL.TW0[i] = SL.TA0[i] = undefined; }
     for (let i = 0; i < nr; i++) SL.TR[i] = R0[i] || null;
   }
   const ev = tp.ev; let j = SL.tpI;
-  while (j < ev.length && ev[j] <= ts) { const i = ev[j + 1], k = ev[j + 2], o = ev[j + 3]; if (k === 0) SL.TW[i] = o; else if (k === 1) SL.TA[i] = o; else if (k === 2) SL.TH[i] = o; else if (k === 3) SL.tOn = o; else if (k === 4) SL.TR[i] = o; else if (k === 5) SL.tF = o; else SL.tU = o; j += 4; }
+  while (j < ev.length && ev[j] <= ts) { const i = ev[j + 1], k = ev[j + 2], o = ev[j + 3]; if (k === 0) { SL.TW0[i] = slPrev(SL.TW[i], SL.TW0[i], ev[j]); SL.TW[i] = o; } else if (k === 1) { SL.TA0[i] = slPrev(SL.TA[i], SL.TA0[i], ev[j]); SL.TA[i] = o; } else if (k === 2) SL.TH[i] = o; else if (k === 3) SL.tOn = o; else if (k === 4) SL.TR[i] = o; else if (k === 5) SL.tF = o; else SL.tU = o; j += 4; }
   SL.tpI = j; SL.tpT = ts;
 }
 // --- setup: one cast a game (seeded, stable through its replays), colours worked out once
@@ -2089,7 +2122,7 @@ function slSetup() {
   SL.cast = { people: ppl, cs, props, jd, xs, ez, tv, rf };
   SL.rfT = rf.map(() => 0); SL.rfJ = null;
   SL.xt = null; SL.tin = []; SL.ezR = {}; SL.ezK = 0; SL.hp = []; SL.subQ = []; SL.uPend = 0;
-  SL.W = new Array(n).fill(null); SL.A = new Array(n).fill(null); SL.H = new Array(n).fill(null);
+  SL.W = new Array(n).fill(null); SL.A = new Array(n).fill(null); SL.H = new Array(n).fill(null); SL.W0 = []; SL.A0 = [];
   SL.R = new Array(props.length).fill(null); SL.F = null; SL.U = 0; SL.rm = [];
   SL.cm = []; SL.cmT = [];
   for (let i = 0; i < n; i++) { if ((ppl[i].k === SLK.CAM && !ppl[i].ez) || ppl[i].k === SLK.TRAINER || ppl[i].k === SLK.TVOFF) SL.rm.push(i); if (ppl[i].k === SLK.CAM) { SL.cm.push(i); SL.cmT.push(0); } }
@@ -2101,7 +2134,7 @@ function slSetup() {
 }
 // which bench units are out on the field (bit side * 2 + unit - 1): BLUE's offense and RED's defense; the home team is on the top sideline
 const slUnits = () => MATCH.home === 'you' ? 1 | 8 : 2 | 4;
-function slFree() { SL.on = false; SL.cast = null; SL.W = []; SL.A = []; SL.H = []; SL.R = []; SL.F = null; SL.U = 0; SL.rm = []; SL.ve = null; SL.xt = null; SL.tin = []; SL.cm = []; SL.cmT = []; SL.crewHid = false; SL.exN = 0; SL.ok = false; if (ONL.on && ONL.host) ONL.castKey = ''; }
+function slFree() { SL.on = false; SL.cast = null; SL.W = []; SL.A = []; SL.H = []; SL.W0 = []; SL.A0 = []; SL.R = []; SL.F = null; SL.U = 0; SL.rm = []; SL.ve = null; SL.xt = null; SL.tin = []; SL.cm = []; SL.cmT = []; SL.crewHid = false; SL.exN = 0; SL.ok = false; if (ONL.on && ONL.host) ONL.castKey = ''; }
 function slNewGame() { if (ONL.on && ONL.guest) return; SL.seed = (Math.random() * 2147483647) | 0; slFree(); }   // (newGame: a new cast at the next reset)
 // --- per play (reset): the crew walks to the new spots (or is put there while nobody can see it), the squads clear the crew's spots
 function slReset() {
@@ -3649,7 +3682,7 @@ function slLibExit(kind) {   // the library: an exit on the stage (kind 0-2), or
 function slPack() { return SL.on && SL.cast ? { p: SL.cast.people, cs: SL.cast.cs, pr: SL.cast.props, jd: SL.cast.jd, xs: SL.cast.xs, ez: SL.cast.ez, tv: SL.cast.tv, rf: SL.cast.rf, W: SL.W, A: SL.A, H: SL.H, R: SL.R, F: SL.F, U: SL.U, c: SL.crewOn, n: Math.round(SL.now * 1000) / 1000 } : null; }
 function slUnpack(d) {
   if (!d || !d.p) { SL.cast = null; SL.on = false; return; }
-  SL.cast = { people: d.p, cs: d.cs, props: d.pr || [], jd: d.jd | 0, xs: d.xs || null, ez: d.ez || null, tv: d.tv == null ? -1 : d.tv, rf: d.rf || null }; SL.W = d.W; SL.A = d.A; SL.H = d.H; SL.R = d.R || []; SL.F = d.F || null; SL.U = d.U || 0; SL.crewOn = d.c; SL.now = d.n; SL.pn = performance.now(); slAnchor(d.n, true);
+  SL.cast = { people: d.p, cs: d.cs, props: d.pr || [], jd: d.jd | 0, xs: d.xs || null, ez: d.ez || null, tv: d.tv == null ? -1 : d.tv, rf: d.rf || null }; SL.W = d.W; SL.A = d.A; SL.H = d.H; SL.W0 = []; SL.A0 = []; SL.R = d.R || []; SL.F = d.F || null; SL.U = d.U || 0; SL.crewOn = d.c; SL.now = d.n; SL.pn = performance.now(); slAnchor(d.n, true);
   SL.on = true; slCap(d.p.length);   // (SIDELINE OFF still has a cast: the officials, slOffMode)
 }
 // online guest: the sideline is drawn on the players' playback clock (ONL.pt), eased toward the host's value (never backwards); a host value is anchored at the
@@ -3667,7 +3700,7 @@ function slNet(d) {
   if (!SL.cast) return;
   SL.now = d.n; SL.pn = performance.now(); slAnchor(d.n);
   const k = d.k, o = d.o;
-  if (k === 0) SL.W[d.i] = o; else if (k === 1) SL.A[d.i] = o; else if (k === 2) { SL.H[d.i] = o; if (o && o.k === 1) slThud(); } else if (k === 3) SL.crewOn = o; else if (k === 4) SL.R[d.i] = o; else if (k === 5) SL.F = o; else SL.U = o;
+  if (k === 0) { SL.W0[d.i] = slPrev(SL.W[d.i], SL.W0[d.i], SL.now); SL.W[d.i] = o; } else if (k === 1) { SL.A0[d.i] = slPrev(SL.A[d.i], SL.A0[d.i], SL.now); SL.A[d.i] = o; } else if (k === 2) { SL.H[d.i] = o; if (o && o.k === 1) slThud(); } else if (k === 3) SL.crewOn = o; else if (k === 4) SL.R[d.i] = o; else if (k === 5) SL.F = o; else SL.U = o;
 }
 // --- the animation library's SIDELINE tab: one person (three for the lift) on the stage, running a routine / reaction on the library's clock
 function slLibMake(kind, rid, o) {
@@ -4611,6 +4644,7 @@ const dpSnapLow = p => p === qb && p.snapK > 0 && !p.action && snapFly && snapFl
 function heldInHands(p) { return dvBallOut(p) || bringBall(p); }
 // any other ball held out in his hands (a fresh catch, a head top, a rip, a juggle, the toe footwork, a slide): drawn by drawPlayer at the spot its
 // hands reach for (bl, read with the game's facing so it sits on the drawn body's same side mid-turn), the world ball skipped. ball.x / y / z untouched
+let DP_NUM_RES = 6;   // (the jersey number's cache resolution, px a unit: a menu figure drawn big raises it while it bakes, pcrFigPaint)
 let DP_F0 = 1;   // (the game's facing of the man drawPlayer is painting: drawPlayer0 runs with p.face = the drawn side)
 function handBall(p) {
   return !!p && p.hasBall && !p.cel && !ball.inAir && !ball.loose && !ball.tucked && !ball.bob && !heldInHands(p) && !(p === qb && qbHoldsBall()) && !(p.refToss > 0) && !tossing() && state !== 'kick' && state !== 'kickoff' && state !== 'punt';
@@ -14040,7 +14074,7 @@ function drawPlayer0(p) {
 
   ctx.save();
   ctx.scale((lying ? MIRROR : MIRROR * p.face) * numK, 1);   // (undoes the world mirror, whichever way the drive goes; squashed away as he turns side-on)
-  if (!p.coach && numK > 0) drawTextCached(String(p.num), 7, 'bold', DP.lv ? HAND_FONT : 'monospace', 0, -2.5 + bob, t.num || '#fff', null, 0, 6);   // (doodle: hand-lettered, still cached)
+  if (!p.coach && numK > 0) drawTextCached(String(p.num), 7, 'bold', DP.lv ? HAND_FONT : 'monospace', 0, -2.5 + bob, t.num || '#fff', null, 0, DP_NUM_RES);   // (doodle: hand-lettered, still cached)
   ctx.restore();
 
   ctx.fillStyle = t.jersey;
@@ -14429,7 +14463,7 @@ const offOnRight = () => mirrorFor() < 0;
 const pvpTO = () => offOnRight() ? { off: TIMEOUT_BTN, def: LEFT_TO_BTN } : { off: LEFT_TO_BTN, def: TIMEOUT_BTN };
 const pvpAud = () => offOnRight() ? { off: AUDIBLE_BTN, def: LEFT_AUD_BTN } : { off: LEFT_AUD_BTN, def: AUDIBLE_BTN };   // each side's audible sits on its side of the ball
 const REPLAY_BTN = AUDIBLE_BTN;   // where the audible was: after every play it's the (red) replay button
-const replayBtnShowing = () => !ONL.on && state === 'done' && !(game && game.penQ) && !fourthPending && patMode !== 'choose' && !tut && !results && !!rec && !rec.replaying && !rec.rewind && !rec.intro && rec.frames.length > 0;   // (not while the tape is rewinding into a replay)
+const replayBtnShowing = () => !ONL.on && state === 'done' && !(game && game.penQ) && !fourthPending && patMode !== 'choose' && !tut && !results && !pracLive() && !pcrViewOn() && !!rec && !rec.replaying && !rec.rewind && !rec.intro && rec.frames.length > 0;   // (not while the tape is rewinding into a replay)
 // greyed out while a replay is about to start by itself (or already played)
 const replayBtnOn = () => !(!rec.played && (replayWanted() || finalReplay()));
 const inBtn = (p, b) => p.x >= b.x && p.x <= b.x + b.w && p.y >= b.y && p.y <= b.y + b.h;

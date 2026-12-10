@@ -1634,7 +1634,7 @@ const refGate = () => !(typeof tut !== 'undefined' && tut) && !(typeof CO !== 'u
 const refSet = k => exhibition ? SETTINGS['ex' + k[0].toUpperCase() + k.slice(1)] === true : SETTINGS[k] !== false;   // ('penalties' / 'booth': franchise default on, scrimmage / online default off)
 function flagsOn() { return refGate() && (refSet('penalties') || REF.force != null) && !ftNoRisk(3); }   // (field tutorial games 1-2: no flags)
 const flagK = key => flagsOn() ? REF.rate * styleX('flags') * diffX('flags') * diffX(key) : 0;   // (a penalty's odds multiplier: 0 with penalties off)
-function boothOn() { return refGate() && (refSet('booth') || REF.force === 'spot' || REF.force === 'spotGoal') && !ftNoRisk(3); }   // (field tutorial games 1-2: no booth review)
+function boothOn() { return refGate() && !pracLive() && (refSet('booth') || REF.force === 'spot' || REF.force === 'spotGoal') && !ftNoRisk(3); }   // (field tutorial games 1-2: no booth review)
 // Contracts (SETTINGS.contracts, gate contractsOn(); code: `// --- contracts` in 11-cards-trades): your head coach deal (credits, paid at the
 // season's end), staff extensions / poach alerts, player extensions. Off = AUTO.
 const CONTRACT = {
@@ -5691,7 +5691,7 @@ const ZOOM_EASE = 8;
 // b3Week = season 2's week the catch camp opens; b3Max = its in-game prompts a game; oneReach = yd past him a missed ball lands for the one-hander prompt; openYd = wide open
 const CAMP = { accK: 0.45, rangeK: 1.2,   // A4: camp pass / catch reps only: throw error x accK, max range x rangeK (ftCampPass)
   r3Wait: 1.4, waitP: 0.55, pocketT: 0.7, autoThrowT: 0.8, catchThrowMax: 3.2,   // (catchThrowMax = s after the snap a catch rep throws for him if he never lets go)
-  closeYd: 3.2, hurdleYd: [2.3, 3.5], snapS: 0.6, goS: 2.2, goMax: 4.5, skipMs: 1000, b3Week: 6, b3Max: 2, oneReach: [1.1, 2.6], openYd: 6,
+  closeYd: 3.2, hurdleYd: [2.3, 3.5], snapS: 0.6, goS: 2.2, goMax: 4.5, contS: 0.8, contHold: 1.6, skipMs: 1000, b3Week: 6, b3Max: 2, oneReach: [1.1, 2.6], openYd: 6,
   pocket: { at: 0.45, yd: 2.5, max: 5 },   // camp 1 pocket rep: s in the pocket before the stop, yd he must slide, s he has to slide and throw
   slowK: 0.25, restS: 2.4, r3Live: 0.9, catchP: 0.12,   // slowK = game speed at a rep's moment (eased in over FIELD_TUT.slowS: slow motion, never a freeze); restS = game s between reps (the check held, men jog back); r3Live = real s the third try waits at a live moment before the camp does it; catchP = share of a catch rep's flight where its board + slow motion start
   reps: { 1: ['throw', 'bullet', 'pocket', 'jump', 'low'], 2: ['run', 'truck', 'stiff'], 3: ['hurdle', 'dive', 'rush'], 4: ['one', 'yac'] }, skip: { w: 230, h: 40 } };

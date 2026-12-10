@@ -3180,6 +3180,18 @@ function aiMoveGate(c, t, dd) {
   if (!mIn && AI_MV.hd === t && AI_MV.hp === runPid) return 0;
   return (aiTkGo(t) || aiClosing(t, c, dd) > 1.5 * YD) ? (mIn ? 1 : 2) : 0;   // (1 = in reach of every move, 2 = the hurdle's window only)
 }
+// the side a computer carrier goes round the man ahead (d = the nearest unengaged man in front, within 6 yd). He keeps dodging the same man until another is
+// AI_DODGE.swap yd nearer, and keeps the side he picked for him: re-picked every step, a pursuer mirroring him or two men taking turns as the nearest
+// flipped it back and forth (a zig-zag). Within AI_DODGE.edge yd of the sideline a side toward it turns to the field for good (the band's edge flipped it too)
+const AI_DODGE = { pid: -1, m: null, s: 1, swap: 1, edge: 3 };
+function aiDodgeSide(c, d) {
+  const D = AI_DODGE, m = D.m;
+  if (D.pid !== runPid) { D.pid = runPid; D.m = d; D.s = Math.sign(c.y - d.y) || 1; }
+  else if (m !== d && !(m && !m.engaged && m.x > c.x - YD && dist(m, c) < Math.min(6 * YD, dist(d, c) + D.swap * YD))) { D.m = d; D.s = Math.sign(c.y - d.y) || 1; }
+  const out = c.y < MID ? -1 : 1;   // (the way to the near sideline)
+  if (D.s === out && toSideline(c) < D.edge * YD) D.s = -out;
+  return D.s;
+}
 function aiRun(dt) {
   const c = runner, keys = HELD.ai;   // (the computer's own held keys)
   if (clock < ai.truckUntil) keys.KeyC = true;
@@ -3190,10 +3202,10 @@ function aiRun(dt) {
   if (kickoffPlay && c.retWall != null && clock - runStart < KPRO.pt.retFollow) {   // a punt returner first heads for the called wall (yours just gets the blocks)
     keys.ArrowLeft = true; keys.KeyA = true; if (c.retWall < c.y - YD) keys.KeyW = true; else if (c.retWall > c.y + YD) keys.KeyS = true; return;
   }
-  // steering and moves are two decisions: near the line / on a designed run's lane only the steering keys are the play's, the moves are still his
-  const nearLine = c.x < los + 2 * YL, inLane = c === rb && c.lane && c.lane[c.laneLeg] && isRunPlay;
+  // steering and moves are two decisions: behind the line the steering is the play's (his play art, or the hands-off hole read), the moves are still his.
+  // Past it he steers round men himself: the play art never takes him on through the defense (a player's first key drops it too)
+  const nearLine = c.x < los + 2 * YL;
   if (nearLine) { if (c === qb && !isRunPlay && !tut && c.x >= los - YD) keys.KeyA = true; }   // (a scrambling QB keeps running through the line: no keys here let him coast and slow down)
-  else if (inLane) keys.KeyA = true;   // (a designed run follows the play art: any steering key would drop the lane)
   let ahead = null, ad = 1e9, thr = null, td = 1e9;   // (ahead = nearest unengaged man in front: the steering; thr = nearest live tackler from any side: the moves)
   for (let i = 0, n = dl.length + back7.length; i < n; i++) {
     const d = i < dl.length ? dl[i] : back7[i - dl.length]; if (!d) continue;
@@ -3201,11 +3213,11 @@ function aiRun(dt) {
     if (!d.engaged && d.x > c.x - YD && Math.abs(d.y - c.y) < 6 * YD && q < ad) { ad = q; ahead = d; }
     if (q < td && aiTkLive(d)) { td = q; thr = d; }
   }
-  if (!nearLine && !inLane) keys.ArrowLeft = true;
+  if (!nearLine) keys.ArrowLeft = true;
   let s = toSideline(c) < 3 * YD ? (c.y < MID ? 1 : -1) : 1;
   if (ahead && ad < 6 * YD) {
-    if (toSideline(c) >= 3 * YD) s = Math.sign(c.y - ahead.y) || 1;
-    if (!nearLine && !inLane) { if (s > 0) keys.KeyS = true; else keys.KeyW = true; }
+    s = aiDodgeSide(c, ahead);
+    if (!nearLine) { if (s > 0) keys.KeyS = true; else keys.KeyW = true; }
   }
   if (clock < (ai.stiffUntil || 0) && thr && lowTk(thr)) { ai.stiffUntil = 0; AI_MV.at = clock; }   // (he went low under the arm before it landed: the stiff arm was never used, so its cooldown is given back)
   const g = !tut && thr ? aiMoveGate(c, thr, td || 1) : 0;   // (moves go on a man who's really there, never at air)
@@ -3218,7 +3230,7 @@ function aiRun(dt) {
       if (mv) aiMoveDone(c, mv === 'truck' || mv === 'stiff' || !!c.action);   // (a spin / juke / hurdle on cooldown never started)
     }
   }
-  if (nearLine || inLane) return;
+  if (nearLine) return;
   // down late (or the end of the half) he takes it to the sideline to stop the clock, unless the end zone is right there
   const openLane = !defenders().some(d => !d.action && d.x > c.x - YD && d.x - c.x < 16 * YD && Math.abs(d.y - c.y) < 4.5 * YD);   // (nobody in front of him: an open path to the end zone beats the sideline, even with the clock running down)
   if (!tut && aiOff() && !openLane && c.x < FIELD - 8 * YL && clockStopWanted(game.quarter, game.secs, game.red - game.blue)) {

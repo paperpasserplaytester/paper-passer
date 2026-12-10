@@ -5172,10 +5172,10 @@ function tradeClick(pt) {
 
 // Next week's matchup: the two teams face off. PLAY starts a new game; SIM GAME plays it out in the sim box
 // (uniforms and the ball aren't wired yet).
-const SIM_GAME_BTN = { x: 1050, y: 18, w: 210, h: 62 };
+const SIM_GAME_BTN = { x: 1020, y: 18, w: 240, h: 62 };
 // ex = the exhibition version: any two teams (a SWAP button under each name), no records, nothing counts
 // SIM OFFENSE: your drives (and your special teams) are simulated and you play their drives on defense. SIM DEFENSE: their drives are simulated and you play yours.
-const SIM_ALL_BTN = { x: 1050, y: 86, w: 210, h: 46 }, SIM_O_BTN = { x: 1050, y: 138, w: 210, h: 46 }, SIM_D_BTN = { x: 1050, y: 190, w: 210, h: 46 };
+const SIM_ALL_BTN = { x: 1020, y: 86, w: 240, h: 46 }, SIM_O_BTN = { x: 1020, y: 138, w: 240, h: 46 }, SIM_D_BTN = { x: 1020, y: 190, w: 240, h: 46 };
 let simMenu = false;   // the matchup screen's SIM drop down is open
 let simMode = 'none';   // this game's sim side: 'none' | 'offense' | 'defense'
 function drawMatchup(ex = false) {

@@ -233,6 +233,7 @@ function throwBall() {
   if (bullet && !grounded && Math.random() < (slingSp >= SIDEARM.run ? SIDEARM.moving : SIDEARM.still)) { P.act.side = true; ball.z0 *= SIDEARM.low; }
   else if (dl.some(d => d.leapBat && d.action === 'jump' && Math.hypot(d.x - P.x, d.y - P.y) < THROW_LOOK.laneYd * YD)) P.act.lane = true;   // (`dist` is this function's own throw length here, a number)   // a lineman up with his hands in the lane (DL_LEAP, above): the arm drops, slung flat round him (looks only)
   else if (handLat(P) < -THROW_LOOK.cross) P.act.cross = true;   // on the move toward his off-hand side: thrown across his body (looks only)
+  ball.z = ball.z0;   // (the arc's own start (updateFlight at p = 0): a paint before the first flight step shows it at his hand, never on the turf)
   P.face = trick ? Math.sign(t.x - P.x) || P.face : throwFaceFor(P, aimX);   // (the QB faces where he meant to throw: downfield, or back for a pass aimed behind him; judged from the aim, not a miss)
   msg = (trick ? 'TRICK PLAY!  ' : '') + (bullet ? 'Bullet!  ' : '') + `To ${who(tgt)}  -  W jump  S dive  A run catch  D one hand`;
   ball.wob = false;   // (looks only: a throw hit as it leaves wobbles, hitAsHeThrows)
@@ -881,7 +882,9 @@ function catchReach(p) {
   if (g <= CATCH_PULL.hand * YD) return;
   const pull = Math.min(g - CATCH_PULL.hand * YD, CATCH_PULL.max * YD);
   p.catchPull = { dx: gx / g * pull, dy: gy / g * pull, t: clock, e: 0 };
-  if (Math.abs(gx) > 0.3 * YD) p.face = Math.sign(gx);   // (squared up to it)
+  // (a leap squares up to it: he keeps that facing in the air. On his feet he never turns: his next step runs on with it (updateCarrier / the route) and
+  // setVelocity turned him straight back, so the held ball, drawn by the game's facing, jumped to his other side for that one step)
+  if (Math.abs(gx) > 0.3 * YD && p.action === 'jump') p.face = Math.sign(gx);
 }
 // --- bobbles
 // rolled inside the catch: the ball is in his hands but not his (ball.bob, p.bob) until bobTick secures it; catchBall (yards, stats, crowd, celebrations) waits for control

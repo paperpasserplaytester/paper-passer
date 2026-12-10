@@ -2932,7 +2932,7 @@ const pclipOn = () => !!(PCLIP && rec && rec.replaying);
 function pclipStart() {
   const q = game && game.penQ; if (!q || q.clipped) return false;
   q.clipped = true;
-  if (SETTINGS.replays === 'NONE' || ONL.on || tut || !rec || rec.replaying || !rec.frames || rec.frames.length < 2 || !rec.flags || !rec.flags.length) return false;
+  if (SETTINGS.replays === 'NONE' || ONL.on || tut || pracLive() || !rec || rec.replaying || !rec.frames || rec.frames.length < 2 || !rec.flags || !rec.flags.length) return false;
   const fl = rec.flags.slice().sort((a, b) => a.t - b.t);
   PCLIP = { fl, i: 0, rt: Math.max(rec.frames[0].t, fl[0].t - REF.flagCam.lead), msg: msg, age: 0, dtR: 0, w: 0, pk: 0, sp: 1, tx: fl[0].x, ty: fl[0].y, out: null, note: null, who: q.who || null };
   startReplay(); rec.fromClick = true; rec.intro = null; rec.rewind = null; rec.rt = PCLIP.rt; rec.idx = 0;
@@ -3219,7 +3219,7 @@ function stuntResolve(L) {
 
 // The QB can make a rusher miss in the pocket: a well-timed juke or spin, or a stiff arm (Q held).
 // the pocket QB's stiff arm (Q held): never mid-throw, and only with his off arm (the ball is in his throwing hand: a rusher on that side gets no arm)
-const qbStiffOK = r => !!qb.stiff && !qb.cock && qb.action !== 'throw' && dist(r, qb) <= STIFF_RANGE && (Math.sign(r.y - qb.y) || 1) !== (qb.face || 1) * (qb.lefty ? -1 : 1);
+const qbStiffOK = r => !!qb.stiff && qb.action !== 'throw' && dist(r, qb) <= STIFF_RANGE && (pcrTutSure() || (!qb.cock && (Math.sign(r.y - qb.y) || 1) !== (qb.face || 1) * (qb.lefty ? -1 : 1)));   // (a sure rep: either side, mid-drag too)
 function escapeSack(r) {
   if (abilOn(r, 'containRules') && (qb.y - MID) * (r.y - MID) > 0 && !(clock - (r.missedQB || -9) < 1)) return false;   // (Contain Rules: the QB never escapes his side)
   if (clock - (r.missedQB || -9) < 1) return true;   // already beaten, still recovering
@@ -3229,6 +3229,7 @@ function escapeSack(r) {
   if (qbStiffOK(r)) { const tk = stiffArm(qb, r); if (tk || (qb.stiffLock && qb.stiffLock.d === r)) return true; }   // (the carrier's stiff arm: its odds, hold-off and looks; a tackle out of it is the sack)
   const moves = rm(qb, 'spd', 'moves') / (rm(r, 'spd', 'moveResist') * rm(r, 'str', 0.09));
   const chance = Math.min(0.9, Math.max(juked ? 0.55 * moves : 0, spun ? 0.5 * moves : 0) / rm(r, 'tck', 'tackle') * rm(qb, 'awr', A5.qb.pocket) * pcrPerkK(qb, 'qbRun'));   // (awareness: he feels the rush and slips it)
+  if (pcrTutSure() && !(juked || spun)) return true;   // (a Career rep that teaches a move: the rusher never sacks him, the move beats him when he does it)
   if (!((juked || spun) && pcrTutSure()) && (!chance || Math.random() >= chance)) return false;   // (a Career camp rep that teaches the move: it always works)
   r.missedQB = clock; qb.escapedAt = clock; xfEvent(qb.src, 'escape');
   for (const d of back7) if (!d.action) d.slow = Math.max(d.slow || 0, ESCAPE.slow);   // (a broken play: the coverage breaks down behind him, so the shot downfield is there)
@@ -4961,6 +4962,7 @@ function saWon(c, d, margin) {
   d.tackling = false; d.resolved = true;
   const out = tut ? (Math.random() < STIFF.fall ? 'down' : 'stagger') : saOutcome(c, d, margin), style = REEL_ST[SA_REEL[out]] ? SA_REEL[out] : 'stiffShove';
   const ico = missReel(c, d, 'stiff', style);
+  if (c === qb) d.missedQB = clock;   // (a rusher the QB stiff-armed is beaten, like a juked / spun one: escapeSack lets him go while he recovers)
   if (!ico) popup(c, 'STIFF ARM', '#ffd94a');   // (steam off the carrier's helmet)
   if (out === 'stagger' || out === 'spinOut') { d.slow = Math.max(d.slow || 0, STIFF.stagger); d.stiffed = clock; }
   if (out === 'slideOff' && d.act && d.act.style === 'saSlideOff') { d.act.shoe = 1; SA_SHOE.set(d, c); }   // (his lunge at the ankles late in the reel: saShoeTry from updateReel; the runner is kept off the taped act)
@@ -5020,10 +5022,10 @@ function stiffArm(c, d) {
   const pw = stiffPower(c, d);   // (strength and weight: a stronger, heavier runner holds him off longer and keeps moving; a weaker one is nearly stopped)
   const len = lo + Math.random() ** (STIFF.skew / Math.max(0.4, pw)) * (hi - lo);
   const slow = Math.max(STIFF.slowMin, Math.min(STIFF.slowMax, STIFF.slow * pw));
-  c.stiffLock = { d, until: clock + Math.max(STIFF.minHold, Math.min(hi, len)), win: stiffOdds(c, d, sk), slow, rip: STIFF.rip * 0.4 * rm(d, 'tck', 'tackle') / Math.max(0.4, pw), grip: 0.5, t: clock, t0: clock, noTug: !!tut, ang, k: sk };
+  c.stiffLock = { d, until: clock + Math.max(STIFF.minHold, Math.min(hi, len)), win: stiffOdds(c, d, sk), slow, rip: STIFF.rip * 0.4 * rm(d, 'tck', 'tackle') / Math.max(0.4, pw), grip: 0.5, t: clock, t0: clock, noTug: !!tut || (c.team === 'off' && pcrTutSure()), ang, k: sk };
   d.stiffBy = c;
   if (typeof saPick === 'function') saPick(c, d, ang);   // (the look: 07)
-  if (tut && c.team === 'off') c.stiffLock.rip = 0;   // (the tutorial's stiff arm always lands: he never tears it away)
+  if ((tut || pcrTutSure()) && c.team === 'off') c.stiffLock.rip = 0;   // (the tutorial's / a Career move rep's stiff arm always lands: he never tears it away)
   d.action = null; d.act = null; d.tackling = false; d.resolved = true; d.hitStick = false;
   stiffSfx(); if (tut) tutEvent('stiff');   // (no callout yet: the steam icon only goes up if the stiff arm wins, in shoveOff; the tutorial step still counts the arm)
   return false;
@@ -5049,10 +5051,10 @@ function updateStiffLock(c) {
   const tug = stiffTug(L, held, dt);
   if (tug < 0) { c.stiffLock = null; d.stiffBy = null; d.engaged = false; d.reach = false; msg = 'Arm torn away'; tackleCarrier(c, saLost(c, d)); return true; }
   if (tug > 0) { c.stiffLock = null; d.stiffBy = null; d.engaged = false; d.reach = false; return shoveOff(c, d, 1); }
-  const winNow = tut && c.team === 'off' ? 1 : Math.min(STIFF.capLong, L.win * (1 + STIFF.grow * held));   // (prolonged contact: the shove gets likelier the longer he holds him off)
+  const sure = (tut || pcrTutSure()) && c.team === 'off', winNow = sure ? 1 : Math.min(STIFF.capLong, L.win * (1 + STIFF.grow * held));   // (prolonged contact: the shove gets likelier the longer he holds him off)
   if (clock >= L.until || ((!c.stiff || c.action) && held >= STIFF.minHold) || (c.action && c.action !== 'stiff' && held >= STIFF.minHold * 0.6)) {   // (a juke / dive mid-hold no longer lets go on the spot: he fights it first)
     c.stiffLock = null; d.stiffBy = null; d.engaged = false; d.reach = false;
-    return shoveOff(c, d, winNow * (clock >= L.until || held >= STIFF.minHold / mvWinK(c) ? 1 : STIFF.early));   // (MOVE TIMING WINDOW: the PLAYER's full-strength hold comes sooner on easy)   // let go early: worse odds
+    return shoveOff(c, d, winNow * (sure || clock >= L.until || held >= STIFF.minHold / mvWinK(c) ? 1 : STIFF.early));   // (MOVE TIMING WINDOW: the PLAYER's full-strength hold comes sooner on easy)   // let go early: worse odds
   }
   return false;
 }

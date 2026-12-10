@@ -751,7 +751,7 @@ function ftRR(x, y, w, h, r) { wsdRR(x, y, w, h, r); }   // (the workshop desk's
 function ftDbl(t) { const ph = (t * 1.1) % 1; return ph < 0.3 ? Math.sin(ph / 0.15 * Math.PI) ** 2 : 0; }   // (two quick bumps a second = double tap)
 function ftKeysDraw(cx, cy) {   // the keycaps: lit while held, pulsing for the live cue, green once the move lands
   const B = FIELD_TUT.board, K = B.cap, n = FT.ch ? 1 : (FT.keys ? FT.keys.length : 0); if (!n) return;
-  const mc = FT.ch === 'V' && FT.sf === 'bullet' && !coldTouch(), tot = n * K + (n - 1) * B.gap + (mc ? B.gap + 84 : 0), pul = FT.sf === 'juke' ? 1 + 0.16 * ftDbl(FT.t) : FT.live ? 1 + 0.1 * Math.sin(FT.t * B.pulse * 2) : 1, ok = FT.chk > 0 && FT.chkF === FT.bf;
+  const mc = FT.ch === 'V' && /bullet/.test(FT.step || '') && !coldTouch(), tot = n * K + (n - 1) * B.gap + (mc ? B.gap + 84 : 0), pul = FT.sf === 'juke' ? 1 + 0.16 * ftDbl(FT.t) : FT.live ? 1 + 0.1 * Math.sin(FT.t * B.pulse * 2) : 1, ok = FT.chk > 0 && FT.chkF === FT.bf;
   for (let i = 0; i < n; i++) {
     const code = FT.ch ? ftChCode(FT.ch) : FT.keys[i], ch = FT.ch || FT_KEYCH[code] || '?';
     const lit = !!(keys[code] || dkeys[code]) || (FT.kpC === code && ftSince(FT.kpT) < 0.3), dn = lit ? 3 : 0;
@@ -762,7 +762,7 @@ function ftKeysDraw(cx, cy) {   // the keycaps: lit while held, pulsing for the 
     ctx.fillStyle = '#2a2418'; ctx.font = ftCapFont(K); ctx.textAlign = 'center'; ctx.textBaseline = 'middle'; ctx.fillText(ch, 0, dn + 1);
     ctx.restore();
   }
-  if (mc) cDevice(cx + tot / 2 - 40, cy, false);   // (the right button does it too: the mouse beside the V)
+  if (mc) cMouseRight(cx + tot / 2 - 40, cy, 1, FT.t);   // (the right button does it too: the mouse beside the V, its right button lit; every bullet lesson: the field tutorial's, the camp rep's, the reminder)
   if (ok) ftCheckMark(cx + tot / 2 + 24, cy, 1);
   ftLabel(FT.reh ? 'TRY IT' : FT.lab, cx, cy + K / 2 + 18);
 }
@@ -948,7 +948,7 @@ function ghostDraw(id, t) {   // one frame of the demo (screen space, world spot
       if (!lite) ghBodyDraw(rx, ry);
       if (u < 0.12) ghRing(qx, qy, 6 + u * 160);
       if (u < 0.42 && e > 0) { ctx.setLineDash(GH_DOT); ctx.beginPath(); ctx.moveTo(qx, qy); ctx.lineTo(qx + (rx - qx) * e, qy + (ry - qy) * e); ctx.stroke(); ctx.setLineDash(GH_DASH); }
-      if (bul && u > 0.28 && u < 0.42) { if (coldTouch()) ghRing(hx - uy * 50, hy + ux * 50, 6 + (u - 0.28) * 120); else ghCap(hx, hy - 46, 'V', true); }
+      if (bul && u > 0.28 && u < 0.42) { if (coldTouch()) ghRing(hx - uy * 50, hy + ux * 50, 6 + (u - 0.28) * 120); else { ghCap(hx - 26, hy - 46, 'V', true); cMouseRight(hx + 30, hy - 46, 0.7, t); } }   // (laptop: V, or the mouse's right button)
       if (u < 0.5) ghHand(hx, hy, u > 0.06 && u < 0.4);
       const s = Math.min(1, Math.max(0, (u - 0.4) / (bul ? 0.18 : 0.35)));
       if (s > 0) {
@@ -968,13 +968,22 @@ function ghostDraw(id, t) {   // one frame of the demo (screen space, world spot
       const e = Math.min(1, Math.max(0, (u - 0.2) / 0.5));
       if (e > 0) { ctx.beginPath(); ctx.moveTo(qx, qy); const k1 = Math.min(1, e * 2); ctx.lineTo(qx + (bx - qx) * k1, qy + (by - qy) * k1); let tx = qx + (bx - qx) * k1, ty = qy + (by - qy) * k1;
         if (e > 0.5) { const k2 = (e - 0.5) * 2; tx = bx + (ex - bx) * k2; ty = by + (ey - by) * k2; ctx.lineTo(tx, ty); } ctx.stroke(); if (e > 0.5) ghHead(bx, by, tx, ty); }
-    } else if (kind === 'scram') {   // (the QB's way out: drag behind him, then away from the rusher and past the line)
-      const E = dl[0], sd = E ? (Math.sign(qb.y - E.y) || 1) : 1;
-      ghP(qb.x, qb.y); const qx = GD.x, qy = GD.y; ghP(qb.x - 2.5 * YL, qb.y); const hx = GD.x, hy = GD.y; ghP(los + 4 * YL, qb.y + sd * 3 * YD); const ex = GD.x, ey = GD.y;
-      const a = Math.min(1, u / 0.3), e = Math.min(1, Math.max(0, (u - 0.3) / 0.45));
-      if (u < 0.12) ghRing(qx, qy, 6 + u * 160);
-      if (u < 0.8) ghHand(qx + (hx - qx) * a, qy + (hy - qy) * a, u > 0.05 && u < 0.75);
-      if (e > 0) { ctx.beginPath(); ctx.moveTo(qx, qy); const tx = qx + (ex - qx) * e, ty = qy + (ey - qy) * e; ctx.lineTo(tx, ty); ctx.stroke(); ghHead(qx, qy, tx, ty); }
+    } else if (kind === 'scram') {   // (the QB's two ways out: first half = drag behind him to tuck it, then away from the rusher; second half = run straight across the line)
+      const E = dl[0], sd = E ? (Math.sign(qb.y - E.y) || 1) : 1, v = u < 0.5 ? u * 2 : (u - 0.5) * 2;
+      ghP(qb.x, qb.y); const qx = GD.x, qy = GD.y;
+      if (v < 0.12) ghRing(qx, qy, 6 + v * 160);
+      if (u < 0.5) {
+        ghP(qb.x - 2.5 * YL, qb.y); const hx = GD.x, hy = GD.y; ghP(los + 4 * YL, qb.y + sd * 3 * YD); const ex = GD.x, ey = GD.y;
+        const a = Math.min(1, v / 0.3), e = Math.min(1, Math.max(0, (v - 0.3) / 0.45));
+        if (v < 0.8) ghHand(qx + (hx - qx) * a, qy + (hy - qy) * a, v > 0.05 && v < 0.75);
+        if (e > 0) { ctx.beginPath(); ctx.moveTo(qx, qy); const tx = qx + (ex - qx) * e, ty = qy + (ey - qy) * e; ctx.lineTo(tx, ty); ctx.stroke(); ghHead(qx, qy, tx, ty); }
+      } else {
+        ghP(los, qb.y - 7 * YD); const lx0 = GD.x, ly0 = GD.y; ghP(los, qb.y + 7 * YD); const lx1 = GD.x, ly1 = GD.y;
+        ctx.setLineDash(GH_NONE); ctx.lineWidth = 4; ctx.beginPath(); ctx.moveTo(lx0, ly0); ctx.lineTo(lx1, ly1); ctx.stroke(); ctx.lineWidth = 2.5; ctx.setLineDash(GH_DASH);
+        ghP(los + 4 * YL, qb.y + sd * 1.5 * YD); const ex = GD.x, ey = GD.y, e = Math.min(1, Math.max(0, (v - 0.1) / 0.6)), tx = qx + (ex - qx) * e, ty = qy + (ey - qy) * e;
+        if (e > 0) { ctx.beginPath(); ctx.moveTo(qx, qy); ctx.lineTo(tx, ty); ctx.stroke(); ghHead(qx, qy, tx, ty); }
+        if (!coldTouch() && v > 0.05 && v < 0.85) ghCap(qx, qy - 52, MIRROR > 0 ? 'D' : 'A', true);   // (laptop: run with it)
+      }
     } else if (kind === 'los') {   // (throw only from behind the line: a throw from behind it = check, then past the line he runs and a throw = crossed out)
       ghP(los, qb.y - 7 * YD); const lx0 = GD.x, ly0 = GD.y; ghP(los, qb.y + 7 * YD); const lx1 = GD.x, ly1 = GD.y;
       ctx.setLineDash(GH_NONE); ctx.lineWidth = 4; ctx.beginPath(); ctx.moveTo(lx0, ly0); ctx.lineTo(lx1, ly1); ctx.stroke(); ctx.lineWidth = 2.5; ctx.setLineDash(GH_DASH);
@@ -1301,6 +1310,7 @@ function campTick(dt) {   // (ftTick, every game step of a camp)
   C.slo = Math.max(0, Math.min(1, C.slo + (C.sl ? 1 : -1) * rd / Math.max(0.05, FIELD_TUT.slowS)));   // (slow motion eased in / out, never a freeze)
   if (C.sk && uiNow() - C.sk >= CAMP.skipMs) { C.sk = 0; campSkipAll(); return; }
   if (PDR.wait > 0) { C.sl = false; return; }
+  if (C.ph !== 'go') C.okT = null;   // (okT: when this rep's click to move on opened, for the reminder)
   const auto = C.tries >= 3;
   if (C.ph === 'snap') {
     if (R.set === 'rush') { if (state !== 'pre') { C.ph = 'live'; C.t = 0; } return; }   // (the computer snaps on defense)
@@ -1335,7 +1345,8 @@ function campTick(dt) {   // (ftTick, every game step of a camp)
   campNoteOff(C.hit);   // ('go': the move's result plays out)
   if (C.auto && C.id === 'pocket' && C.slid && (state === 'pocket' || state === 'drop')) { heldClear('ai'); campThrow(true); }   // (third try: slid, now the camp throws)
   if (C.id === 'pocket' && !C.hit && C.t <= CAMP.pocket.max) return;   // (time to slide and throw)
-  if (C.skipGo || C.t > (C.hit ? CAMP.goS : CAMP.goMax)) pracDrillRep('Camp', los, '', { camp: 1 });
+  if (C.okT == null && (C.hit || state === 'done')) C.okT = C.t;   // (the rep is decided: a click moves on from here; CLICK TO CONTINUE shows CAMP.contS later and stays CAMP.contHold s before it moves on by itself)
+  if (C.skipGo || C.t > Math.max(C.hit ? CAMP.goS : CAMP.goMax, C.okT != null ? C.okT + CAMP.contS + CAMP.contHold : 0)) pracDrillRep('Camp', los, '', { camp: 1 });
 }
 function campNoteOff(ok) { if (FT.vis && ok) ftCheck('camp'); FT.vis = false; }   // (a done rep's note gets its green check, flies and folds away; a miss just closes)
 function ftDoneRun() { const F = LEAGUE.ft; if (F && F.done && !F.done.run) { F.done.run = 1; ftLog('camp: run lesson done'); } }   // (the camp's run rep = the run lesson)
@@ -1343,7 +1354,7 @@ const CAMP_RUN_YL = 1.5;   // (the run rep: yards past the line that count as a 
 function campScore(id) {   // (the drill's score, from pracDrillRep) a done move ends the drill; a miss runs the same rep again
   const C = CAMPR, P = PDR; if (!C || !P) return 0;
   const ok = C.hit || C.tries >= 3; campNoteOff(ok);
-  if (ok) { campOf(LEAGUE.ft).done[id] = 1; P.rep = P.drills[P.di].reps - 1; ftToast('Got it!'); }
+  if (ok) { campOf(LEAGUE.ft).done[id] = 1; P.rep = P.drills[P.di].reps - 1; ftToast(id === 'pocket' ? 'Got it! Nobody open? Aim out of bounds to throw it away' : 'Got it!'); }   // (the pocket rep: the way out when nobody's open)
   else ftToast(C.tries >= 2 ? 'One more: the coach will help' : 'Again: watch the board');
   ftLog('camp ' + id + (ok ? ' done' : ' missed') + ' (try ' + C.tries + ')');
   return ok ? 1 : 0;
@@ -1378,6 +1389,7 @@ function campDraw() {   // (ftDraw) the HOLD TO SKIP tab: fills while held
   if (k > 0) { ctx.fillStyle = 'rgba(46,160,67,0.45)'; ftRR(B.x, B.y, B.w * k, B.h, 8); ctx.fill(); }
   ctx.strokeStyle = '#2a2418'; ctx.lineWidth = 1.5; ftRR(B.x, B.y, B.w, B.h, 8); ctx.stroke();
   ctx.fillStyle = '#2a2418'; ctx.font = 'bold 15px monospace'; ctx.textAlign = 'center'; ctx.textBaseline = 'middle'; ctx.fillText('HOLD TO SKIP CAMP', B.x + B.w / 2, B.y + B.h / 2 + 1); ctx.restore();
+  if (CAMPR.ph === 'go' && CAMPR.okT != null && CAMPR.t - CAMPR.okT > CAMP.contS && !(PDR.wait > 0)) contHintDraw();   // (a reminder a beat after the click opens: the same look as a game's)
 }
 function campTap(p) { const B = campSkipRect(); if (p.x < B.x || p.x > B.x + B.w || p.y < B.y || p.y > B.y + B.h) return false; CAMPR.sk = uiNow(); return true; }
 for (const ev of ['pointerup', 'pointercancel', 'lostpointercapture', 'touchend', 'touchcancel', 'blur']) window.addEventListener(ev, () => { if (CAMPR) CAMPR.sk = 0; }, true);   // (every end path lets go of the hold)
@@ -3134,6 +3146,8 @@ function onKeyDown(e) {
       else lastTap[e.code] = now;
     }
   } else if (state === 'kickoff') {
+    // A (forward) while a punt is in the air: let it go: he steps away upfield and nobody on the return team touches it (it bounces to a touchback, out of bounds, or is downed)
+    if ((e.code === 'KeyA' || e.code === 'ArrowLeft') && kickoff && kickoff.phase === 'flight' && kickoff.punt && !kickoff.fair && !kickoff.letGo && !aiOff()) { kickoff.letGo = true; popup(rb, 'LET IT GO', '#7fe3ff'); }
     // D (back) while the kick is coming down in the end zone: take a knee on the catch (touchback)
     if ((e.code === 'KeyD' || e.code === 'ArrowRight') && kickoff && kickoff.phase === 'flight' && kickoff.punt && !kickoff.fair && kickoff.flight.tx > 0 && ftLet('fair')) {   // a punt coming down in the field: D (back) signals a fair catch (no return, nobody can touch him)
       kickoff.fair = true; rb.fairSig = true;

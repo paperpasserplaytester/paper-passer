@@ -743,6 +743,9 @@ function ooSetup() {
   } else if (m === 'wrRun') {   // (a Career receiver's run play: his QB, the back, him and the corner on him; he blocks)
     const r = oo.man = (oo.who && oo.who()) || recs[0];
     oo.bench.push(...dl, ...ols, ...recs.filter(o => o !== r), ...lone(D)); r.teBlock = false; manOn(r);
+  } else if (m === 'qbRush' && oo.bare) {   // (a Career QB's scramble rep: only the free rusher off the edge, nobody to throw to: he runs it)
+    const E = dl[0]; oo.man = null; oo.open = true; oo.route = null;
+    oo.bench.push(...dl.filter(d => d !== E), ...ols, rb, ...recs, ...lone(E));
   } else if (m === 'qbRush') {   // (a Career QB's pocket rep: one receiver with a corner on him, one free rusher off the edge)
     const r = oo.man = recs.find(o => o.pos === 'WR') || recs[0], E = dl[0];
     oo.bench.push(...dl.filter(d => d !== E), ...ols, rb, ...recs.filter(o => o !== r), ...lone(D, E)); r.teBlock = false; if (oo.open) oo.bench.push(D); else manOn(r);   // (open: no corner, the receiver runs free)
@@ -1045,9 +1048,9 @@ function oneVOneClick(p) {
   if (inBtn(p, MENU_NEXT)) { ovPlay(); return; }
   if (SETTINGS.weather !== false && inBtn(p, OV_WX_BTN)) { wxPickNext(); return; }
   const k = OV_KIND_BTNS.findIndex(b => inBtn(p, b));
-  if (k >= 0) { if (k !== OV.kind) { startCrumple(); OV.kind = k; ['off', 'def'].forEach(ovRandom); } return; }   // (a new matchup: the page crumples, new men at those spots)
+  if (k >= 0) { if (k !== OV.kind) { OV.kind = k; ['off', 'def'].forEach(ovRandom); } return; }   // (a new matchup on the same page: a plain button press, new men at those spots)
   const c = OV_CTL_BTNS.findIndex(b => inBtn(p, b));
-  if (c >= 0) { if (c !== OV.ctl) startCrumple(); OV.ctl = c; return; }
+  if (c >= 0) { OV.ctl = c; return; }
   const slots = ovSlots(), s = slots.find(s => inBtn(p, ovCard(s, slots.length)));
   if (s) { OV.slot = s; teamPick = 'oo:' + s; pickConf = 'AFC'; }
 }
@@ -4500,7 +4503,7 @@ function drawTour() {
   // the sticky note, sized to its line, goes wherever it covers the least of what is lit up (and the hand), as near the target as it can
   const B = TOUR_BOX, Z = tourSz(), more = tour.more && st.more, locked = tourLocked(), doing = tourDo(st);
   const L = tourLayout(st, more, doing || st.need ? Z.turnW : 0), { fs, lh, lines, bw, bh, picH, btnRow } = L, headH = Z.head;
-  let hs = tourHandSpot(rects, pad); if (st.drag && hs) { const d = st.drag(), k = Math.min(1, (now % TOUR_DRAG.loop) / TOUR_DRAG.move), e = k * k * (3 - 2 * k), x = d[0] + (d[2] - d[0]) * e, y = d[1] + (d[3] - d[1]) * e; hs = { x, y, up: true, box: { x: x - 30, y, w: 70, h: Z.hand } }; }   // (a drag step: the hand moves along its path)
+  let hs = tourHandSpot(rects, pad); if (st.drag && hs) { const d = st.drag(), k = Math.min(1, (now % TOUR_DRAG.loop) / TOUR_DRAG.move), e = k * k * (3 - 2 * k), x = d[0] + (d[2] - d[0]) * e, y = d[1] + (d[3] - d[1]) * e; hs = { x, y, up: true, box: { x: Math.min(d[0], d[2]) - 30, y: Math.min(d[1], d[3]), w: Math.abs(d[2] - d[0]) + 70, h: Math.abs(d[3] - d[1]) + Z.hand } }; }   // (a drag step: the hand moves along its path; the note keeps off the whole path, so it is placed once, not again every frame as the hand moves)
   const avoid = hs || st.keep ? rects.concat(hs ? [hs.box] : [], st.keep || []) : rects;
   const tx = rects[0] ? rects[0].x + rects[0].w / 2 : W / 2, ty = rects[0] ? rects[0].y + rects[0].h / 2 : H / 2;
   let key = bw + ',' + bh; for (let i = 0; i < avoid.length; i++) { const r = avoid[i]; key += ',' + (r.x | 0) + ',' + (r.y | 0) + ',' + (r.w | 0) + ',' + (r.h | 0); }

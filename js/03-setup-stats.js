@@ -410,7 +410,7 @@ function announceHalf() { if (game.halfSeen) return; endWhistle(true); if (simGa
   halfGo = false; halfT0 = halfLeave = 0; }   // (drawTurnoverBanner shows HALFTIME once the other banners are done)
 // the final whistle: the horn sounds; a live game then shows the last play's replay with FINISH GAME over it
 function endGame() { choreFlush('endGame'); game.over = true; endWhistle(true); crowdFinal(); celebGameEnd(); try { postDecider(); } catch (e) { console.warn('Post decider', e); } setTimeout(() => { if (game.over && !(hl && hl.mode === 'half' && !hl.bg)) annClear(true); }, 4000); }   // (the announcers' baked canvases go once the last line has had its say)   // (the winners celebrate before the result screen: see celebrations)
-const finalReplay = () => game.over && !results && state === 'done' && !ONL.on;
+const finalReplay = () => game.over && !results && state === 'done' && !ONL.on && !pracLive();   // (practice, drills, reps, camps: no automatic replays, only the pause menu's)
 let tossWinner = null;   // who receives the opening kickoff ('BLUE' = you, 'RED' = them): rolled when the matchup screen comes up, so it's known before the game starts
 let tossUntil = 0;   // performance.now() ms until the opening coin toss is decided: nobody is drawn on the field before that
 const tossing = () => !tut && performance.now() < tossUntil;

@@ -394,6 +394,16 @@ function coldLogo(kind, cx, cy, s) {   // s = its height px
 // The device decides the picture (coldTouch): a finger taps and drags on a phone; on a laptop an arrow cursor does it, with a little mouse and trackpad
 // beside the label whose button lights up for as long as it is held down.
 function coldKeyCaps(L) { let s = ''; for (let i = 0; i < L.length; i++) s += String(L[i]).replace(/^Key|^Digit|^Arrow/, '').toUpperCase(); return s; }   // (a key list as its keycaps print, run together: WASD)
+// a mouse with its RIGHT button lit and pulsing (the bullet's other input), centred on (x, y) at scale k; t = the prompt's clock (pulses with the V cap)
+function cMouseRight(x, y, k, t) {
+  const pulse = 0.6 + 0.4 * Math.sin(t * 7), lit = `rgba(255,${222 + 20 * pulse | 0},70,1)`, paper = darkOn() ? '#4a4d57' : '#fffdf4';
+  ctx.save(); ctx.translate(x, y); ctx.scale(k, k);
+  cShape(cRound(-17, -26, 34, 52, 15), paper, 633, { w: 2 });
+  cShape([[1, -5], [1, -25], ...cEll(6, -14, 10, 11, 5, -Math.PI / 2, 0), [16, -5]], lit, 634, { ink: null });
+  cLine([[0, -26], [0, -5]], cInk(), 1.6, 635); cLine([[-17, -5], [17, -5]], cInk(), 1.6, 636);
+  ctx.save(); ctx.globalAlpha *= 1 - (t * 1.2) % 1; cLine(cEll(9, -15, 10 + 16 * ((t * 1.2) % 1), 10 + 16 * ((t * 1.2) % 1), 14), '#ffd94a', 2, 637, 1, true); ctx.restore();
+  ctx.restore();
+}
 function coldPrompt(kind, target, opts = {}) {
   const t = opts.t || 0, H_ = COLD.hand, big = 1 + 0.25 * (opts.big || 0) * (0.6 + 0.4 * Math.sin(t * 9)), x = target.x, y = target.y, touch = coldTouch();
   ctx.save();
@@ -427,17 +437,12 @@ function coldPrompt(kind, target, opts = {}) {
     cHand(x + Math.cos(a1) * R, y + Math.sin(a1) * R, 0.92 * big);
     ly = y + R + 96;
   } else if (kind === 'bullet') {   // (laptop) the V keycap, or a mouse with its RIGHT button lit, pulsing together
-    const K = COLD.keycap * big, pulse = 0.6 + 0.4 * Math.sin(t * 7), kx = x - K - 40, ky = y - K / 2, lit = `rgba(255,${222 + 20 * pulse | 0},70,1)`, paper = darkOn() ? '#4a4d57' : '#fffdf4';
+    const K = COLD.keycap * big, pulse = 0.6 + 0.4 * Math.sin(t * 7), kx = x - K - 40, ky = y - K / 2, lit = `rgba(255,${222 + 20 * pulse | 0},70,1)`;
     cShape(cRound(kx + 3, ky + 5, K, K, 9), 'rgba(40,50,90,0.2)', 630, { ink: null });
     cShape(cRound(kx, ky - 2 * pulse, K, K, 9), lit, 632, { w: 2.8 });
     cText('V', kx + K / 2, ky + K / 2 - 2 * pulse, K * 0.55, cInk(), { align: 'center', seed: 86 });
     cText('or', x, y, 20, '#fffdf4', { align: 'center', seed: 87 });
-    ctx.save(); ctx.translate(x + 52, y); ctx.scale(1.25 * big, 1.25 * big);
-    cShape(cRound(-17, -26, 34, 52, 15), paper, 633, { w: 2 });
-    cShape([[1, -5], [1, -25], ...cEll(6, -14, 10, 11, 5, -Math.PI / 2, 0), [16, -5]], lit, 634, { ink: null });
-    cLine([[0, -26], [0, -5]], cInk(), 1.6, 635); cLine([[-17, -5], [17, -5]], cInk(), 1.6, 636);
-    ctx.save(); ctx.globalAlpha *= 1 - (t * 1.2) % 1; cLine(cEll(9, -15, 10 + 16 * ((t * 1.2) % 1), 10 + 16 * ((t * 1.2) % 1), 14), '#ffd94a', 2, 637, 1, true); ctx.restore();
-    ctx.restore();
+    cMouseRight(x + 52, y, 1.25 * big, t);
     ly = y + K / 2 + 44;
   } else if (kind === 'swipe') {
     const T = H_.swipe + 0.75, u = t % T, dir = opts.dir === 'down' ? 1 : -1, k = cOut(u / H_.swipe), len = 120, yy = y - dir * len / 2 + dir * len * k;

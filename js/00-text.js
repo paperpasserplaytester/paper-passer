@@ -1113,7 +1113,11 @@ const CHANGELOG = [
       "A defender in reach plays it: a swat from in front, a punch from behind.",
       "A ball that gets away pops off his hands and he stumbles after it.",
       "Nobody grabs a dead ball until it stops bouncing: no more ball vanishing from his hands.",
-      "A defender a step away can no longer knock the ball out of a receiver's hands: the ball stopped jumping to the DB."]],
+      "A defender a step away can no longer knock the ball out of a receiver's hands: the ball stopped jumping to the DB.",
+      "The ball no longer flicks to the other side of a receiver as he catches it, or onto the turf as it is thrown.",
+      "Officials and the sideline crew turn and change poses smoothly: no more snapping arms, or the ball jumping in an official's hand.",
+      "Sim buttons are wider so every label fits; the sim board's say OFFENSE and DEFENSE. Pickers that stay on the same page press like buttons, no page turn.",
+      "Punt returns: A lets the ball go: he steps away and it bounces to a touchback, out of bounds, or is downed."]],
     ["TUTORIAL AND MENU FIXES", [
       "No more 0 YDS after every Career practice rep.",
       "QB practice shows it: throw from behind the line, or run past it.",
@@ -1123,7 +1127,7 @@ const CHANGELOG = [
     ["CAREER PRACTICE FIXES", [
       "The back never splits out on a rep built around him: the hand-off and run reps always work.",
       "Your defensive back is always on the field in college, in practice and key drives.",
-      "Practice notes wait for the camera, then stay off you, your man and whoever is ringed. A note always shows.",
+      "Practice notes stay put: each one is placed once when it shows and never slides with the camera or jumps. Tour notes stay still while the hand moves.",
       "Spin, juke and hurdle reps give you room to make the move. Reads and low balls are thrown on time.",
       "Pick your position during the new player tour. The body page tour runs the first time too.",
       "Throw lessons only pass on a throw. The push-off counts only when the ball is close.",
@@ -1131,6 +1135,13 @@ const CHANGELOG = [
       "Key drives: SIM DRIVE in the pause menu, no extra point after a touchdown, the drive's result line before practice.",
       "A defensive back's tackle rep whistles AGAIN once the runner is past him.",
       "Clearer notes: bullets name V, the scramble and touch notes say what to do, and one-step notes show only DONE.",
+      "Every bullet lesson on a laptop shows the V key and the mouse's right button.",
+      "The scramble rep is just you and the rusher, and its demo shows both ways out: throw it behind you, or run past the line.",
+      "A break-tackle rep as the QB always works and the rusher can never sack you. A rusher you stiff-arm stays beaten in games too.",
+      "No throw after the spin-away rep: the backfield juke is next.",
+      "No crowd at all in practice, drills, reps and camps, interceptions included. No automatic replays or REPLAY button there or in Career: the pause menu's replay still works.",
+      "Camps show CLICK TO CONTINUE a moment after you can move on. The pocket rep ends with the throw-away tip.",
+      "LEAGUE sits beside NEXT on the new player page. The front-view player is sharp and his number reads the right way round.",
     ]],
     ["CAREER CAMPS, COMBINE AND COLLEGE", [
       "Camp reps teach a break-tackle move with a move that always works. The free rusher stays down once you beat him, then you throw it in slow motion.",
@@ -1153,6 +1164,7 @@ const CHANGELOG = [
       "A ball thrown to you lands on a pencil X. Steer at it and you get a little help, more on easier settings.",
       "Your block stays on the man the play gave you, until you clearly choose another.",
       "Grading gets tougher on harder difficulty. Your coach's card tells you when.",
+      "Computer running backs follow the play to the line, then run around tacklers instead of straight through them, and pick a side instead of zig-zagging.",
     ]],
     ["CAREER POSITION BATTLES", [
       "A position battle now gets its own card: both of you face to face, the job on the line and why the coach called it.",
