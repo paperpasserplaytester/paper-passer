@@ -712,7 +712,7 @@ function qsAimNow() {   // this frame's reticle (cached per step)
   return on;
 }
 function bptConvert(r) {   // a man who pointed and was right: his hot route (slant / hitch / fade by leverage); the back picks the man up
-  const d = back7[r.bpI]; if (!d || pracLive()) return;
+  const d = back7[r.bpI]; if (!d || pracLive() || pcrTutLive()) return;
   if (r === rb) { if (!pcrQbOn()) { rb.passBlock = true; rb.protect = true; rb.assign = d; } return; }   // (a Career QB: only the player checks the back)
   const s = sides.find(q => q.recs.includes(r)); if (!s) return;
   const inside = Math.abs(d.y - MID) < Math.abs(r.y - MID);
@@ -974,6 +974,7 @@ function wrCapTop(r, jammed, fighting) {
 function updateReceiver(r, dt) {
   if (state !== 'flight') { r.missK = null; r.settling = false; }
   if (r.action) return updateAction(r, dt);
+  if (r.ahP !== runPid) { r.ahP = runPid; r.ahx = r.vx; r.ahy = r.vy; } else { const k = Math.min(1, dt / AI_LEAD2.headS); r.ahx += (r.vx - r.ahx) * k; r.ahy += (r.vy - r.ahy) * k; }   // (his heading over the last AI_LEAD2.headS s: aiLead2 off his route)
   const px = r.x, py = r.y;
   r.speed = Math.min(effTop(r, r.topBase || WR_TOP) * runFade(r), r.speed + WR_ACCEL * accelK(r) * (clock < (r.cutUntil || 0) ? CUT_REACCEL.accel : 1) * (clock < (r.burstUntil || 0) ? SELL.burst * Math.min(1.3, sellK(r)) : 1) * dt);
 
@@ -1147,7 +1148,7 @@ function updateCarrier(c, top, dt) {
   // held keys: stiff arm (Q), truck (C), sprint (A), protect the ball (G: no stiff arm / truck)
   // (a screen catcher set up to throw has the QB's pocket controls: no truck, no sprint)
   const setUp = passerMode && c === passer;
-  c.guard = !setUp && (!!keys.KeyG || pcrCovHold(c)) && (!c.action || c.action === 'dive' || c.action === 'slide');   // (pcrCovHold: a Career back's timed COVER UP clamps it for a beat)
+  c.guard = !setUp && !!keys.KeyG && (!c.action || c.action === 'dive' || c.action === 'slide');
   c.stiff = ((keys.KeyQ && (aiOff() || ftCan('stiff'))) || (c.stiffLock && clock - (c.stiffLock.t0 ?? 0) < STIFF.minHold)) && !c.action && !c.guard ? (c.stiff || { t: 0, t0: clock }) : null;   // (a hold-off that has started lasts at least STIFF.minHold, even on a tap)
   if (!c.stiff) c.stiffSide = 0;   // (a new hold picks the arm again)
   if (c.stiff || c.stiffLock) moveDid('stiff');
@@ -1194,7 +1195,7 @@ function updateCarrier(c, top, dt) {
   if (c.stiffLock) cap *= c.stiffLock.slow ?? STIFF.slow;   // fighting a man off with the arm (stronger / heavier than him: barely slowed; weaker: nearly stopped)
   if (c.guard) cap *= PROTECT.slow;
   if (clock < (c.boostUntil ?? -9)) cap *= POWER_BOOST.speed;   // fresh off a won stiff arm / truck
-  cap *= pcrRbTopK(c);   // (a Career back: the burst at the line, HOME RUN, COVER UP's beat)
+  cap *= pcrRbTopK(c);   // (a Career back: the burst at the line, HOME RUN)
   // on a run, hitting the hole too early means the blocks haven't had time to set up
   const pinWait = rbpLive() && rbp.play === 'pinPull' && c === rb && !!rbp.pp && !rbp.pp.read;   // pin & pull, before the read: the pullers need the time
   cap *= rbpPinK(c, dt) * rbReadK(c, dt);   // (on his play art before the read: the scheme's tempo / pin & pull's patience behind puller 1's outside hip; eased, never a snap)
@@ -3103,7 +3104,7 @@ function rushPickIn(r, b, only, from) {   // weighted pick over his types (only 
 function pickRushMove(r, b) {
   const mv = r.move = rushPickIn(r, b, null, null), t = MOVE_TYPE[mv];
   r.shedAt += RUSH.shed[mv] + rushShedFit(mv, r, b) + (b && ols.includes(b) ? RUSH.react * zc(rz(b, MOVE_BEAT[t])) : 0) + (t === 'speed' ? wxRushSlow() : 0);
-  if (!aiOff()) r.shedAt -= (diffX('rushMv') - 1) * DIFF_HOOK.rushMvSec;   // (CPU PASS RUSH MOVES)
+  if (!aiOff()) r.shedAt -= (diffX('rushMv') - 1) * DIFF_HOOK.rushMvSec + (oxLive() ? DIFF_HOOK.cpuRushSec : 0);   // (CPU PASS RUSH MOVES; the computer's line wins a beat sooner against you at every level)
   if (pcrWrOn()) r.shedAt += PCR.wr.pocketS;   // (a Career receiver's game: his line holds a little longer)
 }
 function rushCounter(r, b) {
@@ -3228,7 +3229,7 @@ function escapeSack(r) {
   if (qbStiffOK(r)) { const tk = stiffArm(qb, r); if (tk || (qb.stiffLock && qb.stiffLock.d === r)) return true; }   // (the carrier's stiff arm: its odds, hold-off and looks; a tackle out of it is the sack)
   const moves = rm(qb, 'spd', 'moves') / (rm(r, 'spd', 'moveResist') * rm(r, 'str', 0.09));
   const chance = Math.min(0.9, Math.max(juked ? 0.55 * moves : 0, spun ? 0.5 * moves : 0) / rm(r, 'tck', 'tackle') * rm(qb, 'awr', A5.qb.pocket) * pcrPerkK(qb, 'qbRun'));   // (awareness: he feels the rush and slips it)
-  if (!chance || Math.random() >= chance) return false;
+  if (!((juked || spun) && pcrTutSure()) && (!chance || Math.random() >= chance)) return false;   // (a Career camp rep that teaches the move: it always works)
   r.missedQB = clock; qb.escapedAt = clock; xfEvent(qb.src, 'escape');
   for (const d of back7) if (!d.action) d.slow = Math.max(d.slow || 0, ESCAPE.slow);   // (a broken play: the coverage breaks down behind him, so the shot downfield is there)
   const kind = spun ? 'spin' : 'juke';
@@ -3307,7 +3308,7 @@ function scr2Jobs() {   // the catch: first man out kicks out the widest man on 
 }
 const screenRelease = b =>state === 'run' && !isRunPlay && !!runner && runner !== qb && !!runner.route && !!runner.route.screen && (b === ols[1] || b === ols[2] || b === ols[3]);
 // pass pro wears down: from `from` seconds into the play the blocks break `shed` s per s sooner, reaching full effect `ramp` s later
-const OL_TIRE = { from: 1.5, ramp: 3, shed: 0.5 };
+const OL_TIRE = { from: 1.2, ramp: 2.5, shed: 0.8 };
 const PULL = { speed: 1.25, delay: 0.7 };   // pulling guard: speed x OL_RUN; the man he left is held up this long (the center / tackle slide over)
 // a defender who is not rushing (a zone / man dropper, a dropping end, a peeled blitzer, a spy) never had a sack check: only the rush loop has one, so with the
 // QB drifting into him he stood beside him and dropped on into coverage. Before the throw: any man on his feet, not engaged and not steered by you, inside
@@ -3356,6 +3357,7 @@ function updateLine(dt) {
   if ((state === 'drop' || state === 'pocket') && rb.protect && !rb.passBlock && !rb.pickedUp && clock > 0.9) rb.protect = false;
   const teBlockers = state === 'run' ? [] : recs.filter(r => r.teBlock);
   const blockers = state === 'run' ? [...ols, ...rbpLine()] : [...ols, ...(rb.protect || !rb.route ? [rb] : []), ...teBlockers];
+  if (oo && oo.snapOnly) { const i = blockers.indexOf(oo.snapOnly); if (i >= 0) blockers.splice(i, 1); }   // (a practice rep's snapper only snaps: he never picks up the free rusher)
   for (const b of blockers) b.engaged = false;
   // a screen is caught: the interior linemen let their men go and get out in front of him
   for (const b of ols) if (screenRelease(b) && !b.released) { b.released = true; b.assign = null; b.lockedTo = null; }
@@ -3632,6 +3634,7 @@ function updateLine(dt) {
           }
           b.x += r.evx * dt; b.y += r.evy * dt;   // (the pair moves as one: the rusher's velocity, then the rest to his spot)
           moveToward(b, gx, gy, ENGAGED.fix * dt);
+          if (!b.engaged) lineClashSfx(b);   // (the lines meeting: once a play)
           b.engaged = true; b.moving = true;
         });
         // the pair face each other (a rusher driven back past his blocker flips them both)
@@ -3911,6 +3914,7 @@ function jam2Try(d, r, deep) {
 function pressMan(d, dt) {
   if (!d.action && stumbleRecover(d, dt)) return;
   const r = d.man, px = d.x, py = d.y;
+  if (oo && oo.hip && pcrHipRide(d, r, dt)) return;   // (a Career push-off rep: he rides the receiver's hip until the push)
   dbHips(d, r, dt);
   const deep = r.route && r.route.pts && isDeep(r.route);
   d.coverOn = r;
@@ -4839,7 +4843,7 @@ function lowContact(b, L) {   // the contact frame of a cut block / momentum pan
     const hx = d.x - b.x, hy = d.y - b.y, hl = Math.hypot(hx, hy) || 1;
     startDive(d, d.x + hx / hl * 4 * YD, d.y + hy / hl * 4 * YD, PANCAKE_LOOK.launchDur, PANCAKE_LOOK.launch * YD);
     d.act.angle += Math.PI; d.recoverUntil = clock + 1.9;
-    impacts.push({ x: d.x, y: d.y - 10 * S, t: 0 }); blockThud();
+    impacts.push({ x: d.x, y: d.y - 10 * S, t: 0 }); pancakeSfx(d, PANCAKE_LOOK.launchDur * 1000);   // (the pop, then his back on the turf as the launch lands)
     popup(d, 'PANCAKE', '#7fe3ff');
   }
 }
@@ -4885,6 +4889,7 @@ function tryPancake(b, d, odds) {
     if (!b.action) {   // (the blocker keeps his feet and just walks him down: no hit-stick dive, shake or boom for a drive pancake)
       b.recoverUntil = clock + L.sit - 0.25;   // (gets off him just before he rises)
     }
+    pancakeSfx(d, L.slideT * 1000);   // (the pop, then him landing on the seat at the end of his slide)
     popup(d, 'PANCAKE', '#7fe3ff');
   }
   if (!kickoffPlay && !puntRetPlay && state !== 'kickoff' && state !== 'punt') pstOL(b, 'pk');   // (linemen, tight ends and receivers all get their pancakes)
@@ -4895,7 +4900,7 @@ function tryPancake(b, d, odds) {
 // Stiff arm: he locks the man up at arm's length (slowing down while he does), for a while or only a
 // split second, then the shove either knocks him off or he wraps up. A second man arriving mid-stiff-arm
 // gets a quick shove at reduced odds.
-const stiffOdds = (c, d, k = 1) => d.sucker || xfOn(c, 'freightTrain') ? 1 : Math.min(Math.min(0.8, STIFF.cap * brkK(c, d)), brkK(c, d) * STIFF.win * k * (d.role === 'LB' ? 0.8 : 1) * (d.hitStick ? HIT_STICK_VS.stiff : 1) * (c.pos === 'TE' ? 1.2 : 1) * rv(c, 'str', d, 'str', 'power') * (c.team === 'off' ? c.stiffEff ?? 1 : 1)) * (c === playCatcher && abilOn(c, 'rumbler') ? ABIL_FX.rumbler : 1);   // a missile is hard to hold off
+const stiffOdds = (c, d, k = 1) => d.sucker || xfOn(c, 'freightTrain') || pcrTutSure() ? 1 : Math.min(Math.min(0.8, STIFF.cap * brkK(c, d)), brkK(c, d) * STIFF.win * k * (d.role === 'LB' ? 0.8 : 1) * (d.hitStick ? HIT_STICK_VS.stiff : 1) * (c.pos === 'TE' ? 1.2 : 1) * rv(c, 'str', d, 'str', 'power') * (c.team === 'off' ? c.stiffEff ?? 1 : 1)) * (c === playCatcher && abilOn(c, 'rumbler') ? ABIL_FX.rumbler : 1);   // a missile is hard to hold off
 // a tackle at the legs (gator roll, a shoestring dive at the ankles, a man hanging on an ankle) goes in under a stiff arm: the arm can't touch it
 const lowTk = d => !!d && (d.action === 'clasp' || (d.action === 'dive' && (d.tkStyle === 'gator' || d.lowDive)));
 // the hold-off tug-of-war, every frame while a man is held at arm's length: -1 = he tears the arm off and wraps up, 1 = the runner throws him off, 0 = still fighting
@@ -5294,7 +5299,6 @@ function tackleMiss(c, d, juked, spun, truck) {
   if (c === rb && isRunPlay && c.x < los + INSIDE_BREAK.depth * YL) miss = Math.max(miss * INSIDE_BREAK.mult, INSIDE_BREAK.min);
   if (rel < -0.3) miss *= BEHIND_MISS;       // from behind there's nothing to juke or truck
   if (clock < (c.boostUntil ?? -9)) miss = Math.min(0.95, miss * POWER_BOOST.break);   // rolling after a won stiff arm / truck
-  if (pcrCovFeet(c)) miss = Math.max(miss, PCR.rb.cover.feet);   // (a Career back's perfect COVER UP: he takes the hit and keeps his feet)
   if (c.guard) miss *= 0.85;              // both arms on the ball: nothing to fight him off with
   if (!juked && !spun && !truck && !hit) miss *= NO_MOVE_MISS;   // (no move from the runner, no big hit: a free break, rarer than before)
   const first = !c.xfSeen; c.xfSeen = true;   // (the first tackle attempt on this carrier: several abilities key on it)
@@ -5305,6 +5309,7 @@ function tackleMiss(c, d, juked, spun, truck) {
   }
   if (juked || spun || truck) miss *= brkK(c, d) * diffX('tackTol');   // (difficulty: easier = your moves work more often; tackTol = the margin for both teams)
   if (d.sucker && (juked || spun || truck)) miss = 1;
+  if ((juked || spun || truck) && pcrTutSure()) return 1;   // (a Career camp rep that teaches the move: it always works)
   if (tut && c.guard) miss = 0;   // (tutorial: protecting the ball always gets you tackled)
   const tutSure = tut && udCtl(d);   // (your own tackles in the defense steps always stick: no broken tackles, no shrugged-off hits)
   if (tutSure) miss = 0;

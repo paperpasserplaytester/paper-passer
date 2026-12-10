@@ -1204,15 +1204,27 @@ function photoPlan(c) {   // { i, t, k }: whose picture (index in the tape's pla
   }
   return best ? { i, t: best.t, k } : null;
 }
-function photoShoot(c, plan, defer) {   // the picture: that frame on screen with the photo's camera, a crop of it as a grey JPEG data URL (null = failed); defer = return the grey crop's canvas, photoFinish does the rest a frame later
+// the one shot both the Post photo and the gallery's thumbnail take: tape c opened as a one-clip reel paused at t, aim(allPlayers()) sets the camera and returns
+// the crop { cw, ch } (screen units round the view's centre; null = no picture), one frame painted, grab(crop) copies it off the canvas; hlClose puts back
+// hl, rec, the camera and the kits. Throws pass through (the callers catch).
+function photoTake(c, t, aim, grab) {
   if (hl) return null;
-  const P = POST_PHOTO; let out = null, o = null;
+  let out = null;
   PHOTO_SHOOT = true;
   try {
     hlOpen([{ ...c, shows: 0, top: false, slow: false }], 'half'); if (!hl) return null;
-    rec.paused = true; rec.intro = rec.rewind = rec.loopPan = null; rec.hsCam = null; rec.rt = plan.t; rec.idx = 0;
+    rec.paused = true; rec.intro = rec.rewind = rec.loopPan = null; rec.hsCam = null; rec.rt = t; rec.idx = 0;
     stepReplay(0); shake = 0; popups = [];
-    const ap = allPlayers(), p = ap[plan.i]; if (!p) return null;
+    const cr = aim(allPlayers()); if (!cr) return null;
+    ctx.save(); ctx.setTransform(RK, 0, 0, RK, PAD * RK, 0); try { draw(); } finally { PHOTO_NOCROWD = false; } ctx.restore();
+    out = grab(cr);
+  } finally { if (hl) hlClose(); PHOTO_SHOOT = false; }
+  return out;
+}
+function photoShoot(c, plan, defer) {   // the picture: that frame on screen with the photo's camera, a crop of it as a grey JPEG data URL (null = failed); defer = return the grey crop's canvas, photoFinish does the rest a frame later
+  const P = POST_PHOTO; let out = null, o = null;
+  try { out = photoTake(c, plan.t, ap => {
+    const p = ap[plan.i]; if (!p) return null;
     const top = q => q.y - (q.z || 0) - P.head * S * figK(q), bot = q => q.y - (q.z || 0) + P.feet * S * figK(q), hw = P.half * S;   // (a whole figure, helmet to feet)
     const xs = [p.x - hw, p.x + hw], ys = [top(p), bot(p)];
     let opp = null, od = P.oppYd * YD;
@@ -1229,14 +1241,15 @@ function photoShoot(c, plan, defer) {   // the picture: that frame on screen wit
     camX = cx; camY = cy; passPull = 1; zoom = zc / (userZoom * (TOUCH ? TOUCH_ZOOM : 1) * (1 + celebPunch()));
     { const C = CROWD, m = 2 * YD, hw2 = cw / zc * 0.6, hh2 = ch / zc * 0.6;   // (the crop's world half sizes, 20% slack: the view scale is zc)
       PHOTO_NOCROWD = cx - hw2 > -ENDZONE - C.endGap + m && cx + hw2 < FIELD + ENDZONE + C.endGap - m && cy - hh2 > -C.wall + m && cy + hh2 < FW + C.wall - m; }
-    ctx.save(); ctx.setTransform(RK, 0, 0, RK, PAD * RK, 0); try { draw(); } finally { PHOTO_NOCROWD = false; } ctx.restore();
+    return { cw, ch };
+  }, ({ cw, ch }) => {
     o = PHOTO_CV || (PHOTO_CV = document.createElement('canvas')); o.width = P.w; o.height = Math.round(P.w / P.ar);   // (one canvas, reused: setting the size clears it)
     const g = o.getContext('2d');
     g.drawImage(canvas, (PAD + W / 2 - cw / 2) * RK, (viewCenterY() - ch / 2) * RK, cw * RK, ch * RK, 0, 0, o.width, o.height);
     g.globalCompositeOperation = 'saturation'; g.fillStyle = '#808080'; g.fillRect(0, 0, o.width, o.height); g.globalCompositeOperation = 'source-over';   // (grey: the paper prints it in ink, and a grey JPEG is smaller)
-    if (defer) { out = o; o = null; } else out = photoFinish(o, true);
-  } catch (e) { console.warn('post photo', e); out = null; }
-  finally { if (hl) hlClose(); PHOTO_SHOOT = false; if (o && !defer) photoCvFree(); }
+    if (defer) { const d = o; o = null; return d; } return photoFinish(o, true);
+  }); } catch (e) { console.warn('post photo', e); out = null; }
+  finally { if (o && !defer) photoCvFree(); }
   return out;
 }
 function photoCvFree() { if (PHOTO_CV && !PHOTO_LGF && !PHOTO_LGQ.length) { freeCanvas(PHOTO_CV); PHOTO_CV = null; } }
@@ -1926,15 +1939,10 @@ function drawStartBtns() {
   if (!SETTINGS.hideTools) { menuBtn(TEST_BTN, 'TEST MODE', RES.bright, 24); menuBtn(ANIM_BTN, 'ANIMATION LIBRARY', RES.bright, 18); }   // (hidden by default: DEBUG > HIDE EXTRA TOOLS)
   achBtnDraw();   // (ACHIEVEMENTS: the account's sticker sheet)
   menuBtn(ACCT_BTN, acct ? `ACCOUNT\n${acct.user.toUpperCase()}` : 'ACCOUNT', IN_GAME_PAPER.red, acct ? 20 : 24);   // (cloud sync popup: acctOpen)
-  menuBtn(MENU_HL_BTN, savedHighlights.length ? `HIGHLIGHTS\n${savedHighlights.length} SAVED` : 'IMPORT\nHIGHLIGHTS', IN_GAME_PAPER.yellow, 22);   // (none saved: the button imports a file; two lines leave the film roll room)
-  if (uiNow() - hlFlash < 4000 && performance.now() - hlFlash < 4000) {   // (nothing saved yet) (the page clock only while the note is up)
-    ctx.save(); ctx.fillStyle = '#fffdf4'; ctx.fillRect(MENU_HL_BTN.x + MENU_HL_BTN.w - 390, MENU_HL_BTN.y - 48, 390, 40); ctx.strokeStyle = RES.line; ctx.lineWidth = 3; ctx.strokeRect(MENU_HL_BTN.x + MENU_HL_BTN.w - 390, MENU_HL_BTN.y - 48, 390, 40);
-    ctx.fillStyle = RES.line; ctx.font = 'bold 20px monospace'; ctx.textAlign = 'center'; ctx.textBaseline = 'middle'; ctx.fillText('NO HIGHLIGHTS SAVED YET', MENU_HL_BTN.x + MENU_HL_BTN.w - 195, MENU_HL_BTN.y - 28); ctx.restore();
-  }
+  menuBtn(MENU_HL_BTN, savedHighlights.length ? `GALLERY\n${savedHighlights.length} SAVED` : 'GALLERY', IN_GAME_PAPER.yellow, 22);   // (the saved highlights page: // --- gallery)
 }
 function titleStamp(cx, cy) { const k = START_TITLE.h / 160; qsStamp(cx, cy - 12 * k, 'PAPER PASSER', '#c0392b', -0.005, 1, Math.round(60 * k), { distress: 7 }); }   // (centre of the title sheet, inside its own tilt; scaled to the sheet's height)
 const MENU_HL_BTN = { x: W - 270, y: 620, w: 240, h: 70, mat: BM('card', 'btnFilm', 'go') }, BUILD_STAMP = '2026-12-08 REL-1';   // (rb.qcI / qb.bpI = the pre-snap blitz call)   // (qb.ceX / ceY synced)   // (rush / block move looks: rlk / rlt / rld in snapshots)   // (defensive calls: new coverage names + dsgFake in snapshots)   // (side-view celebrations port)   // (an announcer line carries n = its name variant)   // (announcer lines travel by index, so new line tables need matching builds; the host decides the lobby's teams, step-clock stamps, key presses on both channels, each device's own camera, field presses as world spots)
-let hlFlash = -1e9;   // when the main menu's HIGHLIGHT button was last clicked
 let quickMenu = false;   // QUICK PLAY (START_BTNS.ex) drop down: EXHIBITION / 1V1 / ONLINE take the place of FRANCHISE / CAREER / TUTORIAL (same buttons, same size)
 function startClick(p) {
   if (quickMenu) {   // (the drop down takes the click; anywhere else just closes it)
@@ -1949,7 +1957,7 @@ function startClick(p) {
   if (inBtn(p, VER_BTN)) { offPopShow(changelogPage(0)); return; }   // the version number: the changelog
   if (inBtn(p, ACCT_BTN)) { acctOpen(); return; }
   if (inBtn(p, ACH_BTN)) { achOpen(); return; }   // the sticker sheet (// --- achievements page)   // cloud sync (// --- cloud sync)
-  if (inBtn(p, MENU_HL_BTN)) { if (savedHighlights.length) hlOpen(savedHighlights, 'saved'); else ioImport('highlights', hlImportData); return; }
+  if (inBtn(p, MENU_HL_BTN)) { galOpen(); return; }
   if (!SETTINGS.hideTools && inBtn(p, ANIM_BTN)) openAnimLib();
   else if (!SETTINGS.hideTools && inBtn(p, TEST_BTN)) startTestMode();
   else if (inBtn(p, START_BTNS.car)) { if (pcrSaved()) slotUI = { mode: 'career', scroll: 0, confirm: null }; else pcrOpenNew(); }   // CAREER: pick a saved player (or NEW PLAYER)
@@ -1957,6 +1965,172 @@ function startClick(p) {
   else if (inBtn(p, START_BTNS.tut)) startTutorial();
   else if (inBtn(p, START_BTNS.diff)) settingsOpen = true;
 }
+// --- gallery
+// START SCREEN > GALLERY (results.screen 'gallery'): the saved highlights (savedHighlights) as taped-down photos, GAL_PG.cols x rows a page, arrows / ArrowLeft /
+// ArrowRight / Q / E flip (a flip is the page transition). A tap plays that tape in the highlight player ('saved' mode); leaving the player comes back here, on the
+// page holding the tape last shown (hlClose -> galBack). IMPORT / EXPORT ALL on the bottom row. The trash can (// --- trash can) deletes a tapped tile at once.
+// Thumbnails: each tape keeps its picture as th (a colour JPEG data URL, made once, saved with the tape); galThTick (frame(), before the paint, which is forced
+// over the shot) takes one a frame on a still start / gallery / home screen, the visible page first. thX = its picture failed (not retried).
+const GAL_PG = { cols: 4, rows: 3, w: 240, h: 135, gx: 28, gy: 40, y0: 104, cap: 24, tilt: 0.035,   // tiles (16:9 photos), gaps (gy holds the caption), first row's top, caption band, most tilt (rad)
+  arL: { x: 20, y: 300, w: 72, h: 120 }, arR: { x: 1188, y: 300, w: 72, h: 120 }, imp: { x: 880, y: 635, w: 170, h: 60 }, exp: { x: 1066, y: 635, w: 184, h: 60 },   // page arrows, IMPORT, EXPORT ALL
+  thW: 320, thH: 180, thQ: 0.7, thYd: 24 };   // thumbnail size, JPEG quality, the shot's world width (yd: wide enough for the men round him)
+let GAL = null;   // { pg, bg (baked page), img (tape -> Image, this page only), trash ({ n, snap }), tip, fx (paper balls) }
+const GAL_THQ = [];   // tapes waiting for their picture
+let galThN = 0;   // pictures made since the last hlStore
+const galPer = () => GAL_PG.cols * GAL_PG.rows;
+const galPages = () => Math.max(1, Math.ceil(savedHighlights.length / galPer()));
+function galOpen() { GAL = { pg: 0, bg: null, img: new Map(), trash: null, tip: null, fx: [] }; results.screen = 'gallery'; galThAll(); }
+function galClose() {
+  if (!GAL) return;
+  if (GAL.trash) galTrashOff(false);
+  if (GAL.bg) freeCanvas(GAL.bg); if (GAL.cv) freeCanvas(GAL.cv);
+  GAL = null; results.screen = 'start';
+}
+function galFlip(d) {
+  const P = GAL, n = Math.max(0, Math.min(galPages() - 1, P.pg + d)); if (n === P.pg) return;
+  fpsQuiet(0, 'page'); startCrumple(); P.pg = n; galImgKeep(); galThAll();
+}
+function galBack(i) {   // (hlClose, saved mode: back on the page holding the tape last shown)
+  if (!GAL) return;
+  GAL.pg = Math.max(0, Math.min(galPages() - 1, Math.floor(Math.max(0, i) / galPer()))); galImgKeep(); menuInputAt = PERF_NOW();
+}
+function galImgKeep() {   // decoded pictures only for the page on screen
+  const P = GAL, a = P.pg * galPer(), L = savedHighlights.slice(a, a + galPer());
+  for (const c of [...P.img.keys()]) if (!L.includes(c)) P.img.delete(c);
+}
+function galImg(c) {
+  if (!c.th) return null;
+  let im = GAL.img.get(c);
+  if (!im) { im = new Image(); im.onload = () => { menuInputAt = PERF_NOW(); }; im.src = c.th; GAL.img.set(c, im); }
+  return im.complete && im.naturalWidth ? im : null;
+}
+function galTile(j) { const G = GAL_PG, x0 = (W - (G.cols * G.w + (G.cols - 1) * G.gx)) / 2, k = j % galPer(); return { x: x0 + (k % G.cols) * (G.w + G.gx), y: G.y0 + Math.floor(k / G.cols) * (G.h + G.gy), w: G.w, h: G.h }; }
+const galTilt = i => ((Math.imul(i + 1, 2654435761) >>> 0) % 1000 / 1000 - 0.5) * 2 * GAL_PG.tilt;   // (seeded by the index: never Math.random)
+const galNick = k => (typeof NFL !== 'undefined' && NFL[k] && NFL[k].nick || String(k || '')).toUpperCase();
+function galCap(c) {
+  const m = c.kits && c.kits.match, sb = c.sb;
+  const who = c.label || (m ? `${galNick(m.you)} VS ${galNick(m.opp)}` : 'HIGHLIGHT');
+  return sb ? `${who}  ${sb.blue}-${sb.red}` : who;
+}
+function galBg() {   // a scrapbook page, baked once a visit (PAD-wide), again only if PAD or dark mode changes
+  const P = GAL, dk = darkOn(); let c = P.bg; if (c && (c.pad !== PAD || c.dk !== dk || !c.width)) { freeCanvas(c); c = P.bg = null; }
+  if (!c) { c = P.bg = ctxBake(-PAD, 0, W + 2 * PAD, H, () => {
+    ctx.fillStyle = dk ? '#34302a' : '#e6dbc2'; ctx.fillRect(-PAD, 0, W + 2 * PAD, H);
+    ctx.strokeStyle = dk ? 'rgba(255,255,255,0.05)' : 'rgba(90,70,40,0.08)'; ctx.lineWidth = 1;
+    for (let i = 0; i < 140; i++) { const h = Math.imul(i + 7, 2654435761) >>> 0, x = -PAD + (h % 1000) / 1000 * (W + 2 * PAD), y = ((h >>> 10) % 1000) / 1000 * H; ctx.beginPath(); ctx.moveTo(x, y); ctx.lineTo(x + 18 + (h % 23), y + ((h >>> 5) % 5) - 2); ctx.stroke(); }   // (paper fibres)
+  }); c.pad = PAD; c.dk = dk; }
+  if (c.width && c.height) ctx.drawImage(c, c._x, c._y, c._w, c._h);
+}
+function galFilm(r) {   // no picture yet: a pencilled film frame
+  ctx.fillStyle = '#f4efe2'; ctx.fillRect(r.x, r.y, r.w, r.h);
+  ctx.strokeStyle = '#6b6b6b'; ctx.lineWidth = 2; ctx.strokeRect(r.x + 10, r.y + 18, r.w - 20, r.h - 36);
+  for (let x = r.x + 12; x < r.x + r.w - 14; x += 22) { ctx.strokeRect(x, r.y + 5, 10, 8); ctx.strokeRect(x, r.y + r.h - 13, 10, 8); }
+  const cx = r.x + r.w / 2, cy = r.y + r.h / 2; ctx.beginPath(); ctx.moveTo(cx - 12, cy - 16); ctx.lineTo(cx + 16, cy); ctx.lineTo(cx - 12, cy + 16); ctx.closePath(); ctx.stroke();
+}
+function galPhoto(c, i, r) {   // a taped-down photo, turned a little
+  ctx.save(); ctx.translate(r.x + r.w / 2, r.y + r.h / 2); ctx.rotate(galTilt(i)); ctx.translate(-r.w / 2, -r.h / 2);
+  ctx.fillStyle = 'rgba(40,25,10,0.3)'; ctx.fillRect(-2, 4, r.w + 8, r.h + 8);
+  ctx.fillStyle = '#fbfaf5'; ctx.fillRect(-6, -6, r.w + 12, r.h + 12);
+  const im = galImg(c), q = { x: 0, y: 0, w: r.w, h: r.h };
+  if (im) ctx.drawImage(im, 0, 0, r.w, r.h); else galFilm(q);
+  ctx.fillStyle = 'rgba(250,240,190,0.7)';
+  for (const sx of [-1, 1]) { ctx.save(); ctx.translate(sx < 0 ? 8 : r.w - 8, -4); ctx.rotate(sx * 0.6); ctx.fillRect(-22, -8, 44, 16); ctx.restore(); }   // (two strips of tape at the top corners)
+  if (c.td) drawStar(r.w - 16, r.h - 16, 11, '#ffd23f', '#8a5a00');
+  ctx.restore();
+}
+function drawGallery() {
+  if (!GAL) galOpen();
+  const P = GAL, G = GAL_PG, L = savedHighlights, n = galPages(), per = galPer(), now = uiNow();
+  if (P.pg > n - 1) P.pg = n - 1;
+  uiModal(); galBg();
+  ctx.fillStyle = RES.line; ctx.textAlign = 'left'; ctx.textBaseline = 'middle'; ctx.font = 'bold 38px monospace'; ctx.fillText('GALLERY', 60, 50, 260);
+  ctx.font = 'bold 22px monospace'; ctx.fillText(`${L.length} SAVED`, 300, 52, 200);
+  if (!L.length) { ctx.textAlign = 'center'; ctx.fillStyle = RES.dim; uiText('Star a replay to save it here', W / 2, H / 2 - 20, 700, 50, 28, 1, 'italic bold #px monospace'); }
+  for (let j = P.pg * per; j < Math.min(L.length, P.pg * per + per); j++) {
+    const r = galTile(j); galPhoto(L[j], j, r);
+    ctx.fillStyle = RES.line; ctx.textAlign = 'center'; ctx.textBaseline = 'middle'; uiText(galCap(L[j]), r.x + r.w / 2, r.y + r.h + 8 + G.cap / 2, r.w + G.gx - 4, G.cap, 15, 1, 'bold #px monospace', r.w + G.gx - 4);
+  }
+  for (let i = P.fx.length - 1; i >= 0; i--) { const f = P.fx[i]; ctx.save(); let done = true; try { done = trashBall(f, (now - f.t0) / 1000); } finally { ctx.restore(); } if (done) P.fx.splice(i, 1); else menuMoving = true; }
+  if (n > 1) {
+    menuBtn(G.arL, '◂', RES.bright, 40, null, P.pg > 0); menuBtn(G.arR, '▸', RES.bright, 40, null, P.pg < n - 1);
+    ctx.fillStyle = RES.line; ctx.font = 'bold 20px monospace'; ctx.textAlign = 'center'; ctx.textBaseline = 'middle'; ctx.fillText(`PAGE ${P.pg + 1} OF ${n}`, W / 2, 665);
+  }
+  menuBtn(G.imp, 'IMPORT', IN_GAME_PAPER.yellow, 22);
+  if (L.length) menuBtn(G.exp, 'EXPORT ALL', IN_GAME_PAPER.yellow, 22);
+  trashBtns(P.trash, L.length > 0);
+  menuBtn(BACK_BTN, '', RES.bright, 22, backArrow);
+  trashTipDraw(P.tip);
+}
+const GAL_TR = { st: () => GAL.trash, here: () => savedHighlights.length > 0, tip: () => GAL.tip, tipSet: v => { GAL.tip = v; }, on: () => { GAL.trash = { n: 0, snap: savedHighlights.slice() }; }, off: k => galTrashOff(k), hit: pt => galTrashHit(pt) };
+function galTrashOff(keep) {   // keep = the green check: one hlStore; else every deleted tape back where it was (in the same array: other code holds it)
+  const T = GAL.trash; if (!T) return; GAL.trash = null;
+  if (keep) { hlStore(); return; }
+  savedHighlights.length = 0; for (const c of T.snap) savedHighlights.push(c);
+  GAL.pg = Math.min(GAL.pg, galPages() - 1); galImgKeep();
+}
+function galTrashHit(pt) {   // trash on: the tapped tile crumples away, the ones after it move up a place
+  const P = GAL, L = savedHighlights, per = galPer();
+  for (let j = P.pg * per; j < Math.min(L.length, P.pg * per + per); j++) {
+    const r = galTile(j); if (!inBtn(pt, r)) continue;
+    P.img.delete(L[j]); L.splice(j, 1); P.trash.n++;
+    P.fx.push({ t0: uiNow() || performance.now(), r: { x: r.x, y: r.y, w: r.w, h: r.h }, c: null }); try { crumpleSfx(0.7); } catch (e) {}
+    P.pg = Math.min(P.pg, galPages() - 1); galImgKeep(); menuMoving = true; return true;
+  }
+  return false;
+}
+function galClick(p) {
+  const P = GAL; if (!P || pageTurning()) return;
+  if (trashDown(p, GAL_TR)) return;
+  if (inBtn(p, BACK_BTN)) { if (P.trash) galTrashOff(false); else galClose(); return; }   // (BACK with the trash on = trash off, deletions undone)
+  if (galPages() > 1 && inBtn(p, GAL_PG.arL)) { galFlip(-1); return; }
+  if (galPages() > 1 && inBtn(p, GAL_PG.arR)) { galFlip(1); return; }
+  if (P.trash) return;
+  if (inBtn(p, GAL_PG.imp)) { ioImport('highlights', hlImportData); return; }
+  if (savedHighlights.length && inBtn(p, GAL_PG.exp)) { hlExport(savedHighlights); return; }
+  const L = savedHighlights, per = galPer();
+  for (let j = P.pg * per; j < Math.min(L.length, P.pg * per + per); j++) if (inBtn(p, galTile(j))) { hlOpen(L, 'saved'); if (hl && j) hlPlay(j); return; }
+}
+function galKey(e) {   // true = used
+  if (!GAL || results.screen !== 'gallery' || hl) return false;
+  const d = e.code === 'ArrowLeft' || e.code === 'KeyQ' ? -1 : e.code === 'ArrowRight' || e.code === 'KeyE' ? 1 : 0; if (!d) return false;
+  e.preventDefault(); if (!e.repeat && !pageTurning() && !GAL.tip) galFlip(d); return true;
+}
+// thumbnails
+function galThAdd(c) { if (c && !c.th && !c.thX && !GAL_THQ.includes(c)) GAL_THQ.push(c); }
+function galThAll() {   // every tape without a picture, the page on screen first
+  const L = savedHighlights, a = GAL ? GAL.pg * galPer() : 0;
+  GAL_THQ.length = 0;
+  for (let j = a; j < Math.min(L.length, a + galPer()); j++) galThAdd(L[j]);
+  for (const c of L) galThAdd(c);
+}
+const galThOk = () => !!results && (results.screen === 'gallery' || results.screen === 'start' || results.screen === 'home') && !hl && !(rec && rec.replaying) && !crumple && !settingsOpen && !slotUI && !offPop && !tour && !HT
+  && !(typeof CO !== 'undefined' && CO) && !ONL.on && !(GAL && (GAL.tip || GAL.fx.length));
+function galShoot(c) {   // the tape's picture: its best moment (photoPlan), else its middle; framed on the man (else the ball) at a fixed medium width
+  const plan = photoPlan(c), fr = c.frames, t = plan ? plan.t : (fr[0].t + fr[fr.length - 1].t) / 2, G = GAL_PG;
+  const o = GAL && GAL.cv || document.createElement('canvas'); if (GAL) GAL.cv = o;
+  try {
+    return photoTake(c, t, ap => {
+      const p = plan && ap[plan.i], ar = G.thW / G.thH, cx = p ? p.x : ball.x, cy = p ? p.y - (p.z || 0) - 10 * S * figK(p) : ball.y - (ball.z || 0);
+      const cw = Math.min(W * 0.9, (H - TOP_BAR - FIELD_BOT) * 0.9 * ar), ch = cw / ar, zc = Math.max(cw / (G.thYd * YD), camBowlZ(cx, cy));
+      camX = cx; camY = cy; passPull = 1; zoom = zc / (userZoom * (TOUCH ? TOUCH_ZOOM : 1) * (1 + celebPunch()));
+      { const C = CROWD, m = 2 * YD, hw = cw / zc * 0.6, hh = ch / zc * 0.6;   // (no stands built yet, or none in the shot: not drawn, never built for a picture)
+        PHOTO_NOCROWD = !crowdImg || (cx - hw > -ENDZONE - C.endGap + m && cx + hw < FIELD + ENDZONE + C.endGap - m && cy - hh > -C.wall + m && cy + hh < FW + C.wall - m); }
+      return { cw, ch };
+    }, ({ cw, ch }) => {
+      o.width = G.thW; o.height = G.thH;
+      o.getContext('2d').drawImage(canvas, (PAD + W / 2 - cw / 2) * RK, (viewCenterY() - ch / 2) * RK, cw * RK, ch * RK, 0, 0, o.width, o.height);
+      return o.toDataURL('image/jpeg', G.thQ);
+    });
+  } finally { if (!GAL) freeCanvas(o); }
+}
+function galThTick() {   // (frame(), before the paint: true = a picture was shot, the frame must paint over it)
+  if (!GAL_THQ.length || !galThOk()) return false;
+  const c = GAL_THQ.shift(); if (c.th || c.thX || !savedHighlights.includes(c)) return galThDone(false);
+  fpsQuiet(0, 'thumb');
+  choreRun({ name: 'galThumb', fn: () => { let d = null; try { d = galShoot(c); } catch (e) { console.warn('gallery picture', e); } if (d) c.th = d; else c.thX = 1; HL_PLAIN.delete(c); galThN++; return false; } }, Infinity);
+  menuInputAt = PERF_NOW(); galThDone(true); return true;
+}
+function galThDone(shot) { if (!GAL_THQ.length && galThN) { galThN = 0; hlStore(); } return shot; }
 
 // --- online: two devices, one game ------------------------------------------------------------
 // the transport (NET) and the lobby (host / join with a 4-letter code, team pick, handshake, heartbeat). Everything the game sends goes through
@@ -2347,7 +2521,7 @@ NET.onmsg = d => {
     if (!onlLobbyActive()) onlEnterLobby();   // (connected: the exhibition screen, with the other player on the other side)
   } else if (d.t === 'sel') onlGotSel(d);
   else if (d.t === 'rej') { if (onlLobbyActive()) { MATCH[exhibition.myRole] = d.team; ol.selPend = null; applyKits(); } }
-  else if (d.t === 'cfg') { if (onlLobbyActive() && exhibition.myRole !== 'you') { MATCH.ball = d.ball; exhibition.wx = d.wx; if (d.fc != null) exhibition.fcCode = d.fc; if (d.fl) exhibition.feel = d.fl; onlCfgTeams(d); } }
+  else if (d.t === 'cfg') { if (onlLobbyActive() && exhibition.myRole !== 'you') { MATCH.ball = d.ball; exhibition.wx = d.wx; if (d.fc != null) exhibition.fcCode = d.fc; if (d.fl) exhibition.feel = d.fl; if (d.dt) ol.hDiff = { lvl: d.dl, txt: d.dt }; onlCfgTeams(d); } }
   else if (d.t === 'bye') { NET.closeWhy = 'other side left'; if (ONL.on) { onlMsg2({ t: 'leave' }); return; } if (onlLobbyActive()) { onlLobbyLeave(d.why === 'ver' ? OL_ERR.VER : OL_ERR.DROP, true); return; } const why = d.why; NET.close(); ol.view = 'menu'; ol.err = why === 'ver' ? OL_ERR.VER : OL_ERR.DROP; ol.peerTeam = null; }
   else console.warn('net: unknown message', d);
 };
@@ -2371,7 +2545,7 @@ function onlEnterLobby() {
   else { ol.selPend = null; if (mine !== theirs) onlSendSel(); }
 }
 const onlSendSel = () => { ol.note = ''; const me = exhibition.myRole, team = MATCH[me], kit = MATCH[me + 'Kit']; if (me !== 'you') ol.selPend = { team, kit, at: performance.now(), n: 0 }; NET.send({ t: 'sel', team, kit }); };
-const onlSendCfg = () => NET.send({ t: 'cfg', ball: MATCH.ball, wx: exhibition.wx, fc: wxForecast().code, fl: onlFeel(), you: MATCH.you, yk: MATCH.youKit, opp: MATCH.opp, ok: MATCH.oppKit });
+const onlSendCfg = () => NET.send({ t: 'cfg', ball: MATCH.ball, wx: exhibition.wx, fc: wxForecast().code, fl: onlFeel(), you: MATCH.you, yk: MATCH.youKit, opp: MATCH.opp, ok: MATCH.oppKit, dl: DIFFS.indexOf(curDiff()) + 1, dt: exCustom() ? 'CUSTOM' : dn(curDiff()) });   // (dl / dt: the host's difficulty, shown on the guest's lobby)
 function onlCfgTeams(d) {   // guest: the host's cfg names both teams. A pick of ours the host has not taken yet is kept on screen and said again (a lost / early 'sel')
   if (!NFL[d.you] || !NFL[d.opp]) return;
   MATCH.you = d.you; if (KITS.includes(d.yk)) MATCH.youKit = d.yk;
@@ -2408,7 +2582,7 @@ function onlLobbyClick(p) {   // matchupClick for the online lobby (true: the cl
   if (inBtn(p, BALL_BTN)) { if (host) { MATCH.ball = (MATCH.ball + 1) % BALLS.length; onlSendCfg(); } return true; }
   if (SETTINGS.weather !== false && inBtn(p, EX_WX_BTN)) { if (host) { wxPickNext(); onlSendCfg(); } return true; }
   if (inBtn(p, ONL_FEEL_BTN)) { if (host) { exhibition.feel = onlFeel() === 'DELAY' ? 'PREDICT' : 'DELAY'; onlSendCfg(); } return true; }   // (CONTROL FEEL: the host's pick)
-  if (host && inBtn(p, ONL_DIFF_BTN)) { nextDiff(); return true; }
+  if (inBtn(p, ONL_DIFF_BTN)) { if (host) { settingsOpen = true; diffUI = { scroll: 0, sel: 0, car: true }; } return true; }   // (the host's difficulty page: a preset or CUSTOM sliders; the guest only sees it)
   if (inBtn(p, BACK_BTN)) { onlLobbyLeave(''); return true; }
   if (inBtn(p, EX_SET_BTN)) { settingsOpen = true; return true; }
   return false;
@@ -2476,6 +2650,7 @@ const ONL_NET = {
   clkSoft: 30, clkSlew: 0.002, clkHard: 100, clkAhead: 400,   // the host's step clock (onlClkStep): ms off performance.now() before it is slewed / re-anchored (behind), slew share of a step, ms ahead before it is pulled back (a multi-step frame runs it ahead: that is the steps' own time)
   lobbyResend: 6, lobbyResendMs: 400,   // lobby: a guest pick the host's cfg doesn't show yet is said again at most this often / this many times, then the host's word is taken
   viewMs: 250, viewOld: 1, viewPad: 4, viewSpd: 15,   // the guest's view report: ms between reports (riding the acks), s before one is too old (= it sees everything), yd + yd a second of the report's age its camera may have moved
+  nextWait: 4,         // s: at the dead ball the next play goes once both players asked for it (click / Space), or this long after the first one asked (onlNextAsk)
   cutWin: 250,         // ms of host time after a reset (g.rz) in which every guest snapshot is a cut (late stale spots snap instead of sliding)
   logBtn: false,       // console line on the host for each guest button id received (ONL_BTNS)
   logMs: 25, logGapMs: 150, logN: 8,   // online event log (FRAME TIMES only): a host frame whose game step + snapshot work runs this long, a guest stretch with no new picture this long; the worst logN are kept
@@ -2643,7 +2818,8 @@ function onlGlobals(ps, pm) {
     tp: twoP ? { fl: twoP.flipped, to: twoP.to } : null,
     mt: { you: MATCH.you, opp: MATCH.opp, yk: MATCH.youKit, ok: MATCH.oppKit, home: MATCH.home },
     bm: bulletMode, pm: patMode, fp: fourthPending, hh: halfHold, pz: paused, pkb: preKickBack ? preKickBack.down * 2 + (preKickBack.who === 'g' ? 1 : 0) : 0, ko: !!kickoffPlay, cw: celebWaitBits(), npl: !!noPlayLines, pr: puntRet, prp: puntRetPlay,
-    rz: RESET_N, ud: ix(ud), tg: ix(tgt), rn: ix(runner), mi: MIRROR,   // (mi: the host's screen direction: the guest translates his taps / keys when his own differs)
+    rz: RESET_N, ud: ix(ud), tg: ix(tgt), rn: ix(runner), mi: MIRROR,   // (mi: the host's screen direction: the guest's reticle / kick spot translate by it)
+    nx: onlNextBits(),   // (who has asked for the next play: 1 host, 2 guest)
     nm: { cbT: ix(cbT), cbB: ix(cbB), sT: ix(sT), sB: ix(sB), lbW: ix(lbW), lbM: ix(lbM), lbS: ix(lbS) },
     ball: slim(ball, pm), sh: Math.round(shake * 10) / 10,
     cs: onlCamScripted() ? 1 : 0, cj: ONL.cjN || 0,   // (each device runs its own camera. cs = the host's camera is being placed by a script (a replay, a reel): the guest shows the host's `cam` (below) then; cj = the host's camJump count: the guest's camera starts ON its next shot too)
@@ -2760,8 +2936,9 @@ function onlHostTick() {
   perfU('u.net.hist');   // (the host tick's parts, inside u.net)
   const now = performance.now(), prevTick = ONL.hTickAt; ONL.hTickAt = now;
   // the guest's finger has been "down" but silent: its release got lost (the guest keeps sending its spot while held), so let go for him
+  onlNextTick();
   if (ONL.gDown && ONL.gLast && now - (ONL.gAt || 0) > 1500 && aim) onlGuestCancel();   // (guest went quiet mid-aim: cancel, never throw)
-  else if (ONL.gDown && ONL.gLast && now - (ONL.gAt || 0) > 1500) { ONL.gDown = false; try { sendMouse('pointermove', ONL.gLast, canvas); sendMouse('pointerup', ONL.gLast, canvas); } catch (e) {} }
+  else if (ONL.gDown && ONL.gLast && now - (ONL.gAt || 0) > 1500) { ONL.gDown = false; try { sendMouse('pointermove', ONL.gLast, canvas, ONL_GPID); sendMouse('pointerup', ONL.gLast, canvas, ONL_GPID); } catch (e) {} }
   // (a backed-up channel (weak link) only gets later and later: skip this tick instead of piling on, and send slower for a moment. A skipped snapshot is simply
   // folded into the next. Input and sound events still go through)
   let backed = false;
@@ -3047,7 +3224,7 @@ function onlGuestStep() {
   const gn = ne.g;   // (the host's reticle and the kick meters: the newest snapshot, not the late picture)
   if (!ne.un) ne.un = { aim: gn.aim ? unslim(gn.aim, ps) : null, kick: gn.kick ? unslim(gn.kick, ps) : null, kof: gn.kof ? unslim(gn.kof, ps) : null };
   kick = ne.un.kick ? { ...ne.un.kick } : null; kickoff = ne.un.kof ? { ...ne.un.kof } : null; puntPlay = a.u.pp ? { ...a.u.pp } : null;
-  ONL.hostMirror = gn.mi;
+  ONL.hostMirror = gn.mi; ONL.nx = gn.nx || 0;
   aim = onlGuestAim(ne); onlKickRet(now, dtR);
   onlKickAnchor(); { const L = onlKickLocal(); if (L) { if (L.ph === 'power') kick.meter = L.v; else kick.pos = L.v; } }
   onlPredict(now);
@@ -3088,7 +3265,7 @@ function onlGuestAim(ne) {
 function onlKickTap(p) { if (reticleOn() && onlKickOwner()) { const w = screenToWorld(p); ONL.gKT = { x: w.x, y: w.y, at: performance.now() }; } }
 function onlKickRet(now, dt) {
   if (!reticleOn() || !onlKickOwner()) { ONL.gKT = null; return; }
-  const h = ONL.gHeld, f = onlFlip() ? -1 : 1;   // (the host's keys are yours in its left / right: onlKeyOut)
+  const h = ONL.gHeld, f = onlFlip() ? -1 : 1;   // (your screen's left / right in the host's frame)
   const dx = f * ((h.KeyA || h.ArrowLeft || h.KeyJ ? 1 : 0) - (h.KeyD || h.ArrowRight || h.KeyL ? 1 : 0)), dy = (h.KeyS || h.ArrowDown || h.KeyK ? 1 : 0) - (h.KeyW || h.ArrowUp || h.KeyI ? 1 : 0);
   let t = ONL.gKT;
   if (dx || dy) { const o = t || kick.target, d = RETICLE.keySpeed * YL * dt * SPEED_BASE; t = ONL.gKT = { x: o.x + dx * d, y: o.y + dy * d, at: now }; }
@@ -3137,8 +3314,10 @@ function onlPredict(now) {
 // connection does. The guest's click sends the value it SAW ('km'), and the host's kickClick uses it: what you stopped it on is what you get.
 // two players can drive different ways on their own screens (each has his own DRIVE setting): is this guest's screen mirrored against the host's?
 const onlFlip = () => !!(ONL.on && ONL.guest && ONL.hostMirror != null && MIRROR !== ONL.hostMirror);
-const ONL_SWAP = { ArrowLeft: 'ArrowRight', ArrowRight: 'ArrowLeft', KeyA: 'KeyD', KeyD: 'KeyA', KeyJ: 'KeyL', KeyL: 'KeyJ' };
-const onlKeyOut = code => onlFlip() && ONL_SWAP[code] ? ONL_SWAP[code] : code;   // (left / right in the host's frame)
+// a guest key goes as its meaning on HIS screen (flipKey with his own MIRROR: A / left = toward the end zone his screen shows), and the host turns it into its own
+// screen's key with ITS MIRROR at that moment (onlGuestKey). Never through a copy of the host's mirror: a stale one around a change of possession sent a held
+// "back" as "forward" (the QB ran over the line)
+const onlKeyOut = code => flipKey(code === 'KeyJ' || code === 'KeyL' ? KEY_ALIAS[code] : code);
 // each device has its own camera, so a guest's field press can't travel as a spot on a shared picture. One gesture rule, written once on each side:
 // a press on the field goes as the WORLD spot under it (w); the host puts it on its own screen with its own camera (onlWorldPt). A drag also carries the guest's
 // pixel move since the press (dx / dy, already flipped into the host's direction when the two screens are mirrored apart); while the host is aiming / about to
@@ -3153,11 +3332,14 @@ function onlMyView() {   // this screen's view as a world rectangle [left, right
   return [Math.round(camX - hw), Math.round(camX + hw), Math.round(camY - (vc - TOP_BAR) / z), Math.round(camY + (H - FIELD_BOT - vc) / z)];
 }
 const onlWorldPt = (x, y) => { const z = camZ(); return { x: W / 2 + MIRROR * (x - camX) * z, y: viewCenterY() + (y - camY) * z }; };   // (screenToWorld's inverse, this device's camera)
-const onlGuestDrag = () => !!((aim && aim.pid === 1) || (backfieldPress && backfieldPress.pid === 1));   // (a drag from the guest's press: sendMouse's pointerId is 1)
+// the guest's pointer, replayed on the host, has its own pointer id: the host's real mouse is pointer 1, and with the same id a host click (picking a defender)
+// let go of the guest's aim (a throw he never released) or dropped his backfield press (a snap drag that did nothing)
+const ONL_GPID = 0x7ff1;
+const onlGuestDrag = () => !!((aim && aim.pid === ONL_GPID) || (backfieldPress && backfieldPress.pid === ONL_GPID));   // (a drag from the guest's press)
 const ONL_K = { ph: '', t: 0, at: 0, ht: 0 };
 function onlKickAnchor() {
   const ph = kickPh(); if (!ph) { ONL_K.ph = ''; return; }
-  const now = performance.now(), ht = (kick.phase === 'snap' ? kick.at : kick.t) || 0;
+  const now = performance.now(), ht = (kick.phase === 'snap' || kick.phase === 'set' ? kick.at : kick.t) || 0;
   if (ONL_K.ph !== ph || ht < ONL_K.ht - 0.05) { ONL_K.ph = ph; ONL_K.t = ht; ONL_K.at = now; ONL_K.fz = null; }
   else if (Math.abs(ht - (ONL_K.t + (now - ONL_K.at) / 1000)) > 0.4) { ONL_K.t = ht; ONL_K.at = now; }   // (far off: the host's clock moved, e.g. a hitch: follow it)
   ONL_K.ht = ht;
@@ -3167,7 +3349,7 @@ function onlKickLocal() {   // { ph, v }: the meter value this guest is showing 
   const fz = ONL_K.fz; if (fz && fz.ph === ONL_K.ph && performance.now() - fz.at < ONL_NET.kmHold * 1000) return fz;   // (tapped: held on what you stopped it on)
   const t = ONL_K.t + (performance.now() - ONL_K.at) / 1000;
   if (kick.phase === 'power') return { ph: 'power', v: tri(t / (FG.powerPeriod * fgSpeedK() * (kick.powSlow || 1))) };
-  if (kick.phase === 'snap') return { ph: 'aim', v: fgAimPos(t) };   // (a field goal's arrow, running from the snap)
+  if (kick.phase === 'snap' || kick.phase === 'set') return { ph: 'aim', v: fgAimPos(t) };   // (a field goal's arrow, running from the power click)
   return { ph: 'aim', v: Math.sin(t / (FG.aimKick * fgSpeedK() * (kick.aimSlow || 1) * (kick.onside ? ONSIDE_K.meter : 1) / (kick.userKo ? 1 : aimPowK(kick))) * Math.PI * 2) };
 }
 function onlSendKm() { const L = onlKickLocal(); if (L) { NET.send({ t: 'in', k: 'km', ph: L.ph, v: Math.round(L.v * 10000) / 10000 }); if (!ONL_K.fz) ONL_K.fz = { ph: L.ph, v: L.v, at: performance.now() }; } }
@@ -3216,7 +3398,7 @@ function onlMaySpace(guestSide) { const off = guestSide ? !onlHostIsOff() : onlH
 function onlGuestKey(code, down) {
   if (code === 'Escape') { if (down) onlPauseToggle('guest'); return; }   // (the guest's pause key)
   if (ONL.pz) return;
-  const ev = { code, key: code, repeat: false, fromGuest: true, preventDefault() {} };
+  const sc = flipKey(code), ev = { code: sc, key: sc, repeat: false, fromGuest: true, preventDefault() {} };   // (code: the guest's meaning (onlKeyOut) -> this screen's key; held / let go under the code it came as)
   ONL.pendUp = ONL.pendUp || {}; ONL.downAt = ONL.downAt || {};
   const release = () => heldUp('guest', code);   // (the guest's holds are their own owner, HELD.guest)
   if (down) {
@@ -3271,10 +3453,10 @@ function onlGuestPtr(m) {
   }
   if (m.b && ONL_BTNS[m.b]) { const r = ONL_BTNS[m.b]() || ({ kickGo: KICK_GO_BTN, patSwitch: PAT_SWITCH_BTN })[m.b]; if (r) { pt.x = r.x + r.w / 2; pt.y = r.y + r.h / 2; } if (m.k === 'pd' && ONL_NET.logBtn) console.log('[onl] guest button', m.b, '->', Math.round(pt.x), Math.round(pt.y)); }
   ONL.gAt = performance.now(); ONL.gLast = pt;
-  if (m.k === 'pd') { if (!onlMayPoint(true, pt)) { ONL.gDown = false; return; } ONL.gDown = true; ONL.fromGuest = true; try { sendMouse('pointerdown', pt, canvas); } finally { ONL.fromGuest = false; } }
-  else if (m.k === 'pm') { if (ONL.gDown) sendMouse('pointermove', pt, canvas); }   // (canvas: the drag handlers sit on it; the event bubbles up to the window's)
+  if (m.k === 'pd') { if (!onlMayPoint(true, pt)) { ONL.gDown = false; return; } ONL.gDown = true; ONL.fromGuest = true; ONL.gFld = m.wx != null && !m.b; try { sendMouse('pointerdown', pt, canvas, ONL_GPID); } finally { ONL.fromGuest = false; ONL.gFld = false; } }   // (gFld: a field press, never one of this screen's buttons)
+  else if (m.k === 'pm') { if (ONL.gDown) sendMouse('pointermove', pt, canvas, ONL_GPID); }   // (canvas: the drag handlers sit on it; the event bubbles up to the window's)
   else if (m.k === 'pc' && aim && ONL.gDown) onlGuestCancel();   // (a cancelled touch never throws: the aim goes away as offline)
-  else if (m.k === 'pu' || m.k === 'pc') { if (ONL.gDown) { sendMouse('pointermove', pt, canvas); sendMouse('pointerup', pt, canvas); } ONL.gDown = false; }   // (the last move first: the release's own spot, which the throttled moves may have skipped, is the throw's end point)
+  else if (m.k === 'pu' || m.k === 'pc') { if (ONL.gDown) { sendMouse('pointermove', pt, canvas, ONL_GPID); sendMouse('pointerup', pt, canvas, ONL_GPID); } ONL.gDown = false; }   // (the last move first: the release's own spot, which the throttled moves may have skipped, is the throw's end point)
 }
 // the guest's press ends without a throw: the offline pointercancel's aim = null (no pointerup, so nothing is released)
 function onlGuestCancel() { ONL.gDown = false; aim = null; }
@@ -3369,7 +3551,7 @@ window.addEventListener('contextmenu', e => {
 function onlBeginMatch(c, asHost) {   // c: what the lobby settled on (teams, uniforms, ball, weather); both devices run this on PLAY
   if (ONL.on || !onlLobbyActive()) return;
   ONL.host = !!asHost; ONL.guest = !asHost;
-  ONL.on = true; ONL.gView = null; ONL.vSentAt = 0; ONL.gHP = null; ONL.buf = []; ONL.full = []; ONL.gPrev = null; ONL.st = onlStNew(); ONL.pt = null; ONL.ptHi = null; ONL.dly = null; ONL.evQ = []; ONL.tr = null; ONL.lateS = []; ONL.tail = 0; ONL.slowN = 0; ONL.inQ = null; ONL.kqSeen = null; ONL.kq = 0; ONL.extPrev = false; ONL.uNetAvg = null; ONL.gapAvg = 0; ONL.jit = 0; ONL.hgDev = 0; ONL.lastArr = 0; ONL.lastH = null; ONL.pred = null; ONL.predOff = false; ONL.pq = 0; ONL.gQ = 0; ONL.castKey = ''; ONL.slRef = undefined; ONL.slGot = -1; ONL.gHeld = {}; ONL.gSrc = {}; ONL.gDown = false; ONL.seq = 0;
+  ONL.on = true; ONL.gView = null; ONL.vSentAt = 0; ONL.gHP = null; ONL.buf = []; ONL.full = []; ONL.gPrev = null; ONL.st = onlStNew(); ONL.pt = null; ONL.ptHi = null; ONL.dly = null; ONL.evQ = []; ONL.tr = null; ONL.lateS = []; ONL.tail = 0; ONL.slowN = 0; ONL.inQ = null; ONL.kqSeen = null; ONL.kq = 0; ONL.extPrev = false; ONL.uNetAvg = null; ONL.gapAvg = 0; ONL.jit = 0; ONL.hgDev = 0; ONL.lastArr = 0; ONL.lastH = null; ONL.pred = null; ONL.predOff = false; ONL.pq = 0; ONL.gQ = 0; ONL.castKey = ''; ONL.slRef = undefined; ONL.slGot = -1; ONL.gHeld = {}; ONL.gSrc = {}; ONL.gDown = false; ONL.seq = 0; ONL.nxt = null; ONL.nx = 0;
   ONL.feel = c.fl === 'DELAY' ? 'DELAY' : 'PREDICT'; if (ONL.feel === 'DELAY') { ONL.predOff = true; ONL.predWhy = 'CONTROL FEEL: DELAY'; }   // (CONTROL FEEL: DELAY = no prediction on the guest; the host's own keys wait ONL_NET.inDelayMs, onlDelayKey)
   ONL.gLag = 0; ONL.gStat = null; ONL_HIST.length = 0;
   ONL.savedSimDef = SETTINGS.simDefense; SETTINGS.simDefense = false;   // (defense is always played: the saved setting is ignored, and never written back)
@@ -3395,14 +3577,32 @@ function onlEnd(err) {   // back to the lobby menu (world, settings and sides pu
   endExhibition('online');
   NET.close(); ol.view = 'menu'; ol.err = err || ''; ol.peerTeam = null;
 }
-function drawOnlineHud() {   // in a match: whose decision it is
-  if (!ONL.on || results) return;
+// online: the next play waits for BOTH players (a click / Space at the dead ball), or ONL_NET.nextWait s after the first one asked, so one player's click never
+// cuts the other's look at the play (and its celebration sounds, celebHush) short. Host only: the guest's ask arrives as its own click / key (ONL.fromGuest).
+// go = what the click does once it goes. true = go now.
+function onlNextAsk(go) {
+  if (!ONL.on || !ONL.host) return true;
+  const R = ONL.nxt || (ONL.nxt = { h: false, g: false, at: performance.now(), go: null });
+  if (ONL.fromGuest || (heldEv && heldEv.src === 'guest')) R.g = true; else R.h = true;
+  R.go = go;
+  if (!(R.h && R.g)) return false;
+  ONL.nxt = null; return true;
+}
+function onlNextTick() {   // (onlHostTick) a lone ask goes after ONL_NET.nextWait s; leaving the dead ball drops it
+  const R = ONL.nxt; if (!R) return;
+  if (state !== 'done' || results) { ONL.nxt = null; return; }
+  if (!paused && !ONL.pz && performance.now() - R.at >= ONL_NET.nextWait * 1000) { ONL.nxt = null; R.go(); }
+}
+const onlNextBits = () => ONL.nxt ? (ONL.nxt.h ? 1 : 0) | (ONL.nxt.g ? 2 : 0) : 0;
+function drawOnlineHud() {   // in a match: whose decision it is, on the coach's sticky note (ftNote)
+  if (!ONL.on || results || paused) return;
   const kicking = onlKickerSets(), waiting = kicking ? onlIAmOff() : state === 'pre' && !onlIAmOff();   // (the kicker is the side without the ball while he sets power and aim)
-  if (waiting && !paused) {
-    ctx.save(); ctx.font = 'bold 20px monospace'; ctx.textAlign = 'center'; ctx.textBaseline = 'middle';
-    const t = kicking ? 'OPPONENT IS KICKING...' : 'OPPONENT IS CHOOSING...', w = ctx.measureText(t).width + 30;
-    ctx.fillStyle = 'rgba(0,0,0,0.6)'; ctx.fillRect(W / 2 - w / 2, TOP_BAR + 12, w, 34); ctx.fillStyle = '#ffd94a'; ctx.fillText(t, W / 2, TOP_BAR + 29); ctx.restore();
+  let t = waiting ? (kicking ? 'Opponent is kicking...' : 'Opponent is choosing...') : '';
+  if (!t && state === 'done') {
+    const nx = ONL.host ? onlNextBits() : ONL.nx || 0, me = ONL.host ? 1 : 2;
+    if (nx & me) t = 'Waiting for opponent...'; else if (nx) t = 'Opponent is ready. Tap to go!';
   }
+  if (t) ftNote(t, W / 2 - COACH_NOTE.w * ftNk() / 2, TOP_BAR + 10);
 }
 // --- online match flow (phase 4): pause, forfeit, disconnects, away, AFK, result screen, rematch -----------------------------
 // The host decides everything (the guest's pause / forfeit requests are messages); both devices draw the same overlay from ONL.view (the host's own
@@ -3754,12 +3954,13 @@ function drawNetBadge() {   // the connection readout in a corner of an online g
 }
 // the online lobby's extras (drawn by drawMatchup): CONTROL FEEL (host picks, both see it) and a pencil note when the link is relayed or weak
 const ONL_FEEL_BTN = { x: 806, y: 646, w: 212, h: 44 };   // (between the GAME NOTES strip and KICKOFF)
-const ONL_DIFF_BTN = { x: W / 2 - 125, y: 134, w: 250, h: 28 };   // the host's difficulty flames (a click = the next preset; the settings gear has the sliders)
+const ONL_DIFF_BTN = { x: W / 2 - 125, y: 134, w: 250, h: 28 };   // the host's difficulty flames (a click = the difficulty page: presets or CUSTOM); the guest sees the host's, greyed
 function drawOnlLobbyExtras() {
   ctx.save(); ctx.fillStyle = RES.dim; ctx.textAlign = 'center'; ctx.textBaseline = 'middle'; ctx.font = 'bold 14px monospace';
   ctx.fillText('CONTROL FEEL', ONL_FEEL_BTN.x + ONL_FEEL_BTN.w / 2, 630); ctx.restore();
   menuBtn(ONL_FEEL_BTN, onlFeel(), RES.bright, 20, undefined, onlHostOnly());
   if (onlHostOnly()) drawFlameMeter(ONL_DIFF_BTN, performance.now());   // (only the host's game reads it)
+  else if (ol.hDiff) { ctx.save(); ctx.globalAlpha = 0.6; drawFlameMeter(ONL_DIFF_BTN, performance.now(), ol.hDiff); ctx.restore(); }   // (the guest: the host's pick, read only)
   const relay = NET.link === 'RELAY', weak = NET.ping > NET_CFG.unstableRtt;
   if (!relay && !weak) return;
   const t = weak ? 'WEAK CONNECTION: EXPECT SOME LAG' : ONL_WHY_TXT[NET.linkWhy] || 'RELAY: DIFFERENT NETWORKS';

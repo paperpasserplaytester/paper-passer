@@ -60,6 +60,7 @@ Object.assign(BTN_KIND, {
 // a layout rect by index, made once and kept: menuBtn keeps a button's hover / press easing on its rect object, so a fresh object each frame never animates
 function pcrRects(f) { const C = new Map(); return (i, n) => { const k = n == null ? i : i * 64 + n; let b = C.get(k); if (!b) C.set(k, b = f(i, n)); return b; }; }
 const PCR = {
+  bars: { m: { x: 140, y: 640, w: 520, h: 56 }, c: { x: 690, y: 640, w: 560, h: 56 }, mGood: 60, mBad: 40, cGood: 75, cBad: 50 },   // the PLAYER screen's MORALE / CONDITION bars (under the panels, right of BACK); green from Good, red under Bad
   rec: {   // recruit type: raw = starting attribute total (of 75), pts = potential (of 60), stock = draft stock 0-1, patience = x trust lost
     five: { name: 'FIVE-STAR', stars: 5, tip: 'Big talent and draft buzz, but coaches lose patience fast', raw: 43, pts: 48, stock: 0.95, patience: 1.4 },
     three: { name: 'THREE-STAR', stars: 3, tip: 'A steady start with room to grow either way', raw: 38, pts: 50, stock: 0.6, patience: 1 },
@@ -67,8 +68,12 @@ const PCR = {
   },
   recOrder: ['five', 'three', 'walk'],
   pos: {
-    QB: { open: true, name: 'QUARTERBACK', side: 'off', jobs: ['THROW', 'CARRY'], chem: 'WR', depth: 1, snap: 'start', age: 3, ev: 'qb', rival: 'def', rivalG: ['CB', 'S', 'LB', 'DL'], hand: true, stat: 'py', ptLbl: 'WR TRUST', ptName: true,
-      reps: ['rings'], drills: ['pocket', 'twomin', 'redzone', 'hot', 'onrun'], film: 'cover', perks: ['qbTouch', 'qbDeep', 'qbRun', 'qbRead', 'qbSecure'], ink: {}, req: ['WR', 'TE', 'OL', 'RB'], wish: ['QB', 'WR', 'OL', 'RB', 'TE'],
+    QB: { open: true, name: 'QUARTERBACK', side: 'off', gm: 'pp', jobs: ['THROW', 'CARRY'], chem: 'WR', depth: 1, snap: 'start', age: 3, ev: 'qb', rival: 'def', rivalG: ['CB', 'S', 'LB', 'DL'], hand: true, stat: 'py', ptLbl: 'WR TRUST', ptName: true,
+      // keys = what he can press: [moment, key id (pcrKeyLabel), touch words, what it does, trust gate, this play's job] (the CONTROLS page, the route card, the sticky note)
+      keys: [['pre', 'next', 'NEXT', 'Next coach note'], ['pre', 'drag', 'Drag the QB', 'Snap and aim'], ['pre', 'click', 'Tap a receiver', 'Hot route', 'hot'], ['pre', 'aud', 'AUDIBLE', 'Audible', 'aud'], ['pre', 'aud', 'AUDIBLE', 'Wave off a run', 'wave'],
+        ['pre', 'back', 'Tap the back', 'Back runs a route or blocks'], ['pre', 'to', 'TIMEOUT', 'Timeout', 'to'], ['route', 'drag', 'Lift your finger', 'Let go to throw'], ['route', 'lob', 'LOB / BULLET', 'Lob or bullet'],
+        ['ball', 'moves', 'Buttons', 'Juke, spin, hurdle, stiff arm']],
+      reps: ['rings'], drills: ['pocket', 'twomin', 'redzone', 'hot', 'onrun'], film: 'cover', bat: ['rings', 'pocket', 'twomin'], batLean: { blk: 'pocket', big: 'rings', book: 'hot' }, batAt: { rings: 'acc', pocket: 'awr', twomin: 'awr', hot: 'awr' }, perks: ['qbTouch', 'qbDeep', 'qbRun', 'qbRead', 'qbSecure'], ink: {}, req: ['WR', 'TE', 'OL', 'RB'], wish: ['QB', 'WR', 'OL', 'RB', 'TE'],
       market: { k: 1, ageAt: 30, yrs: [1, 4], inc: [{ key: 'py', n: 3000, cr: 3, name: 'PASS YD' }] }, body: { ht: [-2, 2], wt: [-15, 13] }, mat: ['pcrQB', 'btnFootball'],
       // trust milestones (pcr.trust 0-100), each with its unlock note: hot routes / audibles allowed, to = timeouts, wave = Q turns a run call into a pass, call = you call your own plays, fourth = 4th down and the try are yours
       trust: [{ t: 0, aud: 0, hot: 0, n: 'Coach calls it all' }, { t: 25, aud: 0, hot: 1, n: 'One hot route a game' }, { t: 40, aud: 0, hot: 1, to: 1, n: 'Timeouts are yours' },
@@ -83,8 +88,11 @@ const PCR = {
         scram: { name: 'SCRAMBLER', w: { str: 0.9, spd: 1.4, acc: 0.85, pow: 0.95, awr: 0.9 }, cap: { acc: 10 }, ht: -1, wt: -10, fit: { pass: -1, form: -0.5 }, sig: 'qbRun', line: 'Makes plays with his legs' },
         gen: { name: 'FIELD GENERAL', w: { str: 0.85, spd: 0.8, acc: 1.05, pow: 0.9, awr: 1.4 }, cap: { pow: 9 }, ht: 0, wt: 0, fit: { pass: 0.5, form: 0.5 }, sig: 'qbRead', line: 'Reads the defense first' },
       } },
-    WR: { open: true, name: 'RECEIVER', side: 'off', jobs: ['ROUTE', 'BLOCK', 'RETURN'], chem: 'QB', depth: 3, snap: 'form', age: -1, ev: 'wr', rival: 'CB', rivalG: ['CB'], kr: true, stat: 'ry', ptLbl: 'QB TRUST',
-      reps: ['routes', 'release', 'contest', 'toetap'], drills: ['wr7'], film: 'cover', perks: ['wrRelease', 'wrBreak', 'wrJump', 'wrHands', 'wrYac', 'wrFeet'], ink: {}, req: ['QB', 'WR', 'TE', 'OL', 'RB'], wish: ['QB', 'WR', 'OL', 'RB', 'TE'],
+    WR: { open: true, name: 'RECEIVER', side: 'off', gm: 'pp', jobs: ['ROUTE', 'BLOCK', 'RETURN'], chem: 'QB', depth: 3, snap: 'form', age: -1, ev: 'wr', rival: 'CB', rivalG: ['CB'], kr: true, stat: 'ry', ptLbl: 'QB TRUST',
+      keys: [['pre', 'next', 'NEXT', 'Next coach note'], ['pre', 'ready', 'Tap the field', 'Ready, snap it now'], ['pre', 'call', 'Tap after the snap', 'Call for it'], ['pre', 'hand', 'Tap your circle', 'Change your route', 'route'],
+        ['route', 'move', 'Swipe a way', 'Release, then cut'], ['route', 'call', 'Tap', 'Call for it'], ['route', 'hand', 'R button', 'Fight a hand off'],
+        ['air', 'steer', 'Stick', 'Steer at the X'], ['air', 'cW', 'Swipe up', 'Go up for it'], ['air', 'cS', 'Swipe down', 'Dive and secure it'], ['air', 'cD', 'Swipe back', 'One hand'], ['air', 'cA', 'Swipe forward', 'Catch it in stride'], ['air', 'hand', 'Tap R', 'Push off. Hold = flag'], ['ball', 'moves', 'Buttons', 'Juke, spin, hurdle, stiff arm'], ['block', 'steer', 'Stick', 'Hold toward your man']],
+      reps: ['routes', 'release', 'contest', 'toetap'], drills: ['wr7'], film: 'cover', bat: ['routes', 'release', 'contest'], batLean: { blk: 'release', big: 'toetap', book: 'routes' }, batAt: { routes: 'agi', release: 'str', contest: 'ctc', toetap: 'ctc' }, perks: ['wrRelease', 'wrBreak', 'wrJump', 'wrHands', 'wrYac', 'wrFeet'], ink: {}, req: ['QB', 'WR', 'TE', 'OL', 'RB'], wish: ['QB', 'WR', 'OL', 'RB', 'TE'],
       market: { k: null, ageAt: 30, yrs: [1, 4], inc: [{ key: 'ry', n: 800, cr: 3, name: 'REC YD' }] }, body: { ht: [-3, 4], wt: [-15, 23] }, mat: ['pcrWR', 'btnGlove'],
       // trust milestones: callFor = the coach's share of full CALL FOR ITs a game (QB trust adds its own, PCR.pt.cfLv), to = timeouts, route = R changes your own route before the snap, target = once a drive CALL FOR IT is a sure look, fourth = 4th down and the try are yours
       trust: [{ t: 0, callFor: 1, n: 'Coach gives you one CALL FOR IT' }, { t: 35, callFor: 2, n: 'Coach gives you two CALL FOR ITs' }, { t: 45, callFor: 2, to: 1, n: 'Timeouts are yours' },
@@ -98,8 +106,12 @@ const PCR = {
         big: { name: 'BIG BODY', w: { str: 1.4, spd: 0.85, ctc: 1.1, agi: 0.75, awr: 0.9 }, cap: { agi: 9 }, ht: 3, wt: 18, fit: { pass: 0.5, form: -0.5, qb: 'pow' }, sig: 'wrJump', line: 'Wins jump balls' },
         play: { name: 'PLAYMAKER', w: { str: 0.85, spd: 1.2, ctc: 0.8, agi: 1.25, awr: 0.9 }, cap: { ctc: 10 }, ht: -2, wt: -10, fit: { pass: 0, form: 0.5, qb: 'acc' }, sig: 'wrYac', line: 'Dangerous after the catch' },
       } },
-    RB: { open: true, name: 'RUNNING BACK', side: 'off', jobs: ['CARRY', 'ROUTE', 'BLOCK', 'RETURN'], chem: 'OL', depth: 1, snap: 'share', age: -3, ev: 'rb', rival: 'LB', rivalG: ['LB'], stat: 'cy', ptLbl: 'OL TRUST',
-      reps: ['rbmesh', 'rbblitz', 'rbswing', 'rbopen', 'gauntlet'], drills: ['rb9', 'rbblitzT', 'rbscreen', 'rbgoal', 'rbtwo'], film: 'blitz',
+    RB: { open: true, name: 'RUNNING BACK', side: 'off', gm: 'pr', jobs: ['CARRY', 'ROUTE', 'BLOCK', 'RETURN'], chem: 'OL', depth: 1, snap: 'share', age: -3, ev: 'rb', rival: 'LB', rivalG: ['LB'], stat: 'cy', ptLbl: 'OL TRUST',
+      keys: [['pre', 'next', 'NEXT', 'Next coach note'], ['pre', 'ready', 'Tap the field', 'Ready, snap it now'], ['pre', 'call', 'Tap yourself', 'Give me the ball', 'ask', 'CARRY'], ['pre', 'call', 'Tap after the snap', 'Call for it', null, 'ROUTE'],
+        ['route', 'move', 'Swipe a way', 'Release, then cut'], ['route', 'call', 'Tap', 'Call for it'], ['air', 'steer', 'Stick', 'Steer at the X'],
+        ['ball', 'move', 'F button', 'Burst through the hole'], ['ball', 'cover', 'G button', 'Cover up: press in the green'], ['ball', 'moves', 'Buttons', 'Juke, spin, hurdle, truck'],
+        ['block', 'steer', 'Stick', 'Hold toward the rusher'], ['block', 'move', 'F button', 'Sell the play fake']],
+      reps: ['rbmesh', 'rbblitz', 'rbswing', 'rbopen', 'gauntlet'], drills: ['rb9', 'rbblitzT', 'rbscreen', 'rbgoal', 'rbtwo'], film: 'blitz', bat: ['rbmesh', 'rbblitz', 'gauntlet'], batLean: { blk: 'rbblitz', big: 'gauntlet', book: 'rbopen' }, batAt: { rbmesh: 'ctc', rbblitz: 'str', gauntlet: 'bal', rbopen: 'awr' },
       perks: ['rbTruck', 'rbBurst', 'rbJuke', 'rbHands', 'rbVice', 'rbGuard', 'rbWork', 'rbNose', 'rbFilm'], ink: {}, req: ['QB', 'WR', 'TE', 'OL'], wish: ['QB', 'WR', 'OL', 'RB', 'TE'],
       market: { k: null, ageAt: 27, yrs: [1, 3], inc: [{ key: 'cy', n: 800, cr: 3, name: 'RUSH YD' }, { key: 'scy', n: 1100, cr: 3, name: 'SCRIMMAGE YD' }, { key: 'tds', n: 8, cr: 3, name: 'TOUCHDOWNS' }] }, body: { ht: [-3, 2], wt: [-15, 19] }, mat: ['pcrRB', 'btnCleat'],
       // trust milestones: share = the coach's base share of the carries (pcrRbShare), third = in on third downs, goal = in at the goal line, ask = GIVE ME THE BALL (askN a game), fourth = 4th down and the try are yours
@@ -118,8 +130,10 @@ const PCR = {
     DL: { open: false, name: 'DEFENSIVE LINE', side: 'def', jobs: ['RUSH', 'FIT'], mat: ['pcrDL', 'btnBolt'] }, LB: { open: false, name: 'LINEBACKER', side: 'def', jobs: ['FIT', 'COVER', 'RUSH'], mat: ['pcrLB', 'btnTarget'] },
     // a defender: their drives are live (the playable defense, his man pinned to ud), his own offense's are simmed (twoP.simO). arch.grp = his roster group (CB / S),
     // arch.chem = the REPS / trust partner's group (corner and safety trust each other)
-    DB: { open: true, name: 'DEFENSIVE BACK', side: 'def', jobs: ['COVER', 'FIT', 'RUSH', 'RETURN'], chem: 'S', depth: 2, snap: 'start', age: -1, ev: 'db', rival: 'WR', rivalG: ['WR'], stat: 'ic', ptLbl: 'DB TRUST', ptName: true,
-      reps: ['dbpress', 'dbbreak', 'dbtip'], drills: ['dbtackle', 'db7'], film: 'offense', perks: ['dbJam', 'dbShadow', 'dbQuick', 'dbHawk', 'dbHit', 'dbFilm', 'dbSure', 'dbPunch', 'dbClose', 'dbClean'], ink: {},
+    DB: { open: true, name: 'DEFENSIVE BACK', side: 'def', gm: 'cp', jobs: ['COVER', 'FIT', 'RUSH', 'RETURN'], chem: 'S', depth: 2, snap: 'start', age: -1, ev: 'db', rival: 'WR', rivalG: ['WR'], stat: 'ic', ptLbl: 'DB TRUST', ptName: true,
+      keys: [['pre', 'next', 'NEXT', 'Next coach note'], ['pre', 'move', 'F button', 'Press or play off', 'press'], ['cover', 'steer', 'Stick', 'Stay on your man'], ['cover', 'move', 'Swipe a way', 'Jam him at the line'],
+        ['cover', 'move', 'Swipe at his break', 'Flip your hips'], ['cover', 'hand', 'R button', 'Fight his hands'], ['air', 'steer', 'Stick', 'Go get the ball'], ['ball', 'cover', 'G button', 'Loose ball: press in the green']],
+      reps: ['dbpress', 'dbbreak', 'dbtip'], drills: ['dbtackle', 'db7'], film: 'offense', bat: ['dbpress', 'dbbreak', 'dbtip'], batLean: { blk: 'dbtackle', big: 'dbtip', book: 'dbbreak' }, batAt: { dbpress: 'str', dbbreak: 'cov', dbtip: 'ctc', dbtackle: 'tck' }, perks: ['dbJam', 'dbShadow', 'dbQuick', 'dbHawk', 'dbHit', 'dbFilm', 'dbSure', 'dbPunch', 'dbClose', 'dbClean'], ink: {},
       req: ['DL', 'LB', 'CB', 'S'], wish: ['DL', 'LB', 'CB', 'S', 'QB'],
       market: { k: null, ageAt: 30, yrs: [1, 4], inc: [{ key: 'ic', n: 4, cr: 3, name: 'PICKS' }, { key: 'pd', n: 12, cr: 2, name: 'BREAKUPS' }, { key: 'gs', n: 12, cr: 2, name: 'STARTS' }] }, body: { ht: [-3, 3], wt: [-14, 18] }, mat: ['pcrDB', 'btnLock'],
       // trust milestones: press = press or off and his shade are his, shadow = he follows their best receiver, jump = an early break key jumps the route, blitz = he may blitz
@@ -148,14 +162,13 @@ const PCR = {
     hand: [{ x: 170, y: 474, w: 152, h: 46 }, { x: 338, y: 474, w: 152, h: 46 }], homePrev: { x: 170, y: 552, w: 46, h: 46 }, homeNext: { x: 444, y: 552, w: 46, h: 46 }, homeY: [510, 552],   // (homeY = the hometown row without / with LEFTY / RIGHTY: the row's hand)
     side: pcrRects(i => ({ x: 560 + i * 196, y: 128, w: 184, h: 44 })),   // (OFFENSE / DEFENSE)
     pos: pcrRects((i, k) => { const sd = k >> 4, n = k & 15, r = PCR.pos[pcrSideRows(sd)[i]], w = Math.floor((560 - (n - 1) * 10) / n); return { x: 560 + i * (w + 10), y: 190, w, h: 72, mat: r.mat ? BM(r.mat[0], r.mat[1]) : undefined }; }),   // (k = side x 16 + the side's count)
-    rec: pcrRects(i => ({ x: 560 + i * 190, y: 330, w: 180, h: 96, mat: BM(['pcrFive', 'pcrThree', 'pcrWalk'][i]) })), recQ: { x: 1092, y: 290, w: 30, h: 30 }, recQT: { x: 1040, y: 280, w: 96, h: 46 },   // (one ? for the three recruits; recQT = its bigger tap area on TOUCH, clear of the buttons)
+    rec: pcrRects(i => ({ x: 560 + i * 190, y: 330, w: 180, h: 96, wrap: 1, wrapPad: 40, mat: BM(['pcrFive', 'pcrThree', 'pcrWalk'][i]) })), recQ: { x: 1092, y: 290, w: 30, h: 30 }, recQT: { x: 1040, y: 280, w: 96, h: 46 },   // (one ? for the three recruits; recQT = its bigger tap area on TOUCH, clear of the buttons)
     lg: { x: 730, y: 470, w: 220, h: 68 },   // (the workshop's leagues, when there are any)
     gear: { x: 150, y: 548, w: 140, h: 44 }, ru: { x: 440, y: 150, w: 46, h: 290 }, sc: { x: 401, y: 482, w: 108, h: 92 },   // (gear = PCR_FIG.btn's spot, under the figure)
     arch: pcrRects((i, n) => { const w = Math.floor((680 - (n - 1) * 10) / n); return { x: 550 + i * (w + 10), y: 130, w, h: 300 }; }),
     diffPrev: { x: 550, y: 520, w: 50, h: 50 }, diffNext: { x: 830, y: 520, w: 50, h: 50 }, custom: { x: 900, y: 520, w: 210, h: 50, mat: BM('pcrGear', 'btnGearLive') },
     card: { x: 340, y: 120, w: 600, h: 440 },
   },
-  bodyGive: { ht: 1, wt: 5 },   // NEW PLAYER's ruler / scale: in / lb his body may move off his archetype's marks (inside the row's body range): a look, not a stat boost
   nameMax: 14,
   // the GEAR page (01's GEAR kinds through gearOf / gearSet; looks only): a row a kind, its names by value
   gear: { rows: [['glove', 'GLOVES', ['KIT', 'BARE', 'WHITE', 'BLACK', 'TWO-TONE', 'GOLD TRIM']], ['wrist', 'WRISTS', ['NONE', 'TAPE ONE', 'TAPE BOTH', 'BAND ONE', 'BAND BOTH', 'PLAYBOOK', 'HONOR ROLL']],
@@ -183,14 +196,17 @@ const PCR = {
   medal: { s: 1.5, drop: 0.35, big: 56, small: 16, ribbon: 1.9, spark: 6, col: { bronze: ['#a8683a', '#d9965f'], silver: ['#8d99a6', '#dfe6ee'], gold: ['#d9a21b', '#ffe27a'] }, rib: { bronze: '#7d4a2a', silver: '#3d5a80', gold: '#b02a2a' } },
   // signature moves (PCR_SIG): achievement counts for the rare ones, bronze / silver / gold
   sig: { oneH: [5, 15, 30], pylon: [1, 4, 10], jump: [3, 10, 25], hurdle: [3, 10, 25], goalYd: 3, sideYd: 2.5 },
-  homeUi: { right: { x: 680, y: 90, w: 560, h: 510 }, card: { x: 40, y: 90, w: 600, h: 510 }, slot: pcrRects(i => ({ x: 696 + i * 182, y: 274, w: 170, h: 50 })),   // (an empty slot is a + that opens the DRILL / REPS / FILM / REST card, pcrPop 'prac')
+  homeUi: { right: { x: 680, y: 90, w: 560, h: 510 }, card: { x: 40, y: 90, w: 600, h: 510 }, slot: pcrRects(i => ({ x: 696 + i * 182, y: 274, w: 170, h: 50 })), slotBig: pcrRects(i => ({ x: 696 + i * 182, y: 300, w: 170, h: 120 })),   // (slotBig: the slots while the equipment room is still shut, using its room)
+      // (an empty slot is a + that opens the DRILL / REPS / FILM / REST card, pcrPop 'prac')
     q: { x: 1192, y: 98, w: 40, h: 36 }, hatch: { x: 692, y: 432, w: 536, h: 136 }, shelf: pcrRects(i => ({ x: 742 + i * 88, y: 466, w: 80, h: 92, mat: BM('pcrShelf') })), shPg: pcrRects(i => ({ x: i ? 1188 : 698, y: 488, w: 36, h: 48 })),
     hatchS: { x: 692, y: 372, w: 536, h: 196 }, shelfS: pcrRects(i => ({ x: 742 + i * 88, y: 452, w: 80, h: 92, mat: BM('pcrShelf') })), shPgS: pcrRects(i => ({ x: i ? 1188 : 698, y: 474, w: 36, h: 48 })),   // (in season the practice row is gone: the room is taller, its objects well under its title)
     locker: { x: 56, y: 536, w: 280, h: 56 }, legacy: { x: 344, y: 536, w: 280, h: 56 }, rival: 584,   // (shelf = the hatch's objects, shPg = its page arrows; locker / legacy = the strips at the card's foot; rival = the RIVAL line, inside the panel)
     links: pcrRects(i => ({ x: 141 + i * 223, y: 620, w: 211, h: 80, wrap: 2, mat: i === 2 ? BM('pcrTeam', 'btnJersey') : i === 3 ? BM('pcrId') : undefined })),   // (links: HOME_BACK / MENU_NEXT's row, even gaps; the settings gear = the franchise home's HOME_BTNS[0]; TEAM = its own locker-felt look)
     team: pcrRects(i => ({ x: 141 + 2 * 223, y: 620 - (i + 1) * 88, w: 211, h: 80 })),   // (TEAM's drop up, over the card: 0 = ROSTER, 1 = FRONT OFFICE) plus: pcrRects(j => ({ x: 600, y: 286 + j * 34, w: 30, h: 26 })),
-    pop: { x: 290, y: 210, w: 700, h: 260 }, popTodo: { x: 290, y: 150, w: 700, h: 380 }, popCards: { x: 290, y: 30, w: 700, h: 660, cw: 270, ch: 248, gap: 40, cy: 130, bar: 22 },   // popCards = WHO STARTS? / POSITION BATTLE: the two men as player cards (cw x ch, cy below the top), each with his attribute bars under it (bar = px a row) cslot: pcrRects(i => ({ x: 696 + i * 106, y: 274, w: 98, h: 50 })), camp: pcrRects(i => ({ x: 696 + i * 90, y: 338, w: 84, h: 48 })),
-    wish: pcrRects(i => ({ x: 816 + i * 82, y: 392, w: 76, h: 38 })), rehab: pcrRects(i => ({ x: 816 + i * 136, y: 332, w: 128, h: 36 })) },
+    pop: { x: 290, y: 210, w: 700, h: 260 }, popTodo: { x: 290, y: 150, w: 700, h: 380 }, popCards: { x: 290, y: 30, w: 700, h: 660, cw: 270, ch: 248, gap: 40, cy: 130, bar: 22 },   // popCards = WHO STARTS? / POSITION BATTLE: the two men as player cards (cw x ch, cy below the top), each with his attribute bars under it (bar = px a row)
+    cslot: pcrRects(i => ({ x: 696 + i * 106, y: 274, w: 98, h: 50 })), camp: pcrRects(i => ({ x: 696 + i * 90, y: 338, w: 84, h: 48 })),   // (the offseason's training block: its week slots and buttons)
+    popOff: { x: 220, y: 96, w: 840, h: 510, slip: { w: 148, h: 150, gap: 12, y: 236 } }, offS: pcrRects(i => ({ x: 700 + i * 88, y: 135, w: 84, h: 32 })),   // popOff = an offseason step's card (slip = an offer's paper slip), offS = the step strip's boxes
+    rehab: pcrRects(i => ({ x: 816 + i * 136, y: 332, w: 128, h: 36 })) },
   // receiver game day: relWin = s after the snap E counts as the release (relK = release score it adds, early / late = -relK / 2), brkWin = s before a cut E sharpens it
   // (+brkAgi per agility / awareness point over 9), brkK = the cut keeps this share of its speed loss, callW = CALL FOR IT's weight in the QB's target score (callLowW = a call past the trust tier's count), sureW = the once-a-drive ask,
   // watch = game speed while you are off the field or only blocking
@@ -201,7 +217,12 @@ const PCR = {
   // receivers' contested-catch term, scramble reaction and the line's seconds on a shed at full trust, ms = the first WARM milestone note
   pt: { lvK: [-1, 0, 0.5, 1, 1.3], tgtW: 1.2, third: 0.6, red: 0.8, scr: 0.8, offRt: 1.5, coldOpen: 1.6, forceSep: 0.6, firstW: 0.5, nodMin: 0.7, cfLv: [0, 1, 1, 2, 2], vetAge: 31, wbV: 0.5,
     oth: { base: 30, star: 7, d0: 15, d1: 7, yr: 2, yrCap: 10, hash: 14 }, fightK: 0.08, reactK: 0.3, lineS: 0.08, ms: "He's looking for you now." },
-  blk: { mag: 0.25, magNear: 0.45, near: 3, ang: 60 },   // steered blocking's magnet: share of the held direction bent toward his man (magNear inside near yd), only while held within ang deg of him
+  // the ball magnet (pcrTrackBend, a steered Career receiver / back on a ball thrown to him): held within ang deg of where it comes down, the steer bends toward it by mag
+  // (magNear inside near yd) x his hands and eyes (skill per point of (awr + ctc) / 2 over 9, lo..hi) x the HELP master (dEasy at D 0, 1 at PRO, dHard at D 1), halved with a
+  // defender within contest yd of the spot; his top eases to arrive with it (slack x the speed it needs, never under floor x his top); x = the turf X's size (px)
+  track: { ang: 70, mag: 0.3, magNear: 0.55, near: 4, skill: 0.08, lo: 0.4, hi: 1.4, dEasy: 1.5, dHard: 0.05, contest: 2, slack: 1.15, floor: 0.55, x: 16 },
+  blk: { mag: 0.25, magNear: 0.45, near: 3, ang: 60, gone: 3, switchS: 0.5, switchYd: 8, flickS: 0.3 },   // steered blocking's magnet: share of the held direction bent toward his man (magNear inside near yd), only while held within ang deg of him;
+  // his man is the one from the snap (pcrKeepTick): let go when he is down, a teammate has him with the carrier past, he is gone yd behind the ball, or the player holds toward another man within switchYd for switchS s; flickS = the line's redraw flick
   wr: { qbHold: 1.25, pocketS: 0.45,   // qbHold = x the computer QB's set + read times in a Career receiver's game (not drills), pocketS = s his line's blockers hold longer (each rusher's shed)
     relWin: 0.45, relK: 2, brkWin: 0.3, brkAgi: 0.02, brkK: 0.45, callW: 2.5, callLowW: 0.8, sureW: 6, steerAim: 3, preWait: 6, relS: 0.9, relAcc: 1.6, jamAccS: 0.9, jamAfter: 0.45, jamRec: 2.2, qbZ: 2.2, diffYd: 7 },   // (relS = s after the snap a steered man accelerates at relAcc x WR_ACCEL, x REL.freeAccel unjammed: relStep's release; jamAccS = the same burst for s after a jam lets go; jamAfter = x JAM.after (his slowdown off a jam), jamRec = x WR_RECOVER (shaking it off); qbZ = rating steps over average (RATING.spread) a game-day QB needs before his throws stop spraying: ACCURACY_FLOOR from there down; diffYd = a defender within this many yd of you (or on you) plays to the difficulty, the rest of the field at PRO: pcrDiffOff)
   // Career receiver route running (pcrRrStep): eWait = s of steering with no E before the release is a free one; buf = s a combo's later keys extend
@@ -220,8 +241,17 @@ const PCR = {
     minV: 2, mag: 10, magT: 16, magAwr: 0.8, frYd: 4, reroute: { v: 2.2, max: 1.6, two: 1.3, off: 1, mir: 0 }, rip: { with: 1.25, into: 0.7 }, squeeze: { yd: 1.6, k: 0.6 },
     q: { cd: 0.6, free: 0.6, burst: 0.6, win: 0.15, timed: 0.15, base: 0.45, per: 0.06, armsK: 0.96, holdS: 0.5, pushWin: 0.45 },
     pop: { reach: 1.4, yd: 1, t: 0.35, contest: 0.75, cost: 0.95, call: 0.01, ride: 3 }, full: { yd: 2.2, t: 0.5, contest: 0.45, cost: 0.9, floor: 0.35, early: 0.6 } },
-  battle: { xp: 12, dep: 0.15, trust: 2, force: false },   // POSITION BATTLE: xp = your win's XP (a gold drill's), dep / trust = DEPTH BATTLE and trust a win adds (a loss takes), force = roll every week (probes)
-  tut: { after: 1, slowS: 0.4, tries: 3, pocketS: 6, endS: 0.6, moYd: 3, moS: 0.8, moRange: 4, outS: 0.35, inS: 0.3 },   // PRACTICE: after = s from the last note to the snap, slowS = s the slow motion eases in, tries = plays a rep gets before it moves on, pocketS = s a receiver's quiet pocket may last before it is whistled incomplete, endS = s from a rep's last lesson to its whistle, moYd / moS / moRange = a moment: yd from the break, s of flight left, yd between him and the other man, outS / inS = s the old note peels off / the new one drops in
+  battle: { xp: 12, dep: 0.15, trust: 2, force: false, reps: 2, gapWk: 3, knownK: 1.1, sweepK: 1.5, badN: 3, badGr: 59, goodN: 2, goodGr: 81,
+    roll: { base: 0.55, span: 1, mid: 0.65, luckK: 0.5, lo: 0.05, hi: 0.99 },
+    why: { week: 'Coach wants to see who wants it more', back: 'He played well while you were hurt', camp: 'Every job is open in camp', rookie: 'The rookie they drafted wants your spot',
+      new: 'The new guy wants your spot', bad: 'Your grades have slipped', good: 'Your grades earned you a shot' },
+    rev: { write: 0.35, count: 1, drop: 0.45, hold: 0.4 },
+    ui: { card: { x: 120, y: 14, w: 1040, h: 692 }, cw: 230, ch: 248, cy: 132, row: [218, 306, 394], dx: 62, r: 26, sc: 120, tally: 470, line: 520, btn: 92 } },
+  // POSITION BATTLE: xp = your win's XP (a gold drill's), dep / trust = DEPTH BATTLE and trust a win adds (a loss takes; trust x sweepK on a 2-0), force = a battle every week (probes),
+  // reps = reps an event (never more than the drill's own), gapWk = weeks after a battle before the next, knownK = x the rival's score in his known event, badN / badGr = straight
+  // games graded under badGr as the starter (goodN / goodGr = over, as the backup) = a battle; roll = a simmed score 0-1: base + span x ((his battle weight + the event's
+  // attribute) / 2 - mid) + BATTLE.luck x luckK x (-1..1), clamped lo..hi; why = the coach's line by trigger; rev = the reveal's beats (s); ui = the battle card's layout
+  tut: { hip: { back: 0.7, in: 0.6 }, noteYd: 12, keepS: 4.5, brkS: 0.2, thrMax: 4, after: 1, slowS: 0.4, tries: 3, pocketS: 6, moYd: 3, moS: 0.8, moRange: 4, outS: 0.35, inS: 0.3 },   // PRACTICE: after = s from the last note to the snap, slowS = s the slow motion eases in, tries = plays a rep gets before it moves on, pocketS = s a receiver's quiet pocket may last before it is whistled incomplete, endS = s from a rep's last lesson to its whistle, moYd / moS / moRange = a moment: yd from the break, s of flight left, yd between him and the other man, outS / inS = s the old note peels off / the new one drops in
   rem: { games: 3, gap: 2, n: { juke: 6, spin: 6, stiff: 6, truck: 8, hurdle: 8, catchHigh: 5, catchLow: 5, catchOne: 8, release: 5, callfor: 6 } },   // reminders: in key drives and his first `games` pro games, gap = plays between two notes, n[id] = chances unused before its note   // (steerAim = yd ahead a held direction aims him; preWait = s the computer QB waits before the snap, SPACE = ready)
   chem: { spray: 0.25 },   // a QB's full chemistry with his receiver = this much less spray on throws to him
   focus: { rings: 'acc', pocket: 'awr', twomin: 'awr', routes: 'agi', gauntlet: 'bal', redzone: 'acc', hot: 'awr', onrun: 'spd', release: 'str', contest: 'ctc', toetap: 'awr', wr7: 'awr', rbmesh: 'awr', rbblitz: 'str', rbswing: 'ctc', rbopen: 'bal', rb9: 'awr', rbblitzT: 'str', rbscreen: 'ctc', rbgoal: 'str', rbtwo: 'awr', dbpress: 'str', dbbreak: 'cov', dbtip: 'ctc', dbtackle: 'tck', db7: 'cov', refund: 0.3 },   // a week's drill focuses an attribute: an upgrade spent on it gives back this share of an upgrade's XP
@@ -244,7 +274,7 @@ const PCR = {
     rbBurst: { pos: 'RB', name: 'HOME RUN', line: 'Faster once you break free', feat: 'cy', need: 400, k: [1, 1.03, 1.06, 1.09] },
     rbJuke: { pos: 'RB', name: 'ANKLE BREAKER', line: 'Jukes work more often', feat: 'mtf', need: 10, k: [1, 1.1, 1.2, 1.3] },
     rbHands: { pos: 'RB', name: 'SOFT HANDS', line: 'Catch more out of the backfield', feat: 'rc', need: 15, k: [1, 0.85, 0.72, 0.6] },
-    rbVice: { pos: 'RB', name: 'VICE GRIP', line: 'A wider COVER UP window', feat: 'ca', need: 120, k: [1, 1.2, 1.4, 1.6] },
+    rbVice: { pos: 'RB', name: 'VICE GRIP', line: 'A wider loose ball window', feat: 'ca', need: 120, k: [1, 1.2, 1.4, 1.6] },
     rbGuard: { pos: 'RB', name: 'BODYGUARD', line: 'Hold blitzers longer', feat: '#rbPick', need: 8, k: [1, 1.2, 1.4, 1.6] },
     rbWork: { pos: 'RB', name: 'WORKHORSE', line: 'Tire slower late in games', feat: 'ca', need: 200, k: [1, 0.85, 0.72, 0.6] },
     rbNose: { pos: 'RB', name: 'NOSE FOR IT', line: 'Fall forward at the goal line', feat: 'ct', need: 5, k: [1, 1.5, 2, 2.5] },
@@ -269,7 +299,7 @@ const PCR = {
       first: [['flexOne', 4], ['armWindmill', 5], ['fdFin', 5], ['fdPointChains', 6], ['fdStareDown', 6], ['fdMoveChains', 7], ['fdSpinPoint', 8]],
       big: [['chestPound', 4], ['helmetTap', 4], ['catchSignal', 5], ['stickyHands', 5], ['scream', 5], ['shoulderDust', 6], ['tnByeWave', 7], ['tnTooSmall', 8]],
       team: [['hsShoulderBump', 4], ['hsFootTap', 5], ['hsMirror', 6], ['hsRPS', 6], ['hsBehindBack', 7], ['hsDrumline', 8], ['groupJump', 8], ['hsChain6', 10]] },   // (team = TEAMMATES: moves with his teammates, played on his touchdowns)
-    icoK: 4, teamK: 0.6,   // x the iconic odds of a bought, equipped iconic broken tackle (still capped by the roll's own odds x this)
+    icoK: 4, teamOff: 2.5, fitW: 0.9,   // teamOff = yd beyond his mark a card's teammate starts (on his mark's side) / fitW = share of the card's width the cast's widest spread fills (never drawn bigger than a solo card)   // icoK = x the iconic odds of a bought, equipped iconic broken tackle (still capped by the roll's own odds x this)
     iconic: [['icoJuke', 15], ['icoSpin', 18], ['icoStiff', 20], ['icoTruck', 25], ['pcCold', null], ['pcPalm', null, 'WR'], ['pcFollow', null, 'QB'], ['pcLongGone', null], ['pcNoNotes', null],
       ['sgDead', 10], ['sgLeap', 10], ['sgAnkle', 12], ['sgToe', 12, 'WR'], ['sgToeDrag', 12, 'DB'], ['sgPeanut', 14, 'DB'], ['sgFinger', 14, 'WR'], ['sgHelmet', null, 'WR'], ['sgMoss', null, 'WR'], ['sgPylon', null], ['sgWings', null]],   // (sg* = signature moves: PCR_SIG)
     starter: { td: ['spike', 'fistPump', 'fdSkyPoint'], first: ['spike', 'fistPump', 'firstDownPoint'], big: ['spike', 'fistPump', 'fdSkyPoint'], team: ['hsChestBump'] }, eqMax: 4, jacket: '#d4a017' },
@@ -283,7 +313,15 @@ const PCR = {
   // camp = the five-week training block (xp / chem / energy), wish = front office requests (odds x trust)
   // bonusK / bonusMax = a signing bonus in credits by his fair pay, cutRank / cutStars = this far down the chart at these stars or fewer = released
   off: { rehab: { rush: 0.5, rushRe: 0.15, rushPot: 1, careful: 0.25 },
-    fa: [3, 5], bonusK: 0.8, bonusMax: 6, cutRank: 3, cutStars: 2, move: { keep: 0.5, base: 20, wish: 0.25 }, demand: { t: 15, f: 0.02, weeks: [2, 3], escLev: 0.15, shop: 0.35, shopLev: 0.35, counter: 0.3, go: 0.25, goNo: 0.05, goLev: 0.3, escGo: 0.25, escFull: 2, keep: 0.7, extYrs: 1, wishP: 0.75, pubF: 0.02, pubChem: 0.3, holdEsc: 1.5, holdT: 6 }, cpuTrade: 0.006, camp: { weeks: 5, xp: 10, chem: 20, energy: 15 }, wish: { max: 3, odds: 0.8, trustW: 0.5 },
+    fa: [3, 5], bonusK: 0.8, bonusMax: 6, cutRank: 3, cutStars: 2, move: { keep: 0.5, base: 20, wish: 0.25 }, demand: { t: 15, f: 0.02, weeks: [2, 3], escLev: 0.15, shop: 0.35, shopLev: 0.35, counter: 0.3, go: 0.25, goNo: 0.05, goLev: 0.3, escGo: 0.25, escFull: 2, keep: 0.7, extYrs: 1, wishP: 0.75, pubF: 0.02, pubChem: 0.3, holdEsc: 1.5, holdT: 6 }, cpuTrade: 0.006, camp: { weeks: 5, xp: 10, chem: 20, energy: 15 }, wish: { odds: 0.8, trustW: 0.5 },
+    // the offseason chain: askN = spots one REQUESTS card may ask for, askLev = leverage a granted ask costs; chain: phone = most real offers under contract, intN = interest slips,
+    // showK = share of the gap to the best outside offer SHOW THEM THE OFFER closes, showT = its trust cost, gone = odds TEST THE MARKET loses the team's offer at leverage 0,
+    // stayT = STAY's trust, noT = a refused trade's trust hit, ignK = an ignored ask's add to the trade odds;
+    // rel = DEMAND A RELEASE: base + lev x leverage - his value to them (vStart starter, vCheap paid under his worth, vYoung at age young or less) + offer (a real offer) + ign
+    // (an ignored ask), past sure leverage at least sureP, clamped min / max; banYrs = seasons that team is closed, fans = fans lost, payK = what teams without an offer bid,
+    // trade = share of refusals that become a trade, noT = a flat no's trust hit
+    askN: 3, askLev: 0.04, chain: { phone: 3, intN: 3, showK: 0.5, showT: 3, gone: 0.6, stayT: 3, noT: 8, ignK: 0.15 },
+    rel: { base: 0.2, lev: 0.5, vStart: 0.15, vCheap: 0.1, vYoung: 0.1, young: 25, offer: 0.15, ign: 0.15, sure: 0.8, sureP: 0.9, min: 0.03, max: 0.95, banYrs: 2, fans: 0.04, payK: 0.8, trade: 0.5, noT: 10 },
     // lev = leverage weights (sum 1: league rank on his main stat, wins in his starts, gap to the man behind him, contract years left, stars, season grade, awards + playoff wins, fans), hurt = share lost while out,
     // repGap = score points that make him irreplaceable, crown / winOK / winN / fansOK = when a reason's icon shows, strong / thr.weak = strong and weak leverage, fade = a press nudge kept a week
     lev: { w: { prod: 0.22, win: 0.14, rep: 0.14, years: 0.1, stars: 0.12, gpa: 0.1, award: 0.1, fans: 0.08 }, hurt: 0.3, repGap: 6, awardN: 2, poWin: 0.5, crown: 0.75, winOK: 0.6, winN: 2, fansOK: 0.6, strong: 0.62, fade: 0.8 },
@@ -303,7 +341,7 @@ const PCR = {
     inj: { hideK: 1.6, hideTrust: 8, chkDr: 2, snaps: 12, repK: 0.3, mentorT: 2, mentorXp: 6, awayP: 0.3, awayK: 0.15, backGood: 45, band: { s: 2.2, mark: 0.8, win: 0.07 }, jog: { n: 4, gap: 0.6, good: 0.1, ok: 0.2 } } },   // (move.wish = more trust kept on a wish-list team; demand: weeks = settled by, w = leverage weights, odds a week: shop / counter answer, go = a trade (goNo after a NO), escalations esc*, keep = a counter's promise kept)
   // college prologue: stock moves (stay = safe bump, transfer = a swing, a key drive: big / quiet / rough by a roll on your best attribute), slide = first-year XP
   // when you go a round or more later than expected, tryouts = offers to an undrafted player; rival = his head-to-head; legacy = the retired score's weights, hof = the bar for the hall
-  college: { pracLine: 'Practice done. Key drive next.', boost: 1.18, stay: 0.03, transfer: 0.09, big: 0.06, quiet: 0.01, rough: -0.05, sim: 0.01, games: 4, slide: 1.25, tryouts: 3, asks: 2, sit: [{ q: 4, secs: 150, us: 14, them: 17, yd: 30 }, { q: 2, secs: 95, us: 7, them: 7, yd: 45 }, { q: 4, secs: 70, us: 21, them: 24, yd: 22 }, { q: 4, secs: 45, us: 10, them: 13, yd: 52 }], react: 2.4, bubble: 0.6 },   // asks = podium questions a career (drawn from PCR_COLLEGE.ask); sit = each key drive's situation (quarter, clock s, score, own yard line); react = s of the answer's lean / doodle / flashes; bubble = s the question takes to rise
+  college: { diffD: 0.1, endS: 2, pracLine: 'Practice done. Key drive next.', boost: 1.18, stay: 0.03, transfer: 0.09, big: 0.06, quiet: 0.01, rough: -0.05, sim: 0.01, games: 4, slide: 1.25, tryouts: 3, asks: 2, sit: [{ q: 4, secs: 150, us: 14, them: 17, yd: 30 }, { q: 2, secs: 95, us: 7, them: 7, yd: 45 }, { q: 4, secs: 70, us: 21, them: 24, yd: 22 }, { q: 4, secs: 45, us: 10, them: 13, yd: 52 }], react: 2.4, bubble: 0.6 },   // asks = podium questions a career (drawn from PCR_COLLEGE.ask); sit = each key drive's situation (quarter, clock s, score, own yard line); react = s of the answer's lean / doodle / flashes; bubble = s the question takes to rise
   // the combine (pcb*): stock = draft stock per weighted grade point (g = his number against his position's mean / spread, capped at gMax), drill = stock by
   // a position drill's medal; potG / potMin = the weighted average grade over at least potMin played events that gives one potential step; fs = redos
   // (a false start, a scratch); rng = an event's range from his attributes: [centre, half-width, lower is better]; pos = [mean, spread, weight] by position;
@@ -316,28 +354,30 @@ const PCR = {
       WR: { forty: [4.5, 0.08, 1], bench: [14, 4, 0.15], vert: [35.5, 2.5, 0.6], broad: [122, 5, 0.4], cone: [6.95, 0.15, 0.5], shuttle: [4.25, 0.1, 0.5] },
       RB: { forty: [4.52, 0.08, 0.9], bench: [19, 4, 0.3], vert: [35, 2.5, 0.5], broad: [120, 5, 0.4], cone: [7, 0.15, 0.6], shuttle: [4.25, 0.1, 0.6] },
       DB: { forty: [4.48, 0.08, 1], bench: [14, 4, 0.15], vert: [36, 2.5, 0.6], broad: [123, 5, 0.4], cone: [6.95, 0.15, 0.6], shuttle: [4.2, 0.1, 0.6] } },
-    dash: { yd: 40, cad0: 0.42, cad1: 0.24, cadS: 2.2, good: 0.08, ok: 0.16, setS: 0.5, v0: 6, v1: 9.6, rampS: 1.6, leanS: 0.35, slip: 0.7, boost: 1.08 },
-    cone: { yd: 5, top: 7.5, acc: 14, cutR: 1.3, reachR: 0.8, clipR: 0.35, clipS: 0.25, cutK: 0.85, fast: 4, slow: 6.5 },
+    clk: { forty: 1, cone: 1.4, shuttle: 1.5 }, camK: 2.5, camSettle: 240,   // (camK = how fast a field event's camera follows him, x dt; camSettle = steps a position drill's camera is run ahead at its setup)   // (the field events' clock: x the drill's own seconds, so a short field drill reads as a real combine time)
+    dash: { leanT: 0.04, yd: 40, cad0: 0.42, cad1: 0.24, cadS: 2.2, good: 0.08, ok: 0.16, setS: 0.5, v0: 6, v1: 9.6, rampS: 1.6, leanS: 0.35, slip: 0.7, boost: 1.08 },
+    cone: { yd: 5, top: 7.5, acc: 14, cutR: 1.3, reachR: 0.5, wideS: 0.3, earlyS: 0.08, cutK: 0.45, fast: 4, slow: 6.5 },   // (timing only: a press within cutR yd of the cone = a sharp cut, none by reachR = rounded wide (+wideS s), a press too early = +earlyS s)
+    stage: { x: 27, y: 0, z: 2.4 },   // (the page events' still shot of the real field, the whole screen: yd from the goal line (away from the midfield logo), yd off the middle, zoom)
+    cam: { forty: { z: 1.1 }, wrgaunt: { z: 1.3 }, cone: { z: 2, fit: [2.5, -2.5] }, shuttle: { z: 1.8, fit: [0, 0] } },   // (the field events' camera: z = the zoom, fit = a still frame centred that many yd from the start)
     shut: { yd: 5, v: 7, acc: 16, reach: 0.6, over: 1.6, fast: 2.2, slow: 3.8 },
     gaunt: { n: 6, gap: 1.4, fly: 0.9, win: 0.13, ok: 0.26, v: 3.5, side: 12 },
-    bench: { down: 0.8, up: 0.6, win: 0.36, winDrop: 0.025, winMin: 0.12, early: 0.85, n: 10, tilt: 0.9, fix: 1.6, tiltMax: 1 },
+    bench: { down: 0.8, up: 0.6, win: 0.36, winMin: 0.12, winFloor: 0.04, wtExp: 0.5, early: 0.85, tilt: 0.9, fix: 1.6, tiltMax: 1 },   // (one press = one rep; the window shrinks to winMin by his expected reps (strength, weight^wtExp, position), then on to winFloor)
     jump: { cyc: 1.1, air: 0.72, slap: 0.22, land: 0.5, vanes: 12 },
     broad: { cyc: 1.1, ang: 1.4, air: 0.8, stick: 0.16, late: 0.06, early: 0.92, best: 42, wide: 26 }, weigh: 3.2 },
   legacy: { yd: 0.01, td: 1.5, ink: 6, xf: 10, yr: 3, bowl: 25, mvp: 30, hof: 120 }, hofKey: 'pocketPasser.careerHof', tourKey: 'pocketPasser.pcrTours', firstKey: 'pocketPasser.pcrFirst',
   // the run art (pcrRunArtDraw): every = s between rebuilds before the snap, past = yd past the line the carrier's arrow ends, slot = yd from the middle a
   // receiver cracks inside, press = yd short of his man a line stops, bar = T half-width (px), w / wMine / wRun = line widths, head = arrowhead, hop = a climb's arc, ring = his target's ring
   cam: { ahead: 2.5 },   // the camera (pcrCamMan): yd of room kept in front of a non-QB Career player
-  art: { every: 0.2, past: 4, slot: 12, press: 0.8, bar: 18, w: 4, wMine: 6, wRun: 9, head: 26, hop: 30, ring: 30, range: 9 },   // (range = yd a live block line looks for a free defender)
+  art: { audP: 0.12, audS: 2.2, every: 0.2, past: 4, slot: 12, press: 0.8, bar: 18, w: 4, wMine: 6, wRun: 9, head: 26, hop: 30, ring: 30, range: 9 },   // (range = yd a live block line looks for a free defender; audP = odds the computer QB audibles once you are READY, audS = s from then to the snap)
   // the Career back (pcrRb*): holeYd = yd off the called lane that still counts as hitting the hole as he crosses the line (a cutback through a closed lane
   // counts, a bounce only when the edge was open: edgeYd = yd to the nearest defender outside), danceS / danceYd = s behind the line and a loss this big = dancing;
   // gain = yd a carry that counts as a gain mark; burst = the patience key at the line (win = s the press may come before he reaches it, k = x his top for s);
-  // cover = COVER UP (range = yd of the tackler, mate = yd of a second defender from the carrier, win = s the meter is up, perf = the middle share that is perfect,
-  // good = x the fumble roll, feet = the least a perfect press's tackle misses, cost = x his speed for costS, sz / h = the meter's size in world px); loose = the loose-ball meter's win s; share = the committee (start = base share as the
+  // cover = the LOOSE BALL meter (win = s the meter is up, perf = the middle share that is perfect, sz / h = the meter's size in world px); loose = the loose-ball meter's win s; share = the committee (start = base share as the
   // starter, back = as a backup, hot = added for the drive after a hot carry of hotYd+, load = carries in a game before the coach rests him, loadK = share lost a
   // carry past it, wearK = x his load from WEAR's zone); askW = GIVE ME THE BALL's run weight (askN a game); fake = a sold play fake holds the nearest backer
   // (s, within yd); lineS = s his line holds longer by OL trust level (WARM+); fb = odds he lines up at FB off a tailback snap when the formation has one
-  rb: { holeYd: 1.6, edgeYd: 3, danceS: 1.6, danceYd: -1, gain: 4, burst: { win: 0.35, k: 1.08, s: 0.6 },
-    cover: { range: 2.2, mate: 2.5, win: 0.55, perf: 0.25, good: 0.35, feet: 0.9, cost: 0.9, costS: 0.4, sz: 120, h: 20 }, loose: { win: 0.5 },
+  rb: { fullShare: 0.75, holeYd: 1.6, edgeYd: 3, danceS: 1.6, danceYd: -1, gain: 4, burst: { win: 0.35, k: 1.08, s: 0.6 },
+    cover: { win: 0.55, perf: 0.25, sz: 120, h: 20 }, loose: { win: 0.5 },
     share: { start: 0.65, back: 0.3, hot: 0.15, hotYd: 15, load: 18, loadK: 0.03, min: 0.15, max: 0.92 }, askW: 3, askN: 1,
     fake: { s: 0.45, yd: 7 }, lineS: 0.06, fb: 0.5 },
   game: { sayS: 1.5, walkK: 0.35, walkYd: 4, benchT: 20, startT: 70, benchGap: 4, benchTO: 3, trust0: 40, goalXp: 4, goalLv: [1, 3], hl: '#ffd94a', card: { x: 24, y: 560, w: 330, h: 74 }, noteWrapK: 24 },   // hl = your own route and ring before the snap; benchTO = turnovers in a game that sit you a series; card = the call card (laptop units)
@@ -349,6 +389,10 @@ const PCR = {
   // off it at the whistle); styles = the head coach's strictness (minus marks x, expected grade +), lean = his hidden subject x leanK; mid = an average grade: the season average
   // moves the depth gap (depthK points a grade point), the deal's top offer (dealK share) and the award score (awardK)
   gr: { mixLo: 0.25, mixHi: 0.75, trustK: 1.2, gainK: 0.6, lossK: 1.5, decTrust: 3, base: 60, span: 40, prior: 2, openYd: 2.5, covYd: 1.2, routeYd: 1.5, routeBad: 3, routeV: 6, routeSlack: 0.6, blkS: 0.6, blkMinS: 1.2, missYd: 3,
+    // diff = grading by difficulty (pcrGrStrict, set at kickoff on pcr.g.st): strictness = 1 + k x (D - 0.5) x 2 from his position's master (gm), PRO = 1; adaptive = the mean
+    // of the last dynGames games' D; minuses and turnovers x strictness, openYd x (1 + open x (s - 1)), routeYd / (1 + route x (s - 1)), blkS x (1 + blk x (s - 1)), the coach's
+    // expected grade + ex x (s - 1) points; the coach's card says GRADING TOUGH / EASY past show
+    diff: { k: 0.35, dynGames: 4, open: 0.4, route: 0.4, blk: 0.5, ex: 12, show: 0.15 },
     sackS: 3, audYd: 5, to: { pts: 15, half: 0.5, heaveS: 5, trust: 0.3 }, expect: [70, 60], curveK: 0.12, mid: 70, depthK: 0.1, dealK: 1, awardK: 0.04, leanK: 1.3,
     kind: { ROUTES: 'ob', BLOCKING: 'ob', HANDS: 'pr', AWARENESS: 'pr', READS: 'ob', POCKET: 'ob', ACCURACY: 'pr', COMMAND: 'pr', VISION: 'ob', PROTECTION: 'ob', RUNNING: 'pr', SECURITY: 'pr', COVERAGE: 'ob', TECHNIQUE: 'ob', TACKLING: 'pr', BALL: 'pr' },
     keys: { QB: ['pc', 'pt', 'pi', 'sq', 'fm', 'py', 'cy', 'ct'], WR: ['rc', 'rt', 'dr', 'fm'], RB: ['ca', 'cy', 'ct', 'rc', 'rt', 'dr', 'fm', 'mtf'], DB: ['tk', 'ta', 'ic', 'pd', 'ctg', 'crc', 'cyd', 'ctd', 'ff', 'mtk', 'dt'] },
@@ -363,7 +407,7 @@ const PCR = {
       DB: { decOk: ['COVERAGE', 2], decBad: ['COVERAGE', -4], tight: ['COVERAGE', 0.4], phase: ['TECHNIQUE', 0.6], jam: ['TECHNIQUE', 0.6], jamLost: ['TECHNIQUE', -1], pbu: ['BALL', 1.5], pick: ['BALL', 2.5],
         tkShort: ['TACKLING', 1], tk: ['TACKLING', 0.4], ff: ['TACKLING', 1.5], deep: ['COVERAGE', -2.5], bust: ['COVERAGE', -2], miss: ['TACKLING', -1.25], flag: ['TECHNIQUE', -1.5], bite: ['TECHNIQUE', -1.5], given: ['COVERAGE', -0.75] },
       RB: { hole: ['VISION', 1], holeBad: ['VISION', -1.25], cutback: ['VISION', 1], dance: ['VISION', -1], blitzPick: ['PROTECTION', 1.5], blitzMiss: ['PROTECTION', -2], blkOk: ['PROTECTION', 0.5],
-        route: ['PROTECTION', 0.4], routeBad: ['PROTECTION', -0.75], cover: ['SECURITY', 0.75], coverPerf: ['SECURITY', 1.25], gain: ['RUNNING', 0.6], loss: ['RUNNING', -0.6], broke: ['RUNNING', 0.75],
+        route: ['PROTECTION', 0.4], routeBad: ['PROTECTION', -0.75], gain: ['RUNNING', 0.6], loss: ['RUNNING', -0.6], broke: ['RUNNING', 0.75],
         td: ['RUNNING', 1.5], catch: ['RUNNING', 0.8], drop: ['RUNNING', -1.5], decOk: ['VISION', 2], decBad: ['VISION', -4] } },
     cut: [[96, 'A+'], [91, 'A'], [86, 'A-'], [81, 'B+'], [76, 'B'], [71, 'B-'], [65, 'C+'], [59, 'C'], [53, 'C-'], [47, 'D+'], [42, 'D'], [37, 'D-']],
     styles: [{ n: 'STRICT', minus: 1.4, ex: 8 }, { n: 'TOUGH', minus: 1.2, ex: 4 }, { n: 'FAIR', minus: 1, ex: 0 }, { n: 'EASYGOING', minus: 0.85, ex: -4 }, { n: 'LENIENT', minus: 0.7, ex: -8 }],
@@ -475,7 +519,7 @@ function pcrStartTeam(team, d) {   // a team has him (drafted: already on its ro
   season.team = d.team; seasonMatch(); recalcTeamStars();
   if (d.undrafted) { me.salary = CAP.minPay; me.years = 2; }
   if (PCR.pos[F.pos].kr) krTags[d.team] = me.name;   // (a rookie at a returning spot returns kicks: the row's kr)
-  pcr = { gcamp: F.path === 'vet' ? 3 : 0, school: F.col ? F.col.school : pcrSchoolPick(), pos: F.pos, arch: F.arch, rec: F.rec, name: me.name, face: me.face, home: F.home, draft: d, yr0: LEAGUE.year, coins: 0, trust: PCR.game.trust0 + (F.trust0 || 0), g: null, goals: null, slide: d.slide ? 1 : 0, rival: pcrRivalPick(d.team, F.pos) };
+  pcr = { school: F.col ? F.col.school : pcrSchoolPick(), pos: F.pos, arch: F.arch, rec: F.rec, name: me.name, face: me.face, home: F.home, draft: d, yr0: LEAGUE.year, coins: 0, trust: PCR.game.trust0 + (F.trust0 || 0), g: null, goals: null, slide: d.slide ? 1 : 0, rival: pcrRivalPick(d.team, F.pos) };
   { const sig = PCR.pos[F.pos].arch[F.arch].sig; if (PCR.perks[sig]) { pcr.perks = { [sig]: 1 }; pcr.slot = [sig]; } }   // (your archetype's signature perk, rank 1)
   pcr.own = { gear: [], celeb: [], iconic: [] }; pcr.ico = [];   // (a new player owns nothing: plain gear, the starter celebrations)
   { const cb = F.col && F.col.cb; if (cb) { pcr.comb = { ev: JSON.parse(JSON.stringify(cb.ev)), pos: Object.assign({}, cb.pos) };   // (the combine's numbers: the draft card, the press)
@@ -492,6 +536,7 @@ function pcrLoad(d) { pcr = d && d.pcr ? JSON.parse(JSON.stringify(d.pcr)) : nul
 // the prologue (RECRUIT to the draft pick) is saved from the moment the player is made: the form, its college step, stock, trust, answers, school, ROOKIE / VETERAN
 const pcrProSaveOf = () => JSON.parse(JSON.stringify(Object.assign({}, pcrForm, { focus: null, pathAsk: false })));
 function pcrProLoad(d) { pcrForm = d && d.pcrPro && !d.pcr ? JSON.parse(JSON.stringify(d.pcrPro)) : null; if (pcrForm && pcrForm.col) pcrForm.col.qt = 0; }
+const pcrSchoolLabel = k => { try { const S = pcrSchool(k); return `${S.city || ''} ${S.nick || ''}`.trim().toUpperCase(); } catch (e) { return ''; } };   // (the save list's CAREER row)
 const pcrProSchool = P => { try { return String(pcrSchool(P.col.school).city || '').toUpperCase(); } catch (e) { return ''; } };
 
 // --- player career: NEW PLAYER page
@@ -518,13 +563,38 @@ function pcrDiffStep(d) {
 function pcrLabel(t, x, y) { ctx.fillStyle = RES.dim; ctx.textAlign = 'left'; ctx.textBaseline = 'middle'; uiText(t, x, y, 300, 22, 18, 1); }
 const pcrNewPg = n => !!pcrForm && (pcrForm.page || 1) === n;   // (which NEW PLAYER page is up: the tours read it)
 const PCR_SIDES = ['off', 'def'], PCR_SIDE_N = ['OFFENSE', 'DEFENSE'];
+function pcrSoonDraw(F) {   // (the NEW PLAYER page) a closed position's COMING SOON note over its button, PCR_SOON.ms long
+  const S = F.soon; if (!S || (F.side | 0) !== S.sd) return;
+  const u = (uiNow() - S.t) / PCR_SOON.ms; if (u >= 1) { F.soon = null; return; }
+  const b = pcrPosBtn(S.sd, S.i), w = 190, h = 44, x = b.x + b.w / 2 - w / 2, y = b.y - h - 6;
+  ctx.save(); ctx.globalAlpha = u > 0.8 ? (1 - u) / 0.2 : 1; ctx.translate(x + w / 2, y + h / 2); ctx.rotate(-0.03); ctx.translate(-x - w / 2, -y - h / 2);
+  ctx.fillStyle = 'rgba(40,30,10,0.25)'; ctx.fillRect(x + 3, y + 4, w, h); ctx.fillStyle = '#ffe680'; ctx.fillRect(x, y, w, h);
+  ctx.fillStyle = '#3a3020'; ctx.textAlign = 'center'; ctx.textBaseline = 'middle'; uiText('COMING SOON', x + w / 2, y + h / 2, w - 16, h - 8, 22, 1);
+  ctx.restore(); menuMoving = true;
+}
+const PCR_SOON = { ms: 1600 };   // how long a closed position's COMING SOON note stays up
 function pcrSideRows(sd) { const L = []; for (const k of PCR.posOrder) if (PCR.pos[k].side === PCR_SIDES[sd]) L.push(k); return L; }
 const pcrPosBtn = (sd, i) => { const n = pcrSideRows(sd).length; return PCR.ui.pos(i, sd * 16 + n); };
-// his body on BUILD: offsets from his group's average (F.dh / F.dw, null = the archetype's marks), inside the archetype's marks +- bodyGive and the row's body range
-function pcrBodyLim(F, k) { const a = PCR.pos[F.pos].arch[F.arch], g = PCR.bodyGive[k], R = PCR.pos[F.pos].body[k]; return [Math.max(R[0], a[k] - g), Math.min(R[1], a[k] + g)]; }
-const pcrBodyOff = (F, k) => { const v = k === 'ht' ? F.dh : F.dw, L = pcrBodyLim(F, k); return v == null ? PCR.pos[F.pos].arch[F.arch][k] : Math.max(L[0], Math.min(L[1], v)); };
+// his body on BUILD: offsets from his group's average (F.dh / F.dw, null = the average), inside the workshop's limits (WS_DESK.ht / wt) for every position; the archetype never moves it
 const pcrBodyAvg = F => BODY_AVG[pcrG(F)] || { ht: 74, wt: 210 };
-const pcrBodyRange = (F, k) => { const B = Math.round(pcrBodyAvg(F)[k]), R = PCR.pos[F.pos].body[k]; return [B + R[0], B + R[1]]; };   // (what the ruler / scale shows: the row's whole range)
+const pcrBodyRange = (F, k) => WS_DESK[k];   // (what the ruler / scale shows)
+function pcrBodyLim(F, k) { const B = Math.round(pcrBodyAvg(F)[k]), R = pcrBodyRange(F, k); return [R[0] - B, R[1] - B]; }
+const pcrBodyOff = (F, k) => { const v = k === 'ht' ? F.dh : F.dw, L = pcrBodyLim(F, k); return v == null ? 0 : Math.max(L[0], Math.min(L[1], v)); };
+function pcrBodySet(F, k, abs) { const c = Math.max(pcrBodyLim(F, k)[0], Math.min(pcrBodyLim(F, k)[1], Math.round(abs) - Math.round(pcrBodyAvg(F)[k]))); if (k === 'ht') F.dh = c; else F.dw = c; }
+function pcrBodyType(k) {   // phones: a tap on the ruler / scale brings up the number keyboard (inches / pounds); a number inside the limits shows at once, Enter / done clamps it
+  const F = pcrForm; F.focus = null; F.bType = ''; F.bKey = k;
+  KB_T = { pcr: true, get: () => pcrForm ? pcrForm.bType || '' : '',
+    set: v => { const P = pcrForm; if (!P) return; P.bType = String(v).replace(/[^0-9]/g, '').slice(0, 3); const n = +P.bType, R = WS_DESK[P.bKey]; if (n >= R[0] && n <= R[1]) pcrBodySet(P, P.bKey, n); },
+    done: () => pcrBodyTypeEnd() };
+  try { if (!kbIn) kbSetup(); kbIn.maxLength = 3; kbIn.inputMode = 'numeric'; kbSync(); } catch (e) {}
+}
+function pcrBodyTypeEnd() {
+  const F = pcrForm; if (!F || !F.bKey) return;
+  if (F.bType) pcrBodySet(F, F.bKey, +F.bType);
+  F.bKey = null; F.bType = '';
+  if (KB_T && KB_T.pcr) KB_T = null;
+  try { if (kbIn) { kbIn.inputMode = 'text'; kbIn.blur(); } } catch (e) {}
+}
 const PCRN = { drag: null };   // the ruler / scale finger: 'ht' | 'wt' while held
 function pcrNewDraw() {
   const F = pcrForm;
@@ -552,9 +622,11 @@ function pcrWhoDraw(F) {   // page 1: who he is
   pcrLabel('POSITION', 560, 108);
   const sd = F.side | 0;
   PCR_SIDE_N.forEach((t, i) => menuBtn(U.side(i), t, i === sd ? SEL : RES.bright, 20));
-  pcrSideRows(sd).forEach((k, i) => { const b = pcrPosBtn(sd, i); menuBtn(b, k, RES.bright, 24); if (F.pos === k) pcrPicked(b, i); });   // (a closed spot is drawn live but picks nothing yet)
+  pcrSideRows(sd).forEach((k, i) => { const b = pcrPosBtn(sd, i), op = !!PCR.pos[k].open; menuBtn(b, k, op ? RES.bright : '#d9d3c3', 24, undefined, op); if (!op) drawDoodle('btnLock', b.x + b.w - 16, b.y + 17, 20, '#6b6458', 0); if (F.pos === k) pcrPicked(b, i); });   // (a closed spot: greyed with a lock, a tap says COMING SOON)
+  pcrSoonDraw(F);
   pcrLabel('RECRUIT', 560, 304); drawHelpIcon(U.recQ);
   PCR.recOrder.forEach((k, i) => { const b = U.rec(i); menuBtn(b, k === 'walk' ? '' : PCR.rec[k].name, RES.bright, 22); if (F.rec === k) pcrPicked(b, i + 8); });
+  { const R = PCR.rec[F.rec], lgOn = wsLeagues().length > 0; if (R) { ctx.fillStyle = RES.line; ctx.textAlign = 'center'; ctx.textBaseline = 'middle'; uiWrap(R.tip, 840, lgOn ? 452 : 500, 560, lgOn ? 30 : 120, lgOn ? 20 : 36, lgOn ? 1 : 3); } }   // (the picked recruit's line, as big as the free space under the cards allows)
   if (wsLeagues().length) { const L = wsLeagues().find(l => l.id === F.lg); if (!L) F.lg = null; menuBtn(U.lg, `LEAGUE:
 ${L ? String(L.name || 'CUSTOM').toUpperCase().slice(0, 14) : 'DEFAULT'}`, RES.bright, 18); }   // (the workshop's leagues: DEFAULT -> each one)
 }
@@ -605,7 +677,7 @@ function pcrNewClick(p) {
   const teams = Object.keys(NFL);
   if (inBtn(p, U.homePrev) || inBtn(p, U.homeNext)) { btnSndAs('tap'); const i = teams.indexOf(F.home); F.home = teams[(i + (inBtn(p, U.homeNext) ? 1 : -1) + teams.length) % teams.length]; return; }
   for (let i = 0; i < PCR_SIDE_N.length; i++) if (inBtn(p, U.side(i))) { btnSndAs('tap'); F.side = i; return; }
-  { const sd = F.side | 0, L = pcrSideRows(sd); for (let i = 0; i < L.length; i++) { const k = L[i]; if (PCR.pos[k].open && inBtn(p, pcrPosBtn(sd, i)) && F.pos !== k) { F.pos = k; F.arch = Object.keys(PCR.pos[k].arch)[0]; F.dh = F.dw = null; return; } } }
+  { const sd = F.side | 0, L = pcrSideRows(sd); for (let i = 0; i < L.length; i++) { const k = L[i]; if (!PCR.pos[k].open && inBtn(p, pcrPosBtn(sd, i))) { F.soon = { sd, i, t: uiNow() }; pcrSnd('locked'); return; } if (PCR.pos[k].open && inBtn(p, pcrPosBtn(sd, i)) && F.pos !== k) { F.pos = k; F.arch = Object.keys(PCR.pos[k].arch)[0]; F.dh = F.dw = null; return; } } }
   if (inBtn(p, TOUCH ? U.recQT : U.recQ)) { offPopShow({ title: 'RECRUITS', lines: PCR.recOrder.flatMap(k => [`${PCR.rec[k].name}  ${'★'.repeat(PCR.rec[k].stars)}`, PCR.rec[k].tip]) }); return; }
   for (let i = 0; i < PCR.recOrder.length; i++) if (inBtn(p, U.rec(i))) { F.rec = PCR.recOrder[i]; return; }
   if (wsLeagues().length && inBtn(p, U.lg)) { const L = wsLeagues(), i = L.findIndex(l => l.id === F.lg); F.lg = i + 1 < L.length ? L[i + 1].id : null; return; }
@@ -613,12 +685,13 @@ function pcrNewClick(p) {
 }
 function pcrBuildClick(F, p) {
   const U = PCR.ui;
-  if (inBtn(p, BACK_BTN)) { F.page = 1; PCRN.drag = null; if (tour) tourEnd(true); return; }   // (everything picked stays)
+  if (inBtn(p, BACK_BTN)) { pcrBodyTypeEnd(); F.page = 1; PCRN.drag = null; if (tour) tourEnd(true); return; }   // (everything picked stays)
   if (inBtn(p, U.gear)) { pcrGearOpen(); return; }
-  if (inBtn(p, U.ru)) { PCRN.drag = 'ht'; pcrBodyMove(p); return; }
-  if (inBtn(p, U.sc)) { PCRN.drag = 'wt'; pcrBodyMove(p); return; }
+  pcrBodyTypeEnd();
+  if (inBtn(p, U.ru)) { if (KB_TOUCH) pcrBodyType('ht'); else { PCRN.drag = 'ht'; pcrBodyMove(p); } return; }
+  if (inBtn(p, U.sc)) { if (KB_TOUCH) pcrBodyType('wt'); else { PCRN.drag = 'wt'; pcrBodyMove(p); } return; }
   const A = Object.keys(pcrPosOf(F).arch);
-  for (let i = 0; i < A.length; i++) if (inBtn(p, U.arch(i, A.length))) { btnSndAs('card'); if (F.arch !== A[i]) { F.arch = A[i]; F.dh = F.dw = null; } return; }
+  for (let i = 0; i < A.length; i++) if (inBtn(p, U.arch(i, A.length))) { btnSndAs('card'); F.arch = A[i]; return; }
   if (inBtn(p, U.diffPrev)) { btnSndAs('tap'); pcrDiffStep(-1); return; }
   if (inBtn(p, U.diffNext)) { btnSndAs('tap'); pcrDiffStep(1); return; }
   if (inBtn(p, U.custom)) { settingsOpen = true; diffUI = { scroll: 0, sel: 0, car: true }; return; }
@@ -711,7 +784,8 @@ const pcrPopText = () => { const P = pcrPop;
   if (P.k === 'req') return pcrReqText(P);
   if (P.k === 'reqRes') return P.t;
   if (P.k === 'pull') return ["YOU'VE GOT PULL", 'Use it.'];
-  if (P.k === 'fa') return P.tryout ? ['YOU WERE CUT', 'Pick a tryout'] : ['FREE AGENCY', 'Pick your next team'];
+  if (P.k === 'off' || P.k === 'offFa' || P.k === 'offRel') return pcrOffText(P);
+  if (P.k === 'fa') return P.tryout ? [season.offseason ? 'TRYOUTS' : 'YOU WERE CUT', 'Pick a tryout'] : P.take ? [pcrOffLive() && pcrOffLive().mkt ? 'FREE AGENT' : 'TAKE AN OFFER', 'Sign with one of them'] : ['FREE AGENCY', 'Pick your next team'];
   if (P.k === 'ms') return [P.h || 'COACH TRUSTS YOU MORE', P.L.join('   ')];
   if (P.k === 'todo') return ['BEFORE YOU CONTINUE', P.L.map(t => t[0]).join('   ')];
   if (P.k === 'demand') return ['DEMAND A TRADE?', 'Why do you want out?'];
@@ -723,7 +797,6 @@ const pcrPopText = () => { const P = pcrPop;
   if (P.k === 'rest') return ['REST', 'What should today heal?'];
   if (P.k === 'rehab') return ['REHAB', 'A band pull, then a first jog'];
   if (P.k === 'out') return ['WHILE YOU ARE OUT', 'One choice this week'];
-  if (P.k === 'bat') { const o = pcrBatFoe(), me = pcrMe(); return ['POSITION BATTLE', `${me ? me.short : 'YOU'} vs ${o ? o.short : '?'}`]; }
   return P.k === 'drill' ? ['DRILL', 'Play it for a better grade'] : P.k === 'ss' ? ['WHO STARTS?', 'Coach wants your opinion'] : P.k === 'drift' ? [`PLAYING LIKE A ${pcrPos().arch[P.arch].name}`, 'Switch: a ceiling point moves'] : ['', '']; };
 const pcrPopLabels = () => { const P = pcrPop;
   if (P.k === 'req') return pcrReqLabels(P);
@@ -733,23 +806,25 @@ const pcrPopLabels = () => { const P = pcrPop;
   if (P.k === 'demand') return ['PLAYING TIME', 'WANT TO WIN', 'MONEY', 'GO HOME', 'NEVER MIND'];
   if (P.k === 'td') return pcrTdLabels();
   if (P.k === 'retire') return ['HANG THEM UP', 'KEEP PLAYING'];
-  if (P.k === 'fa') return P.offers.map(o => `${NFL[o.team] ? NFL[o.team].abbr || o.team : o.team} ${o.role}\n${o.pay}¤ x${o.yrs}`);
-  if (P.k === 'reps') return pcrRepsQbs() ? ['PLAY', 'SIM  BRONZE', `QB: ${pcrRepsMan().short}`] : ['PLAY', 'SIM  BRONZE'];
+  if (P.k === 'off' || P.k === 'offFa' || P.k === 'offRel') return pcrOffLabels(P);
+  if (P.k === 'fa') return P.offers.map(o => `${pcrNick(o.team)} ${o.role}\n${o.pay}¤ ${o.yrs} YR`).concat(pcrFaMore(P));
+  if (P.k === 'reps') return pcrRepsQbs() ? ['PLAY', 'SIM', `QB: ${pcrRepsMan().short}`] : ['PLAY', 'SIM'];
   if (P.k === 'buy') return ['YES', 'NO'];
   if (P.k === 'prac') { const h = pcrHurt(); return [h ? 'REHAB' : 'DRILL', 'REPS', 'FILM', 'REST', 'BACK']; }
   if (P.k === 'rest') return ['CONDITION', 'HEAL', 'QUIET DAY'];
   if (P.k === 'rehab') return ['PLAY', 'SIM'];
   if (P.k === 'out') return ['MENTOR YOUR BACKUP', 'STAY AWAY', 'FILM'];
-  if (P.k === 'bat') return ['PLAY', 'SIM'];
-  return P.k === 'drill' ? ['PLAY', 'SIM  BRONZE'] : P.k === 'ss' ? [P.a.short, P.b.short] : P.k === 'drift' ? ['SWITCH', 'STAY'] : []; };
+  return P.k === 'drill' ? ['PLAY', 'SIM'] : P.k === 'ss' ? [P.a.short, P.b.short] : P.k === 'drift' ? ['SWITCH', 'STAY'] : []; };
 const PCR_POPB = [0, 1, 2, 3, 4, 5, 6].map(() => ({ x: 0, y: 0, w: 0, h: 0 }));
 const PCR_BED_MAT = BM('pcrBed');   // (REST on any card: the bed, never the sticky note)
-const pcrPopCards = () => !!pcrPop && (pcrPop.k === 'ss' || pcrPop.k === 'bat');   // (the popup shows two player cards)
-const pcrPopRect = () => pcrPopCards() ? PCR.homeUi.popCards : pcrPop && pcrPop.k === 'todo' ? PCR.homeUi.popTodo : PCR.homeUi.pop;
+const pcrPopCards = () => !!pcrPop && pcrPop.k === 'ss';   // (the popup shows two player cards)
+const pcrFaMore = P => (P.take && !(pcrOffLive() && pcrOffLive().mkt) ? ['BACK'] : []).concat(P.tryout && season.offseason ? ['RETIRE'] : []);   // (the free agency card's buttons after the offers: BACK to the CONTRACT card, RETIRE when only tryouts are left)
+const pcrPopOff = () => !!pcrPop && (pcrPop.k === 'off' || pcrPop.k === 'offFa' || pcrPop.k === 'offRel' || (pcrPop.k === 'fa' && season.offseason));   // (an offseason step's card: the wide one)
+const pcrPopRect = () => pcrPopCards() ? PCR.homeUi.popCards : pcrPop && pcrPop.k === 'todo' ? PCR.homeUi.popTodo : pcrPopOff() ? PCR.homeUi.popOff : PCR.homeUi.pop;
 function pcrTodoBtns(P) {   // BEFORE YOU CONTINUE's buttons: [label, what it opens]; practice left = DRILL / REPS / FILM / REST, then the other business (OK goes under them all)
   const B = [];
   for (const t of P.L) { if (t[1] === 'drill' || t[1] === 'rest') { if (!B.some(b => b[1] === 'drill')) B.push(['DRILL', 'drill'], ['REPS', 'reps'], ['FILM', 'film'], ['REST', 'rest']); }
-    else B.push([t[1] === 'bat' ? 'POSITION BATTLE' : t[1] === 'deal' ? 'CONTRACT' : t[0], t[1]]); }
+    else B.push([t[1] === 'bat' ? 'POSITION BATTLE' : t[0], t[1]]); }
   return B;
 }
 const pcrHurt = () => { const me = pcrMe(); return !!(me && me.inj && me.inj.weeks > 0); };
@@ -761,7 +836,7 @@ function pcrPracPick(i) {   // the practice card's choice i (DRILL / REHAB, REPS
 }
 const PCR_POPC = [0, 1].map(() => ({ x: 0, y: 0, w: 0, h: 0 }));
 function pcrPopCard(i) { const P = PCR.homeUi.popCards, b = PCR_POPC[i]; b.w = P.cw; b.h = P.ch; b.x = P.x + P.w / 2 + (i ? P.gap / 2 : -P.gap / 2 - P.cw); b.y = P.y + P.cy; return b; }   // (card i of the two)
-const pcrPopMen = () => pcrPop.k === 'ss' ? [pcrPop.a, pcrPop.b] : [pcrMe(), pcrBatFoe()];
+const pcrPopMen = () => [pcrPop.a, pcrPop.b];
 function pcrSeasonLine(p) {   // his season so far in a few numbers (this year's PST / LPST lines)
   if (!p) return '';
   const yr = LEAGUE.year, gs = pstGames(p.name).filter(g => g.yr === yr && !g.gp), t = gs.length ? pstSum(gs) : null;
@@ -775,13 +850,15 @@ function pcrPopBars(p, b) {   // (under a WHO STARTS? / BATTLE card) his attribu
     pencilBar(b.x + 124, yy, b.w - 124, 14, (p.raw ? p.raw[t] : 0) / 15, 'blue', 12, 3 + j); }
 }
 function pcrPopBtn(i, n) { if (pcrPop && pcrPop.k === 'ss') return pcrPopCard(i);
-  if (pcrPop && pcrPop.k === 'todo') { const P = pcrPopRect(), b = PCR_POPB[Math.min(i, PCR_POPB.length - 1)], gap = 14;   // (the choices in one row, OK alone under them)
+  if (pcrPopOff()) return pcrOffBtn(pcrPop, i, n);
+  if (pcrPop && pcrPop.k === 'todo') { const P = pcrPopRect(), b = PCR_POPB[Math.min(i, PCR_POPB.length - 1)], gap = 14; b.wrap = 0;   // (the choices in one row, OK alone under them)
     if (i === n - 1) { b.w = 220; b.h = 64; b.x = P.x + (P.w - b.w) / 2; b.y = P.y + P.h - 84; return b; }
     const m = n - 1, w = (P.w - 40 - (m - 1) * gap) / m; b.x = P.x + 20 + i * (w + gap); b.y = P.y + P.h - 170; b.w = w; b.h = 64; return b; }
-  const P = pcrPopRect(), gap = 14, w = (P.w - 40 - (n - 1) * gap) / n, b = PCR_POPB[i]; b.x = P.x + 20 + i * (w + gap); b.y = P.y + P.h - 84; b.w = w; b.h = 64; return b; }
+  const P = pcrPopRect(), gap = 14, w = (P.w - 40 - (n - 1) * gap) / n, b = PCR_POPB[i]; b.wrap = 0; b.x = P.x + 20 + i * (w + gap); b.y = P.y + P.h - 84; b.w = w; b.h = 64; return b; }
 function pcrWk() {
   const key = `${LEAGUE.year}:${season.week}`;
-  if (!pcr.wk || pcr.wk.key !== key) { pcr.wk = { key, slots: [], film: null, ss: null, asked: false }; PCR_MDL.q.length = 0; }
+  if (!pcr.wk || pcr.wk.key !== key) { const me = pcrMe(), w0 = pcr.wk; pcr.wk = { key, slots: [], film: null, ss: null, asked: false, m0: w0 && w0.m1 != null ? w0.m1 : me ? moraleRaw(me) : null, c0: w0 && w0.c1 != null ? w0.c1 : me ? me.cond ?? 100 : null }; PCR_MDL.q.length = 0; }
+  { const me = pcrMe(); if (me) { pcr.wk.m1 = moraleRaw(me); pcr.wk.c1 = me.cond ?? 100; } }   // (m0 / c0 = last week's MORALE / CONDITION, m1 / c1 = the latest: the PLAYER screen's arrows)
   return pcr.wk;
 }
 function pcrAhead() {   // the man right ahead of you on the depth chart (null = you are the first of your group)
@@ -789,6 +866,16 @@ function pcrAhead() {   // the man right ahead of you on the depth chart (null =
   for (let i = 0; i < R.length; i++) { if (R[i] === me) return prev; if (R[i].group === me.group) prev = R[i]; }
   return null;
 }
+function pcrRole() {   // his role on the depth chart: STARTER, SPLIT REPS (a back who shares the carries), BACKUP, 3RD STRING
+  const me = pcrMe(); if (!me) return '';
+  if (pcr.col) return 'STARTER';
+  const t = pcrMain('CARRY') ? pcrTier() : null;
+  const st = startersOf(season.team);
+  if (st.has(me)) return t && t.share && t.share < PCR.rb.fullShare ? 'SPLIT REPS' : 'STARTER';
+  const R = ROSTER[season.team] || []; let n = 0, s = 0; for (let i = 0; i < R.length && R[i] !== me; i++) if (R[i].group === me.group) { n++; if (st.has(R[i])) s++; }
+  return n - s <= 0 ? 'BACKUP' : '3RD STRING';   // (n - s = backups of his group ahead of him)
+}
+function pcrRoleNote() { const r = pcrRole(); if (!r) return; const k = ftNk(), w = COACH_NOTE.w * k; ftNote(r, W - w - 24, H - 130 * k); }   // (drawSim: the sticky note bottom right)
 function pcrDepth(d) {   // the depth-battle bar: full = you pass him, empty (as the first of your group) = the man behind you takes it back
   const me = pcrMe(), R = ROSTER[season.team]; if (!me || !d) return;
   pcr.dep = Math.max(-1, Math.min(1, (pcr.dep || 0) + d));
@@ -841,7 +928,6 @@ function pcrDrillDone(P, grade) {   // (pracDrillEnd: back home with the grade i
   results.screen = 'pcrhome';
   if (pcr.gauntlet) { pcr.gauntlet = false; const w = pcrPos().arch[pcr.arch].w, me = pcrMe(), top = Object.keys(w).sort((a, b) => w[b] - w[a]).slice(0, 2), a = me && me.potCaps && me.potCaps.o[top[0]] > me.potCaps.o[top[1]] ? top[1] : top[0];
     if (grade !== 'gold' || !pcrInk(a, 'OFFSEASON GAUNTLET')) pcrXp(PCR.week.xp[grade]); return; }
-  if (pcr.drillKind === 'camp') { pcr.drillKind = null; pcrGcDone(P.left); return; }
   const k = pcr.drillKind || 'drill'; pcr.drillKind = null; pcrSlot(k, grade);
 }
 function pcrSsAsk() {   // once a week the coach asks about one spot beside you: QB = two of his receivers, WR = two of the others
@@ -879,7 +965,7 @@ function pcrHomeDraw() {
   ctx.fillStyle = RES.line; ctx.textAlign = 'left'; ctx.textBaseline = 'middle';
   uiText(`${teamFull(season.team)}   ${T.w}-${T.l}${T.t ? '-' + T.t : ''}`, 700, 118, 480, 30, 24, 1);
   const g = !season.offseason && season.week <= SEASON_WEEKS ? gameOf(season.week) : null;
-  ctx.fillStyle = RES.dim; uiText(season.offseason ? 'OFFSEASON' : season.week > SEASON_WEEKS ? 'PLAYOFFS' : g ? `WEEK ${season.week}  ${g.h === season.team ? 'vs' : 'at'} ${teamFull(g.h === season.team ? g.a : g.h)}` : `WEEK ${season.week}  BYE`, 700, 150, 520, 26, 20, 1);
+  ctx.fillStyle = RES.dim; if (season.offseason) pcrOffStrip(); else uiText(season.week > SEASON_WEEKS ? 'PLAYOFFS' : g ? `WEEK ${season.week}  ${g.h === season.team ? 'vs' : 'at'} ${teamFull(g.h === season.team ? g.a : g.h)}` : `WEEK ${season.week}  BYE`, 700, 150, 520, 26, 20, 1);
   const bar = (y, label, v, col) => { ctx.fillStyle = RES.dim; ctx.textAlign = 'left'; uiWrap(label, 700, y, 194, 32, 17, 2); pencilBar(900, y - 9, 320, 18, v, col, 16, 5); };   // (nothing is drawn over a bar)
   if (me) { const st = startersOf(season.team).has(me), a = pcrAhead();
     bar(186, (st ? 'STARTER' : 'DEPTH BATTLE') + (a ? ` vs ${a.short}` : ''), ((pcr.dep || 0) + 1) / 2, st ? 'green' : 'yellow'); }
@@ -889,16 +975,16 @@ function pcrHomeDraw() {
   ctx.fillStyle = RES.dim; ctx.textAlign = 'left'; uiText('THIS WEEK', 700, 256, 300, 22, 17, 1);
   pcrGpaDraw();
   const open = Wk.slots.length < PCR.week.slots && !season.offseason;
-  for (let i = 0; i < PCR.week.slots; i++) { const b = U.slot(i), sl = Wk.slots[i];
+  for (let i = 0; i < PCR.week.slots; i++) { const b = pcrSlotR(i), sl = Wk.slots[i];
     if (!sl && open) { menuBtn(b, '+', RES.bright, 30); continue; }   // (an empty slot: the + opens the practice card)
     ctx.strokeStyle = RES.dim; ctx.lineWidth = 2; ctx.setLineDash(sl ? [] : [6, 5]); ctx.strokeRect(b.x, b.y, b.w, b.h); ctx.setLineDash([]);
-    if (sl) { const [k, gr] = sl.split(':'), md = PCR_MEDAL_OF[gr]; ctx.fillStyle = gr === 'gold' ? '#d9a21b' : gr === 'silver' ? '#8d99a6' : gr === 'bronze' ? '#a8683a' : RES.line; ctx.textAlign = 'center'; uiText(gr ? `${k.toUpperCase()} ${gr.toUpperCase()}` : k.toUpperCase(), b.x + b.w / 2 - (md ? 14 : 0), b.y + b.h / 2, b.w - (md ? 34 : 10), b.h - 8, 18, 1);
+    if (sl) { const [k, gr] = sl.split(':'), md = PCR_MEDAL_OF[gr]; ctx.fillStyle = gr === 'gold' ? '#d9a21b' : gr === 'silver' ? '#8d99a6' : gr === 'bronze' ? '#a8683a' : RES.line; ctx.textAlign = 'center'; uiText(md ? gr.toUpperCase() : gr ? `${k.toUpperCase()} ${gr.toUpperCase()}` : k.toUpperCase(), b.x + b.w / 2 - (md ? 14 : 0), b.y + b.h / 2, b.w - (md ? 34 : 10), b.h - 8, 18, 1);
       if (md && !PCR_MDL.q.some(e => e.i === i)) pcrMedalAt(md, b.x + b.w - 26, b.y + b.h / 2, PCR.medal.small); } }   // (the medal it earned sits over the word, once its show has played)
   if (me && me.inj && me.inj.weeks > 0) { ctx.fillStyle = IN_GAME_PAPER.red; ctx.textAlign = 'left'; uiText(`OUT ${me.inj.weeks} WK`, 700, 350, 110, 24, 17, 1); ['rush', 'normal', 'careful'].forEach((k, i) => menuBtn(U.rehab(i), k.toUpperCase(), (pcr.rehab || 'normal') === k ? SEL : RES.bright, 16)); }
   else if (Wk.film && NFL[Wk.film]) { const t = tendOf(Wk.film); ctx.fillStyle = RES.line; ctx.textAlign = 'left'; uiText(`FILM: ${NFL[Wk.film].nick.toUpperCase()} ${t.blitz > 1.1 ? 'BLITZ A LOT' : 'SIT BACK'}, ${t.press ? 'PRESS' : 'PLAY OFF'}`, 700, 348, 520, 24, 17, 1); }
   else if (pcrPtLive()) pcrPtRow(700, 348);   // (spans 331 .. 366: clear of the slots above and the equipment room below)
   }
-  pcrHatchDraw();
+  if (pcrHatchOpen()) pcrHatchDraw();
   if (pcr.rival) { const R = pcr.rival, g = gameOf(season.week); ctx.fillStyle = g && (g.h === R.team || g.a === R.team) ? IN_GAME_PAPER.red : RES.dim; ctx.textAlign = 'left'; uiText(`RIVAL ${R.short} (${R.team})  ${R.w}-${R.g - R.w}${g && (g.h === R.team || g.a === R.team) ? '  THIS WEEK' : ''}`, 700, U.rival, 520, 20, 15, 1); }
   menuBtn(U.q, '?', RES.bright, 22);   // (the panel's tour: TOUR_STEPS.pcrPanel)
   PCR_LINKS.forEach((t, i) => menuBtn(U.links(i), t, i === 2 && pcrTeamMenu ? SEL : RES.bright, 18, i === 2 ? pcrTeamArrow : undefined));
@@ -906,7 +992,7 @@ function pcrHomeDraw() {
   postHomeBtn(HOME_POST);
   menuBtn(HOME_BTNS[0], '', '#8b8e90', HOME_FS, gearIcon);   // (settings: the franchise home's gear, left of THE POST)
   menuBtn(HOME_BACK, '', RES.bright, 22, backArrow);
-  { const busy = pcrTodo().length > 0; menuBtn(MENU_NEXT, parkedFor() ? 'RESUME' : 'CONTINUE', busy ? MENU_LOCK_GREY : IN_GAME_PAPER.green, 24, undefined, !busy); }   // (greyed while the week has business left: a press lists it)
+  { const busy = pcrTodo().length > 0 && !season.offseason; menuBtn(MENU_NEXT, parkedFor() ? 'RESUME' : 'CONTINUE', busy ? MENU_LOCK_GREY : IN_GAME_PAPER.green, 24, undefined, !busy); }   // (greyed while the week has business left: a press lists it)
   pcrMedalDraw();
   if (pcrTeamMenu && !pcrPop) {   // (the drop up covers what is under it: only its own buttons are live)
     uiModal();
@@ -919,17 +1005,21 @@ function pcrHomeDraw() {
 }
 function pcrPopDraw() {   // the small card over the home, FRONT OFFICE or the PLAYER screen (pcrPop)
   if (!pcrPop) return;
+  if (pcrPop.k === 'bat') { pcrBatDraw(); return; }   // (the battle's own full card)
   const P = pcrPopRect(); ctx.fillStyle = 'rgba(0,0,0,0.45)'; ctx.fillRect(-PAD, 0, W + 2 * PAD, H); uiModal();
   popCardFrame(P);   // (the franchise popup's pinned torn card)
   ctx.fillStyle = RES.line; ctx.textAlign = 'center'; ctx.textBaseline = 'middle';
   const T = pcrPopText(); uiText(T[0], W / 2, P.y + 50, P.w - 40, 40, 32, 1); ctx.fillStyle = RES.dim; uiText(T[1], W / 2, P.y + 104, P.w - 40, 30, 20, 1);
   if ((pcrPop.k === 'demand' || pcrPop.k === 'td' || pcrPop.k === 'req') && pcr) { pcrLevDraw(P, pcrPop.k === 'req' ? pcr.req : pcr.td);
     PCR_TD_Q.x = P.x + P.w - 62; PCR_TD_Q.y = P.y + 16; drawHelpIcon(PCR_TD_Q); }   // (his leverage as a pencil bar; ? = one line)
-  if (pcrPopCards()) { const M = pcrPopMen(); for (let i = 0; i < 2; i++) if (M[i]) { const b = pcrPopCard(i); rosterCard(M[i], b, season.team, null, pcrSeasonLine(M[i])); pcrPopBars(M[i], b); } }   // (WHO STARTS?: the cards are the buttons; POSITION BATTLE: him and his rival over PLAY / SIM)
-  const L = pcrPopCards() && pcrPop.k === 'ss' ? [] : pcrPopLabels(); for (let i = 0; i < L.length; i++) { const lock = (pcrPop.k === 'todo' && (L[i] === 'DRILL' || L[i] === 'REPS') && pcrHurt()) || (pcrPop.k === 'prac' && pcrHurt() && (i === 1 || (i === 0 && pcrWk().rehab))) || pcrReqLock(i); const pb = pcrPopBtn(i, L.length); pb.mat = L[i] === 'REST' ? PCR_BED_MAT : undefined; menuBtn(pb, L[i], lock ? MENU_LOCK_GREY : i === 0 && (pcrPop.k === 'drill' || pcrPop.k === 'reps') ? IN_GAME_PAPER.green : RES.bright, L.length > 2 && !(pcrPop.k === 'todo' && i === L.length - 1) ? 16 : 22, null, !lock); }
+  if (pcrPopOff()) pcrOffDraw(pcrPop);
+  if (pcrPopCards()) { const M = pcrPopMen(); for (let i = 0; i < 2; i++) if (M[i]) { const b = pcrPopCard(i); rosterCard(M[i], b, season.team, null, pcrSeasonLine(M[i])); pcrPopBars(M[i], b); } }   // (WHO STARTS?: the cards are the buttons)
+  const L = pcrPopCards() && pcrPop.k === 'ss' ? [] : pcrPopLabels(); for (let i = 0; i < L.length; i++) { const lock = (pcrPop.k === 'todo' && (L[i] === 'DRILL' || L[i] === 'REPS') && pcrHurt()) || (pcrPop.k === 'prac' && pcrHurt() && (i === 1 || (i === 0 && pcrWk().rehab))) || pcrReqLock(i); const pb = pcrPopBtn(i, L.length); pb.mat = L[i] === 'REST' ? PCR_BED_MAT : undefined; menuBtn(pb, L[i], lock ? MENU_LOCK_GREY : pcrOffSel(pcrPop, i) ? SEL : i === 0 && (pcrPop.k === 'drill' || pcrPop.k === 'reps') ? IN_GAME_PAPER.green : RES.bright, L.length > 2 && !(pcrPop.k === 'todo' && i === L.length - 1) ? 16 : 22, null, !lock);
+    if (L[i] === 'SIM' && (pcrPop.k === 'drill' || pcrPop.k === 'reps')) pcrMedalAt('bronze', pb.x + pb.w - 26, pb.y + pb.h / 2, PCR.medal.small); }   // (SIM earns a bronze: the medal on the button, no word)
 }
 function pcrPopClick(p) {   // a press while the card is up (true = it took the press)
   if (!pcrPop) return false;
+  if (pcrPop.k === 'bat') return pcrBatClick(p);
   if ((pcrPop.k === 'demand' || pcrPop.k === 'td' || pcrPop.k === 'req') && inBtn(p, PCR_TD_Q)) { offPopShow(pcrPop.k === 'req' ? { title: 'REQUEST A TRADE', lines: ['Trust picks the ask. Pull gets the yes.'] } : { title: 'TRADE DEMAND', lines: ['More pull, better odds. Bluffing backfires.'] }); return true; }   // (the popup's ?)
   const Pp = pcrPop, n = pcrPopLabels().length; let i = -1; for (let j = 0; j < n; j++) if (inBtn(p, pcrPopBtn(j, n))) i = j; if (i < 0) return true;
   if (pcrReqLock(i)) { pcrSnd('locked'); return true; }   // (a greyed ask: the card stays)
@@ -941,15 +1031,15 @@ function pcrPopClick(p) {   // a press while the card is up (true = it took the 
   else if (Pp.k === 'rest') pcrSlot('rest', ['cond', 'heal', 'quiet'][i]);
   else if (Pp.k === 'rehab') { if (a) pcbStart('rehab', 'pcrhome'); else pcrRehabRep(0.5, true); }
   else if (Pp.k === 'out') pcrOutPick(i);
-  else if (Pp.k === 'bat') pcrBatGo(a);
   else if (Pp.k === 'ss') pcrSsPick(a ? Pp.a : Pp.b, a ? Pp.b : Pp.a);
   else if (Pp.k === 'drift') { if (a) pcrDrift(Pp.arch); }
   else if (Pp.k === 'req') pcrReqClick(Pp, i);
-  else if (Pp.k === 'todo') { const t = pcrTodoBtns(Pp)[i]; if (t) { if ((t[1] === 'drill' || t[1] === 'reps') && pcrHurt()) { pcrPop = Pp; pcrSnd('locked'); return true; } if (t[1] === 'film') { pcrFilmOpen(); return true; } if (t[1] === 'deal') { pcrDealGo(); return true; } pcrPop = { k: t[1] }; } }   // (BEFORE YOU CONTINUE: a button opens that thing, OK closes)
+  else if (Pp.k === 'todo') { const t = pcrTodoBtns(Pp)[i]; if (t) { if ((t[1] === 'drill' || t[1] === 'reps') && pcrHurt()) { pcrPop = Pp; pcrSnd('locked'); return true; } if (t[1] === 'film') { pcrFilmOpen(); return true; } if (t[1] === 'bat') { pcrBatOpen(); return true; } pcrPop = { k: t[1] }; } }   // (BEFORE YOU CONTINUE: a button opens that thing, OK closes)
   else if (Pp.k === 'demand') { if (i < 4) pcrDemandAsk(PCR_TD_R[i]); }
   else if (Pp.k === 'td') pcrTdClick(i);
   else if (Pp.k === 'retire') { if (a) pcrRetire(); }
-  else if (Pp.k === 'fa') pcrFaPick(Pp.offers[i]);
+  else if (Pp.k === 'off' || Pp.k === 'offFa' || Pp.k === 'offRel') pcrOffClick(Pp, i);
+  else if (Pp.k === 'fa') { if (i < Pp.offers.length) pcrFaPick(Pp.offers[i], Pp.take); else if (pcrFaMore(Pp)[i - Pp.offers.length] === 'RETIRE') pcrPop = { k: 'retire' }; else pcrOffCard(2); }
   pcrPopSnd(n0, c0);
   return true;
 }
@@ -960,16 +1050,17 @@ function pcrHomeClick(p) {
   if (PCB && PCB.id === 'rehab') { if (PCB.fin && inBtn(p, MENU_NEXT)) { const q = PCB.q; PCB = null; pcrRehabRep(q, false); } return; }   // (the REHAB rep is up)
   if (pcrPopClick(p)) return;
   { const E = PCR_MDL.q[0]; if (E && E.ph === 0 && E.t0 != null) { E.ph = 1; E.t0 = null; return; } }   // (a press skips the big medal show: it lands on its slot)
-  if (inBtn(p, U.q)) { tourStart('pcrPanel', true); return; }
+  if (inBtn(p, U.q)) { tourStart(season.offseason ? 'pcrOff' : 'pcrPanel', true); return; }
   if (pcrTeamMenu) { pcrTeamMenu = false; if (inBtn(p, U.team(0))) pcrTeamOpen(); else if (inBtn(p, U.team(1))) pcrFoOpen(); return; }   // (the drop up takes the click; anywhere else just closes it)
   if (inBtn(p, HOME_BACK)) { homeLeave = true; return; }   // (the franchise's ARE YOU SURE box: LEAVE saves, 14)
   if (inBtn(p, HOME_BTNS[0])) { settingsOpen = true; return; }
   if (homeYearClick(p)) return;
-  if (inBtn(p, MENU_NEXT)) { const L = pcrTodo(); if (L.length) { pcrSnd('folder'); pcrPop = { k: 'todo', L }; return; } pcrWeek(); return; }
+  if (season.offseason && pcrOffStripClick(p)) return;
+  if (inBtn(p, MENU_NEXT)) { const L = pcrTodo(); if (L.length && !season.offseason) { pcrSnd('folder'); pcrPop = { k: 'todo', L }; return; } pcrWeek(); return; }
   if (inBtn(p, HOME_POST)) { if (postOn()) postOpen(); return; }
-  if (pcrWk().slots.length < PCR.week.slots && !season.offseason) for (let i = 0; i < PCR.week.slots; i++) if (!pcrWk().slots[i] && inBtn(p, U.slot(i))) { pcrSnd('folder'); pcrPop = { k: 'prac' }; return; }
-  if (pcrHatchClick(p)) return;
-  if (season.offseason) { for (let i = 0; i < PCR_CAMP.length; i++) if (inBtn(p, U.camp(i))) { pcrCampDo(i); return; } { const Wl = pcrPos().wish; for (let i = 0; i < Wl.length; i++) if (inBtn(p, U.wish(i))) { pcrWishToggle(Wl[i]); return; } } }
+  if (pcrWk().slots.length < PCR.week.slots && !season.offseason) for (let i = 0; i < PCR.week.slots; i++) if (!pcrWk().slots[i] && inBtn(p, pcrSlotR(i))) { pcrSnd('folder'); pcrPop = { k: 'prac' }; return; }
+  if (pcrHatchOpen() && pcrHatchClick(p)) return;
+  if (season.offseason) for (let i = 0; i < PCR_CAMP.length; i++) if (inBtn(p, U.camp(i))) { pcrCampDo(i); return; }
   if (me && me.inj && me.inj.weeks > 0) for (let i = 0; i < 3; i++) if (inBtn(p, U.rehab(i))) { pcrRehab(['rush', 'normal', 'careful'][i]); return; }
   for (let i = 0; i < PCR_LINKS.length; i++) if (inBtn(p, U.links(i))) {
     if (i === 0) lgvOpen(); else if (i === 1) { if (me) statsOpen(me, season.team, 'pcr'); } else if (i === 2) pcrTeamMenu = true; else if (i === 3) pcrUpgOpen(0);
@@ -994,7 +1085,7 @@ function pcrTodo() {   // what this week still needs before CONTINUE moves on: [
   const L = []; if (!pcr || pcr.retired || !season) return L;
   const W = pcr.wk && pcr.wk.key === `${LEAGUE.year}:${season.week}` ? pcr.wk : null;
   if (W && W.bat && !W.bat.done && !season.offseason) L.push(['Your position battle', 'bat']);
-  if (season.offseason && pcr.deal && OFF && OFF.stage) L.push(['Answer the contract offer', 'deal']);
+  { const O = pcrOffLive(), t = O ? pcrOffNeed(O, O.step) : ''; if (t) L.push([t, 'off']); }   // (the offseason chain: what its step still needs; CONTINUE opens that card)
   if (!season.offseason && !parkedFor()) { const n = PCR.week.slots - pcrWk().slots.length, me = pcrMe(), hurt = me && me.inj && me.inj.weeks > 0;
     if (n > 0) L.push([`Practice: ${n} left`, hurt ? 'rest' : 'drill']);
     if (hurt && !pcrWk().outC) L.push(['WHILE YOU ARE OUT', 'out']); }   // (every practice slot of the week is used before the game: a line opens the drill card, or REST for a hurt man)
@@ -1020,21 +1111,25 @@ function pcrFoDraw() {   // the franchise's three folders (head coach, both coor
     [st[2].trait ? traitName(st[2]).toUpperCase() : 'DEFENSE', ...st[2].lines]];
   [hc, st[1], st[2]].forEach((c, i) => { const b = STAFF_CARDS[i]; ctx.fillStyle = FOLDER.manila; ctx.fillRect(b.x, b.y, b.w, b.h); ctx.strokeStyle = 'rgba(120,100,70,0.45)'; ctx.lineWidth = 1.2; ctx.strokeRect(b.x, b.y, b.w, b.h); drawStaffCard(b, c, team, L[i]); });
   menuBtn(BACK_BTN, '', RES.bright, 22, backArrow);
-  if (!season.offseason) { menuBtn(PCR_FO_BTN.req, 'REQUEST A TRADE', RES.bright, 20); menuBtn(PCR_FO_BTN.td, pcr.td ? 'TRADE TALK' : 'DEMAND TRADE', '#e8c9c4', 20); }   // (his trade business: the cards open over this page)
+  { const off = season.offseason, ok = s => !off || pcrFoOff(s) >= 0;   // (his trade business: the cards open over this page; in the offseason the REQUESTS and STAY OR GO steps)
+    menuBtn(PCR_FO_BTN.req, 'REQUEST A TRADE', ok(3) ? RES.bright : MENU_LOCK_GREY, 20, null, ok(3)); menuBtn(PCR_FO_BTN.td, pcr.td ? 'TRADE TALK' : 'DEMAND TRADE', ok(4) ? '#e8c9c4' : MENU_LOCK_GREY, 20, null, ok(4)); }
   pcrPopDraw();
 }
+const pcrFoOff = s => { const O = pcrOffLive(); return O && O.step === s && !O.done[s] ? s : -1; };   // (the offseason: a FRONT OFFICE row opens its step's card while that step is on)
 const PCR_FO_BTN = { req: { x: 760, y: 625, w: 230, h: 80 }, td: { x: 1010, y: 625, w: 230, h: 80 } };
 function pcrFoClick(p) {
   if (pcrPopClick(p)) return;
   if (inBtn(p, BACK_BTN)) { results.screen = 'pcrhome'; return; }
-  if (season.offseason) return;
+  if (season.offseason) { const s = inBtn(p, PCR_FO_BTN.req) ? 3 : inBtn(p, PCR_FO_BTN.td) ? 4 : 0; if (s) { if (pcrFoOff(s) >= 0) { pcrSnd('folder'); pcrOffCard(s); } else pcrSnd('locked'); } return; }
   if (inBtn(p, PCR_FO_BTN.req)) { pcrSnd('folder'); pcrPop = { k: 'req', step: 0 }; }
   else if (inBtn(p, PCR_FO_BTN.td)) { pcrSnd('folder'); pcrPop = { k: pcr.td ? 'td' : 'demand' }; }
 }
 function pcrTeamOpen() { rosterView.team = season.team; rosterView.ro = true; rosterView.sel = null; rosterView.page = 0; rosterView.pos = null; rosterView.side = 'off'; rosterReturn = 'pcrhome'; results.screen = 'roster'; }   // (TEAM: the franchise roster of his team, view only)
-function pcrHomeIn() { results.screen = 'pcrhome'; pcrBackCheck(); pcrSeasonMarks(); if (season.week > SEASON_WEEKS && !season.offseason) pcrSeasonEnd(); if (!season.offseason && season.week <= 1) pcrSeasonStart(); if (!pcrPop && pcr.msQ && pcr.msQ.length) { pcrPop = { k: 'ms', L: pcr.msQ.map(n => n.toUpperCase()) }; pcr.msQ = []; } if (!pcrPop && pcr.msLost && pcr.msLost.length) { pcrPop = { k: 'ms', h: 'COACH TOOK IT BACK', L: pcr.msLost.map(n => 'LOST: ' + n.toUpperCase()) }; pcr.msLost = []; } if (!pcrPop && pcr.msQ2 && pcr.msQ2.length) { pcrPop = { k: 'ms', h: 'QB TRUST', L: pcr.msQ2.map(n => n.toUpperCase()) }; pcr.msQ2 = []; } if (!pcrPop && !pcr.pullSeen && !season.offseason && pcrLev(null) >= PCR.off.lev.strong) { pcr.pullSeen = 1; pcrPop = { k: 'pull' }; }   /* (trust unlocks from the game: one card) */ if (!pcrPop) pcrXfOffer(); if (!pcrPop) pcrSsAsk(); if (!pcrPop) pcrBatRoll(); if (!pcrPop && pcrWk().bat && !pcrWk().bat.done) pcrPop = { k: 'bat' }; if (!pcrPop && pcrHurt() && !season.offseason && !pcrWk().outC) pcrPop = { k: 'out' }; }   // (back home after a game / a load: this week's question)
+function pcrHomeIn() { results.screen = 'pcrhome'; pcrBackCheck(); pcrSeasonMarks(); if (season.week > SEASON_WEEKS && !season.offseason) pcrSeasonEnd(); if (!season.offseason && season.week <= 1) pcrSeasonStart(); if (!pcrPop && !season.offseason) pcrBatRoll(); if (!pcrPop && pcrBatOpen()) return; pcrHomeCards(); }   // (back home after a game / a load: an open battle first, then this week's question)
+function pcrHomeCards() { if (!pcrPop && pcr.msQ && pcr.msQ.length) { pcrPop = { k: 'ms', L: pcr.msQ.map(n => n.toUpperCase()) }; pcr.msQ = []; } if (!pcrPop && pcr.msLost && pcr.msLost.length) { pcrPop = { k: 'ms', h: 'COACH TOOK IT BACK', L: pcr.msLost.map(n => 'LOST: ' + n.toUpperCase()) }; pcr.msLost = []; } if (!pcrPop && pcr.msQ2 && pcr.msQ2.length) { pcrPop = { k: 'ms', h: 'QB TRUST', L: pcr.msQ2.map(n => n.toUpperCase()) }; pcr.msQ2 = []; } if (!pcrPop && !pcr.pullSeen && !season.offseason && pcrLev(null) >= PCR.off.lev.strong) { pcr.pullSeen = 1; pcrPop = { k: 'pull' }; }   /* (trust unlocks from the game: one card) */ if (!pcrPop) pcrXfOffer(); if (!pcrPop) pcrSsAsk(); if (!pcrPop && pcrHurt() && !season.offseason && !pcrWk().outC) pcrPop = { k: 'out' }; }   // (the cards that wait behind a battle)
 function pcrGameNew() {   // this game's state (a week's game or a playoff game): made at its start, dropped when it is done (pcrGameDone / poGameDone), so nothing after it reads it
   pcr.g = { call: null, to: 0, bench: pcr.benchNext ? 1 : 0, benched: false, out: false, tally: null, watch: false, fresh: true, cont: false, gr: null, t0: pcr.trust, pt0: pcrPtHome(), snapMax: pcr.back === `${LEAGUE.year}:${season.week}` ? PCR.off.inj.snaps : 0, snapN: 0 }; PCR_RES = null; pcr.benchNext = 0;   // (benchNext = a bluff that backfired: he sits a series)   // (gr = the game's grade, blank until the first mark; t0 = trust at kickoff)
+  pcr.g.st = pcrGrStrict(true);
   PCR_SAY = null; PCR_BUY_NOTE = [];
 }
 function pcrWeek() {   // CONTINUE: the offseason chain, the playoffs, a bye week, or this week's game
@@ -1042,7 +1137,6 @@ function pcrWeek() {   // CONTINUE: the offseason chain, the playoffs, a bye wee
   if (season.week > SEASON_WEEKS) { if (!po) poStart(); results.screen = 'playoffs'; return; }
   if (isByeNow()) { seasonByeStep(); return; }
   if (parkedFor()) { resumeGame(); return; }   // (the game you left: pcr.g came back with it)
-  if (pcrGcDue() && pcrGcOpen()) return;   // (his first three pro games: a camp first, pcrCampDone starts the game)
   seasonMatch(); simMode = 'none'; gameDiscard();
   const me = pcrMe();
   pcrGameNew();
@@ -1160,6 +1254,8 @@ function pcrTag(x, y, text, dim, rot) {   // the paper price tag (one look every
   if (dim) { ctx.fillStyle = IN_GAME_PAPER.red; ctx.font = `bold 9px monospace`; ctx.fillText(dim, 4, 24, w - 10); }
   ctx.restore();
 }
+const pcrSlotR = i => pcrHatchOpen() ? PCR.homeUi.slot(i) : PCR.homeUi.slotBig(i);   // (this week's slot rect)
+const pcrHatchOpen = () => { if (!pcr || pcr.col) return true; if (pcr.yr0 === LEAGUE.year && season.week <= 1 && !season.offseason && !pcrAcctTaught()) return false; pcrFirst('equip'); return true; };   // (a first Career's first week: no EQUIPMENT ROOM yet; week 2 opens it with its note)
 function pcrHatchDraw() {   // (home, right panel) the equipment room's hatch: a wooden shelf, one page of objects with price tags, page arrows
   const U = PCR.homeUi, Hs = pcrHatchU(), H0 = Hs.h, pg = PCR_SHOP.pg;
   ctx.save(); ctx.fillStyle = '#5a3b22'; ctx.fillRect(H0.x, H0.y, H0.w, H0.h); ctx.fillStyle = '#7a5232'; ctx.fillRect(H0.x + 6, H0.y + 6, H0.w - 12, H0.h - 12);
@@ -1227,14 +1323,14 @@ function pcrMedalAt(kind, x, y, r, rotY, rot) {   // a medal (centre of its disc
 }
 function pcrMedalQ(i, kind) { if (PCR_MEDAL_OF[kind]) PCR_MDL.q.push({ i, kind, t0: null, ph: 0 }); }   // (pcrSlot: slot i graded)
 function pcrMedalSnd(kind, ms) {   // (the landing: the stamp, harder for a better medal; gold adds the sparkles' pencil)
-  setTimeout(() => { sndRec('stamp', kind === 'gold' ? 1 : kind === 'silver' ? 0.85 : 0.7, { fade: 80, tag: 'md' }); if (kind === 'gold') sndRec('pencil', 0.5, { ms: 300, fade: 100 }); }, ms);
+  setTimeout(() => { sndRec('stamp', kind === 'gold' ? 1 : kind === 'silver' ? 0.85 : 0.7, { fade: 80, tag: 'md' }); if (kind === 'gold') sndRec('scratch', 0.5, { fade: 60 }); }, ms);
 }
 function pcrMedalDraw() {   // (pcrHomeDraw, after everything but popups) the queue's head: big over the home, then small onto its slot
   const Q = PCR_MDL.q, E = Q[0]; if (!E) return;
   const M = PCR.medal, now = uiNow(), big = E.ph === 0, S = M.s * (big ? 1 : 0.8);
-  if (E.t0 == null) { E.t0 = now; pcrMedalSnd(E.kind, S * M.drop * 1000); }
+  if (E.t0 == null) { E.t0 = now; if (big) pcrMedalSnd(E.kind, S * M.drop * 1000); }   // (the stamp once a medal: the big landing, not again on its slot)
   const u = (now - E.t0) / 1000 / S; menuMoving = true;
-  const b = PCR.homeUi.slot(E.i), x = big ? W / 2 : b.x + b.w - 26, y = big ? H / 2 - 20 : b.y + b.h / 2, r = big ? M.big : M.small;
+  const b = pcrSlotR(E.i), x = big ? W / 2 : b.x + b.w - 26, y = big ? H / 2 - 20 : b.y + b.h / 2, r = big ? M.big : M.small;
   if (big) { ctx.fillStyle = `rgba(0,0,0,${0.3 * Math.min(1, u * 4, (1 - u) * 4)})`; ctx.fillRect(-PAD, 0, W + 2 * PAD, H); }
   const d = Math.min(1, u / M.drop), ease = 1 - Math.pow(1 - d, 3), sw = d < 1 ? Math.sin(d * Math.PI * 2) * 0.35 * (1 - d) : Math.sin((u - M.drop) * 14) * 0.08 * Math.max(0, 1 - (u - M.drop) * 3);
   const yy = y - (1 - ease) * (big ? 360 : 160), spin = E.kind === 'gold' && d < 1 ? Math.cos(d * Math.PI * 2) : 1;
@@ -1640,7 +1736,7 @@ function pcrJob() {
   const me = pcrMe(), R = pcrPos().jobs; let j = null;
   if ((state === 'kickoff' || state === 'punt') && R.indexOf('RETURN') >= 0 && kickReturner(season.team) === me) j = 'RETURN';
   else if (R.indexOf('THROW') >= 0 && qb && qb.src === me) j = 'THROW';
-  else { const run = pcrMain('THROW') ? (pcr.g.call ? !!pcr.g.call.run : null) : ai && ai.pre != null ? !!ai.pre : null;   // (the call: the QB's call card, the computer QB's aiWantsRun)
+  else { const run = pcrMain('THROW') ? (pcr.g.call ? !!pcr.g.call.run : null) : ai && ai.pre != null && !(state === 'pre' && ai.snapped) ? !!ai.pre : null;   // (the call: the QB's call card, the computer QB's aiWantsRun; before the snap a snapped ai is the last play's, its call is not this one)
     if (run == null) return null;
     j = run ? (R.indexOf('CARRY') >= 0 ? 'CARRY' : R.indexOf('BLOCK') >= 0 ? 'BLOCK' : R[0]) : R.indexOf('ROUTE') >= 0 ? 'ROUTE' : R[0]; }
   PCR_JOB.n = RESET_N; PCR_JOB.j = j; return j;
@@ -1680,14 +1776,14 @@ function pcrWrResume(r) {   // (updateReceiver, the first step after the keys le
 // The Career back plays the receiver's game day (pcrWrOn: the computer QB runs the offense, his keys sit in dkeys until the ball is his). Added for him:
 // the committee (pcrRbIn: coach trust sets his share of the drives, the trust tiers give him third downs and the goal line, a hot carry keeps him on for
 // the drive, a heavy load sits him), the hole (pcrRbLine: where he crosses the line against the called lane), F with the ball near the line = plant and
-// burst, F early on play action = sell the fake, F before the snap = GIVE ME THE BALL (tier ask), COVER UP (a meter by the ball when a hit comes in
+// burst, F early on play action = sell the fake, F before the snap = GIVE ME THE BALL (tier ask), LOOSE BALL (a meter by a fumble near him
 // traffic or the ball is loose, G timed: pcrCov*), pass protection (a held direction picks the rusher he takes). PRB = this play's state (draw reads it only).
-const PRB = { pid: -1, up: false, kind: '', t0: 0, win: 0, res: '', resT: -9, key: -1, next: 0, feet: false, bT: -9, burstP: -1, slowT: -9, line: false, fakeP: -1, lp: -1 };
+const PRB = { pid: -1, up: false, kind: '', t0: 0, win: 0, res: '', resT: -9, key: -1, next: 0, feet: false, bT: -9, burstP: -1, line: false, fakeP: -1, lp: -1 };
 const pcrRbOn = () => pcrLive() && pcrMain('CARRY');
 const pcrRbDrill = () => !!PDR && PDR.pcr && !!pcr && pcrMain('CARRY') && !results && !LG_SAND;
 const pcrCovOn = () => !!pcr && ((pcrMain('CARRY') && (pcrRbOn() || pcrRbDrill())) || pcrDbOn());   // (a defensive back: its loose-ball meter)
 const pcrRbMe = c => !!c && c.src === pcrMe() && c.team === 'off';   // (his body: the tailback, or the fullback)
-function pcrRbNew() { const P = PRB; P.pid = runPid; P.up = false; P.res = ''; P.resT = -9; P.key = -1; P.next = 0; P.feet = false; P.bT = -9; P.slowT = -9; P.line = false; }
+function pcrRbNew() { const P = PRB; P.pid = runPid; P.up = false; P.res = ''; P.resT = -9; P.key = -1; P.next = 0; P.feet = false; P.bT = -9; P.line = false; }
 function pcrRbShare() {   // his share of the drives (the trust tier's, a backup's less), less a heavy load
   const S = PCR.rb.share, G = pcr.g, me = pcrMe(), t = pcrTier();
   let v = (t.share || S.start) * (me && pcrStarts(me) ? 1 : S.back / S.start);
@@ -1716,13 +1812,13 @@ function pcrRbAsk() {   // E before the snap: GIVE ME THE BALL (the tier's ask, 
   if ((G.askN || 0) >= PCR.rb.askN || G.askP === runPid) { showTopCallout('COACH HEARD YOU ALREADY'); return; }
   G.askN = (G.askN || 0) + 1; G.askP = runPid; G.askD = G.drives;
   const me = pcrMineB();
-  if (ai && !ai.snapped && ai.pre === false) { ai.pre = pcrRbWants(); PCR_ART.t = -1e9; }
+  if (ai && !ai.snapped && ai.pre === false) { ai.pre = pcrRbWants(); PCR_ART.t = -1e9; PCR_JOB.n = -1; }   // (the call may change: the art and the job are made again)
   popup(me || rb, 'GIVE ME THE BALL', '#ffd94a', undefined, true);
 }
-function pcrRbKey(code) {   // (pcrWrKey / onKeyDown with the ball) E = ask, F = burst / sell, G = COVER UP; true = taken
+function pcrRbKey(code) {   // (pcrWrKey / onKeyDown with the ball) E = ask, F = burst / sell, G = LOOSE BALL; true = taken
   if (!pcrCovOn()) return false;
   if (code === 'KeyG' && PRB.up) { pcrCovPress(); return false; }   // (G still holds the ball tight: the press only times the meter)
-  if (code === 'KeyE' && state === 'pre' && pcrRbOn()) { pcrRbAsk(); return true; }   // (E before the snap: GIVE ME THE BALL, the one call key)
+  if (code === 'KeyE' && state === 'pre' && pcrRbOn() && pcrJob() !== 'ROUTE') { pcrRbAsk(); return true; }   // (E before the snap on a run: GIVE ME THE BALL; on a pass his job is ROUTE and E falls through to CALL FOR IT)
   if (code !== PCR_RR_KEY) return false;
   const c = runner;
   if (state === 'run' && isRunPlay && pcrRbMe(c) && c.hasBall && PRB.burstP !== runPid && c.x >= los - PCR.rb.burst.win * Math.max(YD, Math.hypot(c.vx || 0, c.vy || 0)) && c.x <= los + YL) {
@@ -1734,11 +1830,10 @@ function pcrRbKey(code) {   // (pcrWrKey / onKeyDown with the ball) E = ask, F =
     popup(rb, 'FAKE', '#7fe3ff', undefined, true); return true; }
   return false;
 }
-function pcrRbTopK(c) {   // (updateCarrier's cap) the burst, a COVER UP's short cost, HOME RUN in the open, WORKHORSE late; 1 for everyone else
+function pcrRbTopK(c) {   // (updateCarrier's cap) the burst, HOME RUN in the open, WORKHORSE late; 1 for everyone else
   if (!pcr || !pcrCovOn() || !pcrRbMe(c)) return 1;
   let k = 1;
   if (clock < PRB.bT) k *= PCR.rb.burst.k;
-  if (clock < PRB.slowT) k *= PCR.rb.cover.cost;
   if (c.x > los + 5 * YL && pcrRbFree(c)) k *= pcrPerkK(c, 'rbBurst');
   if (game.quarter >= 4) k *= 1 + (1 - pcrPerkK(c, 'rbWork')) * 0.05;
   return k;
@@ -1754,7 +1849,7 @@ function pcrRbLine(c) {   // (pcrRbTick, the step he crosses the line with the b
   const out = Math.abs(c.y - MID) > Math.abs(ly - MID);
   pcrGrMark(!out && shut ? 'cutback' : out && edge ? 'hole' : 'holeBad');
 }
-function pcrRbTick(dt) {   // (pcrWrTick, a Career back's game) the hole, a hot carry, the load, pass protection, COVER UP
+function pcrRbTick(dt) {   // (pcrWrTick, a Career back's game) the hole, a hot carry, the load, pass protection, LOOSE BALL
   const G = pcr.g, c = runner, m = pcrMineB();
   pcrCovTick();
   if (state === 'run' && isRunPlay && pcrRbMe(c) && c.hasBall) {
@@ -1770,19 +1865,11 @@ function pcrRbPick() {   // pass protection: a held direction gives him the free
     const s = c * 2 - l / YD * 0.15 + (r.blitz ? 0.5 : 0); if (s > bs) { bs = s; best = r; } }
   if (best && rb.assign !== best) { rb.assign = best; rb.pickedUp = true; }
 }
-// COVER UP: a small meter (the kick meter's paper look) by the ball for cover.win s (x VICE GRIP); G with the needle in the green = good (the fumble roll
-// x cover.good, no strip, a short speed cost), in the gold = perfect (no fumble and he keeps his feet: pcrCovFeet), outside or no press = the normal roll.
-// A loose ball near his man opens the same meter (kind 'loose'): a timed press wins it (pcrLooseWin, updateFumble).
+// LOOSE BALL: a fumble on the ground near his man (a back or a defensive back) opens a small timing meter (the kick meter's paper look) by the ball for
+// cover.win s (x VICE GRIP); G with the needle in the green wins it (pcrLooseWin, updateFumble), and the game decides scoop or fall on it.
 function pcrCovOpen(kind, key) { const P = PRB; P.up = true; P.kind = kind; P.key = key; P.t0 = clock; P.win = PCR.rb.cover.win * pcrPerkK(pcrMe(), 'rbVice'); P.res = ''; P.resT = -9; P.feet = false; pcrFirst('rbCover'); }
 function pcrCovTick() {
   const P = PRB; if (P.pid !== runPid) pcrRbNew();
-  const C = PCR.rb.cover, c = runner;
-  if (!P.up && !P.res && state === 'run' && c && c.hasBall && pcrRbMe(c) && !c.action && clock >= P.next) {
-    let near = null, nd = 1e9, n = 0;
-    for (let i = 0; i < dl.length + back7.length; i++) { const d = i < dl.length ? dl[i] : back7[i - dl.length]; if (d.action === 'down' || (d.blockers && d.blockers.length)) continue;
-      const q = dist(d, c); if (q < nd) { nd = q; near = d; } if (q < C.mate * YD) n++; }
-    if (near && nd < C.range * YD && (n >= 2 || near.tkB === runPid)) pcrCovOpen('cover', runPid);
-  }
   if (!P.up && state === 'fumble' && P.lp !== fumbleT) { const m = pcrMineB(); if (m && !m.action && dist(m, ball) < LOOSE_DIVE.at * 2 * YD) { P.lp = fumbleT; pcrCovOpen('loose', fumbleT); } }
   if (P.up && clock - P.t0 > P.win) { P.up = false; if (!P.res) { P.res = 'miss'; P.resT = clock; } P.next = clock + 0.6; }
 }
@@ -1791,13 +1878,8 @@ function pcrCovPress() {
   const u = Math.abs((clock - P.t0) / P.win - 0.5) * 2, C = PCR.rb.cover;
   P.res = u <= C.perf ? 'perf' : u <= 0.6 ? 'good' : 'miss'; P.resT = clock; P.up = false; P.next = clock + 0.6;
   const m = pcrMineB();
-  if (P.kind === 'cover' && P.res !== 'miss') { P.slowT = clock + C.costS; pcrGrMark(P.res === 'perf' ? 'coverPerf' : 'cover'); }
-  if (m) popup(m, P.res === 'perf' ? 'LOCKED UP' : P.res === 'good' ? 'COVERED' : 'LOOSE', P.res === 'miss' ? '#ffb36b' : '#7fe3ff', undefined, true);
+  if (m) popup(m, P.res === 'perf' ? 'ALL HIS' : P.res === 'good' ? 'GOT TO IT' : 'TOO LATE', P.res === 'miss' ? '#ffb36b' : '#7fe3ff', undefined, true);
 }
-const pcrCovFresh = c => pcrCovOn() && !!c && c.src === pcrMe() && PRB.kind === 'cover' && PRB.pid === runPid && clock - PRB.resT <= 0.9;
-const pcrCovK = c => !pcrCovFresh(c) ? 1 : PRB.res === 'perf' ? 0 : PRB.res === 'good' ? PCR.rb.cover.good : 1;   // (tackleCarrier: x the fumble roll; under 1 = no strip try either)
-function pcrCovFeet(c) { if (!pcrCovFresh(c) || PRB.res !== 'perf' || PRB.feet) return false; PRB.feet = true; return true; }   // (tackleMiss: a perfect press keeps his feet, once)
-const pcrCovHold = c => pcrCovFresh(c) && PRB.res !== 'miss' && clock - PRB.resT < 0.45;   // (updateCarrier: both forearms over the ball for the look's beat)
 const pcrLooseWin = p => !!p && pcrCovOn() && p.src === pcrMe() && PRB.kind === 'loose' && PRB.key === fumbleT && (PRB.res === 'good' || PRB.res === 'perf');   // (updateFumble: his timed press wins it)
 const PCR_COV_BTN = { x: 1164, y: 400, w: 96, h: 84 };
 let pcrCovTap = null;
@@ -1817,8 +1899,8 @@ function pcrCovDraw() {   // (08 draw, world space) the meter over his man: pape
   ctx.strokeStyle = P.up ? '#2a2418' : P.res === 'miss' ? '#c0392b' : '#2e8b57'; ctx.lineWidth = 3; ctx.beginPath(); ctx.moveTo(x + w * u, y - 4); ctx.lineTo(x + w * u, y + h + 4); ctx.stroke();
   ctx.restore();
 }
-function pcrCovBtnDraw() { if (pcrCovBtnOn()) menuBtn(PCR_COV_BTN, 'COVER', pcrCovTap != null ? IN_GAME_PAPER.yellow : IN_GAME_PAPER.white, 22); }
-function pcrRbDrillTick(dt) { pcrCovTick(); }   // (06 update, a Career back's drill: the computer runs the rest, COVER UP is his)
+function pcrCovBtnDraw() { if (pcrCovBtnOn()) menuBtn(PCR_COV_BTN, 'BALL', pcrCovTap != null ? IN_GAME_PAPER.yellow : IN_GAME_PAPER.white, 22); }
+function pcrRbDrillTick(dt) { pcrCovTick(); }   // (06 update, a Career back's drill: the computer runs the rest, the LOOSE BALL meter is his)
 function pcrRbGrTick(G, r, dt) {   // (pcrGrTick, a Career back's play) the rushers he had his hands on in protection, a blitzer through his side
   if (isRunPlay || !rb.protect || r !== rb) return;
   for (let i = 0; i < dl.length + back7.length; i++) { const d = i < dl.length ? dl[i] : back7[i - dl.length]; if (d.blockers && d.blockers.indexOf(r) >= 0 && d.blitz) G.rbPk = 1; }
@@ -1829,7 +1911,7 @@ function pcrRbGrPlay(G, L, n, mk) {   // (pcrGrPlay, a Career back) this play's 
   if (r && !isRunPlay && rb.protect) {
     if (G.rbPk) { mk('blitzPick'); pcrCount('rbPick', Infinity); }
     else { if (/SACK/.test(msg)) for (let i = 0; i < back7.length; i++) { const d = back7[i]; if (d.blitz && (Math.sign(d.y - MID) || 1) === G.rbSd && dist(d, qb) < 2 * YD) { mk('blitzMiss'); break; } } else mk('blkOk'); }
-  } else if (r && !isRunPlay && r.path && r.path.length && !rb.protect) { if (G.grRd <= PCR.gr.routeYd * YD) mk('route'); }
+  } else if (r && !isRunPlay && r.path && r.path.length && !rb.protect) { if (G.grRd <= pcrGrRoute() * YD) mk('route'); }
   const ca = n('ca'), cy = n('cy');
   if (ca > 0) { G.load = (G.load || 0) + ca * pcrPerkK(pcrMe(), 'rbWork'); mk(cy >= R.gain ? 'gain' : cy < 0 ? 'loss' : null); if (cy >= R.share.hotYd) G.hot = G.drives; goalEvent('rbCarry', ca); }
   if (ca > 0 && !PRB.line && cy <= R.danceYd && G.rbBk && clock - G.rbBk >= R.danceS) mk('dance');
@@ -1844,9 +1926,40 @@ function pcrRbGrPlay(G, L, n, mk) {   // (pcrGrPlay, a Career back) this play's 
 // hands off = the computer plays his real assignment after PCR.db.idle s. Before the snap the coordinator's call is on the note (his job from DEF_CALLS:
 // MAN / ZONE / BLITZ) with his line or zone in pencil. F before the snap = press or off (trust), F after it + a direction = the jam (relDecide reads
 // pcrDbJamD), F at his man's break = the hip flip (bpPhase reads pcrDbPhase), R before the throw near his man = a hand fight, G by a loose ball =
-// COVER UP's meter (kind 'loose'). The in-air and tackle keys are the playable defense's own. pcr.g's DB fields are reset each snap (G.dbN = the reset they belong to).
+// the LOOSE BALL meter (kind 'loose'). The in-air and tackle keys are the playable defense's own. pcr.g's DB fields are reset each snap (G.dbN = the reset they belong to).
 const pcrDbOn = () => pcrLive() && pcrMain('COVER');
 const pcrDbMe = d => !!d && pcrDbOn() && !!pcr.g && d.src === pcrMe();
+// the same technique in a franchise / scrimmage you defend in (playable defense): steering a corner or safety, F before the snap = press / off,
+// F after it = the jam (with a direction) or the hip flip at his man's break, R near his man before the throw = a hand fight. Its state = UDB
+// (pcr.g's fields the technique reads), reset each snap and when you switch men; no career tiers or perks (everything open, x 1)
+const UDB = { n: -1, who: null, snapT: null, man: null, jam: null, jamRes: null, flipK: null, brk: null, hfT: -9, flag: false };
+const fdbOn = () => !pcrDbOn() && aiOff() && defLive() && !tut && !ONL.on && !campLive() && !!ud && back7.includes(ud) && (ud.role === 'CB' || ud.role === 'S') && udCtl(ud);
+const fdbMe = d => !!d && d === ud && fdbOn();
+const dbMe = d => pcrDbMe(d) || fdbMe(d);
+const dbG = () => pcrDbOn() ? pcr.g : UDB;
+const dbTier = k => !pcrDbOn() || !!pcrTier()[k];
+function fdbTick() {   // (06 update, their ball, after defTick) the franchise DB's snap state: the jam's result and his man's break, like pcrDbPlay
+  const G = UDB;
+  if (state === 'pre') { if (G.n !== RESET_N) { G.n = RESET_N; G.who = null; G.snapT = null; G.man = null; G.jam = G.jamRes = G.flipK = G.brk = null; G.hfT = -9; G.flag = false; } return; }
+  if (!fdbOn()) return;
+  const me = ud;
+  if (G.snapT == null) G.snapT = clock;
+  if (G.who !== me) { G.who = me; G.man = me.man || null; G.jam = G.jamRes = G.flipK = G.brk = null; }   // (a switch: the new man's own technique)
+  const r = G.man;
+  if (G.jam && !G.jamRes && r && r.rel && r.rel.decided) { G.jamRes = r.rel.res; if (G.jamRes === 'clean') { me.pcrSlowU = clock + PCR.db.jam.lost; setRelFx(me, 'beaten', 0.7); popup(me, 'BEATEN', '#ff9f1c', undefined, true, true); } else if (G.jamRes === 'jam') popup(me, 'JAMMED', '#7fe3ff', undefined, true, true); }
+  if (r && G.brk == null && r.path) { const bi = rrIdx(r); if (bi >= 0 && r.leg > bi) G.brk = clock; }
+}
+function fdbKey(c) {   // (defKeyDown) true = taken; an R that is no hand fight falls through to the leap / spin
+  if (!fdbOn()) return false;
+  const me = ud;
+  if (c === 'KeyF') {
+    if (state === 'pre') { pcrDbPress(me); return true; }
+    if ((state === 'drop' || state === 'pocket') && UDB.snapT != null && UDB.who === me) { pcrDbTech(UDB, me); return true; }
+    return false;
+  }
+  if (c === 'KeyR' && (state === 'drop' || state === 'pocket') && UDB.who === me && !me.engaged) return pcrDbHf(UDB, me);
+  return false;
+}
 const pcrDbNoBlitz = () => pcrDbOn() && !pcrTier().blitz;   // (defTick: below the blitz milestone his man never turns into a rusher)
 const pcrDbPreMove = () => !pcrDbOn() || !!pcrTier().press;   // (defTick: his own shade before the snap is the press milestone's)
 const pcrDbIdle = () => pcrDbOn() ? PCR.db.idle : DEF.idle;   // (udIdle: hands off = his assignment at once)
@@ -1889,7 +2002,7 @@ function pcrDbPlay(G, me) {   // (every step of a live snap he is on) the jam's 
     else G.thSep = 0;
   }
   if (state === 'done' && G.tkYd == null) G.tkYd = (ball.x - los) / YL;
-  pcrCovTick();   // (a loose ball near his man: COVER UP's meter, kind 'loose')
+  pcrCovTick();   // (a loose ball near his man: the LOOSE BALL meter, kind 'loose')
 }
 function pcrDbKey(c) {   // (defKeyDown, after the pick return's keys) true = taken
   if (c === 'KeyO' || c === 'KeyE' || c === 'KeyQ') return true;   // (his man only: no switching, no audible: the coordinator calls it)
@@ -1904,7 +2017,7 @@ function pcrDbKey(c) {   // (defKeyDown, after the pick return's keys) true = ta
   return false;
 }
 function pcrDbPress(me) {   // F before the snap (the press milestone): press or off on his man
-  if (!pcrTier().press || !me.man) return;
+  if (!dbTier('press') || !me.man) return;
   const r = me.man, up = me.x - los < 2 * YL;
   if (up) { me.x = los + PCR.db.offYd * YL; me.jamTried = true; } else { me.x = los + 0.9 * YL; me.y = r.y + Math.sign(MID - r.y) * 0.5 * YD; me.jamTried = false; }
   me.svx = me.svy = 0; me.vx = me.vy = 0;
@@ -1918,33 +2031,33 @@ function pcrDbTech(G, me, dir) {   // F after the snap: the jam (press, release 
   if (G.brk != null) G.flipK = clock - G.brk <= win ? 'phase' : 'late';
   else if (bi >= 0) {
     const q = r.path[bi], toB = Math.hypot(q[0] - r.x, q[1] - r.y) / Math.max(YD, r.speed || 0);
-    G.flipK = toB <= win ? 'phase' : rt && rt.dbl ? 'bite' : pcrTier().jump && toB <= F.early ? 'jump' : 'early';
+    G.flipK = toB <= win ? 'phase' : rt && rt.dbl ? 'bite' : dbTier('jump') && toB <= F.early ? 'jump' : 'early';
   } else G.flipK = clock - G.snapT <= F.go ? 'phase' : 'late';   // (a straight stem: turning with him early is on time)
   if (G.flipK === 'phase' || G.flipK === 'jump') { me.pcrBurstU = clock + F.burst; pcrTutDid('dbFlip'); }
   else { me.jbP = runPid; if (G.flipK === 'bite') { me.pcrSlowU = clock + J.lost * F.biteK; setRelFx(me, 'beaten', 0.7); popup(me, 'BIT', '#ff9f1c', undefined, true, true); } }
 }
 function pcrDbSpdK(d) {   // (userDefMove) his steered speed: beaten off the line / bit = slower, an on-time flip = a burst (QUICK FEET), the ball in the air = CLOSING SPEED
-  if (!pcrDbMe(d)) return 1;
+  if (!dbMe(d)) return 1;
   let k = 1;
   if (d.pcrSlowU > clock) k *= PCR.db.jam.slowK;
   if (d.pcrBurstU > clock) k *= PCR.db.flip.burstK * pcrPerkK(d, 'dbQuick');
   if (state === 'flight') k *= pcrPerkK(d, 'dbClose');
   return k;
 }
-const pcrDbAutoJam = d => !pcrDbMe(d);   // (userDefMove's automatic jam at the snap: his own jam is F + a direction)
+const pcrDbAutoJam = d => !dbMe(d) || (fdbMe(d) && !UDB.jam && clock >= PCR.db.jam.win * 0.9);   // (userDefMove's automatic jam at the snap: his own jam is F + a direction; a franchise DB who never pressed F still gets the old one as its window closes)
 function pcrDbPhase(d) {   // (bpPhase) his flip decides where he is on his man: none = the geometry as it is
-  if (!pcrDbMe(d)) return null;
-  const k = pcr.g.flipK; return k === 'jump' ? 'under' : k === 'phase' ? (d.bpK === 'trail' ? 'top' : d.bpK) : k ? 'trail' : null;
+  if (!dbMe(d)) return null;
+  const k = dbG().flipK; return k === 'jump' ? 'under' : k === 'phase' ? (d.bpK === 'trail' ? 'top' : d.bpK) : k ? 'trail' : null;
 }
 function pcrDbJamD(d, R, diff) {   // (relDecide) his jam: to the release's side = a better press score (HEAVY HANDS), the other side = beaten clean, square = a little
-  const G = pcr && pcr.g; if (!G || !G.jam || !pcrDbMe(d)) return diff;
+  const G = dbMe(d) ? dbG() : null; if (!G || !G.jam) return diff;
   const J = PCR.db.jam, s = R.L * R.inS, dy = G.jam.dy, k = pcrPerkK(d, 'dbJam');
   if (Math.abs(dy) < 0.3) return diff - J.square * k;
   return Math.sign(dy) === Math.sign(s) ? diff - J.right * k : diff + J.wrong;
 }
 const pcrDbRrSkip = d => pcrDbMe(d);   // (rrSnap) his own read replaces the computed one
 // touch (the receiver's swipes, mirrored): off the stick's half, a SWIPE after the snap = F with the stroke's direction (the jam's side, the flip), a TAP = R (hands)
-// after the snap, press / off before it; a loose ball = COVER UP's button. Every end path ends the finger (pointerup / cancel / lost capture)
+// after the snap, press / off before it; a loose ball = the LOOSE BALL button. Every end path ends the finger (pointerup / cancel / lost capture)
 let pcrDbTap = null;
 function pcrDbDown(e, p) {   // (14 pointerdown, their ball) true = taken
   if (pcrCovDown(e, p)) return true;   // (COVER on a loose ball)
@@ -2164,6 +2277,7 @@ function pcrRrStep(r, dt, cap) {
     if (c > Math.cos(mag * Math.PI / 180)) { ax = P.segX; ay = P.segY; }
   }
   const armsUp = P.qh && pre && !r.jamFightOn;   // (Q held with nobody on him: arms up early, a little slower)
+  if (state === 'flight' && tgt === r && ball) { pcrTrackBend(r, ax, ay, cap); ax = PTB.x; ay = PTB.y; cap = PTB.cap; }
   pcrWrSteer(r, dt, cap, ax, ay, armsUp ? PCR.rr.q.armsK : 1);
   r.offRoute = runPid;   // (off his route for the rest of the play: route reads (rrTick) stop reading it)
   if (pcr.g && !isRunPlay && state !== 'run' && pcr.g.frP !== runPid && pcrRrOff(r)) pcr.g.frP = runPid;   // (really off his route before the ball: FREELANCER)
@@ -2217,7 +2331,7 @@ function pcrRrRip(r, tok) {
   const j = r.jammer; if (!j || r.ripTries >= RIP.tries || clock < r.ripAt) return;
   const s = pcrRrSide(tok), g = pcrRrDiag(tok), kind = s ? 'swim' : g ? 'rip' : tok === 0 || tok < 0 ? 'club' : null;
   if (!kind) return;
-  r.ripTries++; r.ripAt = clock + RIP.gap;
+  r.ripTries++; r.ripAt = clock + RIP.gap; pcrTutDid('relGo');   // (against a press, his first F off the line is the rip: the tutorial's release)
   const inS = Math.sign(MID - r.y) || 1, lev = Math.sign((j.y - r.y) * inS), way = s || g, K = PCR.rr.rip;
   const odds = Math.min(RIP.max, RIP.base * rm(r, 'str', 'jam') * rm(r, 'agi', 'jamEvade') / (rm(j, 'str', 'jam') * jamBody(r, j))) * (way && way === -lev ? K.with : way && way === lev ? K.into : 1);
   setRelFx(r, kind, 0.3, way * inS);
@@ -2289,7 +2403,7 @@ function pcrRrPhase(r, dt, cap) {   // a plant's chop steps / a stop's throttle 
 // no break left = a stutter at the top
 function pcrRrRoute(r, steering, hv) {
   const P = PRR, R = r.path; if (!R || !R.length || isRunPlay) return;
-  let k = r.leg; while (k < R.length - 1 && R[k][0] < r.x - 0.5 * YL) k++;
+  let k = r.leg; while (k < R.length - 1 && R[k][0] < r.x - 0.5 * YL && R[k + 1][0] >= R[k][0]) k++;   // (a corner behind him is passed only while the route still runs downfield: a curl's top stays his break once he is past it)
   pcrTutDid('eRoute');
   if (k >= R.length - 1) { topStutter(r); popup(r, 'STUTTER', '#7fe3ff', undefined, true); return; }
   if (!steering) return;   // (running the drawn route already: the break is the route code's, sharpened by the E (pcrBrkK))
@@ -2301,7 +2415,7 @@ function pcrRrRoute(r, steering, hv) {
 function pcrRrRan(r, dx, dy) {   // a cut near the drawn first break, the drawn way = he ran his route (the grade's 'route' mark)
   const G = pcr.g, R = r.path; if (!G || !R || R.length < 2 || isRunPlay || !G.grS) return;
   const ax = R[1][0] - R[0][0], ay = R[1][1] - R[0][1], l = Math.hypot(ax, ay) || 1;
-  if (Math.hypot(r.x - R[0][0], r.y - R[0][1]) <= PCR.gr.routeYd * YD * 1.5 && (ax * dx + ay * dy) / l > 0.7) G.grRd = 0;
+  if (Math.hypot(r.x - R[0][0], r.y - R[0][1]) <= pcrGrRoute() * YD * 1.5 && (ax * dx + ay * dy) / l > 0.7) G.grRd = 0;
 }
 // the nearest leg of his drawn route (from the snap spot): PRR.segD = how far off it he is, segX / segY = its direction; false = no route
 function pcrRrSeg(r) {
@@ -2398,6 +2512,7 @@ const PCR_ART_N = 10;   // own, x0, y0, via x, via y (NaN = none), x1, y1, next 
 const PCR_ART = { run: false, t: -1e9, key: null, chk: null, n: 0, L: new Float64Array(16 * PCR_ART_N), cn: 0, C: new Float64Array(16), job: '', mine: -1 };
 function pcrPlayRun() {   // the coach's call before the snap is a run
   if (!pcrGameOn() || patMode !== null || fourthPending || rb.split) return false;
+  { const tp = pcrTutPlay(); if (tp) return tp === 'run'; }   // (a camp rep: its own scripted call, so RUN / PASS under the back is the truth)
   if (pcrMain('THROW')) return !!pcr.g.call && !!pcr.g.call.run;   // (a QB's call can still change before the snap: Q waves off a run)
   const j = pcrJob(); return j === 'BLOCK' || j === 'CARRY';   // (anyone else: his job on the computer QB's call)
 }
@@ -2500,14 +2615,62 @@ function pcrRunArtDraw(all) {   // (world space) all = the whole whiteboard befo
   ctx.restore();
 }
 const pcrBlocking = r => state === 'run' && !!runner && runner !== r;   // (a teammate has the ball: he is blocking)
-function pcrBlockTgt(me) {   // the man he should block now: his assignment, else the nearest free defender between him and the carrier inside PCR.art.range
-  const a = me.assign; if (a && (back7.indexOf(a) >= 0 || dl.indexOf(a) >= 0) && a.action !== 'down') return a;
+const PTB = { x: 0, y: 0, cap: Infinity };   // (pcrTrackBend's answer: scratch)
+function pcrTrackStr(r) {   // the ball magnet's strength: his hands and eyes x the HELP master's difficulty, halved on a contested ball
+  const T = PCR.track, w = r.src && r.src.raw ? r.src.raw : null, sk = Math.max(T.lo, Math.min(T.hi, 1 + T.skill * (((w ? w.awr || 9 : 9) + (w ? w.ctc || 9 : 9)) / 2 - 9)));
+  const D = Math.max(0, Math.min(1, diffMasterD('hi'))), dk = D <= 0.5 ? 1 + (T.dEasy - 1) * (0.5 - D) / 0.5 : 1 - (1 - T.dHard) * (D - 0.5) / 0.5;
+  let k = sk * dk;
+  for (let i = 0; i < back7.length + dl.length; i++) { const q = i < back7.length ? back7[i] : dl[i - back7.length]; if (Math.hypot(q.x - ball.tx, q.y - ball.ty) < T.contest * YD) { k *= 0.5; break; } }
+  return k;
+}
+function pcrTrackBend(r, ax, ay, cap) {   // held toward where the ball comes down (ball.tx / ty): the steer bends to it and his top eases to arrive with it; held away = untouched
+  const T = PCR.track; PTB.x = ax; PTB.y = ay; PTB.cap = cap;
+  const dx = ball.tx - r.x, dy = ball.ty - r.y, l = Math.hypot(dx, dy); if (l < 0.3 * YD) return;
+  const ux = dx / l, uy = dy / l, dl0 = Math.hypot(ax, ay) || 1; if ((ax * ux + ay * uy) / dl0 <= Math.cos(T.ang * Math.PI / 180)) return;
+  const S = pcrTrackStr(r), k = Math.min(1, (l < T.near * YD ? T.magNear : T.mag) * S); if (k <= 0) return;
+  let bx = ax / dl0 * (1 - k) + ux * k, by = ay / dl0 * (1 - k) + uy * k; const n = Math.hypot(bx, by) || 1; PTB.x = bx / n; PTB.y = by / n;
+  const top = effTop(r, r.topBase || WR_TOP), tl = Math.max(0.05, (1 - ball.p) * ball.T), need = Math.max(T.floor * top, l / tl * T.slack);
+  if (need < top) PTB.cap = Math.min(cap == null ? Infinity : cap, top - (top - need) * Math.min(1, S));   // (no overrunning it)
+}
+function pcrBallX() {   // (08 draw, world space) a pencil X where a ball thrown to him comes down, shrinking as it arrives; over the shoulder: a small arrow for the shoulder
+  if (state !== 'flight' || !ball || !tgt || typeof pcr === 'undefined' || !pcr || !pcrIsMe(tgt, pcrMe())) return;
+  const T = PCR.track, f = Math.max(0, Math.min(1, ball.p || 0)), s = T.x * (1 - 0.6 * f), x = ball.tx, y = ball.ty + FOOT, j = () => (Math.random() - 0.5) * 1.6;
+  ctx.save(); ctx.strokeStyle = PCR.game.hl; ctx.lineWidth = 3.5; ctx.lineCap = 'round';
+  ctx.beginPath(); ctx.moveTo(x - s + j(), y - s * 0.5 + j()); ctx.lineTo(x + s + j(), y + s * 0.5 + j()); ctx.moveTo(x + s + j(), y - s * 0.5 + j()); ctx.lineTo(x - s + j(), y + s * 0.5 + j()); ctx.stroke();
+  const hv = Math.hypot(tgt.vx || 0, tgt.vy || 0), bx = ball.tx - ball.fx, by = ball.ty - ball.fy, bl = Math.hypot(bx, by) || 1;
+  if (hv > YD && (bx * tgt.vx + by * tgt.vy) / (bl * hv) > 0.5) {   // (thrown the way he runs: over a shoulder, the side the ball comes from)
+    const hx = tgt.vx / hv, hy = tgt.vy / hv, sd = Math.sign(hx * (ball.fy - tgt.y) - hy * (ball.fx - tgt.x)) || 1, px = -hy * sd, py = hx * sd, ex = x + px * s * 1.8, ey = y + py * s * 0.9;
+    ctx.lineWidth = 2.5; ctx.beginPath(); ctx.moveTo(x + px * s * 0.9, y + py * s * 0.45); ctx.lineTo(ex, ey);
+    ctx.moveTo(ex, ey); ctx.lineTo(ex - px * 6 + hx * 5, ey - py * 3 + hy * 2.5); ctx.moveTo(ex, ey); ctx.lineTo(ex - px * 6 - hx * 5, ey - py * 3 - hy * 2.5); ctx.stroke();
+  }
+  ctx.restore();
+}
+function pcrKeepTick(me, dt) {   // (pcrWrTick, the step) the man he blocks this play: the snap's assignment, kept; b.assign may follow contact for the block code, this does not
+  if (me.pcrKeepP !== runPid) { me.pcrKeepP = runPid; me.pcrKeep = null; me.pcrSwT = 0; me.pcrSwTo = null; me.pcrKeepT0 = -9; }
+  if (!PCR_LIVE.has(state) || pcrWrHas() || !(isRunPlay || pcrBlocking(me) || pcrArtLive())) return;
+  const M = PCR.blk, c = runner; let k = me.pcrKeep;
+  if (k && (k.action === 'down' || (c && c !== me && c.x > k.x + YL && k.blockers && k.blockers.length && k.blockers.indexOf(me) < 0) || k.x < (c ? c.x : los) - M.gone * YL)) k = null;   // (down, a teammate has him and the carrier is past, out of the play)
+  if (k) {   // (a deliberate switch: held toward another man for switchS s)
+    const d = defDir(); let to = null;
+    if (d) { let bc = Math.cos(M.ang * Math.PI / 180), dl0 = Math.hypot(d.x, d.y) || 1;
+      for (let i = 0; i < back7.length + dl.length; i++) { const q = i < back7.length ? back7[i] : dl[i - back7.length]; if (q === k || q.action === 'down') continue; const dx = q.x - me.x, dy = q.y - me.y, l = Math.hypot(dx, dy); if (l < 1e-6 || l > M.switchYd * YD) continue;
+        const cs = (dx * d.x + dy * d.y) / (l * dl0), kx = k.x - me.x, ky = k.y - me.y, kl = Math.hypot(kx, ky) || 1; if (cs > bc && cs > (kx * d.x + ky * d.y) / (kl * dl0)) { bc = cs; to = q; } } }
+    if (to && to === me.pcrSwTo) { me.pcrSwT += dt; if (me.pcrSwT >= M.switchS) { k = to; me.pcrSwT = 0; me.pcrSwTo = null; } } else { me.pcrSwTo = to; me.pcrSwT = 0; }
+  } else { const a = me.assign; k = me.pcrKeep == null && a && (back7.indexOf(a) >= 0 || dl.indexOf(a) >= 0) && a.action !== 'down' ? a : pcrBlockPick(me); }   // (the snap's man, else today's nearest-between pick, then held)
+  if (k !== me.pcrKeep) { if (k && me.pcrKeep) me.pcrKeepT0 = clock; me.pcrKeep = k; if (k && pcr.g && pcr.g.grS) pcr.g.grAs = k; }   // (the grade judges against the kept man)
+}
+function pcrBlockPick(me) {   // the nearest free defender between him and the carrier inside PCR.art.range
   const c = runner; if (!c || c === me) return null;
   let best = null, bd = PCR.art.range * YD;
   for (let i = 0; i < back7.length + dl.length; i++) { const d = i < back7.length ? back7[i] : dl[i - back7.length]; if (d.action === 'down' || (d.blockers && d.blockers.length)) continue;
     if ((d.x - me.x) * (c.x - me.x) + (d.y - me.y) * (c.y - me.y) < 0 && dist(d, c) > dist(me, c)) continue;   // (not between him and the carrier)
     const q = dist(me, d); if (q < bd) { bd = q; best = d; } }
   return best;
+}
+function pcrBlockTgt(me) {   // the man he should block now (read-only: the art, the ring, the magnet): the kept man, else his assignment, else the nearest-between pick
+  if (me.pcrKeepP === runPid && me.pcrKeep) return me.pcrKeep;
+  const a = me.assign; if (a && (back7.indexOf(a) >= 0 || dl.indexOf(a) >= 0) && a.action !== 'down') return a;
+  return pcrBlockPick(me);
 }
 function pcrBlockLive(me) {   // (world space, the live play while he blocks) a hashed pencil line from his feet to his man, the block mark and the target ring
   const d = pcrBlockTgt(me); if (!d) return;
@@ -2516,6 +2679,7 @@ function pcrBlockLive(me) {   // (world space, the live play while he blocks) a 
   ctx.beginPath(); penDashLine(me.x, me.y + off, d.x, d.y + off, sd, OVL_DASH.dash, OVL_DASH.gap, OVL_DASH.amp); ctx.stroke();
   pcrArtT(me.x, me.y + off, d.x, d.y + off);
   penEllipse(d.x, d.y + FOOT, K.ring, K.ring * 0.5, sd + 3); ctx.stroke();
+  { const f = me.pcrKeepP === runPid ? 1 - (clock - me.pcrKeepT0) / PCR.blk.flickS : 0; if (f > 0) { const r = K.ring * (1.2 + 0.6 * f); ctx.lineWidth = K.wMine * f; ctx.beginPath(); ctx.moveTo(d.x - r, d.y + FOOT - r * 0.5); ctx.quadraticCurveTo(d.x, d.y + FOOT - r * 0.9, d.x + r, d.y + FOOT - r * 0.3); ctx.stroke(); } }   // (a new man: a quick pencil flick over him)
   ctx.restore();
 }
 let pcrRingN = 0;   // (painted frames with your ring: the checks read it)
@@ -2523,15 +2687,16 @@ const pcrIsMe = (p, you) => !!p && !!you && p.src === you;   // (this body is yo
 function pcrRingDraw(carrierNow) {   // (08 draw, world space) the yellow ring is always on your Career player: before the snap (a receiver: the QB's PASS circle is his) and every live state; a receiver's route stays drawn through the live play
   if ((rec && rec.replaying) || (ONL.on)) return;
   const pre = state === 'pre', live = PCR_LIVE.has(state) || state === 'kickoff' || state === 'punt';
-  if (!(pre || live) || (pre && (fourthPending || patMode === 'choose' || pcrMain('THROW')))) return;
+  if (!(pre || live) || (pre && (fourthPending || patMode === 'choose' || (pcrMain('THROW') && !pcrDrillOn())))) return;   // (a QB's own drill / rep rings him before the snap too)
   const r = pcrMineR();
-  const you = pcrMe();   // (games and drills: pcrMineP is false in a drill, which left the ring off his reps)
+  const you = pcrMe() || (pcrDrillOn() ? PDR.hero : null);   // (the combine's player is no roster entry yet: the drill's hero)   // (games and drills: pcrMineP is false in a drill, which left the ring off his reps)
   const me = pcrIsMe(qb, you) ? qb : r || (pcrIsMe(runner, you) ? runner : null) || (pcrIsMe(carrierNow, you) ? carrierNow : null) || (kickoffPlay && pcrIsMe(rb, you) ? rb : null);   // (a kick return: the returner is you before the catch too)
   if (!me) return;
   const c = PCR.game.hl;
   if (!pre && PCR_LIVE.has(state) && !pcrWrHas()) { if (me === r && r === rb && isRunPlay && runner !== r) { /* (a Career back before the exchange: the gap was on the art) */ } else if (me === r && (isRunPlay || pcrArtLive() || pcrBlocking(r))) pcrBlockLive(r);   /* (a called run before the hand-off is a run too: never a flash of his pass route) */ else if (me === qb && pcrRunCall() && state === 'run' && runner !== qb) pcrBlockLive(qb); else if (me === r) { const G = pcrWG(); drawRoute(me, c, G.sx, G.sy); } }   // (blocking: a live line to the man he should block now; else his route as it was at the snap)
   if (!ringFree(me)) return;
   ctx.save(); ctx.strokeStyle = c; ctx.lineWidth = 5; penRingHatch(me.x, me.y + FOOT, PICK_R * 0.85, PICK_R * 0.42, c, 23); penEllipse(me.x, me.y + FOOT, PICK_R * 0.85, PICK_R * 0.42, 23); ctx.stroke(); ctx.restore();
+  if (pre && me === rb && pcrMain('CARRY')) { const run = pcrPlayRun(); ctx.save(); ctx.font = 'bold 15px monospace'; ctx.textAlign = 'center'; ctx.textBaseline = 'top'; ctx.lineWidth = 4; ctx.strokeStyle = '#1b1b1b'; ctx.fillStyle = run ? '#5cd65c' : '#ffd63f'; const ty = me.y + FOOT + PICK_R * 0.5; ctx.translate(me.x, ty); ctx.scale(MIRROR, 1); ctx.strokeText(run ? 'RUN' : 'PASS', 0, 0); ctx.fillText(run ? 'RUN' : 'PASS', 0, 0); ctx.restore(); }   // (a Career back reads the call here: RUN or PASS under his ring)
   pcrRingN++;
 }
 function pcrPlace(slots, picks) {   // (placeRoster, your team) a receiver in this snap's personnel lines up at the top wide receiver spot (smallest world y); in a key drive he is in every snap's personnel; a back the committee puts in takes the back's spot
@@ -2563,13 +2728,13 @@ function pcrWrTick(dt) {
   pcrArtTick();
   const G = pcr.g, me = pcrMe();
   pcrGrTick(G, G.on ? pcrMineR() : null, dt);
+  { const r = G.on ? pcrMineR() : null; if (r) pcrKeepTick(r, dt); }
   if (state === 'pre') {
     G.tallied = false; G.relT = null; G.brkT = null;
     if (pcrPreSim()) return;
     G.cont = false;   // (back on the field: CONTINUE's fast sim is over)
   } else if (G.snapT == null) { G.snapT = clock; G.d3 = down === 3; }
   if (state === 'pre') G.snapT = null;
-  if (PCR_RRQ.open && state === 'pre' && ai && !ai.snapped) ai.wait = ai.t + 99;   // (the route moves card is open: the snap waits)
   aiOffense(dt);   // (the computer QB: the call, the snap, the reads, the hand-off and the back)
   if (pcrMain('CARRY')) pcrRbTick(dt);
   pcrRrTick();
@@ -2596,24 +2761,40 @@ function pcrWrKey(code) {   // F / R / SPACE (keyboard, or the touch taps throug
   return false;
 }
 function pcrSnapHeld() {   // (snap / pcrReady) a note waiting for NEXT (a PRACTICE note, a reminder / unlock, a camp's) or a held lesson other than 'ready' is up: the snap waits
-  const s = pcrTutCur(); return !!(s && (s.pass === 'next' || (s.hold && s.id !== 'ready')) && pcrTutShowNow(s)) || pcrRemUp() || !!pcrGcNote();
+  const s = pcrTutCur(); return !!(s && (s.pass === 'next' || (s.hold && s.id !== 'ready')) && pcrTutShowNow(s)) || pcrRemUp();
 }
 const pcrTutPass = () => pcrTutLive() && !!PCR_TUT.rep && PCR_TUT.play === 'pass' && !pcrMain('THROW');   // (ftCampPass: a PRACTICE throw gets the camp's accuracy and range)
+const pcrPerfectAcc = () => pcrTutLive() || !!PCB_RUN;   // (04 throwBall: the computer QB's throws in a Career tutorial and in the combine are on the money; his own are only in the tutorial, 14 ftAccK)
+function pcrHipRide(d, r, dt) {   // (pressMan, a push-off rep before the push) the cover man sits on his hip, a step behind and inside, at his speed: tight enough that a push opens it
+  if (!r || (PRR.pid === runPid && PRR.pushed) || !(state === 'drop' || state === 'pocket' || state === 'flight')) return false;
+  const H = PCR.tut.hip, side = Math.sign(MID - r.y) || 1, tx = r.x - H.back * YL, ty = r.y + side * H.in * YD;
+  steer(d, tx, ty, Math.max(4 * YD, Math.hypot(r.vx || 0, r.vy || 0) * 1.15), 40 * YD, dt); d.coverOn = r; return true;
+}
 const pcrTutQb = () => pcrTutPass() && (state === 'drop' || state === 'pocket');   // (aiPocket: the computer QB throws on the rep's cue)
 function pcrTutThrowNow() {   // the rep's cue: 'call' = his CALL FOR IT, a number = s after the snap, else as he breaks (rrIdx)
   const th = PCR_TUT.rep.thr, G = pcr.g;
   if (th === 'call') return !!G && G.cf === runPid;
   if (typeof th === 'number') return clock >= th;
-  const r = pcrMineR(), bi = r ? rrIdx(r) : -1; return !r ? clock >= 2.4 : bi < 0 ? clock >= 1.6 : (r.leg || 0) > bi || clock >= 4;
+  const r = pcrMineR(); if (!r) return clock >= 2.4;   // (else a beat after he leaves his stem: on the break leg, or turned off the stem's line; never before he is out of it)
+  const T = PCR_TUT; if (T.brkP !== runPid) { T.brkP = runPid; T.brkT = null; }
+  const br = (r.leg || 0) > Math.max(0, rrIdx(r)) || (PRR.pid === runPid && PRR.cutN > 0);
+  if (br && T.brkT == null) T.brkT = clock;
+  return (T.brkT != null && clock - T.brkT >= PCR.tut.brkS) || clock >= PCR.tut.thrMax;
 }
-// a Career drill / reps rep (not a camp, a battle, the combine or a rep the computer runs) never snaps by itself: the computer offense waits for READY (aiPre)
-const pcrDrillWait = () => pracLive() && !!PDR && !!PDR.pcr && !PDR.go && !PDR.note && !PDR.camp && !PDR.pcrCamp && !PDR.bat && PDR.di >= 0 && !(PDR.wait > 0) && state === 'pre' && !!PDR.drills[PDR.di] && !PDR.drills[PDR.di].self && !PDR.drills[PDR.di].cpu;
+// a Career drill / reps rep (not a camp, a battle, the combine or a rep the computer runs) never snaps by itself: the computer offense waits for READY (aiPre);
+// a QB snaps his own by dragging back from anywhere in the backfield, like a game
+const pcrDrillWait = () => pracLive() && !!PDR && !!PDR.pcr && !pcrMain('THROW') && !PDR.go && !PDR.note && !PDR.camp && !PDR.bat && PDR.di >= 0 && !(PDR.wait > 0) && state === 'pre' && !!PDR.drills[PDR.di] && !PDR.drills[PDR.di].self && !PDR.drills[PDR.di].cpu;
 function pcrDrillReady() { if (!pcrDrillWait()) return false; PDR.go = true; if (ai && !ai.snapped) ai.wait = ai.t; return true; }   // (SPACE / a tap: the rep's snap comes now)
 function pcrReady() {   // SPACE / READY before the snap: the computer QB's wait ends now
   if (pcrSnapHeld()) return;
   if (pcrDrillReady()) return;
   if (!ai || ai.snapped || ai.t >= ai.wait) return;
   if (pcrTutDid('ready')) PCR_TUT.held = false;   // (READY: the snap now, not after the notes' beat)
+  if (ai.aud) return;   // (he is audibling: the snap comes when he is done)
+  if (pcrGameOn() && !pcrTutLive() && !pcrMain('THROW') && !pcrMain('COVER') && ai.pre != null && Math.random() < PCR.art.audP) {   // the computer QB checks out of it, only once you are ready: the new play's art is drawn, then he snaps
+    const f0 = formation; audible();   // (a new formation and new routes against the defense he sees, when he has one left)
+    ai.aud = true; ai.pre = !ai.pre; PCR_ART.t = -1e9; PCR_ART.chk = null; PCR_JOB.n = -1; ai.wait = ai.t + PCR.art.audS + (formation !== f0 ? 0.8 : 0);   // (the call flips run / pass; a new look gets its shift time too)
+    if (qb) popup(qb, 'AUDIBLE!', '#ffd23f'); showTopCallout(ai.pre ? 'AUDIBLE: NOW A RUN' : 'AUDIBLE: NOW A PASS'); return; }
   ai.wait = ai.t;
 }
 const pcrCfOpen = () => state === 'drop' || state === 'pocket';   // (CALL FOR IT after the snap: until the ball is thrown)
@@ -2628,7 +2809,7 @@ function pcrCallFor() {   // CALL FOR IT: never refused. Full-weight calls a gam
   G.cf = runPid; G.cfSure = sure; G.cfLow = !sure && !tl && G.cfN > (t.callFor || 0) + (pcrPtLive() ? PCR.pt.cfLv[pcrPtMineLv()] : 0);
 }
 // (drawOpenWave) the receiver whose CALL FOR IT is up: your Career WR, from the call until the ball is thrown; null otherwise
-const pcrCfWave = () => typeof pcr !== 'undefined' && pcr && pcrMain('ROUTE') && (pcrGameOn() || pcrWrDrill()) && !(rec && rec.replaying) && pcrCfOpen() && pcrWG().cf === runPid ? pcrMineR() : null;
+const pcrCfWave = () => typeof pcr !== 'undefined' && pcr && (pcrMain('ROUTE') || pcrJob() === 'ROUTE') && (pcrGameOn() || pcrWrDrill()) && !(rec && rec.replaying) && pcrCfOpen() && pcrWG().cf === runPid ? pcrMineR() : null;
 function pcrCallDone() {   // (after the play: a called-for ball that fell or was picked costs trust)
   const G = pcr.g; if (G.cf !== runPid) return;
   G.cf = null;
@@ -2677,7 +2858,7 @@ function pcrWrDown(e, p) {
   if (pcrQBtnOn() && pcrQTap == null && inBtn(p, PCR_Q_BTN)) { pcrQTap = e.pointerId; tkey(pcrQCode(), true); return true; }
   if (pcrWrHas()) return false;
   if (TOUCH) {   // (the joystick's half is the stick's; the ? card and his own circle before the snap are taken wherever they are)
-    const r = pcrMineR(), mine = state === 'pre' && (PCR_RRQ.open || inBtn(p, PCR_RRQ.btn) || (!!r && inCircle(p, r)));
+    const r = pcrMineR(), mine = state === 'pre' && !!r && inCircle(p, r);
     if (!mine && touchHalf(e) === stickSide()) return false;
     pcrTap = { id: e.pointerId, p, t: performance.now(), pts: [p] }; return true;
   }
@@ -2690,7 +2871,6 @@ function pcrWrUp(e) {
   if (pcrQTap != null && e.pointerId === pcrQTap) { pcrQUp(); return; }
   const T = pcrTap; if (!T || T.id !== e.pointerId) return; pcrTap = null;
   if (!pcrWrAny()) return;
-  if (state === 'pre' && pcrRrqClick(T.p)) return;   // (the route moves card first: it sits over the field)
   if (!T.pts) {   // (a mouse: before the snap your circle = your route, after it a click = E)
     if (state === 'pre') { const r = pcrMineR(); if (r && r === rb && inCircle(T.p, r)) pcrRbAsk(); else if (pcrTier().route && r && inCircle(T.p, r)) pcrWrKey('KeyR'); }
     else pcrWrKey(PCR_RR_KEY);
@@ -2742,21 +2922,21 @@ canvas.addEventListener('pointercancel', pcrWrCancel);
 canvas.addEventListener('lostpointercapture', pcrWrCancel);
 for (const ev of ['touchend', 'touchcancel']) window.addEventListener(ev, e => { if (!(e.touches && e.touches.length)) { if (pcrQTap != null) pcrQUp(); if (pcrCovTap != null) pcrCovUp(); } }, true);   // (phones lose pointerups)
 window.addEventListener('blur', () => { pcrQUp(); pcrCovUp(); });
-// the route moves card: a "?" before the snap opens every combo as key pictures, one caption line, the long text behind MORE. Open = the snap waits
-// (pcrWrTick); a click closes it (MORE flips it). Keys: E, Q, d = downfield, b = back, s = a side, o = the other side (arrows drawn the way his field runs)
-const PCR_RRQ = { open: false, more: false, btn: { x: 1216, y: 430, w: 44, h: 44 }, card: { x: 250, y: 120, w: 780, h: 470 }, moreB: { x: 900, y: 538, w: 110, h: 38 } };
+// the route moves card: a "?" beside the pause menu's gear (a Career receiver's game, paused) opens every combo as key pictures, one caption line, the long
+// text behind MORE; a click closes it (MORE flips it). Keys: E, Q, d = downfield, b = back, s = a side, o = the other side (arrows drawn the way his field runs)
+const PCR_RRQ = { open: false, more: false, btn: { x: PAUSE_GEAR.x + PAUSE_GEAR.w + 3 * TOP_PAD, y: PAUSE_GEAR.y, w: PAUSE_GEAR.w, h: PAUSE_GEAR.h }, card: { x: 250, y: 120, w: 780, h: 470 }, moreB: { x: 900, y: 538, w: 110, h: 38 } };
 const PCR_RRQ_ROWS = [
   ['OFF THE LINE', null], ['Ed', 'Burst past him'], ['Es', 'Slip by'], ['Eso', 'Jab, cut away'], ['Esos', 'Diamond'], ['Edb', 'Rocker'], ['E', 'What the look wants'],
   ['ON THE ROUTE', null], ['Es', 'Sharp cut'], ['Eb', 'Stop'], ['Eso', 'Fake, cut back'], ['Ebd', 'Stop and go'], ['Esd', 'Out and up'], ['E', 'Your route\'s break'],
   ['HANDS', null], ['Es', 'Jammed: swim off'], ['Q', 'Swat a hand off'], ['Q', 'Ball up: tap, bump'], ['QQ', 'Hold: shove, flagged'],
 ];
-const pcrRrqOn = () => pcrWrAny() && state === 'pre' && !paused && !(rec && rec.replaying);
+const pcrRrqOn = () => pcrWrAny() && pauseGearOn() && !(rec && rec.replaying);
 function pcrRrqKey(ch, x, y) {   // one key picture
   const s = 30;
   ctx.fillStyle = '#fffaf0'; ctx.strokeStyle = '#2a2a2a'; ctx.lineWidth = 2;
   ctx.beginPath(); ctx.roundRect(x, y - s / 2, s, s, 6); ctx.fill(); ctx.stroke();
   ctx.fillStyle = '#2a2a2a';
-  if (ch === 'E' || ch === 'Q') { ctx.font = 'bold 18px monospace'; ctx.textAlign = 'center'; ctx.textBaseline = 'middle'; ctx.fillText(ch === 'E' ? 'F' : 'R', x + s / 2, y + 1); return; }   // (E / Q = the move / hands tokens: keys F / R)
+  if (ch === 'E' || ch === 'Q') { ctx.font = 'bold 18px monospace'; ctx.textAlign = 'center'; ctx.textBaseline = 'middle'; ctx.fillText(pcrKeyLabel(ch === 'E' ? 'move' : 'hand'), x + s / 2, y + 1); return; }   // (E / Q = the move / hands tokens: their real keys)
   const a = ch === 'd' ? (MIRROR > 0 ? 0 : Math.PI) : ch === 'b' ? (MIRROR > 0 ? Math.PI : 0) : ch === 's' ? -Math.PI / 2 : Math.PI / 2;
   ctx.save(); ctx.translate(x + s / 2, y); ctx.rotate(a); ctx.lineWidth = 3; ctx.lineCap = 'round';
   ctx.beginPath(); ctx.moveTo(-8, 0); ctx.lineTo(8, 0); ctx.moveTo(2, -6); ctx.lineTo(8, 0); ctx.lineTo(2, 6); ctx.stroke(); ctx.restore();
@@ -2774,21 +2954,21 @@ function pcrRrqStroke(k, x, y) {   // (touch) a row's swipe: E's directions as o
   ctx.beginPath(); ctx.moveTo(px, py); ctx.lineTo(px - ax * 7 - ay * 6, py - ay * 7 + ax * 6); ctx.moveTo(px, py); ctx.lineTo(px - ax * 7 + ay * 6, py - ay * 7 - ax * 6); ctx.stroke();
   ctx.restore();
 }
-function pcrRrqDraw() {   // (pcrWrCardDraw)
+function pcrRrqDraw() {   // (08 drawPauseIcons, beside the gear)
   const Q = PCR_RRQ;
   if (!pcrRrqOn()) { Q.open = false; return; }
   menuBtn(Q.btn, '?', IN_GAME_PAPER.white, 26);
   if (!Q.open) return;
+  uiModal();
   const d0 = ctxDepth, C = Q.card;
   try {
     paperCard(C, IN_GAME_PAPER.white, () => {
       ctx.fillStyle = '#2a2a2a'; ctx.textAlign = 'center'; ctx.textBaseline = 'middle';
       ctx.font = `bold 30px ${CAR_HAND}`; ctx.fillText('ROUTE MOVES', C.x + C.w / 2, C.y + 34);
-      ctx.font = `20px ${CAR_HAND}`; ctx.fillText(TOUCH ? 'A swipe picks your move. R fights hands.' : 'F and a way picks your move. R fights hands.', C.x + C.w / 2, C.y + 70);
+      ctx.font = `20px ${CAR_HAND}`; ctx.fillText(TOUCH ? `A swipe picks your move. ${pcrKeyLabel('hand')} fights hands.` : `${pcrKeyLabel('move')} and a way picks your move. ${pcrKeyLabel('hand')} fights hands.`, C.x + C.w / 2, C.y + 70);
       if (Q.more) {
-        const L = wrapLines(KEYBINDS.find(k => k[0] === 'F + direction (career)')[1] + ' ' + KEYBINDS.find(k => k[0] === 'R after the snap (career)')[1], 64);
-        ctx.font = '16px monospace'; ctx.textAlign = 'left';
-        for (let i = 0; i < L.length && i < 15; i++) ctx.fillText(L[i], C.x + 40, C.y + 110 + i * 24);
+        const L = pcrKeysList(), M = PCR_KEY_MOM; ctx.font = '16px monospace'; ctx.textAlign = 'left';
+        for (let i = 1, n = 0, on = false; i < L.length && n < 15; i++) { if (L[i][1] === '') { on = L[i][0] === M.route || L[i][0] === M.air; continue; } if (on) ctx.fillText(L[i][0] + ': ' + L[i][1], C.x + 40, C.y + 110 + n++ * 24); }   // (his position's rows on the route and with the ball in the air)
       } else {
         const R = PCR_RRQ_ROWS, per = 7;
         for (let i = 0; i < R.length; i++) {
@@ -2802,28 +2982,66 @@ function pcrRrqDraw() {   // (pcrWrCardDraw)
     menuBtn(Q.moreB, Q.more ? 'LESS' : 'MORE', IN_GAME_PAPER.yellow, 18);
   } catch (e) { drawFail(e); } finally { while (ctxDepth > d0) ctx.restore(); }
 }
-function pcrRrqClick(p) {   // (pcrWrUp, before the snap) true = taken
+function pcrRrqClick(p) {   // (14's pointerdown while paused, before the gear) true = taken
   const Q = PCR_RRQ; if (!pcrRrqOn()) return false;
-  if (Q.open) { if (inBtn(p, Q.moreB)) Q.more = !Q.more; else { Q.open = false; Q.more = false; if (ai && !ai.snapped) ai.wait = ai.t + PCR.tut.after; } return true; }
+  if (Q.open) { if (inBtn(p, Q.moreB)) Q.more = !Q.more; else { Q.open = false; Q.more = false; } return true; }
   if (inBtn(p, Q.btn)) { Q.open = true; return true; }
   return false;
+}
+// his position's keys (PCR.pos[pos].keys): a key id resolves to the binding the handlers really take, never a typed letter
+const PCR_KEY_MOM = { pre: 'BEFORE THE SNAP', route: 'ON YOUR ROUTE', pocket: 'IN THE POCKET', cover: 'IN COVERAGE', air: 'BALL IN THE AIR', ball: 'WITH THE BALL', block: 'BLOCKING' };
+const PCR_KEY_ORDER = ['pre', 'route', 'cover', 'air', 'ball', 'block'];
+const pcrKeyName = c => c === 'Space' ? 'SPACE' : c.indexOf('Key') === 0 ? c.slice(3) : c;
+function pcrKeyLabel(id) {   // (laptop) the key picture's text
+  switch (id) {
+    case 'move': return pcrKeyName(PCR_RR_KEY); case 'hand': return pcrKeyName(PCR_RR_HAND);
+    case 'call': return 'E'; case 'ready': return 'SPACE'; case 'cover': return 'G'; case 'aud': return 'Q'; case 'to': return 'T';
+    case 'steer': return 'WASD'; case 'drag': return 'Drag the QB'; case 'click': return 'Click a receiver'; case 'back': return 'Click the back';
+    case 'cW': return 'W'; case 'cS': return 'S'; case 'cD': return pcrAdTxt('D'); case 'cA': return pcrAdTxt('A');   // (the catch keys: flightAction's W / S / D / A, A and D following the drive's way on screen)
+    case 'lob': return 'V'; case 'next': return 'Enter'; case 'moves': return 'I K Y U N O';
+  }
+  return id;
+}
+const pcrKeyOk = R => !R[4] || !!pcrTier()[R[4]];   // (its coach trust milestone is reached)
+const PCR_KEYS_C = { sig: '', L: null };
+function pcrKeysList() {   // the CONTROLS page's YOUR POSITION rows: [header, ''] / [key, what, dim]; kept until the position, the trust tier or the layout changes
+  const P = pcrPos(), K = P.keys || [], tu = !!TUI.on, sig = pcr.pos + '|' + (pcrTier().t || 0) + '|' + tu;
+  if (PCR_KEYS_C.sig === sig) return PCR_KEYS_C.L;
+  const L = [['YOUR POSITION: ' + P.name, '']];
+  for (let m = 0; m < PCR_KEY_ORDER.length; m++) {
+    let mo = PCR_KEY_ORDER[m], head = false;
+    for (let i = 0; i < K.length; i++) { const R = K[i]; if (R[0] !== mo) continue;
+      if (!head) { head = true; L.push([mo === 'route' && pcrMain('THROW') ? PCR_KEY_MOM.pocket : PCR_KEY_MOM[mo], '']); }
+      const ok = pcrKeyOk(R); L.push([tu ? R[2] : pcrKeyLabel(R[1]), R[3] + (R[5] === 'CARRY' ? ' (run call)' : R[5] === 'ROUTE' ? ' (pass call)' : '') + (ok ? '' : ' - more coach trust'), !ok]); }
+  }
+  PCR_KEYS_C.sig = sig; PCR_KEYS_C.L = L; return L;
+}
+function pcrKeysAll(base) {   // (08 drawKeybinds) in a Career: his position first, then the general list
+  if (typeof pcr === 'undefined' || !pcr || !pcr.pos || !PCR.pos[pcr.pos] || !PCR.pos[pcr.pos].keys) return base;
+  const L = pcrKeysList(); if (PCR_KEYS_C.base !== base || PCR_KEYS_C.all0 !== L) { PCR_KEYS_C.base = base; PCR_KEYS_C.all0 = L; PCR_KEYS_C.all = L.concat(base); }
+  return PCR_KEYS_C.all;
+}
+function pcrKeyNote(job) {   // (the sticky note) this snap's pre-snap keys he has earned: "KEY: WHAT" for the rows of his job
+  const K = pcrPos().keys || [], tu = !!TOUCH; let s = '';
+  for (let i = 0; i < K.length; i++) { const R = K[i]; if (R[0] !== 'pre' || R[1] === 'next' || !pcrKeyOk(R) || (R[5] && job && R[5] !== job)) continue; s += (s ? '  ' : '') + (tu ? R[2] : pcrKeyLabel(R[1])).toUpperCase() + ': ' + R[3].toUpperCase(); }
+  return s;
 }
 function pcrRrBtnDraw() {   // (pcrWrCardDraw) the E and Q buttons on touch, from the snap
   if (!TOUCH || !pcrWrAny() || (rec && rec.replaying) || paused) return;
   if (pcrQBtnOn()) menuBtn(PCR_Q_BTN, 'R', pcrQTap != null ? IN_GAME_PAPER.yellow : IN_GAME_PAPER.white, 30);
 }
-function pcrWrCardDraw() { pcrRrBtnDraw(); pcrWrCallDraw(); pcrRrqDraw(); }   // (the route moves card last: over the call note)
+function pcrWrCardDraw() { pcrRrBtnDraw(); pcrWrCallDraw(); }
 function pcrWrCallDraw() {   // the call before the snap, on the tutorial's yellow sticky note (touch: a tap is READY before the snap, CALL FOR IT after it)
   if (!pcrWrAny() || (rec && rec.replaying) || paused || !pcrCfOpen() || (state !== 'pre' && pcrWG().snapT == null)) return;
   const G = pcrWG(), t = pcrTier(), r = pcrMineR();
   if (!r) return;   // (a snap you are not in is simmed: pcrSimPlay)
   if (state === 'pre' && pcrCallReady()) {
     const run = pcrArtLive(), N = PCR_NOTE.wr, film = pcrFilmTip(), rn = run ? '' : pcrRouteName(r);
-    if (N.run !== run || N.rn !== rn || N.job !== PCR_ART.job || N.film !== film || N.rt !== !!t.route || N.sch !== rb.scheme || N.pb !== !!rb.protect) {
-      N.run = run; N.rn = rn; N.job = PCR_ART.job; N.film = film; N.rt = !!t.route; N.sch = rb.scheme; N.pb = !!rb.protect; N.sig = '';
+    if (N.run !== run || N.rn !== rn || N.job !== PCR_ART.job || N.film !== film || N.rt !== !!t.route || N.tt !== t.t || N.sch !== rb.scheme || N.pb !== !!rb.protect) {
+      N.run = run; N.rn = rn; N.job = PCR_ART.job; N.film = film; N.rt = !!t.route; N.tt = t.t; N.sch = rb.scheme; N.pb = !!rb.protect; N.sig = '';
       const sc = SCHEMES[rb.scheme], fb = pcrMain('CARRY') && r !== rb, back = r === rb || fb, rows = fb ? [[run ? 'FULLBACK: LEAD BLOCK' : 'FULLBACK: FLAT', 'head'], [run ? PCR_ART.job || 'Lead the way' : rn, '']] : run ? [[`RUN: ${sc ? sc.name : 'HANDOFF'}`, 'head'], [back ? 'Hit the called gap' : PCR_ART.job || '', '']] : back && rb.protect ? [['BLOCK: FIND THE BLITZER', 'head']] : [[`ROUTE: ${rn}`, 'head']];
       if (film) rows.push([film, 'film']);
-      rows.push(back ? [TOUCH ? (t.ask ? 'TAP YOURSELF: BALL. FIELD: READY' : 'TAP: READY') : `${t.ask ? 'F: GIVE ME THE BALL  ' : ''}SPACE: READY`, 'keys'] : [TOUCH ? 'TAP: READY, THEN CALL FOR IT' : `SPACE: READY, THEN CALL FOR IT${t.route ? '  R: ROUTE' : ''}`, 'keys']);
+      rows.push([pcrKeyNote(run ? 'CARRY' : 'ROUTE'), 'keys']);
       pcrNoteSet(N, N, rows);
     }
     PCR_STACK.y = pcrNoteDraw(N, pcrNoteX());
@@ -2839,18 +3057,18 @@ function pcrWrCallDraw() {   // the call before the snap, on the tutorial's yell
 // (laptop w / touch wt), when it may show, how it passes (next = NEXT / Enter on the note, did = pcrTutDid(id or one of dids) from the input it teaches,
 // key = pk pressed while it is up (pks = keys that pass any lesson), snap / throw (need = the throw it must be), see = the moment see() is true), hold = the snap waits for it, b = the
 // PCR_BASICS id it teaches (known ones are offered as SKIP on the rep's first note), mo = its moment (pcrTutMo): slow motion only while it is open.
-// A rep ends PCR.tut.endS after its last lesson; a play without them runs it again, the PCR.tut.tries-th moves on. No clock, no score, no downs.
+// A rep plays on PCR.tut.keepS after its last lesson (a press goes on at once); a play without them runs it again, the PCR.tut.tries-th moves on. No clock, no score, no downs.
 // A new position = one more list of practices and its PCR_BASICS rows.
-const PT_RDY = { id: 'ready', w: 'Press SPACE to snap.', wt: 'Tap the field to snap.', when: 'pre', pass: 'did', hold: true, kL: 'keys', keys: ['Space'], lab: 'SPACE', kT: 'press', at: 'ready', labT: 'TAP' };
-const PT_CATCH = { id: 'catch', w: "Ball's coming. Catch it.", when: 'catch', pass: 'see', see: () => !!(playCatcher && pcrMineP(playCatcher)) || state === 'done', ring: 'me' };   // (passes when the throw is over: a drop never fails the rep)
-const PT_CALL = { id: 'callfor', b: 'callfor', w: 'Want it? E: call for it.', wt: 'Want it? Tap: call for it.', when: 'live', pass: 'did', kL: 'keys', keys: ['KeyE'], lab: 'E', kT: 'press', at: 'tap', labT: 'TAP' };
+const PT_RDY = { id: 'ready', w: 'Ready? Press SPACE.', wt: 'Ready? Tap the field.', when: 'pre', pass: 'did', hold: true, kL: 'keys', keys: ['Space'], lab: 'SPACE', kT: 'press', at: 'ready', labT: 'TAP' };
+const PT_CATCH = { id: 'catch', w: "Ball's coming. Steer at the X.", when: 'catch', mo: 'flight', pass: 'see', see: () => !!(playCatcher && pcrMineP(playCatcher)) || state === 'done', ring: 'me' };   // (passes when the throw is over: a drop never fails the rep)
+const PT_CALL = { id: 'callfor', b: 'callfor', w: 'Want it? E: call for it.', wt: 'Want it? Tap: call for it.', when: 'live', mo: 'live', pass: 'did', kL: 'keys', keys: ['KeyE'], lab: 'E', kT: 'press', at: 'tap', labT: 'TAP' };
 const PT_REL = { id: 'release', b: 'release', dids: ['relGo', 'relSide'], w: 'F and a way. Release.', wt: 'Swipe a way. Release.', tr: [0], when: 'rel', pass: 'did', mo: 'rel', kL: 'keys', keys: ['KeyF'], lab: 'F', kT: 'press', at: 'e', labT: 'F' };
-const PT_CUT = { id: 'cut', b: 'cut', dids: ['eCut', 'eStop', 'eRoute', 'eFake', 'eDbl'], w: 'At the top, F and back.', wt: 'Swipe back at the top.', tr: [4], when: 'live', pass: 'did', mo: 'brk', kL: 'keys', keys: ['KeyF'], lab: 'F', kT: 'press', at: 'e', labT: 'F' };
+const PT_CUT = { id: 'cut', b: 'cut', dids: ['eCut', 'eStop', 'eRoute', 'eFake', 'eDbl'], w: 'Top of the route? F to cut.', wt: 'Swipe back at the top.', tr: [4], when: 'live', pass: 'did', mo: 'brk', kL: 'keys', keys: ['KeyF'], lab: 'F', kT: 'press', at: 'e', labT: 'F' };
 const pcrTutWasd = () => !!(keys.KeyW || keys.KeyA || keys.KeyS || keys.KeyD || dkeys.KeyW || dkeys.KeyA || dkeys.KeyS || dkeys.KeyD || keys.ArrowUp || keys.ArrowDown || keys.ArrowLeft || keys.ArrowRight || dkeys.ArrowUp || dkeys.ArrowDown || dkeys.ArrowLeft || dkeys.ArrowRight);
 const PT_WASD = ['KeyW', 'KeyA', 'KeyS', 'KeyD', 'ArrowUp', 'ArrowDown', 'ArrowLeft', 'ArrowRight'];
 const PT_R = ['KeyR'];
 const pcrTutWasdK = () => !!(HELD.kb.KeyW || HELD.kb.KeyA || HELD.kb.KeyS || HELD.kb.KeyD || HELD.kb.ArrowUp || HELD.kb.ArrowDown || HELD.kb.ArrowLeft || HELD.kb.ArrowRight || HELD.touch.KeyW || HELD.touch.KeyA || HELD.touch.KeyS || HELD.touch.KeyD);   // (his own steering keys, laptop or stick)
-const PT_MOVE = (b, w, wt) => ({ id: 'move' + b, b: 'move', w, wt, when: b === 'c' ? 'carry' : 'live', pass: 'see', see: pcrTutWasd, pks: PT_WASD, kL: 'keys', keys: ['KeyW', 'KeyA', 'KeyS', 'KeyD'], lab: 'WASD', kT: 'joystick', labT: 'MOVE' });
+const PT_MOVE = (b, w, wt) => ({ id: 'move' + b, b: 'move', w, wt, when: b === 'c' ? 'carry' : 'live', mo: b === 'c' ? null : 'live', pass: 'see', see: pcrTutWasd, pks: PT_WASD, kL: 'keys', keys: ['KeyW', 'KeyA', 'KeyS', 'KeyD'], lab: 'WASD', kT: 'joystick', labT: 'MOVE' });
 // carrier / pocket moves: [laptop, touch, keys, key label, touch kind, touch label]; mo 'tk' = a tackler closing, 'rush' = a rusher closing on the QB
 const PT_MV = {
   juke: ['Tap W or S twice. Juke.', 'Swipe sideways. Juke him.', ['KeyW', 'KeyS'], 'TAP TWICE', 'swipe', 'JUKE'],
@@ -2860,35 +3078,36 @@ const PT_MV = {
   hurdle: ['He dives low? E: hurdle.', 'He dives low? Swipe up.', ['KeyE'], 'E', 'swipe', 'HURDLE'] };
 const pcrTutMoved = id => moveDidSince(id, 0) || (id === 'truck' && !!(runner && runner.truck)) || (id === 'stiff' && !!((runner && runner.stiff) || (qb && qb.stiffLock && clock < qb.stiffLock.until)));
 function ptMv(id, qbk) { const M = PT_MV[id]; return { id, b: id, w: M[0], wt: M[1], when: qbk ? 'pocket' : 'carry', pass: 'see', see: () => pcrTutMoved(id) || (!!qbk && !!qb && qb.action === id), mo: qbk ? 'rush' : 'tk', kL: 'keys', keys: M[2], lab: M[3], kT: M[4], at: 'me', labT: M[5] }; }
+const PT_QTHR = { id: 'qthrN', w: 'Now throw it.', when: 'pocket', mo: 'pocket', pass: 'throw' };   // (after a free-rusher move: the throw, in slow motion)
 const ptN = (id, w, o) => Object.assign({ id, w, when: 'pre', pass: 'next' }, o);   // (a pre-play note: NEXT)
 const ptCatchKey = (id, b, w, wt, re, key) => ({ id, b, w, wt, when: 'catch', pass: 'see', see: () => pcrTutCm(re), mo: 'flight', kL: 'keys', keys: [key], lab: key.slice(3) });
 const PCR_TUT_S = {
   WR: [
-    [{ cast: 'wr', route: 'go', play: 'pass', thr: 'call', L: [ptN('you', "That's you. Yellow ring.", { ring: 'me' }), ptN('route', 'Yellow line. Your route.', { ring: 'me' }), PT_RDY, PT_MOVE('r', 'WASD runs your route.', 'The stick runs your route.'), PT_CALL, PT_CATCH] },
-      { cast: 'wr', route: 'curl', play: 'pass', press: 1, thr: 'brk', L: [ptN('curl', 'A curl. Release, then cut.', { ring: 'me' }), PT_RDY, PT_REL, PT_CUT, PT_CATCH] }],
-    [{ cast: 'wr', route: 'go', play: 'pass', thr: 1.7, L: [ptN('fade', 'A fade. Win it late.', { ring: 'me' }), PT_RDY,
+    [{ cast: 'pair', route: 'go', play: 'pass', thr: 'call', L: [ptN('you', "That's you. Yellow ring.", { ring: 'me' }), ptN('route', 'Yellow line. Your route.', { ring: 'me' }), PT_RDY, PT_MOVE('r', 'WASD runs your route.', 'The stick runs your route.'), PT_CALL, PT_CATCH] },
+      { cast: 'pair', route: 'curl', play: 'pass', thr: 'brk', L: [ptN('curl', 'A curl. Release, then cut.', { ring: 'me' }), PT_RDY, PT_REL, PT_CUT, PT_CATCH] }],
+    [{ cast: 'wr', route: 'go', play: 'pass', thr: 1.7, hip: true, L: [ptN('fade', 'A fade. Win it late.', { ring: 'me' }), PT_RDY,
         { id: 'push', b: 'pushoff', w: 'Ball coming? Tap R. Push.', wt: 'Ball coming? Tap R.', when: 'catch', pass: 'see', see: () => !!PRR.pushed, pks: PT_R, mo: 'push', kL: 'keys', keys: ['KeyR'], lab: 'R', kT: 'press', at: 'q', labT: 'R' },
         ptCatchKey('jump', 'catchHigh', 'High ball? W to go up.', 'High ball? Swipe UP.', /jump/i, 'KeyW')] },
       { cast: 'pair', route: 'hitch', play: 'pass', thr: 'brk', L: [ptN('lowN', 'Low throws need a dive.'), PT_RDY, ptCatchKey('low', 'catchLow', 'Low ball? S to dive.', 'Low ball? Swipe DOWN.', /secure|dive|low/i, 'KeyS')] },
-      { cast: 'pairTk', route: 'hitch', play: 'pass', thr: 'brk', L: [ptN('stiffN', 'Catch it. Then stiff arm.'), PT_RDY, ptMv('stiff')] },
-      { cast: 'pairTk', route: 'hitch', play: 'pass', thr: 'brk', L: [ptN('truckN', 'Catch it. Then truck him.'), PT_RDY, ptMv('truck')] }],
+      { cast: 'pairTk', route: 'hitch', play: 'pass', thr: 99, caught: true, tkYd: 16, L: [ptN('stiffN', 'Ball is yours. Stiff arm him.'), PT_RDY, ptMv('stiff')] },
+      { cast: 'pairTk', route: 'hitch', play: 'pass', thr: 99, caught: true, tkYd: 16, L: [ptN('truckN', 'Ball is yours. Truck him.'), PT_RDY, ptMv('truck')] }],
     [{ cast: 'pairTk', route: 'hitch', play: 'pass', thr: 'brk', L: [ptN('spinN', 'Catch it. Then spin away.'), PT_RDY, ptMv('spin')] },
       { cast: 'pairTk', route: 'hitch', play: 'pass', thr: 'brk', L: [ptN('jukeN', 'Catch it. Then juke him.'), PT_RDY, ptMv('juke')] },
       { cast: 'pairTk', route: 'hitch', play: 'pass', thr: 'brk', L: [ptN('hurdleN', 'Catch it. Then hurdle him.'), PT_RDY, ptMv('hurdle')] },
       { cast: 'pair', route: 'out', play: 'pass', thr: 'brk', L: [ptN('oneN', 'Out of reach? One hand.'), PT_RDY, ptCatchKey('onehand', 'catchOne', 'Out of reach? D: one hand.', 'Out of reach? Swipe BACK.', /one/i, 'KeyD')] },
       { cast: 'pair', route: 'slant', play: 'pass', thr: 'brk', L: [ptN('strideN', 'Room to run? Keep going.'), PT_RDY, { id: 'runcatch', b: 'catchStride', w: 'A: catch in stride.', wt: 'Swipe FORWARD: in stride.', when: 'catch', pass: 'see', see: () => !!(tgt && pcrMineP(tgt) && tgt.runCatch), mo: 'flight', kL: 'keys', keys: ['KeyA'], lab: 'A' }] },
-      { cast: 'wrRun', route: 'go', play: 'run', L: [ptN('blockN', 'Run play. Block your man.', { ring: 'foe' }), PT_RDY, { id: 'block', b: 'runblock', w: 'Run into him. Block.', when: 'run', pass: 'see', see: () => { const r = pcrMineR(); return !!r && pcrBlockOn(r); }, ring: 'foe' }] }]],
+      { cast: 'wrRun', play: 'run', L: [ptN('blockN', 'Run play. Block your man.', { ring: 'foe' }), PT_RDY, { id: 'block', b: 'runblock', w: 'Run into him. Block.', when: 'run', pass: 'see', see: () => { const r = pcrMineR(); return !!r && pcrBlockOn(r); }, ring: 'foe' }] }]],
   QB: [
-    [{ cast: 'pair', play: 'pass', L: [ptN('qcall', 'Coach calls it. Read the card.', { card: true }), { id: 'qsnap', b: 'snap', w: 'Drag back to snap.', when: 'pre', pass: 'snap', ghost: 'pass' }, { id: 'qthrow', b: 'snap', w: 'Let go to throw.', when: 'pocket', pass: 'throw' }] },
-      { cast: 'pair', play: 'pass', L: [ptN('qbN', 'Now a bullet. Fast and flat.'), { id: 'qbullet', b: 'bullet', w: 'Right-click for a bullet.', wt: 'Tap while dragging: bullet.', when: 'pre', pass: 'throw', need: () => !!bulletMode, ghost: 'bullet' }] },
-      { cast: 'qbRush', play: 'pass', press: 1, L: [ptN('qsN', 'Covered and rushed? Take off.'), { id: 'qscram', b: 'scramble', w: 'Drag back past him. Run.', when: 'pocket', pass: 'see', see: () => state === 'run' && runner === qb, mo: 'rush' }] },
+    [{ cast: 'pair', play: 'pass', L: [{ id: 'qsnap', b: 'snap', w: 'Drag back to snap.', when: 'pre', pass: 'snap', ghost: 'pass' }, { id: 'qthrow', b: 'snap', w: 'Let go to throw.', when: 'pocket', pass: 'throw' }] },
+      { cast: 'pair', play: 'pass', L: [ptN('qbN', 'Now a bullet. Fast and flat.'), { id: 'qbDrag', w: 'Drag back to aim.', when: 'pre', pass: 'snap', ghost: 'pass' }, { id: 'qbullet', b: 'bullet', w: 'Hold it or right-click. Let go.', wt: 'Tap while dragging: bullet.', when: 'pocket', pass: 'throw', need: () => !!bulletMode, kL: 'keys', keys: ['KeyV'], lab: 'V' }] },
+      { cast: 'qbRush', play: 'pass', press: 1, L: [ptN('qsN', 'Covered and rushed? Take off.', { ghost: 'qscram' }), { id: 'qscram', b: 'scramble', w: 'Drag behind him or run past the line.', when: 'pocket', mo: 'pocket', pass: 'see', see: () => state === 'run' && runner === qb, mo: 'rush' }] },
       { cast: 'rbAlone', play: 'run', L: [ptN('qrN', 'Run call. Hand it off.'), { id: 'qhand', b: 'handoff', w: 'Click the green circle.', wt: 'Tap the green circle.', when: 'pre', pass: 'see', see: () => state === 'run' || !!(rb && rb.hasBall), kL: 'press', kT: 'press', at: 'rb', lab: 'CLICK', labT: 'TAP' }] }],
-    [{ cast: 'qbRush', play: 'pass', L: [ptN('qstN', 'Free rusher. Stiff arm him.'), ptMv('stiff', true)] },
-      { cast: 'qbRush', play: 'pass', L: [ptN('qspN', 'Free rusher. Spin away.'), ptMv('spin', true)] },
-      { cast: 'qbRush', play: 'pass', L: [ptN('qjkN', 'Free rusher. Juke him.'), ptMv('juke', true)] }]],
+    [{ cast: 'qbRush', open: true, play: 'pass', L: [ptN('qstN', 'Free rusher. Stiff arm him.'), ptMv('stiff', true), PT_QTHR] },
+      { cast: 'qbRush', open: true, play: 'pass', L: [ptN('qspN', 'Free rusher. Spin away.'), ptMv('spin', true), PT_QTHR] },
+      { cast: 'qbRush', open: true, play: 'pass', L: [ptN('qjkN', 'Free rusher. Juke him.'), ptMv('juke', true), PT_QTHR] }]],
   RB: [
-    [{ cast: 'rbAlone', play: 'run', L: [ptN('you', "That's you. Yellow ring.", { ring: 'me' }), ptN('rbRun', 'Orange arrow means a run.'), PT_RDY, { id: 'take', b: 'take', w: 'Take it from the QB.', when: 'live', pass: 'see', see: () => !!(runner && pcrMineP(runner)) }, PT_MOVE('c', 'WASD: follow the arrow.', 'Stick: follow the arrow.')] },
-      { cast: 'rbAir', route: 'Option', play: 'pass', thr: 'call', L: [ptN('rbPass', 'Yellow line means a pass.'), PT_RDY, PT_REL, PT_CUT, PT_CALL, PT_CATCH] },
+    [{ cast: 'rbAlone', play: 'run', L: [ptN('you', "That's you. Yellow ring.", { ring: 'me' }), ptN('rbRun', 'Green line means a run.'), PT_RDY, { id: 'take', b: 'take', w: 'Take it from the QB.', when: 'live', pass: 'see', see: () => !!(runner && pcrMineP(runner)) }, PT_MOVE('c', 'WASD: follow the line.', 'Stick: follow the line.')] },
+      { cast: 'rbAir', route: 'Option', play: 'pass', thr: 'call', L: [ptN('rbPass', 'PASS under you means a pass.', { ring: 'me' }), PT_RDY, PT_CALL, PT_CATCH] },
       { cast: 'rbRead', route: 'Option', play: 'read', thr: 'brk', L: [ptN('rbRead', 'Run or pass? You read it.'), PT_RDY, { id: 'rbDo', w: 'Do your job.', when: 'live', pass: 'see', see: () => !!((runner && pcrMineP(runner)) || (playCatcher && pcrMineP(playCatcher))) }] }],
     [{ cast: 'run', play: 'run', L: [ptN('rjN', 'One tackler. Juke him.'), PT_RDY, ptMv('juke')] },
       { cast: 'run', play: 'run', L: [ptN('rsN', 'One tackler. Spin away.'), PT_RDY, ptMv('spin')] },
@@ -2946,13 +3165,16 @@ const pcrTutCm = re => !!(tgt && pcrMineP(tgt) && re.test(tgt.catchMode || ''));
 // P = practice, R = rep, rep = its row, L = its lessons for this device (after SKIP), i = the lesson up, tries = plays of this rep without its lessons,
 // endAt = uiNow() when a passed rep is whistled, toNext = passed (next rep at the dead ball), held = the snap is being held, tk / tkHit / tkDive = his last
 // tackle's play and kind (pcrTutTk), out* / inT = the note change (the checked note peels off, the next one drops in: PCR.tut.outS / inS)
-const PCR_TUT = { live: false, fin: false, pos: '', P: 0, R: 0, rep: null, play: null, L: null, i: 0, t: 0, t0: -1, slo: 0, s: null, shown: false, tries: 0, endAt: 0, toNext: false,
+const PCR_TUT = { live: false, fin: false, sure: false, still: -1, pos: '', P: 0, R: 0, rep: null, play: null, L: null, i: 0, t: 0, t0: -1, slo: 0, s: null, shown: false, tries: 0, endAt: 0, toNext: false, thr: false, brkT: null, brkP: -1, gaveP: -1,
   held: false, skip: false, tk: -1, tkHit: false, tkDive: false, outT: -1e9, outTx: '', outX: 0, outY: 0, inT: 0, inSnd: true };
 const pcrTutKey = pos => 'pocketPasser.pcrTut' + pos;
 function pcrTutDone(pos) { try { return localStorage.getItem(pcrTutKey(pos)) === '1'; } catch (e) { return false; } }
 function pcrTutSet(pos) { try { localStorage.setItem(pcrTutKey(pos), '1'); } catch (e) {} }
 const pcrTutCur = () => PCR_TUT.live && !PCR_TUT.fin && !PCR_TUT.toNext && PCR_TUT.L ? PCR_TUT.L[PCR_TUT.i] || null : null;
 const pcrTutLive = () => PCR_TUT.live && !PCR_TUT.fin;
+const pcrCpuSure = () => !!pcr && !!pcr.pos && !pcrMain('THROW') && (pcrTutLive() || (pracLive() && (!!PCB || !!PCB_RUN)));   // (you are not the QB in a Career camp rep or a combine drill: the computer QB never misses or misreads)
+const pcrTutSure = () => PCR_TUT.live && !PCR_TUT.fin && !!PCR_TUT.sure;   // (a rep that teaches a break-tackle move: the move always beats him)
+const pcrHush = () => pcrTutLive() || pracLive() || !!PCB || !!PCB_RUN;   // (02's annLive / crowdQuiet: no booth and no crowd in Career tutorials, drills, reps and the combine)
 function pcrTutStart(pos, pi) {   // (pcrColDrive, after its reset: PRACTICE pi + 1)
   const T = PCR_TUT;
   T.live = true; T.fin = false; T.pos = pos; T.P = pi; T.slo = 0; T.held = false;
@@ -2962,22 +3184,23 @@ function pcrTutStart(pos, pi) {   // (pcrColDrive, after its reset: PRACTICE pi 
 function pcrTutRep(k) {   // rep k of this practice: its cast, its call, its lessons for this device; past the last = the practice is over
   const T = PCR_TUT, reps = PCR_TUT_S[T.pos][T.P];
   if (k >= reps.length) { if (oo && oo.quiet) oo = null; pcrTutFin(); return; }
-  const R = reps[k]; T.R = k; T.rep = R; T.L = R.L.filter(pcrTutDev); T.i = 0; T.tries = 0; T.toNext = false; T.endAt = 0; T.skip = false;
+  const R = reps[k]; T.R = k; T.rep = R; T.L = R.L.filter(pcrTutDev); T.sure = false; T.still = -1; for (let i = 0; i < T.L.length; i++) if (PT_MV[T.L[i].id] && T.L[i].kL === 'keys') T.sure = true; T.i = 0; T.tries = 0; T.toNext = false; T.endAt = 0; T.skip = false;
   T.play = R.play === 'read' ? (Math.random() < 0.5 ? 'run' : 'pass') : R.play;
   const cast = R.cast === 'rbRead' ? (T.play === 'run' ? 'rbAlone' : 'rbAir') : R.cast;
-  oo = { mode: cast, bench: [], force: {}, defOn: false, play: T.play, target: null, cfg: null, quiet: true, los: T.s.los, who: pcrMain('THROW') ? null : pcrMineR, route: R.route || null, press: R.press || 0, dWho: pcrMain('COVER') ? pcrMineB : null };
+  oo = { mode: cast, bench: [], force: {}, defOn: false, play: T.play, target: null, cfg: null, quiet: true, los: T.s.los, who: pcrMain('THROW') ? null : pcrMineR, route: R.route || null, press: R.press || 0, open: !!R.open, tkYd: R.tkYd || 0, hip: !!R.hip, dWho: pcrMain('COVER') ? pcrMineB : null };
   pcrTutBegin();
   pcrTutRespot(k ? `REP ${k + 1} OF ${reps.length}` : `PRACTICE ${T.P + 1}`);
 }
-function pcrTutBegin() { const T = PCR_TUT; T.t = 0; T.t0 = -1; T.shown = false; }
+function pcrTutBegin() { const T = PCR_TUT; T.t = 0; T.t0 = -1; T.shown = false; PCR_TUT_NB.key = null; }   // (a new step or try: its note is placed again once)
 function pcrTutOff() { const T = PCR_TUT; T.live = false; T.fin = false; T.slo = 0; T.toNext = false; if (oo && oo.quiet) oo = null; }   // (pcrColEnd, leaving: an unfinished PRACTICE starts over next time)
 const pcrTutLock = () => PCR_TUT.live && !PCR_TUT.fin;   // (PRACTICE: no SIM, no fast CONTINUE)
 function pcrTutNext(ok) {   // the lesson up passed (ok = he did it: its basic is learned); its note gets its check and peels off
   const T = PCR_TUT, s = pcrTutCur(); if (!s) return;
   if (ok && s.b) basicLearn(s.b);
+  if (ok && PT_MV[s.id] && T.rep && T.rep.cast === 'qbRush') T.still = runPid;   // (the rusher is beaten: he stays put for the rest of the play, steer)
   if (T.shown && pcrTutShowNow(s)) { T.outT = uiNow(); T.outTx = coldTouch() && s.wt ? s.wt : s.w; T.outX = PCR_TUT_NB.x; T.outY = PCR_TUT_NB.y; }
-  T.i++; pcrTutBegin();
-  if (T.i >= T.L.length) { T.toNext = true; T.i = T.L.length - 1; T.endAt = PCR_LIVE.has(state) ? uiNow() + PCR.tut.endS * 1000 : 0; }   // (passed: a short beat, then the whistle)
+  T.i++; T.thr = false; pcrTutBegin();
+  if (T.i >= T.L.length) { T.toNext = true; T.i = T.L.length - 1; T.endAt = PCR_LIVE.has(state) ? uiNow() + PCR.tut.keepS * 1000 : 0; }   // (passed: the play goes on keepS s, then the whistle; a click / tap / Space / Enter goes on at once: pcrTutHurry)
 }
 function pcrTutFin() {
   const T = PCR_TUT;
@@ -3014,6 +3237,8 @@ const PT_DJAM = { when: 'djam' };
 const pcrTutLeft = () => state === 'flight' && ball.T ? (1 - ball.p) * ball.T <= PCR.tut.moS : false;
 function pcrTutMo(m) {
   if (m === 'rel') return pcrTutShowNow(PT_REL);
+  if (m === 'live') return PCR_LIVE.has(state) && state !== 'flight' && !pcrWrHas();
+  if (m === 'pocket') return state === 'drop' || state === 'pocket';
   if (m === 'brk') return PCR_LIVE.has(state) && pcrTutBrk(pcrMineR());
   if (m === 'dbrk') return PCR_LIVE.has(state) && !!pcr.g && pcrTutBrk(pcr.g.man);
   if (m === 'djam') return pcrTutShowNow(PT_DJAM);
@@ -3038,11 +3263,12 @@ function pcrTutRespot(say) {   // (each rep, each try) the ball goes back to the
   if (X.db && !aiOff()) flipSides();   // (a defensive back's practice: their ball every rep)
   state = 'done'; reset(); if (say) showTopCallout(say);
 }
+const PCR_TUT_REREAD = new Set(['QB', 'RB']);   // practices whose tip notes are shown again on a repeated rep
 function pcrTutDead() {   // (the play is over, or pcrColTick needs the spot back) passed = the next rep; else the rep again, the last try moves on
   const T = PCR_TUT;
   if (T.toNext) { pcrTutRep(T.R + 1); return; }
   if (++T.tries >= PCR.tut.tries) { pcrTutRep(T.R + 1); return; }   // (its moment never came, or he missed it each time: on to the next rep)
-  let j = 0; while (j < T.L.length - 1 && T.L[j].pass === 'next') j++;
+  let j = 0; if (!PCR_TUT_REREAD.has(T.pos)) while (j < T.L.length - 1 && T.L[j].pass === 'next') j++;   // (QB / RB: the rep's tip note comes back up with AGAIN; receivers / DBs keep it read)
   T.i = j; T.endAt = 0; pcrTutBegin(); pcrTutRespot('AGAIN');   // (the notes he read stay read)
 }
 function pcrTutTick(dt) {   // (pcrWrTick / pcrQbTick / pcrDbTick after the computer's step)
@@ -3052,6 +3278,7 @@ function pcrTutTick(dt) {   // (pcrWrTick / pcrQbTick / pcrDbTick after the comp
   if (!T.inSnd && now >= T.inT + PCR.tut.inS * 1000) { T.inSnd = true; menuSnd('tap', 0.45); }   // (the new note lands)
   if (T.fin) return;
   game.quarter = T.s.q; game.secs = T.s.secs;   // (PRACTICE runs no clock)
+  if (T.rep && T.rep.caught && T.gaveP !== runPid && state === 'pocket' && qb && !ball.inAir) pcrTutCaught();   // (a rep that starts with the ball already his)
   if (T.toNext && T.endAt && now >= T.endAt && PCR_LIVE.has(state)) { T.endAt = 0; endPlay('GOOD REP', los); return; }   // (passed: the whistle, he never plays out the rest)
   if (state === 'done' && playSettled()) { pcrTutDead(); return; }
   if (oo && oo.quiet && !pcrMain('THROW') && (state === 'drop' || state === 'pocket') && pcrWG().snapT != null && clock - pcrWG().snapT > PCR.tut.pocketS) { endPlay('Held too long  -  incomplete', los); return; }
@@ -3061,7 +3288,9 @@ function pcrTutTick(dt) {   // (pcrWrTick / pcrQbTick / pcrDbTick after the comp
   if (state === 'pre' && ai && !ai.snapped && !fourthPending) { if (hold) { ai.wait = ai.t + 99; T.held = true; } else if (T.held) { T.held = false; ai.wait = ai.t + PCR.tut.after; } }   // (the snap waits for the notes)
   if (s.pass === 'see' && T.shown && s.see()) { pcrTutNext(true); return; }
   if (s.pass === 'snap' && T.shown && state !== 'pre') { pcrTutNext(true); return; }
-  if (s.pass === 'throw' && T.shown && (state === 'flight' || state === 'done')) { if (s.need && !s.need()) { if (state === 'flight') endPlay('NOT A BULLET', los); return; } pcrTutNext(true); return; }   // (the wrong throw: whistled, the rep again)
+  if (s.pass === 'throw' && T.shown) {   // (the throw passes once the ball is caught or dead, not when it leaves his hand; the wrong throw: whistled, the rep again)
+    if (state === 'flight') { if (s.need && !s.need()) { endPlay('NOT A BULLET', los); return; } T.thr = true; return; }
+    if (T.thr || state === 'done') { T.thr = false; pcrTutNext(true); return; } }
 }
 // NEXT / SKIP on a pre-play note: a click / tap acted on at its release (every end path clears it), Enter = NEXT. Nothing reaches a note still landing.
 const PCR_TUT_BTN = { next: { x: 0, y: 0, w: 150, h: 54 }, skip: { x: 0, y: 0, w: 150, h: 54 }, n: -1 };
@@ -3081,15 +3310,22 @@ function pcrTutSkip() {   // drops this rep's known lessons (the whole rep when 
   T.L = L; T.i = Math.max(0, L.indexOf(cur)); pcrTutNext(false);
 }
 function pcrTutPress(k) { if (!pcrTutAsk() || !pcrTutLanded()) return false; if (k === 'skip') { if (pcrTutSkipOK()) pcrTutSkip(); } else pcrTutNext(true); return true; }
-function pcrNoteKey(code) { if (code !== 'Enter' && code !== 'NumpadEnter') return false; return pcrTutPress('next') || pcrRemPress() || pcrGcPress(); }   // (onKeyDown: Enter on any Career note)
-function pcrNoteDown(e, p) {   // (the game's pointerdown, first) true = the press is on a note's button
+function pcrTutCaught() {   // the rep's ball is in his hands from the start: the QB's ball is handed to his receiver as a plain catch (catchBall: the run begins)
+  const T = PCR_TUT, r = pcrMineR(); T.gaveP = runPid; if (!r) return;
+  qb.hasBall = false; tgt = r; ball.x = ball.fx = ball.tx = r.x; ball.y = ball.fy = ball.ty = r.y; ball.z = 0;
+  catchBall('CAUGHT');
+}
+function pcrTutHurry() { const T = PCR_TUT; if (!T.live || !T.toNext || !T.endAt || uiNow() >= T.endAt) return false; T.endAt = uiNow(); return true; }   // (a passed rep's keepS beat: any press goes on now)
+function pcrNoteKey(code) { if ((code === 'Space' || code === 'Enter' || code === 'NumpadEnter') && pcrTutHurry()) return true; if (code !== 'Enter' && code !== 'NumpadEnter') return false; return pcrTutPress('next') || pcrRemPress(); }   // (onKeyDown: Enter on any Career note)
+function pcrNoteDown(e, p) {   // (the game's pointerdown, first) true = the press is on a note's button (or hurries a passed rep on)
+  if (pcrTutHurry()) return true;
   const B = PCR_TUT_BTN; let k = null;
   if (B.n === PCR_HL.n - 1) { if (inBtn(p, B.next)) k = 'next'; else if (B.skip.w && inBtn(p, B.skip)) k = 'skip'; }
   if (!k) return false;
   pcrTutTap = { id: e.pointerId, k }; return true;
 }
-function pcrNoteGo(k) { pcrTutTap = null; if (!pcrTutPress(k)) if (!pcrRemPress()) pcrGcPress(); }
-canvas.addEventListener('pointerup', e => { const T = pcrTutTap; if (!T || e.pointerId !== T.id) return; e.stopImmediatePropagation(); const B = PCR_TUT_BTN, p = pointerPos(e); if (inBtn(p, T.k === 'skip' ? B.skip : B.next)) pcrNoteGo(T.k); else pcrTutTap = null; }, true);
+function pcrNoteGo(k) { pcrTutTap = null; if (!pcrTutPress(k)) pcrRemPress(); }
+canvas.addEventListener('pointerup', e => { const T = pcrTutTap; if (!T || e.pointerId !== T.id) return; e.stopImmediatePropagation(); if (btnPress && btnPress.held) { btnPress.held = false; btnPress.upAt = performance.now(); }   /* (the window's pointerup never sees this one: the button springs back here) */ const B = PCR_TUT_BTN, p = pointerPos(e); if (inBtn(p, T.k === 'skip' ? B.skip : B.next)) pcrNoteGo(T.k); else pcrTutTap = null; }, true);
 canvas.addEventListener('pointercancel', e => { if (pcrTutTap && e.pointerId === pcrTutTap.id) pcrTutTap = null; });
 canvas.addEventListener('lostpointercapture', e => { if (pcrTutTap && e.pointerId === pcrTutTap.id) pcrTutTap = null; });
 for (const ev of ['touchend', 'touchcancel']) window.addEventListener(ev, e => { if (pcrTutTap && !(e.touches && e.touches.length)) { const k = pcrTutTap.k; if (ev === 'touchend') pcrNoteGo(k); else pcrTutTap = null; } }, true);   // (phones lose pointerups: the press began on the button)
@@ -3098,6 +3334,20 @@ window.addEventListener('blur', () => { pcrTutTap = null; });
 const PCR_HL = { n: 0, miss: new Set() };   // n = this paint's number (a target stamps it as it is drawn), miss = 'pos:id:l|t' of lessons up with no drawn target (tools/bench/ftjob/pcrtut.js)
 const PCR_TUT_PT = { x: 0, y: 0 }, PCR_TUT_O = { t: 0, label: '', keys: null, dir: [0, -1], r: 60, labelAt: null }, PCR_TUT_NB = { x: 24, y: 0, w: 330, h: 120 };
 function pcrTutScr(p) { const z = camZ(); PCR_TUT_PT.x = W / 2 + MIRROR * (p.x - camX) * z; PCR_TUT_PT.y = viewCenterY() + (p.y - camY) * z; return PCR_TUT_PT; }
+// A / D are forward / back (flipKey): a lesson's laptop key and its words follow the way this drive goes on screen
+const pcrAdTxt = t => MIRROR < 0 || !t ? t : t.replace(/([AD])(?=:|$)/g, c => c === 'A' ? 'D' : 'A');
+const PCR_AD_K = [];
+function pcrAdKeys(L) { if (MIRROR < 0 || !L) return L; PCR_AD_K.length = 0; for (let i = 0; i < L.length; i++) PCR_AD_K.push(L[i] === 'KeyA' || L[i] === 'KeyD' ? flipKey(L[i]) : L[i]); return L.length === 4 ? L : PCR_AD_K; }   // (WASD stays WASD)
+function pcrNotePlace(text) {   // a Career note sits in the offense's backfield (behind the line, off the play), kept on screen and off his man; sets PCR_TUT_NB's x / y
+  const B = PCR_TUT_NB;
+  if (B.key === text && B.kW === W) return B.y;   // (placed once a note: it stays on its part of the screen while the camera moves)
+  const k = ftNk(), w = Math.max(COACH_NOTE.w * k, 312), h = pcrNoteH(text) + 70, z = camZ();   // (w: the note or its NEXT + SKIP row, whichever is wider)
+  const sx = W / 2 + MIRROR * (los - PCR.tut.noteYd * YL - camX) * z;
+  let x = Math.max(12, Math.min(W - w - 12, sx - w / 2)), y = Math.max(TOP_BAR + 12, Math.min(H - h - 12, viewCenterY() - h / 2));
+  const me = pcrMain('THROW') ? qb : pcrMain('COVER') ? pcrMineB() : pcrMineR();
+  if (me) { const P = pcrTutScr(me), px = P.x, py = P.y; if (px > x - 30 && px < x + w + 30 && py > y - 30 && py < y + h + 30) y = py < H / 2 ? Math.min(H - h - 12, py + 60) : Math.max(TOP_BAR + 12, py - h - 60); }
+  B.x = x; B.y = y; B.key = text; B.kW = W; return y;
+}
 const pcrNoteH = text => (40 + wrapLines(text, COACH_NOTE.wrap).length * COACH_NOTE.lh + 24) * ftNk();   // (ftNote's height on screen, its pin and shadow included)
 function pcrNoteOut(text, x, y, t0) {   // the checked note: a check, then it peels up from its top right corner, curls and flutters off the top
   const u = (uiNow() - t0) / (PCR.tut.outS * 1000); if (u < 0 || u >= 1) return;
@@ -3112,9 +3362,9 @@ function pcrNoteIn(text, x, y, t0) {   // the next note: drops in from just abov
   const c = 1.70158, q = v - 1, b = 1 + (c + 1) * q * q * q + c * q * q;   // (ease out, with the overshoot)
   ctx.save(); ctx.translate(x, y - 60 * (1 - b)); ctx.rotate(0.07 * (1 - v)); ctx.translate(-x, -y); ftNote(text, x, y); ctx.restore(); menuMoving = true; return false;
 }
-function pcrNoteBtns(y, skip, tap) {   // NEXT (and SKIP) under a note at y
+function pcrNoteBtns(y, skip, tap, lab) {   // NEXT / GOT IT (one note on its own) and SKIP under a note at y
   const B = PCR_TUT_BTN, x = PCR_TUT_NB.x; B.next.x = x; B.next.y = y; B.skip.w = skip ? 150 : 0; B.skip.x = x + 162; B.skip.y = y; B.n = PCR_HL.n - 1;
-  menuBtn(B.next, 'NEXT', tap && tap.k === 'next' ? IN_GAME_PAPER.yellow : IN_GAME_PAPER.green, 22);
+  menuBtn(B.next, lab || 'GOT IT', tap && tap.k === 'next' ? IN_GAME_PAPER.yellow : IN_GAME_PAPER.red, 22);
   if (skip) menuBtn(B.skip, 'SKIP', tap && tap.k === 'skip' ? IN_GAME_PAPER.yellow : IN_GAME_PAPER.white, 22);
 }
 function pcrTutDraw() {
@@ -3131,13 +3381,14 @@ function pcrTutDraw() {
     if (s.ring === 'me' && me) ftRing(me);
     if (s.ring === 'run' && runner && runner !== me) ftRing(runner); else if (s.ring === 'run' && rb) ftRing(rb);
     if (s.ring === 'foe' && me) { let f = null, fd = 1e9; for (let i = 0; i < back7.length; i++) { const d = back7[i]; if (offField(d)) continue; const q = dist(d, me); if (q < fd) { fd = q; f = d; } } if (f) ftRing(f); }
-    const txt = touch && s.wt ? s.wt : s.w;
+    const txt = touch && s.wt ? s.wt : pcrAdTxt(s.w);
+    pcrNotePlace(txt);
     if (!pcrNoteIn(txt, B.x, B.y, T.inT)) return;   // (still landing: no prompt, no button)
-    if (s.pass === 'next') { pcrNoteBtns(B.y + pcrNoteH(txt) + 8, pcrTutSkipOK(), pcrTutTap); return; }
+    if (s.pass === 'next') { pcrNoteBtns(B.y + pcrNoteH(txt) + 8, pcrTutSkipOK(), pcrTutTap, T.L[T.i + 1] && T.L[T.i + 1].pass === 'next' ? 'NEXT' : 'GOT IT'); return; }
     if (touch && s.tr && me) { pcrTutTrail(s.tr, T.t, me); return; }   // (touch: the finger's stroke, no key)
     if (s.card) { ctx.save(); ctx.translate(N.hx, N.hy); ctx.rotate(N.ha); ctx.strokeStyle = '#ffd23f'; ctx.lineWidth = 5; ctx.strokeRect(-N.hw / 2 - 6, -N.hh / 2 - 6, N.hw + 12, N.hh + 12); ctx.restore(); }   // (the sticky note's own outline, at its angle)
     const kind = touch ? s.kT : s.kL; if (!kind) return;
-    const O = PCR_TUT_O; O.t = T.t; O.label = touch ? (s.labT || s.lab) : s.lab; O.keys = kind === 'keys' ? s.keys : null; O.labelAt = null;
+    const O = PCR_TUT_O; O.t = T.t; O.label = touch ? (s.labT || s.lab) : pcrAdTxt(s.lab); O.keys = kind === 'keys' ? pcrAdKeys(s.keys) : null; O.labelAt = null;
     let P = null;
     if (kind === 'keys') { const sk = s.keys.length === 1; PCR_TUT_PT.x = B.x + B.w / 2; PCR_TUT_PT.y = B.y + B.h + 36 + COLD.keycap * (sk ? 0.5 : 1.1); P = PCR_TUT_PT; }   // (below the note)
     else if (kind === 'joystick') { PCR_TUT_PT.x = 170; PCR_TUT_PT.y = H - 150; P = PCR_TUT_PT; O.dir[0] = Math.sin(T.t * 2); O.dir[1] = -Math.cos(T.t * 2); }
@@ -3185,17 +3436,28 @@ const PCR_REM_TXT = { juke: ['Tackler close? Juke him.', 'Tackler close? Swipe: 
   catchLow: ['Low ball? S dives for it.', 'Low ball? Swipe down.'], catchOne: ['Out of reach? D: one hand.', 'Out of reach? Swipe back.'], release: ['F and a way off the line.', 'Swipe a way off the line.'], callfor: ['Open? E calls for it.', 'Open? Tap: call for it.'] };
 const pcrRemPass = () => !!(ai && ai.pre === false);   // (a receiver's / back's pass call, once the computer QB has called it)
 const pcrRemPressed = () => { const r = pcrMineR(); if (!r) return false; for (let i = 0; i < back7.length; i++) { const d = back7[i]; if (d.man === r && Math.abs(d.x - r.x) < REL.pressYd * YL) return true; } return false; };
-const PCR_LEFT = [
+const PCR_LEFT = [   // (no who = every position; these are the old camp notes too, shown the first time each fits a play)
+  { id: 'runQB', who: 'QB', w: 'Run call. Hand it off.', sit: () => !!pcr.col && pcrRunCall() },   // (the first run call of his college drives: what his spot does on it)
+  { id: 'runWR', who: 'WR', w: 'Run play. Block your man.', sit: () => !!pcr.col && pcrPlayRun() },
+  { id: 'runRB', who: 'RB', w: 'Run call. Take it and go.', sit: () => !!pcr.col && pcrPlayRun() },
+  { id: 'grade', w: 'Every play grades you here.', sit: () => !pcr.col },
+  { id: 'trust', w: 'Good plays earn coach trust.', sit: () => !pcr.col },
+  { id: 'ptrust', w: 'Teammates trust you more each game.', sit: () => !pcr.col },
+  { id: 'rshare', who: 'RB', w: 'Earn trust. Earn more carries.', sit: () => !pcr.col },
+  { id: 'rpro', who: 'RB', w: 'Blitz coming? Steer to him.', sit: () => !pcr.col && pcrRemPass() },
+  { id: 'rgoal', who: 'RB', w: 'Goal line carries take trust.', sit: () => !pcr.col && FIELD - los <= 5 * YL },
+  { id: 'djam', who: 'DB', w: 'F and a way: jam him.', sit: () => !pcr.col },
+  { id: 'dflip', who: 'DB', w: 'F at his cut. Flip hips.', sit: () => !pcr.col && (pcrRemS().rs.djam === 1) },
   { id: 'jamEsc', who: 'WR', w: 'Jammed? F and away.', wt: 'Jammed? Swipe away.', sit: pcrRemPressed },
   { id: 'hands', who: 'WR', w: 'Hands on you? R fights them.', sit: pcrRemPressed },
   { id: 'stem', who: 'WR', w: 'Run at him. Then break.', sit: pcrRemPass },
   { id: 'fake', who: 'WR', w: 'F one way, then back: fake.', wt: 'Swipe one way, then back.', sit: pcrRemPass },
   { id: 'dbl', who: 'WR', w: 'F out, then up: double move.', wt: 'Swipe out, then up.', sit: pcrRemPass },
-  { id: 'qcover', who: 'QB', w: 'Throw away from his cover man.', sit: () => !pcrRunCall() },
-  { id: 'qaway', who: 'QB', w: 'Nobody open? Throw it away.', sit: () => !pcrRunCall() && (pcrRemS().rs.qcover === 1) },
+  { id: 'qcard', who: 'QB', w: 'Coach calls it. Read the card.', card: true, sit: () => !pcr.col && !pcrRunCall() },
+  { id: 'qaway', who: 'QB', w: 'Nobody open? Throw it away.', sit: () => !pcrRunCall() },
   { id: 'hole', who: 'RB', w: 'Yellow arrow? Hit that gap.', sit: () => !!(ai && ai.pre === true) },
   { id: 'burst', who: 'RB', lap: true, w: 'At the line, F: burst.', sit: () => !!(ai && ai.pre === true) },
-  { id: 'cover', who: 'RB', w: 'Needle in green? G: COVER UP.', wt: 'Needle in green? Tap COVER.', sit: () => !!(ai && ai.pre === true) && pcrRemS().rs.hole === 1 }];
+];
 const PCR_UNLOCK = {
   hot: { w: 'Click a receiver: hot route.', wt: 'Tap a receiver: hot route.' },
   to: { w: 'Timeouts are yours now: T.', wt: 'Timeouts are yours now.' },
@@ -3212,6 +3474,7 @@ const PCR_UNLOCK = {
   blitz: { w: 'You may call your own blitz.', ring: true } };
 const PCR_REM = { cur: null, held: false, inT: 0, pid: -1, pf: 0, pu: 0 };   // cur = { id, kind 'rem' | 'left' | 'un', w, ring, done }; pid = the play counted, pf / pu = chances / uses this play (bits of PCR_REM_IDS)
 const PCR_REM_IDS = Object.keys(PCR_REM_TXT);
+const PCR_REM_SIT = { release: pcrRemPass, callfor: pcrRemPass, catchHigh: pcrRemPass, catchLow: pcrRemPass, catchOne: pcrRemPass };   // (a reminder only before a play it can be used on: pass moves on a pass call)
 function pcrRemS() { if (pcr && !pcr.col) return pcr.rem || (pcr.rem = { u: {}, rs: {}, un: {}, pt: 0, at: -99 }); const F = pcrForm || {}; return F.rem || (F.rem = { u: {}, rs: {}, un: {}, pt: 0, at: -99 }); }
 const pcrRemOn = () => pcrGameOn() && !pcrTutLive() && (!!pcr.col || (pcr.remG || 0) < PCR.rem.games);   // (reminders / left-over lessons: key drives and his first pro games)
 const pcrRemUp = () => !!PCR_REM.cur && pcrGameOn() && state === 'pre' && patMode === null && (!fourthPending || PCR_REM.cur.id === 'fourth') && !paused && !(rec && rec.replaying);
@@ -3229,10 +3492,10 @@ function pcrRemPlayEnd(S) {   // (the play is over) chances counted against each
 }
 function pcrRemPick(S) {   // the note due before this snap, or null
   const T = pcrTier(), touch = coldTouch();
-  for (const f in PCR_UNLOCK) { const U = PCR_UNLOCK[f]; if (T[f] && !S.un[f] && (!U.sit || U.sit())) return { id: f, kind: 'un', w: touch && U.wt ? U.wt : U.w, ring: !!U.ring, done: U.done || null }; }
+  for (const f in PCR_UNLOCK) { const U = PCR_UNLOCK[f]; if (!pcr.col && T[f] && !S.un[f] && (!U.sit || U.sit())) return { id: f, kind: 'un', w: touch && U.wt ? U.wt : U.w, ring: !!U.ring, done: U.done || null }; }
   if (!pcrRemOn() || S.pt - S.at < PCR.rem.gap) return null;
-  for (let i = 0; i < PCR_LEFT.length; i++) { const L = PCR_LEFT[i]; if (L.who === pcr.pos && !S.rs[L.id] && !(L.lap && touch) && L.sit()) return { id: L.id, kind: 'left', w: touch && L.wt ? L.wt : L.w, ring: false, done: null }; }
-  for (let i = 0; i < PCR_REM_IDS.length; i++) { const id = PCR_REM_IDS[i], n = PCR.rem.n[id]; if (n && !S.rs[id] && PCR_BASICS[id].who.includes(pcr.pos) && basicKnown(id) && (S.u[id] || 0) >= n) return { id, kind: 'rem', w: PCR_REM_TXT[id][touch ? 1 : 0], ring: false, done: null }; }
+  for (let i = 0; i < PCR_LEFT.length; i++) { const L = PCR_LEFT[i]; if ((!L.who || L.who === pcr.pos) && !S.rs[L.id] && !(L.lap && touch) && L.sit()) return { id: L.id, kind: 'left', w: touch && L.wt ? L.wt : L.w, ring: false, done: null, card: !!L.card }; }
+  for (let i = 0; i < PCR_REM_IDS.length; i++) { const id = PCR_REM_IDS[i], n = PCR.rem.n[id]; if (n && !S.rs[id] && PCR_BASICS[id].who.includes(pcr.pos) && basicKnown(id) && (S.u[id] || 0) >= n && (!PCR_REM_SIT[id] || PCR_REM_SIT[id]())) return { id, kind: 'rem', w: PCR_REM_TXT[id][touch ? 1 : 0], ring: false, done: null }; }
   return null;
 }
 function pcrRemTick() {   // (the Career game ticks, after the play's own step)
@@ -3248,114 +3511,174 @@ function pcrRemTick() {   // (the Career game ticks, after the play's own step)
 function pcrRemPress() { if (!pcrRemUp() || uiNow() < PCR_REM.inT + PCR.tut.inS * 1000) return false; PCR_REM.cur = null; menuSnd('tap', 0.45); return true; }   // (NEXT / Enter / the tool used)
 function pcrRemDraw() {   // (draw(), beside pcrTutDraw) the note, NEXT under it, his man ringed for a tool of his own
   if (!pcrRemUp()) return;
-  const R = PCR_REM, B = PCR_TUT_NB, d0 = ctxDepth, y = TOP_BAR + 70;
+  const R = PCR_REM, B = PCR_TUT_NB, d0 = ctxDepth, y = pcrNotePlace(R.cur.w = coldTouch() ? R.cur.w : pcrAdTxt(R.cur.w0 || (R.cur.w0 = R.cur.w)));
   try {
     if (R.cur.ring) { const me = pcrMain('COVER') ? pcrMineB() : pcrMain('THROW') ? qb : pcrMineR(); if (me) ftRing(me); }
+    if (R.cur.card) { const N = PCR_NOTE.qb; ctx.save(); ctx.translate(N.hx, N.hy); ctx.rotate(N.ha); ctx.strokeStyle = '#ffd23f'; ctx.lineWidth = 5; ctx.strokeRect(-N.hw / 2 - 6, -N.hh / 2 - 6, N.hw + 12, N.hh + 12); ctx.restore(); }   // (the play card, outlined)
     if (pcrNoteIn(R.cur.w, B.x, y, R.inT)) pcrNoteBtns(y + pcrNoteH(R.cur.w) + 8, false, pcrTutTap);
   } catch (e) { drawFail(e); } finally { while (ctxDepth > d0) ctx.restore(); }
 }
-// --- player career: camps (the first three pro games)
-// Like the franchise camps: before each of his first three pro games, CONTINUE opens a short camp on the practice field (the REPS drill, pracLive rules:
-// nothing counts), then the game starts. Each rep opens with its note(s) before the snap, each one waiting for NEXT (the snap is held), full speed after
-// it. pcr.gcamp = camps done (0-3; VETERAN starts at 3, careers from before camps have none = no camps). PCR_CAMP_S: all[n] = every position's notes for
-// camp n, then the position's own row [n]; rep r shows note r, the last rep every note left. Tools earned with trust get their own note when they unlock
-// (PCR_UNLOCK). A new position = one more row of three camps.
-const PCR_CAMP_S = {
-  all: [
-    [{ id: 'grade', w: 'Every play grades you here.' }, { id: 'trust', w: 'Good plays earn coach trust.' }],
-    [{ id: 'ptrust', w: 'Teammates trust you more each game.' }],
-    [{ id: 'sit', w: 'Benched? The game sims ahead.' }, { id: 'cont', w: 'CONTINUE skips the sideline wait.' }, { id: 'inj', w: 'Hurt? You choose: play or sit.' }]],
-  QB: [[{ id: 'qcard', w: 'Coach calls it. Read the card.' }], [], []],
-  WR: [[{ id: 'wcall', w: 'Open? E: CALL FOR IT.' }], [], []],
-  RB: [
-    [{ id: 'rshare', w: 'Earn trust. Earn more carries.' }],
-    [{ id: 'r3rd', w: 'Third down? Trust puts you in.' }, { id: 'rpro', w: 'Blitz coming? Steer to him.' }],
-    [{ id: 'rgoal', w: 'Goal line carries take trust.' }, { id: 'rfb', w: 'Sometimes you lead at fullback.' }]],
-  DB: [
-    [{ id: 'dcard', w: 'Coach calls it. Read the card.' }, { id: 'djam', w: 'F and a way: jam him.' }],
-    [{ id: 'dflip', w: 'F at his cut. Flip hips.' }],
-    []]
-};
-const PCR_GCAMP = { reps: 3, r: -1, ni: 0, last: -1 };   // reps = most reps a camp; r = this rep's number, ni / last = the note up and this rep's last note (an index into its list)
-const pcrGcWk = () => LEAGUE.year + ':' + season.week;   // (one camp a game week: pcr.gcampWk)
-const pcrGcDue = () => !!pcr && pcr.gcamp != null && pcr.gcamp < 3 && pcr.gcampWk !== pcrGcWk() && !pcrHoldOut() && !!PCR_CAMP_S[pcr.pos];
-const pcrGcL = n => PCR_CAMP_S.all[n].concat(PCR_CAMP_S[pcr.pos][n]);
-function pcrGcOpen() {   // (pcrWeek: this game's camp first)
-  const n = pcr.gcamp, d = PRAC_DRILLS.find(x => x.id === pcrPos().reps[0]); if (!d) { pcr.gcamp++; return false; }
-  const reps = Math.min(PCR_GCAMP.reps, pcrGcL(n).length), dc = Object.assign({}, d, { reps: Math.max(2, reps) });
-  pcr.drillKind = 'camp'; pcr.drillId = null; PCR_GCAMP.r = -1;
-  return pracDrillBegin('off', 'quick', [dc], null, true, () => { PDR.reps = true; PDR.pcrCamp = n + 1; PDR.noteSeen = true; });
-}
-function pcrGcNote() {   // the camp note waiting for NEXT, or null (only before a snap)
-  const P = PDR, C = PCR_GCAMP; if (!P || !P.pcrCamp || !pcr || state !== 'pre' || paused || (P.wait > 0)) return null;
-  const L = pcrGcL(P.pcrCamp - 1); return C.ni <= C.last && C.ni < L.length ? L[C.ni] : null;
-}
-function pcrGcTick(P) {   // (pracDrillTick, every step of a camp) a new rep = its notes; the snap waits while one is up
-  const C = PCR_GCAMP; if (C.r !== P.rep) { C.r = P.rep; const n = pcrGcL(P.pcrCamp - 1).length; C.ni = P.rep; C.last = P.rep >= P.drills[0].reps - 1 ? n - 1 : P.rep; }
-  if (state === 'pre' && ai && !ai.snapped && pcrGcNote()) ai.wait = ai.t + 99;
-}
-function pcrGcPress() {   // NEXT / Enter on the camp note: the next one, or the snap after a beat
-  const s = pcrGcNote(); if (!s) return false;
-  const C = PCR_GCAMP; C.ni++; menuSnd('tap', 0.45);
-  if (!pcrGcNote() && ai && !ai.snapped) ai.wait = ai.t + PCR.tut.after;
-  return true;
-}
-function pcrGcDraw() {   // (draw(), beside pcrTutDraw) the camp's note, top left, and its NEXT
-  const s = pcrGcNote(); if (!s) return;
-  const B = PCR_TUT_NB, d0 = ctxDepth, txt = `CAMP ${PDR.pcrCamp}: ${s.w}`;
-  try { ftNote(txt, B.x, TOP_BAR + 70); pcrNoteBtns(TOP_BAR + 70 + pcrNoteH(txt) + 8, false, pcrTutTap); } catch (e) { drawFail(e); } finally { while (ctxDepth > d0) ctx.restore(); }
-}
-function pcrGcDone(left) {   // (pcrDrillDone) the camp is over: counted, then this week's game (LEAVE PRACTICE = home, the camp still counted)
-  pcr.gcamp = Math.min(3, (pcr.gcamp || 0) + 1); pcr.gcampWk = pcrGcWk(); autosaveSoon();
-  results.screen = 'pcrhome';
-  if (!left) pcrWeek();
-}
 // --- player career: position battles
-// The franchise's weekly battle roll (BATTLE.chance, its starter-vs-backup pair rule) for your own group, only pairs with you in them; the week's battle
-// is kept on pcr.wk.bat (a reload keeps the popup). PLAY = the battle's reps with you as the played side (a receiver as the receiver: pcrDrillCast), SIM
-// = the franchise roll. Results are the franchise's (pracBattleSettle: who won, the depth chart, history, news), but your own win pays PCR.battle.xp
-// instead of the boost; a win / loss moves DEPTH BATTLE and trust a little. None while hurt, in the offseason, or the preseason battle's week.
+// A battle = pcr.wk.bat { g, a (the man ahead on the depth chart), b, yr, done, why (trigger), ev (3 event ids from the row's bat, the third = the head coach's lean),
+// kn (the rival's known event), rs (his scores, rolled at creation: a reload never rerolls), ms (yours, null = not run), how ('play' / 'sim'), job, rem (REMATCH) }.
+// Triggers (one a week, none while hurt, in the offseason or within PCR.battle.gapWk weeks of the last): the franchise's weekly roll (BATTLE.chance, its pair rule),
+// back from injury, camp (pcrSeasonStart: the man ahead / a drafted rookie / the man behind a starter), a man new at his spot (pcrBatNew), grades (pcrBatGrade).
+// The card (pcrBatDraw) takes the home first; START plays the next event as his own rep (pracDrillBegin, isolated: pracLive), SIM rolls his score the rival's way.
+// Best of three, a tie = the starter's. OK settles it: the winner takes the spot (pracBattleSettle keeps the group, then the winner goes ahead of the loser).
+function pcrBehind(me) { const R = ROSTER[season.team] || []; let k = R.indexOf(me) + 1; while (k > 0 && k < R.length && R[k].group !== me.group) k++; return k > 0 && k < R.length ? R[k] : null; }   // (the man right behind you)
+function pcrBatJob(a) {   // the spot on the line: STARTING QB, WR2 ... (the starter's place in his group)
+  const R = ROSTER[season.team] || [], g = a.group; let k = 0; for (let i = 0; i < R.length; i++) { if (R[i].group === g) k++; if (R[i] === a) break; }
+  return (STARTERS[g] || 1) === 1 && k === 1 ? `STARTING ${g}` : `${g}${k}`;
+}
+function pcrBatScore(s, id, known) {   // a simmed event score (0-100) from his battle weight, the event's attribute and luck
+  const B = PCR.battle.roll, a = (pcrPos().batAt || {})[id], at = a && s.raw ? (s.raw[a] || 0) / 15 : 0.5, q = pracBattleW(s) / (BATTLE.wRate + BATTLE.wAwr + BATTLE.wCond);
+  let v = B.base + B.span * ((q + at) / 2 - B.mid) + BATTLE.luck * B.luckK * (Math.random() * 2 - 1);
+  if (known) v *= PCR.battle.knownK;
+  return Math.round(100 * Math.max(B.lo, Math.min(B.hi, v)));
+}
+function pcrBatMake(me, o, why) {   // a new battle against o, everything about the rival rolled now
+  const R = ROSTER[season.team] || [], mA = R.indexOf(me) < R.indexOf(o), a = mA ? me : o, row = pcrPos(), ev = (row.bat || []).filter(id => PRAC_DRILLS.some(d => d.id === id));
+  if (ev.length < 3) return;
+  const ln = row.batLean && row.batLean[pcrCoachStyle(season.team).lean]; if (ln && ln !== ev[0] && ln !== ev[1] && PRAC_DRILLS.some(d => d.id === ln)) ev[2] = ln;
+  const kn = Math.floor(Math.random() * 3), rs = ev.map((id, i) => pcrBatScore(o, id, i === kn));
+  pcrWk().bat = { g: me.group, a: a.name, b: (mA ? o : me).name, yr: LEAGUE.year, done: false, why, ev, kn, rs, ms: [null, null, null], how: [], job: pcrBatJob(a), rem: !!(pcr.batFoe && pcr.batFoe.n === o.name) };
+  pcrFirst('battle');
+}
+const pcrBatGap = () => !PCR.battle.force && !!pcr.batLast && pcrWkN() - pcr.batLast < PCR.battle.gapWk;
 function pcrBatRoll() {   // (pcrHomeIn) once a week
   const W = pcrWk(), me = pcrMe();
-  if (W.batR || !me || season.offseason || season.week <= 1 || season.week > SEASON_WEEKS || isOut(me) || (me.inj && me.inj.weeks > 0)) return;
+  if (W.batR || W.bat || !me || season.offseason || season.week <= 1 || season.week > SEASON_WEEKS || isOut(me) || pcrHurt() || pcrBatGap()) return;
   W.batR = 1;
-  if (pcr.back === W.key && pcr.backBat) { pcr.backBat = false; const o = pcrBackRival(me); if (o) { const mA = startersOf(season.team).has(me); W.bat = { g: me.group, a: (mA ? me : o).name, b: (mA ? o : me).name, yr: LEAGUE.year, done: false }; return; } }   // (back from injury: his replacement played well, win the job back)
+  const R = ROSTER[season.team] || [];
+  if (pcr.back === W.key && pcr.backBat) { pcr.backBat = false; const o = pcrBackRival(me); if (o) { pcrBatMake(me, o, 'back'); return; } }   // (back from injury: his replacement played well, win the job back)
+  const d = pcr.batDue; pcr.batDue = null;
+  if (d) { const o = d.n ? R.find(s => s.name === d.n && s.group === me.group) : d.why === 'bad' ? pcrBehind(me) : pcrAhead(); if (o && !isOut(o)) { pcrBatMake(me, o, d.why); return; } }   // (a man new at your spot, or your grades)
   if (!PCR.battle.force && Math.random() >= BATTLE.chance) return;
-  const R = ROSTER[season.team] || [], st = startersOf(season.team), mineA = st.has(me), L = [];
+  const st = startersOf(season.team), mineA = st.has(me), L = [];
   for (let i = 0; i < R.length; i++) { const s = R[i]; if (s !== me && s.group === me.group && !isOut(s) && st.has(s) !== mineA && Math.abs(s.stars - me.stars) <= BATTLE.gap) L.push(s); }
   if (!L.length) return;
-  const o = L[Math.floor(Math.random() * L.length)];
-  W.bat = { g: me.group, a: (mineA ? me : o).name, b: (mineA ? o : me).name, yr: LEAGUE.year, done: false }; pcrFirst('battle');
+  pcrBatMake(me, L[Math.floor(Math.random() * L.length)], 'week');
+}
+function pcrBatNew(p, to) {   // (tradeMove / faSign / aiPickups) a man joins a Career's team at his spot in season: a battle when the gap allows
+  if (!pcr || pcr.retired || !season || season.offseason || to !== season.team || p.me || p.group !== pcrG(pcr)) return;
+  pcr.batDue = { why: 'new', n: p.name };
+}
+function pcrBatGrade(p, me) {   // (pcrGrEnd) badN straight games under badGr as the starter, or goodN over goodGr as the backup
+  const B = PCR.battle, st = pcrStarts(me), S = pcr.batGr || (pcr.batGr = { lo: 0, hi: 0 });
+  S.lo = st && p < B.badGr ? S.lo + 1 : 0; S.hi = !st && p > B.goodGr ? S.hi + 1 : 0;
+  if (S.lo >= B.badN) { S.lo = 0; pcr.batDue = { why: 'bad' }; } else if (S.hi >= B.goodN) { S.hi = 0; pcr.batDue = { why: 'good' }; }
+}
+function pcrBatOpen() {   // (pcrHomeIn, before every other card) an open battle takes the screen
+  if (season.offseason) return false;
+  const x = pcrWk().bat; if (!x || x.done) return false;
+  if (!x.ev) { const o = pcrBatFoe(), me = pcrMe(); if (o && me) pcrBatMake(me, o, 'week'); else { x.done = true; return false; } }   // (a battle from an older build: its events rolled now)
+  pcrPop = { k: 'bat', rq: [], rv: null }; sndRec('pencil', 0.7, { ms: 700, fade: 150 });
+  return true;
 }
 const pcrBatFoe = () => { const x = pcrWk().bat, me = pcrMe(); if (!x || !me) return null; const n = x.a === me.name ? x.b : x.a; return (ROSTER[season.team] || []).find(s => s.name === n) || null; };
-function pcrBatGo(play) {   // POSITION BATTLE: PLAY (the reps) or SIM (the roll)
-  const W = pcrWk(), x = W.bat, bt = x && !x.done ? pracBattleOf(x) : null;
-  if (!bt) { if (x) x.done = true; return; }
-  const T = BAT_REPS[bt.g], side = bt.a.me ? 'a' : 'b';
-  if (play && T && T[2]) {
-    const wa = pracBattleW(bt.a), wb = pracBattleW(bt.b); bt.p0 = wa + wb > 0 ? wa / (wa + wb) : 0.5; bt.play = side; bt.x = x;
-    const drills = [];
-    for (let k = 0; k < BATTLE.rep.n; k++) for (const sd of ['a', 'b']) drills.push(pracBatDrill(bt, sd, sd === side));
-    pcr.drillKind = 'bat'; pcr.drillId = null;
-    if (pracDrillBegin(OFF_GROUPS.includes(bt.g) ? 'off' : 'def', 'quick', drills, bt, true)) return;
-  }
-  pcrBatClose(bt, null, null);
+function pcrBatTally(x) {   // [your event wins, his, events run, decided]
+  const me = pcrMe(), mA = !!me && x.a === me.name; let m = 0, h = 0, n = 0;
+  for (let i = 0; i < 3; i++) { const v = x.ms[i]; if (v == null) continue; n++; if (v > x.rs[i] || (v === x.rs[i] && mA)) m++; else h++; }
+  return [m, h, n, m >= 2 || h >= 2 || n >= 3];
 }
-function pcrBatDone(P, left) {   // (pracDrillEnd of a Career battle) back home; LEAVE = still open; else the side ahead wins
+const pcrBatNext = x => { if (pcrBatTally(x)[3]) return -1; for (let i = 0; i < 3; i++) if (x.ms[i] == null) return i; return -1; };
+function pcrBatPlay() {   // START: the next event as his own rep (the row's REPS look when it is one of its reps)
+  const x = pcrWk().bat, i = x ? pcrBatNext(x) : -1; if (i < 0) return;
+  const id = x.ev[i], d = PRAC_DRILLS.find(q => q.id === id), reps = pcrPos().reps.includes(id);
+  if (!d) { pcrBatSim(false); return; }
+  const e = Object.create(d, { reps: { value: Math.max(1, Math.min(d.reps, PCR.battle.reps)), enumerable: true } });
+  pcrPop = null; pcr.drillId = null;
+  if (!pracDrillBegin('off', 'quick', [e], null, true, () => { PDR.pcrBat = { i }; if (reps) PDR.reps = true; })) { pcrPop = { k: 'bat', rq: [], rv: null }; pcrBatSim(false); }
+}
+function pcrBatEvDone(P, left, score) {   // (pracDrillEnd of a battle event) back on the card; LEAVE = the event stays open
   results.screen = 'pcrhome';
-  if (left) return null;
-  const bt = P.bat, win = pracBatLead(P) >= 0 ? bt.a : bt.b;
-  chore('pcrBattle', () => { pcrBatClose(bt, win, P); return false; });
+  const x = pcrWk().bat, i = P.pcrBat.i;
+  if (!left && x && !x.done && x.ms[i] == null) { x.ms[i] = Math.round(100 * Math.max(0, Math.min(1, score))); x.how[i] = 'play'; }
+  pcrPop = { k: 'bat', rq: left ? [] : [i], rv: null }; autosaveSoon();
   return null;
 }
-function pcrBatClose(bt, winner, P) {
-  const W = pcrWk(); if (W.bat) W.bat.done = true;
-  const rec = pracBattleSettle(bt, winner, false); rec.by = P ? 'play' : 'coin';
-  const me = pcrMe(), won = !!me && rec.win === me.name, B = PCR.battle;
-  pcrDepth(won ? B.dep : -B.dep); pcrTrust(won ? B.trust : -B.trust);
+function pcrBatSim(all) {   // SIM / SIM ALL: his scores rolled the way the rival's are, revealed one after another
+  const x = pcrWk().bat, me = pcrMe(); if (!x || !me || !pcrPop) return;
+  for (let i = pcrBatNext(x); i >= 0; i = all ? pcrBatNext(x) : -1) { x.ms[i] = pcrBatScore(me, x.ev[i], false); x.how[i] = 'sim'; pcrPop.rq.push(i); }
+  autosaveSoon();
+}
+function pcrBatEnd() {   // OK after the last reveal: settled
+  const x = pcrWk().bat, me = pcrMe(), bt = x ? pracBattleOf(x) : null;
+  pcrPop = null;
+  if (!x) return;
+  if (!bt || !me) { x.done = true; pcrHomeCards(); return; }
+  const T = pcrBatTally(x), mA = bt.a === me, won = T[0] > T[1];
+  pcrBatClose(bt, won === mA ? bt.a : bt.b, T[2] === 2);
+  pcrHomeCards();
+}
+function pcrBatClose(bt, winner, sweep) {
+  const x = pcrWk().bat, R = ROSTER[season.team], loser = winner === bt.a ? bt.b : bt.a; x.done = true;
+  const rec = pracBattleSettle(bt, winner, true); rec.by = x.how.includes('play') ? 'play' : 'sim';
+  const i = R.indexOf(winner), j = R.indexOf(loser), swap = j >= 0 && i > j; if (swap) { R.splice(i, 1); R.splice(j, 0, winner); rec.took = true; }   // (the winner takes the loser's spot, the men between move down one)
+  const me = pcrMe(), won = !!me && rec.win === me.name, B = PCR.battle, foe = won ? loser : winner;
+  if (swap) { pcr.dep = 0; pcrFirst(won ? 'start' : 'bench'); if (won) pcrCount('carJob', PCR.ach.job); } else pcrDepth(won ? B.dep : -B.dep);
+  pcrTrust((won ? B.trust : -B.trust) * (sweep ? B.sweepK : 1));
+  const F = pcr.batFoe && pcr.batFoe.n === foe.name ? pcr.batFoe : (pcr.batFoe = { n: foe.name, w: 0, l: 0 }); if (won) F.w++; else F.l++;   // (your battle rival: a rematch says so)
+  pcr.batLast = pcrWkN();
   showTopCallout(won ? 'YOU WON THE BATTLE' : 'YOU LOST THE BATTLE');
+  pcrNews(won ? `YOU BEAT ${foe.short} FOR ${x.job}` : `${foe.short} BEAT YOU FOR ${x.job}`);
   autoPromote(season.team); recalcTeamStars(); autosaveSoon();
   return rec;
+}
+// the card: both player cards face to face, VS, the job, the coach's reason, three event rows (your score + ring | name | ring + his score), the stakes in red,
+// START / SIM / SIM ALL (OK once decided). A reveal = your score penciled, his counting up, a medal dropping into the winner's ring (pcrMedalAt / pcrMedalSnd)
+const PCR_BAT_C = [0, 1].map(() => ({ x: 0, y: 0, w: 0, h: 0 })), PCR_BAT_B = [0, 1, 2].map(() => ({ x: 0, y: 0, w: 0, h: 0 })), PCR_BAT_Q = { x: 0, y: 0, w: 44, h: 40 }, PCR_BAT_ROW = [0, 1, 2].map(() => ({ x: 0, y: 0, w: 0, h: 0 }));
+function pcrBatRowR(i) { const U = PCR.battle.ui, b = PCR_BAT_ROW[i]; b.x = W / 2 - U.dx - U.sc - 30; b.y = U.card.y + U.row[i] - 16; b.w = 2 * (U.dx + U.sc + 30); b.h = 2 * U.r + 46; return b; }   // (an event row: the tour's rect)
+function pcrBatBtn(i, n) { const P = PCR.battle.ui.card, b = PCR_BAT_B[i], w = n === 1 ? 240 : 220, gap = 24; b.w = w; b.h = 64; b.x = W / 2 - (n * w + (n - 1) * gap) / 2 + i * (w + gap); b.y = P.y + P.h - PCR.battle.ui.btn; return b; }
+const pcrBatMedal = v => v >= 100 * PRAC_SES.cut.gold ? 'gold' : v >= 100 * PRAC_SES.cut.silver ? 'silver' : 'bronze';
+function pcrBatDraw() {
+  const x = pcrWk().bat, B = PCR.battle, U = B.ui, P = U.card, me = pcrMe(), o = pcrBatFoe(), Pp = pcrPop, now = uiNow(), RV = B.rev;
+  ctx.fillStyle = 'rgba(0,0,0,0.45)'; ctx.fillRect(-PAD, 0, W + 2 * PAD, H); uiModal();
+  popCardFrame(P);
+  ctx.textAlign = 'center'; ctx.textBaseline = 'middle';
+  if (!x || !me || !o || !x.ev) { ctx.fillStyle = RES.line; uiText('THE BATTLE IS OFF', W / 2, P.y + 200, 700, 50, 40, 1); menuBtn(pcrBatBtn(0, 1), 'OK', RES.bright, 22); return; }
+  if (!Pp.rv && Pp.rq.length) Pp.rv = { i: Pp.rq.shift(), t0: now, s: 0 };
+  const rv = Pp.rv, rt = rv ? (now - rv.t0) / 1000 : 0, T1 = RV.write, T2 = T1 + RV.count, T3 = T2 + RV.drop;
+  if (rv) { menuMoving = true; if (rt >= T3 + RV.hold) Pp.rv = null; }
+  const mA = x.a === me.name, shown = i => !(rv && rv.i === i) && Pp.rq.indexOf(i) < 0;   // (a row still waiting for its reveal shows no scores)
+  ctx.fillStyle = x.rem ? IN_GAME_PAPER.red : RES.dim; uiText(x.rem ? 'REMATCH' : 'POSITION BATTLE', W / 2, P.y + 38, 420, 28, 22, 1);
+  ctx.fillStyle = RES.line; uiText(x.job, W / 2, P.y + 82, 520, 52, 48, 1);
+  ctx.fillStyle = RES.dim; uiText(B.why[x.why] || B.why.week, W / 2, P.y + 120, 640, 26, 20, 1);
+  for (let i = 0; i < 2; i++) { const b = PCR_BAT_C[i], m = i ? o : me; b.w = U.cw; b.h = U.ch; b.x = i ? P.x + P.w - 36 - U.cw : P.x + 36; b.y = P.y + U.cy; rosterCard(m, b, season.team, null, pcrSeasonLine(m)); }
+  ctx.fillStyle = RES.line; uiText('VS', W / 2, P.y + 168, 120, 50, 48, 1);
+  for (let i = 0; i < 3; i++) {
+    const y = P.y + U.row[i], ry = y + 36, xl = W / 2 - U.dx, xr = W / 2 + U.dx, d = PRAC_DRILLS.find(q => q.id === x.ev[i]), m = x.ms[i], h = x.rs[i];
+    ctx.fillStyle = RES.line; uiText(d ? d.name : x.ev[i].toUpperCase(), W / 2, y, 2 * U.dx + 2 * U.sc, 24, 18, 1);
+    ctx.strokeStyle = RES.dim; ctx.lineWidth = 2; ctx.setLineDash([5, 4]); for (const cx of [xl, xr]) { ctx.beginPath(); ctx.arc(cx, ry, U.r, 0, 7); ctx.stroke(); } ctx.setLineDash([]);
+    if (i === x.kn) drawStar(xr + U.r + 2, ry - U.r + 2, 9, '#ffd23f', '#8a5a00', 1.5);   // (his known event)
+    if (m == null) continue;
+    const live = !!rv && rv.i === i; if (!live && !shown(i)) continue;
+    const wM = m > h || (m === h && mA), ink = w => w ? '#2e7d4f' : IN_GAME_PAPER.red;
+    if (live && rv.s === 0) { rv.s = 1; sndRec('scratch', 0.45, { fade: 60 }); }
+    const a = live ? Math.min(1, rt / T1) : 1; ctx.globalAlpha = a; ctx.fillStyle = live && rt < T2 ? RES.line : ink(wM); uiText(String(m), xl - U.r - U.sc / 2, ry, U.sc, 44, 40, 1); ctx.globalAlpha = 1;
+    if (!live || rt >= T1) { const k = live ? Math.min(1, (rt - T1) / RV.count) : 1; ctx.fillStyle = live && rt < T2 ? RES.line : ink(!wM); uiText(String(Math.round(h * k * (2 - k))), xr + U.r + U.sc / 2, ry, U.sc, 44, 40, 1); }
+    if (!live || rt >= T2) {
+      const kind = pcrBatMedal(wM ? m : h), cx = wM ? xl : xr, u = live ? Math.min(1, (rt - T2) / RV.drop) : 1;
+      if (live && rv.s === 1) { rv.s = 2; pcrMedalSnd(kind, RV.drop * 1000); }
+      pcrMedalAt(kind, cx, ry - (1 - u * u * (3 - 2 * u)) * 120, U.r - 4, kind === 'gold' && u < 1 ? Math.cos(u * Math.PI * 2) : 1);
+    }
+  }
+  const Tl = pcrBatTally(x), done = Tl[3] && !rv && !Pp.rq.length;
+  ctx.fillStyle = RES.line; uiText(`YOU ${Tl[0]}  -  ${Tl[1]} ${o.short}`, W / 2, P.y + U.tally, 600, 36, 30, 1);
+  ctx.fillStyle = IN_GAME_PAPER.red; uiText(done ? (Tl[0] > Tl[1] ? 'YOU WIN THE JOB' : 'HE TAKES THE JOB') : mA ? 'LOSE AND HE STARTS' : 'WIN AND YOU START', W / 2, P.y + U.line, 640, 40, 34, 1);
+  PCR_BAT_Q.x = P.x + P.w - 62; PCR_BAT_Q.y = P.y + 16; drawHelpIcon(PCR_BAT_Q);
+  if (done) { menuBtn(pcrBatBtn(0, 1), 'OK', IN_GAME_PAPER.green, 22); return; }
+  const busy = !!rv || Pp.rq.length > 0;
+  ['START', 'SIM', 'SIM ALL'].forEach((t, i) => menuBtn(pcrBatBtn(i, 3), t, busy ? MENU_LOCK_GREY : i === 0 ? IN_GAME_PAPER.green : RES.bright, 22, null, !busy));
+}
+function pcrBatClick(p) {   // (pcrPopClick while the battle card is up)
+  const x = pcrWk().bat, Pp = pcrPop;
+  if (!x || !x.ev || !pcrMe() || !pcrBatFoe()) { if (inBtn(p, pcrBatBtn(0, 1))) { if (x) x.done = true; pcrPop = null; pcrHomeCards(); } return true; }
+  if (inBtn(p, PCR_BAT_Q)) { tourStart('pcrBat', true); return true; }
+  if (Pp.rv || Pp.rq.length) { Pp.rv = null; Pp.rq.length = 0; return true; }   // (a press skips the reveals)
+  if (pcrBatTally(x)[3]) { if (inBtn(p, pcrBatBtn(0, 1))) pcrBatEnd(); return true; }
+  if (inBtn(p, pcrBatBtn(0, 3))) pcrBatPlay(); else if (inBtn(p, pcrBatBtn(1, 3))) pcrBatSim(false); else if (inBtn(p, pcrBatBtn(2, 3))) pcrBatSim(true);
+  return true;
 }
 // --- player career: film room
 // FILM opens its own page: a scouting card (the next opponent's defense as three pencil bars from tendOf: blitz, press, the shell), then three looks.
@@ -3739,32 +4062,40 @@ function pcrDealDone(team, m, chips, inc, how) {   // signed: his pay, years, ex
   if (how !== 'reneg') pcrAch('carCarDeal');
   if (team !== season.team) pcrMove(team, 'SIGNED WITH');
   pcrNews(`SIGNED: ${m.pay}¤ A GAME, ${yrWord(me.years)}${pcr.ntc ? ', NO-TRADE' : ''}`);
+  const O = pcrOffLive(); if (O) { O.signed = 1; O.offers = O.offers.filter(o => o.team !== season.team); if (O.step === 2 || (O.step === 4 && O.mkt)) { O.mkt = null; pcrOffAdv(O); } results.screen = 'pcrhome'; }   // (the offseason chain: the step is done, back on the home)
   autosaveSoon();
 }
 function pcrDealFail(o, why) {   // the talks broke down: coach trust, talks closed for a few weeks; a deal that ran out goes to free agency, a free agent's team drops off the list
   pcrTrust(-PCR.deal.trust); (pcr.dl || (pcr.dl = {})).lock = pcrWkN() + PCR.deal.lockWk;
   showTopCallout(/INSULT/.test(why) ? 'THE TEAM IS INSULTED' : 'NO DEAL');
   if (o && o.fa) { pcrFaDrop(o.team); return; }
+  const O = pcrOffLive(); if (o && O) { pcr.deal = null; O.gone = 1; pcrOffCard(2); return; }   // (the offseason chain: his team's offer is gone, the CONTRACT card shows what is left)
   if (o) pcrFaOffers();
 }
-function pcrDealOpen() {   // (offLeague: his deal is up) the team's offer waits for the talks (CONTINUE lists it)
+function pcrDealMake() {   // (the CONTRACT step, once) his team's offer when his deal is up
   const me = pcrMe(); if (!me) return;
   pcr.deal = { team: season.team, pay: pcrOfferPay(), yrs: askOf(me).years, bonus: pcrBonus(pcrFairPay()), inc: pcrInc() };
-  pcrDealGo();
 }
 function pcrDealGo() {   // open the talks on the deal that is waiting (an old Career's offer in $M is made again in credits)
-  if (pcr.deal && pcr.deal.pay == null) { pcr.deal = null; pcrDealOpen(); return; }
+  if (pcr.deal && pcr.deal.pay == null) pcrDealMake();
   if (pcr.deal) pcrDealTalk(pcr.deal); else pcrUpgOpen(4);
 }
 const PCR_FA = [];   // the free agent's offers still on the table
+const pcrBanned = k => !!(pcr.ban && pcr.ban[k] >= LEAGUE.year);   // (a team that released him on his demand: closed to him for PCR.off.rel.banYrs seasons)
+function pcrRoleAt(k) { const me = pcrMe(), g = me ? me.group : pcrG(pcr), s = me ? scoreOf(me) : 0; return g + (1 + (ROSTER[k] || []).filter(q => q !== me && q.group === g && scoreOf(q) > s).length); }   // (where he would line up there: WR2)
+function pcrOfferList(n, tryout, payK, skip) {   // n (or [lo, hi]) teams by need and fit, never his team, a banned one or skip's; pay around his worth x payK (tryout = one-year minimum deals). L.rest = the next teams in line
+  const me = pcrMe(), a = askOf(me), F = { pos: pcr.pos, arch: pcr.arch }, fair = pcrFairPay(), D = PCR.deal;
+  const ks = Object.keys(ROSTER).filter(k => NFL[k] && k !== season.team && !pcrBanned(k) && !(skip && skip.indexOf(k) >= 0)).map(k => [k, pcrNeed(k, pcrG(pcr)) + 0.3 * pcrFit(k, F) + Math.random()]).sort((x, y) => y[1] - x[1]);
+  const m = Array.isArray(n) ? n[0] + Math.floor(Math.random() * (n[1] - n[0] + 1)) : n, L = [];
+  for (const [k] of ks.slice(0, m)) L.push({ team: k, pay: tryout ? D.pay[0] : Math.max(D.pay[0], Math.min(D.pay[1], Math.round(fair * (payK || 1) * (0.8 + Math.random() * 0.4)))), yrs: tryout ? 1 : 1 + Math.floor(Math.random() * Math.min(4, a.years + 2)), role: pcrRoleAt(k), bonus: tryout ? 0 : pcrBonus(fair), inc: pcrInc(), fa: true, tryout: !!tryout });
+  L.rest = ks.slice(m).map(x => x[0]);
+  return L;
+}
 function pcrFaOffers(tryout) {   // free agency: 3-5 teams by need and fit, pay around his worth (tryout = cut: one-year minimum deals)
-  const me = pcrMe(), a = askOf(me), [lo, hi] = PCR.off.fa, F = { pos: pcr.pos, arch: pcr.arch }, fair = pcrFairPay(), D = PCR.deal;
-  const ks = Object.keys(ROSTER).filter(k => NFL[k] && k !== season.team).map(k => [k, pcrNeed(k, pcrG(pcr)) + 0.3 * pcrFit(k, F) + Math.random()]).sort((x, y) => y[1] - x[1]);
-  const n = lo + Math.floor(Math.random() * (hi - lo + 1)); PCR_FA.length = 0;
-  for (const [k] of ks.slice(0, n)) PCR_FA.push({ team: k, pay: tryout ? D.pay[0] : Math.max(D.pay[0], Math.min(D.pay[1], Math.round(fair * (0.8 + Math.random() * 0.4)))), yrs: tryout ? 1 : 1 + Math.floor(Math.random() * Math.min(4, a.years + 2)), role: pcrNeed(k, pcrG(pcr)) > 0.5 ? 'STARTER' : 'BACKUP', bonus: tryout ? 0 : pcrBonus(fair), inc: pcrInc(), fa: true, tryout: !!tryout });
+  PCR_FA.length = 0; PCR_FA.push(...pcrOfferList(PCR.off.fa, tryout));
   pcr.deal = null; pcrPop = { k: 'fa', offers: PCR_FA, tryout: !!tryout };
 }
-function pcrFaPick(o) { if (o.tryout) pcrDealDone(o.team, { pay: o.pay, yrs: o.yrs, bonus: 0 }, [], o.inc, 'new'); else pcrDealTalk(o); }   // (a tryout signs at once; a real offer is talked over)
+function pcrFaPick(o, take) { if (o.tryout || take) pcrDealDone(o.team, { pay: o.pay, yrs: o.yrs, bonus: o.bonus || 0 }, [], o.inc, 'new'); else pcrDealTalk(o); }   // (a tryout or an offer taken as it stands signs at once; a real offer is talked over)
 function pcrFaDrop(team) { const i = PCR_FA.findIndex(o => o.team === team); if (i >= 0) PCR_FA.splice(i, 1); if (PCR_FA.length) pcrPop = { k: 'fa', offers: PCR_FA, tryout: false }; else pcrFaOffers(true); }
 // the CONTRACT folder (PLAYER screen tab 4): his deal as a paper contract, LEVERAGE, EXTEND / RENEGOTIATE, RETIRE in the offseason
 const PCRU_CON = { sheet: { x: 424, y: 178, w: 540, h: 412 }, btn: { x: 984, y: 470, w: 250, h: 62 }, ret: { x: 984, y: 548, w: 250, h: 50 } };
@@ -3830,7 +4161,7 @@ function pcrDemandAsk(reason) {   // the ask: costs trust and fans now
   pcrNews('YOU ASKED FOR A TRADE: ' + PCR_TD_RN[reason]); pcrPop = { k: 'td' }; autosaveSoon();
 }
 function pcrTdTrade() {   // the deal: a wish-list team first (a no-trade clause = wish-list teams only), else the teams that need him
-  const t = pcr.td, wish = t ? t.wish : [], ks = Object.keys(ROSTER).filter(k => NFL[k] && k !== season.team);
+  const t = pcr.td, wish = t ? t.wish : [], ks = Object.keys(ROSTER).filter(k => NFL[k] && k !== season.team && !pcrBanned(k));
   let k = wish.length && (pcr.ntc || Math.random() < PCR.off.demand.wishP) ? wish[Math.floor(Math.random() * wish.length)] : null;
   if (!k) { if (pcr.ntc) { pcr.td = null; pcrNews('NO WISH-LIST TEAM WOULD DEAL'); return; } const L = ks.sort((a, b) => pcrNeed(b, pcrG(pcr)) - pcrNeed(a, pcrG(pcr))); k = L[Math.floor(Math.random() * Math.min(6, L.length))]; }
   const w = wish.indexOf(k) >= 0; pcr.td = null; pcrAch('carPlTrade'); pcrMove(k, 'TRADED TO', w);
@@ -3887,11 +4218,11 @@ function pcrTdClick(i) {
 const PCR_TD_Q = { x: 0, y: 0, w: 44, h: 40 };
 function pcrTradeRoll() {   // (a week: the team may deal you before the deadline, unless you have a no-trade clause)
   if (pcr.ntc || season.offseason || (tradeDeadOn() && season.week > TRADE.deadline)) return;
-  if (Math.random() < PCR.off.cpuTrade * (1 + (50 - pcr.trust) / 50)) { const ks = Object.keys(ROSTER).filter(k => NFL[k] && k !== season.team); pcrMove(ks[Math.floor(Math.random() * ks.length)], 'TRADED TO'); }
+  if (Math.random() < PCR.off.cpuTrade * (1 + (50 - pcr.trust) / 50)) { const ks = Object.keys(ROSTER).filter(k => NFL[k] && k !== season.team && !pcrBanned(k)); pcrMove(ks[Math.floor(Math.random() * ks.length)], 'TRADED TO'); }
 }
-// the offseason (inside the franchise's own order: awards -> Paper Bowl -> here -> the draft, simmed -> offFinishFA): your deal, the training block, wishes
+// the offseason (inside the franchise's own order: awards -> Paper Bowl -> the chain below -> the draft, simmed -> offFinishFA): the training block, your requests
 const PCR_CAMP = ['CAMP', 'TEAMMATES', 'GAUNTLET', 'BODY', 'PLAYBOOK', 'REST'];
-function pcrCampWk() { const k = 'off:' + LEAGUE.year; if (!pcr.camp || pcr.camp.key !== k) pcr.camp = { key: k, slots: [], gauntlet: false, wish: [] }; return pcr.camp; }
+function pcrCampWk() { const k = 'off:' + LEAGUE.year; if (!pcr.camp || pcr.camp.key !== k) pcr.camp = { key: k, slots: [], gauntlet: false }; return pcr.camp; }
 function pcrCampDo(i) {
   const C = pcrCampWk(), O = PCR.off.camp, me = pcrMe(); if (C.slots.length >= O.weeks || !me) return;
   if (i === 2) { if (C.gauntlet) return; C.gauntlet = true; pcr.gauntlet = true; C.slots.push('gauntlet'); pcrDrill(); return; }
@@ -3900,41 +4231,225 @@ function pcrCampDo(i) {
   else if (i === 3) { me.cond = 100; pcrXp(O.xp / 2); } else if (i === 4) pcrXp(O.xp * 0.8); else me.cond = Math.min(100, (me.cond ?? 100) + O.energy);
   autosaveSoon();
 }
-function pcrWishToggle(g) { const C = pcrCampWk(), i = C.wish.indexOf(g); if (i >= 0) C.wish.splice(i, 1); else if (C.wish.length < PCR.off.wish.max) C.wish.push(g); }
-function pcrWishes() {   // (before offFinishFA: the front office weighs your requests by trust: the best free agent of that group, if the cap fits)
-  const C = pcr.camp; if (!C || !C.wish) return;
-  const R = ROSTER[season.team], O = PCR.off.wish, odds = O.odds * (O.trustW * pcr.trust / 100 + (1 - O.trustW) * pcrLev(null));
-  if (pcr.req && pcr.req.late) { if (C.wish.indexOf(pcr.req.g) < 0) C.wish.push(pcr.req.g); pcr.req = null; }   // (a request that waited past the deadline joins the wishlist)
-  for (const g of C.wish) { if (Math.random() >= odds) continue; const p = FA_POOL.filter(q => q.group === g && payroll(season.team) + payOf(q) <= capOf(season.team)).sort((a, b) => b.stars - a.stars)[0]; if (!p) continue;
-    FA_POOL.splice(FA_POOL.indexOf(p), 1); p.signed = true; delete p.from; R.splice(depthAt(R, p), 0, p); (pcr.news || (pcr.news = [])).push(`FRONT OFFICE SIGNED ${p.short} (${g})`); }
-}
-function pcrOffNext() {   // CONTINUE in the offseason: awards / Paper Bowl first (the franchise's screens), then your deal, then the draft (simmed, shown on its board)
-  if (!OFF || !OFF.stage) { pcrFirst('off'); offBegin(); return; }
-  if (pcr.deal) { pcrDealGo(); return; }
-  pcrWishes();
-  offToDraft();
+function pcrWishes(O) {   // (the DRAFT step) the REQUESTS card's asks: a granted spot gets the best free agent of that group the cap fits (else the draft may cover it), a named one is signed if he fits
+  const A = O.ask; O.askRes = []; if (!A) return;
+  const R = ROSTER[season.team], fits = q => payroll(season.team) + payOf(q) <= capOf(season.team);
+  const sign = p => { FA_POOL.splice(FA_POOL.indexOf(p), 1); p.signed = true; delete p.from; R.splice(depthAt(R, p), 0, p); pcrNews(`FRONT OFFICE SIGNED ${p.short}`); return p.short; };
+  if (A.fa) { const p = FA_POOL.find(q => q.name === A.fa); O.askRes.push({ w: p ? p.short : A.fa, r: !A.yes[0] ? 'ign' : p && fits(p) ? 'signed' : 'room', who: A.yes[0] && p && fits(p) ? sign(p) : '' }); return; }
+  A.g.forEach((g, i) => { if (!A.yes[i]) { O.askRes.push({ w: g, r: 'ign' }); return; }
+    const p = FA_POOL.filter(q => q.group === g && fits(q)).sort((a, b) => b.stars - a.stars)[0];
+    O.askRes.push(p ? { w: g, r: 'signed', who: sign(p) } : { w: g, r: 'room' }); });   // ('room' waits for the draft: DRAFTED ONE or NO ROOM)
 }
 function pcrDraftNews() {   // (draftFinish: a rookie at your spot is a job threat)
   const D = OFF && OFF.draft; if (!D) return;
   const mine = (ROSTER[season.team] || []).filter(p => p.fresh && p.group === pcrG(pcr) && !p.me);
   for (const p of mine) (pcr.news || (pcr.news = [])).push(`THE TEAM DRAFTED ${p.short} AT YOUR SPOT`);
+  pcr.batRookie = mine.length ? mine.reduce((a, b) => b.stars > a.stars ? b : a).name : null;   // (camp's battle is against him)
+  const O = pcrOffLive(); if (O && O.askRes) for (const e of O.askRes) if (e.r === 'room' && (ROSTER[season.team] || []).some(p => p.fresh && p.group === e.w)) e.r = 'drafted';   // (a granted spot nobody signed: the draft may have filled it)
 }
-function pcrSeasonStart() {   // (a new season's first home): the preseason battle against the man ahead of you
+function pcrSeasonStart() {   // (a new season's first home): camp's battle against a rookie drafted at your spot, else the man ahead, else the man behind a starter within BATTLE.gap stars
   if (pcr.yrSeen === LEAGUE.year) return; pcr.yrSeen = LEAGUE.year;
-  const me = pcrMe(), a = pcrAhead(); if (!me) return;
-  if (pcrCut(me) || !a) return;
-  pcrDepth(Math.max(-0.6, Math.min(0.9, (scoreOf(me) - scoreOf(a)) / 8 + (pcr.trust - 50) / 200)));
+  const me = pcrMe(), rk = pcr.batRookie; pcr.batRookie = null; if (!me) return;
+  if (pcrCut(me) || isOut(me) || pcrHurt() || pcrBatGap()) return;
+  const R = ROSTER[season.team] || [], r = rk && R.find(s => s.name === rk && s.group === me.group && !isOut(s)), a = pcrAhead(), b = pcrBehind(me);
+  const o = r || (a && !isOut(a) ? a : b && !isOut(b) && Math.abs(b.stars - me.stars) <= BATTLE.gap ? b : null);
+  if (o) { pcrWk().batR = 1; pcrBatMake(me, o, r ? 'rookie' : 'camp'); }
 }
 
-function pcrCampDraw() {   // the offseason's training block + wishlist (home's right panel)
+function pcrCampDraw() {   // the offseason's training block (home's right panel)
   const U = PCR.homeUi, C = pcrCampWk(), O = PCR.off.camp;
   ctx.fillStyle = RES.dim; ctx.textAlign = 'left'; uiText('TRAINING BLOCK', 700, 256, 300, 22, 17, 1);
   for (let i = 0; i < O.weeks; i++) { const b = U.cslot(i), sl = C.slots[i]; ctx.strokeStyle = RES.dim; ctx.lineWidth = 2; ctx.setLineDash(sl ? [] : [6, 5]); ctx.strokeRect(b.x, b.y, b.w, b.h); ctx.setLineDash([]);
     if (sl) { ctx.fillStyle = RES.line; ctx.textAlign = 'center'; uiText(sl.toUpperCase(), b.x + b.w / 2, b.y + b.h / 2, b.w - 8, b.h - 8, 14, 1); } }
   const open = C.slots.length < O.weeks;
   PCR_CAMP.forEach((t, i) => menuBtn(U.camp(i), t, RES.bright, 13, null, open && !(i === 2 && C.gauntlet)));
-  ctx.fillStyle = RES.dim; ctx.textAlign = 'left'; uiText('WISHLIST', 700, 411, 110, 22, 15, 1);
-  pcrPos().wish.forEach((g, i) => menuBtn(U.wish(i), g, C.wish.indexOf(g) >= 0 ? SEL : RES.bright, 16));
+}
+
+// --- player career: the offseason chain (CONTINUE walks AWARDS / OFFERS / CONTRACT / REQUESTS / STAY OR GO / DRAFT: a strip of steps on the home's panel, each step a card over the home)
+// pcr.off = { yr, step (the step CONTINUE is on: 0 = the awards are still running, 5 = the draft), done / skip / seen (by step), up (his deal ran out), offers (real offers:
+// { team, role, pay, yrs, bonus, inc, fa }), interest (teams that would trade for him), pick { g, fa } (the REQUESTS card's picks), ask { g, fa, yes } (sent: the front office's
+// answer is rolled at once), askRes (after the draft), ign (asks it ignored), out (the STAY OR GO answer), sh / tm (SHOW THEM THE OFFER / TEST THE MARKET used), gone (his team
+// pulled its offer), signed, mkt (a granted release's market, until he signs) }; saved with the Career, cleared at the new season
+const PCR_OFF_S = ['AWARDS', 'OFFERS', 'CONTRACT', 'REQUESTS', 'STAY OR GO', 'DRAFT'];
+function pcrOff() { const y = LEAGUE.year; if (!pcr.off || pcr.off.yr !== y) pcr.off = { yr: y, step: 0, done: [], skip: [], seen: [], up: false, offers: [], interest: [], pick: { g: [], fa: null }, ask: null, askRes: null, ign: 0, out: null }; return pcr.off; }
+const pcrOffLive = () => !!pcr && !!season && season.offseason && !!pcr.off && pcr.off.yr === LEAGUE.year && pcr.off.step > 0 ? pcr.off : null;
+function pcrOffUp() { pcrOff().up = true; }   // (offLeague: his deal ran out; the team's offer is made at the CONTRACT step)
+function pcrOffStart() {   // (the Paper Bowl's NEXT) AWARDS is done: the phone rings
+  const O = pcrOff(); if (O.step) return O;
+  O.step = 1; O.done[0] = 1; O.up = O.up || !!pcr.deal;
+  const lev = pcrLev(null), C = PCR.off.chain, weak = lev < PCR.off.thr.weak;
+  if (O.up) { O.offers = pcrOfferList(PCR.off.fa); O.interest = []; }
+  else { const n = weak ? 0 : Math.max(1, Math.round((lev - PCR.off.thr.weak) / (1 - PCR.off.thr.weak) * C.phone)), L = pcrOfferList(n);
+    O.offers = L.slice(); O.interest = weak ? [] : L.rest.slice(0, C.intN); }
+  autosaveSoon(); return O;
+}
+function pcrOffNeed(O, s) {   // '' = step s may be passed, else what it still needs
+  if (s === 2 && O.up && !O.signed) return 'Sign a deal to go on';
+  if (s === 4 && O.mkt) return 'Pick your new team';
+  return '';
+}
+function pcrOffAdv(O) {   // the step on is done: on to the next one that applies (CONTRACT only when his deal is up or the folder would let him extend)
+  O.done[O.step] = 1; pcrPop = null;
+  while (O.step < 5) { O.step++; if (O.step === 2 && !O.up && pcrDealMay()) { O.skip[2] = 1; O.done[2] = 1; continue; } break; }
+  autosaveSoon();
+}
+function pcrOffNext() {   // CONTINUE in the offseason: awards / Paper Bowl first (the franchise's screens), then the step's card; a step seen with nothing left moves on
+  if (!OFF || !OFF.stage) { pcrFirst('off'); offBegin(); return; }
+  const O = pcrOffLive() || pcrOffStart();
+  if (O.step < 5 && (!O.seen[O.step] || pcrOffNeed(O, O.step))) { pcrOffCard(O.step); return; }
+  if (O.step < 5) pcrOffAdv(O);
+  if (O.step < 5) { pcrOffCard(O.step); return; }
+  O.done[5] = 1; pcrWishes(O); autosaveSoon(); offToDraft();
+}
+function pcrOffCard(s) {   // open step s's card over the home
+  const O = pcrOffLive(); if (!O) return;
+  results.screen = 'pcrhome'; O.seen[s] = 1; pcrTeamMenu = false;
+  if (s === 2 && O.up && !pcr.deal && !O.gone && !O.signed) pcrDealMake();
+  if (s === 3 && pcr.req && pcr.req.late) { if (pcr.req.k === 'pos' && O.pick.g.indexOf(pcr.req.g) < 0) O.pick.g.push(pcr.req.g); pcr.req = null; }   // (a request that waited past the deadline is on the card)
+  if (s === 4 && O.mkt) { pcrPop = { k: 'fa', offers: O.mkt, tryout: O.mkt.every(o => o.tryout), take: true }; return; }
+  pcrPop = { k: 'off', s };
+}
+const pcrOffBest = O => O.offers.reduce((m, o) => !m || o.pay > m.pay ? o : m, null);
+const pcrOffAskP = () => { const W = PCR.off.wish; return Math.max(0, Math.min(1, W.odds * (W.trustW * pcr.trust / 100 + (1 - W.trustW) * pcrLev(null)))); };
+function pcrOffRelP(O) {   // the odds his team lets him go: leverage up, his value to them down, a real offer or an ignored ask up; past sure leverage they nearly always do
+  const R = PCR.off.rel, me = pcrMe(), lev = pcrLev(null); if (!me) return 0;
+  const v = (startersOf(season.team).has(me) ? R.vStart : 0) + (pcrPay() < pcrFairPay() ? R.vCheap : 0) + ((me.age || 25) <= R.young ? R.vYoung : 0);
+  let p = R.base + R.lev * lev - v + (O.offers.length ? R.offer : 0) + (O.ign ? R.ign : 0);
+  if (lev >= R.sure) p = Math.max(p, R.sureP);
+  return Math.max(R.min, Math.min(R.max, p));
+}
+const pcrOffMkt = O => pcrLev(null) < PCR.off.thr.weak ? 'TRYOUTS ONLY' : O.offers.length ? `${O.offers.length} TEAM${O.offers.length > 1 ? 'S' : ''} WOULD HONOR AN OFFER` : 'TEAMS WOULD BID LOW';
+const pcrOffFas = () => FA_POOL.filter(q => pcrPos().wish.indexOf(q.group) >= 0).sort((a, b) => b.stars - a.stars).slice(0, 5);   // (the REQUESTS card's named free agents: the best at the spots he may ask for)
+const pcrNick = k => (NFL[k] ? NFL[k].nick : k).toUpperCase();
+function pcrOffText(P) {
+  const O = pcrOffLive(); if (!O) return ['', ''];
+  if (P.k === 'offFa') return ['NAME A FREE AGENT', pcrOffFas().length ? 'Who should they sign?' : 'Nobody out there'];
+  if (P.k === 'offRel') return ['DEMAND A RELEASE?', pcrOffMkt(O)];
+  if (P.s === 1) return ['THE PHONE', O.offers.length ? (O.up ? 'Teams want you. Hear your team next' : 'Only a trade or a release frees you') : 'A quiet phone this year'];
+  if (P.s === 2) { const d = pcr.deal; if (!O.up) return ['EXTEND YOUR DEAL?', 'Lock in more years now'];
+    return ['YOUR DEAL IS UP', d ? `${pcrNick(season.team)}: ${d.pay}¤ A GAME FOR ${yrWord(d.yrs)}` : O.offers.length ? 'Your team pulled its offer' : 'Nobody is left. Try out']; }
+  if (P.s === 3) { const k = O.pick; return ['ASK FOR HELP', k.fa ? `Sign ${(FA_POOL.find(q => q.name === k.fa) || { short: k.fa }).short}` : k.g.length ? `Help at ${k.g.join(', ')}` : `Pick up to ${PCR.off.askN} spots or one free agent`]; }
+  if (P.s === 4) return ['STAY OR GO?', 'One ask this offseason'];
+  return ['', ''];
+}
+function pcrOffLabels(P) {
+  const O = pcrOffLive(); if (!O) return ['OK'];
+  if (P.k === 'offFa') return pcrOffFas().map(q => `${q.short}\n${q.group} ${q.stars}★`).concat(['BACK']);
+  if (P.k === 'offRel') return ['DEMAND IT', 'BACK'];
+  if (P.s === 1) return ['OK'];
+  if (P.s === 2) { if (!O.up) return ['TALK IT OVER', 'NOT NOW']; const L = [];
+    if (pcr.deal) { L.push('SIGN', 'TALK IT OVER'); if (!O.sh && pcrOffBest(O)) L.push('SHOW THEM THE OFFER'); }
+    if (O.offers.length) L.push('TAKE ANOTHER OFFER');
+    if (!O.tm && (pcr.deal || O.offers.length)) L.push('TEST THE MARKET');
+    return L.length ? L : ['TRYOUTS']; }
+  if (P.s === 3) return pcrPos().wish.concat(['FREE AGENT', 'SEND', 'SKIP']);
+  if (P.s === 4) return ['STAY', 'DEMAND A TRADE', 'DEMAND A RELEASE'];
+  return ['OK'];
+}
+function pcrOffBtn(P, i, n) {   // the REQUESTS card: the spots in one row, the rest under them; every other card one row
+  const R = PCR.homeUi.popOff, b = PCR_POPB[Math.min(i, PCR_POPB.length - 1)], gap = 14; b.wrap = P.k === 'off' || P.k === 'offRel' ? 2 : 0;   // (two lines for a long label; the free agents' labels carry their own line break)
+  if (P.k === 'off' && P.s === 3) { const g = pcrPos().wish.length, top = i < g, m = top ? g : n - g, j = top ? i : i - g, w = (R.w - 40 - (m - 1) * gap) / m;
+    b.x = R.x + 20 + j * (w + gap); b.y = R.y + R.h - (top ? 166 : 84); b.w = w; b.h = 64; return b; }
+  const w = (R.w - 40 - (n - 1) * gap) / n; b.x = R.x + 20 + i * (w + gap); b.y = R.y + R.h - 84; b.w = w; b.h = 64; return b;
+}
+const pcrOffSel = (P, i) => { const O = pcrOffLive(); return !!O && P.k === 'off' && P.s === 3 && ((i < pcrPos().wish.length && O.pick.g.indexOf(pcrPos().wish[i]) >= 0) || (i === pcrPos().wish.length && !!O.pick.fa)); };
+function pcrOffSlip(o, x, y, w, h, terms) {   // an offer's paper slip: the logo, the team, the role, the pay and years (terms false = interest only)
+  ctx.save(); ctx.fillStyle = 'rgba(40,25,5,0.2)'; ctx.fillRect(x + 4, y + 5, w, h); ctx.fillStyle = '#fffdf4'; ctx.fillRect(x, y, w, h); ctx.strokeStyle = RES.line; ctx.lineWidth = 1.5; ctx.strokeRect(x, y, w, h);
+  const k = terms ? o.team : o; drawLogo(k, x + w / 2, y + (terms ? 34 : h / 2 - 8), terms ? 44 : 34);
+  ctx.fillStyle = RES.line; ctx.textAlign = 'center'; ctx.textBaseline = 'middle';
+  if (!terms) { uiText(pcrNick(k), x + w / 2, y + h - 14, w - 8, 16, 13, 1); ctx.restore(); return; }
+  uiText(pcrNick(k), x + w / 2, y + 70, w - 10, 20, 16, 1); ctx.fillStyle = RES.dim; uiText(o.role, x + w / 2, y + 92, w - 10, 18, 15, 1);
+  ctx.fillStyle = RES.line; uiText(`${o.pay}¤ A GAME`, x + w / 2, y + 114, w - 10, 20, 17, 1); uiText(yrWord(o.yrs), x + w / 2, y + 134, w - 10, 18, 15, 1);
+  ctx.restore();
+}
+function pcrOffDraw(P) {   // the card's own art under its two lines: offer slips, the odds as pencil bars
+  const O = pcrOffLive(), R = PCR.homeUi.popOff, S = R.slip; if (!O) return;
+  const bar = (lab, v, y) => { ctx.fillStyle = RES.dim; ctx.textAlign = 'left'; ctx.textBaseline = 'middle'; uiText(lab, R.x + 40, y + 9, 230, 22, 16, 1); pencilBar(R.x + 280, y, R.w - 320, 18, v, v >= 0.6 ? 'green' : v >= 0.3 ? 'yellow' : 'red', 16, 6); };
+  if (P.k === 'offRel') { bar('THEY LET YOU GO', pcrOffRelP(O), R.y + 160); return; }
+  if (P.k !== 'off') return;
+  if (P.s === 1) { const n = O.offers.length, x0 = R.x + (R.w - (n * S.w + (n - 1) * S.gap)) / 2;
+    O.offers.forEach((o, i) => pcrOffSlip(o, x0 + i * (S.w + S.gap), R.y + S.y - 96, S.w, S.h, true));
+    const m = O.interest.length, iw = 120, ix = R.x + (R.w - (m * iw + (m - 1) * S.gap)) / 2;
+    if (m) { ctx.fillStyle = RES.dim; ctx.textAlign = 'center'; uiText('WOULD TRADE FOR YOU', R.x + R.w / 2, R.y + S.y + 72, 400, 18, 15, 1); }
+    O.interest.forEach((k, i) => pcrOffSlip(k, ix + i * (iw + S.gap), R.y + S.y + 88, iw, 76, false)); return; }
+  if (P.s === 2 && O.up) { const b = pcrOffBest(O); if (b) { ctx.fillStyle = RES.dim; ctx.textAlign = 'center'; uiText('BEST OTHER OFFER', R.x + R.w / 2, R.y + S.y - 112, 300, 18, 15, 1); pcrOffSlip(b, R.x + (R.w - S.w) / 2, R.y + S.y - 96, S.w, S.h, true); } return; }
+  if (P.s === 3) { bar('THEY LISTEN', pcrOffAskP(), R.y + 160); return; }
+  if (P.s === 4) { bar('A RELEASE', pcrOffRelP(O), R.y + 160); ctx.fillStyle = RES.dim; ctx.textAlign = 'center'; uiText(pcrOffMkt(O), R.x + R.w / 2, R.y + 214, R.w - 80, 20, 17, 1); }
+}
+function pcrOffTrade(O, forced) {   // DEMAND A TRADE: one answer. Yes = a team with a real offer first, then one that showed interest (a no-trade clause keeps its rule)
+  const D = PCR.off.demand, C = PCR.off.chain, t0 = season.team;
+  if (forced || Math.random() < D.shop + pcrLev(null) * D.shopLev + O.ign * C.ignK) {
+    pcr.td = { wish: (O.offers.length ? O.offers.map(o => o.team) : O.interest).filter(k => ROSTER[k] && !pcrBanned(k)) }; pcrTdTrade(); pcr.td = null;
+    if (season.team !== t0) { O.offers = O.offers.filter(o => o.team !== season.team); pcrPostAdd(`${NFL[t0].nick} Trade ${pcrMe().short}`, 'He asked out. They found a deal.'); return ['TRADED', `Welcome to the ${pcrNick(season.team)}`]; }
+    return ['NO DEAL', 'Nobody would trade for you']; }
+  pcrTrust(-C.noT); pcrPostAdd(`${NFL[t0].nick} Keep ${pcrMe().short}`, 'His trade demand was turned down.'); pcrNews('TRADE DEMAND: THEY SAID NO');
+  return ['THEY SAID NO', 'You stay put this year'];
+}
+function pcrOffRelease(O) {   // DEMAND A RELEASE: granted = his deal and unpaid bonus are gone, that team is closed, fans drop, he picks from his market; refused = a trade, or a flat no
+  const R = PCR.off.rel, me = pcrMe(), old = season.team;
+  if (Math.random() < pcrOffRelP(O)) {
+    pcr.deal = null; pcr.bonus0 = 0; pcr.ntc = false; me.years = 1; delete me.signed;
+    (pcr.ban || (pcr.ban = {}))[old] = LEAGUE.year + R.banYrs; (pcr.exT || (pcr.exT = [])).push(old);
+    LEAGUE.fans = Math.max(0, (LEAGUE.fans ?? 0.4) - R.fans);
+    const weak = pcrLev(null) < PCR.off.thr.weak, keep = weak ? [] : O.offers.filter(o => !pcrBanned(o.team));
+    O.mkt = weak ? pcrOfferList(PCR.off.fa, true) : keep.concat(pcrOfferList(Math.max(1, PCR.off.fa[0] - keep.length), false, R.payK, keep.map(o => o.team)));
+    pcrPostAdd(`${NFL[old].nick} Release ${me.short}`, 'He asked to go. They let him.'); pcrNews('RELEASED: YOU ARE A FREE AGENT');
+    pcrPop = { k: 'fa', offers: O.mkt, tryout: weak, take: true }; autosaveSoon(); return;
+  }
+  if (Math.random() < R.trade) { pcrNews("WE'LL TRADE YOU, WE WON'T GIVE YOU AWAY"); const t = pcrOffTrade(O, true); pcrOffAdv(O); pcrPop = { k: 'reqRes', t: [t[0], "We'll trade you, we won't give you away"] }; return; }
+  pcrTrust(-R.noT); pcrPostAdd(`${NFL[old].nick} Refuse ${me.short}`, 'His release demand was turned down.'); pcrNews('RELEASE DEMAND: THEY SAID NO');
+  pcrOffAdv(O); pcrPop = { k: 'reqRes', t: ['THEY SAID NO', 'You are going nowhere'] };
+}
+function pcrOffClick(P, i) {   // (pcrPopClick: the card is closed before this; a choice that keeps it reopens it)
+  const O = pcrOffLive(); if (!O) return;
+  const lab = (P.k === 'off' || P.k === 'offFa' || P.k === 'offRel' ? pcrOffLabels(P) : [])[i];
+  if (P.k === 'offFa') { if (lab !== 'BACK') { const q = pcrOffFas()[i]; if (q) { O.pick.fa = q.name; O.pick.g = []; } } pcrPop = { k: 'off', s: 3 }; return; }
+  if (P.k === 'offRel') { if (lab === 'DEMAND IT') { O.out = 'rel'; pcrOffRelease(O); } else pcrPop = { k: 'off', s: 4 }; return; }
+  if (P.s === 1) { pcrOffAdv(O); return; }
+  if (P.s === 2) {
+    if (lab === 'NOT NOW') { pcrOffAdv(O); return; }
+    if (lab === 'TALK IT OVER') { pcrDealTalk(O.up ? pcr.deal : null); return; }
+    if (lab === 'SIGN') { const d = pcr.deal; pcrDealDone(season.team, { pay: d.pay, yrs: d.yrs, bonus: d.bonus || 0 }, [], d.inc, 'new'); return; }
+    if (lab === 'SHOW THEM THE OFFER') { const b = pcrOffBest(O), d = pcr.deal, C = PCR.off.chain; O.sh = 1; pcrTrust(-C.showT);
+      const up = b && b.pay > d.pay ? Math.max(1, Math.round((b.pay - d.pay) * C.showK)) : 0; d.pay += up; showTopCallout(up ? `THEY CAME UP ${up}¤` : 'THEY WILL NOT MOVE'); pcrPop = P; autosaveSoon(); return; }
+    if (lab === 'TAKE ANOTHER OFFER') { pcrPop = { k: 'fa', offers: O.offers, tryout: false, take: true }; return; }
+    if (lab === 'TEST THE MARKET') { O.tm = 1; if (pcr.deal && Math.random() < PCR.off.chain.gone * (1 - pcrLev(null))) { pcr.deal = null; O.gone = 1; }
+      O.offers = pcrOfferList(PCR.off.fa); showTopCallout(O.gone ? 'YOUR TEAM MOVED ON' : 'THE MARKET ANSWERED'); pcrPop = P; autosaveSoon(); return; }
+    if (lab === 'TRYOUTS') { pcrFaOffers(true); return; }
+    return;
+  }
+  if (P.s === 3) { const W = pcrPos().wish;
+    if (i < W.length) { const g = W[i], k = O.pick.g.indexOf(g); O.pick.fa = null; if (k >= 0) O.pick.g.splice(k, 1); else if (O.pick.g.length < PCR.off.askN) O.pick.g.push(g); else pcrSnd('locked'); pcrPop = P; return; }
+    if (lab === 'FREE AGENT') { pcrPop = { k: 'offFa' }; return; }
+    if (lab === 'SEND' && (O.pick.fa || O.pick.g.length)) { const pk = pcrOffAskP(), n = O.pick.fa ? 1 : O.pick.g.length;
+      O.ask = { g: O.pick.fa ? [] : O.pick.g.slice(), fa: O.pick.fa, yes: [] };
+      for (let j = 0; j < n; j++) { const y = Math.random() < pk; O.ask.yes.push(y); if (y) pcr.levN = (pcr.levN || 0) - PCR.off.askLev; else O.ign++; }
+      pcrNews('YOUR REQUESTS ARE IN'); }
+    pcrOffAdv(O); return;
+  }
+  if (P.s === 4) {
+    if (lab === 'STAY') { O.out = 'stay'; pcrTrust(PCR.off.chain.stayT); pcrOffAdv(O); return; }
+    if (lab === 'DEMAND A TRADE') { O.out = 'trade'; const t = pcrOffTrade(O, false); pcrOffAdv(O); pcrPop = { k: 'reqRes', t }; return; }
+    if (lab === 'DEMAND A RELEASE') pcrPop = { k: 'offRel' };
+  }
+}
+function pcrOffAnswer(next) {   // (draftFinish) the REQUESTS answer comes back as a card, then the new season
+  const O = pcrOffLive(), A = O && O.askRes; if (!A || !A.length) { next(); return; }
+  const W = { signed: e => `SIGNED ${e.who}`, drafted: e => `${e.w}: DRAFTED ONE`, room: e => `${e.w}: NO ROOM`, ign: e => `${e.w}: THEY IGNORED YOU` };
+  offPopShow({ title: 'YOUR REQUESTS', lines: A.map(e => W[e.r](e)), btns: [{ label: 'OK', green: true, on: next }] });
+}
+function pcrOffStrip() {   // the step strip across the panel's top: pencil boxes, the step on lit, done ones ticked, skipped ones grey
+  const O = pcr.off && pcr.off.yr === LEAGUE.year ? pcr.off : null, at = O ? O.step : 0, U = PCR.homeUi;
+  for (let i = 0; i < PCR_OFF_S.length; i++) { const b = U.offS(i), dn = !!(O && O.done[i]) && i !== at, sk = !!(O && O.skip[i]);
+    if (i === at) { ctx.fillStyle = '#ffe58a'; ctx.fillRect(b.x, b.y, b.w, b.h); }
+    ctx.strokeStyle = sk ? MENU_LOCK_GREY : RES.line; ctx.lineWidth = i === at ? 2.5 : 1.6; ctx.setLineDash(dn || i === at ? [] : [5, 4]); ctx.strokeRect(b.x, b.y, b.w, b.h); ctx.setLineDash([]);
+    ctx.fillStyle = sk ? MENU_LOCK_GREY : i === at || dn ? RES.line : RES.dim; ctx.textAlign = 'center'; ctx.textBaseline = 'middle'; uiText(PCR_OFF_S[i], b.x + b.w / 2 - (dn && !sk ? 8 : 0), b.y + b.h / 2, b.w - (dn && !sk ? 22 : 8), b.h - 6, 13, 1);
+    if (dn && !sk) checkBox(b.x + b.w - 18, b.y + b.h / 2, 14, true, '#2e7d32'); }
+}
+function pcrOffStripClick(p) {   // a box of a step reached reopens its card (AWARDS and DRAFT have none)
+  const O = pcrOffLive(); if (!O) return false;
+  for (let i = 1; i < 5; i++) if (inBtn(p, PCR.homeUi.offS(i))) { if (i <= O.step && !O.skip[i]) { pcrSnd('folder'); pcrOffCard(i); } else pcrSnd('locked'); return true; }
+  return false;
 }
 
 // --- player career: leverage (what he has done: his numbers, wins in his starts, how hard he is to replace, his deal, awards, fans)
@@ -4083,7 +4598,6 @@ function pcrReqText(P) {   // the card's two lines for each state (P = the card)
     if (q.stage === 'ask') return ['REQUEST SENT', `${q.k === 'man' ? 'Trade for' : 'Help at'} ${w}. Answer next week`];
     if (q.stage === 'maybe') return ['THEY PROMISED', `A deal for ${w} by week ${q.by}`];
     return ['THEY SAID NO', q.acted === season.week ? 'Your move is made this week' : 'Push harder, or wait']; }
-  if (season.offseason) return ['REQUEST A TRADE', 'Use the wishlist in the offseason'];
   if (pcrReqWait()) return ['ASK AGAIN SOON', `Wait ${pcrReqWait()} more week${pcrReqWait() > 1 ? 's' : ''}`];
   if (!P.step) return ['REQUEST A TRADE', pcr.trust < R.posT ? 'More coach trust opens requests' : pcr.trust < R.manT ? 'More coach trust lets you name a player' : 'What does the team need?'];
   if (P.step === 'g') return [P.kind === 'man' ? 'NAME A PLAYER' : 'HELP AT A SPOT', 'Pick the spot'];
@@ -4092,12 +4606,12 @@ function pcrReqText(P) {   // the card's two lines for each state (P = the card)
 function pcrReqLabels(P) {
   const q = pcr.req;
   if (q) return q.stage === 'no' && !q.late && q.acted !== season.week ? PCR_ESC_L.concat(['WAIT']) : ['OK'];
-  if (season.offseason || pcrReqWait()) return ['OK'];
+  if (pcrReqWait()) return ['OK'];
   if (!P.step) return ['HELP AT A SPOT', 'A NAMED PLAYER', 'NEVER MIND'];
   if (P.step === 'g') return pcrReqGroups().concat(['BACK']);
   return pcrReqList(P.g).map(c => `${c.p.short || c.p.name}\n${NFL[c.k] ? NFL[c.k].abbr || c.k : c.k} ${c.p.stars}★`).concat(['BACK']);
 }
-const pcrReqLock = i => !!pcrPop && pcrPop.k === 'req' && !pcr.req && !season.offseason && !pcrReqWait() && !pcrPop.step && ((i === 0 && pcr.trust < PCR.off.req.posT) || (i === 1 && pcr.trust < PCR.off.req.manT));
+const pcrReqLock = i => !!pcrPop && pcrPop.k === 'req' && !pcr.req && !pcrReqWait() && !pcrPop.step && ((i === 0 && pcr.trust < PCR.off.req.posT) || (i === 1 && pcr.trust < PCR.off.req.manT));
 function pcrReqClick(P, i) {   // (pcrHomeClick, the card is closed before this: reopened for every step)
   const L = pcrReqLabels(P), lab = L[i], q = pcr.req; if (lab === 'OK' || lab === 'WAIT' || lab === 'NEVER MIND') return;
   if (q) { const e = PCR_ESC_L.indexOf(lab); if (e >= 0) pcrEsc(q, PCR_ESC[e]); return; }
@@ -4174,7 +4688,7 @@ function pcrPtStart(p) {
   if (!pcrMain('ROUTE')) return T.start || 30;
   const ty = pcrQbType(p); return ty.rook && LEAGUE.year === pcr.yr0 ? ty.rook : ty.start;
 }
-function pcrPtGet(name, p) { const c = pcr.chem; return c && c[name] != null ? c[name] : pcrPtStart(p || (name === 'OL' ? 'OL' : (findPlayer(name) || {}).p)); }
+function pcrPtGet(name, p) { if (pcr.col) return 100; const c = pcr.chem; return c && c[name] != null ? c[name] : pcrPtStart(p || (name === 'OL' ? 'OL' : (findPlayer(name) || {}).p)); }   // (a college key drive: his QB / receivers trust him all the way)
 function pcrPtLv(v) { const C = PCR_PT[pcrPtK()].lv; let l = 0; for (let i = 1; i < C.length; i++) if (v >= C[i]) l = i; return l; }
 function pcrChemAdd(p, d, game) {   // that man's trust in him moves (REPS in full; a game's marks capped a game, at his QB type's rates)
   if (!p || !d || !pcr) return;
@@ -4384,7 +4898,8 @@ function pcrColPracI(C) {   // the PRACTICE due before this key drive (0-2), or 
 }
 const pcrColPrac = C => pcrColPracI(C) >= 0;   // (this step is PRACTICE: never a key drive, no SIM, no skip)
 function pcrColFix(C) { if (C.pr == null) C.pr = C.st >= 2 ? 1 : 0; if (C.st === 1) C.st = 2; }   // (stay is followed by key drive 1's slot; a save from the one-practice prologue: st 1 = PRACTICE 1 still to come, past it = PRACTICE 1 done)
-const pcrSkipOn = C => !C.tryouts && !pcrColPrac(C) && !pcrDraftStep(C) && !(pcrAskOn(C) && C.ans);   // (never on the forced first key drive)
+const pcrAcctTaught = () => { for (const k in PCR.pos) if (pcrTutDone(k)) return true; return false; };   // (an account that finished a Career tutorial: SKIP TO DRAFT is offered; the first Career plays it all)
+const pcrSkipOn = C => pcrAcctTaught() && !C.tryouts && !pcrColPrac(C) && !pcrDraftStep(C) && !(pcrAskOn(C) && C.ans);   // (never on the forced first key drive)
 // --- player career: college schools (a frozen copy of Paper Passer College's default-seed schools: city, nick, monogram, two colours, pennant shape)
 const PCR_SCHOOLS = {
   UTAM: { city: 'UNIVERSITY OF TAMARBROOK', nick: 'RIPTIDES', mono: 'UT', col: ['#9e1b32', '#ffffff'], pen: 'swallowtail' },
@@ -4466,7 +4981,7 @@ function pcrColMe(me) {   // his college copy: attributes x PCR.college.boost (c
 function pcrColDrive() {
   const F = pcrForm, C = F.col, S = pcrColSit(C.st), ks = Object.keys(WS_STOCK.nfl), a = ks[0], b = ks[1];
   pcrCol = { keep: { you: MATCH.you, opp: MATCH.opp, youKit: MATCH.youKit, oppKit: MATCH.oppKit, home: MATCH.home, team: season.team, kr: krTags[a] }, b0: S.us, to: false, touch: false };
-  exhibition = { from: 'pcrcollege', diff: 'NORMAL', pcrCol: true, saved: { you: MATCH.you, opp: MATCH.opp, youKit: MATCH.youKit, oppKit: MATCH.oppKit, home: MATCH.home } };
+  exhibition = { from: 'pcrcollege', diff: 'EASY', dD: PCR.college.diffD, pcrCol: true, saved: { you: MATCH.you, opp: MATCH.opp, youKit: MATCH.youKit, oppKit: MATCH.oppKit, home: MATCH.home } };
   exhibition.wx = wxCode(wxRoll(pcrClimate(C.school), 9));   // (one fall roll for his school's climate: wxNewGame plays it as picked weather)
   pstExhibitionOn();   // (the drive's stat lines go to a throwaway book, as a scrimmage's do)
   wsGuestOn(a, pcrColTeam(C.school, a, pcrColMe(F.me))); wsGuestOn(b, pcrColTeam(pcrColOpp(C), b, null));
@@ -4489,7 +5004,11 @@ function pcrColTick() {   // (top of the Career ticks: true = the drive just end
   if (PCR_TUT.live && !PCR_TUT.fin && pcrTutRespotDue()) { pcrTutDead(); return false; }   // (PRACTICE cannot end before its reps do: the play is over, the next rep or this one again)
   if (X.prac && PCR_TUT.fin && (state === 'pre' || (state === 'done' && playSettled()))) { pcrColEnd(); return true; }   // (its last lesson passed: PRACTICE is over at the dead ball)
   if ((runner && pcrMineP(runner)) || (playCatcher && pcrMineP(playCatcher)) || (pcrMain('THROW') && state !== 'pre')) X.touch = true;
-  if ((state === 'done' && playSettled() && (game.blue !== X.b0 || X.to)) || state === 'kickoff' || game.over) { pcrColEnd(); return true; }
+  if (state === 'done' && playSettled() && (game.blue !== X.b0 || X.to)) {   // (the drive is over only once it has fully played out: the return run back, the celebration done, a beat to see it)
+    if (X.endT == null) X.endT = clock;
+    if (!celebBusy() && clock - X.endT >= PCR.college.endS) { pcrColEnd(); return true; }
+    return false; }
+  if (state === 'kickoff' || game.over) { pcrColEnd(); return true; }
   return false;
 }
 function pcrColEnd() {   // the drive is over: its result moves his stock, everything borrowed goes back, back to the college page
@@ -4523,7 +5042,7 @@ function pcrColTitle() {
   if (pcrColPrac(C)) return ['PRACTICE ' + (pcrColPracI(C) + 1), 'Learn it here. Nothing counts.'];
   if (C.st <= G) { const S = pcrColSit(C.st); return [`KEY DRIVE ${C.st - 1} OF ${G - 1}: ${S.us < S.them ? 'DOWN ' + (S.them - S.us) : 'TIED'}, ${Math.floor(S.secs / 60)}:${String(S.secs % 60).padStart(2, '0')} LEFT`, C.line || `Own ${S.yd} vs ${pcrSchool(pcrColOpp(C)).nick}`]; }
   if (pcrAskOn(C)) return ['PRESS INTERVIEW', pcrAsk(C).q];
-  return [C.qs.length ? 'PRESS INTERVIEW' : 'DRAFT NIGHT', C.line || 'Your phone is face up on the table'];   // (the interview's verdict under its title; DRAFT NIGHT is the button)
+  return [C.qs.length ? 'PRESS INTERVIEW' : 'DRAFT NIGHT', C.qs.length ? 'The scouts want to hear from you' : 'Your phone is face up on the table'];   // (each stage its own line: the last key drive's line stays with the drives)
 }
 function pcrColPick(i) {
   const F = pcrForm, C = F.col, K = PCR.college, G = K.games;
@@ -4663,24 +5182,24 @@ function pcrReact(kind, ra, now) {   // the crowd's pencil reaction (bottom left
   }
 }
 // --- player career: the combine (after the last key drive, before the first podium question): a clipboard scorecard of events and position drills, each PLAY or SIM
-// F.col.cb = { ev: { id: { v, g, sim } }, pos: { id: grade }, rv: { name, ev: { id: v } } (a made-up rival at his position), done, pot (the attribute a great showing
+// F.col.cb = { ev: { id: { v, g, sim } }, pos: { id: grade }, done, pot (the attribute a great showing
 // lifts one step: applied in pcrStartTeam) }. Made when the last key drive ends (pcrColLine); a save past the drives without it skips the combine. His attributes
 // set an event's range (PCR.combine.rng), his play picks the spot (q 0..1; SIM = the middle); g = his number against his position, moving draft stock by its weight.
 // The dash, 3-cone, shuttle and the WR GAUNTLET run on the practice drill runner (PRAC_DRILLS unit 'car', self-stepped by pcbFieldTick), isolated like any drill;
 // the weigh-in, bench, vertical and broad jump are played on this page with his own figure (PCB = the live one).
-const PCR_COMB_POS = { QB: ['rings', 'onrun', 'pocket'], WR: ['routes', 'toetap', 'wrgaunt'], DB: ['wrgaunt', 'cbcone'],   // (a defensive back: the gauntlet of catches, the backpedal W through the cones)
+const PCR_COMB_POS = { QB: ['rings', 'onrun'], WR: ['routes', 'toetap', 'wrgaunt'], DB: ['wrgaunt', 'cbcone'],   // (a defensive back: the gauntlet of catches, the backpedal W through the cones)
   RB: ['gauntlet', 'rbblitz', 'bags'],   // (rbblitz = BLITZ PICKUP as the back, bags = weave, jump cut and hurdle a row of bags, then burst: ids for the RB career job, no drill yet)
   DL: ['duel'], CB: ['lockdown', 'pick'], S: ['lockdown', 'pick'], LB: ['angle'], K: ['ladder'], P: ['coffin'], KR: ['return'] };
 const PCB_FIELD_EV = { forty: 'cb40', cone: 'cbcone', shuttle: 'cbshuttle' };   // (field events: their drill-runner ids)
 const pcbOn = C => !!C && !!C.cb && !C.cb.done && !C.tryouts;
 let PCB = null, PCB_RUN = null;   // (the page event being played; the field event / drill on the runner: { id, drill })
 const PCB_AT = {};   // (id -> uiNow when its number landed: the pencil writes it in)
+const pcbBareField = () => !!PCB_RUN;   // (07 the field bake: a combine event or drill on the field = plain black end zones, no name or logo)
+const PCB_EZ = '#151515';
+const PCB_REF = { spd: 8, str: 8, agi: 8 };   // (an average body: the pace a field event is tuned for)
 function pcbRound(id, v) { return id === 'bench' || id === 'broad' ? Math.round(v) : id === 'vert' ? Math.round(v * 2) / 2 : Math.round(v * 100) / 100; }
-function pcbNew(F) {   // (the rival's numbers: his position's mean give or take, rolled once)
-  const r = genRookie(pcrG(F), 0.5, 0, new Set([F.me.name])), M = PCR.combine.pos[F.pos] || PCR.combine.pos.WR, ev = {}, B = BODY_AVG[pcrG(F)] || { ht: 74, wt: 210 };
-  for (const id in M) ev[id] = pcbRound(id, M[id][0] + M[id][1] * (Math.random() + Math.random() - 1) * 1.2);
-  ev.weigh = [Math.round(B.ht + Math.random() * 3 - 1.5), Math.round(B.wt + Math.random() * 16 - 8)];
-  return { ev: {}, pos: {}, rv: { name: r.name, ev }, done: false, pot: null };
+function pcbNew(F) {   // a fresh scorecard: the weigh-in is read off his body, nothing to play
+  return { ev: { weigh: { v: [F.me.ht, F.me.wt], g: 0, sim: false } }, pos: {}, done: false, pot: null };
 }
 function pcbVal(id, q, me) {
   const [c, h, lo] = PCR.combine.rng[id](me.raw), worst = lo ? c + h : c - h, best = lo ? c - h : c + h;
@@ -4696,10 +5215,10 @@ function pcbFmt(id, v) {
   if (id === 'broad') return `${Math.floor(v / 12)} FT ${v % 12}`;
   return v.toFixed(2);
 }
-function pcbLand(id, q, sim) {   // an event's number lands on the scorecard: draft stock moves by how it compares
+function pcbLand(id, q, sim, v0) {   // an event's number lands on the scorecard: draft stock moves by how it compares
   const F = pcrForm, C = F.col.cb, me = F.me;
   if (id === 'weigh') C.ev.weigh = { v: [me.ht, me.wt], g: 0, sim: !!sim };
-  else { const v = pcbVal(id, q, me), g = pcbG(id, v, F.pos); C.ev[id] = { v, g, sim: !!sim }; F.stock += PCR.combine.stock * pcbPosK(F.pos, id)[2] * g; }
+  else { const v = v0 != null ? v0 : pcbVal(id, q, me), g = pcbG(id, v, F.pos); C.ev[id] = { v, g, sim: !!sim }; F.stock += PCR.combine.stock * pcbPosK(F.pos, id)[2] * g; }
   PCB_AT[id] = uiNow(); pcrSnd('pencil'); autosaveSoon(true);
 }
 function pcbDrillLand(id, grade, sim) { const F = pcrForm, C = F.col.cb; C.pos[id] = grade; if (sim) C.posSim = true; F.stock += PCR.combine.drill[grade] || 0; PCB_AT[id] = uiNow(); pcrSnd('pencil'); autosaveSoon(true); }
@@ -4736,15 +5255,27 @@ function pcbRun(id, drill) {   // PLAY on the field: his copy on his own team's 
   PCB_RUN = { id, drill: !!drill }; pcr = pcbStandIn(F);
   if (!pracDrillBegin('off', 'quick', [d], null, true, () => { const k = exhibition.saved.you; wsGuestOn(k, pcrColTeam(F.col.school, k, Object.assign({}, F.me))); })) { PCB_RUN = null; pcr = null; }
 }
+function pcbDrillTrim(d) {   // (12's drill setup, every rep) a combine position drill: him, his QB or one receiver, no line; THROW ON THE RUN keeps one free rusher off the edge
+  if (!PCB_RUN || !PCB_RUN.drill || !oo) return;
+  const hero = pcrMineB(); let keep = hero && hero !== qb ? hero : null;
+  for (let i = 0; i < recs.length; i++) { const r = recs[i]; if (!keep && oo.bench.indexOf(r) < 0) { keep = r; continue; } if (r !== keep && oo.bench.indexOf(r) < 0) oo.bench.push(r); }
+  if (rb !== keep && oo.bench.indexOf(rb) < 0) oo.bench.push(rb);
+  for (let i = 0; i < ols.length; i++) if (oo.bench.indexOf(ols[i]) < 0) oo.bench.push(ols[i]);
+  if (d.id === 'onrun' && dl[0]) { const k = oo.bench.indexOf(dl[0]); if (k >= 0) oo.bench.splice(k, 1); dl[0].blitz = true; }
+  for (let i = 0; i < oo.bench.length; i++) { const p = oo.bench[i]; if (p === rb || recs.includes(p)) { p.route = null; p.path = []; if (p === rb) p.passBlock = true; else p.teBlock = true; } }   // (the men benched here run nothing: no route line, no ring)
+  ooPark();
+  if (PDR && PDR.rings) pdrRings(PDR);   // (one ring: the kept receiver's)
+  if (hero) { Object.assign(TEAMS.off, pcbKit(hero.look)); hero.cbKit = true; if (qb) qb.cbKit = true; if (keep) keep.cbKit = true; }   // (combine clothes in the drills too: no pads, no helmets; the team's kit comes back with the next game's kits)
+}
 function pcbDrillDone(P, grade) {   // (pcrDrillDone while PCB_RUN: back on the scorecard)
   const R = PCB_RUN; PCB_RUN = null; pcr = null; results.screen = 'pcrcombine';
   if (!R || !pcrForm || !pcrForm.col || !pcrForm.col.cb) return;
   if (R.drill) pcbDrillLand(R.id, grade, false);
   else if (P.cbQ == null) pcbLand(R.id, 0.5, true);   // (left before the end: counted as a sim)
-  else pcbLand(R.id, P.cbQ, false);
+  else pcbLand(R.id, P.cbQ, false, P.cbV);   // (a timed event: the time on its clock, never a number from his ratings)
 }
 // the page: a clipboard on wood. Columns: event, his number, arrows, the scout's word, the rival's number, PLAY / SIM
-const PCB_UI = { clip: { x: 220, y: 18, w: 820, h: 684 }, row0: 176, rowH: 46, cols: { name: 266, you: 522, arr: 594, note: 666, rv: 806 } };
+const PCB_UI = { clip: { x: 220, y: 18, w: 820, h: 684 }, row0: 176, rowH: 46, cols: { name: 266, you: 522, arr: 594, note: 666 } };
 const PCB_PLAY = pcrRects(i => ({ x: 856, y: PCB_UI.row0 + i * PCB_UI.rowH - 20, w: 66, h: 40 })), PCB_SIM = pcrRects(i => ({ x: 928, y: PCB_UI.row0 + i * PCB_UI.rowH - 20, w: 64, h: 40 }));
 const PCB_BG = { c: null, pad: -1, dk: null };
 function pcbBg() {   // (the wood, baked PAD-wide once a PAD / dark mode)
@@ -4753,6 +5284,15 @@ function pcbBg() {   // (the wood, baked PAD-wide once a PAD / dark mode)
     B.c = ctxBake(-PAD, 0, W + 2 * PAD, H, () => { ctx.fillStyle = '#b5844f'; ctx.fillRect(-PAD, 0, W + 2 * PAD, H); ctx.strokeStyle = 'rgba(80,45,15,0.25)'; ctx.lineWidth = 2;
       for (let k = 0; k < 26; k++) { const y = 12 + k * 28; ctx.beginPath(); ctx.moveTo(-PAD, y); ctx.bezierCurveTo(300, y + 10 * Math.sin(k), 900, y - 10 * Math.cos(k * 1.7), W + PAD, y + 4); ctx.stroke(); } }); }
   ctx.drawImage(B.c, B.c._x, B.c._y, B.c._w, B.c._h);
+}
+function pcbTurf(x, y, w, h) {   // the combine's page events stand on the real field: the game's own field draw (its cache) in a still shot by midfield, every camera global put back
+  const cx = camX, cy = camY, zm = zoom, pp = passPull, d0 = ctxDepth;
+  ctx.save(); ctx.beginPath(); ctx.rect(x, y, w, h); ctx.clip();
+  try {
+    camX = PCR.combine.stage.x * YL; camY = MID + PCR.combine.stage.y * YD; passPull = 1; zoom = PCR.combine.stage.z / (userZoom * (TOUCH ? TOUCH_ZOOM : 1));
+    ctx.translate(W / 2, viewCenterY()); const z = camZ(); ctx.scale(MIRROR * z, z); ctx.translate(-camX, -camY);
+    fieldScene = true; try { drawField(); } finally { fieldScene = false; }
+  } catch (e) { drawFail(e); } finally { while (ctxDepth > d0) ctx.restore(); camX = cx; camY = cy; zoom = zm; passPull = pp; }
 }
 function pcbClip(x, y, w, h) {   // the PHYSICALS clipboard: board, paper, the metal clip
   ctx.save(); ctx.fillStyle = 'rgba(40,25,5,0.35)'; ctx.fillRect(x + 6, y + 8, w, h);
@@ -4763,8 +5303,9 @@ function pcbClip(x, y, w, h) {   // the PHYSICALS clipboard: board, paper, the m
 }
 function pcrCombineDraw() {
   const F = pcrForm, C = F && F.col && F.col.cb; if (!C) { results.screen = F && F.col ? 'pcrcollege' : 'start'; return; }
-  uiModal(); pcbBg();
-  if (PCB) { pcbStageDraw(F); return; }
+  uiModal();
+  if (PCB) { pcbStageDraw(F); return; }   // (a page event stands on the field itself: no wood around it)
+  pcbBg();
   const U = PCB_UI, X = U.cols, B = U.clip, now = uiNow(), rows = pcbRows(F);
   pcbClip(B.x, B.y, B.w, B.h);
   ctx.fillStyle = RES.line; ctx.textAlign = 'center'; ctx.textBaseline = 'middle'; uiText('THE COMBINE', B.x + 250, 84, 360, 40, 32, 1);
@@ -4772,7 +5313,7 @@ function pcrCombineDraw() {
     ctx.fillStyle = 'rgba(0,0,0,0.1)'; ctx.fillRect(sx, sy, 240, 14); ctx.fillStyle = IN_GAME_PAPER.blue; ctx.fillRect(sx, sy, 240 * Math.max(0, Math.min(1, F.stock)), 14);
     ctx.fillStyle = RES.dim; ctx.textAlign = 'left'; uiText('DRAFT STOCK', sx, sy + 30, 240, 20, 15, 1); }
   ctx.fillStyle = RES.dim; ctx.textAlign = 'left'; uiText('EVENT', X.name, 134, 200, 20, 15, 1);
-  ctx.textAlign = 'center'; uiText('YOU', X.you, 134, 120, 20, 15, 1); uiText(String(C.rv.name).toUpperCase(), X.rv - 10, 134, 120, 20, 13, 1);
+  ctx.textAlign = 'center'; uiText('YOU', X.you, 134, 120, 20, 15, 1);
   ctx.strokeStyle = 'rgba(120,140,190,0.45)'; ctx.lineWidth = 1; ctx.beginPath(); ctx.moveTo(B.x + 30, 150); ctx.lineTo(B.x + B.w - 30, 150); ctx.stroke();
   let all = true;
   rows.forEach((r, i) => {
@@ -4782,7 +5323,6 @@ function pcrCombineDraw() {
     if (i === PCR.combine.ev.length) { ctx.strokeStyle = 'rgba(120,100,70,0.5)'; ctx.lineWidth = 2; ctx.beginPath(); ctx.moveTo(B.x + 30, y - U.rowH / 2); ctx.lineTo(B.x + B.w - 30, y - U.rowH / 2); ctx.stroke(); }
     ctx.strokeStyle = 'rgba(120,140,190,0.3)'; ctx.lineWidth = 1; ctx.beginPath(); ctx.moveTo(B.x + 30, y + U.rowH / 2); ctx.lineTo(B.x + B.w - 30, y + U.rowH / 2); ctx.stroke();
     ctx.fillStyle = RES.line; ctx.textAlign = 'left'; uiText(r.ev ? PCR_COLLEGE.evName[r.id] : r.name, X.name, y, 196, 30, 18, 1);
-    if (r.ev) { const rv = C.rv.ev[r.id]; ctx.fillStyle = RES.dim; ctx.textAlign = 'center'; uiText(pcbFmt(r.id, rv), X.rv, y, 88, 26, 16, 1); }
     if (done) {
       ctx.save(); ctx.beginPath(); ctx.rect(X.you - 62, y - 22, 124 * a + (a >= 1 ? 1000 : 0), 44); ctx.clip();   // (the pencil writes it in)
       if (r.ev) { const e = C.ev[r.id]; ctx.fillStyle = '#2b2b2b'; ctx.textAlign = 'center'; uiText(pcbFmt(r.id, e.v), X.you, y, 120, 30, 19, 1); }
@@ -4821,9 +5361,12 @@ function pcbCardLine(x, y) {
 // --- player career: combine page events (weigh-in, bench, vertical, broad jump): one press held and let go, never mashed
 // PCB = { id, ph (phase), t0 (s, uiNow), q (0..1 once fin), fin, ... }; holds come from Space / a finger (main) and A / D or the arrow keys, or the two side pads on a
 // phone (L / R: the bench bar's tilt). A finger is held from its press to its pointerup, pointercancel, lostpointercapture or the last touchend; a key to its keyup or blur.
+// the combine's clothes: a grey shirt with no number, black shorts, no helmet (p.cbKit), bare hands
+const pcbKit = look => { const sk = (look && look.skin) || '#c68642'; return { shell: '#6b7178', stripe: '#6b7178', jersey: '#8d939b', trim: '#7a8088', num: '#8d939b', pants: '#2b2b2b', sock: '#f2f2f2', glove: sk, shoe: '#222222' }; };
 const PCB_KEYS = { Space: 'main', KeyA: 'L', ArrowLeft: 'L', KeyD: 'R', ArrowRight: 'R' };
 const PCB_PADS = { L: { x: 150, y: 470, w: 120, h: 110 }, R: { x: 1010, y: 470, w: 120, h: 110 } };   // (the bench's tilt pads, phones)
 const PCB_RACK = { x: 520, y: 616, w: 240, h: 76 };
+const PCB_BENCH = { w: 380, top: 70, k: 1.6, feet: 190, chest: 78, sh: 96, depth: 11, low: 18, high: 100, plate: 46, tilt: 40, rackX: 40, rackH: 170 };   // the side-on bench (px): pad width, pad top above the ground, his figure's scale, feet past the centre, chest / shoulder along his body from the feet, chest above the pad, bar low / high above his chest, plate radius, px of drift a unit of tilt, rack upright x / height
 const PCBH = { n: { main: 0, L: 0, R: 0 }, ptr: new Map(), kb: {} };
 const PCB_SEEN_KEY = 'pocketPasser.pcrCombSeen';
 function pcbSeen(id) { try { return !!JSON.parse(localStorage.getItem(PCB_SEEN_KEY) || '{}')[id]; } catch (e) { return false; } }
@@ -4831,9 +5374,16 @@ function pcbSeenSet(id) { try { const o = JSON.parse(localStorage.getItem(PCB_SE
 const pcbLive = () => !!PCB && !PCB.fin && !!results && results.screen === PCB.scr && !settingsOpen && !slotUI && !homeLeave && !pcrPop;
 const pcbTri = u => { const m = u % 2; return m < 1 ? m : 2 - m; };   // (0 -> 1 -> 0 over two units)
 function pcbStart(id, scr) {
-  PCB = { id, scr: scr || 'pcrcombine', ph: id === 'weigh' ? 'run' : id === 'bench' ? 'up' : 'ready', t0: uiNow() / 1000, lt: 0, q: null, fin: false, fs: 0, reps: 0, tilt: 0, tip: 0, fig: null, seen: pcbSeen(id) };
+  PCB = { id, scr: scr || 'pcrcombine', ph: id === 'weigh' ? 'run' : id === 'bench' ? 'up' : 'ready', t0: uiNow() / 1000, lt: 0, q: null, v: null, fin: false, fs: 0, reps: 0, tilt: 0, tip: 0, fig: null, seen: pcbSeen(id), drop: id === 'bench' ? pcbBenchDrop() : 0 };
   pcbAllUp();
 }
+function pcbBenchDrop() {   // the bench window's shrink a rep: it reaches its smallest near the reps his strength, weight and position give (the range's centre)
+  const P = PCR.combine.bench, F = pcrForm, me = F && F.me; if (!me) return (P.win - P.winMin) / 12;
+  const B = pcrBodyAvg(F), wtK = Math.pow((me.wt || B.wt) / B.wt, P.wtExp), exp = Math.max(4, PCR.combine.rng.bench(me.raw)[0] * wtK);
+  return (P.win - P.winMin) / exp;
+}
+const pcbWin = E => { const P = PCR.combine.bench; return Math.max(P.winFloor, P.win - E.reps * E.drop); };   // (this rep's window, s)
+const pcbEvVal = (E, me) => E.v != null ? E.v : pcbVal(E.id, E.q, me);   // (the shown and saved number: the bench's own reps, else from q)
 function pcbFin(E, q) { E.fin = true; E.q = Math.max(0, Math.min(1, q)); E.ft = uiNow(); pcbSeenSet(E.id); pcbAllUp(); menuSnd('marker', 0.8); }
 function pcbSet(z, down, code) {
   if (code) { if (down) PCBH.kb[code] = 1; else { if (!PCBH.kb[code]) return; delete PCBH.kb[code]; } }
@@ -4862,7 +5412,7 @@ function pcbInput(z, down) {   // a hold starts / ends (L / R only steer the ben
   } else if (E.id === 'bench') {
     const P = K.bench;
     if (down && E.ph === 'up') { E.ph = 'down'; E.t0 = t; }
-    else if (!down && E.ph === 'down') { const pr = a / P.down, win = Math.max(P.winMin, P.win - E.reps * P.winDrop); E.cnt = pr >= P.early && a <= P.down + win; E.ph = 'press'; E.t0 = t; E.p0 = Math.min(1, pr); E.tip = 1; }
+    else if (!down && E.ph === 'down') { const pr = a / P.down, win = pcbWin(E); E.cnt = pr >= P.early && a <= P.down + win; E.ph = 'press'; E.t0 = t; E.p0 = Math.min(1, pr); E.tip = 1; }
   }
 }
 function pcbStep() {   // the clock's part of a page event (called by its draw and its input)
@@ -4883,20 +5433,21 @@ function pcbStep() {   // the clock's part of a page event (called by its draw a
     else if (E.ph === 'sat' && a > 1.2) { if (E.fs < K.fs) { E.fs++; E.ph = 'ready'; E.t0 = t; E.tip = 0; E.stuck = E.early = false; E.msg = 'SCRATCH'; } else pcbFin(E, E.dk * 0.4); }
     return; }
   if (E.id === 'bench') { const P = K.bench, live = E.ph === 'down' || E.ph === 'press' || E.ph === 'up';
-    if (live && E.reps > 0) { const dir = E.reps % 2 ? 1 : -1, n = PCBH.n; E.tilt += (P.tilt * (0.3 + E.reps / P.n) * dir + P.fix * ((n.L > 0 ? 1 : 0) - (n.R > 0 ? 1 : 0))) * dt; }
+    if (live && E.reps > 0) { const dir = E.reps % 2 ? 1 : -1, n = PCBH.n; E.tilt += (P.tilt * (0.3 + Math.min(1.5, E.reps * E.drop / (P.win - P.winMin))) * dir + P.fix * ((n.L > 0 ? 1 : 0) - (n.R > 0 ? 1 : 0))) * dt; }
     if (live && Math.abs(E.tilt) > P.tiltMax) { E.ph = 'fail'; E.t0 = t; return; }
-    if (E.ph === 'down' && a > P.down + Math.max(P.winMin, P.win - E.reps * P.winDrop)) { E.ph = 'fail'; E.t0 = t; }   // (held past the window: it sinks, the spotter lifts it)
-    else if (E.ph === 'press' && a >= P.up * (E.cnt ? 1 : E.p0)) { if (E.cnt) E.reps++; E.ph = 'up'; E.t0 = t; if (E.reps >= P.n) pcbFin(E, 1); }
-    else if (E.ph === 'fail' && a > 1.3) pcbFin(E, E.reps / P.n);
+    if (E.ph === 'down' && a > P.down + pcbWin(E)) { E.ph = 'fail'; E.t0 = t; }   // (held past the window: it sinks, the spotter lifts it)
+    else if (E.ph === 'press' && a >= P.up * (E.cnt ? 1 : E.p0)) { if (E.cnt) E.reps++; else { E.ph = 'fail'; E.t0 = t; return; } E.ph = 'up'; E.t0 = t; }   // (one press = one rep; a press out of the window: the bar stalls, the spotter takes it)
+    else if (E.ph === 'fail' && a > 1.3) { E.v = E.reps; pcbFin(E, 0); }
   }
 }
 function pcbFigs(E) {   // (his figure baked standing and with his arms up, once an event: transformed for crouch / jump / lying)
   if (E.fig) return E.fig;
   const m = pcrForm ? pcrForm.me : pcrMe(), keep = Object.assign({}, TEAMS.off), c0 = clock, out = {};
-  Object.assign(TEAMS.off, makeKit(pcrForm ? MATCH.you : season.team, 'home'));
+  Object.assign(TEAMS.off, pcbKit(m.look));
   try {
     for (const up of [false, true]) {
-      const p = makePlayer('off', 0, 0, m.num || 1, { grp: m.group, group: m.group, look: m.look, gear: gearFill(m, m.group), gearY: gearY(m) }); p.faceShow = p.face; p.armsUp = up; clock = 0;
+      const p = makePlayer('off', 0, 0, m.num || 1, { grp: m.group, group: m.group, look: m.look, gear: gearFill(m, m.group), gearY: gearY(m) }); p.faceShow = p.face; p.cbKit = true; clock = 0;
+      if (up) { pcrPoseOn(p, 'vertReach'); clock = 1; }   // (up = one hand reaching, for the vertical)
       out[up ? 'up' : 'st'] = ctxBake(0, 0, 200, 300, () => { ctx.save(); ctx.translate(100, 270); ctx.scale(2, 2); drawPlayer(p); ctx.restore(); });
     }
   } finally { clock = c0; Object.assign(TEAMS.off, keep); }
@@ -4911,8 +5462,8 @@ function pcbPrompt(id, step, x, y, now) {   // the event's one line; the first t
 function pcbStageDraw(F) {
   const E = PCB, K = PCR.combine; pcbStep(); menuMoving = true;
   const now = uiNow(), t = now / 1000, a = t - E.t0, fig = pcbFigs(E);
-  pcbClip(140, 70, 1000, 540);
-  ctx.fillStyle = RES.line; ctx.textAlign = 'center'; ctx.textBaseline = 'middle'; uiText(PCR_COLLEGE.evName[E.id], W / 2, 136, 600, 36, 30, 1);
+  pcbTurf(-PAD, 0, W + 2 * PAD, H);
+  ctx.fillStyle = '#ffffff'; ctx.textAlign = 'center'; ctx.textBaseline = 'middle'; uiText(PCR_COLLEGE.evName[E.id], W / 2, 136, 600, 36, 30, 1);
   const gx = 640, gy = 540;   // (his feet on the paper)
   ctx.strokeStyle = 'rgba(60,60,60,0.5)'; ctx.lineWidth = 2; ctx.beginPath(); ctx.moveTo(190, gy); ctx.lineTo(1090, gy); ctx.stroke();
   if (E.id === 'weigh') pcbWeighDraw(E, fig, gx, gy, a, F.me);
@@ -4921,7 +5472,7 @@ function pcbStageDraw(F) {
   else if (E.id === 'bench') pcbBenchDraw(E, fig, gy, a, F.me);
   if (E.msg) { ctx.fillStyle = '#c0392b'; ctx.textAlign = 'center'; uiText(E.msg, W / 2, 230, 400, 30, 26, 1); }
   if (E.fin) {
-    const v = E.id === 'weigh' ? [F.me.ht, F.me.wt] : pcbVal(E.id, E.q, F.me);
+    const v = E.id === 'weigh' ? [F.me.ht, F.me.wt] : pcbEvVal(E, F.me);
     ctx.fillStyle = '#2b2b2b'; ctx.textAlign = 'center'; uiText(pcbFmt(E.id, v), W / 2, 186, 400, 40, 34, 1);
     menuBtn(MENU_NEXT, 'NEXT', IN_GAME_PAPER.green);
   } else pcbPrompt(E.id, E.tip, W / 2, 186, now);
@@ -4932,8 +5483,8 @@ function pcbStageDraw(F) {
 }
 function pcbStageClick(p) {
   const E = PCB; if (!E) return;
-  if (E.fin) { if (inBtn(p, MENU_NEXT)) { const id = E.id, q = E.q; PCB = null; pcbLand(id, q, false); } return; }
-  if (E.id === 'bench' && E.ph === 'up' && E.reps > 0 && inBtn(p, PCB_RACK)) pcbFin(E, E.reps / PCR.combine.bench.n);
+  if (E.fin) { if (inBtn(p, MENU_NEXT)) { const id = E.id, q = E.q, v = E.v; PCB = null; pcbLand(id, q, false, v); } return; }
+  if (E.id === 'bench' && E.ph === 'up' && E.reps > 0 && inBtn(p, PCB_RACK)) { E.v = E.reps; pcbFin(E, 0); }
 }
 const pcbOnBtn = p => !!PCB && ((PCB.fin && inBtn(p, MENU_NEXT)) || (PCB.id === 'bench' && PCB.ph === 'up' && PCB.reps > 0 && inBtn(p, PCB_RACK)));
 function pcbWeighDraw(E, fig, gx, gy, a, me) {   // a tape runs up beside him, the needle swings and settles, the numbers are pencilled in
@@ -4965,35 +5516,39 @@ function pcbBroadDraw(E, fig, gy, a) {   // power, then angle, then a press to s
   ctx.fillStyle = '#e9e1cc'; ctx.fillRect(x0, gy, 760, 10); ctx.strokeStyle = '#8a7a5a'; ctx.lineWidth = 1; ctx.beginPath(); for (let k = 0; k <= 12; k++) { ctx.moveTo(x0 + k * 60, gy); ctx.lineTo(x0 + k * 60, gy + 10); } ctx.stroke();
   let fx = x0, z = 0, rot = 0, sq = 1;
   if (E.ph === 'power') { const m = pcbTri(a / B.cyc); pcbMeter(200, gy - 260, m); sq = 1 - 0.15 * m; }
-  else if (E.ph === 'angle') { const ang = 20 + 45 * pcbTri(a / B.ang), r = ang * Math.PI / 180; ctx.strokeStyle = '#2a62b0'; ctx.lineWidth = 5; ctx.beginPath(); ctx.moveTo(x0, gy - 60); ctx.lineTo(x0 + Math.cos(r) * 140, gy - 60 - Math.sin(r) * 140); ctx.stroke(); }
+  else if (E.ph === 'angle') {   // the angle as a dashed, curved flight path: steeper = higher and shorter
+    const ang = 20 + 45 * pcbTri(a / B.ang), r = ang * Math.PI / 180, L = 260 * Math.cos(r) + 60, Hh = 150 * Math.sin(r);
+    ctx.save(); ctx.strokeStyle = '#2a62b0'; ctx.lineWidth = 4; ctx.setLineDash([12, 9]); ctx.beginPath(); ctx.moveTo(x0, gy - 40); ctx.quadraticCurveTo(x0 + L / 2, gy - 40 - 2 * Hh, x0 + L, gy - 10); ctx.stroke(); ctx.restore(); }
   else if (E.ph === 'air' || E.ph === 'land' || E.ph === 'sat' || E.fin) {
-    const u = E.ph === 'air' ? Math.min(1, a / B.air) : 1, d = px * (E.dk || 0); fx = x0 + d * u; z = 4 * u * (1 - u) * (40 + 120 * Math.sin((E.ang || 40) * Math.PI / 180));
+    const u = E.ph === 'air' ? Math.min(1, a / B.air) : 1, me = pcrForm && pcrForm.me, d = me ? 60 * pcbVal('broad', (E.dk || 0) * (E.early ? B.early : 1), me) / 12 : px * (E.dk || 0); fx = x0 + d * u;   // (the tape: 60 px a foot; he lands on the number he gets)
+    z = 4 * u * (1 - u) * (40 + 120 * Math.sin((E.ang || 40) * Math.PI / 180)); if (E.ph === 'air') { sq = 1 + 0.06 * Math.sin(Math.PI * u); rot = 0.35 * (0.5 - u); }   // (an arc in the air: up and forward, leaning in, then down onto the mark)
     if (E.ph === 'sat' || (E.fin && !E.stuck && !E.early)) { rot = -0.9 * Math.min(1, (E.ph === 'sat' ? a : 1) * 3); sq = 0.85; }
     else if (E.early && E.ph !== 'air') rot = 0.25;
     if (E.ph !== 'air') { ctx.strokeStyle = '#2b2b2b'; ctx.lineWidth = 3; ctx.beginPath(); ctx.moveTo(fx, gy - 6); ctx.lineTo(fx, gy + 16); ctx.stroke(); }   // (the mark)
   }
   pcbFigAt(fig.st, fx, gy - z, sq, rot);
 }
-function pcbBenchDraw(E, fig, gy, a, me) {   // he lies on the bench: hold to lower, let go inside the window to drive it; the bar tilts as he tires
-  const P = PCR.combine.bench, bx = 640, by = gy - 70, sh = bx - 190 * 0.72 + 30, fat = E.reps / P.n;
-  ctx.fillStyle = '#5b4a3a'; ctx.fillRect(bx - 230, by, 340, 18); ctx.fillRect(bx - 200, by + 18, 14, gy - by - 18); ctx.fillRect(bx + 80, by + 18, 14, gy - by - 18);   // the bench
-  pcbFigAt(fig.st, bx + 60, by - 4, 1, -Math.PI / 2);   // (lying, head to the left)
+function pcbBenchDraw(E, fig, gy, a, me) {   // side on: he lies on the bench (his own baked figure, combine clothes), the bar over his chest rises as he presses; hold to lower, let go inside the window to drive it; the bar shakes and tips as he tires
+  const P = PCR.combine.bench, cx = 640, hy = gy - 30, fat = Math.min(1.5, E.reps * E.drop / (P.win - P.winMin)), skin = (me.look && me.look.skin) || '#c68642', B = PCB_BENCH;
+  const by = gy - B.top;   // (the pad's top)
+  ctx.fillStyle = '#3d3d42'; for (const lx of [cx - B.w / 2 + 30, cx + B.w / 2 - 30]) ctx.fillRect(lx - 7, by, 14, gy - by);   // (legs)
+  ctx.fillStyle = '#7a1f1f'; ctx.fillRect(cx - B.w / 2, by - 16, B.w, 18); ctx.strokeStyle = '#3a0f0f'; ctx.lineWidth = 2; ctx.strokeRect(cx - B.w / 2, by - 16, B.w, 18);   // (the pad)
+  ctx.fillStyle = '#55555c'; ctx.fillRect(cx - B.rackX - 6, by - B.rackH, 12, B.rackH);   // (the rack's upright at his head)
+  ctx.save(); ctx.translate(cx + B.feet, by - 16 - B.depth * B.k); ctx.rotate(-Math.PI / 2); ctx.scale(B.k, B.k); ctx.drawImage(fig.st, -100, -270, 200, 300); ctx.restore();   // (him, lying face up: feet at the bench's end, head by the rack)
   let ext = 1;
   if (E.ph === 'down') ext = Math.max(0, 1 - a / P.down);
   else if (E.ph === 'press') ext = (1 - E.p0) + E.p0 * Math.min(1, a / (P.up * (E.cnt ? 1 : E.p0)));
   else if (E.ph === 'fail') ext = Math.min(1, Math.max(0, a - 0.5) / 0.6);
-  const shake = Math.sin(a * 40) * 3 * fat, barY = by - 30 - 110 * Math.min(1, ext) + shake, rot = E.tilt * 0.3, skin = (me.look && me.look.skin) || '#c68642';
-  ctx.strokeStyle = skin; ctx.lineWidth = 12; ctx.lineCap = 'round'; ctx.beginPath(); ctx.moveTo(sh, by - 20); ctx.lineTo(sh, barY); ctx.stroke();   // (his arms to the bar)
-  ctx.save(); ctx.translate(sh, barY); ctx.rotate(rot);
-  ctx.strokeStyle = '#777'; ctx.lineWidth = 6; ctx.beginPath(); ctx.moveTo(-230, 0); ctx.lineTo(230, 0); ctx.stroke();
-  ctx.fillStyle = '#2b2b2b'; for (const s of [-1, 1]) { ctx.fillRect(s * 190 - 8, -34, 16, 68); ctx.fillRect(s * 210 - 6, -28, 12, 56); }
-  ctx.restore();
-  if (E.ph === 'fail') { ctx.strokeStyle = '#7a5230'; ctx.lineWidth = 10; ctx.beginPath(); ctx.moveTo(sh - 40, by - 260); ctx.lineTo(sh - 30, barY - 6); ctx.moveTo(sh + 40, by - 260); ctx.lineTo(sh + 30, barY - 6); ctx.stroke();
-    ctx.fillStyle = RES.dim; ctx.textAlign = 'center'; uiText('SPOTTER', sh, by - 280, 200, 22, 18, 1); }
-  if (E.ph === 'down') { const win = Math.max(P.winMin, P.win - E.reps * P.winDrop), u = Math.min(1, a / (P.down + win));   // (the window: a band at his chest)
-    ctx.fillStyle = 'rgba(46,139,87,0.25)'; ctx.fillRect(sh + 120, by - 140, 24, 120); ctx.fillStyle = '#2e8b57'; ctx.fillRect(sh + 120, by - 40, 24, 20 * win / P.win + 4);
-    ctx.fillStyle = '#2b2b2b'; ctx.fillRect(sh + 114, by - 140 + 120 * u - 2, 36, 4); }
-  ctx.fillStyle = RES.line; ctx.textAlign = 'center'; uiText(`${E.reps}`, bx + 300, by - 120, 120, 60, 56, 1);
+  const e = Math.min(1, ext), shake = Math.sin(a * 40) * 3 * fat, chestX = cx + B.feet - B.chest * B.k, shX = cx + B.feet - B.sh * B.k, chestY = by - 16 - B.depth * B.k;
+  const barX = chestX + E.tilt * B.tilt + shake, barY = chestY - B.low - (B.high - B.low) * e;   // (pressed up = high over his chest; a tired bar drifts and shakes)
+  ctx.strokeStyle = skin; ctx.lineWidth = 12; ctx.lineCap = 'round'; ctx.beginPath(); ctx.moveTo(shX, chestY); ctx.lineTo((shX + barX) / 2 + 6, (chestY + barY) / 2 - (1 - e) * 18); ctx.lineTo(barX, barY + 4); ctx.stroke();   // (his near arm: shoulder, elbow, the hand on the bar)
+  ctx.fillStyle = '#2b2b2b'; ctx.beginPath(); ctx.arc(barX, barY, B.plate, 0, Math.PI * 2); ctx.fill(); ctx.fillStyle = '#4a4a4f'; ctx.beginPath(); ctx.arc(barX, barY, B.plate * 0.62, 0, Math.PI * 2); ctx.fill();   // (the plates, end on)
+  ctx.fillStyle = '#9a9aa0'; ctx.beginPath(); ctx.arc(barX, barY, 7, 0, Math.PI * 2); ctx.fill();   // (the bar's end)
+  if (E.ph === 'fail') { ctx.fillStyle = '#c99a6b'; for (const s of [-1, 1]) { ctx.beginPath(); ctx.ellipse(barX + s * 22, barY - B.plate - 8, 16, 10, 0, 0, Math.PI * 2); ctx.fill(); } ctx.fillStyle = '#ffffff'; ctx.textAlign = 'center'; uiText('SPOTTER', barX, barY - B.plate - 40, 200, 22, 18, 1); }   // (the spotter's hands take the bar)
+  if (E.ph === 'down') { const win = pcbWin(E), u = Math.min(1, a / (P.down + win)), mx = cx + 380;   // (the window: a band at the bottom of the stroke)
+    ctx.fillStyle = 'rgba(255,255,255,0.35)'; ctx.fillRect(mx, hy - 260, 28, 200); const b0 = P.early * P.down / (P.down + win); ctx.fillStyle = '#2e8b57'; ctx.fillRect(mx, hy - 260 + 200 * b0, 28, 200 * (1 - b0));   // (green = the release that counts: it shrinks each rep)
+    ctx.fillStyle = '#2b2b2b'; ctx.fillRect(mx - 6, hy - 260 + 200 * u - 2, 40, 4); }
+  ctx.fillStyle = '#ffffff'; ctx.textAlign = 'center'; uiText(`${E.reps}`, cx - 380, hy - 160, 120, 60, 56, 1);
 }
 canvas.addEventListener('pointerdown', e => {   // (a page event's hold: the real press, captured; 14's touch deferral lets it through while pcbLive)
   if (!pcbLive() || e.button !== 0) return;
@@ -5019,28 +5574,39 @@ function pcbFieldInit(P, kind) {
   const L = allPlayers(); let h = null;
   for (let i = 0; i < L.length; i++) if (L[i].src === P.hero) h = L[i];
   if (!h) return null;
-  for (let i = 0, n = 0; i < L.length; i++) { const p = L[i]; if (p === h) continue; p.x = los - 6 * YL + n * 2.2 * YL; p.y = Y_MIN + 1.5 * YD; p.vx = p.vy = 0; p.moving = false; p.face = 1; p.hasBall = false; n++; }
-  h.hasBall = false; h.x = kind === 'cone' ? los - 1.2 * YL : los; h.y = MID; h.vx = h.vy = 0; h.face = 1; h.faceShow = 1; h.moving = false; h.cbSt = null; h.armsUp = false;
-  ball.x = los - 2 * YL; ball.y = Y_MAX - 2 * YD; ball.z = 0;
+  for (let i = 0; i < L.length; i++) { const p = L[i]; if (p === h) continue; p.x = -60 * YL; p.y = MID; p.vx = p.vy = 0; p.moving = false; p.face = 1; p.hasBall = false; p.path = []; p.route = null; }   // (only his man on the field: the rest parked off it, like a practice bench)
+  h.path = []; h.route = null; h.hasBall = false; h.cbKit = true; h.cbLook = null; Object.assign(TEAMS.off, pcbKit(h.look));   // (combine clothes: the team is off the field, its kit comes back with the next game's kits)
+  h.x = kind === 'cone' ? los - 1.2 * YL : los; h.y = MID; h.vx = h.vy = 0; h.face = 1; h.faceShow = 1; h.moving = false; h.cbSt = null; h.armsUp = false;
+  ball.x = kind === 'wrgaunt' ? los - 2 * YL : -60 * YL; ball.y = kind === 'wrgaunt' ? Y_MAX - 2 * YD : MID; ball.z = 0;   // (no ball but the gauntlet's)
   camX = h.x; camY = h.y;
-  return { kind, h, ph: 'ready', x0: los, y0: MID, sp: false, hold: 0, fs: 0, set: false, rt: 0, vx: 0, vy: 0, ux: 0, uy: 0, k: 1, qs: 0, qn: 0, got: false, next: 0, q: null, fin: false, post: 0, tip: 0, msg: null, seen: pcbSeen(kind) };
+  const me = pcrForm && pcrForm.me, rg = PCR.combine.rng[kind], pace = rg && me && me.raw ? rg(PCB_REF)[0] / rg(me.raw)[0] : 1;   // (his attributes set the pace: a faster / quicker man runs it faster, the clock just times it)
+  return { kind, h, pace, clk: PCR.combine.clk[kind] || 1, hit: null, ph: 'ready', x0: los, y0: MID, sp: false, hold: 0, fs: 0, set: false, rt: 0, vx: 0, vy: 0, ux: 0, uy: 0, k: 1, qs: 0, qn: 0, got: false, next: 0, q: null, fin: false, post: 0, tip: 0, msg: null, seen: pcbSeen(kind) };
+}
+function pcbDrillCam(P, d) {   // (12 pracDrillNext, after a combine drill's setup) the drill's shot from its first frame: a field event is set up at once (only his man, its camera), a position drill's camera is settled on its pre-snap shot
+  if (!PCB_RUN || !d) return;
+  if (d.self) { P.cb = pcbFieldInit(P, d.cbKind); P.cbQ = null; P.cbV = null; const S = P.cb; if (!S) return;
+    const Z = PCR.combine.cam[S.kind] || PCR.combine.cam.forty; camX = Z.fit ? S.x0 + Z.fit[0] * YL : S.h.x; camY = Z.fit ? S.y0 + Z.fit[1] * YD : S.h.y; zoom = Z.z / (userZoom * passPull * (TOUCH ? TOUCH_ZOOM : 1)); return; }
+  for (let i = 0; i < PCR.combine.camSettle; i++) updateCamera(1 / 60);   // (a dead ball: the camera's own easing run ahead to where it settles)
 }
 function pcbFieldTick(P, dt) {
   const d = P.drills[P.di];
-  if (!P.cb) { P.cb = pcbFieldInit(P, d.cbKind); P.cbQ = null; }
+  if (!P.cb) { P.cb = pcbFieldInit(P, d.cbKind); P.cbQ = null; P.cbV = null; }
   const S = P.cb; if (!S) return false;
   const sp = !!(keys.Space || (S.kind === 'cone' && keys.KeyE)), press = sp && !S.sp, rel = !sp && S.sp; S.sp = sp;
   if (!S.fin) PCB_FX[S.kind](S, dt, press, rel, sp);
   else { S.post += dt; const k = Math.max(0, 1 - 4 * dt); S.vx *= k; S.vy *= k;   // (past the line: he eases up, then the rep is scored)
-    if (S.post > 0.8 && P.cbQ == null) { P.cbQ = S.q; S.h.moving = false; S.h.stride = null; S.h.armsUp = false; pcbSeenSet(S.kind); pracDrillRep(S.say || '', los, '', { q: S.q }); return true; } }
+    if (S.post > 0.8 && P.cbQ == null) { P.cbQ = S.q; P.cbV = S.kind === 'wrgaunt' ? null : pcbRound(S.kind, S.stop * S.clk); S.h.moving = false; S.h.stride = null; S.h.armsUp = false; pcbSeenSet(S.kind); pracDrillRep(S.say || '', los, '', { q: S.q }); return true; } }
   const h = S.h; h.x += S.vx * dt; h.y += S.vy * dt; h.vx = S.vx; h.vy = S.vy;
   const v = Math.hypot(S.vx, S.vy); h.gs = v; h.moving = v > 0.3 * YD;
   if (h.moving) { h.run += dt * Math.min(STRIDE.max, STRIDE.rate * v / YD); const amp = Math.max(STRIDE.ampMin, Math.min(1, v / STRIDE.full)); h.stride = h.stride == null ? amp : h.stride + (amp - h.stride) * Math.min(1, dt * STRIDE.smooth); } else h.stride = null;
   if (Math.abs(S.vx) > 0.5 * YD) h.face = S.vx > 0 ? 1 : -1;
   h.faceShow = h.face;
-  const ck = Math.min(1, dt * 5); camX += (h.x - camX) * ck; camY += (h.y - camY) * ck;
+  const Z = PCR.combine.cam[S.kind] || PCR.combine.cam.forty, ck = Math.min(1, dt * PCR.combine.camK), fx = Z.fit ? S.x0 + Z.fit[0] * YL : h.x, fy = Z.fit ? S.y0 + Z.fit[1] * YD : h.y;   // (the cone / shuttle sit still in a zoomed frame of the whole drill; the dash / gauntlet follow him)
+  camX += (fx - camX) * ck; camY += (fy - camY) * ck; zoom += (Z.z / (userZoom * passPull * (TOUCH ? TOUCH_ZOOM : 1)) - zoom) * ck;
   return true;
 }
+const PCB_SHUT_RING = { far: 3, k: 0.6, w: 0.22, flash: 0.5, go: '#5cd65c', wait: 'rgba(255,255,255,0.85)', bad: '#ff5a4a' };   // the shuttle's tap ring: yd of approach it shrinks over, x that distance, line width (yd), s the tap's flash lasts, colours
+const PCB_LOOK = { x: 0, y: 0 };   // (the gauntlet's head target: the ball on its way to him)
 const pcbClamp = v => Math.max(0, Math.min(1, v));
 const PCB_FX = {
   forty(S, dt, press, rel, sp) {   // hold to set (three-point stance), let go; a press on each footfall as the cadence speeds up; a last press to lean
@@ -5056,7 +5622,7 @@ const PCB_FX = {
     S.rt += dt;
     const cad = D.cad0 + (D.cad1 - D.cad0) * Math.min(1, S.rt / D.cadS);
     if (S.rt > S.next + D.ok) { if (!S.got) { S.qs += 0.3; S.qn++; } S.got = false; S.next += cad; }   // (a step with no press: no stride gained)
-    const vNow = (D.v0 + (D.v1 - D.v0) * Math.min(1, S.rt / D.rampS)) * S.k, rem = (S.x0 + D.yd * YL - h.x) / YL;
+    const vNow = (D.v0 + (D.v1 - D.v0) * Math.min(1, S.rt / D.rampS)) * S.k * S.pace, rem = (S.x0 + D.yd * YL - h.x) / YL;
     if (rem / Math.max(1, vNow) <= D.leanS * 2) S.tip = 2;
     if (press) {
       const dn = Math.abs(S.rt - S.next);
@@ -5067,24 +5633,25 @@ const PCB_FX = {
     if (S.msg && S.rt - (S.msgT || 0) > 0.6) S.msg = null;
     S.k += (1 - S.k) * Math.min(1, dt * 2.5);
     S.vx = vNow * YL;
-    if (h.x >= S.x0 + D.yd * YL) { S.q = pcbClamp(0.85 * (S.qn ? S.qs / S.qn : 0.3) + (S.lean ? 0.15 : 0) - S.pen); S.fin = true; S.stop = S.rt; S.say = S.q >= 0.6 ? 'FAST TIME' : 'TIME YOUR STEPS'; }
+    if (h.x >= S.x0 + D.yd * YL) { S.q = pcbClamp(0.85 * (S.qn ? S.qs / S.qn : 0.3) + (S.lean ? 0.15 : 0) - S.pen); S.fin = true; S.stop = S.rt + (S.pen || 0) - (S.lean ? D.leanT : 0); S.say = S.q >= 0.6 ? 'FAST TIME' : 'TIME YOUR STEPS'; }
   },
-  cone(S, dt, press) {   // steered: around the L of three cones, the cut key at each one; a wide turn or a clipped cone costs time
+  cone(S, dt, press) {   // he runs the L of three cones by himself: a press as he reaches each cone = a sharp cut; no press = he rounds it wide (time lost)
     const C = PCR.combine.cone, h = S.h;
-    if (!S.cones) { const dx = C.yd * YL, dy = C.yd * YD; S.cones = [[S.x0, S.y0], [S.x0 + dx, S.y0], [S.x0 + dx, S.y0 - dy]]; S.seq = [1, 0, 1, 2, 1, 0]; S.si = 0; S.down = [0, 0, 0]; S.pen = 0; }
-    let ix = (keys.KeyA || keys.ArrowLeft ? 1 : 0) - (keys.KeyD || keys.ArrowRight ? 1 : 0), iy = (keys.KeyS || keys.ArrowDown ? 1 : 0) - (keys.KeyW || keys.ArrowUp ? 1 : 0);
-    const il = Math.hypot(ix, iy); if (il) { ix /= il; iy /= il; }
-    if (S.ph === 'ready') { if (!il && !press) return; S.ph = 'run'; S.rt = 0; }
+    if (!S.cones) { const dx = C.yd * YL, dy = C.yd * YD; S.cones = [[S.x0, S.y0], [S.x0 + dx, S.y0], [S.x0 + dx, S.y0 - dy]]; S.seq = [1, 0, 1, 2, 1, 0]; S.si = 0; S.pen = 0; }
+    if (S.ph === 'ready') { if (!press) return; S.ph = 'run'; S.rt = 0; press = false; }
     S.rt += dt;
-    const tx = ix * C.top - S.ux, ty = iy * C.top - S.uy, dl = Math.hypot(tx, ty), mx = C.acc * dt;
-    if (dl > mx) { S.ux += tx / dl * mx; S.uy += ty / dl * mx; } else { S.ux += tx; S.uy += ty; }
-    for (let k = 0; k < 3; k++) { const c = S.cones[k]; if (!S.down[k] && Math.hypot((c[0] - h.x) / YL, (c[1] - h.y) / YD) < C.clipR) { S.down[k] = 1; S.pen += C.clipS; S.msg = 'CLIPPED IT'; } }
-    const c = S.cones[S.seq[S.si]], ed = Math.hypot((c[0] - h.x) / YL, (c[1] - h.y) / YD);
-    if ((press && ed <= C.cutR) || ed <= C.reachR) {
+    const c = S.cones[S.seq[S.si]], ex = (c[0] - h.x) / YL, ey = (c[1] - h.y) / YD, ed = Math.hypot(ex, ey);
+    let next = false;
+    if (press && ed <= C.cutR) { next = true; S.msg = null; }
+    else if (press) { S.pen += C.earlyS; S.msg = 'WAIT FOR THE CONE'; }
+    else if (ed <= C.reachR) { next = true; S.pen += C.wideS; S.msg = 'ROUNDED IT'; }
+    if (next) {
       S.si++;
       if (S.si >= S.seq.length) { S.q = pcbClamp((C.slow - S.rt - S.pen) / (C.slow - C.fast)); S.fin = true; S.stop = S.rt + S.pen; S.say = S.q >= 0.6 ? 'SHARP CUTS' : 'CUT AT THE CONE'; }
-      else if (press) { const n = S.cones[S.seq[S.si]], nx = (n[0] - h.x) / YL, ny = (n[1] - h.y) / YD, nl = Math.hypot(nx, ny) || 1, v = Math.hypot(S.ux, S.uy) * C.cutK; S.ux = nx / nl * v; S.uy = ny / nl * v; }   // (a cut: turned on the spot)
+      else { S.ux *= C.cutK; S.uy *= C.cutK; }   // (the plant: speed lost at the turn)
     }
+    if (!S.fin) { const n = S.cones[S.seq[S.si]], nx = (n[0] - h.x) / YL, ny = (n[1] - h.y) / YD, nl = Math.hypot(nx, ny) || 1, tx = nx / nl * C.top * S.pace - S.ux, ty = ny / nl * C.top * S.pace - S.uy, dl = Math.hypot(tx, ty), mx = C.acc * S.pace * dt;
+      if (dl > mx) { S.ux += tx / dl * mx; S.uy += ty / dl * mx; } else { S.ux += tx; S.uy += ty; } }
     S.vx = S.ux * YL; S.vy = S.uy * YD;
   },
   shuttle(S, dt, press) {   // a sprint to each line; a press as his hand reaches it. Early = he misses the line, late = he overruns it
@@ -5093,11 +5660,11 @@ const PCB_FX = {
     if (S.ph === 'ready') { if (!press) return; S.ph = 'run'; S.rt = 0; press = false; }
     S.rt += dt;
     const tg = S.lines[S.li], last = S.li === S.lines.length - 1;
-    if (S.turn > 0) { S.turn -= dt; S.ux = 0; } else { S.dir = h.x < tg ? 1 : -1; const want = S.dir * U.v, d = want - S.ux, m = U.acc * dt; S.ux += Math.max(-m, Math.min(m, d)); }
+    if (S.turn > 0) { S.turn -= dt; S.ux = 0; } else { S.dir = h.x < tg ? 1 : -1; const want = S.dir * U.v * S.pace, d = want - S.ux, m = U.acc * S.pace * dt; S.ux += Math.max(-m, Math.min(m, d)); }
     const off = (h.x - tg) * S.dir / YL;
     if (last) { if (h.x <= tg) { S.q = pcbClamp((U.slow - S.rt) / (U.slow - U.fast)); S.fin = true; S.stop = S.rt; S.say = S.q >= 0.6 ? 'QUICK FEET' : 'TOUCH IT ON TIME'; } }
-    else if ((press && Math.abs(off) <= U.reach) || off > U.over) { S.msg = off > U.over ? 'OVERRAN IT' : null; S.li++; S.turn = 0.12; S.ux = 0; h.armsUp = false; }
-    else if (press && off < -U.reach) S.msg = 'MISSED THE LINE';
+    else if ((press && Math.abs(off) <= U.reach) || off > U.over) { const ok = !(off > U.over); S.msg = ok ? null : 'OVERRAN IT'; S.hit = { x: tg, y: h.y, t: S.rt, ok }; S.li++; S.turn = 0.12; S.ux = 0; h.armsUp = false; }   // (S.hit: the line's ring flashes green on time, red overrun)
+    else if (press && off < -U.reach) { S.msg = 'MISSED THE LINE'; S.hit = { x: tg, y: h.y, t: S.rt, ok: false }; }
     S.vx = S.ux * YL; S.vy = 0;
   },
   wrgaunt(S, dt, press) {   // across the field on a line, balls fired from alternating sides: catch, tuck, drop it, eyes to the next one
@@ -5107,11 +5674,13 @@ const PCB_FX = {
     S.rt += dt; S.vx = 0; S.vy = h.y < Y_MAX - 2 * YD ? G.v * YD : 0;
     for (let i = 0; i < S.balls.length; i++) { const b = S.balls[i]; if (b.r >= 0) continue;
       const d = S.rt - b.at;
-      if (press && Math.abs(d) <= G.ok) { b.r = Math.abs(d) <= G.win ? 1 : 0.6; S.sum += b.r; b.rt = S.rt; h.armsUp = true; S.upT = 0.25; S.msg = b.r === 1 ? 'CLEAN' : 'BOBBLED'; }
+      if (press && Math.abs(d) <= G.ok) { b.r = Math.abs(d) <= G.win ? 1 : 0.6; S.sum += b.r; b.rt = S.rt; h.hasBall = true; h.catchFx = { style: b.r === 1 ? 'possession' : 'bobble', t: clock, dur: 0.4, size: 0.5 }; S.upT = 0.45; S.msg = b.r === 1 ? 'CLEAN' : 'BOBBLED'; }   // (caught: the catch look, tucked a beat, then dropped for the next one)
       else if (press && d < -G.ok) S.msg = 'WAIT FOR IT';
       else if (d > G.ok) { b.r = 0; b.rt = S.rt; S.msg = 'DROPPED'; }
       break; }
-    if (S.upT > 0 && (S.upT -= dt) <= 0) h.armsUp = false;
+    if (S.upT > 0 && (S.upT -= dt) <= 0) h.hasBall = false;
+    h.cbLook = null;   // (eyes straight down his line, then on each ball as it is fired at him)
+    for (let i = 0; i < S.balls.length; i++) { const b = S.balls[i]; if (b.r >= 0) continue; const u = (S.rt - (b.at - G.fly)) / G.fly; if (u >= -0.15 && u <= 1) { PCB_LOOK.x = S.x0 + b.side * G.side * YL * (1 - Math.max(0, u)); PCB_LOOK.y = S.yg + G.v * YD * b.at; h.cbLook = PCB_LOOK; } break; }
     const L = S.balls[S.balls.length - 1];
     if (L.r >= 0 && S.rt > L.at + 0.6) { S.q = pcbClamp(S.sum / G.n); S.fin = true; S.stop = S.rt; S.say = S.q >= 0.6 ? 'CLEAN HANDS' : 'EYES TO THE NEXT ONE'; }
   },
@@ -5121,10 +5690,16 @@ function pcbFieldDraw(P) {   // (pracDrillWorld, world space) the chalk, the tim
   ctx.save(); ctx.strokeStyle = PRAC_DRILL.chalk; ctx.lineWidth = 0.35 * YD;
   const line = x => { ctx.beginPath(); ctx.moveTo(x, Y_MIN); ctx.lineTo(x, Y_MAX); ctx.stroke(); };
   if (S.kind === 'forty') { const D = PCR.combine.dash; for (const x of [S.x0, S.x0 + D.yd * YL]) { line(x); ctx.fillStyle = '#fffdf4'; ctx.fillRect(x - 0.4 * YD, MID - 4.5 * YD, 0.8 * YD, 1.6 * YD); ctx.fillRect(x - 0.4 * YD, MID + 3 * YD, 0.8 * YD, 1.6 * YD); ctx.strokeStyle = '#333'; ctx.lineWidth = 0.12 * YD; ctx.strokeRect(x - 0.4 * YD, MID - 4.5 * YD, 0.8 * YD, 1.6 * YD); ctx.strokeRect(x - 0.4 * YD, MID + 3 * YD, 0.8 * YD, 1.6 * YD); ctx.strokeStyle = PRAC_DRILL.chalk; ctx.lineWidth = 0.35 * YD; } }
-  else if (S.kind === 'shuttle' && S.lines) { for (let i = 0; i < S.lines.length; i++) line(S.lines[i]); }
+  else if (S.kind === 'shuttle' && S.lines) { for (let i = 0; i < S.lines.length; i++) line(S.lines[i]);
+    const U = PCR.combine.shut, T = PCB_SHUT_RING, h = S.h;
+    if (!S.fin && S.li < S.lines.length - 1 && S.ph === 'run') {   // (the line to touch: a ring that closes on it as he gets there, lit while a tap is on time)
+      const tg = S.lines[S.li], d = Math.abs(h.x - tg) / YL, now = d <= U.reach, r = (U.reach + Math.min(T.far, d) * T.k) * YD;
+      ctx.lineWidth = T.w * YD; ctx.strokeStyle = now ? T.go : T.wait; ctx.beginPath(); ctx.arc(tg, h.y, r, 0, Math.PI * 2); ctx.stroke();
+      ctx.lineWidth = T.w * 0.6 * YD; ctx.beginPath(); ctx.arc(tg, h.y, U.reach * YD, 0, Math.PI * 2); ctx.stroke(); }
+    const X = S.hit; if (X && S.rt - X.t < T.flash) { const u = (S.rt - X.t) / T.flash; ctx.globalAlpha = 1 - u; ctx.fillStyle = X.ok ? T.go : T.bad; ctx.beginPath(); ctx.arc(X.x, X.y, (U.reach + u * 0.8) * YD, 0, Math.PI * 2); ctx.fill(); ctx.globalAlpha = 1; } }
   else if (S.kind === 'cone' && S.cones) { for (let k = 0; k < 3; k++) { const c = S.cones[k], tg = !S.fin && S.seq[S.si] === k;
       if (tg) { ctx.beginPath(); ctx.arc(c[0], c[1], PCR.combine.cone.cutR * YD, 0, Math.PI * 2); ctx.stroke(); }
-      ctx.fillStyle = '#ff7a1a'; ctx.beginPath(); if (S.down[k]) ctx.ellipse(c[0], c[1], 0.6 * YD, 0.25 * YD, 0.6, 0, Math.PI * 2); else { ctx.moveTo(c[0], c[1] - 0.9 * YD); ctx.lineTo(c[0] + 0.45 * YD, c[1] + 0.2 * YD); ctx.lineTo(c[0] - 0.45 * YD, c[1] + 0.2 * YD); ctx.closePath(); } ctx.fill(); } }
+      ctx.fillStyle = '#ff7a1a'; ctx.beginPath(); { ctx.moveTo(c[0], c[1] - 0.9 * YD); ctx.lineTo(c[0] + 0.45 * YD, c[1] + 0.2 * YD); ctx.lineTo(c[0] - 0.45 * YD, c[1] + 0.2 * YD); ctx.closePath(); } ctx.fill(); } }
   else if (S.kind === 'wrgaunt') {
     ctx.beginPath(); ctx.moveTo(S.x0, Y_MIN); ctx.lineTo(S.x0, Y_MAX); ctx.stroke();
     const G = PCR.combine.gaunt; if (S.balls && S.ph === 'run') for (let i = 0; i < S.balls.length; i++) { const b = S.balls[i], ty = S.yg + G.v * YD * b.at, tx = S.x0;
@@ -5139,11 +5714,11 @@ function pcbFieldDraw(P) {   // (pracDrillWorld, world space) the chalk, the tim
 }
 function pcbHud() {   // (08 draw, screen space, a combine field event) the timing gate's clock, the prompt, a miss's word
   const P = PDR, S = P && P.cb; if (!S || !pcrForm) return;
-  const id = S.kind, ev = id !== 'wrgaunt', t = S.fin ? S.stop : S.rt, cx = W / 2, y = TOP_BAR + 40;
+  const id = S.kind, ev = id !== 'wrgaunt', t = (S.fin ? S.stop : S.rt) * S.clk, cx = W / 2, y = TOP_BAR + 40;
   ctx.save();
   if (ev) { ctx.fillStyle = '#fffdf4'; ctx.fillRect(cx - 90, y - 26, 180, 52); ctx.strokeStyle = '#333'; ctx.lineWidth = 3; ctx.strokeRect(cx - 90, y - 26, 180, 52);
     ctx.fillStyle = S.fin ? '#2e8b57' : '#2b2b2b'; ctx.font = 'bold 34px monospace'; ctx.textAlign = 'center'; ctx.textBaseline = 'middle';
-    ctx.fillText(S.fin ? pcbFmt(id, pcbVal(id, S.q, pcrForm.me)) : (S.ph === 'ready' ? 0 : t).toFixed(2), cx, y + 2); }
+    ctx.fillText(S.fin ? pcbFmt(id, pcbRound(id, t)) : (S.ph === 'ready' ? 0 : t).toFixed(2), cx, y + 2); }   // (the card gets this same number: P.cbV)
   if (!S.fin) { const L = PCR_COLLEGE.tips[id] || [], txt = L[Math.min(S.tip, L.length - 1)] || '';
     ctx.font = 'bold 24px monospace'; ctx.textAlign = 'center'; ctx.lineWidth = 5; ctx.strokeStyle = 'rgba(0,0,0,0.7)'; ctx.fillStyle = '#fff6c8'; ctx.strokeText(txt.toUpperCase(), cx, y + 54); ctx.fillText(txt.toUpperCase(), cx, y + 54);
     if (!S.seen && typeof coldPrompt === 'function') { try { coldPrompt(coldTouch() ? 'press' : 'keys', { x: cx, y: H - 170 }, { t: uiNow() / 1000, keys: [id === 'cone' ? 'KeyE' : 'Space'], hold: id === 'forty' && S.ph === 'ready' }); } catch (e) {} } }
@@ -5332,13 +5907,14 @@ function pcrCut(me) {   // (a new season: buried on the chart with a low rating 
 // PCR_FIRST: id -> [words, more], fired by pcrFirst(id) from its hook (grep pcrFirst('id')); a fired note waits in PCR_FIRSTQ for the next quiet menu
 // (tourWatch), where it opens as a one-step page tour: the sticky note with MORE behind it. PCR_FIRST_POS[pos] = a position's own notes, same format.
 const PCR_FIRST = {
+  equip: ['The equipment room is open', 'Credits you earn buy gear, looks and boosts here. Tap an object to see it.'],
   combine: ['Play it or sim it', 'Each event is yours to play. SIM gives a fair score. Good numbers raise your draft stock.'],
   press: ['Answers move your stock', 'Every answer moves your draft stock or the coaches\' trust. The arrows show which way.'],
   draft: ['Watch for your name', 'Teams pick in order. Your stock decides how soon one calls you.'],
-  drill: ['Team work. Earn a medal.', 'A drill of your position. Gold pays the most XP and moves you up the depth chart.'],
-  reps: ['You and a partner', 'Five balls with your QB or your top receiver. Good reps build trust between you.'],
-  film: ['Study next week\'s team', 'Read their looks right and the call card gives you a tip on game day.'],
-  rest: ['Rest heals you faster', 'A week off the field brings back condition or shortens an injury.'],
+  drill: ['Team work. Earn a medal.', 'You play a short drill of your position with the team. Bronze, silver or gold comes from how you do. Better medals give more XP, move you up the depth chart and raise coach trust. SIM takes a bronze without playing.'],
+  reps: ['You and a partner', 'A few balls with your QB or your top receiver. Good reps build trust between you two, so he looks your way more on game day. It also gives a little XP.'],
+  film: ["Study next week's team", "Film shows a few of next week's looks. Call each one right and on game day a pencil tip over their formation tells you what is coming. More right answers = more tips."],
+  rest: ['Rest heals you faster', 'Skip the work for a week. You get back condition, so you run faster late in games, and an injury heals sooner. You give up the XP and medal that week.'],
   upgrade: ['XP makes you better', 'Every full XP bar banks one upgrade. Spend it on any attribute up to your ceiling.'],
   perk: ['Perks change how you play', 'Only slotted perks work in games. More stars open more slots.'],
   xf: ['Your star power, earned', 'Your STAR FACTOR lights up when you get hot in a game.'],
@@ -5363,7 +5939,7 @@ const PCR_FIRST_POS = {
   QB: { aud: ['New look? Call an audible.', 'An audible swaps the whole play before the snap. Trust decides how many you get.'] },
   WR: {},
   RB: { rbShare: ['You share the carries', 'The coach splits the drives. More trust, more of them are yours.'],
-    rbCover: ['COVER UP: press G', 'A hit is coming. Press G with the needle in the green to hold on.'],
+    rbCover: ['Loose ball? Time G', 'A fumble near you opens a meter. G with the needle in the green gets you to the ball first.'],
     rbFb: ['Fullback this snap', 'Some formations put you at fullback. Lead the way or take the dive.'] },
   DB: { dbShadow: ['You follow their best now', 'Coach trusts you on their top receiver. Wherever he lines up, you go.'],
     dbPick: ['That one is yours', 'Picks swing games. Each one moves your grade and coach trust.'],
@@ -5399,11 +5975,15 @@ function pcrGearDraw() {
   menuBtn(BACK_BTN, '', RES.bright, 22, backArrow);
 }
 // the gear page's figure: the in-game body in his team's home kit with every picked item on, large; baked once per gear / kit / dark mode (a still menu paints nothing)
-const PCR_FIG = { c: null, key: '', gy: 0, box: { x: 70, y: 110, w: 300, h: 480 }, k: 3.5, oy: 430, front: false, btn: { x: 150, y: 548, w: 140, h: 44 }, pose: 'flexDouble' };   // (front = the PLAYER screen's FRONT VIEW toggle (btn): him facing the camera, a celebration's rest pose (pose at its first instant))   // (k = the figure's scale: about 122 x 52 px at 1; oy = where his own origin goes)
+const PCR_FIG = { c: null, key: '', gy: 0, box: { x: 70, y: 110, w: 300, h: 480 }, k: 3.5, oy: 430, front: false, btn: { x: 150, y: 548, w: 140, h: 44 }, pose: 'frontRest', at: 1 };   // (front = the PLAYER screen's FRONT VIEW toggle (btn): him facing the camera, a celebration's rest pose (pose at its first instant))   // (k = the figure's scale: about 122 x 52 px at 1; oy = where his own origin goes)
 function pcrGearFig(m, kt, gv) {   // (gv = the gear to show: the GEAR rows' preview)
   const g = gv != null ? gv : gearFill(m, m.group), F = PCR_FIG, B = F.box, y = gv != null ? F.gy | 0 : gearY(m), front = !!results && ((F.front && results.screen === 'pcrupg') || results.screen === 'pcrnew'), key = g + '|' + y + '|' + kt + '|' + darkOn() + '|' + front;
   if (F.key !== key) { F.key = key; F.c = ctxBake(B.x, B.y, B.w, B.h, () => pcrFigPaint(m, kt, g, y, front)); fpsQuiet(); }
   ctx.drawImage(F.c, B.x, B.y, B.w, B.h);
+}
+function pcrPoseOn(p, id) {   // (a figure bake) p held in a front-on pose move: the caller sets clock past its lead-in before drawPlayer
+  clock = 0; const c = celebMake(id, p, [], { t0: 0, keep: true, env: { away: 1, goalX: 1.5 * YD, postX: 2.2 * YD, mid: 0, yLo: -1e9, yHi: 1e9 } });
+  if (c) { c.cast.forEach((q, k2) => { q.cel = c.cels[k2]; }); celebPlace(c, 0); p.x = 0; p.y = 0; }
 }
 function pcrFigPaint(m, kt, g, y, front) {
   const keep = Object.assign({}, TEAMS.off), F = PCR_FIG, B = F.box, c0 = clock;
@@ -5411,10 +5991,8 @@ function pcrFigPaint(m, kt, g, y, front) {
   try {
     const p = makePlayer('off', 0, 0, m.num || 1, { grp: m.group, group: m.group, look: m.look, gear: g, gearY: y | 0 });
     p.faceShow = p.face;
-    if (front) {   // facing the camera: the celebration pose's rest at its first instant (the same front-on body the celebrations draw), his own scratch body
-      clock = 0; const c = celebMake(F.pose, p, [], { t0: 0, keep: true, env: { away: 1, goalX: 1.5 * YD, postX: 2.2 * YD, mid: 0, yLo: -1e9, yHi: 1e9 } });
-      if (c) { c.cast.forEach((q, k2) => { q.cel = c.cels[k2]; }); celebPlace(c, 0); p.x = 0; p.y = 0; }
-    }
+    if (front) pcrPoseOn(p, F.pose);   // facing the camera: a front-on pose (the same body the celebrations draw), his own scratch body
+    if (front) clock = F.at;   // (the pose held, past its lead-in)
     ctx.save(); ctx.translate(B.x + B.w / 2, F.oy); ctx.scale(F.k, F.k); drawPlayer(p); ctx.restore();
   } finally { clock = c0; Object.assign(TEAMS.off, keep); }
 }
@@ -5826,7 +6404,26 @@ function pcrUpgDraw() {
   for (let i = 0; i < PCRU_TABS.length; i++) pcrTabDraw(PCRU.tabs(i), PCRU_TABS[i], PCRU.tab === i, i === 0 ? me.upg || 0 : 0);
   if (PCRU.tab === 0) pcrUpgAttrDraw(me); else if (PCRU.tab === 1) pcrGearRows(me); else if (PCRU.tab === 2) pcrAnimDraw(); else if (PCRU.tab === 3) pcrUpgPerksDraw(); else pcrConDraw(me);
   menuBtn(BACK_BTN, '', RES.bright, 22, backArrow);
+  pcrMcDraw(me);
   pcrPopDraw(); if (NG) drawNegotiate();   // (a card from the CONTRACT folder: RETIRE?, free agency; the talks)
+}
+function pcrHeart(x, y, r) {   // a pencil heart doodle
+  ctx.fillStyle = '#d4281f'; ctx.strokeStyle = '#5a1010'; ctx.lineWidth = 2;
+  ctx.beginPath(); ctx.moveTo(x, y + r * 0.9); ctx.bezierCurveTo(x - r * 1.4, y - r * 0.1, x - r * 0.6, y - r * 1.1, x, y - r * 0.35); ctx.bezierCurveTo(x + r * 0.6, y - r * 1.1, x + r * 1.4, y - r * 0.1, x, y + r * 0.9); ctx.fill(); ctx.stroke();
+}
+function pcrMcArrow(x, y, up) {   // moved this week: a small pencil arrow
+  ctx.strokeStyle = up ? '#2e8b57' : '#c0453a'; ctx.lineWidth = 3; ctx.lineCap = 'round'; const d = up ? -1 : 1;
+  ctx.beginPath(); ctx.moveTo(x, y - 8 * d); ctx.lineTo(x, y + 8 * d); ctx.moveTo(x - 6, y + 2 * d); ctx.lineTo(x, y + 8 * d); ctx.lineTo(x + 6, y + 2 * d); ctx.stroke(); ctx.lineCap = 'butt';
+}
+function pcrMcDraw(me) {   // MORALE and CONDITION under the panels: colored-pencil bars, no numbers, an arrow when it moved since last week (a still page: drawn only when the menu paints)
+  const B = PCR.bars, w = pcr.wk, rows = moraleOn() ? 2 : 1;
+  for (let i = 2 - rows; i < 2; i++) {
+    const R = i === 0 ? B.m : B.c, v = i === 0 ? moraleRaw(me) : me.cond ?? 100, v0 = !w ? null : i === 0 ? w.m0 : w.c0, g = i === 0 ? B.mGood : B.cGood, b = i === 0 ? B.mBad : B.cBad, cy = R.y + R.h / 2;
+    if (i === 0) drawFace(R.x + 20, cy, 16, null, v); else pcrHeart(R.x + 20, cy, 15);
+    ctx.fillStyle = '#fffdf4'; ctx.textAlign = 'left'; ctx.textBaseline = 'middle'; uiText(i === 0 ? 'MORALE' : 'CONDITION', R.x + 46, cy, 140, 30, 20, 1);
+    pencilBar(R.x + 190, cy - 9, R.w - 230, 18, Math.max(0, Math.min(1, v / 100)), v >= g ? 'green' : v >= b ? 'yellow' : 'red', 16, 21 + i);
+    if (v0 != null && Math.abs(v - v0) >= 1) pcrMcArrow(R.x + R.w - 18, cy, v > v0);
+  }
 }
 function pcrUpgClick(p) {
   const me = pcrMe(); if (!pcr || !me) return;
@@ -5918,11 +6515,19 @@ function pcrCvFrame(cd, i) {   // bake frame i of a card's move (game state put 
     if (!cd.c) {
       const mv = CELEB_MOVES[cd.id]; if (!mv || !m) { cd.bad = true; return; }
       const p = makePlayer('off', 0, 0, m.num || 1, { grp: m.group, group: m.group, look: m.look, gear: gearFill(m, m.group), gearY: gearY(m) }); p.faceShow = p.face;
-      const mates = []; for (let j = 1; j < celebCastN(mv)[0]; j++) { const q = makePlayer('off', 0, 0, 80 + j * 3, { grp: j % 2 ? 'OL' : 'WR', group: j % 2 ? 'OL' : 'WR' }); q.faceShow = q.face; mates.push(q); }   // (a TEAMMATES move: its fewest teammates, plain bodies in his kit)
-      clock = 0;
-      const c = celebMake(cd.id, p, mates, { t0: 0, keep: true, env: { away: 1, goalX: 1.5 * YD, postX: 2.2 * YD, mid: 0, yLo: -1e9, yHi: 1e9 } });
+      const V = celebViews(mv), sv = V.length === 1 ? V[0] : 0, nm = celebCastN(mv)[0];   // (the move's own view: partner moves side-on)
+      const make = (P, sd) => {   // (a TEAMMATES move: its fewest teammates, plain bodies in his kit, at P (null = his spot))
+        const mates = []; for (let j = 1; j < nm; j++) { const q = makePlayer('off', P ? P[j - 1].x : 0, P ? P[j - 1].y : 0, 80 + j * 3, { grp: j % 2 ? 'OL' : 'WR', group: j % 2 ? 'OL' : 'WR' }); q.faceShow = q.face; mates.push(q); }
+        clock = 0; return celebMake(cd.id, p, mates, { t0: 0, keep: true, sv, sd, env: PCR_CV_ENV });
+      };
+      let c = make(null);
+      if (nm > 1 && c.marks) { const P = []; for (let j = 1; j < nm; j++) { const mk = c.marks[j] || c.marks[c.marks.length - 1], sg = Math.sign(mk.x) || (j % 2 ? 1 : -1); P.push({ x: mk.x + sg * PCR.shop.teamOff * YD, y: mk.y }); } c = make(P, c.cels[0].sd); }   // (each teammate starts a few yards off, on the side his mark is on, and jogs in)
       Object.assign(c.cels[0], { aim: 0.2, dist: 1 }); c.cast.forEach((q, k2) => { q.cel = c.cels[k2]; });
-      cd.p = p; cd.c = c; cd.secs = c.mv.secs;
+      cd.p = p; cd.c = c; cd.secs = c.mv.secs; cd.mx = 0; cd.K = 1;
+      if (nm > 1) {   // (fit the cast's real spread over the whole move into the card)
+        let lo = 0, hi = 0; for (let f = 0; f <= 12; f++) { pcrCvPose(cd, cd.secs * f / 12); for (let j = 0; j < c.cast.length; j++) { lo = Math.min(lo, c.cast[j].x); hi = Math.max(hi, c.cast[j].x); } }
+        cd.mx = (lo + hi) / 2; cd.K = Math.min(1, PCR.shop.fitW * b.w / (k * (hi - lo + 2 * YD)));
+      }
     }
     const N = PCRU.cardN, t = cd.secs * i / (N - 1), p = cd.p; clock = t;
     pcrCvPose(cd, t);
@@ -5944,9 +6549,19 @@ function pcrCvTick(V) {   // a slice of the page's bakes: frame 0 of every card 
   if (V.t0 < 0) { V.t0 = uiNow(); for (let j = 0; j < V.cards.length; j++) V.cards[j].t0 = V.t0; }   // (every bake ready: all play once together)
   return true;
 }
-function pcrCvPose(cd, t) { celebPlace(cd.c, Math.max(0, Math.min(cd.secs, celebWarp(cd.c.mv, cd.c.cels[0], t)))); const hx = cd.p.x, hy = cd.p.y, C = cd.c.cast; for (let i = 0; i < C.length; i++) { C[i].x -= hx; C[i].y -= hy; } }   // (the card's men at move time t, the hero at the card's spot: their own scratch bodies, nothing of the game's)
-const pcrCvK = cd => cd.c && cd.c.cast.length > 1 ? PCR.shop.teamK : 1;   // (a TEAMMATES card: the group drawn smaller so it fits)
-function pcrCvMen(cd) { const C = cd.c ? cd.c.cast.slice().sort((a, b) => a.y - b.y) : [cd.p]; for (let i = 0; i < C.length; i++) drawPlayer(C[i]); }   // (back to front)   // (the card's man at move time t: his own scratch body, nothing of the game's)
+const PCR_CV_ENV = { away: 1, goalX: 1.5 * YD, postX: 2.2 * YD, mid: 0, yLo: -1e9, yHi: 1e9 };   // (a card's stage: his end zone and goal post just ahead of him)
+function pcrCvPose(cd, t) {   // (the card's men at move time t, the cast's middle at the card's spot: their own scratch bodies, nothing of the game's)
+  celebPlace(cd.c, Math.max(0, Math.min(cd.secs, celebWarp(cd.c.mv, cd.c.cels[0], t))));
+  const hx = cd.p.x + (cd.mx || 0), hy = cd.p.y, C = cd.c.cast; cd.hx = hx; cd.hy = hy;
+  for (let i = 0; i < C.length; i++) { C[i].x -= hx; C[i].y -= hy; C[i].faceShow = C[i].face; }   // (the drawn facing = the placed one: a card has no real time for afFace to turn him)
+}
+const pcrCvK = cd => cd.K || 1;   // (a TEAMMATES card: the group fitted to the card)
+function pcrCvMen(cd) {
+  const post = cd.c && CELEB_MOVES[cd.id].needs === 'post';   // (a goal post move: the post he plays on)
+  if (post) { ctx.save(); ctx.translate(-cd.hx, -cd.hy - MID); drawGoalPost(PCR_CV_ENV.postX, 1); ctx.restore(); }
+  const C = cd.c ? cd.c.cast.slice().sort((a, b) => a.y - b.y) : [cd.p]; for (let i = 0; i < C.length; i++) drawPlayer(C[i]);
+  if (post) { ctx.save(); ctx.translate(-cd.hx, -cd.hy - MID); drawGoalPostTop(PCR_CV_ENV.postX, 1); ctx.restore(); }
+}   // (back to front)   // (the card's man at move time t: his own scratch body, nothing of the game's)
 function pcrCvDraw(cd, b) {   // a card's preview: the first frame, the move played live at the paint rate, then its last frame held
   const n = cd.n; if (!n) return;
   let i = 0;
@@ -6030,10 +6645,20 @@ function pcrCoachStyle(team) {
   h >>>= 0; const R = PCR.gr, st = R.styles[h % R.styles.length];
   return (PCR_STYLE[k] = { n: st.n, minus: st.minus, ex: st.ex, lean: R.leans[(h >>> 8) % R.leans.length] });
 }
+function pcrGrStrict(note) {   // the grading's strictness from the difficulty that applies to his position (PRO = 1); note = a kickoff: this game's D joins the adaptive history
+  const Dd = PCR.gr.diff, id = pcrPos().gm || 'pp'; let D = diffMasterD(id);
+  if (diffMode() === 'dynamic') { const H = pcr.grD || (pcr.grD = []); if (note) { H.push(D); while (H.length > Dd.dynGames) H.shift(); } if (H.length) { let t = 0; for (let i = 0; i < H.length; i++) t += H[i]; D = t / H.length; } }
+  return Math.max(0.3, 1 + Dd.k * (D - 0.5) * 2);
+}
+const pcrGrWord = () => { const v = (pcr.g && pcr.g.st) || pcrGrStrict(false), sh = PCR.gr.diff.show; return v >= 1 + sh ? ' / GRADING TOUGH' : v <= 1 - sh ? ' / GRADING EASY' : ''; };   // (drawStaffCard: how hard the difficulty makes his grading)
+const pcrGrS = () => (pcr.g && pcr.g.st) || 1;   // (this game's strictness, fixed at kickoff)
+const pcrGrOpen = () => PCR.gr.openYd * (1 + PCR.gr.diff.open * (pcrGrS() - 1));
+const pcrGrRoute = () => PCR.gr.routeYd / Math.max(0.3, 1 + PCR.gr.diff.route * (pcrGrS() - 1));
+const pcrGrBlk = () => PCR.gr.blkS * (1 + PCR.gr.diff.blk * (pcrGrS() - 1));
 function pcrGrMark(id) {   // one plus or minus for this play: into the game's grade and trust
   const G = pcr.g, R = PCR.gr, M = R.marks[pcr.pos], m = id && M && M[id]; if (!m || !G || pcr.col || !pcrGameOn()) return;
   const st = pcrCoachStyle(season.team), sub = m[0], pr = pcrGrPr(), w = 2 * (R.kind[sub] === 'pr' ? pr : 1 - pr);
-  let v = m[1]; if (v < 0) v *= st.minus; if (R.lean[st.lean][pcr.pos] === sub) v *= R.leanK;
+  let v = m[1]; if (v < 0) v *= st.minus * pcrGrS(); if (R.lean[st.lean][pcr.pos] === sub) v *= R.leanK;
   const gr = G.gr || (G.gr = { v: 0, a: 0, sub: {} }), s = gr.sub[sub] || (gr.sub[sub] = [0, 0]);
   gr.v += v * w; gr.a += Math.abs(v) * w; s[0] += v; s[1] += Math.abs(v);
   pcrTrust(v * w * R.trustK); grsMark(v); pcrPtMark(id);
@@ -6043,7 +6668,7 @@ function pcrGrMark(id) {   // one plus or minus for this play: into the game's g
 // x k = his share of the fault (1, half, 0) x the coach's minus; trust takes the matching hit, the corner rubs the letter out hard in red
 function pcrGrTo(id, k) {
   const G = pcr.g, R = PCR.gr; if (!G || pcr.col || !pcrGameOn() || !(k > 0)) return;
-  const hit = R.to.pts * k * pcrCoachStyle(season.team).minus, gr = G.gr || (G.gr = { v: 0, a: 0, sub: {} });
+  const hit = R.to.pts * k * pcrCoachStyle(season.team).minus * pcrGrS(), gr = G.gr || (G.gr = { v: 0, a: 0, sub: {} });
   gr.to = (gr.to || 0) + hit;
   pcrTrust(-hit * R.to.trust); grsMark(-1); GRS.hard = true; pcrPtMark(id);
   G.bad = (G.bad || 0) + 1;
@@ -6066,7 +6691,7 @@ function pcrGrPlay(L) {   // (pcrTally) this play's marks
   const T = G.grL || (G.grL = {}), n = k => (L[k] || 0) - (T[k] || 0), mk = pcrGrMark, live = G.grS && !pcr.col; G.grS = 0;
   if (live && pcrMain('THROW')) {
     const wild = n('pi') > 0 || (G.grThT >= 0 && !n('pc') && !n('pt') && !!tgt && Math.hypot(ball.x - tgt.x, ball.y - tgt.y) > R.missYd * YD);   // (picked, or far off its man: the read earns nothing)
-    if (G.grThT >= 0 && !wild) { mk(G.grThS >= R.openYd ? 'open' : G.grThS < R.covYd ? 'cov' : null); mk('clean'); }
+    if (G.grThT >= 0 && !wild) { mk(G.grThS >= pcrGrOpen() ? 'open' : G.grThS < R.covYd ? 'cov' : null); mk('clean'); }
     else if (G.grThT >= 0 && G.grThS < R.covYd) mk('cov');
     if (n('sq') > 0 && clock - G.grT0 >= R.sackS) mk('sackBad');
     if (G.grScr) mk('scramble');
@@ -6082,14 +6707,14 @@ function pcrGrPlay(L) {   // (pcrTally) this play's marks
       const as = G.grAs, ai = !as ? -1 : dl.indexOf(as) >= 0 ? dl.indexOf(as) : back7.indexOf(as) >= 0 ? dl.length + back7.indexOf(as) : -1;
       const reach = clock - G.grT0 >= R.blkMinS + G.grAD / R.routeV;   // (had the time to get to his man: no minus for a block he couldn't reach)
       if (!G.grM) { if (reach) mk('blkMiss'); }
-      else { let b = 0; for (let m = G.grM; m; m &= m - 1) b++; mk(ai < 0 || (G.grM >> ai) & 1 ? 'blkOk' : reach ? 'blkWrong' : null); if (G.grBT >= R.blkS) mk('blkEff'); if (b >= 2) mk('multi'); }
+      else { let b = 0; for (let m = G.grM; m; m &= m - 1) b++; mk(ai < 0 || (G.grM >> ai) & 1 ? 'blkOk' : reach ? 'blkWrong' : null); if (G.grBT >= pcrGrBlk()) mk('blkEff'); if (b >= 2) mk('multi'); }
       for (let i = 0; i < dl.length + back7.length; i++) { const d = i < dl.length ? dl[i] : back7[i - dl.length]; if (d.flat && d.flat.t >= G.grT0 && d.pancakeTried && d.pancakeTried.has(r)) mk('pancake'); }
     } else if (r && !isRunPlay && r.path && r.path.length) {
       const t = G.grThT >= 0 ? G.grThT : clock - G.grT0, need = Math.hypot(G.grX - r.path[0][0], G.grY - r.path[0][1]) / YD / R.routeV + R.routeSlack;
-      if (G.grRd <= R.routeYd * YD) mk('route'); else if (t >= need && G.grRd > R.routeBad * YD) mk('routeBad');
+      if (G.grRd <= pcrGrRoute() * YD) mk('route'); else if (t >= need && G.grRd > R.routeBad * YD) mk('routeBad');
     }
     if (G.cf === runPid && G.cfSep < 0 && r) G.cfSep = pcrGrSep(r);
-    if (G.cf === runPid) mk(G.cfSep >= R.openYd ? 'cfOpen' : G.cfSep < R.covYd ? 'cfCov' : null);
+    if (G.cf === runPid) mk(G.cfSep >= pcrGrOpen() ? 'cfOpen' : G.cfSep < R.covYd ? 'cfCov' : null);
     for (let i = n('rc'); i > 0; i--) mk('catch'); for (let i = n('rt'); i > 0; i--) mk('td'); for (let i = n('dr'); i > 0; i--) mk('drop'); for (let i = n('fm'); i > 0; i--) pcrGrTo('fum', 1);
     if (n('dr') > 0 && ball.picked && ball.text === 'Dropped!') pcrGrTo('pick', R.to.half);   // (his drop turned into a pick: half)
   } else if (live && pcrMain('CARRY')) pcrRbGrPlay(G, L, n, mk);
@@ -6106,8 +6731,8 @@ function pcrGpaK(k) { const a = pcrGpaAvg(); return a == null ? 0 : (a - PCR.gr.
 function pcrGrEnd(G, me) {   // (pcrGameDone, a game you played) the curve: trust by the grade against the one he expects from your spot; into the season's average
   const gr = G && G.gr; if (!gr || pcr.col) return;
   const R = PCR.gr, p = pcrGrNow(gr), A = pcrGpa();
-  pcrTrust((p - R.expect[me && pcrStarts(me) ? 0 : 1] - pcrCoachStyle(season.team).ex) * R.curveK);
-  A.sum += p; A.n++; pcr.grLast = { p, l: pcrGrLetter(p), sub: gr.sub };   // (the last graded game, for the screens)
+  pcrTrust((p - R.expect[me && pcrStarts(me) ? 0 : 1] - pcrCoachStyle(season.team).ex - R.diff.ex * (pcrGrS() - 1)) * R.curveK);
+  A.sum += p; A.n++; pcr.grLast = { p, l: pcrGrLetter(p), sub: gr.sub }; if (me) pcrBatGrade(p, me);   // (the last graded game, for the screens)
 }
 // --- career grade corner
 // the live game's grade in the field's top right corner, shown only after a whistle that marked you: an arrow a mark, then the letter if it changed (old one erased, new one penciled)

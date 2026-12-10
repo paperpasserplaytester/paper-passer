@@ -498,7 +498,7 @@ const reelLoud = () => reelOn() && !hl.bg;   // a reel with sound: the halftime 
 const hlFront = () => !!hl && !hl.bg;                 // highlights that own the screen and the input (the end-of-game reel plays behind the result screen instead)
 const cinemaOn = () => !!(hl && hl.mode !== 'half' && SETTINGS.cinema);   // CINEMATIC mode (highlight reels: post-game and saved): only the top and bottom bars and their buttons stay, nothing over the field
 const HL_BAR = { cine: { x: 300, y: H - 36, w: 150, h: 32 }, prev: { x: 20, y: H - 36, w: 130, h: 32 }, next: { x: 160, y: H - 36, w: 130, h: 32 }, done: { x: W - 150, y: H - 36, w: 130, h: 32 },
-                  exp: { x: W - 350, y: H - 36, w: 190, h: 32 }, imp: { x: W - 460, y: H - 36, w: 100, h: 32 } };   // (EXPORT HIGHLIGHTS and IMPORT sit left of DONE, clear of the centred key hint)
+                  exp: { x: W - 350, y: H - 36, w: 190, h: 32 } };   // (EXPORT HIGHLIGHTS sits left of DONE, clear of the centred key hint)
 function castCopy(p) { const o = {}; for (const k in p) if (p[k] !== undefined) o[k] = p[k]; return o; }   // (a player's copy without the properties declared up front and never set: PLAYER_LAZY; same as the old { ...p })
 function castPlay() {   // (from recordFrame, at a play's first frame)
   const ps = allPlayers();
@@ -582,11 +582,11 @@ function saveReplay() {   // ★ SAVE on a replay: this play goes into the game'
   if (!rec || rec.hl || rec.hlKept) return;
   const had = highlights.length;
   if (!keepHighlight(rec, true)) msg = msg.split('\nREPLAY')[0] + '\nREPLAY  -  this one can\'t be saved (the units changed during the play)';
-  else if (highlights.length > had || rec.hlKept) { const c = highlights[highlights.length - 1]; if (c && !savedHighlights.includes(c)) { savedHighlights.push(c); hlStore(); } }   // (a ★ SAVE goes to the main menu's highlights too)
+  else if (highlights.length > had || rec.hlKept) { const c = highlights[highlights.length - 1]; if (c && !savedHighlights.includes(c)) { savedHighlights.push(c); galThAdd(c); hlStore(); } }   // (a ★ SAVE goes to the gallery too)
 }
-let savedHighlights = [];   // the tapes kept for good, shown by the main menu's HIGHLIGHTS button (saved in IndexedDB: hlStore / hlLoad)
+let savedHighlights = [];   // the tapes kept for good, shown by the start screen's GALLERY (saved in IndexedDB: hlStore / hlLoad)
 // a tape is far too big for localStorage, so the saved ones live in IndexedDB (structured clone keeps the shared player
-// references inside a tape). Rewritten on every SAVE / DELETE, read once at load.
+// references inside a tape). Rewritten on every SAVE / gallery delete / new batch of thumbnails, read once at load.
 const HL_DB = { name: 'pocketPasser.hl', store: 'tapes', key: 'saved' };
 function hlDb() {
   return new Promise((ok, no) => {
@@ -629,43 +629,10 @@ function hlLoad() {
   }).catch(() => {});
 }
 hlLoad();
-function hlKeep() {   // SAVE (a game's reel: into the main menu's highlights) / DELETE (the main menu's: gone)
+function hlKeep() {   // SAVE on a game's reel: the tape goes into the gallery's saved highlights
   if (!hl) return;
   const c = hl.list[hl.i];
-  if (!c) return;
-  if (hl.mode === 'saved') { hlDel = { stage: 'ask' }; return; }   // (DELETE asks first: hlDelClick / hlDelStep)
-  if (!savedHighlights.includes(c)) { savedHighlights.push(c); hlStore(); }
-}
-// deleting a saved highlight: a confirmation card, then the page crumples away (the usual page transition) and the next one plays
-// (no tapes left: out to the main menu)
-let hlDel = null;   // { stage: 'ask' | 'go' }
-const HLDEL_BTNS = { yes: { x: 410, y: 372, w: 200, h: 58 }, no: { x: 670, y: 372, w: 200, h: 58 } };
-function hlDelClick(pt) {
-  if (!hlDel || hlDel.stage !== 'ask') return;
-  if (inBtn(pt, HLDEL_BTNS.yes)) hlDel.stage = 'go';
-  else if (inBtn(pt, HLDEL_BTNS.no)) hlDel = null;
-}
-function drawHlDel() {
-  if (!hlDel || hlDel.stage !== 'ask') return;
-  ctx.save();
-  ctx.fillStyle = 'rgba(0,0,0,0.55)'; ctx.fillRect(0, 0, W, H); uiModal();
-  resPanel(360, 240, 560, 210, [], RES.bright);
-  ctx.fillStyle = RES.line; ctx.textAlign = 'center'; ctx.textBaseline = 'middle';
-  ctx.font = 'bold 30px monospace'; ctx.fillText('DELETE THIS HIGHLIGHT?', W / 2, 290);
-  ctx.font = 'bold 17px monospace'; ctx.fillStyle = RES.dim; ctx.fillText('it is gone for good', W / 2, 330);
-  menuBtn(HLDEL_BTNS.yes, 'DELETE', IN_GAME_PAPER.red, 24); menuBtn(HLDEL_BTNS.no, 'KEEP', IN_GAME_PAPER.green, 24);
-  ctx.restore();
-}
-function hlDelStep() {   // (runs after the frame is drawn without the card: that frame is what crumples)
-  if (!hlDel || hlDel.stage !== 'go') return;
-  hlDel = null;
-  if (!hl) return;
-  const c = hl.list[hl.i], at = hl.i;
-  startCrumple();
-  savedHighlights = savedHighlights.filter(t => t !== c);
-  setTimeout(hlStore, 1500);
-  hl.list = savedHighlights;
-  if (!hl.list.length) hlClose(); else hlPlay(Math.min(at, hl.list.length - 1));
+  if (c && !savedHighlights.includes(c)) { savedHighlights.push(c); galThAdd(c); hlStore(); }
 }
 function hlOpen(list = highlights, mode = 'game') {
   if (hl && hl.bg) hlClose();   // (the reel behind the result screen makes way)
@@ -873,7 +840,7 @@ function hlClose() {
   if (hl.mode === 'half' && !hl.bg) annClear();   // (the reel's last line goes with it)
   if (hl.bg) reelBgFree();   // (the result screen's half-size reel canvas)
   hlKitsBack();
-  const L = hl.live, half = hl.mode === 'half', bg = hl.bg;
+  const L = hl.live, half = hl.mode === 'half', bg = hl.bg, si = hl.mode === 'saved' ? hl.i : -1;
   hl = null; reelSnapFree();
   if (bg) HTS.game = [];   // (the end-of-game reel is over: its tapes are let go)
   hsCrowd(1);   // (a crowd clip slowed by the reel goes back to its own pitch)
@@ -884,6 +851,7 @@ function hlClose() {
   [camX, camY, zoom, userZoom, passPull] = L.cam;
   if (MATCH) applyKits();
   if (half) hsAdvance();   // (a halftime clip list is over, or was skipped: on to the next segment)
+  if (si >= 0) galBack(si);   // (the gallery's tapes: back to the gallery, on the page of the last one shown)
 }
 // --- halftime show (presentation only: nothing here touches a score, the clock or any roll). At the Q2 -> Q3 break (halfOK) a skippable show plays its segments in
 // order: HIGHLIGHTS (the first half's best plays of either team as a cut-up, played with the highlight player (hl mode 'half'); title cards when replays are
@@ -2431,11 +2399,11 @@ function ioUnpack(root) {
 const hlSig = c => [c.label, c.frames.length, c.sb && c.sb.blue, c.sb && c.sb.red, c.sb && c.sb.quarter, c.sb && c.sb.secs, c.field && c.field.los].join('|');   // (two tapes with the same sig are the same play)
 const hlValid = c => !!c && Array.isArray(c.frames) && c.frames.length >= 10 && Array.isArray(c.cast) && Array.isArray(c.shape) && c.shape.length === 5 && c.shape.every(Number.isFinite)
   && c.shape.reduce((a, b) => a + b, 2) <= c.cast.length && !!c.field && c.frames.every(f => f && Array.isArray(f.players) && f.players.length === c.cast.length);
-function hlExport() {
-  if (!hl || !hl.list.length) return;
+function hlExport(list) {   // (the player's reel, or the gallery's EXPORT ALL)
+  if (!list || !list.length) return;
   let data;
-  try { data = { v: 1, tapes: ioPack(hlPlain(hl.list.map(hlFlat), new Map())) }; } catch (e) { ioToast('COULD NOT EXPORT'); return; }
-  if (ioExport('highlights', data, `paper-passer-highlights-${hl.list.length}`)) ioToast(`${hl.list.length} HIGHLIGHT${hl.list.length > 1 ? 'S' : ''} EXPORTED`, false);
+  try { data = { v: 1, tapes: ioPack(hlPlain(list.map(hlFlat), new Map())) }; } catch (e) { ioToast('COULD NOT EXPORT'); return; }
+  if (ioExport('highlights', data, `paper-passer-highlights-${list.length}`)) ioToast(`${list.length} HIGHLIGHT${list.length > 1 ? 'S' : ''} EXPORTED`, false);
 }
 function hlImportData(d) {   // merged into the saved highlights: invalid and repeated tapes skipped, the cap (HIGHLIGHTS.max) respected
   if (!d || d.v !== 1 || !Array.isArray(d.tapes)) { ioToast('HIGHLIGHT FILE IS INVALID OR INCOMPATIBLE'); return; }
@@ -2449,21 +2417,20 @@ function hlImportData(d) {   // merged into the saved highlights: invalid and re
     const s = hlSig(c);
     if (have.has(s)) { dup++; continue; }
     if (savedHighlights.length >= HIGHLIGHTS.max) { capped++; continue; }
-    have.add(s); savedHighlights.push(c); added++;
+    have.add(s); savedHighlights.push(c); galThAdd(c); added++;
   }
   if (added) hlStore();
   ioToast(`IMPORTED ${added}${dup ? `, ${dup} DUPLICATE` : ''}${bad ? `, ${bad} INVALID` : ''}${capped ? `, ${capped} OVER THE CAP` : ''}`, !added);
 }
-const hlBarHit = pt => hl.mode === 'half' ? false : inBtn(pt, HL_BAR.done) || inBtn(pt, HL_BAR.cine) || inBtn(pt, HL_BAR.exp) || (hl.mode === 'saved' && inBtn(pt, HL_BAR.imp)) || inBtn(pt, HL_BAR.prev) || inBtn(pt, HL_BAR.next) || (!!rec && !rec.intro && !rec.rewind && inBtn(pt, replaySaveBtn()));
+const hlBarHit = pt => hl.mode === 'half' ? false : inBtn(pt, HL_BAR.done) || inBtn(pt, HL_BAR.cine) || inBtn(pt, HL_BAR.exp) || inBtn(pt, HL_BAR.prev) || inBtn(pt, HL_BAR.next) || (hl.mode !== 'saved' && !!rec && !rec.intro && !rec.rewind && inBtn(pt, replaySaveBtn()));
 function hlClick(pt) {
   if (hl.mode === 'half') return hsBarClick(pt);
   if (inBtn(pt, HL_BAR.done)) hlClose();
   else if (inBtn(pt, HL_BAR.cine)) { SETTINGS.cinema = !SETTINGS.cinema; saveSettings(); }
-  else if (inBtn(pt, HL_BAR.exp)) hlExport();
-  else if (hl.mode === 'saved' && inBtn(pt, HL_BAR.imp)) ioImport('highlights', hlImportData);
+  else if (inBtn(pt, HL_BAR.exp)) hlExport(hl.list);
   else if (inBtn(pt, HL_BAR.prev)) hlPlay(hl.i - 1);
   else if (inBtn(pt, HL_BAR.next)) hlPlay(hl.i + 1);
-  else if (rec && !rec.intro && !rec.rewind && inBtn(pt, replaySaveBtn())) hlKeep();
+  else if (hl.mode !== 'saved' && rec && !rec.intro && !rec.rewind && inBtn(pt, replaySaveBtn())) hlKeep();
 }
 function drawHlBar() {
   if (hl.mode === 'half') return drawHsClipUI();
@@ -2474,7 +2441,6 @@ function drawHlBar() {
   menuBtn(HL_BAR.done, 'DONE', IN_GAME_PAPER.red, 16);
   menuBtn(HL_BAR.cine, SETTINGS.cinema ? 'CINEMATIC: ON' : 'CINEMATIC: OFF', SETTINGS.cinema ? IN_GAME_PAPER.green : IN_GAME_PAPER.yellow, 14);
   menuBtn(HL_BAR.exp, 'EXPORT HIGHLIGHTS', IN_GAME_PAPER.yellow, 16);
-  if (hl.mode === 'saved') menuBtn(HL_BAR.imp, 'IMPORT', IN_GAME_PAPER.yellow, 16);   // (only the main menu's reel imports)
   ctx.font = 'bold 15px monospace'; ctx.textAlign = 'center'; ctx.textBaseline = 'middle'; ctx.fillStyle = '#e8e8e8';
   ctx.fillText('ENTER next   BACKSPACE prev   ESC done', W / 2, H - BOT_BAR / 2);
   ctx.restore();
@@ -2937,7 +2903,8 @@ function drawIcon(pp) {
 // width. Event-driven only: update() does one `if (ANN_S.cur)` check. Online: the host picks and sends { t: 'ann' } (annNet); the guest never picks.
 const ANN_S = { cur: null, q: [], who: null, was: null, sw: -9, popAt: -9, bags: {}, recent: new Set(), pl: { br: 0 }, faces: null, fc: [null, null], fcDark: null, card: null, rect: null };
 const annNow = () => performance.now() / 1000;
-const annLive = () => SETTINGS.announcers !== false && !tut && !CO && !(ONL.on && ONL.guest);
+const pcrQuiet = () => typeof pcrHush === 'function' && pcrHush();   // (17 loads later: crowd code runs at load too)
+const annLive = () => SETTINGS.announcers !== false && !tut && !CO && !(ONL.on && ONL.guest) && !pcrQuiet();
 const annGate = () => annLive() && !(rec && (rec.replaying || rec.hl)) && !LG_SAND && !pracLive() && !stSimming && !xfSimming && state !== 'sim';
 const annFill = (t, v) => t.replace(ANN_NEED_RX, '').replace(/\{(\w+)\}/g, (m, k, at) => v && v[k] != null ? (at === 0 && typeof v[k] === 'string' ? v[k].charAt(0).toUpperCase() + v[k].slice(1) : v[k]) : m);   // (a name slot opening the line: 'number 24' -> 'Number 24')
 // precomputed at load: the tokens each line needs (ANN_TK[key.who][i], null = none) and ANN_MORE (00: 'line|line' strings) merged in; recents = a Set of 'key.who#i' in hearing order
@@ -3558,8 +3525,8 @@ function annDraw(showBot) {   // showBot = a show (HT): the box's bottom edge (c
 }
 
 // --- sound ---------------------------------------------------------------------------
-// audio/whistle.mp3 after every play; on big plays the home crowd cheers (audio/cheer.mp3) or boos (audio/boo.mp3).
-// audio/crowd.mp3 loops underneath the whole game. All fade rather than cut off.
+// audio/whistle.mp3 after every play; on big plays the home crowd cheers (CHEERS) or boos (BOOS).
+// The crowd's hum (crowd_bed) loops underneath the whole game. All fade rather than cut off.
 // (Browsers only start audio after the first click or key press.)
 // settings (the SETTINGS overlay, from the start screen, the home screen and the pause menu), saved in localStorage
 const SETTINGS_KEY = 'pocketPasser.settings';
@@ -3787,8 +3754,8 @@ const DIFF_SLIDERS = [
   { key: 'dbStum',   group: 'PASSING', label: 'CPU DEFENDER STUMBLES',  side: 'them', e: 1.4,  n: 1, h: 0.6,  step: 0.05, w: 1, fmt: 'x', note: 'x how often CPU defenders stumble on cuts' },
   { key: 'thrWin', group: 'PASSING', label: 'THROW ACCURACY WINDOW', side: 'you', e: 1.15, n: 1, h: 0.9, o: 0.85, step: 0.05, w: 1, fmt: 'x', note: 'PLAYER off-target throws stray less' },
   { key: 'thrPress', group: 'PASSING', label: 'THROW UNDER PRESSURE', side: 'you', e: 0.25, n: 1, h: 1.35, o: 1.5, step: 0.05, w: 1, fmt: 'x', note: 'spray on a rushed / hit PLAYER throw' },
-  { key: 'rushSpd',  group: 'PASSING', label: 'CPU PASS RUSH SPEED', side: 'them', e: 0.8, n: 1, h: 1, step: 0.05, w: 1, fmt: 'x', note: 'CPU rushers on your dropback (easier only)' },
-  { key: 'rushMv', group: 'PASSING', label: 'CPU PASS RUSH MOVES', side: 'them', e: 0.9, n: 1, h: 1.1, o: 1.15, step: 0.05, w: 0.35, fmt: 'x', note: 'CPU rushers win sooner' },
+  { key: 'rushSpd',  group: 'PASSING', label: 'CPU PASS RUSH SPEED', side: 'them', e: 0.8, n: 1, h: 1.1, o: 1.15, step: 0.05, w: 1, fmt: 'x', note: 'CPU rushers on your dropback' },
+  { key: 'rushMv', group: 'PASSING', label: 'CPU PASS RUSH MOVES', side: 'them', e: 0.9, n: 1, h: 1.25, o: 1.35, step: 0.05, w: 0.35, fmt: 'x', note: 'CPU rushers win sooner' },
   { key: 'blitz', group: 'PASSING', label: 'CPU BLITZ FREQUENCY', side: 'them', e: 0.9, n: 1, h: 1.1, o: 1.15, step: 0.05, w: 0.35, fmt: 'x', note: 'how often the CPU defense blitzes' },
   { key: 'disg', group: 'PASSING', label: 'CPU DISGUISE', side: 'them', e: 0.9, n: 1, h: 1.1, o: 1.15, step: 0.05, w: 1, fmt: 'x', note: 'CPU blitzers show it later' },
   { key: 'mvWin', group: 'RUNNING', label: 'MOVE TIMING WINDOW', side: 'you', e: 2, n: 1, h: 0.65, o: 0.6, step: 0.05, w: 1, fmt: 'x', note: 'wider window for juke / spin / truck / stiff arm / hurdle' },
@@ -3885,7 +3852,7 @@ const exDiff = () => SETTINGS.exDiff || (SETTINGS.exDiff = { mode: 'preset', sli
 const exCustom = () => !!exhibition && !exhibition.lg && !tut && exDiff().mode === 'custom';   // (online: the host's own sliders; the guest's are never read, the host runs the game)
 const diffLive = () => exhibition ? exDiff() : DIFFV;   // (where the custom sliders / masters the game reads come from)
 const diffMode = () => exCustom() ? 'custom' : tut || exhibition || !season ? 'preset' : DIFFV.mode;   // (the tutorial, exhibitions and the menus are always a preset: NORMAL; a scrimmage may be CUSTOM)
-const diffD = () => diffMode() === 'dynamic' ? dynNow() : diffMode() === 'custom' ? 0.5 : (DIFF_D[curDiff()] ?? 0.5);
+const diffD = () => exhibition && exhibition.dD != null ? exhibition.dD : diffMode() === 'dynamic' ? dynNow() : diffMode() === 'custom' ? 0.5 : (DIFF_D[curDiff()] ?? 0.5);
 const diffNearest = D => DIFF_NAMES.reduce((a, k) => Math.abs(DIFF_D[k] - D) < Math.abs(DIFF_D[a] - D) ? k : a, 'NORMAL');
 // the resolved value of every slider right now (custom: the chosen one, else neutral)
 const diffLim = (s, v) => Math.max(s.lo, Math.min(s.hi, v));   // (clamped to the slider's range, never rounded: a neutral stays exactly neutral)
@@ -4168,6 +4135,7 @@ const diffX = (key, def = 1) => { try { return diffLvl()[key] ?? def; } catch (e
 // a CPU-only slider for man p: 1 for the PLAYER's men, a man he steers and two humans; else the resolved value
 const cpuDK = (p, key) => (!p || diffMineP(p) || (twoP && !twoP.ai) || udCtl(p) || pcrDiffOff(p)) ? 1 : diffX(key);   // (one resolved slider; safe before the game's state exists)
 const diffTO = () => 3;   // (always 3 a half: not tied to QB rating / difficulty)   // (timeouts per half: yours)
+const DIFF_X_N = Object.freeze(Object.fromEntries(DIFF_X.map(s => [s.key, s.n])));   // (every newer slider at its neutral value: the first game's)
 const diffExtra = () => { const v = diffVals(), o = {}; for (const s of DIFF_X) o[s.key] = v[s.key]; return o; };   // (the new fields diffLvl carries)
 // (EASY..EXTREME only change how well the defense covers - cover, drops, hits, the sim - never the players' own attributes:
 // speed, ratings, shedding blocks, stopping the run. Only BABY and UNFAIR touch those)
@@ -4193,7 +4161,7 @@ const DIFF_C = { f: -1, k: [], t: [], v: null };
 function diffSig(a) {   // every piece of state diffLvlRaw's answer depends on (sliders edited in place are covered by the new frame)
   let i = 0;
   a[i++] = tut; a[i++] = tut && tut.defOn; a[i++] = twoP; a[i++] = twoP && twoP.ai; a[i++] = twoP && twoP.flipped;
-  a[i++] = exhibition; a[i++] = exhibition && exhibition.diff; { const X = SETTINGS.exDiff; a[i++] = X; a[i++] = X && X.mode; a[i++] = X && X.masters; a[i++] = X && X.sliders; } a[i++] = season; a[i++] = season && season.offseason;
+  a[i++] = exhibition; a[i++] = exhibition && exhibition.diff; a[i++] = exhibition && exhibition.dD; { const X = SETTINGS.exDiff; a[i++] = X; a[i++] = X && X.mode; a[i++] = X && X.masters; a[i++] = X && X.sliders; } a[i++] = season; a[i++] = season && season.offseason;
   a[i++] = SETTINGS.difficulty; a[i++] = DIFFV; a[i++] = DIFFV.mode; a[i++] = DIFFV.masters; for (const id of DIFF_MIDS) a[i++] = DIFFV.masters && DIFFV.masters[id]; a[i++] = DIFFV.dyn.D; a[i++] = DIFFV.dyn.games; a[i++] = DIFFV.dyn.M; for (const id of DYN_IDS) a[i++] = DIFFV.dyn.M && DIFFV.dyn.M[id];
   a[i++] = LEAGUE.year; a[i++] = LEAGUE.ft && LEAGUE.ft.eg; a[i++] = LEAGUE.firstPlayed; a[i++] = MATCH.opp; a[i++] = MATCH.playoff; a[i++] = career.hcMain; a[i++] = career.rivals;
   a[i++] = game && game.ftMo; a[i++] = game && game.ftMc; a[i++] = po; a[i++] = po && po.round; a[i++] = po && po.playing; a[i++] = po && po.over; a[i++] = game;
@@ -4226,7 +4194,7 @@ function offEase(lv) {   // (diffLvlRaw's offense row, a fresh object: scaled in
 }
 const DIFF_FLIP_M = [['cp', ['cover', 'drop', 'pick', 'pbu', 'shed']], ['cr', ['hit', 'fum', 'punch', 'brk']]];   // (on defense: which CPU master each flipped key follows)
 const diffLvlRaw = () => tut ? { ...DIFFICULTY.NORMAL, ...DIFF_ONE } : (() => {
-  const k = curDiff(), fg = firstGameEasy(), pre = diffMode() === 'preset' || fg, d = diffRow(k), ex = fg ? {} : diffExtra();
+  const k = curDiff(), fg = firstGameEasy(), pre = diffMode() === 'preset' || fg, d = diffRow(k), ex = fg ? DIFF_X_N : diffExtra();   // (the first game: the old fields from its preset row, every newer slider neutral, so no field is ever missing)
   const lv = { ...(pre && (k === 'BABY' || k === 'UNFAIR') ? d : { ...d, ...DIFF_ATTR }), ...ex };
   // on defense (their offense is the live one) the difficulty works the other way: a harder one makes THEIR offense better (your coverage,
   // pressure, tackling and shedding all weaker), so every multiplier is flipped around NORMAL. sim / stars already mean "their offense".
@@ -4282,11 +4250,11 @@ function sndAudibleSet(on) {   // window blur / focus: the hidden tab's quiet pa
 // duck = 1 in play, 0 while paused: every sound is multiplied by it, gliding between over DUCK.out / DUCK.in seconds
 let duck = 1;
 const DUCK = { out: 0.8, in: 0.5 };
-// MASTER (SETTINGS.volume) x one of players / crowd / sfx / menu / music (SETTINGS.vol, settings SOUND; music has nothing yet)
+// MASTER (SETTINGS.volume) x one of players / crowd / sfx / menu / music (SETTINGS.vol, settings SOUND; music = the menu loops, menuMusicTick)
 const volCh = ch => { const v = SETTINGS.vol && SETTINGS.vol[ch]; return v == null ? 1 : v; };
 const volOf = ch => VOL() * volCh(ch);
 let SFX_CH = null;   // a caller's channel for every sound it starts (btnSndPlay = 'menu'); null = each sound's own
-const SND_CH_RE = { crowd: /cheer|boo|crowd|ooh|disappoint|laugh|classroom/, players: /footstep|tackle|catch|grunt/, menu: /crumple|paper|pencil|eraser|tear|flip|swoosh|press|click|tap|tick|upgrade/ };
+const SND_CH_RE = { crowd: /crowd_|laugh|classroom/, players: /hit_|catch|steps_|ball_|tackle|grunt/, music: /music_/, menu: /crumple|paper|pencil|eraser|tear|flip|swoosh|press|click|tap|tick|upgrade|\/pen\.|scratch|sticker|notes|btn|card|locked|approve/ };
 function sndChOf(src) { if (SFX_CH) return SFX_CH; const s = String(src); for (const k in SND_CH_RE) if (SND_CH_RE[k].test(s)) return k; return 'sfx'; }   // a recorded file's channel, by its name
 function sfxOut(a, ch = 'sfx') {   // a synthesized sound's output: its channel's gain, into the master
   if (!a.master) { a.master = a.createGain(); a.master.connect(a.destination); }
@@ -4296,7 +4264,7 @@ function sfxOut(a, ch = 'sfx') {   // a synthesized sound's output: its channel'
   g.gain.value = volCh(c);
   return g;
 }
-const SFX = { whistle: 'audio/whistle.mp3', cheer: 'audio/cheer.mp3', boo: 'audio/boo.mp3', crowd: 'audio/crowd.mp3', endWhistle: 'audio/endwhistle.mp3' };
+const SFX = { whistle: 'audio/whistle.mp3', cheer: 'audio/crowd_cheer1.mp3', crowd: 'audio/crowd_bed.mp3', endWhistle: 'audio/endwhistle.mp3' };
 // --- recorded cues (v0.45): the cold open's recordings, reused in the game where one beats a synthesized sound. Each = [file, gain]: the files
 // are loudness-matched by kind (one-shots about -18 LUFS, thunder / riser / cheer louder, beds and foley -24), so the gain is the cue's place in
 // the mix next to the whistle (0.8), the ooh (0.6) and the rain bed (0.12). Played by sndRec through playSfx, so the volume setting applies.
@@ -4308,13 +4276,13 @@ const COLD_SND = {
   eraser:   ['audio/eraser.mp3', 0.6],    // 5.8 s of rubbing (starts at once: no silent head)
   tear:     ['audio/tear.mp3', 0.6],      crumple: ['audio/crumple.mp3', 0.55],  flip: ['audio/flip.mp3', 0.55],
   swoosh:   ['audio/swoosh.mp3', 0.5],    riser:   ['audio/riser.mp3', 0.5],     splash: ['audio/splash.mp3', 0.5],
-  cheer:    ['audio/cheer3.mp3', 0.9],    press:   ['audio/press.mp3', 0.45],    phone: ['audio/phone.mp3', 0.6],
+  cheer:    ['audio/crowd_cheer1.mp3', 0.9],    press:   ['audio/press.mp3', 0.45],    phone: ['audio/phone.mp3', 0.6],
   bell:     ['audio/bell.mp3', 0.55],     classroom: ['audio/classroom.mp3', 0.18],   // (classroom: a 10.9 s seamless loop)
   laugh2:   ['audio/laugh2.mp3', 0.5],    laugh3:  ['audio/laugh3.mp3', 0.5],    // (a bigger room laughing: two more takes)
   laugh:    ['audio/laugh.mp3', 0.5],     tap:     ['audio/tap.mp3', 0.6],       tick: ['audio/tick.mp3', 0.5],   // (tap / tick: ONE hit each)
   dream:    ['audio/dream.mp3', 0.5],     click:   ['audio/click.mp3', 0.4],
   stamp:    ['audio/stamp.mp3', 0.4],     register: ['audio/register.mp3', 0.45],   // (celebration cues: a rubber stamp, a cash register drawer)
-  yell:     ['audio/yell.mp3', 0.45],     gasp:    ['audio/gasp.mp3', 0.6],      jeer: ['audio/jeer.mp3', 0.6],   // (a player's shout / the stadium's gasp / the home crowd booing a road player's taunt: 4.8 s)
+  yell:     ['audio/yell.mp3', 0.45],     gasp:    ['audio/crowd_gasp1.mp3', 0.6],   // (a player's shout / the stadium's gasp)
   // sound pass (replacing synthesized sounds): throws, the goal post, hands, shushes, hits, the chant, the boos, the wind loop
   whoosh1:  ['audio/whoosh1.mp3', 0.45],  whoosh2: ['audio/whoosh2.mp3', 0.6],   // (lob: the softer, longer one / bullet: short and sharp)
   clang:    ['audio/clang.mp3', 0.55],    // (the goal post: 2.7 s with its ring; small hits cut it short)
@@ -4322,27 +4290,40 @@ const COLD_SND = {
   shush:    ['audio/shush.mp3', 0.6],     shush2:  ['audio/shush2.mp3', 0.55],   // (short / long: 2.4 s)
   hitcrack: ['audio/hitcrack.mp3', 0.75], boulder: ['audio/boulder.mp3', 0.8],   // (a sharp pad crack / a deep heavy thud)
   ground:   ['audio/ground.mp3', 0.7],    thud:    ['audio/thud.mp3', 0.6],      // (a stomp on the turf / a soft foam thunk)
-  chant:    ['audio/chant.mp3', 0.8],     // (the rhythmic chant: 26 s, crowdChant plays a stretch)
-  boo2:     ['audio/boo2.mp3', 1],        // (real boos, 5.1 s: crowd clip played by crowdCheer through BOOS, not sndRec)
+  chant:    ['audio/crowd_chant.mp3', 0.8], chantRise: ['audio/crowd_chant_rise.mp3', 0.8],   // (100 bpm chants, 2.4 s bars: crowdChant plays whole bars; the rising one on a big celebration)
   wind:     ['audio/wind.mp3', 1],        // (a 16 s seamless loop: wxAudio, 12, plays it like the rain)
   // menu + snap cues (ONE hit each): the plain button tap (the most heard: quietest), card / folder / locked presses, credits landing, approval rising,
   // the ball snap, and the celebrations' finger snap / camera / marker
-  btn:      ['audio/btn.mp3', 0.25],     card:    ['audio/card.mp3', 0.45],     folder: ['audio/folder.mp3', 0.4],   locked: ['audio/locked.mp3', 0.4],
-  coin:     ['audio/coin.mp3', 0.5],     approve: ['audio/approve.mp3', 0.5],
+  btn:      ['audio/btn.mp3', 0.25],     card:    ['audio/card.mp3', 0.27],     folder: ['audio/folder.mp3', 0.4],   locked: ['audio/locked.mp3', 0.24],
+  coin:     ['audio/coin.mp3', 0.5],     approve: ['audio/approve.mp3', 0.7],
+  // menu: a settings pen click, one pencil stroke, a crumpled page opened back up (two takes), an achievement's sticker peel and its three notes
+  pen:      ['audio/pen.mp3', 0.5],      scratch: ['audio/scratch.mp3', 0.3],   uncrumple1: ['audio/uncrumple1.mp3', 0.5], uncrumple2: ['audio/uncrumple2.mp3', 0.5],
+  sticker:  ['audio/sticker.mp3', 0.5],  notes:   ['audio/notes.mp3', 0.45],
+  // on the field (played through fieldSfx: the gain here x fieldVol): hit sticks, the crack on top, knockouts, wrap-ups, glances, blocks, line clashes, pancakes,
+  // cut blocks, trucks, stiff arms, punch-outs, dive landings / slides, body catches. One-shots matched by kind (contact -18, hit sticks -14), hit 10 ms in
+  hit_stick1: ['audio/hit_stick1.mp3', 1], hit_stick2: ['audio/hit_stick2.mp3', 1], hit_stick3: ['audio/hit_stick3.mp3', 1], hit_stick4: ['audio/hit_stick4.mp3', 1],
+  hit_stick5: ['audio/hit_stick5.mp3', 1], hit_stick6: ['audio/hit_stick6.mp3', 1], hit_stick7: ['audio/hit_stick7.mp3', 1], hit_crack: ['audio/hit_crack.mp3', 0.8],
+  hit_ko1:  ['audio/hit_ko1.mp3', 1],    hit_ko2: ['audio/hit_ko2.mp3', 1],    hit_reg1: ['audio/hit_reg1.mp3', 1], hit_reg2: ['audio/hit_reg2.mp3', 1],
+  hit_glance1: ['audio/hit_glance1.mp3', 1], hit_glance2: ['audio/hit_glance2.mp3', 1], hit_block1: ['audio/hit_block1.mp3', 1], hit_block2: ['audio/hit_block2.mp3', 1],
+  hit_block3: ['audio/hit_block3.mp3', 1], hit_line1: ['audio/hit_line1.mp3', 1], hit_line2: ['audio/hit_line2.mp3', 1],
+  hit_pancake_a: ['audio/hit_pancake_a.mp3', 1], hit_pancake_b: ['audio/hit_pancake_b.mp3', 1], hit_cut1: ['audio/hit_cut1.mp3', 1], hit_cut2: ['audio/hit_cut2.mp3', 1],
+  hit_truck1: ['audio/hit_truck1.mp3', 1], hit_truck2: ['audio/hit_truck2.mp3', 1], hit_stiff1: ['audio/hit_stiff1.mp3', 1], hit_stiff2: ['audio/hit_stiff2.mp3', 1],
+  hit_punch1: ['audio/hit_punch1.mp3', 1], hit_punch2: ['audio/hit_punch2.mp3', 1], hit_dive: ['audio/hit_dive.mp3', 1], hit_slide: ['audio/hit_slide.mp3', 1],
+  catch_body1: ['audio/catch_body1.mp3', 1], catch_body2: ['audio/catch_body2.mp3', 1],
   ballsnap: ['audio/ballsnap.mp3', 0.45], fingersnap: ['audio/fingersnap.mp3', 0.5], shutter: ['audio/shutter.mp3', 0.45], marker: ['audio/marker.mp3', 0.45],
 };
-const SND_USE = { penAt: 8, pencilMs: 420, colMs: 260,   // (colMs: the workshop's colour pencils, one quick scribble a tap)
+const SND_USE = { penAt: 8,   // (penAt: s of the pencil recording a writing stretch may start in)
   signMs: 700, tickMs: 220, crumpleMs: 480, crumpleFade: 170, crumpleAt: [0, 0.4, 0.85, 1.3, 1.65], pressMs: 1500, pressVol: 0.12,   // stretches the game's own uses play (ms; at = s into the clip)
   wetFrom: 0.55, wetGap: 2500, wetBig: 0.33, wetHit: 0.2, wetDive: 0.25, wetTap: 0.15,   // wet impacts: from this rain (WXI, 0-1: light rain never squelches), ms between two, levels (big hit / tackle / dive landing / toe tap)
   wetOdds: { hit: 0.25, big: 0.45, dive: 0.4, tap: 0.25 },   // (the chance one plays at all, by kind)
   // throw = whoosh levels (lob / bullet); clang = ms of ring for the smallest / biggest post hit; hand = the high five / slap level jitter (+-);
   // stiff = the stiff arm's soft pad thump level (the thud recording); shushBig = a hush beat this strong gets the long shush; chantIn = ms after the pop the chant
-  // starts, chantK = its level x CELEB.crowd.chantVol, chantLen = s of the chant recording; koCrack / koThud = the knockout's crack / thud levels
+  // starts, chantK = its level x CELEB.crowd.chantVol, chantBar = s of a chant's bar (all four chants: 100 bpm, 4 beats); koCrack = the knockout's crack level
   // whoosh = celebration whooshes: rate (playback speed, pitch follows) and level ranges, odds of the softer whoosh1, never the same pick twice running;
   // throwRate = +- playback-rate jitter on a throw's whoosh
   whoosh: { rate: [0.82, 1.22], vol: [0.6, 1], soft: 0.35, steps: 5 }, throwRate: 0.06,
-  throw: { lob: 0.6, bullet: 0.95 }, clang: [700, 2700], hand: 0.12, stiff: 0.4, shushBig: 1.6, chantIn: 600, chantK: 1.6, chantLen: 26, koCrack: 0.9, koThud: 0.9,
-  warm: [['whoosh1', 'th'], ['whoosh2', 'th'], ['thud', 'sa'], ['hitcrack', 'ko'], ['boulder', 'ko']] };   // (fast cues loaded when audio starts, so the first one isn't late)
+  throw: { lob: 0.6, bullet: 0.95 }, clang: [700, 2700], hand: 0.12, stiff: 0.4, shushBig: 1.6, chantIn: 600, chantK: 2.2, chantBar: 2.4, koCrack: 0.9,
+  warm: [['whoosh1', 'th'], ['whoosh2', 'th'], ['hit_crack', 'tc'], ['hit_crack', 'kc']] };   // (fast cues loaded when audio starts, so the first one isn't late)
 // plays cue k at level v (x its table gain). o: ms (stop after), fade (out, ms), in (fade in, ms), at (s into the clip), tag (its own copy, so it can overlap itself),
 // rate (playback speed, pitch not preserved)
 // SND_ONCE = cue -> ms: a one-stroke recording asked for again inside that stretch is dropped (one stroke per event, whoever asks)
@@ -4368,6 +4349,9 @@ function sndWarm() {   // (SND_USE.warm: the element each fast cue will play thr
 // the paper crumple, everywhere it is used (page changes, popups, the cold open's torn page): a short slice of the 2.2 s recording, a different one each
 // time (SND_USE.crumpleAt = where the slices start, crumpleMs / crumpleFade = how long one plays and fades), never the same slice twice running
 let crumpleLast = -1;
+// a crumpled page opened back up: one of the two uncrumple takes, never the same twice running
+const UNCRUMPLE = { takes: ['uncrumple1', 'uncrumple2'], last: 0 };
+const uncrumpleSfx = (v = 1) => { UNCRUMPLE.last = 1 - UNCRUMPLE.last; return sndRec(UNCRUMPLE.takes[UNCRUMPLE.last], v, { fade: 40 }); };
 function crumpleSfx(v = 1) {
   const A = SND_USE.crumpleAt; let i = Math.floor(sndRnd() * A.length);
   if (A.length > 1 && i === crumpleLast) i = (i + 1 + Math.floor(sndRnd() * (A.length - 1))) % A.length;
@@ -4378,7 +4362,7 @@ let wetSfxAt = 0;
 function wetSfx(v = 1, kind = 'hit') {   // a body hitting soaked turf: tackles, dive landings and slides in rain games (now and then: SND_USE.wetOdds)
   if (typeof WXI === 'undefined' || !game || !game.wx || game.over || !wxLive() || !sndOn() || WXI.rain < SND_USE.wetFrom || performance.now() - wetSfxAt < SND_USE.wetGap) return;
   if (sndRnd() >= (SND_USE.wetOdds[kind] || SND_USE.wetOdds.hit)) return;
-  wetSfxAt = performance.now(); sndRec('splash', v * Math.min(1, 0.5 + 0.5 * WXI.rain), { fade: 200 });
+  wetSfxAt = performance.now(); sndRec('splash', v * Math.min(1, 0.5 + 0.5 * WXI.rain) * fieldVol('wet'), { fade: 200 });
 }
 // popups that are the defense's good play (the rest are yours)
 const OPP_POPUPS = new Set(['BOOM!', 'SACKED', 'INTERCEPTED', 'KNOCKOUT', 'KNOCKED OUT OF BOUNDS', 'BLOCKED', 'PUNCHED OUT']);
@@ -4403,13 +4387,14 @@ const CROWD_SFX = { tense: 0.14, red: 0.12, redZone: 20, base: 0.27, peak: 0.8, 
 // airMin / airFull = air yards with no / the full held breath, airDip / airLp, openYd / openUp = a deep ball to a man this open rises before the catch,
 // koHang = a plain kickoff's rise while it hangs, puntSigh, nervLp = the murmur while the visitors break one, fumDip / fumLp = the hold over a loose ball,
 // breakPeak = a breakaway that was caught (sigh / relief), oneYd = tackled this close to the goal line = a near miss
-const CROWD_AI = { minLoopS: 15, osGap: [7, 16], tailS: [8, 15], fallMin: 5.5,
+const CROWD_AI = { minLoopS: 10, stunV: 0.6,   // (minLoopS 10: three of the crowd loops are 10-12 s, all the steady material their recordings have; stunV = crowd_stunned's level)
+  osGap: [7, 16], tailS: [8, 15], fallMin: 5.5,
   live: { pressYd: 3, pressNear: 1, pressUp: 0.25, pressLp: 2600, escOoh: 0.4, airMin: 12, airFull: 30, airDip: 0.3, airLp: 1600, openYd: 4, openUp: 0.25,
     koHang: 0.08, puntSigh: 0.18, nervLp: 2400, fumDip: 0.7, fumLp: 1400, breakPeak: 0.8, oneYd: 1.5, missMax: 3 },
   fade: 3, cut: 2.8, release: 1.2, lag: [80, 250], bigAt: 0.7, stagger: 300, wallAt: 0.2, hushAt: 0.22, restAt: 0.6, buzzPlays: 6, blow: 17,
   waveS: 25, stunMs: 6000, lullMs: 6000, carryS: 7, carryLvl: 0.45, bigGain: 20, victoryS: 40, exodusPoS: 120, booGap: 20000,
   jeerAdd: 0.3, rivalBoo: 1.15, wallUp: 0.5, hushDip: 0.55, kickBig: 0.9, kickTen: 0.55, injuryLvl: 0.06, victoryLvl: 0.6,
-  eBed0: 0.75, eBed: 0.5, split: 0.6, murMs: 2500, failLullMs: 4000, garbage: 31, ovMs: 7000, ovFade: 3000, ovV: 0.7, ovShortMs: 2200, ovShortV: 0.3, evStakes0: 0.85, evStakes: 0.3, evMom: 0.25, comeK: 1.25,
+  eBed0: 0.75, eBed: 0.5, split: 0.6, murMs: 2500, failLullMs: 4000, garbage: 31, ovFade: 3000, ovV: 0.7, ovShortMs: 2200, ovShortV: 0.3, evStakes0: 0.85, evStakes: 0.3, evMom: 0.25, comeK: 1.25,
   ten: { base: 0.1, d3: 0.25, d4: 0.4, short: 0.1, long: -0.08, goal: 0.15, goalDown: 0.05, red: 0.15, gw: 0.15, late: 1.35, two: 1.15, last: 1.5, ot: 1.5, close: 1.25, blow: 0.1, stakes0: 0.8, stakes: 0.5 },
   mom: { decay: 0.15, score: 0.35, take: 0.4, sack: 0.15, stop: 0.3, out3: 0.2, big: 0.2 },
   rest: { fail: 0.3, sack: 0.15 },
@@ -4427,7 +4412,7 @@ const CROWD_AI = { minLoopS: 15, osGap: [7, 16], tailS: [8, 15], fallMin: 5.5,
 // runMs apart) multiplies the odds of the next by this. A boo plays ONCE and fades: never extended or handed off (a huge play may still layer the second copy once).
 const BOO = { minLevel: 0.85, gapMs: 9000, perDrive: 2, decay: 0.45, runMs: 45000 };
 let booEnd = 0, booLast = 0, booRun = 0, booDrive = 0, booKey = '';
-const CROWD_IMPACT = { stackCap: 0.7, hugeLong: 1.4, hugeLayer: 1, fadeOut: 1800, fadeIn: 350, popIn: 140, menuFade: 900, min: 0.7, max: 1.25, stack: 0.08, stackLevel: 0.08, handoff: 1.3, handoffFade: 900, hype: 0.4, road: 0.75 };
+const CROWD_IMPACT = { stackCap: 0.7, hugeLong: 1.4, hugeLayer: 1, fadeOut: 2000, fadeIn: 60, menuFade: 900, min: 0.7, max: 1.25, stack: 0.08, stackLevel: 0.08, handoff: 1.3, handoffFade: 900, hype: 0.4, road: 0.75 };
 const SACK_CROWD = 0.8;   // crowd level of a sack (a big play for the defense: see sackCall)
 const CHEER_POPUPS = { 'HURDLE': 0.6, 'BROKEN TACKLE': 0.45, 'JUKED': 0.5, 'SPIN MOVE': 0.55, 'TRUCKED': 0.7, 'BOOM!': 0.8,
                        'SACKED': 0.8, 'TOUCHDOWN': 1, 'INTERCEPTED': 0.9, 'KNOCKOUT': 0.8, 'KNOCKED OUT OF BOUNDS': 0.8, 'PUNCHED OUT': 0.7, 'BLOCKED': 0.8,
@@ -4597,11 +4582,16 @@ sfxVolCheck();
 // on: 'auto' = touch + iOS, true / false = forced. sr = decode rate (hi = files kept at 48 kHz), monoS = longer files are mixed to mono, cap = s kept of a long bed
 // (a start past half of it wraps into the first half), skip = loops / beds that stay on media elements, warm = decoded when audio starts (the rest on first use:
 // that play still goes through the element). Decoding never starts during a live play (sbufPump waits). sbufReport() = decoded sizes.
-const SBUF = { sr: 32000, hi: /\/(cheer|boo|ooh|whistle|endwhistle|upgrade)\.mp3$/, monoS: 5, cap: { 'audio/disappointed.mp3': 16, 'audio/chant.mp3': 16, 'audio/eraser.mp3': 3, 'audio/pencil.mp3': 3 },
-  skip: /\/(crowd2?|rain|wind|classroom|footsteps)\./, attack: 0.006, stop: 0.008,
-  warm: ['whoosh1', 'whoosh2', 'thud', 'ground', 'hitcrack', 'smack', 'whistle', 'endwhistle', 'cheer', 'cheer2', 'cheer3', 'boo', 'boo2', 'jeer', 'disappointed', 'ooh', 'gasp', 'chant', 'boulder',   // (the in-play cues first)
-    'clang', 'highfive', 'shush', 'shush2', 'stamp', 'register', 'yell', 'splash', 'crumple', 'click', 'upgrade',
-    'eraser', 'pencil', 'tear', 'tap', 'flip', 'swoosh', 'ballsnap', 'fingersnap', 'shutter', 'marker', 'btn', 'card', 'folder', 'locked', 'coin', 'approve'] };   // (the menu buttons' page sounds: never warmed, so their first play of a session went through a media element, ~33 ms on a phone; eraser / pencil kept to 3 s, their slices wrap)
+const SBUF = { sr: 32000, hi: /\/(whistle|endwhistle|upgrade)\.mp3$/, monoS: 5, cap: { 'audio/eraser.mp3': 3, 'audio/pencil.mp3': 3 },
+  skip: /\/(crowd_(bed|tense|wall|restless2?|thin2?|happy|chant2|chant_surge)|rain|wind|classroom|steps_\w+|music_\w+)\./, attack: 0.006, stop: 0.008,
+  warm: ['whoosh1', 'whoosh2', 'whistle', 'endwhistle', 'hit_stick1', 'hit_stick2', 'hit_stick3', 'hit_stick4', 'hit_stick5', 'hit_stick6', 'hit_stick7', 'hit_crack',   // (the in-play cues first)
+    'hit_ko1', 'hit_ko2', 'hit_reg1', 'hit_reg2', 'hit_glance1', 'hit_glance2', 'hit_block1', 'hit_block2', 'hit_block3', 'hit_line1', 'hit_line2', 'hit_pancake_a', 'hit_pancake_b',
+    'hit_truck1', 'hit_truck2', 'hit_stiff1', 'hit_stiff2', 'hit_punch1', 'hit_punch2', 'hit_dive', 'hit_slide', 'catch_body1', 'catch_body2',
+    'crowd_cheer1', 'crowd_cheer2', 'crowd_cheer3', 'crowd_td', 'crowd_pop', 'crowd_road', 'crowd_applause', 'crowd_ohh', 'crowd_gasp1', 'crowd_gasp2', 'crowd_stunned',
+    'crowd_groan1', 'crowd_groan2', 'crowd_boo1', 'crowd_boo2', 'crowd_boo_long', 'crowd_chant', 'crowd_chant_rise',
+    'clang', 'highfive', 'shush', 'shush2', 'stamp', 'register', 'yell', 'splash', 'crumple', 'click', 'upgrade', 'thud', 'ground', 'hitcrack', 'smack', 'boulder',
+    'eraser', 'pencil', 'tear', 'tap', 'flip', 'swoosh', 'ballsnap', 'fingersnap', 'shutter', 'marker', 'btn', 'card', 'folder', 'locked', 'coin', 'approve',
+    'pen', 'scratch', 'uncrumple1', 'uncrumple2', 'sticker', 'notes'] };   // (the menu buttons' page sounds: never warmed, so their first play of a session went through a media element, ~33 ms on a phone; eraser / pencil kept to 3 s, their slices wrap)
 const sbuf = {}, sbufSz = {}, sbufQ = []; let sbufBusy = false;
 const sbufOn = () => true;   // (every device plays decoded buffers: a media element seeked into a long mp3 started its cheer late on laptops)
 function sbufWant(f) { if (sbuf[f] !== undefined || SBUF.skip.test(f)) return; sbuf[f] = 0; sbufQ.push(f); sbufPump(); }
@@ -4807,15 +4797,33 @@ const withKind = (kind, list) => (list || []).map(([s, e]) => [kind, s, e]);
 const CATCH_CLIPS = withKind('catch', CLIP_TABLE.catch);
 const TACKLE_CLIPS = { big: withKind('tackle', CLIP_TABLE.big), reg: withKind('tackle', CLIP_TABLE.reg) };
 const HIT_CLIPS = withKind('hit', CLIP_TABLE.hit);
-const CLIP_VOL = { catch: 0.6, big: 0.9, reg: 0.6 };
-// rate / vol = +- spread (playback rate, pitch follows / level); layerReg / layerBig = odds of a second hit from the recordings at layerVol*;
-// regLayers / bigLayers = which COLD_SND cues layer (picked like the clips: never twice running); layerRate = their rate spread; regAlone = the level a recording entry
-// of the regular pool plays at; noRepeat = never the same clip twice running; glance = broken-tackle scuff (level, ms, rate); block = a block's thump level;
-// slapReg / slapBig = indexes into TACKLE_CLIPS.reg / .big that sound like a hand slap (left out of the pools; clips.js is never edited; measured: reg 1-4 are
-// bright with under 5% low energy = slaps); regRec = recordings that join the regular pool as entries of their own (so it has several sounds to rotate)
-const TACKLE_SND = { rate: 0.09, vol: 0.15, layerReg: 0.35, layerBig: 0.6, layerVolReg: 0.35, layerVolBig: 0.55, regLayers: ['thud', 'ground'], bigLayers: ['boulder', 'hitcrack'],
-  layerRate: 0.08, regAlone: 0.6, noRepeat: true, glance: { vol: 0.3, ms: 240, rate: 1.15 }, block: 0.22, slapReg: [1, 2, 3, 4], slapBig: [], regRec: ['thud', 'ground'] };
-const TACKLE_POOL = { reg: [...TACKLE_CLIPS.reg.filter((c, i) => !TACKLE_SND.slapReg.includes(i)), ...TACKLE_SND.regRec], big: TACKLE_CLIPS.big.filter((c, i) => !TACKLE_SND.slapBig.includes(i)) };
+const CLIP_VOL = { catch: 0.6, reg: 0.6 };
+// --- the field mix: the camera is high above the field, so every on-field cue is quiet next to the crowd. Its level = fieldVol(kind, x, y) x the cue's own:
+// field = the whole field bus (about 8 dB under the old mix); zoom = x camZ() / zoomRef (0.47 = the median live-play shot, measured), clamped zMin..zMax (a wide shot quieter, a replay or celebration
+// close-up louder); off = a cue whose spot (x, y given) is outside the view; duck = x (1 - duck x the crowd's level now, 0-1: a touchdown roar buries the
+// field); k = per kind (the hit stick / knockout the only field sound meant to cut through a normal crowd). Whistles, announcers and menus are not on it.
+const SND_MIX = { field: 0.4, zoomRef: 0.47, zMin: 0.6, zMax: 1.6, off: 0.5, duck: 0.5, viewX: 0.55, viewY: 0.6,
+  k: { stick: 1.6, ko: 1.6, reg: 1, truck: 0.9, block: 0.6, stiff: 0.6, punch: 0.6, pancake: 0.6, cut: 0.6, line: 0.5, catch: 0.6, dive: 0.5, glance: 0.4, steps: 0.5, kick: 1, snap: 0.7, wet: 1 } };
+const crowdLevelNow = () => Math.min(1, Math.max(crowdVol / CROWD_SFX.peak, performance.now() / 1000 < cheerUntil ? cheerLevel : 0));
+function fieldVol(kind, x, y) {   // (no garbage: called from the hot paths' sounds)
+  const M = SND_MIX, z = typeof game !== 'undefined' && game && typeof camZ === 'function' ? camZ() : M.zoomRef;
+  let v = M.field * (M.k[kind] || 1) * Math.max(M.zMin, Math.min(M.zMax, z / M.zoomRef));
+  if (x != null && (Math.abs(x - camX) * z > M.viewX * W || Math.abs(y - camY) * z > M.viewY * H)) v *= M.off;
+  return v * (1 - M.duck * crowdLevelNow());
+}
+// one recorded field cue of a list (never the same one twice running), at fieldVol x its level spread, from its spot when known
+function fieldSfx(list, kind, at, v = 1, tag = '') {
+  return sndRec(tackPick(list, kind), v * fieldVol(kind, at ? at.x : null, at ? at.y : null) * tackSpread(TACKLE_SND.vol), tag ? { fade: 40, tag, rate: tackSpread(TACKLE_SND.rate) } : FIELD_O);
+}
+const FIELD_O = { fade: 40 };
+// rate / vol = +- spread (playback rate, pitch follows / level); bigLayer = odds of hit_crack on top of a hit stick at bigLayerVol; noRepeat = never the same clip
+// twice running; slapReg = indexes into TACKLE_CLIPS.reg that sound like a hand slap (left out of the pool; clips.js is never edited: reg 1-4 are bright with
+// under 5% low energy); regRec = recordings that join the regular pool as entries of their own; big = the hit sticks; the rest = each contact's takes
+const TACKLE_SND = { rate: 0.09, vol: 0.15, bigLayer: 0.6, bigLayerVol: 0.55, noRepeat: true, slapReg: [1, 2, 3, 4], regRec: ['hit_reg1', 'hit_reg2'],
+  big: ['hit_stick1', 'hit_stick2', 'hit_stick3', 'hit_stick4', 'hit_stick5', 'hit_stick6', 'hit_stick7'], ko: ['hit_ko1', 'hit_ko2'], glance: ['hit_glance1', 'hit_glance2'],
+  block: ['hit_block1', 'hit_block2', 'hit_block3'], truck: ['hit_truck1', 'hit_truck2'], stiff: ['hit_stiff1', 'hit_stiff2'], punch: ['hit_punch1', 'hit_punch2'],
+  line: ['hit_line1', 'hit_line2'], body: ['catch_body1', 'catch_body2'] };
+const TACKLE_POOL = { reg: [...TACKLE_CLIPS.reg.filter((c, i) => !TACKLE_SND.slapReg.includes(i)), ...TACKLE_SND.regRec], big: TACKLE_SND.big };
 const CLIP_FADE = { catch: 0.06, hit: 0.06, tackle: 0.22 };   // seconds faded off the end of each kind of clip (a tackle rings out)
 // the strip is turned into an audio buffer once (when audio starts), so a clip plays the instant it's asked for and stops exactly on time
 // done as a chore in slices (the whole strip in one go was an atob of 838 KB + a loop over every sample on the first touch); clipSfx's synthesized
@@ -4857,7 +4865,7 @@ function clipSfx([kind, s, e], vol, rate = 1) {   // rate = playback speed (pitc
 }
 const pickOf = list => list[Math.floor(Math.random() * list.length)];
 const sndPick = list => list[Math.floor(sndRnd() * list.length)];   // (pickOf on the sound stream: pickOf itself is shared with gameplay looks)
-const catchSfx = () => { clipSfx(sndPick(CATCH_CLIPS), CLIP_VOL.catch); };
+const catchSfx = (at, body) => { if (body) fieldSfx(TACKLE_SND.body, 'catch', at); else clipSfx(sndPick(CATCH_CLIPS), CLIP_VOL.catch * fieldVol('catch', at ? at.x : null, at ? at.y : null)); };   // (body = taken into the pads: the chest catches)
 // big hits are much louder and heavier than a regular wrap-up
 // the crowd's "ooh": big hits, picks, and a touchdown against the home team (not twice within a couple of seconds)
 let oohAt = -1e9;
@@ -4865,10 +4873,9 @@ const OOH_GAP = 7000, GROAN_GAP = 5000;   // ms before the crowd's ooh / groan c
 function oohSfx(vol = 0.6) {
   if ((results && !reelLoud()) || hsHalfQuiet() || performance.now() - oohAt < OOH_GAP) return;   // (once per moment: the clip itself is 2.6 s)
   oohAt = performance.now();
-  playSfx('audio/ooh.mp3', vol, 2600, 700, 120);
+  playSfx(CROWD_F.ohh, vol, crowdMs(CROWD_F.ohh, vol, true), 1200, 0, 0);
 }
-// a clip that isn't the last one, at a random rate / level inside TACKLE_SND's spread, sometimes a second layer from the recordings
-// (big hits lean on boulder / hitcrack, regular ones on thud / ground)
+// a clip that isn't the last one, at a random rate / level inside TACKLE_SND's spread; a hit stick sometimes gets hit_crack on top
 const tackLast = {};
 function tackPick(pool, key) {   // an entry of this pool that isn't the last one picked from it
   if (!pool.length) return null;
@@ -4877,34 +4884,43 @@ function tackPick(pool, key) {   // an entry of this pool that isn't the last on
   tackLast[key] = i; return pool[i];
 }
 const tackSpread = r => 1 - r + 2 * r * sndRnd();
-const tackLayer = (list, v, key) => sndRec(tackPick(list, key), v * tackSpread(TACKLE_SND.vol), { fade: 140, tag: key, rate: tackSpread(TACKLE_SND.layerRate) });
-const tackleSfx = big => {
-  if (big) oohSfx(0.5);
+// the crowd's gasp at a big hit: CROWD_AI.lag + 100 ms after the contact, never with it
+function crowdHitGasp() {
+  sndLater(() => { if (indoorOn() || crowdQuiet() || performance.now() - oohAt < OOH_GAP) return; oohAt = performance.now(); playSfx(CROWD_F.gasp[0], 0.5, crowdMs(CROWD_F.gasp[0], 0.5, true), 1500, 0, 0); },
+    CROWD_AI.lag[0] + sndRnd() * (CROWD_AI.lag[1] - CROWD_AI.lag[0]) + 100);
+}
+const tackleSfx = (big, at) => {
+  if (big) crowdHitGasp();
   wetSfx(big ? SND_USE.wetBig : SND_USE.wetHit, big ? 'big' : 'hit');
-  const T = TACKLE_SND, pool = big ? TACKLE_POOL.big : TACKLE_POOL.reg, c = tackPick(pool, big ? 'big' : 'reg');
-  const rec = typeof c === 'string';   // (a recording entry of the regular pool: TACKLE_SND.regRec)
-  const ok = c && (rec ? sndRec(c, T.regAlone * tackSpread(T.vol), { fade: 140, tag: 'tr', rate: tackSpread(T.rate) }) : clipSfx(c, (big ? CLIP_VOL.big : CLIP_VOL.reg) * tackSpread(T.vol), tackSpread(T.rate)));
-  if (ok && !rec && sndRnd() < (big ? T.layerBig : T.layerReg)) tackLayer(big ? T.bigLayers : T.regLayers, big ? T.layerVolBig : T.layerVolReg, 'tl');
+  const T = TACKLE_SND, c = tackPick(big ? TACKLE_POOL.big : TACKLE_POOL.reg, big ? 'big' : 'reg'); if (!c) return;
+  const v = fieldVol(big ? 'stick' : 'reg', at ? at.x : null, at ? at.y : null);
+  if (typeof c === 'string') sndRec(c, v * tackSpread(T.vol), { fade: 40, tag: big ? 'tb' : 'tr', rate: tackSpread(T.rate) });   // (a recording entry)
+  else clipSfx(c, CLIP_VOL.reg * v * tackSpread(T.vol), tackSpread(T.rate));
+  if (big && sndRnd() < T.bigLayer) sndRec('hit_crack', v * T.bigLayerVol * tackSpread(T.vol), { fade: 20, tag: 'tc' });
 };
-// a broken tackle: a short pad scuff + a small thump (lighter than a tackle), same variety rules; one per event (the 0.05 s guard)
+// a broken tackle: a glancing pad hit; one per event (the 0.05 s guard)
 let glanceAt = -1;
-function glanceSfx() {
+function glanceSfx(at) {
   const a = ac(); if (!a || a.currentTime - glanceAt < 0.05) return;
   glanceAt = a.currentTime;
-  const G = TACKLE_SND.glance;
-  sndRec(tackPick(TACKLE_SND.regLayers, 'gl'), G.vol * tackSpread(TACKLE_SND.vol), { fade: 90, ms: G.ms, tag: 'gl', rate: G.rate * tackSpread(TACKLE_SND.rate) });
+  fieldSfx(TACKLE_SND.glance, 'glance', at, 1, 'gl');
 }
-// a block's quiet low thump (never a tackle clip)
-const blockSfx = (v = 1) => sndRec('thud', TACKLE_SND.block * v * tackSpread(TACKLE_SND.vol), { fade: 80, ms: 220, tag: 'bk', rate: 0.8 * tackSpread(TACKLE_SND.rate) });
-// a knockout (the big hit that jars the ball out as he catches it, KNOCKOUT / KNOCKED OUT OF BOUNDS): the hit stick's own clip, a sharp crack right on top of
-// it (pads and the ball popping out: the hitcrack recording) and a deep thud just behind (the boulder recording)
-const KO_SFX = { thudMs: 70 };
-const matchBumpSfx = () => clipSfx(sndPick(TACKLE_CLIPS.big), CLIP_VOL.big);   // the matchup screens' helmet bump (franchise helmets landing, scrimmage PLAY bump): a big hit's clip
-const knockoutSfx = () => { tackleSfx(true); sndRec('hitcrack', SND_USE.koCrack, { fade: 120, tag: 'ko' }); sndLater(() => sndRec('boulder', SND_USE.koThud, { fade: 250, tag: 'ko' }), KO_SFX.thudMs); };
-// contact sounds: a truck is a heavy hit (the big tackle clips + a low thump), a stiff arm a sharp pad slap
-const truckSfx = () => { clipSfx(sndPick(TACKLE_CLIPS.big), CLIP_VOL.big * 0.85); };
-const handK = () => 1 - SND_USE.hand + 2 * SND_USE.hand * sndRnd();   // (a hand hit's level, a little different each time)
-const stiffSfx = () => sndRec('thud', SND_USE.stiff * handK(), { fade: 60, ms: 200, tag: 'sa' });   // (a soft pad thump, never the slap)
+const blockSfx = (v = 1, at) => fieldSfx(TACKLE_SND.block, 'block', at, v, 'bk');   // a block engaging
+// a knockout (the big hit that jars the ball out as he catches it, KNOCKOUT / KNOCKED OUT OF BOUNDS): a knockout take with hit_crack on top at the same instant
+const knockoutSfx = at => { crowdHitGasp(); wetSfx(SND_USE.wetBig, 'big'); const v = fieldVol('ko', at ? at.x : null, at ? at.y : null); sndRec(tackPick(TACKLE_SND.ko, 'ko'), v * tackSpread(TACKLE_SND.vol), { fade: 40, tag: 'ko' }); sndRec('hit_crack', v * SND_USE.koCrack, { fade: 20, tag: 'kc' }); };
+const matchBumpSfx = () => { const ch = SFX_CH; SFX_CH = 'menu'; sndRec('hit_ko1', MATCH_BUMP_V, { fade: 40, tag: 'mb' }); SFX_CH = ch; };   // the matchup screens' helmet bump (franchise helmets landing, scrimmage PLAY bump): a knockout's hit, on the menu channel
+const MATCH_BUMP_V = 0.8;
+const truckSfx = at => fieldSfx(TACKLE_SND.truck, 'truck', at);
+const stiffSfx = at => fieldSfx(TACKLE_SND.stiff, 'stiff', at);
+const punchSfx = at => fieldSfx(TACKLE_SND.punch, 'punch', at);   // (the fist meeting the ball: PUNCHED OUT)
+// a pancake: the pad pop on the contact, the body reaching the turf landMs later
+const pancakeSfx = (d, landMs) => { fieldSfx(['hit_pancake_a'], 'pancake', d, 1, 'pa'); sndLater(() => fieldSfx(['hit_pancake_b'], 'pancake', d, 1, 'pb'), landMs); };
+// the lines meeting: once a play (RESET_N), on the first offense-defense engage after the snap, never at the snap itself or a kneel
+let lineSndN = -1;
+const LINE_SND = { minT: 0.12 };
+function lineClashSfx(at) { if (lineSndN === RESET_N || clock < LINE_SND.minT || (qb && qb.action === 'kneel')) return; lineSndN = RESET_N; fieldSfx(TACKLE_SND.line, 'line', at, 1, 'ln'); }
+// a dive landing: the thud, or the thud with its slide (belly / a slide out of bounds)
+const diveLandSfx = (p, slide) => fieldSfx([slide ? 'hit_slide' : 'hit_dive'], 'dive', p, 1, 'dv');
 // the end of the half / game: the referee's triple whistle in audio/endwhistle.mp3 ([start, end] seconds). the file is cut to that one whistle with no
 // re-encode (the old 19.5 s file's 15.0-19.45 s; old 15.0 s = new 0.492 s in Chrome's decode, measured with tools/bench/snd/cut-check.js: 0 samples differ)
 const END_WHISTLES = [[0.492, 4.942]];
@@ -4918,10 +4934,10 @@ function endWhistle(triple) {
 }
 // the center's snap: a soft leather hit, one of the catch clips played low and slowed (SNAP_SND); before the clips are decoded, the old snap at half level
 const SNAP_SND = { clip: 0, vol: 0.27, rate: 0.8, rec: 0.5 };
-const snapSfx = () => { const c = CATCH_CLIPS[SNAP_SND.clip]; if (!(c && clipSfx(c, SNAP_SND.vol, SNAP_SND.rate))) sndRec('ballsnap', SNAP_SND.rec, { fade: 40, tag: 'bs' }); };
+const snapSfx = () => { const c = CATCH_CLIPS[SNAP_SND.clip], k = fieldVol('snap'); if (!(c && clipSfx(c, SNAP_SND.vol * k, SNAP_SND.rate))) sndRec('ballsnap', SNAP_SND.rec * k, { fade: 40, tag: 'bs' }); };
 // a kick (kickoff, field goal, extra point): the deep thump of the foot through the ball
 // (one of the recorded ball-on-turf hits, loud)
-const kickSfx = () => { clipSfx(sndPick(HIT_CLIPS), 1); };
+const kickSfx = () => { clipSfx(sndPick(HIT_CLIPS), fieldVol('kick')); };
 // a throw: the ball leaving the hand with a whoosh (recorded: whoosh1 lob / whoosh2 bullet, sharper and louder; also kicks); the synthesized
 // band-passed sweep only if the recording can't play
 const THROW_REL = { noiseDur: 0.04, noiseFreq: 2200, noiseQ: 1.2, noiseVol: 0.25, thumpHz: 260, thumpDur: 0.05, thumpVol: 0.2 };   // (the release's tiny tick)
@@ -4946,12 +4962,12 @@ function throwSfx(bullet) {
   impactSfx(THROW_REL);   // release
 }
 const HAND_HIT_VOL = 0.32;   // the ball off a man's hands (drop, bobble, tip): a soft recorded hit
-const handSfx = () => clipSfx(sndPick(HIT_CLIPS), HAND_HIT_VOL);
+const handSfx = () => clipSfx(sndPick(HIT_CLIPS), HAND_HIT_VOL * fieldVol('catch'));
 // a ball hitting the turf: harder bounces are louder and deeper
 // (one clip per hit: harder hits are louder)
 const bounceSfx = v => {
   const k = Math.min(1, v / (260 * S));
-  if (clipSfx(sndPick(HIT_CLIPS), 0.4 + 0.5 * k)) return;
+  if (clipSfx(sndPick(HIT_CLIPS), (0.4 + 0.5 * k) * fieldVol('kick'))) return;
   impactSfx({ noiseDur: 0.08, noiseFreq: 900, noiseQ: 0.9, noiseVol: 0.1 + 0.3 * k, thumpHz: 150 - 40 * k, thumpDur: 0.1 + 0.08 * k, thumpVol: 0.15 + 0.4 * k });
 };
 
@@ -4966,47 +4982,71 @@ function gameImpact() {
   const close = margin <= 3 ? 1 : margin <= 8 ? 0.75 : margin <= 16 ? 0.4 : 0.1;
   return CROWD_IMPACT.min + (CROWD_IMPACT.max - CROWD_IMPACT.min) * (0.5 * late + 0.5 * close) * (0.5 + 0.5 * close);
 }
-// the home crowd's cheer is one of these clips (one still going is the one a back-to-back play builds on)
-const CHEERS = [SFX.cheer, 'audio/cheer2.mp3', COLD_SND.cheer[0]];
-// a different stretch of a crowd clip each time: where to start (s) so a reaction of ms still fits inside it
-// ONE table for the crowd's clips, measured with ffmpeg (mono, dB RMS): len = s; body = [from, to] s, the stretch at full cry (a reaction
-// starts inside it: before, some started in their own fade-out); db = the file's overall level; trim = x on every play of the file (playSfx), so the
-// clips of a pool sit at one level: CHEERS at cheer.mp3's -16.7, BOOS at boo2's -20.2, ooh.mp3 up to gasp's -19.6 (above 1 only plays from a buffer:
-// a media element stops at 1); env (the two hum beds only) = their level every s seconds, which updateCrowd evens out to CROWD_BED.ref (a bed loop
-// takes a gain above 1). Part E's crowd logic reads it too.
+// the crowd's clips: CHEERS = the home cheer (never the same twice running; one still going is the one a back-to-back play builds on), BOOS = the boos
+// (the last, crowd_boo_long, only for a huge boo, the half and the final), CROWD_F = the rest by use
+const CHEERS = ['audio/crowd_cheer1.mp3', 'audio/crowd_cheer2.mp3'], BOOS = ['audio/crowd_boo1.mp3', 'audio/crowd_boo2.mp3', 'audio/crowd_boo_long.mp3'], BOO_SHORT = BOOS.slice(0, 2);
+const CROWD_F = { big: 'audio/crowd_cheer3.mp3', td: 'audio/crowd_td.mp3', pop: 'audio/crowd_pop.mp3', road: 'audio/crowd_road.mp3', ov: 'audio/crowd_applause.mp3',
+  ohh: 'audio/crowd_ohh.mp3', gasp: ['audio/crowd_gasp1.mp3', 'audio/crowd_gasp2.mp3'], stunned: 'audio/crowd_stunned.mp3', groan: 'audio/crowd_groan1.mp3',
+  groan2: 'audio/crowd_groan2.mp3', booLong: BOOS[2] };
+// ONE table for the crowd's clips, measured on the cut files (ffmpeg, mono, 250 ms RMS windows): len = s. A reaction always starts at its at (each has a designed
+// attack): full = s after at to within 6 dB of its apex, apex = s after at to its loudest point (crowd_pop: calm until calm, then the rise). trim = x on every
+// play of the file (playSfx; the files are matched by kind, reactions -16 / loops -24 dB, so 1). env (loops) = the level every s seconds, evened out to ref
+// (the hum bed: CROWD_BED.ref; a layer: LOOP_REF, its own file level, so the layer's k is its mix)
+const LOOP_REF = -24;
 const CROWD_CLIP = {
-  'audio/cheer.mp3':        { len: 4.4,  body: [0.5, 2.5], db: -16.7, trim: 1 },
-  'audio/cheer2.mp3':       { len: 9.8,  body: [1, 6],     db: -18.2, trim: 1.189 },   // (+1.5 dB)
-  'audio/cheer3.mp3':       { len: 12,   body: [0, 11],    db: -14.1, trim: 0.741 },   // (-2.6 dB)
-  'audio/boo2.mp3':         { len: 5.1,  body: [0, 4.5],   db: -20.2, trim: 1 },
-  'audio/jeer.mp3':         { len: 4.8,  body: [1.5, 4],   db: -19.7, trim: 0.944 },   // (-0.5 dB: with boo2 in BOOS)
-  'audio/gasp.mp3':         { len: 3.2,  body: [0, 2],     db: -19.6, trim: 1 },
-  'audio/boo.mp3':          { len: 3.1,  body: [0.5, 1.5], db: -20.4, trim: 1 },
-  'audio/ooh.mp3':          { len: 2.6,  body: [0.5, 1.5], db: -29.0, trim: 2.951 },   // (+9.4 dB: it sat ~10 dB under the other reactions)
-  'audio/chant.mp3':        { len: 26,   body: [0, 20],    db: -20.9, trim: 1 },       // (5 dB down in its last 6 s)
-  'audio/disappointed.mp3': { len: 36.7, body: [0, 36.7],  db: -16.8, trim: 1 },
-  'audio/crowd.mp3':        { len: 39.3, body: [0, 39.3],  db: -38.3, trim: 1, env: { s: 3, db: [-37, -34, -35, -38, -39, -39, -38, -39, -40, -41, -42, -42, -43] } },
-  'audio/crowd2.mp3':       { len: 34.3, body: [0, 34.3],  db: -31.6, trim: 1, env: { s: 3, db: [-33, -34, -35, -31, -34, -32, -31, -31, -30, -28, -32] } },
+  'audio/crowd_cheer1.mp3':   { len: 14.5,  at: 0, full: 0.25, apex: 0.5,  trim: 1 },
+  'audio/crowd_cheer2.mp3':   { len: 14.25, at: 0, full: 0.25, apex: 0.75, trim: 1 },   // (a second swell 6-8 s in)
+  'audio/crowd_cheer3.mp3':   { len: 14.5,  at: 0, full: 0.5,  apex: 3,    trim: 1 },   // (builds to a surge 3 s in)
+  'audio/crowd_td.mp3':       { len: 13.25, at: 0, full: 0.25, apex: 1,    trim: 1 },
+  'audio/crowd_pop.mp3':      { len: 27,    at: 0, full: 7.5,  apex: 8.75, calm: 7.25, trim: 1 },
+  'audio/crowd_road.mp3':     { len: 2.85,  at: 0, full: 0.25, apex: 0.5,  trim: 1 },
+  'audio/crowd_applause.mp3': { len: 6.5,   at: 0, full: 0.25, apex: 1.25, trim: 1 },
+  'audio/crowd_ohh.mp3':      { len: 2.9,   at: 0, full: 0.75, apex: 1,    trim: 1 },
+  'audio/crowd_gasp1.mp3':    { len: 4.5,   at: 0, full: 0.25, apex: 0.5,  trim: 1 },
+  'audio/crowd_gasp2.mp3':    { len: 4.2,   at: 0, full: 0.25, apex: 0.5,  trim: 1 },
+  'audio/crowd_stunned.mp3':  { len: 4.4,   at: 0, full: 0.25, apex: 0.5,  trim: 1 },
+  'audio/crowd_groan1.mp3':   { len: 6.75,  at: 0, full: 0.25, apex: 0.5,  trim: 1 },
+  'audio/crowd_groan2.mp3':   { len: 9.25,  at: 0, full: 0.25, apex: 0.5,  trim: 1 },
+  'audio/crowd_boo1.mp3':     { len: 2.85,  at: 0, full: 0.25, apex: 0.75, trim: 1 },
+  'audio/crowd_boo2.mp3':     { len: 2.46,  at: 0, full: 0.25, apex: 0.5,  trim: 1 },
+  'audio/crowd_boo_long.mp3': { len: 10.75, at: 0, full: 0.5,  apex: 1.25, trim: 1 },
+  'audio/crowd_chant_rise.mp3': { len: 11.1, at: 0, full: 8, apex: 8, trim: 1 },   // (played from its start: it builds)
+  'audio/crowd_bed.mp3':      { len: 16.5, trim: 1, env: { s: 3, db: [-24, -23, -24, -25, -24, -25] } },
+  'audio/crowd_tense.mp3':    { len: 18,   trim: 1, env: { s: 3, ref: LOOP_REF, db: [-24, -26, -22, -23, -25, -26] } },
+  'audio/crowd_wall.mp3':     { len: 11,   trim: 1, env: { s: 3, ref: LOOP_REF, db: [-22, -24, -25, -27] } },
+  'audio/crowd_restless.mp3': { len: 17.5, trim: 1, env: { s: 3, ref: LOOP_REF, db: [-22, -22, -24, -27, -27, -25] } },
+  'audio/crowd_restless2.mp3': { len: 18,  trim: 1, env: { s: 3, ref: LOOP_REF, db: [-20, -24, -25, -26, -27, -26] } },
+  'audio/crowd_thin.mp3':     { len: 16,   trim: 1, env: { s: 3, ref: LOOP_REF, db: [-23, -24, -24, -24, -24] } },
+  'audio/crowd_thin2.mp3':    { len: 10.3, trim: 1, env: { s: 3, ref: LOOP_REF, db: [-24, -24, -24] } },
+  'audio/crowd_happy.mp3':    { len: 12,   trim: 1, env: { s: 3, ref: LOOP_REF, db: [-22, -25, -24, -27] } },
+  'audio/crowd_chant.mp3':    { len: 12.3, trim: 1, env: { s: 3, ref: LOOP_REF, db: [-23, -24, -23, -25] } },   // (chants: whole 2.4 s bars + the 0.3 s their loop's cross-fade eats)
+  'audio/crowd_chant2.mp3':   { len: 9.9,  trim: 1, env: { s: 3, ref: LOOP_REF, db: [-24, -23, -25] } },
+  'audio/crowd_chant_surge.mp3': { len: 12.3, trim: 1, env: { s: 3, ref: LOOP_REF, db: [-24, -24, -24, -24] } },
 };
-const CROWD_BED = { ref: -34 };   // dB both hum beds are evened out to (about the power mean of the two files today, so the hum's average level stays where CROWD_SFX was tuned)
-for (const k in CROWD_CLIP) { const e = CROWD_CLIP[k].env; if (e) e.g = e.db.map(d => Math.pow(10, (CROWD_BED.ref - d) / 20)); }   // (gains, worked out once)
+const CROWD_BED = { ref: -18 };   // dB the hum bed is evened out to: at the base level (CROWD_SFX.base) the calm hum sits about where a regular tackle peaks, a hit stick ~11 dB over it
+for (const k in CROWD_CLIP) { const e = CROWD_CLIP[k].env; if (e) e.g = e.db.map(d => Math.pow(10, ((e.ref == null ? CROWD_BED.ref : e.ref) - d) / 20)); }   // (gains, worked out once)
 const crowdClipOf = src => { const i = src.indexOf('#'); return CROWD_CLIP[i < 0 ? src : src.slice(0, i)]; };
 const crowdTrim = src => { const c = typeof src === 'string' && crowdClipOf(src); return c ? c.trim : 1; };
-function crowdEnv(file, t) {   // a bed's level correction at t s into the file (the step levels taken at each step's middle, eased between; no garbage: called every frame)
+function crowdEnv(file, t) {   // a loop's level correction at t s into the file (the step levels taken at each step's middle, eased between; no garbage: called every frame)
   const c = CROWD_CLIP[file], e = c && c.env; if (!e) return 1;
   const g = e.g, x = Math.max(0, Math.min(g.length - 1, t / e.s - 0.5)), i = Math.floor(x), f = x - i;
   return i + 1 < g.length ? g[i] + (g[i + 1] - g[i]) * f : g[i];
 }
 const crowdLast = {};   // the last clip each pool played: never the same one twice in a row
 const crowdPick = (pool, tag) => { const base = c => c.replace(/#.*/, ''), opts = pool.filter(c => base(c) !== crowdLast[tag]), c = sndPick(opts.length ? opts : pool); crowdLast[tag] = base(c); return c; };
-const crowdStart = (src, ms) => {   // (inside the clip's body; a reaction longer than the body starts at its top and fades out past it)
-  const c = crowdClipOf(src); if (!c) return 0;
-  const lo = c.body[0], hi = c.body[1] - ms / 1000;
-  return hi > lo ? lo + sndRnd() * (hi - lo) : lo;
-};
-function pickCheer() {
-  const live = CHEERS.find(c => sfxCtl[c] && !sfxCtl[c].a.paused && !sfxCtl[c].a.ended);
-  return live || crowdPick(CHEERS, 'cheer');
+const crowdStart = src => { const c = crowdClipOf(src); return c && c.at || 0; };   // (a reaction starts at its designed attack, never a random stretch)
+// how long a reaction plays: full + hold + release, hold and release growing with its level (hold / rel = [small, level 1] s); a huge one (a touchdown) = the
+// whole clip with its natural decay; under = ms after crowd_td the cheer under it starts (touchdown)
+const CROWD_REACT = { hold: [1.5, 5], rel: [2, 4.5], hugeFade: 3000, under: 150 };
+function crowdMs(src, level, huge) {
+  const c = crowdClipOf(src), R = CROWD_REACT, L = Math.max(0, Math.min(1, level)); if (!c) return 4000;
+  return (huge ? c.len : Math.min(c.len, (c.full || 0) + R.hold[0] + (R.hold[1] - R.hold[0]) * L + R.rel[0] + (R.rel[1] - R.rel[0]) * L)) * 1000;
+}
+const crowdFade = (level, huge) => huge ? CROWD_REACT.hugeFade : 1000 * (CROWD_REACT.rel[0] + (CROWD_REACT.rel[1] - CROWD_REACT.rel[0]) * Math.max(0, Math.min(1, level)));   // (never under 2 s)
+const crowdLiveC = c => !!c && !c.a.paused && !c.a.ended;
+function pickCheer(huge) {   // (a touchdown's cheer under crowd_td is crowd_cheer1)
+  const live = CHEERS.find(c => crowdLiveC(sfxCtl[c]));
+  return live || (huge ? CHEERS[0] : crowdPick(CHEERS, 'cheer'));
 }
 const CHEER_GATE ={ floor: 0.2, span: 0.55 };   // a reaction at this level or lower never plays; at floor + span or more it always does, between: the odds
 // the boo gate: true = this road-team play gets ONE boo (it is booked here: gap, drive count, run decay); a huge play while a boo is still going only layers the second
@@ -5014,7 +5054,7 @@ const CHEER_GATE ={ floor: 0.2, span: 0.55 };   // a reaction at this level or l
 function booGate(level, huge) {
   const B = BOO, now = performance.now(), live = c => !!c && !c.a.paused && !c.a.ended;
   if (BOOS.some(c => live(sfxCtl[c]))) {
-    if (huge && !BOOS.some(c => live(sfxCtl[c + '#big']))) { const c = BOOS.find(c => !live(sfxCtl[c])) || BOOS[1]; playSfx(c + '#big', CROWD_IMPACT.hugeLayer, 2500, CROWD_IMPACT.fadeOut, 400, crowdStart(c, 4000)); }
+    if (huge && !live(sfxCtl[CROWD_F.booLong]) && !live(sfxCtl[CROWD_F.booLong + '#big'])) playSfx(CROWD_F.booLong + '#big', CROWD_IMPACT.hugeLayer, crowdMs(CROWD_F.booLong, 1, true), CROWD_REACT.hugeFade, CROWD_IMPACT.fadeIn, 0);
     return false;
   }
   if (!huge && level < B.minLevel) return false;
@@ -5032,7 +5072,7 @@ function booGate(level, huge) {
 // 'you' is always the offense on the field, except the tutorial's defense lesson (tut.defOn: never flipped, you are the defense)
 const crowdDefFav = () => (tut && tut.defOn ? 'you' : 'opp');
 const crowdOffFav = () => (tut && tut.defOn ? 'opp' : 'you');
-function crowdCheer(level, fav = 'you', bad = false, sure = false, huge = false) {   // sure = skip the gate (a moment the crowd is already building to); huge = a touchdown / pick: two clips layered, longer
+function crowdCheer(level, fav = 'you', bad = false, sure = false, huge = false) {   // sure = skip the gate (a moment the crowd is already building to); huge = a touchdown / pick: a second layer, the whole clip
   if (indoorOn()) return;   // (no crowd in the practice gym)
   let home = fav === MATCH.home;
   if ((!home && bad) || (results && !reelLoud()) || hsHalfQuiet()) return;
@@ -5044,66 +5084,91 @@ function crowdCheer(level, fav = 'you', bad = false, sure = false, huge = false)
   if (home) {
     crowdFx.until = Math.max(crowdFx.until, animNow() + 1400 + level * 3000);
     crowdFx.level = Math.max(crowdFx.level * (crowdFx.until > animNow() ? 1 : 0), level);
+    if (crowdPopRaise(level, huge)) return;   // (a deep ball's timed pop still going IS the cheer)
   }
   if (!home && !booGate(level, huge)) { playCheered = false; return; }   // (boos are rare, once, never looped: BOO)
   if (!home) crowdFx.boo = Math.max(crowdFx.boo, animNow() + 1200 + level * 1800);   // (the home strips tilt while they boo)
-  const ms = (1500 + level * 3500) * (huge ? CROWD_IMPACT.hugeLong : 1), src = home ? pickCheer() : pickBoo(), vol = huge ? 1 : home ? 0.3 + 0.35 * level : 0.3 + 0.35 * level;   // (ordinary reactions top out under full so a touchdown / pick, at full with a second clip on top, stands clearly above them)
+  const src = home ? pickCheer(huge) : pickBoo(huge), ms = crowdMs(src, level, huge), fo = crowdFade(level, huge), vol = huge ? 1 : 0.3 + 0.35 * level;   // (ordinary reactions top out under full so a touchdown / pick, at full with a second layer, stands clearly above them)
   // one already going (back-to-back big plays): it just gets louder and runs longer instead of starting over
-  const live = c => !!c && !c.a.paused && !c.a.ended, ctl = sfxCtl[src];
-  if (home && now < cheerUntil && live(ctl)) {   // (boos never get here: booGate)
+  const ctl = sfxCtl[src];
+  if (home && now < cheerUntil && crowdLiveC(ctl)) {   // (boos never get here: booGate)
     ctl.vol = Math.min(huge ? 1 : CROWD_IMPACT.stackCap, Math.max(ctl.vol, vol) + CROWD_IMPACT.stack + CROWD_IMPACT.stackLevel * level);   // (louder every time)
-    if (huge && !live(sfxCtl[(home ? CHEERS : BOOS).find(c => c !== src) + '#big'])) {   // a touchdown / pick in the middle of a roar: the second clip joins it
-      const second = (home ? CHEERS : BOOS).find(c => c !== src);
-      playSfx(second + '#big', CROWD_IMPACT.hugeLayer, ms, CROWD_IMPACT.fadeOut, 400, crowdStart(second, ms + 1500));
-      crowdFx.level = 1; crowdFx.until = Math.max(crowdFx.until, animNow() + 2500 + ms);
-    }
+    if (huge) crowdBigLayer(ms, fo);
     ctl.maxMs = Math.max(ctl.maxMs, performance.now() - ctl.t0 + ms);
     cheerUntil = Math.max(cheerUntil, now + ms / 1000); cheerLevel = Math.max(cheerLevel, level);
-    // the clip is about to run out but the play isn't over: the other cheer takes over under it so the roar carries on
-    const other = (home ? CHEERS : BOOS).find(c => c !== src);
-    if (other && isFinite(ctl.a.duration) && ctl.a.duration - ctl.a.currentTime < CROWD_IMPACT.handoff && !live(sfxCtl[other])) {
+    // the clip is about to run out but the moment isn't over: the other cheer takes over under it so the roar carries on
+    const other = CHEERS.find(c => c !== src);
+    if (other && isFinite(ctl.a.duration) && ctl.a.duration - ctl.a.currentTime < CROWD_IMPACT.handoff && !crowdLiveC(sfxCtl[other])) {
       fadeSfx(src, CROWD_IMPACT.handoffFade);
-      playSfx(other, ctl.vol, ms, CROWD_IMPACT.fadeOut, CROWD_IMPACT.handoffFade, crowdStart(other, ms + 1500));
-    }
-    if (!home) {   // the road fans keep cheering under the boos for as long as the moment lasts
-      const road = CHEERS.map(c => c + '#road').find(k => live(sfxCtl[k]));
-      if (road) { sfxCtl[road].vol = Math.min(1, ctl.vol * CROWD_IMPACT.road); sfxCtl[road].maxMs = Math.max(sfxCtl[road].maxMs, performance.now() - sfxCtl[road].t0 + ms); }
-      else { const rc = sndPick(CHEERS); playSfx(rc + '#road', ctl.vol * CROWD_IMPACT.road, ms, CROWD_IMPACT.fadeOut, 500, crowdStart(rc, ms + 1500)); }
+      playSfx(other, ctl.vol, ms, fo, CROWD_IMPACT.handoffFade, crowdStart(other));
     }
     return;
   }
-  const going = (home ? CHEERS : BOOS).some(c => live(sfxCtl[c]));
+  const going = (home ? CHEERS : BOOS).some(c => crowdLiveC(sfxCtl[c]));
   if (going && now < cheerUntil - 0.6 && level <= cheerLevel) return;   // (a clip that ran out mid-moment doesn't block the next cheer)
   cheerUntil = now + ms / 1000; cheerLevel = level;
   // the other reaction still going fades out under this one rather than both playing at full (or a hard cut)
-  if (home) { for (const c of BOOS) fadeSfx(c, CROWD_SWAP_MS); for (const c of CHEERS) fadeSfx(c + '#road', CROWD_SWAP_MS); for (const c of BOOS) fadeSfx(c + '#big', CROWD_SWAP_MS); }
-  else { for (const c of CHEERS) fadeSfx(c, CROWD_SWAP_MS); for (const c of CHEERS) fadeSfx(c + '#big', CROWD_SWAP_MS); }
+  if (home) { for (const c of BOOS) { fadeSfx(c, CROWD_SWAP_MS); fadeSfx(c + '#big', CROWD_SWAP_MS); } fadeSfx(CROWD_F.road + '#road', CROWD_SWAP_MS); }
+  else { for (const c of CHEERS) fadeSfx(c, CROWD_SWAP_MS); fadeSfx(CROWD_F.big + '#big', CROWD_SWAP_MS); fadeSfx(CROWD_F.td + '#td', CROWD_SWAP_MS); crowdPopFade(CROWD_SWAP_MS); }
   fadeGroan();
-  playSfx(src, vol, ms, CROWD_IMPACT.fadeOut, Math.max(CROWD_IMPACT.fadeIn, home ? 500 : 450), crowdStart(src, ms + 1500));
-  if (huge) {   // a touchdown or a pick: a second clip on top of the first (clips top out at full volume, so louder means layered)
-    const second = (home ? CHEERS : BOOS).find(c => c !== src);
-    playSfx(second + '#big', Math.min(1, vol * CROWD_IMPACT.hugeLayer), ms, CROWD_IMPACT.fadeOut, 400, crowdStart(second, ms + 1500));
-    crowdFx.level = 1; crowdFx.until = Math.max(crowdFx.until, animNow() + 2500 + ms);
-  }
-  // the road team's fans in the corner cheer along under the boos (a separate, quieter copy of the cheer)
-  if (!home) { const rc = sndPick(CHEERS); playSfx(rc + '#road', vol * CROWD_IMPACT.road, ms, CROWD_IMPACT.fadeOut, 500, crowdStart(rc, ms + 1500)); }
+  playSfx(src, vol, ms, fo, CROWD_IMPACT.fadeIn, crowdStart(src));
+  if (huge && home) crowdBigLayer(ms, fo);
+  // the road team's fans in the corner cheer along under the boos
+  if (!home) playSfx(CROWD_F.road + '#road', vol * CROWD_IMPACT.road, crowdMs(CROWD_F.road, level, true), 1500, CROWD_IMPACT.fadeIn, crowdStart(CROWD_F.road));
 }
-// A crowd's groan when its team's big play comes up empty (synthesized: a mass of voices sliding down).
+// a huge home moment's second layer: crowd_cheer3 (its surge lands 3 s in, under the first clip's decay); a touchdown's crowd_td is that layer already
+let crowdTdAt = -1e9;
+function crowdBigLayer(ms, fo) {
+  crowdFx.level = 1; crowdFx.until = Math.max(crowdFx.until, animNow() + 2500 + ms);
+  if (performance.now() - crowdTdAt < 2500 || crowdLiveC(sfxCtl[CROWD_F.big + '#big'])) return;
+  playSfx(CROWD_F.big + '#big', CROWD_IMPACT.hugeLayer, ms, fo, CROWD_IMPACT.fadeIn, crowdStart(CROWD_F.big));
+}
+// (touchdown, the frame the ball crosses the line) the home crowd's touchdown roar starts on the line; touchdown starts the cheer under it CROWD_REACT.under
+// ms later (a breakaway already roaring: that clip is raised, crowd_td joins it). false = not the home crowd's (the road team's score keeps its boos)
+function crowdTd(fav) {
+  if (indoorOn() || crowdQuiet() || hsHalfQuiet() || fav !== MATCH.home) return false;
+  crowdTdAt = performance.now();
+  playSfx(CROWD_F.td + '#td', 1, crowdMs(CROWD_F.td, 1, true), CROWD_REACT.hugeFade, 0, crowdStart(CROWD_F.td));
+  return true;
+}
+// --- the deep ball's timed pop: at the throw (crowdLiveTick), crowd_pop starts so its apex lands CROWD_AI.lag after the ball arrives (ball.T = the flight's own
+// time); at least popCalm[0], at most popCalm[1] s of its calm part plays. Caught = it runs on as the cheer (crowdCheer raises it); incomplete / picked = faded
+// over popOut ms before the pop. The road team's deep ball: the same clip at CROWD_IMPACT.road for the visiting fans (the home crowd stays quiet on a throw)
+const CROWD_POP = { live: false, home: false, src: CROWD_F.pop + '#air', popCalm: [1, 5], v: [0.35, 0.75], hold: 4, popOut: 150 };
+function crowdDeepPop(flightS, home, depthK) {
+  const c = CROWD_CLIP[CROWD_F.pop], P = CROWD_POP, lag = (CROWD_AI.lag[0] + CROWD_AI.lag[1]) / 2000;
+  const at = Math.max(c.calm - P.popCalm[1], Math.min(c.calm - P.popCalm[0], c.apex - (flightS + lag)));
+  const v = (home ? 1 : CROWD_IMPACT.road) * (P.v[0] + (P.v[1] - P.v[0]) * Math.max(0, Math.min(1, depthK)));
+  P.live = !!playSfx(P.src, v, (c.apex - at + P.hold) * 1000, 2500, 80, at); P.home = home;
+}
+function crowdPopRaise(level, huge) {   // (crowdCheer, the home crowd) the timed pop still going: louder and held as long as a cheer of this level
+  const P = CROWD_POP; if (!P.live || !P.home) return false;
+  const ctl = sfxCtl[P.src]; if (!crowdLiveC(ctl)) { P.live = false; return false; }
+  ctl.vol = Math.min(1, Math.max(ctl.vol, 0.45 + 0.4 * level));
+  ctl.maxMs = Math.max(ctl.maxMs, performance.now() - ctl.t0 + crowdMs(CHEERS[0], level, huge));
+  cheerUntil = Math.max(cheerUntil, performance.now() / 1000 + ctl.maxMs / 1000); cheerLevel = Math.max(cheerLevel, level);
+  if (huge) crowdBigLayer(ctl.maxMs, CROWD_REACT.hugeFade);
+  return true;
+}
+function crowdPopFade(ms) { const P = CROWD_POP; if (!P.live) return; P.live = false; fadeSfx(P.src, ms); }
+// A crowd's groan when its team's big play comes up empty.
 // hush = it's the home crowd: the whole place goes quiet for a beat
 // (one groan at a time: another bad play while one's still going just makes it louder, like a cheer)
-// (the recorded disappointed crowd, audio/disappointed.mp3, 37 s, and the "aww" of SFX.boo = the let-downs; the road team's good plays get the real
-// boos, boo2.mp3, as two copies so a layered / handed-off boo has a second element)
-const DISAPPOINT = 'audio/disappointed.mp3', BOO_REAL = COLD_SND.boo2[0], BOOS = [BOO_REAL, BOO_REAL + '#b', COLD_SND.jeer[0]];   // (the jeer joins the boos; built once at load)
-const pickBoo = () => BOOS.find(c => sfxCtl[c] && !sfxCtl[c].a.paused && !sfxCtl[c].a.ended) || crowdPick(BOOS, 'boo');
+// (crowd_groan1 = a big let-down, level 0.6+, crowd_groan2 = a softer one and the visiting fans' groan; the road team's good plays get BOOS)
+const pickBoo = huge => huge ? CROWD_F.booLong : BOO_SHORT.find(c => crowdLiveC(sfxCtl[c])) || crowdPick(BOO_SHORT, 'boo');
 const CROWD_SWAP_MS = 700;   // a cheer / boo / groan still going fades out over this when the other one starts
-function fadeGroan() { fadeSfx(DISAPPOINT, CROWD_SWAP_MS); fadeSfx(DISAPPOINT + '#road', CROWD_SWAP_MS); fadeSfx(SFX.boo, CROWD_SWAP_MS); }
+function fadeGroan() { for (const c of [CROWD_F.groan, CROWD_F.groan2]) { fadeSfx(c, CROWD_SWAP_MS); fadeSfx(c + '#road', CROWD_SWAP_MS); } }
+// every crowd reaction still going fades (a hush, back to the menus)
+const CROWD_REACTS = [...CHEERS, ...BOOS, CROWD_F.groan, CROWD_F.groan2, CROWD_F.big, CROWD_F.td, CROWD_F.pop, CROWD_F.road, CROWD_F.ov], CROWD_TAGS = ['', '#big', '#road', '#pop', '#td', '#air', '#run', '#ov', '#os', '#ai'];
+function crowdReactFade(ms) { for (const c of CROWD_REACTS) for (const k of CROWD_TAGS) fadeSfx(c + k, ms); CROWD_POP.live = false; }
 let groanAt = -1e9;
 // --- the crowd at the plays that decide a game: far past a normal big-play cheer. crowdMoment (top of endPlay, from celebWhistle) = a turnover or a
 // fourth-down stop that seals it, or a late go-ahead score; crowdFinal (endGame) = the final whistle of a close game or any overtime win (a walk-off
 // score, a fourth-down knockout in overtime). The home crowd erupts for its own team (every cheer clip layered in, the stands shaking); for the road
-// team it is the full boos with the long disappointed crowd under them and the road fans' cheer.
+// team it is the long boo with the let-down under it and the road fans' cheer.
 const CLIMAX = { margin: 8, lateS: 120, scoreS: 60, gap: 350, ms: 9000, shake: 12 };   // a one-score game / NFL seconds left in the 4th for a sealing stop or turnover / for a go-ahead score / ms between the layered clips / how long it lasts / screen shake
 let climaxAt = -1e9;
+const CLIMAX_HOME = [CROWD_F.td, CROWD_F.big], CLIMAX_ROAD = [CROWD_F.booLong, CROWD_F.groan2];   // (layered on the climax's own reaction: the touchdown roar and the surge / the long boo and the let-down)
 function crowdClimax(fav) {   // fav = 'you' | 'opp': whose moment it is
   if (indoorOn()) return;   // (no crowd in the practice gym)
   if (tut || (typeof simGame !== 'undefined' && simGame) || (results && !reelLoud()) || performance.now() - climaxAt < 4000) return;
@@ -5111,7 +5176,7 @@ function crowdClimax(fav) {   // fav = 'you' | 'opp': whose moment it is
   try {
     const home = fav === MATCH.home;
     crowdCheer(1, fav, false, true, true);
-    (home ? CHEERS : BOOS).forEach((src, i) => sndLater(() => { try { if (!results || reelLoud()) playSfx(src + '#climax' + i, 1, CLIMAX.ms, CROWD_IMPACT.fadeOut * 2, 300, crowdStart(src, CLIMAX.ms + 1500)); } catch (e) {} }, CLIMAX.gap * (i + 1)));
+    (home ? CLIMAX_HOME : CLIMAX_ROAD).forEach((src, i) => sndLater(() => { try { if (!results || reelLoud()) playSfx(src + '#climax' + i, 1, CLIMAX.ms, CROWD_IMPACT.fadeOut * 2, CROWD_IMPACT.fadeIn, crowdStart(src)); } catch (e) {} }, CLIMAX.gap * (i + 1)));
     cheerUntil = Math.max(cheerUntil, performance.now() / 1000 + CLIMAX.ms / 1000); cheerLevel = 1;
     if (home) { crowdFx.wave = animNow(); crowdFx.level = 1; crowdFx.until = Math.max(crowdFx.until, animNow() + CLIMAX.ms); shakeKick = Math.max(typeof shakeKick === 'number' ? shakeKick : 0, CLIMAX.shake); }
   } catch (e) {}
@@ -5180,20 +5245,21 @@ const CELEB_SFX = {
   foam:    v => sndRec('thud', 0.6 * v, { fade: 80, tag: 'fm' }) || CELEB_SFX.thud(0.7 * v),   // (the soft thud recording; the ball thump if it can't play)
   stamp:   v => sndRec('stamp', v, { fade: 80, tag: 'st' }),
   register: v => sndRec('register', v, { fade: 120 }),
-  jeer:    (v, fav) => { if (crowdQuiet()) return; if (fav && fav !== MATCH.home) { if (booGate(Math.min(1, v * gameImpact()), false)) sndRec('jeer', v, { ms: 4800, fade: 900, in: 150 }); } else crowdCheer(Math.min(1, 0.6 * v), fav, false, true); },   // (a taunt at the stand: the home crowd boos a road player; a home player's own fans cheer it)
-  gasp:    v => { if (!crowdQuiet()) sndRec('gasp', v, { fade: 500, in: CROWD_IMPACT.popIn }); },
+  jeer:    (v, fav) => { if (crowdQuiet()) return; if (fav && fav !== MATCH.home) { if (booGate(Math.min(1, v * gameImpact()), false)) crowdBooOne(v); } else crowdCheer(Math.min(1, 0.6 * v), fav, false, true); },   // (a taunt at the stand: the home crowd boos a road player; a home player's own fans cheer it)
+  gasp:    v => { if (!crowdQuiet()) sndRec('gasp', v, { fade: 500 }); },
   swell:   (v, fav) => { crowdCheer(Math.min(1, v), fav, false, true); if (v >= 1) crowdChant(2); },   // (the home crowd turned up, louder each time)
   pop:     (v, fav) => crowdPop(v, fav),
   post:    (v, fav) => postShake(v, fav),
-  pencil:  v => sndRec('pencil', v, { ms: SND_USE.pencilMs, fade: 160, at: sndRnd() * SND_USE.penAt }),   // (a pencil line scratched on paper)
+  pencil:  v => sndRec('scratch', v, { fade: 60, tag: 'pc' }),   // (one pencil stroke on paper)
   bell:    v => sndRec('bell', 0.8 * v, { ms: 1400, fade: 500, tag: 'cb' }),   // (a bell rung: the recorded school bell)
   click:   v => sndRec('click', v, { tag: 'cc' }),   // (a key turned in a lock: the recorded click)
   chop:    v => { sndRec('whoosh2', 0.5 * v, { ms: 160, fade: 60, tag: 'ch' }); const g = celebGen; setTimeout(() => g === celebGen && impactSfx({ noiseDur: 0.06, noiseFreq: 900, noiseQ: 1.2, noiseVol: 0.55 * v, thumpHz: 140, thumpDur: 0.1, thumpVol: 0.6 * v }), 90); },   // (an axe biting wood)
-  hush:    (v, fav, f) => { if ((fav !== MATCH.home || f === 'home') && !crowdQuiet()) { for (const c of [...CHEERS, ...BOOS, SFX.boo, DISAPPOINT]) { fadeSfx(c, 600); fadeSfx(c + '#big', 600); } hushUntil = animNow() + Math.min(6000, 2500 * v); sndRec(v >= SND_USE.shushBig ? 'shush2' : 'shush', 1, { fade: 200, tag: 'sh' }); } },   // (v = how long it stays quiet; a road player shushes the home crowd: it dies away)   // ('post:amp': the goal post is hit; the same beat is what drawGoalPostTop's spring reads: postShakeAt, 07)
+  hush:    (v, fav, f) => { if ((fav !== MATCH.home || f === 'home') && !crowdQuiet()) { crowdReactFade(600); hushUntil = animNow() + Math.min(6000, 2500 * v); sndRec(v >= SND_USE.shushBig ? 'shush2' : 'shush', 1, { fade: 200, tag: 'sh' }); } },   // (v = how long it stays quiet; a road player shushes the home crowd: it dies away)   // ('post:amp': the goal post is hit; the same beat is what drawGoalPostTop's spring reads: postShakeAt, 07)
 };
 // the goal post takes a hit (a dunk, a hug, a ball off the bar): the metal clang and the crowd's ooh-pop, by how hard (amp, about 0.3-1.7: CELEB.post)
-function postShake(amp = 1, fav) {
+function postShake(amp = 1, fav, doink) {   // (doink = a kick off the post: the crowd's gasp on the clang instead of the ooh-pop)
   CELEB_SFX.clang(0.45 + 0.55 * amp);
+  if (doink) { if (!crowdQuiet() && !indoorOn()) playSfx(CROWD_F.gasp[0] + '#dk', 0.6, crowdMs(CROWD_F.gasp[0], 1, true), 1500, 0, 0); return; }
   if (amp >= CELEB.post.oohFrom) oohSfx(0.25 + 0.2 * amp);
   crowdPop(CELEB.post.popK * amp, fav);
 }
@@ -5210,32 +5276,36 @@ function celebSfx(spec, fav) {
 let crowdDuckUntil = 0, chantUntil = 0;
 let celebSndOn = false, celebGen = 0, celebHushed = false; const CELEB_SRC = new Set();   // (celebHushed, set by celebHush, cleared by celebBegin / celebReset: celebFxMen fires nothing while set; CELEB_SRC = sounds a celebration started, celebGen = a counter its timeouts check)
 const crowdDuck = () => performance.now() < crowdDuckUntil ? CELEB.crowd.duck : 1;   // (the weather loops drop under the pop)
-const crowdQuiet = () => tut || (results && !reelLoud()) || (typeof simGame !== 'undefined' && simGame);
-function crowdPop(k = 1, fav) {   // a short burst on top of whatever is going (the road team's: an ooh)
+const crowdQuiet = () => tut || pcrQuiet() || (results && !reelLoud()) || (typeof simGame !== 'undefined' && simGame);
+function crowdPop(k = 1, fav) {   // a short burst on top of whatever is going: the first CROWD_POP_O.ms of a cheer (the road team's: an ooh)
   if (indoorOn()) return;   // (no crowd in the practice gym)
   if (crowdQuiet()) return;
   const lv = Math.min(1, k * CELEB.crowdK);
   if (fav && fav !== MATCH.home) { oohSfx(0.35 + 0.3 * lv); return; }
-  { const c = crowdPick(CHEERS, 'pop'); playSfx(c + '#pop', Math.min(1, 0.25 + 0.5 * lv), 900 + 900 * lv, 600, CROWD_IMPACT.popIn, crowdStart(c, 3000)); }
+  { const c = crowdPick(CHEERS, 'pop'); playSfx(c + '#pop', Math.min(1, 0.25 + 0.5 * lv), CROWD_POP_O.ms, CROWD_POP_O.fade, CROWD_IMPACT.fadeIn, crowdStart(c)); }
   crowdFx.level = Math.max(crowdFx.level, lv); crowdFx.until = Math.max(crowdFx.until, animNow() + 900 + 1200 * lv);
   crowdDuckUntil = performance.now() + CELEB.crowd.duckMs;
 }
-function crowdOhh(v = 1) {   // a sack: the deep "OHHH"
+const CROWD_POP_O = { ms: 2500, fade: 1000 };
+// a gasp (gasp1 / gasp2, never the same twice running): a sack, a big hit, a fumble
+function crowdOhh(v = 1) {
   if (indoorOn()) return;   // (no crowd in the practice gym)
   if (crowdQuiet()) return;
   if (performance.now() - oohAt < 2500) return; oohAt = performance.now();   // (shares the ooh's gap so the two never stack)
-  sndRec('gasp', 0.6 + 0.4 * v, { ms: 3200, fade: 700, in: CROWD_IMPACT.popIn });   // (the recorded stadium gasp)
+  const c = crowdPick(CROWD_F.gasp, 'gasp'); playSfx(c, COLD_SND.gasp[1] * (0.6 + 0.4 * v), crowdMs(c, v, true), 1500, 0, crowdStart(c));
 }
-function crowdChant(bars) {   // the recorded rhythmic chant, bars x 4 beats of the stadium pulse (PULSE.beat) long, fading out (silent if it can't play)
+// one short boo at a road player or the officials (the jeers: a taunt, a flag on the home team, a review against it, a scene's one-shots)
+function crowdBooOne(v, tag = '') { const c = crowdPick(BOO_SHORT, 'boo1'); return playSfx(c + tag, Math.min(1, v), crowdMs(c, v, true), 1500, CROWD_IMPACT.fadeIn, crowdStart(c)); }
+function crowdChant(bars, big) {   // the recorded chant, whole 2.4 s bars of it (n bars, never stretched to PULSE.beat), fading out; big = the rising chant from its start
   if (indoorOn()) return;   // (no crowd in the practice gym)
-  const C = CELEB.crowd, now = performance.now(), beat = PULSE.beat, ms = bars * beat * 4;
+  const C = CELEB.crowd, now = performance.now(), cue = big ? 'chantRise' : 'chant', all = Math.floor(CROWD_CLIP[COLD_SND[cue][0]].len / SND_USE.chantBar);
+  const n = Math.max(1, Math.min(all, bars)), ms = n * SND_USE.chantBar * 1000;
   if (now < chantUntil) return;
   chantUntil = now + ms; const g = celebGen;
   setTimeout(() => {
     if (paused || crowdQuiet() || g !== celebGen) return;   // (celebHush since: never starts)
     crowdFx.until = Math.max(crowdFx.until, animNow() + ms);   // (the stands move the whole stretch)
-    celebSndOn = true; const ok = sndRec('chant', C.chantVol * SND_USE.chantK, { ms, fade: Math.min(1500, ms * 0.4), in: 300, at: sndRnd() * Math.max(0, SND_USE.chantLen - ms / 1000 - 1) }); celebSndOn = false;
-    if (ok) return;   // (no synthesized fallback: the stomp-stomp-clap was the thump)
+    celebSndOn = true; sndRec(cue, C.chantVol * SND_USE.chantK, { ms, fade: Math.min(1500, ms * 0.4), in: 60, at: big ? 0 : SND_USE.chantBar * Math.floor(sndRnd() * (all - n + 1)) }); celebSndOn = false;
   }, SND_USE.chantIn);
 }
 // phase 'build' (it starts) / 'peak'; hy = its hype 0-1; fav = whose moment; ev = its event ('pick6' = a defensive score)
@@ -5254,7 +5324,7 @@ function crowdCeleb(phase, hy, fav, ev) {
   if (hy >= C.climaxAt) crowdClimax(fav);
   else crowdCheer(Math.min(1, (C.pop0 + C.pop1 * hy) * K), fav, false, true, turn || hy >= C.layerAt);
   if (!home) oohSfx(0.4 + 0.3 * hy);   // (the road team's score: boos, the ooh, and its own fans' cheer under them: crowdCheer)
-  else if (hy >= C.chantAt) crowdChant(Math.round(C.chantBars * (0.6 + hy)));
+  else if (hy >= C.chantAt) crowdChant(Math.round(C.chantBars * (0.6 + hy)), hy >= C.layerAt);
   if (ev === 'poWin' || ev === 'bowlWin') { const g = celebGen; for (let i = 0; i < C.fireworks; i++) setTimeout(() => { if (!crowdQuiet() && g === celebGen) celebSfx('boom:' + (0.6 + 0.4 * sndRnd())); }, 300 + i * 420 + 300 * sndRnd()); }
 }
 // a celebration was clicked past / a new play / a replay: its own sounds fade (the chant, the move's recorded beats, timed fireworks / synth chant
@@ -5272,24 +5342,23 @@ function crowdGroan(level, hush = true) {
   if (hush) hushUntil = animNow() + 2500;
   level = Math.min(1, level * gameImpact() * crowdRel());
   if (hush) crowdFx.boo = Math.max(crowdFx.boo, animNow() + 1500 + 1500 * level);
-  const key = hush ? DISAPPOINT : DISAPPOINT + '#road', ms = 2200 + 2200 * level, vol = (0.55 + 0.4 * level) * (hush ? 1 : CROWD_IMPACT.road);
-  const ctl = sfxCtl[key];
-  if (ctl && !ctl.a.paused && !ctl.a.ended) {   // still going: louder and longer, not a second crowd on top
+  const key = !hush ? CROWD_F.groan2 + '#road' : level >= 0.6 ? CROWD_F.groan : CROWD_F.groan2, ms = crowdMs(key, level), vol = (0.55 + 0.4 * level) * (hush ? 1 : CROWD_IMPACT.road);
+  const ctl = sfxCtl[hush ? (crowdLiveC(sfxCtl[CROWD_F.groan]) ? CROWD_F.groan : CROWD_F.groan2) : key];
+  if (crowdLiveC(ctl)) {   // still going: louder and longer, not a second crowd on top
     ctl.vol = Math.min(1, Math.max(ctl.vol, vol) + CROWD_IMPACT.stack * 0.5);
     ctl.maxMs = Math.max(ctl.maxMs, performance.now() - ctl.t0 + ms);
     return;
   }
   // (a cheer or boo still going fades out under the home crowd's groan; the road fans' groan goes under the home cheer)
-  if (hush) { for (const c of [...CHEERS, ...BOOS]) fadeSfx(c, CROWD_SWAP_MS); }
-  playSfx(key, vol, ms, CROWD_IMPACT.fadeOut, 500, crowdStart(key, ms + 1500));
-  if (hush) playSfx(SFX.boo, vol * 0.8, 3000, 900, CROWD_IMPACT.popIn);   // (the home crowd's "aww" on top)
+  if (hush) { for (const c of CHEERS) fadeSfx(c, CROWD_SWAP_MS); for (const c of BOOS) fadeSfx(c, CROWD_SWAP_MS); }
+  playSfx(key, vol, ms, crowdFade(level), CROWD_IMPACT.fadeIn, crowdStart(key));
 }
 const ST_BIG = { ret: 30, fgYd: 48 };   // special teams on the BIG PLAYS replays setting: a return of ret+ yd, a field goal from fgYd+ yd (blocks, turnovers, return TDs, clutch kicks always)
 const BIG_PLAY = 15, CROWD_OK_GAIN = 4;   // a big play is a gain over BIG_PLAY yards; a gain of CROWD_OK_GAIN+ yards never disappoints the crowd
 let playHype = 0, playCheered = false, hushUntil = 0;  // this play's peak hype / whether the crowd's reacted yet
 let playReact = false;   // the crowd already reacted mid-play (the catch, the drop): the whistle doesn't repeat it
 const playAnt = {};      // anticipation cheers already given this play (air / path)
-const ANTICIPATE = { freeS: 0.35, freeYd: 2, sackAfter: 0.8, sackRange: 4, bigRun: 12, deep: 18, airAt: 0.3, pathMin: 2, pathMax: 70, every: 1100, nearBy: 0.6, lane: 2.5 * YD, cone: 0.35 };   // deep = yards a pass has to travel to build the crowd mid-air; airAt = how far along its flight; path* = yards to the goal line; lane / cone = the width of the runner's open lane (at him / widening per yard ahead)
+const ANTICIPATE = { runV: 0.25, freeS: 0.35, freeYd: 2, sackAfter: 0.8, sackRange: 4, bigRun: 12, deep: 18, airAt: 0.3, pathMin: 2, pathMax: 70, every: 1100, nearBy: 0.6, lane: 2.5 * YD, cone: 0.35 };   // deep = yards a pass has to travel to build the crowd mid-air; airAt = how far along its flight; path* = yards to the goal line; lane / cone = the width of the runner's open lane (at him / widening per yard ahead)
 // the moment a hyped play is decided in the air or on the ground: a catch brings the roar, a drop or a break-up the groan
 // (your plays: at home the place erupts or sighs; on the road the boos / the home fans' cheers come from crowdCheer)
 function crowdReact(success, bonus = 0) {
@@ -5301,6 +5370,7 @@ function crowdReact(success, bonus = 0) {
   else crowdMiss(hype);
 }
 function crowdMiss(hype) {
+  crowdPopFade(CROWD_POP.popOut);   // (a deep ball's pop never lands on an incompletion)
   if (MATCH.home === 'you') crowdGroan(0.4 + 0.6 * hype);
   else { crowdCheer(0.3 + 0.5 * hype, 'opp', false, true); crowdGroan((0.4 + 0.6 * hype) * CROWD_IMPACT.road, false); }   // home cheers, your few fans groan
 }
@@ -5309,6 +5379,7 @@ function crowdPayoff(gain, success) {
   const hype = playHype;
   playHype = 0;
   if (hype < CROWD_IMPACT.hype) return;
+  if (playAnt.run && !(success && gain > BIG_PLAY)) fadeSfx(CROWD_F.big + '#run', 1000);   // (the open-field rise, tackled short of a big gain)
   if (success) { if (!playReact || gain > BIG_PLAY) crowdCheer(Math.min(1, 0.3 + 0.5 * hype + gain / 60)); }
   else if (!playCheered && !playReact) crowdMiss(hype);
 }
@@ -5331,7 +5402,7 @@ function crowdAnticipate() {
   const th = sackThreat();
   if (th > 0 && now - (playAnt.sackAt || 0) > ANTICIPATE.every) {
     playAnt.sackAt = now;
-    if (MATCH.home === 'you' && th > 0.3) oohSfx(0.5);   // (a gasp only: pressure on the QB never gets a cheer)
+    if (MATCH.home === 'you' && th > 0.3) crowdOhh(0.4);   // (a gasp only: pressure on the QB never gets a cheer)
   }
   { const tc = turnCarrier(); if (tc) {   // (a pick / fumble return: on its feet from the pick to the whistle, each cheer stacking on the last)
     playAnt.big = true;
@@ -5342,7 +5413,10 @@ function crowdAnticipate() {
   // (a kick return doesn't count as a big play until the returner crosses midfield)
   if (running && gain >= ANTICIPATE.bigRun && kickBigOk(runner)) playAnt.big = true;
   // open field: a carrier past the line with nobody in his lane for freeS s is a big play however short the catch / gain was (the crowd sees the daylight)
-  if (running && gain >= ANTICIPATE.freeYd && kickBigOk(runner) && freePath(runner)) { if (!playAnt.freeAt) playAnt.freeAt = now; else if (now - playAnt.freeAt >= ANTICIPATE.freeS * 1000) playAnt.big = true; } else playAnt.freeAt = 0;
+  if (running && gain >= ANTICIPATE.freeYd && kickBigOk(runner) && freePath(runner)) {
+    if (!playAnt.freeAt) playAnt.freeAt = now; else if (now - playAnt.freeAt >= ANTICIPATE.freeS * 1000) playAnt.big = true;
+    if (!playAnt.run && MATCH.home === you && !crowdQuiet()) { playAnt.run = true; playSfx(CROWD_F.big + '#run', ANTICIPATE.runV, crowdMs(CROWD_F.big, 1, true), 2000, 200, 0); }   // (open field: crowd_cheer3 low, its surge 3 s in, about when a breakaway is decided)
+  } else playAnt.freeAt = 0;
   if (!flying && !running) return;
   if (playAnt.big && now - (playAnt.at || 0) > ANTICIPATE.every) {
     playAnt.at = now;
@@ -5391,7 +5465,7 @@ function simOoh() {
   if ((youScored ? 'you' : 'opp') !== MATCH.home) oohSfx(0.6);
 }
 let crowdAmb = null, crowdVol = 0;
-const AMBIENTS = [SFX.crowd, 'audio/crowd2.mp3'];   // (each time the loop comes round, the next bed is one of these at random, from a random point)
+const AMBIENTS = [SFX.crowd];   // (each time the loop comes round, the next bed starts from a random point)
 const crowdBed = f => bedLoop(f, { once: true, xfade: 0 });   // (the two alternating beds are bed loops played once through: their own cross-fade below makes the seam)
 // a play that drags on (the QB keeps it alive, a long return, a scramble drill) keeps building the noise: past `at` s after the snap the hum
 // rises over `ramp` s up to `max`, then the crowd cheers (home) or boos (away) once
@@ -5422,13 +5496,30 @@ function liveHype0() {
   if (state === 'flight' && ball) return Math.max(0.2, Math.min(1, (ball.tx - los) / (CROWD_SFX.deep * YL) * (0.4 + 0.6 * ball.p)));
   return scr;
 }
+// --- menu music: music_menu1 loops on the start screen, music_menu2 on the franchise / career menus (bed loops, channel music, level v). Fades out over fade s
+// going into a game, a show (halftime / reels / the cold open) or a league tape's sandbox, and back in after; paused off the tab. Audio only: nothing here
+// makes a menu paint (frame() calls it outside the paint)
+const MUSIC = { files: ['audio/music_menu1.mp3', 'audio/music_menu2.mp3'], v: 0.25, fade: 1.5, xf: 0.5 };
+const musicH = [null, null], musicV = [0, 0];
+function menuMusicTick(dt) {
+  const quiet = sndQuietNow() || hushed, show = !!hl || !!HT || (typeof CO !== 'undefined' && !!CO) || LG_SAND, menu = !!results && !show && !quiet;
+  const want = !menu ? -1 : results.screen === 'start' ? 0 : 1, g = volOf('music') * duck, step = MUSIC.v / MUSIC.fade * dt;
+  for (let i = 0; i < 2; i++) {
+    musicV[i] = Math.max(0, Math.min(MUSIC.v, musicV[i] + (i === want ? step : -step)));
+    let h = musicH[i];
+    if (musicV[i] <= 0) { if (h && !h.paused) h.pause(); continue; }
+    if (!h) h = musicH[i] = bedLoop(MUSIC.files[i], { xfade: MUSIC.xf, vol: 0 });
+    if (h.paused && !quiet) h.play();
+    sfxGain(h, musicV[i] * g);
+  }
+}
 function updateCrowd(dt) {
   try {
     const on = !results && !showKeys && !indoorOn(), inGame = on;   // (the gym is quiet)   // (the ambience plays only during the game: it fades out on the menu screens)
     // leaving the game for a menu: any cheer or boo still going stops with it
     if (!results !== updateCrowd.inGame) {
       updateCrowd.inGame = !results;
-      if (results) { for (const c of [...CHEERS, ...BOOS, DISAPPOINT, SFX.boo]) for (const k of ['', '#big', '#road', '#pop']) fadeSfx(c + k, CROWD_IMPACT.menuFade); cheerUntil = 0; crowdFx.until = 0; }   // (faded, never cut)
+      if (results) { crowdReactFade(CROWD_IMPACT.menuFade); cheerUntil = 0; crowdFx.until = 0; }   // (faded, never cut)
     }
     // (paused / key sheet / off the tab / another window = silent at once and nothing restarts; back = a fade in from 0)
     if (paused || showKeys || sndQuietNow() || hushed) { if (!updateCrowd.q) { updateCrowd.q = true; crowdHush(); } return; }
@@ -5460,7 +5551,7 @@ function updateCrowd(dt) {
     if (isFinite(dur) && dur > 2 * xf && a.currentTime >= dur - xf && b.paused) {
       const s = sndPick(AMBIENTS), L = sbuf[s] ? sbuf[s].duration : 0;
       if (b.file !== s) { b.drop(); b = crowdAmb[1 - crowdAmb.cur] = crowdBed(s); }
-      b.startAt = sndRnd() * Math.max(0, L - 3 * xf - 8); b.play(b.startAt); crowdAmb.cur = 1 - crowdAmb.cur;
+      b.startAt = sndRnd() * Math.max(0, L - 3 * xf - 2); b.play(b.startAt); crowdAmb.cur = 1 - crowdAmb.cur;
     }
     for (const e of crowdAmb) {
       if (e.paused) continue;
@@ -5489,46 +5580,44 @@ const CROWD_SIT = { down: 1, dist: 10, db: 'm', toGo: 75, zone: 'mid', mar: 0, q
 const CROWD_ST = { energy: 0.5, momentum: 0, restless: 0, carry: 0, tension: 0, playTension: 0, scene: 'normal', bedK: 1, lp: 22000, st: '', hOffSnap: false, peak: 0,
   stunUntil: 0, lullUntil: 0, minMar: 0, drought: false, cameBack: false, osAt: 0, osLast: '', waveAt: 0, booAt: 0, nr: 0, nrAt: 0, layOn: false,
   koG: null, koK: null, koQ: 0, koBig: false, tailV: 0, injOn: false, murUntil: 0, lastScore: '', t: 0, lastFire: '', lastFav: '' };
-// layers: a looping stretch of one of the LONG crowd files (never a short one-shot clip: a window under CROWD_AI.minLoopS warns), started at a random
-// spot (sndRnd) and shaped by level k, low-pass lp and playback rate r so the scenes still differ (h = its bedLoop handle, made on first use; v = level now,
-// t = this frame's target). Booing / jeering are one-shots now (a scene's os: CROWD_OS), never a loop.
+// layers: one crowd loop file each (a window under CROWD_AI.minLoopS warns), level-flattened by its env (crowdEnv), started at a random spot (sndRnd; a chant
+// on a bar) and shaped by level k, low-pass lp and playback rate r (h = its bedLoop handle, made on first use; v = level now, t = this frame's target).
+// alt = takes picked one a game (crowdNewGame, sndPick); xf = the loop's baked cross-fade (s); bar = a chant's bar (s: the loop seam lands on the beat).
+// Booing is a one-shot (a scene's os), never a loop.
 const CROWD_LAY = {
-  wall:  { f: DISAPPOINT,        from: 1,  to: 35, k: 1,   lp: 0,    r: 1,    h: null, v: 0, t: 0 },   // the wall of noise (a crowd shouting: disappointed's full body)
-  chant: { f: COLD_SND.chant[0], from: 0,  to: 20, k: 1,   lp: 0,    r: 1,    h: null, v: 0, t: 0 },
-  roar:  { f: 'audio/crowd2.mp3', from: 18, to: 34, k: 1.6, lp: 0,    r: 1,    h: null, v: 0, t: 0 },   // crowd2's loud last third, up-levelled: buzz / victory / kicks
-  rest:  { f: DISAPPOINT,        from: 1,  to: 35, k: 0.8, lp: 1100, r: 0.94, h: null, v: 0, t: 0 },   // restless: disappointed, low-passed, slowed, low
-  road:  { f: 'audio/crowd.mp3', from: 1,  to: 38, k: 0.9, lp: 0,    r: 1.06, h: null, v: 0, t: 0 },   // the visiting fans (crowd a touch faster, quiet)
+  wall:  { f: 'audio/crowd_wall.mp3',     alt: null, k: 2.3,  lp: 0,    r: 1,    xf: 2,   bar: 0,   h: null, v: 0, t: 0 },   // the wall of noise (the away crowd's third-down distraction)
+  chant: { f: 'audio/crowd_chant.mp3',    alt: ['audio/crowd_chant.mp3', 'audio/crowd_chant2.mp3', 'audio/crowd_chant_surge.mp3'], k: 1.4, lp: 0, r: 1, xf: 0.3, bar: 2.4, h: null, v: 0, t: 0 },
+  roar:  { f: 'audio/crowd_tense.mp3',    alt: null, k: 0.8,  lp: 0,    r: 1,    xf: 2,   bar: 0,   h: null, v: 0, t: 0 },   // the tense buzz: buzz / carry / kicks
+  rest:  { f: 'audio/crowd_restless.mp3', alt: ['audio/crowd_restless.mp3', 'audio/crowd_restless2.mp3'], k: 1.8, lp: 1100, r: 0.94, xf: 2, bar: 0, h: null, v: 0, t: 0 },   // restless: annoyed / unhappy, low-passed, slowed
+  road:  { f: 'audio/crowd_thin.mp3',     alt: null, k: 0.18, lp: 0,    r: 1.06, xf: 2,   bar: 0,   h: null, v: 0, t: 0 },   // the visiting fans / a thinned-out house
+  happy: { f: 'audio/crowd_happy.mp3',    alt: null, k: 1.4,  lp: 0,    r: 1,    xf: 2,   bar: 0,   h: null, v: 0, t: 0 },   // a party / the victory roar
+  mur:   { f: 'audio/crowd_thin2.mp3',    alt: null, k: 0.18, lp: 0,    r: 1,    xf: 2,   bar: 0,   h: null, v: 0, t: 0 },   // the murmur under an injury / a lull
 };
 // one-shots a scene fires now and then (os = 'boo' / 'jeer', ov = level; crowdOsFire): human gaps CROWD_AI.osGap, never the same clip twice running, random start
-function crowdOsFire(kind, v) {
-  const ST = CROWD_ST;
-  if (kind === 'jeer') { sndRec('jeer', v, CROWD_JEER_O); ST.osLast = 'jeer'; return; }
-  let c = sndPick(BOOS); for (let i = 0; i < 3 && c === ST.osLast && BOOS.length > 1; i++) c = sndPick(BOOS);
-  ST.osLast = c; playSfx(c + '#os', Math.min(1, v), 2600, 900, 300, crowdStart(c, 2600));
-}
+function crowdOsFire(kind, v) { CROWD_ST.osLast = kind; crowdBooOne(v, '#os'); }   // (both kinds, 'boo' / 'jeer', are a short boo)
 const CROWD_LAY_K = Object.keys(CROWD_LAY);
 // scenes: bed = x the hum's target, lp = low-pass Hz (22000 = open), a / b = layers with their levels, hop = the stands bounce (not in performance mode).
 // The dynamic parts (tension, energy, the visiting fans' share) are applied in crowdAiTick by name.
 const CROWD_SCENE = {
   normal:    { bed: 1,    lp: 22000, a: '',     av: 0,    b: '',      bv: 0,    hop: 0 },
-  lull:      { bed: 0.55, lp: 900,   a: '',     av: 0,    b: '',      bv: 0,    hop: 0 },
+  lull:      { bed: 0.55, lp: 900,   a: 'mur',  av: 0.05, b: '',      bv: 0,    hop: 0 },
   defWall:   { bed: 1,    lp: 22000, a: 'wall', av: 0.1,  b: 'chant', bv: 0.12, hop: 0.25 },
   offHush:   { bed: 1,    lp: 4500,  a: '',     av: 0,    b: '',      bv: 0,    hop: 0 },
   carry:     { bed: 1,    lp: 22000, a: 'roar', av: 0.08, b: '',      bv: 0,    hop: 0.2 },
   buzz:      { bed: 1.1,  lp: 22000, a: 'roar', av: 0.07, b: '',      bv: 0,    hop: 0 },
-  party:     { bed: 1.25, lp: 22000, a: 'chant', av: 0.12, b: '',     bv: 0,    hop: 0.2 },
+  party:     { bed: 1.25, lp: 22000, a: 'happy', av: 0.12, b: '',     bv: 0,    hop: 0.2 },
   restless:  { bed: 0.9,  lp: 2500,  a: 'rest', av: 0.07, b: '',      bv: 0,    hop: 0, os: 'boo', ov: 0.3 },
   exodus:    { bed: 0.6,  lp: 1500,  a: 'road', av: 0.1,  b: '',      bv: 0,    hop: 0 },
   stunned:   { bed: 0,    lp: 700,   a: 'road', av: 0.14, b: '',      bv: 0,    hop: 0 },
-  injury:    { bed: 0,    lp: 600,   a: '',     av: 0,    b: '',      bv: 0,    hop: 0 },
+  injury:    { bed: 0,    lp: 600,   a: 'mur',  av: 0.06, b: '',      bv: 0,    hop: 0 },
   review:    { bed: 0.7,  lp: 1200,  a: '',     av: 0,    b: '',      bv: 0,    hop: 0 },
   kickBuild: { bed: 1.3,  lp: 22000, a: 'roar', av: 0.06, b: '',      bv: 0,    hop: 0.2 },
   iceKick:   { bed: 1,    lp: 22000, a: 'wall', av: 0.1,  b: '',      bv: 0,    hop: 0.25, os: 'jeer', ov: 0.35 },
   kickHush:  { bed: 1,    lp: 3000,  a: '',     av: 0,    b: '',      bv: 0,    hop: 0 },
-  victory:   { bed: 1.2,  lp: 22000, a: 'roar', av: 0.18, b: '',      bv: 0,    hop: 0.35 },
+  victory:   { bed: 1.2,  lp: 22000, a: 'happy', av: 0.18, b: '',     bv: 0,    hop: 0.35 },
 };
 // reactions: event -> [the event's team is home, it is the road team], each [kind, level, whom the crowd backs: 'h' home / 'a' the visiting fans] or null.
-// Kinds (crowdAiFire): cheer, sarc (the sarcastic cheer: crowdCheer's bad flag), pop, groan, ooh (a murmur), boo (at its own team, low), jeer (at the officials:
+// Kinds (crowdAiFire): cheer, sarc (the sarcastic cheer: crowdCheer's bad flag), pop, groan, ooh (a murmur), boo (at its own team, low; booL = the long boo), jeer (at the officials:
 // through booGate). Only what the old crowd did not already do: sacks, kicks, stops, takeaways and touchdowns keep their own reactions (endPlay, sackCall, ...).
 const CROWD_EV = {
   sack:    [['pop', 0.45, 'h'],   ['groan', 0.45, 'h']],   // home defense's sack / the home QB sacked
@@ -5544,11 +5633,10 @@ const CROWD_EV = {
   fail:    [['boo', 0.3, 'h'],    null],                   // a home failure in a restless building
   sarc1:   [['sarc', 0.4, 'h'],   null],                   // the first home first down after long futility
   rev:     [['cheer', 0.75, 'h'], ['jeer', 0.6, 'h']],     // the review goes the home team's way / the visitors'
-  half:    [['cheer', 0.5, 'h'],  ['boo', 0.4, 'h']],      // off at the half ahead / behind by two scores
+  half:    [['cheer', 0.5, 'h'],  ['booL', 0.4, 'h']],     // off at the half ahead / behind by two scores (the long boo)
   final:   [['cheer', 0.45, 'h'], ['jeer', 0.6, 'h']],     // a final that is not close: a polite cheer / boos (crowdFinal keeps the close ones)
 };
 const CROWD_Q = [{ at: 0, k: '', v: 0, f: '' }, { at: 0, k: '', v: 0, f: '' }, { at: 0, k: '', v: 0, f: '' }, { at: 0, k: '', v: 0, f: '' }, { at: 0, k: '', v: 0, f: '' }, { at: 0, k: '', v: 0, f: '' }];
-const CROWD_JEER_O = { ms: 3500, fade: 900, tag: 'aj' };
 const crowdAwayKey = () => (MATCH.home === 'you' ? MATCH.opp : MATCH.you);
 const crowdHomeMar = () => (MATCH.home === 'you' ? game.blue - game.red : game.red - game.blue);
 const crowdHost = () => !(typeof ONL !== 'undefined' && ONL.on && ONL.guest);
@@ -5563,6 +5651,7 @@ function crowdNewGame() {   // (newGame) a new game (or a save resumed: loadFrom
   S.momentum = 0; S.restless = 0; S.carry = 0; S.tension = 0; S.playTension = 0; S.peak = 0; S.stunUntil = 0; S.lullUntil = 0; S.minMar = 0; S.drought = false; S.cameBack = false;
   S.st = ''; CROWD_SIT.dPlays = CROWD_SIT.dYd = CROWD_SIT.dFd = CROWD_SIT.sk = 0;
   for (let i = 0; i < CROWD_Q.length; i++) CROWD_Q[i].at = 0;
+  for (let i = 0; i < CROWD_LAY_K.length; i++) { const L = CROWD_LAY[CROWD_LAY_K[i]]; if (!L.alt) continue; const f = sndPick(L.alt); if (f !== L.f) { if (L.h) L.h.drop(); L.h = null; L.f = f; } }   // (this game's take of each layer)
 }
 function crowdCtxBuild() {   // once a game: keyed by the home team and the other team, never flipped
   const C = CROWD_CTX, A = CROWD_AI.ctx; C.dirty = false; C.hk = homeKey(); C.ak = crowdAwayKey();
@@ -5627,9 +5716,9 @@ function crowdAiFire(e) {
   else if (k === 'groan') crowdGroan(v);
   else if (k === 'ooh') oohSfx(v);
   else if (k === 'gasp') crowdOhh(v);
-  else if (k === 'ov') { const c = CHEERS[2], A = CROWD_AI, home = f === MATCH.home, ms = home ? A.ovMs : A.ovShortMs; playSfx(c + '#ov', home ? A.ovV : A.ovShortV, ms, home ? A.ovFade : 900, 600, crowdStart(c, Math.min(ms, 8000))); }   // (the long ovation: cheer3's body, long fade; a visitor's = a short polite one)
-  else if (k === 'boo') { const now = performance.now(); if (now - CROWD_ST.booAt < CROWD_AI.booGap) return; CROWD_ST.booAt = now; playSfx(BOO_REAL + '#ai', Math.min(1, v), 2600, 900, 300, crowdStart(BOO_REAL, 2600)); }
-  else if (k === 'jeer') { if (booGate(Math.min(1, (v + CROWD_AI.jeerAdd) * (CROWD_CTX.rival ? CROWD_AI.rivalBoo : 1)), false)) sndRec('jeer', v, CROWD_JEER_O); }
+  else if (k === 'ov') { const c = CROWD_F.ov, A = CROWD_AI, home = f === MATCH.home; playSfx(c + '#ov', home ? A.ovV : A.ovShortV, home ? crowdMs(c, 1, true) : A.ovShortMs, home ? A.ovFade : 900, CROWD_IMPACT.fadeIn, crowdStart(c)); }   // (the ovation: the whole applause, long fade; a visitor's = a short polite one)
+  else if (k === 'boo' || k === 'booL') { const now = performance.now(); if (now - CROWD_ST.booAt < CROWD_AI.booGap) return; CROWD_ST.booAt = now; if (k === 'booL') playSfx(CROWD_F.booLong + '#ai', Math.min(1, v), crowdMs(CROWD_F.booLong, v, true), CROWD_REACT.hugeFade, CROWD_IMPACT.fadeIn, 0); else crowdBooOne(v, '#ai'); }
+  else if (k === 'jeer') { if (booGate(Math.min(1, (v + CROWD_AI.jeerAdd) * (CROWD_CTX.rival ? CROWD_AI.rivalBoo : 1)), false)) crowdBooOne(v); }
 }
 // (endPlay, right after annPlayEnd) the play's result: momentum, restless, carry, the drive, and the reactions the old crowd did not have
 function crowdPlayEnd(text, next, kind, ko, pen) {
@@ -5644,6 +5733,7 @@ function crowdPlayEnd(text, next, kind, ko, pen) {
   }
   const gain = Number.isFinite(next) ? (next - los) / YL : 0, sack = /SACKED/.test(T), take = kind === 'turnover' || /PICK SIX/i.test(T), downs = /DOWNS/i.test(T);
   const td = kind === 'td' || /TOUCHDOWN/.test(T), first = !kind && Number.isFinite(next) && next + BALL_TIP >= lineToGain, big = !kind && gain >= A.bigGain;
+  if (take || (!td && gain <= 0 && !first)) crowdPopFade(CROWD_POP.popOut);   // (a deep ball that came down incomplete / picked: its pop never lands)
   const m0 = ST.momentum, sg = hOff ? 1 : -1;   // (sg: + = the offense is the home team)
   let m = m0 * (1 - M.decay);
   if (pts) m += pts > 0 ? M.score : -M.score;
@@ -5707,7 +5797,7 @@ function crowdAiFinal(d) {   // (crowdFinal, a final that is not close) d = blue
   if (!crowdAiLive() || !crowdHost()) return;
   const hm = MATCH.home === 'you' ? d : -d, f = MATCH.home;
   if (hm > 0) crowdCheer(CROWD_EV.final[0][1], f, false, true);
-  else if (hm <= -CROWD_AI.blow && booGate(Math.min(1, CROWD_EV.final[1][1] + CROWD_AI.jeerAdd), false)) sndRec('jeer', CROWD_EV.final[1][1], CROWD_JEER_O);
+  else if (hm <= -CROWD_AI.blow && booGate(Math.min(1, CROWD_EV.final[1][1] + CROWD_AI.jeerAdd), false)) playSfx(CROWD_F.booLong, CROWD_EV.final[1][1], crowdMs(CROWD_F.booLong, 1, true), CROWD_REACT.hugeFade, CROWD_IMPACT.fadeIn, 0);   // (the final's boos: the long one)
 }
 const crowdLayCnt = c => { if (c.src && SFX_TOUCH.re.test(c.src) && !c.a.paused) CROWD_ST.nr++; };   // (phones: reaction layers playing now)
 // --- in-play crowd (v0.79): one reaction per kind per play (a broken tackle each, up to live.missMax), the human lag of crowdQ; bed / lp = this frame's shaping
@@ -5725,12 +5815,13 @@ function crowdLiveTick(S) {
   } else if (P.press >= 0.6 && !P.esc && (state === 'flight' || state === 'run' && runner === qb)) { P.esc = true; if (host && !offHome) crowdQ('ooh', L.escOoh * P.press, home); }   // (he got away / got it off: the home defense deflates)
   // the ball in the air: a held breath, deeper the longer the throw; a deep ball to an open home man rises before the catch
   if (state === 'flight' && ball && !kickoffPlay) {
-    if (!P.air) P.air = Math.max(0.01, (ball.tx - los) / YL);
+    if (!P.air) { P.air = Math.max(0.01, (ball.tx - los) / YL); if (host && P.air >= L.airMin) crowdDeepPop(ball.T || 1, offHome, (P.air - L.airMin) / (L.airFull - L.airMin)); }   // (the throw: the timed pop)
     const k = Math.max(0, Math.min(1, (P.air - L.airMin) / (L.airFull - L.airMin)));
     let op = 0; if (tgt) { op = 99; const ps = allPlayers(); for (let i = 0; i < ps.length; i++) { const d = ps[i]; if (d.team !== 'def') continue; const dd = Math.hypot(d.x - tgt.x, d.y - tgt.y) / YD; if (dd < op) op = dd; } }
     if (offHome && op > L.openYd && k >= 0.8) bed = 1 + L.openUp * Math.max(0, Math.min(1, ball.p || 0));
     else if (k > 0) { bed = 1 - L.airDip * k; lp = 22000 - (22000 - L.airLp) * k; }
   }
+  else if (CROWD_POP.live && state !== 'flight' && !(state === 'run' && runner && runner.team === 'off')) crowdPopFade(CROWD_POP.popOut);   // (incomplete / picked: faded before the pop)
   // kicks: a plain kickoff only rises a little while it hangs; the home team's punt gets a low sigh at the snap
   if (state === 'kickoff' && typeof kickoff !== 'undefined' && kickoff) {
     if (!P.kick) { P.kick = 1; P.punt = !!kickoff.punt; P.kickHome = P.punt ? S.hOff : CROWD_ST.lastScore === 'h'; }
@@ -5745,6 +5836,14 @@ function crowdLiveTick(S) {
   // a fumble on the ground: a gasp, then a hold until someone has it
   if (state === 'fumble') { if (!P.fum) { P.fum = true; if (host) crowdQ('gasp', 0.5, home); } bed = Math.min(bed, L.fumDip); lp = Math.min(lp, L.fumLp); }
   P.bed = bed; P.lp = lp;
+}
+// (releaseKick / doinkFly, the ball off the foot) a home field goal / PAT: the swell (crowd_ohh) peaks as the ball reaches the posts, tPosts s from now
+const KICK_SWELL = { v: 0.5 };
+function crowdKickSwell(tPosts) {
+  if (!crowdAiLive() || !crowdHost() || !CROWD_SIT.hOff) return;
+  const c = CROWD_CLIP[CROWD_F.ohh], d = tPosts - c.apex;
+  if (d > 0) sndLater(() => { if (!crowdQuiet()) playSfx(CROWD_F.ohh + '#kick', KICK_SWELL.v, c.len * 1000, 1200, 0, 0); }, d * 1000);
+  else playSfx(CROWD_F.ohh + '#kick', KICK_SWELL.v, (c.len + d) * 1000, 1200, 0, -d);
 }
 // (crowdPlayEnd) a kick's result: applause for a home punt pinned inside the 10, a groan for its touchback; a big home return carries into the next snap
 function crowdKickEnd(T, next, td) {
@@ -5805,7 +5904,7 @@ function crowdAiTick(dt, target, on, base) {
     sc = crowdScenePick(S, ST, C, now);
     crit = S.down >= 3 || S.zone === 'goal' || S.last || (S.late && Math.abs(S.mar) <= 8);
   }
-  if (sc !== ST.scene) ST.scene = sc;
+  if (sc !== ST.scene) { if (sc === 'stunned' && crowdHost() && !crowdQuiet()) playSfx(CROWD_F.stunned, A.stunV, crowdMs(CROWD_F.stunned, 1, true), 1500, 0, 0); ST.scene = sc; }   // (the house goes silent: crowd_stunned once)
   const D = CROWD_SCENE[sc], ten = ST.tension, pre = state === 'pre';
   for (let i = 0; i < CROWD_LAY_K.length; i++) CROWD_LAY[CROWD_LAY_K[i]].t = 0;
   let av = D.av, bv = D.bv; lpT = D.lp; bedK = D.bed;
@@ -5842,9 +5941,9 @@ function crowdAiTick(dt, target, on, base) {
     L.v += (L.t - L.v) * kk; if (L.t === 0 && L.v < 0.002) L.v = 0;
     if (L.v > 0) {
       any = true;
-      if (!L.h) { if (L.to - L.from < A.minLoopS) console.warn('crowd loop under ' + A.minLoopS + ' s: ' + L.f); L.h = bedLoop(L.f, { from: L.from, to: L.to, vol: 0, lp: L.lp || undefined }); if (L.r !== 1) L.h.rate = L.r; }
-      if (L.h.paused) L.h.play(sndRnd() * (L.to - L.from));
-      sfxGain(L.h, L.v * L.k * g * crowdTrim(L.f));
+      if (!L.h) { const len = CROWD_CLIP[L.f].len; if (len < A.minLoopS) console.warn('crowd loop under ' + A.minLoopS + ' s: ' + L.f); L.h = bedLoop(L.f, { from: 0, to: len, xfade: L.xf, vol: 0, lp: L.lp || undefined }); if (L.r !== 1) L.h.rate = L.r; }
+      if (L.h.paused) { const len = CROWD_CLIP[L.f].len - L.xf; L.h.play(L.bar ? L.bar * Math.floor(sndRnd() * Math.floor(len / L.bar)) : sndRnd() * len); }
+      sfxGain(L.h, L.v * L.k * g * crowdTrim(L.f) * crowdEnv(L.f, L.h.currentTime));
     } else if (L.h && !L.h.paused) L.h.pause();
   }
   ST.layOn = any;

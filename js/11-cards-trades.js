@@ -1046,7 +1046,7 @@ function drawStaffCard(b, c, team, pc) {   // a manila personnel folder: role ta
   ctx.fillText(c.hc ? (top ? top.name : 'NO ABILITY YET') : traitName(c).toUpperCase(), b.x + b.w / 2, sy + Math.max(20, sh * 0.3), b.w - 40);   // (no effect line under it: name + XP bar, centred on the sheet)
   const xpY = sy + Math.max(56, sh * 0.66), xpLbl = coachBar(b.x + 30, xpY, b.w - 60, kind, c);   // the XP bar, label and the next reward under it
   ctx.fillStyle = RES.line; ctx.font = 'bold 13px monospace'; ctx.textAlign = 'left'; ctx.fillText(xpLbl, b.x + 30, xpY - 12);
-  if (c.hc && pcrOn() && team === season.team) { ctx.fillStyle = '#a33a2a'; ctx.font = 'bold 15px monospace'; ctx.textAlign = 'center'; ctx.fillText(pcrCoachStyle(team).n, b.x + b.w / 2, (sy + Math.max(20, sh * 0.3) + xpY - 12) / 2 + 6, b.w - 40); }   // (a Career: how your coach grades, one word)
+  if (c.hc && pcrOn() && team === season.team) { ctx.fillStyle = '#a33a2a'; ctx.font = 'bold 15px monospace'; ctx.textAlign = 'center'; ctx.fillText(pcrCoachStyle(team).n + pcrGrWord(), b.x + b.w / 2, (sy + Math.max(20, sh * 0.3) + xpY - 12) / 2 + 6, b.w - 40); }   // (a Career: how your coach grades, one word)
   ctx.textAlign = 'center';
   if (team === MATCH.you) drawHonors(c, b.x + 20, sy + sh - 14, b.x + b.w - 20, 10, 3);   // (rings from your Paper Bowl wins, bottom right like a player's card)
 }
@@ -3244,9 +3244,10 @@ function achMerge(a, b) {   // cloud sync: union of stickers (higher tier wins, 
   return JSON.stringify(o);
 }
 function achToast(d, tier) { ACH_TQ.push({ d, tier, t0: 0 }); }
+const ACH_SND = { notesMs: 500, o: { fade: 60 } };
 function achToastDraw() {   // frame(): the unlock strip, on whatever screen is up (a secret shows its real name only here)
-  if (!ACH_T) { if (!ACH_TQ.length) return; ACH_T = ACH_TQ.shift(); }
-  const now = uiNow(); if (!ACH_T.t0) ACH_T.t0 = now;   // (no unlock sound any more)
+  if (!ACH_T) { if (!ACH_TQ.length) return; ACH_T = ACH_TQ.shift(); menuSnd('sticker', 1, ACH_SND.o); setTimeout(() => menuSnd('notes', 1, ACH_SND.o), ACH_SND.notesMs); }   // (each unlock, once: the sticker peeling on, its three notes after)
+  const now = uiNow(); if (!ACH_T.t0) ACH_T.t0 = now;
   const age = now - ACH_T.t0; if (age > ACH.toastMs) { ACH_T = null; menuMoving = true; return; }
   menuMoving = true;
   const a = Math.max(0, Math.min(1, age / 250, (ACH.toastMs - age) / 400)), b = { x: W / 2 - 300, y: 96, w: 600, h: 70 }, T = ACH_T, tc = ACH_TIER_COL[T.d.steps ? T.tier : 0];
@@ -4530,7 +4531,7 @@ function tradeMove(list, from, to) {
     if (typeof OFF !== 'undefined' && OFF && OFF.expiring) { const ex = OFF.expiring.indexOf(p); if (ex >= 0) { OFF.expiring.splice(ex, 1); delete p.ask; if (OFF.rs) { OFF.rs.chk = (OFF.rs.chk || []).filter(q => q !== p); if (OFF.rs.sel === p) OFF.rs.sel = null; } } }   // (traded away with an expiring deal: gone from the contracts page too; his new team has his deal)
     uniqueNum(ROSTER[to], p); ROSTER[to].splice(depthAt(ROSTER[to], p), 0, p);
     p.newWk = season && to === season.team ? 2 : 0;   // (a player new to your team shows a NEW tag for two weeks)
-    if (season && to === season.team) cardShowAdd(p, to, 'TRADED FOR');
+    if (season && to === season.team) { cardShowAdd(p, to, 'TRADED FOR'); pcrBatNew(p, to); }   // (a Career: a man new at his spot means a battle)
   }
   TCX = null;
 }
@@ -5453,15 +5454,15 @@ function drawFlame(cx, by, h, fill, ink) {   // a scribbled flame standing on by
   if (fill) { ctx.fillStyle = fill; ctx.fill(); }
   ctx.strokeStyle = ink; ctx.lineWidth = 1.6; ctx.stroke();
 }
-function drawFlameMeter(b, now) {   // the CPU's level: six flames that grow, lit up to the current difficulty
-  const lvl = DIFFS.indexOf(curDiff()) + 1, x0 = b.x + 14, over = hoverPt && inBtn(hoverPt, b);
+function drawFlameMeter(b, now, o) {   // the CPU's level: six flames that grow, lit up to the current difficulty (o = { lvl, txt }: someone else's, the online guest's view of the host's)
+  const lvl = o ? o.lvl : DIFFS.indexOf(curDiff()) + 1, x0 = b.x + 14, over = !o && hoverPt && inBtn(hoverPt, b);
   ctx.save(); ctx.lineJoin = 'round';
   for (let i = 0; i < 6; i++) {
     const lit = i < lvl, h = 12 + i * 3, sway = lit ? Math.sin(now / 160 + i * 1.7) * 1.2 : 0;
     drawFlame(x0 + i * 24 + sway, b.y + b.h - 3, h * (over ? 1.08 : 1), lit ? ['#ffd23a', '#ffb02a', '#ff8a1e', '#f4601a', '#e0301a', '#b3120f'][i] : null, lit ? RES.line : 'rgba(70,60,40,0.35)');
   }
   ctx.fillStyle = RES.line; ctx.font = 'bold 14px monospace'; ctx.textAlign = 'left'; ctx.textBaseline = 'middle';
-  ctx.fillText(exCustom() ? 'CUSTOM' : dn(curDiff()), b.x + 160, b.y + b.h / 2 + 1);
+  ctx.fillText(o ? o.txt : exCustom() ? 'CUSTOM' : dn(curDiff()), b.x + 160, b.y + b.h / 2 + 1);
   ctx.restore();
 }
 function stampFace(b) {   // PLAY as an ink stamp
@@ -6758,7 +6759,7 @@ function drawWorkshop() {
     wsdTourAuto(now);
     wsdRstDel(now);   // (RESET / the trash can: // --- workshop reset and delete)
     wsdFxDraw(now);
-    wsdAskDraw(); wsdTipDraw();
+    wsdAskDraw(); trashTipDraw(WSD.tip);
     if (D.ty) menuMoving = true;   // (the pencil's caret blinks while a field is typed in)
     menuBtn(BACK_BTN, '', RES.bright, 22, backArrow);
     menuBtn(TOUR_Q_BTN, '?', RES.bright, 26);
@@ -7309,7 +7310,7 @@ function wsdFxDraw(now) {
       if (f.k === 'fly') done = wsdFxFly(f, t);
       else if (f.k === 'copy') done = wsdFxCopy(f, t);
       else if (f.k === 'erase') done = wsdFxErase(f, t);
-      else if (f.k === 'ball') done = wsdFxBall(f, t);
+      else if (f.k === 'ball') done = trashBall(f, t);
       else if (f.k === 'stamp') {
         done = t > WS_DESK.stampT; const k = Math.min(1, t / 0.12), s = 1.7 - 0.7 * k;
         if (t > 0.12 && !f.snd) { f.snd = 1; wsdSnd('stamp', 0.7); }
@@ -7386,7 +7387,7 @@ function wsdSnapPt(pt) {
   const D = WSD; if (!TOUCH || !D || D.tip || D.trash || D.ask) return pt;
   const L = WSD_SNAP_L; L.length = 0; let ri = 0;
   const add = r => { if (r && r.w > 0) L.push(r); }, box = (x, y, w, h) => { const r = WSD_SNAP_R[ri] || (WSD_SNAP_R[ri] = {}); ri++; r.x = x; r.y = y; r.w = w; r.h = h; L.push(r); };
-  add(BACK_BTN); add(TOUR_Q_BTN); if (wsdTrashHere()) add(WSD_RD.trash);
+  add(BACK_BTN); add(TOUR_Q_BTN); if (wsdTrashHere()) add(TRASH_RD.trash);
   if (D.view === 'desk') {
     const M = WS_DESK.mini, n = M.cols * M.rows, C = WSS.cards, B = WS_DESK.binder, nb = B.cols * B.rows, T = WSS.teams;
     add(WS_DESK.stack); add(WSD_B.imp); if (D.from && D.from !== 'start') add(WSD_B.cpMine);
@@ -7534,7 +7535,7 @@ function wsdBinderDown(pt) {
   if (D.tab === 'cov') {
     for (let i = 0; i < WSD_FLD.length; i++) { const [k, , mx] = WSD_FLD[i], r = wsdFieldRect(i); if (inBtn(pt, r)) { wsdType(() => t[k], v => { t[k] = k === 'abbr' ? v.toUpperCase().replace(/[^A-Z]/g, '') : v.toUpperCase(); }, mx, false, r); wsdTyK(k); return; } }
     { const ck = wsdColHit(pt, t); if (ck) { D.colT = ck; wsdSnd('click', 0.3); return; } }   // (tap the part itself, or its swatch)
-    for (let i = 0; i < WS_DESK.pencils.length; i++) if (inBtn(pt, wsdPencilRect(i))) { wsdColSet(t, D.colT, WS_DESK.pencils[i]); wsdSnd('pencil', 0.4, { ms: SND_USE.colMs, fade: 90, at: sndRnd() * SND_USE.penAt, tag: 'wsp' }); return; }
+    for (let i = 0; i < WS_DESK.pencils.length; i++) if (inBtn(pt, wsdPencilRect(i))) { wsdColSet(t, D.colT, WS_DESK.pencils[i]); wsdSnd('scratch', 0.4, { fade: 60, tag: 'wsp' }); return; }
     if (inBtn(pt, wsdClimRect())) { const ks = Object.keys(WX_CLIMATE).filter(k => NFL[k]), i = ks.indexOf(t.climate); t.climate = ks[(i + 1) % ks.length]; return; }
     const B = WSD_LGB, sh = WS_DESK.shapes;
     if (inBtn(pt, B[0]) || inBtn(pt, B[1])) { wsdLogoOn(t); const i = sh.indexOf(t.logo.shape); t.logo.shape = sh[(i + (inBtn(pt, B[0]) ? sh.length - 1 : 1)) % sh.length]; D.lgT = now; wsdSnd('stamp', 0.4); return; }
@@ -7685,11 +7686,52 @@ function wsdAskDown(pt) {   // true = used (the popup is modal)
   return true;
 }
 // --- workshop reset and delete (v0.81): RESET puts back what the view held when it opened (same object, so the binder / league still points at it), next to COPY;
-// the trash can beside ? (grey = off, red = on): on the desk a tap deletes a card, binder or shoebox at once, in a binder a tap takes a player out; the green check beside it keeps the deletions,
-// turning the trash off without it puts everything back. The first press shows what it does (WSS.trashTip), once.
-const WSD_RD = { rst: { card: { x: 694, y: 625, w: 132, h: 80 }, binder: { x: 1140, y: 625, w: 102, h: 80 }, box: { x: 1110, y: 625, w: 140, h: 80 } }, trash: { x: 1144, y: 14, w: 50, h: 50 }, ok: { x: 1084, y: 14, w: 50, h: 50 },
-  tip: { x: 370, y: 170, w: 540, h: 380 }, sureS: 3, eraseT: 0.55, ballT: 0.8 };   // RESET per view (beside COPY), the trash can (left of ?), its green check, the one-time tip, the RESET confirm window (s), the eraser sweep / paper ball (s)
-const WSD_TIP = ['Tap the trash can: it turns red.', 'Tap anything to delete it right away.', 'The green check keeps what you deleted.', 'Tap the white X to bring it all back.'];
+// --- trash can (shared: the workshop desk and the gallery)
+// grey can = off, red button with a white X = on: a tap deletes what is under it at once; the green check beside it keeps the deletions, the X (or BACK) puts
+// everything back. The first press shows what it does, once per account (WSS.trashTip). A screen hands trashDown its own adapter
+// S = { st() (its live trash state, .n = deletions), here() (the can is shown), tip() / tipSet(v) (the open tip), on(), off(keep), hit(pt), pre() (optional) }.
+const TRASH_RD = { trash: { x: 1144, y: 14, w: 50, h: 50 }, ok: { x: 1084, y: 14, w: 50, h: 50 }, tip: { x: 370, y: 170, w: 540, h: 380 }, ballT: 0.8 };   // the can (left of ?), its green check, the one-time tip, the paper ball (s)
+const TRASH_TIP = ['Tap the trash can: it turns red.', 'Tap anything to delete it right away.', 'The green check keeps what you deleted.', 'Tap the white X to bring it all back.'];
+const TRASH_TB = { x: 0, y: 0, w: 180, h: 56 };   // (the tip's GOT IT, placed by trashTipBtn)
+function trashIco(b) {   // a pencilled trash can
+  const cx = b.x + b.w / 2, cy = b.y + b.h / 2 + 2; ctx.strokeStyle = '#ffffff'; ctx.lineWidth = 2.5; ctx.lineJoin = 'round';
+  ctx.beginPath(); ctx.moveTo(cx - 11, cy - 9); ctx.lineTo(cx - 8, cy + 13); ctx.lineTo(cx + 8, cy + 13); ctx.lineTo(cx + 11, cy - 9); ctx.stroke();
+  ctx.beginPath(); ctx.moveTo(cx - 14, cy - 12); ctx.lineTo(cx + 14, cy - 12); ctx.moveTo(cx - 4, cy - 16); ctx.lineTo(cx + 4, cy - 16); ctx.moveTo(cx - 3.5, cy - 4); ctx.lineTo(cx - 2.5, cy + 9); ctx.moveTo(cx + 3.5, cy - 4); ctx.lineTo(cx + 2.5, cy + 9); ctx.stroke();
+}
+function trashXIco(b) { const cx = b.x + b.w / 2, cy = b.y + b.h / 2; ctx.strokeStyle = '#ffffff'; ctx.lineWidth = 4; ctx.lineCap = 'round'; ctx.beginPath(); ctx.moveTo(cx - 10, cy - 10); ctx.lineTo(cx + 10, cy + 10); ctx.moveTo(cx + 10, cy - 10); ctx.lineTo(cx - 10, cy + 10); ctx.stroke(); }   // the trash is on: a pencilled X turns it off
+function trashOkIco(b) { const cx = b.x + b.w / 2, cy = b.y + b.h / 2; ctx.strokeStyle = '#ffffff'; ctx.lineWidth = 4; ctx.lineCap = 'round'; ctx.beginPath(); ctx.moveTo(cx - 12, cy); ctx.lineTo(cx - 3, cy + 10); ctx.lineTo(cx + 13, cy - 11); ctx.stroke(); }
+function trashBtns(T, here) { if (!here && !T) return; menuBtn(TRASH_RD.trash, '', T ? IN_GAME_PAPER.red : IN_GAME_PAPER.off, 20, T ? trashXIco : trashIco); if (T && T.n) menuBtn(TRASH_RD.ok, '', IN_GAME_PAPER.green, 20, trashOkIco); }   // (T = the screen's live trash state)
+function trashTipDraw(tip) {   // the trash can's one-time note
+  const B = TRASH_RD.tip; if (!tip) return;
+  ctx.fillStyle = 'rgba(0,0,0,0.45)'; ctx.fillRect(-PAD, 0, W + 2 * PAD, H); uiModal();
+  ctx.fillStyle = 'rgba(40,25,10,0.35)'; ctx.fillRect(B.x + 6, B.y + 8, B.w, B.h); ctx.fillStyle = '#fff3a0'; ctx.fillRect(B.x, B.y, B.w, B.h); ctx.strokeStyle = RES.line; ctx.lineWidth = 2.5; ctx.strokeRect(B.x, B.y, B.w, B.h);
+  trashIco({ x: B.x + 24, y: B.y + 22, w: 50, h: 50 }); ctx.fillStyle = IN_GAME_PAPER.red; ctx.globalAlpha = 0.9; ctx.fillRect(B.x + 24, B.y + 22, 50, 50); ctx.globalAlpha = 1; trashIco({ x: B.x + 24, y: B.y + 22, w: 50, h: 50 });
+  ctx.fillStyle = RES.line; ctx.font = wsdF(26); ctx.textAlign = 'left'; ctx.textBaseline = 'middle'; ctx.fillText('THE TRASH CAN', B.x + 90, B.y + 47);
+  ctx.font = wsdF(18); for (let i = 0; i < TRASH_TIP.length; i++) ctx.fillText(TRASH_TIP[i], B.x + 30, B.y + 112 + i * 44, B.w - 60);
+  menuBtn(trashTipBtn(), 'GOT IT', IN_GAME_PAPER.green, 22);
+}
+function trashTipBtn() { const B = TRASH_RD.tip; TRASH_TB.x = B.x + B.w / 2 - 90; TRASH_TB.y = B.y + B.h - 80; return TRASH_TB; }
+function trashDown(pt, S) {   // true = used (a screen calls it before its own clicks)
+  if (S.tip()) { if (inBtn(pt, trashTipBtn())) { S.tipSet(null); wsdLoad().trashTip = 1; wsdSave(); S.on(); } return true; }   // (modal; GOT IT turns the trash on)
+  const T = S.st();
+  if ((S.here() || T) && inBtn(pt, TRASH_RD.trash)) { if (S.pre) S.pre(); if (T) S.off(false); else if (!wsdLoad().trashTip) S.tipSet({ t0: uiNow() || performance.now() }); else S.on(); return true; }
+  if (T && T.n && inBtn(pt, TRASH_RD.ok)) { S.off(true); return true; }
+  if (T) { if (inBtn(pt, BACK_BTN)) return false; S.hit(pt); return true; }   // (trash on: a tap deletes, nothing opens)
+  return false;
+}
+function trashBall(f, t) {   // the deleted thing crumples into a paper ball and drops off the page (f = { t0, r, c })
+  const T = TRASH_RD.ballT, r = f.r, cx = r.x + r.w / 2, cy = r.y + r.h / 2, k = Math.min(1, t / (T * 0.35)), fall = Math.max(0, t - T * 0.35) / (T * 0.65);
+  const w = r.w + (44 - r.w) * k, h = r.h + (44 - r.h) * k, y = cy + fall * fall * 520, rot = fall * 4;
+  ctx.globalAlpha = 1 - Math.max(0, fall - 0.7) / 0.3; ctx.translate(cx, y); ctx.rotate(rot);
+  ctx.fillStyle = k < 1 ? '#f3eedf' : '#ece6d4'; ctx.strokeStyle = 'rgba(80,70,50,0.6)'; ctx.lineWidth = 1.5; ctx.beginPath();
+  for (let i = 0; i < 12; i++) { const a = i / 12 * Math.PI * 2, q = 0.5 + 0.12 * ((i * 7) % 3) * k; const px = Math.cos(a) * w * q, py = Math.sin(a) * h * q; if (i) ctx.lineTo(px, py); else ctx.moveTo(px, py); }
+  ctx.closePath(); ctx.fill(); ctx.stroke(); if (f.c) { ctx.fillStyle = f.c; ctx.globalAlpha *= 0.5; ctx.fill(); }
+  if (k >= 1) { ctx.beginPath(); ctx.moveTo(-10, -6); ctx.lineTo(4, 2); ctx.lineTo(-4, 10); ctx.moveTo(8, -10); ctx.lineTo(2, -2); ctx.stroke(); }
+  return t > T;
+}
+// the workshop's RESET (per view, beside COPY) and its trash adapter: on the desk a tap deletes a card, binder or shoebox, in a binder a tap takes a player out
+const WSD_RD = { rst: { card: { x: 694, y: 625, w: 132, h: 80 }, binder: { x: 1140, y: 625, w: 102, h: 80 }, box: { x: 1110, y: 625, w: 140, h: 80 } }, sureS: 3, eraseT: 0.55 };   // RESET per view, the RESET confirm window (s), the eraser sweep (s)
+const WSD_TR = { st: () => WSD.trash, here: () => wsdTrashHere(), tip: () => WSD.tip, tipSet: v => { WSD.tip = v; }, on: () => wsdTrashOn(), off: k => wsdTrashOff(k), hit: pt => wsdTrashHit(pt), pre: () => wsdTypeEnd() };
 function wsdRdObj() {   // what the view edits: [object, snapshot slot, rect the eraser sweeps]
   const D = WSD; if (D.view === 'card' && D.ed) return [D.ed.p, 'snapC', WS_DESK.card];
   if (D.view === 'binder' && D.bt) return [D.bt, 'snapB', { x: WSD_PG.l.x, y: WSD_PG.l.y, w: WSD_PG.r.x + WSD_PG.r.w - WSD_PG.l.x, h: WSD_PG.l.h }];
@@ -7697,16 +7739,9 @@ function wsdRdObj() {   // what the view edits: [object, snapshot slot, rect the
   return null;
 }
 const wsdTrashHere = () => WSD.view === 'desk' || WSD.view === 'binder' && WSD.tab === 'slv';   // (the desk: cards / binders / shoeboxes; a binder's sleeves: players)
-function wsdTrashIco(b) {   // a pencilled trash can
-  const cx = b.x + b.w / 2, cy = b.y + b.h / 2 + 2; ctx.strokeStyle = '#ffffff'; ctx.lineWidth = 2.5; ctx.lineJoin = 'round';
-  ctx.beginPath(); ctx.moveTo(cx - 11, cy - 9); ctx.lineTo(cx - 8, cy + 13); ctx.lineTo(cx + 8, cy + 13); ctx.lineTo(cx + 11, cy - 9); ctx.stroke();
-  ctx.beginPath(); ctx.moveTo(cx - 14, cy - 12); ctx.lineTo(cx + 14, cy - 12); ctx.moveTo(cx - 4, cy - 16); ctx.lineTo(cx + 4, cy - 16); ctx.moveTo(cx - 3.5, cy - 4); ctx.lineTo(cx - 2.5, cy + 9); ctx.moveTo(cx + 3.5, cy - 4); ctx.lineTo(cx + 2.5, cy + 9); ctx.stroke();
-}
-function wsdXIco(b) { const cx = b.x + b.w / 2, cy = b.y + b.h / 2; ctx.strokeStyle = '#ffffff'; ctx.lineWidth = 4; ctx.lineCap = 'round'; ctx.beginPath(); ctx.moveTo(cx - 10, cy - 10); ctx.lineTo(cx + 10, cy + 10); ctx.moveTo(cx + 10, cy - 10); ctx.lineTo(cx - 10, cy + 10); ctx.stroke(); }   // the trash is on: a pencilled X turns it off
-function wsdOkIco(b) { const cx = b.x + b.w / 2, cy = b.y + b.h / 2; ctx.strokeStyle = '#ffffff'; ctx.lineWidth = 4; ctx.lineCap = 'round'; ctx.beginPath(); ctx.moveTo(cx - 12, cy); ctx.lineTo(cx - 3, cy + 10); ctx.lineTo(cx + 13, cy - 11); ctx.stroke(); }
 function wsdRstDel(now) {   // (from the desk's draw, after the view)
   const D = WSD, o = wsdRdObj();
-  if (wsdTrashHere() || D.trash) { menuBtn(WSD_RD.trash, '', D.trash ? IN_GAME_PAPER.red : IN_GAME_PAPER.off, 20, D.trash ? wsdXIco : wsdTrashIco); if (D.trash && D.trash.n) menuBtn(WSD_RD.ok, '', IN_GAME_PAPER.green, 20, wsdOkIco); }
+  trashBtns(D.trash, wsdTrashHere());
   if (!o) return;
   const [obj, slot] = o, S = D[slot];
   if (!S || S.o !== obj) {   // the snapshot is taken when the view opens (its first paint; a shoebox's big text in a chore)
@@ -7717,16 +7752,6 @@ function wsdRstDel(now) {   // (from the desk's draw, after the view)
   if (D.view === 'card' && (D.dr || TOUCH)) return;   // (the open drawer covers the bottom row; a phone has RESET in the OPTIONS fan)
   menuBtn(WSD_RD.rst[D.view], sure ? 'SURE?' : 'RESET', sure ? IN_GAME_PAPER.yellow : RES.bright, D.view === 'card' ? 20 : 18);
 }
-function wsdTipDraw() {   // the trash can's one-time note
-  const D = WSD, B = WSD_RD.tip; if (!D.tip) return;
-  ctx.fillStyle = 'rgba(0,0,0,0.45)'; ctx.fillRect(-PAD, 0, W + 2 * PAD, H); uiModal();
-  ctx.fillStyle = 'rgba(40,25,10,0.35)'; ctx.fillRect(B.x + 6, B.y + 8, B.w, B.h); ctx.fillStyle = '#fff3a0'; ctx.fillRect(B.x, B.y, B.w, B.h); ctx.strokeStyle = RES.line; ctx.lineWidth = 2.5; ctx.strokeRect(B.x, B.y, B.w, B.h);
-  wsdTrashIco({ x: B.x + 24, y: B.y + 22, w: 50, h: 50 }); ctx.fillStyle = IN_GAME_PAPER.red; ctx.globalAlpha = 0.9; ctx.fillRect(B.x + 24, B.y + 22, 50, 50); ctx.globalAlpha = 1; wsdTrashIco({ x: B.x + 24, y: B.y + 22, w: 50, h: 50 });
-  ctx.fillStyle = RES.line; ctx.font = wsdF(26); ctx.textAlign = 'left'; ctx.textBaseline = 'middle'; ctx.fillText('THE TRASH CAN', B.x + 90, B.y + 47);
-  ctx.font = wsdF(18); for (let i = 0; i < WSD_TIP.length; i++) ctx.fillText(WSD_TIP[i], B.x + 30, B.y + 112 + i * 44, B.w - 60);
-  menuBtn(wsdTipBtn(), 'GOT IT', IN_GAME_PAPER.green, 22);
-}
-function wsdTipBtn() { const B = WSD_RD.tip; WSD_R.x = B.x + B.w / 2 - 90; WSD_R.y = B.y + B.h - 80; WSD_R.w = 180; WSD_R.h = 56; return WSD_R; }
 function wsdTrashOn() {   // what the desk / binder held when the trash went on (put back if it goes off without the check)
   const D = WSD; D.trash = { n: 0, cards: WSS.cards.slice(), teams: WSS.teams.slice(), leagues: WSS.leagues.slice(), active: WSS.active, gone: [], bt: D.bt || null, roster: D.bt ? D.bt.roster.slice() : null };
 }
@@ -7758,10 +7783,8 @@ function wsdTrashHit(pt) {   // trash on: what is under the tap goes at once ({ 
 }
 function wsdRstDelDown(pt) {   // true = used (from wsdDown, before the views' own clicks)
   const D = WSD, now = uiNow() || performance.now();
-  if (D.tip) { if (inBtn(pt, wsdTipBtn())) { D.tip = null; WSS.trashTip = 1; wsdSave(); wsdTrashOn(); } return true; }   // (modal; GOT IT turns the trash on)
-  if ((wsdTrashHere() || D.trash) && inBtn(pt, WSD_RD.trash)) { wsdTypeEnd(); if (D.trash) wsdTrashOff(false); else if (!WSS.trashTip) D.tip = { t0: now }; else wsdTrashOn(); return true; }
-  if (D.trash && D.trash.n && inBtn(pt, WSD_RD.ok)) { wsdTrashOff(true); return true; }
-  if (D.trash) { if (inBtn(pt, BACK_BTN)) return false; wsdTrashHit(pt); return true; }   // (trash on: a tap deletes, nothing opens)
+  if (trashDown(pt, WSD_TR)) return true;
+  if (D.trash) return false;   // (BACK with the trash on: the desk's BACK puts everything back)
   const o = wsdRdObj(); if (!o || D.view === 'card' && (D.dr || TOUCH && !D.rstFan) || !inBtn(pt, WSD_RD.rst[D.view])) return false;   // (rstFan: the phone's fan pick, wsdCardAct)
   if (!D.cf || D.cf.k !== 'rst' || now - D.cf.t0 > WSD_RD.sureS * 1000) { D.cf = { k: 'rst', t0: now }; return true; }   // the first tap asks
   D.cf = null; wsdTypeEnd();
@@ -7778,16 +7801,6 @@ function wsdFxErase(f, t) {   // an eraser sweeps across the rect, crumbs behind
   ctx.fillStyle = 'rgba(255,255,255,0.35)'; ctx.fillRect(r.x, r.y, Math.max(0, x - r.x), r.h);
   ctx.fillStyle = 'rgba(160,140,120,0.7)'; for (let i = 0; i < 10; i++) { const cx = x - 20 - i * 14, cy = y + ((i * 37) % 23) - 11; if (cx > r.x) ctx.fillRect(cx, cy, 3, 2); }
   ctx.save(); ctx.translate(x, y); ctx.rotate(-0.4); ctx.fillStyle = '#e9a7a0'; ctx.fillRect(-26, -14, 52, 28); ctx.fillStyle = '#3b6fb5'; ctx.fillRect(-26, -14, 18, 28); ctx.strokeStyle = 'rgba(0,0,0,0.35)'; ctx.lineWidth = 1.5; ctx.strokeRect(-26, -14, 52, 28); ctx.restore();
-  return t > T;
-}
-function wsdFxBall(f, t) {   // the deleted thing crumples into a paper ball and drops off the desk
-  const T = WSD_RD.ballT, r = f.r, cx = r.x + r.w / 2, cy = r.y + r.h / 2, k = Math.min(1, t / (T * 0.35)), fall = Math.max(0, t - T * 0.35) / (T * 0.65);
-  const w = r.w + (44 - r.w) * k, h = r.h + (44 - r.h) * k, y = cy + fall * fall * 520, rot = fall * 4;
-  ctx.globalAlpha = 1 - Math.max(0, fall - 0.7) / 0.3; ctx.translate(cx, y); ctx.rotate(rot);
-  ctx.fillStyle = k < 1 ? '#f3eedf' : '#ece6d4'; ctx.strokeStyle = 'rgba(80,70,50,0.6)'; ctx.lineWidth = 1.5; ctx.beginPath();
-  for (let i = 0; i < 12; i++) { const a = i / 12 * Math.PI * 2, q = 0.5 + 0.12 * ((i * 7) % 3) * k; const px = Math.cos(a) * w * q, py = Math.sin(a) * h * q; if (i) ctx.lineTo(px, py); else ctx.moveTo(px, py); }
-  ctx.closePath(); ctx.fill(); ctx.stroke(); if (f.c) { ctx.fillStyle = f.c; ctx.globalAlpha *= 0.5; ctx.fill(); }
-  if (k >= 1) { ctx.beginPath(); ctx.moveTo(-10, -6); ctx.lineTo(4, 2); ctx.lineTo(-4, 10); ctx.moveTo(8, -10); ctx.lineTo(2, -2); ctx.stroke(); }
   return t > T;
 }
 // COPY TO WORKSHOP elsewhere: the player card (any team's player, free agents, prospects) and any team's roster screen

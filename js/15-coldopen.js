@@ -393,6 +393,7 @@ function coldLogo(kind, cx, cy, s) {   // s = its height px
 // The hand always moves the way the real control moves (the throw drag goes BACKWARD from the QB).
 // The device decides the picture (coldTouch): a finger taps and drags on a phone; on a laptop an arrow cursor does it, with a little mouse and trackpad
 // beside the label whose button lights up for as long as it is held down.
+function coldKeyCaps(L) { let s = ''; for (let i = 0; i < L.length; i++) s += String(L[i]).replace(/^Key|^Digit|^Arrow/, '').toUpperCase(); return s; }   // (a key list as its keycaps print, run together: WASD)
 function coldPrompt(kind, target, opts = {}) {
   const t = opts.t || 0, H_ = COLD.hand, big = 1 + 0.25 * (opts.big || 0) * (0.6 + 0.4 * Math.sin(t * 9)), x = target.x, y = target.y, touch = coldTouch();
   ctx.save();
@@ -472,7 +473,8 @@ function coldPrompt(kind, target, opts = {}) {
     cLine([[x + d[0] / dl * (R + 8), y + d[1] / dl * (R + 8)], [ax, ay]], cInk(), 3, 642); cLine([[ax - d[0] / dl * 12 + nx * 9, ay - d[1] / dl * 12 + ny * 9], [ax, ay], [ax - d[0] / dl * 12 - nx * 9, ay - d[1] / dl * 12 - ny * 9]], cInk(), 3, 643);
     ly = y + R + 40;
   }
-  if (opts.label) { if (opts.labelAt) { lx = opts.labelAt.x; ly = opts.labelAt.y; } coldLabel(opts.label, lx, ly, big, held); }
+  const dup = kind === 'keys' && !!opts.keys && String(opts.label).toUpperCase() === coldKeyCaps(opts.keys);   // (the keycaps already say it: a key is never shown twice)
+  if (opts.label && !dup) { if (opts.labelAt) { lx = opts.labelAt.x; ly = opts.labelAt.y; } coldLabel(opts.label, lx, ly, big, held); }
   ctx.restore();
 }
 // a prompt's label: the exact input in a few words, hand-lettered with a small wavy underline; held (true / false) = the mouse + trackpad doodle on its left
@@ -1925,7 +1927,7 @@ function coldLids(open) {
 const COLD_LID = '#0b0a0e';   // (closed eyes: near black)
 const coldView = (t) => ({ dx: Math.sin(t * 0.7) * 5, dy: Math.sin(t * 0.9) * 3 });
 COLD_ENTER.c1 = () => { fadeSfx(COLD_SND.phone[0], 900); CO.tapN = 0; CO.board.hide = true; };
-COLD_ENTER.c4 = () => { CO.snd.add('audio/footsteps.mp3#cold'); playSfx('audio/footsteps.mp3#cold', 0.3, 4600, 2600, 400, 2); };   // (the class filing out: footsteps, fading)
+COLD_ENTER.c4 = () => { CO.snd.add('audio/steps_grass.mp3#cold'); playSfx('audio/steps_grass.mp3#cold', 0.3, 4600, 2600, 400, 2); };   // (the class filing out: footsteps, fading)
 COLD_TICK.c1 = COLD_TICK.c2 = COLD_TICK.c3 = COLD_TICK.c4 = COLD_TICK.c5 = (sc, dt) => {
   if (sc.amb != null && CO.t >= sc.amb && !CO.amb) coldAmb('classroom');
   for (const a of sc.taps || []) if (CO.t >= a && CO.t - dt < a) { coldSnd('tap', 0.9); CO.tapAt = CO.T; }

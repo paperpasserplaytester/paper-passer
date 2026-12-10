@@ -154,7 +154,7 @@ function throwBall() {
     const tpK = cpuQb ? 1 : diffX('thrPress'), tpE = Math.min(1, tpK);   // (THROW UNDER PRESSURE: x the pressure term; below PRO it also damps every other miss term, so PRO and above are untouched)
     let err = (((scramble * MOVING_ERROR + across * CROSS_BODY * onRun + backing * BACKPEDAL.err * shortK(t.dist) + crossField * CROSS_FIELD.err) * (trick ? 1 : moveAcc(P)) * (1 + SCRAMBLE_QB.err * (trick ? 0 : immobileQB(qb))) * onRun * tpE + (heat * PRESSURE_THROW.err * shortK(t.dist) + (hitNow ? PRESSURE_THROW.hitErr : 0)) * tpK) * (1 - POCKET.accuracy * inPocket()) * ACC_PEN / rm(P, 'acc', 'accuracy') + shaky * tpE + deepErr * tpE) * t.dist * distK(t.dist) * wild * dots * (trick ? 1 : 1 - HANDED.acc * handLat(qb)) * (trick ? 1 : 1 - STEP_ACC * stepUp()) * (trick || (tut && tut.defOn) || cpuQb ? 1 : accHelp(P)) * (trick ? 1 : pulseErr(P) * scrambleAwr(aimX, aimY)), a = Math.random() * Math.PI * 2;
     if (aimX < los) err *= BEHIND_LOS.err * Math.max(0.4, rm(P, 'acc', 'accuracy'));   // (a screen / swing behind the line: very accurate, and the rating (divided out above) doesn't change it)
-    err *= abK; err /= aiOff() ? diffX('cpuAcc') : cpuQb ? 1 : diffX('thrWin'); if (!cpuQb) err *= ftAccK();   // (field tutorial: drive 1 help)   // (CPU QB ACCURACY / THROW ACCURACY WINDOW)
+    err *= abK; err /= aiOff() ? diffX('cpuAcc') : cpuQb ? 1 : diffX('thrWin'); if (!cpuQb) err *= ftAccK(); else if (pcrPerfectAcc()) err = 0;   // (field tutorial: drive 1 help)   // (CPU QB ACCURACY / THROW ACCURACY WINDOW)
     err = Math.min(err, MISS_CAP * YL);
     const ux = tdx / tdl, uy = tdy / tdl, x0 = t.x, y0 = t.y;
     const missAt = ang => {
@@ -488,7 +488,7 @@ function endPlay(text, next, kind) {
   // or a gain of 20+ yards)
   const togo = Math.round((lineToGain - los) / YL);
   firstDownBig = firstDownCall && (down === 4 || (down >= 2 && togo >= 7) || gain > BIG_PLAY);
-  if (rec && (firstDownBig || gain > BIG_PLAY * styleX('reel'))) rec.big = true;   // (playstyle: ARCADE replays shorter gains, SIM only the long ones)
+  if (rec && ((firstDownBig && down !== 4) || gain > BIG_PLAY * styleX('reel'))) rec.big = true;   // (a 4th-down conversion gets the crowd, not a replay of its own; playstyle: ARCADE replays shorter gains, SIM only the long ones)
   if (gain >= POST.hugeYds && !tut && patMode === null && kind !== 'fg' && kind !== 'fgmiss' && (!game.big || gain > game.big.gain) && !(twoP && twoP.flipped)) { const hp = isRunPlay ? runner : playCatcher; if (hp && hp.team === 'off') game.big = { gain, who: (hp.name || (hp.src && hp.src.name) || ''), run: !!isRunPlay, td: kind === 'td' }; }   // (your longest play of the game: a Post story)
   if (kind === 'turnover') crowdCheer(0.9, crowdDefFav());   // (the defense's: in MATCH's terms the side with the ball is 'you', flipped or not)
   else if (firstDownBig) crowdCheer(down === 4 || gain > BIG_PLAY ? 0.85 : 0.7);
@@ -524,7 +524,7 @@ function touchdown() {
   const scorer = allPlayers().find(p => p.hasBall && p.team === 'off') || (qbCarry ? runner || qb : null);
   // under the banner: who scored (named players only: a nameless backup gets no line)
   showBanner(twoPt ? 'SCORED!' : 'TOUCHDOWN!', '#ffd94a', '#4a3500', scorer ? who(scorer) + (twoPt ? '' : `  -  ${tdYds} YD${tdYds === 1 ? '' : 'S'}`) : null);
-  crowdCheer(1, 'you', false, true, true);
+  if (crowdTd('you')) sndLater(() => crowdCheer(1, 'you', false, true, true), CROWD_REACT.under); else crowdCheer(1, 'you', false, true, true);   // (the home crowd's roar starts on the line, the cheer under it just after)
   if (MATCH.home !== 'you') oohSfx(0.6);   // (a road touchdown: the home crowd's let-down)
   if (pcrOn()) pcrTdNote(scorer, passTd, twoPt);   // (CAREER stickers of a score: before its celebration is picked)
   if (scorer) {
@@ -791,6 +791,7 @@ function catchHit(kind) {
     const a = Math.atan2(tgt.y - puncher.y, tgt.x - puncher.x);   // knocked on through, away from the punch
     ball.vx = Math.cos(a) * 2 * YD + tgt.vx * 0.4; ball.vy = Math.sin(a) * 2 * YD + tgt.vy * 0.4; ball.vz = 50 * S;
     popup(puncher, 'PUNCHED OUT', '#ff6b6b');   // (boxing glove on the hand that punched it)
+    punchSfx(tgt);   // (the fist meets the ball)
     incomplete('Punched out  -  incomplete');
     return true;
   }
@@ -836,7 +837,7 @@ function catchHit(kind) {
                 vx: hx / hl * push, vy: hy / hl * push, angle: Math.atan2(hy, hx) };
     impacts.push({ x: tgt.x, y: tgt.y - 10 * S, t: 0 });
     shakeKick = 16;
-    knockoutSfx();   // (the BOOM hit clip + the knockout's own crack and thud)
+    knockoutSfx(tgt);   // (a knockout take + the crack on top)
     popup(tgt, outOfBounds ? 'KNOCKED OUT OF BOUNDS' : 'KNOCKOUT', '#ff6b6b');
     ball.x = tgt.x; ball.y = tgt.y; ball.z = 10 * S; ball.loose = false;
     incomplete(outOfBounds ? 'BOOM!  Knocked out of bounds  -  incomplete' : 'BOOM!  Knocked it loose  -  incomplete');
@@ -896,7 +897,13 @@ function bobRoll(text, kind, onHim, one, nearest) {   // true = a bobble started
 }
 function bobPlace(B) {   // the ball over his gloves: a function of size + time only (replays / the online guest see the same pops)
   const p = B.p, P = BOBBLE.pop, e = Math.min(1, B.t / B.dur), dn = smooth01((e - P.up) / (1 - P.up));
-  ball.tucked = false; ball.x = p.x + figX(p, (P.x0 + P.xK * B.size * Math.sin(Math.PI * Math.min(1, e / P.up)) - 4 * dn) * S) * p.face; ball.y = p.y; ball.z = (p.z || 0) + figZ(p, (P.z0 + bobLift(B.size, e) - 3 * dn) * S); ball.rot = B.t * 9;
+  ball.tucked = false; ball.rot = B.t * 9;
+  if ((p.action === 'dive' || p.action === 'down' || p.action === 'slide') && p.act) {   // laid out: the pops are off the gloves out at the dive's drawn hands, down at the turf (never his standing height)
+    const h = p.action === 'dive' ? diveHands(p, figReach(p, P.reach * S)) : { x: p.x + Math.cos(p.act.angle || 0) * figReach(p, 14 * S), y: p.y + Math.sin(p.act.angle || 0) * figReach(p, 14 * S) };
+    ball.x = h.x; ball.y = h.y; ball.z = (p.z || 0) + figZ(p, (P.zDive + P.diveK * bobLift(B.size, e)) * S); return;
+  }
+  const up = p.action === 'jump' ? P.zJump * (1 - dn) : 0;   // (a leap: off the hands raised over his helmet, pulled down to his chest as it is secured)
+  ball.x = p.x + figX(p, (P.x0 + P.xK * B.size * Math.sin(Math.PI * Math.min(1, e / P.up)) - 4 * dn) * S) * p.face; ball.y = p.y; ball.z = (p.z || 0) + figZ(p, (P.z0 + up + bobLift(B.size, e) - 3 * dn) * S);
 }
 function bobEnd(B) { ball.bob = null; B.p.bob = null; }
 function bobSecure(B) { bobEnd(B); B.p.bobOk = runPid; B.p.bobSec = clock + BOBBLE.secWin; catchBall(B.text, B.kind); }
@@ -959,7 +966,7 @@ function catchBall(text, kind = 'normal') {
   annCatch(tgt);   // (the announcers: caught; tipped then caught = a crazy play)
   pstCatch();
   if ((ball.tx - ball.fx) / YL > MORALE.deepYd) moraleEvent(tgt, 'deep');
-  catchSfx();   // (every catch: in the end zone and at the sideline too)
+  catchSfx(tgt, tgt.catchStyle === 'body');   // (every catch: in the end zone and at the sideline too)
   if (xfOn(tgt, 'showAndTell')) crowdPop(ABIL_FX.showAndTell.crowd, crowdOffFav());   // (Show and Tell: a louder crowd)
   crowdReact(true, (ball.tx - ball.fx) / YL);   // (the crowd that was rising with the ball erupts as it's caught)
   tgt.diveCaught = tgt.action === 'dive' ? clock : 0; tgt.jumpCaught = tgt.action === 'jump' ? clock : 0;   // (a diving / leaping catch: tucked in during / after it)
@@ -975,12 +982,12 @@ function catchBall(text, kind = 'normal') {
     popup(tgt, specText || 'CAUGHT', '#ff9f1c', undefined, !specText, false, specIco);
     tgt.hasBall = true; ball.inAir = ball.loose = ball.live = false;
     // a catch for the score at the side or back of the end zone: he gets his feet down first
-    if (tgt.action !== 'dive' && edgeClose(tgt)) toeDown(tgt, tgt.toe ? tgt.toe === 'tap' : !secure && (tgt.action === 'jump' || ball.z > 16 * S || Math.random() < 0.5));
+    if (tgt.action !== 'dive' && edgeClose(tgt)) toeDown(tgt, tgt.toe ? tgt.toe === 'tap' : !secure && (tgt.action === 'jump' || ball.z > 16 * S));
     return touchdown();
   }
   if (tgt.action !== 'dive' && toSideline(tgt) <= SIDELINE_ZONE) {
     // sideline catch: he gets both feet down (he was in bounds where he caught it and where he lands: checked above)
-    const tap = tgt.toe ? tgt.toe === 'tap' : !secure && (tgt.action === 'jump' || ball.z > 16 * S || Math.random() < 0.5);
+    const tap = tgt.toe ? tgt.toe === 'tap' : !secure && (tgt.action === 'jump' || ball.z > 16 * S);   // (the hop only when he went up for it: a ball at his chest is a drag)
     toeDown(tgt, tap);
     popup(tgt, specText || 'CAUGHT', '#ff9f1c', undefined, !specText, false, specIco);
     tgt.hasBall = true;
@@ -1091,6 +1098,7 @@ function popLoose(by, text, up, spread) {
     crowdCheer(0.5 + 0.4 * Math.min(1, playHype), 'opp', false, true);
   if (by && by.team === 'def' && label !== 'DROPPED' && (label || /^(Broken up|Knocked loose|Smacked out|Got a fingertip)/.test(text))) celebNote('pbu', by);   // (every clean break-up by a defender)
   if (text === 'Dropped!' || text === 'Dropped the pick!' || text === 'Bobbled!') handSfx();
+  if ((text === 'Dropped!' || text === 'Dropped the pick!') && by && (!by.action || by.action === 'jump')) by.catchFx = { style: 'bobble', t: clock, dur: BOBBLE.dropLook, size: BOBBLE.dropSize };   // (the ball off his hands: the arms chase it, a bobble that gets away)
   if (text === 'Dropped!' && by && by.team === 'off') moraleEvent(by, 'drop');
   if (label === 'TIPPED') handSfx();   // (the ball off a defender's hands)
   if (tgt) { tgt.svx = tgt.vx; tgt.svy = tgt.vy; }
@@ -1326,7 +1334,7 @@ function intercept(d, diving = false) {
   }
   // picked off at the sideline or the back of the end zone: he drags / taps his toes and the play is dead right there
   if (patMode === null && !game.over && state === 'picked' && d.team === 'def' && !diving && d.action !== 'dive' && !tut && edgeClose(d) && feetInBounds(d)) {
-    const tap = d.action === 'jump' || ball.z > 16 * S || Math.random() < 0.5, ez = d.x >= FIELD;
+    const tap = d.action === 'jump' || ball.z > 16 * S, ez = d.x >= FIELD;
     toeDown(d, tap);
     endPlay(`INTERCEPTED by ${who(d)}  (${tap ? 'toe-tap' : 'toe-drag'})${ez ? '  -  TOUCHBACK' : ''}`, 0, 'turnover');
     pendingSim = { startYd: ez ? INT_TB.yard : Math.max(2, Math.min(98, (FIELD - d.x) / YL)) };
@@ -1519,7 +1527,7 @@ function tackleCarrier(c, d, trip) {
   if (c.hasBall !== false && crossedGoal(c) && state !== 'done') return touchdown();
   const big = d && (d.hitStick || (d.action === 'dive' && (d.tkStyle === 'hit' || d.tkStyle === 'fold')));   // (the tackle launched is the tackle drawn: a dive picked as a hit never turns into a wrap at contact)
   if (c.stiffLock) { c.stiffLock.d.stiffBy = null; c.stiffLock.d.engaged = false; c.stiffLock = null; }   // somebody else got him mid-stiff-arm
-  tackleSfx(!!big);
+  tackleSfx(!!big, c);
   if (big) popup(c, 'BOOM!', '#ff6b6b', undefined, true);   // (called the moment the hit lands, before the fumble / injury rolls; the SACK! banner goes up after it below)
   if (d && d.hitStick) c.crease = { t: clock, a: Math.random() * 2 - 1 };   // (looks only: a paper crease across his torso until the next play, see drawPlayer / DOODLE_PL)
   if (d) xfHit = d;
@@ -1538,7 +1546,7 @@ function tackleCarrier(c, d, trip) {
   const base = hurdleHit ? Math.max(HURDLE.airFumble, moveOdds) * (backHurdle ? HURDLE.backFumble : 1) * HURDLE.fumbleK :
                big ? Math.max(FUMBLE_HIT, moveOdds * 1.5) * (inMove ? 3 : 1) * (1 + 0.6 * (d.mom || 0)) * (1 + 0.5 * Math.max(0, (d.hitSpeed || 0.7) - 0.7)) : moveOdds;   // (more speed and momentum into the hit: slightly looser ball)
   if (tut && c.guard) tutEvent('protect');   // (tutorial: tackled with both arms on the ball)
-  const odds = (c.bobSec > clock ? BOBBLE.fumK : 1) * abilFumBase(d, base) * pcrCovK(c) * FUMBLE_SCALE * (aiOff() ? DEF_FUMBLE : diffFor(d).fum) * (c === qb ? QB_FUMBLE * qbHitFumble(d) * pcrPerkK(c, 'qbSecure') : c === rb ? RB_FUMBLE / rbVis(RB_VISION.fumble) : 1) * (c.sprint ? SPRINT_FUMBLE : 1) * (d && d.role === 'LB' ? 1.5 : 1) * (big && d && udCtl(d) ? USER_HIT.fumble : 1) * rm(d, 'tck', 'fumble') * rm(d, 'str', FUMBLE_STR) / rm(c, 'str', 'powerResist') / rm(c, 'str', FUMBLE_STR) * (c.guard ? PROTECT.fumble : 1) * (d && d.secure ? DEF.secure.fumble : 1)   // (a strong carrier keeps the ball secure)
+  const odds = (c.bobSec > clock ? BOBBLE.fumK : 1) * abilFumBase(d, base) * FUMBLE_SCALE * (aiOff() ? DEF_FUMBLE : diffFor(d).fum) * (c === qb ? QB_FUMBLE * qbHitFumble(d) * pcrPerkK(c, 'qbSecure') : c === rb ? RB_FUMBLE / rbVis(RB_VISION.fumble) : 1) * (c.sprint ? SPRINT_FUMBLE : 1) * (d && d.role === 'LB' ? 1.5 : 1) * (big && d && udCtl(d) ? USER_HIT.fumble : 1) * rm(d, 'tck', 'fumble') * rm(d, 'str', FUMBLE_STR) / rm(c, 'str', 'powerResist') / rm(c, 'str', FUMBLE_STR) * (c.guard ? PROTECT.fumble : 1) * (d && d.secure ? DEF.secure.fumble : 1)   // (a strong carrier keeps the ball secure)
               * (big && (moveOdds > 0 || hurdleHit) ? HIT_MOVE_FUMBLE : 1)   // (hit stick on a man mid break-tackle move)
               * (d && d.tkB === runPid && dfxLive() ? TACKLE2.behindFum : 1)   // (TACKLE2: from behind he punches at the ball as he wraps)
               * WEAR.zoneFum[wearZone(c)] / moraleMulP(c) * abilFumK(c, d, big) * (c.reachGoal ? REACH_FUMBLE : 1) * (c.star ? 1 : BACKUP_FUMBLE) * (1 + WXF.fumble * wxP()) * wxXK('fumble') * styleX('turn');   // (a backup's low ratings made him fumble a lot: tamed; tired = looser ball; Truzz: no tackle jars it)
@@ -1568,7 +1576,7 @@ function tackleCarrier(c, d, trip) {
   if (!hurdleHit && !onTurf) tkLookPick(c, d, wasAir);   // (a tackle / fall look by the hash, no Math.random)
   if (!onTurf && Math.random() < odds * showK) return fumble(c, big);
   // going for the strip: as he wraps him up he punches at the ball (QBs hold it loosest)
-  if (!big && d && d.act && !d.secure && !c.guard && pcrCovK(c) >= 1 && !xfOn(c, 'secondWind') && Math.random() < (c === qb ? STRIP.trySack : STRIP.tryRun)) {
+  if (!big && d && d.act && !d.secure && !c.guard && !xfOn(c, 'secondWind') && Math.random() < (c === qb ? STRIP.trySack : STRIP.tryRun)) {
     d.act.punch = true; punchLookPick(d, c, 'tk');   // (which punch, and the man punched shows it)
     if (Math.random() < (c.bobSec > clock ? BOBBLE.punchK : 1) * 0.7 * STRIP.fumble * (diffFor(d).punch ?? 1) * pcrPerkK(d, 'dbPunch') * defTraitK(d, "punch") * (c === qb ? STRIP.qb : c === rb ? STRIP.rb : 1) * rm(d, 'tck', 'fumble') * abilFumK(c, d, false)) {
       c.pkO = 1;
@@ -1689,7 +1697,8 @@ function sackCall() {
   if (SL.on) slFlash(2);   // (sideline cameras)
   if (sackPid === runPid || tut) return;
   sackPid = runPid;
-  annSay('sack', { pri: 3, vars: annWho(qb, typeof lastTkl !== 'undefined' && lastTkl && lastTkl.team !== qb.team ? lastTkl : null) });   // (the announcers)
+  const rushN = dl.length + back7.filter(d => d.blitz).length;   // (clock = s since the snap: a quick or heavy blitz is never called a coverage sack)
+  annSay(clock <= ANN.sackQuick || rushN >= ANN.sackRush ? 'sackBlitz' : clock >= ANN.sackLong && rushN <= 4 ? 'sackCov' : 'sack', { pri: 3, vars: annWho(qb, typeof lastTkl !== 'undefined' && lastTkl && lastTkl.team !== qb.team ? lastTkl : null) });   // (the announcers)
   if (rec && !rec.replaying) rec.big = true;
   crowdCheer(SACK_CROWD, crowdDefFav(), false, true);
 }
@@ -1992,6 +2001,7 @@ const DB_STATES = ['pre', 'drop', 'pocket', 'flight', 'loose', 'run'];
 const steerTop = (p, top) => Math.min(p.team === 'def' && p !== ud && p.top && ['CB', 'S', 'LB'].includes(p.role) && DB_STATES.includes(state) ? Math.min(top, effTop(p, p.top)) : top, spdCapTop(p)) * runFade(p);   // (never past SPEED_ABS.cap)
 function steer(p, tx, ty, top, accel, dt) {
   top = steerTop(p, top);
+  if (p.team === 'def' && PCR_TUT.still === runPid && PCR_TUT.live) { tx = p.x; ty = p.y; }   // (a Career QB's free-rusher rep: once beaten, the defense stops where it is)
   { const t = { x: tx, y: ty }; oobAim(p, t); tx = t.x; ty = t.y; }   // (the AI tries to stay in bounds; nothing physical stops anyone at the line)
   const dx = tx - p.x, dy = ty - p.y, d = Math.hypot(dx, dy);
   let wx = 0, wy = 0;

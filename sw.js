@@ -1,9 +1,10 @@
 // Paper Passer service worker: network first, falls back to what was cached, so the game works offline after one visit
-// and a changed index.html is never stale while online.
+// and a changed index.html is never stale while online. Activate deletes only old 'paper-passer-' caches: Paper Passer College
+// shares the github.io origin (and its Cache Storage) and keeps its own 'ppcollege-' caches.
 const CACHE = 'paper-passer-v1';
 self.addEventListener('install', () => self.skipWaiting());
 self.addEventListener('activate', e => e.waitUntil(
-  caches.keys().then(ks => Promise.all(ks.filter(k => k !== CACHE).map(k => caches.delete(k)))).then(() => self.clients.claim())));
+  caches.keys().then(ks => Promise.all(ks.filter(k => k !== CACHE && k.startsWith('paper-passer-')).map(k => caches.delete(k)))).then(() => self.clients.claim())));
 self.addEventListener('fetch', e => {
   const r = e.request, u = new URL(r.url);
   if (r.method !== 'GET' || u.origin !== location.origin) return;

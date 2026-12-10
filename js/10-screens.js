@@ -945,7 +945,7 @@ const BTN_LABEL_MAT = {   // label (newlines read as spaces, ▸ and "(n)" dropp
   'SIM': BM('dice', 'dice'), 'SIM GAME': BM('dice', 'dice'), 'SIM OFFENSE': BM('dice', 'dice'), 'SIM DEFENSE': BM('dice', 'dice'), 'CPU DEFENSE': BM('dice', 'dice'),
   // category tier: the torn scrap + a job stripe (+ an icon where an obvious one exists)
   'SCRIMMAGE': BM('card', 'btnWhistle', 'go'), '1V1': BM('card', null, 'go'), 'CAREER': BM('idcard'), 'TUTORIAL': BM('card', null, 'go'),
-  'HIGHLIGHTS': BM('card', 'btnFilm', 'go'), 'IMPORT HIGHLIGHTS': BM('card', 'btnFilm', 'go'), 'PRACTICE': BM('playbook', 'btnCone'), 'FACILITIES': BM('blueprint'),
+  'HIGHLIGHTS': BM('card', 'btnFilm', 'go'), 'GALLERY': BM('card', 'btnFilm', 'go'), 'PRACTICE': BM('playbook', 'btnCone'), 'FACILITIES': BM('blueprint'),
   'FREE AGENTS': BM('classified'), 'HIRING BOARD': BM('flyer'), 'STAFF & HIRING': BM('flyer'), 'RECORDS': BM('card', null, 'go'), 'TROPHY ROOM': BM('card', 'trophy', 'go'),
   'GOALS': BM('checklist'), 'ALL-PRO TEAM': BM('card', null, 'go'), 'DEPTH CHART': BM('magnets'),
   'TEAM UPGRADES': BM('card', null, 'gold'), 'UPGRADE': BM('blueprint'), 'UPGRADE ALL': BM('card', null, 'gold'), 'MAKE OFFER': BM('contract', null, 'gold'),
@@ -1090,7 +1090,7 @@ const BTN_KIND = {
       for (let i = 0; i < 3; i++) { const bw = ic.r * 0.42, x = ic.x - ic.r * 0.75 + i * ic.r * 0.6, hh = ic.r * 1.6 * h[i] * (0.65 + 0.35 * st.k + 0.12 * Math.sin(bmSec(st) * 6 + i) * st.k);
         ctx.fillStyle = c[i]; ctx.fillRect(x, ic.y + ic.r * 0.85 - hh, bw, hh); ctx.strokeStyle = 'rgba(30,30,30,0.55)'; ctx.lineWidth = 1; ctx.strokeRect(x, ic.y + ic.r * 0.85 - hh, bw, hh); }
       ctx.fillStyle = '#3b3320'; ctx.fillRect(ic.x - ic.r, ic.y + ic.r * 0.85, ic.r * 2, 1.4); if (st.k > 0.01) menuMoving = true; },
-    snd: v => sndRec('pencil', v, { ms: 300, at: 2, fade: 100 }) },
+    snd: v => sndRec('scratch', v, { fade: 60 }) },
   carbon: { hero: true, paper: '#fffdf9', icoLive: true, shape: (p, b) => p.rect(b.x, b.y, b.w + 4, b.h + 4),
     body(b) { ctx.fillStyle = '#f2c4cf'; ctx.fillRect(b.x + 4, b.y + 4, b.w, b.h); bmFill((p, q) => p.rect(q.x, q.y, q.w, q.h), b, '#fffdf9');
       ctx.fillStyle = 'rgba(200,60,60,0.45)'; ctx.fillRect(b.x + 14, b.y + 2, 1.2, b.h - 4); bmLines(b, b.x + 4, b.x + b.w - 4, b.y + 14, 12, 'rgba(80,140,210,0.25)'); },
@@ -1294,7 +1294,7 @@ Object.assign(BTN_KIND, {
     },
     fx(st, b) { const k = st.k; if (k < 0.02) return; const cx = b.x + b.w / 2, cy = b.y + b.h / 2 + 1, a0 = -2.2;   // (hover: a red pen circles it)
       ctx.strokeStyle = 'rgba(200,40,30,0.8)'; ctx.lineWidth = 2.4; ctx.lineCap = 'round'; ctx.beginPath(); ctx.ellipse(cx, cy, b.w * 0.42, b.h * 0.38, -0.04, a0, a0 + Math.PI * 2.12 * k); ctx.stroke(); },
-    snd: v => sndRec('pencil', v, { ms: 300, at: 2, fade: 100 }) },
+    snd: v => sndRec('scratch', v, { fade: 60 }) },
   flyer: { hero: true, anim: true, paper: '#fdfbf2', ink: '#2b2630', ly: 3, shape: (p, b) => p.rect(b.x, b.y, b.w, b.h),
     body(b) { bmFill((p, q) => p.rect(q.x, q.y, q.w, q.h), b, '#fdfbf2', 'rgba(120,100,70,0.45)'); ctx.fillStyle = '#c0392b'; ctx.font = 'bold 10px monospace'; ctx.textAlign = 'center'; ctx.textBaseline = 'middle'; ctx.fillText('HELP WANTED', b.x + b.w / 2, b.y + 10); },
     fx(st, b) {   // the tear-off tabs: flutter on hover, one tears off on the press
@@ -1311,7 +1311,7 @@ Object.assign(BTN_KIND, {
       ctx.strokeStyle = '#3b3320'; ctx.lineWidth = 1.3; for (const dy of [-13, 5]) ctx.strokeRect(b.x + 11, b.y + b.h / 2 + dy, 11, 11);
       ctx.strokeStyle = '#2f8a46'; ctx.lineWidth = 2.2; ctx.lineCap = 'round'; ctx.beginPath(); ctx.moveTo(b.x + 12, b.y + b.h / 2 - 8); ctx.lineTo(b.x + 15.5, b.y + b.h / 2 - 4); ctx.lineTo(b.x + 24, b.y + b.h / 2 - 16); ctx.stroke(); },
     fx(st, b) { const k = st.k; if (k < 0.02) return; const y = b.y + b.h / 2 + 5; ctx.strokeStyle = '#2f8a46'; ctx.lineWidth = 2.2; bmPart([[b.x + 12, y + 5], [b.x + 15.5, y + 9], [b.x + 24, y - 3]], k); },   // (hover: the second box ticks itself)
-    snd: v => sndRec('pencil', v, { ms: 260, at: 2, fade: 100 }) },
+    snd: v => sndRec('scratch', v, { fade: 60 }) },
   magnets: { hero: true, paper: '#f3f5f7', ink: '#2b2630', lpad: 40, shape: (p, b) => bmRR(p, b.x, b.y, b.w, b.h, 4),
     body(b) { bmFill((p, q) => bmRR(p, q.x, q.y, q.w, q.h, 4), b, '#f3f5f7', 'rgba(90,96,104,0.8)'); ctx.strokeStyle = 'rgba(170,176,184,0.9)'; ctx.lineWidth = 3; ctx.beginPath(); bmRR(ctx, b.x + 2, b.y + 2, b.w - 4, b.h - 4, 3); ctx.stroke(); },
     fx(st, b) {   // two name magnets: they swap places on hover
@@ -1325,7 +1325,7 @@ Object.assign(BTN_KIND, {
       const sx = b.x + b.w * 0.5, sy = b.y + b.h - 9; ctx.fillStyle = 'rgba(40,40,60,0.75)'; ctx.font = 'bold 10px monospace'; ctx.textAlign = 'left'; ctx.textBaseline = 'alphabetic'; ctx.fillText('x', sx - 9, sy); ctx.fillStyle = 'rgba(40,40,60,0.55)'; ctx.fillRect(sx, sy + 1, b.w * 0.45, 1); },
     fx(st, b) { if (st.d < 0.02) return; const sx = b.x + b.w * 0.5 + 2, sy = b.y + b.h - 11, L = b.w * 0.42, P = Array.from({ length: 25 }, (_, i) => [sx + L * i / 24, sy - 3 * Math.sin(i * 1.3) - (i % 6 === 2 ? 3 : 0)]);   // (press: it signs itself)
       ctx.strokeStyle = '#1f3f9a'; ctx.lineWidth = 1.4; ctx.lineJoin = 'round'; bmPart(P, Math.min(1, st.d * 1.5)); ctx.lineJoin = 'miter'; },
-    snd: v => sndRec('pencil', v, { ms: 360, at: 2, fade: 100 }) },
+    snd: v => sndRec('scratch', v, { fade: 60 }) },
   idcard: { hero: true, paper: '#eef2f8', ink: '#22305a', lpad: 50, shape: (p, b) => bmRR(p, b.x, b.y, b.w, b.h, 7),
     body(b) { bmFill((p, q) => bmRR(p, q.x, q.y, q.w, q.h, 7), b, '#eef2f8', 'rgba(40,60,100,0.6)');
       ctx.save(); ctx.beginPath(); bmRR(ctx, b.x, b.y, b.w, b.h, 7); ctx.clip(); ctx.fillStyle = '#2f5fa8'; ctx.fillRect(b.x, b.y, b.w, 12); ctx.restore();
@@ -1493,11 +1493,12 @@ function btnSndPick(p, mouse) {
 function btnSndAs(k) { if (btnSndQ && btnSndQ.def) btnSndQ.k = k; else if (!btnSndQ) btnSndNext = { k, at: performance.now() }; }
 // a click handler's own recorded cue (k, sndRec options o) in place of the press sound: it replaces a default press sound, and a material's own sound wins over it (one sound a press)
 function btnSndCue(k, o) { const cue = [k, o || { fade: 60 }]; if (btnSndQ) { if (btnSndQ.def) { btnSndQ.k = 'none'; btnSndQ.cue = cue; btnSndQ.wait = 0; } return; } btnSndNext = { k: 'none', cue, at: performance.now() }; }
-const BTN_SND_DEF = { btn: v => sndRec('btn', v, { fade: 20 }), folder: v => sndRec('folder', v, { fade: 40 }), locked: v => sndRec('locked', v, { fade: 40 }), card: v => sndRec('card', v, { fade: 40 }), tap: v => sndRec('tap', v), pencil: v => sndRec('pencil', v, { ms: 300, at: 2, fade: 100 }), flip: v => sndRec('flip', v, { ms: 420, fade: 120 }) };
-// the default press sound by button: greyed / locked = locked, a folder or binder tab = folder (the lists below), anything else = btn
+const BTN_SND_DEF = { btn: v => sndRec('btn', v, { fade: 20 }), pen: v => sndRec('pen', v, { fade: 30 }), folder: v => sndRec('folder', v, { fade: 40 }), locked: v => sndRec('locked', v, { fade: 40 }), card: v => sndRec('card', v, { fade: 40 }), tap: v => sndRec('tap', v), pencil: v => sndRec('scratch', v, { fade: 60 }), flip: v => sndRec('flip', v, { ms: 420, fade: 120 }) };
+// the default press sound by button: greyed / locked = locked, a folder or binder tab = folder (the lists below), a settings row = pen, anything else = btn
 const btnSndTabs = () => [AWD_TABS, DB_TABS, PGX_TABS, LGV_TABS, SV_TABS, REC_TABS, BOOK_TABS, FO_TAB_BTNS, TR_TABS, ANIM_TABS, BOARD_TABS, PR_TAB_BTNS, COACH_TAB_BTNS, POST_TABS];
 function btnSndKind(b) {
   if (b.lockGrey || b._off) return 'locked';
+  if (settingsOpen && !slotUI && !diffUI) for (const k in SET_BTNS) { const r = SET_BTNS[k]; if (r && r.x === b.x && r.y === b.y) return 'pen'; }   // (a settings toggle / cycler: the pen click)
   if (b === ROSTER_VIEW_TAB || b === ROSTER_TABS.off || b === ROSTER_TABS.def || b === GS_TABS.home || b === GS_TABS.away) return 'folder';
   for (const L of btnSndTabs()) if (L.includes(b)) return 'folder';
   for (const r of PM_RECTS.values()) if (r === b) return 'folder';   // (the pause menu's binder tabs)
@@ -1997,7 +1998,7 @@ function drawPayOverlay() {
 function drawMenus() {
   ({ start: drawStart, franchise: drawCareer, qsetup: drawQs, result: drawResults, pgx: drawPgx, home: drawHome, matchup: drawMatchup, roster: drawRoster, staff: drawStaff, playoffs: drawPlayoffs,
      awards: drawAwards, pbowl: drawPbowl, resign: drawResign, draft: drawDraft, fa: drawFA, offers: drawOffers, trade: drawTrade, tradeb: drawTradeB, toffers: drawTOffers,
-     exhibition: () => drawMatchup(true), exstats: drawExStats, hof: drawHof, trophy: drawTrophyRoom, scrap: drawScrap, post: drawPost, pawards: drawPAwards, dboard: drawDBoard, book: drawBook, ach: drawAch, workshop: drawWorkshop, jobs: drawJobs, records: drawRecords, league: drawLeague, chof: drawCoachHof, practice: drawPractice, hire: drawHire, board: drawBoard, test: drawTest, onevone: drawOneVOne, oopick: drawOvPick, anims: drawAnims, coach: drawCoachEd, pcrnew: () => pcrNewDraw(), pcrdraft: () => pcrDraftDraw(), pcrhome: () => pcrHomeDraw(), pcrupg: () => pcrUpgDraw(), pcrcollege: () => pcrCollegeDraw(), pcrcombine: () => pcrCombineDraw(), pcrhof: () => pcrHofDraw(), pcrgear: () => pcrGearDraw(), pcrfilm: () => pcrFilmDraw(), pcrfo: () => pcrFoDraw(), online: drawOnline, onresult: drawOnResult, devedit: () => { if (devOn()) DEV.edDraw(); else results.screen = 'home'; } })[results.screen]();   // (devedit = the dev build's franchise editor, js/16-dev.js)
+     exhibition: () => drawMatchup(true), exstats: drawExStats, hof: drawHof, trophy: drawTrophyRoom, scrap: drawScrap, post: drawPost, pawards: drawPAwards, dboard: drawDBoard, book: drawBook, ach: drawAch, gallery: drawGallery, workshop: drawWorkshop, jobs: drawJobs, records: drawRecords, league: drawLeague, chof: drawCoachHof, practice: drawPractice, hire: drawHire, board: drawBoard, test: drawTest, onevone: drawOneVOne, oopick: drawOvPick, anims: drawAnims, coach: drawCoachEd, pcrnew: () => pcrNewDraw(), pcrdraft: () => pcrDraftDraw(), pcrhome: () => pcrHomeDraw(), pcrupg: () => pcrUpgDraw(), pcrcollege: () => pcrCollegeDraw(), pcrcombine: () => pcrCombineDraw(), pcrhof: () => pcrHofDraw(), pcrgear: () => pcrGearDraw(), pcrfilm: () => pcrFilmDraw(), pcrfo: () => pcrFoDraw(), online: drawOnline, onresult: drawOnResult, devedit: () => { if (devOn()) DEV.edDraw(); else results.screen = 'home'; } })[results.screen]();   // (devedit = the dev build's franchise editor, js/16-dev.js)
   if (teamPick) drawTeamPicker();
   drawTutPrompt();
   tourWatch(); drawTour();

@@ -55,7 +55,8 @@ function netBallStep() {
 const FG = { range: 22, rangeSpan: 42, powerPeriod: 1.55, aimPeriod: 3.05, aimKick: 1.8,   // (aimPeriod = your field goal's arrow; aimKick = the kickoff / punt reticle's)
              window0: 0.55, windowPerYd: 0.0038, windowMin: 0.2, pressureWobble: 0.32,
              winEase: { bad: 1.8, good: 1.15 },   // x the green, blended by kick accuracy (0.6 .. 1.5): the first click snaps, so the aim gets more room
-             holdMax: 1.2 };   // s the holder waits with the ball down for the second click before the kicker swings on his own
+             holdMax: 1.2,   // s the holder waits with the ball down for the second click before the kicker swings on his own
+             setWait: 3 };   // s your field goal / PAT stays set after the power click (the arrow already running) before the ball is snapped; an aim click before then snaps and kicks at once
 // The kicker's ratings (rm steps): KICKING.pow = kick power's pull on the range (x the whole range curve: his maximum, and how little power a short
 // kick needs), acc = kick accuracy's pull on the aim click (slower) and on his misses; wobble = the swing a kick has even on a perfect click
 // (x distance / 45 yd, less with accuracy); longAcc = how much more the distance counts for the slowdown
@@ -65,7 +66,7 @@ const kickP = K => (K && K.grp ? K : { grp: 'K', at: K.at, src: K.src || K });  
 const kickPow = K => (Math.max(0.6, Math.min(1.35, rm(kickP(K), 'kpw', KICKING.pow))) + kRangeYd(K) / (FG.range + FG.rangeSpan)) * (typeof wxXK === 'function' ? wxXK('kick') : 1);   // (thunderstorm / blizzard: a wet / cold ball goes shorter)   // (Big Leg / Moon Shot: extra yards)
 const kickAcc = K => Math.max(0.6, Math.min(1.5, rm(kickP(K), 'kac', KICKING.acc)));
 const fgWinEase = K => FG.winEase.bad + (FG.winEase.good - FG.winEase.bad) * (kickAcc(K) - 0.6) / 0.9;
-const fgAimLive = () => !!kick && kick.phase === 'snap' && !kick.punt && !kick.kickoff && !kick.aimed;   // (your field goal: the arrow runs through the snap until the second click)
+const fgAimLive = () => !!kick && (kick.phase === 'snap' || kick.phase === 'set') && !kick.punt && !kick.kickoff && !kick.aimed;   // (your field goal: the arrow runs from the power click ('set': up to FG.setWait s before the snap) through the snap until the second click)
 const kickPh = () => !kick ? '' : kick.phase === 'power' || kick.phase === 'aim' ? kick.phase : fgAimLive() ? 'aim' : '';   // (which meter is live: the online meter stop reads this)
 const fgAimPos = t => Math.sin((t / (FG.aimPeriod * fgSpeedK() * (kick.aimSlow || 1) / aimPowK(kick)) - 0.25) * Math.PI * 2);   // (from the snap: starts at the edge, first in the green about when the ball is down)
 const fgKickT = () => (kick.aimed ? kick.stepAt : Math.max(kick.t, KICK_SNAP)) + KICK_STEP;   // (on the kick's clock: when the foot meets the ball, as far as the rush can tell)
@@ -115,7 +116,7 @@ function tensionTick(dt) {
   const want = tenseOK() && (fourth || (fg && kick.phase !== 'flight' && bigKick()));
   if (want && key !== tenseKey) { tenseKey = key; tenseOn = !!sndRec('riser', T.riserVol, { fade: T.fadeMs, tag: 'ts' }); }   // (once per down / kick)
   if (tenseOn && !want) { fadeSfx(COLD_SND.riser[0] + '#ts', T.fadeMs); tenseOn = false; }   // (the snap / the kick: it dies away)
-  if (fg && want && (kick.phase === 'power' || kick.phase === 'aim')) {   // the heartbeat while the meter is live
+  if (fg && want && (kick.phase === 'power' || kick.phase === 'aim' || kick.phase === 'set')) {   // the heartbeat while the meter is live
     kick.hb = (kick.hb == null ? 1 : kick.hb) + dt * (kick.iced ? T.iced : T.bpm) / 60;
     if (kick.hb >= 1) { kick.hb -= 1; sndRec('heartbeat', T.vol, { fade: 120, tag: 'kh' }); }
   }
@@ -378,16 +379,16 @@ function kickClick() {
     }
     kick.power = kick.meter;
     kick.t = 0;
-    if (!kick.punt && !kick.kickoff) {   // a field goal / PAT: the power click is the snap; the arrow keeps running for the kick click
-      kick.phase = 'snap'; kick.at = 0; kick.aimed = false;
-      if (rec) { rec.frames = []; rec.t = 0; }   // (the replay starts at the snap, not when the unit runs on)
-      snapSfx();
+    if (!kick.punt && !kick.kickoff) {   // a field goal / PAT: the arrow starts at the power click; yours stays set FG.setWait s first (fgSnap), the computer's snaps at once
+      kick.at = 0; kick.aimed = false;
+      if (cpuFgOn()) fgSnap(); else kick.phase = 'set';
       msg = 'click when the arrow is in the green';
       return;
     }
     kick.phase = 'aim';
     msg = 'click when the arrow is in the green  -  that snaps the ball';
-  } else if (fgAimLive()) {   // the kick click: the kicker steps into it once the ball is down (a click before that waits for it)
+  } else if (fgAimLive()) {   // the kick click: the kicker steps into it once the ball is down (a click before that waits for it); still set = snapped now
+    if (kick.phase === 'set') fgSnap();
     kick.dir = kick.pos; kick.clickPos = kick.pos; kick.aimed = true; kick.stepAt = Math.max(kick.t, KICK_SNAP);
     msg = '';
   } else if (kick.phase === 'aim') {
@@ -401,6 +402,11 @@ function kickClick() {
   }
 }
 
+function fgSnap() {   // a field goal / PAT's snap (the arrow, kick.at, keeps running)
+  kick.phase = 'snap'; kick.t = 0;
+  if (rec) { rec.frames = []; rec.t = 0; }   // (the replay starts at the snap, not when the unit runs on)
+  snapSfx();
+}
 // seconds from the snap to the ball getting to the holder, then to the kicker's step and the kick
 const KICK_SNAP = 0.4, KICK_STEP = 0.75;
 // field goals / PATs, the punt's way: the protection kick-slides back for depth (setBack yd for the end men, inK of that inside), and a rusher who gets
@@ -547,6 +553,7 @@ function releaseKick() {
   kick.flight = { t: 0, T: 0.85 + kick.dist * 0.012, fx: ball.x, fy: ball.y, tx: endX, ty: endY, h: (95 + range * 1.8 + (short || wide ? 0 : GOAL_UP.bar + 60)) * S };   // off the holder's hands
   kick.phase = 'flight';
   kickSfx();
+  crowdKickSwell(kick.flight.T * Math.max(0, Math.min(1, (POST_X - ball.x) / ((endX - ball.x) || 1))));   // (the swell peaks as it reaches the posts)
   kick.t = 0;
   throwSfx(true);
   msg = 'The kick is up...';
@@ -569,6 +576,7 @@ function doinkFly(dk, range) {
   kick.flight = { t: 0, T: 0.85 + kick.dist * 0.012, fx: ball.x, fy: ball.y, tx: h.x, ty: h.y, zEnd: h.z, h: (95 + range * 1.8 + GOAL_UP.bar + 40) * S };
   kick.phase = 'flight';
   kickSfx();
+  crowdKickSwell(kick.flight.T);
   kick.t = 0;
   throwSfx(true);
   msg = 'The kick is up...';
@@ -577,7 +585,7 @@ function doinkFly(dk, range) {
 function doinkHit(dk) {
   const h = dk.hits[dk.i++];
   ball.hitP = [clock, dk.i > 1 ? 0.6 : 1, POST_X];
-  postShake(DOINK.amp * (dk.i > 1 ? 0.6 : 1));
+  postShake(DOINK.amp * (dk.i > 1 ? 0.6 : 1), undefined, true);
   if (dk.i === 1) annSay('doink', { pri: 4 });   // (the announcers)
   if (dk.i < dk.hits.length) { const n = dk.hits[dk.i]; kick.flight = { t: 0, T: DOINK.T1, fx: h.x, fy: h.y, tx: n.x, ty: n.y, z0: h.z, zEnd: n.z, h: 6 * S }; return; }
   // the last hit: in = drops through past the bar (an upright one kicks inward), out = back toward the field (an upright one kicks wide)
@@ -616,6 +624,10 @@ function updateKick(dt) {
   } else if (kick.phase === 'aim') {
     kick.pos = Math.sin(kick.t / (FG.aimKick * fgSpeedK() * (kick.aimSlow || 1) / aimPowK(kick)) * Math.PI * 2);
     ball.x = kick0.x; ball.y = kick0.y; ball.z = 3 * S;
+  } else if (kick.phase === 'set') {   // your field goal: power locked, the arrow running, the ball still under the center's hands until FG.setWait s or the aim click
+    kick.at += dt; kick.pos = fgAimPos(kick.at);
+    ball.x = kick0.x; ball.y = kick0.y; ball.z = 3 * S;
+    if (kick.t >= FG.setWait) fgSnap();
   } else if (kick.phase === 'snap' && kick.punt) {
     puntSnap(dt);
   } else if (kick.phase === 'snap') {
@@ -730,7 +742,7 @@ function updateKick(dt) {
         }
         if (r === kick.me && defLive()) kickRushMove(r, kickSpot, dt);   // (you: bull / swim at him to get through sooner)
         if (blk !== qb && !blk.action && Math.abs(r.y - blk.y) > 0.4 * YD) blk.y += (r.y - blk.y) * Math.min(1, dt * 4);   // (his blocker slides over to wall him off)
-      } else if (r === kick.me && defLive() && !kick.punt && (kick.phase === 'power' || kick.phase === 'aim')) kickPresnapMove(r, dt);   // (you: shift your rusher before the snap)
+      } else if (r === kick.me && defLive() && !kick.punt && (kick.phase === 'power' || kick.phase === 'aim' || kick.phase === 'set')) kickPresnapMove(r, dt);   // (you: shift your rusher before the snap)
       continue;
     }
     r.engaged = false;
@@ -1318,7 +1330,7 @@ function kproTick(dt) {   // every frame of a placekick (true = it was blocked: 
   // (its own mover, kproGo: the shared steer() caps a man by his role, and a kick rush is a short sprint. thru = run through the spot, no slowing for it)
   const go = (p, tx, ty, top, acc, thru) => kproGo(p, tx, ty, top, acc, dt, thru);
   if (!snap && !flight) {   // before the snap nobody moves (you may shift your own rusher along the line)
-    const live = kick.phase === 'power' || kick.phase === 'aim';
+    const live = kick.phase === 'power' || kick.phase === 'aim' || kick.phase === 'set';
     if (live) P.pre = (P.pre || 0) + dt;
     for (const r of kick.rush) { r.moving = false; r.face = -1; r.vx = r.vy = 0; if (r === me && live) kickPresnapMove(r, dt); else if (live) kproLife(r, P.pre, dt); }
     for (const b of [...P.line, ...P.wings]) b.vx = b.vy = 0;   // (set: no speed left over from the jog on)
@@ -1869,7 +1881,7 @@ function koReturnStart(k, R, text) {
   puntPlay = { ko: true, catchX: R.x, cover: [...k.cover, rb], gunners: [], ret: R, team: k.them, pre: k.pre };
   kick = null;
   rb.kickSwing = false; rb.kickK = 0;
-  catchSfx();
+  catchSfx(R, true);
   R.svx = R.vx || 0; R.svy = R.vy || 0;
   puntReturnStart(R);
   msg = text;
@@ -2465,7 +2477,7 @@ function puntFielded() {
   ret.hasBall = true; ret.reach = false; ret.catchStyle = null;
   ret.catchFrom = { x: ball.x, y: ball.y, z: ball.z, t: clock };
   P.catchX = ret.x;
-  catchSfx();
+  catchSfx(ret, true);   // (a returner takes it into his pads)
   if (fair) {
     ret.fairSig = true;
     popup(ret, 'FAIR CATCH', '#ffd94a');
@@ -3008,16 +3020,13 @@ function simAvailable(id) {
   if (st) {   // before a special-teams snap: any sim (theirs on defense: the drive after it)
     if (st === 'fg' && aiOff()) return id === 'offdrive';
     const q = game.pendingQuarter ? game.quarter + 1 : game.quarter, qOver = game.pendingQuarter || game.secs <= 0;
-    return id === 'quarter' ? !qOver && q <= 3 : id === 'half' ? !qOver && q <= 2 : id === 'offdrive' ? st === 'ret' || aiOff() : true;
+    return id === 'quarter' ? !qOver && q <= 3 : id === 'half' ? !qOver && q <= 2 : true;
   }
   if (patMode !== null && patMode !== 'choose') return false;   // (before a try (choose) is fine: it's auto-kicked)
-  if (state === 'kickoff' && kickoff && !kickoff.punt && kickoff.phase === 'ready' && !tut && (id === 'offdrive' || id === 'defdrive')) return id === 'defdrive' ? (!!kickoff.user || (!!twoP && !aiOff())) : true;   // (before a kickoff: the drive that follows it; NEXT OFF DRIVE also when you kick: their drive is simmed and you're back on offense)
-  const koWait = state === 'kickoff' && kickoff && !kickoff.punt && kickoff.phase === 'ready' && !tut && id !== 'defdrive' && id !== 'offdrive';   // (a kickoff nobody has kicked yet: sim it)
+  const koWait = state === 'kickoff' && kickoff && !kickoff.punt && kickoff.phase === 'ready' && !tut;   // (a kickoff nobody has kicked yet: sim it)
   if (state !== 'pre' && state !== 'done' && state !== 'sim' && !koWait) return false;   // (no simming in the middle of a play)
-  // any time but mid-play. NEXT OFFENSE DRIVE = the one after this stretch of defense (sim box: while their drive is up);
-  // NEXT DEFENSE DRIVE = their next one while you're on offense (sim box: while your drive is up). Neither works on the side you're on right now.
-  if (id === 'defdrive') return state === 'sim' ? !!sim && sim.team === 'BLUE' && !sim.applied : !!twoP && !aiOff();
-  if (id === 'offdrive') return state === 'sim' ? !!sim && sim.team === 'RED' : aiOff();
+  // any time but mid-play. SIM TO NEXT OFFENSE / DEFENSE DRIVE = everything is simmed until the next drive that starts
+  // with you on that side (simStopTo): the drive under way never counts, so the button works from either side.
   if (state === 'pre' && aiOff() && patMode !== null) return false;
   const q = game.pendingQuarter ? game.quarter + 1 : game.quarter;
   if ((id === 'quarter' || id === 'half') && (game.pendingQuarter || game.secs <= 0)) return false;   // (the quarter's already over)
@@ -3045,51 +3054,12 @@ function simAhead(id) {
     patNext = false; patMode = null;
     if (Math.random() < SIM_XP) { game.blue += 1; pstSimKick('xp', true); } else pstSimKick('xp', false);
     pendingSim = pendingSim || { how: 'kickoff' };
-    if (id === 'defdrive') {   // their drive after the kickoff, in the sim box, then you're back on offense
-      const k = kickoffPreface('BLUE', true); pendingSim = null; paused = false; rec = null; aim = null; fourthPending = false; simFast = null; simGame = false;
-      if (twoP) twoP.simD = true;
-      startSim(k.yd, k.lines, k.keep ? 'BLUE' : undefined);
-      if (sim) { sim.quick = true; sim.timer = 0; sim.readyAt = 0; }
-      return;
-    }
   }
-  if (id === 'defdrive' && !(state === 'kickoff' && kickoff)) {   // their next drive is simulated; the rest plays live
-    paused = false; aim = null; fourthPending = false;
-    if (state === 'sim' && sim) { sim.quick = true; sim.timer = 0; sim.readyAt = 0; return; }   // (sim box, your drive up: it speeds up, then theirs plays out in the box)
-    twoP.simD = twoP.simDQuick = true;   // (the next time they get the ball, startSim simulates it, at the sim box's fast pace)
-    return;
-  }
+  const drv = id === 'offdrive' ? 'BLUE' : id === 'defdrive' ? 'RED' : null;   // (a drive sim: the side whose next drive stops it)
   if (id === 'offdrive' && state === 'kickoff' && kickoff && !kickoff.punt && !kickoff.user) {   // their kickoff to you: your offense is the next drive, so only the kickoff is simulated and you take the ball live
     paused = false; rec = null; aim = null; fourthPending = false;
     kickoff = null; kick = null; kickoffPlay = false; pendingSim = null; kickoffNext = false; game.kickPending = null;
     return simReturn(null);
-  }
-  if (id === 'offdrive' && aiOff()) {   // on defense: the rest of their drive is simulated, then your offense takes over
-    paused = false; aim = null; fourthPending = false; rec = null;
-    const yd = Math.round(los / YL); flipSides(); twoP.simD = twoP.simDQuick = true;
-    return startSim(yd, [`${teamName('RED')} drive, simulated.`], 'RED');
-  }
-  if (id === 'offdrive' && twoP && state !== 'sim') {   // your drive is simulated, then theirs plays live
-    twoP.simOnce = !twoP.simO;   // (a match set to SIM OFFENSE stays that way afterwards)
-    twoP.simO = true;
-    simFast = null; simGame = true;
-    paused = false; rec = null; aim = null; fourthPending = false;
-    const yd = Math.round(Math.max(1, Math.min(99, los / YL)));
-    pendingSim = null; kickoffNext = false; kickoffPlay = false; patNext = false; patMode = null; game.kickPending = null;
-    startSim(yd, [], 'BLUE'); sim.timer = 0; sim.quick = true;
-    return;
-  }
-  if (state === 'kickoff' && kickoff && (id === 'offdrive' || id === 'defdrive')) {   // before a kickoff: just the drive that follows it, in the sim box
-    const mine = !!kickoff.user;
-    if (mine) { flipSides(); if (twoP && twoP.koOnly) twoP = null; }
-    kickoff = null; kick = null;
-    const pf = kickoffPreface(mine ? 'BLUE' : 'RED', true);
-    paused = false; rec = null; aim = null; fourthPending = false;
-    pendingSim = null; kickoffNext = false; kickoffPlay = false; patNext = false; patMode = null; game.kickPending = null;
-    simFast = null; simGame = false;
-    if (twoP && !mine) { /* (their drive after your sim'd one plays live) */ } else if (twoP) twoP.simD = true;
-    startSim(pf.yd, pf.lines, pf.keep ? (mine ? 'BLUE' : 'RED') : (mine ? 'RED' : 'BLUE')); sim.timer = 0; sim.quick = true; sim.readyAt = 0;
-    return;
   }
   if (state === 'kickoff' && kickoff) {   // before the first click: the kickoff is simulated, then the game sims on from the return
     const mine = !!kickoff.user;
@@ -3099,13 +3069,16 @@ function simAhead(id) {
     simFast = { endQ: simTargetQ(id), keep: simGame && !game.simAll }; simGame = true;
     paused = false; rec = null; aim = null; fourthPending = false;
     pendingSim = null; kickoffNext = false; kickoffPlay = false; patNext = false; patMode = null; game.kickPending = null;
-    startSim(pf.yd, pf.lines, pf.keep ? (mine ? 'BLUE' : 'RED') : (mine ? 'RED' : 'BLUE')); sim.timer = 0; simFastCut();   // (an onside kick recovered: the kicking side keeps it)
+    const kt = pf.keep ? (mine ? 'BLUE' : 'RED') : (mine ? 'RED' : 'BLUE');
+    if (drv) { simStop = true; simStopTo = drv; if (kt === drv) return stopSimNow(kt, pf.yd, pf.lines); }   // (the drive after the kick is already the one asked for)
+    startSim(pf.yd, pf.lines, kt); sim.timer = 0; simFastCut();   // (an onside kick recovered: the kicking side keeps it)
     return;
   }
+  const fresh = !aiOff() && (!!pendingSim || kickoffNext || !!game.pendingQuarter);   // (the first drive simmed is a new one, not the one under way)
   if (aiOff()) { const yd0 = Math.round(los / YL); flipSides(); rec = null; pendingSim = { startYd: yd0 }; }   // (on defense: their drive in progress is simmed first)
   simFast = { endQ: simTargetQ(id), keep: simGame && !game.simAll };
   simGame = true;
-  if (id === 'offdrive') simStop = true;   // next drive: sim on until the ball's yours again (the same hand-back as STOP SIM)
+  if (drv) { simStop = true; simStopTo = drv; }   // a drive sim: on until a drive starts with you on that side (then the same hand-back as STOP SIM)
   paused = false; rec = null; aim = null; fourthPending = false;
   if (state === 'sim' && sim) { sim.timer = 0; sim.readyAt = 0; simFastCut(); return; }   // already in the box: just speed it up
   // otherwise start from where things stand: Red's drive if it's up, else Blue's ball from the current spot
@@ -3120,6 +3093,7 @@ function simAhead(id) {
     if (otRecv) { team = otRecv; const k = kickoffPreface(team === 'BLUE' ? 'RED' : 'BLUE'); yd = k.yd; preface = [`OVERTIME. ${teamName(team)} wins the toss and will receive.`, ...k.lines]; }
   }
   game.kickPending = null;
+  if (drv && fresh && team === drv) return stopSimNow(team, yd, preface);   // (the next drive is already the one asked for)
   startSim(yd, preface, team);
   if (sim) sim.timer = 0;
   simFastCut();
@@ -3162,8 +3136,9 @@ function simFastCut() {
 }
 // STOP SIM (under the sim box while simulating): the current drive plays out fast, then you take over
 // from wherever things stand (Red's drive, if it's theirs next, plays out in the box as usual)
-let simStop = false;
+let simStop = false, simStopTo = null;   // simStopTo: a drive sim stops only at a drive of that side ('BLUE' / 'RED'), null = the next drive
 function stopSim() {
+  simStopTo = null;
   if (!simGame || simStop || (sim && sim.applied && game.over)) return;
   if (state === 'sim' && sim && !sim.applied && !game.pendingQuarter) {
     if (sim.team === 'BLUE') {
@@ -3189,7 +3164,7 @@ function stopSim() {
   if (sim) sim.timer = 0;
 }
 function stopSimNow(team, yd, preface) {
-  simStop = false; simFast = null; simGame = false; simHandBack();
+  simStop = false; simStopTo = null; simFast = null; simGame = false; simHandBack();
   showBanner('SIM STOPPED', '#ffffff', '#1b2a3a');
   if (team === 'RED') return startSim(yd, preface, 'RED');
   nextLos = yd * YL; nextDown = 1; nextLtg = Math.min(FIELD, nextLos + 10 * YL);
@@ -3252,7 +3227,6 @@ function startSim(startYd, preface = [], team = 'RED', o = null) {   // o: simul
   // (the box waits SIM_DELAY s before it pops up over the field, unless it's fast-forwarding or a simmed game)
   sim = { ...r, startYd, lines, pre: preface.length, shown: [lines[0]], i: 1, timer: SIM_AUTO, readyAt: simFast || simGame ? 0 : performance.now() + SIM_DELAY * 1000 };
   state = 'sim'; if (kick && kick.userKo) kick = null;   // (simmed past a kickoff: its aiming reticle must not stay)
-  if (twoP && twoP.simDQuick) { twoP.simDQuick = false; sim.quick = true; sim.timer = 0; sim.readyAt = 0; }   // (picked from the pause menu: same as the sim box's own button, no waiting)
   rec = null;
   aim = null;
   fourthPending = false;
@@ -3326,7 +3300,7 @@ function simAdvance() {
       else preface.unshift(game.quarter >= 5 ? `${qLabel(game.quarter)}.` : `Quarter ${game.quarter}.`);
       if (reached && !simStop) return endSimFast(team, yd, preface);
     } else if (simFast && !simStop && game.quarter > simFast.endQ) return endSimFast(team, yd, preface);   // (the quarter turned mid-drive)
-    if (simStop) return stopSimNow(team, yd, preface);
+    if (simStop && (!simStopTo || simStopTo === team)) return stopSimNow(team, yd, preface);
     startSim(yd, preface, team);
     simFastCut();   // (this drive runs past the quarter break you simmed to: stop at its first snap after it)
     return;
@@ -3348,7 +3322,7 @@ function simAdvance() {
     // (a score with zeros on the clock at the half: no kickoff)
     const half = game.pendingQuarter && (game.quarter === 2 || game.quarter === 4);
     const scored = (sim.type === 'td' || sim.type === 'fg' || sim.type === 'safety') && !half;
-    sim.shown.push({ t: sim.type === 'deftd' && !half ? `${D} kicks off to ${O}.   ${scoreLine()}.` : scored ? `${O} kicks off to ${D}.   ${scoreLine()}.` : sim.livePunt && !half ? `${D} sends its returner back.   ${scoreLine()}.`
+    sim.shown.push({ t: sim.type === 'deftd' && !half ? `${D} kicks off to ${O}.   ${scoreLine()}.` : scored ? `${O} will kick off to ${D}.   ${scoreLine()}.` : sim.livePunt && !half ? `${D} sends its returner back.   ${scoreLine()}.`
                                : `${D} ball at ${nextLos / YL <= 50 ? 'its own ' + Math.round(nextLos / YL) : `the ${O} ` + Math.round(100 - nextLos / YL)}.   ${scoreLine()}.`, final: true });
     return;
   }
@@ -3539,6 +3513,7 @@ function drawSim() {
   if (over) { FINISH_BTN.x = W / 2 - FINISH_BTN.w / 2; FINISH_BTN.y = y + ph + 12; drawSimButton(FINISH_BTN, true); }
   for (let i = 0; i < SIM_BOX_BTNS.length; i++) SIM_BOX_BTNS[i].x = undefined;
   PCR_SIM_BTN.x = undefined;
+  if (pcrGameOn() && !paused) pcrRoleNote();   // (a Career: his role, a sticky note bottom right)
   if (!over && !paused && pcrGameOn()) { PCR_SIM_BTN.x = W / 2 - PCR_SIM_BTN.w / 2; PCR_SIM_BTN.y = y + ph + 12; drawSimButton(PCR_SIM_BTN, !pcr.g.cont && !pcrTutLock()); }   // (CAREER: one CONTINUE, fast to your next snap)
   else if (!over && !paused) SIM_BOX_BTNS.forEach((b, i) => { b.x = W / 2 - 432 + i * 176; b.y = y + ph + 12; drawSimButton(b, !simFast && simAvailable(b.id)); });
   STOP_SIM_BTN.x = undefined;
@@ -3549,7 +3524,23 @@ function drawSim() {
 }
 const STOP_SIM_BTN = { label: 'STOP SIM', w: 200, h: 44 };
 const FINISH_BTN = { label: 'FINISH GAME', w: 240, h: 48 };
-const FINAL_BTN = { label: 'FINISH GAME', w: 240, h: 48 };   // once a live game is over: always up (before, during and after the win celebration and the last play's replay)
+const FINAL_BTN = { label: 'FINISH GAME', w: 240, h: 48 };
+// the final score once a live game is over: a sticky note under the replay controls' tip (w / h, y below TOP_BAR, tilt rad, paper / tape / ink);
+// btnUp = px FINISH GAME sits above the bottom band (the CELEBRATE line is drawn just above it)
+const FINAL_NOTE = { w: 420, h: 92, y: 36, tilt: -0.03, paper: '#fff27a', band: '#f2df55', tape: 'rgba(255,255,255,0.55)', ink: '#3a2a00', sub: '#6a5414', font: 30, subFont: 16, btnUp: 46 };
+function drawFinalNote() {
+  const N = FINAL_NOTE;
+  ctx.save();
+  ctx.translate(W / 2, TOP_BAR + N.y + N.h / 2); ctx.rotate(N.tilt);
+  ctx.fillStyle = 'rgba(0,0,0,0.25)'; ctx.fillRect(-N.w / 2 + 5, -N.h / 2 + 6, N.w, N.h);   // (shadow)
+  ctx.fillStyle = N.paper; ctx.fillRect(-N.w / 2, -N.h / 2, N.w, N.h);
+  ctx.fillStyle = N.band; ctx.fillRect(-N.w / 2, -N.h / 2, N.w, 16);   // (the sticky strip)
+  ctx.save(); ctx.rotate(0.05); ctx.fillStyle = N.tape; ctx.fillRect(-46, -N.h / 2 - 10, 92, 22); ctx.restore();
+  ctx.textAlign = 'center'; ctx.textBaseline = 'middle';
+  ctx.fillStyle = N.sub; ctx.font = `bold ${N.subFont}px monospace`; ctx.fillText('FINAL', 0, -N.h / 2 + 30);
+  ctx.fillStyle = N.ink; ctx.font = `bold ${N.font}px monospace`; ctx.fillText(scoreLine(), 0, 14, N.w - 30);
+  ctx.restore();
+}   // once a live game is over: always up (before, during and after the win celebration and the last play's replay)
 function finishLive() {   // FINISH GAME (button, Enter / Space): from any moment after the final whistle, one press = the result screen
   if (!game.over || results) return;
   if (rec && rec.replaying) endReplay();   // (the rolling replay first: it swapped in the tape's teams / kits / weather / cast)
@@ -3562,7 +3553,7 @@ function finishLive() {   // FINISH GAME (button, Enter / Space): from any momen
   openResults();   // (flips a flipped side back itself)
   if (ko) twoP = null;   // (SIM DEFENSE's temporary mirror for your kick)
 }
-const SIM_BOX_BTNS = [{ id: 'offdrive', label: 'NEXT OFF DRIVE', w: 160, h: 48 }, { id: 'defdrive', label: 'NEXT DEF DRIVE', w: 160, h: 48 }, { id: 'quarter', label: 'SIM QUARTER', w: 160, h: 48 },
+const SIM_BOX_BTNS = [{ id: 'offdrive', label: 'TO NEXT OFF DRIVE', w: 160, h: 48 }, { id: 'defdrive', label: 'TO NEXT DEF DRIVE', w: 160, h: 48 }, { id: 'quarter', label: 'SIM QUARTER', w: 160, h: 48 },
                       { id: 'half', label: 'SIM TO HALF', w: 160, h: 48 }, { id: 'end', label: 'SIM TO END', w: 160, h: 48 }];
 
 function proceed() {
@@ -4504,8 +4495,8 @@ let pauseSim = false;   // the pause menu's sim screen is up
 const PAUSE_MENU = { replay: { x: W / 2 - 130, y: H / 2 + 114, w: 260, h: 48 }, sim: { x: W / 2 - 130, y: H / 2 + 176, w: 260, h: 48 }, back: { x: W / 2 - 130, y: H / 2 + 240, w: 260, h: 48 }, resume: { x: W / 2 - 130, y: H / 2 - 10, w: 260, h: 48 }, reset: { x: W / 2 - 130, y: H / 2 + 52, w: 260, h: 48 },
   // sim ahead: to the end of this quarter, to halftime, to the final whistle
   // (a 2x2 grid under RESET GAME)
-  sims: [{ id: 'offdrive', label: 'NEXT OFFENSE DRIVE', x: W / 2 - 130, y: H / 2 - 70, w: 260, h: 48 },
-         { id: 'defdrive', label: 'NEXT DEFENSE DRIVE', x: W / 2 - 130, y: H / 2 - 8, w: 260, h: 48 },
+  sims: [{ id: 'offdrive', label: 'SIM TO NEXT OFFENSE DRIVE', x: W / 2 - 130, y: H / 2 - 70, w: 260, h: 48 },
+         { id: 'defdrive', label: 'SIM TO NEXT DEFENSE DRIVE', x: W / 2 - 130, y: H / 2 - 8, w: 260, h: 48 },
          { id: 'quarter',  label: 'SIM QUARTER',        x: W / 2 - 130, y: H / 2 + 54, w: 260, h: 48 },
          { id: 'half',     label: 'SIM TO HALF',        x: W / 2 - 130, y: H / 2 + 116, w: 260, h: 48 },
          { id: 'end',      label: 'SIM TO END',         x: W / 2 - 130, y: H / 2 + 178, w: 260, h: 48 }] };
@@ -4561,6 +4552,7 @@ function drawPauseIcons(gear = true) {
   if (hlFront()) { ctx.save(); menuBtn(PAUSE_BTN, '', IN_GAME_PAPER.red, 16, exitIcon); ctx.restore(); return; }
   ctx.save(); menuBtn(PAUSE_BTN, '', IN_GAME_PAPER.green, 16, pauseIcon); ctx.restore();
   if (gear && pauseGearOn()) { ctx.save(); menuBtn(PAUSE_GEAR, '', '#8b8e90', 16, pauseGearIcon); ctx.restore(); }
+  if (gear) pcrRrqDraw();   // (a Career receiver's route moves ? beside the gear, and its card)
   drawTapLog();
 }
 function drawTapLog() {   // DEBUG > TAPS (tapLogNote, 14): the last presses while paused, over the sheet
@@ -4787,6 +4779,7 @@ function resumeGame() {
 function leaveGame() {
   if (pcrCol) { pcrColEnd(); return; }   // (a Career college drive left: it ends here, scored as it stands)
   ftClearAsk();   // (A1: a defense card up when you leave is asked again on their next drive)
+  if (game.over && !results && !pracLive()) { finishLive(); return; }   // (after the final whistle: the same as FINISH GAME, never a restart)
   if (pracLive()) { pracDrillEnd(true); return; }   // (LEAVE PRACTICE: the session ends with what was scored, back to the practice screen)
   const dp = state === 'done' && season && !exhibition && !tut && !ONL.on && !game.over && leaveDoneOK() ? savePoint() : null;   // (at the whistle: taken in the frame of the play, before the sides swap back)
   if (twoP && twoP.flipped) flipSides();   // (two players: back to Player 1's side first)
@@ -4823,8 +4816,6 @@ const KEYBINDS_MOBILE = [
   ['SNAP / NEXT', 'Snap the ball / start the next play'],
   ['AUDIBLE', 'New route combos (2-4 per play, by QB awareness)'],
   ['Tap a receiver', 'Hot route: cycles his route (1-3 men a play, by QB awareness)'],
-  ['Tap (career)', 'A career receiver, on the half away from the joystick: before the snap = READY (the QB snaps it now; your own circle = change your route), after the snap = CALL FOR IT (uses by coach trust)'],
-  ['Swipe (career)', 'A career receiver after the snap: the route move that way, read from where he runs (downfield = forward). Corners = combos: back then forward = rocker, one side then the other = fake and cut. A swipe along the drawn break = cut the way the route cuts'],
   ['FIELD GOAL / PUNT', 'Before the snap: kick it (punt on 4th down). GO FOR IT puts your play back'],
   ['LOB / BULLET', 'Toggle lob / bullet - any time'],
   ['TIMEOUT', 'Timeout once the play is over (stops the runoff)'],
@@ -4869,14 +4860,6 @@ const KEYBINDS = [
   ['Click the RB circle', 'Run play: snap, hand off or pitch to the back'],
   ['Q / AUDIBLE button', 'Audible: new route combos (2-4 per play, by QB awareness)'],
   ['Click a receiver', 'Before the snap: hot route (cycles his route; 1-3 men a play, by QB awareness)'],
-  ['Click the back (career QB)', 'Before the snap on a pass call: the back runs his called route or stays in to BLOCK (he never checks into a block on his own)'],
-  ['F (career)', 'A career receiver: after the snap F + direction = the release and the cut (see below). A career defensive back: F before the snap = press or off, after it = the jam / the hip flip'],
-  ['E (career)', 'CALL FOR IT: a career receiver, before the snap or until the throw (uses by coach trust). A career back before the snap: GIVE ME THE BALL. With the ball E stays the hurdle'],
-  ['Space (career)', 'A career receiver or back: READY before the snap, the QB snaps it now'],
-  ['Enter / NEXT (career)', 'The coach note before the snap: the next note, then the snap (SKIP = a lesson you already know)'],
-  ['F + direction (career)', 'A career receiver\'s technique. Off the line: F + downfield = speed / attack, + side = slip, side then other side = jab / cross-face, three sides = diamond, downfield then back = rocker, in contact: swim / rip / club, F alone = the release the look wants. On the route: F + a turn = a sharp cut (speed cut / plant / stop by the angle), side then other side = fake, back then downfield = stop & go, side then downfield = out & up, F alone = your route\'s next break. Jammed: F + side / diagonal / downfield = swim / rip / club off it'],
-  ['R after the snap (career)', 'A career receiver before the ball: HAND FIGHT a hand on you. Ball in the air to you: tap = forearm push-off (rarely flagged), hold = full extension (gets flagged as pass interference)'],
-  ['R before the snap (career)', 'A career receiver with enough coach trust: change your own route before the snap'],
   ['B / FIELD GOAL button', 'Before the snap: kick a field goal (any down, in range). With the kick unit lined up: GO FOR IT puts your play back'],
   ['P / PUNT button', 'Before the snap on 4th down: punt'],
   ['A / D, Enter (flag card)', 'A penalty against the other team: pick ACCEPT or DECLINE, Enter takes it (or click one)'],
@@ -4937,6 +4920,9 @@ const KEYBINDS = [
   ['C', 'Hit stick (big hit, can whiff); with the ball in the air, a knockout hit on the receiver'],
   ['V', 'Dive tackle from a few yards off'],
   ['F (ball in the air)', 'One-handed tip / pick'],
+  ['F (a corner / safety, before the snap)', 'Press up on your man, or back off him'],
+  ['F + a direction (after the snap)', 'Jam your man toward his release side; at his break, turn your hips with him for a burst (too early and a double move gets you)'],
+  ['R (near your man, before the throw)', 'Hand fight: ride him off his route (deep downfield it can draw a flag)'],
   ['G', 'Secure tackle (rarely missed, rarely fumbles)'],
   ['R', 'Spin off a block / jump for the ball'],
   ['R (ball in the air)', 'Jump for the ball: time it to arrive with the ball and a pick is almost sure; a mistimed one can still knock it away'],
@@ -4977,7 +4963,7 @@ function drawKeybinds() {
   const line = 38;
   keysScroll = wheelShow('keys', keysScroll, keysMaxScroll());
   let y = KEYS_VIEW.top + 34 - keysScroll;
-  for (const [k, v] of (TUI.on ? KEYBINDS_MOBILE : KEYBINDS)) {
+  for (const [k, v, dim] of pcrKeysAll(TUI.on ? KEYBINDS_MOBILE : KEYBINDS)) {   // (a Career: his position's keys first, 17)
     if (!v) {
       ctx.textAlign = 'left'; ctx.fillStyle = '#7fe3ff'; ctx.font = 'bold 30px monospace';
       y += 14;
@@ -4986,7 +4972,7 @@ function drawKeybinds() {
       continue;
     }
     // one line per key, "KEY: what it does"; a long description wraps under the key
-    ctx.textAlign = 'left'; ctx.fillStyle = '#fff'; ctx.font = 'bold 30px monospace';
+    ctx.textAlign = 'left'; ctx.fillStyle = '#fff'; ctx.font = 'bold 30px monospace'; ctx.globalAlpha = dim ? 0.45 : 1;   // (a move still locked behind coach trust)
     const kt = k + ': ', kw = ctx.measureText(kt).width, limit = KEYS_VIEW.bar.x - 30, indent = 100;
     ctx.fillText(kt, 60, y);
     ctx.fillStyle = '#d6dccf'; ctx.font = '30px monospace';
@@ -4996,7 +4982,7 @@ function drawKeybinds() {
       if (row && x0 + ctx.measureText(test).width > limit) { ctx.fillText(row, x0, y); y += line; row = word; x0 = indent; }
       else row = test;
     }
-    ctx.fillText(row, x0, y);
+    ctx.fillText(row, x0, y); ctx.globalAlpha = 1;
     y += line + 8;
   }
   keysContentH = y + keysScroll - KEYS_VIEW.top;
@@ -5207,7 +5193,7 @@ function draw() {
   // (any man holding it, the QB in the pocket included: yellow for you, white for the computer; two players: both yellow)
   const carrierNow = (state === 'run' || state === 'picked' || state === 'drop' || state === 'pocket' || state === 'kickoff') &&
     (allPlayers().find(p => p.hasBall) || (runner === qb ? qb : null) || ((state === 'drop' || state === 'pocket') && qb.cradle && !ball.inAir ? qb : null));
-  if (pcrViewOn()) pcrRingDraw(carrierNow);   // (CAREER: one steady ring under you, and your route through the live play)
+  if (pcrViewOn()) { pcrBallX(); pcrRingDraw(carrierNow); }   // (CAREER: one steady ring under you, and your route through the live play)
   if (carrierNow) ringFree(carrierNow);   // (the carrier's flashing ring is his one circle, even in its blink-off beat)
   if (state === 'flight' && tgt && ball.inAir && !aiOff() && !(rec && rec.replaying) && !(ONL.on && !onlIAmOff()) && pcrShowFor(tgt) && ringFree(tgt)) {   // your pass in the air: a yellow ring under the man it's thrown to (the one your keys move)
     ctx.save(); ctx.strokeStyle = '#ffd94a'; ctx.lineWidth = 5;
@@ -5295,7 +5281,7 @@ function draw() {
   cine = cinemaOn() || reelOn() || coldHud() || pclipOn();   // (CINEMATIC highlights and the halftime / end-of-game reel: nothing drawn over the field or the players)
   if ((state === 'pre' || (rec && rec.replaying)) && !tossing() && tipHeld('names') && !cine && !HT) drawNameTags();   // (no plain name text over a reel any more: the reel circles its man, drawHsRing)   // (a held names tip shows them over a reel too)   // (Y hides / shows them in a replay too)
   if (!tossing() && !cine) drawStarMarks();
-  if (!cine) { drawPopups(); if (pcrViewOn()) pcrCovDraw(); }   // (CAREER back: the COVER UP meter over the players)
+  if (!cine) { drawPopups(); if (pcrViewOn()) pcrCovDraw(); }   // (CAREER: the LOOSE BALL meter over the players)
   if (pt) pt = perfMark('d.tags', pt);
   if (kickAim) drawKickReticle('arc');   // (the kick's arc: over the players and everything else on the field)
   drawHsFreeze();   // (the halftime reel's freeze frame: the man of the play of the half, circled)
@@ -5309,7 +5295,7 @@ function draw() {
   if (coldHud()) return;   // (the cold open's dream: the field and nothing else)
   if (pclipOn()) { ctx.fillStyle = '#16211a'; ctx.fillRect(0, 0, W, TOP_BAR); pclipNote(); return; }
   if (FT.vis || FT.ask || FT.dK || CAMPR || ftFxOn()) ftDraw();
-  PCR_STACK.y = NaN; pcrCardDraw(); pcrWrCardDraw(); pcrCovBtnDraw(); pcrDbCardDraw(); pcrSayDraw(); pcrTutDraw(); pcrRemDraw(); pcrGcDraw();   // (CAREER: the coordinator's call / your route)   // (field tutorial: the prompt, or the defense card)
+  PCR_STACK.y = NaN; pcrCardDraw(); pcrWrCardDraw(); pcrCovBtnDraw(); pcrDbCardDraw(); pcrSayDraw(); pcrTutDraw(); pcrRemDraw();   // (CAREER: the coordinator's call / your route)   // (field tutorial: the prompt, or the defense card)
   if (PCLIP_FADE) pclipFadeDraw();   // (the live picture fades back in after the penalty clip)   // (the play and nothing else, like a reel)
   if (reelOn()) { ctx.fillStyle = '#16211a'; ctx.fillRect(0, 0, W, TOP_BAR); if (hlFront()) { drawPauseIcons(); drawNamesTip(); } return; }   // (the exit door + the names tip sit in the top bar strip, nothing over the play; the halftime reel's announcers are drawn after this, in drawHsClipUI)   // (a reel: the play and nothing else. No scoreboard, buttons, down and distance or text)
   if (rec && rec.replaying && !rec.intro && !rec.rewind && !(hl && hl.mode === 'half') && !cine && !revOn()) {   // (none in a booth review) (the badge waits for the rewind to finish; none on the halftime reel): a torn red paper scrap, and SAVE beside it
@@ -5317,7 +5303,7 @@ function draw() {
     const b = replayBadge();
     menuBtn(b, rec.hl ? (rec.paused ? '❚❚ HIGHLIGHT - PAUSED' : '► HIGHLIGHT') : rec.paused ? '❚❚ REPLAY PAUSED  (space)' : rec.slow ? '► REPLAY  SLOW-MO' : '► REPLAY', IN_GAME_PAPER.red, 17, null, false);
     if (rec.hl && hl && hl.mode === 'half') { /* (the halftime reel: nothing to save) */ }
-    else if (rec.hl && hl) { const mine = hl.mode === 'saved', done = !mine && savedHighlights.includes(hl.list[hl.i]); menuBtn(replaySaveBtn(), mine ? 'DELETE' : done ? 'SAVED ✓' : '★ SAVE', mine ? IN_GAME_PAPER.red : done ? IN_GAME_PAPER.green : IN_GAME_PAPER.yellow, 16, null, mine || !done); }
+    else if (rec.hl && hl && hl.mode !== 'saved') { const done = savedHighlights.includes(hl.list[hl.i]); menuBtn(replaySaveBtn(), done ? 'SAVED ✓' : '★ SAVE', done ? IN_GAME_PAPER.green : IN_GAME_PAPER.yellow, 16, null, !done); }   // (the gallery's tapes: no button)
     else if (!rec.hl) menuBtn(replaySaveBtn(), rec.hlKept || rec.big ? 'SAVED ✓' : '★ SAVE', rec.hlKept || rec.big ? IN_GAME_PAPER.green : IN_GAME_PAPER.yellow, 16, null, !(rec.hlKept || rec.big));   // (a big play is kept on its own: it already reads saved)
     ctx.restore();
   }
@@ -5396,7 +5382,7 @@ function draw() {
   ctx.restore();
   ctx.font = `bold ${Math.round(18 * BB)}px monospace`; ctx.textAlign = 'center'; ctx.textBaseline = 'alphabetic';
   ctx.fillStyle = '#ffd94a'; ctx.strokeStyle = 'rgba(0,0,0,0.75)'; ctx.lineWidth = 4; ctx.lineJoin = 'round';   // (the down and distance: yellow text over the field, outlined so it reads without a bar)
-  const ddTxt = tut ? (state !== 'pre' && tutStep() ? 'TUTORIAL  -  BACKSPACE to reset the play' : 'TUTORIAL') : (puntRetPlay || (state === 'kick' && kick && kick.punt) || (state === 'kickoff' && kickoff && kickoff.punt) || state === 'punt' || (puntRet && puntPlay && !puntPlay.ko)) ? 'PUNT' : kickoffPlay || (state === 'kick' && kick && kick.kickoff) || (puntRet && puntPlay && puntPlay.ko) ? 'KICKOFF' : patMode !== null || patNext ? 'PAT' : `${downAndDistance()}  |  ${spot(los)}`;
+  const ddTxt = tut ? (state !== 'pre' && tutStep() ? 'TUTORIAL  -  BACKSPACE to reset the play' : 'TUTORIAL') : (puntRetPlay || (state === 'kick' && kick && kick.punt) || (state === 'kickoff' && kickoff && kickoff.punt) || state === 'punt' || (puntRet && puntPlay && !puntPlay.ko)) ? 'PUNT' : kickoffPlay || state === 'kickoff' || kickoffNext || (state === 'kick' && kick && kick.kickoff) || (puntRet && puntPlay && puntPlay.ko) ? 'KICKOFF' : patMode !== null || patNext ? 'PAT' : state === 'kick' ? `FIELD GOAL  |  ${spot(los)}` : `${downAndDistance()}  |  ${spot(los)}`;
   ctx.strokeText(ddTxt, W / 2, H - BOT_BAR * 0.33); ctx.fillText(ddTxt, W / 2, H - BOT_BAR * 0.33);
   if (!cine && !inRp && celebPromptHere()) { const t = `${TOUCH ? 'DOUBLE TAP' : 'RIGHT CLICK'}  -  CELEBRATE`; ctx.save(); ctx.fillStyle = '#ffffff'; ctx.strokeText(t, W / 2, H - BOT_BAR - 14); ctx.fillText(t, W / 2, H - BOT_BAR - 14); ctx.restore(); }   // (one of your players has a celebration ready)
   if (pt) pt = perfMark('d.pause', pt);
@@ -5408,14 +5394,10 @@ function draw() {
   if (simUp) { drawSim(); drawBannerLayer(cine); }   // (the halftime banner shows over the plain field, the sim panel hides)
   // the game's over: FINAL with the score, and FINISH GAME, once the last play's replay is rolling
   FINAL_BTN.x = undefined;
-  if (finalReplay() && !paused) {
-    ctx.textAlign = 'center'; ctx.textBaseline = 'alphabetic';
-    ctx.font = 'bold 30px monospace'; ctx.fillStyle = 'rgba(0,0,0,0.55)';
-    ctx.fillRect(W / 2 - 260, TOP_BAR + 40, 520, 46);   // (under the replay controls' tip)
-    ctx.fillStyle = '#ffd94a'; ctx.fillText(`FINAL  ${scoreLine()}`, W / 2, TOP_BAR + 74, 500);
-    FINAL_BTN.x = W / 2 - FINAL_BTN.w / 2; FINAL_BTN.y = H - BOT_BAR - FINAL_BTN.h - 18;
-    ctx.font = 'bold 18px monospace';
-    drawSimButton(FINAL_BTN, true);
+  if (finalReplay() && !paused && !bannerUp()) {   // (waits for a banner over the last play to go)
+    drawFinalNote();
+    FINAL_BTN.x = W / 2 - FINAL_BTN.w / 2; FINAL_BTN.y = H - BOT_BAR - FINAL_BTN.h - FINAL_NOTE.btnUp;   // (clear of the CELEBRATE line under it)
+    ctx.save(); menuBtn(FINAL_BTN, FINAL_BTN.label, IN_GAME_PAPER.red, 18, null, true); ctx.restore();
   }
   if (state === 'pre' && fourthPending && !paused && !aiOff() && ONL.on && !onlIAmOff()) {   // online: the offense decides; the defense sees a small note, no dim (it can still switch men)
     ctx.fillStyle = '#fff'; ctx.strokeStyle = 'rgba(0,0,0,0.7)'; ctx.lineWidth = 4; ctx.textAlign = 'center'; ctx.textBaseline = 'middle'; ctx.font = 'bold 20px monospace';
@@ -5608,7 +5590,7 @@ const KEY_TIP_ROWS = {   // situation -> [desktop rows, touch rows]: [key, a few
   flight: [[['W', 'leap for it'], ['S', 'secure it'], ['A', 'catch and run'], ['D', 'one hand']], [['Swipe up', 'leap for it'], ['Swipe down', 'dive for it'], ['Swipe fwd', 'catch and run']]],
   run: [[['WASD', 'run'], ['Hold A', 'sprint'], ['R', 'spin'], ['Hold Q', 'stiff arm'], ['E', 'hurdle'], ['V', 'dive']], [['Joystick', 'run'], ['SPIN', 'spin'], ['HURDLE', 'leap over'], ['DIVE', 'dive ahead']]],
   loose: [[['WASD', 'get to the ball']], [['Joystick', 'get to the ball']]],
-  defPre: [[['WASD', 'move'], ['E', 'switch man'], ['Q', 'new look']], [['Joystick', 'move'], ['SWITCH', 'switch man']]],
+  defPre: [[['WASD', 'move'], ['E', 'switch man'], ['Q', 'new look'], ['F', 'press / off']], [['Joystick', 'move'], ['SWITCH', 'switch man']]],
   def: [[['WASD', 'chase'], ['E', 'switch man'], ['C', 'big hit'], ['F', 'dive tackle']], [['Joystick', 'chase'], ['SWITCH', 'switch man'], ['HIT STICK', 'big hit'], ['DIVE', 'dive tackle']]],
   defAir: [[['R', 'jump for it'], ['E', 'switch man'], ['C', 'knock it out']], [['JUMP', 'jump for it'], ['SWITCH', 'switch man']]],
   kick: [[['Click', 'power, snap'], ['Click', 'aim and kick']], [['Tap', 'power, snap'], ['Tap', 'aim and kick']]],
@@ -5735,7 +5717,7 @@ const SCOREBOARD = { team: 270, mid: 400, gap: 8, scoreW: 78, qW: 96, ddW: 150, 
 // . on = false: the score changes at once as before.
 const SB_ANIM = { dur: 1.1, pop: 0.16, erase0: 0.12, erase: 0.3, write0: 0.45, write: 0.45, rubs: 2.5, big: 0.28, tilt: -0.1, plus: 26, plusY: 20,
   ghost: 0.28, stale: 250, crumbs: 6, eraser: ['#f27a9a', '#c8516f', '#3d6fb5'], pencil: ['#f2c230', '#b88a12', '#e8c79a', '#333333', '#f27a9a'] };
-const sbDownText = () => puntRetPlay || state === 'punt' || (state === 'kick' && kick && kick.punt) || (state === 'kickoff' && kickoff && kickoff.punt) ? 'PUNT' : kickoffPlay || state === 'kickoff' || kickoffNext || (state === 'kick' && kick && kick.kickoff) || (puntRet && puntPlay && puntPlay.ko) ? 'KICKOFF' : patMode !== null || patNext ? 'EXTRA POINT' : downAndDistance();
+const sbDownText = () => puntRetPlay || state === 'punt' || (state === 'kick' && kick && kick.punt) || (state === 'kickoff' && kickoff && kickoff.punt) ? 'PUNT' : kickoffPlay || state === 'kickoff' || kickoffNext || (state === 'kick' && kick && kick.kickoff) || (puntRet && puntPlay && puntPlay.ko) ? 'KICKOFF' : patMode !== null || patNext ? 'EXTRA POINT' : state === 'kick' ? 'FIELD GOAL' : downAndDistance();
 // the scoreboard is a sprite: drawn once into its own canvas (ctxBake: same code, the main ctx's hooks) and blitted every frame; re-drawn only when
 // something on it changes (sbKey: every value it shows, dark mode, the canvas scale). SB_SPRITE.on = false: drawn live every frame as before.
 const SB_SPRITE = { on: true, pad: 4 };

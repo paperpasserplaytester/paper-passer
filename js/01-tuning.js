@@ -537,8 +537,8 @@ const BLITZ_PT = { yd: 9, depth: 8, base: 0.35, per: 0.55, hideAwr: 0.6, hideK: 
 // stretch (never under easeMin of his pace); look = the drawn life at his spot (07 bwLook: a mugger rocks heel to toe on his toes, a creeper leans in slowly)
 const BLITZ_WALK = { w: { lb: { mug: 3, creep: 4, roll: 0, none: 2, sugar: 2 }, s: { mug: 1, creep: 2, roll: 4, none: 2, sugar: 1 }, cb: { mug: 1, creep: 4, roll: 0, none: 3, sugar: 1 } },
   sharp: { mug: 0.6, creep: 1.4, roll: 1, none: 1.5, sugar: 1.8 }, delay0: 0.25, gap: 0.9, jit: 0.2, creepLate: 1, rollLate: 0.6, speed: [1.6, 3],
-  gapX: { lb: 2, s: 3.5, cb: 2 }, mugX: { lb: 1.2, s: 2, cb: 1.2 }, creepShare: 0.55, rollX: 7, sugarSit: 0.7, backK: 0.6, stopYd: 0.12, easeYd: 0.5, easeMin: 0.2,
-  look: { mugHz: 2.6, mugLean: 0.12, mugBob: 0.9, creepHz: 0.6, creepLean: 0.16, creepSink: 0.7 } };
+  gapX: { lb: 2, s: 3.5, cb: 2 }, mugX: { lb: 1.7, s: 2, cb: 1.7 }, creepShare: 0.55, rollX: 7, sugarSit: 0.7, backK: 0.6, stopYd: 0.12, easeYd: 0.5, easeMin: 0.2,
+  look: { mugHz: 1.1, mugLean: 0.08, mugBob: 0.4, creepHz: 0.6, creepLean: 0.16, creepSink: 0.7 } };
 // the QB calls the blitz BEFORE the snap (qbCallTick in 03): each back-seven man is rolled once, BLITZ_PT.early..late s (QB awareness) after he first shows;
 // a no-tell blitzer is rolled after noneT s (x DCALL.dis.hideRead). A read = BLITZ!, the QB points, the back's art redraws as a pickup and he slides shift yd that way
 const BLITZ_CALL = { noneT: 2.4, shift: 0.5 };
@@ -1126,7 +1126,7 @@ const JUMP_TIMING = { lead: 0.05, window: 0.22, catch: 0.25, pbu: 0.6, contest: 
 // eyes on the ball (receivers on it, DBs playing the ball, anyone leaping for it): the helmet turns to follow it.
 // near = a receiver this many yd from the landing spot watches it too; rate = how fast the head catches up (1/s);
 // up / down = furthest the head tips up / down (rad)
-const LOOK_BALL = { behind: 2, tiltAfter: 0.2, near: 8, rate: 9, up: 1.57, upNear: 0.8, down: 0.05, depth: 0.25, minZ: 12 * S, far: 30 };   // minZ = once the ball is this high nobody looks "down" at it any more: receivers, defenders (within far yd) and the rest of the field watch it, even from behind. depth = how much a ball nearer / farther from the camera tips the head down / up (x its sideline-to-sideline offset)
+const LOOK_BALL = { behind: 2, tiltAfter: 0.2, near: 8, rate: 9, up: 1.57, upNear: 0.8, down: 0.05, depth: 0.25, minZ: 12 * S, far: 30, caught: 0.5, hiZ: 20 * S };   // caught / hiZ = s after a catch and the ball's height over him (a high point) that keep his eyes on it   // minZ = once the ball is this high nobody looks "down" at it any more: receivers, defenders (within far yd) and the rest of the field watch it, even from behind. depth = how much a ball nearer / farther from the camera tips the head down / up (x its sideline-to-sideline offset)
 // over-the-shoulder leap: a WR / DB going up for a ball dropping in from behind him (flight going the way he faces,
 // he's running with it at speed+ yd/s, heading within align (cos) of its line, ball not more than ahead yd out in front)
 // takes it over his shoulder, head turned back, eyes on it all the way into his hands. chance = how often he does
@@ -1140,7 +1140,7 @@ const DIVE_ATTEMPT = 4.5 * YD;
 // carries him on: lands and slides out slide s of his launch speed (at least slideMin yd); air = how long after the grab he's still airborne.
 // window = s before the ball arrives a receiver can lay out (earlier = a slower dive); attempt = extra lay-out range at full speed.
 // Leaps: landing faster than fall yd/s he can go down and slide (fallOdds per yd/s over it, up to fallMax, agility helps), sliding slideK s of his speed
-const DIVE_PACE = { reach: 0.35, slide: 0.22, slideMin: 0.5, air: 0.12, window: 0.5, attempt: 0.3, fall: 6, fallOdds: 0.12, fallMax: 0.75, slideK: 0.25, fallDur: 0.6 };
+const DIVE_PACE = { reach: 0.35, slide: 0.22, slideMin: 0.5, air: 0.12, window: 0.32, attempt: 0.3, fall: 6, fallOdds: 0.12, fallMax: 0.75, slideK: 0.25, fallDur: 0.6 };
 const SIDELINE_ZONE = 1 * YD;     // feet this close to the line make it a sideline catch
 const SIDELINE_REACH = 0.7;       // catch radius multiplier there
 const ONE_HAND_REACH = 0.7 * YD;
@@ -1237,7 +1237,8 @@ const BOBBLE = { p: 0.07, ctcK: 1.6, open: 0.5, cont: 1.8, one: 1.5, dive: 1.4, 
                  size: { base: 0.3, spread: 0.3, cont: 0.2, hit: 0.15, one: 0.15, dive: 0.12, wet: 0.15, open: 0.15, ctc: 0.6 },
                  dur: [0.3, 1.2], drop: 0.4, dropPow: 1.5, hitYd: 0.9, hitV: 3, lateAt: 0.75, liveK: 0.2, secWin: 0.6, fumK: 2.5, punchK: 2,
                  rip: 0.05, ripSize: 0.7, ripYd: 1.1, ripAt: [0.3, 0.65],
-                 pop: { h: 3, hK: 12, x0: 11, xK: 6, z0: 11, up: 0.75 } };
+                 dropLook: 0.6, dropSize: 0.55,   // a plain drop plays the bobble look this long (s) at this size: he reacts to it getting away
+                 pop: { h: 3, hK: 12, x0: 11, xK: 6, z0: 11, up: 0.75, reach: 28, zDive: 2, diveK: 0.6, zJump: 12 } };   // (reach / zDive = the dive's hands (sprite units), diveK = pops x on the turf, zJump = the leap's raised hands over z0)
 // catch looks (looks only): the held ball's path through each look on the same code (h 0 = no bobble: held at x0 / z0, then moved by xd / zd from `down`; ax = bowed forward on the way, sprite units)
 const CATCH3_BALL = {
   mossFront:   { dur: 0.62, bob: 1, down: 0.3, h: 0, x0: 3, xd: 6, z0: 29, zd: -18 },     // locked out overhead, pulled straight down in front of the facemask
@@ -1577,7 +1578,7 @@ const REF = {
   dhold: { past: 5, r: 1, odds: 0.027, tackle: 0.22, slow: [0.3, 0.65], yds: 5 },   // the foul's look (penLook, 05; drawn in drawPlayer's arm chain): s it shows; started by the same roll that can be flagged, before the official reacts
   pre: { jumpV: 5, enc: 0.4, fs: 0.0075, off: 0.006, road: 1.5, jump: 0.6, yds: 5 },   // at the snap (a dice roll): false start / offside odds per snap, road offense x (1 + road x stadium pulse), YL the man lurches across, yards
   // booth review (boothOn): a bad spot only near the sticks (near YL) or a goal-line score with a defender within tdNear yd; never on 4th down
-  spot: { near: 0.8, odds: 0.08, blindK: 3, over: [0.1, 0.45], max: 1.1, tdNear: 1.6, tdOdds: 0.04, tdShort: 0.4, look: 0.12, tdLook: 0.35, tdMargin: 0.6, pylon: 1.2 },   // a touchdown may only be looked at / ruled short when the ball is within tdMargin YL of the goal line, a defender within tdNear yd, and he dives / falls / reaches, is within pylon yd of a sideline, or caught it there (refTdClose)   // odds x blindK when the nearest official is down / screened; over = YL it lands past the line the wrong way; max = biggest error YL; tdShort = YL short of the goal line; look / tdLook = a right call the booth looks at anyway (STANDS)
+  spot: { near: 0.8, odds: 0.04, blindK: 3, over: [0.1, 0.45], max: 1.1, tdNear: 1.6, tdOdds: 0.02, tdShort: 0.4, look: 0.05, tdLook: 0.15, tdMargin: 0.6, pylon: 1.2 },   // a touchdown may only be looked at / ruled short when the ball is within tdMargin YL of the goal line, a defender within tdNear yd, and he dives / falls / reaches, is within pylon yd of a sideline, or caught it there (refTdClose)   // odds x blindK when the nearest official is down / screened; over = YL it lands past the line the wrong way; max = biggest error YL; tdShort = YL short of the goal line; look / tdLook = a right call the booth looks at anyway (STANDS)
   // accept / decline (penChoose, `// --- penalty choice` in 05): s of the referee's call before the choice (announce at annAt, the foul's signal at sigAt); s the CPU takes;
   // expected points = ep0 + epK x yards from the offense's goal, less downK[down-1] x (0.5 + to go / 10); 4th down = best of a field goal (fgV from fgYd on), a punt (punt yd)
   // or going for it (togo <= goYd, costs goCost); safety = -2 - kickV; late in a half (lateS NFL s via lateS()) the leading side wants the clock running: clock points
@@ -1704,7 +1705,8 @@ const ANN_SIT = { lateS: 120, lastS: 10, short: 2, long: 7, blow: 21, comeback: 
   ctx: { odds: 0.35, bigOdds: 0.85, big: ['ctx_lead', 'ctx_gwd', 'ctx_tie', 'ctx_turnLate'], every: ['ctx_sack2', 'ctx_fd3'], longN: 10, one: 1.2, two: 2.4 } };   // context colour after the result: odds, possessions-left cut-offs
 // (ANN.showY = the halftime / pregame cards: the booth's card top, canvas px)
 const ANN_REF = { near: 1.5, goodOdds: 0.35, flagOdds: 0.5, doubt: { d: 0.25, penDpi: 0.45, penOpi: 0.45, penRough: 0.4, penHold: 0.3 }, many: 4 };   // a close correct spot within near YL gets a good-spot line at goodOdds; flag colour odds and doubt share per foul; halftime "lots of flags"
-const ANN = { nameOdds: 0.5, colSpd: 4, raceYd: 15, raceGap: 3, lastYd: 10, bannerY: 82,   // nameOdds = share of lines that use the man's name; colSpd = yd/s two defenders close at to be a collision; raceYd / lastYd = yd past the line for a footrace / last-man call, raceGap = yd a chaser trails within; bannerY = px under the top bar the box drops to while a banner is up
+const ANN = { sackQuick: 1.8, sackRush: 6, sackLong: 3.6,   // sack calls: s after the snap / rushers for the blitz lines, s (4 rushers or fewer) for the coverage-sack lines
+  nameOdds: 0.5, colSpd: 4, raceYd: 15, raceGap: 3, lastYd: 10, bannerY: 82,   // nameOdds = share of lines that use the man's name; colSpd = yd/s two defenders close at to be a collision; raceYd / lastYd = yd past the line for a footrace / last-man call, raceGap = yd a chaser trails within; bannerY = px under the top bar the box drops to while a banner is up
   sit: ANN_SIT, ref: ANN_REF, showY: 610, cps: 19, gap: 0.8, hold: 2.8, fade: 0.45, holdMax: 4.2, maxQ: 2, cutPri: 5, recent: 24, minLines: 12, slide: 0.32, pop: 0.22,   // (cps = letters a second; cutPri = a line still being written is only cut by a call this big (ANN.crazy level), smaller ones queue behind it or drop)
   colorOdds: { 0: 0.15, 1: 0.3, 2: 0.55, 3: 0.75 }, crazy: 5, longTd: 50, deepYd: 25,
   pad: 8, midPad: 10, pvpGap: 10, touchY: 34, card: 64, face: 21, size: 17, bigSize: 22, maxW: 300, shake: 1.6,   // (midPad: top-middle spot under the scoreboard while the key tips are up)
@@ -2776,7 +2778,7 @@ const AI_STEM = { open: 3.6, minYd: 1, awr: 0.12 };   // awr = how much each awa
 // a poor one hurts less, plus flat x (m - 1) steps (so an average man moves too). The PLAYER's men read youAwr, the CPU's cpuAwr.
 const A5_DIFF = { attrs: { awr: 1, bal: 1, cov: 1 }, flat: 1 };
 // difficulty hooks' sizes (sliders): rushMvSec = s a CPU rusher's shed comes sooner per +100% CPU PASS RUSH MOVES; retCov = cover speed x (PLAYER / CPU RETURNS)^-retCov
-const DIFF_HOOK = { rushMvSec: 1.5, retCov: 0.35 };
+const DIFF_HOOK = { rushMvSec: 1.5, retCov: 0.35, cpuRushSec: 0.2 };   // cpuRushSec = s sooner every CPU rusher's move wins on your dropback
 function diffMineP(p) { try { return !!p && (p.team === 'off') !== aiOff(); } catch (e) { return !!p && p.team === 'off'; } }   // (one of the PLAYER's men on the field right now)
 const diffRetCov = c => { try { return Math.pow(diffX(diffMineP(c) ? 'youRet' : 'cpuRet'), -DIFF_HOOK.retCov); } catch (e) { return 1; } };   // (cover speed vs this returner)
 function diffAwrZ(p, z) {
@@ -2886,7 +2888,7 @@ function stadiumShake() {
   if (!pvpOn() && !aiOff() && roadOff() && !indoorOn() && !(rec && rec.replaying) && (state === 'pre' || state === 'drop' || state === 'pocket')) {
     const l = pulseLive(); if (l > PULSE.shakeFrom) s = PULSE.shake * (l - PULSE.shakeFrom) / (1 - PULSE.shakeFrom);
   }
-  if (state === 'kick' && kick && kick.nv && (kick.phase === 'power' || kick.phase === 'aim' || kick.phase === 'snap')) s = Math.max(s, ICE.shake * kick.nv / kickPoise(rb));
+  if (state === 'kick' && kick && kick.nv && (kick.phase === 'power' || kick.phase === 'aim' || kick.phase === 'set' || kick.phase === 'snap')) s = Math.max(s, ICE.shake * kick.nv / kickPoise(rb));
   return s;
 }
 // --- icing / big kicks: your late field goal or PAT that ties or wins it (any kick in overtime) is a big kick: the screen shakes and,

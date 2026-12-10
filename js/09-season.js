@@ -1588,7 +1588,7 @@ function offLeague() {
       if (!exp) continue;
       if (k === me && p.walk && contractsOn()) { delete p.walk; faRelease(p, me); vacate(me, p); continue; }   // (PLAYER DEALS > LET HIM WALK)
       if (k === me) { delete p.walk; p.ask = askOf(p); OFF.expiring.push(p); continue; }
-      if (p.me) { pcrDealOpen(); continue; }   // (a CAREER player's own deal: NEGOTIATE on the career home)
+      if (p.me) { pcrOffUp(); continue; }   // (a CAREER player's own deal: the offseason chain's CONTRACT step)
       const ask = askOf(p), fo = foSkill(k);
       ask.salary = Math.round(ask.salary * (1 + MGMT.pay * (0.5 - fo) * 2) * 10) / 10;   // (a poor front office pays too much, a good one less)
       const odds = OFFSEASON.resign[Math.max(1, Math.min(5, Math.round(p.stars)))] * (p.age >= 32 ? 0.7 : 1) * (p.stars <= 2.5 ? Math.max(0.2, 1 + MGMT.extend * (0.5 - fo)) : 1);   // (and keeps bad players; a good one lets them go)
@@ -1628,7 +1628,7 @@ function genFreeAgent(group) {
   return p;
 }
 // the offseason runs from the main franchise screen: the green button there is the next stage (OFF.stage 'resign' -> 'fa'); each stage's NEXT comes back home
-function offAfterPb() { offLeague(); OFF.rs.page = 0; OFF.stage = OFF.expiring.length ? 'resign' : 'fa'; results.screen = homeScr(); }   // (the Paper Bowl's NEXT: home, with RE-SIGN or FREE AGENCY waiting)
+function offAfterPb() { offLeague(); OFF.rs.page = 0; OFF.stage = OFF.expiring.length ? 'resign' : 'fa'; results.screen = homeScr(); if (pcrOn()) { pcrOffStart(); pcrOffCard(1); } }   // (the Paper Bowl's NEXT: home, with RE-SIGN or FREE AGENCY waiting; a CAREER: its chain's OFFERS card)
 const offHomeStage = () => OFF && OFF.stage ? (OFF.stage === 'resign' && OFF.expiring.length ? 'resign' : 'fa') : null;
 function offHomeNext() {
   const st = offHomeStage();
@@ -2038,7 +2038,7 @@ function faSign(p) {
   FA_POOL.splice(FA_POOL.indexOf(p), 1);
   LEAGUE.coins -= signCost(p); p.newWk = 2;
   if (OFF && OFF.fa) OFF.fa.sel = null; moveMood(p, 1); recalcTeamStars();
-  postWire('sign', p, me); cardShowAdd(p, me, 'SIGNED');
+  postWire('sign', p, me); cardShowAdd(p, me, 'SIGNED'); pcrBatNew(p, me);
   autosaveSoon();
 }
 // signing a free agent costs credits: 3 for a 1-star up to 25 for a 5-star
@@ -2503,7 +2503,8 @@ function draftFinish() {
   if (pcrOn()) pcrDraftNews();
   const lines = pcrOn() ? ['Your team made its picks.'] : D.mine.length ? D.mine.slice(0, 8).map(p => `${p.name} (${p.tag}, ${p.stars} stars)`) : ['You made no picks.'];
   if (LEAGUE.carry.length) lines.push(`Picks carried to next year: ${LEAGUE.carry.map(r => 'round ' + r).join(', ')}.`);
-  offPopShow({ title: `DRAFT OVER: ${D.label} CLASS`, lines, btns: [{ label: 'OK', on: () => { dTip('end'); offFinishFA(); autosaveSoon(); } }] });   // (the draft is in: autosave)
+  const fin = () => { offFinishFA(); autosaveSoon(); };
+  offPopShow({ title: `DRAFT OVER: ${D.label} CLASS`, lines, btns: [{ label: 'OK', on: () => { dTip('end'); if (pcrOn()) pcrOffAnswer(fin); else fin(); } }] });   // (the draft is in: autosave; a CAREER: his requests' answer first)
 }
 const DRAFT_SCOUT_BTN = { x: 660, y: 618, w: 230, h: 62 }, DRAFT_PICK_BTN = { x: 910, y: 618, w: 250, h: 62 };
 // the board: where a round's slots sit (8 across), px between cells, the team band's height, s a new pick takes to pop in
@@ -3178,7 +3179,7 @@ function aiPickups(me, odds, perTeam) {
       if (!aiCanPay(k, p, out ? payOf(out) : 0)) continue;   // (keeps cap back for its empty starting slots)
       if (out && !(out.stars >= SHOP.stars && !tradeClosed() && aiCapTrade(me, k, out))) { R.splice(R.indexOf(out), 1); if (!out.rookie) faRelease(out, k); }   // (traded if anyone wants him, else let go)
       foDeal(k, p, p); R.splice(depthAt(R, p), 0, p); p.signed = true; delete p.from; cnt[k] = (cnt[k] || 0) + 1;
-      FA_POOL.splice(FA_POOL.indexOf(p), 1); if (p.stars >= 3) postWire('sign', p, k);
+      FA_POOL.splice(FA_POOL.indexOf(p), 1); if (p.stars >= 3) postWire('sign', p, k); pcrBatNew(p, k);   // (a Career's team signing at his spot)
       break;
     }
   }
@@ -3677,7 +3678,8 @@ function offFinishFA() {
     { name: 'AROUND THE LEAGUE', lines: lg.length ? ['Stars who retired around the league.'] : ['No stars retired.'], cards: lg.map(r => ({ p: r.p, team: r.k, sub: `${r.k}  RETIRED`, retire: true })) },
     { name: 'LEAGUE TRADES', lines: swaps.length ? swaps.flatMap(t => wrapLines(t, 90)) : ['No big trades.'], cards: tcards }];
   dlPhysShow();   // (player decline: the PHYSICALS clipboard, before the new-season list)
-  catPopShow({ title: `NEW SEASON  ${nflYear()}`, cats, noOpen: true, done: () => { if (firstOff && !capBlocked()) offFinish(season.team); else { results.screen = 'offers'; offTip('offers'); } } });
+  catPopShow({ title: `NEW SEASON  ${nflYear()}`, cats, noOpen: true, done: () => { if (pcrOn()) { aiCapFixTeam('', season.team); offFinish(season.team); pcr.off = null; pcrHomeIn(); return; }   // (a CAREER: his own team's new season, never the head coach's job offers; its front office makes the cap fit)
+    if (firstOff && !capBlocked()) offFinish(season.team); else { results.screen = 'offers'; offTip('offers'); } } });
 }
 function offFinish(team) {
   if (team !== season.team) {

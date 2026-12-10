@@ -518,7 +518,7 @@ function ftSlowOk() {
 function ftSlowK() { const ps = PCR_TUT.slo; if (ps > 0) return 1 - (1 - CAMP.slowK) * ps * ps * (3 - 2 * ps); if (CAMPR && campLive()) return 1 - (1 - CAMP.slowK) * (CAMPR.slo || 0); const e = FT.slowE || 0; return e <= 0 ? 1 : 1 - (1 - CAMP.slowK) * e * e * (3 - 2 * e); }   // (one held slow for camps and games: CAMP.slowK, eased in / out over FIELD_TUT.slowS while a new live lesson is open, FT.slowOn)
 function ftCampPass() { if (pcrTutPass()) return true; if (!CAMPR || !campLive() || aiOff()) return false; const R = CAMP_REP[CAMPR.id]; return !!R && (R.set === 'pass' || R.set === 'catch'); }   // (A4: a camp rep that needs a throw to its man)
 function ftRangeK() { return ftCampPass() ? CAMP.rangeK : 1; }   // (A4: read in maxThrow)
-function ftAccK() { if (ftCampPass()) return CAMP.accK; return ftOn() && LEAGUE.ft.g === 1 && LEAGUE.ft.drive === 1 && !aiOff() ? FIELD_TUT.accK : 1; }   // (drive 1 of the first game: a quiet accuracy help, never shown)
+function ftAccK() { if (pcrTutLive()) return 0; if (ftCampPass()) return CAMP.accK; return ftOn() && LEAGUE.ft.g === 1 && LEAGUE.ft.drive === 1 && !aiOff() ? FIELD_TUT.accK : 1; }   // (drive 1 of the first game: a quiet accuracy help, never shown)
 function ftRunHead() { const F = LEAGUE.ft; for (let i = 0; i < FT_RUN.length; i++) if (ftLeft(FT_RUN[i]) && !campAhead(FT_RUN[i])) return i < 2 || F.drive >= 2 || F.g > 1 ? FT_RUN[i] : null; return null; }
 function ftDefHead() {   // (A6: one defense lesson a play, FIELD_TUT.defGap plays between two, the hit stick after his first tackle, the safety lesson on a later defensive drive)
   const F = LEAGUE.ft; if (F.def == null || SETTINGS.simDefense || !aiOff()) return null;
@@ -903,7 +903,7 @@ function ftGameEnd() {   // (after endGame) the first game is over: SIM opens, t
 // (no state, nothing new on the heap); ghostTick = when it plays: GHOST.loops loops, stops on any input (GD.inT, window capture listeners) or the snap, never in replays / online / the cold open.
 // Field tutorial: ftShow opens it for a new lesson at 'pre' (FT.dmId / FT.dmT0; never for a learned one), ftMiss queues one more (dmT0 -1 = start at the next 'pre'). Old tutorial: drawTutorial (TUTX).
 const GHOST_DEMOS = { throw: 'pass', pass: 'pass', bullet: 'bullet', run: 'run', juke: 'juke', jab: 'juke', spin: 'spin', hurdle: 'hurdle', truck: 'truck', stiff: 'stiff', dive: 'dive',
-  jump: 'high', jumpcatch: 'high', one: 'button', onehand: 'high', low: 'low', divecatch: 'low', aud: 'button', hot: 'button', to: 'button', d1: 'switch', dswitch: 'switch', rush: 'rush', dblitz: 'rush' };
+  jump: 'high', jumpcatch: 'high', one: 'button', onehand: 'high', low: 'low', divecatch: 'low', aud: 'button', hot: 'button', to: 'button', d1: 'switch', dswitch: 'switch', rush: 'rush', dblitz: 'rush', qscram: 'scram' };
 const GD = { inT: 0, why: '', n: 0, ms: 0, z: 1, x: 0, y: 0, ax: 0, ay: 0, bx: 0, by: 0 };   // (inT = last input; why / n / ms = the console check's readout; the rest = this paint's scratch)
 const GH_DASH = [6, 5], GH_DOT = [2, 6], GH_NONE = [], GH_SND = { ms: 300, fade: 120 };
 const ghostIn = () => { GD.inT = uiNow(); };
@@ -967,6 +967,13 @@ function ghostDraw(id, t) {   // one frame of the demo (screen space, world spot
       const e = Math.min(1, Math.max(0, (u - 0.2) / 0.5));
       if (e > 0) { ctx.beginPath(); ctx.moveTo(qx, qy); const k1 = Math.min(1, e * 2); ctx.lineTo(qx + (bx - qx) * k1, qy + (by - qy) * k1); let tx = qx + (bx - qx) * k1, ty = qy + (by - qy) * k1;
         if (e > 0.5) { const k2 = (e - 0.5) * 2; tx = bx + (ex - bx) * k2; ty = by + (ey - by) * k2; ctx.lineTo(tx, ty); } ctx.stroke(); if (e > 0.5) ghHead(bx, by, tx, ty); }
+    } else if (kind === 'scram') {   // (the QB's way out: drag behind him, then away from the rusher and past the line)
+      const E = dl[0], sd = E ? (Math.sign(qb.y - E.y) || 1) : 1;
+      ghP(qb.x, qb.y); const qx = GD.x, qy = GD.y; ghP(qb.x - 2.5 * YL, qb.y); const hx = GD.x, hy = GD.y; ghP(los + 4 * YL, qb.y + sd * 3 * YD); const ex = GD.x, ey = GD.y;
+      const a = Math.min(1, u / 0.3), e = Math.min(1, Math.max(0, (u - 0.3) / 0.45));
+      if (u < 0.12) ghRing(qx, qy, 6 + u * 160);
+      if (u < 0.8) ghHand(qx + (hx - qx) * a, qy + (hy - qy) * a, u > 0.05 && u < 0.75);
+      if (e > 0) { ctx.beginPath(); ctx.moveTo(qx, qy); const tx = qx + (ex - qx) * e, ty = qy + (ey - qy) * e; ctx.lineTo(tx, ty); ctx.stroke(); ghHead(qx, qy, tx, ty); }
     } else if (kind === 'switch' || kind === 'rush') {
       if (kind === 'switch') { const i = Math.floor(u * 4) % 4, d = i === 0 ? cbT : i === 1 ? lbM : i === 2 ? sT : cbB; if (!d) return; ghP(d.x, d.y); ctx.setLineDash(GH_NONE); ghRing(GD.x, GD.y, 16 * GD.z * 1.4 + 4 * Math.sin(u * 25)); }
       else { const d = dl[1] || dl[0]; if (!d) return; ghP(d.x, d.y); const x0 = GD.x, y0 = GD.y; ghP(los - 1.5 * YL, d.y + 0.6 * YD); const e = Math.min(1, u / 0.6), x1 = x0 + (GD.x - x0) * e, y1 = y0 + (GD.y - y0) * e;
@@ -2049,7 +2056,7 @@ function startCrumple(rect, hi = false, rev = null) {   // (rev = an offPop card
   if (gl) for (const v of pts) { if (gl === 'h') { v.tu = (v.sx - R.x) / R.w; v.tv = (v.sy - R.y) / R.h; } else { v.tu = (v.sx + PAD) / DW; v.tv = v.sy / H; } }   // (texture spots: the whole canvas, or just R's copy)
   crumple = { hiPend: hi, R, cx0: R.x + R.w / 2, cy0: R.y + R.h / 2, t0: performance.now(), made: performance.now(), seen: false, pts, tris: T, P: pts.map(() => [0, 0]), spin: (r() < 0.5 ? -1 : 1) * (4 + 3 * r()), dir: r() < 0.5 ? -1 : 1,
     gl, glB: (gl === 'h' || rev && gl) && brightOn() ? brightK() : 1, painted: false, go: false, rev, whole: !rect };   // (gl: drawn by the overlay; glB = brightness the shader puts back on an un-brightened copy; painted / go ='s still first frame, see cglTick)
-  paperSfx();
+  if (rev) uncrumpleSfx(); else paperSfx();   // (a card opening from its ball: the page smoothed back out)
 }
 // a short crinkle: filtered noise bursts
 // when the other animations on the page are done (ms clock; 0 = nothing): earned credits / XP in the air (coinFly), a bought roster spot (rosterView.buy)
@@ -2389,9 +2396,9 @@ const tapSnap = p => tapSnapIn(p, UI_BTNS, UI_MODAL && UI_MODAL.now ? UI_MODAL.i
 const menuScr = () => !!((results && !hlFront()) || settingsOpen || slotUI || paused || showKeys);
 const menuTouch = p => menuScr() || overUiBtn(p);
 function tapEnd(why) { if (!tapHold) return; tapHold = null; if (why !== 'pointerup') perfNote('tapLost ' + why); }   // (every end path; one that isn't its own pointerup is noted, like stickLost)
-function sendMouse(type, pt, target) {
+function sendMouse(type, pt, target, pid = 1) {   // (pid: the online guest's replayed pointer has its own id, ONL_GPID, never the host's real mouse's 1)
   const r = layRect(canvas), cx = r.left + (pt.x + PAD) * r.width / (W + 2 * PAD), cy = r.top + pt.y * r.height / H;
-  const o = { pointerType: 'mouse', pointerId: 1, button: 0, buttons: type === 'pointerup' ? 0 : 1, bubbles: true, cancelable: true };
+  const o = { pointerType: 'mouse', pointerId: pid, button: 0, buttons: type === 'pointerup' ? 0 : 1, bubbles: true, cancelable: true };
   const rot = document.documentElement.classList.contains('rot');   // (layPt's inverse: layout point -> client point)
   target.dispatchEvent(new PointerEvent(type, { ...o, clientX: rot ? innerWidth - cy : cx, clientY: rot ? cx + ROT_T : cy }));
 }
@@ -2458,10 +2465,9 @@ canvas.addEventListener('pointerdown', e => {
   if (PDR && PDR.note && !paused && !results) { if (e.button === 0) pdrNoteDown(e, pointerPos(e)); return; }   // (a Career drill's sticky note: GOT IT, nothing else)
   if (!paused && !results && e.button === 0 && pcrNoteDown(e, pointerPos(e))) return;   // (a Career note's NEXT / SKIP)
   if (HT && !hl) { if (e.button === 0) hsNext(); return; }   // (a halftime card: a click = NEXT; skipping is a hold: HSK)
-  if (e.button === 0 && !paused && !showKeys && (!results || hlFront()) && !hlDel && !ONL.fromGuest && tipClick(pointerPos(e))) { pressAt = 0; replayLeft = null; return; }   // (the tips first, before snaps / aims / clip skips / the replay's slow-motion hold)
+  if (e.button === 0 && !paused && !showKeys && (!results || hlFront()) && !ONL.fromGuest && tipClick(pointerPos(e))) { pressAt = 0; replayLeft = null; return; }   // (the tips first, before snaps / aims / clip skips / the replay's slow-motion hold)
   if (hlFront()) {   // watching the highlights: the bar's buttons, else the replay's own mouse controls (hold = slow motion, right-drag = look around)
     const p = pointerPos(e);
-    if (hlDel) { if (e.button === 0) hlDelClick(p); return; }   // (the delete card is up)
     if (e.button === 0 && inBtn(p, PAUSE_BTN)) { hlExit(); return; }   // (the exit door where the pause button was)
     if (e.button === 0) { if (hl.mode === 'half') { if (hlBarHit(p)) hlClick(p); else hsClip(1); return; } if (tipClick(p)) return; if (hlBarHit(p)) hlClick(p); else { pressAt = performance.now(); replayLeft = { sx: p.x, sy: p.y, moved: false }; } }
     else if (e.button === 2) { replayDrag = { sx: p.x, sy: p.y, px: replayPan.x, py: replayPan.y, moved: false }; canvas.setPointerCapture(e.pointerId); }
@@ -2521,6 +2527,7 @@ canvas.addEventListener('pointerdown', e => {
     if (results.screen === 'jobs') { if (e.button === 0) jobsClick(pointerPos(e)); return; }
     if (results.screen === 'records') { if (e.button === 0) recClick(pointerPos(e)); return; }
     if (results.screen === 'ach') { if (e.button === 0) achClick(pointerPos(e)); return; }
+    if (results.screen === 'gallery') { if (e.button === 0) galClick(pointerPos(e)); return; }   // (// --- gallery)
     if (results.screen === 'workshop') { if (e.button === 0) wsdDown(pointerPos(e)); return; }   // (// --- workshop desk)
     if (results.screen === 'league') { if (e.button === 0) lgvClick(pointerPos(e)); return; }
     if (results.screen === 'chof') { if (e.button === 0) chofClick(pointerPos(e)); return; }
@@ -2543,7 +2550,10 @@ canvas.addEventListener('pointerdown', e => {
     if (e.button === 0 && inBtn(pointerPos(e), nextBtn())) advanceResults();
     return;
   }
-  if (e.button === 0 && finalReplay() && !paused && btnHit(pointerPos(e), FINAL_BTN)) { finishLive(); return; }   // (the game's over: FINISH GAME first, before a celebration skip / tip / replay can take the press)
+  // gf: the online guest's press on the FIELD, replayed here at its world spot (onlGuestPtr). It never hits one of this screen's buttons: the guest's own screen
+  // said it was not on a button (its button presses come as screen spots / ids), and this screen's buttons sit elsewhere on the field
+  const gf = !!(ONL.fromGuest && ONL.gFld);
+  if (e.button === 0 && !gf && finalReplay() && !paused && btnHit(pointerPos(e), FINAL_BTN)) { finishLive(); return; }   // (the game's over: FINISH GAME first, before a celebration skip / tip / replay can take the press)
   celebSkip();   // (any tap ends a celebration; the tap still does whatever else it does)
   if (injuryShowing() && !paused && !showKeys && !overPauseButton(pointerPos(e))) { if (e.button === 0) injuryClick(pointerPos(e)); return; }   // the injury timeout
   if (FT.ask) { if (e.button === 0) ftAskClick(pointerPos(e)); return; }   // (field tutorial: the defense card)
@@ -2568,8 +2578,9 @@ canvas.addEventListener('pointerdown', e => {
     return;
   }
   if (e.button === 0 && pauseClosing()) return;   // (the sheet is sliding back up: nothing to click)
-  if (e.button === 0 && overPauseButton(pointerPos(e))) { if (noPause()) return; if (paused) pauseResume(); else { paused = true; resetAsk = false; pauseGoals = false; aim = null; } return; }
-  if (e.button === 0 && pauseGearOn() && btnHit(pointerPos(e), PAUSE_GEAR, PAUSE_PAD)) { settingsOpen = true; return; }   // (the gear beside the pause icon)
+  if (e.button === 0 && !gf && overPauseButton(pointerPos(e))) { if (noPause()) return; if (paused) pauseResume(); else { paused = true; resetAsk = false; pauseGoals = false; aim = null; } return; }
+  if (e.button === 0 && !gf && pcrRrqClick(pointerPos(e))) return;   // (a Career receiver's route moves ? / card, beside the gear)
+  if (e.button === 0 && !gf && pauseGearOn() && btnHit(pointerPos(e), PAUSE_GEAR, PAUSE_PAD)) { settingsOpen = true; return; }   // (the gear beside the pause icon)
   if (paused) {
     const p = pointerPos(e), hit = b => p.x >= b.x && p.x <= b.x + b.w && p.y >= b.y && p.y <= b.y + b.h;
     if (pauseSim && state !== 'sim' && !tut) {   // the sim screen
@@ -2588,24 +2599,24 @@ canvas.addEventListener('pointerdown', e => {
     else if (e.button === 0 && (pmItems().includes('reset') || pmResetOn()) && hit(pmResetRect())) { if (tut) { endTutorial(); paused = false; } else resetAsk = true; }
     else if (e.button === 0 && state !== 'sim' && !tut && hit(pmRect('sim')) && simAnyOK()) pauseSim = true;
     else if (e.button === 0 && pmItems().includes('dc') && hit(pmRect('dc'))) { if (rec && rec.replaying) endReplay(); if (dcWhich()) dcOpen(); }   // (DEPTH CHART: before the snap only)
-    else if (e.button === 0 && !tut && hit(leaveBtn()) && leaveOK()) resetAsk = 'leave';
+    else if (e.button === 0 && !tut && hit(leaveBtn()) && leaveOK()) { if (game.over && !results && !pracLive() && !pcrCol) finishLive(); else resetAsk = 'leave'; }   // (after the final whistle LEAVE GAME = FINISH GAME: nothing is left to leave)
     return;
   }
-  if (rec && rec.replaying && e.button === 0 && !finalReplay() && !halfShown()) { const p = pointerPos(e); if (tipClick(p)) { pressAt = 0; replayLeft = null; return; } pressAt = performance.now(); replayLeft = { sx: p.x, sy: p.y, moved: false }; return; }
+  if (rec && rec.replaying && e.button === 0 && !finalReplay() && !halfShown()) { const p = pointerPos(e); if (!gf && tipClick(p)) { pressAt = 0; replayLeft = null; return; } pressAt = performance.now(); replayLeft = { sx: p.x, sy: p.y, moved: false }; return; }
   if (e.button === 2 && celebGo(e)) return;   // (one of your players has a celebration waiting: a RIGHT click starts it)
   if (e.pointerType === 'touch' && e.button === 0) {   // (on a phone: a double tap)
     const now = performance.now(), dbl = now - celebTapAt < CELEB_DBL_TAP;
     celebTapAt = dbl ? 0 : now;
     if (dbl && celebGo(e)) return;
   }
-  if (e.button === 0 && !paused && !showKeys && tipClick(pointerPos(e))) return;   // (the names / star tips toggle with a click)
-  if (halfShown()) { if (e.button === 0 && inBtn(pointerPos(e), HALF_OK_BTN)) halfOK(); return; }   // halftime: only OK moves on
-  if (halfHold && !(rec && rec.replaying)) { if (e.button === 0 && replayBtnShowing() && inBtn(pointerPos(e), REPLAY_BTN) && replayBtnOn() && playSettled() && !bannerUp()) { startReplay(); rec.fromClick = true; } else if (e.button === 0 && state === 'done' && !(rec && (rec.replaying || rec.rewind)) && playSettled() && !bannerUp()) halfGo = true; return; }   // (the card isn't up yet: the play is still settling, or a replay is playing)
-  if (e.button === 0 && patSwitch() && inBtn(pointerPos(e), PAT_SWITCH_BTN)) { patSwitchClick(); return; }
-  if (e.button === 0 && preKickClick(pointerPos(e))) return;   // (the pre-snap FIELD GOAL / PUNT / GO FOR IT buttons, bottom right)
+  if (e.button === 0 && !gf && !paused && !showKeys && tipClick(pointerPos(e))) return;   // (the names / star tips toggle with a click)
+  if (halfShown()) { if (e.button === 0 && !gf && inBtn(pointerPos(e), HALF_OK_BTN)) halfOK(); return; }   // halftime: only OK moves on
+  if (halfHold && !(rec && rec.replaying)) { if (e.button === 0 && !gf && replayBtnShowing() && inBtn(pointerPos(e), REPLAY_BTN) && replayBtnOn() && playSettled() && !bannerUp()) { startReplay(); rec.fromClick = true; } else if (e.button === 0 && state === 'done' && !(rec && (rec.replaying || rec.rewind)) && playSettled() && !bannerUp()) halfGo = true; return; }   // (the card isn't up yet: the play is still settling, or a replay is playing)
+  if (e.button === 0 && !gf && patSwitch() && inBtn(pointerPos(e), PAT_SWITCH_BTN)) { patSwitchClick(); return; }
+  if (e.button === 0 && !gf && preKickClick(pointerPos(e))) return;   // (the pre-snap FIELD GOAL / PUNT / GO FOR IT buttons, bottom right)
   if (((state === 'pre' && fourthPending) || patMode === 'choose') && e.button === 0 && !(rec && rec.replaying) && dimMine(e)) {   // (the decision dim is up: FIRST, before any on-field picker, and it swallows the chooser's click hit or miss; the side without the ball still picks its men)
     const p = pointerPos(e);
-    const hit = decisionButtons().find(b => inBtn(p, b));
+    const hit = gf ? null : decisionButtons().find(b => inBtn(p, b));
     if (hit && (hit.id === 'punt' || hit.id === 'fg') && preKickLive()) { fourthPending = false; preKickDo(hit.id); }   // (the kick unit comes on with GO FOR IT left in the corner)
     else if (hit && hit.id === 'punt') { if (simSTOn()) doPunt(); else startMyPunt(); }   // (SIM SPECIAL TEAMS: the punt is simulated)
     else if (hit && hit.id === 'fg') startFieldGoal();
@@ -2614,7 +2625,7 @@ canvas.addEventListener('pointerdown', e => {
     else if (hit) fourthPending = false;
     return;
   }
-  if (pvpDef() && e.button === 0 && state === 'pre' && !(rec && rec.replaying) && !fourthPending && (inBtn(pointerPos(e), pvpAud().off) || inBtn(pointerPos(e), pvpAud().def))) {   // (two players: each side's audible button)
+  if (pvpDef() && e.button === 0 && !gf && state === 'pre' && !(rec && rec.replaying) && !fourthPending && (inBtn(pointerPos(e), pvpAud().off) || inBtn(pointerPos(e), pvpAud().def))) {   // (two players: each side's audible button)
     if (inBtn(pointerPos(e), pvpAud().def)) defAudible(); else audible();
     return;
   }
@@ -2628,7 +2639,7 @@ canvas.addEventListener('pointerdown', e => {
     if (best && Math.hypot(best.x - w.x, best.y - w.y) < 2.5 * YD && !(state === 'pre' && (inCircle(p, qb) || clickedRB(p))) && !pcrDbOn()) { if (udFlight) udFlight.manual = true; pickUd(best); return; }
   }
   if (state === 'kickoff' && kick && kick.userKo && e.button === 0) {   // (your mirrored kick: the reticle, KICK button)
-    if (reticleOn()) { const p = pointerPos(e); if (inBtn(p, KICK_GO_BTN)) kickClick(); else if (patSwitch() && inBtn(p, PAT_SWITCH_BTN)) patSwitchClick(); else placeKickTarget(p); }
+    if (reticleOn()) { const p = pointerPos(e); if (!gf && inBtn(p, KICK_GO_BTN)) kickClick(); else if (!gf && patSwitch() && inBtn(p, PAT_SWITCH_BTN)) patSwitchClick(); else placeKickTarget(p); }
     else kickClick();
     return;
   }
@@ -2637,17 +2648,17 @@ canvas.addEventListener('pointerdown', e => {
     if (e.button === 0) { if (pcrDbDown(e, pointerPos(e))) return; if (state === 'pre' && !tut && !campLive() && inBtn(pointerPos(e), AUDIBLE_BTN) && !pcrDbOn()) defAudible(); else defClick(pointerPos(e)); }   // (pcrDbDown: a CAREER defensive back's taps / swipes)
     return;
   }   // (their offense is the computer's: a click picks your defender)
-  if (e.button === 0 && pcrCovDown(e, pointerPos(e))) return;   // (CAREER back: the COVER UP button while its meter is up)
+  if (e.button === 0 && pcrCovDown(e, pointerPos(e))) return;   // (CAREER: the LOOSE BALL button while its meter is up)
   if (pcrWrAny() && (state === 'pre' || PCR_LIVE.has(state)) && e.button === 0 && pcrWrDown(e, pointerPos(e))) return;   // (CAREER receiver: a tap = E, CALL FOR IT, your route; acted on at its release)
   if (state === 'done' && game && game.penQ && !(rec && rec.replaying)) { if (e.button === 0) penClick(pointerPos(e)); return; }   // (the accept / decline card, nothing else until it's settled)
-  if (e.button === 0 && iceOpen() && inBtn(pointerPos(e), pvpTO().def)) { iceKick(false); return; }   // (two players: the defense ices the kicker)
+  if (e.button === 0 && !gf && iceOpen() && inBtn(pointerPos(e), pvpTO().def)) { iceKick(false); return; }   // (two players: the defense ices the kicker)
   if ((state === 'kick' || (state === 'kickoff' && kick && kick.userKo)) && e.button === 0) { kickClick(); return; }
-  if (e.button === 0 && replayBtnShowing() && inBtn(pointerPos(e), REPLAY_BTN)) { if (replayBtnOn() && playSettled()) { startReplay(); rec.fromClick = true; replayTipArm(); } return; }
-  if (e.button === 0 && pvpOn() && (state === 'pre' || state === 'done') && !(rec && rec.replaying) && (inBtn(pointerPos(e), pvpTO().off) || inBtn(pointerPos(e), pvpTO().def))) {
+  if (e.button === 0 && !gf && replayBtnShowing() && inBtn(pointerPos(e), REPLAY_BTN)) { if (replayBtnOn() && playSettled()) { startReplay(); rec.fromClick = true; replayTipArm(); } return; }
+  if (e.button === 0 && !gf && pvpOn() && (state === 'pre' || state === 'done') && !(rec && rec.replaying) && (inBtn(pointerPos(e), pvpTO().off) || inBtn(pointerPos(e), pvpTO().def))) {
     callTimeout(false, inBtn(pointerPos(e), pvpTO().def));
     return;
   }
-  if (e.button === 0 && !pvpOn() && (!tut || (tutStep() && tutStep().id === 'timeout')) && (state === 'pre' || state === 'done') && !(rec && rec.replaying) && inBtn(pointerPos(e), TIMEOUT_BTN) && ftLet('to')) {
+  if (e.button === 0 && !gf && !pvpOn() && (!tut || (tutStep() && tutStep().id === 'timeout')) && (state === 'pre' || state === 'done') && !(rec && rec.replaying) && inBtn(pointerPos(e), TIMEOUT_BTN) && ftLet('to')) {
     callTimeout(); ftHit('to'); ftHit('tired');
     return;
   }
@@ -2683,27 +2694,32 @@ canvas.addEventListener('pointerdown', e => {
     return;
   }
   if (state === 'kickoff') { if (kickoff && kickoff.phase === 'ready') kickoff.t = Math.max(kickoff.t, 0.5); return; }
-  // clicking the play over: its replay first (unless it's had one), then the next click goes on
-  if (state === 'done') { if (!playSettled() || (bannerUp() && rec && rec.frames.length && !rec.played && replayWanted())) return; if (rec && rec.frames.length && !rec.played && !game.fastRunoff && replayWanted()) { startReplay(); rec.fromClick = true; } else proceed(); return; }
+  if (state === 'done') { if (doneClickOk() && onlNextAsk(doneClick)) doneClick(); return; }   // (online: both players' asks, onlNextAsk)
   if (state === 'pre') {
     const b = AUDIBLE_BTN;
-    if (p.x >= b.x && p.x <= b.x + b.w && p.y >= b.y && p.y <= b.y + b.h && !pcrWrOn() && ftLet('aud')) { audible(); ftHit('aud'); return; }
+    if (!gf && p.x >= b.x && p.x <= b.x + b.w && p.y >= b.y && p.y <= b.y + b.h && !pcrWrOn() && ftLet('aud')) { audible(); ftHit('aud'); return; }
     if (pcrQbOn() && pcrRunCall()) { const m = pcrRunMan(); if (m && pcrCallReady() && inCircle(p, m)) { if (m !== rb) fbCarry(m); handoff(); } return; }   // (CAREER QB, a run call: only its carrier's circle starts the play)
     if (!pcrQbOn()) { const f = clickedFB(p), w0 = screenToWorld(p); if (f && (!inCircle(p, qb) || Math.hypot(w0.x - f.x, w0.y - f.y) < Math.hypot(w0.x - qb.x, w0.y - qb.y))) { fbCarry(f); handoff(); return; } }   // (the fullback's RUN ring: he carries it; overlapping the QB's ring, the nearer man wins)
     if (!pcrQbOn() && clickedRB(p) && (!inCircle(p, qb) || rbCloser(p))) { handoff(); return; }   // (where the two rings overlap: the run play, unless the click is nearer the QB; CAREER QB on a pass call: the backs can't be run)
     if ((!tut || (tutStep() || {}).id === 'hot') && !inCircle(p, qb) && ftLet('hot') && hotRouteClick(p)) { ftHit('hot'); return; }   // clicking a receiver: his next hot route
     if (tut && tutStep() && tutStep().def !== 'none' && !tutStep().recs) return;   // (the tutorial's run steps: only the hand-off)
-    if (passPressKind(p) === 'snap') { backfieldPress = { sx: p.x, sy: p.y, pid: e.pointerId }; canvas.setPointerCapture(e.pointerId); }   // (only a drag snaps it: a plain click does nothing)
+    if (passPressKind(p) === 'snap') { backfieldPress = { sx: p.x, sy: p.y, pid: e.pointerId }; if (!ONL.fromGuest) canvas.setPointerCapture(e.pointerId); }   // (only a drag snaps it: a plain click does nothing)
     return;
   }
   if (passPressKind(p, TOUCH && e.pointerType !== 'mouse') === 'aim') {
     if (aim && aim.pid != null && aim.pid !== e.pointerId) return;   // (another finger is already aiming: this one never takes the aim over)
     aim = { sx: p.x, sy: p.y, cx: p.x, cy: p.y, pid: e.pointerId };
-    canvas.setPointerCapture(e.pointerId);
+    if (!ONL.fromGuest) canvas.setPointerCapture(e.pointerId);   // (the guest's replayed pointer is no real pointer: nothing to capture)
   }
 });
 canvas.addEventListener('pointermove', e => { hoverPt = pointerPos(e); if (qtrDrag) setQtrFromX(hoverPt.x); if (barDrag) setBarFromX(barDrag, hoverPt.x); if (diffDrag) diffDragTo(hoverPt.x); if ((e.buttons & 1) && results && results.screen === 'staff' && FOT.tab === 'pl' && contractsOn() && pdMax() > 0 && inBtn(hoverPt, { ...pdTrack(), x: pdTrack().x - 8, w: pdTrack().w + 16 })) pdTrackTo(hoverPt.y); });   // (PLAYER DEALS: dragging on the scroll bar)
 window.addEventListener('pointerup', () => { if (barDrag) barDragEnd(); qtrDrag = false; diffDrag = null; });
+// clicking the play over: its replay first (unless it's had one), then the next click goes on
+const doneClickOk = () => playSettled() && !(bannerUp() && rec && rec.frames.length && !rec.played && replayWanted());
+function doneClick() {
+  if (state !== 'done' || !doneClickOk()) return;
+  if (rec && rec.frames.length && !rec.played && !game.fastRunoff && replayWanted()) { startReplay(); rec.fromClick = true; } else proceed();
+}
 // a press in the backfield before the snap: dragging BACKFIELD_DRAG px from it snaps the ball and starts the aim there
 let backfieldPress = null;
 const BACKFIELD_DRAG = 10;
@@ -2808,7 +2824,7 @@ canvas.addEventListener('pointerup', e => {
     if (rec.hl) {   // a highlight loops until you move on: a quick left click goes to the next one (a hold is slow motion, a drag looks around)
       const quick = pressAt && performance.now() - pressAt < 250, dragged = replayLeft && replayLeft.moved;
       pressAt = 0; replayLeft = null;
-      if (quick && !dragged && hl && !hlDel) hlPlay(hl.i + 1);
+      if (quick && !dragged && hl) hlPlay(hl.i + 1);
       return;
     }
     if (!rec.hl && !rec.intro && !rec.rewind && inBtn(pointerPos(e), replaySaveBtn())) { pressAt = 0; replayLeft = null; rec.fromClick = false; saveReplay(); return; }   // ★ SAVE: into the highlights (not a skip)
@@ -2869,8 +2885,8 @@ canvas.addEventListener('wheel', e => {
   const k = e.deltaY < 0 ? 1.12 : 1 / 1.12;
   if (revOn() || pclipOn()) return;   // (no zoom; nor the penalty clip)
   if (rec && rec.replaying && !(hl && hl.bg)) { replayZoomT =Math.max(0.7, Math.min(4, replayZoomT * k)); return; }   // replays: in or out freely
-  // live: only before the snap, and never out past the default; the snap puts it back to default
-  if (state !== 'pre') return;
+  // live: before the snap and at the whistle (the dead ball between plays), never out past the default; the snap puts it back to default
+  if (state !== 'pre' && state !== 'done') return;
   userZoomT = Math.max(1, Math.min(3, userZoomT * k));
 }, { passive: false });
 canvas.addEventListener('pointercancel', e => { if (!aim || aim.pid == null || aim.pid === e.pointerId) aim = null; });
@@ -2929,7 +2945,7 @@ function heldMark(code, m) {   // a press holds code in keys (m 'k') or dkeys ('
   const c = heldEv || { src: 'kb', phys: code }, M = HELD[c.src];
   const h = M[c.phys] || (M[c.phys] = {}); h[m] = code; if (c.a) h.a = c.a; heldSync();
 }
-function heldUp(src, phys) { const h = HELD[src][phys]; if (h) { if (h.k === 'KeyW' || h.k === 'KeyS') JABK.up[h.k] = performance.now() / 1000; delete HELD[src][phys]; heldSync(); } return h; }
+function heldUp(src, phys) { const h = HELD[src][phys]; if (h) { if (h.k === 'KeyW' || h.k === 'KeyS') JABK.up[h.k] = performance.now() / 1000; if (h.a && h.a.code === 'KeyD' && !h.a.def) ignoreD = false; delete HELD[src][phys]; heldSync(); } return h; }   // (a one-hander's D is steering again once it is let go, whoever's key it was: the online guest's releases come only through here)
 // the last press / release (s, this device's clock: a guest's keys reach onKeyDown / heldUp on the host) of W and S. A jab = the OTHER key tapped
 // (held under JAB.tap, let go) and this key pressed within JAB.win of its press; a held key (steering) never counts. Read only (never writes keys / dkeys).
 const JABK = { dn: { KeyW: -9, KeyS: -9 }, up: { KeyW: -9, KeyS: -9 } };
@@ -2997,6 +3013,7 @@ window.addEventListener('keydown', e => {
     try { onKeyDown(a); } finally { heldEv = ev0; }
   }
 });
+function spaceNext() { if (state !== 'done' || !playSettled()) return; if (!finalReplay()) proceed(); else finishLive(); }   // (Space at the dead ball: the next play, no replay first)
 function onKeyDown(e) {
   if (pageTurning() && ((results && !hlFront()) || settingsOpen || slotUI)) { if (e.preventDefault) e.preventDefault(); return; }   // (menu keys wait for the page)
   if (dcg && e.code === 'Escape' && !offPop && !teamPick) { e.preventDefault(); if (rosterView.sel != null) { rosterView.sel = null; statsView = null; } else dcClose(); return; }   // (the in-game depth chart: Esc steps back, then closes it)
@@ -3021,7 +3038,6 @@ function onKeyDown(e) {
     return;
   }
   if (hlFront()) {   // the highlights: Enter next, Backspace previous, Esc done; everything else is the replay's (Space pause, A / D scrub, arrows pan)
-    if (hlDel) { e.preventDefault(); if (!e.repeat && hlDel.stage === 'ask') { if (e.code === 'Enter') hlDel.stage = 'go'; else if (e.code === 'Escape' || e.code === 'Backspace') hlDel = null; } return; }
     if (e.code === 'Escape') { if (!e.repeat) { e.preventDefault(); hlClose(); } }
     else if (e.code === 'Enter' || e.code === 'Backspace') { e.preventDefault(); if (!e.repeat) hlPlay(hl.i + (e.code === 'Enter' ? 1 : -1)); }
     else if (e.code === 'Space') { e.preventDefault(); if (!e.repeat && rec && !rec.rewind) rec.paused = !rec.paused; }
@@ -3030,6 +3046,7 @@ function onKeyDown(e) {
   }
   if (offPop && e.code === 'Escape') { e.preventDefault(); if (!e.repeat && offPopEscOk(offPop)) offPopClose(); return; }   // (Esc closes the popup on top, one at a time, when it has a plain close: a choice waits for its answer)
   if (results && teamPick && e.code === 'Escape') { teamPick = null; exgShut(); return; }
+  if (results && !offPop && galKey(e)) return;   // (the gallery's page flips)
   if (results && e.code === 'Escape' && !offPop && (performance.now() - backDrawn < 500 || backDrawn === UI_LAST)) {   // (or drawn in the last painted frame: a still menu isn't repainted)   // (500 ms: a slow frame must not make Esc miss)   // Esc = the screen's BACK button
     e.preventDefault(); const r = canvas.getBoundingClientRect(), bb = backBtnNow || BACK_BTN;
     if (homeLeave) { homeLeave = false; return; }   // (the home screen's ARE YOU SURE?: Esc = STAY)
@@ -3073,7 +3090,7 @@ function onKeyDown(e) {
   else if (pcrWatch() && !(rec && rec.replaying)) { heldMark(e.code, 'd'); if (!e.repeat) pcrWrKey(e.code); return; }   // (CAREER: the computer has the ball, your keys steer nobody; a receiver's E / F / R)
   else heldMark(e.code, 'k');
   if (e.repeat) return;
-  if (pcrRbKey(e.code)) return;   // (CAREER back with the ball: F = the burst, G times COVER UP)
+  if (pcrRbKey(e.code)) return;   // (CAREER back with the ball: F = the burst, G times the LOOSE BALL meter)
   const jab = (e.code === 'KeyW' || e.code === 'KeyS') && jabRead(e.code); if (e.code === 'KeyW' || e.code === 'KeyS') JABK.dn[e.code] = performance.now() / 1000;   // (read before this press is noted)
   if (halfShown()) { if (e.code === 'Space' || e.code === 'Enter') halfOK(); return; }
   if (halfHold && !(rec && rec.replaying)) { if (state === 'done' && !(rec && (rec.replaying || rec.rewind)) && playSettled() && !bannerUp() && (e.code === 'Space' || e.code === 'Enter')) halfGo = true; return; }   // (not up yet: Space / Enter moves on to the card; the play may be settling or a replay on)
@@ -3081,7 +3098,7 @@ function onKeyDown(e) {
   if (e.code === 'Space') {
     if (rec && rec.replaying && !rec.rewind && !rec.intro) rec.paused = !rec.paused;   // Space pauses / resumes the replay
     else if (state === 'pre') { /* Space no longer snaps the ball (click the QB / RB or use the SNAP button) */ }
-    else if (state === 'done') { if (!playSettled()) return; if (!finalReplay()) proceed(); else finishLive(); }
+    else if (state === 'done') { if (!playSettled()) return; if (onlNextAsk(spaceNext)) spaceNext(); }
     else if (state === 'sim') simAdvance();
     else if (state === 'kick') kickClick();
   } else if (e.code === 'KeyQ') {
@@ -3122,7 +3139,7 @@ function onKeyDown(e) {
   }
 }
 window.addEventListener('keyup', e => {   // (never filtered by modifiers: a key let go with Ctrl held must still be let go)
-  const h = heldUp(heldEv ? heldEv.src : 'kb', heldEv ? heldEv.phys : e.code), a = (h && h.a) || aliasKey(e); if (a.code === 'KeyD' && !a.def) ignoreD = false; });
+  const h = heldUp(heldEv ? heldEv.src : 'kb', heldEv ? heldEv.phys : e.code); if (!h) { const a = aliasKey(e); if (a.code === 'KeyD' && !a.def) ignoreD = false; } });
 window.addEventListener('blur', () => { heldClear('kb'); sndAudibleSet(false); });   // (another window = sound off, the game keeps going)
 window.addEventListener('focus', () => sndAudibleSet(true));   // (only the keyboard's: a thumb on the stick is still down)
 document.addEventListener('visibilitychange', () => {
@@ -3457,6 +3474,7 @@ function frame(now, bg) {   // bg: stepped by the background ticker (a hidden on
   if (paused || showKeys || settingsOpen) { if (animFrozenAt === null) animFrozenAt = now; }
   else if (animFrozenAt !== null) { animShift += now - animFrozenAt; animFrozenAt = null; }
   try { lgTapeTick(); } catch (e) { console.warn('league tapes', e); LGJ = null; }   // (real league plays made while the matchup screen is up)
+  try { if (galThTick()) fitForce = true; } catch (e) { console.warn('gallery picture', e); }   // (a gallery picture was shot on the canvas: this frame paints over it whatever the caps say)
   if (pgPending && !settingsOpen) pgTry();   // (the pregame show, once a new game's screen is up)
   if (hl && hl.bg && (!results || (results.screen !== 'result' && results.screen !== 'pgx'))) hlClose();   // (the end-of-game reel ends once the result screen is left for good)
   if (HSK.at) hsHoldTick();   // (holding to skip the pregame / halftime show)
@@ -3487,6 +3505,7 @@ function frame(now, bg) {   // bg: stepped by the background ticker (a hidden on
   hushCheck(paused || showKeys);
   sfxTick();   // (every playing clip's fades, one pass)
   updateCrowd(dt);
+  menuMusicTick(dt);
   wxAudio();
   stepAudio();
   try { celTTick(); celebFxTick(); if (devOn()) DEV.tick(); } catch (e) {}   // (celebration sounds, the peak's jolt and the crowd, off whatever clock the cast is drawn by)
@@ -3640,7 +3659,7 @@ function paintFrame(paintT0, pm, now) {
   const d0 = ctxDepth; try {   // (a throw anywhere below is logged and the frame still gets brightPass: a skipped pass = a darker frame)
   if (CER && !CER.sim) { gameWarm(); cerFrame(); if (pm) pt = perfMark('cer', pt); }   // (the trophy ceremony / walk-off before the result screen)
   else if (hl && hl.bg) { if (results.screen === 'result') { reelBgDraw(); if (pm) pt = perfMark('reel', pt); } drawMenus(); if (pm) pt = perfMark('menus', pt); }   // (the end-of-game reel: the plays, then the result screen over them)
-  else if (hl) { draw(); if (hl) drawHlBar(); hlDelStep(); if (hl) drawHlDel(); if (pm) pt = perfMark('hl', pt); } else if (HT) { gameWarm(); if (warmSt) warmSt.sh = true; if (HT.wait) pgWaitFrame(); else drawHalfShow(); if (pm) pt = perfMark('half', pt); } else if (results) { if (results.screen === 'matchup') gameWarm(); if (!settingsOpen || MENU_PACE.underSettings) { drawMenus(); if (pm) pt = perfMark(crumple ? (crumple.painted ? 'menusUC' : 'menusUC1') : 'menus', pt); } } else { if (warmSt && warmSt.sh && !warmDone() && !liveNow()) gameWarm(); draw(); if (pm) pt = perfMark('draw', pt); }   // (a skipped show's leftover warm-up keeps its one-item frames)   // (settings starts with a full-screen desk: the menu under it isn't drawn)
+  else if (hl) { draw(); if (hl) drawHlBar(); if (pm) pt = perfMark('hl', pt); } else if (HT) { gameWarm(); if (warmSt) warmSt.sh = true; if (HT.wait) pgWaitFrame(); else drawHalfShow(); if (pm) pt = perfMark('half', pt); } else if (results) { if (results.screen === 'matchup') gameWarm(); if (!settingsOpen || MENU_PACE.underSettings) { drawMenus(); if (pm) pt = perfMark(crumple ? (crumple.painted ? 'menusUC' : 'menusUC1') : 'menus', pt); } } else { if (warmSt && warmSt.sh && !warmDone() && !liveNow()) gameWarm(); draw(); if (pm) pt = perfMark('draw', pt); }   // (a skipped show's leftover warm-up keeps its one-item frames)   // (settings starts with a full-screen desk: the menu under it isn't drawn)
   if (settingsOpen) { drawSettings(); if (pm) pt = perfMark('settings', pt); }
   if (slotUI) { drawSlots(); if (pm) pt = perfMark('slots', pt); }
   if (crumple) { drawCrumple(); if (crumple) crumple.painted = true; if (pm) pt = perfMark('crumple', pt); }
@@ -3663,7 +3682,7 @@ function warmUp() {
   try { ac(); } catch (err) {}
   try {
     for (const src of Object.values(SFX)) if (typeof src === 'string' && !sfxPlaying[src] && !(sbufOn() && (!SBUF.skip.test(src) || bedFiles.has(src) || src === SFX.crowd))) { const a = new Audio(src); a.preload = 'auto'; try { a.load(); } catch (err) {} sfxPlaying[src] = a; }   // (phones play these from buffers, the crowd bed is a bed loop: no element to preload)
-    for (let i = 0; i < 2; i++) if (!stepEls[i]) { const el = stepEls[i] = new Audio('audio/footsteps.mp3'); el.volume = 0; el.preload = 'auto'; el.preservesPitch = false; el.mozPreservesPitch = false; el.webkitPreservesPitch = false; try { el.load(); } catch (err) {} }
+    for (let i = 0; i < 2; i++) if (!stepEls[i]) { const el = stepEls[i] = new Audio('audio/steps_grass.mp3'); el.volume = 0; el.preload = 'auto'; el.preservesPitch = false; el.mozPreservesPitch = false; el.webkitPreservesPitch = false; try { el.load(); } catch (err) {} }
   } catch (err) {}
 }
 window.addEventListener('pointerdown', warmUp, { capture: true, once: true });

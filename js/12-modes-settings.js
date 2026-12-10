@@ -53,7 +53,7 @@ function endExhibition(screen) {
 // --- test mode ------------------------------------------------------------------------------
 // TEST MODE (start screen, bottom left): pick the two teams (home on the left, as in an exhibition), then jump straight into one situation
 // (a kickoff return, a punt, a field goal...). It is an exhibition underneath (nothing counts); LEAVE GAME comes back to this screen.
-const ACCT_BTN = { x: 30, y: 620, w: 210, h: 70 };   // (start screen, bottom left; ACHIEVEMENTS above it, the debug tools above that; HIGHLIGHTS is bottom right, MENU_HL_BTN)
+const ACCT_BTN = { x: 30, y: 620, w: 210, h: 70 };   // (start screen, bottom left; ACHIEVEMENTS above it, the debug tools above that; GALLERY is bottom right, MENU_HL_BTN)
 const TEST_BTN = { x: 30, y: 386, w: 210, h: 70 };
 const TESTS = [['KICKOFF', 'ko'], ['KICKOFF RETURN', 'kr'], ['PUNT', 'punt'], ['PUNT RETURN', 'pr'], ['FIELD GOAL', 'fg'], ['EXTRA POINT', 'xp'], ['TWO-POINT TRY', 'two'],
                ['4TH DOWN CHOICE', 'fourth'], ['GOAL LINE', 'goal'], ['PLAY DEFENSE', 'def'], ['ONSIDE KICK', 'onside'], ['OVERTIME', 'ot'], ['INTERCEPTION RETURN', 'intr'], ['1V1: YOU DEFEND WR', 'oo-db'], ['1V1: YOU ARE WR', 'oo-wr'], ['1V1: YOU RUN', 'oo-run'], ['1V1: YOU TACKLE', 'oo-tackle'], ['PLAY OFFENSE', 'off'], ['CELEBRATIONS', 'celeb']];   // (the dev build adds MOVE LOOKS and FIELD LOOKS: js/16-dev.js)   // (celeb: a drive with the celebration test panel, see celT)
@@ -737,13 +737,13 @@ function ooSetup() {
   } else if (m === 'pair' || m === 'pairTk') {   // (a camp pass / catch rep: the QB and the cast's receiver, nobody else; pairTk = one tackler deep in the middle, for the move after the catch)
     const r = oo.man = P ? P.off : (oo.who && oo.who()) || recs[0];   // (who: the Career's own receiver)
     oo.bench.push(...dl, ...(m === 'pair' ? back7 : lone(D)), ...ols, rb, ...recs.filter(o => o !== r)); r.teBlock = false;
-    if (m === 'pairTk') { Object.assign(D, { man: null, blitz: false, coverOn: null, zone: { d: OO_TK.yd, y: r.y, r: OO_TK.r } }); D.x = los + OO_TK.yd * YL; D.y = r.y; }   // (sits in his lane: he meets the catch head on)
+    if (m === 'pairTk') { Object.assign(D, { man: null, blitz: false, coverOn: null, zone: { d: oo.tkYd || OO_TK.yd, y: r.y, r: OO_TK.r } }); D.x = los + (oo.tkYd || OO_TK.yd) * YL; D.y = r.y; }   // (sits in his lane: he meets the catch head on)
   } else if (m === 'wrRun') {   // (a Career receiver's run play: his QB, the back, him and the corner on him; he blocks)
     const r = oo.man = (oo.who && oo.who()) || recs[0];
     oo.bench.push(...dl, ...ols, ...recs.filter(o => o !== r), ...lone(D)); r.teBlock = false; manOn(r);
   } else if (m === 'qbRush') {   // (a Career QB's pocket rep: one receiver with a corner on him, one free rusher off the edge)
     const r = oo.man = recs.find(o => o.pos === 'WR') || recs[0], E = dl[0];
-    oo.bench.push(...dl.filter(d => d !== E), ...ols, rb, ...recs.filter(o => o !== r), ...lone(D, E)); r.teBlock = false; manOn(r);
+    oo.bench.push(...dl.filter(d => d !== E), ...ols, rb, ...recs.filter(o => o !== r), ...lone(D, E)); r.teBlock = false; if (oo.open) oo.bench.push(D); else manOn(r);   // (open: no corner, the receiver runs free)
   } else if (m === 'rings') {
     const cs = pdrCarSet();
     if (cs === 'reps') { const pm = typeof pcrRepsMan === 'function' ? pcrRepsMan() : null, r = recs.find(o => pm && o.src === pm) || (P ? P.off : recs[0]); oo.bench.push(...dl, ...back7, ...ols, rb, ...recs.filter(o => o !== r)); }   // (Career REPS: the QB and his partner, nobody else)
@@ -772,6 +772,7 @@ function ooSetup() {
 const OO_TK = { yd: 10, r: 3 }, OO_PRESS = { yd: 1.2, shade: 0.8 };   // pairTk's tackler: yd deep in the receiver's lane, his zone's radius (yd); press: yd off his man, yd of shade
 function ooQuiet(D) {
   const c = ols[2]; let i; while ((i = oo.bench.indexOf(c)) >= 0) oo.bench.splice(i, 1);
+  oo.snapOnly = oo.mode === 'qbRush' ? c : null;   // (a free-rusher rep: the center snaps, then stays out of it)
   const r = oo.man || (oo.who && oo.who()) || (D && D.man);
   if (oo.route && r) { const rt = ROUTES[oo.route] || TUT_ROUTES[oo.route] || RB_ROUTES.find(x => x.name === oo.route); if (rt) { setPath(r, rt, r.y < MID ? 1 : -1); if (r === rb) { rb.split = false; rb.protect = false; rb.passBlock = false; } else r.teBlock = false; } }
   if (oo.press && D && D.man) { const m = D.man; D.x = m.x + OO_PRESS.yd * YL; D.y = m.y + oo.press * (Math.sign(MID - m.y) || 1) * OO_PRESS.shade * YD; }
@@ -2122,7 +2123,7 @@ function silenceLoops() {
   try {
     for (const el of [wxRainEl, wxWindEl]) if (el) { el._v = 0; sfxGain(el, 0); if (!el.paused) el.pause(); }
     for (const el of stepEls) if (el) { el._v = 0; sfxGain(el, 0); if (!el.paused) el.pause(); }
-    for (const n of stepWA) if (n && actx) { n.g.gain.cancelScheduledValues(actx.currentTime); n.g.gain.value = 0; }
+    for (let i = 0; i < 2; i++) for (let k = 0; k < 3; k++) { const n = stepWA[i][k]; if (n && actx) { n.g.gain.cancelScheduledValues(actx.currentTime); n.g.gain.value = 0; } }
     if (wxAud && actx) wxAud.wg.gain.cancelScheduledValues(actx.currentTime), wxAud.wg.gain.value = 0;
   } catch (e) {}
 }
@@ -2157,11 +2158,13 @@ function wxAudio() {
   wxAud.wg.gain.setTargetAtTime(wind * crowdDuck(), t, 0.25);
   wxAud.wf.frequency.setTargetAtTime(280 + 260 * gustN, t, 0.3);
 }
-// --- footsteps: audio/footsteps.mp3 (only its steady stretch, from..to, loops; v0.79: the file is cut to 3.87 s around it with no re-encode, the old 0.75-3.6 s
-// = 0.503-3.353 s now in Chrome's decode, checked with tools/bench/snd/cut-check.js: 0 samples differ). Two players only: the one you control (vol) and the
-// fastest other man on screen (other x vol). Playback rate follows his speed (rate at a standstill .. at WR_TOP, capped at max),
-// so the steps quicken as he speeds up; min = yd/s under which he's silent
-const STEPS = { from: 0.503, to: 3.353, vol: 0.12, other: 0.3, rate: [0.55, 1.9], max: 2.2, min: 1.5, fade: 1.2 };
+// --- footsteps: three loops cut to an even stride (steps_grass 10 steps 0.298 s apart, steps_wet 16 steps 0.178 s apart, steps_wet2 the heavy-rain stride), each
+// the whole file (from 0 to its end, loop points on rising zero crossings). Two players only: the one you control (vol) and the fastest other man on screen
+// (other x vol). Playback rate follows his speed (rate at a standstill .. at WR_TOP, capped at max), so the steps quicken as he speeds up; min = yd/s under which
+// he's silent. Rain past SND_USE.wetFrom cross-fades to the wet stride (x wetRate: its steps come 1.67 x as fast, so the same man's feet match), past wet2From
+// to steps_wet2; xf = the surface cross-fade's time constant (s). Level = vol x fieldVol('steps')
+const STEPS = { files: ['audio/steps_grass.mp3', 'audio/steps_wet.mp3', 'audio/steps_wet2.mp3'], vol: 0.23, other: 0.3, rate: [0.55, 1.9], max: 2.2, min: 1.5, fade: 1.2,
+  wetRate: 0.6, wet2From: 0.85, xf: 0.4, elTo: 2.98 };   // (elTo: the dry loop's length, for the media-element fallback from a file:// page)
 const stepEls = [null, null];
 function controlledPlayer() {
   if (!['drop', 'pocket', 'flight', 'run', 'picked', 'loose', 'fumble', 'kickoff', 'punt'].includes(state)) return null;
@@ -2172,22 +2175,24 @@ function controlledPlayer() {
   else c = allPlayers().find(p => p.hasBall && p.team === 'off') || (runner && runner.team === 'off' ? runner : null) || (state === 'drop' || state === 'pocket' ? qb : null) || (state === 'flight' && tgt ? tgt : null);
   return c && !pcrShowFor(c) ? null : c;   // (CAREER: your own man or nobody, in every state: a kick returner only when he is you)
 }
-// the footsteps' loop as a decoded buffer (needs the audio context; from a file:// page the fetch fails and the HTML audio loop below stays)
+// the footsteps' loops as decoded buffers (needs the audio context; from a file:// page the fetch fails and the HTML audio loop below stays), one file at a time
 let stepBuf = null, stepTried = false;
-const stepWA = [null, null];
-function stepLoad() {
-  if (stepTried || !actx) return;
-  stepTried = true;
-  fetch('audio/footsteps.mp3').then(r => r.arrayBuffer()).then(b => { perfDecN++; perfBlk.dec = 1; const done = () => { perfDecN--; perfBlk.dec = 1; }, pr = new Promise((res, rej) => actx.decodeAudioData(b, res, rej)); pr.then(done, done); return pr; }).then(buf => {
+const stepBufs = [null, null, null], stepWA = [[null, null, null], [null, null, null]];
+function stepLoad(n = 0) {
+  if (n === 0) { if (stepTried || !actx) return; stepTried = true; }
+  fetch(STEPS.files[n]).then(r => r.arrayBuffer()).then(b => { perfDecN++; perfBlk.dec = 1; const done = () => { perfDecN--; perfBlk.dec = 1; }, pr = new Promise((res, rej) => actx.decodeAudioData(b, res, rej)); pr.then(done, done); return pr; }).then(buf => {
     const d = buf.getChannelData(0), sr = buf.sampleRate, span = Math.round(0.04 * sr);
     const zc = t => {   // the nearest rising zero crossing: loop points there join without a jump
       const i = Math.round(t * sr); let best = i, bv = Infinity;
       for (let k = -span; k <= span; k++) { const j = i + k; if (j >= 1 && j < d.length && d[j - 1] <= 0 && d[j] > 0 && Math.abs(d[j]) < bv) { bv = Math.abs(d[j]); best = j; } }
       return best / sr;
     };
-    stepBuf = { buf, from: zc(STEPS.from), to: zc(STEPS.to) };
+    stepBufs[n] = { buf, from: zc(0), to: zc(buf.duration) }; if (n === 0) stepBuf = stepBufs[0];
+    if (n + 1 < STEPS.files.length) stepLoad(n + 1);
   }).catch(() => {});
 }
+// which loop the ground calls for: 0 dry, 1 wet, 2 heavy rain (WXI = the weather now)
+const stepSurf = () => typeof WXI === 'undefined' || !game || !game.wx || !wxLive() || WXI.rain < SND_USE.wetFrom ? 0 : WXI.rain >= STEPS.wet2From && stepBufs[2] ? 2 : stepBufs[1] ? 1 : 0;
 function stepAudio() {
   const now = performance.now();
   if (!stepTried && actx) stepLoad();
@@ -2204,36 +2209,38 @@ function stepAudio() {
     }
   }
   for (let i = 0; i < 2; i++) {   // (a plain loop, the same order and arithmetic: the old forEach over fresh arrays made garbage every frame)
-    const p = i ? other : me, base = i ? STEPS.vol * STEPS.other : STEPS.vol;
+    const p = i ? other : me, base = (i ? STEPS.vol * STEPS.other : STEPS.vol) * fieldVol('steps', p ? p.x : null, p ? p.y : null);
     const s = spd(p), airborne = p && (p.z > 2 * S || p.action === 'dive' || p.action === 'slide' || p.action === 'down');
     const want = p && !airborne && s > STEPS.min ? base * Math.min(1, (s - STEPS.min) / 4) * volOf('players') * duck : 0;
     if (stepBuf && actx && actx.state === 'running') {   // the loop as a Web Audio buffer: sample-exact loop points on zero crossings, nothing is seeked (the HTML element's seek back to the loop start was the click)
-      let n = stepWA[i];
-      if (!n && want > 0.002) {
-        const src = actx.createBufferSource(), g = actx.createGain();
-        src.buffer = stepBuf.buf; src.loop = true; src.loopStart = stepBuf.from; src.loopEnd = stepBuf.to; g.gain.value = 0;
-        src.connect(g); g.connect(sfxOut(actx, 'players'));
-        src.start(0, stepBuf.from + Math.random() * (stepBuf.to - stepBuf.from));
-        n = stepWA[i] = { src, g };
-      }
-      if (n) {
-        const t = actx.currentTime, top = WR_TOP / YD, r = STEPS.rate[0] + (STEPS.rate[1] - STEPS.rate[0]) * Math.min(1, s / top);
-        n.src.playbackRate.setTargetAtTime(Math.max(0.5, Math.min(STEPS.max, r)), t, 0.05);
-        n.g.gain.setTargetAtTime(p && !airborne && s > STEPS.min ? base * Math.min(1, (s - STEPS.min) / 4) : 0, t, 0.08);   // (the master gain already carries the volume setting and the pause duck)
+      const surf = stepSurf(), t = actx.currentTime, top = WR_TOP / YD, r = Math.max(0.5, Math.min(STEPS.max, STEPS.rate[0] + (STEPS.rate[1] - STEPS.rate[0]) * Math.min(1, s / top)));
+      for (let k = 0; k < 3; k++) {   // (each surface's loop for this voice; the one the ground calls for fades in, the others out)
+        const B = stepBufs[k]; if (!B) continue;
+        let n = stepWA[i][k];
+        if (!n && want > 0.002 && k === surf) {
+          const src = actx.createBufferSource(), g = actx.createGain();
+          src.buffer = B.buf; src.loop = true; src.loopStart = B.from; src.loopEnd = B.to; g.gain.value = 0;
+          src.connect(g); g.connect(sfxOut(actx, 'players'));
+          src.start(0, B.from + sndRnd() * (B.to - B.from));
+          n = stepWA[i][k] = { src, g };
+        }
+        if (!n) continue;
+        n.src.playbackRate.setTargetAtTime(k ? r * STEPS.wetRate : r, t, 0.05);
+        n.g.gain.setTargetAtTime(k === surf && p && !airborne && s > STEPS.min ? base * Math.min(1, (s - STEPS.min) / 4) : 0, t, k === surf ? 0.08 : STEPS.xf);   // (the master gain already carries the volume setting and the pause duck)
       }
       if (stepEls[i] && !stepEls[i].paused) stepEls[i].pause();
       continue;
     }
     let el = stepEls[i];   // (the volume is tracked here, never read back off the element: phones that ignore .volume read 1, which kept the steps playing at full volume)
-    if (want > 0.002 && !el) { try { el = stepEls[i] = new Audio('audio/footsteps.mp3'); el.volume = 0; el.preservesPitch = false; el.mozPreservesPitch = false; el.webkitPreservesPitch = false; } catch (e) { continue; } }
+    if (want > 0.002 && !el) { try { el = stepEls[i] = new Audio('audio/steps_grass.mp3'); el.volume = 0; el.preservesPitch = false; el.mozPreservesPitch = false; el.webkitPreservesPitch = false; } catch (e) { continue; } }
     if (!el) continue;
     const ev = el._v || 0, nv = Math.max(0, Math.min(1, ev + Math.max(-STEPS.fade / 60, Math.min(STEPS.fade / 60, want - ev))));
     el._v = nv; sfxGain(el, nv);
     const top = WR_TOP / YD, r = STEPS.rate[0] + (STEPS.rate[1] - STEPS.rate[0]) * Math.min(1, s / top);
     try { el.playbackRate = Math.max(0.5, Math.min(STEPS.max, r)); } catch (e) {}
     if (nv > 0.002) {
-      if (el.paused) { if (el.currentTime < STEPS.from || el.currentTime > STEPS.to) el.currentTime = STEPS.from + Math.random() * (STEPS.to - STEPS.from); el.play().catch(() => {}); }
-      else if (el.currentTime > STEPS.to) { sfxGain(el, 0); el._dip = now + 90; el.currentTime -= STEPS.to - STEPS.from; }   // (the steady stretch loops: a seek clicks, so he is muted for a beat around it)
+      if (el.paused) { if (el.currentTime > STEPS.elTo) el.currentTime = sndRnd() * STEPS.elTo; el.play().catch(() => {}); }
+      else if (el.currentTime > STEPS.elTo) { sfxGain(el, 0); el._dip = now + 90; el.currentTime -= STEPS.elTo; }   // (the steady stretch loops: a seek clicks, so he is muted for a beat around it)
       if (el._dip > now) sfxGain(el, 0);
     } else if (!el.paused) el.pause();
   }
@@ -2759,12 +2766,13 @@ const PRAC_DRILL = { wait: 1.6, cpuSnap: 0.6, hud: { x: 12, y: 8, w: 300, h: 92,
   duel: { fast: 2, slow: 4.5, reach: 1.3 },   // PASS RUSH DUEL: at the QB (within reach yd) by fast s from the snap = 1, down to 0 at slow s (the rep ends there)
   pocket: { scrYd: 10, scrMax: 0.5, inc: 0.1, off: 4, rush: 4 },   // rush = free rushers in the POCKET DRILL itself (the BLITZ PICKUP drill keeps one)
     // POCKET DRILL: a catch = 1; past the line = a scramble worth up to scrMax at scrYd (the rep ends there), an incompletion = inc, a sack 0; off = yd the free rusher lines up off the ball   // TARGET RINGS: the ring sits past each route's last break (pdrRingOf: `past` yd into the last leg, at least `at` yd along it), radius r yd; a catch outside it = off, down to 0 fade yd further out
-  red: { yd: 85, catchK: 0.4 },     // RED ZONE: from their 15 (yd from your goal), a TD = 1, any other catch = catchK
+  red: { yd: 95, catchK: 0.4 },     // RED ZONE: from their 5 (yd from your goal), a TD = 1, any other catch = catchK
+  rbDbBlitz: 0.5,                   // BLITZ PERIOD: share of reps a defensive back blitzes too
   hot: { t: 1.6, late: 0.6 },       // BLITZ PICKUP: a catch thrown within t s of the snap = 1, a later one = late
   run: { v: 2.5, stand: 0.4 },      // THROW ON THE RUN: the ring's score x 1 when he throws at v+ yd/s, x stand from a standstill
   toe: { yd: 4, mid: 0.5 },         // SIDELINE TOE-TAP: a catch within yd of a sideline = 1, anywhere else = mid
   fb: { secs: 1.6, good: 0.6, flame: 3, rise: 26 },   // rep feedback: shown secs at the spot, a score of good+ = a check (else the fix line), a streak of flame lights the flame, rise = px it floats up
-  clock: { back: 7, r: 1.6 },       // 7-ON-7 sack clock: a chalk dial back yd behind the line, radius r yd, filled as the throw clock (two.hold) runs
+  clock: { back: 7, r: 1.6, early: 0.5 },   // sack clock (7-on-7s, Career reps with no rusher): a chalk dial back yd behind the line, radius r yd, filled as the throw clock (two.hold) runs; early = s before it runs out the computer QB has always thrown
   repMax: 25,                       // game s a rep may run (snap or no snap) before it ends with no result, scored 0 (a drill's own `cap` overrides it)
   chalk: 'rgba(255,255,255,0.8)' };
 let PDR = null;
@@ -2791,6 +2799,8 @@ function pdrThrowNote(P) {   // (a drill's tick) the throw: s after the snap (th
   if (state === 'pre') { P.thT = null; P.thV = null; return; }
   if (P.thT == null && state === 'flight' && qb) { P.thT = clock; P.thV = Math.hypot(qb.vx, qb.vy) / YD; }
 }
+function pdrNoRush() { if (!oo) return false; for (let i = 0; i < dl.length; i++) if (!offField(dl[i])) return false; for (let i = 0; i < back7.length; i++) if (back7[i].blitz && !offField(back7[i])) return false; return true; }   // (nobody comes after the QB this rep)
+const pdrClockOn = d => !!d && (!!d.sackClock || (!!PDR && !!PDR.pcr && !d.self && pdrNoRush()));   // (the 7-on-7 drills, and every Career drill / rep with no rusher)
 const pdrThrowClock = () => { if ((state === 'drop' || state === 'pocket') && clock > PRAC_DRILL.two.hold && !(qb && qb.x > los - PRAC_DRILL.two.runYd * YL)) endPlay('Held it too long  -  dead ball', los, ''); };   // (7-on-7: no rush, the throw clock ends the play; a QB taking off for the line is running it, not holding it)
 function pdrRingOf(p, out) {   // (TARGET RINGS: on his route well past its last break, stem and double move included: a stop route's spot, else PRAC_DRILL.ring.past yd into the last leg, never nearer than ring.at yd)
   if (!p || !p.route || !p.path || !p.path.length || p.teBlock || p.passBlock) return;
@@ -2891,7 +2901,7 @@ const PRAC_DRILLS = [
   { id: 'rb9', unit: 'car', name: 'INSIDE RUN 9-ON-7', reps: 3, tip: 'Find the crease inside.', cast: () => ({ kind: 'rb', qb: pdBest('QB'), off: pdBest('RB'), def: pdBest('LB') }), hero: c => c.off,
     setup: first => { pdrOO(first, 'rb9'); oo.play = 'run'; }, score: r => r.kind === 'td' ? 1 : /FUMBLE/i.test(r.text) ? 0 : Math.min(1, Math.max(0, r.yds) / PRAC_DRILL.runYd), ok: 'DOWNHILL', fix: 'Trust the lane. Hit it.' },
   { id: 'rbblitzT', unit: 'car', name: 'BLITZ PERIOD', reps: 3, tip: 'Find the blitzer. Stop him.', cast: () => ({ kind: 'rb', qb: pdBest('QB'), off: pdBest('RB'), def: pdBest('LB') }), hero: c => c.off,
-    setup: first => { pdrOO(first, 'full'); oo.play = 'pass'; rb.route = null; rb.path = []; rb.protect = true; rb.passBlock = true; }, score: r => /SACK/i.test(r.text) ? 0 : r.caught ? 1 : 0.6, ok: 'CLEAN POCKET', fix: 'Eyes inside out. Take the blitzer.' },
+    setup: first => { pdrOO(first, 'full'); oo.play = 'pass'; rb.route = null; rb.path = []; rb.protect = true; rb.passBlock = true; if (Math.random() < PRAC_DRILL.rbDbBlitz) { const d = Math.random() < 0.5 ? sT : cbB; if (d) d.blitz = true; } }, score: r => /SACK/i.test(r.text) ? 0 : r.caught ? 1 : 0.6, ok: 'CLEAN POCKET', fix: 'Eyes inside out. Take the blitzer.' },   // (some reps a safety or corner comes too)
   { id: 'rbscreen', unit: 'car', name: 'SCREEN PERIOD', reps: 3, tip: 'Let them come. Catch and go.', cast: () => ({ kind: 'rb', qb: pdBest('QB'), off: pdBest('RB'), def: pdBest('LB') }), hero: c => c.off,
     setup: first => { pdrOO(first, 'full'); oo.play = 'pass'; }, score: r => !r.caught ? 0 : r.kind === 'td' ? 1 : Math.min(1, PRAC_DRILL.catchK + Math.max(0, r.yac) / PRAC_DRILL.yacYd), ok: 'BEHIND THE WALL', fix: 'Catch it first. Then follow blocks.' },
   { id: 'rbgoal', unit: 'car', name: 'GOAL LINE', reps: 3, tip: 'Three yards. Get in.', cast: () => ({ kind: 'rb', qb: pdBest('QB'), off: pdBest('RB'), def: pdBest('LB') }), hero: c => c.off,
@@ -2993,18 +3003,19 @@ function pracDrillNext() {   // the next rep, the next drill, or the end (game s
   const P = PDR; if (!P) return;
   P.wait = 0; P.rt = 0; P.go = false;
   let d = P.drills[P.di];
-  if (P.di >= 0 && P.rep < d.reps) { pdrUnflip(); pdClean(); d.setup(false); return; }
+  if (P.di >= 0 && P.rep < d.reps) { pdrUnflip(); pdClean(); d.setup(false); pcbDrillTrim(d); pcbDrillCam(P, d); return; }
   P.di++; P.rep = 0; P.ringK = 1;
   if (P.di >= P.drills.length) { pracDrillEnd(false); return; }
   d = P.drills[P.di];
   pdrUnflip();
   const c = d.cast ? d.cast() : null;
   exhibition.ov = c ? { kind: c.kind, cast: { qb: c.qb, off: c.off, def: c.def } } : null;   // (the 1v1 cast: placeRoster puts these men on those spots)
-  pdClean(); d.setup(true);
+  pdClean(); d.setup(true); pcbDrillTrim(d);
   P.hero = d.hero ? d.hero(c) || null : null;   // (after the setup: a returner is only known once the unit is on the field)
   if (P.pcr) pcrDrillCast(P, c);   // (a WR Career: he is the receiver, the computer QB throws)
   P.wrAcc = !!c && c.kind === 'wr' && P.hero === c.off && (!!P.pcrG || (!!P.bat && P.bat.g === 'WR'));   // (the receiver is the hero: the QB's miss x PRAC_DRILL.qbAcc)
   if (d.men && !P.men) P.men = d.men();
+  pcbDrillCam(P, d);   // (a combine drill: its own shot from the first frame, under its sticky note)
   if (P.pcr && !P.bat && !P.camp && !P.noteSeen) { P.note = d; P.noteSeen = true; }   // (a Career drill / reps: its name on a sticky note before the first rep, once a session)
 }
 function pracDrillRep(text, next, kind, o) {   // from endPlay (the step): the rep's score; the next rep comes PRAC_DRILL.wait game s later (o = result fields a probe forces)
@@ -3026,13 +3037,13 @@ function pracDrillRep(text, next, kind, o) {   // from endPlay (the step): the r
 }
 function pracDrillTick(dt) {   // top of update(): true = this step moved to the next rep / ended the session (the rest of the step is skipped)
   const P = PDR; if (!P) return false;
-  if (P.pcrCamp) pcrGcTick(P);   // (a Career camp: its notes hold the snap)
   if (P.note) return true;   // (the drill's sticky note is up: the rep waits for GOT IT)
   if (!(P.wait > 0)) {
     const d = P.drills[P.di];
     if (d && d.cpu) udInputAt = -1e12;   // (a battle rep the computer runs: your defender is the computer's from the snap, whatever is pressed)
-    if (d && d.tick && d.tick(P, dt) === true && d.self) return true;   // (a drill's own per-step check: a catch through a ring, a scramble, the rusher home; may score the rep itself. self = it stepped the rep itself, the rest of update waits: the combine's field events)
-    if (!(P.wait > 0) && !(P.pcr && !P.camp && !P.pcrCamp && !P.bat && state === 'pre') && (P.rt += dt) > (d && d.cap || PRAC_DRILL.repMax)) pracDrillRep('Out of time', los, '', { cap: true });   // (a Career drill / reps rep's clock starts at the snap: it waits for READY / his own snap; camps and battles keep theirs)
+    if (d && d.tick && d.tick(P, dt) === true && d.self) return true;
+    if (d && !d.sackClock && !d.self && pdrClockOn(d)) pdrThrowClock();   // (a Career rep with no rusher: the sack clock still runs)   // (a drill's own per-step check: a catch through a ring, a scramble, the rusher home; may score the rep itself. self = it stepped the rep itself, the rest of update waits: the combine's field events)
+    if (!(P.wait > 0) && !(P.pcr && !P.camp && !P.bat && state === 'pre') && (P.rt += dt) > (d && d.cap || PRAC_DRILL.repMax)) pracDrillRep('Out of time', los, '', { cap: true });   // (a Career drill / reps rep's clock starts at the snap: it waits for READY / his own snap; camps and battles keep theirs)
     return false;
   }
   P.wait -= dt;
@@ -3056,7 +3067,7 @@ function pracDrillEnd(left) {   // the last rep's whistle, or LEAVE PRACTICE (le
   results = { record, screen: 'practice' };
   endExhibition('practice'); pstExhibitionOff();
   if (P.camp) return campEnd(P, left);
-  if (P.pcr && P.bat) return pcrBatDone(P, left);   // (a CAREER battle: back home, settled there)
+  if (P.pcr && P.pcrBat) return pcrBatEvDone(P, left, score);   // (a CAREER battle's event: back on its card)
   if (P.pcr) return pcrDrillDone(P, grade);   // (a CAREER drill: the grade goes in your week's slot, back home)   // (a camp pays and costs nothing: no session, grade or sticker; home again)
   pracOpen(P.bat ? 'battles' : 'field');
   if (P.bat) return pracBattleDone(P, left);   // (a battle pays no session: the winner's boost)
@@ -3128,7 +3139,7 @@ function pdHudPaint(d, sc, x, y, H) {
 const PDR_DASH = [0.9 * YD, 0.6 * YD];   // (one array: the chalk is drawn every frame)
 function pracDrillWorld() {
   const P = PDR; if (!P || P.di < 0 || (rec && rec.replaying)) return;
-  const d = P.drills[P.di], D = PRAC_DRILL; if (d.cbDraw) { d.cbDraw(P); return; } if (d.sackClock) pdrClockDraw(); if (!d.mark && !d.box && !d.rings) return;
+  const d = P.drills[P.di], D = PRAC_DRILL; if (d.cbDraw) { d.cbDraw(P); return; } if (pdrClockOn(d)) pdrClockDraw(); if (!d.mark && !d.box && !d.rings) return;
   ctx.save(); ctx.strokeStyle = D.chalk; ctx.lineWidth = 0.35 * YD; ctx.setLineDash(PDR_DASH);
   if (d.rings) { const R = P.rings || []; for (let i = 0; i < R.length; i++) { ctx.beginPath(); ctx.arc(R[i].x, R[i].y, pdrRingR(P) * YD, 0, 2 * Math.PI); ctx.stroke(); } }
   else if (d.mark) { const x = los + D.markYd * YL; ctx.beginPath(); ctx.moveTo(x, Y_MIN); ctx.lineTo(x, Y_MAX); ctx.stroke(); }
@@ -3990,7 +4001,7 @@ const TOUR_STEPS = {
     { scr: 'workshop', enter: wsdTourDesk, rect: () => { const B = WS_DESK.box; return [{ x: B.x, y: B.y, w: B.max * (B.w + B.gap), h: B.h }]; }, text: 'A shoebox is a league', more: 'A shoebox holds a whole league of 32 teams. Tap one to open it. NEW LEAGUE makes one with every team as it is now: change anything in it, the real league never changes.' },
     { scr: 'workshop', enter: wsdTourDesk, rect: () => [WS_DESK.copier], text: 'COPY buttons land here', more: 'Any player card or roster in the game has a COPY button. The copy comes out of this copier onto the desk.' },
     { scr: 'workshop', rect: () => [WSD_B.imp], text: 'IMPORT brings a friend\'s file', more: 'A friend can EXPORT a card, a team or a league to a file. IMPORT puts it on your desk, made legal first.' },
-    { scr: 'workshop', off: () => !WSD || !wsdTrashHere(), rect: () => [WSD_RD.trash], text: 'Trash can deletes what you tap', more: 'Red means it is on. The green check keeps the deletions, the white X brings them all back.' },
+    { scr: 'workshop', off: () => !WSD || !wsdTrashHere(), rect: () => [TRASH_RD.trash], text: 'Trash can deletes what you tap', more: 'Red means it is on. The green check keeps the deletions, the white X brings them all back.' },
     { scr: 'workshop', off: () => !slotMetas().some(Boolean), rect: () => [WSD_SV].concat(WSD_SVTAB), text: 'Your saves sit on this shelf', more: 'The FRANCHISE and CAREER tabs sort them. A save opens as a shoebox. Editing one makes a copy first, the save never changes.' },
   ],
   wsCard: [   // the card editor
@@ -4064,6 +4075,9 @@ const TOUR_STEPS = {
     { scr: 'pcrhome', rect: () => [PCR.homeUi.links(2)], text: 'Want out? Front office.', more: 'TEAM opens the FRONT OFFICE, where you can request a trade or demand one. Leverage from your stars, your spot and your contract decides it. Going public or holding out pushes harder but costs you.' },
     { scr: 'pcrhome', rect: () => [MENU_NEXT], text: 'The coach calls the plays.', more: 'On game day a card shows the call before every snap. Play your part and the computer does the rest.' },
   ],
+  pcrBat: [   // CAREER: the position battle card's ?
+    { scr: 'pcrhome', rect: () => [pcrBatRowR(0), pcrBatRowR(1), pcrBatRowR(2)], text: 'Win two drills, win the job.', more: 'Three drills, best of three. Your score against his, a tie goes to the starter. A star marks the drill he is best at. Lose as the starter and he takes your spot.' },
+  ],
   pcrPanel: [   // CAREER: the home's right panel (its ? top right): one part at a time
     { scr: 'pcrhome', rect: () => [{ x: 690, y: 100, w: 500, h: 66 }], text: 'Your record, this week\'s opponent.', more: 'Your team, its record and who you play this week. A bye week means no game, but practice still counts.' },
     { scr: 'pcrhome', rect: () => [{ x: 690, y: 170, w: 545, h: 32 }], text: 'Pass the man ahead.', more: 'Fill the bar and you pass the man ahead of you on the depth chart. Empty it and the man behind you passes you.' },
@@ -4074,6 +4088,11 @@ const TOUR_STEPS = {
     { scr: 'pcrhome', rect: () => [{ x: 1040, y: 236, w: 196, h: 32 }], text: 'Your season grade.', more: () => (pcr && pcr.pos === 'QB' ? 'Each game is graded on READS, POCKET, ACCURACY and COMMAND.' : pcr && pcr.pos === 'RB' ? 'Each game is graded on VISION, PROTECTION, RUNNING and SECURITY.' : 'Each game is graded on ROUTES, BLOCKING, HANDS and AWARENESS.') + ' Every game grade is averaged here. Your coach weighs one subject more than the rest.' },
     { scr: 'pcrhome', rect: () => [pcrHatchU().h], text: 'Spend credits here.', more: 'Each object has its price on a tag. What you buy goes into your locker, its uses as tally marks.' },
     { scr: 'pcrhome', rect: () => [{ x: 690, y: PCR.homeUi.rival - 12, w: 540, h: 24 }], text: 'Your rival.', more: 'Your head-to-head record against him. Beat him three times for a sticker.' },
+  ],
+  pcrOff: [   // CAREER: the offseason's step strip (the home's ? in the offseason)
+    { scr: 'pcrhome', rect: () => [{ x: 696, y: 131, w: 528, h: 40 }], text: 'Your offseason, one step at a time.', more: 'Awards, offers from other teams, your contract, asking for players, staying or going, then the draft.' },
+    { scr: 'pcrhome', rect: () => [PCR.homeUi.offS(1), PCR.homeUi.offS(2)], text: 'Tap a box to reopen it.', more: 'A ticked box is done. A grey one did not apply this year. The lit one is next.' },
+    { scr: 'pcrhome', rect: () => [MENU_NEXT], text: 'The next step starts here.', more: 'Each step is a card. Close it any time and come back to it.' },
   ],
   pcrDeal: [   // CAREER: the PLAYER screen's CONTRACT folder
     { scr: 'pcrupg', enter: () => { PCRU.tab = 4; }, rect: () => [PCRU_CON.sheet], text: 'Your deal, in credits.', more: 'Your pay every game, the years left, your last signing bonus, your incentive and how close you are, and the no-trade clause.' },
@@ -4087,6 +4106,7 @@ const TOUR_STEPS = {
     { scr: 'pcrupg', rect: () => [HOME_COIN], text: 'Credits are your paycheck.', more: 'Every game pays credits, and goals and incentives add more. Credits never buy attributes.' },
     { scr: 'pcrupg', rect: () => [PCRU.tabs(1)], text: 'Credits buy the look.', more: 'Gloves, tape, sleeves, cleats and more. Buy an item once and switch to it for free.' },
     { scr: 'pcrupg', rect: () => [PCRU.tabs(2)], text: 'And how you celebrate.', more: 'Buy celebrations for touchdowns, first downs and big plays, and equip the ones you want. Iconic animations play on the biggest moments.' },
+    { scr: 'pcrupg', rect: () => [PCR.bars.m, PCR.bars.c], text: 'Keep your mood and legs green.', more: 'MORALE is how happy you are. CONDITION is how fresh your body is. An arrow shows a change since last week.' },
     { scr: 'pcrupg', rect: () => [PCRU.tabs(3)], text: 'Perks change how you play.', more: 'Perks unlock from your stats. Ranks cost upgrades, and only the perks in your slots work on the field.' },
   ],
   pcrPerks: [   // CAREER: the UPGRADE screen's PERKS tab
@@ -6018,7 +6038,7 @@ function diffMasterRow(M, y, h, m) {   // a master: arrow (opens its sliders), l
 function diffToggle(M) { if (diffMSliders(M).length) diffUI.open[M.id] = !diffUI.open[M.id]; }
 function diffClick(p) {
   const D = DBTN;
-  if (inBtn(p, D.back)) { if (diffUI.car) settingsOpen = false; diffUI = null; return; }   // (car = opened from the new career screen: straight back to it)
+  if (inBtn(p, D.back)) { if (diffUI.car) settingsOpen = false; diffUI = null; return; }   // (car = opened from another screen (the new career screen, the online lobby): straight back to it)
   if (inBtn(p, D.mDyn)) return diffSetMode('dynamic');
   if (inBtn(p, D.mPre)) return diffSetMode('preset');
   if (inBtn(p, D.mCus)) return diffSetMode('custom');
@@ -6163,7 +6183,7 @@ function buildSave() { choreFlush('buildSave'); sideCheck('buildSave');
                  live: !results && !game.over && preSnap ? savePoint() : suspended && suspended.pre || null,   // (a game you left stays in THIS save: autosaves from the menus keep it; at the whistle = the finished play)
                  liveDiff: suspended ? suspended.diff || null : null,
                  // (after the draft: where the offseason is, so a load picks up at free agency instead of starting it over)
-                 off: season && season.offseason && OFF && (OFF.draftDone || draftSaving()) ? { tut: OFF.tut, shown: OFF.shown, confDone: OFF.confDone, retiredYou: OFF.retiredYou, retiredLg: OFF.retiredLg, leagueDone: OFF.leagueDone, draftDone: !!OFF.draftDone, draft: OFF.draftDone ? undefined : draftSaveOf(OFF.draft) } : null, ...(pcrOn() && !pcr.col ? { pcr: pcrSaveOf() } : pcrForm && pcrForm.col ? { pcrPro: pcrProSaveOf() } : {}) };   // (pcrPro: a CAREER's prologue, from RECRUIT to the draft pick)   // (pcr: a CAREER save's player block; a franchise save has none)   // (a draft in progress too, pick by pick: draftSaveOf / draftLoadOf in 09)
+                 off: season && season.offseason && OFF && (OFF.draftDone || draftSaving() || (pcrOn() && OFF.stage)) ? { stage: OFF.stage, tut: OFF.tut, shown: OFF.shown, confDone: OFF.confDone, retiredYou: OFF.retiredYou, retiredLg: OFF.retiredLg, leagueDone: OFF.leagueDone, draftDone: !!OFF.draftDone, draft: OFF.draftDone ? undefined : draftSaveOf(OFF.draft) } : null, ...(pcrOn() && !pcr.col ? { pcr: pcrSaveOf() } : pcrForm && pcrForm.col ? { pcrPro: pcrProSaveOf() } : {}) };   // (pcrPro: a CAREER's prologue, from RECRUIT to the draft pick)   // (pcr: a CAREER save's player block; a franchise save has none)   // (a draft in progress too, pick by pick: draftSaveOf / draftLoadOf in 09)
   return data;
 }
 
@@ -6713,9 +6733,10 @@ let slotMetaCache = null;
 function pcrMetaStars(d, team) { const R = (d.world && d.world.roster && d.world.roster[team]) || []; for (let i = 0; i < R.length; i++) if (R[i] && R[i].me) return R[i].stars; return null; }   // (a CAREER save's row: his own stars)
 function metaOfData(d) {
   const team = d.match.you, sc = ((d.world && d.world.teamStars) || {})[team] || { off: 3, def: 3 }, yrs = (d.league && d.league.year) || 1;
-  return { team, name: [d.career.first, d.career.last].filter(Boolean).join(' ') || 'Coach', face: d.career.face, off: sc.off, def: sc.def, year: nflYear(yrs), years: yrs, live: !!d.live, t: Date.now(), ...(d.world && d.world.ident && d.world.ident[team] ? { id: d.world.ident[team] } : {}), ...(d.pcr ? { pcr: true, name: d.pcr.name, face: d.pcr.face, pos: d.pcr.pos, years: yrs - (d.pcr.yr0 || 1) + 1, st: pcrMetaStars(d, team) } : d.pcrPro && d.pcrPro.me ? { pcr: true, pro: pcrProSchool(d.pcrPro), name: d.pcrPro.me.name, face: d.pcrPro.face, pos: d.pcrPro.pos, years: 0 } : {}) };   // (a CAREER save shows your player)   // (a custom team's names / colours / logo, so the save screens show it)
+  return { team, name: [d.career.first, d.career.last].filter(Boolean).join(' ') || 'Coach', face: d.career.face, off: sc.off, def: sc.def, year: nflYear(yrs), years: yrs, live: !!d.live, t: Date.now(), ...(d.world && d.world.ident && d.world.ident[team] ? { id: d.world.ident[team] } : {}), ...(d.pcr ? { pcr: true, name: d.pcr.name, face: d.pcr.face, pos: d.pcr.pos, school: pcrSchoolLabel(d.pcr.school), years: yrs - (d.pcr.yr0 || 1) + 1, st: pcrMetaStars(d, team) } : d.pcrPro && d.pcrPro.me ? { pcr: true, pro: pcrProSchool(d.pcrPro), sk: d.pcrPro.col && d.pcrPro.col.school, name: d.pcrPro.me.name, face: d.pcrPro.face, pos: d.pcrPro.pos, years: 0 } : {}) };   // (a CAREER save shows your player)   // (a custom team's names / colours / logo, so the save screens show it)
 }
 const SLOT_LG = new Map();   // (a saved custom team's logo, baked once per spec)
+function slotSchoolLogo(sk) { if (!sk || typeof pcrSchool !== 'function') return null; const k = 'school|' + sk; let c = SLOT_LG.get(k); if (c === undefined) { try { const S = pcrSchool(sk); c = wsBakeLogo({ shape: 'shield', text: S.mono, c1: S.col[0], c2: S.col[1] }) || null; } catch (e) { c = null; } SLOT_LG.set(k, c); } return c; }   // (a CAREER save still in college: the school's shield, as pcrColTeam draws it)
 function slotLogo(m) { const id = m && m.id; if (!id) return null; const k = m.team + '|' + JSON.stringify(id.logo || id.src || ''); let c = SLOT_LG.get(k); if (c === undefined) { try { c = wsLogoFor(m.team, id) || null; } catch (e) { c = null; } SLOT_LG.set(k, c); } return c; }
 function slotMetas() {
   if (slotMetaCache) return slotMetaCache;
@@ -7095,7 +7116,7 @@ function loadFromSlot(i, pre) { choreFlush('loadFromSlot'); SAVE_FP = {}; ftClea
     try { record = { ...record, ...JSON.parse(localStorage.getItem(RECORD_KEY) || '{}') }; } catch (e) {}
     results = { record, screen: homeScr() };
     game.over = true;   // (PLAY starts a fresh game)
-    if (d.off && season.offseason) { const dr = d.off.draft; OFF = Object.assign(offNew(), d.off); delete OFF.draft; results.screen = 'fa';   // (saved after the draft: back to free agency)
+    if (d.off && season.offseason) { const dr = d.off.draft; OFF = Object.assign(offNew(), d.off); delete OFF.draft; results.screen = pcrOn() ? homeScr() : 'fa';   // (saved after the draft: back to free agency; a CAREER: its chain, on the home)
       if (!d.off.draftDone) { delete OFF.draftDone; if (dr && draftLoadOf(dr)) results.screen = 'draft'; } }   // (saved mid-draft: back on the same pick)
     if (pcrForm && pcrForm.col) { results.screen = 'pcrcollege'; pcrColFix(pcrForm.col); }   // (a CAREER's prologue: back on the college page at its step, never NEW PLAYER)
   }
@@ -7146,10 +7167,10 @@ function drawSlots() {
       ctx.save(); ctx.beginPath(); ctx.rect(q.x + 54, q.y + 8, 90, q.h - 16); ctx.clip();
       drawAvatar(m.face, q.x + 99, q.y + q.h / 2 + 8, 52, { shirt: '#2a62b0' });
       ctx.restore();
-      { const L = slotLogo(m); if (L) { const k = 38 / Math.max(L.width, L.height); ctx.drawImage(L, q.x + 190 - L.width * k / 2, q.y + q.h / 2 - L.height * k / 2, L.width * k, L.height * k); } else drawLogo(m.team, q.x + 190, q.y + q.h / 2, 38); }
+      if (m.pcr && m.pro) { const L = slotSchoolLogo(m.sk); if (L) { const k = 38 / Math.max(L.width, L.height); ctx.drawImage(L, q.x + 190 - L.width * k / 2, q.y + q.h / 2 - L.height * k / 2, L.width * k, L.height * k); } } else if (m.pcr) drawLogo(m.team, q.x + 190, q.y + q.h / 2, 38); else { const L = slotLogo(m); if (L) { const k = 38 / Math.max(L.width, L.height); ctx.drawImage(L, q.x + 190 - L.width * k / 2, q.y + q.h / 2 - L.height * k / 2, L.width * k, L.height * k); } else drawLogo(m.team, q.x + 190, q.y + q.h / 2, 38); }
       const t = NFL[m.team] || { city: m.team, nick: '' };
       ctx.fillStyle = q.ink; ctx.textAlign = 'left'; ctx.font = 'bold 26px monospace';
-      ctx.fillText(m.id && m.id.city ? `${m.id.city} ${m.id.nick || ''}` : NFL[m.team] ? teamFull(m.team) : `${t.city} ${t.nick}`, q.x + 232, q.y + 30);
+      ctx.fillText(m.pcr && m.pro ? (m.sk ? pcrSchoolLabel(m.sk) : m.pro) : m.id && m.id.city ? `${m.id.city} ${m.id.nick || ''}` : NFL[m.team] ? teamFull(m.team) : `${t.city} ${t.nick}`, q.x + 232, q.y + 30);   // (a CAREER save: his college while he plays the college drives, then his pro team like a franchise)
       ctx.font = 'bold 18px monospace'; ctx.fillStyle = RES.dim;
       ctx.fillText(m.pcr ? `${m.pos} ${m.name}` : `COACH ${m.name}`, q.x + 232, q.y + 60);
       ctx.fillText(`${m.live ? 'saved mid-game' : ''}`, q.x + 232, q.y + 84);
@@ -7158,7 +7179,7 @@ function drawSlots() {
       else if (m.st != null) ctx.fillText(`${m.pos} ${m.st}★`, q.x + q.w - 22, q.y + 30);   // (a CAREER: only your player's stars)
       ctx.fillText(`${m.year}`, q.x + q.w - 22, q.y + 60);
       ctx.font = 'bold 18px monospace'; ctx.fillStyle = RES.dim;
-      ctx.fillText(m.pro ? `COLLEGE: ${m.pro}` : m.pcr ? `CAREER YEAR ${m.years}` : `YEAR ${m.years} AS HEAD COACH`, q.x + q.w - 22, q.y + 84);
+      ctx.fillText(m.pro ? 'COLLEGE KEY DRIVES' : m.pcr ? `CAREER YEAR ${m.years}` : `YEAR ${m.years} AS HEAD COACH`, q.x + q.w - 22, q.y + 84);
       if (m.pcr && (U.mode === 'save' || U.mode === 'load')) { ctx.fillStyle = IN_GAME_PAPER.blue; ctx.textAlign = 'left'; uiText('CAREER', q.x + 22, q.y + q.h / 2 - 26, 160, 22, 14, 1); }
       if (curSlot === i && U.mode !== 'franchise' && U.mode !== 'career') { ctx.fillStyle = RES.gold; ctx.textAlign = 'left'; uiText('CURRENT', q.x + 22, q.y + q.h / 2 + 24, 160, 22, 16, 1); }
     }, usable && !U.confirm);
@@ -7539,7 +7560,7 @@ function qsSfx(k) {
     if (k === 'page') sndRec('flip');
     else if (k === 'sign') sndRec('pencil', 1.3, { ms: SND_USE.signMs, fade: 200, at: Math.random() * SND_USE.penAt });
     else if (k === 'stamp') CELEB_SFX.stomp(1);
-    else if (k === 'tick') sndRec('pencil', 0.6, { ms: SND_USE.tickMs, fade: 100, at: Math.random() * SND_USE.penAt });
+    else if (k === 'tick') sndRec('scratch', 0.6, { fade: 60 });
   } catch (e) {}
 }
 function qsGo(i) {   // flip to page i
