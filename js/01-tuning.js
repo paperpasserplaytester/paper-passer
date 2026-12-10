@@ -3383,14 +3383,22 @@ const FACE_MORE = { eb: 0.21, ebW: { LB: 2.1, CB: 2.1, S: 2.1, WR: 1.7, RB: 1.7,
 const GEAR = { keys: ['glove', 'wrist', 'sleeve', 'sleeveC', 'tat', 'cleat', 'towel', 'visor', 'eb'],
   bits: { glove: [0, 3], wrist: [3, 3], sleeve: [6, 2], sleeveC: [8, 2], tat: [10, 2], cleat: [12, 2], towel: [14, 1], visor: [15, 2], eb: [17, 3], towelC: [20, 1], patch: [21, 1], chain: [22, 1], cleatH: [23, 1], sleeveT: [24, 1], towelC2: [25, 1], towelX: [26, 3] },
   // CAREER sticker items past the first word: their own int f.gy (never rolled), read by gearOf / gearSet, on the field as p.gearY (drawPlayer's GEAR_Y)
-  ybits: { cleatX: [0, 2], visorG: [2, 1], sleeveX: [3, 2], pass: [5, 1], patchX: [6, 2], title: [8, 5], foil: [13, 3], decS: [16, 1], decF: [17, 1], decG: [18, 1], brace: [19, 2] },   // (brace: a CAREER injury's look for the season, 1 = knee brace, 2 = taped forearm)
+  ybits: { cleatX: [0, 2], visorG: [2, 1], sleeveX: [3, 2], pass: [5, 1], patchX: [6, 2], title: [8, 5], foil: [13, 3], decS: [16, 1], decF: [17, 1], decG: [18, 1], brace: [19, 2], chainS: [21, 4], towelS: [25, 3], patchL: [28, 3] },   // (decS / decF / decG: old saves' decals, moved once into f.gz's spots by gzRaw)   // (chainS: the CHAIN row's style past THIN GOLD; towelS: the towel's style; patchL: the PATCH row's patches past the captain's C / GOLD C / FOUNDER)   // (brace: a CAREER injury's look for the season, 1 = knee brace, 2 = taped forearm)
+  // HELMET (CAREER picks; 0 = his team issue: shell / mask rolled from his name by group in gzRoll, cap / decals / stripe / chin strap plain): their own int f.gz, on the field p.gearZ
+  zbits: { shell: [0, 3], mask: [3, 3], maskC: [6, 3], cap: [9, 3], dec1: [12, 4], dec2: [16, 4], dec3: [20, 4], stripe: [24, 2], chin: [26, 2] },
+  shells: ['CLASSIC', 'FLEX', 'VENT', 'PLATE', 'BUCKET', 'LEATHER'], masks: ['OPEN', 'WIRE', 'TWO BAR', 'CAGE', 'BULL', 'KICKER'],   // (drawn by 07's HELM; f.gz holds 1-up indices)
+  shellW: [5, 4, 2, 2, 0.4, 0], heavy: 320,   // (rolled shells: LEATHER never; heavy = a lineman's weight from which a BULL cage is twice as likely)
+  maskW: { QB: [2, 5, 1, 0, 0, 0], WR: [5, 2, 1.5, 0, 0, 0], CB: [5, 2, 1.5, 0, 0, 0], S: [5, 1.5, 2, 0, 0, 0], RB: [1.5, 0.5, 5, 1, 0.3, 0], TE: [1, 0, 5, 1.5, 0.4, 0],
+    LB: [1, 0, 5, 2, 0.6, 0], OL: [0, 0, 1, 5, 2, 0], DL: [0, 0, 1.2, 5, 2, 0], K: [0.5, 1, 0, 0, 0, 5] },
   xkeys: ['towelC', 'patch', 'chain', 'cleatH', 'sleeveT', 'towelC2', 'towelX'], xAt: 20,   // (towelX: a towel colour from col.towel, 1-up; 0 = white / team by towelC)   // (towelC2: the towel row's TEAM 2, with towelC on)   // (CAREER reward items: kept in f.gx, never rolled for anyone)
   grp: { QB: 1, WR: 1, RB: 1, TE: 1, CB: 1, S: 1, LB: 1, OL: 1, DL: 1, K: 1 },
   odds: { glove: [5, 1.2, 1, 1.2, 0.8], wrist: [5, 1.2, 1.6, 1, 1.2], sleeve: [6, 1.6, 0.9], sleeveC: [2, 1.4, 1], tat: [6, 1.4, 1, 1.2],
     cleat: [5, 1.5, 1.2, 0.7], towel: [5, 1.3], visor: [6, 0.8, 1] },
   by: { QB: { glove: [5, 3, 0.6, 0.8, 0.4], towel: [5, 2], visor: [7, 0.6, 0.5] }, WR: { glove: [2, 0.2, 1.4, 1.8, 1.6], sleeve: [4, 1.8, 1.2] } },   // a group's own weights for an item
-  col: { white: '#ffffff', black: '#151517', tat: 'rgba(28,12,4,0.55)', eb: '#121212', clear: 'rgba(205,232,255,0.5)', smoke: 'rgba(18,20,28,0.78)', tint: 'rgba(214,138,40,0.62)', gold: '#e0b021', goldV: 'rgba(232,186,40,0.85)',
+  col: { white: '#ffffff', black: '#151517', tat: 'rgba(24,14,20,0.85)', eb: '#121212', gold: '#e0b021', goldArm: '#f7c71c', goldShoe: '#e8b923', edge: 'rgba(24,20,16,0.9)',
     towel: ['#151517', '#c62828', '#1f4fa8', '#e0b021', '#2e8b57', '#ef7fb0', '#f08a24'] } };   // (towelX 1..7: black, red, blue, gold, green, pink, orange)
+const GEAR_INK = {};   // (a colour -> dark or white ink that reads on it, worked out once a colour)
+function gearInk(c) { let v = GEAR_INK[c]; if (v) return v; const n = parseInt(String(c).slice(1, 7), 16) || 0, l = 0.3 * (n >> 16 & 255) + 0.59 * (n >> 8 & 255) + 0.11 * (n & 255); v = GEAR_INK[c] = l > 140 ? '#18181a' : '#ffffff'; return v; }
 const gearBit = (v, k) => { const b = GEAR.bits[k]; return (v >> b[0]) & ((1 << b[1]) - 1); };
 // his packed gear (roster entry s): f.gear once rolled / picked, else a roll for a geared group (stored on the face), else 0; + f.eb for the field
 function gearFill(s, grp) {
@@ -3413,15 +3421,35 @@ function gearFill(s, grp) {
 }
 // the CAREER creator's hooks: gearOf(p) = { glove, wrist, ... eb } of a roster entry or on-field man; gearSet(p, key, v) = pick one kind
 const gearY = s => (s && s.face && s.face.gy) | 0, gearYBit = (v, k) => { const b = GEAR.ybits[k]; return (v >> b[0]) & ((1 << b[1]) - 1); };
-function gearOf(p) { const s = p && (p.src || p), v = gearFill(s), y = gearY(s), o = {}; for (const k of GEAR.keys) o[k] = gearBit(v, k); for (const k of GEAR.xkeys) o[k] = gearBit(v, k); for (const k in GEAR.ybits) o[k] = gearYBit(y, k); return o; }
+function gearOf(p) { const s = p && (p.src || p), z = gzRaw(s), v = gearFill(s), y = gearY(s), o = {}; for (const k of GEAR.keys) o[k] = gearBit(v, k); for (const k of GEAR.xkeys) o[k] = gearBit(v, k); for (const k in GEAR.ybits) o[k] = gearYBit(y, k); for (const k in GEAR.zbits) o[k] = gzBit(z, k); return o; }
 function gearSet(p, key, v) {
-  const s = p && (p.src || p), yb = GEAR.ybits[key], b = GEAR.bits[key], f = s && s.face;
+  const s = p && (p.src || p), yb = GEAR.ybits[key], b = GEAR.bits[key], zb = GEAR.zbits[key], f = s && s.face;
+  if (f && zb) { const m = ((1 << zb[1]) - 1) << zb[0]; f.gz = (gzRaw(s) & ~m) | ((v << zb[0]) & m); if (p.src) p.gearZ = gearZ(s); return; }
   if (f && yb) { const m = ((1 << yb[1]) - 1) << yb[0]; f.gy = ((f.gy | 0) & ~m) | ((v << yb[0]) & m); if (p.src) p.gearY = f.gy; return; }
   if (!f || !b) return;
   if (key === 'eb') f.eb = v | 0;
   else if (GEAR.xkeys.includes(key)) { const m = ((1 << b[1]) - 1) << (b[0] - GEAR.xAt); f.gx = ((f.gx | 0) & ~m) | ((v << (b[0] - GEAR.xAt)) & m); }
   else { const m = ((1 << b[1]) - 1) << b[0]; f.gear = ((gearFill(s) & ((1 << GEAR.bits.eb[0]) - 1)) & ~m) | ((v << b[0]) & m); }
   if (p.src) p.gear = gearFill(s);
+}
+// the helmet int: gzRaw = f.gz as picked (an old save's decal bits in f.gy moved once into the first DECAL spots), gearZ = with a rolled shell / mask in any 0 slot
+const gzBit = (v, k) => { const b = GEAR.zbits[k]; return (v >> b[0]) & ((1 << b[1]) - 1); };
+function gzRaw(s) {
+  const f = s && s.face; if (!f) return 0;
+  const old = (f.gy | 0) & (7 << 16);
+  if (old) { let z = f.gz | 0, at = 12; for (let i = 0; i < 3; i++) if (old & (1 << (16 + i))) { while (at <= 20 && ((z >> at) & 15)) at += 4; if (at <= 20) { z |= (i + 1) << at; at += 4; } } f.gz = z; f.gy &= ~(7 << 16); }
+  return f.gz | 0;
+}
+function gzRoll(name, grp, wt, num) {   // { shell, mask } 1-up packed like f.gz: a hash of his name (or number), never Math.random
+  let h = [...String(name || num || '')].reduce((t, ch) => (t * 41 + ch.charCodeAt(0)) % 2147483647, 7907) + 15485863;
+  const rr = () => (h = (h * 16807 + 11) % 2147483647) / 2147483647, mw = GEAR.maskW[grp] || GEAR.maskW.WR;
+  const sh = faceWPick(rr, GEAR.shellW), m = faceWPick(rr, wt >= GEAR.heavy && (grp === 'OL' || grp === 'DL') ? mw.map((x, i) => i === 4 ? x * 2 : x) : mw);
+  return (sh + 1) | ((m + 1) << 3);
+}
+function gearZ(s, grp, num) {
+  let z = gzRaw(s);
+  if (!(z & 7) || !(z & 0x38)) { const r = gzRoll(s && (s.name || s.short), grp || (s && s.group), s && s.wt, num); if (!(z & 7)) z |= r & 7; if (!(z & 0x38)) z |= r & 0x38; }
+  return z;
 }
 const faceDer = f => ((f.skin * 7 + f.shape * 13 + f.hair * 17 + f.hc * 19 + f.facial * 23 + f.eyes * 29 + f.expr * 31 + (f.acc | 0) * 37 + 5) * 2654435761) >>> 0;
 function faceMore(f, name, grp, p, r) {

@@ -1101,6 +1101,16 @@ const DRAFT_SCHOOLS = ['BAYOU STATE', 'GREAT LAKES TECH', 'NORTH PRAIRIE', 'COAS
   'MAGNOLIA', 'SILVER LAKE', 'FORT ASH', 'PALMETTO BAY', 'BIG SKY NORTH', 'CAPITAL CITY', 'THREE RIVERS', 'SAGEBRUSH', 'MAPLE GROVE', 'SOUTH RIDGE', 'TIDEWATER', 'ELK RAPIDS', 'SUNCOAST', 'BLACK HILLS TECH', 'WINDWARD'];
 const CHANGELOG = [
   { v: "v0.96", secs: [
+    ["NEW HELMETS AND GEAR", [
+      "Helmets are drawn as real helmets now: a shaped shell, a face opening, a mask on clips that stands out past the chin.",
+      "Six shells and six masks. Linemen wear cages, quarterbacks and receivers open masks, kickers a single bar.",
+      "Visors sit inside the mask: CLEAR, SMOKE, TINTED and GOLD MIRROR each look different.",
+      "Career: pick your SHELL, MASK, MASK COLOUR, PADDED CAP, STRIPE and CHIN STRAP.",
+      "Three DECAL spots with new decals, PRIDE STICKERS for your scores and takeaways.",
+      "New TOWEL STYLES, PATCHES and CHAINS. The hall pass is now a towel style.",
+      "Fewer, fuller rows: special sleeves, cleat styles, the gold visor and badges joined their rows. Nothing you own or earned is lost.",
+      "Chains, tallies, tattoos, eye black, patches, towels and gold gear are all easy to see now.",
+      "The figure zooms to the part you are changing. The CARD shelf shows your card."]],
     ["A CALMER CROWD", [
       "The crowd hums quieter between plays and no longer cheers at nothing.",
       "No more swell while a play is still being decided: the crowd reacts to the catch, the hit, the whistle.",
@@ -1191,6 +1201,11 @@ const CHANGELOG = [
       "Menu music on the start screen and in your franchise, on the MUSIC slider.",
       "New menu sounds: a pen click in settings, a pencil stroke, crumpled cards opening up, and a sticker peel for every achievement.",
     ]],
+    ["A BIGGER CAREER CELEBRATION SHOP", [
+      "New shelves: DANCES, DUNKS, HANDSHAKES, GROUP and CROWD. Equipped ones join your touchdowns.",
+      "Goal post dunks are for sale. They play when you score near the post.",
+      "Defensive backs get their own TAKEAWAY and STOP shelves, with picks, swats and big hit moves.",
+      "Over a hundred more moves on the shelves. Everything you owned or equipped stays yours." ]],
     ["CELEBRATIONS LOOK RIGHT", [
       "Elbows bend one way only. No more arms snapping inside out, and no elbows vanishing into the helmet.",
       "Facing the camera, players face you for real: the face mask, cage and stripe sit square on the helmet. Helmet off, his face turns to you too.",

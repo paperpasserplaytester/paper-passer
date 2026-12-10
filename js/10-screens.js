@@ -1696,53 +1696,13 @@ let noTape = false;   // (the OFFENSE / DEFENSE star boxes have no tape)
 // A big side-on helmet for the matchup screen, centred on (x, y), radius r, facing right (left if flip):
 // the round shell in the team's helmet colour with its stripe over the top, the ear hole, a jaw pad,
 // the facemask cage, a shine and a dark outline. key = the team whose logo goes on the side (unmirrored).
-function drawBigHelmet(x, y, r, t, flip, key) {
+function drawBigHelmet(x, y, r, t, flip, key, z) {   // the menus' / cards' helmet: 07's helmet model, empty, side-on, the team's logo on the side panel (z = a helmet int: GEAR.zbits)
   ctx.save(); ctx.translate(x, y); if (flip) ctx.scale(-1, 1);
   ctx.fillStyle = RES.shade; ctx.beginPath(); ctx.ellipse(0, r * 1.12, r * 1.05, r * 0.16, 0, 0, Math.PI * 2); ctx.fill();
-  const shell = () => {
-    ctx.beginPath();
-    ctx.arc(0, 0, r, Math.PI * 0.62, Math.PI * 0.08, false);                   // the dome, back round over the top to the brow
-    ctx.lineTo(r * 0.42, r * 0.12);                                             // brow into the face opening
-    ctx.lineTo(r * 0.42, r * 0.62);
-    ctx.quadraticCurveTo(r * 0.38, r * 0.98, r * 0.02, r * 0.98);              // jaw pad, down and back
-    ctx.lineTo(-r * 0.38, r * 0.92);
-    ctx.closePath();
-  };
-  // shell, with a darker underside
-  shell(); ctx.fillStyle = t.shell; ctx.fill();
-  ctx.save(); shell(); ctx.clip();
-  ctx.fillStyle = 'rgba(0,0,0,0.18)'; ctx.beginPath(); ctx.ellipse(-r * 0.1, r * 0.95, r * 1.1, r * 0.42, 0, 0, Math.PI * 2); ctx.fill();
-  // stripe over the top, front to back
-  ctx.strokeStyle = t.stripe; ctx.lineWidth = r * 0.16;
-  ctx.beginPath(); ctx.arc(0, r * 0.02, r * 0.93, -Math.PI * 1.02, -Math.PI * 0.1); ctx.stroke();
-  ctx.strokeStyle = '#ffffff'; ctx.lineWidth = r * 0.03;
-  for (const o of [-1, 1]) { ctx.beginPath(); ctx.arc(0, r * 0.02, r * 0.93 + o * r * 0.1, -Math.PI * 1.02, -Math.PI * 0.1); ctx.stroke(); }
-  // shine
-  ctx.fillStyle = 'rgba(255,255,255,0.22)';
-  ctx.beginPath(); ctx.ellipse(-r * 0.3, -r * 0.5, r * 0.32, r * 0.16, -0.5, 0, Math.PI * 2); ctx.fill();
-  // the team logo on the side of the shell, above the ear hole
-  if (key) { ctx.save(); ctx.translate(-r * 0.12, -r * 0.2); if (flip) ctx.scale(-1, 1); drawLogo(key, 0, 0, r * 0.95); ctx.restore(); }
-  ctx.restore();
-  // face opening, in shadow, then the cheek / chin pad edge
-  ctx.fillStyle = '#1b1b1b';
-  ctx.beginPath(); ctx.moveTo(r * 0.42, r * 0.14); ctx.lineTo(r * 0.98, r * 0.14); ctx.lineTo(r * 0.98, r * 0.66); ctx.lineTo(r * 0.42, r * 0.66); ctx.closePath(); ctx.fill();
-  // ear hole
-  ctx.fillStyle = 'rgba(0,0,0,0.45)'; ctx.beginPath(); ctx.arc(-r * 0.02, r * 0.34, r * 0.12, 0, Math.PI * 2); ctx.fill();
-  ctx.strokeStyle = 'rgba(255,255,255,0.35)'; ctx.lineWidth = r * 0.03; ctx.beginPath(); ctx.arc(-r * 0.02, r * 0.34, r * 0.16, 0, Math.PI * 2); ctx.stroke();
-  // outline
-  shell(); ctx.strokeStyle = '#0b1a3a'; ctx.lineWidth = r * 0.05; ctx.stroke();
-  // facemask: bolted at the brow and jaw, a cage out front
-  ctx.strokeStyle = '#d6d6d6'; ctx.lineWidth = r * 0.07; ctx.lineCap = 'round'; ctx.lineJoin = 'round';
-  ctx.beginPath();
-  ctx.moveTo(r * 0.4, r * 0.14); ctx.lineTo(r * 1.12, r * 0.18);              // top bar
-  ctx.moveTo(r * 0.38, r * 0.4); ctx.lineTo(r * 1.15, r * 0.4);                // middle bar
-  ctx.moveTo(r * 0.3, r * 0.74); ctx.quadraticCurveTo(r * 0.8, r * 0.8, r * 1.1, r * 0.62);   // chin bar
-  ctx.moveTo(r * 1.12, r * 0.12); ctx.lineTo(r * 1.15, r * 0.66);              // front upright
-  ctx.moveTo(r * 0.78, r * 0.17); ctx.lineTo(r * 0.8, r * 0.76);               // middle upright
-  ctx.stroke();
-  ctx.fillStyle = '#9a9a9a';
-  for (const [bx, by] of [[r * 0.4, r * 0.14], [r * 0.32, r * 0.72]]) { ctx.beginPath(); ctx.arc(bx, by, r * 0.05, 0, Math.PI * 2); ctx.fill(); }
-  ctx.lineCap = 'butt'; ctx.lineJoin = 'miter';
+  const k = r / 8.4; ctx.scale(k, k); ctx.translate(-1.2, -0.6);
+  helmSet(z || (1 | (3 << 3)), t, 0, 0, 'WR', 0);
+  Object.assign(HQ, { u: 0, uo: 0, cs: 1, ex: 0, faceA: 1, maskA: 1, lod: 2, empty: true, doodle: 0, rain: false, skin: '', hair: '', beard: false, num: '', pride: 0, logo: key || '', lflip: !!flip });
+  try { helmDraw(); } finally { HQ.logo = ''; }
   ctx.restore();
 }
 const gamesPlayed = () => results.record.w + results.record.l + results.record.t;

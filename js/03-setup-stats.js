@@ -22,7 +22,7 @@ const PLAYER_LAZY = ['ahP', 'ahx', 'ahy', 'pcrKeep', 'pcrKeepP', 'pcrSwT', 'pcrS
 function makePlayer(team, x, y, num, extra = {}) {
   const p = Object.assign({ team, x, y, z: 0, vx: 0, vy: 0, svx: 0, svy: 0, speed: 0, run: 0, moving: false,
     action: null, act: null, face: team === 'off' ? 1 : -1, num, big: false, hasBall: false,
-    stam: 1, slow: 0, fatigue: 0, gear: 0, gearY: 0 }, extra);
+    stam: 1, slow: 0, fatigue: 0, gear: 0, gearY: 0, gearZ: 0, pride: 0 }, extra);
   for (let i = 0; i < PLAYER_LAZY.length; i++) { const k = PLAYER_LAZY[i]; if (!(k in p)) p[k] = undefined; }
   return p;
 }
@@ -75,7 +75,7 @@ function placeRoster(team, slots) {
     p.spd0 = s ? s.at.spd : null; p.spd0At = s ? p.at : null;   // (top speed reads his unshifted SPEED: rz while p.at is still this object)
     p.name = s ? s.short : null;
     p.lefty = grp === 'QB' && !!s && s.hand === 'L';   // (a lefty throws with his left arm; see HANDED)
-    p.ht = s ? s.ht : null; p.wt = s ? s.wt : null; p.look = s ? s.look : null; p.gear = s ? gearFill(s, grp) : 0; p.gearY = gearY(s);   // (on-field gear: GEAR)
+    p.ht = s ? s.ht : null; p.wt = s ? s.wt : null; p.look = s ? s.look : null; p.gear = s ? gearFill(s, grp) : 0; p.gearZ = s ? gearZ(s, grp) : 0; p.gearY = gearY(s); p.pride = s && s.me && typeof pcrPride === 'function' ? pcrPride(s) : 0;   // (on-field gear: GEAR; gearZ 0 = a filler's helmet, rolled from his number at the paint)
     if (s) p.num = jerseyNum(s.num);
     else { let n = jerseyNum(p.num); while (used.has(String(n))) n = n % 99 + 1; p.num = String(n); used.add(p.num); }
   });

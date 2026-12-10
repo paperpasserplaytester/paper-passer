@@ -3763,7 +3763,7 @@ function stFill(p, s, grp, team, used) {
   p.grp = s ? s.group : grp; p.src = s || null; p.star = !!s;
   p.at = !s ? benchAt(grp, team) : team === MATCH.you ? condAt(s, form) : s.at;
   p.spd0 = s ? s.at.spd : null; p.spd0At = s ? p.at : null;   // (top speed = his unshifted SPEED)
-  p.name = s ? s.short : null; p.ht = s ? s.ht : null; p.wt = s ? s.wt : null; p.look = s ? s.look : null; p.gear = s ? gearFill(s) : 0;
+  p.name = s ? s.short : null; p.ht = s ? s.ht : null; p.wt = s ? s.wt : null; p.look = s ? s.look : null; p.gear = s ? gearFill(s) : 0; p.gearZ = s ? gearZ(s) : 0; p.gearY = gearY(s);
   if (s) { p.num = jerseyNum(s.num); used.add(String(p.num)); }
   else { let n = jerseyNum(p.num); while (used.has(String(n))) n = n % 99 + 1; p.num = String(n); used.add(p.num); }
 }
