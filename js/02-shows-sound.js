@@ -4938,7 +4938,7 @@ function endWhistle(triple) {
   playSfx(SFX.endWhistle, 0.8, (W_[1] - W_[0]) * 1000, 40, 0, W_[0]);   // (one reused element / a decoded buffer on phones, never a new Audio a call)
 }
 // the center's snap: a soft leather hit, one of the catch clips played low and slowed (SNAP_SND); before the clips are decoded, the old snap at half level
-const SNAP_SND = { clip: 0, vol: 0.27, rate: 0.8, rec: 0.5 };
+const SNAP_SND = { clip: 0, vol: 0.65, rate: 0.8, rec: 0.9 };   // (vol x fieldVol: about the line hit right after it, heard in a quiet drill as well as a game)
 const snapSfx = () => { const c = CATCH_CLIPS[SNAP_SND.clip], k = fieldVol('snap'); if (!(c && clipSfx(c, SNAP_SND.vol * k, SNAP_SND.rate))) sndRec('ballsnap', SNAP_SND.rec * k, { fade: 40, tag: 'bs' }); };
 // a kick (kickoff, field goal, extra point): the deep thump of the foot through the ball
 // (one of the recorded ball-on-turf hits, loud)

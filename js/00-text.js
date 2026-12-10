@@ -1141,6 +1141,7 @@ const CHANGELOG = [
       "No throw after the spin-away rep: the backfield juke is next.",
       "No crowd at all in practice, drills, reps and camps, interceptions included. No automatic replays or REPLAY button there or in Career: the pause menu's replay still works.",
       "Camps show CLICK TO CONTINUE a moment after you can move on. The pocket rep ends with the throw-away tip.",
+      "The snap is louder: you hear it in drills and reps, not just in games.",
       "LEAGUE sits beside NEXT on the new player page. The front-view player is sharp and his number reads the right way round.",
     ]],
     ["CAREER CAMPS, COMBINE AND COLLEGE", [
