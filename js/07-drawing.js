@@ -952,7 +952,7 @@ const SL_ROUTINES = {
   mascotShake: { secs: 2.5, keys: [[0.4, { aR: 2.6, eR: 0.2 }], [0.55, { aR: 1.2 }], [0.8, { aR: 0.5, eR: 0.1 }], [0.95, { aR: 0.2 }], [1.15, { tw: 1 }], [1.35, { tw: -1, lift: 2 }], [1.65, { tw: 1, lift: 0 }], [1.95, { aR: 1.57, eR: 0 }], [2.5, { _r: 1 }]] },
   mascotBallUp: { secs: 2.6, keys: [[0.6, { aL: 1.2, aR: 1.2 }], [0.9, 'o', { aL: 3.0, aR: 3.0, eL: 0.1, eR: 0.1 }], [1.0, { bob: 0.6 }], [1.15, { bob: 0 }], [1.3, { bob: 0.6 }], [1.45, { bob: 0 }], [2.2, { aL: 3.0, aR: 3.0 }], [2.6, { _r: 1 }]] },
   mascotCopy: { secs: 3.2, keys: [[0.5, { aL: 0.6, aR: 0.6 }], [0.95, { aL: 2.2, aR: 0.6, lean: -0.08 }], [1.4, { aL: 0.6, aR: 2.2, lean: 0.1 }], [1.85, { aL: 2.2, aR: 0.6, lean: -0.08 }], [2.3, { aL: 2.8, aR: -0.3, gL: 0.6, lean: -0.2 }], [2.9, { aL: 2.8, aR: -0.3, gL: 0.6 }], [3.2, { _r: 1 }]] },
-  mascotCarry: { secs: 2.8, keys: [[0.4, { kn: 0.35, lean: 0.25, aL: -0.6, aR: -0.6, eL: 1.6, eR: 1.6 }], [0.8, { bob: 0.5 }], [1.2, { tw: 0.2, bob: 0 }], [1.6, { tw: -1, bob: 0.5 }], [2.0, { tw: 0.2, bob: 0 }], [2.2, { tw: 1 }], [2.8, { _r: 1 }]] },
+  mascotCarry: { secs: 2.8, keys: [[0.4, { kn: 0.35, lean: 0.25, aL: -0.6, aR: -0.6, eL: 1.6, eR: 1.6 }], [0.8, { bob: 0.5 }], [1.2, { bob: 0 }], [1.6, { bob: 0.5 }], [2.0, { bob: 0 }], [2.8, { _r: 1 }]] },
   mascotSad: { secs: 2.6, keys: [[0.4, { lean: 0.38, aL: 0.02, aR: 0.02, eL: 0.05, eR: 0.05, bob: 1.2, kn: 0.12 }], [2.0, { lean: 0.32 }], [2.6, { _r: 1 }]] },
   benchRunCheer: { secs: 0.8, loop: 1, keys: [[0, { aR: 2.7, eR: 0.2, lean: 0.12 }], [0.2, { eR: 0.9 }], [0.4, { eR: 0.2 }], [0.6, { eR: 0.9 }]] },   // (one arm pumping overhead: the legs come from the walk record, `pump`)
   benchLowFive: { secs: 1.0, keys: [[0.15, { aR: 0.6, eR: 0.2, lean: 0.1 }], [0.3, 'o', { aR: 1.1 }], [0.45, { aR: 0.5 }], [0.9, { _r: 1 }]] },
@@ -1916,7 +1916,7 @@ function slFrame() {   // once a frame (draw()'s far pass): the source (live or 
     slPrep(k, P); SL.sp[k] = P; SL.PT[k * SL_STR + 48] = slFlashB(i, SL.f, t);
     SL.ex[SL.exN] = k; SL.exY[SL.exN++] = SL_P.y; k++;
   }
-  if (SL.n0 || SL.n1) slPlayers(slExP);
+  if (SL.n0 || SL.n1 || SL.m0 || SL.m1) slPlayers(slExP);
   for (let i = 1; i < SL.exN; i++) { const e = SL.ex[i], y = SL.exY[i]; let j = i - 1; while (j >= 0 && SL.exY[j] > y) { SL.ex[j + 1] = SL.ex[j]; SL.exY[j + 1] = SL.exY[j]; j--; } SL.ex[j + 1] = e; SL.exY[j + 1] = y; }
   return true;
 }
@@ -1926,13 +1926,17 @@ function slExP(p) {
   if (!p) return;
   const y = p.y; let s;
   if (y < Y_MIN - SIDELINE.gap * YD) s = 0; else if (y > Y_MAX + SIDELINE.gap * YD) s = 1; else return;
-  const L = s ? SL.l1 : SL.l0, T = SL.PT, R = SIDELINE.sortRange * YD; let n = s ? SL.n1 : SL.n0;
+  if (s) { SL.n1 = slExPL(p, y, s, SL.l1, SL.n1); SL.m1 = slExPL(p, y, s, SL.d1, SL.m1); }   // (the people by the line and the ones back by the wall: the bench)
+  else { SL.n0 = slExPL(p, y, s, SL.l0, SL.n0); SL.m0 = slExPL(p, y, s, SL.d0, SL.m0); }
+}
+function slExPL(p, y, s, L, n) {   // (slExP on one list L of n people: those he is beyond move to the y-ordered list; returns the list's new count)
+  const T = SL.PT, R = SIDELINE.sortRange * YD;
   for (let j = 0; j < n && SL.exN < SIDELINE.exMax; j++) {
     const k = L[j], o = k * SL_STR, py = T[o + 41] - FOOT, dx = T[o + 40] - p.x;
     if (dx > R || dx < -R || (s ? y <= py : y >= py)) continue;
     SL.ex[SL.exN] = k; SL.exY[SL.exN++] = py; L[j--] = L[--n];
   }
-  if (s) SL.n1 = n; else SL.n0 = n;
+  return n;
 }
 function slExUpTo(y) { while (SL.exI < SL.exN && SL.exY[SL.exI] <= y) { const k = SL.ex[SL.exI++], dd = ctxDepth; try { if (k === REF_BALL) refDrawRelay(SL.rbA, SL.t); else if (k === -1) slCartDraw(); else if (k < -1) slHurtDraw(SL.hf[-2 - k]); else { SL.one[0] = k; slPaint(SL.one, 1); } } catch (e) { while (ctxDepth > dd) ctx.restore(); ctx.globalAlpha = 1; drawFail(e); } } }   // (one item's throw loses only that item)
 // --- the hurt man as the player himself (item: same model as in the play). The exit's records stay the one source of truth (taped, synced); only the drawing
@@ -5984,16 +5988,12 @@ const CELEB = {
           clear: 3.6, max: 9, step: 1.5, dirs: 12, edge: 1.5, far: 0.16, gain: 0.8, walk: 3.4, run: 6.8, runFrom: 3.5, accel: 13, lie: 0.75, hops: 2, beat: 0.15,
           reClear: 1.4, reGain: 1 },   // a second hop only if someone has come within reClear yd of him since (not because a roomier spot exists), and it must gain reGain yd
   upWait: 2.5, upMax: 9,                      // getting up first: s the ask is kept alive past each moment he is still down / rising, for at most upMax s after the whistle
-  front: { twist: 0.2, lean: 0.35, leanSquash: 0.25, hang: [7.6, 4], hangS: [[-2.4, 4.6], [3.6, 5.4]], holdEase: true, w: 5, y: -10, spread: 0.85, touch: [2.5, 6], rest: [1, 4], head: [8, 11], margin: 0.4, stretch: 0.08, alMax: 1.08, fwd: [0.45, 0.8, 0.35], gas: [[-4, 4], [4.5, 4]] },   // front-on arms (looks only, celebrations only): shoulders at -w / +w, y (sprite units); authored hands move by (front - old shoulder) x spread (x a move / role's `front`), held together when within touch [d0, d1] of each other (unless both hands are within rest [d0, d1] (summed) of the standing pose's), held still within head [in, out] of the helmet centre, then kept inside the arm's reach minus margin (arms up to stretch longer first: al; never past alMax, except a move / role with front: 0 = two-man contact); fwd = [far, near, held pair] share of a reach toward his facing kept (it points at the camera: foreshortened; a held pair about his middle; null = off); gas = hands-on-knees spots; holdEase = the hold share between two keys eases with the hands (the key's own ease); hang = where a hand at the standing pose's spot hangs front-on (+-x, y: outside the hip, below the belt; hangS = side on [far, near]); twist = how much narrower a fully twisted front-on body is drawn (the rest of the twist turns him toward side on); lean = share of a key's lean (R) kept front-on (the rest becomes a squash of leanSquash a radian)
-  // side-view celebrations (looks only): a move shown in either view (CELEB_VIEW) plays side-on `odds` of the time (CELEB.forceView pins it). near / far = the
-  // shoulders (sprite units): near a little forward of centre, far back and a touch higher; the far arm is drawn BEHIND the torso, its skin / sleeve darker by
-  // farShade and its glove x farGlove; gas = hands-on-knees spots side-on
-  elbow: { side: true, farOver: true, straight: 1, bent: 2.2, helm: 7.5, dt: 1 / 60 },   // (looks only) side = side view's elbow always bends the one way; farOver = a front-view far hand on the helmet is drawn over it like the near one; a celebration's elbow changes side only where the arm is within straight units of straight / counts as bent past bent / helm = the helmet's radius an elbow must stay out of / dt = s between celebElbowMap's samples
-  side: { odds: 0.5, near: [3.2, -9.6], far: [-2.6, -10.4], farShade: 0.18, farGlove: 0.9, gas: [[2.5, 6.5], [5, 7]], turn: 0.22, step: 0.35 },   // turn = the least lead-in a front-view move gets (s: he turns to the camera; the tail is stretched so its blend-out (tl x 0.65) is as long) / step = the pivot step's knee lift (rad) during the turn
-  overHelmet: 8.8,                           // a near hand this close (sprite units) to the helmet's centre is on the drawn shell (HELM: about 8.6 out from its anchor): drawn over it (celebArmOver)
+  front: { twist: 0.2, lean: 0.35, gas: [[-4, 4], [4.5, 4]] },   // front view (looks only): twist = how much narrower a fully twisted body is drawn (the rest of the twist turns him toward side on); lean = share of a key's lean (R) kept front-on (it points at the camera); gas = hands-on-knees spots
+  view: { bestOdds: 0.75 },   // a 'both' move plays in its best view this share of the time (celebRollView), the other view the rest
+  side: { farShade: 0.18, farGlove: 0.9, gas: [[2.5, 6.5], [5, 7]], turn: 0.22, step: 0.35 },   // side view: the far arm's skin / sleeve darker by farShade and its glove x farGlove; gas = hands-on-knees spots side-on; turn = the least lead-in a front-view move gets (s: he turns to the camera); step = the pivot step's knee lift (rad)
+  overHelmet: 8.8,                           // a near hand this close (sprite units) to the helmet's centre is on the drawn shell (HELM: about 8.6 out from its anchor): drawn over it (a move look's flat arm: celebArmOver)
   lateK: 1.6,                                // most a late cast member's keys are sped up so they end before the cast's exit (celebLateK)
   handV: 290,                                // sprite units / s a keyed hand may travel at its fastest (under 10 a frame at 30 Hz: the front view's shoulder shift adds a little): a short key's ease is evened out to keep under it
-  squashMin: 0.78, squashMax: 1.22,          // whole-figure squash / stretch clamp (scaleY = k, scaleX = 1 / k, anchored at the feet)
   smearSpeed: 160, smearSpin: 7,   // (smears only while the picture is really moving: never in a paused game / replay or a move held at its end, see smearLive)
   smearDt: 1 / 60, smearA: 0.4,   // sprite units / s a hand or the ball must move to smear / rad/s for a flip / s between the two trailing copies / the newer copy's alpha
   heavyLb: 250, matchW: 3,                   // archetype: this heavy = S whatever he plays / pick weight x for a move with his archetype's tag
@@ -6048,7 +6048,7 @@ const CELEB = {
   // plays (x) / a photo run's longest sprint (s: further = the cast is moved closer first) and the speed it is planned at (yd/s) / the computer's photo run is cut to cpuMax s
   cam: { reach: 12, stand: 1.6, zoom: 1.15, runMax: 7, runV: 7.5, cpuMax: 5, ezDeep: 3 },
   // the hero within reach yd of a standing mascot / stands `stand` yd off him / piggyback only under lb pounds. bench = yd from his bench for the bench moves
-  mascot: { reach: 14, stand: 1.3, lb: 215 }, bench: { reach: 10, five: 6 },
+  mascot: { reach: 14, stand: 1.3, ride: 0.55, lb: 215 }, bench: { reach: 10, five: 6, lane: 0.7 },
   // fines (celebFineRoll): chance a taunt by your player is fined / x for a `rude` move or a showboat into the end zone / x per earlier fine of his this
   // season / x for the other teams' players (a Post note only, no credits)
   fine: { odds: 0.05, rudeK: 3, repeatK: 1.5, cpuK: 0.1 },
@@ -6066,7 +6066,7 @@ const CELEB = {
 // (bent knees keep the feet planted), ox = shift along his facing (must come back to 0: real travel is the move's dx), tw = turn (1 side-on .. 0 edge-on),
 // hd = head tip (+ = down), yaw = head turn, al = arm length x, fh / nh = far / near hand spot, fe / ne = elbow side (0 = elbow down),
 // l0 / l1 = back / front leg [hip x, thigh angle, knee bend], u / v = spare channels a move's own fx reads
-const CELEB_REST = { k: 1, R: 0, rot: 0, lift: 0, sink: 0, ox: 0, tw: 1, hd: 0, yaw: 0, al: 1, u: 0, v: 0, fh: [0, 0.5], nh: [3, 2], fe: 0, ne: 0, l0: [-3.5, 0, 0.05], l1: [3.5, 0, 0.05] };
+const CELEB_REST = { k: 1, R: 0, rot: 0, lift: 0, sink: 0, ox: 0, tw: 1, hd: 0, yaw: 0, al: 1, u: 0, v: 0, fh: [-1, 4.4], nh: [2.5, 5], fs: -7.2, ns: 7.2, fe: 0, ne: 0, l0: [-3.5, 0, 0.05], l1: [3.5, 0, 0.05] };
 const CELEB_NUM = ['k', 'R', 'rot', 'lift', 'sink', 'ox', 'tw', 'hd', 'yaw', 'al', 'u', 'v'], CELEB_VEC = ['fh', 'nh', 'l0', 'l1'];
 const CELEB_PIV = -3, CELEB_BALL_R = 2.6 * BALL_DEAD_K;    // the middle a flip turns about (sprite y) / a football's half height (sprite units): its centre sits this far above the turf
 const CELEB_SH = { fh: [-1, -10.5], nh: [2, -9] };   // the shoulders
@@ -6076,365 +6076,522 @@ const CELEB_EASE_S = { in: 2, out: 2, io: 1.5, snap: 3, back: 4.7 };   // each e
 // leg sets
 const CLG = { stand: { l0: [-3.5, 0, 0.05], l1: [3.5, 0, 0.05] }, wide: { l0: [-4.8, 0.32, 0.15], l1: [4.8, -0.32, 0.15] }, bend: { l0: [-3.5, -0.3, 0.7], l1: [3.5, -0.4, 0.75] },
               crouch: { l0: [-3.5, -0.6, 1.25], l1: [3.5, -0.7, 1.3] }, stag: { l0: [-4.5, 0.4, 0.3], l1: [4.5, -0.45, 0.35] }, kneel: { l0: [-3, 0.25, 1.5], l1: [3, 0.1, 1.5] } };
+// the limb model's tunables (ARM3D, below; here so the vocabulary can use them at load): keyS = how far a key's hand sits off the side view's spot per unit of its
+// lateral spot (the old side shoulders' spread); plantTol / airLift = a planted foot's give / the lift that counts as airborne; squashSink = sink per unit of
+// squash past ANAT.squash; pole = the elbow's pole by where the hand is (celebPole; wide = elbows out: ew); sDef = celebSDef's spots; lat = a front-on move's
+// keys (celebKeyS); torso = its depth / half width for the layers; over = a hand this close to the helmet's centre is on it; finger = the hand shapes' sizes
+const CELEB_LIMB = { keyS: 0.24, plantTol: 0.5, airLift: 1.2, squashSink: 26,
+  pole: { wide: [0, -0.25, 1.5], hang: [-0.7, 0.45, 0.55], fwd: [0, 1, 0.85], out: [0, 0.55, 1], up: [0.35, 0, 1], back: [-0.45, 0.3, 1], bias: [0, 0, 0.3], given: [1.1, -0.5, 0] },
+  sDef: { sh: 5, fwdIn: 1.2, hip: 7.2, front: 4.5, back: 4.5, helm: 8, face: 1, pairD: [2.5, 6], pairF: [1.5, 4.5] },
+  lat: { touch: [2.5, 6], head: [8, 11], shift: [-3.4, 2.55], wide: 1, mid: 5, midS: [3, 7] },   // a front-only move's keys (celebKeyS): hands within touch held together (no shift), within head of the helmet kept still, else moved by the old front shoulders' shift [far, near]; depth wide .. mid (celebFDef) between midS of lateral
+  torso: { f: 3, s: 4.5 }, over: 9.5, behind: -1, finger: { len: [1.0, 4.6], w: 1.4, gap: 1.1, spread: 0.12, thumb: [1.0, 3.8], thumbW: 2.1, open: 0.42, flat: [1.0, 4.2], cupR: 2.3 } };
+// --- authoring vocabulary (looks only; CELEBRATIONS.md). Write a move in BODY terms and both views come out of the same key: the limb model (ARM3D) projects it.
+// CELEB_SPOTS: a named hand target in his body frame [f (toward his facing), y (sprite y, down), s (out to that hand's OWN side; - = across his body), shape].
+// Sprite units: shoulders at f 0.3, y -10, s 5; helmet centre (0, -20), radius 7.5; belt y 0; hips y 2, s 3.5; an arm reaches 15.2 from its shoulder.
+// shapes: fist, open (palm out), flat (salute / fin / chop), cup (ear / binoculars), point, two, thumb, grip (holding a prop)
+const CELEB_SPOTS = {
+  side: [1.4, 4.4, 7.2, 'fist'],         // hanging at his side, outside the hip (the standing pose)
+  hip: [0.6, 1.5, 6.6, 'fist'],          // fist on the hip bone (elbows go out: ew)
+  backHip: [-3.5, 1, 5, 'fist'],         // behind him at the back of the hip
+  belt: [4.5, 0, 2.5, 'fist'],           // in front of the belt, over its own hip (never the crotch)
+  chest: [4.5, -7, 2.5, 'fist'],         // on the front of the chest, its own side
+  heart: [4.2, -8, -1.5, 'flat'],        // flat on the heart side of the chest, just across the middle
+  oppShoulder: [3.5, -11.5, -4.5, 'flat'],   // the other shoulder, reached from in front of the chest (brushing dust off)
+  shoulder: [1.5, -12.5, 6.5, 'fist'],   // on top of its own shoulder
+  chin: [5.5, -14.5, 1.5, 'fist'],       // under the chin
+  mouth: [8.2, -18, 0.6, 'point'],       // in front of the mask's mouth (a shush finger)
+  mask: [8.6, -21, 1.5, 'open'],         // on the face mask
+  ear: [0, -20, 8.6, 'cup'],             // cupped behind the ear hole
+  brow: [7.2, -24, 3, 'flat'],           // at the brow (a salute, shading the eyes)
+  crown: [2, -27, 2.5, 'flat'],          // on top of the helmet
+  behindHead: [-5, -21, 4, 'fist'],      // behind the helmet (hands laced behind the head)
+  flexUp: [0.3, -18, 12, 'fist'],        // a biceps flex: upper arm level out to the side, forearm up, fist by the ear (ew)
+  overhead: [1, -27.5, 5, 'fist'],       // straight up over his own shoulder (the highest a hand gets: about the helmet's top)
+  vUp: [1.5, -25, 10.5, 'fist'],         // up and out (a V)
+  outWide: [0.5, -10.5, 19.5, 'fist'],   // straight out from the shoulder
+  outHigh: [1, -21, 17, 'open'],         // out and up (a wave)
+  outLow: [0.5, 0, 16, 'open'],          // out and down
+  forward: [14.5, -10, 4.5, 'fist'],     // straight out in front at shoulder height
+  forwardHigh: [11, -20, 4, 'fist'],     // up and out in front
+  forwardLow: [11, -1, 4, 'fist'],       // down and out in front
+  knee: [3, 3.5, 4.5, 'open'],           // on the thigh above the knee (bent over: the torso does not bend, so this is as low as a hand gets standing)
+  ground: [8, 2, 4, 'open'],             // reaching down and forward: at the turf with a bow (R) or a crouch (sink)
+  clap: [9.5, -11, 0.2, 'open'],         // the two palms meeting in front of the chest
+};
+// CELEB_POSES: named whole poses built from the spots. fh / nh = a spot name or [f, y, s, shape]; legs = a CLG set; the rest are pose channels (R lean, hd head
+// tip, sink hips down, ew elbows out 0-1, k squash); reads = what its silhouette says. celebKey(t, ease, 'name', over) turns one into a key.
+const CELEB_POSES = {
+  rest: { fh: 'side', nh: 'side', legs: 'stand', reads: 'standing easy, arms at his sides' },
+  handsHips: { fh: 'hip', nh: 'hip', ew: 1, legs: 'wide', reads: 'fists on his hips, elbows out: unimpressed, in charge' },
+  crossedArms: { fh: [5, -6.5, -3, 'grip'], nh: [5.6, -5.5, -3.5, 'grip'], legs: 'wide', hd: -0.05, reads: 'arms folded across the chest: unbothered' },
+  armsUp: { fh: 'vUp', nh: 'vUp', legs: 'stand', hd: -0.15, reads: 'both arms up in a V: we did it' },
+  touchdownArms: { fh: 'overhead', nh: 'overhead', legs: 'stand', reads: 'both arms straight up: touchdown' },
+  tPose: { fh: 'outWide', nh: 'outWide', legs: 'wide', reads: 'arms straight out from the shoulders: wings' },
+  flexDouble: { fh: 'flexUp', nh: 'flexUp', ew: 1, R: -0.08, hd: -0.1, legs: 'wide', reads: 'both biceps flexed, chest out: too strong' },
+  flexOne: { nh: 'flexUp', fh: [4, -11, -5.5, 'point'], ew: 0.6, legs: 'wide', reads: 'one biceps flexed, the other hand pointing at it' },
+  pointFwd: { nh: [14.5, -12, 4, 'point'], fh: 'side', legs: 'stag', reads: 'pointing straight ahead: that way / you' },
+  pointUp: { nh: [1.5, -27, 5, 'point'], fh: 'side', hd: -0.3, reads: 'one finger to the sky' },
+  pointDown: { nh: [9, 1, 4, 'point'], fh: 'side', hd: 0.3, R: 0.1, reads: 'pointing at the turf / the man on it' },
+  earCup: { nh: 'ear', fh: 'side', hd: -0.05, reads: 'a hand cupped at the ear: I can\'t hear you' },
+  earCupBoth: { fh: 'ear', nh: 'ear', ew: 1, reads: 'both hands at the ears, elbows wide: louder!' },
+  shush: { nh: 'mouth', fh: 'side', reads: 'one finger upright in front of the mask: quiet' },
+  salute: { nh: 'brow', fh: 'side', legs: 'stand', reads: 'a flat hand at the brow: a salute' },
+  wave: { nh: 'outHigh', fh: 'side', reads: 'an open hand up and out: bye / hello' },
+  clap: { fh: 'clap', nh: 'clap', reads: 'palms together in front of the chest' },
+  fistPump: { nh: [5, -23, 6, 'fist'], fh: 'side', legs: 'stag', R: 0.05, reads: 'a fist pulled down hard: yes!' },
+  chestPound: { nh: 'chest', fh: 'side', R: -0.05, reads: 'a fist on the chest: heart, pride' },
+  bow: { fh: [2, 0, 6, 'open'], nh: [5, -2, 4, 'open'], R: 0.55, hd: 0.25, legs: 'stand', reads: 'bent forward from the hips: a bow' },
+  kneel: { fh: 'side', nh: 'knee', legs: 'kneel', sink: 4, reads: 'down on one knee' },
+  crouch: { fh: 'knee', nh: 'knee', legs: 'crouch', sink: 3.5, R: 0.25, reads: 'down in a crouch, hands on the knees' },
+};
+// a key from a pose (or a { fh, nh, ... } spot set), with overrides (a hand as a spot name, a body-frame [f, y, s, shape] or an old side-space [x, y]) and its
+// sfx. The hands come out with their lateral (fs / ns) and forward (ff / nf) spots and shapes (fsh / nsh), so the key reads the same in both views.
+function celebSpot(v) { return typeof v === 'string' ? CELEB_SPOTS[v] : v; }
+function celebKeyHand(d, side, v) {
+  const P = celebSpot(v); if (!P) return;
+  if (P.length === 2) { d[side] = P.slice(); return; }   // (an old side-space spot: its lateral comes from celebSDef)
+  const sg = side === 'nh' ? 1 : -1, s = sg * P[2], f = P[0];
+  d[side] = [f + (ANAT.view.skewArm - CELEB_LIMB.keyS) * s, P[1]];
+  d[side === 'nh' ? 'ns' : 'fs'] = s; d[side === 'nh' ? 'nf' : 'ff'] = f;
+  if (P[3]) d[side === 'nh' ? 'nsh' : 'fsh'] = P[3];
+}
+function celebKey(t, ease, pose, over, sfx) {
+  const d = {}, P = typeof pose === 'string' ? CELEB_POSES[pose] : pose || {};
+  for (const src of [P, over || {}]) for (const k in src) {
+    if (k === 'reads') continue;
+    if (k === 'fh' || k === 'nh') celebKeyHand(d, k, src[k]);
+    else if (k === 'legs') Object.assign(d, typeof src.legs === 'string' ? CLG[src.legs] : src.legs);
+    else d[k] = src[k];
+  }
+  return sfx != null ? [t, ease, d, sfx] : [t, ease, d];
+}
 // keys: [second, ease into it, what changes] (pose to pose: anticipation -> action -> hold -> settle; anything not named carries on from the key before;
 // every move starts from standing and is brought back to standing at its last second). Optional: ball (where the scripted ball is; none = he drops it as it
 // starts), fx (q, t, cel: a procedural touch on the sampled pose), props (doodles in his sprite space, drawn over his arms), after (world space, drawn after
 // him), digit ([hand, fingers, direction ('arm' / radians), from s, to s]), dx (t, cel -> real yards travelled along his facing), turn ('down' = the way his
 // team attacks, 'tgt' = toward what he was given), needs (a CELEB_NEEDS check).
 const CELEB_MOVES = {
-  spike: { tag: 'S', secs: 1.2, cast: 1, needs: null, ball: celebSpikeBall, keys: [
-    [0,    'io',   { nh: [5, -6] }],                                                                         // the ball out of the tuck, in his hand at his chest
-    [0.10, 'out',  { k: 0.9, sink: 0.8, nh: [6, -3], R: 0.06, l0: [-3.5, -0.2, 0.45], l1: [3.5, -0.25, 0.5] }],   // anticipation: a dip
-    [0.34, 'out',  { k: 1.1, sink: 0, lift: 1, al: 1.3, nh: [7, -26], fh: [-9, -7], R: -0.12, hd: -0.2, ...CLG.stand }],   // the ball arm cocked high behind his helmet, the free arm out for balance
-    [0.50, 'lin',  {}],                                                                                       // held at the top
-    [0.60, 'in',   { k: 0.94, lift: 0, sink: 1.4, al: 1.1, nh: [-5.5, 8], fh: [-7, -4], R: 0.5, hd: 0.25, l0: [-4.2, 0.3, 0.35], l1: [4, -0.45, 0.9] }],   // thrown down hard across his body to the far knee, bent at the waist, front knee flexed
-    [0.80, 'lin',  {}],                                                                                       // held on the follow-through
-    [0.94, 'back', { k: 1.06, sink: 0, R: -0.14, al: 1, nh: [8, -5], fh: [-7, -4], hd: -0.25, ...CLG.stand }],   // bounced back up, chest out
+  spike: { tag: 'S', secs: 1.2, cast: 1, needs: null, ball: celebSpikeBall, lat: false, views: 'side', best: 'side', means: 'the ball slammed into the turf: I scored',
+    peak: { nh: [6.5, 1.5, -0.5, 'open'] }, keys: [
+    celebKey(0,    'io',   {}, { nh: [5, -6, 2, 'grip'], fh: 'side' }),                                                    // the ball out of the tuck, in his hand at his chest
+    celebKey(0.10, 'out',  {}, { k: 0.96, sink: 0.8, nh: [6, -3, 2.5, 'grip'], R: 0.06, legs: 'bend' }),                   // anticipation: a dip
+    celebKey(0.22, 'io',   {}, { nh: [2, -14, 8.5, 'grip'] }),                                                                   // the ball carried up and out past his shoulder
+    celebKey(0.34, 'out',  {}, { k: 1.04, sink: 0, lift: 1, al: 1, nh: [-9.5, -18, 2, 'grip'], fh: [9, -11, 6, 'open'], R: -0.12, hd: -0.2, legs: 'stand' }),   // the ball cocked behind his helmet, the free arm out in front for balance
+    [0.50, 'lin',  {}],                                                                                                    // held at the top
+    celebKey(0.60, 'in',   {}, { k: 0.95, lift: 0, sink: 1.2, nh: [6.5, 1.5, -0.5, 'open'], fh: [-4, -4, 7, 'open'], R: 0.5, hd: 0.15, legs: 'stag' }),   // thrown down across his body, ~30 deg of bend at the waist, front knee flexed
+    [0.80, 'lin',  {}],                                                                                                    // held on the follow-through
+    celebKey(0.94, 'back', {}, { k: 1.04, sink: 0, R: -0.14, nh: [6, -5, 3, 'fist'], fh: [-3, -2, 6.5, 'fist'], hd: -0.25, legs: 'stand' }),   // bounced back up, chest out
     [1.08, 'io',   { k: 1.02, R: -0.04, hd: -0.1 }],
   ] },
-  ballSpin: { tag: 'N', secs: 1.6, cast: 1, needs: null, ball: celebSpinBall, keys: [
-    [0,    'io',   { nh: [5, -6] }],
-    [0.12, 'out',  { k: 0.92, sink: 1, ...CLG.bend, nh: [7, -2] }],
-    [0.34, 'io',   { k: 0.82, sink: 2.4, ...CLG.crouch, R: 0.3, nh: [10, 9], fh: [7, 6], hd: 0.3 }],        // down low: the ball set on its point
+  ballSpin: { tag: 'N', secs: 1.6, cast: 1, needs: null, ball: celebSpinBall, means: 'Look what I can do: the ball set spinning on its point at his feet', views: 'side', best: 'side',
+    peak: { nh: [9, -3, 6, 'open'] }, keys: [
+    celebKey(0,    'io',   { nh: [5, -6, 3, 'grip'] }),
+    celebKey(0.12, 'out',  { nh: [7, -2, 4, 'grip'] }, { sink: 1, legs: 'bend' }),
+    celebKey(0.34, 'io',   { nh: [9.5, 1.5, 4, 'grip'], fh: [3.5, 1, 6, 'open'] }, { sink: 4, legs: 'crouch', R: 0.42, hd: 0.3 }),   // down low: the ball set on its point, the other hand on his knee
     [0.46, 'lin',  {}],
-    [0.54, 'snap', { nh: [13, 6], fh: [5, 8] }],                                                             // the flick
-    [0.82, 'io',   { k: 1.04, sink: 0, R: -0.06, ...CLG.stand, ox: -5, nh: [9, -3], fh: [-9, -3], hd: 0.2 }],   // steps back, arms out, presenting it
+    celebKey(0.54, 'snap', { nh: [10.5, 0, 7, 'open'], fh: [3, 1.5, 6, 'open'] }),                                     // the flick
+    celebKey(0.82, 'io',   { nh: [9, -3, 6, 'open'], fh: [-6, -2, 7, 'open'] }, { sink: 0, R: -0.06, legs: 'stand', ox: -5, hd: 0.2 }),   // steps back, palm out, presenting it
     [1.36, 'lin',  {}],
   ] },
   // standing tall he flicks the ball up over his shoulder; it hangs spinning behind him at helmet height (fixed where he let it go: cel.ba)
   // while he goes straight into a second, ball-less move from this event's pool (always chained: celebBegin), then drops (CELEB.hang; the chained move's cel.hb)
-  ballHang: { tag: 'N', secs: 0.62, pk: 0.3, cast: 1, needs: null, hang: true, ball: celebHangBall, keys: [
-    [0,    'io',   { nh: [6, -4], fh: [0, 0.5] }],
-    [0.14, 'out',  { k: 0.95, sink: 1, nh: [7, 1], hd: 0.1 }],                                                // a dip, the ball low in his hand
-    [0.30, 'snap', { k: 1.05, sink: 0, R: -0.06, nh: [1, -27], al: 1.2, hd: -0.25 }, 'whoosh'],                 // flicked up and back over his shoulder
-    [0.52, 'io',   { nh: [4, 1], R: 0, hd: -0.05, al: 1 }],                                                     // the arm comes down: it hangs there
+  ballHang: { tag: 'N', secs: 0.62, pk: 0.3, cast: 1, needs: null, hang: true, ball: celebHangBall, means: 'Watch this: the ball flicked up behind him, left hanging in the air', views: 'side', best: 'side',
+    peak: { nh: [0.5, -25, 6.5, 'open'] }, keys: [
+    celebKey(0,    'io',   { nh: [6, -4, 3, 'grip'], fh: [1.4, 4.4, 7.2, 'fist'] }),
+    celebKey(0.14, 'out',  { nh: [7, 1, 4, 'grip'] }, { sink: 1, hd: 0.1 }),                                   // a dip, the ball low in his hand
+    celebKey(0.30, 'snap', { nh: [0.5, -25, 6.5, 'open'] }, { k: 1.03, sink: 0, R: -0.06, hd: -0.25 }, 'whoosh'),   // flicked up and back over his shoulder
+    [0.40, 'lin',  {}],
+    celebKey(0.54, 'io',   { nh: [8, -5, 7, 'open'] }, { k: 1, R: 0, hd: -0.05 }),                           // the arm comes down: it hangs there
   ] },
   // one hand: down on his haunches, the ball stood on its point under one palm and ripped like a top; it keeps spinning by itself while he gets up and shows it off (celebTopBall)
-  topSpin: { tag: 'N', secs: 2.7, pk: 0.66, cast: 1, needs: null, ball: celebTopBall, keys: [
-    [0,    'io',   { nh: [5, -6] }],
-    [0.14, 'out',  { k: 0.92, sink: 1, ...CLG.bend, nh: [8, -1], fh: [-3, 1] }],
-    [0.40, 'io',   { k: 0.8, sink: 3, ...CLG.crouch, R: 0.34, nh: [11, 8.5], fh: [-4, 3], hd: 0.32 }],        // down low: one palm on top of the ball, the other hand on his knee
-    [0.52, 'io',   { nh: [9, 8] }],                                                                            // the wrist wound back...
-    [0.66, 'snap', { nh: [15, 6.5] }, 'snap'],                                                                // ...and ripped
-    [0.80, 'out',  { nh: [14, 1], R: 0.26 }, 'whoosh:0.4'],                                                    // the hand comes off: it spins on its own
-    [1.20, 'io',   { k: 1.03, sink: 0, R: -0.05, ...CLG.stand, ox: -4, nh: [4, -1], fh: [-4, -1], hd: 0.25 }], // up and a step back, watching it
-    [1.55, 'io',   { nh: [11, -2], hd: 0.3 }],                                                                 // points down at it
-    [1.95, 'io',   { nh: [-1, -9], fh: [3, -8], k: 1.03, hd: -0.1 }],                                          // arms folded, a nod: still going
+  topSpin: { tag: 'N', secs: 2.7, pk: 0.66, cast: 1, needs: null, ball: celebTopBall, means: 'Spun it like a top and walked off: it is still going', views: 'side', best: 'side',
+    peak: { nh: [10.5, 0.5, 7, 'open'] }, keys: [
+    celebKey(0,    'io',   { nh: [5, -6, 3, 'grip'] }),
+    celebKey(0.14, 'out',  { nh: [7, -1, 4, 'grip'], fh: [0, 1, 6.5, 'open'] }, { sink: 1, legs: 'bend' }),
+    celebKey(0.40, 'io',   { nh: [9.5, 1.5, 4, 'open'], fh: [3.5, 1, 6, 'open'] }, { sink: 4, legs: 'crouch', R: 0.45, hd: 0.32 }),   // down low: one palm on top of the ball, the other hand on his knee
+    celebKey(0.52, 'io',   { nh: [8.5, 1.5, 3, 'open'] }),                                                              // the wrist wound back...
+    celebKey(0.66, 'snap', { nh: [10.5, 0.5, 7, 'open'] }, null, 'snap'),                                               // ...and ripped
+    celebKey(0.80, 'out',  { nh: [11, -2, 6, 'open'] }, { R: 0.36 }, 'whoosh:0.4'),                                     // the hand comes off: it spins on its own
+    celebKey(1.20, 'io',   { nh: [4, -1, 7, 'fist'], fh: [2, 0, 7, 'fist'] }, { sink: 0, R: -0.05, legs: 'stand', ox: -4, hd: 0.25 }),   // up and a step back, watching it
+    celebKey(1.55, 'io',   { nh: [10, 1, 5, 'point'] }, { hd: 0.3, R: 0.05 }),                                          // points down at it
+    celebKey(1.95, 'io',   'handsHips', { hd: -0.1, R: -0.03 }),                                                        // hands on his hips, a nod: still going
     [2.50, 'lin',  {}],
-    [2.66, 'io',   { ox: 0, nh: [2.5, 1], fh: [0.5, 0] }],   // (arms come down here: the move's end is the standing pose 0.04 s later)
+    celebKey(2.66, 'io',   'rest', { ox: 0, hd: 0, R: 0, ew: 0 }),   // (arms come down here: the move's end is the standing pose 0.04 s later)
   ] },
-  vertReach: { tag: 'N', still: true, secs: 2.0, cast: 1, needs: null, keys: [   // (no event plays it: the combine's vertical jump, one hand reaching for the vanes)
-    [0.2, 'io', { fh: [-7.5, 4.5], nh: [3.5, -27], al: 1.15, hd: -0.2, yaw: 0 }],
+  vertReach: { tag: 'N', still: true, secs: 2.0, cast: 1, needs: null, means: 'Reaching as high as he can: one hand stretched up beside the helmet',
+    views: 'both', best: 'side', peak: { nh: [-3, -27.5, 8, 'open'] }, lat: false, keys: [   // (no event plays it: the combine's vertical jump, one hand reaching for the vanes)
+    celebKey(0, 'io', 'rest', { nh: [-3, -27.5, 8, 'open'], fh: [-0.5, 4, 7.4, 'open'], al: 1.03, k: 1.04, R: -0.03, hd: -0.25, yaw: 0 }),   // a still pose from the first instant: the near arm straight up past the helmet, the other hanging
     [2.0, 'lin', {}],
   ] },
-  frontRest: { tag: 'N', still: true, secs: 2.0, cast: 1, needs: null, keys: [   // (no event plays it: the Career PLAYER screen's front view, standing square to the camera)
-    [0.2, 'io', { fh: [-7.5, 4.5], nh: [7.5, 4.5], hd: 0, yaw: 0 }],                                           // arms hanging at his sides
+  frontRest: { tag: 'N', still: true, secs: 2.0, cast: 1, needs: null, means: 'Standing square and easy, arms hanging at his sides', views: 'front', best: 'front',
+    peak: 'rest', lat: false, keys: [   // (no event plays it: the Career PLAYER screen's front view, standing square to the camera)
+    celebKey(0.2, 'io', 'rest', { hd: 0, yaw: 0 }),                                                            // arms hanging outside his hips
     [2.0, 'lin', {}],
   ] },
-  flexDouble: { tag: 'S', secs: 1.0, cast: 1, needs: null, keys: [
-    [0.10, 'out',  { k: 0.86, sink: 0.6, ...CLG.wide, fh: [2, 3], nh: [6, 3], R: 0.08 }],                    // feet wide, a quick squash
-    [0.24, 'back', { k: 1.1, fh: [-8.5, -17.5], nh: [10, -17], R: -0.1, hd: -0.22 }],                        // both arms pop up bent, fists by the helmet, chest out
-    [0.38, 'io',   { k: 1, fh: [-9.5, -15.5], nh: [11, -15] }],
-    [0.50, 'out',  { k: 1.08, fh: [-8, -18.5], nh: [9.5, -18] }],                                            // pulse one
-    [0.62, 'io',   { k: 1, fh: [-9.5, -15.5], nh: [11, -15] }],
-    [0.74, 'out',  { k: 1.08, fh: [-8, -18.5], nh: [9.5, -18] }],                                            // pulse two
+  flexDouble: { tag: 'S', secs: 1.0, cast: 1, needs: null, lat: false, views: 'front', best: 'front', means: 'both biceps flexed, chest out: too strong for you', peak: 'flexDouble', keys: [
+    celebKey(0.10, 'out',  {}, { k: 0.96, sink: 0.8, legs: 'wide', fh: [3, 0, 4.5], nh: [3, 0, 4.5], R: 0.08, ew: 0.3 }),   // feet wide, a quick dip, fists low
+    celebKey(0.24, 'back', 'flexDouble', { k: 1.04, sink: 0, hd: -0.22 }),                                                 // both arms pop up: upper arms level, forearms up, fists by the helmet, chest out
+    celebKey(0.38, 'io',   {}, { k: 1, fh: [0.3, -16.5, 12.5], nh: [0.3, -16.5, 12.5], R: -0.05 }),
+    celebKey(0.50, 'out',  {}, { k: 1.04, fh: [0.8, -18.5, 11.5], nh: [0.8, -18.5, 11.5], R: -0.1 }),                       // pulse one: a squeeze
+    celebKey(0.62, 'io',   {}, { k: 1, fh: [0.3, -16.5, 12.5], nh: [0.3, -16.5, 12.5], R: -0.05 }),
+    celebKey(0.74, 'out',  {}, { k: 1.04, fh: [0.8, -18.5, 11.5], nh: [0.8, -18.5, 11.5], R: -0.1 }),                       // pulse two
     [0.86, 'lin',  {}],
   ] },
-  flexOne: { tag: 'N', secs: 1.0, cast: 1, needs: null, keys: [
-    [0.10, 'out',  { k: 0.9, sink: 0.5, nh: [5, 2], fh: [1, 2] }],
-    [0.24, 'back', { k: 1.08, sink: 0, nh: [10, -17], fh: [6.5, -11], R: -0.06, hd: -0.15 }],                // one arm flexed, the other hand pointing at the biceps
+  flexOne: { tag: 'N', secs: 1.0, cast: 1, needs: null, views: 'front', best: 'front', means: 'one biceps flexed, the other hand pointing at it: look at this', peak: { nh: 'flexUp' }, touch: ['fh'], keys: [
+    celebKey(0.10, 'out',  {}, { k: 0.97, sink: 0.6, nh: [3, 0, 5], fh: [3, 0, 4.5] }),
+    celebKey(0.24, 'back', 'flexOne', { fh: [4, -11, -5.5, 'point'], k: 1.04, sink: 0, R: -0.06, hd: -0.15 }),                                           // one arm flexed, the other hand pointing at the biceps
     [0.45, 'io',   { k: 1 }],
-    [0.58, 'out',  { hd: 0.3, k: 0.96 }],                                                                    // one nod
-    [0.72, 'io',   { hd: -0.1, k: 1.03 }],
+    [0.58, 'out',  { hd: 0.3, k: 0.97 }],                                                                                   // one nod
+    [0.72, 'io',   { hd: -0.1, k: 1.02 }],
     [0.85, 'lin',  {}],
   ] },
-  flexCrab: { tag: 'S', secs: 1.0, cast: 1, needs: null, fx: celebShakeFx, keys: [
-    [0.10, 'out',  { k: 0.94, R: -0.05, nh: [8, -8], fh: [5, -8] }],
-    [0.26, 'snap', { k: 0.88, sink: 1.2, l0: [-4.8, 0.2, 0.5], l1: [4.8, -0.5, 0.6], R: 0.38, nh: [6.5, 3.5], fh: [4.5, 3.5], hd: -0.35, v: 1 }],   // bent over, fists together low, shoulders hunched
+  flexCrab: { tag: 'S', secs: 1.0, cast: 1, needs: null, fx: celebShakeFx, lat: false, views: 'front', best: 'front', means: 'bent over, every muscle squeezed at once: a beast',
+    peak: { fh: [6, -3, 1, 'fist'], nh: [6, -3, 1, 'fist'] }, touch: ['fh', 'nh'], keys: [
+    celebKey(0.10, 'out',  {}, { k: 0.97, R: -0.05, nh: [5, -8, 5], fh: [5, -8, 5], ew: 0.5 }),                             // fists drawn up to the chest
+    celebKey(0.26, 'snap', {}, { k: 0.96, sink: 1.2, legs: 'wide', R: 0.32, nh: [6, -3, 1, 'fist'], fh: [6, -3, 1, 'fist'], ew: 1, hd: -0.3, v: 1 }),   // bent over, fists together in front of the stomach, elbows out, shoulders hunched
     [0.80, 'lin',  {}],
   ] },
   // (one motion: from the launch to the landing he rises and falls on a single arc and turns over at one steady rate, fastest while tucked;
   //  the keys below only pose the limbs. up / down = s he leaves / meets the turf, high = peak lift, tuck = how much faster the middle of the turn is)
-  backflip: { tag: 'A', secs: 1.2, cast: 1, needs: null, flip: { up: 0.3, down: 0.82, high: 17, tuck: 0.4 }, fx: (q, t) => {
+  backflip: { tag: 'A', secs: 1.2, cast: 1, needs: null, air: true, means: 'Pure athlete: a standing backflip, stuck with the arms up', views: 'side', best: 'side', peak: { fh: [2, -27, 7, 'open'], nh: [2, -27, 7, 'open'] },
+    flip: { up: 0.3, down: 0.82, high: 17, tuck: 0.4 }, fx: (q, t) => {
     const B = CELEB_MOVES.backflip.flip, u = Math.max(0, Math.min(1, (t - B.up) / (B.down - B.up)));
     q.lift = B.high * 4 * u * (1 - u);
     q.rot = -2 * Math.PI * (u - B.tuck / (2 * Math.PI) * Math.sin(2 * Math.PI * u));
   }, keys: [
-    [0.10, 'out',  { k: 0.9, sink: 1, fh: [-5, 1], nh: [-2, 2.5], R: 0.1, l0: [-3.5, -0.35, 0.8], l1: [3.5, -0.45, 0.85] }],
-    [0.22, 'io',   { k: 0.8, sink: 2.2, fh: [-8, -2], nh: [-5, 0], R: 0.16, ...CLG.crouch }],                // deep crouch, arms loaded behind him
-    [0.32, 'snap', { k: 1.2, sink: 0, lift: 5, al: 1.35, fh: [-3, -29], nh: [2, -29], R: -0.12, l0: [-3, 0.1, 0.05], l1: [3, 0.05, 0.05] }],   // the launch: stretched tall, arms thrown up
-    [0.50, 'out',  { k: 0.94, lift: 17, rot: -2.3, al: 1, fh: [5, 0], nh: [6.5, 1], R: 0, l0: [-2.5, -1.3, 2], l1: [2.5, -1.45, 1.9] }],   // tucked at the top, turning over backward
+    celebKey(0.10, 'out',  { fh: [-3, 1, 6, 'fist'], nh: [-1, 2, 6, 'fist'] }, { sink: 1.5, R: 0.1, l0: [-3.5, -0.35, 0.8], l1: [3.5, -0.45, 0.85] }),
+    celebKey(0.22, 'io',   { fh: [-7, -2, 6, 'fist'], nh: [-5, 0, 6, 'fist'] }, { sink: 3.5, R: 0.16, legs: 'crouch' }),          // deep crouch, arms loaded behind him
+    celebKey(0.27, 'out',  { fh: [4, -11, 6, 'open'], nh: [4, -11, 6, 'open'] }, { sink: 1.5, R: 0.05 }),   // the arms swing through in front
+    celebKey(0.32, 'snap', { fh: [1, -25, 6.5, 'open'], nh: [1, -25, 6.5, 'open'] }, { k: 1.04, sink: 0, lift: 5, R: -0.12, l0: [-3, 0.1, 0.05], l1: [3, 0.05, 0.05] }),   // the launch: tall, arms thrown up
+    celebKey(0.50, 'out',  { fh: [5, 0, 4, 'fist'], nh: [6.5, 1, 4, 'fist'] }, { k: 0.97, lift: 17, rot: -2.3, R: 0, l0: [-2.5, -1.3, 2], l1: [2.5, -1.45, 1.9] }),   // tucked at the top, hands at the shins, turning over backward
     [0.66, 'lin',  { lift: 16, rot: -4.6 }],
-    [0.82, 'in',   { k: 1.05, lift: 0, rot: -2 * Math.PI, fh: [-9, -8], nh: [10, -8], l0: [-3.5, 0.1, 0.1], l1: [3.5, -0.1, 0.1] }],   // opens out, feet coming under him
-    [0.90, 'out',  { k: 0.8, sink: 2, fh: [-13, -9], nh: [14, -8], l0: [-4, -0.4, 0.95], l1: [4, -0.55, 1] }],   // the landing squash, arms out
-    [1.04, 'io',   { k: 0.96, sink: 0.6, l0: [-4, -0.15, 0.4], l1: [4, -0.2, 0.4] }],                        // sticks it
+    celebKey(0.82, 'in',   { fh: [2, -27, 7, 'open'], nh: [2, -27, 7, 'open'] }, { k: 1.03, lift: 0, rot: -2 * Math.PI, l0: [-3.5, 0.1, 0.1], l1: [3.5, -0.1, 0.1] }),          // opens out, feet coming under him
+    celebKey(0.90, 'out',  { fh: [2.5, -26.5, 7.5, 'open'], nh: [2.5, -26.5, 7.5, 'open'] }, { k: 0.96, sink: 3, l0: [-4, -0.4, 0.95], l1: [4, -0.55, 1] }),                                 // the landing: knees give, arms out
+    [1.04, 'io',   { k: 0.99, sink: 1, l0: [-4, -0.15, 0.4], l1: [4, -0.2, 0.4] }],                                                // sticks it
   ] },
-  headstand: { tag: 'A', secs: 1.8, cast: 1, needs: null, dx: t => 1.1 * smooth01((t - 1.26) / 0.4), keys: [
-    [0.12, 'out',  { k: 0.9, sink: 1, ...CLG.bend, nh: [6, 0], fh: [4, 0] }],
-    [0.38, 'io',   { k: 0.92, sink: 0, rot: 1.6, lift: 4, al: 1.2, nh: [9, -22], fh: [7, -22], l0: [-3, -0.9, 1.5], l1: [3, -1.1, 1.6] }],   // tipping forward, hands going down
-    [0.58, 'out',  { k: 1, rot: Math.PI, lift: 11.6, al: 1.3, nh: [9, -25], fh: [-9, -25], l0: [-3, 0, 0.05], l1: [3, 0, 0.05] }],   // up on his helmet, hands planted, legs straight up
+  headstand: { tag: 'A', secs: 1.8, cast: 1, needs: null, air: true, means: 'Showing off: up on his head, legs scissoring in the air', views: 'side', best: 'side',
+    peak: { nh: [5, -24, 7, 'open'], fh: [-4, -24, 7, 'open'] }, dx: t => 1.1 * smooth01((t - 1.26) / 0.4), keys: [
+    celebKey(0.12, 'out',  { nh: [6, 0, 5, 'open'], fh: [4, 0, 5, 'open'] }, { sink: 1, legs: 'bend' }),
+    celebKey(0.38, 'io',   { nh: [8, -21, 6, 'open'], fh: [6, -21, 6, 'open'] }, { sink: 0, rot: 1.6, lift: 4, l0: [-3, -0.9, 1.5], l1: [3, -1.1, 1.6] }),   // tipping forward, hands reaching for the turf
+    celebKey(0.58, 'out',  { nh: [5, -24, 7, 'open'], fh: [-4, -24, 7, 'open'] }, { rot: Math.PI, lift: 11.6, l0: [-3, 0, 0.05], l1: [3, 0, 0.05] }),   // up on his helmet, hands planted either side, legs straight up
     [0.75, 'io',   { l0: [-3, 0.7, 0.1], l1: [3, -0.7, 0.1] }],                                              // scissor
     [0.92, 'io',   { l0: [-3, -0.7, 0.1], l1: [3, 0.7, 0.1] }],
     [1.09, 'io',   { l0: [-3, 0.7, 0.1], l1: [3, -0.7, 0.1] }],                                              // scissor again
     [1.26, 'io',   { l0: [-3, -0.5, 0.1], l1: [3, 0.5, 0.1] }],
-    [1.50, 'in',   { rot: 2 * Math.PI - 1.2, lift: 3, k: 0.86, al: 1, nh: [6, -2], fh: [4, -1], l0: [-3, -1.2, 1.8], l1: [3, -1.3, 1.8] }],   // tips over and rolls, tucked
-    [1.66, 'out',  { rot: 2 * Math.PI, lift: 0, sink: 2, k: 0.84, ...CLG.crouch, nh: [7, -2], fh: [-5, -2] }],   // onto his feet
+    celebKey(1.50, 'in',   { nh: [6, -2, 5, 'fist'], fh: [-6, -4, 6, 'fist'] }, { rot: 2 * Math.PI - 1.2, lift: 3, l0: [-3, -1.2, 1.8], l1: [3, -1.3, 1.8] }),   // tips over and rolls, tucked
+    celebKey(1.66, 'out',  { nh: [7, -2, 6, 'fist'], fh: [-5, -2, 6, 'fist'] }, { rot: 2 * Math.PI, lift: 0, sink: 3.5, legs: 'crouch' }),   // onto his feet
   ] },
-  paperShuffle: { tag: 'A', secs: 2.0, cast: 1, needs: null, fx: celebSpinFx, digit: ['nh', 1, 'arm', 1.66, 1.92], keys: [
-    [0.10, 'out',  { k: 0.9, sink: 0.8, ...CLG.bend }],
-    [0.28, 'out',  { ox: -3.5, k: 1.05, sink: 0, nh: [8, -17], fh: [-3, 2], l0: [-5, 0.35, 0.2], l1: [3.5, 0, 0.1] }],   // side step one: one fist up, one down
-    [0.36, 'in',   { k: 0.9, sink: 0.8, ...CLG.bend }],                                                      // (a small squash on every step)
-    [0.54, 'out',  { ox: -7, k: 1.05, sink: 0, nh: [5, 2], fh: [-7.5, -17], l0: [-5, 0.35, 0.2], l1: [3.5, 0, 0.1] }],   // two (arms swapped)
-    [0.62, 'in',   { k: 0.9, sink: 0.8, ...CLG.bend }],
-    [0.80, 'out',  { ox: -3.5, k: 1.05, sink: 0, nh: [8, -17], fh: [-3, 2], l0: [-3.5, 0, 0.1], l1: [5, -0.35, 0.2] }],   // back the other way: three
-    [0.88, 'in',   { k: 0.9, sink: 0.8, ...CLG.bend }],
-    [1.06, 'out',  { ox: 0, k: 1.05, sink: 0, nh: [5, 2], fh: [-7.5, -17], l0: [-3.5, 0, 0.1], l1: [5, -0.35, 0.2] }],   // four
-    [1.16, 'in',   { k: 0.84, sink: 1.6, ...CLG.bend, nh: [4, 0], fh: [0, 0] }],                              // gathers
-    [1.26, 'snap', { k: 1.16, sink: 0, lift: 5, ...CLG.stand, nh: [4, -8], fh: [2, -8] }],                    // the hop...
-    [1.41, 'out',  { lift: 9, u: 0.5, k: 1.05 }],                                                             // ...and a full turn in the air (u, celebSpinFx)
-    [1.56, 'in',   { lift: 0, u: 1, k: 0.86, sink: 1.2, ...CLG.bend }],
-    [1.70, 'back', { k: 1.05, sink: 0, ...CLG.stand, nh: [16, -16], al: 1.15, fh: [-4, 1], R: -0.05 }],       // the point to the crowd
-    [1.90, 'lin',  {}],
+  paperShuffle: { tag: 'A', secs: 2.0, cast: 1, needs: null, fx: celebSpinFx, digit: ['nh', 1, 'arm', 1.66, 1.92], views: 'side', best: 'side', aim: 'fwd',
+    means: 'the shuffle: side to side, fists pumping, a spin, then a point at the crowd', peak: { nh: [13, -17, 4.5, 'point'] }, keys: [
+    celebKey(0.10, 'out', { sink: 1, legs: 'bend', k: 0.97 }),
+    celebKey(0.28, 'out', { ox: -3.5, k: 1.02, sink: 0, nh: [11, -16, 5], fh: [-1, 3, 7], l0: [-5, 0.35, 0.2], l1: [3.5, 0, 0.1], R: -0.03 }),   // side step one: the near fist up, the far one down
+    celebKey(0.36, 'in',  { k: 0.97, sink: 1, legs: 'bend', R: 0 }),                                         // (a dip on every step)
+    celebKey(0.54, 'out', { ox: -7, k: 1.02, sink: 0, nh: [3, 3, 7], fh: [10, -16, 6], l0: [-5, 0.35, 0.2], l1: [3.5, 0, 0.1], R: -0.03 }),   // two (arms swapped)
+    celebKey(0.62, 'in',  { k: 0.97, sink: 1, legs: 'bend', R: 0 }),
+    celebKey(0.80, 'out', { ox: -3.5, k: 1.02, sink: 0, nh: [11, -16, 5], fh: [-1, 3, 7], l0: [-3.5, 0, 0.1], l1: [5, -0.35, 0.2], R: -0.03 }),   // back the other way: three
+    celebKey(0.88, 'in',  { k: 0.97, sink: 1, legs: 'bend', R: 0 }),
+    celebKey(1.06, 'out', { ox: 0, k: 1.02, sink: 0, nh: [3, 3, 7], fh: [10, -16, 6], l0: [-3.5, 0, 0.1], l1: [5, -0.35, 0.2], R: -0.03 }),   // four
+    celebKey(1.16, 'in',  { k: 0.96, sink: 2.2, legs: 'bend', nh: [5, -5, 3], fh: [4.5, -5, 3], R: 0.08 }),   // gathers, arms swung down for the jump
+    celebKey(1.26, 'snap', { k: 1.04, sink: 0, lift: 5, legs: 'stand', nh: [1, 3, 6.5, 'open'], fh: [1, 3, 6.5, 'open'], R: 0, u: 0.15 }),   // the hop...
+    [1.41, 'lin', { lift: 9, u: 0.5, k: 1.02 }],                                                              // ...and a full turn in the air (u, celebSpinFx)
+    celebKey(1.56, 'in',  { lift: 0, u: 0.86, k: 0.97, sink: 1.6, legs: 'bend' }),
+    celebKey(1.72, 'out', { k: 1.02, sink: 0, legs: 'stand', nh: [13, -17, 4.5, 'point'], fh: 'backHip', R: -0.05, u: 1 }),   // the point to the crowd
+    [1.90, 'lin', {}],
   ] },
-  doubleFistPump: { tag: 'N', secs: 0.8, cast: 1, needs: null, keys: [
-    [0.08, 'out',  { k: 0.9, sink: 0.6, nh: [6, -10], fh: [3, -11] }],
-    [0.20, 'snap', { k: 1.1, sink: 0, lift: 3, nh: [7, -13], fh: [4, -14] }],                                 // a small hop, fists at the shoulders
-    [0.32, 'in',   { k: 0.92, lift: 0, nh: [7, 1], fh: [4, 0] }],                                             // pumped down to the hips
-    [0.44, 'out',  { k: 1.06, nh: [7, -13], fh: [4, -14] }],
-    [0.56, 'in',   { k: 0.92, nh: [7, 1], fh: [4, 0] }],
+  doubleFistPump: { tag: 'N', secs: 0.8, cast: 1, needs: null, views: 'front', best: 'front', means: 'both fists yanked down hard: yes! yes!', peak: { fh: [3, 0, 7.5, 'fist'], nh: [3, 0, 7.5, 'fist'] }, keys: [
+    celebKey(0.08, 'out',  {}, { k: 0.97, sink: 0.6, nh: [3, -10, 7], fh: [3, -10, 7], ew: 0.4 }),
+    celebKey(0.20, 'snap', {}, { k: 1.04, sink: 0, lift: 1, nh: [2, -15, 9], fh: [2, -15, 9], R: -0.08, hd: -0.2, ew: 0.6 }),   // up on his toes, fists up by the shoulders
+    celebKey(0.32, 'in',   {}, { k: 0.96, lift: 0, sink: 0.8, nh: [3, 0, 7.5, 'fist'], fh: [3, 0, 7.5, 'fist'], R: 0.12, hd: 0.1, ew: 0.2 }),   // pumped down beside the hips, chest folding over them
+    celebKey(0.44, 'out',  {}, { k: 1.03, sink: 0, nh: [2, -14, 9], fh: [2, -14, 9], R: -0.06, hd: -0.15, ew: 0.6 }),
+    celebKey(0.56, 'in',   {}, { k: 0.96, sink: 0.8, nh: [3, 0, 7.5, 'fist'], fh: [3, 0, 7.5, 'fist'], R: 0.12, hd: 0.1, ew: 0.2 }),
     [0.66, 'lin',  {}],
   ] },
-  pointTo: { tag: 'N', secs: 0.8, cast: 1, needs: 'tgt', turn: 'tgt', fx: celebPointFx, digit: ['nh', 1, 'arm', 0.2, 0.52], keys: [
-    [0.10, 'out',  { k: 0.94, nh: [4, -8] }],
-    [0.22, 'snap', { k: 1.05, u: 1, R: 0.06 }],                                                               // the arm straight out at him (u, celebPointFx)
+  pointTo: { tag: 'N', secs: 0.8, cast: 1, needs: 'tgt', turn: 'tgt', fx: celebPointFx, digit: ['nh', 1, 'arm', 0.2, 0.52], views: 'side', best: 'side', aim: 'fwd',
+    means: 'You. That was you: credit to the man who made it', peak: { nh: [14.6, -7.1, 5.5, 'point'] }, keys: [
+    celebKey(0.10, 'out', 'rest', { nh: [3.5, -7, 4.5, 'fist'], k: 0.96, R: -0.03 }),                                // the hand drawn in to the chest
+    celebKey(0.22, 'snap', 'pointFwd', { nh: [14.6, -7.1, 5.5, 'point'], fh: [-2.5, 2.5, 6, 'fist'], u: 1, k: 1.04, R: 0.06 }),   // the arm straight out at him (u, celebPointFx), the free fist back for balance
     [0.50, 'lin',  {}],
-    [0.62, 'out',  { u: 0, nh: [6, -24], al: 1.25, k: 1.08, R: -0.04 }],                                      // then one fist raised
+    celebKey(0.56, 'io', 'rest', { nh: [10, -21, 7.5, 'fist'], u: 0, R: 0 }),                                    // the arm swings up in front, out past the mask
+    celebKey(0.62, 'out', 'rest', { nh: [-2, -24.4, 6.5, 'fist'], k: 1.05, R: -0.04, hd: -0.12 }),               // then one fist raised
     [0.66, 'lin',  {}],
   ] },
-  twoFingers: { tag: 'N', secs: 0.8, cast: 1, needs: null, digit: ['nh', 2, -Math.PI / 2, 0.2, 0.7], keys: [
-    [0.10, 'out',  { k: 0.9, sink: 0.6, nh: [5, -4] }],
-    [0.24, 'back', { k: 1.1, sink: 0, nh: [3, -29], al: 1.45, hd: -0.2 }],                                    // straight up, two fingers
-    [0.36, 'in',   { k: 0.94, sink: 0.5 }],
-    [0.46, 'out',  { k: 1.08, sink: 0, lift: 1.5 }],                                                          // bounce
-    [0.56, 'in',   { k: 0.94, sink: 0.5, lift: 0 }],
-    [0.66, 'out',  { k: 1.06, sink: 0, lift: 1 }],                                                            // bounce
+  twoFingers: { tag: 'N', secs: 0.8, cast: 1, needs: null, digit: ['nh', 2, -Math.PI / 2, 0.2, 0.7], means: 'Two fingers held high: that\'s two for us',
+    views: 'both', best: 'side', peak: { nh: [1.5, -24.5, 7, 'two'] }, aim: 'up', keys: [
+    celebKey(0.10, 'out', { nh: [5, -6, 4.5, 'fist'] }, { sink: 0.8 }),                                       // a dip, the hand drawn up to the chest
+    celebKey(0.24, 'back', { nh: [1.5, -24.5, 7, 'two'] }, { sink: 0, hd: -0.2, R: -0.04 }),                  // straight up beside the helmet, two fingers
+    [0.36, 'in',   { sink: 0.6 }],
+    [0.46, 'out',  { sink: 0, lift: 1.5 }],                                                                   // bounce
+    [0.56, 'in',   { sink: 0.6, lift: 0 }],
+    [0.66, 'out',  { sink: 0, lift: 1 }],                                                                     // bounce
+    celebKey(0.74, 'io', { nh: [6, -6, 8, 'fist'] }, { lift: 0 }),                                            // the arm comes down out in front
   ] },
-  armWindmill: { tag: 'N', secs: 1.0, cast: 1, needs: null, turn: 'down', view: 'side', fx: celebWindmillFx, props: celebWindmillRing, digit: ['nh', 1, 'arm', 0.74, 0.92], keys: [
-    [0.10, 'out',  { k: 0.93, sink: 0.5, nh: [4, 4] }],
-    [0.16, 'io',   { v: 1, u: 0, k: 1, sink: 0 }],                                                            // two fast full circles at the shoulder (u, celebWindmillFx)
+  armWindmill: { tag: 'N', secs: 1.0, cast: 1, needs: null, turn: 'down', views: 'side', best: 'side', aim: 'fwd', fx: (q, t, c, tt) => celebWindmillFx(q, t, c, tt, 1.25), props: celebWindmillRing, digit: ['nh', 1, 'arm', 0.74, 0.92],
+    means: 'Wound up and fired: first down, that way', peak: { nh: [14.8, -10.5, 5.5, 'point'] }, keys: [
+    celebKey(0.10, 'out', 'rest', { nh: [1.6, 4.2, 5, 'fist'], k: 0.97, sink: 0.6, R: 0.04 }),                      // a dip, the arm hanging straight at his side (the circle's start)
+    celebKey(0.16, 'io', 'rest', { nh: [1.6, 4.2, 5, 'fist'], fh: [-2, 3, 6, 'fist'], v: 1, u: 0, sink: 0, R: -0.03, ...CLG.stag }),   // a fast circle and a quarter at the shoulder, ending level in front (u, celebWindmillFx)
     [0.64, 'lin',  { u: 1 }],
-    [0.74, 'snap', { v: 0, nh: [17.5, -10], al: 1.15, k: 1.06, R: 0.1, fh: [-5, -2] }],                       // snapped into a point downfield
+    celebKey(0.74, 'snap', 'pointFwd', { nh: [14.8, -10.5, 5.5, 'point'], fh: [-3, 2, 6, 'fist'], v: 0, k: 1.04, R: 0.08 }),   // snapped into a point downfield, the free fist back
     [0.90, 'lin',  {}],
   ] },
-  firstDownPoint: { tag: 'N', secs: 0.8, cast: 1, needs: null, turn: 'down', view: 'side', digit: [['nh', 1, 'arm', 0.17, 0.7], ['fh', 1, -0.08, 0.17, 0.7]], keys: [   // (the real signal: lead arm out, the other cocked by the chin, both pointing)
-    [0.08, 'out',  { k: 0.96, R: 0.04, sink: 1, nh: [6, -8], fh: [5, -9], al: 1 }],                            // a quick wind: both hands in at the chest
-    [0.20, 'snap', { k: 1.04, R: -0.08, sink: 0, hd: 0.02, nh: [18.6, -9.6], fh: [10.5, -15], fe: 0, al: 1.15, ...CLG.stag }],   // snapped: lead arm straight out at shoulder height, the other bent, elbow down, hand up by the facemask; side-on, a touch of lean back
-    [0.64, 'lin',  { nh: [18.8, -9.7], fh: [10.6, -15.2] }],                                                    // held, sharp
+  firstDownPoint: { tag: 'N', secs: 0.8, cast: 1, needs: null, turn: 'down', views: 'side', best: 'side', aim: 'fwd', digit: [['nh', 1, 'arm', 0.17, 0.7], ['fh', 1, -0.08, 0.17, 0.7]],   // (the real signal: lead arm out, the other cocked by the chin, both pointing)
+    means: 'First down! The ref\'s signal: lead arm straight downfield', peak: { nh: [14.8, -10.5, 5.5, 'point'], fh: [7.5, -15.5, 1.5, 'point'] }, keys: [
+    celebKey(0.08, 'out', 'rest', { nh: [4.5, -7, 3, 'fist'], fh: [4.5, -8, 2.5, 'fist'], k: 0.97, R: 0.04, sink: 1 }),   // a quick wind: both hands in at the chest
+    celebKey(0.20, 'snap', 'pointFwd', { nh: [14.8, -10.5, 5.5, 'point'], fh: [7.5, -15.5, 1.5, 'point'], k: 1.04, R: -0.06, sink: 0, hd: 0.02, ...CLG.stag }),   // snapped: lead arm straight out at shoulder height, the other bent, elbow down, hand up by the facemask; a touch of lean back
+    [0.64, 'lin',  {}],                                                                                         // held, sharp
   ] },
-  chestPound: { tag: 'S', secs: 0.8, cast: 1, needs: null, keys: [
-    [0.10, 'out',  { nh: [4.5, -11], hd: -0.05, R: -0.04 }],                                                    // the fist drawn back level with his shoulder, elbow out
-    [0.20, 'in',   { nh: [-1.5, -6], k: 0.95, R: 0.06, ox: 0.6, hd: -0.35 }],                                    // thump into the middle of his chest: the chest jumps to meet it, head back
-    [0.30, 'out',  { nh: [4.5, -11], k: 1.02, R: -0.04, ox: 0, hd: -0.05 }],
-    [0.40, 'in',   { nh: [-1.5, -6], k: 0.95, R: 0.06, ox: 0.6, hd: -0.35 }],                                    // thump
-    [0.52, 'out',  { nh: [3, -4], k: 1.04, R: -0.06, ox: 0, hd: -0.3 }],                                        // the fist kept on his chest, chest out
-    [0.64, 'lin',  {}],
+  chestPound: { tag: 'S', secs: 0.8, cast: 1, needs: null, views: 'both', best: 'front', means: 'a fist pounded on his chest: all heart', peak: { nh: 'chest' }, touch: ['nh'], keys: [
+    celebKey(0.10, 'out',  {}, { nh: [9, -11, 8, 'fist'], fh: 'side', ew: 0.7, hd: -0.05, R: -0.04 }),                      // the fist drawn back out in front of his shoulder, elbow out
+    celebKey(0.20, 'in',   {}, { nh: 'chest', ew: 0.3, k: 0.96, R: 0.06, ox: 0.6, hd: -0.35 }),                             // thump onto his chest: the chest jumps to meet it, head back
+    celebKey(0.30, 'out',  {}, { nh: [9, -11, 8, 'fist'], ew: 0.7, k: 1.02, R: -0.04, ox: 0, hd: -0.05 }),
+    celebKey(0.40, 'in',   {}, { nh: 'chest', ew: 0.3, k: 0.96, R: 0.06, ox: 0.6, hd: -0.35 }),                             // thump
+    celebKey(0.50, 'out',  {}, { nh: 'chest', k: 1.03, R: -0.06, ox: 0, hd: -0.3 }),                                        // the fist kept on his chest, chest out
+    [0.66, 'lin',  {}],
   ] },
-  catchSignal: { tag: 'N', secs: 0.8, cast: 1, needs: null, keys: [
-    [0.10, 'out',  { nh: [10, -9], fh: [8, -12] }],
-    [0.22, 'io',   { nh: [5, -5], fh: [4, -8], k: 0.96 }],                                                    // cradled in
-    [0.32, 'io',   { nh: [10, -9], fh: [8, -12], k: 1.02 }],
-    [0.44, 'io',   { nh: [5, -5], fh: [4, -8], k: 0.96 }],                                                    // and again
-    [0.56, 'out',  { hd: 0.3 }],                                                                              // a nod
+  catchSignal: { tag: 'N', secs: 0.8, cast: 1, needs: null, means: 'Caught it, kept it: both hands make a basket and cradle the ball in', views: 'side', best: 'side',
+    peak: { nh: [13, -8.5, 3, 'cup'], fh: [12.5, -10.5, 3, 'cup'] }, keys: [
+    celebKey(0.10, 'out',  { nh: [13, -8.5, 3, 'cup'], fh: [12.5, -10.5, 3, 'cup'] }, { R: 0.04 }),                 // both hands out in front, a basket
+    celebKey(0.22, 'io',   { nh: [9, -6, 2.5, 'cup'], fh: [8.5, -8, 2.5, 'cup'] }, { R: -0.02, k: 0.97 }),    // cradled in
+    celebKey(0.32, 'io',   { nh: [13, -8.5, 3, 'cup'], fh: [12.5, -10.5, 3, 'cup'] }, { R: 0.04, k: 1.01 }),
+    celebKey(0.44, 'io',   { nh: [9, -6, 2.5, 'cup'], fh: [8.5, -8, 2.5, 'cup'] }, { R: -0.02, k: 0.97 }),    // and again
+    [0.56, 'out',  { hd: 0.3, k: 1 }],                                                                        // a nod
     [0.66, 'io',   { hd: -0.05 }],
   ] },
-  stickyHands: { tag: 'N', secs: 1.0, cast: 1, needs: null, props: celebStringsProp, keys: [
-    [0.12, 'out',  { nh: [11, -13], fh: [8, -15] }],                                                          // palms shown
-    [0.30, 'io',   { nh: [8.5, -11], fh: [8, -11.5], k: 0.97 }],                                              // pressed together
+  stickyHands: { tag: 'N', secs: 1.0, cast: 1, needs: null, props: celebStringsProp, means: 'Sticky hands: the palms peeled apart, still glued by strings', views: 'side', best: 'side',
+    peak: { nh: [13, -6.5, 3, 'open'], fh: [9, -11.5, 2, 'open'] }, keys: [
+    celebKey(0.12, 'out',  { nh: [12.5, -9.5, 3, 'open'], fh: [11.5, -11, 2.5, 'open'] }),                        // palms shown
+    celebKey(0.30, 'io',   { nh: [11.5, -8.5, 1.2, 'open'], fh: [11.5, -9, 1.2, 'open'] }, { k: 0.97 }),      // pressed together
     [0.40, 'lin',  {}],
-    [0.75, 'io',   { nh: [12, -8.5], fh: [5, -14.5], k: 1.03 }],                                              // peeled apart, slowly (the strings)
-    [0.86, 'out',  { nh: [11, -13], fh: [8, -15] }],                                                          // shown again
+    celebKey(0.75, 'io',   { nh: [13, -6.5, 3, 'open'], fh: [9, -11.5, 2, 'open'] }, { k: 1.02, hd: 0.1 }),     // peeled apart, slowly (the strings)
+    celebKey(0.86, 'out',  { nh: [12.5, -9.5, 3, 'open'], fh: [11, -11, 2.5, 'open'] }, { hd: 0 }),             // shown again
   ] },
-  helmetTap: { tag: 'N', secs: 0.7, cast: 1, needs: null, keys: [
-    [0.12, 'out',  { nh: [7.5, -29], al: 1.5 }],
-    [0.20, 'in',   { nh: [5, -27], k: 0.96, hd: 0.08 }],                                                    // pat
-    [0.30, 'out',  { nh: [7.5, -29], k: 1 }],
-    [0.38, 'in',   { nh: [5, -27], k: 0.96 }],                                                              // pat
-    [0.50, 'out',  { nh: [8, -28], k: 1.02, hd: 0 }],
+  helmetTap: { tag: 'N', secs: 0.7, cast: 1, needs: null, means: 'Smart play: a pat on the side of his helmet, use your head', views: 'front', best: 'front',
+    peak: { nh: [0.8, -23.5, 7.6, 'flat'] }, touch: ['nh'], keys: [
+    celebKey(0.12, 'out', { nh: [1.5, -25, 10, 'flat'] }, { hd: 0.05 }),                                      // the hand up beside the helmet
+    celebKey(0.20, 'in',  { nh: [0.8, -23.5, 7.6, 'flat'] }, { hd: 0.12, yaw: 0.1 }),                         // pat
+    celebKey(0.30, 'out', { nh: [1.5, -25, 10, 'flat'] }, { hd: 0.04, yaw: 0 }),
+    celebKey(0.38, 'in',  { nh: [0.8, -23.5, 7.6, 'flat'] }, { hd: 0.12, yaw: 0.1 }),                         // pat, held
+    [0.56, 'lin',  {}],
   ] },
-  scream: { tag: 'N', secs: 1.0, cast: 1, needs: null, fx: celebShakeFx, props: celebShoutProp, keys: [
-    [0.10, 'out',  { k: 0.9, sink: 0.8, ...CLG.bend, nh: [5, 1], fh: [1, 1], R: 0.1, hd: 0.2 }],
-    [0.24, 'back', { k: 1.08, sink: 0.5, ...CLG.wide, R: -0.2, hd: -0.5, nh: [7, 3], fh: [-5, 3], v: 1 }],    // feet wide, fists at his hips, leaning back, head up
+  scream: { tag: 'N', secs: 1.0, cast: 1, needs: null, fx: celebShakeFx, props: celebShoutProp, means: 'Let it all out: fists on his hips, a roar at the sky',
+    views: 'both', best: 'front', peak: { fh: [-0.5, -3, 8.8, 'fist'], nh: [-0.5, -3, 8.8, 'fist'] }, touch: ['fh', 'nh'], keys: [
+    celebKey(0.10, 'out', { fh: [1.5, -1, 6.5, 'fist'], nh: [1.5, -1, 6.5, 'fist'] }, { sink: 0.8, legs: 'bend', R: 0.1, hd: 0.2, ew: 0.6 }),   // a dip, fists coming to the hips
+    celebKey(0.24, 'back', 'handsHips', { fh: [-0.5, -3, 8.8, 'fist'], nh: [-0.5, -3, 8.8, 'fist'], ew: 1, R: -0.2, hd: -0.5, v: 1 }),                               // feet wide, fists on his hip bones, elbows out, leaning back, head up
     [0.82, 'lin',  {}],
   ] },
-  stepOver: { tag: 'N', secs: 1.0, cast: 1, needs: 'down', turn: 'tgt', dx: (t, c) => ((c && c.dist) || 1.2) * 1.45 * smooth01((t - 0.3) / 0.5), keys: [
-    [0.15, 'out',  { k: 0.96, hd: 0.5, nh: [6, -4], fh: [-5, -2] }],                                          // looking down at him
-    [0.45, 'io',   { k: 1.05, lift: 2, l1: [3, -1.5, 1.4], l0: [-3.5, 0.15, 0.1], hd: 0.6, nh: [-4, -3], fh: [7, -6], R: -0.06 }],   // one slow, high step
-    [0.70, 'io',   { lift: 0, l1: [5, -0.5, 0.1], l0: [-4.5, 0.5, 0.4], R: 0.05 }],                           // down on the far side of him
-    [0.85, 'io',   { ...CLG.stand, hd: 0.45 }],
+  stepOver: { tag: 'N', secs: 1.0, cast: 1, needs: 'down', turn: 'tgt', means: 'Stepped right over him: you are beneath me', views: 'side', best: 'side',
+    peak: { fh: [8.5, -6, 6, 'fist'] }, dx: (t, c) => ((c && c.dist) || 1.2) * 1.45 * smooth01((t - 0.3) / 0.5), keys: [
+    celebKey(0.15, 'out',  { nh: [6, -3, 6, 'fist'], fh: [-5, -2, 6, 'fist'] }, { k: 0.97, hd: 0.5 }),       // looking down at him
+    celebKey(0.45, 'io',   { nh: [-8.5, -3, 7, 'fist'], fh: [8.5, -6, 6, 'fist'] }, { k: 1.02, lift: 2, l1: [3, -1.5, 1.4], l0: [-3.5, 0.15, 0.1], hd: 0.6, R: -0.06 }),   // one slow, high step, arms swinging opposite
+    celebKey(0.70, 'io',   { nh: [3, -2, 7, 'fist'], fh: [5, -4, 6, 'fist'] }, { lift: 0, l1: [5, -0.5, 0.1], l0: [-4.5, 0.5, 0.4], R: 0.05 }),   // down on the far side of him
+    [0.85, 'io',   { ...CLG.stand, hd: 0.45, k: 1 }],
   ] },
-  lookBack: { tag: 'A', secs: 0.7, cast: 1, needs: null, keys: [
+  lookBack: { tag: 'A', secs: 0.7, cast: 1, needs: null, means: 'Nobody close: a look back over his shoulder at the chasers', views: 'side', best: 'side',
+    peak: { nh: [2, 3, 6.5, 'fist'] }, keys: [
     [0.12, 'out',  { yaw: 0.3, k: 0.98 }],
-    [0.25, 'io',   { yaw: 1.35, R: -0.05, nh: [4, 1], fh: [-2, 1] }],                                         // back over his shoulder, for a beat
+    celebKey(0.25, 'io',   { nh: [2, 3, 6.5, 'fist'], fh: [1, 3, 6.5, 'fist'] }, { yaw: 0.7, R: -0.05, k: 1 }),   // the head turned back over his shoulder, for a beat
     [0.50, 'lin',  {}],
   ] },
-  shoulderDust: { tag: 'N', secs: 0.8, cast: 1, needs: null, keys: [
-    [0.10, 'out',  { fh: [3, -11], hd: 0.15 }],
-    [0.17, 'snap', { fh: [7, -12.5] }],                                                                       // flick
-    [0.24, 'io',   { fh: [3, -11] }],
-    [0.31, 'snap', { fh: [7, -12.5] }],                                                                       // flick
-    [0.42, 'io',   { fh: [0, 0.5], nh: [-1, -12] }],                                                          // the other shoulder
-    [0.49, 'snap', { nh: [-5.5, -13] }],
-    [0.56, 'io',   { nh: [-1, -12] }],
-    [0.63, 'snap', { nh: [-5.5, -13] }],
+  shoulderDust: { tag: 'N', secs: 0.8, cast: 1, needs: null, lat: false, means: 'Brushing the dust off: you barely touched me', views: 'front', best: 'front',
+    peak: { fh: 'oppShoulder' }, touch: ['fh'], anatOk: { inward: 'the hand brushes the opposite shoulder from in front of the chest' }, keys: [
+    celebKey(0.10, 'out',  { fh: 'oppShoulder' }, { hd: 0.15, yaw: 0.25 }),                                   // the far hand up on the other shoulder, a look at it
+    celebKey(0.17, 'snap', { fh: [3.5, -9.5, 0.5, 'flat'] }),                                                 // flick
+    celebKey(0.24, 'io',   { fh: 'oppShoulder' }),
+    celebKey(0.31, 'snap', { fh: [3.5, -9.5, 0.5, 'flat'] }),                                                 // flick
+    celebKey(0.42, 'io',   { fh: 'side', nh: 'oppShoulder' }, { yaw: -0.25 }),                                // the other shoulder
+    celebKey(0.49, 'snap', { nh: [3.5, -9.5, 0.5, 'flat'] }),
+    celebKey(0.56, 'io',   { nh: 'oppShoulder' }),
+    celebKey(0.63, 'snap', { nh: [3.5, -9.5, 0.5, 'flat'] }, { hd: 0.05, yaw: 0 }),
   ] },
-  fingerWag: { tag: 'N', secs: 0.8, cast: 1, needs: null, fx: celebWagFx, digit: ['nh', 1, -Math.PI / 2, 0.12, 0.7], keys: [
-    [0.12, 'out',  { nh: [9, -16], v: 1 }],                                                                   // finger up: three wags, the head shaking no (celebWagFx)
+  fingerWag: { tag: 'N', secs: 0.8, cast: 1, needs: null, fx: celebWagFx, digit: ['nh', 1, -Math.PI / 2, 0.12, 0.7], means: 'No, no, no: a finger wagged at them', views: 'front', best: 'front',
+    peak: { nh: [4, -16, 11, 'point'] }, aim: 'up', keys: [
+    celebKey(0.12, 'out',  { nh: [4, -16, 11, 'point'] }, { v: 1 }),                                          // finger up beside his head: three wags, the head shaking no (celebWagFx)
+    celebKey(0.17, 'io',   { nh: [4, -16, 12.5, 'point'] }),
+    celebKey(0.26, 'io',   { nh: [4, -16, 9.6, 'point'] }),
+    celebKey(0.35, 'io',   { nh: [4, -16, 12.5, 'point'] }),
+    celebKey(0.45, 'io',   { nh: [4, -16, 9.6, 'point'] }),
+    celebKey(0.54, 'io',   { nh: [4, -16, 12.5, 'point'] }),
+    celebKey(0.63, 'io',   { nh: [4, -16, 11, 'point'] }),
     [0.68, 'lin',  {}],
   ] },
-  pancakeFlip: { tag: 'S', secs: 1.2, cast: 1, needs: null, fx: celebPanFx, props: celebPanProp, keys: [
-    [0.15, 'out',  { nh: [10, -5], fh: [7, -7], k: 0.97, sink: 0.4 }],                                        // the pan out front, the spatula beside it
-    [0.30, 'io',   { nh: [10, -3.5], k: 0.92 }],                                                              // a dip
-    [0.40, 'snap', { nh: [10, -8], fh: [9, -10], k: 1.06, sink: 0 }],                                         // the flick: up it goes
-    [0.52, 'io',   { nh: [10, -5], fh: [7, -7], k: 1 }],
-    [0.90, 'in',   { nh: [10, -4], k: 0.95 }],                                                                // caught
-    [1.00, 'out',  { nh: [10, -5.5], k: 1.02 }],
+  pancakeFlip: { tag: 'S', secs: 1.2, cast: 1, needs: null, fx: celebPanFx, props: celebPanProp, views: 'side', best: 'side', means: 'flipping pancakes: he cooked them', peak: { nh: [10, -4, 3, 'grip'] }, keys: [
+    celebKey(0.15, 'out',  {}, { nh: [10, -5, 3, 'grip'], fh: [8, -7, 0.5, 'grip'], k: 0.98, sink: 0.4 }),                  // the pan out front, the spatula beside it
+    celebKey(0.30, 'io',   {}, { nh: [10, -3.5, 3, 'grip'], k: 0.96, sink: 0.8 }),                                          // a dip
+    celebKey(0.40, 'snap', {}, { nh: [10, -8, 3, 'grip'], fh: [9, -10, 0.5, 'grip'], k: 1.04, sink: 0, R: -0.04 }),          // the flick: up it goes
+    celebKey(0.52, 'io',   {}, { nh: [10, -5, 3, 'grip'], fh: [8, -7, 0.5, 'grip'], k: 1, R: 0 }),
+    celebKey(0.90, 'in',   {}, { nh: [10, -4, 3, 'grip'], k: 0.96, sink: 0.5 }),                                            // caught
+    celebKey(1.00, 'out',  {}, { nh: [10, -5.5, 3, 'grip'], k: 1.02, sink: 0 }),
   ] },
-  straps: { tag: 'N', secs: 1.0, cast: 1, needs: null, props: celebStrapProp, keys: [
-    [0.15, 'out',  { nh: [-1, -12], k: 0.98 }],                                                               // up to the far shoulder
+  straps: { tag: 'N', secs: 1.0, cast: 1, needs: null, props: celebStrapProp, means: 'Buckle up: the seat belt pulled across his chest and clicked in', views: 'front', best: 'front',
+    peak: { nh: [4, 1.5, 4.5, 'grip'] }, touch: ['nh'], anatOk: { inward: 'the hand reaches across to the opposite shoulder for the belt' }, keys: [
+    celebKey(0.15, 'out',  { nh: 'oppShoulder' }, { k: 0.98, hd: 0.1, yaw: -0.2 }),                          // up to the far shoulder
     [0.25, 'lin',  {}],
-    [0.50, 'io',   { nh: [5, 1], R: 0.03 }],                                                                  // pulled across the chest to the hip
-    [0.56, 'snap', { nh: [5.5, 2], k: 0.95 }],                                                                // click
-    [0.70, 'io',   { nh: [7.5, -1], k: 1 }],
-    [0.78, 'in',   { nh: [5, 1.5] }],                                                                         // a pat on the buckle
-    [0.86, 'out',  { nh: [7.5, -1] }],
+    celebKey(0.50, 'io',   { nh: [4, 1.5, 4.5, 'grip'] }, { R: 0.03, yaw: 0, hd: 0.2 }),                      // pulled across the chest to the hip
+    celebKey(0.56, 'snap', { nh: [4, 2, 4, 'grip'] }, { k: 0.97 }),                                           // click
+    celebKey(0.70, 'io',   { nh: [5, 0, 5.5, 'open'] }, { k: 1, hd: 0 }),
+    celebKey(0.78, 'in',   { nh: [4, 1.5, 4.5, 'flat'] }),                                                    // a pat on the buckle
+    celebKey(0.86, 'out',  { nh: [5, 0, 5.5, 'open'] }),
   ] },
-  handcuffs: { tag: 'N', secs: 0.8, cast: 1, needs: null, keys: [
-    [0.14, 'out',  { nh: [12, -7.5], fh: [11, -9], k: 0.98 }],                                                // wrists together, out front
+  handcuffs: { tag: 'N', secs: 0.8, cast: 1, needs: null, means: 'Lock him up: wrists held out together for the cuffs', views: 'side', best: 'side',
+    peak: { nh: [12, -7.5, 1.5, 'fist'], fh: [11, -9, 1.5, 'fist'] }, keys: [
+    celebKey(0.14, 'out',  { nh: [12, -7.5, 1.5, 'fist'], fh: [11, -9, 1.5, 'fist'] }, { k: 0.98, R: 0.04 }),   // wrists together, out front
     [0.40, 'lin',  {}],
-    [0.48, 'out',  { nh: [12, -9.5], fh: [11, -11] }],                                                        // one shake
-    [0.56, 'in',   { nh: [12, -6.5], fh: [11, -8] }],
-    [0.64, 'io',   { nh: [12, -7.5], fh: [11, -9] }],
+    celebKey(0.48, 'out',  { nh: [12, -9.5, 1.5, 'fist'], fh: [11, -11, 1.5, 'fist'] }),                       // one shake
+    celebKey(0.56, 'in',   { nh: [12, -6, 1.5, 'fist'], fh: [11, -7.5, 1.5, 'fist'] }),
+    celebKey(0.64, 'io',   { nh: [12, -7.5, 1.5, 'fist'], fh: [11, -9, 1.5, 'fist'] }),
   ] },
-  shadowBox: { tag: 'A', secs: 1.2, cast: 1, needs: null, fx: celebBounceFx, keys: [
-    [0.14, 'out',  { ...CLG.stag, sink: 0.6, k: 0.96, nh: [7, -13], fh: [5, -14], R: 0.06, v: 1 }],           // the stance, bouncing on his toes (celebBounceFx)
+  shadowBox: { tag: 'A', secs: 1.2, cast: 1, needs: null, fx: celebBounceFx, means: 'Put em up: shadow-boxing, jab, jab, cross', views: 'side', best: 'side',
+    peak: { nh: [7, -13, 4, 'fist'], fh: [6, -14, 2.5, 'fist'] }, keys: [
+    celebKey(0.14, 'out',  { nh: [7, -13, 4, 'fist'], fh: [6, -14, 2.5, 'fist'] }, { legs: 'stag', sink: 0.8, R: 0.06, v: 1 }),   // the guard, bouncing on his toes (celebBounceFx)
     [0.30, 'lin',  {}],
-    [0.37, 'snap', { nh: [16, -12], al: 1.1 }],                                                               // jab
-    [0.45, 'io',   { nh: [7, -13], al: 1 }],
-    [0.52, 'snap', { nh: [16, -12], al: 1.1 }],                                                               // jab
-    [0.60, 'io',   { nh: [7, -13], al: 1 }],
-    [0.70, 'snap', { fh: [17, -11], al: 1.15, R: 0.16, tw: 0.85 }],                                           // cross
-    [0.82, 'io',   { fh: [5, -14], al: 1, R: 0.06, tw: 1 }],
-    [0.95, 'io',   { sink: 2.2, k: 0.88, hd: 0.15, v: 0 }],                                                   // a bob
-    [1.08, 'io',   { sink: 0.6, k: 0.98, hd: 0 }],
+    celebKey(0.37, 'snap', { nh: [15, -12, 4, 'fist'] }, { R: 0.1 }),                                          // jab
+    celebKey(0.45, 'io',   { nh: [7, -13, 4, 'fist'] }, { R: 0.06 }),
+    celebKey(0.52, 'snap', { nh: [15, -12, 4, 'fist'] }, { R: 0.1 }),                                          // jab
+    celebKey(0.60, 'io',   { nh: [7, -13, 4, 'fist'] }, { R: 0.06 }),
+    celebKey(0.70, 'snap', { fh: [14.5, -11.5, 2.5, 'fist'], nh: [6, -11.5, 5, 'fist'] }, { R: 0.16 }),   // cross: the far fist, the shoulder turning in behind it
+    celebKey(0.82, 'io',   { fh: [6, -14, 2.5, 'fist'], nh: [7, -13, 4, 'fist'] }, { R: 0.06 }),
+    [0.95, 'io',   { sink: 2.6, hd: 0.15, v: 0 }],                                                            // a bob
+    [1.08, 'io',   { sink: 0.8, hd: 0 }],
   ] },
-  thumbsDown: { tag: 'N', secs: 0.8, cast: 1, needs: null, digit: ['nh', 1, Math.PI / 2, 0.14, 0.66, 'thumb'], keys: [
-    [0.14, 'out',  { nh: [14, -10], al: 1.05 }],
-    [0.30, 'in',   { nh: [14, -5], k: 0.96 }],                                                                // pumped down
-    [0.40, 'out',  { nh: [14, -10], k: 1 }],
-    [0.50, 'in',   { nh: [14, -5], k: 0.96 }],                                                                // and again
-    [0.62, 'out',  { nh: [14, -9] }],
+  thumbsDown: { tag: 'N', secs: 0.8, cast: 1, needs: null, digit: ['nh', 1, Math.PI / 2, 0.14, 0.66, 'thumb'], means: 'Thumbs down: you are done', views: 'side', best: 'side',
+    peak: { nh: [12, -7, 6, 'thumb'] }, aim: 'down', keys: [
+    celebKey(0.14, 'out',  { nh: [12, -8, 6, 'thumb'] }, { R: 0.04 }),
+    celebKey(0.30, 'in',   { nh: [12, -5, 6, 'thumb'] }, { k: 0.97, R: 0.07 }),                               // pumped down
+    celebKey(0.40, 'out',  { nh: [12, -8.5, 6, 'thumb'] }, { k: 1, R: 0.04 }),
+    celebKey(0.50, 'in',   { nh: [12, -5, 6, 'thumb'] }, { k: 0.97, R: 0.07 }),                               // and again
+    celebKey(0.62, 'out',  { nh: [12, -7, 6, 'thumb'] }, { k: 1, R: 0.04 }),
   ] },
-  armsWave: { tag: 'N', secs: 0.8, cast: 1, needs: null, keys: [
-    [0.12, 'out',  { nh: [13, -3], fh: [3, -4], R: 0.06 }],
-    [0.25, 'io',   { nh: [4, -4], fh: [12, -3] }],                                                            // crossed
-    [0.38, 'io',   { nh: [13, -3], fh: [3, -4] }],
-    [0.51, 'io',   { nh: [4, -4], fh: [12, -3] }],                                                            // crossed again
-    [0.64, 'io',   { nh: [13, -3], fh: [3, -4] }],
+  armsWave: { tag: 'N', secs: 0.8, cast: 1, needs: null, lat: false, means: 'No good: arms scissored low across his body, waving it off', views: 'front', best: 'front',
+    pk: 0.66, peak: { fh: [2, -2, 13, 'open'], nh: [2, -2, 13, 'open'] }, keys: [
+    celebKey(0.12, 'out',  { fh: [2, -2, 13, 'open'], nh: [2, -2, 13, 'open'] }, { R: 0.06 }),                  // both arms out low and wide
+    celebKey(0.25, 'io',   { fh: [6.5, -4, -2.5, 'open'], nh: [6, -5.5, -2.5, 'open'] }),                      // crossed in front of the belt
+    celebKey(0.38, 'io',   { fh: [2, -2, 13, 'open'], nh: [2, -2, 13, 'open'] }),
+    celebKey(0.51, 'io',   { fh: [6.5, -4, -2.5, 'open'], nh: [6, -5.5, -2.5, 'open'] }),                      // crossed again
+    celebKey(0.62, 'out',  { fh: [2, -2, 13, 'open'], nh: [2, -2, 13, 'open'] }, { R: 0.03 }),                  // flung back out wide and held: no good
+    [0.74, 'lin',  {}],
   ] },
-  groundPound: { tag: 'S', secs: 1.0, cast: 1, needs: null, after: celebPoundAfter, keys: [
-    [0.10, 'out',  { k: 0.88, sink: 1.2, ...CLG.bend, nh: [5, 0], fh: [2, 0] }],
-    [0.24, 'snap', { k: 1.14, sink: 0, lift: 6, nh: [6, -27], fh: [2, -27], al: 1.3, ...CLG.stand }],         // a small jump, fists overhead
+  groundPound: { tag: 'S', secs: 1.0, cast: 1, needs: null, after: celebPoundAfter, views: 'side', best: 'side', means: 'both fists hammered into the turf: this is my house',
+    peak: { fh: [9, 1.7, 3.5, 'fist'], nh: [9, 1.7, 4, 'fist'] }, keys: [
+    celebKey(0.10, 'out',  {}, { k: 0.96, sink: 1.2, legs: 'bend', nh: [5, 0, 4], fh: [3, 0, 4], R: 0.1 }),
+    celebKey(0.17, 'in',   {}, { nh: [10, -14, 4.5], fh: [9.5, -14, 4], sink: 0.4 }),                                   // the arms swing up in front
+    celebKey(0.24, 'snap', {}, { k: 1.04, sink: 0, lift: 6, nh: [1.5, -24.5, 4.5], fh: [1.5, -24.5, 4.5], R: -0.08, hd: -0.25, legs: 'stand' }),   // a small jump, fists overhead
     [0.34, 'lin',  { lift: 7 }],
-    [0.46, 'in',   { k: 0.78, lift: 0, sink: 3, ...CLG.crouch, R: 0.42, nh: [9, 7], fh: [6, 7], al: 1.1, hd: -0.3 }],   // both fists hammer the turf
+    celebKey(0.46, 'in',   {}, { k: 0.96, lift: 0, sink: 5, legs: 'kneel', R: 0.5, nh: [9, 1.7, 4, 'fist'], fh: [9, 1.7, 3.5, 'fist'], hd: -0.2 }),   // down on a knee, both fists hammer the turf
     [0.70, 'lin',  {}],
-    [0.86, 'io',   { k: 0.96, sink: 0.8, R: 0.1, ...CLG.bend, nh: [6, 0], fh: [3, 0], al: 1, hd: 0 }],
+    celebKey(0.86, 'io',   {}, { k: 0.98, sink: 1, R: 0.12, legs: 'bend', nh: [5, 0, 4], fh: [3, 0, 4], hd: 0 }),
   ] },
-  bowArrow: { tag: 'N', secs: 1.2, cast: 1, needs: null, props: celebBowProp, keys: [
-    [0.15, 'out',  { ...CLG.stag, sink: 0.4, fh: [15.5, -12], al: 1.08, nh: [13, -12], R: -0.03 }],           // the bow arm straight out
-    [0.55, 'io',   { nh: [3.5, -15], R: -0.1, k: 0.97 }],                                                     // drawn to the cheek...
-    [0.75, 'lin',  {}],                                                                                       // ...and held
-    [0.80, 'snap', { nh: [1, -13], fh: [15.5, -14], k: 1.04, R: -0.02 }],                                     // released: the bow arm recoils
-    [0.95, 'io',   { fh: [14, -12], hd: -0.25 }],                                                             // his head follows the arrow
-    [1.08, 'lin',  {}],
+  bowArrow: { tag: 'N', secs: 1.2, cast: 1, needs: null, props: celebBowProp, views: 'side', best: 'side',
+    means: 'Cupid: draws the bow back and fires an arrow downfield', peak: { fh: [14, -12, 5, 'grip'], nh: [2, -12.5, 0.5, 'grip'] }, keys: [
+    celebKey(0.15, 'out', { legs: 'stag', sink: 0.4, fh: [14, -12, 5, 'grip'], nh: [12.5, -12, 2, 'grip'], ew: 0.7, R: -0.03 }),   // the bow arm straight out, the string hand on it
+    celebKey(0.55, 'io',  { nh: [2, -12.5, 0.5, 'grip'], R: -0.08, yaw: 0.15 }),                            // drawn back to the jaw (under the helmet, never over the mask)...
+    [0.75, 'lin', {}],                                                                                        // ...and held
+    celebKey(0.80, 'snap', { nh: [-8, -11, 5, 'open'], fh: [14, -13.5, 5, 'grip'], R: -0.02, yaw: 0 }),        // released: the string hand flies open past his ear, the bow arm recoils
+    celebKey(0.95, 'io',  { fh: [13.5, -12, 5, 'grip'], hd: -0.25 }),                                        // his head follows the arrow
+    [1.08, 'lin', {}],
   ] },
-  getBack: { tag: 'S', secs: 0.8, cast: 1, needs: null, keys: [
-    [0.10, 'out',  { nh: [5, -8], fh: [4, -10], k: 0.95, R: -0.04 }],
-    [0.20, 'snap', { nh: [15, -9], fh: [14, -11], k: 1.05, R: 0.12, ox: 2.5, ...CLG.stag }],                  // both palms shoved forward, stepping in
-    [0.32, 'io',   { nh: [6, -8], fh: [5, -10], R: 0.02, k: 0.97 }],
-    [0.44, 'snap', { nh: [15, -9], fh: [14, -11], k: 1.05, R: 0.12, ox: 4.5 }],                               // and again
+  getBack: { tag: 'S', secs: 0.8, cast: 1, needs: null, views: 'side', best: 'side', means: 'both palms shoved out at him: back off', peak: { nh: [14.5, -10, 4, 'open'], fh: [14, -11, 3.5, 'open'] }, keys: [
+    celebKey(0.10, 'out',  {}, { nh: [5, -8, 4.5, 'open'], fh: [4.5, -9, 4, 'open'], k: 0.97, R: -0.04 }),                    // palms drawn back to the chest
+    celebKey(0.20, 'snap', {}, { nh: [14.5, -10, 4, 'open'], fh: [14, -11, 3.5, 'open'], k: 1.03, R: 0.12, ox: 2.5, legs: 'stag' }),   // both palms shoved forward, stepping in
+    celebKey(0.32, 'io',   {}, { nh: [6, -8, 4.5, 'open'], fh: [5.5, -9, 4, 'open'], R: 0.02, k: 0.98 }),
+    celebKey(0.44, 'snap', {}, { nh: [14.5, -10, 4, 'open'], fh: [14, -11, 3.5, 'open'], k: 1.03, R: 0.12, ox: 4.5 }),         // and again
     [0.60, 'lin',  {}],
   ] },
-  ballHigh: { tag: 'N', secs: 1.0, cast: 1, needs: null, hold: true, fx: celebHopFx, ball: () => ({ hand: 'n', rot: -1.2 }), keys: [
-    [0,    'io',   { nh: [5, -6] }],
-    [0.14, 'back', { nh: [3, -30], al: 1.4, k: 1.08, fh: [-4, -2], v: 1 }],                                   // the ball overhead in one straight arm, a few hopping steps (celebHopFx)
+  ballHigh: { tag: 'N', secs: 1.0, cast: 1, needs: null, hold: true, fx: celebHopFx, ball: () => ({ hand: 'n', rot: -1.2 }), means: 'The ball held up high: look what we got', views: 'both', best: 'side',
+    peak: { nh: [1, -27.5, 8, 'grip'] }, keys: [
+    celebKey(0,    'io',   { nh: [5, -6, 3, 'grip'] }),
+    celebKey(0.07, 'out',  { nh: [3, -14, 11, 'grip'] }),                                                       // swung up in front
+    celebKey(0.14, 'back', { nh: [1, -27.5, 8, 'grip'], fh: [-3, -1, 7.5, 'fist'] }, { k: 1.03, hd: -0.15, v: 1 }),   // the ball overhead in one straight arm, a few hopping steps (celebHopFx)
     [0.80, 'lin',  {}],
-    [1.00, 'io',   { nh: [5, -6], al: 1, k: 1, fh: [0, 0.5], v: 0 }],                                         // brought back in (he keeps it)
+    celebKey(0.90, 'io',   { nh: [3, -13, 11, 'grip'] }, { hd: 0 }),
+    celebKey(1.00, 'io',   { nh: [5, -6, 3, 'grip'], fh: [1.4, 4.4, 7.2, 'fist'] }, { k: 1, v: 0 }),           // brought back in (he keeps it)
   ] },
-  pointOtherWay: { tag: 'N', secs: 0.7, cast: 1, needs: null, turn: 'down', digit: ['nh', 1, 'arm', 0.2, 0.55], keys: [
-    [0.10, 'out',  { k: 0.94, nh: [4, -10] }],
-    [0.22, 'snap', { k: 1.06, nh: [18, -12], al: 1.15, R: 0.1, fh: [-5, -3] }],                               // the way his team goes now
-    [0.52, 'lin',  {}],
+  pointOtherWay: { tag: 'N', secs: 0.7, cast: 1, needs: null, turn: 'down', digit: ['nh', 1, 'arm', 0.2, 0.55],
+    means: 'our ball now: we go that way', peak: { nh: [14.5, -12, 4, 'point'] }, views: 'side', best: 'side', aim: 'fwd', keys: [
+    celebKey(0.10, 'out',  'rest', { nh: [-4, -5, 7.5, 'fist'], R: -0.05, sink: 0.6, hd: -0.05 }),                                  // wound up: the fist drawn back past his hip
+    celebKey(0.22, 'snap', 'pointFwd', { fh: [-2.5, 1.5, 6, 'fist'], R: 0.1, hd: -0.05 }),                                          // the way his team goes now, the free arm swung back
+    celebKey(0.52, 'lin',  {}),
   ] },
-  punchOut: { tag: 'N', secs: 0.8, cast: 1, needs: null, digit: ['fh', 1, 'arm', 0.42, 0.68], keys: [
-    [0.12, 'out',  { nh: [3, -16], k: 1.04, R: -0.06 }],                                                      // cocked
-    [0.20, 'in',   { nh: [10, -3], k: 0.92, R: 0.14 }],                                                       // the short hook down
-    [0.32, 'io',   { nh: [10, -9], k: 1, R: 0.02 }],                                                          // the fist held up...
-    [0.42, 'out',  { fh: [7, -11] }],                                                                         // ...and pointed at
+  punchOut: { tag: 'N', secs: 0.8, cast: 1, needs: null, digit: ['fh', 1, 'arm', 0.42, 0.68], means: 'Punched it out: he shows off the fist that knocked the ball loose', views: 'side', best: 'side',
+    peak: { nh: [9, -12, 5, 'fist'], fh: [6.5, -9, 1, 'point'] }, keys: [
+    celebKey(0.12, 'out',  { nh: [-6, -8, 6, 'fist'] }, { R: -0.06 }),                                        // cocked back
+    celebKey(0.20, 'in',   { nh: [10, -3, 5, 'fist'] }, { k: 0.97, R: 0.14 }),                                // the short hook down
+    celebKey(0.32, 'io',   { nh: [9, -12, 5, 'fist'] }, { k: 1, R: 0.02, hd: 0.1 }),                          // the fist held up...
+    celebKey(0.42, 'out',  { fh: [6.5, -9, 1, 'point'] }),                                                    // ...and pointed at
     [0.66, 'lin',  {}],
   ] },
-  deniedX: { tag: 'S', secs: 0.8, cast: 1, needs: null, fx: celebNoFx, keys: [
-    [0.10, 'out',  { nh: [9, -5], fh: [7, -5], k: 0.95 }],
-    [0.20, 'back', { nh: [4, -15], fh: [9, -14.5], k: 1.05, ...CLG.wide, sink: 0.5, v: 1 }],                  // forearms crossed in an X, held firm; one head shake (celebNoFx)
+  deniedX: { tag: 'S', secs: 0.8, cast: 1, needs: null, fx: celebNoFx, views: 'front', best: 'front', means: 'forearms crossed in an X on his chest, head shaking: denied',
+    peak: { fh: [3.8, -10.5, -3.2, 'fist'], nh: [3.8, -10.5, -3.2, 'fist'] }, touch: ['fh', 'nh'], keys: [
+    celebKey(0.10, 'out',  {}, { nh: [5, -5, 4.5], fh: [5, -5, 4.5], k: 0.97 }),
+    celebKey(0.20, 'back', {}, { nh: [3.8, -10.5, -3.2, 'fist'], fh: [3.8, -10.5, -3.2, 'fist'], k: 1.03, legs: 'wide', sink: 0.5, R: -0.05, v: 1 }),   // forearms slammed across his chest in an X, held firm; one head shake (celebNoFx)
     [0.66, 'lin',  {}],
   ] },
-  fistPump: { tag: 'N', secs: 0.7, cast: 1, needs: null, keys: [
-    [0.10, 'out',  { k: 0.9, sink: 0.8, nh: [6, 1], ...CLG.bend }],
-    [0.24, 'snap', { k: 1.12, sink: 0, lift: 2, nh: [8, -22], al: 1.15, l1: [3, -1.2, 1.4], l0: [-3.5, 0.1, 0.05], R: -0.06 }],   // the uppercut, a knee coming up with it
+  fistPump: { tag: 'N', secs: 0.7, cast: 1, needs: null, views: 'side', best: 'side', means: 'an uppercut fist pump, knee up: yes!', peak: { nh: [11, -14, 4.5, 'fist'] }, keys: [
+    celebKey(0.10, 'out',  {}, { k: 0.97, sink: 0.8, nh: [4, 1, 5], fh: 'side', legs: 'bend' }),
+    celebKey(0.24, 'snap', {}, { k: 1.04, sink: 0, lift: 1.5, nh: [11, -14, 4.5, 'fist'], fh: [-3, -1, 6.5], l1: [3, -1.2, 1.4], l0: [-3.5, 0.1, 0.05], R: -0.06, hd: -0.15 }),   // the uppercut out in front of his chin, a knee coming up with it, the free arm swung back
     [0.44, 'lin',  {}],
-    [0.54, 'io',   { k: 0.96, lift: 0, ...CLG.stand, nh: [7, -10], al: 1 }],
+    celebKey(0.54, 'in',   {}, { k: 0.98, lift: 0, legs: 'stand', nh: [2, 1, 6.5], fh: 'side', R: 0.06, hd: 0.1 }),   // and yanked down to his hip
   ] },
-  golfSwing: { tag: 'N', secs: 1.5, cast: 1, needs: null, keys: [
-    [0.18, 'io',   { ...CLG.wide, sink: 0.6, R: 0.16, nh: [6, 6], fh: [5, 5.5], hd: 0.3 }],                   // over the ball, hands low
-    [0.50, 'io',   { nh: [-6, -20], fh: [-7, -19], al: 1.15, R: 0.08, tw: 0.9, hd: 0.25 }],                   // the backswing, up over his shoulder
-    [0.60, 'lin',  {}],
-    [0.72, 'in',   { nh: [7, 5], fh: [6, 4.5], al: 1, R: 0.14 }],                                             // through the ball
-    [0.84, 'out',  { nh: [9, -22], fh: [8, -21], al: 1.15, R: -0.1, tw: 1, hd: -0.2 }],                       // the high finish
-    [1.00, 'lin',  {}],
-    [1.14, 'io',   { fh: [0, 0.5], nh: [8, -21.5], al: 1, hd: -0.3 }],                                        // a hand over his eyes, watching it fly
-    [1.38, 'lin',  {}],
+  golfSwing: { tag: 'N', secs: 1.5, cast: 1, needs: null, pk: 0.9, views: 'side', best: 'side',
+    means: 'a golf drive: addresses the ball, swings through, holds the high finish and watches it fly', peak: { nh: [-2, -26, -1, 'grip'], fh: [-2, -26, 1, 'grip'] }, keys: [
+    celebKey(0.18, 'io',  { legs: 'wide', sink: 1, R: 0.16, nh: [5, 3, 0.5, 'grip'], fh: [5, 3, -0.5, 'grip'], hd: 0.3 }),   // over the ball, hands together low
+    celebKey(0.36, 'io',  { nh: [-1, -4, -3, 'grip'], fh: [-1, -4, 3, 'grip'], R: 0.12, yaw: -0.1 }),       // the takeaway, back past his hip
+    celebKey(0.50, 'io',  { nh: [-6, -21, -2, 'grip'], fh: [-6, -21, 2, 'grip'], R: 0.06, hd: 0.25, yaw: -0.2 }),   // the top: hands up behind his head
+    [0.60, 'lin', {}],
+    celebKey(0.66, 'in',  { nh: [-1, -4, -3, 'grip'], fh: [-1, -4, 3, 'grip'], R: 0.12 }),
+    celebKey(0.72, 'in',  { nh: [5, 3, 0.5, 'grip'], fh: [5, 3, -0.5, 'grip'], R: 0.14, yaw: 0 }),           // through the ball
+    celebKey(0.77, 'out', { nh: [11, -12, 0.5, 'grip'], fh: [11, -12, -0.5, 'grip'], R: 0, hd: 0 }),        // extended toward the target
+    celebKey(0.86, 'io',  { nh: [5, -27, 0.5, 'grip'], fh: [5, -27, -0.5, 'grip'], R: -0.04 }),              // up over his helmet...
+    celebKey(0.94, 'io',  { nh: [-2, -26, -1, 'grip'], fh: [-2, -26, 1, 'grip'], R: -0.08, hd: -0.2, sink: 0.3 }),   // ...into the high finish behind his head, tall, watching it
+    [1.22, 'lin', {}],                                                                                         // (the finish held while he watches it fly)
+    celebKey(1.28, 'io',  { nh: [4, -17, 3, 'grip'], fh: [5, -17, -1, 'grip'] }),
+    celebKey(1.36, 'io',  { nh: [4, -8, 5, 'grip'], fh: [5, -8, -2.5, 'grip'], hd: -0.25 }),                    // the club let down past his side, not across the mask
+    celebKey(1.44, 'io',  { nh: [5, -2, 5, 'grip'], fh: [4, -2, 3, 'grip'], hd: -0.3, R: -0.03, sink: 0 }),
   ] },
-  cash: { tag: 'N', secs: 1.2, cast: 1, needs: null, props: celebCashProp, keys: [
-    [0.14, 'out',  { fh: [9, -7], nh: [8, -8.5] }],                                                           // one palm flat: the stack
-    [0.20, 'snap', { nh: [14, -10] }], [0.30, 'io', { nh: [8, -8.5] }],                                       // the other hand flicks bills off it
-    [0.40, 'snap', { nh: [14, -10] }], [0.50, 'io', { nh: [8, -8.5] }],
-    [0.60, 'snap', { nh: [14, -10] }], [0.70, 'io', { nh: [8, -8.5] }],
-    [0.80, 'snap', { nh: [14, -10] }], [0.90, 'io', { nh: [8, -8.5] }],
+  cash: { tag: 'N', secs: 1.2, cast: 1, needs: null, props: celebCashProp, means: 'Money: flicking bills off a fat stack', views: 'side', best: 'side',
+    peak: { fh: [9.5, -7, 2, 'flat'], nh: [9, -8.5, 3, 'open'] }, keys: [
+    celebKey(0.14, 'out',  { fh: [9.5, -7, 2, 'flat'], nh: [9, -8.5, 3, 'open'] }, { hd: 0.15 }),            // the far palm flat out front: the stack
+    celebKey(0.20, 'snap', { nh: [13, -10, 5, 'open'] }), celebKey(0.30, 'io', { nh: [9, -8.5, 3, 'open'] }),   // the near hand flicks bills off it
+    celebKey(0.40, 'snap', { nh: [13, -10, 5, 'open'] }), celebKey(0.50, 'io', { nh: [9, -8.5, 3, 'open'] }),
+    celebKey(0.60, 'snap', { nh: [13, -10, 5, 'open'] }), celebKey(0.70, 'io', { nh: [9, -8.5, 3, 'open'] }),
+    celebKey(0.80, 'snap', { nh: [13, -10, 5, 'open'] }), celebKey(0.90, 'io', { nh: [9, -8.5, 3, 'open'] }),
   ] },
-  kneeSlide: { tag: 'A', secs: 1.5, cast: 1, needs: null, after: celebSlideAfter,
+  kneeSlide: { tag: 'A', secs: 1.5, cast: 1, needs: null, after: celebSlideAfter, means: 'Knee slide: down on both knees, sliding, arms spread wide', views: 'side', best: 'side',
+    peak: { fh: [-8, -17, 9, 'open'], nh: [9, -20, 9, 'open'] },
     dx: t => t < 0.5 ? 1.2 * t / 0.5 : 1.2 + 3 * (1 - Math.pow(1 - Math.min(1, (t - 0.5) / 0.65), 2)), keys: [
-    [0.20, 'lin',  { R: 0.15, l0: [-3, 0.7, 0.6], l1: [3, -0.8, 0.9], nh: [6, -6], fh: [-4, 0] }],            // two running steps
-    [0.36, 'io',   { R: 0.1, l0: [-3, -0.7, 1], l1: [3, 0.6, 0.5], nh: [-3, 0], fh: [6, -6] }],
-    [0.52, 'out',  { sink: 6.3, R: -0.3, k: 0.95, ...CLG.kneel, nh: [13, -14], fh: [-13, -12], al: 1.1, hd: -0.4 }],   // down on both knees, leaning back, arms spread wide
+    celebKey(0.20, 'lin',  { nh: [6, -6, 5, 'fist'], fh: [-4, 0, 6, 'fist'] }, { R: 0.15, l0: [-3, 0.7, 0.6], l1: [3, -0.8, 0.9] }),   // two running steps
+    celebKey(0.36, 'io',   { nh: [-4, 0, 6, 'fist'], fh: [3, -7, 8, 'fist'] }, { R: 0.1, l0: [-3, -0.7, 1], l1: [3, 0.6, 0.5] }),
+    celebKey(0.44, 'io',   { nh: [6, -7, 11, 'open'], fh: [-3, -8, 10, 'open'] }, { R: 0, sink: 3 }),   // arms flung out as he drops
+    celebKey(0.52, 'out',  { fh: [-8, -17, 9, 'open'], nh: [9, -20, 9, 'open'] }, { sink: 6.3, R: -0.3, k: 0.97, legs: 'kneel', hd: -0.4 }),   // down on both knees, leaning back, arms spread wide
     [1.15, 'lin',  {}],                                                                                       // the slide
-    [1.35, 'io',   { sink: 1, R: 0, k: 1, ...CLG.bend, nh: [8, -18], fh: [-6, -16], al: 1, hd: -0.1 }],       // pops up
+    celebKey(1.35, 'io',   { nh: [6, -15, 8, 'fist'], fh: [-4, -14, 8, 'fist'] }, { sink: 1, R: 0, k: 1, legs: 'bend', hd: -0.1 }),   // pops up
   ] },
-  safetySignal: { tag: 'N', secs: 0.8, cast: 1, needs: null, keys: [
-    [0.10, 'out',  { k: 0.9, sink: 0.6, nh: [5, -3], fh: [3, -3] }],
-    [0.24, 'back', { k: 1.1, sink: 0, nh: [1.5, -31], fh: [0.5, -31], al: 1.45 }],                            // both arms overhead, palms together
-    [0.36, 'in',   { k: 0.94, sink: 0.5 }],
-    [0.46, 'out',  { k: 1.08, sink: 0, lift: 1.5 }],                                                          // bounce
-    [0.56, 'in',   { k: 0.94, sink: 0.5, lift: 0 }],
-    [0.66, 'out',  { k: 1.05, sink: 0, lift: 1 }],                                                            // bounce
+  safetySignal: { tag: 'N', secs: 0.8, cast: 1, needs: null, means: 'Safety: palms pressed together over his head', views: 'side', best: 'side',
+    peak: { nh: [2.5, -27, -1, 'flat'], fh: [2.5, -27, -1, 'flat'] }, keys: [
+    celebKey(0.10, 'out',  { nh: [5, -4, 5, 'open'], fh: [5, -4, 5, 'open'] }, { sink: 0.8 }),
+    celebKey(0.17, 'out',  { nh: [2, -21, 10, 'flat'], fh: [2, -21, 10, 'flat'] }, { sink: 0 }),               // swung up out to the sides
+    celebKey(0.24, 'back', { nh: [2.5, -27, -1, 'flat'], fh: [2.5, -27, -1, 'flat'] }, { k: 1.03, hd: -0.1, ew: 1 }),   // both arms overhead, palms together
+    [0.36, 'in',   { k: 0.97, sink: 0.6 }],
+    [0.46, 'out',  { k: 1.03, sink: 0, lift: 1.5 }],                                                          // bounce
+    [0.56, 'in',   { k: 0.97, sink: 0.6, lift: 0 }],
+    [0.66, 'out',  { k: 1.02, sink: 0, lift: 1 }],                                                            // bounce
+    celebKey(0.74, 'io',   { nh: [2, -10, 13, 'open'], fh: [2, -10, 13, 'open'] }, { lift: 0, k: 1 }),        // the arms come down out to the sides
   ] },
-  powerUp: { tag: 'N', secs: 0.6, cast: 1, needs: null, keys: [
-    [0.10, 'out',  { nh: [5, 2], fh: [0, 2], ...CLG.wide, sink: 0.5 }],                                       // fists at his hips
-    [0.22, 'in',   { k: 0.8, sink: 1.6, ...CLG.bend, hd: 0.2 }],                                              // a quick squash...
-    [0.36, 'snap', { k: 1.2, sink: 0, ...CLG.wide, hd: -0.35, nh: [7, 3], fh: [-4, 3], R: -0.06 }],           // ...then tall
-    [0.48, 'lin',  {}],
+  powerUp: { tag: 'N', secs: 0.6, cast: 1, needs: null, means: 'power surging in: charged up', peak: { fh: [1.5, 2.5, 10, 'fist'], nh: [1.5, 2.5, 10, 'fist'] },
+    views: 'front', best: 'front', keys: [
+    celebKey(0.10, 'out',  { fh: [3, -1, 6, 'fist'], nh: [3, -1, 6, 'fist'], ew: 0.6, legs: 'wide', sink: 0.6, hd: 0.1 }),                 // fists drawn in at the belt
+    celebKey(0.22, 'in',   { fh: [4.5, -3, 6, 'fist'], nh: [4.5, -3, 6, 'fist'], ew: 0.8, l0: [-4.8, -0.35, 0.8], l1: [4.8, -0.4, 0.85], sink: 2.2, R: 0.12, hd: 0.2 }),   // gathered low, head down...
+    celebKey(0.36, 'snap', { fh: [1.5, 2.5, 10, 'fist'], nh: [1.5, 2.5, 10, 'fist'], ew: 0.3, legs: 'wide', sink: 0, R: -0.06, hd: -0.12, k: 1.04 }),   // ...then up tall, fists driven down and out, chest up, a roar
+    celebKey(0.52, 'lin',  { k: 1 }),
   ] },
-  waveBye: { tag: 'N', secs: 0.8, cast: 1, needs: null, turn: 'tgt', fx: celebWaveFx, keys: [
-    [0.14, 'out',  { nh: [9, -22], al: 1.1, v: 1 }],                                                          // an open hand, side to side (celebWaveFx)
-    [0.64, 'lin',  {}],
+  waveBye: { tag: 'N', secs: 0.8, cast: 1, needs: null, turn: 'tgt', means: 'Bye bye: a slow open-hand wave at them', views: 'front', best: 'front',
+    peak: { nh: [1, -20, 14.5, 'open'] }, keys: [
+    celebKey(0.14, 'out',  { nh: [1, -20, 14.5, 'open'] }, { hd: -0.05 }),                                    // an open hand up and out, side to side
+    celebKey(0.18, 'io',   { nh: [1, -20, 16, 'open'] }),
+    celebKey(0.27, 'io',   { nh: [1.5, -20.5, 12.5, 'open'] }),
+    celebKey(0.35, 'io',   { nh: [1, -20, 16, 'open'] }),
+    celebKey(0.43, 'io',   { nh: [1.5, -20.5, 12.5, 'open'] }),
+    celebKey(0.52, 'io',   { nh: [1, -20, 16, 'open'] }),
+    celebKey(0.60, 'io',   { nh: [1.5, -20.5, 12.5, 'open'] }),
+    celebKey(0.64, 'io',   { nh: [1, -20, 14.5, 'open'] }),
   ] },
 };
 // --- two-player, team and goalpost moves. cast = how many (or [fewest, most]); the hero is cast member 0, the rest are his nearest free teammates within
@@ -6446,6 +6603,12 @@ const celebRowOff = [0, -1, 1, -2, 2];
 function celebFaceMarks(r) {   // two men meet half way, facing each other, r yd either side of the middle
   return (h, m) => { const d = Math.sign(m[0].x - h.x) || h.face, mx = (h.x + m[0].x) / 2, my = (h.y + m[0].y) / 2; return [{ x: mx - d * r * YD, y: my, face: d }, { x: mx + d * r * YD, y: my, face: -d }]; };
 }
+// a role's travel along his facing (dx, yd) through [[s, yd] ...] (linear between points), so partners really close in and torsos touch at the contact beat
+const celebDxPath = P => t => { if (t <= P[0][0]) return P[0][1]; for (let i = 1; i < P.length; i++) if (t < P[i][0]) { const a = P[i - 1], b = P[i]; return a[1] + (b[1] - a[1]) * (t - a[0]) / (b[0] - a[0]); } return P[P.length - 1][1]; };
+// two men face to face, r yd either side of the middle and dy yd apart in depth, so the nearer one is drawn over the other where they meet (helmets wider than chests)
+const celebFaceMarksY = (r, dy) => (h, m) => { const k = celebFaceMarks(r)(h, m); k[0].y -= dy * YD; k[1].y += dy * YD; return k; };
+const CC_HOLD = { fh: [6.4, -14, 4, 'grip'], nh: [4.6, -14, 4, 'grip'] };   // a lifter's hands up holding the legs of the man on his shoulders
+const CB_ROAR = { fh: [5, -2, 4.5, 'fist'], nh: [5, -2, 4.5, 'fist'] };   // the chest bump's roar (a crab flex: reads side-on, clear of the helmet)
 const celebRowMarks = gap => (h, m) => [h, ...m].map((p, i) => ({ x: h.x + celebRowOff[i] * gap * YD, y: h.y, face: h.face }));   // shoulder to shoulder along the field
 // goalpost moves: he SPRINTS in (`run`: accelerating to his own top speed, see celebMake), plants `out` yd short of the crossbar and carries the last
 // of it into the leap (dx). The crossbar is hit with a 'post:size' beat (sizes: CELEB.post). g = the longest the run-up may take.
@@ -6455,13 +6618,22 @@ const celebPostMark = out => (h, m, e) => [{ x: e.postX - e.away * (0.55 + out) 
 const celebPostDx = (d, from = 0.04, len = 0.36) => t => d * smooth01((t - from) / len);
 const DUNK_UP = [   // every dunk's plant and leap
   [0,    'io',   { nh: [5, -6] }],
-  [0.12, 'out',  { k: 0.8, sink: 2.2, ...CLG.crouch, nh: [4, -2], R: 0.12 }, 'stomp:0.5'],
-  [0.30, 'snap', { k: 1.2, sink: 0, lift: 15, R: 0, nh: [6, -30], al: 1.4, ...CLG.stand, l1: [3, -0.9, 1.3] }, 'whoosh'],
+  [0.12, 'out',  { k: 0.8, sink: 2.2, ...CLG.crouch, nh: [4, -2], fh: [3, 1], R: 0.12 }, 'stomp:0.5'],
+  [0.30, 'snap', { k: 1.06, sink: 0, lift: 15, R: 0, nh: [5, -24.5], ns: 5, ...CLG.stand, l1: [3, -0.9, 1.3] }, 'whoosh'],
 ];
-const dunkLand = (t, extra) => [   // down off the bar: the landing squash, then up with both arms raised
-  [t,        'in', { lift: 0, k: 0.8, sink: 2, R: 0, ...CLG.crouch, nh: [7, -4], fh: [-5, -3], al: 1, v: 0, ...extra }],
-  [t + 0.14, 'io', { k: 1.03, sink: 0, ...CLG.stand, nh: [8, -19], fh: [-6, -17] }],
+const dunkLand = (t, extra, extra2) => [   // down off the bar: the landing squash, then up with both arms raised
+  [t,        'in', { lift: 0, k: 0.8, sink: 2, R: 0, ...CLG.crouch, nh: [7, -4], fh: [3, -2], al: 1, v: 0, ...extra }],
+  [t + 0.14, 'io', { k: 1.03, sink: 0, ...CLG.stand, nh: [8, -21], fh: [5, -21], fs: -5, ...extra2 }],
 ];
+// the windmill dunk's arm: one circle in his body frame (f / y beside the near shoulder, out at s), so both the forward depth and the picture follow it;
+// v = how much of the hand it owns, u = turns x 2 from hanging at his side
+function celebMillFx(q) {
+  if (!(q.v > 0)) { q.ring = null; return; }
+  const a = Math.PI / 2 - 4 * Math.PI * q.u, c = Math.cos(a), r = 13.5, s = 6 + 7 * (c < 0 ? -c : 0), f = ANAT.shoulder.f + r * c, y = ANAT.shoulder.y + r * Math.sin(a), w = q.v;   // (behind him the arm swings out wide: a shoulder only goes so far straight back)
+  q.nf += (f - q.nf) * w; q.ns += (s - q.ns) * w;
+  q.nh[0] += (f + (ANAT.view.skewArm - CELEB_LIMB.keyS) * s - q.nh[0]) * w; q.nh[1] += (y - q.nh[1]) * w;
+  q.ring = w > 0.9 ? a : null;
+}
 const celebHangFx = (q, t) => {   // hanging from the bar: the swing (R) turns about his hands, not his feet
   if (!q.v) return;
   const R = q.R, m = celebMap(q, q.nh[0], q.nh[1]); q.R = 0; const m0 = celebMap(q, q.nh[0], q.nh[1]); q.R = R;
@@ -6470,14 +6642,14 @@ const celebHangFx = (q, t) => {   // hanging from the bar: the swing (R) turns a
 // an alley-oop's finisher: flips the ball to the lobber, sprints the last `d` yd in under it, goes up, catches it two-handed at the top and slams it (s = s later)
 const oopHero = (s, d, size) => ({ g: POST_G, run: 1, dx: celebPostDx(d, 0.3 + s, 0.42), keys: [
   [0,        'io',   { nh: [5, -6] }],
-  [0.10,     'snap', { nh: [9, -9], al: 1.1 }, 'whoosh:0.5'],                                                        // flipped to the lobber
+  [0.10,     'snap', { nh: [9, -9], al: 1 }, 'whoosh:0.5'],                                                        // flipped to the lobber
   [0.30 + s, 'io',   { nh: [3, 2], al: 1, R: 0.16, ...CLG.stag }],
   [0.50 + s, 'io',   { R: 0.18, l0: [-4.5, -0.45, 0.35], l1: [4.5, 0.4, 0.3] }],                                     // two driving steps
-  [0.66 + s, 'out',  { k: 0.82, sink: 2, ...CLG.crouch, R: 0.1, nh: [3, 0], fh: [1, 0] }, 'stomp:0.5'],
-  [0.80 + s, 'snap', { k: 1.2, sink: 0, lift: 16, R: 0, nh: [6, -30], fh: [4, -29], al: 1.4, ...CLG.stand, l1: [3, -0.9, 1.3] }, 'whoosh'],
+  [0.66 + s, 'out',  { k: 0.82, sink: 2, ...CLG.crouch, R: 0.1, nh: [6, 1], fh: [4, 1] }, 'stomp:0.5'],
+  [0.80 + s, 'snap', { k: 1.06, sink: 0, lift: 16, R: 0, nh: [5, -24.5], ns: 5, fh: [3.5, -24.5], fs: -5, ...CLG.stand, l1: [3, -0.9, 1.3] }, 'whoosh'],
   [0.88 + s, 'lin',  { lift: 17 }, 'slap:0.6'],                                                                      // caught at the top
-  [0.96 + s, 'in',   { nh: [11, -12], fh: [9, -13], al: 1.2, R: 0.15, k: 1 }, 'post:' + size],                       // two hands, through the bar
-  [1.02 + s, 'out',  { lift: 15.5, nh: [10, -20], fh: [8, -21], al: 1.3, R: 0 }],
+  [0.96 + s, 'in',   { nh: [11, -12], fh: [9, -13], R: 0.15, k: 1 }, 'post:' + size],                       // two hands, through the bar
+  [1.02 + s, 'out',  { lift: 15.5, nh: [10, -20], fh: [8, -21], al: 1, R: 0 }],
   [1.25 + s, 'lin',  {}],
   ...dunkLand(1.38 + s),
 ] });
@@ -6486,103 +6658,107 @@ const oopBall = (s, via, end) => (t, q, mv, c) => celebWayBall(t, mv, c, [[0, 'n
 const OOP_LOB = { g: POST_G, keys: [   // the lobber: takes the flip, and bounces it hard off the turf up to the bar
   [0.10, 'out',  { nh: [6, -8], fh: [5, -9] }],
   [0.30, 'io',   { nh: [5, -7], fh: [4, -8], k: 0.95 }, 'slap:0.5'],
-  [0.40, 'out',  { nh: [4, -22], fh: [3, -23], k: 1.1, al: 1.2 }],
+  [0.40, 'out',  { nh: [4, -22], fh: [3, -23], k: 1.05 }],
   [0.50, 'in',   { nh: [8, 2], fh: [7, 1], al: 1, k: 0.86, sink: 1.5, R: 0.25, ...CLG.bend }, 'whoosh'],
   [0.70, 'io',   { k: 1, sink: 0, R: 0, ...CLG.stand, nh: [6, -10], fh: [-4, -8], hd: -0.2 }],                       // watches it up
-  [1.00, 'snap', { k: 1.1, lift: 3, nh: [7, -24], fh: [-6, -24], al: 1.2 }],
+  [1.00, 'snap', { k: 1.05, lift: 3, nh: [7, -24], fh: [-6, -24] }],
   [1.20, 'in',   { lift: 0, k: 1 }],
   [1.50, 'lin',  {}],
 ] };
 const oopMarks = (h, m, e) => { const y = celebPostY(h, e); return [{ x: e.postX - e.away * 3.15 * YD, y, face: e.away }, { x: e.postX - e.away * 1.3 * YD, y: y + 1.6 * YD, face: e.away }, { x: e.postX - e.away * 1.0 * YD, y: y - 1.2 * YD, face: -e.away }].slice(0, m.length + 1); };
 Object.assign(CELEB_MOVES, {
-  goalpostDunk: { view: 'side', front: 0, tag: ['A', 'N'], secs: POST_G + 1.25, cast: 1, needs: 'post', g: POST_G, run: 1, dx: celebPostDx(1.05), ball: celebPostBall,
+  goalpostDunk: { means: 'I can dunk: slammed it over the crossbar and hung on', peak: { nh: [9.2, -20, 2.5, 'grip'] }, best: 'side', views: 'side', tag: ['A', 'N'], secs: POST_G + 1.25, cast: 1, needs: 'post', g: POST_G, run: 1, dx: celebPostDx(1.05), ball: celebPostBall,
     marks: celebPostMark(1.05), keys: [
     [0,    'io',   { nh: [5, -6] }],
     [0.12, 'out',  { k: 0.8, sink: 2.2, ...CLG.crouch, nh: [4, -2] }],                                        // at the post: a crouch
-    [0.30, 'snap', { k: 1.2, sink: 0, lift: 15, nh: [6, -30], al: 1.4, ...CLG.stand, l1: [3, -0.9, 1.3] }],   // up he goes
+    [0.30, 'snap', { k: 1.06, sink: 0, lift: 15, nh: [5, -24.5], ns: 5, ...CLG.stand, l1: [3, -0.9, 1.3] }],   // up he goes
     [0.42, 'lin',  { lift: 17 }],
-    [0.50, 'in',   { nh: [11, -12], al: 1.2, R: 0.15, k: 1 }],                                                // slammed over the crossbar, one-handed
-    [0.56, 'out',  { lift: 15.5, nh: [10, -20], al: 1.3, R: 0, l0: [-3, 0.2, 0.5], l1: [3, -0.2, 0.6] }],     // hangs from it a beat (the bar wobbles: celebPostWob)
+    [0.50, 'in',   { nh: [11, -12], R: 0.15, k: 1 }],                                                // slammed over the crossbar, one-handed
+    [0.56, 'out',  { lift: 15.5, nh: [10, -20], R: 0, l0: [-3, 0.2, 0.5], l1: [3, -0.2, 0.6] }],     // hangs from it a beat (the bar wobbles: celebPostWob)
     [0.86, 'lin',  {}],
     [1.00, 'in',   { lift: 0, k: 0.8, sink: 2, ...CLG.crouch, nh: [7, -4], al: 1 }],                          // the landing squash
     [1.12, 'io',   { k: 1.03, sink: 0, ...CLG.stand, nh: [8, -19], fh: [-6, -17] }],
   ] },
   // the post hug: a full sprint at the pad, a plant 1.5 yd out, the leap, arms and legs wrapped round it (the pad gives: `pad`, and postBump lets him on it
   // for this move only), the post shakes, he slides down it and gives it two pats
-  // (keyed side-on, wrapped round the pad: always side view (view: 'side'), never spread (front: 0))
-  goalpostHug: { tag: 'S', secs: POST_G + 2.5, cast: 1, needs: 'post', g: POST_G, run: 1, pk: 0.38, pad: [0.38, 1.3], view: 'side', front: 0, fx: (q, t) => { q.R += 0.04 * Math.sin(t * 9) * q.v; },
-    dx: t => 1.45 * smooth01((t - 0.12) / 0.24) - 0.7 * smooth01((t - 1.45) / 0.25),   // (his chest stops at the pad's near edge, the pad between his arms)
-    marks: (h, m, e) => [{ x: e.postX + e.away * (POST_PAD.back * YL - 1.5 * YD), y: e.mid + (POST_PAD.y + POST_PAD.wide / 2) * YD, face: e.away }], keys: [
-    [0.10, 'out',  { k: 0.84, sink: 2, ...CLG.crouch, R: 0.14, nh: [-3, 0], fh: [-5, -1] }, 'stomp:0.6'],                                       // the plant
-    [0.30, 'snap', { k: 1.12, sink: 0, lift: 4, R: 0.05, nh: [9, -11], fh: [8, -15], l0: [-2, -0.9, 0.6], l1: [3, -1.1, 0.7] }, 'whoosh'],       // the leap, arms and legs out in front
-    [0.38, 'in',   { k: 0.86, lift: 1.5, R: 0.1, nh: [10, -5], fh: [9, -9], l0: [-1, -1.2, 1.3], l1: [2, -1.3, 1.4], hd: 0.25, v: 1 }, ['slap', 'post:' + CPOST.hug]],   // wrapped round the pad
+  // (keyed side-on, wrapped round the pad: always side view (views: 'side'))
+  goalpostHug: { means: 'I love this post: arms and legs wrapped round the pad', peak: { fh: [9.6, -9, 1.8, 'open'], nh: [9.4, -5, 1.8, 'open'] }, best: 'side', tag: 'S', secs: POST_G + 2.5, cast: 1, needs: 'post', g: POST_G, run: 1, pk: 0.38, pad: [0.38, 1.3], views: 'side', fx: (q, t) => { q.R += 0.04 * Math.sin(t * 9) * q.v; },
+    dx: t => 1.75 * smooth01((t - 0.12) / 0.24) - 1.0 * smooth01((t - 1.45) / 0.25),   // (his chest presses on the pad's face, its near edge at his belt, the pad between his arms)
+    marks: (h, m, e) => [{ x: e.postX + e.away * (POST_PAD.back * YL - 1.5 * YD), y: e.mid + (POST_PAD.y + POST_PAD.wide) * YD + 0.12 * YD - FOOT, face: e.away }], keys: [   // (his feet just in front of the pad's front edge (goalPostBaseY): drawn over the pad, arms across its face)
+    [0.10, 'out',  { k: 0.94, sink: 2, ...CLG.crouch, R: 0.14, nh: [-3, 0], fh: [-5, -1] }, 'stomp:0.6'],                                       // the plant
+    [0.30, 'snap', { k: 1.06, sink: 0, lift: 4, R: 0.05, nh: [9, -11], fh: [8, -15], l0: [-2, -0.9, 0.6], l1: [3, -1.1, 0.7] }, 'whoosh'],       // the leap, arms and legs out in front
+    [0.38, 'in',   { k: 0.94, lift: 1.5, R: 0.1, nh: [12, -4], fh: [11, -11], l0: [-1, -1.2, 1.3], l1: [2, -1.3, 1.4], hd: 0.25, v: 1 }, ['slap', 'post:' + CPOST.hug]],   // wrapped round the pad
     [1.00, 'lin',  {}],                                                                                                                         // clinging on, cheek on it
-    [1.45, 'io',   { lift: 0, k: 0.9, sink: 2.5, ...CLG.crouch, nh: [10, -1], fh: [9, -4], v: 0 }, 'scrape:1.3'],                               // slides down it
+    [1.45, 'io',   { lift: 0, k: 0.94, sink: 2.5, ...CLG.crouch, nh: [10, -1], fh: [9, -4], v: 0 }, 'scrape:1.3'],                               // slides down it
     [1.70, 'io',   { k: 1, sink: 0, R: 0.03, ...CLG.stand, nh: [8, -7], fh: [0, 0.5], hd: 0.12 }],
     [1.84, 'in',   { nh: [11, -8] }, 'slap:0.5'],                                                                                               // pat
     [1.96, 'out',  { nh: [8, -7] }],
     [2.08, 'in',   { nh: [11, -8] }, 'slap:0.5'],                                                                                               // pat
     [2.24, 'io',   { nh: [6, -4], hd: 0 }],
   ] },
-  postSelfLob: { view: 'side', front: 0, tag: ['A', 'N'], secs: POST_G + 1.3, cast: 1, needs: 'post', g: POST_G, run: 1, pk: 0.52, dx: celebPostDx(1.05), marks: celebPostMark(1.05),
+  postSelfLob: { means: 'I need nobody: lobbed it to myself and slammed it', peak: { fh: [8.3, -21, 1, 'grip'], nh: [9.6, -20, 1.3, 'grip'] }, best: 'side', views: 'side', tag: ['A', 'N'], secs: POST_G + 1.3, cast: 1, needs: 'post', g: POST_G, run: 1, pk: 0.52, dx: celebPostDx(1.05), marks: celebPostMark(1.05),
     ball: (t, q, mv, c) => celebWayBall(t, mv, c, [[0, 'n'], [0.10, 'h'], [0.44, 'n', 10], [0.52, 'h'], [0.80, [2, 0.1, 0]], [1.0, [2.4, 0.2, 0], 7]]), keys: [
     [0,    'io',   { nh: [5, -6] }],
     [0.10, 'out',  { k: 0.82, sink: 2, ...CLG.crouch, nh: [6, -13] }, 'whoosh:0.5'],                                 // lobbed up to himself
-    [0.20, 'io',   { nh: [5, -2], fh: [-4, -1] }, 'stomp:0.5'],
-    [0.36, 'snap', { k: 1.2, sink: 0, lift: 15, nh: [6, -30], fh: [4, -29], al: 1.4, ...CLG.stand, l1: [3, -0.9, 1.3] }, 'whoosh'],
+    [0.20, 'io',   { nh: [5, -2], fh: [4, 0] }, 'stomp:0.5'],
+    [0.36, 'snap', { k: 1.06, sink: 0, lift: 15, nh: [5, -24.5], ns: 5, fh: [3.5, -24.5], fs: -5, ...CLG.stand, l1: [3, -0.9, 1.3] }, 'whoosh'],
     [0.44, 'lin',  { lift: 17 }, 'slap:0.6'],                                                                       // caught at the top
-    [0.52, 'in',   { nh: [11, -12], fh: [9, -13], al: 1.2, R: 0.15, k: 1 }, 'post:' + CPOST.lob],
-    [0.58, 'out',  { lift: 15.5, nh: [10, -20], fh: [8, -21], al: 1.3, R: 0 }],
+    [0.52, 'in',   { nh: [11, -12], fh: [9, -13], R: 0.15, k: 1 }, 'post:' + CPOST.lob],
+    [0.58, 'out',  { lift: 15.5, nh: [10, -20], fh: [8, -21], R: 0 }],
     [0.86, 'lin',  {}],
     ...dunkLand(1.0),
   ] },
-  postWindmill: { view: 'side', front: 0, tag: ['A', 'N'], secs: POST_G + 1.3, cast: 1, needs: 'post', g: POST_G, run: 1, pk: 0.56, dx: celebPostDx(1.05), marks: celebPostMark(1.05),
-    fx: celebWindmillFx, props: celebWindmillRing, ball: (t, q, mv, c) => celebFallBall(t, mv, c, 0.56, 0.3, 4), keys: [
-    ...DUNK_UP.slice(0, 2),
-    [0.30, 'snap', { k: 1.2, sink: 0, lift: 15, R: 0, al: 1.3, ...CLG.stand, l1: [3, -0.9, 1.3], v: 1, u: 0 }, 'whoosh'],
+  postWindmill: { means: 'A contest dunk: the arm goes all the way round, then the slam', peak: { nh: [9.2, -20, 2.5, 'grip'] }, best: 'side', anatOk: { face: 'the windmill arm sweeps over the near side of his helmet for a frame: a real windmill passes the head' }, views: 'side', tag: ['A', 'N'], secs: POST_G + 1.3, cast: 1, needs: 'post', g: POST_G, run: 1, pk: 0.56, dx: celebPostDx(1.05), marks: celebPostMark(1.05),
+    fx: celebMillFx, props: celebWindmillRing, ball: (t, q, mv, c) => celebFallBall(t, mv, c, 0.56, 0.3, 4), keys: [
+    DUNK_UP[0],
+    [0.12, 'out',  { k: 0.8, sink: 2.2, ...CLG.crouch, nh: [4, -2], R: 0.12, v: 1, u: 0 }, 'stomp:0.5'],             // the gather: the arm hangs at the bottom of its circle
+    [0.30, 'lin',  { k: 1.06, sink: 0, lift: 15, R: 0, ...CLG.stand, l1: [3, -0.9, 1.3], u: 0.36 }, 'whoosh'],     // the arm already swinging round as he leaves the turf
     [0.50, 'lin',  { lift: 17, u: 0.75 }, 'whoosh'],                                                                // the arm all the way round (celebWindmillFx)
-    [0.56, 'in',   { v: 0, nh: [11, -12], al: 1.2, R: 0.15, k: 1 }, 'post:' + CPOST.windmill],
-    [0.62, 'out',  { lift: 15.5, nh: [10, -20], al: 1.3, R: 0 }],
+    [0.56, 'in',   { v: 0, nh: [11, -12], R: 0.15, k: 1 }, 'post:' + CPOST.windmill],
+    [0.62, 'out',  { lift: 15.5, nh: [10, -20], R: 0 }],
     [0.88, 'lin',  {}],
     ...dunkLand(1.02),
   ] },
-  postReverse: { view: 'side', front: 0, tag: 'A', secs: POST_G + 1.3, cast: 1, needs: 'post', g: POST_G, run: 1, pk: 0.52, dx: celebPostDx(1.05), marks: celebPostMark(1.05),
+  postReverse: { means: 'Did not even look: slammed it backward over his head', peak: { fh: [-9.2, -18, 5.3, 'grip'], nh: [-13.7, -18, 5, 'grip'] }, best: 'side', anatOk: { face: 'both arms swing back over his head: side-on the near arm crosses the helmet' }, views: 'side', tag: 'A', secs: POST_G + 1.3, cast: 1, needs: 'post', g: POST_G, run: 1, pk: 0.52, dx: celebPostDx(1.05), marks: celebPostMark(1.05),
     fx: celebSpinFx, ball: (t, q, mv, c) => celebFallBall(t, mv, c, 0.52, 0.3, 4), keys: [
-    ...DUNK_UP,
-    [0.44, 'io',   { lift: 17, u: 0.5, nh: [-4, -30], fh: [-6, -28] }],                                             // turned his back to it in the air
-    [0.52, 'in',   { nh: [-10, -14], fh: [-11, -15], al: 1.2, R: -0.15, k: 1 }, 'post:' + CPOST.reverse],           // slammed back over his head
-    [0.58, 'out',  { lift: 15.5, nh: [-10, -21], fh: [-9, -21], al: 1.3, R: 0 }],
+    DUNK_UP[0], DUNK_UP[1],
+    [0.30, 'snap', { ...DUNK_UP[2][2], l1: [3, -0.5, 0.7], fh: [4, -18], fs: -5 }, 'whoosh'],                                            // both hands going up in front
+    [0.44, 'lin',  { lift: 17, u: 0.5, nh: [-3, -24.5], ns: 5, fh: [0, -24.5], fs: -5 }],                             // turned his back to it in the air
+    [0.52, 'in',   { nh: [-12, -12], fh: [-11, -13], R: -0.15, k: 1 }, 'post:' + CPOST.reverse],                     // slammed back over his head
+    [0.58, 'out',  { lift: 15.5, nh: [-12, -18], fh: [-11, -18], R: 0 }],
     [0.84, 'lin',  {}],
-    ...dunkLand(0.98, { u: 1 }),
+    [0.91, 'io',   { lift: 9, nh: [-8, 0], fh: [-7, 0] }],                                                          // lets go: the arms come down behind him
+    ...dunkLand(0.98, { u: 0.75 }, { u: 1 }),                                                                         // (turned back round as he lands)
   ] },
-  postSpin360: { view: 'side', front: 0, tag: 'A', secs: POST_G + 1.3, cast: 1, needs: 'post', g: POST_G, run: 1, pk: 0.56, dx: celebPostDx(1.05), marks: celebPostMark(1.05),
+  postSpin360: { means: 'A full turn in the air and still slammed it home', peak: { nh: [8.6, -21, 7, 'grip'] }, best: 'side', views: 'side', tag: 'A', secs: POST_G + 1.3, cast: 1, needs: 'post', g: POST_G, run: 1, pk: 0.56, dx: celebPostDx(1.05), marks: celebPostMark(1.05),
     fx: celebSpinFx, ball: (t, q, mv, c) => celebFallBall(t, mv, c, 0.56, 0.3, 4), keys: [
     ...DUNK_UP,
-    [0.50, 'lin',  { lift: 17, u: 1, nh: [3, -31] }, 'whoosh'],                                                     // a full turn on the way up
-    [0.56, 'in',   { nh: [11, -12], al: 1.2, R: 0.15, k: 1 }, 'post:' + CPOST.spin],
-    [0.62, 'out',  { lift: 15.5, nh: [10, -20], al: 1.3, R: 0 }],
+    [0.46, 'lin',  { nh: [6, -18], ns: 7 }], [0.50, 'lin',  { lift: 17, u: 1, nh: [6, -26.5], ns: 7 }, 'whoosh'],                                                       // a full turn on the way up, the ball up over the bar
+    [0.56, 'lin',  { nh: [11, -21], R: 0.15, k: 1 }, 'post:' + CPOST.spin],   // slammed down over the bar
+    [0.62, 'out',  { lift: 15.5, nh: [10, -20], R: 0 }],
     [0.88, 'lin',  {}],
     ...dunkLand(1.02),
   ] },
-  postHangSwing: { view: 'side', front: 0, tag: ['S', 'N'], secs: POST_G + 2.3, cast: 1, needs: 'post', g: POST_G, run: 1, pk: 0.5, dx: celebPostDx(1.05), marks: celebPostMark(1.05),
+  postHangSwing: { means: 'Monkey bars: swinging from the crossbar', peak: { fh: [6.7, -26, 2, 'grip'], nh: [6.3, -26, 2, 'grip'] }, best: 'side', views: 'side', tag: ['S', 'N'], secs: POST_G + 2.3, cast: 1, needs: 'post', g: POST_G, run: 1, pk: 0.5, dx: celebPostDx(1.05), marks: celebPostMark(1.05),
     fx: celebHangFx, ball: celebPostBall, keys: [
     ...DUNK_UP,
-    [0.42, 'lin',  { lift: 17, fh: [4, -29] }],
-    [0.50, 'in',   { nh: [10, -22], fh: [8, -23], al: 1.25, k: 1.05, v: 1 }, 'post:' + CPOST.hang],                  // both hands on the bar: the biggest shake
+    [0.42, 'lin',  { lift: 17, fh: [3.5, -24.5], fs: -5 }],
+    [0.50, 'in',   { nh: [7, -26], ns: 2, fh: [6, -26], fs: -2, k: 1.05, v: 1 }, 'post:' + CPOST.hang],   // both hands on the bar over his helmet: the biggest shake
     [0.80, 'io',   { R: 0.45, l0: [-3, 0.5, 0.4], l1: [3, 0.4, 0.5] }],                                              // swings out...
     [1.05, 'io',   { R: -0.4, l0: [-3, -0.5, 0.3], l1: [3, -0.6, 0.4] }, 'post:' + CPOST.swing],                     // ...and back
     [1.30, 'io',   { R: 0.45, l0: [-3, 0.5, 0.4], l1: [3, 0.4, 0.5] }, 'post:' + CPOST.swing],
     [1.50, 'io',   { R: 0, ...CLG.stand }],
-    [1.62, 'in',   { lift: 0, k: 0.8, sink: 2, ...CLG.crouch, nh: [7, -4], fh: [-5, -3], al: 1, v: 0 }],             // drops...
-    [1.80, 'back', { k: 1.06, sink: 0.4, ...CLG.wide, nh: [8, -19], fh: [-7, -19], R: -0.06, hd: -0.15 }],   // ...into a flex
+    [1.56, 'io',   { fh: [2, -15], fs: -9, nh: [7, -15], ns: 8 }],                                                     // lets go, arms out...
+    [1.62, 'in',   { lift: 0, k: 0.8, sink: 2, ...CLG.crouch, nh: [7, -4], ns: 5, fh: [-5, -3], fs: -5, al: 1, v: 0 }],   // drops...
+    [1.80, 'back', { k: 1.06, sink: 0.4, ...CLG.wide, nh: [8, -19], ns: 9, fh: [-7, -19], fs: -9, ew: 1, R: -0.06, hd: -0.15 }],   // ...into a flex, elbows out
     [2.12, 'lin',  {}],
   ] },
-  postFingerRoll: { view: 'side', front: 0, tag: ['A', 'N'], secs: POST_G + 1.5, cast: 1, needs: 'post', g: POST_G, run: 1, pk: 0.5, dx: celebPostDx(1.05), marks: celebPostMark(1.05),
+  postFingerRoll: { means: 'Too easy: rolled it over the bar off his fingertips', peak: { nh: [7.14, -27, 4, 'open'] }, best: 'side', views: 'side', tag: ['A', 'N'], secs: POST_G + 1.5, cast: 1, needs: 'post', g: POST_G, run: 1, pk: 0.5, dx: celebPostDx(1.05), marks: celebPostMark(1.05),
     ball: (t, q, mv, c) => celebWayBall(t, mv, c, [[0, 'n'], [0.50, 'h'], [0.78, [0.75, 0, 0], 9], [0.95, [1.1, 0.1, 0], 5]]), keys: [
     ...DUNK_UP.slice(0, 2),
-    [0.30, 'out',  { k: 1.12, sink: 0, lift: 11, R: 0, nh: [7, -27], al: 1.3, ...CLG.stand, l1: [3, -0.7, 1] }, 'whoosh:0.5'],   // an easy one: barely off the ground
-    [0.44, 'io',   { lift: 12.5, nh: [8, -30] }],
-    [0.50, 'snap', { nh: [10, -27] }, 'snap'],                                                                      // rolled off his fingers
+    [0.30, 'out',  { k: 1.06, sink: 0, lift: 11, R: 0, nh: [6, -24.5], ns: 5, ...CLG.stand, l1: [3, -0.7, 1] }, 'whoosh:0.5'],   // an easy one: barely off the ground
+    [0.44, 'io',   { lift: 12.5, nh: [7, -26.5], ns: 4 }],
+    [0.50, 'snap', { nh: [8.5, -27], ns: 4 }, 'snap'],                                                                      // rolled off his fingers, the arm up over the helmet
     [0.62, 'lin',  {}, 'post:' + CPOST.roll],                                                                       // it drops over the bar
     [0.76, 'in',   { lift: 0, k: 0.9, sink: 1, ...CLG.bend, nh: [5, -3], al: 1 }],
     [0.96, 'io',   { k: 1.03, sink: 0, ...CLG.stand, nh: [8, -8], fh: [-7, -8], hd: -0.15 }],                        // too easy: a shrug
@@ -6591,175 +6767,209 @@ Object.assign(CELEB_MOVES, {
     [1.32, 'in',   { nh: [3, -6], fh: [2, -6] }, 'scrape'],
   ] },
   // the miss: it clangs off the bar and bounces away back over his head; the teammates who came over point and laugh
-  postBounceMiss: { view: 'side', front: 0, tag: ['S', 'N'], secs: POST_G + 2.3, cast: [1, 3], reach: 7, needs: 'post', pk: 0.5, out: 0.25,
+  postBounceMiss: { means: 'Clanked it: hands on his helmet while his teammates laugh', peak: { fh: [1, -24, 6.5, 'open'], nh: [1, -24, 6.5, 'open'] }, touch: ['fh', 'nh'], best: 'side', views: 'side', tag: ['S', 'N'], secs: POST_G + 2.3, cast: [1, 3], reach: 7, needs: 'post', pk: 0.5, out: 0.25,
     marks: (h, m, e) => [celebPostMark(1.05)(h, m, e)[0], ...m.map((p, i) => ({ x: e.postX - e.away * 4.6 * YD, y: celebPostY(h, e) + (i ? -1.4 : 1.4) * YD, face: e.away }))],
     roles: [{ g: POST_G, run: 1, dx: celebPostDx(1.05), ball: (t, q, mv, c) => celebWayBall(t, mv, c, [[0, 'n'], [0.50, 'h'], [0.95, [-1.6, 0.5, 0], 30], [1.25, [-2.8, 0.9, 0], 9], [1.5, [-3.4, 1.1, 0], 3]]), keys: [
       ...DUNK_UP,
       [0.42, 'lin',  { lift: 17 }],
-      [0.50, 'in',   { nh: [9, -16], al: 1.2, R: 0.1, k: 1 }, 'post:' + CPOST.miss],                                 // off the front of the bar
-      [0.58, 'out',  { R: -0.28, lift: 13, nh: [4, -24], fh: [-6, -14], al: 1.1 }],                                  // knocked back
-      [0.86, 'in',   { lift: 0, k: 0.8, sink: 2, R: 0, ...CLG.crouch, nh: [6, -3], fh: [-5, -3], al: 1 }],
-      [1.08, 'io',   { k: 0.97, sink: 0, ...CLG.stand, nh: [3, -26.5], fh: [-3, -26.5], al: 1.2, hd: 0.35 }],                     // hands on his helmet
-      [1.95, 'lin',  {}],
+      [0.50, 'in',   { nh: [9, -16], R: 0.1, k: 1 }, 'post:' + CPOST.miss],                                 // off the front of the bar
+      [0.58, 'out',  { R: -0.28, lift: 13, nh: [4, -24], fh: [5, -16], fs: -5, al: 1 }],                                  // knocked back
+      [0.86, 'in',   { lift: 0, k: 0.8, sink: 2, R: 0, ...CLG.crouch, nh: [6, -3], fh: [3, -2], al: 1 }],
+      [1.08, 'io',   { k: 0.97, sink: 0, ...CLG.stand, nh: [3.2, -24], ns: 6.5, fh: [-1.2, -24], fs: -6.5, hd: 0.35 }],                     // hands on his helmet
+      [1.75, 'lin',  {}],
+      [1.95, 'io',   { nh: [8, -8], ns: 5, fh: [6, -8], fs: -5, hd: 0.2 }],                                        // and drops them
     ] }, { g: POST_G, fx: celebBounceFx, keys: [
       [0.50, 'io',   { hd: -0.15 }],
       [0.75, 'out',  { nh: [10, -12], fh: [-3, -4], R: -0.1, hd: -0.25, v: 1 }],                        // pointing at him, shaking with laughter (celebBounceFx)
       [1.95, 'lin',  {}],
     ] }] },
-  postAlleyOop: { view: 'side', front: 0, tag: ['A', 'N'], secs: POST_G + 1.7, cast: 2, reach: 7, needs: 'post', pk: 0.96, out: 0.2, marks: oopMarks,
+  postAlleyOop: { means: 'Teamwork: the lob off the turf, the slam over the bar', peak: { fh: [8.3, -21, 1, 'grip'], nh: [9.6, -20, 1.3, 'grip'] }, best: 'side', views: 'side', tag: ['A', 'N'], secs: POST_G + 1.7, cast: 2, reach: 7, needs: 'post', pk: 0.96, out: 0.2, marks: oopMarks,
     roles: [{ ...oopHero(0, 2.6, CPOST.oop), ball: oopBall(0, [], 3.6) }, OOP_LOB] },
   // the double: the lob is tipped on by a second leaper before the hero finishes it
-  postDoubleOop: { view: 'side', front: 0, tag: ['A', 'N'], secs: POST_G + 1.85, cast: 3, reach: 8, needs: 'post', pk: 1.1, out: 0.2, marks: oopMarks,
+  postDoubleOop: { means: 'Never seen two: tipped on by one, slammed by the other', peak: { fh: [8.3, -21, 1, 'grip'], nh: [9.6, -20, 1.3, 'grip'] }, best: 'side', views: 'side', tag: ['A', 'N'], secs: POST_G + 1.85, cast: 3, reach: 8, needs: 'post', pk: 1.1, out: 0.2, marks: oopMarks,
     roles: [{ ...oopHero(0.14, 2.6, CPOST.dbl), ball: oopBall(0.14, [[0.78, [2.15, -1.1, 44], 8]], 3.6) }, OOP_LOB, { g: POST_G, keys: [
-      [0.50, 'out',  { k: 0.82, sink: 2, ...CLG.crouch }],
-      [0.70, 'snap', { k: 1.2, sink: 0, lift: 13, nh: [3, -30], al: 1.35, ...CLG.stand }, 'whoosh:0.6'],
-      [0.78, 'in',   { nh: [-2, -27] }, 'slap'],                                                                     // the tip
-      [0.98, 'in',   { lift: 0, k: 0.85, sink: 1.5, ...CLG.bend, nh: [3, 2], al: 1 }],
+      [0.50, 'out',  { k: 0.82, sink: 2, ...CLG.crouch, nh: [6, 1] }],
+      [0.70, 'snap', { k: 1.06, sink: 0, lift: 13, nh: [3, -24.5], ns: 5, ...CLG.stand }, 'whoosh:0.6'],
+      [0.78, 'in',   { nh: [3, -24.5], ns: 5 }, 'slap'],                                                                     // the tip
+      [0.98, 'in',   { lift: 0, k: 0.85, sink: 1.5, ...CLG.bend, nh: [8, 2], al: 1 }],
       [1.14, 'snap', { k: 1.05, sink: 0, ...CLG.stand, nh: [7, -24], fh: [-6, -24] }],
       [1.65, 'lin',  {}],
     ] }] },
-  // (they start 3 yd apart, charge, leave the turf and meet in the air; both are thrown back, stagger and roar. The hit = the 'smash' beat: thud, jolt, impact ring)
-  chestBump: { front: 0, tag: 'N', secs: 1.85, cast: 2, reach: 4.5, out: 0.14, big: true, marks: celebFaceMarks(1.55), roles: [{ g: 0.5, run: 1, fx: celebBumpFx, after: celebBumpAfter, keys: [
-    [0.08, 'out',  { k: 0.76, sink: 2.8, ...CLG.crouch, R: 0.24, nh: [-8, 1], fh: [-10, -1] }],               // loaded up low, arms swung back
-    [0.20, 'lin',  { ox: 5, R: 0.32, l0: [-4, 0.5, 0.3], l1: [4, -0.6, 0.6] }],                                // two charging steps
-    [0.30, 'snap', { k: 1.22, sink: 0, lift: 15, ox: 9, R: -0.34, nh: [-11, -7], fh: [-13, -9], ...CLG.stand, l1: [3, -0.8, 1.1] }],   // launched, chest thrown out, arms flung back
-    [0.36, 'in',   { lift: 17, ox: 11.5, k: 1.3, nh: [8, -25], fh: [4, -27] }],                               // SMACK, at the top of it
-    [0.41, 'out',  { k: 0.84, ox: 10.5, R: 0.3, nh: [12, -10], fh: [10, -8] }],                               // folded round the hit
-    [0.52, 'out',  { lift: 10, ox: 3, k: 1.02, R: -0.3, nh: [9, -20], fh: [-10, -17] }],                      // thrown back off each other
-    [0.68, 'in',   { lift: 0, ox: -5, k: 0.74, sink: 3, ...CLG.crouch, R: -0.12, nh: [8, -2], fh: [-8, -1] }],   // a heavy landing
-    [0.84, 'io',   { ox: -8.5, k: 0.95, sink: 0.8, R: -0.22, l0: [-5, 0.6, 0.3], l1: [2, -0.3, 0.5], nh: [7, -17], fh: [-8, -19] }],   // staggering back, arms going
-    [1.02, 'snap', { k: 1.14, sink: 0.4, ox: -8, R: -0.18, hd: -0.45, ...CLG.wide, nh: [9, -21], fh: [-7, -21] }],   // and a roar, both arms flexed
-    [1.30, 'lin',  { k: 1.1 }],
-    [1.55, 'io',   { k: 1, sink: 0, ox: 0, R: 0, hd: 0, ...CLG.stand, nh: [6, -18], fh: [-5, -16] }],
+  // (they start 2.2 yd apart, charge, leave the turf and meet chest to chest in the air (dx: real travel, so the torsos touch at the 'smash' beat); both are
+  // thrown back, stagger and roar. The hit = the 'smash' beat: thud, jolt, impact ring)
+  chestBump: { means: 'We are pumped: chests slammed together in the air, then a roar', peak: CB_ROAR, views: 'side', best: 'side',
+    tag: 'N', secs: 1.85, cast: 2, reach: 4.5, out: 0.14, big: true, marks: celebFaceMarksY(1.4, 0.15), roles: [{ g: 0.5, run: 1, fx: celebBumpFx, after: celebBumpAfter,
+    dx: celebDxPath([[0.08, 0], [0.20, 0.38], [0.30, 0.86], [0.36, 1.18], [0.41, 1.13], [0.52, 0.74], [0.68, 0.2], [0.84, -0.1], [1.02, -0.12], [1.55, 0]]), keys: [
+    [0.08, 'out',  { k: 0.95, sink: 5, ...CLG.crouch, R: 0.16, nh: [-6, 2], fh: [-7, 1] }],                      // loaded up low, arms swung back
+    [0.20, 'lin',  { sink: 2, R: 0.22, l0: [-4, 0.5, 0.3], l1: [4, -0.6, 0.6] }],                               // two charging steps
+    [0.30, 'snap', { k: 1.05, sink: 0, lift: 15, R: -0.24, hd: -0.12, nh: [-7, 0], fh: [-8, -1], l0: [-3, 0.6, 0.9], l1: [3, 0.35, 1] }],   // launched, chest thrown out, head back, legs trailing, arms flung back
+    [0.36, 'in',   { lift: 17, k: 1.06, nh: [-7, -1], fh: [-8, -2] }],                                           // SMACK, chest to chest at the top of it, arms thrown back
+    [0.41, 'out',  { k: 0.95, R: 0.2, nh: [-5, -6], fh: [-7, -5] }],                                            // folded round the hit
+    [0.52, 'out',  { lift: 10, k: 1.02, R: -0.3, nh: [-7, -5], fh: [-8, -4] }],                               // thrown back off each other, arms flailing
+    [0.68, 'in',   { lift: 0, k: 0.94, sink: 5, ...CLG.crouch, R: -0.12, nh: [-4, 0], fh: [-7, 0] }],           // a heavy landing
+    [0.84, 'io',   { k: 0.98, sink: 0.8, R: -0.22, l0: [-5, 0.6, 0.3], l1: [2, -0.3, 0.5], nh: [-6, -3], fh: [-7, -2] }],   // staggering back, arms going
+    celebKey(1.02, 'snap', CB_ROAR, { k: 1.05, sink: 0.4, R: -0.18, hd: -0.45, ew: 1, ...CLG.wide }),           // and a roar: fists clenched low in front, elbows out, head back
+    [1.30, 'lin',  { k: 1.04 }],
+    [1.55, 'io',   { k: 1, sink: 0, R: 0, hd: 0, ew: 0, ...CLG.stand, nh: [4, -3], fh: [-3, -3] }],
   ] }] },
-  fistBump: { front: 0, tag: 'N', secs: 1.3, cast: 2, reach: 4, out: 0.1, marks: celebFaceMarks(1.45), roles: [{ g: 0.45, run: 1, fx: celebFistFx, after: celebFistAfter, keys: [
-    [0.10, 'out',  { k: 0.86, sink: 1.6, ...CLG.wide, R: -0.2, nh: [-10, -12], fh: [-4, -6] }],              // the fist cocked way back
-    [0.22, 'lin',  { ox: 4, R: 0.1, l0: [-4, 0.5, 0.3], l1: [4, -0.6, 0.6] }],                                 // a charging step
-    [0.30, 'snap', { k: 1.06, sink: 0.6, lift: 3, ox: 7.5, R: 0.3, nh: [16, -12], fh: [-7, -8], l1: [5, -0.3, 0.2] }],   // lunges in and drives it forward
-    [0.34, 'in',   { ox: 7.8, nh: [16, -12], k: 0.94 }],                                                     // BOOM: knuckles meet
-    [0.48, 'out',  { lift: 9, ox: 1, R: -0.3, k: 1.16, nh: [9, -27], fh: [-8, -24], al: 1.3, ...CLG.stand, l1: [3, -0.8, 1.1] }],   // blown back: off his feet, hands fly open high
-    [0.66, 'in',   { lift: 0, ox: -4, k: 0.84, sink: 1.8, R: -0.08, ...CLG.bend, nh: [10, -14], fh: [-7, -13], al: 1.15 }],
-    [0.52, 'in',   { lift: 0, ox: 0, k: 0.86, sink: 1.4, R: 0, ...CLG.bend, nh: [10, -14], fh: [-7, -13], al: 1.15 }],
-    [0.84, 'io',   { k: 1.04, sink: 0, ox: -4, ...CLG.stand, nh: [12, -8], fh: [-5, -4], al: 1 }],              // shakes the sting out of his hand
-    [1.04, 'io',   { ox: 0, R: 0, nh: [6, -18], fh: [-5, -16] }],
+  fistBump: { means: 'Respect: knuckles meet, then he shakes the sting out', peak: { nh: [6.2, -12, 3.8, 'fist'] }, views: 'side', best: 'side',
+    tag: 'N', secs: 1.3, cast: 2, reach: 4, out: 0.1, marks: celebFaceMarksY(1.0, 0.15), roles: [{ g: 0.45, run: 1, fx: celebFistFx, after: celebFistAfter,
+    dx: celebDxPath([[0.10, 0], [0.22, 0.25], [0.30, 0.52], [0.34, 0.56], [0.40, 0.56], [0.48, 0.15], [0.66, -0.1], [0.84, -0.1], [1.04, 0]]), keys: [
+    [0.10, 'out',  { sink: 3.5, ...CLG.wide, R: -0.2, nh: [-6, 2], fh: [-4, -6] }],                            // the fist cocked way back
+    [0.22, 'lin',  { R: 0.1, l0: [-4, 0.5, 0.3], l1: [4, -0.6, 0.6] }],                                         // a charging step
+    [0.30, 'snap', { k: 1.04, sink: 0.6, lift: 3, R: 0.04, ew: 0.4, nh: [7.5, -12], fh: [-7, -8], l1: [5, -0.3, 0.2] }],   // steps in and drives it forward, elbow out
+    [0.34, 'in',   { nh: [7.5, -12], R: -0.08, k: 0.95 }],                                                      // BOOM: knuckles meet, heads back
+    [0.40, 'lin',  {}],
+    [0.48, 'out',  { lift: 9, R: -0.3, ew: 0, k: 1.05, nh: [8, -23], ns: 5, fh: [-5, -22], ...CLG.stand, l1: [3, -0.8, 1.1] }],   // blown back: off his feet, hands fly open high
+    [0.66, 'in',   { lift: 0, k: 0.95, sink: 3, R: -0.08, ...CLG.bend, nh: [10, -14], fh: [-7, -13] }],
+    [0.84, 'io',   { k: 1.04, sink: 0, ...CLG.stand, nh: [12, -8], fh: [-5, -4] }],                            // shakes the sting out of his hand
+    [1.04, 'io',   { R: 0, nh: [7, -6], fh: [-4, -4] }],
   ] }] },
-  highFive: { front: 0, tag: 'N', secs: 0.8, cast: 2, reach: 3, out: 0.08, marks: celebFaceMarks(1.02), roles: [{ g: 0.28, keys: [
-    [0.06, 'out',  { k: 0.9, sink: 1, ...CLG.bend, nh: [5, 0] }],
-    [0.20, 'snap', { k: 1.12, sink: 0, lift: 6, ox: 2, nh: [10.5, -27], al: 1.4, R: 0.05, ...CLG.stand }],           // both jump
-    [0.27, 'in',   { k: 0.95, ox: 3, nh: [11.5, -25.5] }],                                                           // hands meet at the top
-    [0.40, 'in',   { lift: 0, ox: 0, k: 0.88, sink: 1.2, nh: [8, -12], al: 1, ...CLG.bend }],
+  highFive: { means: 'Up top: two hands slapped together high in the air', peak: { nh: [6.5, -23, 4.5, 'open'] }, views: 'side', best: 'side',
+    tag: 'N', secs: 0.8, cast: 2, reach: 3, out: 0.08, marks: celebFaceMarksY(0.72, 0.15), roles: [{ g: 0.28,
+    dx: celebDxPath([[0.06, 0], [0.20, 0.2], [0.27, 0.27], [0.40, 0.05], [0.48, 0]]), keys: [
+    [0.06, 'out',  { k: 0.95, sink: 2.5, ...CLG.bend, nh: [5, 0] }],
+    [0.20, 'snap', { k: 1.05, sink: 0, lift: 6, nh: [8, -23], ns: 4.5, R: -0.06, hd: -0.2, ...CLG.stand }],                // both jump
+    [0.27, 'in',   { k: 0.97, nh: [8.5, -22.5] }],                                                               // hands meet at the top
+    [0.33, 'lin',  {}],
+    [0.40, 'in',   { lift: 0, k: 0.95, sink: 3, R: 0, hd: 0, nh: [8, -12], ...CLG.bend }],
     [0.48, 'io',   { k: 1, sink: 0, ...CLG.stand, nh: [3, 2] }],
   ] }] },
-  teammateDunk: { front: 0, tag: 'N', secs: 1.6, cast: 2, reach: 5, out: 0.14, marks: (h, m) => [celebStay(h), { x: h.x + h.face * 1.7 * YD, y: h.y, face: -h.face }], roles: [
+  teammateDunk: { means: 'Posterized my own guy: a teammate makes a hoop with his arms and he slams it through', peak: { nh: [4.6, -7, 4, 'fist'] }, views: 'side', best: 'side',
+    tag: 'N', secs: 1.6, cast: 2, reach: 5, out: 0.14, marks: (h, m) => [celebStay(h), { x: h.x + h.face * 1.5 * YD, y: h.y + 0.12 * YD, face: -h.face }], roles: [
     { ball: celebDunkBall, keys: [
       [0,    'io',   { nh: [5, -6] }],
       [0.20, 'io',   { nh: [7, -15], k: 1.03 }],                                                              // shows him the ball
       [0.52, 'lin',  {}],
-      [0.66, 'out',  { k: 0.82, sink: 2, ...CLG.crouch, nh: [5, -4] }],
-      [0.82, 'snap', { k: 1.18, sink: 0, lift: 13, ox: 3, nh: [5, -30], al: 1.4, ...CLG.stand, l1: [3, -0.8, 1.2] }],
+      [0.66, 'out',  { k: 0.95, sink: 5, ...CLG.crouch, nh: [6, 0] }],
+      [0.82, 'snap', { k: 1.06, sink: 0, lift: 13, ox: 3, nh: [5, -24.5], ns: 5, ...CLG.stand, l1: [3, -0.8, 1.2] }],
       [0.94, 'lin',  { lift: 14, ox: 5 }],
-      [1.04, 'in',   { lift: 9, ox: 5.5, nh: [6, -7], al: 1.15, R: 0.22, k: 0.96 }],                            // dunked through his arms
-      [1.16, 'lin',  {}],
-      [1.32, 'in',   { lift: 0, ox: 2, k: 0.82, sink: 1.8, R: 0.05, nh: [7, -6], al: 1, ...CLG.bend }],
-      [1.44, 'io',   { k: 1.03, sink: 0, ox: 0, ...CLG.stand, nh: [8, -20], fh: [-6, -18] }],
+      [1.04, 'in',   { lift: 9, ox: 5.5, nh: [6, -7], R: 0.22, k: 0.96 }],                                    // dunked through his arms
+      [1.20, 'lin',  {}],
+      [1.32, 'in',   { lift: 0, ox: 2, k: 0.95, sink: 3.5, R: 0.05, nh: [7, -6], ...CLG.bend }],
+      [1.44, 'io',   { k: 1.03, sink: 0, ox: 0, ...CLG.stand, nh: [8, -20], fh: [4, -20], fs: -5 }],
     ] },
     { g: 0.5, props: celebHoopProp, keys: [
       [0.10, 'out',  { ...CLG.wide, sink: 0.5, nh: [9.5, -9], fh: [8.5, -9.8], v: 1 }],                    // his arms in a hoop in front of his chest
       [0.52, 'lin',  {}],
-      [0.58, 'in',   { k: 0.8, sink: 2.2, ...CLG.bend, nh: [9.5, -5.5], fh: [8.5, -6.3] }],                       // squashed down as it goes through
+      [0.58, 'in',   { k: 0.95, sink: 5, ...CLG.bend, nh: [9.5, -5.5], fh: [8.5, -6.3] }],                       // squashed down as it goes through
       [0.74, 'out',  { k: 1.05, sink: 0.3, ...CLG.stand, v: 0 }],
-      [0.92, 'io',   { k: 1, sink: 0, nh: [8, -22], fh: [-6, -20] }],
+      [0.92, 'io',   { k: 1, sink: 0, nh: [7, -22], ns: 5, fh: [4, -20], fs: -5 }],
     ] }] },
-  linemanLift: { front: 0, tag: 'N', secs: 1.8, cast: 2, reach: 5, mate: 'ol', out: 0.12, marks: (h, m) => [celebStay(h), { x: h.x - h.face * 0.35 * YD, y: h.y - 0.06 * YD, face: h.face }], roles: [
-    { ball: () => ({ hand: 'n', rot: -1.2 }), keys: [
+  // the hoist: the lineman steps in behind him (half a yard back and a little deeper, so the lifted man is drawn in front of him), grabs his hips and presses
+  // him up and out in front, his hips on the lineman's hands and his legs hanging in front of the big man's chest
+  linemanLift: { means: 'Look at me up here: the big man lifts him off the turf by the hips, ball raised', peak: { nh: [2, -24.5, 5, 'fist'] }, views: 'side', best: 'side',
+    tag: 'N', secs: 1.8, cast: 2, reach: 5, mate: 'ol', out: 0.12, marks: (h, m) => [celebStay(h), { x: h.x - h.face * 0.55 * YD, y: h.y + 0.12 * YD, face: h.face }], roles: [
+    { ball: () => ({ hand: 'n', rot: -1.2 }), keys: [   // (the lineman stands behind him and lifts him by the hips)
       [0,    'io',   { nh: [5, -6] }],
       [0.50, 'lin',  {}],
-      [0.62, 'out',  { k: 0.9, sink: 1, ...CLG.bend }],
-      [0.86, 'io',   { lift: 24, ox: -4, sink: 0, k: 1.05, nh: [4, -29], fh: [-3, -28], al: 1.4, l0: [-3, 0.25, 0.5], l1: [3, -0.25, 0.6], hd: -0.2 }],   // hoisted overhead, arms up with the ball
-      [1.00, 'in',   { lift: 21.5, k: 0.96 }], [1.14, 'out', { lift: 25, k: 1.05 }],                          // two bounces
-      [1.28, 'in',   { lift: 21.5, k: 0.96 }], [1.42, 'out', { lift: 24.5, k: 1.04 }],
-      [1.62, 'in',   { lift: 0, ox: 0, k: 0.86, sink: 1.4, ...CLG.bend, nh: [5, -6], fh: [0, 0.5], al: 1, hd: 0 }],   // set back down (he keeps the ball)
+      celebKey(0.62, 'out', { k: 0.96, sink: 2.5, legs: 'bend', nh: [6, -2, 4, 'grip'], fh: [4, -1, 5, 'fist'] }),
+      celebKey(0.86, 'io',  { lift: 11, sink: 0, k: 1, nh: [2, -24.5, 5, 'grip'], fh: [1, -18, 9, 'fist'], l0: [-2.5, 0.25, 0.5], l1: [2.5, -0.3, 0.7], hd: -0.2, R: -0.06 }),   // up off the turf, the ball raised, the other fist up too, legs dangling
+      [1.00, 'in',   { lift: 10 }], [1.14, 'out', { lift: 11.5 }],                                            // two bounces
+      [1.28, 'in',   { lift: 10 }], [1.42, 'out', { lift: 11 }],
+      [1.62, 'in',   { lift: 0, k: 0.95, sink: 3, ...CLG.bend, nh: [6, -4], fh: [3, 0.5], hd: 0, R: 0 }],         // set back down (he keeps the ball)
     ] },
     { g: 0.5, keys: [
-      [0.10, 'out',  { k: 0.84, sink: 2, ...CLG.crouch, nh: [7, 0], fh: [5, 1] }],                            // the lineman grabs him at the waist
-      [0.36, 'io',   { k: 1.08, sink: 0, ...CLG.wide, nh: [5, -24], fh: [2, -24], al: 1.3, R: -0.04 }],
-      [0.50, 'in',   { k: 0.95, sink: 0.8 }], [0.64, 'out', { k: 1.05, sink: 0 }],
-      [0.78, 'in',   { k: 0.95, sink: 0.8 }], [0.92, 'out', { k: 1.04, sink: 0 }],
-      [1.12, 'in',   { k: 0.88, sink: 1.5, nh: [7, -2], fh: [5, -1], al: 1, ...CLG.bend }],
+      celebKey(0.10, 'out', { k: 0.96, sink: 4.5, legs: 'crouch', nh: [8, -2, 4, 'grip'], fh: [8, -1, 2, 'grip'] }),        // the lineman dips and takes him by the hips
+      celebKey(0.36, 'io',  { k: 1, sink: 0, legs: 'wide', nh: [8, -9, 4, 'grip'], fh: [8, -8, 2, 'grip'], R: -0.08 }),   // and stands up with him, hands at his hips, leaning back
+      [0.50, 'in',   { k: 0.97, sink: 1.5 }], [0.64, 'out', { k: 1.03, sink: 0 }],
+      [0.78, 'in',   { k: 0.97, sink: 1.5 }], [0.92, 'out', { k: 1.03, sink: 0 }],
+      [1.12, 'in',   { k: 0.95, sink: 3.5, nh: [7, -2], fh: [5, -1], ...CLG.bend }],
     ] }] },
-  campfire: { tag: 'N', secs: 2.5, cast: [3, 5], out: 0.2,
-    marks: (h, m) => { const bx = h.x + h.face * 0.85 * YD; return [celebStay(h), ...m.map((p, i) => { const a = (-1 + 2 * (i + 0.5) / m.length) * 1.9, x = bx + h.face * 1.9 * Math.cos(a) * YD; return { x, y: h.y + 1.15 * Math.sin(a) * YD, face: Math.sign(bx - x) || -h.face }; })]; }, roles: [
+  campfire: { tag: 'N', secs: 2.5, cast: [3, 5], out: 0.2, means: 'Gather round: they warm their hands over the spinning ball like a campfire', views: 'side', best: 'side',
+    peak: { nh: [10, -3, 4, 'open'], fh: [9, -4, 3, 'open'] },
+    marks: (h, m) => { const bx = h.x + h.face * 0.85 * YD; return [celebStay(h), ...m.map((p, i) => { const a = (-1 + 2 * (i + 0.5) / m.length) * 1.9, x = bx + h.face * 2.4 * Math.cos(a) * YD; return { x, y: h.y + 1.15 * Math.sin(a) * YD, face: Math.sign(bx - x) || -h.face }; })]; }, roles: [
     { ball: celebSpinBall, fx: celebRubFx, keys: [
-      [0,    'io',   { nh: [5, -6] }],
-      [0.12, 'out',  { k: 0.92, sink: 1, ...CLG.bend, nh: [7, -2] }],
-      [0.34, 'io',   { k: 0.82, sink: 2.4, ...CLG.crouch, R: 0.3, nh: [10, 9], fh: [7, 6], hd: 0.3 }],        // the ball set spinning, as in ballSpin
+      celebKey(0,    'io',   { nh: [5, -6, 3, 'grip'] }),
+      celebKey(0.12, 'out',  { nh: [7, -2, 4, 'grip'] }, { sink: 1, legs: 'bend' }),
+      celebKey(0.34, 'io',   { nh: [9.5, 1.5, 4, 'grip'], fh: [3.5, 1, 6, 'open'] }, { sink: 4, legs: 'crouch', R: 0.42, hd: 0.3 }),   // the ball set spinning, as in ballSpin
       [0.46, 'lin',  {}],
-      [0.54, 'snap', { nh: [13, 6], fh: [5, 8] }],
-      [0.90, 'io',   { k: 0.86, R: 0.18, nh: [10, -1], fh: [8, -3], hd: 0.15, v: 1 }],                        // he stays down by it, palms out to the fire
+      celebKey(0.54, 'snap', { nh: [10.5, 0, 7, 'open'], fh: [3, 1.5, 6, 'open'] }),
+      celebKey(0.90, 'io',   { nh: [10, -3, 4, 'open'], fh: [9, -4, 3, 'open'] }, { sink: 4, R: 0.2, hd: 0.15, v: 1 }),   // he stays down by it, palms out to the fire
       [2.25, 'lin',  {}],
     ] },
     { g: 0.9, fx: celebRubFx, keys: [
-      [0.20, 'io',   { k: 0.84, sink: 2.6, ...CLG.crouch, R: 0.2, nh: [11, -2], fh: [9, -4], v: 1 }],         // ringed round it, crouched, rubbing their hands, a small shiver (celebRubFx)
+      celebKey(0.20, 'io',   { nh: [10.5, -3, 3, 'open'], fh: [10, -4, 2, 'open'] }, { sink: 4, legs: 'crouch', R: 0.2, v: 1 }),   // ringed round it, crouched, rubbing their hands over it, a small shiver (celebRubFx)
       [1.35, 'lin',  {}],
     ] }] },
-  goalLineLounge: { tag: 'N', secs: 2.0, cast: [3, 5], needs: 'goal', out: 0.22,
+  goalLineLounge: { tag: 'N', secs: 2.0, cast: [3, 5], needs: 'goal', out: 0.22, ground: true, means: 'Too easy: the whole crew lies along the goal line, heads propped on their hands', views: 'side', best: 'side',
+    peak: { fh: [-2.5, -19, 5, 'open'], nh: [2, 0.5, 6.5, 'open'] }, touch: ['fh', 'nh'],
     marks: (h, m, e) => [h, ...m].map((p, i) => ({ x: e.goalX + e.away * 0.6 * YD, y: Math.max(e.yLo, Math.min(e.yHi, h.y + celebRowOff[i] * 1.25 * YD)), face: h.face })), roles: [{ g: 0.55, lag: 0.05, keys: [
-    [0.10, 'out',  { k: 0.9, sink: 1.5, ...CLG.bend }],
-    [0.36, 'io',   { rot: -1.36, sink: 11, k: 1, fh: [-7, -19], nh: [4, 1], l0: [-3, 0.05, 0.05], l1: [3, -1, 1.7], hd: 0.3 }],   // laid out along the goal line, head propped on a hand, a knee up
+    celebKey(0.10, 'out', { fh: [2.5, -8, 12, 'open'] }, { sink: 1.5, legs: 'bend' }),                          // the arm out to the side, going down
+    celebKey(0.36, 'io', { fh: [-2.5, -19, 5, 'open'], nh: [2, 0.5, 6.5, 'open'] }, { rot: -1.36, sink: 11, l0: [-3, 0.05, 0.05], l1: [3, -1, 1.7], hd: 0.3 }),   // laid out along the goal line, head propped on a hand, the other on his hip, a knee up
     [1.20, 'lin',  {}],
+    [1.05, 'lin',  {}],
+    celebKey(1.22, 'io', { fh: [2.5, -8, 12, 'open'] }),                                                       // the arm comes out from under his head
   ] }] },
-  crossedArms: { tag: 'N', secs: 1.5, cast: [3, 5], out: 0.1, marks: celebRowMarks(0.85), roles: [{ g: 0.5, keys: [
-    [0.10, 'out',  { k: 0.88, sink: 0.8, ...CLG.wide }],
-    [0.24, 'back', { k: 1.08, sink: 0.4, nh: [3.5, -6.5], fh: [7, -6], R: -0.06, hd: -0.3 }],                 // shoulder to shoulder: arms folded, chins up
+  crossedArms: { tag: 'N', secs: 1.5, cast: [3, 5], out: 0.1, lat: false, means: 'Unbothered: shoulder to shoulder, arms folded, chins up', views: 'front', best: 'front',
+    peak: 'crossedArms', touch: ['fh', 'nh'], anatOk: { inward: 'arms folded across the chest: each hand tucked at the other elbow' }, marks: celebRowMarks(1.15), roles: [{ g: 0.5, keys: [
+    [0.10, 'out',  { sink: 1, ...CLG.wide }],
+    celebKey(0.24, 'back', 'crossedArms', { sink: 0.4, R: -0.06, hd: -0.3 }),                                 // shoulder to shoulder: arms folded, chins up
     [0.60, 'lin',  {}],
     [0.70, 'out',  { hd: 0.15 }],                                                                             // one nod together
     [0.82, 'io',   { hd: -0.3 }],
     [0.90, 'lin',  {}],
   ] }] },
-  bowlingRoll: { tag: 'N', secs: 2.0, cast: 4, reach: 6, out: 0.2,
+  bowlingRoll: { tag: 'N', secs: 2.0, cast: 4, reach: 6, out: 0.2, means: 'Strike: he bowls the ball and three teammates topple like pins', views: 'side', best: 'side',
+    peak: { nh: [7, -19, 8, 'fist'] },
     marks: (h, m) => [celebStay(h), ...[[3.2, 0], [3.95, -0.5], [3.95, 0.5]].map(([d, o]) => ({ x: h.x + h.face * d * YD, y: h.y + o * YD, face: -h.face }))], roles: [
     { ball: celebBowlBall, keys: [
-      [0,    'io',   { nh: [5, -6] }],
-      [0.25, 'io',   { nh: [7, -9] }],
+      celebKey(0,    'io',   { nh: [5, -6, 3, 'grip'] }),
+      celebKey(0.25, 'io',   { nh: [8, -9, 4, 'grip'] }),
       [0.70, 'lin',  {}],                                                                                     // (the pins set up)
-      [0.84, 'out',  { ...CLG.stag, sink: 1.2, k: 0.92, R: 0.2, nh: [-7, -3], fh: [6, -6] }],                 // the backswing
-      [0.98, 'in',   { sink: 2.6, k: 0.86, R: 0.36, nh: [11, 7] }],                                           // rolled underhand along the turf
-      [1.20, 'out',  { nh: [13, -6], R: 0.2 }],
-      [1.50, 'io',   { sink: 0, k: 1.04, R: -0.04, ...CLG.stand, nh: [8, -21], fh: [-5, -3] }],               // a fist as they go down
+      celebKey(0.84, 'out',  { nh: [-8.5, -1, 6, 'grip'], fh: [8, -7, 5, 'open'] }, { legs: 'stag', sink: 1.5, R: 0.2 }),   // the backswing, the free arm out front
+      celebKey(0.98, 'in',   { nh: [10, 1.5, 5, 'open'] }, { sink: 3.5, R: 0.4 }),                            // rolled underhand along the turf
+      celebKey(1.20, 'out',  { nh: [12, -5, 5, 'open'] }, { R: 0.2 }),                                        // the follow-through
+      celebKey(1.50, 'io',   { nh: [7, -19, 8, 'fist'], fh: [-5, -2, 7, 'fist'] }, { sink: 0, k: 1.03, R: -0.04, legs: 'stand' }),   // a fist as they go down
       [1.80, 'lin',  {}],
     ] },
     { g: 0.7, lag: 0.05, keys: [
-      [0.10, 'io',   { k: 1.05, nh: [2, 3], fh: [0.5, 3] }],                                                  // three in a triangle, stiff as pins
+      celebKey(0.10, 'io', { nh: [1, 3.5, 4.5, 'fist'], fh: [1, 3.5, 4.5, 'fist'] }, { k: 1.04 }),            // three in a triangle, stiff as pins, arms pinned to their sides
       [0.66, 'lin',  {}],
       [0.90, 'in',   { R: -1.5, lift: 2.5, k: 1 }],                                                           // and over they go, backward
       [0.97, 'out',  { R: -1.42 }],
       [1.04, 'in',   { R: -1.5 }],
     ] }] },
-  groupFlex: { front: 0, tag: 'N', secs: 1.0, cast: 3, reach: 4, out: 0.08, marks: celebRowMarks(1), roles: [{ g: 0.3, keys: [...CELEB_MOVES.flexDouble.keys.slice(1).map(([t, e, d]) => [t * 0.6, e, { ...CLG.wide, ...d }]), [0.62, 'io', { nh: [3, 2], fh: [0, 0.5] }]] }] },   // three of them hit the double flex together
-  groupJump: { tag: 'N', secs: 1.2, cast: [3, 5], reach: 5, out: 0.1,
-    marks: (h, m) => [celebStay(h), ...m.map((p, i) => { const s = i % 2 ? 1 : -1; return { x: h.x + s * (0.8 + 0.7 * Math.floor(i / 2)) * YD, y: h.y + (i % 2 ? 0.25 : -0.25) * YD, face: -s }; })], roles: [{ g: 0.42, keys: [
-    [0.08, 'out',  { k: 0.86, sink: 1.4, ...CLG.bend, nh: [5, 0], fh: [2, 0] }],
-    [0.22, 'snap', { k: 1.14, sink: 0, lift: 7, ...CLG.stand, nh: [4, -29], fh: [-1, -29], al: 1.4 }],        // all up together, arms high
-    [0.36, 'in',   { lift: 0, k: 0.86, sink: 1.4, ...CLG.bend }],
-    [0.50, 'snap', { k: 1.14, sink: 0, lift: 7, ...CLG.stand }],                                              // and again
-    [0.64, 'in',   { lift: 0, k: 0.86, sink: 1.4, ...CLG.bend, nh: [3, 2], fh: [0, 0.5] }],                     // arms down as they land the last one
+  // three of them hit the double flex together, front-on, spread wide enough that the flexed arms never cross a neighbour (keyed in his body frame: lat false)
+  groupFlex: { means: 'Weight room crew: three men hit the double biceps flex together', peak: 'flexDouble', views: 'front', best: 'front', lat: false, sync: true,
+    tag: 'N', secs: 1.0, cast: 3, reach: 4, out: 0.16, marks: celebRowMarks(1.5), roles: [{ g: 0.3, keys: [
+    celebKey(0.06, 'out',  'rest', { sink: 2, legs: 'wide', fh: [3, 1, 6, 'fist'], nh: [3, 1, 6, 'fist'], ew: 0.5 }),   // fists low in front, loading up
+    celebKey(0.18, 'snap', 'flexDouble', { k: 1.05 }),                                                                    // the flex: upper arms level, fists by the ears, chest out
+    [0.26, 'in',   { k: 0.98, sink: 0.6 }],                                                                               // squeeze
+    [0.34, 'out',  { k: 1.04, sink: 0 }],                                                                                 // and again
+    [0.40, 'lin',  {}],
+    celebKey(0.46, 'io',   { fh: [1, -3, 12.5, 'fist'], nh: [1, -3, 12.5, 'fist'] }, { ew: 0.6 }),                  // the arms come down out wide
+    celebKey(0.53, 'io',   'rest', { ew: 0, R: 0, hd: 0 }),
+  ] }] },
+  // (a ring facing in, far enough apart side-on that no two bodies overlap)
+  groupJump: { means: 'Team spirit: everybody jumps together, arms high', peak: { fh: [3.5, -24.5, 5.5, 'fist'], nh: [3.5, -24.5, 5.5, 'fist'] }, views: 'side', best: 'side',
+    tag: 'N', secs: 1.2, cast: [3, 5], reach: 5, out: 0.1,
+    marks: (h, m) => [celebStay(h), ...m.map((p, i) => { const s = i % 2 ? 1 : -1; return { x: h.x + s * (1.15 + 1.0 * Math.floor(i / 2)) * YD, y: h.y + (i % 2 ? 0.25 : -0.25) * YD, face: -s }; })], roles: [{ g: 0.42, keys: [
+    [0.08, 'out',  { k: 0.95, sink: 4, ...CLG.bend, nh: [7, 2], fh: [6, 2] }],
+    [0.22, 'snap', { k: 1.05, sink: 0, lift: 7, ...CLG.stand, nh: [5.4, -24.5], ns: 5.5, fh: [1.6, -24.5], fs: -5.5 }],   // all up together, arms high
+    [0.36, 'in',   { lift: 0, k: 0.95, sink: 4, ...CLG.bend }],
+    [0.50, 'snap', { k: 1.05, sink: 0, lift: 7, ...CLG.stand }],                                              // and again
+    [0.64, 'in',   { lift: 0, k: 0.95, sink: 4, ...CLG.bend, nh: [6, 1], fh: [4, 1] }],                     // arms down as they land the last one
     [0.72, 'io',   { k: 1, sink: 0, ...CLG.stand }],
   ] }] },
-  carriedOff: { front: 0, tag: 'N', secs: 2.0, cast: 3, reach: 6, out: 0.15, marks: (h, m) => [celebStay(h), { x: h.x - 0.42 * YD, y: h.y - 0.04 * YD, face: h.face }, { x: h.x + 0.42 * YD, y: h.y + 0.04 * YD, face: h.face }], roles: [
+  // carried off: the two lifters stand side by side, shoulder to shoulder (apart in depth, not along the field), and he sits up across their shoulders between them
+  carriedOff: { means: 'Hero treatment: carried on two teammates\' shoulders, arms raised', peak: { fh: [3.2, -24.5, 5.5, 'fist'], nh: [3.1, -24.5, 5.5, 'fist'] }, views: 'side', best: 'side',
+    tag: 'N', secs: 2.0, cast: 3, reach: 6, out: 0.15, marks: (h, m) => [celebStay(h), { x: h.x - h.face * 0.22 * YD, y: h.y - 0.45 * YD, face: h.face }, { x: h.x + h.face * 0.22 * YD, y: h.y + 0.45 * YD, face: h.face }], roles: [
     { fx: celebBobFx, keys: [
       [0.60, 'lin',  {}],
-      [0.72, 'out',  { k: 0.9, sink: 1, ...CLG.bend }],
-      [0.95, 'io',   { sink: 0, lift: 15, k: 1.03, l0: [-3, -1.2, 1.3], l1: [3, -1.3, 1.3], nh: [6, -28], fh: [-5, -27], al: 1.3, hd: -0.2, v: 1 }],   // up on their shoulders, arms raised; they all bob (celebBobFx)
+      [0.72, 'out',  { k: 0.95, sink: 3, ...CLG.bend, nh: [6, -2], fh: [4, -1] }],
+      [0.95, 'io',   { sink: 0, lift: 15, k: 1.03, l0: [-3, -1.2, 1.3], l1: [3, -1.3, 1.3], nh: [5, -24.5], ns: 5.5, fh: [1.3, -24.5], fs: -5.5, hd: -0.2, v: 1 }],   // up on their shoulders, arms raised; they all bob (celebBobFx)
       [1.70, 'lin',  {}],
-      [1.85, 'in',   { lift: 0, k: 0.88, sink: 1.2, ...CLG.bend, nh: [6, -10], fh: [-3, -6], al: 1, v: 0 }],
+      [1.85, 'in',   { lift: 0, k: 0.95, sink: 3, ...CLG.bend, nh: [7, -8], fh: [5, -6], v: 0 }],
     ] },
     { g: 0.6, fx: celebBobFx, keys: [
-      [0.12, 'out',  { k: 0.85, sink: 2, ...CLG.crouch, nh: [5, -2], fh: [3, -1] }],
-      [0.35, 'io',   { k: 1, sink: 0, ...CLG.stand, nh: [3, -15], fh: [1, -15], u: 1 }],
+      [0.12, 'out',  { k: 0.95, sink: 4.5, ...CLG.crouch, nh: [6, -2], fh: [4, -1] }],
+      [0.35, 'io',   { k: 1, sink: 0, ...CLG.stand, nh: [6, -14], ns: 4, fh: [5, -14], fs: -4, u: 1 }],         // hands up holding his legs
       [1.10, 'lin',  {}],
-      [1.25, 'in',   { sink: 1.5, k: 0.9, ...CLG.bend, nh: [5, -2], u: 0 }],
+      [1.25, 'in',   { sink: 3, k: 0.95, ...CLG.bend, nh: [6, -2], u: 0 }],
     ] }] },
-  dogpile: { tag: 'N', secs: 2.5, cast: [3, 5], out: 0.25,
+  dogpile: { means: 'Pure joy: he goes down and everybody piles on top of him', peak: { fh: [8.3, -22, 1, 'open'], nh: [9.6, -20, 1.3, 'open'] }, ground: true, views: 'side', best: 'side',
+    tag: 'N', secs: 2.5, cast: [3, 5], out: 0.25,
     marks: (h, m) => { const cx = h.x + h.face * 1.2 * YD; return [celebStay(h), ...m.map((p, i) => { const s = i % 2 ? -1 : 1; return { x: cx + s * h.face * 1.6 * YD, y: h.y + (i % 2 ? 0.18 : -0.18) * YD, face: -s * h.face }; })]; }, roles: [
     { fx: celebPileFx, keys: [
       [0.15, 'out',  { k: 0.9, sink: 1.2, ...CLG.bend }],
@@ -6777,57 +6987,73 @@ Object.assign(CELEB_MOVES, {
 // and stands; celebDrawCoach), jogging on over his own g seconds; his keys run on his own clock like any role's.
 const celebCarrierKeys = [
   [0,    'io',   { nh: [8, -4], fh: [6, -6] }],
-  [0.30, 'io',   { nh: [8, -25], fh: [5, -26], al: 1.25, k: 1.05 }],                                         // the cooler up over him
+  [0.30, 'io',   { nh: [6, -23], ns: 4, fh: [5, -23], fs: -4, k: 1.05 }],                                     // the cooler up over him
   [0.50, 'lin',  {}],
-  [0.66, 'in',   { nh: [13, -23], fh: [9, -28], R: 0.12, u: 1 }],                                            // tipped (u)
+  [0.66, 'in',   { nh: [11, -20], ns: 4, fh: [9, -22], fs: -4, R: 0.12, u: 1 }],                             // tipped (u)
   [1.10, 'lin',  {}],
-  [1.30, 'io',   { nh: [8, -24], fh: [-6, -22], R: 0, al: 1.2, u: 0, v: 1 }],                                // arms up (the cooler is dropped: v)
+  [1.30, 'io',   { nh: [4, -24.5], ns: 5, fh: [1, -24.5], fs: -5, R: 0, u: 0, v: 1 }],                      // arms up (the cooler is dropped: v)
+  [1.58, 'io',   { nh: [7, -6], fh: [5, -5] }],                                                               // and down, laughing
 ];
 Object.assign(CELEB_MOVES, {
-  helmetRaise: { tag: 'N', secs: 1.2, cast: 1, needs: null, fx: (q, t) => { q.bare = t > 0.24 && t < 1.04; }, props: celebHelmetProp, keys: [
-    [0.12, 'out',  { nh: [5, -21], fh: [-3, -21], k: 0.97 }],                                                // both hands to his helmet
-    [0.24, 'io',   { nh: [6, -24], fh: [-4, -22] }],                                                         // off it comes (q.bare: drawPlayer draws his head)
-    [0.46, 'back', { nh: [5, -31], al: 1.45, fh: [-6, -3], k: 1.1, hd: -0.15 }],                             // held overhead in one hand
-    [0.62, 'in',   { k: 0.96 }],
-    [0.76, 'out',  { k: 1.06 }],
-    [0.92, 'io',   { nh: [6, -24], fh: [-4, -22], al: 1, k: 1 }],
-    [1.04, 'io',   { nh: [5, -21], fh: [-3, -21], hd: 0 }],                                                  // and back on
+  helmetRaise: { tag: 'N', secs: 1.2, cast: 1, needs: null, fx: (q, t) => { q.bare = t > 0.24 && t < 1.04; }, props: celebHelmetProp, means: 'Helmet off and held high: soak it in', views: 'side', best: 'side',
+    peak: { nh: [1.5, -24.5, 6, 'grip'] }, keys: [
+    celebKey(0.12, 'out',  { nh: [3, -21, 7.5, 'grip'], fh: [3, -21, 7.5, 'grip'] }, { k: 0.98 }),           // both hands to his helmet
+    celebKey(0.24, 'io',   { nh: [3.5, -23, 7.5, 'grip'], fh: [2.5, -22.5, 7.5, 'grip'] }),                   // off it comes (q.bare: drawPlayer draws his head)
+    celebKey(0.46, 'back', { nh: [1.5, -24.5, 6, 'grip'], fh: [-5, -1, 7, 'fist'] }, { k: 1.03, hd: -0.15 }),  // held overhead in one hand
+    [0.62, 'in',   { k: 0.98 }],
+    [0.76, 'out',  { k: 1.03 }],
+    celebKey(0.92, 'io',   { nh: [3.5, -23, 7.5, 'grip'], fh: [2.5, -22.5, 7.5, 'grip'] }, { k: 1 }),
+    celebKey(1.04, 'io',   { nh: [3, -21, 7.5, 'grip'], fh: [3, -21, 7.5, 'grip'] }, { hd: 0 }),             // and back on
+    celebKey(1.15, 'io',   { nh: [3, -7, 10, 'open'], fh: [3, -7, 10, 'open'] }),                            // the hands come away out to the sides
   ] },
-  coolerDump: { tag: 'N', secs: 2.5, cast: 2, out: 0.2, marks: (h, m) => [celebStay(h), { x: h.x - h.face * 0.2 * YD, y: h.y + 0.32 * YD, face: h.face }],
+  coolerDump: { means: 'Tradition: two players sneak up and dump the cooler over the coach', peak: { nh: [9.6, -20, 4, 'grip'], fh: [10.4, -22, 4, 'grip'] }, views: 'side', best: 'side',
+    tag: 'N', secs: 2.5, cast: 2, out: 0.2, marks: (h, m) => [celebStay(h), { x: h.x - h.face * 0.2 * YD, y: h.y + 0.32 * YD, face: h.face }],
     coach: { g: 0.9, mark: h => ({ x: h.x + h.face * 0.95 * YD, y: h.y + 0.1 * YD, face: h.face }), fx: celebShakeFx, props: celebSplashProp, keys: [
       [0.10, 'io',   { nh: [4, 0.5], fh: [1, 0.5] }],                                                        // hands on his hips, looking out at the field
       [0.44, 'lin',  {}],
-      [0.52, 'snap', { k: 0.82, sink: 1.6, ...CLG.bend, nh: [6, -24], fh: [-3, -23], hd: 0.35, R: 0.1, v: 1 }],   // drenched from behind: he flinches, arms up
+      [0.52, 'snap', { k: 0.95, sink: 4.5, ...CLG.bend, nh: [5, -23], ns: 5, fh: [2, -23], fs: -5, hd: 0.35, R: 0.1, v: 1 }],   // drenched from behind: he flinches, arms up
       [1.00, 'lin',  {}],
       [1.25, 'io',   { k: 1, sink: 0, ...CLG.stand, nh: [11, -8], fh: [-10, -8], hd: 0, R: 0, v: 0 }],       // shaking it off
     ] },
     roles: [{ g: 0.7, props: celebCoolerProp, keys: celebCarrierKeys }, { g: 0.7, keys: celebCarrierKeys }] },
-  carryCoach: { tag: 'N', secs: 2.0, cast: 2, out: 0.18, marks: (h, m) => [celebStay(h), { x: h.x + h.face * 0.84 * YD, y: h.y + 0.05 * YD, face: h.face }],
-    coach: { g: 0.7, mark: h => ({ x: h.x + h.face * 0.42 * YD, y: h.y + 0.02 * YD, face: h.face }), fx: celebBobFx, keys: [
+  // the coach rides: the two lifters side by side in depth (the hero farther, his mate nearer), the coach up on their shoulders between them (drawn after the
+  // hero, before the nearer man)
+  carryCoach: { means: 'He earned it: the players carry the coach on their shoulders', peak: CC_HOLD, views: 'side', best: 'side',
+    tag: 'N', secs: 2.0, cast: 2, out: 0.18, marks: (h, m) => [celebStay(h), { x: h.x + h.face * 0.4 * YD, y: h.y + 0.9 * YD, face: h.face }],
+    coach: { g: 0.7, mark: h => ({ x: h.x + h.face * 0.2 * YD, y: h.y + 0.45 * YD, face: h.face }), fx: celebBobFx, keys: [
       [0.12, 'out',  { k: 0.9, sink: 1, ...CLG.bend }],
-      [0.35, 'io',   { sink: 0, lift: 15, k: 1.03, l0: [-3, -1.2, 1.3], l1: [3, -1.3, 1.3], nh: [6, -27], fh: [-5, -26], al: 1.25, hd: -0.15, v: 1 }],   // up on their shoulders
+      [0.35, 'io',   { sink: 0, lift: 15, k: 1.03, l0: [-3, -1.2, 1.3], l1: [3, -1.3, 1.3], nh: [5, -24.5], ns: 5.5, fh: [1.3, -24.5], fs: -5.5, hd: -0.15, v: 1 }],   // up on their shoulders
       [1.00, 'lin',  {}],
-      [1.14, 'in',   { lift: 0, k: 0.9, sink: 1, ...CLG.bend, nh: [5, -8], fh: [-3, -6], al: 1, v: 0 }],
+      [1.14, 'in',   { lift: 0, k: 0.95, sink: 2.5, ...CLG.bend, nh: [7, -8], fh: [5, -6], v: 0 }],
     ] },
     roles: [{ g: 0.7, fx: celebBobFx, keys: CELEB_MOVES.carriedOff.roles[1].keys }] },   // (the two who lift him: the same part as carriedOff's)
-  trophyLift: { tag: 'N', secs: 3.0, cast: [3, 5], out: 0.25,
+  trophyLift: { tag: 'N', secs: 3.0, cast: [3, 5], out: 0.25, means: 'Champions: the trophy hoisted overhead, the team jumping round him', views: 'side', best: 'side',
+    peak: { nh: [2, -24.5, 3.5, 'grip'], fh: [2, -24.5, 3.5, 'grip'] },
     marks: (h, m) => [celebStay(h), ...m.map((p, i) => { const s = i % 2 ? 1 : -1; return { x: h.x + s * (1.3 + 0.9 * Math.floor(i / 2)) * YD, y: h.y + (i % 2 ? 0.35 : -0.35) * YD, face: -s }; })], roles: [
     { fx: celebCupFx, props: celebCupProp, after: celebConfettiAfter, keys: [
-      [0.25, 'io',   { nh: [7, -3], fh: [5, -4] }],                                                          // the trophy in both hands
-      [0.50, 'out',  { k: 0.88, sink: 1.2, ...CLG.bend }],
-      [0.75, 'back', { k: 1.1, sink: 0, ...CLG.stand, nh: [4, -29], fh: [0, -29], al: 1.4, hd: -0.25, v: 1 }],   // raised overhead
-      [2.70, 'lin',  {}],
+      celebKey(0.25, 'io',   { nh: [7, -4, 2.5, 'grip'], fh: [6.5, -5, 2.5, 'grip'] }),                       // the trophy in both hands
+      [0.50, 'out',  { sink: 1.5, ...CLG.bend }],
+      celebKey(0.62, 'out',  { nh: [7, -14, 3, 'grip'], fh: [6.5, -15, 3, 'grip'] }, { sink: 0.6 }),           // driven up in front...
+      celebKey(0.75, 'back', { nh: [2, -24.5, 3.5, 'grip'], fh: [2, -24.5, 3.5, 'grip'] }, { k: 1.03, sink: 0, legs: 'stand', hd: -0.25, v: 1 }),   // ...and raised overhead
+      [2.62, 'lin',  {}],
+      celebKey(2.74, 'io',   { nh: [7, -6, 4, 'grip'], fh: [6.5, -7, 4, 'grip'] }, { k: 1, hd: 0, v: 0 }),     // brought down to his chest
     ] },
     { g: 0.5, fx: celebJumpFx, keys: [
-      [0.10, 'out',  { k: 0.88, sink: 1.2, ...CLG.bend }],
-      [0.26, 'out',  { sink: 0, ...CLG.stand, nh: [4, -29], fh: [-1, -29], al: 1.4, v: 1 }],                 // the team jumping round him (celebJumpFx)
-      [2.20, 'lin',  {}],
+      celebKey(0.10, 'out',  { nh: [7, -14, 9, 'fist'], fh: [7, -14, 9, 'fist'] }, { sink: 1.5, legs: 'bend' }),   // arms swing up in front...
+      celebKey(0.26, 'out',  { nh: [4, -22.5, 7, 'fist'], fh: [4, -22.5, 7, 'fist'] }, { sink: 0, legs: 'stand', v: 1 }),   // ...up into a V, the team jumping round him (celebJumpFx)
+      [2.00, 'lin',  {}],
+      celebKey(2.22, 'io',   { nh: [7, -12, 9, 'fist'], fh: [7, -12, 9, 'fist'] }, { v: 0 }),                // the arms come down in front
     ] }] },
-  confettiAngels: { tag: 'N', secs: 2.5, cast: [2, 5], out: 0.25,
-    marks: (h, m) => [h, ...m].map((p, i) => ({ x: h.x + celebRowOff[i] * 2.3 * YD, y: h.y + (i ? (i % 2 ? 0.5 : -0.35) * YD : 0), face: h.face })), roles: [{ g: 0.5, lag: 0.05, fx: celebAngelFx, after: celebConfettiAfter, keys: [
-    [0.10, 'out',  { k: 0.9, sink: 1.5, ...CLG.bend }],
-    [0.36, 'io',   { rot: -Math.PI / 2, sink: 12.5, k: 1, nh: [-2.5, -8], fh: [-3.5, -8], hd: 0.1, v: 1 }],  // flat on their backs, sweeping arms and legs through the confetti (celebAngelFx)
-    [1.70, 'lin',  {}],
+  confettiAngels: { tag: 'N', secs: 2.5, cast: [2, 5], out: 0.25, ground: true, means: 'Angels in the confetti: flat on their backs, arms and legs sweeping wide', views: 'front', best: 'front',
+    peak: { nh: [1, -21, 12, 'open'], fh: [1, -21, 12, 'open'] },
+    marks: (h, m) => [h, ...m].map((p, i) => ({ x: h.x + celebRowOff[i] * 0.9 * YD, y: h.y + celebRowOff[i] * 2.1 * YD, face: h.face })), roles: [{ g: 0.5, lag: 0.05, after: celebConfettiAfter, keys: [
+    [0.10, 'out',  { sink: 1.5, ...CLG.bend }],
+    celebKey(0.36, 'io', { nh: [2, 0, 12.5, 'open'], fh: [2, 0, 12.5, 'open'] }, { rot: -Math.PI / 2, sink: 12.5, lift: 7, hd: 0.1, l0: [-2.5, 0, 0.05], l1: [2.5, 0, 0.05] }),   // flat on their backs, arms down by their hips
+    celebKey(0.70, 'io', { nh: [1, -21, 12, 'open'], fh: [1, -21, 12, 'open'] }, { l0: [-3.5, 0, 0.05, 0, 0.7], l1: [3.5, 0, 0.05, 0, 0.7] }),   // swept up over their heads, legs wide
+    [0.85, 'lin', {}],
+    celebKey(1.15, 'io', { nh: [2, 0, 12.5, 'open'], fh: [2, 0, 12.5, 'open'] }, { l0: [-2.5, 0, 0.05], l1: [2.5, 0, 0.05] }),   // and back down, legs closed
+    celebKey(1.45, 'io', { nh: [1, -21, 12, 'open'], fh: [1, -21, 12, 'open'] }, { l0: [-3.5, 0, 0.05, 0, 0.7], l1: [3.5, 0, 0.05, 0, 0.7] }),   // up again
+    celebKey(1.72, 'io', { nh: [2, 0, 12.5, 'open'], fh: [2, 0, 12.5, 'open'] }, { l0: [-2.5, 0, 0.05], l1: [2.5, 0, 0.05] }),   // and down
   ] }] },
 });
 // --- seeded moves (v0.39 phase 3). A move with `gen(G)` has no keys of its own: gen builds this celebration's version from G = { sd (the seed, on every
@@ -6876,140 +7102,169 @@ const PZ = {
 // meet with the men 0.93 yd either side of the middle. A helmet is a 7.5-unit circle at (0, -20) with the cage out to x = 10: keep two helmets' centres
 // 20+ units apart (leans and ox count) or they overlap. An arm reaches 4.7 + 10.5 x al units from its shoulder (CELEB_SH): a hand spot further off than
 // that is only pointed at, and a digit drawn at it floats off the hand.
-const hsMove = (len, r, pk, keys, extra) => Object.assign({ tag: ['N', 'shake'], secs: 0.4 + len, cast: 2, reach: 3.5, out: 0.12, pk, front: 0, marks: celebFaceMarks(r),
-  roles: (Array.isArray(keys[0][0]) ? keys : [keys]).map(k => ({ g: 0.4, keys: k })) }, extra);
-const HS_POSES = { flex: PZ.flex, sky: PZ.sky, cross: PZ.cross, jazz: PZ.jazz, hips: { fh: [-4, -1], nh: [4.5, -1], ...CLG.wide, hd: -0.1 }, lean: { R: -0.2, nh: [9, -12], fh: [-8, -4], ...CLG.stag },
-                   low: { ...PZ.crouch, nh: [9, -4], fh: [-8, -4] }, stork: { l1: [3, -1.1, 1.5], nh: [8, -16], fh: [-7, -16], k: 1.04 } };
-const HS_BUMP = [   // the run-in and the hit of a jumping bump (chest / shoulder)
-  [0.07, 'out',  { k: 0.8, sink: 2.4, ...CLG.crouch, R: 0.2, nh: [-7, 1], fh: [-9, -1] }],
-  [0.22, 'snap', { k: 1.16, sink: 0, lift: 9, ox: 5, R: -0.1, nh: [-8, -6], fh: [-10, -8], ...CLG.stand }, 'whoosh'],
-  [0.28, 'in',   { k: 0.86, ox: 7.2, nh: [4, -22], fh: [-6, -22] }, 'bighit'],
+// A step (st) = [in from, in to, back from, back to, yd]: both men walk that far toward each other and back (the role's dx), so a body contact is a real one.
+const hsStep = S => S && S.length ? (t => { let d = 0; for (let i = 0; i < S.length; i++) { const s = S[i]; d += s[4] * (smooth01((t - s[0]) / (s[1] - s[0])) - smooth01((t - s[2]) / (s[3] - s[2]))); } return d; }) : null;
+const hsMove = (len, r, pk, keys, extra) => Object.assign({ tag: ['N', 'shake'], secs: 0.4 + len, cast: 2, reach: 3.5, out: 0.12, pk, views: 'side', best: 'side', bp: 'nh', marks: celebFaceMarks(r),
+  roles: (Array.isArray(keys[0][0]) ? keys : [keys]).map(k => ({ g: 0.4, keys: k, dx: hsStep(extra && extra.st) })) }, extra);
+// the handshakes' own poses, in body terms (celebKey: both arms at their real length, a crouch = hips down + knees, never squash). H = a key's changes with
+// body-frame hands [f, y, s (out to that hand's own side), shape]. Two men at celebFaceMarks(0.93..0.97) meet with their near hands at HS_MID / HS_HI / HS_LO.
+const hsKey = (pose, over) => celebKey(0, 'io', pose, over)[2];
+const hsH = o => hsKey(o);
+const HS_MID = [9.4, -12, 2.5, 'open'], HS_GRIP = [9.4, -11, 2.2, 'grip'], HS_FIST = [9.4, -12, 2.5, 'fist'], HS_HI = [8, -22, 3, 'open'], HS_LO = [9, 0.5, 3.5, 'open'];
+const HS_SALUTE = [6.5, -20.5, 4.5, 'flat'];   // a salute: fingertips at the brow, elbow out
+const HS_UPF = [8, -22.5, 4.5, 'fist'], HS_FLEX = { nh: [6.5, -18, 8, 'fist'], fh: [-3, -17, 8, 'fist'] };   // a fist thrown up and out in front of the mask (straight up side-on would run through his own helmet); the flex side-on: the near arm curled up in front of him
+const HZ = {
+  point: hsKey('pointFwd', { R: -0.04 }), sky: hsKey({ nh: [9, -22, 3, 'point'], fh: 'side' }, { hd: -0.3, k: 1.03 }), up: hsKey({ nh: HS_UPF, fh: [6, -7, 8, 'fist'] }, { k: 1.04, hd: -0.15 }),
+  flex: hsKey(HS_FLEX, { ew: 1, R: -0.08, hd: -0.1, legs: 'wide' }), cross: hsKey('crossedArms', { k: 1.02 }), jazz: hsKey({ fh: [3, -13, 12, 'open'], nh: [3, -13, 12, 'open'] }), bow: hsKey('bow'),
+  jump: hsKey({ nh: HS_UPF, fh: [-5, -18, 8, 'fist'] }, { k: 1.06, sink: 0, lift: 8, R: 0, legs: 'stand' }), land: { lift: 0, k: 0.97, sink: 2.4, ...CLG.bend },
+  woe: hsKey({ fh: [-3, -22, 8, 'open'], nh: [-3, -22, 8, 'open'] }, { hd: 0.35 }), crouch: hsKey('crouch', { R: 0.12, sink: 3, fh: [3, 3.5, 4.5, 'open'], nh: [3, 3.5, 4.5, 'open'] }), rest: hsKey('rest', { R: 0, hd: 0 }),
+};
+const HS_POSES = { flex: HZ.flex, sky: HZ.sky, cross: HZ.cross, jazz: HZ.jazz, hips: hsKey('handsHips', { hd: -0.1 }), lean: hsKey({ nh: [13, -12, 4, 'point'], fh: [-3, -2, 6.5, 'fist'] }, { R: -0.12, legs: 'stag' }),
+                   low: HZ.crouch, stork: hsKey({ nh: [3, -15, 12, 'open'], fh: [3, -15, 12, 'open'] }, { l1: [3, -1.1, 1.5], k: 1.04 }) };
+// the run-in and the hit of a jumping bump (chest / shoulder): HS_BUMP_ST = its step in (the men really meet), the move adds its own step back
+const HS_BUMP = [
+  [0.07, 'out',  { k: 0.97, sink: 3.4, ...CLG.crouch, R: 0.2, ...hsH({ nh: [-3, -2, 6, 'fist'], fh: [-4, -3, 6, 'fist'] }) }],
+  [0.22, 'snap', { k: 1.04, sink: 0, lift: 9, R: -0.1, ...CLG.stand, ...hsH({ nh: [-5, -5, 11, 'fist'], fh: [-6, -5, 11, 'fist'] }) }, 'whoosh'],
+  [0.28, 'in',   { k: 0.96, sink: 1.2, R: -0.04, ...hsH({ nh: [7, -14, 6, 'fist'], fh: [-4, -14, 6, 'fist'] }) }, 'bighit'],
 ];
+const HS_BUMP_PK = { nh: [7, -14, 6, 'fist'] };
+const hsBumpSt = (t0, back0, back1, yd) => [t0 + 0.07, t0 + 0.28, back0, back1, yd];
 Object.assign(CELEB_MOVES, {
   hsDapPull: hsMove(1.2, 0.93, 0.5, [
-    [0.10, 'out',  { nh: [4, -14], k: 0.96 }],
-    [0.22, 'in',   { nh: [11, -9] }, 'clap'],                                                                // the slap into a grip
-    [0.34, 'io',   { nh: [10, -7], R: 0.05 }],
-    [0.50, 'in',   { ox: 1.5, R: 0.03, tw: 0.8, nh: [6, -8], fh: [13, -9], k: 0.96 }, 'hit'],                          // pulled in, shoulder to shoulder
-    [0.62, 'out',  { fh: [11, -7] }], [0.70, 'in', { fh: [13, -9] }, 'slap:0.5'],                             // two pats on the back
-    [0.80, 'out',  { fh: [11, -7] }], [0.88, 'in', { fh: [13, -9] }, 'slap:0.5'],
-    [1.06, 'io',   { ox: 0, R: 0, tw: 1, k: 1, nh: [3, 2], fh: [0, 0.5] }],
-  ]),
+    [0.10, 'out',  { k: 0.98, ...hsH({ nh: [4, -14, 5, 'open'] }) }],
+    [0.22, 'in',   { k: 1, ...hsH({ nh: HS_GRIP }) }, 'clap'],                                                     // the slap into a grip
+    [0.34, 'io',   { R: 0.05 }],
+    [0.50, 'in',   { R: 0, tw: 0.92, k: 0.98, ...hsH({ nh: [4.5, -9, 2, 'grip'], fh: [12.5, -12, 2, 'open'] }) }, 'hit'],   // pulled in, shoulder to shoulder
+    [0.62, 'out',  hsH({ fh: [10.5, -10, 2.5, 'open'] })], [0.70, 'in', hsH({ fh: [12.5, -12, 2, 'open'] }), 'slap:0.5'],    // two pats on the back
+    [0.80, 'out',  hsH({ fh: [10.5, -10, 2.5, 'open'] })], [0.88, 'in', hsH({ fh: [12.5, -12, 2, 'open'] }), 'slap:0.5'],
+    [1.06, 'io',   { ...HZ.rest, tw: 1, k: 1 }],
+  ], { st: [[0.36, 0.5, 0.92, 1.06, 0.48]], means: 'We are brothers: the dap, the grip and the pull into a hug', peak: { nh: [4.5, -9, 2, 'grip'], fh: [12.5, -12, 2, 'open'] }, touch: ['nh'] }),
   hsHighLow: hsMove(0.95, 0.9, 0.27, [
-    [0.08, 'out',  { k: 0.9, sink: 1 }],
-    [0.20, 'snap', { k: 1.08, sink: 0, lift: 2.5, nh: [10, -24], al: 1.2 }],
-    [0.27, 'in',   { nh: [11, -21] }, 'clap'],                                                               // up high
-    [0.42, 'io',   { lift: 0, k: 1, nh: [6, -4], al: 1 }],
-    [0.54, 'in',   { nh: [11, 1], R: 0.04, sink: 0.9 }, 'slap'],                                             // down low
-    [0.64, 'out',  { nh: [12, 3] }],
-    [0.82, 'io',   { R: 0, sink: 0, nh: [3, 2] }],
-  ]),
-  hsSnapPoint: hsMove(1.1, 0.95, 0.44, [
-    [0.20, 'in',   { nh: [11, -9] }, 'slap:0.6'],
-    [0.34, 'io',   { nh: [7, -9] }, 'scrape:0.6'],                                                           // palms slide apart
-    [0.44, 'snap', { nh: [5, -15] }, 'snap'],                                                                // a snap of the fingers
-    [0.60, 'back', { ox: -2.5, nh: [13.5, -11], al: 1.15, R: -0.06, hd: -0.1 }],                                         // and the point
+    [0.08, 'out',  { sink: 1.2, ...CLG.bend }],
+    [0.20, 'snap', { sink: 0, lift: 2.5, ...CLG.stand, ...hsH({ nh: [6.5, -20, 4, 'open'] }) }],
+    [0.27, 'in',   hsH({ nh: HS_HI }), 'clap'],                                                                     // up high
+    [0.38, 'lin',  {}],
+    [0.48, 'io',   { lift: 0, ...hsH({ nh: [6, -6, 4, 'open'] }) }],
+    [0.58, 'in',   { R: 0.06, sink: 1.4, ...CLG.bend, ...hsH({ nh: HS_LO }) }, 'clap'],                            // down low
+    [0.68, 'out',  hsH({ nh: [8, 2, 4.5, 'open'] })],
+    [0.86, 'io',   { ...HZ.rest, sink: 0, ...CLG.stand }],
+  ], { means: 'Up high, then down low: a classic five', peak: { nh: HS_HI } }),
+  hsSnapPoint: hsMove(1.1, 0.95, 0.6, [
+    [0.20, 'in',   hsH({ nh: HS_MID }), 'clap:0.6'],
+    [0.34, 'io',   hsH({ nh: [6, -11, 3, 'open'] }), 'scrape:0.6'],                                                // palms slide apart
+    [0.44, 'snap', hsH({ nh: [5, -15, 4.5, 'fist'] }), 'snap'],                                                    // a snap of the fingers
+    [0.60, 'back', { ox: -2.5, R: -0.06, hd: -0.1, ...hsH({ nh: [13.5, -12, 4, 'point'] }) }],                    // and the point
     [0.96, 'lin',  {}],
-  ], { digit: ['nh', 1, 'arm', 0.6, 0.96] }),
+  ], { digit: ['nh', 1, 'arm', 0.6, 0.96], means: 'Slide, snap and point: you are the man', peak: { nh: [13.5, -12, 4, 'point'] }, aim: 'fwd' }),
   hsChain6: hsMove(1.35, 0.95, 0.9, [   // six contacts on a beat: high, low, backhand, fist on top, fist under, the bump
-    [0.20, 'snap', { nh: [11, -21], al: 1.1 }, 'clap'], [0.34, 'snap', { nh: [10, 0], al: 1, R: 0.08 }, 'slap'], [0.48, 'snap', { nh: [11, -10], R: 0 }, 'slap:0.6'],
-    [0.62, 'snap', { nh: [10, -13] }, 'stomp:0.4'], [0.76, 'snap', { nh: [10, -7] }, 'stomp:0.4'], [0.83, 'out', { nh: [5, -9] }],
-    [0.90, 'in',   { nh: [11, -10], k: 0.95 }, 'hit'],
-    [1.02, 'out',  { nh: [4, -20], fh: [-5, -18], k: 1.05, lift: 1.5 }],                                     // blown up
-    [1.20, 'io',   { lift: 0, k: 1, nh: [3, 2], fh: [0, 0.5] }],
-  ]),
+    [0.20, 'snap', hsH({ nh: HS_HI }), 'clap'], [0.34, 'snap', { R: 0.08, ...hsH({ nh: HS_LO }) }, 'clap'], [0.48, 'snap', { R: 0, ...hsH({ nh: [9.2, -11, 2.5, 'flat'] }) }, 'clap:0.6'],
+    [0.62, 'snap', hsH({ nh: [9.4, -14, 2.5, 'fist'] }), 'stomp:0.4'], [0.76, 'snap', hsH({ nh: [9.4, -8, 2.5, 'fist'] }), 'stomp:0.4'], [0.83, 'out', hsH({ nh: [4, -11, 5, 'fist'] })],
+    [0.90, 'in',   { k: 0.97, R: 0.05, ...hsH({ nh: [5, -10, 4, 'fist'], fh: [1, -7, 8, 'fist'] }) }, 'hit'],   // the chest bump that ends it
+    [1.05, 'lin',  {}],
+    [1.16, 'out',  { ...HZ.up, R: 0, lift: 1.5 }],                                                               // blown up
+    [1.30, 'io',   { ...HZ.rest, lift: 0, k: 1 }],
+  ], { st: [[0.8, 0.9, 1.05, 1.2, 0.48], [0.9, 0.97, 1.05, 1.2, -0.16]], means: 'The full locker-room handshake, six beats and a bump', peak: { nh: [5, -10, 4, 'fist'] } }),
   hsShoulderBump: hsMove(0.85, 0.95, 0.28, [
-    ...HS_BUMP.slice(0, 2), [0.28, 'in', { k: 0.88, ox: 7, tw: 0.55, R: -0.05 }, 'bighit'],                   // shoulder first, in the air
-    [0.36, 'out',  { ox: 5, lift: 6, tw: 0.8 }],
-    [0.50, 'in',   { lift: 0, ox: 0, tw: 1, k: 0.86, sink: 1.5, ...CLG.bend }],
-    [0.68, 'io',   { k: 1, sink: 0, R: 0, ...CLG.stand, nh: [3, 2], fh: [0, 0.5] }],
-  ]),
+    ...HS_BUMP.slice(0, 2), [0.28, 'in', { k: 0.96, sink: 1, tw: 0.92, R: -0.05, ...hsH(HS_BUMP_PK), ...hsH({ fh: [-4, -14, 6, 'fist'] }) }, 'bighit'],   // shoulder first, in the air
+    [0.36, 'out',  { lift: 6 }],
+    [0.50, 'in',   { lift: 0, tw: 1, k: 0.97, sink: 2.4, ...CLG.bend }],
+    [0.68, 'io',   { ...HZ.rest, k: 1, sink: 0, ...CLG.stand }],
+  ], { st: [[0.07, 0.27, 0.4, 0.6, 0.48], [0.29, 0.37, 0.4, 0.6, -0.17]], air: true, means: 'Shoulders slam together in the air: big hit', peak: HS_BUMP_PK }),
   // the chest bump that sends one of them flying: who is seeded (the lighter one when there is a big man in it)
-  hsChestBump: { front: 0, tag: ['S', 'N', 'shake'], secs: 2, cast: 2, reach: 3.5, big: true, marks: celebFaceMarks(1.05), gen: G => {
+  hsChestBump: { tag: ['S', 'N', 'shake'], secs: 2, cast: 2, reach: 3.5, big: true, views: 'side', best: 'side', bp: 'nh', air: true, marks: celebFaceMarks(1.05),
+    means: 'A chest bump so big one of them goes flying', peak: HS_BUMP_PK, gen: G => {
     const firm = [...HS_BUMP,
-      [0.36, 'out',  { ox: 4.5, lift: 5 }], [0.50, 'in', { lift: 0, ox: 2, k: 0.84, sink: 1.6, ...CLG.bend }],
-      [0.66, 'snap', { ...PZ.flex, ox: 0 }], [1.20, 'lin', {}]];
+      [0.40, 'out',  { lift: 5 }], [0.54, 'in', { lift: 0, k: 0.96, sink: 2.6, ...CLG.bend }],
+      [0.70, 'snap', { ...HZ.flex }], [1.20, 'lin', {}]];
     const sent = [...HS_BUMP,
-      [0.36, 'out',  { ox: 1, R: -0.3, lift: 4, nh: [-6, -16], fh: [-8, -12] }],                             // knocked back...
-      [0.50, 'in',   { lift: 0, ox: -4, R: -0.38, k: 0.95, l0: [-5, 0.6, 0.3], l1: [2, -0.3, 0.5] }, 'stomp:0.5'],
-      [0.66, 'io',   { ox: -7, R: -0.2, l0: [-2, -0.4, 0.5], l1: [5, 0.5, 0.3], nh: [6, -18], fh: [-7, -20] }, 'scrape:0.6'],   // ...stumbling, arms going
-      [0.84, 'io',   { ox: -7.5, R: 0.1, ...CLG.bend, nh: [5, -2], fh: [-4, -2] }],
-      [1.20, 'io',   { ox: 0, R: 0, ...CLG.stand, ...PZ.point }]];
-    const flip = G.big || G.rnd() < 0.5;   // (flip: the hero is the one who stays put)
-    return { secs: 0.34 + 1.45, out: 0.14, pk: 0.28, combo: flip ? 'mate' : 'hero', roles: (flip ? [firm, sent] : [sent, firm]).map(k => ({ g: 0.34, keys: k })) };
+      [0.40, 'out',  { R: -0.3, lift: 4 }],                                                                                         // knocked back...
+      [0.54, 'in',   { lift: 0, ox: -4, R: -0.3, k: 0.97, l0: [-5, 0.6, 0.3], l1: [2, -0.3, 0.5], ...hsH({ nh: [-2, -16, 8, 'open'], fh: [-4, -14, 8, 'open'] }) }, 'stomp:0.5'],
+      [0.70, 'io',   { ox: -7, R: -0.2, l0: [-2, -0.4, 0.5], l1: [5, 0.5, 0.3], ...hsH({ nh: [5, -19, 7, 'open'], fh: [-5, -18, 9, 'open'] }) }, 'scrape:0.6'],   // ...stumbling, arms going
+      [0.88, 'io',   { ox: -7.5, R: 0.1, ...CLG.bend, ...hsH({ nh: [4, -2, 5, 'open'], fh: [-3, -2, 8, 'open'] }) }],
+      [1.20, 'io',   { ox: 0, R: 0, ...CLG.stand, ...HZ.point }]];
+    const flip = G.big || G.rnd() < 0.5, dx = hsStep([hsBumpSt(0, 0.34, 0.54, 0.4)]);   // (flip: the hero is the one who stays put)
+    return { secs: 0.34 + 1.45, out: 0.14, pk: 0.28, combo: flip ? 'mate' : 'hero', roles: (flip ? [firm, sent] : [sent, firm]).map(k => ({ g: 0.34, keys: k, dx })) };
   } },
   hsForearm: hsMove(0.9, 0.97, 0.26, [
-    [0.10, 'out',  { nh: [2, -18], k: 0.95 }],
-    [0.20, 'snap', { nh: [9, -16] }, 'whoosh:0.5'], [0.26, 'in', { nh: [11.5, -15], k: 0.95 }, 'hit'],   // forearms smash
-    [0.40, 'out',  { ox: 0, nh: [8, -18], fh: [2, -18] }],
-    [0.52, 'in',   { fh: [11.5, -15], k: 0.95 }, 'hit'],                                                 // and the other arm
-    [0.66, 'out',  { ox: 0, k: 1.04, nh: [7, -20], fh: [-6, -20] }], [0.82, 'io', { k: 1, nh: [3, 2], fh: [0, 0.5] }],
-  ], { tag: ['S', 'N', 'shake'] }),
+    [0.10, 'out',  { k: 0.97, ...hsH({ nh: [4, -17, 6, 'fist'] }) }],
+    [0.20, 'snap', hsH({ nh: [8, -17, 4, 'fist'] }), 'whoosh:0.5'], [0.26, 'in', { k: 0.97, ...hsH({ nh: [9.6, -15, 3, 'fist'] }) }, 'hit:0.6'],   // forearms smash
+    [0.40, 'out',  hsH({ nh: [7, -18, 5, 'fist'], fh: [2.5, -17, 7, 'fist'] })],
+    [0.52, 'in',   { k: 0.97, ...hsH({ fh: [9.6, -15, 1, 'fist'] }) }, 'hit:0.6'],                             // and the other arm
+    [0.66, 'out',  { ...HZ.up, k: 1.04 }], [0.82, 'io', { ...HZ.rest, k: 1 }],
+  ], { tag: ['S', 'N', 'shake'], means: 'Forearms smash together: we are tough', peak: { nh: [9.6, -15, 3, 'fist'] } }),
   hsFootTap: hsMove(1.25, 0.95, 0.78, [
-    [0.20, 'in',   { l1: [6.5, -0.75, 0.1] }, 'slap:0.4'], [0.32, 'io', { ...CLG.stand }],                    // toe to toe
-    [0.44, 'in',   { l0: [2, -0.75, 0.1] }, 'slap:0.4'], [0.56, 'io', { ...CLG.bend, k: 0.9, sink: 1 }],      // the other foot
-    [0.72, 'snap', { k: 1.12, sink: 0, lift: 8, l0: [-1, 0.6, 0.9], l1: [1, 0.6, 0.9], nh: [7, -20], fh: [-6, -20] }, 'whoosh:0.5'],
-    [0.78, 'in',   { l0: [0, 0.7, 1.1], l1: [0.5, 0.7, 1.1] }, 'snap'],                                       // both up: the heels click
-    [0.96, 'in',   { ...PZ.land }], [1.12, 'io', { k: 1, sink: 0, ...CLG.stand, nh: [3, 2], fh: [0, 0.5] }],
-  ]),
-  // three poses struck together, mirrored (they face each other): which three is seeded
-  hsMirror: { front: 0, tag: ['N', 'shake'], secs: 2.4, cast: 2, reach: 3.5, marks: celebFaceMarks(1.3), gen: G => {
-    const names = Object.keys(HS_POSES), pick = [], keys = [[0.18, 'in', { nh: [9, -10], fh: [8, -11] }, 'clap']];
-    while (pick.length < 3) { const p = names[Math.floor(G.rnd() * names.length)]; if (!pick.includes(p)) pick.push(p); }
-    pick.forEach((p, j) => { const t = 0.42 + j * 0.5; keys.push([t, 'snap', { ...PZ.rest, ...HS_POSES[p] }, j === 2 ? null : 'whoosh:0.5'], [t + 0.34, 'lin', {}]); });
+    [0.20, 'in',   { l1: [6.5, -0.75, 0.1] }, 'tap:0.4'], [0.32, 'io', { ...CLG.stand }],                         // toe to toe
+    [0.44, 'in',   { l0: [2, -0.75, 0.1] }, 'tap:0.4'], [0.56, 'io', { ...CLG.bend, sink: 1.4 }],              // the other foot
+    [0.72, 'snap', { k: 1.04, sink: 0, lift: 8, l0: [-1, 0.6, 0.9], l1: [1, 0.6, 0.9], ...hsH({ nh: [2, -12, 13, 'open'], fh: [2, -12, 13, 'open'] }) }, 'whoosh:0.5'],
+    [0.78, 'in',   { l0: [0, 0.7, 1.1], l1: [0.5, 0.7, 1.1] }, 'snap'],                                        // both up: the heels click
+    [0.96, 'in',   { ...HZ.land }], [1.12, 'io', { ...HZ.rest, k: 1, sink: 0, ...CLG.stand }],
+  ], { air: true, means: 'Toe taps and a heel click in the air: fancy feet', peak: { nh: [2, -12, 13, 'open'] } }),
+  // three poses struck together, mirrored (they face each other): the first two are seeded, the last is always the double flex
+  hsMirror: { tag: ['N', 'shake'], secs: 2.4, cast: 2, reach: 3.5, views: 'side', best: 'side', bp: null, marks: celebFaceMarks(1.3),
+    means: 'Face to face, they strike the same poses like a mirror', peak: { nh: HS_FLEX.nh }, gen: G => {
+    const names = Object.keys(HS_POSES).filter(k => k !== 'flex'), pick = [], keys = [celebKey(0.18, 'in', 'clap', null, 'clap')];
+    while (pick.length < 2) { const p = names[Math.floor(G.rnd() * names.length)]; if (!pick.includes(p)) pick.push(p); }
+    pick.push('flex');
+    pick.forEach((p, j) => { const t = 0.42 + j * 0.5; keys.push([t, 'snap', { ...HZ.rest, ...HS_POSES[p] }, j === 2 ? null : 'whoosh:0.5'], [t + 0.34, 'lin', {}]); });
     return { secs: 0.4 + 2.0, out: 0.14, pk: 1.42, combo: pick.join('|'), roles: [{ g: 0.4, keys }] };
   } },
   // rock, paper, scissors: three pumps, the throw, and the loser goes down hard. Who wins and with what is seeded.
-  hsRPS: { front: 0, tag: ['N', 'shake'], secs: 3, cast: 2, reach: 3.5, marks: celebFaceMarks(1.25), gen: G => {
+  hsRPS: { tag: ['N', 'shake'], secs: 3, cast: 2, reach: 3.5, views: 'side', best: 'side', bp: 'nh', marks: celebFaceMarks(1.25),
+    means: 'Rock, paper, scissors: one, two, three, shoot', peak: { nh: [11.5, -10, 3, 'fist'] }, gen: G => {
     const signs = ['rock', 'paper', 'scissors'], w = Math.floor(G.rnd() * 3), l = (w + 2) % 3, heroWins = G.rnd() < 0.5;
-    const hand = { rock: { nh: [10, -10] }, paper: { nh: [11, -8], al: 1.1 }, scissors: { nh: [10, -11] } };
+    const hand = { rock: hsH({ nh: [11.5, -10, 3, 'fist'] }), paper: hsH({ nh: [12, -9, 3, 'flat'] }), scissors: hsH({ nh: [11.5, -11, 3, 'two'] }) };
     const base = [];
-    for (let j = 0; j < 3; j++) base.push([0.2 + j * 0.24, 'out', { nh: [7, -17], fh: [5, -4] }], [0.32 + j * 0.24, 'in', { nh: [8, -6], k: 0.96 }, 'stomp:0.35']);   // fist on palm, three times
+    for (let j = 0; j < 3; j++) base.push([0.2 + j * 0.24, 'out', hsH({ nh: [5, -18, 6, 'fist'], fh: [5, -5, 1, 'open'] })], [0.32 + j * 0.24, 'in', { k: 0.97, ...hsH({ nh: [5.5, -7, 1.5, 'fist'] }) }, 'stomp:0.35']);   // fist on palm, three times
     const role = (s, win) => ({ g: 0.4, digit: s === 'scissors' ? ['nh', 2, 'arm', 1.04, 1.5] : null, keys: [...base,
-      [1.04, 'snap', { ...hand[s], k: 1 }, 'snap'], [1.34, 'lin', {}],
-      ...(win ? [[1.5, 'snap', { ...PZ.jump, lift: 5 }], [1.72, 'in', { ...PZ.land }], [1.9, 'io', { ...PZ.rest, ...PZ.point }]]
-              : [[1.5, 'out', { ...PZ.woe, R: -0.15 }], [1.78, 'in', { ...PZ.back }, 'stomp:0.8'], [2.3, 'lin', {}]])] });
+      [1.04, 'snap', { ...hand[s], k: 1 }, 'snap'], [1.34, 'io', hsH({ fh: 'side' })],
+      ...(win ? [[1.5, 'snap', { ...HZ.jump, lift: 5 }], [1.72, 'in', { ...HZ.land }], [1.9, 'io', { ...HZ.rest, ...HZ.point }]]
+              : [[1.5, 'out', { R: -0.15, hd: 0.3, ...hsH({ nh: [3, -6, 14, 'open'], fh: [3, -6, 14, 'open'] }) }], [1.78, 'in', { ...PZ.back, ...hsH({ nh: [-6, -2, 3, 'open'], fh: [-6, -2, 3, 'open'] }) }, 'stomp:0.8'], [2.3, 'lin', {}]])] });
     return { secs: 0.4 + 2.6, out: 0.22, pk: 1.04, combo: signs[w] + (heroWins ? 'H' : 'M'), roles: heroWins ? [role(signs[w], true), role(signs[l], false)] : [role(signs[l], false), role(signs[w], true)] };
   } },
-  hsBehindBack: hsMove(1.2, 0.95, 0.44, [
-    [0.14, 'out',  { k: 0.95 }],
-    [0.32, 'io',   { u: 0.5, nh: [-6, -6] }, 'whoosh:0.5'],                                                   // turned round (celebSpinFx)
-    [0.44, 'in',   { nh: [-10, -2] }, 'slap'],                                                               // hands meet behind their backs
-    [0.74, 'io',   { u: 1, nh: [3, 2] }],
-    [0.88, 'back', { ...PZ.point }], [1.08, 'lin', {}],
-  ], { fx: null, roleFx: celebSpinFx }),
+  hsBehindBack: hsMove(1.2, 0.78, 0.44, [
+    [0.14, 'out',  { k: 0.97 }],
+    [0.32, 'io',   { u: 0.5, ...hsH({ nh: [-4, -6, 6, 'open'] }) }, 'whoosh:0.5'],                                // turned round (celebSpinFx)
+    [0.44, 'in',   hsH({ nh: [-8, -2, 5, 'open'] }), 'clap'],                                                        // hands meet behind their backs
+    [0.56, 'lin',  {}], [0.66, 'io', HZ.rest],
+    [0.80, 'io',   { u: 1 }],
+    [0.90, 'back', { ...HZ.point }], [1.08, 'lin', {}],
+  ], { fx: null, roleFx: celebSpinFx, means: 'Back to back, a five without even looking', peak: { nh: [-8, -2, 5, 'open'] } }),
   hsSalute: hsMove(1.1, 1.3, 0.3, [
-    [0.14, 'out',  { k: 1.04, nh: [2, 3], fh: [-1, 3] }],                                                     // to attention
-    [0.30, 'snap', { nh: [6.5, -24], hd: -0.08 }, 'snap'],                                                      // the salute
+    [0.14, 'out',  { k: 1.03, ...hsH({ nh: [1.5, 3, 5.5, 'flat'], fh: [1, 3, 5.5, 'flat'] }) }],                   // to attention
+    [0.30, 'snap', { hd: -0.08, ew: 1, ...hsH({ nh: HS_SALUTE }) }, 'snap'],                                                   // the salute
     [0.70, 'lin',  {}],
-    [0.78, 'in',   { nh: [2, 3] }, 'slap:0.4'],
-    [0.92, 'io',   { hd: 0.25 }], [1.04, 'io', { hd: 0, k: 1 }],                                              // a nod
-  ]),
-  hsDrumline: hsMove(1.5, 0.92, 1.08, [   // air drums on each other's shoulder pads, then the big finish
-    ...[0, 1, 2, 3, 4, 5].flatMap(j => [[0.2 + j * 0.13, 'snap', j % 2 ? { fh: [15, -12], nh: [10, -15], al: 1.15 } : { nh: [16, -12], fh: [9, -15], al: 1.15 }, 'slap:0.5']]),
-    [0.96, 'out',  { nh: [6, -22], fh: [4, -22], k: 1.06 }],
-    [1.08, 'in',   { nh: [16, -12], fh: [15, -12], k: 0.94 }, ['stomp:0.7', 'slap']],
-    [1.22, 'out',  { ...PZ.up }], [1.4, 'lin', {}],
-  ]),
-  hsLinemanSlap: hsMove(1.45, 1.0, 0.72, [   // two big men: helmet slaps, a head butt, a roar
-    [0.18, 'in',   { nh: [18, -20], fh: [17, -21], al: 1.25 }, 'slap'], [0.30, 'out', { nh: [11, -18], fh: [9, -19] }],
-    [0.40, 'in',   { nh: [18, -20], fh: [17, -21] }, 'slap'],
-    [0.56, 'out',  { ox: -1, R: -0.12, al: 1, nh: [6, -10], fh: [-5, -8] }],
-    [0.72, 'in',   { ox: 2.5, R: 0.05, hd: 0.3, k: 0.94 }, 'bighit'],                                         // helmets together
-    [0.86, 'out',  { ox: 0, R: -0.12, hd: -0.25, ...CLG.wide, nh: [7, -3], fh: [-7, -3], v: 1 }],   // and the roar (celebShakeFx)
+    [0.78, 'in',   hsH({ nh: [1.5, 3, 5.5, 'flat'] }), 'tap:0.4'],
+    [0.92, 'io',   { hd: 0.25 }], [1.04, 'io', { hd: 0, k: 1 }],                                                // a nod
+  ], { means: 'Attention and a crisp salute: respect', peak: { nh: HS_SALUTE }, touch: ['nh'] }),
+  hsDrumline: hsMove(1.5, 1.08, 1.08, [   // a drum roll on an air snare between them (sticks never reach the other man: masks stay apart), then the crash together
+    ...[0, 1, 2, 3, 4, 5].flatMap(j => [[0.2 + j * 0.13, 'snap', { hd: j % 2 ? 0.06 : 0, sink: 0.6, ...CLG.bend, ...(j % 2 ? hsH({ fh: [12.5, -11, -0.5, 'fist'], nh: [9.5, -13.5, 4, 'fist'] }) : hsH({ nh: [12.5, -11, 2.5, 'fist'], fh: [9.5, -13.5, -0.5, 'fist'] })) }, 'tap:0.6']]),
+    [0.96, 'out',  { k: 1.04, hd: -0.15, sink: 0, ...CLG.stand, ...hsH({ nh: [9.5, -22.5, 4.5, 'fist'], fh: [10.5, -17.5, -0.5, 'fist'] }) }],
+    [1.08, 'in',   { k: 0.97, hd: 0.15, sink: 1, ...CLG.bend, ...hsH({ nh: [12.5, -11.5, 2.5, 'fist'], fh: [12, -11.5, -0.5, 'fist'] }) }, ['stomp:0.7', 'tap']],
+    [1.24, 'lin',  {}],
+    [1.32, 'out',  { hd: 0, sink: 0, ...CLG.stand, ...HZ.up }], [1.45, 'lin', {}],
+  ], { means: 'Air drums: a drum roll between them, then a big crash together', peak: { nh: [12.5, -11.5, 2.5, 'fist'], fh: [12, -11.5, -0.5, 'fist'] } }),
+  hsLinemanSlap: hsMove(1.45, 0.8, 0.72, [   // two big men: helmet slaps, a head butt, a roar
+    [0.18, 'in',   hsH({ nh: [12, -18, 3, 'open'], fh: [12, -19, 2, 'open'] }), 'tap'], [0.30, 'out', hsH({ nh: [9, -17, 5, 'open'], fh: [8, -18, 4, 'open'] })],
+    [0.40, 'in',   hsH({ nh: [12, -18, 3, 'open'], fh: [12, -19, 2, 'open'] }), 'tap'],
+    [0.56, 'out',  { R: -0.1, ...hsH({ nh: [5, -9, 6, 'fist'], fh: [3, -8, 6, 'fist'] }) }],
+    [0.72, 'in',   { R: -0.03, hd: 0.15, k: 0.96 }, 'bighit'],                                                    // masks together
+    [0.84, 'lin',  {}],
+    [0.94, 'out',  { R: -0.12, hd: -0.25, ...CLG.wide, ...hsH({ nh: [4, -3, 9, 'fist'], fh: [3, -3, 9, 'fist'] }), v: 1 }],   // and the roar (celebShakeFx)
     [1.30, 'lin',  {}],
-  ], { tag: ['S', 'shake'], mate: 'ol', roleFx: celebShakeFx }),
+  ], { tag: ['S', 'shake'], mate: 'ol', roleFx: celebShakeFx, st: [[0.48, 0.7, 0.84, 1.0, 0.33], [0.72, 0.8, 0.84, 1.0, -0.15]], means: 'Two big men slap helmets and butt heads: lineman love', peak: { nh: [5, -9, 6, 'fist'] } }),
 });
-// --- the seeded handshakes: side view only (two bodies touching), every contact with its sound. A move = an optional shared opener (o.open: a palm slap,
+/// --- the seeded handshakes: side view only (two bodies touching), every contact with its sound. A move = an optional shared opener (o.open: a palm slap,
 // an elbow bump or a clasp, seeded), its own body, then one of its endings (seeded), so a pair rarely plays the same one twice (CELEB_LASTC). body / an
-// ending = { len, pk, k: keys (both men) or [hero's, mate's], d / da / db: digits (both / hero / mate) on the segment's own clock }. Elbows bend out
-// (side view), never crossed; a hand spot further off than 4.7 + 10.5 x al units is only reached toward.
-const HS_REST = { ox: 0, R: 0, tw: 1, k: 1, sink: 0, lift: 0, hd: 0, yaw: 0, al: 1, v: 0, nh: [3, 2], fh: [0, 0.5], ...CLG.stand };
+// ending = { len, pk, k: keys (both men) or [hero's, mate's], d / da / db: digits (both / hero / mate) on the segment's own clock, st: steps (hsStep) on
+// the same clock }. Hands are body-frame spots (hsH) inside an arm's reach; a raised hand goes up in front of the mask, never through his own helmet.
+const HS_REST = { ...HZ.rest, ox: 0, R: 0, tw: 1, k: 1, sink: 0, lift: 0, hd: 0, yaw: 0, al: 1, v: 0 };
+const HS_ELBOW = [4, -13, 4, 'fist'];   // the near arm cocked, hand at his own chest, elbow out in front (an elbow bump)
 const HS_OPEN = {
-  slap:  [[0.10, 'out', { nh: [5, -17], k: 0.96 }], [0.20, 'in', { nh: [11, -15], k: 1 }, 'clap'], [0.32, 'io', { nh: [9, -11] }]],                                   // a palm slap up by the shoulders
-  elbow: [[0.10, 'out', { nh: [1, -20], fh: [-2, -6], k: 0.96 }], [0.20, 'in', { nh: [3, -19], ox: 2.2, R: 0.05 }, 'hit'], [0.32, 'io', { ox: 0, R: 0, k: 1, nh: [8, -11], fh: [0, 0.5] }]],   // elbows knocked together
-  clasp: [[0.10, 'out', { nh: [6, -12] }], [0.20, 'in', { nh: [11, -11] }, 'slap'], [0.32, 'io', { nh: [11, -10] }]],                                                // a firm clasp at the chest
+  slap:  [[0.10, 'out', { k: 0.97, ...hsH({ nh: [4, -17, 5, 'open'] }) }], [0.20, 'in', { k: 1, ...hsH({ nh: [9.5, -16, 3, 'open'] }) }, 'clap'], [0.32, 'io', hsH({ nh: [7, -12, 4, 'open'] })]],   // a palm slap up by the shoulders
+  elbow: [[0.10, 'out', { k: 0.97, ...hsH({ nh: [3, -6, 6, 'fist'] }) }], [0.20, 'in', hsH({ nh: HS_ELBOW }), 'hit'], [0.32, 'io', { R: 0, k: 1, ...hsH({ nh: [7, -12, 4, 'open'] }) }]],   // elbows knocked together
+  clasp: [[0.10, 'out', hsH({ nh: [6, -12, 4, 'open'] })], [0.20, 'in', hsH({ nh: HS_GRIP }), 'clap'], [0.32, 'io', hsH({ nh: [9.4, -10, 2.2, 'grip'] })]],   // a firm clasp at the chest
 };
+const HS_OPEN_ST = { elbow: [[0.02, 0.18, 0.22, 0.34, 0.2]] };   // (the elbow bump: they step in so the elbows really meet)
 const HS_OPEN_T = 0.34;
 const hsShift = (ks, dt) => ks.map(k => [Math.round((k[0] + dt) * 1000) / 1000, ...k.slice(1)]);
 const hsWiggleFx = (q, t) => { if (q.v) { const w = Math.sin(t * 2 * Math.PI * 7) * q.v; q.nh[1] += 1.1 * w; q.fh[1] -= 1.1 * w; } };          // (fingers / wrists working: a quick flutter of both hands)
@@ -7022,174 +7277,258 @@ function hsDingAfter(p, q) {   // the typewriter's bell: a pencil burst over the
   for (let i = 0; i < 5; i++) { const an = -Math.PI / 2 + (i - 2) * 0.5, c = Math.cos(an), s = Math.sin(an); ctx.moveTo(w[0] + c * r * 0.55, w[1] + s * r * 0.55); ctx.lineTo(w[0] + c * r, w[1] + s * r); }
   ctx.stroke();
 }
+// Spacing: the two stand HS_WIDE yd further out than the move's r, so their face masks stay apart (a mask reaches ~13 units in front of the helmet's
+// centre: two centres under ~29 units apart overlap). hsWide moves every hand reaching toward the partner (forward of HS_WIDE_F) out by the same amount,
+// so hands still meet; a step in (a body contact) walks the extra HS_WIDE too, and the hands at that key keep the move's own spot.
+const HS_WIDE = 0.13, HS_WIDE_U = HS_WIDE * YD / (S * FIGURE.grow), HS_WIDE_F = [6.5, 2.5, 12.5];   // (yd; the same in sprite units; forward reach where the shift starts, its ramp, and the furthest a hand is moved out to: past it an arm only points)
+function hsWide(ks, ex) {
+  return ks.map(k => {
+    const d = k[2]; if (d.nf == null && d.ff == null) return k;
+    const u = HS_WIDE_U * Math.max(0, 1 - (ex ? ex(k[0]) / HS_WIDE : 0)); if (u < 0.01) return k;
+    const o = Object.assign({}, d);
+    for (const [h, f] of [['nh', 'nf'], ['fh', 'ff']]) if (o[f] != null) { const w = Math.min(u * Math.max(0, Math.min(1, (o[f] - HS_WIDE_F[0]) / HS_WIDE_F[1])), Math.max(0, HS_WIDE_F[2] - o[f])); if (w > 0) { o[f] += w; o[h] = [o[h][0] + w, ...o[h].slice(1)]; } }
+    return [k[0], k[1], o, ...k.slice(3)];
+  });
+}
 function hsSeed(r, body, ends, o = {}) {
-  return Object.assign({ tag: ['N', 'shake'], secs: 2, cast: 2, reach: 3.5, out: 0.12, front: 0, view: 'side', marks: celebFaceMarks(r), gen: G => {
+  return Object.assign({ tag: ['N', 'shake'], secs: 2, cast: 2, reach: 3.5, out: 0.12, views: 'side', best: 'side', bp: 'nh', marks: celebFaceMarks(r + HS_WIDE), gen: G => {
     const ops = o.open ? Object.keys(HS_OPEN) : null, op = ops ? ops[Math.floor(G.rnd() * ops.length)] : null, ei = Math.floor(G.rnd() * ends.length), E = ends[ei];
-    const t0 = op ? HS_OPEN_T : 0, roles = [];
+    const t0 = op ? HS_OPEN_T : 0, roles = [], st = [], xs = [];
+    for (const [L, dt] of [[op && HS_OPEN_ST[op], 0], [body.st, t0], [E.st, t0 + body.len]]) if (L) for (const s of L) {
+      const w = s[4] > 0 ? HS_WIDE : 0;   // (a step in walks the extra spacing too)
+      st.push([s[0] + dt, s[1] + dt, s[2] + dt, s[3] + dt, s[4] + w]); if (w) xs.push([s[0] + dt, s[1] + dt, s[2] + dt, s[3] + dt, w]);
+    }
+    const dx = hsStep(st), ex = hsStep(xs);
     let len = 0;
     for (let i = 0; i < 2; i++) {
       const pick = seg => Array.isArray(seg[0][0]) ? seg[i] : seg;   // ([hero's, mate's] or one list for both)
-      const keys = [...(op ? HS_OPEN[op] : []), ...hsShift(pick(body.k), t0), ...hsShift(pick(E.k), t0 + body.len)];
+      const keys = hsWide([...(op ? HS_OPEN[op] : []), ...hsShift(pick(body.k), t0), ...hsShift(pick(E.k), t0 + body.len)], ex);
       keys.push([keys[keys.length - 1][0] + 0.2, 'io', HS_REST]);
       len = Math.max(len, keys[keys.length - 1][0]);
       const D = [];
       for (const [seg, dt] of [[body, t0], [E, t0 + body.len]]) for (const L of [seg.d, i ? seg.db : seg.da]) if (L) for (const g of L) D.push([g[0], g[1], g[2], g[3] + dt, g[4] + dt, ...g.slice(5)]);
-      roles.push({ g: 0.4, keys, digit: D.length ? D : null, fx: o.fx || null, after: !i && o.after ? o.after : null });
+      roles.push({ g: 0.4, keys, dx, digit: D.length ? D : null, fx: o.fx || null, after: !i && o.after ? o.after : null });
     }
     return { secs: Math.round((0.4 + len) * 100) / 100, pk: Math.round((t0 + body.pk) * 100) / 100, combo: (op || '-') + ei, roles, dg: o.dg != null ? t0 + o.dg : null };
   } }, o.extra || {});
 }
 // endings more than one move shares
 const HS_END = {
-  point: { len: 0.45, k: [[0.14, 'back', { ox: -2, ...PZ.point, tw: 1 }, 'whoosh:0.4'], [0.42, 'lin', {}]], d: [['nh', 1, 'arm', 0.14, 0.44]] },
-  flex:  { len: 0.45, k: [[0.14, 'snap', { ox: -1, ...PZ.flex }, 'whoosh:0.4'], [0.42, 'lin', {}]] },
-  sky:   { len: 0.45, k: [[0.16, 'snap', { ox: -1, ...PZ.sky }], [0.42, 'lin', {}]], d: [['nh', 1, -Math.PI / 2, 0.16, 0.44]] },
-  jazz:  { len: 0.4, k: [[0.12, 'snap', { ...PZ.jazz }, 'snap'], [0.38, 'lin', {}]], d: [['nh', 2, 'arm', 0.12, 0.38], ['fh', 2, 'arm', 0.12, 0.38]] },
+  point: { len: 0.45, k: [[0.14, 'back', { ox: -2, ...HZ.point, tw: 1 }, 'whoosh:0.4'], [0.42, 'lin', {}]], d: [['nh', 1, 'arm', 0.14, 0.44]] },
+  flex:  { len: 0.45, k: [[0.14, 'snap', { ox: -1, ...HZ.flex }, 'whoosh:0.4'], [0.42, 'lin', {}]] },
+  sky:   { len: 0.45, k: [[0.16, 'snap', { ox: -1, ...HZ.sky }], [0.32, 'lin', {}], [0.44, 'io', hsH({ nh: [8, -7, 4.5, 'open'] })]], d: [['nh', 1, -Math.PI / 2, 0.16, 0.34]] },
+  jazz:  { len: 0.4, k: [[0.12, 'snap', { ...HZ.jazz }, 'snap'], [0.38, 'lin', {}]], d: [['nh', 2, 'arm', 0.12, 0.38], ['fh', 2, 'arm', 0.12, 0.38]] },
 };
+const HS_WING = [1, -12, 18, 'open'];   // an arm out straight from the shoulder like a wing
 Object.assign(CELEB_MOVES, {
-  // elbows knock, the contact slides down the forearms, the hands catch at the end of it, and they part on a finger snap that leaves a point hanging
-  hsElbowSlide: hsSeed(0.95, { len: 0.6, pk: 0.22, k: [
-    [0.12, 'out', { nh: [1, -20], fh: [-2, -6], k: 0.96 }], [0.22, 'in', { nh: [3, -19], ox: 2.5, R: 0.06, k: 1 }, 'hit'],
-    [0.42, 'io', { nh: [8, -15], ox: 1.5, R: 0.03 }, 'scrape:0.6'], [0.56, 'in', { nh: [11, -12], ox: 0, R: 0 }, 'slap']] },
-    [{ len: 0.45, k: [[0.12, 'out', { nh: [8, -12] }, 'scrape:0.5'], [0.22, 'snap', { nh: [5, -16], ox: -2 }, 'snap'], [0.42, 'back', { ...PZ.point, ox: -2.5 }]], d: [['nh', 1, 'arm', 0.22, 0.45]] },
-     { len: 0.45, k: [[0.16, 'in', { ox: 2, tw: 0.7, R: 0.05, nh: [6, -8] }, 'hit'], [0.4, 'out', { ox: 0, tw: 1, R: 0, ...PZ.flex }]] }, HS_END.sky]),
-  // forearms cross in an X at chest height and hold there, two quick taps against each other, then a shove that sends them apart
+  // elbows knock (they step in so they really meet), the contact slides down the forearms as they part, the hands catch at the end of it, and one of three exits
+  hsElbowSlide: hsSeed(0.95, { len: 0.6, pk: 0.22, st: [[0.06, 0.22, 0.32, 0.5, 0.2]], k: [
+    [0.12, 'out', { k: 0.97, ...hsH({ nh: [3, -6, 6, 'fist'] }) }], [0.22, 'in', { k: 1, ...hsH({ nh: HS_ELBOW }) }, 'hit'], [0.32, 'lin', {}],
+    [0.44, 'io', { R: 0.02, ...hsH({ nh: [7, -12, 3.5, 'open'] }) }, 'scrape:0.6'], [0.58, 'in', { R: 0, ...hsH({ nh: HS_GRIP }) }, 'clap']] },
+    [{ len: 0.45, k: [[0.12, 'out', hsH({ nh: [7.5, -11, 3.5, 'open'] }), 'scrape:0.5'], [0.22, 'snap', { ox: -2, ...hsH({ nh: [5, -15, 4.5, 'fist'] }) }, 'snap'], [0.42, 'back', { ...HZ.point, ox: -2.5 }]], d: [['nh', 1, 'arm', 0.42, 0.45]] },
+     { len: 0.45, st: [[0.02, 0.16, 0.26, 0.42, 0.45]], k: [[0.16, 'in', { tw: 0.92, R: 0.05, ...hsH({ nh: [4.5, -9, 2, 'grip'] }) }, 'hit'], [0.4, 'out', { tw: 1, R: 0, ...HZ.flex }]] }, HS_END.sky],
+    { extra: { means: 'Elbows knock, slide down the forearms and catch the hand', peak: { nh: HS_ELBOW } } }),
+  // forearms cross in an X at chest height and hold there, two quick taps against each other, then they push off and part
   hsForearmX: hsSeed(0.95, { len: 0.82, pk: 0.24, k: [
-    [0.12, 'out', { nh: [5, -21], k: 0.96 }], [0.24, 'in', { nh: [11, -17], R: 0.04, k: 1 }, 'hit'], [0.5, 'lin', {}],
-    [0.58, 'out', { nh: [9, -18] }], [0.64, 'in', { nh: [11, -17] }, 'tap'], [0.72, 'out', { nh: [9, -18] }], [0.78, 'in', { nh: [11, -17] }, 'tap']] },
-    [{ len: 0.5, k: [[0.12, 'in', { ox: 2, nh: [13, -12], fh: [12, -10], al: 1.15 }, 'stomp:0.5'], [0.32, 'back', { ox: -3, R: -0.12, al: 1, nh: [5, -6], fh: [-3, -4] }], [0.48, 'io', { ox: -2.5, R: 0 }]] },
-     { len: 0.45, k: [[0.18, 'snap', { ...PZ.cross, ox: -1 }, 'stomp:0.4'], [0.42, 'lin', {}]] }, HS_END.flex], { extra: { tag: ['S', 'N', 'shake'] } }),
+    [0.12, 'out', { k: 0.97, ...hsH({ nh: [5, -19, 5, 'fist'] }) }], [0.24, 'in', { R: 0.04, k: 1, ...hsH({ nh: [9.4, -17, 2, 'fist'] }) }, 'hit'], [0.5, 'lin', {}],
+    [0.58, 'out', hsH({ nh: [8.4, -17.5, 2.5, 'fist'] })], [0.64, 'in', hsH({ nh: [9.4, -17, 2, 'fist'] }), 'tap'], [0.72, 'out', hsH({ nh: [8.4, -17.5, 2.5, 'fist'] })], [0.78, 'in', hsH({ nh: [9.4, -17, 2, 'fist'] }), 'tap']] },
+    [{ len: 0.5, k: [[0.12, 'in', { R: 0.06, ...hsH({ nh: [9.4, -13, 2.5, 'flat'], fh: [9, -11, 1, 'flat'] }) }, 'stomp:0.5'], [0.32, 'back', { ox: -3, R: -0.1, ...hsH({ nh: [5, -6, 5, 'open'], fh: [-3, -4, 6, 'open'] }) }], [0.48, 'io', { ox: -2.5, R: 0 }]] },
+     { len: 0.45, k: [[0.18, 'snap', { ...HZ.cross, ox: -1 }, 'stomp:0.4'], [0.42, 'lin', {}]] }, HS_END.flex],
+    { extra: { tag: ['S', 'N', 'shake'], means: 'Forearms crossed in an X: we stand together', peak: { nh: [9.4, -17, 2, 'fist'] } } }),
   // a palm slap, then both spread their arms into wings, two big flaps, and they peel away from each other like jets leaving a formation
   hsTakeFlight: hsSeed(0.95, { len: 0.9, pk: 0.22, k: [
-    [0.12, 'out', { nh: [5, -16], k: 0.96 }], [0.22, 'in', { nh: [11, -15], k: 1 }, 'clap'], [0.40, 'io', { nh: [12, -14], fh: [-12, -14], al: 1.25 }],
-    [0.52, 'io', { nh: [12, -20], fh: [-12, -20] }, 'whoosh:0.4'], [0.64, 'io', { nh: [12, -10], fh: [-12, -10] }], [0.76, 'io', { nh: [12, -20], fh: [-12, -20] }, 'whoosh:0.4'], [0.88, 'io', { nh: [12, -11], fh: [-12, -11] }]] },
-    [{ len: 0.55, k: [[0.22, 'io', { ox: -5, R: 0.15, lift: 1.5, nh: [10, -14], fh: [-12, -18] }, 'whoosh:0.5'], [0.5, 'io', { ox: -6.5, R: 0.1, lift: 0 }]] },
-     { len: 0.5, k: [[0.2, 'io', { ...HS_POSES.stork, R: 0.2, nh: [12, -14], fh: [-12, -15] }, 'whoosh:0.4'], [0.46, 'lin', {}]] },
-     { len: 0.45, k: [[0.12, 'snap', { ...PZ.jump, lift: 6, nh: [12, -18], fh: [-12, -18] }, 'whoosh'], [0.3, 'in', { ...PZ.land }], [0.44, 'lin', {}]] }]),
+    [0.12, 'out', { k: 0.97, ...hsH({ nh: [4, -17, 5, 'open'] }) }], [0.22, 'in', { k: 1, ...hsH({ nh: [9.5, -16, 3, 'open'] }) }, 'clap'], [0.40, 'io', hsH({ nh: HS_WING, fh: HS_WING })],
+    [0.52, 'io', hsH({ nh: [1, -15, 17.5, 'open'], fh: [1, -15, 17.5, 'open'] }), 'whoosh:0.4'], [0.64, 'io', hsH({ nh: [1, -9, 17.5, 'open'], fh: [1, -9, 17.5, 'open'] })],
+    [0.76, 'io', hsH({ nh: [1, -15, 17.5, 'open'], fh: [1, -15, 17.5, 'open'] }), 'whoosh:0.4'], [0.88, 'io', hsH({ nh: HS_WING, fh: HS_WING })]] },
+    [{ len: 0.55, st: [[0.02, 0.52, 9, 9, -0.55]], k: [[0.22, 'io', { R: -0.06, lift: 1.5, ...hsH({ nh: [1, -9, 17.5, 'open'], fh: [1, -15, 17.5, 'open'] }) }, 'whoosh:0.5'], [0.5, 'io', { R: 0, lift: 0 }]] },
+     { len: 0.5, k: [[0.2, 'io', { ...HS_POSES.stork, R: 0.1, ...hsH({ nh: [1, -13, 18, 'open'], fh: [1, -13, 18, 'open'] }) }, 'whoosh:0.4'], [0.46, 'lin', {}]] },
+     { len: 0.45, k: [[0.12, 'snap', { ...HZ.jump, lift: 6, ...hsH({ nh: [1, -16, 17.5, 'open'], fh: [1, -16, 17.5, 'open'] }) }, 'whoosh'], [0.3, 'in', { ...HZ.land }], [0.44, 'lin', {}]] }],
+    { extra: { means: 'A slap, then wings out and two big flaps: we fly together', peak: { nh: HS_WING, fh: HS_WING } } }),
   // thumbs hooked together, the fingers wiggle like a key going in, a twist, and the lock pops open
   hsLockSmith: hsSeed(0.95, { len: 0.9, pk: 0.7, k: [
-    [0.12, 'in', { nh: [11, -12], fh: [2, -2] }, 'slap:0.5'], [0.2, 'lin', { v: 1 }], [0.6, 'lin', { v: 1 }],
-    [0.7, 'snap', { v: 0, nh: [11, -15], R: 0.05, tw: 0.8 }, 'click'], [0.86, 'out', { nh: [7, -18], tw: 1, R: 0 }, 'snap']], da: [['nh', 2, 'arm', 0.2, 0.66]], db: [['nh', 2, 'arm', 0.2, 0.66]] },
-    [{ len: 0.5, k: [[0.15, 'snap', { nh: [0, -24], fh: [-4, -22], yaw: 0.3 }], [0.46, 'lin', {}]], d: [['nh', 1, -Math.PI / 2, 0.15, 0.48, 'thumb']] },
-     { len: 0.5, k: [[0.2, 'io', { nh: [13, -8], al: 1.15, R: -0.05 }, 'whoosh:0.4'], [0.44, 'io', { nh: [6, -6], al: 1 }]] }, HS_END.point], { open: true, fx: hsWiggleFx }),
-  // fists touch, the hero's fist launches straight up off his mate's like a rocket off the pad, and the mate points up after it
+    [0.12, 'in', hsH({ nh: [9.4, -12, 2.2, 'grip'], fh: [3, 0, 5.5, 'fist'] }), 'slap:0.5'], [0.2, 'lin', { v: 1 }], [0.6, 'lin', { v: 1 }],
+    [0.7, 'snap', { v: 0, R: 0.05, tw: 0.92, ...hsH({ nh: [9.4, -15, 2.2, 'grip'] }) }, 'click'], [0.8, 'lin', {}], [0.88, 'out', { tw: 1, R: 0, ...hsH({ nh: [6, -17, 5, 'open'] }) }, 'snap']], da: [['nh', 2, 'arm', 0.2, 0.66]], db: [['nh', 2, 'arm', 0.2, 0.66]] },
+    [{ len: 0.5, k: [[0.15, 'snap', { yaw: 0.3, ...hsH({ nh: [7, -20, 4.5, 'thumb'], fh: [3, -2, 6, 'fist'] }) }], [0.46, 'lin', {}]], d: [['nh', 1, -Math.PI / 2, 0.15, 0.48, 'thumb']] },
+     { len: 0.5, k: [[0.2, 'io', { R: -0.05, ...hsH({ nh: [11, -9, 4, 'open'] }) }, 'whoosh:0.4'], [0.44, 'io', hsH({ nh: [6, -6, 5, 'open'] })]] }, HS_END.point], { open: true, fx: hsWiggleFx,
+     extra: { means: 'Thumbs hooked like a key in a lock, a twist, and it pops open', peak: { nh: [9.4, -12, 2.2, 'grip'] } } }),
+  // fists touch, the hero's fist launches up and out off his mate's like a rocket off the pad, and the mate points up after it
   hsRocketLaunch: hsSeed(0.95, { len: 0.74, pk: 0.5, k: [
-    [[0.12, 'out', { nh: [6, -12] }], [0.22, 'in', { nh: [11, -12] }, 'stomp:0.4'], [0.36, 'io', { nh: [11, -14], k: 0.94, sink: 1.2 }],
-     [0.5, 'snap', { nh: [7, -29], al: 1.3, k: 1.06, sink: 0, hd: -0.3, lift: 2 }, 'whoosh'], [0.72, 'lin', { lift: 0 }]],
-    [[0.12, 'out', { nh: [6, -12] }], [0.22, 'in', { nh: [11, -12] }, 'stomp:0.4'], [0.36, 'io', { nh: [10, -12] }], [0.56, 'snap', { nh: [6, -27], al: 1.3, hd: -0.3 }], [0.72, 'lin', {}]]], db: [['nh', 1, 'arm', 0.56, 0.78]] },
-    [HS_END.jazz, { len: 0.5, k: [[0.16, 'io', { nh: [3, -22], hd: -0.35, al: 1 }], [0.46, 'lin', {}]] },
-     { len: 0.4, k: [[0.18, 'in', { nh: [11, -21], al: 1.1, lift: 0, hd: 0 }, 'clap'], [0.36, 'io', { nh: [7, -14] }]] }], { open: true }),
-  // palms pressed together, opened out like a book; the hero reads it, nodding down at the page, then they slam it shut
+    [[0.12, 'out', hsH({ nh: [6, -12, 4, 'fist'] })], [0.22, 'in', hsH({ nh: HS_FIST }), 'stomp:0.4'], [0.36, 'io', { sink: 1.6, ...CLG.bend, ...hsH({ nh: [9, -13, 2.5, 'fist'] }) }],
+     [0.5, 'snap', { sink: 0, ...CLG.stand, hd: -0.3, lift: 2, ...hsH({ nh: HS_UPF }) }, 'whoosh'], [0.72, 'lin', { lift: 0 }]],
+    [[0.12, 'out', hsH({ nh: [6, -12, 4, 'fist'] })], [0.22, 'in', hsH({ nh: HS_FIST }), 'stomp:0.4'], [0.36, 'io', hsH({ nh: [9, -12, 2.5, 'open'] })], [0.56, 'snap', { hd: -0.3, ...hsH({ nh: [7, -23, 3.5, 'point'] }) }], [0.72, 'lin', {}]]], db: [['nh', 1, 'arm', 0.56, 0.78]] },
+    [HS_END.jazz, { len: 0.5, k: [[0.16, 'io', { hd: -0.3, ...hsH({ nh: 'brow' }) }], [0.46, 'lin', {}]] },
+     { len: 0.4, k: [[0.18, 'in', { lift: 0, hd: 0, ...hsH({ nh: HS_HI }) }, 'clap'], [0.36, 'io', hsH({ nh: [7, -14, 4, 'open'] })]] }], { open: true,
+     extra: { means: 'Fists touch, then one blasts off like a rocket', peak: { nh: HS_UPF } } }),
+  // each man presses his palms together, opens them like a book and reads it, nodding down at the page, then they slam it shut
   hsBookOpen: hsSeed(0.95, { len: 0.92, pk: 0.86, k: [
-    [[0.12, 'in', { nh: [11, -12], fh: [10, -11] }, 'slap:0.5'], [0.32, 'io', { nh: [12, -10], fh: [7, -8], tw: 0.85 }], [0.42, 'io', { hd: 0.35 }], [0.56, 'io', { hd: 0.25 }], [0.7, 'io', { hd: 0.38 }],
-     [0.86, 'in', { nh: [11, -12], fh: [10, -11], hd: 0, tw: 1 }, 'clap']],
-    [[0.12, 'in', { nh: [11, -12], fh: [10, -11] }, 'slap:0.5'], [0.32, 'io', { nh: [12, -10], fh: [7, -8], tw: 0.85 }], [0.42, 'io', { hd: -0.1, yaw: 0.3 }], [0.76, 'lin', {}],
-     [0.86, 'in', { nh: [11, -12], fh: [10, -11], hd: 0, yaw: 0, tw: 1 }, 'clap']]] },
-    [HS_END.point, { len: 0.45, k: [[0.18, 'io', { nh: [2, -6], fh: [3, -7], ox: -1 }], [0.42, 'lin', {}]] },
-     { len: 0.45, k: [[0.18, 'snap', { nh: [-6, -24], al: 1.15, ox: -1 }, 'whoosh:0.5'], [0.42, 'io', { nh: [3, -6], al: 1 }]] }], { open: true }),
+    [[0.12, 'in', hsH({ nh: [8, -11, 1.5, 'flat'], fh: [8, -11, -0.5, 'flat'] }), 'slap:0.5'], [0.32, 'io', hsH({ nh: [7.5, -9, 6, 'open'], fh: [7.5, -9, 5, 'open'] })], [0.42, 'io', { hd: 0.35 }], [0.56, 'io', { hd: 0.25 }], [0.7, 'io', { hd: 0.38 }],
+     [0.86, 'in', { hd: 0, ...hsH({ nh: [8, -11, 1.5, 'flat'], fh: [8, -11, -0.5, 'flat'] }) }, 'clap']],
+    [[0.12, 'in', hsH({ nh: [8, -11, 1.5, 'flat'], fh: [8, -11, -0.5, 'flat'] }), 'slap:0.5'], [0.32, 'io', hsH({ nh: [7.5, -9, 6, 'open'], fh: [7.5, -9, 5, 'open'] })], [0.42, 'io', { hd: 0.2, yaw: 0.3 }], [0.76, 'lin', {}],
+     [0.86, 'in', { hd: 0, yaw: 0, ...hsH({ nh: [8, -11, 1.5, 'flat'], fh: [8, -11, -0.5, 'flat'] }) }, 'clap']]] },
+    [HS_END.point, { len: 0.45, k: [[0.18, 'io', { ox: -1, ...hsH({ nh: [4, -6, 4, 'flat'], fh: [4, -7, -1, 'flat'] }) }], [0.42, 'lin', {}]] },
+     { len: 0.45, k: [[0.18, 'snap', { ox: -1, ...HZ.up }, 'whoosh:0.5'], [0.42, 'io', hsH({ nh: [4, -6, 5, 'open'] })]] }], { open: true,
+     extra: { means: 'Open the book, read the page, slam it shut: we wrote the story', peak: { nh: [7.5, -9, 6, 'open'], fh: [7.5, -9, 5, 'open'] } } }),
   // the secret one: two fingers tapped to the helmet, a pinky shake, the backs of the hands slapped, then a point at each other
   hsSecret: hsSeed(0.95, { len: 0.7, pk: 0.64, k: [
-    [0.12, 'snap', { nh: [6, -22] }, 'tap'], [0.22, 'io', { nh: [7, -14] }], [0.32, 'in', { nh: [11, -12] }, 'tap:0.6'], [0.38, 'io', { nh: [11, -10] }], [0.44, 'io', { nh: [11, -13] }],
-    [0.56, 'out', { nh: [7, -14], tw: 0.8 }], [0.64, 'in', { nh: [11, -13] }, 'slap']], d: [['nh', 2, -Math.PI / 2, 0.06, 0.22], ['nh', 1, 0, 0.3, 0.48]] },
-    [HS_END.point, { len: 0.5, k: [[0.16, 'io', { nh: [6, -19], tw: 1, hd: 0.1 }], [0.46, 'lin', {}]], d: [['nh', 1, -Math.PI / 2, 0.16, 0.48]] },
-     { len: 0.6, k: [[0.14, 'io', { hd: 0.3, tw: 1 }], [0.26, 'io', { hd: 0 }], [0.36, 'back', { ...PZ.point, ox: -2 }], [0.56, 'lin', {}]], d: [['nh', 1, 'arm', 0.36, 0.58]] }]),
+    [0.12, 'snap', hsH({ nh: [8, -21, 3, 'two'] }), 'tap'], [0.22, 'io', hsH({ nh: [7, -14, 4.5, 'open'] })], [0.32, 'in', hsH({ nh: HS_GRIP }), 'tap:0.6'], [0.38, 'io', hsH({ nh: [9.4, -9.5, 2.2, 'grip'] })], [0.44, 'io', hsH({ nh: [9.4, -12.5, 2.2, 'grip'] })],
+    [0.56, 'out', hsH({ nh: [7, -14, 4.5, 'open'] })], [0.64, 'in', hsH({ nh: [9.4, -13, 2.5, 'flat'] }), 'clap'], [0.7, 'lin', {}]], d: [['nh', 2, -Math.PI / 2, 0.06, 0.22], ['nh', 1, 0, 0.3, 0.48]] },
+    [HS_END.point, { len: 0.5, k: [[0.16, 'io', { tw: 1, hd: 0.1, ...hsH({ nh: [8, -20, 4, 'point'] }) }], [0.46, 'lin', {}]], d: [['nh', 1, -Math.PI / 2, 0.16, 0.48]] },
+     { len: 0.6, k: [[0.14, 'io', { hd: 0.3, tw: 1 }], [0.26, 'io', { hd: 0 }], [0.36, 'back', { ...HZ.point, ox: -2 }], [0.56, 'lin', {}]], d: [['nh', 1, 'arm', 0.36, 0.58]] }],
+    { extra: { means: 'The secret handshake only these two know', peak: { nh: [9.4, -13, 2.5, 'flat'] } } }),
   // forearms meet, the wrists circle round each other twice like gears, and it ends on a fist bump
   hsWristWrap: hsSeed(0.95, { len: 0.92, pk: 0.9, k: [
-    [0.12, 'in', { nh: [10, -16], R: 0.03 }, 'hit:0.6'], [0.24, 'io', { nh: [12, -18] }], [0.34, 'io', { nh: [11, -14] }], [0.44, 'io', { nh: [9, -16] }],
-    [0.54, 'io', { nh: [12, -18] }, 'scrape:0.4'], [0.64, 'io', { nh: [11, -14] }], [0.72, 'io', { nh: [9, -16] }], [0.82, 'out', { nh: [7, -12], R: 0 }], [0.9, 'in', { nh: [11, -12] }, 'stomp:0.5']] },
-    [HS_END.jazz, HS_END.flex, { len: 0.45, k: [[0.16, 'in', { nh: [4, -14], hd: 0.15 }, 'stomp:0.4'], [0.42, 'lin', {}]] }]),
+    [0.12, 'in', { R: 0.03, ...hsH({ nh: [9.4, -16, 2.5, 'fist'] }) }, 'hit:0.6'], [0.24, 'io', hsH({ nh: [9.9, -18, 2.5, 'fist'] })], [0.34, 'io', hsH({ nh: [9.4, -14, 2.5, 'fist'] })], [0.44, 'io', hsH({ nh: [8.6, -16, 2.5, 'fist'] })],
+    [0.54, 'io', hsH({ nh: [9.9, -18, 2.5, 'fist'] }), 'scrape:0.4'], [0.64, 'io', hsH({ nh: [9.4, -14, 2.5, 'fist'] })], [0.72, 'io', hsH({ nh: [8.6, -16, 2.5, 'fist'] })], [0.82, 'out', { R: 0, ...hsH({ nh: [6, -12, 4, 'fist'] }) }], [0.9, 'in', hsH({ nh: HS_FIST }), 'stomp:0.5']] },
+    [HS_END.jazz, HS_END.flex, { len: 0.45, k: [[0.16, 'in', { hd: 0.15, ...hsH({ nh: 'chest' }) }, 'stomp:0.4'], [0.42, 'lin', {}]] }],
+    { extra: { means: 'Wrists turn round each other like gears, then a fist bump', peak: { nh: [9.4, -16, 2.5, 'fist'] } } }),
   // a high five, both spin all the way round, and the low five lands behind their backs
-  hsClapBack: hsSeed(0.95, { len: 0.76, pk: 0.48, k: [
-    [0.12, 'out', { nh: [7, -22], al: 1.15 }], [0.22, 'in', { nh: [11, -22] }, 'clap'], [0.36, 'io', { u: 0.5, nh: [-4, -8], al: 1 }, 'whoosh:0.5'],
-    [0.48, 'in', { nh: [-10, -2] }, 'slap'], [0.74, 'io', { u: 1, nh: [3, 2] }]] },
-    [HS_END.point, HS_END.flex, { len: 0.5, k: [[0.1, 'out', { fh: [3, -11] }], [0.17, 'snap', { fh: [7, -12.5] }], [0.24, 'io', { fh: [3, -11] }], [0.31, 'snap', { fh: [7, -12.5] }], [0.46, 'io', { fh: [0, 0.5] }]] }],
-    { fx: celebSpinFx }),
+  hsClapBack: hsSeed(0.78, { len: 0.76, pk: 0.48, k: [
+    [0.12, 'out', hsH({ nh: [6, -19, 4.5, 'open'] })], [0.22, 'in', hsH({ nh: [8, -21, 3, 'open'] }), 'clap'], [0.29, 'io', hsH({ nh: [3, -3, 3, 'open'] })], [0.36, 'io', { u: 0.5, ...hsH({ nh: [-4, -6, 6, 'open'] }) }, 'whoosh:0.5'],
+    [0.48, 'in', hsH({ nh: [-8, -2, 5, 'open'] }), 'slap'], [0.6, 'lin', {}], [0.66, 'io', hsH({ nh: [1, 4, 5, 'fist'], fh: 'side' })], [0.76, 'io', { u: 1 }]] },
+    [HS_END.point, HS_END.flex, { len: 0.5, k: [[0.1, 'out', hsH({ fh: [3, -9, 1, 'fist'] })], [0.17, 'snap', hsH({ fh: 'chest' })], [0.24, 'io', hsH({ fh: [3, -9, 1, 'fist'] })], [0.31, 'snap', hsH({ fh: 'chest' })], [0.46, 'io', hsH({ fh: 'side' })]] }],
+    { fx: celebSpinFx, extra: { means: 'Up top, spin round, and a low five behind the back', peak: { nh: [-8, -2, 5, 'open'] } } }),
   // three finger snaps in sync, then a thumb thrown over the shoulder at the scoreboard
-  hsSnapCount: hsSeed(0.95, { len: 0.64, pk: 0.6, k: [
-    [0.12, 'out', { nh: [6, -16] }], [0.2, 'snap', { nh: [7, -18] }, 'snap'], [0.32, 'out', { nh: [6, -16] }], [0.4, 'snap', { nh: [7, -18] }, 'snap'], [0.52, 'out', { nh: [6, -16] }], [0.6, 'snap', { nh: [7, -18] }, 'snap']] },
-    [{ len: 0.55, k: [[0.14, 'snap', { nh: [-2, -24], tw: 0.8, yaw: 0.4, hd: -0.15 }, 'whoosh:0.4'], [0.5, 'lin', {}]], d: [['nh', 1, -2.3, 0.14, 0.52, 'thumb']] },
-     HS_END.sky, { len: 0.5, k: [[0.16, 'snap', { nh: [12, -10], al: 1.1 }], [0.46, 'lin', {}]], d: [['nh', 1, 0, 0.16, 0.48, 'thumb']] }], { open: true }),
-  // hands slide off each other into peace signs, and both lean way back, cool as anything
-  hsPeaceOut: hsSeed(0.95, { len: 0.7, pk: 0.42, k: [
-    [0.12, 'io', { nh: [11, -12] }], [0.32, 'io', { nh: [7, -14], ox: -1.5 }, 'scrape:0.6'], [0.42, 'snap', { nh: [8, -18], fh: [-6, -18], ox: -2 }], [0.62, 'io', { R: -0.22, ox: -3, ...CLG.stag }]],
-    d: [['nh', 2, -Math.PI / 2, 0.42, 0.7], ['fh', 2, -Math.PI / 2, 0.42, 0.7]] },
-    [{ len: 0.55, k: [[0.3, 'io', { ox: -5, R: -0.1 }], [0.52, 'lin', {}]], d: [['nh', 2, -Math.PI / 2, 0, 0.54], ['fh', 2, -Math.PI / 2, 0, 0.54]] },
-     { len: 0.5, k: [[0.18, 'io', { nh: [7, -20], fh: [0, 0.5], R: -0.1 }], [0.46, 'lin', {}]], d: [['nh', 2, 0, 0.18, 0.48]] },
-     { len: 0.55, k: [[0.22, 'io', { ...PZ.bow, ox: -3 }], [0.5, 'lin', {}]] }], { open: true }),
+  hsSnapCount: hsSeed(0.95, { len: 1.08, pk: 0.84, k: [   // (snaps out in front at chest height, below the masks; the thumb is jerked back behind him, the arm thrown back clear of his body)
+    [0.12, 'out', hsH({ nh: [7.5, -11, 5, 'fist'] })], [0.2, 'snap', { hd: 0.08, ...hsH({ nh: [9.5, -13, 4.5, 'open'] }) }, 'snap'], [0.32, 'out', { hd: 0, ...hsH({ nh: [7.5, -11, 5, 'fist'] }) }], [0.4, 'snap', { hd: 0.08, ...hsH({ nh: [9.5, -13, 4.5, 'open'] }) }, 'snap'],
+    [0.52, 'out', { hd: 0, ...hsH({ nh: [7.5, -11, 5, 'fist'] }) }], [0.6, 'snap', { hd: 0.08, ...hsH({ nh: [9.5, -13, 4.5, 'open'] }) }, 'snap'],
+    [0.72, 'out', { hd: 0, ...hsH({ nh: [3, 1, 6.5, 'fist'] }) }], [0.84, 'snap', { R: 0.04, hd: -0.15, ...hsH({ nh: [-9.5, 0, 2.5, 'thumb'] }) }, 'whoosh:0.4'], [1.06, 'lin', {}]],
+    d: [['nh', 1, -2.5, 0.84, 1.08, 'thumb']] },
+    [{ len: 0.45, k: [[0.12, 'io', { hd: 0.2 }], [0.26, 'io', { hd: -0.1 }], [0.42, 'io', { R: 0, hd: 0, ...hsH({ nh: [1, 3, 7, 'open'] }) }]], d: [['nh', 1, -2.5, 0, 0.14, 'thumb']] },
+     HS_END.sky, { len: 0.5, k: [[0.08, 'io', { R: 0, hd: 0, ...hsH({ nh: [2, -8, 7, 'fist'] }) }], [0.18, 'snap', hsH({ nh: [11, -10, 4, 'thumb'] })], [0.46, 'lin', {}]], d: [['nh', 1, -Math.PI / 2, 0.18, 0.48, 'thumb']] }], { open: true,
+     extra: { means: 'Three snaps in sync, then a thumb jerked back at the scoreboard', peak: { nh: [-9.5, 0, 2.5, 'thumb'] } } }),
+  // hands slide off each other into peace signs, and both lean back, cool as anything
+  hsPeaceOut: hsSeed(0.95, { len: 0.74, pk: 0.7, k: [   // (the V held out at eye level toward the other, past his own mask; the lean back keeps it up)
+    [0.12, 'io', hsH({ nh: HS_MID })], [0.32, 'io', { ox: -1, ...hsH({ nh: [8.5, -15, 4, 'open'] }) }, 'scrape:0.6'], [0.42, 'snap', { ox: -1, hd: -0.1, ...hsH({ nh: [13, -14, 4, 'two'], fh: [3, -6, 6, 'fist'] }) }, 'snap'],
+    [0.66, 'io', { R: -0.15, ox: -3, hd: -0.2, ...CLG.stag, ...hsH({ nh: [13, -14, 4, 'two'] }) }]],
+    d: [['nh', 2, 'arm', 0.42, 0.74]] },
+    [{ len: 0.55, st: [[0.02, 0.5, 9, 9, -0.3]], k: [[0.3, 'io', { R: -0.1, ...hsH({ nh: [13, -14, 4, 'two'] }) }], [0.52, 'lin', {}]], d: [['nh', 2, 'arm', 0, 0.54]] },
+     { len: 0.5, k: [[0.18, 'io', { R: -0.1, hd: -0.2, ...hsH({ nh: [9.5, -22.5, 4.5, 'two'], fh: 'side' }) }], [0.46, 'lin', {}]], d: [['nh', 2, -Math.PI / 2, 0, 0.48]] },
+     { len: 0.55, st: [[0.02, 0.3, 9, 9, -0.55]], k: [[0.22, 'io', { R: -0.2, ox: -2, hd: -0.25, ...hsH({ nh: [9.5, -22.5, 4.5, 'two'], fh: [-4, -1, 7, 'fist'] }) }], [0.5, 'lin', {}]], d: [['nh', 2, -Math.PI / 2, 0, 0.52]] }], { open: true,
+     extra: { means: 'Peace signs and a cool lean back: peace out', peak: { nh: [13, -14, 4, 'two'] } } }),
   // an elbow bump, two slow shoulder rolls like they are loosening up, then a flying chest bump
-  hsShoulderRoll: hsSeed(1.05, { len: 1.04, pk: 1.02, k: [
-    [0.12, 'out', { nh: [1, -20], fh: [-2, -6] }], [0.22, 'in', { nh: [3, -19], ox: 2 }, 'hit'], [0.36, 'io', { ox: 0, nh: [3, -4], fh: [-2, -4], sink: 1, tw: 0.8, R: 0.08 }],
-    [0.48, 'io', { sink: 0, tw: 1, R: -0.04 }], [0.6, 'io', { sink: 1, tw: 0.8, R: 0.08 }], [0.72, 'io', { sink: 0, tw: 1, R: 0 }], ...hsShift(HS_BUMP, 0.74)] },
-    [{ len: 0.5, k: [[0.12, 'out', { ox: 4.5, lift: 5 }], [0.26, 'in', { lift: 0, ox: 2, ...PZ.land }], [0.46, 'snap', { ...PZ.flex, ox: 0 }]] },
-     { len: 0.5, k: [[0.12, 'out', { ox: 4.5, lift: 5 }], [0.26, 'in', { lift: 0, ox: 2, ...PZ.land }], [0.46, 'back', { ...PZ.rest, ...PZ.point, ox: 0 }]], d: [['nh', 1, 'arm', 0.46, 0.5]] },
-     { len: 0.55, k: [[0.12, 'out', { ox: 4.5, lift: 5 }], [0.26, 'in', { lift: 0, ox: 2, ...PZ.land }], [0.42, 'in', { ...CLG.stand, k: 1, sink: 0, ox: 2.5, nh: [10, -9], fh: [9, -12], R: 0.1 }, 'slap:0.5']] }],
-    { extra: { tag: ['S', 'N', 'shake'] } }),
+  hsShoulderRoll: hsSeed(1.05, { len: 1.04, pk: 1.02, st: [[0.06, 0.22, 0.3, 0.42, 0.2], hsBumpSt(0.74, 1.12, 1.32, 0.4)], k: [
+    [0.12, 'out', hsH({ nh: [3, -6, 6, 'fist'] })], [0.22, 'in', { R: 0.04, ...hsH({ nh: HS_ELBOW }) }, 'hit'], [0.36, 'io', { R: 0.08, sink: 1, ...hsH({ nh: [3, -2, 6, 'fist'], fh: [3, -2, 6, 'fist'] }) }],
+    [0.48, 'io', { sink: 0, R: -0.04 }], [0.6, 'io', { sink: 1, R: 0.08 }], [0.72, 'io', { sink: 0, R: 0 }], ...hsShift(HS_BUMP, 0.74)] },
+    [{ len: 0.5, k: [[0.12, 'out', { lift: 5 }], [0.26, 'in', { ...HZ.land }], [0.46, 'snap', { ...HZ.flex, lift: 0, sink: 0 }]] },
+     { len: 0.5, k: [[0.12, 'out', { lift: 5 }], [0.26, 'in', { ...HZ.land }], [0.46, 'back', { ...HZ.rest, ...HZ.point, lift: 0, sink: 0 }]], d: [['nh', 1, 'arm', 0.46, 0.5]] },
+     { len: 0.55, k: [[0.12, 'out', { lift: 5 }], [0.26, 'in', { ...HZ.land }], [0.42, 'in', { ...CLG.stand, k: 1, sink: 0, ...hsH({ nh: HS_GRIP }) }, 'clap:0.5']] }],
+    { extra: { tag: ['S', 'N', 'shake'], air: true, means: 'Loosen up the shoulders, then a flying chest bump', peak: HS_BUMP_PK } }),
   // the hero types out a line on his mate's flat palm, the bell dings (a pencil burst), and he slides the carriage back across
   hsTypewriter: hsSeed(0.95, { len: 0.82, pk: 0.62, k: [
-    [[0.12, 'io', { nh: [10, -12], fh: [9, -11] }], ...[0, 1, 2, 3, 4, 5].map(j => [0.18 + j * 0.07, 'snap', j % 2 ? { fh: [11, -12], nh: [9, -14] } : { nh: [11, -12], fh: [8, -13] }, 'tap:0.4']),
-     [0.62, 'snap', { nh: [9, -16], fh: [6, -10], hd: -0.1 }, 'bell'], [0.78, 'io', { nh: [2, -13], ox: -1, hd: 0 }, 'scrape:0.6']],
-    [[0.12, 'io', { nh: [11, -11], hd: 0.15 }], [0.6, 'lin', {}], [0.66, 'io', { hd: -0.2, yaw: 0.3 }], [0.8, 'lin', {}]]] },
-    [{ len: 0.55, k: [[0.16, 'io', { R: -0.15, nh: [5, -6], fh: [-3, -6], v: 1, hd: -0.2, yaw: 0 }], [0.48, 'io', { v: 0, R: 0 }]] },
-     { len: 0.45, k: [[0.18, 'snap', { nh: [8, -26], al: 1.2, yaw: 0 }, 'whoosh'], [0.42, 'io', { nh: [3, -6], al: 1 }]] },
-     { len: 0.4, k: [[0.18, 'in', { nh: [11, -21], al: 1.1, hd: 0, yaw: 0 }, 'clap'], [0.36, 'io', { nh: [7, -14] }]] }], { dg: 0.62, after: hsDingAfter, fx: celebShakeFx }),
+    [[0.12, 'io', hsH({ nh: [9.4, -12.5, 2.5, 'point'], fh: [9, -12.5, -1, 'point'] })], ...[0, 1, 2, 3, 4, 5].map(j => [0.18 + j * 0.07, 'snap', j % 2 ? hsH({ fh: [9.2, -12, -1, 'point'], nh: [8.4, -14, 3, 'point'] }) : hsH({ nh: [9.4, -12, 2.5, 'point'], fh: [8.2, -13.5, -1, 'point'] }), 'tap:0.4']),
+     [0.62, 'snap', { hd: -0.1, ...hsH({ nh: [8, -15, 4, 'open'], fh: [6, -10, 3, 'open'] }) }, 'bell'], [0.78, 'io', { ox: -1, hd: 0, ...hsH({ nh: [5, -11, 6, 'flat'] }) }, 'scrape:0.6']],
+    [[0.12, 'io', { hd: 0.15, ...hsH({ nh: [9.4, -11, 2.5, 'flat'] }) }], [0.6, 'lin', {}], [0.66, 'io', { hd: -0.2, yaw: 0.3 }], [0.8, 'lin', {}]]] },
+    [{ len: 0.55, k: [[0.16, 'io', { R: -0.15, v: 1, hd: -0.2, yaw: 0, ...hsH({ nh: [5, -6, 6, 'open'], fh: [3, -6, 6, 'open'] }) }], [0.48, 'io', { v: 0, R: 0 }]] },
+     { len: 0.45, k: [[0.18, 'snap', { yaw: 0, ...hsH({ nh: HS_UPF }) }, 'whoosh'], [0.42, 'io', hsH({ nh: [4, -6, 5, 'open'] })]] },
+     { len: 0.4, k: [[0.18, 'in', { hd: 0, yaw: 0, ...hsH({ nh: HS_HI }) }, 'clap'], [0.36, 'io', hsH({ nh: [7, -14, 4, 'open'] })]] }], { dg: 0.62, after: hsDingAfter, fx: celebShakeFx,
+     extra: { means: 'He types a line on his mate\'s palm and the bell dings', peak: { nh: [9.4, -12.5, 2.5, 'point'] } } }),
   // the mate's flat palm is the anvil, the hero brings his fist down on it twice like a hammer, and both shake the sting out
-  hsHammerAnvil: hsSeed(0.95, { len: 0.52, pk: 0.48, k: [
-    [[0.12, 'io', { nh: [8, -20] }], [0.24, 'in', { nh: [11, -12], k: 0.95 }, 'stomp:0.7'], [0.36, 'out', { nh: [8, -21], k: 1 }], [0.48, 'in', { nh: [11, -12], k: 0.95 }, 'stomp:0.8']],
-    [[0.12, 'io', { nh: [11, -11] }], [0.24, 'in', { nh: [11, -10] }], [0.36, 'io', { nh: [11, -11] }], [0.48, 'in', { nh: [11, -10], sink: 0.6 }]]] },
-    [{ len: 0.62, k: [[0.1, 'out', { nh: [5, -6], v: 1, k: 1, sink: 0 }], [0.5, 'lin', { v: 1 }], [0.58, 'io', { v: 0 }]] },
-     { len: 0.55, k: [[0.16, 'io', { nh: [6, -19], hd: 0.1, k: 1, sink: 0 }], [0.5, 'lin', {}]] },
-     { len: 0.55, k: [[0.16, 'io', { nh: [-2, -11], R: 0.08, hd: 0.2, k: 1, sink: 0 }], [0.5, 'lin', {}]] }], { fx: hsShakeFx, extra: { tag: ['S', 'N', 'shake'] } }),
+  hsHammerAnvil: hsSeed(0.95, { len: 0.66, pk: 0.48, k: [
+    [[0.12, 'io', hsH({ nh: [9, -21, 4, 'fist'] })], [0.24, 'in', { sink: 0.8, ...CLG.bend, ...hsH({ nh: [9.4, -11.5, 2.5, 'fist'] }) }, 'stomp:0.7'], [0.36, 'out', { sink: 0, ...CLG.stand, ...hsH({ nh: [9, -21, 4, 'fist'] }) }],
+     [0.48, 'in', { sink: 0.8, ...CLG.bend, ...hsH({ nh: [9.4, -11.5, 2.5, 'fist'] }) }, 'stomp:0.8'], [0.64, 'lin', {}]],
+    [[0.12, 'io', hsH({ nh: [9.4, -10, 2.5, 'flat'] })], [0.24, 'in', hsH({ nh: [9.4, -9.5, 2.5, 'flat'] })], [0.36, 'io', hsH({ nh: [9.4, -10, 2.5, 'flat'] })], [0.48, 'in', { sink: 0.6, ...hsH({ nh: [9.4, -9.5, 2.5, 'flat'] }) }], [0.64, 'lin', {}]]] },
+    [{ len: 0.62, k: [[0.1, 'out', { v: 1, sink: 0, ...CLG.stand, ...hsH({ nh: [5, -6, 6, 'open'] }) }], [0.5, 'lin', { v: 1 }], [0.58, 'io', { v: 0 }]] },
+     { len: 0.55, k: [[0.16, 'io', { hd: 0.1, sink: 0, ...CLG.stand, ...hsH({ nh: [7, -17, 5, 'fist'] }) }], [0.5, 'lin', {}]] },
+     { len: 0.55, k: [[0.16, 'io', { R: 0.08, hd: 0.2, sink: 0, ...CLG.stand, ...hsH({ nh: [4, -7, -1, 'open'] }) }], [0.5, 'lin', {}]] }], { fx: hsShakeFx,
+     extra: { tag: ['S', 'N', 'shake'], means: 'Hammer on the anvil: his fist comes down on his mate\'s palm', peak: { nh: [9.4, -11.5, 2.5, 'fist'] } } }),
   // a clasp, pulled into a hug, two taps on the back, then pushed out to arm's length with a point
-  hsPullUp: hsSeed(0.95, { len: 0.84, pk: 0.3, k: [
-    [0.12, 'in', { nh: [11, -12] }, 'slap'], [0.3, 'in', { ox: 3, R: 0.06, tw: 0.75, nh: [6, -9], fh: [14, -12] }, 'hit'], [0.42, 'out', { fh: [12, -10] }], [0.5, 'in', { fh: [14, -12] }, 'slap:0.5'],
-    [0.58, 'out', { fh: [12, -10] }], [0.66, 'in', { fh: [14, -12] }, 'slap:0.5'], [0.8, 'out', { ox: -2, tw: 1, R: -0.05, nh: [13, -12], fh: [2, -4] }, 'stomp:0.4']] },
-    [HS_END.point, { len: 0.45, k: [[0.14, 'back', { ox: -2, nh: [12, -11], fh: [11, -9], al: 1.15, tw: 1 }], [0.42, 'lin', {}]], d: [['nh', 1, 'arm', 0.14, 0.44], ['fh', 1, 'arm', 0.14, 0.44]] },
-     { len: 0.5, k: [[0.12, 'in', { nh: [3, -12], fh: [1, -11], tw: 1 }, 'stomp:0.6'], [0.26, 'out', { nh: [5, -13] }], [0.34, 'in', { nh: [3, -12] }, 'stomp:0.6'], [0.48, 'lin', {}]] }]),
-  // finger guns: hands at the hips, a quick draw, both shoot, then the smoke blown off the barrel
+  hsPullUp: hsSeed(0.95, { len: 0.84, pk: 0.3, st: [[0.14, 0.3, 0.7, 0.84, 0.48]], k: [
+    [0.12, 'in', hsH({ nh: HS_GRIP }), 'clap'], [0.3, 'in', { R: 0, tw: 0.92, ...hsH({ nh: [4.5, -9, 2, 'grip'], fh: [12.5, -12, 2, 'open'] }) }, 'hit'], [0.42, 'out', hsH({ fh: [10.5, -10, 2.5, 'open'] })], [0.5, 'in', hsH({ fh: [12.5, -12, 2, 'open'] }), 'slap:0.5'],
+    [0.58, 'out', hsH({ fh: [10.5, -10, 2.5, 'open'] })], [0.66, 'in', hsH({ fh: [12.5, -12, 2, 'open'] }), 'slap:0.5'], [0.8, 'out', { ox: -2, tw: 1, R: -0.05, ...hsH({ nh: [11, -12, 3, 'flat'], fh: [3, 0, 5.5, 'fist'] }) }, 'stomp:0.4']] },
+    [HS_END.point, { len: 0.45, k: [[0.14, 'back', { ox: -2, tw: 1, ...hsH({ nh: [12.5, -12, 4, 'point'], fh: [11.5, -10, 1, 'point'] }) }], [0.42, 'lin', {}]], d: [['nh', 1, 'arm', 0.14, 0.44], ['fh', 1, 'arm', 0.14, 0.44]] },
+     { len: 0.5, k: [[0.12, 'in', { tw: 1, ...hsH({ nh: 'chest', fh: [4, -7, -1, 'flat'] }) }, 'stomp:0.6'], [0.26, 'out', hsH({ nh: [6, -12, 4, 'fist'] })], [0.34, 'in', hsH({ nh: 'chest' }), 'stomp:0.6'], [0.48, 'lin', {}]] }],
+    { extra: { means: 'Clasp, pull in for a hug, two pats on the back', peak: { nh: [4.5, -9, 2, 'grip'], fh: [12.5, -12, 2, 'open'] }, touch: ['nh'] } }),
+  // finger guns: hands at the hips, a quick draw, both shoot at each other, then the smoke blown off the barrel
   hsFingerGuns: hsSeed(0.95, { len: 0.55, pk: 0.26, k: [
-    [0.12, 'io', { nh: [3, -4], fh: [-2, -4], sink: 1, ...CLG.wide }], [0.26, 'snap', { nh: [13, -12], al: 1.15, sink: 0 }, 'snap'], [0.34, 'io', { nh: [12, -15] }], [0.5, 'io', { nh: [12, -13] }]], d: [['nh', 1, 'arm', 0.24, 0.55]] },
-    [{ len: 0.55, k: [[0.15, 'io', { nh: [5, -18], hd: 0.1, al: 1 }, 'whoosh:0.3'], [0.4, 'io', { nh: [3, -4], hd: 0 }]], d: [['nh', 1, -Math.PI / 2, 0, 0.42]] },
-     { len: 0.55, k: [[0.12, 'io', { nh: [9, -8] }], [0.22, 'io', { nh: [6, -12] }], [0.32, 'io', { nh: [3, -8] }], [0.44, 'in', { nh: [3, -4], al: 1 }, 'slap:0.3']], d: [['nh', 1, 'arm', 0, 0.44]] },
-     { len: 0.5, k: [[0.16, 'snap', { nh: [13, -13], fh: [12, -11], al: 1.15 }, 'snap'], [0.46, 'lin', {}]], d: [['nh', 1, 'arm', 0, 0.5], ['fh', 1, 'arm', 0.16, 0.5]] }], { open: true }),
+    [0.12, 'io', { sink: 1, ...CLG.wide, ...hsH({ nh: [1.5, 2, 6.5, 'point'], fh: [1.5, 2, 6.5, 'point'] }) }], [0.26, 'snap', { sink: 0, ...hsH({ nh: [11, -12, 4.5, 'point'] }) }, 'snap'], [0.34, 'io', hsH({ nh: [10, -14.5, 4.5, 'point'] })], [0.5, 'io', hsH({ nh: [10.5, -13, 4.5, 'point'] })]], d: [['nh', 1, 'arm', 0.26, 0.55]] },
+    [{ len: 0.55, k: [[0.15, 'io', { hd: 0.1, ...hsH({ nh: [8.5, -18, 1.5, 'point'] }) }, 'whoosh:0.3'], [0.4, 'io', { hd: 0, ...hsH({ nh: 'hip' }) }]], d: [['nh', 1, -Math.PI / 2, 0, 0.42]] },
+     { len: 0.55, k: [[0.12, 'io', hsH({ nh: [8, -8, 4, 'point'] })], [0.22, 'io', hsH({ nh: [6, -12, 5, 'point'] })], [0.32, 'io', hsH({ nh: [3, -6, 6, 'point'] })], [0.44, 'in', hsH({ nh: 'hip' }), 'tap:0.3']], d: [['nh', 1, 'arm', 0, 0.44]] },
+     { len: 0.5, k: [[0.16, 'snap', hsH({ nh: [11, -13, 4.5, 'point'], fh: [10, -11, 1, 'point'] }), 'snap'], [0.46, 'lin', {}]], d: [['nh', 1, 'arm', 0, 0.5], ['fh', 1, 'arm', 0.16, 0.5]] }], { open: true,
+     extra: { means: 'Quick draw: finger guns fired at each other', peak: { nh: [11, -12, 4.5, 'point'] }, aim: 'fwd' } }),
   // they wipe an invisible window between them in mirror, round and round, then press their palms flat on the glass
   hsMirrorWipe: hsSeed(0.95, { len: 0.96, pk: 0.72, k: [
-    [0.12, 'io', { nh: [10, -14], al: 1.1 }], [0.24, 'io', { nh: [11, -18] }], [0.36, 'io', { nh: [11, -10] }], [0.48, 'io', { nh: [11, -18] }, 'scrape:0.4'], [0.6, 'io', { nh: [11, -10] }, 'scrape:0.4'],
-    [0.72, 'in', { nh: [11, -15], fh: [11, -12] }, 'slap:0.4'], [0.94, 'lin', {}]] },
-    [{ len: 0.45, k: [[0.12, 'out', { nh: [9, -15] }], [0.18, 'in', { nh: [11, -15] }, 'tap'], [0.26, 'out', { nh: [9, -15] }], [0.32, 'in', { nh: [11, -15] }, 'tap'], [0.42, 'lin', {}]] },
-     { len: 0.5, k: [[0.2, 'io', { ox: -1, R: 0.2, hd: 0.15, nh: [9, -14] }], [0.46, 'lin', {}]] },
-     { len: 0.55, k: [[0.16, 'io', { R: -0.15, nh: [5, -6], fh: [-3, -6], v: 1, hd: -0.2 }], [0.5, 'io', { v: 0, R: 0 }]] }], { fx: celebShakeFx }),
+    [0.12, 'io', hsH({ nh: [9, -14, 3, 'open'] })], [0.24, 'io', hsH({ nh: [9.4, -18, 2.5, 'open'] })], [0.36, 'io', hsH({ nh: [9.4, -10, 2.5, 'open'] })], [0.48, 'io', hsH({ nh: [9.4, -18, 2.5, 'open'] }), 'scrape:0.4'], [0.6, 'io', hsH({ nh: [9.4, -10, 2.5, 'open'] }), 'scrape:0.4'],
+    [0.72, 'in', hsH({ nh: [9.4, -15, 2.5, 'flat'], fh: [9.2, -12, 0.5, 'flat'] }), 'slap:0.4'], [0.94, 'lin', {}]] },
+    [{ len: 0.45, k: [[0.12, 'out', hsH({ nh: [8.4, -15, 3, 'flat'] })], [0.18, 'in', hsH({ nh: [9.4, -15, 2.5, 'flat'] }), 'tap'], [0.26, 'out', hsH({ nh: [8.4, -15, 3, 'flat'] })], [0.32, 'in', hsH({ nh: [9.4, -15, 2.5, 'flat'] }), 'tap'], [0.42, 'lin', {}]] },
+     { len: 0.5, k: [[0.2, 'io', { ox: -1, R: 0.15, hd: 0.15, ...hsH({ nh: [8.4, -14, 3, 'flat'] }) }], [0.46, 'lin', {}]] },
+     { len: 0.55, k: [[0.16, 'io', { R: -0.15, v: 1, hd: -0.2, ...hsH({ nh: [5, -6, 6, 'open'], fh: [3, -6, 6, 'open'] }) }], [0.5, 'io', { v: 0, R: 0 }]] }], { fx: celebShakeFx,
+     extra: { means: 'Wiping a window between them, then palms pressed on the glass', peak: { nh: [9.4, -15, 2.5, 'flat'] } } }),
   // hands slide apart slowly with the fingers fluttering all the way, like something drifting off
   hsFlutter: hsSeed(0.95, { len: 0.84, pk: 0.4, k: [
-    [0.12, 'io', { nh: [11, -12] }], [0.4, 'io', { nh: [12, -14], fh: [-10, -14], ox: -2, v: 1, al: 1.2 }, 'scrape:0.5'], [0.82, 'lin', { v: 1 }]], d: [['nh', 2, 'arm', 0.2, 0.84], ['fh', 2, 'arm', 0.3, 0.84]] },
-    [{ len: 0.5, k: [[0.2, 'io', { nh: [6, -27], fh: [-5, -27], al: 1.3, v: 1 }], [0.46, 'io', { v: 0 }]], d: [['nh', 2, -Math.PI / 2, 0, 0.48], ['fh', 2, -Math.PI / 2, 0, 0.48]] },
-     { len: 0.55, k: [[0.24, 'io', { ...PZ.crouch, nh: [9, 2], fh: [-6, 2], v: 1 }], [0.5, 'io', { v: 0 }]], d: [['nh', 2, 'arm', 0, 0.5]] },
-     { len: 0.45, k: [[0.12, 'out', { nh: [9, -10], v: 0 }], [0.22, 'snap', { nh: [13, -12], al: 1.1 }, 'whoosh:0.4'], [0.42, 'lin', {}]] }], { open: true, fx: hsWiggleFx }),
+    [0.12, 'io', hsH({ nh: HS_MID })], [0.4, 'io', { ox: -2, v: 1, ...hsH({ nh: [11, -14, 5, 'open'], fh: [-6, -14, 8, 'open'] }) }, 'scrape:0.5'], [0.82, 'lin', { v: 1 }]], d: [['nh', 2, 'arm', 0.2, 0.84], ['fh', 2, 'arm', 0.3, 0.84]] },
+    [{ len: 0.5, k: [[0.2, 'io', { v: 1, ...hsH({ nh: [8, -22, 4.5, 'open'], fh: [-4, -22, 7, 'open'] }) }], [0.46, 'io', { v: 0 }]], d: [['nh', 2, -Math.PI / 2, 0, 0.48], ['fh', 2, -Math.PI / 2, 0, 0.48]] },
+     { len: 0.55, k: [[0.24, 'io', { ...HZ.crouch, v: 1, ...hsH({ nh: [8, 2, 4.5, 'open'] }) }], [0.5, 'io', { v: 0 }]], d: [['nh', 2, 'arm', 0, 0.5]] },
+     { len: 0.45, k: [[0.12, 'out', { v: 0, ...hsH({ nh: [8, -10, 4.5, 'open'] }) }], [0.22, 'snap', hsH({ nh: [12, -12, 4, 'open'] }), 'whoosh:0.4'], [0.42, 'lin', {}]] }], { open: true, fx: hsWiggleFx,
+     extra: { means: 'Hands drift apart, fingers fluttering, like something floating away', peak: { nh: [11, -14, 5, 'open'] } } }),
   // hands clasped, they row a boat together, one leaning back as the other leans in, twice, then let go
-  hsRowboat: hsSeed(0.95, { len: 1.0, pk: 0.3, k: [
-    [[0.12, 'in', { nh: [11, -11], fh: [10, -10] }, 'slap'], [0.3, 'io', { ox: -2, R: -0.15, sink: 1.5, ...CLG.bend }, 'whoosh:0.3'], [0.48, 'io', { ox: 1, R: 0.12, sink: 1 }],
-     [0.66, 'io', { ox: -2, R: -0.15 }, 'whoosh:0.3'], [0.84, 'io', { ox: 1, R: 0.12 }], [0.98, 'out', { ox: 0, R: 0, sink: 0, ...CLG.stand, nh: [7, -14], fh: [-6, -14] }]],
-    [[0.12, 'in', { nh: [11, -11], fh: [10, -10] }, 'slap'], [0.3, 'io', { ox: 1, R: 0.12, sink: 1, ...CLG.bend }], [0.48, 'io', { ox: -2, R: -0.15, sink: 1.5 }, 'whoosh:0.3'],
-     [0.66, 'io', { ox: 1, R: 0.12 }], [0.84, 'io', { ox: -2, R: -0.15 }, 'whoosh:0.3'], [0.98, 'out', { ox: 0, R: 0, sink: 0, ...CLG.stand, nh: [7, -14], fh: [-6, -14] }]]] },
-    [{ len: 0.7, k: [[0.3, 'in', { ...PZ.sit }, 'stomp:0.5'], [0.66, 'lin', {}]] },
-     { len: 0.5, k: [[0.18, 'io', { nh: [4, -22], hd: 0.1 }], [0.3, 'io', { nh: [9, -22] }], [0.46, 'io', { nh: [6, -8], hd: 0 }]] }, HS_END.point]),
+  hsRowboat: hsSeed(0.95, { len: 1.0, pk: 0.3, k: [   // (down in a rower's crouch, both hands on the clasp like an oar: one hauls it in to his chest leaning back while the other reaches out leaning in)
+    [[0.12, 'in', hsH({ nh: [9.4, -11, 2.2, 'grip'], fh: [9, -10, 0.5, 'grip'] }), 'slap'], [0.3, 'io', { ox: -2, R: -0.22, sink: 3, hd: -0.1, ...CLG.crouch, ...hsH({ nh: [7.5, -8, 2.2, 'grip'], fh: [7, -8, 0.5, 'grip'] }) }, 'whoosh:0.3'],
+     [0.48, 'io', { ox: 1.5, R: 0.18, sink: 2.5, hd: 0.1, ...hsH({ nh: [12.5, -9.5, 2.2, 'grip'], fh: [12.5, -9.5, 0.5, 'grip'] }) }],
+     [0.66, 'io', { ox: -2, R: -0.22, sink: 3, hd: -0.1, ...hsH({ nh: [7.5, -8, 2.2, 'grip'], fh: [7, -8, 0.5, 'grip'] }) }, 'whoosh:0.3'], [0.84, 'io', { ox: 1.5, R: 0.18, sink: 2.5, hd: 0.1, ...hsH({ nh: [12.5, -9.5, 2.2, 'grip'], fh: [12.5, -9.5, 0.5, 'grip'] }) }],
+     [0.98, 'out', { ox: 0, R: 0, sink: 0, hd: 0, ...CLG.stand, ...hsH({ nh: [6, -14, 5, 'open'], fh: [5, -14, 5, 'open'] }) }]],
+    [[0.12, 'in', hsH({ nh: [9.4, -11, 2.2, 'grip'], fh: [9, -10, 0.5, 'grip'] }), 'slap'], [0.3, 'io', { ox: 1.5, R: 0.18, sink: 2.5, hd: 0.1, ...CLG.crouch, ...hsH({ nh: [12.5, -9.5, 2.2, 'grip'], fh: [12.5, -9.5, 0.5, 'grip'] }) }],
+     [0.48, 'io', { ox: -2, R: -0.22, sink: 3, hd: -0.1, ...hsH({ nh: [7.5, -8, 2.2, 'grip'], fh: [7, -8, 0.5, 'grip'] }) }, 'whoosh:0.3'],
+     [0.66, 'io', { ox: 1.5, R: 0.18, sink: 2.5, hd: 0.1, ...hsH({ nh: [12.5, -9.5, 2.2, 'grip'], fh: [12.5, -9.5, 0.5, 'grip'] }) }], [0.84, 'io', { ox: -2, R: -0.22, sink: 3, hd: -0.1, ...hsH({ nh: [7.5, -8, 2.2, 'grip'], fh: [7, -8, 0.5, 'grip'] }) }, 'whoosh:0.3'],
+     [0.98, 'out', { ox: 0, R: 0, sink: 0, hd: 0, ...CLG.stand, ...hsH({ nh: [6, -14, 5, 'open'], fh: [5, -14, 5, 'open'] }) }]]] },
+    [{ len: 0.7, k: [[0.3, 'in', { ...PZ.sit, ...hsH({ nh: [2, 2, 7, 'open'], fh: [2, 2, 7, 'open'] }) }, 'stomp:0.5'], [0.66, 'lin', {}]] },
+     { len: 0.5, k: [[0.18, 'io', { hd: 0.1, ...hsH({ nh: 'brow' }) }], [0.3, 'io', { hd: -0.1 }], [0.46, 'io', { hd: 0, ...hsH({ nh: [6, -8, 5, 'open'] }) }]] }, HS_END.point],
+    { extra: { means: 'Hands clasped, they row a boat together', peak: { nh: [7.5, -8, 2.2, 'grip'], fh: [7, -8, 0.5, 'grip'] } } }),
   // the hero holds a forearm up like a shield, his mate knocks his fist on it twice, and both snap a salute on the way out
-  hsGuardian: hsSeed(1.0, { len: 0.84, pk: 0.72, k: [
-    [[0.12, 'io', { nh: [8, -20], fh: [2, -8], R: 0.03 }], [0.6, 'lin', {}], [0.72, 'snap', { nh: [6.5, -24], fh: [0, 0.5], R: 0, hd: -0.08 }, 'snap']],
-    [[0.12, 'out', { nh: [6, -14] }], [0.24, 'in', { nh: [11, -17] }, 'stomp:0.5'], [0.34, 'out', { nh: [7, -14] }], [0.44, 'in', { nh: [11, -17] }, 'stomp:0.5'], [0.6, 'lin', {}],
-     [0.72, 'snap', { nh: [6.5, -24], fh: [0, 0.5], hd: -0.08 }, 'snap']]] },
+  hsGuardian: hsSeed(1.0, { len: 1.1, pk: 0.44, k: [   // (the shield held well out in front so the knocks reach it with the masks apart; the salute = fingertips at the brow, above the mask, held)
+    [[0.12, 'io', { R: 0.03, ...hsH({ nh: [12.5, -17, 4, 'fist'], fh: [3, -6, 5, 'fist'] }) }], [0.6, 'lin', {}], [0.72, 'snap', { R: 0, hd: -0.08, ew: 1, ...hsH({ nh: 'brow', fh: 'side' }) }, 'snap'], [1.06, 'lin', {}]],
+    [[0.12, 'out', hsH({ nh: [6, -14, 4, 'fist'] })], [0.24, 'in', { R: 0.06, ...hsH({ nh: [13.5, -16, 2.5, 'fist'] }) }, 'stomp:0.5'], [0.34, 'out', { R: 0, ...hsH({ nh: [7, -14, 4, 'fist'] }) }], [0.44, 'in', { R: 0.06, ...hsH({ nh: [13.5, -16, 2.5, 'fist'] }) }, 'stomp:0.5'], [0.6, 'lin', {}],
+     [0.72, 'snap', { R: 0, hd: -0.08, ew: 1, ...hsH({ nh: 'brow', fh: 'side' }) }, 'snap'], [1.06, 'lin', {}]]] },
     [{ len: 0.55, k: [[0.3, 'lin', {}], [0.4, 'io', { hd: 0.2 }], [0.52, 'io', { hd: 0 }]] },
-     { len: 0.5, k: [[0.22, 'lin', {}], [0.3, 'snap', { ...PZ.point, hd: 0 }, 'whoosh:0.4'], [0.48, 'lin', {}]], d: [['nh', 1, 'arm', 0.3, 0.5]] },
-     { len: 0.5, k: [[0.22, 'lin', {}], [0.32, 'in', { nh: [3, -13], hd: 0 }, 'stomp:0.5'], [0.48, 'lin', {}]] }], { open: true }),
+     { len: 0.5, k: [[0.22, 'lin', {}], [0.3, 'snap', { ...HZ.point, hd: 0 }, 'whoosh:0.4'], [0.48, 'lin', {}]], d: [['nh', 1, 'arm', 0.3, 0.5]] },
+     { len: 0.5, k: [[0.22, 'lin', {}], [0.32, 'in', { hd: 0, ...hsH({ nh: 'chest' }) }, 'stomp:0.5'], [0.48, 'lin', {}]] }], { open: true,
+     extra: { means: 'A forearm held up like a shield, knocked twice, then a salute', peak: { nh: [12.5, -17, 4, 'fist'] } } }),
 });
 for (const id of Object.keys(CELEB_MOVES)) { const m = CELEB_MOVES[id]; if (m.roleFx && m.roles) for (const R of m.roles) R.fx = m.roleFx; }   // (hsMove's extra fx: on every role)
 // --- group moves (3+): never the same twice. Each gen builds a chain of beat slots with a builder B (grpB): B.pick(options) rolls a slot (the picks make
 // the move's `combo`: celebBegin re-rolls a seed whose combo was the last one played), B.pos / B.face = where each man stands (yd from the hero's spot, x =
 // the way he faces) and which way he faces, B.k / B.all = keys, B.mv / B.orbit = real travel (a role's mv2: celebPlace). Member 0 is the hero; a move's
 // `sort` ('heavy' / 'fast') orders the mates by build first, so parts go by archetype. grpDone adds each man's own flavour (CELEB.group).
+// hands up inside his reach (15.2 units from the shoulder at y -10: a hand overhead tops out at the helmet's crown), body frame [f, y, s own side, shape]
+const GSP = { up: [6, -21, 2, 'fist'], upO: [6, -21, 2, 'open'], vUp: [1, -23, 10.5, 'fist'], vUpO: [1, -23, 10.5, 'open'], outHigh: [1, -19.5, 15.5, 'open'] };
+// the poses the group moves are put together from, in body terms (celebKey: explicit fs / ns / ff / nf, so both views come from the same data; al 1, k 1:
+// a crouch is sink + bent legs). Hands are spot names or [f, y, s own side, shape]
+const GK = (pose, over) => celebKey(0, 'io', pose, over)[2];
+const GZ = {
+  rest:   GK('rest', { k: 1, R: 0, sink: 0, lift: 0, rot: 0, ox: 0, hd: 0, al: 1, v: 0, ew: 0 }),
+  up:     GK({ fh: GSP.up, nh: GSP.up }, { hd: -0.15 }),
+  crouch: GK('crouch', { fh: [4.5, 3.5, 5.5, 'open'], nh: [4.5, 3.5, 5.5, 'open'], k: 1, ew: 0 }),
+  low:    GK({ fh: [5.5, 4.5, 4.5, 'open'], nh: [5.5, 4.5, 4.5, 'open'] }, { k: 1, sink: 3.5, R: 0.5, ...CLG.crouch, hd: 0.25, ew: 0 }),
+  jump:   GK({ fh: [2, -25.5, 8.5, 'fist'], nh: [2, -25.5, 8.5, 'fist'] }, { k: 1, sink: 0, lift: 8, R: 0, ...CLG.stand, ew: 0 }),   // (fists up and out beside the helmet: clear of the face in both views)
+  land:   { lift: 0, k: 1, sink: 1.5, ...CLG.bend, al: 1 },
+  flex:   GK('flexDouble', { fh: [5, -17, 6, 'fist'], nh: [5, -17, 6, 'fist'], k: 1, sink: 0.4 }),   // (fists up by his helmet, forward of the shoulders: reads side-on)
+  point:  GK('pointFwd', { R: -0.04, ew: 0 }),
+  sky:    GK('pointUp', { nh: [6, -21, 4, 'point'], ew: 0 }),
+  cross:  GK('crossedArms', { ew: 0 }),
+  back:   GK({ fh: [3, -6, 10, 'open'], nh: [3, -6, 10, 'open'] }, { rot: -Math.PI / 2, sink: 12.5, k: 1, lift: 0, R: 0, ew: 0 }),   // flat on his back
+  face:   GK({ fh: [10, -8, 4, 'open'], nh: [10, -7, 4, 'open'] }, { rot: Math.PI / 2, sink: 12.5, k: 1, lift: 0, R: 0, ew: 0 }),     // flat on his front
+  kneel:  { k: 1, sink: 4, ...CLG.kneel, R: 0.05 },
+  stiff:  GK({ fh: [0.5, 4, 5.2, 'flat'], nh: [0.5, 4, 5.2, 'flat'] }, { k: 1, ...CLG.stand, R: 0, hd: 0, ew: 0 }),                // stood stiff, arms pinned to his sides
+  hug:    GK({ fh: [9, -11, 1, 'open'], nh: [9, -9, 1, 'open'] }, { R: 0.12, k: 1, ew: 0 }),
+  bow:    GK('bow', { k: 1, ew: 0 }),
+  jazz:   GK({ fh: [4, -14, 11, 'open'], nh: [4, -14, 11, 'open'] }, { ew: 0 }),                                                    // jazz hands out beside his shoulders
+  woe:    GK({ fh: [6, -21, 2.5, 'open'], nh: [6, -21, 2.5, 'open'] }, { hd: 0.35, k: 1, ew: 0.6 }),                                    // hands on his helmet
+  sit:    { sink: 9.5, k: 1, l0: [-1, -1.45, 0.25], l1: [1, -1.45, 0.25], R: -0.1 },
+  stork:  GK({ fh: 'outWide', nh: 'outWide' }, { l1: [3, -1.1, 1.5], fsh: 'open', nsh: 'open', ew: 0 }),
+  lean:   GK({ nh: [13, -14, 4, 'point'], fh: [-6, -2, 6, 'fist'] }, { R: -0.2, ...CLG.stag, ew: 0 }),
+  hips:   GK('handsHips', { hd: -0.1 }),
+};
+// a group key's hands given as spot names or body-frame [f, y, s, shape] -> the key's explicit lateral / forward spots (old [x, y] hands pass through)
+function grpK(p) {
+  let d = p;
+  for (const h of ['fh', 'nh']) { const v = p[h]; if (v && (typeof v === 'string' || v.length > 2)) { if (d === p) d = { ...p }; celebKeyHand(d, h, v); } }
+  return d;
+}
+// a full turn on the spot (u 0 -> 1): one smooth turn through edge-on, so the arms swing round with him instead of jumping across the edge-on view
+function grpSpinFx(q) { q.tw = Math.cos(2 * Math.PI * q.u); }
 function grpB(G, g = 0.7) {
   const n = G.n, R = Array.from({ length: n }, () => ({ g, keys: [], segs: [] })), ids = R.map((_, i) => i);
   const B = { G, R, n, combo: [], pos: R.map(() => [0, 0]), face: R.map(() => 1), mates: ids.slice(1), ids,
-    k: (i, t, e, p, s) => { R[i].keys.push(s ? [t, e, p, s] : [t, e, p]); },
+    k: (i, t, e, p, s) => { const d = grpK(p); R[i].keys.push(s ? [t, e, d, s] : [t, e, d]); },
     all: (t, e, p, s, who) => (who || ids).forEach((i, j) => B.k(i, t, e, typeof p === 'function' ? p(i, j) : p, j ? null : s)),   // (the sound once, not once a man)
     hold: (t, who) => B.all(t, 'lin', {}, null, who),
     pick: opts => { const o = opts[Math.floor(G.rnd() * opts.length)]; B.combo.push(o); return o; },
@@ -7249,55 +7588,55 @@ function grpMarks(h, m, e, V) {
 function grpEnd(B, t) {
   const e = B.pick(['scatter', 'hug', 'point', 'walkoff']), M = B.mates;
   if (e === 'scatter') {
-    B.all(t + 0.15, 'out', PZ.crouch); B.all(t + 0.32, 'snap', PZ.jump, 'whoosh'); B.all(t + 0.55, 'in', PZ.land, 'stomp:0.5'); B.all(t + 0.7, 'io', PZ.rest);
+    B.all(t + 0.15, 'out', GZ.crouch); B.all(t + 0.32, 'snap', GZ.jump, 'whoosh'); B.all(t + 0.55, 'in', GZ.land, 'stomp:0.5'); B.all(t + 0.7, 'io', GZ.rest);
     M.forEach(i => { const p = B.cur(i), d = Math.hypot(p[0], p[1]) || 1; B.mv(i, t + 0.6, t + 1.15, p[0] / d * 2.4, p[1] / d * 2.4); });
     return t + 1.2;
   }
   if (e === 'hug') {
     M.forEach(i => { const p = B.cur(i); B.mv(i, t + 0.1, t + 0.5, -p[0] * 0.62, -p[1] * 0.62); });
-    B.all(t + 0.5, 'in', { ...PZ.rest, ...PZ.hug }, 'hit', M); B.k(0, t + 0.5, 'back', { ...PZ.rest, ...PZ.up }); B.hold(t + 1.1);
+    B.all(t + 0.5, 'in', { ...GZ.rest, ...GZ.hug }, 'hit', M); B.k(0, t + 0.5, 'back', { ...GZ.rest, ...GZ.up }); B.hold(t + 1.1);
     return t + 1.15;
   }
   if (e === 'point') {
-    B.all(t + 0.25, 'back', { ...PZ.rest, ...PZ.point }, 'whoosh:0.5', M); B.k(0, t + 0.3, 'back', { ...PZ.rest, ...PZ.flex }); B.hold(t + 1.0);
+    B.all(t + 0.25, 'back', { ...GZ.rest, ...GZ.point }, 'whoosh:0.5', M); B.k(0, t + 0.3, 'back', { ...GZ.rest, ...GZ.flex }); B.hold(t + 1.0);
     return t + 1.05;
   }
-  B.mv(0, t + 0.2, t + 1.2, 2.6, 0); B.k(0, t + 0.2, 'io', { ...PZ.rest, nh: [4, -22], al: 1.1 });   // he walks off, a fist in the air...
-  B.all(t + 0.2, 'io', { ...PZ.rest, ...PZ.up, v: 1 }, 'pop:0.3', M); B.hold(t + 1.2);                // ...and they keep bouncing
+  B.mv(0, t + 0.2, t + 1.2, 2.6, 0); B.k(0, t + 0.2, 'io', { ...GZ.rest, nh: GSP.up });   // he walks off, a fist in the air...
+  B.all(t + 0.2, 'io', { ...GZ.rest, ...GZ.flex, v: 1 }, 'pop:0.3', M); B.hold(t + 1.2);                // ...and they keep bouncing, fists up
   return t + 1.25;
 }
 const grpBase = (cast, extra) => Object.assign({ tag: 'N', secs: 5, cast, reach: 8 }, extra);
 Object.assign(CELEB_MOVES, {
   // sharks: a fin hand on the facemask, crouched, circling the hero; then they all bite at once
-  grpSharks: grpBase([3, 6], { front: 0, gen: G => {
+  grpSharks: grpBase([3, 6], { lat: false, views: 'side', best: 'side', means: 'The sharks are circling: fin hands on their helmets, round and round, then they bite', peak: { fh: [2, -25.5, 8.5, 'fist'], nh: [2, -25.5, 8.5, 'fist'] }, gen: G => {
     const B = grpB(G), M = B.mates, dir = B.pick(['cw', 'ccw']) === 'cw' ? 1 : -1, turns = B.pick([1, 1.5]) + (G.h >= 0.75 ? 0.5 : 0), mid = B.pick(['scared', 'shark']), bites = B.pick([1, 2]);
     B.ring(2.3, G.rnd() * 6.28); B.toHero();
-    const fin = { ...PZ.crouch, nh: [3.5, -20], fh: [-3, 1], hd: 0.1 }, T1 = 0.4 + 1.5 * turns;
+    const fin = { ...GZ.crouch, nh: [6, -21, 1.5, 'flat'], fh: [5, 0, 6, 'fist'], hd: 0.1 }, T1 = 0.4 + 1.5 * turns;
     B.all(0.25, 'out', fin, 'whoosh:0.5', M); M.forEach(i => B.orbit(i, 0.4, T1, dir * turns));
-    B.k(0, 0.3, 'io', mid === 'scared' ? { nh: [5, -14], fh: [-4, -14], k: 0.95, sink: 0.8, hd: 0.1 } : { ...fin, sink: 1 });
+    B.k(0, 0.3, 'io', mid === 'scared' ? { nh: [5, -14, 5, 'open'], fh: [5, -14, 5, 'open'], sink: 0.8, hd: 0.1 } : { ...fin, sink: 1 });
     B.R[0].fx0 = (q, t) => { if (t > 0.4 && t < T1) q.yaw = 0.6 * Math.sin(t * 5); };   // (watching them go round)
     B.hold(T1);
     M.forEach(i => { const p = B.cur(i); B.mv(i, T1, T1 + 0.26, -p[0] * 0.45, -p[1] * 0.45); });
     let t = T1;
-    for (let b = 0; b < bites; b++) { B.all(t + 0.12, 'out', { nh: [9, -17], fh: [9, -3], k: 1.05, sink: 1 }, null, M); B.all(t + 0.26, 'in', { nh: [10, -10], fh: [10, -9], k: 0.9 }, 'clap', M); t += 0.3; }
-    B.k(0, T1 + 0.26, 'snap', { ...PZ.rest, ...PZ.jump, lift: 6 }, 'bighit'); B.k(0, T1 + 0.5, 'in', PZ.land);
+    for (let b = 0; b < bites; b++) { B.all(t + 0.12, 'out', { nh: [9, -17, 3, 'open'], fh: [9, -3, 3, 'open'], sink: 1 }, null, M); B.all(t + 0.26, 'in', { nh: [10, -11, 2.5, 'open'], fh: [10, -9, 2.5, 'open'], sink: 1.8 }, 'clap', M); t += 0.3; }
+    B.k(0, T1 + 0.26, 'snap', { ...GZ.rest, ...GZ.jump, lift: 6 }, 'bighit'); B.k(0, T1 + 0.5, 'in', GZ.land);
     t = Math.max(t, T1 + 0.5);   // (everyone back to standing after the hero has landed his jump too: his arms come down from it over a real stretch)
-    B.all(t + 0.25, 'io', PZ.rest);
+    B.all(t + 0.25, 'io', GZ.rest);
     return grpDone(B, grpEnd(B, t + 0.3), { pk: T1 + 0.26, safe: [0.5, T1] });
   } }),
   // bowling: the heaviest men are the pins. A strike, a spare with a second (mimed) roll, or a gutter ball and the pins laugh at him
-  grpBowling: grpBase([4, 6], { front: 0, sort: 'heavy', reach: 8, gen: G => {
+  grpBowling: grpBase([4, 6], { lat: false, views: 'side', best: 'side', means: 'Team bowling: he rolls the ball and the big men go down like pins', peak: { nh: [9, 3, 4, 'open'] }, sort: 'heavy', reach: 8, gen: G => {
     const B = grpB(G), M = B.mates, style = B.pick(['classic', 'twirl']), res = B.pick(['strike', 'spare', 'gutter']), aim = B.pick(['left', 'mid', 'right']);
     const hitY = (aim === 'left' ? -0.45 : aim === 'right' ? 0.45 : 0) + (G.rnd() - 0.5) * 0.3;   // (where the ball comes through the pins, yd off the head pin)
     const spots = [[4.2, 0], [5.2, -0.85], [5.2, 0.85], [6.2, -1.7], [6.2, 0], [6.2, 1.7]];
     M.forEach((i, j) => { B.pos[i] = spots[j]; B.face[i] = -1; });
-    B.all(0.2, 'io', PZ.stiff, null, M);
+    B.all(0.2, 'io', GZ.stiff, null, M);
     const tb = (style === 'twirl' ? 0.78 : 0.45) + 0.55, tr = tb + 0.16, th = tr + 0.42, gut = res === 'gutter' ? 1.7 : hitY;
-    B.k(0, 0, 'io', { nh: [5, -6] });
-    if (style === 'twirl') { B.R[0].fx0 = celebSpinFx; B.k(0, 0.2, 'io', { u: 0 }); B.k(0, 0.62, 'io', { u: 1 }, 'whoosh:0.5'); }
-    B.k(0, tb - 0.5, 'io', { nh: [6, -10], fh: [5, -9], hd: 0.15 });   // lines it up, both hands on the ball
+    B.k(0, 0, 'io', { nh: [5.5, -4, 2.5, 'grip'] });
+    if (style === 'twirl') { B.R[0].fx0 = grpSpinFx; B.k(0, 0.2, 'io', { u: 0 }); B.k(0, 0.62, 'io', { u: 1 }, 'whoosh:0.5'); }
+    B.k(0, tb - 0.5, 'io', { nh: [7, -10, 2, 'grip'], fh: [6.5, -9, 2, 'grip'], hd: 0.15 });   // lines it up, both hands on the ball
     B.mv(0, tb - 0.4, tb + 0.14, 1, 0);                                 // the approach (the pins are 3.2 yd from where he lets go)
-    const roll = (t, snd) => { B.k(0, t, 'out', { nh: [-7, -2], fh: [0, 0.5], R: 0.1, ...CLG.stag }); B.k(0, t + 0.16, 'in', { nh: [9, 6], R: 0.35, k: 0.86, sink: 1.6 }, snd); B.k(0, t + 0.4, 'io', { ...PZ.rest, nh: [8, -6] }); };
+    const roll = (t, snd) => { B.k(0, t - 0.15, 'io', { nh: [7, -6, 3, 'grip'] }); B.k(0, t, 'out', { nh: [-7, -1, 7, 'grip'], fh: [2, -7, 13, 'open'], R: 0.1, ...CLG.stag }); B.k(0, t + 0.16, 'in', { nh: [9, 3, 4, 'open'], R: 0.35, sink: 2.6 }, snd); B.k(0, t + 0.34, 'lin', {}); B.k(0, t + 0.5, 'io', { ...GZ.rest, nh: [10, -10, 4, 'open'] }); };
     roll(tb, 'whoosh');
     B.R[0].ball = (t, q, mv, c) => celebWayBall(t, mv, c, [[0, 'n'], [tr, 'h'], [th, [3.2, gut, 0]], [th + 0.5, [6.2, gut * 1.5 + 0.2, 0]]]);
     // one pin goes down: when, which way and how all come from where the ball came through (the back rows later, the ones wide of it last and outward). Returns when he is down
@@ -7305,41 +7644,41 @@ Object.assign(CELEB_MOVES, {
       const p = spots[M.indexOf(i)], off = p[1] - hitY * (p[0] - 1) / 3.2, side = Math.sign(off) || (G.rnd() < 0.5 ? -1 : 1);
       const t = t0 + (p[0] - 4.2) * 0.13 + Math.min(0.3, Math.abs(off) * 0.12) + G.rnd() * 0.07, how = G.rnd(), far = 0.4 + G.rnd() * 0.6;
       if (how < 0.22) {   // wobbles, nearly stays up, goes over late
-        B.k(i, t, 'out', { R: 0.18 * side }); B.k(i, t + 0.17, 'io', { R: -0.2 * side }); B.k(i, t + 0.32, 'io', { R: 0.14 * side }); B.k(i, t + 0.52, 'in', PZ.back, 'stomp:0.6');
+        B.k(i, t, 'out', { R: 0.18 * side }); B.k(i, t + 0.17, 'io', { R: -0.2 * side }); B.k(i, t + 0.32, 'io', { R: 0.14 * side }); B.k(i, t + 0.52, 'in', GZ.back, 'stomp:0.6');
         B.mv(i, t + 0.32, t + 0.6, 0.3, side * 0.3, { walk: false }); return t + 0.52;
       }
       if (how < 0.46) {   // sent flying: off his feet, arms and legs everywhere, flat on his back further off
-        B.k(i, t + 0.12, 'out', { k: 1.12, sink: 0, lift: 7, R: -0.3, nh: [-6, -20], fh: [-9, -17], l0: [-4, 0.6, 0.4], l1: [4, -0.7, 0.8] }, 'slap:0.6'); B.k(i, t + 0.42, 'in', PZ.back, 'stomp:0.8');
+        B.k(i, t + 0.12, 'out', { sink: 0, lift: 7, R: -0.3, nh: [8, -16, 3, 'open'], fh: [6, -18, 3, 'open'], l0: [-4, 0.6, 0.4], l1: [4, -0.7, 0.8] }, 'slap:0.6'); B.k(i, t + 0.42, 'in', GZ.back, 'stomp:0.8');
         B.mv(i, t, t + 0.42, 0.7 + far, side * (0.3 + G.rnd() * 0.6), { walk: false }); return t + 0.42;
       }
-      if (how < 0.62) { B.k(i, t + 0.22, 'in', PZ.face, 'stomp:0.6'); B.mv(i, t, t + 0.3, -0.3, side * 0.45, { walk: false }); return t + 0.22; }   // clipped from behind: on his face
-      B.k(i, t + 0.18, 'in', PZ.back, 'stomp:0.6'); B.mv(i, t, t + 0.3, far, side * G.rnd() * 0.5, { walk: false }); return t + 0.18;   // straight over backward
+      if (how < 0.62) { B.k(i, t + 0.22, 'in', GZ.face, 'stomp:0.6'); B.mv(i, t, t + 0.3, -0.3, side * 0.45, { walk: false }); return t + 0.22; }   // clipped from behind: on his face
+      B.k(i, t + 0.18, 'in', GZ.back, 'stomp:0.6'); B.mv(i, t, t + 0.3, far, side * G.rnd() * 0.5, { walk: false }); return t + 0.18;   // straight over backward
     };
-    const up = (who, t) => who.forEach((i, j) => { const u = t + 0.08 * j; B.k(i, u, 'lin', {}); B.k(i, u + 0.34, 'io', { ...PZ.rest, ...PZ.kneel }); B.k(i, u + 0.66, 'io', PZ.rest); });   // (they get up one after another, to a knee first)
+    const up = (who, t) => who.forEach((i, j) => { const u = t + 0.08 * j; B.k(i, u, 'lin', {}); B.k(i, u + 0.34, 'io', { ...GZ.rest, ...GZ.kneel }); B.k(i, u + 0.66, 'io', GZ.rest); });   // (they get up one after another, to a knee first)
     let t = th, pk = th;
     if (res === 'strike') {
       let last = th; M.forEach(i => { last = Math.max(last, drop(i, th)); });
-      B.k(0, th + 0.25, 'snap', { ...PZ.rest, ...PZ.jump, lift: 5, nh: [6, -24], fh: [-3, 0] }); B.k(0, th + 0.5, 'in', PZ.land);
-      B.k(0, th + 0.8, 'io', { ...PZ.rest, ...PZ.flex }); B.k(0, th + 1.5, 'io', { ...PZ.rest, ...PZ.cross });   // a fist, a flex, then arms folded over the wreckage
-      t = last + 1.6; up(M, t); B.k(0, t, 'lin', {}); B.k(0, t + 0.6, 'io', PZ.rest); t += 0.1 * M.length + 0.7;
+      B.k(0, th + 0.25, 'snap', { ...GZ.rest, ...GZ.jump, lift: 5, nh: GSP.up, fh: [3, 1, 7, 'fist'] }); B.k(0, th + 0.5, 'in', GZ.land);
+      B.k(0, th + 0.8, 'io', { ...GZ.rest, ...GZ.flex }); B.k(0, th + 1.5, 'io', { ...GZ.rest, ...GZ.cross });   // a fist, a flex, then arms folded over the wreckage
+      t = last + 1.6; up(M, t); B.k(0, t, 'lin', {}); B.k(0, t + 0.6, 'io', GZ.rest); t += 0.1 * M.length + 0.7;
     } else if (res === 'spare') {
       const left = M.filter((_, j) => j % 2 === 1), down = M.filter(i => !left.includes(i));
       down.forEach(i => drop(i, th));
       left.forEach(i => { B.k(i, th + 0.15, 'io', { R: 0.16 }); B.k(i, th + 0.4, 'io', { R: -0.14 }); B.k(i, th + 0.65, 'io', { R: 0 }); });   // the ones left wobble
-      B.k(0, th + 0.5, 'io', { ...PZ.rest, ...PZ.woe });   // not all of them...
+      B.k(0, th + 0.5, 'io', { ...GZ.rest, ...GZ.woe });   // not all of them...
       roll(th + 0.95, 'whoosh:0.6'); pk = th + 1.55;
       let last = pk; left.forEach(i => { last = Math.max(last, drop(i, pk)); });
-      B.k(0, pk + 0.2, 'back', { ...PZ.rest, ...PZ.flex });
-      t = last + 1.4; up(M, t); B.k(0, t, 'lin', {}); B.k(0, t + 0.6, 'io', PZ.rest); t += 0.1 * M.length + 0.7;
+      B.k(0, pk + 0.2, 'back', { ...GZ.rest, ...GZ.flex });
+      t = last + 1.4; up(M, t); B.k(0, t, 'lin', {}); B.k(0, t + 0.6, 'io', GZ.rest); t += 0.1 * M.length + 0.7;
     } else {
-      pk = th + 0.4; B.k(0, th + 0.3, 'io', { ...PZ.rest, ...PZ.woe });
-      B.all(pk, 'out', { ...PZ.rest, ...PZ.point, v: 1 }, null, M); B.hold(pk + 1.3, M); t = pk + 1.35;   // the pins point and laugh
-      B.all(t, 'lin', {}); B.all(t + 0.3, 'io', PZ.rest); t += 0.3;
+      pk = th + 0.4; B.k(0, th + 0.3, 'io', { ...GZ.rest, ...GZ.woe });
+      B.all(pk, 'out', { ...GZ.rest, ...GZ.point, v: 1 }, null, M); B.hold(pk + 1.3, M); t = pk + 1.35;   // the pins point and laugh
+      B.all(t, 'lin', {}); B.all(t + 0.3, 'io', GZ.rest); t += 0.3;
     }
     return grpDone(B, grpEnd(B, t), { pk, noLate: true });
   } }),
   // the team photo: a random teammate is the photographer, the rest pose in two rows; one to three poses, maybe a photobomber, maybe a retake
-  grpPhoto: grpBase([4, 6], { front: 0, gen: G => {
+  grpPhoto: grpBase([4, 6], { lat: false, views: 'side', best: 'side', means: 'Team photo: everybody poses in two rows for the teammate with the camera', peak: { fh: [5, -17, 6, 'fist'], nh: [5, -17, 6, 'fist'] }, gen: G => {
     const B = grpB(G), M = B.mates, ph = M[Math.floor(G.rnd() * M.length)], posers = B.ids.filter(i => i !== ph), names = ['flex', 'sky', 'cross', 'jazz', 'point'];
     const shots = Math.min(3, 1 + (G.h >= 0.5 ? 1 : 0) + (G.rnd() < 0.5 ? 1 : 0)), bomb = B.n >= 5 && B.pick(['clean', 'bomb']) === 'bomb' ? posers[posers.length - 1] : -1, retake = B.pick(['once', 'retake']) === 'retake';
     const spots = [[0, 0], [0.3, 1.6], [0.3, -1.6], [-1.5, 0.8], [-1.5, -0.8]];
@@ -7347,20 +7686,20 @@ Object.assign(CELEB_MOVES, {
     B.pos[ph] = [4, 0]; B.face[ph] = -1;
     if (bomb >= 0) B.pos[bomb] = [1.4, 2.8];
     const front = i => B.pos[i][0] > 0 && i !== ph && i !== bomb, clicks = [];
-    B.k(ph, 0.3, 'io', { nh: [10, -19], fh: [9, -21.5], sink: 0.8, k: 0.95 });   // the camera up to his facemask
+    B.k(ph, 0.3, 'io', { nh: [8, -19, 2.5, 'grip'], fh: [8, -21, 2.5, 'grip'], sink: 0.8 });   // the camera up to his facemask
     let t = 0.45, last = '';
     const shot = () => {
       let p = last; while (p === last) p = names[Math.floor(G.rnd() * names.length)];
       last = p; B.combo.push(p);
-      posers.forEach((i, j) => { if (i !== bomb || clicks.length) B.k(i, t, 'snap', { ...PZ.rest, ...(front(i) ? PZ.kneel : null), ...PZ[p] }, j ? null : 'whoosh:0.4'); });
-      B.k(ph, t + 0.34, 'out', { k: 1 }); B.k(ph, t + 0.4, 'in', { k: 0.9 }, 'shutter'); B.k(ph, t + 0.5, 'out', { k: 0.95 });
+      posers.forEach((i, j) => { if (i !== bomb || clicks.length) B.k(i, t, 'snap', { ...GZ.rest, ...(front(i) ? GZ.kneel : null), ...GZ[i || clicks.length ? p : 'flex'] }, j ? null : 'whoosh:0.4'); });   // (the hero's first pose is always the flex)
+      B.k(ph, t + 0.34, 'out', { sink: 0.5 }); B.k(ph, t + 0.4, 'in', { sink: 1.3 }, 'shutter'); B.k(ph, t + 0.5, 'out', { sink: 0.8 });
       clicks.push(t + 0.4); B.hold(t + 0.6, posers); t += 0.78;   // (held to t + 0.6: the next pose snaps in over a real 0.18 s)
     };
     shot();
-    if (bomb >= 0) { B.mv(bomb, t - 0.3, t + 0.2, 0, -2.4); B.k(bomb, t + 0.25, 'snap', { ...PZ.jump, lift: 7, nh: [8, -22], fh: [-8, -22] }, 'whoosh'); B.k(bomb, t + 0.6, 'in', PZ.land); }   // he jumps in front of the next one
+    if (bomb >= 0) { B.mv(bomb, t - 0.3, t + 0.2, 0, -2.4); B.k(bomb, t + 0.25, 'snap', { ...GZ.jump, lift: 7, nh: GSP.upO, fh: GSP.upO }, 'whoosh'); B.k(bomb, t + 0.6, 'in', GZ.land); }   // he jumps in front of the next one
     for (let s = 1; s < shots; s++) shot();
     if (retake) {   // not happy with it: a shake of the head, a wave to squeeze in, and one more
-      B.k(ph, t, 'io', { nh: [8, -12], fh: [0, 0.5], sink: 0, k: 1, v: 0 }); B.k(ph, t + 0.2, 'io', { nh: [5, -14] }); B.k(ph, t + 0.4, 'io', { nh: [8, -12] }); B.k(ph, t + 0.55, 'io', { nh: [10, -19], fh: [9, -21.5], sink: 0.8 });
+      B.k(ph, t, 'io', { nh: [7, -11, 5, 'open'], fh: 'side', sink: 0, v: 0 }); B.k(ph, t + 0.2, 'io', { nh: [4, -14, 9, 'open'] }); B.k(ph, t + 0.4, 'io', { nh: [7, -11, 5, 'open'] }); B.k(ph, t + 0.55, 'io', { nh: [8, -19, 2.5, 'grip'], fh: [8, -21, 2.5, 'grip'], sink: 0.8 });
       posers.forEach(i => { if (i) B.mv(i, t + 0.1, t + 0.5, 0, -B.pos[i][1] * 0.25, { keep: true }); });
       t += 0.6; shot();
     }
@@ -7368,195 +7707,197 @@ Object.assign(CELEB_MOVES, {
       for (const c of clicks) { const s = q.t + (B.R[ph].sh || 0) - c; if (s > 0 && s < 0.16) { const bk = S * figK(p), u = s / 0.16; ctx.save(); ctx.translate(p.x + p.face * 7 * bk, p.y + FOOT - 33 * bk);
         ctx.fillStyle = `rgba(255,255,255,${0.9 * (1 - u)})`; ctx.beginPath(); ctx.arc(0, 0, (5 + 16 * u) * bk, 0, Math.PI * 2); ctx.fill(); celebTicks(0, 0, 10, 0, Math.PI * 1.8, 8 * bk, (14 + 22 * u) * bk, celebInk(1 - u), 2 * S / 2); ctx.restore(); } }
     };
-    B.all(t + 0.12, 'io', PZ.rest);   // (back to standing from the last pose over 0.3 s, never a snap)
+    B.all(t + 0.12, 'io', GZ.rest);   // (back to standing from the last pose over 0.3 s, never a snap)
     return grpDone(B, grpEnd(B, t + 0.22), { pk: clicks[clicks.length - 1], safe: [0.5, t], noLate: bomb >= 0 });
   } }),
   // the row boat: sat in a line, pulling together; the hero is the cox calling it or rows in the bow; steady or a sprint finish; someone may catch a crab
-  grpRowBoat: grpBase([3, 6], { front: 0, gen: G => {
+  grpRowBoat: grpBase([3, 6], { lat: false, views: 'side', best: 'side', means: 'The row boat: sat in a line, pulling the oars together', peak: { nh: [6.5, -6, 4.5] }, gen: G => {
     const B = grpB(G), M = B.mates, who = B.pick(['cox', 'bow']), tempo = B.pick(['steady', 'sprint']), crab = B.pick(['clean', 'crab']) === 'crab' ? M[Math.floor(G.rnd() * M.length)] : -1, strokes = 3 + Math.round(2 * G.h);
     M.forEach((i, j) => { B.pos[i] = [-1.35 * (j + 1), 0]; });
     if (who === 'cox') { B.pos[0] = [1.5, 0]; B.face[0] = -1; }
     const crew = who === 'cox' ? M : B.ids;
-    B.all(0.3, 'io', { ...PZ.sit, nh: [8, -6], fh: [7, -6] }, 'stomp:0.4', crew);
+    B.all(0.3, 'io', { ...GZ.sit, nh: [8, -6, 3, 'grip'], fh: [7.5, -6, 3, 'grip'] }, 'stomp:0.4', crew);
     let t = 0.55, pk = 0;
     for (let s = 0; s < strokes; s++) {
       const d = tempo === 'sprint' ? 0.62 - 0.07 * s : 0.56, last = s === strokes - 1;
-      B.all(t, 'io', { R: 0.32, nh: [10, -6], fh: [9, -6] }, null, crew);                                          // the catch
-      B.all(t + d * 0.55, 'in', i => i === crab && last ? { ...PZ.back, sink: 12.5 } : { R: -0.4, nh: [3, -8], fh: [2, -8] }, 'scrape:0.8', crew);   // the pull
+      B.all(t, 'io', { R: 0.32, nh: [10.5, -5, 3, 'grip'], fh: [10, -5, 3, 'grip'] }, null, crew);                                          // the catch
+      B.all(t + d * 0.55, 'in', i => i === crab && last ? { ...GZ.back, sink: 12.5 } : { R: -0.4, nh: [4, -6, 4.5, 'grip'], fh: [3.5, -6, 4.5, 'grip'] }, 'scrape:0.8', crew);   // the pull
       crew.forEach(i => B.mv(i, t + d * 0.3, t + d * 0.7, 0.4, 0, { walk: false, keep: true }));
-      if (who === 'cox') { B.k(0, t, 'out', { nh: [8, -16], k: 1.03 }); B.k(0, t + d * 0.55, 'in', { nh: [10, -6], k: 0.96 }); B.mv(0, t + d * 0.3, t + d * 0.7, 0.4, 0, { walk: false, keep: true }); }
+      if (who === 'cox') { B.k(0, t, 'out', { nh: [6, -15, 9, 'open'] }); B.k(0, t + d * 0.55, 'in', { nh: [10, -6, 4, 'fist'] }); B.mv(0, t + d * 0.3, t + d * 0.7, 0.4, 0, { walk: false, keep: true }); }
       pk = t + d * 0.55; t += d;
     }
-    B.hold(t + 0.2); B.all(t + 0.6, 'io', PZ.rest);
+    B.hold(t + 0.2); B.all(t + 0.6, 'io', GZ.rest);
     return grpDone(B, grpEnd(B, t + 0.65), { pk, noLate: true });
   } }),
   // dominoes: stood stiff in a line, tipped from one end; fast or slow; the last one goes down too, or wobbles and stays up
-  grpDominoes: grpBase([3, 6], { gen: G => {
+  grpDominoes: grpBase([3, 6], { lat: false, views: 'side', best: 'side', means: 'Dominoes: stood stiff in a line, tipped over one after another', peak: { fh: [0.5, 4, 5.2], nh: [0.5, 4, 5.2] }, gen: G => {
     const B = grpB(G), from = B.pick(['front', 'back']), dt = B.pick(['fast', 'slow']) === 'fast' ? 0.13 : 0.24, fin = B.pick(['all', 'last']);
     B.row(0.85);
-    const order = [...B.ids].sort((a, b) => (B.pos[a][0] - B.pos[b][0]) * (from === 'back' ? 1 : -1)), pose = from === 'back' ? PZ.face : PZ.back;
-    B.all(0.25, 'io', PZ.stiff);
+    const order = [...B.ids].sort((a, b) => (B.pos[a][0] - B.pos[b][0]) * (from === 'back' ? 1 : -1)), pose = from === 'back' ? GZ.face : GZ.back;
+    B.all(0.25, 'io', GZ.stiff);
     let t = 0.6;
     order.forEach((i, j) => {
       const lastOne = j === order.length - 1;
-      if (lastOne && fin === 'last') { B.k(i, t, 'io', { R: 0.2 }); B.k(i, t + 0.25, 'io', { R: -0.16 }); B.k(i, t + 0.5, 'io', { R: 0.1 }); B.k(i, t + 0.8, 'back', { ...PZ.rest, ...PZ.flex }); t += 0.9; }
+      if (lastOne && fin === 'last') { B.k(i, t, 'io', { R: 0.2 }); B.k(i, t + 0.25, 'io', { R: -0.16 }); B.k(i, t + 0.5, 'io', { R: 0.1 }); B.k(i, t + 0.8, 'back', { ...GZ.rest, ...GZ.flex }); t += 0.9; }
       else { B.k(i, t - 0.02, 'lin', {}); B.k(i, t + 0.16, 'in', pose, 'stomp:0.6'); t += lastOne ? 0.3 : dt; }
     });
-    B.hold(t + 0.3); B.all(t + 0.7, 'io', PZ.rest);
+    B.hold(t + 0.3); B.all(t + 0.7, 'io', GZ.rest);
     return grpDone(B, grpEnd(B, t + 0.75), { pk: t - 0.1, flavor: false });
   } }),
   // leapfrog: a line of men bent over and one vaulting them: the hero, or the fastest teammate; he sticks the last one or trips over it
-  grpLeapfrog: grpBase([3, 5], { sort: 'fast', gen: G => {
+  grpLeapfrog: grpBase([3, 5], { lat: false, views: 'side', best: 'side', means: 'Leapfrog: one man vaults down a line of bent-over teammates', peak: { fh: [6, 3, 4], nh: [6, 3, 4] }, sort: 'fast', gen: G => {
     const B = grpB(G), L = B.pick(['hero', 'mate']) === 'hero' ? 0 : 1, frogs = B.ids.filter(i => i !== L), fin = B.pick(['stick', 'trip']);
     B.pos[L] = [0, 0]; frogs.forEach((i, j) => { B.pos[i] = [1.5 * (j + 1) + 0.75, 0]; });
-    B.all(0.3, 'io', PZ.low, null, frogs);
+    B.all(0.3, 'io', GZ.low, null, frogs);
     B.mv(L, 0.3, 0.6, 0.75, 0);
     let t = 0.62;
     frogs.forEach((f, j) => {
       const trip = fin === 'trip' && j === frogs.length - 1;
-      B.k(L, t, 'out', { ...PZ.rest, ...PZ.crouch, nh: [7, 1], fh: [6, 1] }); B.mv(L, t + 0.04, t + 0.34, 1.5, 0, { walk: false });
-      B.k(L, t + 0.17, 'snap', { k: 1.12, sink: 0, lift: 11, R: 0.1, l0: [-6, 0.5, 0.2], l1: [6, -0.5, 0.2], nh: [6, 5], fh: [5, 5] }, 'slap:0.5');   // hands on his back, legs wide
-      B.k(L, t + 0.34, 'in', trip ? PZ.face : { ...PZ.land, R: 0 }, trip ? ['stomp:0.9', 'scrape'] : 'stomp:0.4');
+      B.k(L, t, 'out', { ...GZ.rest, ...GZ.crouch, nh: [6, 1, 4, 'open'], fh: [6, 1, 4, 'open'] }); B.mv(L, t + 0.04, t + 0.34, 1.5, 0, { walk: false });
+      B.k(L, t + 0.17, 'snap', { sink: 0, lift: 11, R: 0.1, l0: [-6, 0.5, 0.2], l1: [6, -0.5, 0.2], nh: [7, 4.5, 3, 'open'], fh: [7, 4.5, 3, 'open'] }, 'slap:0.5');   // hands on his back, legs wide
+      B.k(L, t + 0.34, 'in', trip ? GZ.face : { ...GZ.land, R: 0 }, trip ? ['stomp:0.9', 'scrape'] : 'stomp:0.4');
       B.k(f, t + 0.17, 'in', { sink: 3.8 }); B.k(f, t + 0.3, 'out', { sink: 3.2 });   // (he gives under the push)
       t += 0.42;
     });
-    if (fin === 'stick') B.k(L, t + 0.1, 'back', { ...PZ.rest, ...PZ.up });
-    else B.all(t + 0.1, 'out', { ...PZ.rest, ...PZ.point, v: 1 }, null, frogs);   // they point and laugh
-    B.hold(t + 0.6); B.all(t + 0.9, 'io', PZ.rest);
+    if (fin === 'stick') B.k(L, t + 0.1, 'back', { ...GZ.rest, ...GZ.up });
+    else B.all(t + 0.1, 'out', { ...GZ.rest, ...GZ.point, v: 1 }, null, frogs);   // they point and laugh
+    B.hold(t + 0.6); B.all(t + 0.9, 'io', GZ.rest);
     return grpDone(B, t + 0.95, { pk: t - 0.08, flavor: false });
   } }),
   // tug of war: two sides on a rope, heaving; one side wins and the other is dragged onto its face, or the rope snaps and everybody goes over backward
-  grpTugWar: grpBase([4, 6], { front: 0, sort: 'heavy', gen: G => {
+  grpTugWar: grpBase([4, 6], { lat: false, views: 'side', best: 'side', means: 'Tug of war: two sides heave on a rope until one goes down', peak: { nh: [8.5, -3, 1], fh: [6.5, -3, 1] }, sort: 'heavy', gen: G => {
     const B = grpB(G), res = B.pick(['near', 'far', 'snap']), heaves = 2 + Math.round(2 * G.h), A = B.ids.filter(i => i % 2 === 0), Z = B.ids.filter(i => i % 2 === 1);
     A.forEach((i, j) => { B.pos[i] = [-0.7 - 0.95 * j, 0]; }); Z.forEach((i, j) => { B.pos[i] = [0.7 + 0.95 * j, 0]; B.face[i] = -1; });
-    const lean = { R: -0.38, nh: [8, -7], fh: [7, -8], ...CLG.stag, sink: 1 };
+    const lean = { R: -0.38, nh: [8.5, -3, 1, 'grip'], fh: [6.5, -3, 1, 'grip'], ...CLG.stag, sink: 1 };
     B.all(0.3, 'io', lean, 'scrape:0.6');
     let t = 0.55;
     for (let s = 0; s < heaves; s++) {
       const d = (s % 2 ? 1 : -1) * 0.3;
-      B.all(t, 'in', { k: 0.92, R: -0.46 }); B.all(t + 0.22, 'out', { k: 1, R: -0.36 });
+      B.all(t, 'in', { sink: 1.8, R: -0.46 }); B.all(t + 0.22, 'out', { sink: 1, R: -0.36 });
       B.ids.forEach(i => B.mv(i, t, t + 0.3, d, 0, { walk: false, keep: true })); t += 0.5;
     }
     const tR = t;
-    if (res === 'snap') B.all(tR, 'in', PZ.back, ['snap', 'stomp']);
+    if (res === 'snap') B.all(tR, 'in', GZ.back, ['snap', 'stomp']);
     else { const win = res === 'near' ? A : Z, lose = res === 'near' ? Z : A, s = res === 'near' ? -1 : 1;
-      B.all(tR, 'in', PZ.back, 'stomp', win); B.all(tR + 0.1, 'in', PZ.face, 'stomp:0.8', lose); lose.forEach(i => B.mv(i, tR - 0.1, tR + 0.3, 1.3 * s, 0, { walk: false, keep: true }));
-      B.all(tR + 0.7, 'snap', { ...PZ.rest, ...PZ.jump, lift: 5 }, null, win); B.all(tR + 0.95, 'in', PZ.land, null, win); }
+      B.all(tR, 'in', GZ.back, 'stomp', win); B.all(tR + 0.1, 'in', GZ.face, 'stomp:0.8', lose); lose.forEach(i => B.mv(i, tR - 0.1, tR + 0.3, 1.3 * s, 0, { walk: false, keep: true }));
+      B.all(tR + 0.55, 'io', GZ.rest, null, win); B.all(tR + 0.8, 'snap', { ...GZ.rest, ...GZ.jump, lift: 5 }, null, win); B.all(tR + 1.05, 'in', GZ.land, null, win); }
     B.R[0].after = (p, q) => {   // the rope (until it is let go of)
       if (q.t < 0.3 || q.t > tR + 0.05) return;
       const bk = S * figK(p), y = p.y + FOOT - 17 * bk, x0 = p.x - p.face * (0.95 * (A.length - 1) + 0.3) * YD, x1 = p.x + p.face * (1.4 + 0.95 * (Z.length - 1) + 0.3) * YD;
       ctx.strokeStyle = '#c9a66b'; ctx.lineWidth = 2.2 * S / 2; ctx.lineCap = 'round'; ctx.beginPath(); ctx.moveTo(x0, y); ctx.lineTo(x1, y); ctx.stroke();
     };
-    B.hold(tR + 1.2); B.all(tR + 1.5, 'io', PZ.rest);
+    B.hold(tR + 1.2); B.all(tR + 1.5, 'io', GZ.rest);
     return grpDone(B, tR + 1.55, { pk: tR, flavor: false });
   } }),
-  // the mosh: packed in tight, three crouched bounces, then everyone up at once; a spin in the air or not; they scatter or come down in a heap
-  grpMosh: grpBase([3, 6], { front: 0, reach: 6, gen: G => {
-    const B = grpB(G), M = B.mates, spin = B.pick(['straight', 'spin']) === 'spin', land = B.pick(['scatter', 'heap', 'stick']);
+  // the mosh: packed in tight, three crouched bounces, then everyone up at once; knees tucked in the air or not; they scatter or come down in a heap
+  grpMosh: grpBase([3, 6], { lat: false, views: 'side', best: 'side', means: 'The mosh pit: packed in tight, bouncing, then everybody up at once', peak: { fh: [2, -25.5, 8.5, 'fist'], nh: [2, -25.5, 8.5, 'fist'] }, reach: 6, gen: G => {
+    const B = grpB(G), M = B.mates, tuck = B.pick(['straight', 'tuck']) === 'tuck', land = B.pick(['scatter', 'heap', 'stick']);
     B.ring(1.25, G.rnd() * 6.28); B.toHero();
-    if (spin) for (const R of B.R) R.fx0 = celebSpinFx;
-    let t = 0.3;
-    for (let b = 0; b < 3; b++) { B.all(t, 'in', { ...PZ.crouch, nh: [4, -12], fh: [-3, -12] }, 'stomp:0.7'); B.all(t + 0.16, 'out', { k: 1.04, sink: 0.6, lift: 2.5 }); t += 0.32; }
-    B.all(t, 'in', { ...PZ.crouch, lift: 0, sink: 3, k: 0.78 });
-    B.all(t + 0.18, 'snap', i => ({ ...PZ.jump, lift: i ? 12 : 16, u: 0 }), ['whoosh', 'pop:0.5']); B.all(t + 0.42, 'lin', spin ? { u: 1 } : {});
+        let t = 0.3;
+    for (let b = 0; b < 3; b++) { B.all(t, 'in', { ...GZ.crouch, sink: 2, nh: [4, -13, 7, 'fist'], fh: [4, -13, 7, 'fist'] }, 'stomp:0.7'); B.all(t + 0.16, 'out', { sink: 0.6, lift: 2.5 }); t += 0.32; }
+    B.all(t, 'in', { ...GZ.crouch, nh: [5, -10, 6, 'fist'], fh: [5, -10, 6, 'fist'], lift: 0, sink: 3.5 });
+    B.all(t + 0.18, 'snap', i => ({ ...GZ.jump, lift: i ? 12 : 16, ...(tuck ? CLG.crouch : null) }), ['whoosh', 'pop:0.5']); B.all(t + 0.42, 'lin', {});
     const pk = t + 0.18, tl = t + 0.58;
-    if (land === 'heap') { M.forEach(i => { const p = B.cur(i); B.mv(i, t + 0.2, tl, -p[0] * 0.6, -p[1] * 0.6, { walk: false }); }); B.all(tl, 'in', i => (i % 2 ? PZ.back : PZ.face), 'stomp'); B.hold(tl + 0.6); B.all(tl + 0.95, 'io', PZ.rest); t = tl + 1; }
-    else { B.all(tl, 'in', PZ.land, 'stomp:0.7'); B.all(tl + 0.2, 'io', { ...PZ.rest, ...PZ.up });
+    if (land === 'heap') { M.forEach(i => { const p = B.cur(i); B.mv(i, t + 0.2, tl, -p[0] * 0.6, -p[1] * 0.6, { walk: false }); }); B.all(tl, 'in', i => (i % 2 ? GZ.back : GZ.face), 'stomp'); B.hold(tl + 0.6); B.all(tl + 0.95, 'io', GZ.rest); t = tl + 1; }
+    else { B.all(tl, 'in', GZ.land, 'stomp:0.7'); B.all(tl + 0.2, 'io', { ...GZ.rest, ...GZ.up });
       if (land === 'scatter') M.forEach(i => { const p = B.cur(i), d = Math.hypot(p[0], p[1]) || 1; B.mv(i, tl + 0.1, tl + 0.7, p[0] / d * 2.8, p[1] / d * 2.8); });
       B.hold(tl + 0.8); t = tl + 0.85; }
     return grpDone(B, t, { pk, safe: [0.3, 1.2] });
   } }),
   // the cannon: the two heaviest men are the barrel and fire the hero up the field; superman or a tucked cannonball; he slides in, rolls out, or is caught
-  grpCannon: grpBase([3, 6], { sort: 'heavy', gen: G => {
+  grpCannon: grpBase([3, 6], { lat: false, views: 'side', best: 'side', means: 'The human cannon: two big men fire the hero up the field', peak: { fh: [4.5, 3.5, 5.5], nh: [4.5, 3.5, 5.5] }, sort: 'heavy', gen: G => {
     const B = grpB(G), M = B.mates, rest = M.slice(2), fly = B.pick(['superman', 'cannonball']), land = rest.length && B.pick(['own', 'caught']) === 'caught' ? 'caught' : B.pick(['slide', 'roll']);
     B.pos[0] = [-1.5, 0]; B.pos[M[0]] = [0.2, -0.6]; B.pos[M[1]] = [0.2, 0.6];
     rest.forEach((i, j) => { B.pos[i] = land === 'caught' ? [5.4, (j - (rest.length - 1) / 2) * 1.1] : [-0.6, (j % 2 ? -1 : 1) * (2 + 0.6 * j)]; if (land === 'caught') B.face[i] = -1; });
     const gun = M.slice(0, 2);
-    B.all(0.3, 'io', PZ.low, null, gun);                                                       // the barrel: bent, hands cupped
-    B.mv(0, 0.3, 0.75, 1.5, 0); B.k(0, 0.8, 'out', { ...PZ.rest, ...PZ.crouch, lift: 2.5 }, 'stomp:0.4');   // he runs up and steps into their hands
-    if (land !== 'caught') B.all(0.7, 'io', { nh: [-1, -19.5], fh: [-6, -24], sink: 1 }, null, rest);          // (the others cover their ears)
-    else B.all(0.9, 'io', { nh: [9, -12], fh: [8, -14], sink: 1 }, null, rest);
-    B.all(1.0, 'snap', { k: 1.2, sink: 0, R: -0.1, nh: [8, -26], fh: [6, -26], ...CLG.stand }, 'boom:0.6', gun);   // fire
-    B.all(1.5, 'io', { ...PZ.rest, ...PZ.sky }, null, gun);
+    B.all(0.3, 'io', GZ.low, null, gun);                                                       // the barrel: bent, hands cupped
+    B.mv(0, 0.3, 0.75, 1.5, 0); B.k(0, 0.8, 'out', { ...GZ.rest, ...GZ.crouch, lift: 2.5 }, 'stomp:0.4');   // he runs up and steps into their hands
+    if (land !== 'caught') B.all(0.7, 'io', { nh: 'ear', fh: 'ear', ew: 1, sink: 1 }, null, rest);          // (the others cover their ears)
+    else B.all(0.9, 'io', { nh: [9, -12, 4, 'open'], fh: [9, -13, 4, 'open'], sink: 1 }, null, rest);
+    B.all(1.0, 'snap', { sink: 0, R: -0.1, nh: GSP.up, fh: GSP.up, ...CLG.stand }, 'boom:0.6', gun);   // fire
+    B.all(1.5, 'io', { ...GZ.rest, ...GZ.sky }, null, gun);
     B.mv(0, 1.0, 1.7, 4.2, 0, { walk: false });
-    B.k(0, 1.0, 'snap', fly === 'superman' ? { k: 1.15, sink: 0, lift: 13, rot: 1.35, nh: [10, -24], fh: [8, -24], al: 1.2, ...CLG.stand } : { k: 0.8, sink: 0, lift: 13, ...CLG.crouch, nh: [5, 2], fh: [3, 2] }, 'whoosh');
+    B.k(0, 1.0, 'snap', fly === 'superman' ? { sink: 0, lift: 13, rot: 1.35, nh: GSP.up, fh: GSP.up, ...CLG.stand } : { sink: 0, lift: 13, ...CLG.crouch, nh: [6, 3, 3, 'grip'], fh: [6, 3, 3, 'grip'] }, 'whoosh');
     B.k(0, 1.35, 'out', { lift: 18, ...(fly === 'cannonball' ? { rot: Math.PI } : null) });
-    if (land === 'slide') { B.k(0, 1.7, 'in', { ...PZ.face, rot: fly === 'cannonball' ? Math.PI * 2.5 : Math.PI / 2 }, ['stomp', 'scrape:1.3']); B.mv(0, 1.7, 2.1, 1.2, 0, { walk: false }); B.hold(2.3, [0]); }
-    else if (land === 'roll') { B.k(0, 1.7, 'in', { ...PZ.land, rot: Math.PI * 2 }, 'stomp'); B.k(0, 1.95, 'back', { ...PZ.rest, rot: Math.PI * 2, ...PZ.flex }); B.hold(2.3, [0]); }
-    else { B.k(0, 1.7, 'in', { ...PZ.land, rot: Math.PI * 2, lift: 5 }, 'hit'); B.all(1.7, 'in', { ...PZ.rest, ...PZ.hug, k: 0.9 }, null, rest); B.k(0, 2.0, 'io', { lift: 6, ...PZ.up }); B.hold(2.3, [0, ...rest]); }
-    B.all(2.5, 'io', i => ({ ...PZ.rest, rot: i || (land === 'slide' && fly === 'superman') ? 0 : Math.PI * 2 }));   // (a finished turn stays finished)
+    if (land === 'slide') { B.k(0, 1.7, 'in', { ...GZ.face, rot: fly === 'cannonball' ? Math.PI * 2.5 : Math.PI / 2 }, ['stomp', 'scrape:1.3']); B.mv(0, 1.7, 2.1, 1.2, 0, { walk: false }); B.hold(2.3, [0]); }
+    else if (land === 'roll') { B.k(0, 1.7, 'in', { ...GZ.land, rot: Math.PI * 2 }, 'stomp'); B.k(0, 1.95, 'back', { ...GZ.rest, rot: Math.PI * 2, ...GZ.flex }); B.hold(2.3, [0]); }
+    else { B.k(0, 1.7, 'in', { ...GZ.land, rot: Math.PI * 2, lift: 5 }, 'hit'); B.all(1.7, 'in', { ...GZ.rest, ...GZ.hug, k: 0.9 }, null, rest); B.k(0, 2.0, 'io', { lift: 6, ...GZ.up }); B.hold(2.3, [0, ...rest]); }
+    B.all(2.5, 'io', i => ({ ...GZ.rest, rot: i || (land === 'slide' && fly === 'superman') ? 0 : Math.PI * 2 }));   // (a finished turn stays finished)
     return grpDone(B, 2.55, { pk: 1.0, flavor: land !== 'caught', noLate: true });
   } }),
   // the relay: the ball is the baton, handed down a line of runners (the fastest men); a clean run or a dropped exchange; a lean at the tape or arms wide
-  grpRelay: grpBase([3, 5], { front: 0.5, sort: 'fast', gen: G => {
+  grpRelay: grpBase([3, 5], { lat: false, views: 'side', best: 'side', means: 'The relay: the ball is the baton, handed down a line of sprinters', peak: { nh: [6, -6, 4, 'grip'] }, sort: 'fast', gen: G => {
     const B = grpB(G), gap = B.pick(['short', 'long']) === 'short' ? 2.6 : 3.4, drop = B.pick(['clean', 'drop']) === 'drop' ? 1 : -1, fin = B.pick(['lean', 'arms']), W = [[0, 'n']];
     B.ids.forEach(i => { B.pos[i] = [gap * i, 0]; });
-    B.all(0.3, 'io', { R: 0.2, ...CLG.stag, nh: [-6, -6], fh: [4, -2] }, null, B.mates);   // waiting, a hand back for it
+    B.all(0.3, 'io', { R: 0.2, ...CLG.stag, nh: [-7, -1, 6, 'open'], fh: [4, -2, 6, 'fist'] }, null, B.mates);   // waiting, a hand back for it
     let t = 0.4;
     B.ids.forEach((i, j) => {   // (the ball's fixed spots are measured from where the hero lets go of it: the second runner's mark)
       const lastOne = j === B.n - 1, d = lastOne ? gap * 0.9 : gap, T = d / 6.2, x0 = gap * (j - 1);
-      if (j && j === drop + 1) { W.push([t + 0.12, [x0, 0.3, 0]], [t + 0.4, [x0, 0, 13]]); B.k(i, t + 0.15, 'in', { ...PZ.low }); B.k(i, t + 0.4, 'out', { ...PZ.rest }); t += 0.4; }   // dropped: he has to pick it up
-      B.k(i, t, 'io', { ...PZ.rest, R: 0.18, nh: [5, -6] }, j ? 'slap:0.6' : null); B.mv(i, t, t + T, d, 0);
-      if (!lastOne) B.k(i, t + T + 0.1, 'io', { ...PZ.rest, R: 0.45, sink: 1.2, nh: [4.5, 7.5], fh: [1.5, 7] });   // done: hands on his knees
+      if (j && j === drop + 1) { W.push([t + 0.12, [x0, 0.3, 0]], [t + 0.4, [x0, 0, 13]]); B.k(i, t + 0.15, 'in', { ...GZ.low }); B.k(i, t + 0.4, 'out', { ...GZ.rest }); t += 0.4; }   // dropped: he has to pick it up
+      B.k(i, t, 'io', { ...GZ.rest, R: 0.18, nh: [6, -6, 4, 'grip'] }, j ? 'slap:0.6' : null); B.mv(i, t, t + T, d, 0);
+      if (!lastOne) B.k(i, t + T + 0.1, 'io', { ...GZ.rest, R: 0.45, sink: 1.2, nh: [3, 3.5, 4.5, 'open'], fh: [3, 3.5, 4.5, 'open'] });   // done: hands on his knees
       t += T;
       W.push(j ? [t, [x0 + d, 0, 13]] : [t, 'h']);
     });
     W.push([t + 0.4, [gap * (B.n - 2) + gap * 0.9 + 0.8, 0.3, 0]]);
     B.R[0].ball = (tt, q, mv, c) => celebWayBall(tt, mv, c, W);
-    B.k(B.n - 1, t, 'snap', fin === 'lean' ? { ...PZ.rest, R: 0.5, nh: [-6, -4], fh: [-8, -6], hd: 0.2 } : { ...PZ.rest, ...PZ.up, R: -0.1 }, 'pop:0.5');
+    B.k(B.n - 1, t, 'snap', fin === 'lean' ? { ...GZ.rest, R: 0.5, nh: [-6, -2, 6, 'open'], fh: [-7, -3, 6, 'open'], hd: 0.2 } : { ...GZ.rest, ...GZ.up, R: -0.1 }, 'pop:0.5');
     B.hold(t + 0.6);
     return grpDone(B, t + 0.65, { pk: t, flavor: false });
   } }),
   // statues: frozen in poses of their own; the hero pokes one or checks his watch, then snaps his fingers (once, or twice with a new pose between) and they come alive
-  grpStatue: grpBase([3, 6], { front: 0, gen: G => {
+  grpStatue: grpBase([3, 6], { lat: false, views: 'side', best: 'side', means: 'Statues: frozen in poses until he snaps his fingers and they come alive', peak: { nh: [5, -22, 6, 'fist'] }, gen: G => {
     const B = grpB(G), M = B.mates, act = B.pick(['inspect', 'watch']), snaps = B.pick([1, 2]), names = ['flex', 'sky', 'cross', 'bow', 'low', 'stork', 'lean'];
-    const ps = { ...HS_POSES, bow: PZ.bow }, pose = (i, k) => ({ ...PZ.rest, ...ps[names[Math.floor(celebHash(G.sd, i, k) * names.length)]] });
+    const ps = GZ, pose = (i, k) => ({ ...GZ.rest, ...ps[names[Math.floor(celebHash(G.sd, i, k) * names.length)]] });
     B.arc(2.4, 2.2); B.toHero();
     B.all(0.35, 'snap', i => pose(i, 3), 'snap', M);
-    if (act === 'inspect') { const a = M[0], p = B.pos[a]; B.mv(0, 0.6, 1.0, p[0] * 0.55, p[1] * 0.55); B.k(0, 1.1, 'io', { R: 0.2, hd: 0.15 }); B.k(0, 1.3, 'in', { nh: [11, -10] }, 'slap:0.4');
-      B.k(a, 1.3, 'lin', {}); B.k(a, 1.42, 'io', { R: 0.12 }); B.k(a, 1.58, 'io', { R: -0.1 }); B.k(a, 1.74, 'io', { R: 0 }); B.k(0, 1.6, 'io', { ...PZ.rest }); B.mv(0, 1.6, 1.95, -p[0] * 0.55, -p[1] * 0.55, { keep: true }); }
-    else { B.k(0, 0.7, 'io', { nh: [5, -12], hd: 0.3 }); B.k(0, 1.1, 'in', { l1: [5, -0.5, 0.1] }, 'slap:0.3'); B.k(0, 1.3, 'out', { ...CLG.stand }); B.k(0, 1.5, 'in', { l1: [5, -0.5, 0.1] }, 'slap:0.3'); B.k(0, 1.7, 'out', { ...CLG.stand, hd: 0 }); }
+    if (act === 'inspect') { const a = M[0], p = B.pos[a]; B.mv(0, 0.6, 1.0, p[0] * 0.55, p[1] * 0.55); B.k(0, 1.1, 'io', { R: 0.2, hd: 0.15 }); B.k(0, 1.3, 'in', { nh: [12, -10, 4, 'point'] }, 'slap:0.4');
+      B.k(a, 1.3, 'lin', {}); B.k(a, 1.42, 'io', { R: 0.12 }); B.k(a, 1.58, 'io', { R: -0.1 }); B.k(a, 1.74, 'io', { R: 0 }); B.k(0, 1.6, 'io', { ...GZ.rest }); B.mv(0, 1.6, 1.95, -p[0] * 0.55, -p[1] * 0.55, { keep: true }); }
+    else { B.k(0, 0.7, 'io', { nh: [6, -9, 1, 'fist'], hd: 0.3 }); B.k(0, 1.1, 'in', { l1: [5, -0.5, 0.1] }, 'slap:0.3'); B.k(0, 1.3, 'out', { ...CLG.stand }); B.k(0, 1.5, 'in', { l1: [5, -0.5, 0.1] }, 'slap:0.3'); B.k(0, 1.7, 'out', { ...CLG.stand, hd: 0 }); }
     let t = 2.05;
-    const snap = () => { B.k(0, t - 0.15, 'out', { ...PZ.rest, nh: [6, -20] }); B.k(0, t, 'snap', { nh: [7, -23] }, 'snap'); };
+    const snap = () => { B.k(0, t - 0.15, 'out', { ...GZ.rest, nh: [5, -19, 6, 'two'] }); B.k(0, t, 'snap', { nh: [5, -22, 6, 'fist'] }, 'snap'); };
     snap();
     if (snaps === 2) { B.all(t - 0.02, 'lin', {}, null, M); B.all(t + 0.1, 'snap', i => pose(i, 4), 'whoosh:0.4', M); t += 0.7; snap(); }
-    B.all(t - 0.02, 'lin', {}, null, M); B.all(t + 0.14, 'snap', { ...PZ.rest, ...PZ.jump, lift: 6 }, 'pop:0.5', M); B.all(t + 0.4, 'in', PZ.land, null, M); B.all(t + 0.55, 'io', PZ.rest);
+    B.all(t - 0.02, 'lin', {}, null, M); B.all(t + 0.14, 'snap', { ...GZ.rest, ...GZ.jump, lift: 6 }, 'pop:0.5', M); B.all(t + 0.4, 'in', GZ.land, null, M); B.all(t + 0.55, 'io', GZ.rest);
     return grpDone(B, grpEnd(B, t + 0.55), { pk: t, safe: [0.5, 2] });
   } }),
   // the spotlight: they kneel round him with jazz hands (or a wave of arms), and he takes his bows; a twirl first or not
-  grpSpotlight: grpBase([3, 6], { front: 0, gen: G => {
+  grpSpotlight: grpBase([3, 6], { lat: false, views: 'side', best: 'side', means: 'The spotlight: jazz hands all round him while he takes his bows', peak: { fh: [2, 0, 6], nh: [5, -2, 4] }, gen: G => {
     const B = grpB(G), M = B.mates, style = B.pick(['jazz', 'wave']), tw = B.pick(['plain', 'twirl']) === 'twirl', bows = 1 + Math.round(2 * G.h);
     B.arc(3.1, 2.9); B.toHero();
     for (const i of M) B.R[i].fx0 = (q, t) => { if (q.u) { const s = Math.sin(t * 22) * q.u; q.nh[0] += 1.2 * s; q.fh[0] -= 1.2 * s; } };   // shimmering hands
-    if (style === 'jazz') B.all(0.35, 'out', { ...PZ.kneel, ...PZ.jazz, u: 1 }, 'whoosh:0.5', M);
-    else { const tEnd = (tw ? 1.0 : 0.5) + 0.8 * bows; B.all(0.35, 'out', { ...PZ.kneel }, null, M); M.forEach((i, j) => { for (let w = 0; w < 3; w++) { const t = 0.5 + j * 0.12 + w * 0.8; if (t + 0.35 > tEnd) break; B.k(i, t, 'io', { ...PZ.up, k: 1 }); B.k(i, t + 0.35, 'io', { nh: [6, 0], fh: [-5, 0] }); } }); }   // (only the waves that end before the hero's last bow: none left hanging into the cast's exit)
+    if (style === 'jazz') B.all(0.35, 'out', { ...GZ.kneel, ...GZ.jazz, u: 1 }, 'whoosh:0.5', M);
+    else { const tEnd = (tw ? 1.0 : 0.5) + 0.8 * bows; B.all(0.35, 'out', { ...GZ.kneel }, null, M); M.forEach((i, j) => { for (let w = 0; w < 3; w++) { const t = 0.5 + j * 0.12 + w * 0.8; if (t + 0.35 > tEnd) break; B.k(i, t, 'io', { ...GZ.up, fsh: 'open', nsh: 'open' }); B.k(i, t + 0.35, 'io', { nh: [4, 0, 7, 'open'], fh: [4, 0, 7, 'open'] }); } }); }   // (only the waves that end before the hero's last bow: none left hanging into the cast's exit)
     let t = 0.5;
-    if (tw) { B.R[0].fx0 = celebSpinFx; B.k(0, 0.45, 'io', { u: 0, nh: [8, -14], fh: [-7, -14] }); B.k(0, 0.9, 'io', { u: 1 }, 'whoosh'); t = 1.0; }
+    if (tw) { B.R[0].fx0 = grpSpinFx; B.k(0, 0.45, 'io', { u: 0, nh: 'hip', fh: 'hip', ew: 1 }); B.k(0, 0.9, 'io', { u: 1 }, 'whoosh'); t = 1.0; }
     const pk = t + 0.25;
-    for (let b = 0; b < bows; b++) { B.k(0, t + 0.25, 'io', { ...PZ.rest, ...PZ.bow }, 'pop:0.35'); B.k(0, t + 0.5, 'lin', {}); B.k(0, t + 0.75, 'io', { ...PZ.rest, nh: [9, -12], fh: [-8, -12] }); t += 0.8; }
-    B.all(t + 0.1, 'io', PZ.rest);
+    for (let b = 0; b < bows; b++) { B.k(0, t + 0.25, 'io', { ...GZ.rest, ...GZ.bow }, 'pop:0.35'); B.k(0, t + 0.5, 'lin', {}); B.k(0, t + 0.75, 'io', { ...GZ.rest, nh: [4, -8, 13, 'open'], fh: [4, -8, 13, 'open'] }); t += 0.8; }
+    B.all(t + 0.1, 'io', GZ.rest);
     return grpDone(B, grpEnd(B, t + 0.15), { pk, safe: [0.5, t] });
   } }),
   // the line dance: an 8-count in a row, four seeded steps (never the same one twice running), a pose on the last beat
-  dnLineDance: grpBase([3, 6], { tag: ['N', 'dance'], gen: G => {
-    const B = grpB(G), bt = 0.34, names = ['side', 'heel', 'kick', 'turn', 'slap', 'stomp', 'shimmy'];
+  dnLineDance: grpBase([3, 6], { tag: ['N', 'dance'], lat: false, views: 'front', best: 'front', means: 'Everybody in a row, in step, then one finger to the sky',
+    peak: { nh: [1.5, -26, 8.5, 'point'] }, gen: G => {   // (front only: the row runs across the screen, every man facing us)
+    const B = grpB(G), bt = 0.34, names = ['side', 'heel', 'kick', 'turn', 'slap', 'stomp', 'shimmy'], K = (h, o) => celebKey(0, 'io', h, o)[2], { nh: _n, fh: _f, ...RZ } = PZ.rest;   // (RZ: standing, hands left to the key)
     B.row(1.35);
     for (const R of B.R) R.fx0 = (q, t) => { celebSpinFx(q); if (q.v) q.lift += 1.3 * Math.abs(Math.sin(t * 15)) * q.v; };
     let t = 0.4, last = '', u = 0, sd = 1;
     for (let c = 0; c < 4; c++) {
       let s = last; while (s === last) s = names[Math.floor(G.rnd() * names.length)];
       last = s; B.combo.push(s);
-      const t2 = t + bt, back = { ...PZ.rest, u };
-      if (s === 'side') { B.ids.forEach(i => B.mv(i, t - 0.1, t + 0.15, 0.55 * sd, 0, { keep: true })); sd = -sd; B.all(t, 'io', { ...CLG.wide, u }); B.all(t2, 'in', { ...PZ.rest, u, nh: [6, -12], fh: [5, -12] }, 'clap'); }
-      else if (s === 'heel') { B.all(t, 'in', { l1: [6.5, -0.75, 0.1], nh: [4.5, -1], fh: [-4, -1] }, 'slap:0.4'); B.all(t2, 'io', back); }
-      else if (s === 'kick') { B.all(t, 'snap', { l1: [5, -1.2, 0.1], lift: 1.5, nh: [-4, -8], fh: [6, -8] }, 'whoosh:0.4'); B.all(t2, 'in', back, 'stomp:0.4'); }
-      else if (s === 'turn') { u += 0.5; B.all(t, 'io', { u: u - 0.25, k: 0.95 }, 'scrape:0.6'); B.all(t2, 'io', { ...PZ.rest, u }, 'stomp:0.4'); }
-      else if (s === 'slap') { B.all(t, 'in', { nh: [3, 3], fh: [0, 3], sink: 0.9, k: 0.94 }, 'slap'); B.all(t2, 'out', back); }
-      else if (s === 'stomp') { B.all(t, 'in', { sink: 1.3, k: 0.9, l1: [3.5, -0.5, 0.9] }, 'stomp:0.7'); B.all(t2, 'in', { ...back, sink: 1 }, 'stomp:0.7'); }
-      else { B.all(t, 'io', { nh: [8, -12], fh: [-7, -12], v: 1, u }); B.all(t2, 'io', { nh: [8, -12], fh: [-7, -12], v: 1 }); }
+      const t2 = t + bt, back = K('rest', { ...RZ, u });
+      if (s === 'side') { B.ids.forEach(i => B.mv(i, t - 0.1, t + 0.15, 0.55 * sd, 0, { keep: true })); sd = -sd; B.all(t, 'io', { ...CLG.wide, u }); B.all(t2, 'in', K({ nh: DN_SP.clap, fh: DN_SP.clap }, { ...RZ, u }), 'clap'); }
+      else if (s === 'heel') { B.all(t, 'in', K({ nh: 'hip', fh: 'hip' }, { ew: 1, l1: [3.5, -0.75, 0.1] }), 'slap:0.4'); B.all(t2, 'io', back); }
+      else if (s === 'kick') { B.all(t, 'snap', K({ nh: DN_SP.chB, fh: DN_SP.chF }, { l1: [3.5, -1.2, 0.1], lift: 1.5 }), 'whoosh:0.4'); B.all(t2, 'in', back, 'stomp:0.4'); }
+      else if (s === 'turn') { u += 1; B.all(t, 'io', { u: u - 0.5, k: 0.96 }, 'scrape:0.6');   // (a full turn: the row faces us again)
+      B.all(t2, 'io', { ...back, u }, 'stomp:0.4'); }
+      else if (s === 'slap') { B.all(t, 'in', K({ nh: DN_SP.thigh, fh: DN_SP.thigh }, { sink: 1.6, R: 0.15 }), 'slap'); B.all(t2, 'out', back); }
+      else if (s === 'stomp') { B.all(t, 'in', { sink: 1.3, l1: [3.5, -0.5, 0.9] }, 'stomp:0.7'); B.all(t2, 'in', { ...back, sink: 1 }, 'stomp:0.7'); }
+      else { B.all(t, 'io', K({ nh: DN_SP.shim, fh: DN_SP.shim }, { ew: 0.7, v: 1, u })); B.all(t2, 'io', { v: 1 }); }
       t += 2 * bt;
     }
-    B.all(t, 'snap', { ...PZ.rest, u, ...PZ.sky, ...CLG.wide }, ['pop:0.5', 'clap']); B.hold(t + 0.6);
+    B.all(t - 0.12, 'out', K({ nh: DN_SP.swingOut }, { v: 0 }));   // (the arm swings out on its way up: it never folds through the shoulder)
+    B.all(t, 'snap', K({ nh: DN_SP.sky, fh: 'hip' }, { ...RZ, u, ew: 0.6, hd: -0.25, ...CLG.wide }), ['pop:0.5', 'clap']); B.hold(t + 0.45); B.all(t + 0.65, 'io', K({ nh: DN_SP.swingOut }, {}));   // (held, then the arm swings out and down)
     return grpDone(B, t + 0.65, { pk: t, safe: [0.5, t - 0.2] });
   } }),
 });
@@ -7581,7 +7922,23 @@ function fdFinAfter(p, q) {
 // target: needs 'foe' = the nearest opponent on his feet (he answers it: celebReactors), 'down' = a defender on the turf at his feet.
 const cbeats = (t0, n, bt, f) => Array.from({ length: n }, (_, j) => f(j, t0 + j * bt)).flat();   // n beats, bt apart: f(beat, its time) -> keys
 const celebStepFx = (q, t) => { if (q.v) grpLegs(q, t); };                                         // (walking legs while v is on: a move with real travel)
-const celebTwistFx = (q, t) => { if (q.v) { q.tw = 0.6 + 0.4 * Math.cos(t * 14); q.R += 0.05 * Math.sin(t * 14) * q.v; } };
+const celebTwistFx = (q, t) => { if (q.v) { const s = Math.sin(t * 14) * q.v; q.tw = 1 - 0.05 * (1 - Math.cos(t * 14)) * q.v; q.R += 0.04 * s; q.nf += 3 * s; q.ff -= 3 * s; } };   // (the twist: hips and shoulders turning against each other, the arms swinging with them; never past edge-on)
+// the dances' hand spots (body frame [f, y, s out to that hand's own side, shape], like CELEB_SPOTS); dnSpr(j) = the sprinkler arm j ticks round toward the front
+const DN_SP = {
+  pumpF: [6, -9, 4.5, 'fist'], pumpB: [-5, -1, 6, 'fist'],                                          // running: a fist pumped forward / back past the hip
+  robUp: [0.3, -17, 12, 'flat'], robDn: [0.3, -3, 12, 'flat'], robFwd: [8, -5, 8.5, 'flat'], robPush: [14, -10, 5, 'flat'], robHang: [2, 2.5, 8, 'flat'],   // the robot: upper arm level, forearm up / down; forearms out front; arm straight out; hanging
+  swingF: [4, -2, 5.5, 'open'], swingB: [-3.5, -1, 6, 'open'], brim: [4, -24, 3.5, 'grip'],             // loose arm swing / a hand on the helmet's brim
+  headBk: [-5, -21, 4, 'fist'], spr0: [0.5, -10.5, 19.5, 'fist'],                                    // sprinkler: behind the helmet / straight out to the side
+  cordLo: [8, 3, 4, 'grip'], cordHi: [-4, -7, 7, 'grip'], mowN: [9, -5, 3, 'grip'], mowF: [9, -5, 3, 'grip'],   // the mower's cord down low / yanked back / both hands on the handle
+  cartN: [9, -8.5, 3, 'grip'], cartF: [9, -8.5, 3, 'grip'], shelf: [7.5, -26.5, 5.5, 'open'], reach: [13, -15, 5, 'open'], inCart: [12, -3, 3, 'open'],   // the cart's handle (cpCartProp) / the top shelf / into the cart
+  chF: [6, -6, 6, 'open'], chB: [-4, -4, 7, 'open'], chMid: [3, -2, 6, 'open'], jazz: [6, -15, 12, 'open'],   // Charleston swings / jazz hands
+  twist: [5, -6, 6, 'fist'], thigh: [5, 3, 5, 'open'], up: [8, -21, 8, 'fist'], push: [9, -8, 4.5, 'open'],                                               // twist arms / palms on the turf under his chest (lying on his front)
+  rockF: [6, -8, 6, 'open'], rockB: [-2, -7, 7, 'open'], frzN: [7.5, 4, 5, 'open'], frzF: [-3, -13, 12, 'fist'],   // toprock swings / the freeze: on one hand, the other up behind
+  hcLow: [-0.5, 2, 7, 'fist'], hcUp: [8, -21, 8, 'fist'], hcUp2: [6, -21, 8, 'fist'], hcLand: [4, -4, 6, 'fist'],   // heel click: arms back to load, flung up, landing
+  armsX: [-4, -20, 6, 'fist'], armsXf: [-4, -20, 6, 'fist'], flail: [3, -15, 12, 'open'], flat: [1, -6, 7, 'open'],   // squat kicks: hands laced behind the helmet / flailing / flat on his back
+  shim: [4, -5, 11, 'open'], sky: [1.5, -26, 8.5, 'point'], clap: [9, -8, 0.4, 'open'], swingOut: [2, -8, 15, 'open'], discoUp: [1, -22, 12.5, 'point'], discoDn: [6, 0, -4.5, 'point'], pogo: [3, 4.5, 3.4, 'grip'],   // shimmy hands / disco up and out, down across / the pogo's handle bar
+};
+const dnSpr = j => [0.3 + 15 * Math.sin(0.25 * j), -10.5, 5 + 15 * Math.cos(0.25 * j), 'fist'];
 const celebLookFx = (q, t) => { if (q.v) q.yaw = 0.65 * Math.sin(t * 5.5) * q.v; };
 const celebWormAfter = (p, q) => {   // turf thrown up under the worm (particles: none in performance mode)
   if (!celebParts() || !q.v) return;
@@ -7592,223 +7949,274 @@ const celebWormAfter = (p, q) => {   // turf thrown up under the worm (particles
 };
 Object.assign(CELEB_MOVES, {
   // --- first downs
-  fdFin: { tag: 'N', secs: 1.4, cast: 1, needs: null, pk: 0.24, after: fdFinAfter,   // (the hand is a fin on his crown, swaying, and a pencil shark fin circles him on the turf)
-    fx: (q, t) => { if (t > 0.24 && t < 1.2) { const s = Math.sin((t - 0.24) * 8); q.nh = [q.nh[0] + 1.1 * s, q.nh[1]]; q.R += 0.04 * s; q.ox += 0.5 * s; } }, keys: [
-    [0.10, 'out',  { k: 0.95 }],
-    [0.24, 'snap', { nh: [1, -27], al: 1.3, hd: 0.12, R: 0.03 }, 'whoosh:0.4'],                                  // a flat hand upright on top of his helmet: the fin
+  fdFin: { tag: 'N', secs: 1.4, cast: 1, needs: null, pk: 0.24, after: fdFinAfter, views: 'side', best: 'side', touch: ['nh'],   // (the hand is a fin on his crown, swaying, and a pencil shark fin circles him on the turf)
+    means: 'Shark in the water: a flat hand up on his helmet like a fin', peak: { nh: [-1.5, -24.7, 4.5, 'flat'] },
+    fx: (q, t) => { if (t > 0.24 && t < 1.2) { const s = Math.sin((t - 0.24) * 8); q.nf += 1.1 * s; q.nh[0] += 1.1 * s; q.R += 0.04 * s; q.ox += 0.5 * s; } }, keys: [
+    celebKey(0.10, 'out', 'rest', { nh: [5, -14, 7, 'flat'], k: 0.97, sink: 0.5 }),                                   // the hand comes up past the shoulder
+    celebKey(0.24, 'snap', 'rest', { nh: [-1.5, -24.7, 4.5, 'flat'], fh: [-1.5, 3, 6.5, 'fist'], hd: 0.08, R: 0.03, sink: 0 }, 'whoosh:0.4'),   // a flat hand upright on top of his helmet, fingers up: the fin
     [1.2,  'lin',  {}],
+    celebKey(1.32, 'io', 'rest', { nh: [5, -14, 7, 'flat'] }),                                                     // the hand comes down out by his side
   ] },
-  fdPointChains: { tag: 'N', secs: 1.05, cast: 1, needs: null, turn: 'down', view: 'side', hold: true, pk: 0.24, ball: () => ({ hand: 'n', rot: 0 }), keys: [
-    [0,    'io',   { nh: [5, -6] }],
-    [0.12, 'out',  { nh: [1, -8], k: 0.95 }],
-    [0.24, 'snap', { nh: [13, -11], al: 1.2, R: 0.14, fh: [-1, -6], ...CLG.stag }, 'whoosh'],                      // the ball jabbed at the chains, the other arm tucked
+  fdPointChains: { tag: 'N', secs: 1.05, cast: 1, needs: null, turn: 'down', views: 'side', best: 'side', hold: true, pk: 0.24, ball: () => ({ hand: 'n', rot: 0 }),
+    means: 'Move the sticks: the ball jabbed out at the chains', peak: { nh: [13.5, -11.5, 5, 'grip'] }, keys: [
+    celebKey(0,    'io',  'rest', { nh: [4.5, -6.5, 3, 'grip'] }),
+    celebKey(0.12, 'out', 'rest', { nh: [-2, -3, 6.5, 'grip'], fh: [2, 1, 6, 'fist'], k: 0.97, R: -0.04 }),           // the ball drawn back low by his hip
+    celebKey(0.24, 'snap', 'rest', { nh: [13.5, -11.5, 5, 'grip'], fh: [-3.5, 1.5, 5.5, 'fist'], R: 0.14, ...CLG.stag }, 'whoosh'),   // the ball jabbed at the chains, the free fist back at his hip
     [0.74, 'lin',  {}],
-    [0.95, 'io',   { nh: [5, -6], al: 1, R: 0, fh: [0, 0.5], ...CLG.stand }],                                     // (he keeps it)
+    celebKey(0.95, 'io',  'rest', { nh: [4.5, -6.5, 3, 'grip'] }),                                                 // (he keeps it)
   ] },
-  fdSkyPoint: { tag: 'N', secs: 1.05, cast: 1, needs: null, pk: 0.2, digit: ['nh', 1, -Math.PI / 2, 0.2, 0.86], keys: [
-    [0.20, 'back', { nh: [8.5, -26], al: 1.3, hd: -0.3, k: 1.03 }, 'whoosh:0.4'],                                            // one finger up beside the helmet, looking up
+  fdSkyPoint: { tag: 'N', secs: 1.05, cast: 1, needs: null, pk: 0.2, digit: ['nh', 1, -Math.PI / 2, 0.2, 0.86], views: 'front', best: 'front', aim: 'up',
+    means: 'Thank you up there: one finger to the sky', peak: { nh: [0, -24.5, 7.5, 'point'] }, keys: [
+    celebKey(0.08, 'out', 'rest', { nh: [3, -9, 6.5, 'fist'], k: 0.97, sink: 0.5 }),                               // the hand comes up past the shoulder
+    celebKey(0.20, 'back', 'rest', { nh: [0, -24.5, 7.5, 'point'], hd: -0.3, k: 1.03, sink: 0, R: -0.04 }, 'whoosh:0.4'),   // one finger straight up beside the helmet, looking up
     [0.50, 'io',   { hd: -0.05 }], [0.62, 'io', { hd: -0.3 }],                                                    // a nod
     [0.86, 'lin',  {}],
   ] },
-  fdFlexOver: { tag: ['S', 'N', 'taunt'], secs: 1.2, cast: 1, needs: 'down', turn: 'tgt', pk: 0.26, keys: [
-    [0.10, 'out',  { k: 0.86, sink: 0.6, ...CLG.wide, fh: [2, 3], nh: [6, 3] }],
-    [0.26, 'back', { ...PZ.flex, hd: 0.38, R: 0.1 }],                                                // both arms flexed, looking down at him
-    [0.56, 'io',   { k: 1.0 }], [0.68, 'out', { k: 1.06 }, 'slap:0.4'],
+  fdFlexOver: { tag: ['S', 'N', 'taunt'], secs: 1.2, cast: 1, needs: 'down', turn: 'tgt', pk: 0.26, views: 'side', best: 'side',
+    means: 'Stay down: flexing over the man on the ground', peak: { nh: [9, -15, 11, 'fist'] }, keys: [
+    celebKey(0.10, 'out', 'rest', { nh: [4.5, -4, 6.5, 'fist'], fh: [-1, 2.5, 6.5, 'fist'], sink: 0.8, R: -0.06, hd: -0.05, ...CLG.wide }),   // a dip, the fist drawn in: the breath in
+    celebKey(0.26, 'back', 'rest', { nh: [9, -15, 11, 'fist'], fh: [-3, 1.5, 5.5, 'fist'], ew: 1, sink: 0.6, R: 0.18, hd: 0.25, k: 1.04, ...CLG.wide }),   // standing over him, the biceps flexed out at him (elbow up level, fist up), looking down, the free fist on his back hip
+    [0.56, 'io',   { k: 1.0, sink: 0.9 }], celebKey(0.68, 'out', { nh: [8.5, -16, 11, 'fist'], k: 1.05, sink: 0.5 }, null, 'slap:0.4'),   // a second squeeze
     [1.02, 'lin',  {}],
   ] },
-  fdStareDown: { tag: ['S', 'N', 'taunt'], secs: 1.5, cast: 1, needs: 'down', turn: 'tgt', pk: 0.3, keys: [
-    [0.30, 'io',   { nh: [4, 3], fh: [-3, 3], k: 1.05, R: 0.12, hd: 0.3, ...CLG.wide }, 'stomp:0.4'],              // fists at his sides, chest out, leaning over him
+  fdStareDown: { tag: ['S', 'N', 'taunt'], secs: 1.5, cast: 1, needs: 'down', turn: 'tgt', pk: 0.3, views: 'side', best: 'side', touch: ['fh', 'nh'],
+    means: 'Stood over him, arms folded: I own you', peak: 'crossedArms', keys: [
+    celebKey(0.30, 'io', 'crossedArms', { k: 1.04, R: 0.12, hd: 0.3 }, 'stomp:0.4'),                               // arms folded, chest out, leaning over him
     [0.60, 'lin',  {}],
     [1.10, 'io',   { yaw: 0.4, hd: 0.36 }],                                                                       // a slow tilt of the head
     [1.34, 'lin',  {}],
   ] },
-  fdMoveChains: { tag: 'N', secs: 1.3, cast: 1, needs: null, turn: 'down', view: 'side', pk: 0.3, keys: [   // hauling the chains in, hand over hand
-    ...cbeats(0.14, 4, 0.22, (j, t) => [[t, 'out', j % 2 ? { fh: [11, -12], nh: [4, -8], R: 0.08 } : { nh: [11, -12], fh: [4, -8], R: 0.08 }], [t + 0.14, 'in', j % 2 ? { fh: [4, -8], R: -0.08 } : { nh: [4, -8], R: -0.08 }, 'scrape:0.6']]),
-    [1.12, 'back', { ...PZ.point, R: 0 }, 'whoosh:0.5'],
+  fdMoveChains: { tag: 'N', secs: 1.3, cast: 1, needs: null, turn: 'down', views: 'side', best: 'side', aim: 'fwd', pk: 1.0, digit: ['nh', 1, 'arm', 1.0, 1.22],   // hauling the chains in, hand over hand
+    means: 'Move the chains: hauling the sticks in, then pointing downfield', peak: { nh: [14.8, -10.5, 5.5, 'point'] }, keys: [
+    ...cbeats(0.14, 4, 0.2, (j, t) => { const a = j % 2 ? 'fh' : 'nh', b = j % 2 ? 'nh' : 'fh'; return [celebKey(t, 'out', { [a]: [14, -13, 4.5, 'grip'], [b]: [3.5, -6, 5, 'grip'], R: 0.1 }), celebKey(t + 0.14, 'in', { [a]: [3.5, -6, 5, 'grip'], R: -0.06 }, 'scrape:0.6')]; }),
+    celebKey(1.0, 'back', 'pointFwd', { nh: [14.8, -10.5, 5.5, 'point'], fh: [-3, 2, 6, 'fist'], R: 0.04 }, 'whoosh:0.5'),   // and the point downfield
+    [1.22, 'lin',  {}],
   ] },
-  fdSpinPoint: { tag: ['A', 'N'], secs: 1.2, cast: 1, needs: null, turn: 'down', view: 'side', pk: 0.62, fx: celebSpinFx, digit: ['nh', 1, 'arm', 0.62, 1.0], keys: [
-    [0.12, 'out',  { k: 0.9, sink: 1, ...CLG.bend }],
-    [0.26, 'snap', { k: 1.08, sink: 0, lift: 2.5, u: 0.2, ...CLG.stand }, 'whoosh'],
-    [0.52, 'lin',  { u: 1, lift: 0 }],                                                                            // a full turn...
-    [0.62, 'snap', { ...PZ.point, k: 1.04 }, 'snap'],                                                             // ...snapped into the point
+  fdSpinPoint: { tag: ['A', 'N'], secs: 1.2, cast: 1, needs: null, turn: 'down', views: 'side', best: 'side', aim: 'fwd', pk: 0.62, fx: celebSnapSpinFx, digit: ['nh', 1, 'arm', 0.62, 1.0], air: true,
+    means: 'Spun round and fired it: first down, that way', peak: { nh: [14.8, -10.5, 5.5, 'point'] }, keys: [
+    celebKey(0.12, 'out', 'rest', { nh: [2.5, 1, 7, 'fist'], fh: [3, 1, 7, 'fist'], k: 0.97, sink: 1.8, R: 0.12, ...CLG.bend }),   // the gather: knees bent, arms loaded low
+    celebKey(0.24, 'snap', 'rest', { nh: [5, -7, 3.5, 'fist'], fh: [3, 1, 5.5, 'fist'], k: 1.04, sink: 0, lift: 3, R: 0, u: 0.08, ...CLG.bend }, 'whoosh'),   // up off the turf, fists pulled in to the chest, elbows tight: the spin starts
+    celebKey(0.50, 'lin', { nh: [5, -7, 3.5, 'fist'], fh: [3, 1, 5.5, 'fist'] }, { u: 1, lift: 0.5 }),       // a full turn, tucked...
+    celebKey(0.62, 'snap', 'pointFwd', { nh: [14.8, -10.5, 5.5, 'point'], fh: [-3, 2, 6, 'fist'], k: 1.04, u: 1 }, 'snap'),   // ...snapped into the point
     [1.00, 'lin',  {}],
   ] },
-  fdBallToRef: { tag: 'N', secs: 1.2, cast: 1, needs: null, pk: 0.34,
+  fdBallToRef: { tag: 'N', secs: 1.2, cast: 1, needs: null, pk: 0.34, views: 'side', best: 'side',
+    means: 'Act like you have been there: the ball flipped back to the ref', peak: { nh: [10.5, -6.5, 5, 'open'] },
     ball: (t, q, mv, c) => celebWayBall(t, mv, c, [[0, 'n'], [0.34, 'h'], [0.78, [3, 1.4, 9], 7], [0.98, [3.3, 1.6, 0]]]), keys: [
-    [0,    'io',   { nh: [5, -6] }],
-    [0.22, 'out',  { nh: [3, 1], R: 0.06 }],
-    [0.34, 'io',   { nh: [9, -8] }, 'whoosh:0.3'],                                                                // flipped underhand to the official, no fuss
-    [0.60, 'io',   { nh: [3, 2], R: 0, hd: 0.2 }], [0.80, 'io', { hd: 0 }],                                       // a nod, back to work
+    celebKey(0,    'io',  'rest', { nh: [4.5, -6.5, 3, 'grip'] }),
+    celebKey(0.22, 'out', 'rest', { nh: [-1.5, 3, 6, 'grip'], R: 0.06 }),                                         // the ball swung back low by his hip
+    celebKey(0.34, 'io',  'rest', { nh: [10.5, -6.5, 5, 'open'], R: 0.03 }, 'whoosh:0.3'),                          // flipped underhand to the official, palm up after it, no fuss
+    [0.50, 'lin',  {}],
+    celebKey(0.64, 'io',  'rest', { hd: 0.2 }), [0.82, 'io', { hd: 0 }],                                           // a nod, back to work
   ] },
-  // --- dances (generic steps, our own names)
-  dnRunningMan: { tag: ['A', 'dance'], secs: 1.9, cast: 1, needs: null, pk: 1.5, keys: [
-    ...cbeats(0.14, 8, 0.17, (j, t) => [[t, 'io', j % 2 ? { l0: [-1.5, -1.25, 1.5], l1: [1.5, 0.45, 0.25], nh: [7, -7], fh: [-5, -1], lift: 0.8, R: 0.1 } : { l1: [1.5, -1.25, 1.5], l0: [-1.5, 0.45, 0.25], nh: [-3, -1], fh: [6, -7], lift: 0.8, R: 0.1 }, j % 2 ? null : 'scrape:0.5']]),   // one knee drives up as the other foot slides back, arms pumping against the legs
-    [1.50, 'back', { ...PZ.rest, ...PZ.up }], [1.74, 'lin', {}],
+  // --- dances (generic steps, our own names). Hands in body terms (DN_SP, celebKey): the views each one reads in are set per move
+  dnRunningMan: { tag: ['A', 'dance'], secs: 1.9, cast: 1, needs: null, pk: 1.5, views: 'side', best: 'side', means: 'Running in place: going nowhere fast',
+    peak: { nh: DN_SP.pumpF, fh: DN_SP.pumpB }, keys: [
+    ...cbeats(0.14, 8, 0.17, (j, t) => [celebKey(t, 'io', j % 2 ? { nh: DN_SP.pumpF, fh: DN_SP.pumpB } : { nh: DN_SP.pumpB, fh: DN_SP.pumpF }, j % 2 ? { l0: [-1.5, -1.25, 1.5], l1: [1.5, 0.45, 0.25], lift: 0.8, R: 0.1 } : { l1: [1.5, -1.25, 1.5], l0: [-1.5, 0.45, 0.25], lift: 0.8, R: 0.1 }, j % 2 ? null : 'scrape:0.5')]),   // one knee drives up as the other foot slides back, the opposite arm pumping forward
+    celebKey(1.50, 'back', { nh: DN_SP.pumpF, fh: DN_SP.pumpB }, { l0: [-1.5, -1.45, 1.6], l1: [1.5, 0.3, 0.2], lift: 0.6, R: 0.06, hd: -0.1 }), [1.74, 'lin', {}],   // and the freeze on the high knee
   ] },
-  dnRobot: { tag: ['N', 'dance'], secs: 2.3, cast: 1, needs: null, pk: 1.8, keys: [   // stepped: every pose just clicks into place
-    [0.20, 'step', { nh: [8, -16], fh: [-6, -2], k: 1.02 }, 'snap:0.5'], [0.46, 'step', { nh: [8, -6], fh: [-6, -16], yaw: 0.5 }, 'snap:0.5'],
-    [0.72, 'step', { tw: 0.6, R: 0.12, nh: [10, -10], fh: [-2, -10], yaw: 0 }, 'snap:0.5'], [0.98, 'step', { tw: 1, R: -0.1, nh: [9, -24], al: 1.3, fh: [-6, 2], hd: -0.2 }, 'snap:0.5'],
-    [1.24, 'step', { R: 0.3, hd: 0.3, al: 1, nh: [6, 4], fh: [-5, 4], sink: 1.2 }, 'scrape:0.6'], [1.50, 'step', { R: 0, hd: 0, sink: 0, nh: [8, -16], fh: [-8, -16], yaw: -0.5 }, 'snap:0.5'],
-    [1.80, 'step', { yaw: 0, nh: [10, -10], fh: [-9, -10], k: 1.04 }, 'clang:0.25'], [2.10, 'lin', {}],
+  dnRobot: { tag: ['N', 'dance'], secs: 2.3, cast: 1, needs: null, pk: 1.8, views: 'front', best: 'front', means: 'I am a machine: stiff, square arms clicking into place',
+    peak: { nh: DN_SP.robUp, fh: DN_SP.robDn }, keys: [   // each pose clicks in over a few frames (snap), then holds dead still
+    ...[[0.20, { nh: DN_SP.robUp, fh: DN_SP.robDn }, {}, 'snap:0.5'], [0.46, { nh: DN_SP.robDn, fh: DN_SP.robUp }, { yaw: 0.5 }, 'snap:0.5'], [0.72, { nh: DN_SP.robFwd, fh: DN_SP.robFwd }, { yaw: 0, R: 0.05 }, 'snap:0.5'],
+        [0.98, { nh: DN_SP.robPush, fh: DN_SP.robDn }, { R: -0.04, hd: -0.1 }, 'snap:0.5'], [1.24, { nh: DN_SP.robHang, fh: DN_SP.robHang }, { R: 0.28, hd: 0.3, sink: 1.2 }, 'scrape:0.6'],
+        [1.50, { nh: DN_SP.robUp, fh: DN_SP.robUp }, { R: 0, hd: 0, sink: 0, yaw: -0.5 }, 'snap:0.5'], [1.80, { nh: DN_SP.robUp, fh: DN_SP.robDn }, { yaw: 0 }, 'clang:0.25']]
+      .flatMap(([t, h, o, s]) => [[t - 0.08, 'lin', {}], celebKey(t, 'snap', h, { ew: 1, ...o }, s)]),
+    [2.10, 'lin',  {}],
   ] },
-  dnBackslide: { tag: ['A', 'dance'], secs: 2.0, cast: 1, needs: null, pk: 1.6, dx: t => -2.2 * smooth01((t - 0.2) / 1.3), keys: [   // gliding backward while his legs walk forward
-    [0.16, 'out',  { R: 0.06, nh: [5, -3], fh: [-4, -2] }],
-    ...cbeats(0.24, 5, 0.26, (j, t) => [[t, 'io', j % 2 ? { l0: [-2, -0.5, 0.9], l1: [5.5, 0.35, 0.05], nh: [-3, -3], fh: [5, -3] } : { l1: [3, -0.5, 0.9], l0: [-5, 0.35, 0.05], nh: [6, -3], fh: [-4, -3] }, 'scrape:0.7']]),
-    [1.60, 'snap', { ...CLG.stand, k: 1.08, lift: 1.5, nh: [4, -22], fh: [-3, 2], hd: 0.25 }, 'snap'], [1.82, 'lin', {}],   // up on his toes, a hand to the helmet
+  dnBackslide: { tag: ['A', 'dance'], secs: 2.0, cast: 1, needs: null, pk: 1.6, views: 'side', best: 'side', means: 'Walking forward but gliding backward: smooth as ice',
+    peak: { nh: DN_SP.brim }, dx: t => -2.2 * smooth01((t - 0.2) / 1.3), keys: [   // gliding backward while his legs walk forward
+    celebKey(0.16, 'out', { nh: DN_SP.swingF, fh: DN_SP.swingB }, { R: 0.06 }),
+    ...cbeats(0.24, 5, 0.26, (j, t) => [celebKey(t, 'io', j % 2 ? { nh: DN_SP.swingB, fh: DN_SP.swingF } : { nh: DN_SP.swingF, fh: DN_SP.swingB }, j % 2 ? { l0: [-2, -0.5, 0.9], l1: [5.5, 0.35, 0.05] } : { l1: [3, -0.5, 0.9], l0: [-5, 0.35, 0.05] }, 'scrape:0.7')]),
+    celebKey(1.60, 'snap', { nh: DN_SP.brim, fh: [-2.5, 1, 6.5, 'open'] }, { ...CLG.stand, k: 1.04, lift: 1, hd: 0.25, R: 0 }, 'snap'), [1.82, 'lin', {}], celebKey(1.96, 'io', { nh: [5, -5, 6.5, 'open'] }, { lift: 0, hd: 0, k: 1 }),   // up on his toes, a hand on the brim of the helmet
   ] },
-  dnSprinkler: { tag: ['N', 'dance'], secs: 2.0, cast: 1, needs: null, pk: 1.2, keys: [   // front on: a hand behind the helmet (elbow high and wide), the other arm straight out at shoulder height ticking round, then whipping back; hips still
-    [0.18, 'out',  { nh: [2, -21], fh: [-13.6, -9.5], al: 1.15 }],
-    ...cbeats(0.34, 4, 0.2, (j, t) => [[t, 'step', { fh: [-13.6 + 1.1 * (j + 1), -11 + 0.3 * j] }, 'snap:0.4']]),
-    [1.20, 'in',   { fh: [-13.6, -11] }, 'whoosh'],
-    ...cbeats(1.36, 2, 0.2, (j, t) => [[t, 'step', { fh: [-12.4 + 1.2 * j, -11] }, 'snap:0.4']]),
-    [1.80, 'io',   { fh: [-13.6, -11] }],
+  dnSprinkler: { tag: ['N', 'dance'], secs: 2.0, cast: 1, needs: null, pk: 1.2, lat: false, views: 'front', best: 'front', means: 'The sprinkler: one arm ticks round, then whips back',
+    peak: { nh: DN_SP.headBk, fh: DN_SP.spr0 }, keys: [   // a hand behind the helmet (elbow high and wide), the other arm straight out at shoulder height ticking round toward the front, then whipping back; hips still
+    celebKey(0.18, 'out', { nh: DN_SP.headBk, fh: DN_SP.spr0 }, { ew: 1 }),
+    ...cbeats(0.34, 4, 0.2, (j, t) => [celebKey(t, 'step', { fh: dnSpr(j + 1) }, null, 'snap:0.4')]),
+    celebKey(1.20, 'in', { fh: DN_SP.spr0 }, null, 'whoosh'),
+    ...cbeats(1.36, 2, 0.2, (j, t) => [celebKey(t, 'step', { fh: dnSpr(j + 1) }, null, 'snap:0.4')]),
+    celebKey(1.80, 'io', { fh: DN_SP.spr0 }),
   ] },
-  dnLawnmower: { tag: ['S', 'N', 'dance'], secs: 2.3, cast: 1, needs: null, pk: 0.66, fx: celebStepFx, dx: t => 1.6 * smooth01((t - 1.0) / 1.0), keys: [
-    [0.14, 'out',  { R: 0.3, sink: 1.2, nh: [9, 2], fh: [-3, 0], ...CLG.stag }],
-    [0.26, 'snap', { R: -0.05, nh: [2, -13] }, 'scrape:0.8'], [0.42, 'io', { R: 0.3, nh: [9, 2] }],                // two pulls on the cord
-    [0.54, 'snap', { R: -0.05, nh: [2, -13] }, 'scrape:0.8'], [0.66, 'out', { R: 0.1, sink: 0, k: 1.04, nh: [6, -8], fh: [5, -9] }],   // it starts (he shakes with it)
-    [1.00, 'io',   { nh: [9, -6], fh: [8, -7], R: 0.14, v: 1 }],                                                  // and he mows a strip
+  dnLawnmower: { tag: ['S', 'N', 'dance'], secs: 2.3, cast: 1, needs: null, pk: 0.66, views: 'side', best: 'side', means: 'Pull the cord, it starts, mow a strip',
+    peak: { nh: DN_SP.mowN, fh: DN_SP.mowF }, fx: celebStepFx, dx: t => 1.6 * smooth01((t - 1.0) / 1.0), keys: [
+    celebKey(0.14, 'out', { nh: DN_SP.cordLo, fh: DN_SP.thigh }, { R: 0.3, sink: 1.2, ...CLG.stag }),
+    celebKey(0.26, 'snap', { nh: DN_SP.cordHi }, { R: -0.05 }, 'scrape:0.8'), celebKey(0.42, 'io', { nh: DN_SP.cordLo }, { R: 0.3 }),                // two pulls on the cord
+    celebKey(0.54, 'snap', { nh: DN_SP.cordHi }, { R: -0.05 }, 'scrape:0.8'), celebKey(0.66, 'out', { nh: DN_SP.mowN, fh: DN_SP.mowF }, { R: 0.1, sink: 0, k: 1.04, ...CLG.stand }),   // it starts: both hands on the handle
+    celebKey(1.00, 'io', { nh: DN_SP.mowN, fh: DN_SP.mowF }, { R: 0.14, v: 1 }),                                                                // and he mows a strip
     [2.00, 'lin',  {}], [2.10, 'io', { v: 0 }],
   ] },
-  dnShoppingCart: { tag: ['N', 'dance'], secs: 2.4, cast: 1, needs: null, pk: 1.0, fx: celebStepFx, dx: t => 1.8 * smooth01((t - 0.2) / 1.9), keys: [
-    [0.18, 'io',   { nh: [9, -8], fh: [8, -9], R: 0.08, v: 1 }],                                                  // pushing the cart
-    ...cbeats(0.6, 2, 0.8, (j, t) => [[t, 'out', { nh: [9, -25], al: 1.3, hd: -0.2 }, 'whoosh:0.3'], [t + 0.24, 'in', { nh: [9, -5], al: 1, hd: 0.2 }, 'slap:0.4'], [t + 0.4, 'io', { nh: [9, -8], hd: 0 }]]),   // one off the shelf, into the cart
+  dnShoppingCart: { tag: ['N', 'dance'], secs: 2.4, cast: 1, needs: null, pk: 1.0, views: 'side', best: 'side', means: 'Pushing a shopping cart, grabbing groceries off the shelf',
+    peak: { nh: DN_SP.cartN, fh: DN_SP.cartF }, fx: celebStepFx, dx: t => 1.8 * smooth01((t - 0.2) / 1.9), keys: [
+    celebKey(0.18, 'io', { nh: DN_SP.cartN, fh: DN_SP.cartF }, { R: 0.08, v: 1 }),                                                             // pushing the cart
+    ...cbeats(0.6, 2, 0.8, (j, t) => [celebKey(t - 0.12, 'io', { nh: DN_SP.reach }), celebKey(t, 'out', { nh: DN_SP.shelf }, { hd: -0.25, R: 0 }, 'whoosh:0.3'), celebKey(t + 0.12, 'io', { nh: DN_SP.reach }, { hd: 0 }), celebKey(t + 0.24, 'in', { nh: DN_SP.inCart }, { hd: 0.2, R: 0.15 }, 'slap:0.4'),
+      celebKey(t + 0.4, 'io', { nh: DN_SP.cartN }, { hd: 0, R: 0.08 })]),                                                                  // one off the top shelf, into the cart
     [2.10, 'lin',  {}], [2.2, 'io', { v: 0 }],
   ] },
-  dnCharleston: { tag: ['A', 'N', 'dance'], secs: 1.9, cast: 1, needs: null, pk: 1.48, keys: [
-    ...cbeats(0.16, 6, 0.22, (j, t) => [[t, 'io', [{ l1: [5.5, -0.9, 0.1], nh: [-5, -6], fh: [6, -6] }, { ...CLG.stand, nh: [3, -3], fh: [-2, -3], sink: 0.6 }, { l0: [-5.5, 0.9, 0.3], nh: [6, -6], fh: [-5, -6] }][j % 3], j % 3 === 1 ? 'stomp:0.3' : 'scrape:0.4']]),
-    [1.48, 'back', { ...PZ.rest, ...PZ.jazz, k: 1.04 }, 'clap'], [1.72, 'lin', {}],
+  dnCharleston: { tag: ['A', 'N', 'dance'], secs: 1.9, cast: 1, needs: null, pk: 1.48, views: 'side', best: 'side', means: 'Kicking it old school: swing kicks, then jazz hands',
+    peak: { nh: DN_SP.jazz, fh: DN_SP.jazz }, keys: [
+    ...cbeats(0.16, 6, 0.22, (j, t) => [celebKey(t, 'io', [{ nh: DN_SP.chB, fh: DN_SP.chF }, { nh: DN_SP.chMid, fh: DN_SP.chMid }, { nh: DN_SP.chF, fh: DN_SP.chB }][j % 3],
+      [{ l1: [3.5, -0.9, 0.1], l0: [-3.5, 0, 0.05], sink: 0 }, { ...CLG.stand, sink: 0.6 }, { l0: [-3.5, 0.75, 0.9], l1: [3.5, 0, 0.05], sink: 0 }][j % 3], j % 3 === 1 ? 'stomp:0.3' : 'scrape:0.4')]),   // swing kick forward, step, kick back: the arms swing against the legs
+    celebKey(1.48, 'back', { nh: DN_SP.jazz, fh: DN_SP.jazz }, { ...CLG.wide, k: 1.04, sink: 0, hd: -0.1 }, 'clap'), [1.72, 'lin', {}],
   ] },
-  dnTwister: { tag: ['N', 'dance'], secs: 2.1, cast: 1, needs: null, pk: 1.0, fx: celebTwistFx, keys: [   // twisting down to the turf and back up
-    [0.16, 'out',  { nh: [7, -8], fh: [-6, -8], v: 1 }, 'scrape:0.6'],
-    [1.00, 'io',   { sink: 5, k: 0.9, ...CLG.crouch }, 'scrape:0.8'],
-    [1.80, 'io',   { sink: 0, k: 1, ...CLG.stand }, 'scrape:0.6'],
+  dnTwister: { tag: ['N', 'dance'], secs: 2.1, cast: 1, needs: null, pk: 1.0, views: 'side', best: 'side', means: 'The twist: hips and arms swinging, sinking low and back up',
+    peak: { nh: DN_SP.twist }, fx: celebTwistFx, keys: [   // twisting down to the turf and back up (the twist: celebTwistFx)
+    celebKey(0.16, 'out', { nh: DN_SP.twist, fh: DN_SP.twist }, { v: 1 }, 'scrape:0.6'),
+    celebKey(1.00, 'io', { nh: DN_SP.twist, fh: DN_SP.twist }, { sink: 7, R: 0.2, ...CLG.crouch }, 'scrape:0.8'),
+    celebKey(1.80, 'io', { nh: DN_SP.twist, fh: DN_SP.twist }, { sink: 0, R: 0, ...CLG.stand }, 'scrape:0.6'),
     [1.94, 'io',   { v: 0, tw: 1 }],
   ] },
-  dnWorm: { tag: ['A', 'dance'], secs: 2.4, cast: 1, needs: null, pk: 0.4, after: celebWormAfter, dx: t => 1.8 * smooth01((t - 0.5) / 1.3),
-    fx: (q, t) => { if (q.v) { const w = Math.sin(t * 10.7); q.lift += 2.6 * Math.max(0, w) * q.v; q.rot += 0.16 * Math.cos(t * 10.7) * q.v; } }, keys: [
-    [0.14, 'out',  { ...PZ.crouch }],
-    [0.40, 'in',   { ...PZ.face, nh: [9, -4], fh: [8, -6] }, 'stomp:0.7'],                                        // down on his front...
-    [0.50, 'lin',  { v: 1 }, 'scrape'],                                                                           // ...and the wave runs through him
+  dnWorm: { tag: ['A', 'dance'], secs: 2.4, cast: 1, needs: null, pk: 0.4, views: 'side', best: 'side', ground: true, means: 'The worm: a wave rippling through him on the turf',
+    peak: { nh: DN_SP.push, fh: DN_SP.push }, after: celebWormAfter, dx: t => 1.8 * smooth01((t - 0.5) / 1.3),
+    fx: (q, t) => { if (q.v) { const w = Math.sin(t * 10.7), c = Math.cos(t * 10.7); q.lift += 2.6 * Math.max(0, w) * q.v; q.rot += 0.16 * c * q.v; q.hd -= 0.35 * Math.max(0, w) * q.v;
+      const b = 1.2 * Math.max(0, -c) * q.v; q.l0[2] += b; q.l1[2] += b; q.l0[1] += 0.4 * b; q.l1[1] += 0.4 * b; q.nf -= 2 * Math.max(0, w) * q.v; q.ff -= 2 * Math.max(0, w) * q.v; } }, keys: [   // (the wave: chest up off the hands, then the hips, then the heels kicking up)
+    celebKey(0.14, 'out', { nh: DN_SP.thigh, fh: DN_SP.thigh }, { sink: 3, R: 0.25, ...CLG.crouch }),
+    celebKey(0.40, 'in', { nh: DN_SP.push, fh: DN_SP.push }, { rot: Math.PI / 2, sink: 12.5, k: 1, lift: 0, R: 0, ...CLG.stand }, 'stomp:0.7'),   // down on his front...
+    [0.50, 'lin',  { v: 1 }, 'scrape'],                                                                                                 // ...and the wave runs through him
     [1.80, 'lin',  {}, 'scrape'],
     [1.90, 'io',   { v: 0 }],
-    [2.20, 'io',   { ...PZ.rest }],
+    celebKey(2.20, 'io', 'rest', { k: 1, R: 0, sink: 0, lift: 0, rot: 0, hd: 0 }),
   ] },
-  dnToprock: { tag: ['A', 'dance'], secs: 2.3, cast: 1, needs: null, pk: 1.3, keys: [   // cross steps, then down into a freeze on one hand
-    ...cbeats(0.16, 4, 0.24, (j, t) => [[t, 'io', j % 2 ? { l0: [2, -0.5, 0.3], l1: [-1, 0.2, 0.2], nh: [-5, -8], fh: [6, -8], lift: 0.6 } : { l1: [-2, -0.5, 0.3], l0: [1, 0.2, 0.2], nh: [7, -8], fh: [-5, -8], lift: 0.6 }, 'scrape:0.4']]),
-    [1.14, 'out',  { ...PZ.crouch, lift: 0 }],
-    [1.30, 'in',   { rot: 1.15, sink: 7, k: 1, R: 0, nh: [9, 4], fh: [-4, -12], l0: [-4, 0.9, 0.2], l1: [4, -1.3, 0.9] }, 'stomp:0.7'],   // the freeze
+  dnToprock: { tag: ['A', 'dance'], secs: 2.3, cast: 1, needs: null, pk: 1.3, views: 'side', best: 'side', means: 'Breakdance: cross steps, then a freeze on one hand',
+    peak: { nh: DN_SP.frzN, fh: DN_SP.frzF }, keys: [   // cross steps, then down into a freeze on one hand
+    ...cbeats(0.16, 4, 0.24, (j, t) => [celebKey(t, 'io', j % 2 ? { nh: DN_SP.rockB, fh: DN_SP.rockF } : { nh: DN_SP.rockF, fh: DN_SP.rockB }, j % 2 ? { l0: [2, -0.5, 0.3], l1: [-1, 0.2, 0.2], lift: 0.6 } : { l1: [-2, -0.5, 0.3], l0: [1, 0.2, 0.2], lift: 0.6 }, 'scrape:0.4')]),
+    celebKey(1.14, 'out', { nh: DN_SP.thigh, fh: DN_SP.thigh }, { sink: 3, R: 0.25, lift: 0, ...CLG.crouch }),
+    celebKey(1.30, 'in', { nh: DN_SP.frzN, fh: DN_SP.frzF }, { rot: 1.15, sink: 7, k: 1, R: 0, l0: [-4, 0.9, 0.2], l1: [4, -1.3, 0.9] }, 'stomp:0.7'),   // the freeze
     [1.95, 'lin',  {}],
-    [2.15, 'io',   { ...PZ.rest }],
+    celebKey(2.15, 'io', 'rest', { k: 1, R: 0, sink: 0, lift: 0, rot: 0, hd: 0 }),
   ] },
-  dnHeelClick: { tag: ['A', 'N', 'dance'], secs: 1.7, cast: 1, needs: null, pk: 0.4, keys: [
-    ...cbeats(0.12, 2, 0.66, (j, t) => [[t, 'out', { ...PZ.crouch }], [t + 0.2, 'snap', { k: 1.12, sink: 0, lift: 9, R: j ? 0.14 : -0.14, l0: [-1, 0.7, 0.9], l1: [1, 0.7, 0.9], nh: [8, -18], fh: [-7, -18] }, 'whoosh:0.5'],
-      [t + 0.28, 'in', { l0: [0, 0.8, 1.1], l1: [0.5, 0.8, 1.1] }, 'snap'], [t + 0.5, 'in', { ...PZ.land, R: 0 }]]),
-    [1.52, 'io',   { ...PZ.rest }],
+  dnHeelClick: { tag: ['A', 'N', 'dance'], secs: 1.7, cast: 1, needs: null, pk: 0.4, views: 'side', best: 'side', means: 'Jumping for joy: up and click the heels',
+    peak: { nh: DN_SP.hcUp }, keys: [
+    ...cbeats(0.12, 2, 0.66, (j, t) => [celebKey(t, 'out', { nh: DN_SP.hcLow, fh: DN_SP.hcLow }, { sink: 2.2, R: 0.12, lift: 0, ...CLG.crouch }),
+      celebKey(t + 0.2, 'snap', { nh: DN_SP.hcUp, fh: DN_SP.hcUp2 }, { k: 1.04, sink: 0, lift: 9, R: j ? 0.1 : -0.1, l0: [-1, 0.7, 0.9], l1: [1, 0.7, 0.9] }, 'whoosh:0.5'),
+      [t + 0.28, 'in', { l0: [0, 0.8, 1.1], l1: [0.5, 0.8, 1.1] }, 'snap'],                                                             // the heels click up behind him
+      celebKey(t + 0.5, 'in', { nh: DN_SP.hcLand, fh: DN_SP.hcLand }, { lift: 0, k: 0.96, sink: 1.5, R: 0, ...CLG.bend })]),
+    celebKey(1.52, 'io', 'rest', { k: 1, R: 0, sink: 0, lift: 0 }),
   ] },
   // the squat kicks: a big man gets two in and goes over on his back (cel.big)
-  dnCossack: { tag: ['S', 'N', 'dance'], secs: 2.4, cast: 1, needs: null, big: true, gen: G => {
-    const sq = { sink: 6, k: 0.9, ...PZ.cross, l0: [-3.5, -0.9, 1.5], l1: [3.5, -1, 1.5], lift: 0 }, n = G.big ? 2 : 5;
-    const keys = [[0.2, 'io', sq, 'stomp:0.4'], ...cbeats(0.4, n, 0.28, (j, t) => [[t, 'snap', j % 2 ? { l0: [0, -1.45, 0.1], l1: [3.5, -1, 1.5], lift: 1.2 } : { l1: [6, -1.45, 0.1], l0: [-3.5, -0.9, 1.5], lift: 1.2 }, 'stomp:0.4'], [t + 0.16, 'io', { ...sq }]])];
+  dnCossack: { tag: ['S', 'N', 'dance'], secs: 2.4, cast: 1, needs: null, big: true, lat: false, views: 'side', best: 'side', means: 'Down in a deep squat, hands behind the helmet, kicking one leg out after the other',
+    peak: { nh: DN_SP.armsX, fh: DN_SP.armsXf }, gen: G => {
+    const sq = celebKey(0, 'io', { nh: DN_SP.armsX, fh: DN_SP.armsXf }, { sink: 8, R: -0.2, ew: 1, k: 1, hd: -0.1, l0: [-3.5, -0.9, 1.5], l1: [3.5, -1, 1.5], lift: 0 })[2], n = G.big ? 2 : 5;
+    const keys = [[0.2, 'io', sq, 'stomp:0.4'], ...cbeats(0.4, n, 0.28, (j, t) => [[t, 'snap', j % 2 ? { l0: [-3.5, -1.55, 0], l1: [3.5, -1, 1.5], lift: 1.2 } : { l1: [3.5, -1.55, 0], l0: [-3.5, -0.9, 1.5], lift: 1.2 }, 'stomp:0.4'], [t + 0.16, 'io', { ...sq }]])];
     const t = 0.4 + n * 0.28;
-    if (G.big) keys.push([t + 0.1, 'io', { R: -0.2, nh: [6, -14], fh: [-6, -14] }], [t + 0.34, 'in', { ...PZ.back }, 'stomp'], [t + 0.9, 'lin', {}], [t + 1.2, 'io', { ...PZ.rest }]);   // too much: over he goes
-    else keys.push([t + 0.12, 'snap', { ...PZ.rest, ...PZ.jump, lift: 6 }], [t + 0.36, 'in', { ...PZ.land }], [t + 0.5, 'io', { ...PZ.rest }]);
+    if (G.big) keys.push(celebKey(t + 0.1, 'io', { nh: DN_SP.flail, fh: DN_SP.flail }, { R: -0.2 }), celebKey(t + 0.34, 'in', { nh: DN_SP.flat, fh: DN_SP.flat }, { rot: -Math.PI / 2, sink: 12.5, k: 1, lift: 0, R: 0, hd: 0 }, 'stomp'), [t + 0.9, 'lin', {}],
+      celebKey(t + 1.2, 'io', 'rest', { k: 1, R: 0, sink: 0, lift: 0, rot: 0, hd: 0 }));   // too much: over he goes
+    else keys.push(celebKey(t + 0.12, 'snap', { nh: DN_SP.up, fh: DN_SP.up }, { k: 1.04, sink: 0, lift: 6, R: 0 }), celebKey(t + 0.36, 'in', { nh: DN_SP.hcLand, fh: DN_SP.hcLand }, { lift: 0, k: 0.96, sink: 1.5, ...CLG.bend }),
+      celebKey(t + 0.5, 'io', 'rest', { k: 1, R: 0, sink: 0, lift: 0, hd: 0 }));
     return { secs: t + (G.big ? 1.35 : 0.65), out: 0.15, pk: G.big ? t + 0.34 : t + 0.12, combo: G.big ? 'flop' : 'clean', roles: [{ keys }] };
   } },
-  dnShimmy: { tag: ['S', 'N', 'dance'], secs: 1.9, cast: 1, needs: null, pk: 0.9, fx: celebShakeFx, keys: [
-    [0.16, 'out',  { nh: [8, -8], fh: [-7, -8], ...CLG.wide, v: 1 }, 'scrape:0.5'],
-    [0.90, 'io',   { sink: 3, k: 0.92, R: -0.1 }, 'scrape:0.7'],                                                  // shoulders going, sinking low...
-    [1.60, 'io',   { sink: 0, k: 1, R: 0 }],                                                                      // ...and back up
+  dnShimmy: { tag: ['S', 'N', 'dance'], secs: 1.9, cast: 1, needs: null, pk: 0.9, views: 'front', best: 'front', means: 'Shoulders shaking, sinking low and back up',
+    peak: { nh: DN_SP.shim, fh: DN_SP.shim }, fx: (q, t) => { const s = Math.sin(t * 58) * q.v; q.nh[1] += 1.1 * s; q.fh[1] -= 1.1 * s; q.nf += 1.5 * s; q.ff -= 1.5 * s; q.yaw += 0.06 * s; }, keys: [   // (the shake: one shoulder forward and up as the other goes back and down)
+    celebKey(0.16, 'out', { nh: DN_SP.shim, fh: DN_SP.shim }, { ...CLG.wide, ew: 0.7, v: 1 }, 'scrape:0.5'),
+    celebKey(0.90, 'io', { nh: DN_SP.shim, fh: DN_SP.shim }, { sink: 3, R: -0.1, hd: -0.1, ...CLG.bend, l0: [-4.8, -0.2, 0.7], l1: [4.8, -0.3, 0.75] }, 'scrape:0.7'),   // shoulders going, sinking low...
+    celebKey(1.60, 'io', { nh: DN_SP.shim, fh: DN_SP.shim }, { sink: 0, R: 0, hd: 0, ...CLG.wide }),                                           // ...and back up
     [1.74, 'io',   { v: 0 }],
   ] },
-  dnDiscoPoint: { tag: ['N', 'dance'], secs: 1.9, cast: 1, needs: null, pk: 0.2, props: celebDiscoProp, digit: ['nh', 1, 'arm', 0.2, 1.7], keys: [
-    ...cbeats(0.2, 3, 0.5, (j, t) => [[t, 'snap', { nh: [9, -26], al: 1.25, fh: [-4, -1], ox: 1, R: -0.08, l0: [-4.5, 0.3, 0.1] }, 'snap:0.5'], [t + 0.2, 'lin', {}],   // up and out, held...
-      [t + 0.3, 'snap', { nh: [-5, 2], al: 1.1, ox: -1, R: 0.08, l0: [-3.5, 0, 0.05] }, 'whoosh:0.4'], [t + 0.4, 'lin', {}]]),   // ...down across his body, held
+  dnDiscoPoint: { tag: ['N', 'dance'], secs: 1.9, cast: 1, needs: null, pk: 0.2, views: 'front', best: 'front', means: 'Disco: a finger up to the sky, then down across the body',
+    peak: { nh: DN_SP.discoUp }, props: celebDiscoProp, digit: ['nh', 1, 'arm', 0.2, 1.7], keys: [
+    ...cbeats(0.2, 3, 0.5, (j, t) => [celebKey(t, 'snap', { nh: DN_SP.discoUp, fh: 'hip' }, { ew: 0.5, ox: 1, R: -0.08, l0: [-4.5, 0.3, 0.1] }, 'snap:0.5'), [t + 0.2, 'lin', {}],   // up and out, held...
+      celebKey(t + 0.3, 'snap', { nh: DN_SP.discoDn }, { ox: -1, R: 0.08, l0: [-3.5, 0, 0.05] }, 'whoosh:0.4'), [t + 0.4, 'lin', {}]]),   // ...down across his body, held
     [1.70, 'io',   { ox: 0, R: 0, al: 1 }],
   ] },
-  dnPogo: { tag: ['S', 'N', 'dance'], secs: 1.9, cast: 1, needs: null, pk: 1.3, props: celebPogoProp, fx: (q, t) => { if (t > 0.1) { q.nh = [2.6, 5]; q.fh = [-2.6, 5]; } }, keys: [   // straight up and down, stiff as a post
-    [0.12, 'io',   { ...PZ.stiff }],
-    ...cbeats(0.2, 5, 0.3, (j, t) => [[t, 'in', { k: 0.9, lift: 0 }], [t + 0.14, 'out', { k: 1.1, lift: j === 4 ? 9 : 5.5 }]]),
-    [1.72, 'in',   { k: 0.88, lift: 0 }],
+  dnPogo: { tag: ['S', 'N', 'dance'], secs: 1.9, cast: 1, needs: null, pk: 1.3, views: 'front', best: 'front', means: 'Bouncing straight up and down on a pogo stick, stiff as a post',
+    peak: { nh: DN_SP.pogo, fh: DN_SP.pogo }, props: celebPogoProp, keys: [   // straight up and down, stiff as a post, both hands on the handle bar
+    celebKey(0.12, 'io', { nh: DN_SP.pogo, fh: DN_SP.pogo }, { ...CLG.stand, R: 0, hd: 0 }),
+    ...cbeats(0.2, 5, 0.3, (j, t) => [[t, 'in', { k: 0.95, sink: 0.8, lift: 0 }], [t + 0.14, 'out', { k: 1.05, sink: 0, lift: j === 4 ? 9 : 5.5 }]]),
+    [1.72, 'in',   { k: 0.95, sink: 0.8, lift: 0 }],
   ] },
-  // --- taunts
-  tnShush: { tag: ['N', 'taunt'], secs: 1.3, cast: 1, needs: 'foe', turn: 'tgt', pk: 0.3, digit: ['nh', 1, -Math.PI / 2, 0.3, 1.1], keys: [
-    [0.14, 'out',  { k: 0.96 }],
-    [0.30, 'snap', { nh: [10.5, -17.5], R: 0.14, hd: 0.1 }, ['whoosh:0.3', 'hush']],                                 // a finger to the facemask: the home crowd goes quiet
-    [1.10, 'lin',  {}],
+  // --- taunts (body-frame keys: celebKey / CELEB_SPOTS; both views come from the same keys)
+  tnShush: { tag: ['N', 'taunt'], secs: 1.3, cast: 1, needs: 'foe', turn: 'tgt', pk: 0.3, digit: ['nh', 1, -Math.PI / 2, 0.3, 1.1],
+    means: 'quiet: one finger to the facemask at the man he beat', peak: { nh: 'mouth' }, views: 'side', best: 'side', aim: 'up', keys: [
+    celebKey(0.14, 'out',  { nh: [5, -9, 3, 'fist'], R: 0.04, k: 0.97 }),                                             // the hand comes up the chest
+    celebKey(0.30, 'snap', 'shush', { R: 0.12, hd: 0.1, legs: 'stag', k: 1 }, ['whoosh:0.3', 'hush']),               // a finger upright in front of the mask: the home crowd goes quiet
+    celebKey(1.10, 'lin',  {}),
   ] },
-  tnEarCup: { tag: ['N', 'taunt'], secs: 1.5, cast: 1, needs: 'foe', turn: 'tgt', pk: 0.3, keys: [
-    [0.30, 'io',   { nh: [-3, -19.5], R: 0.16, hd: 0.15, fh: [-5, -6] }],                                            // a hand cupped to his ear: I can't hear you
-    ...cbeats(0.5, 2, 0.34, (j, t) => [[t, 'out', { fh: [-7, -16] }, 'pop:0.5'], [t + 0.17, 'in', { fh: [-5, -6] }]]),   // and the other waving it up
-    [1.30, 'lin',  {}],
+  tnEarCup: { tag: ['N', 'taunt'], secs: 1.5, cast: 1, needs: 'foe', turn: 'tgt', pk: 0.3,
+    means: 'I can\'t hear you: a hand cupped at the ear, the other waving for more', peak: { nh: 'ear' }, views: 'front', best: 'front', keys: [
+    celebKey(0.30, 'io',   'earCup', { fh: [3, -2, 9, 'open'], R: 0.1, hd: 0.12, ew: 0.6, legs: 'wide' }),                 // a hand cupped behind his ear hole: I can't hear you
+    ...cbeats(0.5, 2, 0.34, (j, t) => [celebKey(t, 'out', { fh: [3.5, -15, 12, 'open'] }, 'pop:0.5'), celebKey(t + 0.17, 'in', { fh: [3, -2, 9, 'open'] })]),   // and the other palm-up, lifting it: louder
+    celebKey(1.30, 'lin',  {}),
   ] },
-  tnByeWave: { tag: ['A', 'N', 'taunt'], secs: 1.4, cast: 1, needs: 'foe', turn: 'tgt', pk: 0.24, fx: celebWaveFx, keys: [
-    [0.24, 'out',  { nh: [8, -22], al: 1.1, hd: -0.1, R: -0.06, v: 1 }, 'whoosh:0.3'],                            // a big slow wave back at the man chasing
-    [1.10, 'lin',  {}],
-    [1.22, 'io',   { v: 0 }],
+  tnByeWave: { tag: ['A', 'N', 'taunt'], secs: 1.4, cast: 1, needs: 'foe', turn: 'tgt', pk: 0.24,
+    means: 'bye bye: a big open-handed wave back at the man chasing', peak: { nh: [1.5, -21, 15, 'open'] }, views: 'front', best: 'front', keys: [
+    celebKey(0.1, 'in',    { nh: [5, -9, 9, 'open'] }),
+    celebKey(0.24, 'out',  'wave', { nh: [1.5, -21, 15, 'open'], hd: -0.1, R: -0.06 }, 'whoosh:0.3'),                                            // the hand up and out, palm to him
+    ...cbeats(0.44, 3, 0.22, (j, t) => [celebKey(t, 'io', { nh: [2, -22.5, 10, 'open'] }), celebKey(t + 0.11, 'io', { nh: [1.5, -21, 15, 'open'] })]),   // a slow side to side wave from the elbow
+    celebKey(1.22, 'io',   { nh: [2, -14, 9, 'open'] }),
   ] },
-  tnCheckWatch: { tag: ['N', 'taunt'], secs: 1.4, cast: 1, needs: 'foe', turn: 'tgt', pk: 0.56, keys: [
-    [0.24, 'io',   { nh: [5, -12], hd: 0.3 }],                                                                    // a look at his wrist
-    [0.56, 'in',   { fh: [5, -11] }, 'snap:0.4'], [0.68, 'out', { fh: [2, -9] }], [0.80, 'in', { fh: [5, -11] }, 'snap:0.4'],   // two taps on it
-    [1.05, 'io',   { hd: -0.1, nh: [8, -8], fh: [-7, -8] }],                                                      // and a shrug: what took you
-    [1.25, 'lin',  {}],
+  tnCheckWatch: { tag: ['N', 'taunt'], secs: 1.4, cast: 1, needs: 'foe', turn: 'tgt', pk: 0.56,
+    means: 'what took you so long: a look at his watch, a tap on it, a shrug', peak: { nh: [9.5, -9.5, 2, 'fist'], fh: [9, -11.5, -0.5, 'point'] }, views: 'side', best: 'side', keys: [
+    celebKey(0.24, 'io',   { nh: [9.5, -9.5, 2, 'fist'], hd: 0.3, R: 0.04 }),                                          // the wrist brought up in front of him, a look down at it
+    celebKey(0.56, 'in',   { fh: [9, -11.5, -0.5, 'point'] }, 'snap:0.4'), celebKey(0.68, 'out', { fh: [8.5, -14, -0.5, 'point'] }), celebKey(0.80, 'in', { fh: [9, -11.5, -0.5, 'point'] }, 'snap:0.4'),   // two taps on it
+    celebKey(1.05, 'io',   { hd: -0.1, R: -0.03, k: 1.03, nh: [5, -5, 10, 'open'], fh: [5, -5, 10, 'open'] }),        // and a shrug, palms up: what took you
+    celebKey(1.25, 'lin',  { k: 1 }),
   ] },
-  tnTooSmall: { tag: ['S', 'N', 'taunt'], secs: 1.2, cast: 1, needs: 'foe', turn: 'tgt', pk: 0.26, keys: [
-    [0.12, 'out',  { nh: [6, -14] }],
-    [0.26, 'in',   { nh: [9, 6], R: 0.2, sink: 1, hd: 0.25 }, 'whoosh:0.4'],                                      // a flat hand held down at his knee
-    [0.50, 'out',  { nh: [9, 4] }], [0.62, 'in', { nh: [9, 6] }], [0.80, 'out', { nh: [9, 4] }], [0.92, 'in', { nh: [9, 6] }],
-    [1.05, 'lin',  {}],
+  tnTooSmall: { tag: ['S', 'N', 'taunt'], secs: 1.2, cast: 1, needs: 'foe', turn: 'tgt', pk: 0.26,
+    means: 'you\'re this small: a flat hand patted down at knee height', peak: { nh: [7.5, 2.5, 4.5, 'flat'] }, views: 'side', best: 'side', keys: [
+    celebKey(0.12, 'out',  { nh: [6, -12, 5, 'flat'] }),
+    celebKey(0.26, 'in',   { nh: [7.5, 2.5, 4.5, 'flat'], R: 0.22, sink: 1.2, legs: 'bend', hd: 0.25 }, 'whoosh:0.4'),   // a flat hand held down at his knee, palm down
+    ...cbeats(0.5, 2, 0.3, (j, t) => [celebKey(t, 'out', { nh: [7.5, 0.5, 4.5, 'flat'] }), celebKey(t + 0.12, 'in', { nh: [7.5, 2.5, 4.5, 'flat'] })]),   // patting the air: this big
+    celebKey(1.05, 'lin',  {}),
   ] },
-  tnBrushShoulders: { tag: ['N', 'taunt'], secs: 1.4, cast: 1, needs: 'foe', turn: 'tgt', pk: 0.2, keys: [
-    [0.12, 'out',  { hd: -0.15, yaw: 0.3, k: 1.03 }],
-    ...cbeats(0.2, 2, 0.22, (j, t) => [[t, 'snap', { nh: [-2, -11] }, 'scrape:0.6'], [t + 0.11, 'io', { nh: [1, -9] }]]),     // one shoulder, unhurried
-    ...cbeats(0.72, 2, 0.22, (j, t) => [[t, 'snap', { fh: [4, -11], nh: [3, 2] }, 'scrape:0.6'], [t + 0.11, 'io', { fh: [2, -9] }]]),   // then the other
-    [1.24, 'io',   { yaw: 0, hd: 0 }],
+  tnBrushShoulders: { tag: ['N', 'taunt'], secs: 1.4, cast: 1, needs: 'foe', turn: 'tgt', pk: 0.2,
+    means: 'no big deal: dusting each shoulder off from in front of the chest', peak: { nh: 'oppShoulder' }, views: 'front', best: 'front', touch: ['nh'], anatOk: { inward: 'the brushing hand crosses the chest to the other shoulder' }, keys: [
+    celebKey(0.12, 'out',  { hd: -0.15, yaw: 0.3, nh: [5, -8, -1, 'flat'] }),
+    ...cbeats(0.2, 2, 0.22, (j, t) => [celebKey(t, 'snap', { nh: 'oppShoulder' }, 'scrape:0.6'), celebKey(t + 0.11, 'io', { nh: [5, -7.5, -1.5, 'flat'] })]),   // one shoulder, unhurried
+    celebKey(0.62, 'io',   { yaw: -0.3, nh: 'side', fh: [5, -8, -1, 'flat'] }),
+    ...cbeats(0.72, 2, 0.22, (j, t) => [celebKey(t, 'snap', { fh: 'oppShoulder' }, 'scrape:0.6'), celebKey(t + 0.11, 'io', { fh: [5, -7.5, -1.5, 'flat'] })]),   // then the other
+    celebKey(1.24, 'io',   { yaw: 0, hd: 0, fh: 'side' }),
   ] },
-  tnPillow: { tag: ['N', 'taunt'], secs: 1.6, cast: 1, needs: 'down', turn: 'tgt', pk: 0.34, keys: [
-    [0.34, 'io',   { nh: [2, -21], fh: [0, -20], hd: 0.38, R: 0.1, k: 0.97 }, 'whoosh:0.3'],                      // hands together by his head: night night
-    [0.95, 'lin',  {}],
-    [1.12, 'snap', { ...PZ.rest, nh: [10, 2], R: 0.16, hd: 0.3 }, 'whoosh:0.4'],                                  // and a point down at him
-    [1.42, 'lin',  {}],
+  tnPillow: { tag: ['N', 'taunt'], secs: 1.6, cast: 1, needs: 'down', turn: 'tgt', pk: 0.34,
+    means: 'night night: palms together under a tilted head, then a point down at him', peak: { nh: [3.5, -18, 8.5, 'flat'], fh: [4.5, -17.5, -6.5, 'flat'] }, views: 'front', best: 'front', keys: [
+    celebKey(0.34, 'io',   { nh: [3.5, -18, 8.5, 'flat'], fh: [4.5, -17.5, -6.5, 'flat'], hd: 0.3, yaw: 0.35, R: 0.05 }, 'whoosh:0.3'),   // palms together beside his cheek, head laid on them: night night
+    celebKey(0.95, 'lin',  {}),
+    celebKey(1.12, 'snap', { nh: [8, 2, 6, 'point'], fh: 'side', yaw: 0, hd: 0.35, R: 0.14 }, 'whoosh:0.4'),                                   // and a point down at him
+    celebKey(1.42, 'lin',  {}),
   ] },
-  tnStareDown: { tag: ['S', 'N', 'taunt'], secs: 1.7, cast: 1, needs: 'down', turn: 'tgt', pk: 0.3, keys: [   // (after a stiff arm put him down) stops over him, arms at his sides, stares down at him a beat, turns away
-    [0.3, 'io',   { ...PZ.rest, hd: 0.42, R: 0.06, k: 1.02 }, 'hush:0.4'],
-    [1.15, 'lin', {}],
-    [1.4, 'io',   { hd: 0, yaw: -0.8, R: 0 }],
-    [1.7, 'io',   { yaw: 0 }],
+  tnStareDown: { tag: ['S', 'N', 'taunt'], secs: 1.7, cast: 1, needs: 'down', turn: 'tgt', pk: 0.3,   // (after a stiff arm put him down) stops over him, arms folded, stares down at him a beat, turns away
+    means: 'you stay down there: arms folded, staring down at the man on the turf', peak: 'crossedArms', views: 'both', best: 'side', touch: ['fh', 'nh'], keys: [
+    celebKey(0.3, 'io',    'crossedArms', { hd: 0.42, R: 0.06 }, 'hush:0.4'),
+    celebKey(1.15, 'lin',  {}),
+    celebKey(1.4, 'io',    'rest', { hd: 0, yaw: -0.8, R: 0 }),
+    celebKey(1.7, 'io',    { yaw: 0 }),
   ] },
-  tnPointScoreboard: { tag: ['N', 'taunt'], secs: 1.5, cast: 1, needs: 'foe', turn: 'tgt', pk: 0.26, fx: celebPointFx, digit: ['nh', 1, 'arm', 0.26, 1.3], keys: [
-    [0.26, 'snap', { nh: [-5, -26], al: 1.35, hd: -0.3, R: -0.08 }, 'whoosh'],                                    // up at the scoreboard...
-    [0.70, 'lin',  {}],
-    [0.86, 'io',   { hd: 0, R: 0.06, u: 1 }, 'whoosh:0.5'],                                                       // ...then straight at him (celebPointFx)
-    [1.30, 'lin',  {}],
+  tnPointScoreboard: { tag: ['N', 'taunt'], secs: 1.5, cast: 1, needs: 'foe', turn: 'tgt', pk: 0.26, digit: ['nh', 1, 'arm', 0.26, 1.3],
+    means: 'look at the score: a finger up at the scoreboard, then right at him', peak: { nh: [0.5, -25, 6, 'point'] }, views: 'side', best: 'side', aim: 'up', keys: [
+    celebKey(0.12, 'in',   { nh: [6, -13, 7.5, 'point'] }),
+    celebKey(0.26, 'snap', { nh: [0.5, -25, 6, 'point'], fh: [1, 2, 6.5, 'fist'], hd: -0.3, R: -0.08 }, 'whoosh'),   // up at the scoreboard over his shoulder...
+    celebKey(0.70, 'lin',  {}),
+    celebKey(0.86, 'io',   'pointFwd', { hd: 0, R: 0.06 }, 'whoosh:0.5'),                                               // ...then straight at him
+    celebKey(1.30, 'lin',  {}),
   ] },
-  tnCold: { tag: ['S', 'N', 'taunt'], secs: 1.5, cast: 1, needs: 'foe', turn: 'tgt', pk: 0.9, fx: celebShakeFx, after: tnColdAfter, keys: [
-    [0.24, 'io',   { nh: [-2, -9], fh: [4, -8], k: 0.96, hd: 0.15, v: 1 }],                                       // arms hugged round himself, a shiver
-    [0.74, 'lin',  {}],
-    [0.90, 'snap', { v: 0, k: 1.03, hd: 0, nh: [6, -10], fh: [8, -9] }, 'snap'],                                  // then two taps on the forearm: ice in there
-    [1.02, 'out',  { fh: [6, -12] }], [1.12, 'in', { fh: [8, -9] }, 'snap:0.6'],
-    [1.34, 'lin',  {}],
+  tnCold: { tag: ['S', 'N', 'taunt'], secs: 1.5, cast: 1, needs: 'foe', turn: 'tgt', pk: 0.9, fx: celebShakeFx, after: tnColdAfter,
+    means: 'ice in my veins: hugging himself in the cold, then tapping the inside of his forearm', peak: { nh: [10, -9, 3, 'open'], fh: [8, -11.5, -2, 'two'] }, views: 'side', best: 'side', keys: [
+    celebKey(0.24, 'io',   { nh: [3.5, -9, -5, 'grip'], fh: [4, -7.5, -5, 'grip'], k: 0.97, hd: 0.15, v: 1 }),       // arms hugged round himself, each hand on the other arm, a shiver
+    celebKey(0.74, 'lin',  {}),
+    celebKey(0.90, 'snap', { v: 0, k: 1.02, hd: 0.1, nh: [10, -9, 3, 'open'], fh: [8, -11.5, -2, 'two'] }, 'snap'),  // the forearm held out, two fingers tapping its inside: ice in there
+    celebKey(1.02, 'out',  { fh: [8, -14, -2, 'two'] }), celebKey(1.12, 'in', { fh: [8, -11.5, -2, 'two'] }, 'snap:0.6'),
+    celebKey(1.34, 'lin',  {}),
   ] },
-  tnZipLips: { tag: ['N', 'taunt'], secs: 1.3, cast: 1, needs: 'foe', turn: 'tgt', pk: 0.5, after: tnZipAfter, keys: [
-    [0.20, 'io',   { nh: [5, -17.5], hd: 0.05 }],
-    [0.50, 'io',   { nh: [11, -17.5] }, 'scrape:0.7'],                                                             // zipped shut across the facemask
-    [0.66, 'out',  { nh: [5, -17] }],
-    [0.80, 'snap', { nh: [-8, -15], R: -0.06 }, 'snap:0.5'],                                                      // and the key thrown away
-    [1.12, 'lin',  {}],
+  tnZipLips: { tag: ['N', 'taunt'], secs: 1.3, cast: 1, needs: 'foe', turn: 'tgt', pk: 0.5, after: tnZipAfter,
+    means: 'my lips are sealed: a zip across the facemask and the key thrown away', peak: { nh: [8.6, -17.5, 0.8, 'grip'] }, views: 'side', best: 'side', keys: [
+    celebKey(0.20, 'io',   { nh: [4.5, -17.5, 2, 'grip'], hd: 0.05 }),
+    celebKey(0.50, 'io',   { nh: [8.6, -17.5, 0.8, 'grip'] }, 'scrape:0.7'),                                         // zipped shut along the facemask
+    celebKey(0.66, 'out',  { nh: [6, -15, 5, 'grip'] }),
+    celebKey(0.80, 'snap', { nh: [1, -17, 15, 'open'], R: -0.06 }, 'snap:0.5'),                                     // and the key flicked away out to his side
+    celebKey(1.12, 'lin',  {}),
   ] },
-  tnTrashDump: { tag: ['S', 'N', 'taunt'], secs: 1.7, cast: 1, needs: 'foe', turn: 'tgt', pk: 0.8, after: tnBagAfter, keys: [
-    [0.20, 'io',   { ...PZ.low, nh: [8, 3], fh: [7, 2] }],                                                        // picks up the can...
-    [0.56, 'io',   { k: 1.06, sink: 0, R: -0.08, ...CLG.wide, nh: [7, -27], fh: [5, -28], al: 1.25, hd: 0 }],   // ...up over his head...
-    [0.80, 'in',   { R: 0.3, nh: [12, -16], fh: [11, -18], al: 1.1 }, 'scrape:1.3'],                                       // ...and tips it out at him
-    [1.10, 'lin',  {}],
-    [1.26, 'io',   { R: 0, al: 1, nh: [5, -7], fh: [4, -7], ...CLG.stand }], [1.36, 'in', { nh: [4, -8], fh: [5, -6] }, 'clap'],   // dusts his hands
+  tnTrashDump: { tag: ['S', 'N', 'taunt'], secs: 1.7, cast: 1, needs: 'foe', turn: 'tgt', pk: 0.8, after: tnBagAfter,
+    means: 'you\'re trash: a bag lifted overhead and tipped out on him', peak: { nh: [10, -20, 2.5, 'grip'], fh: [10, -20, 2.5, 'grip'] }, views: 'side', best: 'side', keys: [
+    celebKey(0.20, 'io',   { legs: 'crouch', sink: 3.5, R: 0.38, hd: 0.25, nh: [6.5, 3, 3, 'grip'], fh: [6.5, 3, 3, 'grip'] }),   // picks up the bag...
+    celebKey(0.56, 'io',   { legs: 'wide', sink: 0, R: -0.08, hd: -0.1, nh: [1.5, -24.5, 2.5, 'grip'], fh: [1.5, -24.5, 2.5, 'grip'] }),    // ...up over his head...
+    celebKey(0.80, 'in',   { R: 0.25, hd: 0.1, nh: [10, -20, 2.5, 'grip'], fh: [10, -20, 2.5, 'grip'] }, 'scrape:1.3'),           // ...and tips it out at him
+    celebKey(1.10, 'lin',  {}),
+    celebKey(1.26, 'io',   { R: 0, hd: 0, legs: 'stand', nh: [8, -9, 1.5, 'open'], fh: [8.5, -8, 1.5, 'open'] }), celebKey(1.36, 'in', { nh: [9, -8, 1.5, 'open'], fh: [8, -9, 1.5, 'open'] }, 'clap'),   // dusts his hands
   ] },
-  tnLookAround: { tag: ['A', 'N', 'taunt'], secs: 1.7, cast: 1, needs: 'foe', pk: 1.2, fx: celebLookFx, keys: [
-    [0.22, 'io',   { nh: [8, -22], R: 0.06, v: 1 }],                                                              // a hand shading his eyes, looking one way and the other
-    [1.05, 'lin',  {}],
-    [1.20, 'back', { v: 0, nh: [8, -8], fh: [-7, -8], hd: -0.1, k: 1.03 }, 'whoosh:0.3'],                         // nobody: a shrug
-    [1.50, 'lin',  {}],
+  tnLookAround: { tag: ['A', 'N', 'taunt'], secs: 1.7, cast: 1, needs: 'foe', pk: 1.2, fx: celebLookFx, digit: ['nh', 4, 0.2, 0.2, 1.08],
+    means: 'where\'d everybody go: a hand shading his eyes, looking round, then a shrug', peak: { nh: [6, -4, 9, 'open'] }, views: 'side', best: 'side', keys: [
+    celebKey(0.22, 'io',   { nh: [6.5, -21.5, 3, 'flat'], ew: 1, R: 0.06, v: 1 }),                                                              // a flat hand shading his eyes, looking one way and the other
+    celebKey(1.05, 'lin',  {}),
+    celebKey(1.20, 'back', { v: 0, ew: 0, nh: [6, -4, 9, 'open'], fh: [6, -4, 9, 'open'], hd: -0.1, k: 1.03 }, 'whoosh:0.3'),   // nobody: a shrug, palms up
+    celebKey(1.50, 'lin',  { k: 1 }),
   ] },
 });
 // event -> pri (one celebration a play: 4 the game is won > 3 score > 2 turnover > 1 sack > 0 the rest), cap (quick / score / end: CELEB.quickMax / scoreMax / endMax),
@@ -7822,41 +8230,44 @@ const CELEB_DF = { lateS: 300, ink: [52, 52, 60], w: 1.5, over: 1.6, flashT: 0.1
 const dfW = (p, q, x, y) => { const m = celebMap(q, x, y), sz = figK(p), bk = S * sz; return [p.x + p.face * m[0] * bk, p.y - (p.z || 0) + FOOT * (1 - sz) + m[1] * bk]; };
 const dfBoil = n => { const j = Math.floor(animNow() / 1000 * ICON.boil); return Math.sin(j * 7.31 + n * 3.7) * 0.45; };
 function dfInk(p, a, w = CELEB_DF.w) { const bk = S * figK(p), I = CELEB_DF.ink; ctx.strokeStyle = `rgba(${I[0]},${I[1]},${I[2]},${0.9 * a})`; ctx.lineWidth = w * bk; ctx.lineCap = 'round'; ctx.lineJoin = 'round'; return bk; }
-// the box: traced by both index fingers from the top middle, out along the top, down the sides, in along the bottom (the near hand draws the right half);
-// each finished side runs a little past its corner, like a sketch. snap = the shutter tap on the top corner and a white flash inside
-const DF_BOX = { n: [[1, -28.5], [11, -28.5], [11, -8], [1.5, -8]], f: [[-1, -28.5], [-9, -28.5], [-9, -8], [0, -8]], at: [0.25, 0.6, 0.95, 1.3] };
+// the box (front view): traced by both index fingers round his face from the bottom middle, out along the bottom, up the sides, then the top is flicked in
+// from the corners while the hands hold there (each hand draws its own half; hands never cross his face); each finished side runs a little past its corner, like a sketch. snap = the shutter tap on the top corner and a white flash inside.
+// n / f = the corners in the drawn front picture (the near hand's half at -x), k = the hands' body-frame spots at them, at = when each corner is reached
+const DF_BOX = { n: [[-1.5, -9], [-10, -9], [-10, -24], [-1.5, -24]], f: [[1.5, -9], [10, -9], [10, -24], [1.5, -24]], at: [0.25, 0.6, 0.95, 1.3],
+  k: { bm: [6, -9, 1.5, 'point'], bc: [3, -9, 10, 'point'], tc: [2, -24, 10, 'point'] } };
 function dfBoxAfter(snap) {
   return (p, q) => {
     const t = q.t, B = DF_BOX, end = snap ? 2.6 : 2.4, a = t < end - 0.5 ? 1 : Math.max(0, (end - t) / 0.5);
     if (t < B.at[0] || a <= 0) return;
     const flash = t >= B.at[3] && t < B.at[3] + CELEB_DF.flashT ? CELEB_DF.flashK : 1, bk = dfInk(p, a, CELEB_DF.w * flash);
     ctx.beginPath();
-    for (const s of ['n', 'f']) {
-      const C = B[s];
+    for (let h = 0; h < 2; h++) {
+      const C = h ? B.f : B.n, H = h ? q.fh : q.nh;
       for (let i = 1; i < 4; i++) {
         if (t < B.at[i - 1]) break;
         const done = t >= B.at[i], dx = C[i][0] - C[i - 1][0], dy = C[i][1] - C[i - 1][1], L = Math.hypot(dx, dy) || 1, o = CELEB_DF.over;
-        const e = done ? [C[i][0] + dx / L * o, C[i][1] + dy / L * o] : q[s === 'n' ? 'nh' : 'fh'];
-        const A = dfW(p, q, C[i - 1][0] + dfBoil(i), C[i - 1][1] + dfBoil(i + 4)), E = dfW(p, q, e[0] + dfBoil(i + 8), e[1] + dfBoil(i + 12));
+        const u = Math.min(1, (t - B.at[i - 1]) / (B.at[i] - B.at[i - 1])), top = i === 3;   // (the top: drawn in on the clock, the hands stay on the corners)
+        const ex = done ? C[i][0] + dx / L * o : top ? C[2][0] + dx * u : H[0], ey = done ? C[i][1] + dy / L * o : top ? C[2][1] + dy * u : H[1];
+        const A = dfW(p, q, C[i - 1][0] + dfBoil(i), C[i - 1][1] + dfBoil(i + 4)), E = dfW(p, q, ex + dfBoil(i + 8), ey + dfBoil(i + 12));
         ctx.moveTo(A[0], A[1]); ctx.lineTo(E[0], E[1]);
       }
     }
     ctx.stroke();
     if (snap && t > 1.6 && t < 1.8) {   // the shutter: the inside of the box flashes white
-      const P0 = dfW(p, q, -9, -28.5), P1 = dfW(p, q, 11, -8);
+      const P0 = dfW(p, q, B.n[2][0], B.n[2][1]), P1 = dfW(p, q, B.f[0][0] + 8.5, B.f[0][1]);
       ctx.fillStyle = `rgba(255,255,255,${0.55 * (1 - (t - 1.6) / 0.2)})`; ctx.fillRect(Math.min(P0[0], P1[0]), P0[1], Math.abs(P1[0] - P0[0]), P1[1] - P0[1]);
     }
   };
 }
-const dfBoxKeys = snap => [
-  [0.25, 'out',  { nh: [1, -28.5], fh: [-1, -28.5], al: 1.5, hd: -0.12, k: 1.03 }, 'whoosh:0.4'],                        // both hands together over the top of his helmet, index fingers out
-  [0.60, 'lin',  { nh: [11, -28.5], fh: [-9, -28.5], al: 1.6 }, 'pencil'],                                               // apart along the top...
-  [0.95, 'lin',  { nh: [11, -8], fh: [-9, -8], al: 1 }, 'pencil'],                                                       // ...straight down...
-  [1.30, 'lin',  { nh: [1.5, -8], fh: [0, -8], hd: 0, k: 1 }, ['pencil', 'pop:0.6']],                                    // ...and together along the bottom: framed
-  ...(snap ? [[1.45, 'out', { nh: [11, -25], al: 1.5 }], [1.6, 'in', { nh: [11, -28], k: 0.98 }, 'shutter'], [1.75, 'io', { nh: [1.5, -8], al: 1, k: 1 }]] : []),
-  ...cbeats(snap ? 1.8 : 1.45, 2, 0.24, (j, t) => [[t, 'in', { hd: 0.2 }], [t + 0.12, 'out', { hd: -0.05 }]]),            // two nods in the frame
-  [snap ? 2.25 : 1.95, 'io', { nh: [3, 2], fh: [0, 0.5], hd: 0 }],                                                      // hands down; the box fades
-];
+const dfBoxKeys = snap => { const K = DF_BOX.k; return [
+  celebKey(0.25, 'out', { nh: K.bm, fh: K.bm, hd: -0.05, ...CLG.wide }, null, 'whoosh:0.4'),                        // both index fingers together in front of his chest
+  celebKey(0.6, 'lin', { nh: K.bc, fh: K.bc }, null, 'pencil'),                                                    // apart along the bottom...
+  celebKey(0.95, 'lin', { nh: K.tc, fh: K.tc, hd: -0.1 }, null, 'pencil'),                                         // ...straight up the sides...
+  celebKey(1.3, 'lin', { hd: 0 }, null, ['pencil', 'pop:0.6']),                                                   // ...held on the top corners while the top line closes: framed
+  ...(snap ? [celebKey(1.47, 'out', { nh: K.tc }), celebKey(1.6, 'in', { nh: [2.5, -23, 10, 'point'] }, null, 'shutter'), celebKey(1.75, 'io', { nh: K.tc })] : []),
+  ...cbeats(snap ? 1.8 : 1.45, 2, 0.24, (j, t) => [celebKey(t, 'in', { hd: 0.12 }), celebKey(t + 0.12, 'out', { hd: -0.08 })]),   // two nods in the frame
+  celebKey(snap ? 2.25 : 1.95, 'io', { nh: [4, -3, 8, 'fist'], fh: [4, -3, 8, 'fist'], hd: 0 }),                     // hands down; the box fades
+]; };
 // the fishing line: from the rod tip (past his far hand) to the turf in front, a dashed pencil arc that reels in
 function dfLineAfter(p, q) {
   const t = q.t; if (t < 0.5 || t > 1.95) return;
@@ -7992,7 +8403,7 @@ function dfCountAfter(p, q) {
 // the snow angel's outline left on the turf
 function dfAngelAfter(p, q) {
   if (q.t < 0.9) return;
-  const bk = dfInk(p, Math.min(1, (q.t - 0.9) / 0.4) * (q.t > 1.9 ? Math.max(0.35, 1 - (q.t - 1.9) / 0.3) : 1), 1.1), cx = p.x, cy = p.y + FOOT - 0.1 * YD, L = 1.3 * YD;
+  const bk = dfInk(p, Math.min(1, (q.t - 0.9) / 0.4) * (q.t > 1.9 ? Math.max(0.35, 1 - (q.t - 1.9) / 0.3) : 1), 1.1), cx = p.x, cy = p.y + (CELEB_PIV + DF_ANGEL.sink) * bk, L = 1.3 * YD;
   ctx.beginPath(); ctx.ellipse(cx - p.face * 0.95 * L, cy, 0.24 * L, 0.2 * L, 0, 0, Math.PI * 2);   // (his head's dent)
   ctx.moveTo(cx - p.face * 0.75 * L, cy - 0.15 * L); ctx.quadraticCurveTo(cx - p.face * 0.95 * L, cy - 0.7 * L, cx - p.face * 0.2 * L, cy - 0.55 * L); ctx.lineTo(cx, cy - 0.2 * L);   // (the wings)
   ctx.moveTo(cx - p.face * 0.75 * L, cy + 0.15 * L); ctx.quadraticCurveTo(cx - p.face * 0.95 * L, cy + 0.7 * L, cx - p.face * 0.2 * L, cy + 0.55 * L); ctx.lineTo(cx, cy + 0.2 * L);
@@ -8002,7 +8413,7 @@ function dfAngelAfter(p, q) {
 // a straight plank turning about his toes (R pivots at the feet, sprite y 14), hands planted on the turf under the shoulders (worked out back
 // from the turf through celebXform's rot / R), arms locked straight at the top (al from that reach: 4.7 + 10.5 x al), chest near the turf at the bottom.
 // PUSH: t0 = first rep, rep = s a rep, n reps, top / bot = plank angle (rad) at the top / bottom, glove = hand spot above the turf, fwd = hands this far toward his head
-const PUSH = { t0: 0.5, rep: 0.48, n: 3, top: 0.62, bot: 0.04, glove: 1.2, fwd: 1 };
+const PUSH = { t0: 0.5, rep: 0.48, n: 3, top: 0.47, bot: 0.04, glove: 1.2, fwd: 0.4, s: 4.5 };
 const pushRot = (x, y, a, py) => { const dy = y - py, c = Math.cos(a), s = Math.sin(a); return [x * c - dy * s, x * s + dy * c + py]; };
 const pushMap = (b, rot, R) => { const f = pushRot(b[0], b[1], R, 14); return pushRot(f[0], f[1], rot, CELEB_PIV); };   // body point -> the frame after celebXform's translate
 const pushInv = (f, rot, R) => { const b = pushRot(f[0], f[1], -rot, CELEB_PIV); return pushRot(b[0], b[1], -R, 14); };
@@ -8012,174 +8423,219 @@ function dfPushFx(q, t) {
   const w = Math.min(smooth01((t - (P.t0 - 0.12)) / 0.12), 1 - smooth01((t - t1) / 0.15));
   const u = Math.max(0, Math.min(t1 - P.t0 - 1e-6, t - P.t0)) / P.rep % 1, th = P.bot + (P.top - P.bot) * (0.5 - 0.5 * Math.cos(2 * Math.PI * u));
   const R = q.R - th * w, gy = 14 - q.sink + q.lift - P.glove, hand = (sh, R) => { const f = pushMap(sh, q.rot, R); return pushInv([f[0] + P.fwd, gy], q.rot, R); };
-  const top = q.R - P.top, sN = CELEB_SH.nh, hT = hand(sN, top), alTop = Math.max(0.6, (Math.hypot(hT[0] - sN[0], hT[1] - sN[1]) - 4.7) / 10.5);
+  const top = q.R - P.top, sN = CELEB_SH.nh, hT = hand(sN, top), alTop = Math.min(ANAT.alMax, Math.max(0.6, (Math.hypot(hT[0] - sN[0], hT[1] - sN[1]) - 4.7) / 10.5));
   const mix = (a, b) => [a[0] + (b[0] - a[0]) * w, a[1] + (b[1] - a[1]) * w];
-  q.R = R; q.nh = mix(q.nh, hand(CELEB_SH.nh, R)); q.fh = mix(q.fh, hand(CELEB_SH.fh, R)); q.al += (alTop - q.al) * w;
+  q.R = R; q.nh = mix(q.nh, hand(CELEB_SH.nh, R)); q.fh = mix(q.fh, hand(CELEB_SH.fh, R)); q.al += (alTop - q.al) * w; q.fs += (-PUSH.s - q.fs) * w; q.ns += (PUSH.s - q.ns) * w;   // (palms flat under his shoulders)
 }
-const dfWag = (q, t) => { if (q.v) celebWagFx(q, t); };
+const dfWag = (q, t) => { if (q.v) { const w = Math.sin(2 * Math.PI * 3 * (t - 0.12) / 0.56) * q.v; q.ns += 2.2 * w; q.yaw = 0.55 * w; } };   // (the upright finger wagged across, the head with it)
+// the snow angel on his back, seen from above (front view): both arms sweep in the turf's plane from his hips to over his head about the shoulders (theta from
+// straight down), the legs open and close with them (hip spread: legs never bend sideways). At pk the arms are at the top of the sweep
+const DF_ANGEL = { f: 0.9, lo: 0.4, hi: 2.3, r: 14, abd: 0.7, pk: 0.4, sink: 3 };   // sink = how far his lying body's middle (CELEB_PIV) is let down: the star lies round his spot, both sides of it on the turf
+function dfAngelFx(q, t) {
+  if (!q.v) return;
+  const A = DF_ANGEL, c = Math.cos(2 * Math.PI * A.f * (t - A.pk)), th = A.lo + (A.hi - A.lo) * (0.5 + 0.5 * c), y = -10 + A.r * Math.cos(th), s = 5 + A.r * Math.sin(th), v = q.v;
+  q.nh[1] += (y - q.nh[1]) * v; q.fh[1] += (y - q.fh[1]) * v; q.ns += (s - q.ns) * v; q.fs += (-s - q.fs) * v;
+  const ab = A.abd * (0.5 - 0.5 * c) * v; q.l0 = [q.l0[0], q.l0[1], q.l0[2], 0, ab]; q.l1 = [q.l1[0], q.l1[1], q.l1[2], 0, ab];   // (the legs swing open at the hips: a star)
+}
+// body-frame hand spots the defensive moves share ([f, y, s out to that hand's own side, shape]; all inside an arm's reach of 15.2 from its shoulder)
+const DF_S = { up: [1.5, -24.5, 6, 'fist'], fwdPt: [14, -12, 4, 'point'], dnPt: [10, 0, 4, 'point'], backHip: [-3, 0, 6.5, 'fist'] };
 Object.assign(CELEB_MOVES, {
-  dfBox: { tag: 'N', secs: 2.4, cast: 1, full: true, needs: null, pk: 1.3, after: dfBoxAfter(false), digit: [['nh', 1, 'arm', 0.25, 1.9], ['fh', 1, 'arm', 0.25, 1.9]], keys: dfBoxKeys(false) },
-  dfBoxSnap: { tag: 'N', secs: 2.6, cast: 1, full: true, needs: null, pk: 1.3, after: dfBoxAfter(true), digit: [['nh', 1, 'arm', 0.25, 2.2], ['fh', 1, 'arm', 0.25, 1.9]], keys: dfBoxKeys(true) },
-  dfNoGood: { tag: 'N', secs: 1.4, cast: 1, needs: null, pk: 0.35, fx: (q, t) => { if (t > 0.15 && t < 1.15) q.yaw = 0.35 * Math.sin(2 * Math.PI * (t - 0.15) / 0.4); }, keys: [   // no good: arms crossed at the wrists, swept out wide, three times
-    ...cbeats(0.15, 3, 0.4, (j, t) => [[t, 'snap', { nh: [12, -12], fh: [11, -11.5], al: 1.05, k: 1.03 }, 'whoosh:0.4'], [t + 0.2, 'out', { nh: [6, -12.5], fh: [-8, -12], al: 1.1, k: 1 }]]),
-    [1.25, 'lin',  {}],
+  dfBox: { tag: 'N', secs: 2.4, cast: 1, full: true, needs: null, pk: 1.3, views: 'front', best: 'front', means: 'I framed you: you are in my box', peak: { fh: DF_BOX.k.tc, nh: DF_BOX.k.tc },
+    after: dfBoxAfter(false), digit: [['nh', 1, 'arm', 0.25, 1.9], ['fh', 1, 'arm', 0.25, 1.9]], keys: dfBoxKeys(false) },
+  dfBoxSnap: { tag: 'N', secs: 2.6, cast: 1, full: true, needs: null, pk: 1.3, views: 'front', best: 'front', means: 'Framed and snapped: got your picture', peak: { fh: DF_BOX.k.tc, nh: DF_BOX.k.tc },
+    after: dfBoxAfter(true), digit: [['nh', 1, 'arm', 0.25, 2.2], ['fh', 1, 'arm', 0.25, 1.9]], keys: dfBoxKeys(true) },
+  dfNoGood: { tag: 'N', secs: 1.4, cast: 1, needs: null, pk: 0.35, views: 'front', best: 'front', means: 'No good! It does not count', peak: { fh: [1.5, -5, 17, 'flat'], nh: [1.5, -5, 17, 'flat'] },
+    fx: (q, t) => { if (t > 0.15 && t < 1.15) q.yaw = 0.35 * Math.sin(2 * Math.PI * (t - 0.15) / 0.4); }, keys: [   // no good: arms crossed at the wrists in front of the belly, swept out wide, three times
+    ...cbeats(0.15, 3, 0.4, (j, t) => [
+      celebKey(t, 'snap', { fh: [8, -5, -2.5, 'flat'], nh: [8.5, -5.5, -2.5, 'flat'], R: 0.06, sink: 0.6, ...CLG.wide }, null, 'whoosh:0.4'),
+      celebKey(t + 0.13, 'snap', { fh: [1.5, -5, 17, 'flat'], nh: [1.5, -5, 17, 'flat'], R: -0.03, sink: 0 }),
+      celebKey(t + 0.3, 'lin', {})]),
+    celebKey(1.25, 'lin', {}),
   ] },
-  dfBinoculars: { tag: 'N', secs: 2.0, cast: 1, full: true, needs: null, pk: 1.65, digit: ['nh', 1, 'arm', 1.65, 1.95],
+  dfBinoculars: { tag: 'N', secs: 2.0, cast: 1, full: true, needs: null, pk: 1.65, views: 'side', best: 'side', aim: 'fwd', means: 'I scouted it: saw it coming, that is the guy', peak: { nh: DF_S.fwdPt },
+    digit: ['nh', 1, 'arm', 1.65, 1.95],
     fx: (q, t) => { if (q.v) { q.yaw = (-0.7 + 1.4 * smooth01((t - 0.3) / 1.2)) * q.v; q.R += 0.03 * Math.sin(t * 5) * q.v; } }, keys: [   // rings over his eyes, scanning the field, then a point at the man who threw it
-    [0.25, 'out',  { nh: [7.4, -20.5], fh: [6.2, -19], hd: -0.05, v: 1 }],
-    [1.45, 'lin',  {}],
-    [1.65, 'snap', { nh: [14, -14], al: 1.15, fh: [-3, 0], v: 0, hd: 0 }, 'whoosh:0.5'],
-    [1.9,  'lin',  {}],
+    celebKey(0.25, 'out', { nh: [8.4, -21, 1.2, 'cup'], fh: [8.2, -21.5, 1.2, 'cup'], hd: -0.05, v: 1, ...CLG.wide }),
+    celebKey(1.45, 'lin', {}),
+    celebKey(1.65, 'snap', { nh: DF_S.fwdPt, fh: [1.4, 4.4, 7.2, 'fist'], v: 0, hd: 0, R: -0.03, ...CLG.stag }, null, 'whoosh:0.5'),
+    celebKey(1.9, 'lin', {}),
   ] },
-  dfPickPocket: { tag: ['A', 'N'], secs: 1.8, cast: 1, full: true, needs: 'noFoe', pk: 0.9, dx: t => 0.6 * smooth01(t / 0.9), ball: () => ({ hand: 'n', rot: -0.4 }),
-    fx: (q, t) => { if (q.v) { grpLegs(q, t); q.l0 = [...q.l0.slice(0, 3), 1]; q.l1 = [...q.l1.slice(0, 3), 1]; q.lift += 0.6 * q.v; } if (t > 1.3 && t < 1.75) q.yaw = 0.5 * Math.sin(2 * Math.PI * (t - 1.3) / 0.45); }, keys: [   // tiptoes away, slips it in his pocket, pats it, looks both ways
-    [0.15, 'io',   { nh: [4, 0], fh: [-2, -1], v: 1 }],
-    [0.9,  'io',   { nh: [3, 2.5], fh: [1, -1], v: 0 }, 'scrape:0.5'],
-    [1.05, 'in',   { fh: [3.5, 0.5] }, 'slap:0.4'], [1.15, 'out', { fh: [1, -1] }], [1.25, 'in', { fh: [3.5, 0.5] }, 'slap:0.4'],
-    [1.7,  'lin',  {}],
+  dfPickPocket: { tag: ['A', 'N'], secs: 1.8, cast: 1, full: true, needs: 'noFoe', pk: 0.9, views: 'side', best: 'side', touch: ['nh'], means: 'Stole it: in my pocket now', peak: { nh: [-3.5, 1, 6.5] },
+    dx: t => 0.6 * smooth01(t / 0.9), ball: t => t < 0.95 ? { hand: 'n', rot: -0.4 } : { hand: 'x' },
+    fx: (q, t) => { if (q.v) { grpLegs(q, t); q.l0 = [...q.l0.slice(0, 3), 1]; q.l1 = [...q.l1.slice(0, 3), 1]; q.lift += 0.6 * q.v; } if (t > 1.3 && t < 1.75) q.yaw = 0.5 * Math.sin(2 * Math.PI * (t - 1.3) / 0.45); }, keys: [   // tiptoes away, slips it in his back pocket, pats it, looks both ways
+    celebKey(0.15, 'io', { nh: [6, -8, 3, 'grip'], fh: [5, -9, 2, 'open'], R: 0.06, v: 1 }),
+    celebKey(0.9, 'io', { nh: [-3.5, 1, 6.5, 'grip'], fh: [5, -8, 2.5, 'open'], R: 0.02, v: 0 }, null, 'scrape:0.5'),
+    celebKey(1.05, 'in', { nh: [-3, 0.5, 6.8, 'flat'] }, null, 'slap:0.4'), celebKey(1.15, 'out', { nh: [-4, -1.5, 7, 'flat'] }), celebKey(1.25, 'in', { nh: [-3, 0.5, 6.8, 'flat'] }, null, 'slap:0.4'),
+    celebKey(1.7, 'lin', { fh: [3, 2, 6.5, 'fist'] }),
   ] },
   // the real pick-pocket: he tiptoes up to the man he took it from, reaches into his back pocket and finds the ball (hidden till then), holds it up,
   // looks both ways. needs a man on his feet within CELEB.tauntRange (q.foe; a taunt, so he answers it: celebReactors); else dfPickPocket above
-  dfPickPocketFoe: { tag: ['A', 'N', 'taunt'], secs: 1.9, cast: 1, full: true, needs: 'foe', turn: 'tgt', pk: 1.05,
+  dfPickPocketFoe: { tag: ['A', 'N', 'taunt'], secs: 1.9, cast: 1, full: true, needs: 'foe', turn: 'tgt', pk: 1.05, views: 'side', best: 'side', means: 'Found it in your pocket', peak: { nh: [8, -3, 4, 'grip'] },
     dx: (t, c) => Math.max(0, ((c && c.dist) || 1.6) - 1.4) * smooth01((t - 0.1) / 0.7), ball: t => t < 1.02 ? { hand: 'x' } : { hand: 'n', rot: -0.4 },
     fx: (q, t) => { if (q.v) { grpLegs(q, t); q.l0 = [...q.l0.slice(0, 3), 1]; q.l1 = [...q.l1.slice(0, 3), 1]; q.lift += 0.6 * q.v; } if (t > 1.45 && t < 1.85) q.yaw = 0.5 * Math.sin(2 * Math.PI * (t - 1.45) / 0.4); }, keys: [
-    [0.12, 'io',   { nh: [5, -7], fh: [3, -8], R: 0.08, k: 0.96, v: 1 }],                                  // creeping up on him, hands up, on his toes
-    [0.8,  'io',   { nh: [6, -6], fh: [3, -7], v: 0 }],
-    [0.92, 'in',   { nh: [10.5, 1.5], fh: [-3, -2], R: 0.14, k: 0.94 }, 'scrape:0.5'],                   // into his back pocket...
-    [1.04, 'snap', { nh: [7, -1], R: 0.04 }, 'pop:0.5'],                                                    // ...and out with the ball
-    [1.28, 'back', { nh: [5, -28], fh: [-5, -4], al: 1.08, R: 0, k: 1.05, hd: -0.1 }, 'snap'],             // held up: found it
-    [1.6,  'lin',  {}],
+    celebKey(0.12, 'io', { nh: [5, -7, 3, 'open'], fh: [3, -8, 2, 'open'], R: 0.08, v: 1 }),                       // creeping up on him, hands up, on his toes
+    celebKey(0.8, 'io', { nh: [6, -6, 3, 'open'], fh: [3, -7, 2, 'open'], v: 0 }),
+    celebKey(0.92, 'in', { nh: [10.5, 0, 3, 'grip'], fh: [-2, -1, 6, 'open'], R: 0.14, sink: 1, ...CLG.stag }, null, 'scrape:0.5'),   // ...into his back pocket...
+    celebKey(1.04, 'snap', { nh: [8, -3, 4, 'grip'], R: 0.04, sink: 0 }, null, 'pop:0.5'),                    // ...and out with the ball
+    celebKey(1.18, 'lin', {}),
+    celebKey(1.38, 'back', { nh: DF_S.up, fh: [-3, -1, 6.5, 'open'], R: -0.04, hd: -0.1, ...CLG.stand }, null, 'snap'),   // held up: found it
+    celebKey(1.65, 'lin', {}),
+    celebKey(1.8, 'io', { nh: [7, -5, 6, 'grip'], hd: 0 }),
   ] },
-  dfFishing: { tag: 'N', secs: 2.2, cast: 1, full: true, needs: null, pk: 0.5, after: dfLineAfter,
-    fx: (q, t) => { if (t > 0.7 && t < 1.45) { const a = (t - 0.7) / 0.25 * 2 * Math.PI; q.nh = [6 + 2 * Math.cos(a), -2 + 2 * Math.sin(a)]; } }, keys: [   // casts from over his shoulder, reels it in, jerks it up
-    [0.25, 'out',  { nh: [-4, -26], fh: [-5, -25], al: 1.4, R: -0.1, tw: 0.85 }],
-    [0.50, 'snap', { nh: [13, -17], fh: [14, -18], al: 1.15, R: 0.12, tw: 1 }, 'whoosh'],
-    [0.65, 'io',   { fh: [11, -12], nh: [6, -2], al: 1, R: 0.04 }],
-    [1.5,  'lin',  {}],
-    [1.7,  'snap', { fh: [8, -21], nh: [6, -20], R: -0.08, k: 1.05 }, 'whoosh'],
-    [1.95, 'lin',  {}],
+  dfFishing: { tag: 'N', secs: 2.2, cast: 1, full: true, needs: null, pk: 0.5, views: 'side', best: 'side', means: 'Reeled him in: caught a big one', peak: { fh: [13, -16, 2, 'grip'] }, after: dfLineAfter,
+    fx: (q, t) => { if (t > 0.7 && t < 1.45) { const a = (t - 0.7) / 0.25 * 2 * Math.PI; q.nf = 6.5 + 2 * Math.cos(a); q.nh[1] = -3 + 2 * Math.sin(a); } }, keys: [   // casts from behind his shoulder, reels it in, jerks it up
+    celebKey(0.25, 'out', { nh: [-7, -14, 4, 'grip'], fh: [-5, -12, 3, 'grip'], R: -0.1, tw: 0.85, ...CLG.stag }),
+    celebKey(0.5, 'snap', { fh: [13, -16, 2, 'grip'], nh: [12, -15, 2, 'grip'], R: 0.12, tw: 1 }, null, 'whoosh'),
+    celebKey(0.65, 'io', { fh: [11, -13, 2, 'grip'], nh: [6.5, -3, 3, 'grip'], R: 0.04 }),
+    celebKey(1.5, 'lin', {}),
+    celebKey(1.7, 'snap', { fh: [6, -22, 2, 'grip'], nh: [5, -19, 3, 'grip'], R: -0.08 }, null, 'whoosh'),
+    celebKey(1.95, 'lin', {}),
   ] },
-  dfBallUp: { tag: 'N', secs: 1.6, cast: 1, needs: 'd6', pk: 0.2, dx: t => 1.2 * smooth01(t / 1.5), fx: celebStepFx, ball: () => ({ hand: 'n', rot: -1.2 }), keys: [   // the ball straight up in one hand, chest out, a slow proud walk
-    [0.2,  'back', { nh: [2.5, -29], al: 1.45, fh: [-1, 1], R: -0.09, k: 1.04, v: 1, hd: -0.1 }, 'whoosh:0.5'],
-    [1.3,  'lin',  {}],
-    [1.55, 'io',   { nh: [5, -6], al: 1, R: 0, k: 1, v: 0, hd: 0 }],
+  dfBallUp: { tag: 'N', secs: 1.6, cast: 1, needs: 'd6', pk: 0.2, views: 'both', best: 'side', means: 'This ball is mine', peak: { nh: [1.5, -24.5, 6, 'grip'] },
+    dx: t => 1.2 * smooth01(t / 1.5), fx: celebStepFx, ball: () => ({ hand: 'n', rot: -1.2 }), keys: [   // the ball straight up in one hand, chest out, a slow proud walk
+    celebKey(0.1, 'in', { nh: [7, -12, 6.5, 'grip'] }),
+    celebKey(0.2, 'back', { nh: [1.5, -24.5, 6, 'grip'], fh: [1, 3, 7.5, 'fist'], R: -0.09, v: 1, hd: -0.1 }, null, 'whoosh:0.5'),
+    celebKey(1.3, 'lin', {}),
+    celebKey(1.55, 'io', { nh: [3, -3, 8, 'grip'], R: 0, v: 0, hd: 0 }),
   ] },
-  dfMagic: { tag: 'N', secs: 2.4, cast: 1, full: true, needs: null, pk: 1.45, after: dfSparkleAfter,
+  dfMagic: { tag: 'N', secs: 2.4, cast: 1, full: true, needs: null, pk: 1.45, views: 'side', best: 'side', means: 'Ta-da: a magic trick, the ball out of thin air', peak: { nh: [2, -24.5, 6, 'grip'] }, after: dfSparkleAfter,
     ball: t => t < 0.55 ? { hand: 'n', rot: -0.4 } : t < 1.38 ? { hand: 'x' } : { hand: 'n', rot: -1.3 },
-    fx: (q, t) => { if (t > 0.8 && t < 1.12) q.nh = [q.nh[0], q.nh[1] - 2.2 * Math.abs(Math.sin((t - 0.8) * 2 * Math.PI / 0.16))]; }, keys: [   // palms shown, the ball behind his back, a wave, pulled out from behind his helmet, a bow
-    [0.3,  'out',  { nh: [8, -12], fh: [6, -11], k: 1.03 }],
-    [0.55, 'io',   { nh: [-4, -2], fh: [-3, -1], R: -0.05 }, 'whoosh:0.3'],
-    [0.75, 'io',   { nh: [7, -13], fh: [6.5, -10], R: 0 }],
-    [1.15, 'lin',  {}],
-    [1.3,  'io',   { nh: [-5, -22], al: 1.3 }],
-    [1.45, 'snap', { nh: [3, -29], al: 1.45, k: 1.06, hd: -0.1 }, 'pop:0.6'],
-    [1.7,  'lin',  {}],
-    [2.0,  'io',   { R: 0.42, sink: 1.6, ...CLG.bend, nh: [4, -2], fh: [-8, -10], al: 1, k: 0.97, hd: 0.35 }],   // (a bow: from the knees and the neck, not tipped over from his feet)
-    [2.25, 'lin',  {}],
+    fx: (q, t) => { if (t > 0.8 && t < 1.12) q.nh[1] -= 2.2 * Math.abs(Math.sin((t - 0.8) * 2 * Math.PI / 0.16)); }, keys: [   // palms shown, the ball behind his back, a wave, pulled out from behind his helmet, a bow
+    celebKey(0.3, 'out', { nh: [9, -11, 4, 'open'], fh: [8, -10, 3, 'open'] }),
+    celebKey(0.55, 'io', { nh: [-4.5, 0, 4, 'grip'], fh: [-4, 0, 4, 'grip'], R: -0.05 }, null, 'whoosh:0.3'),
+    celebKey(0.75, 'io', { nh: [9, -12, 4, 'open'], fh: [8, -10, 3, 'open'], R: 0 }),
+    celebKey(1.15, 'lin', {}),
+    celebKey(1.22, 'io', { nh: [1, -13, 10, 'grip'] }), celebKey(1.33, 'io', { nh: [-8, -12, 3.5, 'grip'], fh: [6, -8, 4, 'open'] }),
+    celebKey(1.45, 'snap', { nh: [2, -24.5, 6, 'grip'], hd: -0.1, R: -0.05 }, null, 'pop:0.6'),
+    celebKey(1.7, 'lin', {}),
+    celebKey(2.0, 'io', { R: 0.42, sink: 1.6, ...CLG.bend, nh: [5, -1, 4, 'open'], fh: [-3, -4, 6, 'open'], hd: 0.35 }),   // (a bow: from the hips and the neck, the free arm swept back)
+    celebKey(2.25, 'lin', {}),
   ] },
-  dfTimber: { tag: 'S', secs: 1.9, cast: 1, full: true, needs: 'down', turn: 'tgt', pk: 1.0, digit: ['nh', 1, 'arm', 1.35, 1.55], props: dfAxeProp, keys: [   // three chops with the axe, a point down at him, a yell
-    [0.15, 'out',  { nh: [-4, -25], fh: [-5, -24], al: 1.35, tw: 0.85, R: -0.08, ...CLG.stag }],
-    ...cbeats(0.3, 3, 0.35, (j, t) => [[t, 'in', { nh: [8, 1], fh: [7, 0], al: 1.05, R: 0.25, tw: 1, k: 0.95 }, 'chop'], [t + 0.2, 'io', { nh: [-4, -25], fh: [-5, -24], al: 1.35, R: -0.08, tw: 0.85, k: 1.02 }]]),
-    [1.35, 'snap', { nh: [11, 3], fh: [-3, 0], al: 1.1, R: 0.12, tw: 1, k: 1, ...CLG.stand }, 'whoosh:0.5'],
-    [1.6,  'io',   { nh: [6.8, -17.5], al: 1, R: -0.05, hd: -0.15 }],
-    [1.8,  'lin',  {}],
+  dfTimber: { tag: 'S', secs: 1.9, cast: 1, full: true, needs: 'down', turn: 'tgt', pk: 1.0, views: 'side', best: 'side', means: 'Timber! I chopped him down', peak: { nh: [9, 1, 2.5, 'grip'], fh: [8, 0, 1.5, 'grip'] },
+    digit: ['nh', 1, 'arm', 1.35, 1.55], props: dfAxeProp, keys: [   // three chops with the axe, a point down at him, a yell
+    celebKey(0.07, 'io', { nh: [7, -11, 4, 'grip'], fh: [6, -10, 2.5, 'grip'] }),
+    celebKey(0.15, 'out', { nh: [0, -22.5, 2.5, 'grip'], fh: [1, -23, 1.5, 'grip'], R: -0.1, ...CLG.stag }),
+    ...cbeats(0.3, 3, 0.35, (j, t) => [celebKey(t, 'in', { nh: [9, 1, 2.5, 'grip'], fh: [8, 0, 1.5, 'grip'], R: 0.25, sink: 1.2 }, null, 'chop'),
+      j < 2 ? celebKey(t + 0.2, 'io', { nh: [0, -22.5, 2.5, 'grip'], fh: [1, -23, 1.5, 'grip'], R: -0.1, sink: 0 }) : celebKey(t + 0.18, 'lin', {})]),
+    celebKey(1.35, 'snap', { nh: DF_S.dnPt, fh: [2, 3, 7.5, 'fist'], R: 0.12, sink: 0, ...CLG.stand }, null, 'whoosh:0.5'),
+    celebKey(1.6, 'io', { nh: [7.5, -17, 3, 'cup'], R: -0.05, hd: -0.15 }),
+    celebKey(1.8, 'lin', {}),
   ] },
-  dfLunch: { tag: 'S', secs: 2.2, cast: 1, full: true, needs: 'down', turn: 'tgt', pk: 0.45, after: dfBagAfter,
-    fx: (q, t) => { if (t > 1.25 && t < 1.75) { const a = (t - 1.25) * 4 * Math.PI; q.nh = [4 + 1.6 * Math.cos(a), -2 + 1.6 * Math.sin(a)]; } }, keys: [   // spoons it off the plate, rubs his belly, pats it
-    [0.2,  'io',   { fh: [4.5, -8], nh: [6, -8] }],
-    ...cbeats(0.3, 3, 0.3, (j, t) => [[t, 'io', { nh: [5.5, -9], hd: 0.05 }], [t + 0.15, 'out', { nh: [6.5, -17.5], hd: -0.05 }, 'snap:0.3']]),
-    [1.25, 'io',   { nh: [4, -2], fh: [0, 1], hd: 0 }],
-    [1.85, 'in',   { nh: [4, -1] }, 'slap:0.4'], [1.95, 'out', { nh: [5, -3] }], [2.05, 'in', { nh: [4, -1] }, 'slap:0.4'],
+  dfLunch: { tag: 'S', secs: 2.2, cast: 1, full: true, needs: 'down', turn: 'tgt', pk: 0.45, views: 'side', best: 'side', means: 'He was my lunch: delicious', peak: { nh: [8, -17, 2, 'grip'] }, after: dfBagAfter,
+    fx: (q, t) => { if (t > 1.25 && t < 1.75) { const a = (t - 1.25) * 4 * Math.PI; q.nf = 5 + 1.6 * Math.cos(a); q.nh[1] = -2 + 1.6 * Math.sin(a); } }, keys: [   // spoons it off the plate, rubs his belly, pats it
+    celebKey(0.2, 'io', { fh: [8, -8, 1, 'flat'], nh: [8, -9, 2, 'grip'] }),
+    celebKey(0.45, 'out', { nh: [8, -17, 2, 'grip'], hd: -0.05 }, null, 'snap:0.3'), celebKey(0.62, 'lin', {}),
+    celebKey(0.75, 'io', { nh: [8, -9, 2, 'grip'], hd: 0.05 }), celebKey(0.88, 'out', { nh: [8, -17, 2, 'grip'], hd: -0.05 }, null, 'snap:0.3'),
+    celebKey(1.0, 'io', { nh: [8, -9, 2, 'grip'], hd: 0.05 }), celebKey(1.12, 'out', { nh: [8, -17, 2, 'grip'], hd: -0.05 }, null, 'snap:0.3'),
+    celebKey(1.25, 'io', { nh: [5, -2, 3, 'open'], fh: [4, 0, 3, 'open'], hd: 0 }),
+    celebKey(1.85, 'in', { nh: [5, -1, 3, 'flat'] }, null, 'slap:0.4'), celebKey(1.95, 'out', { nh: [6, -3, 3, 'flat'] }), celebKey(2.05, 'in', { nh: [5, -1, 3, 'flat'] }, null, 'slap:0.4'),
   ] },
-  dfSackCount: { tag: 'N', secs: 2.2, cast: 1, full: true, needs: null, pk: 0.2, after: dfCountAfter, digit: ['fh', 1, Math.PI, 0.25, 1.9, 'thumb'], keys: [   // one arm up, counting his sacks on his fingers, a thumb at his chest
-    [0.2,  'back', { nh: [3, -29], al: 1.45, fh: [5, -9], k: 1.05, hd: -0.1 }, 'pop:0.5'],
-    [1.9,  'lin',  {}],
+  dfSackCount: { tag: 'N', secs: 2.2, cast: 1, full: true, needs: null, pk: 0.2, views: 'side', best: 'side', means: 'Count them: another sack for me', peak: { nh: DF_S.up }, after: dfCountAfter,
+    digit: ['fh', 1, Math.PI, 0.25, 1.9, 'thumb'], keys: [   // the near arm up, counting his sacks on his fingers, a thumb at his chest
+    celebKey(0.1, 'in', { nh: [7, -12, 6.5, 'fist'], fh: [5, -8, 1, 'thumb'] }),
+    celebKey(0.2, 'back', { nh: DF_S.up, fh: [5, -11, -1, 'thumb'], hd: -0.1, R: -0.04 }, null, 'pop:0.5'),
+    celebKey(1.9, 'lin', {}),
+    celebKey(2.05, 'io', { nh: [7, -8, 6.5, 'fist'], fh: [3, 0, 7, 'fist'], hd: 0, R: 0 }),
   ] },
-  dfHomeRun: { tag: 'N', secs: 2.0, cast: 1, full: true, needs: null, pk: 0.58, digit: ['nh', 1, 'arm', 1.62, 1.95], props: dfBatProp, after: dfHomerAfter, keys: [   // the swing, a look up after it, a point to the sky
-    [0.2,  'io',   { nh: [-3, -24], fh: [-4, -23], al: 1.3, tw: 0.8, ...CLG.stag }],
-    [0.4,  'io',   { l1: [3, -0.9, 1.3], R: -0.06 }],
-    [0.58, 'snap', { nh: [11, -15], fh: [10, -14], al: 1.15, tw: 1, R: 0.08, l1: [4.5, -0.4, 0.3] }, ['whoosh', 'snap:1.3']],
-    [0.72, 'out',  { nh: [7, -22], fh: [5, -21], al: 1.2, tw: 0.7, R: -0.05 }],
-    [0.95, 'io',   { nh: [5.5, -25], fh: [-3, 0], al: 1.25, tw: 1, hd: -0.25, R: 0, ...CLG.stand }],
-    [1.45, 'lin',  {}],
-    [1.62, 'snap', { nh: [6, -29], al: 1.45, hd: -0.3 }, 'whoosh:0.5'],
-    [1.85, 'lin',  {}],
+  dfHomeRun: { tag: 'N', secs: 2.0, cast: 1, full: true, needs: null, pk: 0.58, views: 'side', best: 'side', means: 'Home run: I hit that one out of the park', peak: { nh: [11, -11, 2, 'grip'], fh: [10, -10, 1, 'grip'] },
+    digit: ['nh', 1, 'arm', 1.62, 1.95], props: dfBatProp, after: dfHomerAfter, keys: [   // the swing, a look up after it, a point to the sky
+    celebKey(0.2, 'io', { nh: [-6, -15, 4, 'grip'], fh: [-5, -14, 2, 'grip'], tw: 0.8, ...CLG.stag }),
+    celebKey(0.4, 'io', { l1: [3, -0.9, 1.3], R: -0.06 }),
+    celebKey(0.58, 'snap', { nh: [11, -11, 2, 'grip'], fh: [10, -10, 1, 'grip'], tw: 1, R: 0.08, l1: [4.5, -0.4, 0.3] }, null, ['whoosh', 'snap:1.3']),
+    celebKey(0.72, 'lin', { nh: [10.5, -12.5, 1.5, 'grip'], fh: [9.5, -11.5, 0.5, 'grip'] }),
+    celebKey(0.86, 'out', { nh: [5, -19, 3, 'grip'], fh: [4, -18, 4, 'grip'], tw: 0.7, R: -0.05 }),
+    celebKey(0.98, 'io', { nh: [5, -21, 5, 'open'], fh: [6, -3, 7, 'open'], tw: 1, hd: -0.25, R: 0, ...CLG.stand }),
+    celebKey(1.45, 'lin', {}),
+    celebKey(1.62, 'snap', { nh: [1.5, -24.5, 5.5, 'point'], hd: -0.3 }, null, 'whoosh:0.5'),
+    celebKey(1.85, 'lin', {}),
   ] },
-  dfRingBell: { tag: ['S', 'N'], secs: 1.6, cast: 1, needs: null, pk: 0.45, after: dfRopeAfter, keys: [   // two pulls on the bell rope, knees bending with each
-    [0.2,  'out',  { nh: [2, -29], fh: [1, -28], al: 1.45, k: 1.04 }],
-    ...cbeats(0.45, 2, 0.45, (j, t) => [[t, 'in', { nh: [3, -11], fh: [2, -10], al: 1, sink: 3, ...CLG.bend, k: 0.94 }, 'bell'], [t + 0.2, 'out', j ? { k: 1, sink: 0, ...CLG.stand } : { nh: [2, -29], fh: [1, -28], al: 1.45, sink: 0, ...CLG.stand, k: 1.04 }]]),
-    [1.35, 'lin',  {}],
+  dfRingBell: { tag: ['S', 'N'], secs: 1.6, cast: 1, needs: null, pk: 0.45, views: 'side', best: 'side', means: 'Ring the bell: school is in', peak: { nh: [6.5, -11, 1.5, 'grip'], fh: [6, -10.5, 1.5, 'grip'] }, after: dfRopeAfter, keys: [   // two pulls on the bell rope, knees bending with each
+    celebKey(0.1, 'in', { nh: [7, -12, 4, 'grip'], fh: [7, -11, 3, 'grip'] }),
+    celebKey(0.2, 'out', { nh: [2, -24, 1.5, 'grip'], fh: [2.5, -23.5, 1.5, 'grip'], al: 1.03 }),
+    celebKey(0.45, 'in', { nh: [6.5, -11, 1.5, 'grip'], fh: [6, -10.5, 1.5, 'grip'], sink: 3, ...CLG.bend, R: 0.08 }, null, 'bell'), celebKey(0.6, 'lin', {}),
+    celebKey(0.78, 'out', { nh: [2, -24, 1.5, 'grip'], fh: [2.5, -23.5, 1.5, 'grip'], sink: 0, ...CLG.stand, R: 0 }),
+    celebKey(0.9, 'in', { nh: [6.5, -11, 1.5, 'grip'], fh: [6, -10.5, 1.5, 'grip'], sink: 3, ...CLG.bend, R: 0.08 }, null, 'bell'), celebKey(1.05, 'lin', {}),
+    celebKey(1.25, 'out', { sink: 0, ...CLG.stand, R: 0, al: 1 }),
+    celebKey(1.35, 'lin', {}),
   ] },
-  dfLockKey: { tag: 'N', secs: 2.0, cast: 1, full: true, needs: null, pk: 1.2, after: dfKeyAfter, keys: [   // locked: the key turned twice, then thrown away over his shoulder
-    [0.2,  'io',   { nh: [10, -10], fh: [-3, 0] }],
-    [0.4,  'in',   { nh: [10.5, -11], R: 0.03 }, 'click'], [0.55, 'out', { nh: [10, -10] }], [0.7, 'in', { nh: [10.5, -11] }, 'click'],
-    [0.95, 'out',  { nh: [11, -13], k: 1.03 }],
-    [1.2,  'snap', { nh: [-8, -26], al: 1.5, R: -0.15, tw: 0.85, k: 1.06 }, 'whoosh'],
-    [1.35, 'out',  {}],
-    [1.6,  'io',   { R: 0, tw: 1, al: 1, nh: [3, 2], k: 1 }],
-    [1.8,  'lin',  {}],
+  dfLockKey: { tag: 'N', secs: 2.0, cast: 1, full: true, needs: null, pk: 1.2, views: 'side', best: 'side', means: 'Locked up: and I threw away the key', peak: { nh: [-8, -15, 3, 'open'] }, after: dfKeyAfter, keys: [   // locked: the key turned twice, then thrown away over his shoulder
+    celebKey(0.2, 'io', { nh: [10, -10, 2, 'grip'], fh: DF_S.backHip }),
+    celebKey(0.4, 'in', { nh: [10.5, -11, 1.5, 'grip'], R: 0.03 }, null, 'click'), celebKey(0.55, 'out', { nh: [10, -10, 2, 'grip'] }), celebKey(0.7, 'in', { nh: [10.5, -11, 1.5, 'grip'] }, null, 'click'),
+    celebKey(0.95, 'out', { nh: [9, -17, 4, 'grip'], R: 0.03 }),
+    celebKey(1.2, 'snap', { nh: [-8, -15, 3, 'open'], R: -0.12, tw: 0.85 }, null, 'whoosh'),
+    celebKey(1.35, 'out', {}),
+    celebKey(1.6, 'io', { R: 0, tw: 1, nh: [2, 3, 7, 'fist'] }),
+    celebKey(1.8, 'lin', {}),
   ] },
-  dfSwat: { tag: ['S', 'N'], secs: 1.6, cast: 1, needs: null, pk: 0.4, fx: dfWag, digit: [['nh', 1, 'arm', 0.75, 0.95], ['nh', 1, -Math.PI / 2, 1.0, 1.45]], keys: [   // up, swatted it down, a point at the kicker, a wag
-    [0.12, 'out',  { k: 0.86, sink: 1.5, ...CLG.bend, nh: [5, -4], fh: [2, -4] }],
-    [0.28, 'snap', { k: 1.12, sink: 0, lift: 7, ...CLG.stand, nh: [5, -29], fh: [-3, -20], al: 1.45 }, 'whoosh'],
-    [0.4,  'in',   { lift: 6, nh: [-1, -4], al: 1.1, R: 0.15 }, 'slap'],
-    [0.55, 'in',   { lift: 0, k: 0.88, sink: 1.2, ...CLG.bend, R: 0.05 }],
-    [0.75, 'snap', { k: 1, sink: 0, ...CLG.stand, nh: [14, -13], al: 1.15, fh: [-3, 0], R: 0 }, 'whoosh:0.5'],
-    [1.0,  'io',   { nh: [9, -16], al: 1, v: 1 }],
-    [1.4,  'io',   { v: 0 }],
+  dfSwat: { tag: ['S', 'N'], secs: 1.6, cast: 1, needs: null, pk: 0.4, views: 'side', best: 'side', means: 'Swatted it down: not in my house', peak: { nh: [7, -4, 3, 'flat'] },
+    fx: dfWag, digit: [['nh', 1, 'arm', 0.75, 0.95], ['nh', 1, -Math.PI / 2, 1.0, 1.45]], keys: [   // up, swatted it down, a point at the kicker, a wag
+    celebKey(0.12, 'out', { sink: 2, ...CLG.bend, nh: [6, -5, 3, 'open'], fh: [4, -5, 3, 'open'], R: 0.08 }),
+    celebKey(0.28, 'snap', { sink: 0, lift: 7, ...CLG.stand, nh: [2, -24.5, 5.5, 'open'], fh: [5, -17, 8, 'open'], R: -0.04 }, null, 'whoosh'),
+    celebKey(0.4, 'in', { lift: 6, nh: [7, -4, 3, 'flat'], R: 0.15 }, null, 'slap'),
+    celebKey(0.55, 'in', { lift: 0, sink: 1.6, ...CLG.bend, R: 0.05 }),
+    celebKey(0.75, 'snap', { sink: 0, ...CLG.stand, nh: DF_S.fwdPt, fh: DF_S.backHip, R: 0 }, null, 'whoosh:0.5'),
+    celebKey(1.0, 'io', { nh: [10, -16, 5, 'point'], v: 1 }),
+    celebKey(1.4, 'io', { v: 0 }),
   ] },
-  dfSafety: { tag: 'N', secs: 1.3, cast: 1, needs: null, pk: 0.3, digit: [['nh', 2, 'arm', 0.3, 0.72], ['fh', 2, 'arm', 0.3, 0.72], ['nh', 1, 'arm', 0.88, 1.2], ['fh', 1, 'arm', 0.88, 1.2]], keys: [   // two points: a V of two fingers each, then both down at the end zone
-    [0.15, 'out',  { k: 0.9, sink: 0.6, nh: [5, -4], fh: [2, -4] }],
-    [0.3,  'back', { k: 1.08, sink: 0, nh: [8, -27], fh: [-7, -27], al: 1.4 }, 'whoosh'],
-    [0.7,  'lin',  {}],
-    [0.88, 'snap', { nh: [11, 3], fh: [9, 4], al: 1.1, R: 0.12, k: 0.98 }, 'whoosh:0.6'],
-    [1.15, 'lin',  {}],
+  dfSafety: { tag: 'N', secs: 1.3, cast: 1, needs: null, pk: 0.3, views: 'side', best: 'side', aim: 'up', means: 'Safety: two points for the defense', peak: { nh: [-2.5, -25.5, -1, 'two'], fh: [-2.5, -25.3, -1, 'two'] },
+    digit: [['nh', 2, 'arm', 0.3, 0.72], ['fh', 2, 'arm', 0.3, 0.72], ['nh', 1, 'arm', 0.88, 1.2]], keys: [   // the safety signal side-on: both arms straight up, the forearms crossing in an X over his crown, two fingers each; then a point down at the end zone (front-on his helmet is wider than his shoulders: raised arms would hide behind it or cover the mask)
+    celebKey(0.15, 'out', { sink: 1, ...CLG.bend, nh: [6, -10, 7, 'fist'], fh: [5.5, -10, 7, 'fist'] }),
+    celebKey(0.3, 'back', { sink: 0, ...CLG.stand, nh: [-2.5, -25.5, -1, 'two'], fh: [-2.5, -25.3, -1, 'two'] }, null, 'whoosh'),
+    celebKey(0.7, 'lin', {}),
+    celebKey(0.79, 'io', { nh: [2, -15, 9, 'open'], fh: [2, -15, 9, 'open'] }),
+    celebKey(0.88, 'snap', { nh: [7, 1, 8, 'point'], fh: DF_S.backHip, R: 0.12 }, null, 'whoosh:0.6'),
+    celebKey(1.15, 'lin', {}),
   ] },
-  dfRipOut: { tag: ['S', 'N'], secs: 1.2, cast: 1, needs: null, pk: 0.35, keys: [   // the strip: both hands on an imaginary ball at his chest, ripped down to his hip, a fist up
-    [0.15, 'out',  { nh: [9, -12], fh: [8, -10], k: 1.03, R: -0.05 }],
-    [0.35, 'snap', { nh: [-2, 2], fh: [-1, 3], R: 0.18, tw: 0.75, k: 0.92, sink: 1 }, 'scrape'],
-    [0.55, 'io',   { tw: 1, R: 0.05, sink: 0, k: 1 }],
-    [0.75, 'snap', { nh: [6, -24], al: 1.3, fh: [-3, 0], k: 1.06 }, 'whoosh:0.5'],
-    [1.0,  'lin',  {}],
+  dfRipOut: { tag: ['S', 'N'], secs: 1.2, cast: 1, needs: null, pk: 0.35, views: 'side', best: 'side', touch: ['nh', 'fh'], means: 'Ripped it right out of his hands', peak: { nh: [-3, 1, 7, 'grip'], fh: [-2, 0, -1, 'grip'] }, keys: [   // the strip: both hands on an imaginary ball out in front, ripped down to his hip, a fist up
+    celebKey(0.15, 'out', { nh: [9, -11, 2, 'grip'], fh: [8.5, -10, 2, 'grip'], R: -0.05 }),
+    celebKey(0.35, 'snap', { nh: [-3, 1, 7, 'grip'], fh: [-2, 0, -1, 'grip'], R: 0.18, sink: 1.5, ...CLG.bend }, null, 'scrape'),
+    celebKey(0.5, 'lin', {}),
+    celebKey(0.62, 'io', { nh: [8, -8, 6, 'fist'], R: 0.05, sink: 0, ...CLG.stand }),
+    celebKey(0.8, 'snap', { nh: DF_S.up, fh: DF_S.backHip, R: -0.03 }, null, 'whoosh:0.5'),
+    celebKey(1.0, 'lin', {}),
+    celebKey(1.1, 'io', { nh: [7, -8, 6.5, 'fist'] }),
   ] },
-  dfWatch: { tag: 'N', secs: 1.8, cast: 1, full: true, needs: 'late', pk: 0.8, digit: ['nh', 1, 'arm', 0.8, 1.15], keys: [   // late in the game: a tap on the watch, a point at the clock, a shrug
-    [0.2,  'io',   { fh: [6, -10], nh: [7.5, -12] }],
-    [0.32, 'in',   { nh: [6.5, -11] }, 'snap:0.4'], [0.42, 'out', { nh: [7.5, -12.5] }], [0.52, 'in', { nh: [6.5, -11] }, 'snap:0.4'],
-    [0.8,  'snap', { nh: [13, -22], al: 1.3, fh: [-3, 0], hd: -0.2 }, 'whoosh:0.5'],
-    [1.15, 'lin',  {}],
-    [1.35, 'io',   { nh: [7, -1], fh: [-5, -1], al: 1, hd: 0.12, k: 1.04 }],
-    [1.6,  'lin',  {}],
+  dfWatch: { tag: 'N', secs: 1.8, cast: 1, full: true, needs: 'late', pk: 0.8, views: 'side', best: 'side', aim: 'up', means: 'Check the clock: this game is over', peak: { nh: [7.5, -24, 6, 'point'] },
+    digit: ['nh', 1, 'arm', 0.8, 1.15], keys: [   // late in the game: a tap on the watch, a point at the clock, a shrug
+    celebKey(0.2, 'io', { fh: [8, -11, -1, 'fist'], nh: [8, -13, 2, 'point'] }),
+    celebKey(0.32, 'in', { nh: [8, -12, 1.5, 'point'] }, null, 'snap:0.4'), celebKey(0.42, 'out', { nh: [8, -13.5, 2, 'point'] }), celebKey(0.52, 'in', { nh: [8, -12, 1.5, 'point'] }, null, 'snap:0.4'),
+    celebKey(0.8, 'snap', { nh: [7.5, -24, 6, 'point'], fh: DF_S.backHip, hd: -0.2 }, null, 'whoosh:0.5'),
+    celebKey(1.15, 'lin', {}),
+    celebKey(1.35, 'io', { nh: [6, -3, 9, 'open'], fh: [6, -3, 9, 'open'], hd: 0.12 }),
+    celebKey(1.6, 'lin', {}),
   ] },
   // (a real phone at his ear, drawn over the helmet: the thumb-and-little-finger digit dropped)
-  dfPhone: { tag: 'N', secs: 1.6, cast: 1, needs: null, pk: 1.25, after: dfPhoneAfter,
-    fx: (q, t) => { if (t > 0.3 && t < 1.1) q.hd += 0.1 * Math.sin((t - 0.3) * 16); }, keys: [   // on the phone (thumb and little finger), nodding, then hangs up hard
-    [0.2,  'out',  { nh: [5, -20.5], hd: 0.1, fh: [-2, 0] }],
-    [1.1,  'lin',  {}],
-    [1.25, 'snap', { nh: [5, 1], hd: 0, k: 0.97 }, 'slap'],
-    [1.45, 'lin',  {}],
+  dfPhone: { tag: 'N', secs: 1.6, cast: 1, needs: null, pk: 1.25, views: 'front', best: 'front', means: 'On the phone: hung up on you', peak: { nh: [7, -1, 6, 'grip'] }, after: dfPhoneAfter,
+    fx: (q, t) => { if (t > 0.3 && t < 1.1) q.hd += 0.1 * Math.sin((t - 0.3) * 16); }, keys: [   // on the phone, nodding, then hangs up hard
+    celebKey(0.1, 'in', { nh: [6, -11, 8, 'grip'] }),
+    celebKey(0.2, 'out', { nh: [0.5, -19.5, 8.5, 'grip'], hd: 0.1, fh: [1, 2, 7, 'fist'] }),
+    celebKey(1.1, 'lin', {}),
+    celebKey(1.25, 'snap', { nh: [7, -1, 6, 'grip'], hd: 0, sink: 0.6 }, null, 'slap'),
+    celebKey(1.45, 'lin', {}),
   ] },
-  dfSnowAngel: { tag: 'N', secs: 2.2, cast: 1, full: true, needs: null, pk: 0.4, fx: celebAngelFx, after: dfAngelAfter, keys: [   // down on his back, arms and legs sweeping, the angel left on the turf
-    [0.12, 'out',  { ...PZ.crouch }],
-    [0.4,  'io',   { ...PZ.back, hd: 0.1, v: 1 }, 'stomp:0.6'],
-    [1.75, 'lin',  {}],
-    [1.85, 'io',   { v: 0 }],
-    [2.1,  'io',   { ...PZ.rest }],
+  dfSnowAngel: { tag: 'N', secs: 2.2, cast: 1, full: true, needs: null, pk: DF_ANGEL.pk, views: 'front', best: 'front', ground: true, means: 'Snow angel: just playing in it', peak: { fh: [-1, -19.3, 15.4, 'open'], nh: [-1, -19.3, 15.4, 'open'] },
+    fx: dfAngelFx, after: dfAngelAfter, keys: [   // down on his back, arms and legs sweeping, the angel left on the turf
+    celebKey(0.12, 'out', 'crouch', { fh: [6, 2, 5, 'open'], nh: [6, 2, 5, 'open'] }),
+    celebKey(0.4, 'io', { rot: -Math.PI / 2, sink: DF_ANGEL.sink, R: 0, ...CLG.stand, fh: [-1, -19.3, 15.4, 'open'], nh: [-1, -19.3, 15.4, 'open'], hd: 0.1, v: 1 }, null, 'stomp:0.6'),
+    celebKey(1.75, 'lin', {}),
+    celebKey(1.85, 'io', { v: 0, fh: [3, 2, 7, 'open'], nh: [3, 2, 7, 'open'] }),
+    celebKey(2.1, 'io', 'rest', { rot: 0, sink: 0, R: 0, hd: 0 }),
   ] },
-  dfPushups: { tag: 'S', secs: 2.6, cast: 1, full: true, needs: null, pk: 0.6, front: 0, fx: dfPushFx, keys: [   // down on the turf for three real push-ups (dfPushFx), then pops up
-    [0.15, 'out',  { ...PZ.crouch }],
+  dfPushups: { tag: 'S', secs: 2.6, cast: 1, full: true, needs: null, pk: 0.6, views: 'side', best: 'side', ground: true, means: 'Push-ups: I am stronger than you', peak: { nh: [8, -6], fh: [7, -8] }, fx: dfPushFx, keys: [   // down on the turf for three real push-ups (dfPushFx: the hands are worked out on the turf), then pops up
+    [0.15, 'out',  { sink: 3.5, ...CLG.crouch, R: 0.25, nh: [5, 0], fh: [-3, 0] }],
     [0.4,  'in',   { ...PZ.face, nh: [8, -6], fh: [7, -8], al: 0.85, l0: [-1.5, 0, 0], l1: [1.5, 0, 0] }, 'stomp:0.6'],   // one straight plank, helmet to heels
     [2.0,  'lin',  {}],
-    [2.2,  'snap', { ...PZ.rest, k: 1.06 }, 'whoosh:0.5'],
+    [2.2,  'snap', { ...PZ.rest }, 'whoosh:0.5'],
   ] },
-  dfJumper: { tag: 'A', secs: 2.6, cast: 1, full: true, needs: 'd6', pk: 1.75,
+  dfJumper: { tag: 'A', secs: 2.6, cast: 1, full: true, needs: 'd6', pk: 1.75, views: 'side', best: 'side', means: 'Jump shot: nothing but net', peak: { nh: [6.5, -23.5, 4, 'open'] },
     ball: (t, q, mv, c) => celebWayBall(t, mv, c, [[0, 'n'], ...[0, 1, 2].flatMap(j => { const a = 0.1 + 0.35 * j; return [[a, 'h'], [a + 0.09, [0.32, 0.1, 0]], [a + 0.17, 'n']]; }), [1.75, 'h'], [2.5, [4, 0.2, 0], 44]]), keys: [   // three dribbles, then a jump shot from the end zone, the follow-through held
-    ...cbeats(0.1, 3, 0.35, (j, t) => [[t, 'in', { nh: [7, -1], k: 0.97, sink: 1, ...CLG.bend }, 'thud:0.6'], [t + 0.17, 'out', { nh: [7, -6], k: 1, sink: 0.5 }]]),
-    [1.25, 'io',   { nh: [5, -6], fh: [5, -5], ...CLG.stand, sink: 0 }],
-    [1.45, 'out',  { k: 0.88, sink: 1.5, ...CLG.bend, nh: [5, -12], fh: [4, -11] }],
-    [1.65, 'snap', { k: 1.12, sink: 0, lift: 7, ...CLG.stand, nh: [4, -27], fh: [2, -26], al: 1.4 }, 'whoosh'],
-    [1.75, 'snap', { nh: [7, -27] }, 'snap:0.4'],
-    [1.95, 'in',   { lift: 0, k: 0.92, sink: 0.8 }],
-    [2.3,  'lin',  { k: 1, sink: 0 }],
+    ...cbeats(0.1, 3, 0.35, (j, t) => [celebKey(t, 'in', { nh: [8, -1, 4, 'open'], sink: 1.5, ...CLG.bend }, null, 'thud:0.6'), celebKey(t + 0.17, 'out', { nh: [8, -6, 4, 'open'], sink: 0.8 })]),
+    celebKey(1.25, 'io', { nh: [6, -8, 3, 'grip'], fh: [6, -7, 2, 'open'], ...CLG.stand, sink: 0 }),
+    celebKey(1.45, 'out', { sink: 2, ...CLG.bend, nh: [5, -13, 3, 'grip'], fh: [5, -12, 1, 'open'] }),
+    celebKey(1.65, 'snap', { sink: 0, lift: 7, ...CLG.stand, nh: [4, -24, 4, 'grip'], fh: [3, -22, 1, 'open'] }, null, 'whoosh'),
+    celebKey(1.75, 'snap', { nh: [6.5, -23.5, 4, 'open'] }, null, 'snap:0.4'),
+    celebKey(1.95, 'in', { lift: 0, sink: 1.2 }),
+    celebKey(2.3, 'io', { sink: 0, nh: [7, -8, 5, 'open'], fh: [6, -6, 5, 'open'] }),
   ] },
 });
 // --- defensive group celebrations (v0.43): casts built with grpB (any size in their range; flavor off where they move as one). dg* ids.
@@ -8231,86 +8687,92 @@ function dgDiceAfter(p, q) {
   ctx.stroke();
 }
 const dgFlap = (q, t) => { if (q.v) { const s = Math.sin(t * 34) * q.v; q.nh = [q.nh[0] + 0.6 * s, q.nh[1] + 1.4 * s]; q.fh = [q.fh[0], q.fh[1] - 1.4 * s]; } };   // (hands flapping at his chest: it's hot)
+// the team box's tracer: both index fingers from over his helmet, apart along the top, down his sides, together along the bottom (body frame, front-on), two nods
+const DG_BOX_KEYS = [
+  [0.12, 'out', { nh: [1.5, -22, 11, 'point'], fh: [1.5, -22, 11, 'point'] }], [0.25, 'io', { nh: [1.5, -28, 1.5, 'point'], fh: [1.5, -28, 1.5, 'point'], hd: -0.12 }, 'whoosh:0.4'],
+  [0.6, 'lin', { nh: [1.5, -27.5, 11, 'point'], fh: [1.5, -27.5, 11, 'point'] }, 'pencil'], [0.95, 'lin', { nh: [1, -6, 14, 'point'], fh: [1, -6, 14, 'point'] }, 'pencil'],
+  [1.3, 'lin', { nh: [6, -4, 2, 'point'], fh: [6, -4, 2, 'point'], hd: 0 }, ['pencil', 'pop:0.6']],
+  ...cbeats(1.45, 2, 0.24, (j, t) => [[t, 'in', { hd: 0.2 }], [t + 0.12, 'out', { hd: -0.05 }]]), [1.95, 'io', { nh: 'side', fh: 'side', hd: 0 }]];
 Object.assign(CELEB_MOVES, {
   // the team box: he traces it, they pose inside the frame (hands on knees / a flex / arms folded / the rest pointing at him)
-  dgBoxTeam: grpBase([3, 5], { front: 0, gen: G => {
+  dgBoxTeam: grpBase([3, 5], { lat: false, views: 'front', best: 'front', means: 'The team box: he traces a frame round the defense posing behind him', peak: { nh: [6, -4, 2, 'point'], fh: [6, -4, 2, 'point'] }, gen: G => {
     const B = grpB(G), M = B.mates, m = M.length, my = dgMirror(G);
     M.forEach((i, j) => { B.pos[i] = [(j - (m - 1) / 2) * 1.15, -1.8 * my]; B.face[i] = j < (m - 1) / 2 ? 1 : -1; });   // (a row behind him: further from the camera, whatever the mirror)
-    for (const [t, e, p, s] of dfBoxKeys(false)) B.k(0, t, e, p, s);
+    for (const [t, e, p, s] of DG_BOX_KEYS) B.k(0, t, e, p, s);
     B.R[0].digit = CELEB_MOVES.dfBox.digit; B.R[0].after = dgFrameAfter;
-    const poses = [{ ...PZ.rest, R: 0.45, sink: 1.2, nh: [4.5, 7.5], fh: [1.5, 7], hd: 0.1 }, { ...PZ.rest, ...PZ.flex }, { ...PZ.rest, nh: [3.5, -6.5], fh: [7, -6], hd: -0.25 }];
-    M.forEach((i, j) => { B.k(i, 0.9, 'back', j < 3 ? poses[j] : { ...PZ.rest, ...PZ.point }, j ? null : 'pop:0.4'); B.k(i, 1.95, 'lin', {}); });
+    const poses = [{ ...GZ.rest, R: 0.45, sink: 1.2, nh: [3, 3.5, 4.5, 'open'], fh: [3, 3.5, 4.5, 'open'], hd: 0.1 }, { ...GZ.rest, ...GZ.flex, ...GK('flexDouble') }, { ...GZ.rest, ...GZ.cross, hd: -0.25 }];
+    M.forEach((i, j) => { B.k(i, 0.9, 'back', j < 3 ? poses[j] : { ...GZ.rest, ...GZ.point }, j ? null : 'pop:0.4'); B.k(i, 1.95, 'lin', {}); });
     return grpDone(B, 2.4, { pk: 1.3, flavor: false });
   } }),
   // the wall: linemen shoulder to shoulder facing the offense, hands on each other's pads, down in their stance, two stomps together, linked arms up
-  dgWall: grpBase([3, 6], { tag: ['S', 'N'], mate: 'ol', turn: 'down', gen: G => {
+  dgWall: grpBase([3, 6], { lat: false, views: 'front', best: 'front', means: 'The wall: linemen shoulder to shoulder, arms over each other\'s shoulders, stomping, then linked arms up: nobody gets through', peak: { fh: [1.5, -25.5, 9, 'fist'], nh: [1.5, -25.5, 9, 'fist'] }, tag: ['S', 'N'], mate: 'ol', turn: 'down', gen: G => {
     const B = grpB(G, 0.6);
-    B.ids.forEach((i, j) => { B.pos[i] = [0, [0, -1, 1, -2, 2, -3][j] * 0.95]; B.face[i] = 1; });
-    B.all(0.3, 'io', { ...PZ.rest, nh: [6, -11], fh: [-3, -11], al: 1.1 });
-    B.all(0.65, 'in', { sink: 2.4, ...CLG.crouch, R: 0.18, k: 0.94 });
-    for (const t of [1.0, 1.4]) { B.all(t - 0.15, 'out', { l1: [3.5, -0.75, 1.05], lift: 0.6, k: 0.97 }); B.all(t, 'in', { ...CLG.crouch, lift: 0, k: 0.9 }, 'stomp:1.2'); }
-    B.all(1.9, 'back', { sink: 0, ...CLG.wide, R: -0.05, k: 1.08, nh: [5, -26], fh: [-4, -26], al: 1.35, hd: -0.2 }, [null, 'pop:0.6']);
+    B.ids.forEach((i, j) => { B.pos[i] = [[0, -1, 1, -2, 2, -3][j] * 0.85, 0]; B.face[i] = 1; });   // (in a row across the screen: front-on, each man's hands land on his neighbours' shoulders)
+    B.all(0.3, 'io', { ...GZ.rest, nh: [2, -12, 9.5, 'open'], fh: [2, -12, 9.5, 'open'] });
+    B.all(0.65, 'in', { sink: 2.4, ...CLG.crouch, R: 0.18 });
+    for (const t of [1.0, 1.4]) { B.all(t - 0.15, 'out', { l1: [3.5, -0.75, 1.05], lift: 0.6 }); B.all(t, 'in', { ...CLG.crouch, lift: 0, sink: 2.8 }, 'stomp:1.2'); }
+    B.all(1.72, 'io', { nh: [3, -13, 11, 'fist'], fh: [3, -13, 11, 'fist'] }); B.all(1.9, 'back', { sink: 0, ...CLG.wide, R: -0.05, nh: [1.5, -25.5, 9, 'fist'], fh: [1.5, -25.5, 9, 'fist'], hd: -0.2 }, [null, 'pop:0.6']);
     B.hold(2.45); B.R[0].after = dgBrickAfter;
     return grpDone(B, 2.5, { pk: 1.9, flavor: false });
   } }),
   // the huddle bounce: a ring, arms on each other's shoulders, four bounces as one, then they burst out with their arms up
-  dgHuddleBounce: grpBase([4, 8], { gen: G => {
+  dgHuddleBounce: grpBase([4, 8], { lat: false, views: 'side', best: 'side', means: 'The huddle bounce: arms round each other, four bounces as one, then they burst out', peak: { fh: [2, -25.5, 8.5, 'fist'], nh: [2, -25.5, 8.5, 'fist'] }, gen: G => {
     const B = grpB(G, 0.6), n = B.n, r = 0.85 + 0.08 * n;
     B.ids.forEach((i, j) => { const a = Math.PI + j / n * 2 * Math.PI; B.pos[i] = [r + r * Math.cos(a), r * Math.sin(a)]; B.face[i] = B.pos[i][0] > r + 0.05 ? -1 : 1; });
-    B.all(0.3, 'io', { ...PZ.rest, nh: [6, -12], fh: [-3, -12], R: 0.22, hd: 0.15 });
-    for (const t of [0.6, 0.9, 1.2, 1.5]) { B.all(t, 'in', { sink: 2.2, ...CLG.bend, lift: 0, k: 0.92 }, 'stomp:0.5'); B.all(t + 0.15, 'out', { sink: 0, ...CLG.stand, lift: 2.5, k: 1.05 }); }
-    B.all(1.85, 'snap', { ...PZ.rest, ...PZ.jump, R: 0 }, ['whoosh', 'pop:0.7']);
+    B.all(0.3, 'io', { ...GZ.rest, nh: [3, -12, 12, 'open'], fh: [3, -12, 12, 'open'], R: 0.22, hd: 0.15 });
+    for (const t of [0.6, 0.9, 1.2, 1.5]) { B.all(t, 'in', { sink: 2.2, ...CLG.bend, lift: 0 }, 'stomp:0.5'); B.all(t + 0.15, 'out', { sink: 0, ...CLG.stand, lift: 2.5 }); }
+    B.all(1.85, 'snap', { ...GZ.rest, ...GZ.jump, R: 0 }, ['whoosh', 'pop:0.7']);
     B.ids.forEach(i => { const dx = B.pos[i][0] - r, dy = B.pos[i][1], L = Math.hypot(dx, dy) || 1; B.mv(i, 1.8, 2.15, dx / L * 1.3, dy / L * 1.3, { keep: true }); });
-    B.all(2.1, 'in', { ...PZ.land }); B.all(2.3, 'io', { ...PZ.rest });
+    B.all(2.1, 'in', { ...GZ.land }); B.all(2.3, 'io', { ...GZ.rest });
     return grpDone(B, 2.35, { pk: 1.85, flavor: false });
   } }),
   // the dice: he kneels, shakes them in his cupped hands, blows on them, rolls; they crouch round, then jump back with their arms up
-  dgDice: grpBase([3, 6], { gen: G => {
+  dgDice: grpBase([3, 6], { lat: false, views: 'side', best: 'side', means: 'Rolling the dice: he shakes them, blows on them and rolls while the rest crowd in', peak: { nh: [7.5, -15, 1.5, 'grip'], fh: [7.5, -14, 1.5, 'grip'] }, gen: G => {
     const B = grpB(G, 0.6), M = B.mates, m = M.length, my = dgMirror(G);
     M.forEach((i, j) => { const a = m > 1 ? (j / (m - 1) - 0.5) * 2.6 : 0; B.pos[i] = [1.5 * Math.sin(a), -(0.45 + 1.0 * Math.cos(a)) * my]; });   // (round behind him, further from the camera: the dice land in front in plain view)
     B.toHero();
     B.R[0].fx0 = (q, t) => { if (q.v) { const s = Math.sin(t * 30) * q.v; q.nh = [q.nh[0], q.nh[1] + 1.2 * s]; q.fh = [q.fh[0], q.fh[1] + 1.2 * s]; } };
-    B.k(0, 0.3, 'io', { ...PZ.rest, ...CLG.kneel, sink: 4, nh: [6, -8], fh: [5.5, -7], v: 1 }, 'scrape:0.4');
-    B.k(0, 0.95, 'io', { nh: [6.5, -16.5], fh: [6, -15.5], v: 0, hd: 0.1 }, 'whoosh:0.3'); B.k(0, 1.15, 'lin', {});
-    B.k(0, 1.4, 'snap', { nh: [13, 2], fh: [12, 3], R: 0.3, al: 1.1, hd: 0.25 }, 'scrape:0.6'); B.k(0, 1.65, 'lin', {}, 'snap:0.5');
-    B.k(0, 1.95, 'snap', { ...PZ.rest, ...PZ.up, R: 0 });
-    B.all(0.35, 'io', { ...PZ.rest, ...PZ.crouch, R: 0.32, hd: 0.2 }, null, M); B.hold(1.55, M);
-    B.all(1.75, 'snap', { ...PZ.rest, ...PZ.jump }, ['pop:0.7', 'whoosh'], M);
+    B.k(0, 0.3, 'io', { ...GZ.rest, ...CLG.kneel, sink: 4, nh: [7, -8, 1, 'grip'], fh: [7, -7, 1, 'grip'], v: 1 }, 'scrape:0.4');
+    B.k(0, 0.95, 'io', { nh: [7.5, -15, 1.5, 'grip'], fh: [7.5, -14, 1.5, 'grip'], v: 0, hd: 0.1 }, 'whoosh:0.3'); B.k(0, 1.15, 'lin', {});
+    B.k(0, 1.4, 'snap', { nh: [9, 1, 3, 'open'], fh: [9, 2, 3, 'open'], R: 0.3, hd: 0.25 }, 'scrape:0.6'); B.k(0, 1.65, 'lin', {}, 'snap:0.5');
+    B.k(0, 1.95, 'snap', { ...GZ.rest, ...GZ.up, R: 0 });
+    B.all(0.35, 'io', { ...GZ.rest, ...GZ.crouch, R: 0.32, hd: 0.2 }, null, M); B.hold(1.55, M);
+    B.all(1.75, 'snap', { ...GZ.rest, ...GZ.jump }, ['pop:0.7', 'whoosh'], M);
     M.forEach(i => { const p = B.pos[i], L = Math.hypot(p[0], p[1]) || 1; B.mv(i, 1.7, 2.0, p[0] / L * 0.7, p[1] / L * 0.7, { keep: true }); });
-    B.all(2.0, 'in', { ...PZ.land }, null, M); B.all(2.25, 'io', { ...PZ.rest }, null, M); B.hold(2.5);
+    B.all(2.0, 'in', { ...GZ.land }, null, M); B.all(2.25, 'io', { ...GZ.rest }, null, M); B.hold(2.5);
     B.R[0].after = dgDiceAfter;
     return grpDone(B, 2.55, { pk: 1.75, flavor: false });
   } }),
   // the hot potato: round the ring it goes, hand to hand, every man flapping it like it burns, the last one spikes it
-  dgHotPotato: grpBase([3, 5], { gen: G => {
+  dgHotPotato: grpBase([3, 5], { lat: false, views: 'side', best: 'side', means: 'Hot potato: the ball burns, flapped hand to hand round the ring and spiked', peak: { nh: [14.5, -12, 4, 'point'] }, gen: G => {
     const B = grpB(G, 0.6), n = B.n, my = dgMirror(G), r = 1.25, pass = 0.22, hold = 0.18, W = [[0, 'n'], [0.4, 'h']];
     B.ids.forEach((i, j) => { const a = Math.PI + j / n * 2 * Math.PI; B.pos[i] = [r + r * Math.cos(a), r * Math.sin(a) * my]; B.face[i] = B.pos[i][0] > r + 0.05 ? -1 : 1; });
     B.ids.forEach(i => { B.R[i].fx0 = dgFlap; });
-    B.k(0, 0.1, 'io', { ...PZ.rest, nh: [6, -8], fh: [4, -8], v: 1 }); B.k(0, 0.3, 'lin', {}); B.k(0, 0.42, 'snap', { nh: [11, -10], fh: [10, -9], v: 0 }, 'whoosh:0.4'); B.k(0, 0.7, 'io', { ...PZ.rest, ...PZ.point });
+    B.k(0, 0.1, 'io', { ...GZ.rest, nh: [6, -8, 2, 'open'], fh: [6, -8, 2, 'open'], v: 1 }); B.k(0, 0.3, 'lin', {}); B.k(0, 0.42, 'snap', { nh: [11, -10, 3, 'open'], fh: [11, -9, 3, 'open'], v: 0 }, 'whoosh:0.4'); B.k(0, 0.7, 'io', { ...GZ.rest, ...GZ.point });
     let t = 0.4;
     for (let j = 1; j < n; j++) {
       const P = B.pos[j], cx = r - P[0], cy = -P[1], L = Math.hypot(cx, cy) || 1, sx = P[0] + cx / L * 0.25, sy = (P[1] + cy / L * 0.25) * my;   // (his hands: a step in from his spot toward the middle; y as it will stand after the mirror)
-      B.k(j, Math.max(0.05, t - 0.2), 'io', { ...PZ.rest, nh: [7, -9], fh: [6, -9] });
+      B.k(j, Math.max(0.05, t - 0.2), 'io', { ...GZ.rest, nh: [7, -9, 2.5, 'open'], fh: [7, -9, 2.5, 'open'] });
       t += pass; W.push([t, [sx, sy, 20], 6]);
-      B.k(j, t, 'in', { nh: [6, -8], fh: [4, -8], v: 1, k: 0.96 }, 'slap:0.5');
-      if (j < n - 1) { W.push([t + hold, [sx, sy, 20]]); B.k(j, t + hold, 'snap', { nh: [11, -10], fh: [10, -9], v: 0, k: 1 }, 'whoosh:0.4'); B.k(j, t + hold + 0.3, 'io', { ...PZ.rest }); t += hold; }
+      B.k(j, t, 'in', { nh: [6, -8, 2, 'open'], fh: [6, -8, 2, 'open'], v: 1 }, 'slap:0.5');
+      if (j < n - 1) { W.push([t + hold, [sx, sy, 20]]); B.k(j, t + hold, 'snap', { nh: [11, -10, 3, 'open'], fh: [11, -9, 3, 'open'], v: 0 }, 'whoosh:0.4'); B.k(j, t + hold + 0.3, 'io', { ...GZ.rest }); t += hold; }
       else { W.push([t + hold, [sx, sy, 20]], [t + hold + 0.1, [sx + cx / L * 0.4, sy + cy / L * 0.4 * my, 0]], [t + hold + 0.6, [sx + cx / L * 1.6, sy + cy / L * 1.6 * my, 0], 26]);
-        B.k(j, t + hold, 'out', { nh: [6, -26], al: 1.35, v: 0, k: 1.05 }); B.k(j, t + hold + 0.1, 'snap', { nh: [10, 6], al: 1.1, R: 0.3, k: 0.9 }, ['slap', 'pop:0.6']); B.k(j, t + hold + 0.45, 'io', { ...PZ.rest, ...PZ.up, R: 0 }); t += hold + 0.1; }
+        B.k(j, t + hold, 'out', { nh: [4, -21, 8, 'grip'], v: 0 }); B.k(j, t + hold + 0.1, 'snap', { nh: [8, 2, 3, 'open'], R: 0.3, sink: 1.5 }, ['slap', 'pop:0.6']); B.k(j, t + hold + 0.45, 'io', { ...GZ.rest, ...GZ.up, R: 0 }); t += hold + 0.1; }
     }
     B.R[0].ball = (tt, q, mv, c) => celebWayBall(tt, mv, c, W);
     B.hold(t + 0.7);
     return grpDone(B, t + 0.75, { pk: t, flavor: false });
   } }),
   // the volley: a teammate sets it up with both hands over his forehead, two steps, a leap, the arm whipped down
-  dgVolley: grpBase([2, 2], { reach: 5, gen: G => {
+  dgVolley: grpBase([2, 2], { lat: false, views: 'side', best: 'side', means: 'Volleyball: a teammate sets it over his head and the hero spikes it down', peak: { nh: [12, -8, 4, 'open'] }, reach: 5, gen: G => {
     const B = grpB(G, 0.5);
     B.pos[1] = [2.2, 0.35]; B.face[1] = -1;
-    B.k(1, 0.45, 'out', { ...PZ.rest, nh: [5, -27], fh: [3, -27], al: 1.4, k: 1.04 });
-    B.k(1, 0.7, 'snap', { nh: [5, -30], fh: [3, -30], lift: 1.5, k: 1.08 }, 'slap:0.5'); B.k(1, 0.85, 'io', { lift: 0, k: 1 }); B.k(1, 1.5, 'io', { ...PZ.rest, ...PZ.point });
-    B.mv(0, 0.35, 0.75, 0.9, 0); B.k(0, 0.75, 'out', { ...PZ.rest, ...PZ.crouch });
-    B.k(0, 0.92, 'snap', { ...PZ.rest, lift: 11, k: 1.12, nh: [2, -29], fh: [-4, -26], al: 1.4, l1: [3, -0.9, 1.2] }, 'whoosh');
-    B.k(0, 1.05, 'snap', { nh: [12, -6], al: 1.15, R: 0.15, lift: 10 }, ['slap', 'pop:0.6']);
-    B.k(0, 1.3, 'in', { ...PZ.land, R: 0 }); B.k(0, 1.5, 'io', { ...PZ.rest, ...PZ.flex });
+    B.k(1, 0.45, 'out', { ...GZ.rest, nh: [5.5, -21, 2, 'open'], fh: [5.5, -21, 2, 'open'] });
+    B.k(1, 0.7, 'snap', { nh: [5.5, -21.5, 2, 'open'], fh: [5.5, -21.5, 2, 'open'], lift: 1.5 }, 'slap:0.5'); B.k(1, 0.85, 'io', { lift: 0 }); B.k(1, 1.5, 'io', { ...GZ.rest, ...GZ.point });
+    B.mv(0, 0.35, 0.75, 0.9, 0); B.k(0, 0.75, 'out', { ...GZ.rest, ...GZ.crouch });
+    B.k(0, 0.92, 'snap', { ...GZ.rest, lift: 11, nh: [4, -21, 8, 'open'], fh: [6, -18, 6, 'open'], l1: [3, -0.9, 1.2] }, 'whoosh');
+    B.k(0, 1.05, 'snap', { nh: [12, -8, 4, 'open'], R: 0.15, lift: 10 }, ['slap', 'pop:0.6']);
+    B.k(0, 1.3, 'in', { ...GZ.land, R: 0 }); B.k(0, 1.5, 'io', { ...GZ.rest, ...GZ.flex });
     B.hold(1.9);
     return grpDone(B, 2.0, { pk: 1.05, flavor: false });
   } }),
@@ -8347,54 +8809,68 @@ function celebWallBall(t) {
   return { x: -2 - 6 * u, y: -4 * U * u, h: 40 + 50 * u * (1 - u) + 20 * u, rot: -1.2 + 8 * u };
 }
 const CW_SIT = [   // the hop onto the wall and the sit (shared by crWallSit / crWallBall)
-  [0.25, 'out', { k: 0.86, sink: 2, nh: [6, 4], fh: [-4, 4] }],
-  [0.5, 'snap', { k: 1.05, sink: 0, u: 1, lift: 3, nh: [6, -30], fh: [-4, -30], al: 1.08 }, 'whoosh'],
-  [0.75, 'io', { tw: 0.85, lift: -9, k: 0.95, l0: [-2.6, 0.12, 0.6], l1: [2.6, -0.12, 0.6], nh: [8.5, 3], fh: [-8.5, 3], al: 1 }, ['thud:0.5', 'swell:0.9']],   // (seated facing the field, a three-quarter body (tw), knees bent over the wall, hands on it beside him)
-  [0.95, 'io', { k: 1, v: 0.4 }]];
-const CW_DOWN = [[3.4, 'io', { lift: -6, v: 0, nh: [6, 0], fh: [-4, 0] }], [3.9, 'in', { u: 0, lift: 0, tw: 1, k: 0.88, ...CLG.stand }, 'thud:0.4'], [4.6, 'io', { k: 1 }]];
+  celebKey(0.25, 'out', { fh: [5, 3, 5.5, 'open'], nh: [5, 3, 5.5, 'open'] }, { sink: 2, ...CLG.bend, R: 0.2 }),
+  celebKey(0.5, 'snap', { fh: GSP.up, nh: GSP.up }, { sink: 0, ...CLG.stand, u: 1, lift: 3, R: 0 }, 'whoosh'),
+  celebKey(0.62, 'io', { fh: [1, -8, 15, 'open'], nh: [1, -8, 15, 'open'] }, {}),
+  celebKey(0.75, 'in', { fh: [0.5, 3, 8.5, 'flat'], nh: [0.5, 3, 8.5, 'flat'] }, { tw: 0.85, lift: -9, l0: [-2.6, 0.12, 0.6], l1: [2.6, -0.12, 0.6] }, ['thud:0.5', 'swell:0.9']),   // (seated facing the field, a three-quarter body (tw), knees bent over the wall, hands flat on it beside him)
+  [0.95, 'io', { v: 0.4 }]];
+const CW_DOWN = [celebKey(3.4, 'io', { fh: [3, 1, 6, 'open'], nh: [3, 1, 6, 'open'] }, { lift: -6, v: 0 }), celebKey(3.9, 'in', 'rest', { u: 0, lift: 0, tw: 1, sink: 1.5, ...CLG.bend }, 'thud:0.4'), [4.6, 'io', { sink: 0, ...CLG.stand }]];
 const CR_WAG = (q, t) => { if (q.v) { const w = Math.sin(t * 2 * Math.PI * 5.4) * q.v; q.nh[0] += 2.2 * w; q.fh[0] -= 2.2 * w; q.yaw = 0.5 * w; } };
 Object.assign(CELEB_MOVES, {
   // shushing the home crowd (road player only)
-  crShushWalk: { tag: ['N', 'taunt'], secs: 2.4, pk: 0.5, cast: 1, needs: 'away', turn: 'wall', digit: ['nh', 1, -Math.PI / 2, 0.3, 2.2],
+  crShushWalk: { tag: ['N', 'taunt'], secs: 2.4, pk: 0.5, cast: 1, needs: 'away', turn: 'wall', digit: ['nh', 1, -Math.PI / 2, 0.3, 2.2], lat: false, views: 'front', best: 'front',
+    means: 'Quiet, all of you: he walks the wall shushing the home crowd', peak: { nh: [8, -15.5, 1, 'point'] },
     dx: t => 3 * smooth01((t - 0.6) / 1.5), fx: (q, t) => { if (q.v) { grpLegs(q, t * 0.6); q.yaw = (0.5 - smooth01((t - 0.6) / 1.5)) * q.v; } }, keys: [
-    [0.3, 'snap', { nh: [10.5, -17.5], R: 0.1 }, ['whoosh:0.3', 'hush:2']], [0.6, 'io', { v: 1 }], [2.1, 'lin', { v: 1 }], [2.4, 'io', { v: 0, nh: [3, 2], R: 0 }]] },
-  crCantHear: { tag: ['N', 'taunt'], secs: 1.8, pk: 0.4, cast: 1, needs: 'away', turn: 'wall',
+    celebKey(0.15, 'out', {}, { nh: [2, -17, 8.5, 'point'], R: 0.05 }), celebKey(0.3, 'snap', 'shush', { R: 0.1, fh: 'side', nh: [8, -15.5, 1, 'point'] }, ['whoosh:0.3', 'hush:2']), [0.6, 'io', { v: 1 }], [2.1, 'lin', { v: 1 }], celebKey(2.22, 'io', {}, { nh: [2, -17, 8.5, 'point'] }), celebKey(2.4, 'io', 'rest', { v: 0, R: 0 })] },
+  crCantHear: { tag: ['N', 'taunt'], secs: 1.8, pk: 0.4, cast: 1, needs: 'away', turn: 'wall', lat: false, views: 'front', best: 'front',
+    means: 'I can\'t hear you: a hand cupped behind his ear to the quiet stand', peak: { nh: 'ear' },
     fx: (q, t) => { if (t > 1.2 && t < 1.6) q.yaw = 0.6 * Math.sin(2 * Math.PI * (t - 1.2) / 0.2); }, keys: [
-    [0.3, 'snap', { nh: [6, -21], R: -0.12, yaw: 0.5 }, 'hush'], [0.9, 'io', { fh: [-9, -6] }], [1.2, 'lin', {}], [1.6, 'io', { yaw: 0 }]] },
-  crShushBoth: { tag: ['N', 'taunt'], secs: 1.5, pk: 0.35, cast: 1, needs: 'away', turn: 'wall', digit: [['nh', 1, -Math.PI / 2, 0.25, 1.3], ['fh', 1, -Math.PI / 2, 0.25, 1.3]], keys: [
-    [0.25, 'snap', { nh: [9.5, -18], fh: [8.5, -17], yaw: -0.5 }, 'hush:3'], [1.2, 'lin', { yaw: 0.5 }]] },
+    celebKey(0.3, 'snap', 'earCup', { R: -0.12, yaw: 0.5, ew: 0.8 }, 'hush'), celebKey(0.9, 'io', {}, { fh: 'hip' }), [1.2, 'lin', {}], [1.6, 'io', { yaw: 0 }]] },
+  crShushBoth: { tag: ['N', 'taunt'], secs: 1.5, pk: 0.35, cast: 1, needs: 'away', turn: 'wall', lat: false, views: 'front', best: 'front', digit: [['nh', 1, -Math.PI / 2, 0.25, 1.3], ['fh', 1, -Math.PI / 2, 0.25, 1.3]],
+    means: 'Hush, both sides: two fingers up in front of his mask', peak: { fh: [7, -15, 3.2, 'point'], nh: [7, -15.5, 3.2, 'point'] }, keys: [
+    celebKey(0.12, 'out', { fh: [2, -16.5, 8.5, 'point'], nh: [2, -17, 8.5, 'point'] }, {}), celebKey(0.25, 'snap', { fh: [7, -15, 3.2, 'point'], nh: [7, -15.5, 3.2, 'point'] }, { yaw: -0.5 }, 'hush:3'), [1.2, 'lin', { yaw: 0.5 }], celebKey(1.36, 'io', { fh: [2, -16.5, 8.5, 'point'], nh: [2, -17, 8.5, 'point'] }, { yaw: 0 })] },
   // turn it up (home player only)
-  crPumpUp: { tag: 'N', secs: 2.0, pk: 1.5, cast: 1, needs: 'home', keys: [
-    [0.2, 'io', { nh: [8, -2], fh: [-6, -2], k: 0.94, al: 1.2 }], [0.45, 'snap', { nh: [9, -30], fh: [-7, -30], k: 1.05, lift: 1 }, 'swell:0.4'],
-    [0.7, 'io', { nh: [8, -2], fh: [-6, -2], k: 0.94, lift: 0 }], [0.95, 'snap', { nh: [9, -30], fh: [-7, -30], k: 1.05, lift: 1 }, 'swell:0.7'],
-    [1.2, 'io', { nh: [8, -2], fh: [-6, -2], k: 0.94, lift: 0 }], [1.5, 'snap', { nh: [9, -30], fh: [-7, -30], k: 1.05, lift: 1 }, 'swell:1'], [1.8, 'io', { lift: 0, k: 1 }]] },
-  crConductor: { tag: 'N', secs: 2.6, pk: 2.0, cast: 1, needs: 'home', keys: [
-    [0.4, 'out', { nh: [13, -22], fh: [-12, -22], al: 1.15 }, 'swell:0.8'], [1.1, 'snap', { nh: [10, -2], fh: [-8, -2], k: 0.92 }, 'hush:1:home'], [1.9, 'lin', {}],
-    [2.0, 'snap', { nh: [9, -30], fh: [-7, -30], lift: 3, k: 1.06 }, ['swell:1', 'pop:1']], [2.4, 'io', { lift: 0, k: 1 }]] },
-  crEarBoth: { tag: 'N', secs: 1.4, pk: 0.5, cast: 1, needs: 'home', fx: celebBounceFx, keys: [
-    [0.25, 'out', { nh: [6, -21], fh: [-4, -21], v: 1 }], [0.5, 'lin', {}, 'swell:0.6'], [1.1, 'lin', { v: 1 }], [1.4, 'io', { v: 0 }]] },
+  crPumpUp: { tag: 'N', secs: 2.0, pk: 1.5, cast: 1, needs: 'home', lat: false, views: 'front', best: 'front',
+    means: 'Louder! He lifts the crowd with both palms, again and again', peak: { fh: GSP.vUpO, nh: GSP.vUpO }, keys: [
+    celebKey(0.2, 'io', { fh: [5, -3, 9, 'open'], nh: [5, -3, 9, 'open'] }, { sink: 1.5, ...CLG.bend }), celebKey(0.45, 'snap', { fh: GSP.vUpO, nh: GSP.vUpO }, { sink: 0, ...CLG.stand, lift: 1, hd: -0.15 }, 'swell:0.4'),
+    celebKey(0.7, 'io', { fh: [5, -3, 9, 'open'], nh: [5, -3, 9, 'open'] }, { sink: 1.5, ...CLG.bend, lift: 0, hd: 0 }), celebKey(0.95, 'snap', { fh: GSP.vUpO, nh: GSP.vUpO }, { sink: 0, ...CLG.stand, lift: 1, hd: -0.15 }, 'swell:0.7'),
+    celebKey(1.2, 'io', { fh: [5, -3, 9, 'open'], nh: [5, -3, 9, 'open'] }, { sink: 1.5, ...CLG.bend, lift: 0, hd: 0 }), celebKey(1.5, 'snap', { fh: GSP.vUpO, nh: GSP.vUpO }, { sink: 0, ...CLG.stand, lift: 1, hd: -0.2 }, 'swell:1'), [1.8, 'io', { lift: 0 }]] },
+  crConductor: { tag: 'N', secs: 2.6, pk: 2.0, cast: 1, needs: 'home', lat: false, views: 'front', best: 'front',
+    means: 'The maestro: arms wide, hush them down, then bring the whole stadium up', peak: { fh: GSP.vUpO, nh: GSP.vUpO }, keys: [
+    celebKey(0.4, 'out', { fh: GSP.outHigh, nh: GSP.outHigh }, { hd: -0.1 }, 'swell:0.8'), celebKey(1.1, 'snap', { fh: 'outLow', nh: 'outLow' }, { fsh: 'flat', nsh: 'flat', sink: 1.5, ...CLG.bend, hd: 0.1 }, 'hush:1:home'), [1.9, 'lin', {}],
+    celebKey(2.0, 'snap', { fh: GSP.vUpO, nh: GSP.vUpO }, { lift: 3, sink: 0, ...CLG.stand, hd: -0.15 }, ['swell:1', 'pop:1']), [2.4, 'io', { lift: 0 }]] },
+  crEarBoth: { tag: 'N', secs: 1.4, pk: 0.5, cast: 1, needs: 'home', fx: celebBounceFx, lat: false, views: 'front', best: 'front',
+    means: 'Let me hear it: both palms cupped behind his ears, elbows wide', peak: 'earCupBoth', keys: [
+    celebKey(0.25, 'out', 'earCupBoth', { v: 1 }), [0.5, 'lin', {}, 'swell:0.6'], [1.1, 'lin', { v: 1 }], [1.4, 'io', { v: 0 }]] },
   // up on the wall (home player, a score): he sprints to its foot first (run), then the hop
-  crWallSit: { tag: 'N', secs: 7.1, pk: 1.0, cast: 1, front: 0, needs: ['tdOnly', 'wall', 'home'], full: true, run: 1, g: 2.5, wall: true, sl: true, marks: h => [celebWallMark(h)], onBegin: celebWallBegin,
-    fx: celebWallFx, props: celebFanHands, keys: [...CW_SIT, [1.9, 'lin', {}], [2.1, 'snap', { nh: [6, -32] }, 'pop:0.6'], [2.6, 'io', { nh: [5, 2] }], ...CW_DOWN] },
-  crWallBall: { tag: 'N', secs: 7.1, pk: 1.6, cast: 1, front: 0, needs: ['tdOnly', 'wall', 'home', 'ball'], full: true, run: 1, g: 2.5, wall: true, sl: true, marks: h => [celebWallMark(h)], onBegin: celebWallBegin,
-    fx: celebWallFx, props: celebFanHands, ball: celebWallBall, keys: [...CW_SIT, [1.3, 'io', { nh: [-2, -30], al: 1.08 }], [1.6, 'snap', { nh: [4, -26] }, ['whoosh:0.6', 'pop:0.8']], [2.0, 'io', { nh: [5, 2], al: 1 }], ...CW_DOWN] },
-  crWallStand: { tag: 'N', secs: 6.1, pk: 0.9, cast: 1, front: 0,   // (keyed front-facing already: never spread again)
+  crWallSit: { tag: 'N', secs: 7.1, pk: 1.0, cast: 1, needs: ['tdOnly', 'wall', 'home'], full: true, run: 1, g: 2.5, wall: true, sl: true, marks: h => [celebWallMark(h)], onBegin: celebWallBegin,
+    lat: false, views: 'front', best: 'front', means: 'One of you: he sits up on the wall in the front row with the fans', peak: { fh: [0.5, 3, 8.5], nh: [0.5, 3, 8.5] },
+    fx: celebWallFx, props: celebFanHands, keys: [...CW_SIT, [1.9, 'lin', {}], celebKey(1.98, 'io', {}, { nh: [0, -9, 14, 'fist'] }), celebKey(2.1, 'snap', {}, { nh: [-5, -20, 11, 'fist'] }, 'pop:0.6'), celebKey(2.35, 'io', {}, { nh: [0, -9, 14, 'fist'] }), celebKey(2.6, 'io', {}, { nh: [0.5, 3, 8.5, 'flat'] }), ...CW_DOWN] },
+  crWallBall: { tag: 'N', secs: 7.1, pk: 1.6, cast: 1, needs: ['tdOnly', 'wall', 'home', 'ball'], full: true, run: 1, g: 2.5, wall: true, sl: true, marks: h => [celebWallMark(h)], onBegin: celebWallBegin,
+    lat: false, views: 'front', best: 'front', means: 'A souvenir: up on the wall he flips the ball back over his shoulder to the fans', peak: { nh: [-5, -21, 10, 'open'] },
+    fx: celebWallFx, props: celebFanHands, ball: celebWallBall, keys: [...CW_SIT, celebKey(1.3, 'io', {}, { nh: [3, -2, 9, 'grip'] }), celebKey(1.48, 'io', {}, { nh: [-3, -12, 14, 'grip'] }), celebKey(1.6, 'snap', {}, { nh: [-5, -21, 10, 'open'] }, ['whoosh:0.6', 'pop:0.8']), [1.8, 'lin', {}], celebKey(2.0, 'io', {}, { nh: [0.5, 3, 8.5, 'flat'] }), ...CW_DOWN] },
+  crWallStand: { tag: 'N', secs: 6.1, pk: 0.9, cast: 1, lat: false, views: 'front', best: 'front', means: 'King of the hill: stood on the wall, arms up and out to the crowd', peak: { fh: [1, -21, 13.5, 'open'], nh: [1, -21, 13.5, 'open'] },
     needs: ['tdOnly', 'wall', 'home'], full: true, run: 1, g: 2.5, wall: true, sl: true, marks: h => [celebWallMark(h)], onBegin: celebWallBegin, fx: celebWallFx, keys: [
-    [0.25, 'out', { k: 0.86, sink: 2, nh: [6, 4], fh: [-4, 4] }], [0.5, 'snap', { k: 1.05, sink: 0, u: 1, lift: 2, nh: [6, -30], fh: [-4, -30], al: 1.08 }, 'whoosh'],
-    [0.75, 'io', { lift: 0, k: 0.95, nh: [12, -19], fh: [-11, -19], hd: -0.15, al: 1.05 }, 'thud:0.4'], [0.9, 'io', { k: 1 }, 'swell:1'],   // (arms up and out inside his normal reach)
-    [2.4, 'lin', { tw: -1 }], [2.6, 'lin', {}], [2.9, 'io', { k: 0.9, sink: 1.5, nh: [6, 2], fh: [-4, 2], hd: 0, tw: -1 }], [3.2, 'in', { u: 0, sink: 0, k: 0.88 }, 'thud:0.4'], [3.6, 'io', { k: 1, tw: 1 }]] },
+    celebKey(0.25, 'out', { fh: [5, 3, 5.5, 'open'], nh: [5, 3, 5.5, 'open'] }, { sink: 2, ...CLG.bend, R: 0.2 }), celebKey(0.5, 'snap', { fh: GSP.up, nh: GSP.up }, { sink: 0, ...CLG.stand, R: 0, u: 1, lift: 2 }, 'whoosh'),
+    celebKey(0.75, 'io', { fh: [1, -21, 13.5, 'open'], nh: [1, -21, 13.5, 'open'] }, { lift: 0, sink: 1, ...CLG.wide, hd: -0.15 }, 'thud:0.4'), [0.9, 'io', { sink: 0 }, 'swell:1'],
+    celebKey(1.45, 'io', { fh: [1, -6, 14, 'open'], nh: [1, -6, 14, 'open'] }, { hd: 0 }), celebKey(1.7, 'io', 'rest', {}), [1.9, 'lin', { tw: 1 }], [2.4, 'io', { tw: -1 }], [2.6, 'lin', {}], celebKey(2.9, 'io', { fh: [5, 3, 5.5, 'open'], nh: [5, 3, 5.5, 'open'] }, { sink: 2, ...CLG.bend, R: 0.15, hd: 0, tw: -1 }), [3.2, 'in', { u: 0, sink: 0.8 }, 'thud:0.4'], celebKey(3.6, 'io', 'rest', { sink: 0, R: 0, tw: 1 })] },
   // taunting the stand (road player)
-  crFakeLeap: { tag: ['N', 'taunt'], secs: 4.2, pk: 0.5, cast: 1, front: 0, needs: ['away', 'wallNear'], full: true, run: 1, g: 2.0, wall: true, sl: true, marks: h => [celebWallMark(h, 1)], fx: CR_WAG,
+  crFakeLeap: { tag: ['N', 'taunt'], secs: 4.2, pk: 0.5, cast: 1, needs: ['away', 'wallNear'], full: true, run: 1, g: 2.0, wall: true, sl: true, marks: h => [celebWallMark(h, 1)], fx: CR_WAG,
+    lat: false, views: 'front', best: 'front', means: 'Should I jump in? He crouches at the stand, waves them on, then walks off', peak: { fh: [3, -14, 13, 'open'], nh: [3, -14, 13, 'open'] },
     dx: (t, c) => -1.5 * smooth01((t - 1.3) / 0.8), keys: [
-    [0.15, 'snap', { k: 0.85, R: -0.2, sink: 1.5 }, 'scrape'], [0.5, 'io', { k: 1, R: 0, sink: 0, nh: [10, -14], fh: [-8, -14], v: 1 }, ['swell:0.6', 'jeer:0.6']],
-    [1.2, 'lin', { v: 1 }], [1.3, 'io', { v: 0, tw: -1, nh: [3, 2], fh: [0, 0.5] }], [2.0, 'lin', {}], [2.2, 'io', { tw: 1 }]] },
-  crBowToBoos: { tag: ['N', 'taunt'], secs: 2.0, pk: 0.7, cast: 1, needs: ['away', 'wallNear'], turn: 'wall', keys: [
-    [0.3, 'out', { nh: [12, -10], fh: [-11, -10] }], [0.7, 'io', { R: 0.9, hd: 0.3, k: 0.92, nh: [6, 6], fh: [-2, 6] }, ['swell:0.7', 'jeer:0.7']], [1.2, 'lin', {}],
-    [1.5, 'io', { R: 0, hd: 0, k: 1, nh: [12, -26], fh: [-3, -4], al: 1.15 }], [1.8, 'io', { nh: [3, 2], al: 1 }]] },
-  crWaveBye: { tag: ['N', 'taunt'], secs: 1.6, pk: 0.4, cast: 1, needs: ['away', 'late', 'ahead'], fx: celebWaveFx, keys: [
-    [0.2, 'out', { nh: [8, -31], yaw: 0.4, v: 1, al: 1.2 }], [0.4, 'lin', {}, ['swell:0.6', 'jeer:0.5']], [1.3, 'lin', { v: 1 }], [1.6, 'io', { v: 0 }]] },
-  crScoreboard: { tag: ['N', 'taunt'], secs: 1.4, pk: 0.2, cast: 1, needs: ['away', 'ahead'], keys: [
-    [0.2, 'snap', { nh: [-6, -30], yaw: -0.5, al: 1.2 }, ['swell:0.6', 'jeer:0.5']], [0.7, 'io', { nh: [6, -8], fh: [2, -6], yaw: 0, al: 1 }], [0.85, 'io', { nh: [5, -6] }, 'tap'], [1.0, 'io', { nh: [6, -8] }, 'tap']] },
+    celebKey(0.15, 'snap', { fh: [5, 1, 7, 'open'], nh: [5, 1, 7, 'open'] }, { R: 0.25, sink: 2, ...CLG.bend }, 'scrape'), celebKey(0.5, 'io', { fh: [3, -14, 13, 'open'], nh: [3, -14, 13, 'open'] }, { R: 0, sink: 0.6, ...CLG.wide, v: 1 }, ['swell:0.6', 'jeer:0.6']),
+    [1.2, 'lin', { v: 1 }], celebKey(1.45, 'io', 'rest', { v: 0, sink: 0 }), [1.8, 'io', { tw: -1 }], [2.0, 'lin', {}], [2.2, 'io', { tw: 1 }]] },
+  crBowToBoos: { tag: ['N', 'taunt'], secs: 2.0, pk: 0.7, cast: 1, needs: ['away', 'wallNear'], turn: 'wall', lat: false, views: 'side', best: 'side', touch: ['nh'],
+    means: 'Thank you, thank you: a deep stage bow to the boos', peak: { nh: [5.5, -3, -1, 'flat'], fh: [-6, 2, 7, 'open'] }, keys: [
+    celebKey(0.3, 'out', { fh: [2, -4, 15, 'open'], nh: [2, -4, 15, 'open'] }, { hd: -0.1 }), celebKey(0.7, 'io', { nh: [5.5, -3, -1, 'flat'], fh: [-6, 2, 7, 'open'] }, { R: 0.75, hd: 0.3, ...CLG.stag }, ['swell:0.7', 'jeer:0.7']), [1.2, 'lin', {}],
+    celebKey(1.5, 'io', { nh: [8, -22, 4, 'open'], fh: 'side' }, { R: 0, hd: -0.1, ...CLG.stand }), celebKey(1.64, 'io', {}, { nh: [10, -10, 4, 'open'] }), celebKey(1.8, 'io', 'rest', { hd: 0 })] },
+  crWaveBye: { tag: ['N', 'taunt'], secs: 1.6, pk: 0.4, cast: 1, needs: ['away', 'late', 'ahead'], fx: celebWaveFx, lat: false, views: 'front', best: 'front',
+    means: 'Bye bye: an open hand waving up high at the home fans', peak: { nh: [1.5, -22.5, 10.5, 'open'] }, keys: [
+    celebKey(0.2, 'out', 'wave', { nh: [1.5, -22.5, 10.5, 'open'], yaw: 0.4, v: 1 }), [0.4, 'lin', {}, ['swell:0.6', 'jeer:0.5']], [1.3, 'lin', { v: 1 }], [1.6, 'io', { v: 0 }]] },
+  crScoreboard: { tag: ['N', 'taunt'], secs: 1.4, pk: 0.2, cast: 1, needs: ['away', 'ahead'], lat: false, views: 'front', best: 'front', aim: 'up',
+    means: 'Read it: a finger up at the scoreboard, then a tap on the wrist, game over', peak: { nh: [2, -26, 11, 'point'] }, keys: [
+    celebKey(0.1, 'out', {}, { nh: [2, -8, 14, 'point'] }), celebKey(0.2, 'snap', 'pointUp', { nh: [2, -26, 11, 'point'], yaw: -0.5 }, ['swell:0.6', 'jeer:0.5']), [0.4, 'lin', {}], celebKey(0.55, 'io', {}, { nh: [3, -10, 13, 'point'] }), celebKey(0.7, 'io', { fh: [6, -8, 2, 'fist'], nh: [7, -9.5, 0, 'point'] }, { yaw: 0, hd: 0.2 }),
+    celebKey(0.85, 'io', {}, { nh: [6.5, -8.5, -0.5, 'point'] }, 'tap'), celebKey(1.0, 'io', {}, { nh: [7, -9.5, 0, 'point'] }, 'tap')] },
 });
 // --- cameramen (v0.51): the nearest standing cameraman / photographer on the sidelines (end = only past that end's goal line, any distance: the photo run)
 function celebCamNear(h, range, ezOnly, end) {
@@ -8463,12 +8939,13 @@ function celebFrameProp(q, t) {
   cpLine(x - 0.6, y, x + w + 0.6, y, 340); cpLine(x + w, y - 0.6, x + w, y + 7.6, 346); cpLine(x + w + 0.6, y + 7, x - 0.6, y + 7, 352); cpLine(x, y + 7.6, x, y - 0.6, 358);   // (each side runs a touch past its corner, like a sketch)
   ctx.stroke(); ctx.restore();
 }
-// posing spots in front of a photographer at S: rows across the way (dx, dy) points (unit, toward the field), facing him
+// posing spots a photographer's (dx, dy) way (unit, toward the field) from S: the rows run across the screen (world x) and the back row stands further from
+// the broadcast camera (up the screen), so the group reads as a team photo front-on wherever the photographer is; facing him
 function celebPoseMarks(S, n, dx, dy, back = 2.6) {
-  const px = -dy, py = dx, slots = [[0, 0], [0, 1.15], [0, -1.15], [0, 2.3], [0, -2.3], [0.9, 0.6], [0.9, -0.6], [0.9, 1.8]], out = [];
+  const slots = [[0, 0], [0, 1.15], [0, -1.15], [0, 2.3], [0, -2.3], [0.9, 0.6], [0.9, -0.6], [0.9, 1.8]], out = [];
   for (let i = 0; i < n; i++) {
-    const s = slots[i] || [1.8, (i - 7) * 1.1], r = back + s[0];
-    const x = Math.max(-ENDZONE - 4 * YD, Math.min(FIELD + ENDZONE + 4 * YD, S.x + (dx * r + px * s[1]) * YD)), y = Math.max(Y_MIN - 3 * YD, Math.min(Y_MAX + 3 * YD, S.y + (dy * r + py * s[1]) * YD));
+    const s = slots[i] || [1.8, (i - 7) * 1.1];
+    const x = Math.max(-ENDZONE - 4 * YD, Math.min(FIELD + ENDZONE + 4 * YD, S.x + (dx * back + s[1]) * YD)), y = Math.max(Y_MIN - 3 * YD, Math.min(Y_MAX + 3 * YD, S.y + (dy * back - s[0]) * YD));
     out.push({ x, y, face: Math.abs(S.x - x) > 0.3 * YD ? Math.sign(S.x - x) : 1 });
   }
   return out;
@@ -8498,25 +8975,31 @@ function celebMascot(h) {
     const P = ppl[i]; if (!P || P.k !== SLK.MASCOT) continue;
     const hh = SL.H[i]; if (hh && SL.now - hh.t0 < slHitLen(hh)) return null;
     slWhere(P, SL.W[i], hh, SL.now);
-    return Math.hypot(SL_P.x - h.x, SL_P.y - h.y) < CELEB.mascot.reach * YD ? { i, x: SL_P.x, y: SL_P.y, P } : null;
+    return Math.hypot(SL_P.x - h.x, SL_P.y - h.y) < CELEB.mascot.reach * YD ? { i, x: SL_P.x, y: SL_P.y, f: SL_P.f, P } : null;
   }
   return null;
 }
-function celebMascotMark(h, on) {
+function celebMascotMark(h, on, yd) {   // (on: on its back for a ride: behind it, facing its way, a step nearer the camera; yd: his own distance off it)
   const k = celebMascot(h); if (!k) return { x: h.x, y: h.y, face: h.face };
-  const sd = h.x < k.x ? -1 : 1, d = on ? 0.2 * YD : CELEB.mascot.stand * YD;
+  if (on) return { x: k.x - k.f * CELEB.mascot.ride * YD, y: k.y + (k.y < MID ? 0.3 : -0.3) * YD, face: k.f, ms: k.i };
+  const sd = h.x < k.x ? -1 : 1, d = (yd || CELEB.mascot.stand) * YD;
   return { x: k.x + sd * d, y: k.y + (k.y < MID ? 0.4 : -0.4) * YD, face: -sd, ms: k.i };
 }
 // the mascot's part: one routine record, timed to the hero's own clock (his keys start at t0 + g)
-const celebMascotGo = id => c => { const m = c.marks && c.marks[0]; if (!m || m.ms == null || (ONL.on && ONL.guest) || (rec && rec.replaying)) return; slEvent(m.ms, 1, { id: SLRI[id], t0: SL.now + (c.t0 - clock) + (c.mv.g || 0) }); };
-// his team's bench: the middle of its seats on its sideline -> { x, y, s, d (yd from him) }
+const celebMascotGo = id => c => { const m = c.marks && c.marks[0]; if (!m || m.ms == null || (ONL.on && ONL.guest) || (rec && rec.replaying)) return; slEvent(m.ms, 1, { id: SLRI[id], t0: SL.now + (c.t0 - clock) + (c.cels[0].g || 0) }); };   // (the hero's own g: a long run-up pushes both back)
+// his unit's own bench (offense / defense: each has its own, SIDELINE.benchAt) on his team's sideline -> { x (the middle of its seats), y (the seats' row),
+// s, d (yd from him), seat (x of the empty seat nearest the middle: a man of his unit out on the field, or the middle) }
 function celebBenchAt(h) {
   if (!SL.on || !SL.cast) return null;
-  const s = celebHome(h) ? 0 : 1, ppl = SL.cast.people; let sx = 0, n = 0;
-  for (let i = 3; i < ppl.length; i++) { const P = ppl[i]; if (P && P.s === s && P.k === SLK.BENCH && P.bn >= 0) { sx += P.hx; n++; } }
+  const s = celebHome(h) ? 0 : 1, ppl = SL.cast.people, un = h.team === 'def' ? 2 : 1;
+  let bn = -1, sx = 0, n = 0, yi = -1;
+  for (let i = 3; i < ppl.length; i++) { const P = ppl[i]; if (P && P.s === s && P.k === SLK.BENCH && P.bn >= 0 && P.un === un) { bn = P.bn; break; } }
+  for (let i = 3; i < ppl.length; i++) { const P = ppl[i]; if (P && P.s === s && P.k === SLK.BENCH && P.bn >= 0 && (bn < 0 || P.bn === bn)) { sx += P.hx; n++; yi = i; } }
   if (!n) return null;
-  const x = sx / n, y = s ? Y_MAX + 0.8 * YD : Y_MIN - 0.8 * YD;
-  return { x, y, s, d: Math.hypot(x - h.x, y - h.y) / YD };
+  const x = sx / n; slWhere(ppl[yi], SL.W[yi], SL.H[yi], SL.now); const y = SL_P.y;
+  let seat = x, sd = 1e9;
+  for (let i = 3; i < ppl.length; i++) { const P = ppl[i]; if (!P || P.s !== s || P.k !== SLK.BENCH || P.bn !== bn || P.un !== un || !((SL.U >> (s * 2 + un - 1)) & 1)) continue; const d = Math.abs(P.hx - x); if (d < sd) { sd = d; seat = P.hx; } }
+  return { x, y, s, d: Math.hypot(x - h.x, y - h.y) / YD, seat };
 }
 // bench people he passes on the high-five line: one low five each as he goes by (host)
 function celebBenchFives(c) {
@@ -8531,70 +9014,112 @@ function celebBenchFives(c) {
   }
 }
 const CELEB_SH_W = '#f4f1e6';
+const SB_TOWEL = { nh: [5.4, -18.4, 1.2, 'grip'], fh: [6.7, -18, 2, 'grip'] };   // slBenchSeat: the towel held to his face in both hands
 Object.assign(CELEB_MOVES, {
-  msChestBump: { tag: 'N', secs: 4.4, pk: 0.9, cast: 1, needs: 'mascot', full: true, run: 1, g: 2, sl: true, marks: h => [celebMascotMark(h)], onBegin: celebMascotGo('mascotBump'), keys: [
-    [0.5, 'out', { k: 0.88, sink: 2 }], [0.8, 'snap', { k: 1.08, sink: 0, lift: 7, nh: [8, -20], fh: [-6, -20], R: 0.15 }], [0.9, 'lin', {}, 'foam'], [1.15, 'in', { lift: 0, k: 0.9, sink: 1, R: 0 }, 'boing'],
-    [1.4, 'io', { nh: [9, -22], fh: [-7, -22], k: 1.05, sink: 0 }], [1.9, 'io', { nh: [12, 2], fh: [0, 0.5], R: 0.3, k: 1 }], [2.3, 'lin', {}]] },
-  msHandshake: { tag: 'N', secs: 4.4, pk: 0.35, cast: 1, needs: 'mascot', full: true, run: 1, g: 2, sl: true, marks: h => [celebMascotMark(h)], onBegin: celebMascotGo('mascotShake'),
+  msChestBump: { means: 'Boom: a flying chest bump with the mascot', peak: { nh: [-8.7, 0, 5, 'fist'], fh: [-6.3, -1, 5, 'fist'] }, views: 'side', best: 'side',
+    tag: 'N', secs: 4.4, pk: 0.9, cast: 1, needs: 'mascot', full: true, run: 1, g: 2, sl: true, marks: h => [celebMascotMark(h)], onBegin: celebMascotGo('mascotBump'), keys: [
+    [0.5, 'out', { k: 0.88, sink: 2 }], [0.8, 'snap', { k: 1.05, sink: 0, lift: 7, nh: [-7, 0], ns: 5, fh: [-8, -1], fs: -5, R: -0.1, hd: -0.3 }], [0.9, 'lin', {}, 'foam'], [1.15, 'in', { lift: 0, k: 0.95, sink: 2.5, R: 0, hd: 0, nh: [6, 1], fh: [5, 0] }, 'boing'],
+    [1.4, 'io', { nh: [5.4, -24.5], ns: 5.5, fh: [1.6, -24.5], fs: -5.5, k: 1.05, sink: 0 }], [1.9, 'io', { nh: [12, 2], fh: [6, 1], R: 0.3, k: 1 }], [2.3, 'lin', {}]] },
+  msHandshake: { means: 'Deal: a high slap, then a handshake with the mascot', peak: { nh: [7.3, -22.5, 5, 'open'] }, views: 'side', best: 'side',
+    tag: 'N', secs: 4.4, pk: 0.35, cast: 1, needs: 'mascot', full: true, run: 1, g: 2, sl: true, marks: h => [celebMascotMark(h)], onBegin: celebMascotGo('mascotShake'),
     fx: (q, t) => { if (t > 1.1 && t < 1.6) celebSpinFx(q); }, digit: ['nh', 1, 'arm', 1.9, 2.3], keys: [
-    [0.35, 'snap', { nh: [10, -24], al: 1.15 }, 'slap'], [0.5, 'io', { nh: [6, -6] }], [0.75, 'snap', { nh: [11, 4] }, 'slap'], [0.9, 'io', { nh: [3, 2], al: 1 }], [1.1, 'io', { u: 0 }],
-    [1.6, 'lin', { u: 1 }], [1.9, 'snap', { nh: [14, -12], al: 1.15 }], [2.3, 'lin', {}]] },
-  msGiveBall: { tag: 'N', secs: 3.8, pk: 0.6, cast: 1, needs: ['mascot', 'ball'], full: true, run: 1, g: 2, sl: true, marks: h => [celebMascotMark(h)], onBegin: celebMascotGo('mascotBallUp'),
+    [0.35, 'snap', { nh: [9, -22.5], ns: 5 }, 'slap'], [0.48, 'lin', {}], [0.6, 'io', { nh: [7, -6] }], [0.75, 'snap', { nh: [10, 1] }, 'slap'], [0.9, 'io', { nh: [3, 2] }], [1.1, 'io', { u: 0 }],
+    [1.6, 'lin', { u: 1 }], [1.9, 'snap', { nh: [13.5, -11], ns: 4 }], [2.3, 'lin', {}]] },
+  msGiveBall: { means: 'Here you go: he hands the mascot the game ball', peak: { nh: [10.7, -10, 3.9, 'open'] }, views: 'side', best: 'side',
+    tag: 'N', secs: 3.8, pk: 0.6, cast: 1, needs: ['mascot', 'ball'], full: true, run: 1, g: 2, sl: true, marks: h => [celebMascotMark(h)], onBegin: celebMascotGo('mascotBallUp'),
     ball: t => t < 0.6 ? { hand: 'n', rot: -1.2 } : { hand: 'x' }, keys: [
-    [0.3, 'io', { nh: [12, -10], al: 1.15 }], [0.6, 'lin', {}, 'squeak'], [0.8, 'io', { nh: [3, 2], al: 1 }], [1.0, 'lin', {}, 'squeak'], [1.1, 'io', { nh: [11, -24], al: 1.2 }, 'foam:0.5'],
-    [1.3, 'io', { nh: [11, -22] }, 'squeak'], [1.5, 'io', { nh: [3, 2], al: 1 }]] },
-  msCopy: { tag: ['N', 'dance'], secs: 5.2, pk: 0.9, cast: 1, needs: 'mascot', full: true, run: 1, g: 2, sl: true, marks: h => [celebMascotMark(h)], onBegin: celebMascotGo('mascotCopy'),
-    fx: (q, t, c) => { const D = CELEB_MOVES.dnShimmy; if (t < D.secs && D.fx) D.fx(q, t, c); if (t > 2.6 && t < 2.95) q.yaw = 0.6 * Math.sin(2 * Math.PI * (t - 2.6) / 0.175); },
-    keys: [...CELEB_MOVES.dnShimmy.keys.filter(k => k[0] < CELEB_MOVES.dnShimmy.secs), [CELEB_MOVES.dnShimmy.secs + 0.3, 'io', { ...PZ.rest, v: 0, nh: [5, -2], fh: [-4, -2] }], [3.0, 'lin', {}]] },
-  msPiggyback: { tag: 'A', secs: 4.6, pk: 0.8, cast: 1, needs: ['mascot', 'light'], full: true, run: 1, g: 2, sl: true, marks: h => [celebMascotMark(h, true)], onBegin: celebMascotGo('mascotCarry'),
-    fx: (q, t) => { if (t > 0.8 && t < 2.2) q.lift += Math.abs(Math.sin(t * 12)); }, keys: [
-    [0.3, 'out', { k: 0.88, sink: 2 }], [0.5, 'snap', { lift: 9, ox: -2, sink: 0, k: 1, l0: [-3, 0.6, 1.2], l1: [3, 0.4, 1.2] }], [0.8, 'io', { nh: [6, -32], al: 1.2 }],
-    [1.0, 'lin', {}, 'squeak'], [1.2, 'lin', { tw: 0.2 }], [1.4, 'lin', {}, 'squeak'], [1.6, 'lin', { tw: -1 }], [1.8, 'lin', {}, 'squeak'], [2.0, 'lin', { tw: 0.2 }], [2.2, 'lin', { tw: 1 }],
-    [2.4, 'in', { lift: 0, ox: 0, ...CLG.stand, nh: [3, 2], al: 1, k: 0.9 }, 'thud:0.3'], [2.6, 'io', { k: 1 }]] },
-  msShushMascot: { tag: ['N', 'taunt'], secs: 3.8, pk: 0.3, cast: 1, needs: ['away', 'mascot2'], full: true, run: 1, g: 2, sl: true, marks: h => [celebMascotMark(h)], onBegin: celebMascotGo('mascotSad'),
-    digit: ['nh', 1, -Math.PI / 2, 0.3, 1.5], keys: [[0.3, 'snap', { nh: [14, -20], al: 1.2, R: 0.12 }, 'hush:1'], [1.5, 'lin', {}], [1.8, 'io', { nh: [3, 2], al: 1, R: 0 }]] },
+    [0.3, 'io', { nh: [12, -10] }], [0.6, 'lin', {}, 'squeak'], [0.8, 'io', { nh: [3, 2] }], [1.0, 'lin', {}, 'squeak'], [1.1, 'io', { nh: [9, -22.5], ns: 5 }, 'foam:0.5'],
+    [1.3, 'io', { nh: [9.5, -21], ns: 5 }, 'squeak'], [1.5, 'io', { nh: [3, 2] }]] },
+  // he leads a little arm dance and the mascot copies each move half a second behind him (the mascot's routine mascotCopy, timed off his t0 + g:
+  // its arm pumps at 0.95 / 1.4 / 1.85 and its disco point at 2.3 echo his at 0.35 / 0.8 / 1.25 / 1.7)
+  msCopy: { means: 'Copycat: he dances, the mascot copies him move for move', peak: { nh: [1.5, -27, 5.5, 'point'] }, aim: 'up', views: 'side', best: 'side',
+    tag: ['N', 'dance'], secs: 5.2, pk: 1.9, cast: 1, needs: 'mascot', full: true, run: 1, g: 2, sl: true, marks: h => [celebMascotMark(h, false, 2.2)], onBegin: celebMascotGo('mascotCopy'),   // (room for both to dance)
+    digit: ['nh', 1, 'arm', 1.7, 2.35], keys: [
+    celebKey(0.05, 'io',   { nh: 'side', fh: 'side' }, { ...CLG.wide, sink: 1 }),
+    celebKey(0.35, 'snap', { nh: 'side', fh: 'forwardHigh' }, { sink: 0, R: -0.05, hd: -0.1 }, 'snap:0.5'),        // the far fist pumped up in front...
+    celebKey(0.60, 'io',   { nh: 'side', fh: 'side' }, { sink: 1, R: 0, hd: 0 }),
+    celebKey(0.80, 'snap', { nh: 'forwardHigh', fh: 'side' }, { sink: 0, R: -0.05, hd: -0.1 }, 'snap:0.5'),        // ...the near one...
+    celebKey(1.05, 'io',   { nh: 'side', fh: 'side' }, { sink: 1, R: 0, hd: 0 }),
+    celebKey(1.25, 'snap', { nh: 'side', fh: 'forwardHigh' }, { sink: 0, R: -0.05, hd: -0.1 }, 'snap:0.5'),        // ...the far one again...
+    celebKey(1.50, 'io',   { nh: 'side', fh: 'side' }, { sink: 1, R: 0, hd: 0 }),
+    celebKey(1.60, 'in',   { nh: [9, -14, 5, 'fist'], fh: 'side' }, { sink: 0.5 }),                                         // (the arm swings up in front)
+    celebKey(1.70, 'snap', { nh: [1.5, -27, 5.5, 'point'], fh: 'hip' }, { sink: 0, ew: 0.5, R: -0.1, hd: -0.12, l0: [-4.5, 0.3, 0.1] }, 'snap:0.6'),   // ...and a finger pointed up to the sky over his helmet, held
+    [2.35, 'lin',  {}],
+    celebKey(2.50, 'io',   { nh: [9, -12, 5, 'fist'], fh: 'side' }, { ew: 0, R: 0, hd: 0 }),                         // (down in front)
+    celebKey(2.65, 'io',   'rest', { ew: 0, R: 0, hd: 0, ...CLG.stand }),                                              // then watches the mascot do it back
+  ] },
+  // he jumps up on the crouched mascot's back (mascotCarry: knees bent, hands back under his legs) and rides it side-on, thighs round its waist, one
+  // arm round its shoulders, the other waving over his head, bobbing with its strides; then slides off
+  msPiggyback: { means: 'Giddy up: he rides the mascot piggyback, waving', peak: { nh: [1, -27.5, 5, 'open'], fh: [6, -12, -1, 'grip'] }, views: 'side', best: 'side', air: true,
+    tag: 'A', secs: 4.6, pk: 0.8, cast: 1, needs: ['mascot', 'light'], full: true, run: 1, g: 2, sl: true, marks: h => [celebMascotMark(h, true)], onBegin: celebMascotGo('mascotCarry'),
+    fx: (q, t) => { if (t > 0.8 && t < 2.2) { const b = Math.abs(Math.sin(t * 12)); q.lift += b; q.nh[0] += 2 * Math.sin(t * 9); } }, keys: [   // (bobbing on its strides, the wave going)
+    celebKey(0.3, 'out',  { nh: [5, 1, 5, 'fist'], fh: [5, 1, 5, 'fist'] }, { sink: 4, ...CLG.crouch, R: 0.1 }),                                        // loads up behind it
+    celebKey(0.5, 'snap', { nh: [8, -12, 3, 'grip'], fh: [6, -12, -1, 'grip'] }, { lift: 20, sink: 0, R: 0.15, l0: [-1.5, -1.25, 1.5], l1: [1.5, -1.2, 1.45] }, 'whoosh:0.5'),   // up on its back, arms round its shoulders, thighs round its waist
+    celebKey(0.65, 'io',  { nh: [9, -14, 5, 'open'] }, { R: 0.05 }),
+    celebKey(0.8, 'io',   { nh: [1, -27.5, 5, 'open'] }, { R: 0 }),                                                                                            // the free arm up, waving
+    [1.0, 'lin', {}, 'squeak'], [1.4, 'lin', {}, 'squeak'], [1.8, 'lin', {}, 'squeak'],
+    [2.2, 'lin', {}],
+    celebKey(2.4, 'in',   { nh: [7, 1, 5, 'fist'], fh: [5, 1, 5, 'fist'] }, { lift: 0, R: 0, ...CLG.crouch, sink: 2.5 }, 'thud:0.3'),                   // slides off behind it
+    celebKey(2.6, 'io',   'rest', { sink: 0, ...CLG.stand }),
+  ] },
+  msShushMascot: { means: 'Quiet, mascot: one finger up in front of his mask at the home mascot', peak: 'shush', aim: 'up', views: 'side', best: 'side',
+    tag: ['N', 'taunt'], secs: 3.8, pk: 0.3, cast: 1, needs: ['away', 'mascot2'], full: true, run: 1, g: 2, sl: true, marks: h => [celebMascotMark(h)], onBegin: celebMascotGo('mascotSad'),
+    digit: ['nh', 1, -Math.PI / 2, 0.3, 1.5], keys: [celebKey(0.3, 'snap', { nh: 'mouth' }, { R: 0.12 }, 'hush:1'), [1.5, 'lin', {}], [1.8, 'io', { nh: [3, 2], R: 0 }]] },
   // at his own bench
-  slHighFiveLine: { tag: 'N', secs: 3.8, pk: 0.6, cast: 1, needs: 'bench', full: true, run: 1, g: 1.5, sl: true, onBegin: celebBenchFives,
-    marks: h => { const b = celebBenchAt(h), f = b && b.x > h.x ? 1 : -1; return [b ? { x: b.x - f * 2.5 * YD, y: b.y, face: f } : { x: h.x, y: h.y, face: h.face }]; },
-    dx: t => 5 * Math.min(1, t / 2.0), fx: CM_LEGS, keys: [[0.1, 'out', { v: 1, nh: [12, -10], al: 1.15 }], [0.6, 'lin', {}, 'slap:0.4'], [1.0, 'lin', {}, 'slap:0.4'], [1.4, 'lin', {}, 'slap:0.4'], [1.8, 'lin', {}, 'slap:0.4'], [2.0, 'io', { v: 0, nh: [3, 2], al: 1 }]] },
-  slBenchSeat: { tag: 'N', secs: 4.1, pk: 0.3, cast: 1, needs: 'bench', full: true, run: 1, g: 1.5, sl: true,
-    marks: h => { const b = celebBenchAt(h); return [b ? { x: b.x, y: b.y, face: h.x < b.x ? 1 : -1 } : { x: h.x, y: h.y, face: h.face }]; },
+  // he jogs down his bench on the camera's side of its seats (the field side on the top sideline, the strip behind the seats on the bottom one), his far
+  // hand trailing low back toward the seats for each man to slap as he passes (celebBenchFives), the near arm swinging with his stride
+  slHighFiveLine: { means: 'Team love: low fives down the bench as he jogs past', peak: { fh: [0.5, -1, 13, 'open'] }, views: 'side', best: 'side',
+    tag: 'N', secs: 3.8, pk: 0.6, cast: 1, needs: 'bench', full: true, run: 1, g: 1.5, sl: true, onBegin: celebBenchFives,
+    marks: h => { const b = celebBenchAt(h), f = b && b.x > h.x ? 1 : -1; return [b ? { x: b.x - f * 2.5 * YD, y: b.y + CELEB.bench.lane * YD, face: f } : { x: h.x, y: h.y, face: h.face }]; },
+    dx: t => 5 * Math.min(1, t / 2.0), fx: CM_LEGS, keys: [celebKey(0.1, 'out', { fh: [0.5, -1, 13, 'open'], nh: [4, 1, 5, 'fist'] }, { v: 1, R: 0.08 }), [0.6, 'lin', {}, 'slap:0.4'], [1.0, 'lin', {}, 'slap:0.4'], [1.4, 'lin', {}, 'slap:0.4'], [1.8, 'lin', {}, 'slap:0.4'],
+      celebKey(2.0, 'io', 'rest', { v: 0, R: 0 })] },
+  slBenchSeat: { means: 'Job done: he takes a seat on the bench and towels off', peak: SB_TOWEL, views: 'side', best: 'side',
+    tag: 'N', secs: 4.1, pk: 0.3, cast: 1, needs: 'bench', full: true, run: 1, g: 1.5, sl: true,
+    marks: h => { const b = celebBenchAt(h); return [b ? { x: b.seat, y: b.y, face: h.x < b.seat ? 1 : -1 } : { x: h.x, y: h.y, face: h.face }]; },
     onBegin: c => { const b = celebBenchAt(c.hero); if (!b || (ONL.on && ONL.guest)) return; const ppl = SL.cast.people; let bi = -1, bd = 1e9;
       for (let i = 3; i < ppl.length; i++) { const P = ppl[i]; if (P && P.k === SLK.WATER && P.s === b.s) { const d = Math.abs(P.hx - b.x); if (d < bd) { bd = d; bi = i; } } }
       if (bi >= 0) slEvent(bi, 1, { id: SLRI.serve, t0: SL.now + (c.t0 - clock) + 1.5 + 0.3 }); },
     props: (q, t) => { if (t < 0.5 || t > 1.8) return; ctx.fillStyle = CELEB_SH_W; ctx.fillRect(q.nh[0] - 3, q.nh[1] - 2, 6, 7); },   // (the towel)
-    keys: [[0.3, 'io', { sink: 7, R: -0.05, l0: [-3.5, -0.2, 0.9], l1: [3.5, -0.3, 0.9] }], [0.6, 'io', { nh: [6, -18], fh: [-2, -18] }], [1.0, 'io', { nh: [4, -22] }], [1.4, 'io', { nh: [6, -18] }],
-      [1.8, 'io', { nh: [3, 2], fh: [0, 0.5] }], [2.3, 'lin', {}]] },
+    keys: [[0.3, 'io', { sink: 5.5, R: -0.05, l0: [-3.5, -1.5, 1.5], l1: [3.5, -1.5, 1.5] }],   /* sat down: thighs level, shins straight down */ [0.6, 'io', { nh: [6, -18], fh: [6, -18], fs: -2 }], [1.0, 'io', { nh: [4, -22] }], [1.4, 'io', { nh: [6, -18] }],
+      [1.8, 'io', { nh: [5.4, 1], ns: 4, fh: [2.6, 1], fs: -4 }], [2.3, 'lin', {}]] },   // (the towel down: hands on his thighs)
 });
 Object.assign(CELEB_MOVES, {
   cmSignLens: { tag: 'A', secs: 5.7, pk: 1.6, cast: 1, needs: 'cam', full: true, run: 1, g: 2.5, sl: true, marks: h => [celebCamMark(h)], onBegin: celebCamBegin, zoomIn: [0.3, 2.4], after: celebAutograph,
+    views: 'side', best: 'side', means: 'An autograph for the folks at home: he signs the lens', peak: { nh: [13, -14, 4, 'grip'] },
     dx: t => -0.6 * smooth01((t - 1.9) / 0.5), fx: (q, t) => { if (q.v) { q.nh[0] += 2 * Math.sin(t * 2 * Math.PI * 6) * q.v; q.nh[1] += 1.5 * Math.cos(t * 2 * Math.PI * 6) * q.v; } }, keys: [
-    [0.3, 'out', { R: 0.2, k: 0.97, nh: [14, -14], al: 1.15 }], [0.5, 'lin', { v: 1 }, 'marker'], [1.0, 'lin', { v: 1 }, 'marker'], [1.5, 'io', { v: 0 }], [1.6, 'snap', { nh: [16, -14] }, 'tap'],
-    [1.9, 'io', { nh: [13, -16], R: 0.05 }], [2.4, 'io', { R: -0.05, nh: [3, 2], k: 1, al: 1 }], [3.1, 'lin', {}]] },
-  cmFlex: { tag: 'S', secs: 4.5, pk: 0.8, cast: 1, needs: 'cam', full: true, run: 1, g: 2.5, sl: true, marks: h => [celebCamMark(h)], onBegin: celebCamBegin, keys: [
-    [0.3, 'out', { k: 0.86, sink: 2, nh: [5, 0], fh: [-3, 0] }], [0.8, 'snap', { k: 1.06, sink: 0, nh: [9, -22], fh: [-7, -22] }, ['flash', 'slflash:3']],
-    [1.2, 'io', { tw: 0.3, nh: [8, -23], fh: [3, -8], k: 1.02 }, 'flash'], [1.6, 'io', { hd: 0.15, yaw: 0.4 }], [1.85, 'io', { tw: 1, hd: 0, yaw: 0 }]] },
+    celebKey(0.3, 'out', {}, { nh: [13, -14, 4, 'grip'], R: 0.2, ...CLG.stag }), [0.5, 'lin', { v: 1 }, 'marker'], [1.0, 'lin', { v: 1 }, 'marker'], [1.5, 'io', { v: 0 }], celebKey(1.6, 'snap', {}, { nh: [14, -14, 4, 'grip'] }, 'tap'),
+    celebKey(1.9, 'io', {}, { nh: [12, -16, 4, 'grip'], R: 0.05 }), celebKey(2.4, 'io', 'rest', { R: -0.05 }), [3.1, 'lin', {}]] },
+  cmFlex: { tag: 'S', secs: 4.5, pk: 0.8, cast: 1, needs: 'cam', full: true, run: 1, g: 2.5, sl: true, marks: h => [celebCamMark(h)], onBegin: celebCamBegin,
+    views: 'front', best: 'front', means: 'Look at these: a double biceps flex right into the lens', peak: 'flexDouble', keys: [
+    celebKey(0.3, 'out', { fh: [5, 2, 6.5, 'fist'], nh: [5, 2, 6.5, 'fist'] }, { sink: 2, ...CLG.bend, R: 0.15 }), celebKey(0.8, 'snap', 'flexDouble', { sink: 0 }, ['flash', 'slflash:3']),
+    celebKey(1.2, 'io', 'flexDouble', { sink: 0.6, R: -0.12 }, 'flash'), [1.6, 'io', { hd: 0.15, yaw: 0.4, sink: 0 }], [1.85, 'io', { hd: 0, yaw: 0 }]] },
   cmShout: { tag: 'N', secs: 4.9, pk: 1.4, cast: 1, needs: 'cam', full: true, run: 1, g: 2.5, sl: true, marks: h => [celebCamMark(h, 1.4)], onBegin: c => { celebCamBegin(c); celebCamStep(c, 1.4); }, zoomIn: [1.0, 2.2],
+    views: 'side', best: 'side', means: 'Aaah! Hands cupped round his mask, screaming right into the lens', peak: { fh: [8, -16, 2.5, 'open'], nh: [8, -16, 2.5, 'open'] },
     dx: t => 1.4 * smooth01(t / 1.2), props: (q, t) => { if (t > 1.4 && t < 2.1) celebShoutProp(q, t - 1.2); },
     fx: (q, t) => { if (q.v) grpLegs(q, t); if (q.u) { const s = Math.sin(t * 58) * q.u; q.nh[0] += 0.5 * s; q.fh[0] -= 0.5 * s; } }, keys: [
-    [0.15, 'out', { v: 1, nh: [10, -2], fh: [-8, -2] }], [1.2, 'lin', { v: 1 }], [1.4, 'snap', { v: 0, u: 1, R: 0.3, hd: -0.1, k: 1.04, nh: [8, -12], fh: [-4, -12] }, 'scream:0.7'],
-    [2.0, 'lin', { u: 1 }], [2.3, 'io', { u: 0, R: 0, hd: 0, k: 1 }]] },
+    celebKey(0.15, 'out', 'rest', { v: 1 }), [1.2, 'lin', { v: 1 }], celebKey(1.3, 'out', { fh: [8, -8, 3, 'open'], nh: [8, -8, 3, 'open'] }, { v: 0, R: 0.15 }),
+    celebKey(1.4, 'snap', { fh: [8, -16, 2.5, 'open'], nh: [8, -16, 2.5, 'open'] }, { u: 1, R: 0.3, hd: -0.1, ...CLG.stag }, 'scream:0.7'),
+    [2.0, 'lin', { u: 1 }], celebKey(2.15, 'io', { fh: [8, -8, 3, 'open'], nh: [8, -8, 3, 'open'] }, { u: 0, R: 0.1 }), celebKey(2.4, 'io', 'rest', { R: 0, hd: 0 })] },
   cmLensTap: { tag: 'A', secs: 3.9, pk: 0.25, cast: 1, needs: 'cam', full: true, run: 1, g: 2.5, sl: true, marks: h => [celebCamMark(h)], onBegin: celebCamBegin,
+    views: 'side', best: 'side', means: 'Knock knock, anybody in there? He raps on the lens', peak: { nh: [14, -14, 4, 'fist'] },
     dx: t => -1.2 * smooth01((t - 0.9) / 0.5), fx: CM_LEGS, keys: [
-    [0.25, 'snap', { nh: [15, -14], al: 1.15 }, 'tap'], [0.4, 'io', { nh: [13, -14] }], [0.55, 'snap', { nh: [15, -14] }, 'tap'], [0.7, 'io', { nh: [13, -14], yaw: 0.3 }],
-    [0.9, 'io', { yaw: 0, nh: [3, 2], al: 1, v: 1 }], [1.3, 'lin', { v: 1 }], [1.4, 'io', { v: 0 }]] },
+    celebKey(0.25, 'snap', {}, { nh: [14, -14, 4, 'fist'], R: 0.12, ...CLG.stag }, 'tap'), celebKey(0.4, 'io', {}, { nh: [12, -14, 4, 'fist'] }), celebKey(0.55, 'snap', {}, { nh: [14, -14, 4, 'fist'] }, 'tap'),
+    celebKey(0.7, 'io', {}, { nh: [12, -14, 4, 'fist'], yaw: 0.3 }), celebKey(0.9, 'io', 'rest', { yaw: 0, R: 0, v: 1 }), [1.3, 'lin', { v: 1 }], [1.4, 'io', { v: 0 }]] },
   cmSlideIn: { tag: 'A', secs: 4.7, pk: 1.2, cast: 1, needs: 'cam', full: true, run: 1, g: 2.5, sl: true, marks: h => [celebCamMark(h, 1.5)], onBegin: celebCamBegin,
+    views: 'side', best: 'side', means: 'Here I am: he slides in on his knees, arms spread for the camera', peak: { nh: [10, -15, 5, 'open'], fh: [-8, -15, 6, 'open'] },
     dx: t => 1.5 * (1 - Math.pow(1 - Math.min(1, t / 0.5), 2)), after: (p, q) => celebSlideAfter(p, { t: q.t + 0.45 }), keys: [
-    [0.1, 'snap', { ...CLG.kneel, sink: 6, R: -0.2, nh: [12, -12], fh: [-11, -12], al: 1.1 }, 'scrape:1.2'], [0.6, 'io', { R: -0.1 }], [1.2, 'lin', {}, ['flash', 'slflash:3']], [1.5, 'lin', {}, 'flash'],
-    [1.8, 'io', { ...CLG.stand, sink: 0, R: 0, nh: [3, 2], fh: [0, 0.5], al: 1 }]] },
-  cmDirector: { tag: 'N', secs: 2.8, pk: 0.9, cast: 2, needs: null, sl: true, marks: h => [{ x: h.x, y: h.y, face: h.face }, { x: h.x + h.face * 2.5 * YD, y: h.y, face: -h.face }], roles: [
-    { props: celebFrameProp, keys: [[0.3, 'out', { nh: [10, -16], fh: [8, -16] }], [0.9, 'lin', {}, 'shutter'], [1.6, 'lin', {}, 'shutter'], [2.4, 'io', { nh: [3, 2], fh: [0, 0.5] }]] },
-    { g: 0.6, keys: [[0.0, 'lin', {}], [0.25, 'snap', { ...PZ.flex }], [0.9, 'lin', {}], [1.0, 'snap', { ...PZ.rest, ...PZ.cross }], [1.7, 'lin', {}], [2.0, 'io', { ...PZ.rest }]] }] },
+    celebKey(0.1, 'snap', { nh: [10, -15, 5, 'open'], fh: [-8, -15, 6, 'open'] }, { ...CLG.kneel, sink: 6, R: -0.2 }, 'scrape:1.2'), [0.6, 'io', { R: -0.1 }], [1.2, 'lin', {}, ['flash', 'slflash:3']], [1.5, 'lin', {}, 'flash'],
+    celebKey(1.8, 'io', 'rest', { sink: 0, R: 0 })] },
+  cmDirector: { tag: 'N', secs: 2.8, pk: 0.9, cast: 2, needs: null, sl: true, marks: h => [{ x: h.x, y: h.y, face: h.face }, { x: h.x + h.face * 2.5 * YD, y: h.y, face: -h.face }],
+    views: 'side', best: 'side', means: 'And... action! He frames his teammate\'s pose between his hands', peak: { fh: [8.5, -14.5, 2.5, 'flat'], nh: [9, -17, 2.5, 'flat'] }, roles: [
+    { props: celebFrameProp, keys: [celebKey(0.3, 'out', { fh: [8.5, -14.5, 2.5, 'flat'], nh: [9, -17, 2.5, 'flat'] }, { R: 0.05, ...CLG.stag }), [0.9, 'lin', {}, 'shutter'], [1.6, 'lin', {}, 'shutter'], celebKey(2.4, 'io', 'rest', { R: 0 })] },
+    { g: 0.6, keys: [[0.0, 'lin', {}], celebKey(0.25, 'snap', { fh: [6, -3, 3, 'fist'], nh: [6, -3, 3, 'fist'] }, { ew: 1, R: 0.12, sink: 1, ...CLG.wide, hd: 0.1 }), [0.9, 'lin', {}],
+      celebKey(1.0, 'snap', 'crossedArms', { R: 0, sink: 0, ew: 0, hd: -0.05 }), [1.7, 'lin', {}], celebKey(2.0, 'io', 'rest', { hd: 0 })] }] },
   // the group pose at a camera (seeded): two rows, the front kneeling, two shots
-  cmGroupPose: grpBase([3, 6], { front: 0, needs: 'cam', full: true, sl: true, reach: 8, prep: (h, m) => { const k = celebCamNear(h, CELEB.cam.reach); if (!k) return 0; const S = { x: k.x, y: k.y, i: k.i };
+  cmGroupPose: grpBase([3, 6], { lat: false, views: 'front', best: 'front', means: 'Group pose for the camera: two rows of teammates pose, the hero holds the ball out to the lens', peak: { nh: [10, -8, 6, 'grip'] }, needs: 'cam', full: true, sl: true, reach: 8, prep: (h, m) => { const k = celebCamNear(h, CELEB.cam.reach); if (!k) return 0; const S = { x: k.x, y: k.y, i: k.i };
       if (k.P.ez) { S.dx = -k.P.ez; S.dy = 0; } else { S.dx = 0; S.dy = k.y < MID ? 1 : -1; } return celebPhotoPrep(h, m, S); }, onBegin: c => celebPhotoBegin(c, 0.45), gen: G => celebPoseGen(G, false) }),
   // the defense's photo run after a takeaway: the nearer end zone's photographer, everyone sprints there, two shots, a jump and away (seeded)
-  dgPhotoRun: grpBase([3, 7], { front: 0, needs: ['d6', 'photoNear'], full: true, sl: true, reach: 10, cpuMax: CELEB.cam.cpuMax, prep: (h, m) => celebPhotoPrep(h, m, celebPhotoSpot(h)), onBegin: c => celebPhotoBegin(c, 0.45), gen: G => celebPoseGen(G, true) }),
+  dgPhotoRun: grpBase([3, 7], { lat: false, views: 'front', best: 'front', means: 'The photo run: the whole defense sprints to the photographer and poses round the ball', peak: { nh: [10, -8, 6, 'grip'] }, needs: ['d6', 'photoNear'], full: true, sl: true, reach: 10, cpuMax: CELEB.cam.cpuMax, prep: (h, m) => celebPhotoPrep(h, m, celebPhotoSpot(h)), onBegin: c => celebPhotoBegin(c, 0.45), gen: G => celebPoseGen(G, true) }),
 });
 // the cameraman takes a step back as the hero leans in (cmShout): one round-trip walk record
 function celebCamStep(c, at) {
@@ -8614,21 +9139,23 @@ function celebPhotoBegin(c, at) {
 }
 // the posing group (cmGroupPose / dgPhotoRun): everyone sprints in (run, planned G.r s), slot 1 = each man's pose + a shot, slot 2 = a new pose + a shot,
 // then a jump and they jog away. The hero holds the ball out at the lens; front-row mates kneel in a big group.
+const GP_FRONT = { flex: GK('flexDouble'), cross: GZ.cross, point: GK('pointFwd', { nh: [10, -9, 8, 'point'] }), sky: GK('pointUp', { nh: [1.5, -26, 8, 'point'] }), shoulder: GK({ nh: [1, -12, 9.5, 'open'], fh: 'hip' }, { ew: 0.6 }) };
+const GP_BALL = celebKey(0, 'io', { nh: [12, -9, 1, 'grip'], fh: [11, -8, -1, 'grip'] })[2];   // (the group photo's hero: the ball held out toward the camera in both hands, in front of his chest)
 function celebPoseGen(G, run) {
   const B = grpB(G, Math.max(0.6, G.r || 1.2)), M = B.mates, poses = ['flex', 'cross', 'point', 'sky', 'shoulder'], kneel = G.n > 4;
-  const pz = (i, nm) => nm === 'shoulder' ? { ...PZ.rest, nh: [9, -14], fh: [-2, 0] } : { ...PZ.rest, ...PZ[nm] };
-  B.k(0, 0.3, 'out', { ...PZ.rest, nh: [13, -14], al: 1.15, k: 1.03 });   // the ball out at the lens
+  const PF = GP_FRONT, pz = (i, nm) => ({ ...GZ.rest, ...PF[nm] });   // (front-on poses: the group faces the broadcast camera)
+  B.k(0, 0.3, 'out', { ...GZ.rest, nh: [10, -8, 6, 'grip'] });   // the ball held out toward the lens, below his chin
   let t = 0.3;
   for (let s = 0; s < 2; s++) {
-    M.forEach((i, j) => { const nm = B.pick(poses); B.k(i, t, 'snap', { ...pz(i, nm), ...(kneel && i <= 4 ? { ...CLG.kneel, sink: 6 } : null) }, j ? null : 'whoosh:0.3'); });
+    M.forEach((i, j) => { const nm = B.pick(poses); B.k(i, t, 'snap', { ...pz(i, nm), ...(kneel && i <= 4 ? { ...CLG.kneel, sink: 6 } : null), ...(i === 0 ? GP_BALL : null) }, j ? null : 'whoosh:0.3'); });   // (the hero always holds the ball out to the lens)
     B.k(0, t + 0.3, 'lin', {}, ['shutter', 'flash', 'slflash:4']); B.hold(t + 0.75, M); t += 0.9;
   }
-  B.all(t + 0.15, 'out', PZ.crouch); B.all(t + 0.35, 'snap', PZ.jump, 'whoosh'); B.all(t + 0.6, 'in', PZ.land, 'stomp:0.5'); B.all(t + 0.75, 'io', PZ.rest);
+  B.all(t + 0.15, 'out', GZ.crouch); B.all(t + 0.35, 'snap', GZ.jump, 'whoosh'); B.all(t + 0.6, 'in', GZ.land, 'stomp:0.5'); B.all(t + 0.75, 'io', GZ.rest);
   M.forEach(i => B.mv(i, t + 0.75, t + 1.3, 0, (i % 2 ? 1 : -1) * 1.6));
   const V = grpDone(B, t + 1.3, { pk: 0.6, noLate: true, flavor: false });
   V.roles.forEach(R => { R.run = 1; });
   V.roles[0].ball = () => ({ hand: 'n', rot: -1.2 });
-  if (run) V.roles[0].runNh = [6, -30];
+  if (run) V.roles[0].runNh = [4, -24];
   V.marks = h => { const S = CELEB_PS || { x: h.x + h.face * 4 * YD, y: h.y, dx: -h.face, dy: 0, i: -1 }, out = celebPoseMarks(S, G.n, S.dx, S.dy); out.spot = S; return out; };
   return V;
 }
@@ -8657,6 +9184,14 @@ function rdNapBall(t) {
   const u = Math.min(1, (t - 0.25) / 0.2);
   return { x: 4 + (-17 - 4) * u, y: 1, h: 16 * (1 - u * u), rot: -1.2 + 1.2 * u };
 }
+// the count: the ball dropped at his feet as his near hand comes up to count (a short bounce, then it lies there)
+function rdCountBall(t, q, mv, c) {
+  if (t < 0.12) return { hand: 'n', rot: -1.2 };
+  const h0 = celebAt(mv, 0.12, c).nh, x0 = h0[0], y0 = Math.max(0, 14 - h0[1]), u = Math.min(1, (t - 0.12) / 0.22), xe = 9;
+  if (u < 1) return { x: x0 + (xe - x0) * u, y: 1, h: y0 * (1 - u * u), rot: -1.2 + 1.2 * u };
+  const v = Math.min(1, (t - 0.34) / 0.2);
+  return { x: xe + 1.5 * v, y: 1, h: 3 * v * (1 - v), rot: 0.3 * v };
+}
 // Z Z Z drifting up off his head (pencil, world space)
 function rdNapZ(p, q) {
   const t = q.t; if (t < 0.7 || t > 2.1) return;
@@ -8675,24 +9210,47 @@ function rdFlinchers(c) {
   d.cel = x.cels[0];
   celebLive.push(Object.assign(x, { ev: 'rx', dur: CELEB_MOVES.rxFlinch.secs + 0.4, side: true, rx: true, hy: 0 }));
 }
-const RD_WAVE = (q, t) => { if (q.v) { const w = Math.sin(2 * Math.PI * 3 * t) * q.v; q.nh[0] += 3 * w; q.fh[0] += 3 * w; grpLegs(q, -t); } };
+const RD_WAVE = (q, t) => { if (q.v) { const w = Math.sin(2 * Math.PI * 3 * t) * q.v; q.nf += 2 * w; q.ff += 2 * w; q.nh[1] -= 1.5 * w; q.fh[1] -= 1.5 * w; grpLegs(q, -t); } };   // (the shooing flick: both hands out and up in time, the backpedal's legs)
 Object.assign(CELEB_MOVES, {
-  rxFlinch: { tag: 'R', secs: 0.8, cast: 1, needs: null, keys: [[0.1, 'snap', { k: 0.93, R: -0.1 }], [0.25, 'io', { k: 1, R: 0 }], [0.43, 'snap', { k: 0.93, R: -0.1 }], [0.6, 'io', { k: 1, R: 0 }]] },
-  rdTwoPump: { tag: ['N', 'taunt'], secs: 1.6, pk: 1.15, cast: 1, needs: 'ball', ball: rdSpikeBall, onBegin: rdFlinchers, keys: [
-    [0.25, 'snap', { nh: [5, -33], k: 1.05, al: 1.2 }], [0.42, 'snap', { nh: [9, -2], k: 0.9 }, 'whoosh'], [0.58, 'io', { nh: [5, -33], k: 1.05 }], [0.75, 'snap', { nh: [9, -2], k: 0.9 }, 'whoosh'],
-    [0.92, 'io', { nh: [5, -33], k: 1.05, yaw: 0.5 }], [1.04, 'lin', {}], [1.15, 'snap', { nh: [10, 4], k: 0.92, R: 0.2, yaw: 0 }, 'thud'], [1.4, 'io', { R: 0, k: 1, nh: [3, 2], al: 1 }]] },
-  rdStandOver: { tag: ['N', 'taunt'], secs: 1.8, pk: 0.8, cast: 1, needs: 'down', turn: 'tgt', dx: (t, c) => ((c && c.dist) || 1.2) * (smooth01((t - 0.1) / 0.4) - 0.7 * smooth01((t - 1.4) / 0.35)), keys: [
-    [0.5, 'io', { ...CLG.wide, hd: 0.3, nh: [3, 3], fh: [0, 2] }], [0.8, 'io', { hd: 0.42 }], [0.95, 'io', { hd: 0.3 }], [1.15, 'io', { hd: 0.42 }], [1.3, 'io', { hd: 0.3 }], [1.5, 'io', { ...CLG.stand, hd: 0 }]] },
-  rdBallSpinAt: { tag: ['N', 'taunt'], secs: 1.6, pk: 0.4, cast: 1, needs: ['foe', 'ball'], turn: 'tgt', ball: rdSpinAtBall, keys: [
-    [0.2, 'out', { nh: [6, 4], R: 0.25, k: 0.94 }], [0.35, 'snap', { nh: [13, 6], R: 0.3 }, 'whoosh:0.3'], [0.6, 'io', { R: 0, k: 1, nh: [3, 2] }], [0.9, 'io', { nh: [9, -6], fh: [-7, -6], k: 1.02 }], [1.3, 'io', { nh: [3, 2], fh: [0, 0.5], k: 1 }]] },
-  rdFakeShake: { tag: ['N', 'taunt'], secs: 1.8, pk: 0.9, cast: 1, needs: 'foe', turn: 'tgt', keys: [
-    [0.3, 'io', { nh: [13, -8], al: 1.15 }], [0.75, 'lin', {}], [0.9, 'snap', { nh: [3, -27], al: 1 }, 'whoosh:0.3'], [1.1, 'io', { nh: [1, -28] }], [1.3, 'io', { nh: [3, -27] }], [1.6, 'io', { nh: [3, 2] }]] },
-  rdNap: { tag: ['N', 'taunt'], secs: 2.6, pk: 0.45, cast: 1, needs: null, ball: rdNapBall, after: rdNapZ, keys: [
-    [0.15, 'out', { k: 0.9, sink: 2 }], [0.45, 'io', { ...PZ.back }, 'thud:0.4'], [2.0, 'lin', {}], [2.3, 'snap', { ...PZ.rest }, 'whoosh:0.3']] },
-  rdWaveOff: { tag: ['N', 'taunt'], secs: 1.4, pk: 0.3, cast: 1, needs: null, fx: RD_WAVE, dx: t => -1 * smooth01(t / 1.2), keys: [
-    [0.2, 'out', { nh: [12, -6], fh: [9, -6], v: 1 }], [1.1, 'lin', { v: 1 }], [1.4, 'io', { v: 0 }]] },
-  rdCountSteps: { tag: ['N', 'taunt'], secs: 1.6, pk: 0.4, cast: 1, needs: ['foe', 'ball'], turn: 'tgt', digit: [['fh', 1, -Math.PI / 2, 0.4, 0.7], ['fh', 2, -Math.PI / 2, 0.7, 1.0], ['fh', 3, -Math.PI / 2, 1.0, 1.45]],
-    ball: () => ({ hand: 'n', rot: -1.2 }), keys: [[0.2, 'io', { nh: [13, -10], fh: [6, -16], al: 1.15 }], [1.4, 'lin', {}]] },
+  rxFlinch: { tag: 'R', secs: 0.8, cast: 1, needs: null, means: 'whoa: he bit on the fake', peak: { fh: [6, -11, 3, 'open'], nh: [6, -11, 3, 'open'] }, views: 'side', best: 'side', keys: [   // hands jump up to guard, shoulders hunch, a jerk back at each pump
+    celebKey(0.10, 'snap', { fh: [6, -11, 3, 'open'], nh: [6, -11, 3, 'open'], R: -0.12, hd: 0.15, sink: 0.8, k: 0.96 }), celebKey(0.25, 'io', { fh: [5, -8.5, 3.5, 'open'], nh: [5, -8.5, 3.5, 'open'], R: -0.03, hd: 0.05, sink: 0.3, k: 1 }),
+    celebKey(0.43, 'snap', { fh: [6, -11, 3, 'open'], nh: [6, -11, 3, 'open'], R: -0.12, hd: 0.15, sink: 0.8, k: 0.96 }), celebKey(0.60, 'io', { fh: [5, -8.5, 3.5, 'open'], nh: [5, -8.5, 3.5, 'open'], R: -0.03, hd: 0.05, sink: 0.3, k: 1 }),
+    celebKey(0.80, 'io', 'rest', { R: 0, hd: 0, sink: 0 })] },
+  rdTwoPump: { tag: ['N', 'taunt'], secs: 1.6, pk: 1.15, cast: 1, needs: 'ball', ball: rdSpikeBall, onBegin: rdFlinchers,
+    means: 'made you flinch: two pump fakes overhead, then the spike', peak: { nh: [9, 1, 4, 'open'] }, views: 'side', best: 'side', keys: [
+    celebKey(0.12, 'in', { nh: [5, -12, 7, 'grip'] }),
+    celebKey(0.25, 'snap', { nh: [-3, -23, 5.5, 'grip'], fh: [4, -4, 7, 'open'], k: 1.04 }), celebKey(0.42, 'snap', { nh: [10, -5, 4.5, 'grip'], k: 0.96, sink: 0.8, R: 0.1 }, 'whoosh'),
+    celebKey(0.58, 'io', { nh: [-3, -23, 5.5, 'grip'], k: 1.04, sink: 0, R: 0 }), celebKey(0.75, 'snap', { nh: [10, -5, 4.5, 'grip'], k: 0.96, sink: 0.8, R: 0.1 }, 'whoosh'),
+    celebKey(0.92, 'io', { nh: [-4, -22.5, 5.5, 'grip'], k: 1.04, sink: 0, R: -0.05, yaw: 0.5 }), celebKey(1.04, 'lin', {}),
+    celebKey(1.15, 'snap', { nh: [9, 1, 4, 'open'], k: 0.95, sink: 1.5, legs: 'bend', R: 0.22, yaw: 0 }, 'thud'), celebKey(1.4, 'io', { R: 0, k: 1, sink: 0, legs: 'stand', nh: 'side', fh: 'side' })] },
+  rdStandOver: { tag: ['N', 'taunt'], secs: 1.8, pk: 0.8, cast: 1, needs: 'down', turn: 'tgt', dx: (t, c) => ((c && c.dist) || 1.2) * (smooth01((t - 0.1) / 0.4) - 0.7 * smooth01((t - 1.4) / 0.35)),
+    means: 'look at you down there: standing over him, fists on the hips, staring down', peak: { fh: [-3, -1.5, 7.5, 'fist'], nh: [-3, -1.5, 7.5, 'fist'] }, views: 'side', best: 'side', touch: ['fh', 'nh'], keys: [
+    celebKey(0.5, 'io', 'handsHips', { fh: [-3, -1.5, 7.5, 'fist'], nh: [-3, -1.5, 7.5, 'fist'], ew: 1, hd: 0.3, R: 0.04 }), celebKey(0.8, 'io', { hd: 0.42 }), celebKey(0.95, 'io', { hd: 0.3 }), celebKey(1.15, 'io', { hd: 0.42 }), celebKey(1.3, 'io', { hd: 0.3 }),
+    celebKey(1.5, 'io', 'rest', { hd: 0, R: 0, ew: 0 })] },
+  rdBallSpinAt: { tag: ['N', 'taunt'], secs: 1.6, pk: 0.4, cast: 1, needs: ['foe', 'ball'], turn: 'tgt', ball: rdSpinAtBall,
+    means: 'here, you want it: the ball set spinning at his feet, then arms out', peak: { nh: [11, 0, 4, 'open'] }, views: 'side', best: 'side', keys: [
+    celebKey(0.2, 'out', { nh: [6, 2, 4, 'grip'], R: 0.25, sink: 1, legs: 'bend' }), celebKey(0.35, 'snap', { nh: [11, 0, 4, 'open'], R: 0.3 }, 'whoosh:0.3'),   // a low flick of the wrist toward his feet
+    celebKey(0.6, 'io', { R: 0, sink: 0, legs: 'stand', nh: [11, 0, 4, 'open'] }), celebKey(0.9, 'io', { nh: [5, -5, 10, 'open'], fh: [5, -5, 10, 'open'], k: 1.02 }),   // and arms out, palms up: go on then
+    celebKey(1.3, 'io', 'rest', { k: 1 })] },
+  rdFakeShake: { tag: ['N', 'taunt'], secs: 1.8, pk: 0.9, cast: 1, needs: 'foe', turn: 'tgt',
+    means: 'too slow: a handshake offered, pulled away, and a hand smoothed over the helmet', peak: { nh: [-2, -23, 7, 'open'] }, views: 'side', best: 'side', keys: [
+    celebKey(0.3, 'io', { nh: [13, -6, 3, 'open'], R: 0.06 }), celebKey(0.75, 'lin', {}),                                // the hand out for a shake
+    celebKey(0.9, 'snap', { nh: [-2, -23, 7, 'open'], R: -0.06, hd: -0.1 }, 'whoosh:0.3'),                           // whipped up and back over his shoulder: too slow
+    celebKey(1.1, 'io', { nh: [1, -25, 4, 'flat'] }), celebKey(1.3, 'io', { nh: [-4, -23.5, 4.5, 'flat'] }), celebKey(1.45, 'io', { nh: [-4, -6, 8, 'open'] }),              // and run back over the top of his helmet
+    celebKey(1.6, 'io', 'rest', { R: 0, hd: 0 })] },
+  rdNap: { tag: ['N', 'taunt'], secs: 2.6, pk: 0.45, cast: 1, needs: null, ball: rdNapBall, after: rdNapZ, ground: true,
+    means: 'this is boring: lies down on his back, hands behind his head, for a nap', peak: { fh: 'behindHead', nh: 'behindHead' }, views: 'side', best: 'side', keys: [
+    celebKey(0.07, 'in', { nh: [-1, -12, 12, 'open'], fh: [-1, -12, 12, 'open'] }), celebKey(0.17, 'out', { sink: 2, legs: 'bend', R: 0.1, ew: 1, nh: 'behindHead', fh: 'behindHead' }), celebKey(0.45, 'io', { ...PZ.back, k: 1, fh: 'behindHead', nh: 'behindHead', ew: 1, l0: [-3, -0.15, 0.1], l1: [3, -1.1, 1.6] }, 'thud:0.4'),   // flat on his back, hands laced behind his head, one knee up
+    celebKey(2.0, 'lin', {}), celebKey(2.3, 'snap', { rot: 0, sink: 0, R: 0, hd: 0, legs: 'stand' }, 'whoosh:0.3'),   // springs up, hands still behind his head
+    celebKey(2.42, 'io', { nh: [-6, -14, 3, 'open'], fh: [-6, -14, 3, 'open'], ew: 0.5 }), celebKey(2.56, 'io', { nh: 'side', fh: 'side' })] },
+  rdWaveOff: { tag: ['N', 'taunt'], secs: 1.4, pk: 0.3, cast: 1, needs: null, fx: RD_WAVE, dx: t => -1 * smooth01(t / 1.2),
+    means: 'get out of here: backing away, both hands flicking him off', peak: { nh: [10, -7, 4, 'flat'], fh: [10, -7, 4, 'flat'] }, views: 'side', best: 'side', keys: [
+    celebKey(0.2, 'out', { nh: [10, -7, 4, 'flat'], fh: [10, -7, 4, 'flat'], v: 1, R: -0.04 }), celebKey(1.1, 'lin', { v: 1 }), celebKey(1.4, 'io', { v: 0, R: 0 })] },
+  rdCountSteps: { tag: ['N', 'taunt'], secs: 1.6, pk: 0.4, cast: 1, needs: ['foe', 'ball'], turn: 'tgt', digit: [['nh', 1, -Math.PI / 2, 0.4, 0.7], ['nh', 2, -Math.PI / 2, 0.7, 1.0], ['nh', 3, -Math.PI / 2, 1.0, 1.45]],
+    ball: rdCountBall, means: 'one, two, three: counting the steps he beat him by on his fingers', peak: { nh: [12, -11, 4.5, 'point'] }, views: 'side', best: 'side', aim: 'up', keys: [
+    celebKey(0.2, 'io', { nh: [12, -11, 4.5, 'point'], fh: [-3, -1.5, 7.5, 'fist'], ew: 0.6, hd: -0.05 }),                // the ball dropped, the near hand up in front of him below the mask, the other fist on his hip
+    ...cbeats(0.7, 2, 0.3, (j, t) => [celebKey(t, 'snap', { nh: [12.5, -12, 4.5, 'point'] }), celebKey(t + 0.1, 'io', { nh: [12, -11, 4.5, 'point'] })]),   // a little pump on each new finger
+    celebKey(1.4, 'lin', {}), celebKey(1.6, 'io', { ew: 0 })] },
 });
 // --- fines (v0.51): a taunt by one of YOUR named players in your franchise may be fined (CELEB.fine; at most one a game); the other teams' players at a tenth of the
 // odds, a Post note only. Kept on LEAGUE.celFines and settled in the next homeNews (celFineNews, 11): -1 / 2 / 3 credits (normal / rude / repeat offender).
@@ -8712,53 +9270,63 @@ function celebFineRoll(q, h, mv, id) {
 // --- v0.51 lead-ins and exits: clips in the move key format the hero of a solo move plays in the lead-in (cel.pr) and the wind-down (cel.po) instead of
 // the plain blend (prWaveOver: before a cast move). Picked in celebBegin (celebPrePick), drawn by celebPose (celebClipPose), travel in celebPlace (dx along his
 // facing, dy toward his bench), beats in celebFxMen (celebClipBeats). ok(h, q, mv, x) = can it play here. Looks / sound only.
+// a lead-in / exit point (prPoint, poPointBack): the near arm straight out at the clip's aim (c.pa) by u, at the arm's own length (al untouched), forward depth and lateral spot with it
+// a walk / jog's arm swing against grpLegs' stride (same phase: the near arm forward while the near leg is back), amp sprite units, by q.v
+function celebArmSwing(q, t, amp) { const w = Math.sin(t * 11) * amp * q.v; q.nh[0] += w; q.fh[0] -= w; }
+function celebClipAimFx(q, c) {   // (body frame: the shoulder at f 0.3, y -10; the hand 14.3 out from it, 4 out to his side; nh = the side picture of it)
+  const a = c && c.pa != null ? c.pa : 0.1, u = q.u, F = 0.3 + 14.3 * Math.cos(a), Y = -10 + 14.3 * Math.sin(a), Sd = 4;
+  q.nf += (F - q.nf) * u; q.ns += (Sd - q.ns) * u; q.nh = [q.nh[0] + (F + (ANAT.view.skewArm - CELEB_LIMB.keyS) * Sd - q.nh[0]) * u, q.nh[1] + (Y - q.nh[1]) * u]; q.nx0 = q.nh[0];
+}
 const CELEB_PRE = {
-  prBreath: { secs: 0.9, ok: (h, q, mv, x) => x.gas && !(x.hb && x.ball), ball: t => celebDropBall(t), /* hands on his knees: the ball is dropped first; only before a move with no ball of its own */ keys: [[0.15, 'out', { k: 0.93, R: 0.22, sink: 1.2, hd: 0.15, nh: [5, 3], fh: [3, 3], ...CLG.bend }], [0.35, 'io', { k: 0.9 }], [0.6, 'io', { k: 0.95 }], [0.9, 'io', { k: 1, R: 0, sink: 0, hd: -0.1, nh: [3, 2], fh: [0, 0.5], ...CLG.stand }]] },
-  prLookAround: { secs: 0.8, keys: [[0.12, 'out', { nh: [10, -2], fh: [-8, -2] }], [0.25, 'io', { yaw: 0.6 }], [0.5, 'io', { yaw: -0.6 }], [0.7, 'io', { yaw: 0 }]] },
+  prBreath: { secs: 0.9, ok: (h, q, mv, x) => x.gas && !(x.hb && x.ball), ball: t => celebDropBall(t), /* hands on his knees: the ball is dropped first; only before a move with no ball of its own */ keys: [   // bent over, hands on his thighs, the breaths in the hips and head (never a squash)
+    celebKey(0.15, 'out', { fh: [3, 3.5, 4.5, 'open'], nh: [3, 3.5, 4.5, 'open'], R: 0.22, sink: 1.2, hd: 0.15, legs: 'bend' }), celebKey(0.35, 'io', { sink: 1.7, hd: 0.22 }), celebKey(0.6, 'io', { sink: 1, hd: 0.1 }),
+    celebKey(0.9, 'io', 'rest', { R: 0, sink: 0, hd: -0.1 })] },
+  prLookAround: { secs: 0.8, keys: [celebKey(0.12, 'out', { fh: [2.5, -1, 9.5, 'open'], nh: [2.5, -1, 9.5, 'open'] }), [0.25, 'io', { yaw: 0.6 }], [0.5, 'io', { yaw: -0.6 }], [0.7, 'io', { yaw: 0 }]] },   // arms loose out at his sides, looking round the stadium
   prBallToRef: { secs: 0.7, ok: (h, q, mv, x) => x.hb && !x.ball && !x.cast, ball: (t, q, c) => {   // an underhand flick: a 2 yd lob toward the nearer sideline, lands, lies there
       if (t < 0.3) return { hand: 'n', rot: -1.2 };
       const U = YD / (S * FIGURE.grow), u = Math.min(1, (t - 0.3) / 0.32), v = Math.max(0, Math.min(1, (t - 0.62) / 0.2)), sd = (c && c.ps) || 1;
       return { x: 12 + (0.6 * U - 12) * u + 3 * v, y: sd * 2 * U * u + sd * 4 * v, h: 18 * (1 - u) + 30 * u * (1 - u) + 5 * v * (1 - v), rot: -1.2 + 6 * u + 2 * v };
-    }, keys: [[0.15, 'out', { nh: [4, 4], R: 0.05 }], [0.3, 'snap', { nh: [12, -6], al: 1.1 }, 'whoosh:0.2'], [0.55, 'io', { nh: [3, 2], al: 1, R: 0 }]] },
-  prWaveOver: { secs: 0.9, ok: (h, q, mv, x) => x.cast, keys: [[0.2, 'out', { nh: [13, -12], yaw: 0.4 }], [0.35, 'io', { nh: [6, -8] }], [0.5, 'io', { nh: [13, -12] }], [0.65, 'io', { nh: [6, -8] }], [0.85, 'io', { nh: [3, 2], yaw: 0 }]] },
-  prGloves: { secs: 0.6, keys: [[0.15, 'out', { nh: [4, -6], fh: [3, -6] }], [0.25, 'io', { ox: 0.3 }], [0.33, 'io', { ox: -0.3 }], [0.4, 'io', { ox: 0.3 }], [0.48, 'io', { ox: 0 }]] },
-  prStrut: { secs: 1.0, ok: (h, q, mv, x) => x.hy >= 0.6 && !x.marks, dx: t => 1.2 * smooth01(t / 1), fx: (q, t) => { if (q.v) { grpLegs(q, t * 0.5); q.k *= 1 + 0.02 * Math.sin(t * 2 * Math.PI * 2) * q.v; } },
+    }, keys: [celebKey(0.15, 'out', { nh: [3, 3, 7, 'grip'], R: 0.05 }), celebKey(0.3, 'snap', { nh: [11, -5, 5, 'open'] }, 'whoosh:0.2'), celebKey(0.55, 'io', 'rest', { R: 0 })] },
+  prWaveOver: { secs: 0.9, ok: (h, q, mv, x) => x.cast, keys: [celebKey(0.2, 'out', { nh: [9, -14, 8, 'open'], yaw: 0.4 }), celebKey(0.35, 'io', { nh: [5, -9, 8, 'open'] }), celebKey(0.5, 'io', { nh: [9, -14, 8, 'open'] }), celebKey(0.65, 'io', { nh: [5, -9, 8, 'open'] }), celebKey(0.85, 'io', 'rest', { yaw: 0 })] },   // waving his mates over
+  prGloves: { secs: 0.6, keys: [   // tugging the far glove snug: the hands meet in front of the chest, the near hand pulls at the cuff twice
+    celebKey(0.15, 'out', { fh: [6, -6, 1, 'open'], nh: [6.5, -5, -0.5, 'grip'], hd: 0.15 }), celebKey(0.25, 'io', { nh: [7.5, -4, 1.5, 'grip'] }), celebKey(0.33, 'io', { nh: [6.5, -5, -0.5, 'grip'] }),
+    celebKey(0.4, 'io', { nh: [7.5, -4, 1.5, 'grip'] }), celebKey(0.48, 'io', { nh: [6.5, -5, -0.5, 'grip'], hd: 0.05 })] },
+  prStrut: { secs: 1.0, ok: (h, q, mv, x) => x.hy >= 0.6 && !x.marks, dx: t => 1.2 * smooth01(t / 1), fx: (q, t) => { if (q.v) { grpLegs(q, t * 0.5); celebArmSwing(q, t * 0.5, 3.5); q.k *= 1 + 0.02 * Math.sin(t * 2 * Math.PI * 2) * q.v; } },
     keys: [[0.15, 'out', { R: -0.08, v: 1 }], [0.85, 'lin', { v: 1 }], [1.0, 'io', { R: 0, v: 0 }]] },
-  prPoint: { secs: 0.5, ok: (h, q, mv, x) => x.marks, fx: (q, t, c) => celebPointFx(q, t, { aim: c && c.pa != null ? c.pa : 0.1 }), digit: ['nh', 1, 'arm', 0.15, 0.45],
+  prPoint: { secs: 0.5, ok: (h, q, mv, x) => x.marks, fx: (q, t, c) => celebClipAimFx(q, c), digit: ['nh', 1, 'arm', 0.15, 0.45],
     keys: [[0.15, 'snap', { u: 1 }], [0.4, 'io', { u: 1 }], [0.5, 'io', { u: 0 }]] },
 };
 const CELEB_POST = {
-  poNod: { secs: 0.7, keys: [[0.12, 'out', { nh: [5, -2], fh: [-4, -2] }], [0.22, 'io', { hd: 0.12 }], [0.34, 'io', { hd: 0 }], [0.46, 'io', { hd: 0.12 }], [0.58, 'io', { hd: 0 }]] },
-  poPointBack: { secs: 0.8, turn: true, ok: (h, q, mv, x) => !!x.tgt, fx: (q, t, c) => celebPointFx(q, t, { aim: c && c.pa != null ? c.pa : 0.1 }), digit: ['nh', 1, 'arm', 0.2, 0.6],
+  poNod: { secs: 0.7, keys: [celebKey(0.12, 'out', { fh: [2.5, 0, 8, 'fist'], nh: [2.5, 0, 8, 'fist'] }), [0.22, 'io', { hd: 0.12 }], [0.34, 'io', { hd: 0 }], [0.46, 'io', { hd: 0.12 }], [0.58, 'io', { hd: 0 }]] },   // fists loose by his hips, two nods: yeah, that's right
+  poPointBack: { secs: 0.8, turn: true, ok: (h, q, mv, x) => !!x.tgt, fx: (q, t, c) => celebClipAimFx(q, c), digit: ['nh', 1, 'arm', 0.2, 0.6],
     keys: [[0.2, 'snap', { u: 1 }], [0.6, 'io', { u: 1 }], [0.8, 'io', { u: 0 }]] },
   poHelmetTap: { secs: 0.6, ok: (h, q, mv, x) => !!x.mate, keys: [[0.15, 'io', { k: 0.96, hd: 0.1 }, 'slap:0.3'], [0.25, 'io', { k: 1, hd: 0 }], [0.35, 'io', { k: 0.96, hd: 0.1 }, 'slap:0.3'], [0.45, 'io', { k: 1, hd: 0 }]] },
-  poJogOff: { secs: 0.9, dy: t => 2 * smooth01(t / 0.9), fx: (q, t) => { if (q.v) grpLegs(q, t); }, keys: [[0.1, 'out', { v: 1, nh: [6, -4] }], [0.8, 'lin', { v: 1 }], [0.9, 'io', { v: 0, nh: [3, 2] }]] },
+  poJogOff: { secs: 0.9, dy: t => 2 * smooth01(t / 0.9), fx: (q, t) => { if (q.v) { grpLegs(q, t); celebArmSwing(q, t, 4); } }, keys: [celebKey(0.1, 'out', { v: 1, fh: [2, -2, 6, 'fist'], nh: [2, -2, 6, 'fist'], R: 0.08 }), celebKey(0.8, 'lin', { v: 1 }), celebKey(0.9, 'io', 'rest', { v: 0, R: 0 })] },   // jogs off toward his bench, elbows bent, arms pumping
   poHandBall: { secs: 0.6, ok: (h, q, mv, x) => x.held, ball: (t, q, c) => {   // held out, let go: straight down, a small bounce
       if (t < 0.35) return { hand: 'n', rot: -1.2 };
       const q0 = celebClipAt(CELEB_POST.poHandBall, 0.35, c), [x0, y0] = celebMap(q0, q0.nh[0], q0.nh[1]), h0 = Math.max(0, 14 - y0 - CELEB_BALL_R / FIGURE.grow);
       const u = Math.min(1, (t - 0.35) / 0.18), v = Math.max(0, Math.min(1, (t - 0.53) / 0.2));
       return { x: x0 + u + 2 * v, y: 1 + v, h: h0 * (1 - u * u) + 10 * v * (1 - v), rot: -1.2 + 2.6 * u + v };
-    }, keys: [[0.15, 'out', { nh: [12, -8], al: 1.1 }], [0.45, 'lin', { nh: [12, -8] }], [0.6, 'io', { nh: [3, 2], al: 1 }]] },
-  poWalkNod: { secs: 1.0, ok: (h, q, mv, x) => x.hy >= 0.7, dx: t => smooth01(t / 1), fx: (q, t) => { if (q.v) { grpLegs(q, t * 0.6); q.hd = 0.12 * Math.max(0, Math.sin(t * 2 * Math.PI * 2)) * q.v; } },
-    keys: [[0.1, 'out', { v: 1, nh: [5, -2], fh: [-4, -2] }], [0.9, 'lin', { v: 1 }], [1.0, 'io', { v: 0 }]] },
+    }, keys: [celebKey(0.15, 'out', { nh: [10.5, -6.5, 4.5, 'grip'] }), celebKey(0.45, 'lin', {}), celebKey(0.6, 'io', 'rest')] },   // the ball held out in front of him on his own side, let go
+  poWalkNod: { secs: 1.0, ok: (h, q, mv, x) => x.hy >= 0.7, dx: t => smooth01(t / 1), fx: (q, t) => { if (q.v) { grpLegs(q, t * 0.6); celebArmSwing(q, t * 0.6, 2.5); q.hd = 0.12 * Math.max(0, Math.sin(t * 2 * Math.PI * 2)) * q.v; } },
+    keys: [celebKey(0.1, 'out', { v: 1, fh: [2, 1.5, 7.5, 'fist'], nh: [2, 1.5, 7.5, 'fist'] }), celebKey(0.9, 'lin', { v: 1 }), celebKey(1.0, 'io', 'rest', { v: 0 })] },   // a slow walk, nodding
 };
 // the teammate who pats his helmet (poHelmetTap): jogs to a spot in front of him, two pats (tag R: never in a pool)
-Object.assign(CELEB_MOVES, { poPatMate: { tag: 'R', secs: 1.2, cast: 1, needs: null, g: 0.6, marks: (h, m, e) => [e.pat || { x: h.x + h.face * YD, y: h.y, face: -h.face }], keys: [
-  [0.1, 'out', { nh: [8, -24], al: 1.1 }], [0.2, 'io', { nh: [8, -21] }], [0.3, 'io', { nh: [8, -24] }], [0.4, 'io', { nh: [8, -21] }], [0.55, 'io', { nh: [3, 2], al: 1 }]] } });
+Object.assign(CELEB_MOVES, { poPatMate: { tag: 'R', secs: 1.2, cast: 1, needs: null, g: 0.6, pk: 0.2, means: 'nice work: a pat on his helmet', peak: { nh: [11.5, -18.5, 3, 'flat'] }, views: 'side', best: 'side', marks: (h, m, e) => [e.pat || { x: h.x + h.face * YD, y: h.y, face: -h.face }], keys: [
+  celebKey(0.1, 'out', { nh: [9.5, -21.5, 3, 'flat'], R: 0.1, hd: -0.05 }), celebKey(0.2, 'io', { nh: [11.5, -18.5, 3, 'flat'], R: 0.12 }), celebKey(0.3, 'io', { nh: [9.5, -21.5, 3, 'flat'], R: 0.1 }),
+  celebKey(0.4, 'io', { nh: [11.5, -18.5, 3, 'flat'], R: 0.12 }), celebKey(0.55, 'io', 'rest', { R: 0, hd: 0 })] } });
 // a clip's pose at t (its own clock) / q eased toward z by w
-function celebClipAt(P, t, c) { const tt = Math.max(0, Math.min(P.secs, t)), q = celebSample(P, P, tt, true, c && c.sv); if (P.fx) P.fx(q, tt, c, tt); return celebFront(q, P, null, c); }   // (front-on, like celebAt: mixed with celebAt's pose in the same space)
-function celebMix(q, z, w) { for (const k of CELEB_NUM) q[k] += (z[k] - q[k]) * w; for (const k of CELEB_VEC) q[k] = q[k].map((v, j) => v + (z[k][j] - v) * w); }
+function celebClipAt(P, t, c) { const tt = Math.max(0, Math.min(P.secs, t)), q = celebSample(P, P, tt); if (P.fx) P.fx(q, tt, c, tt); return q; }
+function celebMix(q, z, w) { for (const k of CELEB_NUM) q[k] += (z[k] - q[k]) * w; for (const k of CELEB_VEC) q[k] = q[k].map((v, j) => v + (z[k][j] - v) * w); celebLatMix(q, z, w); }
 // the lead-in (pre = true: z = the move's first pose, blended into at its end) or the exit (z = the move's last pose, blended out of at its start)
 function celebClipPose(P, tp, c, mv, z, pre, pkS) {
   const q = celebClipAt(P, tp, c), M = CELEB.pre.mix, w = pre ? smooth01((tp - (P.secs - M)) / M) : 1 - smooth01(tp / M);
   if (z.rot) z = Object.assign({}, z, { rot: z.rot - Math.round(z.rot / (2 * Math.PI)) * 2 * Math.PI });   // (a finished flip (headstand, backflip: rot 2pi) is the same as 0: mixing from 2pi unwound a whole extra turn)
   if (w > 0) celebMix(q, z, w);
-  q.k = Math.max(CELEB.squashMin, Math.min(CELEB.squashMax, q.k));
+  celebSquash(q);
   if (c.b) q.ball = P.ball ? P.ball(tp, q, c) : pre ? { hand: 'n', rot: -1.2 } : celebBallAt(mv, mv.secs, null, c);
   q.tv = c.sv ? 1 : pre ? 1 - smooth01(tp / P.secs) : smooth01(tp / P.secs);   // (torso view: a front one turns in over the lead-in clip, back out over the exit)
-  if (c.sv) { q.fe = q.fe || -1; q.ne = q.ne || -1; }   // (elbows: side view bends the one way; front on, the clip's own remembered sides, the move's where the clip has mixed into it)
-  else { const M = celebClipMap(P), j = Math.min(M.fe.length - 1, Math.max(0, Math.round(tp / CELEB.elbow.dt))), zm = w > 0.5 && z.fe && z.ne; q.fe = zm ? z.fe : q.fe || M.fe[j]; q.ne = zm ? z.ne : q.ne || M.ne[j]; }
-  q.cel = c; celebOverSet(q); q.mv = mv; q.role = P; q.tg = pre ? 0 : mv.secs; q.t = tp; q.legs = [q.l0, q.l1]; q.pkS = pkS;
+  q.cel = c; q.mv = mv; q.role = P; q.tg = pre ? 0 : mv.secs; q.t = tp; q.legs = [q.l0, q.l1]; q.pkS = pkS;
   return q;
 }
 // pre / post clip beats (celebFxMen): uA -> uB = the hero's move clock this frame
@@ -8904,24 +9472,27 @@ const CELEB_BEATS = {
 const CELEB_TAGS = { rude: ['rdTwoPump', 'rdStandOver', 'rdBallSpinAt', 'rdFakeShake', 'rdNap', 'rdWaveOff', 'rdCountSteps'], taunt: ['waveBye', 'fingerWag', 'stepOver', 'thumbsDown', 'getBack', 'lookBack', 'shoulderDust', 'deniedX'], dance: ['paperShuffle', 'shadowBox'], shake: ['chestBump', 'fistBump', 'highFive'] };
 // a defender's reaction to a celebration next to him (tag R: never picked from a pool; celebReactors)
 Object.assign(CELEB_MOVES, {
-  rxHips: { tag: 'R', secs: 1.6, cast: 1, needs: null, pk: 0.3, keys: [
-    [0.30, 'io',   { fh: [-4, -1], nh: [4.5, -1], hd: 0.3, R: 0.04, ...CLG.wide }],              // hands on his hips, head down
-    [1.30, 'lin',  {}],
+  rxHips: { tag: 'R', secs: 1.6, cast: 1, needs: null, pk: 0.3, means: 'unimpressed: hands on his hips', peak: { fh: [-2, -1.5, 6.3, 'fist'], nh: [-2, -1.5, 6.3, 'fist'] }, touch: ['fh', 'nh'], views: 'both', best: 'side', keys: [
+    celebKey(0.30, 'io',  'handsHips', { fh: [-2, -1.5, 6.3, 'fist'], nh: [-2, -1.5, 6.3, 'fist'], ew: 1, fe: -1.6, ne: 1.2, hd: 0.3, R: 0.04 }),                // fists on his hip bones, elbows out, head down
+    celebKey(1.30, 'lin', {}),
   ] },
-  rxSlap: { tag: 'R', secs: 1.3, cast: 1, needs: null, pk: 0.42, keys: [
-    [0.14, 'out',  { nh: [5, -14], k: 1.05 }],
-    [0.42, 'in',   { k: 0.84, sink: 2.6, R: 0.4, nh: [9, 9], fh: [-3, 4], hd: 0.35, ...CLG.crouch }, 'slap'],   // crouches and slaps the turf
-    [0.70, 'lin',  {}],
-    [1.05, 'io',   { k: 1, sink: 0, R: 0.05, nh: [3, 2], fh: [0, 0.5], hd: 0.25, ...CLG.stand }],
+  rxSlap: { tag: 'R', secs: 1.3, cast: 1, needs: null, pk: 0.42, means: 'frustrated: slaps the turf', peak: { nh: [6.5, 2, 4, 'flat'] }, views: 'side', best: 'side', keys: [
+    celebKey(0.14, 'out', { nh: [1, -11, 11, 'flat'], R: 0.05, sink: 0.6, hd: 0.1 }),                                                  // the hand raised
+    celebKey(0.42, 'in',  { nh: [6.5, 2, 4, 'flat'], fh: [5, 1.5, 4, 'open'], legs: 'crouch', sink: 4, R: 0.5, hd: 0.35 }, 'slap'),   // down in a crouch, slapped flat on the turf, the other hand on his thigh
+    celebKey(0.70, 'lin', {}),
+    celebKey(1.05, 'io',  'rest', { R: 0.05, sink: 0, hd: 0.25 }),
   ] },
-  rxShove: { tag: 'R', secs: 1.2, cast: 1, needs: null, pk: 0.2, keys: [
-    [0.20, 'snap', { nh: [11, -10], fh: [10, -12], R: 0.15, ox: 1.5 }, 'whoosh:0.5'],                              // a shove at the air between them
-    [0.42, 'out',  { ox: -2, R: -0.1, nh: [4, -4], fh: [-3, -2] }],                                              // and he backs off
-    [0.85, 'io',   { ox: 0, R: 0, hd: 0.2, nh: [3, 2], fh: [0, 0.5] }],
+  rxShove: { tag: 'R', secs: 1.2, cast: 1, needs: null, pk: 0.2, means: 'get off me: a two-hand shove', peak: { fh: [12.5, -10, 3, 'open'], nh: [12.5, -10, 3, 'open'] }, views: 'side', best: 'side', keys: [
+    celebKey(0.08, 'out',  { fh: [5, -9, 3.5, 'open'], nh: [5, -9, 3.5, 'open'], R: -0.04, sink: 0.6 }),                                           // palms drawn in at his chest
+    celebKey(0.20, 'snap', { fh: [12.5, -10, 3, 'open'], nh: [12.5, -10, 3, 'open'], R: 0.15, ox: 1.5, sink: 0, legs: 'stag' }, 'whoosh:0.5'),   // a shove at the air between them
+    celebKey(0.36, 'lin',  {}),
+    celebKey(0.55, 'out',  { ox: -1, R: -0.08, fh: [3, -2, 5, 'open'], nh: [4, -3, 5, 'open'], legs: 'stand' }),                                 // and he backs off
+    celebKey(0.90, 'io',   'rest', { ox: 0, R: 0, hd: 0.2 }),
   ] },
-  rxShake: { tag: 'R', secs: 1.4, cast: 1, needs: null, pk: 0.3, fx: (q, t) => { q.yaw = t > 0.3 && t < 1.1 ? 0.6 * Math.sin(2 * Math.PI * (t - 0.3) / 0.4) : 0; }, keys: [
-    [0.30, 'io',   { hd: 0.22, fh: [-2, 2], nh: [4, 3], R: 0.03 }],                                             // shakes his head, twice
-    [1.15, 'lin',  {}],
+  rxShake: { tag: 'R', secs: 1.4, cast: 1, needs: null, pk: 0.3, means: 'no way: shakes his head, palms up', peak: { nh: [6, -2, 13, 'open'] }, views: 'both', best: 'side',
+    fx: (q, t) => { q.yaw = t > 0.3 && t < 1.1 ? 0.6 * Math.sin(2 * Math.PI * (t - 0.3) / 0.4) : 0; }, keys: [
+    celebKey(0.30, 'io',  { fh: [6, -2, 13, 'open'], nh: [6, -2, 13, 'open'], hd: 0.15, R: 0.03, legs: 'wide' }),                    // palms turned up out at his sides, shakes his head twice
+    celebKey(1.15, 'lin', {}),
   ] },
 });
 // --- prop moves (v0.53): jackhammer, shovel, fishing rod, tape measure, paper crown, paper airplane. Props drawn with the cp pencil kit (sketched in / erased
@@ -9011,10 +9582,10 @@ function celebPogoProp(q, t) {   // a pogo stick: handles at his hands, the shaf
   ctx.stroke(); ctx.beginPath(); cpLine(0, P.peg + sp, 0, tip, 546); ctx.stroke();                                // (the rubber tip)
   ctx.fillStyle = '#3a3a3a'; ctx.fillRect(-0.7, tip - 0.6, 1.4, 1.2);
 }
-function celebCrownProp(q, t) {   // a paper crown: between his hands, then on his helmet
-  if (t < 0.12) return;
-  const on = t >= 0.72, x = on ? 0.3 : (q.nh[0] + q.fh[0]) / 2, y = on ? -26.8 : Math.min(q.nh[1], q.fh[1]) - 0.5;
-  ctx.save(); ctx.translate(x, y); cpShape(CP_CROWN, '#f6e27a', 510, 0.6);
+function celebCrownAfter(p, q) {   // a paper crown: between his hands, then on his helmet (world space, drawn after him: over the helmet)
+  const t = q.t; if (t < 0.12) return;
+  const on = t >= 0.72, x = on ? 0.3 : (q.nh[0] + q.fh[0]) / 2, y = on ? -27.6 : Math.min(q.nh[1], q.fh[1]) - 0.5, bk = S * figK(p), w = dfW(p, q, x, y);
+  ctx.save(); ctx.translate(w[0], w[1]); ctx.scale(bk, bk); cpShape(CP_CROWN, '#f6e27a', 510, 0.6);
   ctx.fillStyle = '#e8433a'; ctx.fillRect(-0.4, -2.4, 0.9, 0.9); ctx.fillStyle = '#4fa3ff'; ctx.fillRect(-3.2, -1.6, 0.8, 0.8); ctx.fillRect(2.5, -1.6, 0.8, 0.8);   // (crayon jewels)
   ctx.restore();
 }
@@ -9028,55 +9599,70 @@ function celebPlaneProp(q, t) {   // a sheet folded into a paper airplane, throw
   ctx.save(); ctx.translate(x, y); ctx.rotate(a); cpShape(CP_PLANE, '#ffffff', 530, 0.55); cpPen(1, 0.4); ctx.beginPath(); cpLine(6, 0, -2.4, 0, 540); ctx.stroke(); ctx.restore();
 }
 Object.assign(CELEB_MOVES, {
-  jackhammer: { tag: 'S', secs: 1.6, cast: 1, needs: null, pk: 0.5, props: celebJackProp,
+  jackhammer: { tag: 'S', secs: 1.6, cast: 1, needs: null, pk: 0.5, props: celebJackProp, views: 'side', best: 'side',
+    means: 'the jackhammer: leaning on it, drilling the turf to pieces', peak: { nh: [9, -2, 2, 'grip'], fh: [9, -2.5, -2, 'grip'] },
     fx: (q, t) => { if (t > 0.4 && t < 1.3) { const s = Math.sin(t * 95); q.k += 0.03 * s; q.lift += 0.5 * Math.abs(s); q.hd += 0.05 * s; } }, keys: [
-    [0.20, 'out',  { ...CLG.wide, sink: 1, R: 0.12, nh: [10, -2], fh: [7, -3], hd: 0.2 }, 'pencil:0.5'],        // both hands on the handles
-    [0.40, 'lin',  {}, 'stomp:0.6'],                                                                           // it bites in: judders (fx)
-    [0.60, 'lin',  {}, 'stomp:0.4'], [0.80, 'lin', {}, 'stomp:0.4'], [1.00, 'lin', {}, 'stomp:0.4'], [1.20, 'lin', {}, 'stomp:0.4'],
-    [1.45, 'io',   { nh: [10, -6], fh: [7, -7], k: 1.04, sink: 0, R: 0.02, hd: -0.1 }],                        // lifts it out
+    celebKey(0.20, 'out', { legs: 'wide', sink: 1, R: 0.12, nh: [9, -2, 2, 'grip'], fh: [9, -2.5, -2, 'grip'], hd: 0.2 }, 'pencil:0.5'),   // both hands on the handles
+    [0.40, 'lin', {}, 'stomp:0.6'],                                                                            // it bites in: judders (fx)
+    [0.60, 'lin', {}, 'stomp:0.4'], [0.80, 'lin', {}, 'stomp:0.4'], [1.00, 'lin', {}, 'stomp:0.4'], [1.20, 'lin', {}, 'stomp:0.4'],
+    celebKey(1.45, 'io',  { nh: [9, -6, 2, 'grip'], fh: [9, -6.5, -2, 'grip'], k: 1.02, sink: 0, R: 0.02, hd: -0.1 }),   // lifts it out
   ] },
-  shovelDig: { tag: 'S', secs: 1.6, cast: 1, needs: null, pk: 1.2, props: celebShovelProp, keys: [
-    [0.15, 'out',  { ...CLG.stag, nh: [8, -2], fh: [3, -8], R: 0.05 }, 'pencil:0.5'],
-    [0.35, 'in',   { nh: [11, 4], fh: [6, -2], R: 0.25, sink: 1.2, k: 0.94, hd: 0.2 }, 'scrape:0.8'],          // in...
-    [0.55, 'out',  { nh: [4, -8], fh: [-1, -14], R: -0.05, sink: 0, k: 1.03, hd: -0.1 }, 'whoosh:0.5'],        // ...and over the shoulder
-    [0.75, 'in',   { nh: [11, 4], fh: [6, -2], R: 0.25, sink: 1.2, k: 0.94, hd: 0.2 }, 'scrape:0.8'],
-    [0.95, 'out',  { nh: [4, -8], fh: [-1, -14], R: -0.05, sink: 0, k: 1.03, hd: -0.1 }, 'whoosh:0.5'],
-    [1.20, 'snap', { nh: [10, -5], fh: [9, -7], R: 0.06, k: 0.97, hd: 0 }, 'stomp:0.8'],                       // planted
-    [1.50, 'lin',  { R: 0.1, k: 1 }],                                                                          // leaning on it
+  shovelDig: { tag: 'S', secs: 1.6, cast: 1, needs: null, pk: 1.2, props: celebShovelProp, views: 'side', best: 'side',
+    means: 'digging their grave: shovel in, dirt over the shoulder, then leaning on it', peak: { nh: [9, -5, 2, 'grip'], fh: [9.5, -8, -1, 'grip'] }, keys: [
+    celebKey(0.15, 'out', { legs: 'stag', nh: [7, -2, 3, 'grip'], fh: [3, -8, -3, 'grip'], R: 0.05 }, 'pencil:0.5'),
+    celebKey(0.35, 'in',  { nh: [9, 3, 3, 'grip'], fh: [6, -2, -2, 'grip'], R: 0.25, sink: 1.8, hd: 0.2 }, 'scrape:0.8'),   // in...
+    celebKey(0.45, 'io',  { nh: [2, -2, 9, 'grip'] }),
+    celebKey(0.55, 'out', { nh: [-5, -10, 7, 'grip'], fh: [6, -3, -2, 'grip'], R: -0.05, sink: 0, k: 1.02, hd: -0.1 }, 'whoosh:0.5'),   // ...and the dirt over his shoulder
+    celebKey(0.66, 'io',  { nh: [2, -2, 9, 'grip'] }),
+    celebKey(0.75, 'in',  { nh: [9, 3, 3, 'grip'], fh: [6, -2, -2, 'grip'], R: 0.25, sink: 1.8, k: 1, hd: 0.2 }, 'scrape:0.8'),
+    celebKey(0.86, 'io',  { nh: [2, -2, 9, 'grip'] }),
+    celebKey(0.95, 'out', { nh: [-5, -10, 7, 'grip'], fh: [6, -3, -2, 'grip'], R: -0.05, sink: 0, k: 1.02, hd: -0.1 }, 'whoosh:0.5'),
+    celebKey(1.07, 'io',  { nh: [2, -2, 9, 'grip'] }),
+    celebKey(1.20, 'snap', { nh: [9, -5, 2, 'grip'], fh: [9.5, -8, -1, 'grip'], R: 0.06, sink: 0.5, k: 1, hd: 0 }, 'stomp:0.8'),   // planted, both hands on the grip
+    celebKey(1.50, 'lin', { R: 0.1, sink: 0.3 }),                                                               // leaning on it
   ] },
-  fishReel: { tag: 'N', secs: 1.8, cast: 1, needs: null, pk: 1.55, props: celebReelProp,
+  fishReel: { tag: 'N', secs: 1.8, cast: 1, needs: null, pk: 1.55, props: celebReelProp, views: 'side', best: 'side',
+    means: 'the fisherman: casts, reels one in and holds up the catch', peak: { fh: [12, -16, -1, 'grip'] },
     fx: (q, t) => { if (t > 0.65 && t < 1.3) { const r = 1.7 * Math.min(1, (t - 0.65) / 0.05); q.fh = [7 + r * Math.cos(t * 22), -3 + r * Math.sin(t * 22)]; } }, keys: [   // (fx: the crank going round)
-    [0.15, 'out',  { nh: [6, -6], fh: [3, -4], u: 0, v: 0 }, 'pencil:0.5'],
-    [0.35, 'io',   { nh: [1, -16], u: 1, R: -0.08, hd: -0.1 }],                                                // rod back...
-    [0.50, 'snap', { nh: [11, -12], u: -0.1, R: 0.08, v: 1 }, 'whoosh'],                                       // ...cast
-    [0.65, 'io',   { nh: [8, -6], fh: [7, -3], u: 0.05, R: 0, hd: 0, v: 1 }],
-    [0.80, 'lin',  { v: 0.75 }, 'scrape:0.4'], [0.97, 'lin', { v: 0.5 }, 'scrape:0.4'], [1.14, 'lin', { v: 0.3 }, 'scrape:0.4'], [1.30, 'lin', { v: 0.12 }],   // reeling in
-    [1.42, 'snap', { nh: [6, -14], u: 0.35, v: 0.1, k: 1.04 }, 'pop:0.5'],                                    // up it comes
-    [1.55, 'out',  { fh: [15, -16], al: 1.2, hd: -0.1, k: 1.05 }],                                             // the catch held out at arm's length (clear of his facemask: the helmet is drawn over the arms)
-    [1.75, 'lin',  {}],
+    celebKey(0.15, 'out', { nh: [6, -6, 4, 'grip'], fh: [5, -3, -2, 'grip'], u: 0, v: 0 }, 'pencil:0.5'),
+    celebKey(0.35, 'io',  { nh: [-7, -3, 7, 'grip'], u: 1, R: -0.08, hd: -0.1 }),                              // rod back low behind him...
+    celebKey(0.43, 'in',  { nh: [2, -6, 10, 'grip'], u: 0.6 }),                                               // ...swung round outside his hip...
+    celebKey(0.50, 'snap', { nh: [10, -12, 4, 'grip'], u: -0.1, R: 0.08, v: 1 }, 'whoosh'),                   // ...cast
+    celebKey(0.65, 'io',  { nh: [7, -6, 4, 'grip'], fh: [7, -3, -1, 'grip'], u: 0.05, R: 0, hd: 0, v: 1 }),   // reeling in front of his belly (fx: the crank)
+    [0.80, 'lin', { v: 0.75 }, 'scrape:0.4'], [0.97, 'lin', { v: 0.5 }, 'scrape:0.4'], [1.14, 'lin', { v: 0.3 }, 'scrape:0.4'], [1.30, 'lin', { v: 0.12 }],   // reeling in
+    celebKey(1.42, 'snap', { nh: [5, -14, 5, 'grip'], u: 0.35, v: 0.1, k: 1.03 }, 'pop:0.5'),                  // up it comes
+    celebKey(1.55, 'out', { fh: [12, -16, -1, 'grip'], hd: -0.1, k: 1.03 }),                                   // the catch held out in front, clear of his facemask
+    [1.70, 'lin', {}],
+    celebKey(1.80, 'io', { fh: [6, -6, -3, 'grip'], hd: 0, k: 1 }),
   ] },
-  tapeMeasure: { tag: 'N', secs: 1.4, cast: 1, needs: null, turn: 'down', pk: 0.75, props: celebTapeProp, keys: [
-    [0.15, 'out',  { ...CLG.bend, sink: 1.5, R: 0.2, fh: [3, 2], nh: [6, 3], hd: 0.15, v: 0, u: 0 }, 'pencil:0.5'],
-    [0.50, 'io',   { nh: [15, 8], al: 1.1, R: 0.35, sink: 2, k: 0.92, v: 0 }, 'scrape:0.7'],                  // pulls it out along the turf...
-    [0.75, 'out',  { hd: 0.05, v: 1 }],                                                                        // ...it runs on toward the sticks
-    [0.95, 'io',   { nh: [8, -4], R: 0.1, sink: 0.8, k: 1, hd: -0.1, al: 1, v: 1 }],
-    [1.12, 'snap', { fh: [4, 0], u: 1 }, 'snap'],                                                              // zip: back in the case
-    [1.30, 'io',   { ...CLG.stand, R: 0, sink: 0 }],
+  tapeMeasure: { tag: 'N', secs: 1.4, cast: 1, needs: null, turn: 'down', pk: 0.75, props: celebTapeProp, views: 'side', best: 'side',
+    means: 'the tape measure: how far was that? miles past the sticks', peak: { nh: [9, 1, 4, 'grip'] }, keys: [
+    celebKey(0.15, 'out', { legs: 'bend', sink: 1.5, R: 0.2, fh: [5, 0, -2, 'grip'], nh: [6, 1, 3, 'grip'], hd: 0.15, v: 0, u: 0 }, 'pencil:0.5'),   // the case held in front of his belt
+    celebKey(0.50, 'io',  { nh: [9, 1, 4, 'grip'], R: 0.35, sink: 2.5, legs: 'crouch', v: 0 }, 'scrape:0.7'),   // pulls it out along the turf...
+    [0.75, 'out', { hd: 0.05, v: 1 }],                                                                         // ...it runs on toward the sticks
+    celebKey(0.95, 'io',  { nh: [8, -4, 4, 'grip'], R: 0.1, sink: 0.8, legs: 'bend', hd: -0.1, v: 1 }),
+    celebKey(1.12, 'snap', { fh: [5, -1, -2, 'grip'], u: 1 }, 'snap'),                                         // zip: back in the case
+    celebKey(1.30, 'io',  { legs: 'stand', R: 0, sink: 0 }),
   ] },
-  paperCrownQuick: { tag: 'N', secs: 1.6, cast: 1, needs: null, pk: 0.95, props: celebCrownProp, keys: [
-    [0.20, 'out',  { nh: [5, -14], fh: [2, -15] }, 'pencil:0.5'],                                              // the crown in his hands
-    [0.50, 'io',   { nh: [6, -27], fh: [-5, -27], al: 1.3, k: 1.03, hd: -0.1 }],                               // up over his helmet...
-    [0.72, 'io',   { nh: [7, -25], fh: [-6, -25.5], hd: 0, k: 0.98 }, 'pop:0.4'],                              // ...and on
-    [0.95, 'snap', { nh: [16, -14], fh: [-13, -15], al: 1.2, k: 1.05, R: -0.04 }, 'whoosh:0.5'],               // arms out: the king
-    [1.40, 'lin',  {}],
+  paperCrownQuick: { tag: 'N', secs: 1.6, cast: 1, needs: null, pk: 0.95, after: celebCrownAfter, views: 'front', best: 'front', lat: false,
+    means: 'crowns himself king: the paper crown on his helmet, arms out wide', peak: { nh: [1, -15, 18, 'open'], fh: [1, -15, 18, 'open'] }, keys: [
+    celebKey(0.20, 'out', { nh: [6, -9, 4.5, 'grip'], fh: [6, -9, 4.5, 'grip'] }, 'pencil:0.5'),               // the crown in his hands, in front of his chest
+    celebKey(0.36, 'io',  { nh: [1.5, -17, 11, 'grip'], fh: [1.5, -17, 11, 'grip'], hd: -0.05 }),                // lifted up past his shoulders...
+    celebKey(0.52, 'io',  { nh: [1.5, -25, 4, 'grip'], fh: [1.5, -25, 4, 'grip'], k: 1.02, hd: -0.1 }),        // ...over his helmet...
+    celebKey(0.72, 'io',  { nh: [1.5, -24, 5, 'grip'], fh: [1.5, -24, 5, 'grip'], hd: 0, k: 1 }, 'pop:0.4'),  // ...and on
+    celebKey(0.95, 'snap', { nh: [1, -15, 18, 'open'], fh: [1, -15, 18, 'open'], k: 1.03, R: -0.04, legs: 'wide' }, 'whoosh:0.5'),   // arms out: the king
+    [1.40, 'lin', {}],
   ] },
-  paperPlane: { tag: 'A', secs: 1.5, cast: 1, needs: null, pk: 0.95, props: celebPlaneProp, keys: [
-    [0.15, 'out',  { nh: [7, -10], fh: [6, -11] }, 'pencil:0.5'],                                              // the sheet
-    [0.30, 'io',   { nh: [8, -9], fh: [5, -11] }, 'scrape:0.4'], [0.45, 'io', { nh: [7, -11], fh: [6, -10] }, 'scrape:0.4'], [0.60, 'io', { nh: [8, -10], fh: [6, -11] }, 'scrape:0.4'],   // folded
-    [0.80, 'io',   { nh: [-1, -17], fh: [6, -12], R: -0.1, tw: 0.85 }],                                       // wound up
-    [0.95, 'snap', { nh: [15, -20], al: 1.25, R: 0.1, tw: 1, k: 1.04 }, 'whoosh'],                            // let fly
-    [1.20, 'io',   { hd: -0.3 }],                                                                              // watches it go
-    [1.40, 'lin',  {}],
+  paperPlane: { tag: 'A', secs: 1.5, cast: 1, needs: null, pk: 0.95, props: celebPlaneProp, views: 'side', best: 'side',
+    means: 'folds a paper airplane and lets it fly downfield', peak: { nh: [12.5, -17, 4, 'open'] }, keys: [
+    celebKey(0.15, 'out', { nh: [7, -9, 2.5, 'grip'], fh: [7, -9.5, 1.5, 'grip'] }, 'pencil:0.5'),            // the sheet
+    celebKey(0.30, 'io',  { nh: [8, -8.5, 2.5, 'grip'], fh: [6.5, -10, 1.5, 'grip'] }, 'scrape:0.4'), celebKey(0.45, 'io', { nh: [7, -10, 2.5, 'grip'], fh: [7, -9, 1.5, 'grip'] }, 'scrape:0.4'), celebKey(0.60, 'io', { nh: [8, -9, 2.5, 'grip'], fh: [6.5, -10, 1.5, 'grip'] }, 'scrape:0.4'),   // folded
+    celebKey(0.70, 'io',  { nh: [1, -2, 7, 'grip'], fh: [7, -10, 2, 'open'] }),
+    celebKey(0.80, 'io',  { nh: [-6, -12, 6, 'grip'], fh: [7, -11, 3, 'open'], R: -0.1, tw: 0.85 }),          // wound up
+    celebKey(0.88, 'in',  { nh: [5, -10, 8.5, 'grip'], R: 0, tw: 0.95 }),
+    celebKey(0.95, 'snap', { nh: [12.5, -17, 4, 'open'], fh: [-2, -2, 6, 'fist'], R: 0.1, tw: 1, k: 1.03 }, 'whoosh'),   // let fly
+    [1.20, 'io', { hd: -0.3 }],                                                                                 // watches it go
+    [1.40, 'lin', {}],
   ] },
 });
 Object.assign(CELEB_EVENTS.td.moves, { jackhammer: 0.6, shovelDig: 0.6, fishReel: 0.6, paperCrownQuick: 0.6, paperPlane: 0.6 });
@@ -9150,7 +9736,7 @@ function celebArch(p) {
   if (g === 'WR' || g === 'CB' || g === 'S' || g === 'RB' || p.role === 'CB' || p.role === 'S' || p === rb || (recs.includes(p) && p.pos !== 'TE')) return 'A';
   return 'N';
 }
-const celebKey = p => (p.src && p.src.name) || p.name || `${p.team}#${p.num}`;
+const celebWho = p => (p.src && p.src.name) || p.name || `${p.team}#${p.num}`;
 const celebCastN = m => [].concat(m.cast || 1);   // [fewest, most] in the cast (or [n])
 const CELEB_MATE = { ol: p => ols.includes(p) || dl.includes(p) };   // (linemen, either side of the ball)
 const CELEB_LASTC = {};   // a seeded move's last branch combination (by move id; this session only)
@@ -9178,7 +9764,7 @@ function celebCan(m, q, arch, E) {
 const celebUsesBall = mv => !!(mv && (mv.ball || (mv.roles && mv.roles[0] && mv.roles[0].ball)));
 const celebHolds = h => !!(h && (h.hasBall || (h === qb && runner === qb && !ball.loose && !ball.inAir)));   // (the same test as celebMake's hb)
 function celebPick(q) {
-  const E = CELEB_EVENTS[q.ev], h = q.hero, arch = celebArch(h), last = CELEB_LAST[celebKey(h)], tlast = CELEB_LAST[celebTeamKey(h)];
+  const E = CELEB_EVENTS[q.ev], h = q.hero, arch = celebArch(h), last = CELEB_LAST[celebWho(h)], tlast = CELEB_LAST[celebTeamKey(h)];
   const forced = q.forceId || (!q.chained && CELEB.force);   // (test mode: this move, whoever he is; its partners / target are still looked up)
   if (forced && CELEB_MOVES[forced] && !(CELEB_MOVES[forced].ach && !achHas(CELEB_MOVES[forced].ach))) { celebCan(CELEB_MOVES[forced], q, null, E); return forced; }
   if (q.pre && CELEB_MOVES[q.pre] && !(celebUsesBall(CELEB_MOVES[q.pre]) && !celebHolds(h)) && celebCan(CELEB_MOVES[q.pre], q, arch, E)) return q.pre;   // (a ball move picked before the hop: not if he has lost the ball since)   // (picked before the open-space hop: celebTry)
@@ -9323,7 +9909,7 @@ function celebMake(id, h, mates, o) {
   const mv = base.gen ? celebMvOf({ id, sd, n: cast.length, big, hy: o.hy, rg: o.rg }) : base;   // (a seeded move: this celebration's own version of it)
   const marks = mv.marks ? mv.marks(h, mates, o.env || celebEnv(h), mv) : null;
   const hb = h.hasBall || (h === qb && runner === qb && !ball.loose && !ball.inAir) ? 1 : 0;
-  const starts = cast.map(p => ({ x: p.x, y: p.y, face: p.face }));
+  const starts = cast.map(p => ({ x: p.x, y: p.y, face: p.face })), V = celebViews(base), sv = o.sv != null && V.includes(o.sv ? 1 : 0) ? (o.sv ? 1 : 0) : celebBest(base);   // (never a view the move does not allow: its best one)
   const cels = cast.map((p, i) => {
     const ri = mv.roles ? Math.min(i, mv.roles.length - 1) : 0, R = mv.roles ? mv.roles[ri] : mv, g = (R.g || 0) + (R.lag || 0) * (i - ri);
     const c = { id, i, n: cast.length, t0: o.t0, b: i ? 0 : hb };
@@ -9356,9 +9942,10 @@ function celebMake(id, h, mates, o) {
     if (o.rate) c.rate = o.rate;
     if (big) c.big = 1;
     if (o.keep) c.keep = true;
-    if (o.sv) c.sv = 1;   // (side view: the whole cast shares the hero's)
+    if (sv) c.sv = 1;   // (side view: the whole cast shares the hero's)
     return c;
   });
+  if (mv.sync) { let g = 0; for (const c of cels) g = Math.max(g, c.g || 0); for (const c of cels) if (!c.rs) c.g = g; }   // (a move done in unison: everyone's keys start once the last man is on his mark)
   if (mv.coach) {   // the head coach comes on for this one: where from (off toward the nearer sideline) and where to, kept on the hero's cel
     const e = o.env || celebEnv(h), k = mv.coach.mark(h, mates, e), sd = h.y < e.mid ? -1 : 1;
     cels[0].co = [Math.round(k.x - k.face * 1.5 * YD), Math.round(k.y + sd * CELEB.coachFrom * YD), Math.round(k.x), Math.round(k.y), k.face];
@@ -9453,38 +10040,15 @@ function celebReactors(c, tgt, others = true) {
       celebLive.push(Object.assign(x, { ev: 'rx', dur: CELEB_MOVES[id].secs + 0.5, side: true, rx: true, hy: 0 }));
     });
 }
-// --- the views a move may be shown in (looks only): view 'side' = side only (two bodies touching or facing each other, moves on the ground or in profile),
-// 'front' = front only (chest-on moves, moves played to the crowd or a camera, group formations), none = either (celebRollView). sideKeys = side-view keys
-// built from the move's own keys with the far hand given its own readable job (never parked on the chest, where the side torso hides it)
-const CELEB_VIEW = {
-  side: ['chestBump', 'fistBump', 'highFive', 'teammateDunk', 'linemanLift', 'carriedOff', 'dogpile', 'coolerDump', 'carryCoach', 'hsChestBump', 'hsMirror', 'hsRPS',
-    'msChestBump', 'msHandshake', 'msGiveBall', 'msPiggyback', 'slHighFiveLine', 'dfPushups', 'dnWorm', 'dnRunningMan', 'shadowBox', 'golfSwing', 'bowArrow', 'fishReel',
-    'kneeSlide', 'snowAngel', 'dfSnowAngel', 'confettiAngels', 'dreamNap', 'goalLineLounge', 'pancakeFlip', 'dfTimber', 'dfLunch',
-    'doubleFistPump', 'firstDownPoint', 'pointTo', 'fingerWag', 'groundPound', 'getBack', 'deniedX', 'fistPump', 'helmetRaise',
-    'tnShush', 'tnEarCup', 'tnByeWave', 'tnPillow', 'tnTrashDump', 'dfNoGood', 'dfFishing', 'dfBallUp', 'dfSackCount', 'dfHomeRun', 'dfRingBell', 'dfSwat', 'dfWatch', 'dfPhone',
-    'rdTwoPump', 'rdNap', 'rdFakeShake', 'rdWaveOff', 'paperPlane', 'pcCapTip', 'pcRecess', 'pcStraightA', 'pcReportCard', 'pcValedictorian'],   // (these read side on only: front on, a hand or prop crosses the helmet)
-  front: ['flexDouble', 'flexCrab', 'armsWave', 'groupFlex', 'crossedArms', 'frontRest', 'dnSprinkler', 'shoulderDust', 'cmGroupPose', 'dgPhotoRun'],
-};
-const celebSideMap = (keys, f) => keys.map(k => { const d = { ...k[2] }; f(d, k[0]); return [k[0], k[1], d, ...k.slice(3)]; });   // (a key's 4th item, its sfx, kept)
-const CELEB_SIDE_B = {
-  spike: (d, t) => { if (t === 0.34) d.nh = [-4, -27]; if (t === 0.6) d.nh = [3, 8]; if (d.fh && t === 0.34) d.fh = [7, -7]; },   // side on: cocked behind the helmet, thrown down across him to the far knee
-  reportCard: (d, t) => { if (d.fh) d.fh = t >= 2.1 ? [16, -22] : [15, -10]; if (d.nh && d.nh[0] < 0) d.nh = [-d.nh[0] + (t < 2.1 ? 3 : 0), d.nh[1]]; },   // side on: the sheet out in front of him, clear of the mask
-  chestPound: d => { if (d.nh) d.nh = d.nh[0] < 0 ? [3, -6.5] : d.nh[0] < 4 ? [4, -5] : [9, -10]; },        // side on: the fist out in front of his chest, then into it
-  flexOne: d => { if (d.fh && d.fh[1] < -3 && d.fh[0] > -5) d.fh = [-6.5, -1.5]; },                 // the free hand on the back hip, not across the chest
-  fdPointChains: d => { if (d.fh && d.fh[1] < -3 && d.fh[0] > -5) d.fh = [-6.5, -2]; },
-  doubleFistPump: d => { if (d.fh && d.fh[0] > -5) d.fh = [-6, d.fh[1]]; },                         // one fist pumps in front, the other by his back hip
-  catchSignal: d => { if (d.fh) d.fh = [d.fh[0] + 6, d.fh[1]]; if (d.nh) d.nh = [d.nh[0] + 4, d.nh[1]]; },   // both hands out in front, past the jersey
-  stepOver: d => { if (d.fh && d.fh[1] < -2 && d.fh[0] > -5) d.fh = [d.fh[0] + 4, d.fh[1] - 1]; },
-  paperShuffle: d => { if (d.fh && d.fh[1] < -3 && d.fh[0] > -5) d.fh = [-6, -7]; },               // the hop: the free fist tucked behind, not on his chest
-  topSpin: (d, t) => { if (t === 1.95) { d.nh = [5, 0]; d.fh = [-6.5, -1]; } },                       // hands on his hips watching it, not arms folded
-  dfSackCount: d => { if (d.fh && d.fh[1] > -20) d.fh = [-6.5, -1.5]; },                              // counting overhead: the free hand on his back hip, not on his chest
-  dnDiscoPoint: d => { if (d.fh && d.fh[0] > -5 && d.fh[1] > -6) d.fh = [-6.5, -1]; },                // the hand on the hip: the back one
-  tapeMeasure: d => { if (d.fh && d.fh[1] > -3) d.fh = [d.fh[0] + 4, d.fh[1]]; },                     // the tape's case held out in front of his belt
-  tnCold: d => { if (d.fh && d.fh[1] > -13) d.fh = [d.fh[0] + 3, d.fh[1]]; },                          // hugging himself: the far hand grips the front of the near arm
-  fishReel: d => { if (d.fh && d.fh[1] > -8) d.fh = [d.fh[0] + 3, d.fh[1]]; },                         // reeling out in front of his belly
-  fdMoveChains: d => { if (d.fh && d.fh[1] > -10) d.fh = [d.fh[0] + 3, d.fh[1]]; },                    // hand over hand out in front
-  dfRingBell: d => { if (d.fh && d.fh[1] > -20) { d.fh = [d.fh[0] + 3.5, d.fh[1]]; if (d.nh) d.nh = [d.nh[0] + 3.5, d.nh[1]]; } },   // the pull down in front of his chest
-};
+// --- the views a move may be shown in (looks only): views 'side' / 'front' / 'both' and best (the one it reads best in: celebRollView plays it CELEB.view.bestOdds
+// of the time). A move nobody has judged = side, best side; a move written front-on (CELEB_LAT) = front until it is judged. 'both' only for a move that reads
+// in both views (T-CEL-ANAT + its sheets).
+// CELEB_LAT = the moves written front-on: their key x is ACROSS his body (near hand +), read so by celebKeyS. Keys written with celebKey are body-frame and need none.
+const CELEB_LAT = new Set([
+  'frontRest', 'flexDouble', 'flexCrab', 'shoulderDust', 'armsWave', 'crossedArms', 'groupFlex', 'grpDominoes', 'grpLeapfrog', 'grpCannon', 'grpRelay', 'dnLineDance',
+  'dnSprinkler', 'dnCossack', 'dgWall', 'dgHuddleBounce', 'dgDice', 'dgHotPotato', 'dgVolley', 'crShushWalk', 'crCantHear', 'crShushBoth', 'crPumpUp', 'crConductor',
+  'crEarBoth', 'crWallSit', 'crWallBall', 'crWallStand', 'crFakeLeap', 'crBowToBoos', 'crWaveBye', 'crScoreboard', 'cmGroupPose', 'dgPhotoRun'
+]);
 // --- v0.59 props (looks only): one small pencil prop per move that can use one. Sprite-space ones (props) ride the arms (drawn with them, before the head:
 // never on the helmet); helmet / world ones are `after`. A far-hand prop draws only while that hand is in front of the side torso (cpFarOK). cpAttach chains
 // onto a move's own props / after (a role has one of each).
@@ -9496,64 +10060,74 @@ const achSpark = (wx, wy, s, a) => { ctx.save(); ctx.globalAlpha = a; ctx.fillSt
 const achInkText = (p, q, x, y, txt, size, a, col) => { const bk = S * figK(p), [wx, wy] = dfW(p, q, x, y); ctx.save(); ctx.globalAlpha = a; ctx.fillStyle = col || `rgb(${CELEB_DF.ink.join(',')})`; ctx.font = `bold ${Math.max(6, size * bk)}px monospace`; ctx.textAlign = 'center'; ctx.textBaseline = 'middle'; wText(txt, wx, wy); ctx.restore(); return [wx, wy, bk]; };
 const achHand = (q, k, d) => (q && q[k]) || d;
 Object.assign(CELEB_MOVES, {
-  dreamNap: { tag: 'N', secs: 3.4, cast: 1, needs: null, pk: 2.6, ach: 'dream', keys: [   // sets the ball down, naps on it, Z's, a jolt, looks round, springs up arms wide
-    [0.30, 'io',  { k: 0.82, sink: 3, ...CLG.crouch, nh: [8, 9], fh: [6, 8], R: 0.2 }],
-    [0.80, 'io',  { rot: -1.45, sink: 11, k: 1, fh: [-6, -20], nh: [2, -3], l0: [-3, 0.05, 0.05], l1: [3, -1, 1.7], hd: 0.3 }],
+  dreamNap: { tag: 'N', secs: 3.4, cast: 1, needs: null, pk: 2.6, ach: 'dream', ground: true, means: 'Living the dream: a nap on the ball, then he springs up wide awake', views: 'side', best: 'side',
+    peak: { fh: [-2.5, -19, 5, 'open'], nh: [2, -2, 6.5, 'open'] }, touch: ['fh', 'nh'], keys: [   // sets the ball down, naps on it, Z's, a jolt, looks round, springs up arms wide
+    celebKey(0.30, 'io',  { nh: [9.5, 1.5, 4, 'open'], fh: [8.5, 1.5, 3, 'open'] }, { sink: 4, legs: 'crouch', R: 0.4 }),
+    celebKey(0.56, 'io',  { fh: [0, -11, 13, 'open'], nh: [6, -3, 6, 'open'] }, { sink: 5, R: 0.2 }),         // going down on his side, the arm out
+    celebKey(0.80, 'io',  { fh: [-2.5, -19, 5, 'open'], nh: [2, -2, 6.5, 'open'] }, { rot: -1.45, sink: 11, R: 0, l0: [-3, 0.05, 0.05], l1: [3, -1, 1.7], hd: 0.3 }),
     [2.30, 'lin', {}],
-    [2.42, 'out', { rot: -1.2, lift: 2.5 }, 'snap'],
-    [2.68, 'out', { rot: 0, lift: 0, sink: 2.4, k: 0.86, ...CLG.kneel, hd: 0, nh: [4, -2], fh: [2, -2] }],
+    celebKey(2.42, 'out', { fh: [0, -11, 13, 'open'] }, { rot: -1.2, lift: 2.5 }, 'snap'),                     // a jolt: the arm flung out
+    celebKey(2.68, 'out', { nh: [6, -3, 6, 'open'], fh: [4, -3, 6, 'open'] }, { rot: 0, lift: 0, sink: 3, legs: 'kneel', hd: 0 }),
     [2.84, 'io',  { yaw: -0.8 }], [3.00, 'io', { yaw: 0.8 }],
-    [3.28, 'out', { k: 1.1, sink: 0, lift: 1.5, nh: [12, -22], fh: [-10, -22], ...CLG.wide, yaw: 0 }, 'clap'],
+    celebKey(3.28, 'out', { nh: [2, -15, 14, 'open'], fh: [2, -15, 14, 'open'] }, { k: 1.04, sink: 0, lift: 1.5, legs: 'wide', yaw: 0 }, 'clap'),
     [3.40, 'lin', {}],
   ], after: (p, q) => { const t = q.t; for (let i = 0; i < 3; i++) { const t0 = 1.0 + i * 0.4, u = (t - t0) / 1.2; if (u > 0 && u < 1 && t < 2.42) achZ(p, q, -12 + u * 4, -26 - i * 3 - u * 16, 2.4 + i * 0.9, Math.sin(Math.PI * u)); } } },
-  reportCard: { tag: 'N', secs: 3.0, cast: 1, needs: null, pk: 2.3, ach: 'perfect', keys: [   // licks a finger, pulls out a sheet, scribbles, shows an A+ circled twice, taps it
-    [0.25, 'io',  { nh: [5, -17], hd: 0.1 }],
-    [0.50, 'io',  { nh: [4, 4], R: 0.05 }],
-    [0.80, 'out', { nh: [-9, -9], fh: [-9, -10] }, 'whoosh'],                                                   // the sheet held up beside the mask, never over it (side on: out in front, CELEB_SIDE_B)
-    [1.00, 'io',  { nh: [-12.5, -11], R: 0.12, hd: 0.22 }, 'pencil'], [1.15, 'io', { nh: [-9.5, -10] }], [1.30, 'io', { nh: [-12.5, -12] }], [1.45, 'io', { nh: [-9.5, -11] }], [1.60, 'io', { nh: [-12.5, -10] }], [1.80, 'io', { nh: [-9.5, -12] }],
-    [2.10, 'out', { fh: [-9, -24], nh: [4, -8], R: -0.05, hd: -0.1 }, 'whoosh'],
-    [2.30, 'io',  { nh: [-13.5, -21] }, 'click'], [2.45, 'io', { nh: [-11.5, -18] }], [2.60, 'io', { nh: [-13.5, -21] }, 'click'],
+  reportCard: { tag: 'N', secs: 3.0, cast: 1, needs: null, pk: 2.3, ach: 'perfect', views: 'side', best: 'side',   // licks a finger, pulls out a sheet, scribbles, shows an A+ circled twice, taps it
+    means: 'straight A: grades his own report card A+ and shows it off', peak: { fh: [12, -17, -1, 'grip'], nh: [12.5, -18, 4, 'point'] }, keys: [
+    celebKey(0.25, 'io',  { nh: 'mouth', hd: 0.1 }),                                                           // licks a fingertip
+    celebKey(0.50, 'io',  { nh: [4, 2, 5, 'grip'], R: 0.05 }),                                                 // the sheet out of his waistband
+    celebKey(0.80, 'out', { nh: [10, -13, 4, 'point'], fh: [12, -10, -1, 'grip'] }, 'whoosh'),                // the sheet held out in front of him, clear of the mask
+    celebKey(1.00, 'io',  { nh: [11, -13, 4, 'point'], R: 0.1, hd: 0.22 }, 'pencil'), celebKey(1.15, 'io', { nh: [9, -15, 4, 'point'] }), celebKey(1.30, 'io', { nh: [12, -11, 4.5, 'point'] }), celebKey(1.45, 'io', { nh: [9, -14, 4, 'point'] }), celebKey(1.60, 'io', { nh: [11, -13, 4, 'point'] }), celebKey(1.80, 'io', { nh: [9, -15, 4, 'point'] }),
+    celebKey(2.10, 'out', { fh: [12, -17, -1, 'grip'], nh: [9, -12, 4, 'point'], R: -0.05, hd: -0.1 }, 'whoosh'),   // held up: A+
+    celebKey(2.30, 'io',  { nh: [12.5, -18, 4, 'point'] }, 'click'), celebKey(2.45, 'io', { nh: [12, -16, 4, 'point'] }), celebKey(2.60, 'io', { nh: [12.5, -18, 4, 'point'] }, 'click'),   // taps it
     [3.00, 'lin', {}],
-  ], after: (p, q) => { const t = q.t; if (t < 0.8) return; const f = achHand(q, 'fh', [10, -12]), [wx, wy] = dfW(p, q, f[0], f[1] - 5), bk = S * figK(p), w = 9 * bk, h = 12 * bk;
+  ], after: (p, q) => { const t = q.t; if (t < 0.8) return; const f = achHand(q, 'fh', [10, -12]), [wx, wy] = dfW(p, q, f[0] + 5, f[1] - 5), bk = S * figK(p), w = 9 * bk, h = 12 * bk;
     ctx.save(); ctx.fillStyle = '#fffdf4'; ctx.strokeStyle = 'rgba(60,60,60,0.8)'; ctx.lineWidth = 0.6 * bk; ctx.fillRect(wx - w / 2, wy - h / 2, w, h); ctx.strokeRect(wx - w / 2, wy - h / 2, w, h);
     if (t < 2.0) { ctx.beginPath(); for (let i = 0; i < Math.min(4, Math.floor((t - 0.9) * 4)); i++) { ctx.moveTo(wx - w * 0.35, wy - h * 0.3 + i * h * 0.17); ctx.lineTo(wx + w * 0.3, wy - h * 0.3 + i * h * 0.17); } ctx.stroke(); }
     else { const pop = Math.min(1, (t - 2.0) / 0.15); ctx.fillStyle = '#d93a3a'; ctx.font = `bold ${6 * bk * (0.6 + 0.4 * pop)}px monospace`; ctx.textAlign = 'center'; ctx.textBaseline = 'middle'; wText('A+', wx, wy); ctx.strokeStyle = '#d93a3a'; ctx.lineWidth = 0.7 * bk; for (let i = 0; i < 2; i++) { ctx.beginPath(); ctx.ellipse(wx, wy, w * (0.42 + i * 0.06), h * (0.32 + i * 0.04), 0.2 * i, 0, Math.PI * 2 * Math.min(1, (t - 2.0 - i * 0.12) / 0.15)); ctx.stroke(); } }
     ctx.restore(); } },
-  paperCrown: { tag: 'N', secs: 3.4, cast: 1, needs: null, pk: 2.4, ach: 'unbeaten', keys: [   // a knee, head bowed; a pencil crown sketches itself, drops on, he rises and waves
-    [0.35, 'io',  { k: 0.82, sink: 4, ...CLG.kneel, hd: 0.45, nh: [4, 0], fh: [2, 0] }],
+  paperCrown: { tag: 'N', secs: 3.4, cast: 1, needs: null, pk: 2.4, ach: 'unbeaten', views: 'side', best: 'side', touch: ['nh', 'fh'],   // a knee, head bowed; a pencil crown sketches itself, drops on, he rises and waves
+    means: 'crowned: down on one knee, head bowed, the crown drops on, he rises a king and waves', peak: { nh: [3, 3.5, 4.5, 'open'], fh: [3, 3.5, 4.5, 'open'] }, keys: [
+    celebKey(0.35, 'io',  { sink: 4, legs: 'kneel', hd: 0.45, nh: [3, 3.5, 4.5, 'open'], fh: [3, 3.5, 4.5, 'open'] }),   // down on one knee, hands on his thighs
     [2.10, 'lin', {}],
-    [2.40, 'out', { k: 0.84, hd: 0.3 }, 'clap'],
-    [2.90, 'io',  { k: 1.06, sink: 0, ...CLG.stand, hd: -0.25, fh: [2, -30], nh: [10, -14] }],
-    [3.05, 'io',  { nh: [12, -16] }], [3.20, 'io', { nh: [9, -13] }], [3.40, 'lin', {}],
+    [2.40, 'out', { sink: 4.4, hd: 0.3 }, 'clap'],                                                             // the crown lands
+    celebKey(2.90, 'io',  { sink: 0, legs: 'stand', hd: -0.25, fh: 'hip', nh: [11, -15, 6, 'open'], k: 1.02 }),   // up: a hand on his hip, the other waving
+    celebKey(3.05, 'io',  { nh: [12, -17, 7, 'open'] }), celebKey(3.20, 'io', { nh: [10.5, -14, 6, 'open'] }), [3.40, 'lin', {}],
   ], after: (p, q) => { const t = q.t; if (t < 0.5) return; const bk = dfInk(p, 1), drawn = Math.min(1, (t - 0.5) / 1.1);
     let [hx, hy] = dfW(p, q, 0, -27); const fall = t < 2.2 ? 1 : t < 2.4 ? 1 - (t - 2.2) / 0.2 : Math.max(0, Math.sin((t - 2.4) * 12) * 0.12 * Math.max(0, 1 - (t - 2.4) * 3)); hy -= fall * 22 * bk;
     const w = 8 * bk, h = 5 * bk, pts = [[-w, 0], [-w, -h], [-w / 2, -h * 0.4], [0, -h * 1.3], [w / 2, -h * 0.4], [w, -h], [w, 0]], n = Math.max(2, Math.ceil(drawn * pts.length));
     ctx.beginPath(); ctx.moveTo(hx + pts[0][0], hy + pts[0][1]); for (let i = 1; i < n; i++) ctx.lineTo(hx + pts[i][0] + dfBoil(i) * bk, hy + pts[i][1]); if (drawn >= 1) ctx.closePath(); ctx.stroke(); } },
-  ringCheck: { tag: 'N', secs: 2.6, cast: 1, needs: null, pk: 1.9, ach: 'champion', keys: [   // hand out flat, slides a ring on slowly, snaps it up by the helmet, wiggles, two glints
-    [0.30, 'io',  { nh: [12, -6], fh: [9, -6] }],
-    [1.10, 'lin', { fh: [13, -6] }],
-    [1.60, 'out', { nh: [6, -24], fh: [3, 0], hd: -0.1 }, 'whoosh'],
-    [1.75, 'io',  { nh: [7, -25] }], [1.90, 'io', { nh: [5, -24] }, 'bell'], [2.05, 'io', { nh: [7, -25] }], [2.60, 'lin', {}],
+  ringCheck: { tag: 'N', secs: 2.6, cast: 1, needs: null, pk: 1.9, ach: 'champion', means: 'Champion: he slides the ring on and flashes it by his helmet', views: 'side', best: 'side',
+    peak: { nh: [2, -23.5, 7.5, 'open'] }, keys: [   // hand out flat, slides a ring on slowly, snaps it up by the helmet, wiggles, two glints
+    celebKey(0.30, 'io',  { nh: [12.5, -6, 3, 'grip'], fh: [10.5, -6, 2, 'flat'] }, { hd: 0.2 }),
+    celebKey(1.10, 'lin', { fh: [13.5, -6, 2, 'flat'] }),
+    celebKey(1.60, 'out', { nh: [2, -23.5, 7.5, 'open'], fh: [3, 0, 6.5, 'fist'] }, { hd: -0.1 }, 'whoosh'),
+    celebKey(1.75, 'io',  { nh: [3, -24, 8, 'open'] }), celebKey(1.90, 'io', { nh: [1.5, -23, 7.2, 'open'] }, null, 'bell'), celebKey(2.05, 'io', { nh: [3, -24, 8, 'open'] }), [2.60, 'lin', {}],
   ], after: (p, q) => { const t = q.t; for (const t0 of [1.75, 2.1]) { const u = (t - t0) / 0.22; if (u > 0 && u < 1) { const h = achHand(q, 'nh', [6, -24]), [wx, wy] = dfW(p, q, h[0] + 1.5, h[1] - 2.5); achSpark(wx, wy, 3.2 * S * figK(p) * Math.sin(Math.PI * u), 1); } } } },
-  rewriteIt: { tag: 'N', secs: 3.6, cast: 1, needs: null, pk: 2.9, ach: 'history', keys: [   // writes a number in the air, studies it, erases it, writes a bigger one, underlines twice
-    [0.20, 'io',  { nh: [12, -24] }, 'pencil'], [0.40, 'io', { nh: [16, -24] }], [0.60, 'io', { nh: [13, -17] }], [0.80, 'io', { nh: [17, -17] }],
-    [1.20, 'io',  { R: -0.12, nh: [4, -6], fh: [3, -6] }],
+  rewriteIt: { tag: 'N', secs: 3.6, cast: 1, needs: null, pk: 2.9, ach: 'history', views: 'side', best: 'side',   // writes a number in the air, studies it, erases it, writes a bigger one, underlines twice
+    means: 'rewrites the record book: rubs out the old number and writes a bigger one', peak: { nh: [13, -14, 4, 'point'] }, keys: [
+    celebKey(0.20, 'io',  { nh: [12.5, -17, 4, 'point'] }, 'pencil'), celebKey(0.40, 'io', { nh: [14, -16, 4, 'point'] }), celebKey(0.60, 'io', { nh: [12.5, -11, 4, 'point'] }), celebKey(0.80, 'io', { nh: [14, -11, 4, 'point'] }),   // a 9 in the air
+    celebKey(1.20, 'io',  'crossedArms', { R: -0.12, legs: 'stand' }),                                        // arms folded, studying it
     [1.40, 'io',  { hd: 0.1, yaw: -0.4 }], [1.55, 'io', { yaw: 0.4 }], [1.70, 'io', { yaw: 0 }],
-    [1.90, 'io',  { nh: [17, -24], R: 0.05 }, 'whoosh'], [2.10, 'io', { nh: [11, -16] }], [2.30, 'io', { nh: [17, -24] }, 'whoosh'], [2.45, 'io', { nh: [11, -16] }],
-    [2.70, 'io',  { nh: [10, -30] }, 'pencil'], [2.85, 'io', { nh: [19, -28] }], [3.00, 'io', { nh: [11, -14] }], [3.10, 'io', { nh: [19, -14] }],
-    [3.25, 'io',  { nh: [10, -10] }, 'click'], [3.35, 'io', { nh: [20, -10] }, 'click'], [3.60, 'lin', {}],
+    celebKey(1.90, 'io',  { nh: [13.5, -16, 5, 'open'], fh: 'side', R: 0.05 }, 'whoosh'), celebKey(2.10, 'io', { nh: [12.5, -10, 5, 'open'] }), celebKey(2.30, 'io', { nh: [13.5, -16, 5, 'open'] }, 'whoosh'), celebKey(2.45, 'io', { nh: [12.5, -10, 5, 'open'] }),   // rubbed out
+    celebKey(2.70, 'io',  { nh: [12.5, -18, 4, 'point'] }, 'pencil'), celebKey(2.85, 'io', { nh: [14, -16, 4, 'point'] }), celebKey(3.00, 'io', { nh: [12.5, -10, 4, 'point'] }), celebKey(3.10, 'io', { nh: [14, -10, 4, 'point'] }),   // a bigger 10
+    celebKey(3.25, 'io',  { nh: [12, -8, 4, 'point'] }, 'click'), celebKey(3.35, 'io', { nh: [14.5, -8, 4, 'point'] }, 'click'), [3.60, 'lin', {}],   // underlined twice
   ], after: (p, q) => { const t = q.t, ink = `rgb(${CELEB_DF.ink.join(',')})`;
-    if (t > 0.15 && t < 2.45) { const a = t < 1.9 ? Math.min(1, (t - 0.15) / 0.7) : 1 - (t - 1.9) / 0.55; achInkText(p, q, 15, -21, '9', 9, Math.max(0, a), ink);
-      if (t > 1.9) { const bk = S * figK(p), [wx, wy] = dfW(p, q, 15, -14); ctx.save(); ctx.fillStyle = '#e9a6b0'; for (let i = 0; i < 5; i++) { const u = ((t - 1.9) * 2 + i * 0.21) % 1; ctx.fillRect(wx + (achHash('er', i) - 0.5) * 8 * bk, wy + u * 14 * bk, 0.9 * bk, 0.9 * bk); } ctx.restore(); } }
-    if (t > 2.6) { const [wx, wy, bk] = achInkText(p, q, 15, -21, '10', 14, Math.min(1, (t - 2.6) / 0.5), ink); dfInk(p, 1); for (let i = 0; i < 2; i++) { const u = Math.min(1, Math.max(0, (t - 3.2 - i * 0.12) / 0.12)); if (u > 0) { ctx.beginPath(); ctx.moveTo(wx - 8 * bk, wy + (7 + i * 2) * bk); ctx.lineTo(wx - 8 * bk + 16 * bk * u, wy + (7 + i * 2) * bk); ctx.stroke(); } } } } },
-  snowAngel: { tag: 'N', secs: 3.8, cast: 1, needs: null, pk: 1.0, ach: 'blizzard21', keys: [   // falls flat back, three sweeps leave an angel on the turf, hops up, hands on hips, nods
-    [0.40, 'in',  { rot: -1.5, sink: 11, k: 1, nh: [0, -26], fh: [0, -26], l0: [-2, 0, 0.05], l1: [2, 0, 0.05], hd: 0 }],
-    [0.50, 'out', { lift: 1.5 }], [0.60, 'in', { lift: 0 }, 'smash'],
-    [0.85, 'io',  { nh: [10, -18], fh: [-10, -18], l0: [-5, 0.4, 0.05], l1: [5, -0.4, 0.05] }], [1.10, 'io', { nh: [0, -26], fh: [0, -26], l0: [-2, 0, 0.05], l1: [2, 0, 0.05] }],
-    [1.35, 'io',  { nh: [10, -18], fh: [-10, -18], l0: [-5, 0.4, 0.05], l1: [5, -0.4, 0.05] }], [1.60, 'io', { nh: [0, -26], fh: [0, -26], l0: [-2, 0, 0.05], l1: [2, 0, 0.05] }],
-    [1.85, 'io',  { nh: [10, -18], fh: [-10, -18], l0: [-5, 0.4, 0.05], l1: [5, -0.4, 0.05] }], [2.10, 'io', { nh: [0, -26], fh: [0, -26], l0: [-2, 0, 0.05], l1: [2, 0, 0.05] }],
-    [2.60, 'out', { rot: 0, sink: 0, k: 1, ...CLG.stand, nh: [3, 2], fh: [0, 0.5] }, 'whoosh'],
-    [2.85, 'io',  { nh: [6, 4], fh: [-4, 4], hd: 0.35, R: 0.05 }],
+    if (t > 0.15 && t < 2.45) { const a = t < 1.9 ? Math.min(1, (t - 0.15) / 0.7) : 1 - (t - 1.9) / 0.55; achInkText(p, q, 19, -14, '9', 9, Math.max(0, a), ink);
+      if (t > 1.9) { const bk = S * figK(p), [wx, wy] = dfW(p, q, 19, -9); ctx.save(); ctx.fillStyle = '#e9a6b0'; for (let i = 0; i < 5; i++) { const u = ((t - 1.9) * 2 + i * 0.21) % 1; ctx.fillRect(wx + (achHash('er', i) - 0.5) * 8 * bk, wy + u * 14 * bk, 0.9 * bk, 0.9 * bk); } ctx.restore(); } }
+    if (t > 2.6) { const [wx, wy, bk] = achInkText(p, q, 20.5, -13, '10', 11, Math.min(1, (t - 2.6) / 0.5), ink); dfInk(p, 1); for (let i = 0; i < 2; i++) { const u = Math.min(1, Math.max(0, (t - 3.2 - i * 0.12) / 0.12)); if (u > 0) { ctx.beginPath(); ctx.moveTo(wx - 8 * bk, wy + (7 + i * 2) * bk); ctx.lineTo(wx - 8 * bk + 16 * bk * u, wy + (7 + i * 2) * bk); ctx.stroke(); } } } } },
+  snowAngel: { tag: 'N', secs: 3.8, cast: 1, needs: null, pk: 2.15, ach: 'blizzard21', ground: true, means: 'A snow angel: flat on his back, arms and legs sweeping wide', views: 'front', best: 'front',
+    peak: { nh: [1, -21, 12, 'open'], fh: [1, -21, 12, 'open'] }, keys: [   // falls flat back, three sweeps leave an angel on the turf, hops up, hands on hips, nods
+    celebKey(0.22, 'out', { nh: [1, -9, 14, 'open'], fh: [1, -9, 14, 'open'] }, { rot: -0.6, sink: 4 }),      // falling back, arms flung out
+    celebKey(0.40, 'in',  { nh: [1, -21, 12, 'open'], fh: [1, -21, 12, 'open'] }, { rot: -1.5, sink: 11, lift: 7, l0: [-2, 0, 0.05], l1: [2, 0, 0.05], hd: 0 }),
+    [0.50, 'out', { lift: 8.5 }], [0.60, 'in', { lift: 7 }, 'smash'],
+    celebKey(0.85, 'io',  { nh: [2, 0, 12.5, 'open'], fh: [2, 0, 12.5, 'open'] }, { l0: [-2, 0, 0.05], l1: [2, 0, 0.05] }), celebKey(1.10, 'io', { nh: [1, -21, 12, 'open'], fh: [1, -21, 12, 'open'] }, { l0: [-3.5, 0, 0.05, 0, 0.7], l1: [3.5, 0, 0.05, 0, 0.7] }),
+    celebKey(1.35, 'io',  { nh: [2, 0, 12.5, 'open'], fh: [2, 0, 12.5, 'open'] }, { l0: [-2, 0, 0.05], l1: [2, 0, 0.05] }), celebKey(1.60, 'io', { nh: [1, -21, 12, 'open'], fh: [1, -21, 12, 'open'] }, { l0: [-3.5, 0, 0.05, 0, 0.7], l1: [3.5, 0, 0.05, 0, 0.7] }),
+    celebKey(1.85, 'io',  { nh: [2, 0, 12.5, 'open'], fh: [2, 0, 12.5, 'open'] }, { l0: [-2, 0, 0.05], l1: [2, 0, 0.05] }), celebKey(2.10, 'io', { nh: [1, -21, 12, 'open'], fh: [1, -21, 12, 'open'] }, { l0: [-3.5, 0, 0.05, 0, 0.7], l1: [3.5, 0, 0.05, 0, 0.7] }),
+    [2.30, 'lin', {}],
+    celebKey(2.45, 'io',  { nh: [1, -9, 14, 'open'], fh: [1, -9, 14, 'open'] }, { rot: -0.9, sink: 6, lift: 3 }),     // sitting up, arms out
+    celebKey(2.60, 'out', 'rest', { rot: 0, sink: 0, lift: 0, k: 1, hd: 0 }, 'whoosh'),
+    celebKey(2.85, 'io',  'rest', { hd: 0.35, R: 0.05 }),                                                     // standing, arms at his sides
     [3.05, 'io',  { hd: 0.55 }], [3.25, 'io', { hd: 0.3 }], [3.45, 'io', { hd: 0.55 }], [3.80, 'lin', {}],
   ], after: (p, q) => { const t = q.t; if (t < 0.85) return; const bk = dfInk(p, Math.min(1, (t - 0.85) / 1.2), CELEB_DF.w * 0.8), cx = p.x - p.face * 15 * bk, cy = p.y;
     ctx.beginPath(); ctx.ellipse(cx - p.face * 6 * bk, cy, 9 * bk, 15 * bk, 0, 0, Math.PI * 2); ctx.moveTo(cx + p.face * 8 * bk, cy - 4 * bk); ctx.lineTo(cx + p.face * 17 * bk, cy - 8 * bk); ctx.moveTo(cx + p.face * 8 * bk, cy + 4 * bk); ctx.lineTo(cx + p.face * 17 * bk, cy + 8 * bk); ctx.stroke(); } },
@@ -9562,168 +10136,201 @@ Object.assign(CELEB_EVENTS.td.moves, { dreamNap: 0.15, reportCard: 0.15, paperCr
 // CAREER celebrations and iconic animations (17's UPGRADE screen sells / rewards them): in no event pool, so they play only for a CAREER player who has one equipped (pcrCelebPool)
 const PC_BALL_N = { hand: 'n', rot: 0 };   // (a ball held up in the near hand)
 Object.assign(CELEB_MOVES, {
-  pcCapTip: { tag: 'N', secs: 2.0, cast: 1, needs: null, pk: 1.35, ach: 'carTopTen', keys: [   // pulls a draft cap low over the helmet, then tips its brim to the crowd with two fingers
-    [0.20, 'out', { nh: [4, -27], fh: [-2, -27], hd: 0.1 }],
-    [0.50, 'io',  { nh: [5, -23], fh: [-1, -23], hd: 0.28 }, 'whoosh:0.4'],
-    [0.80, 'io',  { nh: [3, 2], fh: [0, 0.5], hd: 0 }],
-    [1.10, 'out', { nh: [8, -24], hd: -0.1 }],
-    [1.35, 'snap', { nh: [13, -26], hd: -0.15 }, 'click'],
-    [1.70, 'io',  { nh: [6, -6] }],
+  pcCapTip: { tag: 'N', secs: 2.0, cast: 1, needs: null, pk: 1.35, ach: 'carTopTen', views: 'side', best: 'side',   // pulls a draft cap low over the helmet, then tips its brim to the crowd with two fingers
+    means: 'tips his cap to the crowd: a gentleman\'s thank-you', peak: { nh: [8, -25, 4, 'two'] }, keys: [
+    celebKey(0.08, 'in',  { nh: [7, -12, 4, 'open'], fh: [6, -12, 4, 'open'] }),
+    celebKey(0.20, 'out', { nh: [3, -26, 3, 'grip'], fh: [1, -26, 3, 'grip'], hd: 0.1 }),                     // both hands on the cap
+    celebKey(0.50, 'io',  { nh: [4, -24, 4, 'grip'], fh: [1, -24, 4, 'grip'], hd: 0.28 }, 'whoosh:0.4'),      // pulled down low
+    celebKey(0.65, 'io',  { nh: [7, -12, 4, 'open'], fh: [6, -12, 4, 'open'] }),
+    celebKey(0.85, 'io',  { nh: [5, -5, 5, 'fist'], fh: 'side', hd: 0 }),
+    celebKey(1.10, 'out', { nh: [9, -18, 6, 'two'], hd: -0.05 }),                                              // two fingers up...
+    celebKey(1.35, 'snap', { nh: [8, -25, 4, 'two'], hd: -0.15 }, 'click'),                                    // ...to the brim: the tip
+    [1.55, 'lin', {}],
+    celebKey(1.75, 'io',  { nh: [9, -16, 6, 'two'], hd: 0 }),                                                  // a little flick off it
     [2.00, 'lin', {}],
   ] },
-  pcMicDrop: { tag: 'N', secs: 3.0, cast: 1, needs: null, pk: 1.3, ach: 'carPress', keys: [   // a pencil microphone out at arm's length, the hand opens, he watches it fall, walks off
-    [0.30, 'out', { nh: [14, -14], al: 1.15, hd: -0.05 }],
-    [1.10, 'lin', { nh: [14, -14] }],
-    [1.30, 'snap', { nh: [15, -11] }],
-    [1.80, 'io',  { nh: [5, 0], al: 1, hd: 0.3 }],
-    [2.40, 'io',  { nh: [3, 2], hd: -0.1, ox: -4 }],
+  pcMicDrop: { tag: 'N', secs: 3.0, cast: 1, needs: null, pk: 1.3, ach: 'carPress', views: 'side', best: 'side',   // a pencil microphone out at arm's length, the hand opens, he watches it fall, walks off
+    means: 'mic drop: nothing more to say', peak: { nh: [12.5, -12, 5, 'open'] }, keys: [
+    celebKey(0.30, 'out', { nh: [12, -13, 5, 'grip'], hd: -0.05 }),                                            // the mic held out at arm's length
+    [1.10, 'lin', {}],
+    celebKey(1.30, 'snap', { nh: [12.5, -12, 5, 'open'] }),                                                    // the hand opens
+    [1.50, 'lin', {}],
+    celebKey(1.80, 'io',  { nh: 'side', hd: 0.3 }),                                                            // watches it fall
+    celebKey(2.40, 'io',  { hd: -0.1, ox: -4 }),
     [3.00, 'lin', { ox: -8 }],
   ], after: (p, q) => { const t = q.t, bk = S * figK(p), h = achHand(q, 'nh', [14, -14]), dt = Math.max(0, t - 1.3), y = Math.min(13, h[1] + 70 * dt * dt), [wx, wy] = dfW(p, q, h[0], y), lie = y >= 13;
     ctx.save(); ctx.translate(wx, wy); ctx.rotate(lie ? 1.5 : 0.25 + dt * 3); ctx.fillStyle = '#3a3a3a'; ctx.fillRect(-0.6 * bk, 0, 1.2 * bk, 5 * bk); ctx.fillStyle = '#6d6d6d'; ctx.beginPath(); ctx.arc(0, -0.4 * bk, 1.5 * bk, 0, Math.PI * 2); ctx.fill(); ctx.restore(); } },
-  pcBallSpin: { tag: 'N', secs: 2.7, pk: 0.66, cast: 1, needs: null, ach: 'carTd', ball: celebTopBall, keys: [   // sets the ball on its point, spins it like a top, steps back with both palms out
-    [0,    'io',   { nh: [5, -6] }],
-    [0.14, 'out',  { k: 0.92, sink: 1, ...CLG.bend, nh: [8, -1], fh: [-3, 1] }],
-    [0.40, 'io',   { k: 0.8, sink: 3, ...CLG.crouch, R: 0.34, nh: [11, 8.5], fh: [-4, 3], hd: 0.32 }],
-    [0.52, 'io',   { nh: [9, 8] }],
-    [0.66, 'snap', { nh: [15, 6.5] }, 'snap'],
-    [0.80, 'out',  { nh: [14, 1], R: 0.26 }, 'whoosh:0.4'],
-    [1.20, 'io',   { k: 1.03, sink: 0, R: -0.05, ...CLG.stand, ox: -5, nh: [10, -7], fh: [8, -6], hd: 0.25 }],
-    [1.80, 'io',   { nh: [11, -8], fh: [9, -7] }],
-    [2.50, 'lin',  {}],
+  pcBallSpin: { tag: 'N', secs: 2.7, pk: 0.66, cast: 1, needs: null, ach: 'carTd', ball: celebTopBall, views: 'side', best: 'side',   // sets the ball on its point, spins it like a top, steps back with both palms out
+    means: 'spins the ball like a top on the turf and backs off: too cool', peak: { nh: [10, 2, 4, 'open'] }, keys: [
+    celebKey(0,    'io',  { nh: [5, -6, 4, 'grip'] }),
+    celebKey(0.14, 'out', { sink: 1, legs: 'bend', nh: [7, -2, 4, 'grip'], fh: [-3, 1, 6] }),
+    celebKey(0.40, 'io',  { sink: 3, legs: 'crouch', R: 0.34, nh: [9, 3, 3, 'grip'], fh: [-3, 2, 6], hd: 0.32 }),   // down: the ball set on its point
+    celebKey(0.52, 'io',  { nh: [8.5, 3, 3, 'grip'] }),
+    celebKey(0.66, 'snap', { nh: [10, 2, 4, 'open'] }, 'snap'),                                                // the flick: spinning
+    celebKey(0.80, 'out', { nh: [10, -1, 4.5, 'open'], R: 0.26 }, 'whoosh:0.4'),
+    celebKey(1.20, 'io',  { sink: 0, legs: 'stand', R: -0.05, ox: -5, nh: [9, -5, 4, 'open'], fh: [9, -5, 4, 'open'], hd: 0.25 }),   // backs off, both palms out
+    celebKey(1.80, 'io',  { nh: [9.5, -6, 4, 'open'], fh: [9.5, -5.5, 4, 'open'] }),
+    [2.50, 'lin', {}],
   ] },
-  pcToldYou: { tag: 'N', secs: 2.2, cast: 1, needs: null, pk: 0.95, ach: 'carCalled', keys: [   // taps his chest twice, points at the sideline, a slow nod
-    [0.15, 'out', { nh: [7, -12] }], [0.30, 'snap', { nh: [3, -11] }, 'slap:0.4'],
-    [0.45, 'out', { nh: [7, -12] }], [0.60, 'snap', { nh: [3, -11] }, 'slap:0.4'],
-    [0.95, 'out', { nh: [15, -16], al: 1.15 }, 'whoosh:0.5'],
-    [1.30, 'io',  { hd: 0.22 }], [1.60, 'io', { hd: -0.05 }], [1.85, 'io', { hd: 0.22 }],
+  pcToldYou: { tag: 'N', secs: 2.2, cast: 1, needs: null, pk: 0.95, ach: 'carCalled', views: 'side', best: 'side', aim: 'fwd',   // taps his chest twice, points at the sideline, a slow nod
+    means: 'told you so: taps his chest, then points at the doubters', peak: { nh: [13, -14, 4, 'point'] }, keys: [
+    celebKey(0.15, 'out', { nh: [8, -9, 4, 'fist'] }), celebKey(0.30, 'snap', { nh: 'chest' }, 'slap:0.4'),
+    celebKey(0.45, 'out', { nh: [8, -9, 4, 'fist'] }), celebKey(0.60, 'snap', { nh: 'chest' }, 'slap:0.4'),
+    celebKey(0.95, 'out', { nh: [13, -14, 4, 'point'], legs: 'stag' }, 'whoosh:0.5'),                         // the point
+    [1.30, 'io', { hd: 0.22 }], [1.60, 'io', { hd: -0.05 }], [1.85, 'io', { hd: 0.22 }],
     [2.20, 'lin', {}],
   ] },
-  pcAirplane: { tag: 'N', secs: 2.6, cast: 1, needs: null, pk: 0.8, ach: 'carKrTd', keys: [   // arms out wide, banking left and right through the end zone
-    [0.30, 'out', { nh: [11, -15], fh: [-11, -15], al: 1.2 }, 'whoosh:0.5'],
-    [0.80, 'io',  { R: 0.2, ox: 3 }], [1.40, 'io', { R: -0.2, ox: 6 }], [2.00, 'io', { R: 0.15, ox: 9 }],
-    [2.60, 'lin', { R: 0, ox: 10 }],
+  pcAirplane: { tag: 'N', secs: 2.6, cast: 1, needs: null, pk: 0.8, ach: 'carKrTd', views: 'front', best: 'front', lat: false,   // arms out wide, banking left and right through the end zone
+    means: 'the airplane: arms straight out like wings, banking one way then the other', peak: { nh: [0.5, -14, 20.6, 'open'], fh: [0.5, -7, 20.6, 'open'] }, keys: [
+    celebKey(0.30, 'out', { nh: [0.5, -10.5, 20.6, 'open'], fh: [0.5, -10.5, 20.6, 'open'], legs: 'wide', al: 1.03 }, 'whoosh:0.5'),   // wings out (straight arms)
+    celebKey(0.80, 'io',  { nh: [0.5, -14, 20.6, 'open'], fh: [0.5, -7, 20.6, 'open'], hd: 0.05, ox: 3 }),     // banks one way...
+    celebKey(1.40, 'io',  { nh: [0.5, -7, 20.6, 'open'], fh: [0.5, -14, 20.6, 'open'], hd: -0.05, ox: 6 }),    // ...and the other
+    celebKey(2.00, 'io',  { nh: [0.5, -13, 20.6, 'open'], fh: [0.5, -8, 20.6, 'open'], hd: 0.04, ox: 9 }),
+    celebKey(2.60, 'lin', { nh: [0.5, -10.5, 20.6, 'open'], fh: [0.5, -10.5, 20.6, 'open'], hd: 0, ox: 10 }),
   ] },
-  pcWaveBye: { tag: 'N', secs: 2.8, cast: 1, needs: null, pk: 0.7, ach: 'carRival', keys: [   // a slow open-hand wave at the other bench, then he jogs off
-    [0.30, 'out', { nh: [7, -26] }], [0.70, 'io', { nh: [11, -25] }], [1.10, 'io', { nh: [7, -26] }], [1.50, 'io', { nh: [11, -25] }],
-    [1.90, 'io',  { nh: [3, 2], hd: -0.1, ox: -3 }],
+  pcWaveBye: { tag: 'N', secs: 2.8, cast: 1, needs: null, pk: 0.7, ach: 'carRival', views: 'front', best: 'front', lat: false,   // a slow open-hand wave at the other bench, then he jogs off
+    means: 'bye-bye: a slow wave to the other bench, then off he goes', peak: { nh: [2, -19, 14, 'open'] }, keys: [
+    celebKey(0.14, 'in', { nh: [3, -6, 10, 'open'] }), celebKey(0.30, 'out', { nh: [2, -19, 11, 'open'] }), celebKey(0.70, 'io', { nh: [2, -19, 14, 'open'] }), celebKey(1.10, 'io', { nh: [2, -19, 11, 'open'] }), celebKey(1.50, 'io', { nh: [2, -19, 14, 'open'] }),
+    celebKey(1.90, 'io',  { nh: 'side', hd: -0.1, ox: -3 }),
     [2.80, 'lin', { ox: -9 }],
   ] },
-  pcSuitcase: { tag: 'N', secs: 3.2, cast: 1, needs: null, pk: 2.2, ach: 'carJourney', keys: [   // sets down a suitcase, snaps the latches, pulls out the ball
-    [0.30, 'out', { nh: [10, 4], ...CLG.bend, sink: 1, R: 0.2 }],
-    [0.70, 'io',  { nh: [11, 9], sink: 2.5, ...CLG.crouch, R: 0.3 }],
-    [1.00, 'snap', { nh: [9, 8], fh: [13, 8] }, 'click'], [1.20, 'snap', { nh: [9, 7.5], fh: [13, 7.5] }, 'click'],
-    [1.70, 'out', { nh: [11, 6], fh: [4, 2] }],
-    [2.20, 'snap', { nh: [9, -22], sink: 0, ...CLG.stand, R: 0, hd: -0.15 }, 'whoosh'],
+  pcSuitcase: { tag: 'N', secs: 3.2, cast: 1, needs: null, pk: 2.2, ach: 'carJourney', views: 'side', best: 'side',   // sets down a suitcase, snaps the latches, pulls out the ball
+    means: 'packed and ready: sets down a suitcase, snaps it open, pulls something out and holds it up', peak: { nh: [12, -15, 5, 'grip'] }, keys: [
+    celebKey(0.30, 'out', { nh: [8, 2, 4, 'grip'], legs: 'bend', sink: 1, R: 0.2 }),                          // the case carried down
+    celebKey(0.70, 'io',  { nh: [8, 3, 3, 'grip'], sink: 2.5, legs: 'crouch', R: 0.3 }),                      // set on the turf
+    celebKey(1.00, 'snap', { nh: [8, 3, 2.5, 'open'], fh: [9, 3, 1, 'open'] }, 'click'), celebKey(1.20, 'snap', { nh: [8, 2.5, 2.5, 'open'], fh: [9, 2.5, 1, 'open'] }, 'click'),   // the latches
+    celebKey(1.70, 'out', { nh: [8.5, 3, 3, 'grip'], fh: [4, 1, 6, 'open'] }),                                // reaches in
+    celebKey(2.20, 'snap', { nh: [12, -15, 5, 'grip'], fh: 'side', sink: 0, legs: 'stand', R: 0, hd: -0.15 }, 'whoosh'),   // held up
     [3.20, 'lin', {}],
-  ], after: (p, q) => { const t = q.t, bk = S * figK(p), h = t < 0.7 ? achHand(q, 'nh', [10, 4]) : [12, 11], [wx, wy] = dfW(p, q, h[0], h[1]), w = 9 * bk, hh = 5.5 * bk;
+  ], after: (p, q) => { const t = q.t, sz = figK(p), bk = S * sz, h = achHand(q, 'nh', [10, 4]), [wx, wy] = t < 0.7 ? dfW(p, q, h[0], h[1]) : [p.x + p.face * 12 * bk, p.y + FOOT * (1 - sz) + 11.3 * bk], w = 9 * bk, hh = 5.5 * bk;   // (set down: on the turf in front of him, not riding his pose)
     ctx.save(); ctx.fillStyle = '#8a5a2b'; ctx.strokeStyle = 'rgba(40,24,10,0.9)'; ctx.lineWidth = 0.6 * bk; ctx.fillRect(wx - w / 2, wy - hh / 2, w, hh); ctx.strokeRect(wx - w / 2, wy - hh / 2, w, hh);
     ctx.fillStyle = '#e0b021'; ctx.fillRect(wx - w * 0.3, wy - hh / 2 - 0.4 * bk, 1.2 * bk, 1 * bk); ctx.fillRect(wx + w * 0.3 - 1.2 * bk, wy - hh / 2 - 0.4 * bk, 1.2 * bk, 1 * bk); ctx.restore(); } },
-  pcKissRing: { tag: 'N', secs: 2.4, cast: 1, needs: null, pk: 1.5, ach: 'carBowl', keys: [   // fist up, kisses the knuckle, shows it to the camera
-    [0.30, 'out', { nh: [7, -24] }],
-    [0.80, 'io',  { nh: [7, -19], hd: 0.15 }],
-    [1.10, 'lin', { nh: [7, -19] }],
-    [1.50, 'snap', { nh: [13, -20], al: 1.1, hd: -0.05 }, 'click'],
+  pcKissRing: { tag: 'N', secs: 2.4, cast: 1, needs: null, pk: 1.5, ach: 'carBowl', views: 'side', best: 'side',   // fist up, kisses the knuckle, shows it to the camera
+    means: 'kisses the ring: champion', peak: { nh: [12, -16, 5, 'fist'] }, keys: [
+    celebKey(0.30, 'out', { nh: [10, -16, 6, 'fist'] }),                                                       // the fist up
+    celebKey(0.80, 'io',  { nh: 'mouth', nsh: 'fist', hd: 0.15 }),                                              // a kiss on the knuckle
+    [1.10, 'lin', {}],
+    celebKey(1.50, 'snap', { nh: [12, -16, 5, 'fist'], hd: -0.05 }, 'click'),                                  // shown off
     [2.40, 'lin', {}],
   ], after: (p, q) => { if (q.t < 1.5) return; const bk = S * figK(p), h = achHand(q, 'nh', [13, -20]), [wx, wy] = dfW(p, q, h[0], h[1]); ctx.save(); ctx.strokeStyle = '#e0b021'; ctx.lineWidth = 0.8 * bk; ctx.beginPath(); ctx.arc(wx, wy, 1.4 * bk, 0, Math.PI * 2); ctx.stroke(); ctx.restore(); } },
-  pcCold: { tag: 'N', secs: 3.0, cast: 1, needs: null, pk: 1.2, ach: 'carIce', keys: [   // ICONIC: blows on his fingertips, one shiver from the shoulders down, then dead still, arms crossed
-    [0.30, 'out', { nh: [7, -19], fh: [6, -19], hd: 0.05 }, 'whoosh:0.3'],
-    [0.80, 'lin', { nh: [7, -19], fh: [6, -19] }],
-    [1.00, 'snap', { R: 0.05, sink: 0.4 }], [1.08, 'snap', { R: -0.05 }], [1.16, 'snap', { R: 0.04 }], [1.24, 'snap', { R: -0.03 }], [1.32, 'io', { R: 0, sink: 0 }],
-    [1.70, 'io',  { nh: [-1, -9], fh: [3, -8], hd: -0.05 }],
+  pcCold: { tag: 'N', secs: 3.0, cast: 1, needs: null, pk: 1.8, ach: 'carIce', views: 'front', best: 'front', lat: false, touch: ['nh', 'fh'],   // ICONIC: blows on his fingertips, one shiver from the shoulders down, then dead still, arms crossed
+    means: 'ice cold: blows on his fingers, one shiver, then frozen still with his arms folded', peak: 'crossedArms', keys: [
+    celebKey(0.30, 'out', { nh: [7, -8, 1.5, 'open'], fh: [7, -8, 1.5, 'open'], hd: 0.35 }, 'whoosh:0.3'),   // cupped hands in front of his chest, head bowed: blowing on them
+    [0.80, 'lin', {}],
+    [1.00, 'snap', { R: 0.05, sink: 0.4, yaw: 0.12 }], [1.08, 'snap', { R: -0.05, yaw: -0.12 }], [1.16, 'snap', { R: 0.04, yaw: 0.1 }], [1.24, 'snap', { R: -0.03, yaw: -0.06 }], [1.32, 'io', { R: 0, sink: 0, yaw: 0 }],   // the shiver
+    celebKey(1.70, 'io',  'crossedArms', { hd: -0.05 }),                                                       // frozen, arms folded
     [3.00, 'lin', {}],
   ] },
-  pcPalm: { tag: 'N', secs: 1.6, cast: 1, needs: null, pk: 0.25, ach: 'carHands', ball: () => PC_BALL_N, keys: [   // ICONIC (receiver): the catch finishes with the ball palmed high over his head
-    [0.25, 'snap', { nh: [4, -30], al: 1.25, hd: -0.1 }, 'whoosh:0.5'],
-    [1.30, 'lin', { nh: [4, -30], al: 1.25 }],
-    [1.60, 'lin', {}],
+  pcPalm: { tag: 'N', secs: 1.6, cast: 1, needs: null, pk: 0.25, ach: 'carHands', ball: () => PC_BALL_N, views: 'side', best: 'side',   // ICONIC (receiver): the catch finishes with the ball palmed high over his head
+    means: 'palms the ball one-handed high over his head: big hands', peak: { nh: [1, -27.5, 5, 'open'] }, keys: [
+    celebKey(0.12, 'in',  { nh: [5, -9, 8, 'open'] }),
+    celebKey(0.25, 'snap', { nh: [1, -27.5, 5, 'open'], hd: -0.15 }, 'whoosh:0.5'),                          // up high, one hand
+    [1.30, 'lin', {}],
+    celebKey(1.60, 'lin', { nh: [5, -6, 4, 'grip'], hd: 0 }),
   ] },
-  pcFollow: { tag: 'N', secs: 1.4, cast: 1, needs: null, pk: 0.15, ach: 'carHands', keys: [   // ICONIC (QB): the throwing arm held in the follow-through
-    [0.15, 'snap', { nh: [12, -6], al: 1.2, fh: [-6, -4], R: 0.12 }],
-    [1.10, 'lin', { nh: [12, -6], al: 1.2, fh: [-6, -4], R: 0.12 }],
-    [1.40, 'lin', {}],
+  pcFollow: { tag: 'N', secs: 1.4, cast: 1, needs: null, pk: 0.15, ach: 'carHands', views: 'side', best: 'side',   // ICONIC (QB): the throwing arm held in the follow-through
+    means: 'holds his throwing follow-through, admiring the pass', peak: { nh: [10, -2, 0, 'open'] }, keys: [
+    celebKey(0.15, 'snap', { nh: [10, -2, 0, 'open'], fh: [-4, -3, 6, 'open'], R: 0.12, legs: 'stag' }),     // the arm through and across, the other back for balance
+    [1.10, 'lin', {}],
+    celebKey(1.40, 'lin', { nh: 'side', fh: 'side', R: 0, legs: 'stand' }),
   ] },
-  pcRecess: { tag: 'N', secs: 2.6, cast: 1, needs: null, pk: 0.45, ach: 'carGmTd', keys: [   // RECESS BELL: two yanks on a bell rope, up on his toes each pull, then a hand cupped to his ear for the crowd
-    [0.25, 'out',  { nh: [4, -30], fh: [3, -28], al: 1.2 }],
-    [0.45, 'snap', { nh: [4, -18], fh: [3, -16], lift: 1.5 }, 'bell'],
-    [0.75, 'io',   { nh: [4, -30], fh: [3, -28], lift: 0 }],
-    [0.95, 'snap', { nh: [4, -18], fh: [3, -16], lift: 1.5 }, 'bell'],
-    [1.30, 'io',   { nh: [5, -2], fh: [-8, -20], lift: 0, hd: -0.1 }],
-    [2.20, 'lin',  { fh: [-8, -20], hd: -0.18 }],
-    [2.60, 'lin',  {}],
+  pcRecess: { tag: 'N', secs: 2.6, cast: 1, needs: null, pk: 0.45, ach: 'carGmTd', views: 'side', best: 'side',   // RECESS BELL: a hand bell rung high over his head, up on his toes each ring
+    means: 'rings the recess bell high over his head: school\'s out', peak: { nh: [2, -27, 6, 'grip'] }, keys: [
+    celebKey(0.12, 'in',  { nh: [7, -12, 6, 'grip'], fh: 'hip', ew: 0.4 }),
+    celebKey(0.30, 'out', { nh: [1, -27, 4.5, 'grip'] }),                                                      // the bell up high
+    celebKey(0.45, 'snap', { nh: [2, -27, 6, 'grip'], lift: 1.5 }, 'bell'),                                    // ring
+    celebKey(0.65, 'io',  { nh: [0.5, -27.5, 4, 'grip'], lift: 0 }),
+    celebKey(0.80, 'snap', { nh: [2, -27, 6, 'grip'], lift: 1.5 }, 'bell'),                                    // ring
+    celebKey(1.00, 'io',  { nh: [0.5, -27.5, 4, 'grip'], lift: 0 }),
+    celebKey(1.15, 'snap', { nh: [2, -27, 6, 'grip'], lift: 1.5 }, 'bell'),                                    // and ring
+    celebKey(1.35, 'io',  { nh: [1, -27, 5, 'grip'], lift: 0, hd: -0.15 }),
+    [2.10, 'lin', {}],
+    celebKey(2.45, 'io',  { nh: [5, -6, 5, 'grip'], fh: 'side', ew: 0, hd: 0 }),
+    [2.60, 'lin', {}],
   ] },
-  pcEraser: { tag: 'N', secs: 2.8, cast: 1, needs: null, pk: 1.5, ach: 'carGmComeback', keys: [   // ERASER: crouched, both hands scrub the turf, blows the dust off a palm, stands and dusts his shoulders
-    [0.30, 'out',  { k: 0.85, sink: 3, ...CLG.crouch, R: 0.3, nh: [12, 9], fh: [6, 9] }],
-    [0.50, 'io',   { nh: [15, 9], fh: [9, 9] }, 'scrape:0.4'], [0.70, 'io', { nh: [11, 9], fh: [5, 9] }], [0.90, 'io', { nh: [15, 9], fh: [9, 9] }, 'scrape:0.4'], [1.10, 'io', { nh: [11, 9], fh: [5, 9] }],
-    [1.50, 'io',   { k: 1, sink: 0, ...CLG.stand, R: 0, nh: [9, -17], fh: [3, 2], hd: 0.1 }, 'whoosh:0.3'],
-    [1.90, 'io',   { nh: [6, -12], hd: 0 }],
-    [2.10, 'snap', { nh: [-3, -13] }, 'slap:0.3'], [2.35, 'snap', { nh: [5, -6], fh: [4, -13] }, 'slap:0.3'],
-    [2.80, 'lin',  {}],
+  pcEraser: { tag: 'N', secs: 2.8, cast: 1, needs: null, pk: 1.5, ach: 'carGmComeback', views: 'side', best: 'side',   // ERASER: crouched, both hands scrub the turf, blows the dust off a palm, stands and dusts his shoulders
+    means: 'erases the mistake: scrubs the turf, blows the dust off his palm, brushes off his shoulders', peak: { nh: [11, -14, 4, 'flat'] }, keys: [
+    celebKey(0.30, 'out', { sink: 3, legs: 'crouch', R: 0.3, nh: [8, 2, 4, 'flat'], fh: [7, 2, 2, 'flat'] }),  // down, both hands on the turf
+    celebKey(0.50, 'io',  { nh: [10, 2, 4, 'flat'], fh: [9, 2, 2, 'flat'] }, 'scrape:0.4'), celebKey(0.70, 'io', { nh: [7, 2, 4, 'flat'], fh: [6, 2, 2, 'flat'] }), celebKey(0.90, 'io', { nh: [10, 2, 4, 'flat'], fh: [9, 2, 2, 'flat'] }, 'scrape:0.4'), celebKey(1.10, 'io', { nh: [7, 2, 4, 'flat'], fh: [6, 2, 2, 'flat'] }),   // scrubbing
+    celebKey(1.50, 'io',  { sink: 0, legs: 'stand', R: 0, nh: [11, -14, 4, 'flat'], fh: 'side', hd: 0.1 }, 'whoosh:0.3'),   // the palm up: blows the dust off it
+    [1.70, 'lin', {}],
+    celebKey(1.90, 'io',  { nh: [8, -9, 4, 'flat'], hd: 0 }),
+    celebKey(2.10, 'snap', { nh: 'oppShoulder' }, 'slap:0.3'), celebKey(2.35, 'snap', { nh: [5, -4, 5], fh: 'oppShoulder' }, 'slap:0.3'),   // dusts off each shoulder
+    [2.80, 'lin', {}],
   ] },
-  pcStraightA: { tag: 'N', secs: 2.9, cast: 1, needs: null, pk: 1.9, ach: 'carSsnGpa', keys: [   // STRAIGHT A'S: licks a fingertip, writes a big letter in the air, underlines it twice, taps his temple
-    [0.25, 'out',  { nh: [8, -19], hd: 0.05 }], [0.45, 'lin', { nh: [8, -19] }],
-    [0.75, 'io',   { nh: [14, -26], al: 1.15 }], [0.95, 'io', { nh: [17, -12] }], [1.10, 'io', { nh: [15, -19] }], [1.25, 'io', { nh: [12, -19] }],
-    [1.45, 'io',   { nh: [10, -9] }], [1.60, 'io', { nh: [18, -9] }, 'whoosh:0.3'], [1.75, 'io', { nh: [10, -8] }], [1.90, 'io', { nh: [18, -8] }, 'whoosh:0.3'],
-    [2.30, 'io',   { nh: [7, -23], hd: -0.1 }], [2.45, 'snap', { nh: [6, -22] }, 'click'],
-    [2.90, 'lin',  {}],
+  pcStraightA: { tag: 'N', secs: 2.9, cast: 1, needs: null, pk: 1.9, ach: 'carSsnGpa', views: 'side', best: 'side',   // STRAIGHT A'S: licks a fingertip, writes a big letter in the air, underlines it twice, taps his temple
+    means: 'straight A: writes a big A in the air, underlines it twice, taps his temple', peak: { nh: [14.5, -7, 4, 'point'] }, keys: [
+    celebKey(0.25, 'out', { nh: 'mouth', hd: 0.05 }), [0.45, 'lin', {}],                                      // licks a fingertip
+    celebKey(0.75, 'io',  { nh: [13, -18, 4, 'point'] }), celebKey(0.95, 'io', { nh: [14.5, -10, 4, 'point'] }), celebKey(1.10, 'io', { nh: [13.5, -14, 4, 'point'] }), celebKey(1.25, 'io', { nh: [12, -14, 4, 'point'] }),   // an A
+    celebKey(1.45, 'io',  { nh: [11.5, -8, 4, 'point'] }), celebKey(1.60, 'io', { nh: [14.5, -8, 4, 'point'] }, 'whoosh:0.3'), celebKey(1.75, 'io', { nh: [11.5, -7, 4, 'point'] }), celebKey(1.90, 'io', { nh: [14.5, -7, 4, 'point'] }, 'whoosh:0.3'),   // underlined twice
+    celebKey(2.30, 'io',  { nh: [-2, -22, 8, 'point'], hd: -0.1 }), celebKey(2.45, 'snap', { nh: [-1.5, -21.5, 8, 'point'] }, 'click'),   // taps his temple
+    [2.90, 'lin', {}],
   ] },
-  pcRingCount: { tag: 'N', secs: 2.9, cast: 1, needs: null, pk: 0.7, ach: 'carCarBowls', keys: [   // RING COUNT: one hand up, a finger counted off a beat for each title, then the full hand waved at the stands
-    [0.30, 'out',  { nh: [10, -26], al: 1.1 }],
-    [0.70, 'snap', { nh: [11, -27] }, 'click:0.4'], [1.10, 'snap', { nh: [10, -26] }, 'click:0.4'], [1.50, 'snap', { nh: [11, -27] }, 'click:0.4'],
-    [1.90, 'io',   { nh: [14, -25], hd: -0.1 }], [2.20, 'io', { nh: [10, -27] }], [2.50, 'io', { nh: [14, -25] }],
-    [2.90, 'lin',  {}],
+  pcRingCount: { tag: 'N', secs: 2.9, cast: 1, needs: null, pk: 0.7, ach: 'carCarBowls', views: 'front', best: 'front', lat: false,   // RING COUNT: one hand up, a finger counted off a beat for each title, then the full hand waved at the stands
+    means: 'counts his rings finger by finger, then waves the whole hand at the stands', peak: { nh: [2, -19, 12, 'point'] }, keys: [
+    celebKey(0.14, 'in',  { nh: [3, -6, 10, 'fist'] }),
+    celebKey(0.30, 'out', { nh: [2, -19, 12, 'fist'] }),
+    celebKey(0.70, 'snap', { nh: [2, -19.5, 12, 'point'] }, 'click:0.4'), celebKey(1.10, 'snap', { nh: [2, -19, 12, 'two'] }, 'click:0.4'), celebKey(1.50, 'snap', { nh: [2, -19.5, 12, 'open'] }, 'click:0.4'),   // one, two, three
+    celebKey(1.90, 'io',  { nh: [2, -19, 14, 'open'], hd: -0.1 }), celebKey(2.20, 'io', { nh: [2, -19, 11, 'open'] }), celebKey(2.50, 'io', { nh: [2, -19, 14, 'open'] }),   // the whole hand waved
+    [2.90, 'lin', {}],
   ] },
-  pcSubIn: { tag: 'N', secs: 3.1, cast: 1, needs: null, pk: 0.9, ach: 'carPlBench', keys: [   // SUB IN: peels off a warm-up jacket, tosses it, cracks his neck both ways, jogs in place
-    [0.30, 'out',  { nh: [-2, -14], fh: [3, -14] }],
-    [0.60, 'io',   { nh: [-6, -8], fh: [-4, -10], R: -0.1 }],
-    [0.90, 'snap', { nh: [16, -18], fh: [3, 2], R: 0.05, al: 1.2 }, 'whoosh:0.4'],
-    [1.20, 'io',   { nh: [3, 2], hd: 0.3 }], [1.45, 'snap', { hd: -0.3 }, 'click:0.3'], [1.70, 'snap', { hd: 0.3 }, 'click:0.3'], [1.95, 'io', { hd: 0 }],
-    [2.10, 'io',   { lift: 1, nh: [5, -6], fh: [-3, -5] }], [2.25, 'io', { lift: 0 }], [2.40, 'io', { lift: 1 }], [2.55, 'io', { lift: 0 }], [2.70, 'io', { lift: 1 }], [2.85, 'io', { lift: 0 }],
-    [3.10, 'lin',  {}],
+  pcSubIn: { tag: 'N', secs: 3.1, cast: 1, needs: null, pk: 0.9, ach: 'carPlBench', views: 'side', best: 'side',   // SUB IN: peels off a warm-up jacket, tosses it, cracks his neck both ways, jogs in place
+    means: 'checking in: peels off the warm-up jacket, tosses it, cracks his neck, ready to go', peak: { nh: [12, -16, 5, 'open'] }, keys: [
+    celebKey(0.30, 'out', { nh: [6, -8, 3, 'grip'], fh: [6, -8, 3, 'grip'] }),                                // hands on the jacket's front
+    celebKey(0.45, 'io',  { nh: [3, -3, 9, 'grip'], fh: [3, -3, 9, 'grip'], R: -0.05 }),                      // opened out...
+    celebKey(0.60, 'io',  { nh: [-5, -4, 7, 'grip'], fh: [-5, -4, 7, 'grip'], R: -0.1 }),                     // ...and peeled back off his arms
+    celebKey(0.75, 'in',  { nh: [4, -4, 9, 'grip'], fh: 'side', R: 0 }),
+    celebKey(0.90, 'snap', { nh: [12, -16, 5, 'open'], R: 0.05 }, 'whoosh:0.4'),                              // tossed
+    celebKey(1.20, 'io',  { nh: 'side', hd: 0.3 }), [1.45, 'snap', { hd: -0.3 }, 'click:0.3'], [1.70, 'snap', { hd: 0.3 }, 'click:0.3'], [1.95, 'io', { hd: 0 }],   // neck cracked both ways
+    celebKey(2.10, 'io',  { lift: 1, nh: [6, -6, 4], fh: [-3, -5, 6] }), [2.25, 'io', { lift: 0 }], [2.40, 'io', { lift: 1 }], [2.55, 'io', { lift: 0 }], [2.70, 'io', { lift: 1 }], [2.85, 'io', { lift: 0 }],   // jogging in place
+    [3.10, 'lin', {}],
   ] },
-  pcReportCard: { tag: 'N', secs: 3.0, cast: 1, needs: null, pk: 2.45, ach: 'carPlRevenge', keys: [   // REPORT CARD: pulls a card from his waistband, reads it, a slow head shake, flicks it at the ground
-    [0.30, 'out',  { nh: [6, 1] }],
-    [0.60, 'io',   { nh: [11, -14], fh: [9, -14], hd: 0.25 }], [1.20, 'lin', { nh: [11, -14], fh: [9, -14] }],
-    [1.45, 'io',   { hd: 0.05 }], [1.70, 'io', { hd: 0.35 }], [1.95, 'io', { hd: 0.05 }], [2.20, 'io', { hd: 0.3 }],
-    [2.45, 'snap', { nh: [16, 4], fh: [3, 2], hd: 0.3 }, 'whoosh:0.4'],
-    [3.00, 'lin',  {}],
+  pcReportCard: { tag: 'N', secs: 3.0, cast: 1, needs: null, pk: 2.45, ach: 'carPlRevenge', views: 'side', best: 'side',   // REPORT CARD: pulls a card from his waistband, reads it, a slow head shake, flicks it at the ground
+    means: 'grades the other team: reads their report card, shakes his head, flicks it away', peak: { nh: [10, 0, 4, 'open'] }, keys: [
+    celebKey(0.30, 'out', { nh: [5, 2, 5, 'grip'] }),                                                         // the card out of his waistband
+    celebKey(0.60, 'io',  { nh: [11, -8, 2, 'grip'], fh: [11, -8, 2, 'grip'], hd: 0.35 }), [1.20, 'lin', {}],   // read in both hands
+    [1.45, 'io', { hd: 0.05, yaw: -0.3 }], [1.70, 'io', { hd: 0.35, yaw: 0.3 }], [1.95, 'io', { hd: 0.05, yaw: -0.3 }], [2.20, 'io', { hd: 0.3, yaw: 0 }],   // a slow head shake
+    celebKey(2.45, 'snap', { nh: [10, 0, 4, 'open'], fh: 'side', hd: 0.3 }, 'whoosh:0.4'),                    // flicked at the turf
+    [3.00, 'lin', {}],
   ], after: (p, q) => { const t = q.t; if (t < 0.3) return; const bk = S * figK(p), h = achHand(q, 'nh', [11, -14]), dt = Math.max(0, t - 2.45), y = Math.min(13, h[1] + 60 * dt * dt), [wx, wy] = dfW(p, q, dt ? h[0] + 6 * dt : h[0], dt ? y : h[1]);
     ctx.save(); ctx.translate(wx, wy); ctx.rotate(dt ? 0.4 + dt * 5 : -0.2); ctx.fillStyle = '#fffdf4'; ctx.strokeStyle = 'rgba(40,40,40,0.8)'; ctx.lineWidth = 0.4 * bk; ctx.fillRect(-2.2 * bk, -1.5 * bk, 4.4 * bk, 3 * bk); ctx.strokeRect(-2.2 * bk, -1.5 * bk, 4.4 * bk, 3 * bk); ctx.fillStyle = '#d93a3a'; ctx.fillRect(-1.6 * bk, -0.9 * bk, 1.2 * bk, 1.2 * bk); ctx.restore(); } },
-  pcValedictorian: { tag: 'N', secs: 3.0, cast: 1, needs: null, pk: 1.6, ach: 'carSxPerfect', keys: [   // VALEDICTORIAN: tosses a cap straight up, chin rising to watch it, catches it behind his back and bows
-    [0.25, 'out',  { nh: [5, -24], hd: 0 }],
-    [0.45, 'snap', { nh: [6, -34], al: 1.25, hd: -0.3 }, 'whoosh:0.4'],
-    [1.00, 'io',   { nh: [4, -8], hd: -0.45 }], [1.40, 'io', { hd: -0.2 }],
-    [1.60, 'snap', { nh: [-5, 0], fh: [-6, 1], hd: 0 }, 'click:0.4'],
-    [2.00, 'io',   { R: 0.35, hd: 0.2, nh: [-4, 2] }], [2.60, 'io', { R: 0, hd: 0 }],
-    [3.00, 'lin',  {}],
+  pcValedictorian: { tag: 'N', secs: 3.0, cast: 1, needs: null, pk: 1.6, ach: 'carSxPerfect', views: 'side', best: 'side', touch: ['nh', 'fh'],   // VALEDICTORIAN: tosses a cap straight up, chin rising to watch it, catches it behind his back and bows
+    means: 'valedictorian: tosses the cap, catches it behind his back and takes a bow', peak: { nh: [-3.5, 1, 5, 'grip'], fh: [-3.5, 1, 5, 'grip'] }, keys: [
+    celebKey(0.25, 'out', { nh: [6, -13, 5, 'grip'], hd: 0 }),
+    celebKey(0.45, 'snap', { nh: [3, -24, 5.5, 'open'], hd: -0.3 }, 'whoosh:0.4'),                           // tossed straight up
+    celebKey(1.00, 'io',  { nh: [5, -5, 6], hd: -0.45 }), [1.40, 'io', { hd: -0.2 }],                          // watching it come down
+    celebKey(1.60, 'snap', { nh: [-3.5, 1, 5, 'grip'], fh: [-3.5, 1, 5, 'grip'], hd: 0 }, 'click:0.4'),      // caught behind his back
+    [2.00, 'io', { R: 0.35, hd: 0.2 }], [2.60, 'io', { R: 0, hd: 0 }],                                        // the bow
+    [3.00, 'lin', {}],
   ], after: (p, q) => { const t = q.t; if (t < 0.25 || t > 1.6) return; const bk = S * figK(p), u = Math.max(0, t - 0.45), y = t < 0.45 ? -26 : -34 - 60 * u + 52 * u * u, [wx, wy] = dfW(p, q, 6, y);
     ctx.save(); ctx.translate(wx, wy); ctx.rotate(u * 6); ctx.fillStyle = '#1d1d22'; ctx.fillRect(-2.6 * bk, -0.5 * bk, 5.2 * bk, 1 * bk); ctx.fillStyle = '#f2c84b'; ctx.fillRect(1.6 * bk, 0, 0.5 * bk, 2 * bk); ctx.restore(); } },
-  pcLongGone: { tag: 'N', secs: 1.8, cast: 1, needs: null, pk: 0.1, ach: 'carGmLong', ball: () => PC_BALL_N, keys: [   // ICONIC: head turned back over his shoulder, the ball held out wide at arm's length, high steps
-    [0.10, 'snap', { nh: [13, -10], al: 1.25, hd: -0.5 }],
-    [0.40, 'io',   { lift: 1.5 }], [0.60, 'io', { lift: 0 }], [0.80, 'io', { lift: 1.5 }], [1.00, 'io', { lift: 0 }], [1.20, 'io', { lift: 1.5 }], [1.40, 'io', { lift: 0, hd: 0 }],
-    [1.80, 'lin',  {}],
+  pcLongGone: { tag: 'N', secs: 1.8, cast: 1, needs: null, pk: 0.1, ach: 'carGmLong', ball: () => PC_BALL_N, views: 'both', best: 'side',   // ICONIC: head turned back over his shoulder, the ball held out wide at arm's length, high steps
+    means: 'long gone: the ball held out at arm\'s length, looking back at nobody, high-stepping in', peak: { nh: [2.5, -10, 20.5, 'grip'] }, keys: [
+    celebKey(0.10, 'snap', { nh: [2.5, -10, 20.5, 'grip'], al: 1.03, yaw: -0.6, hd: -0.2 }),
+    [0.40, 'io', { lift: 1.5, l1: [3.5, -1.2, 1.6] }], [0.60, 'io', { lift: 0, l1: [3.5, 0, 0.05] }], [0.80, 'io', { lift: 1.5, l0: [-3.5, -1.2, 1.6] }], [1.00, 'io', { lift: 0, l0: [-3.5, 0, 0.05] }],
+    [1.20, 'io', { lift: 1.5, l1: [3.5, -1.2, 1.6] }], [1.40, 'io', { lift: 0, l1: [3.5, 0, 0.05], yaw: 0, hd: 0 }],   // high steps
+    celebKey(1.80, 'lin', { nh: [5, -6, 4, 'grip'], al: 1 }),
   ] },
-  pcNoNotes: { tag: 'N', secs: 1.2, cast: 1, needs: null, pk: 0.35, ach: 'carStAttr', keys: [   // ICONIC: a back-handed flick of the wrist at the man he just shed, eyes never leaving the field
-    [0.15, 'out',  { nh: [-4, -12] }],
-    [0.35, 'snap', { nh: [-12, -10], al: 1.15 }, 'whoosh:0.4'],
-    [0.60, 'io',   { nh: [-8, -6] }],
-    [1.20, 'lin',  {}],
+  pcNoNotes: { tag: 'N', secs: 1.2, cast: 1, needs: null, pk: 0.35, ach: 'carStAttr', views: 'side', best: 'side',   // ICONIC: a back-handed flick of the wrist at the man he just shed, eyes never leaving the field
+    means: 'no notes: a backhanded flick at the man behind him, eyes still downfield', peak: { nh: [-10, -6, 8, 'open'] }, keys: [
+    celebKey(0.15, 'io',  { nh: [5, -8, 8, 'open'] }),
+    celebKey(0.35, 'snap', { nh: [-10, -6, 8, 'open'] }, 'whoosh:0.4'),                                       // the back of the hand flicked behind him
+    [0.55, 'lin', {}],
+    celebKey(0.75, 'io',  { nh: [-6, -3, 7, 'open'] }),
+    [1.20, 'lin', {}],
   ] },
 });
 // (every move is defined by here: each one's view, and the side-view keys)
-for (const v in CELEB_VIEW) for (const id of CELEB_VIEW[v]) if (CELEB_MOVES[id]) CELEB_MOVES[id].view = v;
-for (const id in CELEB_MOVES) { const m = CELEB_MOVES[id]; if (!m.view && (/^hs[A-Z]/.test(id) || (m.front === 0 && !/^cr[A-Z]/.test(id)))) m.view = 'side'; else if (!m.view && (m.gen || /^cr[A-Z]/.test(id))) m.view = 'front'; }   // (handshakes and contact moves (front 0): side; seeded group formations and crowd moves: front; camera moves: either, celebAimView turns them to the cameraman)
-for (const id in CELEB_SIDE_B) { const m = CELEB_MOVES[id]; if (m && m.keys) m.sideKeys = celebSideMap(m.keys, CELEB_SIDE_B[id]); }
+for (const id in CELEB_MOVES) { const m = CELEB_MOVES[id]; m.lat = m.lat ?? CELEB_LAT.has(id); m.judged = !!m.views; m.views = m.views || (m.lat ? 'front' : 'side'); m.best = m.best || (m.views === 'both' ? 'side' : m.views); }
 function cpAttach(id, k, f) { const m = CELEB_MOVES[id]; if (!m) return; const o = m[k]; m[k] = o ? (k === 'props' ? (q, t, T) => { o(q, t, T); f(q, t, T); } : (p, q) => { o(p, q); f(p, q); }) : f; }
 const cpFarOK = q => !q.cel || !q.cel.sv || q.fh[0] > FIGURE.side.torso;
 function cpArmDir(q, s) { const sh = celebSh(q, s), h = q[s], dx = h[0] - sh[0], dy = h[1] - sh[1], L = Math.hypot(dx, dy) || 1; return [dx / L, dy / L]; }
-function cpKeyAng(A, t) { for (let i = 1; i < A.length; i++) if (t <= A[i][0]) { const [t0, a0] = A[i - 1], [t1, a1] = A[i], u = smooth01((t - t0) / (t1 - t0)); return a0 + (a1 - a0) * u; } return A[A.length - 1][1]; }
 function cpBeat(t, tb, d = 0.25) { const u = (t - tb) / d; return u >= 0 && u < 1 ? u : -1; }   // (0..1 through a short burst after a beat, else -1)
 function cpStick(x, y, a, L, n, col, w = 1.3) { const ex = x + Math.cos(a) * L, ey = y + Math.sin(a) * L; cpPen(1, w + 0.5); ctx.beginPath(); cpLine(x, y, ex, ey, n); ctx.stroke(); if (col) { cpPen(1, w * 0.55, col); ctx.beginPath(); ctx.moveTo(x, y); ctx.lineTo(ex, ey); ctx.stroke(); } return [ex, ey]; }
-// golf: the club through the swing (address, top, through the ball, finish), the ball on its tee, then off it
-const GOLF_A = [[0, 1.3], [0.18, 1.3], [0.5, -2.3], [0.72, 1.35], [0.84, -2.3], [1.5, -2.45]];
+// golf: the club carries on the line from his shoulders through his hands (address, top, through the ball, finish), the ball on its tee, then off it
 function cpGolfProp(q, t) {
   if (t < 0.1) return;
-  const x0 = (q.nh[0] + q.fh[0]) / 2, y0 = (q.nh[1] + q.fh[1]) / 2, a = cpKeyAng(GOLF_A, t), e = cpStick(x0, y0, a, 9, 540, '#9a9aa4', 1);
+  const x0 = (q.nh[0] + q.fh[0]) / 2, y0 = (q.nh[1] + q.fh[1]) / 2, a = Math.atan2(y0 + 9, x0), e = cpStick(x0, y0, a, 9, 540, '#9a9aa4', 1);
   ctx.save(); ctx.translate(e[0], e[1]); ctx.rotate(a); cpRect(-0.4, -0.9, 2.2, 1.8, '#5a5a62', 546, 0.4); ctx.restore();
   if (t < 0.72) { cpPen(1, 0.6); ctx.beginPath(); cpLine(9.3, 13.8, 9.3, 12.6, 552); ctx.stroke(); cpEll(9.3, 11.9, 0.8, 0.8, '#f4f4f4', 556, 0.4); }
   else if (t < 1.2) { const u = t - 0.72; ctx.globalAlpha *= Math.max(0, 1 - u / 0.48); cpEll(9.3 + 80 * u, 11.9 - 46 * u + 22 * u * u, 0.8, 0.8, '#f4f4f4', 556, 0.4); }
@@ -9827,7 +10434,7 @@ function cpSweatAfter(p, q) {   // sweat drops off his head through the push-ups
 }
 function cpDeniedAfter(p, q) {   // a big pencil X where his arms cross
   if (q.t < 0.16 || q.t > 0.8) return;
-  const bk = S * figK(p), c = dfW(p, q, (q.nh[0] + q.fh[0]) / 2 + 2, (q.nh[1] + q.fh[1]) / 2), r = 6 * bk, d1 = Math.min(1, (q.t - 0.16) / 0.1), d2 = Math.max(0, Math.min(1, (q.t - 0.26) / 0.1)), al = Math.min(1, (0.8 - q.t) / 0.14);
+  const bk = S * figK(p), c = dfW(p, q, (q.nh[0] + q.fh[0]) / 2, (q.nh[1] + q.fh[1]) / 2 + 1), r = 5 * bk, d1 = Math.min(1, (q.t - 0.16) / 0.1), d2 = Math.max(0, Math.min(1, (q.t - 0.26) / 0.1)), al = Math.min(1, (0.8 - q.t) / 0.14);
   ctx.save(); ctx.strokeStyle = `rgba(200,40,40,${0.85 * al})`; ctx.lineWidth = 1.6 * bk; ctx.lineCap = 'round'; ctx.beginPath();
   ctx.moveTo(c[0] - r, c[1] - r); ctx.lineTo(c[0] - r + 2 * r * d1, c[1] - r + 2 * r * d1); if (d2) { ctx.moveTo(c[0] + r, c[1] - r); ctx.lineTo(c[0] + r - 2 * r * d2, c[1] - r + 2 * r * d2); } ctx.stroke(); ctx.restore();
 }
@@ -9886,8 +10493,9 @@ for (const [id, k, f] of [['golfSwing', 'props', cpGolfProp], ['tnCheckWatch', '
   ['tnPointScoreboard', 'after', cpBoardAfter([0.26, 1.3])], ['crScoreboard', 'after', cpBoardAfter([0.2, 0.7])], ['fdPointChains', 'after', cpChainStickAfter], ['crConductor', 'after', cpNotesAfter]]) cpAttach(id, k, f);
 // the views a move may be shown in ([1] side, [0] front, [1, 0] either) and this celebration's pick: an even roll from his number and the clock, never the
 // game's random numbers (a look must not move a play's results)
-const CV_S = [1], CV_F = [0], CV_B = [1, 0];
-function celebViews(mv) { return !mv ? CV_F : mv.view === 'side' ? CV_S : mv.view === 'front' ? CV_F : CV_B; }
+const CV_S = [1], CV_F = [0], CV_B = [1, 0], CV_BF = [0, 1];
+const celebBest = mv => (mv && mv.best === 'front' ? 0 : mv && mv.views === 'front' ? 0 : 1);   // (the view a preview shows: 1 side, 0 front)
+function celebViews(mv) { return !mv ? CV_F : mv.views === 'front' ? CV_F : mv.views === 'both' ? (mv.best === 'front' ? CV_BF : CV_B) : CV_S; }   // (both: the best view first)
 // a move that plays to something in the world gets its view from where that is, seen from where he does the move (CELEB.aim): mostly along x = side
 // view facing it; below him on the screen = front view (it is toward us); above him = a three-quarter back view (side view, turned away toward it:
 // celebBackView). Partner moves are side only (view 'side', facing each other: celebFaceMarks). Returns null for anything else (celebRollView decides).
@@ -9907,11 +10515,11 @@ function celebAimView(q, mv, h) {
 }
 function celebRollView(mv, h) {
   const f = CELEB.forceView;
-  if (f === 'front') return 0;
-  if (f === 'side') return 1;   // (test mode: any move, so it can be judged side-on)
-  const V = celebViews(mv); if (V.length === 1) return V[0];
+  const V = celebViews(mv);
+  if (f && V.includes(f === 'side' ? 1 : 0)) return f === 'side' ? 1 : 0;   // (test mode pins the view, within what the move allows)
+  if (V.length === 1) return V[0];
   const r = Math.sin(((h && h.num) || 1) * 12.9898 + clock * 78.233) * 43758.5453;
-  return r - Math.floor(r) < CELEB.side.odds ? 1 : 0;
+  return r - Math.floor(r) < CELEB.view.bestOdds ? V[0] : V[1];
 }
 // the booth talks about the celebration: the move's own set ('cm_' + id, ANN_CELEB in 00) names what he is doing; a move without one (or a new id) falls
 // back to the set from its data (rude / taunt / post / mascot / camera / crowd / dance / prop / group / tag S / anything else). ONE call per celebration at
@@ -10012,7 +10620,7 @@ function celebBegin(q) {
   const taunted = [].concat(mv.tag).includes('taunt') && tg && tg.team && !lyingDown(tg) ? tg : null;   // (the man a taunt is aimed at always answers it)
   if (!q.side && !q.chained && (hy >= CELEB.rx.minHype || taunted)) celebReactors(c, taunted, hy >= CELEB.rx.minHype);
   if (!q.side) celebUsed = true;
-  CELEB_LAST[celebKey(h)] = id;
+  CELEB_LAST[celebWho(h)] = id;
   if (c.cast.length > 1) CELEB_LAST[celebTeamKey(h)] = id;
   try { celebFineRoll(q, h, mv, id); } catch (e) {}   // (a taunt may be fined by the league office: settled after the game, homeNews)
 }
@@ -10313,16 +10921,27 @@ function celebReset() {
 const celebRole = (mv, c) => c && c.coach ? mv.coach : mv.roles ? mv.roles[Math.min((c && c.i) || 0, mv.roles.length - 1)] : mv;
 const celebAtL = (mv, tl, c) => celebAt(mv, tl + ((c && c.g) || 0), c);
 // keyframes -> full poses (once per role): every key carries on from the one before; a solo move is brought back to standing at its last second
-function celebBuild(R, mv, keys, sv) {
-  const Z = celebRestOf(sv, R.front != null ? R.front : mv.front != null ? mv.front : 1);
-  let cur = { ...Z };
-  const out = [{ t: 0, ...cur }], end = mv.secs - (R.g || 0);
-  for (const [t, e, d] of keys) { cur = { ...cur, ...d }; if (t <= 0) out[0] = { t: 0, ...cur }; else out.push({ t, e, ...cur }); }
-  if (R === mv && !mv.hold && out[out.length - 1].t < end) out.push({ t: end, e: 'io', ...Z, rot: cur.rot, u: cur.u });   // (a finished flip / turn stays finished)
+function celebBuild(R, mv, keys, Z) {   // the keys, each filled out from the one before (from standing: Z), with its lateral hand spots (celebKeyS)
+  let cur = { ...Z }, prev = { t: 0, ...Z, ff: Z.fh[0] - (ANAT.view.skewArm - CELEB_LIMB.keyS) * Z.fs, nf: Z.nh[0] - (ANAT.view.skewArm - CELEB_LIMB.keyS) * Z.ns, _fs: true, _ns: true };
+  const lat = Z === CELEB_REST && celebLat(mv);
+  const out = [prev], end = mv.secs - (R.g || 0);
+  for (const [t, e, d] of keys) {
+    cur = { ...cur, ...d };
+    const k = t <= 0 ? { t: 0, ...cur } : { t, e, ...cur };
+    celebKeyS(k, d, prev, lat);
+    if (t <= 0) out[0] = k; else out.push(k);
+    prev = k;
+  }
+  if (R === mv && !mv.hold && out[out.length - 1].t < end) out.push({ t: end, e: 'io', ...Z, rot: cur.rot, u: cur.u, ff: out[0].ff, nf: out[0].nf, _fs: true, _ns: true });   // (a finished flip / turn stays finished)
   return out;
 }
-function celebSample(R, mv, t, fr, sv, ks = 1) {   // (fr: a celebration (celebAt / celebClipAt) with CELEB.front on: the keys' own hold / head shares, eased like the hands: celebFront; sv: side view = sideKeys if it has them)
-  const K = sv ? R._ks || (R._ks = celebBuild(R, mv, R.sideKeys || R.keys, 1)) : R._k || (R._k = celebBuild(R, mv, R.keys, 0));
+function celebLerpVec(a, b, u) {   // two keys' vector (a hand, a leg) blended: the longer one's extra entries (a leg's abduction) blend from 0 instead of being dropped
+  const n = Math.max(a.length, b.length), o = new Array(n);
+  for (let j = 0; j < n; j++) { const x = +(a[j] || 0), y = +(b[j] || 0); o[j] = x + (y - x) * u; }
+  return o;
+}
+function celebSample(R, mv, t, ks = 1, Z = CELEB_REST) {   // (one set of keys for both views; Z = the standing pose the keys start from: ML_REST for a move look)
+  const K = R._k || (R._k = celebBuild(R, mv, R.keys, Z));
   let i = 0;
   while (i < K.length - 2 && t >= K[i + 1].t) i++;
   const a = K[i], b = K[i + 1] || a;
@@ -10333,13 +10952,10 @@ function celebSample(R, mv, t, fr, sv, ks = 1) {   // (fr: a celebration (celebA
     const D = Math.max(cfLen(b.fh[0] - a.fh[0], b.fh[1] - a.fh[1]), cfLen(b.nh[0] - a.nh[0], b.nh[1] - a.nh[1])), need = CELEB.handV * (b.t - a.t) / ((D || 1) * ks);   // (ks: his role clock's speed, celebLateK)
     if (need < es) { const w = Math.min(1, (es - need) / (es - 1)); u += (x - u) * w; }
   }
-  const fo = !!fr, q = fo ? { fe: b.fe, ne: b.ne, ovF: 0, ovN: 0, tt: 0, hk: 0, kf: 1, kn: 1 } : { fe: b.fe, ne: b.ne, ovF: 0, ovN: 0, tt: 0 };   // (the front-on shares in the literal: one object shape)
+  const q = { fe: b.fe, ne: b.ne, tt: 0, fs: a.fs + (b.fs - a.fs) * u, ns: a.ns + (b.ns - a.ns) * u, ff: a.ff + (b.ff - a.ff) * u, nf: a.nf + (b.nf - a.nf) * u, ew: (a.ew || 0) + ((b.ew || 0) - (a.ew || 0)) * u, fsh: u < 0.5 ? a.fsh : b.fsh, nsh: u < 0.5 ? a.nsh : b.nsh };   // (hand shapes switch half way: celebHandDraw)
   for (const k of CELEB_NUM) q[k] = a[k] + (b[k] - a[k]) * u;
-  for (const k of CELEB_VEC) q[k] = a[k].map((v, j) => v + (b[k][j] - v) * u);
-  if (fo) {
-    const A = celebKeyF(a), B = celebKeyF(b), w = b.t > a.t ? smooth01((t - a.t) / (b.t - a.t)) : 1;   // (w: a soft ease, not the key's own snap: the shoulder shift comes and goes without a jump)
-    q.hk = A[0] + (B[0] - A[0]) * (CELEB.front.holdEase ? u : w); q.kf = A[1] + (B[1] - A[1]) * u; q.kn = A[2] + (B[2] - A[2]) * u;
-  }
+  for (const k of CELEB_VEC) q[k] = celebLerpVec(a[k], b[k], u);
+  q.fx0 = q.fh[0]; q.nx0 = q.nh[0]; q.ff0 = q.ff; q.nf0 = q.nf;   // (the keyed hands' side-view x and depth: an fx that moves only the picture moves the depth by the difference; one that sets the depth owns it: celebLimbs)
   return q;
 }
 // a cast member who reached his mark late (celebMake gave him a longer g than his role's) plays his role's keys up to CELEB.lateK x faster, so they finish
@@ -10352,185 +10968,280 @@ function celebLateK(mv, R, c, g) {
   return end > room && room > 0.05 ? Math.min(CELEB.lateK, end / room) : 1;
 }
 // the pose t seconds into the move (pure; c = the cast member's cel: his role, the jog to his mark first (c.g), what he aims at)
-function celebAt(mv, t, c, el) {   // (el: the elbows left undecided: celebElbowMap's own samples)
+function celebAt(mv, t, c) {
   const R = celebRole(mv, c), g = (c && c.g) || 0;
   t = Math.max(0, Math.min(mv.secs, t));
-  const lk = celebLateK(mv, R, c, g), tl = (t - g) * lk, q = celebSample(R, mv, Math.max(0, tl), true, c && c.sv, lk);
+  const lk = celebLateK(mv, R, c, g), tl = (t - g) * lk, q = celebSample(R, mv, Math.max(0, tl), lk);
   if (tl < 0) {
     if (c.j && c.rs != null && t < c.rs && !(c.bo && t < c.bt)) { q.sink += 1.2; q.R += 0.14; q.k -= 0.04; }   // (a sprint's set, crouched before it; the run itself is the play's gait: celebRunning)
     if (R.runNh) { const w = smooth01((t - (g - CELEB.arrive)) / CELEB.arrive), n = q.nh, r = R.runNh; q.nh = [r[0] + (n[0] - r[0]) * w, r[1] + (n[1] - r[1]) * w]; }   // (the ball held up as he runs in, brought down into his part's first pose over the last CELEB.arrive s)
   }
   else if (R.fx) R.fx(q, tl, c, t);
   if (mv.out && t > mv.secs - mv.out) {   // a cast move: everyone eases back to standing together over its last `out` seconds
-    const w = smooth01((t - (mv.secs - mv.out)) / mv.out), Z = celebRestOf(c && c.sv, R.front != null ? R.front : mv.front != null ? mv.front : 1);
+    const w = smooth01((t - (mv.secs - mv.out)) / mv.out), Z = CELEB_REST;
     for (const k of CELEB_NUM) q[k] += ((k === 'rot' ? Math.round(q.rot / (2 * Math.PI)) * 2 * Math.PI : Z[k]) - q[k]) * w;
     for (const k of CELEB_VEC) q[k] = q[k].map((v, j) => v + (Z[k][j] - v) * w);
-    if (q.hk != null) { q.hk *= 1 - w; q.kf += (1 - q.kf) * w; q.kn += (1 - q.kn) * w; }   // (the standing pose: no hold, off the helmet)
+    celebLatMix(q, Z, w);
   }
-  if (!(c && c.sv)) { const F = CELEB.front, r = Math.abs(q.R); q.k -= F.leanSquash * Math.min(1, r) * (1 - F.lean); q.R *= F.lean; }   // (front view: a lean toward his facing points at the camera: mostly a shorter figure, only a little tilt across the screen)
-  q.k = Math.max(CELEB.squashMin, Math.min(CELEB.squashMax, q.k));
+  if (!(c && c.sv)) q.R *= CELEB.front.lean;   // (front view: a lean toward his facing points at the camera: only a little tilt across the screen)
+  celebSquash(q);
   q.tw = turnW(q.tw);   // (a twist or spin never draws him narrower than ANIM_FIX.floor: past edge-on he shows his other side)
   { const a = Math.abs(q.tw), Fl = ANIM_FIX.floor; q.tt = Math.max(0, Math.min(1, (1 - a) / (1 - Fl))); q.tw = (q.tw < 0 ? -1 : 1) * (1 - CELEB.front.twist * q.tt); }   // (a twist turns the torso toward the other view (q.tt, celebPose's tv: front -> side, side -> front) instead of squeezing the body thin)
-  celebFront(q, R, mv, c);
-  if (!el) celebElbowSet(q, R, mv, c, t, tl);
   return q;
 }
-// --- front-on arms (CELEB.front; looks only): the hands were keyed for side-on shoulders (CELEB_SH); a celebration is drawn as if his chest faces the
-// camera, one shoulder each side. celebFront moves the two AUTHORED hands by the shoulder shift (not hands held together, not hands on the helmet) and keeps
-// them in reach. Applied once, at the end of celebAt / celebClipAt (every sampled celebration pose); never to move looks (mvPose), catches, stiff arms.
-const CELEB_FSH = { fh: [0, 0], nh: [0, 0] };
-function celebFSh() { const F = CELEB.front; CELEB_FSH.fh[0] = -F.w; CELEB_FSH.nh[0] = F.w; CELEB_FSH.fh[1] = CELEB_FSH.nh[1] = F.y; return CELEB_FSH; }
+// the body squash kept inside ANAT.squash: a deeper squash (an old key's crouch) becomes the hips going down instead (sink: celebPlant bends the knees)
+function celebSquash(q) {
+  const A = ANAT.squash;
+  if (q.k < A[0]) q.sink += (A[0] - q.k) * CELEB_LIMB.squashSink;
+  q.k = Math.max(A[0], Math.min(A[1], q.k));
+}
+// the shoulder an arm is drawn from: a pose solved by the limb model (q.J: the drawn shoulder) or a move look's flat side-on shoulder (CELEB_SH)
 const CELEB_LSH = { fh: [0, 0], nh: [0, 0] };
-function celebSh(q, s) {   // (the shoulder an arm is drawn from: side view = CELEB.side's pair; a front one turning in / out (q.tv) slides between the two)
-  if (q && q.mvl && q.vt != null) { const fs = celebFSh()[s], c = CELEB_SH[s], L = CELEB_LSH[s], v = q.tv ?? 1; L[0] = fs[0] + (c[0] - fs[0]) * v; L[1] = fs[1] + (c[1] - fs[1]) * v; return L; }   // (a show look: front-on shoulders at the camera)
-  if (!q || !q.cel || q.mvl) return CELEB_SH[s];
-  const SD = CELEB.side, side = SD[s === 'fh' ? 'far' : 'near'];
-  if (side && q.cel.sv) return side;
-  const fs = celebFSh()[s], tv = side ? q.tv || 0 : 0;
-  if (tv <= 0) return fs;
-  const L = CELEB_LSH[s]; L[0] = fs[0] + (side[0] - fs[0]) * tv; L[1] = fs[1] + (side[1] - fs[1]) * tv; return L;
+function celebSh(q, s) {
+  if (!q || !q.J) return CELEB_SH[s];
+  const L = CELEB_LSH[s], o = s === 'fh' ? 0 : 16; L[0] = q.J[o]; L[1] = q.J[o + 1]; return L;
 }
-function celebElbow(s, sh, h, given) {   // elbow side: the pose's own, else (front-on) the bend that keeps the elbow outside the torso and low; old rule side-on
-  if (given) return given;
-  const dx = h[0] - sh[0], dy = h[1] - sh[1];
-  const E = CELEB.elbow;
-  if (E.side && (sh === CELEB.side.far || sh === CELEB.side.near)) return -1;   // (side view: an elbow only bends one way: -1 = behind the line hanging, forward with the arm up; the old dx rule flipped it as a hanging hand crossed under the shoulder)
-  if (sh === CELEB_SH[s] || sh === CELEB.side.far || sh === CELEB.side.near) return dx >= 0 ? -1 : 1;   // (old side-on rule)
-  return -dy * (s === 'fh' ? -1 : 1) + 0.5 * dx >= 0 ? -1 : 1;   // (elbow -1 sits at (-dy, dx) off the arm's line: outward + downward wins)
-}
+function celebElbow(s, sh, h, given) { return given || (h[0] - sh[0] >= 0 ? -1 : 1); }   // (a move look's flat arm: the pose's own side, else behind the line hanging, forward with the arm up)
 const cfLen = (x, y) => Math.sqrt(x * x + y * y);   // (Math.hypot is slow on the hot path)
-// a celebration's elbows (looks only, pure in the move's clock). The side each bent elbow points to is the body rule's (celebElbowPick: out and down, never
-// across the chest; the other side when the rule's elbow would sit inside the helmet), but it may only change where the arm is nearly straight (under
-// CELEB.elbow.straight units off the shoulder-hand line), so a bent elbow never snaps across the arm. Front view: one walk through the move's own samples,
-// kept on the role (celebElbowMap). An elbow that stays inside the helmet is drawn over it (q.ovF / q.ovN: celebArmOver). A key's own fe / ne wins.
-const CELEB_EG = [0, 0];
-function celebElbowGeo(sh, h, al, side) {   // drawArmTo's elbow spot for this side -> CELEB_EG; returns how far it sits off the shoulder-hand line
-  const a = 3 + 5 * al, b = 5.5 * al + 1.7, dx = h[0] - sh[0], dy = h[1] - sh[1], d = Math.max(Math.abs(a - b) + 0.01, Math.min(a + b - 0.01, cfLen(dx, dy)));
-  const A = Math.acos(Math.max(-1, Math.min(1, (a * a + d * d - b * b) / (2 * a * d)))), ang = Math.atan2(dy, dx) - side * A;
-  CELEB_EG[0] = sh[0] + a * Math.cos(ang); CELEB_EG[1] = sh[1] + a * Math.sin(ang);
-  return a * Math.sin(A);
+function celebLatMix(q, z, w) {   // (the keys' lateral / forward spots: blended like the hands)
+  q.fs += (z.fs - q.fs) * w; q.ns += (z.ns - q.ns) * w;
+  const zf = z.ff ?? z.fh[0] - (ANAT.view.skewArm - CELEB_LIMB.keyS) * z.fs, zn = z.nf ?? z.nh[0] - (ANAT.view.skewArm - CELEB_LIMB.keyS) * z.ns;
+  q.ff += (zf - q.ff) * w; q.nf += (zn - q.nf) * w; q.ew = (q.ew || 0) + ((z.ew || 0) - (q.ew || 0)) * w;
+  q.fx0 += ((z.fx0 ?? z.fh[0]) - q.fx0) * w; q.nx0 += ((z.nx0 ?? z.nh[0]) - q.nx0) * w; q.ff0 += ((z.ff0 ?? zf) - q.ff0) * w; q.nf0 += ((z.nf0 ?? zn) - q.nf0) * w;
 }
-const celebInHelm = () => cfLen(CELEB_EG[0], CELEB_EG[1] + 20) < CELEB.elbow.helm;
-function celebElbowPick(s, sh, h, al) {
-  const r = celebElbow(s, sh, h, 0);
-  celebElbowGeo(sh, h, al, r); if (!celebInHelm()) return r;
-  celebElbowGeo(sh, h, al, -r); return celebInHelm() ? r : -r;
+const celebLat = mv => !!(mv && mv.lat);   // (a move written front-on: its key x is across his body: CELEB_LAT)
+// --- celebration limbs (ARM3D; looks only; ANAT in 01). Every celebration limb is a 3D two-bone chain in his body frame, projected for the drawn view (q.tv),
+// so one key reads in both views. Body frame: f = toward his facing, y = sprite y (down), s = toward the camera's side of him side-on (near arm +, far arm -).
+// A key's hand spot [x, y] is the side view's own picture (x = where it is drawn side-on); its lateral s comes from the key (fs / ns) or celebSDef, worked out
+// once a key (celebBuild). f = x - (skewArm - keyS) x s, so a side view draws the hand where it was keyed. The elbow is a two-bone solve with an anatomical pole
+// (celebPole: a smooth function of where the hand is against its shoulder: it never flips and needs no memory); segment lengths are ANAT's (al at most alMax),
+// a hand out of reach / too close is pulled back to the nearest reachable spot and flagged (q.J: the lint's RANGE). Legs are the same: the sagittal leg keys
+// foreshorten toward the camera front-on (never bend sideways), and a planted foot is kept on the turf by bending the knee (celebPlant). Projection: front
+// (tv 0) x = -s, depth = f; side (tv 1) x = f + skew x s, depth = s; in between rotated, so a turn is one smooth motion. Each arm is drawn in its depth layer:
+// 0 behind the torso, 1 over the jersey (under the helmet), 2 over the helmet (a hand on it or in front of the mask). q.J (Float64Array, one per player):
+// per arm i (0 far, 1 near) at i x 16: S, E, H screen x / y, depths zS / zE / zH, layer, clamp bits, elbow flex, finger angle, finger length share, finger
+// angle again (the lint's), reach pulled; per leg at 32 + i x 8: hip, knee, foot x / y, toe share, bits (2 = a planted foot it could not reach).
+const CJ_N = 48;
+function celebSDef(x, y, x2, y2, sg) {   // a key hand's default lateral spot (sg = -1 far, +1 near); smooth in every input, so a blend between keys never jumps
+  const D = CELEB_LIMB.sDef;
+  const helm = 1 - smooth01((cfLen(x, y + 20) - 8) / 4), low = smooth01((y + 3) / 4), fr = smooth01((x - 1) / 3), bk = smooth01((-x - 2) / 3);
+  const pair = (1 - smooth01((cfLen(x - x2, y - y2) - D.pairD[0]) / (D.pairD[1] - D.pairD[0]))) * smooth01((Math.min(x, x2) - D.pairF[0]) / (D.pairF[1] - D.pairF[0])) * (1 - helm);
+  let s = D.sh - D.fwdIn * Math.min(1, Math.max(0, x) / 12);
+  const sLow = D.front * fr + D.hip * (1 - fr), sLowB = sLow + (D.back - sLow) * bk;
+  s += (sLowB - s) * low;
+  const sH = D.helm - (D.helm - D.face) * smooth01(x / 6);
+  s += (sH - s) * helm;
+  s *= 1 - pair;
+  return sg * s;
 }
-function celebElbowWalk(n, at) {   // the elbow sides along n samples (at(j) = the pose, front shoulders): each keeps its side until the arm is nearly straight
-  const E = CELEB.elbow, M = { fe: new Int8Array(n), ne: new Int8Array(n) }, S = celebFSh();
-  let cf = 0, cn = 0;
-  for (let j = 0; j < n; j++) {
-    const q = at(j);
-    for (let k = 0; k < 2; k++) {
-      const s = k ? 'nh' : 'fh', h = q[s], given = k ? q.ne : q.fe, pref = given || celebElbowPick(s, S[s], h, q.al);
-      let cur = k ? cn : cf;
-      const off = celebElbowGeo(S[s], h, q.al, cur || pref);
-      if (!cur || given || (pref !== cur && off < E.straight)) cur = pref;
-      if (k) { cn = cur; M.ne[j] = cur; } else { cf = cur; M.fe[j] = cur; }
-    }
+// celebBuild: the built key's lateral (fs / ns) and forward (ff / nf) hand spots. An explicit fs / ns (and ff / nf) carries on until a key moves that hand
+// without one. A front-only move (lat) was written front-on: its key x is ACROSS his body (the near hand +), measured from the old front shoulders, so x
+// becomes the lateral spot and the depth comes from celebFDef; every other move's x is the side view's (forward)
+function celebKeyS(k, d, prev, lat) {
+  const D = CELEB_LIMB.lat, hold = lat ? (1 - smooth01((cfLen(k.fh[0] - k.nh[0], k.fh[1] - k.nh[1]) - D.touch[0]) / (D.touch[1] - D.touch[0]))) : 0;
+  for (let i = 0; i < 2; i++) {
+    const h = i ? 'nh' : 'fh', s = i ? 'ns' : 'fs', f = i ? 'nf' : 'ff', o = i ? 'fh' : 'nh', sg = i ? 1 : -1, x = k[h][0], y = k[h][1];
+    const keep = !!(d && !d[h] && prev && prev['_' + s]);
+    if (d && d[s] != null) k[s] = d[s];
+    else if (keep) k[s] = prev[s];
+    else if (lat) { const head = smooth01((cfLen(x, y + 20) - D.head[0]) / (D.head[1] - D.head[0])); k[s] = x + D.shift[i] * head * (1 - hold); }
+    else k[s] = celebSDef(x, y, k[o][0], k[o][1], sg);
+    if (d && d[f] != null) k[f] = d[f];
+    else if (keep && prev[f] != null) k[f] = prev[f];
+    else k[f] = lat ? celebFDef(k[s], y) : x - (ANAT.view.skewArm - CELEB_LIMB.keyS) * k[s];
+    k['_' + s] = !!(d && d[s] != null) || keep;
   }
-  return M;
 }
-function celebElbowMap(R, mv, c) {   // front view: the far / near elbow's side per CELEB.elbow.dt of his role's clock, worked out once a role (built from this cel's samples)
-  if (R._em && R._emS === mv.secs) return R._em;
-  const E = CELEB.elbow, g = (c && c.g) || 0, n = Math.max(1, Math.ceil(Math.max(0, mv.secs - g) / E.dt) + 1);
-  R._em = celebElbowWalk(n, j => celebAt(mv, Math.min(mv.secs, g + j * E.dt), c, true)); R._emS = mv.secs;
-  return R._em;
+function celebFDef(s, y) {   // a front-on key's hand depth: in front of his chest near the middle, at the body's plane out wide, beside the helmet up by it
+  const D = CELEB_LIMB.lat, a = Math.abs(s);
+  return D.wide + (D.mid - D.wide) * (1 - smooth01((a - D.midS[0]) / (D.midS[1] - D.midS[0])));
 }
-function celebClipMap(P) {   // a lead-in / exit clip's elbow sides front on (its own keys through celebFront), worked out once a clip
-  if (P._em) return P._em;
-  const dt = CELEB.elbow.dt, n = Math.max(1, Math.ceil(P.secs / dt) + 1);
-  return (P._em = celebElbowWalk(n, j => celebFront(celebSample(P, P, Math.min(P.secs, j * dt), true), P, null, null)));
+const CJ_P = [0, 0, 0];
+function celebPole(df, dy, dl, given, ew) {   // the elbow's pole (f, y, lateral out) for a hand in direction (df, dy, dl) off its shoulder: back + out hanging, down + out reaching forward, out + down beside, out + forward overhead
+  const P = CELEB_LIMB.pole, w0 = Math.max(0, dy), w1 = Math.max(0, df), w2 = Math.max(0, dl), w3 = Math.max(0, -dy), w4 = Math.max(0, -df);
+  for (let j = 0; j < 3; j++) CJ_P[j] = P.hang[j] * w0 + P.fwd[j] * w1 + P.out[j] * w2 * (1 - w0) + P.up[j] * w3 + P.back[j] * w4 + P.bias[j] + (given ? P.given[j] * given : 0) + P.wide[j] * ew;
+  return CJ_P;
 }
-function celebElbowSet(q, R, mv, c, t, tl) {
-  if (c && c.sv) { if (!q.ne) q.ne = -1; if (!q.fe) q.fe = -1; return; }   // (side view: an elbow bends the one way)
-  if (tl < 0) {   // (jogging to his mark: no stretch to remember, the rule alone)
-    const S = celebFSh();
-    if (!q.fe) q.fe = celebElbowPick('fh', S.fh, q.fh, q.al); if (!q.ne) q.ne = celebElbowPick('nh', S.nh, q.nh, q.al);
-    return;
+// one arm: shoulder (sf, sy, ss), hand target (hf, hy, hs), lengths a / b, side sign sg; writes the body-frame elbow and the (maybe pulled) hand into CJ_E / CJ_H
+// and returns the clamp bits (1 = out of reach, 2 = too close / folded past ANAT, 4 = upper arm behind or across past ANAT)
+const CJ_E = [0, 0, 0], CJ_H = [0, 0, 0];
+function celebArmSolve(sf, sy, ss, hf, hy, hs, a, b, sg, given, ew) {
+  let vf = hf - sf, vy = hy - sy, vs = hs - ss, d = Math.sqrt(vf * vf + vy * vy + vs * vs), bits = 0;
+  const dMax = a + b - 0.05, cE = Math.cos(Math.PI - ANAT.elbow[1]), dMin = Math.sqrt(a * a + b * b - 2 * a * b * cE);
+  if (d < 1e-6) { vf = 0; vy = 1; vs = 0; d = 1e-6; }
+  let nd = d;
+  if (d > dMax) { if (d > dMax + 1) bits |= 1; nd = dMax; } else if (d < dMin) { if (d < dMin - 1) bits |= 2; nd = dMin; }
+  const nf = vf / d, ny = vy / d, ns = vs / d;
+  CJ_H[0] = sf + nf * nd; CJ_H[1] = sy + ny * nd; CJ_H[2] = ss + ns * nd;
+  const P = celebPole(nf, ny, ns * sg, given, ew || 0);
+  let pf = P[0], py = P[1], ps = P[2] * sg;
+  const dot = pf * nf + py * ny + ps * ns; pf -= dot * nf; py -= dot * ny; ps -= dot * ns;
+  let pl = Math.sqrt(pf * pf + py * py + ps * ps);
+  if (pl < 1e-4) { pf = -ny; py = nf; ps = 0; const dd = pf * nf + py * ny; pf -= dd * nf; py -= dd * ny; pl = Math.sqrt(pf * pf + py * py) || 1; }
+  pf /= pl; py /= pl; ps /= pl;
+  const cA = Math.max(-1, Math.min(1, (a * a + nd * nd - b * b) / (2 * a * nd))), sA = Math.sqrt(1 - cA * cA);
+  CJ_E[0] = sf + a * (cA * nf + sA * pf); CJ_E[1] = sy + a * (cA * ny + sA * py); CJ_E[2] = ss + a * (cA * ns + sA * ps);
+  const uf = (CJ_E[0] - sf) / a, uy = (CJ_E[1] - sy) / a, ul = (CJ_E[2] - ss) / a * sg;   // (the upper arm: behind past ANAT's extension, across past its adduction)
+  if ((uy > 0 && Math.atan2(-uf, uy) > ANAT.sh.ext + 0.05 && ul < 0.5) || (-ul > Math.sin(ANAT.sh.add) + 0.05 && uy > -0.5)) bits |= 4;
+  return bits;
+}
+// project a body-frame point for the drawn view: x / y / depth into o[i], o[i + 1], o[i + 2]
+function celebProj(f, y, s, tv, skew, elev, o, i) {
+  const th = tv * Math.PI / 2, C = Math.cos(th), Sn = Math.sin(th), z = f * C + s * Sn;
+  o[i] = f * Sn - s * C + skew * s * tv; o[i + 1] = y + elev * z; o[i + 2] = z;
+}
+const CJ_PR = new Float64Array(3);
+// a planted foot kept on the turf: a leg whose foot would sink under it (hips sunk / squashed) bends at the knee, knee forward (two-bone, thigh / shin ANAT)
+function celebPlant(q, L) {
+  const T = ANAT.seg, fy = ANAT.pelvis.y, yF = fy + T.th + T.shin - (q.sink - q.lift) / (FIGURE.tall * (q.k || 1)), a = L[1], b = L[2];   // (yF: the ankle's spot with the sole on the turf)
+  const kx = -T.th * Math.sin(a), ky = fy + T.th * Math.cos(a), ffx = kx - T.shin * Math.sin(a + b), ffy = ky + T.shin * Math.cos(a + b);
+  if (ffy <= yF + CELEB_LIMB.plantTol) return 0;
+  const dx = ffx, dy = yF - fy, d = Math.sqrt(dx * dx + dy * dy), m = T.th + T.shin - 0.02;
+  const be = Math.atan2(-dx, dy), g = Math.acos(Math.min(1, Math.min(d, m) / m));
+  L[1] = be - g; L[2] = 2 * g;
+  return d > m + 0.5 ? 2 : 0;
+}
+// the whole solve: once a pose's view (q.tv) is known. p = the player (his scratch); hands keyed in side space are replaced by where they are drawn
+function celebLimbs(q, p) {
+  const J = (p && (p.celJ || (p.celJ = new Float64Array(CJ_N)))) || CELEB_J0, V = ANAT.view, SH = ANAT.shoulder, Lm = CELEB_LIMB, tv = q.tv != null ? q.tv : 1;
+  const al = Math.max(0.95, Math.min(ANAT.alMax, q.al || 1)), a = ANAT.seg.ua * al, b = ANAT.seg.fa * al, kS = V.skewArm - Lm.keyS;
+  const th = tv * Math.PI / 2, C = Math.cos(th), Sn = Math.sin(th), TD = Lm.torso, tz = TD.f * Math.abs(C) + TD.s * Math.abs(Sn), HC = ANAT.helm.c;
+  for (let i = 0; i < 2; i++) {
+    const h = i ? q.nh : q.fh, sg = i ? 1 : -1, o = i * 16;
+    const s0 = i ? q.ns : q.fs, f0 = i ? q.nf : q.ff, hs = Number.isFinite(s0) ? s0 : celebSDef(h[0], h[1], (i ? q.fh : q.nh)[0], (i ? q.fh : q.nh)[1], sg), x0 = q.mvl || f0 !== (i ? q.nf0 : q.ff0) ? NaN : i ? q.nx0 : q.fx0, hf = Number.isFinite(f0) ? f0 + (Number.isFinite(x0) ? h[0] - x0 : 0) : h[0] - kS * hs;   // (f0: the key's own depth, moved by whatever a celebration fx did to the side-view x; a show look writes its depths itself: shPut)
+    const el = smooth01((SH.y - h[1]) / SH.liftY), sy = SH.y - SH.lift * el, ss = sg * (SH.w + SH.liftS * el);   // (a hand raised over the shoulder lifts it: the shoulder blade turns up)
+    const bits = celebArmSolve(SH.f, sy, ss, hf, h[1], hs, a, b, sg, i ? q.ne : q.fe, q.ew || 0);
+    celebProj(SH.f, sy, ss, tv, V.skewArm, V.elev, J, o); J[o + 6] = J[o + 2];
+    celebProj(CJ_E[0], CJ_E[1], CJ_E[2], tv, V.skewArm, V.elev, CJ_PR, 0); J[o + 2] = CJ_PR[0]; J[o + 3] = CJ_PR[1]; J[o + 7] = CJ_PR[2];
+    const he0 = CJ_H[0], he1 = CJ_H[1], he2 = CJ_H[2];
+    celebProj(he0, he1, he2, tv, V.skewArm, V.elev, CJ_PR, 0); J[o + 4] = CJ_PR[0]; J[o + 5] = CJ_PR[1]; J[o + 8] = CJ_PR[2];
+    J[o + 15] = bits & 1 ? 1 : 0;
+    const ex = CJ_E[0] - SH.f, ey = CJ_E[1] - sy, ez = CJ_E[2] - ss, fx = he0 - CJ_E[0], fy = he1 - CJ_E[1], fz = he2 - CJ_E[2];
+    J[o + 11] = Math.acos(Math.max(-1, Math.min(1, (ex * fx + ey * fy + ez * fz) / (a * Math.sqrt(fx * fx + fy * fy + fz * fz) || 1))));
+    // the layer: behind the torso (hand and elbow behind its middle and over it on screen), over the helmet (the hand on it, or in front of the mask), else between
+    const onHelm = Math.sqrt(he0 * he0 + (he1 - HC[1]) * (he1 - HC[1]) + he2 * he2) < Lm.over, zH = J[o + 8], zE = J[o + 7];
+    const inFront = zH > ANAT.helm.face && cfLen(J[o + 4] - HC[0], J[o + 5] - HC[1]) < ANAT.helm.r + 2.5;
+    J[o + 10] = bits | (onHelm ? 8 : 0);   // (8: the hand is on the helmet: not a fault)
+    J[o + 9] = Math.max(zH, zE) < Lm.behind - (i ? 0 : 0) && Math.min(zH, zE) < -tz * 0.5 ? 0 : (onHelm && zH > -1.5) || inFront ? 2 : 1;
   }
-  const M = celebElbowMap(R, mv, c), j = Math.min(M.fe.length - 1, Math.round(tl / CELEB.elbow.dt));
-  if (!q.fe) q.fe = M.fe[j]; if (!q.ne) q.ne = M.ne[j];
-}
-function celebOverSet(q) {   // (celebPose, once the drawn view is known) an arm whose bent elbow sits inside the helmet is drawn over it (celebArmOver); side view's far arm stays behind his head
-  const E = CELEB.elbow, sv = q.cel && q.cel.sv;
-  q.ovF = !sv && celebElbowGeo(celebSh(q, 'fh'), q.fh, q.al, q.fe) > E.bent && celebInHelm() ? 1 : 0;
-  q.ovN = celebElbowGeo(celebSh(q, 'nh'), q.nh, q.al, q.ne) > E.bent && celebInHelm() ? 1 : 0;
-}
-function celebHoldOf(f, n) {   // 1 = the two hands are held together (within touch), 0 = apart or hanging at rest (within rest of the standing pose's hands)
-  const F = CELEB.front, T = F.touch, Z = CELEB_REST, rs = F.rest;
-  const restK = 1 - smooth01((cfLen(f[0] - Z.fh[0], f[1] - Z.fh[1]) + cfLen(n[0] - Z.nh[0], n[1] - Z.nh[1]) - rs[0]) / (rs[1] - rs[0]));
-  return (1 - smooth01((cfLen(f[0] - n[0], f[1] - n[1]) - T[0]) / (T[1] - T[0]))) * (1 - restK);
-}
-function celebHeadOf(h) { const H = CELEB.front.head; return smooth01((cfLen(h[0], h[1] + 20) - H[0]) / (H[1] - H[0])); }   // 0 = a hand on the helmet (held still), 1 = off it
-function celebKeyF(k) {   // a key's [hold, far hand off the helmet, near hand off it], worked out once (kept on the key; redone if touch / rest / head are replaced)
-  const F = CELEB.front;
-  if (!k._f || k._ft !== F.touch || k._fr !== F.rest || k._fhd !== F.head) { k._f = [celebHoldOf(k.fh, k.nh), celebHeadOf(k.fh), celebHeadOf(k.nh)]; k._ft = F.touch; k._fr = F.rest; k._fhd = F.head; }
-  return k._f;
-}
-function celebFront(q, R, mv, c) {
-  const F = CELEB.front, SD = CELEB.side, sv = c && c.sv;
-  const ov = R && R.front != null ? R.front : mv && mv.front != null ? mv.front : 1, sp = F.spread * ov, O = CELEB_SH, f = q.fh, n = q.nh;
-  if (ov > 0 && F.alMax && q.al > F.alMax) q.al = F.alMax;   // (arms no longer than in play: drawn and reached at the capped length)
-  const fsx = sv ? SD.far[0] : -F.w, fsy = sv ? SD.far[1] : F.y, nsx = sv ? SD.near[0] : F.w, nsy = sv ? SD.near[1] : F.y;   // (the two shoulders: front = -w / +w at y; side = CELEB.side's)
-  const hold = q.free ? 0 : q.hk != null ? q.hk : celebHoldOf(f, n);   // (hands together: a clap, a two-hand hold; never a jog's swing: q.free. From the keys when sampled (q.hk): hands crossing between two keys are not a hold)
-  let kf = sp * (1 - hold) * (q.kf != null ? q.kf : celebHeadOf(f)), kn = sp * (1 - hold) * (q.kn != null ? q.kn : celebHeadOf(n));
-  if (q.shK) kn += (1 - kn) * q.shK;
-  let fx = f[0] + (fsx - O.fh[0]) * kf, fy = f[1] + (fsy - O.fh[1]) * kf, nx = n[0] + (nsx - O.nh[0]) * kn, ny = n[1] + (nsy - O.nh[1]) * kn;
-  const Fw = F.fwd;
-  if (Fw && sp > 0 && !sv) {   // (side view: a reach toward his facing runs across the screen, nothing to foreshorten)   // a reach toward his facing (+x) points at the camera now: foreshortened (fwd = [far, near, held pair] share kept; a held pair about his middle)
-    const sk = q.shK || 0, hF = q.kf != null ? q.kf : celebHeadOf(f), hN = q.kn != null ? q.kn : celebHeadOf(n), rf = fx - fsx, rn = nx - nsx, m = (fx + nx) / 2;
-    const df = rf > 0 ? rf * (Fw[0] - 1) : 0, dn = rn > 0 ? rn * (Fw[1] - 1) : 0, dp = m > 0 ? m * (Fw[2] - 1) * hold * sp * (1 - sk) * Math.min(hF, hN) : 0;
-    fx += sp * hF * (1 - hold) * df + dp; nx += sp * hN * (1 - sk) * (1 - hold) * dn + dp;   // (never a hand on the helmet; never the point / windmill worked out from the shoulder)
+  // fingers: the digit spec's direction (or the arm's) as the target, bent at the wrist no further than ANAT allows off the drawn forearm
+  const DS = q.role && q.role.digit ? (Array.isArray(q.role.digit[0]) ? q.role.digit : [q.role.digit]) : null;
+  for (let i = 0; i < 2; i++) {
+    const o = i * 16, fa = Math.atan2(J[o + 5] - J[o + 3], J[o + 4] - J[o + 2]), fl = cfLen(J[o + 5] - J[o + 3], J[o + 4] - J[o + 2]);
+    let D = null; if (DS && q.t != null) for (let k = 0; k < DS.length; k++) { const d = DS[k]; if (d[0] === (i ? 'nh' : 'fh') && q.t >= d[3] && q.t <= d[4]) D = d; }
+    let psi = fa, k = 1;
+    if (D && D[2] !== 'arm') { celebProj(Math.cos(D[2]), Math.sin(D[2]), 0, tv, 0, V.elev, CJ_PR, 0); psi = Math.atan2(CJ_PR[1], CJ_PR[0]); k = Math.max(0.35, cfLen(CJ_PR[0], CJ_PR[1])); }
+    else if (D) psi = Math.atan2(J[o + 5] - J[o + 1], J[o + 4] - J[o]);
+    const lim = D && D[5] === 'thumb' ? Math.PI / 2 + ANAT.wrist.side : ANAT.wrist.flex;
+    if (fl > 2) { let d = Math.atan2(Math.sin(psi - fa), Math.cos(psi - fa)); d = Math.max(-lim, Math.min(lim, d)); psi = fa + d; }
+    J[o + 12] = psi; J[o + 13] = k; J[o + 14] = D ? psi : NaN;
   }
-  const r0 = 4.7 + 10.5 * q.al - F.margin, r02 = r0 * r0;
-  if ((fx - fsx) * (fx - fsx) + (fy - fsy) * (fy - fsy) <= r02 && (nx - nsx) * (nx - nsx) + (ny - nsy) * (ny - nsy) <= r02) { f[0] = fx; f[1] = fy; n[0] = nx; n[1] = ny; return q; }   // (both in reach: the usual case)
-  let d = cfLen(fx - fsx, fy - fsy), dn = cfLen(nx - nsx, ny - nsy), cfx = 0, cfy = 0, cnx = 0, cny = 0;
-  const need = (Math.max(d, dn) + F.margin - 4.7) / 10.5;
-  if (need > q.al && F.stretch) q.al = Math.min(need, q.al + F.stretch, ov > 0 && F.alMax ? Math.max(q.al, F.alMax) : 9);   // (a reach the wide shoulder can't make: the arms a little longer first)
-  const r = 4.7 + 10.5 * q.al - F.margin;
-  if (d > r) { cfx = (fx - fsx) * (r / d - 1); cfy = (fy - fsy) * (r / d - 1); }
-  if (dn > r) { cnx = (nx - nsx) * (r / dn - 1); cny = (ny - nsy) * (r / dn - 1); }
-  if (hold > 0) {   // (a held pair is pulled in together, by the bigger of the two pulls)
-    const bf = cfx * cfx + cfy * cfy >= cnx * cnx + cny * cny, bx = bf ? cfx : cnx, by = bf ? cfy : cny;
-    cfx += (bx - cfx) * hold; cfy += (by - cfy) * hold; cnx += (bx - cnx) * hold; cny += (by - cny) * hold;
+  // legs: planted, then projected
+  const LV = q.legs || (q.legs = [q.l0, q.l1]), grounded = !!q.cel && (q.lift || 0) < Lm.airLift && Math.abs(q.rot || 0) < 0.3 && !(q.mv && (q.mv.air || q.mv.ground));
+  for (let i = 0; i < 2; i++) {
+    const L = LV[i] || LV[LV.length - 1], o = 32 + i * 8, T = ANAT.seg, s = L[0], fy = ANAT.pelvis.y;
+    let bits = 0; if (grounded) bits = celebPlant(q, L);
+    const a2 = L[1], b2 = L[2], kf = -T.th * Math.sin(a2), ky0 = T.th * Math.cos(a2), fy0 = ky0 + T.shin * Math.cos(a2 + b2), ff = kf - T.shin * Math.sin(a2 + b2);
+    const ab = Math.max(0, Math.min(ANAT.hip.abd, L[4] || 0)), ca = Math.cos(ab), sa = (s < 0 ? -1 : 1) * Math.sin(ab);   // (L[4]: the leg swung out to his side, a splits / a star: the hip's abduction, inside ANAT)
+    celebProj(0, fy, s, tv, V.skewLeg, 0, CJ_PR, 0); J[o] = CJ_PR[0]; J[o + 1] = CJ_PR[1];
+    celebProj(kf, fy + ky0 * ca, s + ky0 * sa, tv, V.skewLeg, 0, CJ_PR, 0); J[o + 2] = CJ_PR[0]; J[o + 3] = CJ_PR[1];
+    celebProj(ff, fy + fy0 * ca, s + fy0 * sa, tv, V.skewLeg, 0, CJ_PR, 0); J[o + 4] = CJ_PR[0]; J[o + 5] = CJ_PR[1];
+    J[o + 6] = Sn; J[o + 7] = bits;
   }
-  fx += cfx; fy += cfy; nx += cnx; ny += cny;
-  d = cfLen(fx - fsx, fy - fsy); if (d > r) { fx = fsx + (fx - fsx) * r / d; fy = fsy + (fy - fsy) * r / d; }
-  d = cfLen(nx - nsx, ny - nsy); if (d > r) { nx = nsx + (nx - nsx) * r / d; ny = nsy + (ny - nsy) * r / d; }
-  f[0] = fx; f[1] = fy; n[0] = nx; n[1] = ny;   // (in place: a sampled pose's hand arrays are always its own)
+  // the drawn hands replace the keyed ones (props, the held ball and the doodles read q.fh / q.nh as drawn)
+  const HD = (p && (p.celHd || (p.celHd = [[0, 0], [0, 0]]))) || CELEB_HD0;
+  HD[0][0] = J[4]; HD[0][1] = J[5]; HD[1][0] = J[20]; HD[1][1] = J[21];
+  q.fhK = q.fh; q.nhK = q.nh; q.fh = HD[0]; q.nh = HD[1]; q.J = J;
   return q;
 }
-// the standing pose for a view (looks only): hands hanging at his sides once celebFront has moved them (front on: outside the hips, just below the belt;
-// side on: straight under the shoulders). celebRestOf = in the keys' own space (every move starts and ends on it, so its first and last keys ease from a
-// natural stand under the hand speed cap), ov = the move / role's `front` share; celebRestF = where those hands are drawn (the lead-in / wind-down blend)
-const CELEB_RESTV = [new Map(), new Map()], CELEB_RESTK = [null, 0, 0, 0, null, null, null];
-function celebRestOf(sv, ov) {
-  const F = CELEB.front, SD = CELEB.side, K = CELEB_RESTK;
-  if (K[0] !== F.hang || K[1] !== F.spread || K[2] !== F.w || K[3] !== F.y || K[4] !== F.hangS || K[5] !== SD.far || K[6] !== SD.near) {   // (a tunable replaced: worked out again)
-    K[0] = F.hang; K[1] = F.spread; K[2] = F.w; K[3] = F.y; K[4] = F.hangS; K[5] = SD.far; K[6] = SD.near; CELEB_RESTV[0].clear(); CELEB_RESTV[1].clear();
-  }
-  const M = CELEB_RESTV[sv ? 1 : 0], key = ov;
-  let r = M.get(key);
-  if (!r) {
-    const k = F.spread * ov, O = CELEB_SH, D = celebRestF(sv), fs = sv ? SD.far : [-F.w, F.y], ns = sv ? SD.near : [F.w, F.y];
-    r = { ...CELEB_REST, fh: [D.fh[0] - (fs[0] - O.fh[0]) * k, D.fh[1] - (fs[1] - O.fh[1]) * k], nh: [D.nh[0] - (ns[0] - O.nh[0]) * k, D.nh[1] - (ns[1] - O.nh[1]) * k] };
-    M.set(key, r);
-  }
-  return r;
+const CELEB_J0 = new Float64Array(CJ_N), CELEB_HD0 = [[0, 0], [0, 0]];
+// one projected arm: segments between the drawn points (drawArm's look; a segment toward the camera is short, never under ANAT.floor of its length)
+function celebArmDraw(T, skin, J, o, gl) {
+  const Sx = J[o], Sy = J[o + 1], Hx = J[o + 4], Hy = J[o + 5];
+  let ex = J[o + 2] - Sx, ey = J[o + 3] - Sy;
+  const L1 = Math.max(ANAT.seg.ua * ANAT.floor, cfLen(ex, ey)), a1 = L1 > 1e-3 && (ex || ey) ? Math.atan2(ey, ex) : Math.PI / 2, l1 = Math.max(0.3, L1 - 3);
+  const Ex = Sx + (3 + l1) * Math.cos(a1), Ey = Sy + (3 + l1) * Math.sin(a1), fx = Hx - Ex, fy = Hy - Ey, L2 = cfLen(fx, fy);
+  const a2 = L2 > 1e-3 ? Math.atan2(fy, fx) : a1, l2 = Math.max(0.3, L2 - gl / 2 + 0.5);
+  drawArm(T, skin, Sx, Sy, a1, l1, a2 - a1, l2, gl);
 }
-const CELEB_RESTD = [null, null];
-function celebRestF(sv) {
-  const F = CELEB.front, i = sv ? 1 : 0, H = sv ? F.hangS : F.hang;
-  if (!CELEB_RESTD[i] || CELEB_RESTD[i].src !== H) CELEB_RESTD[i] = { ...CELEB_REST, src: H, fh: sv ? H[0].slice() : [-H[0], H[1]], nh: sv ? H[1].slice() : H.slice() };
-  return CELEB_RESTD[i];
+// the hand's shape past the glove: fingers out of the drawn hand along its orientation (J's finger angle, already inside ANAT's wrist range)
+const CH_R = { hx: 0, hy: 0, px: 0, py: 0, k: 1 };
+function celebRay(off, a, r0, r1) {   // one finger line out of the hand (CH_R: the hand's spot, its across direction, the length share)
+  const R = CH_R, cc = Math.cos(a), ss = Math.sin(a), bx = R.hx + R.px * off, by = R.hy + R.py * off;
+  ctx.moveTo(bx + cc * r0 * R.k, by + ss * r0 * R.k); ctx.lineTo(bx + cc * r1 * R.k, by + ss * r1 * R.k);
+}
+function celebHandDraw(T, J, o, shape) {
+  if (!shape || shape === 'fist' || shape === 'grip') return;
+  const G = CELEB_LIMB.finger, R = CH_R, a0 = J[o + 12], c = Math.cos(a0), s = Math.sin(a0);
+  R.hx = J[o + 4]; R.hy = J[o + 5]; R.k = J[o + 13] || 1; R.px = -s; R.py = c; if (R.py > 0 || (R.py === 0 && R.px < 0)) { R.px = -R.px; R.py = -R.py; }   // (across the hand: its upper edge on screen)
+  ctx.save(); ctx.strokeStyle = T.glove; ctx.fillStyle = T.glove; ctx.lineCap = 'round'; ctx.beginPath();
+  if (shape === 'thumb') { ctx.lineWidth = G.thumbW; celebRay(0.6, a0, G.thumb[0], G.thumb[1]); }
+  else if (shape === 'point' || shape === 'two') {
+    ctx.lineWidth = G.w; celebRay(0.9, a0, G.len[0], G.len[1]); if (shape === 'two') celebRay(0.9 - G.gap, a0 + G.spread, G.len[0], G.len[1]);
+  } else if (shape === 'open') {
+    ctx.lineWidth = 1.1; for (let j = 0; j < 4; j++) celebRay(0, a0 + (j - 1.5) * G.open * 0.5, 1.2, 3.9 - Math.abs(j - 1.5) * 0.35);
+    ctx.stroke(); ctx.beginPath(); ctx.lineWidth = 1.3; celebRay(0, a0 - 1.15, 1.2, 3.1);
+  } else if (shape === 'flat') { ctx.lineWidth = 2.6; celebRay(0, a0, G.flat[0], G.flat[1]); }
+  else if (shape === 'cup') { ctx.lineWidth = 1.4; ctx.arc(R.hx + c * 1.4 * R.k, R.hy + s * 1.4 * R.k, G.cupR, a0 - 1.3, a0 + 1.3); }
+  ctx.stroke(); ctx.restore();
+}
+// the arms of one depth layer (drawPlayer: 0 before the jersey, 1 after it, 2 after the helmet), each with its held ball and fingers; the move's props after layer 1
+function celebLimbArms(T, skin, q, layer) {
+  const J = q.J, held = q.ball && q.ball.hand, SD = CELEB.side, tv = q.tv || 0, mv = q.role;
+  if (layer === 1 && q.ball && q.ball.pre) q.ball.pre(q);
+  for (let i = 0; i < 2; i++) {
+    const o = i * 16; if (J[o + 9] !== layer) continue;
+    const s = i ? 'nh' : 'fh', fk = !i ? Math.round(Math.max(0, Math.min(1, (tv - 0.5) * 2)) * 10) / 10 : 0;
+    const T2 = fk ? celebFarKit(T, SD.farShade * fk) : T, sk = fk ? celebShade(skin, SD.farShade * fk) : skin, gl = 4.4 * (1 + (SD.farGlove - 1) * fk);
+    const gf = GEAR_FAR, gn = GEAR_AN; if (!i) GEAR_FAR = true; else GEAR_AN = -1e9;
+    try {
+      const tr = q.trail && q.trail[s];
+      if (tr) for (let k = tr.length - 1; k >= 0; k--) {   // (the smear copies: the same solve at the earlier hand)
+        const t0 = tr[k][0], fh = q.fh, nh = q.nh, fK = q.fhK, nK = q.nhK, al = q.al, Jq = q.J;
+        q.fh = i ? fK : t0; q.nh = i ? t0 : nK; q.al = tr[k][1]; celebLimbs(q, null);
+        ctx.save(); ctx.globalAlpha *= CELEB.smearA / (k + 1); celebArmDraw(T2, sk, CELEB_J0, o, gl); ctx.restore();
+        q.fh = fh; q.nh = nh; q.fhK = fK; q.nhK = nK; q.al = al; q.J = Jq;
+      }
+      celebArmDraw(T2, sk, J, o, gl);
+      if (held === s[0]) { const bk = heldBallK(tv, q[s][0], q[s][1]); ctx.save(); ctx.translate(q[s][0], q[s][1]); ctx.scale(q.k || 1, 1 / (FIGURE.tall * (q.k || 1))); ctx.rotate(q.ball.rot || 0); drawFootball(7 * BALL_HELD * bk, 4.5 * BALL_HELD * bk, 1, -0.3); ctx.restore(); }
+      celebHandDraw(T2, J, o, celebShapeOf(q, i));
+    } finally { GEAR_FAR = gf; GEAR_AN = gn; }
+  }
+  if (layer === 1 && mv && mv.props) { ctx.save(); if (mv.secs) ctx.globalAlpha *= cpFade(q.t, 0, mv.secs); mv.props(q, q.t, T); ctx.restore(); }
+  if (layer === 2 && devOn()) DEV.anatMark(q);   // (the dev build's ANAT overlay in the animation library)
+}
+function celebShapeOf(q, i) {   // the hand shape now: a digit spec in its window (point / two / thumb), else the key's (fsh / nsh), else a fist
+  const R = q.role, DS = R && R.digit ? (Array.isArray(R.digit[0]) ? R.digit : [R.digit]) : null, s = i ? 'nh' : 'fh';
+  if (DS && q.t != null) for (let k = 0; k < DS.length; k++) { const D = DS[k]; if (D[0] === s && q.t >= D[3] && q.t <= D[4]) return D[5] === 'thumb' ? 'thumb' : D[1] >= 2 ? 'two' : 'point'; }
+  return (i ? q.nsh : q.fsh) || 'fist';
+}
+// the legs (drawPlayer, in place of the play's leg loop): drawLeg along the projected thigh / shin, foreshortened (k1 / k2), the shoe turned to the camera (toe)
+function celebLegsDraw(T, q, tip) {
+  const J = q.J, LV = q.legs;
+  for (let i = 0; i < 2; i++) {
+    const o = 32 + i * 8, dx = J[o + 2] - J[o], dy = J[o + 3] - J[o + 1], ex = J[o + 4] - J[o + 2], ey = J[o + 5] - J[o + 3], T5 = ANAT.seg.th, F = ANAT.floor;
+    const l1 = cfLen(dx, dy), l2 = cfLen(ex, ey), a1 = l1 > 1e-3 ? Math.atan2(-dx, dy) : 0, a2 = l2 > 1e-3 ? Math.atan2(-ex, ey) : a1;
+    const L = LV && (LV[i] || LV[LV.length - 1]);
+    drawLeg(T, J[o], J[o + 1], a1, a2 - a1, tip || !!(L && L[3]), Math.max(F, l1 / T5), Math.max(F, l2 / ANAT.seg.shin), J[o + 6]);
+  }
 }
 // on his way to his mark: a walk, jog or run by how fast he has to cover it (jd yd in g s): the legs cycle and swing with his pace, arms pump, he leans in; easing out as he gets there
 // --- the moves' own touches on the sampled pose (q.v = how much of it is on)
 function celebShakeFx(q, t) { const s = Math.sin(t * 58) * q.v; q.nh[0] += 0.5 * s; q.fh[0] -= 0.5 * s; q.R += 0.014 * s; q.k += 0.012 * Math.sin(t * 41) * q.v; }
 function celebSpinFx(q) { const c = Math.cos(2 * Math.PI * q.u); q.tw = Math.abs(c) < 0.25 ? 0.25 * (Math.sign(c) || 1) : c; }   // (a full turn in the air: side-on, edge-on, the other side, round again)
-function celebPointFx(q, t, c) { const a = c && c.aim != null ? c.aim : 0.1, S0 = CELEB_SH.nh; q.nh = [q.nh[0] + (S0[0] + 16.5 * Math.cos(a) - q.nh[0]) * q.u, q.nh[1] + (S0[1] + 16.5 * Math.sin(a) - q.nh[1]) * q.u]; q.al += 0.12 * q.u; q.shK = q.u; }   // (shK: share of nh worked out from the shoulder: celebFront moves it with the shoulder, never holds it)
-function celebWindmillFx(q) { const a = Math.PI / 2 - 4 * Math.PI * q.u, S0 = CELEB_SH.nh; q.nh = [q.nh[0] + (S0[0] + 14 * Math.cos(a) - q.nh[0]) * q.v, q.nh[1] + (S0[1] + 14 * Math.sin(a) - q.nh[1]) * q.v]; q.ring = q.v > 0.9 ? a : null; q.shK = q.v; }
+// procedural arms in his body frame (both views read): the point = the near arm straight out from its shoulder along c.aim (radians below level), the
+// windmill = the near hand on a circle round its shoulder in his sagittal plane (down, forward, up, back), `turns` circles over u 0..1 (a = pi/2 - 2 pi turns u).
+// r = hand off the shoulder, ds = lateral past it; back = share of the circle's behind-him half kept behind him (the rest swings out to his side: a shoulder
+// can't reach straight back level, so the arm goes round by the side there, from outSn above level, fully over outW); up = how far back over the top it passes (side on: over the helmet's crown, not the mask) and inS = how far in toward his middle (side on: under the helmet's edge, not over it); topK = the top of the circle drawn in by this share from topSn up (the elbow gives: the hand stays round the helmet, never out past the mask)
+// spin (celebSnapSpinFx) = a quick full turn that stays side-on most of the way and whips through edge-on (width |cos|^k), the head leading it a little by yaw
+const CELEB_PFX = { spin: { k: 0.15, yaw: 0.15 }, point: { r: 14.6, ds: 0.5 }, mill: { r: 14.5, ds: 0, back: 0.7, up: 2.5, outSn: 0.2, outW: 0.6, inS: 2, topK: 0.45, topSn: 0.7 } };
+function celebFxHand(q, f, y, s, w) { q.nf += (f - q.nf) * w; q.ns += (s - q.ns) * w; q.nh[1] += (y - q.nh[1]) * w; q.nh[0] = q.nf + (ANAT.view.skewArm - CELEB_LIMB.keyS) * q.ns; q.nx0 = q.nh[0]; }   // (q.nh is the sample's own array)
+function celebSnapSpinFx(q) { const P = CELEB_PFX.spin, th = 2 * Math.PI * q.u, c = Math.cos(th); q.tw = (c < 0 ? -1 : 1) * Math.pow(Math.abs(c), P.k); q.yaw = (q.yaw || 0) + P.yaw * Math.sin(th); }
+function celebPointFx(q, t, c) { const a = c && c.aim != null ? c.aim : 0.1, A = ANAT.shoulder, P = CELEB_PFX.point; celebFxHand(q, A.f + P.r * Math.cos(a), A.y + P.r * Math.sin(a), A.w + P.ds, q.u); if (q.u > 0.5) q.nsh = 'point'; }
+function celebWindmillFx(q, t, c, tt, turns = 2) {
+  const a = Math.PI / 2 - 2 * Math.PI * turns * q.u, A = ANAT.shoulder, P = CELEB_PFX.mill, cf = Math.cos(a), sn = Math.sin(a), bk = cf < 0 ? -cf * P.r * Math.max(0, Math.min(1, (sn + P.outSn) / P.outW)) : 0;
+  celebFxHand(q, A.f + P.r * cf * (1 - P.topK * Math.min(1, Math.max(0, -sn) / P.topSn)) + bk * (1 - P.back) + P.up * Math.min(0, sn), A.y + P.r * sn, A.w + P.ds + bk * Math.sqrt(1 - P.back * P.back) + P.inS * Math.min(0, sn), q.v); q.ring = q.v > 0.9 ? a : null;
+}
 function celebWagFx(q, t) { const w = Math.sin(2 * Math.PI * 3 * (t - 0.12) / 0.56) * q.v; q.nh[0] += 2.2 * w; q.yaw = 0.55 * w; }
 function celebNoFx(q, t) { q.yaw = t > 0.3 && t < 0.62 ? 0.6 * Math.sin(2 * Math.PI * (t - 0.3) / 0.32) * q.v : 0; }
 function celebBounceFx(q, t) { q.lift += 1.3 * Math.abs(Math.sin(t * 15)) * q.v; }
@@ -10541,7 +11252,7 @@ function celebFistFx(q, t, c) { celebBang(c, t, 0.34, false); }
 function celebBang(c, t, at, big) {   // the moment of contact, once per celebration (the hero's cel): a thud and a jolt of the camera
   // (the thud and the jolt are the move's own 'bighit' / 'hit' beats now (CELEB_BEATS), so replays and the guest get them once too)
 }
-function celebRubFx(q, tl, c, t) { const s = Math.sin(t * 24) * q.v; q.nh[0] += 0.9 * s; q.fh[0] -= 0.9 * s; q.k += 0.012 * Math.sin(t * 47) * q.v; q.ox += 0.25 * Math.sin(t * 53) * q.v; }   // rubbing his hands, a small shiver
+function celebRubFx(q, tl, c, t) { const s = Math.sin(t * 24) * q.v; q.nf += 0.9 * s; q.ff -= 0.9 * s; q.k += 0.012 * Math.sin(t * 47) * q.v; q.ox += 0.25 * Math.sin(t * 53) * q.v; }   // rubbing his hands, a small shiver
 function celebBobFx(q, tl, c, t) { const b = 0.65 * (1 - Math.sin(2 * Math.PI * 2.2 * t)); q.lift -= b * q.v; q.sink += b * q.u; }   // carried: the man up top (v) and the men under him (u) bob together
 function celebPileFx(q, tl, c, t) {   // the pile: each man lands a layer higher (u), and everyone under a landing squashes with it
   const n = (c && c.n) || 1, i = (c && c.i) || 0;
@@ -10554,11 +11265,6 @@ function celebHoopProp(q) {   // the hoop his arms make, seen edge-on
 }
 function celebCupFx(q, tl, c, t) { const w = Math.sin(2 * Math.PI * 1.6 * t); q.k += 0.04 * w * q.v; q.lift += 1.2 * Math.max(0, w) * q.v; }   // pumping the trophy
 function celebJumpFx(q, tl, c, t) { const ph = (t * 2.3 + ((c && c.i) || 0) * 0.37) % 1, h = 4 * ph * (1 - ph) * q.v; q.lift += 7.5 * h; q.k += 0.14 * (h - 0.4) * q.v; q.l1 = [3.5, -0.5 * h, 0.9 * h]; }   // jumping, each on his own beat
-function celebAngelFx(q, tl) {   // on his back: arms sweep from over his head down to his hips and back, legs open and close
-  const s = Math.sin(2 * Math.PI * 0.9 * tl), a = (0.26 + 0.24 * s) * q.v;
-  q.nh = [q.nh[0], q.nh[1] + (-13 - 11 * s - q.nh[1]) * q.v]; q.fh = [q.fh[0], q.fh[1] + (-13 - 11 * s - q.fh[1]) * q.v];
-  q.l0 = [-3, a, 0.05]; q.l1 = [3, -a, 0.05];
-}
 const celebPanH = t => t > 0.4 && t < 0.9 ? 16 * 4 * ((t - 0.4) / 0.5) * (1 - (t - 0.4) / 0.5) : 0;   // the pancake's height over the pan
 function celebPanFx(q, t) { q.hd -= 0.5 * celebPanH(t) / 16; }   // (his head follows it up and down)
 // a sprite point (a hand, say) -> where the pose puts it, in the same frame (see celebXform: the same steps, inside out)
@@ -10594,7 +11300,7 @@ function celebPose(p, ac) {
   if (celebRunning(c, t)) return null;   // (on his way to his mark: drawn with the play's own run, gaitCalc on his real velocity)   // (keepF: a chain's front-view join: he stays facing the camera)   // (blend: 1 = the move's own pose, 0 = standing; the lead-in and the wind-down ease between them)
   if (t < 0) {   // the lead-in: he gathers himself (a small dip) into the move's first pose
     const s = ac - c.t0, ld = c.ld || 0, P = c.pr && CELEB_PRE[c.pr];
-    if (P && s >= -ld) return celebClipPose(P, s + ld, c, mv, celebAt(mv, 0, c), true, (u0 - Wp.uPk) / (c.rate || 1));   // (a lead-in clip)
+    if (P && s >= -ld) return celebLimbs(celebClipPose(P, s + ld, c, mv, celebAt(mv, 0, c), true, (u0 - Wp.uPk) / (c.rate || 1)), p);   // (a lead-in clip)
     if (s < -ld) {   // before it, after a long run (c.gs): bent over, hands on his knees, getting his breath
       if (!c.gs || s < -(ld + c.gs)) return null;
       gas = smooth01(Math.min(1, (s + ld + c.gs) / 0.25, -(s + ld) / 0.25)); blend = 0;
@@ -10603,7 +11309,7 @@ function celebPose(p, ac) {
   }
   if (t > mv.secs) {   // the wind-down: back to standing over the first part of it, then a beat
     const over = (t - mv.secs) / (c.rate || 1), Po = c.po && CELEB_POST[c.po];
-    if (Po && over <= Po.secs + 0.3) return celebClipPose(Po, over, c, mv, celebAt(mv, mv.secs, c), false, (u0 - Wp.uPk) / (c.rate || 1));   // (an exit clip)
+    if (Po && over <= Po.secs + 0.3) return celebLimbs(celebClipPose(Po, over, c, mv, celebAt(mv, mv.secs, c), false, (u0 - Wp.uPk) / (c.rate || 1)), p);   // (an exit clip)
     if (c.tl && over <= c.tl + 0.3) { blend = 1 - smooth01(over / (c.tl * 0.65)); keepF = c.nto ? 1 : 0; }
     else if (!c.keep && t > mv.secs + 0.3) return null;   // (keep: the animation library holds the last frame; a guest a few frames behind the host does too)
     t = mv.secs;
@@ -10612,10 +11318,11 @@ function celebPose(p, ac) {
   const q = celebAt(mv, t, c), dt = CELEB.smearDt, a = celebAt(mv, t - dt, c);
   if (blend < 1) {
     const turn = !c.sv && !keepF;   // (a front-view move turning in / out: he stands side-on before and after it, so it blends from / to the SIDE rest pose)
-    const Z = celebRestF(c.sv || turn ? 1 : 0);   // (front-on / side-on: the remapped standing pose, arms at his sides)
+    const Z = CELEB_REST;   // (the standing pose, arms at his sides: one pose for both views)
+    celebLatMix(q, Z, 1 - blend);
     for (const k of CELEB_NUM) q[k] = (k === 'rot' ? Math.round(q.rot / (2 * Math.PI)) * 2 * Math.PI : Z[k]) + (q[k] - (k === 'rot' ? Math.round(q.rot / (2 * Math.PI)) * 2 * Math.PI : Z[k])) * blend;
     for (const k of CELEB_VEC) q[k] = q[k].map((v, j) => Z[k][j] + (v - Z[k][j]) * blend);
-    if (dip) { q.k = Math.max(CELEB.squashMin, q.k - 0.06 * dip); }
+    if (dip) { q.k = Math.max(ANAT.squash[0], q.k - 0.06 * dip); }
     if (turn && !gas) { const w = Math.sin(Math.PI * blend) * CELEB.side.step; q.l1 = [q.l1[0], q.l1[1] - w, q.l1[2] + 1.6 * w, ...q.l1.slice(3)]; }   // (the pivot step: one knee lifted through the turn)
     if (gas) {   // (heavy breaths: the squash rides the clock he is drawn by)
       const mix = (v, to) => v.map((x, j) => x + (to[j] - x) * gas);
@@ -10628,7 +11335,7 @@ function celebPose(p, ac) {
   q.pkS = mv.still ? -1 : (u0 - Wp.uPk) / (c.rate || 1);   // (a still pose (mv.still: a figure's stance, not a celebration) has no peak: no burst, confetti or squash)
   if (hy > 0 && blend >= 1 && !c.rx && !mv.still) {
     const T = CELEB.time, w = 1 - Math.abs(t - Wp.pk) / T.peakWin;
-    if (w > 0) { q.pw = w * hy; q.k = Math.max(CELEB.squashMin - T.squash * hy, Math.min(CELEB.squashMax + T.squash * hy, 1 + (q.k - 1) * (1 + T.peakK * q.pw))); }
+    if (w > 0) { q.pw = w * hy; q.k = Math.max(ANAT.squash[0], Math.min(ANAT.squash[1], 1 + (q.k - 1) * (1 + T.peakK * q.pw))); }
   }
   // smear: a hand moving fast drags two fading copies of its arm behind it (never on the move's last frame: a held end, the library's / the shop card's, kept its trails)
   if (t > dt && t < mv.secs && smearLive()) {
@@ -10649,8 +11356,8 @@ function celebPose(p, ac) {
   }
   q.tv = c.sv ? 1 - (q.tt || 0) * blend : Math.max(keepF ? 0 : 1 - blend, (q.tt || 0) * blend);   // (torso view: side-on all through a side one; a front one turns to the camera over the lead-in and back over the wind-down)
   if (c.bv) celebBackView(q, blend);
-  q.cel = c; celebOverSet(q); q.mv = mv; q.role = celebRole(mv, c); q.tg = t; q.t = t - (c.g || 0); q.legs = [q.l0, q.l1];   // (q.t: his role's own clock, under 0 while he jogs in)
-  return q;
+  q.cel = c; q.mv = mv; q.role = celebRole(mv, c); q.tg = t; q.t = t - (c.g || 0); q.legs = [q.l0, q.l1];   // (q.t: his role's own clock, under 0 while he jogs in)
+  return celebLimbs(q, p);
 }
 // a three-quarter back view (cel.bv: what he plays to is above him on the screen, celebAimView): side-on, his head turned away from us toward it (the face
 // fades as on any look away: drawPlayer's yaw), a reach toward it foreshortened (it points into the screen), and no hand left inside the helmet circle
@@ -10684,8 +11391,8 @@ function celebFarKit(T, k) {
   if (!m || m.sig !== sig) { m = Object.assign({}, T, { k, sig }); for (const f of ['jersey', 'glove', 'trim', 'sleeve']) if (T[f]) m[f] = celebShade(T[f], k); CELEB_FARKIT.set(T, m); }
   return m;
 }
-// both arms, hand to its spot (drawPlayer's arm chain), the smear copies first; then a ball held in a hand, fingers, and the move's own doodles
-// part: undefined = both arms (front view); 'far' = the far arm alone (side view: drawn before the torso, so it passes behind the jersey), 'near' = the rest
+// a move look's flat arms (the play's juke / spin / stiff-arm looks: not the limb model), hand to its spot (drawPlayer's arm chain), the smear copies first;
+// then a ball held in a hand, fingers, and the look's own doodles. part: undefined = both arms; 'far' = the far arm alone (drawn before the torso), 'near' = the rest
 const CELEB_ARM_FAR = ['fh'], CELEB_ARM_NEAR = ['nh'], CELEB_ARM_BOTH = ['fh', 'nh'];
 function celebArms(T, skin, q, part) {
   const held = q.ball && q.ball.hand, mv = q.role, SD = CELEB.side, far = part === 'far';
@@ -10725,13 +11432,12 @@ function celebDigits(T, q, only) {
     ctx.stroke(); ctx.restore();
   }
 }
-// the near hand ON his helmet (a fin on the facemask, a hand cupped to the ear, a salute, a hand over his eyes): the arms are drawn before the head, so a
-// near hand inside the shell would be hidden behind it. drawPlayer calls this after the head: that arm again, over it. (The far hand stays behind.)
-function celebArmOver(T, skin, q) {
-  const fOver = !(q.cel && q.cel.sv) && (q.ovF || (CELEB.elbow.farOver && !(q.tv > 0.5) && !(q.ball && q.ball.hand === 'f')));   // (front view: both hands are in front of him; side view: the far one stays behind. ovF: his elbow would sit inside the helmet)
-  if (fOver) { const f = q.fh, sf = celebSh(q, 'fh'); if (q.ovF || Math.hypot(f[0], f[1] + 20) < CELEB.overHelmet) drawArmTo(T, skin, sf[0], sf[1], f[0], f[1], 5 * q.al, 5.5 * q.al, celebElbow('fh', sf, f, q.fe), 4.4); }
+// a move look's near hand ON his helmet (a palm patting the crown): the flat arms are drawn before the head, so a near hand inside the shell would be hidden
+// behind it. drawPlayer calls this after the head: that arm again, over it. (The far hand stays behind.)
+function celebArmOver(T, skin, q) {   // (a move look's flat arm only: a celebration's arms are layered by the limb model)
+  if (!(q.tv > 0.5) && !(q.ball && q.ball.hand === 'f')) { const f = q.fh, sf = celebSh(q, 'fh'); if (Math.hypot(f[0], f[1] + 20) < CELEB.overHelmet) drawArmTo(T, skin, sf[0], sf[1], f[0], f[1], 5 * q.al, 5.5 * q.al, celebElbow('fh', sf, f, q.fe), 4.4); }
   const h = q.nh, sh = celebSh(q, 'nh');
-  if ((!q.ovN && Math.hypot(h[0], h[1] + 20) >= CELEB.overHelmet) || (q.ball && q.ball.hand === 'n')) return;   // (ovN: his elbow would sit inside the helmet: the whole arm over it)
+  if (Math.hypot(h[0], h[1] + 20) >= CELEB.overHelmet || (q.ball && q.ball.hand === 'n')) return;
   drawArmTo(T, skin, sh[0], sh[1], h[0], h[1], 5 * q.al, 5.5 * q.al, celebElbow('nh', sh, h, q.ne), 4.4);
   celebDigits(T, q, 'nh');
 }
@@ -10870,7 +11576,7 @@ function celebImpact(p, q, at, dist, h, size) {   // a contact burst between two
   }
   ctx.restore();
 }
-function celebBumpAfter(p, q) { celebImpact(p, q, 0.36, 1.55, (q.cel.big ? 10 : 17) + 13, 12.5); }   // chests meet up in the air
+function celebBumpAfter(p, q) { celebImpact(p, q, 0.36, 0.22, (q.cel.big ? 10 : 17) + 13, 12.5); }   // chests meet up in the air: the burst where they touch (half their 0.44 yd gap at the smash)
 function celebFistAfter(p, q) { celebImpact(p, q, 0.34, 1.45, 12, 8); }   // knuckles meet at shoulder height
 function celebSlideAfter(p, q) {   // turf spray off the knees (particles)
   if (!celebParts() || q.t < 0.5 || q.t > 1.15) return;
@@ -10924,8 +11630,9 @@ function celebCupProp(q, t) {   // the trophy: a plain gold cup (bowl, handles, 
 // confetti (particles: none in performance mode): pieces fall round him and lie where they land, every one a pure function of the time
 // the ink burst at a move's peak (pencil strokes: a ring that opens, lines thrown out, a few stars), bigger with hype
 function celebBurst(p, q) {
-  const B = CELEB.burst, u = q.pkS / B.secs, bk = S * figK(p), r = B.r * (0.6 + (q.cel.hy || 0)) * bk;
-  ctx.save(); ctx.translate(p.x, p.y + FOOT - 20 * bk); ctx.lineCap = 'round';
+  const B = CELEB.burst, u = q.pkS / B.secs, bk = S * figK(p), r = B.r * (0.6 + (q.cel.hy || 0)) * bk, bp = q.mv.bp;
+  const at = bp ? dfW(p, q, bp === 'nh' ? q.nh[0] : bp[0], bp === 'nh' ? q.nh[1] : bp[1]) : null;   // (bp: where the move's contact is, a sprite spot or the near hand: a handshake's burst sits where the hands meet)
+  ctx.save(); ctx.translate(at ? at[0] : p.x, at ? at[1] : p.y + FOOT - 20 * bk); ctx.lineCap = 'round';
   ctx.strokeStyle = celebInk(0.85 * (1 - u)); ctx.lineWidth = (2.4 - 1.5 * u) * S / 2;
   ctx.beginPath(); ctx.ellipse(0, 0, r * (0.7 + 2 * u), r * (0.55 + 1.6 * u), 0, 0, Math.PI * 2); ctx.stroke();
   celebTicks(0, 0, B.ticks, 0.2, 0.2 + Math.PI * 2 * (B.ticks - 1) / B.ticks, r * (1 + 2.2 * u), r * (1.7 + 3.4 * u), celebInk(1 - u), 2 * S / 2);
@@ -11016,16 +11723,19 @@ function celebBareHead(look, skin, hy, cap, hc = 0) {   // hc: head-on share (a 
 // slbNote) baked lazily into ONE atlas canvas (SLB; freed and rebuilt when the kits, dark mode, the performance level or the cast change).
 // Live through drawPlayer: walks (subs, run-alongs), knockdowns, the drink, the kicker's net kicks. Poses = static celebration moves (slb*, tag R, never
 // in a pool; c.sv = side view). Nothing new on the cast (online): build from P.z / P.bw, his full look from ROSTER by number (reserves: P.cs / P.ch).
-const SLB_POSE = { sit: { sink: 6, R: 0.06, l0: [-1.5, -1.4, 1.4], l1: [1.5, -1.5, 1.5], nh: [6, 3], fh: [4.5, 2.5] },
-                   stand: { nh: [2.5, 3], fh: [-1, 2.5] },
-                   up: { k: 1.04, nh: [5, -27], fh: [-3, -26], al: 1.25, hd: -0.15 } };
-SLB_POSE.drink = Object.assign({}, SLB_POSE.sit, { nh: [7.5, -19.5], hd: -0.3, R: -0.04 });
+// (body-frame keys: seated = thighs level forward, shins down, hands resting on the thighs; up = both arms raised in a V, a little behind the helmet so side-on they rise clear of the mask; drink = seated, the near hand at his mouth)
+const SLB_SIT = { fh: [3.5, 1, 3.5, 'flat'], nh: [3.8, 1, 3.5, 'flat'], sink: 6, R: 0.06, l0: [-1.5, -1.4, 1.4], l1: [1.5, -1.5, 1.5] };
+const SLB_POSE = { sit: celebKey(0, 'lin', SLB_SIT)[2], stand: celebKey(0, 'lin', 'rest')[2], up: celebKey(0, 'lin', 'armsUp', { fh: [0, -27.5, 5.5, 'fist'], nh: [0, -27.5, 5.5, 'fist'], hd: 0 })[2],
+                   drink: celebKey(0, 'lin', SLB_SIT, { nh: [7, -16.5, 1.5, 'grip'], hd: -0.3, R: -0.04 })[2] };
+const SLB_MEAN = { sit: ['resting on the bench', { fh: SLB_SIT.fh, nh: SLB_SIT.nh }, ['fh', 'nh']], stand: ['standing on the sideline, watching', { nh: 'side' }, null],
+                   up: ['the bench is up: both arms raised', { fh: [0, -27.5, 5.5, 'fist'], nh: [0, -27.5, 5.5, 'fist'] }, null], drink: ['a drink on the bench', { nh: [7, -16.5, 1.5, 'grip'] }, null] };
 const SLB_IDS = ['sit', 'stand', 'up'];   // sprite poses (SLB.m 1-3)
 function slbHelm(q, T, h) { const s = q.nh; q.nh = h; q.bare = true; celebHelmetProp(q, 0.6, T); q.nh = s; }   // (a held helmet: resting in that hand)
 for (const id of ['sit', 'stand', 'up', 'drink']) for (const v of ['', 'B', 'H']) {   // '' helmet on, B bare head, H bare + holding it
   if (v === 'H' && (id === 'stand' || id === 'up')) continue;
   const P = SLB_POSE[id], keys = id === 'drink' ? [[0, 'lin', SLB_POSE.sit], [1, 'lin', P]] : [[0, 'lin', P], [1, 'lin', {}]];
-  CELEB_MOVES['slb' + id + v] = { tag: 'R', secs: 1, cast: 1, needs: null, keys, fx: v ? q => { q.bare = true; } : null, props: v === 'H' ? (q, t, T) => slbHelm(q, T, id === 'drink' ? q.fh : q.nh) : null };
+  const M = SLB_MEAN[id];
+  CELEB_MOVES['slb' + id + v] = { tag: 'R', still: true, secs: 1, cast: 1, needs: null, keys, means: M[0], peak: M[1], touch: M[2] || undefined, lat: false, judged: true, views: 'side', best: 'side', fx: v ? q => { q.bare = true; } : null, props: v === 'H' ? (q, t, T) => slbHelm(q, T, id === 'drink' ? q.fh : q.nh) : null };
 }
 const SLB = { atlas: null, g: null, cells: new Map(), n: 0, cols: 0, rows: 0, cw: 0, ch: 0, key: '', cast: null, px: new Map(), fc: new Map(),
               m: [], lf: [], d: [], wd: [], kk: [], tmp: [], x0: 0, y0: 0, W: 0, H: 0, on: true };
@@ -11944,19 +12654,23 @@ function drawArmPair(t, skin, ax, ay, ahx, ahy, bx, by, bhx, bhy, l1, l2, ga = 4
 }
 // One leg in two pieces from the hip at (hx, hy): thigh at angle a (0 = straight down, - = swung forward),
 // then the shin bends back at the knee by bend. tip = up on his toes (toe tap).
-function drawLeg(t, hx, hy, a, bend, tip) {
+function drawLeg(t, hx, hy, a, bend, tip, k1 = 1, k2 = 1, toe = 1) {   // (k1 / k2 / toe: the limb model's foreshortened thigh / shin and the shoe turned to the camera; 1 = the play's leg)
   if (AF_LIMB.on) a += AF_LIMB.lag * ANIM_FIX.react.lag.leg;
   ctx.save();
   ctx.translate(hx, hy); ctx.rotate(a);
+  if (k1 !== 1) ctx.scale(1, k1);
   if (DP.lv) dpBox(-2.5, 0, 5, 5.6);                                        // (doodle: the thigh's pencil edge)
   ctx.fillStyle = t.pants;            ctx.fillRect(-2.5, 0, 5, 5.6);        // thigh
   dpStreak(-1.2, 0.6, 0.8, 4.4);
-  ctx.translate(0, 5); ctx.rotate(bend);
+  ctx.translate(0, 5); if (k1 !== 1) ctx.scale(1, 1 / k1); ctx.rotate(bend);
+  if (k2 !== 1) ctx.scale(1, k2);
   if (DP.lv) { dpBox(-2.5, -0.6, 5, 5.6); if (DP.lv >= 3) { if (tip) dpBox(-1.5, 5, 3.5, 3.5); else dpBox(-2.5, 5, 6.5, 2); } }   // (shin; QUALITY: the shoe too)
   ctx.fillStyle = t.pants;            ctx.fillRect(-2.5, -0.6, 5, 2.6);     // knee / lower pant leg
   if (!plLod) { ctx.fillStyle = 'rgba(0,0,0,0.15)'; ctx.fillRect(-2.5, -0.6, 5, 1.3); }   // knee crease
   ctx.fillStyle = t.sock;             ctx.fillRect(-2.5, 2, 5, 3);          // shin
   if (((GEAR_Y >> 19) & 3) === 1) { ctx.fillStyle = '#2b2b2b'; ctx.fillRect(-2.8, -1.2, 5.6, 2.8); if (!plLod) { ctx.fillStyle = '#9aa3ab'; ctx.fillRect(-2.8, -0.2, 5.6, 0.6); } }   // (a CAREER injury: a knee brace)
+  if (k2 !== 1) { ctx.scale(1, 1 / k2); ctx.translate(0, 5 * k2 - 5); }   // (the shoe at its own size, at the foreshortened ankle)
+  if (toe !== 1) { ctx.translate(-2.5, 0); ctx.scale((5 + 1.5 * toe) / 6.5, 1); ctx.translate(2.5, 0); }   // (toe at the camera: the shoe seen end on)
   const gK = GEAR_D ? gearBit(GEAR_D, 'cleat') : 0, gKx = GEAR_Y & 3;   // (gKx: ROOKIE STRIPE / SPEED LINES / GOLD cleats)
   const gH = (GEAR_D >> GEAR.bits.cleatH[0]) & 1;
   ctx.fillStyle = gKx === 3 ? GEAR.col.goldShoe : gH ? pcrHomeCol() : gK === 1 ? GEAR.col.white : gK === 2 ? GEAR.col.black : t.shoe || '#111';   // (cleatH: the CAREER player's hometown colour)
@@ -12686,8 +13400,9 @@ const mlTightW = p => p.mlTight != null ? p.mlTight : state === 'run' && runner 
 // hand nh and the ball in `bh` ('fh' = tucked in the far arm; 'nh' = the ball itself is the gesture). mvPose never swaps a show look's hands by p.ballSide (the
 // game's arm, which the stiff arm's odds read): the drawn ball crosses to bh over his belly inside SHOW.blend instead (shCross). Every look is a loop on his
 // stride (p.run) and m.st (s into the look), drawn in three versions blended by the run's camera angle p.gTo (shPrep): ACROSS (profile), TOWARD the camera
-// (turned front-on like the plain run, SH_LOOK.turn) and AWAY (profile: no back view exists). Hands: in front of the chest line or clear of the helmet.
-const SH_LOOK = { turn: GAIT.view.turn, bob: 1.5, pump: 0.6, swingTo: 0.6, cross: [5, -5.5], crossK: 0.85, clear: 10.2 };   // turn = view turned at the camera (the gait's); bob = the hands ride the torso's bob; clear = sprite units a hand stays off the helmet's centre (shell + glove); pump = the tucked arm's rock; swingTo = thigh swing lost at the camera; cross = the belly spot both hands meet at as the ball changes arms (x crossK at the beat's middle)
+// (turned front-on like the plain run, SH_LOOK.turn) and AWAY (profile: no back view exists). Hands are body-frame spots for the limb model (ARM3D: drawPlayer0
+// runs celebLimbs on a show look), inside the arm's reach, and clear of the helmet's picture in every version unless they touch it.
+const SH_LOOK = { turn: GAIT.view.turn, bob: 1.5, pump: 0.6, swingTo: 0.6, cross: [5.5, -5.5, 0.8], crossK: 0.85, clear: 10.2, reachIn: 0.3 };   // turn = view turned at the camera (the gait's); bob = the hands ride the torso's bob; clear = sprite units a hand stays off the helmet's centre (shell + glove); pump = the tucked arm's rock; swingTo = thigh swing lost at the camera; cross = the belly spot [f, y, s] both hands meet at as the ball changes arms (x crossK at the beat's middle); reachIn = how far inside the arm's full reach a spot is kept
 const SHW = { X: 1, A: 0, W: 0, s: 0, c: 0, b: 0, u: 0 };   // (this paint's weights: across / toward / away, sin / cos of the stride, the torso's bob, s into the look)
 function shPrep(q, m, back) {   // (back: he faces the chasers, so a run toward the camera shows his side and one away from it his front)
   const ph = m.p.run || 0, t0 = Math.max(-1, Math.min(1, m.p.gTo || 0)), to = back ? -t0 : t0;
@@ -12697,84 +13412,93 @@ function shPrep(q, m, back) {   // (back: he faces the chasers, so a run toward 
   q.R *= SHW.X;   // (a lean is a rotation side-on only, as the gait's)
 }
 const shV = (x, a, w) => x * SHW.X + a * SHW.A + w * SHW.W;
-// a hand's three spots blended as an angle and a reach round its shoulder (SH_PV), so a hand moving between versions swings round him, never through his body
-const SH_PV = { nh: [2, -9], fh: [-1, -10.5] };
-const shAng = d => d > Math.PI ? d - 2 * Math.PI : d < -Math.PI ? d + 2 * Math.PI : d;
-// (on: a hand kept SH_LOOK.clear off the helmet's centre, the arm lengthened to reach it; false = a hand meant to be on the helmet)
-function shHand(q, k, xx, xy, ax, ay, wx, wy, bob, on) {
-  const h = q[k], P = SH_PV[k], X = SHW.X, A = SHW.A, W = SHW.W;
-  if (A + W < 1e-4) { h[0] = xx; h[1] = xy; }
-  else {
-    const a0 = Math.atan2(xy - P[1], xx - P[0]), aa = a0 + shAng(Math.atan2(ay - P[1], ax - P[0]) - a0), aw = a0 + shAng(Math.atan2(wy - P[1], wx - P[0]) - a0);
-    const r = X * Math.hypot(xx - P[0], xy - P[1]) + A * Math.hypot(ax - P[0], ay - P[1]) + W * Math.hypot(wx - P[0], wy - P[1]), an = X * a0 + A * aa + W * aw;
-    h[0] = P[0] + r * Math.cos(an); h[1] = P[1] + r * Math.sin(an);
-  }
-  if (on !== false) { const dx = h[0], dy = h[1] + 20, d = Math.hypot(dx, dy), c = SH_LOOK.clear; if (d < c) { const u = d > 1e-3 ? c / d : 0; h[0] = d > 1e-3 ? dx * u : c; h[1] = d > 1e-3 ? -20 + dy * u : -20; } }
-  const need = (Math.hypot(h[0] - P[0], h[1] - P[1]) - 4.7) / 10.5 * 1.03; if (need > q.al) q.al = need;
-  if (bob) h[1] += SHW.b;
+// a hand's body-frame spots [f (toward his facing), y (down), s (out to the hand's own side)] for the three versions, blended by SHW; kept inside the arm's reach
+// (never a longer arm: al stays 1) and, unless on === false (a hand meant to touch the helmet), SH_LOOK.clear off the helmet's centre; sh = the hand's shape
+function shHand(q, k, xf, xy, xs, af, ay, as, wf, wy, ws, bob, on, sh) {
+  const X = SHW.X, A = SHW.A, W = SHW.W, sg = k === 'nh' ? 1 : -1, SH = ANAT.shoulder, R = ANAT.seg.ua + ANAT.seg.fa - SH_LOOK.reachIn, hy = ANAT.helm.c[1];
+  let f = xf * X + af * A + wf * W, y = xy * X + ay * A + wy * W, s = sg * (xs * X + as * A + ws * W);
+  if (bob) y += SHW.b;
+  if (on !== false) { const dy = y - hy, d = Math.sqrt(f * f + dy * dy + s * s), c = SH_LOOK.clear; if (d < c && d > 1e-3) { const u = c / d; f *= u; y = hy + dy * u; s *= u; } }
+  const df = f - SH.f, dy = y - SH.y, ds = s - sg * SH.w, d = Math.sqrt(df * df + dy * dy + ds * ds);
+  if (d > R) { const u = R / d; f = SH.f + df * u; y = SH.y + dy * u; s = sg * SH.w + ds * u; }
+  shPut(q, k, f, y, s);
+  if (sh) q[k === 'nh' ? 'nsh' : 'fsh'] = sh;
 }
-function shTuck(q) { const r = SH_LOOK.pump * SHW.s; shHand(q, 'fh', 5.6 + r, -7.2, -2.5, -4, 5.4 + r, -7, true); }   // (the ball tucked in the far arm, rocking with the stride)
-function shPump(q, h, k) { const s = SHW.s * k, a = Math.abs(s); shHand(q, h, 1.8 + 3.8 * s, -4 - 2.5 * a, -7 - 1.2 * s, -1.5 - 2 * a, 1.8 + 3.8 * s, -4 - 2.5 * a, true); }   // (a free arm pumping against the stride)
+// a hand at body-frame (f, y, s): the limb model's spot (nf / ns, ff / fs) and the side view's picture of it in q.nh / q.fh (the ball, the blends and the smear read it)
+function shPut(q, k, f, y, s) { const h = q[k], n = k === 'nh'; h[0] = f + (ANAT.view.skewArm - CELEB_LIMB.keyS) * s; h[1] = y; q[n ? 'nf' : 'ff'] = f; q[n ? 'ns' : 'fs'] = s; }
+// a pose without body-frame hands (the run's): the limb model's own default spots, so a blend with a show look moves every number
+function shLat(q) {
+  const kS = ANAT.view.skewArm - CELEB_LIMB.keyS;
+  if (!Number.isFinite(q.ns) || !Number.isFinite(q.nf)) { q.ns = celebSDef(q.nh[0], q.nh[1], q.fh[0], q.fh[1], 1); q.nf = q.nh[0] - kS * q.ns; }
+  if (!Number.isFinite(q.fs) || !Number.isFinite(q.ff)) { q.fs = celebSDef(q.fh[0], q.fh[1], q.nh[0], q.nh[1], -1); q.ff = q.fh[0] - kS * q.fs; }
+  return q;
+}
+function shMix(q, b, w) { mlMix(q, b, w); if (w > 0) { q.nf += (b.nf - q.nf) * w; q.ns += (b.ns - q.ns) * w; q.ff += (b.ff - q.ff) * w; q.fs += (b.fs - q.fs) * w; } return q; }
+function shTuck(q) { const r = SH_LOOK.pump * SHW.s; shHand(q, 'fh', 5.5 + r, -6.5, 2.5, 5.5 + r, -6.5, 2.5, 5.5 + r, -6.5, 2.5, true, true, 'grip'); }   // (the ball tucked high in the far arm, rocking with the stride)
+function shPump(q, h, k) { const s = SHW.s * k, f = 1 + 4.5 * s, y = -3.5 - 2.5 * Math.max(0, s) + Math.max(0, -s); shHand(q, h, f, y, 6.5, f, y, 6.5, f, y, 6.5, true, true, 'fist'); }   // (a free arm pumping against the stride: up to the chest in front, low behind)
 const shStride = (q, m, k = 1, amp = 1, kn = LEG_KNEE) => mlStride(q, (m.p.run || 0) * k, LEG_SWING * amp * (1 - SH_LOOK.swingTo * SHW.A), kn);
 const shStill = m => Math.hypot(m.p.vx || 0, m.p.vy || 0) < 0.5 * YD;
 Object.assign(MV_LOOKS, {
-  // two fingers back at the chasers, a look over that shoulder on a 1.4 s cycle (toward: out to the side at head height; away: straight up over the helmet)
+  // two fingers up, the hand back at shoulder height behind him at the chasers, a look over that shoulder on a 1.4 s cycle (toward: out wide at head height)
   shPeace: { fam: 'show', secs: 1, hold: true, bh: 'fh', digit: ['nh', 2, -1.45, 0, 9], keys: [[0, 'io', { ...ML_RUN }]],
     fx: (q, t, m) => { shPrep(q, m); shStride(q, m); shTuck(q);
       const u = SHW.u % 1.4, lk = u < 0.5 ? smooth01(u / 0.15) : 1 - smooth01((u - 0.5) / 0.2), w = 0.7 * SHW.s;
-      shHand(q, 'nh', -12.5, -12 + w, 12.5, -19 + w, 7, -28.5, false); q.al = Math.max(q.al, shV(1.2, 1.15, 1.5)); q.yaw = -0.75 * lk * (1 - 0.5 * SHW.A); } },
+      shHand(q, 'nh', -12, -13 + w, 5, -6, -15 + w, 14, -12, -13 + w, 5, false); q.yaw = -0.75 * lk * (1 - 0.5 * SHW.A); } },
   // the ball at arm's length, low and forward at hip height, wagging with the stride
-  shBallOut: { fam: 'show', secs: 1, hold: true, bh: 'nh', keys: [[0, 'io', { ...ML_RUN, al: 1.12 }]], ball: { ox: 1.2, oy: -1.2, rot: -0.1, k: 0.74 },
-    fx: (q, t, m) => { shPrep(q, m); shStride(q, m); shPump(q, 'fh', 1); const w = 1.6 * SHW.s; shHand(q, 'nh', 12.5 + w, -3, 9 + w, -2.5, 11.5 + w, -3.5, true); } },
+  shBallOut: { fam: 'show', secs: 1, hold: true, bh: 'nh', keys: [[0, 'io', { ...ML_RUN }]], ball: { ox: 1.2, oy: -1.2, rot: -0.1, k: 0.74 },
+    fx: (q, t, m) => { shPrep(q, m); shStride(q, m); shPump(q, 'fh', 1); const w = 1.4 * SHW.s; shHand(q, 'nh', 11.5 + w, -3, 6.5, 7 + w, -3, 12, 11.5 + w, -3, 6.5, true, true, 'grip'); } },
   // thighs to hip height one at a time with a hang at the top, the standing leg straight, leaning back chin up, the free fist pumping to the shoulder, a hop on
-  // each knee (toward: square knees, arms wide; away: the heels kick high behind)
+  // each knee (toward: square knees, the fist out wide; away: the heels kick high behind)
   shHighStep: { fam: 'show', secs: 1, hold: true, bh: 'fh', keys: [[0, 'io', { ...ML_RUN, R: -0.17, hd: -0.15 }]],
     fx: (q, t, m) => { shPrep(q, m); const s = SHW.s, e = smooth01((s + 0.45) / 0.9), th = -1.45 * (1 - 0.3 * SHW.A), kn = 1.7 + 0.4 * SHW.A, bt = 0.25 + 0.5 * SHW.W, bn = 0.15 + 2 * SHW.W;
       q.l0 = [-2.5, bt + (th - bt) * e, bn + (kn - bn) * e]; q.l1 = [2.5, th + (bt - th) * e, kn + (bn - kn) * e]; q.lift += 1.4 * Math.abs(s);
-      shTuck(q); shHand(q, 'nh', 7, -7.5 - 4.5 * s, 11, -9 - 4 * s, 6, -7.5 - 4.5 * s, false); } },
-  // the palm pats the crown twice a cycle from in front, the elbow high and ahead of the mask (the near arm is drawn over the helmet: celebArmOver)
-  shHelmetTap: { fam: 'show', secs: 1, hold: true, bh: 'fh', keys: [[0, 'io', { ...ML_RUN, al: 1.35 }]],
-    fx: (q, t, m) => { shPrep(q, m); shStride(q, m); shTuck(q); const u = (SHW.u * 2) % 1, w = Math.sin(Math.PI * Math.min(1, u / 0.5)); shHand(q, 'nh', 3, -25 - 1.6 * w, 2.5, -25 - 1.6 * w, 3, -25 - 1.6 * w, false, false); } },
-  // the upper body opened to the camera, the head turned back, a slow open-hand wave at head height, three beats a cycle (away: over the helmet)
+      shTuck(q); shHand(q, 'nh', 6, -6 - 4 * s, 6, 3, -7 - 3.5 * s, 11, 6, -6 - 4 * s, 6, false, true, 'fist'); } },
+  // the flat palm pats the side of his helmet over the ear hole twice a cycle, the elbow out wide (the near hand is drawn over the helmet, never across the mask)
+  shHelmetTap: { fam: 'show', secs: 1, hold: true, bh: 'fh', keys: [[0, 'io', { ...ML_RUN }]],
+    fx: (q, t, m) => { shPrep(q, m); shStride(q, m); shTuck(q); const u = (SHW.u * 2) % 1, w = Math.sin(Math.PI * Math.min(1, u / 0.5)), s = 9.2 - 1 * w;
+      shHand(q, 'nh', -0.5, -19.5, s, -0.5, -19.5, s, -0.5, -19.5, s, false, false, 'flat'); q.ew = 0.6; } },
+  // the upper body opened to the camera, the head turned back, a slow open-hand wave back at the chasers, three beats a cycle (toward: out wide at head height)
   shLookBackWave: { fam: 'show', secs: 1, hold: true, bh: 'fh', keys: [[0, 'io', { ...ML_RUN, yaw: -0.9 }]],
-    fx: (q, t, m) => { shPrep(q, m); q.vt = Math.min(q.vt, shV(0.6, 0.4, 0.75)); shStride(q, m); shTuck(q); const w = 2.2 * Math.sin(2 * Math.PI * 3 * SHW.u / 1.4);
-      shHand(q, 'nh', -12.5 + w, -20, 13 + 0.6 * w, -21 + w, 2 + w, -28.5, false); q.al = Math.max(q.al, shV(1.3, 1.15, 1.45)); q.yaw *= 1 - 0.6 * SHW.A; } },
+    fx: (q, t, m) => { shPrep(q, m); q.vt = Math.min(q.vt, shV(0.6, 0.4, 0.75)); shStride(q, m); shTuck(q); const w = Math.sin(2 * Math.PI * 3 * SHW.u / 1.4);
+      shHand(q, 'nh', -13, -13.5, 5 + 2.5 * w, -6 + 2.5 * w, -16, 14, -13, -13.5, 5 + 2.5 * w, false, true, 'open'); q.yaw *= 1 - 0.6 * SHW.A; } },
   // the arm straight out at the goal line a little above level, finger out, a jab forward on each stride
-  shPointGoal: { fam: 'show', secs: 1, hold: true, bh: 'fh', digit: ['nh', 1, 'arm', 0, 9], keys: [[0, 'io', { ...ML_RUN, al: 1.18, hd: -0.1 }]],
-    fx: (q, t, m) => { shPrep(q, m); shStride(q, m); shTuck(q); const j = 1.3 * Math.abs(SHW.s); shHand(q, 'nh', 15 + j, -14.5, 14 + j, -14, 14.5 + j, -15, false); } },
-  // the near arm curled in front of the face mask, the fist level with the cage and the elbow forward and low, a squeeze every other stride (toward: a biceps
-  // out to the side; away: the elbow out wide)
-  shFlexRun: { fam: 'show', secs: 1, hold: true, bh: 'fh', keys: [[0, 'io', { ...ML_RUN, al: 0.92 }]],
+  shPointGoal: { fam: 'show', secs: 1, hold: true, bh: 'fh', digit: ['nh', 1, 'arm', 0, 9], keys: [[0, 'io', { ...ML_RUN, hd: -0.1 }]],
+    fx: (q, t, m) => { shPrep(q, m); shStride(q, m); shTuck(q); const j = 1.3 * Math.abs(SHW.s); shHand(q, 'nh', 13 + j, -12.5, 5.5, 12 + j, -10, 10, 13 + j, -12.5, 5.5, false); } },
+  // the near arm curled up in front of him, the fist at chin height ahead of the cage and the elbow forward and low, a squeeze every other stride (toward: a curl
+  // out to the side, the fist up by the shoulder)
+  shFlexRun: { fam: 'show', secs: 1, hold: true, bh: 'fh', keys: [[0, 'io', { ...ML_RUN }]],
     fx: (q, t, m) => { shPrep(q, m); shStride(q, m); shTuck(q); const sq = Math.max(0, Math.sin(0.5 * (m.p.run || 0))) ** 2;
-      shHand(q, 'nh', 11.5 - 0.8 * sq, -18.5, 14 - 0.6 * sq, -16.5, 12 - 0.6 * sq, -17, false); q.tw = 1 + 0.06 * sq; } },
-  // the goodbye made with the ball: held out and back at shoulder height, a wag at the wrist, the other arm pumping
-  shDeuces: { fam: 'show', secs: 1, hold: true, bh: 'nh', keys: [[0, 'io', { ...ML_RUN, R: 0.02, al: 1.15 }]], ball: { ox: 0.8, oy: -1.4, rot: -0.1, k: 0.74 },
-    fx: (q, t, m) => { shPrep(q, m); shStride(q, m); shPump(q, 'fh', 1); const w = 0.7 * Math.sin(2 * Math.PI * 3 * SHW.u); shHand(q, 'nh', -13, -10.5 + w, 12.5, -13.5 + w, -11, -13 + w, false); } },
+      shHand(q, 'nh', 11.5 - 0.8 * sq, -15, 4, 5, -9 - 0.8 * sq, 9.5, 11.5 - 0.8 * sq, -15, 4, false, true, 'fist'); q.tw = 1 + 0.06 * sq; } },
+  // deuces: two fingers flicked up and back over the shoulder at the chasers, a wag at the wrist, the ball tucked away in the far arm (toward: up and out wide)
+  shDeuces: { fam: 'show', secs: 1, hold: true, bh: 'fh', digit: ['nh', 2, -2.2, 0, 9], keys: [[0, 'io', { ...ML_RUN, R: 0.02 }]],
+    fx: (q, t, m) => { shPrep(q, m); shStride(q, m); shTuck(q); const w = 0.8 * Math.sin(2 * Math.PI * 3 * SHW.u); shHand(q, 'nh', -12.5 + w, -16.5, 3.5, -6.5 + w, -18, 14, -12.5 + w, -16.5, 3.5, false); } },
   // real backward steps (short, knees soft, weight back) facing the chasers, arms spread wide and low, the ball sitting in one open palm
-  shBackpedal: { fam: 'show', secs: 1, hold: true, bh: 'nh', back: true, keys: [[0, 'io', { ...ML_RUN, tw: -1, R: -0.09, al: 1.12 }]], ball: { ox: 0, oy: -2.6, rot: 0, k: 0.74 },
-    fx: (q, t, m) => { shPrep(q, m, true); shStride(q, m, -1, 0.7, 0.45); shHand(q, 'nh', 10, -3 + 0.5 * SHW.s, 11, -4, 10, -3, true); shHand(q, 'fh', -7, -3.5 - 0.5 * SHW.s, -11, -4, -7, -3.5, true); } },
+  shBackpedal: { fam: 'show', secs: 1, hold: true, bh: 'nh', back: true, keys: [[0, 'io', { ...ML_RUN, tw: -1, R: -0.09 }]], ball: { ox: 0, oy: -2.6, rot: 0, k: 0.74 },
+    fx: (q, t, m) => { shPrep(q, m, true); shStride(q, m, -1, 0.7, 0.45); shHand(q, 'nh', 3, -2 + 0.5 * SHW.s, 11, 1, -3, 12, 3, -2, 11, true, true, 'open'); shHand(q, 'fh', 3, -2.5 - 0.5 * SHW.s, 10, 1, -3, 12, 3, -2.5, 10, true, true, 'open'); } },
   // the finishes
-  // a real squat-and-reach to set the ball down (knees bend, back about 45 degrees, one hand down, the other out for balance)
+  // a real squat-and-reach to set the ball down (knees bend, back about 45 degrees, one hand down, the other out back for balance)
   shGoalPlace: { fam: 'show', secs: 1, hold: true, bh: 'nh', keys: [[0, 'io', { ...ML_RUN, R: 0.02 }]],
     fx: (q, t, m) => {
       const s = m.p.show || {}, e = s.pt != null ? smooth01(((m.ac || 0) - (m.ptA || 0)) / 0.35) : 0;
       shPrep(q, m);
       if (shStill(m)) { q.l0 = [-2.5, -1.15 * e, 0.05 + 1.9 * e]; q.l1 = [2, -0.95 * e, 0.05 + 1.7 * e]; } else shStride(q, m);   // (the frame tips from his feet: the thighs go forward of it and the shins fold back, so the knees bend under a ~45 degree back)
-      shPump(q, 'fh', 1 - e); shHand(q, 'nh', 8, -9, 7, -9, 8, -9, true);
-      q.R += 0.5 * e; q.sink += 3.5 * e; q.nh[0] += (12 - q.nh[0]) * e; q.nh[1] += (9 - q.nh[1]) * e; q.fh[0] += (-9 - q.fh[0]) * e; q.fh[1] += (-12 - q.fh[1]) * e; q.al += 0.15 * e;
+      shPump(q, 'fh', 1 - e); shHand(q, 'nh', 7, -8, 3.5, 7, -8, 3.5, 7, -8, 3.5, true, true, 'grip');
+      q.R += 0.5 * e; q.sink += 3.5 * e;
+      shPut(q, 'nh', q.nf + (7 - q.nf) * e, q.nh[1] + (3.5 - q.nh[1]) * e, q.ns + (4.5 - q.ns) * e); shPut(q, 'fh', q.ff + (-8 - q.ff) * e, q.fh[1] + (-11 - q.fh[1]) * e, q.fs + (-6 - q.fs) * e);
     },
     ballAt: (q, m) => { const s = m.p.show; if (!s || s.pt == null) return null; const bk = S * figK(m.p), x = showPlaceX(m.p, m.ac); return x == null ? null : { hand: 'x', x: (x - m.p.x) * m.p.face / bk, y: 12.5, rot: 0, k: ML_BALL.k, pre: mlBallDraw }; } },
   // the speed bleeds off over three strides into a strut: long slow steps, the shoulders rolling against the hips, the ball swinging low at his side, head still
-  shWalkIn: { fam: 'show', secs: 1, hold: true, bh: 'nh', keys: [[0, 'io', { ...ML_RUN, al: 1.08 }]], ball: { ox: 0.5, oy: -2.2, rot: 0, k: 0.74 },
+  shWalkIn: { fam: 'show', secs: 1, hold: true, bh: 'nh', keys: [[0, 'io', { ...ML_RUN }]], ball: { ox: 0.5, oy: -2.2, rot: 0, k: 0.74 },
     fx: (q, t, m) => { shPrep(q, m); const k = smooth01(SHW.u / 0.9), s = SHW.s;
       shStride(q, m, 1, 1 + 0.25 * k, LEG_KNEE * (1 - 0.4 * k)); q.R -= 0.09 * k * SHW.X; q.ox -= 0.7 * s * k; q.hd = 0.09 * k * SHW.X;
-      shPump(q, 'fh', 1); shHand(q, 'nh', 9 + (3 + 4.5 * s - 9) * k, -9 + (7.5 + 0.8 * Math.abs(s)) * k, 8 + (6.5 + 1.5 * s - 8) * k, -9 + 7 * k, 9 + (3 + 4.5 * s - 9) * k, -9 + 7.5 * k, true); } },
-  // backing in over the line: the backpedal with the ball held out over it
-  shBackIn: { fam: 'show', secs: 1, hold: true, bh: 'nh', back: true, keys: [[0, 'io', { ...ML_RUN, tw: -1, R: -0.08, al: 1.15 }]], ball: { ox: 0, oy: -2.6, rot: 0, k: 0.74 },
-    fx: (q, t, m) => { shPrep(q, m, true); shStride(q, m, -1, 0.7, 0.45); shHand(q, 'nh', -12.5, -8, -12, -9, -12.5, -8, true); shHand(q, 'fh', -7, -3.5 - 0.5 * SHW.s, -11, -4, -7, -3.5, true); } },
+      const f = 7 + (1.4 + 3.5 * s - 7) * k, y = -8 + (3.8 - 0.5 * Math.abs(s) + 8) * k, ss = 3.5 + 3.5 * k;
+      shPump(q, 'fh', 1); shHand(q, 'nh', f, y, ss, f, y, ss, f, y, ss, true, true, 'grip'); } },
+  // backing in over the line: the backpedal with the ball held out back over it
+  shBackIn: { fam: 'show', secs: 1, hold: true, bh: 'nh', back: true, keys: [[0, 'io', { ...ML_RUN, tw: -1, R: -0.08 }]], ball: { ox: 0, oy: -2.6, rot: 0, k: 0.74 },
+    fx: (q, t, m) => { shPrep(q, m, true); shStride(q, m, -1, 0.7, 0.45); shHand(q, 'nh', -10, -7, 7, -4, -6, 12, -10, -7, 7, true, true, 'grip'); shHand(q, 'fh', 2, -3 - 0.5 * SHW.s, 10, 1, -3, 12, 2, -3, 10, true, true, 'open'); } },
   // the run-up to the dive: the ball high and forward in the near hand, the last strides lengthened
-  shDiveIn: { fam: 'show', secs: 1, hold: true, bh: 'nh', keys: [[0, 'io', { ...ML_RUN, al: 1.1 }]], ball: { ox: 0.8, oy: -1.6, rot: -0.2, k: 0.74 },
-    fx: (q, t, m) => { shPrep(q, m); shStride(q, m, 1, 1 + 0.3 * smooth01(SHW.u / 0.6)); shPump(q, 'fh', 1.2); shHand(q, 'nh', 13, -12.5, 11.5, -13, 12.5, -12.5, true); } },
+  shDiveIn: { fam: 'show', secs: 1, hold: true, bh: 'nh', keys: [[0, 'io', { ...ML_RUN }]], ball: { ox: 0.8, oy: -1.6, rot: -0.2, k: 0.74 },
+    fx: (q, t, m) => { shPrep(q, m); shStride(q, m, 1, 1 + 0.3 * smooth01(SHW.u / 0.6)); shPump(q, 'fh', 1.2); shHand(q, 'nh', 12, -11.5, 5.5, 11, -9, 8, 12, -11.5, 5.5, true, true, 'grip'); } },
   // a planted two-foot stop, a look each way, then one slow high step over the line
   shStopStep: { fam: 'show', secs: 1, hold: true, bh: 'fh', keys: [[0, 'io', { ...ML_RUN }]],
     fx: (q, t, m) => {
@@ -12782,9 +13506,9 @@ Object.assign(MV_LOOKS, {
       shPrep(q, m); shTuck(q);
       if (s.st == null) { shStride(q, m); shPump(q, 'nh', 1); return; }
       const u = (m.ac || 0) - (m.stA || 0);
-      q.l0 = [-3.5, 0, 0.05]; q.l1 = [3.5, 0, 0.05]; shHand(q, 'nh', 7, -6, 9, -6, 7, -6, false);
+      q.l0 = [-3.5, 0, 0.05]; q.l1 = [3.5, 0, 0.05]; shHand(q, 'nh', 5.5, -4, 6, 5.5, -4, 6, 5.5, -4, 6, false, true, 'fist');
       if (u < 0.9) { q.yaw = 0.6 * Math.sin(2 * Math.PI * u / 0.9); q.R -= 0.05; }
-      else { const w = Math.sin(Math.PI * Math.min(1, (u - 0.9) / 0.6)); q.l1 = [3.5, -1.3 * w, 1.5 * w]; q.lift += 2 * w; q.R -= 0.1 * w; q.nh[1] -= 3 * w; }
+      else { const w = Math.sin(Math.PI * Math.min(1, (u - 0.9) / 0.6)); q.l1 = [3.5, -1.3 * w, 1.5 * w]; q.lift += 2 * w; q.R -= 0.1 * w; shPut(q, 'nh', q.nf, q.nh[1] - 3 * w, q.ns); }
     } },
 });
 // the ball changing arms as a show look comes in / goes out: from hand a to hand b by f (one hand = no change); both hands meet it over his belly at the beat's middle
@@ -12799,10 +13523,19 @@ function shCrossOf(B, L, runH) {
 function shCross(q, X) {
   if (X.a === X.b) return q;
   const w = SH_LOOK.crossK * Math.sin(Math.PI * X.f) ** 2, P = SH_LOOK.cross;
-  q.nh[0] += (P[0] - q.nh[0]) * w; q.nh[1] += (P[1] - q.nh[1]) * w; q.fh[0] += (P[0] + 1.5 - q.fh[0]) * w; q.fh[1] += (P[1] + 0.5 - q.fh[1]) * w;
+  shPut(q, 'nh', q.nf + (P[0] - q.nf) * w, q.nh[1] + (P[1] - q.nh[1]) * w, q.ns + (P[2] - q.ns) * w);
+  shPut(q, 'fh', q.ff + (P[0] - q.ff) * w, q.fh[1] + (P[1] + 0.5 - q.fh[1]) * w, q.fs + (-P[2] - q.fs) * w);
   return q;
 }
-function mlAt(L, t, m) { const q = celebSample(L, L, Math.max(0, Math.min(L.secs + (L.tail || 0), t))); if (L.fx) L.fx(q, t, m); return q; }
+// the held ball of a show look: its spot was worked out from the keyed hands (side-view pictures); drawn by the hands the limb model really drew (q.fhK / q.nhK = keyed)
+function shBallDraw(q) {
+  const b = q.ball; if (!b || !q.fhK || !b.sa) { mlBallDraw(q); return; }
+  const Ka = b.sa === 'nh' ? q.nhK : q.fhK, Kb = b.sb === 'nh' ? q.nhK : q.fhK, Da = q[b.sa], Db = q[b.sb], v = b.sv || 0;
+  const dx = (Da[0] - Ka[0]) * (1 - v) + (Db[0] - Kb[0]) * v, dy = (Da[1] - Ka[1]) * (1 - v) + (Db[1] - Kb[1]) * v;
+  b.x += dx; b.y += dy; mlBallDraw(q); b.x -= dx; b.y -= dy;
+}
+const ML_REST = { ...CELEB_REST, fh: [-4.2, 3.575], nh: [5.05, 4.85] };   // (a move look's standing pose: its keys were written from these hands)
+function mlAt(L, t, m) { const q = celebSample(L, L, Math.max(0, Math.min(L.secs + (L.tail || 0), t)), 1, ML_REST); if (L.fx) L.fx(q, t, m); return q; }
 function mlMix(q, b, w) { if (w <= 0) return q; for (const k of CELEB_NUM) q[k] += (b[k] - q[k]) * w; for (const k of CELEB_VEC) q[k] = q[k].map((v, j) => j > 2 ? (w > 0.5 ? b[k][j] : v) : v + (b[k][j] - v) * w); return q; }
 // the move look on him this frame, as a celebration-style pose for drawPlayer (null: none). ac = the animation clock
 function mvPose(p, ac) {
@@ -12845,11 +13578,11 @@ function mvPose(p, ac) {
     if (p.action === 'spin' && p.stiff && a && (a.dur - a.t) < MOVE_LOOK.stiffLate) { const e = smooth01(1 - (a.dur - a.t) / MOVE_LOOK.stiffLate); q.fh = [q.fh[0] + (12.5 - q.fh[0]) * e, q.fh[1] + (-14.5 - q.fh[1]) * e]; q.al += 0.05 * e; }   // (stiff arm held: out of the turn with it already locked out)
     if (L === MV_LOOKS.tightrope && w < 1) { const n = { ...ML_RUN }; mlStride(n, p.run || 0, LEG_SWING * 0.9, LEG_KNEE); mlMix(n, q, w); return n; }
     if (shB) {   // (the showboat blend: from the run / the last look into this one, or this one back out to the run; the legs keep his stride)
-      const run = () => { const n = { ...ML_RUN }; mlStride(n, p.run || 0, LEG_SWING, LEG_KNEE); if (far) { const h = n.nh; n.nh = n.fh; n.fh = h; } return n; };
-      if (!shB.into) return shCross(mlMix(q, run(), shB.e), shX);
+      const run = () => { const n = { ...ML_RUN }; mlStride(n, p.run || 0, LEG_SWING, LEG_KNEE); if (far) { const h = n.nh; n.nh = n.fh; n.fh = h; } return shLat(n); };
+      if (!shB.into) return shCross(shMix(q, run(), shB.e), shX);
       const b = shB.from ? mlAt(shB.from, tt, Object.assign({}, m, shB.m)) : run();
       b.vt = q.vt;   // (the view is eased by drawPlayer: dpViewEase)
-      return shCross(mlMix(b, q, shB.e), shX);
+      return shCross(shMix(b, q, shB.e), shX);
     }
     return q;
   };
@@ -12861,7 +13594,7 @@ function mvPose(p, ac) {
   if ((p.hasBall && ball.tucked) || (L.qb && (p.hasBall || p.cradle) && !ball.inAir && !ball.loose)) {   // the ball in the ball hand (a QB look: always from its hands) (slid toward the other one by v), drawn by ML_ROLE over the hands
     const B0 = L.ball || ML_BALL, Bf = shB ? (shB.into ? (shB.from && shB.from.ball) || ML_BALL : ML_BALL) : null, be = shB ? (shB.into ? shB.e : 1 - shB.e) : 1;   // (the ball spot blends with the pose)
     const B = Bf ? { ox: Bf.ox + (B0.ox - Bf.ox) * be, oy: Bf.oy + (B0.oy - Bf.oy) * be, rot: Bf.rot + (B0.rot - Bf.rot) * be, k: Bf.k + (B0.k - Bf.k) * be } : B0, bh = shX ? q[shX.a] : far ? q.fh : q.nh, oh = shX ? q[shX.b] : far ? q.nh : q.fh, v = shX ? shX.f : q.v || 0, vo = shX ? 0 : v;   // (a show look: the ball goes from the run's hand to the look's, shX)
-    q.ball = { hand: 'x', x: bh[0] + (oh[0] - bh[0]) * v + B.ox * (1 - 2 * vo), y: bh[1] + (oh[1] - bh[1]) * v + B.oy, rot: B.rot * (1 - 2 * vo), k: B.k, held: 1, pre: mlBallDraw };
+    q.ball = { hand: 'x', x: bh[0] + (oh[0] - bh[0]) * v + B.ox * (1 - 2 * vo), y: bh[1] + (oh[1] - bh[1]) * v + B.oy, rot: B.rot * (1 - 2 * vo), k: B.k, held: 1, pre: shX ? shBallDraw : mlBallDraw, sa: shX ? shX.a : null, sb: shX ? shX.b : null, sv: v };   // (sa / sb / sv: the hands it rides: a show look's ball follows the drawn hands)
     if (L.ballAt) { const b2 = L.ballAt(q, m); if (b2) q.ball = b2; }   // (the showboat's ball set down on the turf)
   }
   q.legs = (tail && !L.tailLegs) || L.legs === false ? null : [q.l0, q.l1];
@@ -13875,7 +14608,7 @@ const DPQ_A = { ac: null, armsOut: null, armsUp: null, bk: null, bkY: null, bl: 
 function dpArmChain(DQ_) {
   const { ac, armsOut, armsUp, bk, bkY, bl, bob, bringIn, bwK, cSide, clapping, cocked, cq, cradle, fairWave, fs0, fx, gM0, gOn, gt, guardTuck, headTopping, holdingOut, inNear, lf, lockO, nearBall, nearTuck, oneHand, overShoulder, p, plant, pump, rlA, s, skin, st, stArms, stK, stShift, stiff, stk, striding, swim, sz, t, throwing, tucked, tv } = DQ_;
   if (AF_HAND.p === p) handBranch(p, (armsUp ? 1 : 0) | (armsOut ? 2 : 0) | (fx && fx.hands ? 4 : 0) | (fx && fx.arms ? 8 : 0) | (tucked ? 16 : 0) | (bringIn ? 32 : 0) | (guardTuck ? 64 : 0) | (holdingOut ? 128 : 0) | (overShoulder ? 256 : 0) | (oneHand ? 512 : 0) | (stArms ? 1024 : 0) | (p.hasBall ? 2048 : 0) | (cq ? 4096 : 0) | (cradle ? 8192 : 0) | (cocked ? 16384 : 0) | (throwing ? 32768 : 0) | (stiff ? 65536 : 0) | (swim ? 131072 : 0) | (lockO ? 262144 : 0) | (clapping ? 524288 : 0) | (fairWave ? 1048576 : 0) | (rlA ? 2097152 : 0) | (p.exK || p.fakeArms || p.pk > 0.05 ? 4194304 : 0) | (p.hipOn || p.fightOn || p.jamFightOn ? 8388608 : 0) | (p.action ? 16777216 : 0));   // (every arm branch: any change eases both gloves from where they were drawn)   // (which arm branch draws him)
-  if (cq) celebArms(t, skin, cq, cSide ? 'near' : undefined);
+  if (cq) { if (cq.J) celebLimbArms(t, skin, cq, 1); else celebArms(t, skin, cq, cSide ? 'near' : undefined); }
   else if (gM0 && p.action === 'dive' && p.act && p.act.tkD && p.act.tkC) {   // (a low diver's tackle: both hands round the carrier's ankles / thigh)
     const e = tlDiveK(p, TACKLE_LOOK.diveArms);
     afHandStart(p, p.act);
@@ -14352,7 +15085,7 @@ function dpUpperBody(DQ_) {
   ctx.restore();
   }
   if (ARM_NOTE) { const inv0 = gM0.inverse(); p.gHands = ARM_NOTE.length >= 2 ? ARM_NOTE.slice(0, 2).map(q => { const r = inv0.transformPoint(q); return [r.x, r.y]; }) : null; ARM_NOTE = null; }   // (his hands in his feet frame, for getUpFrom)
-  if (cq && !p.action) celebArmOver(t, skin, cq);   // (a celebration's near hand on the helmet: over it, not behind)
+  if (cq && !p.action) { if (cq.J) celebLimbArms(t, skin, cq, 2); else celebArmOver(t, skin, cq); }   // (arms over the helmet: a celebration's by depth (the limb model), a move look's near hand on it)
 
   if (armsUp && !diveArms && !upDone) { const DQ_ = DPQ_U; DQ_.bk = bk; DQ_.bl = bl; DQ_.fx = fx; DQ_.fxTw = fxTw; DQ_.nearBall = nearBall; DQ_.overJ = overJ; DQ_.p = p; DQ_.ripOn = ripOn; DQ_.skin = skin; DQ_.t = t; DQ_.diveArms = diveArms; DQ_.raise = raise; dpDrawUpArms(DQ_); }
   if (dpPunch(p)) {
@@ -14884,11 +15617,12 @@ function drawPlayer0(p) {
   const stShift = st && (stK === 'two' || stK === 'three' || stK === 'four') ? Math.max(0, Math.sin(st.lean) * 22 + 5 - 0.7 * YD / bk) : 0;
   if (stShift) ctx.translate(-stShift, 0);   // (a lineman leaning in keeps his helmet on his side of the line of scrimmage: back by what the lean pushes past his spot)
   const FS = FIGURE.side, tv = (p.cel && cq ? (cq.tv ?? 0) : p.afTv * smooth01(Math.max(0, Math.min(1, (TW_MIN - ANIM_FIX.floor) / (1 - ANIM_FIX.floor)))));   // (a turn / twist near the floor = front-on: see turnW)   // view this frame: 0 = front, 1 = side (a pure function of the pose, never stored)
-  if (cq && cq.vt != null) cq.tv = tv;   // (a show look's shoulders follow the drawn view: celebSh)
+  if (cq && cq.vt != null) { cq.tv = tv; celebLimbs(cq, p); }   // (a show look: the limb model at the drawn view)
   const legK = 1 + (FS.legs - 1) * tv;   // (side-on the hips close up: the legs overlap under the narrow torso instead of standing apart)
   if (ANIM_FIX.log && legs && (p.action === 'down' || p.action === 'wrap' || (p.action === 'dive' && p.act && p.act.sk))) poseSplit(p, fx, fxTw, legs);
   if (ANIM_FIX.log && p.action === 'down' && tlOn(p.act)) poseUpright(p, fx);   // (POSE_UPRIGHT: a finished tackle drawn upright)   // (get-ups are left out: sitting up / kneeling = straight legs out under an upright torso by design)   // (the pose logger's POSE_SPLIT)
-  for (let li = 0; li < legs.length; li++) { const L = legs[li], kk = p.ohK > 0.001 && L[0] * p.ohD < 0 ? p.ohD * ONE_STRETCH.kick * p.ohK : 0; drawLeg(t, L[0] * legK, 2, L[1] + kk, L[2], tip || !!L[3]); }   // (a one-hander's far leg kicks out the other way)
+  if (cq && cq.J) celebLegsDraw(t, cq, tip);   // (a celebration / show look: the legs projected for the view, planted)
+  else for (let li = 0; li < legs.length; li++) { const L = legs[li], kk = p.ohK > 0.001 && L[0] * p.ohD < 0 ? p.ohD * ONE_STRETCH.kick * p.ohK : 0; drawLeg(t, L[0] * legK, 2, L[1] + kk, L[2], tip || !!L[3]); }   // (a one-hander's far leg kicks out the other way)
   if (gt.blk === 2 && legs === DP_LEGS) bl2Fleck(t, legs, p.run || 0);   // (no iterator / destructuring per leg)
   if (st) { ctx.translate(0, 2); ctx.rotate(st.lean); ctx.translate(0, -2); }   // upper body tipped forward from the hips
   if (gw > 0.001 && gt.on && (gt.R || gt.sx !== 1 || gt.sy !== 1)) { ctx.translate(0, 2); ctx.rotate(gt.R * gw); ctx.scale(1 + (gt.sx - 1) * gw, 1 + (gt.sy - 1) * gw); ctx.translate(0, -2); }   // (GAIT: the lean from the hips; at the camera it is foreshortened instead)
@@ -14897,8 +15631,8 @@ function drawPlayer0(p) {
     // far arm, swinging opposite the near one, half hidden behind the body
     GEAR_FAR = true; drawArm(t, '#a8734b', -1, -9 + bob, Math.PI / 2 - s * pump, 2.5, -1.1 + s * 0.3, 3.5, 3); GEAR_FAR = false;
   }
-  const cSide = !!(cq && cq.cel && (cq.cel.sv || (cq.tv || 0) > 0.5));   // (a front one turning in / out: the far arm swaps behind the jersey at tv 0.5, where it sits at the jersey's edge)
-  if (cSide) celebArms(t, skin, cq, 'far');   // (side-view celebration: the far arm behind the jersey)   // view this frame: 0 = front, 1 = side (a pure function of the pose, never stored)
+  const cSide = !!(cq && !cq.J && (cq.tv || 0) > 0.5);   // (a move look's flat far arm: behind the jersey side-on)
+  if (cq && cq.J) celebLimbArms(t, skin, cq, 0); else if (cSide) celebArms(t, skin, cq, 'far');   // (arms behind the torso: a celebration's by depth (the limb model))
   const bwT = 1 + (bwK - 1) * (1 - FIGURE.build.body);   // (the torso's own share of the build: with the sprite scale above it comes to bwK)
   const tw = (FIGURE.torso + (FS.torso - FIGURE.torso) * tv) * bwT, pw = (FIGURE.pads + (FS.pads - FIGURE.pads) * tv) * bwT, trx = (FIGURE.trim + (FS.trim - FIGURE.trim) * tv) * bwT;   // (jersey / pad half-widths)
   const numK = Math.max(0, 1 - tv / FS.numAt);
@@ -14921,7 +15655,7 @@ function drawPlayer0(p) {
   if (tucked && !nearTuck && guardTuck && ownsBall(p)) dpTuck(nearTuck, stiff, guardTuck, tw, bob, tv);
 
   ctx.save();
-  ctx.scale((lying ? MIRROR : MIRROR * p.face) * numK, 1);   // (undoes the world mirror, whichever way the drive goes; squashed away as he turns side-on)
+  ctx.scale((lying ? MIRROR : MIRROR * p.face) * numK * (cq && cq.tw < 0 ? -1 : 1), 1);   // (undoes the world mirror, whichever way the drive goes, and a celebration's turn past edge-on (cq.tw < 0: the body is drawn flipped); squashed away as he turns side-on)
   if (!p.coach && numK > 0) drawTextCached(String(p.num), 7, 'bold', DP.lv ? HAND_FONT : 'monospace', 0, -2.5 + bob, t.num || '#fff', null, 0, DP_NUM_RES);   // (doodle: hand-lettered, still cached)
   ctx.restore();
 

@@ -1101,6 +1101,14 @@ const DRAFT_SCHOOLS = ['BAYOU STATE', 'GREAT LAKES TECH', 'NORTH PRAIRIE', 'COAS
   'MAGNOLIA', 'SILVER LAKE', 'FORT ASH', 'PALMETTO BAY', 'BIG SKY NORTH', 'CAPITAL CITY', 'THREE RIVERS', 'SAGEBRUSH', 'MAPLE GROVE', 'SOUTH RIDGE', 'TIDEWATER', 'ELK RAPIDS', 'SUNCOAST', 'BLACK HILLS TECH', 'WINDWARD'];
 const CHANGELOG = [
   { v: "v0.97", secs: [
+    ["CELEBRATIONS, REBUILT BODY FIRST", [
+      "Every celebration's arms and legs now move like a real body in both views: elbows bend the right way, arms keep their length, knees never bend sideways and feet stay on the turf.",
+      "Front-on, gestures go out to the sides or up, never across the face; hands on hips sit on the hips. Side-on, the gesture is in the hand you can see.",
+      "Arms reach in front of or behind his body and helmet by where they really are: a hand on the helmet sits on it, a hand behind his back stays behind.",
+      "Hands have shapes: open waves, flat salutes, cupped ears, pointing fingers, peace signs and a thumbs down that points down.",
+      "Each celebration plays in the view it reads best in, and the Career ANIMATIONS cards and the animation library show that view (a FRONT / SIDE flip where both work).",
+      "All 271 celebrations, the lead-ins and exits and the running showboats were checked frame by frame: chest bumps touch, lifted teammates sit on top of their lifters, handshakes no longer bump face masks, snow angels make a star, bench players stop bursting.",
+    ]],
     ["REAL FOOTBALL HELMETS", [
       "Every helmet redrawn from the side and the front: a jaw flap, a wide face opening and thin bars that stop at the chin. No more lacrosse cages.",
       "Each shell has its own outline: the pointed flap of FLEX, the hard panels of VENT, the big round PLATE and the old school BUCKET with its round ear hole and rubber bumper.",

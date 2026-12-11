@@ -278,6 +278,28 @@ const FIGURE = { grow: 1.2, tall: 1.1, torso: 6, pads: 9.5, trim: 6.5 };
 // side view of the torso in play (looks only): half-widths when he's seen from the side (tv = 1), lerped from the front ones
 FIGURE.side = { torso: 4.2, pads: 6.8, trim: 4.6, numAt: 0.55, legs: 0.4 };   // legs = hip spread side-on (x the front one)
 const figK = p => ((p && p.size) || 1) * FIGURE.grow;
+// celebration anatomy (looks only; the 3D limb model ARM3D in 07 and T-CEL-ANAT read it). Real human joint ranges (radians) and the drawn segment lengths
+// (sprite units: drawArmTo / drawLeg's numbers). Body frame: f = toward his facing, y = sprite y (down), s = toward the camera's side of him side-on (near +).
+// sh = shoulder flex (forward / up) / ext (back) / abd (out to the side, up) / add (across the body); elbow / knee = flexion range (never past straight);
+// wrist = flex / extension and side bend; neck yaw / tilt; spine twist / standing lean (more only for a move flagged fall / ground / flip); hip flex / ext / abd.
+// seg = upper arm / forearm to the hand's centre / thigh / shin (to the ankle); alMax = the most an arm may grow (a shrug); squash = body squash range (a hit or a
+// landing beat: a crouch is hips down + knees, never squash); touch = two hands "together"; contact = yd between two torsos' centres at a contact beat (chests touching side-on, a lineman's included); peakHold = s a
+// move's peak pose is held. Shoulders / pelvis: w = half width (s), f / y = where they sit; view = the projection (lift / liftS = how far a hand raised liftY over the shoulder lifts / widens it; skew = how much of s shows as screen x side-on,
+// elev = screen y per unit of depth: the camera looks down a little); helm = the helmet circle the arms are layered against (its centre, radius, face depth).
+const ANAT = {
+  sh: { flex: Math.PI, ext: 50 * Math.PI / 180, abd: Math.PI, add: 40 * Math.PI / 180 },
+  elbow: [0, 150 * Math.PI / 180], knee: [0, 150 * Math.PI / 180],
+  wrist: { flex: 70 * Math.PI / 180, side: 25 * Math.PI / 180 },
+  neck: { yaw: 80 * Math.PI / 180, tilt: 45 * Math.PI / 180 },
+  spine: { twist: 45 * Math.PI / 180, lean: 30 * Math.PI / 180 },
+  hip: { flex: 120 * Math.PI / 180, ext: 20 * Math.PI / 180, abd: 45 * Math.PI / 180 },
+  seg: { ua: 8, fa: 7.2, th: 5, shin: 5 },
+  alMax: 1.03, squash: [0.94, 1.06], touch: 3, contact: 1.3, peakHold: 0.15,
+  shoulder: { w: 5, f: 0.3, y: -10, lift: 3, liftS: 0.6, liftY: 12 }, pelvis: { w: 3.5, y: 2 },
+  view: { skewArm: 0.58, skewLeg: 0.4, elev: 0.08 },
+  helm: { c: [0, -20], r: 7.5, face: 4 },
+  floor: 0.2,   // (a segment pointing at the camera is never drawn shorter than this share of its length)
+};
 // build (looks only, never a collider / reach / speed): heavy FOR HIS HEIGHT = wide, light for his height = narrow, every position, front and side view.
 // From his BMI (wt lb / ht in, x 703): mid = an even build, span = BMI points to the extreme; min / max = jersey + pad width there; body = share of it on the whole sprite's
 // width (arms, legs, helmet ride it a little), shadow = share on the shadow

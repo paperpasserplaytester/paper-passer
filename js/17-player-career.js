@@ -6670,6 +6670,8 @@ function pcrCvSet(L) {   // the page's card set (a new shelf / page / tab frees 
   for (let j = 0; j < n; j++) { const r = L[PCRU.page * n + j]; if (!r) break; cards.push({ id: r[0], n: 0, fr: [], secs: 0, t0: -1, p: null, c: null, bad: false }); }
   return (PCRU.cv = { key, cards, t0: -1 });
 }
+function pcrCvView(id) { const mv = CELEB_MOVES[id], v = PCRU.cvV && PCRU.cvV[id]; return v != null && mv && mv.views === 'both' ? v : celebBest(mv); }   // (1 side, 0 front)
+const pcrCvFlip = b => ({ x: b.x + b.w - 70, y: b.y + 38, w: 62, h: 24 });   // (a 'both' move's FRONT / SIDE flip, inside its card)
 function pcrCvFrame(cd, i) {   // bake frame i of a card's move (game state put back: clock, the kit)
   const m = pcrMe(), kt = season.team, b = PCRU.card(0), F = PCR_FIG, B = F.box, k = F.k * b.h / B.h, oy = (F.oy - B.y) * b.h / B.h, c0 = clock, keep = Object.assign({}, TEAMS.off);
   Object.assign(TEAMS.off, makeKit(kt, 'home'));
@@ -6677,7 +6679,7 @@ function pcrCvFrame(cd, i) {   // bake frame i of a card's move (game state put 
     if (!cd.c) {
       const mv = CELEB_MOVES[cd.id]; if (!mv || !m) { cd.bad = true; return; }
       const p = makePlayer('off', 0, 0, m.num || 1, { grp: m.group, group: m.group, look: m.look, gear: gearFill(m, m.group), gearY: gearY(m), gearZ: gearZ(m, m.group) }); p.faceShow = p.face;
-      const V = celebViews(mv), sv = V.length === 1 ? V[0] : 0, nm = celebCastN(mv)[0];   // (the move's own view: partner moves side-on)
+      const sv = pcrCvView(cd.id), nm = celebCastN(mv)[0];   // (the move's best view, or the card's FRONT / SIDE flip)
       const make = (P, sd) => {   // (a TEAMMATES move: its fewest teammates, plain bodies in his kit, at P (null = his spot))
         const mates = []; for (let j = 1; j < nm; j++) { const q = makePlayer('off', P ? P[j - 1].x : 0, P ? P[j - 1].y : 0, 80 + j * 3, { grp: j % 2 ? 'OL' : 'WR', group: j % 2 ? 'OL' : 'WR' }); q.faceShow = q.face; mates.push(q); }
         clock = 0; return celebMake(cd.id, p, mates, { t0: 0, keep: true, sv, sd, env: PCR_CV_ENV });
@@ -6756,6 +6758,7 @@ function pcrAnimDraw() {
       ctx.fillStyle = RES.line; ctx.textAlign = 'center'; ctx.textBaseline = 'middle'; uiWrap(pcrItemName(kind, id), b.x + b.w / 2, b.y + 17, b.w - 12, 32, 16, 2);
       ctx.fillStyle = 'rgba(255,253,244,0.78)'; ctx.fillRect(b.x, b.y + b.h - 56, b.w, 56);
       if (a) drawStar(b.x + b.w - 16, b.y + 50, 12, achHas(a) ? '#ffd23f' : '#ffe9a0', '#8a5a00');
+      if (kind === 'celeb' && CELEB_MOVES[id] && CELEB_MOVES[id].views === 'both') { const f = pcrCvFlip(b), sv = pcrCvView(id); ctx.fillStyle = 'rgba(255,253,244,0.9)'; ctx.fillRect(f.x, f.y + (a ? 26 : 0), f.w, f.h); ctx.strokeStyle = RES.line; ctx.lineWidth = 1; ctx.strokeRect(f.x, f.y + (a ? 26 : 0), f.w, f.h); ctx.fillStyle = RES.line; ctx.textAlign = 'center'; ctx.textBaseline = 'middle'; uiText(sv ? 'SIDE' : 'FRONT', f.x + f.w / 2, f.y + (a ? 26 : 0) + f.h / 2, f.w - 6, f.h, 12, 1); }
     });
     const cb = PCRU.cb(j); cb.wrap = 2;
     if (own) menuBtn(cb, on ? 'EQUIPPED' : pr === 0 ? 'EQUIP · STARTER' : 'EQUIP', on ? SEL : RES.bright, 15, null, !off);
@@ -6779,7 +6782,11 @@ function pcrAnimClick(p) {
       if (q >= 0) { if (main && EQ.length <= 1) { pcrSnd('locked'); return; } EQ.splice(q, 1); }   // (a shelf of his own plays keeps one; a joined shelf may be empty)
       else { if (k !== 'ico' && EQ.length >= PCR.shop.eqMax) { pcrSnd('locked'); note(`${PCR.shop.eqMax} EQUIPPED: TAKE ONE OFF FIRST`); return; } EQ.push(id); }
       pcrSnd('card'); autosaveSoon(); return; }
-    if (inBtn(p, PCRU.pv(j))) { PCRU.sel = id; const V = PCRU.cv, cd = V && V.cards[j]; if (cd && cd.n === PCRU.cardN) cd.t0 = uiNow(); return; }   // (replay this card's move)
+    if (inBtn(p, PCRU.pv(j))) {
+      PCRU.sel = id; const V = PCRU.cv, cd = V && V.cards[j], f = pcrCvFlip(PCRU.card(j)), fy = pcrRwAch(kind, id) ? 26 : 0;
+      if (cd && kind === 'celeb' && CELEB_MOVES[id] && CELEB_MOVES[id].views === 'both' && p.x >= f.x && p.x <= f.x + f.w && p.y >= f.y + fy && p.y <= f.y + fy + f.h) {   // (the FRONT / SIDE flip: the card is baked again in the other view)
+        (PCRU.cvV = PCRU.cvV || {})[id] = 1 - pcrCvView(id); for (let i = 0; i < cd.fr.length; i++) freeCanvas(cd.fr[i]); cd.fr = []; cd.n = 0; cd.c = null; cd.p = null; cd.t0 = -1; pcrSnd('card'); return; }
+      if (cd && cd.n === PCRU.cardN) cd.t0 = uiNow(); return; }   // (replay this card's move)
   }
 }
 

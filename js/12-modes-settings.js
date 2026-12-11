@@ -300,12 +300,13 @@ function animEntries(cat) {
   if (cat === 'EXTRAS') return extraEntries();
   if (cat === 'SIDELINE') return slLibEntries();   // (sideline people: every routine and reaction, see 07-drawing)
   // every celebration move (see celebrations): he holds the ball for a beat, plays it, and the last frame stays up
-  if (cat === 'CELEBRATE') return Object.keys(CELEB_MOVES).filter(id => !id.startsWith('slb')).map(id => [id.replace(/([A-Z])/g, ' $1').toUpperCase(), (A, B) => {
+  // (a move that reads in both views is listed twice, its best view first: NAME · SIDE / NAME · FRONT; CELEB.forceView (test mode) pins one within what it allows)
+  if (cat === 'CELEBRATE') return Object.keys(CELEB_MOVES).filter(id => !id.startsWith('slb')).flatMap(id => celebViews(CELEB_MOVES[id]).map(v => [id.replace(/([A-Z])/g, ' $1').toUpperCase() + (CELEB_MOVES[id].views === 'both' ? (v ? ' · SIDE' : ' · FRONT') : ''), (A, B) => {
     const mv = CELEB_MOVES[id], n = celebCastN(mv).pop(), far = [[3, 0.5], [-3, -0.5], [3.6, -0.9], [-3.6, 0.9], [-4.2, 0]];
     B.x = 1e6; A.hasBall = true; ball.tucked = true;   // (B: off the stage)
     if (mv.dx) A.x = -mv.dx(mv.secs, { dist: 1 }) * YD / 2;
     const mates = far.slice(0, n - 1).map(([x, y]) => Object.assign({}, A, { x: x * YD, y: y * YD, face: x > 0 ? -1 : 1, hasBall: false, big: mv.mate === 'ol', cel: null }));   // (his teammates start a few yards off)
-    const c = celebMake(id, A, mates, { t0: clock + 0.5, keep: true, sv: CELEB.forceView === 'side' ? 1 : 0, env: { away: 1, goalX: A.x + 1.5 * YD, postX: A.x + 2.2 * YD, mid: A.y, yLo: -1e9, yHi: 1e9 } });
+    const c = celebMake(id, A, mates, { t0: clock + 0.5, keep: true, sv: celebLibView(mv, v), env: { away: 1, goalX: A.x + 1.5 * YD, postX: A.x + 2.2 * YD, mid: A.y, yLo: -1e9, yHi: 1e9 } });
     Object.assign(c.cels[0], { aim: 0.2, dist: 1 }); c.cast.forEach((p, k) => { p.cel = c.cels[k]; });
     const mvv = c.mv;   // (the move as played: a seeded move's own version)
     anim.more = mates; anim.zoomK = mv.gen && n > 2 ? 0.42 : n > 2 ? 0.6 : n > 1 || mv.marks ? 0.82 : 1; anim.len = mvv.secs + 1.6;
@@ -314,9 +315,10 @@ function animEntries(cat) {
       celebPlace(c, tm); celebFxMen(c.cast, clock, false);
       if (hc.b && !hc.ba && clock >= c.t0 && !celebBallAt(mvv, tm, null, hc).hand) hc.ba = [A.x, A.y, A.face];   // (the ball he let go of stays where it was released, as in a game)
     };   // (where everyone is: their jog to the mark, a move's own travel; and the move's sounds)
-  }]);
+  }]));
   return tackleEntries();
 }
+function celebLibView(mv, v) { const f = CELEB.forceView, V = celebViews(mv); return f && V.includes(f === 'side' ? 1 : 0) ? (f === 'side' ? 1 : 0) : v; }   // (the library entry's view: test mode's pin if the move allows it)
 // landings, tips, picks, throws and hurdles (A = the player, B = the man he plays against)
 function extraEntries() {
   const dive = post => A => { startDive(A, A.x + 3 * YD, A.y, 0.45, 2.8 * YD); A.act.post = post; A.act.look = 'layout'; };
