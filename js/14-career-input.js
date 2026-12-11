@@ -1915,7 +1915,7 @@ function drawTutPrompt() {
     ctx.fillStyle = RES.dim; ctx.textAlign = 'center'; ctx.textBaseline = 'middle';
     ctx.font = 'bold 16px monospace'; ctx.fillText('BREAKING NEWS', W / 2, 196);
     ctx.fillStyle = RES.line; ctx.font = 'bold 36px monospace';
-    ctx.fillText(`${t.nick} NAME NEW HEAD COACH`, W / 2, 238, 680);
+    uiTitle(`${t.nick} NAME NEW HEAD COACH`, W / 2, 238, 36, undefined, { w: 680 });
     ctx.font = 'bold 18px monospace';
     [`After a rough year, ${t.city} has fired its head coach`,
      `and handed the keys to ${coach}.`,
@@ -3492,7 +3492,7 @@ function frame(now, bg) {   // bg: stepped by the background ticker (a hidden on
   DIFF_FRAME++;   // (a new frame: diffLvl's kept row is rebuilt)
   if (REV) { try { refRevTick(); } catch (e) { console.warn(e); } }   // (the booth review moves along / applies here, not in draw())
   try { spendWatch(); } catch (e) {}   // (credits spent since last frame: animate them into the clicked button; reads last frame's buttons)
-  UI_BTNS_PREV = UI_BTNS; UI_BTNS = []; uiModalFrame();
+  UI_BTNS_PREV = UI_BTNS; UI_BTNS = []; uiModalFrame(); UI_OBST_N = 0;
   { const s = inSave(); if (s !== setScope) { setScope = s; setScopeMove(s); } }   // (back to the menu / an exhibition / franchise setup: the defaults apply; a scrimmage of the franchise gives its own settings back when it ends)
   if (pstStash && !exhibition) pstExhibitionOff();   // (left the exhibition: the franchise's stats come back)
   if (!bg) requestAnimationFrame(frame);   // (first, so a bug thrown below shows up in the console but can't stop the loop and freeze the whole game)

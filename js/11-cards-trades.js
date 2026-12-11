@@ -160,7 +160,7 @@ function drawPlayerCard(team, p, kr) {
   cardHitOn = own && !exhibition && !!ATTRS[g] && !!p.at && unlOn('card');   // (the HIT button: your own players)
   ctx.fillStyle = RES.line; ctx.font = 'bold 36px monospace'; ctx.textAlign = 'center'; ctx.textBaseline = 'middle';
   const title = `${teamFull(team)}`.toUpperCase();
-  ctx.fillText(title, W / 2, 46, 620);
+  uiTitle(title, W / 2, 46, 36, undefined, { w: 620 });
   const tw = Math.min(310, ctx.measureText(title).width / 2);
   drawLogo(team, W / 2 - tw - 44, 46, 54); drawLogo(team, W / 2 + tw + 44, 46, 54);
 
@@ -402,7 +402,7 @@ function drawStatsPage() {
   const v = statsView, p = v.p, gs = pstGames(p.name), allCols = PST_COLS[p.group] || [], cols = statCols(p.group, v.mode).filter(c => v.tab !== 'game' || (c[0] !== 'GP' && c[0] !== 'GS')), seasons = pstSeasons(gs);   // (games played / started mean nothing for one game)
   paperBg();
   ctx.fillStyle = RES.line; ctx.font = 'bold 34px monospace'; ctx.textAlign = 'center'; ctx.textBaseline = 'middle';
-  ctx.fillText(`${p.name.toUpperCase()} - ${p.tag}`, W / 2, 34, 1000);
+  uiTitle(`${p.name.toUpperCase()} - ${p.tag}`, W / 2, 34, 34, undefined, { w: 1000 });
   SV_TABS.forEach(b => menuBtn(b, b.l, v.tab === b.t ? SEL : RES.bright, 26));
   resPanel(70, 140, 1140, 470, [], RES.bright);
   ctx.textAlign = 'center'; ctx.textBaseline = 'middle';
@@ -413,7 +413,7 @@ function drawStatsPage() {
     else if (v.tab === 'log') { line = pstSum(gs); head = 'BY SEASON'; sub = `${seasons.length} SEASON${seasons.length > 1 ? 'S' : ''}  -  FIRST ${Math.min(8, cols.length)} STATS`; table = seasons.slice(-9); }
     else { line = pstSum(gs); head = 'CAREER'; sub = `${line.gp} GAME${line.gp > 1 ? 'S' : ''}  -${seasons.length} SEASON${seasons.length > 1 ? 'S' : ''}`; }
   }
-  ctx.fillStyle = RES.line; ctx.font = 'bold 28px monospace'; ctx.fillText(head, W / 2, 174, 1080);
+  ctx.fillStyle = RES.line; uiTitle(head, W / 2, 174, 28, undefined, { w: 1080 });
   ctx.fillStyle = RES.dim; ctx.font = 'bold 17px monospace'; ctx.fillText(sub, W / 2, 202);
   if (line && !allCols.length) { ctx.fillStyle = RES.dim; ctx.font = 'bold 24px monospace'; ctx.fillText(p.group === 'OL' ? 'LINEMEN HAVE NO BOX SCORE STATS' : 'NO STATS FOR THIS POSITION', W / 2, 330); ctx.fillText(`GAMES PLAYED: ${line.gp != null ? line.gp : 1}`, W / 2, 372); }
   else if (line) {
@@ -667,7 +667,7 @@ function drawInduction() {
   ctx.save(); ctx.beginPath(); ctx.rect(cx - 200, py + 24, 400, 230); ctx.clip();
   drawAvatar(e.p.face || makeFace(Math.random), cx, py + 240, 120, { shirt: '#101116', trim: '#ffffff', num: '', bg: '#c99a62' }); ctx.restore();
   ctx.fillStyle = '#d9b24a'; ctx.fillRect(cx - 200, py + 276, 400, 120); ctx.strokeRect(cx - 200, py + 276, 400, 120);
-  ctx.fillStyle = '#1a0f05'; ctx.textAlign = 'center'; ctx.textBaseline = 'middle'; ctx.font = 'bold 30px monospace'; ctx.fillText(e.p.name, cx, py + 306, 380);
+  ctx.fillStyle = '#1a0f05'; ctx.textAlign = 'center'; ctx.textBaseline = 'middle'; uiTitle(e.p.name, cx, py + 306, 30, undefined, { w: 380 });
   ctx.font = 'bold 16px monospace'; ctx.fillText(`${e.wins}-${e.games - e.wins} IN ${e.games} GAMES`, cx, py + 338); ctx.fillText(`${e.titles} PAPER BOWL${e.titles === 1 ? '' : 'S'}  ${e.teams.length} TEAM${e.teams.length === 1 ? '' : 'S'}`, cx, py + 362);
   ctx.restore();
   const ft = Math.max(0, t - C.dark - C.plaque);   // gold sparkles drift down once he is in
@@ -1253,7 +1253,7 @@ function drawStaff() {
   if (staffView.sel == null && foOn()) menuBtn(FO_TITLE_BTN, '', RES.bright, 20);   // (the title is a menu: any team's front office)
   ctx.fillStyle = RES.line; ctx.font = 'bold 40px monospace'; ctx.textAlign = 'center'; ctx.textBaseline = 'middle';
   const title = staffView.sel == null ? `${NFL[team].city.toUpperCase()} FRONT OFFICE${foOn() ? ' ▾' : ''}` : `${NFL[team].city.toUpperCase()} COACHING STAFF`;   // (the folder's role stamp names the role once)
-  ctx.fillText(title, W / 2, 44);
+  uiTitle(title, W / 2, 44, 40);
   const tw = ctx.measureText(title).width / 2;
   drawLogo(team, W / 2 - tw - 40, 44, 50); drawLogo(team, W / 2 + tw + 40, 44, 50);
   if (xpcOn()) coinBox(STAFF_COIN.x, STAFF_COIN.y, LEAGUE.coins, RES.bright);   // (credits / XP bank: click to flip)
@@ -2691,7 +2691,7 @@ function jmCardDraw(J) {   // the clipped ad
     for (let x = C.x; x <= C.x + C.w; x += 20) ctx.lineTo(x, C.y + ((x / 20) % 2 ? 5 : 0)); for (let y = C.y; y <= C.y + C.h; y += 20) ctx.lineTo(C.x + C.w - ((y / 20) % 2 ? 5 : 0), y);
     for (let x = C.x + C.w; x >= C.x; x -= 20) ctx.lineTo(x, C.y + C.h - ((x / 20) % 2 ? 5 : 0)); ctx.closePath(); ctx.fill();
     drawLogo(k, C.x + 60, C.y + 54, 70);
-    ctx.fillStyle = L.ink; ctx.textAlign = 'left'; ctx.textBaseline = 'alphabetic'; ctx.font = 'bold 26px Georgia, serif'; ctx.fillText(`${teamFull(k)}  ·  HEAD COACH`, C.x + 110, C.y + 52, C.w - 130);
+    ctx.fillStyle = L.ink; ctx.textAlign = 'left'; ctx.textBaseline = 'alphabetic'; uiTitle(`${teamFull(k)}  ·  HEAD COACH`, C.x + 110, C.y + 52, 26, 'bold #px Georgia, serif', { w: C.w - 130 });
     ctx.font = '14px monospace'; ctx.fillText(`${jobRecS(jobRec(k))} THIS SEASON`, C.x + 110, C.y + 76);
     // WHY THEY'RE CALLING
     const cl = JM_BTN.clip; ctx.fillStyle = '#ebe3c8'; ctx.fillRect(cl.x, cl.y, cl.w, cl.h); ctx.strokeStyle = 'rgba(30,30,30,0.4)'; ctx.lineWidth = 1; ctx.strokeRect(cl.x, cl.y, cl.w, cl.h);
@@ -4952,7 +4952,7 @@ function drawTradeB() {
   paperBg();
   ctx.fillStyle = RES.line; ctx.font = 'bold 36px monospace'; ctx.textAlign = 'center'; ctx.textBaseline = 'middle';
   const title = `TRADE WITH ${NFL[k].city.toUpperCase()} ${NFL[k].nick.toUpperCase()}`, tw = ctx.measureText(title).width / 2;
-  ctx.fillText(title, W / 2, 44, 760);
+  uiTitle(title, W / 2, 44, 36, undefined, { w: 760 });
   drawLogo(k, W / 2 - Math.min(tw, 380) - 44, 44, 50); drawLogo(k, W / 2 + Math.min(tw, 380) + 44, 44, 50);
   ctx.font = 'bold 13px monospace'; ctx.fillStyle = RES.dim;
   ctx.fillText(`THEIR NEEDS: ${needList(k).join(' ') || 'NONE'}      YOUR NEEDS: ${needList(me).join(' ') || 'NONE'}`, W / 2, 86);
@@ -5500,7 +5500,7 @@ function drawMatchupEx() {
   // title, with a hand-drawn underline
   ctx.fillStyle = RES.line; ctx.font = 'bold 50px monospace'; ctx.textAlign = 'center'; ctx.textBaseline = 'middle';
   const title = online ? 'ONLINE' : 'SCRIMMAGE', tw = ctx.measureText(title).width / 2;
-  ctx.fillText(title, W / 2, 42);
+  uiTitle(title, W / 2, 42, 50);
   ctx.save(); ctx.strokeStyle = '#c0392b'; ctx.lineCap = 'round';
   for (const [lw, off, sh] of [[4, 0, 6], [2.5, 4, -2]]) {
     ctx.lineWidth = lw; ctx.beginPath();
@@ -5844,7 +5844,7 @@ function drawMatchupF() {
   // title
   ctx.fillStyle = RES.line; ctx.font = 'bold 50px monospace'; ctx.textAlign = 'center'; ctx.textBaseline = 'middle';
   const title = MATCH.playoff && po ? PO_ROUNDS[po.round] : `WEEK ${season ? season.week : 1}`, tw = ctx.measureText(title).width / 2;
-  ctx.fillText(title, W / 2, 46);
+  uiTitle(title, W / 2, 46, 50);
   if (rivalGame()) { ctx.fillStyle = '#e01b1b'; ctx.font = 'bold 20px monospace'; ctx.fillText('RIVAL GAME: WIN = 2X CREDITS, LOSS = 0', W / 2, 84); }
   roles.forEach((role, side) => { const [m, s] = NFL[MATCH[role]].home; [m, '#fff', s].forEach((c, i) => drawStar(W / 2 + (side ? tw + 40 + i * 36 : -tw - 112 + i * 36), 44, 15, c)); });
   if (postOn()) postBlurb().forEach((l, i) => { ctx.fillStyle = i === 0 && /OLD FRIEND|SAGA/.test(l) ? '#b3261e' : RES.dim; ctx.font = `bold 15px ${PF}`; ctx.textAlign = 'center'; ctx.textBaseline = 'middle'; ctx.fillText(l, W / 2, 110 + i * 20, 700); });   // (newspaper serif like the Post, not the handwriting stack)
@@ -5894,7 +5894,7 @@ function drawMatchupF() {
   // names, records, stars
   roles.map((role, side) => [role, side, NFL[MATCH[role]].city, T ? recStr(T[MATCH[role]]) : '0-0']).forEach(([role, side, name, rec]) => {
     const x = side ? 980 : 300, kc = NFL[MATCH[role]].home;
-    ctx.fillStyle = RES.line; ctx.textAlign = 'center'; ctx.textBaseline = 'middle'; ctx.font = 'bold 50px monospace'; ctx.fillText(name, x, 470, 400);
+    ctx.fillStyle = RES.line; ctx.textAlign = 'center'; ctx.textBaseline = 'middle'; uiTitle(name, x, 470, 50, undefined, { w: 400 });
     ctx.font = 'bold 22px monospace'; ctx.fillText(rec, x, 512);
     [['OFFENSE', strength[role][0], kc[0]], ['DEFENSE', strength[role][1], kc[1]]].forEach(([lab, n, col], i) => {
       const y = 550 + i * 38;

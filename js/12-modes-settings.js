@@ -100,6 +100,7 @@ function testClick(p) {
   const t = TEST_BTNS.find(b => inBtn(p, b));
   if (t && t.id === 'moves') { if (devOn()) DEV.openMoveTest(); }   // (dev build: MOVE LOOKS)
   else if (t && t.id === 'devpar') { if (devOn()) DEV.parToggle(); }   // (dev build: ROUTE PARITY, a console readout of a WR Career's reps)
+  else if (t && t.id === 'devcel') { if (devOn()) DEV.celToggle(); }   // (dev build: CELEB AUDIT, picks per move and the filter that refused it most)
   else if (t) startTest(t.id);
 }
 // --- animation library -----------------------------------------------------------------------
@@ -238,11 +239,17 @@ const mvX = (() => {
     pick: { possession: pick('possession'), highPoint: pick('highPoint', 'jump'), undercut: pick('undercut'), scoop: pick('scoop'), overShoulder: pick('overShoulder', 'jump'),
             pickOneHand: pick('pickOneHand', 'jump'), pickToeTap: pick('pickToeTap'), pickTipped: pick('pickTipped'), pickDive: pick('pickDive', 'dive'), pickRun: pick('pickRun', 'run'),
             pickAround: pick('pickAround'), pickJuggle: pick('pickJuggle'), pickRip: pick('pickRip') },
+    // QB pocket looks (A = the QB in his set, the ball up at his chest, B = the rusher): the move with MOVE_LOOK.force.qb pinned to the look, through the game's own pick
+    qb: Object.fromEntries(['qbStepUp', 'qbSideSlide', 'qbSpinOut', 'qbShrug', 'qbPumpShake', 'qbHesi', 'qbEscapeBack', 'qbDuckUnder'].map(k => [k, (A, B) => {
+      Object.assign(A, { face: 1, hasBall: true, moving: false, vx: 0, vy: 0, cradle: true }); ball.tucked = true; ball.inAir = false; ball.loose = false; B.face = -1; B.x = A.x + 1.6 * YD;
+      const spin = /Spin|Shrug|Duck/.test(k), kind = spin ? 'spin' : k === 'qbPumpShake' ? 'jab' : 'juke';
+      at(A, t0, () => { const f0 = MOVE_LOOK.force.qb; MOVE_LOOK.force.qb = k; try { A.action = spin ? 'spin' : 'juke'; A.act = { t: 0, dur: spin ? 0.45 : 0.3, vx: 0, vy: spin ? 0 : 1.4 * YD / 0.3 }; qbLookPick(A, kind, A.act); } finally { MOVE_LOOK.force.qb = f0; } });
+    }])),
     tip: { lunge: tip('lunge'), backhand: tip('backhand'), chop: tip('chop'), rake: tip('rake'), stretch: tip('stretch'), tipJump: tip('tipJump'), tipSwat: tip('tipSwat'), tipDrop: tip('tipDrop'),
            pbuOver: tip('pbuOver'), pbuHands: tip('pbuHands'), punch: tip(null, 'punch'), fingertip: tip(null, 'dive') },
   };
 })();
-const MVX_NAMES = { punch: 'PUNCH', catch: 'CATCH', jump: 'JUMP', sack: 'SACK', tackle: 'TACKLE', fall: 'FALL', getup: 'GETUP', dive: 'DIVE LOOK', slide: 'SLIDE', land: 'LAND', pick: 'PICK', tip: 'TIP / PBU', throw: 'THROW' };
+const MVX_NAMES = { punch: 'PUNCH', catch: 'CATCH', jump: 'JUMP', sack: 'SACK', tackle: 'TACKLE', fall: 'FALL', getup: 'GETUP', dive: 'DIVE LOOK', slide: 'SLIDE', land: 'LAND', pick: 'PICK', tip: 'TIP / PBU', throw: 'THROW', qb: 'QB MOVE' };
 function animEntries(cat) {
   if (cat === 'MOVES') return [
     ['RUN', A => { A.moving = true; A.vx = 7 * YD; }],
@@ -430,7 +437,7 @@ function extraEntries() {
     // looks (mvX): catch dives, slides, landings, picks, tips / breakups
     ...[['dive', ['frontOver', 'frontOverOne', 'oneHand', 'twoHand', 'sideDive', 'backOver']], ['slide', ['belly', 'rollOut', 'out', 'slap']], ['land', ['landFeet', 'landOneFoot', 'flipped', 'spinAir']],
         ['tackle', TK_LOOK_KEYS], ['fall', FALL_LOOK_KEYS], ['getup', Object.keys(GU_POSE)], ['catch', Object.keys(mvX.catch)], ['jump', Object.keys(mvX.jump)], ['sack', SACK_LOOK_KEYS], ['punch', Object.keys(mvX.punch)], ['dive', ['longPylon']],
-        ['throw', ['lane', 'hit']], ['pick', ['pickOneHand', 'pickToeTap', 'pickTipped', 'pickDive', 'pickRun', 'pickAround', 'pickJuggle', 'pickRip']], ['tip', ['tipJump', 'tipSwat', 'tipDrop', 'pbuOver', 'pbuHands', 'punch', 'fingertip']]]
+        ['throw', ['lane', 'hit']], ['pick', ['pickOneHand', 'pickToeTap', 'pickTipped', 'pickDive', 'pickRun', 'pickAround', 'pickJuggle', 'pickRip']], ['tip', ['tipJump', 'tipSwat', 'tipDrop', 'pbuOver', 'pbuHands', 'punch', 'fingertip']], ['qb', Object.keys(mvX.qb)]]
       .flatMap(([f, ls]) => ls.map(k => [`${MVX_NAMES[f]}: ${k.replace(/([A-Z])/g, ' $1').toUpperCase()}`, (A, B) => mvStage(A, B, { fam: f, look: k })])),
   ];
 }
@@ -1061,7 +1068,7 @@ const ovPickRect = i => Object.assign(OV_PICKS[i] || (OV_PICKS[i] = {}), { x: 50
 function drawOvPick() {
   paperBg();
   ctx.fillStyle = RES.line; ctx.font = 'bold 40px monospace'; ctx.textAlign = 'center'; ctx.textBaseline = 'middle';
-  ctx.fillText(`PICK A ${ovLabel(OV.slot)}: ${NFL[OV.team].city}`, W / 2, 50, W - 60);
+  uiTitle(`PICK A ${ovLabel(OV.slot)}: ${NFL[OV.team].city}`, W / 2, 50, 40);
   ovList().forEach((s, i) => rosterCard(s, ovPickRect(i), OV.team));
   menuBtn(BACK_BTN, '', RES.bright, 22, back => { ctx.fillStyle = RES.line; ctx.font = 'bold 40px monospace'; ctx.textAlign = 'center'; ctx.fillText('◂', back.x + back.w / 2, back.y + back.h / 2); });
   menuBtn(PICK_CANCEL, 'OTHER TEAM', RES.bright, 22);
@@ -1109,7 +1116,7 @@ function drawTeamPicker() {
   paperBg();
   ctx.fillStyle = RES.line; ctx.textAlign = 'center'; ctx.textBaseline = 'middle';
   ctx.font = 'bold 34px monospace';
-  ctx.fillText(teamPick === 'fav' ? 'Choose Your Favorite Team' : teamPick === 'roster' ? 'VIEW A ROSTER' : teamPick === 'front' ? 'VIEW A FRONT OFFICE' : teamPick === 'records' ? 'A FRANCHISE RECORD BOOK' : teamPick === 'tradeTeam' ? 'SHOW ONE TEAM' : teamPick === 'tradePartner' ? 'TRADE WITH' : teamPick === 'online' ? 'YOUR TEAM' : /^oo:/.test(teamPick) ? `PICK A TEAM: ${ovLabel(teamPick.slice(3))}` : 'SWAP', W / 2, 40);
+  uiTitle(teamPick === 'fav' ? 'Choose Your Favorite Team' : teamPick === 'roster' ? 'VIEW A ROSTER' : teamPick === 'front' ? 'VIEW A FRONT OFFICE' : teamPick === 'records' ? 'A FRANCHISE RECORD BOOK' : teamPick === 'tradeTeam' ? 'SHOW ONE TEAM' : teamPick === 'tradePartner' ? 'TRADE WITH' : teamPick === 'online' ? 'YOUR TEAM' : /^oo:/.test(teamPick) ? `PICK A TEAM: ${ovLabel(teamPick.slice(3))}` : 'SWAP', W / 2, 40, 34);
   for (const [conf, b] of Object.entries(PICK_TABS)) pickTabDraw(b, conf);
   exgTabsDraw();   // (a scrimmage side: ALL-STARS / CUSTOM tabs beside AFC / NFC)
   if (exgTab()) exgListDraw();
@@ -5253,7 +5260,7 @@ function drawInjuryCall() {
   ctx.fillStyle = 'rgba(0,0,0,0.45)'; ctx.fillRect(-PAD, TOP_BAR, W + 2 * PAD, H - TOP_BAR - FIELD_BOT);
   resPanel(W / 2 - 340, 210, 680, 320, [['INJURY TIMEOUT', null]], RES.bright);
   ctx.textAlign = 'center'; ctx.textBaseline = 'middle';
-  ctx.fillStyle = RES.line; ctx.font = 'bold 32px monospace'; ctx.fillText(`${s.name}  ${s.tag}`, W / 2, 262);
+  ctx.fillStyle = RES.line; uiTitle(`${s.name}  ${s.tag}`, W / 2, 262, 32);
   ctx.fillStyle = sevColor(s.inj); ctx.font = 'bold 26px monospace';
   ctx.fillText(re ? `REINJURED: now ${sevName(s.inj)}` : `${sevName(s.inj)} INJURY`, W / 2, 302);
   if (injuryCall.why) { ctx.fillStyle = RES.line; ctx.font = 'bold 15px monospace'; ctx.fillText(`CAUSE: ${injuryCall.why}`, W / 2, 328); }   // (what made it likelier)
@@ -7157,7 +7164,7 @@ function drawSlots() {
   paperBg();
   ctx.fillStyle = RES.line; ctx.font = 'bold 50px monospace'; ctx.textAlign = 'center'; ctx.textBaseline = 'middle';
   const title = U.mode === 'save' ? 'SAVE GAME' : U.mode === 'load' ? 'LOAD GAME' : U.mode === 'career' ? 'CAREER' : 'FRANCHISE';
-  ctx.fillText(title, W / 2, 50);
+  uiTitle(title, W / 2, 50, 50);
   U.scroll = wheelShow('slot', U.scroll, slotMax());
   placeSlotBtns();
   ctx.save(); ctx.beginPath(); ctx.rect(SLOT_VIEW.x - 10, SLOT_VIEW.y - 6, SLOT_VIEW.w + 120, slotViewH + 18); ctx.clip();
@@ -7437,7 +7444,7 @@ function drawCoachEd() {
   if (!pic) {
     resPanel(60, 110, 400, 500, [['PREVIEW', null]], RES.bright);
     drawAvatar(pf, 260, 300, 150, { shirt: '#2a62b0' });
-    ctx.fillStyle = RES.line; ctx.font = 'bold 30px monospace'; ctx.fillText([career.first, career.last].filter(Boolean).join(' ') || 'Coach', 260, 490);
+    ctx.fillStyle = RES.line; uiTitle([career.first, career.last].filter(Boolean).join(' ') || 'Coach', 260, 490, 30);
     ctx.fillStyle = RES.dim; ctx.font = 'bold 20px monospace'; ctx.fillText(coachRoleName(), 260, 526);
   }
   resPanel(500, 110, 740, 500, [], RES.bright);

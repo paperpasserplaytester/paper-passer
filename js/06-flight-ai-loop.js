@@ -112,6 +112,7 @@ function updateFlight(dt) {
   if (state !== 'flight') return;
   flagFlight(remaining);   // (interference both ways, a late hit on the QB)
   if (ud && ud.userJump && ud.userJump.won && !ud.userJump.done) return;   // (your won pick is on its way into his hands: nobody else plays the ball meanwhile)
+  dbGoPick(remaining);   // (a ball the target won't get to: its cover man goes for it, 05)
   catchEarly(remaining);
   if (catchWin()) return;
 
@@ -309,7 +310,7 @@ function updateFlight(dt) {
       const contested = goUp && back7.some(d => !d.action && Math.hypot(d.x - bx, d.y - by) <= CPU_JUMP.contest);
       const close = Math.hypot(w.x + handX + w.vx * Math.min(tSpot, 2 * look) - bx, w.y + w.vy * Math.min(tSpot, 2 * look) - by) <= (jumpMode ? R * (oneHand ? 1.6 : 1.4) : goUp ? R * CPU_JUMP.reach + (plan === 'jumpOne' ? ONE_HAND_REACH : 0) : R);
       // (a W pressed early is held until the ball is a leap away from its high point: he peaks with it, not long before it comes down at his legs)
-      if ((close && bz <= JUMP_REACH && tSpot <= look + (jumpMode ? 0.12 : 0.06) && (jumpMode || bz > (cpuJump && !contested ? CPU_STRIDE.z : STRIDE_HEIGHT) || contested)) || (jumpMode && remaining <= look)) {   // (W called: he always goes up, whatever the ball's height)   // (an automatic leap waits until the ball is a leap away from the spot he'll take it at)
+      if ((close && bz <= JUMP_REACH && tSpot <= look + (jumpMode ? 0.12 : 0.06) && (jumpMode || bz > (cpuJump && !contested ? CPU_STRIDE.z : STRIDE_HEIGHT) || (contested && bz > CONTEST_LEAP.z * S))) || (jumpMode && remaining <= look)) {   // (a contested ball at his chest or lower is caught on his feet: a leap only for one over his standing reach)   // (W called: he always goes up, whatever the ball's height)   // (an automatic leap waits until the ball is a leap away from the spot he'll take it at)
         // ball leading him: launch forward and reach out; ball short/at him: turn back to it and go straight up
         const spd = Math.hypot(w.vx, w.vy) || 1;
         const ahead = ((ball.tx - w.x) * w.vx + (ball.ty - w.y) * w.vy) / spd;
@@ -317,7 +318,7 @@ function updateFlight(dt) {
         w.action = 'jump';
         if (goUp && plan === 'jumpOne') { w.catchMode = 'jumpOne'; w.hand = bestHand(); }   // (the plan's leaping one-hander: read as one from the next frame)
         const agiK = Math.max(0.75, Math.min(1.3, rm(w, 'agi', 0.3)));   // (change of direction: a quicker man gets off the ground faster and turns toward the ball sooner)
-        w.act = { t: 0, dur: JUMP_TIME * JUMP_SLOW / agiK, h: Math.max(14 * S, bz - 20 * S) * (style === 'turn' ? 1.15 : 0.95), checked: false, style, catchP: spot.p, over: overJumpOK(w, style) };   // (catchP: where on its path he's taking it; the grab is checked when it gets there)
+        w.act = { t: 0, dur: JUMP_TIME * JUMP_SLOW / agiK, h: Math.max((jumpMode ? 14 : CONTEST_LEAP.minH) * S, bz - 20 * S) * (style === 'turn' ? 1.15 : 0.95), checked: false, style, catchP: spot.p, over: overJumpOK(w, style) };   // (catchP: where on its path he's taking it; the grab is checked when it gets there)
         if (style === 'turn') w.face = Math.sign(ball.fx - w.x) || -1;
         {  // he goes up toward the ball (to where it'll be at the top of his leap), not straight up on the spot
           const gx = bx - handX - w.x, gy = by - w.y, gd = Math.hypot(gx, gy);
@@ -899,7 +900,7 @@ const looseCanRun = p => !ball.blocked && !ball.returnFumble && !kickoffPlay && 
 const looseTouch = (h, players) => players.some(o => o.team !== h.team && dist(o, h) < LOOSE_DIVE.touch * YD);
 // a diver reached it: one arm sweeps it in from where it lay (the dive catch's one-handed pull-in, no extra arm)
 function looseGrab(p, players) {
-  p.catchFrom = { x: ball.x, y: ball.y, z: ball.z, t: clock };
+  catchFromSet(p);
   p.hasBall = true; p.diveCaught = clock; p.oneHanded = true;
   ball.vx = ball.vy = ball.vz = 0;
   if (!looseCanRun(p) || looseTouch(p, players)) return fallOnBall(p, true);   // (touched on the turf: down right there)
@@ -1039,7 +1040,7 @@ function puntBlkEnd(d, fall) {
 // (risen = he fell on it untouched and got up with it: no scoop look, he already has it tucked)
 function scoop(p, risen = false) {
   if (!risen) {   // bent low on the run, both hands sweep it up off the turf (CATCH_ST.scoop + the ball gliding up into them); his momentum carries on
-    p.catchFrom = { x: ball.x, y: ball.y, z: ball.z, t: clock };
+    catchFromSet(p);
     p.catchFx = { style: 'scoop', t: clock };
     p.oneHanded = false; p.diveCaught = 0;
   }
@@ -2563,7 +2564,7 @@ function qbpEscape(r) {   // a free rusher on him: the move by the rusher's angl
   let h = qbpHash(runPid * 31 + P.escN++) * (wS + wJ + wC + wT);
   if ((h -= wS) < 0) pocketAction('KeyR');   // (in his face: spin out)
   else if ((h -= wJ) < 0) pocketAction(ay > 0 ? 'KeyW' : 'KeyS');   // (from inside: slide away)
-  else if ((h -= wC) < 0) { P.sx = Math.min(Math.max(P.xF, qb.x), qb.x + 1.5 * YD); P.sy = qb.y + Math.sign(P.ym - qb.y) * YD; P.at = clock; P.nx = 'climb'; }   // (off the edge: climb under him)
+  else if ((h -= wC) < 0) { P.sx = Math.min(Math.max(P.xF, qb.x), qb.x + 1.5 * YD); P.sy = qb.y + Math.sign(P.ym - qb.y) * YD; P.at = clock; P.nx = 'climb'; if (!qb.action) qbLookPick(qb, 'climb', null); }   // (off the edge: climb under him; the step-up look)
   else ai.stiffUntil = clock + 0.7;   // (a strong QB: the stiff arm)
 }
 function qbpRush(heat) {   // a poor QB looks at the rush while he is moved: his progression waits (the read clock is pushed back)
@@ -3680,7 +3681,7 @@ function update(dt) {  if (dt <= 0 || FT.ask) return;   // (field tutorial: the 
   } else if (state === 'done') {
     for (const p of allPlayers()) settle(p, dt);
     if (ut) ut = perfMark('u.settle', ut);
-    celebTick();   // (celebrations: looks only, see 07-drawing)
+    celebTick(dt);   // (celebrations: looks only, see 07-drawing)
     if (ut) ut = perfMark('u.celeb', ut);
   } else {
     for (const p of allPlayers()) idle(p, dt);
@@ -3795,7 +3796,7 @@ function update(dt) {  if (dt <= 0 || FT.ask) return;   // (field tutorial: the 
       } else if (a === 'dive') {   // laid out: the ball starts at the outstretched fingertips (as on a two-handed dive) and is drawn in along the dive, not up by a standing player's head
         const h = diveHands(holder, figReach(holder, (22 - 17 * k) * S));
         ball.x = h.x; ball.y = h.y; ball.z = holder.z + figX(holder, (2 + 3 * k) * S);
-      } else {
+      } else {   // (the game's spot, which the tackle spot reads: drawBall's glide puts it on the glove bringIn draws, bringHand)
         ball.x = holder.x + figX(holder, (10 - 6 * k) * S) * holder.face; ball.y = holder.y; ball.z = holder.z + figZ(holder, (18 - 11 * k) * S);
       }
     } else if (holder.reachGoal && goingDown) {
@@ -3824,14 +3825,14 @@ function update(dt) {  if (dt <= 0 || FT.ask) return;   // (field tutorial: the 
     } else if (a === 'toedrag') {
       ball.x = holder.x + figX(holder, 16 * S) * holder.face; ball.y = holder.y; ball.z = figZ(holder, 9 * S);
     } else {
-      const armsUp = a === 'jump' || a === 'swat' || a === 'toetap';
+      const armsUp = a === 'jump' || a === 'swat' || (a === 'toetap' && holder.act && holder.act.was === 'jump');   // (the toe tap's footwork never raises the arms: only a leap's do)
       const side = holder.stiff ? -1 : 1;        // stiff arm: ball tucked on the far side
-      ball.x = holder.x + figX(holder, 6 * S) * holder.face * side; ball.y = holder.y; ball.z = holder.z + figZ(holder, armsUp ? 24 * S : 0);
+      ball.x = holder.x + figX(holder, 6 * S) * holder.face * side; ball.y = holder.y; ball.z = holder.z + figZ(holder, (armsUp ? 24 : HELD_Z) * S);   // (in his hands at his chest, never at his feet)
     }
     // a catch or a pick: the ball travels the last bit into his hands (it never jumps from where it was in the air to his chest)
     const cf = holder.catchFrom;
     if (cf) {
-      const k = (clock - cf.t) / CATCH_GLIDE;
+      const k = (clock - cf.t) / (cf.d || CATCH_GLIDE);
       if (k >= 1 || clock < cf.t) holder.catchFrom = null;
       else { const e = k * k * (3 - 2 * k); ball.x = cf.x + (ball.x - cf.x) * e; ball.y = cf.y + (ball.y - cf.y) * e; ball.z = cf.z + (ball.z - cf.z) * e; }
     }

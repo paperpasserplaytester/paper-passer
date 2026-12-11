@@ -1830,7 +1830,7 @@ function drawChangelog(P) {
   tornPath(c); ctx.fillStyle = '#fffdf4'; ctx.fill();
   ctx.fillStyle = '#c0392b'; ctx.beginPath(); ctx.arc(W / 2, c.y + 10, 7, 0, Math.PI * 2); ctx.fill();
   ctx.fillStyle = RES.line; ctx.textAlign = 'center'; ctx.textBaseline = 'middle';
-  ctx.font = 'bold 36px monospace'; ctx.fillText(P.head || `CHANGELOG ${P.title}`, W / 2, c.y + 58, c.w - 60);
+  uiTitle(P.head || `CHANGELOG ${P.title}`, W / 2, c.y + 58, 36, undefined, { w: c.w - 60 });
   if (P.head && !dm) popHeadIco(P, W / 2, c.y + 58, Math.min(ctx.measureText(P.head).width, c.w - 60));   // (a scrolling popup's header doodle; never the changelog)
   if (dm) popDemoDraw(P);   // (the tier tag, the looping demo, the tier strip: 12's popup demos)
   else { ctx.fillStyle = RES.dim; uiText(P.max ? 'SCROLL FOR MORE  -  ESC CLOSES' : 'ESC CLOSES', W / 2, c.y + 100, 600, 26, 15, 1); }

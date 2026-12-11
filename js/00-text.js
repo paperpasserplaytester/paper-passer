@@ -1100,7 +1100,51 @@ const DRAFT_SCHOOLS = ['BAYOU STATE', 'GREAT LAKES TECH', 'NORTH PRAIRIE', 'COAS
   'CEDAR FALLS STATE', 'GULF SHORE', 'HIGH PLAINS', 'MILL CREEK', 'CANYON STATE', 'LAKESHORE', 'EAST TIMBER', 'COPPER MOUNTAIN', 'RIVERBEND', 'STONE HARBOR', 'BLUE MESA', 'WEST DELTA', 'GRANITE STATE TECH',
   'MAGNOLIA', 'SILVER LAKE', 'FORT ASH', 'PALMETTO BAY', 'BIG SKY NORTH', 'CAPITAL CITY', 'THREE RIVERS', 'SAGEBRUSH', 'MAPLE GROVE', 'SOUTH RIDGE', 'TIDEWATER', 'ELK RAPIDS', 'SUNCOAST', 'BLACK HILLS TECH', 'WINDWARD'];
 const CHANGELOG = [
+  { v: "v0.97", secs: [
+    ["REAL FOOTBALL HELMETS", [
+      "Every helmet redrawn from the side and the front: a jaw flap, a wide face opening and thin bars that stop at the chin. No more lacrosse cages.",
+      "Each shell has its own outline: the pointed flap of FLEX, the hard panels of VENT, the big round PLATE and the old school BUCKET with its round ear hole and rubber bumper.",
+      "Masks look like their names from far away: two bars, a wire, a cage, a lineman's bull cage, a single kicker bar. Every one has a chin strap.",
+      "Visors are one straight shield across the eyes, never sunglasses.",
+    ]],
+    ["ONE BALL, CLEANER CATCHES AND FALLS", [
+      "Only one football is ever on screen: a catch or a pick shows the real ball flying into his gloves before his hands take it.",
+      "A held ball always sits in his hands, never down by his feet. The ball no longer blinks out as the quarterback takes the snap.",
+      "Sideline catches: no more leaping for a chest-high ball, the toe tap only follows a real leap, the arms stay with the catch and his eyes stay on the ball.",
+      "Leaping catches get the blue glove even when he lands a moment before the catch counts.",
+      "Quarterbacks have their own pocket moves: the step-up duck, side slide, spin out, shrug, pump fake, hesitation, escape hops, duck under and a high stiff arm with the ball held away.",
+      "Fumbles fall like a rag doll: an arm flung after the ball, limbs splayed, a crumple or a scramble after it. Every fall has a real pose now.",
+      "No more flips for no reason: small hops never count as air hits, and most air hits are a quarter turn, a sideways tumble, legs up or a fold at the waist.",
+    ]],
+    ["DBS GO FOR THE PICK", [
+      "A pass nobody on offense can reach: the nearest defensive back with his eyes on the ball attacks its path and meets it running.",
+      "No more stopping on the spot to tip it: his hands come up late as catching hands. Pick odds are unchanged.",
+    ]],
+    ["THE CROWD RISES WITH THE PLAY", [
+      "A catch in open field, a broken tackle into space, a breakaway, a return through the first wave or your QB slipping a sure sack gets the crowd up right then, not only at the touchdown.",
+      "A home breakaway lifts the whole stadium until the whistle. The road team's still gets the nervous murmur.",
+      "Louder pops at the peak of big plays: one-handers, big hits, moves that drop a man. Touchdowns and picks stay loudest.",
+    ]],
+    ["RUNNING BACK READS", [
+      "Career: a back taking the pitch on PIN & PULL now reads the blocks and takes the open side, teammates included.",
+      "A direction key held from before the pitch no longer steers the back off the play.",
+    ]],
+  ] },
   { v: "v0.96", secs: [
+    ["CELEBRATIONS PLAY TO THEIR TARGET", [
+      "The step-over finally shows: over a man still on the turf after a missed tackle, a stiff arm, a first down or a big catch.",
+      "He walks in from the side and steps right across the middle of the man lying there, who stays exactly as he fell.",
+      "Camera, goal post and downed-man moves turn toward what they play to: sideways, toward us, or turned away up to the top sideline.",
+      "First-down signals face down the field: chest turned, the point thrown at the chains.",
+      "Running to a celebration uses the real running animation from plays.",
+      "20 new handshakes with elbows, forearms and fingers, each with a few endings so a pair rarely repeats one.",
+      "Career: a TAUNTS shelf with taunts for your position, and a TD PASS shelf for quarterbacks. New handshakes on HANDSHAKES.",
+      "Career: the orange run arrow no longer shows on a called pass."]],
+    ["TITLES THAT FIT", [
+      "Big titles and headlines never run into logos, buttons or the coin box again: they shrink to fit instead of squashing.",
+      "The result screen's headline sits between the two logos, and a long one like COMMANDERS FALL TO BUCCANEERS 38-35 goes onto two lines.",
+      "Page titles, popup titles, player and team names on cards all fit the same way.",
+    ]],
     ["NEW HELMETS AND GEAR", [
       "Helmets are drawn as real helmets now: a shaped shell, a face opening, a mask on clips that stands out past the chin.",
       "Six shells and six masks. Linemen wear cages, quarterbacks and receivers open masks, kickers a single bar.",

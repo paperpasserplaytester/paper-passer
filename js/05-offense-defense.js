@@ -952,6 +952,46 @@ function btInPath(p, R, maxZ) {
   }
   return false;
 }
+// a stray ball's cover man (DB_TRACK): the earliest spot on the pass's way down (ball under chest x his reach) he can be at when it is, into DBM (false = none)
+const DBM = { x: 0, y: 0, t: 0 }, DBG = { pid: -1, b: null, who: null };
+function dbMeet(d) {
+  const T = DB_TRACK, top = d.top || 6 * YD, mz = (d.reachZ || 30 * S) * T.chest;
+  for (let i = 1; i <= 24; i++) {
+    const q = ball.p + (1 - ball.p) * i / 24;
+    if (q < T.from || Math.sin(Math.PI * q) * ball.h + (ball.z0 || 0) * (1 - q) > mz) continue;
+    const x = ball.fx + (ball.tx - ball.fx) * q, y = ball.fy + (ball.ty - ball.fy) * q, t = (q - ball.p) * ball.T;
+    if (btTime(d, x, y, top) <= t) { DBM.x = x; DBM.y = y; DBM.t = t; return true; }
+  }
+  return false;
+}
+// once a throw (from DB_TRACK.at s out): the target won't get there and no catcher is near where it comes down = the back-seven man who meets it soonest
+// goes for it (DBG.who). No random numbers: the catch itself rolls in updateFlight as before
+function dbGoPick(rem) {
+  const G = DBG; if ((G.pid === runPid && G.b === ball) || rem > DB_TRACK.at || rem <= 0.05 || !tgt || tgt.isPasser || tgt.hasBall || ball.bob || !dfxLive()) return;
+  const cs = catchers();   // (any catcher who can still get to where it comes down, by his own momentum: not a stray ball)
+  for (let i = 0; i < cs.length; i++) { const r = cs[i]; if (!r.isPasser && btTime(r, ball.tx, ball.ty, r.top || WR_TOP) - catchRadius(r) * DB_TRACK.near / Math.max(YD, r.top || WR_TOP) <= rem + DB_TRACK.slack) return; }
+  G.pid = runPid; G.b = ball; G.who = null;
+  let bt = Infinity;
+  for (let i = 0; i < back7.length; i++) {
+    const d = back7[i];
+    if (d.action || grounded(d) || udCtl(d) || pushedOff(d) || d.blitz || !dbMeet(d)) continue;
+    const t = btTime(d, DBM.x, DBM.y, d.top || 6 * YD);
+    if (t < bt) { bt = t; G.who = d; }
+  }
+}
+// defendBall: the stray ball's man attacks its path, eyes on it, through the meet spot; catching hands only at the end (true = moved)
+function dbGoMove(d, dt) {
+  const G = DBG; if (G.pid !== runPid || G.b !== ball || G.who !== d || !ball.inAir || state !== 'flight') return false;
+  const px = d.x, py = d.y, rem = (1 - ball.p) * ball.T;
+  let mx = ball.tx, my = ball.ty; if (dbMeet(d)) { mx = DBM.x; my = DBM.y; }
+  const ux = mx - d.x, uy = my - d.y, ul = Math.hypot(ux, uy);
+  const ax = ul > 0.2 * YD ? mx + ux / ul * DB_TRACK.thru * YD : ball.x, ay = ul > 0.2 * YD ? my + uy / ul * DB_TRACK.thru * YD : ball.y;
+  steer(d, ax, ay, d.top, d.accel, dt); clampField(d); setVelocity(d, px, py, dt);
+  d.eyes = 'ball'; d.face = Math.sign(ball.x - d.x) || d.face;
+  d.tipArms = false; d.tipK = 0; d.engaged = false; d.fightOn = null;
+  d.reach = rem < DB_TRACK.hands;
+  return true;
+}
 function ballOrSpot(p, x, y) {
   // (at the spot he waits on it; only a ball nearly on him (within 3 yd) draws him a step to meet it. Stepping toward a far-off ball took him
   //  off the spot, then back onto it, every frame: the jitter on the sideline when the throw sails out of bounds)
@@ -1141,6 +1181,16 @@ function updateReceiver(r, dt) {
   if (r.catchStyle === 'overBasket') r.overShoulder = false;   // drawn as its own (low, in-tight) catch
 }
 
+// the direction keys that steer a carrier: never the human's keys for a computer-run back on the human's side (a Career teammate), and after a pitch only
+// keys pressed since he caught it (carKeyNote: held then = ignored until let go). The computer's own keys (aiOff) steer as they are
+const CAR_KEYS = ['KeyW', 'KeyS', 'ArrowUp', 'ArrowDown', 'ArrowLeft', 'ArrowRight', 'KeyD'];
+function carKeyNote(c) { let m = 0; for (let i = 0; i < CAR_KEYS.length; i++) if (keys[CAR_KEYS[i]]) m |= 1 << i; c.carK0 = m; c.carKP = runPid; }
+function carKey(c, k) {
+  if (aiOff()) return !!keys[k];
+  const b = 1 << CAR_KEYS.indexOf(k), own = c.carKP === runPid;
+  if (!keys[k]) { if (own) c.carK0 &= ~b; return false; }
+  return !cpuRun(c) && !(own && (c.carK0 & b));
+}
 function updateCarrier(c, top, dt) {
   if (!(ANN_S.pl.race && ANN_S.pl.last)) annRunTick(c);   // (the announcers' live calls: reads only)
   // run play: the back hasn't got it yet; he takes the handoff at the mesh or catches the pitch
@@ -1212,9 +1262,9 @@ function updateCarrier(c, top, dt) {
   if (c.speed > cap) c.speed = Math.max(cap, c.speed - RUN_ACCEL * 2 * dt);
   // carrying the ball: he runs downfield by default (left arrow / J too); D backs up; A is sprint, not a direction
   const kD = keys.KeyD && !ignoreD;   // (a D pressed for a one-hander in the air isn't "back up" once he has the ball)
-  let d = dirFrom(keys.KeyW || keys.ArrowUp, keys.KeyS || keys.ArrowDown, keys.ArrowLeft, kD || keys.ArrowRight);
+  let d = dirFrom(carKey(c, 'KeyW') || carKey(c, 'ArrowUp'), carKey(c, 'KeyS') || carKey(c, 'ArrowDown'), carKey(c, 'ArrowLeft'), (kD && carKey(c, 'KeyD')) || carKey(c, 'ArrowRight'));
   // on a designed run he follows his lane until you take over the steering
-  if (d || (c.sprint && !aiOff() && clock - runStart > 0)) c.lane = null;   // (sprinting takes the lane off too: he heads straight upfield instead of finishing the sideways art)
+  if (d || (c.sprint && !aiOff() && !cpuRun(c) && clock - runStart > 0)) c.lane = null;   // (sprinting takes the lane off too: he heads straight upfield instead of finishing the sideways art)
   else if (c.lane && c.lane[c.laneLeg]) {
     const [wx, wy] = c.lane[c.laneLeg], dx = wx - c.x, dy = wy - c.y, dd = Math.hypot(dx, dy) || 1;
     if (dd < 0.7 * YD) c.laneLeg++;
@@ -1424,7 +1474,7 @@ function meshTook(c) {
   const X = meshSt && meshSt.plan ? meshSt.plan.X : null;
   c.pk = 0; c.exSet = false; c.pitchK = 0;
   c.wrapUntil = clock + (X && X.rb === 'lowTake' ? RUN_MESH.low : RUN_MESH.wrap);
-  c.catchFrom = { x: ball.x, y: ball.y, z: ball.z, t: clock };
+  catchFromSet(c);
   if (!ball.pitch) { qb.exGive = clock; qb.exRide = X && X.Q && X.Q.ride ? clock + X.Q.ride : 0; }
   wxBobbleNote(c, false);   // (thunderstorm: a wet handoff now and then)
 }
@@ -1487,7 +1537,7 @@ function updateMesh(c, dt, top) {
     }
     if (k >= 1) {
       c.noCutUntil = clock + 0.6; c.joyA = undefined;
-      if (keys.KeyW || keys.KeyS || (keys.KeyA && !aiOff()) || keys.ArrowUp || keys.ArrowDown || keys.ArrowLeft || keys.ArrowRight) c.lane = null;   // (a key held at the catch takes a swing / outside run off the play art, straight upfield)
+      carKeyNote(c);   // (a key held from before the pitch doesn't steer him: only a press after the catch takes him off the play art)
       catchSfx();
       c.awaiting = false; c.hasBall = true; c.speed = st.v;   // (the speed he is running at: caught in stride)
       meshTook(c); c.wrapUntil = clock + PITCH.hold;   // (a two-hand catch at his chest, pulled in, then tucked to the outside arm)
@@ -2028,12 +2078,11 @@ function rbpPinRead(c) {
   const pp = rbp.pp;
   if (!pp || pp.read || c !== rb || !c.hasBall || c.awaiting) return;
   const R = rbp.R, s = R.s, P = R.P, F = RBP.pin, p1 = pp.p1, a1 = p1 && p1.rbp, t1 = a1 && a1.t;
-  if (!c.lane || !c.lane[c.laneLeg]) { pp.read = 'off'; return; }   // (off the play art: you're steering, or it's run out)
+  if (!c.lane || !c.lane[c.laneLeg]) { pp.read = 'off'; return; }   // (off the play art: you're steering, or it's run out. Every back still on it reads: computer backs, Career teammates, yours until you steer)
   const lost = !!R.SDE && !R.SDE.action && R.SDE.shed && !R.SDE.sealed && P(R.SDE) > P(c) - 3 * YD;
   const back = [...dl, ...back7].some(d => !d.action && !d.engaged && !(d.blockers && d.blockers.length) && d.x < los - 0.5 * YL && P(d) > P(c) && dist(d, c) < 4 * YD);
   const near = (!!t1 && dist(c, t1) < F.read * YD) || (!!a1 && !!a1.mode && dist(c, p1) < (F.read + 1) * YD) || c.x > los - 1.3 * YL;
   if (!near && !lost && !back) return;
-  if (!aiOff()) { if (near) pp.read = 'user'; return; }
   let call = lost || back ? 'bend' : a1 && a1.mode ? (a1.mode === 'log' ? 'bounce' : 'bang') : t1 && P(t1) < pp.aim - F.sq * YD ? 'bounce' : 'bang';
   if (call === 'bend' && P(c) < pp.ty) { if (!near) return; call = 'bang'; }   // (no cutback before the tackle's spot)
   pp.read = call;
@@ -3253,17 +3302,20 @@ function pocketAction(code, jab) {
   if (p.action) return;
   if (jab && (code === 'KeyW' || code === 'KeyS') && !(p.jukeReady > clock)) {   // jab juke in the pocket (no forward carry, the pocket juke's shorter step)
     p.action = 'juke'; jabStart(p, code === 'KeyW' ? -1 : 1, 1, 1, 1.4 / 1.6); p.act.vx = 0;
+    if (p === qb) qbLookPick(p, 'jab', p.act);   // (looks only: the QB's own pocket looks)
     p.jukeReady = clock + JUKE_COOLDOWN * JAB.coolK * moveCoolK(p); return;
   }
   if (code === 'KeyR' && !(p.spinReady > clock)) {
     p.action = 'spin';
     p.act = { t: 0, dur: 0.45, vx: p.vx * 0.5, vy: p.vy * 0.5 };
     p.spinT = clock; p.spinReady = clock + SPIN_COOLDOWN * moveCoolK(p);
+    if (p === qb) qbLookPick(p, 'spin', p.act);
   } else if ((code === 'KeyW' || code === 'KeyS') && !(p.jukeReady > clock)) {
     const side = code === 'KeyW' ? -1 : 1;
     p.action = 'juke';
     p.act = { t: 0, dur: 0.3, vx: 0, vy: side * 1.4 * YD / 0.3 };
     p.jukeT = clock; p.jukeReady = clock + JUKE_COOLDOWN * moveCoolK(p);
+    if (p === qb) qbLookPick(p, 'juke', p.act);
   }
 }
 
@@ -4657,6 +4709,7 @@ function defendBall(d, dt) {
   const react = (deepShot ? Math.min(d.react, DEEP_BALL.react) : d.zone.deep && ball.tx > los + 15 * YL ? Math.min(d.react, 0.15) : d.react) * btReadK(d) * abilReactK(d);   // (abilities: Click and Close, Zone Eyes, Ball Eyes, Robber, Jump the Route; Tunnel Vision QB = later) (ball skills: a good one finds it sooner)
   if (ball.age <= react * qeReact(d) * cpuDK(d, 'dbReact')) return zoneDefend(d, dt);   // (CPU DB REACTION)   // (QB_EYES: thrown where he read it = a beat sooner, away from it = a beat later)
   if (deepShot) d.eyes = 'ball';
+  if (dbGoMove(d, dt)) return;   // (a stray ball, his eyes on it: he goes to meet it, DB_TRACK)
   const px = d.x, py = d.y;
   // beaten: the receiver will get there first, so play through him and go up to bat it away
   const remaining = (1 - ball.p) * ball.T;

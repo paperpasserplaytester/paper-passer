@@ -986,8 +986,8 @@ function catchBall(text, kind = 'normal') {
     catchAnim(kind, tgt.catchMode === 'secure');
     tgt.catchMode = null;
     tgt.claspUntil = clock + CLASP_TIME;
-    tgt.catchFrom = { x: ball.x, y: ball.y, z: ball.z, t: clock };
-    if (tgt.action !== 'dive' && edgeClose(tgt)) toeDown(tgt, tgt.toe ? tgt.toe === 'tap' : tgt.action === 'jump' || ball.z > 16 * S);
+    catchFromSet(tgt);
+    if (tgt.action !== 'dive' && edgeClose(tgt)) toeDown(tgt, tgt.toe ? tgt.toe === 'tap' : tgt.action === 'jump');   // (the tap only out of a real leap: on his feet = the drag)
     tgt.hasBall = true; ball.inAir = ball.loose = ball.live = false;   // (in his hands, not bouncing away: stats only count playCatcher, never set here)
     popup(tgt, 'OUT OF BOUNDS', '#ff6b6b');
     stopClock = true;
@@ -1009,7 +1009,7 @@ function catchBall(text, kind = 'normal') {
   tgt.oneHanded = /one/i.test(kind); tgt.ctT = clock; tgt.ctPid = runPid;   // (pulled in with one hand: drawn in bringIn)
   tgt.catchMode = null;
   tgt.claspUntil = clock + CLASP_TIME;   // hands clamped on it out front for a beat before he tucks it
-  tgt.catchFrom = { x: ball.x, y: ball.y, z: ball.z, t: clock };   // (the ball glides into his hands from where it was)
+  catchFromSet(tgt);   // (the ball glides into his hands from where it was)
   const spec = catchAnim(kind, secure), specText = CATCH_TEXT[spec];   // the catch animation (spectacular ones are called out)
   const specIco = spec === 'longPylon' ? false : catchIco(kind, spec);   // (the pylon flight gets no callout over his head)
   if (tut && (/one/i.test(kind) || /one/i.test(spec || ''))) tutEvent('onehand');   // (a spectacular one-hander is still a one-handed catch)
@@ -1018,12 +1018,12 @@ function catchBall(text, kind = 'normal') {
     popup(tgt, specText || 'CAUGHT', '#ff9f1c', undefined, !specText, false, specIco);
     tgt.hasBall = true; ball.inAir = ball.loose = ball.live = false;
     // a catch for the score at the side or back of the end zone: he gets his feet down first
-    if (tgt.action !== 'dive' && edgeClose(tgt)) toeDown(tgt, tgt.toe ? tgt.toe === 'tap' : !secure && (tgt.action === 'jump' || ball.z > 16 * S));
+    if (tgt.action !== 'dive' && edgeClose(tgt)) toeDown(tgt, tgt.toe ? tgt.toe === 'tap' : !secure && tgt.action === 'jump');
     return touchdown();
   }
   if (tgt.action !== 'dive' && toSideline(tgt) <= SIDELINE_ZONE) {
     // sideline catch: he gets both feet down (he was in bounds where he caught it and where he lands: checked above)
-    const tap = tgt.toe ? tgt.toe === 'tap' : !secure && (tgt.action === 'jump' || ball.z > 16 * S);   // (the hop only when he went up for it: a ball at his chest is a drag)
+    const tap = tgt.toe ? tgt.toe === 'tap' : !secure && tgt.action === 'jump';   // (the hop only when he landed out of a real leap: a ball caught on his feet is a drag, the ball pulled to his chest)
     toeDown(tgt, tap);
     popup(tgt, specText || 'CAUGHT', '#ff9f1c', undefined, !specText, false, specIco);
     tgt.hasBall = true;
@@ -1107,6 +1107,27 @@ const dbSkill = d => Math.max(0.7, 1 + DB_SKILL.ctc * rz(d, 'ctc') + (xfLit(d) ?
 function catchTuckK(p, c = clock) {
   if (p.ctT == null || (p.ctPid !== runPid && !(rec && rec.replaying))) return 1;   // (a taped man: his catch clock is on the tape's own clock)
   return smooth01((c - p.ctT - CATCH_TUCK.wait) / (CATCH_TUCK.dur * (p.oneHanded ? CATCH_TUCK.one : 1)));
+}
+// a catch / pick / handoff / fielded kick: the ball glides from where it was into his hands (updateBall) over d s, longer for a ball further off (CATCH_GLIDE_V);
+// cgT / ctG / cgPid = when and how long (taped), read by glideOn: while it runs the world ball is drawn flying in and his hands hold none (ballOwner)
+function catchFromSet(p) {
+  const d = Math.hypot(ball.x - p.x, ball.y - p.y, ball.z - (p.z || 0) - figZ(p, 10 * S)) / YD;
+  p.catchFrom = { x: ball.x, y: ball.y, z: ball.z, t: clock, d: Math.min(CATCH_GLIDE_MAX, Math.max(CATCH_GLIDE, d / CATCH_GLIDE_V)) };
+  p.cgT = clock; p.ctG = p.catchFrom.d; p.cgPid = runPid;
+}
+// is the catch glide on him running (live, or on the tape's clock in a replay)?
+function glideOn(p) {
+  if (!p || p.cgT == null) return false;
+  const rp = !!(rec && rec.replaying), now = rp ? rec.rt : clock;
+  return (rp || p.cgPid === runPid) && now >= p.cgT && now - p.cgT < (p.ctG || 0);
+}
+// the glove a catch made in the air is pulled in with (sprite units: x toward his facing, y up = -): out at full reach toward the ball's side (k 0), in to the
+// chest (k 1). bringIn draws his hand there and updateBall holds the ball there: one spot
+const BRING_H = { x: 0, y: 0 };
+function bringHand(p, k) {
+  const toward = (p.hand || 1) * p.face, a = p.action === 'dive' ? -Math.PI / 2 + toward * 0.25 : -Math.PI / 2 + (toward > 0 ? 0.55 : -0.55);
+  BRING_H.x = (1 - k) * Math.cos(a) * 17 + k * 5; BRING_H.y = -10.5 + (1 - k) * Math.sin(a) * 17 + k * 3.5; BRING_H.a = a;
+  return BRING_H;
 }
 function popLoose(by, text, up, spread) {
   if (tut && by && by === ud && aiOff() && /Tipped|Batted|pick/.test(text) && state === 'flight') {   // (tutorial: your defender's hands on it = a pick, never a tip; carried into his hands like any won pick)
@@ -1317,8 +1338,8 @@ function intercept(d, diving = false) {
     return;
   }
   if (patMode === null && (!feetInBounds(d) || !feetInBounds(landingSpot(d))) && !awrFeetIn(d)) {   // (the receivers' own feet-in test, catchBall: caught out of bounds = incomplete, no turnover / pick stat / pick celebration; the sideline official sells it via refEnd's inc + sell)
-    catchSfx(); d.catchFrom = { x: ball.x, y: ball.y, z: ball.z, t: clock };
-    if (d.action !== 'dive' && edgeClose(d)) toeDown(d, d.action === 'jump' || ball.z > 16 * S);
+    catchSfx(); catchFromSet(d);
+    if (d.action !== 'dive' && edgeClose(d)) toeDown(d, d.action === 'jump');
     ball.inAir = ball.loose = ball.live = false; ball.x = d.x; ball.y = d.y;
     popup(d, 'OUT OF BOUNDS', '#7dff8a'); stopClock = true;
     return endPlay('Caught out of bounds by the defense  -  incomplete', los);
@@ -1326,7 +1347,7 @@ function intercept(d, diving = false) {
   if (d.team === 'def' && xfOn(thrower(), 'whiteOut')) { xfEvent(thrower().src, 'int'); return popLoose(d, 'Dropped the pick!', 0); }   // (White-Out: his next would-be pick is dropped, then the star goes off)
   d.pickSafe =clock + CATCH_GLIDE + 0.03; d.pickSafePid = runPid;   // (nobody can tackle him until the ball has reached his hands)
   d.hasBall = true; d.ctT = clock; d.ctPid = runPid;   // (the catch-to-tuck clock starts at the pick too)
-  d.catchFrom = { x: ball.x, y: ball.y, z: ball.z, t: clock };   // (and into a defender's hands on a pick)
+  catchFromSet(d);   // (and into a defender's hands on a pick)
   if (tut && udCtl(d)) tutEvent('dpick');
   // the catch look (catchAnim, as for a receiver: base poses, iconic one-handers / over the top of his man): a leaping pick stays a leap,
   // a standing one is a quick grab (swat + pick), a diving one finishes the dive, then he gets up and runs
@@ -1594,7 +1615,8 @@ function tackleCarrier(c, d, trip) {
   }
   const len = Math.hypot(c.vx, c.vy) || 1;
   c.stiff = null;
-  const wasAir = c.action === 'jump' || (c.z || 0) > 4 * S;   // (looks only: hit in the air, see move looks)
+  const airZ = c.z || 0, wasAir = c.action === 'jump' || c.action === 'hurdle' || airZ > AIR_HIT.z * S;   // (the air-hit look: really off the turf, never a catch hop / stumble / jump-cut top)
+  const tkAir = c.action === 'jump' || airZ > AIR_HIT.tk * S;   // (the tackle-look pick's own test: its looks give a low diver his half of the tackle, game state, so it is kept as it was)
   c.z = 0;
   // a sack (read before the hit moves him: a hit stick launches him, and can pop the ball loose): the banner goes up first, like sack()'s
   const sackHit = c === qb && !isRunPlay && !kickoffPlay && patMode !== 'kick' && markX(c) < los && feetInBounds(c);   // (a two-point try's sack counts too)
@@ -1608,16 +1630,16 @@ function tackleCarrier(c, d, trip) {
   else if (big) bigHitLaunch(c, d);
   else wrapTackle(c, d);
   if (hurdleHit && c.act) { c.act.back = true; c.act.twist = 0.5; c.act.fallTime = 0.3; }   // (flipped over, landing on his back)
-  if (wasAir && !hurdleHit && !onTurf && c.action === 'down' && c.act && !c.act.tk) c.act.airHit = mlAirHit(c);   // (looks only: flipped flat / spun round in the air)
-  if (!hurdleHit && !onTurf) tkLookPick(c, d, wasAir);   // (a tackle / fall look by the hash, no Math.random)
-  if (!onTurf && Math.random() < odds * showK) return fumble(c, big);
+  if (!hurdleHit && !onTurf) tkLookPick(c, d, tkAir);   // (a tackle / fall look by the hash, no Math.random)
+  if (wasAir && !onTurf && c.action === 'down' && c.act && !c.act.tk) airLookPick(c, d, airZ, big, hurdleHit);   // (looks only, after any air tackle look (propeller / stackDrop): a full flip only for a big hit high up / a hurdle met head on, else a milder air look)
+  if (!onTurf && Math.random() < odds * showK) { fumble(c, big); fumLookPick(c, d, false); return; }   // (looks only: the ragdoll fall of a man who lost it)
   // going for the strip: as he wraps him up he punches at the ball (QBs hold it loosest)
   if (!big && d && d.act && !d.secure && !c.guard && !xfOn(c, 'secondWind') && Math.random() < (c === qb ? STRIP.trySack : STRIP.tryRun)) {
     d.act.punch = true; punchLookPick(d, c, 'tk');   // (which punch, and the man punched shows it)
     if (Math.random() < (c.bobSec > clock ? BOBBLE.punchK : 1) * 0.7 * STRIP.fumble * (diffFor(d).punch ?? 1) * pcrPerkK(d, 'dbPunch') * defTraitK(d, "punch") * (c === qb ? STRIP.qb : c === rb ? STRIP.rb : 1) * rm(d, 'tck', 'fumble') * abilFumK(c, d, false)) {
       c.pkO = 1;
       popup(d, 'STRIPPED', '#ff6b6b');
-      return fumble(c, false, 'STRIPPED');
+      fumble(c, false, 'STRIPPED'); fumLookPick(c, d, true); return;
     }
   }
   // hit from the infield side near the sideline: he's driven over it and goes down out of bounds (clock stops)

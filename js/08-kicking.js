@@ -2475,7 +2475,7 @@ function puntFielded() {
   if (Math.random() < (hot ? PUNT.muffHot : PUNT.muff) * (fair ? 0.5 : 1) * (diffMineP(ret) ? diffX('muff') : 1 / diffX('muff'))) return puntMuff();   // (MUFFS AND BOUNCES)
   ball.tumbling = null; ball.loose = false;
   ret.hasBall = true; ret.reach = false; ret.catchStyle = null;
-  ret.catchFrom = { x: ball.x, y: ball.y, z: ball.z, t: clock };
+  catchFromSet(ret);
   P.catchX = ret.x;
   catchSfx(ret, true);   // (a returner takes it into his pads)
   if (fair) {
@@ -2508,7 +2508,7 @@ function kcuPick(d, skip = null) {
 function puntReturnStart(d) {
   const P = puntPlay; d.puntFirst = false; d.retPid = runPid;
   d.hasBall = true; d.reach = false;
-  d.catchFrom = d.catchFrom || { x: ball.x, y: ball.y, z: ball.z, t: clock };
+  if (!d.catchFrom) catchFromSet(d);
   d.speed = Math.hypot(d.svx || 0, d.svy || 0); d.laneA = 0; d.retKeys0 = null;
   ball.loose = ball.inAir = ball.live = false; ball.tumbling = null;
   P.catchX = d.x;
@@ -4432,7 +4432,7 @@ function updateKickoff(dt) {
   if (chestCatch || (p >= 1 && !outKick)) {
     // he catches it and the return is on: everyone else blocks, the coverage runs him down
     rb.hasBall = true; rb.catchStyle = null;
-    rb.catchFrom = { x: ball.x, y: ball.y, z: ball.z, t: clock };   // (the ball comes into his chest from where it was, like a pass: no snap to the tuck)
+    catchFromSet(rb);   // (the ball comes into his chest from where it was, like a pass: no snap to the tuck)
     if (!k.user) { rb.retFrom = rb.x; rb.retFromPid = runPid; }   // (your return: its yards count toward the weekly goals, endPlay)
     if (k.fair && rb.x > 0) {   // a fair catch: the play is dead where he caught it
       rb.reach = false; rb.fairSig = false; ball.z = 0; k.kicker.kickSwing = false; k.kicker.followV = 0; kickoff = null;   // (the waving arm comes down with the catch: it looked like a celebration)
@@ -5233,9 +5233,10 @@ function draw() {
   }
   // a ball lying on the turf (nobody holding it) sorts in with the players, so men in front of it can hide it
   // (a ball in someone's hands goes right on top of him, but under anyone standing in front of him)
-  const holder = allPlayers().find(p => p.hasBall) || (qb.cradle && !ball.inAir ? qb : null);   // (a QB holding it at his chest in the pocket: hasBall is false there, but the ball is in his hands and must draw over him, not behind)
+  const holder = ballHolder();   // (the ball's real owner; a QB holding it at his chest in the pocket has hasBall false but draws it, over him, not behind)
   const ballDown = !ball.tucked && ball.z < 20 * S && !holder;
-  let ballDrawn = ball.tucked || tossing() || heldInHands(holder) || handBall(holder);   // (a carrier's dive, a catch pulled in, the ball reach: drawn in his hands by drawPlayer)
+  BALL_OWN = ballOwnerNow(); BALL_OWN_ON = true;   // (the one owner of the game ball this paint)
+  let ballDrawn = tossing() || !!BALL_OWN;   // (in his hands: drawn by drawPlayer)
   const cullX = (W / 2 + PAD) / camZ() + 8 * YD;   // (players far off the sides of the screen aren't drawn: the sidelines hold a lot of bodies)
   if (defOverlayOn()) {   // the defense's ground art (zone hatch, the yellow rings) under the players: same screen maths and button clip as the top pass
     ctx.save(); ctx.setTransform(DEF_SCR); ctx.beginPath(); ctx.rect(-PAD, TOP_BAR, W + 2 * PAD, H - TOP_BAR - FIELD_BOT);
@@ -5272,6 +5273,7 @@ function draw() {
   plLod = false; plGame = false; REF_HAS.relay = false;
   if (!gpDone) gpBase();
   if (!ballDrawn) drawBall();
+  BALL_OWN_ON = false;
   if (pt) { const ap = allPlayers(), nc = ap !== drawCastAP; drawCastAP = ap; pt = perfMark(nc ? 'd.players.newCast' : 'd.players', pt); }   // (the first paint of a new line-up / cast has its own name)
   if (SL.exN) slExUpTo(1e9);
   if (SL.on) { slDrawSide(1); refDrawItems(1); }

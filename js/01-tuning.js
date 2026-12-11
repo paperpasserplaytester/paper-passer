@@ -777,7 +777,10 @@ const CROSS_BODY = 0.42;      // extra throw error (x distance) throwing back ac
 const bulletSpeed = dist => BALL_SPEED * (1.15 + 0.2 * Math.min(1, dist / (40 * YL))) * (abilOn(thrower(), 'tightSpiral') ? ABIL_FX.tightSpiral : 1);   // (Tight Spiral)
 const CATCH_RADIUS = 1.5 * YD;
 const TUT_CATCH = { radius: 1.6, timing: 2.5 };   // the tutorial's catches: a bigger catch radius, and a jump timing window this many times wider
-const CATCH_GLIDE = 0.12;   // s the ball takes to glide into the hands of whoever catches or picks it
+const CATCH_GLIDE = 0.12;   // s the ball takes (at least) to glide into the hands of whoever catches or picks it
+const TUCK_Z = 7;   // sprite units over his feet the tucked ball is drawn at (a catch gliding into the tuck ends there)
+const HELD_Z = 7;   // sprite units over his feet a held ball sits at when no carry / catch rule places it (his chest: never on the turf beside him)
+const CATCH_GLIDE_V = 12, CATCH_GLIDE_MAX = 0.24;   // a ball further off glides in at CATCH_GLIDE_V yd/s, never longer than CATCH_GLIDE_MAX s (looks only: pickSafe keeps CATCH_GLIDE)
 // Moss rip-away: on a won jump ball, chance (x catching, x strength) the DB had it first and the receiver tears it away:
 // hold s in the DB's hands, then dur s yanked into the receiver's chest
 const MOSS_RIP = { chance: 0.22, max: 0.45, hold: 0.18, dur: 0.22 };
@@ -1207,6 +1210,7 @@ const HURDLE = { stack: 0.6, userClear: 0.24,   // (minGap / maxGap 1.5 / 4.5 ->
 const CPU_JUMP = { reach: 1.45, contest: 2.6 * YD };
 const CATCH_TUCK = { wait: 0.06, dur: 0.3, one: 1.4 };   // every catch / pick: s before he starts pulling it in, s to bring it to the chest and tuck it (x one for a one-hander): catchTuckK
 const DIVE_TUCK = { in: 18 };   // a diving catch: s after the catch before he pulls it in, s to bring it to his chest, sprite units the hands come in
+const CONTEST_LEAP = { z: 44, minH: 4 };   // the computer's receiver leaps for a contested ball only when it is over z (sprite units * S: his standing reach), sized to its height (minH = the smallest hop)
 const CPU_STRIDE = { z: 38 * S };   // the computer's receivers catch an uncontested ball up to this high in stride (hands up / over the shoulder, run after it) instead of leaping for everything
 // PUNT_COVER speed / accel = x your kick / punt coverage's chase speed and acceleration (change of direction) on their live returns
 // every kick coverage man reacts to the returner: once he commits upfield (over commitV yd/s, commitU share of it straight up the field) the lanes squeeze (lane hold x squeeze);
@@ -1344,6 +1348,10 @@ const DB_GAIT = { cushion: 7, vert: 0.45, release: 3, crossYd: 3, cross: 0.85, s
 // for it in the last lookT s; out of phase = he never looks back, plays the hands. Where he is at the catch sets the try: [pick x, breakup x]
 // under = undercutting the throwing lane, top = over the top, trail = behind him (rakes at the hands)
 const BALL_PHASE = { phaseYd: 1.4, lookT: 0.45, trailYd: 0.3, underYd: 0.4, laneYd: 1.2, topYd: 0.5, under: [1.4, 0.95], top: [1.15, 1], trail: [0.6, 1.3] };
+// DB_TRACK: a pass the target won't get to, with a cover man whose eyes are on the ball (dbGoPick, once a throw, from `at` s out): he attacks its path at the earliest
+// spot he can reach with the ball under `chest` x his reach, aiming `thru` yd past it so he meets it running, never standing on the spot; his hands come up as
+// catching hands only in the last `hands` s (no tip arms). a catcher who can reach the landing (btTime less `near` x his catch radius, within `slack` s) = not stray. Pick odds: the catch rolls as before
+const DB_TRACK = { at: 1.6, chest: 0.7, thru: 1.5, hands: 0.15, near: 1.6, slack: 0.3, from: 0.5 };
 const COVER = { deepCushion: 3, attachGap: 0.28, zoneBlend: 0.95, manLead: 0.7, manSpeed: 1.18, breakRatio: 0.72, breakLead: 1.0, safetyLead: 0.8 };   // (manLead 0.55, manSpeed 1.07, breakRatio 0.6, breakLead 0.7 before)
 // pre-snap: a receiver counts as covered if a defender is within lateral yards of him and no deeper than depth
 // yards off the ball; otherwise one rotates over him, shade yards inside
@@ -2263,8 +2271,8 @@ function prSkill(d) { const a = attr5(d, 'cov', attr5(d, 'prs', 10)), S = POS_RU
 // (gather - gatherTck x his tackling z); a tackle within gatherT s of a gather misses x (miss - missTck x z). The look follows the angle: from behind at the ankles (lowDive) with a punch at the ball (fumble odds x behindFum). A big hit with no help within
 // helpYd of the carrier and no sideline within lineYd stays a big hit only lone share of the time
 // tackle / fall / get-up looks (07 `// --- tackle looks`; LOOKS ONLY: picked by a hash of the play + both numbers, never Math.random).
-// force = pin a TK_LOOKS id (tackles), fall = pin a FALL_LOOKS id, guF = pin a get-up look; pool = weights among the looks the situation allows; share / fallShare = how
-// often a plain wrap / hit fall gets a tackle look / else a fall look; lineYd = sideline band for rideOut; goalYd (YL) = stackDrop; fastV / slowV = closing yd/s;
+// force = pin a TK_LOOKS id (tackles), fall = pin a FALL_LOOKS id, guF = pin a get-up look; pool = weights among the looks the situation allows; share = how
+// often a plain wrap / hit fall gets a tackle look (else a fall look, every time); rgT = s a fumble's ragdoll look runs past the fall (the limbs settle after the torso); lineYd = sideline band for rideOut; goalYd (YL) = stackDrop; fastV / slowV = closing yd/s;
 // wtGap lb; propOdds = propeller share of side hits in the air; gu = get-up look odds when its condition holds (pullYd = a free teammate that close)
 const TACKLE_LOOK = { viewCut: 0.25, viewLay: 1, viewAt: 0.7,   // (a toward / away hit's lean is cut by viewCut mid-fall; from viewAt of the look to its settle the cut is taken back by viewLay: the settle is laid flat again)
   pace: 0.82, paceFrom: 0.25, upDeg: 60, diveDown: 0.25, diveArms: 0.15,   // (a low diver who made the tackle: drawn down onto the turf over diveDown s, hands onto the carrier's ankles over diveArms s; paint only)
@@ -2273,8 +2281,12 @@ const TACKLE_LOOK = { viewCut: 0.25, viewLay: 1, viewAt: 0.7,   // (a toward / a
   legView: 0.8,   // (a toward / away hit's legs follow the cut lean (thighs fully, knees by this share))
   force: null, fall: null, guF: null,
   pool: { thighRoll: 3, chestDrive: 3, dragDown: 4, ankleClip: 4, sideScoop: 3, rideOut: 6, slingDown: 2, standUp: 3, stackDrop: 8, propeller: 1 },
-  share: 0.6, fallShare: 0.4, lineYd: 2.5, goalYd: 2, fastV: 5.5, slowV: 3, wtGap: 15, propOdds: 0.25, reachGather: 0.33,
+  share: 0.6, rgT: 0.15, lineYd: 2.5, goalYd: 2, fastV: 5.5, slowV: 3, wtGap: 15, propOdds: 0.25, reachGather: 0.33,
   gu: { toKnee: 0.3, kipUp: 0.6, kipAgi: 1.08, helmet: 0.7, point: 0, ref: 0.6, pulled: 0.5, pullYd: 2, pullS: 0.6 } };
+// hit in the air (tackleCarrier's wasAir, airLookPick in 07; LOOKS ONLY): z = sprite units * S off the turf that count as airborne (a catch hop, a stumble or the top of a
+// jump cut never do); flipZ = a hit stick on a man this high is the one full flip; chest = the hitter's contact height over his own z, low / waist = how far under the
+// airborne man's z that contact sits picks legsUp / knockedFlat (sprite units * S)
+const AIR_HIT = { z: 14, flipZ: 22, chest: 10, low: -14, waist: -4, tk: 4 };   // (tk = the height tkLookPick's air pool starts at: its pick feeds game state, so it keeps its own)
 // punch-out looks (LOOKS ONLY; punchLookPick in 07, a tlH hash of the play + both numbers, made where act.punch is set). on false = today's hammer exactly.
 // force = pin one (hammer secureJab ambush uppercut club tugRip / throughHands overChop); w = pool weights (a look enters only when its situation holds);
 // tomahawk = share of strip sacks that take the tomahawk sack look (else armChop); react = s the man punched shows it (inS ball stays in, outS ball out), flareS = the elbow flare
@@ -3664,6 +3676,7 @@ const FACE_KEYS = ['skin', 'shape', 'hair', 'hc', 'facial', 'eyes', 'expr', 'acc
 const faceMix = (a, b, t) => { const p = c => [1, 3, 5].map(i => parseInt(c.slice(i, i + 2), 16)), A = p(a), B = p(b); return '#' + A.map((v, i) => Math.round(v + (B[i] - v) * t).toString(16).padStart(2, '0')).join(''); };
 function drawAvatar(f, cx, cy, R, o = {}) {
   const t = ctx.getTransform(), k = Math.hypot(t.a, t.b) || 1, pr = R * k;
+  uiObstT(cx - R, cy - R * 1.15, 2 * R, 2.15 * R);   // (a title clears it)
   if (pr < AV.minPx || pr > AV.maxPx) return drawAvatar0(f, cx, cy, R, o);
   const key = FACE_KEYS.map(k => f[k]).join(',') + '|' + [Math.round(pr * 2), o.shirt, o.trim, o.num, o.bg, o.expr, o.hurt ? 1 : 0, o.sq ? 1 : 0, o.noEb ? 1 : 0].join(',');
   let c = AV_CACHE.get(key);

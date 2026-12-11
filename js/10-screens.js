@@ -790,6 +790,77 @@ function uiTextRec(ls, x, y, w, h, size, s, mw) {   // (the scan only: the box a
   const th = (n - 1) * s * UI_TEXT.lineK + s, tx = a === 'center' ? x - tw / 2 : a === 'right' || a === 'end' ? x - tw : x, ty = bl === 'middle' ? y - th / 2 : bl === 'top' || bl === 'hanging' ? y : y - th + s * 0.2;
   UI_TEXT_REC.push({ txt: ls.join(' / '), box: { x: bx, y: by, w, h }, ink: { x: tx, y: ty, w: tw, h: th }, s, size, i: UI_BTNS.length });
 }
+// --- titles: big text (UI_TITLE.min px and up) goes through uiTitle(text, x, y, size, font, box), drawn with ctx's fill / align / baseline. Its free band
+// runs between the obstacles drawn before it this paint (UI_OBST: logos, the coin box, stamps, avatars; plus the live UI_BTNS) that sit in its line,
+// and the page edges (-PAD .. W + PAD, less UI_TITLE.edge). box (optional) = { l, r } hard limits, lines (2 = may break onto a second line, at the
+// word break that evens the two), w (most width: a card's own), h (two lines' most height), y2 (their anchor), gap (px kept from an obstacle). The FONT shrinks to fit (never a maxWidth squeeze) down to UI_TITLE.minK x size;
+// under that it breaks (lines 2) or ends in an ellipsis. Fits are cached per text + band (UI_FIT). Nothing animates: a still page paints the same.
+const UI_TITLE = { min: 26, minK: 0.6, minPx: 18, edge: 12, gap: 14, lineK: 1.05 };
+const UI_OBST = [];   // (scratch rects { x, y, w, h, i }, the first UI_OBST_N live this paint; cleared with UI_BTNS)
+let UI_OBST_N = 0, UI_TITLE_REC = null;   // (UI_TITLE_REC = the overlap scan's list of drawn titles: null = nothing kept)
+const UI_TF = { l: 0, r: 0 };   // (uiTitleBand's result)
+function uiObst(x, y, w, h) {   // note a drawn thing a title must clear (game units, as drawn: no transform)
+  if (UI_OBST_N >= 64 || !(w > 0) || !(h > 0)) return;
+  const o = UI_OBST[UI_OBST_N] || (UI_OBST[UI_OBST_N] = { x: 0, y: 0, w: 0, h: 0, i: 0 });
+  o.x = x; o.y = y; o.w = w; o.h = h; o.i = UI_BTNS.length; UI_OBST_N++;
+}
+function uiObstT(x, y, w, h) {   // uiObst through ctx's transform (drawLogo / drawAvatar / poStamp): menus on the main canvas only (never the game frame or a bake)
+  if (!results || ctx.canvas !== canvas || UI_OBST_N >= 64) return;
+  const T = DM_P.getTransform.call(ctx), k = RK || 1, x0 = T.a * x + T.c * y, y0 = T.b * x + T.d * y, ax = T.a * w, bx = T.b * w, cy = T.c * h, dy = T.d * h;
+  const l = Math.min(x0, x0 + ax, x0 + cy, x0 + ax + cy), r = Math.max(x0, x0 + ax, x0 + cy, x0 + ax + cy), t = Math.min(y0, y0 + bx, y0 + dy, y0 + bx + dy), b = Math.max(y0, y0 + bx, y0 + dy, y0 + bx + dy);
+  uiObst((l + T.e) / k - PAD, (t + T.f) / k, (r - l) / k, (b - t) / k);
+}
+function uiTitleBand(x, t, b, box, gap) {   // the free x range around x for a line from t to b: obstacles / live buttons whose middle is left of x limit l, right of it r (one covering x is the page's own panel: skipped)
+  let l = -PAD + UI_TITLE.edge, r = W + PAD - UI_TITLE.edge;
+  if (box && box.l != null) l = Math.max(l, box.l);
+  if (box && box.r != null) r = Math.min(r, box.r);
+  const lo = UI_MODAL.now ? UI_MODAL.idx : 0;
+  for (let k = 0; k < 2; k++) {
+    const n = k ? UI_BTNS.length : UI_OBST_N;
+    for (let i = k ? lo : 0; i < n; i++) {
+      const o = k ? UI_BTNS[i] : UI_OBST[i];
+      if (!o || !(o.w > 0) || (!k && o.i < lo) || o.y >= b || o.y + o.h <= t || (o.x <= x && o.x + o.w >= x)) continue;
+      if (o.x + o.w / 2 < x) l = Math.max(l, o.x + o.w + gap); else r = Math.min(r, o.x - gap);
+    }
+  }
+  UI_TF.l = l; UI_TF.r = r; return UI_TF;
+}
+function uiTitleFit(txt, avail, size, lines, font, maxH) {   // { s, ls }: the biggest size that fits avail on one line, else (lines 2) two lines, else the floor size with an ellipsis
+  const key = 'T|' + txt + '|' + Math.round(avail) + '|' + size + '|' + lines + '|' + font + '|' + maxH;
+  let f = UI_FIT.get(key); if (f) return f;
+  const f0 = ctx.font, lo = Math.max(UI_TITLE.minPx, Math.round(size * UI_TITLE.minK)), str = String(txt);
+  const wAt = (s, t) => { ctx.font = font.replace('#', s); return ctx.measureText(t).width; };
+  for (let s = size; s >= lo && !f; s--) if (wAt(s, str) <= avail) f = { s, ls: [str] };
+  if (!f && lines > 1) {
+    const words = str.split(' ');
+    for (let s = Math.min(size, maxH ? Math.floor(maxH / (1 + UI_TITLE.lineK)) : size); s >= lo && !f; s--) {
+      let best = -1, bw = 1e9;
+      for (let i = 1; i < words.length; i++) { const w = Math.max(wAt(s, words.slice(0, i).join(' ')), wAt(s, words.slice(i).join(' '))); if (w <= avail && w < bw) { bw = w; best = i; } }
+      if (best > 0) f = { s, ls: [words.slice(0, best).join(' '), words.slice(best).join(' ')] };
+    }
+  }
+  if (!f) { let t = str; while (t.length > 1 && wAt(lo, t + '…') > avail) t = t.slice(0, -1); f = { s: lo, ls: [t.trimEnd() + '…'] }; }
+  ctx.font = f0;
+  if (UI_FIT.size > UI_TEXT.max) UI_FIT.clear();
+  UI_FIT.set(key, f); return f;
+}
+function uiTitle(txt, x, y, size, font = 'bold #px monospace', box) {   // -> the size drawn
+  const a = ctx.textAlign, bl = ctx.textBaseline, lines = box && box.lines || 1, gap = box && box.gap != null ? box.gap : UI_TITLE.gap;
+  const t = bl === 'middle' ? y - size * 0.6 : bl === 'top' || bl === 'hanging' ? y : y - size, B = uiTitleBand(x, t, t + size * 1.2, box, gap);
+  const avail = Math.max(10, Math.min(box && box.w || 1e9, a === 'center' ? 2 * Math.min(x - B.l, B.r - x) : a === 'right' || a === 'end' ? x - B.l : B.r - x));
+  const f = uiTitleFit(txt, avail, size, lines, font, box && box.h), n = f.ls.length, lh = f.s * UI_TITLE.lineK;
+  if (n > 1 && box.y2 != null) y = box.y2;
+  ctx.font = font.replace('#', f.s);
+  for (let i = 0; i < n; i++) ctx.fillText(f.ls[i], x, bl === 'middle' ? y + (i - (n - 1) / 2) * lh : bl === 'top' || bl === 'hanging' ? y + i * lh : y - (n - 1 - i) * lh);
+  if (UI_TITLE_REC || UI_TEXT_REC) {
+    let tw = 0; for (let i = 0; i < n; i++) tw = Math.max(tw, ctx.measureText(f.ls[i]).width);
+    const th = (n - 1) * lh + f.s, tx = a === 'center' ? x - tw / 2 : a === 'right' || a === 'end' ? x - tw : x, ty = bl === 'middle' ? y - th / 2 : bl === 'top' || bl === 'hanging' ? y : y - th + f.s * 0.2;
+    const ink = { x: tx, y: ty, w: tw, h: th };
+    if (UI_TITLE_REC) UI_TITLE_REC.push({ txt: f.ls.join(' / '), ink, s: f.s, size, i: UI_BTNS.length });
+    if (UI_TEXT_REC) UI_TEXT_REC.push({ txt: f.ls.join(' / '), box: { x: tx, y: ty, w: tw, h: th }, ink, s: f.s, size: f.s, i: UI_BTNS.length });
+  }
+  return f.s;
+}
 function menuBtn(b, label, bg, size = 24, face, on = true) {
   if (label === 'OK' && on && !b._okIn && !uiBehind() && !liteOn()) {   // (the popup OK: drawn through the same button, scaled / turned about its centre)
     const A = okAnim(b, uiNow()), cx = b.x + b.w / 2, cy = b.y + b.h / 2;
@@ -1640,7 +1711,7 @@ function coinBox(x, y, n, bg) {   // ONE box, top right on every screen that sho
     ctx.fillStyle = RES.line; ctx.fillText(String(n === LEAGUE.coins ? Math.max(0, n - coinPending) : n), x + 85, y + 23);   // (counts up as each flying credit lands)
     eraserIcon(x + 105, y + 21, 8);   // (20% smaller than the icon elsewhere)
   }
-  ctx.restore();
+  ctx.restore(); uiObst(x, y, 130, on ? 58 : 42);   // (a title clears it)
   if (on) {   // the tip under it: what a click brings up (the OTHER currency's icon)
     const tip = (TOUCH ? 'tap' : 'click') + ' for';
     ctx.save(); ctx.font = 'bold 11px monospace'; ctx.textAlign = 'right'; ctx.textBaseline = 'middle'; ctx.fillStyle = RES.dim;
@@ -1701,7 +1772,7 @@ function drawBigHelmet(x, y, r, t, flip, key, z) {   // the menus' / cards' helm
   ctx.fillStyle = RES.shade; ctx.beginPath(); ctx.ellipse(0, r * 1.12, r * 1.05, r * 0.16, 0, 0, Math.PI * 2); ctx.fill();
   const k = r / 8.4; ctx.scale(k, k); ctx.translate(-1.2, -0.6);
   helmSet(z || (1 | (3 << 3)), t, 0, 0, 'WR', 0);
-  Object.assign(HQ, { u: 0, uo: 0, cs: 1, ex: 0, faceA: 1, maskA: 1, lod: 2, empty: true, doodle: 0, rain: false, skin: '', hair: '', beard: false, num: '', pride: 0, logo: key || '', lflip: !!flip });
+  Object.assign(HQ, { u: 0, uo: 0, cs: 1, ex: 0, faceA: 1, maskA: 1, lod: 2, px: 6, empty: true, doodle: 0, rain: false, skin: '', hair: '', beard: false, num: '', pride: 0, logo: key || '', lflip: !!flip });
   try { helmDraw(); } finally { HQ.logo = ''; }
   ctx.restore();
 }
@@ -1713,6 +1784,7 @@ const clockStr = s => `${Math.floor(s / 60)}:${String(Math.floor(s % 60)).padSta
 const SC_SCROLL = { off: 0, max: 0, drag: null, box: null };   // the result screen's scoring list: px scrolled up from the latest score (wheel / drag, see 14's input)
 const RES_UI = {
   logo: 96, logoX: 212, headY: 66, headFs: 50,   // hero: logo size, headline baseline, font px
+  headBox: { lines: 2, h: 74, y2: 73 },   // (a headline too long for one line between the logos: two lines in y 36..110, under FINAL, over the rule)
   strip: { y: 150, h: 112 },          // quarter strip (left column)
   graph: { y: 282, h: 150, minMargin: 7, dot: 6 },   // momentum graph: y, height, smallest +/- range (points), dot radius
   tiles: { y: 452, h: 128, size: 30, gap: 6 },       // season tiles: row top, panel height, tile size, gap
@@ -1825,8 +1897,8 @@ function drawResultsNow() {
   drawLogo(MATCH.you, U.logoX, 70, U.logo); drawLogo(MATCH.opp, W - U.logoX, 70, U.logo);
   ctx.fillStyle = RES.dim; ctx.font = 'bold 18px monospace'; ctx.textAlign = 'center'; ctx.textBaseline = 'middle';
   if (pg && po0) { poStamp(W / 2, 26, po0 === 'PAPER BOWL' ? pbName() : po0); laurel(W / 2 - 220, 26, 16, -1); laurel(W / 2 + 220, 26, 16, 1); } else ctx.fillText('FINAL', W / 2, 26);
-  ctx.fillStyle = lostPO ? RES.dim : tie ? RES.line : blueWon ? RES.gold : RES.line; ctx.font = `bold ${U.headFs}px monospace`;
-  ctx.fillText(resHeadline(), W / 2, U.headY, W - 2 * U.logoX - 40);
+  ctx.fillStyle = lostPO ? RES.dim : tie ? RES.line : blueWon ? RES.gold : RES.line;
+  uiTitle(resHeadline(), W / 2, U.headY, U.headFs, undefined, U.headBox);   // (between the two logos: smaller, then two lines)
   wobLine(250, 112, W - 250, 112, 2);
 
   // quarter strip (you in gold)
@@ -2321,7 +2393,7 @@ function trophy(cx, cy, s, col) {   // a small cup doodle
 function poStamp(x, y, text) {   // the round, as a rubber stamp
   ctx.save(); ctx.translate(x, y); ctx.rotate(-0.04); ctx.font = 'bold 22px monospace'; ctx.textAlign = 'center'; ctx.textBaseline = 'middle';
   const w = ctx.measureText(text).width + 36, h = 34; ctx.strokeStyle = PO_UI.stamp; ctx.fillStyle = PO_UI.stamp; ctx.lineWidth = 3; ctx.strokeRect(-w / 2, -h / 2, w, h); ctx.lineWidth = 1; ctx.strokeRect(-w / 2 + 4, -h / 2 + 4, w - 8, h - 8);
-  ctx.fillText(text, 0, 1); ctx.restore(); return w;
+  ctx.fillText(text, 0, 1); uiObstT(-w / 2, -h / 2, w, h); ctx.restore(); return w;
 }
 function poWrong() {   // why the season ended: turnovers, missed field goals, third downs (your players' lines from this game)
   let ints = 0, fum = 0, fgm = 0, fga = 0, t3a = 0, t3c = 0; const B = PO_UI.bad;
@@ -2375,7 +2447,7 @@ function drawPoCard() {   // trophy presentation (your title): trophy, score, MV
   ctx.textAlign = 'center'; ctx.textBaseline = 'middle';
   laurel(W / 2 - 70, y + 120, 54, -1); laurel(W / 2 + 70, y + 120, 54, 1); trophy(W / 2, y + 120, 62, RES.gold);
   ctx.fillStyle = RES.gold; ctx.font = 'bold 36px monospace'; ctx.fillText('PAPER BOWL CHAMPIONS', W / 2, y + 220, w - 40);
-  ctx.fillStyle = RES.line; ctx.font = 'bold 26px monospace'; ctx.fillText(`${teamFull(win)}`, W / 2, y + 260, w - 40);
+  ctx.fillStyle = RES.line; uiTitle(teamFull(win), W / 2, y + 260, 26, undefined, { w: w - 40 });
   ctx.fillStyle = RES.dim; ctx.font = 'bold 20px monospace'; ctx.fillText(`${ws}-${ls} OVER ${NFL[opp].city.toUpperCase()}`, W / 2, y + 292);
   if (mvp) {
     ctx.save(); ctx.beginPath(); ctx.rect(W / 2 - 250, y + 316, 70, 70); ctx.clip(); ctx.fillStyle = '#d9e2f2'; ctx.fillRect(W / 2 - 250, y + 316, 70, 70);
@@ -2443,7 +2515,7 @@ function trophyClick(pt) {
 function drawScrap() {   // season in review: a scrapbook page for one title
   const e = trView.sel; if (!e) { results.screen = 'trophy'; return; }
   paperBg(); poFrame(false);
-  ctx.fillStyle = RES.line; ctx.font = 'bold 40px monospace'; ctx.textAlign = 'center'; ctx.textBaseline = 'middle'; ctx.fillText(`${nflYear(e.year)} SEASON IN REVIEW`, W / 2, 52);
+  ctx.fillStyle = RES.line; ctx.textAlign = 'center'; ctx.textBaseline = 'middle'; uiTitle(`${nflYear(e.year)} SEASON IN REVIEW`, W / 2, 52, 40);
   ctx.fillStyle = RES.gold; ctx.font = 'bold 20px monospace'; ctx.fillText(`${NFL[e.team].city.toUpperCase()} ${NFL[e.team].nick.toUpperCase()}  ·  ${e.rec || ''}  ·  ${pbName(e.year)}`, W / 2, 90, 1000);
   // left: a polaroid of the trophy and the final
   resPanel(70, 130, 330, 360, [], RES.bright); laurel(190, 270, 80, -1); laurel(280, 270, 80, 1); trophy(235, 260, 80, RES.gold);
@@ -2749,8 +2821,7 @@ function drawExStats() {
   const title = GS.ex ? 'SCRIMMAGE' : GS.po ? `${PO_ROUNDS[season.lastPO]} STATS` : `WEEK ${GS.wk} STATS`;
   const titleFace = b => {
     ctx.fillStyle = RES.line; ctx.font = 'bold 36px monospace'; ctx.textAlign = 'center'; ctx.textBaseline = 'middle';
-    let fs = 36; while (fs > 20 && ctx.measureText(title).width > b.w - 150) ctx.font = `bold ${--fs}px monospace`;
-    ctx.fillText(title, b.x + b.w / 2, b.y + 30);
+    uiTitle(title, b.x + b.w / 2, b.y + 30, 36, undefined, { w: b.w - 150 });
     ctx.fillStyle = RES.dim; uiText(`${NFL[G.h].nick.toUpperCase()} ${G.hs}  -  ${G.as} ${NFL[G.a].nick.toUpperCase()}${canPick ? '   (click for other games)' : ''}`, b.x + b.w / 2, b.y + 58, b.w - 150, 20, 13, 1, undefined, b.w - 150);   // (the EXHIBITION title keeps no paper button: see below)
     drawLogo(G.h, b.x + 40, b.y + b.h / 2, 46); drawLogo(G.a, b.x + b.w - 40, b.y + b.h / 2, 46);
   };
@@ -3609,12 +3680,11 @@ function drawRoster() {
   const title = wkStats || (dcg ? 'DEPTH CHART' : `${NFL[team].city.toUpperCase()} ROSTER`);
   if ((dcg || !unlOn('league')) && !wkStats) {   // (also before THE LEAGUE opens) (the in-game depth chart: a plain title, your team only; the roster screen's title is a button that looks at any team)
     const b = ROSTER_TITLE_BTN;
-    ctx.fillStyle = RES.line; ctx.font = 'bold 38px monospace'; ctx.textAlign = 'center'; ctx.textBaseline = 'middle'; ctx.fillText(title, b.x + b.w / 2, b.y + b.h / 2);
+    ctx.fillStyle = RES.line; ctx.textAlign = 'center'; ctx.textBaseline = 'middle'; uiTitle(title, b.x + b.w / 2, b.y + b.h / 2, 38, undefined, { w: b.w - 20 });
     drawLogo(team, b.x + 40, b.y + b.h / 2, 46); drawLogo(team, b.x + b.w - 40, b.y + b.h / 2, 46);
   } else menuBtn(ROSTER_TITLE_BTN, '', RES.bright, 20, b => {
     ctx.fillStyle = RES.line; ctx.font = 'bold 36px monospace'; ctx.textAlign = 'center'; ctx.textBaseline = 'middle';
-    let fs = 36; while (fs > 20 && ctx.measureText(title).width > b.w - 150) ctx.font = `bold ${--fs}px monospace`;
-    ctx.fillText(title, b.x + b.w / 2, b.y + 30);
+    uiTitle(title, b.x + b.w / 2, b.y + 30, 36, undefined, { w: b.w - 150 });
     ctx.fillStyle = RES.dim; { const tip = wsdFrOn() ? (suspended ? 'finish the game to edit' : TOUCH ? 'tap to edit' : 'click to edit') : 'click to view another team'; uiText(wkStats ? `${NFL[team].city.toUpperCase()}  -  ${tip}` : tip, b.x + b.w / 2, b.y + 58, b.w - 140, 20, 13, 1); }   // (in a franchise the title opens the EDIT menu; ROSTERS on the league screen views other teams)
     drawLogo(team, b.x + 40, b.y + b.h / 2, 46); drawLogo(team, b.x + b.w - 40, b.y + b.h / 2, 46);
   });

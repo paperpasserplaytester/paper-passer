@@ -41,7 +41,7 @@ function tapeFill(o, p, K) {
   o.ready = p.ready; o.guard = p.guard; o.swimLeft = p.swimLeft || 0; o.catchStyle = p.catchStyle; o.catchSide = p.catchSide; o.tipArms = p.tipArms;
   o.tipK = p.tipK; o.watch = watchingBall(p); o.handAim = p.action === 'jump' || p.action === 'toetap' || (!p.action && p.tipArms) ? jumpAim(p) : null; o.yawRec = p.yaw || 0; o.headRec = p.headW === undefined ? null : p.headW; o.kickSwing = p.kickSwing; o.kickK = p.kickK;
   o.kickWind = p.kickWind; o.fightOn = p.fightOn || null; o.hitStick = p.hitStick; o.spinFx = p.spinFx; o.bullFx = p.bullFx; o.jumpCaught = p.jumpCaught;
-  o.diveCaught = p.diveCaught; o.ctT = p.ctT != null ? rec.t - (clock - p.ctT) : null; o.ctPid = p.ctPid; o.holding = p.holding; o.tackling = p.tackling; o.hipOn = p.hipOn; o.reachGoal = p.reachGoal; o.fairSig = p.fairSig;
+  o.diveCaught = p.diveCaught; o.ctT = p.ctT != null ? rec.t - (clock - p.ctT) : null; o.ctPid = p.ctPid; o.cgT = p.cgT != null ? rec.t - (clock - p.cgT) : null; o.ctG = p.ctG || 0; o.holding = p.holding; o.tackling = p.tackling; o.hipOn = p.hipOn; o.reachGoal = p.reachGoal; o.fairSig = p.fairSig;
   o.mom = p.mom; o.faceShow = p.faceShow; o.eyeX = p.eyeX; o.gBr = p.gBr; o.gGa = p.gGa; o.gBy = p.gBy; o.afHk = p.afHk; o.breakFx = p.breakFx ? tapeShift(p.breakFx, K && K.breakFx, 't') : null; o.relFx = p.relFx ? tapeShift(p.relFx, K && K.relFx, 't') : null; o.headTop = p.headTop ? tapeShift(p.headTop, K && K.headTop, 't') : null; o.catchFx = p.catchFx ? tapeShift(p.catchFx, K && K.catchFx, 't') : null;
   o.mvFx = p.mvFx ? tapeShift(p.mvFx, K && K.mvFx, 't') : null; o.mlTight = p.mlTight; o.saLook = p.saLook || null; o.saT1 = p.saT1 != null ? rec.t - (clock - p.saT1) : null; o.saHeld = p.saHeld || null; o.saTx = p.saTx;
   o.saTy = p.saTy; o.saTz = p.saTz; o.saLoss = p.saLoss ? tapeKT(p.saLoss, K && K.saLoss, 'k') : null; o.lid = p.lid ? tapeShift(p.lid, K && K.lid, 't') : null; o.cel = p.cel ? tapeShift(p.cel, K && K.cel, 't0') : null; o.show = showTape(p.show);
@@ -908,7 +908,7 @@ const htOn = k => SETTINGS.halftime !== false && !(k === 'league' && typeof LEAG
 const HS_EV = [[/^(INTERCEPTED|PICK SIX)/, 'pick'], [/FUMBLE|PUNCHED OUT|SCOOP/, 'fumble'], [/ICONIC/, 'iconic'], [/HELMET CATCH|SPECTACULAR|ONE-HAND|LAYOUT GRAB|SHOESTRING GRAB|SNAGGED/, 'spectacular'], [/MOSS|RIPPED AWAY|CAUGHT IN TRAFFIC/, 'moss'], [/BOOM|KNOCKOUT|TRUCKED|SACKED|BLOCKED/, 'hit'], [/^(BROKEN UP|BATTED DOWN|TIPPED)$/, 'pbu'], [/^(HURDLE|STIFF ARM|JUKED|ANKLES BROKEN|SPUN AWAY|SPIN MOVE)$/, 'move'], [/^BROKEN TACKLE$/, 'broken'], [/^PANCAKE$/, 'block']];   // (first match wins)
 const hsEventKind = text => { for (const [rx, k] of HS_EV) if (rx.test(String(text))) return k; return null; };
 // a moment of the play being taped: when, what kind, and who (his index in allPlayers(), the order the frames keep)
-function hsEv(k, p) { if (!k || !rec || rec.replaying || tut) return; (rec.ev || (rec.ev = [])).push({ t: rec.t, k, i: p ? allPlayers().indexOf(p) : -1 }); }
+function hsEv(k, p) { if (!k || !rec || rec.replaying || tut) return; (rec.ev || (rec.ev = [])).push({ t: rec.t, k, i: p ? allPlayers().indexOf(p) : -1 }); crowdApex(k, p); }
 // his line so far this game, one short string (PST's live line; '' for a nobody or before his first stat)
 function hsStat(s) {
   const e = s && PST[s.name], g = e && e.games[e.games.length - 1];
@@ -2579,7 +2579,7 @@ function icoMake(p, b) {
 // a catch: grey, blue diving / leaping, purple one-handed or mossed, iconic for the spectacular ones (CATCH_TEXT); one-handed = one glove
 function catchIco(kind, spec, r = tgt) {
   const one = /one/i.test(kind) || /one/i.test(spec || ''), t = CATCH_TEXT[spec] || '';
-  let c = r.action === 'dive' || r.action === 'jump' || /dive|jump/i.test(kind) ? 'blue' : 'grey';
+  let c = r.diveCaught || r.jumpCaught || r.action === 'dive' || r.action === 'jump' || (r.z || 0) > 2 * S || r.jumped || /dive|jump/i.test(kind) ? 'blue' : 'grey';   // (from the catch itself: a leap that came down a moment before it registered is still a leaping catch)
   if (one || /moss/i.test(spec || '')) c = 'purple';
   if (t && !/ONE-HANDED|RIPPED|MOSS/.test(t)) c = 'iconic';
   return { k: 'glove', c, one };
@@ -4414,7 +4414,7 @@ const CROWD_AI = { minLoopS: 10, stunV: 0.6,   // (minLoopS 10: three of the cro
 // runMs apart) multiplies the odds of the next by this. A boo plays ONCE and fades: never extended or handed off (a huge play may still layer the second copy once).
 const BOO = { minLevel: 0.6, gapMs: 7000, perDrive: 3, decay: 0.6, runMs: 45000 };
 let booEnd = 0, booLast = 0, booRun = 0, booDrive = 0, booKey = '';
-const CROWD_IMPACT = { stackCap: 0.7, hugeLong: 1.4, hugeLayer: 1, fadeOut: 2000, fadeIn: 60, menuFade: 900, min: 0.7, max: 1.25, stack: 0.08, stackLevel: 0.08, handoff: 1.3, handoffFade: 900, hype: 0.4, road: 0.75 };
+const CROWD_IMPACT = { stackCap: 0.9, hugeLong: 1.4, hugeLayer: 1, fadeOut: 2000, fadeIn: 60, menuFade: 900, min: 0.7, max: 1.25, stack: 0.08, stackLevel: 0.08, handoff: 1.3, handoffFade: 900, hype: 0.4, road: 0.75 };
 const SACK_CROWD = 0.8;   // crowd level of a sack (a big play for the defense: see sackCall)
 const CHEER_POPUPS = { 'HURDLE': 0.6, 'BROKEN TACKLE': 0.45, 'JUKED': 0.5, 'SPIN MOVE': 0.55, 'TRUCKED': 0.7, 'BOOM!': 0.8,
                        'SACKED': 0.8, 'TOUCHDOWN': 1, 'INTERCEPTED': 0.9, 'KNOCKOUT': 0.8, 'KNOCKED OUT OF BOUNDS': 0.8, 'PUNCHED OUT': 0.7, 'BLOCKED': 0.8,
@@ -5092,7 +5092,7 @@ function crowdCheer(level, fav = 'you', bad = false, sure = false, huge = false)
   }
   if (!home && !booGate(level, huge)) { playCheered = false; return; }   // (boos are rare, once, never looped: BOO)
   if (!home) crowdFx.boo = Math.max(crowdFx.boo, animNow() + 1200 + level * 1800);   // (the home strips tilt while they boo)
-  const src = home ? pickCheer(huge) : pickBoo(huge), ms = crowdMs(src, level, huge), fo = crowdFade(level, huge), vol = huge ? 1 : 0.3 + 0.35 * level;   // (ordinary reactions top out under full so a touchdown / pick, at full with a second layer, stands clearly above them)
+  const src = home ? pickCheer(huge) : pickBoo(huge), ms = crowdMs(src, level, huge), fo = crowdFade(level, huge), vol = huge ? 1 : 0.35 + 0.5 * level;   // (ordinary reactions top out under full so a touchdown / pick, at full with a second layer, stands clearly above them)
   // one already going (back-to-back big plays): it just gets louder and runs longer instead of starting over
   const ctl = sfxCtl[src];
   if (home && now < cheerUntil && crowdLiveC(ctl)) {   // (boos never get here: booGate)
@@ -5279,6 +5279,69 @@ function crowdPop(k = 1, fav) {   // a short burst on top of whatever is going: 
   crowdDuckUntil = performance.now() + CELEB.crowd.duckMs;
 }
 const CROWD_POP_O = { ms: 2500, fade: 1000 };
+// --- apex pops: the moment a play peaks (a reel moment recorded live: hsEv, or a live moment: crowdMoments) the home crowd pops on top of the running cheer:
+// crowd_cheer3 from just before its surge, a short layer (ms by size), sure (no CHEER_GATE), the game's impact floored at impMin. size 0-1 from the moment's
+// weight (k: HLREEL.ev / 45), the open yards in front of him (openYd for the full share) and the stakes (CROWD_CTX.stakes): small = lo, big = hi (bigAt);
+// the road team's = an ooh of the same size. The bed ducks duckMs under it, then swells back swell above where it was over swellMs (crowdLiveTick)
+const CROWD_POP_K = 1;   // x every apex pop
+const CROWD_APEX = { k: { iconic: 1, spectacular: 0.9, moss: 0.8, tipcatch: 0.75, hit: 0.7, pbu: 0.35, move: 0.3, broken: 0.25 }, lo: [0.6, 0.75], hi: [0.85, 1], bigAt: 0.6,
+  ms: [1200, 1800], fade: 600, lead: 0.4, impMin: 0.9, openYd: 20, openW: 0.35, stakesW: 0.15, gap: 600, duckMs: 150, duck: 0.8, swell: 0.25, swellMs: 1500, ooh: 0.8 };
+const CROWD_APX = { at: -1e9 };
+function crowdApex(k, p, size) {
+  const A = CROWD_APEX;
+  if (size == null) { const w = A.k[k]; if (!w) return; size = w; }
+  if (!p || crowdOff() || crowdQuiet() || !crowdHost() || !crowdAiLive() || !game || state === 'pre' || state === 'done') return;
+  const now = performance.now(); if (now - CROWD_APX.at < A.gap) return;
+  const op = p.hasBall ? Math.min(1, crowdOpenYd(p) / A.openYd) : 0;
+  size = Math.min(1, size + A.openW * op + A.stakesW * (CROWD_CTX.stakes || 0));
+  const big = size >= A.bigAt, r = big ? A.hi : A.lo, u = big ? (size - A.bigAt) / (1 - A.bigAt) : size / A.bigAt;
+  const vol = Math.min(1, (r[0] + (r[1] - r[0]) * u) * CROWD_POP_K * Math.max(A.impMin, gameImpact()));
+  const fav = p.team === 'off' ? crowdOffFav() : crowdDefFav();
+  CROWD_APX.at = now;
+  if (fav !== MATCH.home) { oohAt = -1e9; oohSfx(vol * A.ooh); return; }
+  const c = CROWD_F.big; playSfx(c + '#apex', vol, A.ms[0] + (A.ms[1] - A.ms[0]) * size, A.fade, CROWD_IMPACT.fadeIn, Math.max(0, CROWD_CLIP[c].apex - A.lead));
+  crowdFx.level = Math.max(crowdFx.level, size); crowdFx.until = Math.max(crowdFx.until, animNow() + 900 + 1500 * size);
+}
+// yd of open field in front of a carrier (to the nearest man of the other side ahead of him, or beside him within the lane)
+function crowdOpenYd(c) {
+  const dir = c.team === 'off' ? 1 : -1, ps = allPlayers(); let best = 99 * YD;
+  for (let i = 0; i < ps.length; i++) { const d = ps[i]; if (d.team === c.team || grounded(d)) continue; const ax = (d.x - c.x) * dir; if (ax < -YD) continue; const dd = Math.hypot(d.x - c.x, d.y - c.y); if (dd < best) best = dd; }
+  return best / YD;
+}
+// --- live moments (the host's crowd, once each a play): a catch in space, a broken tackle into space, a breakaway (past the last man), the home QB out of a
+// sure sack, a return through the first wave. Each = a rising cheer that stacks on the last + an apex pop; a home breakaway lifts the bed to the whistle
+// (crowdLiveTick, lift eased at liftRate / s); a road one keeps the nervous low-pass. space = the nearest man of the other side this far (yd) and behind him;
+// missS = s after a broken tackle the open field still counts; sack = sackThreat that made it a sure sack; wave = return yd before freePath counts
+const CROWD_MO = { space: 4, missS: 0.5, sack: 0.6, wave: 5, deep: 15, lift: 0.6, liftRate: 1.5, cheer: [0.45, 0.5] };
+function crowdMo(key, size, p) {
+  if (playAnt[key]) return; playAnt[key] = true;
+  const M = CROWD_MO, fav = p.team === 'off' ? crowdOffFav() : crowdDefFav();
+  playHype = Math.max(playHype, size);
+  crowdCheer(Math.min(1, M.cheer[0] + M.cheer[1] * size), fav, false, true);
+  CROWD_APX.at = -1e9; crowdApex(key, p, size);
+}
+function crowdMoments() {
+  const M = CROWD_MO;
+  if (!playAnt.mr0) { playAnt.mr0 = 1; playAnt.missRef = typeof celebFlags !== 'undefined' ? celebFlags.miss : null; }
+  if (state === 'flight') { playAnt.fl = 1; playAnt.air = Math.max(0.01, (ball.tx - los) / YL); }
+  const th = sackThreat(); if (th > (playAnt.pr || 0)) playAnt.pr = th;
+  if ((playAnt.pr || 0) >= M.sack && qb && !qb.action && crowdOffFav() === MATCH.home && (state === 'flight' || (state === 'run' && runner === qb && qb.x > los))) crowdMo('esc', 0.6, qb);
+  const c = runner && runner.hasBall && (state === 'run' || state === 'kickoff' || state === 'picked') ? runner : null;
+  if (!c) return;
+  const dir = c.team === 'off' ? 1 : -1, ps = allPlayers(); let ahead = 0, near = 99 * YD, nearAhead = false;
+  for (let i = 0; i < ps.length; i++) {
+    const d = ps[i]; if (d.team === c.team || grounded(d)) continue;
+    const ax = (d.x - c.x) * dir, dd = Math.hypot(d.x - c.x, d.y - c.y);
+    if (ax > -0.5 * YD) ahead++;
+    if (dd < near) { near = dd; nearAhead = ax > 0; }
+  }
+  const free = freePath(c);
+  if (playAnt.fl === 1 && c !== qb) { playAnt.fl = 2; if (free || (near > M.space * YD && !nearAhead)) crowdMo('space', (playAnt.air || 0) >= M.deep ? 0.85 : 0.65, c); }   // (the catch: in space)
+  if (typeof celebFlags !== 'undefined' && celebFlags.miss && celebFlags.miss !== playAnt.missRef) { playAnt.missRef = celebFlags.miss; playAnt.missT = clock; }
+  if (playAnt.missT != null && clock - playAnt.missT <= M.missS && free) crowdMo('broke', 0.75, c);
+  if (state === 'kickoff' && free && Math.abs(c.x - (playAnt.rx0 ?? (playAnt.rx0 = c.x))) > M.wave * YL) crowdMo('wave', 0.6, c);
+  if (!ahead && (state !== 'kickoff' || kickBigOk(c))) { playAnt.brk = c.team; crowdMo('brkMo', 0.9, c); }
+}
 // a gasp (gasp1 / gasp2, never the same twice running): a sack, a big hit, a fumble
 function crowdOhh(v = 1) {
   if (crowdOff()) return;   // (no crowd in practice: the gym, drills, reps, camps)
@@ -5383,6 +5446,7 @@ function freePath(c) {
 // crowdPayoff answer the catch or the whistle). Only a free rusher closing on the QB gets a gasp, and a turnover return keeps them on their feet.
 function crowdAnticipate() {
   if (results || playAnt.done) return;
+  if (crowdAiLive()) crowdMoments();
   const now = performance.now();
   const th = sackThreat();
   if (th > 0 && now - (playAnt.sackAt || 0) > ANTICIPATE.every) {
@@ -5756,9 +5820,9 @@ function crowdAiFinal(d) {   // (crowdFinal, a final that is not close) d = blue
 }
 const crowdLayCnt = c => { if (c.src && SFX_TOUCH.re.test(c.src) && !c.a.paused) CROWD_ST.nr++; };   // (phones: reaction layers playing now)
 // --- in-play crowd (v0.79): one reaction per kind per play (a broken tackle each, up to live.missMax), the human lag of crowdQ; bed / lp = this frame's shaping
-const CROWD_PL = { press: 0, esc: false, air: 0, fum: false, kick: 0, punt: false, kickHome: false, miss: 0, missRef: null, bed: 1, lp: 22000 };
-function crowdPlReset() { const P = CROWD_PL; P.press = 0; P.esc = false; P.air = 0; P.fum = false; P.kick = 0; P.punt = false; P.kickHome = false; P.miss = 0; P.missRef = typeof celebFlags !== 'undefined' ? celebFlags.miss : null; P.bed = 1; P.lp = 22000; }
-function crowdLiveTick(S) {
+const CROWD_PL = { brk: 0, press: 0, esc: false, air: 0, fum: false, kick: 0, punt: false, kickHome: false, miss: 0, missRef: null, bed: 1, lp: 22000 };
+function crowdPlReset() { const P = CROWD_PL; P.brk = 0; P.press = 0; P.esc = false; P.air = 0; P.fum = false; P.kick = 0; P.punt = false; P.kickHome = false; P.miss = 0; P.missRef = typeof celebFlags !== 'undefined' ? celebFlags.miss : null; P.bed = 1; P.lp = 22000; }
+function crowdLiveTick(S, dt) {
   const P = CROWD_PL, L = CROWD_AI.live, host = crowdHost(), home = MATCH.home, offHome = crowdOffFav() === home, carHome = (liveFav === 'you') === (home === 'you');
   let bed = 1, lp = 22000;
   // the pass rush closing: the home QB's crowd gets anxious
@@ -5782,6 +5846,10 @@ function crowdLiveTick(S) {
   }
   // the visitors breaking one: a nervous murmur (the home breakaway is the old live swell, which tracks open field and the goal line)
   if ((state === 'run' || state === 'kickoff') && runner && runner.hasBall && playHype > 0.4 && !carHome) lp = Math.min(lp, L.nervLp);
+  // a home breakaway (crowdMoments): the bed itself rises and holds to the whistle; an apex pop ducks it, then it swells back above
+  P.brk = playAnt.brk && carHome ? Math.min(1, P.brk + CROWD_MO.liftRate * dt) : 0;
+  if (P.brk) bed = Math.max(bed, 1 + CROWD_MO.lift * P.brk);
+  { const A = CROWD_APEX, ag = performance.now() - CROWD_APX.at; if (ag < A.duckMs) bed *= A.duck; else if (ag < A.duckMs + A.swellMs) bed *= 1 + A.swell * (1 - (ag - A.duckMs) / A.swellMs); }
   // a broken tackle by a home runner: a quick ooh each
   if (typeof celebFlags !== 'undefined' && celebFlags.miss && celebFlags.miss !== P.missRef) { P.missRef = celebFlags.miss; if (host && carHome && P.miss < L.missMax) { P.miss++; crowdQ('ooh', 0.3 + 0.1 * P.miss, home); } }
   // a fumble on the ground: a gasp, then a hold until someone has it
@@ -5869,7 +5937,7 @@ function crowdAiTick(dt, target, on, base) {
     else if (sc === 'injury') target = A.injuryLvl;
     else if (sc === 'victory') target = Math.max(target, A.victoryLvl);
     else if (sc === 'kickBuild') bedK = 1 + (D.bed - 1) * (0.5 + 0.5 * C.stakes);
-    if (!pre && sc === 'normal') { crowdLiveTick(S); bedK *= CROWD_PL.bed; lpT = Math.min(lpT, CROWD_PL.lp); }
+    if (!pre && sc === 'normal') { crowdLiveTick(S, dt); bedK *= CROWD_PL.bed; lpT = Math.min(lpT, CROWD_PL.lp); }
     if (!pre && (sc === 'defWall' || sc === 'offHush' || sc === 'party' || sc === 'restless' || sc === 'buzz')) av = bv = 0;
     if (sc !== 'stunned' && sc !== 'injury' && sc !== 'carry' && sc !== 'victory') target *= bedK;
     // one-shots of the scenes (the host only: they reach the guest as events)

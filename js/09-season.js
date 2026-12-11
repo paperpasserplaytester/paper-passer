@@ -970,7 +970,7 @@ function drawOffPop() {
     const g = P.goals, n = g.list.length, h = 70 + n * 92 + 40 + 96, y0 = Math.max(20, Math.round((H - h) / 2)) + 70, x = W / 2 - 300;
     const card = P.card || (P.card = { x: W / 2 - 380, y: y0 - 70, w: 760, h });
     ctx.fillStyle = '#ffffff'; ctx.textAlign = 'center'; ctx.textBaseline = 'middle'; ctx.font = 'bold 34px monospace';
-    ctx.fillText(P.title, W / 2, y0 - 30);
+    uiTitle(P.title, W / 2, y0 - 30, 34);
     g.list.forEach((q, i) => {
       const gp = goalProg(q), y = y0 + i * 92, prog = gp.prog;
       const b = (P.rows || (P.rows = []))[i] || (P.rows[i] = { x, y, w: 600, h: 78 }), ink = q.done ? '#fffdf4' : RES.line;
@@ -1010,7 +1010,7 @@ function drawOffPop() {
   const tx = pc ? card.x + 300 + (w - 300) / 2 : W / 2, tw = pc ? w - 340 : w - 50;
   if (pc) { ctx.save(); rosterCard(pc.p, { x: card.x + 30, y: card.y + 70, w: 270, h: 248 }, pc.k, null, `${fmtM(payOf(pc.p))} ${pc.p.years}Y`); ctx.restore(); }
   ctx.fillStyle = RES.line; ctx.textAlign = 'center'; ctx.textBaseline = 'middle';
-  ctx.font = 'bold 34px monospace'; ctx.fillText(P.title, W / 2, card.y + 56, w - 60); popHeadIco(P, W / 2, card.y + 56, Math.min(ctx.measureText(P.title).width, w - 60));   // (the header doodle, POP_ICO)
+  uiTitle(P.title, W / 2, card.y + 56, 34, undefined, { w: w - 60 }); popHeadIco(P, W / 2, card.y + 56, Math.min(ctx.measureText(P.title).width, w - 60));   // (the header doodle, POP_ICO)
   const dh = P.demo ? popDemoPlain(P, card, tx, Math.min(tw, POP_DEMO.w)) : 0; ctx.fillStyle = RES.line; ctx.textAlign = 'center'; ctx.textBaseline = 'middle';
   ctx.font = 'bold 18px monospace';
   if (P.left) ctx.textAlign = 'left';   // (changelog: bullets run from the left edge)
@@ -1311,7 +1311,7 @@ function drawTrophy(cx, by, s, col = '#f2c230') {   // a gold cup standing on y 
 function drawAllPro(me) {
   const ap = season.allPro || { off: [], def: [] };
   ctx.fillStyle = RES.line; ctx.font = 'bold 44px monospace'; ctx.textAlign = 'center'; ctx.textBaseline = 'middle';
-  ctx.fillText(`${nflYear()} ALL-PRO TEAM`, W / 2, 40);
+  uiTitle(`${nflYear()} ALL-PRO TEAM`, W / 2, 40, 44);
   [['OFFENSE', ap.off, 60], ['DEFENSE', ap.def, 680]].forEach(([title, list, x0]) => {
     ctx.fillStyle = RES.gold; ctx.font = 'bold 26px monospace'; ctx.textAlign = 'left'; ctx.fillText(title, x0, 92);
     list.forEach(({ p, k }, i) => {
@@ -2947,7 +2947,7 @@ function drawDbReports(C) {   // the REPORTS tab: the scout's spiral notepad, on
   const p = L[DB.rp], [lo, hi] = boardRange(me, p);
   ctx.save(); ctx.beginPath(); ctx.rect(X + 30, Y + 40, 170, 200); ctx.clip(); ctx.fillStyle = '#e8eef6'; ctx.fillRect(X + 30, Y + 40, 170, 200); drawPortrait(p, X + 115, Y + 240, 3.2, me); ctx.restore();
   penOutline(X + 30, Y + 40, 170, 200, 5);
-  ctx.fillStyle = RES.line; ctx.textAlign = 'left'; ctx.font = 'bold 28px monospace'; ctx.fillText(p.name.toUpperCase(), X + 230, Y + 62, Wd - 260);
+  ctx.fillStyle = RES.line; ctx.textAlign = 'left'; uiTitle(p.name.toUpperCase(), X + 230, Y + 62, 28, undefined, { w: Wd - 260 });
   ctx.font = 'bold 16px monospace'; ctx.fillText(`${p.tag}  ·  ${boardSchool(p)}  ·  AGE ${p.age}`, X + 230, Y + 96, Wd - 260);
   starsRow(X + 240, Y + 128, p.stars, 10); potRow(X + 240, Y + 128, p.stars, hi, 10);
   ctx.fillStyle = RES.gold; ctx.font = 'bold 18px monospace'; ctx.fillText(`POTENTIAL ${lo === hi ? lo : `${lo}-${hi}`} ★`, X + 380, Y + 128);
