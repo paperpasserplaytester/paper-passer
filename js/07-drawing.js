@@ -4666,7 +4666,7 @@ let DP_BH = false;   // (set by dpArmChain: a look's own hands took the held bal
 let DP_F0 = 1;   // (the game's facing of the man drawPlayer is painting: drawPlayer0 runs with p.face = the drawn side)
 // the game tucks the ball the moment a man is hit / goes down, but the drawn ball keeps the one catch-to-tuck clock (catchTuckK): a catch still being pulled
 // in stays out in his hands on its way to his chest and is drawn tucked only once that clock is done (no jump from the glove into the tuck)
-function tuckPend(p) { return !!p && p.hasBall && ball.tucked && !ball.inAir && !ball.loose && p.ctT != null && catchTuckK(p, rec && rec.replaying ? rec.rt : clock) < 1 && !heldInHands(p); }
+function tuckPend(p) { const c = rec && rec.replaying ? rec.rt : clock; return !!p && p.hasBall && ball.tucked && !ball.inAir && !ball.loose && p.ctT != null && c >= p.ctT && catchTuckK(p, c) < 1 && !heldInHands(p) && !(roUpK(p) > 0); }   // (only a catch that has happened; a get-up out of a ball reach brings it in with its own arm: roBallArm)   // (a get-up out of a ball reach brings it in with its own arm: roBallArm)
 function handBall(p) {
   return !!p && p.hasBall && !p.cel && !ball.inAir && !ball.loose && (!ball.tucked || tuckPend(p)) && !ball.bob && !heldInHands(p) && !(p === qb && qbHoldsBall()) && !(p.refToss > 0) && !tossing() && state !== 'kick' && state !== 'kickoff' && state !== 'punt';
 }
