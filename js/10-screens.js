@@ -1036,7 +1036,7 @@ function btnMatOf(b, label) {
   if (b === HOME_BTNS[1]) return BTN_OBJ_MAT.fo;                              // (FRONT OFFICE: the folder family, like the filing drawer inside it)
   if (b === MENU_NEXT && results && results.screen === 'home' && season) return label.startsWith('PRACTICE') ? BTN_LABEL_MAT.PRACTICE : BTN_OBJ_MAT.cal;   // (a camp waiting: the PRACTICE playbook)   // (home's CONTINUE / PLAYOFFS / OFFSEASON...: the desk calendar)
   if (b === MENU_NEXT && results && results.screen === 'matchup' && /^(PLAY|RESUME)/.test(label)) return BTN_OBJ_MAT.ball;   // (the paper football)
-  if (b === MENU_NEXT) return label.startsWith('CONTINUE') && !/[▸►]/.test(label) ? BTN_OBJ_MAT.next : BTN_OBJ_MAT.clip;
+  if (b === MENU_NEXT || b === PCR_NEW_NEXT) return label.startsWith('CONTINUE') && !/[▸►]/.test(label) ? BTN_OBJ_MAT.next : BTN_OBJ_MAT.clip;
   if (SLOT_TRASH.includes(b)) return BTN_OBJ_MAT.trash;
   if (SLOT_BTNS.includes(b)) return BTN_OBJ_MAT.slot;
   if (b === LEAVE_YES) return BTN_OBJ_MAT.leave;
@@ -1544,7 +1544,7 @@ function btnMatDraw(b, label, size, face, mat, up, d, still) {
   if (K.fx) K.fx(st, b, F.ic, L);
   if (BTN_WIG.gag && BTN_WIG.key === `${b.x},${b.y},${b.w}` && !still && !lite) btnGagDraw(b, BTN_WIG.gag, BTN_WIG.gp || 0);
   ctx.restore();
-  if (!still) b._snd = { k: mat.k };
+  if (!still) b._snd = { k: BTN_SND_NOPAGE.has(label) || (mat.k === 'folder' && slotUI && SLOT_BTNS.includes(b)) ? 'btn' : mat.k };   // (a press that opens no page: the plain button sound, never the page turn)
   return true;
 }
 // the press sound: on the release that clicks a button with a material (menus only, never in a play); a click that changes the page plays it first,
@@ -1564,6 +1564,7 @@ function btnSndPick(p, mouse) {
 function btnSndAs(k) { if (btnSndQ && btnSndQ.def) btnSndQ.k = k; else if (!btnSndQ) btnSndNext = { k, at: performance.now() }; }
 // a click handler's own recorded cue (k, sndRec options o) in place of the press sound: it replaces a default press sound, and a material's own sound wins over it (one sound a press)
 function btnSndCue(k, o) { const cue = [k, o || { fade: 60 }]; if (btnSndQ) { if (btnSndQ.def) { btnSndQ.k = 'none'; btnSndQ.cue = cue; btnSndQ.wait = 0; } return; } btnSndNext = { k: 'none', cue, at: performance.now() }; }
+const BTN_SND_NOPAGE = new Set(['BENCH', 'BENCHED', 'SEND COUNTER', 'TRADE']);   // labels on a page-turn material whose press changes this page only
 const BTN_SND_DEF = { btn: v => sndRec('btn', v, { fade: 20 }), pen: v => sndRec('pen', v, { fade: 30 }), folder: v => sndRec('folder', v, { fade: 40 }), locked: v => sndRec('locked', v, { fade: 40 }), card: v => sndRec('card', v, { fade: 40 }), tap: v => sndRec('tap', v), pencil: v => sndRec('scratch', v, { fade: 60 }), flip: v => sndRec('flip', v, { ms: 420, fade: 120 }) };
 // the default press sound by button: greyed / locked = locked, a folder or binder tab = folder (the lists below), a settings row = pen, anything else = btn
 const btnSndTabs = () => [AWD_TABS, DB_TABS, PGX_TABS, LGV_TABS, SV_TABS, REC_TABS, BOOK_TABS, FO_TAB_BTNS, TR_TABS, ANIM_TABS, BOARD_TABS, PR_TAB_BTNS, COACH_TAB_BTNS, POST_TABS];
@@ -2030,7 +2031,7 @@ function drawPayOverlay() {
 function drawMenus() {
   ({ start: drawStart, franchise: drawCareer, qsetup: drawQs, result: drawResults, pgx: drawPgx, home: drawHome, matchup: drawMatchup, roster: drawRoster, staff: drawStaff, playoffs: drawPlayoffs,
      awards: drawAwards, pbowl: drawPbowl, resign: drawResign, draft: drawDraft, fa: drawFA, offers: drawOffers, trade: drawTrade, tradeb: drawTradeB, toffers: drawTOffers,
-     exhibition: () => drawMatchup(true), exstats: drawExStats, hof: drawHof, trophy: drawTrophyRoom, scrap: drawScrap, post: drawPost, pawards: drawPAwards, dboard: drawDBoard, book: drawBook, ach: drawAch, gallery: drawGallery, workshop: drawWorkshop, jobs: drawJobs, records: drawRecords, league: drawLeague, chof: drawCoachHof, practice: drawPractice, hire: drawHire, board: drawBoard, test: drawTest, onevone: drawOneVOne, oopick: drawOvPick, anims: drawAnims, coach: drawCoachEd, pcrnew: () => pcrNewDraw(), pcrdraft: () => pcrDraftDraw(), pcrhome: () => pcrHomeDraw(), pcrupg: () => pcrUpgDraw(), pcrcollege: () => pcrCollegeDraw(), pcrcombine: () => pcrCombineDraw(), pcrhof: () => pcrHofDraw(), pcrgear: () => pcrGearDraw(), pcrfilm: () => pcrFilmDraw(), pcrfo: () => pcrFoDraw(), online: drawOnline, onresult: drawOnResult, devedit: () => { if (devOn()) DEV.edDraw(); else results.screen = 'home'; } })[results.screen]();   // (devedit = the dev build's franchise editor, js/16-dev.js)
+     exhibition: () => drawMatchup(true), exstats: drawExStats, hof: drawHof, trophy: drawTrophyRoom, scrap: drawScrap, post: drawPost, pawards: drawPAwards, dboard: drawDBoard, book: drawBook, ach: drawAch, gallery: drawGallery, workshop: drawWorkshop, jobs: drawJobs, records: drawRecords, league: drawLeague, chof: drawCoachHof, practice: drawPractice, hire: drawHire, board: drawBoard, test: drawTest, onevone: drawOneVOne, oopick: drawOvPick, anims: drawAnims, coach: drawCoachEd, pcrnew: () => pcrNewDraw(), pcrdraft: () => pcrDraftDraw(), pcrhome: () => pcrHomeDraw(), pcrupg: () => pcrUpgDraw(), pcrcollege: () => pcrCollegeDraw(), pcrcombine: () => pcrCombineDraw(), pcrhof: () => pcrHofDraw(), pcrfilm: () => pcrFilmDraw(), pcrfo: () => pcrFoDraw(), online: drawOnline, onresult: drawOnResult, devedit: () => { if (devOn()) DEV.edDraw(); else results.screen = 'home'; } })[results.screen]();   // (devedit = the dev build's franchise editor, js/16-dev.js)
   if (teamPick) drawTeamPicker();
   drawTutPrompt();
   tourWatch(); drawTour();

@@ -286,6 +286,7 @@ const figK = p => ((p && p.size) || 1) * FIGURE.grow;
 // landing beat: a crouch is hips down + knees, never squash); touch = two hands "together"; contact = yd between two torsos' centres at a contact beat (chests touching side-on, a lineman's included); peakHold = s a
 // move's peak pose is held. Shoulders / pelvis: w = half width (s), f / y = where they sit; view = the projection (lift / liftS = how far a hand raised liftY over the shoulder lifts / widens it; skew = how much of s shows as screen x side-on,
 // elev = screen y per unit of depth: the camera looks down a little); helm = the helmet circle the arms are layered against (its centre, radius, face depth).
+const SIDE_ARM = { ua: 3.3, fa: 4.3, ua0: 2.5, fa0: 3.5 };   // the gait's arms at his sides, running and idle (07 drawPlayer): upper / fore length in figure units side-on (the hand down at the hip like the front view); ua0 / fa0 = front / back on (the gait turned at / away from the camera, eased between: sideArmL)
 const ANAT = {
   sh: { flex: Math.PI, ext: 50 * Math.PI / 180, abd: Math.PI, add: 40 * Math.PI / 180 },
   elbow: [0, 150 * Math.PI / 180], knee: [0, 150 * Math.PI / 180],
@@ -1196,9 +1197,9 @@ const SMACK = { chance: 0.12, jumped: 0.3, pushed: 0.18 };
 // incomplete) at chance (x basket when he's cradled it over the shoulder)
 const PUNCH = { range: 1.6, chance: 0.12, basket: 0.4 };   // DB rips it out right as it's caught (pushed = punching at it after a push-off)
 const OPEN_RANGE = 2.5 * YD;
-const CONTESTED = 0.47;          // one defender on him at the catch (multiplier)...
-const CONTESTED_SECURE = 0.66;   // ...when he secures it (S)
-const CONTESTED_DOUBLE = { normal: 0.28, secure: 0.4, extra: 0.7 };   // two or more on him (extra = x for each defender past two)
+const CONTESTED = 0.55;          // one defender on him at the catch (multiplier)...
+const CONTESTED_SECURE = 0.72;   // ...when he secures it (S)
+const CONTESTED_DOUBLE = { normal: 0.33, secure: 0.46, extra: 0.7 };   // two or more on him (extra = x for each defender past two)
 const CONTEST_PICK = 0.2;      // a contested ball he can't hang onto: chance the DB on him comes down with it
 const CONTEST_RANGE = 1.55 * YD;
 // pass breakups: contest = chance the defender on the receiver at the catch knocks it away; lob / bullet = chance a
@@ -1341,8 +1342,8 @@ const JAM_RANGE = 1.3 * YD;
 // time x two[1], a miss = a false step x two[2]); else the off-hand jam (odds x off[0], time x off[1]). A missed two-hand jam starts him out of phase
 // On a press release (relDecide, where the game's jams are really decided: its release steps are the patience) the technique moves his press score by twoPrs /
 // offPrs / mirPrs; a mirror that would have jammed is a stalemate instead (in phase, no contact)
-const JAM2 = { declare: 0.25, declYd: 0.5, wait: 0.55, weakZ: -0.8, strongZ: 0.2, helpYd: 16, stick: 0.8, two: [1.15, 1.25, 1.7], off: [0.9, 0.85], twoPrs: 0.6, offPrs: -0.2, mirPrs: -0.4 };
-const JAM = { chance: 0.9, dur: [0.22, 0.36], cb: 1.3, slow: 0.15, down: 0.025, after: 0.4, stick: 7, missStep: 0.15, farTry: 0.25, far: 0.4,
+const JAM2 = { declare: 0.25, declYd: 0.5, wait: 0.55, weakZ: -0.8, strongZ: 0.2, helpYd: 16, stick: 0.4, two: [1.15, 1.25, 1.7], off: [0.9, 0.85], twoPrs: 0.6, offPrs: -0.2, mirPrs: -0.4 };
+const JAM = { chance: 0.9, dur: [0.11, 0.18], cb: 1.3, slow: 0.15, down: 0.025, after: 0.4, stick: 7, missStep: 0.15, farTry: 0.25, far: 0.4,
               stickLag: 0.1, stickAccel: 2.4, stickSpeed: 1.24, stickLead: 1.1, hipGap: 0.55 * YD,
               // losing a jam: fights fight s first, then sit (shoved down) downSit of the time, else stumbles (stumDur s, +stumSlow slow, capped at stumSpeed x top);
               // trip = chance a landed jam he survived trips him up tripAt s into the route
@@ -1787,8 +1788,8 @@ const ROUTES = {
   screen:       { pts: [[-0.5, 0.4], [-1.5, 1.1], [-2.2, 1.6]], stop: true, screen: true },   // turns straight round to the QB and takes a few steps back toward him (never across the line first)
   bubble:       { pts: [[-0.6, -0.6], [-1.2, -2]], stop: true, screen: true },
   // route-combination playbook routes (PRO_COMBOS)
-  shallow:      { pts: [[2, 0], [6, 16]] },               // mesh: the low crosser
-  shallowHi:    { pts: [[3, 0], [9.5, 15]] },             // mesh: the high crosser, just over the first
+  shallow:      { pts: [[2, 0], [3.2, 1.6], [4.2, 4.2], [5.2, 8], [6, 16]] },   // mesh: the low crosser (a short rounded turn, then flat across: no loop at the break)
+  shallowHi:    { pts: [[3, 0], [4.6, 1.8], [6, 4.5], [7.6, 8.5], [9.5, 15]] },   // mesh: the high crosser, just over the first
   deepCross:    { pts: [[7, 0], [15, 16]] },              // Y-cross / deep over
   overDeep:     { pts: [[8, 0], [17, 18]] },              // Yankee: the deep over from the far side
   dig15:        { pts: [[13, 0], [13.5, 12]] },           // Dagger: dig at 15
@@ -3081,13 +3082,13 @@ const ROUTE_RUN = { cut: 0.2, sell: 0.3, sellTime: 0.25 };
 const ROUTE_TECH = { chopLo: 1.6, chopHi: 0.85, cutKeep: 0.45, roundYd: 1.2, depthErr: 1.2, levYd: 0.8, manAwr: 0.55, manRun: 4, stopStays: true, winYd: 2.5,
                      postSkinny: 2, postMid: 3, sideYd: 5, comeback: [15, 13], stemIn: 0.9, deepYd: 9, underYd: [3, 12],
                      // by break kind, keep = share of today's cut speed loss (and re-accel time), chop = x the chop-step distance (0 = no chop)
-                     brk: { roll: { keep: 0.35, chop: 0 }, speed: { keep: 0.3, chop: 0 }, square: { keep: 1, chop: 1, plant: 1 }, stop: { keep: 1, chop: 1, plant: 1 }, pivot: { keep: 0.75, chop: 0.5, plant: 0 } },   // plant = he redirects on the spot (no swing past it)
+                     brk: { roll: { keep: 0.35, chop: 0 }, speed: { keep: 0.3, chop: 0 }, square: { keep: 1, chop: 1, plant: 1 }, stop: { keep: 1, chop: 1, plant: 1 }, pivot: { keep: 0.75, chop: 0.5, plant: 2 } },   // plant = he redirects on the spot (no swing past it); 2 = a whip-back reversal too, at any speed
                      jabYd: 1.8,   // an inside leg shorter than this (yd) is run straight off a plant, not swung through his turning circle
                      wbAcc: 9,   // yd/s/s: a settled stop route's work-back builds up from a standstill
                      stopDec: 12, stopV: 1.2 };   // a come-back stop route slows at stopDec yd/s/s into the top, to stopV yd/s at the turn   // yd/s/s: a settled stop route's work-back builds up from a standstill
 // how each route breaks (brk) and stems (stem): speed / square / stop / roll / pivot, in / out / split
-const ROUTE_BRK = { speed: ['go', 'seam', 'seamBend', 'skinnyPost', 'wheel', 'drag', 'shallow', 'shallowHi'], square: ['dig', 'out', 'deepOut', 'dig15', 'inShort', 'postDig', 'deepCross', 'overDeep'],
-  stop: ['hitch', 'curl', 'comeback', 'stick', 'hook', 'sit', 'option', 'snag'], roll: ['speedOut', 'speedOutDeep', 'slant', 'slant2', 'flat', 'post', 'postShort', 'corner', 'cornerDeep'], pivot: ['whip', 'pivot'] };
+const ROUTE_BRK = { speed: ['go', 'seam', 'seamBend', 'skinnyPost', 'wheel', 'drag', 'shallow', 'shallowHi'], square: ['dig', 'out', 'deepOut', 'dig15', 'inShort', 'postDig', 'deepCross', 'overDeep', 'slant', 'slant2'],
+  stop: ['hitch', 'curl', 'comeback', 'stick', 'hook', 'sit', 'option', 'snag'], roll: ['speedOut', 'speedOutDeep', 'flat', 'post', 'postShort', 'corner', 'cornerDeep'], pivot: ['whip', 'pivot'] };
 const ROUTE_STEM = { in: ['corner', 'cornerDeep', 'out', 'deepOut', 'speedOut'], out: ['slant', 'dig', 'post', 'postShort', 'dig15', 'inShort'], split: ['hitch', 'curl', 'stick', 'option', 'go', 'seam'] };
 for (const b in ROUTE_BRK) for (const k of ROUTE_BRK[b]) if (ROUTES[k]) ROUTES[k].brk = b;
 for (const b in ROUTE_STEM) for (const k of ROUTE_STEM[b]) if (ROUTES[k]) ROUTES[k].stem = b;
@@ -3424,7 +3425,7 @@ const GEAR = { keys: ['glove', 'wrist', 'sleeve', 'sleeveC', 'tat', 'cleat', 'to
   // CAREER sticker items past the first word: their own int f.gy (never rolled), read by gearOf / gearSet, on the field as p.gearY (drawPlayer's GEAR_Y)
   ybits: { cleatX: [0, 2], visorG: [2, 1], sleeveX: [3, 2], pass: [5, 1], patchX: [6, 2], title: [8, 5], foil: [13, 3], decS: [16, 1], decF: [17, 1], decG: [18, 1], brace: [19, 2], chainS: [21, 4], towelS: [25, 3], patchL: [28, 3] },   // (decS / decF / decG: old saves' decals, moved once into f.gz's spots by gzRaw)   // (chainS: the CHAIN row's style past THIN GOLD; towelS: the towel's style; patchL: the PATCH row's patches past the captain's C / GOLD C / FOUNDER)   // (brace: a CAREER injury's look for the season, 1 = knee brace, 2 = taped forearm)
   // HELMET (CAREER picks; 0 = his team issue: shell / mask rolled from his name by group in gzRoll, cap / decals / stripe / chin strap plain): their own int f.gz, on the field p.gearZ
-  zbits: { shell: [0, 3], mask: [3, 3], maskC: [6, 3], cap: [9, 3], dec1: [12, 4], dec2: [16, 4], dec3: [20, 4], stripe: [24, 2], chin: [26, 2] },
+  zbits: { shell: [0, 3], mask: [3, 3], maskC: [6, 3], cap: [9, 3], dec1: [12, 4], dec2: [16, 4], dec3: [20, 4], stripe: [24, 2], chin: [26, 2], visorT: [28, 2] },   // (visorT: a CAREER visor tint past the 2-bit visor, 1 red / 2 purple / 3 blue; 0 = the plain visor field, so old saves read the same)
   shells: ['CLASSIC', 'FLEX', 'VENT', 'PLATE', 'BUCKET', 'LEATHER'], masks: ['OPEN', 'WIRE', 'TWO BAR', 'CAGE', 'BULL', 'KICKER'],   // (drawn by 07's HELM; f.gz holds 1-up indices)
   shellW: [5, 4, 2, 2, 0.4, 0], heavy: 320,   // (rolled shells: LEATHER never; heavy = a lineman's weight from which a BULL cage is twice as likely)
   maskW: { QB: [2, 5, 1, 0, 0, 0], WR: [5, 2, 1.5, 0, 0, 0], CB: [5, 2, 1.5, 0, 0, 0], S: [5, 1.5, 2, 0, 0, 0], RB: [1.5, 0.5, 5, 1, 0.3, 0], TE: [1, 0, 5, 1.5, 0.4, 0],
@@ -4504,7 +4505,7 @@ const ABIL_DEFS = {
   clutchGene: ab('S', 'QB', 'Clutch Gene', '4th down: his target catches 10% more, defenders break up 10% less.', { gate: 'fourth', up: 'laserMode' }),
   laserMode: ab('X', 'QB', 'Laser Mode', 'Every throw is perfectly accurate.', { attr: 'acc', clutch: true,
     on: [{ e: 'comp', n: 4, c: true, r: ['inc', 'int', 'sackT'] }], off: [{ e: 'int', n: 2 }, { e: 'inc', n: 2, c: true, r: ['comp'] }],
-    onT: '4 completions in a row', offT: '2 interceptions or 2 incompletions in a row' }),
+    onT: '4 completions in a row or late in a close game', offT: '2 interceptions or 2 incompletions in a row' }),
   untouchable: ab('X', 'QB', 'Untouchable', 'The first sack attempt every play becomes an escape.', { attr: 'awr',
     on: [{ e: 'escape', n: 2 }, { e: 'scramble', n: 1, v: 15 }], off: [{ e: 'sackT', n: 3 }],
     onT: '2 escaped sacks or a 15+ yd scramble', offT: '3 sacks' }),
@@ -4524,7 +4525,7 @@ const ABIL_DEFS = {
   mossMode: ab('X', 'WR', 'Moss Mode', 'Wins every jump ball against a shorter defender.', { attr: 'ctc',
     on: [{ e: 'contWin', n: 1 }], off: [{ e: 'contLoss', n: 2 }], onT: 'win a contested catch', offT: '2 contested catches lost' }),
   viseGrip: ab('X', 'WR', 'Vise Grip', 'No drops, even when hit at the catch.', { attr: 'ctc', clutch: true,
-    on: [{ e: 'catch', n: 3, drive: true }], off: [{ e: 'drop', n: 2 }, { e: 'tgtInc', n: 3, c: true, r: ['catch'] }], onT: '3 catches in one drive', offT: '2 drops or 3 targets in a row without a catch' }),
+    on: [{ e: 'catch', n: 3, drive: true }], off: [{ e: 'drop', n: 2 }, { e: 'tgtInc', n: 3, c: true, r: ['catch'] }], onT: '3 catches in one drive or late in a close game', offT: '2 drops or 3 targets in a row without a catch' }),
   stepAhead: ab('X', 'WR', 'Step Ahead', 'A free step of separation on every route break.', { attr: 'agi',
     on: [{ e: 'catch', n: 2, v: 15 }], off: [{ e: 'tgtInc', n: 4, c: true, r: ['catch'] }], onT: '2 catches of 15+ yd', offT: '4 targets in a row without a catch' }),
   firstStep: ab('X', 'WR', 'First Step', 'Wins a step off the line against every press man.', { attr: 'str',
@@ -4542,7 +4543,7 @@ const ABIL_DEFS = {
   matchupNightmare: ab('X', 'TE', 'Matchup Nightmare', 'Linebackers and safeties can\'t win a catch battle against him.', { attr: 'ctc',
     on: [{ e: 'catchVsLbS', n: 3 }], off: [{ e: 'incVsLbS', n: 2 }], onT: '3 catches against an LB / S', offT: '2 incompletions with an LB / S on him' }),
   goalLineMagnet: ab('X', 'TE', 'Goal Line Magnet', 'Inside the 10: open on the first read every play.', { attr: 'awr',
-    on: [{ e: 'rzCatch', n: 1 }], off: [{ e: 'rzFail', n: 1 }], onT: 'a red zone catch', offT: 'a red zone drive ends without points' }),
+    on: [{ e: 'rzCatch', n: 1 }], off: [{ e: 'rzFail', n: 1 }], onT: 'a red zone catch', offT: 'a red zone turnover' }),
   humanWall: ab('X', 'TE', 'Human Wall', 'His man never pressures the QB or makes the run tackle.', { attr: 'str',
     on: [{ e: 'cleanBlock', n: 6, c: true, r: ['blockFail'] }], off: [{ e: 'blockFail', n: 1 }], onT: '6 clean blocks in a row', offT: 'allows a sack or a tackle for loss' }),
   // RB
@@ -4557,7 +4558,7 @@ const ABIL_DEFS = {
   patientEyes: ab('S', 'RB', 'Patient Eyes', 'His holes stay open longer.', { up: 'unstoppable' }),
   screenSpecialist: ab('S', 'RB', 'Screen Specialist', 'Blockers hold longer on screens and his routes.', { up: 'secondWind' }),
   unstoppable: ab('X', 'RB', 'Unstoppable', 'The first tackle attempt every carry misses.', { attr: 'bal', clutch: true,
-    on: [{ e: 'brk', n: 3 }], off: [{ e: 'runShort', n: 3, c: true, r: ['runOk'] }], onT: '3 broken tackles', offT: '3 carries in a row of 2 yd or less' }),
+    on: [{ e: 'brk', n: 3 }], off: [{ e: 'runShort', n: 3, c: true, r: ['runOk'] }], onT: '3 broken tackles or late in a close game', offT: '3 carries in a row of 2 yd or less' }),
   jukeMachine: ab('X', 'RB', 'Juke Machine', 'No move cooldowns, and every move fools tacklers more.', { attr: 'spd',
     on: [{ e: 'moveMiss', n: 2 }], off: [{ e: 'tflT', n: 2 }], onT: '2 jukes / spins that make a tackler miss', offT: '2 tackles for loss' }),
   freightTrain: ab('X', 'RB', 'Freight Train', 'Wins every truck against DBs, and his stiff arms always work.', { attr: 'str',
@@ -4590,7 +4591,7 @@ const ABIL_DEFS = {
   finisher: ab('S', 'DL', 'Finisher', '3rd and long, and the last 2 min: a stronger rush.', { gate: 'finish', up: 'unblockable' }),
   kickSwatter: ab('S', 'DL', 'Kick Swatter', 'Much better odds to block field goals and extra points.', { up: 'wallSwatter' }),
   unblockable: ab('X', 'DL', 'Unblockable', 'Wins every rush move inside 1.5 s.', { attr: 'prs', clutch: true,
-    on: [{ e: 'sack', n: 1 }, { e: 'press', n: 3 }], off: [{ e: 'rushNone', n: 6, c: true, r: ['press', 'sack'] }], onT: 'a sack or 3 pressures', offT: '6 rushes in a row without pressure' }),
+    on: [{ e: 'sack', n: 1 }, { e: 'press', n: 3 }], off: [{ e: 'rushNone', n: 6, c: true, r: ['press', 'sack'] }], onT: 'a sack or 3 pressures or late in a close game', offT: '6 rushes in a row without pressure' }),
   ballPunch: ab('X', 'DL', 'Ball Punch', 'Every hit on the QB or the carrier has big fumble odds.', { attr: 'str',
     on: [{ e: 'forcedFum', n: 1 }, { e: 'qbHit', n: 2 }], off: [{ e: 'runAt10', n: 3 }], onT: 'force a fumble or 2 QB hits', offT: '3 runs of 10+ yd at him' }),
   wallSwatter: ab('X', 'DL', 'Wall Swatter', 'Tips every pass thrown through his lane.', { attr: 'prs',
@@ -4622,7 +4623,7 @@ const ABIL_DEFS = {
   antiMoss: ab('S', 'CB', 'Anti-Moss', 'No height penalty on jump balls.', { up: 'magnetHands' }),
   pickSix: ab('S', 'CB', 'Pick Six', 'A speed boost on interception returns.', { up: 'houseCall' }),
   lockdown: ab('X', 'CB', 'Lockdown', 'His receiver can\'t catch: every throw at him is a breakup / pick roll.', { attr: 'cov', clutch: true,
-    on: [{ e: 'covInc', n: 3, c: true, r: ['covCatch'] }], off: [{ e: 'tdA', n: 1 }, { e: 'allowed', n: 60, sum: true }], onT: '3 targets in a row without a catch allowed', offT: 'a TD or 60 yd allowed' }),
+    on: [{ e: 'covInc', n: 3, c: true, r: ['covCatch'] }], off: [{ e: 'tdA', n: 1 }, { e: 'allowed', n: 60, sum: true }], onT: '3 targets in a row without a catch allowed or late in a close game', offT: 'a TD or 60 yd allowed' }),
   magnetHands: ab('X', 'CB', 'Magnet Hands', 'Every ball he touches becomes a pick try.', { attr: 'ctc',
     on: [{ e: 'int', n: 1 }, { e: 'pbu', n: 2 }], off: [{ e: 'covCatch', n: 2, v: 20 }], onT: 'an interception or 2 breakups', offT: '2 catches of 20+ yd allowed' }),
   houseCall: ab('X', 'CB', 'House Call', 'Every return gets a speed burst and breaks the first tackle.', { attr: 'spd',
@@ -4650,7 +4651,7 @@ const ABIL_DEFS = {
   coffinCorner: ab('S', 'K', 'Coffin Corner', 'Better odds to down his punts inside the 10.', { up: 'pinPoint' }),
   returnMan: ab('S', 'WR RB CB S', 'Return Man', 'Returning a kick: the first cover man always misses.', { up: { WR: 'afterburner', RB: 'unstoppable', CB: 'houseCall', S: 'jumpTheRoute' } }),
   automatic: ab('X', 'K', 'Automatic', 'A perfect meter: wind and icing are ignored.', { attr: 'kac', clutch: true,
-    on: [{ e: 'fgMade', n: 2 }, { e: 'fgMade', n: 1, v: 45 }], off: [{ e: 'fgMiss', n: 2 }], onT: '2 made field goals or one from 45+', offT: '2 misses' }),
+    on: [{ e: 'fgMade', n: 2 }, { e: 'fgMade', n: 1, v: 45 }], off: [{ e: 'fgMiss', n: 2 }], onT: '2 made field goals or one from 45+ or late in a close game', offT: '2 misses' }),
   moonShot: ab('X', 'K', 'Moon Shot', '+10 yd of range and every kickoff is a touchback.', { attr: 'kpw',
     on: [{ e: 'fgMade', n: 1, v: 45 }, { e: 'fgMade', n: 2, v: 40 }], off: [{ e: 'kickBlocked', n: 1 }], onT: 'a 45+ yd field goal or two from 40+', offT: 'a blocked kick' }),
   pinPoint: ab('X', 'K', 'Pin Point', 'His punts land on the yard line he aims at.', { attr: 'poi',
@@ -4683,10 +4684,10 @@ Object.assign(ABIL_DEFS, {
   cutbackKid: ab('S', 'RB', 'Cutback Kid', 'No speed lost cutting back against the flow.', { up: 'pencilPusher' }),
   texasTwoStep: ab('S', 'RB', 'Texas Two-Step', 'A free step on backers out of his break.', { up: 'screenDoor' }),
   fieldTrip: ab('X', 'RB', 'Field Trip', 'His first cut every run is free.', { attr: 'spd', on: [ON('run', 1, { v: 20 }), ON('run', 2, { v: 10 })], off: [ON('tflT', 1)], onT: 'a 20+ run or two 10+ runs', offT: 'tackled for a loss' }),
-  pencilPusher: ab('X', 'RB', 'Pencil Pusher', 'Always falls forward for 2 more yards.', { attr: 'str', on: [ON('run', 3, { v: 4, c: true })], off: [ON('runShort', 2, { c: true, r: ['runOk'] })], onT: '3 straight runs of 4+', offT: 'stuffed twice in a row' }),
-  screenDoor: ab('X', 'RB', 'Screen Door', 'Screen blockers get out fast and land.', { attr: 'bal', on: [ON('catch1st', 2)], off: [ON('drop', 1), ON('catchStuff', 1)], onT: '2 catches for first downs', offT: 'a drop or a catch for a loss' }),
+  pencilPusher: ab('X', 'RB', 'Pencil Pusher', 'Always falls forward for 2 more yards.', { attr: 'str', on: [ON('run', 3, { v: 4, c: true })], off: [ON('runShort', 2, { c: true, r: ['runOk'] })], onT: '3 straight runs of 4+', offT: '2 straight runs of 2 yd or less' }),
+  screenDoor: ab('X', 'RB', 'Screen Door', 'Screen blockers get out fast and land.', { attr: 'bal', on: [ON('catch1st', 2)], off: [ON('drop', 1), ON('catchStuff', 1)], onT: '2 catches for first downs', offT: 'a drop or no gain after a catch' }),
   lateBell: ab('X', 'RB', 'Late Bell', 'Tacklers miss him more late in games.', { attr: 'bal', on: [ON('run', 15, { v: -99 })], off: [ON('fumT', 1)], onT: '15 carries', offT: 'a fumble' }),
-  lunchMoney: ab('X', 'RB', 'Lunch Money', 'Defensive backs only get arm tackles on him.', { attr: 'str', on: [ON('brk', 2)], off: [ON('runShort', 2, { c: true, r: ['runOk'] })], onT: '2 broken tackles', offT: 'dropped on first contact twice in a row' }),
+  lunchMoney: ab('X', 'RB', 'Lunch Money', 'Defensive backs only get arm tackles on him.', { attr: 'str', on: [ON('brk', 2)], off: [ON('runShort', 2, { c: true, r: ['runOk'] })], onT: '2 broken tackles', offT: '2 straight runs of 2 yd or less' }),
   // WR
   lineLeader: ab('F', 'WR', 'Line Leader', 'Quicker start against off coverage.', { up: 'teachersPet' }),
   sharpCorners: ab('F', 'WR', 'Sharp Corners', 'Square cuts take one step less.', { up: 'sitDownArtist' }),
@@ -4694,10 +4695,10 @@ Object.assign(ABIL_DEFS, {
   tattletale: ab('S', 'WR', 'Tattletale', 'Bluffs never fool his blitz points.', { up: 'showAndTell' }),
   sitDownArtist: ab('S', 'WR', 'Sit-Down Artist', 'Always finds the hole on curls and sits.', { up: 'origami' }),
   backShoulder: ab('S', 'WR', 'Back Shoulder', 'Wins the back shoulder throw.', { up: 'doubleDutch' }),
-  doubleDutch: ab('X', 'WR', 'Double Dutch', 'Every DB bites on his first move.', { attr: 'agi', on: [ON('dblCatch', 1), ON('catch', 2, { v: 3 })], off: [ON('tgtInc', 2, { c: true, r: ['catch'] })], onT: 'a double move catch or 2 roomy catches', offT: '2 straight misses his way' }),
-  origami: ab('X', 'WR', 'Origami', 'His cuts lose no speed at all.', { attr: 'agi', on: [ON('catch', 2)], off: [ON('drop', 1)], onT: '2 catches on breaking routes', offT: 'a drop' }),
+  doubleDutch: ab('X', 'WR', 'Double Dutch', 'Every DB bites on his first move.', { attr: 'agi', on: [ON('dblCatch', 1), ON('catch', 2, { v: 3 })], off: [ON('tgtInc', 2, { c: true, r: ['catch'] })], onT: 'a double move catch or 2 catches of 3+ yd', offT: '2 straight misses his way' }),
+  origami: ab('X', 'WR', 'Origami', 'His cuts lose no speed at all.', { attr: 'agi', on: [ON('catch', 2)], off: [ON('drop', 1)], onT: '2 catches', offT: 'a drop' }),
   showAndTell: ab('X', 'WR', 'Show and Tell', 'Surer hands and a louder crowd.', { attr: 'ctc', on: [ON('celebChosen', 1)], off: [ON('tgtInc', 2, { c: true, r: ['catch'] })], onT: 'you celebrate his 20+ catch', offT: '2 straight misses his way' }),
-  paperCut: ab('X', 'WR', 'Paper Cut', 'First tackler takes a bad angle on slants.', { attr: 'spd', on: [ON('yac', 2, { v: 15 })], off: [ON('catchStuff', 2, { c: true, r: ['catch'] })], onT: '2 catches with 15+ after the catch', offT: 'first tackler drops him twice in a row' }),
+  paperCut: ab('X', 'WR', 'Paper Cut', 'First tackler takes a bad angle on slants.', { attr: 'spd', on: [ON('yac', 2, { v: 15 })], off: [ON('catchStuff', 2, { c: true, r: ['catch'] })], onT: '2 catches with 15+ after the catch', offT: '2 catches in a row with no gain after' }),
   thirdAndClass: ab('X', 'WR', 'Third and Class', 'Wide open at the sticks.', { attr: 'awr', on: [ON('conv3c', 2)], off: [ON('fail3', 1)], onT: '2 third down conversions', offT: 'a failed third down target' }),
   // TE
   deskMate: ab('F', 'TE', 'Desk Mate', 'Better double teams beside the tackle.', { up: 'hotRead' }),
@@ -4705,10 +4706,10 @@ Object.assign(ABIL_DEFS, {
   hotRead: ab('S', 'TE', 'Hot Read', 'Always spots the blitz off his side.', { up: 'studyHall' }),
   screenLead: ab('S', 'TE', 'Screen Lead', 'His first screen block always lands.', { up: 'bigKid' }),
   studyHall: ab('X', 'TE', 'Study Hall', 'Zone backers react late to him.', { attr: 'awr', on: [ON('catchShort', 3)], off: [ON('drop', 1)], onT: '3 catches under 10 yards', offT: 'a drop' }),
-  bigKid: ab('X', 'TE', 'Big Kid', 'DBs bounce off his first hit.', { attr: 'str', on: [ON('brk', 2), ON('contWin', 2)], off: [ON('catchStuff', 2, { c: true, r: ['catch'] })], onT: '2 broken tackles or contested wins', offT: 'tackled alone twice in a row' }),
-  threeHolePunch: ab('X', 'TE', 'Three-Hole Punch', 'His blocks open a wider lane.', { attr: 'str', on: [ON('cleanBlock', 3)], off: [ON('tflA', 1), ON('sackA', 1)], onT: '3 key run blocks', offT: 'his man makes a TFL or sack' }),
-  seamRipper: ab('X', 'TE', 'Seam Ripper', 'Safeties close late on his seam.', { attr: 'spd', on: [ON('catch', 1, { v: 20 })], off: [ON('tgtInc', 2, { c: true, r: ['catch'] })], onT: 'a 20+ seam or post catch', offT: '2 deep targets defended' }),
-  fieldDay: ab('X', 'TE', 'Field Day', 'Wins every box-out inside the 20.', { attr: 'ctc', on: [ON('rzCatch', 1)], off: [ON('rzFail', 2)], onT: 'a red zone touchdown', offT: '2 red zone misses' }),
+  bigKid: ab('X', 'TE', 'Big Kid', 'DBs bounce off his first hit.', { attr: 'str', on: [ON('brk', 2), ON('contWin', 2)], off: [ON('catchStuff', 2, { c: true, r: ['catch'] })], onT: '2 broken tackles or contested wins', offT: '2 catches in a row with no gain after' }),
+  threeHolePunch: ab('X', 'TE', 'Three-Hole Punch', 'His blocks open a wider lane.', { attr: 'str', on: [ON('cleanBlock', 3)], off: [ON('tflA', 1), ON('sackA', 1)], onT: '3 clean blocks', offT: 'his man makes a TFL or sack' }),
+  seamRipper: ab('X', 'TE', 'Seam Ripper', 'Safeties close late on his seam.', { attr: 'spd', on: [ON('catch', 1, { v: 20 })], off: [ON('tgtInc', 2, { c: true, r: ['catch'] })], onT: 'a 20+ yd catch', offT: '2 straight misses his way' }),
+  fieldDay: ab('X', 'TE', 'Field Day', 'Wins every box-out inside the 20.', { attr: 'ctc', on: [ON('rzTd', 1)], off: [ON('rzFail', 2)], onT: 'a red zone touchdown', offT: '2 red zone turnovers' }),
   // OL
   stapler: ab('F', 'OL', 'Stapler', 'Harder to shed in the first second.', { up: 'secondLevel' }),
   slipOut: ab('F', 'OL', 'Slip Out', 'Quicker release on screens.', { up: 'lateHands' }),
@@ -4716,17 +4717,17 @@ Object.assign(ABIL_DEFS, {
   lateHands: ab('S', 'OL', 'Late Hands', 'Counter moves fail against him.', { up: 'threeRingBinder' }),
   threeRingBinder: ab('X', 'OL', 'Three-Ring Binder', 'The linemen beside him hold longer too.', { attr: 'blk', on: [ON('cleanSet', 10, { c: true, r: ['pressA', 'sackA'] })], off: [ON('pressA', 1)], onT: '10 clean pass sets in a row', offT: 'gives up a pressure' }),
   detention: ab('X', 'OL', 'Detention', 'A man he flattens stays down longer.', { attr: 'str', on: [ON('pancake', 2)], off: [ON('tflA', 1)], onT: '2 pancakes', offT: 'beaten for a TFL' }),
-  convoy: ab('X', 'OL', 'Convoy', 'His blocks in space always land.', { attr: 'spd', on: [ON('spaceBlock', 2)], off: [ON('blockFail', 1)], onT: '2 blocks in space', offT: 'a whiff' }),
+  convoy: ab('X', 'OL', 'Convoy', 'His blocks in space always land.', { attr: 'spd', on: [ON('spaceBlock', 2)], off: [ON('blockFail', 1)], onT: '2 blocks in space', offT: 'allows a sack or a tackle for loss' }),
   teachersNotLooking: ab('X', 'OL', "Teacher's Not Looking", 'Beaten, he rides the rusher with no flag.', { attr: 'blk', on: [ON('cleanSet', 12, { c: true, r: ['pressA', 'sackA'] })], off: [ON('sackA', 1)], onT: '12 clean sets in a row', offT: 'gives up a sack' }),
   // DL
   heavyHands: ab('F', 'DL', 'Heavy Hands', 'His first punch staggers the blocker.', { up: 'noFreeLunch' }),
   noFreeLunch: ab('S', 'DL', 'No Free Lunch', 'Let go too easily, he smells the screen.', { up: 'pencilSharpener' }),
   containRules: ab('S', 'DL', 'Contain Rules', 'The QB never escapes his side.', { up: 'bellRinger' }),
   stuntDouble: ab('S', 'DL', 'Stunt Double', 'His twists win faster.', { up: 'fireDrill' }),
-  pencilSharpener: ab('X', 'DL', 'Pencil Sharpener', 'His counter moves chain at once.', { attr: 'prs', on: [ON('hurry', 2)], off: [ON('pancakeT', 1), ON('rushNone', 8, { c: true, r: ['press'] })], onT: '2 hurries', offT: 'pancaked or a drive with no pressure' }),
+  pencilSharpener: ab('X', 'DL', 'Pencil Sharpener', 'His counter moves chain at once.', { attr: 'prs', on: [ON('hurry', 2)], off: [ON('pancakeT', 1), ON('rushNone', 8, { c: true, r: ['press'] })], onT: '2 hurries', offT: 'pancaked or 8 rushes in a row with no pressure' }),
   bellRinger: ab('X', 'DL', 'Bell Ringer', 'His hurries spray throws wide.', { attr: 'str', on: [ON('sack', 1)], off: [ON('compOver', 3, { c: true, r: ['sack', 'press'] })], onT: 'a sack', offT: '3 straight completions' }),
   recessBully: ab('X', 'DL', 'Recess Bully', 'Plays two gaps at once.', { attr: 'str', on: [ON('runStuff', 2)], off: [ON('runAt10', 1)], onT: '2 run stuffs', offT: 'a 10+ run through his gap' }),
-  paperShredder: ab('X', 'DL', 'Paper Shredder', 'Double teams on him break in a second.', { attr: 'prs', on: [ON('bat', 1), ON('forcedFum', 1)], off: [ON('rushNone', 10, { c: true, r: ['press'] })], onT: 'a batted ball or a strip', offT: 'a long stretch with no pressure' }),
+  paperShredder: ab('X', 'DL', 'Paper Shredder', 'Double teams on him break in a second.', { attr: 'prs', on: [ON('bat', 1), ON('forcedFum', 1)], off: [ON('rushNone', 10, { c: true, r: ['press'] })], onT: 'a batted ball or a strip', offT: '10 rushes in a row with no pressure' }),
   fireDrill: ab('X', 'DL', 'Fire Drill', 'Instant get-off on third and long.', { attr: 'prs', on: [ON('hurry3', 1)], off: [ON('conv3A', 1)], onT: 'a third down pressure', offT: 'a third and 5+ converted' }),
   // LB
   screenEyes: ab('F', 'LB', 'Screen Eyes', 'Reads screens sooner.', { up: 'hallMonitor' }),
@@ -4735,7 +4736,7 @@ Object.assign(ABIL_DEFS, {
   spyGlass: ab('S', 'LB', 'Spy Glass', 'As a spy, the QB never gets far.', { up: 'lineCutter' }),
   answerKey: ab('X', 'LB', 'Answer Key', 'Knows run or pass and the gap at the snap.', { attr: 'cov', on: [ON('stop2', 2)], off: [ON('runAt10', 1), ON('missTk', 1)], onT: '2 run stops for 2 or less', offT: 'a 10+ run or a missed tackle' }),
   substituteTeacher: ab('X', 'LB', 'Substitute Teacher', 'Covers backs and tight ends like a DB.', { attr: 'cov', on: [ON('pbu', 1), ON('int', 1)], off: [ON('covCatch', 2, { c: true, r: ['covInc'] })], onT: 'a breakup or a pick', offT: '2 straight catches on him' }),
-  snowDay: ab('X', 'LB', 'Snow Day', 'His blitz is never arrowed or pointed out.', { attr: 'spd', on: [ON('sack', 1), ON('blitzHit', 2)], off: [ON('rushNone', 4, { c: true, r: ['press'] })], onT: 'a sack or 2 pressures blitzing', offT: 'picked up again and again' }),
+  snowDay: ab('X', 'LB', 'Snow Day', 'His blitz is never arrowed or pointed out.', { attr: 'spd', on: [ON('sack', 1), ON('blitzHit', 2)], off: [ON('rushNone', 4, { c: true, r: ['press'] })], onT: 'a sack or 2 pressures blitzing', offT: '4 rushes in a row with no pressure' }),
   dodgeball: ab('X', 'LB', 'Dodgeball', 'Big hits stun and tackles stick.', { attr: 'str', on: [ON('bigHit', 1), ON('forcedFum', 1)], off: [ON('missTk', 1)], onT: 'a hit stick or a forced fumble', offT: 'a missed tackle' }),
   lineCutter: ab('X', 'LB', 'Line Cutter', 'Slips the first blocker on his fit.', { attr: 'spd', on: [ON('tfl', 1)], off: [ON('runAt10', 1)], onT: 'a tackle for loss', offT: 'a run of 10+' }),
   // CB
@@ -4746,17 +4747,17 @@ Object.assign(ABIL_DEFS, {
   permanentRecord: ab('X', 'CB', 'Permanent Record', 'Jumps any route that man already ran.', { attr: 'cov', on: [ON('pbu', 2)], off: [ON('covCatch', 1, { v: 15 })], onT: '2 breakups', offT: 'a 15+ catch on him' }),
   pickPocket: ab('X', 'CB', 'Pick Pocket', 'Breakups from behind become strips.', { attr: 'cov', on: [ON('covInc', 3)], off: [ON('tdA', 1)], onT: '3 targets defended', offT: 'a touchdown on him' }),
   island: ab('X', 'CB', 'Island', 'His safety help shades the other way.', { attr: 'cov', on: [ON('covInc', 3, { c: true, r: ['covCatch'] })], off: [ON('covCatch', 1, { v: 10 })], onT: 'no catches on 3 targets', offT: 'a 10+ catch' }),
-  wanderingEyes: ab('X', 'CB', 'Wandering Eyes', 'Reads your aim exactly while he looks.', { attr: 'cov', on: [ON('pbu', 1)], off: [ON('lookedOff', 1), ON('covCatch', 1, { v: 20 })], onT: 'a breakup watching the QB', offT: 'beaten by a look-off' }),
+  wanderingEyes: ab('X', 'CB', 'Wandering Eyes', 'Reads your aim exactly while he looks.', { attr: 'cov', on: [ON('pbu', 1)], off: [ON('lookedOff', 1), ON('covCatch', 1, { v: 20 })], onT: 'a breakup', offT: 'beaten by a look-off or a 20+ catch' }),
   // S
   pokerFace: ab('F', 'S', 'Poker Face', 'His pre-snap fakes fool more points.', { up: 'eyesOwnPaper' }),
   eyesOwnPaper: ab('S', 'S', 'Eyes on Your Own Paper', 'Can never be looked off.', { up: 'splitDifference' }),
   lostAndFound: ab('S', 'S', 'Lost and Found', 'Every tipped ball near him is a pick try.', { up: 'lastLine' }),
   lateRotation: ab('S', 'S', 'Late Rotation', 'Rotates at the snap with no tell.', { up: 'fireAlarm' }),
-  finalExam: ab('X', 'S', 'Final Exam', 'More range and a faster break.', { attr: 'cov', on: [ON('stop2', 1)], off: [ON('tdA', 1)], onT: 'a fourth quarter stop in a one score game', offT: 'a touchdown allowed' }),
-  crossingGuard: ab('X', 'S', 'Crossing Guard', 'Walls every crosser in his zone.', { attr: 'str', on: [ON('crosserHit', 2)], off: [ON('covCatch', 1, { v: 15 })], onT: '2 hits or breakups on crossers', offT: 'a 15+ crosser' }),
+  finalExam: ab('X', 'S', 'Final Exam', 'More range and a faster break.', { attr: 'cov', on: [ON('stopLate', 1)], off: [ON('tdA', 1)], onT: 'a fourth quarter stop in a one score game', offT: 'a touchdown allowed' }),
+  crossingGuard: ab('X', 'S', 'Crossing Guard', 'Walls every crosser in his zone.', { attr: 'str', on: [ON('crosserHit', 2)], off: [ON('covCatch', 1, { v: 15 })], onT: '2 tackles on crossers', offT: 'a 15+ catch on him' }),
   lastLine: ab('X', 'S', 'Last Line', 'Never misses as the last man.', { attr: 'str', on: [ON('tklLast', 1)], off: [ON('missTk', 1)], onT: 'a touchdown saving tackle', offT: 'a missed tackle' }),
   splitDifference: ab('X', 'S', 'Split the Difference', 'Covers two deep threats at once.', { attr: 'cov', on: [ON('deepDef', 1)], off: [ON('allowed', 1, { v: 25 })], onT: 'a deep ball defended', offT: 'beaten for 25+' }),
-  fireAlarm: ab('X', 'S', 'Fire Alarm', 'His blitz stays hidden until the snap.', { attr: 'spd', on: [ON('blitzHit', 1)], off: [ON('rushNone', 2, { c: true, r: ['press'] })], onT: 'a pressure on a safety blitz', offT: 'picked up' }),
+  fireAlarm: ab('X', 'S', 'Fire Alarm', 'His blitz stays hidden until the snap.', { attr: 'spd', on: [ON('blitzHit', 1)], off: [ON('rushNone', 2, { c: true, r: ['press'] })], onT: 'a pressure on a safety blitz', offT: '2 rushes in a row with no pressure' }),
   // K
   cleanPlant: ab('F', 'K', 'Clean Plant', 'Mud and puddles never bother him.', { up: 'doinkLuck' }),
   doinkLuck: ab('S', 'K', 'Doink Luck', 'Doinks bounce in most of the time.', { up: 'goldStar' }),
@@ -5341,6 +5342,7 @@ function xfLive82(E, yds, next) {   // a completion: the events (blitz beaten, f
   if ((k === 'drag' || k === 'shallow' || k === 'shallowhi' || k === 'deepcross' || k === 'overdeep' || k.startsWith('mesh')) && xfHit) E(xfHit, 'crosserHit');
   if (aiOff() && ai && ai.c2 && ai.c2.look) E(qb, 'lookOff');
 }
+const xfLate = () => !!game && game.quarter >= 4 && Math.abs((game.blue || 0) - (game.red || 0)) <= XF_FLOW.clutchPts;   // (Final Exam's stop: the fourth quarter or OT, a one score game)
 function xfLive(text, next, kind) {
   const E = (p, e, v) => xfEvent(xfS(p), e, v), yds = Math.round(((kind === 'td' ? FIELD : next) - los) / YL);
   const near = p => p ? [...back7, ...dl].filter(d => dist(d, p) <= 6 * YD).sort((a, b) => dist(a, p) - dist(b, p))[0] : null;
@@ -5376,7 +5378,7 @@ function xfLive(text, next, kind) {
     E(playCatcher, 'catch', yds); E(playCatcher, 'recYds', yds);
     if (yds - xfAir <= 0) E(playCatcher, 'catchStuff');
     if (xfCont) E(playCatcher, 'contWin');
-    if (rz) E(playCatcher, 'rzCatch');
+    if (rz) { E(playCatcher, 'rzCatch'); if (kind === 'td') E(playCatcher, 'rzTd'); }
     if (cov) {
       E(cov, 'covCatch', yds); E(cov, 'allowed', Math.max(0, yds)); if (kind === 'td') E(cov, 'tdA');
       if (cov.role === 'LB' || cov.role === 'S') E(playCatcher, 'catchVsLbS');
@@ -5395,7 +5397,7 @@ function xfLive(text, next, kind) {
     }
     if (yds < 0) { E(runner, 'tflT'); E(xfHit, 'tfl'); }
     if (xfHit && xfHit.team === 'def') {
-      if (yds <= 2) { E(xfHit, 'stop2'); E(xfHit, 'runStuff'); }
+      if (yds <= 2) { E(xfHit, 'stop2'); E(xfHit, 'runStuff'); if (xfLate()) E(xfHit, 'stopLate'); }
       for (const b of [...ols, ...recs].filter(b => b.assign === xfHit)) { if (yds <= 2) E(b, 'manStop'); if (yds < 0) { E(b, 'tflA'); E(b, 'blockFail'); } else E(b, 'cleanBlock'); }
     }
   }
@@ -5454,7 +5456,7 @@ function xfSimRun(oKey, dKey, a) {
     } else {
       const air = a.shot ? g * 0.8 : Math.max(1, g * 0.55 + 2);
       E(q, 'comp', air); E(tg, 'catch', g); E(tg, 'recYds', g); if (Math.random() < F.simCont) E(tg, 'contWin');
-      if (rzP) E(tg, 'rzCatch'); if (a.down === 3 && g >= (a.togo || 99)) E(q, 'conv3'); if (Math.random() < F.simHit) E(cov, 'bigHit');
+      if (rzP) { E(tg, 'rzCatch'); if ((a.pos || 0) + g >= 100) E(tg, 'rzTd'); } if (a.down === 3 && g >= (a.togo || 99)) E(q, 'conv3'); if (Math.random() < F.simHit) E(cov, 'bigHit');
       if (tg && tg.group === 'TE' && cov && (cov.group === 'LB' || cov.group === 'S')) E(tg, 'catchVsLbS');
       E(cov, 'covCatch', g); E(cov, 'allowed', Math.max(0, g)); E(cov, 'tkl');
       for (const d of DL) E(d, 'compOver');
@@ -5466,7 +5468,7 @@ function xfSimRun(oKey, dKey, a) {
     if (g >= 8 && Math.random() < F.simBrk) { E(b, 'brk'); if (Math.random() < 0.5) E(b, 'moveMiss'); }
     for (const o of OL) E(o, 'teamRush', Math.max(0, g));
     for (const d of DL) E(d, 'rushAllowed', Math.max(0, g));
-    const t = rp(front); E(t, 'tkl'); if (g <= 2) E(t, 'stop2');
+    const t = rp(front); E(t, 'tkl'); if (g <= 2) { E(t, 'stop2'); if (xfLate()) E(t, 'stopLate'); }
     if (g < 0) { E(b, 'tflT'); E(t, 'tfl'); E(rp(OL), 'tflA'); }
     if (g >= 10) for (const d of front) E(d, 'runAt10');
     if (g >= 6) E(rp(OL), 'pancake');

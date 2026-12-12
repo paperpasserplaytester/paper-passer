@@ -726,17 +726,20 @@ function ooSetup() {
   const own = oo.dWho && oo.dWho(), D0 = own && defenders().includes(own) ? own : P ? P.def : m === 'run' || m === 'tackle' || m === 'pairTk' ? sT : cbT, D = D0;   // (the lone defender; dWho = a Career defender's own body)
   const manOn = (r, D = D0) => { Object.assign(D, { man: r, jamTried: D !== cbT, passed: false, zone: { d: 8, y: r.y, r: 8 }, coverOn: r, blitz: false }); if (D !== cbT || Math.abs(D.y - r.y) > OO_ALIGN_YD * YD) { D.x = r.x + 6 * YL; D.y = r.y; } };   // (one receiver against one defender: always man, the corner from where he lined up)   // (a safety covers the slot man to man; the zone object stays: defendBall reads zone.deep once the ball is up)
   if (m === 'run') {
-    oo.bench.push(...dl, ...ols, ...lone(D), ...recs);
+    const dr = PDR && PDR.di >= 0 ? PDR.drills[PDR.di] : null, G = dr && dr.trio && !PCB_RUN ? [lbW, lbS].filter(d => d && d !== D) : [];   // (the GAUNTLET: two linebackers in front of the safety)
+    oo.bench.push(...dl, ...ols, ...lone(D, ...G), ...recs);
     D.x = los + (P ? 7 : 13) * YL; D.y = MID;
+    for (let i = 0; i < G.length; i++) { G[i].x = los + 5 * YL; G[i].y = MID + (i ? 1 : -1) * 4 * YD; G[i].blitz = false; }
     if (P) { rb.x = qb.x - 4 * YL; rb.y = qb.y + 1.6 * YD; rb.home = { x: rb.x, y: rb.y }; }   // (the back is always lined up in the backfield, behind the QB)
   } else if (m === 'tackle') {
     oo.bench.push(...ols, ...recs, ...lone(D));
     D.x = los + (P ? 6 : 8) * YL; D.y = MID;
+    if ((PDR && PDR.pcr) || own) Object.assign(D, { man: rb, coverOn: rb, blitz: false, passed: false, zone: { d: 8, y: rb.y, r: 8 } });   // (a Career rep or the Career tutorial: man to man on the runner, never a zone or a parked receiver)
     ud = null; udIdx = Math.max(0, defenders().indexOf(D));
   } else if (m === 'db') {
     const r = P ? P.off : sides[0].recs[0];
     oo.bench.push(...ols, rb, ...recs.filter(o => o !== r), ...lone(D));
-    setPath(r, TUT_ROUTES.fade, 1); r.teBlock = false; manOn(r);
+    const car = PDR && PDR.pcr; setPath(r, car ? pcrRepRoute() : TUT_ROUTES.fade, car ? (r.y < MID ? 1 : -1) : 1); r.teBlock = false; manOn(r);   // (a Career's drill / reps: a different route each rep)
     ud = null; udIdx = Math.max(0, defenders().indexOf(D));
   } else if (m === 'wr') {
     const r = P ? P.off : (oo.who && oo.who()) || recs[0];
@@ -764,9 +767,9 @@ function ooSetup() {
     else if (cs === 'drill') oo.bench.push(...dl);   // (a Career drill: the coverage stays on the field)
     else oo.bench.push(...dl, ...back7);
   }
-  else if (m === 'rbAlone') { oo.bench.push(...dl, ...back7, ...ols, ...recs); oo.man = rb; }   // (a Career back's first lessons: his QB, nobody else)
-  else if (m === 'rbAir') {   // (a Career back's ROUTES ON AIR: his QB and him on a back's route, nobody else)
-    oo.bench.push(...dl, ...back7, ...ols, ...recs); rb.protect = false; rb.passBlock = false; oo.man = rb;
+  else if (m === 'rbAlone') { oo.bench.push(...dl, ...back7, ...recs); oo.man = rb; }   // (a Career back's first lessons: his QB and his line, no defense: a team rep, never him alone)
+  else if (m === 'rbAir') {   // (a Career back's ROUTES ON AIR: his QB, his line and him on a back's route)
+    oo.bench.push(...dl, ...back7, ...recs); rb.protect = false; rb.passBlock = false; oo.man = rb;   // (his QB, his line and him: no defense)
     setPath(rb, RB_ROUTES[Math.floor(Math.random() * RB_ROUTES.length)], rb.y < MID ? -1 : 1); }
   else if (m === 'rb9') oo.bench.push(...recs.filter(r => !r.isTE), cbT, cbB, sT, sB);   // (a Career back's INSIDE RUN 9-ON-7: no wideouts, no secondary)
   else if (m === '7on7') { oo.bench.push(...dl, ...ols); if (PDR && PDR.pcr && pcr && pcr.pos === 'WR') { const r = pcrMineR(); let c = null; for (const d of back7) if (d.role === 'CB' && (!c || Math.abs(d.y - r.y) < Math.abs(c.y - r.y))) c = d; if (r && c) manOn(r, c); } }   // (a WR Career's 7-on-7: the corner on his side plays him man to man)   // (practice 7-ON-7: no linemen; oo.drive = the ball moves on, endPlay's 1v1 respot is skipped)   // (practice TARGET RINGS: no defense, everyone runs his route)
@@ -2177,7 +2180,7 @@ function wxAudio() {
 // (other x vol). Playback rate follows his speed (rate at a standstill .. at WR_TOP, capped at max), so the steps quicken as he speeds up; min = yd/s under which
 // he's silent. Rain past SND_USE.wetFrom cross-fades to the wet stride (x wetRate: its steps come 1.67 x as fast, so the same man's feet match), past wet2From
 // to steps_wet2; xf = the surface cross-fade's time constant (s). Level = vol x fieldVol('steps')
-const STEPS = { files: ['audio/steps_grass.mp3', 'audio/steps_wet.mp3', 'audio/steps_wet2.mp3'], vol: 0.23, other: 0.3, rate: [0.55, 1.9], max: 2.2, min: 1.5, fade: 1.2,
+const STEPS = { files: ['audio/steps_grass.mp3', 'audio/steps_wet.mp3', 'audio/steps_wet2.mp3'], vol: 0.23, other: 0.3, rbK: 0.4, rate: [0.55, 1.9], max: 2.2, min: 1.5, fade: 1.2,
   wetRate: 0.6, wet2From: 0.85, xf: 0.4, elTo: 2.98 };   // (elTo: the dry loop's length, for the media-element fallback from a file:// page)
 const stepEls = [null, null];
 function controlledPlayer() {
@@ -2212,7 +2215,7 @@ function stepAudio() {
   if (!stepTried && actx) stepLoad();
   if (!sndOn()) { silenceLoops(); return; }
   const on = sndOn() && !liteGame() && !(rec && rec.replaying) && state !== 'pre' && state !== 'done';   // (performance mode: no footstep loops)
-  const me = on ? controlledPlayer() : null, spd = stepSpd;
+  const me = on ? controlledPlayer() : null, spd = stepSpd, rbHero = on && !!pcr && pcrMain('CARRY');   // (a Career back's own camera sits on his feet: quieter)
   // the other one: the fastest man near the camera, not on the ground
   let other = null;
   if (on) {
@@ -2223,7 +2226,7 @@ function stepAudio() {
     }
   }
   for (let i = 0; i < 2; i++) {   // (a plain loop, the same order and arithmetic: the old forEach over fresh arrays made garbage every frame)
-    const p = i ? other : me, base = (i ? STEPS.vol * STEPS.other : STEPS.vol) * fieldVol('steps', p ? p.x : null, p ? p.y : null);
+    const p = i ? other : me, base = (i ? STEPS.vol * STEPS.other : STEPS.vol) * (rbHero ? STEPS.rbK : 1) * fieldVol('steps', p ? p.x : null, p ? p.y : null);
     const s = spd(p), airborne = p && (p.z > 2 * S || p.action === 'dive' || p.action === 'slide' || p.action === 'down');
     const want = p && !airborne && s > STEPS.min ? base * Math.min(1, (s - STEPS.min) / 4) * volOf('players') * duck : 0;
     if (stepBuf && actx && actx.state === 'running') {   // the loop as a Web Audio buffer: sample-exact loop points on zero crossings, nothing is seeked (the HTML element's seek back to the loop start was the click)
@@ -2785,6 +2788,7 @@ const PRAC_DRILL = { wait: 1.6, cpuSnap: 0.6, hud: { x: 12, y: 8, w: 300, h: 92,
   hot: { t: 1.6, late: 0.6 },       // BLITZ PICKUP: a catch thrown within t s of the snap = 1, a later one = late
   run: { v: 2.5, stand: 0.4 },      // THROW ON THE RUN: the ring's score x 1 when he throws at v+ yd/s, x stand from a standstill
   toe: { yd: 4, mid: 0.5 },         // SIDELINE TOE-TAP: a catch within yd of a sideline = 1, anywhere else = mid
+  missEnd: 0.8,   // s after a make-him-miss rep's man is beaten (celebFlags.miss) that the whistle blows: the rep was that one miss
   fb: { secs: 1.6, good: 0.6, flame: 3, rise: 26 },   // rep feedback: shown secs at the spot, a score of good+ = a check (else the fix line), a streak of flame lights the flame, rise = px it floats up
   clock: { back: 7, r: 1.6, early: 0.5 },   // sack clock (7-on-7s, Career reps with no rusher): a chalk dial back yd behind the line, radius r yd, filled as the throw clock (two.hold) runs; early = s before it runs out the computer QB has always thrown
   repMax: 25,                       // game s a rep may run (snap or no snap) before it ends with no result, scored 0 (a drill's own `cap` overrides it)
@@ -2814,8 +2818,8 @@ function pdrThrowNote(P) {   // (a drill's tick) the throw: s after the snap (th
   if (P.thT == null && state === 'flight' && qb) { P.thT = clock; P.thV = Math.hypot(qb.vx, qb.vy) / YD; }
 }
 function pdrNoRush() { if (!oo) return false; for (let i = 0; i < dl.length; i++) if (!offField(dl[i])) return false; for (let i = 0; i < back7.length; i++) if (back7[i].blitz && !offField(back7[i])) return false; return true; }   // (nobody comes after the QB this rep)
-const pdrClockOn = d => !!d && (!!d.sackClock || (!!PDR && !!PDR.pcr && !d.self && pdrNoRush()));   // (the 7-on-7 drills, and every Career drill / rep with no rusher)
-const pdrThrowClock = () => { if ((state === 'drop' || state === 'pocket') && clock > PRAC_DRILL.two.hold && !(qb && qb.x > los - PRAC_DRILL.two.runYd * YL)) endPlay('Held it too long  -  dead ball', los, ''); };   // (7-on-7: no rush, the throw clock ends the play; a QB taking off for the line is running it, not holding it)
+const pdrClockOn = d => !!d && !d.run && (!!d.sackClock || (!!PDR && !!PDR.pcr && !d.self && pdrNoRush()));   // (the 7-on-7 drills, and every Career drill / rep with no rusher)
+const pdrThrowClock = () => { if ((state === 'drop' || state === 'pocket') && clock > PRAC_DRILL.two.hold && !(qb && qb.x > los - PRAC_DRILL.two.runYd * YL)) { if (PDR && PDR.pcr && pcrMain('THROW')) endPlay('SACK  -  held it too long', los - 5 * YL, ''); else endPlay('Held it too long  -  dead ball', los, ''); } };   // (a Career QB's clock = a 5-yard sack)   // (7-on-7: no rush, the throw clock ends the play; a QB taking off for the line is running it, not holding it)
 function pdrRingOf(p, out) {   // (TARGET RINGS: on his route well past its last break, stem and double move included: a stop route's spot, else PRAC_DRILL.ring.past yd into the last leg, never nearer than ring.at yd)
   if (!p || !p.route || !p.path || !p.path.length || p.teBlock || p.passBlock) return;
   const R = PRAC_DRILL.ring, n = p.path.length;
@@ -2857,9 +2861,9 @@ const PRAC_DRILLS = [
     cast: () => ({ kind: 'wr', qb: pdBest('QB'), off: pdBest('WR'), def: pdBest('CB') }), hero: c => c.off,
     setup: first => { if (first) startTest('oo-wr'); else { pdrSpot(25, 1, 10); reset(); } },
     score: r => !r.caught ? 0 : r.kind === 'td' ? 1 : Math.min(1, PRAC_DRILL.catchK + Math.max(0, r.yac) / PRAC_DRILL.yacYd), ok: 'CLEAN BREAK', fix: 'Sell it, then cut hard.' },
-  { id: 'gauntlet', unit: 'off', name: 'GAUNTLET', reps: 3, tip: 'Make him miss. Find yards.',
+  { id: 'gauntlet', unit: 'off', name: 'GAUNTLET', reps: 3, tip: 'Make him miss. Find yards.', keep: ['rb'], trio: true,
     cast: () => ({ kind: 'rb', qb: pdBest('QB'), off: pdBest('RB'), def: pdBest('LB') }), hero: c => c.off,
-    setup: first => { if (first) startTest('oo-run'); else { pdrSpot(25, 1, 10); reset(); } },
+    setup: first => { if (first) startTest('oo-run'); else { pdrSpot(25, 1, 10); reset(); } oo.play = 'run'; }, run: true,   // (run: a forced run, no sack clock)
     score: r => r.kind === 'td' ? 1 : /INTERCEPT|incomplete|FUMBLE/i.test(r.text) ? 0 : Math.min(1, Math.max(0, r.yds) / PRAC_DRILL.runYd * (1 - PRAC_DRILL.brokeK) + (r.broke ? PRAC_DRILL.brokeK : 0)) },
   { id: 'rings', unit: 'off', name: 'TARGET RINGS', reps: 4, tip: 'Drop it in the chalk ring.', rings: true,
     cast: () => ({ kind: 'wr', qb: pdBest('QB'), off: pdBest('WR'), def: pdBest('CB') }), hero: c => c.qb,
@@ -2905,21 +2909,21 @@ const PRAC_DRILLS = [
     score: r => !r.caught ? 0 : Math.min(r.cy - Y_MIN, Y_MAX - r.cy) <= PRAC_DRILL.toe.yd * YD ? 1 : PRAC_DRILL.toe.mid, ok: 'TOES IN', fix: r => r.caught ? 'Drift to the sideline.' : 'Look it in first.' },
   // a Career back's (unit 'car': never in the franchise's pools): his REPS (a few men) and team DRILLS; he is the cast's back
   { id: 'rbmesh', unit: 'car', name: 'MESH AND HOLE READ', reps: 3, tip: 'Take it. Find the hole.', cast: () => ({ kind: 'rb', qb: pdBest('QB'), off: pdBest('RB'), def: pdBest('LB') }), hero: c => c.off,
-    setup: first => { if (first) startTest('oo-run'); else { pdrSpot(25, 1, 10); reset(); } }, score: r => r.kind === 'td' ? 1 : /FUMBLE/i.test(r.text) ? 0 : Math.min(1, Math.max(0, r.yds) / PRAC_DRILL.runYd), ok: 'HIT THE HOLE', fix: 'Press the line, then cut.' },
-  { id: 'rbblitz', unit: 'car', name: 'BLITZ PICKUP', reps: 3, tip: 'He is coming. Stop him.', cast: () => ({ kind: 'rb', qb: pdBest('QB'), off: pdBest('RB'), def: pdBest('LB') }), hero: c => c.off,
-    setup: first => { pdrOO(first, 'pocket'); rb.route = null; rb.path = []; rb.protect = true; rb.passBlock = true; }, score: r => /SACK/i.test(r.text) ? 0 : 1, ok: 'PICKED HIM UP', fix: 'Square up. Meet him early.' },
+    setup: first => { if (first) startTest('oo-run'); else { pdrSpot(25, 1, 10); reset(); } oo.play = 'run'; }, run: true, score: r => r.kind === 'td' ? 1 : /FUMBLE/i.test(r.text) ? 0 : Math.min(1, Math.max(0, r.yds) / PRAC_DRILL.runYd), ok: 'HIT THE HOLE', fix: 'Press the line, then cut.' },
+  { id: 'rbblitz', unit: 'car', name: 'BLITZ PICKUP', reps: 3, tip: 'He is coming. Stop him.', keep: ['rb', 'ols'], cast: () => ({ kind: 'rb', qb: pdBest('QB'), off: pdBest('RB'), def: pdBest('LB') }), hero: c => c.off,
+    setup: first => { pdrOO(first, 'pocket'); oo.play = 'pass'; rb.route = null; rb.path = []; rb.protect = true; rb.passBlock = true; }, score: r => /SACK/i.test(r.text) ? 0 : 1, ok: 'PICKED HIM UP', fix: 'Square up. Meet him early.' },
   { id: 'rbswing', unit: 'car', name: 'ROUTES ON AIR', reps: 3, tip: 'Swing, angle, wheel. Catch it.', cast: () => ({ kind: 'rb', qb: pdBest('QB'), off: pdBest('RB'), def: pdBest('LB') }), hero: c => c.off,
     setup: first => pdrOO(first, 'rbAir'), score: r => r.caught ? 1 : 0, ok: 'SOFT HANDS', fix: 'Look it in. Then turn up.' },
   { id: 'rbopen', unit: 'car', name: 'OPEN FIELD 1V1', reps: 3, tip: 'One man. Make him miss.', cast: () => ({ kind: 'rb', qb: pdBest('QB'), off: pdBest('RB'), def: pdBest('S') }), hero: c => c.off,
-    setup: first => { if (first) startTest('oo-run'); else { pdrSpot(25, 1, 10); reset(); } }, score: r => r.kind === 'td' ? 1 : /FUMBLE/i.test(r.text) ? 0 : Math.min(1, Math.max(0, r.yds) / PRAC_DRILL.runYd * (1 - PRAC_DRILL.brokeK) + (r.broke ? PRAC_DRILL.brokeK : 0)), ok: 'ANKLES', fix: 'Set him up, then cut.' },
+    setup: first => { if (first) startTest('oo-run'); else { pdrSpot(25, 1, 10); reset(); } oo.play = 'run'; }, run: true, tick: pdrMissEnd, score: r => r.kind === 'td' ? 1 : /FUMBLE/i.test(r.text) ? 0 : Math.min(1, Math.max(0, r.yds) / PRAC_DRILL.runYd * (1 - PRAC_DRILL.brokeK) + (r.broke ? PRAC_DRILL.brokeK : 0)), ok: 'ANKLES', fix: 'Set him up, then cut.' },
   { id: 'rb9', unit: 'car', name: 'INSIDE RUN 9-ON-7', reps: 3, tip: 'Find the crease inside.', cast: () => ({ kind: 'rb', qb: pdBest('QB'), off: pdBest('RB'), def: pdBest('LB') }), hero: c => c.off,
-    setup: first => { pdrOO(first, 'rb9'); oo.play = 'run'; }, score: r => r.kind === 'td' ? 1 : /FUMBLE/i.test(r.text) ? 0 : Math.min(1, Math.max(0, r.yds) / PRAC_DRILL.runYd), ok: 'DOWNHILL', fix: 'Trust the lane. Hit it.' },
+    setup: first => { pdrOO(first, 'rb9'); oo.play = 'run'; }, run: true, score: r => r.kind === 'td' ? 1 : /FUMBLE/i.test(r.text) ? 0 : Math.min(1, Math.max(0, r.yds) / PRAC_DRILL.runYd), ok: 'DOWNHILL', fix: 'Trust the lane. Hit it.' },
   { id: 'rbblitzT', unit: 'car', name: 'BLITZ PERIOD', reps: 3, tip: 'Find the blitzer. Stop him.', cast: () => ({ kind: 'rb', qb: pdBest('QB'), off: pdBest('RB'), def: pdBest('LB') }), hero: c => c.off,
     setup: first => { pdrOO(first, 'full'); oo.play = 'pass'; rb.route = null; rb.path = []; rb.protect = true; rb.passBlock = true; if (Math.random() < PRAC_DRILL.rbDbBlitz) { const d = Math.random() < 0.5 ? sT : cbB; if (d) d.blitz = true; } }, score: r => /SACK/i.test(r.text) ? 0 : r.caught ? 1 : 0.6, ok: 'CLEAN POCKET', fix: 'Eyes inside out. Take the blitzer.' },   // (some reps a safety or corner comes too)
   { id: 'rbscreen', unit: 'car', name: 'SCREEN PERIOD', reps: 3, tip: 'Let them come. Catch and go.', cast: () => ({ kind: 'rb', qb: pdBest('QB'), off: pdBest('RB'), def: pdBest('LB') }), hero: c => c.off,
     setup: first => { pdrOO(first, 'full'); oo.play = 'pass'; }, score: r => !r.caught ? 0 : r.kind === 'td' ? 1 : Math.min(1, PRAC_DRILL.catchK + Math.max(0, r.yac) / PRAC_DRILL.yacYd), ok: 'BEHIND THE WALL', fix: 'Catch it first. Then follow blocks.' },
   { id: 'rbgoal', unit: 'car', name: 'GOAL LINE', reps: 3, tip: 'Three yards. Get in.', cast: () => ({ kind: 'rb', qb: pdBest('QB'), off: pdBest('RB'), def: pdBest('LB') }), hero: c => c.off,
-    setup: first => { pdrOO(first, 'full', false, 97); oo.play = 'run'; }, score: r => r.kind === 'td' ? 1 : /FUMBLE/i.test(r.text) ? 0 : 0.2, ok: 'SIX POINTS', fix: 'Low pads. Reach the ball over.' },
+    setup: first => { pdrOO(first, 'full', false, 97); oo.play = 'run'; }, run: true, score: r => r.kind === 'td' ? 1 : /FUMBLE/i.test(r.text) ? 0 : 0.2, ok: 'SIX POINTS', fix: 'Low pads. Reach the ball over.' },
   { id: 'rbtwo', unit: 'car', name: 'TWO-MINUTE', reps: 1, tip: 'Check down. Get out of bounds.', cap: 400, cast: () => ({ kind: 'rb', qb: pdBest('QB'), off: pdBest('RB'), def: pdBest('LB') }), hero: c => c.off,
     setup: first => { pdrOO(first, 'full'); oo.drive = true; game.secs = PRAC_DRILL.two.secs; }, sackClock: true, ok: 'SIX POINTS', fix: 'Short gains. Then the sideline.',
     tick: () => { if (state === 'pre' && game.secs <= 0) pracDrillRep('Out of time', los, '', {}); },
@@ -2955,18 +2959,18 @@ const PRAC_DRILLS = [
     setup: first => { if (first) startTest('oo-tackle'); else pdrDef(); },
     score: r => r.kind === 'td' ? 0 : r.kind === 'turnover' ? 1 : r.yds <= PRAC_DRILL.markYd ? 1 : Math.max(0, 1 - (r.yds - PRAC_DRILL.markYd) / PRAC_DRILL.markFade) },
   // a Career defensive back's REPS / DRILLS (unit 'car': never in the franchise's pools): he is the cover man (a corner against the outside receiver, a safety against the slot)
-  { id: 'dbpress', unit: 'car', name: 'PRESS 1V1', reps: 3, tip: 'Jam him. Ride his hip.', cast: () => pdDbCast(), hero: c => c.def,
+  { id: 'dbpress', unit: 'car', pickEnd: true, name: 'PRESS 1V1', reps: 3, tip: 'Jam him. Ride his hip.', cast: () => pdDbCast(), hero: c => c.def,
     setup: first => { if (first) startTest('oo-db'); else pdrDef(); }, ok: 'LOCKED UP', fix: 'Win the first step.',
     score: r => /INTERCEPT|PICK/i.test(r.text) ? 1 : /incomplete/i.test(r.text) ? 0.85 : r.kind === 'td' ? 0 : r.caught ? Math.max(0, 0.3 - Math.max(0, r.yds) / 30) : 0.5 },
-  { id: 'dbbreak', unit: 'car', name: 'BACKPEDAL AND BREAK', reps: 3, tip: 'Sit. Read him. Break on it.', cast: () => pdDbCast(), hero: c => c.def,
+  { id: 'dbbreak', unit: 'car', pickEnd: true, name: 'BACKPEDAL AND BREAK', reps: 3, tip: 'Sit. Read him. Break on it.', cast: () => pdDbCast(), hero: c => c.def,
     setup: first => { if (first) startTest('oo-db'); else pdrDef(); }, ok: 'ON TIME', fix: 'Flip your hips at his cut.',
     score: r => { const D = PRAC_DRILL.pick; return /INTERCEPT|PICK/i.test(r.text) ? 1 : /incomplete/i.test(r.text) ? (r.pbu ? D.pbu : D.inc) : r.kind === 'td' ? 0 : r.caught ? Math.max(0, D.tkl - Math.max(0, r.yds) / 30) : D.inc; } },
-  { id: 'dbtip', unit: 'car', name: 'TIP DRILL', reps: 3, tip: 'Eyes on the ball. Take it.', cast: () => pdDbCast(), hero: c => c.def,
+  { id: 'dbtip', unit: 'car', pickEnd: true, name: 'TIP DRILL', reps: 3, tip: 'Eyes on the ball. Take it.', cast: () => pdDbCast(), hero: c => c.def,
     setup: first => { if (first) startTest('oo-db'); else pdrDef(); }, ok: 'BALL SKILLS', fix: 'Attack it at its highest.',
     score: r => /INTERCEPT|PICK/i.test(r.text) ? 1 : r.pbu ? 0.7 : /incomplete/i.test(r.text) ? 0.4 : 0 },
   { id: 'dbtackle', unit: 'car', name: 'OPEN FIELD TACKLE', reps: 3, tip: 'Break down. Wrap him up.', mark: true,
     cast: () => ({ kind: 'rb', qb: pdBest('QB'), off: pdBest('RB'), def: pdDbCast().def }), hero: c => c.def,
-    setup: first => { if (first) startTest('oo-tackle'); else pdrDef(); }, ok: 'WRAPPED UP', fix: 'Take a good angle.',
+    setup: first => { if (first) startTest('oo-tackle'); else pdrDef(); if (oo) oo.play = 'run'; }, run: true, ok: 'WRAPPED UP', fix: 'Take a good angle.',
     score: r => r.kind === 'td' ? 0 : r.kind === 'turnover' ? 1 : r.yds <= PRAC_DRILL.markYd ? 1 : Math.max(0, 1 - (r.yds - PRAC_DRILL.markYd) / PRAC_DRILL.markFade) },
   { id: 'db7', unit: 'car', name: '7-ON-7 DEFENSE', reps: 3, tip: 'Read the QB. Close fast.', cast: () => pdDbCast(), hero: c => c.def,
     setup: first => { if (first) startTest('oo-db'); else pdrDef(); }, ok: 'NOTHING OPEN', fix: 'Stay in phase. Swat it.',
@@ -2997,6 +3001,10 @@ function pracKits() {
   const t = MATCH.you; MATCH.opp = t; MATCH.home = 'you'; MATCH.youKit = 'home';
   MATCH.oppKit = NFL[t].home[0] === NFL[t].away[0] ? 'alt' : 'away';
   applyKits();
+}
+function pdrMissEnd(P, dt) {   // (a make-him-miss rep's tick) the whistle a beat after his man is beaten, not at the end of the run
+  if (state !== 'run' || !runner || !celebFlags.miss) { P.missT = 0; return; }
+  if ((P.missT = (P.missT || 0) + dt) >= PRAC_DRILL.missEnd) { P.missT = 0; endPlay(`Made him miss, ${yardsFrom(markX(runner))} yds`, markX(runner)); }
 }
 function pracDrillBegin(unit, len, drills, bat, pcrD, pre) {   // (a session's drills, or a battle's reps: bat = { g, a, b, p0, play } from pracBattleGo; pcrD = a CAREER drill: your player is the hero)
   if (!drills.length) return false;
@@ -3056,6 +3064,7 @@ function pracDrillTick(dt) {   // top of update(): true = this step moved to the
     const d = P.drills[P.di];
     if (d && d.cpu) udInputAt = -1e12;   // (a battle rep the computer runs: your defender is the computer's from the snap, whatever is pressed)
     if (d && d.tick && d.tick(P, dt) === true && d.self) return true;
+    if (d && d.pickEnd && state === 'picked') endPlay('INTERCEPTED', los, '');   // (a 1v1 rep is over the moment he picks it: no return)
     if (d && !d.sackClock && !d.self && pdrClockOn(d)) pdrThrowClock();   // (a Career rep with no rusher: the sack clock still runs)   // (a drill's own per-step check: a catch through a ring, a scramble, the rusher home; may score the rep itself. self = it stepped the rep itself, the rest of update waits: the combine's field events)
     if (!(P.wait > 0) && !(P.pcr && !P.camp && !P.bat && state === 'pre') && (P.rt += dt) > (d && d.cap || PRAC_DRILL.repMax)) pracDrillRep('Out of time', los, '', { cap: true });   // (a Career drill / reps rep's clock starts at the snap: it waits for READY / his own snap; camps and battles keep theirs)
     return false;
@@ -4005,7 +4014,7 @@ function tourPractice(stage) {   // sets up the demo trade on the builder: 0 = e
 }
 const tourTabs = t => () => { TR.tab = [t, t]; TR.pg = [0, 0]; };
 // a step's keep = rects its note must not cover besides the lit ones (the page's other buttons)
-const TOUR_KEEP_PCRNEW = [{ x: 540, y: 84, w: 600, h: 524 }, { x: 140, y: 280, w: 380, h: 328 }, MENU_NEXT], TOUR_KEEP_PCRBUILD = [{ x: 530, y: 84, w: 720, h: 522 }, { x: 60, y: 100, w: 458, h: 500 }, MENU_NEXT];
+const TOUR_KEEP_PCRNEW = [{ x: 540, y: 84, w: 600, h: 524 }, { x: 140, y: 280, w: 380, h: 328 }, PCR_NEW_NEXT], TOUR_KEEP_PCRBUILD = [{ x: 530, y: 84, w: 720, h: 522 }, { x: 60, y: 100, w: 458, h: 500 }, PCR_NEW_NEXT];
 const TOUR_STEPS = {
   // one tour per workshop page (// --- workshop desk in 11); ? starts the tour of the page you are on (wsdTourId), each runs by itself the first time (WSS.tours). drag = the hand moves along [x0, y0, x1, y1]
   workshop: [   // the desk
@@ -4073,13 +4082,13 @@ const TOUR_STEPS = {
     { scr: 'pcrnew', keep: TOUR_KEEP_PCRNEW, rect: () => pcrNewPg(1) ? [PCR.ui.face, PCR.ui.first, PCR.ui.last] : [], text: 'Make him look like you.' },
     { scr: 'pcrnew', keep: TOUR_KEEP_PCRNEW, rect: () => pcrNewPg(1) ? pcrNewPosRects() : [], use: pt => !inBtn(pt, PCR.ui.side(0)) && !inBtn(pt, PCR.ui.side(1)), text: 'Pick your position.' },
     { scr: 'pcrnew', keep: TOUR_KEEP_PCRNEW, rect: () => pcrNewPg(1) ? [PCR.ui.rec(0), PCR.ui.rec(1), PCR.ui.rec(2)] : [], use: () => true, text: 'Talent now, or later.' },
-    { scr: 'pcrnew', keep: TOUR_KEEP_PCRNEW, rect: () => pcrNewPg(1) ? [MENU_NEXT] : [], text: 'Next, build his body.' },
+    { scr: 'pcrnew', keep: TOUR_KEEP_PCRNEW, rect: () => pcrNewPg(1) ? [PCR_NEW_NEXT] : [], text: 'Next, build his body.' },
   ],
   pcrBuild: [   // CAREER: NEW PLAYER, page 2 (BUILD)
     { scr: 'pcrnew', keep: TOUR_KEEP_PCRBUILD, rect: () => pcrNewPg(2) ? [PCR_FIG.box] : [], text: 'This is you. Dress him up.' },
-    { scr: 'pcrnew', keep: TOUR_KEEP_PCRBUILD, rect: () => pcrNewPg(2) ? [PCR.ui.ru, PCR.ui.sc] : [], text: 'Drag to set height and weight.' },
-    { scr: 'pcrnew', keep: TOUR_KEEP_PCRBUILD, rect: () => pcrNewPg(2) ? [{ x: 550, y: 130, w: 680, h: 300 }] : [], text: 'Your style and ceiling.' },
-    { scr: 'pcrnew', keep: TOUR_KEEP_PCRBUILD, rect: () => pcrNewPg(2) ? [MENU_NEXT] : [], text: 'Then go get drafted.' },
+    { scr: 'pcrnew', keep: TOUR_KEEP_PCRBUILD, rect: () => pcrNewPg(2) ? [PCR.ui.ru, PCR.ui.sc] : [], use: () => true, text: 'Drag to set height and weight.' },
+    { scr: 'pcrnew', keep: TOUR_KEEP_PCRBUILD, rect: () => pcrNewPg(2) ? [{ x: 550, y: 130, w: 680, h: 300 }] : [], use: () => true, text: 'Your style and ceiling.' },
+    { scr: 'pcrnew', keep: TOUR_KEEP_PCRBUILD, rect: () => pcrNewPg(2) ? [PCR_NEW_NEXT] : [], text: 'Then go get drafted.' },
   ],
   pcrHome: [   // CAREER: the career home
     { scr: 'pcrhome', rect: () => [{ x: 690, y: 172, w: 545, h: 60 }], text: 'Win the job. Earn trust.', more: 'Beat the man ahead of you on the depth chart. Coach trust unlocks more freedom on the field.' },
@@ -7436,7 +7445,7 @@ function coachDone() { if (coachEd.tgt) { const f = coachEd.tgt.f; delete f.co; 
 const coachPrev = () => { const f = coachF(); return coachEd.tab === 1 ? { ...f, hat: 0, acc: f.acc & ~1 } : f; };   // (no hat while the hair is being picked)
 const coachThumbs = (o, i) => { const n = coachCount(o), v = coachVal(o), U = COACH_UI, y = U.row0 + i * U.rh + U.ah / 2;
   return [-1, 0, 1].map(d => ({ v: ((v + d) % n + n) % n, x: U.vx + U.vw / 2 + d * U.thumbDx, y, d })); };
-const coachRoleName = () => typeof pcr !== 'undefined' && pcr ? pcrPos().name : 'HEAD COACH';   // (a Career save: your position, not the coach's title)
+const coachRoleName = () => typeof pcr !== 'undefined' && pcr ? pcrPos().name : typeof pcrForm !== 'undefined' && pcrForm ? pcrPosOf(pcrForm).name : 'HEAD COACH';   // (a Career save: your position, not the coach's title)
 function drawCoachEd() {
   paperBg();
   ctx.fillStyle = RES.line; ctx.font = 'bold 46px monospace'; ctx.textAlign = 'center'; ctx.textBaseline = 'middle';

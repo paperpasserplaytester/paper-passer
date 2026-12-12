@@ -6,6 +6,7 @@
 let results = null;   // { record, screen: 'result' | 'home' | 'matchup' | ... }
 const RESULT_BTN = { x: 980, y: 605, w: 260, h: 75 };
 const MENU_NEXT = { x: 1040, y: 620, w: 220, h: 80 };
+const PCR_NEW_NEXT = { x: 1040, y: 620, w: 220, h: 80 };   // the Career creator's NEXT / CONTINUE: its own fixed rect (MENU_NEXT's spot), never sharing another screen's button state
 const MENU_SCREENS = ['result', 'home', 'matchup'];
 const nextBtn = () => results.screen === 'result' ? RESULT_BTN : MENU_NEXT;
 function advanceResults() {

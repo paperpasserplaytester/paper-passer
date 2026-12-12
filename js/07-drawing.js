@@ -3986,8 +3986,8 @@ function fieldCacheDraw() {   // true = the static field was drawn from the cach
     const x0 = Math.min(xa, xb), x1 = Math.max(xa, xb), see = (cx, r) => cx + r > x0 && cx - r < x1;
     if (see(-ENDZONE / 2, ENDZONE)) drawEndZoneName(-ENDZONE / 2, 1);
     if (see(FIELD + ENDZONE / 2, ENDZONE)) drawEndZoneName(FIELD + ENDZONE / 2, -1);
-    if (see(FIELD / 2, 5 * YD)) drawFieldLogo(FIELD / 2, MID, 4.2 * YD);
-    drawFieldNumbers();
+    if (see(FIELD / 2, 5 * YD) && !pcbBareField()) drawFieldLogo(FIELD / 2, MID, 4.2 * YD);
+    if (!pcbBareField()) drawFieldNumbers();
     if (!fieldMarks) { fieldMarks = true; perfNote('fieldMarks'); }
   } else fieldMarks = false;
   // (the canvas state the live drawing leaves behind, for whatever is drawn next)
@@ -4028,7 +4028,7 @@ function drawFieldStatic() {
     const P = FIELD_PRESS;
     for (let b = 0; b < P.a.length; b++) {
       ctx.strokeStyle = `rgba(255,255,255,${P.a[b]})`; ctx.beginPath();
-      for (let x = 5 * YL; x < FIELD; x += 5 * YL) {
+      for (let x = 5 * YL; x < FIELD && !pcbBareField(); x += 5 * YL) {   // (the combine's field is plain grass: no 5-yard lines, hash ticks or numbers)
         let y0 = 0;
         for (let k = 0; k < P.n; k++) {
           penSeed(x * 7 + k * 13 + 5); const y1 = k === P.n - 1 ? FW : y0 + FW / P.n * (0.6 + 0.8 * penNext()), sh = Math.floor(penNext() * P.a.length);
@@ -4041,7 +4041,7 @@ function drawFieldStatic() {
   } else {
     ctx.strokeStyle = 'rgba(255,255,255,0.85)';
     ctx.beginPath();
-    for (let x = 5 * YL; x < FIELD; x += 5 * YL) penLine(x, 0, x, FW, x);   // (hand-drawn: a little off straight)
+    for (let x = 5 * YL; x < FIELD && !pcbBareField(); x += 5 * YL) penLine(x, 0, x, FW, x);   // (hand-drawn: a little off straight)
     ctx.stroke();
   }
   ctx.strokeStyle = 'rgba(255,255,255,0.85)';
@@ -4063,7 +4063,7 @@ function drawFieldStatic() {
   const tick = 0.67 * YD;
   ctx.lineWidth = 4;
   const hashA = mk ? FIELD_PRESS.a : FIELD_PRESS.flat;   // (marker on: the ticks get the yard lines' wobble and are split between the pressure shades)
-  for (let b = 0; b < hashA.length && !PHONE_TEST.noHash; b++) {   // (PHONE_TEST.noHash: DEBUG > HASH TICKS OFF)
+  for (let b = 0; b < hashA.length && !PHONE_TEST.noHash && !pcbBareField(); b++) {   // (PHONE_TEST.noHash: DEBUG > HASH TICKS OFF)
     ctx.strokeStyle = `rgba(255,255,255,${hashA[b]})`;
     ctx.beginPath();
     for (let yd = 1; yd < 100; yd++) {
@@ -4080,7 +4080,7 @@ function drawFieldStatic() {
     ctx.stroke();
   }
 
-  if (!fieldNoMarks) { drawFieldLogo(FIELD / 2, MID, 4.2 * YD); drawFieldNumbers(); }
+  if (!fieldNoMarks && !pcbBareField()) { drawFieldLogo(FIELD / 2, MID, 4.2 * YD); drawFieldNumbers(); }
   if (!fieldBaking) wxPuddlesStatic();   // (rain: puddles / mud by the field's wet stage; never baked into the cache: wxPudLayerDraw draws them over the blit)
 }
 function drawFieldRest() {   // (the live part of drawField, over the weather's ground)
@@ -4130,7 +4130,7 @@ function drawFieldNumbers() {
 }
 // the line of scrimmage and the first-down line (drawField: last, on top of any snow)
 function drawPlayLines() {
-  if (fieldScene) return;   // (a scene drawn on the field, the pregame: no live play marks)
+  if (fieldScene || pcbFieldEv()) return;   // (a scene drawn on the field, the pregame, a combine field event: no live play marks)
   if (state === 'pre' ? (rec && rec.replaying) : (state === 'kickoff' || kickoffPlay || noPlayLines || (state === 'kick' && kick && kick.kickoff) || (rec && rec.replaying))) return;   // (before a snap the lines are always there: a stale kickoff flag from a quickly skipped play must not hide them)   // no line of scrimmage (nor in any replay: they belong to the next play) or first-down line on a kickoff (nor in its replay)
   ctx.lineWidth = 6;
   const bury = game.wx && game.wx.ext === 'bliz' && wxLive() ? WX_X.bliz.lineHide * Math.min(1, game.wx.coat || 0) : 0;   // (a blizzard buries the lines; the chain crew's sticks stay)
@@ -4311,7 +4311,7 @@ function runMarkSpot() {
 // with the back parked off the field (a drill / 1v1 with no back: oo.bench)
 function runMarkOn() {
   if (oo && oo.bench && oo.bench.indexOf(rb) >= 0) return false;
-  if (pcrOnField()) return pcrMain('THROW') && pcrGameOn() && !!pcr.g.call && !!pcr.g.call.own;
+  if (pcrOnField()) return pcrMain('THROW') && pcrGameOn() && !!pcr.g.call && !!pcr.g.call.own && !!pcr.g.call.run;   // (a called pass: no hole to hand off to)
   return true;
 }
 function drawRunMark() {
@@ -4680,7 +4680,7 @@ function ballHolder() {
   if (runner && runner.hasBall && !(rec && rec.replaying)) return runner;   // (a replay draws the tape's cast: the live runner is not in it)
   const A = allPlayers(); let h = null;
   for (let i = 0; i < A.length; i++) { const p = A[i]; if (p.hasBall && (!h || (p.ctT ?? -1e9) > (h.ctT ?? -1e9))) h = p; }
-  return h || (qb && qb.cradle && !ball.inAir ? qb : null);
+  return h || (qb && (qb.cradle || (ball.tucked && (runner === qb || sackPlay))) && !ball.inAir ? qb : null);   // (a running / sacked QB never gets hasBall: the tuck the game gave him is his)
 }
 function ballOwnerNow() {
   if (ball.inAir || ball.loose || ball.bob || tossing()) return null;
@@ -10041,21 +10041,25 @@ const celebNow = () => rec && rec.replaying ? rec.rt : clock;   // (the clock a 
 const celebFav = p => (p.team === 'off') !== aiOff() ? 'you' : 'opp';   // (whose moment it is, for the crowd)
 // the camera's punch-in at a peak (camZ x 1 + this): read off the hero's cel, so a replay and the guest get it too
 let celebPunchC = { f: -1, v: 0 };
+const CELEB_ZOOM_OUT = { goalpostDunk: 0.35, teammateDunk: 0.3, ballSpin: 0.3, topSpin: 0.3, pcBallSpin: 0.3 };   // celebration id -> how far the game camera pulls back while it plays (x camZ() 1 - k): the dunks and the spins need room
 function celebPunch() {
   if ((state !== 'done' && !(rec && rec.replaying)) || reelOn()) return 0;
   const ac = celebNow();
   if (celebPunchC.f === ac) return celebPunchC.v;
-  let v = 0;
+  let v = 0, out = 0;
   for (const p of allPlayers()) {
     const c = p.cel, mv = c && !c.i && !c.rx && celebMvOf(c);
     if (!mv) continue;
-    const r = c.rate || 1, s = ((ac - c.t0) * r - celebWarpOf(mv, c.hy).uPk) / r;
+    const r = c.rate || 1, zo = CELEB_ZOOM_OUT[c.id];
+    if (zo) out = Math.max(out, zo * smooth01((ac - c.t0) * r / 0.5));
+    const s = ((ac - c.t0) * r - celebWarpOf(mv, c.hy).uPk) / r;
     if (s >= 0 && s < 2) v = Math.max(v, CELEB.punch * (0.4 + 0.6 * (c.hy || 0)) * (s < CELEB.punchIn ? s / CELEB.punchIn : Math.exp(-3 * (s - CELEB.punchIn) / CELEB.punchOut)));
     if (mv.zoomIn) {   // (a lens move: the game camera eases in while it plays)
       const tl = celebWarp(mv, c, (ac - c.t0) * r) - (c.g || 0), Z = mv.zoomIn, w = smooth01((tl - Z[0]) / 0.4) * (1 - smooth01((tl - Z[1]) / 0.5));
       if (w > 0) v = Math.max(v, (CELEB.cam.zoom - 1) * w);
     }
   }
+  v -= out;
   celebPunchC = { f: ac, v };
   return v;
 }
@@ -12276,11 +12280,11 @@ const DP_TORSO_D = (1 << GEAR.bits.towel[0]) | (1 << GEAR.bits.patch[0]) | (1 <<
 // Bars: [kind, width, points, ...points]: kind 0 = a pair (head-on the far one mirrored, side-on a thinner darker copy through the opening), 1 = one bar
 // down the middle (side-on it is the mask's front line).
 const helmZip = (s, f) => { const T = []; for (let i = 0; i < s.length; i += 2) T.push(s[i], s[i + 1], f[i], f[i + 1]); return T; };
-// mask geometry: side-on the front line runs from x 9.9 at the brow to 11 at the chin; a bar leaves the jaw flap's front edge (side x sb) and wraps the front;
+// mask geometry: side-on the front line runs from x 12.2 at the brow to 13.3 at the chin (it sticks out about a quarter of the helmet's length past the shell); a bar leaves the jaw flap's front edge (side x sb) and wraps the front;
 // head-on its end sits at fb (narrower toward the chin), inside the shell
-const HMK = { fl: y => 9.9 + (y + 2.4) / 8, sb: y => 5.0 + Math.max(0, y - 1) * 0.4, fb: y => 6.0 - Math.max(0, y - 3) * 0.22 };
+const HMK = { fl: y => 12.2 + (y + 2.4) / 8, sb: y => 6.0 + Math.max(0, y - 1) * 0.4, fb: y => 7.2 - Math.max(0, y - 3) * 0.22 };
 const helmBarT = y => [0, 1, 3, HMK.sb(y), y, HMK.fb(y), y, (HMK.sb(y) + HMK.fl(y)) / 2 + 0.5, y + 0.12, HMK.fb(y) * 0.6, y + 0.24, HMK.fl(y), y + 0.2, 0, y + 0.3];
-const helmRailT = y => [0, 1, 3, 6.4, -2.4, 4.6, -2.5, 5.6, -1.7, 6.0, -2.1, HMK.sb(y), y, HMK.fb(y), y];   // (a short upright from the brow tab down to the top bar)
+const helmRailT = y => [0, 1, 3, 8.7, -2.4, 4.6, -2.5, 7.9, -1.7, 6.0, -2.1, HMK.sb(y), y, HMK.fb(y), y];   // (a short upright from the brow tab down to the top bar)
 const helmVertT = (a, y0, y1) => [0, 1, 2, HMK.fl(y0) - 0.15, y0 + 0.2, a, y0 + 0.3, HMK.fl(y1) - 0.15, y1 + 0.2, a, y1 + 0.3];
 const helmMidT = (y0, y1) => [1, 1, 2, HMK.fl(y0), y0 + 0.2, 0, y0 + 0.3, HMK.fl(y1), y1 + 0.2, 0, y1 + 0.3];
 // a mask: rail = the top bar's height (the uprights end there), bars = cross bar heights, verts = [x, from, to] pairs below the nose bar, mid = a centre bar,
@@ -12305,12 +12309,12 @@ const HELM = {
   seams: [[0, 3, 5.6, -6.0, 2.6, -4.6, 0.8, -7.6, 2.8, -8.0, -5.4, -5.8, 2.2, -10.2], [1, 3, 4.0, -3.0, -6.0, -4.6, 5.2, -5.6, 0, -5.0, 7.2, -5.0, 6.0, -4.6],
     [2, 3, -4.6, -7.8, 8.5, -5.0, -6.6, -3.8, 9.2, -2.0, -6.0, 0.8, 9.0, 0.6], [0, 3, -1.0, -7.2, 6.2, -6.2, -1.6, -4.0, 7.2, -4.2, -1.4, -1.6, 7.6, -3.0]],
   // OPEN / WIRE / TWO BAR / CAGE / BULL / KICKER (GEAR.maskW picks one by position); lo = indexes into b (0 = the rails)
-  masks: [helmMask({ rail: 1.2, bars: [1.2, 4.2], w: 1, vb: 1.2, ck: 4.2, lo: [1, 2] }),
-    helmMask({ rail: 1.2, bars: [1.2, 4.2], mid: [1.2, 4.2], w: 0.75, vb: 1.2, ck: 4.2, lo: [1, 2, 3] }),
-    helmMask({ rail: 1.0, bars: [1.0, 4.8], verts: [[1.8, 1.0, 4.8]], w: 1, vb: 1.0, ck: 4.8, lo: [1, 2, 3] }),
-    helmMask({ rail: 0.8, bars: [0.8, 3.7, 6.5], verts: [[1.8, 0.8, 6.5]], w: 1.05, vb: 0.8, ck: 3.7, lo: [1, 2, 3] }),
-    helmMask({ rail: -0.6, bars: [-0.6, 1.6, 4.0, 6.6], verts: [[2.6, 1.6, 6.6]], mid: [-0.6, 6.6], w: 1.2, vb: 1.6, ck: 4.0, lo: [1, 2, 3, 4, 6] }),
-    helmMask({ rail: 3.4, bars: [3.4], w: 0.9, vb: 1.3, ck: 3.4, lo: [0, 1] })],
+  masks: [helmMask({ rail: 1.2, bars: [1.2, 5.7], w: 1, vb: 1.2, ck: 5.7, lo: [1, 2] }),
+    helmMask({ rail: 1.2, bars: [1.2, 5.7], mid: [1.2, 5.7], w: 0.75, vb: 1.2, ck: 5.7, lo: [1, 2, 3] }),
+    helmMask({ rail: 1.0, bars: [1.0, 6.3], verts: [[1.8, 1.0, 6.3]], w: 1, vb: 1.0, ck: 6.3, lo: [1, 2, 3] }),
+    helmMask({ rail: 0.8, bars: [0.8, 3.7, 8.0], verts: [[1.8, 0.8, 8.0]], w: 1.05, vb: 0.8, ck: 3.7, lo: [1, 2, 3] }),
+    helmMask({ rail: -0.6, bars: [-0.6, 1.6, 4.0, 8.1], verts: [[2.6, 1.6, 8.1]], mid: [-0.6, 8.1], w: 1.2, vb: 1.6, ck: 4.0, lo: [1, 2, 3, 4, 6] }),
+    helmMask({ rail: 3.4, bars: [4.9], w: 0.9, vb: 1.3, ck: 4.9, lo: [0, 1] })],   // (each mask's lowest bar sits 1.5 below the jaw flap's bottom)
   // the shells: out / outF = side / front outline, open / openF = face opening (default CLASSIC's), bump = the nose bumper [side x0, side x1, front half width,
   // y0, y1] (+ bumpCol), k = the outline's size, ex = the ear [side x, y, front x] (earR = a round hole), sw = stripe width, fx = surface details (helmExtras), gloss, facet, loops
   shells: [
@@ -12327,19 +12331,19 @@ const HELM = {
       out: [8.8, -2.4, 9.0, -5.0, 7.4, -8.4, 1.6, -10.0, -4.4, -9.9, -8.4, -7.8, -9.9, -3.0, -9.6, 3.0, -8.6, 6.4, -3.6, 5.6, 0, 6.2, 3.8, 7.4, 7.8, 7.6, 8.4, 3.0, 8.7, -0.6],
       outF: [8.6, -2.6, 8.6, -6.0, 6.8, -9.0, 2.4, -10.2, -2.4, -10.2, -6.8, -9.0, -8.6, -6.0, -9.2, 0, -9.2, 5.6, -7.4, 7.2, -2.0, 6.0, 2.0, 6.0, 7.4, 7.2, 9.2, 5.6, 9.2, 0],
       bump: [7.9, 9.05, 2.8, -4.6, -2.5], ex: [0.2, 1.6, 8.0] },
-    { fx: 'plate', gloss: 1, sw: 1.6, k: 1.07,   // PLATE: the biggest and roundest, a slim brow, the widest and lowest opening
+    { fx: 'plate', gloss: 1, sw: 1.6, k: 0.98, backK: 0.72,   // PLATE: the biggest and roundest, a slim brow, the widest and lowest opening
       out: [9.0, -2.2, 9.2, -4.8, 8.2, -8.4, 4.4, -10.3, 0, -10.4, -5.2, -10.3, -9.8, -8.6, -10.3, -2.2, -9.9, 2.2, -8.8, 5.6, -6.8, 6.9, -3.6, 6.0, -0.4, 6.4, 3.0, 7.6, 6.8, 7.8, 8.2, 6.6, 8.4, 3.6, 8.8, 1.0, 9.0, -1.0],
       outF: [9.0, -2.2, 8.9, -6.4, 7.8, -9.4, 4.4, -10.6, 0, -10.7, -4.4, -10.6, -7.8, -9.4, -8.9, -6.4, -9.4, -1.4, -9.7, 2.4, -9.4, 5.8, -8.0, 7.4, -5.4, 7.0, -1.8, 6.6, 1.8, 6.6, 5.4, 7.0, 8.0, 7.4, 9.4, 5.8, 9.7, 2.4],
       open: [9.0, -2.3, 7.0, -2.4, 5.2, -2.3, 4.8, -1.0, 4.8, 1.4, 5.6, 4.2, 6.7, 6.4, 7.7, 7.1, 8.2, 6.5, 8.4, 4.4, 8.5, 2.6, 9.0, 0.8, 8.5, -1.4],
       openF: [5.6, -2.5, 0, -2.6, -5.6, -2.5, -6.5, -1.7, -6.7, 1.6, -6.6, 4.8, -5.6, 6.8, -2.2, 7.2, 2.2, 7.2, 5.6, 6.8, 6.6, 4.8, 6.7, 1.6, 6.5, -1.7],
       bump: [8.2, 9.3, 3.0, -3.3, -2.3], ex: [0.0, 1.8, 8.4] },
-    { fx: 'bucket', gloss: 1, sw: 3.4, loops: 1,   // BUCKET: the old round helmet: nearly a ball, a tall dome, a short jaw flap cut straight across, a thick rubber bumper
+    { fx: 'bucket', gloss: 1, sw: 3.4, loops: 1, backK: 0.85,   // BUCKET: the old round helmet: nearly a ball, a tall dome, a short jaw flap cut straight across, a thick rubber bumper
       out: [8.4, -2.4, 8.8, -5.0, 7.4, -8.4, 3.8, -10.6, -0.6, -11.0, -5.2, -10.0, -8.6, -7.0, -10.0, -2.4, -9.6, 2.4, -8.0, 5.6, -5.6, 6.9, -2.4, 6.6, 0.6, 6.6, 3.6, 6.6, 5.7, 6.7, 6.0, 6.1, 6.4, 3.6, 8.0, 1.0, 8.4, -1.0],
       outF: [8.4, -2.6, 8.6, -6.0, 6.6, -9.2, 3.4, -10.8, 0, -11.2, -3.4, -10.8, -6.6, -9.2, -8.6, -6.0, -9.2, -2.0, -9.4, 2.0, -8.9, 5.4, -7.6, 6.7, -4.6, 6.6, -1.6, 6.2, 1.6, 6.2, 4.6, 6.6, 7.6, 6.7, 8.9, 5.4, 9.4, 2.0],
       open: [8.6, -2.5, 7.2, -2.6, 5.9, -2.5, 5.6, -1.2, 5.5, 1.4, 5.9, 4.0, 6.4, 6.0, 7.4, 6.8, 8.0, 6.3, 8.3, 4.2, 8.4, 2.6, 8.9, 0.8, 8.4, -1.6],
       openF: [4.8, -2.7, 0, -2.8, -4.8, -2.7, -5.6, -1.9, -5.8, 1.4, -5.7, 4.4, -4.9, 6.2, -2.0, 6.6, 2.0, 6.6, 4.9, 6.2, 5.7, 4.4, 5.8, 1.4, 5.6, -1.9],
       bump: [8.0, 9.4, 2.2, -4.6, -2.5], bumpCol: '#2b2b2f', ex: [-1.0, 1.6, 8.4], earR: 1.35 },
-    { fx: 'leather', gloss: 0, sw: 0, col: '#6e4428',   // LEATHER: a soft cap with ear flaps
+    { fx: 'leather', gloss: 0, sw: 0, col: '#6e4428', backK: 0.85,   // LEATHER: a soft cap with ear flaps
       out: [7.6, -2.4, 7.8, -4.6, 6.6, -7.6, 3.4, -9.4, -0.6, -9.8, -4.6, -9.0, -7.6, -6.6, -8.8, -2.6, -8.6, 1.6, -7.4, 4.6, -5.8, 5.6, -3.6, 5.4, -2.0, 6.6, 0.6, 7.4, 3.0, 6.8, 3.6, 5.0, 4.4, 2.0, 6.0, 0.4, 7.2, -1.0],
       outF: [8.2, -2.6, 8.0, -5.6, 6.6, -8.2, 3.6, -9.6, 0, -10.0, -3.6, -9.6, -6.6, -8.2, -8.0, -5.6, -8.4, -1.6, -8.7, 2.4, -8.4, 5.6, -7.2, 7.0, -5.0, 6.8, -1.6, 6.2, 1.6, 6.2, 5.0, 6.8, 7.2, 7.0, 8.4, 5.6, 8.7, 2.4],
       open: [8.4, -2.4, 6.8, -2.6, 4.6, -2.4, 4.2, -1.0, 4.0, 1.4, 4.2, 4.0, 5.0, 6.2, 6.6, 7.0, 8.2, 6.6, 8.6, 4.2, 8.9, 2.6, 9.3, 0.8, 8.6, -1.6],
@@ -12347,24 +12351,28 @@ const HELM = {
       ex: [0.2, 1.6, 8.0] }],
   maskCol: ['#d0d0d0', '#eef2f6', '#1d1e22', '#f6f6f2', null],   // (MASK COLOUR: team (grey: no team has its own) / chrome / black / white / TEAM 2 = the kit's trim)
   capCol: [null, 'J', 'T', '#1d1e22', '#f4f4f0'], chinCol: ['#f2f2ee', '#1d1e22', 'S', 'T'],
-  visC: { clear: 'rgba(200,232,255,0.22)', clearEdge: 'rgba(240,250,255,0.95)', smoke: 'rgba(22,24,30,0.9)', smokeEdge: 'rgba(120,130,150,0.8)', tint: 'rgba(255,128,10,0.5)', tintEdge: 'rgba(255,196,80,0.95)',
+  visC: { clear: 'rgba(200,232,255,0.22)', clearEdge: 'rgba(240,250,255,0.95)', smoke: 'rgba(22,24,30,0.9)', smokeEdge: 'rgba(120,130,150,0.8)', tint: 'rgba(255,128,10,0.5)', tintEdge: 'rgba(255,196,80,0.95)', red: 'rgba(210,30,40,0.6)', redEdge: 'rgba(255,120,120,0.95)', purple: 'rgba(120,40,190,0.6)', purpleEdge: 'rgba(200,150,255,0.95)', blue: 'rgba(30,90,220,0.55)', blueEdge: 'rgba(140,190,255,0.95)',
     goldHi: '#ffe58a', gold: '#d4a020', goldLo: '#6b4a12', goldEdge: '#8a6410', glint: 'rgba(255,255,255,0.9)', sheen: 'rgba(255,255,255,0.32)' },
   barW: 0.5, barPx: 1.3,   // (a bar's tube in units, never thinner than barPx canvas px: HQ.px = canvas px per unit)
   gaze: 0.75,   // (head-on, the eye dots sit this many units toward his facing side: he looks along the field, not up into the camera)
-  palm: 9.0,   // (a stiff arm's palm stops this far short of the helmet's anchor: on the mask's front bars)
+  palm: 11.3,   // (a stiff arm's palm stops this far short of the helmet's anchor: on the mask's front bars)
+  backK: 0.78, bumpX: 2.3, visLo: 0.6,   // (the shell behind the ear hole x backK in side x (a shell's own backK wins); the nose bumper moved forward bumpX side units; the visor's bottom this far under the mask's vb)
   grpMask: { QB: 2, WR: 1, CB: 1, S: 1, RB: 3, TE: 3, LB: 3, OL: 4, DL: 4, K: 6 },   // (a filler's mask, 1-up: no name to roll from)
   dash: [0.7, 0.6], noDash: [] };
 // built once per shell: the zipped outline / opening, the crown stripe (5 points 0.86 of the way in from the outline's crown, head-on straight up the middle
 // from the bumper), the gloss line (scaled to the dome), the visor's box (top under the brow, ends past the opening, back at the temple)
 for (const S of HELM.shells) {
-  S.out = helmZip(S.out, S.outF); if (S.k) for (let i = 0; i < S.out.length; i++) S.out[i] *= S.k; S.open = helmZip(S.open || HELM.openC, S.openF || HELM.openCF); delete S.outF; delete S.openF;
+  S.out = helmZip(S.out, S.outF); if (S.k) for (let i = 0; i < S.out.length; i++) S.out[i] *= S.k;
+  { const bk = S.backK || HELM.backK; for (let i = 0; i < S.out.length; i += 4) if (S.out[i] < S.ex[0]) S.out[i] = S.ex[0] + (S.out[i] - S.ex[0]) * bk; }   // (side-on: a short back, the ear hole a third of the way in)
+  if (S.bump) { S.bump[0] += HELM.bumpX; S.bump[1] += HELM.bumpX; }
+  S.open = helmZip(S.open || HELM.openC, S.openF || HELM.openCF); delete S.outF; delete S.openF;
   const O = S.out, n = O.length >> 2, pick = []; let top = 0, wd = 0;
   for (let i = 0; i < n; i++) { top = Math.min(top, O[4 * i + 3]); wd = Math.max(wd, O[4 * i + 2]); if (O[4 * i + 1] < -3.4) pick.push(i); }
   const by = S.bump ? S.bump[3] : -3.6, st = [0, 0.6, 0.92, 1, 1]; S.stripe = [];
   for (let k = 0; k < 5; k++) { const i = pick[Math.round(k * (pick.length - 1) / 4)]; S.stripe.push(O[4 * i] * 0.86, -1 + (O[4 * i + 1] + 1) * 0.86, 0, by + (top + 0.7 - by) * st[k]); }
   S.hi = HELM.hi.map((v, i) => i % 2 ? v * top / -9.9 : v * (i % 4 === 2 ? wd / 9.2 : 1));
   const P = S.open; let ow = 0; for (let i = 0; i < P.length; i += 4) ow = Math.max(ow, P[i + 2]);
-  S.vt = P[1] + 0.3; S.vw = ow + 0.35; S.vx = P[8] - 0.1;
+  S.vt = P[1] - 0.3; S.vw = ow + 1.1; S.vx = P[8] - 0.1;
 }
 // scratch for one helmet paint (filled by the caller, read here; never kept). px = canvas px per sprite unit (the bars' floor)
 const HQ = { u: 0, uo: 0, cs: 1, ex: 0, beard: false, logo: '', lflip: false, sh: 0, mk: 0, mc: '', cap: '', vz: 0, eb: 0, st: 0, chin: '', d1: 0, d2: 0, d3: 0, num: '', pride: 0, shell: '', stripe: '', trim: '', skin: '', hair: '', lod: 2,
@@ -12442,29 +12450,29 @@ function helmDecal(d, x, y, s, sq) {
 // mask's far side and its near end the outermost of the mask's near edge and its front line, so it never runs past the mask. HQ.P = near top, far top,
 // far wrap, far bottom, near bottom, near wrap
 function helmVisorPath(S, M) {
-  const t = S.vt, b = M.vb, w = S.vw, m = (t + b) / 2, P = HQ.P, u = HQ.u, xb = S.vx * HQ.cs, k = 1 - u, wr = 0.35 * u;
+  const t = S.vt, b = M.vb + HELM.visLo, w = S.vw, m = (t + b) / 2, P = HQ.P, u = HQ.u, xb = S.vx * HQ.cs, k = 1 - u, wr = 0.35 * u;
   const nT = xb + (w - 0.5 - xb) * u, nB = nT, cT = (HMK.fl(t) - 0.3) * HQ.cs * k, cB = (HMK.fl(b) - 0.3) * HQ.cs * k, fT = xb + (0.5 - w - xb) * u;
   P[0] = Math.max(nT, cT); P[1] = t; P[2] = fT; P[3] = t; P[4] = fT - 0.5 * u - wr; P[5] = m; P[6] = fT; P[7] = b; P[8] = Math.max(nB, cB); P[9] = b;
   P[10] = Math.max(nT + 0.5 * u, (HMK.fl(m) - 0.1) * HQ.cs * k) + wr; P[11] = m;
   ctx.beginPath(); ctx.moveTo(P[0], P[1]); ctx.lineTo(P[2], P[3]); ctx.quadraticCurveTo(P[4], P[5], P[6], P[7]); ctx.lineTo(P[8], P[9]); ctx.quadraticCurveTo(P[10], P[11], P[0], P[1]); ctx.closePath();
 }
-// by look: 1 clear, 2 smoke, 3 tinted, 4 gold mirror. Far away / game size = one band straight across
+// by look: 1 clear, 2 smoke, 3 tinted, 4 gold mirror, 5 red, 6 purple, 7 blue (the CAREER tints, GEAR.zbits visorT). Far away / game size = one band straight across
 function helmVisor(S, M, vz, lod) {
-  const V = HELM.visC, P = HQ.P;
+  const V = HELM.visC, P = HQ.P, b = M.vb + HELM.visLo;   // (b = the visor's bottom, as helmVisorPath draws it)
   ctx.save(); ctx.lineJoin = 'round';
   helmVisorPath(S, M);
   if (vz === 4 && lod >= 2) {   // (pale gold sky, deep gold, a bronze band at the bottom, a hard horizon a third down, all the way across)
-    ctx.save(); ctx.clip(); const y0 = S.vt - 0.4, y1 = M.vb + 0.4, hz = y0 + (y1 - y0) * 0.38;
+    ctx.save(); ctx.clip(); const y0 = S.vt - 0.4, y1 = b + 0.4, hz = y0 + (y1 - y0) * 0.38;
     ctx.fillStyle = V.gold; ctx.fillRect(-12, y0, 24, y1 - y0); ctx.fillStyle = V.goldHi; ctx.fillRect(-12, y0, 24, hz - y0); ctx.fillStyle = V.goldLo; ctx.fillRect(-12, y1 - 1.2, 24, 1.2);
     ctx.fillStyle = 'rgba(80,50,10,0.9)'; ctx.fillRect(-12, hz, 24, 0.35); ctx.restore();
-  } else { ctx.fillStyle = vz === 4 ? V.gold : vz === 2 ? V.smoke : vz === 3 ? V.tint : V.clear; ctx.fill(); }
+  } else { ctx.fillStyle = vz === 4 ? V.gold : vz === 2 ? V.smoke : vz === 3 ? V.tint : vz === 5 ? V.red : vz === 6 ? V.purple : vz === 7 ? V.blue : V.clear; ctx.fill(); }
   if (lod >= 2 || vz === 1) {   // (the shield's edge: CLEAR keeps it at every size so it never reads as no visor)
-    ctx.strokeStyle = vz === 3 ? V.tintEdge : vz === 4 ? V.goldEdge : vz === 2 ? V.smokeEdge : V.clearEdge; ctx.lineWidth = lod >= 2 ? 0.3 : 0.45; ctx.stroke();
+    ctx.strokeStyle = vz === 3 ? V.tintEdge : vz === 4 ? V.goldEdge : vz === 2 ? V.smokeEdge : vz === 5 ? V.redEdge : vz === 6 ? V.purpleEdge : vz === 7 ? V.blueEdge : V.clearEdge; ctx.lineWidth = lod >= 2 ? 0.3 : 0.45; ctx.stroke();
   }
   if (lod >= 2) {   // (the plastic's thickness along the bottom, one soft sheen along the top following its curve, one short glint)
     ctx.lineWidth = 0.55; ctx.beginPath(); ctx.moveTo(P[6], P[7]); ctx.lineTo(P[8], P[9]); ctx.stroke();
     const dx = P[2] - P[0]; ctx.lineCap = 'round'; ctx.strokeStyle = V.sheen; ctx.lineWidth = 0.55; ctx.beginPath(); ctx.moveTo(P[0] + dx * 0.06, P[1] + 0.5); ctx.lineTo(P[2] - dx * 0.06, P[3] + 0.5); ctx.stroke();
-    const gx = P[0] + dx * 0.3, gy = P[1] + 0.9, gh = Math.min(1.6, (M.vb - S.vt) * 0.45);
+    const gx = P[0] + dx * 0.3, gy = P[1] + 0.9, gh = Math.min(1.6, (b - S.vt) * 0.45);
     ctx.strokeStyle = V.glint; ctx.lineWidth = 0.32; ctx.beginPath(); ctx.moveTo(gx + 0.5, gy); ctx.lineTo(gx - 0.3, gy + gh); ctx.stroke();
   }
   ctx.restore();
@@ -12625,9 +12633,9 @@ function helmDraw() {
   helmBars(M, HQ.mc, lod);
   if (lod) {
     const ck = M.ck, lp = S.loops, c = lp ? '#3a3a3e' : HQ.mc, w = lp ? 0.7 : 0.9, h = lp ? 1.3 : 0.7;
-    helmTab(hX(6.4, 4.6), hY(-2.4, -2.5), -4.6 * u + 6.4 * (1 - u), w, h, c, lod);   // (the brow tabs, under the brow)
+    helmTab(hX(8.7, 4.6), hY(-2.4, -2.5), -4.6 * u + 8.7 * (1 - u), w, h, c, lod);   // (the brow tabs, under the brow)
     helmTab(hX(HMK.sb(ck) + 0.2, HMK.fb(ck) - 0.1), hY(ck, ck), -(HMK.fb(ck) - 0.1) * u + (HMK.sb(ck) + 0.2) * (1 - u), lp ? 0.7 : 0.8, lp ? 1.3 : 1.0, c, lod);   // (the cheek clips)
-    if (HQ.vz && !leather) { const T = S, y = (T.vt + M.vb) / 2; helmTab(hX(T.vx - 0.1, T.vw), y, -T.vw * u + (T.vx - 0.1) * (1 - u), 0.6, 1.2, '#222', lod); }   // (the visor's screws at its ends)
+    if (HQ.vz && !leather) { const T = S, y = (T.vt + M.vb + HELM.visLo) / 2; helmTab(hX(T.vx - 0.1, T.vw), y, -T.vw * u + (T.vx - 0.1) * (1 - u), 0.6, 1.2, '#222', lod); }   // (the visor's screws at its ends)
   }
   ctx.restore();
   ctx.restore();
@@ -12666,7 +12674,7 @@ function helmSet(z, t, gearD, gearY, grp, num) {
   HQ.cap = !CC ? '' : CC === 'J' ? t.jersey || '#888' : CC === 'T' ? t.trim || '#888' : CC;
   HQ.chin = ch === 2 ? t.shell || '#888' : ch === 3 ? t.trim || '#888' : HELM.chinCol[ch];
   HQ.d1 = (z >> 12) & 15; HQ.d2 = (z >> 16) & 15; HQ.d3 = (z >> 20) & 15; HQ.st = (z >> 24) & 3;
-  HQ.vz = gearY && (gearY >> 2) & 1 ? 4 : gearD ? gearBit(gearD, 'visor') : 0; HQ.eb = gearD ? gearBit(gearD, 'eb') : 0;
+  const vt = gearD && gearBit(gearD, 'visor') ? (z >> 28) & 3 : 0; HQ.vz = gearY && (gearY >> 2) & 1 ? 4 : vt ? 4 + vt : gearD ? gearBit(gearD, 'visor') : 0; HQ.eb = gearD ? gearBit(gearD, 'eb') : 0;
   HQ.shell = t.shell || '#888'; HQ.stripe = t.stripe || '#fff'; HQ.trim = t.trim || '#fff';
 }
 // Same arm, but the hand goes to a point (tx, ty): two-bone IK. elbow = +1 / -1 picks which way the elbow bends.
@@ -13738,7 +13746,7 @@ function stanceOf(p) {   // 'two' | 'three' | 'four' | 'wr' | 'cb' | 's' | 'lb' 
     const short = toGo <= STANCE.short && (goalLn || down >= 3), pass = !short && down >= 2 && toGo >= STANCE.long;
     if (ols.includes(p)) return short ? 'four' : pass ? 'two' : 'three';
     if (dl.includes(p)) return p.role === 'DE' ? (pass ? 'two' : 'three') : short ? 'four' : 'three';
-    if (p === qb) return oo && oo.cfg ? null : shotgun ? (stHurry() ? 'qbHurry' : 'qbGun') : stVictory() ? 'qbVic' : liveForm === 'GOAL LINE' || goalLn ? 'qbGL' : 'qbUC';   // (1v1: no center, he holds the ball)
+    if (p === qb) return oo && oo.cfg ? null : shotgun || !ols.length ? (stHurry() ? 'qbHurry' : 'qbGun') : stVictory() ? 'qbVic' : liveForm === 'GOAL LINE' || goalLn ? 'qbGL' : 'qbUC';   // (1v1: no center, he holds the ball; a drill with no line: the gun's upright hold, never crouched under a missing center)
     if (p.fb) return liveForm && LIVE_FORM[liveForm].fb && LIVE_FORM[liveForm].fb.role === 'SPLIT' ? (stLowSit() ? 'rbLow' : 'rb2') : 'fb';   // (the pro set's second back is a halfback: two-point)
     if (recs.includes(p)) return p.isTE && Math.abs(p.y - MID) < 5 * YD ? 'three' : 'wr';
     if (p === rb && qb && (Math.abs(p.y - qb.y) > 6 * YL || p.x > los - 2.5 * YL)) return 'wr';   // (a back split out or on the line is a receiver: receiver's stance)
@@ -15066,7 +15074,7 @@ function dpArmChain(DQ_) {
     drawArm(t, skin, 0.5, -10.5 + bob, -Math.PI / 2 + Math.sin(ac * 16) * 0.5, 6.5, 0, 7.5, 5.5);   // (straight up, swinging side to side)
   } else if (!armsUp) {
     // arm at his side: swings from the shoulder with the stride, elbow bent more the harder he runs
-    drawArm(t, skin, 0.5, -9.5 + bob, Math.PI / 2 + s * pump, 2.5, striding ? -1 - s * 0.3 : -0.15, 3.5, 3);
+    const sv = sideArmK(p); drawArm(t, skin, 0.5, -9.5 + bob, Math.PI / 2 + s * pump, SIDE_ARM.ua0 + (SIDE_ARM.ua - SIDE_ARM.ua0) * sv, striding ? -1 - s * 0.3 : -0.15, SIDE_ARM.fa0 + (SIDE_ARM.fa - SIDE_ARM.fa0) * sv, 3);
   }
 }
 // the raised arms, head and helmet, to the end of drawPlayer
@@ -15195,6 +15203,7 @@ function dpUpperBody(DQ_) {
 }
 // arms straight up / stretched out on a dive
 // (a low diver who made the tackle: his two armTo arms (dpArmChain) are his arms; the dive look's raised hands are not drawn on top of them = no extra arms)
+const sideArmK = p => 1 - Math.max(0, Math.min(1, Math.max(p.gTo || 0, p.gBk || 0)));   // (the gait's side-on share: SIDE_ARM's long arms side-on only, the front / back views keep ua0 / fa0)
 function dpPunch(p) { return punchArmOn(p) && !p.act.sk && (p.action === 'wrap' || p.action === 'dive' || p.action === 'down'); }
 function dpLowTk(p) { return p.action === 'dive' && !!p.act && !!p.act.tkD && !!p.act.tkC; }
 // THE catching pair (MOVE_LOOK.reach2): both arms go the same way, toward (tx, ty) in his sprite frame, from shoulders that nearly overlap side-on
@@ -15678,7 +15687,7 @@ function drawPlayer0(p) {
 
   if (sideArm && striding && !p.hasBall && !stArms && !rlA) {   // (rlArms draws both arms: no third one)
     // far arm, swinging opposite the near one, half hidden behind the body
-    GEAR_FAR = true; drawArm(t, '#a8734b', -1, -9 + bob, Math.PI / 2 - s * pump, 2.5, -1.1 + s * 0.3, 3.5, 3); GEAR_FAR = false;
+    const sv = sideArmK(p); GEAR_FAR = true; drawArm(t, '#a8734b', -1, -9 + bob, Math.PI / 2 - s * pump, SIDE_ARM.ua0 + (SIDE_ARM.ua - SIDE_ARM.ua0) * sv, -1.1 + s * 0.3, SIDE_ARM.fa0 + (SIDE_ARM.fa - SIDE_ARM.fa0) * sv, 3); GEAR_FAR = false;
   }
   const cSide = !!(cq && !cq.J && (cq.tv || 0) > 0.5);   // (a move look's flat far arm: behind the jersey side-on)
   if (cq && cq.J) celebLimbArms(t, skin, cq, 0); else if (cSide) celebArms(t, skin, cq, 'far');   // (arms behind the torso: a celebration's by depth (the limb model))

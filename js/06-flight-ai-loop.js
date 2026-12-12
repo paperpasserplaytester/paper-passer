@@ -1292,6 +1292,7 @@ function defKeyDown(e) {
   if (state === 'done' || state === 'sim' || state === 'kickoff' || state === 'kick') return false;
   if (c === 'KeyX') { if (ftLet('rush')) saChop(); return true; }   // X: CHOP at the arm that's holding you off (in its window)
   if (state === 'picked' && ud && ud.hasBall && udCtl(ud) && ['KeyR', 'KeyF', 'KeyC', 'KeyQ', 'KeyE', 'KeyV', 'Tab'].includes(c)) { if (ftLet(FT_RET[c])) returnMove(c); return true; }   // the return: R spin, F juke, C truck, Q stiff arm, E hurdle, V / Tab dive (the pylon near the corner)
+  if ((c === 'KeyO' || c === 'KeyE' || c === 'KeyQ') && pcrDbLock()) return true;   // (a Career defensive back: his man only, the coordinator calls it)
   if (pcrDbOn() && pcrDbKey(c)) return true;   // (CAREER defensive back: his technique keys, no switching)
   if (fdbKey(c)) return true;   // (steering a corner / safety: press, jam, hip flip, hand fight)
   if (c === 'KeyQ' && state === 'pre') { defAudible(); return true; }   // Q: the defensive audible
@@ -1588,14 +1589,14 @@ function userDefMove(d, dt) {
     else if (clock > 0.6) d.jamTried = true;
   }
   // blockers assigned to you (receivers on a run, a QB scramble) really lock on: they engage, you're slowed, and you shed him in a moment
-  let blockSc = 1;
+  let blockSc = 1, ubl = null;
   if (!dl.includes(d)) d.engaged = false;
   if (state === 'run' && runner && runner.team === 'off' && !runner.awaiting && !kickoffPlay) {
     const bl = blockerPool().filter(b => b !== runner && b.assign === d && !b.action && !(b.stunUntil > clock) && dist(b, d) <= BLOCK_RANGE * 1.2);
     if (bl.length && clock >= (d.userFreeUntil || 0)) {
       if (!(d.userBlockUntil > clock)) d.userBlockUntil = clock + (1 + Math.random() * 1.5) * (d.role === 'LB' ? 0.65 : 1) * (bl.length > 1 ? 1.4 : 1) / Math.sqrt(rm(d, 'str', 0.15));
-      if (clock < d.userBlockUntil) { blockSc = DEF.blocked; for (const b of bl) { b.engaged = b.moving = true; b.face = 1; } d.engaged = true; userBlockMove(d, dt); }
-      else { for (const b of bl) { b.stunUntil = clock + 0.8; b.assign = null; } d.userFreeUntil = clock + 1.5; d.userBlockUntil = 0; d.freedAt = clock; }
+      if (clock < d.userBlockUntil) { blockSc = DEF.blocked; ubl = bl; for (const b of bl) b.engaged = b.moving = true; d.engaged = true; userBlockMove(d, dt); }   // (the blockers are placed on him below, after his step: updateBlocker holds still while the lock is yours)
+      else { for (const b of bl) { b.stunUntil = clock + 0.8; b.assign = null; if (b.rbp && b.rbp.t === d) b.rbp.rel = true; missMark(b, d); } d.userFreeUntil = clock + 1.5; d.userBlockUntil = 0; d.freedAt = clock; }   // (shed: his stalk is over, so the playbook never walks him straight back into a man he can't lock up for 1.5 s)
     }
   }
   blockSc *= pcrDbSpdK(d);   // (CAREER defensive back: beaten / bit, an on-time flip, CLOSING SPEED)
@@ -1604,6 +1605,12 @@ function userDefMove(d, dt) {
   const face0 = d.face;
   clampField(d); setVelocity(d, px, py, dt);
   d.face = face0;   // (setVelocity flips him on any tiny sideways drift: running straight up or down the field he rocked back and forth; only a real sideways run turns him, below)
+  if (ubl) {   // locked up: his blockers stay on his runner's side of him, like a computer defender's block (pursue), one owner of the spot
+    const dx = runner.x - d.x, dy = runner.y - d.y, dd = Math.hypot(dx, dy) || 1;
+    for (let i = 0; i < ubl.length; i++) { const b = ubl[i], off = ubl.length > 1 ? (i ? 1 : -1) * 0.3 * YD : 0;
+      moveToward(b, d.x + dx / dd * BLOCK_RANGE * 0.8 - dy / dd * off, d.y + dy / dd * BLOCK_RANGE * 0.8 + dx / dd * off, 9 * YD * dt);
+      if (Math.abs(d.x - b.x) > 0.15 * YD) b.face = d.x >= b.x ? 1 : -1; }
+  }
   // a loose ball just out of reach: your defender lays out for it
   if ((state === 'loose' || state === 'fumble') && ball.loose && !d.action && clock >= (d.recoverUntil || 0) && ball.z < 24 * S && dist(d, ball) > 0.8 * YD && dist(d, ball) < 3.2 * YD) {
     startDive(d, ball.x + (ball.vx || 0) * 0.15, ball.y + (ball.vy || 0) * 0.15, DB_DIVE.dur, Math.max(dist(d, ball), DB_DIVE.lunge * 0.7));
@@ -2636,17 +2643,17 @@ function aiOffense(dt) {
   else if (state === 'pocket' && !ai.kneel) {
     aiPocket();
   }
-  else if (state === 'run') aiRun(dt);
-  else if (state === 'done' && !tut) aiTimeout();
+  else if (state === 'run') { if (!(pcr && runner && runner.src === pcrMe())) aiRun(dt); }   // (a Career player carrying is never the computer's: aiRun starts moves itself (runAction), only his own keys may)
+  else if (state === 'done' && !tut && aiOff()) aiTimeout();   // (only the computer's own offense: a Career team's timeouts are its coach's, pcrCoachTO, or the player's)
   if (state !== 'pocket' && state !== 'drop') CPU_EYE.on = false;   // (his eyes are only up in the pocket)
   heldSync();
 }
 // their offense calls a timeout when the same clock logic that has them hurrying says every second counts
 function aiKneel() { if (ai.knelt) return; ai.knelt = true; qb.action = 'kneel'; qb.act = { t: 0 }; popup(qb, 'KNEEL', '#7fe3ff'); endPlay(`${teamName('BLUE')} takes a knee`, Math.max(YL, los - YL)); }   // (aiOffense / a Career QB's coach: the snap's knee, once)
-function aiTimeout(coach = false) {   // (coach = a Career's head coach, for your team: callTimeout's coach path)
+function aiTimeout() {   // the computer offense's own timeouts
   if (ai.toDone || toLocked() || game.timeouts <= 0 || game.runoff <= 0 || game.secs <= 0 || game.over || (rec && rec.replaying)) return;   // (at the whistle: the player's click delay is not his)
   ai.toDone = true;
-  if (clockTimeoutWanted(game.quarter, game.secs, game.red - game.blue, game.timeouts)) callTimeout(!coach, false, coach);   // (trailing / tied in the two-minute drill and the runoff would cost a play; never when leading)
+  if (clockTimeoutWanted(game.quarter, game.secs, game.red - game.blue, game.timeouts)) callTimeout(true);   // (trailing / tied in the two-minute drill and the runoff would cost a play; never when leading)
 }
 // their QB checks out of the call at the line: rare when it already beats the shell, likelier when it doesn't; a sharper QB (AWARENESS) and OC call it more
 // spike: trailing or tied in the two-minute drill, the clock running (the last play stayed in bounds), no timeouts left, inside AI_CLOCK.spike
@@ -2874,6 +2881,7 @@ function aiTarget(force) {
     if (ud && !aimUd && !tut) {
       if (ud.man === r) zb = pcrDbRep(DEF.userZone);   // (pcrDbRep: a Career defensive back's reputation)
       else if (ud.zone) { const rr = Math.max(2, ud.zone.r || 5) * YD, zx = los + (ud.zone.d || 0) * YL; if (((r.x - zx) / rr) ** 2 + ((r.y - ud.zone.y) / (rr * 0.6)) ** 2 <= 1.15) zb = pcrDbRep(DEF.userZone); }
+      zb += pcrDbSide(ud, r);   // (a Career defensive back: they throw his way more)
     }
     // (a throwing lane between the defenders: the straight line to him, ignoring the man covering him, fewer tips and picks; lower priority than being open)
     let lane = LANE.max;
@@ -3223,7 +3231,7 @@ function aiRun(dt) {
   }
   if (clock < (ai.stiffUntil || 0) && thr && lowTk(thr)) { ai.stiffUntil = 0; AI_MV.at = clock; }   // (he went low under the arm before it landed: the stiff arm was never used, so its cooldown is given back)
   const g = !tut && thr ? aiMoveGate(c, thr, td || 1) : 0;   // (moves go on a man who's really there, never at air)
-  if (g) {
+  if (g && !pcrDbCamp()) {
     if (toSideline(c) >= 3 * YD) s = Math.sign(c.y - thr.y) || 1;   // (the juke goes away from the man he's beating)
     if (g === 1 && (c.x > FIELD - 2.5 * YL || (c === qb && down === 4 && c.x < lineToGain && c.x + 3.2 * YD >= lineToGain))) { aiMoveSpend(c); runAction('Tab'); }   // (the goal line, or the computer QB diving for the 4th-down marker)
     else {
@@ -3300,7 +3308,7 @@ function drawDefOverlay(g) {
     if (!g && L && L.d === ud && !L.noTug) { const [x, y] = sp(ud), on = saChopWin(L, clock); ctx.strokeStyle = on ? '#ffffff' : 'rgba(255,255,255,0.3)'; ctx.lineWidth = on ? 4 : 2;
       penEllipse(x, y + FOOT * z, (on ? 1.15 : 0.9) * YD * z, (on ? 0.5 : 0.4) * YD * z, 43); ctx.stroke();
       if (on) { ctx.font = 'bold 14px monospace'; ctx.textAlign = 'center'; ctx.fillStyle = '#fff'; ctx.fillText(TOUCH ? 'TAP' : 'X', x, y - 2.4 * YD * z); } } }
-  if (state === 'pre' && !pcrDbOn()) {   // the whole defense's job before the snap: zones as circles, man coverage as a line to his receiver (a Career DB's own job is the call card's pencil art, pcrDbArtDraw)
+  if (state === 'pre') {   // the whole defense's job before the snap: zones as circles, man coverage as a line to his receiver
     ctx.lineWidth = 2; ctx.font = 'bold 12px monospace'; ctx.textAlign = 'center'; ctx.textBaseline = 'middle';
     // everybody going at the quarterback (the linemen and the blitzers): a red dashed line, the same as the man / zone lines, ending in an arrow
     if (!g) { const [qx, qy] = sp(qb);
@@ -3561,6 +3569,7 @@ function update(dt) {  if (dt <= 0 || FT.ask) return;   // (field tutorial: the 
   if (state !== 'kick' && !(typeof CO !== 'undefined' && CO)) for (const p of allPlayers()) if (p.armsUp && !(p.armsUpT > clock)) p.armsUp = false;   // (kick-block hands come down once the kick is over (blocked, scooped...): never taped up on a runner; armsUpT = a short hold, BATTED BACK)
   hipHands(dt);
   pcrMyCallTick();   // (CAREER: a 4th down / try that was his call, judged at its whistle)
+  pcrCoachTO();   // (CAREER below the timeout milestone: the head coach's clock management)
   if (aiOff()) { aiOffense(dt); defTick(dt); if (pcrDbOn()) pcrDbTick(dt); else fdbTick(); }   // (CAREER defensive back: his snap, his marks)
   else if (pvpDef()) defTick(dt);
   else if (pcrQbOn()) pcrQbTick(dt);   // (CAREER: the coordinator's call, a run call's hand-off and back, the play after your throw)
@@ -3576,7 +3585,7 @@ function update(dt) {  if (dt <= 0 || FT.ask) return;   // (field tutorial: the 
   // the game clock runs in real time while the ball is live (not on tries), then 3 more seconds after
   // in-bounds plays (incompletions, out of bounds, turnovers and scores take none)
   if (game.untimed === 1 && (LIVE_STATES.has(state) || (state === 'kick' && kick && kick.phase === 'snap'))) game.untimed = 2;   // (the untimed down is under way: its whistle ends the period)
-  if (LIVE_STATES.has(state) && patMode === null && !game.over && !game.pendingQuarter) game.secs = Math.max(0, game.secs - dt);
+  if (LIVE_STATES.has(state) && patMode === null && !game.over && !game.pendingQuarter && !(kick && kick.kp && kick.kp.flag)) game.secs = Math.max(0, game.secs - dt);   // (a kick rusher offside is a dead ball: no time runs while the flag is shown)
   if (state === 'done' && game.runoff > 0) {
     const s = Math.min(dt * (game.fastRunoff ? game.fastRate : 1), game.runoff);
     game.runoff -= s;
@@ -4078,6 +4087,7 @@ function updateCamera(dt) {
   // on defense your player and his assignment (his man, the middle of his zone, then the ball / ball carrier) are always in the shot
   const mine = camMine() && ['pre', 'drop', 'pocket', 'flight', 'run', 'loose'].includes(state) && !kickoffPlay;
   if (mine) {
+    if (pcrDbLock()) { pts.length = 0; pts.push(ball); }   // (a Career defensive back: framed on him, his man and the ball, not the offense's lead)
     pts.push(ud);
     if (state === 'pre' || state === 'drop' || state === 'pocket') { if (ud.man) pts.push(ud.man); else if (ud.zone) pts.push({ x: los + (ud.zone.d || 0) * YL, y: ud.zone.y }); }
     else if (state === 'flight') { if (tgt) pts.push(tgt); pts.push(ball); }

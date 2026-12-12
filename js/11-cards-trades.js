@@ -1046,7 +1046,7 @@ function drawStaffCard(b, c, team, pc) {   // a manila personnel folder: role ta
   ctx.fillText(c.hc ? (top ? top.name : 'NO ABILITY YET') : traitName(c).toUpperCase(), b.x + b.w / 2, sy + Math.max(20, sh * 0.3), b.w - 40);   // (no effect line under it: name + XP bar, centred on the sheet)
   const xpY = sy + Math.max(56, sh * 0.66), xpLbl = coachBar(b.x + 30, xpY, b.w - 60, kind, c);   // the XP bar, label and the next reward under it
   ctx.fillStyle = RES.line; ctx.font = 'bold 13px monospace'; ctx.textAlign = 'left'; ctx.fillText(xpLbl, b.x + 30, xpY - 12);
-  if (c.hc && pcrOn() && team === season.team) { ctx.fillStyle = '#a33a2a'; ctx.font = 'bold 15px monospace'; ctx.textAlign = 'center'; ctx.fillText(pcrCoachStyle(team).n + pcrGrWord(), b.x + b.w / 2, (sy + Math.max(20, sh * 0.3) + xpY - 12) / 2 + 6, b.w - 40); }   // (a Career: how your coach grades, one word)
+  if (c.hc && pcrOn() && team === season.team) { ctx.fillStyle = '#a33a2a'; ctx.font = 'bold 15px monospace'; ctx.textAlign = 'center'; ctx.fillText(pcrCoachStyle(team).n, b.x + b.w / 2, (sy + Math.max(20, sh * 0.3) + xpY - 12) / 2 + 6, b.w - 40); }   // (a Career: how your coach grades, one word)
   ctx.textAlign = 'center';
   if (team === MATCH.you) drawHonors(c, b.x + 20, sy + sh - 14, b.x + b.w - 20, 10, 3);   // (rings from your Paper Bowl wins, bottom right like a player's card)
 }

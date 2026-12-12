@@ -4564,7 +4564,7 @@ function drawPauseIcons(gear = true) {
   if (hlFront()) { ctx.save(); menuBtn(PAUSE_BTN, '', IN_GAME_PAPER.red, 16, exitIcon); ctx.restore(); return; }
   ctx.save(); menuBtn(PAUSE_BTN, '', IN_GAME_PAPER.green, 16, pauseIcon); ctx.restore();
   if (gear && pauseGearOn()) { ctx.save(); menuBtn(PAUSE_GEAR, '', '#8b8e90', 16, pauseGearIcon); ctx.restore(); }
-  if (gear) pcrRrqDraw();   // (a Career receiver's route moves ? beside the gear, and its card)
+  if (gear) { pcrRrqDraw(); drawStarPm(); }   // (a Career receiver's route moves ? beside the gear, and its card; the STAR FACTOR star and its note)
   drawTapLog();
 }
 function drawTapLog() {   // DEBUG > TAPS (tapLogNote, 14): the last presses while paused, over the sheet
@@ -5168,7 +5168,7 @@ let DRAW_COV = false, DRAW_COV_OK = false;
 const drawCovers = () => !!FRAME_COVER.on && !CO && !results && !hl && !(rec && rec.replaying) && !indoorOn() && (!lightGfx() || IS_MOBILE) && PHONE_TEST.gpu !== 'NO STANDS' && !(typeof PHOTO_NOCROWD !== 'undefined' && PHOTO_NOCROWD) && !shake;
 function draw() {
   lookTick();   // (the picture clock for the replay layer's eases)
-  NAMES_RECT = STAR_RECT = KEY_TIPS_RECT = null;
+  NAMES_RECT = KEY_TIPS_RECT = null;
   ringSeen.clear();
   const covIn = DRAW_COV_OK; DRAW_COV_OK = false;   // (paintFrame skipped its clear: the last game frame covered the whole canvas, so this one will too)
   if (!covIn) { ctx.fillStyle = '#3f5f39'; ctx.fillRect(0, 0, W, H); }
@@ -5188,7 +5188,7 @@ function draw() {
   ctx.translate(-camX, -camY);
   drawField();
   if (DBG_OV.zones || DBG_OV.routes) dbgOvWorld();   // (DEBUG > ZONES / ROUTES: after the field, before the players)
-  if (!aiOff() && state === 'pre' && !fourthPending && patMode !== 'choose' && !(rec && rec.replaying) && (!ONL.on || onlIAmOff()) && (!pcrGameOn() || pcrCallReady())) {   // (CAREER: no art until the coach's call is settled)   // (online: only the offense sees its own routes)   // (no art while you choose punt / kick / go for it; on defense you don't see their play; the art is gone the moment the ball's snapped; nor does the next play's art show over a replay)
+  if (!aiOff() && state === 'pre' && !fourthPending && patMode !== 'choose' && !(rec && rec.replaying) && (!ONL.on || onlIAmOff()) && (!pcrGameOn() || pcrCallReady()) && !pcbFieldEv()) {   // (CAREER: no art until the coach's call is settled)   // (online: only the offense sees its own routes)   // (no art while you choose punt / kick / go for it; on defense you don't see their play; the art is gone the moment the ball's snapped; nor does the next play's art show over a replay)
     if (pcrRunArtOn()) pcrRunArtDraw(true);   // (CAREER: the coach called a run: the run's whiteboard, never route art)
     else { const L = catchers(); let me = null; for (let i = 0; i < L.length; i++) { const r = L[i]; if ((r === rb && rb.passBlock) || r.teBlock) continue;   /* (one mark per man: a blocker (back, TE, H-back) gets only his block mark below) */ if (pcrMineP(r) || (pcrWrDrill() && r.src === pcrMe())) me = r; else drawRoute(r); }
       if (me) drawRoute(me, PCR.game.hl);   // (CAREER: your own route on top in the highlight colour; its ring is pcrRingDraw's)
@@ -5200,14 +5200,13 @@ function draw() {
     else if (rb.passBlock && !rb.split && blkArt) drawBlockArt(rb, rb.x + 1.2 * YD, rb.y + (Math.abs(rb.y - MID) > 0.5 * YD ? Math.sign(rb.y - MID) : (Math.sign(rb.runSide || 0) || rb.side || 1)) * 2 * YD);   // (a back right behind the QB sits on MID: a dead band, or the T flipped side to side with every sub-pixel wobble, worst on the online guest)
     if (blkArt) for (const te of recs.filter(r => r.teBlock)) { const sd = Math.sign(te.y - MID) || 1; drawBlockArt(te, te.x - 1.6 * YD, te.y + sd * 0.9 * YD); }
   }   // (no play art once the ball is snapped, a back who stays in to block included)
-  if (aiOff() && state === 'pre') pcrDbArtDraw();   // (CAREER defensive back: his job in pencil)
   if (!(rec && rec.replaying)) drawRushArt();   // (special teams: your rushers' lanes at the kicker / punter before the snap)
   if (PDR) pracDrillWorld();   // (a practice drill's chalk: line / box, 12)
   // flashing yellow ring under whoever is carrying the ball
   // (any man holding it, the QB in the pocket included: yellow for you, white for the computer; two players: both yellow)
   const carrierNow = (state === 'run' || state === 'picked' || state === 'drop' || state === 'pocket' || state === 'kickoff') &&
     (allPlayers().find(p => p.hasBall) || (runner === qb ? qb : null) || ((state === 'drop' || state === 'pocket') && qb.cradle && !ball.inAir ? qb : null));
-  if (pcrViewOn()) { pcrBallX(); pcrRingDraw(carrierNow); }   // (CAREER: one steady ring under you, and your route through the live play)
+  if (pcrViewOn() && !pcbFieldEv()) { pcrBallX(); pcrRingDraw(carrierNow); }   // (CAREER: one steady ring under you, and your route through the live play)
   if (carrierNow) ringFree(carrierNow);   // (the carrier's flashing ring is his one circle, even in its blink-off beat)
   if (state === 'flight' && tgt && ball.inAir && !aiOff() && !(rec && rec.replaying) && !(ONL.on && !onlIAmOff()) && pcrShowFor(tgt) && ringFree(tgt)) {   // your pass in the air: a yellow ring under the man it's thrown to (the one your keys move)
     ctx.save(); ctx.strokeStyle = '#ffd94a'; ctx.lineWidth = 5;
@@ -5439,7 +5438,7 @@ function draw() {
     for (const b of UI_BTNS) if (b && b.w) ctx.rect(b.x - 4, b.y - 4, b.w + 8, b.h + 8);
     ctx.clip('evenodd'); drawDefOverlay(); ctx.restore();
   }   // (online: only the defender sees his assignment)   // (two players: no play art while the offense picks punt / kick / go for it)
-  if (!tut && state !== 'sim' && state !== 'kick' && !lightGfx() && !cine) { drawStarHud(); drawNamesTip(); }   // (after the defense's assignment / blitz art, so the STAR FACTOR tips always sit on top of it)
+  if (!tut && state !== 'sim' && state !== 'kick' && !lightGfx() && !cine) drawNamesTip();   // (after the defense's assignment / blitz art, so the tip always sits on top of it)
   if (pt) pt = perfMark('d.stars', pt);
   if (ONL.on && !paused && !bannerUp() && !fourthPending && patMode !== 'choose' && !(rec && rec.replaying) && ['pre', 'drop', 'pocket', 'flight', 'run', 'picked', 'loose', 'fumble'].includes(state)) {   // online: a white circle under the offense's player, a yellow one under the defense's, on both screens
     const z = camZ(), ring = (p, col) => {
@@ -5553,37 +5552,20 @@ function draw() {
 // Star Factor panel (H toggles it): every star on the field with a Star Factor, whether he's in the zone, what turns it on
 // (with progress) and, while it's on, what takes it away (with progress)
 // (the ON / OFF text is each star's ABIL_DEFS onT / offT; progress = xfProg)
-let NAMES_RECT = null, STAR_RECT = null, KEY_TIPS_RECT = null;   // the two little tips' boxes (set as they're drawn): a click on one toggles it
-// the tips are MOMENTARY: names / star tips show only while the tip is held, letting go hides them again (no toggle, nothing saved); a press on them never snaps or aims
-const TIP_HOLD = { slop: 60, cur: null };   // slop = px the finger may wander before the hold drops (a scrolling star list never drops it)
+let NAMES_RECT = null, KEY_TIPS_RECT = null;   // the little tips' boxes (set as they're drawn): a click on one toggles it
+// the names tip is MOMENTARY: the names show only while the tip is held, letting go hides them again (no toggle, nothing saved); a press on it never snaps or aims
+const TIP_HOLD = { slop: 60, cur: null };   // slop = px the finger may wander before the hold drops
 const tipHeld = k => !!(TIP_HOLD.cur && TIP_HOLD.cur.k === k);
-const tipRectAt = p => [NAMES_RECT, STAR_RECT, KEY_TIPS_RECT].some(r => r && p.x >= r.x && p.x <= r.x + r.w && p.y >= r.y && p.y <= r.y + r.h);   // (a press here is the tip's on touch too: never deferred, skipped, scrubbed or a stick)
+const tipRectAt = p => [NAMES_RECT, KEY_TIPS_RECT].some(r => r && p.x >= r.x && p.x <= r.x + r.w && p.y >= r.y && p.y <= r.y + r.h);   // (a press here is the tip's on touch too: never deferred, skipped, scrubbed or a stick)
 function tipClick(p) {
   const hit = r => r && p.x >= r.x && p.x <= r.x + r.w && p.y >= r.y && p.y <= r.y + r.h;
   if (hit(KEY_TIPS_RECT)) { SETTINGS.keyTipsShut = SETTINGS.keyTipsShut === false; saveSettings(); return true; }   // (key tips: a click toggles, remembered)
   if (hit(NAMES_RECT) && !HT) { TIP_HOLD.cur = { k: 'names', t0: performance.now(), x: p.x, y: p.y }; return true; }
-  if (hit(STAR_RECT)) {
-    if (TOUCH && STAR_SCROLL.max > 0) STAR_SCROLL.drag = { y: p.y, off: STAR_SCROLL.off, moved: false };   // (a long list scrolls with a finger)
-    TIP_HOLD.cur = { k: 'star', t0: performance.now(), x: p.x, y: p.y }; return true;
-  }
   return false;
 }
-window.addEventListener('pointermove', e => { const h = TIP_HOLD.cur; if (h && !STAR_SCROLL.drag) { const q = pointerPos(e); if (Math.hypot(q.x - h.x, q.y - h.y) > TIP_HOLD.slop) TIP_HOLD.cur = null; } });
+window.addEventListener('pointermove', e => { const h = TIP_HOLD.cur; if (h) { const q = pointerPos(e); if (Math.hypot(q.x - h.x, q.y - h.y) > TIP_HOLD.slop) TIP_HOLD.cur = null; } });
 for (const ev of ['pointerup', 'pointercancel', 'lostpointercapture']) window.addEventListener(ev, () => { TIP_HOLD.cur = null; });
-for (const ev of ['touchend', 'touchcancel']) window.addEventListener(ev, e => { if (!e.touches.length) TIP_HOLD.cur = STAR_SCROLL.drag = null; }, { passive: true });   // (phones lose pointerups: the last finger off ends the hold)
-// the star tips panel on a phone: drag up / down on it to scroll (off = px scrolled, max = how far it can go)
-const STAR_SCROLL = { off: 0, max: 0, drag: null };
-window.addEventListener('pointermove', e => {
-  const d = STAR_SCROLL.drag; if (!d) return;
-  const dy = pointerPos(e).y - d.y;
-  if (Math.abs(dy) > 6) d.moved = true;
-  if (d.moved) STAR_SCROLL.off = Math.max(0, Math.min(STAR_SCROLL.max, d.off - dy));
-});
-for (const ev of ['pointerup', 'pointercancel', 'lostpointercapture']) window.addEventListener(ev, () => {
-  const d = STAR_SCROLL.drag; if (!d) return;
-  STAR_SCROLL.drag = null;   // (a tap no longer hides it: that's a hold, TIP_HOLD)
-});
-const tipScale = () => TOUCH ? 1.5 : 1;   // (the tips are bigger on a phone)
+for (const ev of ['touchend', 'touchcancel']) window.addEventListener(ev, e => { if (!e.touches.length) TIP_HOLD.cur = null; }, { passive: true });   // (phones lose pointerups: the last finger off ends the hold)
 const TIP_HINT = { desk: 1.5, touch: 2.3 };   // size of the two click-to-show / hide lines (names, star tips): x the old 11 px line
 const hintScale = () => TOUCH ? TIP_HINT.touch : TIP_HINT.desk;
 // after the whistle with no input for CONT_HINT.wait s (and the runoff off the clock), a pulsing TAP / CLICK TO CONTINUE: the dead ball looked frozen
@@ -5612,6 +5594,9 @@ const KEY_TIP_ROWS = {   // situation -> [desktop rows, touch rows]: [key, a few
   defPre: [[['WASD', 'move'], ['E', 'switch man'], ['Q', 'new look'], ['F', 'press / off']], [['Joystick', 'move'], ['SWITCH', 'switch man']]],
   def: [[['WASD', 'chase'], ['E', 'switch man'], ['C', 'big hit'], ['F', 'dive tackle']], [['Joystick', 'chase'], ['SWITCH', 'switch man'], ['HIT STICK', 'big hit'], ['DIVE', 'dive tackle']]],
   defAir: [[['R', 'jump for it'], ['E', 'switch man'], ['C', 'knock it out']], [['JUMP', 'jump for it'], ['SWITCH', 'switch man']]],
+  dbPre: [[['WASD', 'move'], ['F', 'press / off']], [['Joystick', 'move'], ['Tap', 'press / off']]],   // (a Career defensive back: his man only, no switching)
+  db: [[['WASD', 'chase'], ['F', 'jam / hands'], ['C', 'big hit'], ['V', 'dive tackle']], [['Joystick', 'chase'], ['Swipe at him', 'jam'], ['HIT STICK', 'big hit'], ['DIVE', 'dive tackle']]],
+  dbAir: [[['R', 'attack the ball'], ['C', 'knock it out']], [['JUMP', 'attack the ball']]],
   kick: [[['Click', 'power, snap'], ['Click', 'aim and kick']], [['Tap', 'power, snap'], ['Tap', 'aim and kick']]],
   ko: [[['Click', 'power, then aim'], ['WASD', 'run it back'], ['Back key', 'take a knee']], [['Tap', 'power, then aim'], ['Joystick', 'run it back'], ['KNEEL / FAIR', 'take a knee']]],
   cover: [[['WASD', 'steer your man'], ['E', 'switch man']], [['Joystick', 'steer your man'], ['SWITCH', 'switch man']]],
@@ -5622,13 +5607,13 @@ function keyTipsSit() {
   let cov = false; try { cov = typeof kcuOn === 'function' ? !!kcuOn() : !!kcuOn; } catch (e) {}
   if (state === 'kick') return 'kick';
   if (state === 'kickoff' || state === 'punt') return cov ? 'cover' : 'ko';
-  if (aiOff()) return state === 'pre' ? 'defPre' : state === 'flight' ? 'defAir' : 'def';
+  if (aiOff()) { const b = pcrDbLock() ? 'db' : 'def'; return state === 'pre' ? b + 'Pre' : state === 'flight' ? b + 'Air' : b; }
   if (state === 'drop' || state === 'pocket') return 'pocket';
   return { pre: 'pre', flight: 'flight', run: 'run', loose: 'loose', fumble: 'loose', picked: 'run' }[state] || null;
 }
 function keyTipsShown() {   // the key tips box (open or shut) is on screen this frame: shared with annDraw (the announcers move top middle)
   if (SETTINGS.hideKeyTips || HT || paused || (typeof CO !== 'undefined' && CO)) return null;
-  if (rec && rec.replaying) return (hl && hl.mode === 'half') || revOn() ? null : rec.hl ? 'replayHl' : 'replay';   // (replay controls; not on the halftime reel or a booth review)
+  if (rec && rec.replaying) return (hl && (hl.mode === 'half' || hl.mode === 'saved')) || revOn() ? null : rec.hl ? 'replayHl' : 'replay';   // (replay controls; not on the halftime reel, a GALLERY rewatch or a booth review)
   if (tut || results || game.over || reelOn() || hl) return null;
   return keyTipsSit();
 }
@@ -5653,39 +5638,44 @@ function drawKeyTips() {
 function drawNamesTip() {   // a small tip: click it to hide / show the player names before the snap (and in a replay)
   NAMES_RECT = null;
   if (HT || (results && !hl) || (state !== 'pre' && !(rec && rec.replaying) && !hl)) return;   // (also over the post-game highlights)
-  const S = hintScale(), nh = 20 * S, ny = H - BOT_BAR - 4 - nh;
+  const S = hintScale(), nh = 20 * S, ny = H - BOT_BAR / 2 - 10 * S;   // (the bottom-left corner, in the bottom bar)
   ctx.save(); ctx.textAlign = 'left'; ctx.textBaseline = 'alphabetic'; ctx.font = `${Math.round(11 * S)}px monospace`;
   const t = tipHeld('names') ? 'Player names  -  let go to hide' : 'Player names  -  hold to show', tw = ctx.measureText(t).width + 16 * S;
   ctx.fillStyle = 'rgba(8,12,10,0.55)'; ctx.fillRect(12, ny, tw, nh); NAMES_RECT = { x: 12, y: ny, w: tw, h: nh };
   ctx.fillStyle = '#ffd23f'; ctx.fillText(t, 12 + 8 * S, ny + nh * 0.7);
   ctx.restore();
 }
-// the star tips' sticky note: paper / glue band / curl colours, tilt (radians), curl = corner size px (x tipScale), you / them = row ink for each team's stars
-const STAR_NOTE = { paper: '#fff27a', band: '#f2df55', curlCol: '#e6cf45', shadow: 'rgba(0,0,0,0.22)', tilt: -0.012, curl: 16, you: '#1d4f8f', them: '#a3302a' };
-function drawStarHud() {
-  STAR_RECT = null;
-  if (results || state !== 'pre' || (rec && rec.replaying)) return;   // (tips only show before the snap, never over a replay)
-  const stars = allPlayers().filter(p => p.src && p.src.tier === 'X' && XF_RULES[p.src.ability]);
-  const seen = new Set(), list = [];
-  for (const p of stars) if (!seen.has(p.src)) { seen.add(p.src); list.push(p.src); }
-  if (!list.length) return;
-  const nameY = H - BOT_BAR - 4 - 20 * hintScale();   // (the names tip's top)
-  let S = hintScale();
-  if (!tipHeld('star')) {   // not held: a small reminder of how to show the tips
-    STAR_SCROLL.max = 0;
-    const by = H - BOT_BAR / 2 - 10 * S;
-    ctx.save(); ctx.textAlign = 'left'; ctx.textBaseline = 'alphabetic'; ctx.font = `${Math.round(11 * S)}px monospace`;
-    const t = 'Star Factor tips  -  hold to show', tw = ctx.measureText(t).width + 16 * S;
-    ctx.fillStyle = 'rgba(8,12,10,0.55)'; ctx.fillRect(12, by, tw, 20 * S); STAR_RECT = { x: 12, y: by, w: tw, h: 20 * S };
-    ctx.fillStyle = '#ffd23f'; ctx.fillText(t, 12 + 8 * S, by + 14 * S);
-    ctx.restore();
-    return;
-  }
-  S = tipScale();
+// the STAR FACTOR sticky note: paper / glue band / curl colours, tilt (radians), curl = corner size px (x the note's scale), you / them = row ink for each team's stars;
+// maxK = the note's largest scale (x its 392 px base width), side = px kept clear left / right, top / bot = px kept clear under the top bar / above the bottom
+const STAR_NOTE = { paper: '#fff27a', band: '#f2df55', curlCol: '#e6cf45', shadow: 'rgba(0,0,0,0.22)', tilt: -0.012, curl: 16, you: '#1d4f8f', them: '#a3302a', maxK: 2.6, side: 90, top: 24, bot: 30 };
+// the pause menu's star button (beside the gear and a Career receiver's "?"): only while stars are on the field; a press opens the note, any press / key closes it
+const STAR_PM = { open: false, btns: [1, 2].map(i => ({ x: PAUSE_GEAR.x + i * (PAUSE_GEAR.w + 3 * TOP_PAD), y: PAUSE_GEAR.y, w: PAUSE_GEAR.w, h: PAUSE_GEAR.h })) };
+const starPmBtn = () => STAR_PM.btns[typeof pcrRrqOn === 'function' && pcrRrqOn() ? 1 : 0];
+function starList() {   // this play's STAR FACTOR players (each card once)
+  const list = [];
+  for (const p of allPlayers()) if (p.src && p.src.tier === 'X' && XF_RULES[p.src.ability] && list.indexOf(p.src) < 0) list.push(p.src);
+  return list;
+}
+const starPmOn = () => pauseGearOn() && !(rec && rec.replaying) && !(typeof PCR_RRQ !== 'undefined' && PCR_RRQ.open) && starList().length > 0;
+function starPmClick(p) {   // (14's pointerdown while paused, beside the gear) true = taken
+  if (starPmOn() && inBtn(p, starPmBtn())) { STAR_PM.open = true; return true; }
+  return false;
+}
+function drawStarPm() {   // (drawPauseIcons) the button, and the note over the paused game when it's open
+  if (!starPmOn()) { STAR_PM.open = false; return; }
+  const b = starPmBtn();
+  ctx.save(); menuBtn(b, '', IN_GAME_PAPER.yellow, 16, q => drawStar(q.x + q.w / 2, q.y + q.h / 2 + 1, q.h * 0.3, '#ffd23f', '#8a5a00', 2)); ctx.restore();
+  if (!STAR_PM.open) return;
+  uiModal();
+  const d0 = ctxDepth;
+  try { drawStarNote(starList()); } catch (e) { drawFail(e); } finally { while (ctxDepth > d0) ctx.restore(); }
+}
+function drawStarNote(list) {
+  const N = STAR_NOTE, room = H - TOP_BAR - N.top - N.bot;
+  const S = Math.min(N.maxK, (W - 2 * N.side) / 392, room / (24 + list.length * 38 + 26));
   const w = 392 * S, x0 = Math.round((W - w) / 2), lh = 15 * S, rowH = lh * 2 + 8 * S, headH = 24 * S;
-  const fullH = headH + list.length * rowH, maxH = TOUCH ? 250 : H - 120, hh = Math.min(fullH, maxH);
-  STAR_SCROLL.max = Math.max(0, fullH - hh); STAR_SCROLL.off = Math.max(0, Math.min(STAR_SCROLL.max, STAR_SCROLL.off));
-  const y0 = Math.round((H - hh) / 2);   // (held: the middle of the screen; the press stays on the reminder, the drag scrolls from there)
+  const hh = headH + list.length * rowH + 26 * S;
+  const y0 = Math.round(TOP_BAR + N.top + (room - hh) / 2);
   ctx.save();
   ctx.textAlign = 'left'; ctx.textBaseline = 'alphabetic';
   const rows = list.map(s => {
@@ -5695,27 +5685,26 @@ function drawStarHud() {
     return { head, line2, on, mine };
   });
   const h = hh;
-  STAR_RECT = { x: x0, y: y0, w, h };
-  // a yellow sticky note, a touch crooked, with a curled bottom-right corner (the hit box stays the straight rect)
-  const N = STAR_NOTE, cu = N.curl * S;
+  // a yellow sticky note, a touch crooked, with a curled bottom-right corner
+  const cu = N.curl * S;
   ctx.translate(x0 + w / 2, y0 + h / 2); ctx.rotate(N.tilt); ctx.translate(-x0 - w / 2, -y0 - h / 2);
   ctx.fillStyle = N.shadow; ctx.fillRect(x0 + 3, y0 + 4, w, h);
   ctx.fillStyle = N.paper; ctx.beginPath(); ctx.moveTo(x0, y0); ctx.lineTo(x0 + w, y0); ctx.lineTo(x0 + w, y0 + h - cu); ctx.lineTo(x0 + w - cu, y0 + h); ctx.lineTo(x0, y0 + h); ctx.closePath(); ctx.fill();
   ctx.fillStyle = N.band; ctx.fillRect(x0, y0, w, headH * 0.9);   // (the darker glue strip along the top)
   ctx.fillStyle = N.curlCol; ctx.beginPath(); ctx.moveTo(x0 + w, y0 + h - cu); ctx.lineTo(x0 + w - cu * 0.9, y0 + h - cu * 0.9); ctx.lineTo(x0 + w - cu, y0 + h); ctx.closePath(); ctx.fill();
   ctx.font = `bold ${Math.round(12 * S)}px monospace`; ctx.fillStyle = RES.line;
-  ctx.fillText(STAR_SCROLL.max > 0 ? 'STAR FACTORS  (drag to scroll, let go to hide)' : 'STAR FACTORS  (let go to hide)', x0 + 8 * S, y0 + 15 * S, w - 16 * S);
+  ctx.fillText('STAR FACTORS', x0 + 8 * S, y0 + 15 * S, w - 16 * S);
   ctx.textAlign = 'left';
-  ctx.beginPath(); ctx.rect(x0, y0 + headH, w, h - headH); ctx.clip();   // (the rows scroll under the heading)
   rows.forEach((r, i) => {
-    const y = y0 + headH + i * rowH + lh - STAR_SCROLL.off;
-    if (y < y0 + headH - rowH || y > y0 + h + rowH) return;
+    const y = y0 + headH + i * rowH + lh;
     drawStar(x0 + 14 * S, y - 5 * S, 6 * S, r.on ? '#ffd23f' : 'rgba(0,0,0,0.06)', r.on ? '#8a5a00' : RES.gold, 1.5);
     ctx.font = `bold ${Math.round(12 * S)}px monospace`; ctx.fillStyle = r.on ? RES.gold : r.mine ? STAR_NOTE.you : STAR_NOTE.them;
     ctx.fillText(r.head, x0 + 26 * S, y, w - 34 * S);
     ctx.font = `${Math.round(11 * S)}px monospace`; ctx.fillStyle = r.on ? STAR_NOTE.them : '#4a4a55';
     ctx.fillText(r.line2, x0 + 26 * S, y + lh, w - 34 * S);
   });
+  ctx.font = `bold ${Math.round(10 * S)}px monospace`; ctx.fillStyle = '#4a4a55'; ctx.textAlign = 'center';
+  ctx.fillText(TOUCH ? 'TAP TO CLOSE' : 'CLICK TO CLOSE', x0 + w / 2, y0 + h - 9 * S, w - 16 * S);
   ctx.restore();
 }
 { const d0 = draw; draw = function () { drawRandOn(); try { return d0.apply(this, arguments); } finally { drawRandOff(); } }; }   // (any draw() call, inside a paint or not (gameWarm, photos, the bench), draws from the draw-only random stream)

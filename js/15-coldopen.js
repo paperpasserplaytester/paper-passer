@@ -1375,6 +1375,14 @@ function coldCamFit() {
     if (camZ() < need) zoom = need / f;
     const z = camZ(), hw = (W / 2 + PAD) / z, up = viewCenterY() / z, dn = (H - viewCenterY()) / z;
     camX = Math.max(X0 + hw, Math.min(X1 - hw, camX)); camY = Math.max(Y0 + up, Math.min(Y1 - dn, camY));
+    // a screen corner past the bowl's rounded corner (outer radius G.R) shows the undrawn outside: slide in along the field until it sits on the arc
+    const ox0 = G.X0 - G.D + m, ox1 = G.X1 + G.D - m, r = Math.max(0, G.R - m);
+    for (let sx = -1; sx <= 1; sx += 2) for (let sy = -1; sy <= 1; sy += 2) {
+      const px = camX + sx * hw, py = sy < 0 ? camY - up : camY + dn, ccx = sx < 0 ? ox0 + r : ox1 - r, ccy = sy < 0 ? Y0 + r : Y1 - r;
+      if ((px - ccx) * sx <= 0 || (py - ccy) * sy <= 0) continue;
+      const dy = Math.min(r, Math.abs(py - ccy)), over = Math.abs(px - ccx) - Math.sqrt(r * r - dy * dy);
+      if (over > 0) camX -= sx * over;
+    }
   } catch (e) {}
 }
 // a soft copy of what is on the canvas right now (logical W x H), for the sketch-to-colour bleed, the front page's photo and the blurred eyelids

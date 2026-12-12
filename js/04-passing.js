@@ -475,8 +475,8 @@ function endPlay(text, next, kind) {
   if ((pendingSim || /PICK SIX|SCOOP AND SCORE|PUNT RETURN TD/.test(text)) && !patNext) { otDriveOver('BLUE'); if (game.over) pendingSim = null; }
   game.lastRunoff = 0;
   // the clock keeps running for 3 seconds after the whistle, except on incompletions, out of bounds,
-  // changes of possession and scores
-  const stopped = kind || stopClock || note === 'Turnover on downs' || note.startsWith('SAFETY') ||
+  // changes of possession, scores and flags (a foul before the snap = no play, no time off; one during a play stops the clock at the whistle)
+  const stopped = kind || stopClock || !!pen || !!pq || note === 'Turnover on downs' || note.startsWith('SAFETY') ||
                   /out of bounds|incomplete|sideline catch|pushed out/i.test(text);
   if (/out of bounds|pushed out|stepped out/i.test(text)) showTopCallout('OUT OF BOUNDS');
   stopClock = false;

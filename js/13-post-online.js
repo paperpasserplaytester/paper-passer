@@ -682,7 +682,7 @@ function postCardClick(pt) {
     if (inBtn(pt, cpOK()) || C.done) postCardClose();
     return;
   }
-  if (inBtn(pt, cpOK())) { offPopClose(); PCARD = null; sndRec('flip', 0.5); return; }   // LATER: the card goes, the question stays on the paper until the next issue
+  if (inBtn(pt, cpOK())) { offPopClose(); PCARD = null; sndRec('btn', 0.5, { fade: 20 }); return; }   // LATER: the card goes, the question stays on the paper until the next issue
   const h = C.hits.find(x => inBtn(pt, x)); if (!h) return;
   if (h.act === 'pickup') { C.step = 1; sndRec('click'); return; }
   postCardPick(h.o, h);
@@ -3292,7 +3292,8 @@ function onlPredict(now) {
   if (P.p !== me) { P.p = me; P.ox = P.oy = 0; P.since = now; }   // (another man: he starts from his own spot)
   if (!me) return;
   const free = !me.action && !me.engaged && !me.stiffBy && !paused && !ONL.lost && !(ONL.view && ONL.view.pz);
-  const h = ONL.gHeld, sx = (h.KeyD || h.ArrowRight || h.KeyL ? 1 : 0) - (h.KeyA || h.ArrowLeft || h.KeyJ ? 1 : 0), sy = (h.KeyS || h.ArrowDown || h.KeyK ? 1 : 0) - (h.KeyW || h.ArrowUp || h.KeyI ? 1 : 0);
+  const h = ONL.gHeld, car = me.team === 'off', hd = k => !!h[k] && !(car && h[k] === 'KeyA');   // (a carrier's A is no direction (updateCarrier reads W / S / left / D): led on it, he ran off and was pulled back = the jitter)
+  const sx = (hd('KeyD') || h.ArrowRight || h.KeyL ? 1 : 0) - (hd('KeyA') || h.ArrowLeft || h.KeyJ ? 1 : 0), sy = (h.KeyS || h.ArrowDown || h.KeyK ? 1 : 0) - (h.KeyW || h.ArrowUp || h.KeyI ? 1 : 0);
   const n = Math.hypot(sx, sy), dx = n ? sx * MIRROR / n : 0, dy = n ? sy / n : 0;   // (the keys are screen directions: into the field's)
   if (dx * P.dx + dy * P.dy < 0.5) P.since = now;   // (a new direction)
   P.dx = dx; P.dy = dy;
@@ -3598,7 +3599,7 @@ function onlNextTick() {   // (onlHostTick) a lone ask goes after ONL_NET.nextWa
 const onlNextBits = () => ONL.nxt ? (ONL.nxt.h ? 1 : 0) | (ONL.nxt.g ? 2 : 0) : 0;
 function drawOnlineHud() {   // in a match: whose decision it is, on the coach's sticky note (ftNote)
   if (!ONL.on || results || paused) return;
-  const kicking = onlKickerSets(), waiting = kicking ? onlIAmOff() : state === 'pre' && !onlIAmOff();   // (the kicker is the side without the ball while he sets power and aim)
+  const kicking = onlKickerSets(), waiting = kicking ? onlIAmOff() : state === 'pre' && !onlIAmOff() && (fourthPending || patMode === 'choose');   // (the kicker is the side without the ball while he sets power and aim; "choosing" only while the offense has a decision screen up)
   let t = waiting ? (kicking ? 'Opponent is kicking...' : 'Opponent is choosing...') : '';
   if (!t && state === 'done') {
     const nx = ONL.host ? onlNextBits() : ONL.nx || 0, me = ONL.host ? 1 : 2;

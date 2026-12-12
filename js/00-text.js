@@ -1101,6 +1101,22 @@ const DRAFT_SCHOOLS = ['BAYOU STATE', 'GREAT LAKES TECH', 'NORTH PRAIRIE', 'COAS
   'MAGNOLIA', 'SILVER LAKE', 'FORT ASH', 'PALMETTO BAY', 'BIG SKY NORTH', 'CAPITAL CITY', 'THREE RIVERS', 'SAGEBRUSH', 'MAPLE GROVE', 'SOUTH RIDGE', 'TIDEWATER', 'ELK RAPIDS', 'SUNCOAST', 'BLACK HILLS TECH', 'WINDWARD'];
 const CHANGELOG = [
   { v: "v0.98", secs: [
+    ["CAREER, COMBINE AND CLEANUP PASS", [
+      "Pitch plays: a held key steers the back from the catch, no more stall and wobble.",
+      "Penalties spend no clock, jams are shorter and a DB holds one receiver at a time, contested catches land a bit more, whip, pivot and mesh routes cut sharper.",
+      "Combine: real bench press with a spotter, new broad jump and vertical looks, NEXT after the 3-cone and gauntlet, two retries a drill, DB runs its 1v1, RB drills keep their cast.",
+      "Career: one REST button, grading is the same at every difficulty, jersey number and typed height and weight on the new player page, leaner starter celebrations.",
+      "DB career: R goes for the ball, E does nothing, hip flip removed, the camera follows his man, his grade counts only his plays.",
+      "RB career: forced run and pass drills, calmer footsteps, plainer audible text.",
+      "RB drills snap when you press READY, the career back never starts his own moves, and the coach calls timeouts only when they help.",
+      "Online guests no longer jitter when holding A, slants plant sharper, and gallery replays hide key hints.",
+      "Receivers run to the ball like a franchise target once it is thrown, RBs get a release camp rep, first-time starters face a position battle, tackle reps play man and never repeat a route.",
+      "A running QB carries the ball at his chest, the league reel retries until it has games, and the pregame corners no longer show empty stands.",
+      "Star factors: a star button in the pause menu opens a big note listing every star on the play. Tips and the GOT IT tab dodge other buttons, and tutorials say when a click moves on.",
+      "WHO STARTS? shows each man's position stats, new visor tints (red, purple, blue), height and weight always editable, jams always show the hand fight, and the league announcers keep their answers.",
+      "Receivers block the DB you steer without jittering, the DB tutorial keeps your man on screen, star factors match their own text, and helmets fit inside the gear preview.",
+      "Looks: shorter helmet shells with a bigger cage and visor, league clips as a sticky note, longer crowd fades, one menu loop, sound fades when the tab hides, zoomed-out dunks and spins.",
+    ]],
     ["SMARTER PLAYS ON THE FIELD", [
       "Backs take the wide-open gap every time, whatever their awareness.",
       "Deep safeties only split two receivers they can really reach, otherwise they sit over the near one.",
@@ -1128,7 +1144,7 @@ const CHANGELOG = [
       "The push-off DB rides your hip, the stiff-arm rep lands and ends after the throw, the scramble rep has no phantom receiver, and the shuttle makes you tap every line.",
       "Sharper combine, notes wait for the camera to settle, and the coach took it back card fits every line.",
       "A rookie franchise's easier first opponent is the one you really play.",
-      "Defensive backs see their job once before the snap: the whole defense's zones no longer draw over the call card's pencil.",
+      "Defensive backs see the whole defense's play before the snap, like a franchise game.",
     ]],
   ]},
   { v: "v0.97", secs: [

@@ -392,12 +392,12 @@ function relDecide(r) {
     if (Math.random() < SELL.stumble * REL.cleanStumble * sellK(r) * cpuDK(d, 'dbStum')) { reelQuiet = true; try { routeStumble(d, r); } finally { reelQuiet = false; } }   // (a clean release can leave the press man stumbling)
   } else if (diff >= REL.hold) {
     R.res = 'delay'; r.slow = Math.max(r.slow || 0, REL.delay.slow); d.stickUntil = clock + REL.delay.stick; relSpar(r, d);
-  } else if (tech === 'mirror') {   // (JAM2: no hands thrown: a stalemate, he is on him in phase)
+  } else if (tech === 'mirror' || jamBusy(d, r)) {   // (JAM2: no hands thrown, or his hands are still on another man: a stalemate, he is on him in phase)
     R.res = 'delay'; r.slow = Math.max(r.slow || 0, REL.delay.slow); d.stickUntil = clock + JAM.stick * J.stick; relSpar(r, d);
   } else if (tech) {
     R.res = 'jam'; R.done = true; const T = tech === 'two' ? J.two : J.off, jm = r.jamMult; r.jamMult = (jm || 1) * T[1]; landJam(r, d); r.jamMult = jm; setRelFx(d, tech === 'two' ? 'jamTwo' : 'jamOne', 0.45, R.L * R.inS); setRelFx(r, 'jammed', REL_ANIM.jamT, -R.L * R.inS);   // (rerouted: longer off two hands)
   } else {
-    R.res = 'jam'; R.done = true; landJam(r, d); setRelFx(d, 'jamTwo', 0.45); setRelFx(r, 'jammed', REL_ANIM.jamT, -R.L * R.inS);
+    R.res = 'jam'; R.done = true; landJam(r, d); setRelFx(r, 'jammed', REL_ANIM.jamT, -R.L * R.inS);
   }
 }
 const relSpar = (r, d) => { if (r.relFx && r.relFx.rl) r.relFx.sp = 1; setRelFx(d, 'spar', REL_ANIM.spar); };   // (a delayed release: both men's hands fight)
@@ -567,7 +567,7 @@ function sellCut(r) {
 // one break of a route, run at (nx, ny) next: the plant, the speed it sheds and the slow re-accel, the sell rolls, the cut look. runRoute's breaks and a
 // Career receiver's hand-made technique cuts (pcrRrCut) both come here. sq > 0 = squeezed by the man on his hip: x (1 + sq) the loss, no sell
 function routeCut(r, cos, nx, ny, BK, sq) {
-  if (BK && BK.plant && cos < 0.5 && (cos > -0.5 || r.speed < 2 * YD)) r.hd = Math.atan2(ny - r.y, nx - r.x);   // (a square / stop / pivot break is planted, not swung)
+  if (BK && BK.plant && cos < 0.5 && (cos > -0.5 || r.speed < 2 * YD || BK.plant > 1)) r.hd = Math.atan2(ny - r.y, nx - r.x);   // (a square / stop / pivot break is planted, not swung)
   if (cos < 0.5) {
     // the sharper the break, the more speed he sheds (slots lose less), and he's slow to get back up to speed
     // (chop steps coming in already bled some of it: he ends up no slower than the cut alone would leave him)
@@ -1189,16 +1189,9 @@ function updateReceiver(r, dt) {
   if (r.catchStyle === 'overBasket') r.overShoulder = false;   // drawn as its own (low, in-tight) catch
 }
 
-// the direction keys that steer a carrier: never the human's keys for a computer-run back on the human's side (a Career teammate), and after a pitch only
-// keys pressed since he caught it (carKeyNote: held then = ignored until let go). The computer's own keys (aiOff) steer as they are
-const CAR_KEYS = ['KeyW', 'KeyS', 'ArrowUp', 'ArrowDown', 'ArrowLeft', 'ArrowRight', 'KeyD'];
-function carKeyNote(c) { let m = 0; for (let i = 0; i < CAR_KEYS.length; i++) if (keys[CAR_KEYS[i]]) m |= 1 << i; c.carK0 = m; c.carKP = runPid; }
-function carKey(c, k) {
-  if (aiOff()) return !!keys[k];
-  const b = 1 << CAR_KEYS.indexOf(k), own = c.carKP === runPid;
-  if (!keys[k]) { if (own) c.carK0 &= ~b; return false; }
-  return !cpuRun(c) && !(own && (c.carK0 & b));
-}
+// the direction keys that steer a carrier: never the human's keys for a computer-run back on the human's side (a Career teammate). A key held as he
+// takes the ball (a pitch caught in stride) steers him from that step: the play art is his only while nothing is held. The computer's own keys (aiOff) steer as they are
+function carKey(c, k) { return !!keys[k] && (aiOff() || !cpuRun(c)); }
 function updateCarrier(c, top, dt) {
   if (!(ANN_S.pl.race && ANN_S.pl.last)) annRunTick(c);   // (the announcers' live calls: reads only)
   // run play: the back hasn't got it yet; he takes the handoff at the mesh or catches the pitch
@@ -1545,7 +1538,6 @@ function updateMesh(c, dt, top) {
     }
     if (k >= 1) {
       c.noCutUntil = clock + 0.6; c.joyA = undefined;
-      carKeyNote(c);   // (a key held from before the pitch doesn't steer him: only a press after the catch takes him off the play art)
       catchSfx();
       c.awaiting = false; c.hasBall = true; c.speed = st.v;   // (the speed he is running at: caught in stride)
       meshTook(c); c.wrapUntil = clock + PITCH.hold;   // (a two-hand catch at his chest, pulled in, then tucked to the outside arm)
@@ -1915,7 +1907,7 @@ function updateBlocker(b, dt, speed) {
   if (d) {
     if (Math.abs(d.x - b.x) > 0.15 * YD) b.face = d.x >= b.x ? 1 : -1;   // (squared up to the man he's about to block / is blocking)
     // locked up; pursue() places us (but only while the lock is real: a stale one - his man diving, or us out of position - must not freeze us)
-    if (d.blockers && d.blockers.includes(b) && clock < d.blockUntil && !d.action && dist(b, d) <= BLOCK_RANGE * 1.4 && blockSideOK(b, d, c)) return;
+    if (udCtl(d) ? d.userBlockUntil > clock && !d.action && dist(b, d) <= BLOCK_RANGE * 1.2 : d.blockers && d.blockers.includes(b) && clock < d.blockUntil && !d.action && dist(b, d) <= BLOCK_RANGE * 1.4 && blockSideOK(b, d, c)) return;   // (the defender you steer: his own lock (userDefMove) places us; a computer lock left on him from before is not ours to hold)
     const dx = c.x - d.x, dy = c.y - d.y, dd = Math.hypot(dx, dy) || 1, tx = d.x + dx / dd * BLOCK_RANGE * 0.9, ty = d.y + dy / dd * BLOCK_RANGE * 0.9;
     if (Math.hypot(tx - b.x, ty - b.y) > WR_SIDE.still * YD || dist(b, d) > BLOCK_RANGE * 1.2) moveToward(b, tx, ty, speed * dt);   // (already on his spot in front of the man: he holds it, no running in place)
   } else {
@@ -3859,15 +3851,20 @@ function jamFace(r, d) {
   d.face = Math.sign(r.x - d.x) || -1;
   r.face = -d.face;
 }
+// one jam at a time: a DB whose hands are still on another receiver can't land a second
+const jamBusy = (d, r) => !!d.jamOn && d.jamOnP === runPid && d.jamOn !== r && d.jamOn.jammer === d && clock < d.jamOn.jamUntil;
 function landJam(r, d) {
+  if (jamBusy(d, r)) return;
   const eff = r.x - los > JAM_ZONE ? JAM.far : 1;
   r.jamDone = true; r.jammer = d; r.jamUntil = clock + jamTime(r, d) * eff;
   r.ripTries = 0; r.ripAt = clock + RIP.delay;
+  d.jamOn = r; d.jamOnP = runPid;
   d.jamWon = true;   // (won at the line: he covers him better the rest of the play)
   r.slow = Math.max(r.slow, JAM.after * eff * (pcrMineP(r) ? PCR.wr.jamAfter : 1));   // (a Career receiver comes off it quicker: PCR.wr)
   d.stickUntil = r.jamUntil + JAM.stick;
   r.jamFall = null; r.jamTrip = 0;
   popup(r, 'JAMMED', '#ffb36b');
+  setRelFx(d, 'jamTwo', 0.45); setRelFx(r, 'jammed', REL_ANIM.jamT);   // (every jam plays the hand fight on both men, whoever landed it; relDecide's release sets its own after this)
   if (Math.random() < JAM.down * eff * (r.jamMult || 1) * rm(d, 'str', 'jam')) {
     // he loses it, but only after fighting the hands a while: then he's shoved to the turf (sit) or stumbles off it
     const at = clock + JAM.fight[0] + Math.random() * (JAM.fight[1] - JAM.fight[0]);
@@ -4513,7 +4510,6 @@ function bpPhase(d, remaining) {
   const along = vs > 0.5 * YD ? (rx * tgt.vx + ry * tgt.vy) / vs : rx;
   const ux = (ball.fx ?? qb.x) - tgt.x, uy = (ball.fy ?? qb.y) - tgt.y, ul = Math.hypot(ux, uy) || 1, lane = (rx * ux + ry * uy) / ul, side = Math.abs(rx * uy - ry * ux) / ul;
   d.bpK = along < -B.trailYd * YD || (d.jbP === runPid && along < B.topYd * YD) ? 'trail' : lane > B.underYd * YD && side < B.laneYd * YD ? 'under' : rx > B.topYd * YD ? 'top' : 'trail'; d.bpP = runPid;
-  { const pk = pcrDbPhase(d); if (pk) d.bpK = pk; }   // (a Career defensive back's hip flip decides it)
   const inPh = d.bpK !== 'trail' && Math.hypot(rx, ry) <= B.phaseYd * YD;
   if (inPh && remaining < B.lookT) d.eyes = 'ball';
   return inPh ? 1 : 0;
@@ -5348,6 +5344,7 @@ function pdbDraw() {
 // the break-tackle roll: the chance tackler d misses carrier c, from both men's ratings and the move (juked / spun / truck); one rule for every carrier,
 // a runner on offense and a returner alike (chaseReturner adds the offensive tackler's own strength x PICK_RETURN.offTck)
 function tackleMiss(c, d, juked, spun, truck) {
+  if (d === ud && pcrDbCamp()) return 0;   // (a defensive back's training camp: his tackles always land)
   // where is he coming from, relative to the runner's path?
   const cs = Math.hypot(c.vx, c.vy) || 1, ad = Math.hypot(d.act.fx - c.x, d.act.fy - c.y) || 1;
   const rel = ((d.act.fx - c.x) * c.vx + (d.act.fy - c.y) * c.vy) / (cs * ad);

@@ -1159,19 +1159,16 @@ function lgOrder(L) {
 // real final, NEXT WEEK on next week's opponent's game) for LG_TAPE.ltS s; each baked once (ctxBake) on the clip's first frame
 function lgLowerThird(c) {
   if (!c || !c.lg || !c.lgG || !c.lgI || !rec || !c.frames || !c.frames[0]) return;
-  if (!c.sbB) { const g = c.lgG, I = c.lgI, txt = `${qLabel(I.q)}   ${hsTn(g.a)} ${I.as || 0}  ${hsTn(g.h)} ${I.hs || 0}`;
-    c.sbB = ctxBake(16, 16, 380, 44, () => { ctx.fillStyle = 'rgba(10,16,12,0.78)'; ctx.fillRect(20, 20, 372, 36); ctx.fillStyle = '#ffd94a'; ctx.fillRect(20, 20, 4, 36);
-      ctx.textAlign = 'left'; ctx.textBaseline = 'middle'; ctx.fillStyle = '#f6f3e8'; ctx.font = 'bold 18px monospace'; ctx.fillText(txt, 34, 39, 350); }); }
-  { const b = c.sbB; ctx.drawImage(b, b._x, b._y, b._w, b._h); }
   if (!c.lt || rec.rt - c.frames[0].t > LG_TAPE.ltS) return;
-  if (!c.ltB) { const g = c.lgG, y = H - 150, txt = `${hsTn(g.a)} ${g.as}   @   ${hsTn(g.h)} ${g.hs}`;
-    c.ltB = ctxBake(16, y - 4, 460, 70, () => { ctx.fillStyle = 'rgba(10,16,12,0.82)'; ctx.fillRect(20, y, 450, 62); ctx.fillStyle = '#ffd94a'; ctx.fillRect(20, y, 6, 62);
-      ctx.textAlign = 'left'; ctx.textBaseline = 'middle'; ctx.fillStyle = '#f6f3e8'; ctx.font = 'bold 24px monospace'; ctx.fillText(txt, 38, y + 22, 420);
-      ctx.fillStyle = '#ffd94a'; ctx.font = 'bold 14px monospace'; ctx.fillText(c.lgI.nw ? 'NEXT WEEK' : 'FINAL (LAST WEEK)', 38, y + 47); }); }
+  if (!c.ltB) { const g = c.lgG, y = H - 150, N = COACH_NOTE, txt = `${hsTn(g.a)} ${g.as}  @  ${hsTn(g.h)} ${g.hs}`;   // (a yellow sticky note, the tour / tip look)
+    c.ltB = ctxBake(8, y - 20, 450, 96, () => { ctx.save(); ctx.translate(230, y + 30); ctx.rotate(N.tilt); ctx.translate(-210, -30);
+      ctx.fillStyle = 'rgba(0,0,0,0.22)'; ctx.fillRect(4, 5, 420, 60); ctx.fillStyle = N.paper; ctx.fillRect(0, 0, 420, 60); ctx.fillStyle = 'rgba(200,170,40,0.35)'; ctx.fillRect(180, -8, 60, 16);
+      ctx.textAlign = 'left'; ctx.textBaseline = 'middle'; ctx.fillStyle = N.ink; ctx.font = 'bold 22px monospace'; ctx.fillText(txt, 14, 22, 392);
+      ctx.fillStyle = 'rgba(40,34,20,0.7)'; ctx.font = 'bold 14px monospace'; ctx.fillText(c.lgI.nw ? 'NEXT WEEK' : 'FINAL (LAST WEEK)', 14, 46); ctx.restore(); }); }
   const b = c.ltB, a = Math.min(1, (LG_TAPE.ltS - (rec.rt - c.frames[0].t)) / 0.4);
   ctx.save(); ctx.globalAlpha = Math.max(0, a); ctx.drawImage(b, b._x, b._y, b._w, b._h); ctx.restore();
 }
-function hsEnd() { if (hl && hl.list) for (const c of hl.list) if (c) { if (c.ltB) { freeCanvas(c.ltB); c.ltB = null; } if (c.sbB) { freeCanvas(c.sbB); c.sbB = null; } } if (PFS && !PFS.n) PFS = null; LG_TAPES.clear(); const a = HT && HT.after; if (HT && performance.now() - showEscAt < 600) paused = false; HT = null; HTS.clips = []; HTS.cards = []; if (a) a(); }   // (the clips are let go here: the tapes are the biggest thing the show holds)
+function hsEnd() { if (hl && hl.list) for (const c of hl.list) if (c) { if (c.ltB) { freeCanvas(c.ltB); c.ltB = null; } } if (PFS && !PFS.n) PFS = null; LG_TAPES.clear(); const a = HT && HT.after; if (HT && performance.now() - showEscAt < 600) paused = false; HT = null; HTS.clips = []; HTS.cards = []; if (a) a(); }   // (the clips are let go here: the tapes are the biggest thing the show holds)
 function hsNext() { if (!HT || HT.wait && !HT.skip) return; if (hl && hl.mode === 'half') hlClose(); else hsAdvance(); }
 let hsSkipNext = false;   // Esc on the halftime banner / card: the show is skipped before it starts
 let showEscAt = -1e9;  // when Esc last skipped a pregame / halftime show
@@ -1296,7 +1293,7 @@ function lgPick(tag, opts) {
 }
 function lgGames() {   // last week's featured games: next week's opponent's game (nw: shown last, tagged NEXT WEEK), then upsets, then the biggest lines
   if (!season || exhibition || !LEAGUE || MATCH.playoff) return null;
-  const wk = season.week, me = season.team, ns = season.sched && season.sched[wk + 1], ng = ns && ns.find(g => g.h === me || g.a === me);
+  const wk = season.week, me = season.team, ns = season.sched && season.sched[wk - 1], ng = ns && ns.find(g => g.h === me || g.a === me);
   const nx = ng ? (ng.h === me ? ng.a : ng.h) : null, tot = t => { const q = teamStars(t); return q.off + q.def; }, G = new Map();
   for (const e of LGHL) {
     if (e.yr !== LEAGUE.year || e.wk !== wk - 1 || e.h === me || e.a === me || !NFL[e.h] || !NFL[e.a]) continue;
@@ -1388,9 +1385,10 @@ function lgTapeTick() {   // (frame(), every frame: starts / steps / pauses / dr
   if (PHOTO_LGF || PHOTO_LGQ.length && performance.now() - PHOTO_LGT >= LG_TAPE.photoGap) { photoLgTick(); mtHeavyT = performance.now(); return; }   // (a found tape's picture for the Post: its own frame, a gap between two)
   if (!LGJ) {
     const key = `${LEAGUE.year}:${season.week}`; if (LG_TAPE.done === key) return;
-    LG_TAPE.done = key; LG_TAPES.clear(); LG_MEM.prev = LG_MEM.cur; LG_MEM.cur = [];   // (last week's situations are remembered)
     let list = null; try { list = lgGames(); } catch (err) {}
-    if (list) LGJ = { list, i: 0, n: 0, pool: [], cur: null, sand: null, real: null };
+    if (!list) return;   // (no games banked for this week yet: tried again on a later menu frame, the week is not marked done)
+    LG_TAPE.done = key; LG_TAPES.clear(); LG_MEM.prev = LG_MEM.cur; LG_MEM.cur = [];   // (last week's situations are remembered)
+    LGJ = { list, i: 0, n: 0, pool: [], cur: null, sand: null, real: null };
     mtHeavyT = performance.now(); return;
   }
   if (LGJ.i >= LGJ.list.length) { LGJ = null; return; }
@@ -2979,7 +2977,7 @@ function annPut(key, o = {}) {
   if (!busy || cut) { S.q = lines.slice(1); return annStart(lines[0], now); }   // (o.wait: never cut the line that is up, queue behind it or drop)
   if (pri > c.pri && !o.wait) { S.q = lines.concat(S.q.filter(q => q.pri >= pri)).slice(0, ANN.maxQ); return; }   // (bigger, but not big enough to cut: next up)
   if (!o.add) return;
-  S.q = S.q.filter(q => q.who === 'A' && q.pri >= pri).concat(lines).slice(0, ANN.maxQ);
+  S.q = S.q.filter(q => q.talk || (q.who === 'A' && q.pri >= pri)).concat(lines).slice(0, ANN.maxQ);   // (a talk's queued answer is kept: the A line it answers is already up)
 }
 function annStart(l, now) {
   const S = ANN_S, set = (ANN_LINES[l.key] || {})[l.who]; if (!set || set[l.i] == null) return;
@@ -3039,7 +3037,7 @@ function annTalk(key, o = {}) {
   const i = bag.splice(j, 1)[0], pri = o.pri != null ? o.pri : ANN.talk.pri, G = annG();
   if (G.dr) G.dr.tk = (G.dr.tk || 0) + 1; if (G.tkQ !== game.quarter) { G.tkQ = game.quarter; G.tkN = 0; } G.tkN = (G.tkN || 0) + 1;
   if (o.now) annClear();
-  S.q = [{ who: 'B', key, i, pri, v, hold: false }]; annStart({ who: 'A', key, i, pri, v, hold: false }, now);
+  S.q = [{ who: 'B', key, i, pri, v, hold: false, talk: true }]; annStart({ who: 'A', key, i, pri, v, hold: false }, now);
   return true;
 }
 function annTalkDue(key, v) { if (annGate() && !ANN_S.tdue) ANN_S.tdue = { key, v: v || null, t: annNow() }; }
@@ -4434,7 +4432,7 @@ const CROWD_AI = { minLoopS: 10, stunV: 0.6,   // (minLoopS 10: three of the cro
 // runMs apart) multiplies the odds of the next by this. A boo plays ONCE and fades: never extended or handed off (a huge play may still layer the second copy once).
 const BOO = { minLevel: 0.6, gapMs: 7000, perDrive: 3, decay: 0.6, runMs: 45000 };
 let booEnd = 0, booLast = 0, booRun = 0, booDrive = 0, booKey = '';
-const CROWD_IMPACT = { stackCap: 0.9, hugeLong: 1.4, hugeLayer: 1, fadeOut: 2000, fadeIn: 60, menuFade: 900, min: 0.7, max: 1.25, stack: 0.08, stackLevel: 0.08, handoff: 1.3, handoffFade: 900, hype: 0.4, road: 0.75 };
+const CROWD_IMPACT = { stackCap: 0.9, hugeLong: 1.4, hugeLayer: 1, fadeOut: 3500, fadeIn: 60, menuFade: 900, min: 0.7, max: 1.25, stack: 0.08, stackLevel: 0.08, handoff: 1.3, handoffFade: 900, hype: 0.4, road: 0.75 };
 const SACK_CROWD = 0.8;   // crowd level of a sack (a big play for the defense: see sackCall)
 const CHEER_POPUPS = { 'HURDLE': 0.6, 'BROKEN TACKLE': 0.45, 'JUKED': 0.5, 'SPIN MOVE': 0.55, 'TRUCKED': 0.7, 'BOOM!': 0.8,
                        'SACKED': 0.8, 'TOUCHDOWN': 1, 'INTERCEPTED': 0.9, 'KNOCKOUT': 0.8, 'KNOCKED OUT OF BOUNDS': 0.8, 'PUNCHED OUT': 0.7, 'BLOCKED': 0.8,
@@ -4558,8 +4556,11 @@ window.addEventListener('pointerdown', ac, { once: true });   // browsers only s
 window.addEventListener('keydown', ac, { once: true });
 // phones suspend / "interrupt" the audio context (a call, the screen locking, switching apps) and only a touch wakes it again: sounds were dropped until the next page load.
 // Every touch / key / the page coming back resumes it, so nothing cuts out for good.
+const SND_HIDE_S = 0.15;   // seconds the master gain takes to fade out when the tab is left (and back in when it returns)
+const audioFade = () => { try { if (actx && actx.master) { const g = actx.master.gain, t = actx.currentTime; g.cancelScheduledValues(t); g.setValueAtTime(g.value, t); g.linearRampToValueAtTime(document.hidden ? 0 : SETTINGS.volume * duck, t + SND_HIDE_S); } } catch (e) {} };
 const audioWake = () => { try { if (actx && actx.state !== 'running' && !sndQuietNow() && !hushed) actx.resume().catch(() => {}); } catch (e) {} };
 for (const ev of ['pointerdown', 'touchend', 'keydown']) window.addEventListener(ev, audioWake, { passive: true });
+document.addEventListener('visibilitychange', audioFade);
 document.addEventListener('visibilitychange', audioWake);
 window.addEventListener('pageshow', audioWake);
 // --- sound volume on phones (v0.60). iOS Safari ignores HTMLMediaElement.volume (it always reads 1): no fades, no ducking, every clip at full level, each one
@@ -5299,11 +5300,14 @@ function crowdPop(k = 1, fav) {   // a short burst on top of whatever is going: 
   if (crowdQuiet()) return;
   const lv = Math.min(1, k * CELEB.crowdK);
   if (fav && fav !== MATCH.home) { oohSfx(0.35 + 0.3 * lv); return; }
-  { const c = crowdPick(CHEERS, 'pop'); playSfx(c + '#pop', Math.min(1, 0.25 + 0.5 * lv), CROWD_POP_O.ms, CROWD_POP_O.fade, CROWD_IMPACT.fadeIn, crowdStart(c)); }
+  { const now = performance.now(), L = CROWD_POP_L, v = Math.min(1, 0.25 + 0.5 * lv);   // (a pop right after a pop (two spins back to back): the one still going swells a little, never a second start)
+    if (L.ctl && now - L.at < CROWD_POP_O.again && !L.ctl.fadeAt) L.ctl.vol = Math.min(1, Math.max(L.ctl.vol, v) + CROWD_POP_O.bump);
+    else { const c = crowdPick(CHEERS, 'pop'); L.at = now; L.ctl = playSfx(c + '#pop', v, CROWD_POP_O.ms, CROWD_POP_O.fade, CROWD_POP_O.fadeIn, crowdStart(c)) || null; } }
   crowdFx.level = Math.max(crowdFx.level, lv); crowdFx.until = Math.max(crowdFx.until, animNow() + 900 + 1200 * lv);
   crowdDuckUntil = performance.now() + CELEB.crowd.duckMs;
 }
-const CROWD_POP_O = { ms: 2500, fade: 1000 };
+const CROWD_POP_O = { ms: 2500, fade: 1000, fadeIn: 450, again: 1500, bump: 0.12 };   // fadeIn = a pop builds over this many ms, not all at once; again = ms a new pop only swells the playing one (by bump)
+const CROWD_POP_L = { ctl: null, at: -1e9 };   // (the last pop started and when)
 // --- apex pops: the moment a play peaks (a reel moment recorded live: hsEv, or a live moment: crowdMoments) the home crowd pops on top of the running cheer:
 // crowd_cheer3 from just before its surge, a short layer (ms by size), sure (no CHEER_GATE), the game's impact floored at impMin. size 0-1 from the moment's
 // weight (k: HLREEL.ev / 45), the open yards in front of him (openYd for the full share) and the stakes (CROWD_CTX.stakes): small = lo, big = hi (bigAt);
@@ -5326,7 +5330,7 @@ function crowdApex(k, p, size) {
   CROWD_APX.at = now;
   crowdRideSet(fav, size);
   if (fav !== MATCH.home) { oohAt = -1e9; oohSfx(vol * A.ooh); return; }
-  const c = CROWD_F.big; playSfx(c + '#apex', vol, A.ms[0] + (A.ms[1] - A.ms[0]) * size, A.fade, CROWD_IMPACT.fadeIn, Math.max(0, CROWD_CLIP[c].apex - A.lead));
+  const c = CROWD_F.big; playSfx(c + '#apex', vol, A.ms[0] + (A.ms[1] - A.ms[0]) * size, A.fade, CROWD_POP_O.fadeIn, Math.max(0, CROWD_CLIP[c].apex - A.lead));
   crowdFx.level = Math.max(crowdFx.level, size); crowdFx.until = Math.max(crowdFx.until, animNow() + 900 + 1500 * size);
 }
 // yd of open field in front of a carrier (to the nearest man of the other side ahead of him, or beside him within the lane)
@@ -5579,7 +5583,7 @@ const MUSIC = { files: ['audio/music_menu1.mp3', 'audio/music_menu2.mp3'], v: 0.
 const musicH = [null, null], musicV = [0, 0];
 function menuMusicTick(dt) {
   const quiet = sndQuietNow() || hushed, show = !!hl || !!HT || (typeof CO !== 'undefined' && !!CO) || LG_SAND, menu = !!results && !show && !quiet;
-  const want = !menu ? -1 : results.screen === 'start' ? 0 : 1, g = volOf('music') * duck, step = MUSIC.v / MUSIC.fade * dt;
+  const want = !menu ? -1 : 0, g = volOf('music') * duck, step = MUSIC.v / MUSIC.fade * dt;
   for (let i = 0; i < 2; i++) {
     musicV[i] = Math.max(0, Math.min(MUSIC.v, musicV[i] + (i === want ? step : -step)));
     let h = musicH[i];
