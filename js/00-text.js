@@ -1100,6 +1100,37 @@ const DRAFT_SCHOOLS = ['BAYOU STATE', 'GREAT LAKES TECH', 'NORTH PRAIRIE', 'COAS
   'CEDAR FALLS STATE', 'GULF SHORE', 'HIGH PLAINS', 'MILL CREEK', 'CANYON STATE', 'LAKESHORE', 'EAST TIMBER', 'COPPER MOUNTAIN', 'RIVERBEND', 'STONE HARBOR', 'BLUE MESA', 'WEST DELTA', 'GRANITE STATE TECH',
   'MAGNOLIA', 'SILVER LAKE', 'FORT ASH', 'PALMETTO BAY', 'BIG SKY NORTH', 'CAPITAL CITY', 'THREE RIVERS', 'SAGEBRUSH', 'MAPLE GROVE', 'SOUTH RIDGE', 'TIDEWATER', 'ELK RAPIDS', 'SUNCOAST', 'BLACK HILLS TECH', 'WINDWARD'];
 const CHANGELOG = [
+  { v: "v0.98", secs: [
+    ["SMARTER PLAYS ON THE FIELD", [
+      "Backs take the wide-open gap every time, whatever their awareness.",
+      "Deep safeties only split two receivers they can really reach, otherwise they sit over the near one.",
+      "Bobbles keep the catcher moving, and the ball pops and falls on its own.",
+      "Booth reviews start when you end the play and stand in for its replay. The other team can call a timeout right at the whistle.",
+      "A QB who runs past the line carries the ball like any runner, tuck, sideline and all.",
+    ]],
+    ["CLEANER CATCHES AND FALLS", [
+      "No more ball flying up over his head after a catch short of the sticks, and the ball no longer jumps when a diving or rip-away catch lands in his hands.",
+      "Receivers open their shoulders for a ball coming over their back.",
+      "Replays hold the ball where it was in the live play, and a ball reached out for the line comes back in with his arm.",
+      "A hit from the side knocks him down instead of cartwheeling him across the screen.",
+      "A man knocked on his butt stays down and gets up for real. Hands stay put through turns, players glance to the side instead of at the camera, and gator rolls no longer mix two falls.",
+      "Show players wear their own gear, mascot heads lose the circle under them, and the pause menu no longer replays when you come back to the tab.",
+    ]],
+    ["LOUDER, LIVELIER STADIUM", [
+      "Every tackle, catch, clap and slap makes its sound, hits are louder and the scream celebrations shout.",
+      "The crowd spikes on the big moment and keeps roaring through the run, and the big chant plays all the way through.",
+      "The booth reads the scores around the league and slides out of the way of banners.",
+    ]],
+    ["PLAYER CAREER FIXES", [
+      "QB runs are graded on what they gain. Silver and gold drills and reps earn coach trust.",
+      "Receivers: with the ball in the air, WASD picks the catch and the arrows steer. On phones a swipe picks the catch and the stick still moves you.",
+      "On phones, swipe back to let a punt go.",
+      "The push-off DB rides your hip, the stiff-arm rep lands and ends after the throw, the scramble rep has no phantom receiver, and the shuttle makes you tap every line.",
+      "Sharper combine, notes wait for the camera to settle, and the coach took it back card fits every line.",
+      "A rookie franchise's easier first opponent is the one you really play.",
+      "Defensive backs see their job once before the snap: the whole defense's zones no longer draw over the call card's pencil.",
+    ]],
+  ]},
   { v: "v0.97", secs: [
     ["CELEBRATIONS, REBUILT BODY FIRST", [
       "Every celebration's arms and legs now move like a real body in both views: elbows bend the right way, arms keep their length, knees never bend sideways and feet stay on the turf.",
@@ -4903,6 +4934,9 @@ const ANN_MORE = {
     B: 'Lots to talk about.|What a first half.|Plenty left in this.|Coaches are talking now.|Quite a half of football.|Thirty minutes to go.|Both teams have work to do.|Big second half ahead.|Adjustments decide this.|Long way to go.|This one is far from over.|Nobody is comfortable yet.' },
   show_league: { A: 'Around the league.|Scores from elsewhere.|Other games now.|League scoreboard.|Elsewhere today.|Across the league.|Around the scores.|Other games today.|Scores around the league.|League update.|Meanwhile, elsewhere.|Checking other games.',
     B: 'Busy day around the league.|Standings are shifting.|Some surprises out there.|Lots of football today.|Playoff race is heating up.|Keep an eye on these.|Interesting day elsewhere.|Upsets happen every week.|Good weekend for some.|The race tightens.|Every win counts.|Busy scoreboard.' },
+  show_lgLead: { A: '{lead} up on the {trail}, {hi} to {lo}.|The {lead} lead the {trail} {hi} to {lo}.|{lead} ahead of the {trail}, {hi}-{lo}.|{hi} to {lo}, {lead} over the {trail}.|The {trail} trail the {lead} {hi} to {lo}.|{lead} in front, {hi} to {lo} on the {trail}.' },   // (the AROUND THE LEAGUE card: a game still going)
+  show_lgTie: { A: '{home} and {away} tied at {hi}.|All square, {home} and {away}, {hi} each.|{away} at {home}, level at {hi}.|Dead even: {home} {hi}, {away} {hi}.' },
+  show_lgWon: { A: '{lead} beat the {trail} {hi} to {lo}.|Final: {lead} {hi}, {trail} {lo}.|The {lead} took care of the {trail}, {hi}-{lo}.|{lead} over the {trail}, {hi} to {lo}, last week.|{trail} fell to the {lead}, {hi} to {lo}.' },
   show_hist: { A: 'History watch.|Chasing history.|Record watch.|Big numbers today.|A historic pace.|History in reach.|Milestone watch.|Watch this number.|History calling.|Climbing the list.|Big milestone near.|Look at this.',
     B: 'That number is special.|History might happen today.|Remarkable career so far.|These are rare numbers.|Fans will remember this.|Keep counting those yards.|Elite company there.|Quite a pace.|Something special building.|Hall of fame numbers.|What a run.|Impressive stuff.' },
   show_qb: { A: 'Quarterback report.|The passers so far.|Quarterback duel.|How the passers did.|Under center so far.|Signal callers.|The quarterbacks.|Passing report.|QB numbers.|Under the lights.|Arm talent check.|The passing game.',

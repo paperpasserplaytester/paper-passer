@@ -3565,7 +3565,7 @@ function proceed() {
   if (pcrColOver()) return;   // (a Career key drive's score / turnover: the drive ends on its own, pcrColTick)
   if (game.fastRunoff) return;   // the clock is spinning down: the next play comes when it's done
   if (state === 'kickoff') return;   // (a kickoff is lined up / in the air: a stray continue must not fall through to their drive and skip it)
-  if (REV || revWait) return;   // (a booth review / challenge is on: the next play waits for its stamp)
+  if (REV || revGo() || revWait) return;   // (a booth review / challenge is on, or this click starts the queued one: the next play waits for its stamp)
   if (game.penQ) return;   // (a flag waiting for its accept / decline)
   if (SL.xt && SL.cast && !(ONL.on && ONL.guest)) slExitFinish();   // (click to continue during an injury exit: everyone of it is at his end spot at once, the cart away; through slEvent, p.slOut stays)
   if (flushQBanner()) return;    // (the end-of-quarter banner was held back for the replay: it shows now)
@@ -4520,7 +4520,15 @@ const pmResetRect = () => tut ? pmRect('reset') : (PM_RESET.y = H - FIELD_BOT - 
 const TRACE = { a: 0.8, col: '214,210,198', colD: '50,53,58', slide: 0.2, fibre: 0.4, ink: '#2b2f3a', inkSoft: '#5d6270', inkD: '#f1f1ec', inkSoftD: '#c5cbd0',
   tabW: 220, tabX: 270, tabGap: 58, hole: 5,
   tabTop: 14, tabBot: 40, tabFill: 0.8, tabMaxH: 96, tabMaxK: 1.4, tabFont: 20, tabFontMax: 25 };   // binder tabs fill the sheet from tabTop px under the top bar to tabBot px above its bottom (room for the Esc line): slot = that / items, h = slot x tabFill (<= tabMaxH); width / font grow with h / 48 (width up to tabMaxK x tabW)
-const TRS = { img: null, t0: 0, seen: 0, out: 0 };   // (out = when the slide back up started: the pause ends when it finishes)
+const TRS = { img: null, t0: 0, seen: 0, out: 0, hid: 0 };   // (out = when the slide back up started: the pause ends when it finishes; hid = when the tab was hidden)
+// off the tab no frames are painted: the sheet's clocks skip the hidden time, so a sheet that was up when the tab went away is still up when it comes back
+document.addEventListener('visibilitychange', () => {
+  const now = performance.now();
+  if (document.hidden) { TRS.hid = now; return; }
+  if (!TRS.hid) return;
+  const gap = now - TRS.hid; TRS.hid = 0;
+  if (TRS.seen >= now - gap - 150) { TRS.seen += gap; TRS.t0 += gap; if (TRS.out) TRS.out += gap; }
+});
 // resuming from the pause menu: the sheet slides back up the way it came down, then the game runs (input is ignored meanwhile).
 // Only the player's resume goes through here; leaving, reset, online, the cold open and a game ending still set paused = false at once.
 function pauseResume() {
@@ -4846,6 +4854,7 @@ const KEYBINDS_MOBILE = [
   ['TRUCK (hold)', 'Head down, runs over tacklers in front/side (looser ball)'],
   ['PROTECT (hold)', 'Both arms on the ball, almost no fumbles, but slower and no moves'],
   ['KNEEL / FAIR', 'Kneel for a touchback or fair catch on a kick'],
+  ['SWIPE FORWARD (punt in the air)', 'Let it go: he steps away and the punt bounces where it will'],
   ['Tap the field (after the whistle)', 'Your player celebrates his score or big play, when he has one ready'],
   ['PLAYING DEFENSE (settings: CPU DEFENSE off)', ''],
   ['Joystick', 'Move your defender. Anyone can blitz: run him through the line toward the QB'],

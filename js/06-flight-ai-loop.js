@@ -489,6 +489,7 @@ function timingPop(p, rem, dive) {
 }
 function flightAction(code) {
   if (!tgt || tgt.action) return;
+  if (pcrWrAny() && tgt.src !== pcrMe()) return;   // (a Career receiver / back: the catch keys only pick his own catch)
   if (code === 'KeyD') ignoreD = true;
   // when he called for the jump: pressed so the jump peaks as the ball gets there is "well timed"
   if ((code === 'KeyW' || (code === 'KeyD' && keys.KeyW)) && tgt.jumpPress == null && state === 'flight') {
@@ -2643,7 +2644,7 @@ function aiOffense(dt) {
 // their offense calls a timeout when the same clock logic that has them hurrying says every second counts
 function aiKneel() { if (ai.knelt) return; ai.knelt = true; qb.action = 'kneel'; qb.act = { t: 0 }; popup(qb, 'KNEEL', '#7fe3ff'); endPlay(`${teamName('BLUE')} takes a knee`, Math.max(YL, los - YL)); }   // (aiOffense / a Career QB's coach: the snap's knee, once)
 function aiTimeout(coach = false) {   // (coach = a Career's head coach, for your team: callTimeout's coach path)
-  if (ai.toDone || toLocked() || game.timeouts <= 0 || game.runoff <= 0 || game.secs <= 0 || game.over || (rec && rec.replaying) || !playSettled()) return;
+  if (ai.toDone || toLocked() || game.timeouts <= 0 || game.runoff <= 0 || game.secs <= 0 || game.over || (rec && rec.replaying)) return;   // (at the whistle: the player's click delay is not his)
   ai.toDone = true;
   if (clockTimeoutWanted(game.quarter, game.secs, game.red - game.blue, game.timeouts)) callTimeout(!coach, false, coach);   // (trailing / tied in the two-minute drill and the runoff would cost a play; never when leading)
 }
@@ -3097,7 +3098,7 @@ function aiPocket() {
     return;
   }
   // a big throw: he climbs the pocket first (the step-up bonus is the same one you get), if there's room and nobody's on him
-  if (!ai.c2 && !hold && heat < 0.45 && qb.x < los - 1.5 * YD && clock < ai.throwAt + 2.2 && !qb.action && (pick.px - qb.x > DEF.deepThrow * 0.75 * YL || Math.hypot(pick.px - qb.x, pick.py - qb.y) > 0.7 * maxThrow(pick.px - qb.x, pick.py - qb.y))) {   // (long in yards, or a good part of his range: the step-up buff matters)
+  if (!ai.c2 && !hold && heat < 0.45 && qbStopX() < los - 1.5 * YD && clock < ai.throwAt + 2.2 && !qb.action && (pick.px - qb.x > DEF.deepThrow * 0.75 * YL || Math.hypot(pick.px - qb.x, pick.py - qb.y) > 0.7 * maxThrow(pick.px - qb.x, pick.py - qb.y))) {   // (long in yards, or a good part of his range: the step-up buff matters)
     let near = false; for (let i = 0; i < QB_RUSH.length; i++) { const r = QB_RUSH[i]; if (!r.action && (dist(r, qb) < DEF.backAway * 0.7 * YD || (!r.engaged && r.x >= qb.x - 2 * YD && dist(r, qb) < 5 * YD))) { near = true; break; } }
     if (!near) { keys.KeyA = true; keys.KeyD = false; return; }   // (a big one: he steps up into the pocket first, but not with a free rusher about to get there: he'd take the sack)
   }
@@ -3299,7 +3300,7 @@ function drawDefOverlay(g) {
     if (!g && L && L.d === ud && !L.noTug) { const [x, y] = sp(ud), on = saChopWin(L, clock); ctx.strokeStyle = on ? '#ffffff' : 'rgba(255,255,255,0.3)'; ctx.lineWidth = on ? 4 : 2;
       penEllipse(x, y + FOOT * z, (on ? 1.15 : 0.9) * YD * z, (on ? 0.5 : 0.4) * YD * z, 43); ctx.stroke();
       if (on) { ctx.font = 'bold 14px monospace'; ctx.textAlign = 'center'; ctx.fillStyle = '#fff'; ctx.fillText(TOUCH ? 'TAP' : 'X', x, y - 2.4 * YD * z); } } }
-  if (state === 'pre') {   // the whole defense's job before the snap: zones as circles, man coverage as a line to his receiver
+  if (state === 'pre' && !pcrDbOn()) {   // the whole defense's job before the snap: zones as circles, man coverage as a line to his receiver (a Career DB's own job is the call card's pencil art, pcrDbArtDraw)
     ctx.lineWidth = 2; ctx.font = 'bold 12px monospace'; ctx.textAlign = 'center'; ctx.textBaseline = 'middle';
     // everybody going at the quarterback (the linemen and the blitzers): a red dashed line, the same as the man / zone lines, ending in an arrow
     if (!g) { const [qx, qy] = sp(qb);
@@ -3359,6 +3360,16 @@ function drawDefOverlay(g) {
     }
   }
   ctx.restore();
+}
+
+// a pass coming from behind him past how far his neck turns: -1..1 = how far his shoulders / hips open toward it (sign = the side it is on, up = +y),
+// 0 = his neck alone does it. Decided here in the step (looks only: drawn by lkbPose through the pose layer, taped as lkB). The man it is thrown to and a
+// defender with his eyes on it, on his feet, while it is in the air
+function lookBackK(p) {
+  if (state !== 'flight' || !ball.inAir || p.action || p.hasBall || !(p === tgt || (p.team === 'def' && back7.includes(p))) || !watchingBall(p)) return 0;
+  const dx = (ball.x - p.x) * (p.face || 1), dy = ball.y - p.y, a = Math.abs(Math.atan2(dy, dx));
+  if (a <= NECK.max) return 0;
+  return (dy < 0 ? -1 : 1) * Math.min(1, (a - NECK.max) / (Math.PI - NECK.max));
 }
 
 // --- main loop -------------------------------------------------------------------------
@@ -3536,7 +3547,7 @@ function update(dt) {  if (dt <= 0 || FT.ask) return;   // (field tutorial: the 
   clock += dt; if (GRS.t >= 0) grsTick(dt);   // (the Career grade corner's show clock)
   if (ANN_S.cur) annTick(); else annLull();   // (the announcers' queue: real time; quiet = season talk)
   if (game && game.penQ) penTick();   // (a flag waiting for its accept / decline)
-  if (revWait) revTick();   // (a booth review waiting for the play to end)
+  if (revWait) revTick();   // (a booth review waiting for the click that ends the play)
   if (SL.on) slTick(dt);   // (sideline people: their clock; hides the chain crew for kicks)
   if (REF.force) flagForceTick();   // (TEST ONLY: a forced penalty happens on this play)
   penLookTick(dt);   // (the foul looks run out)
@@ -3803,7 +3814,7 @@ function update(dt) {  if (dt <= 0 || FT.ask) return;   // (field tutorial: the 
       // going down stretching the ball out ahead of him toward the goal line
       const k = smooth01(Math.min(1, holder.act.t / 0.2));
       ball.x = holder.x + figX(holder, (4 + 12 * k) * S); ball.y = holder.y; ball.z = holder.z + figZ(holder, (9 + 5 * k) * S);
-    } else if (holder.hasBall && (!a || a === 'getup' || goingDown || moving) && holder !== qb || (holder === qb && runner === qb && (!a || moving || goingDown)) || (holder === qb && holder.hasBall && (a === 'spin' || a === 'juke')) || (holder === qb && sackPlay && a === 'down')) {   // (a sacked QB pulls it in and tucks it as he goes down)
+    } else if (holder.hasBall && (!a || a === 'getup' || goingDown || moving) && (holder !== qb || (lineOver && runner === qb)) || (holder === qb && runner === qb && (!a || moving || goingDown)) || (holder === qb && holder.hasBall && (a === 'spin' || a === 'juke')) || (holder === qb && sackPlay && a === 'down')) {   // (a sacked QB pulls it in and tucks it as he goes down)
       ball.tucked = true;
       holder.cradle = holder.cock = false;   // (tucked away: never the two-hand chest hold drawn over a hidden ball)
       ball.x = holder.x; ball.y = holder.y; ball.z = holder.z;
@@ -3878,6 +3889,7 @@ function update(dt) {  if (dt <= 0 || FT.ask) return;   // (field tutorial: the 
     runner.fwdRun = runStart; runner.fwdAt = clock;
   }
   if (dt > 0) for (const p of allPlayers()) {
+    p.lkB = lookBackK(p);
     const g = p.sx == null ? 0 : Math.hypot(p.x - p.sx, p.y - p.sy) / dt;
     p.sx = p.x; p.sy = p.y;
     p.gs = p.gs == null || g > STRIDE.teleport ? (g > STRIDE.teleport ? 0 : g) : p.gs + (g - p.gs) * Math.min(1, dt * STRIDE.gsmooth);
@@ -4385,14 +4397,16 @@ function cam2Apply(dt, cx, cy, want, wp, wz, capV, kind, info) {
   else { const b = 1 + CAM2.band; if (tz > C.zt * b) C.zt = tz / b; else if (tz < C.zt / b) C.zt = tz * b; if (info && info.fitShot && C.zt > tz) C.zt = tz; }   // (dead band: a small change in the must-fit set never makes the view breathe)
   C.tx = tx; C.ty = ty;
   const wpE = aim && camAimMine() && kind === 'pass' ? wp * CAM2.dragPan : wp;   // (a throw drag: the pan slows, the zoom is out-only)
+  const x0 = camX, y0 = camY;
   [camX, camS.vx] = camSpring(camX, tx, camS.vx, wpE, dt, capV);
   [camY, camS.vy] = camSpring(camY, ty, camS.vy, wpE, dt, capV);
   [zoom, camS.vz] = camSpring(zoom, C.zt, camS.vz, wz, dt, zoom > 0.2 && isFinite(zoom) ? CAM.zoomMax * zoom * (TOUCH ? CAM.touch : 1) : Infinity);
   if (info) {   // pan tied to zoom: the subject (and your defender) can never leave the frame while the zoom is still easing
     const Zn = camZ(), lx = W / 2 / Zn * (1 - 2 * CAM2.tieEdge), ly = (H - TOP_BAR - FIELD_BOT) / 2 / Zn * (1 - 2 * CAM2.tieEdge);
-    if (info.k) { const kc = capV * dt; camX += Math.max(-kc, Math.min(kc, cam2Keep(camX, info.k.x, lx))); camY += Math.max(-kc, Math.min(kc, cam2Keep(camY, info.k.y, ly))); }   // (your man at no more than the pan's top speed: a shot that starts with him off screen (a pick off a loose ball) brings him in, never jumps)
+    if (info.k) { camX += cam2Keep(camX, info.k.x, lx); camY += cam2Keep(camY, info.k.y, ly); }
     if (info.b) { camX += cam2Keep(camX, info.b.x, lx); camY += cam2Keep(camY, info.b.y, ly); }
     if (info.a) { camX += cam2Keep(camX, info.a.x, lx); camY += cam2Keep(camY, info.a.y, ly); }   // (the subject last: he wins)
+    const kc = capV * dt; camX = Math.max(x0 - kc, Math.min(x0 + kc, camX)); camY = Math.max(y0 - kc, Math.min(y0 + kc, camY));   // (the spring and the keeps together at no more than the pan's top speed: a shot that starts with its subject or your man off the tie (a pick off a loose ball, a hurry-up snap while the camera still eases back from the last whistle) brings him in, never jumps)
   }
   camS.x = camX; camS.y = camY; camS.z = zoom;
   if (CAM.debug) C.dbg = { kind, tx, ty, want: tz, zt: C.zt, fit: info && info.fit, safe: info && info.safe, k: info && info.k };

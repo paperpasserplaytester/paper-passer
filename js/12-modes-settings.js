@@ -789,7 +789,7 @@ function ooQuiet(D) {
   oo.snapOnly = oo.mode === 'qbRush' ? c : null;   // (a free-rusher rep: the center snaps, then stays out of it)
   const r = oo.man || (oo.who && oo.who()) || (D && D.man);
   if (oo.route && r) { const rt = ROUTES[oo.route] || TUT_ROUTES[oo.route] || RB_ROUTES.find(x => x.name === oo.route); if (rt) { setPath(r, rt, r.y < MID ? 1 : -1); if (r === rb) { rb.split = false; rb.protect = false; rb.passBlock = false; } else r.teBlock = false; } }
-  if (oo.press && D && D.man) { const m = D.man; D.x = m.x + OO_PRESS.yd * YL; D.y = m.y + oo.press * (Math.sign(MID - m.y) || 1) * OO_PRESS.shade * YD; }
+  if ((oo.press || oo.hip) && D && D.man) { const m = D.man; D.x = m.x + OO_PRESS.yd * YL; D.y = m.y + (oo.press || 1) * (Math.sign(MID - m.y) || 1) * OO_PRESS.shade * YD; }   // (a push-off rep: pressed inside, so he can ride the hip from the snap)
 }
 function ooPark() {
   for (const p of oo.bench) {

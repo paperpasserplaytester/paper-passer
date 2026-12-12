@@ -41,13 +41,13 @@ function tapeFill(o, p, K) {
   o.ready = p.ready; o.guard = p.guard; o.swimLeft = p.swimLeft || 0; o.catchStyle = p.catchStyle; o.catchSide = p.catchSide; o.tipArms = p.tipArms;
   o.tipK = p.tipK; o.watch = watchingBall(p); o.handAim = p.action === 'jump' || p.action === 'toetap' || (!p.action && p.tipArms) ? jumpAim(p) : null; o.yawRec = p.yaw || 0; o.headRec = p.headW === undefined ? null : p.headW; o.kickSwing = p.kickSwing; o.kickK = p.kickK;
   o.kickWind = p.kickWind; o.fightOn = p.fightOn || null; o.hitStick = p.hitStick; o.spinFx = p.spinFx; o.bullFx = p.bullFx; o.jumpCaught = p.jumpCaught;
-  o.diveCaught = p.diveCaught; o.ctT = p.ctT != null ? rec.t - (clock - p.ctT) : null; o.ctPid = p.ctPid; o.cgT = p.cgT != null ? rec.t - (clock - p.cgT) : null; o.ctG = p.ctG || 0; o.holding = p.holding; o.tackling = p.tackling; o.hipOn = p.hipOn; o.reachGoal = p.reachGoal; o.fairSig = p.fairSig;
+  o.diveCaught = p.diveCaught; o.ctT = p.ctT != null ? rec.t - (clock - p.ctT) : null; o.ctPid = p.ctPid; o.cgT = p.cgT != null ? rec.t - (clock - p.cgT) : null; o.ctG = p.ctG || 0; o.catchFrom = p.catchFrom ? tapeShift(p.catchFrom, K && K.catchFrom, 't') : null;   /* (where the glide started: a replay's glide flies into the drawn glove too, glideGlove) */ o.holding = p.holding; o.tackling = p.tackling; o.hipOn = p.hipOn; o.reachGoal = p.reachGoal; o.fairSig = p.fairSig;
   o.mom = p.mom; o.faceShow = p.faceShow; o.eyeX = p.eyeX; o.gBr = p.gBr; o.gGa = p.gGa; o.gBy = p.gBy; o.afHk = p.afHk; o.breakFx = p.breakFx ? tapeShift(p.breakFx, K && K.breakFx, 't') : null; o.relFx = p.relFx ? tapeShift(p.relFx, K && K.relFx, 't') : null; o.headTop = p.headTop ? tapeShift(p.headTop, K && K.headTop, 't') : null; o.catchFx = p.catchFx ? tapeShift(p.catchFx, K && K.catchFx, 't') : null;
   o.mvFx = p.mvFx ? tapeShift(p.mvFx, K && K.mvFx, 't') : null; o.mlTight = p.mlTight; o.saLook = p.saLook || null; o.saT1 = p.saT1 != null ? rec.t - (clock - p.saT1) : null; o.saHeld = p.saHeld || null; o.saTx = p.saTx;
   o.saTy = p.saTy; o.saTz = p.saTz; o.saLoss = p.saLoss ? tapeKT(p.saLoss, K && K.saLoss, 'k') : null; o.lid = p.lid ? tapeShift(p.lid, K && K.lid, 't') : null; o.cel = p.cel ? tapeShift(p.cel, K && K.cel, 't0') : null; o.show = showTape(p.show);
   o.rlk = p.rlk; o.rlt = p.rlt; o.rld = p.rld; o.runWin = p.runWin; o.gs = p.gs; o.pulling = p.pulling; o.stam = p.stam; o.bl2i = p.engaged ? tapeMate(p) : -1;
   o.oneArm = !!p.oneArm; o.oneHanded = !!p.oneHanded; o.hang = p.hang || 0; o.crease = p.crease ? tapeShift(p.crease, K && K.crease, 't') : null; o.ripFrom = p.ripFrom ? tapeShift(p.ripFrom, K && K.ripFrom, 't') : null;   // (looks drawPlayer reads that change in a play)   // (the rush / block looks and what they read are on the tape: a replay showed none)
-  o.refToss = p.refToss || 0; o.refTossK = p.refTossK || 0; o.armsUp = !!p.armsUp;
+  o.lkB = p.lkB || 0; o.refToss = p.refToss || 0; o.refTossK = p.refTossK || 0; o.armsUp = !!p.armsUp;
   o.showLast = p.showLast || null; o.showEnd = p.showEnd != null ? rec.t - (clock - p.showEnd) : null; o.falterUntil = rec.t + ((p.falterUntil || 0) - clock); o.falterT0 = p.falterT0 != null ? rec.t + (p.falterT0 - clock) : null; o.stumL = p.stumL; o.stumX = p.stumX; o.stumN = p.stumN; o.pullT = p.pullT != null ? rec.t - (clock - p.pullT) : null; o.stumbleRec = p.stumbleRec != null ? rec.t - (clock - p.stumbleRec) : null;
   return o;
 }
@@ -170,7 +170,7 @@ function recordFrame(dt) {
     rec.doneT += dt;
     if (!rec.hlEarly) { const r = rec; r.hlEarly = 1; if (!choreNow()) chore('hlCopy', u => hlPrep(r, u)); }   // (the frames up to the whistle are final: the highlight copy starts now, the tail chore below copies the rest, so a quick snap only copies the tail)
     if (rec.doneT >= tail && !rec.choreQ) { const r = rec; r.choreQ = 1; if (r.hs && !r.hs.done) { if (!choreNow()) chore('hsPrep', u => hsPrep(r, u)); chore('hsCollect', () => { hsCollect(r); }); } if (!choreNow()) chore('hlCopy', u => hlPrep(r, u)); }   // (the tape is complete: the halftime reel keeps its best window, a big play's copy is made; on the chore queue, over the next dead-ball frames)
-    if (!rec.played && !game.penQ && rec.doneT >= Math.max(RUNOFF_SECS, tail) && !(game.runoff > 0) && !bannerUp() && (replayWanted() || finalReplay())) startReplay();   // (a flag is accepted / declined first)
+    if (!rec.played && !game.penQ && !revWait && rec.doneT >= Math.max(RUNOFF_SECS, tail) && !(game.runoff > 0) && !bannerUp() && (replayWanted() || finalReplay())) startReplay();   // (a flag is accepted / declined first; a booth review waiting for the click is this play's replay)
   }
 }
 // left click during a replay: it's over, straight on (back to how the play ended)
@@ -1740,7 +1740,8 @@ function pfMan(src, q, side, kind, j, me) {
   const m = animMk(src, 0, 1);
   Object.assign(m, { team: side, src: null, cv: null, lgX: false, pk: kind, pj: j, pme: me, pd: me ? -1 : 1, pcx: (me ? 0.3 : 0.7) * FIELD, po: pfRnd(j * 7 + (me ? 3 : 11) + kind.length) * 3,
     psx: 0, psy: 0, px: 0, py: 0, armsUp: false, hide: false, hang: false, pw: 0 });
-  if (q) Object.assign(m, { name: q.short, look: q.look || m.look, gear: gearFill(q), ht: q.ht, wt: q.wt, num: jerseyNum(q.num) }); else m.name = '';
+  if (q) Object.assign(m, { name: q.short, look: q.look || m.look, gear: gearFill(q, q.group), gearZ: gearZ(q, q.group), gearY: gearY(q), pride: q.me && typeof pcrPride === 'function' ? pcrPride(q) : 0, ht: q.ht, wt: q.wt, num: jerseyNum(q.num) });
+  else Object.assign(m, { name: '', gear: 0, gearZ: 0, gearY: 0, pride: 0 });   // (his own gear, never the cloned man's: a filler gets the team issue)
   return m;
 }
 function pfNew(n) {   // the scene's state (scratch objects made once here: pfWorld / pfBalls write into them)
@@ -2902,7 +2903,7 @@ function drawIcon(pp) {
 // Real time (annNow), so slow motion / hit-stop never freezes a line. Picker = a shuffle bag per event + speaker, the last ANN.recent lines never again.
 // Drawing (annDraw): the face card and each line's bubble + text are baked once (ctxBake) and blitted; write-on = the baked text clipped to the written
 // width. Event-driven only: update() does one `if (ANN_S.cur)` check. Online: the host picks and sends { t: 'ann' } (annNet); the guest never picks.
-const ANN_S = { cur: null, q: [], who: null, was: null, sw: -9, popAt: -9, bags: {}, recent: new Set(), pl: { br: 0 }, faces: null, fc: [null, null], fcDark: null, card: null, rect: null };
+const ANN_S = { cur: null, q: [], who: null, was: null, sw: -9, popAt: -9, bags: {}, recent: new Set(), pl: { br: 0 }, faces: null, fc: [null, null], fcDark: null, card: null, rect: null, y: null, yT: 0 };
 const annNow = () => performance.now() / 1000;
 const pcrQuiet = () => typeof pcrHush === 'function' && pcrHush();   // (17 loads later: crowd code runs at load too)
 const crowdOff = () => (typeof indoorOn === 'function' && indoorOn()) || pcrQuiet();   // ONE gate: no crowd at all in practice (the gym: practice, camps, the tutorial; a Career rep or drill). Every crowd sound checks it
@@ -3415,8 +3416,18 @@ function annShow(s) {   // (drawHalfShow) a new card: its lines; the first halft
   const G = annG(), id = (HT.pre ? 'p' : 'h') + HT.i; if (G.show === id) return; G.show = id;
   if (!s || s.k === 'clips' || !annShowOn() || (ONL.on && ONL.guest)) return;
   const pre = HT.pre ? 'pre_' : 'show_', k = ANN_LINES[pre + s.k] ? pre + s.k : pre + 'gen', v = { sc: Math.max(game.blue, game.red) + ' to ' + Math.min(game.blue, game.red) };
-  annClear(); annPut(k, { who: 'A', pri: 1, vars: v }); annQ(k, 'B', v);
+  annClear(); annPut(k, { who: 'A', pri: 1, vars: v });
+  if (s.k === 'league' && !HT.pre && s.data && s.data.length) annLgScores(s.data); else annQ(k, 'B', v);   // (the league card: the booth reads its scores)
   if (!HT.pre && !G.refSaid) { G.refSaid = true; const n = G.fl.blue + G.fl.red; annQ(G.rx ? 'show_refRev' : !n ? 'show_refNone' : n >= ANN.ref.many ? 'show_refMany' : 'show_ref', 'B', { fl: n }); }
+}
+// the AROUND THE LEAGUE card read out: its first ANN.lgSay games' scores (a game still going / tied / a final), one A line each, queued after the intro
+function annLgScores(list) {
+  const nk = k => NFL[k] ? annTc(NFL[k].nick) : null;
+  for (let i = 0; i < list.length && i < ANN.lgSay; i++) {
+    const c = list[i], home = nk(c.h), away = nk(c.a); if (!home || !away || c.hs == null || c.as == null) continue;
+    const up = c.hs >= c.as, v = { home, away, lead: up ? home : away, trail: up ? away : home, hi: Math.max(c.hs, c.as), lo: Math.min(c.hs, c.as) };
+    annQ(c.hs === c.as ? 'show_lgTie' : /FINAL/.test(c.tag || '') ? 'show_lgWon' : 'show_lgLead', 'A', v);
+  }
 }
 // --- announcers: the halftime reel (hl.mode 'half', never the end-of-game reel behind the result screen, hl.bg): A sets each clip up (hlPlay), reacts
 // to each apex moment as its tape time goes by (beside hsPops), B comments at the clip's end or on its second run (hl.again). Skipping = a new clip clears it.
@@ -3481,6 +3492,14 @@ function annBubble(c) {
   const t = ctxBake(0, 0, BW, BH, () => lines.forEach((ln, i) => cText(ln, x0, ys[i], size, darkOn() ? '#ecebe4' : cInk(), { messy: c.big ? 0.6 : 0.3, seed: seed + i, max: w })));
   return c.bub = { b, t, lines, ys, x0, size, w, BW, BH };
 }
+// the corner box's drawn height: eased toward y (ANN.slideY 1/s); a box that just popped up (nothing drawn last paint) starts where it belongs
+function annSlideY(y, now) {
+  const S = ANN_S, dt = now - (S.yT || 0); S.yT = now;
+  if (S.y == null || !S.rect || dt > 0.25) return S.y = y;
+  S.y += (y - S.y) * (1 - Math.exp(-ANN.slideY * Math.max(0, dt)));
+  if (Math.abs(y - S.y) < 0.5) S.y = y;
+  return S.y;
+}
 function annDraw(showBot) {   // showBot = a show (HT): the box's bottom edge (card or bubble, the taller) sits there; no banner / touch / key-tips / two-player shifts
   const S = ANN_S;
   if (!S.cur) { S.rect = null; return; }
@@ -3496,6 +3515,7 @@ function annDraw(showBot) {   // showBot = a show (HT): the box's bottom edge (c
     if (c.bub && stale(c.bub.t)) annFreeLine(c);
     annFace(0); annFace(1); annCard(); annBubble(c); }
   if (showBot != null) y = showBot - Math.max(n + 6, n / 2 + 3 + annBubble(c).BH / 2);   // (the taller of the card and a two-line bubble)
+  else y = annSlideY(y, now);   // (a banner / the replay badge moving the box: it slides there, never jumps)
   ctx.save(); ctx.globalAlpha *= out * (lite ? cClamp((now - S.popAt) / ANN.pop) : 1);
   // the card + the speaker (the faces swap with a quick slide)
   const cd = annCard(), cx = x + n / 2 + 3, cy = y + n / 2 + 3;
@@ -4805,7 +4825,7 @@ const CLIP_VOL = { catch: 0.6, reg: 0.6 };
 // close-up louder); off = a cue whose spot (x, y given) is outside the view; duck = x (1 - duck x the crowd's level now, 0-1: a touchdown roar buries the
 // field); k = per kind (the hit stick / knockout the only field sound meant to cut through a normal crowd). Whistles, announcers and menus are not on it.
 const SND_MIX = { field: 0.4, zoomRef: 0.47, zMin: 0.6, zMax: 1.6, off: 0.5, duck: 0.5, viewX: 0.55, viewY: 0.6,
-  k: { stick: 1.6, ko: 1.6, reg: 1, truck: 0.9, block: 0.6, stiff: 0.6, punch: 0.6, pancake: 0.6, cut: 0.6, line: 0.5, catch: 0.6, dive: 0.5, glance: 0.4, steps: 0.5, kick: 1, snap: 0.7, wet: 1, celeb: 2, post: 1.5 } };   // (celeb x CELEB.sfxVol 0.5 = a regular tackle's level)
+  k: { stick: 2.4, ko: 2.4, reg: 1.5, truck: 1.35, block: 0.9, stiff: 0.9, punch: 0.9, pancake: 0.9, cut: 0.9, line: 0.75, catch: 0.6, dive: 0.75, glance: 0.6, steps: 0.5, kick: 1, snap: 0.7, wet: 1, celeb: 3, post: 1.5 } };   // (contact kinds stick .. glance: loud enough to be heard over a cheering crowd; celeb x CELEB.sfxVol 0.5 = a regular tackle's level)
 const crowdLevelNow = () => Math.min(1, Math.max(crowdVol / CROWD_SFX.peak, performance.now() / 1000 < cheerUntil ? cheerLevel : 0));
 function fieldVol(kind, x, y) {   // (no garbage: called from the hot paths' sounds)
   const M = SND_MIX, z = typeof game !== 'undefined' && game && typeof camZ === 'function' ? camZ() : M.zoomRef;
@@ -4869,7 +4889,7 @@ function clipSfx([kind, s, e], vol, rate = 1) {   // rate = playback speed (pitc
 }
 const pickOf = list => list[Math.floor(Math.random() * list.length)];
 const sndPick = list => list[Math.floor(sndRnd() * list.length)];   // (pickOf on the sound stream: pickOf itself is shared with gameplay looks)
-const catchSfx = (at, body) => { if (body) fieldSfx(TACKLE_SND.body, 'catch', at); else clipSfx(sndPick(CATCH_CLIPS), CLIP_VOL.catch * fieldVol('catch', at ? at.x : null, at ? at.y : null)); };   // (body = taken into the pads: the chest catches)
+const catchSfx = (at, body) => { if (body || !clipSfx(sndPick(CATCH_CLIPS), CLIP_VOL.catch * fieldVol('catch', at ? at.x : null, at ? at.y : null))) fieldSfx(TACKLE_SND.body, 'catch', at); };   // (the strip not decoded yet: a body catch's take stands in)   // (body = taken into the pads: the chest catches)
 // big hits are much louder and heavier than a regular wrap-up
 // the crowd's "ooh": big hits, picks, and a touchdown against the home team (not twice within a couple of seconds)
 let oohAt = -1e9;
@@ -4899,10 +4919,13 @@ const tackleSfx = (big, at) => {
   const T = TACKLE_SND, c = tackPick(big ? TACKLE_POOL.big : TACKLE_POOL.reg, big ? 'big' : 'reg'); if (!c) return;
   const v = fieldVol(big ? 'stick' : 'reg', at ? at.x : null, at ? at.y : null);
   if (typeof c === 'string') sndRec(c, v * tackSpread(T.vol), { fade: 40, tag: big ? 'tb' : 'tr', rate: tackSpread(T.rate) });   // (a recording entry)
-  else clipSfx(c, CLIP_VOL.reg * v * tackSpread(T.vol), tackSpread(T.rate));
+  else if (!clipSfx(c, CLIP_VOL.reg * v * tackSpread(T.vol), tackSpread(T.rate))) regHitRec(v * tackSpread(T.vol));
   if (big && sndRnd() < T.bigLayer) sndRec('hit_crack', v * T.bigLayerVol * tackSpread(T.vol), { fade: 20, tag: 'tc' });
   if (sndRnd() < (big ? T.stickLayer : T.regLayer)) { const l = tackPick(T.layer, 'lay'); if (l && l !== c) sndRec(l, v * T.layerVol * tackSpread(T.vol), { fade: 40, tag: 'tl', rate: tackSpread(T.rate) }); }   // (a second take under it: no two tackles sound alike)
 };
+// a regular hit from the recordings: the clip strip is decoded as a chore that waits for dead balls (loadClips), so until it is there a clip entry
+// plays one of TACKLE_SND.regRec instead of nothing (tackles, celebration landings)
+const regHitRec = (v, tag = 'tr') => sndRec(tackPick(TACKLE_SND.regRec, 'regf'), v, { fade: 40, tag, rate: tackSpread(TACKLE_SND.rate) });
 // a broken tackle: a glancing pad hit; one per event (the 0.05 s guard)
 let glanceAt = -1;
 function glanceSfx(at) {
@@ -4942,7 +4965,7 @@ const SNAP_SND = { clip: 0, vol: 0.65, rate: 0.8, rec: 0.9 };   // (vol x fieldV
 const snapSfx = () => { const c = CATCH_CLIPS[SNAP_SND.clip], k = fieldVol('snap'); if (!(c && clipSfx(c, SNAP_SND.vol * k, SNAP_SND.rate))) sndRec('ballsnap', SNAP_SND.rec * k, { fade: 40, tag: 'bs' }); };
 // a kick (kickoff, field goal, extra point): the deep thump of the foot through the ball
 // (one of the recorded ball-on-turf hits, loud)
-const kickSfx = () => { clipSfx(sndPick(HIT_CLIPS), fieldVol('kick')); };
+const kickSfx = () => { if (!clipSfx(sndPick(HIT_CLIPS), fieldVol('kick'))) sndRec('ground', fieldVol('kick'), { fade: 80, tag: 'kk' }); };   // (the strip not decoded yet: the turf stomp stands in)
 // a throw: the ball leaving the hand with a whoosh (recorded: whoosh1 lob / whoosh2 bullet, sharper and louder; also kicks); the synthesized
 // band-passed sweep only if the recording can't play
 const THROW_REL = { noiseDur: 0.04, noiseFreq: 2200, noiseQ: 1.2, noiseVol: 0.25, thumpHz: 260, thumpDur: 0.05, thumpVol: 0.2 };   // (the release's tiny tick)
@@ -5215,6 +5238,7 @@ function toneSfx(type, parts, dur, vol, key) {   // parts: [Hz, level, Hz at the
     o.connect(g); g.connect(sfxOut(a, 'players')); o.start(t); o.stop(t + dur + 0.02);
   }
 }
+const handK = () => 1 - SND_USE.hand + 2 * SND_USE.hand * sndRnd();   // (a hand hit's level (clap / slap), a little different each time)
 const CELEB_SFX = {
   clap:    v => sndRec('highfive', v * handK(), { fade: 60, tag: 'hf' }),
   snap:    v => sndRec('fingersnap', v, { fade: 30, tag: 'fs' }),
@@ -5225,14 +5249,15 @@ const CELEB_SFX = {
   clang:   (v, fav, fl, ring = v) => sndRec('clang', v, { ms: SND_USE.clang[0] + (SND_USE.clang[1] - SND_USE.clang[0]) * Math.max(0, Math.min(1, (ring - 0.6) / 0.8)), fade: 450, tag: 'cl' }),   // (ring = how hard it was hit: the ring's length, apart from the mixed level)
   whoosh:  v => celebWhoosh(v),   // (the whoosh recordings, varied: celebWhoosh)
   scrape:  v => sweepSfx(900, 650, 500, 0.3, 0.16 * v, 0.7),
-  hit:     () => { shakeKick = Math.max(shakeKick || 0, CELEB.bumpShake * 0.5); },   // (celebrations play no tackle sounds: only the camera jolt)
-  bighit:  () => { shakeKick = Math.max(shakeKick || 0, CELEB.bumpShake); },
+  hit:     v => { shakeKick = Math.max(shakeKick || 0, CELEB.bumpShake * 0.5); sndRec(tackPick(TACKLE_SND.block, 'cbk'), v, { fade: 40, tag: 'ch1' }); },   // (pads meeting: a block's pop, with the camera jolt)
+  bighit:  v => { shakeKick = Math.max(shakeKick || 0, CELEB.bumpShake); sndRec(tackPick(TACKLE_SND.truck, 'ctk'), v, { fade: 40, tag: 'ch2' }); },   // (a full-speed bump: a truck's hit)
+  scream:  v => sndRec('yell', v, { fade: 200, tag: 'ye' }),   // (the scream / shout moves: the recorded shout)
   smash:   v => { shakeKick = Math.max(shakeKick || 0, CELEB.bumpShake * (0.6 + v / CELEB.sfxVol)); sndRec('boulder', CELEB.sfxHeavy * v, { fade: 200, tag: 'sm' }); },   // (two men meeting at full speed; celebFxMen adds the impact ring)
   boom:    v => { const g = celebGen; sndRec('boulder', 0.9 * CELEB.sfxHeavy * v, { fade: 250, tag: 'bm' }); setTimeout(() => g === celebGen && sweepSfx(3200, 5200, 2400, 0.55, 0.14 * v, 0.6, 'crackle'), 120); },
   shutter: v => sndRec('shutter', v, { fade: 40, tag: 'sh' }),
   flash:   v => sndRec('shutter', 0.6 * v, { fade: 40, tag: 'sh' }),
   marker:  v => sndRec('marker', v, { fade: 60, tag: 'mk' }),
-  boing:   () => {},   // (no recording yet: silent until one comes in)
+  boing:   v => toneSfx('sine', [[260, 1, 620], [520, 0.4, 1240]], 0.32, 0.22 * v, 'boing'),   // (a spring: a rising sine pair, synthesized)
   squeak:  v => sndRec('marker', 0.8 * v, { fade: 60, tag: 'mk' }),
   foam:    v => sndRec('thud', 0.6 * v, { fade: 80, tag: 'fm' }) || CELEB_SFX.thud(0.7 * v),   // (the soft thud recording; the ball thump if it can't play)
   stamp:   v => sndRec('stamp', v, { fade: 80, tag: 'st' }),
@@ -5297,7 +5322,9 @@ function crowdApex(k, p, size) {
   const big = size >= A.bigAt, r = big ? A.hi : A.lo, u = big ? (size - A.bigAt) / (1 - A.bigAt) : size / A.bigAt;
   const vol = Math.min(1, (r[0] + (r[1] - r[0]) * u) * CROWD_POP_K * Math.max(A.impMin, gameImpact()));
   const fav = p.team === 'off' ? crowdOffFav() : crowdDefFav();
+  if (crowdRideOn(fav, size)) { crowdRide(fav); return; }   // (the play already spiked for this side: an expected moment rides the level, no second pop)
   CROWD_APX.at = now;
+  crowdRideSet(fav, size);
   if (fav !== MATCH.home) { oohAt = -1e9; oohSfx(vol * A.ooh); return; }
   const c = CROWD_F.big; playSfx(c + '#apex', vol, A.ms[0] + (A.ms[1] - A.ms[0]) * size, A.fade, CROWD_IMPACT.fadeIn, Math.max(0, CROWD_CLIP[c].apex - A.lead));
   crowdFx.level = Math.max(crowdFx.level, size); crowdFx.until = Math.max(crowdFx.until, animNow() + 900 + 1500 * size);
@@ -5308,6 +5335,34 @@ function crowdOpenYd(c) {
   for (let i = 0; i < ps.length; i++) { const d = ps[i]; if (d.team === c.team || grounded(d)) continue; const ax = (d.x - c.x) * dir; if (ax < -YD) continue; const dd = Math.hypot(d.x - c.x, d.y - c.y); if (dd < best) best = dd; }
   return best / YD;
 }
+// --- the ride: a play's crowd spikes ONCE, on its first unexpected moment (an apex pop: crowdApex / crowdMo), then holds that level through the moments that
+// follow from it (a broken tackle, the open field, the touchdown a breakaway was always going to be: crowdRide keeps the cheer going at the level the spike
+// left, no new pop). A moment clearly bigger than the spike (up = size above it) spikes again. Per play (playAnt.ride, cleared at the snap), per side.
+// holdMs = how long each ride call keeps the cheer going at least; tdMs = an expected touchdown's hold (its roar is the cheer already going)
+const CROWD_RIDE = { up: 0.25, holdMs: 4000, tdMs: 9000 };
+const crowdRideOn = (fav, size) => { const R = playAnt.ride; return !!R && R.fav === fav && size <= R.size + CROWD_RIDE.up; };
+function crowdRideSet(fav, size) { const R = playAnt.ride; if (R && R.fav === fav) { R.size = Math.max(R.size, size); return; } playAnt.ride = { fav, size, vol: 0 }; }
+function crowdRide(fav, ms = CROWD_RIDE.holdMs) {   // the home cheer going keeps (at least) the level it had right after the spike, ms longer; the road side's moments stay quiet
+  const R = playAnt.ride; if (!R || fav !== MATCH.home || crowdOff() || crowdQuiet()) return;
+  const now = performance.now(), src = CHEERS.find(c => crowdLiveC(sfxCtl[c]));
+  if (!src) { crowdCheer(Math.max(R.vol, 0.5), fav, false, true); const c = CHEERS.find(c => crowdLiveC(sfxCtl[c])); if (c) R.vol = Math.max(R.vol, sfxCtl[c].vol); return; }
+  const ctl = sfxCtl[src];
+  R.vol = Math.max(R.vol, ctl.vol); ctl.vol = R.vol;
+  ctl.maxMs = Math.max(ctl.maxMs, now - ctl.t0 + ms);
+  cheerUntil = Math.max(cheerUntil, now / 1000 + ms / 1000); cheerLevel = Math.max(cheerLevel, Math.min(1, R.size));
+  crowdFx.until = Math.max(crowdFx.until, animNow() + ms);
+  const other = CHEERS.find(c => c !== src);   // (the clip running out mid-ride: the other cheer takes over under it, as crowdCheer's stack does)
+  if (other && isFinite(ctl.a.duration) && ctl.a.duration - ctl.a.currentTime < CROWD_IMPACT.handoff + ms / 1000 && !crowdLiveC(sfxCtl[other])) {
+    fadeSfx(src, CROWD_IMPACT.handoffFade);
+    playSfx(other, ctl.vol, ms + CROWD_IMPACT.handoffFade, crowdFade(R.size), CROWD_IMPACT.handoffFade, crowdStart(other));
+  }
+}
+// a touchdown the play already rode to (a breakaway: nobody left in front of him, after its spike): the cheer going carries it, no roar on top. false = a
+// touchdown nobody saw coming: crowdTd + the huge cheer as before
+function crowdTdRide(fav) {
+  const R = playAnt.ride; if (!R || R.fav !== fav || fav !== MATCH.home || !playAnt.brk || !CHEERS.some(c => crowdLiveC(sfxCtl[c]))) return false;
+  crowdRide(fav, CROWD_RIDE.tdMs); crowdFx.level = 1; return true;
+}
 // --- live moments (the host's crowd, once each a play): a catch in space, a broken tackle into space, a breakaway (past the last man), the home QB out of a
 // sure sack, a return through the first wave. Each = a rising cheer that stacks on the last + an apex pop; a home breakaway lifts the bed to the whistle
 // (crowdLiveTick, lift eased at liftRate / s); a road one keeps the nervous low-pass. space = the nearest man of the other side this far (yd) and behind him;
@@ -5317,6 +5372,7 @@ function crowdMo(key, size, p) {
   if (playAnt[key]) return; playAnt[key] = true;
   const M = CROWD_MO, fav = p.team === 'off' ? crowdOffFav() : crowdDefFav();
   playHype = Math.max(playHype, size);
+  if (crowdRideOn(fav, size)) { crowdRide(fav); return; }   // (an expected moment of a play that already spiked: the cheer holds its level)
   crowdCheer(Math.min(1, M.cheer[0] + M.cheer[1] * size), fav, false, true);
   CROWD_APX.at = -1e9; crowdApex(key, p, size);
 }
@@ -5353,14 +5409,14 @@ function crowdOhh(v = 1) {
 function crowdBooOne(v, tag = '') { if (crowdOff()) return null; const c = crowdPick(BOO_SHORT, 'boo1'); return playSfx(c + tag, Math.min(1, v), crowdMs(c, v, true), 1500, CROWD_IMPACT.fadeIn, crowdStart(c)); }
 function crowdChant(bars, big) {   // the recorded chant, whole 2.4 s bars of it (n bars, never stretched to PULSE.beat), fading out; big = the rising chant from its start
   if (crowdOff()) return;   // (no crowd in practice: the gym, drills, reps, camps)
-  const C = CELEB.crowd, now = performance.now(), cue = big ? 'chantRise' : 'chant', all = Math.floor(CROWD_CLIP[COLD_SND[cue][0]].len / SND_USE.chantBar);
-  const n = Math.max(1, Math.min(all, bars)), ms = n * SND_USE.chantBar * 1000;
+  const C = CELEB.crowd, now = performance.now(), cue = big ? 'chantRise' : 'chant', cc = CROWD_CLIP[COLD_SND[cue][0]], all = Math.floor(cc.len / SND_USE.chantBar);
+  const n = Math.max(1, Math.min(all, bars)), ms = big ? cc.len * 1000 : n * SND_USE.chantBar * 1000, fade = big ? (cc.len - cc.apex) * 1000 : Math.min(1500, ms * 0.4);   // (the rising chant plays whole: its surge, then its own fall from the apex)
   if (now < chantUntil) return;
   chantUntil = now + ms; const g = celebGen;
   setTimeout(() => {
     if (paused || crowdQuiet() || g !== celebGen) return;   // (celebHush since: never starts)
     crowdFx.until = Math.max(crowdFx.until, animNow() + ms);   // (the stands move the whole stretch)
-    celebSndOn = true; sndRec(cue, C.chantVol * SND_USE.chantK, { ms, fade: Math.min(1500, ms * 0.4), in: 60, at: big ? 0 : SND_USE.chantBar * Math.floor(sndRnd() * (all - n + 1)) }); celebSndOn = false;
+    celebSndOn = true; sndRec(cue, C.chantVol * SND_USE.chantK, { ms, fade, in: 60, at: big ? 0 : SND_USE.chantBar * Math.floor(sndRnd() * (all - n + 1)) }); celebSndOn = false;
   }, SND_USE.chantIn);
 }
 // phase 'build' (it starts) / 'peak'; hy = its hype 0-1; fav = whose moment; ev = its event ('pick6' = a defensive score)

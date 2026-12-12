@@ -606,7 +606,8 @@ const ANIM_FIX = { cutBack: 50, cutJump: 250,   // (the picture clock going back
   splitDeg: 50, splitLay: 45, splitKnee: 1.0,   // (the pose logger's POSE_SPLIT: a straight leg (knee < splitKnee rad) more than splitDeg (+ splitLay laid flat) off the torso's line)
   turnMax: 8,   // (rad/s a drawn body turns at most where its look eases between two poses: laying out in a dive, out of the lying pose in a get-up, a reel out of a dive; turnT)
   winRad: 1.3, winMs: 100, shrinkH: 0.6, shrinkLean: 0.6, guArea: 0.7,   // (the pose logger's body checks, afLogBody: rad in any winMs ms, shrunk upright, a get-up's area)
-  pose: { carry: 0.14, tvRate: 5, gaitRate: 6 }, floor: 0.6, catchLock: 0.18,   // (catchLock = s before the ball reaches the receiver his drawn facing stops turning, held until the tuck)
+  pose: { carry: 0.14, tvRate: 5, gaitRate: 6 }, floor: 0.6, armSq: 0.15, catchLock: 0.18,   // (armSq = narrowest share an arm's reach is squeezed to while a turn passes through the floor: drawArm)
+    // (catchLock = s before the ball reaches the receiver his drawn facing stops turning, held until the tuck)
     // (pose = a pose source turning on / off with no action change blends over carry s; tvRate / gaitRate = 1/s the drawn view and the gait's share ease; floor = narrowest share of his width a turn / twist is drawn at)
   log: false, popDeg: 40, homeYd: 1.2, carry: 0.1, handCarry: 0.08, layRad: 1.0, uprightRad: 0.7, turn: { feet: TURN_ANIM, air: TURN_ANIM * 2, hold: 0.22, go: 1.5 }, rollW: 0.35,   // (rollW = narrowest width a tackle / fall roll is drawn at: rolls keep his side, never edge-on or mirrored)
     // (hold = s a new facing must last before a man not in an action is drawn turning; go = yd/s along the field: faster turns at once)
@@ -951,7 +952,7 @@ const JUKE_MULTI = 0.4;   // each defender a juke already got to leaves the next
 // break-tackle moves (juke, spin, truck, stiff) get read when overused: each use leaves that move x per as effective
 // (down to floor) and wins back regain of the lost ground on every other move; repeats within one play x play each
 // ...and repeating the same move back to back stacks: each repeat in a row multiplies by streak again
-const SIT_EASE = { down: 0.18, up: 0.22 };   // s to ease into / out of the sat-down pose (slips, jammed to the ground, broken ankles)
+const SIT_EASE = { down: 0.18 };   // s to ease into the sat-down pose (slips, jammed to the ground, broken ankles); he rises with the get-up action (getUp)
 const MOVE_WEAR = { per: 0.85, floor: 0.2, regain: 0.35, play: 0.75, streak: 0.7, min: 0.1 };   // min = the lowest a move's effect can go, however overused
 let moveWear = { juke: 1, spin: 1, truck: 1, stiff: 1 }, playMoves = {}, lastMove = null, moveStreak = 0;
 const moveEff = k => Math.max(MOVE_WEAR.min, moveWear[k] * MOVE_WEAR.play ** (playMoves[k] || 0) * (lastMove === k ? MOVE_WEAR.streak ** moveStreak : 1));
@@ -1065,7 +1066,8 @@ const RUN_PATIENCE = { hold: 0.5, drive: 0.5, level2: 0.4 };
 // gap = one gap of cutback in yd (x SPLITS.ol); wrongZ / wrong = only a back below this awareness z misreads, at most this share of plays (hashed, no dice)
 const RB_READ = { press: { insideZone: 1.6, zoneRead: 1.6, outsideZone: 2.2, duo: 1.4, power: 1.3, counter: 1.3, trap: 1.1, sweep: 2.4, draw: 1.4, goalLine: 0 },
   tempo: { insideZone: 1, zoneRead: 1, outsideZone: 1, duo: 0.85, power: 0.82, counter: 0.82, trap: 0.85, sweep: 0.9, draw: 0.85, goalLine: 1 },
-  awrK: 0.3, lo: 0.45, hi: 1.4, ease: 1.5, gap: 1, wrongZ: -1.5, wrong: 0.12, empty: 3 };   // empty = yd of room with no free defender a cutback past one gap needs
+  awrK: 0.3, lo: 0.45, hi: 1.4, ease: 1.5, gap: 1, wrongZ: -1.5, wrong: 0.12, empty: 3,   // empty = yd of room with no free defender a cutback past one gap needs
+  plug: 1.2, reach: 3, deep: 3 };   // the obvious lane (rbObvious, any awareness): a read lane with a man within plug yd of it, inside deep yd past the line, gives way to the roomiest lane within reach gaps that has empty yd
 const CARRY_BASE = 1.04;       // ball carriers run this much faster than their listed top speed without sprinting
 const BURST = 1.03;            // sprint: holding Shift as the ball carrier...
 const SPRINT_FUMBLE = 1.4;     // ...carries the ball looser...
@@ -1152,6 +1154,7 @@ const JUMP_TIMING = { lead: 0.05, window: 0.22, catch: 0.25, pbu: 0.6, contest: 
 // near = a receiver this many yd from the landing spot watches it too; rate = how fast the head catches up (1/s);
 // up / down = furthest the head tips up / down (rad)
 const LOOK_BALL = { behind: 2, tiltAfter: 0.2, near: 8, rate: 9, up: 1.57, upNear: 0.8, down: 0.05, depth: 0.25, minZ: 12 * S, far: 30, caught: 0.5, hiZ: 20 * S };   // caught / hiZ = s after a catch and the ball's height over him (a high point) that keep his eyes on it   // minZ = once the ball is this high nobody looks "down" at it any more: receivers, defenders (within far yd) and the rest of the field watch it, even from behind. depth = how much a ball nearer / farther from the camera tips the head down / up (x its sideline-to-sideline offset)
+const LOOK_BACK = { turn: 1.05, lean: 0.07 };   // a ball coming from behind past how far his neck turns (NECK.max): his shoulders and hips open toward it, up to turn rad at a ball straight behind, leaning back lean rad (looks only: lookBackK in the step, lkbPose in the draw)
 // over-the-shoulder leap: a WR / DB going up for a ball dropping in from behind him (flight going the way he faces,
 // he's running with it at speed+ yd/s, heading within align (cos) of its line, ball not more than ahead yd out in front)
 // takes it over his shoulder, head turned back, eyes on it all the way into his hands. chance = how often he does
@@ -1266,7 +1269,8 @@ const BOBBLE = { p: 0.07, ctcK: 1.6, open: 0.5, cont: 1.8, one: 1.5, dive: 1.4, 
                  dropLook: 0.6, dropSize: 0.55,   // a plain drop plays the bobble look this long (s) at this size: he reacts to it getting away
                  react: { yd: 1.7, t: [0.12, 0.32], swat: 0.32, punch: 0.26, clutch: 0.12 },   // the nearest defender within yd plays it after t s (sharp .. slow by awareness): on the ball side a swat, from behind / the side a punch, x his cover / the receiver's hands; survived = he clutches it in within clutch s
                  fall: { v: [1.6, 3], up: 70, slow: 0.5 },   // a ball that gets away pops off his hands: yd/s along the ground (away from whoever knocked it, else ahead of him), up = vz (sprite units); slow = his stumble after it
-                 pop: { h: 3, hK: 12, x0: 11, xK: 6, z0: 11, up: 0.75, reach: 28, zDive: 2, diveK: 0.6, zJump: 12 } };   // (reach / zDive = the dive's hands (sprite units), diveK = pops x on the turf, zJump = the leap's raised hands over z0)
+                 pop: { h: 3, hK: 12, x0: 11, z0: 11, up: 0.75, reach: 28, zDive: 2, diveK: 0.6, zJump: 12, decay: 0.7 },   // a pop off his gloves flies under gravity (AIR.g) h + hK x size sprite units high, each next one x decay, and comes down where his hands will be; pops only start before `up` of the bobble. (reach / zDive = the dive's hands (sprite units), diveK = pops x on the turf, zJump = the leap's raised hands over z0)
+                 run: { dec: 5, keep: 0.55 } };   // bobbling on his feet he keeps running: slows dec yd/s a second, never under keep x his speed when it started
 // catch looks (looks only): the held ball's path through each look on the same code (h 0 = no bobble: held at x0 / z0, then moved by xd / zd from `down`; ax = bowed forward on the way, sprite units)
 const CATCH3_BALL = {
   mossFront:   { dur: 0.62, bob: 1, down: 0.3, h: 0, x0: 3, xd: 6, z0: 29, zd: -18 },     // locked out overhead, pulled straight down in front of the facemask
@@ -1378,8 +1382,9 @@ const COVER = { deepCushion: 3, attachGap: 0.28, zoneBlend: 0.95, manLead: 0.7, 
 // pre-snap: a receiver counts as covered if a defender is within lateral yards of him and no deeper than depth
 // yards off the ball; otherwise one rotates over him, shade yards inside
 const ROTATE = { lateral: 4.5, depth: 9, shade: 1 };
-// a deep safety splitting two verticals sits cushion yards deeper than the deeper of the two
-const SAFETY_SPLIT = { cushion: 4 };
+// a deep safety splitting two verticals sits cushion yards deeper than the deeper of the two. He splits only two he can reach either of from the middle:
+// half their gap <= his zone speed x reachT s (a deep ball's hang time after his break) + depthK yd per yd he sits deeper than them; wider = he sits over the nearer one
+const SAFETY_SPLIT = { cushion: 4, reachT: 1.0, depthK: 0.5 };
 // deep safety vs an over route: with no vertical past vertX yds in his area, he drives on a crosser between
 // minX and maxX yds downfield (cross = share of its speed going sideways) heading within reach x his zone radius
 // of his spot; lead = s he aims ahead of it, gap = YD he stays over the top of it
@@ -1622,8 +1627,8 @@ const REF = {
     inS: 0.6, push: 1.12, pushW: 0.6, follow: 4, outS: 0.35, skipS: 0.2, fadeA: 0.85, fadeIn: 0.25,   // ease-in s from the tape's camera, extra push at the foul (+- pushW s), flag-to-flag camera follow rate, out-transition s (skip), fade to dark + fade back in
     note: { w: 260, h: 64, y: 8, tilt: -0.035, paper: '#fff27a', band: '#f2df55', ink: '#3a2a00', sub: '#5a4a10', font: 24, subFont: 15, pop: 0.25 } },   // the PENALTY REPLAY sticky note (baked once a clip)   // penalty clip (pclipStart, 05): s the tape runs on past each flag (it starts REF.flagCam.lead s before it)
   rev: { still: 1.1, stamp: 1.8,   // s: the still frame when replays are off; the stamp
-    wait: 0.6, slate: 1.8, look: 0.9, slowK: 0.35, rockSpan: 0.45, rockK: 0.5, rockN: 1, hold: 0.25, push: 2.2, base: 1.15, zoomE: 2.2, border: 6,
-    pre: 0.9, near: 4, max: 6.5, tk: 1.6 },   // the tape starts `pre` s before the ball first came within `near` YL of the line (searched back from the end), the whole tape capped at `max` s; tk = yd a defender must be from the ball for a spot to be "a tackle there"   // s after the whistle it may start; slate s; the last `look` s of the tape played x slowK, then rockN rocks over rockSpan s at rockK x, held `hold` s at each end; zoom x push while looking (base before), eased zoomE /s; border px
+    slate: 1.8, look: 0.9, slowK: 0.35, rockSpan: 0.45, rockK: 0.5, rockN: 1, hold: 0.25, push: 2.2, base: 1.15, zoomE: 2.2, border: 6,
+    pre: 0.9, near: 4, max: 6.5, tk: 1.6 },   // the tape starts `pre` s before the ball first came within `near` YL of the line (searched back from the end), the whole tape capped at `max` s; tk = yd a defender must be from the ball for a spot to be "a tackle there"   // slate s; the last `look` s of the tape played x slowK, then rockN rocks over rockSpan s at rockK x, held `hold` s at each end; zoom x push while looking (base before), eased zoomE /s; border px
   pphold: { grab: 0.024, slow: 0.45, flag: 0.25, yds: 10 },   // (flag unused, the call is REF.call)   // (flag 0.5 -> 0.25, opi 0.25 -> 0.12, dpi 0.35 -> 0.33, false start 0.012 -> 0.007, offside 0.008 -> 0.01: offense and defense fouls about as likely per play)   // pass pro: a beaten blocker grabs (x 1.4 - his blocking 0-1), the rusher slowed like a run grab; flag odds on a grab; yards
   dpi: { r: 0.8, early: 0.3, v: 1.2, odds: 0.24, watch: 0.4 },   // contact = a defender within r yd of the target, closing at v yd/s+, with more than `early` s before the ball gets there; flag odds (x watch when he is looking at the ball)
   opi: { r: 0.9, window: 0.35, v: 1.6, odds: 0.16, yds: 10 },     // the target closing on a defender within r yd in the last `window` s; flag odds; yards (replay the down)
@@ -1738,7 +1743,7 @@ const ANN_SIT = { lateS: 120, lastS: 10, short: 2, long: 7, blow: 21, comeback: 
 // (ANN.showY = the halftime / pregame cards: the booth's card top, canvas px)
 const ANN_REF = { near: 1.5, goodOdds: 0.35, flagOdds: 0.5, doubt: { d: 0.25, penDpi: 0.45, penOpi: 0.45, penRough: 0.4, penHold: 0.3 }, many: 4 };   // a close correct spot within near YL gets a good-spot line at goodOdds; flag colour odds and doubt share per foul; halftime "lots of flags"
 const ANN = { sackQuick: 1.8, sackRush: 6, sackLong: 3.6,   // sack calls: s after the snap / rushers for the blitz lines, s (4 rushers or fewer) for the coverage-sack lines
-  nameOdds: 0.5, colSpd: 4, raceYd: 15, raceGap: 3, lastYd: 10, bannerY: 82,   // nameOdds = share of lines that use the man's name; colSpd = yd/s two defenders close at to be a collision; raceYd / lastYd = yd past the line for a footrace / last-man call, raceGap = yd a chaser trails within; bannerY = px under the top bar the box drops to while a banner is up
+  nameOdds: 0.5, colSpd: 4, raceYd: 15, raceGap: 3, lastYd: 10, bannerY: 82, slideY: 4, lgSay: 2,   /* lgSay = games of the AROUND THE LEAGUE card the booth reads out */   /* slideY = 1/s the corner box eases to a new height when a banner / the replay badge moves it (and back up) */   // nameOdds = share of lines that use the man's name; colSpd = yd/s two defenders close at to be a collision; raceYd / lastYd = yd past the line for a footrace / last-man call, raceGap = yd a chaser trails within; bannerY = px under the top bar the box drops to while a banner is up
   sit: ANN_SIT, ref: ANN_REF, showY: 610, cps: 19, gap: 0.8, hold: 2.8, fade: 0.45, holdMax: 4.2, maxQ: 2, cutPri: 5, recent: 24, minLines: 12, slide: 0.32, pop: 0.22,   // (cps = letters a second; cutPri = a line still being written is only cut by a call this big (ANN.crazy level), smaller ones queue behind it or drop)
   colorOdds: { 0: 0.15, 1: 0.3, 2: 0.55, 3: 0.75 }, crazy: 5, longTd: 50, deepYd: 25,
   pad: 8, midPad: 10, pvpGap: 10, touchY: 34, card: 64, face: 21, size: 17, bigSize: 22, maxW: 300, shake: 1.6,   // (midPad: top-middle spot under the scoreboard while the key tips are up)

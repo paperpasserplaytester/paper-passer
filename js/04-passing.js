@@ -14,7 +14,8 @@ function lineCheck() {
   const tp = thrower();
   if (!tp || !pastLine(tp)) return;
   if (tp === qb && state === 'pocket') { state = 'run'; runner = qb; runStart = clock; qb.speed = Math.hypot(qb.vx, qb.vy); msg = 'QB run!  -  ' + RUN_HELP.replace('dive', 'slide'); }
-  else if (!(state === 'run' && runner === tp && tp.hasBall)) return;
+  else if (!(state === 'run' && runner === tp && (tp.hasBall || tp === qb))) return;
+  if (tp === qb) qb.hasBall = true;   // (past the line the QB is a ball carrier like any other: holder, tuck, moves and the tape all read hasBall)
   lineOver = true; aim = null; throwQueued = false; throwQueuedAim = null;
 }
 const qbPastLine = () => thrower() === qb && (lineOver || pastLine(qb));   // (14d: past the line of scrimmage the QB is a runner: no aim, no throw, touch and mouse alike)
@@ -126,7 +127,7 @@ function throwBall() {
     qb.speed = Math.hypot(qb.vx, qb.vy);
     msg = 'QB tucks it!  -  ' + RUN_HELP.replace('dive', 'slide');
     return;
-  }
+  } else if (oo && oo.bare) { msg = 'Nobody out there. Tuck it or run.'; return; }   // (a Career QB's scramble rep: nobody to throw to, a forward release throws nothing)
   thrownPlay = { depth: Math.max(0, (t.x - los) / YL) };   // (for your tendencies)
   playPass = { q: P.src, ay: thrownPlay.depth };   // (for the player stats)
   throwHeat = pressure();   // (a throwaway under pressure gets a SMART THROWAWAY callout)
@@ -525,7 +526,7 @@ function touchdown() {
   const scorer = allPlayers().find(p => p.hasBall && p.team === 'off') || (qbCarry ? runner || qb : null);
   // under the banner: who scored (named players only: a nameless backup gets no line)
   showBanner(twoPt ? 'SCORED!' : 'TOUCHDOWN!', '#ffd94a', '#4a3500', scorer ? who(scorer) + (twoPt ? '' : `  -  ${tdYds} YD${tdYds === 1 ? '' : 'S'}`) : null);
-  if (crowdTd('you')) sndLater(() => crowdCheer(1, 'you', false, true, true), CROWD_REACT.under); else crowdCheer(1, 'you', false, true, true);   // (the home crowd's roar starts on the line, the cheer under it just after)
+  if (!crowdTdRide('you')) { if (crowdTd('you')) sndLater(() => crowdCheer(1, 'you', false, true, true), CROWD_REACT.under); else crowdCheer(1, 'you', false, true, true); }   // (the home crowd's roar starts on the line, the cheer under it just after; a touchdown the play already rode to: crowdTdRide)   // (the home crowd's roar starts on the line, the cheer under it just after)
   if (MATCH.home !== 'you') oohSfx(0.6);   // (a road touchdown: the home crowd's let-down)
   if (pcrOn()) pcrTdNote(scorer, passTd, twoPt);   // (CAREER stickers of a score: before its celebration is picked)
   if (scorer) {
@@ -888,7 +889,6 @@ function catchReach(p) {
 }
 // --- bobbles
 // rolled inside the catch: the ball is in his hands but not his (ball.bob, p.bob) until bobTick secures it; catchBall (yards, stats, crowd, celebrations) waits for control
-const bobLift = (size, e) => { const P = BOBBLE.pop, n = 1 + (size >= BOBBLE.pops[0]) + (size >= BOBBLE.pops[1]); return e < P.up ? Math.abs(Math.sin(Math.PI * n * e / P.up)) * (P.h + P.hK * size) : 0; };   // (sprite units over his gloves: one pop, a second / third only on the big ones)
 function bobRoll(text, kind, onHim, one, nearest) {   // true = a bobble started (catchBall runs at control)
   if (!oxLive() || !tgt || tgt.team !== 'off') return false;
   const B = BOBBLE, Z = B.size, ctc = rm(tgt, 'ctc', 'catch'), open = nearest > OPEN_RANGE, dive = tgt.action === 'dive' || /dive/i.test(kind), wet = typeof wxP === 'function' ? wxP() : 0;
@@ -897,21 +897,46 @@ function bobRoll(text, kind, onHim, one, nearest) {   // true = a bobble started
   if (Math.random() >= odds) return false;
   const size = Math.max(0, Math.min(1, Z.base + Z.spread * (Math.random() * 2 - 1) + (onHim ? Z.cont : 0) + (hit ? Z.hit : 0) + (one ? Z.one : 0) + (dive ? Z.dive : 0) + Z.wet * wet - (open ? Z.open : 0) - Z.ctc * (ctc - 1)));
   const dur = B.dur[0] + (B.dur[1] - B.dur[0]) * size;
-  ball.bob = { p: tgt, t: 0, dur, size, text, kind, hit: false, ripT: false, rip: false, rxD: undefined, rxT: 0 };
+  ball.bob = { p: tgt, t: 0, dur, size, text, kind, hit: false, ripT: false, rip: false, rxD: undefined, rxT: 0, n: 1 + (size >= B.pops[0]) + (size >= B.pops[1]), k: 0, air: false, vx: 0, vy: 0, vz: 0, v0: Math.hypot(tgt.vx || 0, tgt.vy || 0) };
   tgt.bob = { t: clock, dur, size };
   tgt.catchFx = { style: size < 0.35 ? 'bobClutch' : size < 0.7 ? 'bobble' : 'bobJuggle', t: clock, dur, size };
-  ball.inAir = false; ball.live = true; ball.loose = false; catchReach(tgt); bobPlace(ball.bob);
+  ball.inAir = false; ball.live = true; ball.loose = false; catchReach(tgt);
+  const B0 = ball.bob, H = bobHand(B0, 0); ball.x = H.x; ball.y = H.y; ball.z = H.z; bobPop(B0, H);
   return true;
 }
-function bobPlace(B) {   // the ball over his gloves: a function of size + time only (replays / the online guest see the same pops)
-  const p = B.p, P = BOBBLE.pop, e = Math.min(1, B.t / B.dur), dn = smooth01((e - P.up) / (1 - P.up));
-  ball.tucked = false; ball.rot = B.t * 9;
-  if ((p.action === 'dive' || p.action === 'down' || p.action === 'slide') && p.act) {   // laid out: the pops are off the gloves out at the dive's drawn hands, down at the turf (never his standing height)
-    const h = p.action === 'dive' ? diveHands(p, figReach(p, P.reach * S)) : { x: p.x + Math.cos(p.act.angle || 0) * figReach(p, 14 * S), y: p.y + Math.sin(p.act.angle || 0) * figReach(p, 14 * S) };
-    ball.x = h.x; ball.y = h.y; ball.z = (p.z || 0) + figZ(p, (P.zDive + P.diveK * bobLift(B.size, e)) * S); return;
+// his gloves during a bobble (world): out in front at the chest, raised over his helmet in a leap, out at a dive's hands / down at the turf laid out; dn = pulled in as it is secured
+const BOB_H = { x: 0, y: 0, z: 0, lay: false };
+function bobHand(B, dn) {
+  const p = B.p, P = BOBBLE.pop;
+  BOB_H.lay = (p.action === 'dive' || p.action === 'down' || p.action === 'slide') && !!p.act;
+  if (BOB_H.lay) {
+    if (p.action === 'dive') { const h = diveHands(p, figReach(p, P.reach * S)); BOB_H.x = h.x; BOB_H.y = h.y; }
+    else { BOB_H.x = p.x + Math.cos(p.act.angle || 0) * figReach(p, 14 * S); BOB_H.y = p.y + Math.sin(p.act.angle || 0) * figReach(p, 14 * S); }
+    BOB_H.z = (p.z || 0) + figZ(p, P.zDive * S); return BOB_H;
   }
-  const up = p.action === 'jump' ? P.zJump * (1 - dn) : 0;   // (a leap: off the hands raised over his helmet, pulled down to his chest as it is secured)
-  ball.x = p.x + figX(p, (P.x0 + P.xK * B.size * Math.sin(Math.PI * Math.min(1, e / P.up)) - 4 * dn) * S) * p.face; ball.y = p.y; ball.z = (p.z || 0) + figZ(p, (P.z0 + up + bobLift(B.size, e) - 3 * dn) * S);
+  const up = p.action === 'jump' ? P.zJump * (1 - dn) : 0;
+  BOB_H.x = p.x + figX(p, (P.x0 - 4 * dn) * S) * p.face; BOB_H.y = p.y; BOB_H.z = (p.z || 0) + figZ(p, (P.z0 + up - 3 * dn) * S);
+  return BOB_H;
+}
+// a pop off his gloves: straight up to its height under gravity, carried along so it comes down where his hands will be when it lands
+function bobPop(B, H) {
+  const p = B.p, P = BOBBLE.pop, g = AIR.g, h = figZ(p, (P.h + P.hK * B.size) * S) * (H.lay ? P.diveK : 1) * Math.pow(P.decay, B.k);
+  const vz = Math.sqrt(2 * g * Math.max(S, h)), T = 2 * vz / g;
+  B.n--; B.k++; B.air = true; B.vz = vz;
+  B.vx = (p.vx || 0) + (H.x - ball.x) / T; B.vy = (p.vy || 0) + (H.y - ball.y) / T;
+}
+// a bobble's ball, every step: in the air it flies on its own (momentum + gravity); back down to his gloves it pops again while pops are left
+// (only early in the bobble), else it is in his hands and pulled in. ball.x / y / z are taped and sent online: replays and the guest see the same pops
+function bobPlace(B, dt) {
+  const P = BOBBLE.pop, e = Math.min(1, B.t / B.dur), dn = smooth01((e - P.up) / (1 - P.up)), H = bobHand(B, dn);
+  ball.tucked = false; ball.rot = B.t * 9;
+  if (B.air) {
+    ball.x += B.vx * dt; ball.y += B.vy * dt; B.vz -= AIR.g * dt; ball.z += B.vz * dt;
+    if (B.vz > 0 || ball.z > H.z) return;
+    if (B.n > 0 && e < P.up) { ball.z = H.z; bobPop(B, H); return; }
+    B.air = false;
+  }
+  ball.x = H.x; ball.y = H.y; ball.z = H.z;
 }
 function bobEnd(B) { ball.bob = null; B.p.bob = null; }
 function bobLost(B, text, by) {   // it gets away: off his hands and onto the turf (away from the man who knocked it, else ahead of him), and he stumbles after it
@@ -943,7 +968,7 @@ function bobReact(B) {   // the nearest defender in reach reads the bobble and p
 }
 function bobSecure(B) { bobEnd(B); B.p.bobOk = runPid; B.p.bobSec = clock + BOBBLE.secWin; catchBall(B.text, B.kind); }
 function bobTick(dt) {   // every step of a bobble (updateFlight): a hit jars it loose, the rare rip, then the drop roll at the end
-  const B = ball.bob, p = B.p, Z = BOBBLE; B.t += dt; bobPlace(B);
+  const B = ball.bob, p = B.p, Z = BOBBLE; B.t += dt; bobPlace(B, dt);
   const e = B.t / B.dur;
   if (!B.hit) for (let i = 0; i < back7.length + dl.length; i++) {
     const d = i < back7.length ? back7[i] : dl[i - back7.length], dd = dist(d, p);
@@ -953,7 +978,7 @@ function bobTick(dt) {   // every step of a bobble (updateFlight): a hit jars it
     if (e >= Z.lateAt && Math.random() < Z.liveK) { bobSecure(B); if (state === 'run' && runner === p && p.hasBall) fumble(p, true); return; }
     popup(p, 'JARRED LOOSE', '#ff6b6b'); return bobLost(B, 'Jarred loose!', d);
   }
-  if (!B.ripT && B.size >= Z.ripSize && e >= Z.ripAt[0] && e <= Z.ripAt[1] && bobLift(B.size, e) > Z.pop.h) {   // (once, at the top of a pop)
+  if (!B.ripT && B.size >= Z.ripSize && e >= Z.ripAt[0] && e <= Z.ripAt[1] && B.air && B.vz <= 0) {   // (once, at the top of a pop)
     B.ripT = true;
     for (let i = 0; i < back7.length; i++) {
       const d = back7[i];
@@ -967,7 +992,7 @@ function bobTick(dt) {   // every step of a bobble (updateFlight): a hit jars it
     }
   }
   if (!B.hit && bobReact(B)) return;
-  if (B.t < B.dur) return;
+  if (B.t < B.dur || B.air) return;   // (a pop still in the air comes down first)
   if (Math.random() < Z.drop * Math.pow(B.size, Z.dropPow) / Math.max(0.5, rm(p, 'ctc', 'catch'))) return bobLost(B, 'Bobbled!', null);
   bobSecure(B);
 }
@@ -1043,7 +1068,7 @@ function catchBall(text, kind = 'normal') {
     tgt.face = Math.sign(ripD.x - tgt.x) || tgt.face;
     tgt.catchFx = { style: 'mossRip', t: clock };
     tgt.claspUntil = clock + MOSS_RIP.hold + MOSS_RIP.dur + 0.2;
-    tgt.catchFrom = null;
+    tgt.catchFrom = null; tgt.cgT = null;   // (no glide: the rip's own path carries the ball, and his hands hold it from the first frame)
     popup(tgt, 'RIPPED AWAY!', '#ff9f1c');
     if (rec && !rec.replaying) rec.big = true;
     if (!ripD.action || ripD.action === 'jump') { ripD.ripLoss = clock; }
@@ -1580,11 +1605,11 @@ function tackleCarrier(c, d, trip) {
     if (Math.abs(dxc) > 0.15 * YD) { faceSet(d, dxc > 0 ? 1 : -1, 'square', c.x); if (d.act && d.act.face) d.act.face = d.face; }
   }
   reachBall(c, d && d.hitStick);
+  const big = d && (d.hitStick || (d.action === 'dive' && (d.tkStyle === 'hit' || d.tkStyle === 'fold')));   // (the tackle launched is the tackle drawn: a dive picked as a hit never turns into a wrap at contact)
+  tackleSfx(!!big, c);   // (the hit is heard on every path, a tackle over the goal line too)
   // the ball got over the plane before he was down: touchdown
   if (c.hasBall !== false && crossedGoal(c) && state !== 'done') return touchdown();
-  const big = d && (d.hitStick || (d.action === 'dive' && (d.tkStyle === 'hit' || d.tkStyle === 'fold')));   // (the tackle launched is the tackle drawn: a dive picked as a hit never turns into a wrap at contact)
   if (c.stiffLock) { c.stiffLock.d.stiffBy = null; c.stiffLock.d.engaged = false; c.stiffLock = null; }   // somebody else got him mid-stiff-arm
-  tackleSfx(!!big, c);
   if (big) popup(c, 'BOOM!', '#ff6b6b', undefined, true);   // (called the moment the hit lands, before the fumble / injury rolls; the SACK! banner goes up after it below)
   if (d && d.hitStick) c.crease = { t: clock, a: Math.random() * 2 - 1 };   // (looks only: a paper crease across his torso until the next play, see drawPlayer / DOODLE_PL)
   if (d) xfHit = d;
@@ -1689,7 +1714,7 @@ function downTick() {
 // knocked back and off his feet in the direction of the hit; the hitter flies through, no wrap
 function bigHitLaunch(c, d) {
   if (onTurfDive(c)) { c.vx = c.vy = 0; impacts.push({ x: c.x, y: c.y - 10 * S, t: 0 }); return; }
-  if (d.tkStyle === 'fold' && d.action === 'dive') {   // shoulder in the gut: folded over his back and flipped (same hit, its own look)
+  if (d.tkStyle === 'fold' && d.action === 'dive' && foldAlong(c, d)) {   // shoulder in the gut: folded over his back and flipped (same hit, its own look; a hit toward / away from the camera is the plain launch below)
     tkTackle(c, d, 'fold');
     impacts.push({ x: c.x, y: c.y - 10 * S, t: 0 });
     shakeKick = 16;
@@ -2482,8 +2507,7 @@ function updateAction(p, dt) {
   } else if (p.action === 'sit') {
     a.t += dt;                       // ankles broken / jammed / shoved down: down on his backside for a moment
     if (a.vx || a.vy) { const f = Math.min(1, a.t / (a.slideT || 0.35)); p.x += a.vx * dt * (1 - f); p.y += a.vy * dt * (1 - f); }   // (a drive pancake: shoved back onto his seat)
-    if (!a.gu) { a.gu = pickGetUp(p); a.upT = GETUP_ST[a.gu].dur * 0.55; a.dur += Math.max(0, a.upT - SIT_EASE.up); }   // (and he gets up with one of the get-up looks)
-    if (a.t >= a.dur) { p.vx = p.vy = p.svx = p.svy = 0; p.moving = false; p.action = null; }   // (back on his feet: no leftover momentum)
+    if (a.t >= a.dur) { p.vx = p.vy = p.svx = p.svy = 0; p.moving = false; getUp(p); }   // (then the real get-up from the seat he sat on, before he can play again: no leftover momentum)
   } else if (p.action === 'wrap') {
     a.t += dt;                       // riding the ball carrier down
     // (from where he made contact he slides onto his grip spot over a few frames, never a one-frame jump)

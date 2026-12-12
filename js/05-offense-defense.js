@@ -8,6 +8,8 @@ function runDrop(dt) {
   qb.x = los - from - (shotgun ? RUN_DROP.gun : Math.max(0, UC_OLD + RUN_DROP.depth - from)) * p;   // (under center: measured from the line, so it ends where it always did wherever he lines up)
   qb.face = 1; setVelocity(qb, px, py, dt);
 }
+// where the QB in the pocket comes to rest if he lets go of the stick now: his forward pocket speed run down at updateQB's own rate (a climb stops on it, not on where he is)
+function qbStopX() { const v = Math.max(0, qb.pvx || 0), a = QB_POCKET_ACCEL * Math.max(POCKET_MOVE.accelMin, Math.min(2.2, rm(qb, 'spd', 0.4))); return qb.x + v * v / (2 * a); }
 function updateQB(dt) {
   const px = qb.x, py = qb.y;
   if (state === 'drop') {
@@ -1085,11 +1087,17 @@ function updateReceiver(r, dt) {
   }
 
   if (r === tgt && state === 'flight' && (keys.ShiftLeft || keys.ShiftRight || keys.KeyA)) r.runCatch = true;   // Shift held as it's thrown counts too
-  const steerDir = arrowDir() || (r === tgt && state === 'flight' && pcrWrAny() && r.src === pcrMe() ? dirFrom(keys.KeyW, keys.KeyS, keys.KeyA, keys.KeyD) : null), step = r.speed * dt;   // (a Career receiver: the direction he holds keeps steering him with the ball in the air, as before the throw; a fresh press is still its catch move)
+  const steerDir = arrowDir() || (r === tgt && state === 'flight' && pcrWrAny() && r.src === pcrMe() ? pcrAirDir() : null), step = r.speed * dt;   // (a Career receiver: only the arrows / the phone's stick steer him with the ball in the air; W A S D pick its catch)
   const pf = r.face; let holdFace = false;   // (settled under the ball: tiny creeping steps must not flip which way he faces)
   const picker = back7.find(d => d.hasBall);
   if (r === tgt && state === 'flight' && steerDir) {
     r.x += steerDir.x * step; r.y += steerDir.y * step;
+  } else if (r === tgt && state === 'flight' && ball.bob && ball.bob.p === r) {
+    // bobbling it: he keeps running the way he was going, slowing as he fights it (never stopping dead under the ball in his own hands)
+    const hs = Math.hypot(r.vx || 0, r.vy || 0), R = BOBBLE.run;
+    r.speed = Math.max(R.keep * ball.bob.v0, Math.min(r.speed, hs) - R.dec * YD * dt);
+    if (hs > 0.2 * YD) { r.x += r.vx / hs * r.speed * dt; r.y += r.vy / hs * r.speed * dt; }
+    holdFace = true;
   } else if (r === tgt && state === 'loose') {
     // a bobble: he can't stop and turn on a dime, so he often has to lay out for it
     const l = looseLanding();
@@ -2108,6 +2116,29 @@ function rbEmpty(yP, R) {   // no free defender within RB_READ.empty yd of that 
   for (let i = 0; i < back7.length; i++) if (rbFree(back7[i]) && Math.hypot(back7[i].x - x, back7[i].y - y) < r) return false;
   return true;
 }
+// yd of room in the lane at yP (play-side frame) from the back to deep yd past the line: the nearest free defender across, or a blocked one standing in it
+function rbRoom(c, yP, R) {
+  const x1 = los + RB_READ.deep * YL; let r = 9 * YD;
+  for (let i = 0; i < dl.length + back7.length; i++) {
+    const d = i < dl.length ? dl[i] : back7[i - dl.length];
+    if (d.action === 'down' || d.x < c.x || d.x > x1) continue;
+    const lat = Math.abs(R.P(d) - yP);
+    if ((rbFree(d) || lat < 0.8 * YD) && lat < r) r = lat;
+  }
+  return r;
+}
+// the scheme read keys one man; awareness may blur a close call, never this one: a lane with a man in it gives way to a wide-open lane within reach
+function rbObvious(c, y, aim, gap, R) {
+  const G = RB_READ;
+  if (rbRoom(c, y, R) >= G.plug * YD) return y;
+  let best = y, bestD = Infinity;
+  for (let k = -G.reach; k <= G.reach; k++) {   // (the open lane nearest the one he read)
+    const yk = aim + k * gap;
+    if (Math.abs(yk - R.P(c)) > G.reach * gap || Math.abs(clampRouteY(MID + R.s * yk) - (MID + R.s * yk)) > 0.5 * YD) continue;
+    if (Math.abs(yk - y) < bestD && rbRoom(c, yk, R) >= G.empty * YD) { bestD = Math.abs(yk - y); best = yk; }
+  }
+  return best;
+}
 // share of his top speed before the read: the scheme's tempo, eased both ways; 1 once he has cut
 function rbReadK(c, dt) {
   if (!rbpLive() || c !== rb || rbp.play === 'pinPull' || rbp.rd === 'off') return 1;
@@ -2154,6 +2185,7 @@ function rbRead(c) {
   }
   if (z < G.wrongZ && ((runPid * 2654435761) >>> 0) % 1000 < 1000 * G.wrong * Math.min(1, G.wrongZ - z)) y = call === 'bang' ? aim - gap : aim;   // (a very poor back misreads now and then: hashed per play)
   if (y < aim - gap && !rbEmpty(y, R)) y = aim - gap;   // (one gap of cutback unless the lane is empty)
+  y = rbObvious(c, y, aim, gap, R);
   for (let k = 0; k < 2; k++) for (let i = 0; i < ols.length + R.tes.length; i++) {   // (never into a blocker's back: off his near hip, the side toward the aim)
     const b = i < ols.length ? ols[i] : R.tes[i - ols.length];
     if (b.engaged && b.x > c.x && b.x < los + 2 * YL && Math.abs(P(b) - y) < 0.9 * YD) y = P(b) + (y <= P(b) ? -1 : 1) * YD;
@@ -3523,7 +3555,7 @@ function updateLine(dt) {
       return sack(r);
     }
     // a free lineman close behind the line dives at a QB who is getting away
-    if (!r.engaged && dl.includes(r) && (state === 'drop' || state === 'pocket') && qb.x < los && !qb.action && clock >= (r.diveReady || 0)) {
+    if (!r.engaged && dl.includes(r) && (state === 'drop' || state === 'pocket') && qb.x < los && !qb.action && clock >= (r.diveReady || 0) && !pcrTutSure()) {   // (a Career rep that teaches a pocket move: the rusher comes in on his feet, into the move)
       const dq = dist(r, qb), mine = udCtl(r);   // (yours dives when you press F)
       // (no diving through the linemen: any blocker standing on the lane to the QB, short of the QB himself, stops the dive)
       const lane = () => [...ols, rb, ...recs].some(b => { if (b === qb || b.action === 'down') return false; const ax = qb.x - r.x, ay = qb.y - r.y, al = ax * ax + ay * ay || 1, u = ((b.x - r.x) * ax + (b.y - r.y) * ay) / al; if (u < 0.05 || u > 0.85) return false; return Math.hypot(r.x + ax * u - b.x, r.y + ay * u - b.y) < 1.1 * YD; });
@@ -4157,6 +4189,8 @@ function zdNearSettled(F, d, cover) {   // (the nearest settled man within SETTL
 const ZD_V2 = [null, null];
 function zdDeepAny(seen) { for (let p, _k6 = 0; _k6 < seen.length && ((p = seen[_k6]), true); _k6++) if (p.x > los + SAFETY_SHALLOW.threatX * YL && p.vx > SAFETY_SHALLOW.vert * WR_TOP) return true; return false; }
 function zdVertNear(seen, skip, vx, x0, Ly, w) { for (let o, _k7 = 0; _k7 < seen.length && ((o = seen[_k7]), true); _k7++) if (o !== skip && o.vx > vx && o.x > x0 && Math.abs(o.y - Ly) < w) return true; return false; }
+// a safety can split two verticals a / b: half their gap is what he covers sideways from the middle while a deep ball hangs (SAFETY_SPLIT), more the deeper he sits over them
+const ssReach = (d, a, b) => Math.abs(a.y - b.y) / 2 <= (d.zoneTop || d.top || WR_TOP) * SAFETY_SPLIT.reachT + Math.max(0, d.x - Math.max(a.x, b.x)) * SAFETY_SPLIT.depthK;
 function zoneDefendZone(d, dt) {
   const F = zdFrame();
 
@@ -4300,7 +4334,11 @@ function zoneDefendZone(d, dt) {
       if (!v0 || k < k0) { v1 = v0; k1 = k0; v0 = p; k0 = k; } else if (!v1 || k < k1) { v1 = p; k1 = k; }
     }
     const verts = ZD_V2; verts[0] = v0; verts[1] = v1;
-    if (v1 && (d.role === 'S' || Math.abs(verts[0].y - verts[1].y) < DEEP_HOLD.split * YD)) {   // (a corner / other deep man only splits two that are close together; else he takes the least covered, from the scoring above)
+    if (v1 && d.role === 'S' && !ssReach(d, v0, v1)) {   // too far apart to split: he sits over the nearer one
+      const n = Math.hypot(v0.x - d.x, v0.y - d.y) <= Math.hypot(v1.x - d.x, v1.y - d.y) ? v0 : v1;
+      d.eyes = 'qb';
+      tx = Math.max(Lx, n.x + SAFETY_SPLIT.cushion * YD); ty = n.y;
+    } else if (v1 && (d.role === 'S' || Math.abs(verts[0].y - verts[1].y) < DEEP_HOLD.split * YD)) {   // (a safety splits two he can reach either of; a corner / other deep man only two close together, else he takes the least covered, from the scoring above)
       d.eyes = 'qb';
       tx = Math.max(Lx, Math.max(verts[0].x, verts[1].x) + SAFETY_SPLIT.cushion * YD);
       ty = (verts[0].y + verts[1].y) / 2;
@@ -4850,7 +4888,7 @@ function getUp(p) {
   const gl = tk ? null : guLookPick(p, p.action);
   const g0 = getUpFrom(p);   // (the pose he's lying in right now, as last drawn: the rise starts from exactly there)
   const lenK = state === 'done' ? 1 + GETUP_WAIT.len * guHitK(p) : 1;   // (after the whistle: a big hit = a long, heavy rise; live-play get-ups unchanged)
-  p.act = { t: 0, dur: (tk ? TK_GETUP : GETUP_ST[gu].dur) * lenK, angle: p.act.angle ?? 0, from: p.action, tkR, gu, g0, gl };
+  p.act = { t: 0, dur: (tk ? TK_GETUP : GETUP_ST[gu].dur) * lenK, angle: p.act.angle ?? 0, from: p.action, tkR, gu, g0, gl, ro: p.action === 'down' && !!p.act.reachOut };   // (ro: out of a ball reach: looks only, the ball arm comes back in from it)
   if (GETUP_LOOK.log) { const L = window.GU_LOG || (window.GU_LOG = []); if (L.length < 2000) L.push('[GETUP] ' + p.num + ' ' + p.act.from + ' g0? ' + (g0 ? 1 : 0) + ' ' + gu + ' ' + gl + (tk ? ' tk' : '')); }
   p.action = 'getup'; p.downMiss = false;
   p.tackling = false; p.hitStick = false; p.z = 0;

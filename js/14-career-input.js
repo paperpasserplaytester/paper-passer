@@ -459,7 +459,7 @@ function ftFirstOpp() {   // (A11: a ROOKIE's first game is never against a very
   if (fit(opp)) return;
   let best = null, bg = null; for (const x of wk) { if (x === g) continue; for (const k of [x.h, x.a]) if (k !== me && (!best || score(k) < score(best))) { best = k; bg = x; } }
   if (!best || score(best) >= score(opp)) return;
-  if (g.h === opp) g.h = best; else g.a = best; if (bg.h === best) bg.h = opp; else bg.a = opp;
+  if (g.h === opp) g.h = best; else g.a = best; if (bg.h === best) bg.h = opp; else bg.a = opp; seasonMatch();   // (MATCH held the old opponent: seasonSkipTo set it before this swap)
   ftLog('first opponent ' + opp + ' (' + JSON.stringify(teamStars(opp)) + ') -> ' + best + ' (' + JSON.stringify(teamStars(best)) + ')' + (fit(best) ? '' : ' (closest fit)'));
 }
 const FT_ROOKIE_KEYS = ['offTut', 'draftTut', 'koTip', 'replayTip', 'wsTours'];   // (A17: the account-wide "seen" flags a ROOKIE franchise starts fresh on, kept per franchise in career.seen)
@@ -2749,6 +2749,7 @@ window.addEventListener('pointerup', () => { if (barDrag) barDragEnd(); qtrDrag 
 const doneClickOk = () => playSettled() && !(bannerUp() && rec && rec.frames.length && !rec.played && replayWanted());
 function doneClick() {
   if (state !== 'done' || !doneClickOk()) return;
+  if (revGo()) return;   // (a booth review on this play: it plays in place of the replay)
   if (rec && rec.frames.length && !rec.played && !game.fastRunoff && replayWanted()) { startReplay(); rec.fromClick = true; } else proceed();
 }
 // a press in the backfield before the snap: dragging BACKFIELD_DRAG px from it snaps the ball and starts the aim there
@@ -3556,7 +3557,7 @@ function frame(now, bg) {   // bg: stepped by the background ticker (a hidden on
   }
   lastPage = page;
   if (btnSndQ && PERF_NOW() - btnSndQ.at >= btnSndQ.wait) btnSndPlay(1);   // (no page change: full level; a finger's click lands TAP_DEFER later, so it waits a little)
-  { const lv = liteLevel(), big = results && (results.screen === 'roster' || results.screen === 'tradeb'), hi = results ? (big || (!lv && (!TUI.on || gfxHi())) ? 2 : 0) : !lv && (!TUI.on || gfxHi()) ? 1 : 0;   // (every menu takes the roster's scale on laptops and on phones in QUALITY, so the canvas keeps one size from screen to screen; DEBUG MENU RES: OLD = only the roster / offer builder)
+  { const lv = liteLevel(), big = results && (results.screen === 'roster' || results.screen === 'tradeb'), hi = results ? (big || (!lv && (!TUI.on || gfxHi())) ? 2 : 0) : rkGameHi(lv);   // (every menu takes the roster's scale on laptops and on phones in QUALITY, so the canvas keeps one size from screen to screen; DEBUG MENU RES: OLD = only the roster / offer builder)
   const dn = dynResOn() ? 1 : TUI.on && coldOn() && gfxMode() === 'AUTO' ? 2 : 0; if (hi !== RK_HI || lv !== liteLvl || dn !== dynRes.on) { const ft = PERF_NOW(); RK_HI = hi; liteLvl = lv; dynRes.on = dn; fitScreen(); if (SETTINGS.perfHud) perfMark('fit', ft); } }   // (the roster / offer builder render at full screen resolution; after the page-change snapshot above: a resize clears the canvas, so doing it first crumpled a blank / wrong page)
   { const r = Math.min(100, Math.max(1, now - rafLast)); rafDt += (r - rafDt) * 0.1; rafLo = r < rafLo ? r : rafLo + (r - rafLo) * DYN_RES.floorUp; } rafLast = now;   // (rafLo: the shortest recent rAF interval, fast down / slow up = the display's real refresh)
   if (TUI.on) dynResTick(Math.min(0.1, rafDt / 1000));   // (before the paint, so a resize it makes is painted over in this same frame)
@@ -3628,7 +3629,7 @@ function fieldWarmAlt(gk) {
 }
 function gameWarm() {
   if (!WARM.on || settingsOpen || (crumple && !HT) || PHOTO_SHOOT || CO || ONL.on) return;   // (under the pregame show the crumple doesn't hold it: the show's own card building already runs there, and the world must be loading from the show's first frame)
-  const lv = liteOn() ? 1 : 0, gk = rkFor(!lv && (!TUI.on || gfxHi()) ? 1 : 0, DYN_RES.on && TUI.on && gfxMode() === 'AUTO' && !lv ? 1 : 0, lv);   // (the coming game's canvas scale: frame()'s hi / dn rules and liteLevel() as they will read once results is closed)
+  const lv = liteOn() ? 1 : 0, gk = rkFor(rkGameHi(lv), DYN_RES.on && TUI.on && gfxMode() === 'AUTO' && !lv ? 1 : 0, lv);   // (the coming game's canvas scale: frame()'s hi / dn rules and liteLevel() as they will read once results is closed)
   const mir = mirrorFor(), sig = [homeKey(), benchKit(), crowdK(), crowdLit(), mir, gk, TUI.on].join('/');   // (mirrorFor = the direction draw() will use: the pregame show runs after the kickoff's sides are set, so a flipped field is rebuilt under it)
   if (!warmSt || warmSt.sig !== sig) warmSt = { sig, step: crowdStale() || !fieldImg || fieldImg.hk !== homeKey() || fieldImg.mir !== mir ? 0 : WARM_N, gk };
   const S = warmSt; if (S.step >= WARM_N) return;
@@ -4215,6 +4216,7 @@ let rotNow = false, rotVotes = 0, rotInit = false, fitRK = 0;
 // the canvas scale for a page kind (hi 0 menu / 1 game / 2 roster, dn = dynRes.on, lv = liteLevel()), read by fitScreen and by gameWarm (the coming game's scale)
 const devK = () => (window.devicePixelRatio || 1) * Math.max(1, layRect(canvas).width) / (W + 2 * PAD);   // (canvas px per game px the screen itself shows)
 const dynResStart = () => Math.max(DYN_RES.min, Math.min(DYN_RES.max, DYN_RES.q ? GAME_RES.touchMax : DYN_RES.start, GAME_RES.touchMax, devK()));   // (AUTO = QUALITY's scale first (DYN_RES.q), stepped down only by the paint's own cost)   // (AUTO phones: the first dynamic scale)
+const rkGameHi = lv => lv || (TUI.on && !gfxHi()) ? 0 : typeof PCB_RUN !== 'undefined' && PCB_RUN ? 2 : 1;   // (a game's hi for rkFor: the combine's field events keep its pages' scale, the canvas never resizes between them)
 function rkFor(hi, dn, lv) {
   let k = TUI.on ? RENDER_K : 1;
   if (lv) k = Math.min(k, LITE.rk) * (lv > 1 ? LITE.slowRk : 1);   // (performance mode: a phone's canvas at 1x; frames still slow: fewer pixels on every device)
@@ -4336,7 +4338,7 @@ const overUiBtn = p => {
   const pad = 14, near = b => !!b && p.x >= b.x - pad && p.x <= b.x + b.w + pad && p.y >= b.y - pad && p.y <= b.y + b.h + pad;
   try { return UI_BTNS.some(near) || UI_BTNS_PREV.some(near) || (typeof NAMES_RECT !== 'undefined' && (near(NAMES_RECT) || near(STAR_RECT))) || overPauseButton(p) || near(tutSkipBtn) || near(tutResetBtn) || ((state === 'pre' || state === 'done') && (near(AUDIBLE_BTN) || near(TIMEOUT_BTN))) || (replayBtnShowing() && near(REPLAY_BTN)) || (patSwitch() && near(PAT_SWITCH_BTN)); } catch (err) { return false; }
 };
-const stickOn = name => STICK_SETS.includes(name) && !preKick() && !(tut && tut.passed) &&   // (the tutorial's "tap for the next play": any tap goes on, the stick is off)
+const stickOn = name => (STICK_SETS.includes(name) || (name === 'flight' && pcrAirStick())) && !preKick() && !(tut && tut.passed) &&   // (the tutorial's "tap for the next play": any tap goes on, the stick is off)
  !(name === 'kickoff' && kick && kick.userKo && kick.punt && kickoff && kickoff.phase === 'flight');
 // --- the stick (perf job): one state machine. idle = tpad._id null; down = a finger steers; suspended = tpad._sus (a set with no stick, a drive-direction
 // flip, a reset or a not-live layer: its keys are let go, the finger is kept). The suspended finger's next move, once a stick set is live, puts the pad back under
@@ -4616,7 +4618,8 @@ window.addEventListener('pointerup', e => {
   const who = s.set === 'flight' ? tgt : controlledPlayer() || runner;
   const along = MIRROR * Math.sign(dx) === Math.sign((who && who.vx) || (who && who.face) || 1);   // (the field is drawn mirrored)
   const toward = MIRROR * Math.sign(dx) > 0;   // (a swipe toward the end zone he's scoring on: the field is drawn mirrored)
-  if (s.set === 'flight') return tuiKey(vertical ? (up ? 'KeyW' : 'KeyS') : toward ? 'KeyA' : 'KeyD');   // (toward the end zone = catch and run, the other way = one hand)
+  if (s.set === 'flight') return tuiKey(vertical ? (up ? 'KeyW' : 'KeyS') : toward ? 'KeyA' : 'KeyD');
+  if (s.set === 'kickoff' && !vertical && toward && !s.multi && kickoff && kickoff.punt && kickoff.phase === 'flight') return tuiKey('KeyA');   // (a punt in the air: a swipe toward his end zone = A, let it go)   // (toward the end zone = catch and run, the other way = one hand)
   if (s.set === 'pocket') {   // the QB: two fingers down = stiff arm, up / down = juke, toward the line = step up
     if (vertical && s.multi) { if (!up) tuiKey('KeyQ', SWIPE_HOLD.stiff); return; }
     if (vertical) { const code = up ? 'KeyW' : 'KeyS'; tkey(code, true); tkey(code, false); tkey(code, true); setTimeout(() => tkey(code, false), TUI.tapMs); return; }
