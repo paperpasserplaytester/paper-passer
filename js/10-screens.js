@@ -313,9 +313,11 @@ function paperBg() {
 }
 const DESK_X = 410;   // px of desk built past each side of the 16:9 page (WIDE_MAX's extra width is at most 404)
 function deskBg() {
+  if (DESK_BG && DESK_BG.touch !== (TOUCH ? PAD : -1)) DESK_BG = null;
   if (!DESK_BG) {
     // (built DESK_X wider on each side, so a widened touch screen gets real desk, with the same vignette, out to its edges)
     const c = DESK_BG = document.createElement('canvas'); c.width = W + 2 * DESK_X; c.height = H;
+    c.touch = TOUCH ? PAD : -1;
     const g = c.getContext('2d'), r = seeded(3);
     g.translate(DESK_X, 0);
     g.fillStyle = '#b07a45'; g.fillRect(-DESK_X, 0, W + 2 * DESK_X, H);
@@ -331,7 +333,8 @@ function deskBg() {
     vg.addColorStop(0, 'rgba(0,0,0,0)'); vg.addColorStop(1, 'rgba(30,15,0,0.45)');
     g.fillStyle = vg; g.fillRect(-DESK_X, 0, W + 2 * DESK_X, H);
     // a pencil lying on the desk (bottom right) and an eraser (top left)
-    g.save(); g.translate(1060, 585); g.rotate(-0.22);   // (clear of the HIGHLIGHTS button)
+    g.save();   // (TOUCH: off the page, down the widened screen's right margin or along the bottom edge: never across a button or a row of text)
+    if (!TOUCH) { g.translate(1060, 585); g.rotate(-0.22); } else if (PAD >= 60) { g.translate(W + PAD / 2 + 12, 360); g.rotate(Math.PI / 2 + 0.05); } else { g.translate(1060, 706); g.rotate(-0.02); }
     g.fillStyle = 'rgba(0,0,0,0.25)'; g.fillRect(-196, 8, 380, 22);
     g.fillStyle = '#f2c230'; g.fillRect(-200, 0, 330, 24);
     g.fillStyle = '#d9a91c'; g.fillRect(-200, 16, 330, 8);
@@ -617,6 +620,39 @@ function uiTopAt(pt) {
   return null;
 }
 const uiBehind = () => UI_MODAL.was && !UI_MODAL.now;
+// --- finger targets (TOUCH): a live button whose short side is under UI_TEXT.finger units takes taps in a wider rect, the drawing stays where it is.
+// Padded once a paint from UI_BTNS (above any dim), never into a neighbour (two small ones split the gap) or off the screen; inBtn reads the pad by the rect's numbers.
+const UI_HIT = new Map(); let UI_HIT_SIG = 0;
+const uiHitKey = b => b.x + ',' + b.y + ',' + b.w + ',' + b.h;
+const uiHit = b => UI_HIT.get(uiHitKey(b)) || b;
+function uiHitPads() {
+  const L = UI_BTNS, lo = UI_MODAL.now ? UI_MODAL.idx : 0;
+  let sig = L.length + 1;
+  for (let i = lo; i < L.length; i++) { const b = L[i]; if (b) sig = (sig * 31 + b.x * 7 + b.y * 13 + b.w * 17 + b.h * 19) % 2147483647; }
+  if (sig === UI_HIT_SIG) return;   // (the same buttons as last paint: the live game frame makes nothing)
+  UI_HIT_SIG = sig; UI_HIT.clear();
+  const F = UI_TEXT.finger, R = L.slice(lo).filter(b => b && b.w > 0 && b.h > 0 && b.x > -5000);
+  const inside = (a, b) => a.x >= b.x - 2 && a.y >= b.y - 2 && a.x + a.w <= b.x + b.w + 2 && a.y + a.h <= b.y + b.h + 2;
+  const P = R.map(b => ({ x: b.x, y: b.y, w: b.w, h: b.h }));   // (the pads so far: a later button stops at an earlier one's)
+  for (let i = 0; i < R.length; i++) {
+    const b = R[i];
+    if (b.w >= F && b.h >= F) continue;
+    let l = Math.max(0, (F - b.w) / 2), r = l, t = Math.max(0, (F - b.h) / 2), d = t;
+    let rl = b.x + PAD, rr = W + PAD - b.x - b.w, rt = b.y, rd = H - b.y - b.h;   // (the room on each side)
+    for (let j = 0; j < R.length; j++) {
+      const n = R[j];
+      if (j === i || inside(b, n) || inside(n, b)) continue;
+      const q = P[j], gx = Math.max(q.x - b.x - b.w, b.x - q.x - q.w), gy = Math.max(q.y - b.y - b.h, b.y - q.y - q.h);
+      const share = j > i && Math.min(n.w, n.h) < F ? 0.5 : 1;
+      if (gx >= gy) { if (n.y >= b.y + b.h + F / 2 || n.y + n.h <= b.y - F / 2) continue; const g = Math.max(0, gx) * share; if (q.x + q.w / 2 > b.x + b.w / 2) rr = Math.min(rr, g); else rl = Math.min(rl, g); }
+      else { if (n.x >= b.x + b.w + F / 2 || n.x + n.w <= b.x - F / 2) continue; const g = Math.max(0, gy) * share; if (q.y + q.h / 2 > b.y + b.h / 2) rd = Math.min(rd, g); else rt = Math.min(rt, g); }
+    }
+    const fit = (a, z, ra, rz) => { const need = a + z, x = Math.min(a, ra), y = Math.min(z, rz); return [Math.min(ra, need - y), Math.min(rz, need - x)]; };   // (short on one side: the rest on the other)
+    [l, r] = fit(l, r, Math.max(0, rl), Math.max(0, rr)); [t, d] = fit(t, d, Math.max(0, rt), Math.max(0, rd));
+    const q = P[i]; q.x = b.x - l; q.y = b.y - t; q.w = b.w + l + r; q.h = b.h + t + d;
+    UI_HIT.set(uiHitKey(b), q);
+  }
+}
 // (the field and everything on it keeps its own colours, even where a menu draws it)
 const dmHeld = f => function () { dmHold++; try { return f.apply(this, arguments); } finally { dmHold--; } };
 // (only while dark mode is on: in light mode the plain functions are called directly. dmFrame swaps them through dmSwap when the mode changes)
@@ -727,7 +763,7 @@ const flickBusy = () => uiNow() - FLICK_AT < FLICK.hoverMs;
 // --- menu text fit: small menu text set larger on phones. uiText draws a line where the laptop drew it (same font, spot and size: no pixel moves there);
 // on TOUCH it starts at size x touchK (at least floorTouch when that is near) and fits the box (x, y = the laptop's anchor, read with ctx's textAlign / textBaseline;
 // w x h around it): up to `lines` lines, then a smaller size, never under the laptop's own (the scan lists any under floorTouch). Fits are cached per text + box. Never on the live game frame.
-const UI_TEXT = { wrapMin: 0.55, touchK: 1.5, floorTouch: 20, lineK: 1.15, max: 800, btnK: 1.35, btnPad: 46, btnMin: 0.6 };   // btnK = a menuBtn label's start on TOUCH (a long one wraps to two lines first); btnPad = px kept clear across (material buttons letter wider), never under btnMin x the width (arrow buttons)
+const UI_TEXT = { finger: 66, tip: 50, wrapMin: 0.55, touchK: 1.5, floorTouch: 20, lineK: 1.15, max: 800, btnK: 1.35, btnPad: 46, btnMin: 0.6 };   // btnK = a menuBtn label's start on TOUCH (a long one wraps to two lines first); btnPad = px kept clear across (material buttons letter wider), never under btnMin x the width (arrow buttons)
 const UI_FIT = new Map();
 let UI_TEXT_REC = null;   // (the overlap scan's list of drawn text boxes: null = nothing kept)
 function uiFit(txt, w, h, size, lines, k, font) {   // { s, ls }: the biggest size from size x k down that fits txt in w x h on <= lines lines
@@ -783,12 +819,14 @@ function uiWrap(txt, x, y, w, h, size, lines = 2, font = 'bold #px monospace') {
   for (let i = 0; i < n; i++) ctx.fillText(f.ls[i], x, bl === 'middle' ? y + (i - (n - 1) / 2) * lh : bl === 'top' || bl === 'hanging' ? y + i * lh : y - (n - 1 - i) * lh, w);
   if (UI_TEXT_REC) uiTextRec(f.ls, x, y, w, h, size, f.s, w);
 }
+const tpx = n => TOUCH ? Math.round(n * UI_TEXT.touchK) : n;   // (a size that is simply bigger on a phone: stamps and marks that have no box to fit)
 function uiTextRec(ls, x, y, w, h, size, s, mw) {   // (the scan only: the box and the drawn lines' extent, in game units like UI_BTNS)
   const a = ctx.textAlign, bl = ctx.textBaseline, n = ls.length;
   let tw = 0; for (let i = 0; i < n; i++) tw = Math.max(tw, ctx.measureText(ls[i]).width); if (mw) tw = Math.min(tw, mw);
-  const bx = a === 'center' ? x - w / 2 : a === 'right' || a === 'end' ? x - w : x, by = bl === 'middle' ? y - h / 2 : bl === 'top' || bl === 'hanging' ? y : y - h;
+  const bx = a === 'center' ? x - w / 2 : a === 'right' || a === 'end' ? x - w : x, by = bl === 'middle' ? y - h / 2 : bl === 'top' || bl === 'hanging' ? y : y - h + s * 0.25;   // (an alphabetic baseline: the box takes the descenders)
+  const T = DM_P.getTransform.call(ctx), k = RK || 1, dx = ctx.canvas === canvas ? T.e / k - PAD : 0, dy = ctx.canvas === canvas ? T.f / k : 0;   // (text drawn about a moved origin: the scan's boxes are in page units)
   const th = (n - 1) * s * UI_TEXT.lineK + s, tx = a === 'center' ? x - tw / 2 : a === 'right' || a === 'end' ? x - tw : x, ty = bl === 'middle' ? y - th / 2 : bl === 'top' || bl === 'hanging' ? y : y - th + s * 0.2;
-  UI_TEXT_REC.push({ txt: ls.join(' / '), box: { x: bx, y: by, w, h }, ink: { x: tx, y: ty, w: tw, h: th }, s, size, i: UI_BTNS.length });
+  UI_TEXT_REC.push({ txt: ls.join(' / '), box: { x: bx + dx, y: by + dy, w, h }, ink: { x: tx + dx, y: ty + dy, w: tw, h: th }, s, size, i: UI_BTNS.length });
 }
 // --- titles: big text (UI_TITLE.min px and up) goes through uiTitle(text, x, y, size, font, box), drawn with ctx's fill / align / baseline. Its free band
 // runs between the obstacles drawn before it this paint (UI_OBST: logos, the coin box, stamps, avatars; plus the live UI_BTNS) that sit in its line,
@@ -868,6 +906,8 @@ function menuBtn(b, label, bg, size = 24, face, on = true) {
     try { menuBtn(b, label, bg, size, face, on); } finally { ctx.restore(); b._okIn = false; }
     return;
   }
+  if (TOUCH && label === '?' && (b.w !== UI_TEXT.tip || b.h !== UI_TEXT.tip)) { b.x += (b.w - UI_TEXT.tip) / 2; b.y += (b.h - UI_TEXT.tip) / 2; b.w = b.h = UI_TEXT.tip; }   // (a phone: every "?" tip is one size)
+  if (TOUCH && label === '?') size = 30;
   if (b.wrap && label && !face) {   // (b.wrap = up to that many lines, then smaller: the label fits its button on laptop and touch)
     const f = uiWrapFit(label, b.w - (b.wrapPad || 16), b.h - 8, size, b.wrap, 6);
     label = f.ls.join('\n'); size = f.s;
@@ -1016,7 +1056,7 @@ const BTN_LABEL_MAT = {   // label (newlines read as spaces, ▸ and "(n)" dropp
   'SIM': BM('dice', 'dice'), 'SIM GAME': BM('dice', 'dice'), 'SIM OFFENSE': BM('dice', 'dice'), 'SIM DEFENSE': BM('dice', 'dice'), 'CPU DEFENSE': BM('dice', 'dice'),
   // category tier: the torn scrap + a job stripe (+ an icon where an obvious one exists)
   'SCRIMMAGE': BM('card', 'btnWhistle', 'go'), '1V1': BM('card', null, 'go'), 'CAREER': BM('idcard'), 'TUTORIAL': BM('card', null, 'go'),
-  'HIGHLIGHTS': BM('card', 'btnFilm', 'go'), 'GALLERY': BM('card', 'btnFilm', 'go'), 'PRACTICE': BM('playbook', 'btnCone'), 'FACILITIES': BM('blueprint'),
+  'HIGHLIGHTS': BM('card', 'btnFilm', 'go'), 'GALLERY': BM('card', 'btnFilm', 'go'), 'PRACTICE': BM('playbook', 'btnCone'), 'FACILITIES': BM('card', 'btnBars'),
   'FREE AGENTS': BM('classified'), 'HIRING BOARD': BM('flyer'), 'STAFF & HIRING': BM('flyer'), 'RECORDS': BM('card', null, 'go'), 'TROPHY ROOM': BM('card', 'trophy', 'go'),
   'GOALS': BM('checklist'), 'ALL-PRO TEAM': BM('card', null, 'go'), 'DEPTH CHART': BM('magnets'),
   'TEAM UPGRADES': BM('card', null, 'gold'), 'UPGRADE': BM('blueprint'), 'UPGRADE ALL': BM('card', null, 'gold'), 'MAKE OFFER': BM('contract', null, 'gold'),
@@ -1225,7 +1265,7 @@ Object.assign(DOODLE, {
   btnWhistle(ic) { const c = ic.c || '#9aa0a6'; ddShape([[-0.45, -0.25], [-0.95, -0.45], [-0.95, -0.05], [-0.45, 0.1]], c); ddShape(ddEll(0.15, 0.15, 0.62, 0.52, 14), c); ddLine(ddEll(0.15, 0.15, 0.2, 0.18, 8), ddInk(c), 0.08); ddLine(ddEll(0.6, -0.5, 0.17, 0.17, 8), ddInk(c), 0.08); },
   btnFilm(ic) { const c = ic.c || '#3a3f47'; ddShape([[-0.95, -0.6], [0.95, -0.6], [0.95, 0.6], [-0.95, 0.6]], c); for (let i = 0; i < 5; i++) { const x = -0.78 + i * 0.39; for (const y of [-0.48, 0.3]) ddShape([[x, y], [x + 0.18, y], [x + 0.18, y + 0.18], [x, y + 0.18]], '#ffffff'); } },
 });
-// --- v0.66 button materials: FACILITIES blueprint, PRACTICE playbook, home CONTINUE calendar, PLAY paper football, FREE AGENTS classified, HIRING flyer,
+// --- v0.66 button materials: PRACTICE playbook, home CONTINUE calendar, PLAY paper football, FREE AGENTS classified, HIRING flyer,
 // GOALS checklist, DEPTH CHART magnets, MAKE OFFER contract, CAREER school ID. Resting look baked (body / front, + state via K.state); hover / press only live.
 const bmLn = (x0, y0, x1, y1, col, w) => { ctx.strokeStyle = col; ctx.lineWidth = w; ctx.lineCap = 'round'; ctx.beginPath(); ctx.moveTo(x0, y0); ctx.lineTo(x1, y1); ctx.stroke(); };
 const bmPart = (pts, k) => {   // a polyline drawn up to share k of its length (a line drawing itself); returns the tip
@@ -1326,7 +1366,7 @@ Object.assign(BTN_KIND, {
         if (k > 0.85) { const a = Math.atan2(P[16][1] - P[14][1], P[16][0] - P[14][0]); ctx.fillStyle = 'rgba(47,95,168,0.85)'; ctx.beginPath(); ctx.moveTo(tip[0] + Math.cos(a) * 4, tip[1] + Math.sin(a) * 4); ctx.lineTo(tip[0] + Math.cos(a + 2.5) * 6, tip[1] + Math.sin(a + 2.5) * 6); ctx.lineTo(tip[0] + Math.cos(a - 2.5) * 6, tip[1] + Math.sin(a - 2.5) * 6); ctx.closePath(); ctx.fill(); } }
       if (ic) bmCone(ic.x, ic.y + ic.r * 0.8, ic.r, 1.35 * st.d);
     }, snd: v => sndRec('tap', v) },
-  calendar: { hero: true, paper: '#fffdf4', ink: '#2b2630', ly: 8, shape: (p, b) => p.rect(b.x, b.y, b.w, b.h), state: calState,
+  calendar: { hero: true, paper: '#fffdf4', ink: '#2b2630', get ly() { return TOUCH ? 12 : 8; }, shape: (p, b) => p.rect(b.x, b.y, b.w, b.h), state: calState,
     body(b, m, paper, ss) {
       const [wk, opp] = (ss || '|').split('|');
       if (opp && typeof drawLogo === 'function') drawLogo(opp, b.x + b.w - 28, b.y - 4, 34);   // (this week's opponent peeking from behind the page)
@@ -1715,10 +1755,10 @@ function coinBox(x, y, n, bg) {   // ONE box, top right on every screen that sho
   ctx.restore(); uiObst(x, y, 130, on ? 58 : 42);   // (a title clears it)
   if (on) {   // the tip under it: what a click brings up (the OTHER currency's icon)
     const tip = (TOUCH ? 'tap' : 'click') + ' for';
-    ctx.save(); ctx.font = 'bold 11px monospace'; ctx.textAlign = 'right'; ctx.textBaseline = 'middle'; ctx.fillStyle = RES.dim;
-    const tw = ctx.measureText(tip).width, cx = x + 65 + tw / 2 - 8;
-    ctx.fillText(tip, cx, y + 51);
-    if (xp) eraserIcon(cx + 13, y + 50, 5); else xpIcon(cx + 12, y + 50, 5.5);
+    ctx.save(); const k = TOUCH ? 1.7 : 1; ctx.font = `bold ${Math.round(11 * k)}px monospace`; ctx.textAlign = 'right'; ctx.textBaseline = 'middle'; ctx.fillStyle = RES.dim;   // (k: the tip and its icon on a phone)
+    const tw = ctx.measureText(tip).width, cx = x + 65 + tw / 2 - 8, ty = y + 51 + (k - 1) * 4;
+    ctx.fillText(tip, cx, ty);
+    if (xp) eraserIcon(cx + 13 * k, ty - 1, 5 * k); else xpIcon(cx + 12 * k, ty - 1, 5.5 * k);
     ctx.restore();
     UI_BTNS.push({ x, y, w: 130, h: 42 });
   }
@@ -1768,7 +1808,20 @@ let noTape = false;   // (the OFFENSE / DEFENSE star boxes have no tape)
 // A big side-on helmet for the matchup screen, centred on (x, y), radius r, facing right (left if flip):
 // the round shell in the team's helmet colour with its stripe over the top, the ear hole, a jaw pad,
 // the facemask cage, a shine and a dark outline. key = the team whose logo goes on the side (unmirrored).
+// A faded one (globalAlpha < 1: the matchup's neighbours, a playoff loser) is drawn whole into a cached sprite first, so its layers don't show through each other.
+const BIG_HELM = { spr: new Map(), max: 48 };   // the faded helmets' sprites by team / size / side / gear / kit / scale / dark mode (cleared when it grows past max)
 function drawBigHelmet(x, y, r, t, flip, key, z) {   // the menus' / cards' helmet: 07's helmet model, empty, side-on, the team's logo on the side panel (z = a helmet int: GEAR.zbits)
+  if (ctx.globalAlpha >= 1) { bigHelmDraw(x, y, r, t, flip, key, z); return; }
+  const m = DM_P.getTransform.call(ctx), id = `${key}|${r}|${flip ? 1 : 0}|${z | 0}|${t && t.shell}|${t && t.stripe}|${t && t.trim}|${sprK(Math.hypot(m.a, m.b))}|${dmOn ? 1 : 0}`;
+  let c = BIG_HELM.spr.get(id);
+  if (!c) {
+    if (BIG_HELM.spr.size >= BIG_HELM.max) BIG_HELM.spr.clear();
+    c = ctxBake(-1.6 * r, -1.3 * r, 3.2 * r, 2.65 * r, () => bigHelmDraw(0, 0, r, t, flip, key, z));
+    BIG_HELM.spr.set(id, c);
+  }
+  ctx.drawImage(c, x + c._x, y + c._y, c._w, c._h);
+}
+function bigHelmDraw(x, y, r, t, flip, key, z) {
   ctx.save(); ctx.translate(x, y); if (flip) ctx.scale(-1, 1);
   ctx.fillStyle = RES.shade; ctx.beginPath(); ctx.ellipse(0, r * 1.12, r * 1.05, r * 0.16, 0, 0, Math.PI * 2); ctx.fill();
   const k = r / 8.4; ctx.scale(k, k); ctx.translate(-1.2, -0.6);
@@ -1833,11 +1886,11 @@ function drawPotg(x, y, w, h) {
   ctx.fillStyle = '#d9e2f2'; ctx.fillRect(x + 18, y + 22, 104, h - 34);
   drawAvatar(P.face, x + 70, y + h - 12 - R * 0.98, R, { shirt: main, trim, num: P.p.num });
   ctx.restore(); ctx.strokeStyle = RES.line; ctx.lineWidth = 2; ctx.strokeRect(x + 18, y + 22, 104, h - 34);
-  ctx.textAlign = 'left'; ctx.fillStyle = mine ? RES.gold : RES.line; ctx.font = 'bold 26px monospace';
-  ctx.fillText(P.p.name, x + 140, y + 48, w - 160);
-  ctx.fillStyle = RES.dim; ctx.font = 'bold 16px monospace'; ctx.fillText(`${P.p.group}  ·  ${NFL[P.team].nick.toUpperCase()}`, x + 140, y + 74, w - 160);
-  ctx.fillStyle = RES.line; ctx.font = '18px monospace'; ctx.fillText(boxSummary(P.p, P.g), x + 140, y + 100, w - 160);
-  ctx.fillStyle = RES.gold; ctx.font = 'bold 18px monospace'; ctx.fillText(`"${potgHeadline(P.p, P.g)}"`, x + 140, y + 126, w - 160);
+  ctx.textAlign = 'left'; ctx.fillStyle = mine ? RES.gold : RES.line;
+  uiText(P.p.name, x + 140, y + 48, w - 160, 32, 26, 1, undefined, w - 160);
+  ctx.fillStyle = RES.dim; uiText(`${P.p.group}  ·  ${NFL[P.team].nick.toUpperCase()}`, x + 140, y + 75, w - 160, 26, 16, 1, undefined, w - 160);
+  ctx.fillStyle = RES.line; uiText(boxSummary(P.p, P.g), x + 140, y + 102, w - 160, 26, 18, 1, '#px monospace', w - 160);
+  ctx.fillStyle = RES.gold; uiText(`"${potgHeadline(P.p, P.g)}"`, x + 140, y + 129, w - 160, 28, 18, 1, undefined, w - 160);
 }
 function drawMomentum(x, y, w, h) {   // score margin (you minus them) over game time, pencil step line, a dot at every scoring play
   resPanel(x, y, w, h, [['MOMENTUM', 24]]);
@@ -1920,10 +1973,11 @@ function drawResultsNow() {
     });
   }
 
-  drawMomentum(L, U.graph.y, LW, U.graph.h);
+  if (pcrOn() && PCR_RES && PCR_RES.po) pcrRepCard(L, U.graph.y, LW, U.graph.h);   // (a Career playoff game: his report card)
+  else drawMomentum(L, U.graph.y, LW, U.graph.h);
 
   // season tiles (an exhibition doesn't count: a button to this game's player stats instead)
-  if (pcrOn() && PCR_RES) pcrResPanel(L, U.tiles.y, LW, U.tiles.h);   // (a Career: your COACH TRUST instead of the team's season)
+  if (pcrOn() && PCR_RES && !PCR_RES.po) pcrResPanel(L, U.tiles.y, LW, U.tiles.h);   // (a Career: your COACH TRUST instead of the team's season)
   else if (exhibition) {   // (a plain button: menuBtn's own hover / press easing; EX_STATS_BTN is the click test too)
     menuBtn(EX_STATS_BTN, 'PLAYER STATS ▸', RES.bright, 28);
   }
@@ -1973,7 +2027,7 @@ function drawResultsNow() {
   if (!exhibition) { menuBtn(RES_STATS_BTN, 'STATS', RES.bright, 22); menuBtn(RES_INJ_BTN, 'INJURIES', RES.bright, 20); }   // (this game's player stats; the injury report again)
   menuBtn(k, 'CONTINUE', RES.bg, 26);
   ctx.font = '16px monospace'; ctx.fillStyle = RES.dim; ctx.textAlign = 'center'; ctx.textBaseline = 'middle';
-  ctx.fillText('or press Space', k.x + k.w / 2, 694);
+  if (!TOUCH) ctx.fillText('or press Space', k.x + k.w / 2, 694);
   if (results.pay) drawPayOverlay();
 }
 
@@ -2031,7 +2085,7 @@ function drawPayOverlay() {
 function drawMenus() {
   ({ start: drawStart, franchise: drawCareer, qsetup: drawQs, result: drawResults, pgx: drawPgx, home: drawHome, matchup: drawMatchup, roster: drawRoster, staff: drawStaff, playoffs: drawPlayoffs,
      awards: drawAwards, pbowl: drawPbowl, resign: drawResign, draft: drawDraft, fa: drawFA, offers: drawOffers, trade: drawTrade, tradeb: drawTradeB, toffers: drawTOffers,
-     exhibition: () => drawMatchup(true), exstats: drawExStats, hof: drawHof, trophy: drawTrophyRoom, scrap: drawScrap, post: drawPost, pawards: drawPAwards, dboard: drawDBoard, book: drawBook, ach: drawAch, gallery: drawGallery, workshop: drawWorkshop, jobs: drawJobs, records: drawRecords, league: drawLeague, chof: drawCoachHof, practice: drawPractice, hire: drawHire, board: drawBoard, test: drawTest, onevone: drawOneVOne, oopick: drawOvPick, anims: drawAnims, coach: drawCoachEd, pcrnew: () => pcrNewDraw(), pcrdraft: () => pcrDraftDraw(), pcrhome: () => pcrHomeDraw(), pcrupg: () => pcrUpgDraw(), pcrcollege: () => pcrCollegeDraw(), pcrcombine: () => pcrCombineDraw(), pcrhof: () => pcrHofDraw(), pcrfilm: () => pcrFilmDraw(), pcrfo: () => pcrFoDraw(), online: drawOnline, onresult: drawOnResult, devedit: () => { if (devOn()) DEV.edDraw(); else results.screen = 'home'; } })[results.screen]();   // (devedit = the dev build's franchise editor, js/16-dev.js)
+     exhibition: () => drawMatchup(true), exstats: drawExStats, hof: drawHof, trophy: drawTrophyRoom, scrap: drawScrap, post: drawPost, pawards: drawPAwards, dboard: drawDBoard, book: drawBook, ach: drawAch, gallery: drawGallery, workshop: drawWorkshop, jobs: drawJobs, records: drawRecords, league: drawLeague, chof: drawCoachHof, practice: drawPractice, hire: drawHire, board: drawBoard, test: drawTest, onevone: drawOneVOne, oopick: drawOvPick, anims: drawAnims, coach: drawCoachEd, pcrnew: () => pcrNewDraw(), pcrdraft: () => pcrDraftDraw(), pcrhome: () => pcrHomeDraw(), pcrupg: () => pcrUpgDraw(), pcrcollege: () => pcrCollegeDraw(), pcrcombine: () => pcrCombineDraw(), pcrhof: () => pcrHofDraw(), pcrfilm: () => pcrFilmDraw(), pcrfo: () => pcrFoDraw(), fshop: () => fshopDraw(), online: drawOnline, onresult: drawOnResult, devedit: () => { if (devOn()) DEV.edDraw(); else results.screen = 'home'; } })[results.screen]();   // (devedit = the dev build's franchise editor, js/16-dev.js)
   if (teamPick) drawTeamPicker();
   drawTutPrompt();
   tourWatch(); drawTour();
@@ -2823,7 +2877,7 @@ function drawExStats() {
   const titleFace = b => {
     ctx.fillStyle = RES.line; ctx.font = 'bold 36px monospace'; ctx.textAlign = 'center'; ctx.textBaseline = 'middle';
     uiTitle(title, b.x + b.w / 2, b.y + 30, 36, undefined, { w: b.w - 150 });
-    ctx.fillStyle = RES.dim; uiText(`${NFL[G.h].nick.toUpperCase()} ${G.hs}  -  ${G.as} ${NFL[G.a].nick.toUpperCase()}${canPick ? '   (click for other games)' : ''}`, b.x + b.w / 2, b.y + 58, b.w - 150, 20, 13, 1, undefined, b.w - 150);   // (the EXHIBITION title keeps no paper button: see below)
+    ctx.fillStyle = RES.dim; uiText(`${NFL[G.h].nick.toUpperCase()} ${G.hs}  -  ${G.as} ${NFL[G.a].nick.toUpperCase()}${canPick ? '   (click for other games)' : ''}`, b.x + b.w / 2, b.y + 58, b.w - 150, TOUCH ? 28 : 20, TOUCH ? 14 : 13, 1, undefined, b.w - 150);   // (the EXHIBITION title keeps no paper button: see below)
     drawLogo(G.h, b.x + 40, b.y + b.h / 2, 46); drawLogo(G.a, b.x + b.w - 40, b.y + b.h / 2, 46);
   };
   if (GS.ex) titleFace(GS_TITLE); else menuBtn(GS_TITLE, '', RES.bright, 20, titleFace, canPick);   // (an exhibition's title has no paper button behind it)
@@ -2928,7 +2982,7 @@ function drawHome() {
   const sch = unlOn('sched');   // (the day-one home screen has no schedule, standings, Post or credits box: they open after game 1)
   homeBigK(sch);
   if (postOn() && sch && homeRev('sched')) postHomeBtn(HOME_POST);
-  if (sch && homeRev('sched') && !exhibition) menuBtn(HOME_CART, '', RES.bright, HOME_FS);   // the shop cart (nothing to buy yet)
+  if (sch && homeRev('sched') && !exhibition) menuBtn(HOME_CART, '', RES.bright, HOME_FS);   // the shop cart: the franchise shop (fshopOpen)
   if (devOn()) DEV.homeBtn();   // (dev build only: EDIT beside the cart)
   if (sch && homeRev('sched')) coinBox(HOME_COIN.x, HOME_COIN.y, LEAGUE.coins, RES.bright);
   homeYearBox();
@@ -3124,7 +3178,7 @@ function gearIcon(gb, col = '#ffffff') {
 const HOME_FS = 22;   // one font size for every home button
 const HOME_BTNS = [{ x: 20, y: 14, w: 76, h: 66 }, { x: 132, y: 620, w: 209, h: 80 }, { x: 359, y: 620, w: 209, h: 80 },
                    { x: 586, y: 620, w: 209, h: 80 }];
-const HOME_CART = { x: 216, y: 14, w: 96, h: 66, mat: BM('cart') };   // home screen: the shop cart, right of THE POST (press look and sound only for now)
+const HOME_CART = { x: 216, y: 14, w: 96, h: 66, mat: BM('cart') };   // home screen: the shop cart, right of THE POST (opens the franchise shop, 17)
 const HOME_PRAC = { x: 813, y: 620, w: 209, h: 80 };   // home screen: PRACTICE (beside FACILITIES; opens the practice load screen)
 const pracBtn = () => HOME_PRAC;   // (the row recentres, so PRACTICE keeps its own object)
 const HOME_ROW = { c: 586, w: 209, gap: 18, off: -9999 };   // the middle of the bottom row (between BACK and the green button): its centre, button width and gap
@@ -3693,7 +3747,7 @@ function drawRoster() {
     menuBtn(ROSTER_TABS.off, rosterView.side === 'off' ? 'OFFENSE' : 'DEFENSE', dcg ? CARD_GRAY : SEL, 26, undefined, !dcg);
     const canForm = rosterView.side === 'off' && !rosterView.statsOnly && !(dcg && dcg.st);
     if (unlOn('form')) { menuBtn(ROSTER_VIEW_TAB, canForm && rosterUI.view === 'form' ? 'FORMATION' : 'SIMPLE', RES.bright, 18, undefined, canForm); unlFlash(ROSTER_VIEW_TAB, 'form'); }
-    const tipUnder = (b, s) => { ctx.fillStyle = RES.dim; ctx.textAlign = 'center'; ctx.textBaseline = 'middle'; uiText(s, b.x + b.w / 2, b.y + b.h + 10, b.w + 20, 20, 12, 1); };   // (what a click on the toggle brings up)
+    const tipUnder = (b, s) => { ctx.fillStyle = RES.dim; ctx.textAlign = 'center'; ctx.textBaseline = 'middle'; uiText(s, b.x + b.w / 2, b.y + b.h + (TOUCH ? 14 : 10), b.w + 40, TOUCH ? 28 : 20, TOUCH ? 14 : 12, 1); };   // (what a click on the toggle brings up)
     const verb = TOUCH ? 'tap' : 'click';
     if (!dcg) tipUnder(ROSTER_TABS.off, `${verb} for ${rosterView.side === 'off' ? 'defense' : 'offense'}`);
     if (canForm && unlOn('form')) tipUnder(ROSTER_VIEW_TAB, `${verb} for ${rosterUI.view === 'form' ? 'simple' : 'formation'}`);
@@ -3831,14 +3885,15 @@ function rosterCard(p, bb, team, kr, extra) {
     let fs = 22; ctx.font = `bold ${fs}px monospace`;
     const nm = p.name + (p.rep && results.screen === 'draft' && scoutsOn() && !p.drafted ? ' ✓' : '');   // (draft pool: ✓ = a scout's report is filed on him)
     while (fs > 12 && ctx.measureText(nm).width > b.w - 20) ctx.font = `bold ${--fs}px monospace`;
-    ctx.fillStyle = RES.line; ctx.fillText(nm, b.x + b.w / 2, b.y + 185);
-    starsRow(b.x + b.w / 2 - 4.4 * 13, b.y + 220, p.stars, 13);
+    ctx.fillStyle = RES.line; ctx.fillText(nm, b.x + b.w / 2, b.y + (TOUCH ? 181 : 185));
+    const sy = b.y + (TOUCH ? 210 : 220);   // (TOUCH: higher, the bigger caption sits under the stars)
+    starsRow(b.x + b.w / 2 - 4.4 * 13, sy, p.stars, 13);
     if (!extra && p.raw && ATTRS[p.group]) {   // his best attribute, so cards compare without opening them
       let ba = null; for (const a of ATTRS[p.group]) if (ba == null || p.raw[a] > p.raw[ba]) ba = a;
-      ctx.fillStyle = RES.dim; ctx.textAlign = 'center'; uiText(`${String(attrName(p, ba)).toUpperCase()} ${Math.round(p.raw[ba])}/15`, b.x + b.w / 2, b.y + 239, b.w - 20, 14, 12, 1);   // (14: the stars row sits right above it)
+      ctx.fillStyle = RES.dim; ctx.textAlign = 'center'; uiText(`${String(attrName(p, ba)).toUpperCase()} ${Math.round(p.raw[ba])}/15`, b.x + b.w / 2, b.y + (TOUCH ? 236 : 239), b.w - 8, TOUCH ? 22 : 14, TOUCH ? 14 : 12, 1);   // (14: the stars row sits right above it)
     }
-    if (extra && results.screen === 'draft' && !p.scout) { ctx.fillStyle = RES.dim; uiText('POTENTIAL ?????', b.x + b.w / 2, b.y + 241, b.w - 20, 14, 13, 1); }   // (a rookie nobody scouted)
-    else if (extra && results.screen !== 'trade') potRow(b.x + b.w / 2 - 4.4 * 13, b.y + 220, p.stars, shownPotential(p).stars, 13);   // (a free agent's room to grow: gold outlines; nobody's on the trade list)
+    if (extra && results.screen === 'draft' && !p.scout) { ctx.fillStyle = RES.dim; uiText('POTENTIAL ?????', b.x + b.w / 2, b.y + 241, b.w - 20, TOUCH ? 22 : 14, TOUCH ? 14 : 13, 1); }   // (a rookie nobody scouted)
+    else if (extra && results.screen !== 'trade') potRow(b.x + b.w / 2 - 4.4 * 13, sy, p.stars, shownPotential(p).stars, 13);   // (a free agent's room to grow: gold outlines; nobody's on the trade list)
     if (rosterOwn(team) && upgSpendable(p) && !offDetail() && !rosterView.statsOnly) {   // an attribute upgrade is ready: a green arrow badge
       upgArrow(px + (p === kr ? 44 : 8), py + 6);
     }
@@ -3868,7 +3923,7 @@ const FV = {
   splitW: 3, splitGap: 0.45,                     // on the line: a gap of splitGap card widths before a man split out more than splitW (FORMS w) from his neighbour
   offOut: 1.1,                                   // off the ball: how far (card widths) past the end of the line a wide man may sit
   pad: 34, zMax: 2.6, resMax: 2.5,               // fit padding (view units); max zoom = fit x zMax; resMax = most canvas px per logical px here (sharp at any zoom)
-  tapPx: 8, dblMs: 320, minTap: 36,              // press movement that makes a pan; double-tap window (ms); smallest on-screen tap box (px)
+  tapPx: 8, dblMs: 320, minTap: 36, touchZ: 2.2,              // press movement that makes a pan; double-tap window (ms); smallest on-screen tap box (px)
   dd: { w: 290, row: 34, max: 9, k: 1 }, ddT: { w: 400, row: 50, max: 6, k: 1.38 },   // the slot dropdown (screen px): width, row height, rows shown before it scrolls; ddT = on TOUCH (k = its type and columns' scale)
   name: { x: W / 2 - 230, y: 84, w: 460, h: 30 },   // the page name under the title card (tap: the quick-pick list)
   info: { x: W / 2 + 236, y: 84, w: 30, h: 30 },    // the formation guide's notes (strengths, plays ...) as a popup
@@ -3933,6 +3988,7 @@ function fvEnter(team, page) {   // a page change (or a fresh visit): new layout
   const P = fvPages();
   FVS.team = team; FVS.page = ((page % P.length) + P.length) % P.length; FVS.cyc = {}; FVS.dd = null; FVS.pick = false; FVS.press = null; FVS.pinch = null;
   FVS.lay = fvLayout(P[FVS.page]); fvFit();
+  if (TOUCH) { FVS.z = FVS.fz * FV.touchZ; FVS.cx = FVS.lay.b.x0; FVS.cy = FVS.lay.b.y0; fvClamp(); }   // (a phone opens zoomed on the line's left side so the cards read; pinch out or double-tap = the whole formation)
 }
 // who is shown in each slot of a page (null = nobody: the empty sticky note)
 function fvPeople(team, pg) {
@@ -4077,7 +4133,7 @@ function drawFormView(team) {
   ctx.restore();
   {   // how to move around (bottom right, across from AUTO)
     const tip = TUI.on || IS_MOBILE ? 'PINCH TO ZOOM  ·  DRAG TO PAN' : 'SCROLL TO ZOOM  ·  LEFT CLICK TO PAN';
-    ctx.font = 'bold 14px monospace'; const tw = ctx.measureText(tip).width + 20, tb = { x: B.x + B.w - tw - 10, y: B.y + B.h - 40, w: tw, h: 30 };
+    ctx.font = `bold ${TOUCH ? 22 : 14}px monospace`; const tw = ctx.measureText(tip).width + 20, th = TOUCH ? 40 : 30, tb = { x: B.x + B.w - tw - 10, y: B.y + B.h - th - 10, w: tw, h: th };
     ctx.globalAlpha = 0.85; fvPaper(tb); ctx.globalAlpha = 1; ctx.fillStyle = RES.dim; ctx.textAlign = 'center'; ctx.textBaseline = 'middle'; ctx.fillText(tip, tb.x + tw / 2, tb.y + tb.h / 2 + 1);
   }
   ctx.strokeStyle = RES.line; ctx.lineWidth = 2; ctx.strokeRect(B.x, B.y, B.w, B.h);

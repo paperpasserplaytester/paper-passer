@@ -1089,6 +1089,79 @@ function ballWall(x0, y0) {
   }
   if (hit) { ball.spin = -(ball.spin || 0) * 0.6; bounceSfx(Math.hypot(ball.vx, ball.vy) * 0.5); }
 }
+// a ball that's come loose: rot = the long axis's pitch from level along its travel, spin = how fast it turns end over end (+ = forward),
+// sprl = its turn about the long axis (spiral = that angle), lie = the axis's heading on the turf once it rolls, rock = its tip to tip phase
+function ballTumble(pitch, rate, sprl) { ball.rot = pitch; ball.spin = rate; ball.sprl = sprl; ball.lie = null; ball.rock = 0; }
+// one step of a ball nobody holds: falling, meeting the turf, rolling out (updateBall, and a kick nobody caught: 08 kickBounce). pass = it can be an incompletion
+function ballTurf(dt, pass) {
+  if (ball.z > 0 || ball.vz > 0) {
+    ball.vz -= ballG() * dt;
+    ball.z += ball.vz * dt;
+    ball.x += ball.vx * dt; ball.y += ball.vy * dt;
+    ball.rot += (ball.spin || 0) * dt; ball.spiral = (ball.spiral || 0) + (ball.sprl || 0) * dt;
+    if (ball.z <= 0) { ball.z = 0; ballGround(pass); }
+  } else if (ball.vz < 0) ballGround(pass);
+  else ballRoll(dt);
+}
+function ballGround(pass) {
+  if (pass && ball.live && !ball.fumble) {
+    ball.live = false;
+    endPlay(ball.text === 'Batted down!' ? 'Batted down  -  incomplete' : `${ball.text}  Incomplete`, los);
+    ball.incDone = doneAt;   // (updateCamera keeps following the ball as it skips along, not the QB)
+  }
+  ball.lie = null;
+  if (-ball.vz > BOUNCE.softVz * S) bounceSfx(-ball.vz);   // (every time it meets the turf, even the little hops)
+  if (-ball.vz <= BOUNCE.minVz * S) { ball.vz = 0; return; }
+  ballBounce();
+  const pk = wxPlug(ball.x, ball.y); if (pk < 1) { ball.vz *= pk; ball.vx *= pk; ball.vy *= pk; }   // (a puddle / mud: it plugs)
+}
+// a football isn't round: how it meets the turf decides the hop (see BOUNCE)
+function ballBounce() {
+  const B = BOUNCE, lean = Math.abs(Math.sin((ball.rot || 0) + (Math.random() - 0.5) * 2 * B.jit));
+  const side = Math.random() < 0.5 ? -1 : 1, was = ball.spin || 0;
+  let up, keep, turn, spin;
+  if (lean > B.pointAt && was >= 0) {   // point first, rolling over forward: a high hop on, tumbling faster
+    up = B.noseUp; keep = B.noseKeep; turn = (Math.random() - 0.5) * 2 * B.noseTurn;
+    spin = Math.min(B.maxSpin, Math.max(B.minSpin, was) * B.noseSpin);
+  } else if (lean > B.pointAt) {   // point first, turning backward: it digs in and pops back, or off sharply to a side
+    up = B.digUp; keep = B.digKeep;
+    turn = side * (Math.random() < B.backShare ? Math.PI - Math.random() * B.digSpread : B.digSide + Math.random() * B.digSpread);
+    spin = B.minSpin * (0.6 + Math.random() * 0.6);
+  } else {
+    spin = was * 0.4 + B.minSpin * (0.5 + Math.random());   // (the turf catches it and turns it on forward)
+    if (lean < B.bellyAt) { up = B.bellyUp; keep = B.bellyKeep; turn = (Math.random() - 0.5) * 2 * B.bellyTurn; }   // flat: a low skid
+    else { up = B.sideUp; keep = B.sideKeep; turn = side * (0.5 + Math.random() * 0.5) * B.sideTurn; }   // on a side / the laces: a short skip off line
+  }
+  ball.vz = -ball.vz * (up[0] + Math.random() * up[1]);
+  const a = Math.atan2(ball.vy, ball.vx) + turn, k = Math.hypot(ball.vx, ball.vy) * keep;
+  ball.vx = Math.cos(a) * k; ball.vy = Math.sin(a) * k;
+  ball.spin = spin; ball.sprl = (ball.sprl || 0) * 0.5;
+  ball.wob = Math.sign(turn || 1) * (0.3 + Math.random() * 0.7);   // the way it'll curl as it rolls out
+}
+// rolling out: it lies across its path and rocks tip to tip, curving round its heavier point; a slow flat spin just before it stops
+function ballRoll(dt) {
+  const B = BOUNCE;
+  ball.x += ball.vx * dt; ball.y += ball.vy * dt;
+  const sp = Math.hypot(ball.vx, ball.vy);
+  if (ball.lie == null) { ball.lie = Math.atan2(ball.vy, ball.vx) + Math.PI / 2; ball.rock = 0; }
+  if (sp > B.flatAt * YD) {
+    const was = ball.rock || 0;
+    ball.rock = was + sp / (B.rockYd * YD) * Math.PI * dt;
+    ball.spiral = (ball.spiral || 0) + sp / (B.rollR * YD) * dt;
+    const curl = (ball.wob || 0) * B.curl * (0.5 + Math.abs(Math.sin(ball.rock))) * dt;
+    const vx = ball.vx * Math.cos(curl) - ball.vy * Math.sin(curl);
+    ball.vy = ball.vx * Math.sin(curl) + ball.vy * Math.cos(curl); ball.vx = vx;
+    ball.lie = Math.atan2(ball.vy, ball.vx) + Math.PI / 2;
+    // (the point comes down under it with speed still on: now and then it catches and hops)
+    if (Math.cos(was) * Math.cos(ball.rock) < 0 && sp > B.hopSp * YD && Math.random() < B.hop) {
+      ball.vz = (B.hopUp[0] + Math.random() * B.hopUp[1]) * S;
+      ball.rot = Math.PI / 2; ball.spin = B.minSpin * (0.7 + Math.random() * 0.6); ball.lie = null;
+    }
+  } else if (sp > B.stillAt * YD) ball.lie += Math.sign(ball.wob || 1) * B.flatSpin * dt;
+  const f = Math.max(0, 1 - B.roll * dt);
+  ball.vx *= f; ball.vy *= f;
+}
+
 function updateBall(dt) {
   if (ball.net) return netBallStep();   // (a kick in the net behind the posts: it carries the ball until it drops off at its foot)
   // a ball that lands in the stands is absorbed by the crowd: it stops, fades and is gone
@@ -1098,59 +1171,8 @@ function updateBall(dt) {
   } else if (!inStands()) ball.absorbT = 0;
   if (!ball.loose) return;
   const wx0 = ball.x, wy0 = ball.y;
-  const groundHit = () => {
-    if (ball.live && !ball.fumble) {
-      ball.live = false;
-      endPlay(ball.text === 'Batted down!' ? 'Batted down  -  incomplete' : `${ball.text}  Incomplete`, los);
-      ball.incDone = doneAt;   // (updateCamera keeps following the ball as it skips along, not the QB)
-    }
-    if (-ball.vz > BOUNCE.softVz * S) bounceSfx(-ball.vz);   // (every time it meets the turf, even the little hops)
-    if (-ball.vz > BOUNCE.minVz * S) {
-      // a football isn't round: how it meets the turf decides the hop. Nose-first (the drawn angle near the
-      // ball's long axis pointing down) it kicks up high and squirts off at a wild angle, sometimes straight
-      // back the way it came; flat on its belly it barely hops and skids on.
-      const nose = Math.abs(Math.cos(ball.rot || 0)) * 0.6 + Math.random() * 0.4;   // 0 = belly, 1 = point
-      const sp = Math.hypot(ball.vx, ball.vy);
-      if (nose > BOUNCE.noseAt) {
-        ball.vz = -ball.vz * (BOUNCE.noseUp[0] + Math.random() * BOUNCE.noseUp[1]);
-        const turn = (Math.random() - 0.5) * 2 * BOUNCE.noseTurn + (Math.random() < BOUNCE.backChance ? Math.PI : 0);
-        const a = Math.atan2(ball.vy, ball.vx) + turn, k = sp * (BOUNCE.noseKeep + Math.random() * 0.25);
-        ball.vx = Math.cos(a) * k; ball.vy = Math.sin(a) * k;
-        ball.spin = -Math.sign(ball.spin || 1) * (10 + Math.random() * 14);   // flips over and tumbles end over end
-      } else {
-        ball.vz = -ball.vz * (BOUNCE.bellyUp[0] + Math.random() * BOUNCE.bellyUp[1]);
-        const a = Math.atan2(ball.vy, ball.vx) + (Math.random() - 0.5) * 2 * BOUNCE.bellyTurn;
-        const k = sp * BOUNCE.bellyKeep;
-        ball.vx = Math.cos(a) * k; ball.vy = Math.sin(a) * k;
-        ball.spin = (ball.spin || 0) * 0.5 + (Math.random() - 0.5) * 8;
-      }
-      ball.wob = (Math.random() - 0.5) * 2;   // the way it'll curl as it rolls out
-      const pk = wxPlug(ball.x, ball.y); if (pk < 1) { ball.vz *= pk; ball.vx *= pk; ball.vy *= pk; }   // (a puddle / mud: it plugs)
-    } else ball.vz = 0;
-  };
-  if (ball.z > 0 || ball.vz > 0) {
-    ball.vz -= ballG() * dt;
-    ball.z += ball.vz * dt;
-    ball.x += ball.vx * dt; ball.y += ball.vy * dt;
-    if (ball.z <= 0) { ball.z = 0; groundHit(); }
-  } else if (ball.vz < 0) {
-    groundHit();
-  } else {
-    // rolling out: a football curls off line as it rolls on its point/belly, and now and then hops on an end
-    ball.x += ball.vx * dt; ball.y += ball.vy * dt;
-    const sp = Math.hypot(ball.vx, ball.vy);
-    if (sp > YD) {
-      const curl = (ball.wob || 0) * BOUNCE.curl * dt;
-      const vx = ball.vx * Math.cos(curl) - ball.vy * Math.sin(curl);
-      ball.vy = ball.vx * Math.sin(curl) + ball.vy * Math.cos(curl); ball.vx = vx;
-      if (sp > 3 * YD && Math.random() < BOUNCE.hop * dt) { ball.vz = (25 + Math.random() * 30) * S; ball.spin *= -1; }
-    }
-    const f = Math.max(0, 1 - BOUNCE.roll * dt);
-    ball.vx *= f; ball.vy *= f;
-    ball.spin *= Math.max(0, 1 - 0.6 * dt);   // a spinning ball on the turf winds down slowly
-  }
+  ballTurf(dt, true);
   ballWall(wx0, wy0);
-  ball.rot += ball.spin * dt;
 }
 
 // is this man's lock-up real right now (not a stale flag)? A blocker: the man he is locked to / assigned is in reach and is being blocked by him;
@@ -1976,8 +1998,8 @@ function drawFormation(f, x, y, w, h, o = {}) {
     // (on-the-line men: name above the mark, staggered so neighbours don't overlap; off the ball: below it)
     const p = o.ps[i], nm = p ? p.name.split(' ').filter(w => !/^(JR|SR|II|III|IV|V)\.?$/i.test(w)).slice(-1)[0].toUpperCase() : 'UNNAMED', up = s.on, stag = up && (s.k === 'LG' || s.k === 'RG' || s.role === 'TE' || s.role === 'WING') ? 26 : 0;
     const ly = up ? py - r - 8 - stag : py + r + 11;
-    ctx.fillStyle = p ? INK : 'rgba(59,51,32,0.5)'; ctx.font = 'bold 11px monospace'; ctx.fillText(nm, px, ly, 72);
-    ctx.fillStyle = '#b07a10'; ctx.font = 'bold 10px monospace'; ctx.fillText(p ? `${p.group}${s.tag && s.tag !== p.group ? '/' + s.tag : ''} ${p.stars || 0}★` : 'WALK-ON', px, up ? ly - 12 : ly + 12, 72);
+    ctx.fillStyle = p ? INK : 'rgba(59,51,32,0.5)'; ctx.font = `bold ${TOUCH ? 15 : 11}px monospace`; ctx.fillText(nm, px, ly, 72);
+    ctx.fillStyle = '#b07a10'; ctx.font = `bold ${TOUCH ? 12 : 10}px monospace`; ctx.fillText(p ? `${p.group}${s.tag && s.tag !== p.group ? '/' + s.tag : ''} ${p.stars || 0}★` : 'WALK-ON', px, up ? ly - 12 : ly + 12, 72);
     const top = up ? ly - 19 : py - r, bot = up ? py + r : ly + 18;
     if (o.pts) o.pts.push([px, top], [px, bot]);
     if (o.hits && p) o.hits.push({ p, b: { x: px - 36, y: top, w: 72, h: bot - top } });
@@ -2349,11 +2371,12 @@ function cpu2Plan() {   // at the snap: the drop's timing, his reads in order, t
   const C = { row, type: cpu2Type(), set: CPU2.set[row ? row.drop : 5] || CPU2.set[5], readS: CPU2.readS[0] + (CPU2.readS[1] - CPU2.readS[0]) * aw, reads: [], ri: 0, t0: 0,
               hot: null, hurry: false, done: false, screen: !!(row && row.tags.includes('screen')), look: aw >= CPU2.lookOffAwr && !(row && row.drop === 3), aw };
   if (C.type === 'mgr') C.set *= 0.9;
-  if (!ai.run && !hurry && !pcrTutLive() && G.blitzes >= CPU2.stayIn && aw >= P[3] && cpu2Shown() >= 1) {   // (against a blitz-heavy DC the back stays in, else a tight end)
+  const set = !!(oo && pdrDrill() && pdrDrill().play);   // (a back's drill: its run / pass and his job stand)
+  if (!ai.run && !set && !hurry && !pcrTutLive() && G.blitzes >= CPU2.stayIn && aw >= P[3] && cpu2Shown() >= 1) {   // (against a blitz-heavy DC the back stays in, else a tight end)
     if (rb.route && !rb.split && !rb.route.screen && !rb.passBlock) rb.passBlock = true; else { const te = recs.find(r => r.isTE && !r.teBlock && r.route && !r.route.screen); if (te) te.teBlock = true; } }
   if (FIELD - los < 20 * YL && C.set > CPU2.set[5]) C.set = CPU2.set[5];
   // 1) box count: a loaded box turns a run into a quick pass
-  if (ai.run && aw >= P[0] && !(pcrGameOn() && ai.pre != null)) { let box = 0;   // (a Career's call was shown before the snap with its art: no check at the snap)
+  if (ai.run && !set && aw >= P[0] && !(pcrGameOn() && ai.pre != null)) { let box = 0;   // (a Career's call was shown before the snap with its art: no check at the snap)
     for (const d of [...dl, ...back7]) if (d && d.x - los < 8 * YL && Math.abs(d.y - MID) < 6 * YD) box++; if (box >= CPU2.box && !hurry) { ai.run = false; C.set = CPU2.set[3]; } }
   // the read order: the binder / table order (cRead), else quickest break first; the back last
   for (const r of recs) if (r.route && r.path && r.path.length && !r.teBlock) C.reads.push(r);
@@ -3044,7 +3067,7 @@ function aiPocket() {
   let blitzClose = false;   // (a free rusher closing: he takes what's there)
   if (!hold && !tut) for (let i = 0; i < QB_RUSH.length; i++) { const r = QB_RUSH[i]; if (!r.engaged && !r.action && dist(r, qb) < 5.5 * YD && r.x >= qb.x - 2 * YD) { blitzClose = true; break; } }
   if (!tq && ai.c2 && qbpRush(heat)) { qb.ceX = CPU_EYE.x; qb.ceY = CPU_EYE.y; return; }   // (a poor QB moved by the rush looks at it: his reads wait)
-  const toMe = pcrWrDrill() || tq;   // (a WR Career's drill / reps: the QB never runs, it always comes to you)
+  const toMe = pcrWrDrill() || (pdrDrill() && !!pdrDrill().toMe) || tq;   // (a WR Career's drill / reps, a drill marked toMe (a back's ROUTE 1V1): the QB never runs, it always comes to you)
   const pick = tq ? aiTarget(true) : ai.c2 ? cpu2Pick(heat, blitzClose) : aiTarget(toMe || clock > ai.throwAt + CPU_OFF.hold || (!hold && (heat > 0.5 || (blitzClose && clock > ai.throwAt * 0.6))));   // (his reads, one at a time)
   if (ai.c2 && pick) cpu2Place(pick);   // (placement)
   if (ai.c2) { qb.ceX = CPU_EYE.on ? CPU_EYE.x : null; qb.ceY = CPU_EYE.y; }   // (his eyes for the head look, a plain synced / taped prop)
@@ -3535,7 +3558,7 @@ function hipHands(dt) {
     const near = dist(d, r) <= HIP.range, beside = d.x <= r.x + 0.6 * YD;   // (at his hip, not out in front of him)
     if (d.hipOn) {
       if (!near || !beside || clock - r.jamUntil < 0) { d.hipOn = null; continue; }
-      r.slow = Math.max(r.slow || 0, HIP.slow);
+      r.slow = Math.max(r.slow || 0, HIP.slow * deepHoldK(d, r));
       if (Math.random() < HIP.swipe * rm(r, 'agi', 'jamEvade') / rm(d, 'str', 'jam') * dt) { d.hipOn = null; d.hipWait = clock + HIP.wait; r.swipeT = clock; }   // (he swipes the hand away)
     } else if (near && beside && clock >= (d.hipWait || 0) && r.x > los) { d.hipOn = r; }
   }

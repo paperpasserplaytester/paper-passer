@@ -14,7 +14,6 @@ const COLD = {
   room: { laugh: 0.55, tap: 0.55, tick: 0.55 },   // the classroom's cues, x their game level (the cold open only; the bed itself = COLD_SND.classroom's gain)
   tipTouch: { spin: -190, bullet: -200 }, // phones: the SPIN / BULLET tips' x from the QB (negative = the other side from the laptop tips, away from the throwing thumb)
   under: { you: 'BUF', opp: 'MIA' },     // the real rosters underneath (bodies only: no names, logos or colours of theirs are ever shown)
-  gate: { size: 64, up: 70, hand: 40, handK: 1.6, beat: 1.1 },   // the gate's text size / lift, the hand's drop below the middle, its scale, s per tap
   skip: { ms: 1000, w: 150, h: 86, r: 15, touchK: 2, still: 10 },   // hold-to-skip: hold time, the zone (bottom right), the ring's radius; on touch the tip + ring x touchK and a finger held still (moved under still px) anywhere skips too
   arrow: { head: 22, headH: 26, shaft: 8, len: 64, gap: 12, bob: 1.6, edge: 3.5 },   // the throw prompt's arrow over each receiver (px): head half-width / height, shaft half-width, total length, gap above his helmet, bounce x, outline
   toss: { crush: 0.22, vx: 1300, vy: 900, g: 2600, r: 34 },   // the bridge's sticky notes: s to crumple, then the paper ball's throw (px/s across, up; px/s/s gravity; radius px)
@@ -24,7 +23,7 @@ const COLD = {
   f1: { acc: 12, dec: 16, brakeYd: 1, still: 0.3, faceYd: 0.6, beat: 4.2, bounce: 4, walk: 1.5, walkVar: 0.2, walkOut: 4 },   // F1: teammates' accel / decel (YD/s^2), the last yd they brake over, the dead zone (yd), the facing hysteresis (yd), the shared bounce beat (rad/s) + height (S); the Erasers' walk (YD/s + per-man), yd past the bottom sideline they head for
   // touch: CSS px the roll's push (up and back, from where that finger went down) must travel
   boil: { hz: 7, amp: 0.9, prompt: 1.7 },   // dream lines: redrawn this often (a second), jitter px, x this much while a prompt is up
-  pace: 0.83,                            // the dream's scenes run this much of their written length (their clock CO.t runs 1 / pace as fast; plays, the gate and C5 untouched)
+  pace: 0.83,                            // the dream's scenes run this much of their written length (their clock CO.t runs 1 / pace as fast; plays and C5 untouched)
   rate: { prompt: 0.4, ease: 6 },        // game speed while a prompt waits (a play's own beats set theirs in COLD_PLAYS); how fast the rate eases (per s)
   write: { cps: 18, messy: 0.5 },        // captions: characters a second, how much messier each later line gets
   hand: { h: 64, loop: 1.1, drag: 0.8, pause: 0.4, swipe: 0.25 },   // the pointing hand: height px, press loop s, drag slide s, pause s, swipe flick s
@@ -51,11 +50,10 @@ const COLD_TEAMS = {
   opp: { city: 'THE BIG RED', nick: 'ERASERS', helmet: '#d9566a', home: ['#d9566a', '#d8b98a'], away: ['#d8b98a', '#d9566a'], logo: 'eraser' },
   extras: ['Highlighter Reels', 'Chalk Talkers', 'Stapleton Staplers', 'The Glue Crew', 'Paper Cuts', 'Pop Quizzers', 'The Sharp Pointers'],
 };
-// the scene timeline. dur = seconds (a scene with `play` or `wait` ends when that does); snd = [second, COLD_SND cue, level, sndRec options];
+// the scene timeline. dur = seconds (a scene with `play` ends when that does); snd = [second, COLD_SND cue, level, sndRec options];
 // cam = keys [second, x (yd from the Spirals' goal line), y (yd from the middle, - = top of the screen), zoom (1 = the normal in-game zoom), roll deg],
 // eased between; field: the game is drawn under the scene; real: the classroom (no boil); crowd: the crowd bed's level in this scene (else COLD.crowd). Captions = [second, who (A / B / T), text].
 const COLD_SCENES = [
-  { id: 'gate', wait: 'tap' },   // (only when the browser has had no click yet: sound can't start without one)
   { id: 's1', dur: 4, crowd: 0, snd: [[2.5, 'crack'], [3.1, 'thunder2']] },   // (no lightning flashes anywhere: the thunder and crack stay)
   { id: 's2', dur: 5, crowd: 0.08, snd: [[0.2, 'pencil', 0.9, { ms: 3000, fade: 500 }], [4.2, 'thunder1', 0.6]], draw: 3, lamps: [3.2, 3.7] },
   { id: 's3', dur: 4, field: true, cam: [[0, 50, 0, 0.6, 0], [4, 42, 0, 0.9, 0]], lines: 1.6, blots: [1.4, 3.6] },
@@ -85,9 +83,9 @@ const COLD_SCENES = [
 // apart, a quiet beat on the bare desk, the PAPER PASSER stamp, then the start screen comes in (locked on the first launch). All s unless noted
 const COLD_END = {
   alive: [0.15, 0.5],   // the pencil doodle turns into the sprite (boiling) between these
-  set: 0.6, throw: 1.25, release: 0.12,   // he sets with it at his chest; the throwing motion starts; the ball leaves his hand this long into it
+  set: 0.6, throw: 1.25, release: 0.12, thrDur: 0.4,   // he sets with it at his chest; the throwing motion starts; the ball leaves his hand this long into it; the throw's length (the game QB's)
   fly: 0.6, arc: 46, back: 0.2,   // the ball's flight across the screen, its arc (px), how fast the tear also runs back to the left edge
-  spriteH: 150, ballK: 1.5,       // his height on the page (px at the page's full size); the ball's size x his own scale
+  spriteH: 150, ballK: 1,         // his height on the page (px at the page's full size); the ball's size x his own scale (1 = true to him)
   peel: 0.45, quiet: 0.15,          // (the whole ending about half as long: was peel 0.7 quiet 0.5 fall 0.45 hold 0.4 lift 0.3 morph 1 btnGap 0.15 frDraw 0.6)
            // the halves curling off; the quiet on the bare desk (only the clock)
   fall: 0.3, hold: 0.15, lift: 0.2, morph: 0.5,   // the stamp: drop, sits, lifts away; the stamped scrap turning into the title sheet
@@ -99,7 +97,7 @@ const COLD_UNLOCK = 'game';   // the first-launch lock opens: 'game' = when your
 
 // --- cold open: state, start / end / skip
 let CO = null;       // the running cold open: { i scene, t s into it, T s in all, sc, ... } (null = not running: every hook below does nothing)
-let coldHand = null; // after it ends: the pointing hand beside FRANCHISE on the start screen, until the first click
+let coldHand = null; // after it ends: the pointing hands beside FRANCHISE and CAREER on the start screen, until the first click
 const coldLive = () => !!(CO && CO.pl && CO.pl.live);   // a scripted play is running the engine right now
 const coldHud = () => !!CO;                              // (draw(): no scoreboard, names, buttons or text over the dream's field)
 const coldSeen = () => { try { return !!localStorage.getItem(COLD.key); } catch (e) { return true; } };
@@ -114,8 +112,7 @@ const cBack = k => { k = cClamp(k); const s = 1.9; return 1 + (s + 1) * (k - 1) 
 function coldStart(mode) {
   if (CO || (typeof ONL !== 'undefined' && ONL.on) || !results || results.screen !== 'start') return;
   coldHand = null; coldIntro = null; quickMenu = false; paused = false; showKeys = false;
-  const act = !!(navigator.userActivation && navigator.userActivation.hasBeenActive);
-  CO = { first: mode === 'intro' && !frSaved(), mode: mode || null, i: act ? 0 : -1, t: 0, T: 0, last: performance.now(), rate: 0, rateTo: 0, fired: 0, back: results, pl: null, q: null, fx: null, board: null, cam: null, roll: 0,
+  CO = { first: mode === 'intro' && !frSaved(), mode: mode || null, i: -1, t: 0, T: 0, last: performance.now(), rate: 0, rateTo: 0, fired: 0, back: results, pl: null, q: null, fx: null, board: null, cam: null, roll: 0,
          beat: null, amb: null, shot: null, snd: new Set(), keys: {}, skipAt: 0, ptr: null, nfl: {} };
   if (mode === 'intro') { CO.warm = true; results = null; }   // (no field or stands to build: the intro never shows the game. results = null: draw() runs, so coldDraw does)
   else coldDreamOn();
@@ -169,8 +166,8 @@ function coldEnd(skipped) {
 }
 function coldNext() {   // on to the next scene
   CO.i++; CO.t = 0; CO.fired = -1; CO.q = null; CO.sk = null;
-  if (CO.mode) { const n = COLD_SCENES[CO.i], id = n && n.id;   // (the intro: the gate, then straight to C5; the franchise's: ends after C4)
-    if (CO.mode === 'intro' && n && id !== 'gate' && id !== 'c5') CO.i = COLD_SCENES.findIndex(s => s.id === 'c5');
+  if (CO.mode) { const n = COLD_SCENES[CO.i], id = n && n.id;   // (the intro: straight to C5; the franchise's: ends after C4)
+    if (CO.mode === 'intro' && n && id !== 'c5') CO.i = COLD_SCENES.findIndex(s => s.id === 'c5');
     if (CO.mode === 'fr' && id === 'c5') return coldEnd(false); }
   const sc = coldScene();
   if (!sc) return coldEnd(false);
@@ -196,7 +193,7 @@ function coldAmb(k, vol = 1) {
 }
 function coldTick(dt) {
   const sc = CO.sc;
-  CO.t += sc && !sc.play && !sc.wait && sc.id !== 'c5' ? dt / COLD.pace : dt; CO.T += dt; CO.frame = (CO.frame || 0) + 1;
+  CO.t += sc && !sc.play && sc.id !== 'c5' ? dt / COLD.pace : dt; CO.T += dt; CO.frame = (CO.frame || 0) + 1;
   // this scene's sound cues and thunder
   for (let i = CO.fired + 1; i < (sc.snd || []).length && sc.snd[i][0] <= CO.t; i++) { const s = sc.snd[i]; coldSnd(s[1], s[2] == null ? 1 : s[2], s[3] || {}); CO.fired = i; }
   if (CO.thAt && CO.T >= CO.thAt) { CO.thAt = 0; coldSnd('thunder' + (1 + Math.floor(Math.random() * 2)), 0.7); }
@@ -387,8 +384,8 @@ function coldLogo(kind, cx, cy, s) {   // s = its height px
 }
 
 // --- cold open: the QTE prompt component (generic: one frame of a prompt; also meant for the first franchise game later)
-// coldPrompt(kind, target, opts): kind press / drag / keys / swipe / joystick; target = { x, y } screen px (what to press, where a drag starts,
-// the stick's centre); opts: t (s the prompt has been up), label (max 3 words: the exact input), to { x, y } (drag end), dir 'up' | 'down' (swipe)
+// coldPrompt(kind, target, opts): kind press / drag / keys / swipe / dtap / hold / circle / joystick; target = { x, y } screen px (what to press, where a drag starts,
+// the stick's centre); opts: t (s the prompt has been up), label (max 3 words: the exact input), to { x, y } (drag end), dir 'up' | 'down' | 'left' | 'right' (swipe)
 // or [dx, dy] (joystick), keys [codes to hold / press], hold (keys: show HOLD), big (0-1: R3's bigger pulse), r (joystick radius), labelAt { x, y }.
 // The hand always moves the way the real control moves (the throw drag goes BACKWARD from the QB).
 // The device decides the picture (coldTouch): a finger taps and drags on a phone; on a laptop an arrow cursor does it, with a little mouse and trackpad
@@ -444,14 +441,24 @@ function coldPrompt(kind, target, opts = {}) {
     cText('or', x, y, 20, '#fffdf4', { align: 'center', seed: 87 });
     cMouseRight(x + 52, y, 1.25 * big, t);
     ly = y + K / 2 + 44;
-  } else if (kind === 'swipe') {
-    const T = H_.swipe + 0.75, u = t % T, dir = opts.dir === 'down' ? 1 : -1, k = cOut(u / H_.swipe), len = 120, yy = y - dir * len / 2 + dir * len * k;
+  } else if (kind === 'swipe') {   // a finger flicking across (opts.dir: up / down / left / right on screen)
+    const T = H_.swipe + 0.75, u = t % T, d = opts.dir, hz = d === 'left' || d === 'right', dir = d === 'down' || d === 'right' ? 1 : -1, k = cOut(u / H_.swipe), len = 120, at = -dir * len / 2 + dir * len * k;
+    const hx = hz ? x + at : x, hy = hz ? y : y + at;
     if (u < H_.swipe + 0.3) {
       ctx.save(); ctx.globalAlpha = cClamp(1 - (u - H_.swipe) / 0.3);
-      for (let i = -1; i <= 1; i++) cLine([[x + i * 15, yy - dir * 26], [x + i * 15, yy - dir * (62 + 14 * (1 - Math.abs(i)))]], cInk(), 2.4, 620 + i);
+      for (let i = -1; i <= 1; i++) { const near = dir * 26, far = dir * (62 + 14 * (1 - Math.abs(i))); cLine(hz ? [[hx - near, hy + i * 15], [hx - far, hy + i * 15]] : [[hx + i * 15, hy - near], [hx + i * 15, hy - far]], cInk(), 2.4, 620 + i); }
       ctx.restore();
     }
-    cHand(x, yy, big); ly = y + len / 2 + 86;
+    cHand(hx, hy, big); ly = y + (hz ? 0 : len / 2) + 86;
+  } else if (kind === 'dtap') {   // (phone) two quick taps, a ring for each
+    const u = t % 1.3, dn = Math.max(0, 1 - Math.abs(u - 0.22) / 0.12, 1 - Math.abs(u - 0.48) / 0.12);
+    for (let i = 0; i < 2; i++) { const k = (u - 0.22 - 0.26 * i) / 0.5; if (k > 0 && k < 1) { ctx.save(); ctx.globalAlpha = 1 - k; cLine(cEll(x, y, 14 + 34 * k, (14 + 34 * k) * 0.8, 20), cInk(), 2.2, 646, 1, true); ctx.restore(); } }
+    cHand(x, y - 24 * (1 - dn), (dn > 0.8 ? 0.9 : 1) * big);
+  } else if (kind === 'hold') {   // (phone) a finger down and staying, the ring filling round it
+    const u = t % 1.7, dn = cEase(cClamp(u / 0.25)), k = cClamp((u - 0.25) / 1.1);
+    ctx.save(); ctx.globalAlpha *= 0.35; cLine(cEll(x, y, 36, 36, 26), cInk(), 2, 647, 1, true); ctx.restore();
+    if (k > 0.03) cLine(cEll(x, y, 36, 36, 26, -Math.PI / 2, -Math.PI / 2 + Math.PI * 2 * k), '#ffd94a', 6, 648);
+    cHand(x, y - 24 * (1 - dn), (dn >= 1 ? 0.92 : 1) * big);
   } else if (kind === 'keys') {
     const K = COLD.keycap * big, g = 6, want = opts.keys || [], pulse = 0.6 + 0.4 * Math.sin(t * 7);
     const cap = (code, ch, kx, ky) => { const on = want.includes(code);
@@ -602,16 +609,6 @@ const coldScreen = (x, y, z = 0) => { const zz = camZ(), sy = viewCenterY() + (y
 
 // --- cold open: scenes (enter / tick / draw by scene id; filled in below)
 const COLD_ENTER = {}, COLD_TICK = {}, COLD_DRAW = {};
-// the gate (no click yet, so no sound): big, bright and steady, with the tapping hand; ANY pointer, touch or key starts it (coldGateGo)
-COLD_DRAW.gate = () => {
-  ctx.fillStyle = '#0b0c10'; ctx.fillRect(-PAD, 0, W + 2 * PAD, H); const t = CO.T, G = COLD.gate;
-  cText(TOUCH ? 'tap to begin' : 'click to begin', W / 2, H / 2 - G.up, G.size, '#fbf8ec', { align: 'center' });
-  const tap = (t % G.beat) / G.beat, dip = tap < 0.25 ? Math.sin(tap / 0.25 * Math.PI) : 0;
-  ctx.save(); ctx.globalAlpha = 0.95; cHand(W / 2 - 4, H / 2 + G.hand + dip * 14, G.handK); ctx.restore();
-  if (dip > 0.6) { ctx.save(); ctx.globalAlpha = (dip - 0.6) * 2; cLine(cEll(W / 2, H / 2 + G.hand - 4, 30, 12, 20), '#fbf8ec', 3, 911, 1, true); ctx.restore(); }   // (the tap's ring)
-};
-function coldGateGo() { if (CO && CO.sc && CO.sc.wait === 'tap') { coldNext(); return true; } return false; }
-for (const ev of ['touchstart', 'mousedown']) window.addEventListener(ev, e => { if (coldGateGo()) e.stopImmediatePropagation(); }, { capture: true, passive: true });   // (a phone whose pointer events don't reach us still starts it)
 
 // --- cold open: drawing one frame (the game's draw() is wrapped: see hooks)
 function coldDraw(gameDraw) {
@@ -690,7 +687,6 @@ function coldSoftRoom(V, k) {
   ctx.save(); ctx.globalAlpha = cClamp(k * 1.6); ctx.imageSmoothingEnabled = true; ctx.drawImage(c, -PAD, 0, ww, H); ctx.restore();
 }
 function coldSkipDraw() {
-  if (CO.sc.id === 'gate') return;
   const S_ = COLD.skip, tk = coldTouch() ? S_.touchK : 1, at = coldSkipAt(), cx = at.x + S_.w - 34 * tk, cy = at.y + S_.h - 40 * tk, k = CO.skipAt ? cClamp((performance.now() - CO.skipAt) / S_.ms) : 0, R = S_.r * tk;   // (touch: twice the size)
   holdRingDraw({ cx, cy, R, k, tk, label: coldTouch() ? 'hold anywhere to skip' : 'hold Esc to skip', ptr: CO.ptr });   // (02: shared with the shows' hold-to-skip)
 }
@@ -824,14 +820,12 @@ coldWrap('updateCamera', (o, dt) => {
 // input: the cold open takes every key and pointer first (window, capture). Only a throw drag in progress is let through to the game's own aim code
 function coldPtr(type, e) {
   if (!CO) return;   // (the hand beside FRANCHISE stays until FRANCHISE itself is pressed: every other button works, the hand keeps pointing)
-  if (type === 'down' && coldGateGo()) { e.stopImmediatePropagation(); return; }   // (the gate: any press, before anything that could throw)
   let p; try { p = pointerPos(e); } catch (err) { return; }
   CO.ptr = p;
   let pass = false; const S_ = coldSkipAt();
   if (type === 'down') {
     if (e.pointerType) TOUCH = e.pointerType !== 'mouse';
-    if (CO.sc.wait === 'tap') coldNext();
-    else if (p.x >= S_.x && p.y >= S_.y) { CO.skipAt = performance.now(); CO.skipF = null; }
+    if (p.x >= S_.x && p.y >= S_.y) { CO.skipAt = performance.now(); CO.skipF = null; }
     else {
       pass = coldInput({ type, p, e });
       if (coldTouch() && !CO.skipAt && !(aim && aim.pid === e.pointerId)) { CO.skipAt = performance.now(); CO.skipF = { id: e.pointerId, x: p.x, y: p.y }; }   // (touch: a finger held still anywhere skips too, unless a prompt is waiting on it: the aim finger)
@@ -854,7 +848,6 @@ window.addEventListener('keydown', e => {
   e.stopImmediatePropagation(); if (!e.ctrlKey && !e.metaKey && !/^F\d+$/.test(e.code)) e.preventDefault();
   if (e.repeat) return;
   if (e.isTrusted) TOUCH = false;   // (a real keyboard = the laptop prompts; the touch layer's own made-up key events don't count)
-  if (coldGateGo()) return;
   if (e.code === 'Escape') { CO.skipAt = performance.now(); return; }
   CO.held = CO.held || {}; CO.held[e.code] = true;
   coldInput({ type: 'key', code: e.code });
@@ -2002,8 +1995,8 @@ COLD_TICK.c5 = (sc, dt) => {
   const E = CO.end, C = COLD_END, A = E && E.A; if (!E) return;
   if (A) { clock += dt; try { if (A.action) updateAction(A, dt); } catch (e) { A.action = null; } A.x = A.y = A.z = 0; A.vx = A.vy = 0; }   // (the library's way: one man, ticked by hand, drawn on the page)
   E.boil = cK(CO.t, C.alive[0], C.alive[1] - C.alive[0]) * (1 - cK(CO.t, C.throw + C.release + 0.2, 0.3));
-  if (A && CO.t >= C.set && A.cradle) { A.cradle = false; A.ready = true; }
-  if (A && CO.t >= C.throw && !E.thrown) { E.thrown = true; A.ready = A.cradle = A.hasBall = false; animAct(A, 'throw', { dur: 0.5 }); }
+  if (A && CO.t >= C.set && !A.ready) A.ready = true;   // (the game QB's aiming hold: the chest cradle raised, ready to throw)
+  if (A && CO.t >= C.throw && !E.thrown) { E.thrown = true; A.ready = A.cradle = A.cock = A.hasBall = false; animAct(A, 'throw', { dur: C.thrDur }); }   // (the game QB's release and follow-through, as throwBall)
   else if (!A && CO.t >= C.throw) E.thrown = true;
   if (E.thrown && E.rel == null && CO.t >= C.throw + C.release) {
     E.h0 = E.hand ? { ...E.hand } : { x: 420, y: 430 }; E.rel = CO.t; E.tear = coldTearPts(E);
@@ -2189,6 +2182,7 @@ function coldWipeDraw(now) {
   ctx.strokeStyle = 'rgba(30,30,40,0.7)'; ctx.lineWidth = 3; ctx.strokeRect(0, 0, ww, H);
   ctx.restore();
 }
+const coldHandAt = (b, lk, t, label) => coldPrompt('press', { x: b.x + b.w - (lk ? 6 : 30), y: b.y + b.h / 2 - 4 }, { t, label, labelAt: { x: b.x + b.w + (lk ? 200 : 170), y: b.y + b.h / 2 } });   // (the start screen's hand and its words, right of button b)
 (function () {
   const d = drawStart, c = startClick;
   drawStart = function () {
@@ -2239,10 +2233,12 @@ function coldWipeDraw(now) {
       if (us > ws + 3.5) coldUnfx = null; }
     if (I && fk >= 1 && !I.handOn) { I.handOn = true; if (lk || !(frSaved() || pcrSaved())) coldHand = { t0: now, slide: true }; }   // (no hand once a franchise or a Career is saved)
     if (I && I.handOn && now - coldHand.t0 > C.handIn * 1000 + 200) coldIntro = null;
-    if (coldHand) {   // the pointing hand beside FRANCHISE (locked: until FRANCHISE is pressed; else until the first click anywhere)
-      const b = lk ? COLD_FR_BTN : START_BTNS.fr, t = (now - coldHand.t0) / 1000, sl = coldHand.slide ? (1 - cOut(t / C.handIn)) * 140 : 0;
+    if (coldHand) {   // a pointing hand beside FRANCHISE and one beside CAREER (locked: until FRANCHISE is pressed; else until the first click anywhere)
+      const t = (now - coldHand.t0) / 1000, sl = coldHand.slide ? (1 - cOut(t / C.handIn)) * 140 : 0;
       ctx.save(); ctx.globalAlpha = cClamp(t / (coldHand.slide ? C.handIn : 0.4)); ctx.translate(sl, 0);
-      coldPrompt('press', { x: b.x + b.w - (lk ? 6 : 30), y: b.y + b.h / 2 - 4 }, { t, label: 'Start your career.', labelAt: { x: b.x + b.w + (lk ? 200 : 170), y: b.y + b.h / 2 } }); ctx.restore();
+      coldHandAt(lk ? COLD_FR_BTN : START_BTNS.fr, lk, t, 'Start your franchise.');
+      if (!lk) coldHandAt(START_BTNS.car, false, t, 'Start your career.');
+      ctx.restore();
     }
     if (coldWipe) coldWipeDraw(now);
   };

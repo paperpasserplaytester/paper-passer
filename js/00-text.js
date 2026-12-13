@@ -253,7 +253,7 @@ const PCR_COLLEGE = {
   // the combine scorecard: a scout's one-word note by event, [great, middle, poor]; tips = each event's prompts in order (6 words max)
   note: { forty: ['BURNER', 'QUICK', 'PLODDER'], bench: ['STRONG', 'SOLID', 'LIGHT'], vert: ['EXPLOSIVE', 'SPRINGY', 'HEAVY'], broad: ['EXPLOSIVE', 'SOLID', 'STIFF'],
     cone: ['NATURAL', 'FLUID', 'STIFF'], shuttle: ['SUDDEN', 'QUICK', 'STIFF'] },
-  tips: { weigh: ['Step on the scale'], forty: ['Hold to set, let go', 'Tap on every step', 'Tap to lean'], bench: ['Hold to lower, let go', 'Keep the bar level'],
+  tips: { weigh: ['Step on the scale'], forty: ['Hold to set, let go', 'Tap a steady beat', 'Tap to lean'], bench: ['Hold to lower, let go', 'Keep the bar level'],
     vert: ['Hold, let go at top', 'Tap at the peak'], broad: ['Let go at full power', 'Tap at a good angle', 'Tap to stick it'], cone: ['Steer, tap at each cone'],
     shuttle: ['Tap as you reach the line'], wrgaunt: ['Tap as each ball arrives'] },
   injLines: ['WALK IT OFF: stay in and play through it', 'GET CHECKED: sit a series, learn how bad', 'HIDE IT: full speed, but it could get worse'],   // (the Career injury card's three choices)
@@ -1101,10 +1101,47 @@ const DRAFT_SCHOOLS = ['BAYOU STATE', 'GREAT LAKES TECH', 'NORTH PRAIRIE', 'COAS
   'MAGNOLIA', 'SILVER LAKE', 'FORT ASH', 'PALMETTO BAY', 'BIG SKY NORTH', 'CAPITAL CITY', 'THREE RIVERS', 'SAGEBRUSH', 'MAPLE GROVE', 'SOUTH RIDGE', 'TIDEWATER', 'ELK RAPIDS', 'SUNCOAST', 'BLACK HILLS TECH', 'WINDWARD'];
 const CHANGELOG = [
   { v: "v0.98", secs: [
+    ["A BETTER COMBINE, MORE SAVES AND ONE MENU SONG", [
+      "Franchise and Career get 10 save slots each. The NEW PLAYER ruler and scale are easier to grab and drag on phones too.",
+      "One song plays on every menu with a soft loop. Around the League is on by default and keeps its clips through a quick kickoff.",
+      "New-sticker dots on every achievement tab, start hints for Franchise and Career, one switch button in the phone workshop, and coach tips that stay on their paper.",
+      "Combine: big plates, a spotter who waits back, a bar that really racks, a half-drawn broad jump arc, and the gauntlet is your second drill with 3 defenders.",
+      "Combine field drills animate again and end straight on the scorecard. The 3-cone is faster, gauntlet balls bounce, and both 1v1 route drills get a QB who throws it right.",
+      "Career: one grade arrow per play at the whistle, with harsher grading. Let a punt bounce only inside your 10, taught in slow motion.",
+      "Receivers look back for the ball later, stumbles are real catch steps, crowd cheers last longer, and a back with no blockers runs straight ahead.",
+      "The intro QB throws a true-size ball with no click to begin, and a tip explains the orange run arrow.",
+    ]],
+    ["SMARTER BACKS AND PLAYOFFS THAT STAY YOURS", [
+      "Computer running backs read the front: they take the open lane, bounce outside or cut back, and hardly ever retreat. No more back stranded after a QB Career pitch.",
+      "Career: a card shows when you change teams, the playoffs stay on your Career home, and your report card shows after playoff games.",
+      "Deep routes get more room on easier difficulties, and THROW ON THE RUN counts any catch thrown on the move.",
+      "A receiver who catches facing back plants and turns before running, dunks keep the ball, spinning falls are rarer, and helmets lose their stray dots.",
+      "Announcers finish their line over the snap, halftime follows more receivers and pass defence, and footsteps are quieter.",
+    ]],
+    ["TUTORIAL SECTIONS, A CELEBRATION SHOP AND A SHARPER WEEK", [
+      "Tutorials come in sections with SKIP SECTION for what you already know, tip notes keep off other notes, and backs learn to catch high and low.",
+      "The franchise cart opens a shop with every celebration for your team. Previews show their props and the whole move, and Career hides moves your position never does.",
+      "Combine: tap a steady beat in the 40, a real lifter and spotter on the bench, retry as often as you like with your best standing, an easier 3-cone with sharp cuts.",
+      "Running backs: a tougher gauntlet to a 20-yard line, a route 1v1, an outside run period, pass drills that stay passes, and pads for contact drills.",
+      "Career: AUTO finishes your practice week, REST is one tap, pick where you want to be traded, a PERKS help button, and your grade and card foil always show.",
+      "Fewer broken tackles right after the catch, contested catches land a bit more, and a bobbled catch earns at least a rare symbol.",
+    ]],
+    ["PHONES THAT TEACH THE RIGHT MOVES", [
+      "Phones: every help screen and lesson shows the real swipes and taps, with new hand demos, and practice waits until you do the move.",
+      "Coach notes and tours keep off the play, the buttons and each other, the next tip shows right away, and Career practice opens on your player.",
+      "Bigger text and finger-sized buttons across menus, the scoreboard and pregame, with wider or paged screens for jobs, battles, settings and playbooks.",
+      "A resting thumb takes a moment longer to start a truck, and a lineman's swim counts in the pass rush lesson.",
+    ]],
+    ["THE BALL", [
+      "Tips, drops and bats come off the ball the way they were hit.",
+      "Corners and safeties tackle a receiver much better right after he catches it.",
+      "Loose balls and kicks bounce by how the football lands, rock as they roll, and fumbles pop out from the tuck.",
+      "Carriers hug the ball through jukes, spins, stiff arms, trucks and hurdles, dive with gloves over it, and a ball in the air passes behind nearer players.",
+    ]],
     ["CAREER, COMBINE AND CLEANUP PASS", [
       "Pitch plays: a held key steers the back from the catch, no more stall and wobble.",
       "Penalties spend no clock, jams are shorter and a DB holds one receiver at a time, contested catches land a bit more, whip, pivot and mesh routes cut sharper.",
-      "Combine: real bench press with a spotter, new broad jump and vertical looks, NEXT after the 3-cone and gauntlet, two retries a drill, DB runs its 1v1, RB drills keep their cast.",
+      "Combine: real bench press with a spotter, new broad jump and vertical looks, NEXT after the 3-cone and gauntlet, DB runs its 1v1, RB drills keep their cast.",
       "Career: one REST button, grading is the same at every difficulty, jersey number and typed height and weight on the new player page, leaner starter celebrations.",
       "DB career: R goes for the ball, E does nothing, hip flip removed, the camera follows his man, his grade counts only his plays.",
       "RB career: forced run and pass drills, calmer footsteps, plainer audible text.",

@@ -1490,10 +1490,11 @@ function pageFront(it) {
   const hy0 = y; y = pFlow(ht, hx, y, hw, 50, `bold 46px ${PF}`, PP.ink, 2, big ? 'left' : 'center');
   if (ht !== h.t) y = Math.max(y, hy0 + pWrap(h.t, `bold 46px ${PF}`, hw).slice(0, 2).length * 50);   // (the layout below never jumps while it types)
   pRule(26, y + 8, W - 26, 2); y += 18;
-  const more = it.st.slice(5), bot = more.length || it.q ? 580 : 606, cw = 392;   // (the ALSO INSIDE line / your pull quote takes the bottom strip)
-  pRule(437, y, 438, bot - y); pRule(842, y, 843, bot - y);
-  const hp = photoOf(h), phH = Math.round(cw / POST_PHOTO.ar);   // (the banner's photo runs the column's full width, the story below it)
-  let ly = hp ? (pPhoto(hp, 34, y, cw, phH), pFlow(h.b, 34, y + phH + 20, cw, 24, `18px ${PF}`, PP.ink, Math.max(2, Math.min(11, Math.floor((bot - 40 - (y + phH + 20)) / 24))))) : h.s || h.lg ? Math.max(pFlowBeside(h.b, 34, y, cw, 24, `18px ${PF}`, PP.ink, 11, 182, 206), y + 190 + 18, (pPortrait(h.s || { n: '' }, 34, y, 170, 190, h.s ? null : h.lg), 0)) : pFlow(h.b, 34, y, cw, 24, `18px ${PF}`, PP.ink, 11);
+  const more = it.st.slice(5), bot = more.length || it.q ? 580 : 606, wide = TOUCH && !it.st.length;   // (wide: a lone lead on a phone takes the whole page instead of one column; the ALSO INSIDE line / your pull quote takes the bottom strip)
+  const cw = wide ? W - 68 : 392;
+  if (!wide) { pRule(437, y, 438, bot - y); pRule(842, y, 843, bot - y); }
+  const hp = photoOf(h), pw = wide ? 540 : cw, phH = Math.round(pw / POST_PHOTO.ar);   // (the banner's photo runs the column's full width, the story below it)
+  let ly = hp && wide ? (pPhoto(hp, 34, y, pw, phH), Math.max(y + phH, pFlow(h.b, 34 + pw + 24, y, cw - pw - 24, 32, `23px ${PF}`, PP.ink, 12))) : hp ? (pPhoto(hp, 34, y, cw, phH), pFlow(h.b, 34, y + phH + 20, cw, 24, `18px ${PF}`, PP.ink, Math.max(2, Math.min(11, Math.floor((bot - 40 - (y + phH + 20)) / 24))))) : h.s || h.lg ? Math.max(pFlowBeside(h.b, 34, y, cw, 24, `18px ${PF}`, PP.ink, 11, 182, 206), y + 190 + 18, (pPortrait(h.s || { n: '' }, 34, y, 170, 190, h.s ? null : h.lg), 0)) : pFlow(h.b, 34, y, cw, 24, `18px ${PF}`, PP.ink, 11);
   { const P = postS(), A = h.a && P.arcs.find(q => q.id === h.a), E = P.ev;   // (the banner story's saga: its question, or its tracker strip)
     if (A && E && E.arc === A.id && postAskOn() && postItemDef(E) && bot - ly > 130) { postAskBox(34, ly + 4, cw, 100); ly += 106; }
     else if (A && bot - ly > 90) { pTracker(A, 34, ly + 6, 300, 28); ly += 38; }
@@ -1692,7 +1693,7 @@ function postOpen() {
 }
 const postUnread = () => { if (!postOn()) return 0; const P = postS(); return Math.max(0, P.n - P.read); };
 // phones: every serif size the Post draws (headlines, body, captions) is scaled up so it reads, for the length of the page's draw
-const POST_TOUCH_K = 1.22;
+const POST_TOUCH_K = 1.34;
 // if that fails too it shows a plain page with the BACK button, which always works)
 function drawPostSafe() {
   ctx.save();
@@ -1942,7 +1943,7 @@ function drawStartBtns() {
   menuBtn(MENU_HL_BTN, savedHighlights.length ? `GALLERY\n${savedHighlights.length} SAVED` : 'GALLERY', IN_GAME_PAPER.yellow, 22);   // (the saved highlights page: // --- gallery)
 }
 function titleStamp(cx, cy) { const k = START_TITLE.h / 160; qsStamp(cx, cy - 12 * k, 'PAPER PASSER', '#c0392b', -0.005, 1, Math.round(60 * k), { distress: 7 }); }   // (centre of the title sheet, inside its own tilt; scaled to the sheet's height)
-const MENU_HL_BTN = { x: W - 270, y: 620, w: 240, h: 70, mat: BM('card', 'btnFilm', 'go') }, BUILD_STAMP = '2026-12-09 REL-2';   // (rb.qcI / qb.bpI = the pre-snap blitz call)   // (qb.ceX / ceY synced)   // (rush / block move looks: rlk / rlt / rld in snapshots)   // (defensive calls: new coverage names + dsgFake in snapshots)   // (side-view celebrations port)   // (an announcer line carries n = its name variant)   // (announcer lines travel by index, so new line tables need matching builds; the host decides the lobby's teams, step-clock stamps, key presses on both channels, each device's own camera, field presses as world spots)
+const MENU_HL_BTN = { x: W - 270, y: 620, w: 240, h: 70, mat: BM('card', 'btnFilm', 'go') }, BUILD_STAMP = '2026-12-12 ANN-1';   // (rb.qcI / qb.bpI = the pre-snap blitz call)   // (qb.ceX / ceY synced)   // (rush / block move looks: rlk / rlt / rld in snapshots)   // (defensive calls: new coverage names + dsgFake in snapshots)   // (side-view celebrations port)   // (an announcer line carries n = its name variant)   // (announcer lines travel by index, so new line tables need matching builds; the host decides the lobby's teams, step-clock stamps, key presses on both channels, each device's own camera, field presses as world spots)
 let quickMenu = false;   // QUICK PLAY (START_BTNS.ex) drop down: EXHIBITION / 1V1 / ONLINE take the place of FRANCHISE / CAREER / TUTORIAL (same buttons, same size)
 function startClick(p) {
   if (quickMenu) {   // (the drop down takes the click; anywhere else just closes it)
@@ -3605,7 +3606,7 @@ function drawOnlineHud() {   // in a match: whose decision it is, on the coach's
     const nx = ONL.host ? onlNextBits() : ONL.nx || 0, me = ONL.host ? 1 : 2;
     if (nx & me) t = 'Waiting for opponent...'; else if (nx) t = 'Opponent is ready. Tap to go!';
   }
-  if (t) ftNote(t, W / 2 - COACH_NOTE.w * ftNk() / 2, TOP_BAR + 10);
+  if (t) { const x = W / 2 - ftNoteW() / 2; ftNote(t, x, noteBoxClear(x, TOP_BAR + 10, ftNoteW(), ftNoteH(t), 1)); }   // (under the top callout while one is up: NOTE_BOX)
 }
 // --- online match flow (phase 4): pause, forfeit, disconnects, away, AFK, result screen, rematch -----------------------------
 // The host decides everything (the guest's pause / forfeit requests are messages); both devices draw the same overlay from ONL.view (the host's own

@@ -4030,13 +4030,12 @@ const KO_CATCH = { z: 10, reach: 3, run: 8.5 };   // kick / punt catches: the ba
 // the punt / kick catch spot: how far along the flight (0-1) the ball is chest high on its way down
 const kickChestP = (who, h) => { const cz = figZ(who, KO_CATCH.z * S); return h > cz ? 1 - Math.asin(cz / h) / Math.PI : 1; };
 const KOK_TB_PREF = 0.5;   // x the odds the computer's returner brings an end-zone kick out (half as likely: more touchbacks)
-const KICK_BOUNCE = { reach: 3, roll: 0.5, hop: 230, gravity: 700, rest: 0.5, friction: 0.9, pick: 1.3 * YD, runner: 8.5 * YD, picks: 0.9, jumpZ: 70, jumpR: 2 * YD, jumpLift: 14 };   // (jumpZ = ball height in S units a return man can leap up to, jumpR = how far over his head / reach, jumpLift = his leap height) a kick nobody can get under: farther than reach yd from the landing spot = it hops on (roll x the flight's speed, hop / gravity in S units/s, rest = bounce kept, friction /s on the turf), pick = how close a man must be to take it, picks = his odds to field it clean
+const KICK_BOUNCE = { reach: 3, roll: 0.5, hop: 230, pick: 1.3 * YD, runner: 8.5 * YD, picks: 0.9, jumpZ: 70, jumpR: 2 * YD, jumpLift: 14 };   // (jumpZ = ball height in S units a return man can leap up to, jumpR = how far over his head / reach, jumpLift = his leap height) a kick nobody can get under: farther than reach yd from the landing spot = it hops on (roll x the flight's speed, hop in S units/s), pick = how close a man must be to take it, picks = his odds to field it clean
 // the ball hops and rolls; the return team goes after it. Out of bounds: a punt is marked where it left the field, a kickoff at the 40.
 function kickBounce(k, dt) {
   const B = k.bounce, G = KICK_BOUNCE;
   B.t += dt;
-  ball.x += B.vx * dt; ball.y += B.vy * dt; ball.z += B.vz * dt; B.vz -= G.gravity * S * dt; ball.rot += dt * 10;
-  if (ball.z <= 0) { ball.z = 0; if (B.vz < -40 * S) { bounceSfx(-B.vz * 0.8); const pk = wxPlug(ball.x, ball.y); B.vz = -B.vz * G.rest * pk; B.vx *= pk; B.vy *= pk; /* (a puddle / mud: it plugs) */ } else B.vz = 0; /* the ball meets the turf: the same bounce sound as a loose ball */ const fr = Math.exp(-G.friction * dt); B.vx *= fr; B.vy *= fr; }
+  ballTurf(dt, false);   // (the same bounces and roll as any ball on the turf)
   const ret = [rb, ...k.front], team = k.letGo ? [] : ret;   // (let go: the return team stays off it; the cover can down it, or it rolls where it rolls)
   for (const q of [...team, ...k.cover]) {
     if (q.action || q === k.kicker) continue;
@@ -4044,9 +4043,9 @@ function kickBounce(k, dt) {
     steer(q, ball.x, ball.y, Math.max(q.top || 0, G.runner), 14 * YD, dt);
     clampField(q); setVelocity(q, px, py, dt); q.face = Math.sign(ball.x - q.x) || q.face;
   }
-  const done = () => { kickoff = null; for (const q of ret) { q.reach = false; q.z = 0; } rb.reach = false; k.kicker.kickSwing = false; ball.tumbling = null; ball.z = 0; };
+  const done = () => { kickoff = null; for (const q of ret) { q.reach = false; q.z = 0; } rb.reach = false; k.kicker.kickSwing = false; ball.tumbling = null; ball.z = 0; ball.turf = false; };
   // (out of bounds / out the back: the ball keeps its roll on out of the picture, never stopping dead on the line)
-  const rollOn = () => { const z = ball.z; done(); const sp = Math.max(1, Math.hypot(B.vx, B.vy)), mn = 9 * YD / sp; Object.assign(ball, { z, loose: true, rollOut: true, live: false, fumble: false, blocked: false, inAir: false, vx: B.vx * Math.max(1, mn), vy: B.vy * Math.max(1, mn), vz: Math.max(0, B.vz), spin: 10 }); };
+  const rollOn = () => { const z = ball.z; done(); const sp = Math.max(1, Math.hypot(ball.vx, ball.vy)), mn = 9 * YD / sp; Object.assign(ball, { z, loose: true, rollOut: true, live: false, fumble: false, blocked: false, inAir: false, vx: ball.vx * Math.max(1, mn), vy: ball.vy * Math.max(1, mn), vz: Math.max(0, ball.vz) }); };
   if (ball.y < Y_MIN || ball.y > Y_MAX) {
     rollOn();
     if (k.punt) { if (ball.x > 0 && ball.x < CELEB.puntDeepYd * YL) celebPuntDeep(null, k.kicker); return endPlay(`Punt  -  out of bounds at ${spot(ball.x)}`, Math.max(YL, Math.min(FIELD - YL, ball.x))); }
@@ -4058,8 +4057,8 @@ function kickBounce(k, dt) {
   const near = B.t < (B.hold || 0) ? null : [...team, ...k.cover].filter(q => !q.action && q !== k.kicker && ((team.includes(q) && ball.z < G.jumpZ * S && dist(q, ball) < G.jumpR) || (ball.z < 16 * S && dist(q, ball) < G.pick))).sort((a, b) => dist(a, ball) - dist(b, ball))[0];
   if (!near && B.t < 6) return;
   const BT = KPRO.pt.bat;
-  if (k.punt && near && k.cover.includes(near) && !B.batted && ball.x > 0 && ball.x < BT.yd * YL && B.vx < -BT.minV * YD && Math.random() < BT.p) {   // rolling at the goal line: he bats it back out (from the field of play) for a teammate to down
-    B.batted = true; B.vx = Math.abs(B.vx) * 0.6 + 2 * YD; B.vy *= 0.5; B.vz = 70 * S; B.hold = B.t + 0.5; near.armsUp = true; near.armsUpT = clock + 0.45; popup(near, 'BATTED BACK', '#7dff8a'); return;
+  if (k.punt && near && k.cover.includes(near) && !B.batted && ball.x > 0 && ball.x < BT.yd * YL && ball.vx < -BT.minV * YD && Math.random() < BT.p) {   // rolling at the goal line: he bats it back out (from the field of play) for a teammate to down
+    B.batted = true; ball.vx = Math.abs(ball.vx) * 0.6 + 2 * YD; ball.vy *= 0.5; ball.vz = 70 * S; B.hold = B.t + 0.5; near.armsUp = true; near.armsUpT = clock + 0.45; popup(near, 'BATTED BACK', '#7dff8a'); return;
   }
   if (!near || k.cover.includes(near)) {   // the kicking team downs it (or nobody gets it): the return team's ball where it lies
     done(); if (near) popup(near, ball.x < 0 ? 'TOUCHBACK' : 'DOWNED', ball.x < 0 ? '#7fe3ff' : '#7dff8a');
@@ -4067,7 +4066,7 @@ function kickBounce(k, dt) {
     if (k.punt && ball.x < CELEB.puntDeepYd * YL) celebPuntDeep(near, k.kicker);   // (dead inside the 10: see celebrations)
     return endPlay(`${k.punt ? 'Punt' : 'Kickoff'}  -  downed at ${spot(ball.x)}`, Math.max(YL, Math.min(FIELD - YL, ball.x)));
   }
-  if (Math.random() > G.picks) { B.vz = 90 * S; B.vx += (Math.random() - 0.5) * 4 * YD; B.vy += (Math.random() - 0.5) * 4 * YD; popup(near, 'BOBBLED', '#ff6b6b'); B.hold = B.t + 0.6; return; }
+  if (Math.random() > G.picks) { ball.vz = 90 * S; ball.vx += (Math.random() - 0.5) * 4 * YD; ball.vy += (Math.random() - 0.5) * 4 * YD; popup(near, 'BOBBLED', '#ff6b6b'); B.hold = B.t + 0.6; return; }
   // fielded off the turf: the return is live from here (in the end zone too: it's only a touchback once he's down or kneels there)
   near.hasBall = true; near.engaged = false; near.assign = null; done();
   state = 'run'; runner = near; los = near.x; lineToGain = Math.min(FIELD, near.x + 10 * YL); runStart = clock; near.speed = Math.max(near.speed || 0, 4 * YD);
@@ -4424,7 +4423,9 @@ function updateKickoff(dt) {
   const chestCatch = !outKick && !k.letGo && !rb.action && p >= f.pc && Math.hypot(rb.x - f.cx, rb.y - f.cy) <= KO_CATCH.reach * YD;   // (it drops to his chest right where he's set)
   if (p >= 1 && !outKick && !chestCatch && (k.letGo || Math.hypot(rb.x - f.tx, rb.y - f.ty) > KICK_BOUNCE.reach * YD)) {   // he can't get under it in time: it hits the turf and bounces
     const sp = KICK_BOUNCE.roll / f.T;
-    k.bounce = { t: 0, vx: (f.tx - f.fx) * sp, vy: (f.ty - f.fy) * sp, vz: KICK_BOUNCE.hop * S };
+    k.bounce = { t: 0 };
+    ball.vx = (f.tx - f.fx) * sp; ball.vy = (f.ty - f.fy) * sp; ball.vz = KICK_BOUNCE.hop * S; ball.turf = true;
+    ballTumble(ball.rot * 0.6, (Math.random() < BOUNCE.kickBack ? -1 : 1) * BOUNCE.kickSpin, 0);   // (on from the angle it was drawn at)
     ball.tumbling = null; rb.reach = false; k.kicker.kickSwing = false; k.kicker.kickWind = 0; k.kicker.followV = 0;
     msg = 'Nobody under it  -  live ball!';
     return;
@@ -4564,7 +4565,7 @@ function drawPauseIcons(gear = true) {
   if (hlFront()) { ctx.save(); menuBtn(PAUSE_BTN, '', IN_GAME_PAPER.red, 16, exitIcon); ctx.restore(); return; }
   ctx.save(); menuBtn(PAUSE_BTN, '', IN_GAME_PAPER.green, 16, pauseIcon); ctx.restore();
   if (gear && pauseGearOn()) { ctx.save(); menuBtn(PAUSE_GEAR, '', '#8b8e90', 16, pauseGearIcon); ctx.restore(); }
-  if (gear) { pcrRrqDraw(); drawStarPm(); }   // (a Career receiver's route moves ? beside the gear, and its card; the STAR FACTOR star and its note)
+  if (gear) { pcrRrqDraw(); drawStarPm(); }   // (a Career receiver's route moves ? beside the gear, and its card; the STAR FACTOR star)
   drawTapLog();
 }
 function drawTapLog() {   // DEBUG > TAPS (tapLogNote, 14): the last presses while paused, over the sheet
@@ -4821,48 +4822,29 @@ const noPause = () => !paused && !(rec && rec.replaying) && (halfShown() || (sta
 const btnHit = (p, b, pad = PAUSE_ICON.touchPad) => { const m = TOUCH ? pad : 0; return !!b && b.x !== undefined && p.x >= b.x - m && p.x <= b.x + b.w + m && p.y >= b.y - m && p.y <= b.y + b.h + m; };
 const overPauseButton = p => btnHit(p, PAUSE_BTN, PAUSE_PAD) && !(TOUCH && pauseGearOn() && p.x > PAUSE_BTN.x + PAUSE_BTN.w + 1.5 * TOP_PAD);   // (the gear next to it takes its own side of the gap)   // (a finger gets a little room around the small icon)
 // the touch version (phones / tablets: TUI.on) of the list below
+const tgRow = id => [TOUCH_GESTURES[id].short, TOUCH_GESTURES[id].how];
 const KEYBINDS_MOBILE = [
   ['BEFORE THE SNAP', ''],
   ['Drag the QB', 'Pass play: snap and start aiming (lift your finger to throw)'],
   ['Tap the RB', 'Run play: snap, hand off or pitch to the back'],
-  ['SNAP / NEXT', 'Snap the ball / start the next play'],
   ['AUDIBLE', 'New route combos (2-4 per play, by QB awareness)'],
   ['Tap a receiver', 'Hot route: cycles his route (1-3 men a play, by QB awareness)'],
   ['FIELD GOAL / PUNT', 'Before the snap: kick it (punt on 4th down). GO FOR IT puts your play back'],
-  ['LOB / BULLET', 'Toggle lob / bullet - any time'],
   ['TIMEOUT', 'Timeout once the play is over (stops the runoff)'],
   ['Pause button', 'Pause menu (resume, reset, sim ahead)'],
   ['IN THE POCKET', ''],
   ['Joystick', 'Move the QB (up toward the line: throws on the run go shorter)'],
-  ['JUKE UP / DOWN, SPIN', 'Juke / spin away from a rusher (hold STIFF ARM to fend off)'],
   ['Lift your finger', 'Throw to the spot (drag backwards = tuck and run)'],
+  tgRow('lob'), tgRow('spin'), tgRow('juke'), tgRow('stiff'), tgRow('step'),
   ['BALL IN THE AIR', ''],
-  ['Swipe up', 'Jump / high-point it (near the sideline: a toe tap attempt)'],
-  ['Swipe down', 'Dive catch: lay out for it, sure hands in traffic'],
-  ['Swipe forward', 'Catch and run: sprint at full speed through the catch (a little riskier when covered)'],
-  ['Swipe backward', 'One-handed catch (bigger radius, more drops)'],
+  tgRow('jump'), tgRow('low'), tgRow('yac'), tgRow('one'),
   ['Joystick', 'Steer the receiver'],
   ['WITH THE BALL', ''],
   ['Joystick', 'Run: downfield by default'],
-  ['JUKE UP / DOWN', 'Juke up / down'],
-  ['ZIG-ZAG SWIPE', 'Jab juke: fake one way, cut the other'],
-  ['DIVE', 'Dive forward (QB: slide)'],
-  ['HURDLE', 'Leap over a defender who is a couple of yards ahead (too close and he hits you in the air)'],
-  ['SPIN', 'Spin move'],
-  ['Triple-tap the field', 'Showboat (the first two taps are the hurdle): keep tapping to keep it going. Slower, and the ball is much looser'],
-  ['STIFF ARM (hold)', 'Hold a tackler off (slower), keep holding for the best shove'],
-  ['TRUCK (hold)', 'Head down, runs over tacklers in front/side (looser ball)'],
-  ['PROTECT (hold)', 'Both arms on the ball, almost no fumbles, but slower and no moves'],
-  ['KNEEL / FAIR', 'Kneel for a touchback or fair catch on a kick'],
-  ['SWIPE FORWARD (punt in the air)', 'Let it go: he steps away and the punt bounces where it will'],
-  ['Tap the field (after the whistle)', 'Your player celebrates his score or big play, when he has one ready'],
+  tgRow('juke'), tgRow('jab'), tgRow('spin'), tgRow('stiff'), tgRow('truck'), tgRow('hurdle'), tgRow('dive'), tgRow('showboat'), tgRow('fair'), tgRow('letGo'), tgRow('celebrate'),
   ['PLAYING DEFENSE (settings: CPU DEFENSE off)', ''],
   ['Joystick', 'Move your defender. Anyone can blitz: run him through the line toward the QB'],
-  ['SWITCH / tap a player', 'Switch to the defender nearest the ball'],
-  ['DIVE', 'Dive tackle from a few yards off'],
-  ['HIT STICK', 'Big hit, can whiff'],
-  ['STRIP', 'Try to knock the ball out'],
-  ['JUMP', 'Jump for the ball: time it to arrive with the ball'],
+  tgRow('d1'), tgRow('d4'), tgRow('d2'), tgRow('d3'), tgRow('rush'),
   ['Tap your held defender', 'Chop at a stiff arm when the white ring flashes (helps tear it off)'],
   ['Swipe (their kick, card up)', 'Block attempt: when a card pops over your free rusher, swipe the way its arrow points as the ball is kicked. Wrong way or late = a whiff'],
   ['Tackling', 'Automatic once you get to the ball carrier'],
@@ -4904,8 +4886,7 @@ const KEYBINDS = [
   ['Hold S / W + A / D', 'One-handed diving / leaping catch'],
   ['Arrow keys', 'Steer the receiver'],
   ['WITH THE BALL', ''],
-  ['WASD / IJKL / arrows', 'Run: downfield by default (W / S alone: shallow diagonal; with left / J or sprinting: steeper)'],
-  ['Hold A', 'Sprint (looser ball, fewer broken tackles)'],
+  ['WASD / IJKL / arrows', 'Run: downfield by default (W / S alone: shallow diagonal; with left / J: steeper)'],
   ['Double-tap W / S', 'Juke up / down'],
   ['Tap W then S (or S then W)', 'Jab juke: fake one way, cut the other'],
   ['V (with the ball)', 'Dive forward (QB: slide)'],
@@ -5079,6 +5060,7 @@ function drawTopCallout() {
   ctx.globalAlpha *= a;
   ctx.font = 'bold 26px monospace'; ctx.textAlign = 'center'; ctx.textBaseline = 'middle';
   const N = COACH_NOTE, w = Math.min(W - 40, ctx.measureText(topCallout.text).width + 44), h = 44, y = TOP_BAR + 10 - drop;   // (the coach's yellow sticky note; a long call, like a record falling, squeezes to fit)
+  noteBoxSet(0, W / 2 - w / 2, TOP_BAR + 10, w, h);   // (its settled spot: placed notes keep off it)
   ctx.translate(W / 2, y + h / 2); ctx.rotate(N.tilt * 0.5);
   ctx.fillStyle = 'rgba(0,0,0,0.22)'; ctx.fillRect(-w / 2 + 4, -h / 2 + 5, w, h); ctx.fillStyle = N.paper; ctx.fillRect(-w / 2, -h / 2, w, h);
   ctx.fillStyle = 'rgba(200,170,40,0.35)'; ctx.fillRect(-30, -h / 2 - 8, 60, 16);   // (tape)
@@ -5230,7 +5212,7 @@ function draw() {
     { const f = fbCarrier(); if (f && !pcrBackMine(f) && (pcrShowFor(f) || pcrRunRing(f))) drawPickCircle(f, RB_COLOR, 'FB RUN'); }   // (two backs: either one can carry)
   }
   inRp = !!(rec && rec.replaying);   // (a replay shows the tape and nothing of the live play's controls: no aim, meters, reticle, landing ring)
-  if (aim && !inRp && (!ONL.on || onlIAmOff())) drawAim();   // (online: only the thrower sees his aim)
+  if (aim && !inRp && (!ONL.on || onlIAmOff()) && !pcrWrDrill() && !pcrRbDrill()) drawAim();   // (online: only the thrower sees his aim; a Career receiver's / back's drill: the aim is the computer QB's, never drawn)
   const kickAim = !inRp && state === 'kickoff' && kick && kick.userKo && kick.target && !kick.onside && ['target', 'power', 'aim'].includes(kick.phase) && onlKickOwner();
   if (kickAim) drawKickReticle('ground');
   if (ball.inAir && !cinemaOn() && !inRp) {
@@ -5242,7 +5224,7 @@ function draw() {
   // a ball lying on the turf (nobody holding it) sorts in with the players, so men in front of it can hide it
   // (a ball in someone's hands goes right on top of him, but under anyone standing in front of him)
   const holder = ballHolder();   // (the ball's real owner; a QB holding it at his chest in the pocket has hasBall false but draws it, over him, not behind)
-  const ballDown = !ball.tucked && ball.z < 20 * S && !holder;
+  const ballSorts = !ball.tucked && !holder;   // (a loose or flying ball is painted among the players by its turf spot)
   BALL_OWN = ballOwnerNow(); BALL_OWN_ON = true;   // (the one owner of the game ball this paint)
   let ballDrawn = tossing() || !!BALL_OWN;   // (in his hands: drawn by drawPlayer)
   const cullX = (W / 2 + PAD) / camZ() + 8 * YD;   // (players far off the sides of the screen aren't drawn: the sidelines hold a lot of bodies)
@@ -5261,6 +5243,7 @@ function draw() {
   const gpY = goalPostBaseY(), gpF = Math.abs(POST_X - camX) < cullX, gpN = Math.abs(-ENDZONE - camX) < cullX;
   let gpDone = !gpF && !gpN;
   const gpBase = () => { gpDone = true; if (gpF) drawGoalPost(POST_X, 1, 'base'); if (gpN) drawGoalPost(-ENDZONE, -1, 'base'); };   // (the posts' pads + goosenecks, in y order with the players)
+  if (ballSorts) { BALL_PART = 1; drawBall(); BALL_PART = 2; }   // (its shadow first, under every player)
   for (let i = 0; i < DRAW_ORDER.length; i++) {
     const p = DRAW_ORDER[i];
     if (Math.abs(p.x - camX) > cullX && p !== holder) continue;
@@ -5273,7 +5256,7 @@ function draw() {
       continue;
     }
     // compare where they touch the turf: a player's feet are FOOT below his y, the ball's underside ~4 px below its y
-    if (ballDown && !ballDrawn && p.y + FOOT > ball.y + 4 * S) { drawBall(); ballDrawn = true; }
+    if (ballSorts && !ballDrawn && p.y + FOOT > ball.y + 4 * S) { drawBall(); ballDrawn = true; }
     drawPlayer(p);
     if (p === holder && !ballDrawn && ball.z < 20 * S) { drawBall(); ballDrawn = true; }
     } catch (e) { while (ctxDepth > dd) ctx.restore(); ctx.globalAlpha = 1; drawFail(e); }
@@ -5281,7 +5264,7 @@ function draw() {
   plLod = false; plGame = false; REF_HAS.relay = false;
   if (!gpDone) gpBase();
   if (!ballDrawn) drawBall();
-  BALL_OWN_ON = false;
+  BALL_PART = 0; BALL_OWN_ON = false;
   if (pt) { const ap = allPlayers(), nc = ap !== drawCastAP; drawCastAP = ap; pt = perfMark(nc ? 'd.players.newCast' : 'd.players', pt); }   // (the first paint of a new line-up / cast has its own name)
   if (SL.exN) slExUpTo(1e9);
   if (SL.on) { slDrawSide(1); refDrawItems(1); }
@@ -5332,7 +5315,7 @@ function draw() {
   if (!pcrTutLive()) drawScoreboard();   // (a Career PRACTICE: no score, quarter, clock or down)
   if (pt) pt = perfMark('d.score', pt);
   if (!cine) wxBadge();   // (the weather sits at the top bar's right end)
-  if (!cine && GRS.t >= 0) grsDraw();   // (the Career grade corner: under the top bar's right end)
+  if (!cine) grsDraw();   // (the Career grade corner: under the top bar's right end)
   if (!(game && game.penQ) && !REV && !revWait) drawContHint();   // (not over a flag card or a booth review)
   if (pt) pt = perfMark('d.hud', pt);
   const simUp = state === 'sim' && !halfHold;   // (the sim box's dark layer covers the field: the banner goes over it, drawn right after drawSim)
@@ -5501,7 +5484,6 @@ function draw() {
       ctx.fillText('SIM AHEAD', W / 2, H / 2 - 188);
       for (const b of pmSims()) drawSimButton(b, simAvailable(b.id));
       ctx.save(); menuBtn(P.back, 'BACK', IN_GAME_PAPER.red, 20); ctx.restore();
-      ctx.font = '14px monospace'; ctx.fillStyle = traceInk(true); ctx.fillText('press Esc to resume', W / 2, P.back.y + 72);
     } else if (resetAsk && !tut) {   // confirm: this throws the game away (resetAsk === 'leave': back to the matchup screen)
       pauseSim = false;
       ctx.fillText(resetAsk === 'leave' ? (pracLive() || pcrTutLive() ? 'LEAVE PRACTICE?' : 'LEAVE THIS GAME?') : 'RESET THIS GAME?', W / 2, P.resume.y - 40);
@@ -5539,10 +5521,10 @@ function draw() {
       if (pmItems().includes('reset')) tab('reset', tut.saved && tut.saved.screen === 'start' ? 'END TUTORIAL' : 'SKIP TUTORIAL', IN_GAME_PAPER.red);
       if (pmResetOn()) { ctx.save(); menuBtn(pmResetRect(), 'RESET GAME', IN_GAME_PAPER.red, PM_RESET.fs); ctx.restore(); }
       if (!tut) tab('leave', pracLive() || pcrTutLive() ? 'LEAVE PRACTICE' : 'LEAVE GAME', leaveOK() ? IN_GAME_PAPER.red : IN_GAME_PAPER.off, leaveOK());
-      const lr = pmRect(pmItems().slice(-1)[0]);
-      ctx.font = '14px monospace'; ctx.fillStyle = traceInk(true); ctx.fillText(TOUCH ? '' : 'press Esc to resume', lr.x + lr.w / 2, lr.y + lr.h + 22);
+      if (!TOUCH) { const r = pmRect('resume'); ctx.textAlign = 'right'; ctx.font = 'bold 11px monospace'; ctx.fillStyle = paperInk(IN_GAME_PAPER.green); ctx.fillText('Esc', r.x + r.w - 12, r.y + r.h - 11); ctx.textAlign = 'center'; }   // (the key, inside its own button)
     }
     ctx.restore();
+    drawStarPmNote();
   }
   if (showKeys) drawKeybinds();   // (over the pause screen when both are up)
 }
@@ -5559,7 +5541,9 @@ const tipHeld = k => !!(TIP_HOLD.cur && TIP_HOLD.cur.k === k);
 const tipRectAt = p => [NAMES_RECT, KEY_TIPS_RECT].some(r => r && p.x >= r.x && p.x <= r.x + r.w && p.y >= r.y && p.y <= r.y + r.h);   // (a press here is the tip's on touch too: never deferred, skipped, scrubbed or a stick)
 function tipClick(p) {
   const hit = r => r && p.x >= r.x && p.x <= r.x + r.w && p.y >= r.y && p.y <= r.y + r.h;
-  if (hit(KEY_TIPS_RECT)) { SETTINGS.keyTipsShut = SETTINGS.keyTipsShut === false; saveSettings(); return true; }   // (key tips: a click toggles, remembered)
+  if (hit(KEY_TIPS_RECT)) {   // (key tips: a click toggles, remembered; on an auto-minimized box it opens it over the note)
+    if (!keyTipsAuto) { SETTINGS.keyTipsShut = SETTINGS.keyTipsShut === false; saveSettings(); }
+    keyTipsForced = SETTINGS.keyTipsShut === false; return true; }
   if (hit(NAMES_RECT) && !HT) { TIP_HOLD.cur = { k: 'names', t0: performance.now(), x: p.x, y: p.y }; return true; }
   return false;
 }
@@ -5571,12 +5555,12 @@ const hintScale = () => TOUCH ? TIP_HINT.touch : TIP_HINT.desk;
 // after the whistle with no input for CONT_HINT.wait s (and the runoff off the clock), a pulsing TAP / CLICK TO CONTINUE: the dead ball looked frozen
 const CONT_HINT = { wait: 4, font: 24, fontTouch: 34, y: 118, rate: 260 };   // s idle, px, px from the bottom, ms per pulse step
 function drawContHint() {
-  if (state !== 'done' || paused || results || tut || game.over || (rec && rec.replaying) || reelOn() || hl || HT || ONL.guest || (typeof CO !== 'undefined' && CO)) return;
+  if (state !== 'done' || paused || results || tut || game.over || (rec && rec.replaying) || reelOn() || hl || HT || ONL.guest || (typeof CO !== 'undefined' && CO) || campLive()) return;   // (a camp has its own at the top: ftGoOnDraw)
   if (game.runoff > 0 || celebWaiting() || injuryShowing() || fourthPending || patMode === 'choose' || bannerUp() || !playSettled()) return;
   const now = performance.now(); if (now - Math.max(playEndedAt, menuInputAt) < CONT_HINT.wait * 1000) return;
   contHintDraw();
 }
-function contHintDraw() {   // the pulsing TAP / CLICK TO CONTINUE (drawContHint; camps' reminder, campDraw)
+function contHintDraw() {   // the pulsing TAP / CLICK TO CONTINUE (drawContHint)
   const now = performance.now(), fs = TOUCH ? CONT_HINT.fontTouch : CONT_HINT.font, a = 0.45 + 0.55 * (0.5 + 0.5 * Math.sin(now / CONT_HINT.rate));
   ctx.save(); ctx.globalAlpha = a; ctx.font = `bold ${fs}px monospace`; ctx.textAlign = 'center'; ctx.textBaseline = 'middle';
   ctx.lineWidth = Math.max(3, fs / 6); ctx.strokeStyle = 'rgba(0,0,0,0.75)'; ctx.lineJoin = 'round';
@@ -5585,21 +5569,22 @@ function contHintDraw() {   // the pulsing TAP / CLICK TO CONTINUE (drawContHint
 }
 // --- key tips (top left, under the pause button: what to press right now; click / tap to show or hide, remembered in SETTINGS.keyTipsShut; SETTINGS.hideKeyTips = never drawn) ---
 const KEY_TIPS = { bg: 'rgba(8,12,10,0.75)', gap: 8, row: 22, rowTouch: 30, font: 14, fontTouch: 19, pad: 8, w: 210, wTouch: 270, edge: 12, bot: 10 };   // (bottom right on a laptop, edge / bot = px from the right / bottom; on touch the buttons own the bottom right: right side under the AUDIBLE / TIMEOUT row)
+const tgTip = (id, what) => [TOUCH_GESTURES[id].short, what];
 const KEY_TIP_ROWS = {   // situation -> [desktop rows, touch rows]: [key, a few words]
   pre: [[['Drag QB', 'pass play'], ['Click RB', 'run play'], ['Q', 'audible'], ['B / P', 'kick or punt']], [['Drag QB', 'pass play'], ['Tap RB', 'run play'], ['AUDIBLE', 'new routes']]],
-  pocket: [[['WASD', 'move'], ['R', 'spin away'], ['Let go', 'throw'], ['V', 'lob / bullet']], [['Joystick', 'move'], ['SPIN', 'spin away'], ['Lift finger', 'throw']]],
-  flight: [[['W', 'leap for it'], ['S', 'secure it'], ['A', 'catch and run'], ['D', 'one hand']], [['Swipe up', 'leap for it'], ['Swipe down', 'dive for it'], ['Swipe fwd', 'catch and run']]],
-  run: [[['WASD', 'run'], ['Hold A', 'sprint'], ['R', 'spin'], ['Hold Q', 'stiff arm'], ['E', 'hurdle'], ['V', 'dive']], [['Joystick', 'run'], ['SPIN', 'spin'], ['HURDLE', 'leap over'], ['DIVE', 'dive ahead']]],
+  pocket: [[['WASD', 'move'], ['R', 'spin away'], ['Let go', 'throw'], ['V', 'lob / bullet']], [['Joystick', 'move'], tgTip('spin', 'spin away'), ['Lift finger', 'throw']]],
+  flight: [[['W', 'leap for it'], ['S', 'secure it'], ['A', 'catch and run'], ['D', 'one hand']], [tgTip('jump', 'leap for it'), tgTip('low', 'dive for it'), tgTip('yac', 'catch and run'), tgTip('one', 'one hand')]],
+  run: [[['WASD', 'run'], ['R', 'spin'], ['Hold Q', 'stiff arm'], ['E', 'hurdle'], ['V', 'dive']], [['Joystick', 'run'], tgTip('juke', 'juke'), tgTip('spin', 'spin'), tgTip('truck', 'truck'), tgTip('hurdle', 'leap over'), tgTip('dive', 'dive ahead')]],
   loose: [[['WASD', 'get to the ball']], [['Joystick', 'get to the ball']]],
-  defPre: [[['WASD', 'move'], ['E', 'switch man'], ['Q', 'new look'], ['F', 'press / off']], [['Joystick', 'move'], ['SWITCH', 'switch man']]],
-  def: [[['WASD', 'chase'], ['E', 'switch man'], ['C', 'big hit'], ['F', 'dive tackle']], [['Joystick', 'chase'], ['SWITCH', 'switch man'], ['HIT STICK', 'big hit'], ['DIVE', 'dive tackle']]],
-  defAir: [[['R', 'jump for it'], ['E', 'switch man'], ['C', 'knock it out']], [['JUMP', 'jump for it'], ['SWITCH', 'switch man']]],
+  defPre: [[['WASD', 'move'], ['E', 'switch man'], ['Q', 'new look'], ['F', 'press / off']], [['Joystick', 'move'], tgTip('d1', 'switch man')]],
+  def: [[['WASD', 'chase'], ['E', 'switch man'], ['C', 'big hit'], ['V', 'dive tackle']], [['Joystick', 'chase'], tgTip('d1', 'switch man'), tgTip('d2', 'big hit'), tgTip('d4', 'dive tackle')]],
+  defAir: [[['R', 'jump for it'], ['E', 'switch man'], ['C', 'knock it out']], [tgTip('d3', 'jump for it'), tgTip('d1', 'switch man')]],
   dbPre: [[['WASD', 'move'], ['F', 'press / off']], [['Joystick', 'move'], ['Tap', 'press / off']]],   // (a Career defensive back: his man only, no switching)
-  db: [[['WASD', 'chase'], ['F', 'jam / hands'], ['C', 'big hit'], ['V', 'dive tackle']], [['Joystick', 'chase'], ['Swipe at him', 'jam'], ['HIT STICK', 'big hit'], ['DIVE', 'dive tackle']]],
-  dbAir: [[['R', 'attack the ball'], ['C', 'knock it out']], [['JUMP', 'attack the ball']]],
+  db: [[['WASD', 'chase'], ['F', 'jam / hands'], ['C', 'big hit'], ['V', 'dive tackle']], [['Joystick', 'chase'], tgTip('d2', 'jam'), tgTip('d2', 'big hit'), tgTip('d4', 'dive tackle')]],
+  dbAir: [[['R', 'attack the ball'], ['C', 'knock it out']], [tgTip('d3', 'attack the ball')]],
   kick: [[['Click', 'power, snap'], ['Click', 'aim and kick']], [['Tap', 'power, snap'], ['Tap', 'aim and kick']]],
-  ko: [[['Click', 'power, then aim'], ['WASD', 'run it back'], ['Back key', 'take a knee']], [['Tap', 'power, then aim'], ['Joystick', 'run it back'], ['KNEEL / FAIR', 'take a knee']]],
-  cover: [[['WASD', 'steer your man'], ['E', 'switch man']], [['Joystick', 'steer your man'], ['SWITCH', 'switch man']]],
+  ko: [[['Click', 'power, then aim'], ['WASD', 'run it back'], ['Back key', 'take a knee']], [['Tap', 'power, then aim'], ['Joystick', 'run it back'], tgTip('fair', 'take a knee')]],
+  cover: [[['WASD', 'steer your man'], ['E', 'switch man']], [['Joystick', 'steer your man'], tgTip('d1', 'switch man')]],
   replay: [[['SPACE', 'pause'], ['A / D', 'scrub'], ['Arrows', 'pan'], ['Hold click', 'slow motion'], ['Click', 'skip'], ['Wheel', 'zoom'], ['Right-drag', 'pan']], [['Tap', 'skip'], ['Hold', 'slow motion'], ['Pinch', 'zoom']]],
   replayHl: [[['SPACE', 'pause'], ['A / D', 'scrub'], ['Arrows', 'pan'], ['Hold click', 'slow motion'], ['Wheel', 'zoom'], ['Right-drag', 'pan']], [['Hold', 'slow motion'], ['Pinch', 'zoom']]],
 };
@@ -5617,17 +5602,26 @@ function keyTipsShown() {   // the key tips box (open or shut) is on screen this
   if (tut || results || game.over || reelOn() || hl) return null;
   return keyTipsSit();
 }
+let keyTipsAuto = false, keyTipsForced = false;   // (auto = drawn minimized because the open box would cover a note; forced = the player opened it over one)
+function keyTipsOverNote(x, y, w, h) {   // the open box would cover one of this paint's notes (your route / the call card / the job note)
+  for (let i = 0; i < NOTE_BOX.L.length; i++) { const b = NOTE_BOX.L[i]; if (b.f >= NOTE_BOX.n - 1 && x < b.x + b.w && x + w > b.x && y < b.y + b.h && y + h > b.y) return true; }
+  return false;
+}
 function drawKeyTips() {
   KEY_TIPS_RECT = null;
   const sit = keyTipsShown(); if (!sit) return;
   const T = KEY_TIPS, tch = !!TOUCH, rows = ftTipRows(KEY_TIP_ROWS[sit][tch ? 1 : 0]), shut = SETTINGS.keyTipsShut !== false;
   const rh = tch ? T.rowTouch : T.row, fs = tch ? T.fontTouch : T.font, w = tch ? T.wTouch : T.w;
-  const h = rh + (shut ? 0 : rows.length * rh) + T.pad, x = W - T.edge - w, y = tch ? AUDIBLE_BTN.y + AUDIBLE_BTN.h + T.gap : H - T.bot - h;   // (touch: under the AUDIBLE / TIMEOUT row, never over it: the tips take a press first)
+  const x = W - T.edge - w, openH = rh * (1 + rows.length) + T.pad, over = keyTipsOverNote(x, tch ? AUDIBLE_BTN.y + AUDIBLE_BTN.h + T.gap : H - T.bot - openH, w, openH);
+  if (!over) keyTipsForced = false;
+  keyTipsAuto = !shut && over && !keyTipsForced;
+  const min = shut || keyTipsAuto;
+  const h = min ? rh + T.pad : openH, y = tch ? AUDIBLE_BTN.y + AUDIBLE_BTN.h + T.gap : H - T.bot - h;   // (touch: under the AUDIBLE / TIMEOUT row, never over it: the tips take a press first)
   ctx.save(); ctx.textBaseline = 'middle'; ctx.textAlign = 'left';
   ctx.fillStyle = T.bg; ctx.fillRect(x, y, w, h);
   ctx.font = 'bold ' + fs + 'px monospace'; ctx.fillStyle = '#ffd23f';
-  ctx.fillText(shut ? (tch ? 'KEYS  -  tap to show' : 'KEYS  -  click to show') : (tch ? 'KEYS  -  tap to hide' : 'KEYS  -  click to hide'), x + T.pad, y + T.pad / 2 + rh / 2, w - 2 * T.pad);
-  if (!shut) rows.forEach(([k, t], i) => {
+  ctx.fillText(min ? (tch ? 'KEYS  -  tap to show' : 'KEYS  -  click to show') : (tch ? 'KEYS  -  tap to hide' : 'KEYS  -  click to hide'), x + T.pad, y + T.pad / 2 + rh / 2, w - 2 * T.pad);
+  if (!min) rows.forEach(([k, t], i) => {
     const ry = y + T.pad / 2 + rh * (i + 1.5);
     ctx.font = 'bold ' + fs + 'px monospace'; ctx.fillStyle = '#fff6c8'; ctx.fillText(k, x + T.pad, ry, w * 0.42);
     ctx.font = fs + 'px monospace'; ctx.fillStyle = '#d8e4dc'; ctx.fillText(t, x + w * 0.45, ry, w * 0.55 - T.pad);
@@ -5638,6 +5632,7 @@ function drawKeyTips() {
 function drawNamesTip() {   // a small tip: click it to hide / show the player names before the snap (and in a replay)
   NAMES_RECT = null;
   if (HT || (results && !hl) || (state !== 'pre' && !(rec && rec.replaying) && !hl)) return;   // (also over the post-game highlights)
+  if (TOUCH) return drawNamesPill();
   const S = hintScale(), nh = 20 * S, ny = H - BOT_BAR / 2 - 10 * S;   // (the bottom-left corner, in the bottom bar)
   ctx.save(); ctx.textAlign = 'left'; ctx.textBaseline = 'alphabetic'; ctx.font = `${Math.round(11 * S)}px monospace`;
   const t = tipHeld('names') ? 'Player names  -  let go to hide' : 'Player names  -  hold to show', tw = ctx.measureText(t).width + 16 * S;
@@ -5645,9 +5640,18 @@ function drawNamesTip() {   // a small tip: click it to hide / show the player n
   ctx.fillStyle = '#ffd23f'; ctx.fillText(t, 12 + 8 * S, ny + nh * 0.7);
   ctx.restore();
 }
+function drawNamesPill() {   // (TOUCH: the bottom left is the floating stick's, so the tip is a small pill in the top bar's spare width; its tap rect is a finger tall)
+  if (paused) return;   // (the pause icons take that side of the bar)
+  const x = PAUSE_BTN.x + PAUSE_BTN.w + 4 * TOP_PAD, y = TOP_PAD + 3, h = TOP_BAR - 2 * TOP_PAD - 6, t = tipHeld('names') ? 'LET GO' : 'HOLD: NAMES';
+  ctx.save(); ctx.textAlign = 'center'; ctx.textBaseline = 'middle'; ctx.font = 'bold 20px monospace';
+  const w = ctx.measureText(t).width + 24;
+  ctx.fillStyle = 'rgba(255,255,255,0.1)'; ctx.fillRect(x, y, w, h); NAMES_RECT = { x, y: 0, w, h: Math.max(TOP_BAR, UI_TEXT.finger) };
+  ctx.fillStyle = '#ffd23f'; ctx.fillText(t, x + w / 2, y + h / 2 + 1);
+  ctx.restore();
+}
 // the STAR FACTOR sticky note: paper / glue band / curl colours, tilt (radians), curl = corner size px (x the note's scale), you / them = row ink for each team's stars;
-// maxK = the note's largest scale (x its 392 px base width), side = px kept clear left / right, top / bot = px kept clear under the top bar / above the bottom
-const STAR_NOTE = { paper: '#fff27a', band: '#f2df55', curlCol: '#e6cf45', shadow: 'rgba(0,0,0,0.22)', tilt: -0.012, curl: 16, you: '#1d4f8f', them: '#a3302a', maxK: 2.6, side: 90, top: 24, bot: 30 };
+// k = x the size that fits, maxK = the largest fit (x its 392 px base width), side = px kept clear left / right, top / bot = px kept clear under the top bar / above the bottom
+const STAR_NOTE = { paper: '#fff27a', band: '#f2df55', curlCol: '#e6cf45', shadow: 'rgba(0,0,0,0.22)', tilt: -0.012, curl: 16, you: '#1d4f8f', them: '#a3302a', k: 0.7, maxK: 2.6, side: 90, top: 24, bot: 30 };
 // the pause menu's star button (beside the gear and a Career receiver's "?"): only while stars are on the field; a press opens the note, any press / key closes it
 const STAR_PM = { open: false, btns: [1, 2].map(i => ({ x: PAUSE_GEAR.x + i * (PAUSE_GEAR.w + 3 * TOP_PAD), y: PAUSE_GEAR.y, w: PAUSE_GEAR.w, h: PAUSE_GEAR.h })) };
 const starPmBtn = () => STAR_PM.btns[typeof pcrRrqOn === 'function' && pcrRrqOn() ? 1 : 0];
@@ -5661,18 +5665,20 @@ function starPmClick(p) {   // (14's pointerdown while paused, beside the gear) 
   if (starPmOn() && inBtn(p, starPmBtn())) { STAR_PM.open = true; return true; }
   return false;
 }
-function drawStarPm() {   // (drawPauseIcons) the button, and the note over the paused game when it's open
+function drawStarPm() {   // (drawPauseIcons) the button
   if (!starPmOn()) { STAR_PM.open = false; return; }
   const b = starPmBtn();
   ctx.save(); menuBtn(b, '', IN_GAME_PAPER.yellow, 16, q => drawStar(q.x + q.w / 2, q.y + q.h / 2 + 1, q.h * 0.3, '#ffd23f', '#8a5a00', 2)); ctx.restore();
-  if (!STAR_PM.open) return;
+}
+function drawStarPmNote() {   // (draw, last on the pause screen) the open note, over the menu
+  if (!STAR_PM.open || !starPmOn()) return;
   uiModal();
   const d0 = ctxDepth;
   try { drawStarNote(starList()); } catch (e) { drawFail(e); } finally { while (ctxDepth > d0) ctx.restore(); }
 }
 function drawStarNote(list) {
   const N = STAR_NOTE, room = H - TOP_BAR - N.top - N.bot;
-  const S = Math.min(N.maxK, (W - 2 * N.side) / 392, room / (24 + list.length * 38 + 26));
+  const S = N.k * Math.min(N.maxK, (W - 2 * N.side) / 392, room / (24 + list.length * 38 + 26));
   const w = 392 * S, x0 = Math.round((W - w) / 2), lh = 15 * S, rowH = lh * 2 + 8 * S, headH = 24 * S;
   const hh = headH + list.length * rowH + 26 * S;
   const y0 = Math.round(TOP_BAR + N.top + (room - hh) / 2);
@@ -5719,6 +5725,9 @@ function drawScoreboard() {
 }
 // px at the full-height bar (TOP_BAR_FULL; the whole board is drawn x HUD_K to fit the bar): team box / center box widths, gap between, the score panel's width, the quarter and down-and-distance columns, font sizes
 const SCOREBOARD = { team: 270, mid: 400, gap: 8, scoreW: 78, qW: 96, ddW: 150, name: 21, score: 42, quarter: 22, clock: 42, down: 20, spot: 15 };
+// TOUCH: the same board with bigger words (team names, quarter, down and "ball on"), the centre box a little wider to hold them
+const SCOREBOARD_TOUCH = Object.assign({}, SCOREBOARD, { mid: 430, qW: 84, ddW: 184, name: 28, quarter: 28, clock: 44, down: 27, spot: 22 });
+const sbDim = () => TOUCH ? SCOREBOARD_TOUCH : SCOREBOARD;
 // scoring animation on the score panel (LOOKS ONLY, draw side): "+N" pops under the panel, an eraser rubs the old number out, a pencil writes the new one,
 // it lands a touch big and eases down while the "+N" slides up into it. Times in s from the score change: pop = "+N" in, erase0 / erase = the rub, write0 / write =
 // the pencil, dur = the end (settle = dur - (write0 + write)). rubs = side-to-side strokes; big = the landing overshoot; stale = ms without a paint = sync silently
@@ -5741,19 +5750,19 @@ function sbSides() {
 }
 // the clock is no longer on the sprite (it re-baked a canvas every clock second): drawn live over it (sbClockDraw). The key is no longer an array + join
 // a frame: sbKeyNew() compares each value with the stored one (SBK) and says whether any changed.
-const SBK = new Array(19).fill(NaN);
+const SBK = new Array(20).fill(NaN);
 let SBK_I = 0, SBK_C = false;
 function sbkPut(v) { if (SBK[SBK_I] !== v) { SBK[SBK_I] = v; SBK_C = true; } SBK_I++; }
 function sbKeyNew() {
   const m = DM_P.getTransform.call(ctx); SBK_I = 0; SBK_C = false;
   sbkPut(game.blue); sbkPut(game.red); sbkPut(game.timeouts); sbkPut(twoP ? twoP.to : -1); sbkPut(twoP ? !!twoP.flipped : -1); sbkPut(sbSides()[0]); sbkPut(tut ? (tutFr() ? 2 : 1) : 0);
   sbkPut(MATCH.you); sbkPut(MATCH.opp); sbkPut(teamColor('BLUE')); sbkPut(teamColor('RED')); sbkPut(game.over ? 1 : 0); sbkPut(game.quarter); sbkPut(game.pendingQuarter ? 1 : 0);
-  sbkPut(sbDownText()); sbkPut(Number.isFinite(los) ? los : -1); sbkPut(dmOn ? 1 : 0); sbkPut(MATCH.playoff && typeof po !== 'undefined' && po ? po.round : -1); sbkPut(Math.round(Math.hypot(m.a, m.b) * 8));
+  sbkPut(sbDownText()); sbkPut(Number.isFinite(los) ? los : -1); sbkPut(dmOn ? 1 : 0); sbkPut(MATCH.playoff && typeof po !== 'undefined' && po ? po.round : -1); sbkPut(Math.round(Math.hypot(m.a, m.b) * 8)); sbkPut(TOUCH ? 1 : 0);
   return SBK_C;
 }
 let SB_NOCLK = false;   // (drawScoreboardLive leaves the clock out: the sprite's bake)
 function sbClockDraw() {   // the clock, live, exactly where / how drawScoreboardLive draws it
-  const cx = W / 2, top = TOP_PAD / HUD_K, h = (TOP_BAR - 2 * TOP_PAD) / HUD_K, B = SCOREBOARD, half = B.mid / 2, clx = (cx - half + B.qW + cx + half - B.ddW) / 2;
+  const cx = W / 2, top = TOP_PAD / HUD_K, h = (TOP_BAR - 2 * TOP_PAD) / HUD_K, B = sbDim(), half = B.mid / 2, clx = (cx - half + B.qW + cx + half - B.ddW) / 2;
   ctx.save(); dmHold++; ctx.translate(cx, 0); ctx.scale(HUD_K, HUD_K); ctx.translate(-cx, 0);   // (dmHold: on the board's own dark box dark mode never changed the clock's ink)
   ctx.textBaseline = 'alphabetic'; ctx.textAlign = 'center';
   ctx.font = SB_CLK_FONT[0] === B.clock ? SB_CLK_FONT[1] : (SB_CLK_FONT[0] = B.clock, SB_CLK_FONT[1] = `bold ${B.clock}px monospace`);
@@ -5772,7 +5781,7 @@ function drawScoreboardNow() {
 }
 function drawScoreboardNow0() {
   if (!SB_SPRITE.on) return drawScoreboardLive();
-  const ch = sbKeyNew(), B = SCOREBOARD, hw = (B.mid / 2 + B.gap + B.team) * HUD_K + SB_SPRITE.pad;
+  const ch = sbKeyNew(), B = sbDim(), hw = (B.mid / 2 + B.gap + B.team) * HUD_K + SB_SPRITE.pad;
   if (!sbImg || ch) { if (sbImg) freeCanvas(sbImg); perfNote('scoreboard'); SB_NOCLK = true; try { sbImg = ctxBake(W / 2 - hw, 0, 2 * hw, TOP_BAR, drawScoreboardLive); } finally { SB_NOCLK = false; } sbImgN++; }
   ctx.drawImage(sbImg, sbImg._x, sbImg._y, sbImg._w, sbImg._h);
   sbClockDraw();
@@ -5799,7 +5808,7 @@ function sbaDraw() {
   if (!A.side) return;
   const t = (animNow() - A.t0) / 1000;
   if (t >= T.dur) { A.side = ''; return; }
-  const B = SCOREBOARD, cx = W / 2, top = TOP_PAD / HUD_K, h = (TOP_BAR - 2 * TOP_PAD) / HUD_K, half = B.mid / 2;
+  const B = sbDim(), cx = W / 2, top = TOP_PAD / HUD_K, h = (TOP_BAR - 2 * TOP_PAD) / HUD_K, half = B.mid / 2;
   const right = A.side === 'R', blue = sbSides()[right ? 1 : 0] === 'BLUE', x = right ? cx + half + B.gap : cx - half - B.gap - B.team;
   const px = x + B.team - B.scoreW, mx = px + B.scoreW / 2, base = top + h / 2 + B.score * 0.36, midY = top + h / 2;
   const col = blue ? (tut && !tutFr() ? '#222222' : teamColor('BLUE')) : (tut ? '#222222' : teamColor('RED'));
@@ -5887,7 +5896,7 @@ function drawScoreboardLive() {
   ctx.textBaseline = 'alphabetic';
 
   // teams: name + score + timeouts left; a marker shows who has the ball (the player's offense is always blue)
-  const B = SCOREBOARD, half = B.mid / 2, tL = cx - half - B.gap - B.team, tR = cx + half + B.gap;
+  const B = sbDim(), half = B.mid / 2, tL = cx - half - B.gap - B.team, tR = cx + half + B.gap;
   const team = (x, w, fill, name, pts, ball, timeouts) => {
     box(x, w, fill);
     ctx.fillStyle = 'rgba(0,0,0,0.18)'; ctx.fillRect(x + w - B.scoreW, top, B.scoreW, h);   // (a darker panel behind the score)

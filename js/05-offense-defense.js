@@ -60,15 +60,22 @@ function updateQB(dt) {
 // eyes on the QB = a beat slower on the receiver and the one who falls for double moves.
 const lookingAt = d => d.eyes || (d.man ? 'receiver' : 'qb');
 const lagOf = d => d.lag * (lookingAt(d) === 'receiver' ? 0.6 : lookingAt(d) === 'qb' ? 1.15 : 1) / covOf(d) * cpuDK(d, 'dbReact');   // (CPU DB REACTION: to breaks too)   // (better cover men read it sooner)
+// DEEP_COV by difficulty: does his man's route reach past DEEP_COV.yards, then the x for this defender (1 on a shorter one)
+function deepRouteOn(r) {
+  const pts = r && r.route && r.route.pts;
+  if (pts) for (let i = 0; i < pts.length; i++) if (pts[i][0] > DEEP_COV.yards) return true;
+  return false;
+}
+const deepHoldK = (d, r) => deepRouteOn(r) ? diffFor(d).deep ?? 1 : 1;
+const deepTrackK = (d, r) => deepRouteOn(r) ? diffFor(d).deepTrack ?? 1 : 1;
 // coverage quality x: the difficulty, how good the whole defense is, star cover men (star linebackers most of all),
 // and a corner who won his jam at the line (d.cov is set per play in rateDefense)
-const DEEP_COV = { bonus: 0.55, between: 1.0, trailK: 0.3 };   // (between 0.7, trailK 0.15 before)   // trailK = x the "get between" step for a DB who trailed his man the whole route;   // better cover men stay with deep routes: extra speed x (covOf - 1) on a deep route; between = how much of the way (x skill) he gets between the receiver and a ball in the air
 const COVER_SKILL = { team: 0.035, star: 0.06, lb: 1.8, jam: 2.1, speed: 0.5 };   // (jam: a won jam makes him much better in coverage the rest of the play)
 const ROUTE_END = { after: 0.8, deep: 0.5, apart: 6, reread: 0.3, awrMin: 1, look: 0.8, room: 8, lane: 4, laneK: 1.2, moveK: 0.15, noise: 3 };   // apart = yd a spot is kept from every other catcher (now and where he is headed, look s ahead); an aware man (rm awr >= awrMin) picks a spot every reread / rm s by room from the nearest defender (capped room yd) + laneK x the throwing lane (capped lane yd) - moveK x yd moved, + noise x (2 - rm) of luck; a low-aware man keeps the drift below, spacing still obeyed
 // the spots an aware receiver weighs (yd from where he is: along the field, across): stay, a ring at 4, a ring at 7
 const ROUTE_END_CAND = [[0, 0]]; for (const R of [4, 7]) for (let i = 0; i < 8; i++) ROUTE_END_CAND.push([R * Math.cos(i * Math.PI / 4), R * Math.sin(i * Math.PI / 4)]);   // a receiver who has run his whole route (not a stop route) while the QB still holds it: after `after` s he goes deep (odds `deep`) or works toward the QB's side
 const COVER_FADE = { after: 2.5, per: 0.07, min: 0.55 };   // coverage skill x (1 - per) for every second a play runs past `after` s (floor min): the longer a play lasts, the worse the coverage
-const covOf = d => (d.cov || 1) * (d.man && abilOn(d, 'mirror') ? ABIL_FX.mirror : 1) * (d.jamWon ? COVER_SKILL.jam : 1) * (tut ? 1 : Math.max(COVER_FADE.min, 1 - COVER_FADE.per * Math.max(0, clock - COVER_FADE.after)));
+const covOf = d => (d.cov || 1) * (d.man && abilOn(d, 'mirror') ? ABIL_FX.mirror : 1) * (d.jamWon ? 1 + (COVER_SKILL.jam - 1) * deepHoldK(d, d.man) : 1) * (tut ? 1 : Math.max(COVER_FADE.min, 1 - COVER_FADE.per * Math.max(0, clock - COVER_FADE.after)));
 const COVER_YOU_DEF = 1;   // x the computer's coverage speed while you play defense (1 = the original quality)
 const covSpeed = d => (1 + (covOf(d) - 1) * COVER_SKILL.speed) * (1 + passHeat() * PASS_STREAK.cover) * (aiOff() && !tut ? COVER_YOU_DEF : 1);   // (only part of it shows up as straight-line speed)
 const biteMult = d => (lookingAt(d) === 'receiver' ? 0.1 : lookingAt(d) === 'qb' ? 1.2 : 0.6) * cpuDK(d, 'fakeBite');   // (CPU FAKE BITES)
@@ -393,7 +400,7 @@ function relDecide(r) {
   } else if (diff >= REL.hold) {
     R.res = 'delay'; r.slow = Math.max(r.slow || 0, REL.delay.slow); d.stickUntil = clock + REL.delay.stick; relSpar(r, d);
   } else if (tech === 'mirror' || jamBusy(d, r)) {   // (JAM2: no hands thrown, or his hands are still on another man: a stalemate, he is on him in phase)
-    R.res = 'delay'; r.slow = Math.max(r.slow || 0, REL.delay.slow); d.stickUntil = clock + JAM.stick * J.stick; relSpar(r, d);
+    R.res = 'delay'; r.slow = Math.max(r.slow || 0, REL.delay.slow); d.stickUntil = clock + JAM.stick * J.stick * deepHoldK(d, r); relSpar(r, d);
   } else if (tech) {
     R.res = 'jam'; R.done = true; const T = tech === 'two' ? J.two : J.off, jm = r.jamMult; r.jamMult = (jm || 1) * T[1]; landJam(r, d); r.jamMult = jm; setRelFx(d, tech === 'two' ? 'jamTwo' : 'jamOne', 0.45, R.L * R.inS); setRelFx(r, 'jammed', REL_ANIM.jamT, -R.L * R.inS);   // (rerouted: longer off two hands)
   } else {
@@ -1009,7 +1016,7 @@ function ballOrSpot(p, x, y) {
 function wrCapTop(r, jammed, fighting) {
   let c = Infinity;
   if (r.falterUntil && !r.hasBall && r !== runner && clock < r.falterUntil) c = JAM.stumSpeed * WR_TOP;
-  if (jammed) c = Math.min(c, JAM.slow * WR_TOP);
+  if (jammed) c = Math.min(c, (1 - (1 - JAM.slow) * deepHoldK(r.jammer, r)) * WR_TOP);
   else if (fighting) c = Math.min(c, (r.pos === 'SLOT' ? HANDFIGHT.slot : HANDFIGHT.slow) * WR_TOP);
   return c;
 }
@@ -1189,22 +1196,23 @@ function updateReceiver(r, dt) {
   if (r.catchStyle === 'overBasket') r.overShoulder = false;   // drawn as its own (low, in-tight) catch
 }
 
-// the direction keys that steer a carrier: never the human's keys for a computer-run back on the human's side (a Career teammate). A key held as he
-// takes the ball (a pitch caught in stride) steers him from that step: the play art is his only while nothing is held. The computer's own keys (aiOff) steer as they are
-function carKey(c, k) { return !!keys[k] && (aiOff() || !cpuRun(c)); }
+// the keys that steer a carrier: a computer-run back on the human's side (a Career teammate) reads only the computer's own presses (HELD.ai, aiRun), never the
+// human's. A key held as he takes the ball (a pitch caught in stride) steers him from that step: the play art is his only while nothing is held. The computer's offense (aiOff) reads keys as they are
+const carKeys = c => aiOff() || !cpuRun(c) ? keys : HELD.ai;
+function carKey(c, k) { return !!carKeys(c)[k]; }
 function updateCarrier(c, top, dt) {
   if (!(ANN_S.pl.race && ANN_S.pl.last)) annRunTick(c);   // (the announcers' live calls: reads only)
   // run play: the back hasn't got it yet; he takes the handoff at the mesh or catches the pitch
   if (c.awaiting) return updateMesh(c, dt, top);
   // held keys: stiff arm (Q), truck (C), sprint (A), protect the ball (G: no stiff arm / truck)
   // (a screen catcher set up to throw has the QB's pocket controls: no truck, no sprint)
-  const setUp = passerMode && c === passer;
-  c.guard = !setUp && !!keys.KeyG && (!c.action || c.action === 'dive' || c.action === 'slide');
-  c.stiff = ((keys.KeyQ && (aiOff() || ftCan('stiff'))) || (c.stiffLock && clock - (c.stiffLock.t0 ?? 0) < STIFF.minHold)) && !c.action && !c.guard ? (c.stiff || { t: 0, t0: clock }) : null;   // (a hold-off that has started lasts at least STIFF.minHold, even on a tap)
+  const setUp = passerMode && c === passer, K = carKeys(c), cpuB = rbCpu(c);
+  c.guard = !setUp && !!K.KeyG && (!c.action || c.action === 'dive' || c.action === 'slide');
+  c.stiff = ((K.KeyQ && (aiOff() || ftCan('stiff'))) || (c.stiffLock && clock - (c.stiffLock.t0 ?? 0) < STIFF.minHold)) && !c.action && !c.guard ? (c.stiff || { t: 0, t0: clock }) : null;   // (a hold-off that has started lasts at least STIFF.minHold, even on a tap)
   if (!c.stiff) c.stiffSide = 0;   // (a new hold picks the arm again)
   if (c.stiff || c.stiffLock) moveDid('stiff');
   ballArm(c);   // the ball rides in his outside arm (nearest the sideline), so the free arm is on the field side
-  c.truck = !setUp && keys.KeyC && !c.action && !c.guard && (aiOff() || ftCan('truck'));
+  c.truck = !setUp && K.KeyC && !c.action && !c.guard && (aiOff() || ftCan('truck'));
   if (c.truck) moveDid('truck');
   c.sprint = false;   // (no sprint any more, on any device: a held key / the phone's automatic one made runners and returners drift. The carrier's speed has BURST built in instead: see below)
   if (c.stiffLock && updateStiffLock(c)) return;   // the stiff arm ended in a tackle
@@ -1259,24 +1267,35 @@ function updateCarrier(c, top, dt) {
     runPatience += dt;
     for (const r of dl) if (!r.shed && r.runWin !== 'fast' && r.runWin !== 'whiff' && r.runWin !== 'free') r.shedAt += RUN_PATIENCE.hold * dt * (abilOn(c, 'patientEyes') ? ABIL_FX.patientEyes : 1);   // (Patient Eyes: his holes hold longer)
   }
+  if (c.catchTurn) {   // caught turned back to the QB: planted while he pulls it in, then a slow turn to face downfield, and only then the burst
+    if (c.ctPid !== runPid) c.catchTurn = 0;
+    else if (catchTuckK(c) < 1) cap = Math.min(cap, CATCH_TURN.plant * YD);
+    else { if (c.catchTurn < 0) { c.catchTurn = clock + CATCH_TURN.turn; c.catchAt = c.catchTurn; } if (clock < c.catchTurn) cap = Math.min(cap, CATCH_TURN.v * YD); else c.catchTurn = 0; }
+    if (c.catchTurn) c.speed = Math.min(c.speed, cap);
+  }
   c.speed = Math.min(cap, c.speed + RUN_ACCEL * accelK(c) * (abilOn(c, 'burst') ? ABIL_FX.burst : 1) * rbSlowAccel(c) * (clock - (c.catchAt ?? -9) < CATCH_REACCEL.time ? CATCH_REACCEL.accel : 1) * dt);
   if (c.speed > cap) c.speed = Math.max(cap, c.speed - RUN_ACCEL * 2 * dt);
   // carrying the ball: he runs downfield by default (left arrow / J too); D backs up; A is sprint, not a direction
-  const kD = keys.KeyD && !ignoreD;   // (a D pressed for a one-hander in the air isn't "back up" once he has the ball)
+  const kD = K.KeyD && !ignoreD;   // (a D pressed for a one-hander in the air isn't "back up" once he has the ball)
   let d = dirFrom(carKey(c, 'KeyW') || carKey(c, 'ArrowUp'), carKey(c, 'KeyS') || carKey(c, 'ArrowDown'), carKey(c, 'ArrowLeft'), (kD && carKey(c, 'KeyD')) || carKey(c, 'ArrowRight'));
-  // on a designed run he follows his lane until you take over the steering
+  // on a designed run he follows his lane until you take over the steering; with nobody on the field to block for him (a drill's benched line) the lane is
+  // the blocking's design with no blocking: dropped, he goes straight downfield
+  if (c.lane && !runBlockersOn(c)) c.lane = null;
   if (d || (c.sprint && !aiOff() && !cpuRun(c) && clock - runStart > 0)) c.lane = null;   // (sprinting takes the lane off too: he heads straight upfield instead of finishing the sideways art)
   else if (c.lane && c.lane[c.laneLeg]) {
-    const [wx, wy] = c.lane[c.laneLeg], dx = wx - c.x, dy = wy - c.y, dd = Math.hypot(dx, dy) || 1;
-    if (dd < 0.7 * YD) c.laneLeg++;
-    d = { x: dx / dd, y: dy / dd };
+    if (cpuB) rbLaneRead(c);   // (a computer back: art legs behind him are skipped; a lane a free man has closed is dropped for the hole read)
+    if (c.lane && c.lane[c.laneLeg]) {
+      const [wx, wy] = c.lane[c.laneLeg], dx = wx - c.x, dy = wy - c.y, dd = Math.hypot(dx, dy) || 1;
+      if (dd < 0.7 * YD) c.laneLeg++;
+      d = { x: dx / dd, y: dy / dd };
+    }
   }
   // hands off the controls: drift toward the nearest hole the blocking is opening up
   // (only until he's through the line; he keeps the hole he picked unless it closes)
-  if (!keys.KeyW && !keys.KeyS && !kD && !keys.ArrowUp && !keys.ArrowDown && !keys.ArrowLeft && !keys.ArrowRight &&
+  if (!K.KeyW && !K.KeyS && !kD && !K.ArrowUp && !K.ArrowDown && !K.ArrowLeft && !K.ArrowRight &&
       c.x < los + 2 * YD && !(c.lane && c.lane[c.laneLeg])) {   // (a back on his lane just follows the play art)
     const base = d || { x: 1, y: 0 };
-    if (!c.hole || c.x > c.hole.x - 0.3 * YD || holePlugged(c.hole)) c.hole = findHole(c, base);
+    if (!c.hole || c.x > c.hole.x - 0.3 * YD || holePlugged(c.hole) || (cpuB && rbDance(c) && Math.abs(c.hole.y - c.y) > Math.abs(c.hole.x - c.x))) c.hole = findHole(c, base);   // (a computer back dancing sideways too long: a hole more ahead of him, downhill)
     const h = c.hole;
     if (h) {
       const hx = h.x - c.x, hy = h.y - c.y, hd = Math.hypot(hx, hy) || 1;
@@ -1288,12 +1307,13 @@ function updateCarrier(c, top, dt) {
   // steering like a joystick: W/S alone runs a shallow diagonal (mostly sideways, still gaining ground);
   // W/S with left / J (or sprinting with A) runs the steeper upfield diagonal; W/S with D angles back.
   // The heading swings around to the new direction rather than snapping.
-  const lat = (keys.KeyW || keys.ArrowUp) !== (keys.KeyS || keys.ArrowDown);
-  const lng = !!keys.ArrowLeft !== !!(kD || keys.ArrowRight);
+  const lat = (K.KeyW || K.ArrowUp) !== (K.KeyS || K.ArrowDown);
+  const lng = !!K.ArrowLeft !== !!(kD || K.ArrowRight);
   if (lat) {
     const a = (lng || c.sprint ? JOYSTICK.angle : JOYSTICK.lateral) * Math.PI / 180;
     d = { x: (lng ? Math.sign(d.x) : 1) * Math.cos(a), y: Math.sign(d.y) * Math.sin(a) };
   }
+  if (cpuB) d = rbFwd(c, d, dt);   // (a computer back: forward or sideways, backward only to slip a free man, never past backMax)
   const want = Math.atan2(d.y, d.x);
   if (c.joyA === undefined) c.joyA = want;
   else {
@@ -1311,6 +1331,7 @@ function updateCarrier(c, top, dt) {
   }
   d = { x: Math.cos(c.joyA), y: Math.sin(c.joyA) };
   d = blockerAvoid(c, d);   // (his own blockers: he slides round them instead of running into their backs)
+  if (cpuB) d = rbFwd(c, d, 0);   // (the step itself keeps the same rule: sliding round a blocker never turns into a retreat)
   const wk = wxRunK(d.x, d.y);   // (wind at his back / in his face)
   c.x += d.x * c.speed * wk * dt; c.y += d.y * c.speed * wk * dt;
   clampField(c);
@@ -1336,15 +1357,69 @@ function blockerAvoid(c, d) {
   const ox = d.x + nx * OWN_AVOID.k, oy = d.y + ny * OWN_AVOID.k, ol = Math.hypot(ox, oy) || 1;
   return { x: ox / ol, y: oy / ol };
 }
+// a computer-run carrier on a run play (a CPU back, a Career teammate): the RB_LOGIC rules. Yours never
+const rbCpu = c => isRunPlay && !kickoffPlay && c !== qb && !c.awaiting && cpuRun(c);
+const rbDance = c => c.latPid === runPid && c.latT > RB_LOGIC.latMax;   // (rbFwd's clock: sideways too long behind the line this play)
+// yd from a spot to the nearest free defender (cap 6): the room a hole has
+function holeRoom(h) {
+  let r = 6 * YD;
+  for (let i = 0, n = dl.length + back7.length; i < n; i++) {
+    const d = i < dl.length ? dl[i] : back7[i - dl.length];
+    if (!rbFree(d)) continue;
+    const q = Math.hypot(d.x - h.x, d.y - h.y); if (q < r) r = q;
+  }
+  return r;
+}
+// a computer back on his play art: legs already behind him are skipped (the counter step, the toss spot he is past); once his read is made, a lane a free man
+// stands in (within plug yd of it, look yd ahead) is dropped and the hole read takes over: bounce to the next gap, the edge, or the cutback
+function rbLaneRead(c) {
+  const L = c.lane, G = RB_LOGIC;
+  while (L[c.laneLeg + 1] && L[c.laneLeg][0] < c.x - 0.5 * YD) c.laneLeg++;
+  if (L[c.laneLeg][0] < c.x - 0.5 * YD) { c.lane = null; return; }
+  if (c.x >= los + 2 * YD || (rbpLive() && c === rb && !(rbp.play === 'pinPull' ? rbp.pp && rbp.pp.read : rbp.rd))) return;   // (pressing the called gap: the read comes first)
+  const dx = L[c.laneLeg][0] - c.x, dy = L[c.laneLeg][1] - c.y, dd = Math.hypot(dx, dy) || 1, ux = dx / dd, uy = dy / dd;
+  for (let i = 0, n = dl.length + back7.length; i < n; i++) {
+    const d = i < dl.length ? dl[i] : back7[i - dl.length];
+    if (!rbFree(d)) continue;
+    const rx = d.x - c.x, ry = d.y - c.y, along = rx * ux + ry * uy;
+    if (along > 0 && along < G.look * YD && Math.abs(ry * ux - rx * uy) < G.plug * YD) { c.lane = null; c.hole = null; return; }
+  }
+}
+// a computer back's heading: forward or sideways. Backward only behind the line to slip a free tackler right in front of him, and never past backMax yd behind
+// where he took it; sideways too long behind the line (latMax s) = downhill. dt 0 = the step after blockerAvoid (no clock)
+function rbFwd(c, d, dt) {
+  const G = RB_LOGIC, behind = c.x < los + 2 * YD;
+  if (c.latPid !== runPid) { c.latPid = runPid; c.latT = 0; }
+  if (dt) c.latT = behind && Math.abs(d.x) < 0.5 ? c.latT + dt : Math.max(0, c.latT - 2 * dt);
+  let fwd = behind && c.latT > G.latMax ? G.downhill : G.fwdMin;
+  if (behind && c.x < los) {
+    for (let i = 0, n = dl.length + back7.length; i < n; i++) {
+      const t = i < dl.length ? dl[i] : back7[i - dl.length];
+      if (rbFree(t) && t.x > c.x - 0.5 * YD && Math.hypot(t.x - c.x, t.y - c.y) < G.escape * YD) { fwd = -1; break; }
+    }
+  }
+  if (c.takePid === runPid && c.x <= c.takeX - G.backMax * YD) fwd = Math.max(fwd, 0);
+  if (d.x >= fwd) return d;
+  const sy = Math.sign(d.y) || (c.y < MID ? 1 : -1);
+  return { x: fwd, y: sy * Math.sqrt(1 - fwd * fwd) };
+}
 // A hole: the gap between two blockers who are both locked on defenders, a little in front of
 // the runner and with no free defender sitting in it. Returns the best one (close to where he's
 // already headed), or null.
 const holePlugged = h => [...dl, ...back7].some(d => !d.engaged && !d.action && dist(d, h) < 1.4 * YD);
+function runBlockersOn(c) {   // (updateCarrier) anyone of his on the field who can block for him: a lineman or a receiver not parked on a drill's bench
+  for (let i = 0; i < ols.length; i++) if (!offField(ols[i])) return true;
+  for (let i = 0; i < recs.length; i++) if (recs[i] !== c && !offField(recs[i])) return true;
+  return false;
+}
 function findHole(c, dir) {
   const bs = [...ols, ...recs, rb].filter(b => b !== c && b.engaged && b.x > c.x + 0.5 * YD && b.x < c.x + 7 * YD * (c === rb ? rbVis(RB_VISION.gap) : 1) * (abilOn(c, 'vision') ? ABIL_FX.vision : 1))
                                   .sort((a, b) => a.y - b.y);
   let best = null;
   const vis = c === rb ? rbVis(RB_VISION.gap) : 1;   // sharp vision: squeezes through tighter gaps, reads wider ones
+  // a computer back reads the front: each gap's room to the nearest free man counts (an open lane beats a nearer tight one), the edge outside the last block is a
+  // gap too, and the cutback is wider. Dancing sideways too long (RB_LOGIC.latMax) narrows it to what is ahead of him
+  const cpu = rbCpu(c), G = RB_LOGIC, cone = !cpu ? 0.5 : rbDance(c) ? G.downhill : G.cone;
   for (let i = 0; i + 1 < bs.length; i++) {
     const a = bs[i], b = bs[i + 1], gap = b.y - a.y;
     if (gap < 1.2 * YD / vis || gap > 7 * YD * vis || Math.abs(a.x - b.x) > 2.5 * YD * vis) continue;
@@ -1352,8 +1427,15 @@ function findHole(c, dir) {
     if (holePlugged(hole)) continue;
     // don't cut back across the formation for it: stay near the line he's already running
     const hx = hole.x - c.x, hy = hole.y - c.y, hd = Math.hypot(hx, hy) || 1;
-    if ((hx * dir.x + hy * dir.y) / hd < 0.5) continue;
-    const score = hd + Math.abs(hx * dir.y - hy * dir.x) * 1.5;
+    if ((hx * dir.x + hy * dir.y) / hd < cone) continue;
+    const score = hd + Math.abs(hx * dir.y - hy * dir.x) * 1.5 - (cpu ? G.roomK * holeRoom(hole) : 0);
+    if (!best || score < best.score) best = { ...hole, score };
+  }
+  if (cpu && bs.length) for (let e = 0; e < 2; e++) {   // the edges: outside the last block on each side, when nobody free is out there
+    const b = e ? bs[bs.length - 1] : bs[0], hole = { x: b.x + 0.8 * YD, y: Math.max(Y_MIN + YD, Math.min(Y_MAX - YD, b.y + (e ? 1 : -1) * G.edge * YD)) };
+    const hx = hole.x - c.x, hy = hole.y - c.y, hd = Math.hypot(hx, hy) || 1, room = holeRoom(hole);
+    if (room < G.plug * YD || (hx * dir.x + hy * dir.y) / hd < cone) continue;
+    const score = hd + Math.abs(hx * dir.y - hy * dir.x) * 1.5 - G.roomK * room;
     if (!best || score < best.score) best = { ...hole, score };
   }
   return best;
@@ -1474,6 +1556,7 @@ function meshQB(dt) {
 function meshTook(c) {
   const X = meshSt && meshSt.plan ? meshSt.plan.X : null;
   c.pk = 0; c.exSet = false; c.pitchK = 0;
+  c.takeX = c.x; c.takePid = runPid;   // (where he took it: RB_LOGIC.backMax counts from here)
   c.wrapUntil = clock + (X && X.rb === 'lowTake' ? RUN_MESH.low : RUN_MESH.wrap);
   catchFromSet(c);
   if (!ball.pitch) { qb.exGive = clock; qb.exRide = X && X.Q && X.Q.ride ? clock + X.Q.ride : 0; }
@@ -2218,7 +2301,7 @@ function rbpRoles() {
 }
 // step 2: free = box defenders on the play side (a man on the middle = half on each side, like the center) - (half the center + guard + tackle + tight ends + lead back there). 2+ free: check to the other side, or to zone
 function rbpCheck(R) {
-  if (rb.scheme === 'pinPull') return rbpPinCheck(R);
+  if (rb.scheme === 'pinPull') return oo && pdrDrill() && pdrDrill().runType === 'outside' ? false : rbpPinCheck(R);   // (an outside run drill stays outside)
   const P = R.P, mid = RBP.box.mid * YD, free = k => R.box.reduce((n, d) => n + (P(d) * k > mid ? 1 : P(d) * k < -mid ? 0 : 0.5), 0) - (2.5 + R.tes.filter(t => P(t) * k > 0).length + (R.FB ? 1 : 0));
   const ps = free(1), bs = free(-1);
   if (ps < 2 || Math.random() >= lerpOc(RBP.box.check)) return false;
@@ -3764,6 +3847,7 @@ function updateLine(dt) {
     if (scr2Man(b) && b !== runner && !b.action) { if (state === 'run') updateBlocker(b, dt, OL_RUN); else scr2Slip(b, dt); continue; }   // (let go, slip out, then the jobs)
     if (b.engaged || b === runner) continue;
     if (b.action) { updateAction(b, dt); diveUp(b); continue; }
+    if (oo && oo.olStill && ols.includes(b)) { b.vx = b.vy = 0; b.moving = false; continue; }   // (a Career rep with nobody to block: the line holds its set, as in the QB's reps)
     const r = b.assign;
     // on a handoff, linemen with no one left on the line climb to the second level
     if (kickoffPlay && state === 'run') { kickoffBlock(b, dt, KICKOFF.blockSpeed); continue; }
@@ -3855,13 +3939,13 @@ function jamFace(r, d) {
 const jamBusy = (d, r) => !!d.jamOn && d.jamOnP === runPid && d.jamOn !== r && d.jamOn.jammer === d && clock < d.jamOn.jamUntil;
 function landJam(r, d) {
   if (jamBusy(d, r)) return;
-  const eff = r.x - los > JAM_ZONE ? JAM.far : 1;
-  r.jamDone = true; r.jammer = d; r.jamUntil = clock + jamTime(r, d) * eff;
+  const eff = r.x - los > JAM_ZONE ? JAM.far : 1, dk = deepHoldK(d, r);
+  r.jamDone = true; r.jammer = d; r.jamUntil = clock + jamTime(r, d) * eff * dk;
   r.ripTries = 0; r.ripAt = clock + RIP.delay;
   d.jamOn = r; d.jamOnP = runPid;
   d.jamWon = true;   // (won at the line: he covers him better the rest of the play)
-  r.slow = Math.max(r.slow, JAM.after * eff * (pcrMineP(r) ? PCR.wr.jamAfter : 1));   // (a Career receiver comes off it quicker: PCR.wr)
-  d.stickUntil = r.jamUntil + JAM.stick;
+  r.slow = Math.max(r.slow, JAM.after * eff * dk * (pcrMineP(r) ? PCR.wr.jamAfter : 1));   // (a Career receiver comes off it quicker: PCR.wr)
+  d.stickUntil = r.jamUntil + JAM.stick * dk;
   r.jamFall = null; r.jamTrip = 0;
   popup(r, 'JAMMED', '#ffb36b');
   setRelFx(d, 'jamTwo', 0.45); setRelFx(r, 'jammed', REL_ANIM.jamT);   // (every jam plays the hand fight on both men, whoever landed it; relDecide's release sets its own after this)
@@ -3870,7 +3954,7 @@ function landJam(r, d) {
     const at = clock + JAM.fight[0] + Math.random() * (JAM.fight[1] - JAM.fight[0]);
     r.jamFall = { at, kind: Math.random() < JAM.downSit ? 'sit' : 'stumble' };
     r.jamUntil = Math.max(r.jamUntil, at + 0.05);
-    d.stickUntil = r.jamUntil + JAM.stick;
+    d.stickUntil = r.jamUntil + JAM.stick * dk;
   } else if (Math.random() < JAM.trip * eff * rm(d, 'str', 'jam') / balK(r)) {
     r.jamTrip = r.jamUntil + JAM.tripAt[0] + Math.random() * (JAM.tripAt[1] - JAM.tripAt[0]);   // a beat into the route
   }
@@ -3984,7 +4068,7 @@ function jam2Tech(d, r) {   // (mirror = a weak jammer or past the jam zone; two
 }
 function jam2Try(d, r, deep) {
   const J = JAM2, far = r.x - los > JAM_ZONE, tech = jam2Tech(d, r);
-  if (tech === 'mirror') { d.stickUntil = deep && far ? 0 : clock + JAM.stick * J.stick; return; }   // (no contact: he mirrors, in phase)
+  if (tech === 'mirror') { d.stickUntil = deep && far ? 0 : clock + JAM.stick * J.stick * deepHoldK(d, r); return; }   // (no contact: he mirrors, in phase)
   const T = tech === 'two' ? J.two : J.off;
   if (dist(d, r) <= JAM_RANGE * 1.6 && (Math.random() < JAM.chance * T[0] * (deep ? PRESS_DEEP.jam : 1) * rm(d, 'str', 'jam') / rm(r, 'agi', 'jamEvade') * jamBody(r, d) * (abilOn(d, 'strongJam') ? ABIL_FX.strongJam : 1) || abilOn(d, 'jammer'))) {
     const jm = r.jamMult; r.jamMult = (jm || 1) * T[1]; landJam(r, d); r.jamMult = jm;   // (rerouted: held longer by a two-hand jam, less by the off hand)
@@ -4017,7 +4101,7 @@ function pressMan(d, dt) {
     d.jamTried = true;
     const far = r.x - los > JAM_ZONE;
     // past 5 yards he usually doesn't bother: he just glues himself to the man instead
-    if (far && Math.random() > JAM.farTry) d.stickUntil = deep ? 0 : clock + JAM.stick;
+    if (far && Math.random() > JAM.farTry) d.stickUntil = deep ? 0 : clock + JAM.stick * deepHoldK(d, r);
     else if (dist(d, r) <= JAM_RANGE * 1.6 && (Math.random() < JAM.chance * (deep ? PRESS_DEEP.jam : 1) * rm(d, 'str', 'jam') / rm(r, 'agi', 'jamEvade') * jamBody(r, d) * (abilOn(d, 'strongJam') ? ABIL_FX.strongJam : 1) || abilOn(d, 'jammer'))) landJam(r, d);   // (Strong Jam: more jams land; Jammer: his always do)
     else {
       d.falseStepUntil = clock + JAM.missStep;
@@ -4055,7 +4139,7 @@ function pressMan(d, dt) {
   }
   d.hipT = (d.hipT || 0) - dt;
   const accel = d.accel * (d.hipT > 0 ? 0.35 : 1) * (stick ? JAM.stickAccel : 1);
-  const lead = COVER.manLead * (stick ? JAM.stickLead : 1);
+  const trk = deepTrackK(d, r), lead = COVER.manLead * trk * (stick ? JAM.stickLead : 1);
   let mx = P.x + P.vx * lead - (stick ? JAM.hipGap : 0);
   if (sc && !d.passed && !stick) mx = Math.max(mx, P.x + sc.yd * YL);   // (slower than his man: plays off, keeping his cushion until he flips)
   if (!d.passed && !stick && d.x - P.x > CUSHION.keep * YL) {   // (playing off: patient, reads him from his cushion instead of closing it; a better cover man gives up less)
@@ -4063,7 +4147,7 @@ function pressMan(d, dt) {
     mx = Math.max(mx, d.x - (1 - disc) * CUSHION.creep * YD);
   }
   if (rc) d.passed = true;   // (ROUTE_READ: committed = runs to the break instead of pedalling)
-  steer(d, rc ? RRQ.x : mx, rc ? RRQ.y : P.y + P.vy * lead + Math.sign(MID - P.y) * (stick ? 0.55 : 0.4) * YD, d.zoneTop * COVER.manSpeed * covSpeed(d) * (stick ? JAM.stickSpeed : 1) * (deep ? PRESS_DEEP.speed * (1 + DEEP_COV.bonus * (covOf(d) - 1)) : 1) * (d.passed ? (sc ? sc.run : 1) : DB_BACKPEDAL_FRAC), accel, dt);   // (backpedaling is slower than running: a receiver with a head of steam gets even, and he has to flip his hips and run with him)
+  steer(d, rc ? RRQ.x : mx, rc ? RRQ.y : P.y + P.vy * lead + Math.sign(MID - P.y) * (stick ? 0.55 : 0.4) * YD, d.zoneTop * COVER.manSpeed * trk * covSpeed(d) * (stick ? JAM.stickSpeed : 1) * (deep ? PRESS_DEEP.speed * (1 + DEEP_COV.bonus * (covOf(d) - 1)) : 1) * (d.passed ? (sc ? sc.run : 1) : DB_BACKPEDAL_FRAC), accel, dt);   // (backpedaling is slower than running: a receiver with a head of steam gets even, and he has to flip his hips and run with him)
   clampField(d);
   setVelocity(d, px, py, dt);
   if (!d.passed) d.face = -1;
@@ -4797,7 +4881,7 @@ function defendBall(d, dt) {
   if (t !== onMan && t !== angleT) { const b = ballOrSpot(d, t.x, t.y); if (b.x !== t.x || b.y !== t.y) t = b; }   // (and no standing at the spot with the ball still short of it)
   // same legs as in coverage: no extra burst just because the ball's in the air
   const zt = d.zoneTop || d.top;
-  steer(d, t.x, t.y, Math.min(d.top, deepShot ? zt * DEEP_BALL.speed : t === onMan ? zt * COVER.manSpeed * covSpeed(d) * (d.passed || !d.man ? 1 : DB_BACK) : zt), d.accel * (deepShot ? DEEP_BALL.accel : 1), dt);   // (on the man: the same pace he had in coverage before the throw)
+  steer(d, t.x, t.y, Math.min(d.top, deepShot ? zt * DEEP_BALL.speed : t === onMan ? zt * COVER.manSpeed * deepTrackK(d, d.man) * covSpeed(d) * (d.passed || !d.man ? 1 : DB_BACK) : zt), d.accel * (deepShot ? DEEP_BALL.accel : 1), dt);   // (on the man: the same pace he had in coverage before the throw)
   clampField(d);
   setVelocity(d, px, py, dt);
   d.reach = dist(d, ball) < 3 * YD;
@@ -4988,7 +5072,7 @@ function tryPancake(b, d, odds) {
 // Stiff arm: he locks the man up at arm's length (slowing down while he does), for a while or only a
 // split second, then the shove either knocks him off or he wraps up. A second man arriving mid-stiff-arm
 // gets a quick shove at reduced odds.
-const stiffOdds = (c, d, k = 1) => d.sucker || xfOn(c, 'freightTrain') || pcrTutSure() ? 1 : Math.min(Math.min(0.8, STIFF.cap * brkK(c, d)), brkK(c, d) * STIFF.win * k * (d.role === 'LB' ? 0.8 : 1) * (d.hitStick ? HIT_STICK_VS.stiff : 1) * (c.pos === 'TE' ? 1.2 : 1) * rv(c, 'str', d, 'str', 'power') * (c.team === 'off' ? c.stiffEff ?? 1 : 1)) * (c === playCatcher && abilOn(c, 'rumbler') ? ABIL_FX.rumbler : 1);   // a missile is hard to hold off
+const stiffOdds = (c, d, k = 1) => d.sucker || xfOn(c, 'freightTrain') || pcrTutSure() ? 1 : Math.min(Math.min(0.8, STIFF.cap * brkK(c, d)), brkK(c, d) * STIFF.win * k * (d.role === 'LB' ? 0.8 : 1) * (d.hitStick ? HIT_STICK_VS.stiff : 1) * (c.pos === 'TE' ? 1.2 : 1) * rv(c, 'str', d, 'str', 'power') * (c.team === 'off' ? c.stiffEff ?? 1 : 1)) * (c === playCatcher && abilOn(c, 'rumbler') ? ABIL_FX.rumbler : 1) * catchBreakK(c, true);   // a missile is hard to hold off
 // a tackle at the legs (gator roll, a shoestring dive at the ankles, a man hanging on an ankle) goes in under a stiff arm: the arm can't touch it
 const lowTk = d => !!d && (d.action === 'clasp' || (d.action === 'dive' && (d.tkStyle === 'gator' || d.lowDive)));
 // the hold-off tug-of-war, every frame while a man is held at arm's length: -1 = he tears the arm off and wraps up, 1 = the runner throws him off, 0 = still fighting
@@ -5343,6 +5427,12 @@ function pdbDraw() {
 // Once the ball is caught or run, every defender has his eyes on the ball carrier.
 // the break-tackle roll: the chance tackler d misses carrier c, from both men's ratings and the move (juked / spun / truck); one rule for every carrier,
 // a runner on offense and a returner alike (chaseReturner adds the offensive tackler's own strength x PICK_RETURN.offTck)
+function catchBreakK(c, move) {   // (CATCH_BREAK: just caught it, he isn't easy to shake off the tackle yet; an aware catcher is set sooner)
+  const B = CATCH_BREAK, s = B.awr * Math.max(0, Math.min(1, rz(c, 'awr') / 2)), t = clock - (c.catchAt ?? -9), win = B.win * (1 - s);
+  if (t < 0 || t >= win) return 1;
+  const k0 = move ? B.moveK : B.plainK, k = k0 + (1 - k0) * s, u = t / win;
+  return k + (1 - k) * u * u * (3 - 2 * u);
+}
 function tackleMiss(c, d, juked, spun, truck) {
   if (d === ud && pcrDbCamp()) return 0;   // (a defensive back's training camp: his tackles always land)
   // where is he coming from, relative to the runner's path?
@@ -5370,6 +5460,7 @@ function tackleMiss(c, d, juked, spun, truck) {
   if (ofs) { const mv = truck ? 'truck' : spun ? 'spin' : juked ? 'juke' : null; if (mv) wearMove(mv); }
   miss /= rm(d, 'tck', 'tackle');
   if (d.secure) miss *= DEF.secure.miss;   // G: a sure wrap-up
+  if ((d.role === 'CB' || d.role === 'S') && c.ctPid === runPid && clock - c.ctT < AFTER_CATCH.secs) miss *= juked || spun || truck ? AFTER_CATCH.moveMiss : AFTER_CATCH.miss;
   if (d.gaP === runPid && clock - (d.gaT ?? -9) < TACKLE2.gatherT && dfxLive()) miss *= Math.max(0.5, TACKLE2.miss - TACKLE2.missTck * Math.max(-2, Math.min(2, rz(d, 'tck'))));   // (TACKLE2: broke down first = a surer tackle)
   if (hit && udCtl(d)) miss = Math.min(0.95, miss * USER_HIT.miss);   // your big hits whiff more often
   miss /= hit ? pcrPerkK(d, 'dbHit') : 1 / pcrPerkK(d, 'dbSure');   // (a Career defensive back: ENFORCER lands more hit sticks, SURE TACKLER misses fewer wrap-ups)
@@ -5407,6 +5498,7 @@ function tackleMiss(c, d, juked, spun, truck) {
   if (!tutSure) miss = abilMiss(c, d, miss, { juked, spun, hit, first });   // (abilities: may make it sure either way)
   // a held truck is never a sure thing: the strength x tackling ratings can multiply past 100% against a weak tackler (Freight Train / the tutorial excepted)
   if (truck && !d.sucker && !tutSure && miss < 1) miss = Math.min(miss, Math.min(TRUCK_MISS.max, TRUCK_MISS.cap * Math.sqrt(brkK(c, d))) * TRUCK_MISS.chain ** Math.max(0, (ofs ? playMoves.truck || 1 : 1) - 1));
+  if (miss < 1) miss *= catchBreakK(c, juked || spun || truck);   // (a sure break stays sure)
   return miss;
 }
 function pursue(d, c, dt) {
@@ -5491,7 +5583,7 @@ function pursueMove(d, c, dt) {
         let miss = tackleMiss(c, d, juked, spun, c.truck);
         if (CAMPR && campLive() && ((CAMPR.id === 'truck' && c.truck) || (CAMPR.id === 'stiff' && (c.stiff || c.stiffLock)))) miss = 1;   // (a camp's truck / stiff arm rep: the move works, so he sees what it does)
         // a big hit can be shrugged off (like a truck): rare, likelier for a heavy, strong carrier. He stumbles and loses speed, but keeps the ball
-        const hitBreak = !tutSure && hit && ofs && !c.truck && !juked && !spun && Math.random() < Math.min(HIT_BREAK.max, HIT_BREAK.base * power * Math.max(0.3, 1 + HIT_BREAK.weight * wz(c)) * (c === qb ? 0.5 : 1));
+        const hitBreak = !tutSure && hit && ofs && !c.truck && !juked && !spun && Math.random() < Math.min(HIT_BREAK.max, HIT_BREAK.base * power * Math.max(0.3, 1 + HIT_BREAK.weight * wz(c)) * (c === qb ? 0.5 : 1)) * catchBreakK(c, false);
         if (hitBreak || Math.random() < miss) {
           abilBroke(c, d, juked || spun);   // (star factor counts: broken tackles, moves that made him miss, missed tackles)
           const wasDive = d.action === 'dive';   // (read before his reaction replaces the dive)

@@ -32,7 +32,7 @@ const handLat = (p, vy) => Math.max(-1, Math.min(1, (vy == null ? p.vy || 0 : vy
 // across the body, and less again on the run (especially throwing against his momentum).
 function maxThrow(dx, dy) {
   const d = Math.hypot(dx, dy) || 1, ux = dx / d, uy = dy / d;
-  const arm = 1 + RATE_K.armRange * rz(thrower(), 'pow');   // (throw power rating: a big arm goes much further; a weak one is cushioned)
+  const arm = pcbCpuQb() ? ARM_RANGE.max : 1 + RATE_K.armRange * rz(thrower(), 'pow');   // (throw power rating: a big arm goes much further; a weak one is cushioned; a receiver's combine drill: the full arm)
   let m = ftRangeK() * MAX_THROW * (0.6 + 0.4 * Math.max(0, ux)) * (arm >= 1 ? Math.min(arm, ARM_RANGE.max) : Math.max(ARM_RANGE.min, 1 - (1 - arm) * ARM_RANGE.low));
   m *= cpuDK(thrower(), 'cpuArm');   // (CPU QB ARM: the computer's QB only; ARM_RANGE caps above)
   if (xfOn(thrower(), 'armCannon')) m += XFX.armCannon * YL;
@@ -139,7 +139,7 @@ function throwBall() {
   const heat = trick ? 0 : pressure() * heatK * pcrPerkK(P, 'qbTouch'), hitNow = !trick && !!rusherOnQb();
   playPass.heat = heat; if (hitNow) playPass.hit = rusherOnQb();   // (stats: pressured / hit as he threw)
   // (throw accuracy rating: scales the spray; a below-average arm is a little off even set in the pocket)
-  const cpuQb = aiOff() || pcrCpuQb();   // (the computer's QB: their offense, or your own team's QB in a receiver's / back's Career game: never the player's throw help)
+  const cpuQb = aiOff() || pcrCpuQb() || pcbCpuQb();   // (the computer's QB: their offense, or your own team's QB in a receiver's / back's Career game or combine drill: never the player's throw help)
   const shaky = trick ? 0 : Math.max(0, (pcrCpuQb() ? PCR.wr.qbZ : 0) - rz(P, 'acc')) * ACCURACY_FLOOR, abK = trick ? 1 : abilThrowK(P) * pcrChemK(P) * (PDR && PDR.wrAcc ? PRAC_DRILL.qbAcc : 1);   // (Sharpened Pencil / Extra Credit / Bell Ringer; a CAREER QB's REPS with this receiver)
   // deep balls: a weak arm has to muscle it out there and sprays it; a cannon stays on target (throw power rating)
   const deepK = trick ? 0 : Math.max(0, (t.dist - DEEP_ARM.from * YD) / (MAX_THROW - DEEP_ARM.from * YD));
@@ -197,7 +197,7 @@ function throwBall() {
     }
   }
   const windK = grounded ? 1 : wxThrow(P, t, bullet);   // (wind: carries the ball along / across, faster with it, slower into it)
-  const dist = Math.hypot(t.x - P.x, t.y - P.y), speed = (bullet ? bulletSpeed(dist) : BALL_SPEED) * windK * (1 + STEP_UP * stepUp()) * (trick ? SCREEN.speed : 1) * Math.min(ARM_RANGE.speedMax, rm(P, 'pow', 'armPower')) * gameSpd()   // (a cannon's ceiling is capped; GAME SPEED slider = ball speed)
+  const dist = Math.hypot(t.x - P.x, t.y - P.y), speed = (bullet ? bulletSpeed(dist) : BALL_SPEED) * windK * (1 + STEP_UP * stepUp()) * (trick ? SCREEN.speed : 1) * (pcbCpuQb() ? ARM_RANGE.speedMax : Math.min(ARM_RANGE.speedMax, rm(P, 'pow', 'armPower'))) * gameSpd()   // (a cannon's ceiling is capped; GAME SPEED slider = ball speed; a receiver's combine drill: the full arm)
               * (1 - PRESSURE_THROW.power * heat - (hitNow ? PRESSURE_THROW.hitPower : 0));
   const relX = P.x - (P.cock ? COCK_BALL.back * S * P.face : 0);   // (a set throw leaves the cocked hand beside his helmet, the instant he throws, at its height: no climb from the chest)
   ball = {
@@ -651,7 +651,7 @@ function incomplete(text) {
   } else if (!ball.loose) {
     ball.vx = (Math.random() - 0.5) * YD; ball.vy = (Math.random() - 0.5) * YD; ball.vz = 40 * S;
   }
-  ball.spin = (Math.random() - 0.5) * 16;
+  ballTumble((Math.random() - 0.5) * 1.6, 4 + Math.random() * 8, BOUNCE.spiral);
   ball.inAir = ball.live = false;
   ball.loose = true;
   endPlay(text, los);
@@ -795,6 +795,7 @@ function catchHit(kind) {
     impacts.push({ x: tgt.x, y: tgt.y - 10 * S, t: 0 });
     shakeKick = 8;
     ball.x = tgt.x; ball.y = tgt.y; ball.z = Math.max(ball.z, 12 * S); ball.inAir = false; ball.loose = true;
+    ballTumble(Math.random() - 0.5, BOUNCE.hitSpin, BOUNCE.spiral * Math.random());
     const a = Math.atan2(tgt.y - puncher.y, tgt.x - puncher.x);   // knocked on through, away from the punch
     ball.vx = Math.cos(a) * 2 * YD + tgt.vx * 0.4; ball.vy = Math.sin(a) * 2 * YD + tgt.vy * 0.4; ball.vz = 50 * S;
     popup(puncher, 'PUNCHED OUT', '#ff6b6b');   // (boxing glove on the hand that punched it)
@@ -1104,6 +1105,8 @@ function catchBall(text, kind = 'normal') {
   passerMode = false;
   tgt.speed = Math.max(tgt.speed, WR_TOP * 0.6);
   tgt.catchAt = clock;   // (CATCH_REACCEL: he gets back up to full speed quickly)
+  tgt.catchTurn = tgt.face < 0 ? -1 : 0;   // (caught facing back to the QB: he plants and turns downfield before he runs, CATCH_TURN)
+  if (tgt.catchTurn) tgt.speed = Math.min(tgt.speed, CATCH_TURN.plant * YD);
   // over the shoulder: cradled in tight he keeps running through it; hands up high he has to gather himself
   if (tgt.catchStyle === 'overBasket') tgt.speed = Math.max(tgt.speed, effTop(tgt, tgt.topBase || WR_TOP) * OVER_BASKET.keep);
   else if (tgt.catchStyle === 'over') tgt.speed *= OVER_BASKET.handsUpKeep;
@@ -1160,12 +1163,25 @@ function popLoose(by, text, up, spread) {
     if (j && !j.lost && ball.p < 1 && (by.action === 'jump' || by.action === 'dive')) { if (!j.won) j.won = { perf: false, v: 0 }; j.done = false; by.diveTip = false; return; }
     return intercept(by, by.action === 'dive');
   }
-  const a =Math.random() * Math.PI * 2, s = spread * (0.4 + Math.random() * 0.6);
+  // it comes off him by the play: the pass's own ground speed (a loose ball's) turned by the touch, plus the caller's spread
+  let vx = ball.vx || 0, vy = ball.vy || 0;
+  if (ball.inAir) { vx = (ball.tx - ball.fx) / ball.T; vy = (ball.ty - ball.fy) / ball.T; }
+  const sp = Math.hypot(vx, vy) || 1, ux = vx / sp, uy = vy / sp;
+  const off = /^(Tipped|Got a fingertip)/.test(text) ? LOOSE_OFF.tip : /^(Dropped|Bobbled|Pass falls)/.test(text) ? LOOSE_OFF.drop : LOOSE_OFF.knock;
+  const j = Math.random() * Math.PI * 2, s = (spread || 0) * (0.4 + Math.random() * 0.6), r = Math.random();
   ball.inAir = false;
   ball.loose = ball.live = true;
-  ball.vx = Math.cos(a) * s; ball.vy = Math.sin(a) * s;
+  if (by && dl.includes(by)) {   // a lineman's bat: back toward the QB (a spike barely carries)
+    const P = thrower(), bx = P.x - ball.x, by2 = P.y - ball.y, bl = Math.hypot(bx, by2) || 1, v = s + (up > 0 ? sp * LOOSE_OFF.bat.back : 0);
+    ball.vx = bx / bl * v + Math.cos(j) * s * 0.5; ball.vy = by2 / bl * v + Math.sin(j) * s * 0.5;
+  } else {
+    // a drop goes on forward; a hand on one side of its path sends it off the other way
+    const side = by && ux * (by.y - ball.y) - uy * (by.x - ball.x) > 0 ? -1 : 1;
+    const ang = off === LOOSE_OFF.drop ? (r - 0.5) * 2 * off.max : side * (off.min + r * (off.max - off.min)), c = Math.cos(ang), sn = Math.sin(ang);
+    ball.vx = (ux * c - uy * sn) * sp * off.keep + Math.cos(j) * s; ball.vy = (ux * sn + uy * c) * sp * off.keep + Math.sin(j) * s;
+  }
   ball.vz = up * (0.7 + Math.random() * 0.3);
-  ball.spin = (Math.random() - 0.5) * 20;
+  ballTumble((Math.random() - 0.5) * 1.2, (Math.random() < BOUNCE.hitBack ? -1 : 1) * (5 + Math.random() * 10), BOUNCE.spiral * Math.random());
   ball.z = Math.max(ball.z, 6 * S);
   ball.tried = new Set([by]);
   ball.text = text;
@@ -1271,7 +1287,7 @@ function applyTip(d) {
   if (grounded(d)) return;
   if (d.team === 'def' && (state === 'flight' || state === 'loose') && (!facingPlay(d) || (d.eyes !== 'ball' && d.headTo !== 'ball' && !d.tipArms)) && !(d.userJump && udCtl(d))) return;   // (turned away from the ball and the QB, or not looking at the ball: he can't get a hand on it)
   if (Math.random() < (ball.bullet ? 0.5 : BAT_DOWN)) batDown(d);
-  else { popLoose(d, 'Tipped!', 100 * S, 3.5 * YD); knockAway(d); }   // a tip mostly goes down toward the turf
+  else { popLoose(d, 'Tipped!', 100 * S, 3.5 * YD); knockAway(d); }
 }
 // a deflection sends the ball away from the receiver and down toward the turf
 function knockAway(d) {
@@ -1745,23 +1761,31 @@ function bigHitLaunch(c, d) {
 function fumble(c, big, called) {   // called = already announced (STRIPPED / STRIP SACK): no FUMBLE callout on top
   c.hasBall = false; stiffClear(c);
   pstFumble(c);
-  { const fd = allPlayers().filter(o => o.team !== c.team && dist(o, c) < 2.5 * YD).sort((a, b) => dist(a, c) - dist(b, c))[0];
-    celebNote('fum', fd); xfEvent(c.src, 'fumT'); if (fd) xfEvent(fd.src, 'forcedFum'); }   // (who knocked it out: the nearest opponent on him; star factor counts)   // (who knocked it out: the nearest opponent on him)
+  const fd = allPlayers().filter(o => o.team !== c.team && dist(o, c) < 2.5 * YD).sort((a, b) => dist(a, c) - dist(b, c))[0];   // (who knocked it out: the nearest opponent on him)
+  celebNote('fum', fd); xfEvent(c.src, 'fumT'); if (fd) xfEvent(fd.src, 'forcedFum');   // (star factor counts)
   moraleEvent(c, 'fumble');
   if (annGate()) { if (c.team === 'off') ANN_S.pl.fumOff = true; annSay('fumble', { pri: 4 }); }   // (the announcers)
   // a fumble goes in the books whoever ends up with it
-  ball.x = c.x; ball.y = c.y; ball.z = 12 * S;
+  // it starts where he had it tucked and leaves away from the hit
+  ball.x = c.x; ball.y = c.y + (c.ballSide || 1) * figX(c, BOUNCE.tuckSide * S); ball.z = (c.z || 0) + figZ(c, TUCK_Z * S);
   ball.fumbleX = c.x;
   ball.loose = ball.live = true;
   ball.fumble = true;
-  ball.vx = c.vx * 0.4 + (Math.random() - 0.5) * 3 * YD;
-  ball.vy = c.vy * 0.4 + (Math.random() - 0.5) * 3 * YD;
-  ball.vz = 80 * S;
-  if (called === 'STRIPPED') {   // ripped out: it visibly pops up and away from the carrier (and it's live wherever it lands)
-    const a = Math.random() * Math.PI * 2, v = (3 + Math.random() * 3) * YD;
-    ball.z = 16 * S; ball.vz = 190 * S; ball.vx += Math.cos(a) * v; ball.vy += Math.sin(a) * v;
+  const run = Math.hypot(c.vx, c.vy), hx = run > 0.5 * YD ? c.vx / run : c.face || 1, hy = run > 0.5 * YD ? c.vy / run : 0;   // (his heading)
+  const dx = fd ? c.x - fd.x : hx, dy = fd ? c.y - fd.y : hy, far = Math.hypot(dx, dy) || 1;   // (from the hitter through him)
+  const behind = dx * hx + dy * hy > 0;
+  ball.vx = c.vx * 0.4 + (Math.random() - 0.5) * 2 * YD;
+  ball.vy = c.vy * 0.4 + (Math.random() - 0.5) * 2 * YD;
+  if (called === 'STRIPPED') {   // ripped out: it visibly pops up and away to the side of the arm that had it (and it's live wherever it lands)
+    const v = (3 + Math.random() * 3) * YD, out = c.ballSide || 1;
+    ball.z += 4 * S; ball.vz = 190 * S; ball.vx += -hy * out * v; ball.vy += hx * out * v;
+    ballTumble(Math.random() - 0.5, (Math.random() < 0.5 ? -1 : 1) * BOUNCE.hitSpin * (1 + Math.random()), 0);
+  } else {   // punched from behind = forward and down; hit from in front or the side = knocked away
+    const v = (1 + Math.random() * 2) * YD;
+    ball.vx += (behind ? hx : dx / far) * v; ball.vy += (behind ? hy : dy / far) * v;
+    ball.vz = (behind ? 30 : 80) * S;
+    ballTumble(0.3, BOUNCE.hitSpin * (0.6 + Math.random()), 0);
   }
-  ball.spin = (Math.random() - 0.5) * 24;
   state = 'fumble';
   fumbleT = clock;
   msg = called ? `${called}!` : big ? 'BOOM!  FUMBLE!' : 'FUMBLE!';

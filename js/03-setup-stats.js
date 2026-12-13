@@ -16,7 +16,7 @@ const PLAYER_LAZY = ['jamOn', 'jamOnP', 'lkB', 'glvX', 'glvY', 'glvT', 'ahP', 'a
   'catchFrom', 'fpT', 'guard', 'stiffSide', 'ballPid', 'ballSide', 'ballSwapUntil', 'truck', 'sprint', 'vsx', 'vsy', 'velAt', 'scrambleAt', 'tech', 'fwdX', 'fwdRun',
   'fwdAt', 'hole', 'joyA', 'xfSeen', 'reachGoal', 'hurdleAir', 'bullFx', 'cutUntil', 'stiffBy', 'push', 'pinT', 'pinPid', 'fightPid', 'fightRoll', 'trailAll', 'stiffTgt',
   'stiffSet', 'relLook', 'catchPull', 'diveCaught', 'jumpCaught', 'oneHanded', 'claspUntil', 'catchFx', 'ripNext', 'exRide', 'awaiting', 'lane', 'laneLeg',
-  'noCutUntil', 'wrapUntil', 'stunUntil', 'catchSide', 'catchAt', 'exLean', 'faceHold', 'flat', 'hand', 'helper', 'helpTarget', 'helpT', 'openT0', 'rbpPush',
+  'noCutUntil', 'wrapUntil', 'stunUntil', 'catchSide', 'catchAt', 'catchTurn', 'exLean', 'faceHold', 'flat', 'hand', 'helper', 'helpTarget', 'helpT', 'openT0', 'rbpPush',
   'stumRec', 'swipeT', 'hipWait', 'diveCatch', 'jamDone', 'jammer', 'jamUntil', 'ripTries', 'ripAt', 'jamFall', 'jamTrip', 'stickUntil', 'contPid', 'contX', 'falterUntil',
   'falterRoll', 'stumbleRec', 'spinFx', 'rbpFrz'];
 function makePlayer(team, x, y, num, extra = {}) {
@@ -2128,8 +2128,10 @@ function assignRoutesOnce() {
   // From the backfield the back has one design per play: an inside or outside run to a side.
   // Hand it to him and that's his path; throw it and he runs the same path as a simple route.
   if (!rb.split) {
-    const call = liveRunCall();   // (a formation: the scheme comes from what fits it, by the coordinator)
-    const outside = call ? call.outside : !tut && Math.random() < 0.45;   // (the tutorial always runs it inside)
+    const dr = oo ? pdrDrill() : null, rt = dr && dr.runType, forced = !!dr && dr.play === 'run';   // (a back's inside / outside drill: every rep that kind of scheme; forced = a run every rep, so the art is the run)
+    let call = liveRunCall();   // (a formation: the scheme comes from what fits it, by the coordinator)
+    if (rt && call && call.outside !== (rt === 'outside')) call = null;
+    const outside = rt ? rt === 'outside' : call ? call.outside : !tut && Math.random() < 0.45;   // (the tutorial always runs it inside)
     const nearBack = liveForm === 'PRO SET' && !tut && recs.find(r => r.fb);   // (pro set: the play goes to the near back's side; he leads, the far back carries)
     const scheme = call ? call.scheme : pickScheme(outside), off = rb.y - qb.y, cross = Math.abs(off) > RUN_MESH.offset * YD && scheme !== 'sweep' && scheme !== 'pinPull';   // (an offset back's handoff crosses the QB's face: away from his side, so it meshes; a toss goes to his own side)
     const side = nearBack ? (Math.sign(nearBack.y - MID) || 1) : cross ? -Math.sign(off) : outside ? (rb.side || 1) : (Math.random() < 0.5 ? -1 : 1);   // +1 = bottom of the screen
@@ -2142,7 +2144,7 @@ function assignRoutesOnce() {
                          : outside ? [L(-2.5, 5), L(0.5, 8.5), L(10, 9)]      // the toss: bounce it to the edge, turn it up
                          : rbpLane(rb.scheme, L);                   // downhill at the scheme's aiming point (playbook: IZ guard's hip, B gap, iso A gap, counter step)
     rb.path = rb.runLane.map(p => [...p]);
-    if (!outside && ols.length > 1 && Math.abs(rb.y - MID) < 5 * YD && rb.x < los - 0.5 * YL) {   // (only a back lined up in the backfield: one lined up wide as a receiver just runs his route) (as a route out of the backfield he slips through a gap between two linemen, not through a lineman: the nearest gap to his lane; a handoff still follows the run lane)
+    if (!forced && !outside && ols.length > 1 && Math.abs(rb.y - MID) < 5 * YD && rb.x < los - 0.5 * YL) {   // (only a back lined up in the backfield: one lined up wide as a receiver just runs his route) (as a route out of the backfield he slips through a gap between two linemen, not through a lineman: the nearest gap to his lane; a handoff still follows the run lane)
       const ys = ols.map(o => o.y).sort((a, b) => a - b), gaps = ys.slice(1).map((y, i) => (y + ys[i]) / 2);
       const ty = rb.path[1][1], g = gaps.reduce((a, b) => Math.abs(b - ty) < Math.abs(a - ty) ? b : a);
       rb.path[0][1] = g; rb.path[1][1] = g;
@@ -2154,8 +2156,8 @@ function assignRoutesOnce() {
     rb.cont = { x: (bx - ax) / len, y: (by - ay) / len };
     rb.routeName = `${outside ? 'Outside' : 'Inside'} run ${side > 0 ? 'bottom' : 'top'}` + (call ? ` (${SCHEMES[rb.scheme].name}${call.poor ? ', poor fit' : ''})` : '');
     // on a pass he either stays in to block all play or runs that path as his route (shown in the play art)
-    rb.passBlock = Math.random() < RB_PASS_BLOCK && !(typeof pcrQbOn === "function" && pcrQbOn());   // (a Career QB: the back runs the called route; only the player's check (pcrRbCheck) keeps him in. The roll stays: same order. typeof: the first reset runs at load, before 17)
-    if (!tut && Math.random() < (SCREEN.rbChance + (want ? SHEET.screen * oc * want.screen : 0)) * ((liveCalls() || {}).screen || 1)) {
+    rb.passBlock = Math.random() < RB_PASS_BLOCK && !forced && !(typeof pcrQbOn === "function" && pcrQbOn());   // (a Career QB: the back runs the called route; only the player's check (pcrRbCheck) keeps him in. The roll stays: same order. typeof: the first reset runs at load, before 17)
+    if (!tut && !forced && Math.random() < (SCREEN.rbChance + (want ? SHEET.screen * oc * want.screen : 0)) * ((liveCalls() || {}).screen || 1)) {
       // swing screen: a shallow arc out to the side behind the line, dipping back, then turning up the sideline
       rb.passBlock = false;
       const P = (dx, dy) => [rb.x + dx * YL, clampRouteY(rb.y + dy * YD * side)];
@@ -2172,7 +2174,7 @@ function assignRoutesOnce() {
       const [cx, cy] = rb.path[2], [dx2, dy2] = rb.path[3], l2 = Math.hypot(dx2 - cx, dy2 - cy) || 1;
       rb.cont = { x: (dx2 - cx) / l2, y: (dy2 - cy) / l2 };
       rb.routeName = `Swing screen ${side > 0 ? 'bottom' : 'top'}`;
-    } else if (oxLive() && !rb.passBlock) rbPassRoute();   // (the call never decides run vs pass: a real pass route until a handoff puts the run design back)
+    } else if (oxLive() && !rb.passBlock && !forced) rbPassRoute();   // (the call never decides run vs pass: a real pass route until a handoff puts the run design back)
   }
 }
 // (OC_LV): the back's pass route out of the backfield. The run design (runLane, scheme, runSide, runName) stays as it is for handoff(); his first steps follow
@@ -3097,7 +3099,7 @@ function audible() {
 
 function snap(run = false) {
   if (pcrRunCall()) run = true;   // (CAREER: the coordinator called a run, whoever snaps it)
-  if (!run && oo && oo.cfg && oo.cfg.kind === 'rb' && state === 'pre') { handoff(); return; }   // (1v1 RB vs LB is only ever a run play)
+  if (!run && oo && oo.cfg && oo.cfg.kind === 'rb' && oo.play !== 'pass' && state === 'pre') { handoff(); return; }   // (1v1 RB vs LB is only ever a run play; a back's pass drill throws)
   if (fmBusy() || pcrSnapHeld()) return;   // (everyone has to be set first: a formation change is still being run; a Career lesson is still being read)
   sideCheck('snap'); game.toLock = false;   // (timeouts open again)
   // no play may start with 0:00 on the clock (only a try after a score)
@@ -3174,7 +3176,7 @@ const runDiffK = () => Math.log(Math.max(0.2, diffLvl().run * (aiOff() ? 1 / dif
 function handoff() {
   if (fmBusy()) { runQ = performance.now(); return; }   // (online the guest sees the jog end late: his click on the back landed here and "did nothing")
   runQ = 0;
-  if (state === 'pre') snap(true);
+  if (state === 'pre') { snap(true); if (state !== 'drop') return; }   // (a snap that was refused or flagged dead: no run starts without a snap)
   aim = null;
   isRunPlay = true;
   const drawCall = !!passProt && clock >= RBP.draw;   // (handed off out of a pass set: a draw)

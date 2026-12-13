@@ -422,6 +422,10 @@ const AWARD = { pay: 2, wOff: { QB: 0.8, RB: 1, WR: 1, TE: 1.1 }, wDef: { DL: 1,
   def: { sk: 4, ic: 6, tfl: 2, tk: 0.7, dt: 8, pd: 1.5, ff: 3, fr: 2 }, awardKeep: 200 };
 const WR_ACCEL = 18 * YD * OFF_K;
 const CATCH_REACCEL = { time: 1.5, accel: 2 };   // just caught it (slowed for the grab): acceleration x this for this many seconds
+const CATCH_TURN = { plant: 0.4, v: 2, turn: 0.2 };   // caught turned back to the QB: yd/s top while he pulls it in (planted), then yd/s top for turn s while he turns to face downfield; only then he accelerates (updateCarrier)
+// fewer broken tackles right after a catch: for win s the plain break odds x plainK and a move's (juke / spin / truck / stiff arm) x moveK, easing back to 1 by the end;
+// awr = the share of the window and of that cut a top-awareness catcher gets back (average and below get all of it)
+const CATCH_BREAK = { win: 1.0, plainK: 0.35, moveK: 0.55, awr: 0.5 };
 // fast players get up to speed much quicker: acceleration x (1 + ACCEL_SPD.k x (speed multiplier - 1)), clamped to [min, max]
 const ACCEL_SPD = { k: 5, min: 0.6, max: 2.3, hi: 14 };   // hi = extra burst for above-average speed (x (rel-1)^2), so the top speed tiers pull away in acceleration
 const LAT_SPD = { k: 2.5, min: 0.75, max: 1.4 };   // SPEED also sets how fast he turns / moves sideways (steer): x 1 + k * (rel - 1), clamped
@@ -587,16 +591,19 @@ const TURN_ANIM = 0.18;       // seconds a player takes to visibly turn around w
 // stumbles (LOOKS ONLY: how big a stumble is drawn, never its time or effect): every stumble rolls its own size from a hash (never Math.random):
 const STUMBLE_LOOK = { scale: 0.7, minor: 0.42, bigOdds: 0.15,
   // each stumble gets an extremity 0..1 (how hard he was tripped: its length against its cause's base, + p.slow) and a look from STUMBLE_LOOKS,
-  looks: true, force: null, libX: null,   // force = a STUMBLE_LOOKS index pinned (tests); libX = the animation library's extremity (null = the look's middle)
+  looks: true, force: null, libX: null, anyK: 5,   // anyK = the gait's stumble code for one set with no cause (falterK unset): its look from STUMBLE_LOOKS' cause 0, never the plain stride; force = a STUMBLE_LOOKS index pinned (tests); libX = the animation library's extremity (null = the look's middle)
   base: { 0: [0.2, 0.8], 1: [0.25, 0.9], 2: [0.2, 0.7], 3: [0.4, 1.1], 4: [0.2, 0.8] },   // per cause (falterK): stumble length in s for extremity 0 .. 1
-  slowK: 0.35, jit: 0.12, hopHz: [5, 7], decay: 0.65, after: 0.35 };   // slowK = p.slow's share; jit = hash wobble; hopHz = hops a second; decay = hop height lost by the end; after = hop height left after his main hops
-// legs: hop (on his good foot, the other trailing) / hitch (short catch steps) / cross (feet crossed into a hop) / slide (lead foot out, trail scrambling) / chop (heels digging, hopping back)
+  slowK: 0.35, jit: 0.12, hopHz: [5, 7], decay: 0.65, after: 0.35,   // slowK = p.slow's share; jit = hash wobble; hopHz = hops (catch steps) a second; decay = hop height lost by the end; after = hop height left after his main hops
+  // catch steps: reach / back = the reaching / planted thigh (rad), wob = each step's reach varies by up to this share, splay = feet out wide (px); sway = the torso's rock with each step (rad),
+  // swayX = its px; arms flung out for balance: armF / armB = the near / far upper arm's angle (rad, 0 = straight ahead, PI = straight back), armW = their swing with the steps, armBend; in / out = s eased in / out
+  step: { reach: 0.62, back: 0.4, wob: 0.5, splay: 0.9, sway: 0.13, swayX: 1.2, armF: -0.35, armB: 3.5, armW: 0.45, armBend: -0.35, in: 0.1, out: 0.15 } };
+// legs: catch (one leg reaching out, then the other, arms flung out) / cross (feet crossed into a hop) / slide (lead foot out, trail scrambling) / chop (heels digging, hopping back)
 const STUMBLE_LOOKS = [
-  { id: 'hitch',   k: [0, 1, 2, 3], x: [0, 0.35],   hops: 1, hopPx: 1.5, lean: 0.15, drop: 0, legs: 'hitch' },
-  { id: 'skip',    k: [0, 1, 3],    x: [0.15, 0.5], hops: 1, hopPx: 3,   lean: 0.22, drop: 0, legs: 'hop' },
-  { id: 'hops',    k: [0, 1, 2],    x: [0.35, 0.75], hops: 3, hopPx: 3.5, lean: 0.35, drop: 0.5, legs: 'hop' },
-  { id: 'lurch',   k: [0, 1, 2, 3], x: [0.65, 1],   hops: 3, hopPx: 4.5, lean: 0.6, drop: 2, legs: 'hop' },
-  { id: 'nearFall', k: [0, 1, 3],   x: [0.82, 1],   hops: 2, hopPx: 3,   lean: 0.85, drop: 4, legs: 'hop' },
+  { id: 'hitch',   k: [0, 1, 2, 3], x: [0, 0.35],   hops: 1, hopPx: 1.5, lean: 0.15, drop: 0, legs: 'catch' },
+  { id: 'skip',    k: [0, 1, 3],    x: [0.15, 0.5], hops: 1, hopPx: 3,   lean: 0.22, drop: 0, legs: 'catch' },
+  { id: 'hops',    k: [0, 1, 2],    x: [0.35, 0.75], hops: 3, hopPx: 3.5, lean: 0.35, drop: 0.5, legs: 'catch' },
+  { id: 'lurch',   k: [0, 1, 2, 3], x: [0.65, 1],   hops: 3, hopPx: 4.5, lean: 0.6, drop: 2, legs: 'catch' },
+  { id: 'nearFall', k: [0, 1, 3],   x: [0.82, 1],   hops: 2, hopPx: 3,   lean: 0.85, drop: 4, legs: 'catch' },
   { id: 'wetSlide', k: [4],         x: [0, 0.55],   hops: 1, hopPx: 1.5, lean: -0.15, drop: 1.5, legs: 'slide' },
   { id: 'wetScramble', k: [4],      x: [0.45, 1],   hops: 3, hopPx: 2.5, lean: 0.4, drop: 1, legs: 'slide' },
   { id: 'crossHop', k: [3],         x: [0.3, 1],    hops: 2, hopPx: 3.5, lean: 0.3, drop: 0.5, legs: 'cross' },
@@ -799,6 +806,8 @@ const CROSS_FIELD = { from: 0.22, span: 0.5, err: 0.5, time: 0.18 };   // throwi
 const CROSS_BODY = 0.42;      // extra throw error (x distance) throwing back across his body at full speed
 // bullet: 15% faster on short throws up to 35% on long ones, and flatter (easier to bat down)
 const bulletSpeed = dist => BALL_SPEED * (1.15 + 0.2 * Math.min(1, dist / (40 * YL))) * (abilOn(thrower(), 'tightSpiral') ? ABIL_FX.tightSpiral : 1);   // (Tight Spiral)
+// where a touched pass goes (04 popLoose): keep = share of its ground speed it holds, min / max = radians it angles off; bat.back = the share a lineman's bat sends back at the QB
+const LOOSE_OFF = { tip: { keep: 0.28, min: 0.3, max: 0.8 }, knock: { keep: 0.15, min: 0.4, max: 1.2 }, drop: { keep: 0.08, min: 0, max: 0.5 }, bat: { back: 0.18 } };
 const CATCH_RADIUS = 1.5 * YD;
 const TUT_CATCH = { radius: 1.6, timing: 2.5 };   // the tutorial's catches: a bigger catch radius, and a jump timing window this many times wider
 const CATCH_GLIDE = 0.12;   // s the ball takes (at least) to glide into the hands of whoever catches or picks it
@@ -807,7 +816,7 @@ const HELD_Z = 7;   // sprite units over his feet a held ball sits at when no ca
 const CATCH_GLIDE_V = 12, CATCH_GLIDE_MAX = 0.24;   // a ball further off glides in at CATCH_GLIDE_V yd/s, never longer than CATCH_GLIDE_MAX s (looks only: pickSafe keeps CATCH_GLIDE)
 // Moss rip-away: on a won jump ball, chance (x catching, x strength) the DB had it first and the receiver tears it away:
 // hold s in the DB's hands, then dur s yanked into the receiver's chest
-const MOSS_RIP = { chance: 0.22, max: 0.45, hold: 0.18, dur: 0.22 };
+const MOSS_RIP = { chance: 0.25, max: 0.45, hold: 0.18, dur: 0.22 };
 const CATCH_PULL = { hand: 0.45, max: 1.6, dur: 0.16 };   // a catch made with the ball more than hand yd from his hands: he lunges to it (up to max yd, over dur s) instead of the ball sliding across to him
 const DROP_DEPTH = 5 * YD;
 const BACKFIELD_CLICK = 20;    // yd behind the line: pressing anywhere in there (before the snap) starts a pass play
@@ -970,6 +979,8 @@ const WR_IN_SLOT = 0.22;       // chance a star wideout lines up in the slot thi
 const BROKEN_TACKLE = 0.05;    // free break with no move from the runner: uncommon
 const DEF_CARRY = { miss: 0.5, iconic: 0.35 };   // a defender with the ball (a pick / fumble return): x his broken-tackle odds, x his odds of the iconic break-tackle reel
 const NO_MOVE_MISS = 0.6;      // every miss chance with no runner move and no hit stick (floors included) x this: automatic broken tackles are rarer
+// a CB / safety on a receiver who caught it less than secs ago: his miss chance x miss (no move from the runner) or x moveMiss (juke / spin / truck)
+const AFTER_CATCH = { secs: 1.8, miss: 0.45, moveMiss: 0.75 };
 const MISSED_DOWN = 1.0;       // seconds a defender whose tackle was broken stays on the turf before getting up
 // a back on a run within depth yards of the line breaks tackles mult x as often (at least min)
 const INSIDE_BREAK = { depth: 5, mult: 1.35, min: 0.12 };
@@ -1061,6 +1072,12 @@ const OUTSIDE_RUN = { hold: 1.35, drive: 3.6 * YD, pitchT: 0.25, pitchStep: 0.9,
 // Patience: every second the back waits behind the line without sprinting (Shift) adds this much DL block time,
 // widens the drive (up to +drive at 1s) and makes second-level blocks hold longer (up to +level2 at 1s)
 const RUN_PATIENCE = { hold: 0.5, drive: 0.5, level2: 0.4 };
+// a computer-run back's running rules (05 updateCarrier / findHole / rbFwd; every CPU carrier on a run play, never yours):
+// backMax = yd behind where he took it he never drops past; fwdMin = least upfield share of his heading with no free tackler in the backfield (no retreat);
+// escape = yd: a free tackler this close in front of him behind the line allows a small loss to slip him; plug = yd beside his lane a free man closes it (he drops the lane and reads the holes);
+// look = yd down the lane he checks; edge = yd outside the last block an edge hole sits; roomK = how much a hole's room (yd to the nearest free man) beats a shorter way;
+// cone = least upfield share of the way to a hole he takes (a wider cutback than yours); latMax = s of sideways dancing behind the line before he goes downhill; downhill = his least upfield share then
+const RB_LOGIC = { backMax: 1.5, fwdMin: 0.2, escape: 2.5, plug: 1.2, look: 4, edge: 2.5, roomK: 0.6, cone: 0.25, latMax: 0.45, downhill: 0.6 };
 // the back's read on a called run (rbRead, 05): he presses his aiming point and makes ONE decision press yd short of the line (per scheme; 0 = no read, hit it),
 // x (1 + awrK x his awareness z, CPU / PLAYER AWARENESS included) within [lo, hi]: a sharp back decides with more room, a poor one late and rounder.
 // tempo = share of his top speed before the read (gap runs slow to the hole, zone runs one steady pace), full speed from the cut, eased at ease /s.
@@ -1154,7 +1171,7 @@ const JUMP_TIMING = { lead: 0.05, window: 0.22, catch: 0.25, pbu: 0.6, contest: 
 // eyes on the ball (receivers on it, DBs playing the ball, anyone leaping for it): the helmet turns to follow it.
 // near = a receiver this many yd from the landing spot watches it too; rate = how fast the head catches up (1/s);
 // up / down = furthest the head tips up / down (rad)
-const LOOK_BALL = { behind: 2, tiltAfter: 0.2, near: 8, rate: 9, up: 1.57, upNear: 0.8, down: 0.05, depth: 0.25, minZ: 12 * S, far: 30, caught: 0.5, hiZ: 20 * S };   // caught / hiZ = s after a catch and the ball's height over him (a high point) that keep his eyes on it   // minZ = once the ball is this high nobody looks "down" at it any more: receivers, defenders (within far yd) and the rest of the field watch it, even from behind. depth = how much a ball nearer / farther from the camera tips the head down / up (x its sideline-to-sideline offset)
+const LOOK_BALL = { wrT: 0.7, behind: 2, tiltAfter: 0.2, near: 8, rate: 9, up: 1.57, upNear: 0.8, down: 0.05, depth: 0.25, minZ: 12 * S, far: 30, caught: 0.5, hiZ: 20 * S };   // wrT = s before a pass comes down that the receivers and backs look back for it (once, then they track it in)   // caught / hiZ = s after a catch and the ball's height over him (a high point) that keep his eyes on it   // minZ = once the ball is this high nobody looks "down" at it any more: receivers, defenders (within far yd) and the rest of the field watch it, even from behind. depth = how much a ball nearer / farther from the camera tips the head down / up (x its sideline-to-sideline offset)
 const LOOK_BACK = { turn: 1.05, lean: 0.07 };   // a ball coming from behind past how far his neck turns (NECK.max): his shoulders and hips open toward it, up to turn rad at a ball straight behind, leaning back lean rad (looks only: lookBackK in the step, lkbPose in the draw)
 // over-the-shoulder leap: a WR / DB going up for a ball dropping in from behind him (flight going the way he faces,
 // he's running with it at speed+ yd/s, heading within align (cos) of its line, ball not more than ahead yd out in front)
@@ -1197,9 +1214,9 @@ const SMACK = { chance: 0.12, jumped: 0.3, pushed: 0.18 };
 // incomplete) at chance (x basket when he's cradled it over the shoulder)
 const PUNCH = { range: 1.6, chance: 0.12, basket: 0.4 };   // DB rips it out right as it's caught (pushed = punching at it after a push-off)
 const OPEN_RANGE = 2.5 * YD;
-const CONTESTED = 0.55;          // one defender on him at the catch (multiplier)...
-const CONTESTED_SECURE = 0.72;   // ...when he secures it (S)
-const CONTESTED_DOUBLE = { normal: 0.33, secure: 0.46, extra: 0.7 };   // two or more on him (extra = x for each defender past two)
+const CONTESTED = 0.6;           // one defender on him at the catch (multiplier)...
+const CONTESTED_SECURE = 0.78;   // ...when he secures it (S)
+const CONTESTED_DOUBLE = { normal: 0.36, secure: 0.5, extra: 0.7 };   // two or more on him (extra = x for each defender past two)
 const CONTEST_PICK = 0.2;      // a contested ball he can't hang onto: chance the DB on him comes down with it
 const CONTEST_RANGE = 1.55 * YD;
 // pass breakups: contest = chance the defender on the receiver at the catch knocks it away; lob / bullet = chance a
@@ -1288,7 +1305,7 @@ const JUGGLE_BY = { pickJuggle: PICK_JUGGLE, ...CATCH3_BALL };
 const HELMET_PIN = { hold: 0.45, x: 3 * S, z: 20 * S };   // helmet catch: the ball stays pinned against his helmet this long (s), x / z = where (ahead of his head, helmet height)
 const HEAD_TOP = { hold: 0.15, dur: 0.45, high: 24 * S, reach: 13 * S };   // head-top catch: held over the helmet hold s, brought in over dur s; ball high above / out toward the defender
 const JUMP_REWARD = { min: 0.5, keep: 0.8, stam: 0.25, freeze: 0.45 };   // jump catch with timing >= min: lands at keep..1 x top speed, +stam, nearby leapers frozen freeze s
-const JUMP_BALL = { catch: 0.45, pick: 0.12 };   // both go up for it; the rest is knocked away
+const JUMP_BALL = { catch: 0.49, pick: 0.12 };   // both go up for it; the rest is knocked away
 const PICK_DROP = 0.2;
 const TWO_HAND_PICK = 1.35;   // x the pick odds once a DB has timed it and gets both hands on the ball (it's tipped less, picked more)
 const PICK_DROP_ALONE = 0.25;   // x the drop odds when no receiver is within a few yards of the defender
@@ -1321,8 +1338,20 @@ const ballG = () => 600 * S * GRAV_K;   // (see GRAV_K by AIR)
 // nose-first above noseAt -> pops up noseUp [min, +rand] of the drop speed, veers up to noseTurn rad, keeps
 // noseKeep+ of its speed, backChance = kicks straight back; belly hits pop bellyUp, veer bellyTurn, keep bellyKeep.
 // Rolling: roll = friction per sec, curl = how hard it curls off line, hop = chance/sec it pops up on an end.
-const BOUNCE = { softVz: 12, minVz: 45, noseAt: 0.55, noseUp: [0.45, 0.3], noseTurn: 1.2, noseKeep: 0.35, backChance: 0.22,
-                 bellyUp: [0.15, 0.15], bellyTurn: 0.25, bellyKeep: 0.75, roll: 2.2, curl: 1.6, hop: 1.2 };
+// the football on the turf (06 ballTurf). A contact is read off the long axis's lean (|sin rot|): over pointAt = point first, under bellyAt =
+const PUNT_LET_YD = 10;   // a punt you return: the forward key lets it go (bounce) only when it is coming down inside this many yards of your goal line
+// belly, between = side / laces; jit = the random spread on that angle. up = hop [base, random] x the fall speed, keep = ground speed kept,
+// turn = how far off line (rad). nose = point first tumbling forward, dig = point first tumbling backward (backShare of those come back)
+const BOUNCE = { softVz: 12, minVz: 45, jit: 0.15, pointAt: 0.8, bellyAt: 0.42,
+                 noseUp: [0.5, 0.3], noseKeep: 0.72, noseTurn: 0.45, noseSpin: 1.35, minSpin: 7, maxSpin: 22,
+                 digUp: [0.35, 0.25], digKeep: 0.35, backShare: 0.5, digSpread: 0.35, digSide: 1.1,
+                 bellyUp: [0.12, 0.12], bellyKeep: 0.82, bellyTurn: 0.15, sideUp: [0.2, 0.15], sideKeep: 0.55, sideTurn: 0.8,
+                 // rolling: rockYd = yd travelled per half rock, rollR = the ball's girth radius (yd), a hop as the point comes down over hopSp yd/s (chance hop),
+                 // under flatAt yd/s it stops rocking and spins flat (flatSpin rad/s) until stillAt
+                 roll: 2.2, curl: 1.6, rockYd: 0.7, rockTilt: 0.3, rollR: 0.3, hop: 0.2, hopSp: 3, hopUp: [30, 35], flatAt: 1, flatSpin: 4, stillAt: 0.1,
+                 // what starts it tumbling: hitBack = share of tips that tumble backward, hitSpin = a hit's tumble (rad/s), spiral = what is left of a pass's spin,
+                 // kickSpin / kickBack = a kick's end over end and the share that come down turned the other way, tuckSide = the tucked ball off his middle (sprite units)
+                 hitBack: 0.2, hitSpin: 9, spiral: 14, kickSpin: 8.4, kickBack: 0.25, tuckSide: 6 };
 const LOOSE_REACH = 1.5 * YD;
 const LOOSE_HEIGHT = 40 * S;
 // defenders on a tipped/bobbled ball: chase at x speed/accel, reach x reach (range and height),
@@ -1380,6 +1409,13 @@ const BALL_PHASE = { phaseYd: 1.4, lookT: 0.45, trailYd: 0.3, underYd: 0.4, lane
 // catching hands only in the last `hands` s (no tip arms). a catcher who can reach the landing (btTime less `near` x his catch radius, within `slack` s) = not stray. Pick odds: the catch rolls as before
 const DB_TRACK = { at: 1.6, chest: 0.7, thru: 1.5, hands: 0.15, near: 1.6, slack: 0.3, from: 0.5 };
 const COVER = { deepCushion: 3, attachGap: 0.28, zoneBlend: 0.95, manLead: 0.7, manSpeed: 1.18, breakRatio: 0.72, breakLead: 1.0, safetyLead: 0.8 };   // (manLead 0.55, manSpeed 1.07, breakRatio 0.6, breakLead 0.7 before)
+// deep routes. bonus: better cover men stay with them, extra speed x (covOf - 1); between = how much of the way (x skill) he gets between the receiver and a
+// ball in the air; trailK = x that step for a DB who trailed his man the whole route. A route reaching past yards is also covered to the difficulty
+// (diffFor(d).deep / deepTrack, easiest to hardest, adaptive slides between): hold = x the jam's slowdown, time, stick and won-jam coverage and the hand on the hip;
+// track = x man-coverage speed and lead. Your own defense and the tutorial keep x 1
+const DEEP_COV = { bonus: 0.55, between: 1.0, trailK: 0.3, yards: 12,
+  hold:  { BABY: 0.45, EASY: 0.55, NORMAL: 0.65, HARD: 0.75, EXTREME: 0.85, UNFAIR: 0.95 },
+  track: { BABY: 0.45, EASY: 0.56, NORMAL: 0.67, HARD: 0.78, EXTREME: 0.89, UNFAIR: 1 } };
 // pre-snap: a receiver counts as covered if a defender is within lateral yards of him and no deeper than depth
 // yards off the ball; otherwise one rotates over him, shade yards inside
 const ROTATE = { lateral: 4.5, depth: 9, shade: 1 };
@@ -2302,6 +2338,7 @@ function prSkill(d) { const a = attr5(d, 'cov', attr5(d, 'prs', 10)), S = POS_RU
 // force = pin a TK_LOOKS id (tackles), fall = pin a FALL_LOOKS id, guF = pin a get-up look; pool = weights among the looks the situation allows; share = how
 // often a plain wrap / hit fall gets a tackle look (else a fall look, every time); rgT = s a fumble's ragdoll look runs past the fall (the limbs settle after the torso); lineYd = sideline band for rideOut; goalYd (YL) = stackDrop; fastV / slowV = closing yd/s;
 // wtGap lb; propOdds = propeller share of side hits in the air; gu = get-up look odds when its condition holds (pullYd = a free teammate that close)
+const TK_SPIN = { keep: 0.25, turns: [0.25, 0.5, 0.75, 1], w: [0.15, 0.62, 0.15, 0.08] };   // a spun-round fall (the corkscrew, the spin at the catch): keep = share of its picks that stay one (the rest fall another way); turns = how far he spins round, w = each one's weight (mostly a half turn, a full one rare)
 const TACKLE_LOOK = { viewCut: 0.25, viewLay: 1, viewAt: 0.7,   // (a toward / away hit's lean is cut by viewCut mid-fall; from viewAt of the look to its settle the cut is taken back by viewLay: the settle is laid flat again)
   pace: 0.82, paceFrom: 0.25, upDeg: 60, diveDown: 0.25, diveArms: 0.15,   // (a low diver who made the tackle: drawn down onto the turf over diveDown s, hands onto the carrier's ankles over diveArms s; paint only)
     // (drawn clock only: the fall after paceFrom of the look runs so the whole look ends at pace of its time)
@@ -5777,7 +5814,7 @@ const FIELD_TUT = { firstOpp: { def: 2.5, tot: 6 },   // A11: a ROOKIE's first o
   remind: { bullet: 6, jump: 6, low: 6, spin: 5, juke: 5, truck: 5, stiff: 5, hurdle: 4, dive: 4, aud: 20, hot: 20, to: 6, out: 12, pocket: 6, pick: 6 }, pickYd: 6,   // (pick = defensive flights near his man without R before its reminder, pickYd = how near)
     // (phase D) chances unused before its one reminder (out = plays after a timed-out lesson / the run note)
   remGap: 3, throwPlays: 8, throwStuckS: 4,   // remGap = plays between two reminders; the throw reminder only in his first throwPlays plays, after a sack with no throw or throwStuckS s in the pocket with no drag
-  board: { w: 236, noteK: 1.3, noteKT: 1.75, keysH: 84, cap: 46, gap: 10, behindYL: 11, gridX: 40, gridY: 30, topBand: 128, botBand: 70, touchCorner: 330, chkSteps: 54, pulse: 7, ringYd: 0.9, labUp: 34 } };   // (phase B: the coach's board, one fixed screen spot per lesson; behindYL = first choice that far behind the QB; chkSteps = steps the green check stays; noteK / noteKT = the field note's size on a laptop / a phone)   // toastS = s the note after a NO on the defense card stays up
+  board: { noteK: 1.3, noteKT: 1.35, got: { lap: [78, 26, 13], touch: [150, 66, 24], on: 8 }, ctlUp: { press: 40, drag: 54, key1: 36, circle: 52, swipe: 66, keys: 60, bullet: 40, joystick: 90, dtap: 44, hold: 42 }, ctlH: { press: 134, drag: 150, circle: 210, swipe: 220, dtap: 150, hold: 150 }, keysH: 84, cap: 46, gap: 10, behindYL: 11, gridX: 40, gridY: 30, topBand: 128, botBand: 70, touchCorner: 330, chkSteps: 54, pulse: 7, ringYd: 0.9, labUp: 34 } };   // (phase B: the coach's board, one fixed screen spot per lesson; behindYL = first choice that far behind the QB; chkSteps = steps the green check stays; noteK / noteKT = the field note's size on a laptop / a phone, on popTipNote's own popK; got = the GOT IT tab's w, h, font, on = px it laps onto the note; ctlUp = px each control reaches above its point, ctlH = the room a finger gesture needs under the note)   // toastS = s the note after a NO on the defense card stays up
 
 // --- unlocks (v0.77 progression part 3: one table decides WHEN each off-field screen / button appears in a ROOKIE franchise)
 // id -> { y (franchise year, 1 = the first season), g (year-1 games played) | w (season week) | off (that year's offseason), ev (an event that pulls it forward:
@@ -5884,3 +5921,34 @@ const ACH_GEAR = [['hat', 7, 'bowls'], ['hat', 8, 'blizWin'], ['hat', 9, 'offSta
   ['xt', 1024, 'benchWin'], ['xt', 2048, 'benchBowl']];
 const ACH_XT_NAMES = { 16: 'GOLD WHISTLE', 32: 'CHAMPION RING', 64: 'TOWEL CLIPBOARD', 128: 'SUITCASE PIN', 256: 'RED PENCIL', 512: 'SHOULDER PHONE', 1024: 'CLIPBOARD OF BACKUPS', 2048: 'SUBSTITUTE LANYARD' };
 const ACH_HAT_BASE = { 7: 2, 8: 5, 9: 3 }, ACH_HS_BASE = { 3: 1 }, ACH_FIT_BASE = { 7: 1 }, ACH_PONCHO = '#f2d43a';   // (the look each new option is drawn over)
+
+// --- touch gestures
+// The phone's moves as 14's swipe handlers read them: one table for every controls list, KEYS row, lesson note and hand demo (here, not beside SWIPE
+// in 14: 08 and 12 build their lists at load). Ids are the lesson ids where a lesson exists. short = the label, how = the controls-list line,
+// say = the coach's line, demo = coldPrompt's picture, dir = its stroke (fwd / back = toward / away from the end zone, at = toward the runner),
+// codes = the keys the gesture sends where a rehearsal waits for other than the laptop's.
+const TOUCH_GESTURES = {
+  spin:      { short: 'Circle', how: 'Spin move', say: 'Circle to spin away', demo: 'circle' },
+  juke:      { short: 'Swipe up/down', how: 'Juke that way', say: 'Swipe up or down to juke', demo: 'swipe', dir: 'up' },
+  jab:       { short: 'Zig-zag', how: 'Jab juke: fake one way, cut the other' },
+  truck:     { short: 'Hold still', how: 'Truck: run over tacklers (looser ball)', say: 'Hold a still finger to truck', demo: 'hold' },
+  stiff:     { short: 'Swipe back', how: 'Stiff arm: keep your finger down to hold it', say: 'Swipe back to stiff arm', demo: 'swipe', dir: 'back' },
+  hurdle:    { short: 'Double tap', how: 'Hurdle a diving tackler', say: 'Double tap to hurdle', demo: 'dtap' },
+  dive:      { short: 'Swipe fwd', how: 'Dive forward (QB: slide)', say: 'Swipe forward to dive', demo: 'swipe', dir: 'fwd' },
+  showboat:  { short: 'Triple tap', how: 'Showboat: keep tapping to keep it going. Slower, and the ball is much looser' },
+  celebrate: { short: 'Double tap', how: 'After the whistle: your player celebrates, when he has one ready' },
+  fair:      { short: 'Stick back', how: 'Kneel for a touchback or fair catch on a kick' },
+  letGo:     { short: 'Swipe fwd', how: 'Punt in the air: let it go, the punt bounces where it will' },
+  step:      { short: 'Swipe fwd', how: 'Step up in the pocket' },
+  lob:       { short: 'Double tap', how: 'Lob or bullet' },
+  jump:      { short: 'Swipe up', how: 'Jump / high-point it (near the sideline: a toe tap attempt)', say: 'High ball? Swipe up', demo: 'swipe', dir: 'up' },
+  low:       { short: 'Swipe down', how: 'Dive catch: lay out for it, sure hands in traffic', say: 'Low ball? Swipe down', demo: 'swipe', dir: 'down' },
+  yac:       { short: 'Swipe fwd', how: 'Catch and run at full speed (a little riskier when covered)', say: 'Wide open? Swipe forward', demo: 'swipe', dir: 'fwd' },
+  one:       { short: 'Swipe back', how: 'One-handed catch (bigger radius, more drops)', say: 'Swipe back: one hand', demo: 'swipe', dir: 'back' },
+  d1:        { short: 'Tap a man', how: 'Switch to him', say: 'Tap a defender to switch', demo: 'press' },
+  d2:        { short: 'Swipe at him', how: 'Hit stick: big hit, can whiff', say: 'Swipe at the runner to hit', demo: 'swipe', dir: 'at' },
+  d3:        { short: 'Swipe up', how: 'Jump for the ball: time it to arrive with it', say: 'Swipe up to intercept', demo: 'swipe', dir: 'up' },
+  d4:        { short: 'Swipe down', how: 'Dive tackle from a few yards off', say: 'Swipe down to dive tackle', demo: 'swipe', dir: 'down' },
+  rush:      { short: 'Swipe up/down', how: 'Lineman or blitzer: swim past your blocker (a circle spins off)', say: 'Swipe up or down to swim', demo: 'swipe', dir: 'up', codes: ['ArrowUp', 'ArrowDown', 'KeyR'] },
+};
+for (const id in TOUCH_GESTURES) { const G = TOUCH_GESTURES[id]; G.lab = G.short.toUpperCase(); G.try = 'TRY IT: ' + G.short; }

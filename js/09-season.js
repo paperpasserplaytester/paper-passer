@@ -24,7 +24,7 @@ function advanceResults() {
   if (results.screen === 'playoffs') poPrimary();   // NEXT / PLAY / CONTINUE on the bracket
   else if (results.screen === 'home' && season && season.week > SEASON_WEEKS && !exhibition) { if (!po) poStart(); results.screen = 'playoffs'; }   // PLAYOFFS
   else if (results.screen === 'home' && !exhibition && isByeNow()) seasonByeStep();   // CONTINUE on your bye week: one week goes by, the home screen stays
-  else if (results.screen === 'result' && po && !exhibition) results.screen = 'playoffs';   // (after a playoff game: straight back to the bracket)
+  else if (results.screen === 'result' && po && !exhibition && !pcrOn()) results.screen = 'playoffs';   // (after a playoff game: straight back to the bracket; a Career goes home)
   else if (results.screen === 'matchup' && !exhibition && parkedFor()) resumeGame();   // RESUME: the game you left
   else if (results.screen === 'exhibition' && !(exhibition && exhibition.test)) exPlay();   // PLAY on the scrimmage board: the helmets bump, then the game loads
   else if (results.screen === 'matchup' || results.screen === 'exhibition') { if (results.screen === 'matchup' && !exhibition) gameDiscard(); simMode = 'none'; reset(); }   // PLAY: a new game (a parked game from another week is thrown away)
@@ -639,11 +639,11 @@ function poPlay(g) {
   MATCH.playoff = true; po.playing = g; defaultKits();
   if (!parkedFor(g)) { gameDiscard(); if (pcrOn()) pcrGameNew(); }   // (a Career: this playoff game's own state)   // (the game you left in this round: the bracket's PLAY says RESUME and brings it back)
   simMenu = false; simMode = 'none';   // (a stale sim menu made PLAY on the matchup screen do nothing)
-  results.screen = 'matchup';
+  if (!pcrOn()) results.screen = 'matchup';   // (a Career starts its game from its own home: pcrPoNext)
 }
 function poGameDone(blue, red) {
   const g = po.playing; po.playing = null; MATCH.playoff = false;
-  if (pcrOn()) { pcrStickGame(pcr.g, blue, red, true); pcr.g = null; if (blue > red) pcrPoWin(); }   // (a Career: its playoff stickers, then the game day is over)
+  if (pcrOn()) { pcrStickGame(pcr.g, blue, red, true); pcrPoRes(pcr.g); pcr.g = null; if (blue > red) pcrPoWin(); }   // (a Career: its playoff stickers, then the game day is over)
   if (!g) return;
   unlGameDone();
   if (g.h === season.team) { g.hs = blue; g.as = red; } else { g.hs = red; g.as = blue; }
@@ -653,6 +653,7 @@ function poGameDone(blue, red) {
   poAfter();
 }
 function poPrimary() {   // NEXT / PLAY / CONTINUE
+  if (pcrOn()) { results.screen = 'pcrhome'; return; }   // (a Career: the bracket is a view, BACK goes home)
   if (po.anim) return;
   if (poCardShowing()) { po.cardOff = true; return; }
   if (po.over) { seasonEnds(); return; }
@@ -664,7 +665,7 @@ function poPrimary() {   // NEXT / PLAY / CONTINUE
 function poClick(p) {
   if (poCardShowing()) { po.cardOff = true; return; }
   if (inBtn(p, MENU_NEXT)) poPrimary();
-  else if (inBtn(p, PO_SIM) && !po.over && !poYours()) { po.auto = true; poPrimary(); }
+  else if (inBtn(p, PO_SIM) && !po.over && !poYours() && !pcrOn()) { po.auto = true; poPrimary(); }
 }
 // a loaded bracket: timers are performance.now() stamps from the old page (a stuck animation blocked PLAY / NEXT forever),
 // and po.playing / po.anim.g came back as copies, not the games in po.rounds (your result would land on a lost copy)
@@ -826,11 +827,11 @@ function drawPlayoffs() {
   const inPO = po.seed[me] != null, yours = poYours(), gone = po.rounds.some(rg => rg.some(x => x.hs != null && poHas(x, me) && poWon(x) !== me));
   const mine = po.over ? null : poPending().find(x => poHas(x, me));
   let status = !inPO ? 'YOU MISSED THE PLAYOFFS' : gone ? 'YOU WERE ELIMINATED' : po.over ? '' : mine ? `YOUR GAME: ${mine.h === me ? 'vs ' + shortName(mine.a) : 'at ' + shortName(mine.h)}` : po.round === 0 && po.seed[me] === 1 ? 'YOU HAVE A FIRST-ROUND BYE' : 'YOU ADVANCED';
-  if (po.over) status = po.champ === me ? `PAPER BOWL CHAMPIONS!  +${PO.cup} ¤` : `${teamFull(po.champ)} WIN THE PAPER BOWL`;
+  if (po.over) status = po.champ === me ? `PAPER BOWL CHAMPIONS!${pcrOn() ? '' : `  +${PO.cup} ¤`}` : `${teamFull(po.champ)} WIN THE PAPER BOWL`;
   ctx.fillStyle = po.champ === me ? RES.gold : RES.line; ctx.fillText(status, 40, 650);
   // buttons
-  menuBtn(MENU_NEXT, po.over ? 'CONTINUE ▸' : yours ? (mine && parkedFor(mine) ? 'RESUME ▸' : 'PLAY ▸') : 'NEXT ▸', IN_GAME_PAPER.green);
-  if (!po.over && !yours) menuBtn(PO_SIM, 'SIM', RES.bright);
+  menuBtn(MENU_NEXT, pcrOn() ? 'BACK' : po.over ? 'CONTINUE ▸' : yours ? (mine && parkedFor(mine) ? 'RESUME ▸' : 'PLAY ▸') : 'NEXT ▸', IN_GAME_PAPER.green);
+  if (!po.over && !yours && !pcrOn()) menuBtn(PO_SIM, 'SIM', RES.bright);
   // the Paper Bowl is decided and the champion has its spot: confetti
   if (po.fillT0 && !po.confDone) confettiBurst(po);
   if (po.conf) drawConfetti(dt, po);
@@ -921,15 +922,24 @@ function popChecks(list, cx, y) {
 }
 // a coach's sticky note on a popup card (P.tip = { t, ico }): small, tilted, over the card's bottom-left corner. COACH_NOTE = size / look
 const COACH_NOTE = { w: 210, font: 16, lh: 19, wrap: 20, tilt: -0.06, ico: 15, paper: '#fff27a', ink: '#2a2418', popK: { lap: 1.2, touch: 1.6 } };   // popK = the popup's tip note scale (laptop / TOUCH)
+const NOTE_LS = new Map();
+function noteLines(text) {   // a sticky note's words wrapped by their drawn width (the handwriting font isn't monospace: a count of letters ran off the paper)
+  let ls = NOTE_LS.get(text); if (ls) return ls;
+  const N = COACH_NOTE, f0 = ctx.font; let cur = '';
+  ctx.font = `bold ${N.font}px monospace`; ls = [];
+  for (const w of text.split(' ')) { const t = cur ? cur + ' ' + w : w; if (cur && ctx.measureText(t).width > N.w - 22) { ls.push(cur); cur = w; } else cur = t; }
+  if (cur) ls.push(cur);
+  ctx.font = f0; if (NOTE_LS.size > UI_TEXT.max) NOTE_LS.clear(); NOTE_LS.set(text, ls); return ls;
+}
 function popTipNote(P, c) {
   const T = P.tip; if (!T || !T.t) return;
-  const N = COACH_NOTE, k = TOUCH ? N.popK.touch : N.popK.lap, ls = wrapLines(T.t, N.wrap), h = 40 + ls.length * N.lh, x = Math.max(6 - PAD, c.x - 40 * k), y = Math.min(H - h * k - 6, c.y + c.h - h * k * 0.45);   // (hangs off the bottom-left corner, clear of the text and the check row)
+  const N = COACH_NOTE, k = TOUCH ? N.popK.touch : N.popK.lap, ls = noteLines(T.t), h = 40 + ls.length * N.lh, x = Math.max(6 - PAD, c.x - 40 * k), y = Math.min(H - h * k - 6, c.y + c.h - h * k * 0.45);   // (hangs off the bottom-left corner, clear of the text and the check row)
   ctx.save(); ctx.translate(x + N.w * k / 2, y + h * k / 2); ctx.rotate(N.tilt); ctx.scale(k, k); ctx.translate(-N.w / 2, -h / 2);
   ctx.fillStyle = 'rgba(0,0,0,0.22)'; ctx.fillRect(4, 5, N.w, h); ctx.fillStyle = N.paper; ctx.fillRect(0, 0, N.w, h);
   ctx.fillStyle = 'rgba(200,170,40,0.35)'; ctx.fillRect(N.w / 2 - 30, -8, 60, 16);   // (tape)
   if (T.ico && DOODLE[T.ico]) { ctx.save(); ctx.translate(22, 22); ctx.scale(N.ico / 2, N.ico / 2); ctx.lineJoin = ctx.lineCap = 'round'; ddSeed = 7919; try { DOODLE[T.ico]({ k: T.ico, c: "#3b3320", p: 1, seed: 7 }, 1, 1); } catch (e) {} ctx.restore(); }
   ctx.fillStyle = 'rgba(40,34,20,0.7)'; ctx.font = 'bold 12px monospace'; ctx.textAlign = 'left'; ctx.textBaseline = 'middle'; ctx.fillText("COACH'S TIP", 42, 22);
-  ctx.fillStyle = N.ink; ctx.font = `bold ${N.font}px monospace`; ls.forEach((l, i) => ctx.fillText(l, 12, 44 + i * N.lh));
+  ctx.fillStyle = N.ink; ctx.font = `bold ${N.font}px monospace`; ls.forEach((l, i) => ctx.fillText(l, 12, 44 + i * N.lh, N.w - 22));   // (maxWidth: one word longer than the note)
   ctx.restore();
 }
 function popMoreTab(P, c) {   // the MORE / LESS tab, top right of the card c
@@ -1772,32 +1782,18 @@ function resignClick(pt) {
 const DESKFX = { foilStars: 4, goldStars: 5, starStamp: 4.5, lift: 12, tilt: 0.05, grow: 0.035, ease: 12, restTilt: 0.012, softWeeks: 3, interest: 4, hot: { potGain: 0.5, age: 25 }, bargain: 0.15 };
 const deskHash = s => [...String(s)].reduce((a, c) => (a * 31 + c.charCodeAt(0)) >>> 0, 7);
 const DESK_BGS = {};
-function boardBg(cork) {   // cached full-screen backdrop (offscreen canvas, so dark mode's ctx wrapping never touches it)
-  const dk = darkOn(), key = (cork ? 'c' : 'd') + dk;
+function boardBg() {   // cached full-screen backdrop (offscreen canvas, so dark mode's ctx wrapping never touches it)
+  const dk = darkOn(), key = 'c' + dk;
   if (!DESK_BGS[key]) {
-    const c = document.createElement('canvas'); c.width = W; c.height = H; const g = c.getContext('2d'), r = seeded(cork ? 11 : 5);
-    if (cork) {
-      g.fillStyle = '#c4915a'; g.fillRect(0, 0, W, H);
-      for (let i = 0; i < 2800; i++) { g.fillStyle = r() < 0.5 ? 'rgba(110,70,30,0.22)' : 'rgba(245,205,150,0.25)'; g.beginPath(); g.arc(r() * W, r() * H, 0.8 + r() * 2.2, 0, 7); g.fill(); }
-      g.strokeStyle = '#7a4e24'; g.lineWidth = 18; g.strokeRect(9, 9, W - 18, H - 18);
-      g.strokeStyle = '#a8743c'; g.lineWidth = 4; g.strokeRect(20, 20, W - 40, H - 40);
-    } else {
-      g.fillStyle = '#9fb0c4'; g.fillRect(0, 0, W, H);
-      g.strokeStyle = 'rgba(255,255,255,0.12)'; g.lineWidth = 1;
-      for (let x = 0; x < W; x += 40) { g.beginPath(); g.moveTo(x, 0); g.lineTo(x, H); g.stroke(); }
-      for (let y = 0; y < H; y += 40) { g.beginPath(); g.moveTo(0, y); g.lineTo(W, y); g.stroke(); }
-      for (let i = 0; i < 1500; i++) { g.fillStyle = r() < 0.5 ? 'rgba(40,60,90,0.07)' : 'rgba(255,255,255,0.08)'; g.fillRect(r() * W, r() * H, 1 + r() * 3, 1); }
-      for (const cx of [90, W - 90]) {   // clipboard clips at the top corners
-        g.fillStyle = 'rgba(0,0,0,0.25)'; g.fillRect(cx - 38, 3, 80, 22);
-        g.fillStyle = '#6f7d8e'; g.fillRect(cx - 40, 0, 80, 20); g.fillStyle = '#aebccd'; g.fillRect(cx - 40, 0, 80, 7);
-        g.strokeStyle = '#3d4856'; g.lineWidth = 2; g.strokeRect(cx - 40, 0, 80, 20);
-        g.fillStyle = '#3d4856'; g.beginPath(); g.arc(cx, 11, 4, 0, 7); g.fill();
-      }
-    }
+    const c = document.createElement('canvas'); c.width = W; c.height = H; const g = c.getContext('2d'), r = seeded(11);
+    g.fillStyle = '#c4915a'; g.fillRect(0, 0, W, H);
+    for (let i = 0; i < 2800; i++) { g.fillStyle = r() < 0.5 ? 'rgba(110,70,30,0.22)' : 'rgba(245,205,150,0.25)'; g.beginPath(); g.arc(r() * W, r() * H, 0.8 + r() * 2.2, 0, 7); g.fill(); }
+    g.strokeStyle = '#7a4e24'; g.lineWidth = 18; g.strokeRect(9, 9, W - 18, H - 18);
+    g.strokeStyle = '#a8743c'; g.lineWidth = 4; g.strokeRect(20, 20, W - 40, H - 40);
     if (dk) { g.fillStyle = 'rgba(0,0,0,0.5)'; g.fillRect(0, 0, W, H); }
     DESK_BGS[key] = c;
   }
-  ctx.fillStyle = cork ? '#c4915a' : '#9fb0c4'; ctx.fillRect(-DESK_X, 0, W + 2 * DESK_X, H);
+  ctx.fillStyle = '#c4915a'; ctx.fillRect(-DESK_X, 0, W + 2 * DESK_X, H);
   ctx.drawImage(DESK_BGS[key], 0, 0);
 }
 const CARD_FX = {};
@@ -1927,17 +1923,17 @@ function faCardDressing(p, bb, me, slot) {   // contract-slip touches on a free 
   if (cant) { ctx.fillStyle = '#e8a317'; ctx.beginPath(); ctx.moveTo(ix + 13, py + 4); ctx.lineTo(ix + 27, py + 32); ctx.lineTo(ix - 1, py + 32); ctx.closePath(); ctx.fill(); ctx.strokeStyle = '#6b4a00'; ctx.lineWidth = 2; ctx.stroke();
     ctx.fillStyle = '#3a2800'; ctx.font = 'bold 18px monospace'; ctx.textAlign = 'center'; ctx.textBaseline = 'middle'; ctx.fillText('!', ix + 13, py + 24); ix += 32; }
   const hot = shownPotential(p).stars >= p.stars + DESKFX.hot.potGain && p.age <= DESKFX.hot.age, barg = faBargain(p);
-  ctx.textAlign = 'left'; ctx.textBaseline = 'middle'; ctx.font = 'bold 13px monospace';
-  let ty = py + 38;
-  for (const [on, txt, col] of [[hot, '🔥 HOT PROSPECT', '#d4531a'], [barg, '$ BARGAIN', '#2e8b57']]) if (on) { const w = ctx.measureText(txt).width + 10; ctx.fillStyle = '#fffdf4'; ctx.fillRect(px + 4, ty, w, 20); ctx.strokeStyle = col; ctx.lineWidth = 2; ctx.strokeRect(px + 4, ty, w, 20); ctx.fillStyle = col; ctx.fillText(txt, px + 9, ty + 11); ty += 24; }
+  ctx.textAlign = 'left'; ctx.textBaseline = 'middle'; ctx.font = `bold ${tpx(13)}px monospace`;
+  let ty = py + 38; const th = TOUCH ? 28 : 20;
+  for (const [on, txt, col] of [[hot, '🔥 HOT PROSPECT', '#d4531a'], [barg, '$ BARGAIN', '#2e8b57']]) if (on) { const w = ctx.measureText(txt).width + 10; ctx.fillStyle = '#fffdf4'; ctx.fillRect(px + 4, ty, w, th); ctx.strokeStyle = col; ctx.lineWidth = 2; ctx.strokeRect(px + 4, ty, w, th); ctx.fillStyle = col; ctx.fillText(txt, px + 9, ty + th / 2 + 1); ty += th + 4; }
   const n = faInterest(p);
-  if (n) { const txt = `${n} TEAMS LOOKING`; ctx.font = 'bold 12px monospace'; const w = ctx.measureText(txt).width + 10; ctx.save(); ctx.translate(bb.x + bb.w - w / 2 - 14, bb.y + 4); ctx.rotate(0.07); ctx.fillStyle = '#c81b1b'; ctx.fillRect(-w / 2, -2, w, 18); ctx.fillStyle = '#fff'; ctx.textAlign = 'center'; ctx.fillText(txt, 0, 8); ctx.restore(); }
+  if (n) { const txt = `${n} TEAMS LOOKING`; ctx.font = `bold ${tpx(12)}px monospace`; const w = ctx.measureText(txt).width + 10, hh = TOUCH ? 26 : 18; ctx.save(); ctx.translate(bb.x + bb.w - w / 2 - 14, bb.y + 4); ctx.rotate(0.07); ctx.fillStyle = '#c81b1b'; ctx.fillRect(-w / 2, -2, w, hh); ctx.fillStyle = '#fff'; ctx.textAlign = 'center'; ctx.fillText(txt, 0, hh / 2 - 1); ctx.restore(); }
   ctx.save(); ctx.translate(px + pw - 54, py + ph - 26); ctx.rotate(-0.08);   // the big asking-price tag
   ctx.fillStyle = 'rgba(0,0,0,0.22)'; ctx.fillRect(-46, -20, 98, 46);
   ctx.fillStyle = '#f3e1b0'; ctx.beginPath(); ctx.moveTo(-50, 0); ctx.lineTo(-38, -22); ctx.lineTo(50, -22); ctx.lineTo(50, 22); ctx.lineTo(-38, 22); ctx.closePath(); ctx.fill();
   ctx.strokeStyle = '#8a6a30'; ctx.lineWidth = 2; ctx.stroke();
   ctx.fillStyle = '#6b4a20'; ctx.beginPath(); ctx.arc(-38, 0, 3.5, 0, 7); ctx.fill();
-  ctx.fillStyle = '#2a1a05'; ctx.textAlign = 'center'; ctx.font = 'bold 20px monospace'; ctx.fillText(fmtM(p.salary), 6, -5, 78); ctx.font = 'bold 12px monospace'; ctx.fillText(`${p.years} YR${p.years > 1 ? 'S' : ''}`, 6, 13);
+  ctx.fillStyle = '#2a1a05'; ctx.textAlign = 'center'; ctx.font = 'bold 20px monospace'; ctx.fillText(fmtM(p.salary), 6, -5, 78); ctx.font = `bold ${tpx(12)}px monospace`; ctx.fillText(`${p.years} YR${p.years > 1 ? 'S' : ''}`, 6, 13);
   ctx.restore();
   pushpin(bb.x + bb.w / 2, bb.y + 3, ['#c81b1b', '#1b6fc8', '#2e8b57', '#e8a317'][slot % 4]);
 }
@@ -1945,7 +1941,7 @@ function faCapMeter(me) {
   const b = FA_CAP_BOX, cap = capOf(me), pay = payroll(me), fr = Math.max(0, Math.min(1, pay / cap));
   ctx.save(); ctx.translate(b.x + b.w / 2, b.y + b.h / 2); ctx.rotate(0.03); ctx.translate(-b.w / 2, -b.h / 2);
   ctx.fillStyle = '#fffdf4'; ctx.fillRect(0, 0, b.w, b.h); ctx.strokeStyle = 'rgba(80,60,30,0.55)'; ctx.lineWidth = 1.5; ctx.strokeRect(0, 0, b.w, b.h);
-  ctx.fillStyle = RES.line; ctx.font = 'bold 12px monospace'; ctx.textAlign = 'left'; ctx.textBaseline = 'middle'; ctx.fillText('CAP', 8, 11);
+  ctx.fillStyle = RES.line; ctx.font = `bold ${TOUCH ? 17 : 12}px monospace`; ctx.textAlign = 'left'; ctx.textBaseline = 'middle'; ctx.fillText('CAP', 8, 11);
   ctx.textAlign = 'right'; ctx.fillStyle = capRoom(me) < 0 ? '#c81b1b' : '#2e8b57'; ctx.fillText(`${fmtM(capRoom(me))} LEFT`, b.w - 8, 11);
   const bx = 8, by = 22, bw = b.w - 16, bh = 16;
   ctx.fillStyle = fr > 0.95 ? 'rgba(200,27,27,0.55)' : fr > 0.85 ? 'rgba(232,163,23,0.6)' : 'rgba(46,139,87,0.55)'; ctx.fillRect(bx, by, bw * fr, bh);
@@ -1963,7 +1959,7 @@ function offOpenFA() {   // from the front office: whoever is still unsigned
 function drawFA() {
   if (!OFF || !season) { results.screen = 'home'; return; }
   const F = OFF.fa, me = season.team;
-  if (F.sel) paperBg(); else boardBg(true);
+  if (F.sel) paperBg(); else boardBg();
   if (F.sel) {
     drawPlayerPage(F.sel.from || me, F.sel, null);
     const spot = faHasSpot(me, F.sel), need = F.sel.salary - capRoom(me), ok = spot && need <= 0;
@@ -1983,12 +1979,12 @@ function drawFA() {
   menuBtn(FA_SIDE_BTNS[0].b, F.filter === 'off' ? 'OFFENSE' : F.filter === 'def' ? 'DEFENSE' : 'ALL', F.filter !== 'all' ? SEL : RES.bright, 22);   // (one button: ALL > OFFENSE > DEFENSE)
   srchDraw(faSrch());
   if (!F.browse && unlOn('trade')) menuBtn(FA_TRADES_BTN, 'TRADES', RES.bright, 22);   // (trades are open all offseason)
-  FA_TAB_BTNS.forEach(t => {   // position index tabs along the top
+  if (!TOUCH) FA_TAB_BTNS.forEach(t => {   // position index tabs along the top (TOUCH: no room for finger-tall ones, the title's menu picks the position)
     const on = (F.pos || 'ALL') === t.pos, dim = F.filter !== 'all' && t.pos !== 'ALL' && OFF_GROUPS.includes(t.pos) !== (F.filter === 'off'), b = t.b;
     UI_BTNS.push(b);
     ctx.beginPath(); ctx.moveTo(b.x, b.y + b.h); ctx.lineTo(b.x + 2, b.y + 6); ctx.quadraticCurveTo(b.x + 3, b.y, b.x + 9, b.y); ctx.lineTo(b.x + b.w - 9, b.y); ctx.quadraticCurveTo(b.x + b.w - 3, b.y, b.x + b.w - 2, b.y + 6); ctx.lineTo(b.x + b.w, b.y + b.h); ctx.closePath();
     ctx.fillStyle = on ? '#fff3a0' : dim ? '#b9a98f' : '#f3e6c8'; ctx.fill(); ctx.strokeStyle = 'rgba(70,45,15,0.7)'; ctx.lineWidth = 1.5; ctx.stroke();
-    ctx.fillStyle = dim ? 'rgba(70,55,30,0.45)' : '#3a2410'; ctx.textAlign = 'center'; ctx.textBaseline = 'middle'; uiText(t.pos, b.x + b.w / 2, b.y + 13, b.w - 4, 24, 14, 1);
+    ctx.fillStyle = dim ? 'rgba(70,55,30,0.45)' : '#3a2410'; ctx.textAlign = 'center'; ctx.textBaseline = 'middle'; uiText(t.pos, b.x + b.w / 2, b.y + 13, b.w - 4, 28, 15, 1);
   });
   const pg = list.slice(F.page * OFFSEASON.perPage, (F.page + 1) * OFFSEASON.perPage);
   cardOrder(pg.length).forEach(i => {
@@ -2000,12 +1996,13 @@ function drawFA() {
   });
   if (!list.length) { ctx.font = 'bold 26px monospace'; ctx.fillStyle = '#3a2410'; ctx.textAlign = 'center'; ctx.fillText('NO FREE AGENTS', W / 2, 330); }
   faCapMeter(me);
-  FA_SORT_BTNS.forEach(s => {   // sort stickers
+  FA_SORT_BTNS.forEach((s, i) => {   // sort stickers (TOUCH: finger-sized)
+    s.b.x = TOUCH ? 126 + i * 104 : 130 + i * 100; s.b.y = TOUCH ? 642 : 646; s.b.w = TOUCH ? 100 : 94; s.b.h = TOUCH ? 66 : 40;
     UI_BTNS.push(s.b); const on = (F.sort || 'rate') === s.k, b = s.b;
     ctx.save(); ctx.translate(b.x + b.w / 2, b.y + b.h / 2); ctx.rotate(s.k === 'rate' ? -0.05 : s.k === 'value' ? 0.03 : -0.02); if (on) ctx.scale(1.08, 1.08);
     ctx.fillStyle = 'rgba(0,0,0,0.25)'; ctx.fillRect(-b.w / 2 + 3, -b.h / 2 + 4, b.w, b.h);
     ctx.fillStyle = on ? s.col : '#e9dfc8'; ctx.fillRect(-b.w / 2, -b.h / 2, b.w, b.h); ctx.strokeStyle = on ? '#3a2410' : 'rgba(70,45,15,0.5)'; ctx.lineWidth = on ? 3 : 1.5; ctx.strokeRect(-b.w / 2, -b.h / 2, b.w, b.h);
-    ctx.fillStyle = '#3a2410'; ctx.font = 'bold 13px monospace'; ctx.textAlign = 'center'; ctx.textBaseline = 'middle'; ctx.fillText(s.label, 0, 1);
+    ctx.fillStyle = '#3a2410'; ctx.textAlign = 'center'; ctx.textBaseline = 'middle'; uiText(s.label, 0, 1, b.w - 8, b.h - 8, 13, TOUCH ? 2 : 1);
     ctx.restore();
   });
   if (pages > 1) {
@@ -2014,14 +2011,14 @@ function drawFA() {
   }
   OFF_ROSTER_BTN.w = 160; menuBtn(OFF_ROSTER_BTN, 'ROSTER', RES.bright, 22); menuBtn(TR_SUG_BTN, 'SUGGESTIONS', RES.bright, 20);   // (ROSTER is narrowed here: the cap meter sits beside it, FA_CAP_BOX)
   if (F.browse) menuBtn(BACK_BTN, '', RES.bright, 22, backArrow); else menuBtn(MENU_NEXT, OFF.draftDone ? 'NEXT ▸' : 'DRAFT ▸', IN_GAME_PAPER.green);
-  if (F.dd) { uiModal(); faDDItems().forEach(it => menuBtn(it.b, it.label, (F.pos || 'ALL') === it.pos ? SEL : RES.bright, 20)); }   // (the open menu: its own buttons animate, everything drawn before it holds still)
+  if (F.dd) { uiModal(); faDDItems().forEach(it => menuBtn(it.b, it.label, (F.pos || 'ALL') === it.pos ? SEL : RES.bright, TOUCH ? 28 : 20)); }   // (the open menu: its own buttons animate, everything drawn before it holds still)
 }
 // the filter dropdown: ALL, then OFFENSE with its positions, then DEFENSE with its positions; once a side is picked the other side's entries grey out
 const FA_TRADES_BTN = { x: 880, y: 12, w: 160, h: 56 };   // free agents' TRADES button (right of the title: the search magnifier sits left of it)
 const FA_DD = FA_TITLE_BTN;   // the FREE AGENTS title is the position dropdown; OFFENSE / DEFENSE beside it filter the side
 const FA_SIDE_BTNS = [{ side: 'off', label: 'OFFENSE', b: { x: 20, y: 12, w: 200, h: 60 } }, { side: 'def', label: 'DEFENSE', b: { x: W - 220, y: 12, w: 200, h: 60 } }];   // (same spots as ROSTER_TABS)
 const faDDItems = () => FA_POSITIONS.filter(p => p === 'ALL' || OFF.fa.filter === 'all' || OFF_GROUPS.includes(p) === (OFF.fa.filter === 'off'))
-  .map((pos, i) => ({ label: pos, pos, on: true, b: { x: FA_DD.x, y: FA_DD.y + FA_DD.h + 4 + i * 38, w: FA_DD.w, h: 36 } }));
+  .map((pos, i) => ({ label: pos, pos, on: true, b: TOUCH ? { x: W / 2 - 418 + (i % 4) * 212, y: FA_DD.y + FA_DD.h + 8 + Math.floor(i / 4) * 92, w: 200, h: 80 } : { x: FA_DD.x, y: FA_DD.y + FA_DD.h + 4 + i * 38, w: FA_DD.w, h: 36 } }));   // (TOUCH: a grid of finger-sized tiles)
 function faDDClick(pt) {
   const F = OFF.fa, it = faDDItems().find(i => inBtn(pt, i.b));
   if (!it) { F.dd = false; return; }   // (anywhere else closes it)
@@ -2081,7 +2078,7 @@ function faClick(pt) {
     return;
   }
   if (F.dd) { faDDClick(pt); return; }
-  const tb = FA_TAB_BTNS.find(t => inBtn(pt, t.b));
+  const tb = !TOUCH && FA_TAB_BTNS.find(t => inBtn(pt, t.b));
   if (tb) {   // position index tab (a tab from the other side clears the side filter)
     F.pos = tb.pos; F.page = 0;
     if (F.filter !== 'all' && tb.pos !== 'ALL' && OFF_GROUPS.includes(tb.pos) !== (F.filter === 'off')) F.filter = 'all';
@@ -2533,23 +2530,26 @@ function drawDraftCell(c, r) {
   ctx.fillStyle = cur ? RES.strip : e.p ? RES.bright : RES.bg; ctx.fillRect(b.x, b.y, b.w, b.h);
   if (!e.p && !cur) { ctx.fillStyle = RES.shade; ctx.fillRect(b.x, b.y, b.w, b.h); }
   ctx.fillStyle = col; ctx.fillRect(b.x, b.y, b.w, G.band);
-  ctx.fillStyle = paperInk(col); ctx.font = 'bold 13px monospace'; ctx.textBaseline = 'middle';
+  ctx.fillStyle = paperInk(col); ctx.font = `bold ${tpx(13)}px monospace`; ctx.textBaseline = 'middle';
   ctx.textAlign = 'left'; ctx.fillText(e.n ? `#${e.n}` : `${r}.${i + 1}`, b.x + 6, b.y + G.band / 2 + 1);
   ctx.textAlign = 'right'; ctx.fillText(teamAbbr(e.k) + (e.x ? ' +' : ''), b.x + b.w - 6, b.y + G.band / 2 + 1);
   ctx.save(); ctx.beginPath(); ctx.rect(b.x, by, b.w, bh); ctx.clip();
   if (e.p) {
-    drawPortrait(e.p, b.x + 30, cy + 20, 1.5, e.k);
-    ctx.fillStyle = RES.line; ctx.textAlign = 'left'; ctx.textBaseline = 'middle'; uiText(e.p.short || e.p.name, b.x + 58, cy - 24, b.w - 62, 20, 13, 1, undefined, b.w - 62);
+    drawPortrait(e.p, b.x + 30, cy + (TOUCH ? 44 : 20), TOUCH ? 1.3 : 1.5, e.k);
+    ctx.fillStyle = RES.line; ctx.textAlign = 'left'; ctx.textBaseline = 'middle';
+    if (TOUCH) { ctx.textAlign = 'center'; uiText(e.p.short || e.p.name, cx, by + 14, b.w - 6, 28, 14, 1, undefined, b.w - 6); ctx.textAlign = 'left'; }   // (a phone: the name across the whole card)
+    else uiText(e.p.short || e.p.name, b.x + 58, cy - 24, b.w - 62, 20, 13, 1, undefined, b.w - 62);
     if (e.p.call && scoutsOn()) scoutStamp(b.x + b.w - 30, cy + 22, e.p.call, e.p.callS, 0.62);   // (your scout's stamp)
-    ctx.font = 'bold 17px monospace'; ctx.fillText(e.p.tag, b.x + 58, cy - 2);
-    drawStar(b.x + 66, cy + 22, 8, '#ffd23f', '#8a5a00', 1.5);
-    ctx.fillStyle = RES.line; ctx.textAlign = 'left'; ctx.textBaseline = 'middle'; ctx.font = 'bold 15px monospace'; ctx.fillText(String(e.p.stars), b.x + 79, cy + 23);
+    const ty = cy + (TOUCH ? 9 : -2), sy = cy + (TOUCH ? 34 : 22);
+    ctx.font = `bold ${TOUCH ? 22 : 17}px monospace`; ctx.fillText(e.p.tag, b.x + 58, ty);
+    drawStar(b.x + 66, sy, 8, '#ffd23f', '#8a5a00', 1.5);
+    ctx.fillStyle = RES.line; ctx.textAlign = 'left'; ctx.textBaseline = 'middle'; ctx.font = `bold ${TOUCH ? 20 : 15}px monospace`; ctx.fillText(String(e.p.stars), b.x + 79, sy + 1);
     ctx.globalAlpha = 0.9; drawLogo(e.k, b.x + b.w - 19, b.y + b.h - 19, 30); ctx.globalAlpha = 1;
   } else {
     ctx.globalAlpha = cur ? 1 : 0.4; drawLogo(e.k, cur ? b.x + 34 : cx, cy, cur ? 50 : 56); ctx.globalAlpha = 1;
     ctx.textAlign = 'center'; ctx.textBaseline = 'middle';
     if (cur) {
-      ctx.fillStyle = RES.line; ctx.font = 'bold 14px monospace';
+      ctx.fillStyle = RES.line; ctx.font = `bold ${tpx(14)}px monospace`;
       ctx.globalAlpha = 0.6 + 0.4 * Math.sin(performance.now() / 260);
       ctx.fillText(mine ? 'YOUR' : 'ON THE', b.x + 34 + (b.w - 34) / 2, cy - 9); ctx.fillText(mine ? 'PICK' : 'CLOCK', b.x + 34 + (b.w - 34) / 2, cy + 9); ctx.globalAlpha = 1;
     } else if (e.skip) { ctx.fillStyle = RES.dim; uiText(mine ? 'PASSED' : 'NO PICK', cx, by + bh - 12, b.w - 8, 22, 13, 1); }
@@ -2562,8 +2562,8 @@ function drawDraftBoard() {
   const D = OFF.draft, e = draftCur()[D.pi], r = D.viewR = Math.max(1, Math.min(D.round || 1, D.viewR || D.round || 1));
   ctx.fillStyle = RES.line; ctx.font = 'bold 36px monospace'; ctx.textAlign = 'center'; ctx.textBaseline = 'middle';
   ctx.fillText('NFL DRAFT', W / 2, 38);
-  ctx.font = 'bold 13px monospace'; ctx.fillStyle = D.turn ? '#1f8a3b' : RES.dim;
-  ctx.fillText(`ROUND ${r}/${DRAFT.rounds}   ${D.label} CLASS   ${D.turn ? 'YOU ARE ON THE CLOCK' : e ? `ON THE CLOCK: ${e.k}` : 'END OF THE ROUND'}`, W / 2, 66);
+  ctx.fillStyle = D.turn ? '#1f8a3b' : RES.dim;
+  uiText(`ROUND ${r}/${DRAFT.rounds}   ${D.label} CLASS   ${D.turn ? 'YOU ARE ON THE CLOCK' : e ? `ON THE CLOCK: ${e.k}` : 'END OF THE ROUND'}`, W / 2, TOUCH ? 72 : 66, 800, 28, 13, 1);
   for (const c of draftCells(r)) drawDraftCell(c, r);
   if (D.round > 1) DRAFT_ARROWS.forEach((b, i) => { const on = i ? r < D.round : r > 1; menuBtn(b, i ? '▸' : '◂', RES.bright, 30, null, on); });
   if (D.watch) { if (D.meTeam) menuBtn(MENU_NEXT, 'CONTINUE', IN_GAME_PAPER.green); else { menuBtn(DRAFT_SIM_BTN, 'SIM TO\nMY PICK ▸▸', RES.bright, 20); menuBtn(MENU_NEXT, 'NEXT\nPICK ▸', IN_GAME_PAPER.green); } return; }   // (draft night: the watcher has no team: one pick at a time, or sim to his)
@@ -2852,7 +2852,7 @@ function boardMock(C) {
 const DB = { tab: 0, pos: 'ALL', page: 0, sel: null, mock: null, back: 'staff' };
 const DB_TABS = [{ x: 60, y: 104, w: 150, h: 44 }, { x: 218, y: 104, w: 150, h: 44 }, { x: 376, y: 104, w: 150, h: 44 }], DB_TAB_N = ['BIG BOARD', 'MOCK DRAFT', 'REPORTS'], DB_POS = ['ALL', 'QB', 'RB', 'WR', 'TE', 'OL', 'DL', 'LB', 'CB', 'S'];
 const DB_CHIPS = DB_POS.map((g, i) => ({ x: 544 + i * 68, y: 104, w: 62, h: 44, fit: true })), DB_ROWS = [];   // (fit: the label is fitted on a phone though the chip has a face: the face is only its colour bar)
-const DB_GEO = { lap: { y0: 160, step: 42, h: 38, sh: 30, k: 1 }, touch: { rows: 8, y0: 160, step: 56, h: 52, sh: 42, k: 1.3 } };   // board rows: first y, px apart, height, SCOUT button height, type scale; touch = fewer, taller rows (it pages)
+const DB_GEO = { lap: { y0: 160, step: 42, h: 38, sh: 30, k: 1 }, touch: { rows: 6, y0: 160, step: 68, h: 62, sh: 56, k: 1.45 } };   // board rows: first y, px apart, height, SCOUT button height, type scale; touch = fewer, taller rows (it pages)
 const dbGeo = () => TOUCH ? DB_GEO.touch : DB_GEO.lap, dbPer = () => TOUCH ? DB_GEO.touch.rows : BOARD.rows;
 const dbRow = i => DB_ROWS[i] || (DB_ROWS[i] = { x: 60, y: dbGeo().y0 + i * dbGeo().step, w: 1160, h: dbGeo().h });
 const DB_PREV = { x: 500, y: 640, w: 90, h: 52 }, DB_NEXT = { x: 690, y: 640, w: 90, h: 52 };
