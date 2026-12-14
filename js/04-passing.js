@@ -102,6 +102,7 @@ function stiffClear(p) {
   p.stiff = p.stiffTgt = null; p.stiffSet = false;
 }
 function stiffClearOff() { for (const p of allPlayers()) if (p.team === 'off' && (p.stiff || p.stiffLock)) stiffClear(p); }
+let THROW_TO = null;   // (the man the throw is meant for, when that isn't just whoever is nearest the spot: aiThrowTo)
 function throwBall() {
   if (oo && oo.cfg && oo.cfg.kind === 'rb') return;   // (1v1 RB vs LB: no passing)
   if (state === 'drop' && snapFly && clock < snapFly.dur && thrower() === qb && aim) { throwQueued = true; throwQueuedAim = aim; return; }   // (never an instant snap: the ball isn't in his hands yet)
@@ -138,6 +139,7 @@ function throwBall() {
   const heatK = abilOn(P, 'iceVeins') ? 0 : abilOn(P, 'pocketFeel') ? ABIL_FX.pocketFeel : 1;   // (Ice Veins: pressure never hurts him late; Pocket Feel: a little less)
   const heat = trick ? 0 : pressure() * heatK * pcrPerkK(P, 'qbTouch'), hitNow = !trick && !!rusherOnQb();
   playPass.heat = heat; if (hitNow) playPass.hit = rusherOnQb();   // (stats: pressured / hit as he threw)
+  const clean = !hitNow && heat <= 0;   // (a clean throw: the reticle's height and length, any miss is to the side)
   // (throw accuracy rating: scales the spray; a below-average arm is a little off even set in the pocket)
   const cpuQb = aiOff() || pcrCpuQb() || pcbCpuQb();   // (the computer's QB: their offense, or your own team's QB in a receiver's / back's Career game or combine drill: never the player's throw help)
   const shaky = trick ? 0 : Math.max(0, (pcrCpuQb() ? PCR.wr.qbZ : 0) - rz(P, 'acc')) * ACCURACY_FLOOR, abK = trick ? 1 : abilThrowK(P) * pcrChemK(P) * (PDR && PDR.wrAcc ? PRAC_DRILL.qbAcc : 1);   // (Sharpened Pencil / Extra Credit / Bell Ringer; a CAREER QB's REPS with this receiver)
@@ -160,7 +162,7 @@ function throwBall() {
     const ux = tdx / tdl, uy = tdy / tdl, x0 = t.x, y0 = t.y;
     const missAt = ang => {
       // (the miss is mostly short of where he was aiming: along the throw it falls short ACC_SHORT of the time)
-      const along = Math.abs(Math.cos(ang)) * err * (Math.random() < ACC_SHORT ? -1 : 1), side = Math.sin(ang) * err;
+      const along = clean ? 0 : Math.abs(Math.cos(ang)) * err * (Math.random() < ACC_SHORT ? -1 : 1), side = Math.sin(ang) * err;
       const mx = x0 + ux * along - uy * side, my = y0 + uy * along + ux * side;
       // (a miss never turns the ball around: it stays within ~60 degrees of where he aimed and never lands behind him)
       const vx = mx - P.x, vy = my - P.y, fwd = Math.max(0.35 * tdl, vx * ux + vy * uy), latK = hitNow ? 0.55 : 1.7, lat = Math.max(-latK * fwd, Math.min(latK * fwd, -vx * uy + vy * ux));   // (hit as he throws: it still goes to the same general area)
@@ -204,17 +206,18 @@ function throwBall() {
     x: relX, y: P.y, z: 0, inAir: true, loose: false, live: false, age: 0, bullet, rot: 0, spin: 0,
     duck: hitNow ? 1 : heat > 0.5 ? (heat - 0.5) * PRESSURE_THROW.duck * 2 : 0,   // a wounded duck
     fx: relX, fy: P.y, tx: t.x, ty: t.y,
-    p: 0, T: dist / speed * (grounded ? 1 : PASS_ARC.time) * (1 + CROSS_FIELD.time * crossField), h: grounded ? 2 * S : arcHeight(dist, bullet), z0: Math.max(0, RELEASE_BASE * S + BODY.release * S * hz(P)) * RELEASE_K,
+    p: 0, T: dist / speed * (grounded ? 1 : PASS_ARC.time) * (1 + CROSS_FIELD.time * crossField), h: grounded ? 2 * S : arcHeight(clean ? t.dist : dist, bullet), z0: Math.max(0, RELEASE_BASE * S + BODY.release * S * hz(P)) * RELEASE_K,
   };
   dcThrowNote(aimX);
   if (trick) {
     // the screen catcher lets it go: he's a passer now, not the ball carrier
     P.hasBall = false; runner = null; passer = null; passerMode = false; P.isPasser = true;
   }
-  tgt = catchers().filter(r => !r.isPasser).reduce((best, r) => {
+  tgt = THROW_TO || catchers().filter(r => !r.isPasser).reduce((best, r) => {
     const d = Math.hypot(r.x + r.vx * ball.T * 0.7 - aimX, r.y + r.vy * ball.T * 0.7 - aimY);
     return d < best.d ? { r, d } : best;
   }, { r: recs[0], d: Infinity }).r;
+  THROW_TO = null;
   tgt.catchMode = null;
   pstThrow();
   for (const r of catchers()) { r.jumpPress = null; r.divePress = null; r.jumpQ = 0; r.toe = null; }
@@ -604,6 +607,7 @@ function settle(p, dt) {
     updateAction(p, dt);
     return;
   }
+  if (p.cel && celebLive.length) { p.reach = p.engaged = false; return; }   // (celebrating: celebTick places him; a coast on top of his run made his measured speed flip every step)
   if (p.celWalk) return celebWalkStep(p, dt);   // (jogging out of the crowd to celebrate in the open: 07-drawing)
   if (p.fetchBall) return fetchStep(p, dt);   // (bringing a far dead ball to an official: 07-drawing officials)
   if (p.helpTarget) {   // walking over to pull the man on the ground up: a hand out, a tug, then both are on their feet
@@ -1506,7 +1510,7 @@ const ballInBounds = c => {
 // hit from the side he's knocked off his line, staggers sideways with the blow and goes down on his side.
 // A heavier, faster hit takes him down quicker.
 // a runner already laid out on the turf from his own dive stays lying there when he is touched (never stood up for the fall)
-const TACKLE_WET = { push: 0.35, time: 0.2 };   // a tackle's slide on a slick field: x(1 + push*P) the distance, x(1 + time*P) as long (P = rain + snow weight, wxP)
+const TACKLE_WET = { push: 0.35, time: 0.2 };   // a tackle's slide on a slick field starts at the dry speed and lasts x(1 + push*P) x(1 + time*P) as long, so it goes that much further (P = rain + snow weight, wxP)
 const onTurfDive = c =>c.action === 'dive' && c.act && c.act.pt != null;
 function wrapTackle(c, d, rnd = Math.random) {   // (rnd: the sack passes a hash stream, sackRnd, so its looks roll no Math.random)
   if (onTurfDive(c)) { c.vx = c.vy = 0; return; }
@@ -1564,8 +1568,8 @@ function wrapTackle(c, d, rnd = Math.random) {   // (rnd: the sack passes a hash
             fallTime: Math.max(TACKLE_FALL.fast, Math.min(TACKLE_FALL.slow, TACKLE_FALL.slow - drive / (12 * YD) * (TACKLE_FALL.slow - TACKLE_FALL.fast))),
             twist: fromSide ? 0 : Math.max(-0.5, Math.min(0.5, ny / (8 * YD))) * (rnd() < 0.5 ? 1 : 0.6),
             // a side hit carries him sideways with the tackler; otherwise he slides along the combined momentum
-            vx: nx * TACKLE_FALL.push * (1 + TACKLE_WET.push * wxP()), vy: ny * (fromSide ? TACKLE_FALL.sideCarry : TACKLE_FALL.push) * (1 + TACKLE_WET.push * wxP()),   // (rain / snow: they slide on further, more in snow, off both men's momentum)
-            slide: TACKLE_FALL.slideTime * (1 + TACKLE_WET.time * wxP()) * wxSlideK(), angle: Math.atan2(ny, nx || c.face) };
+            vx: nx * TACKLE_FALL.push, vy: ny * (fromSide ? TACKLE_FALL.sideCarry : TACKLE_FALL.push),   // (off both men's momentum)
+            slide: TACKLE_FALL.slideTime * (1 + TACKLE_WET.push * wxP()) * (1 + TACKLE_WET.time * wxP()) * wxSlideK(), angle: Math.atan2(ny, nx || c.face) };
   if (d && d.action === 'dive' && d.act) {
     // he dove at him: he stays laid out on the turf, riding down on the runner's legs (not popping up into a standing wrap-up)
     // (he lies behind the runner on the side he came from, helmet toward him: judged from the launch spot, since the dive can carry him past)
@@ -1923,11 +1927,11 @@ function homeLunge(d, c, dt, fooled) {
 // launch speed allows it (he gathers first if the ball is still a while off), then lands and slides on past it.
 // push / vMin / vMax = yd/s; friction = yd/s^2 on the turf; slideMax = most of an untimed dive's length spent sliding; over = s he lands after the catch
 // point of a timed dive; minT = shortest dive (s)
-const DIVE = { push: 3, vMin: 4.5, vMax: 14, plant: 0.7, friction: 40, slideMax: 0.3, over: 0.05, minT: 0.12,
-  topRef: 8.5, topK: [0.8, 1.15], wtRef: 200, wtExp: 0.5, wtK: [0.8, 1.12], gather: 0.12, htRef: 74, htExp: 1, htK: [0.95, 1.05], launchRule: true, gatherMax: 1.1, minAir: 0.1 };   // htRef in (his height / htRef)^htExp clamped htK = a taller man covers a bit more; vMin = a standing man's floor; gather = most s a timed dive spends on his feet (at the pace he had, never braking below it)
+const DIVE = { push: 3, vMin: 4.5, vMax: 16, plant: 0.8, friction: 34, slideMax: 0.3, over: 0.05, minT: 0.12,
+  topRef: 8.5, topK: [0.8, 1.25], wtRef: 200, wtExp: 0.5, wtK: [0.8, 1.12], gather: 0.12, htRef: 74, htExp: 1, htK: [0.95, 1.05], launchRule: true, gatherMax: 1.1, minAir: 0.1 };   // htRef in (his height / htRef)^htExp clamped htK = a taller man covers a bit more; vMin = a standing man's floor; gather = most s a timed dive spends on his feet (at the pace he had, never braking below it)
 const DIVE_FEEL = { min: 0.55, fullSpeed: 8 * YD };   // reach: x the lunge standing still .. the full lunge at fullSpeed or faster
 // a dive for the ball is never longer than lunge yd and never aims more than oob yd past a sideline (balls sailing out of bounds made players "teleport" after them)
-const DIVE_CAP = { lunge: 4.5, oob: 1.2 };
+const DIVE_CAP = { lunge: 5.25, oob: 1.2 };
 const DIVE_BODY = { r: 0.7 };   // yd: a tackle dive that reaches a blocker's body (not the carrier's) stops there, missed
 const REV_DIVE = { cut: 0.45, side: 0.45 };   // diving back against his own momentum: up to this much less reach (x), any dive; side = share of that a dive straight across his run pays (sideways is not free)
 function diveLaunch(p, ux, uy) {

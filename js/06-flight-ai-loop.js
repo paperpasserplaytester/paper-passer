@@ -47,6 +47,7 @@ function overJumpOK(p, style) {
   if (p.leapBat || !ball.inAir || state !== 'flight' || ball.fx === undefined || style === 'turn') return false;
   const fx = ball.tx - ball.fx, fy = ball.ty - ball.fy, fl = Math.hypot(fx, fy) || 1, sp = Math.hypot(p.vx || 0, p.vy || 0);
   if (fx * p.face <= 0 || sp < OVER_JUMP.speed * YD || (fx * p.vx + fy * p.vy) / (fl * sp) < OVER_JUMP.align) return false;
+  if (p.team === 'off' && !overRun(p)) return false;   // (a receiver only reaches back over his shoulder for an overthrow)
   return (ball.x - p.x) * p.face <= OVER_JUMP.ahead * YD;   // (already out in front of him: a normal reach)
 }
 // the early catch decision (4.1): everyone on the spot he will be on when the ball arrives (CE_X / CE_Y keep the real spots: no objects made), the receiver's
@@ -2978,6 +2979,10 @@ function qbRunLane() {
   return null;
 }
 // nobody open and a rusher on him: the ball goes out of bounds (near a sideline) or into the turf short of the closest receiver
+function aiThrowTo(r) {   // the computer QB's pass: to a Career back it is HIS ball, whoever stands nearest the spot, and any block he had ends with the throw
+  if (r && r === rb && pcrRbOn()) { THROW_TO = rb; rb.protect = false; rb.passBlock = false; rb.assign = null; }
+  throwBall(); THROW_TO = null;
+}
 function aiThrowAway() {
   const sl = qb.y < MID ? -1 : 1, dsl = sl < 0 ? qb.y - Y_MIN : Y_MAX - qb.y;
   const near = catchers().filter(r => !r.isPasser && r.x > qb.x + 5 * YD).sort((a, b) => dist(a, qb) - dist(b, qb))[0];   // (a receiver downfield of him: the ball goes forward)
@@ -3112,7 +3117,7 @@ function aiPocket() {
         const T = dist(qb, deep) / BALL_SPEED, dx = deep.x + deep.vx * T - qb.x, dy = deep.y + deep.vy * T - qb.y, a = Math.random() * Math.PI * 2, err = DEF.aimErr * 1.3 * Math.hypot(dx, dy) / Math.max(0.4, rm(qb, 'acc', 'accuracy'));
         bulletMode = false;
         aim = { sx: 0, sy: 0, cx: -MIRROR * (dx + Math.cos(a) * err) / AIM_POWER, cy: -(dy + Math.sin(a) * err) / AIM_POWER };
-        throwBall(); ball.forced = true; return;
+        aiThrowTo(deep); ball.forced = true; return;
       }
     }
     if (ai.awayRoll == null) ai.awayRoll = down >= 4 ? false : down === 3 ? Math.random() < (togoNow() >= 7 ? 0.002 : 0.01) : Math.random() < 0.08;   // (throwing it away is a last resort, after forcing one downfield and scrambling: never on 4th down, very rarely on 3rd)
@@ -3140,7 +3145,7 @@ function aiPocket() {
   bulletMode = d < 13 * YL && !(ai.c2 && pick.r && pick.r.route && pick.r.route.screen);   // (a screen is lofted over the rush)   // (short, quick throws are bullets: aiTarget leads them at bullet speed under 13 yd, so a lob there landed late)
   const ae = pcrCpuSure() ? 0 : err;   // (a Career receiver's camp reps and drills: his computer QB is on the money)
   aim = { sx: 0, sy: 0, cx: -MIRROR * (dx + Math.cos(a) * ae) / AIM_POWER, cy: -(dy + Math.sin(a) * ae) / AIM_POWER };
-  throwBall(); ball.forced = !tut && pick.sep < 1.5;   // (into coverage: a chance of a circus catch)
+  aiThrowTo(pick.r); ball.forced = !tut && pick.sep < 1.5;   // (into coverage: a chance of a circus catch)
 }
 // the ball carrier: the line's hole before he's through it, then downfield away from the closest tackler, with a move when one closes in
 // the computer runner's taste in break-tackle moves: weights for a defender at this angle (a preference, never an impossibility)
@@ -3575,7 +3580,7 @@ function update(dt) {  if (dt <= 0 || FT.ask) return;   // (field tutorial: the 
   if (PDR && pracDrillTick(dt)) return;   // (a practice drill: the next rep / the session's end, on the game clock)
   // (no DIFF_FRAME bump per game step any more: the kept diffLvl row is reused while diffSig is unchanged; frame() still bumps it once a frame for sliders edited in place)
   if (wxDelayUp()) return;   // (the lightning delay card: everything waits)
-  clock += dt; if (GRS.t >= 0) grsTick(dt);   // (the Career grade corner's show clock)
+  clock += dt; if (GRS.t >= 0 || GRS.note) grsTick(dt);   // (the Career grade corner's show clock; its note goes at the snap)
   if (ANN_S.cur) annTick(); else annLull();   // (the announcers' queue: real time; quiet = season talk)
   if (game && game.penQ) penTick();   // (a flag waiting for its accept / decline)
   if (revWait) revTick();   // (a booth review waiting for the click that ends the play)
@@ -3951,7 +3956,7 @@ function update(dt) {  if (dt <= 0 || FT.ask) return;   // (field tutorial: the 
       p.run += dt * LOCK_FEET.rate; p.stride = p.stride == null ? LOCK_FEET.amp : p.stride + (LOCK_FEET.amp - p.stride) * Math.min(1, dt * STRIDE.smooth);
       continue;
     }
-    if (state === 'done' && p === ud && !p.hasBall && !p.action && !p.celWalk && !(p.coast && p.coast.v > 0)) { p.svx = p.svy = 0; p.moving = false; p.vx = p.vy = 0; p.stride = null; continue; }   // (the defender you drive stops with the whistle: no jogging in place on held keys)
+    if (state === 'done' && p === ud && !p.hasBall && !p.action && !p.celWalk && !p.cel && !(p.coast && p.coast.v > 0)) { p.svx = p.svy = 0; p.moving = false; p.vx = p.vy = 0; p.stride = null; continue; }   // (the defender you drive stops with the whistle: no jogging in place on held keys)
     if (state === 'done' && !p.action && v < 0.6 * YD) { p.moving = false; p.vx = p.vy = 0; p.engaged = false; p.stride = null; continue; }   // (the play is over: nobody keeps running in place)
     if (!churn && !p.engaged && !p.action && v < (p === ud && defLive() ? UD_STAND : 0.3) * YD) { p.moving = false; p.stride = null; continue; }   // (flagged moving but going nowhere: he stands, no frozen half-stride rocking in place)
     p.run += dt * (churn ? 22 : p.engaged ? 6 : Math.min(STRIDE.max, STRIDE.rate * v / YD));

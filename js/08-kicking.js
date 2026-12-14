@@ -2393,7 +2393,10 @@ function puntRed(dt) {
         const off = P.letGo && !P.muffed && ball.x > FIELD - 8 * YL;   // (he stays off it)
         tx = off ? d.x : ball.x + ball.vx * 0.3; ty = off ? d.y : ball.y + ball.vy * 0.3;
       } else if (P.letGo) { tx = Math.min(P.to.x - 6 * YL, FIELD - 2 * YL); ty = puntY(P.to.y); }
-      else { tx = P.to.x; ty = P.to.y; }
+      else {
+        const f = P.from, to = P.to, pc = P.pc ?? kickChestP(ret, P.h), at = retSpot(f.x, f.y, to.x, to.y, f.x + (to.x - f.x) * pc, f.y + (to.y - f.y) * pc, pc * P.T - P.t);
+        tx = at.x; ty = at.y;
+      }
     } else {
       k++;
       if (P.t < d.puntGo) {
@@ -2416,7 +2419,7 @@ function puntRed(dt) {
       const m = P.cover.filter(q => !q.action && dist(q, d) < 3 * YD).sort((a, b) => dist(a, d) - dist(b, d))[0];
       d.face = Math.sign((m || ret).x - d.x) || d.face;
     }
-    if (d === ret && !ground) { d.face = -1; d.reach = !P.letGo && P.t / P.T > 0.75 && ball.z < 55 * S; d.catchStyle = d.reach ? 'body' : null; }   // (eyes on the ball, hands up as it drops into reach)
+    if (d === ret && !ground) { d.face = -1; d.reach = !P.letGo && P.t / P.T > 0.65 && ball.z < 70 * S; d.catchStyle = d.reach ? 'body' : null; }   // (eyes on the ball, hands up as it drops into reach)
   }
 }
 
@@ -2476,6 +2479,7 @@ function puntFielded() {
   ball.tumbling = null; ball.loose = false;
   ret.hasBall = true; ret.reach = false; ret.catchStyle = null;
   catchFromSet(ret);
+  ret.catchFx = { style: 'basketStride', t: clock };
   P.catchX = ret.x;
   catchSfx(ret, true);   // (a returner takes it into his pads)
   if (fair) {
@@ -4026,9 +4030,15 @@ function kickoffBlock(b, dt, top) {
   b.face = 1;
 }
 
-const KO_CATCH = { z: 10, reach: 3, run: 8.5 };   // kick / punt catches: the ball is fielded at this height (S units on his figure, chest) on the way down; reach = yd from that spot he can be and still take it there (the same as KICK_BOUNCE.reach: every kick he gets to is caught at his chest, none off his shoe tops); run = yd/s he gets under it at
+const KO_CATCH = { z: 10, reach: 1.5, run: 8.5, back: 1.5, stepT: 0.45 };   // kick / punt catches: the ball is fielded at this height (S units on his figure, chest) on the way down; reach = yd from that spot he can be and still take it at his chest (else low, inside KICK_BOUNCE.reach); run = yd/s he gets under it at; he waits back yd behind the spot and steps forward into it over the last stepT s
 // the punt / kick catch spot: how far along the flight (0-1) the ball is chest high on its way down
 const kickChestP = (who, h) => { const cz = figZ(who, KO_CATCH.z * S); return h > cz ? 1 - Math.asin(cz / h) / Math.PI : 1; };
+// where a returner goes for a kick flying (fx, fy) -> (tx, ty) with left s until it is chest high at (cx, cy): a step or two behind that spot, then forward into it
+function retSpot(fx, fy, tx, ty, cx, cy, left) {
+  if (left <= KO_CATCH.stepT) return { x: cx, y: cy };
+  const l = Math.hypot(tx - fx, ty - fy) || 1;
+  return { x: cx + (tx - fx) / l * KO_CATCH.back * YD, y: cy + (ty - fy) / l * KO_CATCH.back * YD };
+}
 const KOK_TB_PREF = 0.5;   // x the odds the computer's returner brings an end-zone kick out (half as likely: more touchbacks)
 const KICK_BOUNCE = { reach: 3, roll: 0.5, hop: 230, pick: 1.3 * YD, runner: 8.5 * YD, picks: 0.9, jumpZ: 70, jumpR: 2 * YD, jumpLift: 14 };   // (jumpZ = ball height in S units a return man can leap up to, jumpR = how far over his head / reach, jumpLift = his leap height) a kick nobody can get under: farther than reach yd from the landing spot = it hops on (roll x the flight's speed, hop in S units/s), pick = how close a man must be to take it, picks = his odds to field it clean
 // the ball hops and rolls; the return team goes after it. Out of bounds: a punt is marked where it left the field, a kickoff at the 40.
@@ -4403,11 +4413,12 @@ function updateKickoff(dt) {
   const outKick = f.tx < -ENDZONE;   // (sails out the back of the end zone: he lets it go, and a knee (A) or the ball crossing the line ends it)
   if (!rb.action) {
     const px = rb.x, py = rb.y;
-    steer(rb, outKick ? -ENDZONE + 1.5 * YL : k.letGo ? f.tx + 6 * YL : f.cx, f.cy, KO_CATCH.run * YD, 14 * YD, dt);   // (letting it go: he backs off upfield, clear of it)   // (out the back: he drops back into the end zone to watch it go; else to the chest-high catch spot)
+    const at = retSpot(f.fx, f.fy, f.tx, f.ty, f.cx, f.cy, (f.pc - p) * f.T);
+    steer(rb, outKick ? -ENDZONE + 1.5 * YL : k.letGo ? f.tx + 6 * YL : at.x, outKick || k.letGo ? f.cy : at.y, KO_CATCH.run * YD, 14 * YD, dt);   // (letting it go: he backs off upfield, clear of it)   // (out the back: he drops back into the end zone to watch it go; else to the chest-high catch spot)
     clampField(rb); setVelocity(rb, px, py, dt);
     // eyes on the ball the whole way (backpedaling if he has to), hands up to field it as it comes down
     rb.face = Math.sign(f.fx - rb.x) || 1;   // the ball's coming from the kicker's end
-    rb.reach = !outKick && !k.letGo && p > 0.75 && ball.z < 55 * S;   // hands go up only as it drops into reach, not while it's still high (and never for one sailing out the back)
+    rb.reach = !outKick && !k.letGo && p > 0.65 && ball.z < 70 * S;   // hands go up only as it drops into reach, not while it's still high (and never for one sailing out the back)
     rb.catchStyle = rb.reach ? 'body' : null;   // (a basket catch: forearms out in front at his chest, where the ball comes down)
   }
   if (outKick && p >= 1) {   // (nothing is announced until it has actually come down outside the end zone: a knee can't end it early)
@@ -4434,6 +4445,7 @@ function updateKickoff(dt) {
     // he catches it and the return is on: everyone else blocks, the coverage runs him down
     rb.hasBall = true; rb.catchStyle = null;
     catchFromSet(rb);   // (the ball comes into his chest from where it was, like a pass: no snap to the tuck)
+    rb.catchFx = { style: 'basketStride', t: clock };   // (arms out in front, it drops into the cradle, then the tuck)
     if (!k.user) { rb.retFrom = rb.x; rb.retFromPid = runPid; }   // (your return: its yards count toward the weekly goals, endPlay)
     if (k.fair && rb.x > 0) {   // a fair catch: the play is dead where he caught it
       rb.reach = false; rb.fairSig = false; ball.z = 0; k.kicker.kickSwing = false; k.kicker.followV = 0; kickoff = null;   // (the waving arm comes down with the catch: it looked like a celebration)
@@ -5178,8 +5190,9 @@ function draw() {
     // pass blockers: a short stem ending in a T
     const blkArt = !pcrRunArtOn() && !(pcrGameOn() && !pcrQbOn());   // (a receiver's Career shows only his own line: no block marks. A QB's keeps them: who stays in)
     const qcd = blkArt && rb.qcI >= 0 && back7 && back7[rb.qcI];   // (a called pickup: a short line to his man ending in the bar)
-    if (rb.passBlock && !rb.split && qcd) { const a = Math.atan2(qcd.y - rb.y, qcd.x - rb.x), L = Math.max(1.2 * YD, Math.min(4 * YD, dist(rb, qcd) - 1.5 * YD)); drawBlockArt(rb, rb.x + Math.cos(a) * L, rb.y + Math.sin(a) * L); }
-    else if (rb.passBlock && !rb.split && blkArt) drawBlockArt(rb, rb.x + 1.2 * YD, rb.y + (Math.abs(rb.y - MID) > 0.5 * YD ? Math.sign(rb.y - MID) : (Math.sign(rb.runSide || 0) || rb.side || 1)) * 2 * YD);   // (a back right behind the QB sits on MID: a dead band, or the T flipped side to side with every sub-pixel wobble, worst on the online guest)
+    const myBk = pcrGameOn() && pcrMain('CARRY') && pcrMineP(rb);   // (your Career back staying in always gets his block line)
+    if (rb.passBlock && !rb.split && qcd) { const a = Math.atan2(qcd.y - rb.y, qcd.x - rb.x), L = Math.max(1.2 * YD, Math.min(4 * YD, dist(rb, qcd) - 1.5 * YD)); drawBlockArt(rb, rb.x + Math.cos(a) * L, rb.y + Math.sin(a) * L, myBk); }
+    else if (rb.passBlock && !rb.split && (blkArt || myBk)) drawBlockArt(rb, rb.x + 1.2 * YD, rb.y + (Math.abs(rb.y - MID) > 0.5 * YD ? Math.sign(rb.y - MID) : (Math.sign(rb.runSide || 0) || rb.side || 1)) * 2 * YD, myBk);   // (a back right behind the QB sits on MID: a dead band, or the T flipped side to side with every sub-pixel wobble, worst on the online guest)
     if (blkArt) for (const te of recs.filter(r => r.teBlock)) { const sd = Math.sign(te.y - MID) || 1; drawBlockArt(te, te.x - 1.6 * YD, te.y + sd * 0.9 * YD); }
   }   // (no play art once the ball is snapped, a back who stays in to block included)
   if (!(rec && rec.replaying)) drawRushArt();   // (special teams: your rushers' lanes at the kicker / punter before the snap)
@@ -5306,13 +5319,12 @@ function draw() {
     ctx.restore();
   }
 
-  ctx.fillStyle = '#16211a';
-  ctx.fillRect(0, 0, W, TOP_BAR);   // (the top bar only: no bottom bar, the field runs to the bottom of the screen)
-  DRAW_COV = drawCovers();   // (this frame painted every pixel: the stands' desk + the field under the clip, the top bar PAD-wide)
+  if (!cine) { ctx.fillStyle = '#16211a'; ctx.fillRect(0, 0, W, TOP_BAR); }   // (the top bar only: no bottom bar, the field runs to the bottom of the screen; CINEMATIC: none)
+  DRAW_COV = !cine && drawCovers();   // (this frame painted every pixel: the stands' desk + the field under the clip, the top bar PAD-wide)
   ctx.textAlign = 'center';
   ctx.textBaseline = 'alphabetic';
   if (pt) pt = perfMark('d.top', pt);
-  if (!pcrTutLive()) drawScoreboard();   // (a Career PRACTICE: no score, quarter, clock or down)
+  if (!pcrTutLive() && !cine) drawScoreboard();   // (CINEMATIC: no top bar at all; a Career PRACTICE: no score, quarter, clock or down)
   if (pt) pt = perfMark('d.score', pt);
   if (!cine) wxBadge();   // (the weather sits at the top bar's right end)
   if (!cine) grsDraw();   // (the Career grade corner: under the top bar's right end)
@@ -5376,7 +5388,9 @@ function draw() {
   ctx.save(); ctx.font = `bold ${Math.round(14 * BB)}px monospace`; ctx.textAlign = 'left'; ctx.textBaseline = 'middle';
   ctx.fillStyle = '#fff'; ctx.strokeStyle = 'rgba(0,0,0,0.7)'; ctx.lineWidth = 3;
   const dTxt = `DIFFICULTY: ${diffTag()}`;
-  if (rec && rec.replaying) { ctx.lineJoin = 'round'; ctx.strokeText(dTxt, 12, H - BOT_BAR / 2); ctx.fillText(dTxt, 12, H - BOT_BAR / 2); }   // (only over a replay; the STAR FACTOR tips sit here in play)
+  if (rec && rec.replaying) {   // (only over a replay; the STAR FACTOR tips sit here in play. Above the player names tip, drawNamesTip; a phone's is in the top bar)
+    const y = TOUCH ? H - BOT_BAR / 2 : (hl ? HL_BAR.prev.y - 20 * hintScale() - 8 : H - BOT_BAR / 2 - 10 * hintScale()) - 10 * BB;
+    ctx.lineJoin = 'round'; ctx.strokeText(dTxt, 12, y); ctx.fillText(dTxt, 12, y); }
   ctx.restore();
   ctx.font = `bold ${Math.round(18 * BB)}px monospace`; ctx.textAlign = 'center'; ctx.textBaseline = 'alphabetic';
   ctx.fillStyle = '#ffd94a'; ctx.strokeStyle = 'rgba(0,0,0,0.75)'; ctx.lineWidth = 4; ctx.lineJoin = 'round';   // (the down and distance: yellow text over the field, outlined so it reads without a bar)
@@ -5633,7 +5647,7 @@ function drawNamesTip() {   // a small tip: click it to hide / show the player n
   NAMES_RECT = null;
   if (HT || (results && !hl) || (state !== 'pre' && !(rec && rec.replaying) && !hl)) return;   // (also over the post-game highlights)
   if (TOUCH) return drawNamesPill();
-  const S = hintScale(), nh = 20 * S, ny = H - BOT_BAR / 2 - 10 * S;   // (the bottom-left corner, in the bottom bar)
+  const S = hintScale(), nh = 20 * S, ny = hl ? HL_BAR.prev.y - nh - 8 : H - BOT_BAR / 2 - 10 * S;   // (the bottom-left corner, in the bottom bar; over the highlights' bar, above PREV)
   ctx.save(); ctx.textAlign = 'left'; ctx.textBaseline = 'alphabetic'; ctx.font = `${Math.round(11 * S)}px monospace`;
   const t = tipHeld('names') ? 'Player names  -  let go to hide' : 'Player names  -  hold to show', tw = ctx.measureText(t).width + 16 * S;
   ctx.fillStyle = 'rgba(8,12,10,0.55)'; ctx.fillRect(12, ny, tw, nh); NAMES_RECT = { x: 12, y: ny, w: tw, h: nh };

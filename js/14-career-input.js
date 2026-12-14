@@ -516,7 +516,7 @@ function ftSlowOk() {
   if (row[1] && !row[1]()) return false;
   fc[id] = FT.openT; ftLog('first chance ' + id); return true;
 }
-function ftSlowK() { const ps = PCR_TUT.slo; if (ps > 0) return 1 - (1 - CAMP.slowK) * ps * ps * (3 - 2 * ps); if (CAMPR && campLive()) return 1 - (1 - CAMP.slowK) * (CAMPR.slo || 0); const e = FT.slowE || 0; return e <= 0 ? 1 : 1 - (1 - CAMP.slowK) * e * e * (3 - 2 * e); }   // (one held slow for camps and games: CAMP.slowK, eased in / out over FIELD_TUT.slowS while a new live lesson is open, FT.slowOn)
+function ftSlowK() { const ps = PCR_TUT.slo || (PCR_FB.show && pcrGameOn() ? PCR_FB.slo : 0); if (ps > 0) return 1 - (1 - CAMP.slowK) * ps * ps * (3 - 2 * ps); if (CAMPR && campLive()) return 1 - (1 - CAMP.slowK) * (CAMPR.slo || 0); const e = FT.slowE || 0; return e <= 0 ? 1 : 1 - (1 - CAMP.slowK) * e * e * (3 - 2 * e); }   // (one held slow for camps and games: CAMP.slowK, eased in / out over FIELD_TUT.slowS while a new live lesson is open, FT.slowOn)
 function ftCampPass() { if (pcrTutPass()) return true; if (!CAMPR || !campLive() || aiOff()) return false; const R = CAMP_REP[CAMPR.id]; return !!R && (R.set === 'pass' || R.set === 'catch'); }   // (A4: a camp rep that needs a throw to its man)
 function ftRangeK() { return ftCampPass() ? CAMP.rangeK : 1; }   // (A4: read in maxThrow)
 function ftAccK() { if (pcrTutLive()) return 0; if (ftCampPass()) return CAMP.accK; return ftOn() && LEAGUE.ft.g === 1 && LEAGUE.ft.drive === 1 && !aiOff() ? FIELD_TUT.accK : 1; }   // (drive 1 of the first game: a quiet accuracy help, never shown)
@@ -1078,12 +1078,12 @@ function ghostDraw(id, t) {   // one frame of the demo (screen space, world spot
       const e = Math.min(1, Math.max(0, (u - 0.2) / 0.5));
       if (e > 0) { ctx.beginPath(); ctx.moveTo(qx, qy); const k1 = Math.min(1, e * 2); ctx.lineTo(qx + (bx - qx) * k1, qy + (by - qy) * k1); let tx = qx + (bx - qx) * k1, ty = qy + (by - qy) * k1;
         if (e > 0.5) { const k2 = (e - 0.5) * 2; tx = bx + (ex - bx) * k2; ty = by + (ey - by) * k2; ctx.lineTo(tx, ty); } ctx.stroke(); if (e > 0.5) ghHead(bx, by, tx, ty); }
-    } else if (kind === 'scram') {   // (the QB's two ways out: first half = drag behind him to tuck it, then away from the rusher; second half = run straight across the line)
+    } else if (kind === 'scram') {   // (the QB's two ways out: first half = drag downfield so the throw points behind him, away from the rusher, and he tucks it; second half = run straight across the line)
       const E = dl[0], sd = E ? (Math.sign(qb.y - E.y) || 1) : 1, v = u < 0.5 ? u * 2 : (u - 0.5) * 2;
       ghP(qb.x, qb.y); const qx = GD.x, qy = GD.y;
       if (v < 0.12) ghRing(qx, qy, 6 + v * 160);
       if (u < 0.5) {
-        ghP(qb.x - 2.5 * YL, qb.y); const hx = GD.x, hy = GD.y; ghP(los + 4 * YL, qb.y + sd * 3 * YD); const ex = GD.x, ey = GD.y;
+        ghP(qb.x + 2.5 * YL, qb.y); const hx = GD.x, hy = GD.y; ghP(qb.x - 5 * YL, qb.y + sd * 3 * YD); const ex = GD.x, ey = GD.y;
         const a = Math.min(1, v / 0.3), e = Math.min(1, Math.max(0, (v - 0.3) / 0.45));
         if (v < 0.8) ghHand(qx + (hx - qx) * a, qy + (hy - qy) * a, v > 0.05 && v < 0.75);
         if (e > 0) { ctx.beginPath(); ctx.moveTo(qx, qy); const tx = qx + (ex - qx) * e, ty = qy + (ey - qy) * e; ctx.lineTo(tx, ty); ctx.stroke(); ghHead(qx, qy, tx, ty); }
@@ -1682,6 +1682,7 @@ function careerStart() {   // the questionnaire's START SEASON: a new franchise
   randomizeWorld();   // (every franchise is its own league: ratings, coaches, tendencies, free agents)
   RB_PRE = true; try { seasonSkipTo(SEASON_WEEKS - 1, true); } finally { RB_PRE = false; }   // you take over with TWO regular-season games left (weeks 17 and 18): weeks 1-16 are already played (on VETERAN odds); camp 2 comes before the week-18 game (campN by F.g)
   { const R = rbk(); R.news = []; R.newsX = []; R.chase = []; }   // (the marks set in those simmed weeks stay in the book, but they were not set on your watch: never the RECORD BOOK popup after your first game)
+  fcelStart();   // (the franchise shop's starter celebrations, equipped)
   LEAGUE.coins = 10; payToFly = 0;   // (simmed games pay nothing: a new franchise starts with a base of 10 credits, plus / minus your origin)
   originStart(team); payToFly = 0; coinPending = 0; coinFly = []; payFrom = null;   // (your origin's instant perk / catch; the timed ones read originK)
   career.setupDone = true;
@@ -2796,13 +2797,13 @@ canvas.addEventListener('pointerdown', e => {
     else kickClick();
     return;
   }
-  if (e.button === 0 && !pcrWrAny() && pcrDrillReady()) return;   // (a Career defender's / back's drill rep: a tap = READY)
+  if (e.button === 0 && !pcrWrAny() && !(pcrCallDrill() && pcrMineR() && inCircle(pointerPos(e), pcrMineR())) && pcrDrillReady()) return;   // (a Career defender's / back's drill rep: a tap = READY)
   if (aiOff() && !(rec && rec.replaying) && ['pre', 'drop', 'pocket', 'run', 'flight', 'loose', 'fumble', 'picked'].includes(state)) {
     if (e.button === 0) { if (pcrDbDown(e, pointerPos(e))) return; if (state === 'pre' && !tut && !campLive() && inBtn(pointerPos(e), AUDIBLE_BTN) && !pcrDbOn()) defAudible(); else defClick(pointerPos(e)); }   // (pcrDbDown: a CAREER defensive back's taps / swipes)
     return;
   }   // (their offense is the computer's: a click picks your defender)
   if (e.button === 0 && pcrCovDown(e, pointerPos(e))) return;   // (CAREER: the LOOSE BALL button while its meter is up)
-  if (pcrWrAny() && (state === 'pre' || PCR_LIVE.has(state)) && e.button === 0 && pcrWrDown(e, pointerPos(e))) return;   // (CAREER receiver: a tap = E, CALL FOR IT, your route; acted on at its release)
+  if ((pcrWrAny() || pcrCallDrill()) && (state === 'pre' || PCR_LIVE.has(state)) && e.button === 0 && pcrWrDown(e, pointerPos(e))) return;   // (CAREER receiver: a tap = E, CALL FOR IT, your route; acted on at its release)
   if (state === 'done' && game && game.penQ && !(rec && rec.replaying)) { if (e.button === 0) penClick(pointerPos(e)); return; }   // (the accept / decline card, nothing else until it's settled)
   if (e.button === 0 && !gf && iceOpen() && inBtn(pointerPos(e), pvpTO().def)) { iceKick(false); return; }   // (two players: the defense ices the kicker)
   if ((state === 'kick' || (state === 'kickoff' && kick && kick.userKo)) && e.button === 0) { kickClick(); return; }
@@ -3028,8 +3029,8 @@ canvas.addEventListener('wheel', e => {
   if (results && results.screen === 'staff' && pdWheel(e.deltaY * (e.deltaMode === 1 ? 38 : 1))) return;   // (FRONT OFFICE > PLAYER DEALS: the list scrolls)
   if (results && results.screen === 'records' && !teamPick) { recWheel(e.deltaY); return; }
   if (results && results.screen === 'ach') { achWheel(e.deltaY * (e.deltaMode === 1 ? 38 : 1)); return; }   // (the sticker sheet scrolls)   // (the record book's list scrolls)
-  if (results && results.screen === 'result' && !results.injAlert && SC_SCROLL.box && inBtn(pointerPos(e), SC_SCROLL.box)) { wheelBy('score', SC_SCROLL.off, -dy); return; }   // (the scoring list: wheel down = later scores)
-  if (results && results.screen === 'home') {   // over the schedule strip: scroll through the season
+  if (results && results.screen === 'result' && !hlFront() && !results.injAlert && SC_SCROLL.box && inBtn(pointerPos(e), SC_SCROLL.box)) { wheelBy('score', SC_SCROLL.off, -dy); return; }   // (the scoring list: wheel down = later scores)
+  if (results && results.screen === 'home' && !hlFront()) {   // over the schedule strip: scroll through the season
     const p = pointerPos(e), d = (Math.abs(e.deltaX) > Math.abs(e.deltaY) ? e.deltaX : e.deltaY) * (e.deltaMode === 1 ? 38 : 1);
     const S = SCHED_BOX, A = AWH_BOX;
     if (p.x >= S.x && p.x <= S.x + S.w + 14 && p.y >= S.y && p.y <= S.y + S.h) SCHED.scroll = Math.max(0, Math.min(schedMax(), Math.round(SCHED.scroll) + Math.sign(d)));   // (the list scrolls down the season)
@@ -3244,7 +3245,7 @@ function onKeyDown(e) {
   if (e.code === 'Space' && !e.repeat && pcrDrillReady()) return;   // (a Career drill rep waits for READY)
   if (aiOff() && !(rec && rec.replaying)) { heldMark(e.code, 'd'); if (!e.repeat && defKeyDown(e)) return; }   // (on defense your keys steer your defender; the offense is the computer's)
   else if (pcrWatch() && !(rec && rec.replaying)) { heldMark(e.code, 'd'); if (!e.repeat) pcrWrKey(e.code); return; }   // (CAREER: the computer has the ball, your keys steer nobody; a receiver's E / F / R)
-  else heldMark(e.code, 'k');
+  else { heldMark(e.code, 'k'); if (!e.repeat && e.code === 'KeyE' && pcrCallDrill() && pcrWrKey(e.code)) return; }   // (a Career back's route drill: E = CALL FOR IT)
   if (e.repeat) return;
   if (pcrRbKey(e.code)) return;   // (CAREER back with the ball: F = the burst, G times the LOOSE BALL meter)
   const jab = (e.code === 'KeyW' || e.code === 'KeyS') && jabRead(e.code); if (e.code === 'KeyW' || e.code === 'KeyS') JABK.dn[e.code] = performance.now() / 1000;   // (read before this press is noted)

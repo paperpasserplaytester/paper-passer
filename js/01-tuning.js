@@ -273,8 +273,9 @@ const HASH_IN = (NUMBERS_IN + MID) / 2;    // hashes sit halfway between the num
 const FOOT = 14 * S;           // a player's feet are drawn this far below his y
 // player figure (looks only: hitboxes, reach and the ball's heights in play are unchanged). grow = overall sprite size, tall = extra height
 // (the body is stretched up from the feet in drawPlayer; the helmet is drawn round again), torso / pads / trim = jersey half-width,
-// shoulder-pad half-width and where the pad trim starts (sprite units: slimmer than the old 7 / 11 / 8)
-const FIGURE = { grow: 1.2, tall: 1.1, torso: 6, pads: 9.5, trim: 6.5 };
+// shoulder-pad half-width and where the pad trim starts (sprite units: slimmer than the old 7 / 11 / 8); htIn = how much taller he is drawn per inch
+// over his position's average height (figHt), up to htMax either way
+const FIGURE = { grow: 1.2, tall: 1.1, torso: 6, pads: 9.5, trim: 6.5, htIn: 0.014, htMax: 0.08 };
 // side view of the torso in play (looks only): half-widths when he's seen from the side (tv = 1), lerped from the front ones
 FIGURE.side = { torso: 4.2, pads: 6.8, trim: 4.6, numAt: 0.55, legs: 0.4 };   // legs = hip spread side-on (x the front one)
 const figK = p => ((p && p.size) || 1) * FIGURE.grow;
@@ -304,7 +305,7 @@ const ANAT = {
 // build (looks only, never a collider / reach / speed): heavy FOR HIS HEIGHT = wide, light for his height = narrow, every position, front and side view.
 // From his BMI (wt lb / ht in, x 703): mid = an even build, span = BMI points to the extreme; min / max = jersey + pad width there; body = share of it on the whole sprite's
 // width (arms, legs, helmet ride it a little), shadow = share on the shadow
-FIGURE.build = { mid: 30.5, span: 7, min: 0.74, max: 1.5, body: 0.4, shadow: 0.8 };
+FIGURE.build = { mid: 28, span: 14, min: 0.74, max: 1.5, body: 0.4, shadow: 0.8 };
 function figBuild(p) {
   const B = FIGURE.build;
   if (!p) return p && p.big ? 1 + 0.18 * bulkOf(p) / B.body : 1;
@@ -407,7 +408,11 @@ const INJURY_EXIT = { delay: 0.5, jog: 7, walk: 3.4, limp: 2, help: 2.6, cart: 7
   kneeAll: true, kneeDelay: 0.6, clapSecs: 2.5, clapRate: 2.4, clapVol: 0.3, clapCrowd: 0.45, upPad: 3.5, benchYd: 44.4, benchD: 2.6, door: 2.6, inD: 3.4 };
 const figX = (p, x) => x * figK(p);                                    // a sideways offset tied to a spot on the old body -> that spot now
 const QB_EDGE = 0.4 * YD;   // half his drawn body width (old-figure units, through figX): any part of him past the line of scrimmage = no throw
-const figZ = (p, z) => (FOOT + z) * figK(p) * FIGURE.tall - FOOT;      // same for a height (z) on his body (scaled up from his feet)
+const figZ = (p, z, t = FIGURE.tall) => (FOOT + z) * figK(p) * t - FOOT;      // same for a height (z) on his body (scaled up from his feet; t = figT(p) where it is only drawn)
+// his drawn height (looks only, never figK: play reads that): his height over his position's average (BODY_AVG, p.grp or a menu man's p.group) x htIn,
+// clamped to htMax. figT = the stretch drawPlayer gives him (the NEW PLAYER figure draws through it too)
+const figHt = p => { const B = p && p.ht > 0 && BODY_AVG[p.grp || p.group]; if (!B) return 1; const d = (p.ht - B.ht) * FIGURE.htIn, M = FIGURE.htMax; return 1 + (d > M ? M : d < -M ? -M : d); };
+const figT = p => FIGURE.tall * figHt(p);
 const figReach = (p, r) => S * figK(p) * (FIGURE.tall * (r / S + 14) - 14);   // a reach along a laid-out body (dives: stretched from the feet end)
 const Y_MIN = -FOOT, Y_MAX = FW - FOOT;   // feet on the sidelines
 
@@ -422,7 +427,7 @@ const AWARD = { pay: 2, wOff: { QB: 0.8, RB: 1, WR: 1, TE: 1.1 }, wDef: { DL: 1,
   def: { sk: 4, ic: 6, tfl: 2, tk: 0.7, dt: 8, pd: 1.5, ff: 3, fr: 2 }, awardKeep: 200 };
 const WR_ACCEL = 18 * YD * OFF_K;
 const CATCH_REACCEL = { time: 1.5, accel: 2 };   // just caught it (slowed for the grab): acceleration x this for this many seconds
-const CATCH_TURN = { plant: 0.4, v: 2, turn: 0.2 };   // caught turned back to the QB: yd/s top while he pulls it in (planted), then yd/s top for turn s while he turns to face downfield; only then he accelerates (updateCarrier)
+const CATCH_TURN = { plant: 0.4, v: 2, turn: 0.1, tuck: 0.5 };   // caught turned back to the QB: yd/s top while he pulls it in (planted), then yd/s top for turn s while he turns to face downfield (from `tuck` of the way through the pull-in); only then he accelerates (updateCarrier)
 // fewer broken tackles right after a catch: for win s the plain break odds x plainK and a move's (juke / spin / truck / stiff arm) x moveK, easing back to 1 by the end;
 // awr = the share of the window and of that cut a top-awareness catcher gets back (average and below get all of it)
 const CATCH_BREAK = { win: 1.0, plainK: 0.35, moveK: 0.55, awr: 0.5 };
@@ -456,7 +461,7 @@ const CATCH_LOOK = { wide: 1.1, body: 0.3, bodyBullet: 0.55 };
 // over-the-shoulder catches: chance he basket-catches it in tight to his body (else hands up high).
 // The basket keeps keep x his top speed through the catch and cuts big-hit knockouts x ko;
 // the hands-up version leaves him handsUpKeep x his speed
-const OVER_BASKET = { chance: 0.5, keep: 0.95, ko: 0.45, handsUpKeep: 0.8 };
+const OVER_BASKET = { flat: 0.9, chance: 0.5, keep: 0.95, ko: 0.45, handsUpKeep: 0.8 };
 // a defender near the catch point throws his hands up to tip it in the last tip seconds of the throw
 const TIP_ARMS = { time: 0.55, range: 3.5 * YD, raise: 6 };
 const LEG_SWING = 0.6;         // running: thigh swing (radians each way)
@@ -567,8 +572,8 @@ const BLITZ_WALK = { w: { lb: { mug: 3, creep: 4, roll: 0, none: 2, sugar: 2 }, 
   gapX: { lb: 2, s: 3.5, cb: 2 }, mugX: { lb: 1.7, s: 2, cb: 1.7 }, creepShare: 0.55, rollX: 7, sugarSit: 0.7, backK: 0.6, stopYd: 0.12, easeYd: 0.5, easeMin: 0.2,
   look: { mugHz: 1.1, mugLean: 0.08, mugBob: 0.4, creepHz: 0.6, creepLean: 0.16, creepSink: 0.7 } };
 // the QB calls the blitz BEFORE the snap (qbCallTick in 03): each back-seven man is rolled once, BLITZ_PT.early..late s (QB awareness) after he first shows;
-// a no-tell blitzer is rolled after noneT s (x DCALL.dis.hideRead). A read = BLITZ!, the QB points, the back's art redraws as a pickup and he slides shift yd that way
-const BLITZ_CALL = { noneT: 2.4, shift: 0.5 };
+// a no-tell blitzer is rolled after noneT s (x DCALL.dis.hideRead). A read = BLITZ!, the QB points, the back's art redraws as a pickup (he keeps his spot)
+const BLITZ_CALL = { noneT: 2.4 };
 const BW_KEYS = ['mug', 'creep', 'roll', 'none', 'sugar'];
 const bwH = (a, b, s) => { let h = (Math.imul(a | 0, 374761393) + Math.imul(b | 0, 668265263) + Math.imul(s | 0, -2048144777)) >>> 0; h = Math.imul(h ^ (h >>> 13), 1274126177) >>> 0; return ((h ^ (h >>> 16)) >>> 0) / 4294967296; };   // (0..1 hash, never Math.random)
 const QB_EYES = { shade: 1.5, k: 0.35, far: 7, err: 5, errMin: 1, lag: 0.3, dwell: 0.35, jump: 4, react: 0.08, wrong: 0.05, near: 3, wide: 8 };
@@ -1288,7 +1293,7 @@ const BOBBLE = { p: 0.07, ctcK: 1.6, open: 0.5, cont: 1.8, one: 1.5, dive: 1.4, 
                  react: { yd: 1.7, t: [0.12, 0.32], swat: 0.32, punch: 0.26, clutch: 0.12 },   // the nearest defender within yd plays it after t s (sharp .. slow by awareness): on the ball side a swat, from behind / the side a punch, x his cover / the receiver's hands; survived = he clutches it in within clutch s
                  fall: { v: [1.6, 3], up: 70, slow: 0.5 },   // a ball that gets away pops off his hands: yd/s along the ground (away from whoever knocked it, else ahead of him), up = vz (sprite units); slow = his stumble after it
                  pop: { h: 3, hK: 12, x0: 11, z0: 11, up: 0.75, reach: 28, zDive: 2, diveK: 0.6, zJump: 12, decay: 0.7 },   // a pop off his gloves flies under gravity (AIR.g) h + hK x size sprite units high, each next one x decay, and comes down where his hands will be; pops only start before `up` of the bobble. (reach / zDive = the dive's hands (sprite units), diveK = pops x on the turf, zJump = the leap's raised hands over z0)
-                 run: { dec: 5, keep: 0.55 } };   // bobbling on his feet he keeps running: slows dec yd/s a second, never under keep x his speed when it started
+                 run: { dec: 4, keep: 0.55, steer: 3 } };   // bobbling on his feet he keeps running: slows dec yd/s a second, never under keep x his speed when it started; steer = 1/s his hands close on the popped ball
 // catch looks (looks only): the held ball's path through each look on the same code (h 0 = no bobble: held at x0 / z0, then moved by xd / zd from `down`; ax = bowed forward on the way, sprite units)
 const CATCH3_BALL = {
   mossFront:   { dur: 0.62, bob: 1, down: 0.3, h: 0, x0: 3, xd: 6, z0: 29, zd: -18 },     // locked out overhead, pulled straight down in front of the facemask
@@ -1779,7 +1784,8 @@ const ANN_SIT = { lateS: 120, lastS: 10, short: 2, long: 7, blow: 21, comeback: 
   ctx: { odds: 0.35, bigOdds: 0.85, big: ['ctx_lead', 'ctx_gwd', 'ctx_tie', 'ctx_turnLate'], every: ['ctx_sack2', 'ctx_fd3'], longN: 10, one: 1.2, two: 2.4 } };   // context colour after the result: odds, possessions-left cut-offs
 // (ANN.showY = the halftime / pregame cards: the booth's card top, canvas px)
 const ANN_REF = { near: 1.5, goodOdds: 0.35, flagOdds: 0.5, doubt: { d: 0.25, penDpi: 0.45, penOpi: 0.45, penRough: 0.4, penHold: 0.3 }, many: 4 };   // a close correct spot within near YL gets a good-spot line at goodOdds; flag colour odds and doubt share per foul; halftime "lots of flags"
-const ANN = { sackQuick: 1.8, sackRush: 6, sackLong: 3.6,   // sack calls: s after the snap / rushers for the blitz lines, s (4 rushers or fewer) for the coverage-sack lines
+const ANN = { hitYd: 3, qbOdds: 0.5,   // the man who just tackled him within hitYd yd is the hit's {d} / a TD pass, deep or big completion goes to the QB this share of the time
+  sackQuick: 1.8, sackRush: 6, sackLong: 3.6,   // sack calls: s after the snap / rushers for the blitz lines, s (4 rushers or fewer) for the coverage-sack lines
   nameOdds: 0.5, colSpd: 4, raceYd: 15, raceGap: 3, lastYd: 10, bannerY: 82, slideY: 4, lgSay: 2,   /* lgSay = games of the AROUND THE LEAGUE card the booth reads out */   /* slideY = 1/s the corner box eases to a new height when a banner / the replay badge moves it (and back up) */   // nameOdds = share of lines that use the man's name; colSpd = yd/s two defenders close at to be a collision; raceYd / lastYd = yd past the line for a footrace / last-man call, raceGap = yd a chaser trails within; bannerY = px under the top bar the box drops to while a banner is up
   sit: ANN_SIT, ref: ANN_REF, showY: 610, cps: 19, gap: 0.8, hold: 2.8, fade: 0.45, holdMax: 4.2, maxQ: 2, cutPri: 5, recent: 24, minLines: 12, slide: 0.32, pop: 0.22,   // (cps = letters a second; cutPri = a line still being written is only cut by a call this big (ANN.crazy level), smaller ones queue behind it or drop)
   colorOdds: { 0: 0.15, 1: 0.3, 2: 0.55, 3: 0.75 }, crazy: 5, longTd: 50, deepYd: 25,
@@ -2337,8 +2343,8 @@ function prSkill(d) { const a = attr5(d, 'cov', attr5(d, 'prs', 10)), S = POS_RU
 // tackle / fall / get-up looks (07 `// --- tackle looks`; LOOKS ONLY: picked by a hash of the play + both numbers, never Math.random).
 // force = pin a TK_LOOKS id (tackles), fall = pin a FALL_LOOKS id, guF = pin a get-up look; pool = weights among the looks the situation allows; share = how
 // often a plain wrap / hit fall gets a tackle look (else a fall look, every time); rgT = s a fumble's ragdoll look runs past the fall (the limbs settle after the torso); lineYd = sideline band for rideOut; goalYd (YL) = stackDrop; fastV / slowV = closing yd/s;
-// wtGap lb; propOdds = propeller share of side hits in the air; gu = get-up look odds when its condition holds (pullYd = a free teammate that close)
-const TK_SPIN = { keep: 0.25, turns: [0.25, 0.5, 0.75, 1], w: [0.15, 0.62, 0.15, 0.08] };   // a spun-round fall (the corkscrew, the spin at the catch): keep = share of its picks that stay one (the rest fall another way); turns = how far he spins round, w = each one's weight (mostly a half turn, a full one rare)
+// wtGap lb; propOdds = propeller share of head-on hits in the air (every spin needs a hit within acos(TK_SPIN.headOn) of head on); gu = get-up look odds when its condition holds (pullYd = a free teammate that close)
+const TK_SPIN = { headOn: 0.866, keep: 0.25, turns: [0.25, 0.5, 0.75, 1], w: [0.15, 0.62, 0.15, 0.08] };   // a spun-round fall (the corkscrew, the spin at the catch): keep = share of its picks that stay one (the rest fall another way); turns = how far he spins round, w = each one's weight (mostly a half turn, a full one rare)
 const TACKLE_LOOK = { viewCut: 0.25, viewLay: 1, viewAt: 0.7,   // (a toward / away hit's lean is cut by viewCut mid-fall; from viewAt of the look to its settle the cut is taken back by viewLay: the settle is laid flat again)
   pace: 0.82, paceFrom: 0.25, upDeg: 60, diveDown: 0.25, diveArms: 0.15,   // (a low diver who made the tackle: drawn down onto the turf over diveDown s, hands onto the carrier's ankles over diveArms s; paint only)
     // (drawn clock only: the fall after paceFrom of the look runs so the whole look ends at pace of its time)
@@ -2871,12 +2877,14 @@ const qbAwr = () => attr5(qb, 'awr', 9) * moraleMulP(qb);   // (his read: a shak
 const qbAwrK = () => 10 + diffAwrZ(qb, (qbAwr() - 10) / RATING.spread) * RATING.spread;   // (the same read through PLAYER AWARENESS: audibles, hot routes, reveals)
 const pcrCapL = (k, v) => typeof pcrCap === 'function' ? pcrCap(k, v) : v;   // (17-player-career.js loads last: a reset during load has no CAREER yet)
 const audMax = () => { const b = Math.max(2, Math.min(A5.qb.audMax, 2 + Math.floor((qbAwrK() - 10) / A5.qb.audPer + 0.5))); const w = abilOn(qb, 'audibleWizard') ? ABIL_FX.audibleWizard.aud : 0; const qw = !aiOff() && stT('Quarterback Whisperer', 'off') >= 2 ? 1 : 0; try { return pcrCapL('aud', Math.max(1, Math.round(b * diffLvl().audibles)) + w + qw); } catch (e) { return pcrCapL('aud', b + w + qw); } };   // (CAREER: no more than coach trust allows)   // (+1: Quarterback Whisperer II)   // (Audible Wizard: +2)   // (difficulty: x the awareness limit, yours)
+// coverage x (1 - (cut - perD * D)) and pick-over-tip odds x (1 + base + perD * D), D = the difficulty index (0 easiest .. 1 hardest, diffD)
+const COV_D = { cut: 0.08, perD: 0.06 }, PICK_D = { base: 0.03, perD: 0.07 };
 // fewer picks: the target's awareness (adjusts to a bad ball), the QB's (the computer's QB a lot more)
 const pickK = () => {
   let k = 1;
   if (tgt) k /= rm(tgt, 'awr', A5.wr.pick);
   if (qb) k /= rm(qb, 'awr', aiOff() ? A5.qb.aiPick : A5.qb.pick);
-  return Math.max(0.5, Math.min(1.6, k)) * styleX('turn') * pcrPerkK(qb, 'qbRead');   // (a CAREER QB's FILM JUNKIE)
+  return Math.max(0.5, Math.min(1.6, k)) * styleX('turn') * pcrPerkK(qb, 'qbRead') * (tut ? 1 : 1 + PICK_D.base + PICK_D.perD * diffD());   // (a CAREER QB's FILM JUNKIE)
 };
 // a zone defender vs an aware receiver (he sat down in the window): 1 = no edge; man coverage gets none
 const zoneAwr = d => d && !d.man && tgt ? Math.max(0.7, Math.min(1.4, rm(tgt, 'awr', A5.wr.zone))) : 1;
@@ -5794,11 +5802,11 @@ const ZOOM_EASE = 8;
 // closeYd = a tackler this close (yd) brings up the forced run's move; tackleYd = the DIVE prompt's range; runHold = s of steering that finishes RUN;
 // deepX = the deep kickoff lands this share of the end zone deep (the KNEEL lesson); shortYd = until RUN is done, your returns land at least this far out (yd); debug = log every beat in the console
 // camps (progression part 2, `// --- camps` in 14): r3Wait = s the third try waits before the camp does it for him; waitP = share of the pass's flight where a catch rep stops;
-// pocketT / autoThrowT = s after the snap a throw rep stops / the camp's QB lets it go; closeYd / hurdleYd = how near the tackler is when a run rep stops; skipMs = hold to skip;
+// pocketT / autoThrowT = s after the snap a throw rep stops / the camp's QB lets it go; closeYd / hurdleYd = how near the tackler is when a run rep stops; hurdleLunge = yd from which he dives in the hurdle rep; skipMs = hold to skip;
 // b3Week = season 2's week the catch camp opens; b3Max = its in-game prompts a game; oneReach = yd past him a missed ball lands for the one-hander prompt; openYd = wide open
 const CAMP = { accK: 0.45, rangeK: 1.2,   // A4: camp pass / catch reps only: throw error x accK, max range x rangeK (ftCampPass)
   r3Wait: 1.4, waitP: 0.55, pocketT: 0.7, autoThrowT: 0.8, catchThrowMax: 3.2,   // (catchThrowMax = s after the snap a catch rep throws for him if he never lets go)
-  closeYd: 3.2, hurdleYd: [2.3, 3.5], snapS: 0.6, goS: 2.2, goMax: 4.5, contS: 0.8, contHold: 1.6, skipMs: 1000, b3Week: 6, b3Max: 2, oneReach: [1.1, 2.6], openYd: 6,
+  closeYd: 3.2, hurdleYd: [2.0, 4.0], hurdleLunge: 2.4, snapS: 0.6, goS: 2.2, goMax: 4.5, contS: 0.8, contHold: 1.6, skipMs: 1000, b3Week: 6, b3Max: 2, oneReach: [1.1, 2.6], openYd: 6,
   pocket: { at: 0.45, yd: 2.5, max: 5 },   // camp 1 pocket rep: s in the pocket before the stop, yd he must slide, s he has to slide and throw
   slowK: 0.25, restS: 2.4, r3Live: 0.9, catchP: 0.12,   // slowK = game speed at a rep's moment (eased in over FIELD_TUT.slowS: slow motion, never a freeze); restS = game s between reps (the check held, men jog back); r3Live = real s the third try waits at a live moment before the camp does it; catchP = share of a catch rep's flight where its board + slow motion start
   reps: { 1: ['throw', 'bullet', 'pocket', 'jump', 'low'], 2: ['run', 'truck', 'stiff'], 3: ['hurdle', 'dive', 'rush'], 4: ['one', 'yac'] }, skip: { w: 230, h: 40 } };

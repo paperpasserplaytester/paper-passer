@@ -208,7 +208,7 @@ function rateDefense() {
     d.accel *= rmSpd(d, 'accel');   // (acceleration too)
     if (d.push) d.push *= rm(d, 'str', 'shed');                   // bull rush
     if (d.pickTry) d.pickTry *= rm(d, 'ctc', 'ball') * (tut ? 1 : diffFor(d).def * (diffFor(d).pick ?? 1)) * (1 + DC_LOGIC.ball * dcK);
-    d.cov = (tut ? 1 : diffFor(d).cover * (1 + COVER_SKILL.team * (oppStars(MATCH.opp).def - 3))) *
+    d.cov = (tut ? 1 : diffFor(d).cover * (1 - (COV_D.cut - COV_D.perD * diffD())) * (1 + COVER_SKILL.team * (oppStars(MATCH.opp).def - 3))) *
             (d.star ? 1 + COVER_SKILL.star * (d.role === 'LB' ? COVER_SKILL.lb : 1) : 1);
     d.cov *= 1 - OC_LOGIC.cov * oc;
     { const cz = rz(d, 'cov'); d.cov *= Math.max(0.2, 1 + A5.cov.cover * (cz < 0 ? cz * A5.cov.low : cz)) * pulseDef(d); }   // (COVERAGE rating; a poor one hurts only A5.cov.low as much; the home crowd lifts their defense a touch)
@@ -2811,8 +2811,7 @@ function qbCall(d) {   // the call stands: a bluffer who backs out has won (the 
   popup(qb, 'BLITZ!', '#ffd94a');
   qb.bpI = back7.indexOf(d); qb.bpD = QBC.t;   // (he points: bpArm's arm out + two helmet taps)
   if (pcrQbOn()) return;   // (a Career QB: the back stays on his call unless the player checks him, pcrRbCheck)
-  rb.protect = true; rb.passBlock = true; rb.assign = d; rb.qcI = qb.bpI;
-  rb.y += Math.sign(d.y - rb.y) * Math.min(Math.abs(d.y - rb.y), BLITZ_CALL.shift * YD);
+  rb.protect = true; rb.passBlock = true; rb.assign = d; rb.qcI = qb.bpI;   // (his job changes, never his spot)
 }
 function bwWalk(dt) {   // (from blitzWalk, before the snap: each planned man on his own delay; never the man you steer)
   const B = BLITZ_WALK, dk = aiOff() ? 1 : diffX('disg'), t = blitzWalkT;

@@ -496,7 +496,7 @@ const HL_BTN = { x: 700, y: 605, w: 260, h: 75 };   // (on the result screen, ne
 const reelOn = () => !!(hl && hl.mode === 'half');   // a reel is playing (halftime, or the whole game's behind the result screen): nothing is drawn over the play
 const reelLoud = () => reelOn() && !hl.bg;   // a reel with sound: the halftime one (the end-of-game reel behind the result screen is muted)
 const hlFront = () => !!hl && !hl.bg;                 // highlights that own the screen and the input (the end-of-game reel plays behind the result screen instead)
-const cinemaOn = () => !!(hl && hl.mode !== 'half' && SETTINGS.cinema);   // CINEMATIC mode (highlight reels: post-game and saved): only the top and bottom bars and their buttons stay, nothing over the field
+const cinemaOn = () => !!(hl && hl.mode !== 'half' && SETTINGS.cinema);   // CINEMATIC mode (highlight reels: post-game and saved): only the bottom bar and its buttons stay (and the pause icon), no top bar or scoreboard, nothing over the field
 const HL_BAR = { cine: { x: 300, y: H - 36, w: 150, h: 32 }, prev: { x: 20, y: H - 36, w: 130, h: 32 }, next: { x: 160, y: H - 36, w: 130, h: 32 }, done: { x: W - 150, y: H - 36, w: 130, h: 32 },
                   exp: { x: W - 350, y: H - 36, w: 190, h: 32 } };   // (EXPORT HIGHLIGHTS sits left of DONE, clear of the centred key hint)
 function castCopy(p) { const o = {}; for (const k in p) if (p[k] !== undefined) o[k] = p[k]; return o; }   // (a player's copy without the properties declared up front and never set: PLAYER_LAZY; same as the old { ...p })
@@ -952,7 +952,8 @@ function hsScoreRec(text, next, kind) {
   const type = td || (defSix && pick) ? (pick ? 'pickTd' : 'td') : pick ? 'pick' : fum ? 'fumble' : big ? 'hit' : fg ? 'fg' : 'gain';
   const head = String(text || '').split('\n')[0].split('  -  ')[0].toUpperCase().slice(0, 34);
   // who it's about (the top moment's man, else whoever has the ball, the kicker on a field goal), his line so far, and whose good play it was
-  const tp = top && top.i >= 0 ? ap[top.i] : null, man = tp || (fg ? rb : runner || (playCatcher && playCatcher.hasBall ? playCatcher : null)), src = man && man.src;
+  const tp = top && top.i >= 0 ? ap[top.i] : null, car = fg ? rb : runner || (playCatcher && playCatcher.hasBall ? playCatcher : null);
+  const man = tp && !((type === 'td' || type === 'gain') && car && tp.team !== car.team) ? tp : car || tp, src = man && man.src;   // (a score / gain clip is the carrier's: never the defender he beat)
   const offGood = to ? false : td || fg || gain > 0 || !tp ? true : tp.team === 'off';
   if (SL.on && (td || to || big)) slFlash(td ? 4 : 3);   // (a play the reel rates: the sideline cameras)
   rec.hs = { score: s, type, six: defSix, title: `${head}  -  ${hsClock()}`,
@@ -1120,7 +1121,7 @@ function hsBuild() {
   let lg = null; if (htOn('league')) { try { lg = hsLeague(); } catch (e) { console.warn('halftime league', e); } }
   if (htOn('league') && lgShowOk() && LG_TAPES.size) { const L = []; for (const v of LG_TAPES.values()) L.push(...v); segs.push({ k: 'clips', list: lgOrder(L), lg: true }); }
   if (MATCH.playoff && po && htOn('road')) { let d = null; try { d = pgPath(true); } catch (e) { console.warn('halftime road', e); } if (d) segs.push({ k: 'road', data: d }); }   // (THE ROAD HERE in AROUND THE LEAGUE's place)
-  if (showsShort()) { segs.length = segs.length && segs[0].k === 'clips' ? 1 : 0; return segs; }   // (SHORT: the reel only)
+  if (showsShort()) return segs.filter(s => s.k === 'clips');   // (SHORT: the reel and AROUND THE LEAGUE's banked tapes)
   add('league', 'league', () => lg); add('historic', 'hist', hsHistoric); add('qb', 'qb', hsQB); add('def', 'def', hsDef); add('match', 'match', hsMatch);
   return segs;
 }
@@ -1735,7 +1736,7 @@ function drawHsMatch(s) {
 const PREGAME_FIELD = { men: 16, menTouch: 8, lite: 4, panSpeed: 1, zWide: 1.05, zMid: 1.6, zClose: 1.9, endBlend: 1.4, reveal: 0.35,
   count: 0.6, ring: 0.25, out: 0.25, rise: 20, line: 0.3, rowY: 214, rowStep: 56, colL: 330, colR: 950, tq: 4, worldIn: 0.5, holdMax: 2 };   // (worldIn = s the world fades in over the backdrop once the stands and the field exist; holdMax = s the last card may wait for the loading)   // men = warmup bodies (touch / lite caps); z* = shot sizes x replayZoom; count / ring / out / line = s
 let PFS = null;
-const showsShort = () => SETTINGS.shows === 'SHORT';   // (SHOWS: SHORT = one pregame card on a held wide shot, the halftime reel only, no road / stars / ceremony / walk-off)
+const showsShort = () => SETTINGS.shows === 'SHORT';   // (SHOWS: SHORT = one pregame card on a held wide shot, halftime = the reel and AROUND THE LEAGUE's tapes, no road / stars / ceremony / walk-off)
 const pfRnd = i => { const x = Math.sin(i * 127.1 + 311.7) * 43758.5453; return x - Math.floor(x); };   // (a hash: never the game's random numbers)
 const pfSm = u => u <= 0 ? 0 : u >= 1 ? 1 : u * u * (3 - 2 * u);
 const pfMod = (v, p) => ((v % p) + p) % p;
@@ -2940,7 +2941,8 @@ function annName(p) {   // the man's name for a line: his surname, or "number 24
 function annWho(t, d) {   // { p: the man with the ball / the event's man on offense, d: the defender } for the name slots
   const v = {}, carrier = runner || (playCatcher && playCatcher.hasBall ? playCatcher : null);
   if (t && t.team === 'def' && !t.hasBall) { v.d = annName(t); if (carrier) v.p = annName(carrier); }
-  else { if (t) v.p = annName(t); const o = d || (t && allPlayers().filter(q => q.team !== t.team && q.action !== 'down').sort((a, b) => Math.hypot(a.x - t.x, a.y - t.y) - Math.hypot(b.x - t.x, b.y - t.y))[0]); if (o && o !== t) v.d = annName(o); }
+  else { if (t) v.p = annName(t); const hit = !d && t && lastTkl && lastTkl.team !== t.team && Math.hypot(lastTkl.x - t.x, lastTkl.y - t.y) < ANN.hitYd * YD ? lastTkl : null;   // (the man who just hit him: he may be on the turf, which the nearest-standing pick skips)
+    const o = d || hit || (t && allPlayers().filter(q => q.team !== t.team && q.action !== 'down').sort((a, b) => Math.hypot(a.x - t.x, a.y - t.y) - Math.hypot(b.x - t.x, b.y - t.y))[0]); if (o && o !== t) v.d = annName(o); }
   if (v.p == null) delete v.p; if (v.d == null) delete v.d;
   return v;
 }
@@ -3199,11 +3201,13 @@ function annThrow(P, t) {   // (throwBall: the release)
   else annSay('throw', { pri: 0, who: 'A', odds: 0.45 });
   if (!ANN_S.pl.cross && ((P.act && P.act.cross) || handLat(P) < -THROW_LOOK.cross)) { ANN_S.pl.cross = true; annSayOwn('crossBody', { pri: 1.6, vars: annWho(P) }); }   // (thrown across his body)
 }
+const annQbOk = () => !!ANN_S.pl.thr && !!qb && !!playCatcher && playCatcher !== qb && playCatcher.team === qb.team;   // (the play was a completion his QB threw)
 function annCatch(r) {   // (catchBall, in bounds)
   if (!annGate()) return;
   const v = annWho(r);
   if (ball.tipped) return annSay('tipCatch', { pri: 6, vars: v });
   const st = r && r.catchFx && ANN_CST[r.catchFx.style]; if (st) return annSay(annBig(st, r), { pri: 2.5, vars: v });   // (the catch looks with no callout of their own; a popup's call (pri 3) still wins)
+  if (ANN_S.pl.deep && qb && r !== qb && annRnd() < ANN.qbOdds) return annSay('qbDeep', { pri: 2, who: 'A', vars: annWho(qb) });   // (a deep ball: the throw gets the credit now and then)
   annSay(ANN_S.pl.deep ? 'deepCatch' : 'catch', { pri: ANN_S.pl.deep ? 2 : 0.5, who: 'A', vars: v });
 }
 function annPlayBase(text, next, kind, ko, pen) {   // (annPlayEnd: the base result line, or a crazy play's)
@@ -3224,6 +3228,7 @@ function annPlayBase(text, next, kind, ko, pen) {   // (annPlayEnd: the base res
   else if (!kind && !ko && P.fumOff && g > 0) crazy = 'fumGain';
   else if (!kind && !ko && down === 4 && next > los && next + BALL_TIP >= lineToGain) crazy = 'fourthConv';
   if (crazy) return annSay(crazy, { ...o, pri: 6, vars: { gain: Math.abs(g), yd: tdYd } });
+  if (td && annQbOk() && annRnd() < ANN.qbOdds) return annSay('qbTd', { ...o, pri: 4, vars: annWho(qb) });   // (a TD pass: now and then the thrower gets the call)
   if (td) return annSay('td', { ...o, pri: 4, vars: { yd: tdYd } });
   if (kind === 'fg') return annSay('fgGood', { ...o, pri: 3 });
   if (kind === 'fgmiss') return annSay(blk ? 'blocked' : 'fgMiss', { ...o, pri: 3 });
@@ -3236,6 +3241,7 @@ function annPlayBase(text, next, kind, ko, pen) {   // (annPlayEnd: the base res
   if (/SACKED/.test(T)) return;   // (sackCall said it)
   if (Number.isFinite(next) && next <= 0) return annSay('safety', { ...o, pri: 4 });
   if (/incomplete/i.test(T)) return annSay(annIncKey(T), { ...o, pri: 1 });
+  if (g >= 15 && annQbOk() && annRnd() < ANN.qbOdds) return annSay('qbBig', { ...o, pri: 1.5, vars: annWho(qb) });   // (a big completion: the thrower's call now and then)
   if (next > los && next + BALL_TIP >= lineToGain) return annSay(g >= 15 ? 'bigGain' : 'first', { ...o, pri: 1.5 });
   if (down >= 4) return annSay('downs', { ...o, pri: 3 });
   annSay(g >= 15 ? 'bigGain' : g >= 4 ? 'gain' : g >= 1 ? 'short' : g === 0 ? 'noGain' : 'loss', { ...o, pri: 1 });
@@ -3501,7 +3507,8 @@ function annBubble(c) {
   const tl = 16, h = lines.length * size * 1.3 + 20, BW = w + 28 + tl + 6, BH = h + 6, fill = darkOn() ? '#3a3d45' : RES.bright, seed = 1206 + (c.text.length % 7);
   const b = ctxBake(0, 0, BW, BH, () => { cShape([[tl + 12, BH / 2 - 9], [2, BH / 2 + 2], [tl + 12, BH / 2 + 8]], fill, seed + 41, { w: 2.2 }); cShape(cRound(tl + 3, 3, w + 28, h, 14), fill, seed + 40, { w: 2.2 }); });
   const x0 = tl + 3 + 14, ys = lines.map((_, i) => 3 + 10 + size * 0.65 + i * size * 1.3);
-  const t = ctxBake(0, 0, BW, BH, () => lines.forEach((ln, i) => cText(ln, x0, ys[i], size, darkOn() ? '#ecebe4' : cInk(), { messy: c.big ? 0.6 : 0.3, seed: seed + i, max: w })));
+  // (the text is baked apart from the bubble: it notes the bubble as its background, so the ink fixer never fixes it for the page behind the box, the desk's wood)
+  const t = ctxBake(0, 0, BW, BH, () => { dmBgNote(fill, fill); lines.forEach((ln, i) => cText(ln, x0, ys[i], size, darkOn() ? '#ecebe4' : cInk(), { messy: c.big ? 0.6 : 0.3, seed: seed + i, max: w })); });
   return c.bub = { b, t, lines, ys, x0, size, w, BW, BH };
 }
 // the corner box's drawn height: eased toward y (ANN.slideY 1/s); a box that just popped up (nothing drawn last paint) starts where it belongs
@@ -4578,7 +4585,8 @@ window.addEventListener('keydown', ac, { once: true });
 // phones suspend / "interrupt" the audio context (a call, the screen locking, switching apps) and only a touch wakes it again: sounds were dropped until the next page load.
 // Every touch / key / the page coming back resumes it, so nothing cuts out for good.
 const SND_HIDE_S = 0.15;   // seconds the master gain takes to fade out when the tab is left (and back in when it returns)
-const audioFade = () => { try { if (actx && actx.master) { const g = actx.master.gain, t = actx.currentTime; g.cancelScheduledValues(t); g.setValueAtTime(g.value, t); g.linearRampToValueAtTime(document.hidden ? 0 : SETTINGS.volume * duck, t + SND_HIDE_S); } } catch (e) {} };
+const audioFade = () => { try { if (document.hidden && musicH) { musicH.pause(); musicV = 0; }   // (menu music is a bed straight to the destination, not through master, and its tick stops with the frame loop off the tab: paused here, faded back in by menuMusicTick)
+  if (actx && actx.master) { const g = actx.master.gain, t = actx.currentTime; g.cancelScheduledValues(t); g.setValueAtTime(g.value, t); g.linearRampToValueAtTime(document.hidden ? 0 : SETTINGS.volume * duck, t + SND_HIDE_S); } } catch (e) {} };
 const audioWake = () => { try { if (actx && actx.state !== 'running' && !sndQuietNow() && !hushed) actx.resume().catch(() => {}); } catch (e) {} };
 for (const ev of ['pointerdown', 'touchend', 'keydown']) window.addEventListener(ev, audioWake, { passive: true });
 document.addEventListener('visibilitychange', audioFade);

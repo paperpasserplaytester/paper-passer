@@ -1011,6 +1011,13 @@ function ballOrSpot(p, x, y) {
   const k = Math.min(bd, BALL_MEET.step * YD) / bd;
   return { x: x + dx * k, y: Math.max(Y_MIN + 4, Math.min(Y_MAX - 4, y + dy * k)) };
 }
+// over the shoulder is for overthrows: the ball is going his way and he has to keep running flat out (over OVER_BASKET.flat x his top) to get to
+// where it lands. Anything he can be set for, he turns and faces
+const goingHisWay = p => { const sp = Math.hypot(p.vx || 0, p.vy || 0), fx = ball.tx - ball.fx, fy = ball.ty - ball.fy; return sp > 3 * YD && (fx * p.vx + fy * p.vy) / ((Math.hypot(fx, fy) || 1) * sp) > 0.6; };
+function overRun(p) {
+  if (!goingHisWay(p)) return false;
+  return ((ball.tx - p.x) * p.vx + (ball.ty - p.y) * p.vy) / Math.hypot(p.vx, p.vy) > (1 - ball.p) * ball.T * effTop(p, p.topBase || WR_TOP) * runFade(p) * OVER_BASKET.flat;
+}
 // a route runner's top speed while the defense has hands on him: jammed / hand-fought / stumbling (Infinity = free). One rule for the route code and a
 // steered Career receiver (pcrRrStep's steer top), so the defense's hands slow him the same whoever drives
 function wrCapTop(r, jammed, fighting) {
@@ -1100,10 +1107,11 @@ function updateReceiver(r, dt) {
   if (r === tgt && state === 'flight' && steerDir) {
     r.x += steerDir.x * step; r.y += steerDir.y * step;
   } else if (r === tgt && state === 'flight' && ball.bob && ball.bob.p === r) {
-    // bobbling it: he keeps running the way he was going, slowing as he fights it (never stopping dead under the ball in his own hands)
-    const hs = Math.hypot(r.vx || 0, r.vy || 0), R = BOBBLE.run;
-    r.speed = Math.max(R.keep * ball.bob.v0, Math.min(r.speed, hs) - R.dec * YD * dt);
-    if (hs > 0.2 * YD) { r.x += r.vx / hs * r.speed * dt; r.y += r.vy / hs * r.speed * dt; }
+    // bobbling it: he keeps running the way he was going, easing down as he fights it, and works his hands under the pop
+    const hs = Math.hypot(r.vx || 0, r.vy || 0), R = BOBBLE.run, B = ball.bob;
+    r.speed = Math.max(R.keep * B.v0, Math.min(r.speed, Math.max(hs, B.v0)) - R.dec * YD * dt);
+    const H = bobHand(B, 0), ux = hs > 0.2 * YD ? r.vx / hs : r.face, uy = hs > 0.2 * YD ? r.vy / hs : 0;
+    r.x += (ux * r.speed + (ball.x - H.x) * R.steer) * dt; r.y += (uy * r.speed + (ball.y - H.y) * R.steer) * dt;
     holdFace = true;
   } else if (r === tgt && state === 'loose') {
     // a bobble: he can't stop and turn on a dime, so he often has to lay out for it
@@ -1177,8 +1185,7 @@ function updateReceiver(r, dt) {
   const inReachZ = ball.z <= (r.reachZ || 44 * S) * 1.5 + (r.z || 0);   // (a ball sailing over his head, out of reach: hands come down, not frozen up)
   r.reach = r === tgt && inReachZ && clock >= (r.noReachUntil || 0) && ((state === 'flight' && ball.age > WR_READ && near < 4 * YD) || (state === 'loose' && near < 3 * YD));
   // running under a ball dropping in from behind him: hands up over the shoulder
-  const bdx = ball.tx - ball.fx, bdy = ball.ty - ball.fy, bl = Math.hypot(bdx, bdy) || 1, rs = Math.hypot(r.vx, r.vy) || 1;
-  r.overShoulder = r.reach && state === 'flight' && rs > 3 * YD && (bdx * r.vx + bdy * r.vy) / (bl * rs) > 0.6;
+  const rs = Math.hypot(r.vx, r.vy) || 1;
   // how he looks the ball in (picked once per reach): a ball left behind him -> he turns back for it over
   // the back shoulder; one well off to his side -> both arms out that way; else hands or body
   if (!r.reach) r.catchStyle = null;
@@ -1187,19 +1194,23 @@ function updateReceiver(r, dt) {
     const behind = rs > 2 * YD && (ox * r.vx + oy * r.vy) / rs < -0.6 * YD;
     const across = rs > 1 ? Math.abs(ox * r.vy - oy * r.vx) / rs : Math.abs(oy);
     r.catchSide = Math.sign(oy) || 1;
-    r.catchStyle = r.overShoulder ? (Math.random() < OVER_BASKET.chance ? 'overBasket' : 'over')
-      : state === 'flight' && behind ? 'back'
+    r.catchStyle = state === 'flight' && overRun(r) ? (Math.random() < OVER_BASKET.chance ? 'overBasket' : 'over')
+      : state === 'flight' && (behind || goingHisWay(r)) ? 'back'
       : across > CATCH_LOOK.wide * YD ? 'wide'
       : Math.random() < (ball.bullet ? CATCH_LOOK.bodyBullet : CATCH_LOOK.body) ? 'body' : 'hands';
   }
-  if (r.catchStyle === 'back' && !r.action) { r.face = Math.sign(qb.x - r.x) || r.face; r.overShoulder = false; }   // turned back to the QB
-  if (r.catchStyle === 'overBasket') r.overShoulder = false;   // drawn as its own (low, in-tight) catch
+  r.overShoulder = r.catchStyle === 'over';   // ('overBasket' is drawn as its own low, in-tight catch)
+  if (r.catchStyle === 'back' && !r.action) r.face = Math.sign(qb.x - r.x) || r.face;   // turned back to the QB
 }
 
 // the keys that steer a carrier: a computer-run back on the human's side (a Career teammate) reads only the computer's own presses (HELD.ai, aiRun), never the
 // human's. A key held as he takes the ball (a pitch caught in stride) steers him from that step: the play art is his only while nothing is held. The computer's offense (aiOff) reads keys as they are
 const carKeys = c => aiOff() || !cpuRun(c) ? keys : HELD.ai;
 function carKey(c, k) { return !!carKeys(c)[k]; }
+// a computer-run carrier by a sideline (within near yd) with no free defender ahead of him in his lane (look yd on, wide yd to a side) runs straight upfield
+const SIDE_LANE = { near: 4, look: 6, wide: 3 };
+const sideLaneOpen = c => Math.min(c.y - Y_MIN, Y_MAX - c.y) < SIDE_LANE.near * YD &&
+  ![...dl, ...back7].some(d => !d.action && !d.engaged && d.x > c.x && d.x - c.x < SIDE_LANE.look * YD && Math.abs(d.y - c.y) < SIDE_LANE.wide * YD);
 function updateCarrier(c, top, dt) {
   if (!(ANN_S.pl.race && ANN_S.pl.last)) annRunTick(c);   // (the announcers' live calls: reads only)
   // run play: the back hasn't got it yet; he takes the handoff at the mesh or catches the pitch
@@ -1269,7 +1280,7 @@ function updateCarrier(c, top, dt) {
   }
   if (c.catchTurn) {   // caught turned back to the QB: planted while he pulls it in, then a slow turn to face downfield, and only then the burst
     if (c.ctPid !== runPid) c.catchTurn = 0;
-    else if (catchTuckK(c) < 1) cap = Math.min(cap, CATCH_TURN.plant * YD);
+    else if (catchTuckK(c) < CATCH_TURN.tuck) cap = Math.min(cap, CATCH_TURN.plant * YD);
     else { if (c.catchTurn < 0) { c.catchTurn = clock + CATCH_TURN.turn; c.catchAt = c.catchTurn; } if (clock < c.catchTurn) cap = Math.min(cap, CATCH_TURN.v * YD); else c.catchTurn = 0; }
     if (c.catchTurn) c.speed = Math.min(c.speed, cap);
   }
@@ -1313,6 +1324,7 @@ function updateCarrier(c, top, dt) {
     const a = (lng || c.sprint ? JOYSTICK.angle : JOYSTICK.lateral) * Math.PI / 180;
     d = { x: (lng ? Math.sign(d.x) : 1) * Math.cos(a), y: Math.sign(d.y) * Math.sin(a) };
   }
+  if (cpuRun(c) && sideLaneOpen(c)) d = { x: 1, y: 0 };
   if (cpuB) d = rbFwd(c, d, dt);   // (a computer back: forward or sideways, backward only to slip a free man, never past backMax)
   const want = Math.atan2(d.y, d.x);
   if (c.joyA === undefined) c.joyA = want;
@@ -1912,6 +1924,10 @@ const blockMissed = (b, d) => {
 };
 // run / after-catch blockers: threat = s to reach the runner under which an unblocked man must be blocked before anyone doubles; danger = yd of cost
 // per s he needs to get there (closer to the runner = blocked first), capped at cap s; double = yd of cost for doubling while a threat is free
+// pass pickup (updateLine): a back / in-line TE only takes a rusher he can meet in front of him (at most `behind` yd back of himself, and he never retreats
+// more than that from his spot); aGap / bGap = yd from the ball's spot to the edge of the A and B gaps
+const PICKUP = { behind: 1, aGap: 1.4, bGap: 3 };
+const pickupAhead = (b, r) => r.x >= b.x - PICKUP.behind * YD;
 const BLOCK_PRI = { threat: 2.2, danger: 2.2, cap: 4, double: 25, catchK: 2, unreach: 12, top0: 6.5 };   // top0 = yd/s read for a man off the shared speed scale (down linemen); catchK = x danger after a catch (the nearest man no longer beats the most dangerous); unreach = yd added for a man who can't get to the runner (threat time at the cap)
 const WR_SIDE = { free: 6, cross: 18, lat: 0.6, still: 0.18 };   // run blocks: yd sideways a receiver looks freely; cost (yd) of a man across the back from him; cost per yd sideways past free; yd from his spot he holds still
 // a second-level / perimeter block: the blocker has to be on the ball carrier's side of his man (no blocking in the back). BLOCK_SIDE = the cosine of the widest
@@ -3535,25 +3551,30 @@ function updateLine(dt) {
   for (const te of teBlockers) {
     if (te.action) continue;
     const side = Math.sign(te.y - MID) || 1, cur = te.assign;
-    if (cur && rushers.includes(cur) && !cur.action && !cur.shed) continue;
-    const mine = rushers.filter(r => !r.action && !r.shed && Math.sign(r.y - MID) === side && dist(r, qb) < 9 * YD);
+    if (cur && rushers.includes(cur) && !cur.action && !cur.shed && (pickupAhead(te, cur) || (te.lockedTo === cur && dist(te, cur) <= BLOCK_RANGE * 1.7))) continue;
+    const mine = rushers.filter(r => !r.action && !r.shed && Math.sign(r.y - MID) === side && dist(r, qb) < 9 * YD && pickupAhead(te, r));
     te.assign = mine.filter(r => r.blitz).sort((a, b) => dist(a, te) - dist(b, te))[0] ||
-                mine.filter(r => r.role === 'DE')[0] || ((state === 'drop' || state === 'pocket') ? passHelp(te, rushers) : null);   // (nobody on his side: he helps a losing lineman)
+                mine.filter(r => r.role === 'DE')[0] || ((state === 'drop' || state === 'pocket') ? passHelp(te, rushers.filter(r => pickupAhead(te, r))) : null);   // (nobody on his side: he helps a losing lineman)
   }
 
   if (blockers.includes(rb) && !rb.action) {
-    // stick with the man he's on until that man beats him; otherwise find the most dangerous free rusher
+    // stick with the man he's on until that man beats him (or gets past him); otherwise scan inside out: A gap, B gap, then the edge on his
+    // side (then the far edge), the first to the QB in each. A man already past him is the QB's problem
     const cur = rb.assign;
+    const side = Math.sign(rb.y - MID) || Math.sign(rb.runSide || 0) || 1;
+    const gap = r => { const d = Math.abs(r.y - MID) / YD; return d < PICKUP.aGap ? 0 : d < PICKUP.bGap ? 1 : Math.sign(r.y - MID) === side ? 2 : 3; };
     const pv = rbVis(RB_VISION.pickup) * (abilOn(rb, 'blitzPupil') ? ABIL_FX.blitzPupil : 1) * pcrPerkK(rb, 'rbFilm');   // (Blitz Pupil)   // blocker recognition: spots rushers from farther out, blitzers first
-    const free = rushers.filter(r => !r.action && !r.rbHit && (r.shed || !ols.some(b => b.assign === r))).filter(r => dist(r, qb) < 7 * YD * pv);
+    const free = rushers.filter(r => !r.action && !r.rbHit && (r.shed || !ols.some(b => b.assign === r))).filter(r => dist(r, qb) < 7 * YD * pv && pickupAhead(rb, r));
+    const eta = r => dist(r, qb) / (Math.max(YD, r.rush || r.speed || 0) * (r.blitz ? pv : 1));
     const doubling = !!cur && !cur.shed && ols.some(b => b.assign === cur);   // (already helping a lineman on his man)
-    const keep = cur && rushers.includes(cur) && !cur.action && !(cur.rbHit && cur.shed) && dist(cur, qb) < 8 * YD * pv && !(doubling && free.length);
+    const keep = cur && rushers.includes(cur) && !cur.action && !(cur.rbHit && cur.shed) && dist(cur, qb) < 8 * YD * pv && !(doubling && free.length) &&
+                 (pickupAhead(rb, cur) || (rb.lockedTo === cur && dist(rb, cur) <= BLOCK_RANGE * 1.7));
     if (!keep) {
-      rb.assign = free.sort((a, b) => dist(a, qb) / (a.blitz ? pv : 1) - dist(b, qb) / (b.blitz ? pv : 1))[0] || null;
-      // nobody has gotten past his blocker after a little while: the back doubles the most dangerous rusher (closest to the QB, linemen first)
+      rb.assign = free.sort((a, b) => gap(a) - gap(b) || eta(a) - eta(b))[0] || null;
+      // nobody has gotten past his blocker after a little while: the back doubles a lineman's man in front of him, his side first (then closest to the QB, linemen first)
       if (!rb.assign && state !== 'run' && clock > RB_DOUBLE.after)
-        rb.assign = rushers.filter(r => !r.action && !r.shed && !r.rbHit && ols.some(b => b.assign === r) && dist(r, qb) < RB_DOUBLE.range * YD)
-          .sort((a, b) => dist(a, qb) - (a.blitz ? 0 : RB_DOUBLE.lineBias * YD) - (dist(b, qb) - (b.blitz ? 0 : RB_DOUBLE.lineBias * YD)))[0] || null;
+        rb.assign = rushers.filter(r => !r.action && !r.shed && !r.rbHit && ols.some(b => b.assign === r) && dist(r, qb) < RB_DOUBLE.range * YD && pickupAhead(rb, r))
+          .sort((a, b) => (Math.sign(b.y - MID) === side) - (Math.sign(a.y - MID) === side) || dist(a, qb) - (a.blitz ? 0 : RB_DOUBLE.lineBias * YD) - (dist(b, qb) - (b.blitz ? 0 : RB_DOUBLE.lineBias * YD)))[0] || null;
     }
   }
 
@@ -3861,7 +3882,7 @@ function updateLine(dt) {
       const dx = goal.x - r.x, dy = goal.y - r.y, d = Math.hypot(dx, dy) || 1;
       moveToward(b, r.x + dx / d * BLOCK_RANGE * 0.9, r.y + dy / d * BLOCK_RANGE * 0.9, OL_SPEED * dt);
     } else if (b === rb) {
-      if (r) moveToward(b, r.x + (qb.x - r.x) * 0.25, r.y + (qb.y - r.y) * 0.25, Math.max(OL_SPEED, 7 * YD) * dt);   // (he steps up into the rusher, between him and the QB: a back's feet, not a lineman's)
+      if (r) moveToward(b, Math.max(r.x + (qb.x - r.x) * 0.25, rb.home.x - PICKUP.behind * YD), r.y + (qb.y - r.y) * 0.25, Math.max(OL_SPEED, 7 * YD) * dt);   // (he steps up into the rusher, between him and the QB: a back's feet, not a lineman's, and never a backpedal)
       else {
         // set up beside the pocket and scan; drift a little with the QB rather than shadowing him
         const sx = los - 4 * YD, sy = rb.home.y;
@@ -5849,7 +5870,8 @@ function pursueMove(d, c, dt) {
   const headOn = aheadDot > 0.35;   // squared up in front of him: only then is a big hit on (never while still catching up)
   // trailing the runner and not gaining: throw himself at the ankles before he's gone
   const trailing = !notBehind && !d.action && dist(d, c) <= SHOESTRING.dive * SHOESTRING.start && spd <= cs * 1.05;   // (only when the lunge can actually reach: no dives from way out of range)
-  if (!safe && (dist(d, c) <= LUNGE_RANGE || trailing)) {
+  const reach = CAMPR && campLive() && CAMPR.id === 'hurdle' ? CAMP.hurdleLunge * YD : LUNGE_RANGE;   // (the camp's hurdle rep: he flails for the runner from farther out)
+  if (!safe && (dist(d, c) <= reach || trailing)) {
     // squared up at full speed (not chasing from behind): sometimes he lays the big hit
     d.hitStick = !d.sucker && spd > 0.7 * d.top && headOn && Math.random() < (d.role === 'LB' ? 0.52 : HIT_STICK) * rm(d, 'str', 'bigHit') * rm(d, 'tck', 'bigHit') / rm(c, 'str', 'powerResist') * diffFor(d).hit + 0.3 * (d.mom || 0);   // a head of steam makes the big hit likelier
     if (d.hitStick && CAMPR && campLive() && (CAMPR.id === 'truck' || CAMPR.id === 'stiff')) d.hitStick = false;   // (a camp's truck / stiff arm rep: a plain tackle try, so the move can win)

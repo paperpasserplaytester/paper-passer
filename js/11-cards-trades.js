@@ -2557,7 +2557,7 @@ function staffClick(pt) {
   if (NG) { ngClick(pt); return; }   // (the NEGOTIATE popup takes every click)
   if (staffView.team && (staffView.team === MATCH.you || !foOn() || !STAFF[staffView.team])) staffView.team = null;
   if (staffView.team) { foClick(pt); return; }
-  if (staffView.sel == null && !redUI.on && ygOn() && inBtn(pt, YGOALS_BTN)) { ygShow(); return; }
+  if (staffView.sel == null && !redUI.on && ygOn() && inBtn(pt, YGOALS_BTN)) { ygShow(undefined, 0); return; }
   if (staffView.sel == null && foOn() && !redUI.on && inBtn(pt, FO_TITLE_BTN)) { teamPick = 'front'; pickConf = NFL[MATCH.you].conf.slice(0, 3); return; }   // (the title: look at any team's front office)
   staffNameOn = false;
   if (staffView.sel == null && !redUI.on && conFoClick(pt)) return;   // (the drawer's tabs, EXTEND stickers, MY CONTRACT / PLAYER DEALS)
@@ -3012,9 +3012,9 @@ function ygUpdate() {   // progress from the stored totals; a goal past its targ
   }
   return Y;
 }
-function ygShow(title = 'YEARLY GOALS') {
+function ygShow(title = 'YEARLY GOALS', unc) {   // (unc 0 = just appears, no uncrumple: the YEARLY GOALS button)
   const Y = ygUpdate(); if (!Y) return;
-  offPopShow({ title, goals: Y, lines: [], note: 'Season totals, live and simmed. Finish one: ¤ and bank XP.' });
+  offPopShow({ title, unc, goals: Y, lines: [], note: 'Season totals, live and simmed. Finish one: ¤ and bank XP.' });
 }
 function ygSeasonEnd() {   // awards day, once a season (after the Paper Bowl, playoffs or not)
   const Y = ygOn() && career.ygoals && career.ygoals.yr === LEAGUE.year ? career.ygoals : null;
@@ -3023,11 +3023,11 @@ function ygSeasonEnd() {   // awards day, once a season (after the Paper Bowl, p
   const n = Y.list.filter(q => q.done).length;
   ygShow(`YEARLY GOALS: ${n} / ${Y.list.length}`);
 }
-function goalsShow(title, hide = false) {
+function goalsShow(title, hide = false, unc) {   // (unc 0 = just appears, no uncrumple: the GOALS button)
   const g = goalsEnsure();
   if (!g) return;
   const t = Math.max(0, Math.min(1, (hcStars(meK()) - 0.5) / 4.5));
-  offPopShow({ title, hide, goals: g, lines: [], note: `Finish a goal: ¤, coach XP and x${(GOAL.boost + (GOAL.boostMax - GOAL.boost) * t).toFixed(2)} XP on your players.` });
+  offPopShow({ title, hide, unc, goals: g, lines: [], note: `Finish a goal: ¤, coach XP and x${(GOAL.boost + (GOAL.boostMax - GOAL.boost) * t).toFixed(2)} XP on your players.` });
 }
 // coach XP and levels
 const coachNeed = (role, stars) => role === 'hc' ? COACH.hcBase + COACH.hcPer * stars : COACH.coBase + COACH.coPer * stars;
@@ -5897,7 +5897,6 @@ function drawMatchupF() {
   uiTitle(title, W / 2, 46, 50);
   if (rivalGame()) { ctx.fillStyle = '#e01b1b'; ctx.font = 'bold 20px monospace'; ctx.fillText('RIVAL GAME: WIN = 2X CREDITS, LOSS = 0', W / 2, 84); }
   roles.forEach((role, side) => { const [m, s] = NFL[MATCH[role]].home; [m, '#fff', s].forEach((c, i) => drawStar(W / 2 + (side ? tw + 40 + i * 36 : -tw - 112 + i * 36), 44, 15, c)); });
-  if (postOn()) postBlurb().forEach((l, i) => { ctx.fillStyle = i === 0 && /OLD FRIEND|SAGA/.test(l) ? '#b3261e' : RES.dim; ctx.font = `bold 15px ${PF}`; ctx.textAlign = 'center'; ctx.textBaseline = 'middle'; ctx.fillText(l, W / 2, 110 + i * 20, 700); });   // (newspaper serif like the Post, not the handwriting stack)
   // helmets, VS, labels
   roles.forEach((role, side) => mtDrawHelmet(side, role, favRole == null ? 0 : role === favRole ? 1 : -1, now, el));
   ctx.fillStyle = RES.line; ctx.textAlign = 'center'; ctx.textBaseline = 'middle'; ctx.font = 'bold 34px monospace';
@@ -5954,12 +5953,6 @@ function drawMatchupF() {
     if (land > 0.2) { const [head, lines] = mtScout(role, strength[role][0], strength[role][1]); mtSticky(side ? W - 216 : 16, 190, side, Math.min(1, (land - 0.2) / 0.3), head, lines); }
     mtMascot(side, role, now);
   });
-  // last meeting
-  let last = null;
-  if (season) for (const wk of season.sched) for (const g of wk) if (g.hs != null && ((g.h === MATCH.you && g.a === MATCH.opp) || (g.a === MATCH.you && g.h === MATCH.opp))) last = g;
-  ctx.fillStyle = RES.dim; ctx.textAlign = 'center'; ctx.textBaseline = 'middle'; ctx.font = '16px "Segoe Print","Comic Sans MS",cursive';
-  if (last) { const w = last.hs >= last.as ? [last.h, last.hs, last.a, last.as] : [last.a, last.as, last.h, last.hs]; ctx.fillText(`Last time: ${w[0]} ${w[1]}, ${w[2]} ${w[3]}`, W / 2, 548); }
-  else ctx.fillText('First meeting this season', W / 2, 548);
   ctx.restore();
   // weather in the scene
   if (SETTINGS.weather !== false) { const f = wxForecast(); if (f.roof !== 'dome') mtWeather(f.code, now); }

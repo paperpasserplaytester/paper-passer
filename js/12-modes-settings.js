@@ -716,7 +716,7 @@ const ooPl = c => c.kind === 'ol' ? { qb, off: ols[0], def: dl[0] } : ({ qb, off
   def: c.kind === 'wr' ? cbT : c.kind === 'slot' ? sT : lbM });   // (ol = practice PASS RUSH DUEL: the left tackle against the end over him)
 const OO_ALIGN_YD = 3;   // a 1v1's cover man further across than this from his man is re-spotted across from him (the top corner is only across from a receiver on his side)
 const OO_GAUNT = [[5, -4], [9, 3], [11, -2], [15, 3]], OO_RB_MAN = 4;   // the GAUNTLET's pack spots, filled in order (PRAC_DRILL.gaunMen counts the deep safety too) [yards along past the line, yd across from the middle]; ROUTE 1V1: the linebacker's yards past the line
-const OO_BACK_HOME = { run: 1, rbAlone: 1, rbAir: 1 };   // practice casts built around the back in the backfield: he never splits out, no empty set (the roll in assignRoutes, liveFormPick)
+const OO_BACK_HOME = { run: 1, rbAlone: 1, rbAir: 1, rbSlot: 1 };   // practice casts built around the back in the backfield: he never splits out, no empty set (the roll in assignRoutes, liveFormPick)
 const ooBackHome = () => !!(oo && (OO_BACK_HOME[oo.mode] || (pdrDrill() && pdrDrill().play))) || ftBackHome();   // (+ the field tutorial's run lesson: its back is in the backfield to be handed the ball)
 function ooSetup() {
   if (!(exhibition && (exhibition.test || exhibition.ov || exhibition.prac || exhibition.pcrCol))) { oo = null; return; }   // (pcrCol: a Career key drive's quiet field, pcrTutQuiet)
@@ -769,6 +769,8 @@ function ooSetup() {
     else oo.bench.push(...dl, ...back7);
   }
   else if (m === 'rbAlone') { oo.bench.push(...dl, ...back7, ...recs); oo.man = rb; }   // (a Career back's first lessons: his QB and his line, no defense: a team rep, never him alone)
+  else if (m === 'rbSlot') {   // (a Career back lined up in the slot for the catching reps: his QB and him, no defense; the center snaps)
+    oo.bench.push(...dl, ...back7, ...ols, ...recs); oo.man = rb; rb.protect = false; rb.passBlock = false; rb.split = true; rb.x = los - YD; rb.y = MID - OO_SLOT * YD; rb.home = { x: rb.x, y: rb.y }; }
   else if (m === 'rbAir') {   // (a Career back's ROUTES ON AIR: his QB, his line and him on a back's route)
     oo.bench.push(...dl, ...back7, ...recs); rb.protect = false; rb.passBlock = false; oo.man = rb;   // (his QB, his line and him: no defense)
     setPath(rb, RB_ROUTES[Math.floor(Math.random() * RB_ROUTES.length)], rb.y < MID ? -1 : 1); }
@@ -790,12 +792,13 @@ function ooSetup() {
 }
 // a Career PRACTICE rep (oo.quiet): the center stays over the ball (he snaps it, then sets), the rep's own route (oo.route) and a pressed corner shaded to
 // a set side (oo.press: +1 inside / -1 outside)
+const OO_SLOT = 11;   // yd off the middle: a slot receiver's spot
 const OO_TK = { yd: 10, r: 3 }, OO_PRESS = { yd: 1.2, shade: 0.8 };   // pairTk's tackler: yd deep in the receiver's lane, his zone's radius (yd); press: yd off his man, yd of shade
 function ooQuiet(D) {
   const c = ols[2]; let i; while ((i = oo.bench.indexOf(c)) >= 0) oo.bench.splice(i, 1);
   oo.snapOnly = oo.mode === 'qbRush' ? c : null;   // (a free-rusher rep: the center snaps, then stays out of it)
   const r = oo.man || (oo.who && oo.who()) || (D && D.man);
-  if (oo.route && r) { const rt = ROUTES[oo.route] || TUT_ROUTES[oo.route] || RB_ROUTES.find(x => x.name === oo.route); if (rt) { setPath(r, rt, r.y < MID ? 1 : -1); if (r === rb) { rb.split = false; rb.protect = false; rb.passBlock = false; } else r.teBlock = false; } }
+  if (oo.route && r) { const rt = ROUTES[oo.route] || TUT_ROUTES[oo.route] || RB_ROUTES.find(x => x.name === oo.route); if (rt) { setPath(r, rt, r.y < MID ? 1 : -1); if (r === rb) { rb.split = oo.mode === 'rbSlot'; rb.protect = false; rb.passBlock = false; } else r.teBlock = false; } }
   if ((oo.press || oo.hip) && D && D.man) { const m = D.man; D.x = m.x + OO_PRESS.yd * YL; D.y = m.y + (oo.press || 1) * (Math.sign(MID - m.y) || 1) * OO_PRESS.shade * YD; }   // (a push-off rep: pressed inside, so he can ride the hip from the snap)
 }
 function ooPark() {
@@ -839,7 +842,7 @@ function ooClick(p) {
 // the moves that need it, a defender laid at his feet for a `down` move, the nearest teammates brought in as his cast). Speed applies after the whistle only.
 let celT = null;
 const CELT = { x: 10, y: 96, w: 250, rows: 10, rowH: 22, zooms: [1, 1.4, 1.8], speeds: [1, 0.5, 0.25], back: 18, loopGap: 0.5 };   // back: yd behind the line PLAY NOW stages it / s between loops
-const CELT_TAGS = ['ALL', 'SOLO', 'DUO', 'GROUP', 'DUNK', 'DANCE', 'TAUNT', 'FIRST DOWN', 'HANDSHAKE', 'REACTION', 'DEFENSE'];
+const CELT_TAGS = ['ALL', 'SOLO', 'DUO', 'GROUP', 'DUNK', 'DANCE', 'TAUNT', 'FIRST DOWN', 'REACTION', 'DEFENSE'];
 // EVENT: TEST plays the move picked in the list; any other event plays that event's own pool (its pick by the hero's build, needs and hype), with a defender as the hero for the defense's events
 const CELT_EVS = ['test', 'pick', 'pbu', 'sack', 'tfl', 'hit', 'stop', 'block', 'fumForce', 'fumRec', 'safety'];
 const CELT_B = (() => {
@@ -869,8 +872,8 @@ const celTSpeed = () => celT && state === 'done' && !(rec && rec.replaying) ? CE
 const celTSync = () => { CELEB.force = celT.force ? celT.id : null; CELEB.forceHype = celT.force ? celT.hy : null; CELEB.forceView = CELT_VIEWS[celT.view || 0]; };
 function celTIs(id, f) {
   const m = CELEB_MOVES[id], tg = [].concat(m.tag), n = celebCastN(m).pop(), rx = tg.includes('R');
-  return f === 'ALL' || (f === 'SOLO' && n === 1 && !rx) || (f === 'DUO' && n === 2) || (f === 'GROUP' && n > 2) || (f === 'DUNK' && m.needs === 'post') || (f === 'DANCE' && tg.includes('dance')) ||
-    (f === 'TAUNT' && tg.includes('taunt')) || (f === 'FIRST DOWN' && id in CELEB_EVENTS.first.moves) || (f === 'HANDSHAKE' && tg.includes('shake')) || (f === 'REACTION' && rx) ||
+  return f === 'ALL' || (f === 'SOLO' && n === 1 && !rx) || (f === 'DUO' && n === 2) || (f === 'GROUP' && (n > 2 || tg.includes('shake'))) || (f === 'DUNK' && m.needs === 'post') || (f === 'DANCE' && tg.includes('dance')) ||
+    (f === 'TAUNT' && tg.includes('taunt')) || (f === 'FIRST DOWN' && id in CELEB_EVENTS.first.moves) || (f === 'REACTION' && rx) ||
     (f === 'DEFENSE' && (/^d[fg][A-Z]/.test(id) || CELT_EVS.slice(1).some(e => id in CELEB_EVENTS[e].moves)));
 }
 const celTList = () => Object.keys(CELEB_MOVES).filter(id => celTIs(id, CELT_TAGS[celT.tag]));
@@ -1200,7 +1203,7 @@ const MT_OPP_R = 110;   // (half the tap box round the opponent's helmet on the 
 function matchupClick(p) {
   const ex = results.screen === 'exhibition';
   if (ex && onlLobbyActive()) return onlLobbyClick(p);
-  if (!ex && season && unlOn('goalsW') && inBtn(p, GOALS_BTN) && goalsEnsure()) { goalsShow('WEEKLY GOALS'); return true; }
+  if (!ex && season && unlOn('goalsW') && inBtn(p, GOALS_BTN) && goalsEnsure()) { goalsShow('WEEKLY GOALS', false, 0); return true; }
   if (!ex && !simLocked() && inBtn(p, SIM_GAME_BTN)) { simMenu = !simMenu; return true; }
   if (!ex && simMenu && !ftSimLock() && inBtn(p, SIM_ALL_BTN)) { simMenu = false; simMode = 'none'; gameDiscard(); startSimGame(); return true; }
   if (!ex && simMenu && !ftSimLock() && (inBtn(p, SIM_O_BTN) || inBtn(p, SIM_D_BTN))) { simMenu = false; gameDiscard(); simMode = inBtn(p, SIM_O_BTN) ? 'offense' : 'defense'; reset(); return true; }   // (PLAY, with one side simulated)
@@ -2872,7 +2875,7 @@ const PRAC_DRILLS = [
     score: r => PCB_RUN && PCB_RUN.first ? 1 : !r.caught ? 0 : r.kind === 'td' ? 1 : Math.min(1, PRAC_DRILL.catchK + Math.max(0, r.yac) / PRAC_DRILL.yacYd), ok: 'CLEAN BREAK', fix: 'Sell it, then cut hard.' },
   { id: 'gauntlet', unit: 'off', name: 'GAUNTLET', reps: 3, tip: 'Make them miss. Reach the yellow.', keep: ['rb'], pack: true, contact: true, play: 'run',
     cast: () => ({ kind: 'rb', qb: pdBest('QB'), off: pdBest('RB'), def: pdBest('LB') }), hero: c => c.off,
-    setup: first => { if (first) startTest('oo-run'); pdrSpot(25, 1, PRAC_DRILL.gaunYd); reset(); }, run: true, ok: 'FIRST DOWN', fix: 'Get to the yellow line.',   // (run: no sack clock)
+    setup: first => { if (first) startTest('oo-run'); pdrSpot(25, 1, PRAC_DRILL.gaunYd); reset(); }, tick: () => { const c = state === 'run' ? pdrCarrier() : null; if (c && c.x >= lineToGain) pracDrillRep('First down', c.x, '', {}); }, run: true, ok: 'FIRST DOWN', fix: 'Get to the yellow line.',   // (run: no sack clock)
     score: r => r.kind === 'td' ? 1 : /INTERCEPT|incomplete|FUMBLE/i.test(r.text) ? 0 : r.yds >= PRAC_DRILL.gaunYd ? 1 : Math.max(0, r.yds) / PRAC_DRILL.gaunYd * (1 - PRAC_DRILL.brokeK) + (r.broke ? PRAC_DRILL.brokeK : 0) },
   { id: 'rings', unit: 'off', name: 'TARGET RINGS', reps: 4, tip: 'Drop it in the chalk ring.', rings: true,
     cast: () => ({ kind: 'wr', qb: pdBest('QB'), off: pdBest('WR'), def: pdBest('CB') }), hero: c => c.qb,
@@ -2930,7 +2933,7 @@ const PRAC_DRILLS = [
   { id: 'rb9out', unit: 'car', name: 'OUTSIDE RUN 9-ON-7', play: 'run', runType: 'outside', reps: 3, tip: 'Get to the edge.', cast: () => ({ kind: 'rb', qb: pdBest('QB'), off: pdBest('RB'), def: pdBest('LB') }), hero: c => c.off,
     setup: first => { pdrOO(first, 'rb9'); }, run: true, score: r => r.kind === 'td' ? 1 : /FUMBLE/i.test(r.text) ? 0 : Math.min(1, Math.max(0, r.yds) / PRAC_DRILL.runYd), ok: 'TURNED THE CORNER', fix: 'Follow your blocks outside.' },
   { id: 'rbroute1', unit: 'car', name: 'ROUTE 1V1', play: 'pass', reps: 3, tip: 'Beat the linebacker. Catch it.', keep: ['rb'], contact: true, toMe: true,   /* (toMe: the computer QB never runs, it always comes to the back: 06 aiOffense) */ cast: () => ({ kind: 'rb', qb: pdBest('QB'), off: pdBest('RB'), def: pdBest('LB') }), hero: c => c.off,
-    setup: first => pdrOO(first, 'rbMan'), score: r => !r.caught ? 0 : r.kind === 'td' ? 1 : Math.min(1, PRAC_DRILL.catchK + Math.max(0, r.yac) / PRAC_DRILL.yacYd), ok: 'GOT OPEN', fix: 'Cut sharp. Look it in.' },
+    setup: first => { pdrOO(first, 'rbMan'); if (oo) oo.hold = true; }, score: r => !r.caught ? 0 : r.kind === 'td' ? 1 : Math.min(1, PRAC_DRILL.catchK + Math.max(0, r.yac) / PRAC_DRILL.yacYd), ok: 'GOT OPEN', fix: 'Cut sharp. Look it in.' },
   { id: 'rbblitzT', unit: 'car', name: 'BLITZ PERIOD', play: 'pass', reps: 3, tip: 'Find the blitzer. Stop him.', cast: () => ({ kind: 'rb', qb: pdBest('QB'), off: pdBest('RB'), def: pdBest('LB') }), hero: c => c.off,
     setup: first => { pdrOO(first, 'full'); rb.route = null; rb.path = []; rb.protect = true; rb.passBlock = true; if (Math.random() < PRAC_DRILL.rbDbBlitz) { const d = Math.random() < 0.5 ? sT : cbB; if (d) d.blitz = true; } }, score: r => /SACK/i.test(r.text) ? 0 : r.caught ? 1 : 0.6, ok: 'CLEAN POCKET', fix: 'Eyes inside out. Take the blitzer.' },   // (some reps a safety or corner comes too)
   { id: 'rbscreen', unit: 'car', name: 'SCREEN PERIOD', play: 'pass', reps: 3, tip: 'Let them come. Catch and go.', cast: () => ({ kind: 'rb', qb: pdBest('QB'), off: pdBest('RB'), def: pdBest('LB') }), hero: c => c.off,
@@ -3062,7 +3065,7 @@ function pracDrillRep(text, next, kind, o) {   // from endPlay (the step): the r
     ret: rb && rb.retFromPid === runPid && rb.retFrom != null && Number.isFinite(end) ? (end - rb.retFrom) / YL : null, cy: car ? car.y : NaN };
   if (o) Object.assign(r, o);
   if (d.drive && !r.cap && d.drive(r)) return;   // (a drive drill: this play didn't end the drive, the game plays on)
-  let s = 0; if (!r.cap) try { s = +d.score(r) || 0; } catch (e) { s = 0; }   // (cap = the rep ran out of time: 0)
+  let s = 0; if (!r.cap || P.camp) try { s = +d.score(r) || 0; } catch (e) { s = 0; }   // (cap = the rep ran out of time: 0; a camp rep still answers to campScore, so a miss repeats and the third try counts)
   (P.sc[P.di] || (P.sc[P.di] = [])).push(Math.max(0, Math.min(1, s)));
   const F = PRAC_DRILL.fb, good = s >= F.good, sp = car || ball, say = good ? d.ok : d.fix;   // (the rep's feedback at the spot: drawn by pracDrillFb, looks only)
   P.streak = good ? (P.streak || 0) + 1 : 0;
@@ -4107,13 +4110,24 @@ const TOUR_STEPS = {
     { scr: 'pcrnew', keep: TOUR_KEEP_PCRBUILD, rect: () => pcrNewPg(2) ? [{ x: 550, y: 130, w: 680, h: 300 }] : [], use: () => true, text: 'Your style and ceiling.' },
     { scr: 'pcrnew', keep: TOUR_KEEP_PCRBUILD, rect: () => pcrNewPg(2) ? [PCR_NEW_NEXT] : [], text: 'Then go get drafted.' },
   ],
-  pcrHome: [   // CAREER: the career home
-    { scr: 'pcrhome', rect: () => [{ x: 690, y: 172, w: 545, h: 60 }], text: 'Win the job. Earn trust.', more: 'Beat the man ahead of you on the depth chart. Coach trust unlocks more freedom on the field.' },
-    { scr: 'pcrhome', rect: () => [PCR.homeUi.slot(0), PCR.homeUi.slot(1), PCR.homeUi.slot(2)], text: 'Three slots. Play them or sim.', more: 'DRILL and REPS are live sessions, SIM takes the lowest grade. REPS builds chemistry with your partner. FILM quizzes you on the next opponent: get two right for a game-day tip. REST heals condition or an injury, or take a quiet day that costs no trust.' },
-    { scr: 'pcrhome', rect: () => [PCR.homeUi.links(3)], text: 'Your player, your deal.', more: 'XP comes from games, goals and practice and buys attributes, perks and STAR FACTORS. Credits are your pay and buy gear and celebrations. Your contract lives here too.' },
-    { scr: 'pcrhome', rect: () => [pcrHatchU().h], text: 'Credits buy help here.', more: 'Trainers, film, a better agent, gifts for teammates and things that are yours for good. What you buy waits in your locker until it is used up.' },
-    { scr: 'pcrhome', rect: () => [PCR.homeUi.links(2)], text: 'Want out? Front office.', more: 'TEAM opens the FRONT OFFICE, where you can request a player or demand a trade. Leverage from your stars, your spot and your contract decides it. Going public or holding out pushes harder but costs you.' },
-    { scr: 'pcrhome', rect: () => [MENU_NEXT], text: 'The coach calls the plays.', more: 'On game day a card shows the call before every snap. Play your part and the computer does the rest.' },
+  pcrHomeA: [   // CAREER: his first home (stage 0): the team, the stars, the attributes, then play
+    { scr: 'pcrhome', rect: () => [{ x: 330, y: 22, w: 620, h: 44 }], text: 'Your new team.' },
+    { scr: 'pcrhome', rect: () => [{ x: 220, y: 214, w: 170, h: 32 }], text: 'Stars: how good you are.' },
+    { scr: 'pcrhome', rect: () => [{ x: 56, y: 280, w: 570, h: 200 }], text: 'Your skills. Playing grows them.' },
+    { scr: 'pcrhome', rect: () => [MENU_NEXT], text: 'Now go play.' },
+  ],
+  pcrHomeB: [   // CAREER: stage 1, the week after: the home's right panel
+    { scr: 'pcrhome', rect: () => [{ x: 690, y: 170, w: 545, h: 32 }], text: 'Starter or backup? Win it.', more: 'Fill the bar and you pass the man ahead of you on the depth chart.' },
+    { scr: 'pcrhome', rect: () => [{ x: 690, y: 202, w: 545, h: 32 }], text: 'Coach trust buys freedom.', more: 'Every tick is a milestone. Reach it and the coach gives you more on the field.' },
+    { scr: 'pcrhome', rect: () => [{ x: 690, y: 330, w: 545, h: 34 }], text: 'Your partner trusts you too.', off: () => !pcrPtLive(), more: 'A receiver: how much your QB trusts you. A QB: how much your top receiver does.' },
+    { scr: 'pcrhome', rect: () => [PCR.homeUi.slot(0), PCR.homeUi.slot(1), PCR.homeUi.slot(2)], text: 'This week: practice three times.', more: 'DRILL and REPS are live sessions, SIM takes the lowest grade. FILM quizzes you on the next opponent. REST heals.' },
+    { scr: 'pcrhome', rect: () => [pcrHatchU().h], text: 'Spend credits in here.', off: () => !pcrHatchOpen(), more: 'Trainers, film, a better agent, gifts for teammates and things that are yours for good.' },
+  ],
+  pcrHome: [   // CAREER: stage 2: the main menu buttons
+    { scr: 'pcrhome', rect: () => [PCR.homeUi.links(3)], text: 'Your player lives here.', more: 'XP comes from games, goals and practice and buys attributes, perks and STAR FACTORS. Credits are your pay and buy gear and celebrations.' },
+    { scr: 'pcrhome', rect: () => [PCR.homeUi.links(2)], text: 'Want out? Front office.', more: 'TEAM opens the FRONT OFFICE, where you can request a player or demand a trade.' },
+    { scr: 'pcrhome', rect: () => [PCR.homeUi.links(0), PCR.homeUi.links(1)], text: 'League and stats.' },
+    { scr: 'pcrhome', rect: () => [MENU_NEXT], text: 'Coach calls. You play.', more: 'On game day a card shows the call before every snap. Play your part and the computer does the rest.' },
   ],
   pcrBat: [   // CAREER: the position battle card's ?
     { scr: 'pcrhome', rect: () => [pcrBatRowR(0), pcrBatRowR(1), pcrBatRowR(2)], text: 'Win two drills, win the job.', more: 'Three drills, best of three. Your score against his, a tie goes to the starter. A star marks the drill he is best at. Lose as the starter and he takes your spot.' },
@@ -4141,7 +4155,7 @@ const TOUR_STEPS = {
   ],
   pcrUpg: [   // CAREER: the PLAYER screen (first visit, and its ?)
     { scr: 'pcrupg', rect: () => [PCRU.tabs(0)], text: 'XP comes from playing well.', more: 'Stats, wins, goals and practice fill the XP bar on your home card. It is the same XP every franchise player earns.' },
-    { scr: 'pcrupg', rect: () => [PCRU.xpBadge], text: 'Full bar. One upgrade.', more: 'Each full bar banks one upgrade. Upgrades buy attributes, perk ranks and a STAR FACTOR.' },
+    { scr: 'pcrupg', enter: () => { PCRU.tab = 0; }, rect: () => [{ x: 746, y: 308, w: 486, h: 40 }], text: 'Full bar. One upgrade.', more: 'Each full bar banks one upgrade. Upgrades buy attributes, perk ranks and a STAR FACTOR.' },
     { scr: 'pcrupg', enter: () => { PCRU.tab = 0; }, rect: () => [PCRU.plus(0), PCRU.plus(1), PCRU.plus(2), PCRU.plus(3), PCRU.plus(4)], text: 'Spend it here.', more: 'Press a green + to raise that attribute. The gold line is your ceiling.' },
     { scr: 'pcrupg', rect: () => [HOME_COIN], text: 'Credits are your paycheck.', more: 'Every game pays credits, and goals and incentives add more. Credits never buy attributes.' },
     { scr: 'pcrupg', rect: () => [PCRU.tabs(1)], text: 'Credits buy the look.', more: 'Gloves, tape, sleeves, cleats and more. Buy an item once and switch to it for free.' },
@@ -7565,7 +7579,8 @@ function drawCoachEd() {
   if (!pic) {
     resPanel(60, 110, 400, 500, [['PREVIEW', null]], RES.bright);
     drawAvatar(pf, 260, 300, 150, { shirt: '#2a62b0' });
-    ctx.fillStyle = RES.line; uiTitle([career.first, career.last].filter(Boolean).join(' ') || 'Coach', 260, 490, 30);
+    ctx.textAlign = 'center'; ctx.textBaseline = 'middle';   // (drawAvatar leaves its own alignment: left would push the name off the panel)
+    ctx.fillStyle = RES.line; uiTitle([career.first, career.last].filter(Boolean).join(' ') || 'Coach', 260, 490, 30, undefined, { w: 380 });
     ctx.fillStyle = RES.dim; uiText(coachRoleName(), 260, 526, 380, 32, 20, 1);
   }
   resPanel(500, 110, 740, 500, [], RES.bright);
