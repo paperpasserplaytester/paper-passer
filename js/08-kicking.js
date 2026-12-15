@@ -5274,7 +5274,6 @@ function draw() {
     if (ballSorts && !ballDrawn && p.y + FOOT > ball.y + 4 * S) { drawBall(); ballDrawn = true; }
     if (p === holder && !ballDrawn && ball.y < p.y - BALL_BEHIND) { drawBall(); ballDrawn = true; }   // (a ball on his far side, coming over his shoulder into his hands: under him, by the same depth rule as a loose one)
     drawPlayer(p);
-    if (p === holder && !ballDrawn && ball.z < 20 * S) { drawBall(); ballDrawn = true; }
     } catch (e) { while (ctxDepth > dd) ctx.restore(); ctx.globalAlpha = 1; drawFail(e); }
   }
   plLod = false; plGame = false; REF_HAS.relay = false;

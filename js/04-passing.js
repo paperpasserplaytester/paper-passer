@@ -85,14 +85,14 @@ function throwTarget() {
 
 const PASS_ARC = { time: 1.18 };   // every pass hangs x as long as its straight-line flight at its ball speed
 // the delivery's one path, for the drawn hand and the game ball alike. k = the share of the delivery gone. Up to THROW_ARM.load: the load, from the chest hold
-// (QB_HOLD) round to the cocked spot by his ear; then the drive, over the top to the release spot (THROW_HAND). Body frame [f, y, s], a scratch: read it at once
+// where the hand was when the delivery began (h0 = [f, y, s], the drawn hold; QB_HOLD without one) round to the cocked spot by his ear; then the drive, over the top to the release spot (THROW_HAND). Body frame [f, y, s], a scratch: read it at once
 const THROW_B = [0, 0, 0];
 const thrBend = (a, b, c, u) => (1 - u) * (1 - u) * a + 2 * u * (1 - u) * b + u * u * c;
-function throwSpot(k) {
+function throwSpot(k, h0) {
   const A = THROW_ARM, C = A.cock, H = QB_HOLD, R = THROW_HAND;
   if (k < A.load) {
     const u = smooth01(k / A.load);
-    THROW_B[0] = thrBend(H.f, A.via[0], C[0], u); THROW_B[1] = thrBend(H.y, A.via[1], C[1], u); THROW_B[2] = thrBend(H.s, A.via[2], C[2], u);
+    THROW_B[0] = thrBend(h0 ? h0[0] : H.f, A.via[0], C[0], u); THROW_B[1] = thrBend(h0 ? h0[1] : H.y, A.via[1], C[1], u); THROW_B[2] = thrBend(h0 ? h0[2] : H.s, A.via[2], C[2], u);
   } else {
     const u = Math.pow(Math.min(1, (k - A.load) / (1 - A.load)), A.whip);
     THROW_B[0] = thrBend(C[0], A.top[0], R.f, u); THROW_B[1] = thrBend(C[1], A.top[1], R.y, u); THROW_B[2] = thrBend(C[2], A.top[2], R.s, u);
@@ -101,8 +101,10 @@ function throwSpot(k) {
 }
 // that spot in the world (x, y, z: a scratch, read it at once): drawn where the hand is drawn. A taller QB lets it go higher (BODY.release per height step)
 const THROW_AT = { x: 0, y: 0, z: 0 };
+// the side he throws to: latched in the step when the delivery starts (act.face) and kept through the follow-through, so the hand, the ball and the drawn arm agree mid-turn
+const throwFace = P => (P.action === 'throw' && P.act && P.act.face) || P.face || 1;
 function throwPathAt(P, k) {
-  const B = throwSpot(k), f = P.face || 1, s = B[2] * f * (P.lefty ? -1 : 1);   // (s: toward the camera side of him +)
+  const B = throwSpot(k), f = throwFace(P), s = B[2] * f * (P.lefty ? -1 : 1);   // (s: toward the camera side of him +)
   THROW_AT.x = P.x + figX(P, (B[0] + ANAT.view.skewArm * s) * S) * f;
   THROW_AT.y = P.y;
   THROW_AT.z = (P.z || 0) + Math.max(0, figZ(P, -(B[1] + ANAT.view.elev * s) * S) + BODY.release * hz(P) * S * Math.min(1, k));
@@ -208,7 +210,7 @@ function throwBall() {
   // the delivery: everything aimed is decided now, the ball leaves deliverT s later from his hand (the QB's real throws; the scripted
   // tutorial / cold open / camp reps throw at once). deliverTick launches it; a rusher who gets there first makes it the hit-as-he-throws
   if (!trick && P === qb && oxLive()) {
-    P.action = 'throw'; P.act = { t: 0, dur: deliverT(P, heat), D, cvx: P.vx || 0, cvy: P.vy || 0 };
+    P.action = 'throw'; P.act = { t: 0, dur: deliverT(P, heat), D, cvx: P.vx || 0, cvy: P.vy || 0, face: throwFaceFor(P, aimX) };
     qb.cradle = false; qb.cock = false;
     return;
   }
@@ -281,8 +283,9 @@ function launchPass(D) {
   state = 'flight';
   qb.cradle = false; qb.cock = false; qb.ready = false;
   for (const q of [P, ...ols, ...(catchers().includes(rb) ? [] : [rb]), ...recs.filter(r => r.teBlock)]) { const sp = Math.hypot(q.vx || 0, q.vy || 0); q.coast = sp > QB_COAST.min * YD ? { vx: q.vx, vy: q.vy, t: 0 } : null; }   // (the QB and the blockers keep their momentum after the release: no freezing)
+  const thF = throwFace(P);           // (the delivery's latched side carries on into the follow-through)
   P.action = 'throw';                 // follow-through: throwing arm out in front
-  P.act = { t: 0, dur: 0.4 * (abilOn(P, 'quickRelease') ? ABIL_FX.quickRelease : 1) };
+  P.act = { t: 0, dur: 0.4 * (abilOn(P, 'quickRelease') ? ABIL_FX.quickRelease : 1), face: thF };
   if (unK > QB_LOOK.unset.min) P.act.un = unK;
   // a bullet on the move is sometimes slung sidearm: lower release, the arm whipped round flat
   const slingSp = Math.hypot(P.vx || 0, P.vy || 0) / YD;
@@ -879,7 +882,7 @@ function catchHit(kind) {
   d.hitStick = true; d.tackling = false; d.recoverUntil = clock + 1;
   // one hand on it, a big hit all but guarantees the ball comes out
   const oneHand = kind === 'one' || kind === 'jumpOne' || kind === 'diveOne';
-  const koChance = oneHand ? 0.95 : Math.min(CATCH_HIT.koMax, CATCH_HIT.knockout * Math.sqrt(diffLvl().hit) * (diffLvl().pbu ?? 1) * speedMult * (risky ? CATCH_HIT.risky : 1) * (nearSide ? CATCH_HIT.sideKo : 1) * (headOn ? headOn.ko : 1))
+  const koChance = oneHand ? CATCH_HIT.oneKo : Math.min(CATCH_HIT.koMax, CATCH_HIT.knockout * Math.sqrt(diffLvl().hit) * (diffLvl().pbu ?? 1) * speedMult * (risky ? CATCH_HIT.risky : 1) * (nearSide ? CATCH_HIT.sideKo : 1) * (headOn ? headOn.ko : 1))
                    * (dist(d, tgt) <= CATCH_HIT.closeRange ? CATCH_HIT.closeKo : 1)   // (a DB right on him can't wind up: fewer knockouts, more punch-outs instead)
                    * (tgt.catchStyle === 'overBasket' ? OVER_BASKET.ko : 1)    // ball already secured against his body
                    * (1 - JUMP_TIMING.ko * jq)                                 // ...or secured at the top of a well-timed leap
@@ -1151,7 +1154,7 @@ function catchBall(text, kind = 'normal') {
     // sideline catch: he gets both feet down (he was in bounds where he caught it and where he lands: checked above)
     const tap = tgt.toe ? tgt.toe === 'tap' : !secure && tgt.action === 'jump';   // (the hop only when he landed out of a real leap: a ball caught on his feet is a drag, the ball pulled to his chest)
     toeDown(tgt, tap);
-    popup(tgt, specText || 'CAUGHT', '#ff9f1c', undefined, !specText, false, specIco);
+    catchCall(tgt, false, specText || 'CAUGHT', '#ff9f1c', undefined, !specText, false, specIco);
     tgt.hasBall = true;
     ball.inAir = ball.loose = ball.live = false;
     return endPlay(`${tap ? 'Toe-tap' : 'Toe-drag'} sideline catch, ${yardsFrom(tgt.x)} yds`, tgt.x);
@@ -1170,7 +1173,7 @@ function catchBall(text, kind = 'normal') {
     tgt.catchFx = { style: 'mossRip', t: clock };
     tgt.claspUntil = clock + MOSS_RIP.hold + MOSS_RIP.dur + 0.2;
     tgt.catchFrom = null; tgt.cgT = null;   // (no glide: the rip's own path carries the ball, and his hands hold it from the first frame)
-    popup(tgt, 'RIPPED AWAY!', '#ff9f1c');
+    catchCall(tgt, false, 'RIPPED AWAY!', '#ff9f1c');
     if (rec && !rec.replaying) rec.big = true;
     if (!ripD.action || ripD.action === 'jump') { ripD.ripLoss = clock; }
   }
@@ -1182,9 +1185,9 @@ function catchBall(text, kind = 'normal') {
     tgt.headTop = { t: clock, ox, oy: (topped.y - tgt.y) * 0.5, one: kind === 'one' || kind === 'jumpOne' || kind === 'diveOne' };   // (one: a one-handed head top)
     tgt.claspUntil = clock + HEAD_TOP.hold + HEAD_TOP.dur + 0.25;   // still out in both hands a moment after
   }
-  else if (specText) popup(tgt, specText, '#ff9f1c', undefined, false, false, specIco);
-  else if (kind === 'one' || kind === 'jumpOne' || kind === 'diveOne') popup(tgt, 'ONE-HANDED GRAB', '#ffd94a', undefined, false, false, specIco);
-  else popup(tgt, 'CAUGHT', '#7dff8a', undefined, false, false, specIco);
+  else if (specText) catchCall(tgt, false, specText, '#ff9f1c', undefined, false, false, specIco);
+  else if (kind === 'one' || kind === 'jumpOne' || kind === 'diveOne') catchCall(tgt, false, 'ONE-HANDED GRAB', '#ffd94a', undefined, false, false, specIco);
+  else catchCall(tgt, false, 'CAUGHT', '#7dff8a', undefined, false, false, specIco);
   if (tgt.action !== 'dive' && catchHit(kind)) return;
   if (topped && !ripD) popup(tgt, 'MOSSED', '#ffd94a');
   if (tgt.action === 'dive') {
@@ -1232,6 +1235,17 @@ const dbSkill = d => Math.max(0.7, 1 + DB_SKILL.ctc * rz(d, 'ctc') + (xfLit(d) ?
 // a one-handed catch made in the air: 0..1 how far he has pulled the ball in from full reach to his chest (act time since the catch)
 // ONE catch-to-tuck clock from the first touch (catchBall / intercept: ctT): hands on it, pulled to the chest, tucked, never restarted by a landing,
 // a toe tap or a toe drag (the footwork only moves his feet). A one-hander takes CATCH_TUCK.one x as long. No catch this play = already tucked (1)
+// a catch / pick callout waits until the catch is secure (the clasp over or the tuck done, whichever ends first; a pick: the tuck) and he still has the ball; a ball punched out first never shows it.
+// The touchdown / out-of-bounds / sideline catches end the play, so their callouts fire at once (popup)
+const CATCH_CALLS = [];
+function catchCall(p, tuckOnly, ...args) { p.callPend = args; p.callTuck = tuckOnly; p.callPid = runPid; if (!CATCH_CALLS.includes(p)) CATCH_CALLS.push(p); }
+function catchCallTick() {
+  for (let i = CATCH_CALLS.length - 1; i >= 0; i--) {
+    const p = CATCH_CALLS[i], a = p.callPend;
+    if (!a || p.callPid !== runPid || !p.hasBall) { p.callPend = null; CATCH_CALLS.splice(i, 1); continue; }
+    if (catchTuckK(p) >= 1 || (!p.callTuck && clock >= (p.claspUntil || 0))) { p.callPend = null; CATCH_CALLS.splice(i, 1); popup(p, ...a); }
+  }
+}
 function catchTuckK(p, c = clock) {
   if (p.ctT == null || (p.ctPid !== runPid && !(rec && rec.replaying))) return 1;   // (a taped man: his catch clock is on the tape's own clock)
   return smooth01((c - p.ctT - CATCH_TUCK.wait) / (CATCH_TUCK.dur * (p.oneHanded ? CATCH_TUCK.one : 1)));
@@ -1500,7 +1514,7 @@ function intercept(d, diving = false) {
   if (!diving && !leap) { d.action = 'swat'; d.act = one ? { t: 0, dur: 0.5, one: true, pick: true } : { t: 0, dur: 0.3, pick: true }; }
   const pst = catchAnim(one ? (diving ? 'diveOne' : leap ? 'jumpOne' : 'one') : diving ? 'dive' : 'normal', false, d, catchers());
   // every pick: a shield where the ball was picked (green yours, red theirs, white two-player; diving / one-handed / spectacular = iconic)
-  popup(d, one ? 'ONE-HANDED PICK' : CATCH_TEXT[pst] ? PICK_LOOK.spec : diving ? 'DIVING PICK' : 'PICKED', '#ff6b6b', undefined, !one && !CATCH_TEXT[pst] && !diving, false,
+  catchCall(d, true, one ? 'ONE-HANDED PICK' : CATCH_TEXT[pst] ? PICK_LOOK.spec : diving ? 'DIVING PICK' : 'PICKED', '#ff6b6b', undefined, !one && !CATCH_TEXT[pst] && !diving, false,
         { k: 'shield', c: 'side', rank: one || diving || CATCH_TEXT[pst] ? ICON.rank.iconic : 0 });   // (always the side's color; the spectacular ones add the sparkle)
   ball.inAir = ball.loose = ball.live = false;
   state = 'picked'; stiffClearOff();   // (no offense man keeps a stiff arm up into the return)
@@ -1662,7 +1676,7 @@ function wrapTackle(c, d, rnd = Math.random) {   // (rnd: the sack passes a hash
     d.tackling = false; d.z = 0;
     return;
   }
-  c.act = { t: 0, fall: true, back, side: fromSide ? Math.sign(ny) || -Math.sign(oy) : 0,
+  c.act = { t: 0, fall: true, back, side: fromSide ? Math.sign(ny) || -Math.sign(oy) : 0, drag: d && !headOn ? TACKLE_DRAG.t : 0,   // (drag: the drawn fall waits, TACKLE_DRAG)
             fallTime: Math.max(TACKLE_FALL.fast, Math.min(TACKLE_FALL.slow, TACKLE_FALL.slow - drive / (12 * YD) * (TACKLE_FALL.slow - TACKLE_FALL.fast))),
             twist: fromSide ? 0 : Math.max(-0.5, Math.min(0.5, ny / (8 * YD))) * (rnd() < 0.5 ? 1 : 0.6),
             // a side hit carries him sideways with the tackler; otherwise he slides along the combined momentum
@@ -1685,7 +1699,7 @@ function wrapTackle(c, d, rnd = Math.random) {   // (rnd: the sack passes a hash
     // and onto his side too when the runner's knocked over sideways
     const fd = back ? -c.face : c.face;
     d.act = { t: 0, target: c, ox: ox / ol * 0.55 * YD, oy: oy / ol * 0.45 * YD, angle: 0, back: fd !== d.face, side: c.act.side,
-              fallTime: c.act.fallTime, rx: ox, ry: oy };
+              fallTime: c.act.fallTime, drag: c.act.drag, rx: ox, ry: oy };
     d.tackling = false; d.z = 0;
   }
 }

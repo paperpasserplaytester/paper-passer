@@ -43,7 +43,7 @@ function updateQB(dt) {
   const ease = state === 'pocket' ? Math.min(1, dt / SCRAMBLE_RANGE_EASE) : 0;
   qb.rvx = ease ? (qb.rvx || 0) + (qb.vx - (qb.rvx || 0)) * ease : 0;
   qb.rvy = ease ? (qb.rvy || 0) + (qb.vy - (qb.rvy || 0)) * ease : 0;
-  qb.face = aim && thrower() === qb && runner !== qb ? throwFaceFor(qb, throwTarget().x) : qb.action === 'throw' && qb.act && qb.act.D ? throwFaceFor(qb, qb.act.D.aimX) : 1;   // (aiming behind him: he turns to look at it; through the delivery: where he is throwing)
+  qb.face = aim && thrower() === qb && runner !== qb ? throwFaceFor(qb, throwTarget().x) : qb.action === 'throw' && qb.act && qb.act.face ? qb.act.face : 1;   // (aiming behind him: he turns to look at it; through the delivery: where he is throwing)
   if (throwQueued && (state !== 'drop' || !snapFly || clock >= snapFly.dur)) { if (state === 'drop' || state === 'pocket') { if (throwQueuedAim) { aim = throwQueuedAim; throwQueuedAim = null; } throwBall(); } throwQueued = false; }   // (the early throw goes now that the snap has arrived)
   qb.snapK = state === 'drop' && snapFly && clock < snapFly.dur ? Math.max(0.001, clock / snapFly.dur) : 0;   // (the snap is on its way: arms at his sides, then hands out to clap onto it)
   qb.cradle = (!!aim || state === 'drop' || state === 'pocket') && !qb.action && !qb.stiff && !qb.snapK;
@@ -5187,12 +5187,17 @@ function stiffTug(L, held, dt) {
 }
 // which arm carries the ball (ballSide: -1 = the arm toward the top sideline, +1 = toward the bottom / near one). Tucked in the outside arm on
 // getting it; switched only well past the middle (BALL_ARM.hyst), never mid-move or while an arm is out, and the switch takes a beat
+// ballSide is near / far, so it follows his facing: when he turns round (c.face flips) the same HAND carries it, now on the other side (ballFace)
 function ballArm(c) {
   if (!c.hasBall) return;
   const out = c.y < MID ? -1 : 1;
   if (c.ballPid !== runPid) { c.ballPid = runPid; c.ballSide = 0; c.ballSwapUntil = 0; }   // (a new play: tucks it fresh)
-  if (!c.ballSide) { c.ballSide = out; return; }
-  if (c.ballSide !== out && Math.abs(c.y - MID) > BALL_ARM.hyst * YD && !c.stiff && !c.stiffLock && !c.action && !(c.ballSwapUntil > clock)) {
+  if (!c.ballSide) {   // (on getting it: the arm away from a defender close by, else the outside arm)
+    let n = null, nd = BALL_ARM.foe * YD; for (const d of dl.concat(back7)) { const e = Math.hypot(d.x - c.x, d.y - c.y); if (e < nd) { nd = e; n = d; } }
+    c.ballSide = n ? -(Math.sign(n.y - c.y) || out) : out; c.ballFace = c.face; return;
+  }
+  if (c.ballFace !== c.face) { c.ballSide = -c.ballSide; c.ballFace = c.face; }
+  if (c.ballSide !== out && Math.abs(c.y - MID) > BALL_ARM.hyst * YD && !c.stiff && !c.stiffLock && !c.action && !(c.ballSwapUntil > clock) && !(c.ctT != null && clock - c.ctT < BALL_ARM.settle)) {
     c.ballSide = out; c.ballSwapUntil = clock + BALL_ARM.swap;
   }
   if (c.stiff && !c.stiffLock) stiffAim(c);

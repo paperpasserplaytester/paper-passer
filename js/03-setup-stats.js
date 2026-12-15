@@ -13,7 +13,7 @@ const PLAYER_LAZY = ['jamOn', 'jamOnP', 'lkB', 'ahP', 'ahx', 'ahy', 'pcrKeep', '
   'driveAway', 'rblAdj', 'angleErr', 'mom', 'hx', 'tkStyle', 'resolved', 'blockers', 'clipMate', 'whiffed', 'blockUntil', 'blockMove', 'helpRoll', 'upAfter', 'hitStick',
   'rbpDrive', 'shed', 'cutTried', 'rbpEng', 'swimLeft', 'swimSide', 'hitSpeed', 'lowDive', 'lungeAt', 'sealed', 'freedAt', 'scrT', 'snapIn', 'exK', 'exE', 'paK', 'paT',
   'exThru', 'exGive', 'pvy', 'pvx', 'rvx', 'rvy', 'snapK', 'ready', 'fakeArms', 'twoArm', 'pk', 'exSet', 'pitchK', 'protect', 'pickedUp', 'fakeUntil', 'snapArm',
-  'catchFrom', 'fpT', 'guard', 'stiffSide', 'ballPid', 'ballSide', 'ballSwapUntil', 'truck', 'sprint', 'vsx', 'vsy', 'velAt', 'scrambleAt', 'tech', 'fwdX', 'fwdRun',
+  'catchFrom', 'fpT', 'guard', 'stiffSide', 'ballPid', 'ballSide', 'ballFace', 'ballSwapUntil', 'truck', 'sprint', 'vsx', 'vsy', 'velAt', 'scrambleAt', 'tech', 'fwdX', 'fwdRun',
   'fwdAt', 'hole', 'joyA', 'xfSeen', 'reachGoal', 'hurdleAir', 'bullFx', 'cutUntil', 'stiffBy', 'push', 'pinT', 'pinPid', 'fightPid', 'fightRoll', 'trailAll', 'stiffTgt',
   'stiffSet', 'relLook', 'catchPull', 'diveCaught', 'jumpCaught', 'oneHanded', 'claspUntil', 'catchFx', 'ripNext', 'exRide', 'awaiting', 'lane', 'laneLeg',
   'noCutUntil', 'wrapUntil', 'stunUntil', 'catchSide', 'catchAt', 'catchTurn', 'exLean', 'faceHold', 'flat', 'hand', 'helper', 'helpTarget', 'helpT', 'openT0', 'rbpPush',
@@ -1654,7 +1654,7 @@ function reset() { choreFlush('reset'); RESET_N++; lineOver = false; if (typeof 
   xfHit = null; xfAir = 0; xfDrop = false; pickThrown = false; xfCont = 0; xfPicker = null;
   snaps = []; fgExit = slSubTake();   // (the old units jogging off after a change of possession, if any: see slSubOff)
   puntPlay = null; puntRet = false; puntRetPlay = false;   // (a punt return's flag must not outlive it: every later play was scored as a return = 1st and 10 at the spot)
-  popups = []; yardsTag = null;
+  popups = []; yardsTag = null; for (const q of CATCH_CALLS) q.callPend = null; CATCH_CALLS.length = 0;
   impacts = [];
   if (rec && !rec.replaying) keepHighlight(rec);   // (a big play: into this game's highlights)
   if (rec && !rec.replaying && rec.frames && rec.frames.length > 5) lastRec = rec;   // (a punt's tape is kept too) (the pause menu's REPLAY button)

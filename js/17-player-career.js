@@ -194,7 +194,7 @@ const PCR = {
       ['patch', 'PATCH', ['NONE', 'CAPTAIN C', 'ROOKIE CLASS', 'PLAYOFF', 'PAPER BOWL', 'HOMETOWN', 'AWARD RIBBON', 'GOLD C', 'FOUNDER'],
         [{ patch: 0, patchX: 0, patchL: 0 }, { patch: 1, patchX: 0, patchL: 0 }, { patch: 0, patchX: 0, patchL: 1 }, { patch: 0, patchX: 0, patchL: 2 }, { patch: 0, patchX: 0, patchL: 3 }, { patch: 0, patchX: 0, patchL: 4 }, { patch: 0, patchX: 0, patchL: 5 },
           { patch: 0, patchX: 1, patchL: 0 }, { patch: 0, patchX: 2, patchL: 0 }], ['patch:0', 'patch:1', 'patchL:1', 'patchL:2', 'patchL:3', 'patchL:4', 'patchL:5', 'patchX:1', 'patchX:2']],
-      ['chain', 'CHAIN', ['NONE', 'THIN GOLD', 'ROPE', 'SILVER', 'NUMBER PENDANT', 'STAR', 'BOLT', 'DOG TAG', 'PAPER CLIP CHAIN', 'PENCIL CHARM', 'DOUBLE'], 'CHAIN'],
+      ['chain', 'CHAIN', ['NONE', 'THIN GOLD', 'ROPE', 'SILVER', 'NUMBER PENDANT', 'STAR', 'BOLT', 'DOG TAG', 'PAPER CLIP CHAIN', 'PENCIL CHARM', 'DOUBLE', 'THICK SILVER'], 'CHAIN'],
       ['title', 'TITLE', ['NONE', 'THE A STUDENT', 'ALL-PRO', 'THE WINNER', 'THE EVERYWHERE MAN', 'THE LATE BLOOMER', 'THE PROFESSOR', 'THE FREELANCER', 'MR. ZERO ZERO', 'CLASS CLOWN']],
       ['foil', 'CARD FOIL', ['NONE', 'BRONZE', 'SILVER', 'GOLD', 'HOLO']]],
     decals: ['NONE', 'GOLD STAR', 'FIVE STARS', 'GLASS SLIPPER', 'BOLT', 'FLAME', 'PAPER PLANE', 'PENCIL', 'A+', 'CROWN', 'ANCHOR', 'MY NUMBER', 'TAPE STRIP', 'ERASER SMUDGE', 'PRIDE STICKERS'],   // (GEAR.zbits dec1-3 values; PRIDE STICKERS on DECAL 2 only)
@@ -487,7 +487,7 @@ function pcrMakeMe(F) {   // F = the NEW PLAYER form: your roster entry, in the 
   const p = genRookie(pcrG(F), 0.5, 0, used), B = pcrBodyAvg(F), { at, o } = pcrAttrs(F.pos, F.arch, F.rec), f = F.face;
   const name = `${F.first.trim() || 'Rookie'} ${F.last.trim() || 'Player'}`;
   Object.assign(p, { name, short: `${name[0]}.${name.split(' ').slice(1).join(' ')}`, at: { ...at }, raw: { ...at }, face: f, age: PCR.draft.age, me: true,
-    ht: Math.round(B.ht) + pcrBodyOff(F, 'ht'), wt: Math.round(B.wt) + pcrBodyOff(F, 'wt'), look: { skin: FACE_SKINS[f.skin], hair: FACE_HAIRS[f.hc], style: LOOK_STYLE[f.hair], beard: f.facial >= 3 } });
+    ht: Math.round(B.ht) + pcrBodyOff(F, 'ht'), wt: Math.round(B.wt) + pcrBodyOff(F, 'wt'), look: { skin: faceSkin(f), hair: FACE_HAIRS[f.hc], style: LOOK_STYLE[f.hair], beard: faceHasBeard(f) } });
   if (F.num != null) p.num = F.num;   // (his own pick, any 0-99: position limits do not apply)
   if (PCR.pos[F.pos].hand) p.hand = F.hand; else delete p.hand;
   p.potPts = ATTRS[pcrG(F)].reduce((t, k) => t + o[k], 0) * SCORE_K; p.potCaps = { pts: p.potPts, o }; p.potFixed = true;
@@ -6283,7 +6283,7 @@ function pcrFirstShow() {   // (tourWatch, a quiet menu) the next waiting note a
 
 // --- player career: GEAR (your own gloves, tape, sleeves, tattoos, cleats, towel, visor, eye black; saved on your face, worn on the field)
 // the man the gear goes on: NEW PLAYER's form face (before you exist on a roster), else your roster entry
-const pcrFaceLook = f => ({ skin: FACE_SKINS[f.skin], hair: FACE_HAIRS[f.hc], style: LOOK_STYLE[f.hair], beard: f.facial >= 3 });
+const pcrFaceLook = f => ({ skin: faceSkin(f), hair: FACE_HAIRS[f.hc], style: LOOK_STYLE[f.hair], beard: faceHasBeard(f) });
 function pcrGearMan() {   // (the man the figure draws: on NEW PLAYER he is built from the form as it stands, face and body)
   const F = pcrForm; if (!F) return pcrMe();
   const B = pcrBodyAvg(F);

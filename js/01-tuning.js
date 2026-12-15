@@ -1,4 +1,6 @@
 const canvas = document.getElementById('game');
+// Ctrl / Cmd + 1-9 belongs to the browser (tab switch): registered first, this capture listener stops the event before any game key handler can see or preventDefault it
+window.addEventListener('keydown', e => { if ((e.ctrlKey || e.metaKey) && /^(Digit|Numpad)[1-9]$/.test(e.code)) e.stopImmediatePropagation(); }, true);
 // FRAME TIMES spike tags (14's perfSpike): perfNote('tag') marks this frame as having done something heavy; a no-op unless SETTINGS.perfHud. Here so every file can call it
 const PERF_TAGS = [];
 let perfUT = 0;   // (the u.* clock handed to code inside a marked block (the online host tick), so its parts split that block instead of overlapping it)
@@ -312,7 +314,7 @@ const ANAT = {
   seg: { ua: 7.5, fa: 6.8, th: 5, shin: 5 },
   alMax: 1.03, squash: [0.94, 1.06], touch: 3, contact: 1.3, peakHold: 0.15,
   shoulder: { w: 5, f: 0.3, y: -10, lift: 3, liftS: 0.6, liftY: 12 }, pelvis: { w: 3.5, y: 2 },
-  view: { skewArm: 0.58, skewLeg: 0.4, elev: 0.08 },
+  view: { skewArm: 0.58, skewLeg: 0.4, elev: 0.08, gap: 0.3 },
   helm: { c: [0, -20], r: 7.5, face: 4 },
   floor: 0.2,   // (a segment pointing at the camera is never drawn shorter than this share of its length)
 };
@@ -506,7 +508,7 @@ const GAIT = { ease: 0.12, padRate: 1.5,   /* pad units a second a man in a bloc
 // (chin up), knee = extra knee lift (firm steps), swing = x the thigh scissor; hitch: hop = sprite units up, rock = rad forward at the top of the hop-step;
 // plant: sink = units the hips drop as the back foot digs in, wide = units the back foot goes out, coil = rad the shoulders turn back, ease = s (the plant is
 // shorter than GAIT.ease); unset: a throw with feet not set past min falls away, lean = rad back at full; flush: pad, pitch, raise = units the ball comes up in both hands
-const QB_LOOK = { hold: 0.15, holdV: 0.5,   // (hold = s a change of the QB's hold blends over; holdV = share of QB_SPEED that is 'on the move' (one hand); the hold itself: QB_HOLD in 07)
+const QB_LOOK = { hold: 0.15, pump: 0.4, moveRaise: 0.8,   // (hold = s a change of the QB's hold blends over; moving: the ball rises moveRaise and pumps pump sprite units at full speed, never one-handed; the hold itself: QB_HOLD in 07)
   throwT: { whip: 0.3 },   // (the set throw's legs on throwK: the front foot steps by whip, then the back foot comes through)
   climb: { pad: 0.05, pitch: -0.06, knee: 0.7, swing: 0.8 }, hitch: { hop: 1.6, rock: 0.16 }, plant: { sink: 1.2, wide: 1.4, coil: -0.1, ease: 0.03 },
   unset: { min: 0.3, lean: 0.3 }, flush: { pad: 0.15, pitch: -0.05, raise: 2.5 } };
@@ -642,7 +644,7 @@ const ANIM_FIX = { cutBack: 50, cutJump: 250,   // (the picture clock going back
   pose: { carry: 0.14, tvRate: 5, gaitRate: 6 }, floor: 0.6, armSq: 0.15, catchLock: 0.18,   // (armSq = narrowest share an arm's reach is squeezed to while a turn passes through the floor: plArm)
     // (catchLock = s before the ball reaches the receiver his drawn facing stops turning, held until the tuck)
     // (pose = a pose source turning on / off with no action change blends over carry s; tvRate / gaitRate = 1/s the drawn view and the gait's share ease; floor = narrowest share of his width a turn / twist is drawn at)
-  log: false, popDeg: 40, homeYd: 1.2, carry: 0.1, handCarry: 0.08, layRad: 1.0, uprightRad: 0.7, turn: { feet: TURN_ANIM, air: TURN_ANIM * 2, hold: 0.22, go: 1.5, head: 0.1 },   /* head = s the head leads the shoulders and body through a turn (it looks the new way first) */ rollW: 0.35,   // (rollW = narrowest width a tackle / fall roll is drawn at: rolls keep his side, never edge-on or mirrored)
+  log: false, popDeg: 40, homeYd: 1.2, carry: 0.1, handCarry: 0.08, layRad: 1.0, uprightRad: 0.7, turn: { feet: TURN_ANIM, air: TURN_ANIM * 2, hold: 0.22, go: 1.5, head: 0.1, catch: 0.45 },   /* head = s the head leads the shoulders and body through a turn (it looks the new way first); catch = s for a half turn just after a catch (the turn upfield eases in while he tucks it) */ rollW: 0.35,   // (rollW = narrowest width a tackle / fall roll is drawn at: rolls keep his side, never edge-on or mirrored)
     // (hold = s a new facing must last before a man not in an action is drawn turning; go = yd/s along the field: faster turns at once)
   // the interaction layer (draw-only: reads the game, never writes it). braceS = s to contact a carrier braces under (only for a hit he can see), gatherS = the tackler's
   // last steps, scanYd = how far reactScan looks, nearYd = a bystander this close to a body going down hops / leans clear, rate = channel easing (1/s),
@@ -825,17 +827,17 @@ const DEEP_ARM = { from: 28, err: 0.05, k: 0.45, min: 0.08 };
 const HANDS_DOWN = 0.7;   // s a receiver who landed from a leap without the ball keeps his hands down (no catch reach)
 const SIDEARM = { run: 3, moving: 0.4, still: 0.04, low: 0.6 };   // bullets: chance of a sidearm sling when the QB is moving at least `run` yd/s / standing; release height x low   // aiming: the ball held up over his head in the throwing hand, this far (sprite units) behind his helmet
 // the throwing hand at the release (throwHandAt), a body-frame spot (sprite units): f = toward his facing, y = sprite y (his helmet's middle is -20), s = out to
-// the throwing side. Over the top, just in front of the helmet and inside the arm's reach, about as high as the bodies at the line (BODY_HIT.h)
-const THROW_HAND = { f: 5, y: -26, s: 3.5 };
+// the throwing side. Ear height, just above and in front of the helmet, inside the arm's reach
+const THROW_HAND = { f: 6.5, y: -21, s: 3 };
 // the delivery: the release input decides the throw, the ball leaves base s later (x ABIL_FX.quickRelease with Quick Release, + heat s at full pressure).
 // carry = the share of his speed he keeps moving through it
-const THROW_DELIVER = { base: 0.22, heat: 0.04, carry: 0.8 };
+const THROW_DELIVER = { base: 0.26, heat: 0.04, carry: 0.8 };
 // a pass in the air: aimed to arrive chest high (sprite units),
 // drag = share of its ground speed lost by the end of a dragYd-yard throw (less on a shorter one; a duck x (1 + duckDrag)), duckShort = a full duck lands
 // this share short, duckT = and hangs this share longer; dead = share of its ground speed an incompletion carries on with; endMax = the furthest past the spot
 // (x its hang time) it flies on down to the turf
 // h0 + perYd x the throw's length (yd) = how high it arches (sprite units), never past hMax; bulletK = a bullet's share of it
-const PASS_AIR = { h0: 35, perYd: 3.4, hMax: 250, bulletK: 0.5, chest: 30, drag: 0.13, dragYd: 60, duckDrag: 1.5, duckShort: 0.1, duckT: 0.08, dead: 0.45, endMax: 1.6 };
+const PASS_AIR = { h0: 18, perYd: 4.2, hMax: 270, bulletK: 0.5, chest: 30, drag: 0.13, dragYd: 60, duckDrag: 1.5, duckShort: 0.1, duckT: 0.08, dead: 0.45, endMax: 1.6 };
 const CROSS_FIELD = { from: 0.22, span: 0.5, err: 0.5, time: 0.18 };   // throwing from one side of the field to the other: the sideways reach (x field width) it starts at / takes to hit full, extra throw error (x distance) at full, extra hang time (x flight) at full
 const CROSS_BODY = 0.42;      // extra throw error (x distance) throwing back across his body at full speed
 // bullet: 15% faster on short throws up to 35% on long ones, and flatter (easier to bat down)
@@ -848,7 +850,7 @@ const CATCH_GLIDE = 0.12;   // s the ball takes (at least) to glide into the han
 const BALL_BEHIND = 0.15 * YD;   // a ball still this far up the field (depth) from the man taking it is painted behind him
 const TUCK_Z = 7;   // sprite units over his feet the tucked ball is drawn at (a catch gliding into the tuck ends there)
 const HELD_Z = 7;   // sprite units over his feet a held ball sits at when no carry / catch rule places it (his chest: never on the turf beside him)
-const CATCH_GLIDE_V = 12, CATCH_GLIDE_MAX = 0.24;   // a ball further off glides in at CATCH_GLIDE_V yd/s, never longer than CATCH_GLIDE_MAX s (looks only: pickSafe keeps CATCH_GLIDE)
+const CATCH_GLIDE_V = 12, CATCH_GLIDE_MAX = 0.15;   // a ball further off glides in at CATCH_GLIDE_V yd/s, never longer than CATCH_GLIDE_MAX s (looks only: pickSafe keeps CATCH_GLIDE)
 // Moss rip-away: on a won jump ball, chance (x catching, x strength) the DB had it first and the receiver tears it away:
 // hold s in the DB's hands, then dur s yanked into the receiver's chest
 const MOSS_RIP = { chance: 0.25, max: 0.45, hold: 0.18, dur: 0.22 };
@@ -1067,7 +1069,7 @@ const STIFF_LOOK = {
 };
 // ball arm: a carrier tucks it in his outside arm (the one nearest the near sideline); he only switches once he's `hyst` yd past the middle, and a
 // switch takes `swap` s (ball in both hands: no stiff arm with it). The CPU returner's quick stiff arm lasts ret [min, max] s
-const BALL_ARM = { hyst: 3, swap: 0.25, ret: [0, 1.4] };
+const BALL_ARM = { hyst: 3, swap: 0.25, ret: [0, 1.4], settle: 0.8, foe: 5 };   // settle = s after a catch before he may move it to his outside arm; foe = yd: on the catch it goes in the arm away from a defender this close
 const STIFF_AIM = { hyst: 0.5, hold: 0.3, rate: 12, lock: 0.96, y: -15, front: 3, off: 1.3, offF: 1, across: 1, shove: [7, -2, 3.5] };   // (looks: rate = /s the stiff arm's hand eases to its aim; lock = share of his reach the locked arm reaches (nearly straight); y = sprite height of the spot on the man (his pads / facemask), front = units short of his middle; past off x his reach, or closer than offF along the field, or across his middle by more than across, it comes off into a shove down (shove = body-frame f, y, s out to its side))   // stiff arm held with nobody on it: the arm points at the nearest man; hyst = yd across he must be past to swap sides, hold = s between swaps (no flicker between two men)   // retTry = s between the CPU returner's looks for a man to stiff-arm
 // a stiff arm or truck that wins: for time seconds the runner gets speed x top speed and breaks tackles x break
 const POWER_BOOST = { time: 1.3, speed: 1.08, break: 1.35 };
@@ -1158,7 +1160,7 @@ const ANKLES = { base: 0.008, double: 0.1, offBal: 0.35 };  // chance a hard cut
 // x risky on jumping / one-handed grabs), never more than koMax
 // within sideRange of the sideline: side x the hit chance, sideKo x the knockout chance; within oobRange, hit from
 // the infield side before he gets his feet down, he's driven out of bounds (incomplete)
-const CATCH_HIT = { chance: 0.3, lb: 0.45, knockout: 0.8, risky: 1.4, koMax: 0.95,
+const CATCH_HIT = { chance: 0.3, lb: 0.45, knockout: 0.5, oneKo: 0.65, risky: 1.4, koMax: 0.7,
                     sideRange: 4 * YD, side: 1.7, sideKo: 1.3, oobRange: 1.8 * YD, oneHand: 1.6, closeRange: 1.6 * YD, closeKo: 0.6, aimTop: 0.45 };   // oneHand = x the odds a DB lays a shot on a one-handed catch; aimTop = the share of his top speed aimed AT the receiver a hit stick needs (on his feet, with a run-up)
 // a DB near the catch commits, in the step, to the BALL (tip / breakup / pick: never a hit stick after it) or the MAN (the hit). From at s before it arrives,
 // within range yd of the catch point: the man when his speed closing on the catch point is over close x his top and he gets there no later than late s
@@ -1211,7 +1213,7 @@ const JUMP_SLOW = 1.15;   // a receiver's jumping catch takes this much longer (
 // breakups, smack-outs and picks x(1 - pbu q), jump-ball wins x(1 + contest q), reach x(1 + reach q),
 // big-hit knockouts x(1 - ko q); q >= perfect
 // shows PERFECT TIMING
-const JUMP_TIMING = { lead: 0.05, window: 0.22, catch: 0.25, pbu: 0.6, contest: 0.5, reach: 0.2, ko: 0.5, perfect: 0.75 };
+const JUMP_TIMING = { lead: 0.05, window: 0.22, catch: 0.25, pbu: 0.6, contest: 0.6, reach: 0.2, ko: 0.5, perfect: 0.75 };
 // eyes on the ball (receivers on it, DBs playing the ball, anyone leaping for it): the helmet turns to follow it.
 // near = a receiver this many yd from the landing spot watches it too; rate = how fast the head catches up (1/s);
 // up / down = furthest the head tips up / down (rad)
@@ -1254,10 +1256,10 @@ const CATCH_PROB = { normal: 0.97, jump: 0.93, dive: 0.95, autoDive: 0.93, one: 
 const BULLET_CATCH = { offFrom: 0.6, off: 0.12, one: 0.93, wild: 0.85 };
 const TWO_HAND_DROP = 0.2;       // x the drop odds on a two-handed catch with nobody on him
 const OPEN_CATCH = 0.9992;      // wide open: a flat drop is very rare
-const SMACK = { chance: 0.12, jumped: 0.3, pushed: 0.18 };
+const SMACK = { chance: 0.08, jumped: 0.2, pushed: 0.12 };
 // DB punch-out: a corner / safety within range YD of the catcher punches it loose as it arrives (a knockout,
 // incomplete) at chance (x basket when he's cradled it over the shoulder)
-const PUNCH = { range: 1.6, chance: 0.12, basket: 0.4 };   // DB rips it out right as it's caught (pushed = punching at it after a push-off)
+const PUNCH = { range: 1.6, chance: 0.075, basket: 0.4 };   // DB rips it out right as it's caught (pushed = punching at it after a push-off)
 const OPEN_RANGE = 2.5 * YD;
 const CONTESTED = 0.6;           // one defender on him at the catch (multiplier)...
 const CONTESTED_SECURE = 0.78;   // ...when he secures it (S)
@@ -1267,7 +1269,7 @@ const CONTEST_RANGE = 1.55 * YD;
 // pass breakups: contest = chance the defender on the receiver at the catch knocks it away; lob / bullet = chance a
 // defender who gets to the ball in flight gets a hand on it; slack = how much farther from the ball than the
 // receiver he can be and still play it (yards)
-const PBU = { contest: 0.46, lob: 0.5,   bullet: 0.53, slack: 0.7 * YD };   // (a little worse in the air overall)
+const PBU = { contest: 0.43, lob: 0.5,   bullet: 0.53, slack: 0.7 * YD };   // (a little worse in the air overall)
 const BULLET_PICK = 0.75;   // a bullet is harder to pick off: x on a defender's interception odds
 
 const DEFLECT_RANGE = 1.3 * YD;
@@ -1276,7 +1278,8 @@ const ONE_HAND_DROP = { base: 0.05, cover: 0.08 };   // extra drop odds on any o
 const ONE_HAND_DB = { reach: 1.3, tip: 0.18, pick: 0.015 };
 const STAND_TIP = { near: 0.6, mult: 0.3 };   // a DB standing flat-footed only tips a ball that comes right at him (within near x PICK_RANGE); anything else he has to jump or dive for (those tips are rolled elsewhere), so the standing odds x mult
 const standTip = dd => dd <= PICK_RANGE * STAND_TIP.near ? 1 : STAND_TIP.mult;
-const PICK_BLIND = 0.55;         // pick odds x this when he isn't turned toward the ball
+const PICK_EYES = { ball: 1.7, near: 1.4, far: 0.7 };   // computer defender's pick odds x by where his eyes are: on the ball / on a receiver within PICK_RANGE / on a receiver farther off
+const PICK_BLIND = 0.45;         // pick odds x this when he isn't turned toward the ball
 const DUCK_PICK = 1.2;           // a wobbling ball (QB hit as he threw): pick odds x (1 + this x how wobbly, 0-1)
 const PICK_RANGE = 1 * YD;
 const CHEST_PICK = 0.75;         // a ball thrown right into an uncovered defender
@@ -1296,7 +1299,7 @@ const HURDLE = { stack: 0.6, userClear: 0.24,   // (minGap / maxGap 1.5 / 4.5 ->
 // the computer's receivers leaping on their own (the catch plan's leap rung): reach = x catch radius a leap covers;
 // contest = yards a defender has to be from the ball to count as a contested catch
 const CPU_JUMP = { reach: 1.45, contest: 2.6 * YD };
-const CATCH_TUCK = { wait: 0.06, dur: 0.3, one: 1.4 };   // every catch / pick: s before he starts pulling it in, s to bring it to the chest and tuck it (x one for a one-hander): catchTuckK
+const CATCH_TUCK = { wait: 0.06, dur: 0.2, one: 1.4 };   // every catch / pick: s before he starts pulling it in, s to bring it to the chest and tuck it (x one for a one-hander): catchTuckK
 const DIVE_TUCK = { in: 18 };   // a diving catch: s after the catch before he pulls it in, s to bring it to his chest, sprite units the hands come in
 const CONTEST_LEAP = { z: 44, minH: 4 };   // the computer's receiver leaps for a contested ball only when it is over z (sprite units * S: his standing reach), sized to its height (minH = the smallest hop)
 const CPU_STRIDE = { z: 38 * S };   // the computer's receivers catch an uncontested ball up to this high in stride (hands up / over the shoulder, run after it) instead of leaping for everything
@@ -1350,7 +1353,7 @@ const JUGGLE_BY = { pickJuggle: PICK_JUGGLE, ...CATCH3_BALL };
 const HELMET_PIN = { hold: 0.45, x: 3 * S, z: 20 * S };   // helmet catch: the ball stays pinned against his helmet this long (s), x / z = where (ahead of his head, helmet height)
 const HEAD_TOP = { hold: 0.15, dur: 0.45, high: 24 * S, reach: 13 * S };   // head-top catch: held over the helmet hold s, brought in over dur s; ball high above / out toward the defender
 const JUMP_REWARD = { min: 0.5, keep: 0.8, stam: 0.25, freeze: 0.45 };   // jump catch with timing >= min: lands at keep..1 x top speed, +stam, nearby leapers frozen freeze s
-const JUMP_BALL = { catch: 0.49, pick: 0.12 };   // both go up for it; the rest is knocked away
+const JUMP_BALL = { catch: 0.56, pick: 0.12 };   // both go up for it; the rest is knocked away
 const PICK_DROP = 0.2;
 const TWO_HAND_PICK = 1.35;   // x the pick odds once a DB has timed it and gets both hands on the ball (it's tipped less, picked more)
 const PICK_DROP_ALONE = 0.25;   // x the drop odds when no receiver is within a few yards of the defender
@@ -1373,7 +1376,7 @@ const BAT_SPIKE = { vz: -320 * S, spread: 0.6 * YD, catchK: 0.12, fingertip: 0.3
 // a free lineman in the throwing lane (within lane yd of the QB) leaping at the release: chance to leap on a bullet / a
 // short lob (none past deep yd); then odds he gets a hand on it if it passes him; standLob = a lob batted by a man not leaping
 // strip attempts on a wrap-up tackle / sack (tryRun, trySack), and the chance the punch knocks it out (x qb / x rb)
-const STRIP = { tryRun: 0.12, trySack: 0.25, fumble: 0.028, qb: 1.4, rb: 0.5 };
+const STRIP = { tryRun: 0.08, trySack: 0.25, fumble: 0.028, qb: 1.4, rb: 0.5 };
 // (standBullet = a bullet batted by a lineman who isn't leaping, x0.3 if he was still blocked at the throw)
 const BODY_HIT = { r: 0.55, h: 40 };   // a defender's body for the ball in flight: radius (yards), height (x S)
 const DL_PICK = { base: 0.1, bulletK: 0.6, tipShare: 0.3 };   // a lineman's bat becomes a pick base of the time; x bulletK on bullets (-40%), tipShare of those picks are tips instead
@@ -1461,7 +1464,7 @@ const BALL_PHASE = { phaseYd: 1.4, lookT: 0.45, trailYd: 0.3, underYd: 0.4, lane
 // spot he can reach with the ball under `chest` x his reach, aiming `thru` yd past it so he meets it running, never standing on the spot; his hands come up as
 // catching hands only in the last `hands` s (no tip arms). a catcher who can reach the landing (btTime less `near` x his catch radius, within `slack` s) = not stray. Pick odds: the catch rolls as before
 const DB_TRACK = { at: 1.6, chest: 0.7, thru: 1.5, hands: 0.15, near: 1.6, slack: 0.3, from: 0.5 };
-const COVER = { deepCushion: 3, attachGap: 0.28, zoneBlend: 0.95, manLead: 0.7, manSpeed: 1.18, breakRatio: 0.72, breakLead: 1.0, safetyLead: 0.8 };   // (manLead 0.55, manSpeed 1.07, breakRatio 0.6, breakLead 0.7 before)
+const COVER = { deepCushion: 3, attachGap: 0.28, zoneBlend: 0.95, manLead: 0.65, manSpeed: 1.13, breakRatio: 0.72, breakLead: 1.0, safetyLead: 0.8 };   // (manLead 0.55, manSpeed 1.07, breakRatio 0.6, breakLead 0.7 before)
 // deep routes. bonus: better cover men stay with them, extra speed x (covOf - 1); between = how much of the way (x skill) he gets between the receiver and a
 // ball in the air; trailK = x that step for a DB who trailed his man the whole route. A route reaching past yards is also covered to the difficulty
 // (diffFor(d).deep / deepTrack, easiest to hardest, adaptive slides between): hold = x the jam's slowdown, time, stick and won-jam coverage and the hand on the hip;
@@ -2419,6 +2422,9 @@ const BREAKDOWN = { range: 4.5 * YD, k: 0.72 };   // special-teams coverage: ins
 // tackled within range yd of the sideline by a man coming from the infield side at over speed yd/s sideways:
 // he's knocked out of bounds, sliding past yd beyond the line
 const SIDE_OUT = { range: 2.5, speed: 1.5, past: 1 };
+// a tackle from behind or the side (looks only: the game's fall clock, spot and whistle don't move): he is dragged t s bent over, staggering
+// (the fall's first `lean` share), then goes down over `fall` s. Head-on hits keep their own fast fall
+const TACKLE_DRAG = { t: 0.25, fall: 0.45, lean: 0.15 };
 const TACKLE_FALL = { runner: 0.45, tackler: 0.85, backBias: 0.5, fast: 0.3, slow: 0.5, sideRatio: 1.2, sideMin: 2, sideCarry: 1.1,
                       push: 0.95, slideTime: 0.85, speedPush: 0.6, maxSlide: 3.5 };   // maxSlide = most yd a tackled runner skids (sideline knock-outs excepted);   // (visual) the pair is driven push x that momentum, easing off over slideTime s; a tackler near top speed adds speedPush x his speed
 const BIG_HIT_PUSH = { base: 2.5 * YD, speed: 0.55, carry: 0.2, slide: 0.6, sideRatio: 1.2, olMass: 1.6 };   // (visual) hit stick: runner launched base + speed x the hitter's speed (+ carry x his own)
@@ -3221,7 +3227,7 @@ for (const s of SOLO) routeTag(s);
 // batted balls) and per step of the lineman's height (taller = more)
 const BODY = { wtStep: 15, htStep: 2,
   weightK: { power: 0.06, powerResist: 0.05, block: 0.06, shed: 0.04, sustain: 0.04, jam: 0.04, cut: -0.04, moves: -0.06, moveResist: -0.04 },
-  catch: 0.06, bat: 0.18, release: 3 };   // catch = radius per height step (everyone: receivers, backs, DBs); release = QB's release z (sprite units) per height step
+  catch: 0.06, bat: 0.18, release: 1.5 };   // catch = radius per height step (everyone: receivers, backs, DBs); release = QB's release z (sprite units) per height step
 // a player's catching / reaching radius from his height (1 for anyone without one)
 // how thick a "big" sprite is drawn, 0..1 (1 = full lineman build). Linemen are always full; a tight end's build comes from
 // his own weight (BULK_LB or lighter = built like a receiver, BULK_LB + BULK_SPAN or heavier = a lineman's frame)
@@ -3356,32 +3362,35 @@ for (const [team, s] of Object.entries(PHYS)) ROSTER[team].forEach((p, i) => {
 const FACE_SKINS = ['#f6d9c0', '#eec39d', '#dba679', '#c68a5e', '#a56b43', '#8a5233', '#6d3e25', '#4a2a19',
   '#c49d6c', '#e2b47c', '#7c4f47', '#3c2826'];   // (8-11 appended, never reorder: olive, golden, cool brown, cool deep)
 const FACE_HAIRS = ['#17110d', '#3a2414', '#6b4423', '#b58a4a', '#d8b865', '#a8431f', '#b8b8b8',
-  '#6e6a66', '#e4e0d8', '#7c3420', '#3d5fcf', '#8a3fb5'];   // (7-11 appended, never reorder: salt and pepper, white, auburn, dyed blue, dyed violet)
+  '#6e6a66', '#e4e0d8', '#7c3420', '#3d5fcf', '#8a3fb5', '#8c6239'];   // (7-12 appended, never reorder: salt and pepper, white, auburn, dyed blue, dyed violet, light brown)
 const FACE_SKIN_N0 = 8, FACE_HAIR_N0 = 7;   // (the old ramps' lengths: on-field looks without a face pick from these only)
 const FACE_SKIN_D = [0, 1, 2, 3, 4, 5, 6, 7, 3, 2, 5.5, 7.5];   // how deep each tone is (the appended ones sit between the old steps)
 const skD = s => FACE_SKIN_D[s] ?? s;
+// f.sx = an exact skin colour ('#rrggbb', optional); f.skin stays the nearest tone and drives skD. Every read of a face's skin colour goes through faceSkin
+const faceSkin = f => f && typeof f.sx === 'string' && /^#[0-9a-fA-F]{6}$/.test(f.sx) ? f.sx : FACE_SKINS[f && f.skin];
+const faceHasBeard = f => f.facial >= 3 && f.facial !== 15;   // (the look's beard flag: 3-14 and 16 yes, 0-2 and the pencil mustache no)
 const FACE_TIPS = [null, '#ecd98c', '#4f8fe6', '#d4503c', '#e07ac8'];   // f.tip: bleached / dyed tips (made-up faces and coaches only)
 const FACE_BEADS = ['#e8c040', '#f4f2ec', '#c84a3a', '#3a8ad8'];
 // f.hv = the variant inside the hair FAMILY f.hair (the hex code and LOOK_STYLE only know the family; a headshot player gets a variant of his own family)
 const HAIR_VARS = [['CLEAN', 'SHAVED', 'HORSESHOE'], ['LOW FADE', 'MID FADE', 'HIGH FADE', 'LINE-UP', '360 WAVES'], ['CREW CUT', 'SIDE PART', 'TEXTURED CROP', "WIDOW'S PEAK", 'RECEDING'],
   ['SLICK BACK', 'SIDE SWEEP', 'CURTAINS', 'POMPADOUR'], ['ROUND', 'TAPERED', 'FROHAWK', 'SPONGE CURLS'], ['STRAIGHT', 'WAVY', 'SHAGGY', 'MULLET', 'MAN BUN', 'PONYTAIL'],
-  ['SHORT LOCS', 'SHOULDER LOCS', 'TIED BACK', 'HIGH BUN', 'LOCS + FADE'], ['CORNROWS', 'BOX BRAIDS', 'BEADS', 'TWO BRAIDS'], ['CLASSIC', 'SLANTED', 'PART LINE'], ['LOOSE CURLS', 'TIGHT COILS', 'TWISTS']];
-const HV_W = [[5, 3, 1], [3, 3, 2, 2, 1.2], [4, 2.5, 2.5, 1.2, 1.2], [3, 3, 2, 1.2], [4, 3, 1, 2], [3, 3, 2, 0.6, 1.5, 1.5], [2, 4, 1.5, 1, 1.5], [4, 3, 1.5, 1.2], [4, 1.5, 1.5], [3, 3, 2]];
+  ['SHORT LOCS', 'SHOULDER LOCS', 'TIED BACK', 'HIGH BUN', 'LOCS + FADE', 'LONG LOCS'], ['CORNROWS', 'BOX BRAIDS', 'BEADS', 'TWO BRAIDS'], ['CLASSIC', 'SLANTED', 'PART LINE'], ['LOOSE CURLS', 'TIGHT COILS', 'TWISTS']];
+const HV_W = [[5, 3, 1], [3, 3, 2, 2, 1.2], [4, 2.5, 2.5, 1.2, 1.2], [3, 3, 2, 1.2], [4, 3, 1, 2], [3, 3, 2, 0.6, 1.5, 1.5], [2, 4, 1.5, 1, 1.5, 0], [4, 3, 1.5, 1.2], [4, 1.5, 1.5], [3, 3, 2]];
 const hvOld = f => f.hair === 5 && f.hx === 3 ? 4 : f.hair === 9 && f.hx === 4 ? 2 : f.hair === 1 && f.hx === 1 ? 1 : null;   // (old hx extras that became variants)
 const hvOf = f => { const n = (HAIR_VARS[f.hair] || [0]).length; return f.hv != null ? Math.min(n - 1, Math.max(0, f.hv | 0)) : hvOld(f) ?? 0; };
 const hatOf = f => f.hat ?? (f.acc & 1 ? 1 : 0);   // (old faces: acc bit 1 = the skull cap)
 // names for the coach creator; also the ranges coachClamp keeps a face inside (FACE_N = how many choices a small-int field has)
 const FACE_NAMES = {
-  shape: ['ROUND', 'OVAL', 'SQUARE', 'LONG'], chin: ['PLAIN', 'CLEFT', 'POINTED', 'WIDE'], jaw: ['SLIM', 'MEDIUM', 'THICK'], ear: ['SMALL', 'NORMAL', 'LARGE', 'CAULIFLOWER'],
+  shape: ['ROUND', 'OVAL', 'SQUARE', 'LONG', 'HEART', 'DIAMOND'], chin: ['PLAIN', 'CLEFT', 'POINTED', 'WIDE'], jaw: ['SLIM', 'MEDIUM', 'THICK', 'SQUARE'], ear: ['SMALL', 'NORMAL', 'LARGE', 'CAULIFLOWER'],
   frk: ['NONE', 'FRECKLES', 'DIMPLES', 'CHEEK SHADOW', 'MOLE', 'CHEEK SCAR', 'BROW SCAR'], tat: ['NONE', 'NECK SCRIPT', 'NECK STAR'],
   hair: ['BALD', 'BUZZ', 'SHORT', 'SWEPT', 'AFRO', 'LONG', 'DREADS', 'BRAIDS', 'HIGH-TOP', 'CURLY TOP'], tip: ['NONE', 'BLEACHED', 'BLUE', 'RED', 'PINK'],
-  eyeSh: ['ROUND', 'NARROW', 'HOODED', 'WIDE-SET', 'MONOLID', 'ALMOND', 'UPTURNED', 'DOWNTURNED', 'DEEP-SET'], brow: ['THIN', 'THICK', 'ARCHED', 'FLAT', 'BUSHY', 'SLIT', 'UNIBROW'],
-  nose: ['POINTED', 'BUTTON', 'BROAD', 'LONG', 'BRIDGE', 'NARROW', 'WIDE', 'CROOKED'], lip: ['THIN', 'MEDIUM', 'FULL'], expr: ['SMILE', 'NEUTRAL', 'GRIN', 'STERN'],
+  eyeSh: ['ROUND', 'NARROW', 'HOODED', 'WIDE-SET', 'MONOLID', 'ALMOND', 'UPTURNED', 'DOWNTURNED', 'DEEP-SET'], brow: ['THIN', 'THICK', 'ARCHED', 'FLAT', 'BUSHY', 'SLIT', 'UNIBROW', 'NATURAL'],
+  nose: ['POINTED', 'BUTTON', 'BROAD', 'LONG', 'BRIDGE', 'NARROW', 'WIDE', 'CROOKED', 'STRAIGHT'], lip: ['THIN', 'MEDIUM', 'FULL'], expr: ['SMILE', 'NEUTRAL', 'GRIN', 'STERN'],
   mo: ['PLAIN', 'SMIRK', 'GAP-TOOTH', 'MOUTHGUARD'], bag: ['NONE', 'LIGHT', 'HEAVY'], ln: ['NONE', 'SOME', 'DEEP'],
-  facial: ['CLEAN', 'STUBBLE', 'MUSTACHE', 'GOATEE', 'SHORT BEARD', 'FULL BEARD', 'LONG BEARD', 'CHIN STRAP', 'SOUL PATCH', 'HANDLEBAR', 'MUTTON CHOPS', 'CHIN GOATEE', 'PATCHY', 'BRAIDED BEARD'],
+  facial: ['CLEAN', 'STUBBLE', 'MUSTACHE', 'GOATEE', 'SHORT BEARD', 'FULL BEARD', 'LONG BEARD', 'CHIN STRAP', 'SOUL PATCH', 'HANDLEBAR', 'MUTTON CHOPS', 'CHIN GOATEE', 'PATCHY', 'BRAIDED BEARD', 'HEAVY STUBBLE', 'PENCIL MUSTACHE', 'VAN DYKE'],
   hat: ['NONE', 'SKULL CAP', 'BALL CAP', 'VISOR', 'BUCKET HAT', 'BEANIE', 'BANDANA', 'CHAMP CAP', 'POM BEANIE', 'PLAY VISOR'], gl: ['NONE', 'THIN', 'ROUND', 'AVIATOR', 'THICK', 'SUNGLASSES', 'READERS'],
   hs: ['NONE', 'BOTH EARS', 'ONE EAR', 'LEGEND SET'], mth: ['NONE', 'TOOTHPICK', 'GUM', 'WHISTLE', 'PLAY SHEET'], fit: ['V-NECK', 'HOODIE', 'CUT-OFF', 'QUARTER-ZIP', 'POLO', 'SUIT', 'SWEATER VEST', 'RAIN PONCHO'],
-  er: ['OFF', 'HOOPS', 'STUDS', 'DIAMONDS', 'ONE HOOP', 'DANGLES'],
+  er: ['OFF', 'HOOPS', 'STUDS', 'DIAMONDS', 'ONE HOOP', 'DANGLES', 'LEFT STUD', 'RIGHT STUD'],
 };
 const FACE_N = { mo: 4, hx: 5, gr: 5, eb: 6, stud: 2, xt: 1 << 10, mk: 2, co: 2, bcs: 2, acc: 32 };
 for (const k in FACE_NAMES) FACE_N[k] = FACE_NAMES[k].length;
@@ -3785,7 +3794,7 @@ for (const [team, s] of Object.entries(FACES)) ROSTER[team].forEach((p, i) => {
 const LOOK_STYLE = [0, 1, 1, 1, 2, 3, 3, 4, 2, 2];   // face hair (0 bald .. 9 curly top) -> on-field style (0 bald, 1 short, 2 tall, 3 long, 4 braids)
 for (const t of Object.keys(FACES)) for (const p of ROSTER[t]) {
   const f = p.face; if (!f) continue;
-  p.look = { skin: FACE_SKINS[f.skin], hair: FACE_HAIRS[f.hc], style: LOOK_STYLE[f.hair], beard: f.facial >= 3 };
+  p.look = { skin: faceSkin(f), hair: FACE_HAIRS[f.hc], style: LOOK_STYLE[f.hair], beard: faceHasBeard(f) };
 }
 // head and shoulders in a circle, centred at (cx, cy), radius R; o = { shirt, trim, num, bg, expr (morale: 2 grin / 1 flat / 4 frown; the stored
 // face is never changed), hurt (a band-aid doodle), sq (a rectangle crop for the yearbook photo, no circle) }
@@ -3793,7 +3802,7 @@ for (const t of Object.keys(FACES)) for (const p of ROSTER[t]) {
 // draft screens draw dozens a frame. drawAvatar0 = the real drawing (swaps the global ctx while it bakes, so it never reads ctx's font patch: HAND_FONT)
 const AV_CACHE = new Map(), AV = { max: 180, minPx: 6, maxPx: 300 };
 const FACE_KEYS = ['skin', 'shape', 'hair', 'hc', 'facial', 'eyes', 'expr', 'acc', 'cap', 'bc', 'brow', 'eyeSh', 'nose', 'mo', 'frk', 'hx', 'jaw', 'ln', 'gr', 'eb', 'stud',
-  'hv', 'tip', 'lip', 'ear', 'chin', 'bag', 'tat', 'hl', 'hat', 'gl', 'hs', 'mth', 'fit', 'xt', 'er', 'gear'];   // (every field drawAvatar0 reads: the cache key; a new drawn field goes here)
+  'sx', 'hv', 'tip', 'lip', 'ear', 'chin', 'bag', 'tat', 'hl', 'hat', 'gl', 'hs', 'mth', 'fit', 'xt', 'er', 'gear'];   // (every field drawAvatar0 reads: the cache key; a new drawn field goes here)
 const faceMix = (a, b, t) => { const p = c => [1, 3, 5].map(i => parseInt(c.slice(i, i + 2), 16)), A = p(a), B = p(b); return '#' + A.map((v, i) => Math.round(v + (B[i] - v) * t).toString(16).padStart(2, '0')).join(''); };
 function drawAvatar(f, cx, cy, R, o = {}) {
   const t = ctx.getTransform(), k = Math.hypot(t.a, t.b) || 1, pr = R * k;
@@ -3814,7 +3823,7 @@ function drawAvatar(f, cx, cy, R, o = {}) {
 }
 function drawAvatar0(f, cx, cy, R, o = {}) {
   const grL = f.gr | 0, greyTo = (c, l) => l <= 1 ? c : faceMix(c, l === 2 ? FACE_HAIRS[7] : l === 3 ? FACE_HAIRS[6] : FACE_HAIRS[8], l === 2 ? 0.5 : l === 3 ? 0.78 : 0.9);   // (gr 2-4 grey the hair, the beard one level ahead; 0 / 1 draw as before)
-  const u = R / 50, skin = FACE_SKINS[f.skin] || FACE_SKINS[3], dark = mixHex(skin, 0.2), hair = greyTo(FACE_HAIRS[f.hc] || FACE_HAIRS[0], grL), beard = greyTo(FACE_HAIRS[f.bc ?? f.hc] || FACE_HAIRS[f.hc] || FACE_HAIRS[0], grL >= 2 ? Math.min(f.co ? 4 : 3, grL + 1) : 0);
+  const u = R / 50, skin = faceSkin(f) || FACE_SKINS[3], dark = mixHex(skin, 0.2), hair = greyTo(FACE_HAIRS[f.hc] || FACE_HAIRS[0], grL), beard = greyTo(FACE_HAIRS[f.bc ?? f.hc] || FACE_HAIRS[f.hc] || FACE_HAIRS[0], grL >= 2 ? Math.min(f.co ? 4 : 3, grL + 1) : 0);
   const line = FACE_LINE, TAU = Math.PI * 2, D = faceDer(f), dv = (k, n) => ((D >>> k) % n), sd = skD(f.skin);
   const brow = f.brow ?? dv(2, 4), eyeSh = f.eyeSh ?? (dv(5, 3) ? 0 : dv(7, 4)), nose = f.nose ?? dv(9, 5), mo = f.mo ?? 0, frk = f.frk ?? 0, hx = f.hx ?? 0;
   const jaw = f.jaw ?? 1, ln = f.ln ?? (f.hc === 6 ? 1 : 0), gr = f.gr ?? 0, eb = f.eb ?? 0, expr = o.expr ?? f.expr;
@@ -3822,7 +3831,7 @@ function drawAvatar0(f, cx, cy, R, o = {}) {
   const hat0 = hatOf(f), hat = ACH_HAT_BASE[hat0] ?? hat0, hatC = (f.cap ?? 0) >= FACE_CAPS.length ? (o.shirt || '#2a62b0') : FACE_CAPS[f.cap ?? 0] || FACE_CAPS[0];
   const gl = f.gl ?? (f.acc & 4 ? 1 : 0), hs = ACH_HS_BASE[f.hs] ?? f.hs ?? (f.acc & 8 ? 1 : 0), mth = f.mth ?? 0, xt0 = f.xt ?? 0, xt = xt0 | (xt0 & 16 ? 2 : 0) | (xt0 & 32 ? 8 : 0) | (xt0 & 64 ? 4 : 0) | (xt0 & 256 ? 1 : 0), tipC = FACE_TIPS[f.tip ?? 0] || null;
   const capped = hat > 0 && hat !== 3;   // (a visor shows the hair on top)
-  const rx = [20, 18, 21, 17][f.shape] + (jaw - 1) * 0.8, ry = [22, 25, 23, 27][f.shape], top = -4 - ry, chin = -4 + ry, my = chin - 9;   // head (units: the circle's radius is 50)
+  const rx = [20, 18, 21, 17, 20, 18.5][f.shape] + (jaw - 1) * 0.8, ry = [22, 25, 23, 27, 25, 26][f.shape], top = -4 - ry, chin = -4 + ry, my = chin - 9;   // head (units: the circle's radius is 50)
   ctx.save(); ctx.translate(cx, cy); ctx.scale(u, u);
   ctx.lineJoin = 'round'; ctx.lineCap = 'round'; ctx.lineWidth = 1.7; ctx.strokeStyle = line;
   const dash = [3 + dv(3, 5), 2 + dv(11, 4), 6 + dv(13, 5), 2 + dv(17, 3)];   // (this face's own pencil wobble: static, faces never boil)
@@ -3835,7 +3844,15 @@ function drawAvatar0(f, cx, cy, R, o = {}) {
     ctx.beginPath();
     if (f.shape === 2) { if (ctx.roundRect) ctx.roundRect(-rx - e, top - e, 2 * rx + 2 * e, 2 * ry + 2 * e, 11); else ctx.rect(-rx - e, top - e, 2 * rx + 2 * e, 2 * ry + 2 * e); return; }
     const a = rx + e, b = ry + e, cs = chn === 2 || jaw < 2 ? chn : 3;   // (a heavy jaw = the wide chin: one outline, no double chin)
-    if (cs === 2 || cs === 3) {
+    if (f.shape === 4) {   // heart: wide temples, the sides tapering to a narrow chin
+      ctx.ellipse(0, -7, a, b - 3, 0, Math.PI, TAU);
+      ctx.bezierCurveTo(a, -4 + b * 0.38, a * 0.4, -4 + b * 0.86, 0, -4 + b + 0.6); ctx.bezierCurveTo(-a * 0.4, -4 + b * 0.86, -a, -4 + b * 0.38, -a, -7); ctx.closePath();
+    } else if (f.shape === 5) {   // diamond: a narrow forehead and chin, widest at the cheekbones
+      ctx.moveTo(0, top - e); ctx.bezierCurveTo(a * 0.5, top - e, a, -4 - b * 0.55, a, -2); ctx.bezierCurveTo(a, -2 + b * 0.5, a * 0.4, -4 + b * 0.82, 0, -4 + b + 0.6);
+      ctx.bezierCurveTo(-a * 0.4, -4 + b * 0.82, -a, -2 + b * 0.5, -a, -2); ctx.bezierCurveTo(-a, -4 - b * 0.55, -a * 0.5, top - e, 0, top - e); ctx.closePath();
+    } else if (jaw === 3) {   // square jaw: straight sides to flat corners on the jaw line
+      ctx.ellipse(0, -4, a, b, 0, Math.PI, TAU); ctx.lineTo(a, -4 + b - 5); ctx.quadraticCurveTo(a, -4 + b, a - 4, -4 + b); ctx.lineTo(-a + 4, -4 + b); ctx.quadraticCurveTo(-a, -4 + b, -a, -4 + b - 5); ctx.closePath();
+    } else if (cs === 2 || cs === 3) {
       ctx.ellipse(0, -4, a, b, 0, Math.PI, TAU);
       if (cs === 2) { ctx.bezierCurveTo(a, -4 + b * 0.55, a * 0.42, -4 + b * 0.94, 0, -4 + b + 1.2); ctx.bezierCurveTo(-a * 0.42, -4 + b * 0.94, -a, -4 + b * 0.55, -a, -4); }
       else { ctx.bezierCurveTo(a, -4 + b * 0.78, a * 0.78, -4 + b, 0, -4 + b); ctx.bezierCurveTo(-a * 0.78, -4 + b, -a, -4 + b * 0.78, -a, -4); }
@@ -3897,7 +3914,7 @@ function drawAvatar0(f, cx, cy, R, o = {}) {
   clipOuter(); ctx.fillStyle = o.bg || FACE_BG; ctx.fill();
   ctx.save(); clipOuter(); ctx.clip();
   // --- shoulders: the jersey (players: v-neck + number) or a coach's outfit (f.fit; missing = the old v-neck)
-  const shirt = f.fit === 7 ? ACH_PONCHO : o.shirt || '#2a62b0', nw = [7, 8, 10.5][jaw], fit = ACH_FIT_BASE[f.fit] ?? f.fit ?? 0;   // (fit 7 = the rain poncho: a yellow hoodie)
+  const shirt = f.fit === 7 ? ACH_PONCHO : o.shirt || '#2a62b0', nw = [7, 8, 10.5, 11][jaw], fit = ACH_FIT_BASE[f.fit] ?? f.fit ?? 0;   // (fit 7 = the rain poncho: a yellow hoodie)
   const shPath = () => { ctx.beginPath(); ctx.moveTo(-50, 52); ctx.quadraticCurveTo(-46, 26, -14, 22); ctx.lineTo(14, 22); ctx.quadraticCurveTo(46, 26, 50, 52); ctx.closePath(); };
   if (fit === 1 || fit === 2) ell(0, 12, rx + 7, 15, mixHex(shirt, 0.28));   // (the hood, behind the neck)
   shPath(); fin(fit === 5 ? '#2b2d37' : fit === 6 ? '#efece4' : shirt);
@@ -3947,7 +3964,7 @@ function drawAvatar0(f, cx, cy, R, o = {}) {
     if (tat === 1) for (let k = 0; k < 3; k++) { ctx.moveTo(x - 2.4, 13 + k * 2.6); ctx.bezierCurveTo(x - 1, 11.8 + k * 2.6, x + 0.6, 14.2 + k * 2.6, x + 2.4, 12.6 + k * 2.6); }
     else { for (let k = 0; k < 5; k++) { const a = -Math.PI / 2 + k * TAU * 2 / 5; ctx[k ? 'lineTo' : 'moveTo'](x + Math.cos(a) * 3, 17 + Math.sin(a) * 3); } ctx.closePath(); }
     ctx.stroke(); ctx.restore(); }
-  if (xt & 8) { ctx.save(); ctx.strokeStyle = '#d9a82a'; ctx.lineWidth = 1.3; ctx.setLineDash([1.4, 0.9]); ctx.beginPath(); ctx.moveTo(-nw - 1, 20); ctx.quadraticCurveTo(0, 36, nw + 1, 20); ctx.stroke(); ctx.restore(); ell(0, 28.6, 1.8, 2.2, '#e8bd3a', false); }
+  if (xt & 8) { const thick = (((f.gy | 0) >> 21) & 15) === 10; ctx.save(); ctx.strokeStyle = thick ? '#d8dde3' : '#d9a82a'; ctx.lineWidth = thick ? 2.2 : 1.3; ctx.setLineDash([1.4, 0.9]); ctx.beginPath(); ctx.moveTo(-nw - 1, 20); ctx.quadraticCurveTo(0, 36, nw + 1, 20); ctx.stroke(); ctx.restore(); ell(0, 28.6, 1.8, 2.2, '#e8bd3a', false); }
   if (xt & 2) { ctx.strokeStyle = '#1c1c24'; ctx.lineWidth = 1.3; ctx.beginPath(); ctx.moveTo(-nw + 1, 20); ctx.lineTo(-1.4, 40); ctx.moveTo(nw - 1, 20); ctx.lineTo(1.4, 40); ctx.stroke(); reset(); ctx.lineWidth = 1.1; rr(-2.6, 39.5, 7, 4.2, 1.6, '#c9ccd2'); ell(4.4, 41.6, 1.2, 1.2, '#8a8e96', false); reset(); }
   if (xt & 4) { const tw = () => { ctx.beginPath(); ctx.moveTo(17, 23); ctx.quadraticCurveTo(30, 21.5, 40, 30); ctx.lineTo(45, 52); ctx.lineTo(30, 52); ctx.quadraticCurveTo(28, 36, 15, 29); ctx.closePath(); };
     shp(tw, '#f4f2ec', () => { ctx.strokeStyle = mixHex(shirt, 0.1); ctx.lineWidth = 1.4; ctx.beginPath(); ctx.moveTo(22, 24.5); ctx.quadraticCurveTo(33, 28, 37, 52); ctx.moveTo(25, 23.5); ctx.quadraticCurveTo(36, 27, 40, 52); ctx.stroke(); }); }
@@ -3974,7 +3991,7 @@ function drawAvatar0(f, cx, cy, R, o = {}) {
     } else if (hv === 5) loc(rx - 2, -6, rx + 7, chin + 17, 3, 7, 3.5, hair, false);   // (ponytail behind, past the neck)
   }
   if (ys === 6 && hv !== 3) {   // locs behind the head: from the crown, varied lengths (tied back = a bundle down the back)
-    const yEnd = hv === 0 ? chin - 4 : hv === 4 ? chin + 3 : chin + 17;
+    const yEnd = hv === 0 ? chin - 4 : hv === 4 ? chin + 3 : hv === 5 ? chin + 28 : chin + 17;
     for (const s of [-1, 1]) for (let k = 0; k < (hv === 2 ? 4 : 5); k++) {
       const L = dv(k * 4 + (s > 0 ? 2 : 0), 7);
       if (hv === 2) loc(s * (rx - 7 + k * 1.3), top + 8, s * (rx + 1 + k * 1.2), chin + 12 + L, s * 1.5, 4.2, 3.2);
@@ -4018,10 +4035,11 @@ function drawAvatar0(f, cx, cy, R, o = {}) {
     eyeP(s, true); ctx.lineWidth = eyeSh === 4 ? 1.3 : 1; ctx.strokeStyle = line; ctx.stroke();   // (upper lid line)
     if (eyeSh === 8) { ctx.strokeStyle = mixHex(skin, 0.38); ctx.globalAlpha = 0.55; ctx.lineWidth = 1.5; ctx.beginPath(); ctx.ellipse(s * ex, -6.4, ewx + 0.6, ewy + 1.6, 0, Math.PI * 1.1, Math.PI * 1.9); ctx.stroke(); ctx.globalAlpha = 1; }   // (deep-set: shadow under the brow bone)
     if (bag) { ctx.strokeStyle = mixHex(skin, 0.36); ctx.globalAlpha = 0.6; ctx.lineWidth = 0.7; ctx.beginPath(); for (let k = 0; k < bag; k++) { const y = -6 + ewy + 1.3 + k * 1.5; ctx.moveTo(s * ex - 3.6 + k, y); ctx.quadraticCurveTo(s * ex, y + 1.6, s * ex + 3.6 - k, y); } ctx.stroke(); ctx.globalAlpha = 1; }
-    const by = eyeSh === 2 || eyeSh === 8 ? -12.4 : -12, bw = [1.4, 2.9, 1.9, 2.2, 3.6, 2.6, 2.8][brow] ?? 2, in0 = frown ? by - 1.8 : stern ? by + 1.5 : by - 0.5, out0 = frown ? by + 0.6 : stern ? by - 1.5 : by;
+    const by = eyeSh === 2 || eyeSh === 8 ? -12.4 : -12, bw = [1.4, 2.9, 1.9, 2.2, 3.6, 2.6, 2.8, 0.5][brow] ?? 2, in0 = frown ? by - 1.8 : stern ? by + 1.5 : by - 0.5, out0 = frown ? by + 0.6 : stern ? by - 1.5 : by;
     const bc = gr && f.hc !== 6 ? mixHex(bcol, 0.3, 255) : bcol;
     ctx.beginPath(); ctx.moveTo(s * (ex + 4.5), out0);
-    if (brow === 2) ctx.quadraticCurveTo(s * (ex + 0.5), by - 3.4, s * (ex - 4), in0); else if (brow === 3) ctx.lineTo(s * (ex - 4), out0 + (in0 - out0) * 0.4); else ctx.quadraticCurveTo(s * ex, by - 1.4, s * (ex - 4), in0);
+    if (brow === 7) { ctx.quadraticCurveTo(s * (ex + 0.8), by - 2.3, s * (ex - 4), in0 - 0.9); ctx.lineTo(s * (ex - 4), in0 + 1); ctx.quadraticCurveTo(s * (ex + 0.8), by - 0.1, s * (ex + 4.5), out0 + 0.1); ctx.closePath(); ctx.fillStyle = bc; ctx.fill(); }   // (natural: thick at the inner end, tapering to the tail along the brow bone)
+    else if (brow === 2) ctx.quadraticCurveTo(s * (ex + 0.5), by - 3.4, s * (ex - 4), in0); else if (brow === 3) ctx.lineTo(s * (ex - 4), out0 + (in0 - out0) * 0.4); else ctx.quadraticCurveTo(s * ex, by - 1.4, s * (ex - 4), in0);
     ctx.lineWidth = bw; ctx.strokeStyle = bc; ctx.stroke();
     if (brow === 4) { ctx.lineWidth = 0.7; ctx.beginPath(); for (let k = 0; k < 6; k++) { const x = s * (ex + 4 - k * 1.5), y = out0 + (in0 - out0) * k / 6 - 0.6; ctx.moveTo(x, y + 1.6); ctx.lineTo(x - s * 0.8, y - 1.4); } ctx.stroke(); }   // (bushy: stray hairs)
     if ((brow === 5 && s === (dv(4, 2) ? 1 : -1)) || (frk === 6 && s === (dv(6, 2) ? 1 : -1))) {   // (a shaved slit / a scar through the brow)
@@ -4038,6 +4056,7 @@ function drawAvatar0(f, cx, cy, R, o = {}) {
   else if (nose === 5) { ctx.moveTo(0.2, -8); ctx.lineTo(-0.2, 1.4); ctx.quadraticCurveTo(0.8, 2.4, 1.6, 1.6); }   // (narrow)
   else if (nose === 6) { ctx.moveTo(-1.4, -3); ctx.lineTo(-2.4, 0.4); ctx.moveTo(-5, 1); ctx.quadraticCurveTo(-4.8, 3.8, -1.8, 3); ctx.quadraticCurveTo(0, 4, 1.8, 3); ctx.quadraticCurveTo(4.8, 3.8, 5, 1); }   // (wide)
   else if (nose === 7) { ctx.moveTo(-0.4, -8); ctx.quadraticCurveTo(1.6, -4, 0.2, -1.4); ctx.lineTo(-1.6, 1.8); ctx.quadraticCurveTo(0.4, 3.2, 2, 2); }   // (crooked: a bent bridge)
+  else if (nose === 8) { ctx.moveTo(0.2, -7); ctx.lineTo(-0.5, 1.4); ctx.quadraticCurveTo(0.1, 3.3, 2.1, 2.2); ctx.moveTo(-2, 2.2); ctx.quadraticCurveTo(-1.4, 3, -0.5, 2.6); }   // (straight: a medium straight bridge, a modest rounded tip)
   else { ctx.moveTo(-0.6, -7); ctx.quadraticCurveTo(-3, -1, -1.4, 1.8); ctx.quadraticCurveTo(0.5, 3, 2, 1.8); }   // (bridge)
   ctx.stroke();
   if (nose === 2 || nose === 6) { ctx.fillStyle = mixHex(skin, 0.45); ctx.globalAlpha = 0.4; for (const s of [-1, 1]) { ctx.beginPath(); ctx.ellipse(s * 2, 2.4, 1, 0.6, 0, 0, TAU); ctx.fill(); } ctx.globalAlpha = 1; }   // (a nostril hint)
@@ -4072,6 +4091,7 @@ function drawAvatar0(f, cx, cy, R, o = {}) {
     ctx.restore();
   };
   if (fh === 1) beardFill(my - 6, 0.3);
+  if (fh === 14) beardFill(my - 9, 0.58);   // heavy stubble: the same area, denser and darker, no strands
   if (fh === 12) {   // patchy stubble: clumps with skin between
     ctx.save(); headPath(); ctx.clip(); ctx.fillStyle = beard; ctx.globalAlpha = 0.5;
     for (const [qx, qy, n] of [[-rx * 0.62, my - 1, 9], [rx * 0.6, my - 2, 7], [0, my + 6.5, 10], [-4, my - 4.6, 5], [4.5, my - 4.6, 4], [-rx * 0.8, my - 9, 5], [rx * 0.8, my - 7, 3]])
@@ -4105,7 +4125,7 @@ function drawAvatar0(f, cx, cy, R, o = {}) {
     ctx.beginPath(); ctx.moveTo(-7, my2 - 3); ctx.lineTo(-8.5, my2 + 3); ctx.quadraticCurveTo(-7, my2 + 12.5, 0, my2 + 13); ctx.quadraticCurveTo(7, my2 + 12.5, 8.5, my2 + 3); ctx.lineTo(7, my2 - 3);
     ctx.lineTo(5.6, my2 - 0.5); ctx.quadraticCurveTo(0, my2 + 5.2, -5.6, my2 - 0.5); ctx.closePath(); ctx.fillStyle = beard; ctx.fill();
   }
-  if (fh === 11) { ctx.beginPath(); ctx.moveTo(-5.8, my2 + 1.4); ctx.quadraticCurveTo(-7.6, my2 + 11, 0, my2 + 12.6); ctx.quadraticCurveTo(7.6, my2 + 11, 5.8, my2 + 1.4); ctx.quadraticCurveTo(0, my2 + 5.6, -5.8, my2 + 1.4); ctx.closePath(); ctx.fillStyle = beard; ctx.fill(); }   // (chin goatee, no mustache)
+  if (fh === 11 || fh === 16) { ctx.beginPath(); ctx.moveTo(-5.8, my2 + 1.4); ctx.quadraticCurveTo(-7.6, my2 + 11, 0, my2 + 12.6); ctx.quadraticCurveTo(7.6, my2 + 11, 5.8, my2 + 1.4); ctx.quadraticCurveTo(0, my2 + 5.6, -5.8, my2 + 1.4); ctx.closePath(); ctx.fillStyle = beard; ctx.fill(); }   // (chin goatee, no mustache)
   if (fh === 8) { ctx.beginPath(); ctx.moveTo(-1.8, my2 + 3.4); ctx.quadraticCurveTo(0, my2 + 2.8, 1.8, my2 + 3.4); ctx.lineTo(0, my2 + 7.6); ctx.closePath(); ctx.fillStyle = beard; ctx.fill(); }   // (soul patch)
   // mouth (o.expr = morale: 2 grin, 1 flat, 4 frown; mo only flavours the face's own expression); lips (thin / medium / full) under it
   const m = o.expr != null ? 0 : mo, grin = expr === 2 || m === 2;
@@ -4124,7 +4144,8 @@ function drawAvatar0(f, cx, cy, R, o = {}) {
     else if (expr === 4) { ctx.moveTo(-5.5, my2 + 2.6); ctx.quadraticCurveTo(0, my2 - 3, 5.5, my2 + 2.6); }   // (frown)
     else { ctx.moveTo(-5, my2 + 1); ctx.quadraticCurveTo(0, my2 - 1.5, 5, my2 + 1); }
     ctx.stroke(); reset(); }
-  if (fh === 2 || fh === 3 || bardy) {   // mustache
+  if (fh === 15) { ctx.beginPath(); ctx.moveTo(-6.6, my2 - 3.3); ctx.quadraticCurveTo(-3, my2 - 5.6, 0, my2 - 4); ctx.quadraticCurveTo(3, my2 - 5.6, 6.6, my2 - 3.3); ctx.lineWidth = 1.3; ctx.strokeStyle = beard; ctx.stroke(); reset(); }   // (pencil mustache: a thin line just above the lip)
+  if (fh === 2 || fh === 3 || fh === 16 || bardy) {   // mustache
     ctx.beginPath(); ctx.moveTo(-7, my2 - 3.5); ctx.quadraticCurveTo(-3, my2 - 7, 0, my2 - 3.8); ctx.quadraticCurveTo(3, my2 - 7, 7, my2 - 3.5);
     ctx.quadraticCurveTo(3, my2 - 1.5, 0, my2 - 2.6); ctx.quadraticCurveTo(-3, my2 - 1.5, -7, my2 - 3.5); ctx.closePath(); ctx.fillStyle = beard; ctx.fill();
   }
@@ -4236,7 +4257,7 @@ function drawAvatar0(f, cx, cy, R, o = {}) {
       () => hatch(-rx - 8, top, rx + 8, chin + 4, hairTex, 0.38 * texA, 2.8, 0.85, 0.06), 1.1);
     loc(s * (rx + 2.5), chin - 5, s * (rx + 9.5), chin + 22 + dv(s > 0 ? 5 : 6, 4), s * (hv === 1 ? 3 : 1.5), 7, hv === 2 ? 2.4 : 3.6, hair, false);
   }
-  if (ys === 6 && (hv === 0 || hv === 1)) for (const s of [-1, 1]) loc(s * (rx - 1.2), top + 12, s * (rx + 1.8), hv ? chin + 4 : chin - 7, s * 1, 4, 3.2);
+  if (ys === 6 && (hv === 0 || hv === 1 || hv === 5)) for (const s of [-1, 1]) loc(s * (rx - 1.2), top + 12, s * (rx + 1.8), hv === 5 ? chin + 14 : hv ? chin + 4 : chin - 7, s * 1, 4, 3.2);
   if (ys === 7 && (hv === 1 || hv === 2)) for (const s of [-1, 1]) for (let k = 0; k < 2; k++) braid(s * (rx - 2.5 + k * 2), top + 12 + k, s * (rx + 0.5 + k * 1.5), chin + 8 + k * 4, s, 3.2, hv === 2);
   if (ys === 7 && hv === 3) for (const s of [-1, 1]) braid(s * (rx + 0.5), -3, s * (rx + 5), chin + 26, s * 2.4, 5);
   if ([1, 2, 3, 8, 9].includes(ys) || (ys === 4 && hv !== 2) || (ys === 6 && hv === 4)) {   // sideburns (joining a beard)
@@ -4309,8 +4330,8 @@ function drawAvatar0(f, cx, cy, R, o = {}) {
   if (f.acc & 16) {   // earrings (bit 16: face objects only): hoops / studs / diamonds / one hoop / dangles (old faces: stud picks)
     const er = f.er || (f.stud ? 2 : 1), ly = -4 + eh - 1;
     ctx.strokeStyle = '#d9a82a'; ctx.fillStyle = '#e8bd3a'; ctx.lineWidth = 1.1;
-    for (const s of er === 4 ? [-1] : [-1, 1]) { const x = s * (rx + 0.6); ctx.beginPath();
-      if (er === 2) { ctx.arc(x, ly - 2.4, 1.1, 0, TAU); ctx.fill(); }
+    for (const s of er === 4 || er === 7 ? [-1] : er === 6 ? [1] : [-1, 1]) { const x = s * (rx + 0.6); ctx.beginPath();   // (6 his left = the viewer's right, 7 his right)
+      if (er === 2 || er >= 6) { ctx.arc(x, ly - 2.4, 1.1, 0, TAU); ctx.fill(); }
       else if (er === 3) { ctx.fillStyle = '#eaf4ff'; ctx.arc(x, ly - 2.4, 1.4, 0, TAU); ctx.fill(); ctx.strokeStyle = '#ffffff'; ctx.lineWidth = 0.5; ctx.beginPath(); ctx.moveTo(x - 2.2, ly - 2.4); ctx.lineTo(x + 2.2, ly - 2.4); ctx.moveTo(x, ly - 4.6); ctx.lineTo(x, ly - 0.2); ctx.stroke(); ctx.fillStyle = '#e8bd3a'; ctx.strokeStyle = '#d9a82a'; ctx.lineWidth = 1.1; }
       else if (er === 5) { ctx.moveTo(x, ly - 1); ctx.lineTo(x, ly + 3); ctx.stroke(); ctx.beginPath(); ctx.moveTo(x, ly + 2.4); ctx.lineTo(x, ly + 6); ctx.moveTo(x - 1.4, ly + 3.6); ctx.lineTo(x + 1.4, ly + 3.6); ctx.stroke(); }
       else { ctx.arc(x, ly + 0.6, 1.8, 0, TAU); ctx.stroke(); } }
@@ -4417,7 +4438,7 @@ KICKERS.replace(/\n/g, '').split(';').forEach(e => {
   const s = (+spd + +awr + +kpw + +kac + at.poi) * SCORE_K;
   p.stars = Math.max(1, Math.min(5, 1 + Math.floor((s - 20) / 4) / 2));   // (the same scale as scoreOf / starsOfScore, which come later)
   p.trade = p.stars >= 4.5 ? 3 : p.stars >= 3.5 ? 4 : 5; p.potential = p.stars;
-  p.look = { skin: FACE_SKINS[p.face.skin], hair: FACE_HAIRS[p.face.hc], style: LOOK_STYLE[p.face.hair], beard: p.face.facial >= 3 };
+  p.look = { skin: faceSkin(p.face), hair: FACE_HAIRS[p.face.hc], style: LOOK_STYLE[p.face.hair], beard: faceHasBeard(p.face) };
   R.push(p);
 });
 // --- potential: a player's rating is the sum of his four attributes (out of 60), in half stars: 1 star from 20, a half star

@@ -248,7 +248,7 @@ function updateFlight(dt) {
         // receiver he's worse at that unless it's thrown right at him (then he leaps or lays out for it),
         // but better at getting a hand in. Not squared up to the ball, he's worse at holding on.
         const eyes = d.eyes;
-        const pickMult = (eyes === 'ball' ? 1.5 : eyes === 'receiver' ? (dd <= PICK_RANGE ? 1.4 : 0.7) : 1) * (facesBall(d) ? 1 : PICK_BLIND) *
+        const pickMult = (eyes === 'ball' ? PICK_EYES.ball : eyes === 'receiver' ? (dd <= PICK_RANGE ? PICK_EYES.near : PICK_EYES.far) : 1) * (facesBall(d) ? 1 : PICK_BLIND) *
                          (1 + DUCK_PICK * (ball.duck || 0)) * dbSkill(d) * (ball.bullet ? BULLET_PICK : 1);   // a wobbler (the QB got hit) hangs up there for him
         const deflMult = (eyes === 'receiver' ? 1.4 : eyes === 'ball' ? 0.85 : 1) * (1 + DB_SKILL.pbu * (dbSkill(d) - 1));
         if ((eyes === 'receiver' || (!udCtl(d) && Math.random() < (eyes === 'ball' || watchingBall(d) ? DB_LEAP.eyesBall : DB_LEAP.ball))) && dd <= PICK_RANGE * 1.2 && !guardsOther(d)) {   // (CPU DBs with eyes on the ball also go up for it more often: DB_LEAP.ball)
@@ -1262,7 +1262,7 @@ const DEF = {
   hit: { window: 0.6, range: 3 },      // C: the hit stick press (always a hit stick, even on a long shot) stays good this long (s), from this close (yards)
   secure: { window: 0.5, range: 2.4, miss: 0.55, fumble: 0.15 },   // G: secure tackle: x miss chance, x fumble odds (and no strip), yards you can start it from, press window (s)
   oneHandPick: 0.3,      // F in the air: a one-hander holds on x this as often as a two-hand leap (it's mostly a tip)
-  jump: { window: 0.35, perfect: 0.7, pick: 0.95, range: 7 },   // W in the air: timing window (s), q for a perfect jump, pick chance, yards from the ball
+  jump: { window: 0.35, perfect: 0.65, pick: 0.95, range: 7, base: 0.15, perQ: 0.8 },   // W in the air: timing window (s), q for a perfect jump, pick chance, yards from the ball
   rush: { bull: 0.7, swim: 1.1, drop: 0.3, spin: 0.4 },   // spin: chance R beats the block (it's always animated)
    // extra block-shed progress per s while pressing a move; hold A this long to let go and drop
   turn: 1.7,             // x the defender's acceleration while you steer him (changes of direction)
@@ -1272,7 +1272,7 @@ const DEF = {
   idle: 0.6,            // s with no defensive keys before the computer steers your defender (any key hands him straight back; 0 = never)
   ballPath: { cone: 0.2, k: 0.7, look: 24 },   // ball in the air, you steering: keys within acos(cone) of his best catch point bend k of the way onto it (the earliest / highest spot he can get to in time); look = samples along the flight
   pick: { reach: 1.35, high: 10 * S, timing: 1.3, magnet: 2.5, magnetQ: 0.3, hands: 1.25, twoHand: 0.95,
-          pull: 7, pull0: 0.5, pullAcc: 40, grab: 0.7, look: 0.6, carry: 0.75 },   // your R leap: x roll distance, + height the roll still allows, x the timing window, yd/s he drifts toward the ball in the air (x timing q, from q >= magnetQ). The leap keeps his launch momentum: a pick is only won when the ball's path passes within grab + carry yd of where his hands are going; then his hands / lean adjust (pull yd/s, from pull0 of it at pullAcc yd/s/s) toward the path, the drift and the adjustment together at most carry yd (x DEFENDER ASSIST), and it is caught only with hands-to-ball <= grab yd and the ball no higher than his hands
+          pull: 7, pull0: 0.5, pullAcc: 40, grab: 0.7, grabPerf: 1.4, look: 0.6, carry: 0.75 },   // your R leap: x roll distance, + height the roll still allows, x the timing window, yd/s he drifts toward the ball in the air (x timing q, from q >= magnetQ). The leap keeps his launch momentum: a pick is only won when the ball's path passes within grab + carry yd of where his hands are going; then his hands / lean adjust (pull yd/s, from pull0 of it at pullAcc yd/s/s) toward the path, the drift and the adjustment together at most carry yd (x DEFENDER ASSIST), and it is caught only with hands-to-ball <= grab yd and the ball no higher than his hands
 };
 const dkeys = {};
 const DEF_INPUT = ['KeyW', 'KeyA', 'KeyS', 'KeyD', 'ArrowUp', 'ArrowDown', 'ArrowLeft', 'ArrowRight', 'KeyC', 'KeyV', 'KeyF', 'KeyG', 'KeyR', 'KeyT', 'Tab'];   // (held: you're steering your defender)
@@ -1490,7 +1490,7 @@ function defJump(one = false) {
   }
   if (ud.userJump) ud.userJump.lag = lag;   // (userPickCheck also measures to the ball he saw)
   ud.eyes = 'ball';
-  if (ud.userJump) ud.userJump.look = Math.random() < 0.85;   // (usually his head turns to track the ball through the leap)
+  if (ud.userJump) ud.userJump.look = facesBall(ud);   // (he leapt facing the ball: his eyes stay on it through the leap; his back to it, no perfect pick and worse hands)
   // your leap's timing: hand outlines at his hands, green for perfect, else yellow (a bit early / late) shading to red (way off)
   if (!one) {
     const perfect = q >= DEF.jump.perfect, f = Math.max(0, Math.min(1, q / DEF.jump.perfect));
@@ -1515,11 +1515,11 @@ function userPickCheck(dt = 0) {
   if (j.lag) { const h = histAt(j.lag); if (h) { const dh = Math.hypot(d.x - h.ball[0], d.y - h.ball[1]) / rk; if (dh < dd) { dd = dh; bz = h.ball[2]; } } }   // (an online guest's leap: the ball where his screen had it, if that's closer)
   if (dd <= DEFLECT_RANGE * (1.3 + 0.8 * j.q) * DEF.pick.reach * (j.dive ? 0.7 : 1) && (j.dive || bz <= (d.reachZ || 44 * S) * rk + d.z + 12 * S + DEF.pick.high + (tut ? TUT_PICK.high : 0))) {
     // catching ratings decide the pick; a one-hander is mostly a tip. Whatever he doesn't hold on to is a tip.
-    const ctc = rm(d, 'ctc', 'ball'), base = j.q >= DEF.jump.perfect ? DEF.jump.pick : 0.1 + 0.7 * j.q;
+    const ctc = rm(d, 'ctc', 'ball'), base = (j.q >= DEF.jump.perfect ? DEF.jump.pick : DEF.jump.base + DEF.jump.perQ * j.q) * (j.look ? 1 : PICK_BLIND);
     // (his own jump: fewer tips and more picks by the same amount, the better his ball skills the more of it)
     const pickP = Math.max(0, Math.min(0.97, Math.min(0.95, base * ctc * (j.one ? DEF.oneHandPick : 1)) * pcrPerkK(d, 'dbHawk') + JUMP_SKILL.flat + JUMP_SKILL.per * (ctc - 1)));   // (BALL HAWK: a Career defensive back holds on to more)
     const twoHands = !j.one && dd <= DEFLECT_RANGE * DEF.pick.hands;   // (the ball's right in his hands: that's a pick, tips are for a ball just out of reach)
-    const perfect = (j.q >= DEF.jump.perfect && !j.dive) || ftPickAuto();   // (perfect timing: whenever the ball is in reach it is a pick, one hand or two, whatever his hands; the rookie's first R press too)
+    const perfect = (j.q >= DEF.jump.perfect && !j.dive && j.look) || ftPickAuto();   // (perfect timing: whenever the ball is in reach it is a pick, one hand or two, whatever his hands; the rookie's first R press too)
     const inPath = pickPathIn(d, j);
     if (inPath) ftPickUsed();   // (a ball his leap can't reach doesn't use up the rookie's sure pick)
     if (inPath && (tut || perfect ? (tut || Math.random() < 0.99) : ((twoHands && Math.random() < DEF.pick.twoHand) || Math.random() < pickP))) {   // (a path out of his reach is never a pick: tip or miss)
@@ -1554,7 +1554,7 @@ function pickInHands(d, j, h) {
 }
 // does the ball's path still to come pass within grab + the cap left of where his hands go on his launch momentum (before his leap / dive ends)?
 function pickPathIn(d, j) {
-  const h = pickHands(d), r = DEF.pick.grab * YD + pickCapLeft(j);
+  const h = pickHands(d), r = DEF.pick.grab * (j.q >= DEF.jump.perfect && j.look ? DEF.pick.grabPerf : 1) * YD + pickCapLeft(j);
   const rem = (1 - ball.p) * ball.T, look = Math.max(0, Math.min(rem, DEF.pick.look, d.act ? d.act.dur - d.act.t : rem));
   const vx = d.action === 'dive' ? 0 : d.vx || 0, vy = d.action === 'dive' ? 0 : d.vy || 0;   // (a dive's flight carries his hands in pickHands itself)
   for (let i = 0; i <= 12; i++) {
@@ -3623,6 +3623,7 @@ function updList(a, b, c, x) { const L = UPD_S[UPD_I = (UPD_I + 1) & 3]; L.lengt
 function updQOT() { const L = UPD_S[UPD_I = (UPD_I + 1) & 3]; L.length = 0; L.push(qb); for (let i = 0; i < ols.length; i++) L.push(ols[i]); for (let i = 0; i < recs.length; i++) if (recs[i].teBlock) L.push(recs[i]); return L; }   // ([qb, ...ols, ...recs.filter(r => r.teBlock)])
 function update(dt) {  if (dt <= 0 || FT.ask) return;   // (field tutorial: the defense card holds the game)
   ftTick(dt);
+  if (CATCH_CALLS.length) catchCallTick();   // (a catch callout once the catch is secure)
   let ut = SETTINGS.perfHud ? PERF_NOW() : 0;   // (FRAME TIMES: u.* parts of the game step, perfDump(); 0 = off, every mark below is skipped)
   heldSync();   // (keys / dkeys = what every owner holds, at the top of every game step)
   if (PDR && pracDrillTick(dt)) return;   // (a practice drill: the next rep / the session's end, on the game clock)

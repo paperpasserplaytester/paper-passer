@@ -6335,14 +6335,16 @@ function ioDrawToast() {
 }
 // exported files are gzipped where CompressionStream exists, still named .json (a phone's file picker filters on the .json the import
 // asks for; a .json.gz can be greyed out there); the import sniffs the gzip magic bytes (1f 8b) and reads old plain files and new ones alike.
-async function ioFileBlob(kind, data) {   // -> the export's Blob (gzipped when possible); also the backup folder's file
-  const txt = JSON.stringify({ app: IO.app, kind, v: IO.ver, t: Date.now(), data });
+async function ioFileBlob(kind, data, layout) {   // -> the export's Blob (gzipped when possible); also the backup folder's file. layout(envelope) -> text: a plain-text file that is never gzipped (the workshop's files)
+  const env = { app: IO.app, kind, v: IO.ver, t: Date.now(), data };
+  if (layout) return new Blob([layout(env)], { type: 'application/json' });
+  const txt = JSON.stringify(env);
   if (window.CompressionStream) { try { return new Blob([await squeeze(u8(txt), true)], { type: 'application/json' }); } catch (e) {} }
   return new Blob([txt], { type: 'application/json' });
 }
-function ioExport(kind, data, name) {
+function ioExport(kind, data, name, layout) {
   try {
-    ioFileBlob(kind, data).then(blob => {
+    ioFileBlob(kind, data, layout).then(blob => {
       const a = document.createElement('a'), url = URL.createObjectURL(blob);
       a.href = url; a.download = `${name}.json`; document.body.appendChild(a); a.click(); a.remove();
       setTimeout(() => URL.revokeObjectURL(url), 4000);
@@ -7488,6 +7490,7 @@ const coachClamp = f => {   // a saved / old face made safe: every feature in ra
   if (f.hv != null) { const v = n(f.hv, HAIR_VARS[hair].length - 1, -1); if (v >= 0) g.hv = v; }
   if (f.hv0 != null) { const v = n(f.hv0, HAIR_VARS[hair].length - 1, -1); if (v >= 0) g.hv0 = v; }   // (first hair variant + the marks the years set)
   if (f.ag && typeof f.ag === 'object') g.ag = { ...f.ag };
+  if (typeof f.sx === 'string' && /^#[0-9a-fA-F]{6}$/.test(f.sx)) g.sx = f.sx;
   achGearClamp(g);   // (achievement gear the account hasn't earned drops to the default)
   return g;
 };

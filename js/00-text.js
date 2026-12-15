@@ -1107,6 +1107,37 @@ const DRAFT_SCHOOLS = ['BAYOU STATE', 'GREAT LAKES TECH', 'NORTH PRAIRIE', 'COAS
   'MAGNOLIA', 'SILVER LAKE', 'FORT ASH', 'PALMETTO BAY', 'BIG SKY NORTH', 'CAPITAL CITY', 'THREE RIVERS', 'SAGEBRUSH', 'MAPLE GROVE', 'SOUTH RIDGE', 'TIDEWATER', 'ELK RAPIDS', 'SUNCOAST', 'BLACK HILLS TECH', 'WINDWARD'];
 const CHANGELOG = [
   { v: "v0.98", secs: [
+    ["TURNS AND CARRIES", [
+      "Every player turns the short way round: through his back when he is turned away, through the front when he faces you, head first.",
+      "The throwing hand, the ball and his body agree at release, even when he spins to throw back across.",
+      "After a catch the receiver eases into his turn upfield while he tucks it.",
+      "Tucks are quicker, and a ball caught away from the body is in his hands sooner.",
+      "A ball carrier's free arm pumps from every angle, and stays out when he stands or jukes.",
+      "A tuck stays in the same hand when he turns round, so the ball never swaps sides behind him.",
+      "His hands meet a pass caught away from his body instead of it hanging in the air.",
+      "A tackle from behind drags him a step before he goes down.",
+      "Defenders turn their hips the way their head already looks.",
+      "Arms stay on their own side of the body at 3/4 angles.",
+    ]],
+    ["THE THROW", [
+      "A QB throws with the same hand every time, even spinning to throw back across, and the far arm is never drawn over his helmet.",
+      "He holds it at the chest in both hands through the drop and the pocket, and only tucks it like a back once he runs.",
+      "One smooth throw: the hand starts from the hold, lets go about ear height and follows through across, with no jump at the start or the release.",
+      "Sidearm, round-a-lineman and across-the-body throws follow the same path from any angle.",
+      "Running, standing and blocking arms are a touch shorter. Celebrations are unchanged.",
+      "A receiver keeps his eyes on the ball in his hands until it is tucked.",
+      "Through jukes, spins, hurdles, stiff arms and trucks the ball stays tucked against his ribs.",
+    ]],
+    ["CATCHES AND KEYS", [
+      "The aim line starts at the quarterback's chest and still ends on the X.",
+      "Short throws fly flatter, deep balls a bit higher.",
+      "Picking the ball off rewards a well-timed leap while facing it; your back to it, it rarely works. Coverage a little looser, receivers win more jump balls.",
+      "Ctrl+1-9 switches browser tabs everywhere again.",
+      "Quarterbacks throw with the right hand after a turn, and a lefty throws left.",
+      "Heads take the short way round when the ball is behind a player.",
+      "CAUGHT shows only once he has the ball, so a punched-out catch shows nothing.",
+      "Knockouts, punches, smacks and strips happen less often.",
+    ]],
     ["PUNCHES, HEADS AND THE BALL", [
       "Fixed: players and the near sideline could vanish for a moment after a throw.",
       "Punch-outs bend the elbow and go for the ball from every angle.",
@@ -1114,6 +1145,9 @@ const CHANGELOG = [
       "The held ball goes behind his body when it is on the far side, dives included.",
       "Softer faces, a few shapes, on players and sideline alike.",
       "The QB holds the ball at his chest, a hand on each side.",
+      "Carriers switch the ball hand to hand, and it slides into celebrations.",
+      "Receivers turn their shoulders to a ball from the side or behind.",
+      "One-handers reach smoothly onto the ball.",
       "The ball looks round when it points at you, and elbows pinch it into the tuck.",
       "Arms go behind the body where they should, through every turn.",
       "Catches and handoffs: the ball flies into his hands, never over the wrong player.",
@@ -1136,7 +1170,9 @@ const CHANGELOG = [
       "Short tight sleeves with a trim stripe, and your name across your back.",
       "Arms hang the same in play as in celebrations.",
       "Take the helmet off and it is the same face: sweaty hair and all. Dry at the combine.",
-      "Combine players wear a tight shirt, no pads."]],
+      "Combine players wear a tight shirt, no pads.",
+      "Workshop files are plain text, easy to edit with AI: change a rating in one place.",
+      "New faces: exact skin colour, heart and diamond heads, square jaws, van dykes, pencil mustaches, long locs, single studs, thick silver chains."]],
     ["BODIES THAT MATCH THE PLAY", [
       "Players running away from you show their backs: the back of the helmet, the number, heels kicking up.",
       "Out of a cut the head turns first and the body follows. Head fakes look left or right, never at the turf.",

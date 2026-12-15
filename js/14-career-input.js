@@ -4045,6 +4045,8 @@ function wsFixPlayer(p, keep) {   // keep = a franchise's own man (EDIT TEAM): h
     rmB = p.boost || null; delete p.boost; p.ability = null; p.tier = null; ch.push('ability');
   }
   const raw = p.raw && typeof p.raw === 'object' ? p.raw : {}, at = p.at && typeof p.at === 'object' ? p.at : {}, R = {}, A = {};
+  const eg = p.edge != null && isFinite(+p.edge) ? Math.max(-WSE.offMax, Math.min(WSE.offMax, +p.edge)) : null;   // edge = his team's parity edge: at = raw + his boost + edge
+  delete p.edge;
   for (const a of ATTRS[g]) {
     const mx = a === 'spd' && SPEED_ABS.groups.includes(g) ? SPEED_ABS.cap : WSE.attrMax;
     let r = raw[a] != null ? +raw[a] : +at[a];
@@ -4053,7 +4055,7 @@ function wsFixPlayer(p, keep) {   // keep = a franchise's own man (EDIT TEAM): h
     let off = raw[a] != null && isFinite(+at[a]) ? +at[a] - +raw[a] : 0;
     if (rmB && rmB[a] && off >= rmB[a] - 1e-9) off -= rmB[a];
     if (!isFinite(off) || Math.abs(off) > WSE.offMax) off = 0;
-    const av = v + off;   // (a boosted stock speed may sit over the cap: spdCapTop caps how fast he runs)
+    const av = eg != null ? Math.round((v + ((p.boost && +p.boost[a]) || 0) + eg) * 100) / 100 : v + off;   // (a boosted stock speed may sit over the cap: spdCapTop caps how fast he runs)
     if (v !== raw[a] || av !== at[a]) ch.push(a);
     R[a] = v; A[a] = av;
   }
@@ -4064,7 +4066,9 @@ function wsFixPlayer(p, keep) {   // keep = a franchise's own man (EDIT TEAM): h
   if (p.potPts !== pp) { p.potPts = pp; ch.push('potPts'); }
   if (p.potential !== starsOfScore(pp)) { p.potential = starsOfScore(pp); ch.push('potential'); }
   if (!p.face || typeof p.face !== 'object' || !FACE_SKINS[p.face.skin] || !FACE_HAIRS[p.face.hc]) { p.face = makeFace(Math.random); ch.push('face'); }
-  const f = p.face, lk = { skin: FACE_SKINS[f.skin], hair: FACE_HAIRS[f.hc], style: LOOK_STYLE[f.hair], beard: f.facial >= 3 };
+  const f = p.face;
+  if (f.sx != null && !(typeof f.sx === 'string' && /^#[0-9a-fA-F]{6}$/.test(f.sx))) { delete f.sx; ch.push('sx'); }
+  const lk = { skin: faceSkin(f), hair: FACE_HAIRS[f.hc], style: LOOK_STYLE[f.hair], beard: faceHasBeard(f) };
   if (JSON.stringify(lk) !== JSON.stringify(p.look)) { p.look = lk; ch.push('look'); }
   if (p.hand !== 'L' && p.hand !== 'R') { p.hand = 'R'; ch.push('hand'); }   // every man has a hand (default right)
   const n = String(Math.max(0, Math.min(99, parseInt(p.num, 10) || 0)));
@@ -4250,9 +4254,32 @@ function wsAllStar(conf) {
     logo: Object.assign({}, I.logo), climate: A.climate, ez: A.nick, roster, staff: null };
 }
 // files: a workshop player / team / league ('wsPlayer' | 'wsTeam' | 'wsLeague'); an import is made legal before done(obj, changes)
+// workshop files are plain text, one player a line, with `edge` (his team's parity edge) in place of `at`: raw is the only rating to edit (wsFixPlayer rebuilds `at`)
+const WS_GUIDE = 'Edit raw (1-15, speed to 16) to change ratings. stars and potential are rebuilt. One player per line. See the workshop editing guide.';
+function wsPlayerLine(p) {
+  const q = JSON.parse(JSON.stringify(p));
+  if (q.at && q.raw) {
+    const d = Object.keys(q.raw).filter(a => isFinite(+q.at[a]) && isFinite(+q.raw[a])).map(a => q.at[a] - q.raw[a] - ((q.boost && +q.boost[a]) || 0)).sort((a, b) => a - b);
+    if (d.length) q.edge = d[d.length >> 1];
+    delete q.at;
+  }
+  return JSON.stringify(q, (k, v) => typeof v === 'number' && !Number.isInteger(v) ? Math.round(v * 100) / 100 : v);
+}
+function wsTeamText(t) {   // identity on one line, then the roster, one man a line
+  if (!t || !Array.isArray(t.roster)) return JSON.stringify(t);
+  const s = JSON.stringify(Object.assign({}, t, { roster: undefined }));
+  return `${s.slice(0, -1)},"roster":[\n${t.roster.map(p => '  ' + wsPlayerLine(p)).join(',\n')}\n ]}`;
+}
+function wsPlainText(env) {   // the envelope -> the file's text
+  const head = JSON.stringify({ app: env.app, guide: WS_GUIDE, kind: env.kind, v: env.v, t: env.t }).slice(0, -1) + ',"data":', d = env.data;
+  if (env.kind === 'wsPlayer') return `${head}\n  ${wsPlayerLine(d)}\n}`;
+  if (env.kind === 'wsTeam') return `${head}${wsTeamText(d)}\n}`;
+  const lg = JSON.stringify(Object.assign({}, d, { teams: undefined })), tk = Object.keys(d.teams || {});
+  return `${head}${lg.slice(0, -1)},"teams":{\n${tk.map(k => ` ${JSON.stringify(k)}:${wsTeamText(d.teams[k])}`).join(',\n')}\n}}\n}`;
+}
 function wsExport(kind, obj) {
   const nm = kind === 'wsPlayer' ? obj && obj.name : obj && (obj.name || [obj.city, obj.nick].filter(Boolean).join(' '));
-  return ioExport(kind, obj, `paper-passer-${String(nm || kind).toLowerCase().replace(/[^a-z0-9]+/g, '-')}`);
+  return ioExport(kind, obj, `paper-passer-${String(nm || kind).toLowerCase().replace(/[^a-z0-9]+/g, '-')}`, wsPlainText);
 }
 // the desk's ACTIVE league for scrimmages (null = stock)
 function wsActiveLeague() { const s = wsLoad(); return s && s.active ? wsLeagueBody(s.active) : null; }
