@@ -41,13 +41,17 @@ function tapeFill(o, p, K) {
   o.ready = p.ready; o.guard = p.guard; o.swimLeft = p.swimLeft || 0; o.catchStyle = p.catchStyle; o.catchSide = p.catchSide; o.tipArms = p.tipArms;
   o.tipK = p.tipK; o.watch = watchingBall(p); o.handAim = p.action === 'jump' || p.action === 'toetap' || (!p.action && p.tipArms) ? jumpAim(p) : null; o.yawRec = p.yaw || 0; o.headRec = p.headW === undefined ? null : p.headW; o.kickSwing = p.kickSwing; o.kickK = p.kickK;
   o.kickWind = p.kickWind; o.fightOn = p.fightOn || null; o.hitStick = p.hitStick; o.spinFx = p.spinFx; o.bullFx = p.bullFx; o.jumpCaught = p.jumpCaught;
-  o.diveCaught = p.diveCaught; o.ctT = p.ctT != null ? rec.t - (clock - p.ctT) : null; o.ctPid = p.ctPid; o.cgT = p.cgT != null ? rec.t - (clock - p.cgT) : null; o.ctG = p.ctG || 0; o.catchFrom = p.catchFrom ? tapeShift(p.catchFrom, K && K.catchFrom, 't') : null;   /* (where the glide started: a replay's glide flies into the drawn glove too, glideGlove) */ o.holding = p.holding; o.tackling = p.tackling; o.hipOn = p.hipOn; o.reachGoal = p.reachGoal; o.fairSig = p.fairSig;
+  o.diveCaught = p.diveCaught; o.ctT = p.ctT != null ? rec.t - (clock - p.ctT) : null; o.ctPid = p.ctPid; o.cgT = p.cgT != null ? rec.t - (clock - p.cgT) : null; o.ctG = p.ctG || 0; o.catchFrom = p.catchFrom ? tapeShift(p.catchFrom, K && K.catchFrom, 't') : null;   /* (where the glide started: a replay's ball flies into his hands too, heldGlide) */ o.holding = p.holding; o.tackling = p.tackling; o.hipOn = p.hipOn; o.reachGoal = p.reachGoal; o.fairSig = p.fairSig;
   o.mom = p.mom; o.faceShow = p.faceShow; o.eyeX = p.eyeX; o.gBr = p.gBr; o.gGa = p.gGa; o.gBy = p.gBy; o.afHk = p.afHk; o.breakFx = p.breakFx ? tapeShift(p.breakFx, K && K.breakFx, 't') : null; o.relFx = p.relFx ? tapeShift(p.relFx, K && K.relFx, 't') : null; o.headTop = p.headTop ? tapeShift(p.headTop, K && K.headTop, 't') : null; o.catchFx = p.catchFx ? tapeShift(p.catchFx, K && K.catchFx, 't') : null;
   o.mvFx = p.mvFx ? tapeShift(p.mvFx, K && K.mvFx, 't') : null; o.mlTight = p.mlTight; o.saLook = p.saLook || null; o.saT1 = p.saT1 != null ? rec.t - (clock - p.saT1) : null; o.saHeld = p.saHeld || null; o.saTx = p.saTx;
   o.saTy = p.saTy; o.saTz = p.saTz; o.saLoss = p.saLoss ? tapeKT(p.saLoss, K && K.saLoss, 'k') : null; o.lid = p.lid ? tapeShift(p.lid, K && K.lid, 't') : null; o.cel = p.cel ? tapeShift(p.cel, K && K.cel, 't0') : null; o.show = showTape(p.show);
   o.rlk = p.rlk; o.rlt = p.rlt; o.rld = p.rld; o.runWin = p.runWin; o.gs = p.gs; o.pulling = p.pulling; o.stam = p.stam; o.bl2i = p.engaged ? tapeMate(p) : -1;
   o.oneArm = !!p.oneArm; o.oneHanded = !!p.oneHanded; o.hang = p.hang || 0; o.crease = p.crease ? tapeShift(p.crease, K && K.crease, 't') : null; o.ripFrom = p.ripFrom ? tapeShift(p.ripFrom, K && K.ripFrom, 't') : null;   // (looks drawPlayer reads that change in a play)   // (the rush / block looks and what they read are on the tape: a replay showed none)
   o.lkB = p.lkB || 0; o.refToss = p.refToss || 0; o.refTossK = p.refTossK || 0; o.armsUp = !!p.armsUp;
+  // (the catch decision, the catch process, toe taps, the exchange and the hand fight: decided in the step, drawn from these; times on the tape's clock)
+  o.catchLook = p.catchLook || null; o.catchLookFrom = p.catchLookFrom || null; o.catchLookT = p.catchLookT != null ? rec.t - (clock - p.catchLookT) : null; o.catchBand = p.catchBand || null;
+  o.catchPin = p.catchPin ? tapeShift(p.catchPin, K && K.catchPin, 't') : null; o.dbCommit = p.dbCommit || null; o.toeEnd = p.toeEnd || null; o.toeEndT = p.toeEndT != null ? rec.t - (clock - p.toeEndT) : null;
+  o.exAim = p.exAim ?? null; o.exBack = p.exBack || 0; o.exHandZ = p.exHandZ ?? null; o.jamHands = p.jamHands || null; o.jamMove = p.jamMove || null; o.jamMoveT = p.jamMoveT != null ? rec.t - (clock - p.jamMoveT) : null;
   o.showLast = p.showLast || null; o.showEnd = p.showEnd != null ? rec.t - (clock - p.showEnd) : null; o.falterUntil = rec.t + ((p.falterUntil || 0) - clock); o.falterT0 = p.falterT0 != null ? rec.t + (p.falterT0 - clock) : null; o.stumL = p.stumL; o.stumX = p.stumX; o.stumN = p.stumN; o.pullT = p.pullT != null ? rec.t - (clock - p.pullT) : null; o.stumbleRec = p.stumbleRec != null ? rec.t - (clock - p.stumbleRec) : null;
   return o;
 }
@@ -1271,10 +1275,10 @@ function hsLeague() {
 // --- league tapes: REAL plays for AROUND THE LEAGUE. On a still franchise menu (no game of yours in memory: game.over), each featured game of last week
 // (lgGames) is played as real snaps between its two teams in a sandboxed scrimmage: the computer runs both sides (the twoP.ai flip, DEF.idle 0), the offense
 // taking turns. Each try is stepped headless with update() for LG_TAPE.ms a frame, taped by the normal recorder and scored by hsScoreRec; a game keeps its best
-// (hsPick of its LG_TAPE.perGame best). Between slices everything the menus read is swapped back (lgSwap), so no screen ever sees the sandbox; a game of yours
+// (hsPick), and stops trying once it has LG_TAPE.perGame clips. The games take turns, fewest clips first, so each has one before any gets a second. Between slices everything the menus read is swapped back (lgSwap), so no screen ever sees the sandbox; a game of yours
 // starting drops the job. LG_SAND gates the side effects inside a slice (player stats, goals, Star Factor events, injuries, celebrations); sound is muted.
 // Halftime only plays the banked tapes back (hsBuild) and frees them in hsEnd.
-const LG_TAPE = { ms: 6, msTouch: 3, photoGap: 300, idleMs: 300, dt: 1 / 50,   // ms = sandbox time a frame (msTouch on a phone), dt = its step; idleMs = no tape work within this many ms of any press / key (mtAnyT); photoGap = ms between two league photos
+const LG_TAPE = { ms: 10, msTouch: 5, photoGap: 300, idleMs: 300, dt: 1 / 50,   // ms = sandbox time a frame (msTouch on a phone), dt = its step; idleMs = no tape work within this many ms of any press / key (mtAnyT); photoGap = ms between two league photos
   maxT: 16, tries: 8, games: 3, perGame: 2, secs: 14, ltS: 3.2,   // maxT = s a try may run; tries = snaps a game; games = featured games a week; perGame / secs = most clips and reel seconds a game keeps; ltS = s the lower-third stays up
   mix: ['pass', 'rush', 'pass', 'pick', 'rush', 'pass', 'sack', 'pass'] };   // the situation family of each try in turn (LG_SIT)
 // the situation a try starts in, per family, picked with lgPick (never the same one inside this week's job or last week's): yd = their yard line from their
@@ -1348,7 +1352,7 @@ function lgSwap(on) {
   }
 }
 function lgTryStart(g) {
-  const J = LGJ, kd = LG_TAPE.mix[J.n % LG_TAPE.mix.length], O = J.n % 2 ? g.a : g.h, D = O === g.h ? g.a : g.h;   // (the offense takes turns)
+  const J = LGJ, n = J.n[J.i], kd = LG_TAPE.mix[n % LG_TAPE.mix.length], O = n % 2 ? g.a : g.h, D = O === g.h ? g.a : g.h;   // (the offense takes turns)
   twoP = null; simMode = 'none'; newGame(); STATS = newStats(); game.kickPending = null; game.quarter = 2; pgPending = false;   // (twoP cleared first: newGame would un-flip the last try's sides)
   Object.assign(MATCH, { you: D, opp: O, home: g.h === D ? 'you' : 'opp', playoff: null }); defaultKits();   // (twoPlayerBall flips the sides: the team in MATCH.opp before it has the ball)
   twoP = { flipped: false, to: 3, ai: true }; J.cur = { t: 0, kd };
@@ -1368,12 +1372,18 @@ function lgTryEnd(g) {   // the play is over: a good one joins the game's pool (
     let c = null;
     try { c = Object.assign({ score: m.score, title: `${hsTn(tm)}  -  ${tag || head}`, label: tag || head, kind: m.kind, who: m.who, stat: '', fav: 'you', apex: m.apex || [], def: !!m.def, lg: true, lgH: tm === g.h,
       lgG: g, lgI: { sit: C.sit || null, q: game.quarter, hs: C.hs, as: C.as, gk: g.h + ':' + g.a, nw: g.nw }, slow: true, top: false, shows: 0, air: m.air, ci: m.ci, type: m.type }, hsTape(rec, m)); } catch (err) { c = null; }
-    if (c && c.frames && c.frames.length >= 10) { J.pool.push(c); if (J.pool.length > LG_TAPE.perGame + 1) { J.pool.sort((a, b) => b.score - a.score); J.pool.length = LG_TAPE.perGame + 1; } }   // (tapes are the show's biggest thing: the rest dropped at once)
+    if (c && c.frames && c.frames.length >= 10) J.pool[J.i].push(c);
   }
-  J.n++; J.cur = null;
-  if (J.n >= LG_TAPE.tries) lgTake(g);
+  lgTried(g);
 }
-function lgTake(g) { const J = LGJ, keep = J.pool.length ? hsPick(J.pool, LG_TAPE.secs, LG_TAPE.perGame) : []; if (keep.length) { LG_TAPES.set(g.h + ':' + g.a, keep); PHOTO_LGQ.push({ e: g.e, clip: keep[0] }); } J.i++; J.n = 0; J.pool = []; J.cur = null; }
+function lgTried(g) {   // (a try is over, kept or not) the game is done at its clips or its tries; the next game's turn: fewest clips, then fewest tries (-1 = all done)
+  const J = LGJ; J.n[J.i]++; J.cur = null;
+  if (J.n[J.i] >= LG_TAPE.tries || J.pool[J.i].length >= LG_TAPE.perGame) lgTake(J.i);
+  let k = -1;
+  J.list.forEach((x, i) => { if (!J.done[i] && (k < 0 || (J.pool[i].length - J.pool[k].length || J.n[i] - J.n[k]) < 0)) k = i; });
+  J.i = k;
+}
+function lgTake(i) { const J = LGJ, g = J.list[i], keep = J.pool[i].length ? hsPick(J.pool[i], LG_TAPE.secs, LG_TAPE.perGame) : []; if (keep.length) { LG_TAPES.set(g.h + ':' + g.a, keep); PHOTO_LGQ.push({ e: g.e, clip: keep[0] }); } J.done[i] = true; J.pool[i] = []; }
 // a clip's label from what hsScoreRec tagged (null = its own headline)
 const LG_TAG_TXT = { gain: 'BIG GAIN', hit: 'BIG HIT', fg: 'FIELD GOAL', td: 'TOUCHDOWN' };
 function lgTag(m, ev, C) {
@@ -1388,7 +1398,7 @@ function lgTapeTick() {   // (frame(), every frame: starts / steps / pauses / dr
   mtWatch();
   // nothing heavy during the matchup entrance (mtSettled), the game warm-up goes first (warmDone), and ONE heavy item a frame:
   // the game list, a try's start (newGame), a slice of steps, a clip kept (hsTape), a photo shot, or a photo's levels + encode
-  if (LGJ && (exhibition || !game.over || !season)) { if (LGJ.pool.length && LGJ.list[LGJ.i]) lgTake(LGJ.list[LGJ.i]); LGJ = null; }   // (a game of yours started: the job is dropped, the try in play with it (the real newGame rebuilt the engine); the game being taped keeps the good plays it already has)
+  if (LGJ && (exhibition || !game.over || !season)) { LGJ.pool.forEach((p, i) => { if (p.length) lgTake(i); }); LGJ = null; }   // (a game of yours started: the job is dropped, the try in play with it (the real newGame rebuilt the engine); every game keeps the good plays it already has)
   if ((PHOTO_LGQ.length || PHOTO_LGF) && !lgMenuOk()) { PHOTO_LGQ.length = 0; PHOTO_LGF = null; }
   if (!lgMenuOk() || !mtSettled() || !warmDone() || (typeof pageTurning === 'function' && pageTurning()) || performance.now() - mtAnyT < LG_TAPE.idleMs) return;   // (a menu that isn't still: paused, never dropped)
   if (PHOTO_LGF || PHOTO_LGQ.length && performance.now() - PHOTO_LGT >= LG_TAPE.photoGap) { photoLgTick(); mtHeavyT = performance.now(); return; }   // (a found tape's picture for the Post: its own frame, a gap between two)
@@ -1397,10 +1407,10 @@ function lgTapeTick() {   // (frame(), every frame: starts / steps / pauses / dr
     let list = null; try { list = lgGames(); } catch (err) {}
     if (!list) return;   // (no games banked for this week yet: tried again on a later menu frame, the week is not marked done)
     LG_TAPE.done = key; LG_TAPES.clear(); LG_MEM.prev = LG_MEM.cur; LG_MEM.cur = [];   // (last week's situations are remembered)
-    LGJ = { list, i: 0, n: 0, pool: [], cur: null, sand: null, real: null };
+    LGJ = { list, i: 0, n: list.map(() => 0), pool: list.map(() => []), done: [], cur: null, sand: null, real: null };
     mtHeavyT = performance.now(); return;
   }
-  if (LGJ.i >= LGJ.list.length) { LGJ = null; return; }
+  if (LGJ.i < 0) { LGJ = null; return; }
   lgSlice(); mtHeavyT = performance.now();
 }
 function lgSlice() {   // one frame's share: the sandbox in, ONE of: a try's start / a kept clip / plays stepped for the budget; the sandbox out
@@ -1414,9 +1424,9 @@ function lgSlice() {   // one frame's share: the sandbox in, ONE of: a try's sta
       update(LG_TAPE.dt); C.t += LG_TAPE.dt;
       const over = state === 'done' && rec && rec.doneT >= REPLAY_TAIL, bad = ['kick', 'punt', 'kickoff', 'sim'].includes(state) || fourthPending || game.over;
       if (over) { C.end = true; break; }
-      if (bad || C.t > LG_TAPE.maxT) { LGJ.n++; LGJ.cur = null; if (LGJ.n >= LG_TAPE.tries) lgTake(g); break; }
+      if (bad || C.t > LG_TAPE.maxT) { lgTried(g); break; }
     }
-  } catch (err) { console.warn('league tapes', err); LGJ.i = LGJ.list.length; }
+  } catch (err) { console.warn('league tapes', err); LGJ.i = -1; }
   lgSwap(false);
 }
 // a doodle icon on a card (screen space): k = a DOODLE drawer, r = its half-size in px
@@ -3184,7 +3194,9 @@ function annCollide(a, b, dx, dy, d) {
   const P = ANN_S.pl; if (P.col || !annGate() || !(state === 'run' || state === 'flight' || state === 'loose' || state === 'picked')) return;
   const cl = ((a.vx || 0) - (b.vx || 0)) * dx / d + ((a.vy || 0) - (b.vy || 0)) * dy / d;   // (closing speed along the line between them)
   if (cl < ANN.colSpd * YD || a.engaged || b.engaged) return;
-  P.col = true; annSayOwn('collide', { pri: 2.5, vars: { d: annName(a) } });
+  const at = state === 'flight' ? { x: ball.tx, y: ball.ty } : runner || ball;   // (only a collision that matters: by the pass's landing spot or the man with the ball)
+  if (Math.hypot(a.x - at.x, a.y - at.y) > ANN.colNearYd * YD) return;
+  P.col = true; if (annRnd() < ANN.colOdds) annSayOwn('collide', { pri: 2.5, vars: { d: annName(a) } });
 }
 function annRunTick(c) {
   const P = ANN_S.pl; if ((P.race && P.last) || !c.hasBall || c.team !== 'off' || state !== 'run' || !annGate()) return;

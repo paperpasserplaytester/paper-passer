@@ -83,9 +83,34 @@ function throwTarget() {
   return { x: P.x + dx, y: P.y + dy, dist: Math.min(d, cap) };
 }
 
-const PASS_ARC = { high: 1.4, time: 1.18 };   // every pass flies x high on its arc, and the higher path takes x as long to get there
-const ARC_SCALE = { lob: 0.85, bullet: 1.31 };   // lob 15% lower, bullet 31% higher
-const arcHeight = (dist, bullet) => PASS_ARC.high * S * (bullet ? ARC_SCALE.bullet * (9 + dist / YD * 0.7) : ARC_SCALE.lob * (20 + dist / YD * 1.92));
+const PASS_ARC = { time: 1.18 };   // every pass hangs x as long as its straight-line flight at its ball speed
+// the delivery's one path, for the drawn hand and the game ball alike. k = the share of the delivery gone. Up to THROW_ARM.load: the load, from the chest hold
+// (QB_HOLD) round to the cocked spot by his ear; then the drive, over the top to the release spot (THROW_HAND). Body frame [f, y, s], a scratch: read it at once
+const THROW_B = [0, 0, 0];
+const thrBend = (a, b, c, u) => (1 - u) * (1 - u) * a + 2 * u * (1 - u) * b + u * u * c;
+function throwSpot(k) {
+  const A = THROW_ARM, C = A.cock, H = QB_HOLD, R = THROW_HAND;
+  if (k < A.load) {
+    const u = smooth01(k / A.load);
+    THROW_B[0] = thrBend(H.f, A.via[0], C[0], u); THROW_B[1] = thrBend(H.y, A.via[1], C[1], u); THROW_B[2] = thrBend(H.s, A.via[2], C[2], u);
+  } else {
+    const u = Math.pow(Math.min(1, (k - A.load) / (1 - A.load)), A.whip);
+    THROW_B[0] = thrBend(C[0], A.top[0], R.f, u); THROW_B[1] = thrBend(C[1], A.top[1], R.y, u); THROW_B[2] = thrBend(C[2], A.top[2], R.s, u);
+  }
+  return THROW_B;
+}
+// that spot in the world (x, y, z: a scratch, read it at once): drawn where the hand is drawn. A taller QB lets it go higher (BODY.release per height step)
+const THROW_AT = { x: 0, y: 0, z: 0 };
+function throwPathAt(P, k) {
+  const B = throwSpot(k), f = P.face || 1, s = B[2] * f * (P.lefty ? -1 : 1);   // (s: toward the camera side of him +)
+  THROW_AT.x = P.x + figX(P, (B[0] + ANAT.view.skewArm * s) * S) * f;
+  THROW_AT.y = P.y;
+  THROW_AT.z = (P.z || 0) + Math.max(0, figZ(P, -(B[1] + ANAT.view.elev * s) * S) + BODY.release * hz(P) * S * Math.min(1, k));
+  return THROW_AT;
+}
+const throwHandAt = P => throwPathAt(P, 1);   // where the ball leaves his throwing hand
+// the delivery's length (s): quicker with Quick Release, a touch longer with a rusher bearing down
+const deliverT = (P, heat) => THROW_DELIVER.base * (abilOn(P, 'quickRelease') ? ABIL_FX.quickRelease : 1) + THROW_DELIVER.heat * heat;
 
 // the QB turns to face a throw aimed behind him: past `back` yd behind (along the field) he faces back, under `back - hyst` he faces downfield again
 const THROW_FACE = { back: 1.0, hyst: 0.5 };
@@ -177,12 +202,39 @@ function throwBall() {
     for (let i = 0; i < (aiOff() ? MISS_AVOID.tries : Math.round(MISS_AVOID.tries * diffX('astThrow'))) && bg < MISS_AVOID.range * YD; i++) { const m = missAt(Math.random() * Math.PI * 2), g = gap(m); if (g > bg) { best = m; bg = g; } }
     t.x = best.x; t.y = best.y;
   }
-  // hit as he lets it go: it comes up short, and now and then he just drives it into the ground in front of him
-  let grounded = false;
-  if (hitNow && !(aimX < los)) {   // (a quick throw behind the line still gets there)
-    const k = Math.random() < PRESSURE_THROW.ground ? (grounded = true, 0.08 + Math.random() * 0.12) : 1 - PRESSURE_THROW.hitShort * Math.random();
-    t.x = P.x + (t.x - P.x) * k; t.y = P.y + (t.y - P.y) * k;
+  const D = { P, t, bullet, trick, aimX, aimY, heat, hitNow, hitNew: false, grounded: false, crossField, to: THROW_TO };
+  THROW_TO = null;
+  hitShortRoll(D);
+  // the delivery: everything aimed is decided now, the ball leaves deliverT s later from his hand (the QB's real throws; the scripted
+  // tutorial / cold open / camp reps throw at once). deliverTick launches it; a rusher who gets there first makes it the hit-as-he-throws
+  if (!trick && P === qb && oxLive()) {
+    P.action = 'throw'; P.act = { t: 0, dur: deliverT(P, heat), D, cvx: P.vx || 0, cvy: P.vy || 0 };
+    qb.cradle = false; qb.cock = false;
+    return;
   }
+  launchPass(D);
+}
+// hit as he lets it go: it comes up short, and now and then he just drives it into the ground in front of him
+function hitShortRoll(D) {
+  const P = D.P, t = D.t;
+  if (!D.hitNow || D.aimX < los) return;   // (a quick throw behind the line still gets there)
+  const k = Math.random() < PRESSURE_THROW.ground ? (D.grounded = true, 0.08 + Math.random() * 0.12) : 1 - PRESSURE_THROW.hitShort * Math.random();
+  t.x = P.x + (t.x - P.x) * k; t.y = P.y + (t.y - P.y) * k;
+}
+// the delivery's clock (the QB's 'throw' act while a.D is set): he carries some of his momentum through it, and the ball leaves at its end, or at once
+// when a rusher gets to him first (holdForThrow: a.D.hitNew), as a hit-as-he-throws duck
+function deliverTick(p, a, dt) {
+  a.t += dt;
+  if (state !== 'drop' && state !== 'pocket') { p.action = null; p.act = null; return; }
+  if (state === 'pocket') { const k = THROW_DELIVER.carry; p.x += a.cvx * k * dt; p.y += a.cvy * k * dt; clampField(p); }
+  if (!a.D.hitNew && a.t < a.dur) return;
+  const D = a.D;
+  if (D.hitNew && !D.hitNow) { D.hitNow = true; hitShortRoll(D); }
+  launchPass(D);
+}
+function launchPass(D) {
+  const { P, t, bullet, trick, aimX, aimY, hitNow, grounded, crossField } = D, heat = D.heat;
+  P.face = trick ? Math.sign(t.x - P.x) || P.face : throwFaceFor(P, aimX);   // (the QB faces where he meant to throw: downfield, or back for a pass aimed behind him; judged from the aim, not a miss)
   perfTime('throw sfx', throwSfx, null, [bullet]);   // (a spike line on the release names the sound if it is the cost)
   const tl = Math.hypot(t.x - P.x, t.y - P.y) || 1;
   for (const d of back7) { d.diveRolled = false; d.divePick = false; d.userJump = null; }
@@ -201,23 +253,23 @@ function throwBall() {
   const windK = grounded ? 1 : wxThrow(P, t, bullet);   // (wind: carries the ball along / across, faster with it, slower into it)
   const dist = Math.hypot(t.x - P.x, t.y - P.y), speed = (bullet ? bulletSpeed(dist) : BALL_SPEED) * windK * (1 + STEP_UP * stepUp()) * (trick ? SCREEN.speed : 1) * (pcbCpuQb() ? ARM_RANGE.speedMax : Math.min(ARM_RANGE.speedMax, rm(P, 'pow', 'armPower'))) * gameSpd()   // (a cannon's ceiling is capped; GAME SPEED slider = ball speed; a receiver's combine drill: the full arm)
               * (1 - PRESSURE_THROW.power * heat - (hitNow ? PRESSURE_THROW.hitPower : 0));
-  const relX = P.x - (P.cock ? COCK_BALL.back * S * P.face : 0);   // (a set throw leaves the cocked hand beside his helmet, the instant he throws, at its height: no climb from the chest)
+  const H = throwHandAt(P), duck = hitNow ? 1 : heat > 0.5 ? (heat - 0.5) * PRESSURE_THROW.duck * 2 : 0;   // (a wounded duck: it dies short and hangs)
+  if (duck > 0 && !grounded) { const k = 1 - PASS_AIR.duckShort * duck; t.x = H.x + (t.x - H.x) * k; t.y = H.y + (t.y - H.y) * k; }
   ball = {
-    x: relX, y: P.y, z: 0, inAir: true, loose: false, live: false, age: 0, bullet, rot: 0, spin: 0,
-    duck: hitNow ? 1 : heat > 0.5 ? (heat - 0.5) * PRESSURE_THROW.duck * 2 : 0,   // a wounded duck
-    fx: relX, fy: P.y, tx: t.x, ty: t.y,
-    p: 0, T: dist / speed * (grounded ? 1 : PASS_ARC.time) * (1 + CROSS_FIELD.time * crossField), h: grounded ? 2 * S : arcHeight(clean ? t.dist : dist, bullet), z0: Math.max(0, RELEASE_BASE * S + BODY.release * S * hz(P)) * RELEASE_K,
+    x: H.x, y: H.y, z: H.z, inAir: true, loose: false, live: false, age: 0, bullet, rot: 0, spin: 0, duck,
+    fx: H.x, fy: H.y, tx: t.x, ty: t.y,
+    p: 0, T: dist / speed * (grounded ? 1 : PASS_ARC.time) * (1 + CROSS_FIELD.time * crossField) * (1 + PASS_AIR.duckT * duck), h: 0, z0: H.z, zE: 0, drag: 0,
   };
+  passArc(ball, grounded);
   dcThrowNote(aimX);
   if (trick) {
     // the screen catcher lets it go: he's a passer now, not the ball carrier
     P.hasBall = false; runner = null; passer = null; passerMode = false; P.isPasser = true;
   }
-  tgt = THROW_TO || catchers().filter(r => !r.isPasser).reduce((best, r) => {
+  tgt = D.to || catchers().filter(r => !r.isPasser).reduce((best, r) => {
     const d = Math.hypot(r.x + r.vx * ball.T * 0.7 - aimX, r.y + r.vy * ball.T * 0.7 - aimY);
     return d < best.d ? { r, d } : best;
   }, { r: recs[0], d: Infinity }).r;
-  THROW_TO = null;
   tgt.catchMode = null;
   pstThrow();
   for (const r of catchers()) { r.jumpPress = null; r.divePress = null; r.jumpQ = 0; r.toe = null; }
@@ -234,11 +286,10 @@ function throwBall() {
   if (unK > QB_LOOK.unset.min) P.act.un = unK;
   // a bullet on the move is sometimes slung sidearm: lower release, the arm whipped round flat
   const slingSp = Math.hypot(P.vx || 0, P.vy || 0) / YD;
-  if (bullet && !grounded && Math.random() < (slingSp >= SIDEARM.run ? SIDEARM.moving : SIDEARM.still)) { P.act.side = true; ball.z0 *= SIDEARM.low; }
+  if (bullet && !grounded && Math.random() < (slingSp >= SIDEARM.run ? SIDEARM.moving : SIDEARM.still)) { P.act.side = true; ball.z0 *= SIDEARM.low; passArc(ball, grounded); }   // (the lower release: the arc's turf point again)
   else if (dl.some(d => d.leapBat && d.action === 'jump' && Math.hypot(d.x - P.x, d.y - P.y) < THROW_LOOK.laneYd * YD)) P.act.lane = true;   // (`dist` is this function's own throw length here, a number)   // a lineman up with his hands in the lane (DL_LEAP, above): the arm drops, slung flat round him (looks only)
   else if (handLat(P) < -THROW_LOOK.cross) P.act.cross = true;   // on the move toward his off-hand side: thrown across his body (looks only)
   ball.z = ball.z0;   // (the arc's own start (updateFlight at p = 0): a paint before the first flight step shows it at his hand, never on the turf)
-  P.face = trick ? Math.sign(t.x - P.x) || P.face : throwFaceFor(P, aimX);   // (the QB faces where he meant to throw: downfield, or back for a pass aimed behind him; judged from the aim, not a miss)
   msg = (trick ? 'TRICK PLAY!  ' : '') + (bullet ? 'Bullet!  ' : '') + `To ${who(tgt)}  -  W jump  S dive  A run catch  D one hand`;
   ball.wob = false;   // (looks only: a throw hit as it leaves wobbles, hitAsHeThrows)
   if (!trick) hitAsHeThrows();
@@ -262,7 +313,7 @@ const pocketDir = () => qbpOn() && !qbpKeys() ? qbpDir() : dirFrom(keys.KeyW || 
 // out the moment any part of a shoe (stride included) touches the inner edge of the white boundary paint
 const OOB_FOOT = 7 * S;
 const feetInBounds = p => p.y >= Y_MIN + OOB_FOOT && p.y <= Y_MAX - OOB_FOOT && p.x <= FIELD + ENDZONE - OOB_FOOT && p.x >= -ENDZONE + OOB_FOOT;
-const ballLandsOut = () => ball.ty + 12 * S < 0 || ball.ty + 12 * S > FW || ball.tx > FIELD + ENDZONE;
+const ballLandsOut = () => ball.y + 12 * S < 0 || ball.y + 12 * S > FW || ball.x > FIELD + ENDZONE;   // (where it really comes down: passAt carries it on past the spot)
 const yardsFrom = x => Math.round((x - los) / YL);
 const dist = (a, b) => Math.hypot(a.x - b.x, a.y - b.y);
 const toSideline = p => Math.min(p.y - Y_MIN, Y_MAX - p.y);
@@ -285,9 +336,9 @@ const SNAP_FLY = { gun: 0.42, center: 0.2, pistol: 0.42 };   // seconds the snap
 // the snap's look (scrimmage plays; punts and field goals keep their own). x = yd the ball sits ahead of the center's spot before the snap, z = sprite units above the turf;
 // uc / gun = where the QB takes it, sprite units from his hips [ahead, up] (under center: between his hands under the center's seat; gun / pistol: between belt and chest);
 // arc = the gun snap's rise (sprite units), spin = its spiral (rad/s); ucLet / gunLet = share of the flight the center's hand stays on the ball (then it comes up to block);
-// close = share of the flight after which the QB's hands close on it; bring = s he takes to bring it up to his chest; reach = the center's snap arm [upper, fore] lengths
+// close = share of the flight after which the QB's hands close on it; bring = s he takes to bring it up to his chest
 const SNAP_LOOK = { vary: { chest: 3, low: 0.12, lowZ: -2.5, high: 0.1, highZ: 7, rate: 0.5 },   // vary = the gun snap's height vs gun[1]: chest units up mostly, `low` share at lowZ, `high` share at highZ
-  x: 0.45, z: 2.2, uc: [9.75, -0.25], gun: [7.75, 3.25], arc: 3, spin: 30, ucLet: 0.8, gunLet: 0.3, close: 0.45, bring: 0.22, reach: [5.5, 6.5], headUp: 0.5 };   // headUp = share of his lean the center's head undoes
+  x: 0.45, z: 2.2, uc: [9.75, -0.25], gun: [7.75, 3.25], arc: 3, spin: 30, ucLet: 0.8, gunLet: 0.3, close: 0.45, bring: 0.22, headUp: 0.5 };   // headUp = share of his lean the center's head undoes
 // this snap's height, rolled once at the snap from a hash (no random number): in the gun mostly at the chest, now and then low (he scoops it) or high
 // (hands up by his helmet); under center it is always in his hands (0)
 function snapHeight() {
@@ -648,10 +699,11 @@ function settle(p, dt) {
 function incomplete(text) {
   stopClock = true;
   if (ball.inAir) {
-    // (it lands at the speed it was falling, so it bounces like any other loose ball hitting the turf)
-    ball.vx = (ball.tx - ball.fx) / ball.T * 0.45;
-    ball.vy = (ball.ty - ball.fy) / ball.T * 0.45;
-    ball.vz = -Math.PI * ball.h / ball.T;
+    // (it carries on from its arc at the speed it was falling, so it drops and bounces like any other loose ball hitting the turf)
+    const A = passAt(ball, ball.p);
+    ball.vx = (ball.tx - ball.fx) / ball.T * A.gk * PASS_AIR.dead;
+    ball.vy = (ball.ty - ball.fy) / ball.T * A.gk * PASS_AIR.dead;
+    ball.vz = A.vz;
   } else if (!ball.loose) {
     ball.vx = (Math.random() - 0.5) * YD; ball.vy = (Math.random() - 0.5) * YD; ball.vz = 40 * S;
   }
@@ -807,11 +859,12 @@ function catchHit(kind) {
     incomplete('Punched out  -  incomplete');
     return true;
   }
-  // (a defender coming down from contesting it in the air can deliver the shot too)
-  const d = userHit || back7.filter(x => !udCtl(x) && (!x.action || x.action === 'jump') && dist(x, tgt) <= 2 * YD && Math.hypot(x.svx, x.svy) > 0.35 * x.top)
+  // the hit stick: only a man who committed to the MAN (dbCommitTick), on his feet (no leap / swat / dive: a DB who went for the ball can only bump into him),
+  // with his speed aimed AT the receiver over CATCH_HIT.aimTop of his top
+  const d = userHit || back7.filter(x => !udCtl(x) && !x.action && !(x.z > 0) && !dbOnBall(x) && dist(x, tgt) <= 2 * YD && hitAim(x, tgt) > CATCH_HIT.aimTop * x.top)
                  .sort((a, b) => dist(a, tgt) - dist(b, tgt))[0];
-  // the faster he's coming (and the more steam he's built up), the likelier the shot and the knockout
-  const power = d ? Math.max(userHit ? 1 : 0, Math.min(1.3, Math.hypot(d.svx, d.svy) / d.top * (1 + 0.2 * (d.mom || 0)))) : 0;
+  // the faster he's coming AT him (and the more steam he's built up), the likelier the shot and the knockout
+  const power = d ? Math.max(userHit ? 1 : 0, Math.min(1.3, hitAim(d, tgt) / d.top * (1 + 0.2 * (d.mom || 0)))) : 0;
   const speedMult = 0.4 + 1.0 * power;
   // along the sideline he's a sitting duck: shots come more often and land harder
   const nearSide = toSideline(tgt) < CATCH_HIT.sideRange;
@@ -843,7 +896,7 @@ function catchHit(kind) {
       hy = tgt.y < MID ? -1 : 1; hx = Math.sign(hx) * 0.4; hl = Math.hypot(hx, hy);
       push = (toSideline(tgt) + 2.5 * YD) / 0.2;
     }
-    tgt.hasBall = false;
+    const vx0 = tgt.vx || 0, vy0 = tgt.vy || 0;
     tgt.action = 'down';
     tgt.act = { t: 0, fall: true, back: hx / hl * tgt.face < 0, hx, hy, launch: true,
                 vx: hx / hl * push, vy: hy / hl * push, angle: Math.atan2(hy, hx) };
@@ -851,14 +904,32 @@ function catchHit(kind) {
     shakeKick = 16;
     knockoutSfx(tgt);   // (a knockout take + the crack on top)
     popup(tgt, outOfBounds ? 'KNOCKED OUT OF BOUNDS' : 'KNOCKOUT', '#ff6b6b');
-    ball.x = tgt.x; ball.y = tgt.y; ball.z = 10 * S; ball.loose = false;
-    incomplete(outOfBounds ? 'BOOM!  Knocked out of bounds  -  incomplete' : 'BOOM!  Knocked it loose  -  incomplete');
+    jarLoose(tgt, hx, hy, vx0, vy0, outOfBounds ? 'BOOM!  Knocked out of bounds  -  incomplete' : 'BOOM!  Knocked it loose  -  incomplete');
   } else {
     state = 'run';
     runner = tgt;
+    tgt.catchPin = { t: clock, pid: runPid };   // (HELD through the hit: the catch stands, the ball stays pinned to his chest as he goes down)
     tackleCarrier(tgt, d);   // drilled right where he caught it
   }
   return true;
+}
+// the part of a defender's run-up aimed AT the man (world units / s)
+function hitAim(d, c) {
+  const dx = c.x - d.x, dy = c.y - d.y, l = Math.hypot(dx, dy) || 1;
+  return ((d.svx ?? d.vx ?? 0) * dx + (d.svy ?? d.vy ?? 0) * dy) / l;
+}
+// committed to the ball on this play's throw (dbCommitTick)
+const dbOnBall = d => d.dbcPid === runPid && d.dbCommit === 'ball';
+// the catch is not his yet (the tuck clock still running on a catch made this play)
+const catchUnsecured = c => c === playCatcher && c.ctPid === runPid && c.ctT != null && catchTuckK(c) < 1;
+// JARRED LOOSE before he secured it: incomplete, the ball leaves his hands the way the hit drove (hx, hy), carrying some of his own speed (vx0, vy0)
+function jarLoose(c, hx, hy, vx0, vy0, text) {
+  const hl = Math.hypot(hx, hy) || 1, C = CATCH_SECURE;
+  c.hasBall = false; c.catchPin = null;
+  ball.x = c.x; ball.y = c.y; ball.z = Math.max(ball.z || 0, (c.z || 0) + figZ(c, 10 * S));
+  ball.inAir = false; ball.loose = true;
+  ball.vx = hx / hl * C.v * YD + vx0 * C.keep; ball.vy = hy / hl * C.v * YD + vy0 * C.keep; ball.vz = C.up * S;
+  incomplete(text);
 }
 
 // where a receiver in the air comes down (on the ground: where he is)
@@ -872,12 +943,37 @@ const edgeClose = p => toSideline(p) <= SIDELINE_ZONE || FIELD + ENDZONE - p.x <
 // from / by = the shares of the action it tips over, foot = sprite units from his middle to his feet (they stay planted), fallAt = share of the fall he starts at
 const TOE_FINE = { dur: 0.95, tap1: 0.3, tap2: 0.46, off: 0.62, hop: 12, step: 0, carry: 0.55, vMax: 6, out: 2.6, fall: { time: 0.42, out: 2.4, slide: 0.55 },
   flat: { lean: 1.18, from: 0.04, by: 0.4, foot: 14, fallAt: 0.9, hand: [15, -21], chest: [3, -8], bring: 0.25, reachIn: 0.25 } };   // (reachIn = share of the action the hand takes from the catch spot out to `hand`)   // (hand = his reaching ball hand in his own sprite frame (full reach up off the near shoulder), chest = where it is brought in to over bring s once the second foot is down: toeHandSpr / toeHandW in 07, the arm and the ball both read it)
+// a toe tap / drag with his real momentum (TOE_MOVE): his velocity at the catch carries on, slowed by the turf; the length follows his speed; how it ends
+// (toeEnd: 'stay' = stays up and jogs out, 'stumble' = a few hops out, 'fall' / 'roll' / 'slide' = down out of bounds; toeEndT = when that started) follows his
+// speed, balance (agility), a hit (a defender on him) and how far over the line his momentum takes him. Decided here, in the step: plain props for the looks
 function toeDown(p, tap) {
-  const was = p.action || null;   // (the catch he made keeps its own arms / body pose: only the footwork is the toe tap / drag)
+  const was = p.action || null, T = TOE_MOVE, M = tap ? T.tap : T.drag;   // (the catch he made keeps its own arms / body pose: only the footwork is the toe tap / drag)
+  const vx = p.vx || 0, vy = p.vy || 0, sp = Math.hypot(vx, vy) / YD, side = toSideline(p) <= SIDELINE_ZONE, out = side ? (p.y < MID ? -1 : 1) : 0;
   p.action = tap ? 'toetap' : 'toedrag';
   // (a toe drag slides him on across the sideline: out = which way that is; at the back line he just slides on forward)
-  p.act = { t: 0, dur: tap ? 0.5 : 0.9, out: toSideline(p) <= SIDELINE_ZONE ? (p.y < MID ? -1 : 1) : 0, was };
+  const fr = tap ? T.fric : T.dragFric, over = Math.max(0, side ? vy * out / fr - toSideline(p) : vx / fr - (FIELD + ENDZONE - p.x)) / YD;
+  const hit = back7.some(d => !d.action && d !== p && d.team !== p.team && dist(d, p) < T.hitYd * YD) || (p.team === 'def' && catchers().some(r => !r.action && dist(r, p) < T.hitYd * YD));
+  const score = sp / T.fast + (hit ? T.hit : 0) - T.agi * rz(p, 'agi') + over / T.over + (tap ? 0 : T.dragK);
+  const end = score < T.stay ? 'stay' : score < T.stumble ? 'stumble' : hit ? 'roll' : tap ? 'fall' : 'slide';
+  p.act = { t: 0, dur: Math.min(M.max, M.base + M.per * sp), out, was, mvx: vx, mvy: vy, end };
+  p.toeEnd = end; p.toeEndT = null;
   popup(p, tap ? 'TOE TAP' : 'TOE DRAG', '#7dff8a');
+}
+// the plain toe tap / drag's step (TOE_MOVE): momentum decays with the turf's friction, a tap is a short hop, then the end he was given (toeDown)
+function toeStep(p, a, dt) {
+  const T = TOE_MOVE, tap = p.action === 'toetap', f = Math.exp(-(tap ? T.fric : T.dragFric) * dt);
+  a.t += dt; a.mvx *= f; a.mvy *= f;
+  p.x += a.mvx * dt; p.y += a.mvy * dt;
+  if (a.t < a.dur) { p.z = tap ? airZ(a.t, airFit(T.hop * S, a.dur)) : 0; return; }
+  if (p.toeEndT == null) p.toeEndT = clock;
+  const e = a.end, u = (a.t - a.dur) / T.stumbleT;
+  if (e === 'stumble' && u < 1) { p.z = T.stepH * S * Math.abs(Math.sin(Math.PI * T.hops * u)) * (1 - u); return; }   // (a couple of hops to catch his balance)
+  p.z = 0;
+  if (e === 'stay' || e === 'stumble') { p.action = null; return; }
+  // down out of bounds (TOE_FINE's fall): a fall on over the line, a roll when he was hit, a slide on his hip off a drag
+  const F = TOE_FINE.fall, o = a.out || 0, fx = Math.sign(a.mvx) || p.face;
+  p.face = fx; p.action = 'down';
+  p.act = { t: 0, fall: true, back: false, side: 0, fallTime: F.time, twist: e === 'roll' ? T.rollTwist : 0, out: true, vx: a.mvx, vy: a.mvy + o * (e === 'slide' ? 0 : F.out * YD * 0.5), slide: e === 'slide' ? T.hipSlide : F.slide, angle: Math.atan2(a.mvy || o, a.mvx || fx), toe: e };
 }
 const landingSpot = p =>p.action === 'jump' && p.act ? { x: p.x + p.vx * Math.max(0, p.act.dur - p.act.t), y: p.y + p.vy * Math.max(0, p.act.dur - p.act.t) } : p;
 // the catcher's hands go to the ball: standing / leaping, he lunges the last bit to where it is
@@ -1169,20 +1265,22 @@ function popLoose(by, text, up, spread) {
   }
   // it comes off him by the play: the pass's own ground speed (a loose ball's) turned by the touch, plus the caller's spread
   let vx = ball.vx || 0, vy = ball.vy || 0;
-  if (ball.inAir) { vx = (ball.tx - ball.fx) / ball.T; vy = (ball.ty - ball.fy) / ball.T; }
+  if (ball.inAir) { const A = passAt(ball, ball.p); vx = (ball.tx - ball.fx) / ball.T * A.gk; vy = (ball.ty - ball.fy) / ball.T * A.gk; }
   const sp = Math.hypot(vx, vy) || 1, ux = vx / sp, uy = vy / sp;
   const off = /^(Tipped|Got a fingertip)/.test(text) ? LOOSE_OFF.tip : /^(Dropped|Bobbled|Pass falls)/.test(text) ? LOOSE_OFF.drop : LOOSE_OFF.knock;
-  const j = Math.random() * Math.PI * 2, s = (spread || 0) * (0.4 + Math.random() * 0.6), r = Math.random();
+  const q = Math.random() * 2 - 1, s = (spread || 0) * (0.4 + Math.random() * 0.6), r = Math.random();   // (q: a little scatter across its line, never a random direction)
   ball.inAir = false;
   ball.loose = ball.live = true;
   if (by && dl.includes(by)) {   // a lineman's bat: back toward the QB (a spike barely carries)
     const P = thrower(), bx = P.x - ball.x, by2 = P.y - ball.y, bl = Math.hypot(bx, by2) || 1, v = s + (up > 0 ? sp * LOOSE_OFF.bat.back : 0);
-    ball.vx = bx / bl * v + Math.cos(j) * s * 0.5; ball.vy = by2 / bl * v + Math.sin(j) * s * 0.5;
+    ball.vx = bx / bl * v - by2 / bl * q * s * LOOSE_OFF.scatter; ball.vy = by2 / bl * v + bx / bl * q * s * LOOSE_OFF.scatter;   // (up and back off his hands)
   } else {
-    // a drop goes on forward; a hand on one side of its path sends it off the other way
-    const side = by && ux * (by.y - ball.y) - uy * (by.x - ball.x) > 0 ? -1 : 1;
-    const ang = off === LOOSE_OFF.drop ? (r - 0.5) * 2 * off.max : side * (off.min + r * (off.max - off.min)), c = Math.cos(ang), sn = Math.sin(ang);
-    ball.vx = (ux * c - uy * sn) * sp * off.keep + Math.cos(j) * s; ball.vy = (ux * sn + uy * c) * sp * off.keep + Math.sin(j) * s;
+    // a drop goes on forward off his hands, short of the pass's speed; a hand on one side of its path sends it on, off the other way (the spread
+    // pushes it out that side)
+    const side = by && ux * (by.y - ball.y) - uy * (by.x - ball.x) > 0 ? -1 : 1, drop = off === LOOSE_OFF.drop;
+    const ang = drop ? (r - 0.5) * 2 * off.max : side * (off.min + r * (off.max - off.min)), c = Math.cos(ang), sn = Math.sin(ang);
+    const hx = ux * c - uy * sn, hy = ux * sn + uy * c, fw = sp * off.keep + (drop ? s : 0), sd = drop ? q * s * LOOSE_OFF.scatter : side * s * (1 + q * LOOSE_OFF.scatter);
+    ball.vx = hx * fw - hy * sd; ball.vy = hy * fw + hx * sd;
   }
   ball.vz = up * (0.7 + Math.random() * 0.3);
   ballTumble((Math.random() - 0.5) * 1.2, (Math.random() < BOUNCE.hitBack ? -1 : 1) * (5 + Math.random() * 10), BOUNCE.spiral * Math.random());
@@ -1570,7 +1668,8 @@ function wrapTackle(c, d, rnd = Math.random) {   // (rnd: the sack passes a hash
             // a side hit carries him sideways with the tackler; otherwise he slides along the combined momentum
             vx: nx * TACKLE_FALL.push, vy: ny * (fromSide ? TACKLE_FALL.sideCarry : TACKLE_FALL.push),   // (off both men's momentum)
             slide: TACKLE_FALL.slideTime * (1 + TACKLE_WET.push * wxP()) * (1 + TACKLE_WET.time * wxP()) * wxSlideK(), angle: Math.atan2(ny, nx || c.face) };
-  if (d && d.action === 'dive' && d.act) {
+  if (d && d.action === 'dive' && d.act && !d.act.form) {
+    if (d.tkStyle === 'wrap' && !d.act.tkD) Object.assign(d.act, { tkC: c, tkD: d.lowDive ? 'ankles' : 'thigh', tkD2: d.lowDive ? 'thigh' : 'hips', tl0: d.act.t, tp0: d.act.pt || 0 });   // (the arms close round him at contact, a hand each side, and stay wrapped as they lie)
     // he dove at him: he stays laid out on the turf, riding down on the runner's legs (not popping up into a standing wrap-up)
     // (he lies behind the runner on the side he came from, helmet toward him: judged from the launch spot, since the dive can carry him past)
     // (he stays where he made contact, on the side he arrived from: a fixed spot behind the runner had him slide backwards before he settled)
@@ -1677,9 +1776,21 @@ function tackleCarrier(c, d, trip) {
   if (hurdleHit && c.act) { c.act.back = true; c.act.twist = 0.5; c.act.fallTime = 0.3; }   // (flipped over, landing on his back)
   if (!hurdleHit && !onTurf) tkLookPick(c, d, tkAir);   // (a tackle / fall look by the hash, no Math.random)
   if (wasAir && !onTurf && c.action === 'down' && c.act && !c.act.tk) airLookPick(c, d, airZ, big, hurdleHit);   // (looks only, after any air tackle look (propeller / stackDrop): a full flip only for a big hit high up / a hurdle met head on, else a milder air look)
-  if (!onTurf && Math.random() < odds * showK) { fumble(c, big); fumLookPick(c, d, false); return; }   // (looks only: the ragdoll fall of a man who lost it)
+  // not secured yet (the catch's tuck clock still running): no fumble, the catch process instead. Held through the hit catchHit already let stand (catchPin);
+  // any other hit rolls HELD or JARRED LOOSE (incomplete)
+  const held = catchUnsecured(c);
+  if (held) {
+    if (!(c.catchPin && c.catchPin.pid === runPid)) {
+      if (Math.random() < CATCH_SECURE.jar * (big ? CATCH_SECURE.big : 1) / rm(c, 'ctc', 'contested') * (xfOn(c, 'viseGrip') ? 0 : 1)) {
+        const hx = d ? c.x - d.x : c.vx || c.face, hy = d ? c.y - d.y : c.vy || 0;
+        return jarLoose(c, hx, hy, c.vx || 0, c.vy || 0, 'Jarred loose  -  incomplete');
+      }
+      c.catchPin = { t: clock, pid: runPid };
+    }
+  }
+  if (!held && !onTurf && Math.random() < odds * showK) { fumble(c, big); fumLookPick(c, d, false); return; }   // (looks only: the ragdoll fall of a man who lost it)
   // going for the strip: as he wraps him up he punches at the ball (QBs hold it loosest)
-  if (!big && d && d.act && !d.secure && !c.guard && !xfOn(c, 'secondWind') && Math.random() < (c === qb ? STRIP.trySack : STRIP.tryRun)) {
+  if (!held && !big && d && d.act && !d.secure && !c.guard && !xfOn(c, 'secondWind') && Math.random() < (c === qb ? STRIP.trySack : STRIP.tryRun)) {
     d.act.punch = true; punchLookPick(d, c, 'tk');   // (which punch, and the man punched shows it)
     if (Math.random() < (c.bobSec > clock ? BOBBLE.punchK : 1) * 0.7 * STRIP.fumble * (diffFor(d).punch ?? 1) * pcrPerkK(d, 'dbPunch') * defTraitK(d, "punch") * (c === qb ? STRIP.qb : c === rb ? STRIP.rb : 1) * rm(d, 'tck', 'fumble') * abilFumK(c, d, false)) {
       c.pkO = 1;
@@ -1873,6 +1984,7 @@ const rusherOnQb = () => [...dl, ...back7.filter(d => d.blitz)].find(r => !r.eng
 // it's a sack. true = hold off the sack this frame.
 // (a blow-up hit stick gives him no window at all: it's a sack)
 function holdForThrow(r) {
+  if (qb.action === 'throw' && qb.act && qb.act.D) { qb.act.D.hitNew = true; return true; }   // (mid-delivery: the ball is coming out, he is hit as he throws: deliverTick)
   if (!aim || tut) return false;
   if (qb.hitBy !== r) { qb.hitBy = r; qb.hitUntil = clock + PRESSURE_THROW.window / (abilOn(qb, 'quickRelease') ? ABIL_FX.quickRelease : 1); qb.hitBig = bigSackRoll(r); }
   return !qb.hitBig && clock < qb.hitUntil;
@@ -2484,17 +2596,8 @@ function updateAction(p, dt) {
       p.act = { t: a.flat ? F.fall.time * F.flat.fallAt : 0, fall: true, back: false, side: 0, fallTime: F.fall.time, twist: 0, out: true, vx: a.vx0 * F.carry * 0.5, vy: o * F.fall.out * YD, slide: F.fall.slide, angle: Math.atan2(o, fx) };
       try { wetSfx(SND_USE.wetTap * 2, 'tap'); } catch (e) {}
     }
-  } else if (p.action === 'toetap') {
-    a.t += dt;
-    p.x += 2 * YD * dt * (1 - k);
-    p.z = airZ(a.t, airFit(20 * S, a.dur));   // (a bit higher, like a jump catch)
-    if (a.t >= a.dur) { p.action = null; p.z = 0; }
-  } else if (p.action === 'toedrag') {
-    a.t += dt;
-    p.x += 3 * YD * dt * (1 - k);
-    // feet dragging the turf all the way out of bounds
-    if (a.out) p.y += a.out * 2.6 * YD * dt * (1 - 0.5 * k);
-    if (a.t >= a.dur) p.action = null;
+  } else if (p.action === 'toetap' || p.action === 'toedrag') {
+    toeStep(p, a, dt);
   } else if (p.action === 'juke' || p.action === 'spin') {
     a.t += dt;
     if (a.jab) {   // the fake step, eased through zero, then the cut; the cut's start is the juke the tackle roll judges
@@ -2525,6 +2628,8 @@ function updateAction(p, dt) {
     p.x += sx; p.y += sy;
     if (a.maxX != null) p.x = Math.min(p.x, a.maxX);
     p.z = a.launch ? airZ(a.t, (a.launchH || 12) * S) : 0;   // (a big hit's launch: same gravity as any leap)
+  } else if (p.action === 'throw' && a.D) {
+    deliverTick(p, a, dt);
   } else if (p.action === 'getup' || p.action === 'throw') {
     if (!a.hold) a.t += dt; else if (p.action === 'getup') a.t = Math.max(0, a.t - dt * GETUP_SINK);   // (hold: touched down while getting up, he sinks back onto the turf instead of freezing mid-rise)
     if (a.t >= a.dur) { if (p.action === 'getup') { p.vx = p.vy = p.svx = p.svy = 0; p.moving = false; } p.action = null; }   // (up off the turf: the old slide's momentum is gone, he stands still instead of drifting around)

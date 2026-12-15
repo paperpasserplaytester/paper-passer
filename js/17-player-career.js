@@ -341,6 +341,7 @@ const PCR = {
     icoK: 4, teamOff: 2.5, fitW: 0.9,   // teamOff = yd beyond his mark a card's teammate starts (on his mark's side) / fitW = share of the card's width the cast's widest spread fills (never drawn bigger than a solo card)   // icoK = x the iconic odds of a bought, equipped iconic broken tackle (still capped by the roll's own odds x this)
     iconic: [['icoJuke', 15], ['icoSpin', 18], ['icoStiff', 20], ['icoTruck', 25], ['pcCold', null], ['pcPalm', null, 'WR'], ['pcFollow', null, 'QB'], ['pcLongGone', null], ['pcNoNotes', null],
       ['sgDead', 10], ['sgLeap', 10], ['sgAnkle', 12], ['sgToe', 12, 'WR'], ['sgToeDrag', 12, 'DB'], ['sgPeanut', 14, 'DB'], ['sgFinger', 14, 'WR'], ['sgHelmet', null, 'WR'], ['sgMoss', null, 'WR'], ['sgPylon', null], ['sgWings', null]],   // (sg* = signature moves: PCR_SIG)
+    celebK: 2,   // what a celebration costs: its table price x this (gear is not scaled)
     starter: { td: ['spike'], first: ['firstDownPoint'], big: ['fistPump'], take: ['ballHigh'], stop: ['pointOtherWay'], dance: [], dunk: [], hs: [], grp: [], taunt: [], tdp: ['pointTo'], crowd: [] },   // one plain move a situation; every other move is bought, from `buy` for a few coins
     buy: { td: [['fistPump', 3], ['fdSkyPoint', 3]], first: [['spike', 3], ['fistPump', 3]], big: [['spike', 3], ['fdSkyPoint', 3]], take: [['dfFishing', 3], ['dfHomeRun', 3]], stop: [['dfNoGood', 3], ['dfSafety', 3]], hs: [['hsChestBump', 3]] }, eqMax: 4, jacket: '#d4a017' },
   ach: { iceSecs: 120, century: { WR: ['ry', 100], QB: ['py', 300], RB: ['cy', 100], DB: ['tk', 10] }, thousand: { WR: ['ry', 1000], QB: ['py', 4000], RB: ['cy', 1000], DB: ['ic', 8] }, hands: 10, deepYd: 20, job: 3, film: 10, lifer: 5, teams: 3, rival: 3 },   // (Career stickers' bars)
@@ -6291,7 +6292,7 @@ function pcrGearMan() {   // (the man the figure draws: on NEW PLAYER he is buil
 // the player figure (NEW PLAYER, the PLAYER screen): the in-game body in his team's home kit with every picked item on, large; baked once per gear / kit / dark mode (a still menu paints nothing)
 const PCR_FIG = { c: null, cz: null, ease: null, easeMs: 90, zkey: '', key: '', gy: 0, gz: 0, box: { x: 70, y: 110, w: 300, h: 480 }, k: 3.35, oy: 448, front: false, btn: { x: 150, y: 548, w: 140, h: 44 }, pose: 'frontRest', at: 1 };   // (front = the PLAYER screen's FRONT VIEW toggle (btn): him facing the camera, a celebration's rest pose (pose at its first instant))   // (k = the figure's scale: about 122 x 52 px at 1; oy = where his own origin goes)
 function pcrGearFig(m, kt, gv) {   // (gv = the gear to show: the GEAR rows' preview)
-  const g = gv != null ? gv : gearFill(m, m.group), F = PCR_FIG, B = F.box, y = gv != null ? F.gy | 0 : gearY(m), z = gv != null ? F.gz | 0 : gearZ(m, m.group), front = !!results && ((F.front && results.screen === 'pcrupg') || results.screen === 'pcrnew'), key = g + '|' + y + '|' + z + '|' + kt + '|' + darkOn() + '|' + front + '|' + RK + '|' + JSON.stringify(m.look) + '|' + m.ht + '|' + m.wt + '|' + m.num;
+  const g = gv != null ? gv : gearFill(m, m.group), F = PCR_FIG, B = F.box, y = gv != null ? F.gy | 0 : gearY(m), z = gv != null ? F.gz | 0 : gearZ(m, m.group), front = !!results && ((F.front && results.screen === 'pcrupg') || results.screen === 'pcrnew'), key = g + '|' + y + '|' + z + '|' + kt + '|' + darkOn() + '|' + front + '|' + RK + '|' + JSON.stringify(m.look) + '|' + m.ht + '|' + m.wt + '|' + m.num + '|' + PADS.ver;
   if (F.key !== key) { F.key = key; F.zkey = ''; ctx.save(); try { const R = Math.max(2, RK); ctx.setTransform(R, 0, 0, R, 0, 0); if (F.c) freeCanvas(F.c); F.c = ctxBake(B.x, B.y, B.w, B.h, () => pcrFigPaint(m, kt, g, y, front, z, null)); } finally { ctx.restore(); } fpsQuiet(); }   // (baked at 2x or the canvas scale, whichever is sharper: re-baked when the canvas scale changes)
   // the close-up of the shelf's body part: eased from where it was (the full bake scaled), then its own sharp bake (a still menu paints nothing)
   const on = gv != null && PCRU.tab === 1 && results && results.screen === 'pcrupg', zs = on ? pcrGearZoomNow(front) : null;
@@ -6932,7 +6933,8 @@ function pcrGearCard(m) {
 // PCRU.cv = { key, cards: [{ id, n, fr, secs, t0, p, c }], t0 }); all play once together when the page's bakes are done, then hold the last frame; a click replays one
 function pcrShelf(k) {
   const pos = pcr ? pcr.pos : 'WR';
-  if (k === 'ico') return PCR.shop.iconic.filter(r => pcrPosOK(r, pos));
+  const dear = r => { const c = r.slice(); if (c[1]) c[1] *= PCR.shop.celebK; return c; };   // (the tables hold base prices; null = a sticker reward, 0 = a starter)
+  if (k === 'ico') return PCR.shop.iconic.filter(r => pcrPosOK(r, pos)).map(dear);
   const EQ = pcr ? pcrCelEq(k) : [];   // (an equipped move always stays on its shelf, so it can be taken off)
   const out = [], seen = {}, add = r => { if (!seen[r[0]]) { seen[r[0]] = 1; out.push(r); } };
   for (const g of pcrSrc(k)) {
@@ -6940,7 +6942,7 @@ function pcrShelf(k) {
     for (const r of PCR.shop.buy[g] || []) if (EQ.indexOf(r[0]) >= 0 || pcrCanDo(r[0], pos)) add(r);
     for (const r of PCR.shop.celeb[g] || []) if (r[2] ? pcrPosOK(r, pos) : EQ.indexOf(r[0]) >= 0 || pcrCanDo(r[0], pos)) add(r);
   }
-  return out;
+  return out.map(dear);
 }
 // a move his position can ever do: a row naming positions decides by them (pcrShelf); a move in no event pool stays; else one of the events whose pools hold it must be one his position plays
 const PCR_POS_EV = { all: ['td', 'two', 'first', 'long', 'miss', 'stiff', 'win', 'otWin', 'poWin', 'bowlWin', 'xf', 'ooWin', 'onside', 'puntDeep'],
@@ -7183,7 +7185,7 @@ function pcrAnimClick(p) {
 // --- franchise shop (the home screen's cart, HOME_CART): the ANIMATIONS page in a bigger box under one folder tab, every celebration of every position,
 // bought with the franchise's credits (LEAGUE.coins) and kept in the league save: LEAGUE.fcel { own: [id], eq: { shelf id: [id] } }, as many equipped
 // a shelf as he likes. His own team's players pick from them beside the usual pools (celebPick: fcelPool)
-const FCEL = { priceK: 0.5, min: 2, max: 10,   // price = the Career price x priceK, between min and max credits (a free agent costs 3-25: OFFSEASON.signCost)
+const FCEL = { priceK: 1.5, min: 6, max: 30,   // price = the Career price x priceK, between min and max credits (a free agent costs 3-25: OFFSEASON.signCost)
   w: 2,   // weight of an equipped move on its own shelf's events in the pick (the event's usual moves weigh about 1); a joined shelf's share PCR.shop.joinW like Career
   fig: { num: 88, group: 'WR' }, tab: { x: 50, y: 106, w: 260, h: 44 }, tabs: ['CELEBRATIONS'] };   // fig = the cards' player (his team's kit); tab = the folder tab's spot
 const FCEL_SHELVES = PCR_SHELVES.filter(S => S.id !== 'ico');   // (ICONIC is Career's broken-tackle reels)

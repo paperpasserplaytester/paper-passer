@@ -272,22 +272,36 @@ const NUMBERS_IN = fromTop(10);            // yard numbers, measured from each s
 const HASH_IN = (NUMBERS_IN + MID) / 2;    // hashes sit halfway between the numbers and mid-field
 const FOOT = 14 * S;           // a player's feet are drawn this far below his y
 // player figure (looks only: hitboxes, reach and the ball's heights in play are unchanged). grow = overall sprite size, tall = extra height
-// (the body is stretched up from the feet in drawPlayer; the helmet is drawn round again), torso / pads / trim = jersey half-width,
-// shoulder-pad half-width and where the pad trim starts (sprite units: slimmer than the old 7 / 11 / 8); htIn = how much taller he is drawn per inch
-// over his position's average height (figHt), up to htMax either way
-const FIGURE = { grow: 1.2, tall: 1.1, torso: 6, pads: 9.5, trim: 6.5, htIn: 0.014, htMax: 0.08 };
-// side view of the torso in play (looks only): half-widths when he's seen from the side (tv = 1), lerped from the front ones
-FIGURE.side = { torso: 4.2, pads: 6.8, trim: 4.6, numAt: 0.55, legs: 0.4 };   // legs = hip spread side-on (x the front one)
+// (the body is stretched up from the feet in drawPlayer; the helmet is drawn round again), torso / pads = waist and shoulder-pad half-width
+// (sprite units); htIn = how much taller he is drawn per inch over his position's average height (figHt), up to htMax either way
+const FIGURE = { grow: 1.2, tall: 1.1, torso: 6, pads: 9.5, htIn: 0.014, htMax: 0.08 };
+// side view of the torso in play (looks only): the waist's half-width when he's seen from the side (tv = 1), lerped from the front one
+FIGURE.side = { torso: 4.2, numAt: 0.55, legs: 0.4 };   // legs = hip spread side-on (x the front one)
+// shoulder pads (looks only; the pad model in 07: one outline for every view). Each level of the outline, top down: y (over his bob), its half-width
+// across him as a share of the pads', its depth to the front (chest plate) and to the back. skew = how much of the width shows side-on; inset = the
+// shoulder joint sits this far inside the pads' edge (under the plate's overhang, the arm's inner side at the jersey's side), sideIn = share of that width the joint comes in by seen side-on. by = the style a position wears: w = pads' width, top = the shelf's height, ep = epaulet size,
+// bot = the epaulets' lower edge, d = plate depth; vary = how far one man differs (seeded from his name). ver: bump it when the shape changes (bake keys)
+const PADS = { ver: 2, skew: 0.18, inset: 2.4, sideIn: 0.5, vary: { top: 0.25, ep: 0.05 },
+  levels: [[0, 0.76, 4.0, 4.0], [0.9, 0.92, 5.9, 5.2], [2.3, 0.96, 6.8, 5.8], [0, 0.95, 6.4, 5.6], [0, 0.78, 5.2, 4.6]],
+  style: { slim: { w: 0.95, top: -13.2, ep: 0.82, bot: -9.8, d: 0.9 }, low: { w: 0.95, top: -13.3, ep: 0.86, bot: -9.8, d: 0.92 },
+    med: { w: 1, top: -13.7, ep: 1, bot: -9.2, d: 1 }, big: { w: 1.07, top: -14.3, ep: 1.18, bot: -8.7, d: 1.1 } },
+  by: { QB: 'slim', K: 'slim', P: 'slim', WR: 'low', CB: 'low', S: 'low', RB: 'med', TE: 'med', LB: 'med', OL: 'big', DL: 'big' } };
+// one face (looks only): the same spots in the helmet's opening and on a bare head, in head-anchor units (0, 0 = the helmet's middle, +x = the way
+// he faces), side-on and head-on blended by the head's turn. eye = [side x, y, front half-gap, front y]; brow = over the eye; nose = the tip side-on,
+// the bridge head-on; mouth = [side x, y, front half-width, front y]; beard = the strip along the jaw [side x0, y, front x0, front y, side x1, front x1];
+// ear = [side x, y, front half-gap, front y]; head = the bare skull and jaw, points [side x, y, front x, y] going round from the crown
+const FACE = { eye: [7.0, -0.8, 2.1, -0.6], brow: -1.35, nose: [8.9, 1.2, 1.8], mouth: [7.5, 3.7, 1.2, 4.0], beard: [6.2, 4.4, -3.4, 4.8, 8.6, 3.4], ear: [-1.1, 0.8, 6.0, 0.8], soft: 1.05, shapes: [[1, 1], [1.12, 0.96], [0.95, 1.07], [1.1, 1.05]],   /* shapes [cheek and jaw width, chin length]: plain, round, long, square; soft = the curve's push past its corners */
+  head: [[1.0, -7.3, 0, -7.4], [6.2, -5.8, 4.2, -6.4], [8.3, -2.7, 5.8, -3.8], [8.3, -1.2, 6.1, -1.2], [9.3, 1.1, 6.0, 1.4], [8.4, 2.3, 5.7, 3.2], [8.3, 4.4, 4.6, 5.3],
+    [7.6, 6.3, 2.4, 6.7], [4.6, 6.7, 0, 7.0], [1.0, 5.2, -2.4, 6.7], [-1.4, 6.6, -4.6, 5.3], [-4.6, 3.6, -5.7, 3.2], [-6.2, 0.4, -6.0, 1.4], [-6.3, -3.2, -6.1, -1.2], [-5.0, -5.8, -5.8, -3.8], [-2.2, -7.2, -4.2, -6.4]] };
 const figK = p => ((p && p.size) || 1) * FIGURE.grow;
 // celebration anatomy (looks only; the 3D limb model ARM3D in 07 and T-CEL-ANAT read it). Real human joint ranges (radians) and the drawn segment lengths
-// (sprite units: drawArmTo / drawLeg's numbers). Body frame: f = toward his facing, y = sprite y (down), s = toward the camera's side of him side-on (near +).
+// (sprite units: plArm / drawLeg's numbers). Body frame: f = toward his facing, y = sprite y (down), s = toward the camera's side of him side-on (near +).
 // sh = shoulder flex (forward / up) / ext (back) / abd (out to the side, up) / add (across the body); elbow / knee = flexion range (never past straight);
 // wrist = flex / extension and side bend; neck yaw / tilt; spine twist / standing lean (more only for a move flagged fall / ground / flip); hip flex / ext / abd.
 // seg = upper arm / forearm to the hand's centre / thigh / shin (to the ankle); alMax = the most an arm may grow (a shrug); squash = body squash range (a hit or a
 // landing beat: a crouch is hips down + knees, never squash); touch = two hands "together"; contact = yd between two torsos' centres at a contact beat (chests touching side-on, a lineman's included); peakHold = s a
 // move's peak pose is held. Shoulders / pelvis: w = half width (s), f / y = where they sit; view = the projection (lift / liftS = how far a hand raised liftY over the shoulder lifts / widens it; skew = how much of s shows as screen x side-on,
 // elev = screen y per unit of depth: the camera looks down a little); helm = the helmet circle the arms are layered against (its centre, radius, face depth).
-const SIDE_ARM = { ua: 3.3, fa: 4.3, ua0: 2.5, fa0: 3.5 };   // the gait's arms at his sides, running and idle (07 drawPlayer): upper / fore length in figure units side-on (the hand down at the hip like the front view); ua0 / fa0 = front / back on (the gait turned at / away from the camera, eased between: sideArmL)
 const ANAT = {
   sh: { flex: Math.PI, ext: 50 * Math.PI / 180, abd: Math.PI, add: 40 * Math.PI / 180 },
   elbow: [0, 150 * Math.PI / 180], knee: [0, 150 * Math.PI / 180],
@@ -295,7 +309,7 @@ const ANAT = {
   neck: { yaw: 80 * Math.PI / 180, tilt: 45 * Math.PI / 180 },
   spine: { twist: 45 * Math.PI / 180, lean: 30 * Math.PI / 180 },
   hip: { flex: 120 * Math.PI / 180, ext: 20 * Math.PI / 180, abd: 45 * Math.PI / 180 },
-  seg: { ua: 8, fa: 7.2, th: 5, shin: 5 },
+  seg: { ua: 7.5, fa: 6.8, th: 5, shin: 5 },
   alMax: 1.03, squash: [0.94, 1.06], touch: 3, contact: 1.3, peakHold: 0.15,
   shoulder: { w: 5, f: 0.3, y: -10, lift: 3, liftS: 0.6, liftY: 12 }, pelvis: { w: 3.5, y: 2 },
   view: { skewArm: 0.58, skewLeg: 0.4, elev: 0.08 },
@@ -343,7 +357,7 @@ const SIDELINE = {
   kitLook: { helmSit: 0.45, helmHold: 0.75, helmStand: 0.8 },   // roster bench men (both teams) in the on-field kit: share of seated men wearing the helmet, of the rest holding it (on a knee), of standing men wearing it
   // roster bench men + the kicker drawn with the players' own figure (07 `// --- bench players`): q / qLite = sprite px per world px (atlas cells),
   // drink = share of seated men on the drinking idle, faceYd = they turn to the ball only once it is this far (YL) the other way, cols = atlas cells a row
-  benchFig: { q: 0.8, qLite: 0.5, drink: 0.08, faceYd: 4, cols: 16, qMax: 3, qLiteMax: 1, liteK: 0.6, maxPx: 4096, hys: [0.9, 1.3], bakeN: 6, zRef: 0.4, cellsPer: 1.5 },   // (zRef = the scrimmage shot's zoom the bake scale is picked for, once; cellsPer = atlas cells a bench figure, the first atlas's size (50 bench figures = 5 rows))
+  benchFig: { q: 0.8, qLite: 0.5, drink: 0.08, faceYd: 4, cols: 16, qMax: 3, qLiteMax: 1, liteK: 0.6, maxPx: 4096, hys: [0.9, 1.3], bakeN: 8, cellsPer: 3, settle: 0.2, liteStep: 1.7 },   // (cellsPer = atlas cells a cast person, the first atlas's size; settle = s the zoom holds still before a re-bake; liteStep = performance mode's coarser pose rounding)
   //   // the bench atlas / prop sprites are baked at about 1 px per canvas px on screen (RK x zoom, slBakeK), stepped by 0.25, never under q / qLite (props: propQ), at most qMax (performance mode: x liteK, at most qLiteMax), the atlas never wider than maxPx; re-picked at a dead ball only when the old step is outside hys x the wanted one; bakeN = new bench cells a frame while an older atlas can stand in
   sub: { d: 2.1, spread: 0.85, arrive: 1.3, turnover: false, maxN: 22, skip: 0.5, v: 7.5, inPad: 0.5, fast: 3, head: [0.15, 0.55], headFar: 0.6 },   // v = a believable jog; head = share of the way to his sideline a stand-in starts at, nearest .. farthest man (farthest = headFar x the field's width away), so they still clear before the snap   // v = yd/s a man leaving the field sprints at; inPad = yd past a sideline that still counts as inside the field (a sub there is seated at once, never walks or sits on the field); fast = x speed while a banner / the 4th-down or PAT choice covers the field   // skip = s of real time without a tick (a replay, banner, sim box, pause) that counts as a time skip: subs / crew move on by it (slSkipCheck)
   // help-up (host, slHelpPick): a player knocks a sideline person down -> one outcome, weights w (help = he helps him up, sorry = a swerve by without stopping, ignore,
@@ -455,13 +469,19 @@ const RB_RUN = 9.4 * YD * OFF_K;
 // ball carrier steering: W/S + A (or + Shift) runs angle degrees off straight ahead; W/S alone runs
 // lateral degrees off straight ahead (a shallow diagonal); heading swings at turn rad/s
 const JOYSTICK = { angle: 25, lateral: 62, turn: 11 };
-// catch looks (visual only): a ball landing more than wide yards off his path -> arms out to that side;
-// otherwise body = chance he cradles it into his chest (bodyBullet on bullets), else a hands catch
-const CATCH_LOOK = { wide: 1.1, body: 0.3, bodyBullet: 0.55 };
+const CARRY_FWD = Math.cos(JOYSTICK.lateral * Math.PI / 180);   // the least upfield share of any back's heading, yours (the lateral diagonal) and the computer's (rbFwd)
+// catch looks (05 catchLookOf, decided in the step every step): under run yd/s he is settling -> 'turn'; running with the throw (cos over across) -> 'over'
+// when it meets him no more than short yd behind where he'll be, else 'back' within side yd of a sideline / 'turn'; cos under -back = coming back -> 'turn';
+// in between -> 'across'. A new look must hold hold s before he takes it; blend = s the drawing eases from the old look (catchLookT).
+// Within a look: a ball more than wide yards off his path -> arms out to that side; body = chance he cradles it into his chest (bodyBullet on bullets), else hands
+const CATCH_LOOK = { wide: 1.1, body: 0.3, bodyBullet: 0.55, run: 3, across: 0.55, back: 0.2, short: 0.6, side: 4, hold: 0.12, blend: 0.25 };
+// the ball's height at his body when it gets there (sprite units over his feet, catchBand): over head = 'high', over chest = 'chest', over knee = 'waist',
+// else 'low'; hyst = the margin a band keeps once he is in it
+const CATCH_BAND = { head: 38, chest: 24, knee: 11, hyst: 2 };
 // over-the-shoulder catches: chance he basket-catches it in tight to his body (else hands up high).
 // The basket keeps keep x his top speed through the catch and cuts big-hit knockouts x ko;
 // the hands-up version leaves him handsUpKeep x his speed
-const OVER_BASKET = { flat: 0.9, chance: 0.5, keep: 0.95, ko: 0.45, handsUpKeep: 0.8 };
+const OVER_BASKET = { chance: 0.5, keep: 0.95, ko: 0.45, handsUpKeep: 0.8 };
 // a defender near the catch point throws his hands up to tip it in the last tip seconds of the throw
 const TIP_ARMS = { time: 0.55, range: 3.5 * YD, raise: 6 };
 const LEG_SWING = 0.6;         // running: thigh swing (radians each way)
@@ -471,7 +491,7 @@ const STRIDE = { rate: 2.4, max: 30, ampMin: 0.2, full: 9 * YD, smooth: 14, gsmo
 // player movement looks in a play (LOOKS ONLY: never an odds, speed, timing or result; drawn in 07's gaitCalc). on false = today's frames exactly.
 // pad = pad level 0 tall .. 1 lowest (one eased number a man); sink / lean in sprite units / radians; view = the raised sideline camera's foreshortening
 const GAIT = { ease: 0.12, padRate: 1.5,   /* pad units a second a man in a block may change his pad level / block lean by, on top of the ease */ sink: 4, lean: 0.18, kneeLo: 0.15, kneeHi: 0.55, swingLo: 0.6,
-  view: { turn: 0.6, sy: 0.82, swing: 0.4, sway: 1.2, lift: 1.0, kick: 0.9 },   // (turn = torso turned to the camera coming at it, sy = body shortened, swing = thigh scissor kept, sway = shoulder rock / step, lift = extra knee lift at the camera, kick = heel kick going away)
+  view: { drift: 4, turn: 0.6, sy: 0.82, swing: 0.4, sway: 1.2, lift: 1.0, kick: 0.9 },   // (drift = yd/s a ball carrier's speed counts as at least when its up / down share turns his view; turn = torso turned to the camera coming at it, sy = body shortened, swing = thigh scissor kept, sway = shoulder rock / step, lift = extra knee lift at the camera, kick = heel kick going away)
   run: { top: 0.85, acc: 0.6, accPitch: 0.18, accSwing: 0.7, slowLean: -0.1, slowPad: 0.5, topPad: 0.1, stand: 0.25, done: 0, accK: 2.5, bank: 0.06, bankY: 1 },
   back: { min: 1 * YD, pad: 0.75, lean: 0.14, swing: 0.45, rate: 1.35, knee: 0.3, rise: 0.35, flip: 0.18, drive: 0.25, drivePitch: 0.2 },
   shuf: { pad: 0.7, cross: 0.5, crossSp: 4 * YD, spread: 1.6 },
@@ -486,8 +506,8 @@ const GAIT = { ease: 0.12, padRate: 1.5,   /* pad units a second a man in a bloc
 // (chin up), knee = extra knee lift (firm steps), swing = x the thigh scissor; hitch: hop = sprite units up, rock = rad forward at the top of the hop-step;
 // plant: sink = units the hips drop as the back foot digs in, wide = units the back foot goes out, coil = rad the shoulders turn back, ease = s (the plant is
 // shorter than GAIT.ease); unset: a throw with feet not set past min falls away, lean = rad back at full; flush: pad, pitch, raise = units the ball comes up in both hands
-const QB_LOOK = { hold: 0.15, holdV: 0.5, noseUp: -1.05,   // (hold = s a change of the QB's hold blends over; holdV = share of QB_SPEED that is 'on the move' (one hand); noseUp = the two-hand ball's tilt)
-  throwT: { whip: 0.3, a0: -2.3, b0: 1.7, a1: -0.25, b1: 0.1, a2: 1.25, b2: 0.5 },   // (the set throw on act.t / act.dur: from the cocked spot by the ear (a0 / b0 = upper-arm angle / elbow bend) the arm whips through to straight out front (a1 / b1) by `whip`, then follows through down across his body (a2 / b2)
+const QB_LOOK = { hold: 0.15, holdV: 0.5,   // (hold = s a change of the QB's hold blends over; holdV = share of QB_SPEED that is 'on the move' (one hand); the hold itself: QB_HOLD in 07)
+  throwT: { whip: 0.3 },   // (the set throw's legs on throwK: the front foot steps by whip, then the back foot comes through)
   climb: { pad: 0.05, pitch: -0.06, knee: 0.7, swing: 0.8 }, hitch: { hop: 1.6, rock: 0.16 }, plant: { sink: 1.2, wide: 1.4, coil: -0.1, ease: 0.03 },
   unset: { min: 0.3, lean: 0.3 }, flush: { pad: 0.15, pitch: -0.05, raise: 2.5 } };
 // block looks (prompt B; `// --- block looks` in 07). Sprite units on the other man unless noted.
@@ -619,10 +639,10 @@ const ANIM_FIX = { cutBack: 50, cutJump: 250,   // (the picture clock going back
   splitDeg: 50, splitLay: 45, splitKnee: 1.0,   // (the pose logger's POSE_SPLIT: a straight leg (knee < splitKnee rad) more than splitDeg (+ splitLay laid flat) off the torso's line)
   turnMax: 8,   // (rad/s a drawn body turns at most where its look eases between two poses: laying out in a dive, out of the lying pose in a get-up, a reel out of a dive; turnT)
   winRad: 1.3, winMs: 100, shrinkH: 0.6, shrinkLean: 0.6, guArea: 0.7,   // (the pose logger's body checks, afLogBody: rad in any winMs ms, shrunk upright, a get-up's area)
-  pose: { carry: 0.14, tvRate: 5, gaitRate: 6 }, floor: 0.6, armSq: 0.15, catchLock: 0.18,   // (armSq = narrowest share an arm's reach is squeezed to while a turn passes through the floor: drawArm)
+  pose: { carry: 0.14, tvRate: 5, gaitRate: 6 }, floor: 0.6, armSq: 0.15, catchLock: 0.18,   // (armSq = narrowest share an arm's reach is squeezed to while a turn passes through the floor: plArm)
     // (catchLock = s before the ball reaches the receiver his drawn facing stops turning, held until the tuck)
     // (pose = a pose source turning on / off with no action change blends over carry s; tvRate / gaitRate = 1/s the drawn view and the gait's share ease; floor = narrowest share of his width a turn / twist is drawn at)
-  log: false, popDeg: 40, homeYd: 1.2, carry: 0.1, handCarry: 0.08, layRad: 1.0, uprightRad: 0.7, turn: { feet: TURN_ANIM, air: TURN_ANIM * 2, hold: 0.22, go: 1.5 }, rollW: 0.35,   // (rollW = narrowest width a tackle / fall roll is drawn at: rolls keep his side, never edge-on or mirrored)
+  log: false, popDeg: 40, homeYd: 1.2, carry: 0.1, handCarry: 0.08, layRad: 1.0, uprightRad: 0.7, turn: { feet: TURN_ANIM, air: TURN_ANIM * 2, hold: 0.22, go: 1.5, head: 0.1 },   /* head = s the head leads the shoulders and body through a turn (it looks the new way first) */ rollW: 0.35,   // (rollW = narrowest width a tackle / fall roll is drawn at: rolls keep his side, never edge-on or mirrored)
     // (hold = s a new facing must last before a man not in an action is drawn turning; go = yd/s along the field: faster turns at once)
   // the interaction layer (draw-only: reads the game, never writes it). braceS = s to contact a carrier braces under (only for a hit he can see), gatherS = the tackler's
   // last steps, scanYd = how far reactScan looks, nearYd = a bystander this close to a body going down hops / leans clear, rate = channel easing (1/s),
@@ -802,20 +822,30 @@ const BALL_DEAD_K = BALL_K;      // a dead ball on the turf after the whistle (a
 const BALL_DEAD_EASE = 6;      // 1/s: how fast a ball that just went dead eases to that size
 // deep-ball spray past from yd: up to err x distance at max range, x (1 - k x throw-power steps), never under min
 const DEEP_ARM = { from: 28, err: 0.05, k: 0.45, min: 0.08 };
-const RELEASE_K = 1.1;        // x the ball's release height off the QB's hand
-const COCK_BALL = { back: 9 };
 const HANDS_DOWN = 0.7;   // s a receiver who landed from a leap without the ball keeps his hands down (no catch reach)
 const SIDEARM = { run: 3, moving: 0.4, still: 0.04, low: 0.6 };   // bullets: chance of a sidearm sling when the QB is moving at least `run` yd/s / standing; release height x low   // aiming: the ball held up over his head in the throwing hand, this far (sprite units) behind his helmet
-const RELEASE_BASE = 19;     // the ball leaves from the top of the throwing arm: this high (sprite units) for an average-height QB, plus BODY.release per height step
+// the throwing hand at the release (throwHandAt), a body-frame spot (sprite units): f = toward his facing, y = sprite y (his helmet's middle is -20), s = out to
+// the throwing side. Over the top, just in front of the helmet and inside the arm's reach, about as high as the bodies at the line (BODY_HIT.h)
+const THROW_HAND = { f: 5, y: -26, s: 3.5 };
+// the delivery: the release input decides the throw, the ball leaves base s later (x ABIL_FX.quickRelease with Quick Release, + heat s at full pressure).
+// carry = the share of his speed he keeps moving through it
+const THROW_DELIVER = { base: 0.22, heat: 0.04, carry: 0.8 };
+// a pass in the air: aimed to arrive chest high (sprite units),
+// drag = share of its ground speed lost by the end of a dragYd-yard throw (less on a shorter one; a duck x (1 + duckDrag)), duckShort = a full duck lands
+// this share short, duckT = and hangs this share longer; dead = share of its ground speed an incompletion carries on with; endMax = the furthest past the spot
+// (x its hang time) it flies on down to the turf
+// h0 + perYd x the throw's length (yd) = how high it arches (sprite units), never past hMax; bulletK = a bullet's share of it
+const PASS_AIR = { h0: 35, perYd: 3.4, hMax: 250, bulletK: 0.5, chest: 30, drag: 0.13, dragYd: 60, duckDrag: 1.5, duckShort: 0.1, duckT: 0.08, dead: 0.45, endMax: 1.6 };
 const CROSS_FIELD = { from: 0.22, span: 0.5, err: 0.5, time: 0.18 };   // throwing from one side of the field to the other: the sideways reach (x field width) it starts at / takes to hit full, extra throw error (x distance) at full, extra hang time (x flight) at full
 const CROSS_BODY = 0.42;      // extra throw error (x distance) throwing back across his body at full speed
 // bullet: 15% faster on short throws up to 35% on long ones, and flatter (easier to bat down)
 const bulletSpeed = dist => BALL_SPEED * (1.15 + 0.2 * Math.min(1, dist / (40 * YL))) * (abilOn(thrower(), 'tightSpiral') ? ABIL_FX.tightSpiral : 1);   // (Tight Spiral)
-// where a touched pass goes (04 popLoose): keep = share of its ground speed it holds, min / max = radians it angles off; bat.back = the share a lineman's bat sends back at the QB
-const LOOSE_OFF = { tip: { keep: 0.28, min: 0.3, max: 0.8 }, knock: { keep: 0.15, min: 0.4, max: 1.2 }, drop: { keep: 0.08, min: 0, max: 0.5 }, bat: { back: 0.18 } };
+// where a touched pass goes (04 popLoose): keep = share of its ground speed it holds, min / max = radians it angles off; bat.back = the share a lineman's bat sends back at the QB, scatter = the sideways spread across its line (x the caller's spread)
+const LOOSE_OFF = { tip: { keep: 0.6, min: 0.2, max: 0.6 }, knock: { keep: 0.15, min: 0.4, max: 1.2 }, drop: { keep: 0.12, min: 0, max: 0.35 }, bat: { back: 0.18 }, scatter: 0.35 };
 const CATCH_RADIUS = 1.5 * YD;
 const TUT_CATCH = { radius: 1.6, timing: 2.5 };   // the tutorial's catches: a bigger catch radius, and a jump timing window this many times wider
 const CATCH_GLIDE = 0.12;   // s the ball takes (at least) to glide into the hands of whoever catches or picks it
+const BALL_BEHIND = 0.15 * YD;   // a ball still this far up the field (depth) from the man taking it is painted behind him
 const TUCK_Z = 7;   // sprite units over his feet the tucked ball is drawn at (a catch gliding into the tuck ends there)
 const HELD_Z = 7;   // sprite units over his feet a held ball sits at when no carry / catch rule places it (his chest: never on the turf beside him)
 const CATCH_GLIDE_V = 12, CATCH_GLIDE_MAX = 0.24;   // a ball further off glides in at CATCH_GLIDE_V yd/s, never longer than CATCH_GLIDE_MAX s (looks only: pickSafe keeps CATCH_GLIDE)
@@ -1038,7 +1068,7 @@ const STIFF_LOOK = {
 // ball arm: a carrier tucks it in his outside arm (the one nearest the near sideline); he only switches once he's `hyst` yd past the middle, and a
 // switch takes `swap` s (ball in both hands: no stiff arm with it). The CPU returner's quick stiff arm lasts ret [min, max] s
 const BALL_ARM = { hyst: 3, swap: 0.25, ret: [0, 1.4] };
-const STIFF_AIM = { hyst: 0.5, hold: 0.3 };   // stiff arm held with nobody on it: the arm points at the nearest man; hyst = yd across he must be past to swap sides, hold = s between swaps (no flicker between two men)   // retTry = s between the CPU returner's looks for a man to stiff-arm
+const STIFF_AIM = { hyst: 0.5, hold: 0.3, rate: 12, lock: 0.96, y: -15, front: 3, off: 1.3, offF: 1, across: 1, shove: [7, -2, 3.5] };   // (looks: rate = /s the stiff arm's hand eases to its aim; lock = share of his reach the locked arm reaches (nearly straight); y = sprite height of the spot on the man (his pads / facemask), front = units short of his middle; past off x his reach, or closer than offF along the field, or across his middle by more than across, it comes off into a shove down (shove = body-frame f, y, s out to its side))   // stiff arm held with nobody on it: the arm points at the nearest man; hyst = yd across he must be past to swap sides, hold = s between swaps (no flicker between two men)   // retTry = s between the CPU returner's looks for a man to stiff-arm
 // a stiff arm or truck that wins: for time seconds the runner gets speed x top speed and breaks tackles x break
 const POWER_BOOST = { time: 1.3, speed: 1.08, break: 1.35 };
 // protect the ball (hold G): both arms wrapped round it, slow x top speed, fumble x fumble chance, no moves
@@ -1078,11 +1108,12 @@ const OUTSIDE_RUN = { hold: 1.35, drive: 3.6 * YD, pitchT: 0.25, pitchStep: 0.9,
 // widens the drive (up to +drive at 1s) and makes second-level blocks hold longer (up to +level2 at 1s)
 const RUN_PATIENCE = { hold: 0.5, drive: 0.5, level2: 0.4 };
 // a computer-run back's running rules (05 updateCarrier / findHole / rbFwd; every CPU carrier on a run play, never yours):
-// backMax = yd behind where he took it he never drops past; fwdMin = least upfield share of his heading with no free tackler in the backfield (no retreat);
-// escape = yd: a free tackler this close in front of him behind the line allows a small loss to slip him; plug = yd beside his lane a free man closes it (he drops the lane and reads the holes);
+// backMax = yd behind where he took it he never drops past; his heading is at least CARRY_FWD upfield, like yours. Backward only for a real reason, behind the line:
+// escape = yd: a free tackler this close in front of him with no lane sideways (none within escape yd of the spot that far out to his side) lets him give ground
+// to slip him; bounce = the least upfield share bouncing an outside run (stretch / toss) whose edge is sealed (a free man outside him within edge yd); plug = yd beside his lane a free man closes it (he drops the lane and reads the holes);
 // look = yd down the lane he checks; edge = yd outside the last block an edge hole sits; roomK = how much a hole's room (yd to the nearest free man) beats a shorter way;
 // cone = least upfield share of the way to a hole he takes (a wider cutback than yours); latMax = s of sideways dancing behind the line before he goes downhill; downhill = his least upfield share then
-const RB_LOGIC = { backMax: 1.5, fwdMin: 0.2, escape: 2.5, plug: 1.2, look: 4, edge: 2.5, roomK: 0.6, cone: 0.25, latMax: 0.45, downhill: 0.6 };
+const RB_LOGIC = { backMax: 1.5, bounce: -0.35, escape: 2.5, plug: 1.2, look: 4, edge: 2.5, roomK: 0.6, cone: 0.25, latMax: 0.45, downhill: 0.6 };
 // the back's read on a called run (rbRead, 05): he presses his aiming point and makes ONE decision press yd short of the line (per scheme; 0 = no read, hit it),
 // x (1 + awrK x his awareness z, CPU / PLAYER AWARENESS included) within [lo, hi]: a sharp back decides with more room, a poor one late and rounder.
 // tempo = share of his top speed before the read (gap runs slow to the hole, zone runs one steady pace), full speed from the cut, eased at ease /s.
@@ -1128,7 +1159,15 @@ const ANKLES = { base: 0.008, double: 0.1, offBal: 0.35 };  // chance a hard cut
 // within sideRange of the sideline: side x the hit chance, sideKo x the knockout chance; within oobRange, hit from
 // the infield side before he gets his feet down, he's driven out of bounds (incomplete)
 const CATCH_HIT = { chance: 0.3, lb: 0.45, knockout: 0.8, risky: 1.4, koMax: 0.95,
-                    sideRange: 4 * YD, side: 1.7, sideKo: 1.3, oobRange: 1.8 * YD, oneHand: 1.6, closeRange: 1.6 * YD, closeKo: 0.6 };   // oneHand = x the odds a DB lays a shot on a one-handed catch
+                    sideRange: 4 * YD, side: 1.7, sideKo: 1.3, oobRange: 1.8 * YD, oneHand: 1.6, closeRange: 1.6 * YD, closeKo: 0.6, aimTop: 0.45 };   // oneHand = x the odds a DB lays a shot on a one-handed catch; aimTop = the share of his top speed aimed AT the receiver a hit stick needs (on his feet, with a run-up)
+// a DB near the catch commits, in the step, to the BALL (tip / breakup / pick: never a hit stick after it) or the MAN (the hit). From at s before it arrives,
+// within range yd of the catch point: the man when his speed closing on the catch point is over close x his top and he gets there no later than late s
+// after the ball; else the ball (the early decision's winner, and anyone already leaping / swatting / diving for it, always the ball)
+const CATCH_COMMIT = { at: 0.45, range: 4, close: 0.55, late: 0.15 };
+// the catch process: a catch counts once secured (the tuck clock done, catchTuckK). A hit before that either keeps it (HELD: catchPin, the ball stays
+// pinned to his chest through the fall, no fumble roll) or jars it loose (incomplete): jar = the chance on a plain tackle (x big on a hit stick); the ball
+// leaves the way the hit went at v yd/s plus keep x his own speed, up = sprite units / s up off his hands
+const CATCH_SECURE = { jar: 0.3, big: 1.8, v: 3, keep: 0.4, up: 45 };
 const RB_CONTESTED = 0.78;     // x a running back's catch odds with a defender on him (he's no receiver in traffic)
 const RB_FUMBLE = 0.3;         // running backs protect the ball: tackled backs fumble only 0.3x as often
 const TUCK_BACK = 4 * YL;      // aim this far behind the QB (and more back than sideways) = tuck and run, not a throw
@@ -1150,7 +1189,7 @@ const qbHitFumble = d => {
 };
 const DOUBLE_TAP = 0.3;
 
-const STRIDE_HEIGHT = 24 * S;
+const STAND_CATCH = 34 * S;   // the highest a ball anyone plays on his feet (your receiver with no W, a defender before he leaps): a pass arrives chest high (PASS_AIR.chest), under it
 const JUMP_REACH = 66 * S;
 const JUMP_TIME = 0.4;
 // one gravity for everyone off the ground (jumps, dives, hurdles, swats, toe taps, big-hit launches, reels, celebration hops):
@@ -1181,7 +1220,7 @@ const LOOK_BACK = { turn: 1.05, lean: 0.07 };   // a ball coming from behind pas
 // over-the-shoulder leap: a WR / DB going up for a ball dropping in from behind him (flight going the way he faces,
 // he's running with it at speed+ yd/s, heading within align (cos) of its line, ball not more than ahead yd out in front)
 // takes it over his shoulder, head turned back, eyes on it all the way into his hands. chance = how often he does
-const OVER_JUMP = { align: 0.5, speed: 3, ahead: 1 };
+const OVER_JUMP = { ahead: 1 };
 const CATCH_DECIDE = { at: 0.25, near: 1.6, ahead: 0.35, hand: 1.3 };   // the catch is decided `at` s before the ball arrives (if he will be within `near` x his catch radius of where it comes down); the defender who wins it goes for the ball's path `ahead` yd before the receiver's reach, and plays it once it is `hand` yd from him
 const CATCH_LOW = 5;   // sprite units: the lowest a ball can be for a catch on his feet (shin height); lower = a dive / scoop look or nothing
 const DIVE_NEED = 1.1;         // auto-dives only when running flat out leaves him this x his catch radius short
@@ -1199,7 +1238,8 @@ const ONE_HAND_REACH = 0.7 * YD;
 // in s before the ball and out over out s, sized by how far past from yd the ball is (span yd = full): base share at a ball just outside,
 // tilt = body lean (rad), arm = extra arm length (sprite units), drop = catching shoulder down / forward, counter = off arm swung back (rad),
 // kick = far leg kicked out the other way (rad)
-const ONE_STRETCH = { reach: 0.2 * YD, in: 0.2, out: 0.25, from: 0.9, span: 1.1, base: 0.25, tilt: 0.36, arm: 3, drop: 1.5, counter: 0.7, kick: 0.6 };
+const ONE_STRETCH = { reach: 0.2 * YD, in: 0.2, out: 0.25, from: 0.9, span: 1.1, base: 0.25, tilt: 0.36, arm: 3, drop: 1.5, counter: 0.7, kick: 0.6,
+  meet: 12, free: [[-4, -1, -8], [-7, -6, -7], [7, -6, -7]] };   // (meet = over how many units past his reach the catching hand eases onto the ball; free = the other hand [forward, down, out] diving / reaching ahead / reaching back)
 // the catch plan (no catch called): ONE decision a throw, made once the landing is readable (at = s before it arrives) and kept on the receiver
 // (re-made only when where he'll be moves over replan yd: knocked off his line). Two hands first: in stride / over the shoulder, a two-hand leap,
 // running through it, a two-hand dive; one hand only past those reaches or with an arm taken away (a jam on him, a DB within dbYd on the
@@ -1377,6 +1417,14 @@ const JAM_RANGE = 1.3 * YD;
 // On a press release (relDecide, where the game's jams are really decided: its release steps are the patience) the technique moves his press score by twoPrs /
 // offPrs / mirPrs; a mirror that would have jammed is a stalemate instead (in phase, no contact)
 const JAM2 = { declare: 0.25, declYd: 0.5, wait: 0.55, weakZ: -0.8, strongZ: 0.2, helpYd: 16, stick: 0.4, two: [1.15, 1.25, 1.7], off: [0.9, 0.85], twoPrs: 0.6, offPrs: -0.2, mirPrs: -0.4 };
+// the hand fight at the line (looks only): while a press man's hands are on him (jamFightOn) both men carry the current hand move (jamMove), re-picked every beat s
+const JAM_FIGHT = { beat: 0.32 };
+// toe taps / drags at the sideline / end line (04 toeDown / toeStep): tap / drag = length base s + per s per yd/s of his speed (max s); fric / dragFric = 1/s the
+// turf takes off his momentum (a drag's trailing toe bites more); hop = sprite units a tap hangs. How it ends: score = speed / fast (yd/s) + hit (a man within
+// hitYd yd) - agi x agility steps + yd his momentum carries over the line / over + dragK (a drag); under stay = stays up, under stumble = hops out (stumbleT s,
+// hops hops stepH sprite units high), else down: rolls when hit (rollTwist), slides on his hip off a drag (hipSlide s), else falls (TOE_FINE.fall)
+const TOE_MOVE = { tap: { base: 0.32, per: 0.025, max: 0.7 }, drag: { base: 0.5, per: 0.035, max: 1 }, fric: 2.2, dragFric: 3, hop: 20,
+  fast: 7, hit: 0.8, hitYd: 1.2, agi: 0.15, over: 2.5, dragK: 0.35, stay: 0.6, stumble: 1, stumbleT: 0.45, hops: 2, stepH: 4, rollTwist: 1, hipSlide: 0.8 };
 const JAM = { chance: 0.9, dur: [0.11, 0.18], cb: 1.3, slow: 0.15, down: 0.025, after: 0.4, stick: 7, missStep: 0.15, farTry: 0.25, far: 0.4,
               stickLag: 0.1, stickAccel: 2.4, stickSpeed: 1.24, stickLead: 1.1, hipGap: 0.55 * YD,
               // losing a jam: fights fight s first, then sit (shoved down) downSit of the time, else stumbles (stumDur s, +stumSlow slow, capped at stumSpeed x top);
@@ -1786,7 +1834,7 @@ const ANN_SIT = { lateS: 120, lastS: 10, short: 2, long: 7, blow: 21, comeback: 
 const ANN_REF = { near: 1.5, goodOdds: 0.35, flagOdds: 0.5, doubt: { d: 0.25, penDpi: 0.45, penOpi: 0.45, penRough: 0.4, penHold: 0.3 }, many: 4 };   // a close correct spot within near YL gets a good-spot line at goodOdds; flag colour odds and doubt share per foul; halftime "lots of flags"
 const ANN = { hitYd: 3, qbOdds: 0.5,   // the man who just tackled him within hitYd yd is the hit's {d} / a TD pass, deep or big completion goes to the QB this share of the time
   sackQuick: 1.8, sackRush: 6, sackLong: 3.6,   // sack calls: s after the snap / rushers for the blitz lines, s (4 rushers or fewer) for the coverage-sack lines
-  nameOdds: 0.5, colSpd: 4, raceYd: 15, raceGap: 3, lastYd: 10, bannerY: 82, slideY: 4, lgSay: 2,   /* lgSay = games of the AROUND THE LEAGUE card the booth reads out */   /* slideY = 1/s the corner box eases to a new height when a banner / the replay badge moves it (and back up) */   // nameOdds = share of lines that use the man's name; colSpd = yd/s two defenders close at to be a collision; raceYd / lastYd = yd past the line for a footrace / last-man call, raceGap = yd a chaser trails within; bannerY = px under the top bar the box drops to while a banner is up
+  nameOdds: 0.5, colSpd: 6, colNearYd: 4, colOdds: 0.35, raceYd: 15, raceGap: 3, lastYd: 10, bannerY: 82, slideY: 4, lgSay: 2,   /* lgSay = games of the AROUND THE LEAGUE card the booth reads out */   /* slideY = 1/s the corner box eases to a new height when a banner / the replay badge moves it (and back up) */   // nameOdds = share of lines that use the man's name; colSpd = yd/s two defenders close at to be a collision, colNearYd = yd from the carrier / landing spot it has to be, colOdds = share of those called; raceYd / lastYd = yd past the line for a footrace / last-man call, raceGap = yd a chaser trails within; bannerY = px under the top bar the box drops to while a banner is up
   sit: ANN_SIT, ref: ANN_REF, showY: 610, cps: 19, gap: 0.8, hold: 2.8, fade: 0.45, holdMax: 4.2, maxQ: 2, cutPri: 5, recent: 24, minLines: 12, slide: 0.32, pop: 0.22,   // (cps = letters a second; cutPri = a line still being written is only cut by a call this big (ANN.crazy level), smaller ones queue behind it or drop)
   colorOdds: { 0: 0.15, 1: 0.3, 2: 0.55, 3: 0.75 }, crazy: 5, longTd: 50, deepYd: 25,
   pad: 8, midPad: 10, pvpGap: 10, touchY: 34, card: 64, face: 21, size: 17, bigSize: 22, maxW: 300, shake: 1.6,   // (midPad: top-middle spot under the scoreboard while the key tips are up)
@@ -3461,7 +3509,7 @@ const FACE_MORE = { eb: 0.21, ebW: { LB: 2.1, CB: 2.1, S: 2.1, WR: 1.7, RB: 1.7,
   ebKinds: [5, 1.4, 2, 1.3, 0.35], ebSmearDef: 3,   // strips / smeared / sticker / triangles / one side (rare); smeared x this on defenders
   heavy: 270, slim: 200, old: 32, older: 36, pen: 0.55 };   // jaw by weight (lb), forehead lines / grey by age; pen = width share of the uneven second pencil pass
 // On-field gear (looks only): small ints rolled once from his name (gearFill, its own seeded stream), packed into f.gear on his face (saved with it)
-// and copied to the on-field man as one int p.gear (+ the portrait's eye black f.eb), drawn by drawArm / drawLeg / dpUpperBody / drawPlayer0.
+// and copied to the on-field man as one int p.gear (+ the portrait's eye black f.eb), drawn by plArm / drawLeg / dpUpperBody / drawPlayer0.
 // Kinds, 0 = the kit look: glove 0 kit / bare / white / black / two-tone; wrist 0 / tape one / tape both / band one / band both; sleeve 0 / one / both,
 // sleeveC team / black / white; tat 0 / forearm / upper arm / both; cleat 0 kit / white / black / high-top spat; towel; visor 0 / clear / smoke.
 // grp = a group's weight on every non-zero kind (missing / 0 = never rolled, no field eye black): other groups are one number away.

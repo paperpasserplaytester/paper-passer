@@ -5156,6 +5156,8 @@ let DEF_SCR = null;
 const defOverlayOn = () => defLive() && !paused && !(rec && rec.replaying) && !(pvpDef() && fourthPending) && (!ONL.on || !onlIAmOff());
 let drawCastAP = null;   // (the line-up the last paint drew: a new one = d.players.newCast)
 const DRAW_ORDER = [], byDrawY = (a, b) => a.y - b.y;   // (draw(): the players back to front, one reused list)
+// one step of draw() outside the player loop: a throw loses only that step, never every layer painted after it (no closure made per call)
+function drawStep(fn, a, b) { const dd = ctxDepth; try { fn(a, b); } catch (e) { while (ctxDepth > dd) ctx.restore(); ctx.globalAlpha = 1; drawFail(e); } }
 // a live game frame paints every pixel (drawField's outside fill + the stands' desk out past the rim, PAD-wide under the world clip, the top bar
 // widened by the PAD hook), so paintFrame's #111 clear and draw()'s green fill are skipped for the next one when nothing but the game is on screen.
 let DRAW_COV = false, DRAW_COV_OK = false;
@@ -5247,16 +5249,16 @@ function draw() {
     ctx.clip('evenodd'); drawDefOverlay(true); ctx.restore();
   }
   pt = SETTINGS.perfHud ? PERF_NOW() : 0;   // (FRAME TIMES: d.* parts)
-  if (SL.on) { slDrawSide(0); refDrawItems(0); }   // (sideline people on the far (top) touchline: behind every player, bar the few slExUpTo puts in order; flags on the turf)
+  if (SL.on) { drawStep(slDrawSide, 0); drawStep(refDrawItems, 0); }   // (sideline people on the far (top) touchline: behind every player, bar the few slExUpTo puts in order; flags on the turf)
   if (pt) pt = perfMark('d.sideline', pt);
   DRAW_ORDER.length = 0; if (!tossing()) { const ap = allPlayers(); for (let i = 0; i < ap.length; i++) DRAW_ORDER.push(ap[i]); }   // (its own list: allPlayers' array is shared, never sorted in place)
   DRAW_ORDER.sort(byDrawY);
-  reactScan(DRAW_ORDER);   // (who sees what coming, once a painted frame)
+  drawStep(reactScan, DRAW_ORDER);   // (who sees what coming, once a painted frame)
   plLod = plLodNow(); plGame = true; REF_HAS.relay = refBallHidden();   // (REF_HAS: the officials' relay has the ball, so no player paints one in his hands)   // (small on screen: the tiniest details are skipped, see PLAYER_LOD; off again right after the loop. plGame: see DOODLE_PL)
   const gpY = goalPostBaseY(), gpF = Math.abs(POST_X - camX) < cullX, gpN = Math.abs(-ENDZONE - camX) < cullX;
   let gpDone = !gpF && !gpN;
   const gpBase = () => { gpDone = true; if (gpF) drawGoalPost(POST_X, 1, 'base'); if (gpN) drawGoalPost(-ENDZONE, -1, 'base'); };   // (the posts' pads + goosenecks, in y order with the players)
-  if (ballSorts) { BALL_PART = 1; drawBall(); BALL_PART = 2; }   // (its shadow first, under every player)
+  if (ballSorts) { BALL_PART = 1; drawStep(drawBall); BALL_PART = 2; }   // (its shadow first, under every player)
   for (let i = 0; i < DRAW_ORDER.length; i++) {
     const p = DRAW_ORDER[i];
     if (Math.abs(p.x - camX) > cullX && p !== holder) continue;
@@ -5270,29 +5272,30 @@ function draw() {
     }
     // compare where they touch the turf: a player's feet are FOOT below his y, the ball's underside ~4 px below its y
     if (ballSorts && !ballDrawn && p.y + FOOT > ball.y + 4 * S) { drawBall(); ballDrawn = true; }
+    if (p === holder && !ballDrawn && ball.y < p.y - BALL_BEHIND) { drawBall(); ballDrawn = true; }   // (a ball on his far side, coming over his shoulder into his hands: under him, by the same depth rule as a loose one)
     drawPlayer(p);
     if (p === holder && !ballDrawn && ball.z < 20 * S) { drawBall(); ballDrawn = true; }
     } catch (e) { while (ctxDepth > dd) ctx.restore(); ctx.globalAlpha = 1; drawFail(e); }
   }
   plLod = false; plGame = false; REF_HAS.relay = false;
-  if (!gpDone) gpBase();
-  if (!ballDrawn) drawBall();
+  if (!gpDone) drawStep(gpBase);
+  if (!ballDrawn) drawStep(drawBall);
   BALL_PART = 0; BALL_OWN_ON = false;
   if (pt) { const ap = allPlayers(), nc = ap !== drawCastAP; drawCastAP = ap; pt = perfMark(nc ? 'd.players.newCast' : 'd.players', pt); }   // (the first paint of a new line-up / cast has its own name)
-  if (SL.exN) slExUpTo(1e9);
-  if (SL.on) { slDrawSide(1); refDrawItems(1); }
-  if (REV) refRevWorld();   // (the ruler and the true spot)   // (the near (bottom) touchline's people: in front of the players; a flag in the air, the officials' ball relay)
+  if (SL.exN) drawStep(slExUpTo, 1e9);
+  if (SL.on) { drawStep(slDrawSide, 1); drawStep(refDrawItems, 1); }
+  if (REV) drawStep(refRevWorld);   // (the ruler and the true spot)   // (the near (bottom) touchline's people: in front of the players; a flag in the air, the officials' ball relay)
   if (pt) pt = perfMark('d.sideline', pt);
-  if (Math.abs(POST_X - camX) < cullX) drawGoalPostTop(POST_X, 1);   // (the posts' poles over the players: running under one passes behind it)
-  if (Math.abs(-ENDZONE - camX) < cullX) drawGoalPostTop(-ENDZONE, -1);
+  if (Math.abs(POST_X - camX) < cullX) drawStep(drawGoalPostTop, POST_X, 1);   // (the posts' poles over the players: running under one passes behind it)
+  if (Math.abs(-ENDZONE - camX) < cullX) drawStep(drawGoalPostTop, -ENDZONE, -1);
   if (COLLIDE.show) drawHitboxes();
   if (PURSUIT.debug) pdbDraw();
   if (runMk) drawRunMark();   // (the hole marker, over the linemen standing on it)
-  drawImpacts();
+  drawStep(drawImpacts);
   cine = cinemaOn() || reelOn() || coldHud() || pclipOn();   // (CINEMATIC highlights and the halftime / end-of-game reel: nothing drawn over the field or the players)
-  if ((state === 'pre' || (rec && rec.replaying)) && !tossing() && tipHeld('names') && !cine && !HT) drawNameTags();   // (no plain name text over a reel any more: the reel circles its man, drawHsRing)   // (a held names tip shows them over a reel too)   // (Y hides / shows them in a replay too)
-  if (!tossing() && !cine) drawStarMarks();
-  if (!cine) { drawPopups(); if (pcrViewOn()) pcrCovDraw(); }   // (CAREER: the LOOSE BALL meter over the players)
+  if ((state === 'pre' || (rec && rec.replaying)) && !tossing() && tipHeld('names') && !cine && !HT) drawStep(drawNameTags);   // (no plain name text over a reel any more: the reel circles its man, drawHsRing)   // (a held names tip shows them over a reel too)   // (Y hides / shows them in a replay too)
+  if (!tossing() && !cine) drawStep(drawStarMarks);
+  if (!cine) { drawStep(drawPopups); if (pcrViewOn()) drawStep(pcrCovDraw); }   // (CAREER: the LOOSE BALL meter over the players)
   if (pt) pt = perfMark('d.tags', pt);
   if (kickAim) drawKickReticle('arc');   // (the kick's arc: over the players and everything else on the field)
   drawHsFreeze();   // (the halftime reel's freeze frame: the man of the play of the half, circled)

@@ -5,8 +5,7 @@
 const LOW_DIVE = { z: 8, near: 2, meet: 7, lunge: 3 };   // a pass reaching the receiver at z sprite units or lower (or landing within near yd of him): he dives back to meet it where it's still `meet` high (at most lunge yd)
 // high = a leaping receiver: of the spots he can get to, the highest one he can reach (attack it at its high point, not at his legs)
 function ballSpot(w, R, look, top, maxZ = JUMP_REACH, handX = 0, high = false) {
-  const at = p => ({ p, t: (p - ball.p) * ball.T, x: ball.fx + (ball.tx - ball.fx) * p, y: ball.fy + (ball.ty - ball.fy) * p,
-                     z: Math.sin(Math.PI * p) * ball.h + (ball.z0 || 0) * (1 - p) });
+  const at = p => { const A = passAt(ball, p); return { p, t: (p - ball.p) * ball.T, x: A.x, y: A.y, z: A.z }; };
   const def = at(Math.min(1, ball.p + look / ball.T));
   const need = s => Math.hypot(w.x + handX - s.x, w.y - s.y) - R - top * 0.5 * s.t;   // (> 0: he can't get there)
   if (!high && def.z <= maxZ && need(def) <= 0) return def;
@@ -23,32 +22,81 @@ function ballSpot(w, R, look, top, maxZ = JUMP_REACH, handX = 0, high = false) {
 function pickDiveSpot(d) {
   let best = null, bd = Infinity;
   for (let i = 0; i <= 24; i++) {
-    const p = ball.p + (1 - ball.p) * i / 24, z = Math.sin(Math.PI * p) * ball.h + (ball.z0 || 0) * (1 - p);
+    const p = ball.p + (1 - ball.p) * i / 24, A = passAt(ball, p), z = A.z;
     if (z > DIVE_PICK.z) continue;
-    const x = ball.fx + (ball.tx - ball.fx) * p, y = ball.fy + (ball.ty - ball.fy) * p, dd = Math.hypot(x - d.x, y - d.y);
+    const x = A.x, y = A.y, dd = Math.hypot(x - d.x, y - d.y);
     if (dd < bd - 0.05 * YD) { bd = dd; best = { x, y, z, t: (p - ball.p) * ball.T }; }
   }
   return best;
 }
-// where a pass in the air is, from its own numbers only (p, age, the throw's from / to / height): the host's updateFlight and the online guest's drawing share it
+// ONE flight model for a thrown pass. p = the share of its hang time T gone (ball.p). Along the ground it slows a little (drag: b.drag = the share of its
+// starting speed lost by the end, light, more on a long ball); its height runs from the hand (z0) to the aimed height at the spot
+// (zE: chest high; 0 for a ball driven into the turf). b.h = the arc's bulge over the straight hand-to-spot line at mid-flight, set at the release from
+// the throw's length (PASS_AIR.h0 + perYd a yard), so a long ball arches clearly higher than a short one; hang time T is separate. Past the spot (p > 1) the same parabola carries on down to the turf at b.pEnd: a ball nobody caught at the spot is still catchable on the way
+// down, and lands where it really falls. Writes PASS_AT (x, y, z, vz world units / s): no objects made. Everything that asks where a pass is or will be asks this
+const PASS_AT = { x: 0, y: 0, z: 0, vz: 0, gk: 1 };
+function passAt(b, p) {
+  const c = b.drag || 0, n = 1 - c / 2, g = (p - c * p * p / 2) / n, z0 = b.z0 || 0, ze = b.zE || 0;
+  PASS_AT.x = b.fx + (b.tx - b.fx) * g; PASS_AT.y = b.fy + (b.ty - b.fy) * g;
+  PASS_AT.z = z0 + (ze - z0) * p + 4 * b.h * p * (1 - p);
+  PASS_AT.vz = (ze - z0 + 4 * b.h * (1 - 2 * p)) / (b.T || 1);
+  PASS_AT.gk = (1 - c * p) / n;   // (ground speed now / the straight line's average)
+  return PASS_AT;
+}
+const passZ = (b, p) => passAt(b, p).z, passX = (b, p) => passAt(b, p).x, passY = (b, p) => passAt(b, p).y;
+// the arc's numbers for a pass leaving now (from z0, hang time T): the arch, the light drag, aimed at chest height (zE)
+function passArc(b, grounded) {
+  const D = Math.hypot(b.tx - b.fx, b.ty - b.fy);
+  b.h = S * Math.min(PASS_AIR.hMax, PASS_AIR.h0 + PASS_AIR.perYd * D / YL) * (b.bullet ? PASS_AIR.bulletK : 1);
+  b.zE = grounded ? 0 : PASS_AIR.chest * S;
+  b.drag = PASS_AIR.drag * Math.min(1, D / (PASS_AIR.dragYd * YL)) * (1 + PASS_AIR.duckDrag * (b.duck || 0));
+  // where it reaches the turf: z0 + (zE - z0) p + 4 h p (1 - p) = 0, its root past the spot
+  const H = 4 * b.h, B = H + b.zE - (b.z0 || 0);
+  b.pEnd = H > 1e-6 ? Math.min(PASS_AIR.endMax, Math.max(1, (B + Math.sqrt(B * B + 4 * H * (b.z0 || 0))) / (2 * H))) : 1;
+}
+// where a pass in the air is, from its own numbers only (p, age, the throw's from / to / arc): the host's updateFlight and the online guest's drawing share it
 function flightPose(b) {
-  b.x = b.fx + (b.tx - b.fx) * b.p;
-  b.y = b.fy + (b.ty - b.fy) * b.p;
-  b.z = Math.sin(Math.PI * b.p) * b.h + (b.z0 || 0) * (1 - b.p);   // (z0: a tall QB lets it go higher)
+  const A = passAt(b, b.p);
+  b.x = A.x; b.y = A.y; b.z = A.z;
   // a thrown spiral: the nose follows the arc (up on the way out, tipping over and down on the way in)
   // while the ball spins about its long axis
-  b.nose = Math.atan2((b.ty - b.fy) - Math.PI * b.h * Math.cos(Math.PI * b.p), b.tx - b.fx);
+  b.nose = Math.atan2((b.ty - b.fy) * A.gk - A.vz * b.T, (b.tx - b.fx) * A.gk);
   b.spiral = b.age * SPIRAL.rate * (b.bullet ? SPIRAL.bullet : 1) * (1 - PRESSURE_THROW.duckSpin * (b.duck || 0));
   if (b.duck) b.nose += b.duck * (0.5 * Math.sin(b.age * 11) + 0.25 * Math.sin(b.age * 4.3));   // wobbling end over end-ish
 }
-// a leap taken over the shoulder: by geometry, decided in the game step as he goes up (the ball coming from behind his facing, along the line he runs,
-// not yet out in front of him). Never a roll, never decided while drawing
+// a leap taken over the shoulder: the same decision as his catch look (catchLookOf: running away, the ball dropping in ahead of him from behind), made in the
+// game step as he goes up, and the ball not yet out in front of him. Never a roll, never decided while drawing
 function overJumpOK(p, style) {
   if (p.leapBat || !ball.inAir || state !== 'flight' || ball.fx === undefined || style === 'turn') return false;
-  const fx = ball.tx - ball.fx, fy = ball.ty - ball.fy, fl = Math.hypot(fx, fy) || 1, sp = Math.hypot(p.vx || 0, p.vy || 0);
-  if (fx * p.face <= 0 || sp < OVER_JUMP.speed * YD || (fx * p.vx + fy * p.vy) / (fl * sp) < OVER_JUMP.align) return false;
-  if (p.team === 'off' && !overRun(p)) return false;   // (a receiver only reaches back over his shoulder for an overthrow)
+  if ((p.catchLook || catchLookOf(p)) !== 'over') return false;
   return (ball.x - p.x) * p.face <= OVER_JUMP.ahead * YD;   // (already out in front of him: a normal reach)
+}
+// the lowest point of the pass's remaining path he can get his hands to (ballSpot's reach test), Infinity = none: an automatic leap only goes for a ball
+// whose lowest reachable point is over his standing catch height
+function catchLowZ(w, R, top, handX = 0) {
+  let lo = Infinity;
+  for (let i = 0; i <= 24; i++) {
+    const q = ball.p + (1 - ball.p) * i / 24, A = passAt(ball, q), t = (q - ball.p) * ball.T;
+    if (A.z < lo && Math.hypot(w.x + handX - A.x, w.y - A.y) - R - top * 0.5 * t <= 0) lo = A.z;
+  }
+  return lo;
+}
+const standReach = w => w.reachZ || CONTEST_LEAP.z * S;   // (his standing catch height: hands up on his feet)
+// each DB near the catch commits to the BALL or the MAN (CATCH_COMMIT), in the step, from his angle and closing speed to where the ball meets the
+// receiver: once a play, then only ever over to the ball (he leaps / swats / lays out for it). Committed to the ball, he never lays a hit stick (catchHit)
+function dbCommitTick(rem) {
+  const C = CATCH_COMMIT;
+  if (rem > C.at || !tgt) return;
+  const M = catchMeet(tgt), mx = M.x, my = M.y;
+  for (let i = 0; i < back7.length; i++) {
+    const d = back7[i], onBall = d.action === 'jump' || d.action === 'swat' || (d.action === 'dive' && !d.tackling) || (CDEC.b === ball && CDEC.who === d);
+    if (d.dbcPid === runPid) { if (onBall) d.dbCommit = 'ball'; continue; }
+    const dx = mx - d.x, dy = my - d.y, dl = Math.hypot(dx, dy);
+    if (dl > C.range * YD) continue;
+    const close = ((d.svx ?? d.vx ?? 0) * dx + (d.svy ?? d.vy ?? 0) * dy) / (dl || 1);
+    d.dbcPid = runPid;
+    d.dbCommit = !onBall && close > C.close * (d.top || 6 * YD) && dl / Math.max(close, 1) <= rem + C.late ? 'man' : 'ball';
+  }
 }
 // the early catch decision (4.1): everyone on the spot he will be on when the ball arrives (CE_X / CE_Y keep the real spots: no objects made), the receiver's
 // likely catch (his called mode, else his catch plan), catchDecide's same rolls; then the winner of a pick / breakup goes to the ball's path (catchWinMove)
@@ -98,7 +146,7 @@ function updateFlight(dt) {
   if (ball.bob) return bobTick(dt);   // (a bobble in his hands: 04)
   const bx0 = ball.x, by0 = ball.y;   // (where it was last frame: the body check sweeps the whole step, so a fast ball can't skip over a defender)
   ball.age += dt;
-  ball.p = Math.min(ball.p + dt / ball.T, 1);
+  ball.p = Math.min(ball.p + dt / ball.T, ball.pEnd || 1);   // (on past the spot to the turf: passArc's pEnd)
   flightPose(ball);
   const remaining = (1 - ball.p) * ball.T;
   // as it comes down, whichever receiver is clearly closest to the spot becomes the one catching it
@@ -115,6 +163,7 @@ function updateFlight(dt) {
   if (ud && ud.userJump && ud.userJump.won && !ud.userJump.done) return;   // (your won pick is on its way into his hands: nobody else plays the ball meanwhile)
   dbGoPick(remaining);   // (a ball the target won't get to: its cover man goes for it, 05)
   catchEarly(remaining);
+  dbCommitTick(remaining);
   if (catchWin()) return;
 
   // linemen at the line can get a paw on a low, flat throw: mostly bullets, rarely a lob,
@@ -184,7 +233,7 @@ function updateFlight(dt) {
         const r = Math.random();
         // beyond his two-handed reach he can only stretch one hand out: now and then a fingertip, very rarely a pick
         if (dd > DEFLECT_RANGE) {
-          if (!udCtl(d) && !d.action && ball.z > STRIDE_HEIGHT * DB_LEAP.low && Math.random() < DB_LEAP.one * (eyesOnBall(d) ? 1.25 : 1)) {   // (a CPU DB stretching for it often jumps for the fingertip / one-hander)
+          if (!udCtl(d) && !d.action && ball.z > STAND_CATCH * DB_LEAP.low && Math.random() < DB_LEAP.one * (eyesOnBall(d) ? 1.25 : 1)) {   // (a CPU DB stretching for it often jumps for the fingertip / one-hander)
             const sp = ballSpot(d, PICK_RANGE * rk, JUMP_TIME / 2, Math.max(Math.hypot(d.svx, d.svy), d.top || 0));
             d.action = 'jump'; d.act = { t: 0, dur: JUMP_TIME, h: Math.max(14 * S, Math.min(JUMP_REACH, Math.min(ball.z, sp.z)) - 16 * S) };
             const gx = sp.x - d.x, gy = sp.y - d.y, gd = Math.hypot(gx, gy);
@@ -205,7 +254,7 @@ function updateFlight(dt) {
         if ((eyes === 'receiver' || (!udCtl(d) && Math.random() < (eyes === 'ball' || watchingBall(d) ? DB_LEAP.eyesBall : DB_LEAP.ball))) && dd <= PICK_RANGE * 1.2 && !guardsOther(d)) {   // (CPU DBs with eyes on the ball also go up for it more often: DB_LEAP.ball)
           const lands = Math.hypot(d.x - ball.tx, d.y - ball.ty) <= PICK_RANGE * rk * 0.9;   // coming down inside his radius: wait for it
           const sp = ballSpot(d, PICK_RANGE * rk, JUMP_TIME / 2, Math.max(Math.hypot(d.svx, d.svy), d.top || 0));   // (he goes up toward where he can take it, lower on its way down if it's too high)
-          if (!lands && ball.z > Math.max(d.reachZ * 0.5, STRIDE_HEIGHT) * DB_LEAP.low && sp.z > Math.max(d.reachZ * 0.8, STRIDE_HEIGHT) * rk * DB_LEAP.low) {   // (no leap for a ball he can reach standing, or one that's under his hands by the time he's up there)
+          if (!lands && ball.z > Math.max(d.reachZ * 0.5, STAND_CATCH) * DB_LEAP.low && sp.z > Math.max(d.reachZ * 0.8, STAND_CATCH) * rk * DB_LEAP.low) {   // (no leap for a ball he can reach standing, or one that's under his hands by the time he's up there)
             d.action = 'jump';
             d.act = { t: 0, dur: JUMP_TIME, h: Math.max(14 * S, Math.min(JUMP_REACH, Math.min(ball.z, sp.z)) - 16 * S) };
             const gx = sp.x - d.x, gy = sp.y - d.y, gd = Math.hypot(gx, gy);
@@ -244,7 +293,7 @@ function updateFlight(dt) {
     if (d === tgt || d.action === 'down' || (d.z || 0) > ball.z + 6 * S) continue;
     const sx = ball.x - bx0, sy = ball.y - by0, sl = sx * sx + sy * sy, u = sl > 1e-6 ? Math.max(0, Math.min(1, ((d.x - bx0) * sx + (d.y - by0) * sy) / sl)) : 1;
     if (Math.hypot(d.x - (bx0 + sx * u), d.y - (by0 + sy * u)) <= BODY_HIT.r * YD && ball.z <= (d.z || 0) + BODY_HIT.h * S) {
-      if (d.action === 'jump' && Math.random() < 0.3 && !(d.engaged && dl.includes(d))) return intercept(d);   // (in his hands: he can hold on)
+      if (d.action === 'jump' && !d.rolled && !d.swatJump && Math.random() < 0.3 && !(d.engaged && dl.includes(d))) return intercept(d);   // (in his hands: he can hold on. Not a man whose play on this ball was already rolled, nor a beaten one going up only to bat it: the tip)
       return applyTip(d);
     }
   }
@@ -287,7 +336,7 @@ function updateFlight(dt) {
     // no catch called: the catch plan (one decision a throw, catchPlanTick); a called catch is never overridden
     if (mode === null && !w.runCatch && ball.age > WR_READ && ball.p > 0.2 && remaining <= CATCH_PLAN.at) catchPlanTick(w, R, remaining, cpuStride);
     const plan = mode === null && !w.runCatch && w.cpPid === runPid ? w.cPlan : null;   // (this play's plan only)
-    const mine = pcrAutoCatch(w), zS = cpuStride || mine ? CPU_STRIDE.z : STRIDE_HEIGHT;   // (a Career receiver catches a chest / head high ball on him like the computer's men do)
+    const mine = pcrAutoCatch(w), zS = cpuStride || mine ? CPU_STRIDE.z : STAND_CATCH;   // (a Career receiver catches a chest / head high ball on him like the computer's men do)
     if (!jumpMode && mode !== 'diveOne' && mode !== 'secure' && ball.p > 0.2 && ball.z <= zS * (oneHand ? 1.4 : 1) && ball.z >= CATCH_LOW * S && reachGap() <= R * (oneHand ? 1.1 : 0.87) &&
         !(plan === 'one' && w.fightOne)) {
       return tryCatch(oneHand ? 'ONE-HANDED CATCH!' : 'CAUGHT!', oneHand ? 'one' : 'normal');
@@ -308,10 +357,9 @@ function updateFlight(dt) {
       // (a one-handed leap reaches one arm further)
       const cpuJump = mode === null && !w.runCatch && cpuRun(w);
       const goUp = cpuJump && (plan === 'jump' || plan === 'jumpOne');
-      const contested = goUp && back7.some(d => !d.action && Math.hypot(d.x - bx, d.y - by) <= CPU_JUMP.contest);
       const close = Math.hypot(w.x + handX + w.vx * Math.min(tSpot, 2 * look) - bx, w.y + w.vy * Math.min(tSpot, 2 * look) - by) <= (jumpMode ? R * (oneHand ? 1.6 : 1.4) : goUp ? R * CPU_JUMP.reach + (plan === 'jumpOne' ? ONE_HAND_REACH : 0) : R);
       // (a W pressed early is held until the ball is a leap away from its high point: he peaks with it, not long before it comes down at his legs)
-      if ((close && bz <= JUMP_REACH && tSpot <= look + (jumpMode ? 0.12 : 0.06) && (jumpMode || bz > (cpuJump && !contested ? CPU_STRIDE.z : STRIDE_HEIGHT) || (contested && bz > CONTEST_LEAP.z * S))) || (jumpMode && remaining <= look)) {   // (a contested ball at his chest or lower is caught on his feet: a leap only for one over his standing reach)   // (W called: he always goes up, whatever the ball's height)   // (an automatic leap waits until the ball is a leap away from the spot he'll take it at)
+      if ((close && bz <= JUMP_REACH && tSpot <= look + (jumpMode ? 0.12 : 0.06) && (jumpMode || catchLowZ(w, R, Math.max(Math.hypot(w.vx, w.vy), w.topBase || WR_TOP), handX) > standReach(w))) || (jumpMode && remaining <= look)) {   // (a contested ball at his chest or lower is caught on his feet: a leap only for one over his standing reach)   // (W called: he always goes up, whatever the ball's height)   // (an automatic leap waits until the ball is a leap away from the spot he'll take it at)
         // ball leading him: launch forward and reach out; ball short/at him: turn back to it and go straight up
         const spd = Math.hypot(w.vx, w.vy) || 1;
         const ahead = ((ball.tx - w.x) * w.vx + (ball.ty - w.y) * w.vy) / spd;
@@ -352,13 +400,13 @@ function updateFlight(dt) {
       const atK = 1 + DIVE_PACE.attempt * Math.min(1, Math.hypot(w.vx, w.vy) / DIVE_FEEL.fullSpeed);   // (flying along, he can lay out from further)
       // only if he can't get there on his feet: flat out (still accelerating) he'd come up short of his catch radius
       const vEnd = Math.min(effTop(w, w.topBase || WR_TOP), w.speed + WR_ACCEL * remaining);
-      const needed = d - (w.speed + vEnd) / 2 * remaining > R * DIVE_NEED && !(Math.hypot(w.vx || 0, w.vy || 0) < 2.5 * YD && btInPath(w, R * 0.8, STRIDE_HEIGHT));   // (waiting where he came back to meet it: it's coming through his hands, no lay-out for the landing spot)
+      const needed = d - (w.speed + vEnd) / 2 * remaining > R * DIVE_NEED && !(Math.hypot(w.vx || 0, w.vy || 0) < 2.5 * YD && btInPath(w, R * 0.8, STAND_CATCH));   // (waiting where he came back to meet it: it's coming through his hands, no lay-out for the landing spot)
       const toeStay = w.toe && !needed;   // (S / W at the sideline: he stays on his feet for the toe drag / tap unless he'd never get there)
       if (!toeStay && (diveMode && !aiOff() ? true : mode === 'diveOne' ? d <= DIVE_ATTEMPT * 1.4 * atK : mode === 'secure' ? d <= DIVE_ATTEMPT * 1.3 * atK : needed && d <= DIVE_ATTEMPT * atK * (plan === 'diveOne' ? 1.4 : 1))) {   // (the plan's fingertip dive reaches further)   // (S always lays out, even for a ball that's right on him)
         // (a ball coming in at his feet: he lays out the way it is travelling, onto it, not in whatever direction a tiny gap points)
         let dx = ball.tx - handX, dy = ball.ty, lunge = DIVE_LUNGE * (diveMode ? 1.35 : 1), diveT = remaining, lowDive = null;
         // a ball that reaches him at his feet or lower (low / short): he dives back AT it, to meet it while it's still off the turf, never upfield past it
-        const at = p => ({ x: ball.fx + (ball.tx - ball.fx) * p, y: ball.fy + (ball.ty - ball.fy) * p, z: Math.sin(Math.PI * p) * ball.h + (ball.z0 || 0) * (1 - p) });
+        const at = p => { const A = passAt(ball, p); return { x: A.x, y: A.y, z: A.z }; };
         let pc = 1, bd = Infinity;
         for (let i = 0; i <= 20; i++) { const p = ball.p + (1 - ball.p) * i / 20, s = at(p), g = Math.hypot(s.x - w.x - handX, s.y - w.y); if (g < bd) { bd = g; pc = p; } }
         if (at(pc).z <= LOW_DIVE.z * S || d <= LOW_DIVE.near * YD) {   // (low at him, or coming down right by him)
@@ -404,8 +452,7 @@ function updateFlight(dt) {
     return tryCatch(oneHand ? 'ONE-HANDED GRAB!' : 'JUMPING CATCH!', oneHand ? 'jumpOne' : 'jump');
   }
 
-  if (ball.p >= 1) {
-    ball.z = 0;
+  if (ball.p >= (ball.pEnd || 1)) {   // (on the turf: past the spot it fell on down from chest height)
     if (w.action === 'dive') {
       const radius = R * (mode === 'diveOne' ? 1.35 : mode === 'secure' ? 1.15 : 1);
       if (reachGap() <= radius) {
@@ -437,7 +484,7 @@ function catchPlanTick(w, R, rem, cpuStride) {
   if (w.cpRoll == null) w.cpRoll = Math.random();
   // where the ball passes him: the point of its remaining path nearest where he'll be, and its height there
   const gm = catchPathGap(ax, ay), zm = CATCH_PATH_Z;
-  const zS = cpuStride ? CPU_STRIDE.z : STRIDE_HEIGHT, jumps = cpuRun(w), d = Math.hypot(ball.tx - w.x, ball.ty - w.y);
+  const zS = cpuStride ? CPU_STRIDE.z : STAND_CATCH, jumps = cpuRun(w), d = Math.hypot(ball.tx - w.x, ball.ty - w.y);
   const vEnd = Math.min(effTop(w, w.topBase || WR_TOP), w.speed + WR_ACCEL * rem), feet = d - (w.speed + vEnd) / 2 * rem <= R * DIVE_NEED;   // (he gets there on his feet)
   const atK = 1 + DIVE_PACE.attempt * Math.min(1, Math.hypot(vx, vy) / DIVE_FEEL.fullSpeed), tied = catchArmTied(w, ax, ay, vx, vy);
   const oneOk = w.cpRoll < Math.max(0.05, Math.min(CATCH_PLAN.tryMax, CATCH_PLAN.try * rm(w, 'ctc', 'catch')));
@@ -458,15 +505,16 @@ let CATCH_PATH_Z = 0;
 function catchPathGap(x, y) {
   let gm = Infinity;
   for (let i = 0; i <= 16; i++) {
-    const p = ball.p + (1 - ball.p) * i / 16, g = Math.hypot(x - (ball.fx + (ball.tx - ball.fx) * p), y - (ball.fy + (ball.ty - ball.fy) * p));
-    if (g < gm) { gm = g; CATCH_PATH_Z = Math.sin(Math.PI * p) * ball.h + (ball.z0 || 0) * (1 - p); }
+    const p = ball.p + (1 - ball.p) * i / 16, A = passAt(ball, p), g = Math.hypot(x - A.x, y - A.y);
+    if (g < gm) { gm = g; CATCH_PATH_Z = A.z; }
   }
   return gm;
 }
-// a leap gets him to it: the highest spot of its path he can reach (ballSpot, as the leap itself picks it) is above stride height and under maxZ
+// a leap gets him to it: the highest spot of its path he can reach (ballSpot, as the leap itself picks it) is above stride height and under maxZ, and
+// nothing of it he can reach is low enough to take on his feet (catchLowZ over his standing catch height)
 function catchPlanUp(w, reach, zS, maxZ) {
-  const s = ballSpot(w, reach, JUMP_TIME / 2, Math.max(Math.hypot(w.vx || 0, w.vy || 0), w.topBase || WR_TOP), maxZ, 0, true);
-  return s.z > zS && s.z <= maxZ && Math.hypot(w.x - s.x, w.y - s.y) - reach - Math.max(Math.hypot(w.vx || 0, w.vy || 0), w.topBase || WR_TOP) * 0.5 * s.t <= 0;
+  const top = Math.max(Math.hypot(w.vx || 0, w.vy || 0), w.topBase || WR_TOP), s = ballSpot(w, reach, JUMP_TIME / 2, top, maxZ, 0, true);
+  return s.z > zS && s.z <= maxZ && Math.hypot(w.x - s.x, w.y - s.y) - reach - top * 0.5 * s.t <= 0 && catchLowZ(w, reach, top) > standReach(w);
 }
 // an arm taken away as the ball arrives: a jam still on him, a DB on his ball-side arm, or the ball behind his frame on a crosser
 function catchArmTied(w, ax, ay, vx, vy) {
@@ -1415,8 +1463,8 @@ function defJump(one = false) {
   let nx = ball.tx, ny = ball.ty, nz = 0, np = 1, nd = Infinity, nsc = Infinity;
   const lag = lagRew(), bp = lag && ball.T > 0 ? Math.max(0, ball.p - lag / 1000 / ball.T) : ball.p;
   for (let i = 0; i <= 24; i++) {
-    const p = bp + (1 - bp) * i / 24, x = ball.fx + (ball.tx - ball.fx) * p, y = ball.fy + (ball.ty - ball.fy) * p;
-    const dd = Math.hypot(x - ud.x, y - ud.y), z = Math.sin(Math.PI * p) * ball.h + (ball.z0 || 0) * (1 - p);
+    const p = bp + (1 - bp) * i / 24, x = passX(ball, p), y = passY(ball, p);
+    const dd = Math.hypot(x - ud.x, y - ud.y), z = passZ(ball, p);
     const sc = dd + (z > JUMP_REACH ? 1000 + z : 0);
     if (sc < nsc) { nsc = sc; nd = dd; nx = x; ny = y; np = p; nz = z; }
   }
@@ -1511,7 +1559,7 @@ function pickPathIn(d, j) {
   const vx = d.action === 'dive' ? 0 : d.vx || 0, vy = d.action === 'dive' ? 0 : d.vy || 0;   // (a dive's flight carries his hands in pickHands itself)
   for (let i = 0; i <= 12; i++) {
     const t = look * i / 12, p = Math.min(1, ball.p + t / ball.T);
-    const x = ball.fx + (ball.tx - ball.fx) * p, y = ball.fy + (ball.ty - ball.fy) * p;
+    const x = passX(ball, p), y = passY(ball, p);
     if (Math.hypot(x - h.x - vx * t, y - h.y - vy * t) <= r) return true;
   }
   return false;
@@ -1530,7 +1578,7 @@ function pickCarry(d, j, dt) {
   const vx = d.action === 'dive' ? 0 : d.vx || 0, vy = d.action === 'dive' ? 0 : d.vy || 0;
   for (let i = 1; i <= 12; i++) {   // (the hands go to meet it, never chase it from behind; no reachable point = no adjustment)
     const t = look * i / 12, p = Math.min(1, ball.p + t / ball.T);
-    const x = ball.fx + (ball.tx - ball.fx) * p, y = ball.fy + (ball.ty - ball.fy) * p;
+    const x = passX(ball, p), y = passY(ball, p);
     const hx = h.x + vx * t, hy = h.y + vy * t;
     if (Math.hypot(x - hx, y - hy) - grab * 0.5 - Math.min(vMax * t, left) <= 0) {
       const ox = d.x, oy = d.y;
@@ -1648,8 +1696,8 @@ function userDefMove(d, dt) {
 function ballCatchPoint(d) {
   const n = DEF.ballPath.look, top = effTop(d, Math.max(d.top, d.zoneTop || 0));
   for (let i = 1; i <= n; i++) {
-    const p = ball.p + (1 - ball.p) * i / n, x = ball.fx + (ball.tx - ball.fx) * p, y = ball.fy + (ball.ty - ball.fy) * p;
-    const z = Math.sin(Math.PI * p) * ball.h + (ball.z0 || 0) * (1 - p), t = (p - ball.p) * ball.T;
+    const p = ball.p + (1 - ball.p) * i / n, x = passX(ball, p), y = passY(ball, p);
+    const z = passZ(ball, p), t = (p - ball.p) * ball.T;
     if (z <= JUMP_REACH && Math.hypot(x - d.x, y - d.y) <= top * t + DEFLECT_RANGE) return { x, y };
   }
   return { x: ball.tx, y: ball.ty };
@@ -3688,7 +3736,7 @@ function update(dt) {  if (dt <= 0 || FT.ask) return;   // (field tutorial: the 
     for (const d of back7) if (state === 'run') { if (settingUp && d.screenStay) zoneDefend(d, dt); else pursue(d, runner, dt); }
     if (ut) ut = perfMark('u.def.pursue', ut);
     if (kickoffPlay && state === 'run' && runner !== qb) kickoffBlock(qb, dt, WR_BLOCK_SPEED);
-    else if (runner !== qb) { const qpx = qb.x, qpy = qb.y; if (pcrQbSteer(qb, dt)) { clampField(qb); setVelocity(qb, qpx, qpy, dt); qb.moving = true; } else if (isRunPlay && !kickoffPlay && !qb.action && !(tut && (tutStep() || {}).still) && clock < RUN_DROP.time && !ball.pitch && !meshOn()) runDrop(dt); else if (ball.pitch && isRunPlay && !qb.action) { qb.pvx = qb.pvy = 0; setVelocity(qb, qb.x, qb.y, dt); qb.face = pitchFace(); }   /* (the toss: a reverse pivot, his back to the line until it goes; meshOn: a handoff's footwork starts at the snap, meshQB) */ else if (passCaught() && !qb.action) updateBlocker(qb, dt, QB_SPEED); else if (!meshQB(dt) && !rbpQB(dt)) idleQB(qb, dt); }   // (a caught pass: the QB goes downfield to block too)
+    else if (runner !== qb) { const qpx = qb.x, qpy = qb.y; if (pcrQbSteer(qb, dt)) { clampField(qb); setVelocity(qb, qpx, qpy, dt); qb.moving = true; } else if (isRunPlay && !kickoffPlay && !qb.action && !(tut && (tutStep() || {}).still) && clock < RUN_DROP.time && !ball.pitch && !meshOn()) runDrop(dt); else if (ball.pitch && isRunPlay && !qb.action) { qb.pvx = qb.pvy = 0; setVelocity(qb, qb.x, qb.y, dt); qb.face = pitchFace(); exchLook(runner !== qb ? runner : null, dt, qb.face < 0 && !(ball.pitch.out || clock >= ball.pitch.at - PITCH.wind)); }   /* (the toss: a reverse pivot, his back to the line until it goes; meshOn: a handoff's footwork starts at the snap, meshQB) */ else if (passCaught() && !qb.action) updateBlocker(qb, dt, QB_SPEED); else if (!meshQB(dt) && !rbpQB(dt)) idleQB(qb, dt); }   // (a caught pass: the QB goes downfield to block too)
   } else if (state === 'flight') {
     scr2Tick();   // (the screen line lets go while the ball is in the air, not at the catch)
     { const L = updQOT(); for (let i = 0; i < L.length; i++) { const p = L[i]; if (scr2Man(p) && !p.action) scr2Slip(p, dt); else if (p.action || p.coast || p.hitBy) idleQB(p, dt); else afterThrow(p, dt, p === qb ? QB_SPEED : OL_RUN); } }   // (no freezing once it's thrown: they keep working / follow the ball like they do once it's caught)
@@ -3863,10 +3911,14 @@ function update(dt) {  if (dt <= 0 || FT.ask) return;   // (field tutorial: the 
       if (a === 'dive') { const h = diveHands(holder, figReach(holder, (28 - DIVE_TUCK.in * tk) * S)); ball.x = h.x; ball.y = h.y; ball.z = holder.z + figX(holder, (2 + 2 * tk) * S); }
       else { const ang = a === 'slide' ? 0 : holder.act.angle, reach = figReach(holder, (14 - (holder.hasBall && holder.diveCaught ? 9 * tk : 0)) * S);
         ball.x = holder.x + Math.cos(ang) * reach; ball.y = holder.y + Math.sin(ang) * reach; ball.z = holder.z; }
-    } else if (holder.cock && !a) {
-      // aiming: cocked up over his head in one hand, at the height it's released from
-      ball.x = holder.x - figX(holder, COCK_BALL.back * S) * holder.face; ball.y = holder.y; ball.z = holder.z + figZ(holder, Math.max(0, RELEASE_BASE * S + BODY.release * S * hz(holder)) * RELEASE_K);
-    } else if (holder.cradle && !a) {
+    } else if (a === 'throw' && holder.act && holder.act.D) {
+      // the delivery: the ball rides the throwing hand from his chest, past his ear and over the top (throwPathAt)
+      const H = throwPathAt(holder, Math.min(1, holder.act.t / (holder.act.dur || 1)));
+      ball.x = H.x; ball.y = H.y; ball.z = H.z;
+    } else if (holder === qb && qbStiffing()) {   // (the pocket stiff arm: held out and back, where it's drawn: QB_STIFF)
+      const Q = QB_STIFF, s = (holder.stiffSide < 0 ? 1 : -1) * Q.s;   // (s: toward the camera side of him +; the ball in the arm away from the rusher)
+      ball.x = holder.x + figX(holder, (Q.f + ANAT.view.skewArm * s) * S) * holder.face; ball.y = holder.y; ball.z = holder.z + figZ(holder, -(Q.y + ANAT.view.elev * s) * S);
+    } else if ((holder.cradle || holder.cock) && !a) {   // (aiming is the set: both hands on it at the chest)
       // about to throw: held up at the chest in both hands (aiming: raised a touch, toward the throwing shoulder)
       const rd = holder === qb || holder.ready ? 1 : 0;   // (the QB always holds it up high on his chest, elbows in)
       ball.x = holder.x + figX(holder, (4 - 1.5 * rd) * S) * holder.face; ball.y = holder.y; ball.z = holder.z + figZ(holder, (7 + 3 * rd) * S);

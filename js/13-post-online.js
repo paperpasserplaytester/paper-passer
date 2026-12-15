@@ -1943,7 +1943,7 @@ function drawStartBtns() {
   menuBtn(MENU_HL_BTN, savedHighlights.length ? `GALLERY\n${savedHighlights.length} SAVED` : 'GALLERY', IN_GAME_PAPER.yellow, 22);   // (the saved highlights page: // --- gallery)
 }
 function titleStamp(cx, cy) { const k = START_TITLE.h / 160; qsStamp(cx, cy - 12 * k, 'PAPER PASSER', '#c0392b', -0.005, 1, Math.round(60 * k), { distress: 7 }); }   // (centre of the title sheet, inside its own tilt; scaled to the sheet's height)
-const MENU_HL_BTN = { x: W - 270, y: 620, w: 240, h: 70, mat: BM('card', 'btnFilm', 'go') }, BUILD_STAMP = '2026-12-12 ANN-1';   // (rb.qcI / qb.bpI = the pre-snap blitz call)   // (qb.ceX / ceY synced)   // (rush / block move looks: rlk / rlt / rld in snapshots)   // (defensive calls: new coverage names + dsgFake in snapshots)   // (side-view celebrations port)   // (an announcer line carries n = its name variant)   // (announcer lines travel by index, so new line tables need matching builds; the host decides the lobby's teams, step-clock stamps, key presses on both channels, each device's own camera, field presses as world spots)
+const MENU_HL_BTN = { x: W - 270, y: 620, w: 240, h: 70, mat: BM('card', 'btnFilm', 'go') }, BUILD_STAMP = '2026-12-14 ARC-1';   // (a pass's arc numbers: zE / drag ride in the ball)   // (rb.qcI / qb.bpI = the pre-snap blitz call)   // (qb.ceX / ceY synced)   // (rush / block move looks: rlk / rlt / rld in snapshots)   // (defensive calls: new coverage names + dsgFake in snapshots)   // (side-view celebrations port)   // (an announcer line carries n = its name variant)   // (announcer lines travel by index, so new line tables need matching builds; the host decides the lobby's teams, step-clock stamps, key presses on both channels, each device's own camera, field presses as world spots)
 let quickMenu = false;   // QUICK PLAY (START_BTNS.ex) drop down: EXHIBITION / 1V1 / ONLINE take the place of FRANCHISE / CAREER / TUTORIAL (same buttons, same size)
 function startClick(p) {
   if (quickMenu) {   // (the drop down takes the click; anywhere else just closes it)
@@ -2720,7 +2720,7 @@ const ONL_HOST_ONLY = new Set(['jabT', 'jkP', 'jkN', 'rrDt', 'rrUx', 'rrUy', 'rr
   // what drawPlayer itself eases and stamps every drawn frame (neck, eyes, stance, turn, kick arms, the tackle pose): the guest's own drawing keeps its own. They were
   // over half of every snapshot, and the host's clock stamps kept resetting the guest's easing
   'yawAt', 'yaw', 'headAt', 'headW', 'stAt', 'stKey', 'stB', 'ezT', 'hkE', 'kaE', 'knE', 'faceAt', 'faceShow', 'gPose', 'gPoseT', 'gLegs',
-  'svx', 'svy', 'hsx', 'hsy', 'fpT', 'rbp']);   // (smoothed velocity / heading, the footprint timer, run-blocking assignments: the simulation's own, no drawing reads them)
+  'svx', 'svy', 'hsx', 'hsy', 'fpT', 'rbp', 'clHold', 'clRoll', 'dbcPid', 'jamFoe']);   // (smoothed velocity / heading, the footprint timer, run-blocking assignments: the simulation's own, no drawing reads them)
 // properties whose OBJECT is never changed in place during a play (his roster entry, looks, ratings, the depth chart's backup): the host slims + compares them only
 // when the reference itself changes (a kicker taking the back's spot), not every tick. NOT here on purpose: path (route shifts move its points), fmTo (the jog's timers).
 // The one thing that does change inside src mid-play, the Star Factor's state (src.xf: the glow), goes as its own small property 'sxf'.
@@ -3212,7 +3212,7 @@ function onlGuestStep() {
     // (anchored once per throw: p / age arrive rounded, so re-reading them every snapshot nudged the arc)
     const key = bl.fx + ',' + bl.fy + ',' + bl.tx + ',' + bl.ty + ',' + bl.T;
     if (!ONL.fl || ONL.fl.key !== key) ONL.fl = { key, c0: a.c - (bl.age || 0), p0: bl.p - (bl.age || 0) / bl.T };
-    ball.age = Math.max(0, clk - ONL.fl.c0); ball.p = Math.max(0, Math.min(1, ONL.fl.p0 + ball.age / bl.T)); flightPose(ball);
+    ball.age = Math.max(0, clk - ONL.fl.c0); ball.p = Math.max(0, Math.min(bl.pEnd || 1, ONL.fl.p0 + ball.age / bl.T)); flightPose(ball);
   } else if (bb && B) {   // (a carried ball stays in his hands whatever curve / correction moved him)
     const hi = ps.findIndex(p => p.hasBall);
     if (hi >= 0 && !ball.inAir && !(bd && bd[hi] && bd[hi].hasBall === false)) { const h = hi * 3; ball.x = ps[hi].x + L(bl.x - A[h], bb.x - B[h], t); ball.y = ps[hi].y + L(bl.y - A[h + 1], bb.y - B[h + 1], t); }

@@ -19,7 +19,8 @@ function updateQB(dt) {
     const from = qbDepth, to = shotgun ? qbDepth + SHOTGUN.step : aiOff() && ai && ai.c2 ? qbpDrop() : DROP_DEPTH + (aiOff() && !tut ? CPU_QB.extraDrop : 0);   // (the computer QB drops a little deeper; CPU2: by the call's 3 / 5 / 7 steps)
     qb.x = still ? los - qbDepth : los - from - (to - from) * p;
     qb.pvx = qb.pvy = 0;
-    if (p >= 1) state = 'pocket';
+    if (qb.action === 'throw' && qb.act && qb.act.D) deliverTick(qb, qb.act, dt);   // (thrown off the drop: the delivery runs here too)
+    if (p >= 1 && state === 'drop') state = 'pocket';
   } else if (state === 'pocket') {
     if (qb.action) updateAction(qb, dt);          // a juke or spin in the pocket
     else if (tut && (tutStep() || {}).still) qb.pvx = qb.pvy = 0;
@@ -42,7 +43,7 @@ function updateQB(dt) {
   const ease = state === 'pocket' ? Math.min(1, dt / SCRAMBLE_RANGE_EASE) : 0;
   qb.rvx = ease ? (qb.rvx || 0) + (qb.vx - (qb.rvx || 0)) * ease : 0;
   qb.rvy = ease ? (qb.rvy || 0) + (qb.vy - (qb.rvy || 0)) * ease : 0;
-  qb.face = aim && thrower() === qb && runner !== qb ? throwFaceFor(qb, throwTarget().x) : 1;   // (aiming behind him: he turns to look at it)
+  qb.face = aim && thrower() === qb && runner !== qb ? throwFaceFor(qb, throwTarget().x) : qb.action === 'throw' && qb.act && qb.act.D ? throwFaceFor(qb, qb.act.D.aimX) : 1;   // (aiming behind him: he turns to look at it; through the delivery: where he is throwing)
   if (throwQueued && (state !== 'drop' || !snapFly || clock >= snapFly.dur)) { if (state === 'drop' || state === 'pocket') { if (throwQueuedAim) { aim = throwQueuedAim; throwQueuedAim = null; } throwBall(); } throwQueued = false; }   // (the early throw goes now that the snap has arrived)
   qb.snapK = state === 'drop' && snapFly && clock < snapFly.dur ? Math.max(0.001, clock / snapFly.dur) : 0;   // (the snap is on its way: arms at his sides, then hands out to clap onto it)
   qb.cradle = (!!aim || state === 'drop' || state === 'pocket') && !qb.action && !qb.stiff && !qb.snapK;
@@ -194,7 +195,7 @@ const REL_LOOK = {
 const TOP = {
   sink: 0.7,                                        // yd before a sharp break (or a stop): the hips sink
   throttle: { yd: 1.8, floor: 0.45, decel: 10 },    // stop routes / stop-type double moves: a smooth slow-down over the last yd (to x top, decel yd/s per s)
-  fake: { base: 0.15, per: 0.07, awr: 0.03, yd: 1.6, bite: 0.2, odds: 0.35 },   // head & shoulder fake before a breaking cut: odds = base + per x (agility - 9) + awr x (awareness - 9); the man on him bites bite s x sellK, odds x biteMult / coverage
+  fake: { base: 0.15, per: 0.07, awr: 0.03, yd: 0.5, dur: 0.5, bite: 0.2, odds: 0.35 },   // head & shoulder fake AT a breaking cut (within yd of it), left / right, dur s long: odds = base + per x (agility - 9) + awr x (awareness - 9); the man on him bites bite s x sellK, odds x biteMult / coverage
   stutter: { base: 0.05, per: 0.05, yd: 1.3, t: 0.18, freeze: 0.12, odds: 0.3 },   // stutter at the top of a vertical break (post / corner): odds as fake; freezes the man on him freeze s x sellK
   stack: { min: 8, ahead: 10, max: 1.1, per: 0.12, freeze: 0.12 },   // stems min+ yd: drift onto the deep man's line (up to max yd, x awareness); stacked at the break = he's frozen a beat
   look: 0.55,                                       // s the head snaps round to the QB after a quick / stop break
@@ -227,7 +228,6 @@ const REL_POSE = {
   slip:     (k, L) => ({ R: 0.06, sx: 0.78, ty: 0.8 * L, legs: [[-4, 0.35, 0.15], [4, -0.35, 0.15]] }),
   sink:     () => ({ ty: 2.4, R: 0.12, sy: 0.96 }),
   shoulder: (k, L) => ({ R: 0.14, sx: 0.85 }),   // (the head turns sideways: see headFakeTurn in drawPlayer)
-  nod:      k => ({ R: 0.34 * Math.sin(Math.PI * Math.min(1, k * 2)), ty: 1 }),
   // a Career receiver's hands (pcrRrQ / pcrRrPush / pcrRrStep): swat = the near forearm chops down across the hand on him, lost = it lands on a locked
   // arm and his shoulder is tugged back, pop = the bent forearm's short pop at chest height, push = the arm locked straight out, reroute = leaning into the jam
   swat:     k => ({ R: 0.08, arms: [[-1, -10.5, -1.2 + 2.6 * smooth01(Math.min(1, k * 2.2)), 0.5], [2, -9, 0.4, -0.3]] }),
@@ -314,14 +314,36 @@ function relFxStep(r, R, st) {
 }
 // hands on him: the press man in reach before the roll, while his jam look plays, through a delayed release's hand fight, or a chipping backer
 function relHands(r, R) {
+  return !!R.d && (!!r.jamFightOn || relHandsOn(r, R));
+}
+function relHandsOn(r, R) {   // (the press man's own hands, whatever the fight flag said last step)
   const d = R.d; if (!d) return false;
-  if (r.jamFightOn) return true;
   const dx = d.x - r.x, dy = d.y - r.y, h = REL_ANIM.handYd * YD;
   if (dx * dx + dy * dy > h * h) return false;
   if (R.key === 'chip') return true;
   if (!R.press) return false;
   const jf = d.relFx;
   return !R.decided || clock < (d.stickUntil || 0) || (!!jf && (jf.kind === 'jamTwo' || jf.kind === 'jamOne' || jf.kind === 'spar') && clock - jf.t < jf.dur);
+}
+// the hand fight's current move (looks only, while jamHands = the press man with his hands on him; both men carry it: jamMove, jamMoveT = when it began): his release plan's own hand move first, then one his ratings know
+// every JAM_FIGHT.beat s, picked by a hash of him, the beat and the play (never the game's random numbers: who wins is decided elsewhere)
+const JAM_HAND_MOVES = ['rip', 'swim', 'club', 'crossFace', 'swipe', 'dblSwipe', 'pushPull'];
+function jamMoveTick(r) {
+  const d = r.jamHands;
+  if (r.jamFoe && r.jamFoe !== d) { r.jamFoe.jamMove = null; r.jamFoe.jamMoveT = null; r.jamFoe = null; }
+  if (!d) { r.jamMove = null; r.jamMoveT = null; return; }
+  if (!r.jamMove || clock - r.jamMoveT >= JAM_FIGHT.beat) {
+    const R = r.rel; let mv = !r.jamMove && R && JAM_HAND_MOVES.includes(R.name) ? R.name : null;
+    if (!mv) {
+      const q = relQ(r); let n = 0;
+      for (let i = 0; i < JAM_HAND_MOVES.length; i++) if (relKnows(JAM_HAND_MOVES[i], q)) n++;
+      let k = ((r.num | 0) * 7 + Math.floor(clock / JAM_FIGHT.beat) * 13 + (runPid | 0)) % Math.max(1, n);
+      for (let i = 0; i < JAM_HAND_MOVES.length && !mv; i++) if (relKnows(JAM_HAND_MOVES[i], q) && k-- === 0) mv = JAM_HAND_MOVES[i];
+      if (mv === r.jamMove && n > 1) { k = 0; for (let i = 0; i < JAM_HAND_MOVES.length; i++) if (relKnows(JAM_HAND_MOVES[i], q) && JAM_HAND_MOVES[i] !== r.jamMove) { mv = JAM_HAND_MOVES[i]; break; } }   // (a new beat, a new move)
+    }
+    r.jamMove = mv || 'swipe'; r.jamMoveT = clock;
+  }
+  r.jamFoe = d; d.jamMove = r.jamMove; d.jamMoveT = r.jamMoveT;
 }
 function relWatch(r) {   // a cover man near enough to sell a fake to
   const r2 = REL_ARM_NEAR * REL_ARM_NEAR;
@@ -448,7 +470,7 @@ function routeTech(r, bc, dt) {
     if (toB < TOP.sink && !T.sink) { T.sink = true; setRelFx(r, 'sink', 0.35); }
   } else if (bc < Math.cos(CUT_ANIM.plantAngle) && toB < TOP.sink && !T.sink) { T.sink = true; setRelFx(r, 'sink', 0.3); }   // sink the hips into a sharp cut
   const skill = (k) => k.base + k.per * (rpt(r, 'agi') - 9) + (k.awr || 0.03) * (rpt(r, 'awr') - 9);
-  // head & shoulder fake the other way before a breaking cut (double moves sell their own way)
+  // head & shoulder fake the other way at a breaking cut (double moves sell their own way)
   if (!T.fake && !dbl && bc < 0.85 && Math.abs(lat) > 1.5 * YD && toB < TOP.fake.yd) {
     T.fake = true;
     if (Math.random() < skill(TOP.fake)) topFake(r, -Math.sign(lat));
@@ -460,7 +482,7 @@ function routeTech(r, bc, dt) {
   }
 }
 function topFake(r, side) {   // the head & shoulder fake toward world side (+1 / -1 y): the man on him may bite that way (routeTech; a Career receiver's E fake)
-  setRelFx(r, 'shoulder', 0.3, side);
+  setRelFx(r, 'shoulder', TOP.fake.dur, side);
   const d = coverMan(r, 4);
   if (d && Math.random() < TOP.fake.odds * biteMult(d) * sellK(r) * (d.attacked ? REL.attackBite : 1) / rm(d, 'cov', A5.cov.sell) * (abilOn(d, 'filmStudy') ? ABIL_FX.filmStudy : 1)) {
     d.biteUntil = clock + TOP.fake.bite * sellK(r) / cpuDK(d, 'dbRec'); d.biteV = { x: 0, y: side * d.top * 0.5 };
@@ -487,11 +509,12 @@ function dblMove(r, k) {
   if (!D || state === 'flight') return;
   if (D.kind === 'break' && k === D.at - 1) {   // the first move: a real-looking cut, eyes back to the QB, shoulders leaning into it
     const a = r.path[k], b = r.path[k + 1], l = Math.hypot(b[0] - a[0], b[1] - a[1]) || 1;
-    if (!D.noLook) r.relLook = clock + SELL.look * q; setRelFx(r, 'shoulder', 0.35, Math.sign(b[1] - a[1]));
+    if (!D.noLook) r.relLook = clock + SELL.look * q; setRelFx(r, 'shoulder', TOP.fake.dur, Math.sign(b[1] - a[1]));
     dblCheck(r, { x: (b[0] - a[0]) / l, y: (b[1] - a[1]) / l });
-  } else if (D.kind === 'stop' && k === D.at) {   // the stop: hold it like the real route (pace), look for the QB, nod
+  } else if (D.kind === 'stop' && k === D.at) {   // the stop: hold it like the real route (pace), look for the QB; a stick-nod sells it with a shoulder fake away from where he goes next
     r.dblHoldUntil = clock + SELL.hold * (1 + SELL.holdK * (q - 1));
-    r.relLook = clock + SELL.look * q; setRelFx(r, D.nod ? 'nod' : 'sink', r.dblHoldUntil - clock);
+    const nx = r.path[k + 1], side = nx ? -Math.sign(nx[1] - r.path[k][1]) || (r.y < MID ? 1 : -1) : (r.y < MID ? 1 : -1);
+    r.relLook = clock + SELL.look * q; if (D.nod) setRelFx(r, 'shoulder', TOP.fake.dur, side); else setRelFx(r, 'sink', r.dblHoldUntil - clock);
     dblCheck(r, null);
   } else if (D.kind === 'break' && k === D.at) dblGo(r);
 }
@@ -944,20 +967,20 @@ function btMeet(p, top, maxZ, R, come, dt) {
   if (come && b.come) {
     for (let i = 1; i < 24; i++) {
       const q = ball.p + (1 - ball.p) * i / 24;
-      if (q < BT.from || Math.sin(Math.PI * q) * ball.h + (ball.z0 || 0) * (1 - q) > maxZ * BT.come) continue;
-      const x = ball.fx + (ball.tx - ball.fx) * q + o.x, y = ball.fy + (ball.ty - ball.fy) * q + o.y;
+      if (q < BT.from || passZ(ball, q) > maxZ * BT.come) continue;
+      const x = passX(ball, q) + o.x, y = passY(ball, q) + o.y;
       if (btTime(p, x, y, top) - R * 0.5 / Math.max(YD, top) + BT.margin <= (q - ball.p) * ball.T) { cp = q; break; }
     }
   }
   b.cp = Math.max(ball.p, Math.min(1, b.cp + (cp - b.cp) * Math.min(1, BT.ease * dt)));   // (the spot slides along the path, never jumps)
-  return { x: ball.fx + (ball.tx - ball.fx) * b.cp + o.x, y: ball.fy + (ball.ty - ball.fy) * b.cp + o.y, t: (b.cp - ball.p) * ball.T };
+  return { x: passX(ball, b.cp) + o.x, y: passY(ball, b.cp) + o.y, t: (b.cp - ball.p) * ball.T };
 }
 // true when the rest of the pass's path comes within R of where he stands with the ball no higher than maxZ
 function btInPath(p, R, maxZ) {
   for (let i = 0; i <= 12; i++) {
     const q = ball.p + (1 - ball.p) * i / 12;
-    if (Math.sin(Math.PI * q) * ball.h + (ball.z0 || 0) * (1 - q) > maxZ) continue;
-    if (Math.hypot(ball.fx + (ball.tx - ball.fx) * q - p.x, ball.fy + (ball.ty - ball.fy) * q - p.y) <= R) return true;
+    if (passZ(ball, q) > maxZ) continue;
+    if (Math.hypot(passX(ball, q) - p.x, passY(ball, q) - p.y) <= R) return true;
   }
   return false;
 }
@@ -967,8 +990,8 @@ function dbMeet(d) {
   const T = DB_TRACK, top = d.top || 6 * YD, mz = (d.reachZ || 30 * S) * T.chest;
   for (let i = 1; i <= 24; i++) {
     const q = ball.p + (1 - ball.p) * i / 24;
-    if (q < T.from || Math.sin(Math.PI * q) * ball.h + (ball.z0 || 0) * (1 - q) > mz) continue;
-    const x = ball.fx + (ball.tx - ball.fx) * q, y = ball.fy + (ball.ty - ball.fy) * q, t = (q - ball.p) * ball.T;
+    if (q < T.from || passZ(ball, q) > mz) continue;
+    const x = passX(ball, q), y = passY(ball, q), t = (q - ball.p) * ball.T;
     if (btTime(d, x, y, top) <= t) { DBM.x = x; DBM.y = y; DBM.t = t; return true; }
   }
   return false;
@@ -1011,12 +1034,56 @@ function ballOrSpot(p, x, y) {
   const k = Math.min(bd, BALL_MEET.step * YD) / bd;
   return { x: x + dx * k, y: Math.max(Y_MIN + 4, Math.min(Y_MAX - 4, y + dy * k)) };
 }
-// over the shoulder is for overthrows: the ball is going his way and he has to keep running flat out (over OVER_BASKET.flat x his top) to get to
-// where it lands. Anything he can be set for, he turns and faces
-const goingHisWay = p => { const sp = Math.hypot(p.vx || 0, p.vy || 0), fx = ball.tx - ball.fx, fy = ball.ty - ball.fy; return sp > 3 * YD && (fx * p.vx + fy * p.vy) / ((Math.hypot(fx, fy) || 1) * sp) > 0.6; };
-function overRun(p) {
-  if (!goingHisWay(p)) return false;
-  return ((ball.tx - p.x) * p.vx + (ball.ty - p.y) * p.vy) / Math.hypot(p.vx, p.vy) > (1 - ball.p) * ball.T * effTop(p, p.topBase || WR_TOP) * runFade(p) * OVER_BASKET.flat;
+// where the ball will meet his body: the point of its remaining path nearest where his run takes him by then (a loose ball: where it is now).
+// Fills CL_MEET (x, y, z, t = s from now): no objects made
+const CL_MEET = { x: 0, y: 0, z: 0, t: 0 };
+function catchMeet(p) {
+  const M = CL_MEET;
+  if (state !== 'flight' || !ball.inAir || ball.fx === undefined) { M.x = ball.x; M.y = ball.y; M.z = ball.z || 0; M.t = 0; return M; }
+  const vx = p.vx || 0, vy = p.vy || 0; let bd = Infinity;
+  for (let i = 0; i <= 12; i++) {
+    const q = ball.p + (1 - ball.p) * i / 12, t = (q - ball.p) * ball.T, A = passAt(ball, q), g = Math.hypot(A.x - p.x - vx * t, A.y - p.y - vy * t);
+    if (g < bd) { bd = g; M.x = A.x; M.y = A.y; M.z = A.z; M.t = t; }
+  }
+  return M;
+}
+// the look a man takes the ball in, from where it meets his body (catchMeet) and how he moves against the throw (CATCH_LOOK): 'over' = running away from
+// the QB, the ball dropping in ahead of him from behind; 'turn' = it arrives short of him, or he is settling / slowing / coming back: he turns to face it;
+// 'across' = running across the field, the ball coming from the side; 'back' = thrown behind him at the sideline (the back-shoulder turn)
+function catchLookOf(p) {
+  const L = CATCH_LOOK, M = catchMeet(p), vx = p.vx || 0, vy = p.vy || 0, sp = Math.hypot(vx, vy);
+  if (sp < L.run * YD) return 'turn';
+  const air = state === 'flight' && ball.inAir && ball.fx !== undefined, dx = air ? ball.tx - ball.fx : ball.vx || 0, dy = air ? ball.ty - ball.fy : ball.vy || 0;
+  const align = (dx * vx + dy * vy) / ((Math.hypot(dx, dy) || 1) * sp);   // (+1 running with the throw, away from the QB; -1 coming back at it)
+  if (align < -L.back) return 'turn';
+  if (align < L.across) return 'across';
+  const ahead = ((M.x - p.x - vx * M.t) * vx + (M.y - p.y - vy * M.t) * vy) / sp;   // (where it meets him against where his run has him by then: < 0 = short of him)
+  if (ahead >= -L.short * YD) return 'over';
+  return toSideline(p) < L.side * YD ? 'back' : 'turn';
+}
+// the ball's height at his body when it gets there, as a band (CATCH_BAND); cur keeps its band inside the margin
+function catchBandOf(z, cur) {
+  const B = CATCH_BAND, of = v => v > B.head * S ? 'high' : v > B.chest * S ? 'chest' : v > B.knee * S ? 'waist' : 'low';
+  return cur && (of(z + B.hyst * S) === cur || of(z - B.hyst * S) === cur) ? cur : of(z);
+}
+// ONE catch decision, made in the step every step while his hands are up for it (r.reach): his look (catchLookOf), held CATCH_LOOK.hold s before a new
+// one is taken; a change starts the drawing's blend clock (catchLookT, from catchLookFrom). The extra styles are choices inside a look (catchStyle, from one
+// roll a reach): 'over' -> over / overBasket, 'back' -> back, 'across' -> wide (well off his path) / hands / body, 'turn' -> hands / body. 'turn' and
+// 'back' set his facing chest to the QB (the drawing eases the turn)
+function catchLookTick(r, dt) {
+  if (!r.reach) { if (r.catchLook) { r.catchLookFrom = r.catchLook; r.catchLookT = clock; } r.catchLook = null; r.catchBand = null; r.catchStyle = null; r.overShoulder = false; r.clRoll = null; return; }
+  if (r.clRoll == null) r.clRoll = Math.random();
+  const want = catchLookOf(r), M = CL_MEET;
+  if (!r.catchLook || want === r.catchLook) { r.clHold = 0; if (!r.catchLook) { r.catchLookFrom = null; r.catchLook = want; r.catchLookT = clock; } }
+  else if ((r.clHold = (r.clHold || 0) + dt) >= CATCH_LOOK.hold) { r.catchLookFrom = r.catchLook; r.catchLook = want; r.catchLookT = clock; r.clHold = 0; }
+  r.catchBand = catchBandOf(M.z - (r.z || 0), r.catchBand);
+  const lk = r.catchLook, k = r.clRoll, rs = Math.hypot(r.vx || 0, r.vy || 0) || 1;
+  const across = Math.abs((M.x - r.x) * (r.vy || 0) - (M.y - r.y) * (r.vx || 0)) / rs;
+  r.catchSide = Math.sign(M.y - r.y) || 1;
+  r.catchStyle = lk === 'over' ? (k < OVER_BASKET.chance && r.catchBand !== 'high' ? 'overBasket' : 'over') : lk === 'back' ? 'back'
+    : lk === 'across' && across > CATCH_LOOK.wide * YD ? 'wide' : k < (ball.bullet ? CATCH_LOOK.bodyBullet : CATCH_LOOK.body) ? 'body' : 'hands';
+  r.overShoulder = r.catchStyle === 'over';   // ('overBasket' is drawn as its own low, in-tight catch)
+  if ((lk === 'turn' || lk === 'back') && !r.action) r.face = Math.sign((ball.inAir && ball.fx !== undefined ? ball.fx : qb.x) - r.x) || r.face;   // (chest to the QB)
 }
 // a route runner's top speed while the defense has hands on him: jammed / hand-fought / stumbling (Infinity = free). One rule for the route code and a
 // steered Career receiver (pcrRrStep's steer top), so the defense's hands slow him the same whoever drives
@@ -1029,7 +1096,7 @@ function wrCapTop(r, jammed, fighting) {
 }
 function updateReceiver(r, dt) {
   if (state !== 'flight') { r.missK = null; r.settling = false; }
-  if (r.action) return updateAction(r, dt);
+  if (r.action) { updateAction(r, dt); catchLookTick(r, dt); return; }   // (up in a leap / laid out: his look is still checked every step)
   if (r.ahP !== runPid) { r.ahP = runPid; r.ahx = r.vx; r.ahy = r.vy; } else { const k = Math.min(1, dt / AI_LEAD2.headS); r.ahx += (r.vx - r.ahx) * k; r.ahy += (r.vy - r.ahy) * k; }   // (his heading over the last AI_LEAD2.headS s: aiLead2 off his route)
   const px = r.x, py = r.y;
   r.speed = Math.min(effTop(r, r.topBase || WR_TOP) * runFade(r), r.speed + WR_ACCEL * accelK(r) * (clock < (r.cutUntil || 0) ? CUT_REACCEL.accel : 1) * (clock < (r.burstUntil || 0) ? SELL.burst * Math.min(1.3, sellK(r)) : 1) * dt);
@@ -1070,6 +1137,8 @@ function updateReceiver(r, dt) {
   const jammed =clock < (r.jamUntil || 0) && (state === 'drop' || state === 'pocket');
   // (drawn: hands up fighting the jammer's hands; also while a press man has his hands on him without a full jam: he never just accepts it)
   r.jamFightOn = jammed && r.jammer ? r.jammer : (state === 'drop' || state === 'pocket') && !r.action ? back7.find(d => (d.fightOn === r || (d.man === r && r.handfight)) && dist(d, r) < 1.7 * YD) || null : null;
+  r.jamHands = r.jamFightOn || ((state === 'drop' || state === 'pocket') && !r.action && r.rel && r.rel.d && relHandsOn(r, r.rel) ? r.rel.d : null);   // (looks only: the hand fight shows for as long as a press man's hands are on him, not just the jam's own beat)
+  jamMoveTick(r);
   const fighting = r.handfight;
   r.handfight = false;
   const cap = wrCapTop(r, jammed, fighting && !(clock < PRR.hfT && pcrRrMe(r)));   // (a Career receiver who swatted the hand off runs free of it: pcrRrQ)
@@ -1123,7 +1192,7 @@ function updateReceiver(r, dt) {
   } else if (r === tgt && state === 'flight' && ball.age > WR_READ * TRACK.read * (1 + ROUTE_MATCH.read * routeMiss(r)) * btReadK(r) + btRead(r).late) {
     // (where he's going for it: his read of the landing spot, or back up the ball's path when he'd only be waiting on it)
     const topNow = effTop(r, r.topBase || WR_TOP) * runFade(r);
-    const mp = btMeet(r, topNow, r.catchMode === 'jump' || r.catchMode === 'jumpOne' ? JUMP_REACH : STRIDE_HEIGHT, catchRadius(r), !r.runCatch, dt);
+    const mp = btMeet(r, topNow, r.catchMode === 'jump' || r.catchMode === 'jumpOne' ? JUMP_REACH : STAND_CATCH, catchRadius(r), !r.runCatch, dt);
     const bx = mp.x, by = Math.max(Y_MIN + 4, Math.min(Y_MAX - 4, mp.y));
     const miss = routeMiss(r);   // (off his route: he gets to it a little slower)
     r.speed = Math.min(r.speed, topNow * (1 - ROUTE_MATCH.slow * miss));   // (slow x slower at most: a cap, never a decay that compounds every step)
@@ -1184,23 +1253,7 @@ function updateReceiver(r, dt) {
   const near = dist(r, ball);
   const inReachZ = ball.z <= (r.reachZ || 44 * S) * 1.5 + (r.z || 0);   // (a ball sailing over his head, out of reach: hands come down, not frozen up)
   r.reach = r === tgt && inReachZ && clock >= (r.noReachUntil || 0) && ((state === 'flight' && ball.age > WR_READ && near < 4 * YD) || (state === 'loose' && near < 3 * YD));
-  // running under a ball dropping in from behind him: hands up over the shoulder
-  const rs = Math.hypot(r.vx, r.vy) || 1;
-  // how he looks the ball in (picked once per reach): a ball left behind him -> he turns back for it over
-  // the back shoulder; one well off to his side -> both arms out that way; else hands or body
-  if (!r.reach) r.catchStyle = null;
-  else if (!r.catchStyle) {
-    const ox = ball.tx - r.x, oy = ball.ty - r.y;
-    const behind = rs > 2 * YD && (ox * r.vx + oy * r.vy) / rs < -0.6 * YD;
-    const across = rs > 1 ? Math.abs(ox * r.vy - oy * r.vx) / rs : Math.abs(oy);
-    r.catchSide = Math.sign(oy) || 1;
-    r.catchStyle = state === 'flight' && overRun(r) ? (Math.random() < OVER_BASKET.chance ? 'overBasket' : 'over')
-      : state === 'flight' && (behind || goingHisWay(r)) ? 'back'
-      : across > CATCH_LOOK.wide * YD ? 'wide'
-      : Math.random() < (ball.bullet ? CATCH_LOOK.bodyBullet : CATCH_LOOK.body) ? 'body' : 'hands';
-  }
-  r.overShoulder = r.catchStyle === 'over';   // ('overBasket' is drawn as its own low, in-tight catch)
-  if (r.catchStyle === 'back' && !r.action) r.face = Math.sign(qb.x - r.x) || r.face;   // turned back to the QB
+  catchLookTick(r, dt);
 }
 
 // the keys that steer a carrier: a computer-run back on the human's side (a Career teammate) reads only the computer's own presses (HELD.ai, aiRun), never the
@@ -1397,22 +1450,29 @@ function rbLaneRead(c) {
     if (along > 0 && along < G.look * YD && Math.abs(ry * ux - rx * uy) < G.plug * YD) { c.lane = null; c.hole = null; return; }
   }
 }
-// a computer back's heading: forward or sideways. Backward only behind the line to slip a free tackler right in front of him, and never past backMax yd behind
-// where he took it; sideways too long behind the line (latMax s) = downhill. dt 0 = the step after blockerAvoid (no clock)
+// a computer back's heading: at least CARRY_FWD upfield, the same as yours. Backward only behind the line and only for a real reason: a free tackler right in front
+// of him with no lane sideways, or bouncing an outside run whose edge is sealed; never past backMax yd behind where he took it. Sideways too long behind the line
+// (latMax s) = downhill. dt 0 = the step after blockerAvoid (no clock)
 function rbFwd(c, d, dt) {
-  const G = RB_LOGIC, behind = c.x < los + 2 * YD;
+  const G = RB_LOGIC, behind = c.x < los + 2 * YD, sy = Math.sign(d.y) || (c.y < MID ? 1 : -1);
   if (c.latPid !== runPid) { c.latPid = runPid; c.latT = 0; }
   if (dt) c.latT = behind && Math.abs(d.x) < 0.5 ? c.latT + dt : Math.max(0, c.latT - 2 * dt);
-  let fwd = behind && c.latT > G.latMax ? G.downhill : G.fwdMin;
+  let fwd = behind && c.latT > G.latMax ? Math.max(G.downhill, CARRY_FWD) : CARRY_FWD;
   if (behind && c.x < los) {
+    let front = false, side = false, edge = false;
+    const ex = c.x, ey = c.y + sy * G.escape * YD;
     for (let i = 0, n = dl.length + back7.length; i < n; i++) {
       const t = i < dl.length ? dl[i] : back7[i - dl.length];
-      if (rbFree(t) && t.x > c.x - 0.5 * YD && Math.hypot(t.x - c.x, t.y - c.y) < G.escape * YD) { fwd = -1; break; }
+      if (!rbFree(t)) continue;
+      if (t.x > c.x - 0.5 * YD && Math.hypot(t.x - c.x, t.y - c.y) < G.escape * YD) front = true;
+      if (Math.hypot(t.x - ex, t.y - ey) < G.escape * YD) side = true;
+      if ((t.y - c.y) * (c.y < MID ? -1 : 1) > 0 && Math.hypot(t.x - c.x, t.y - c.y) < G.edge * YD) edge = true;   // (a free man between him and the near sideline)
     }
+    if (front && side) fwd = -1;   // (boxed in: he gives ground to slip him)
+    else if (edge && c.runType === 'outside') fwd = Math.min(fwd, G.bounce);   // (the edge is sealed: he bounces it back inside)
   }
   if (c.takePid === runPid && c.x <= c.takeX - G.backMax * YD) fwd = Math.max(fwd, 0);
   if (d.x >= fwd) return d;
-  const sy = Math.sign(d.y) || (c.y < MID ? 1 : -1);
   return { x: fwd, y: sy * Math.sqrt(1 - fwd * fwd) };
 }
 // A hole: the gap between two blockers who are both locked on defenders, a little in front of
@@ -1464,11 +1524,11 @@ const RUN_MESH = { after: 0.04, behindLos: 1.0, aheadQB: 2, offset: 0.5,   // of
   start: 4.5, accel: 12, speed: 7.5,     // the back's build-up down his path before he has it: first-step yd/s, yd/s^2, top yd/s
   slow: 0.5, lead: 0.03, minD: 0.8,      // a mesh that comes too soon for the ball: his first step is no faster than slow x the even speed to it; the ball is there lead s early; a mesh under minD yd down his path = a pitch instead
   snapWin: 0.12,                         // a handoff called within this many s of the snap is timed from the snap; later = out of a pass set (the draw: he waits in his set)
-  wrap: 0.35, low: 0.6,                  // s both arms stay over the ball after the take (two steps; low = the goal-line take), then the outside arm (ballArm)
+  wrap: 0.1, low: 0.12,                  // s both arms stay over the ball after the take (low = the goal-line take), then straight to the outside arm (ballArm)
   toss: [3.5, 8], gun: [1.5, 6] };       // a pitch: the back's first-step yd/s and yd/s^2 under center / in the shotgun or pistol (an open step and a crossover: the pitch meets him a few yards from the QB, not across the field)
 // pitches: speed = the ball's yd/s (soft, catchable), tMin / tMax = flight s, arc = sprite units of loft, wind = s of wind-up before it leaves, thru = s the hands follow through,
 // late = a pitch called after the snap window leaves this many s later; chest / front = where it meets him (sprite units up from the belt / ahead of him); swing = sprite units the wind-up draws the ball back
-const PITCH = { speed: 12, tMin: 0.2, tMax: 0.42, arc: 5, wind: 0.16, thru: 0.32, late: 0.15, chest: 6, front: 5, swing: 3.5, hold: 0.2 };   // hold = s both hands stay on it after the catch
+const PITCH = { speed: 12, tMin: 0.2, tMax: 0.42, arc: 5, wind: 0.16, thru: 0.32, late: 0.15, chest: 6, front: 5, swing: 3.5, hold: 0.1 };   // hold = s both hands stay on it after the catch, then the tuck
 // one row per run: [QB under center, QB in the shotgun, QB in the pistol, the back's take]. The GOAL LINE formation's handoffs are all 'low' / 'lowTake'.
 // (closest matches: duo = the inside-run exchange (iso); trap = the reverse pivot with power / counter; shotgun inside zone = the ride; a pitch from the gun or
 //  pistol - pin & pull, a toss called there, an old-style outside run, a swing - = the flip; under center = the toss)
@@ -1477,7 +1537,8 @@ const EXCH = {
   power: ['reverse', 'gun', 'pistol', 'jab'], counter: ['reverse', 'gun', 'pistol', 'jab'], trap: ['reverse', 'gun', 'pistol', 'jab'],
   outsideZone: ['stretch', 'stretch', 'stretch', 'open'], sweep: ['toss', 'flip', 'flip', 'pitch'], pinPull: ['toss', 'flip', 'flip', 'pitch'], draw: ['draw', 'draw', 'draw', 'set'] };
 // the QB's moves. v = footwork yd/s to the mesh, range = most yd he goes to meet the back, deep = yd behind his usual hand-off depth (reverse pivot: a deep handoff),
-// turn = s with his back to the line, ext = how far the ball is held out (sprite units), y = hand height (sprite units below the belt), ride = s his hands stay on it in the back's belly
+// turn = s with his back to the line (a reverse pivot: exBack), ext = how far the ball is held out (sprite units), y = sprite units lower than the chest-to-pocket line
+// (slipped low), ride = s his hands stay on it in the back's belly
 const EXCH_QB = {
   open:    { v: 4.5, range: 2,   deep: 0,    turn: 0,    ext: 8, y: 0 },     // inside run under center: opens to the play side, steps back at an angle, ball out belt-high in both hands
   reverse: { v: 5,   range: 2.5, deep: 0.6,  turn: 0.32, ext: 8, y: 0 },     // power / counter / trap: back to the line, a deep handoff
@@ -1498,6 +1559,9 @@ function runReading(d, c) {
   return clock < k && dist(d, c) > RUN_READ.near * YD;
 }
 const EXCH_GIVE = 0.22;   // s the empty hands take to come away after a handoff
+// the ball through a handoff: from the QB's chest into the back's pocket (sprite units over each man's feet); the QB faces the mesh (flips only past flip yd
+// either side of the back), his eyes / shoulders turn to the back's pocket at rate 1/s (exAim), a reverse pivot eases his back round to the camera (exBack)
+const EXCH_BALL = { chest: 10, pocket: 9, flip: 0.25, rate: 10 };
 const PA_LOOK = { qb: 0.42, rb: 0.75 };   // play action (a sold fake): s the QB shows the ball to the back and pulls it to his hip; s the back keeps his arms folded over an empty belly
 function exchOf() {
   const play = rbpLive() ? rbp.play : rb.scheme, row = EXCH[play] || EXCH.insideZone, col = shotgun ? (qbDepth < SHOTGUN.depth ? 2 : 1) : 0;
@@ -1561,8 +1625,18 @@ function meshQB(dt) {
   const px = qb.x, py = qb.y, Q = st.plan.Q;
   if (!(shotgun && snapFly && clock < snapFly.dur) || st.plan.set) moveToward(qb, st.sx, st.sy, Q.v * YD * dt);
   clampField(qb); setVelocity(qb, px, py, dt); qb.pvx = qb.pvy = 0;
-  qb.face = Q.turn && clock - st.plan.t0 < Q.turn && clock - st.plan.t0 > 0.06 ? -1 : 1;   // (reverse pivot: his back to the line for a beat)
+  const rev = !!Q.turn && clock - st.plan.t0 < Q.turn && clock - st.plan.t0 > 0.06;   // (reverse pivot: his back to the line for a beat)
+  qb.face = rev ? -1 : Math.abs(c.x - qb.x) > EXCH_BALL.flip * YD ? Math.sign(c.x - qb.x) : qb.face;   // (else he faces the mesh: the hands reach out in front of him)
+  exchLook(c, dt, rev);
   return true;
+}
+// the QB's eyes and shoulders through an exchange (plain props the drawing reads): exAim = the world angle to the back's pocket, eased; exBack = 0..1 his back
+// round to the camera on a reverse pivot (power / counter / trap, the toss), eased
+function exchLook(c, dt, back) {
+  if (!c) return;
+  const a = Math.atan2(c.y - qb.y, c.x - qb.x), k = Math.min(1, EXCH_BALL.rate * dt);
+  qb.exAim = qb.exAim == null ? a : qb.exAim + wrapAngle(a - qb.exAim) * k;
+  qb.exBack = (qb.exBack || 0) + ((back ? 1 : 0) - (qb.exBack || 0)) * k;
 }
 // the back has it: his arms close over it, the ball comes across from the QB's hands, the QB's empty hands come away
 function meshTook(c) {
@@ -1576,7 +1650,12 @@ function meshTook(c) {
 }
 // where the ball is in the QB's hands before a pitch: at his belt, drawn back (away from the back) through the wind-up and swung through as it leaves
 // the toss under center: a reverse pivot, his back to the line from just after the snap until his follow-through is done (he pitches facing the back)
-const pitchFace = () => { const p = ball.pitch; return p && !shotgun && clock > 0.08 && (!p.out || (qb.exThru != null && clock - qb.exThru < PITCH.thru)) ? -1 : 1; };
+// from the wind-up on (and through the follow-through) he faces down the pitch line to the back
+const pitchFace = () => {
+  const p = ball.pitch, c = runner;
+  if (c && c !== qb && p && (p.out || clock >= p.at - PITCH.wind)) return Math.abs(c.x - qb.x) > EXCH_BALL.flip * YD ? Math.sign(c.x - qb.x) : qb.face || 1;
+  return p && !shotgun && clock > 0.08 ? -1 : 1;
+};
 function pitchHand(c, e) {
   const dx = c.x - qb.x, dy = c.y - qb.y, d = Math.hypot(dx, dy) || 1, w = -Math.sin(Math.PI * Math.max(0, Math.min(1, e))) * figX(qb, PITCH.swing * S);
   ball.x = qb.x + figX(qb, 4 * S) * qb.face + dx / d * w; ball.y = qb.y + dy / d * w * 0.7; ball.z = qb.z + figZ(qb, -S); ball.rot = 0;
@@ -1678,14 +1757,16 @@ function exchHold() {
   if (state !== 'run' || !isRunPlay || !c || c === qb || !c.awaiting || ball.pitch || qb.action || kickoffPlay || qb.hasBall) return false;
   const M = RUN_MESH, Q = meshSt && meshSt.pid === runPid && meshSt.plan ? meshSt.plan.Q : EXCH_QB.open;
   const dx = c.x - qb.x, dy = c.y - qb.y, d = Math.hypot(dx, dy) || 1, e = smooth01((M.far * YD - d) / ((M.far - M.reach) * YD)), r = figX(qb, Q.ext * S) * e;
-  ball.x = qb.x + figX(qb, 4 * S) * qb.face * (1 - e) + dx / d * r; ball.y = qb.y + dy / d * r * 0.7; ball.z = qb.z + figZ(qb, -Q.y * S); ball.rot = 0;
-  qb.exK = 'hold'; qb.exE = e;
+  const zq = qb.z + figZ(qb, EXCH_BALL.chest * S), zb = (c.z || 0) + figZ(c, EXCH_BALL.pocket * S);   // (rides at his chest, put into the back's pocket)
+  ball.x = qb.x + figX(qb, 4 * S) * qb.face * (1 - e) + dx / d * r; ball.y = qb.y + dy / d * r * 0.7; ball.z = zq + (zb - zq) * e - figZ(qb, Q.y * S); ball.rot = 0;
+  qb.exK = 'hold'; qb.exE = e; qb.exHandZ = ball.z - qb.z;
   return true;
 }
 // this frame's exchange looks, as plain numbers the drawing (and the replay tape, and an online guest) can read: the QB's exK / exE, the back's wrap, play action's fake
 function exchPose() {
   if (!qb || !rb) return;
   qb.exK = null; qb.exE = 0;
+  if (state !== 'run' || !isRunPlay) { qb.exAim = null; qb.exBack = 0; qb.exHandZ = null; }
   qb.paK = qb.paT != null && clock >= qb.paT && clock - qb.paT < PA_LOOK.qb && (state === 'drop' || state === 'pocket') && !aim ? (clock - qb.paT) / PA_LOOK.qb : 0;
   rb.fakeArms = !!rb.fakeUntil && clock < rb.fakeUntil && !rb.hasBall && !rb.action && (state === 'drop' || state === 'pocket');
   for (const p of [rb]) { p.twoArm = !!p.hasBall && clock < (p.wrapUntil || 0); if (!p.awaiting) { p.pk = 0; p.exSet = false; p.pitchK = 0; if (p.exLean && !p.twoArm) p.exLean = 0; } }
@@ -1695,6 +1776,7 @@ function exchPose() {
   else if (th != null && clock >= th && clock - th < PITCH.thru) { qb.exK = 'thru'; qb.exE = (clock - th) / PITCH.thru; }
   else if (g != null && clock >= g && clock - g < Math.max(EXCH_GIVE, (qb.exRide || 0) - g)) { qb.exK = clock < (qb.exRide || 0) ? 'ride' : 'give'; qb.exE = Math.min(1, (clock - g) / EXCH_GIVE); }
   else if (g != null && clock >= g && rbpLive() && rbp.fakeT && clock - rbp.fakeT < RBP.fake.time) qb.exK = 'fake';
+  if (!qb.exK && !meshOn() && !p) { qb.exAim = null; qb.exBack = 0; qb.exHandZ = null; }   // (no exchange on: nothing for the drawing to read)
 }
 
 // --- showboating (v0.51): YOUR ball carrier showing off mid-play, by choice: 2 quick clicks (either button; 3 taps on a phone: tap 2 is still the hurdle).
@@ -3520,7 +3602,7 @@ function engMove(r, wx, wy, b, edge, dt) {
 }
 function updateLine(dt) {
   // wrapped up mid-drag (holdForThrow): he didn't let it go in time (or let go short): the sack lands, whoever's around
-  if (qb.hitBy && (state === 'drop' || state === 'pocket') && (clock >= qb.hitUntil || !aim)) return sack(qb.hitBy);
+  if (qb.hitBy && (state === 'drop' || state === 'pocket') && (clock >= qb.hitUntil || !aim) && !(qb.action === 'throw' && qb.act && qb.act.D)) return sack(qb.hitBy);
   if ((state === 'drop' || state === 'pocket') && passProt && !isRunPlay) for (const o of ols) if (o.passX0 != null && !o.action && o.x > o.passX0) o.x = o.passX0;   // (never steps upfield to block)
   const goal = runner || qb;
   rbpTick(dt);   // (run blocking playbook: combo climbs, pulls, cut-offs, the lead back, stalks)
@@ -4577,8 +4659,8 @@ function zoneDefendZone(d, dt) {
 function ballPointFor(d) {
   for (let i = 0; i <= 30; i++) {
     const pp = ball.p + (1 - ball.p) * i / 30;
-    const x = ball.fx + (ball.tx - ball.fx) * pp, y = ball.fy + (ball.ty - ball.fy) * pp;
-    if (Math.sin(Math.PI * pp) * ball.h > d.reachZ) continue;
+    const x = passX(ball, pp), y = passY(ball, pp);
+    if (passZ(ball, pp) > d.reachZ) continue;
     if (btTime(d, x, y, d.top * TRACK.def) <= (pp - ball.p) * ball.T + 0.3 * YD / Math.max(YD, d.top)) return { x, y };   // (off the momentum he has: a man running the other way gets there later)
   }
   return { x: ball.tx, y: ball.ty };
@@ -4857,8 +4939,8 @@ function defendBall(d, dt) {
   if (beaten && !d.jumped && !pushedOff(d) && remaining <= JUMP_TIME / 2 + 0.05 && dist(d, tgt) < 2 * YD) {
     d.jumped = true;
     // (how high the ball will be when he's at the top of a leap: a low ball (or one under his hands) gets a dive at it, not a jump over it)
-    const pk = Math.min(1, ball.p + (JUMP_TIME / 2) / Math.max(0.01, ball.T)), zPk = Math.sin(Math.PI * pk) * ball.h + (ball.z0 || 0) * (1 - pk);
-    if (zPk <= Math.max((d.reachZ || 0) * 0.8, STRIDE_HEIGHT)) {
+    const pk = Math.min(1, ball.p + (JUMP_TIME / 2) / Math.max(0.01, ball.T)), zPk = passZ(ball, pk);
+    if (zPk <= Math.max((d.reachZ || 0) * 0.8, STAND_CATCH)) {
       if (Math.hypot(d.x - ball.tx, d.y - ball.ty) <= DIVE_LUNGE * 1.6) { startDive(d, ball.tx, ball.ty, DB_DIVE.dur, DIVE_LUNGE); d.diveTip = true; return; }
     } else {
       d.action = 'jump';
@@ -5890,6 +5972,8 @@ function pursueMove(d, c, dt) {
     d.lowDive = (trailing || Math.random() < saAdapt(d, c)) && !d.hitStick;   // (a shoestring dive from behind goes at the ankles: under any stiff arm)
     if (!kickoffPlay && dfxLive() && !udCtl(d)) tk2Pick(d, c, aheadDot, notBehind, headOn);   // (TACKLE2: the tackle follows the angle; a lone big hit is rarer)
     ooTk(d);
+    // a defensive back arriving under control, not from behind: a form wrap (no dive: tackleCarrier stands him up with both arms round the runner)
+    if ((back7.includes(d) || d === cbT || d === cbB || d === sT || d === sB) && !d.hitStick && !trailing && notBehind && spd <= TKV.form * d.top && !c.action && !d.isKicker) { d.tkStyle = 'wrap'; d.lowDive = false; d.act.form = true; }
     d.tackling = true;
     d.resolved = false;
     d.lungeAt = clock;
