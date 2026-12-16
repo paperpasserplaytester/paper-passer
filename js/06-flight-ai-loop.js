@@ -142,6 +142,45 @@ function catchWin() {
   catchApply(D, '', D.kind);
   return state !== 'flight' || !ball.inAir;
 }
+// a DB's one decision on a ball he plays. -> true = it happened (picked, tipped, broken up, dropped), false = he missed it
+function dbOneHand(d, r, dd) {   // beyond his two-handed reach: one hand stretched out
+  if (r < ONE_HAND_DB.pick * rm(d, 'ctc', 'ball') * pickK() && facingPlay(d) && facesBall(d)) { popup(d, 'ONE-HANDED PICK', '#ff6b6b'); intercept(d); return true; }
+  if (r < ONE_HAND_DB.tip * standTip(dd) && !facingReceiver(d)) { if (pbuMotion(d, { one: true }) === 'swat' && dbTouch(d, true)) popLoose(d, 'Tipped!', 90 * S, 3 * YD); return true; }
+  return false;
+}
+function dbTwoHands(d, r, dd, gap, top, leap) {   // top = how high his hands are (standing reach, or up in his leap)
+  // where his eyes are decides how he plays it: on the ball he's quickest to pick it off; on the
+  // receiver he's worse at that unless it's thrown right at him, but better at getting a hand in.
+  const eyes = d.eyes;
+  const pickMult = (eyes === 'ball' ? PICK_EYES.ball : eyes === 'receiver' ? (dd <= PICK_RANGE ? PICK_EYES.near : PICK_EYES.far) : 1) * (facesBall(d) ? 1 : PICK_BLIND) *
+                   (1 + DUCK_PICK * (ball.duck || 0)) * dbSkill(d) * (ball.bullet ? BULLET_PICK : 1);   // a wobbler (the QB got hit) hangs up there for him
+  const deflMult = (eyes === 'receiver' ? 1.4 : eyes === 'ball' ? 0.85 : 1) * (1 + DB_SKILL.pbu * (dbSkill(d) - 1));
+  if (dd <= PICK_RANGE && ball.z <= top * (leap ? 1 : 0.75) && facingPlay(d)) {
+    // thrown right into his chest with no receiver near: he should catch it
+    const chest = !leap && dd <= PICK_RANGE * 0.6 && gap > 2 * YD;
+    if (r >= Math.min(0.97, (chest ? CHEST_PICK : d.pickTry) * pickMult * covOf(d) * pickK() * TWO_HAND_PICK / zoneAwr(d))) return false;   // (two hands on it: picked more often than tipped; still scaled by his ball skills via pickMult / dbSkill)
+    const alone = !catchers().some(c => dist(c, d) < 3.5 * YD);   // nobody near him: he rarely drops it
+    if (Math.random() < PICK_DROP * (alone ? PICK_DROP_ALONE : 1) / rm(d, 'ctc', 'ball')) {   // (no difficulty here: once he can catch it, tip vs pick is the same at every level)
+      if (!leap) d.action = 'swat', d.act = { t: 0, dur: 0.3 };
+      popLoose(d, 'Dropped the pick!', 130 * S, 2 * YD); return true;   // (two hands on it and he lets it go: DROPPED)
+    }
+    intercept(d); return true;
+  }
+  if (eyes === 'receiver' || r >= (ball.bullet ? PBU.bullet : PBU.lob) * (diffFor(d).pbu ?? 1) * deflMult * covOf(d) * standTip(dd) / zoneAwr(d)) return false;   // (a hand only gets in when his eyes are on the ball, not on the receiver)
+  // alone with the ball coming right at him and nobody to contest it: he goes for the pick, not a tip
+  if (facingPlay(d) && ball.z <= top * 1.1 && !catchers().some(o => o.team !== d.team && Math.hypot(o.x - ball.tx, o.y - ball.ty) < CATCH_RADIUS * 3 + 2 * YD) && Math.random() < 0.85) { intercept(d); return true; }
+  // a defender with a hand on it can also come down with it
+  if (!facingReceiver(d) && facingPlay(d) && Math.random() < 0.12 * pickMult) { intercept(d); return true; }
+  if (!facingReceiver(d)) { breakUp(d); return true; }
+  // back to the ball, eyes on his man: no hand play. Once in a while a badly thrown ball caroms off him (a tip).
+  if (gap > 2 * YD && dd <= DEFLECT_RANGE * 0.5 && ball.z >= top * 0.5 && dbTouch(d, false) && Math.random() < 0.3 * standTip(dd)) { popLoose(d, 'Tipped!', 90 * S, 3 * YD); return true; }
+  return false;
+}
+function dbLeap(d, gap) {
+  d.rolled = true;
+  const rk = reachK(d), dd = dist(d, ball) / rk, r = Math.random();
+  return d.act.play === 2 && dd > DEFLECT_RANGE ? dbOneHand(d, r, dd) : dbTwoHands(d, r, dd, gap, (d.z || 0) + d.reachZ * rk, true);
+}
 function updateFlight(dt) {
   if (ball.bob) return bobTick(dt);   // (a bobble in his hands: 04)
   const bx0 = ball.x, by0 = ball.y;   // (where it was last frame: the body check sweeps the whole step, so a fast ball can't skip over a defender)
@@ -230,62 +269,46 @@ function updateFlight(dt) {
     if (dd <= DEFLECT_RANGE * ONE_HAND_DB.reach && ball.z <= d.reachZ * rk && dd <= gap + PBU.slack) {
       if (dd <= PICK_RANGE || dd > d.prevD || ball.p >= 1) {
         d.rolled = true;
-        const r = Math.random();
+        const r = Math.random(), eyes = d.eyes;
+        // a leap is decided later, once, when the ball reaches his hands up there (dbLeap), never at takeoff against his standing reach
+        const leapFor = (sp, play) => {
+          d.action = 'jump'; d.act = { t: 0, dur: JUMP_TIME, h: Math.max(14 * S, Math.min(JUMP_REACH, Math.min(ball.z, sp.z)) - 16 * S), play };
+          const gx = sp.x - d.x, gy = sp.y - d.y, gd = Math.hypot(gx, gy);
+          if (gd > 0.25 * YD) { const v = Math.min(gd / (JUMP_TIME * 0.55), 1.1 * (d.top || 8 * YD)); d.vx = gx / gd * v; d.vy = gy / gd * v; d.face = Math.sign(sp.x - d.x) || d.face; }   // (turned to the ball for the leap)
+          else { d.vx = d.svx; d.vy = d.svy; }
+          d.rolled = false; d.prevD = dd;
+        };
         // beyond his two-handed reach he can only stretch one hand out: now and then a fingertip, very rarely a pick
         if (dd > DEFLECT_RANGE) {
           if (!udCtl(d) && !d.action && ball.z > STAND_CATCH * DB_LEAP.low && Math.random() < DB_LEAP.one * (eyesOnBall(d) ? 1.25 : 1)) {   // (a CPU DB stretching for it often jumps for the fingertip / one-hander)
-            const sp = ballSpot(d, PICK_RANGE * rk, JUMP_TIME / 2, Math.max(Math.hypot(d.svx, d.svy), d.top || 0));
-            d.action = 'jump'; d.act = { t: 0, dur: JUMP_TIME, h: Math.max(14 * S, Math.min(JUMP_REACH, Math.min(ball.z, sp.z)) - 16 * S) };
-            const gx = sp.x - d.x, gy = sp.y - d.y, gd = Math.hypot(gx, gy);
-            if (gd > 0.25 * YD) { const v = Math.min(gd / (JUMP_TIME * 0.55), 1.1 * (d.top || 8 * YD)); d.vx = gx / gd * v; d.vy = gy / gd * v; d.face = Math.sign(sp.x - d.x) || d.face; } else { d.vx = d.svx; d.vy = d.svy; }
+            leapFor(ballSpot(d, PICK_RANGE * rk, JUMP_TIME / 2, Math.max(Math.hypot(d.svx, d.svy), d.top || 0)), 2);
+            continue;
           }
-          if (r < ONE_HAND_DB.pick * rm(d, 'ctc', 'ball') * pickK() && facingPlay(d) && facesBall(d)) { popup(d, 'ONE-HANDED PICK', '#ff6b6b'); return intercept(d); }
-          if (r < ONE_HAND_DB.tip * standTip(dd) && !facingReceiver(d)) { if (pbuMotion(d, { one: true }) === 'swat' && dbTouch(d, true)) popLoose(d, 'Tipped!', 90 * S, 3 * YD); return; }
+          if (dbOneHand(d, r, dd)) return;
           d.prevD = dd;
           continue;
         }
-        // where his eyes are decides how he plays it: on the ball he's quickest to pick it off; on the
-        // receiver he's worse at that unless it's thrown right at him (then he leaps or lays out for it),
-        // but better at getting a hand in. Not squared up to the ball, he's worse at holding on.
-        const eyes = d.eyes;
-        const pickMult = (eyes === 'ball' ? PICK_EYES.ball : eyes === 'receiver' ? (dd <= PICK_RANGE ? PICK_EYES.near : PICK_EYES.far) : 1) * (facesBall(d) ? 1 : PICK_BLIND) *
-                         (1 + DUCK_PICK * (ball.duck || 0)) * dbSkill(d) * (ball.bullet ? BULLET_PICK : 1);   // a wobbler (the QB got hit) hangs up there for him
-        const deflMult = (eyes === 'receiver' ? 1.4 : eyes === 'ball' ? 0.85 : 1) * (1 + DB_SKILL.pbu * (dbSkill(d) - 1));
         if ((eyes === 'receiver' || (!udCtl(d) && Math.random() < (eyes === 'ball' || watchingBall(d) ? DB_LEAP.eyesBall : DB_LEAP.ball))) && dd <= PICK_RANGE * 1.2 && !guardsOther(d)) {   // (CPU DBs with eyes on the ball also go up for it more often: DB_LEAP.ball)
           const lands = Math.hypot(d.x - ball.tx, d.y - ball.ty) <= PICK_RANGE * rk * 0.9;   // coming down inside his radius: wait for it
           const sp = ballSpot(d, PICK_RANGE * rk, JUMP_TIME / 2, Math.max(Math.hypot(d.svx, d.svy), d.top || 0));   // (he goes up toward where he can take it, lower on its way down if it's too high)
           if (!lands && ball.z > Math.max(d.reachZ * 0.5, STAND_CATCH) * DB_LEAP.low && sp.z > Math.max(d.reachZ * 0.8, STAND_CATCH) * rk * DB_LEAP.low) {   // (no leap for a ball he can reach standing, or one that's under his hands by the time he's up there)
-            d.action = 'jump';
-            d.act = { t: 0, dur: JUMP_TIME, h: Math.max(14 * S, Math.min(JUMP_REACH, Math.min(ball.z, sp.z)) - 16 * S) };
-            const gx = sp.x - d.x, gy = sp.y - d.y, gd = Math.hypot(gx, gy);
-            if (gd > 0.25 * YD) { const v = Math.min(gd / (JUMP_TIME * 0.55), 1.1 * (d.top || 8 * YD)); d.vx = gx / gd * v; d.vy = gy / gd * v; }
-            else { d.vx = d.svx; d.vy = d.svy; }
-            if (gd > 0.25 * YD) d.face = Math.sign(sp.x - d.x) || d.face;   // (turned to the ball for the leap)
+            leapFor(sp, 1);
+            continue;
           } else if (dd > PICK_RANGE * 0.87) { const sp = pickDiveSpot(d); if (sp && sp.t < DIVE_PICK.lead * 1.5) startDive(d, sp.x, sp.y, DB_DIVE.dur, DIVE_LUNGE, Math.max(0.12, sp.t)); else startDive(d, ball.x, ball.y, DB_DIVE.dur, DIVE_LUNGE); }   // (timed to where the ball will be)
         }
-        if (dd <= PICK_RANGE && ball.z <= d.reachZ * 0.75 && facingPlay(d)) {
-          // thrown right into his chest with no receiver near: he should catch it
-          const chest = dd <= PICK_RANGE * 0.6 && gap > 2 * YD;
-          if (r < Math.min(0.97, (chest ? CHEST_PICK : d.pickTry) * pickMult * covOf(d) * pickK() * TWO_HAND_PICK / zoneAwr(d))) {   // (two hands on it: picked more often than tipped; still scaled by his ball skills via pickMult / dbSkill)
-            const alone = !catchers().some(r => dist(r, d) < 3.5 * YD);   // nobody near him: he rarely drops it
-            if (Math.random() < PICK_DROP * (alone ? PICK_DROP_ALONE : 1) / rm(d, 'ctc', 'ball')) {   // (no difficulty here: once he can catch it, tip vs pick is the same at every level)
-              d.action = 'swat'; d.act = { t: 0, dur: 0.3 };
-              return popLoose(d, 'Dropped the pick!', 130 * S, 2 * YD);   // (two hands on it and he lets it go: DROPPED)
-            }
-            return intercept(d);
-          }
-        } else if (eyes !== 'receiver' && r < (ball.bullet ? PBU.bullet : PBU.lob) * (diffFor(d).pbu ?? 1) * deflMult * covOf(d) * standTip(dd) / zoneAwr(d)) {   // (a hand only gets in when his eyes are on the ball, not on the receiver)
-          // alone with the ball coming right at him and nobody to contest it: he goes for the pick, not a tip
-          if (facingPlay(d) && ball.z <= d.reachZ * 1.1 && !catchers().some(o => o.team !== d.team && Math.hypot(o.x - ball.tx, o.y - ball.ty) < CATCH_RADIUS * 3 + 2 * YD) && Math.random() < 0.85) return intercept(d);
-          // a defender with a hand on it can also come down with it
-          if (!facingReceiver(d) && facingPlay(d) && Math.random() < 0.12 * pickMult) return intercept(d);
-          if (!facingReceiver(d)) return breakUp(d);
-          // back to the ball, eyes on his man: no hand play. Once in a while a badly thrown ball caroms off him (a tip).
-          if (gap > 2 * YD && dd <= DEFLECT_RANGE * 0.5 && ball.z >= d.reachZ * 0.5 && dbTouch(d, false) && Math.random() < 0.3 * standTip(dd)) return popLoose(d, 'Tipped!', 90 * S, 3 * YD);
-        }
+        if (dbTwoHands(d, r, dd, gap, d.reachZ, false)) return;
       }
       d.prevD = dd;
     } else d.prevD = Infinity;
+  }
+
+  // a leaping DB's play: once, when the ball reaches his hands up there
+  for (const d of back7) {
+    if (d.action !== 'jump' || !d.act.play || d.rolled || d.act.t < d.act.dur * 0.25) continue;
+    const rk = reachK(d), dd = dist(d, ball) / rk;
+    if (dd > DEFLECT_RANGE * ONE_HAND_DB.reach || ball.z > (d.z || 0) + d.reachZ * rk) { d.prevD = Infinity; continue; }
+    if (dd <= PICK_RANGE || dd > d.prevD || ball.p >= 1) { if (dbLeap(d, gap)) return; }
+    d.prevD = dd;
   }
 
   // the ball can't pass through a body: a defender (other than the target) it flies into, standing or in the air, knocks it away
@@ -293,7 +316,9 @@ function updateFlight(dt) {
     if (d === tgt || d.action === 'down' || (d.z || 0) > ball.z + 6 * S) continue;
     const sx = ball.x - bx0, sy = ball.y - by0, sl = sx * sx + sy * sy, u = sl > 1e-6 ? Math.max(0, Math.min(1, ((d.x - bx0) * sx + (d.y - by0) * sy) / sl)) : 1;
     if (Math.hypot(d.x - (bx0 + sx * u), d.y - (by0 + sy * u)) <= BODY_HIT.r * YD && ball.z <= (d.z || 0) + BODY_HIT.h * S) {
-      if (d.action === 'jump' && !d.rolled && !d.swatJump && Math.random() < 0.3 && !(d.engaged && dl.includes(d))) return intercept(d);   // (in his hands: he can hold on. Not a man whose play on this ball was already rolled, nor a beaten one going up only to bat it: the tip)
+      // a man playing this ball takes it in his hands first: his one pick / PBU decision, if it isn't made yet. The tip is for a man not playing it, or a miss
+      if (d === ud && ud.userJump && !ud.userJump.done && ud.action === 'jump') { d.act.t = Math.max(d.act.t, d.act.dur * 0.35); userPickCheck(); if (state !== 'flight' || ud.userJump.won) return; }
+      else if (!d.rolled && back7.includes(d) && (d.action === 'jump' ? d.act.play : !d.action && d.eyes !== 'receiver' && facingPlay(d))) { if (d.action === 'jump' ? dbLeap(d, gap) : (d.rolled = true, dbTwoHands(d, Math.random(), dist(d, ball) / reachK(d), gap, d.reachZ, false))) return; }
       return applyTip(d);
     }
   }
@@ -1470,14 +1495,14 @@ function defJump(one = false) {
   }
   if (nd > DEF.jump.range * (lineman ? 1.6 : 1) * YD) return;
   if (lineman) { ud.leapBat = true; ud.batRolled = false; }
-  const rem = Math.max(0, np - bp) * ball.T, low = nz < DB_DIVE.lowZ * 1.4;
+  const rem = Math.max(0, np - bp) * ball.T, low = nz < DB_DIVE.turfZ;   // (only a ball at his shins: anything higher he jumps for, upright, and reaches down to it)
   // (the same timing the receiver's W uses: the jump peaks as the ball gets there)
   const q = Math.max(0, 1 - Math.abs(rem - (low ? DB_DIVE.dur * 0.5 : JUMP_TIME / 2 + JUMP_TIMING.lead)) / ((low ? DEF.jump.window : JUMP_TIMING.window * (tut ? TUT_CATCH.timing : 1)) * DEF.pick.timing));
   if (Math.abs(nx - ud.x) > 0.15 * YD) ud.face = nx > ud.x ? 1 : -1;
   if (low) {   // headed for the turf: he lays out for it
     startDive(ud, nx, ny, DB_DIVE.dur, Math.max(nd, DB_DIVE.lunge * 0.8));
     ud.recoverUntil = clock + ud.act.dur + 0.3; ud.diveTip = true; ud.act.tipOne = one;
-    ud.userJump = { q, done: false, one, dive: true };
+    ud.userJump = { q, done: false, one, dive: true, err: Math.abs(rem - DB_DIVE.dur * 0.5) };
   } else {
     ud.action = 'jump';
     ud.act = { t: 0, dur: JUMP_TIME, h: Math.max(6 * S, Math.min(JUMP_REACH, nz) - 18 * S) };   // (up to the height it'll be at when it gets to him, not higher)
@@ -1485,7 +1510,7 @@ function defJump(one = false) {
     const ux = (nx - ud.x) / (nd || 1), uy = (ny - ud.y) / (nd || 1);
     ud.vx = ud.svx = ux * sp; ud.vy = ud.svy = uy * sp;
     if (one) ud.act.one = true;
-    ud.userJump = { q, done: false, one };
+    ud.userJump = { q, done: false, one, err: Math.abs(rem - (low ? DB_DIVE.dur * 0.5 : JUMP_TIME / 2 + JUMP_TIMING.lead)) };
     if (lag) ud.act.t = Math.min(lag / 1000, JUMP_TIME * 0.3);   // (the leap began on his screen that long ago: it starts part way up here, so it still peaks with the ball)
   }
   if (ud.userJump) ud.userJump.lag = lag;   // (userPickCheck also measures to the ball he saw)
@@ -1498,6 +1523,9 @@ function defJump(one = false) {
     popup(ud, perfect ? 'PERFECT JUMP' : rem > JUMP_TIME / 2 ? 'EARLY' : 'LATE', '#ffd94a', undefined, true, false, { k: 'hands', c: col });
   }
 }
+// a Career defensive back's R press by how far it was off the ideal moment (s): perfect (eyes on the ball, hands on it) = a pick pickP of the time, else a drop;
+// good = today's odds x goodK. In the pick lesson either one always picks it
+const PICK_TIME = { perfect: 0.12, good: 0.25, pickP: 0.85, goodK: 1.3 };
 // at the top of his leap: a well-timed one almost always comes down with it, a mistimed one at least gets a hand on it
 function userPickCheck(dt = 0) {
   const d = ud, j = d && d.userJump;
@@ -1522,9 +1550,11 @@ function userPickCheck(dt = 0) {
     const perfect = (j.q >= DEF.jump.perfect && !j.dive && j.look) || ftPickAuto();   // (perfect timing: whenever the ball is in reach it is a pick, one hand or two, whatever his hands; the rookie's first R press too)
     const inPath = pickPathIn(d, j);
     if (inPath) ftPickUsed();   // (a ball his leap can't reach doesn't use up the rookie's sure pick)
-    if (inPath && (tut || perfect ? (tut || Math.random() < 0.99) : ((twoHands && Math.random() < DEF.pick.twoHand) || Math.random() < pickP))) {   // (a path out of his reach is never a pick: tip or miss)
+    const tm = !pcrDbMe(d) ? 0 : j.err <= PICK_TIME.perfect && j.look ? 2 : j.err <= PICK_TIME.good ? 1 : 0, lesson = tm > 0 && pcrTutLive(), k = tm ? PICK_TIME.goodK : 1;
+    if (lesson || (inPath && (tm === 2 || (tut || perfect ? (tut || Math.random() < 0.99) : ((twoHands && Math.random() < DEF.pick.twoHand * k) || Math.random() < pickP * k))))) {   // (a path out of his reach is never a pick: tip or miss)
       // (rolled once: the pick is his, but it is only caught where his hands really are: pickCarry takes them to the ball first)
       j.won = { perf: j.q >= DEF.jump.perfect && dd <= DEFLECT_RANGE * DEF.pick.hands, v: 0 };
+      j.sure = tm === 2 || lesson; j.lesson = lesson; j.drop = tm === 2 && !lesson && Math.random() >= PICK_TIME.pickP;
       d.diveTip = false;
       return pickCarry(d, j, 0);
     }   // (a perfectly timed leap with both hands on it is all but a sure pick; the tutorial's lesson: a jump near the ball is always a pick)
@@ -1593,12 +1623,15 @@ function pickCarry(d, j, dt) {
 }
 function pickGrab(d, j) {
   j.done = true;
-  const res = intercept(d, !!j.dive);
+  if (j.drop) {   // (timed perfectly and it still gets away: off his hands into the turf, never a catch for them)
+    popLoose(d, 'Dropped the pick!', 0, BAT_SPIKE.spread); ball.spiked = true; for (const r of catchers()) ball.tried.add(r); return; }
+  const res = intercept(d, !!(j.dive || j.lesson));
   if (j.won.perf && d.hasBall) popup(d, 'PERFECT PICK', '#7dff8a');   // (a perfectly timed leap that comes down with it: only called once he really has it, intercept can still refuse on height / a contested ball)
   return res;
 }
 // his hands never got there (the ball landed / went by, or his leap / dive ended): no pick; a tip if a hand still reaches it
 function pickLost(d, j) {
+  if (j.lesson && !grounded(d)) return pickGrab(d, j);   // (the pick lesson: a good press is always his)
   j.done = true; j.lost = true;
   if (grounded(d) || (d.action !== 'jump' && d.action !== 'dive')) return;
   if (dbTouch(d, true, HAND.reach * (j.dive ? 1.5 : 1.3))) applyTip(d);
@@ -2758,7 +2791,7 @@ function aiPre(dt) {
     if (pcrWrAny() && ai.wait > 1.25) ai.wait = Math.max(ai.wait, PCR.wr.preWait);   // (CAREER receiver: time to read his route, SPACE = ready; a hurry-up keeps its short wait)
   }
   if (pracLive() && !ai.pracW && !pcrWrDrill()) { ai.pracW = true; ai.wait = Math.min(ai.wait, PRAC_DRILL.cpuSnap); }   // (practice: the computer's offense snaps quickly)
-  if (pcrDrillWait()) { msg = TOUCH ? 'TAP: READY' : 'SPACE: READY'; return; }   // (a Career drill rep: no snap until READY)
+  if (pcrDrillWait()) { msg = ''; return; }   // (a Career drill rep: no snap until READY, pcrStartText says so)
   ai.t += dt;
   if (fourthPending && pcrWrOn() && pcrFourthOK()) return;   // (CAREER receiver with the fourth-down milestone: the choice is his)
   if (fourthPending && ai.t >= AI_DECIDE_T) return aiDecide();   // (4th down / a late kick: decided quickly, not after the full pre-snap wait)
@@ -2812,7 +2845,7 @@ function aiDecideKind() {   // the try / 4th down / late kick decision: 'two' | 
 }
 // their kicker works the power and aim meters. Whether it's good is rolled first, the way the sim does (extra points DEF.xp, field goals by
 // distance); a good one clicks inside the green, a bad one is short or wide
-const CPU_FG_OP = { set: 1.25, snap: 0.7, aim: 0.05, enterMax: 4.5 };   // the computer's field goal / PAT: s set before the snap (yours: 0.6), s into the power phase it snaps, s after the snap the kick click lands (the kicker still waits for the hold), most s the unit's run-on may take
+const CPU_FG_OP = { set: 1.25, snap: 0.7, aim: 0.05, hit: 0.2, enterMax: 4.5 };   // the computer's field goal / PAT: s set before the snap (yours: 0.6), s into the power phase it snaps, s after the snap the kick click lands, s after the hold is down that his foot meets the ball, most s the unit's run-on may take
 function aiKick() {
   if (!kick) return;
   if (kick.aiGood == null) {
@@ -2828,7 +2861,7 @@ function aiKick() {
     kick.aiPow = Math.min(1, short ? Math.max(0.2, kick.need - 0.12) : dk && dk.bar ? kick.need + 0.01 : kick.need + 0.1 + Math.random() * 0.08);   // (well over what the kick needs; a crossbar doink just makes it)
     kick.aiTol = dk ? kick.window * (dk.side ? 0.97 : 0.3) : kick.aiGood ? kick.window * 0.3 : kick.window * (short ? 0.3 : 1.8);   // (a good one clicks dead center; an upright doink on the edge)
   }
-  // (a real operation: snapped as soon as the unit is set, struck as soon as the hold is down. The meters are not waited on: the click lands on the
+  // (a real operation: snapped as soon as the unit is set, the kicker stepping in during the snap and striking as soon as the hold is down. The meters are not waited on: the click lands on the
   // rolled power, and on the edge of aiTol, where the old sweep-and-wait first caught it)
   if (kick.phase === 'power' && kick.t >= CPU_FG_OP.snap) { kick.meter = kick.aiPow; kickClick(); }
   else if (kickPh() === 'aim' && (kick.phase === 'aim' ? kick.t : kick.at) >= CPU_FG_OP.aim) { kick.pos = (Math.random() < 0.5 ? -1 : 1) * kick.aiTol * (0.85 + 0.15 * Math.random()); kickClick(); }
@@ -2899,6 +2932,7 @@ function aiLead2(r, T) {   // where he will be when a ball thrown now gets there
 }
 const LANE = { max: 4, weight: 0.3 };   // the computer's QB likes a clear throwing lane: yards of room to the nearest defender off the line (capped at max) x weight, added to the open-ness score
 const AI_JAM_OFF = 2.2, AI_JAM_LEAD = 1.7;   // s after a jam that the QB still treats him as covered unless he has separation; how much further he leads such a man
+const aiOneV = () => !!oo && (oo.mode === 'db' || oo.mode === 'wr' || oo.mode === 'pair');   // (a 1v1 drill / rep / combine event: one man to throw to, and the QB never takes off)
 function aiTarget(force) {
   const st = tut && tutStep(), aimUd = (st && st.target === 'ud' && ud) || (!tut && exhibition && exhibition.forceInt && aiOff() && ud) || (oo && oo.target === 'ud' && aiOff() && ud) || (FT.play === 'd3' && aiOff() && (ud === sT || ud === sB) && ud), e = cpuEdge();   // (the test menu's INTERCEPTION RETURN also throws it right at your defender)
   // the decision sheet's throw: past the sticks on 3rd (and 2nd & 7+), short of the marker is a wasted throw, safe when ahead, depth when behind (x how closely he follows it)
@@ -2947,7 +2981,7 @@ function aiTarget(force) {
     if (offJam && sep < openMin) continue;
     if (pcrPtCold(r, sep, openMin)) continue;   // (a Career receiver his QB is COLD on: wide open only)
     // (still in his stem, before the break: only when he's wide open; a back / flat man near the line isn't held to it)
-    if (!aimUd && !tut && r !== rb && r.route && r.path && r.path.length >= 2 && !(r.leg >= 1) && r.x - los > AI_STEM.minYd * YL && sep < openMin * AI_STEM.open * Math.max(0.6, 1 + AI_STEM.awr * rz(qb, 'awr')) && !pcrPtEarly(r)) continue;   // (pcrPtEarly: a Career receiver his QB is WARM on is thrown before the break)
+    if (!aimUd && !tut && r !== rb && r.route && r.path && r.path.length >= 2 && !(r.leg >= 1) && r.x - los > AI_STEM.minYd * YL && sep < openMin * AI_STEM.open * Math.max(0.6, 1 + AI_STEM.awr * rz(qb, 'awr')) && !pcrPtEarly(r) && !(force && aiOneV())) continue;   // (pcrPtEarly: a Career receiver his QB is WARM on is thrown before the break)
     // (a little extra look at the man or the zone you're covering: they test you)
     let zb = 0;
     if (ud && !aimUd && !tut) {
@@ -3125,9 +3159,9 @@ function aiPocket() {
   if (ai.c2 && pick) cpu2Place(pick);   // (placement)
   if (ai.c2) { qb.ceX = CPU_EYE.on ? CPU_EYE.x : null; qb.ceY = CPU_EYE.y; }   // (his eyes for the head look, a plain synced / taped prop)
   ai.noOpen = !pick;   // (a scrambler only runs when nobody is open)   // (a rusher closing in: he lets it go sooner)
-  const scrOK = hold || tut || ai.runCommit || aiScrambleOK();   // (no suicidal scrambles: see AI_QB)
+  const oneV = aiOneV(), scrOK = !oneV && (hold || tut || ai.runCommit || aiScrambleOK());   // (no suicidal scrambles: see AI_QB)
   // his best throw is into tight coverage but there's a clear lane in front of him: he tucks it and runs (a faster QB more often)
-  if (!toMe && !hold && !tut && !qb.action && qb.x < los + YD && (ai.laneRun || (pick && scrOK && !solid && (pick.sep < AI_QBRUN.sep || pick.crowd >= AI_QBRUN.crowd)))) {
+  if (!toMe && !oneV && !hold && !tut && !qb.action && qb.x < los + YD && (ai.laneRun || (pick && scrOK && !solid && (pick.sep < AI_QBRUN.sep || pick.crowd >= AI_QBRUN.crowd)))) {
     if (!ai.laneRun) {
       const lane = qbRunLane();
       if (lane !== null) {
@@ -3168,6 +3202,7 @@ function aiPocket() {
         aiThrowTo(deep); ball.forced = true; return;
       }
     }
+    if (oneV && !hold && !qb.action && (heat > AI_QB.awayHeat || clock > ai.throwAt + CPU_OFF.hold)) { aiThrowAway(); return; }   // (his one man can't be thrown to: it goes away, never a scramble)
     if (ai.awayRoll == null) ai.awayRoll = down >= 4 ? false : down === 3 ? Math.random() < (togoNow() >= 7 ? 0.002 : 0.01) : Math.random() < 0.08;   // (throwing it away is a last resort, after forcing one downfield and scrambling: never on 4th down, very rarely on 3rd)
     if (!hold && !tut && ai.awayRoll && heat > Math.max(CPU_OFF.away, 0.8) && pushed && !qb.action) { aiThrowAway(); return; }
     // (nobody to throw to and not forcing it: he commits to the run, past the line, only some of the time; the rest he keeps looking from the pocket)
@@ -3261,6 +3296,7 @@ const aiTkGo = d => !!d && (d.action === 'dive' || d.action === 'clasp' || (!!d.
 // ONE gate for every computer carrier: the nearest live tackler in either window, from any side (the chaser from behind = the stiff arm's man),
 // tried if the two are closing or he is already committed at the carrier (a dive is the reason for a move, never a reason to skip one)
 function aiMoveGate(c, t, dd) {
+  if (campLive() || pcrTutLive() || pcrRemUp() || (ftOn() && (FT.vis || FT.play))) return 0;   // (a camp, a Career lesson or note, a field tutorial lesson: the carrier just runs)
   const mIn = dd < DEF.moveRange * YD, hIn = dd >= HURDLE.minGap * YD && dd <= HURDLE.maxGap * YD;
   if (!(mIn || hIn) || !aiMoveReady()) return 0;
   if (!mIn && AI_MV.hd === t && AI_MV.hp === runPid) return 0;
@@ -3307,7 +3343,7 @@ function aiRun(dt) {
   }
   if (clock < (ai.stiffUntil || 0) && thr && lowTk(thr)) { ai.stiffUntil = 0; AI_MV.at = clock; }   // (he went low under the arm before it landed: the stiff arm was never used, so its cooldown is given back)
   const g = !tut && thr ? aiMoveGate(c, thr, td || 1) : 0;   // (moves go on a man who's really there, never at air)
-  if (g && !pcrDbCamp()) {
+  if (g) {
     if (toSideline(c) >= 3 * YD) s = Math.sign(c.y - thr.y) || 1;   // (the juke goes away from the man he's beating)
     if (g === 1 && (c.x > FIELD - 2.5 * YL || (c === qb && down === 4 && c.x < lineToGain && c.x + 3.2 * YD >= lineToGain))) { aiMoveSpend(c); runAction('Tab'); }   // (the goal line, or the computer QB diving for the 4th-down marker)
     else {
@@ -3737,7 +3773,7 @@ function update(dt) {  if (dt <= 0 || FT.ask) return;   // (field tutorial: the 
     for (const d of back7) if (state === 'run') { if (settingUp && d.screenStay) zoneDefend(d, dt); else pursue(d, runner, dt); }
     if (ut) ut = perfMark('u.def.pursue', ut);
     if (kickoffPlay && state === 'run' && runner !== qb) kickoffBlock(qb, dt, WR_BLOCK_SPEED);
-    else if (runner !== qb) { const qpx = qb.x, qpy = qb.y; if (pcrQbSteer(qb, dt)) { clampField(qb); setVelocity(qb, qpx, qpy, dt); qb.moving = true; } else if (isRunPlay && !kickoffPlay && !qb.action && !(tut && (tutStep() || {}).still) && clock < RUN_DROP.time && !ball.pitch && !meshOn()) runDrop(dt); else if (ball.pitch && isRunPlay && !qb.action) { qb.pvx = qb.pvy = 0; setVelocity(qb, qb.x, qb.y, dt); qb.face = pitchFace(); exchLook(runner !== qb ? runner : null, dt, qb.face < 0 && !(ball.pitch.out || clock >= ball.pitch.at - PITCH.wind)); }   /* (the toss: a reverse pivot, his back to the line until it goes; meshOn: a handoff's footwork starts at the snap, meshQB) */ else if (passCaught() && !qb.action) updateBlocker(qb, dt, QB_SPEED); else if (!meshQB(dt) && !rbpQB(dt)) idleQB(qb, dt); }   // (a caught pass: the QB goes downfield to block too)
+    else if (runner !== qb) { const qpx = qb.x, qpy = qb.y; if (pcrQbSteer(qb, dt)) { clampField(qb); setVelocity(qb, qpx, qpy, dt); qb.moving = true; } else if (isRunPlay && !kickoffPlay && !qb.action && !(tut && (tutStep() || {}).still) && clock < RUN_DROP.time && !ball.pitch && !meshOn()) runDrop(dt); else if (ball.pitch && isRunPlay && !qb.action) { qb.pvx = qb.pvy = 0; setVelocity(qb, qb.x, qb.y, dt); qb.face = pitchFace(); exchLook(runner !== qb ? runner : null, dt, !!runner && revBack(runner) && !(ball.pitch.out || clock >= ball.pitch.at - PITCH.wind)); }   /* (the toss: turned to the back, his back showing on a reverse pivot until it goes; meshOn: a handoff's footwork starts at the snap, meshQB) */ else if (passCaught() && !qb.action) updateBlocker(qb, dt, QB_SPEED); else if (!meshQB(dt) && !rbpQB(dt)) idleQB(qb, dt); }   // (a caught pass: the QB goes downfield to block too)
   } else if (state === 'flight') {
     scr2Tick();   // (the screen line lets go while the ball is in the air, not at the catch)
     { const L = updQOT(); for (let i = 0; i < L.length; i++) { const p = L[i]; if (scr2Man(p) && !p.action) scr2Slip(p, dt); else if (p.action || p.coast || p.hitBy) idleQB(p, dt); else afterThrow(p, dt, p === qb ? QB_SPEED : OL_RUN); } }   // (no freezing once it's thrown: they keep working / follow the ball like they do once it's caught)
@@ -3835,6 +3871,8 @@ function update(dt) {  if (dt <= 0 || FT.ask) return;   // (field tutorial: the 
     // (snapBall: one hand on it, lifted back with a quarter turn under center, a low spiral in the gun / pistol; SNAP_LOOK)
     if (holder === qb && snapOn) {
     } else if (holder === qb && exchHold()) {   // (a handoff on its way: held out to the back in both hands)
+    } else if (holder.hasBall && kickHands(holder)) {   // (a kick just fielded: in the basket, then down to the tuck, where his hands are)
+      const H = kickHands(holder); holder.cradle = false; bodyBall(holder, H.f, H.y);
     } else if (holder.hasBall && !a && clock < (holder.wrapUntil || 0)) {
       // just handed off: both arms over it at his belly for two steps; the ball comes across from the QB's hands first (catchFrom, below), then it's under his arms
       if (!holder.catchFrom) ball.tucked = true;
@@ -3936,7 +3974,7 @@ function update(dt) {  if (dt <= 0 || FT.ask) return;   // (field tutorial: the 
     if (cf) {
       const k = (clock - cf.t) / (cf.d || CATCH_GLIDE);
       if (k >= 1 || clock < cf.t) holder.catchFrom = null;
-      else { const e = k * k * (3 - 2 * k); ball.x = cf.x + (ball.x - cf.x) * e; ball.y = cf.y + (ball.y - cf.y) * e; ball.z = cf.z + (ball.z - cf.z) * e; }
+      else { const e = k * k * (3 - 2 * k), o = catchFromAt(holder, cf); ball.x = o.x + (ball.x - o.x) * e; ball.y = o.y + (ball.y - o.y) * e; ball.z = o.z + (ball.z - o.z) * e; }
     }
   }
 
@@ -4010,9 +4048,8 @@ function update(dt) {  if (dt <= 0 || FT.ask) return;   // (field tutorial: the 
       p.run += dt * LOCK_FEET.rate; p.stride = p.stride == null ? LOCK_FEET.amp : p.stride + (LOCK_FEET.amp - p.stride) * Math.min(1, dt * STRIDE.smooth);
       continue;
     }
-    if (state === 'done' && p === ud && !p.hasBall && !p.action && !p.celWalk && !p.cel && !(p.coast && p.coast.v > 0)) { p.svx = p.svy = 0; p.moving = false; p.vx = p.vy = 0; p.stride = null; continue; }   // (the defender you drive stops with the whistle: no jogging in place on held keys)
-    if (state === 'done' && !p.action && v < 0.6 * YD) { p.moving = false; p.vx = p.vy = 0; p.engaged = false; p.stride = null; continue; }   // (the play is over: nobody keeps running in place)
-    if (!churn && !p.engaged && !p.action && v < (p === ud && defLive() ? UD_STAND : 0.3) * YD) { p.moving = false; p.stride = null; continue; }   // (flagged moving but going nowhere: he stands, no frozen half-stride rocking in place)
+    if (state === 'done' && !p.action && v < CELEB_SPREAD.stopAt * YD) { p.moving = false; p.vx = p.vy = 0; p.engaged = false; p.stride = null; continue; }   // (the play is over: nobody keeps running in place; the same stop line as settle's drift walk, so the two never disagree)
+    if (!churn && !p.engaged && !p.action && v < (p === ud && defLive() ? UD_STAND : p.stride == null ? STRIDE.go : STRIDE.stop) * YD) { p.moving = false; p.stride = null; continue; }   // (flagged moving but going nowhere: he stands, no frozen half-stride rocking in place. Standing (no stride): he starts again only past go)
     p.run += dt * (churn ? 22 : p.engaged ? 6 : Math.min(STRIDE.max, STRIDE.rate * v / YD));
     const amp = churn ? 0.9 : p.engaged ? 0.6 : Math.max(STRIDE.ampMin, Math.min(1, v / STRIDE.full));
     p.stride = p.stride == null ? amp : p.stride + (amp - p.stride) * Math.min(1, dt * STRIDE.smooth);
@@ -4330,7 +4367,7 @@ const CAM2 = {
   passAhead: 0.3,   // pocket: the QB's anchor sits this share of the half-view behind centre (more of the screen downfield of him)
   passMaxZ: 1.15,   // pocket: never tighter than this
   passCeilK: 1,   // pocket: never wider than tutZoomFloor() x this (x TOUCH_ZOOM on phones). Measured: today's pocket view is tutZoomFloor() x 1.06 (CAM.pocketZoom) and passPull only widened it for receivers ~40 yd out
-  fadeFar: 35 * YL, fadeOut: 0.2, fadeIn: 0.3, fadeDark: 0.95,   // a dead-ball shot farther than fadeFar from the camera: dim over fadeOut s (to fadeDark), cut ON it, back over fadeIn s (no full-field pan)
+  fadeFar: 35 * YL,   // a dead-ball shot farther than fadeFar from the camera: cut ON it at once, the old picture fading away over it (HLREEL.cross s; no full-field pan)
   qbKeep: 3 * YD,   // a receiver brought in at the ceiling never pushes the QB closer than this to the screen edge
   edge: 0.12,   // your defender / kick-return cover man stays this share of the screen inside each edge
   tieEdge: 0.04,   // after the spring: the subject (and your defender) are pulled back inside this share of the screen if the pan lags
@@ -4471,31 +4508,26 @@ function cam2Shot(dt, dn, rn, pickCam) {
 }
 // the v2 smoothing for every live shot: timed target blend between shots, zoom dead band, the spring, then pan tied to zoom (the subject never leaves the frame)
 let camJump = false;   // one-shot: the next camera update starts ON its shot (no pan): the try after a touchdown (proceed's patNext), whatever the replay / TD hold left the camera on
-const CAM_FADE = { ph: 0, t: 0, pid: -1 };   // the far-shot fade: ph 1 = dimming (camera holds), 2 = coming back (camera already ON the shot)
+const CAM_FADE = { on: false, t0: 0, pid: -1 };   // the far-shot cross-fade: the last picture (screenSnap) over the new shot since t0 (performance.now())
 const CAM_DEAD_KINDS = { dead: 1, td: 1, sim: 1, pre: 1, done: 1 };   // shot kinds with a dead ball: a change into or out of one may fade
-function camFadeStart() { CAM_FADE.ph = 1; CAM_FADE.t = 0; camS.x = camX; camS.y = camY; camS.z = zoom; }
-function camFadeDraw() {   // paint only: the dip over the field (the HUD stays on top)
-  const F = CAM_FADE; if (!F.ph || (rec && rec.replaying) || reelOn()) return;
-  const a = CAM2.fadeDark * (F.ph === 1 ? sstep(F.t / CAM2.fadeOut) : 1 - sstep(F.t / CAM2.fadeIn));
-  if (!(a > 0)) return;
-  ctx.save(); ctx.setTransform(1, 0, 0, 1, 0, 0); ctx.globalAlpha = a; ctx.fillStyle = 'rgb(8,12,9)'; ctx.fillRect(0, 0, canvas.width, canvas.height); ctx.restore();
+function camFadeStart() { CAM_FADE.on = screenSnap(); CAM_FADE.t0 = performance.now(); }   // (call it while the canvas still holds the old shot's picture)
+function camFadeDraw() {   // paint only: the old picture fading away over the field (the HUD stays on top)
+  const F = CAM_FADE; if (!F.on || (rec && rec.replaying) || reelOn()) return;
+  const k = (performance.now() - F.t0) / (HLREEL.cross * 1000);
+  if (k >= 1 || !REEL_SNAP) { F.on = false; return; }
+  ctx.save(); ctx.setTransform(1, 0, 0, 1, 0, 0); ctx.globalAlpha = 1 - smooth01(k); ctx.drawImage(REEL_SNAP, 0, 0, canvas.width, canvas.height); ctx.restore();
 }
 function cam2Apply(dt, cx, cy, want, wp, wz, capV, kind, info) {
-  if (camJump) { camJump = false; if (ONL.on && ONL.host) ONL.cjN = (ONL.cjN || 0) + 1; if (isFinite(cx) && isFinite(cy)) { camX = cx; camY = cy; } if (want > 0 && isFinite(want)) zoom = want; camS.x = null; }
+  if (camJump) { camJump = false; if (ONL.on && ONL.host) ONL.cjN = (ONL.cjN || 0) + 1; if (isFinite(cx) && isFinite(cy)) { if (dfxLive() && Math.hypot(cx - camX, cy - camY) > CAM2.fadeFar) camFadeStart(); camX = cx; camY = cy; } if (want > 0 && isFinite(want)) zoom = want; camS.x = null; }
   if (!(zoom > 0 && isFinite(zoom))) { zoom = want > 0 && isFinite(want) ? want : 0.5; camS.z = null; }   // (never stuck on a broken zoom)
   if (!isFinite(camX) || !isFinite(camY)) { camX = isFinite(cx) ? cx : 0; camY = isFinite(cy) ? cy : MID; camS.x = null; }
-  const C = C2, fresh = C.zt == null || camS.x !== camX || camS.y !== camY || camS.z !== zoom;
+  const C = C2;
+  let fresh = C.zt == null || camS.x !== camX || camS.y !== camY || camS.z !== zoom;
   passPull = 1;
-  const F = CAM_FADE;
-  if (F.ph === 1) {   // dimming: the camera holds, then cuts ON the shot at the bottom of the dip (never bumps ONL.cjN: each device fades on its own)
-    F.t += dt; if (F.t < CAM2.fadeOut) { camS.x = camX; camS.y = camY; camS.z = zoom; return; }
-    if (isFinite(cx) && isFinite(cy)) { camX = cx; camY = cy; } if (want > 0 && isFinite(want)) zoom = want;
-    C.kind = kind; C.bT = 0; C.zt = zoom; C.tx = camX; C.ty = camY; camS.vx = camS.vy = camS.vz = 0;
-    camS.x = camX; camS.y = camY; camS.z = zoom; F.ph = 2; F.t = 0; return;
+  const F = CAM_FADE, newPlay = F.pid !== runPid; F.pid = runPid;
+  if (dfxLive() && (fresh || newPlay || kind === 'dead' || (kind !== C.kind && (CAM_DEAD_KINDS[kind] || CAM_DEAD_KINDS[C.kind]))) && Math.hypot(cx - camX, cy - camY) > CAM2.fadeFar) {   // (only a shot that JUMPS while the ball is dead or a new line-up is placed (runPid): a live follow shot never fades; never bumps ONL.cjN: each device fades on its own)
+    camFadeStart(); camX = cx; camY = cy; if (want > 0 && isFinite(want)) zoom = want; fresh = true;
   }
-  if (F.ph === 2 && (F.t += dt) >= CAM2.fadeIn) F.ph = 0;
-  const newPlay = F.pid !== runPid; F.pid = runPid;
-  if (!F.ph && dfxLive() && (fresh || newPlay || kind === 'dead' || (kind !== C.kind && (CAM_DEAD_KINDS[kind] || CAM_DEAD_KINDS[C.kind]))) && Math.hypot(cx - camX, cy - camY) > CAM2.fadeFar) { camFadeStart(); return; }   // (only a shot that JUMPS while the ball is dead or a new line-up is placed (runPid): a live follow shot never fades)
   if (!info) C.sk = null;
   if (fresh) { C.kind = kind; C.bT = 0; C.zt = want; C.tx = cx; C.ty = cy; camS.vx = camS.vy = camS.vz = 0; }   // (a replay / a new game placed the camera itself: from rest)
   if (kind !== C.kind) { const T = cam2BlendT(C.kind, kind); C.kind = kind; if (T > 0) { C.bx = C.tx; C.by = C.ty; C.bz = C.zt; C.bt = 0; C.bT = T; } else C.bT = 0; }

@@ -4,7 +4,7 @@
 // undefined. Added one by one, every man walked his own path through the engine's shape tree and every new branch threw the optimized game code
 // back to the slow tiers ("dependent prototype chain changed", ~135 times in 8 plays: the boxed numbers that were most of update()'s garbage).
 // An undefined property reads exactly like a missing one; nothing checks for them with `in` (the online snapshot skips undefined values).
-const PLAYER_LAZY = ['jamOn', 'jamOnP', 'lkB', 'ahP', 'ahx', 'ahy', 'pcrKeep', 'pcrKeepP', 'pcrSwT', 'pcrSwTo', 'pcrKeepT0', '__relPq', 'srNow', 'cbSt', 'cbKit', 'cbLook', 'offRoute', 'pcrSteer', 'truckUntil', 'shedBurstT', 'shedBurstV', 'engUx', 'engUy', 'bob', 'bobOk', 'bobSec', 'pkR', 'pkO', 'jabT', 'jkP', 'jkN', 'rrDt', 'rrUx', 'rrUy', 'rrP', 'rrRi', 'rrS', 'rrI', 'rrB', 'rrC', 'rrH', 'rrPr', 'rrT', 'rrOk', 'rrK', 'rrX', 'rrY', 'rrE', 'rrFs', 'rrLy', 'rrL', 'patOn', 'patT', 'ctT', 'ctPid', 'cgT', 'ctG', 'cgPid', 'qlP', 'qlN', 'shedX', 'shedY', 'pullBy', 'afSg', 'afTv', 'afGw', 'afVt', 'afHc', 'afD0x', 'afD0y', 'afD1x', 'afD1y', 'afDAt', 'afHb', 'afHn', 'afC0x', 'afC0y', 'afC1x', 'afC1y', 'hbK', 'hbT', 'qcS', 'qcR', 'qcCv', 'qcI', 'bwP', 'bwD', 'bwV', 'bwA', 'bwHx', 'bwHy', 'bwGx', 'bwGy', 'afTg', 'afTgAt', 'afH0x', 'afH0y', 'afH1x', 'afH1y', 'afHAt', 'kpTry2', 'afLN', 'falterT0', 'stumL', 'stumX', 'stumN', 'stumU', 'pullT', 'afFx', 'afFy', 'afFvx', 'afFvy', 'afFa', 'afGx', 'afGy', 'afQx', 'afQy', 'afRx', 'afRy', 'afRz', 'afLaid', 'afCd', 'afRs', 'afWr', 'afWu', 'afWp', 'afWk', 'afWt', 'afSt', 'afGa', 'afGd', 'afPz', 'afOz', 'afLong', 'afTt', 'afTs', 'afT0', 'afPx', 'afPy', 'afPA', 'afPN', 'afPt', 'afOx', 'afOy', 'afOt', 'afLg', 'rcT', 'rcO', 'rcB', 'rcBs', 'gBr', 'gCl', 'gGa', 'gBy', 'rcAt', 'afHk', 'eyeX', 'faceWhy', 'afM', 'afF', 'afT', 'afAt', 'afN', 'afAct', 'afHave', 'afFA', 'afFc', 'bl2i', 'cRead', 'ceX', 'ceY', 'bpLib', 'bpTo', 'ocBust', 'rtK', 'rtChop', 'qsP', 'qsBy', 'qsDone', 'qsLook', 'qsWr', 'qsFz', 'bpI', 'bpD', 'bpOk', 'rlk', 'rlt', 'rld', 'rlCk', 'falterK', 'gPad', 'gPi', 'gSp', 'gTo', 'gBk', 'gSh', 'gHd', 'gTn', 'gFc', 'gFx', 'gDr', 'gOw', 'gQc', 'gQh', 'gQp', 'gQf', 'gap', 'gapGo', 'jy0', 'jyP', 'jtk', 'jbP', 'gaT', 'gaP', 'tkB', 'qeX', 'qeY', 'qeT', 'qeW', 'qeP', 'qeAx', 'qeAy', 'bpK', 'bpP', 'gtR', 'gtO', 'gtK', 'gtX', 'gtY', 'vlx', 'vly', 'raX', 'raT', 'raK', 'esT', 'esX', 'esY', 'slipS', 'engaged', 'reach', 'cx', 'sideTo', 'sx', 'sy', 'gs', 'fetchBall', 'fetched', 'downMiss', 'cPlan', 'cpRoll', 'cpAx', 'cpAy', 'cpPid', 'ohK', 'ohD', 'ohT', 'evx', 'evy', 'evAt', 'scrRoll', 'isPasser', 'screenStay', 'pulling', 'released',
+const PLAYER_LAZY = ['jamOn', 'jamOnP', 'lkB', 'ahP', 'ahx', 'ahy', 'pcrKeep', 'pcrKeepP', 'pcrSwT', 'pcrSwTo', 'pcrKeepT0', '__relPq', 'srNow', 'cbSt', 'cbKit', 'cbLook', 'offRoute', 'pcrSteer', 'truckUntil', 'shedBurstT', 'shedBurstV', 'engUx', 'engUy', 'bob', 'bobOk', 'bobSec', 'pkR', 'pkO', 'jabT', 'jkP', 'jkN', 'rrDt', 'rrUx', 'rrUy', 'rrP', 'rrRi', 'rrS', 'rrI', 'rrB', 'rrC', 'rrH', 'rrPr', 'rrT', 'rrOk', 'rrK', 'rrX', 'rrY', 'rrE', 'rrFs', 'rrLy', 'rrL', 'patOn', 'patT', 'ctT', 'ctPid', 'cgT', 'ctG', 'cgPid', 'qlP', 'qlN', 'shedX', 'shedY', 'pullBy', 'afSg', 'afTv', 'afGw', 'swK', 'swAt', 'faceT', 'afVt', 'afHc', 'afD0x', 'afD0y', 'afD1x', 'afD1y', 'afDAt', 'afHb', 'afHn', 'afC0x', 'afC0y', 'afC1x', 'afC1y', 'hbK', 'hbT', 'qcS', 'qcR', 'qcCv', 'qcI', 'bwP', 'bwD', 'bwV', 'bwA', 'bwHx', 'bwHy', 'bwGx', 'bwGy', 'afTg', 'afTgAt', 'afH0x', 'afH0y', 'afH1x', 'afH1y', 'afHAt', 'kpTry2', 'afLN', 'falterT0', 'stumL', 'stumX', 'stumN', 'stumU', 'pullT', 'afFx', 'afFy', 'afFvx', 'afFvy', 'afFa', 'afGx', 'afGy', 'afQx', 'afQy', 'afRx', 'afRy', 'afRz', 'afLaid', 'afCd', 'afRs', 'afWr', 'afWu', 'afWp', 'afWk', 'afWt', 'afSt', 'afGa', 'afGd', 'afPz', 'afOz', 'afLong', 'afTt', 'afTs', 'afT0', 'afPx', 'afPy', 'afPA', 'afPN', 'afPt', 'afOx', 'afOy', 'afOt', 'afLg', 'rcT', 'rcO', 'rcB', 'rcBs', 'gBr', 'gCl', 'gGa', 'gBy', 'rcAt', 'afHk', 'eyeX', 'faceWhy', 'afM', 'afF', 'afT', 'afAt', 'afN', 'afAct', 'afHave', 'afFA', 'afFc', 'bl2i', 'cRead', 'ceX', 'ceY', 'bpLib', 'bpTo', 'ocBust', 'rtK', 'rtChop', 'qsP', 'qsBy', 'qsDone', 'qsLook', 'qsWr', 'qsFz', 'bpI', 'bpD', 'bpOk', 'rlk', 'rlt', 'rld', 'rlCk', 'falterK', 'gPad', 'gPi', 'gSp', 'gTo', 'gBk', 'gSh', 'gHd', 'gTn', 'gFc', 'gFx', 'gDr', 'gOw', 'gQc', 'gQh', 'gQp', 'gQf', 'gap', 'gapGo', 'jy0', 'jyP', 'jtk', 'jbP', 'gaT', 'gaP', 'tkB', 'qeX', 'qeY', 'qeT', 'qeW', 'qeP', 'qeAx', 'qeAy', 'bpK', 'bpP', 'gtR', 'gtO', 'gtK', 'gtX', 'gtY', 'vlx', 'vly', 'raX', 'raT', 'raK', 'esT', 'esX', 'esY', 'slipS', 'engaged', 'reach', 'cx', 'sideTo', 'sx', 'sy', 'gs', 'fetchBall', 'fetched', 'downMiss', 'cPlan', 'cpRoll', 'cpAx', 'cpAy', 'cpPid', 'ohK', 'ohD', 'ohT', 'evx', 'evy', 'evAt', 'scrRoll', 'isPasser', 'screenStay', 'pulling', 'released',
   'pullHold', 'runWin', 'runPush', 'runDrive', 'runWhP', 'runFastP', 'runE', 'ranPid', 'ranYd', 'cy', 'stride', 'overShoulder', 'tipArms', 'tipK', 'sprPid', 'sprVy', 'sprVx', 'mpx', 'mpy', 'mvx', 'mvy', 'stLoop', 'stCrash',
   'countered', 'helped', 'tryAt', 'olHit', 'chaseKey', 'stuntHold', 'chip', 'pPid', 'pC', 'pAx', 'pAy', 'pHd', 'hy', 'hipOn', 'qbRead', 'paBiteUntil', 'rType', 'hipT',
   'hsy', 'wrAt', 'lockedTo', 'userJump', 'passX0', 'pancakeTried', 'pancakeAt', 'missK', 'settling', 'jamFightOn', 'handfight', 'rbl', 'rbp', 'coast', 'assign',
@@ -390,13 +390,13 @@ function otCheck(p) {
   if (!decided) return;
   endGame();
   patNext = false; pendingSim = null; kickoffNext = false;
-  showBanner(`${teamName(lead)} WINS`, '#ffd94a', '#3a2a00', 'in overtime');
+  showBanner(`${teamName(lead)} ${teamVerb(teamName(lead), 'WINS', 'WIN')}`, '#ffd94a', '#3a2a00', 'in overtime');
   if (state === 'sim' && sim) {
     // (a drive that hadn't been played out yet never happens)
     if (!sim.applied) { sim.lines = sim.shown.slice(); sim.i = sim.lines.length; sim.applied = true; sim.redPts = sim.bluePts = 0; }
-    sim.shown.push({ t: `${teamName(lead)} wins it in overtime! FINAL: ${scoreLine()}.`, final: true });
+    sim.shown.push({ t: `${teamName(lead)} ${teamVerb(teamName(lead), 'wins', 'win')} it in overtime! FINAL: ${scoreLine()}.`, final: true });
   }
-  else msg = `${teamName(lead)} WINS IN OVERTIME  -  FINAL: ${scoreLine()}  -  click`;
+  else msg = `${teamName(lead)} ${teamVerb(teamName(lead), 'WINS', 'WIN')} IN OVERTIME  -  FINAL: ${scoreLine()}  -  click`;
 }
 // halftime: the horn and a banner
 // (the second half only starts once the player presses OK under the banner)
@@ -1057,11 +1057,11 @@ function rbNote(c, book, res, e) {
   const S = rbk(), lg = book === 'L', me = myTeamCode();
   if (!lg && e.t !== me) return;
   const old = res.old, sw = rbScopeWord(c), who = rbTeamCat(c) ? teamFull(e.t) : `${rbShort(e.n)} (${e.t})`, oldWho = old ? rbHolder(c, old) : '';
-  const what = /^LONGEST /.test(c.l) ? `a ${rbFmt(c, e.v)}-yard ${c.l.slice(8).toLowerCase()}` : `${rbFmt(c, e.v)} ${c.l.toLowerCase()}`;
+  const what = /^LONGEST /.test(c.l) ? aAn(`${rbFmt(c, e.v)}-yard ${c.l.slice(8).toLowerCase()}`) : `${rbFmt(c, e.v)} ${c.l.toLowerCase()}`;
   const tm = rbTeamCat(c), nick = k => NFL[k] ? `the ${NFL[k].nick}` : String(k), up = t => t.charAt(0).toUpperCase() + t.slice(1);   // (team marks: "the Bears" = they / their)
-  const tWho = tm ? up(nick(e.t)) : who, tOld = tm && old ? nick(old.n) : oldWho, poss = t => /s$/.test(t) ? t + "' " : t + "'s ";
-  const txt = tm ? `${tWho} ${res.broke ? 'break' : 'tie'} ${old && !res.own ? poss(tOld) : res.own ? 'their own ' : 'the '}${lg ? 'league' : 'franchise'} ${sw} record: ${what}${old ? ` (was ${rbFmt(c, old.v)})` : ''}.`
-    : `${who}: ${what}, ${res.broke ? 'breaks' : 'ties'} ${old ? oldWho + "'s " : 'the '}${lg ? 'league' : 'franchise'} ${sw} record${old ? ` (${rbFmt(c, old.v)})` : ''}.`;
+  const tWho = tm ? up(nick(e.t)) : who, tOld = tm && old ? nick(old.n) : oldWho;
+  const txt = tm ? `${tWho} ${res.broke ? 'break' : 'tie'} ${old && !res.own ? poss(tOld) + ' ' : res.own ? 'their own ' : 'the '}${lg ? 'league' : 'franchise'} ${sw} record: ${what}${old ? ` (was ${rbFmt(c, old.v)})` : ''}.`
+    : `${who}: ${what}, ${res.broke ? 'breaks' : 'ties'} ${old ? poss(oldWho) + ' ' : 'the '}${lg ? 'league' : 'franchise'} ${sw} record${old ? ` (${rbFmt(c, old.v)})` : ''}.`;
   if (!S.news.includes(txt)) { S.news.push(txt); if (S.news.length > RB.newsMax) S.news.shift(); }
   if (res.broke && res.rank === 1) {   // (the home popup's card: a mark that really fell, kept structured)
     const X = S.newsX || (S.newsX = []), key = `${book}|${c.id}|${e.n}|${e.y}|${e.w}`;
@@ -1841,7 +1841,7 @@ function twoPlayerBall(startYd, preface) {
   if (puntNext && !aiOff()) {   // their punt: you return it live (the other end of the field from their punter, who kicks from his own line)
     const pn = puntNext; puntNext = null;
     reset();
-    showBanner('PUNT RETURN', '#ffffff', '#1b2a3a', teamName('BLUE'));
+    if (!pracLive()) showBanner('PUNT RETURN', '#ffffff', '#1b2a3a', teamName('BLUE'));
     const los0 = FIELD - pn.from * YL;
     startKickoff({ los: los0, punterX: Math.min(FIELD + ENDZONE - YL, los0 + PUNT.depth * YL), land: FIELD - pn.land * YL, ltg: los0 - (pn.togo || 10) * YL });   // (ltg = the punt team's line to gain: a blocked punt they keep, puntBlkEnd)
     return;
@@ -1856,14 +1856,14 @@ function twoPlayerBall(startYd, preface) {
   if (twoP.ai) twoP.luck = (Math.random() + Math.random() + Math.random() - 1.5) / 1.5 * SIM_LUCK.drive;   // (this drive's luck, as in simulateDrive)
   reset();
   const last = preface.length ? preface[preface.length - 1] : teamName('BLUE');
-  if (pcr && (pracLive() || PCR_TUT.live) && twoP.flipped) { showBanner(TOUCH ? 'TAP THE FIELD TO START' : 'SPACE TO START', '#ffffff', '#1b2a3a', last); return; }   // (a Career drill / rep: the defense is his team's, SPACE starts it)
+  if (pracLive() || (pcr && PCR_TUT.live && twoP.flipped)) return;   // (a drill or a rep has no drive banner: a wait there says CLICK TO START, pcrStartText)
   showBanner(twoP.ai ? (twoP.flipped ? `${teamName('RED')} DEFENSE`.toUpperCase() : `${teamName('BLUE')} BALL`.toUpperCase()) : `PLAYER ${twoP.flipped ? 2 : 1}'S BALL`, '#ffffff', '#1b2a3a', last);
 }
 function startHalfKick(recv) {
-  if (recv === 'BLUE' && twoP && twoP.simO) { const k = kickoffPreface('RED'); simGame = true; startSim(k.yd, [game.quarter === 1 ? `${teamName('BLUE')} wins the toss and will receive.` : 'Second half.', ...k.lines], 'BLUE'); return; }
-  if (recv === 'BLUE') { showBanner(`${teamName('BLUE')} RECEIVES`.toUpperCase(), '#ffffff', '#1b2a3a', game.quarter >= 5 ? 'Overtime coin toss' : game.quarter === 1 ? 'Opening coin toss' : 'Second half'); startKickoff(); return; }
-  const intro = [game.quarter === 1 ? `${teamName('RED')} wins the toss and will receive.` : game.quarter >= 5 ? `OVERTIME. ${teamName('RED')} wins the toss and will receive.` : 'Second half.'];
-  showBanner(`${teamName('RED')} RECEIVES`.toUpperCase(), '#ffffff', '#1b2a3a', game.quarter >= 5 ? 'Overtime coin toss' : game.quarter === 1 ? 'Opening coin toss' : 'Second half');   // (announced whoever gets it)
+  if (recv === 'BLUE' && twoP && twoP.simO) { const k = kickoffPreface('RED'); simGame = true; startSim(k.yd, [game.quarter === 1 ? `${teamName('BLUE')} ${teamVerb(teamName('BLUE'), 'wins', 'win')} the toss and will receive.` : 'Second half.', ...k.lines], 'BLUE'); return; }
+  if (recv === 'BLUE') { showBanner(`${teamName('BLUE')} ${teamVerb(teamName('BLUE'), 'RECEIVES', 'RECEIVE')}`.toUpperCase(), '#ffffff', '#1b2a3a', game.quarter >= 5 ? 'Overtime coin toss' : game.quarter === 1 ? 'Opening coin toss' : 'Second half'); startKickoff(); return; }
+  const intro = [game.quarter === 1 ? `${teamName('RED')} ${teamVerb(teamName('RED'), 'wins', 'win')} the toss and will receive.` : game.quarter >= 5 ? `OVERTIME. ${teamName('RED')} ${teamVerb(teamName('RED'), 'wins', 'win')} the toss and will receive.` : 'Second half.'];
+  showBanner(`${teamName('RED')} ${teamVerb(teamName('RED'), 'RECEIVES', 'RECEIVE')}`.toUpperCase(), '#ffffff', '#1b2a3a', game.quarter >= 5 ? 'Overtime coin toss' : game.quarter === 1 ? 'Opening coin toss' : 'Second half');   // (announced whoever gets it)
   if (kickLive()) return startMyKickoff(intro);   // (you kick it: power, aim, the kick)
   const k = kickoffPreface('BLUE');
   startSim(k.yd, [...intro, ...k.lines]);

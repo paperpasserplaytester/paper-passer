@@ -134,6 +134,7 @@ function captureFrame() {
     impacts: impacts.length ? impacts.map(q => ({ ...q })) : TAPE_NONE,
     runner: ps.indexOf(runner),
     pylons: tapePylons(T),
+    looks: ps.map(p => p.lk && animNow() - p.lkAt < 100 ? p.lk : null),   // (a man nobody painted lately starts fresh)
   };
   if (list) f.players = list; else { f[TAPE_K] = keys; f[TAPE_N] = nm; f[TAPE_X] = ex; }
   return f;
@@ -141,6 +142,7 @@ function captureFrame() {
 function applyFrame(f) {
   const ps = allPlayers();
   for (let i = 0; i < ps.length; i++) if (f.players[i]) tapeApply(ps[i], f.players[i]);
+  ps.forEach((p, i) => { p.lkTape = f.looks && f.looks[i]; });
   Object.assign(ball, f.ball);
   [camX, camY, zoom] = f.cam; passPull = 1;
   if (rec) rec.sbNow = f.sb || null;
@@ -193,7 +195,7 @@ function endReplay() {
   [camX, camY, zoom] = cam;
   if (live && live.pre && live.cam) {   // (before a snap / kick the live shot comes back exactly, eased from the replay's view: never a cut, never the replay's zoom left behind)
     const c = live.cam;
-    if (Math.hypot(c[0] - camX, c[1] - camY) > CAM2.fadeFar) { passPull = c[3]; Object.assign(camS, c[4]); camFadeStart(); }   // (too far to ease: fade from the replay's view and cut ON the live shot)
+    if (Math.hypot(c[0] - camX, c[1] - camY) > CAM2.fadeFar) { camFadeStart(); [camX, camY, zoom, passPull] = c; Object.assign(camS, c[4]); }   // (too far to ease: cut ON the live shot, the replay's picture fading away over it)
     else { CAM_BACK.on = true; CAM_BACK.t = 0; CAM_BACK.fx = camX; CAM_BACK.fy = camY; CAM_BACK.fz = zoom;
     camX = CAM_BACK.x = c[0]; camY = CAM_BACK.y = c[1]; zoom = CAM_BACK.z = c[2]; passPull = c[3]; Object.assign(camS, c[4]);
     camBackPost(0); }
@@ -248,7 +250,7 @@ function turnMove(r, tx, ty, step, dt) {
 const REWIND_MIN = 0.715, REWIND_MAX = 1.43, REWIND_SPEED = 6.15;   // (30% slower)   // the rewind into a replay: the play runs backward REWIND_SPEED x real time (never under / over this many seconds)
 const REPLAY_INTRO = 1.17, REPLAY_INTRO_MAX = 2.34;  // s the camera takes to ease out from the live shot to where the replay starts (longer for a long pan)
 const REPLAY_LOOP_PAN = 0.7;   // s the replay camera takes to glide back to the start when it loops
-const REPLAY_FAST = 2;   // A / D during a replay: fast forward / rewind at this x the arrow keys' speed
+const REPLAY_FAST = 2;   // A / D during a replay: rewind / fast forward at this x REPLAY_SCRUB
 const REPLAY_SCRUB = 1.5;  // replay scrub speed with the arrow keys (x real time)
 const replayPan = { x: 0, y: 0 };   // left-mouse drag during a replay pans the camera by this much
 const REPLAY_EDGE = 10 * YD;        // the replay camera's centre can't go further than this past the stadium's edge
@@ -313,7 +315,7 @@ function startReplay() {
   perfNote('startReplay');   // (FRAME TIMES spike tag)
   if (rec && !rec.hl && !rec.replaying && rec.hsClip) rec.hsClip.shows = Math.max(rec.hsClip.shows || 0, 1);   // (this play's instant replay = one showing for the halftime reel)
   if (rec.replaying) return;   // (never a second start on a running replay: it would save the tape's teams as the live ones)
-  rec.replaying = true; rec.played = true;
+  rec.replaying = true; rec.played = true; rec.stale = { KeyA: !!keys.KeyA, KeyD: !!keys.KeyD };
   wxTapeOn(rec.kits);
   if (rec.kits) {
     if (!rec.kits.live) rec.kits.live = { you: MATCH.you, opp: MATCH.opp, youKit: MATCH.youKit, oppKit: MATCH.oppKit, home: MATCH.home };
@@ -361,7 +363,7 @@ function stepReplay(dt, scrub = 0) {
     rec.loopPan = null;
     if (u >= 1) { rec.rewind = null; rec.rt = 0; rec.idx = 0; }
   } else if (scrub) {
-    // arrow keys: scrub through the play (held = moves at REPLAY_SCRUB x speed), stopping at either end
+    // A / D or a swipe: scrub through the play (held = moves at REPLAY_SCRUB x speed), stopping at either end
     rec.rt = Math.max(fr[0].t, Math.min(fr[fr.length - 1].t, rec.rt + dt * scrub * REPLAY_SCRUB * (slow ? 0.3 : 1)));
     rec.loopPan = null;
   } else if (pclipOn() && !hl) {
@@ -389,13 +391,13 @@ function stepReplay(dt, scrub = 0) {
       const far = Math.hypot(nx.ball.x - fr[rec.idx].ball.x, nx.ball.y - fr[rec.idx].ball.y) > HLREEL.panYd * YD;
       rec.rt = nx.t; rec.ang = ((rec.ang || 0) + 1) % HLREEL.angles.length;
       if (far) { rec.hsCam = null; hl.fx = { t0: performance.now(), snap: reelSnap() }; }
-      else hl.fx = { t0: performance.now(), a: HLREEL.smooth.dip, soft: true, snap: reelSnap() };   // (near: the camera glides over under a light dip, so the players' jump in time isn't a hard pop)
+      else hl.fx = { t0: performance.now(), soft: true, snap: reelSnap() };   // (near: the camera glides over under a short cross-fade, so the players' jump in time isn't a hard pop)
     }
     else if (!hl.again && !rec.paused && hl.skipI !== hl.i) {   // cut ahead through a long run: once a clip, from its first moment to just before the next
       const c = hl.list[hl.i], K = HLREEL.jump, ap = c && c.apex;
       if (ap && ap.length) {
         let first = Infinity; for (const e of ap) if (e.t < first) first = e.t;
-        if (rec.rt > first + K.after) {
+        if (rec.rt > first + K.after && !(c.folOn && rec.rt < c.fol.t1)) {   // (a follow shot is never cut before its catch / pick / tip)
           let next = c.td ? fr[fr.length - 1].t - HLREEL.finMin * 0.5 : Infinity; for (const e of ap) if (e.t > rec.rt && e.t < next) next = e.t;
           hl.skipI = hl.i;
           if (next < Infinity && next - rec.rt > K.lead + K.gap) { rec.rt = next - K.lead; while (fr[rec.idx + 1] && fr[rec.idx + 1].t <= rec.rt) rec.idx++; rec.ang = ((rec.ang || 0) + 1) % HLREEL.angles.length; rec.hsCam = null; hl.fx = { t0: performance.now(), snap: reelSnap() }; }
@@ -684,6 +686,7 @@ function hlPlay(i, dir = 1) {
   startReplay();
   rec.intro = rec.rewind = rec.loopPan = null; rec.hsCam = null; rec.rt = hl.mode === 'half' ? c.frames[0].t : 0; rec.idx = 0; rec.paused = false; pressAt = 0; hl.ended = false;   // (a halftime clip is a slice of a play: it starts at its own first frame)
   if (hl.mode === 'half' && !hl.bg) c.shows = (c.shows || 0) + 1;
+  if (hl.mode === 'half' && !c.folOn && c.a0 != null) { rec.rt = c.a0; while (c.frames[rec.idx + 1] && c.frames[rec.idx + 1].t <= rec.rt) rec.idx++; }   // (tape kept from the snap for a follow that sits this one out: it opens on the normal cut)
   hl.aw = hl.mode === 'half' && hl.again ? hsAgainWins(c) : null; hl.awi = 0;   // (the second run = only the windows round its moments)
   if (hl.aw) { rec.rt = hl.aw[0].a; rec.idx = 0; while (c.frames[rec.idx + 1] && c.frames[rec.idx + 1].t <= rec.rt) rec.idx++; }
   stepReplay(0);
@@ -800,9 +803,9 @@ function hsPops(t0, t1, fr) {
 // the cross-fade between reel clips: the last picture of the play that just ended (a copy of the screen, one canvas reused) is
 // drawn over the next play and fades away (HLREEL.cross s). No fade to black any more.
 let REEL_SNAP = null;
-function reelSnap() {
+const reelSnap = () => !!hl && !hl.bg && screenSnap();
+function screenSnap() {   // the screen as it is now, copied onto REEL_SNAP (the camera's far-shot cross-fade takes it too)
   try {
-    if (!hl || hl.bg) return false;
     const c = REEL_SNAP || (REEL_SNAP = document.createElement('canvas'));
     const k = TOUCH && gfxMode() === 'AUTO' ? 0.5 : 1, w = Math.ceil(canvas.width * k), h = Math.ceil(canvas.height * k);   // (half size on a phone: it is only ever a fading cross-fade)
     if (c.width !== w || c.height !== h) { c.width = w; c.height = h; }
@@ -815,17 +818,12 @@ function reelSnapFree() { if (REEL_SNAP) { REEL_SNAP.width = REEL_SNAP.height = 
 function drawReelFx() {   // the short cross-fade a new clip (or a far-away part of the same play) comes in under
   if (!hl) return;
   if (hl.bg) { hl.fx = null; return; }   // (the end-of-game reel behind the result screen: straight cuts, no fades)
-  const M = HLREEL.smooth, f = hl.fx; let al = 0;
-  if (f && f.snap && REEL_SNAP) {
-    const k = (performance.now() - f.t0) / ((f.soft ? HLREEL.crossNear : HLREEL.cross) * 1000);
-    if (k >= 1) hl.fx = null;
-    else { ctx.save(); ctx.setTransform(1, 0, 0, 1, 0, 0); ctx.globalAlpha = 1 - smooth01(k);
-      const R = REEL_SNAP._ann; if (R) { ctx.beginPath(); ctx.rect(0, 0, canvas.width, canvas.height); ctx.rect(R[0], R[1], R[2], R[3]); ctx.clip('evenodd'); }   // (the old bubble is never baked into the fade)
-      ctx.drawImage(REEL_SNAP, 0, 0, canvas.width, canvas.height); ctx.restore(); }
-    return;
-  }
-  if (f) { const k = (performance.now() - f.t0) / ((f.soft ? M.dipIn : HLREEL.fade) * 1000); if (k >= 1) hl.fx = null; else al = (f.a || 0.9) * (1 - smooth01(k)); }
-  if (al > 0.004) { ctx.save(); ctx.fillStyle = `rgba(8,12,9,${al})`; ctx.fillRect(-PAD, 0, W + 2 * PAD, H); ctx.restore(); }
+  const f = hl.fx; if (!f) return;
+  const k = (performance.now() - f.t0) / ((f.soft ? HLREEL.crossNear : HLREEL.cross) * 1000);
+  if (k >= 1 || !f.snap || !REEL_SNAP) { hl.fx = null; return; }
+  ctx.save(); ctx.setTransform(1, 0, 0, 1, 0, 0); ctx.globalAlpha = 1 - smooth01(k);
+  const R = REEL_SNAP._ann; if (R) { ctx.beginPath(); ctx.rect(0, 0, canvas.width, canvas.height); ctx.rect(R[0], R[1], R[2], R[3]); ctx.clip('evenodd'); }   // (the old bubble is never baked into the fade)
+  ctx.drawImage(REEL_SNAP, 0, 0, canvas.width, canvas.height); ctx.restore();
 }
 // the end of the game: the whole game's best plays (HTS.game, kept while it was played) run behind the result screen, the same reel as halftime, looping
 function hsEndReel() { choreFlush('hsEndReel');
@@ -882,13 +880,12 @@ const HLREEL = {
   air: { min: 0.9, pre: 0.5, post: 0.9, zoom: 0.84, w: 18 },    // a completed pass in the air min s or longer is shown from pre s before the throw to post s after the catch (the shot widens by zoom while it flies); w = its score
   smooth: { pan: 8, panCap: 70 * YD, zoom: 5.5, zoomCap: 3,   // (a tighter follow, was pan 6 / 60 yd, zoom 4.5 / 2.5)   // the director's springs: how fast the pan / the zoom settle (1/s; higher = tighter, lower = floatier) and their top speeds (px/s; zoom in e-folds a second)
             lead: 3, focus: 3.5, near: 2,                        // eases (1/s): the runner's lead turning on / with a cut, the hold on a blocker, the push-in when defenders close
-            kickIn: 0.07, kickOut: 6,                            // a hit's zoom kick swells over kickIn s, then dies away at kickOut /s
-            fadeOut: 0.2, dip: 0.5, dipIn: 0.22 },               // s the picture darkens into a cut / a clip's end; how dark a near (panned) cut dips, and s it takes to come back
+            kickIn: 0.07, kickOut: 6 },                            // a hit's zoom kick swells over kickIn s, then dies away at kickOut /s
   cross: 0.4, crossNear: 0.3,                                  // s the last play's picture takes to fade away over the next one (a new clip / a far cut; a near cut inside one play)
-  fade: 0.3, panYd: 10, angles: [1.12, 1.28, 1.02, 1.2],   // (closer, four angles)
+  panYd: 10, angles: [1.12, 1.28, 1.02, 1.2],   // (closer, four angles)
   jump: { after: 0.8, gap: 2.5, lead: 1.6 },
   ring: { pre: 0.25, draw: 0.35, pop: 0.25, hold: 1.4, fade: 0.3, r: 0.9, font: 0.5 },   // the main man's pencil ring: from pre s before his moment, drawn on over `draw` s, the name tag pops over `pop` s, gone by hold s after (fading over `fade`); r = ring radius / font = tag text, in yd   // a long stretch with nothing in it: from `after` s past a clip's first moment, when the next one (the touchdown) is more than lead + gap s off, the reel cuts ahead to `lead` s before it (the far-cut fade; the tape is untouched)
-              // s of fade a new clip comes in under; parts of one play closer than panYd are joined by a camera pan, further by that fade; zoom of each part in turn (a new angle)
+              // parts of one play closer than panYd are joined by a camera pan, further by that fade; zoom of each part in turn (a new angle)
   pop: { td: [1, 1], pick: [0.95, 1], fumble: [0.9, 1], iconic: [0.8, 0, 1], spectacular: [0.85], moss: [0.8], tipcatch: [0.7], hit: [0.7, 0, 1], pbu: [0.7], move: [0.45, 0, 1], broken: [0.45], block: [0.4], celeb: [0.8, 1], def: [0.5] },   // the crowd at each moment: [level, two clips layered, the ooh first]
   bgPaper: 0.5,                                                 // how much of the result screen's paper covers the reel behind it (0 = none, 1 = hidden)
   bgEvery: 2, bgK: 0.5,                                         // the reel behind the result screen is drawn every bgEvery-th frame into a canvas bgK x the size (the paper over it hides the softness)
@@ -1026,8 +1023,8 @@ function hsPick(pool, budget, maxClips) { choreFlush('hsPick');
   }
   byScore.filter(c => best.has(c)).forEach((c, i) => { c.top = i === 0; c.slow = i < 3; });
   const out = pool.filter(c => best.has(c));
-  let last = false;   // (the follow shot: a share of the clips that earn it, never two in a row; rolled on the clip's own title, so the reel is the same every time and the game's random numbers are untouched)
-  for (const c of out) { let h = 0; const t = String(c.title) + c.score; for (let k = 0; k < t.length; k++) h = (h * 31 + t.charCodeAt(k)) >>> 0; c.folOn = !!c.fol && !last && (h % 1000) / 1000 < R.follow.share; last = c.folOn; }
+  let last = false;   // (the follow shot: hsFollowOf picked the clips that earn it; here never two in a row)
+  for (const c of out) { c.folOn = !!c.fol && !last; last = c.folOn; }
   return out;
 }
 function hsTape(r, m) {
@@ -1039,15 +1036,18 @@ function hsTape(r, m) {
   const cast = J.cast, frames = J.out;
   for (let i = 1; i < frames.length; i++) if (frames[i].t - frames[i - 1].t > 0.25) frames[i].cut = true;   // (a gap between two windows: stepReplay jumps it)
   const t0 = frames.length ? frames[0].t : 0;
-  const fol = hsFollowOf(r.cast, frames, m);
-  return { fol, secs: len(wins), apex: (m.apex || []).filter(e => e.t >= t0 && wins.some(w => e.t >= w.a && e.t <= w.b)).map(e => ({ ...e })), frames, kits: r.kits, sl: r.sl, cast, shape: r.castShape, field: r.field, sb: r.sb && { ...r.sb, blue: game.blue, red: game.red }, td: m.type === 'td' || m.type === 'pickTd', mine: false };
+  const fol = S.fol, a0 = fol && frames.length ? S.a0 : null;
+  return { fol, a0, secs: len(wins), apex: (m.apex || []).filter(e => e.t >= t0 && wins.some(w => e.t >= w.a && e.t <= w.b)).map(e => ({ ...e })), frames, kits: r.kits, sl: r.sl, cast, shape: r.castShape, field: r.field, sb: r.sb && { ...r.sb, blue: game.blue, red: game.red }, td: m.type === 'td' || m.type === 'pickTd', mine: false };
 }
-// the follow shot's man (hsTape, once a clip): the receiver who caught it or the defender who picked it, when the tape shows tight coverage at the catch
-// or a man wide open when the ball left; null = the normal shot. { i (his index in the cast), t1 (the catch) }
+// the follow shot's man (hsTapeSel, once a clip): the receiver who caught it, the defender who picked it or the one who tipped / broke it up, when the tape
+// shows tight coverage at that moment or a man wide open when the ball left; a share of those (rolled on the clip's title, so the reel is the same every time
+// and the game's random numbers are untouched). null = the normal shot. { i (his index in the cast), t1 (the catch / pick / tip) }
 function hsFollowOf(cast, frames, m) {
-  const F = HLREEL.follow, ev = m.apex || [], pk = ev.find(e => e.k === 'pick');
-  const i = pk ? pk.i : m.ci, t1 = pk ? pk.t : m.ct;
+  const F = HLREEL.follow, ev = m.apex || [], pk = ev.find(e => e.k === 'pick'), tp = !pk && m.ct == null ? ev.find(e => e.k === 'pbu' && cast[e.i] && cast[e.i].team === 'def') : null, d = pk || tp;
+  const i = d ? d.i : m.ci, t1 = d ? d.t : m.ct;
   if (i == null || i < 0 || t1 == null || !cast[i] || !frames.length) return null;
+  let h = 0; const title = String(m.title); for (let k = 0; k < title.length; k++) h = (h * 31 + title.charCodeAt(k)) >>> 0;
+  if ((h % 1000) / 1000 >= F.share) return null;
   const at = t => { let f = frames[0]; for (let k = 0; k < frames.length && frames[k].t <= t; k++) f = frames[k]; return f; };
   const sep = f => { const ps = f.players, me = ps && ps[i]; if (!me) return Infinity; let d = Infinity; for (let j = 0; j < ps.length; j++) if (ps[j] && cast[j] && cast[j].team !== cast[i].team) d = Math.min(d, Math.hypot(ps[j].x - me.x, ps[j].y - me.y)); return d / YD; };
   const tight = sep(at(t1)) <= F.tight, open = !pk && m.tt != null && sep(at(m.tt)) >= F.open;
@@ -1071,11 +1071,13 @@ function hsTapeSel(r, m, cel) {   // (hsTape's cut: which frames, cheap; cel = t
   let a = Math.max(fr[0].t, Math.min(...raw.map(w => w.a)));
   if (stop - a > W.maxSecs) a = Math.min(stop - W.maxSecs, keyT - W.keyPre);
   a = Math.max(a, stop - W.maxHard, fr[0].t);
+  const a0 = a, fol = hsFollowOf(r.cast, fr, m);
+  if (fol) a = Math.max(stop - W.maxHard, fr[0].t);   // (a follow shot rides his man from the snap: the tape opens a moment before it)
   let wins = [{ a, b: stopC }];
   let sel = fr.filter(f => f.t >= a && f.t <= stopC);
   if (sel.length < 10) { sel = fr.filter(f => f.t <= stop).slice(-60); wins = sel.length ? [{ a: sel[0].t, b: sel[sel.length - 1].t }] : []; }
   sel = sel.filter((f, i) => i % W.skip === 0 || i === sel.length - 1).slice(-W.maxFrames);
-  return { sel, wins };
+  return { sel, wins, fol, a0 };
 }
 // a simulated play of the other team's drive (simAdvance): no frames, so only a stat card, scored the same way
 function hsSimPlay(l) {
@@ -1133,10 +1135,11 @@ function hsBuild() {
 }
 function hsAdvance() {
   if (!HT) return;
-  HT.i++; HT.t0 = performance.now();
+  if (HT.i >= 0 && !HT.skip) camFadeStart();   // (the canvas still holds the last picture: it fades away over whatever comes next)
+  HT.i++; HT.t0 = performance.now(); HT.flip = false;
   if (HT.skip || HT.i >= HT.segs.length) return hsEnd();
   const s = HT.segs[HT.i];
-  if (s.k === 'clips') hlOpen(s.list, 'half');
+  if (s.k === 'clips') { const snap = HT.i > 0 && CAM_FADE.on; hlOpen(s.list, 'half'); if (snap && hl) hl.fx = { t0: performance.now(), snap: true }; }
 }
 // the league reel's order: grouped by game (games in a week-seeded order, next week's opponent's game, else the best one, last), offense / defense taking turns inside a game,
 // never the same kind twice in a row where a swap can avoid it, the best clip last. The first clip of each game carries the lower-third (c.lt).
@@ -1174,12 +1177,13 @@ function lgLowerThird(c) {
   const b = c.ltB, a = Math.min(1, (LG_TAPE.ltS - (rec.rt - c.frames[0].t)) / 0.4);
   ctx.save(); ctx.globalAlpha = Math.max(0, a); ctx.drawImage(b, b._x, b._y, b._w, b._h); ctx.restore();
 }
-function hsEnd() { if (hl && hl.list) for (const c of hl.list) if (c) { if (c.ltB) { freeCanvas(c.ltB); c.ltB = null; } } if (PFS && !PFS.n) PFS = null; if (!exhibition) LG_TAPES.clear(); const a = HT && HT.after; if (HT && performance.now() - showEscAt < 600) paused = false; HT = null; HTS.clips = []; HTS.cards = []; if (a) a(); }   // (a franchise game's show lets the league clips go here: the tapes are the biggest thing the show holds; a Quick Play game's or the tape sandbox's leaves them for the franchise's game)
+function hsEnd() { if (HT && PFS && !PFS.n) camFadeStart(); if (hl && hl.list) for (const c of hl.list) if (c) { if (c.ltB) { freeCanvas(c.ltB); c.ltB = null; } } if (PFS && !PFS.n) PFS = null; if (!exhibition && HT && !HT.pre) LG_TAPES.clear(); const a = HT && HT.after; if (HT && performance.now() - showEscAt < 600) paused = false; HT = null; HTS.clips = []; HTS.cards = []; if (a) a(); }   // (a franchise game's show lets the league clips go here: the tapes are the biggest thing the show holds; a Quick Play game's or the tape sandbox's leaves them for the franchise's game)
 function hsNext() { if (!HT || HT.wait && !HT.skip) return; if (hl && hl.mode === 'half') hlClose(); else hsAdvance(); }
 let hsSkipNext = false;   // Esc on the halftime banner / card: the show is skipped before it starts
 let showEscAt = -1e9;  // when Esc last skipped a pregame / halftime show
 function hsSkip() { if (!HT) return; showEscAt = performance.now(); HT.skip = true; hsNext(); }
 function hsTick() { if (!HT || HT.wait || hl) return; const el = performance.now() - HT.t0, T0 = (HT.pre ? HALFTIME.preSecs : HALFTIME.cardSecs) * 1000;
+  if (!HT.flip && el >= HALFTIME.preSecs * 500 && HT.segs[HT.i] && HT.segs[HT.i].k === 'qb') { HT.flip = true; camFadeStart(); }   // (the QB card's second man: a camera jump)
   if (el <= T0) return;
   if (HT.pre && HT.i === HT.segs.length - 1 && el < T0 + PREGAME_FIELD.holdMax * 1000 && pgBusy()) return;   // (the last pregame card covers the loading; a skip still skips)
   hsAdvance(); }   // (the pregame cards move on by themselves after preSecs; a click anywhere skips one)
@@ -2022,7 +2026,7 @@ function pfCam(s, tau) {   // one scripted move a card (PFS.cam: centre + shot s
   C.x = FIELD / 2; C.y = MID; C.k = P.zWide;
   if (PFS.lite) return;   // (performance / SHORT: one held wide shot)
   if (k === 'hist') { C.x = -0.4 * ENDZONE + (FIELD / 2 + 0.4 * ENDZONE) * u; C.k = P.zWide * 0.95 + (P.zMid * 0.85 - P.zWide * 0.95) * u; }
-  else if (k === 'qb') { const h = tau < D / 2 ? 0 : 1, q = PFS.qb[h] || PFS.qb[1 - h]; if (q) { const v = pfSm((tau - h * D / 2) * P.panSpeed / (D * 0.3)); C.x = q.pcx - q.pd * 1.5 * YL + q.pd * 20 * YL * (1 - v); C.y = q.ay != null ? q.ay - 2 * YD : MID - 8 * YD; C.k = P.zClose; } }   // (on the drill's QB spot)
+  else if (k === 'qb') { const h = HT.flip ? 1 : 0, q = PFS.qb[h] || PFS.qb[1 - h]; if (q) { const v = pfSm((tau - h * D / 2) * P.panSpeed / (D * 0.3)); C.x = q.pcx - q.pd * 1.5 * YL + q.pd * 20 * YL * (1 - v); C.y = q.ay != null ? q.ay - 2 * YD : MID - 8 * YD; C.k = P.zClose; } }   // (on the drill's QB spot)
   else if (k === 'def') { const d = PFS.db[0] || PFS.db[1]; if (d) { C.x = d.psx + d.pd * (-4 + 14 * u) * YL; C.y = d.psy + 2 * YD; C.k = P.zClose * 1.05; } }
   else if (k === 'match' && PFS.mo) { C.x = FIELD / 2; C.y = MID - 5 * YD; C.k = P.zClose * (0.95 + 0.12 * u); }
   else if (k === 'path') { C.x = FIELD / 2 + 8 * YL * Math.sin(tau * 0.25); C.k = P.zWide * 1.05; }
@@ -2076,7 +2080,7 @@ function pfFrame(s) {
   try { pfStep(dt); pfCam(s, tau); } catch (e) { if (!PFS.err) { PFS.err = e; console.warn('pregame field', e); } }
   PFS.fin = HT.pre && HT.i === HT.segs.length - 1 ? pfSm((tau - (HALFTIME.preSecs - PREGAME_FIELD.endBlend)) / PREGAME_FIELD.endBlend) : 0;
   { const ok = warmWorld(); if (PFS.wIn == null) PFS.wIn = ok ? -1e9 : 0; if (ok && !PFS.wIn) PFS.wIn = now;   // (no world until the stands and the field cache exist: the backdrop, then a fade)
-    if (ok) pfWorld(); pfBackdropDraw(ok ? 1 - pfSm((now - PFS.wIn) / 1000 / PREGAME_FIELD.worldIn) : 1); }
+    if (ok) pfWorld(); camFadeDraw(); pfBackdropDraw(ok ? 1 - pfSm((now - PFS.wIn) / 1000 / PREGAME_FIELD.worldIn) : 1); }
   ctx.save();
   try { pfCard(s, tau); } catch (e) { if (!PFS.err) { PFS.err = e; console.warn('pregame card', e); } } finally { ctx.restore(); }
 }
@@ -2933,7 +2937,7 @@ const pcrQuiet = () => typeof pcrHush === 'function' && pcrHush();   // (17 load
 const crowdOff = () => (typeof indoorOn === 'function' && indoorOn()) || pcrQuiet();   // ONE gate: no crowd at all in practice (the gym: practice, camps, the tutorial; a Career rep or drill). Every crowd sound checks it
 const annLive = () => SETTINGS.announcers !== false && !tut && !CO && !(ONL.on && ONL.guest) && !pcrQuiet();
 const annGate = () => annLive() && !(rec && (rec.replaying || rec.hl)) && !LG_SAND && !pracLive() && !stSimming && !xfSimming && state !== 'sim';
-const annFill = (t, v) => t.replace(ANN_NEED_RX, '').replace(/\{(\w+)\}/g, (m, k, at) => v && v[k] != null ? (at === 0 && typeof v[k] === 'string' ? v[k].charAt(0).toUpperCase() + v[k].slice(1) : v[k]) : m);   // (a name slot opening the line: 'number 24' -> 'Number 24')
+const annFill = (t, v) => postFill(t.replace(ANN_NEED_RX, ''), v || {}).replace(/ {2,}/g, ' ').trim();   // (the Post's grammar: 'number 24' -> 'Number 24', 1 yard, an 11-7 win)
 // precomputed at load: the tokens each line needs (ANN_TK[key.who][i], null = none) and ANN_MORE (00: 'line|line' strings) merged in; recents = a Set of 'key.who#i' in hearing order
 for (const k in (typeof ANN_PAIRS !== 'undefined' ? ANN_PAIRS : {})) ANN_LINES[k] = { A: ANN_PAIRS[k].map(r => r[0]), B: ANN_PAIRS[k].map(r => r[1]) };   // (A[i] / B[i] = one pair)
 for (const k in (typeof ANN_ANSWER !== 'undefined' ? ANN_ANSWER : {})) if (ANN_ANSWER[k].B) { const L = ANN_LINES[k] || (ANN_LINES[k] = {}); L.B = (L.B || []).concat(ANN_ANSWER[k].B); }   // (B answering A)

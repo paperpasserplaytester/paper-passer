@@ -5,7 +5,8 @@ const postYear = yr => NFL_START + yr - 1;   // (the Post always prints the real
 // postRng(salt) = seeded by season + week, so the same save always prints the same paper. Hooks that feed it: postWire (signings, cuts, draft, HOF, retirements), vacate -> postAlumni.
 // Screen 'post' (drawPost / postClick): FRONT / SPORTS / WIRE / CLASSIFIEDS, then ARCHIVE and SCRAPBOOK, with a page-turn between sections. postBlurb = the line on the matchup screen.
 // Story arcs (ARCS) advance in postArcs; midweek events (EVENTS) come up on the home screen (postEventShow from homeNews). Arcs never touch ratings or gameplay.
-const pTeam = k => shortName(k).replace(/\S+/g, w => w.length <= 2 ? w : w.charAt(0) + w.slice(1).toLowerCase());   // (city names are stored in capitals)
+const titleName = s => s.replace(/\S+/g, w => w.length <= 2 ? w : w.charAt(0) + w.slice(1).toLowerCase());   // (team names are stored in capitals)
+const pTeam = k => titleName(NFL[k].nick);   // the Post calls a team by its nickname: plural, so "the Bears are" always reads right
 const postOn = () => !!season && !exhibition && !tut && SETTINGS.post !== false && !(typeof ONL !== 'undefined' && ONL.on);
 const POST_REAL = new Set(Object.values(ROSTER).flat().map(p => p.name));   // the real roster names: crime / scandal arcs (ARCS safe) only ever use invented players
 const PP = { paper: '#f2edda', ink: '#1d1a15', dim: '#5f5844', red: '#a8281f', soft: '#ddd5ba' };
@@ -50,7 +51,15 @@ function rWeighted(r, items, wf) {
   for (let i = 0; i < items.length; i++) { x -= ws[i]; if (x <= 0) return items[i]; }
   return items[items.length - 1];
 }
-const postFill = (t, s) => String(t).replace(/\{(\w+)\}/g, (m, k) => s[k] != null ? s[k] : m);
+// fills a template and reads right with whatever goes in: a capital at the start of a sentence, {x}'s, a / an {x}, "1 week" not "1 weeks"
+const postFill = (t, s) => String(t).replace(/(\b[Aa] )?\{(\w+)\}('s\b)?( (?:Weeks|weeks|wks|games|seasons|years|yards|turnovers|wins|losses|flags|points|picks|tackles|catches)\b)?/g, (m, art, k, own, unit, at, all) => {
+  if (s[k] == null) return m;
+  let v = String(s[k]);
+  if (own) v = poss(v);
+  if (art) v = art[0] + aAn(v).slice(1);
+  else if (!at || /(?<!\bvs|\bNo)[.!?]["”]? $/.test(all.slice(0, at))) v = capFirst(v);
+  return unit ? v + (+s[k] === 1 ? unit.replace(/(s)es$|(ch)es$|s$/, '$1$2') : unit) : v;
+});
 function gram(kind, part, slots, r) {   // a headline / body from NEWS[kind]; variants used recently are less likely (POST.repeat)
   const arr = (NEWS[kind] || {})[part]; if (!arr) return '';
   const P = postS(), idx = arr.map((_, i) => i);
@@ -74,9 +83,9 @@ function poDetail(me, round) {   // your top performers of the playoff game just
   for (const s of ROSTER[me] || []) { const e = PST[s.name], g = e && e.games && e.games[e.games.length - 1]; if (g && g.wk === 'PO' && g.rd === round) rows.push({ s, g }); }
   const top = f => rows.map(x => ({ x, v: f(x.g) })).filter(o => o.v > 0).sort((a, b) => b.v - a.v)[0];
   const parts = [], q = top(g => g.py || 0), rb = top(g => g.cy || 0), wr = top(g => g.ry || 0), d = top(g => (g.sk || 0) * 30 + (g.ic || 0) * 60);
-  if (q) parts.push(`${q.x.s.name} threw for ${q.x.g.py} yards${q.x.g.pt ? ` and ${q.x.g.pt} touchdown${q.x.g.pt > 1 ? 's' : ''}` : ''}`);
-  if (rb) parts.push(`${rb.x.s.name} ran for ${rb.x.g.cy} yards${rb.x.g.ct ? ` and ${rb.x.g.ct} score${rb.x.g.ct > 1 ? 's' : ''}` : ''}`);
-  if (wr) parts.push(`${wr.x.s.name} caught passes for ${wr.x.g.ry} yards${wr.x.g.rt ? ` and ${wr.x.g.rt} touchdown${wr.x.g.rt > 1 ? 's' : ''}` : ''}`);
+  if (q) parts.push(`${q.x.s.name} threw for ${plural(q.x.g.py, 'yard')}${q.x.g.pt ? ` and ${q.x.g.pt} touchdown${q.x.g.pt > 1 ? 's' : ''}` : ''}`);
+  if (rb) parts.push(`${rb.x.s.name} ran for ${plural(rb.x.g.cy, 'yard')}${rb.x.g.ct ? ` and ${rb.x.g.ct} score${rb.x.g.ct > 1 ? 's' : ''}` : ''}`);
+  if (wr) parts.push(`${wr.x.s.name} caught passes for ${plural(wr.x.g.ry, 'yard')}${wr.x.g.rt ? ` and ${wr.x.g.rt} touchdown${wr.x.g.rt > 1 ? 's' : ''}` : ''}`);
   if (d) parts.push(`${d.x.s.name} led the defense${d.x.g.sk ? ` with ${d.x.g.sk} sack${d.x.g.sk > 1 ? 's' : ''}` : ''}${d.x.g.ic ? `${d.x.g.sk ? ' and' : ' with'} ${d.x.g.ic} interception${d.x.g.ic > 1 ? 's' : ''}` : ''}`);
   const n = round >= 2 ? 4 : 1, out = parts.slice(0, n);
   return out.length ? out.join('. ') + '.' : '';
@@ -121,7 +130,7 @@ function postLeft(wk) {
     return n <= 0 ? 'with the regular season in the books' : n === 1 ? 'with one game left in the regular season' : `with ${n} games left in the regular season`;
   } catch (e) { return 'and the season rolls on'; }
 }
-const coachName = () => [career.first, career.last].filter(Boolean).join(' ') || 'The new head coach';
+const coachName = () => [career.first, career.last].filter(Boolean).join(' ') || 'the new head coach';
 // ---- stories ----
 const mkStory = (k, t, b, s, big, extra) => ({ k, t, b, s: s || null, big: !!big, ...extra });
 const withLogo = (st, team) => { st.lg = team; return st; };
@@ -152,7 +161,7 @@ const ROLE_POST = { bigLine: { py: 250, cy: 100, ry: 100, sk: 2, ic: 1 }, aiChan
 function postRoleStories(wk, r) {
   const out = [], me = season.team, yr = LEAGUE.year, P = postS(), B = ROLE_POST.bigLine;
   const bigGame = p => pstGames(p.name).find(x => x.yr === yr && x.wk === wk && !x.gp && Object.keys(B).some(k => (x[k] || 0) >= B[k]));
-  const lineTxt = g => [g.py && `${g.py} passing yards`, g.cy && `${g.cy} rushing yards`, g.ry && `${g.ry} receiving yards`, g.sk && `${g.sk} sack${g.sk > 1 ? 's' : ''}`, g.ic && `${g.ic} interception${g.ic > 1 ? 's' : ''}`].filter(Boolean).slice(0, 2).join(' and ');
+  const lineTxt = g => [g.py && plural(g.py, 'passing yard'), g.cy && plural(g.cy, 'rushing yard'), g.ry && plural(g.ry, 'receiving yard'), g.sk && plural(g.sk, 'sack'), g.ic && plural(g.ic, 'interception')].filter(Boolean).slice(0, 2).join(' and ');
   const st = startersOf(me);
   for (const p of ROSTER[me] || []) {
     if (st.has(p) || p.group === 'K' || P.seen[`bk:${p.name}:${yr}:${wk}`]) continue;
@@ -418,18 +427,18 @@ function postFx(list, E, r, out) {   // the effects of a choice; returns true if
   const cl = v => Math.max(0, Math.min(100, Math.round(v))), cl1 = v => Math.max(0, Math.min(1, v));
   const star = E.star && findPlayer(E.star), oth = E.o && findPlayer(E.o), say = t => { if (out) out.push(t); }, sg = v => (v >= 0 ? '+' : '') + v;
   for (const f of list) {
-    if (f[0] === 'mood' && f[1] === 'o') { if (oth && oth.team === season.team) { moraleShift(oth.p, f[2]); say(`${oth.p.name}'s mood ${f[2] >= 0 ? 'improved' : 'got worse'} (${sg(f[2])}).`); } continue; }   // (a saga's second man)
+    if (f[0] === 'mood' && f[1] === 'o') { if (oth && oth.team === season.team) { moraleShift(oth.p, f[2]); say(`${poss(oth.p.name)} mood ${f[2] >= 0 ? 'improved' : 'got worse'} (${sg(f[2])}).`); } continue; }   // (a saga's second man)
     if (f[0] === 'cond') { LEAGUE.condition = cl((LEAGUE.condition == null ? 100 : LEAGUE.condition) + f[1]); say(`Team condition ${f[1] >= 0 ? 'went up' : 'took a hit'} (${sg(f[1])}).`); continue; }
     if (f[0] === 'xp') { if (xpcOn()) { const n = xpBankAdd(f[1] / (XPC.rate || 1)); if (n > 0) say(`${Math.round(n)} XP went into the bank.`); } continue; }
     if (f[0] === 'promise') { postS().promise = { sz: f[1], yr: LEAGUE.year, wk: season.week, w: f[2] || '' }; say('The next game settles it.'); continue; }
     if (f[0] === 'talks') { if (star && star.team === season.team && contractsOn() && conPlOpen()) { postTalks = star.p; say("Talks move to the front office."); } continue; }
     if (f[0] === 'quote') { postS().quote = { t: f[1], by: coachName() }; continue; }
     if (f[0] === 'pcr') { pcrPressFx(f[1], E, say); continue; }   // (a Career answer's effects)
-    if (f[0] === 'coins') { LEAGUE.coins = Math.max(0, LEAGUE.coins + f[1]); say(`${f[1] < 0 ? 'It cost you' : 'You gained'} ${Math.abs(f[1])} credits.`); }
+    if (f[0] === 'coins') { LEAGUE.coins = Math.max(0, LEAGUE.coins + f[1]); say(`${f[1] < 0 ? 'It cost you' : 'You gained'} ${plural(Math.abs(f[1]), 'credit')}.`); }
     else if (f[0] === 'morale') { moraleShiftAll(f[1]); say(`Team morale ${f[1] >= 0 ? 'rose' : 'fell'} (${sg(f[1])}).`); }
     else if (f[0] === 'fans') { LEAGUE.fans = cl1(LEAGUE.fans + f[1]); say(`The fans ${f[1] >= 0 ? 'liked it' : 'were not happy'} (${sg(Math.round(f[1] * 100))}%).`); }
     else if (f[0] === 'appr') { LEAGUE.approval = cl1(LEAGUE.approval + f[1]); if (f[1] > 0) menuSnd('approve'); say(`The owner's approval ${f[1] >= 0 ? 'went up' : 'dropped'} (${sg(Math.round(f[1] * 100))}%).`); }
-    else if (f[0] === 'mood') { if (star && star.team === season.team) { moraleShift(star.p, f[2]); say(`${star.p.name}'s mood ${f[2] >= 0 ? 'improved' : 'got worse'} (${sg(f[2])}).`); } }
+    else if (f[0] === 'mood') { if (star && star.team === season.team) { moraleShift(star.p, f[2]); say(`${poss(star.p.name)} mood ${f[2] >= 0 ? 'improved' : 'got worse'} (${sg(f[2])}).`); } }
     else if (f[0] === 'unit') { for (const s of ROSTER[season.team] || []) { if (s.group !== 'K' && OFF_GROUPS.includes(s.group) === (f[1] === 'off')) moraleShift(s, f[2]); } say(`The ${f[1] === 'off' ? 'offense' : 'defense'}'s mood ${f[2] >= 0 ? 'improved' : 'got worse'} (${sg(f[2])}).`); }
     else if (f[0] === 'roll') { good = r() < f[1] * postRollK; if (E.rolls) E.rolls.push(good); good = postFx(good ? f[2] : f[3], E, r, out) && good; }
     else if (f[0] === 'sign') { if (star && !star.team && LEAGUE.coins >= signCost(star.p) && faHasSpot(season.team, star.p)) { faSign(star.p); say(`${star.p.name} signed with you.`); } else { good = false; say(`${star ? star.p.name : 'He'} signed elsewhere: you could not fit the cap, roster spot or credits.`); } }
@@ -501,11 +510,11 @@ function postFormZ(p, gs) {
 }
 function postStatLine(p, gs) {   // his numbers over those games, in words (no parentheses: the Post's voice)
   const t = pstSum(gs), G = p.group;
-  if (G === 'QB') return `${t.pc} of ${t.pa}, ${t.py} yards, ${t.pt} TD and ${t.pi} picks`;
-  if (G === 'RB') return `${t.ca} carries for ${t.cy} yards and ${t.ct} TD`;
-  if (G === 'WR' || G === 'TE') return `${t.rc} catches for ${t.ry} yards and ${t.rt} TD`;
+  if (G === 'QB') return `${t.pc} of ${t.pa}, ${plural(t.py, 'yard')}, ${t.pt} TD and ${plural(t.pi, 'pick')}`;
+  if (G === 'RB') return `${plural(t.ca, 'carry', 'carries')} for ${plural(t.cy, 'yard')} and ${t.ct} TD`;
+  if (G === 'WR' || G === 'TE') return `${plural(t.rc, 'catch', 'catches')} for ${plural(t.ry, 'yard')} and ${t.rt} TD`;
   if (G === 'K') return `${t.fg} of ${t.fa} on field goals`;
-  return `${t.tk} tackles, ${t.sk} sacks and ${t.ic} picks`;
+  return `${plural(t.tk, 'tackle')}, ${plural(t.sk, 'sack')} and ${plural(t.ic, 'pick')}`;
 }
 const postTov = (p, gs) => { const t = pstSum(gs); return (p.group === 'QB' ? t.pi : 0) + (t.fl || 0); };
 function postDepth(k, p) {   // { starter, behind (next man at his spot), ahead (the weakest starter ahead of a backup) }
@@ -562,7 +571,7 @@ function postDecNote(text, next, kind) {
   const man = int ? qb : to ? (runner || playCatcher || qb) : kind === 'fg' || miss ? rb : runner || playCatcher;   // (who it was about: the passer on a pick, the man with the ball on a fumble, the kicker)
   const yd = Number.isFinite(next) ? Math.max(1, Math.round(((kind === 'td' ? FIELD : next) - los) / YL)) : 0, fgYd = Math.round((FIELD - los) / YL) + 17;
   const nm = man && man.src && man.src.name ? man.src.name : man && man.num != null ? 'number ' + man.num : 'the offense';
-  const what = int ? `${nm} threw an interception` : to ? `${nm} fumbled` : miss ? `${nm} missed a ${fgYd}-yard field goal` : kind === 'fg' ? `${nm} hit a ${fgYd}-yard field goal` : yd >= POST_STAT.decYd ? `${nm} scored from ${yd} yards out` : `${nm} punched it in`;
+  const what = int ? `${nm} threw an interception` : to ? `${nm} fumbled` : miss ? `${nm} missed ${aAn(`${fgYd}-yard field goal`)}` : kind === 'fg' ? `${nm} hit ${aAn(`${fgYd}-yard field goal`)}` : yd >= POST_STAT.decYd ? `${nm} scored from ${yd} yards out` : `${nm} punched it in`;
   const gain = add ? (offMine ? add : -add) : 0;
   const six = defSix ? (offMine ? 6 : -6) : 0;   // (a return's six is already on the board here: d0 = before it)
   (game.dec || (game.dec = [])).push({ q: game.quarter, secs: game.secs, to: to || defSix, miss, sc: !!add || defSix, mine: offMine, d0: myDiff + six, d1: myDiff + gain, what, nm, src: man && man.src ? man.src : null });
@@ -1070,7 +1079,7 @@ function postIssue(kind, g) {
   const T = seasonTable(), roll = []; const notable = [];
   for (const k of Object.keys(ROSTER)) if (NFL[k]) for (const p of ROSTER[k]) if (p.stars >= 4) notable.push([p, k]);
   for (let i = 0; i < 3 && notable.length; i++) { const [p, k] = rPick(r, notable), sl = snapSlots(snapOf(p, k), { team: pTeam(k) }); roll.push(postFill(rPick(r, RUMORS), sl)); }
-  const city = pTeam(me), car = pcrOn() && pcrMe(), pl = t => t.replace(/\{n\}/g, car.name).replace(/\{t\}/g, NFL[me] ? NFL[me].nick : me), L = car ? [pl(rPick(r, PCR_LETTERS)), pl(rPick(r, PCR_LETTERS))] : [rPick(r, LETTERS), rPick(r, LETTERS)];   // (a CAREER: the fans write about your player, not the coach)
+  const city = titleName(shortName(me)), car = pcrOn() && pcrMe(), pl = t => postFill(t, { n: car.name, t: NFL[me] ? pTeam(me) : me }), L = car ? [pl(rPick(r, PCR_LETTERS)), pl(rPick(r, PCR_LETTERS))] : [rPick(r, LETTERS), rPick(r, LETTERS)];   // (a CAREER: the fans write about your player, not the coach)
   if (P.fanLetter) { L[1] = P.fanLetter; P.fanLetter = null; }   // (the public's call about one man, from postStatStories)
   if (!car && LEAGUE.morale >= POST.moodHi) L[0] = rPick(r, LETTERS_MOOD.hi); else if (!car && LEAGUE.morale <= POST.moodLo) L[0] = rPick(r, LETTERS_MOOD.lo);
   const myStk = kind === 'wk' ? teamStreak(me, wk) : 0, lastG = kind === 'wk' ? gameOf(wk) : null;
@@ -1943,7 +1952,7 @@ function drawStartBtns() {
   menuBtn(MENU_HL_BTN, savedHighlights.length ? `GALLERY\n${savedHighlights.length} SAVED` : 'GALLERY', IN_GAME_PAPER.yellow, 22);   // (the saved highlights page: // --- gallery)
 }
 function titleStamp(cx, cy) { const k = START_TITLE.h / 160; qsStamp(cx, cy - 12 * k, 'PAPER PASSER', '#c0392b', -0.005, 1, Math.round(60 * k), { distress: 7 }); }   // (centre of the title sheet, inside its own tilt; scaled to the sheet's height)
-const MENU_HL_BTN = { x: W - 270, y: 620, w: 240, h: 70, mat: BM('card', 'btnFilm', 'go') }, BUILD_STAMP = '2026-12-15 GUEST-CUT-1';   // (a pass's arc numbers: zE / drag ride in the ball)   // (rb.qcI / qb.bpI = the pre-snap blitz call)   // (qb.ceX / ceY synced)   // (rush / block move looks: rlk / rlt / rld in snapshots)   // (defensive calls: new coverage names + dsgFake in snapshots)   // (side-view celebrations port)   // (an announcer line carries n = its name variant)   // (announcer lines travel by index, so new line tables need matching builds; the host decides the lobby's teams, step-clock stamps, key presses on both channels, each device's own camera, field presses as world spots)
+const MENU_HL_BTN = { x: W - 270, y: 620, w: 240, h: 70, mat: BM('card', 'btnFilm', 'go') }, BUILD_STAMP = '2026-12-15 LOOKS-2';   // (a pass's arc numbers: zE / drag ride in the ball)   // (rb.qcI / qb.bpI = the pre-snap blitz call)   // (qb.ceX / ceY synced)   // (rush / block move looks: rlk / rlt / rld in snapshots)   // (defensive calls: new coverage names + dsgFake in snapshots)   // (side-view celebrations port)   // (an announcer line carries n = its name variant)   // (announcer lines travel by index, so new line tables need matching builds; the host decides the lobby's teams, step-clock stamps, key presses on both channels, each device's own camera, field presses as world spots)
 let quickMenu = false;   // QUICK PLAY (START_BTNS.ex) drop down: EXHIBITION / 1V1 / ONLINE take the place of FRANCHISE / CAREER / TUTORIAL (same buttons, same size)
 function startClick(p) {
   if (quickMenu) {   // (the drop down takes the click; anywhere else just closes it)

@@ -195,7 +195,6 @@ function openResults() { if (cerGate()) return;   // (your Paper Bowl title / a 
   choreFlush('openResults');
   fadeSfx(SFX.endWhistle, SFX_FIX.retrig);   // (the final whistle's clip runs 4.45 s: it never plays on over the result screen)
   SC_SCROLL.off = 0; SC_SCROLL.drag = null;   // (the scoring list starts at the latest score)
-  koTipSeen = true; ftSeenSet('koTip'); try { localStorage.setItem(KO_TIP_KEY, '1'); } catch (e) {}   // (one game finished: the kickoff reticle tip is gone for good)
   gameDiscard(); simMode = 'none';   // (a finished game's SIM menu pick must not carry into the next game / tutorial)
   if (twoP && twoP.flipped) flipSides();   // (two players: the result is shown from Player 1's side)
   tallyScores();
@@ -1868,13 +1867,13 @@ function potgPick() {   // best single line from either team, scored with the we
   results.potgId = pstGame && pstGame.id; return results.potg = best;
 }
 function potgHeadline(p, g) {
-  if (g.pa) return g.pt >= 3 ? `${g.pt} touchdown passes` : `${g.py} yards through the air`;
-  if (g.ca >= 5 && g.cy >= 60) return `ran for ${g.cy} yards`;
-  if (g.tg) return `${g.rc} catches for ${g.ry} yards`;
-  if (g.ca) return `${g.cy} yards on the ground`;
-  if (g.sk) return `${g.sk} sack${g.sk > 1 ? 's' : ''} and ${g.tk} tackles`;
+  if (g.pa) return g.pt >= 3 ? `${g.pt} touchdown passes` : `${plural(g.py, 'yard')} through the air`;
+  if (g.ca >= 5 && g.cy >= 60) return `ran for ${plural(g.cy, 'yard')}`;
+  if (g.tg) return `${plural(g.rc, 'catch', 'catches')} for ${plural(g.ry, 'yard')}`;
+  if (g.ca) return `${plural(g.cy, 'yard')} on the ground`;
+  if (g.sk) return `${g.sk} sack${g.sk > 1 ? 's' : ''} and ${plural(g.tk, 'tackle')}`;
   if (g.ic) return `${g.ic} interception${g.ic > 1 ? 's' : ''}`;
-  return `${g.tk || 0} tackles, ${g.pd || 0} break-ups`;
+  return `${plural(g.tk || 0, 'tackle')}, ${plural(g.pd || 0, 'break-up')}`;
 }
 function drawPotg(x, y, w, h) {
   resPanel(x, y, w, h, [['PLAYER OF THE GAME', 24]]);
@@ -2965,10 +2964,12 @@ function homeYearClick(p) {
 // the home's top bar: your team in its main colour, then where the season stands (week / bye week / playoff round / offseason)
 function homeTitle(me, wk) {
   const gNow = gameOf(wk), poNow = typeof po !== 'undefined' && po && !po.over && po.round != null ? PO_ROUNDS[po.round] : null;
-  const wkTxt = season.offseason ? 'OFFSEASON' : wk > SEASON_WEEKS ? (poNow || 'PLAYOFFS') : `WEEK ${wk}${gNow ? '' : ' - BYE WEEK'}`;
+  const wkTxt = season.offseason ? 'OFFSEASON' : wk > SEASON_WEEKS ? (poNow || 'PLAYOFFS') : gNow ? `WEEK ${wk}` : 'BYE WEEK';
   { const teamTxt = `${teamFull(me)}`, sep = ' - ', main = kitColors(me, 'home')[0];   // "CITY TEAM - WEEK 9" (or playoff round / bye week / offseason) with the team in its main colour
     ctx.font = 'bold 34px monospace'; ctx.textAlign = 'left';
-    const w1 = ctx.measureText(teamTxt + sep).width, w2 = ctx.measureText(wkTxt).width, sc = Math.min(1, 760 / (w1 + w2)), x0 = 640 - (w1 + w2) * sc / 2;
+    const w1 = ctx.measureText(teamTxt + sep).width, w2 = ctx.measureText(wkTxt).width;
+    const left = UI_BTNS.reduce((m, b) => b.y < 66 && b.x < 640 ? Math.max(m, b.x + b.w + 14) : m, 0);   // (the title starts clear of the buttons drawn top left: the gear, the cart, the dev EDIT tag)
+    const sc = Math.min(1, 760 / (w1 + w2), (1000 - left) / (w1 + w2)), x0 = Math.max(left, 640 - (w1 + w2) * sc / 2);
     ctx.save(); ctx.translate(x0, 44); ctx.scale(sc, sc);
     ctx.fillStyle = main; ctx.strokeStyle = RES.line; ctx.lineWidth = 3; ctx.lineJoin = 'round'; ctx.strokeText(teamTxt, 0, 0); ctx.fillText(teamTxt, 0, 0);
     ctx.fillStyle = RES.line; ctx.fillText(sep + wkTxt, ctx.measureText(teamTxt).width, 0);
@@ -3534,7 +3535,7 @@ function aiCapTrade(me, k, p, dry) {   // (dry: only find the deal, return [team
   const [B, pk] = deals.sort((a, b) => b[2] - a[2])[0];
   if (dry) return [B, pk];
   tradeMove([out], k, B); tradeMove([pk], B, k);
-  if (p.stars >= 4 && (LEAGUE.tradeNews || (LEAGUE.tradeNews = [])).length < 8) LEAGUE.tradeNews.push(`${k} sends ${assetName(out)} to ${B} for the ${assetName(pk)} (cap room)`);
+  if (p.stars >= 4 && (LEAGUE.tradeNews || (LEAGUE.tradeNews = [])).length < 8) LEAGUE.tradeNews.push(`${k} sends ${assetPhrase(out)} to ${B} for ${assetPhrase(pk)} (cap room)`);
   return true;
 }
 const fmtM = n => `$${n.toFixed(1)}M`;

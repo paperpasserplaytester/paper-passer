@@ -478,7 +478,7 @@ const CARRY_FWD = Math.cos(JOYSTICK.lateral * Math.PI / 180);   // the least upf
 // when it meets him no more than short yd behind where he'll be, else 'back' within side yd of a sideline / 'turn'; cos under -back = coming back -> 'turn';
 // in between -> 'across'. A new look must hold hold s before he takes it; blend = s the drawing eases from the old look (catchLookT).
 // Within a look: a ball more than wide yards off his path -> arms out to that side; body = chance he cradles it into his chest (bodyBullet on bullets), else hands
-const CATCH_LOOK = { wide: 1.1, body: 0.3, bodyBullet: 0.55, run: 3, across: 0.55, back: 0.2, short: 0.6, side: 4, hold: 0.12, blend: 0.25 };
+const CATCH_LOOK = { overDrop: 70, behind: 0.6, wide: 1.1, body: 0.3, bodyBullet: 0.55, run: 3, across: 0.55, back: 0.2, short: 0.6, side: 4, hold: 0.12, turnHold: 0.3, keep: 0.25, keepDrop: 15, blend: 0.25 };
 // the ball's height at his body when it gets there (sprite units over his feet, catchBand): over head = 'high', over chest = 'chest', over knee = 'waist',
 // else 'low'; hyst = the margin a band keeps once he is in it
 const CATCH_BAND = { head: 38, chest: 24, knee: 11, hyst: 2 };
@@ -491,7 +491,7 @@ const TIP_ARMS = { time: 0.55, range: 3.5 * YD, raise: 6 };
 const LEG_SWING = 0.6;         // running: thigh swing (radians each way)
 const AFTER_JUMP = { window: 1.0, miss: 0.45 };   // a receiver who caught it leaping: for window s after landing, broken-tackle odds x miss
 // leg cycle: rate = rad/s per yd/s of speed (min / max rad/s); swing x speed / full (never under ampMin)
-const STRIDE = { rate: 2.4, max: 30, ampMin: 0.2, full: 9 * YD, smooth: 14, gsmooth: 25, teleport: 40 * YD, start: 1.5, freeRun: 3.5 };   // (gsmooth = how fast his measured ground speed settles (1/s), teleport = a frame jump above this speed is a reposition, not running, start = the speed (YD) at which a still man is flagged running, freeRun = the speed (YD) above which a man flagged as locked up is really running free)   // rate = leg cycle (rad) per yard of ground, ampMin/full = swing at a crawl / at this speed, smooth = swing easing (1/s)
+const STRIDE = { rate: 2.4, max: 30, ampMin: 0.2, full: 9 * YD, smooth: 14, gsmooth: 25, teleport: 40 * YD, start: 1.5, freeRun: 3.5, stop: 0.3, go: 0.7 };   // (stop / go = the ground speed (YD) under which a striding man stands, and over which a standing one strides again: a band, so a speed hovering at one line never flicks single strides in)   // (gsmooth = how fast his measured ground speed settles (1/s), teleport = a frame jump above this speed is a reposition, not running, start = the speed (YD) at which a still man is flagged running, freeRun = the speed (YD) above which a man flagged as locked up is really running free)   // rate = leg cycle (rad) per yard of ground, ampMin/full = swing at a crawl / at this speed, smooth = swing easing (1/s)
 // player movement looks in a play (LOOKS ONLY: never an odds, speed, timing or result; drawn in 07's gaitCalc). on false = today's frames exactly.
 // pad = pad level 0 tall .. 1 lowest (one eased number a man); sink / lean in sprite units / radians; view = the raised sideline camera's foreshortening
 const GAIT = { ease: 0.12, padRate: 1.5,   /* pad units a second a man in a block may change his pad level / block lean by, on top of the ease */ sink: 4, lean: 0.18, kneeLo: 0.15, kneeHi: 0.55, swingLo: 0.6,
@@ -643,7 +643,7 @@ const ANIM_FIX = { cutBack: 50, cutJump: 250,   // (the picture clock going back
   splitDeg: 50, splitLay: 45, splitKnee: 1.0,   // (the pose logger's POSE_SPLIT: a straight leg (knee < splitKnee rad) more than splitDeg (+ splitLay laid flat) off the torso's line)
   turnMax: 8,   // (rad/s a drawn body turns at most where its look eases between two poses: laying out in a dive, out of the lying pose in a get-up, a reel out of a dive; turnT)
   winRad: 1.3, winMs: 100, shrinkH: 0.6, shrinkLean: 0.6, guArea: 0.7,   // (the pose logger's body checks, afLogBody: rad in any winMs ms, shrunk upright, a get-up's area)
-  pose: { carry: 0.14, tvRate: 5, gaitRate: 6 }, floor: 0.6, armSq: 0.15, catchLock: 0.18,   // (armSq = narrowest share an arm's reach is squeezed to while a turn passes through the floor: plArm)
+  pose: { carry: 0.14, tvRate: 5, gaitRate: 6, stride: 0.15 }, floor: 0.6, armSq: 0.15, catchLock: 0.18,   // (armSq = narrowest share an arm's reach is squeezed to while a turn passes through the floor: plArm)
     // (catchLock = s before the ball reaches the receiver his drawn facing stops turning, held until the tuck)
     // (pose = a pose source turning on / off with no action change blends over carry s; tvRate / gaitRate = 1/s the drawn view and the gait's share ease; floor = narrowest share of his width a turn / twist is drawn at)
   log: false, popDeg: 40, homeYd: 1.2, carry: 0.1, handCarry: 0.08, layRad: 1.0, uprightRad: 0.7, turn: { feet: TURN_ANIM, air: TURN_ANIM * 2, hold: 0.22, go: 1.5, head: 0.1, catch: 0.45 },   /* head = s the head leads the shoulders and body through a turn (it looks the new way first); catch = s for a half turn just after a catch (the turn upfield eases in while he tucks it) */ rollW: 0.35,   // (rollW = narrowest width a tackle / fall roll is drawn at: rolls keep his side, never edge-on or mirrored)
@@ -833,7 +833,7 @@ const SIDEARM = { run: 3, moving: 0.4, still: 0.04 };   // bullets: chance of a 
 const THROW_HAND = { f: 12.5, y: -21, s: 3 };
 // the delivery: the release input decides the throw, the ball leaves base s later (x ABIL_FX.quickRelease with Quick Release, + heat s at full pressure).
 // carry = the share of his speed he keeps moving through it
-const THROW_DELIVER = { base: 0.26, heat: 0.04, carry: 0.8 };
+const THROW_DELIVER = { base: 0.22, heat: 0.04, carry: 0.8 };
 // a pass in the air: aimed to arrive chest high (sprite units),
 // drag = share of its ground speed lost by the end of a dragYd-yard throw (less on a shorter one; a duck x (1 + duckDrag)), duckShort = a full duck lands
 // this share short, duckT = and hangs this share longer; dead = share of its ground speed an incompletion carries on with; endMax = the furthest past the spot
@@ -845,6 +845,7 @@ const CROSS_BODY = 0.42;      // extra throw error (x distance) throwing back ac
 // bullet: 15% faster on short throws up to 35% on long ones, and flatter (easier to bat down)
 const bulletSpeed = dist => BALL_SPEED * (1.15 + 0.2 * Math.min(1, dist / (40 * YL))) * (abilOn(thrower(), 'tightSpiral') ? ABIL_FX.tightSpiral : 1);   // (Tight Spiral)
 // where a touched pass goes (04 popLoose): keep = share of its ground speed it holds, min / max = radians it angles off; bat.back = the share a lineman's bat sends back at the QB, scatter = the sideways spread across its line (x the caller's spread)
+const CATCH_RULE = { secure: 0.35 };   // s after the catch before he is a runner: knocked out sooner, the pass is incomplete, not a fumble
 const LOOSE_OFF = { tip: { keep: 0.6, min: 0.2, max: 0.6 }, knock: { keep: 0.15, min: 0.4, max: 1.2 }, drop: { keep: 0.12, min: 0, max: 0.35 }, bat: { back: 0.18 }, scatter: 0.35 };
 const CATCH_RADIUS = 1.5 * YD;
 const TUT_CATCH = { radius: 1.6, timing: 2.5 };   // the tutorial's catches: a bigger catch radius, and a jump timing window this many times wider
@@ -1115,8 +1116,8 @@ const RUN_PATIENCE = { hold: 0.5, drive: 0.5, level2: 0.4 };
 // escape = yd: a free tackler this close in front of him with no lane sideways (none within escape yd of the spot that far out to his side) lets him give ground
 // to slip him; bounce = the least upfield share bouncing an outside run (stretch / toss) whose edge is sealed (a free man outside him within edge yd); plug = yd beside his lane a free man closes it (he drops the lane and reads the holes);
 // look = yd down the lane he checks; edge = yd outside the last block an edge hole sits; roomK = how much a hole's room (yd to the nearest free man) beats a shorter way;
-// cone = least upfield share of the way to a hole he takes (a wider cutback than yours); latMax = s of sideways dancing behind the line before he goes downhill; downhill = his least upfield share then
-const RB_LOGIC = { backMax: 1.5, bounce: -0.35, escape: 2.5, plug: 1.2, look: 4, edge: 2.5, roomK: 0.6, cone: 0.25, latMax: 0.45, downhill: 0.6 };
+// cone = least upfield share of the way to a hole he takes (a wider cutback than yours); latMax = s of sideways dancing behind the line before he goes downhill; downhill = his least upfield share then; edgeKeep = yd (every carrier, yours too): already outside the last block with no free man this far up his line, he keeps going straight
+const RB_LOGIC = { edgeKeep: 3, backMax: 1.5, bounce: -0.35, escape: 2.5, plug: 1.2, look: 4, edge: 2.5, roomK: 0.6, cone: 0.25, latMax: 0.45, downhill: 0.6 };
 // the back's read on a called run (rbRead, 05): he presses his aiming point and makes ONE decision press yd short of the line (per scheme; 0 = no read, hit it),
 // x (1 + awrK x his awareness z, CPU / PLAYER AWARENESS included) within [lo, hi]: a sharp back decides with more room, a poor one late and rounder.
 // tempo = share of his top speed before the read (gap runs slow to the hole, zone runs one steady pace), full speed from the cut, eased at ease /s.
@@ -1328,7 +1329,7 @@ const PICK_JUGGLE = { dur: 0.68, bob: 0.22, down: 0.44, h: 7, x0: 4, xd: 4, z0: 
 // the catch reach, body frame [forward, down (sprite y), side]: two = both hands on it out in front at his facemask, one = a one-hander up and out to the
 // carrying side, low = a man bobbling on his feet. grip / under = the hands beside / under the ball's centre; high = a ball drawn above this y is painted
 // over the helmet; glide = the furthest (sprite units) the held ball and hands start toward the touch spot in a catch's first beat
-const BRING = { two: [8, -21, 0], one: [6, -25, 7], low: [9, -12, 0], grip: 3.4, under: 1.4, high: -12, glide: 5 };
+const BRING = { two: [8, -21, 0], one: [6, -25, 7], low: [9, -12, 0], belly: [8, -4, 0], grip: 3.4, under: 1.4, high: -12, glide: 5 };
 // a bobble (rolled inside the catch: bobRoll / bobTick, 04): p = odds a made catch is bobbled at average hands, x ctc^-ctcK; open / cont / one / dive / wet = x the odds;
 // size 0-1 sets look + length (dur = s from size 0 to 1; pops = the sizes that get a second / third pop): base + spread x a roll, + cont / hit / one / dive / wet, - open, - ctc x (hands - 1); drop = odds it falls out at size 1 (x size^dropPow / hands);
 // hitYd / hitV = a defender this close closing this fast (yd/s) jars it; lateAt = share of the bobble after which liveK of those hits are a catch and a live fumble;
@@ -1722,7 +1723,7 @@ const REF = {
   chal: 2,            // challenges a game (a lost one also costs a timeout)
   clip: { hold: 1.1,
     slowK: 0.35, slowLead: 0.5, slowHold: 0.5, slowRamp: 0.3,   // tape speed eases down to slowK from slowLead s before the foul to slowHold s after it (ramps slowRamp s each way)
-    inS: 0.6, push: 1.12, pushW: 0.6, follow: 4, outS: 0.35, skipS: 0.2, fadeA: 0.85, fadeIn: 0.25,   // ease-in s from the tape's camera, extra push at the foul (+- pushW s), flag-to-flag camera follow rate, out-transition s (skip), fade to dark + fade back in
+    inS: 0.6, push: 1.12, pushW: 0.6, follow: 4, outS: 0.35, skipS: 0.2,   // ease-in s from the tape's camera, extra push at the foul (+- pushW s), flag-to-flag camera follow rate, out-transition s (skip)
     note: { w: 260, h: 64, y: 8, tilt: -0.035, paper: '#fff27a', band: '#f2df55', ink: '#3a2a00', sub: '#5a4a10', font: 24, subFont: 15, pop: 0.25 } },   // the PENALTY REPLAY sticky note (baked once a clip)   // penalty clip (pclipStart, 05): s the tape runs on past each flag (it starts REF.flagCam.lead s before it)
   rev: { still: 1.1, stamp: 1.8,   // s: the still frame when replays are off; the stamp
     slate: 1.8, look: 0.9, slowK: 0.35, rockSpan: 0.45, rockK: 0.5, rockN: 1, hold: 0.25, push: 2.2, base: 1.15, zoomE: 2.2, border: 6,
@@ -2371,7 +2372,7 @@ const REDZONE_D = { yards: 20, man: 8, dc: 0.6, blitz: 0.18, edge: 0.6, middle: 
 const redZone = () => patMode === 'two' || los >= FIELD - REDZONE_D.yards * YL;
 // pursuit-angle prediction: sim step/horizon s, sideline margin, runner-velocity smoothing per frame, angle error on non-runs;
 // chase / lastLine = pursuit speed x top speed (the last man back finds an extra gear)
-const FACE_TURN = { lat: 0.2 };   // setVelocity: a man only turns to face the other way once that share of his speed runs along the field
+const FACE_TURN = { lat: 0.2, run: 0.5, flipped: 1, hold: 0.5 };   // (hold = s a cover man keeps his new facing while the ball is up before setVelocity may turn him again)   // setVelocity: a man only turns to face the other way once that share of his speed runs along the field
 const PURSUIT = { step: 0.05, horizon: 3.5, edge: 0.6 * YD, smooth: 0.2, passAngle: [1.05, 1.11], chase: 1, lastLine: 1.05, through: 0.45, runAngle: [0.97, 1.1],   // through = s of running he aims past the meeting point (never eases up on arrival); runAngle = the angle range on designed runs (>= ~1: they cut him off, never trail)
                   dbHorizon: 5, dbErr: 0.05, boost: 1.05,   // (passAngle [1, 1.06], dbErr 0.1 before)
                   accel: 1.15,
@@ -2401,14 +2402,15 @@ function prSkill(d) { const a = attr5(d, 'cov', attr5(d, 'prs', 10)), S = POS_RU
 // often a plain wrap / hit fall gets a tackle look (else a fall look, every time); rgT = s a fumble's ragdoll look runs past the fall (the limbs settle after the torso); lineYd = sideline band for rideOut; goalYd (YL) = stackDrop; fastV / slowV = closing yd/s;
 // wtGap lb; propOdds = propeller share of head-on hits in the air (every spin needs a hit within acos(TK_SPIN.headOn) of head on); gu = get-up look odds when its condition holds (pullYd = a free teammate that close)
 const TK_SPIN = { headOn: 0.866, keep: 0.25, turns: [0.25, 0.5, 0.75, 1], w: [0.15, 0.62, 0.15, 0.08] };   // a spun-round fall (the corkscrew, the spin at the catch): keep = share of its picks that stay one (the rest fall another way); turns = how far he spins round, w = each one's weight (mostly a half turn, a full one rare)
+const FLIP_HIT = { odds: 0.35, hurdle: 0.75 };   // head over heels / full flips: only a hit stick head on (tkHeadOn): odds = the share that flip, hurdle = after a hurdle
 const TACKLE_LOOK = { viewCut: 0.25, viewLay: 1, viewAt: 0.7,   // (a toward / away hit's lean is cut by viewCut mid-fall; from viewAt of the look to its settle the cut is taken back by viewLay: the settle is laid flat again)
-  pace: 0.82, paceFrom: 0.25, upDeg: 60, diveDown: 0.25, diveArms: 0.15,   // (a low diver who made the tackle: drawn down onto the turf over diveDown s, hands onto the carrier's ankles over diveArms s; paint only)
+  pace: 0.82, paceFrom: 0.25, upDeg: 60, diveDown: 0.25, diveDrop: 7, diveArms: 0.15,   // (a low diver who made the tackle: drawn down onto the turf over diveDown s (his laid-out body lowered diveDrop sprite units from the hip line, so it rests on its shadow), hands onto the carrier's ankles over diveArms s; paint only)
     // (drawn clock only: the fall after paceFrom of the look runs so the whole look ends at pace of its time)
   viewSy: 0.15, viewTy: 5, viewW: 0,   // (a toward / away hit shortens a laid-out body along its length by viewSy x how laid out it is DRAWN, shifts it viewTy px; viewW = width squash (old 0.35: shrank both axes))
   legView: 0.8,   // (a toward / away hit's legs follow the cut lean (thighs fully, knees by this share))
   force: null, fall: null, guF: null,
   pool: { thighRoll: 3, chestDrive: 3, dragDown: 4, ankleClip: 4, sideScoop: 3, rideOut: 6, slingDown: 2, standUp: 3, stackDrop: 8, propeller: 1 },
-  share: 0.6, rgT: 0.15, lineYd: 2.5, goalYd: 2, fastV: 5.5, slowV: 3, wtGap: 15, propOdds: 0.25, reachGather: 0.33,
+  share: 0.75, rgT: 0.15, lineYd: 2.5, goalYd: 2, fastV: 5.5, slowV: 3, wtGap: 15, propOdds: 0.25, reachGather: 0.33,
   gu: { toKnee: 0.3, kipUp: 0.6, kipAgi: 1.08, helmet: 0.7, point: 0, ref: 0.6, pulled: 0.5, pullYd: 2, pullS: 0.6 } };
 // hit in the air (tackleCarrier's wasAir, airLookPick in 07; LOOKS ONLY): z = sprite units * S off the turf that count as airborne (a catch hop, a stumble or the top of a
 // jump cut never do); flipZ = a hit stick on a man this high is the one full flip; chest = the hitter's contact height over his own z, low / waist = how far under the
@@ -2800,7 +2802,7 @@ const RB_COLOR = '#b7ff7a';   // every back's route art and pick circle: the hal
 // the hole marker before the snap (drawRunMark, 07): a pencil arrow at the gap the back's run design crosses the line, pointing downfield.
 // col = its fill (no route colour), len = arrow length (YD), out = outside runs sit this far outside the last blocker (YD), teGap = a tight end within this of the end man counts as the last blocker (YD),
 // lean = outside runs tilt toward their side (radians), back = the arrow's tail sits this far behind the line (YL), seed = its fixed pencil wobble
-const RUN_MARK = { col: '#ff9a3c', len: 2.6, out: 1.5, teGap: 3, lean: 0.55, back: 0.5, seed: 4242 };
+const RUN_MARK = { col: '#ff9a3c', flashN: 3, flashS: 1.5, len: 2.6, out: 1.5, teGap: 3, lean: 0.55, back: 0.5, seed: 4242 };
 
 // Each position sees the play differently: lag = how stale his read of the
 // receivers is, react = how long before he breaks on a throw. (lag / react about 20% quicker; were CB 0.11 / 0.24, S 0.2 / 0.16, LB 0.19 / 0.14)
@@ -3632,7 +3634,7 @@ function faceMore(f, name, grp, p, r) {
     else { const def = ['LB', 'CB', 'S', 'DL'].includes(grp); f.eb = rr() < Math.min(0.9, M.eb * (M.ebW[grp] ?? 1)) ? 1 + faceWPick(rr, M.ebKinds.map((k, i) => i === 1 && def ? k * M.ebSmearDef : k)) : 0; }
   }
   // (appended so the older picks above keep their values): hair variant inside his own family, lips, ears, chin, eye bags, neck tattoo
-  if (f.hv == null) { const o = hvOld(f); if (o != null) f.hv = o; else { const old = co || (p && p.age >= M.old), w = (HV_W[f.hair] || [1]).map((v, i) => (f.hair === 0 && i === 2) || (f.hair === 2 && i === 4) ? v * (old ? 2 : 0.2) : v); f.hv = faceWPick(rr, w); } }
+  if (f.hv == null) { const o = hvOld(f); if (o != null) f.hv = o; else { const old = co || (p && p.age >= M.old), w = (HV_W[f.hair] || [1]).map((v, i) => (f.hair === 0 && i === 2) || (f.hair === 2 && i === 4) ? v * (old ? 2 : p && p.age && p.age < 28 ? 0 : 0.2) : v); f.hv = faceWPick(rr, w); } }
   if (f.lip == null) f.lip = faceWPick(rr, sd >= 4 ? [1, 3, 3] : [2.5, 3, 1.2]);
   if (f.ear == null && (grp || f.co)) f.ear = faceWPick(rr, [2, 6, 2, grp === 'OL' || grp === 'DL' ? 1.4 : pl ? 0.25 : 0]);   // (cauliflower ears: mostly linemen)
   if (f.chin == null) f.chin = faceWPick(rr, [7, 1.3, 1.2, f.jaw === 2 ? 2 : 1]);
@@ -3931,6 +3933,38 @@ function drawAvatar0(f, cx, cy, R, o = {}) {
   const clipOuter = () => { ctx.beginPath(); if (o.sq) ctx.rect(-46, -50, 92, 100); else ctx.arc(0, 0, 50, 0, TAU); };
   clipOuter(); ctx.fillStyle = o.bg || FACE_BG; ctx.fill();
   ctx.save(); clipOuter(); ctx.clip();
+  // --- hair behind the head (before the shoulders and neck: it falls behind him, never over his collar or chin)
+  let hairTop = top - 1.3, hairW = rx + 1.3, capH = 11, capE = 1.3, hatTop = top - 2.4;
+  if (ys === 4 && !capped && hv !== 3) {   // afro body: scalloped, coil texture (tapered = narrower, frohawk = the ridge)
+    const P = hv === 1 ? [0, -19, rx + 5, 24, 15] : hv === 2 ? [0, top - 2, 8, 15, 9] : [0, -17, rx + 9, 25, 18];
+    shp(() => bumpy(P[0], P[1], P[2], P[3], P[4], 1.8), hair, () => { coils(-P[2] - 4, P[1] - P[3] - 4, P[2] + 4, P[1] + P[3], 4); tipBand(P[1] - P[3] - 5, P[1] - P[3] + 7); });
+    hairTop = P[1] - P[3] - 3; hairW = P[2] + 3;
+  }
+  if (ys === 5) {
+    if (hv <= 2) {   // long: narrow at the crown, wider past the jaw, an uneven bottom edge (wavy / shaggy)
+      const wav = hv === 1 ? 2.5 : 0, yb = chin + 12, W2 = 2 * rx + 16;
+      const lp = () => { ctx.beginPath(); ctx.moveTo(0, top - 2.5); ctx.bezierCurveTo(-rx - 2, top - 2, -rx - 4, -14, -rx - 5.5, 2); ctx.bezierCurveTo(-rx - 7 - wav, 14, -rx - 9 - wav, yb - 8, -rx - 8, yb);
+        for (let i = 1; i <= 7; i++) { const x = -rx - 8 + W2 * i / 7; ctx.quadraticCurveTo(x - W2 / 14, yb + (hv === 2 ? (i % 2 ? 6 : -1) : 2.5 + dv(i * 2, 3)), x, yb + (hv === 2 ? (i % 2 ? -2 : 2) : dv(i * 3, 3) - 1)); }
+        ctx.bezierCurveTo(rx + 9 + wav, yb - 8, rx + 7 + wav, 14, rx + 5.5, 2); ctx.bezierCurveTo(rx + 4, -14, rx + 2, top - 2, 0, top - 2.5); ctx.closePath(); };
+      shp(lp, hair, () => {
+        if (hv === 1) { ctx.save(); ctx.strokeStyle = hairTex; ctx.globalAlpha *= 0.45 * texA; ctx.lineWidth = 0.9; ctx.beginPath(); for (let x = -rx - 10; x < rx + 10; x += 3.4) { ctx.moveTo(x, top); for (let y = top; y < yb + 8; y += 2.5) ctx.lineTo(x + Math.sin(y * 0.4 + x) * 1.5, y); } ctx.stroke(); ctx.restore(); }
+        else hatch(-rx - 10, top, rx + 10, yb + 8, hairTex, 0.35 * texA, 3.2, 0.9, 0.08);
+        tipBand(yb - 6, yb + 8, true); });
+    } else if (hv === 3) {   // mullet: short top, long at the back of the neck
+      const mp = () => { ctx.beginPath(); ctx.moveTo(-rx + 1, -3); ctx.quadraticCurveTo(-rx - 3, chin, -rx + 1, chin + 14); for (let i = 1; i <= 6; i++) { const x = -rx + 1 + (2 * rx - 2) * i / 6; ctx.lineTo(x - (rx - 1) / 6, chin + 17 + dv(i * 3, 3)); ctx.lineTo(x, chin + 13.5); } ctx.quadraticCurveTo(rx + 3, chin, rx - 1, -3); ctx.closePath(); };
+      shp(mp, hair, () => { hatch(-rx - 8, -8, rx + 8, chin + 20, hairTex, 0.35 * texA, 3.2, 0.9, 0.08); tipBand(chin + 10, chin + 22, true); });
+    } else if (hv === 5) loc(rx - 2, -6, rx + 7, chin + 17, 3, 7, 3.5, hair, false);   // (ponytail behind, past the neck)
+  }
+  if (ys === 6 && hv !== 3) {   // locs behind the head: from the crown, varied lengths (tied back = a bundle down the back)
+    const yEnd = hv === 0 ? chin - 4 : hv === 4 ? chin + 3 : hv === 5 ? chin + 28 : chin + 17;
+    for (const s of [-1, 1]) for (let k = 0; k < (hv === 2 ? 4 : 5); k++) {
+      const L = dv(k * 4 + (s > 0 ? 2 : 0), 7);
+      if (hv === 2) loc(s * (rx - 7 + k * 1.3), top + 8, s * (rx + 1 + k * 1.2), chin + 12 + L, s * 1.5, 4.2, 3.2);
+      else loc(s * (rx - 5 + k * 2.2), top + 7 + k * 1.4, s * (rx + 2.5 + k * 1.4), yEnd + L - 3, s * (1.5 + k * 0.6), 4.4, 3.4);
+    }
+    hairW = rx + 8;
+  }
+  if (ys === 7 && (hv === 1 || hv === 2)) for (const s of [-1, 1]) for (let k = 0; k < 4; k++) braid(s * (rx - 4 + k * 2), top + 9 + k, s * (rx + 2 + k * 1.6), chin + 14 + dv(k * 3 + (s > 0 ? 1 : 0), 6), s * 1.2, 3.2, hv === 2);
   // --- shoulders: the jersey (players: v-neck + number) or a coach's outfit (f.fit; missing = the old v-neck)
   const shirt = f.fit === 7 ? ACH_PONCHO : o.shirt || '#2a62b0', nw = [7, 8, 10.5, 11][jaw], fit = ACH_FIT_BASE[f.fit] ?? f.fit ?? 0;   // (fit 7 = the rain poncho: a yellow hoodie)
   const shPath = () => { ctx.beginPath(); ctx.moveTo(-50, 52); ctx.quadraticCurveTo(-46, 26, -14, 22); ctx.lineTo(14, 22); ctx.quadraticCurveTo(46, 26, 50, 52); ctx.closePath(); };
@@ -3986,38 +4020,6 @@ function drawAvatar0(f, cx, cy, R, o = {}) {
   if (xt & 2) { ctx.strokeStyle = '#1c1c24'; ctx.lineWidth = 1.3; ctx.beginPath(); ctx.moveTo(-nw + 1, 20); ctx.lineTo(-1.4, 40); ctx.moveTo(nw - 1, 20); ctx.lineTo(1.4, 40); ctx.stroke(); reset(); ctx.lineWidth = 1.1; rr(-2.6, 39.5, 7, 4.2, 1.6, '#c9ccd2'); ell(4.4, 41.6, 1.2, 1.2, '#8a8e96', false); reset(); }
   if (xt & 4) { const tw = () => { ctx.beginPath(); ctx.moveTo(17, 23); ctx.quadraticCurveTo(30, 21.5, 40, 30); ctx.lineTo(45, 52); ctx.lineTo(30, 52); ctx.quadraticCurveTo(28, 36, 15, 29); ctx.closePath(); };
     shp(tw, '#f4f2ec', () => { ctx.strokeStyle = mixHex(shirt, 0.1); ctx.lineWidth = 1.4; ctx.beginPath(); ctx.moveTo(22, 24.5); ctx.quadraticCurveTo(33, 28, 37, 52); ctx.moveTo(25, 23.5); ctx.quadraticCurveTo(36, 27, 40, 52); ctx.stroke(); }); }
-  // --- hair behind the head
-  let hairTop = top - 1.3, hairW = rx + 1.3, capH = 11, capE = 1.3, hatTop = top - 2.4;
-  if (ys === 4 && !capped && hv !== 3) {   // afro body: scalloped, coil texture (tapered = narrower, frohawk = the ridge)
-    const P = hv === 1 ? [0, -19, rx + 5, 24, 15] : hv === 2 ? [0, top - 2, 8, 15, 9] : [0, -17, rx + 9, 25, 18];
-    shp(() => bumpy(P[0], P[1], P[2], P[3], P[4], 1.8), hair, () => { coils(-P[2] - 4, P[1] - P[3] - 4, P[2] + 4, P[1] + P[3], 4); tipBand(P[1] - P[3] - 5, P[1] - P[3] + 7); });
-    hairTop = P[1] - P[3] - 3; hairW = P[2] + 3;
-  }
-  if (ys === 5) {
-    if (hv <= 2) {   // long: narrow at the crown, wider past the jaw, an uneven bottom edge (wavy / shaggy)
-      const wav = hv === 1 ? 2.5 : 0, yb = chin + 12, W2 = 2 * rx + 16;
-      const lp = () => { ctx.beginPath(); ctx.moveTo(0, top - 2.5); ctx.bezierCurveTo(-rx - 2, top - 2, -rx - 4, -14, -rx - 5.5, 2); ctx.bezierCurveTo(-rx - 7 - wav, 14, -rx - 9 - wav, yb - 8, -rx - 8, yb);
-        for (let i = 1; i <= 7; i++) { const x = -rx - 8 + W2 * i / 7; ctx.quadraticCurveTo(x - W2 / 14, yb + (hv === 2 ? (i % 2 ? 6 : -1) : 2.5 + dv(i * 2, 3)), x, yb + (hv === 2 ? (i % 2 ? -2 : 2) : dv(i * 3, 3) - 1)); }
-        ctx.bezierCurveTo(rx + 9 + wav, yb - 8, rx + 7 + wav, 14, rx + 5.5, 2); ctx.bezierCurveTo(rx + 4, -14, rx + 2, top - 2, 0, top - 2.5); ctx.closePath(); };
-      shp(lp, hair, () => {
-        if (hv === 1) { ctx.save(); ctx.strokeStyle = hairTex; ctx.globalAlpha *= 0.45 * texA; ctx.lineWidth = 0.9; ctx.beginPath(); for (let x = -rx - 10; x < rx + 10; x += 3.4) { ctx.moveTo(x, top); for (let y = top; y < yb + 8; y += 2.5) ctx.lineTo(x + Math.sin(y * 0.4 + x) * 1.5, y); } ctx.stroke(); ctx.restore(); }
-        else hatch(-rx - 10, top, rx + 10, yb + 8, hairTex, 0.35 * texA, 3.2, 0.9, 0.08);
-        tipBand(yb - 6, yb + 8, true); });
-    } else if (hv === 3) {   // mullet: short top, long at the back of the neck
-      const mp = () => { ctx.beginPath(); ctx.moveTo(-rx + 1, -3); ctx.quadraticCurveTo(-rx - 3, chin, -rx + 1, chin + 14); for (let i = 1; i <= 6; i++) { const x = -rx + 1 + (2 * rx - 2) * i / 6; ctx.lineTo(x - (rx - 1) / 6, chin + 17 + dv(i * 3, 3)); ctx.lineTo(x, chin + 13.5); } ctx.quadraticCurveTo(rx + 3, chin, rx - 1, -3); ctx.closePath(); };
-      shp(mp, hair, () => { hatch(-rx - 8, -8, rx + 8, chin + 20, hairTex, 0.35 * texA, 3.2, 0.9, 0.08); tipBand(chin + 10, chin + 22, true); });
-    } else if (hv === 5) loc(rx - 2, -6, rx + 7, chin + 17, 3, 7, 3.5, hair, false);   // (ponytail behind, past the neck)
-  }
-  if (ys === 6 && hv !== 3) {   // locs behind the head: from the crown, varied lengths (tied back = a bundle down the back)
-    const yEnd = hv === 0 ? chin - 4 : hv === 4 ? chin + 3 : hv === 5 ? chin + 28 : chin + 17;
-    for (const s of [-1, 1]) for (let k = 0; k < (hv === 2 ? 4 : 5); k++) {
-      const L = dv(k * 4 + (s > 0 ? 2 : 0), 7);
-      if (hv === 2) loc(s * (rx - 7 + k * 1.3), top + 8, s * (rx + 1 + k * 1.2), chin + 12 + L, s * 1.5, 4.2, 3.2);
-      else loc(s * (rx - 5 + k * 2.2), top + 7 + k * 1.4, s * (rx + 2.5 + k * 1.4), yEnd + L - 3, s * (1.5 + k * 0.6), 4.4, 3.4);
-    }
-    hairW = rx + 8;
-  }
-  if (ys === 7 && (hv === 1 || hv === 2)) for (const s of [-1, 1]) for (let k = 0; k < 4; k++) braid(s * (rx - 4 + k * 2), top + 9 + k, s * (rx + 2 + k * 1.6), chin + 14 + dv(k * 3 + (s > 0 ? 1 : 0), 6), s * 1.2, 3.2, hv === 2);
   // --- ears (small / normal / large / cauliflower) and head (+ a heavier jaw)
   const ew = [2.8, 3.4, 4.2, 4.3][ear] ?? 3.4, eh = [4.2, 5, 6.2, 5.4][ear] ?? 5;
   for (const s of [-1, 1]) {
@@ -4118,7 +4120,7 @@ function drawAvatar0(f, cx, cy, R, o = {}) {
   }
   if (bardy) {
     beardFill(fh === 4 ? my - 12 : my - 15);
-    if (fh !== 4) { ctx.beginPath(); ctx.ellipse(0, chin - 2, rx * 0.96, 6, 0, 0, Math.PI); ctx.fillStyle = beard; ctx.fill(); pen(); }
+    if (fh !== 4) { ctx.beginPath(); ctx.moveTo(-rx * 0.8, chin - 5); ctx.bezierCurveTo(-rx * 0.62, chin + 5.5, rx * 0.62, chin + 5.5, rx * 0.8, chin - 5); ctx.fillStyle = beard; ctx.fill(); pen(); }   // (rounded under the jaw, never wider than the chin's line)
   }
   if (fh === 6) {   // long beard: grows out of the jaw line, tapers to a rounded, wispy bottom; strokes follow the fall
     const lb = () => { ctx.beginPath(); ctx.moveTo(-rx * 0.95, chin - 9); ctx.bezierCurveTo(-rx * 1.0, chin + 2, -rx * 0.82, chin + 11, -rx * 0.5, chin + 16);
@@ -5893,7 +5895,7 @@ const ZOOM_EASE = 8;
 // b3Week = season 2's week the catch camp opens; b3Max = its in-game prompts a game; oneReach = yd past him a missed ball lands for the one-hander prompt; openYd = wide open
 const CAMP = { accK: 0.45, rangeK: 1.2,   // A4: camp pass / catch reps only: throw error x accK, max range x rangeK (ftCampPass)
   r3Wait: 1.4, waitP: 0.55, pocketT: 0.7, autoThrowT: 0.8, catchThrowMax: 3.2,   // (catchThrowMax = s after the snap a catch rep throws for him if he never lets go)
-  closeYd: 3.2, hurdleYd: [2.0, 4.0], hurdleLunge: 2.4, snapS: 0.6, goS: 2.2, goMax: 4.5, contS: 0.8, contHold: 1.6, skipMs: 1000, b3Week: 6, b3Max: 2, oneReach: [1.1, 2.6], openYd: 6,
+  closeYd: 3.2, hurdleYd: [2.0, 4.0], hurdleLunge: 2.4, snapS: 0.6, goMax: 4.5, skipMs: 1000, b3Week: 6, b3Max: 2, oneReach: [1.1, 2.6], openYd: 6,
   pocket: { at: 0.45, yd: 2.5, max: 5 },   // camp 1 pocket rep: s in the pocket before the stop, yd he must slide, s he has to slide and throw
   slowK: 0.25, restS: 2.4, r3Live: 0.9, catchP: 0.12,   // slowK = game speed at a rep's moment (eased in over FIELD_TUT.slowS: slow motion, never a freeze); restS = game s between reps (the check held, men jog back); r3Live = real s the third try waits at a live moment before the camp does it; catchP = share of a catch rep's flight where its board + slow motion start
   reps: { 1: ['throw', 'bullet', 'pocket', 'jump', 'low'], 2: ['run', 'truck', 'stiff'], 3: ['hurdle', 'dive', 'rush'], 4: ['one', 'yac'] }, skip: { w: 230, h: 40 } };
@@ -5902,14 +5904,14 @@ const FIELD_TUT = { firstOpp: { def: 2.5, tot: 6 },   // A11: a ROOKIE's first o
   defGap: 3, snapWait: 7, readS: 2.5, defHelp: 0.35,   // A6: defGap = defensive plays with no lesson between two defense lessons / man-zone notes; snapWait = s the CPU waits on a pre-snap defense note at most; readS = s a note-only one holds the snap; defHelp = lean of your steered man toward his man (game 1, first defensive drive)
   minShow: 1.4,   // minShow = s a coach's note stays up even if its lesson closes at once (no 0.1 s flashes)
   rushK: [1.7, 1.45, 1.2], margin: { step: 0.06, max: 0.3, big: 6, stall: 0.5, lead: 10, simK: 2 },   // A10 margin: game 1 judged after every drive: his drive with big+ pts = CPU defense masters (pp / pr) + step, none = - step x stall; their drive held to 0 = CPU offense masters (cp / cr) + step, big+ pts = - step; a lead over `lead` adds a step to both, trailing takes one off; each capped at +-max; simK = stars of sim edge per D of the CPU offense nudge (their simmed drives; SIM_FAIR.cap = 1.2)   // rushK = x the rushers' time to beat your line in tutorial games 1-3 (instant wins / rushK^2); margin = game 1 adapts each quarter: per pts of lead = one step (x step on the CPU's play), capped at max
-  slowK: 0.8, slowS: 0.35, tries: 2, accK: 0.6, closeYd: 4, tackleYd: 3.5, runHold: 0.3, deepX: 0.6, shortYd: 4, toastS: 4, fairYd: 8, diveYL: 2.5, tiredPlays: 7, toGap: 4, tapMeetS: 3, debug: false,
+  slowK: 0.8, slowS: 0.35, tries: 2, accK: 0.6, closeYd: 4, threatYd: 3, tackleYd: 3.5, runHold: 0.3, deepX: 0.6, shortYd: 4, toastS: 4, fairYd: 8, diveYL: 2.5, tiredPlays: 7, toGap: 4, tapMeetS: 3, debug: false,
   ease: { ids: ['cp'], d: 0.3, games: 3, back: 2 },   // year 2: the CPU passing master (coverage + pass rush vs their throws) capped at D d for his first `games` defense games of year 2 (adaptive only: dynMD), back to the judged value over `back` more
   latch: true, toastMax: 30,   // latch = an open note stays to the whistle (false = closes the moment its trigger ends); toasts stay until the next snap, at least toastS s, never past toastMax s
   runAsk: 2,   // (phase C) plays the "try a run" note shows before the snap while he keeps passing; then it waits in the reminder pool
   remind: { bullet: 6, jump: 6, low: 6, spin: 5, juke: 5, truck: 5, stiff: 5, hurdle: 4, dive: 4, aud: 20, hot: 20, to: 6, out: 12, pocket: 6, pick: 6 }, pickYd: 6,   // (pick = defensive flights near his man without R before its reminder, pickYd = how near)
     // (phase D) chances unused before its one reminder (out = plays after a timed-out lesson / the run note)
   remGap: 3, throwPlays: 8, throwStuckS: 4,   // remGap = plays between two reminders; the throw reminder only in his first throwPlays plays, after a sack with no throw or throwStuckS s in the pocket with no drag
-  board: { noteK: 1.3, noteKT: 1.35, got: { lap: [78, 26, 13], touch: [150, 66, 24], on: 8 }, ctlUp: { press: 40, drag: 54, key1: 36, circle: 52, swipe: 66, keys: 60, bullet: 40, joystick: 90, dtap: 44, hold: 42 }, ctlH: { press: 134, drag: 150, circle: 210, swipe: 220, dtap: 150, hold: 150 }, keysH: 84, cap: 46, gap: 10, behindYL: 11, gridX: 40, gridY: 30, topBand: 128, botBand: 70, touchCorner: 330, chkSteps: 54, pulse: 7, ringYd: 0.9, labUp: 34 } };   // (phase B: the coach's board, one fixed screen spot per lesson; behindYL = first choice that far behind the QB; chkSteps = steps the green check stays; noteK / noteKT = the field note's size on a laptop / a phone, on popTipNote's own popK; got = the GOT IT tab's w, h, font, on = px it laps onto the note; ctlUp = px each control reaches above its point, ctlH = the room a finger gesture needs under the note)   // toastS = s the note after a NO on the defense card stays up
+  board: { noteK: 1.3, noteKT: 1.35, ctlUp: { press: 40, drag: 54, key1: 36, circle: 52, swipe: 66, keys: 60, bullet: 40, joystick: 90, dtap: 44, hold: 42 }, ctlH: { press: 134, drag: 150, circle: 210, swipe: 220, dtap: 150, hold: 150 }, keysH: 84, cap: 46, gap: 10, behindYL: 11, losGap: 2, stillSteps: 8, gridX: 40, gridY: 30, topBand: 128, botBand: 70, touchCorner: 330, chkSteps: 54, pulse: 7, ringYd: 0.9, labUp: 34 } };   // (phase B: the coach's board, one home screen spot a play; behindYL = first choice that far behind the QB; losGap = yd (of field) it keeps behind the line; camMove (yd) / camZoom (share) = how far the pre-snap camera may drift before it is placed again, once at rest stillSteps steps; chkSteps = steps the green check stays; noteK / noteKT = the field note's size on a laptop / a phone, on popTipNote's own popK; got = the GOT IT tab's w, h, font, on = px it laps onto the note; ctlUp = px each control reaches above its point, ctlH = the room a finger gesture needs under the note)   // toastS = s the note after a NO on the defense card stays up
 
 // --- unlocks (v0.77 progression part 3: one table decides WHEN each off-field screen / button appears in a ROOKIE franchise)
 // id -> { y (franchise year, 1 = the first season), g (year-1 games played) | w (season week) | off (that year's offseason), ev (an event that pulls it forward:

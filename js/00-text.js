@@ -1,5 +1,16 @@
-// --- text tables: pure data (strings, numbers, arrays, objects: no functions, no references to anything else), loaded before every other js/ file.
+// --- text tables: pure data (strings, numbers, arrays, objects) plus the small grammar helpers below, loaded before every other js/ file.
 // Moved verbatim from their sections; the code that reads them stays there (Post engine: js/02 + js/13, tutorial: js/14, changelog popup: js/13).
+
+// --- grammar helpers: every template that fills in a name or a count goes through these
+const poss = n => /s$/i.test(n) ? `${n}'` : `${n}'s`;   // Jones' / Smith's
+const aAn = w => (/^([aeiou]|8|1[18](?!\d))/i.test(w) ? 'an ' : 'a ') + w;   // (an 8th, an 11th, an 18th, a 1st)
+const plural = (n, one, many) => `${n} ${Math.abs(+n) === 1 ? one : many || one + 's'}`;
+const ordinal = n => `${n}${(n % 100 > 10 && n % 100 < 14) ? 'th' : ['th', 'st', 'nd', 'rd'][n % 10] || 'th'}`;
+const capFirst = s => s.charAt(0).toUpperCase() + s.slice(1);
+
+// a team named by its nickname is plural ("the Jets take over at their own 20"), by its city singular ("Buffalo takes over at its own 20")
+const teamVerb = (name, one, many) => Object.values(NFL).some(t => t.nick === name) ? many : one;
+const teamIts = name => teamVerb(name, 'its', 'their');
 
 // --- Paper Passer Post text (tunables POST / POST_POS and the story-arc effects ARC_FX stay in js/02-shows-sound.js)
 const NEWS = {
@@ -18,11 +29,11 @@ const NEWS = {
   streakW: { head: ['{team} Win {n} Straight', '{n} in a Row: {team} Keep Rolling', 'Hot Streak: {team} Have Won {n} Games Running'],
              body: ['Nobody wants to face {team} right now. The streak sits at {n}.', '{team} extend their winning streak to {n} games.'] },
   streakL: { head: ['{team} Have Dropped {n} Straight', 'Slide Continues: {n} Straight Losses for {team}', 'Rough Patch: {team} Lose {n} in a Row'],
-             body: ['The losing streak has reached {n} for {team}. Something has to give.', '{team} have lost {n} games running, and the patience is wearing thin.'] },
+             body: ['The losing streak has reached {n} for the {team}. Something has to give.', '{team} have lost {n} games running, and the patience is wearing thin.'] },
   lead: { head: ['{team} Lead the {div}', '{team} Sit Atop the {div} at {rec}', '{div} Race: {team} in Front'],
           body: ['At {rec}, {team} hold the division lead with the season rolling on.', 'The {div} runs through {team} for now.'] },
   potw: { head: ['{p} Takes Player of the Week', '{p} Was the Best in the League This Week', '{team} {pos} {p} Earns Player of the Week'],
-          body: ['{p} of {team} had a monster day: {line}.', 'The {pos} was untouchable. {p}: {line}.'] },
+          body: ['{p} of the {team} had a monster day: {line}.', 'The {pos} was untouchable. {p}: {line}.'] },
   record: { head: ['{p} Rewrites the Record Book', 'History! {p} Breaks the {Book} {Scope} Mark', 'New {Book} Record: {val} {What}', '{p} Erases {old} From the Books', 'Move Over, {old}: {p} Sets a New Standard'],
             body: ['{p} put up {val} {what}, a new {book} {scope} record. The old mark of {was} belonged to {old}.', 'The {book} {scope} record for {what} now reads {val}, and it belongs to {p}. {old} held it before.', 'Nobody in {book} history had done it: {val} {what}. Sorry, {old}.'] },
   recordOwn: { head: ['{p} Breaks His Own Record', 'Topping Himself: {p} Raises the Bar to {val}', '{p} vs. {p}: The New Mark Is {val}', 'Nobody Else Comes Close: {p} Betters His Own {Book} Record', 'Second Time Around: {p} Resets the {Book} {Scope} Mark'],
@@ -34,7 +45,7 @@ const NEWS = {
   milestone: { head:['{p} Passes {what}', 'Milestone: {p} Reaches {what}', '{p} Hits {what} for the Season'],
                body: ['The {team} {pos} crossed {what} this week, {left}.', '{p} keeps climbing: {what} and counting.'] },
   newTeam: { big: true, head: ['{coach} Takes Over the {team}', 'New Era: {team} Hand the Keys to {coach}', '{team} Hire {coach} as Head Coach'],
-             body: ['The {team} have a new head coach. {coach} arrives from {old} with big plans and a short honeymoon.', '{coach} left {old} for the {team}. The locker room is curious, the fans are hopeful.'] },
+             body: ['The {team} have a new head coach. {coach} arrives from the {old} with big plans and a short honeymoon.', '{coach} left the {old} for the {team}. The locker room is curious, the fans are hopeful.'] },
   hcFired: { head: ['{team} Fire Head Coach {old}', '{old} Out in {city}', '{team} Show {old} the Door'],
              body: ['The {team} let {old} go at {rec}. {interim} takes over for now.', 'At {rec}, the {team} had seen enough. {old} is out, {interim} runs things as the interim.'] },
   hcHired: { head: ['{team} Name {name} Head Coach', '{name} Takes the {team} Job', 'Search Over: {team} Hire {name}'],
@@ -46,15 +57,15 @@ const NEWS = {
   jobLeak: { head: ['{coach} Is Listening', 'Is {coach} Looking Around?', 'Leak: {coach} Open to Offers'],
              body: ['Word is out: {coach} would hear offers. The {team} front office is not amused.', 'Agents talk. {coach} has let it be known the phone is on.'] },
   coachHire: { head: ['{team} Hire {name} as {role}', '{team} Bring In {name} to Run the {side}', 'New {role}: {name} Joins {team}'],
-               body: ['{name}, a {stars}-star {role}, signs on with {team}. Expect changes on {sideL}.', 'The {team} staff has a new face: {name} takes over as {role}.'] },
+               body: ['{name}, a {stars}-star {role}, signs on with the {team}. Expect changes on {sideL}.', 'The {team} staff has a new face: {name} takes over as {role}.'] },
   coachFire: { head: ['{team} Fire {role} {name}', '{name} Out as {team} {role}', 'Shake-Up: {team} Part Ways With {name}'],
                body: ['The {team} cut ties with {name}. An interim takes over while they search.', '{name} is out. The {team} are looking for a new {role}.'] },
   coachMove: { head: ['{team} Name {name} New {role}', 'Coaching Carousel: {name} Lands With {team}', '{team} Change Coordinators'],
-               body: ['{old} is gone and {name} ({stars}-star) takes over as {role} for {team}.', 'The coaching carousel keeps spinning: {name} replaces {old} in {team}.'] },
+               body: ['{old} is gone and {name} ({stars}-star) takes over as {role} for the {team}.', 'The coaching carousel keeps spinning: {name} replaces {old} for the {team}.'] },
   farewell: { head: ['{p} Begins His Farewell Tour', 'One Last Ride for {p}', '{team} Star {p} Says This Season Is His Last'],
               body: ['After {yrs} seasons, {p} says this one is his last. Every stadium will want to say goodbye.', '{p} ({team}) announced his farewell tour. Expect standing ovations on the road.'] },
   farewellEnd: { head: ['{p} Takes His Final Bow', 'Curtain Falls on {p}', 'Farewell, {p}'],
-                 body: ['{p} has played his last game for {team}. The farewell tour is over and so is a fine career.', 'The tour ends. {p} walks away from {team} after {yrs} seasons.'] },
+                 body: ['{p} has played his last game for the {team}. The farewell tour is over and so is a fine career.', 'The tour ends. {p} walks away from the {team} after {yrs} seasons.'] },
   fine: { head: ['League Office Not Amused', '{p} Lighter in the Wallet After Sunday', 'Fined: {p} Pays for the Celebration', '{team} Star Hit With a Fine', 'The Bill Arrives for {p}'],
           body: ['{p} ({team}) has been fined for his celebration. The league calls it unsportsmanlike; {p} calls it worth every penny.', 'A hefty fine lands on {p} after his celebration. The {team} say they will talk to him. Nobody expects it to work.',
                  'The league office reviewed the tape and did not laugh. {p} of the {team} is fined.', 'Word from the league: {p} crossed the line with that celebration. The fine is not small.'] },
@@ -70,7 +81,7 @@ const NEWS = {
          body: ['The {stars}-star {posL} is a free agent after {team} let him go.', '{p} will look for a new home after his release.'] },
   injury: { head: ['{p} Hurt: Out {n} Weeks', 'Injury Report: {p} Sidelined', '{team} Lose {pos} {p} to Injury'],
             body: ['{p} is expected to miss about {n} weeks. {team} will look at the depth chart.', 'The {posL} went down and will be out roughly {n} weeks.'] },
-  draft: { head: ['{team} Select {p} at No. {n}', 'Draft Day: {p} Goes No. {n} to {team}', '{team} Take {pos} {p} Early'],
+  draft: { head: ['{team} Select {p} at No. {n}', 'Draft Day: {p} Goes No. {n} to the {team}', '{team} Take {pos} {p} Early'],
            body: ['The {posL} was the pick at No. {n}. {team} like what they see.', '{p} is the newest {team} player.'] },
   hof: { big: true, head: ['{p} Enters the Hall of Fame', 'Hall of Fame: {p} Gets the Call', 'Immortal: {p} Takes His Place in Canton'],
          body: ['The {posL} joins the greats. His career speaks for itself.', 'A bust, a speech and a long ovation: {p} is in.'] },
@@ -85,10 +96,10 @@ const NEWS = {
   gloss: { big: true, head: ['{opp} Win It Late: {what} Stuns {team}', 'Heartbreaker: {team} Lose {sc} on a Late {what}', '{opp} Take the Lead for Good on a {what}'],
            body: ['A late {what} ({t} left) decided it as {opp} edged {team}, {sc}.', 'The game turned on a {what} with {t} on the clock. {team} lose {sc}.'] },
   huge: { big: true, head: ['{who} Breaks Loose for {yds} Yards', 'Highlight Reel: {who} Goes {yds} Yards', '{yds}-Yard {kind} Lights Up {team}'],
-          body: ['{who} took one {yds} yards, the biggest play of the game for {team}.', 'Nobody could catch {who} on that {yds}-yard {kind} against {opp}.'] },
+          body: ['{who} took one {yds} yards, the biggest play of the game for the {team}.', 'Nobody could catch {who} on that {yds}-yard {kind} against {opp}.'] },
 poWin: { big: true, head: ['{team} Advance: {opp} Fall {sc} in the Playoffs', 'Playoff Win! {team} Beat {opp}, {sc}', '{team} Survive and Advance Over {opp}'],           body: ['{team} beat {opp}, {sc}, and move on in the postseason. One round closer.', 'In January every game is a final, and {team} won this one, {sc}.'] },  poLoss: { big: true, head: ['Season Over: {opp} Knock Out {team}, {sc}', '{team} Bounced From the Playoffs by {opp}', 'The Run Ends: {opp} {sc} Over {team}'],            body: ['{team} fell to {opp}, {sc}, and their postseason is done.', 'It ended in the playoffs: {opp} {sc}. There is always next year.'] },
   champ: { big: true, head: ['{team} Are Champions!', 'Confetti! {team} Win the Title', 'It Is Official: {team} on Top of the League'],
-           body: ['The long season ends with {team} holding the trophy.', 'Champions. There is no other word for it.'] },
+           body: ['The long season ends with the {team} holding the trophy.', 'Champions. There is no other word for it.'] },
   pre: { head: ['Season {yr} Kicks Off', 'New Season, New Hopes for {team}', 'Preview: What to Expect From {team}'],
          body: ['New hire alert: the {team} have brought in a new head coach to take over the sideline.', 'New hire alert: a new head coach takes charge of the {team}, and the whole league is watching.'],
          back: ['Same coach, new year: the {team} run it back with the staff that knows the building.', 'Another season under the same head coach. The {team} say the system is finally sinking in.', 'Continuity is the word around the {team} this spring: no new faces in the head office.'] },
@@ -121,10 +132,10 @@ poWin: { big: true, head: ['{team} Advance: {opp} Fall {sc} in the Playoffs', 'P
   decideBeaten: { big: true, head: ['{p} Breaks {team} Hearts', '{opp} Steal One Late', 'Stunned: {p} Beats {team}', 'So Close for {team}'],
     body: ['With {clock} left, {what}. {opp} won by {m} and {team} were left staring at the scoreboard.', '{p} played the villain: {what} with {clock} to go. A {m} point loss.', '{team} had it until {what}. Fans want to know how it slipped away by {m}.'] },
   decideLeague: { head: ['{p} Decides It for {team}', 'Late Heroics From {p}', 'Last-Minute Drama in {team} Win', '{p} Saves the Day'],
-    body: ['Around the league: {p} made the deciding play for {team}, beating {opp} by {m}.', '{p} came up big late as {team} edged {opp} by {m}.', '{team} needed one play and {p} made it. Final margin over {opp}: {m}.'] },
+    body: ['Around the league: {p} made the deciding play for the {team}, beating {opp} by {m}.', '{p} came up big late as {team} edged {opp} by {m}.', '{team} needed one play and {p} made it. Final margin over {opp}: {m}.'] },
 };
 const NEWS_WIRE = { trade: '{text}', sign: '{team} sign {pos} {p} ({stars}★)', cut: '{team} release {pos} {p} ({stars}★)', draft: '{team} draft {pos} {p} (No. {n})', retire: '{pos} {p} retires ({team})', hof: '{p} inducted into the Hall of Fame', injury: '{team} place {pos} {p} on injured list ({n} wks)', injSeason: '{team} lose {pos} {p} for the season', arc: '{text}' };
-const RUMORS = ['Sources say {team} could be shopping a veteran {posL} before the deadline.', 'Is {p} unhappy in {team}? Nobody will say, but nobody is denying it.', 'A scout from {team} was spotted at three straight {posL} workouts.', 'Word around the league: {team} are not done making moves.', 'Hear {p} may be asking for a new deal. Details are thin.', 'The grapevine says {team} are eyeing a free-agent {posL}.', 'One anonymous assistant claims {team} have a trick play they have not shown yet.', 'Whispers of a coaching shake-up in {team} are probably nothing. Probably.'];
+const RUMORS = ['Sources say {team} could be shopping a veteran {posL} before the deadline.', 'Is {p} unhappy with the {team}? Nobody will say, but nobody is denying it.', 'A scout from the {team} was spotted at three straight {posL} workouts.', 'Word around the league: {team} are not done making moves.', 'Hear {p} may be asking for a new deal. Details are thin.', 'The grapevine says {team} are eyeing a free-agent {posL}.', 'One anonymous assistant claims {team} have a trick play they have not shown yet.', 'Whispers of a coaching shake-up with the {team} are probably nothing. Probably.'];
 const LETTERS = [
   ['Dear Post, why do we never run on third and short? My dog could call a better game.', 'Hank in {city}'], ['Dear Post, I have been a season-ticket holder for {n} years and I have never seen anything like this.', 'Margie, {city}'],
   ['Dear Post, great win! Tell the kicker I said hi.', 'Big Lou'], ['Dear Post, please stop printing the weather. It rained on my tailgate.', 'Dale in the lot'], ['Dear Post, our corners play too far off. Somebody tell them.', 'Coach Pete (age 9)'],
@@ -399,7 +410,7 @@ const ARCS = {
   yips: { name: 'The Yips', w: 0.8, who: 'mineK', min: 0, first: 'cold', bridge: null, cat: 'media', mine: true,
     st: {
       cold: { h: ['What Is Wrong With {p}?', 'Kicker {p} Has a Case of the Yips'], b: ['The {team} kicker has been spraying them left and right in practice. The holders have started wearing helmets.'], wait: [2, 3], next: [[1, 'film']] },
-      film: { h: ['{p} Kicks Alone After Practice', 'The Loneliest Man in {team}: {p} and a Bag of Balls'], b: ['The kicker stayed an hour after practice with a bag of balls and no audience.'], wait: [2, 3], next: [[55, 'snap'], [45, 'deeper']],
+      film: { h: ['{p} Kicks Alone After Practice', 'The Loneliest Man on the {team}: {p} and a Bag of Balls'], b: ['The kicker stayed an hour after practice with a bag of balls and no audience.'], wait: [2, 3], next: [[55, 'snap'], [45, 'deeper']],
         ask: { verb: 'press', q: 'Coach, do you still trust {p} with the game on the line?', opts: [
           { tone: 'CONFIDENT', l: 'BACK HIM', q: '{p} is our kicker and I would put the season on his foot tomorrow.', say: 'back {p} in public', fx: [['mood', 'star', 7], ['appr', -0.01]], to: [[75, 'snap'], [25, 'deeper']] },
           { tone: 'HONEST', l: 'BRING IN COMPETITION', q: 'We are going to bring in a few legs and let them kick. Competition is good for everybody.', say: 'bring in competition for {p}', fx: [['mood', 'star', -5], ['appr', 0.02]], to: [[45, 'snap'], [55, 'deeper']] },
@@ -409,7 +420,7 @@ const ARCS = {
     } },
   qbrace: { name: 'Quarterback Controversy', w: 1, who: 'qbpair', min: 0, first: 'shine', bridge: null, cat: 'media', mine: true,
     st: {
-      shine: { h: ['Backup {o} Has the Building Talking', 'Quarterback Controversy Brewing in {team}?'], b: ['{o} looked sharp in practice reps, and {p} did not. The whispers have started.'], wait: [1, 2], next: [[1, 'letters']] },
+      shine: { h: ['Backup {o} Has the Building Talking', 'Quarterback Controversy Brewing With the {team}?'], b: ['{o} looked sharp in practice reps, and {p} did not. The whispers have started.'], wait: [1, 2], next: [[1, 'letters']] },
       letters: { h: ['The Mailbag Has Picked Sides: {p} or {o}?', 'Fans Split Down the Middle Over the {team} Quarterback'], b: ['Letters are pouring in. Half want {o}. The other half want the other half to calm down.'], wait: [1, 2], next: [[1, 'presser']],
         ask: { verb: 'press', q: 'Coach, who is your starting quarterback this week?', opts: [
           { tone: 'CONFIDENT', l: 'BACK THE STARTER', q: '{p} is our quarterback. That is not a conversation.', say: 'back {p} in public', fx: [['mood', 'star', 5], ['mood', 'o', -4], ['fans', -0.01]] },
@@ -459,7 +470,7 @@ const ARCS = {
           { l: 'ASK FOR TIME', say: 'ask for more time', t: 'A long pause. "Win, then."', fx: [['appr', -0.01], ['morale', 1]] },
           { l: 'LET IT RING', ring: true, def: true, say: 'let the owner go to voicemail', t: 'The voicemail is two words long.', fx: [['appr', -0.02]] },
           { l: 'HANG UP', hang: true, say: 'hang up on the owner', t: 'Bold. Possibly career-defining.', fx: [['appr', -0.03], ['morale', 2]] }] } },
-      stretch: { h: ['Must-Win Stretch for {coach}', 'The Heat Is On in {team}'], b: ['The next few weeks will decide a lot. The players say they have the coach\'s back.'], wait: [2, 3], next: [[50, 'vote'], [50, 'cold']] },
+      stretch: { h: ['Must-Win Stretch for {coach}', 'The Heat Is On for the {team}'], b: ['The next few weeks will decide a lot. The players say they have the coach\'s back.'], wait: [2, 3], next: [[50, 'vote'], [50, 'cold']] },
       vote: { end: true, good: true, h: ['Owner Gives {coach} a Vote of Confidence', '"Our Coach": Owner Backs {coach}'], b: ['A short statement, a firm handshake, a photo op. For now, the seat has cooled.'] },
       cold: { end: true, h: ['Owner Statement on {coach}: "We Will Evaluate"', 'A Chilly Word From the Owner\'s Box'], b: ['Four sentences, none of them warm. The coach says he is focused on Sunday.'] },
     } },
@@ -545,23 +556,23 @@ const ARCS = {
     } },
   run: { name: 'Cinderella Run', w: 1, who: 'team', min: 0, first: 'frame', bridge: null, cat: 'league', mine: true,
     st: {
-      frame: { h: ['Are the {team} This Year\'s Cinderella?', 'Glass Slippers in {team}?'], b: ['Nobody picked them. Nobody is laughing now.'], wait: [2, 3], next: [[55, 'ball'], [45, 'midnight']],
+      frame: { h: ['Are the {team} This Year\'s Cinderella?', 'Glass Slippers for the {team}?'], b: ['Nobody picked them. Nobody is laughing now.'], wait: [2, 3], next: [[55, 'ball'], [45, 'midnight']],
         ask: { verb: 'press', q: 'Coach, are you the surprise team of the league?', opts: [
           { tone: 'HUMBLE', l: 'ONE GAME AT A TIME', q: 'We are not thinking about any of that. One game at a time.', say: 'keep it one game at a time', fx: [['appr', 0.02], ['fans', -0.01]] },
           { tone: 'CONFIDENT', l: 'WE EXPECTED THIS', q: 'It is only a surprise to the people who were not paying attention.', say: 'say they saw it coming', fx: [['fans', 0.03], ['morale', 1], ['appr', -0.01]] },
           { tone: 'NO COMMENT', l: 'NO COMMENT', q: 'Cinderella is a fairy tale. We have a game plan.', say: 'skip the fairy tale', fx: [['morale', 1], ['fans', -0.01]], def: true }] } },
-      ball: { end: true, good: true, h: ['The Slipper Still Fits for {team}', 'Midnight Has Not Struck in {team}'], b: ['The run keeps rolling. The pumpkin carriage has been upgraded to a team bus.'] },
+      ball: { end: true, good: true, h: ['The Slipper Still Fits for {team}', 'Midnight Has Not Struck for the {team}'], b: ['The run keeps rolling. The pumpkin carriage has been upgraded to a team bus.'] },
       midnight: { end: true, h: ['Has the Clock Struck Midnight on {team}?', 'Reality Bites the {team} Story'], b: ['A rough patch has the doubters back. The players say the story is not over.'] },
     } },
   tank: { name: 'Lost Season', w: 1, who: 'team', min: 0, first: 'frame', bridge: null, cat: 'league', mine: true,
     st: {
-      frame: { h: ['Is the {team} Season Already Over?', 'Draft Talk Starts Early in {team}'], b: ['The record is ugly, and the mailbag has started asking about draft position.'], wait: [2, 3], next: [[50, 'fight'], [50, 'fold']],
+      frame: { h: ['Is the {team} Season Already Over?', 'Draft Talk Starts Early for the {team}'], b: ['The record is ugly, and the mailbag has started asking about draft position.'], wait: [2, 3], next: [[50, 'fight'], [50, 'fold']],
         ask: { verb: 'press', q: 'Coach, is it time to start thinking about next year?', opts: [
           { tone: 'HUMBLE', l: 'WE OWE THEM BETTER', q: 'Our fans deserve better than this, and that starts with me.', say: 'apologize to the fans', fx: [['appr', 0.02], ['fans', 0.01], ['morale', -1]], to: [[60, 'fight'], [40, 'fold']] },
           { tone: 'CONFIDENT', l: 'WE PLAY TO WIN', q: 'Nobody in this building is playing for a draft pick. Ask them.', say: 'say nobody is playing for a pick', fx: [['morale', 2], ['appr', -0.01]], to: [[70, 'fight'], [30, 'fold']] },
           { tone: 'NO COMMENT', l: 'NO COMMENT', q: 'I am not going to talk about the draft in October.', say: 'refuse to talk about the draft', fx: [['fans', -0.01]], def: true }] } },
       fight: { end: true, good: true, h: ['{team} Refuse to Quit', 'Pride Week: {team} Play Spoiler'], b: ['Whatever the record says, nobody is mailing it in.'] },
-      fold: { end: true, h: ['{team} Turn Their Eyes to Next Year', 'Wait Till Next Year in {team}'], b: ['The front office is already studying draft tape. Quietly, of course.'] },
+      fold: { end: true, h: ['{team} Turn Their Eyes to Next Year', 'Wait Till Next Year for the {team}'], b: ['The front office is already studying draft tape. Quietly, of course.'] },
     } },
   snow: { name: 'Weather Game', w: 1.2, who: 'team', min: 0, first: 'hype', bridge: null, cat: 'weather', mine: true,
     st: {
@@ -1107,10 +1118,80 @@ const DRAFT_SCHOOLS = ['BAYOU STATE', 'GREAT LAKES TECH', 'NORTH PRAIRIE', 'COAS
   'MAGNOLIA', 'SILVER LAKE', 'FORT ASH', 'PALMETTO BAY', 'BIG SKY NORTH', 'CAPITAL CITY', 'THREE RIVERS', 'SAGEBRUSH', 'MAPLE GROVE', 'SOUTH RIDGE', 'TIDEWATER', 'ELK RAPIDS', 'SUNCOAST', 'BLACK HILLS TECH', 'WINDWARD'];
 const CHANGELOG = [
   { v: "v0.99", secs: [
+    ["REPLAYS", [
+      "A rewinds and D skips ahead. On a phone, swipe right to go forward.",
+      "Poses hold up much better when you rewind and play a moment again.",
+    ]],
+    ["KICKS AND BLOCKS", [
+      "The other team's kicker swings as soon as the holder has the ball.",
+      "Protection holds its block longer, so fewer rushers stroll up to the kicker.",
+      "Beat your man early and you set in the kick's path, hands up, for an almost sure block.",
+    ]],
+    ["TIDIER PAGES", [
+      "Settings search circles the row it opens in red pencil.",
+      "The back arrow and buttons under a player card sit centred together.",
+      "A bye week just says BYE WEEK, and the home title no longer hides under a button.",
+    ]],
+    ["CATCHES, TACKLES AND THROWS", [
+      "The ball shows up in a catcher's hands, not under their helmet, and stays in front of a returner who turns.",
+      "Over the shoulder is for lobs now: bullets are caught with hands out to the ball.",
+      "Far fewer dive tackles. Flips only on head-on hit sticks, more often after a hurdle.",
+      "Leaping defensive backs can come down with it, and a pick is decided when the ball reaches their hands.",
+      "Throws are one quick smooth motion, and handoffs no longer spin the quarterback around.",
+      "The free arm never covers the ball, and nobody stares into the camera after the whistle.",
+      "A ball dropped from the far hand in a celebration falls behind the player.",
+      "One ball on screen: catches never paint a second copy.",
+      "Leaping defenders jump upright at the ball, turn to it and trap a low one in their stomach.",
+      "Tackle dives stop at a blocker instead of flying through them.",
+      "A catch knocked loose right away is incomplete, not a fumble.",
+      "Press corners open their hips once, and receivers keep running under a lob.",
+      "Hands go up early for a dropping lob, and are waiting at the top of a leap.",
+      "Receivers running up the screen keep their back to you while the ball is in the air.",
+      "A diving tackler lands on their front or side, never upside down over the runner.",
+      "A celebrating player with nothing to do with the ball keeps it tucked.",
+      "Celebrating players tuck the ball while they run.",
+      "No ghost hand on the ball while a catcher turns, and no extra arms on a corner reaching for a pass.",
+      "Players ease into standing still: no stray steps when they all but stop.",
+      "Corners watch the ball with their head and turn their body once to play it.",
+    ]],
+    ["COACH, CAMERA AND KICKS", [
+      "Coach's notes stay in one spot behind your quarterback, and the steering notes always show their keys.",
+      "No more drill whiteboard over camps: the sticky note says it all.",
+      "Camps only say Got it when you really pull it off: catch it, beat him, reach the line.",
+      "Move lessons slow down only when a free tackler is about to get you, and the move always works.",
+      "A sticky note on screen stays put: no more jumping across the field.",
+      "Every sticky note has the same buttons underneath. Notes to read wait for GOT IT or NEXT.",
+      "Big camera jumps cross-fade, show cards, clips and penalty replays too with no more dips to black, and highlight follow shots start at the snap.",
+      "Around the League clips play at halftime after a pregame show.",
+      "Punters hold the ball out, drop it and boot it. Returners basket-catch punts and kickoffs.",
+      "Sacks have more looks, and the tutorial's low ball gets a diving catch.",
+      "Your team only uses celebrations you own.",
+      "A runner outside the last block stays outside, and highlight key tips clear the bottom bar.",
+    ]],
+    ["DB CAREER", [
+      "An easier bench press that leans the way you press, and holds itself level on phones.",
+      "One ball and hands up in the gauntlet. Click or tap starts the combine events.",
+      "Real drills: the QB throws to the receiver and never runs, a catch ends a 1v1, and 7-on-7 is seven on offense.",
+      "A well-timed jam or pick pays off.",
+      "Your DB coasts after a score, always lines up at corner or safety, and a jammed receiver runs on normally.",
+      "Cleaner position battle card and BEFORE YOU CONTINUE buttons.",
+    ]],
+    ["SIMS AND THE POST", [
+      "Simmed drives add up: no touchdown longer than the field, and goal to go reads right.",
+      "A simmed pick is spotted where it was caught, and going for it no longer turns into a punt.",
+      "The Post has better grammar with names, numbers and draft picks.",
+      "The booth, sim drives and notices count right, and long hair sits neatly under helmets.",
+    ]],
     ["TACKLES AND CARRIES", [
       "Your carrying arm rocks a little as you run.",
       "Tackled players stay down longer and get up slower, never two at once.",
       "Tacklers watch their man the whole way down, and the pair falls away from the hit.",
+      "Players walking around after the whistle no longer shiver in place.",
+      "Diving tacklers land on the turf instead of hanging at the runner's waist.",
+      "A player who makes a pick and gets tackled stays down a beat before celebrating.",
+      "Catches over the head keep the ball in the hands, never down at the hip.",
+      "Celebrations start with the ball coming out of the tuck, no jump.",
+      "On a throw the free arm points at the target, and the ball shows behind the helmet.",
     ]],
     ["REAL FACES", [
       "Every haircut from every angle, cheerleaders with their own look, and the sideline turns to face the play.",
@@ -1118,7 +1199,9 @@ const CHANGELOG = [
       "Players look like their card on the field, helmet on or off.",
       "Real face shapes, jaws, chins, eyes, brows, noses and ears.",
       "Every beard style and earring shows.",
+      "Long hair falls behind the neck and collar, and full beards follow the jaw.",
       "The sideline gets its own faces, glasses and all.",
+      "Longer cheer hair, pom-poms in their hands, a proper grip on the mop, and no more bench people popping in and out.",
     ]],
   ] },
   { v: "v0.98", secs: [
@@ -1209,6 +1292,7 @@ const CHANGELOG = [
       "Combine players wear a tight shirt, no pads.",
       "Workshop files are plain text, easy to edit with AI: change a rating in one place.",
       "The NFL Week 13 league is the new default league: new franchises, scrimmages and the stock teams in the Workshop all start from it. Saved franchises keep their own.",
+      "Tougher team star ratings to match the new rosters. Saved franchises rate as before.",
       "New faces: exact skin colour, heart and diamond heads, square jaws, van dykes, pencil mustaches, long locs, single studs, thick silver chains."]],
     ["BODIES THAT MATCH THE PLAY", [
       "Players running away from you show their backs: the back of the helmet, the number, heels kicking up.",

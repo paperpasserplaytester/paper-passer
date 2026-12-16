@@ -84,18 +84,21 @@ function throwTarget() {
 }
 
 const PASS_ARC = { time: 1.18 };   // every pass hangs x as long as its straight-line flight at its ball speed
-// the delivery's one path, for the drawn hand and the game ball alike. k = the share of the delivery gone. Up to THROW_ARM.load: the load, from the chest hold
-// where the hand was when the delivery began (h0 = [f, y, s], the drawn hold; QB_HOLD without one) round to the cocked spot by his ear; then the drive, over the top to the release spot (THROW_HAND). Body frame [f, y, s], a scratch: read it at once
+// the delivery's one path, for the drawn hand and the game ball alike: one smooth arc from the chest hold where the hand was when it began (h0 = [f, y, s],
+// the drawn hold; QB_HOLD without one) back and up through the cocked spot by his ear (moving, never stopped there), over the top and into the release
+// (THROW_HAND). k = the share of the delivery gone; THROW_ARM.load = the share spent going back. Body frame [f, y, s], a scratch: read it at once
 const THROW_B = [0, 0, 0];
 const thrBend = (a, b, c, u) => (1 - u) * (1 - u) * a + 2 * u * (1 - u) * b + u * u * c;
+const thrHerm = (a, ma, b, mb, u) => { const u2 = u * u, u3 = u2 * u; return (2 * u3 - 3 * u2 + 1) * a + (u3 - 2 * u2 + u) * ma + (3 * u2 - 2 * u3) * b + (u3 - u2) * mb; };
 function throwSpot(k, h0) {
-  const A = THROW_ARM, C = A.cock, H = QB_HOLD, R = THROW_HAND;
-  if (k < A.load) {
-    const u = smooth01(k / A.load);
-    THROW_B[0] = thrBend(h0 ? h0[0] : H.f, A.via[0], C[0], u); THROW_B[1] = thrBend(h0 ? h0[1] : H.y, A.via[1], C[1], u); THROW_B[2] = thrBend(h0 ? h0[2] : H.s, A.via[2], C[2], u);
+  const A = THROW_ARM, C = A.cock, H = QB_HOLD, R = THROW_HAND, L = A.load, V = A.cockV, E = A.relV, a = A.carry;
+  if (k < L) {
+    const x = k / L, u = thrHerm(0, 1.5, 1, a * L / (1 - L), x);   // (time on the path: quick off the chest, still moving at the cock, the same speed the drive starts with)
+    const h = h0 ? h0[0] : H.f, y = h0 ? h0[1] : H.y, s = h0 ? h0[2] : H.s;
+    THROW_B[0] = thrHerm(h, C[0] - h, C[0], V[0], u); THROW_B[1] = thrHerm(y, C[1] - y, C[1], V[1], u); THROW_B[2] = thrHerm(s, C[2] - s, C[2], V[2], u);
   } else {
-    const u = Math.pow(Math.min(1, (k - A.load) / (1 - A.load)), A.whip);
-    THROW_B[0] = thrBend(C[0], A.top[0], R.f, u); THROW_B[1] = thrBend(C[1], A.top[1], R.y, u); THROW_B[2] = thrBend(C[2], A.top[2], R.s, u);
+    const x = Math.min(1, (k - L) / (1 - L)), u = a * x + (1 - a) * x * x * x;   // (speeding up into the release)
+    THROW_B[0] = thrHerm(C[0], V[0], R.f, E[0], u); THROW_B[1] = thrHerm(C[1], V[1], R.y, E[1], u); THROW_B[2] = thrHerm(C[2], V[2], R.s, E[2], u);
   }
   return THROW_B;
 }
@@ -735,7 +738,7 @@ function settle(p, dt) {
   p.x += p.vx * dt; p.y += p.vy * dt;
   wallHold(p);
   const spr = celebSpread(p, dt);   // (men not celebrating drift apart, out of the cast's space: 07-drawing)
-  p.moving = Math.hypot(p.vx, p.vy) > 0.8 * YD || spr > CELEB_SPREAD.moveAt;
+  p.moving = Math.hypot(p.vx, p.vy) > 0.8 * YD || spr > (p.moving ? CELEB_SPREAD.stopAt : CELEB_SPREAD.moveAt);   // (walks from moveAt, stands under stopAt: a drift hovering at one line flicked his legs on and off)
   p.reach = p.engaged = false;
 }
 
@@ -1059,7 +1062,7 @@ function bobHand(B, dn) {
     else { BOB_H.x = p.x + Math.cos(p.act.angle || 0) * figReach(p, 14 * S); BOB_H.y = p.y + Math.sin(p.act.angle || 0) * figReach(p, 14 * S); }
     BOB_H.z = (p.z || 0) + figZ(p, P.zDive * S); return BOB_H;
   }
-  const R = p.action === 'jump' ? BRING.two : BRING.low;   // (the body point the drawn hands reach to)
+  const R = p.action !== 'jump' ? BRING.low : p.catchBand === 'waist' || p.catchBand === 'low' ? BRING.belly : BRING.two;   // (the body point the drawn hands reach to)
   BOB_H.x = p.x + figX(p, (R[0] - 2 * dn) * S) * p.face; BOB_H.y = p.y; BOB_H.z = (p.z || 0) + figZ(p, -(R[1] + 3 * dn) * S);
   return BOB_H;
 }
@@ -1295,8 +1298,16 @@ function catchTuckK(p, c = clock) {
 // cgT / ctG / cgPid = when and how long (taped), read by glideOn: while it runs the world ball is drawn flying in and his hands hold none (ballOwner)
 function catchFromSet(p) {
   const d = Math.hypot(ball.x - p.x, ball.y - p.y, ball.z - (p.z || 0) - figZ(p, 10 * S)) / YD;
-  p.catchFrom = { x: ball.x, y: ball.y, z: ball.z, t: clock, d: Math.min(CATCH_GLIDE_MAX, Math.max(CATCH_GLIDE, d / CATCH_GLIDE_V)) };
+  p.catchFrom = { x: ball.x, y: ball.y, z: ball.z, dx: ball.x - p.x, dy: ball.y - p.y, dz: ball.z - (p.z || 0), face: p.face || 1, t: clock, d: Math.min(CATCH_GLIDE_MAX, Math.max(CATCH_GLIDE, d / CATCH_GLIDE_V)) };
   p.cgT = clock; p.ctG = p.catchFrom.d; p.cgPid = runPid;
+  p.ctBand = p.catchBand || null;   // (the band it was caught in: where the bring-in starts, bringFrom)
+}
+// the body point a two-handed catch is pulled in from: a waist / shin ball is trapped at the stomach, never brought down from over his head
+const bringFrom = p => p.oneHanded ? BRING.one : p.ctBand === 'waist' || p.ctBand === 'low' ? BRING.belly : BRING.two;
+// where the glide starts from NOW: the touch spot in his body frame, so his run carries it and a turn mirrors it (never left behind him)
+const CF_AT = { x: 0, y: 0, z: 0 };
+function catchFromAt(p, cf) {
+  CF_AT.x = p.x + cf.dx * ((p.face || 1) * cf.face > 0 ? 1 : -1); CF_AT.y = p.y + cf.dy; CF_AT.z = (p.z || 0) + cf.dz; return CF_AT;
 }
 // is the catch glide on him running (live, or on the tape's clock in a replay)?
 function glideOn(p) {
@@ -1386,7 +1397,7 @@ function batDown(d) {
   ball.spiked = true;
 }
 // a DB getting to the ball for a breakup / tip: a low or far-off ball he lays out for, else he swats at it standing
-const DB_DIVE = { lowZ: 24 * S, far: 0.55, chance: 0.75, dur: 0.45, lunge: 1.4 * YD };
+const DB_DIVE = { turfZ: 10 * S, lowZ: 24 * S, far: 0.55, chance: 0.75, dur: 0.45, lunge: 1.4 * YD };
 // A tip only counts if a hand visually gets to the ball: dbTouch is the distance from his shoulder (a jump lifts it) to the ball against his
 // arm's length (HAND.reach, with a step / lean); a one-hander stretches farther (oneExtra); a trailing DB's stab is longer still (trail).
 // A diving tip lands when his fingertips reach the ball (see the dive loop in updateFlight).
@@ -1512,7 +1523,7 @@ function intercept(d, diving = false) {
   const blind = d.team === 'def' && (state === 'flight' || state === 'loose') && (d.eyes === 'receiver' || !facingPlay(d)) && !(d.userJump && udCtl(d))
     && !(d.action === 'jump' && Math.hypot(ball.x - d.x, ball.y - d.y) <= PICK_HANDS.reach * YD * BLIND_PICK.near && Math.random() < BLIND_PICK.chance);   // (a ball that lands right in both hands of a leaping man is a pick even if he never saw it: skill, not just looks)
   if (blind) { if (tgt && dist(d, tgt) < 1.5 * YD && (ball.inAir || ball.loose)) breakUp(d); return; }
-  if (!(udCtl(d) && d.userJump && (d.userJump.q >= DEF.jump.perfect || tut)) && contestPick(d)) return;   // the receiver made a play on it: no pick (unless you timed the jump perfectly)
+  if (!(udCtl(d) && d.userJump && (d.userJump.q >= DEF.jump.perfect || d.userJump.sure || tut)) && contestPick(d)) return;   // the receiver made a play on it: no pick (unless you timed the jump perfectly)
   // a pick only counts once the ball is in his hands: out past his reach it isn't his; already being hit by the offense before it gets there = broken up
   if (!diving && (ball.inAir || state === 'flight') && Math.hypot(ball.x - d.x, ball.y - d.y) > PICK_HANDS.reach * YD) return;
   if (diving) { const h = pickHands(d); if (Math.hypot(ball.x - h.x, ball.y - h.y) > PICK_HANDS.dive * YD) return; }   // (a diving pick too: only where his outstretched hands are)
@@ -1656,6 +1667,19 @@ const ballInBounds = c => {
 // A heavier, faster hit takes him down quicker.
 // a runner already laid out on the turf from his own dive stays lying there when he is touched (never stood up for the fall)
 const TACKLE_WET = { push: 0.35, time: 0.2 };   // a tackle's slide on a slick field starts at the dry speed and lasts x(1 + push*P) x(1 + time*P) as long, so it goes that much further (P = rain + snow weight, wxP)
+// the tackler on his feet with both arms round the runner (act.rx / ry = where he is now, eased onto ox / oy in updateAction)
+function tkStand(c, d, back, launchFace = d.act && d.act.face) {
+  const ox = d.x - c.x, oy = d.y - c.y, ol = Math.hypot(ox, oy) || 1;
+  d.action = 'wrap'; d.engaged = false; d.reach = false; d.lockedTo = null;
+  d.face = Math.abs(ox) > 0.1 * YD ? (ox < 0 ? 1 : -1) : launchFace || (c.x >= d.x ? 1 : -1);   // (he looks at the man he has hold of, from the side of him he is on; level with him: the way he launched)
+  // they go down together the same way, so both helmets end up on the same side: the tackler falls the
+  // way the runner's head goes (forward if he faces that way, over backwards underneath him if not),
+  // and onto his side too when the runner's knocked over sideways
+  const fd = back ? -c.face : c.face;
+  d.act = { t: 0, target: c, ox: ox / ol * 0.55 * YD, oy: oy / ol * 0.45 * YD, angle: 0, back: fd !== d.face, side: c.act.side,
+            fallTime: c.act.fallTime, drag: c.act.drag, rx: ox, ry: oy };
+  d.tackling = false; d.z = 0;
+}
 const onTurfDive = c =>c.action === 'dive' && c.act && c.act.pt != null;
 function wrapTackle(c, d, rnd = Math.random) {   // (rnd: the sack passes a hash stream, sackRnd, so its looks roll no Math.random)
   if (onTurfDive(c)) { c.vx = c.vy = 0; return; }
@@ -1728,16 +1752,7 @@ function wrapTackle(c, d, rnd = Math.random) {   // (rnd: the sack passes a hash
     d.act.pin = { target: c, ox: fixed ? -diveDir.ux * 0.5 * YD : ox / cl * Math.min(cl, 0.7 * YD), oy: fixed ? -diveDir.uy * 0.35 * YD : oy / cl * Math.min(cl, 0.5 * YD), angle: Math.atan2(diveDir.uy, diveDir.ux) };
     d.tackling = false;
   } else if (d) {
-    const ol = Math.hypot(ox, oy) || 1;
-    d.action = 'wrap'; d.engaged = false; d.reach = false; d.lockedTo = null;
-    d.face = Math.abs(ox) > 0.1 * YD ? (ox < 0 ? 1 : -1) : launchFace || (c.x >= d.x ? 1 : -1);   // (he looks at the man he has hold of, from the side of him he is on; level with him: the way he launched)
-    // they go down together the same way, so both helmets end up on the same side: the tackler falls the
-    // way the runner's head goes (forward if he faces that way, over backwards underneath him if not),
-    // and onto his side too when the runner's knocked over sideways
-    const fd = back ? -c.face : c.face;
-    d.act = { t: 0, target: c, ox: ox / ol * 0.55 * YD, oy: oy / ol * 0.45 * YD, angle: 0, back: fd !== d.face, side: c.act.side,
-              fallTime: c.act.fallTime, drag: c.act.drag, rx: ox, ry: oy };
-    d.tackling = false; d.z = 0;
+    tkStand(c, d, back, launchFace);
   }
 }
 
@@ -1926,6 +1941,11 @@ function bigHitLaunch(c, d) {
 
 function fumble(c, big, called) {   // called = already announced (STRIPPED / STRIP SACK): no FUMBLE callout on top
   c.hasBall = false; stiffClear(c);
+  if (c === tgt && c.ctPid === runPid && clock - c.ctT < CATCH_RULE.secure && patMode === null) {   // (never made it his: a live pass, dead on the turf)
+    ball.x = c.x; ball.y = c.y; ball.z = (c.z || 0) + figZ(c, TUCK_Z * S); ball.vx = c.vx * 0.3; ball.vy = c.vy * 0.3;
+    ball.fumble = ball.tucked = false;
+    return popLoose(c, 'Knocked loose!', 60 * S, YD);
+  }
   pstFumble(c);
   const fd = allPlayers().filter(o => o.team !== c.team && dist(o, c) < 2.5 * YD).sort((a, b) => dist(a, c) - dist(b, c))[0];   // (who knocked it out: the nearest opponent on him)
   celebNote('fum', fd); xfEvent(c.src, 'fumT'); if (fd) xfEvent(fd.src, 'forcedFum');   // (star factor counts)
@@ -1979,7 +1999,11 @@ function sackCall() {
 const SKR = { r: null, n: 0 };
 function sackRnd() { return tlH(runPid, (qb && qb.num) | 0, ((SKR.r && SKR.r.num) | 0) + 301 + SKR.n++); }
 // one pick: a QB-only sack look where the hit calls for one (mid-throw, from behind, low...), else a tackle look like any carrier's
-function sackLook(q, r, thr) { if (!sackLookPick(q, r, thr)) tkLookPick(q, r, false); }
+const SACK_LOOK = { tkShare: 0.5 };   // the share of sacks that get a regular tackle / fall look when a sack-only look fits too
+function sackLook(q, r, thr) {
+  if (tlH(runPid, (r.num | 0) * 100 + (q.num | 0), 131) < SACK_LOOK.tkShare && !MOVE_LOOK.force.sack2) tkLookPick(q, r, false);
+  else if (!sackLookPick(q, r, thr)) tkLookPick(q, r, false);
+}
 function sack(r) {
   if (ucShield()) return;   // (still taking the snap under center: he gets there a beat later)
   if (tut && udCtl(r)) tutEvent('dblitz', 'dline');
@@ -2095,7 +2119,31 @@ const DIVE = { push: 3, vMin: 4.5, vMax: 16, plant: 0.8, friction: 34, slideMax:
 const DIVE_FEEL = { min: 0.55, fullSpeed: 8 * YD };   // reach: x the lunge standing still .. the full lunge at fullSpeed or faster
 // a dive for the ball is never longer than lunge yd and never aims more than oob yd past a sideline (balls sailing out of bounds made players "teleport" after them)
 const DIVE_CAP = { lunge: 5.25, oob: 1.2 };
-const DIVE_BODY = { r: 0.7 };   // yd: a tackle dive that reaches a blocker's body (not the carrier's) stops there, missed
+const DIVE_BODY = { r: 0.7 };   // yd: a tackle dive that reaches a blocker's body (not the carrier's) stops there, missed; none is launched through one
+const LEAP_GAP = 0.8;   // yd: the closest a leaping defender's body comes to another man's (shoulder to shoulder, never through him)
+// is one of the carrier's men standing on the line from (x, y) to (tx, ty), short of the far end?
+function bodyBetween(d, c, x, y, tx, ty) {
+  const mx = tx - x, my = ty - y, ml = Math.hypot(mx, my);
+  if (ml < 1) return false;
+  for (const b of allPlayers()) {
+    if (b.team === d.team || b === c || b.hasBall || lyingDown(b) || b.action === 'getup') continue;
+    const bx = b.x - x, by = b.y - y, t = (bx * mx + by * my) / ml;
+    if (t > 0 && t < ml - DIVE_BODY.r * YD * 0.5 && Math.abs(bx * my - by * mx) / ml < DIVE_BODY.r * YD) return true;
+  }
+  return false;
+}
+// a contested leap keeps LEAP_GAP between bodies: a leaping defender is held off every man round him; a leaping receiver holds the defenders off
+// him (he stays on his spot under the ball)
+function leapGap(p) {
+  const own = p.team === 'def';
+  for (const b of allPlayers()) {
+    if (b === p || lyingDown(b) || b.action === 'dive' || (!own && b.team !== 'def')) continue;
+    const dx = p.x - b.x, dy = p.y - b.y, d = Math.hypot(dx, dy), min = LEAP_GAP * YD;
+    if (d >= min) continue;
+    const ux = d > 0.5 ? dx / d : -p.face, uy = d > 0.5 ? dy / d : 0;
+    if (own) { p.x = b.x + ux * min; p.y = b.y + uy * min; } else { b.x = p.x - ux * min; b.y = p.y - uy * min; }
+  }
+}
 const REV_DIVE = { cut: 0.45, side: 0.45 };   // diving back against his own momentum: up to this much less reach (x), any dive; side = share of that a dive straight across his run pays (sideways is not free)
 function diveLaunch(p, ux, uy) {
   const vx = p.vx || 0, vy = p.vy || 0, sp = Math.hypot(vx, vy), cos = sp > 0.3 * YD ? (vx * ux + vy * uy) / sp : 0;
@@ -2412,11 +2460,16 @@ function setVelocity(p, px, py, dt) {
   }
   p.moving = Math.hypot(p.vx, p.vy) > 3;
   // (a defender doesn't flip his hips to follow a carrier who is going backwards: he only turns round for a real run the other way)
-  const turnV = p.team === 'def' && state === 'run' && runner && runner.team === 'off' && runner.vx < 0 && !(p === ud && defLive()) ? 5 * YD : 3;
+  const cov = p.team === 'def' && (state === 'flight' || state === 'loose') && !!p.role && p.role !== 'DE' && p.role !== 'DT' && !(p === ud && defLive());   // (a cover man with the ball up: he turns only for a real run, either way, and not again within FACE_TURN.hold s)
+  const turnV = p.team === 'def' && state === 'run' && runner && runner.team === 'off' && runner.vx < 0 && !(p === ud && defLive()) ? 5 * YD : p.hasBall || cov || (p.team === 'def' && (p.passed || p.turned)) ? FACE_TURN.run * YD : 3;   // (the man with the ball, or a cover man with his hips open, stays facing his run: a near-zero drift along the field never flips him)
   // (a passer in his follow-through / post-release drift keeps facing where he threw (throwBall set it): drifting back a
   // (a back-seven man moving before the snap keeps facing the offense: a walk back out is a backpedal, not a turn round)
   const preHold = state === 'pre' && p.team === 'def' && p.role && p.role !== 'DE' && p.role !== 'DT' && !kickoff && !(p === ud && defLive());
-  if (!(p.coast || p.action === 'throw' || preHold)) { const lat = FACE_TURN.lat * Math.hypot(p.vx, p.vy); if (p.vx > Math.max(turnV, lat)) p.face = 1; else if (p.vx < -Math.max(3, lat)) p.face = -1; }
+  if (!(p.coast || p.action === 'throw' || preHold || (cov && clock - (p.faceT ?? -9) < FACE_TURN.hold))) {
+    const lat = FACE_TURN.lat * Math.hypot(p.vx, p.vy), f0 = p.face;
+    if (p.vx > Math.max(turnV, lat)) p.face = 1; else if (p.vx < -Math.max(cov ? turnV : 3, lat)) p.face = -1;
+    if (cov && p.face !== f0) p.faceT = clock;
+  }
   if (p.team === 'def' && p.role && p.role !== 'DE' && p.role !== 'DT') noteDefCut(p, dt);
 }
 // a DB / linebacker changing direction: chop his feet on a sharp turn, plant and go on a milder one
@@ -2563,14 +2616,9 @@ function updateAction(p, dt) {
     p.y = a.fy + (a.ty - a.fy) * e;
     if (p.tackling && !a.pin && runner && runner !== p && a.t < a.dur) {   // (a tackle dive can't fly through a blocker: it stops dead against his body, and that dive is over)
       const mx = p.x - lieX, my = p.y - lieY;
-      for (const b of allPlayers()) {
-        if (b.team === p.team || b === runner || b.hasBall || lyingDown(b) || b.action === 'getup') continue;
-        const bx = b.x - lieX, by = b.y - lieY;
-        if (Math.hypot(b.x - p.x, b.y - p.y) < DIVE_BODY.r * YD && bx * mx + by * my > 0 && dist(p, runner) > Math.hypot(bx, by)) {
-          p.x = lieX; p.y = lieY; a.fx = a.tx = p.x; a.fy = a.ty = p.y; p.resolved = true; p.downMiss = true;
-          p.recoverUntil = Math.max(p.recoverUntil || 0, clock + MISSED_DOWN);
-          break;
-        }
+      if (bodyBetween(p, runner, lieX, lieY, p.x + mx, p.y + my) && dist(p, runner) > DIVE_BODY.r * YD) {   // (going on would put him into a man: he lands short of him)
+        p.x = lieX; p.y = lieY; a.fx = a.tx = p.x; a.fy = a.ty = p.y; p.resolved = true; p.downMiss = true;
+        p.recoverUntil = Math.max(p.recoverUntil || 0, clock + MISSED_DOWN);
       }
     }
     if (a.lowHit && !a.lowHit.done && k2 >= (a.lowHit.kind === 'cut' ? CUT_LOOK.contact : 0.6)) lowContact(p, a.lowHit);   // (cut block / momentum pancake: the hit lands now)
@@ -2592,6 +2640,8 @@ function updateAction(p, dt) {
     if (a.H == null) { a.H = a.h * jumpK(p) * (p.team === 'def' ? DEF_JUMP_K : 1); a.dur = airTime(a.H); }   // (how long he's up = how high he goes, under AIR.g)
     a.t += dt;
     p.x += p.vx * dt; p.y += p.vy * dt;
+    if (state === 'flight') leapGap(p);
+    if (p.team === 'def' && state === 'flight' && ball.inAir && (p.userJump || p.eyes === 'ball')) pickLookTick(p, a);
     // a receiver going up for it turns back to face the QB
     if (p.team === 'off' && state === 'flight') faceSet(p, Math.sign(qb.x - p.x) || p.face, 'eyesQb', qb.x);
     p.z = airZ(a.t, a.H);

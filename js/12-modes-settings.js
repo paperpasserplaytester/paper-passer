@@ -2815,6 +2815,7 @@ const pdrSpot = (yd, d, togo) => { nextLos = yd * YL; nextDown = d; nextLtg = Ma
 function pdrNew() { oo = null; celTOff(); simMode = 'none'; results = null; newGame(); STATS = newStats(); game.kickPending = null; }   // (a drill's first rep: startTest's own start, for the drills that place the ball themselves)
 function pdrUnflip() { if (twoP && twoP.flipped) flipSides(); twoP = null; }   // (before every rep: back on your own side; a defense rep / a mirrored punt flips again)
 function pdrDef() { if (!twoP) twoP = { flipped: false, to: 3, ai: true }; twoPlayerBall(25, []); }   // (a defense rep after the first: startTest's oo-db / oo-tackle without newGame)
+const pdrDbSet = first => { if (first) { startTest('oo-db'); oo.target = null; } else pdrDef(); };   // (a Career DB's 1v1: the test screen's 1V1 throws at the defender, a drill's QB reads his receiver)
 const pdrRet = () => { const l0 = FIELD - 35 * YL; startKickoff({ los: l0, punterX: Math.min(FIELD + ENDZONE - YL, l0 + PUNT.depth * YL), land: FIELD - 80 * YL, ltg: l0 - 10 * YL }); };   // (startTest 'pr': their punt from their 35)
 const pdrCarSet = () => !PDR || !PDR.pcr || PDR.bat || (typeof PCB_RUN !== 'undefined' && PCB_RUN) ? null : PDR.drills[PDR.di] && PDR.drills[PDR.di].self ? null : PDR.reps ? 'reps' : 'drill';   // (a Career practice: REPS = you and one partner, a drill = a fuller field)
 const pdrSideY = y => y < MID ? Y_MIN + 2.5 * YD : Y_MAX - 2.5 * YD;   // (a sideline drill's boundary spot on the side of y: as wide as a route may go, clampRouteY)
@@ -2976,20 +2977,20 @@ const PRAC_DRILLS = [
     score: r => r.kind === 'td' ? 0 : r.kind === 'turnover' ? 1 : r.yds <= PRAC_DRILL.markYd ? 1 : Math.max(0, 1 - (r.yds - PRAC_DRILL.markYd) / PRAC_DRILL.markFade) },
   // a Career defensive back's REPS / DRILLS (unit 'car': never in the franchise's pools): he is the cover man (a corner against the outside receiver, a safety against the slot)
   { id: 'dbpress', unit: 'car', pickEnd: true, contact: true, name: 'PRESS 1V1', reps: 3, tip: 'Jam him. Ride his hip.', cast: () => pdDbCast(), hero: c => c.def,
-    setup: first => { if (first) startTest('oo-db'); else pdrDef(); }, ok: 'LOCKED UP', fix: 'Win the first step.',
+    setup: pdrDbSet, ok: 'LOCKED UP', fix: 'Win the first step.',
     score: r => /INTERCEPT|PICK/i.test(r.text) ? 1 : /incomplete/i.test(r.text) ? 0.85 : r.kind === 'td' ? 0 : r.caught ? Math.max(0, 0.3 - Math.max(0, r.yds) / 30) : 0.5 },
   { id: 'dbbreak', unit: 'car', pickEnd: true, name: 'BACKPEDAL AND BREAK', reps: 3, tip: 'Sit. Read him. Break on it.', cast: () => pdDbCast(), hero: c => c.def,
-    setup: first => { if (first) startTest('oo-db'); else pdrDef(); }, ok: 'ON TIME', fix: 'Flip your hips at his cut.',
+    setup: pdrDbSet, ok: 'ON TIME', fix: 'Flip your hips at his cut.',
     score: r => { const D = PRAC_DRILL.pick; return /INTERCEPT|PICK/i.test(r.text) ? 1 : /incomplete/i.test(r.text) ? (r.pbu ? D.pbu : D.inc) : r.kind === 'td' ? 0 : r.caught ? Math.max(0, D.tkl - Math.max(0, r.yds) / 30) : D.inc; } },
   { id: 'dbtip', unit: 'car', pickEnd: true, name: 'TIP DRILL', reps: 3, tip: 'Eyes on the ball. Take it.', cast: () => pdDbCast(), hero: c => c.def,
-    setup: first => { if (first) startTest('oo-db'); else pdrDef(); }, ok: 'BALL SKILLS', fix: 'Attack it at its highest.',
+    setup: pdrDbSet, ok: 'BALL SKILLS', fix: 'Attack it at its highest.',
     score: r => /INTERCEPT|PICK/i.test(r.text) ? 1 : r.pbu ? 0.7 : /incomplete/i.test(r.text) ? 0.4 : 0 },
   { id: 'dbtackle', unit: 'car', name: 'OPEN FIELD TACKLE', reps: 3, tip: 'Break down. Wrap him up.', mark: true,
     cast: () => ({ kind: 'rb', qb: pdBest('QB'), off: pdBest('RB'), def: pdDbCast().def }), hero: c => c.def,
     setup: first => { if (first) startTest('oo-tackle'); else pdrDef(); if (oo) oo.play = 'run'; }, run: true, ok: 'WRAPPED UP', fix: 'Take a good angle.',
     score: r => r.kind === 'td' ? 0 : r.kind === 'turnover' ? 1 : r.yds <= PRAC_DRILL.markYd ? 1 : Math.max(0, 1 - (r.yds - PRAC_DRILL.markYd) / PRAC_DRILL.markFade) },
   { id: 'db7', unit: 'car', name: '7-ON-7 DEFENSE', reps: 3, tip: 'Read the QB. Close fast.', cast: () => pdDbCast(), hero: c => c.def,
-    setup: first => { if (first) startTest('oo-db'); else pdrDef(); }, ok: 'NOTHING OPEN', fix: 'Stay in phase. Swat it.',
+    setup: first => pdrOO(first, '7on7', true), ok: 'NOTHING OPEN', fix: 'Stay in phase. Swat it.',
     score: r => /INTERCEPT|PICK/i.test(r.text) ? 1 : /incomplete/i.test(r.text) ? 0.8 : r.kind === 'td' ? 0 : r.caught ? Math.max(0, 0.4 - Math.max(0, r.yds) / 25) : 0.5 },
   { id: 'ladder', unit: 'kick', name: 'ACCURACY LADDER', reps: 5, tip: 'Every kick backs up. Stay true.',
     hero: () => pdrOwn(kickerFor(pdrMe(), 'fg')),
@@ -3057,7 +3058,7 @@ function pracDrillNext() {   // the next rep, the next drill, or the end (game s
   if (P.pcr && !P.bat && !P.camp && !P.noteSeen) { P.note = d; P.noteSeen = true; }   // (a Career drill / reps: its name on a sticky note before the first rep, once a session)
 }
 function pracDrillRep(text, next, kind, o) {   // from endPlay (the step): the rep's score; the next rep comes PRAC_DRILL.wait game s later (o = result fields a probe forces)
-  const P = PDR; if (!P || P.di < 0 || P.wait > 0) return;
+  const P = PDR; if (!P || P.di < 0 || P.wait > 0 || (P.camp && !(CAMPR && CAMPR.next))) return;   // (a camp rep ends at its NEXT button)
   const d = P.drills[P.di], yds = Number.isFinite(next) ? (next - los) / YL : 0, end = kind === 'td' ? FIELD : next;
   let car = null; for (const p of allPlayers()) if (p.hasBall) { car = p; break; }
   const caught = !!(car && car !== qb && car.team === 'off' && recs.includes(car)), mine = !!(car && car === P.hero);   // (mine = the hero has it)
@@ -3081,6 +3082,7 @@ function pracDrillTick(dt) {   // top of update(): true = this step moved to the
     if (d && d.cpu) udInputAt = -1e12;   // (a battle rep the computer runs: your defender is the computer's from the snap, whatever is pressed)
     if (d && d.tick && d.tick(P, dt) === true && d.self) return true;
     if (d && d.pickEnd && state === 'picked') endPlay('INTERCEPTED', los, '');   // (a 1v1 rep is over the moment he picks it: no return)
+    if (d && !P.camp && oo && oo.mode === 'db' && state === 'run' && runner && runner !== qb && runner.team === 'off' && runner.hasBall) endPlay('CAUGHT', runner.x, '');   // (a DB's 1v1: a catch is the fail, no run to the end zone)
     if (d && !d.sackClock && !d.self && pdrClockOn(d)) pdrThrowClock();   // (a Career rep with no rusher: the sack clock still runs)   // (a drill's own per-step check: a catch through a ring, a scramble, the rusher home; may score the rep itself. self = it stepped the rep itself, the rest of update waits: the combine's field events)
     if (!(P.wait > 0) && !(P.pcr && !P.camp && !P.bat && state === 'pre') && (P.rt += dt) > (d && d.cap || PRAC_DRILL.repMax)) pracDrillRep('Out of time', los, '', { cap: true });   // (a Career drill / reps rep's clock starts at the snap: it waits for READY / his own snap; camps and battles keep theirs)
     return false;
@@ -3116,7 +3118,7 @@ function pracDrillEnd(left) {   // the last rep's whistle, or LEAVE PRACTICE (le
 }
 // a Career drill / reps' sticky note (PDR.note = the drill): its name, its tip, GOT IT. The tour note's paper; the press is acted on at its release,
 // every end path clears it (pdrNoteDown from the game's pointerdown, which swallows every other press while it is up)
-const PDR_NOTE = { card: { x: 370, y: 210, w: 540, h: 250 }, btn: { x: 560, y: 384, w: 160, h: 56 } };
+const PDR_NOTE = { card: { x: 370, y: 210, w: 540, h: 170 }, btn: { x: 370, y: 392, w: 160, h: 54 } };   // (the button under the note, as the Career's)
 let pdrNoteTap = null;
 function pdrNoteDraw() {   // (draw(), after the drill's HUD)
   const P = PDR, d = P && P.note; if (!d || paused || (rec && rec.replaying)) return;
@@ -3130,7 +3132,7 @@ function pdrNoteDraw() {   // (draw(), after the drill's HUD)
     uiText(String(d.name || ''), 0, -C.h / 2 + 64, C.w - 48, 44, 34, 1, `bold #px ${CAR_HAND}`, C.w - 48);
     uiText(String(d.tip || ''), 0, -C.h / 2 + 118, C.w - 48, 40, 24, 1, `#px ${CAR_HAND}`, C.w - 48);
     ctx.restore();
-    menuBtn(PDR_NOTE.btn, 'GOT IT', pdrNoteTap ? IN_GAME_PAPER.yellow : IN_GAME_PAPER.white, 24);
+    menuBtn(PDR_NOTE.btn, 'GOT IT', pdrNoteTap ? IN_GAME_PAPER.yellow : IN_GAME_PAPER.red, 22);
   } catch (e) { drawFail(e); } finally { while (ctxDepth > d0) ctx.restore(); }
 }
 function pdrNoteDown(e, p) { pdrNoteTap = inBtn(p, PDR_NOTE.btn) ? e.pointerId : null; }
@@ -3143,7 +3145,8 @@ window.addEventListener('blur', () => { pdrNoteTap = null; });
 // the HUD: a small whiteboard strip under the top bar (drill, rep dots, score bar, the tip). Baked; rebuilt only when the drill / rep / dark mode changes
 function pracDrillHud() {
   const P = PDR; if (!P || P.di < 0 || state !== 'pre' || (P.pcr && !P.bat)) return;   // (only between plays: hidden while a rep is live; never on a Career's drill / reps)
-  const d = P.drills[P.di], sc = P.sc[P.di] || [], dk = darkOn(), H = TOUCH ? PRAC_DRILL.hud.touch : PRAC_DRILL.hud, k = P.hudKey, L = PRAC_DRILL.hud;
+  const d = P.drills[P.di]; if (d.camp || P.note) return;   // (a sticky note already says it: camps, and a drill's own note)
+  const sc = P.sc[P.di] || [], dk = darkOn(), H = TOUCH ? PRAC_DRILL.hud.touch : PRAC_DRILL.hud, k = P.hudKey, L = PRAC_DRILL.hud;
   const x = !TOUCH && keyTipsShown() ? PAUSE_BTN.x + KEY_TIPS.w + L.gap : L.x;   // (beside the key tips box while it is up, never over it; a phone's tips sit on the right)
   if (!P.hud || !k || k[0] !== P.di || k[1] !== sc.length || k[2] !== dk || k[3] !== x) {
     if (P.hud) P.hud.width = P.hud.height = 0;
@@ -4581,10 +4584,11 @@ function drawTour() {
   const bx = tour.place.x, by = tour.place.y, cu = 18;
   tour.box = { x: bx, y: by, w: bw, h: bh };
   ctx.save(); ctx.translate(bx + bw / 2, by + bh / 2); ctx.rotate(B.tilt); ctx.translate(-bx - bw / 2, -by - bh / 2);
-  ctx.fillStyle = B.shadow; ctx.fillRect(bx + 4, by + 5, bw, bh);
-  ctx.fillStyle = B.paper; ctx.beginPath(); ctx.moveTo(bx, by); ctx.lineTo(bx + bw, by); ctx.lineTo(bx + bw, by + bh - cu); ctx.lineTo(bx + bw - cu, by + bh); ctx.lineTo(bx, by + bh); ctx.closePath(); ctx.fill();
+  const ph = bh - btnRow;   // (the paper ends above the buttons)
+  ctx.fillStyle = B.shadow; ctx.fillRect(bx + 4, by + 5, bw, ph);
+  ctx.fillStyle = B.paper; ctx.beginPath(); ctx.moveTo(bx, by); ctx.lineTo(bx + bw, by); ctx.lineTo(bx + bw, by + ph - cu); ctx.lineTo(bx + bw - cu, by + ph); ctx.lineTo(bx, by + ph); ctx.closePath(); ctx.fill();
   ctx.fillStyle = B.band; ctx.fillRect(bx, by, bw, headH - 4);
-  ctx.fillStyle = B.curl; ctx.beginPath(); ctx.moveTo(bx + bw, by + bh - cu); ctx.lineTo(bx + bw - cu * 0.9, by + bh - cu * 0.9); ctx.lineTo(bx + bw - cu, by + bh); ctx.closePath(); ctx.fill();
+  ctx.fillStyle = B.curl; ctx.beginPath(); ctx.moveTo(bx + bw, by + ph - cu); ctx.lineTo(bx + bw - cu * 0.9, by + ph - cu * 0.9); ctx.lineTo(bx + bw - cu, by + ph); ctx.closePath(); ctx.fill();
   ctx.textAlign = 'left'; ctx.textBaseline = 'middle'; ctx.fillStyle = 'rgba(40,34,20,0.7)'; ctx.font = `bold ${Z.hdFont}px monospace`;
   ctx.fillText(`${TOUR_NAMES[tour.id] || (tour.id.startsWith('prac') ? 'PRACTICE' : 'TOUR')}  ${tour.i + 1}/${tour.steps.length}`, bx + 14, by + headH / 2 - 1);
   ctx.fillStyle = '#2a2418'; ctx.font = `bold ${fs}px monospace`;
@@ -4601,8 +4605,8 @@ function drawTour() {
   if (!locked && !one) menuBtn(tour.btns.end, 'END TOUR', RES.bright, Z.tagFont);
   if (!locked && !one) menuBtn(tour.btns.skip, last ? 'SKIP' : 'SKIP STEP', RES.bright, Z.btnFont);
   if (tour.i > 0 && !locked) menuBtn(tour.btns.back, 'BACK', RES.bright, Z.btnFont);
-  if (locked || doing) { ctx.fillStyle = tour.doneAt ? '#2f8f3a' : '#c0392b'; ctx.font = `bold ${Z.doFont}px monospace`; ctx.textAlign = 'right'; ctx.fillText(tour.doneAt ? 'NICE!' : 'YOUR TURN!', bx + bw - 16, yb + bH / 2); }
-  else menuBtn(tour.btns.next, last ? 'DONE' : 'NEXT', '#6cc070', Z.btnFont);
+  if (locked || doing) { ctx.font = `bold ${Z.doFont}px monospace`; ctx.textAlign = 'right'; pfOut(tour.doneAt ? 'NICE!' : 'YOUR TURN!', bx + bw - 16, yb + bH / 2, tour.doneAt ? '#7ad67a' : '#fffdf4', 4); }
+  else menuBtn(tour.btns.next, last ? 'GOT IT' : 'NEXT', IN_GAME_PAPER.red, Z.btnFont);
   tourBtnDraw = false;
   ctx.restore();
   tourHand(hs);
@@ -4622,7 +4626,7 @@ function tourStrip(st, rects, doing, locked) {   // the note squeezed into one r
   if (!locked && !one) { menuBtn(tour.btns.end, 'END TOUR', RES.bright, Z.tagFont); menuBtn(tour.btns.skip, last ? 'SKIP' : 'SKIP STEP', RES.bright, Z.btnFont); }
   if (tour.i > 0 && !locked) menuBtn(tour.btns.back, 'BACK', RES.bright, Z.btnFont);
   if (locked || doing) { ctx.fillStyle = tour.doneAt ? '#2f8f3a' : '#c0392b'; ctx.font = `bold ${Z.doFont * 0.8}px monospace`; ctx.textAlign = 'center'; ctx.fillText(tour.doneAt ? 'NICE!' : 'YOUR TURN!', nx + bW / 2, yb + Z.btnH / 2); }
-  else menuBtn(tour.btns.next, last ? 'DONE' : 'NEXT', '#6cc070', Z.btnFont);
+  else menuBtn(tour.btns.next, last ? 'GOT IT' : 'NEXT', IN_GAME_PAPER.red, Z.btnFont);
   tourBtnDraw = false;
 }
 const tourLocked = () => { const st = tour && tour.steps[tour.i]; return !!(st && st.need && !st.need()); };
@@ -5272,7 +5276,7 @@ function drawPracFac(plan) {   // plan = the TRAINING PLAN tab (load sliders, tr
     resPanel(30, 492, 618, 120, [[`${D.name}  LEVEL ${F.lvl} OF ${FAC_MAX}`, 24]], RES.bright);
     ctx.fillStyle = RES.line; ctx.font = '15px monospace'; ctx.textAlign = 'left'; ctx.textBaseline = 'middle';
     menuBtn(PR_MORE, 'MORE', RES.bright, 16); ctx.font = '15px monospace'; ctx.textAlign = 'left'; ctx.textBaseline = 'middle';   // (the building's story: a popup, facMore)
-    ctx.fillStyle = RES.dim; ctx.fillText(F.build ? `UNDER CONSTRUCTION: ${F.build.left} of ${F.build.total} weeks to go` : F.lvl >= FAC_MAX ? 'FULLY UPGRADED' : `NEXT LEVEL: ${cost} ¤, ${D.wks[F.lvl - 1]} weeks to build${k === 'rec' && REC_ROOM.slots[F.lvl] > REC_ROOM.slots[F.lvl - 1] ? ', +1 SLOT' : ''}`, 48, 574);
+    ctx.fillStyle = RES.dim; ctx.fillText(F.build ? `UNDER CONSTRUCTION: ${F.build.left} of ${plural(F.build.total, 'week')} to go` : F.lvl >= FAC_MAX ? 'FULLY UPGRADED' : `NEXT LEVEL: ${cost} ¤, ${plural(D.wks[F.lvl - 1], 'week')} to build${k === 'rec' && REC_ROOM.slots[F.lvl] > REC_ROOM.slots[F.lvl - 1] ? ', +1 SLOT' : ''}`, 48, 574);
     const can = !F.build && F.lvl < FAC_MAX && LEAGUE.coins >= cost;
     const free = !F.build && F.lvl < FAC_MAX;
     menuBtn(PR_UP, free ? 'UPGRADE' : '', can ? '#6cc070' : RES.bright, 22, null, free);
@@ -5818,10 +5822,15 @@ function setSrchClick(p) {   // true = taken (main page only)
     return true; }
   return srchClick(SETQ_S, p, SETQ.btn, SETQ.box);
 }
-function setLitDraw() {   // (drawSetCat) the row a search opened, outlined for a moment
+function setLitDraw() {   // (drawSetCat) the row a search opened, circled in red pencil for a moment
   const L = SETQ.lit; if (!L) return; const s = (uiNow() - L.t) / 1000; if (s > SETQ.litS) { SETQ.lit = null; return; }
   const b = L.k ? SET_BTNS[L.k] || SET_BTNS[L.k + 'Dn'] : KEY_BTNS[L.i]; if (!b) return;
-  menuMoving = true; ctx.save(); ctx.strokeStyle = '#e8b400'; ctx.lineWidth = 5; ctx.globalAlpha = 0.6 + 0.4 * Math.sin(s * 9); ctx.strokeRect(b.x - 4, b.y - 4, (L.k && SET_BARS[L.k] ? SETQ.rowW + 76 : b.w) + 8, b.h + 8); ctx.restore();
+  const w = L.k && SET_BARS[L.k] ? SETQ.rowW + 76 : b.w, U = 40, on = Math.min(1, s / 0.3), start = -2.3;   // (the line's width and boil are sized for a unit of U px)
+  menuMoving = true; ctx.save(); ctx.globalAlpha *= Math.max(0, Math.min(1, (SETQ.litS - s) / 0.4));
+  ctx.translate(b.x + w / 2, b.y + b.h / 2); ctx.scale(U, U); ctx.lineCap = 'round';
+  ddSeed = 41 + (Math.floor(uiNow() / 140) % 3) * 131;
+  ddLine(ddEll(0, 0, (w / 2 + 26) / U, (b.h / 2 + 12) / U, 26, start, start + Math.PI * 2.08 * on), '#e2352b', 4.5 / U);
+  ctx.restore();
 }
 function setSearchKey(e) { return !!(typeof settingsOpen !== 'undefined' && settingsOpen && SETQ.qFoc && !setCat) && srchKey(SETQ_S, e); }
 // the halftime show's settings page (HALFTIME SHOW in settings): the master switch and one per segment (SETTINGS.halftime / SETTINGS.ht)
@@ -6101,7 +6110,7 @@ function drawDiffUI() {
     const ph = inSave() ? dynPhase(dynFix(dy)) : 'learn', phT = ph === 'learn' ? 'LEARNING (year 1, up to 50%)' : ph === 'test' ? `TESTING ${Math.min(DYN_M.testGames, Math.floor(dy.ev || 0))} of ${DYN_M.testGames}` : 'SETTLED';
     lines.push([`Adaptive: average ${Math.round(D * 100)}% (${dn(diffNearest(D))})`, RES.line, 20],
       [inSave() ? `Phase: ${phT}` : 'Phase: a new franchise starts LEARNING', RES.dim, 15],
-      [inSave() ? `Year ${LEAGUE.year || 1}, ${dy.games || (season && season.played) || 0} games   trend: ${tr > 0 ? 'UP' : tr < 0 ? 'DOWN' : 'STEADY'}` : 'Each area moves on its own, from live plays', RES.dim, 15]);
+      [inSave() ? `Year ${LEAGUE.year || 1}, ${plural(dy.games || (season && season.played) || 0, 'game')}   trend: ${tr > 0 ? 'UP' : tr < 0 ? 'DOWN' : 'STEADY'}` : 'Each area moves on its own, from live plays', RES.dim, 15]);
   } else if (m === 'preset') lines.push([`Preset: ${dn(diffUiPreset())}`, RES.line, 20], ['The sliders on the right show what it sets.', RES.dim, 15], ['Move one to make your own (CUSTOM).', RES.dim, 15]);
   else lines.push(['Custom: your own sliders', RES.line, 20], ['A tick on each bar is PRO.', RES.dim, 15], ['Arrows: select / adjust, Backspace: reset one.', RES.dim, 15]);
   if (!edit) lines.push(['Read-only here: change it from the home screen.', '#b04020', 15]);
@@ -6293,7 +6302,7 @@ function matchFixed(m, sn = season) {
 // A franchise's numbers live in two shared objects (LEAGUE, career). Both are wiped to a clean slate before a new career starts and before a
 // slot loads, so nothing a save doesn't hold (bought cap room / roster spots, cap hits, the XP bank, coach XP and stars, practice, goals,
 // seen-once tips...) can leak in from the franchise that was open before. CAREER_KEEP = your coach's identity + the tutorials already seen.
-const LEAGUE_NEW = () => ({ firstRun: null, year: 1, fans: 0.4, morale: 55, coins: 15, injNotes: [], approval: 0.5, streak: 0, lastPay: null, capHit: {}, carry: [], picks: {}, awards: [], awardNews: [], tradeNews: [], upgNew: [],
+const LEAGUE_NEW = () => ({ grade: 2, firstRun: null, year: 1, fans: 0.4, morale: 55, coins: 15, injNotes: [], approval: 0.5, streak: 0, lastPay: null, capHit: {}, carry: [], picks: {}, awards: [], awardNews: [], tradeNews: [], upgNew: [],
   depth: null, xp: {}, post: null, fo: null, rb: null, lean: null });
 function leagueReset() {
   for (const [k, d] of Object.entries(Object.getOwnPropertyDescriptors(LEAGUE))) if ('value' in d) delete LEAGUE[k];   // (the getters stay)
@@ -7230,7 +7239,8 @@ function loadFromSlot(i, pre) { choreFlush('loadFromSlot'); SAVE_FP = {}; ftClea
     const src = own ? d.world.settings : SETTINGS_DEF;
     for (const k of Object.keys(SETTINGS_DEF)) if (k !== 'difficulty' && k !== 'hitboxes' && !GLOBAL_SET.includes(k) && k in src) SETTINGS[k] = JSON.parse(JSON.stringify(src[k]));
     setScope = true; }   // (the frame check must not swap the defaults back in while this load finishes)   // (the save keeps its difficulty until it's changed again)
-  Object.assign(MATCH, d.match); if (d.season) Object.assign(MATCH, matchFixed({ ...MATCH }, d.season)); careerReset(); Object.assign(career, d.career); career.tut = career.tut || {}; leagueReset(); Object.assign(LEAGUE, d.league); photosLoad(i); pcrLoad(d); pcrProLoad(d); LM('league');   // (wiped first: what this save doesn't hold must not stay from the franchise open before it)
+  Object.assign(MATCH, d.match); if (d.season) Object.assign(MATCH, matchFixed({ ...MATCH }, d.season)); careerReset(); Object.assign(career, d.career); career.tut = career.tut || {}; leagueReset(); Object.assign(LEAGUE, d.league); LEAGUE.grade = d.world && d.world.roster ? (d.league && d.league.grade) || 1 : 2;   // (team star scale: a save from before the Week 13 rosters keeps the old one)
+   photosLoad(i); pcrLoad(d); pcrProLoad(d); LM('league');   // (wiped first: what this save doesn't hold must not stay from the franchise open before it)
   season = d.season; exhibition = null; teamPick = null; tutPrompt = null;
   wsUnapply(); if (d.world && d.world.ident) wsIdentSet(d.world.ident);   // (a workshop league's identity; none = stock)
   if (d.world) {   // (a save from before the full save only brings back the franchise numbers and your stars)

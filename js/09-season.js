@@ -103,6 +103,7 @@ const SIM_LUCK = { drive: 1.5, game: 0.08 };
 const PICK_LANES = { angles: [-1.1, -0.75, -0.4, -0.15, 0, 0.15, 0.4, 0.75, 1.1], progress: 1.4, stick: 0.25, look: 14, width: 2.2, edgeLook: 5 };
 const SIM_STRIP ={ chance: 0.16, defRecover: 0.6 };              // simulated sacks: chance he's stripped, and the defense gets it
 const SIM_FUMBLE = { run: 0.008, catch: 0.0045, defRecover: 0.55 };  // simulated fumbles on a run / after a catch, and who gets it
+const SIM_SHOT_MIN = 20;                                              // no simulated deep shot from closer to the goal line than the shortest one gains (yd)
 const SIM_DEF_TD = { int: 0.06, fumble: 0.05 };   // simulated drives: chance a pick / fumble recovery goes back for a touchdown
 const SIM_SCORE = { drives: 11, td: 0.2, tdPerStar: 0.035, home: 0.015, fg: 0.14, otWin: 0.9 };
 let season = null;   // { team, week (next to play, 1-18; 19 = regular season over), last (your last game's week), sched }
@@ -2457,7 +2458,7 @@ function draftCallDraw() {
   ctx.fillStyle = '#fffdf4'; ctx.strokeStyle = RES.line; ctx.lineWidth = 2.5;
   ctx.beginPath(); ctx.moveTo(bx + 18, by); ctx.lineTo(bx + bw - 18, by); ctx.quadraticCurveTo(bx + bw, by, bx + bw, by + 18); ctx.lineTo(bx + bw, by + bh - 18); ctx.quadraticCurveTo(bx + bw, by + bh, bx + bw - 18, by + bh);
   ctx.lineTo(bx + 18, by + bh); ctx.quadraticCurveTo(bx, by + bh, bx, by + bh - 18); ctx.lineTo(bx, by + 92); ctx.lineTo(bx - 34, by + 104); ctx.lineTo(bx, by + 70); ctx.lineTo(bx, by + 18); ctx.quadraticCurveTo(bx, by, bx + 18, by); ctx.closePath(); ctx.fill(); ctx.stroke();
-  const L = SCOUT_CALL_LINES[c.kind] || SCOUT_CALL_LINES.take, line = L[Math.floor(bdHash(`${c.name}:${c.kind}`) * L.length)].replace('{p}', c.name);
+  const L = SCOUT_CALL_LINES[c.kind] || SCOUT_CALL_LINES.take, line = postFill(L[Math.floor(bdHash(`${c.name}:${c.kind}`) * L.length)], { p: c.name });
   ctx.font = `bold 26px ${HAND_FONT}`; ctx.textAlign = 'left'; ctx.fillStyle = RES.line;
   const words = line.split(' '), rows = []; let cur = '';
   for (const w of words) { const t = cur ? cur + ' ' + w : w; if (ctx.measureText(t).width > bw - 40 && cur) { rows.push(cur); cur = w; } else cur = t; }
@@ -2672,7 +2673,7 @@ function draftClick(pt) {
       draftCallBust(p); if (D.call) return;   // (his BUST scout calls first)
       if (!faHasSpot(me, p)) { dTip('full'); spotFullPop(p, `There is no open ${OFF_GROUPS.includes(p.group) ? 'offensive' : 'defensive'} roster spot for ${p.name}. Go back, open the ROSTER and DROP a player first.`); return; }
       // (the draft ignores the salary cap: capBlocked makes you get under it before the next season starts)
-      offPopShow({ title: 'DRAFT HIM?', lines: [`${p.name} (${p.tag}, ${p.stars} stars)`, `${fmtM(p.salary)} a year for ${p.years} years`, `Round ${D.round}, pick ${D.pi + 1} (#${D.n + 1} overall).`],
+      offPopShow({ title: 'DRAFT HIM?', lines: [`${p.name} (${p.tag}, ${p.stars} stars)`, `${fmtM(p.salary)} a year for ${plural(p.years, 'year')}`, `Round ${D.round}, pick ${D.pi + 1} (#${D.n + 1} overall).`],
         btns: [{ label: 'CANCEL' }, { label: 'OK', green: true, on: () => draftTake(p) }] });
     }
     return;
@@ -3122,7 +3123,8 @@ const SIDE_MIX = { P: 0.55, C: 0.18, H: 0.07, D: 0.12, hcK: 0.08, depthAll: true
                    vetYrs: 6, vet: 0.025, vetMax: 0.15,              // starters with vetYrs+ years in the league
                    rook: 0.04, rookMax: 0.2,                         // rookie starters
                    inj: 0.06, injMax: 0.25 };                        // would-be starters who are out (hurt, benched, suspended): on top of their backups playing
-const SIDE_SCALE = { mid: 3, base: 2.825, per: 3.5 };    // raw score that rates 3 stars / stars per raw point (fixed: calibrated once on the stock league)
+const SIDE_SCALE = { mid: 3, base: 3.235, per: 3.25 };   // raw score that rates 3 stars / stars per raw point (fixed: calibrated once on the NFL Week 13 league)
+const SIDE_SCALE_1 = { mid: 3, base: 2.825, per: 3.5 };  // franchises saved on the old rosters (LEAGUE.grade 1) keep their scale; scrimmages use SIDE_SCALE
 // weight per starting slot (offense sums to 13.25 with K and P, defense to 10.75); the punter slot uses the kicker
 const SIDE_W = { QB: [2.5], RB: [1], WR: [1.25, 1.25], TE: [0.75, 0.5], OL: [1, 1, 1, 1, 1], K: [0.5], P: [0.5],
                  DL: [1, 1, 1, 1], LB: [0.75, 0.75, 0.75], CB: [1.25, 1.25], S: [1, 1] };
@@ -3133,6 +3135,7 @@ function formulaOn() { return !!season && !exhibition && (LEAGUE.year || 1) > 1;
 function hcStars(t) { if (season && !exhibition && t === season.team && !pcrOn()) return career.hcStars != null ? career.hcStars : 0.5; const h = season && !exhibition && NFL[t] ? cpuHc(t) : null; return h ? h.stars : 3; }   // (other teams' head coaches have their own stars, cpuHc)
 function sideRating(t, off, unrounded) {
   const side = off ? 'off' : 'def', R = ROSTER[t] || [], M = SIDE_MIX;
+  const S = LEAGUE.grade === 1 && !(exhibition && exhibition.world) ? SIDE_SCALE_1 : SIDE_SCALE;
   const grp = g => R.filter(p => p.group === (g === 'P' ? 'K' : g));
   const at = g => grp(g).filter(p => !isOut(p)).sort((a, b) => b.stars - a.stars);
   let sum = 0, wt = 0, ab = 0, vet = 0, rook = 0, inj = 0, hole = false;
@@ -3155,8 +3158,8 @@ function sideRating(t, off, unrounded) {
   const D = dg.reduce((s, g) => { const b = at(g)[SIDE_W[g].length]; return s + (b ? b.stars : M.noDepth); }, 0) / dg.length;
   const raw = M.P * (sum / wt) + M.C * C + M.H * 3 + M.D * D + M.hcK * (H - 3)
             + Math.min(ab, M.abMax) + Math.min(vet, M.vetMax) - Math.min(rook, M.rookMax) - Math.min(inj, M.injMax);
-  if (unrounded) return hole ? Math.min(raw, SIDE_SCALE.base + (M.holeCap - SIDE_SCALE.mid) / SIDE_SCALE.per) : raw;
-  const s = Math.min(hole ? M.holeCap : 5, SIDE_SCALE.mid + (raw - SIDE_SCALE.base) * SIDE_SCALE.per);
+  if (unrounded) return hole ? Math.min(raw, S.base + (M.holeCap - S.mid) / S.per) : raw;
+  const s = Math.min(hole ? M.holeCap : 5, S.mid + (raw - S.base) * S.per);
   return Math.max(1, Math.min(5, Math.round(s * 2) / 2));
 }
 // the other teams sign free agents, best first (good ones go fast: odds by stars); odds = a table by stars, perTeam = most signings each
@@ -3606,7 +3609,7 @@ function offStaff(me) {   // coordinators' contracts: an extension, or he's gone
     if (c.years > 0 && !sour) continue;
     if (mine || Math.random() < 0.4) {
       const n = { role: c.role, name: `${pick(NAME_FIRST)} ${pick(NAME_LAST)}`, stars: Math.max(1, Math.min(5, c.stars + rint(-1, 1))), trait: pick(traitPool(coordRole(c))), quirk: hireQuirk('oc'), years: rint(2, 4), face: makeFace(Math.random, true) };
-      if (k === me) { msgs.push(mine ? `${c.role} ${c.name}'s contract ${sour ? 'was not enough to keep him' : 'ran out'}: he left. ${n.name} is the new one.` : `${c.role} ${c.name} resigned. ${n.name} is the new one.`); if (career.cxp) career.cxp[r] = 0; }
+      if (k === me) { msgs.push(mine ? `${c.role} ${poss(c.name)} contract ${sour ? 'was not enough to keep him' : 'ran out'}: he left. ${n.name} is the new one.` : `${c.role} ${c.name} resigned. ${n.name} is the new one.`); if (career.cxp) career.cxp[r] = 0; }
       if (NFL[k] && (k === me || n.stars >= 4 || c.stars >= 4)) postNote('coachMove', { team: pTeam(k), name: n.name, old: c.name, role: r === 'oc' ? 'offensive coordinator' : 'defensive coordinator', stars: n.stars }, { w: k === me ? 9 : 5, team: k });
       s[r] = n;
     } else { c.years = rint(2, 4); if (k === me) msgs.push(`${c.name} (${r.toUpperCase()}) signed an extension.`); }
@@ -3814,7 +3817,7 @@ function jobFire(k, why) {   // the CPU team's head coach is really let go; a na
   J.open[k] = { wk: season.week, yr: LEAGUE.year, old, interim: it.name, rec0: r, why: Object.assign({ k: 'fired', old, w: r.w, l: r.l, t: r.t, wk: season.week }, why || {}) };
   const line = `The ${teamFull(k)} fired head coach ${old} at ${jobRecS(r)}. ${it.name} is the interim.`;
   (LEAGUE.coachNews = LEAGUE.coachNews || []).push(line);
-  jobNews(line, 'hcFired', { team: pTeam(k), city: NFL[k].city, old, interim: it.name, rec: jobRecS(r) }, k);
+  jobNews(line, 'hcFired', { team: pTeam(k), city: titleName(NFL[k].city), old, interim: it.name, rec: jobRecS(r) }, k);
   return J.open[k];
 }
 function jobHire(k, quiet) {   // a team with an opening really hires: a named coach for good, the opening closed, an offer to you from them is pulled at once

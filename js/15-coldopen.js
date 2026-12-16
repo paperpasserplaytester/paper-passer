@@ -1302,7 +1302,7 @@ function coldBoardDraw() {
 function coldCall(id, ev, add) {   // add = after whatever is being said (a result after the catch's line), else it cuts in
   const L = (COLD_CALLS[id] || {})[ev]; if (!L || !CO) return;
   const r = (CO.res && CO.res[id]) || { yd: COLD_PLAYS[id].ball, gain: 0 };
-  coldSay(L.map(([w, t]) => [w, t.replace('{gain}', r.gain).replace('{spot}', coldSpotTxt(r.yd))]), add);
+  coldSay(L.map(([w, t]) => [w, postFill(t, { gain: r.gain, spot: coldSpotTxt(r.yd) })]), add);
 }
 function coldSay(lines, add) {
   const S = CO.say || (CO.say = { q: [], cur: null, who: null, sw: -9 });

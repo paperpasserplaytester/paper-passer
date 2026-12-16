@@ -312,8 +312,9 @@ function drawPlayerCard(team, p, kr) {
   }
   if (own && !exhibition && !dcg && unlDrop()) tabs.push([DROP_BTN, 'DROP', RES.bright]);
   if (own && !exhibition && season && !dcg && unlOn('trade')) tabs.push([TRADE_BTN, 'TRADE', RES.bright]);
-  const tw0 = tabs.length * C.tabW + (tabs.length - 1) * C.tabGap;
-  tabs.forEach(([b, label, bg], i) => { Object.assign(b, { x: C.cx - tw0 / 2 + i * (C.tabW + C.tabGap), y: C.tabY, w: C.tabW, h: C.tabH }); menuBtn(b, label, bg === SEL || bg === IN_GAME_PAPER.green ? bg : '#ecd8a0', label.includes('\n') ? 17 : 24); });
+  const tw0 = tabs.length * C.tabW + (tabs.length - 1) * C.tabGap, x0 = C.cx - (BACK_BTN.w + C.tabGap + tw0) / 2;
+  if (tabs.length) BACK_BTN.x = x0;   // (the back arrow is the row's first item: the whole row sits centred under the card; paintFrame puts it home)
+  tabs.forEach(([b, label, bg], i) => { Object.assign(b, { x: x0 + BACK_BTN.w + C.tabGap + i * (C.tabW + C.tabGap), y: C.tabY, w: C.tabW, h: C.tabH }); menuBtn(b, label, bg === SEL || bg === IN_GAME_PAPER.green ? bg : '#ecd8a0', label.includes('\n') ? 17 : 24); });
   HELP_BTNS.bench = unlPromo() || unlOn('drop') ? HELP_BENCH_BTN : null;   // (the BENCH / DROP tips come with those buttons)
   if (HELP_BTNS.bench) drawHelpIcon(HELP_BTNS.bench);
   tipCtx = { team, p, own, bench: own && benchable(p), drop: own && !exhibition };
@@ -2108,7 +2109,7 @@ function conSeasonEnd(me) {   // the new-season step, before newSeason: your pay
   owe = Math.min(owe, LEAGUE.coins + pay);
   LEAGUE.coins += pay - owe; if (pay > owe) { payToFly += pay - owe; payFrom = [W / 2, H / 2]; }
   out.push(`Your contract paid ${pay} credits (${d.pay} salary${got.length ? ' + ' + got.map(id => I[id].name.toLowerCase()).join(', ') : ''}).`);
-  if (owe) out.push(`Incentives hit: you paid ${owe} credits to ${who.slice(0, 3).join(', ')}${who.length > 3 ? ` +${who.length - 3} more` : ''}.`);
+  if (owe) out.push(`Incentives hit: you paid ${plural(owe, 'credit')} to ${who.slice(0, 3).join(', ')}${who.length > 3 ? ` +${who.length - 3} more` : ''}.`);
   const need = conTarget(), made = season.mine ? winPct(T) >= need / 17 : T.w >= need;   // (after a midseason move: judged on your own games here)
   d.last = { w: winPct(T), po: got.includes('po'), y: LEAGUE.year };
   d.patience = Math.max(on ? 0 : 1, Math.min(O.max, d.patience + (made ? 1 : -1)));
@@ -2116,12 +2117,12 @@ function conSeasonEnd(me) {   // the new-season step, before newSeason: your pay
   if (on && d.patience <= 0 && (season.played || 0) >= 8) {   // fired: the buyout, and a few teams always call
     const buy = Math.round(d.buyout * d.pay * Math.max(0, d.yrs)); LEAGUE.coins += buy; payToFly += buy; d.fired = true;
     if (OFF && OFF.offers) for (const k of Object.keys(ROSTER).filter(k => NFL[k] && moveOk(k)).sort((a, b) => teamStars(a).off + teamStars(a).def - teamStars(b).off - teamStars(b).def).slice(0, 3)) if (!OFF.offers[k]) OFF.offers[k] = offerBonus(k, 0.3);
-    out.push(`THE OWNER FIRED YOU after ${T.w} wins (he wanted ${need}). Buyout: ${buy} credits for the ${Math.max(0, d.yrs)} season${d.yrs === 1 ? '' : 's'} left. Pick a new team on the offers screen.`);
+    out.push(`THE OWNER FIRED YOU after ${plural(T.w, 'win')} (he wanted ${need}). Buyout: ${buy} credits for the ${Math.max(0, d.yrs)} season${d.yrs === 1 ? '' : 's'} left. Pick a new team on the offers screen.`);
   } else if (d.yrs <= 0) {   // ran out: renewed (on his terms if you never asked for an extension)
     const n = hcDealNew(me, on ? CONTRACT.hc.lapse : 1); n.patience = Math.max(1, d.patience); n.last = d.last; n.offers = d.offers; if (!on) n.perks = d.perks || [];
     career.hcDeal = n;
-    out.push(on ? `Your deal ran out: the owner renewed you on his terms (${n.pay} credits a season, ${n.yrs} years). Ask for an extension earlier next time.` : `Your head coach contract was renewed: ${n.pay} credits a season for ${n.yrs} years.`);
-  } else out.push(`The owner wanted ${need} wins and got ${T.w}: his patience ${made ? 'grows' : 'wears thinner'}.`);
+    out.push(on ? `Your deal ran out: the owner renewed you on his terms (${n.pay} credits a season, ${plural(n.yrs, 'year')}). Ask for an extension earlier next time.` : `Your head coach contract was renewed: ${n.pay} credits a season for ${plural(n.yrs, 'year')}.`);
+  } else out.push(`The owner wanted ${plural(need, 'win')} and got ${T.w}: his patience ${made ? 'grows' : 'wears thinner'}.`);
   return out;
 }
 // a season with no contract touched (no talks, tag, let-go or walk call: LEAGUE.conTouched): staff on their last year first, then players in a contract year,
@@ -2973,11 +2974,11 @@ const YGOAL_DEFS = [
   { id: 'tyd', k: ['py', 'cy'], pg: 330, cr: 9, text: n => `${n} total yards` },
   { id: 'ptd', k: ['pt'], pg: 1.5, cr: 7, text: n => `${n} passing TDs` },
   { id: 'ctd', k: ['ct'], pg: 1.3, cr: 6, text: n => `${n} rushing TDs` },
-  { id: 'rc', k: ['rc'], pg: 21, cr: 5, text: n => `${n} catches` },
-  { id: 'pts', pts: true, pg: 22, cr: 7, text: n => `Score ${n} points` },
-  { id: 'win', wins: true, pg: 0.6, cr: 10, text: n => `Win ${n} games` },
-  { id: 'sk', k: ['sk'], pg: 2.3, cr: 6, def: true, text: n => `${n} sacks` },
-  { id: 'ic', k: ['ic'], pg: 0.9, cr: 6, def: true, text: n => `${n} interceptions` },
+  { id: 'rc', k: ['rc'], pg: 21, cr: 5, text: n => plural(n, 'catch', 'catches') },
+  { id: 'pts', pts: true, pg: 22, cr: 7, text: n => `Score ${plural(n, 'point')}` },
+  { id: 'win', wins: true, pg: 0.6, cr: 10, text: n => `Win ${plural(n, 'game')}` },
+  { id: 'sk', k: ['sk'], pg: 2.3, cr: 6, def: true, text: n => plural(n, 'sack') },
+  { id: 'ic', k: ['ic'], pg: 0.9, cr: 6, def: true, text: n => plural(n, 'interception') },
 ];
 const YGOAL_BY = Object.fromEntries(YGOAL_DEFS.map(d => [d.id, d]));
 const YGOALS_BTN = { x: 30, y: 4, w: 112, h: 80 };   // (front office: the top left corner, BACK's height; left of the title (x 260) and above the folder tabs (y 86))
@@ -4001,7 +4002,7 @@ function homeNews() {
   try { dlHomeNews(); } catch (e) { console.warn('decline news', e); }   // (player decline: the farewell tour note, the unretirement phone)
   if (LEAGUE.upgCoins) {   // maxed-out players paid credits: explained the first time only, then they just fly from the ROSTER button to the credits box
     const n = LEAGUE.upgCoins; LEAGUE.upgCoins = 0;
-    if (!LEAGUE.maxedTipSeen) { LEAGUE.maxedTipSeen = 1; offPopShow({ title: 'MAXED-OUT PLAYERS', lines: wrapLines(`Players with no potential left turned their XP into ${n} credits.`, 54) }); }
+    if (!LEAGUE.maxedTipSeen) { LEAGUE.maxedTipSeen = 1; offPopShow({ title: 'MAXED-OUT PLAYERS', lines: wrapLines(`Players with no potential left turned their XP into ${plural(n, 'credit')}.`, 54) }); }
     flyCoins(n, false, [HOME_BTNS[2].x + HOME_BTNS[2].w / 2, HOME_BTNS[2].y + HOME_BTNS[2].h / 2]);
   }
   const rb = [HOME_BTNS[2].x + HOME_BTNS[2].w / 2, HOME_BTNS[2].y + HOME_BTNS[2].h / 2];
@@ -4537,6 +4538,13 @@ function tradeDecide(k, giveA, getA) {   // the computer team k is offered giveA
   return { ok, roll, lock: S.locked, ratio: S.ratio };
 }
 const assetName = a => a.kind === 'pick' ? `${nflYear(a.year)} ROUND ${a.round}${a.x ? ' (EXTRA PICK)' : a.orig !== a.owner ? ` (${a.orig})` : ''}` : `${a.p.short || a.p.name} ${a.p.tag} ${a.p.stars}★`;
+// the same assets inside a sentence (the Post, trade news): "a 2027 2nd-round pick and WR J. Smith"
+const assetPhrase = a => {
+  if (a.kind !== 'pick') return `${a.p.tag} ${a.p.short || a.p.name}`;
+  const pick = `${ordinal(a.round)}-round pick`, named = yearCal ? `${nflYear(a.year)} ${pick}` : pick;
+  return (a.x ? 'an extra ' + named : aAn(named)) + (yearCal ? '' : ` in year ${a.year}`) + (!a.x && a.orig !== a.owner ? ` (from ${a.orig})` : '');
+};
+const assetList = l => { const w = l.map(assetPhrase); return w.length > 1 ? `${w.slice(0, -1).join(', ')} and ${w[w.length - 1]}` : w[0] || 'nothing'; };
 const sameAsset = (a, b) => a.kind === b.kind && (a.kind === 'pick' ? !!a.x === !!b.x && pickKey(a.year, a.round, a.orig) === pickKey(b.year, b.round, b.orig) : a.p === b.p);
 const assetTV = a => a.kind === 'pick' ? pickTV(a) : tvPlayer(a.p);
 function playersOf(team) { return ROSTER[team].map(p => ({ kind: 'player', p, team })).sort((a, b) => scoreOf(b.p) - scoreOf(a.p) || b.p.stars - a.p.stars); }
@@ -4643,10 +4651,10 @@ function aiTrades(me, tries, fire) {   // fire = a teardown team's fire sale: it
     const star = [x, best].find(a => a.kind === 'player' && a.p.stars >= 4);
     if (star && !fire && Math.random() < TRADE.bigKeep) continue;   // (a 4+ star deal: most of the time it falls through)
     tradeMove([x], A, B); tradeMove([best], B, A);
-    { const big = [x, best].find(a => a.kind === 'player' && a.p.stars >= 3.5); if (big) { const [fr, tt, gt] = big === x ? [A, B, best] : [B, A, x], text = `${fr} sends ${assetName(big)} to ${tt} for ${gt.kind === 'pick' ? 'the ' : ''}${assetName(gt)}`; postNote('trade', { text }, { w: 4 + big.p.stars, text }); } }
+    { const big = [x, best].find(a => a.kind === 'player' && a.p.stars >= 3.5); if (big) { const [fr, tt, gt] = big === x ? [A, B, best] : [B, A, x], text = `${fr} sends ${assetPhrase(big)} to ${tt} for ${assetPhrase(gt)}`; postNote('trade', { text }, { w: 4 + big.p.stars, text }); } }
     if (star && (LEAGUE.tradeNews || (LEAGUE.tradeNews = [])).length < 8) {
       const [from, to, got] = star === x ? [A, B, best] : [B, A, x];
-      LEAGUE.tradeNews.push(`${from} sends ${assetName(star)} to ${to} for ${got.kind === 'pick' ? 'the ' : ''}${assetName(got)}`);
+      LEAGUE.tradeNews.push(`${from} sends ${assetPhrase(star)} to ${to} for ${assetPhrase(got)}`);
       (LEAGUE.tradeCards || (LEAGUE.tradeCards = [])).push({ name: star.p.name, from, to, got: assetName(got), gotP: got.kind === 'player' ? got.p.name : null });   // (the new-season popup's trade cards: player, FROM -> TO)
     }
   }
@@ -4695,7 +4703,7 @@ function offerAccept(o) {
   const why = gone ? 'ONE OF THE PLAYERS IS NO LONGER AVAILABLE.' : tradeClosed() ? 'TRADES ARE CLOSED.' : tradeLegal(me, o.team, give, get);
   if (why) { offPopShow({ title: 'CAN\'T DO THAT', lines: wrapLines(why, 54) }); return; }
   tradeMove(give, me, o.team); tradeMove(get, o.team, me);
-  postNote('myTrade', { team: pTeam(me), give: give.map(assetName).join(', '), get: get.map(assetName).join(', ') }, { w: 12, team: me });
+  postNote('myTrade', { team: pTeam(me), give: assetList(give), get: assetList(get) }, { w: 12, team: me });
   for (const a of give) if (a.kind === 'player') moveMood(a.p, -1);
   for (const a of get) if (a.kind === 'player') moveMood(a.p, 1);
   recalcTeamStars(); autosaveSoon();
@@ -5090,7 +5098,7 @@ function trCapNear(me, k, theirs) {   // true = handled (a popup is up)
     const inc = TR.get.filter(a => a.kind === 'player').map(a => a.p).sort((a, b) => payOf(b) - payOf(a))[0];
     if (!inc) return false;
     const n = Math.max(1, Math.ceil(over * T.capCredit));
-    say('CAP SQUEEZE', [`This trade puts you ${fmtM(over)} over the salary cap.`, `PAY ${n} ¤: a one-season cap credit on ${inc.name}'s deal (this season only).`, `RESTRUCTURE: ask ${inc.name} to take ${fmtM(over)} less a year (he can say no).`], [{ label: 'NO THANKS' }, { label: `PAY ${n} ¤`, green: true, on: () => {
+    say('CAP SQUEEZE', [`This trade puts you ${fmtM(over)} over the salary cap.`, `PAY ${n} ¤: a one-season cap credit on ${poss(inc.name)} deal (this season only).`, `RESTRUCTURE: ask ${inc.name} to take ${fmtM(over)} less a year (he can say no).`], [{ label: 'NO THANKS' }, { label: `PAY ${n} ¤`, green: true, on: () => {
       if (LEAGUE.coins < n + tradeCost(TR.get)) { say('NOT ENOUGH ¤', [`You need ${n} ¤ for the cap credit plus ${tradeCost(TR.get)} ¤ for the trade.`]); return; }
       const prev = inc.capCut, base = prev && prev.y === LEAGUE.year ? prev.m : 0;
       inc.capCut = { y: LEAGUE.year, m: r1(base + over) };
@@ -5106,7 +5114,7 @@ function trCapNear(me, k, theirs) {   // true = handled (a popup is up)
   if (fix) return false;   // (the old counters handle it)
   const inn = TR.give.filter(a => a.kind === 'player').map(a => a.p).sort((a, b) => payOf(b) - payOf(a))[0];
   let plan = null;
-  if (inn && ratio >= T.accept + T.capFix.pay && payOf(inn) - over >= CAP.minPay) plan = { kind: 'pay', p: inn, text: `They pay down ${inn.name}'s cap hit this season by ${fmtM(over)}.` };
+  if (inn && ratio >= T.accept + T.capFix.pay && payOf(inn) - over >= CAP.minPay) plan = { kind: 'pay', p: inn, text: `They pay down ${poss(inn.name)} cap hit this season by ${fmtM(over)}.` };
   else if (ratio >= T.accept + T.capFix.third) {
     const inDeal = new Set([...TR.give, ...TR.get].filter(a => a.kind === 'player').map(a => a.p));
     for (const p of (ROSTER[k] || []).filter(p => !inDeal.has(p) && p.group !== 'K' && payOf(p) >= over && p.stars < T.starKeep).sort((a, b) => payOf(a) - payOf(b))) { const d = aiCapTrade(me, k, p, true); if (d) { plan = { kind: 'third', p, B: d[0], text: `They send ${p.name} to the ${NFL[d[0]].nick} for cap room.` }; break; } }
@@ -5145,11 +5153,11 @@ function tradePropose() {
   if (LEAGUE.coins < cost) { say('NOT ENOUGH ¤', [`This trade costs ${cost} ¤ and you have ${LEAGUE.coins}.`]); return; }
   const D = tradeDecide(k, TR.give, TR.get);
   if (D.ok) {
-    const gp = TR.give.slice(), tp = TR.get.slice(), names = l => l.map(assetName).join(', ');
+    const gp = TR.give.slice(), tp = TR.get.slice();
     LEAGUE.coins -= cost;
     tradeMove(gp, me, k); tradeMove(tp, k, me);
     if (TR.ret === 'draft') draftReown();   // (a trade made during the draft: picks that changed hands update on the board in place)
-    postNote('myTrade', { team: pTeam(me), give: names(gp), get: names(tp) }, { w: 12, team: me });
+    postNote('myTrade', { team: pTeam(me), give: assetList(gp), get: assetList(tp) }, { w: 12, team: me });
     const capOut = aiCapFixTeam(me, k);   // (they went over their cap for this deal: they trade or drop players until they fit)
     if (capCuts && capCuts.length) { for (const p of capCuts) { const R = ROSTER[k], i = R.indexOf(p); if (i >= 0) { faRelease(p, k); vacate(k, p); } } recalcTeamStars(); }   // (to fit under their cap)
     gp.forEach(a => { if (a.kind === 'player') moveMood(a.p, -1); }); tp.forEach(a => { if (a.kind === 'player') moveMood(a.p, 1); });
@@ -6009,7 +6017,7 @@ function matchStars(side, x, y, n, col, other) {
 }
 const EX_SET_BTN = { x: 20, y: 14, w: 76, h: 72 };   // (the settings gear: top left of the scrimmage screen)
 const UNI_BTNS = F_UNI, BALL_BTN = F_BALL;   // (the scrimmage screen's bottom strip uses the franchise matchup's buttons)
-const BACK_BTN = { x: 30, y: 625, w: 84, h: 80 };
+const BACK_X = 30, BACK_BTN = { x: BACK_X, y: 625, w: 84, h: 80 };   // (a page with a centred row moves it into the row for that paint)
 const EXHIB_BTN = { x: 20, y: 18, w: 240, h: 62 };
 const NAME_BTNS = [{ x: 90, y: 430, w: 420, h: 64 }, { x: 770, y: 430, w: 420, h: 64 }];   // the team names (exhibition): home (left) / road (right)
 const CTRL_BTNS = [{ x: 205, y: 84, w: 190, h: 44 }, { x: 885, y: 84, w: 190, h: 44 }];   // PLAYER / CPU for each side (above its helmet)
