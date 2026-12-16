@@ -1996,7 +1996,7 @@ COLD_TICK.c5 = (sc, dt) => {
   if (A) { clock += dt; try { if (A.action) updateAction(A, dt); } catch (e) { A.action = null; } A.x = A.y = A.z = 0; A.vx = A.vy = 0; }   // (the library's way: one man, ticked by hand, drawn on the page)
   E.boil = cK(CO.t, C.alive[0], C.alive[1] - C.alive[0]) * (1 - cK(CO.t, C.throw + C.release + 0.2, 0.3));
   if (A && CO.t >= C.set && !A.ready) A.ready = true;   // (the game QB's aiming hold: the chest cradle raised, ready to throw)
-  if (A && CO.t >= C.throw && !E.thrown) { E.thrown = true; A.ready = A.cradle = A.cock = A.hasBall = false; animAct(A, 'throw', { dur: C.thrDur }); }   // (the game QB's release and follow-through, as throwBall)
+  if (A && CO.t >= C.throw && !E.thrown) { E.thrown = true; A.ready = A.cradle = A.hasBall = false; animAct(A, 'throw', { dur: C.thrDur }); }   // (the game QB's release and follow-through, as throwBall)
   else if (!A && CO.t >= C.throw) E.thrown = true;
   if (E.thrown && E.rel == null && CO.t >= C.throw + C.release) {
     E.h0 = E.hand ? { ...E.hand } : { x: 420, y: 430 }; E.rel = CO.t; E.tear = coldTearPts(E);

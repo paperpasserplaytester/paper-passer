@@ -2953,7 +2953,7 @@ const PRAC_DRILLS = [
   { id: 'cb40', unit: 'car', name: '40-YARD DASH', reps: 1, tip: 'Hold to set, let go.', self: true, cbKind: 'forty', cbDraw: P => pcbFieldDraw(P),
     cast: () => ({ kind: 'wr', qb: pdBest('QB'), off: pdBest('WR'), def: pdBest('CB') }), hero: c => c.qb && c.qb.me ? c.qb : c.off,
     setup: first => pdrOO(first, 'rings'), tick: (P, dt) => pcbFieldTick(P, dt), score: r => r.q || 0, ok: 'FAST TIME', fix: 'Time your steps.' },
-  { id: 'cbcone', unit: 'car', name: '3-CONE', reps: 1, tip: 'Steer, tap at each cone.', self: true, cbKind: 'cone', cbDraw: P => pcbFieldDraw(P),
+  { id: 'cbcone', unit: 'car', name: '3-CONE', reps: 1, tip: 'Tap at each cone.', self: true, cbKind: 'cone', cbDraw: P => pcbFieldDraw(P),
     cast: () => ({ kind: 'wr', qb: pdBest('QB'), off: pdBest('WR'), def: pdBest('CB') }), hero: c => c.qb && c.qb.me ? c.qb : c.off,
     setup: first => pdrOO(first, 'rings'), tick: (P, dt) => pcbFieldTick(P, dt), score: r => r.q || 0, ok: 'SHARP CUTS', fix: 'Cut at the cone.' },
   { id: 'cbshuttle', unit: 'car', name: '20-YARD SHUTTLE', reps: 1, tip: 'Tap as you reach the line.', self: true, cbKind: 'shuttle', cbDraw: P => pcbFieldDraw(P),

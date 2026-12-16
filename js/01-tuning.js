@@ -292,7 +292,9 @@ const PADS = { ver: 2, skew: 0.18, inset: 2.4, sideIn: 0.5, vary: { top: 0.25, e
 // he faces), side-on and head-on blended by the head's turn. eye = [side x, y, front half-gap, front y]; brow = over the eye; nose = the tip side-on,
 // the bridge head-on; mouth = [side x, y, front half-width, front y]; beard = the strip along the jaw [side x0, y, front x0, front y, side x1, front x1];
 // ear = [side x, y, front half-gap, front y]; head = the bare skull and jaw, points [side x, y, front x, y] going round from the crown
-const FACE = { eye: [7.0, -0.8, 2.1, -0.6], brow: -1.35, nose: [8.9, 1.2, 1.8], mouth: [7.5, 3.7, 1.2, 4.0], beard: [6.2, 4.4, -3.4, 4.8, 8.6, 3.4], ear: [-1.1, 0.8, 6.0, 0.8], soft: 1.05, shapes: [[1, 1], [1.12, 0.96], [0.95, 1.07], [1.1, 1.05]],   /* shapes [cheek and jaw width, chin length]: plain, round, long, square; soft = the curve's push past its corners */
+const FACE = { eye: [7.0, -0.8, 2.1, -0.6], brow: -1.35, nose: [8.9, 1.2, 1.8], mouth: [7.5, 3.7, 1.2, 4.0], ear: [-1.1, 0.8, 6.0, 0.8], soft: 1.05,   /* soft = the curve's push past its corners */
+  jawK: [0.9, 1, 1.1, 1.12], earK: [0.8, 1, 1.2, 1], noseX: [0.4, -0.6, 0, 0.6, 0.1, -0.1, 0, 0.2, 0], noseLen: [1, 0.7, 0.95, 1.25, 1.1, 1, 1, 1.05, 1], noseTip: [0.9, 1.2, 2, 1.2, 1.3, 0.8, 1.9, 1.1, 1.2],   /* by the card's jaw / ear / nose 0-8 */
+  browH: [0.3, 0.6, 0.42, 0.42, 0.7, 0.5, 0.5, 0.45], lipH: [0.35, 0.42, 0.55],   /* by brow 0-7 / lip 0-2 */
   head: [[1.0, -7.3, 0, -7.4], [6.2, -5.8, 4.2, -6.4], [8.3, -2.7, 5.8, -3.8], [8.3, -1.2, 6.1, -1.2], [9.3, 1.1, 6.0, 1.4], [8.4, 2.3, 5.7, 3.2], [8.3, 4.4, 4.6, 5.3],
     [7.6, 6.3, 2.4, 6.7], [4.6, 6.7, 0, 7.0], [1.0, 5.2, -2.4, 6.7], [-1.4, 6.6, -4.6, 5.3], [-4.6, 3.6, -5.7, 3.2], [-6.2, 0.4, -6.0, 1.4], [-6.3, -3.2, -6.1, -1.2], [-5.0, -5.8, -5.8, -3.8], [-2.2, -7.2, -4.2, -6.4]] };
 const figK = p => ((p && p.size) || 1) * FIGURE.grow;
@@ -825,10 +827,10 @@ const BALL_DEAD_EASE = 6;      // 1/s: how fast a ball that just went dead eases
 // deep-ball spray past from yd: up to err x distance at max range, x (1 - k x throw-power steps), never under min
 const DEEP_ARM = { from: 28, err: 0.05, k: 0.45, min: 0.08 };
 const HANDS_DOWN = 0.7;   // s a receiver who landed from a leap without the ball keeps his hands down (no catch reach)
-const SIDEARM = { run: 3, moving: 0.4, still: 0.04, low: 0.6 };   // bullets: chance of a sidearm sling when the QB is moving at least `run` yd/s / standing; release height x low   // aiming: the ball held up over his head in the throwing hand, this far (sprite units) behind his helmet
+const SIDEARM = { run: 3, moving: 0.4, still: 0.04 };   // bullets: chance of a sidearm sling (its own follow-through) when the QB is moving at least `run` yd/s / standing
 // the throwing hand at the release (throwHandAt), a body-frame spot (sprite units): f = toward his facing, y = sprite y (his helmet's middle is -20), s = out to
-// the throwing side. Ear height, just above and in front of the helmet, inside the arm's reach
-const THROW_HAND = { f: 6.5, y: -21, s: 3 };
+// the throwing side. Ear height, the ball just past his facemask as drawn (his drawn pose tilts him a little past throwLean, so f reaches further than it looks)
+const THROW_HAND = { f: 12.5, y: -21, s: 3 };
 // the delivery: the release input decides the throw, the ball leaves base s later (x ABIL_FX.quickRelease with Quick Release, + heat s at full pressure).
 // carry = the share of his speed he keeps moving through it
 const THROW_DELIVER = { base: 0.26, heat: 0.04, carry: 0.8 };
@@ -849,7 +851,6 @@ const TUT_CATCH = { radius: 1.6, timing: 2.5 };   // the tutorial's catches: a b
 const CATCH_GLIDE = 0.12;   // s the ball takes (at least) to glide into the hands of whoever catches or picks it
 const BALL_BEHIND = 0.15 * YD;   // a ball still this far up the field (depth) from the man taking it is painted behind him
 const TUCK_Z = 7;   // sprite units over his feet the tucked ball is drawn at (a catch gliding into the tuck ends there)
-const HELD_Z = 7;   // sprite units over his feet a held ball sits at when no carry / catch rule places it (his chest: never on the turf beside him)
 const CATCH_GLIDE_V = 12, CATCH_GLIDE_MAX = 0.15;   // a ball further off glides in at CATCH_GLIDE_V yd/s, never longer than CATCH_GLIDE_MAX s (looks only: pickSafe keeps CATCH_GLIDE)
 // Moss rip-away: on a won jump ball, chance (x catching, x strength) the DB had it first and the receiver tears it away:
 // hold s in the DB's hands, then dur s yanked into the receiver's chest
@@ -1217,7 +1218,7 @@ const JUMP_TIMING = { lead: 0.05, window: 0.22, catch: 0.25, pbu: 0.6, contest: 
 // eyes on the ball (receivers on it, DBs playing the ball, anyone leaping for it): the helmet turns to follow it.
 // near = a receiver this many yd from the landing spot watches it too; rate = how fast the head catches up (1/s);
 // up / down = furthest the head tips up / down (rad)
-const LOOK_BALL = { wrT: 0.7, behind: 2, tiltAfter: 0.2, near: 8, rate: 9, up: 1.57, upNear: 0.8, down: 0.05, depth: 0.25, minZ: 12 * S, far: 30, caught: 0.5, hiZ: 20 * S };   // wrT = s before a pass comes down that the receivers and backs look back for it (once, then they track it in)   // caught / hiZ = s after a catch and the ball's height over him (a high point) that keep his eyes on it   // minZ = once the ball is this high nobody looks "down" at it any more: receivers, defenders (within far yd) and the rest of the field watch it, even from behind. depth = how much a ball nearer / farther from the camera tips the head down / up (x its sideline-to-sideline offset)
+const LOOK_BALL = { eyes: 0.6, eyesIn: 0.08, eyesSq: 0.5, eyesDrop: 2, wrT: 0.7, behind: 2, tiltAfter: 0.2, near: 8, rate: 9, up: 1.57, upNear: 0.8, down: 0.05, depth: 0.25, minZ: 12 * S, far: 30, caught: 0.5, hiZ: 20 * S };   // wrT = s before a pass comes down that the receivers and backs look back for it (once, then they track it in)   // caught / hiZ = s after a catch and the ball's height over him (a high point) that keep his eyes on it   // minZ = once the ball is this high nobody looks "down" at it any more: receivers, defenders (within far yd) and the rest of the field watch it, even from behind. depth = how much a ball nearer / farther from the camera tips the head down / up (x its sideline-to-sideline offset)
 const LOOK_BACK = { turn: 1.05, lean: 0.07 };   // a ball coming from behind past how far his neck turns (NECK.max): his shoulders and hips open toward it, up to turn rad at a ball straight behind, leaning back lean rad (looks only: lookBackK in the step, lkbPose in the draw)
 // over-the-shoulder leap: a WR / DB going up for a ball dropping in from behind him (flight going the way he faces,
 // he's running with it at speed+ yd/s, heading within align (cos) of its line, ball not more than ahead yd out in front)
@@ -1324,6 +1325,10 @@ const RET_AI = { held: 0.7, wall: 0.2 };
 const KICK_VISE = 0.55;   // yards off the returner's line each kick-coverage man keeps (his side) until contact, so two tacklers close from opposite sides (small: two arriving together leave no gap between them)
 const KICK_ANGLE = 0.7;   // x the outside shade each kick-coverage man takes on his approach (lower = tighter angles straight at the returner)
 const PICK_JUGGLE = { dur: 0.68, bob: 0.22, down: 0.44, h: 7, x0: 4, xd: 4, z0: 25, zd: -16 };   // juggled pick (looks only): s it's up over his head, s per bobble, s it starts down into his hands, bobble height (sprite units)
+// the catch reach, body frame [forward, down (sprite y), side]: two = both hands on it out in front at his facemask, one = a one-hander up and out to the
+// carrying side, low = a man bobbling on his feet. grip / under = the hands beside / under the ball's centre; high = a ball drawn above this y is painted
+// over the helmet; glide = the furthest (sprite units) the held ball and hands start toward the touch spot in a catch's first beat
+const BRING = { two: [8, -21, 0], one: [6, -25, 7], low: [9, -12, 0], grip: 3.4, under: 1.4, high: -12, glide: 5 };
 // a bobble (rolled inside the catch: bobRoll / bobTick, 04): p = odds a made catch is bobbled at average hands, x ctc^-ctcK; open / cont / one / dive / wet = x the odds;
 // size 0-1 sets look + length (dur = s from size 0 to 1; pops = the sizes that get a second / third pop): base + spread x a roll, + cont / hit / one / dive / wet, - open, - ctc x (hands - 1); drop = odds it falls out at size 1 (x size^dropPow / hands);
 // hitYd / hitV = a defender this close closing this fast (yd/s) jars it; lateAt = share of the bobble after which liveK of those hits are a catch and a live fumble;
@@ -1335,7 +1340,7 @@ const BOBBLE = { p: 0.07, ctcK: 1.6, open: 0.5, cont: 1.8, one: 1.5, dive: 1.4, 
                  dropLook: 0.6, dropSize: 0.55,   // a plain drop plays the bobble look this long (s) at this size: he reacts to it getting away
                  react: { yd: 1.7, t: [0.12, 0.32], swat: 0.32, punch: 0.26, clutch: 0.12 },   // the nearest defender within yd plays it after t s (sharp .. slow by awareness): on the ball side a swat, from behind / the side a punch, x his cover / the receiver's hands; survived = he clutches it in within clutch s
                  fall: { v: [1.6, 3], up: 70, slow: 0.5 },   // a ball that gets away pops off his hands: yd/s along the ground (away from whoever knocked it, else ahead of him), up = vz (sprite units); slow = his stumble after it
-                 pop: { h: 3, hK: 12, x0: 11, z0: 11, up: 0.75, reach: 28, zDive: 2, diveK: 0.6, zJump: 12, decay: 0.7 },   // a pop off his gloves flies under gravity (AIR.g) h + hK x size sprite units high, each next one x decay, and comes down where his hands will be; pops only start before `up` of the bobble. (reach / zDive = the dive's hands (sprite units), diveK = pops x on the turf, zJump = the leap's raised hands over z0)
+                 pop: { h: 3, hK: 12, up: 0.75, reach: 28, zDive: 2, diveK: 0.6, decay: 0.7 },   // a pop off his gloves flies under gravity (AIR.g) h + hK x size sprite units high, each next one x decay, and comes down where his hands will be; pops only start before `up` of the bobble. (reach / zDive = the dive's hands (sprite units), diveK = pops x on the turf; on his feet or in a leap the hands are at BRING)
                  run: { dec: 4, keep: 0.55, steer: 3 } };   // bobbling on his feet he keeps running: slows dec yd/s a second, never under keep x his speed when it started; steer = 1/s his hands close on the popped ball
 // catch looks (looks only): the held ball's path through each look on the same code (h 0 = no bobble: held at x0 / z0, then moved by xd / zd from `down`; ax = bowed forward on the way, sprite units)
 const CATCH3_BALL = {
@@ -3227,7 +3232,7 @@ for (const s of SOLO) routeTag(s);
 // batted balls) and per step of the lineman's height (taller = more)
 const BODY = { wtStep: 15, htStep: 2,
   weightK: { power: 0.06, powerResist: 0.05, block: 0.06, shed: 0.04, sustain: 0.04, jam: 0.04, cut: -0.04, moves: -0.06, moveResist: -0.04 },
-  catch: 0.06, bat: 0.18, release: 1.5 };   // catch = radius per height step (everyone: receivers, backs, DBs); release = QB's release z (sprite units) per height step
+  catch: 0.06, bat: 0.18 };   // catch = radius per height step (everyone: receivers, backs, DBs)
 // a player's catching / reaching radius from his height (1 for anyone without one)
 // how thick a "big" sprite is drawn, 0..1 (1 = full lineman build). Linemen are always full; a tight end's build comes from
 // his own weight (BULK_LB or lighter = built like a receiver, BULK_LB + BULK_SPAN or heavier = a lineman's frame)
@@ -3296,10 +3301,8 @@ for (const [team, s] of Object.entries(ATTR5)) s.split(' ').forEach((v, i) => {
 // which hand each quarterback throws with (Madden 27 roster PDF): only Michael Penix Jr. is a lefty. Made-up QBs are lefties now and then.
 for (const p of Object.values(ROSTER).flat()) if (p.group === 'QB') p.hand = /Penix/.test(p.name) ? 'L' : 'R';
 // Madden 27 height / weight and a look from each headshot, in ROSTERS order. 19 chars a player:
-// height (in) 2, weight (lb) 3, skin hex 6, hair hex 6, hair style 1 (0 bald, 1 short, 2 tall, 3 long), beard 1.
-// No headshot = dashes (a look is made up from the name). Style 4 (braids) isn't in the generated data:
-// hand corrections go in LOOK_FIX (by name) instead of editing the strings.
-const LOOK_FIX = { 'Justin Jefferson': { style: 4 } };
+// height (in) 2, weight (lb) 3, skin hex 6, hair hex 6, hair style 1 (unused: the haircut is the card face's), beard 1.
+// No headshot = dashes (a look is made up from the name).
 const PHYS = {
   ARI: '762357d4b400c0c0c2172212613f33372a241174213aa84710e09061073203------------0076246c99997271b0f10752459d5f4a140c0a1078325824f3e150c0f2177310c88d89cc8a7a0177265724a42100e1111763009a624b19131330732407545311b15151175242bda291351d13107019271463f29110d10742008757410c0b1010701957f4b3e1704061072209d9a993574e4530',
   ATL: '742167c412fecebf0017121578493715100c1076213c07e680e100b1171182714d412c1f171078246764d3b27140e1176254b57b633f1e0f1075307bc7a6c371a0c1077309b86c522a0e021178326714c3c3a241710732436a4e430706022175226724333110c0811732325d3c331612111073195814c3e2311051171184------------0073210a26351ac583c0172205a76950241f1b10',
@@ -3341,7 +3344,6 @@ for (const [team, s] of Object.entries(PHYS)) ROSTER[team].forEach((p, i) => {
   p.look = e[5] === '-'
     ? { skin: ['#6b4433', '#8a5a40', '#a8714f', '#c8906e', '#e0b49a'][Math.floor(r() * 5)], hair: '#17110d', style: 1 + Math.floor(r() * 2), beard: r() < 0.4 }
     : { skin: '#' + e.slice(5, 11), hair: '#' + e.slice(11, 17), style: +e[17], beard: e[18] === '1' };
-  if (LOOK_FIX[p.name]) Object.assign(p.look, LOOK_FIX[p.name]);
 });
 // --- faces
 // Cartoon faces (the style of the coordinator cards) for every player, coach and your own coach, built from features so
@@ -3369,9 +3371,26 @@ const skD = s => FACE_SKIN_D[s] ?? s;
 // f.sx = an exact skin colour ('#rrggbb', optional); f.skin stays the nearest tone and drives skD. Every read of a face's skin colour goes through faceSkin
 const faceSkin = f => f && typeof f.sx === 'string' && /^#[0-9a-fA-F]{6}$/.test(f.sx) ? f.sx : FACE_SKINS[f && f.skin];
 const faceHasBeard = f => f.facial >= 3 && f.facial !== 15;   // (the look's beard flag: 3-14 and 16 yes, 0-2 and the pencil mustache no)
+// the field face: what of a card's FACE the small drawings (07 faceDraw / facePath) read. Built once a look and kept on it as look.fc, not
+// enumerable: it never reaches a save or an online message and is rebuilt from the face after a load
+const fieldFace = f => ({ shape: f.shape ?? 1, jaw: f.jaw ?? 1, chin: f.chin ?? 0, ear: f.ear ?? 1, eyeSh: f.eyeSh ?? 0, brow: f.brow ?? 7, nose: f.nose ?? 8, lip: f.lip ?? 1,
+  hair: f.hair | 0, hv: hvOf(f), facial: f.facial | 0, bc: FACE_HAIRS[f.bc ?? f.hc] || FACE_HAIRS[f.hc] || FACE_HAIRS[0], er: f.er || (f.stud ? 2 : 0), gl: f.gl | 0,
+  tip: f.tip | 0, gr: f.gr ? 1 : 0, fem: f.fem | 0, half: f.half | 0, bow: f.bow || '' });
+const setLookFace = (look, f) => { const fc = fieldFace(f); Object.defineProperty(look, 'fc', { value: fc, writable: true, configurable: true }); return fc; };
+const fieldLook = s => { const lk = s.look; if (lk && !lk.fc && s.face) setLookFace(lk, s.face); return lk; };   // (a roster man's look, his card's face on it)
+const faceRng = key => { let h = Math.floor(slHash(key) * 2147483646) + 1; return () => (h = (h * 16807) % 2147483647) / 2147483647; };
+const MADE_FC = new Map();
+function lookFC(p) {   // the face to draw: his card's, else one made up from his name (or number) that keeps his look's beard and hair colour
+  const lk = p.look; if (lk && lk.fc) return lk.fc; if (lk && typeof p.face === 'object' && p.face) return setLookFace(lk, p.face);   // (a card's face: on a field player p.face is which way he faces)
+  const key = (p.name || p.num || 0) + '|' + (lk ? lk.hair + (lk.beard ? 1 : 0) : '');
+  let fc = MADE_FC.get(key); if (fc) return fc;
+  fc = fieldFace(makeFace(faceRng(key)));
+  if (lk) { fc.bc = lk.hair; if (lk.beard !== faceHasBeard(fc)) fc.facial = lk.beard ? 4 : 0; }
+  MADE_FC.set(key, fc); return fc;
+}
 const FACE_TIPS = [null, '#ecd98c', '#4f8fe6', '#d4503c', '#e07ac8'];   // f.tip: bleached / dyed tips (made-up faces and coaches only)
 const FACE_BEADS = ['#e8c040', '#f4f2ec', '#c84a3a', '#3a8ad8'];
-// f.hv = the variant inside the hair FAMILY f.hair (the hex code and LOOK_STYLE only know the family; a headshot player gets a variant of his own family)
+// f.hv = the variant inside the hair FAMILY f.hair (the hex code only knows the family; a headshot player gets a variant of his own family)
 const HAIR_VARS = [['CLEAN', 'SHAVED', 'HORSESHOE'], ['LOW FADE', 'MID FADE', 'HIGH FADE', 'LINE-UP', '360 WAVES'], ['CREW CUT', 'SIDE PART', 'TEXTURED CROP', "WIDOW'S PEAK", 'RECEDING'],
   ['SLICK BACK', 'SIDE SWEEP', 'CURTAINS', 'POMPADOUR'], ['ROUND', 'TAPERED', 'FROHAWK', 'SPONGE CURLS'], ['STRAIGHT', 'WAVY', 'SHAGGY', 'MULLET', 'MAN BUN', 'PONYTAIL'],
   ['SHORT LOCS', 'SHOULDER LOCS', 'TIED BACK', 'HIGH BUN', 'LOCS + FADE', 'LONG LOCS'], ['CORNROWS', 'BOX BRAIDS', 'BEADS', 'TWO BRAIDS'], ['CLASSIC', 'SLANTED', 'PART LINE'], ['LOOSE CURLS', 'TIGHT COILS', 'TWISTS']];
@@ -3791,10 +3810,9 @@ for (const [team, s] of Object.entries(FACES)) ROSTER[team].forEach((p, i) => {
   faceMore(p.face, p.name, p.group, p);   // (face extras from his name; age-based ones once BIO is in)
 });
 // the on-field look follows the roster-card face, so both show the same skin, hair and beard
-const LOOK_STYLE = [0, 1, 1, 1, 2, 3, 3, 4, 2, 2];   // face hair (0 bald .. 9 curly top) -> on-field style (0 bald, 1 short, 2 tall, 3 long, 4 braids)
 for (const t of Object.keys(FACES)) for (const p of ROSTER[t]) {
   const f = p.face; if (!f) continue;
-  p.look = { skin: faceSkin(f), hair: FACE_HAIRS[f.hc], style: LOOK_STYLE[f.hair], beard: faceHasBeard(f) };
+  p.look = { skin: faceSkin(f), hair: FACE_HAIRS[f.hc], beard: faceHasBeard(f) };
 }
 // head and shoulders in a circle, centred at (cx, cy), radius R; o = { shirt, trim, num, bg, expr (morale: 2 grin / 1 flat / 4 frown; the stored
 // face is never changed), hurt (a band-aid doodle), sq (a rectangle crop for the yearbook photo, no circle) }
@@ -4438,7 +4456,7 @@ KICKERS.replace(/\n/g, '').split(';').forEach(e => {
   const s = (+spd + +awr + +kpw + +kac + at.poi) * SCORE_K;
   p.stars = Math.max(1, Math.min(5, 1 + Math.floor((s - 20) / 4) / 2));   // (the same scale as scoreOf / starsOfScore, which come later)
   p.trade = p.stars >= 4.5 ? 3 : p.stars >= 3.5 ? 4 : 5; p.potential = p.stars;
-  p.look = { skin: faceSkin(p.face), hair: FACE_HAIRS[p.face.hc], style: LOOK_STYLE[p.face.hair], beard: faceHasBeard(p.face) };
+  p.look = { skin: faceSkin(p.face), hair: FACE_HAIRS[p.face.hc], beard: faceHasBeard(p.face) };
   R.push(p);
 });
 // --- potential: a player's rating is the sum of his four attributes (out of 60), in half stars: 1 star from 20, a half star

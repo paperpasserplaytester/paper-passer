@@ -10,7 +10,7 @@ const PLAYER_LAZY = ['jamOn', 'jamOnP', 'lkB', 'ahP', 'ahx', 'ahy', 'pcrKeep', '
   'hsy', 'wrAt', 'lockedTo', 'userJump', 'passX0', 'pancakeTried', 'pancakeAt', 'missK', 'settling', 'jamFightOn', 'handfight', 'rbl', 'rbp', 'coast', 'assign',
   'bt', 'breakFx', 'sealK', 'engAt', 'move', '__miss', 'diveRolled', 'divePick', 'paWait', 'hipAt', 'catchStyle', 'lieT', 'fightOn', 'eyes', 'recoverUntil', 'jumpPress',
   'divePress', 'jumpQ', 'toe', 'tackling', 'stiff', 'cradle', 'cock', 'etPid', 'etx', 'ety', 'engagedAtThrow', 'batRolled', 'leapBat', 'freezeUntil', 'driveY0',
-  'driveAway', 'rblAdj', 'angleErr', 'mom', 'hx', 'tkStyle', 'resolved', 'blockers', 'clipMate', 'whiffed', 'blockUntil', 'blockMove', 'helpRoll', 'upAfter', 'hitStick',
+  'driveAway', 'rblAdj', 'angleErr', 'mom', 'hx', 'tkStyle', 'resolved', 'blockers', 'clipMate', 'whiffed', 'blockUntil', 'blockMove', 'helpRoll', 'upAfter', 'upAt', 'hitStick',
   'rbpDrive', 'shed', 'cutTried', 'rbpEng', 'swimLeft', 'swimSide', 'hitSpeed', 'lowDive', 'lungeAt', 'sealed', 'freedAt', 'scrT', 'snapIn', 'exK', 'exE', 'paK', 'paT',
   'exThru', 'exGive', 'pvy', 'pvx', 'rvx', 'rvy', 'snapK', 'ready', 'fakeArms', 'twoArm', 'pk', 'exSet', 'pitchK', 'protect', 'pickedUp', 'fakeUntil', 'snapArm',
   'catchFrom', 'fpT', 'guard', 'stiffSide', 'ballPid', 'ballSide', 'ballFace', 'ballSwapUntil', 'truck', 'sprint', 'vsx', 'vsy', 'velAt', 'scrambleAt', 'tech', 'fwdX', 'fwdRun',
@@ -76,7 +76,7 @@ function placeRoster(team, slots) {
     p.spd0 = s ? s.at.spd : null; p.spd0At = s ? p.at : null;   // (top speed reads his unshifted SPEED: rz while p.at is still this object)
     p.name = s ? s.short : null;
     p.lefty = grp === 'QB' && !!s && s.hand === 'L';   // (a lefty throws with his left arm; see HANDED)
-    p.ht = s ? s.ht : null; p.wt = s ? s.wt : null; p.look = s ? s.look : null; p.gear = s ? gearFill(s, grp) : 0; p.gearZ = s ? gearZ(s, grp) : 0; p.gearY = gearY(s); p.pride = s && s.me && typeof pcrPride === 'function' ? pcrPride(s) : 0;   // (on-field gear: GEAR; gearZ 0 = a filler's helmet, rolled from his number at the paint)
+    p.ht = s ? s.ht : null; p.wt = s ? s.wt : null; p.look = s ? fieldLook(s) : null; p.gear = s ? gearFill(s, grp) : 0; p.gearZ = s ? gearZ(s, grp) : 0; p.gearY = gearY(s); p.pride = s && s.me && typeof pcrPride === 'function' ? pcrPride(s) : 0;   // (on-field gear: GEAR; gearZ 0 = a filler's helmet, rolled from his number at the paint)
     if (s) p.num = jerseyNum(s.num);
     else { let n = jerseyNum(p.num); while (used.has(String(n))) n = n % 99 + 1; p.num = String(n); used.add(p.num); }
   });
@@ -2943,7 +2943,7 @@ function preSnapMsg() {
 }
 
 // the tutorial keeps audibles locked until its audible step
-const audibleLocked = () => (!!tut && (tutStep() || {}).id !== 'audible') || pcrTutLive();   // (a Career PRACTICE calls no audibles)
+const audibleLocked = () => (!!tut && (tutStep() || {}).id !== 'audible') || pcrTutLive() || pcbBareField();   // (a Career PRACTICE or a combine event / drill calls no audibles)
 // Formation changes: an audible can move a receiver across the formation (2x2 <-> 3x1) or swap a tight end for a slot receiver (or back).
 // The players really jog there (p.fmTo, stepFormation) and the snap waits until everybody's set; subs run on from the sideline as the man they
 // replace jogs off.

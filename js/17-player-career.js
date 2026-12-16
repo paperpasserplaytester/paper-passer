@@ -387,7 +387,7 @@ const PCR = {
   // a position drill's medal; potG / potMin = the weighted average grade over at least potMin played events that gives one potential step; fs = redos
   // (a false start, a scratch); rng = an event's range from his attributes: [centre, half-width, lower is better]; pos = [mean, spread, weight] by position;
   // dash / cone / shut / gaunt = the field events (s, yd, yd/s; fast / slow = raw s mapped onto the range), bench / jump / broad = the page events (s)
-  combine: { stock: 0.012, gMax: 2, potG: 0.9, potMin: 4, fs: 1, land: 0.9, drill: { gold: 0.01, silver: 0.003, bronze: -0.005 },
+  combine: { stock: 0.012, gMax: 2, potG: 0.9, potMin: 4, fs: 1, land: 0.9, drill: { gold: 0.01, silver: 0.003, bronze: -0.005, sim: 0 },
     ev: ['weigh', 'forty', 'bench', 'vert', 'broad', 'cone', 'shuttle'],
     rng: { forty: a => [5.05 - 0.055 * a.spd, 0.1, true], bench: a => [6 + 1.4 * a.str, 4, false], vert: a => [25 + 0.6 * a.spd + 0.4 * (a.agi || a.str), 3, false],
       broad: a => [100 + 1.2 * a.spd + 0.8 * a.str, 6, false], cone: a => [7.4 - 0.045 * (a.agi || a.spd), 0.12, true], shuttle: a => [4.55 - 0.03 * (a.agi || a.spd), 0.08, true] },
@@ -487,7 +487,7 @@ function pcrMakeMe(F) {   // F = the NEW PLAYER form: your roster entry, in the 
   const p = genRookie(pcrG(F), 0.5, 0, used), B = pcrBodyAvg(F), { at, o } = pcrAttrs(F.pos, F.arch, F.rec), f = F.face;
   const name = `${F.first.trim() || 'Rookie'} ${F.last.trim() || 'Player'}`;
   Object.assign(p, { name, short: `${name[0]}.${name.split(' ').slice(1).join(' ')}`, at: { ...at }, raw: { ...at }, face: f, age: PCR.draft.age, me: true,
-    ht: Math.round(B.ht) + pcrBodyOff(F, 'ht'), wt: Math.round(B.wt) + pcrBodyOff(F, 'wt'), look: { skin: faceSkin(f), hair: FACE_HAIRS[f.hc], style: LOOK_STYLE[f.hair], beard: faceHasBeard(f) } });
+    ht: Math.round(B.ht) + pcrBodyOff(F, 'ht'), wt: Math.round(B.wt) + pcrBodyOff(F, 'wt'), look: { skin: faceSkin(f), hair: FACE_HAIRS[f.hc], beard: faceHasBeard(f) } });
   if (F.num != null) p.num = F.num;   // (his own pick, any 0-99: position limits do not apply)
   if (PCR.pos[F.pos].hand) p.hand = F.hand; else delete p.hand;
   p.potPts = ATTRS[pcrG(F)].reduce((t, k) => t + o[k], 0) * SCORE_K; p.potCaps = { pts: p.potPts, o }; p.potFixed = true;
@@ -5454,7 +5454,7 @@ function pcbFmt(id, v) {
   if (id === 'weigh') return `${Math.floor(v[0] / 12)}-${v[0] % 12}  ${v[1]}`;
   if (id === 'bench') return `${v} REPS`;
   if (id === 'vert') return `${v} IN`;
-  if (id === 'broad') return `${Math.floor(v / 12)} FT ${v % 12}`;
+  if (id === 'broad') return `${Math.floor(v / 12)} FT ${v % 12} IN`;
   return v.toFixed(2);
 }
 function pcbLand(id, q, sim, v0) {   // an event's number lands on the scorecard: draft stock moves by how it compares
@@ -5522,16 +5522,16 @@ function pcbFirstDown() {   // (the 1V1 ROUTES row's tick) the WR combine's 1V1:
 function pcbDrillDone(P, grade) {   // (pcrDrillDone while PCB_RUN: back on the scorecard)
   const R = PCB_RUN; PCB_RUN = null; pcr = null; results.screen = 'pcrcombine'; PCB_BACK.until = uiNow() + PCB_BACK.ms;
   if (!R || !pcrForm || !pcrForm.col || !pcrForm.col.cb) return;
-  if (R.drill) { if (P.left) pcbDrillLand(R.id, 'silver', true); else pcbDrillLand(R.id, grade, false); }   // (left before the end: the sim grade, as the SIM button gives)
+  if (R.drill) { if (P.left) pcbDrillLand(R.id, 'sim', true); else pcbDrillLand(R.id, grade, false); }   // (left before the end: the sim grade, as the SIM button gives)
   else if (P.cbQ == null) pcbLand(R.id, 0.5, true);   // (left before the end: counted as a sim)
-  else pcbLand(R.id, P.cbQ, false, P.cbV);   // (a timed event: the time on its clock, never a number from his ratings)
+  else { const me = pcrForm.me, a = pcbVal(R.id, 0, me), b = pcbVal(R.id, 1, me); pcbLand(R.id, P.cbQ, false, Math.max(Math.min(a, b), Math.min(Math.max(a, b), P.cbV))); }   // (a timed event: the time on its clock, held inside his range)
 }
 // the page: a clipboard on wood. Columns: event, his number, arrows, the scout's word, the rival's number, PLAY / SIM
 const PCB_UI = { clip: { x: 220, y: 18, w: 820, h: 684 }, row0: 176, rowH: 46, cols: { name: 266, you: 522, arr: 594, note: 666 } };
 const PCB_PLAY = pcrRects(i => ({ x: 856, y: PCB_UI.row0 + i * PCB_UI.rowH - 20, w: 66, h: 40 })), PCB_SIM = pcrRects(i => ({ x: 928, y: PCB_UI.row0 + i * PCB_UI.rowH - 20, w: 64, h: 40 }));
 const PCB_RETRY = pcrRects(i => ({ x: 856, y: PCB_UI.row0 + i * PCB_UI.rowH - 20, w: 136, h: 40 }));   // (every done row but the weigh-in retries as often as he likes; the better result stands)
 const pcbCanRetry = r => r.id !== 'weigh';
-const PCB_GR = { bronze: 1, silver: 2, gold: 3 };
+const PCB_GR = { sim: 0, bronze: 1, silver: 2, gold: 3 };
 const PCB_BG = { c: null, pad: -1, dk: null };
 function pcbBg() {   // (the wood, baked PAD-wide once a PAD / dark mode)
   const B = PCB_BG; if (!B.c || B.pad !== PAD || B.dk !== darkOn()) { B.pad = PAD; B.dk = darkOn();
@@ -5581,12 +5581,13 @@ function pcrCombineDraw() {
     if (done) {
       ctx.save(); ctx.beginPath(); ctx.rect(X.you - 62, y - 22, 124 * a + (a >= 1 ? 1000 : 0), 44); ctx.clip();   // (the pencil writes it in)
       if (r.ev) { const e = C.ev[r.id]; ctx.fillStyle = '#2b2b2b'; ctx.textAlign = 'center'; uiText(pcbFmt(r.id, e.v), X.you, y, 120, 30, 19, 1); }
+      else if (C.pos[r.id] === 'sim') { ctx.fillStyle = RES.dim; ctx.textAlign = 'center'; uiText('SIM', X.you, y, 100, 26, 16, 1); }
       else { const g = C.pos[r.id], col = { gold: '#e1b12c', silver: '#a7b0b8', bronze: '#b0703a' }[g] || '#999';
         ctx.fillStyle = col; ctx.beginPath(); ctx.arc(X.you - 40, y, 11, 0, Math.PI * 2); ctx.fill(); ctx.strokeStyle = 'rgba(0,0,0,0.4)'; ctx.stroke();
         ctx.fillStyle = '#2b2b2b'; ctx.textAlign = 'left'; uiText(g.toUpperCase(), X.you - 22, y, 100, 26, 16, 1); }
       ctx.restore();
       if (r.ev && r.id !== 'weigh' && a > 0.5) { const e = C.ev[r.id];
-        pcrArrows(X.arr, y, e.g * 1.5);
+        pcrArrows(X.arr, y, e.sim || Math.abs(e.g) < 0.8 ? 0 : e.g * 1.5);   // (the word's own cut: no arrow beside a neutral word)
         ctx.fillStyle = e.sim ? RES.dim : e.g >= 0.8 ? '#2e8b57' : e.g <= -0.8 ? '#c0392b' : '#2b2b2b'; ctx.textAlign = 'left';
         uiText(e.sim ? 'SIM' : PCR_COLLEGE.note[r.id][e.g >= 0.8 ? 0 : e.g <= -0.8 ? 2 : 1], X.note, y, 96, 26, 14, 1); }
     } else { menuBtn(PCB_PLAY(i), 'PLAY', IN_GAME_PAPER.green, 16); menuBtn(PCB_SIM(i), 'SIM', RES.bright, 16); }
@@ -5610,7 +5611,7 @@ function pcrCombineClick(p) {
   if (rows.every(r => pcbRowDone(C, r))) { if (inBtn(p, MENU_NEXT)) pcbDone(); return; }
   for (let i = 0; i < rows.length; i++) {
     const r = rows[i]; if (pcbRowDone(C, r)) continue;
-    if (inBtn(p, PCB_SIM(i))) { if (r.ev) pcbLand(r.id, 0.5, true); else pcbDrillLand(r.id, 'silver', true); return; }
+    if (inBtn(p, PCB_SIM(i))) { if (r.ev) pcbLand(r.id, 0.5, true); else pcbDrillLand(r.id, 'sim', true); return; }   // (a simmed drill: its own grade, worth nothing either way)
     if (inBtn(p, PCB_PLAY(i))) { if (!r.ev) pcbRun(r.id, true); else if (PCB_FIELD_EV[r.id]) pcbRun(r.id, false); else pcbStart(r.id); return; }
   }
 }
@@ -5692,7 +5693,7 @@ function pcbStep() {   // the clock's part of a page event (called by its draw a
     if (E.ph === 'air' && a > B.air && (E.stuck || E.early)) { E.ph = 'land'; E.t0 = t; }
     else if (E.ph === 'air' && a > B.air + B.late) { E.ph = 'sat'; E.t0 = t; }   // (late: he falls back and sits, a scratch)
     else if (E.ph === 'land' && a > 0.6) pcbFin(E, E.dk * (E.early ? B.early : 1));
-    else if (E.ph === 'sat' && a > 1.2) { if (E.fs < K.fs) { E.fs++; E.ph = 'ready'; E.t0 = t; E.tip = 0; E.stuck = E.early = false; E.msg = 'SCRATCH'; } else pcbFin(E, E.dk * 0.4); }
+    else if (E.ph === 'sat' && a > 1.2) { if (E.fs < K.fs) { E.fs++; E.ph = 'ready'; E.t0 = t; E.tip = 0; E.stuck = E.early = false; E.msg = 'SCRATCH: TAP SOONER TO STICK IT'; } else pcbFin(E, E.dk * 0.4); }
     return; }
   if (E.id === 'bench') { const P = K.bench, live = E.ph === 'down' || E.ph === 'press' || E.ph === 'up';
     if (live && E.reps > 0) { const dir = E.reps % 2 ? 1 : -1, n = PCBH.n; E.tilt += (P.tilt * (0.3 + Math.min(1.5, E.reps * E.drop / (P.win - P.winMin))) * dir + P.fix * ((n.L > 0 ? 1 : 0) - (n.R > 0 ? 1 : 0))) * dt; }
@@ -5708,7 +5709,7 @@ function pcbFigs(E) {   // (his figure baked standing and with his arms up, once
   Object.assign(TEAMS.off, pcbKit(m.look));
   try {
     for (const up of [false, true]) {
-      const p = makePlayer('off', 0, 0, m.num || 1, { grp: m.group, group: m.group, look: m.look, gear: gearFill(m, m.group), gearY: gearY(m), gearZ: gearZ(m, m.group) }); p.faceShow = p.face; p.cbKit = true; clock = 0;
+      const p = makePlayer('off', 0, 0, m.num || 1, { grp: m.group, group: m.group, look: fieldLook(m), gear: gearFill(m, m.group), gearY: gearY(m), gearZ: gearZ(m, m.group) }); p.faceShow = p.face; p.cbKit = true; clock = 0;
       if (up) { pcrPoseOn(p, 'vertReach'); clock = 1; }   // (up = one hand reaching, for the vertical)
       ctx.save(); ctx.scale(PCB_BENCH.k, PCB_BENCH.k); try { out[up ? 'up' : 'st'] = ctxBake(0, 0, 200, 340, () => { ctx.save(); ctx.translate(100, 270); ctx.scale(2, 2); drawPlayer(p); ctx.restore(); }); } finally { ctx.restore(); }   // (baked at PCB_BENCH.k for a crisp figure)
     }
@@ -5717,9 +5718,12 @@ function pcbFigs(E) {   // (his figure baked standing and with his arms up, once
 }
 function pcbFigAt(c, fx, fy, sq, rot) { ctx.save(); ctx.translate(fx, fy); if (rot) ctx.rotate(rot); ctx.scale(1, sq || 1); ctx.drawImage(c, -100, -270, 200, 340); ctx.restore(); }   // (fx, fy = his feet; 70 px below them so his shoes and a dangling foot stay whole)
 function pcbPrompt(id, step, x, y, now) {   // the event's one line; the first time on this account, the ghost hand / key does it too
-  const L = PCR_COLLEGE.tips[id] || [], txt = L[Math.min(step, L.length - 1)]; if (!txt) return;
+  const L = PCR_COLLEGE.tips[id] || [], tilt = id === 'bench' && step >= 1; let txt = L[Math.min(step, L.length - 1)]; if (!txt) return;
+  if (tilt && !coldTouch()) txt += ': A / D';   // (the bar's tilt is steered with A / D or the arrows: the phone's side pads show themselves)
   const side = id === 'vert'; if (side) x = 200;   // (the vertical's line sits left in white, clear of the vanes and the jumper)
-  ctx.fillStyle = side ? '#ffffff' : RES.line; ctx.textAlign = 'center'; ctx.textBaseline = 'middle'; uiText(txt.toUpperCase(), x, y, side ? 320 : 600, 30, 24, 1);
+  ctx.save(); ctx.fillStyle = '#ffffff'; ctx.shadowColor = 'rgba(0,0,0,0.9)'; ctx.shadowBlur = 5; ctx.textAlign = 'center'; ctx.textBaseline = 'middle';   // (white with a dark edge on the turf, like the field prompts)
+  for (let k = 0; k < 2; k++) uiText(txt.toUpperCase(), x, y, side ? 320 : 600, 30, 24, 1);
+  ctx.restore();
   if (PCB && !PCB.seen && typeof coldPrompt === 'function') { try { coldPrompt(coldTouch() ? 'press' : 'keys', { x, y: y + 70 }, { t: now / 1000, keys: ['Space'], hold: step === 0 && id !== 'weigh' }); } catch (e) {} }
 }
 function pcbStageDraw(F) {
@@ -5734,7 +5738,7 @@ function pcbStageDraw(F) {
   else if (E.id === 'vert') pcbVertDraw(E, fig, gx, gy, a);
   else if (E.id === 'broad') pcbBroadDraw(E, fig, gy, a);
   else if (E.id === 'bench') pcbBenchDraw(E, fig, gy, a, F.me);
-  if (E.msg) { ctx.fillStyle = '#c0392b'; ctx.textAlign = 'center'; uiText(E.msg, W / 2, 230, 400, 30, 26, 1); }
+  if (E.msg) { ctx.fillStyle = '#c0392b'; ctx.textAlign = 'center'; uiText(E.msg, W / 2, 96, 600, 30, 26, 1); }
   if (E.fin) {
     const v = E.id === 'weigh' ? [F.me.ht, F.me.wt] : pcbEvVal(E, F.me);
     ctx.fillStyle = '#2b2b2b'; ctx.textAlign = 'center'; if (E.id === 'vert') uiText(pcbFmt(E.id, v), 1110, 126, 260, 40, 34, 1); else uiText(pcbFmt(E.id, v), W / 2, 186, 400, 40, 34, 1);   // (the vertical's number top right, clear of the vanes)
@@ -5784,8 +5788,9 @@ function pcbBroadDraw(E, fig, gy, a) {   // power, then angle, then a press to s
   if (E.ph === 'power') { const m = pcbTri(a / B.cyc); pcbMeter(200, gy - 260, m); sq = 1 - 0.15 * m; }
   else if (E.ph === 'angle') {   // the first part of the very flight this angle would give him, dashed: where it lands is left to guess
     const ang = 20 + 45 * pcbTri(a / B.ang), d = pcbBroadLen(pcbBroadK(E, ang));
-    ctx.save(); ctx.strokeStyle = '#2a62b0'; ctx.lineWidth = 4; ctx.setLineDash([12, 9]); ctx.beginPath(); ctx.moveTo(x0, gy - 10);
-    for (let i = 1; i <= 16; i++) { const u = B.arcShow * i / 16; ctx.lineTo(x0 + d * u, gy - 10 - pcbBroadZ(u, ang)); }
+    const ft = gy + 2 * FOOT;   // (his feet: the figure is baked at twice the model, which stands FOOT above them)
+    ctx.save(); ctx.strokeStyle = '#ffffff'; ctx.lineWidth = 4; ctx.setLineDash([12, 9]); ctx.beginPath(); ctx.moveTo(x0, ft);
+    for (let i = 1; i <= 16; i++) { const u = B.arcShow * i / 16; ctx.lineTo(x0 + d * u, ft - pcbBroadZ(u, ang)); }
     ctx.stroke(); ctx.restore(); }
   else if (E.ph === 'air' || E.ph === 'land' || E.ph === 'sat' || E.fin) {
     const u = E.ph === 'air' ? Math.min(1, a / B.air) : 1; fx = x0 + pcbBroadLen((E.dk || 0) * (E.early ? B.early : 1)) * u;   // (the tape: 60 px a foot; he lands on the number he gets)
@@ -5801,7 +5806,7 @@ function pcbSpotPick() {   // (the bench's spotter: a random league player, pick
   return q && q.look ? q : null;
 }
 function pcbManMake(m) {   // (a combine page's live figure: his look and gear, combine clothes)
-  const p = makePlayer('off', 0, 0, m.num || 1, { grp: m.group, group: m.group, look: m.look, gear: gearFill(m, m.group), gearY: gearY(m), gearZ: gearZ(m, m.group) });
+  const p = makePlayer('off', 0, 0, m.num || 1, { grp: m.group, group: m.group, look: fieldLook(m), gear: gearFill(m, m.group), gearY: gearY(m), gearZ: gearZ(m, m.group) });
   p.faceShow = p.face; p.cbKit = true; p.cbBar = { x: 0, y: 0 }; p.kit = pcbKit(m.look); return p;
 }
 const PCB_TEAM_KEEP = {};
@@ -5838,7 +5843,12 @@ function pcbBenchDraw(E, fig, gy, a, me) {   // side on: he lies on the bench, b
   if (E.ph === 'down') { const win = pcbWin(E), w = Math.min(1, a / (P.down + win)), mx = cx + 380;   // (the window: a band at the bottom of the stroke)
     ctx.fillStyle = 'rgba(255,255,255,0.35)'; ctx.fillRect(mx, hy - 260, 28, 200); const b0 = P.early * P.down / (P.down + win); ctx.fillStyle = '#2e8b57'; ctx.fillRect(mx, hy - 260 + 200 * b0, 28, 200 * (1 - b0));   // (green = the release that counts: it shrinks each rep)
     ctx.fillStyle = '#2b2b2b'; ctx.fillRect(mx - 6, hy - 260 + 200 * w - 2, 40, 4); }
-  const R = B.reps; ctx.fillStyle = '#fffdf4'; ctx.fillRect(R.x, R.y, R.w, R.h); ctx.strokeStyle = RES.line; ctx.lineWidth = 3; ctx.strokeRect(R.x, R.y, R.w, R.h);
+  const R = B.reps;
+  { const lx = R.x + R.w / 2, ly = R.y + R.h + 30, gw = 120, t = Math.max(-1, Math.min(1, E.tilt / P.tiltMax));   // (the level: the bar's drift as a needle, red near the spotter's limit)
+    ctx.fillStyle = 'rgba(255,255,255,0.75)'; ctx.fillRect(lx - gw / 2, ly - 9, gw, 18); ctx.fillStyle = 'rgba(46,139,87,0.45)'; ctx.fillRect(lx - gw * 0.2, ly - 9, gw * 0.4, 18);
+    ctx.strokeStyle = '#2b2b2b'; ctx.lineWidth = 2; ctx.strokeRect(lx - gw / 2, ly - 9, gw, 18);
+    ctx.fillStyle = Math.abs(t) > 0.7 ? '#c0392b' : '#2b2b2b'; ctx.fillRect(lx + t * gw / 2 - 3, ly - 14, 6, 28); }
+  ctx.fillStyle = '#fffdf4'; ctx.fillRect(R.x, R.y, R.w, R.h); ctx.strokeStyle = RES.line; ctx.lineWidth = 3; ctx.strokeRect(R.x, R.y, R.w, R.h);
   ctx.fillStyle = '#2b2b2b'; ctx.textAlign = 'center'; ctx.textBaseline = 'middle'; uiText(`REPS: ${E.reps}`, R.x + R.w / 2, R.y + R.h / 2, R.w - 20, R.h - 14, 34, 1);
 }
 canvas.addEventListener('pointerdown', e => {   // (a page event's hold: the real press, captured; 14's touch deferral lets it through while pcbLive)
@@ -6283,7 +6293,7 @@ function pcrFirstShow() {   // (tourWatch, a quiet menu) the next waiting note a
 
 // --- player career: GEAR (your own gloves, tape, sleeves, tattoos, cleats, towel, visor, eye black; saved on your face, worn on the field)
 // the man the gear goes on: NEW PLAYER's form face (before you exist on a roster), else your roster entry
-const pcrFaceLook = f => ({ skin: faceSkin(f), hair: FACE_HAIRS[f.hc], style: LOOK_STYLE[f.hair], beard: faceHasBeard(f) });
+const pcrFaceLook = f => ({ skin: faceSkin(f), hair: FACE_HAIRS[f.hc], beard: faceHasBeard(f) });
 function pcrGearMan() {   // (the man the figure draws: on NEW PLAYER he is built from the form as it stands, face and body)
   const F = pcrForm; if (!F) return pcrMe();
   const B = pcrBodyAvg(F);
@@ -6330,7 +6340,7 @@ function pcrFigPaint(m, kt, g, y, front, z, zs) {
   Object.assign(TEAMS.off, makeKit(kt, 'home'));
   MIRROR = 1; DP_NUM_RES = Math.ceil(DP_NUM_RES * F.k);   // (no field mirror on a menu: the jersey number reads the right way round; the number cached at the size he is drawn)
   try {
-    const p = makePlayer('off', 0, 0, m.num || 1, { grp: m.group, group: m.group, look: m.look, ht: m.ht, wt: m.wt, gear: g, gearY: y | 0, gearZ: z | 0, pride: pcrPride(m) });
+    const p = makePlayer('off', 0, 0, m.num || 1, { grp: m.group, group: m.group, look: fieldLook(m), ht: m.ht, wt: m.wt, gear: g, gearY: y | 0, gearZ: z | 0, pride: pcrPride(m) });
     p.faceShow = p.face;
     if (front) pcrPoseOn(p, F.pose);   // facing the camera: a front-on pose (the same body the celebrations draw), his own scratch body
     if (front) clock = F.at;   // (the pose held, past its lead-in)
@@ -6978,7 +6988,7 @@ function pcrCvFrame(cd, i) {   // bake frame i of a card's move (game state put 
   try {
     if (!cd.c) {
       const mv = CELEB_MOVES[cd.id]; if (!mv || !m) { cd.bad = true; return; }
-      const p = PCRU.fr ? makePlayer('off', 0, 0, m.num, { grp: m.group, group: m.group }) : makePlayer('off', 0, 0, m.num || 1, { grp: m.group, group: m.group, look: m.look, gear: gearFill(m, m.group), gearY: gearY(m), gearZ: gearZ(m, m.group) }); p.faceShow = p.face;   // (the franchise shop: a plain player of his team)
+      const p = PCRU.fr ? makePlayer('off', 0, 0, m.num, { grp: m.group, group: m.group }) : makePlayer('off', 0, 0, m.num || 1, { grp: m.group, group: m.group, look: fieldLook(m), gear: gearFill(m, m.group), gearY: gearY(m), gearZ: gearZ(m, m.group) }); p.faceShow = p.face;   // (the franchise shop: a plain player of his team)
       p.hasBall = celebUsesBall(mv);   // (a move with a ball in its script: he has it, so the ball and its spin show)
       const sv = pcrCvView(cd.id), nm = celebCastN(mv)[0];   // (the move's best view, or the card's FRONT / SIDE flip)
       const make = (P, sd) => {   // (a TEAMMATES move: its fewest teammates, plain bodies in his kit, at P (null = his spot))

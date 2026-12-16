@@ -6459,7 +6459,7 @@ function wsdNewPlayer(tag) {   // a blank card: position average everywhere, a m
 }
 function wsdLook(p) {   // the on-field look follows the face (skin, hair colour, beard)
   const f = p.face; if (!f) return;
-  const o = p.look || {}; p.look = { skin: faceSkin(f) || o.skin || '#c68c5a', hair: FACE_HAIRS[f.hc] || o.hair || '#17110d', style: o.style != null ? o.style : (f.hair || 0) % 4, beard: (f.facial || 0) > 0 };
+  const o = p.look || {}; p.look = { skin: faceSkin(f) || o.skin || '#c68c5a', hair: FACE_HAIRS[f.hc] || o.hair || '#17110d', beard: (f.facial || 0) > 0 };
 }
 function wsdRate(p) {   // attributes in range (1 to 15, every one), stars + potential redone
   for (const a of ATTRS[p.group]) { const mx = wsdMax(p, a); p.raw[a] = Math.max(1, Math.min(mx, Math.round(+p.raw[a] || 1))); if (!p.at) p.at = {}; p.at[a] = p.raw[a]; }

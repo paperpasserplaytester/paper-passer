@@ -2751,7 +2751,7 @@ canvas.addEventListener('pointerdown', e => {
     else if (e.button === 0 && pmItems().includes('goals') && hit(pmRect('goals'))) pauseGoals = true;
     else if (e.button === 0 && pmItems().includes('challenge') && hit(pmRect('challenge'))) refChallenge();   // (challenge the ruling)
     else if (e.button === 0 && (pmItems().includes('reset') || pmResetOn()) && hit(pmResetRect())) { if (tut) { endTutorial(); paused = false; } else resetAsk = true; }
-    else if (e.button === 0 && state !== 'sim' && !tut && hit(pmRect('sim')) && simAnyOK()) pauseSim = true;
+    else if (e.button === 0 && state !== 'sim' && !tut && pmItems().includes('sim') && hit(pmRect('sim')) && simAnyOK()) pauseSim = true;
     else if (e.button === 0 && pmItems().includes('dc') && hit(pmRect('dc'))) { if (rec && rec.replaying) endReplay(); if (dcWhich()) dcOpen(); }   // (DEPTH CHART: before the snap only)
     else if (e.button === 0 && !tut && hit(leaveBtn()) && leaveOK()) { if (game.over && !results && !pracLive() && !pcrCol) finishLive(); else resetAsk = 'leave'; }   // (after the final whistle LEAVE GAME = FINISH GAME: nothing is left to leave)
     return;
@@ -4068,7 +4068,7 @@ function wsFixPlayer(p, keep) {   // keep = a franchise's own man (EDIT TEAM): h
   if (!p.face || typeof p.face !== 'object' || !FACE_SKINS[p.face.skin] || !FACE_HAIRS[p.face.hc]) { p.face = makeFace(Math.random); ch.push('face'); }
   const f = p.face;
   if (f.sx != null && !(typeof f.sx === 'string' && /^#[0-9a-fA-F]{6}$/.test(f.sx))) { delete f.sx; ch.push('sx'); }
-  const lk = { skin: faceSkin(f), hair: FACE_HAIRS[f.hc], style: LOOK_STYLE[f.hair], beard: faceHasBeard(f) };
+  const lk = { skin: faceSkin(f), hair: FACE_HAIRS[f.hc], beard: faceHasBeard(f) };
   if (JSON.stringify(lk) !== JSON.stringify(p.look)) { p.look = lk; ch.push('look'); }
   if (p.hand !== 'L' && p.hand !== 'R') { p.hand = 'R'; ch.push('hand'); }   // every man has a hand (default right)
   const n = String(Math.max(0, Math.min(99, parseInt(p.num, 10) || 0)));
@@ -4925,6 +4925,13 @@ for (const [type, k] of [['pointerdown', 'pd'], ['pointermove', 'pm'], ['pointer
 setInterval(() => { if (ONL.on && ONL.guest && ONL.gPid != null && ONL.gLastP && !document.hidden) { ONL.gPidAt = performance.now(); NET.sendFast({ t: 'in', k: 'pm', ...ONL.gLastP, q: ONL.pq = (ONL.pq || 0) + 1 }); } }, 300);   // (gPidAt too: a finger held still keeps the aim, a second finger can't take it over)
 // online on a laptop: switching tabs must not stop the match. A hidden tab gets no animation frames and slow timers, so a worker's timer (not throttled like the
 // page's) steps the game and the heartbeat instead.
+// the bundled NFL Week 13 league (images/league-wk13.js) is the league the game starts from: rosters and team ratings go into DEFAULT_WORLD, so a new career,
+// a scrimmage and the workshop's blank teams all begin with it. A saved franchise brings its own rosters back (loadFromSlot), so it is never touched.
+try {
+  for (const k of Object.keys(WS_STOCK.nfl)) { const t = wsClone(DEFAULT_LEAGUE.teams[k]); wsFixTeam(t); ROSTER[k] = t.roster; }
+  recalcTeamStars();
+  Object.assign(DEFAULT_WORLD, { roster: wsClone(ROSTER), stars: wsClone(TEAM_STARS), edge: { ...TEAM_EDGE }, byAvg: starsByAverage });
+} catch (e) { console.warn('default league', e); }
 try {
   const bgw = new Worker(URL.createObjectURL(new Blob(['setInterval(() => postMessage(0), 25)'], { type: 'text/javascript' })));
   bgw.onmessage = () => { if (document.hidden && ONL.on && !TOUCH) { try { frame(performance.now(), true); NET._hb(); onlWatch(); } catch (e) {} } };

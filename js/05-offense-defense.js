@@ -47,9 +47,7 @@ function updateQB(dt) {
   if (throwQueued && (state !== 'drop' || !snapFly || clock >= snapFly.dur)) { if (state === 'drop' || state === 'pocket') { if (throwQueuedAim) { aim = throwQueuedAim; throwQueuedAim = null; } throwBall(); } throwQueued = false; }   // (the early throw goes now that the snap has arrived)
   qb.snapK = state === 'drop' && snapFly && clock < snapFly.dur ? Math.max(0.001, clock / snapFly.dur) : 0;   // (the snap is on its way: arms at his sides, then hands out to clap onto it)
   qb.cradle = (!!aim || state === 'drop' || state === 'pocket') && !qb.action && !qb.stiff && !qb.snapK;
-  qb.cock = false;   // (no more ball up over the helmet while aiming: he keeps it at his chest in both hands)
   qb.ready = qb.cradle && !!aim && runner !== qb;   // aiming: the chest hold raised just a little, ready to throw
-  if (qb.cock) qb.cradle = false;   // aiming, and all through the drop and the pocket: ball up at the chest in both hands
   lineCheck();   // (any part of him past the line: a QB run, the throw gone for the play)
 }
 
@@ -3473,7 +3471,7 @@ function stuntResolve(L) {
 
 // The QB can make a rusher miss in the pocket: a well-timed juke or spin, or a stiff arm (Q held).
 // the pocket QB's stiff arm (Q held): never mid-throw, and only with his off arm (the ball is in his throwing hand: a rusher on that side gets no arm)
-const qbStiffOK = r => !!qb.stiff && qb.action !== 'throw' && dist(r, qb) <= STIFF_RANGE && (pcrTutSure() || (!qb.cock && (Math.sign(r.y - qb.y) || 1) !== (qb.face || 1) * (qb.lefty ? -1 : 1)));   // (a sure rep: either side, mid-drag too)
+const qbStiffOK = r => !!qb.stiff && qb.action !== 'throw' && dist(r, qb) <= STIFF_RANGE && (pcrTutSure() || ((Math.sign(r.y - qb.y) || 1) !== (qb.face || 1) * (qb.lefty ? -1 : 1)));   // (a sure rep: either side, mid-drag too)
 function escapeSack(r) {
   if (abilOn(r, 'containRules') && (qb.y - MID) * (r.y - MID) > 0 && !(clock - (r.missedQB || -9) < 1)) return false;   // (Contain Rules: the QB never escapes his side)
   if (clock - (r.missedQB || -9) < 1) return true;   // already beaten, still recovering
@@ -5010,7 +5008,7 @@ function defendBall(d, dt) {
 }
 
 // Get-up looks (dur = seconds up off the turf, w = odds; hop = spring off the turf, hunch = bent over on the way up, wob = stagger as he finds his feet)
-const GETUP_K = 1.7;   // x every get-up's length: players take longer to rise (and the rise eases in and out, see the getup draw)
+const GETUP_K = 2.2;   // x every get-up's length: players take longer to rise (and the rise eases in and out, see the getup draw)
 const GETUP_SINK = 2;   // touched down while getting up: the rise plays backward this many x as fast, back down onto the turf
 const GETUP_TACKLE = 0.5;   // ...unless he's this far up (share of the rise): then he's tackled like a standing man
 const GETUP_ST = { push: { dur: 0.45 * GETUP_K, w: 5 }, spring: { dur: 0.32 * GETUP_K, w: 2, hop: 1.5 }, slow: { dur: 0.7 * GETUP_K, w: 2, hunch: 0.16 }, stagger: { dur: 0.6 * GETUP_K, w: 1.5, wob: 0.12 },
@@ -5073,7 +5071,7 @@ function getUp(p) {
   const lenK = state === 'done' ? 1 + GETUP_WAIT.len * guHitK(p) : 1;   // (after the whistle: a big hit = a long, heavy rise; live-play get-ups unchanged)
   p.act = { t: 0, dur: (tk ? TK_GETUP : GETUP_ST[gu].dur) * lenK, angle: p.act.angle ?? 0, from: p.action, tkR, gu, g0, gl, ro: p.action === 'down' && !!p.act.reachOut };   // (ro: out of a ball reach: looks only, the ball arm comes back in from it)
   if (GETUP_LOOK.log) { const L = window.GU_LOG || (window.GU_LOG = []); if (L.length < 2000) L.push('[GETUP] ' + p.num + ' ' + p.act.from + ' g0? ' + (g0 ? 1 : 0) + ' ' + gu + ' ' + gl + (tk ? ' tk' : '')); }
-  p.action = 'getup'; p.downMiss = false;
+  p.action = 'getup'; p.downMiss = false; p.upAt = null;
   p.tackling = false; p.hitStick = false; p.z = 0;
 }
 

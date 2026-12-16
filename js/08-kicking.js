@@ -3767,7 +3767,7 @@ function stFill(p, s, grp, team, used) {
   p.grp = s ? s.group : grp; p.src = s || null; p.star = !!s;
   p.at = !s ? benchAt(grp, team) : team === MATCH.you ? condAt(s, form) : s.at;
   p.spd0 = s ? s.at.spd : null; p.spd0At = s ? p.at : null;   // (top speed = his unshifted SPEED)
-  p.name = s ? s.short : null; p.ht = s ? s.ht : null; p.wt = s ? s.wt : null; p.look = s ? s.look : null; p.gear = s ? gearFill(s) : 0; p.gearZ = s ? gearZ(s) : 0; p.gearY = gearY(s);
+  p.name = s ? s.short : null; p.ht = s ? s.ht : null; p.wt = s ? s.wt : null; p.look = s ? fieldLook(s) : null; p.gear = s ? gearFill(s) : 0; p.gearZ = s ? gearZ(s) : 0; p.gearY = gearY(s);
   if (s) { p.num = jerseyNum(s.num); used.add(String(p.num)); }
   else { let n = jerseyNum(p.num); while (used.has(String(n))) n = n % 99 + 1; p.num = String(n); used.add(p.num); }
 }
@@ -3909,7 +3909,7 @@ function startKickoff(punt = null, user = false) { choreFlush('startKickoff'); s
   // the returner is your kick returner (tagged on the roster): his ratings, name and number on the back's sprite
   const kr = kickReturner(MATCH.you);
   if (kr) {
-    Object.assign(rb, { src: kr, grp: kr.group, at: kr.at, name: kr.short, num: kr.num, star: true, ht: kr.ht, wt: kr.wt, look: kr.look });
+    Object.assign(rb, { src: kr, grp: kr.group, at: kr.at, name: kr.short, num: kr.num, star: true, ht: kr.ht, wt: kr.wt, look: fieldLook(kr) });
     rb.spdRel = rm(rb, 'spd', 'speed');
     { const a = absTop(rb); rb.spdMult = a ? a / RB_RUN : rb.spdRel * (KR_PACE[kr.group] || 1); }   // (the shared speed scale: his SPEED means what it means on offense or defense; KR_PACE only for a lineman / QB back there)
     rb.cut = Math.min(0.95, 0.6 * rm(rb, 'agi' in kr.at ? 'agi' : 'spd', 'cut'));
@@ -4523,7 +4523,7 @@ const PM_SIMS_COL = [{ ...PAUSE_MENU.sims[1], id: 'pcrdrive', label: 'SIM DRIVE'
 const pmSims = () => exhibition && exhibition.pcrCol ? PM_SIMS_COL : pcrOn() ? PM_SIMS_PCR : PAUSE_MENU.sims;
 let pauseGoals = false;   // the pause menu's goals screen is up
 let goalToast = null;     // { text, t0 }: a finished goal's alert (a green plaque under the scoreboard, a few seconds)
-const pmItems = () => ['resume', ...(season && !exhibition && !tut && unlOn('goalsW') ? ['goals'] : []), ...(chalOK() && ftCan('chal') && !pcrOn() ? ['challenge'] : []), 'replay', ...(state !== 'sim' && !tut && !pcrTutLock() ? ['sim'] : []), ...(dcShown() && !pcrOn() ? ['dc'] : []), ...(tut ? ['reset'] : []), ...(!tut ? ['leave'] : [])];
+const pmItems = () => ['resume', ...(season && !exhibition && !tut && unlOn('goalsW') ? ['goals'] : []), ...(chalOK() && ftCan('chal') && !pcrOn() ? ['challenge'] : []), 'replay', ...(state !== 'sim' && !tut && !pcrTutLock() && !PCB_RUN ? ['sim'] : []), ...(dcShown() && !pcrOn() ? ['dc'] : []), ...(tut ? ['reset'] : []), ...(!tut ? ['leave'] : [])];
 // RESET GAME (debug tools on, not the tutorial) is its own button bottom left of the sheet, not a binder tab; the tutorial keeps its SKIP / END tab
 const PM_RESET = { x: 34, y: 0, w: 210, h: 52, fs: 20 };
 const pmResetOn = () => !tut && !SETTINGS.hideTools && !pracLive();   // (no RESET GAME in a practice drill)
@@ -5271,9 +5271,11 @@ function draw() {
       continue;
     }
     // compare where they touch the turf: a player's feet are FOOT below his y, the ball's underside ~4 px below its y
-    if (ballSorts && !ballDrawn && p.y + FOOT > ball.y + 4 * S) { drawBall(); ballDrawn = true; }
+    const juggling = ball.bob && bobbling(p);   // (a bobbled ball is over its man's gloves: painted right after him)
+    if (ballSorts && !ballDrawn && !juggling && p.y + FOOT > ball.y + 4 * S) { drawBall(); ballDrawn = true; }
     if (p === holder && !ballDrawn && ball.y < p.y - BALL_BEHIND) { drawBall(); ballDrawn = true; }   // (a ball on his far side, coming over his shoulder into his hands: under him, by the same depth rule as a loose one)
     drawPlayer(p);
+    if (juggling && !ballDrawn) { drawBall(); ballDrawn = true; }
     } catch (e) { while (ctxDepth > dd) ctx.restore(); ctx.globalAlpha = 1; drawFail(e); }
   }
   plLod = false; plGame = false; REF_HAS.relay = false;
@@ -5299,6 +5301,7 @@ function draw() {
   if (kickAim) drawKickReticle('arc');   // (the kick's arc: over the players and everything else on the field)
   drawHsFreeze();   // (the halftime reel's freeze frame: the man of the play of the half, circled)
   drawHsRing();     // (every reel clip's main man, circled at his moment with his name)
+  drawStep(camFadeDraw);   // (the far-shot fade's dip)
   } catch (e) { drawFail(e); } finally { while (ctxDepth > d0) ctx.restore(); }
   if (pt) pt = perfMark('d.overlay', pt);
   wxDraw();
@@ -5326,7 +5329,7 @@ function draw() {
   ctx.textAlign = 'center';
   ctx.textBaseline = 'alphabetic';
   if (pt) pt = perfMark('d.top', pt);
-  if (!pcrTutLive() && !cine) drawScoreboard();   // (CINEMATIC: no top bar at all; a Career PRACTICE: no score, quarter, clock or down)
+  if (!pcrTutLive() && !cine && !pcbBareField()) drawScoreboard();   // (CINEMATIC: no top bar at all; a Career PRACTICE or a combine event / drill: no score, quarter, clock or down)
   if (pt) pt = perfMark('d.score', pt);
   if (!cine) wxBadge();   // (the weather sits at the top bar's right end)
   if (!cine) grsDraw();   // (the Career grade corner: under the top bar's right end)
@@ -5356,7 +5359,7 @@ function draw() {
     }
   }
   if (iceOpen() && (!ONL.on || !onlIAmOff())) drawIconButton(pvpTO().def, IN_GAME_PAPER.white, `ICE KICKER (${twoP.to})`, 'timeout', true);   // (two players: a big kick, the defense can call timeout)
-  if ((state === 'pre' || state === 'done') && !(rec && rec.replaying) && !pcrTutLive() && (!tut || (tutStep() && tutStep().id === 'timeout'))) {   // (no timeouts in the tutorial, except its timeout lesson, nor in a Career PRACTICE)
+  if ((state === 'pre' || state === 'done') && !(rec && rec.replaying) && !pcrTutLive() && !pcbBareField() && (!tut || (tutStep() && tutStep().id === 'timeout'))) {   // (no timeouts in the tutorial, except its timeout lesson, nor in a Career PRACTICE)
     const stops = !game.over && !toLocked() && ((state === 'done' && game.runoff > 0 && game.secs > 0) || (state === 'pre' && patMode === null) || !!(tut && tutStep() && tutStep().id === 'timeout'));
     if (pvpOn()) {   // two players: each side has its own button (the offense's on its side)
       const P = pvpTO();
@@ -5396,11 +5399,11 @@ function draw() {
   ctx.restore();
   ctx.font = `bold ${Math.round(18 * BB)}px monospace`; ctx.textAlign = 'center'; ctx.textBaseline = 'alphabetic';
   ctx.fillStyle = '#ffd94a'; ctx.strokeStyle = 'rgba(0,0,0,0.75)'; ctx.lineWidth = 4; ctx.lineJoin = 'round';   // (the down and distance: yellow text over the field, outlined so it reads without a bar)
-  const ddTxt = pcrTutLive() ? 'PRACTICE' : tut ? (state !== 'pre' && tutStep() ? 'TUTORIAL  -  BACKSPACE to reset the play' : 'TUTORIAL') : (puntRetPlay || (state === 'kick' && kick && kick.punt) || (state === 'kickoff' && kickoff && kickoff.punt) || state === 'punt' || (puntRet && puntPlay && !puntPlay.ko)) ? 'PUNT' : kickoffPlay || state === 'kickoff' || kickoffNext || (state === 'kick' && kick && kick.kickoff) || (puntRet && puntPlay && puntPlay.ko) ? 'KICKOFF' : patMode !== null || patNext ? 'PAT' : state === 'kick' ? `FIELD GOAL  |  ${spot(los)}` : `${downAndDistance()}  |  ${spot(los)}`;
+  const ddTxt = pcbBareField() ? '' : pcrTutLive() ? 'PRACTICE' : tut ? (state !== 'pre' && tutStep() ? 'TUTORIAL  -  BACKSPACE to reset the play' : 'TUTORIAL') : (puntRetPlay || (state === 'kick' && kick && kick.punt) || (state === 'kickoff' && kickoff && kickoff.punt) || state === 'punt' || (puntRet && puntPlay && !puntPlay.ko)) ? 'PUNT' : kickoffPlay || state === 'kickoff' || kickoffNext || (state === 'kick' && kick && kick.kickoff) || (puntRet && puntPlay && puntPlay.ko) ? 'KICKOFF' : patMode !== null || patNext ? 'PAT' : state === 'kick' ? `FIELD GOAL  |  ${spot(los)}` : `${downAndDistance()}  |  ${spot(los)}`;
   ctx.strokeText(ddTxt, W / 2, H - BOT_BAR * 0.33); ctx.fillText(ddTxt, W / 2, H - BOT_BAR * 0.33);
   if (!cine && !inRp && celebPromptHere()) { const t = `${TOUCH ? 'DOUBLE TAP' : 'RIGHT CLICK'}  -  CELEBRATE`; ctx.save(); ctx.fillStyle = '#ffffff'; ctx.strokeText(t, W / 2, H - BOT_BAR - 14); ctx.fillText(t, W / 2, H - BOT_BAR - 14); ctx.restore(); }   // (one of your players has a celebration ready)
   if (pt) pt = perfMark('d.pause', pt);
-  if (!cine && state !== 'sim') drawKeyTips();   // (key tips, top left)
+  if (!cine && state !== 'sim' && !pcbBareField()) drawKeyTips();   // (key tips, top left)
   if ((DBG_OV.zones || DBG_OV.routes) && state !== 'sim') dbgOvText();
   if (pt) pt = perfMark('d.keytips', pt);
   if (!inRp && (state === 'kick' || (state === 'kickoff' && kick && kick.userKo))) drawKickMeters();
@@ -5437,7 +5440,7 @@ function draw() {
     for (const b of UI_BTNS) if (b && b.w) ctx.rect(b.x - 4, b.y - 4, b.w + 8, b.h + 8);
     ctx.clip('evenodd'); drawDefOverlay(); ctx.restore();
   }   // (online: only the defender sees his assignment)   // (two players: no play art while the offense picks punt / kick / go for it)
-  if (!tut && state !== 'sim' && state !== 'kick' && !lightGfx() && !cine) drawNamesTip();   // (after the defense's assignment / blitz art, so the tip always sits on top of it)
+  if (!tut && state !== 'sim' && state !== 'kick' && !lightGfx() && !cine && !pcbBareField()) drawNamesTip();   // (after the defense's assignment / blitz art, so the tip always sits on top of it)
   if (pt) pt = perfMark('d.stars', pt);
   if (ONL.on && !paused && !bannerUp() && !fourthPending && patMode !== 'choose' && !(rec && rec.replaying) && ['pre', 'drop', 'pocket', 'flight', 'run', 'picked', 'loose', 'fumble'].includes(state)) {   // online: a white circle under the offense's player, a yellow one under the defense's, on both screens
     const z = camZ(), ring = (p, col) => {
@@ -5495,15 +5498,15 @@ function draw() {
     ctx.font = 'bold 20px monospace';
     // (no settings in game: they're on the start and home screens)
     // (no sim-ahead while the sim box is up: it has its own)
-    const simBtns = state !== 'sim' && !tut, rpl = replayAvail(), P = PAUSE_MENU;
+    const simBtns = state !== 'sim' && !tut && !PCB_RUN, rpl = replayAvail(), P = PAUSE_MENU;
     if (pauseSim && simBtns) {   // the sim screen: how far to sim ahead
       ctx.fillText('SIM AHEAD', W / 2, H / 2 - 188);
       for (const b of pmSims()) drawSimButton(b, simAvailable(b.id));
       ctx.save(); menuBtn(P.back, 'BACK', IN_GAME_PAPER.red, 20); ctx.restore();
     } else if (resetAsk && !tut) {   // confirm: this throws the game away (resetAsk === 'leave': back to the matchup screen)
       pauseSim = false;
-      ctx.fillText(resetAsk === 'leave' ? (pracLive() || pcrTutLive() ? 'LEAVE PRACTICE?' : 'LEAVE THIS GAME?') : 'RESET THIS GAME?', W / 2, P.resume.y - 40);
-      ctx.font = '14px monospace'; ctx.fillStyle = traceInk(true); ctx.fillText('the score and progress of this game are lost', W / 2, P.resume.y - 16); ctx.font = 'bold 20px monospace';
+      ctx.fillText(resetAsk === 'leave' ? (PCB_RUN ? 'BACK TO THE COMBINE?' : pracLive() || pcrTutLive() ? 'LEAVE PRACTICE?' : 'LEAVE THIS GAME?') : 'RESET THIS GAME?', W / 2, P.resume.y - 40);
+      ctx.font = '14px monospace'; ctx.fillStyle = traceInk(true); if (!PCB_RUN) ctx.fillText('the score and progress of this game are lost', W / 2, P.resume.y - 16); ctx.font = 'bold 20px monospace';
       ctx.save(); menuBtn(P.resume, 'NO, KEEP PLAYING', IN_GAME_PAPER.green, 20); ctx.restore();
       ctx.save(); menuBtn(P.reset, resetAsk === 'leave' ? 'YES, LEAVE' : 'YES, RESET', IN_GAME_PAPER.red, 20); ctx.restore();
     } else if (pauseGoals && goalsEnsure()) {   // this week's goals and how far along each one is
@@ -5536,7 +5539,7 @@ function draw() {
       if (pmItems().includes('dc')) { const on = !!dcWhich(); tab('dc', 'SUBS', on ? IN_GAME_PAPER.yellow : IN_GAME_PAPER.off, on); }   // (before the snap only)
       if (pmItems().includes('reset')) tab('reset', tut.saved && tut.saved.screen === 'start' ? 'END TUTORIAL' : 'SKIP TUTORIAL', IN_GAME_PAPER.red);
       if (pmResetOn()) { ctx.save(); menuBtn(pmResetRect(), 'RESET GAME', IN_GAME_PAPER.red, PM_RESET.fs); ctx.restore(); }
-      if (!tut) tab('leave', pracLive() || pcrTutLive() ? 'LEAVE PRACTICE' : 'LEAVE GAME', leaveOK() ? IN_GAME_PAPER.red : IN_GAME_PAPER.off, leaveOK());
+      if (!tut) tab('leave', PCB_RUN ? 'BACK TO COMBINE' : pracLive() || pcrTutLive() ? 'LEAVE PRACTICE' : 'LEAVE GAME', leaveOK() ? IN_GAME_PAPER.red : IN_GAME_PAPER.off, leaveOK());
       if (!TOUCH) { const r = pmRect('resume'); ctx.textAlign = 'right'; ctx.font = 'bold 11px monospace'; ctx.fillStyle = paperInk(IN_GAME_PAPER.green); ctx.fillText('Esc', r.x + r.w - 12, r.y + r.h - 11); ctx.textAlign = 'center'; }   // (the key, inside its own button)
     }
     ctx.restore();

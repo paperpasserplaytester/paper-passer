@@ -3829,7 +3829,7 @@ function update(dt) {  if (dt <= 0 || FT.ask) return;   // (field tutorial: the 
     // going down in a tackle he keeps it tucked too (looks only; the ball still counts as his)
     const goingDown = a === 'down' && holder.act && holder.act.fall;
     // (a juke or spin keeps it tucked: the ball stays in his arm through the move)
-    const moving = a === 'juke' || a === 'spin' || (a === 'kneel' && !holder.holding);   // (a touchback kneel keeps it tucked too)
+    const moving = a === 'juke' || a === 'spin' || a === 'hurdle' || (a === 'kneel' && !holder.holding);   // (a touchback kneel keeps it tucked too)
     const ht = holder.headTop, he = ht ? clock - ht.t : 9;
     // the snap: the ball sits in the center's hands until the snap, then flies back to the QB (a short flip under center, a hop in the gun)
     // (snapBall: one hand on it, lifted back with a quarter turn under center, a low spiral in the gun / pistol; SNAP_LOOK)
@@ -3837,8 +3837,8 @@ function update(dt) {  if (dt <= 0 || FT.ask) return;   // (field tutorial: the 
     } else if (holder === qb && exchHold()) {   // (a handoff on its way: held out to the back in both hands)
     } else if (holder.hasBall && !a && clock < (holder.wrapUntil || 0)) {
       // just handed off: both arms over it at his belly for two steps; the ball comes across from the QB's hands first (catchFrom, below), then it's under his arms
-      if (holder.catchFrom) { ball.x = holder.x + figX(holder, 2.5 * S) * holder.face; ball.y = holder.y; ball.z = holder.z + figZ(holder, 6 * S); }
-      else { ball.tucked = true; ball.x = holder.x; ball.y = holder.y; ball.z = holder.z; }
+      if (!holder.catchFrom) ball.tucked = true;
+      tuckAt(holder);   // (from the QB's hands to the tuck: catchFrom's glide below)
     } else if (holder.ripFrom && holder.ripFrom.pid === runPid && holder.hasBall && clock - holder.ripFrom.t < MOSS_RIP.hold + MOSS_RIP.dur && clock >= holder.ripFrom.t && (!a || a === 'jump')) {
       // Moss rip-away: in the DB's hands (a tug of war), then yanked out and into the receiver's chest
       const rf = holder.ripFrom, d = rf.d, e = clock - rf.t;
@@ -3865,12 +3865,12 @@ function update(dt) {  if (dt <= 0 || FT.ask) return;   // (field tutorial: the 
     } else if (holder.hasBall && holder.ctPid === runPid && (!a || a === 'toedrag' || (a === 'toetap' && !(holder.act && holder.act.flat))) && (a || catchTuckK(holder) < 1)) {
       // just caught, on his feet or in his footwork: out in front in both hands, pulled to the chest and tucked on the one catch clock (catchTuckK)
       const k = catchTuckK(holder);
-      if (k >= 1) { ball.tucked = true; holder.cradle = holder.cock = false; ball.x = holder.x; ball.y = holder.y; ball.z = holder.z; }
+      if (k >= 1) { ball.tucked = true; holder.cradle = false; tuckAt(holder); }
       else { ball.x = holder.x + figX(holder, (12 - 8 * k) * S) * holder.face; ball.y = holder.y; ball.z = holder.z + figZ(holder, (9 - 2 * k) * S); }
     } else if (holder.guard && holder.hasBall && !a) {
       // protecting it (G): tucked away inside both arms, tight against his chest (drawn under the arms, not out front)
       ball.tucked = true;
-      ball.x = holder.x; ball.y = holder.y; ball.z = holder.z;
+      tuckAt(holder);
     } else if (a === 'slide' && holder.hasBall) {
       // sliding: pulled in tight to his chest with both arms, rising from the carry into the lean back
       const k = smooth01(holder.act.t / (holder.act.dur * DIVE_EASE));
@@ -3888,12 +3888,12 @@ function update(dt) {  if (dt <= 0 || FT.ask) return;   // (field tutorial: the 
       // a catch / pick in the air (or a leap that came down off his feet, or a dive that has landed): the ball comes in from full reach to the chest
       const k = a === 'dive' && !holder.diveCaught && !holder.oneHanded ? 1 : catchTuckK(holder);   // (landed with it / came down off his feet: already in his arms, never out at the fingertips)
       if (k >= 1) {   // pulled all the way in: tucked under the arm (drawn with the arm over it)
-        ball.tucked = true; holder.cradle = holder.cock = false;
-        ball.x = holder.x; ball.y = holder.y; ball.z = holder.z;
+        ball.tucked = true; holder.cradle = false;
+        tuckAt(holder);
       } else if (a === 'dive') {   // laid out: the ball starts at the outstretched fingertips (as on a two-handed dive) and is drawn in along the dive, not up by a standing player's head
         const h = diveHands(holder, figReach(holder, (22 - 17 * k) * S));
         ball.x = h.x; ball.y = h.y; ball.z = holder.z + figX(holder, (2 + 3 * k) * S);
-      } else {   // (the game's spot, which the tackle spot reads: drawBall's glide puts it on the glove bringIn draws, bringHand)
+      } else {   // (the game's spot, which the tackle spot reads: it is drawn in his hands by dpBringIn)
         ball.x = holder.x + figX(holder, (10 - 6 * k) * S) * holder.face; ball.y = holder.y; ball.z = holder.z + figZ(holder, (18 - 11 * k) * S);
       }
     } else if (holder.reachGoal && goingDown) {
@@ -3902,8 +3902,8 @@ function update(dt) {  if (dt <= 0 || FT.ask) return;   // (field tutorial: the 
       ball.x = holder.x + figX(holder, (4 + 12 * k) * S); ball.y = holder.y; ball.z = holder.z + figZ(holder, (9 + 5 * k) * S);
     } else if (holder.hasBall && (!a || a === 'getup' || goingDown || moving) && (holder !== qb || (lineOver && runner === qb)) || (holder === qb && runner === qb && (!a || moving || goingDown)) || (holder === qb && holder.hasBall && (a === 'spin' || a === 'juke')) || (holder === qb && sackPlay && a === 'down')) {   // (a sacked QB pulls it in and tucks it as he goes down)
       ball.tucked = true;
-      holder.cradle = holder.cock = false;   // (tucked away: never the two-hand chest hold drawn over a hidden ball)
-      ball.x = holder.x; ball.y = holder.y; ball.z = holder.z;
+      holder.cradle = false;   // (tucked away: never the two-hand chest hold drawn over a hidden ball)
+      tuckAt(holder);
     } else if (a === 'dive' || a === 'down' || a === 'slide') {
       // laid out: the ball sits out at his fingertips on a dive
       // (on a dive: where his hands are DRAWN - a dive up / down the screen is laid flat toward his facing - so the ball is in them, not floating beside him)
@@ -3919,16 +3919,17 @@ function update(dt) {  if (dt <= 0 || FT.ask) return;   // (field tutorial: the 
     } else if (holder === qb && qbStiffing()) {   // (the pocket stiff arm: held out and back, where it's drawn: QB_STIFF)
       const Q = QB_STIFF, s = (holder.stiffSide < 0 ? 1 : -1) * Q.s;   // (s: toward the camera side of him +; the ball in the arm away from the rusher)
       ball.x = holder.x + figX(holder, (Q.f + ANAT.view.skewArm * s) * S) * holder.face; ball.y = holder.y; ball.z = holder.z + figZ(holder, -(Q.y + ANAT.view.elev * s) * S);
-    } else if ((holder.cradle || holder.cock) && !a) {   // (aiming is the set: both hands on it at the chest)
-      // about to throw: held up at the chest in both hands (aiming: raised a touch, toward the throwing shoulder)
-      const rd = holder === qb || holder.ready ? 1 : 0;   // (the QB always holds it up high on his chest, elbows in)
-      ball.x = holder.x + figX(holder, (4 - 1.5 * rd) * S) * holder.face; ball.y = holder.y; ball.z = holder.z + figZ(holder, (7 + 3 * rd) * S);
+    } else if (holder.cradle && !a) {   // (aiming is the set: both hands on it at the chest)
+      // about to throw: at the chest in both hands. The QB (and a passer set to throw) holds it at QB_HOLD, where the delivery starts from (bodyWorld)
+      if (holder === qb || holder.ready) { const H = bodyWorld(holder, QB_HOLD.f, QB_HOLD.y, 0, holder.face, 0); ball.x = H.x; ball.y = H.y; ball.z = H.z; }
+      else { ball.x = holder.x + figX(holder, 4 * S) * holder.face; ball.y = holder.y; ball.z = holder.z + figZ(holder, 7 * S); }
     } else if (a === 'toedrag') {
       ball.x = holder.x + figX(holder, 16 * S) * holder.face; ball.y = holder.y; ball.z = figZ(holder, 9 * S);
     } else {
+      // no hold of its own: up in his hands on a leap, else in the tuck (where the drawing paints a ball no look places)
       const armsUp = a === 'jump' || a === 'swat' || (a === 'toetap' && holder.act && holder.act.was === 'jump');   // (the toe tap's footwork never raises the arms: only a leap's do)
-      const side = holder.stiff ? -1 : 1;        // stiff arm: ball tucked on the far side
-      ball.x = holder.x + figX(holder, 6 * S) * holder.face * side; ball.y = holder.y; ball.z = holder.z + figZ(holder, (armsUp ? 24 : HELD_Z) * S);   // (in his hands at his chest, never at his feet)
+      if (armsUp) { ball.x = holder.x + figX(holder, 6 * S) * holder.face; ball.y = holder.y; ball.z = holder.z + figZ(holder, 24 * S); }
+      else tuckAt(holder);
     }
     // a catch or a pick: the ball travels the last bit into his hands (it never jumps from where it was in the air to his chest)
     const cf = holder.catchFrom;
@@ -4329,6 +4330,7 @@ const CAM2 = {
   passAhead: 0.3,   // pocket: the QB's anchor sits this share of the half-view behind centre (more of the screen downfield of him)
   passMaxZ: 1.15,   // pocket: never tighter than this
   passCeilK: 1,   // pocket: never wider than tutZoomFloor() x this (x TOUCH_ZOOM on phones). Measured: today's pocket view is tutZoomFloor() x 1.06 (CAM.pocketZoom) and passPull only widened it for receivers ~40 yd out
+  fadeFar: 35 * YL, fadeOut: 0.2, fadeIn: 0.3, fadeDark: 0.95,   // a dead-ball shot farther than fadeFar from the camera: dim over fadeOut s (to fadeDark), cut ON it, back over fadeIn s (no full-field pan)
   qbKeep: 3 * YD,   // a receiver brought in at the ceiling never pushes the QB closer than this to the screen edge
   edge: 0.12,   // your defender / kick-return cover man stays this share of the screen inside each edge
   tieEdge: 0.04,   // after the spring: the subject (and your defender) are pulled back inside this share of the screen if the pan lags
@@ -4469,12 +4471,31 @@ function cam2Shot(dt, dn, rn, pickCam) {
 }
 // the v2 smoothing for every live shot: timed target blend between shots, zoom dead band, the spring, then pan tied to zoom (the subject never leaves the frame)
 let camJump = false;   // one-shot: the next camera update starts ON its shot (no pan): the try after a touchdown (proceed's patNext), whatever the replay / TD hold left the camera on
+const CAM_FADE = { ph: 0, t: 0, pid: -1 };   // the far-shot fade: ph 1 = dimming (camera holds), 2 = coming back (camera already ON the shot)
+const CAM_DEAD_KINDS = { dead: 1, td: 1, sim: 1, pre: 1, done: 1 };   // shot kinds with a dead ball: a change into or out of one may fade
+function camFadeStart() { CAM_FADE.ph = 1; CAM_FADE.t = 0; camS.x = camX; camS.y = camY; camS.z = zoom; }
+function camFadeDraw() {   // paint only: the dip over the field (the HUD stays on top)
+  const F = CAM_FADE; if (!F.ph || (rec && rec.replaying) || reelOn()) return;
+  const a = CAM2.fadeDark * (F.ph === 1 ? sstep(F.t / CAM2.fadeOut) : 1 - sstep(F.t / CAM2.fadeIn));
+  if (!(a > 0)) return;
+  ctx.save(); ctx.setTransform(1, 0, 0, 1, 0, 0); ctx.globalAlpha = a; ctx.fillStyle = 'rgb(8,12,9)'; ctx.fillRect(0, 0, canvas.width, canvas.height); ctx.restore();
+}
 function cam2Apply(dt, cx, cy, want, wp, wz, capV, kind, info) {
   if (camJump) { camJump = false; if (ONL.on && ONL.host) ONL.cjN = (ONL.cjN || 0) + 1; if (isFinite(cx) && isFinite(cy)) { camX = cx; camY = cy; } if (want > 0 && isFinite(want)) zoom = want; camS.x = null; }
   if (!(zoom > 0 && isFinite(zoom))) { zoom = want > 0 && isFinite(want) ? want : 0.5; camS.z = null; }   // (never stuck on a broken zoom)
   if (!isFinite(camX) || !isFinite(camY)) { camX = isFinite(cx) ? cx : 0; camY = isFinite(cy) ? cy : MID; camS.x = null; }
   const C = C2, fresh = C.zt == null || camS.x !== camX || camS.y !== camY || camS.z !== zoom;
   passPull = 1;
+  const F = CAM_FADE;
+  if (F.ph === 1) {   // dimming: the camera holds, then cuts ON the shot at the bottom of the dip (never bumps ONL.cjN: each device fades on its own)
+    F.t += dt; if (F.t < CAM2.fadeOut) { camS.x = camX; camS.y = camY; camS.z = zoom; return; }
+    if (isFinite(cx) && isFinite(cy)) { camX = cx; camY = cy; } if (want > 0 && isFinite(want)) zoom = want;
+    C.kind = kind; C.bT = 0; C.zt = zoom; C.tx = camX; C.ty = camY; camS.vx = camS.vy = camS.vz = 0;
+    camS.x = camX; camS.y = camY; camS.z = zoom; F.ph = 2; F.t = 0; return;
+  }
+  if (F.ph === 2 && (F.t += dt) >= CAM2.fadeIn) F.ph = 0;
+  const newPlay = F.pid !== runPid; F.pid = runPid;
+  if (!F.ph && dfxLive() && (fresh || newPlay || kind === 'dead' || (kind !== C.kind && (CAM_DEAD_KINDS[kind] || CAM_DEAD_KINDS[C.kind]))) && Math.hypot(cx - camX, cy - camY) > CAM2.fadeFar) { camFadeStart(); return; }   // (only a shot that JUMPS while the ball is dead or a new line-up is placed (runPid): a live follow shot never fades)
   if (!info) C.sk = null;
   if (fresh) { C.kind = kind; C.bT = 0; C.zt = want; C.tx = cx; C.ty = cy; camS.vx = camS.vy = camS.vz = 0; }   // (a replay / a new game placed the camera itself: from rest)
   if (kind !== C.kind) { const T = cam2BlendT(C.kind, kind); C.kind = kind; if (T > 0) { C.bx = C.tx; C.by = C.ty; C.bz = C.zt; C.bt = 0; C.bT = T; } else C.bT = 0; }

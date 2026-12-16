@@ -99,16 +99,40 @@ function throwSpot(k, h0) {
   }
   return THROW_B;
 }
-// that spot in the world (x, y, z: a scratch, read it at once): drawn where the hand is drawn. A taller QB lets it go higher (BODY.release per height step)
-const THROW_AT = { x: 0, y: 0, z: 0 };
-// the side he throws to: latched in the step when the delivery starts (act.face) and kept through the follow-through, so the hand, the ball and the drawn arm agree mid-turn
+// a body-frame spot [f, y, s] (sprite units, his side view: f toward his facing, y down, s out to the camera side) in the world (x, y, z: a scratch, read it
+// at once), on the same scales and lean his sprite is drawn with (figK across, figT up from the sprite origin, rotated by lean): the step's held and thrown
+// ball, which the drawing paints in his hand. s only shifts it as the side view draws depth; the world never knows which arm is near the camera (MIRROR is per screen)
+const BODY_AT = { x: 0, y: 0, z: 0 };
+function bodyWorld(P, f, y, s, face, lean) {
+  const V = ANAT.view, x0 = f + V.skewArm * s, y0 = y + V.elev * s, c = Math.cos(lean), sn = Math.sin(lean);
+  BODY_AT.x = P.x + figX(P, (x0 * c - y0 * sn) * S) * face;
+  BODY_AT.y = P.y;
+  BODY_AT.z = (P.z || 0) + Math.max(0, figZ(P, -(x0 * sn + y0 * c) * S, figT(P)));
+  return BODY_AT;
+}
+// the held ball's world spot in the step: a body-frame point through bodyWorld, the same spot the drawing paints his hands on (s 0: which arm is near the
+// camera is the drawing's depth only). tuckAt = the carry (TUCK3, or its guard spot while he protects it): ball crossing the goal line and tackle spots read it
+function bodyBall(h, f, y) { const B = bodyWorld(h, f, y, 0, h.face || 1, 0); ball.x = B.x; ball.y = B.y; ball.z = B.z; }
+function tuckAt(h) { const G = h.guard ? TUCK3.guard : TUCK3; bodyBall(h, G.f, G.y); }
+// the set throw's one clock for his legs and hips, 0..1 over the delivery (first half: the step at the target, hips open) and the follow-through (the back foot comes through)
+function throwK(p) {
+  const k = p.act ? Math.min(1, p.act.t / (p.act.dur || 0.3)) : 1; return p.act && p.act.D ? 0.5 * k : 0.5 + 0.5 * k;
+}
+// his body's lean through a throw (rad, his top toward the target): eased in over the load from standing tall, base + swing at the release, the same for every
+// delivery (throwLeanAt: k = the share of the delivery gone); a computer QB who falls away (act.un, set at the release) eases back over unT of the follow-through
+const THROW_LEAN = { base: 0.15, swing: 0.12, unT: 0.4 };
+const throwLeanAt = k => (THROW_LEAN.base + THROW_LEAN.swing * Math.sin(Math.PI * 0.5 * k)) * smooth01(k / THROW_ARM.load);
+function throwLean(P) {
+  const a = P.act; if (!a) return 0;
+  if (a.D) return throwLeanAt(Math.min(1, a.t / (a.dur || 0.3)));
+  const L = THROW_LEAN, un = a.un ? Math.min(1, a.un) * smooth01(a.t / ((a.dur || 0.4) * L.unT)) : 0;
+  return L.base + L.swing * Math.sin(Math.PI * throwK(P)) - (L.base + QB_LOOK.unset.lean) * un;
+}
+// the side he throws to: latched in the step when the delivery starts (act.face) and kept through the follow-through
 const throwFace = P => (P.action === 'throw' && P.act && P.act.face) || P.face || 1;
 function throwPathAt(P, k) {
-  const B = throwSpot(k), f = throwFace(P), s = B[2] * f * (P.lefty ? -1 : 1);   // (s: toward the camera side of him +)
-  THROW_AT.x = P.x + figX(P, (B[0] + ANAT.view.skewArm * s) * S) * f;
-  THROW_AT.y = P.y;
-  THROW_AT.z = (P.z || 0) + Math.max(0, figZ(P, -(B[1] + ANAT.view.elev * s) * S) + BODY.release * hz(P) * S * Math.min(1, k));
-  return THROW_AT;
+  const B = throwSpot(k);
+  return bodyWorld(P, B[0], B[1], 0, throwFace(P), throwLeanAt(k));
 }
 const throwHandAt = P => throwPathAt(P, 1);   // where the ball leaves his throwing hand
 // the delivery's length (s): quicker with Quick Release, a touch longer with a rusher bearing down
@@ -211,7 +235,7 @@ function throwBall() {
   // tutorial / cold open / camp reps throw at once). deliverTick launches it; a rusher who gets there first makes it the hit-as-he-throws
   if (!trick && P === qb && oxLive()) {
     P.action = 'throw'; P.act = { t: 0, dur: deliverT(P, heat), D, cvx: P.vx || 0, cvy: P.vy || 0, face: throwFaceFor(P, aimX) };
-    qb.cradle = false; qb.cock = false;
+    qb.cradle = false;
     return;
   }
   launchPass(D);
@@ -281,7 +305,7 @@ function launchPass(D) {
     d.tipArms = false; d.tipK = 0; }   // (a ball hawk turns for it from further off)
   const unK = P === qb && qbpOn() ? qbpUnset() : 0;   // (the computer QB's feet at the release: unset = he falls away, looks only)
   state = 'flight';
-  qb.cradle = false; qb.cock = false; qb.ready = false;
+  qb.cradle = false; qb.ready = false;
   for (const q of [P, ...ols, ...(catchers().includes(rb) ? [] : [rb]), ...recs.filter(r => r.teBlock)]) { const sp = Math.hypot(q.vx || 0, q.vy || 0); q.coast = sp > QB_COAST.min * YD ? { vx: q.vx, vy: q.vy, t: 0 } : null; }   // (the QB and the blockers keep their momentum after the release: no freezing)
   const thF = throwFace(P);           // (the delivery's latched side carries on into the follow-through)
   P.action = 'throw';                 // follow-through: throwing arm out in front
@@ -289,7 +313,7 @@ function launchPass(D) {
   if (unK > QB_LOOK.unset.min) P.act.un = unK;
   // a bullet on the move is sometimes slung sidearm: lower release, the arm whipped round flat
   const slingSp = Math.hypot(P.vx || 0, P.vy || 0) / YD;
-  if (bullet && !grounded && Math.random() < (slingSp >= SIDEARM.run ? SIDEARM.moving : SIDEARM.still)) { P.act.side = true; ball.z0 *= SIDEARM.low; passArc(ball, grounded); }   // (the lower release: the arc's turf point again)
+  if (bullet && !grounded && Math.random() < (slingSp >= SIDEARM.run ? SIDEARM.moving : SIDEARM.still)) P.act.side = true;   // (a sidearm sling: its own follow-through, the ball leaves the same hand spot)
   else if (dl.some(d => d.leapBat && d.action === 'jump' && Math.hypot(d.x - P.x, d.y - P.y) < THROW_LOOK.laneYd * YD)) P.act.lane = true;   // (`dist` is this function's own throw length here, a number)   // a lineman up with his hands in the lane (DL_LEAP, above): the arm drops, slung flat round him (looks only)
   else if (handLat(P) < -THROW_LOOK.cross) P.act.cross = true;   // on the move toward his off-hand side: thrown across his body (looks only)
   ball.z = ball.z0;   // (the arc's own start (updateFlight at p = 0): a paint before the first flight step shows it at his hand, never on the turf)
@@ -621,20 +645,37 @@ function coastIn(p, dt) {
 
 const HELP_UP = { pat: 0.55, odds: 0.25, mate: 0.35, mateRange: 5, range: 6, walk: 0.9, pull: 0.45, max: 3, stuck: 3 };   // mate = odds (a hash, no random number) the nearest teammate on his feet within mateRange yd jogs over and hauls a downed man up   // stuck = s after the whistle a man still pinned on the turf (act.pin never let go) is freed to get up   // after a tackle, odds a nearby opponent (the first one up) helps the carrier up; range yd; seconds to walk over / to pull; give-up time
 // after the whistle a man down waits base + hit x (how hard he went down, 0 slip .. 1 big hit) + spread x (his own hash: two men rarely rise together) s,
-// and his rise lasts 1 + len x hit as long (live-play get-ups keep their lengths)
-const GETUP_WAIT = { base: 0.35, hit: 1.1, spread: 1.6, len: 0.7 };
+// and his rise lasts 1 + len x hit as long. Two men down within pile yd of each other start up at least gap s apart; a tackler waits gap + gapSpread x
+// (his hash) s after the man he rode down starts up
+const GETUP_WAIT = { base: 0.9, hit: 1.3, spread: 1.6, len: 0.7, gap: 0.45, gapSpread: 0.6, pile: 2 };
 function guHitK(p) { const a = p.act; if (!a) return 0.3; if (a.fallTime) return Math.max(0, Math.min(1, (TACKLE_FALL.slow - a.fallTime) / (TACKLE_FALL.slow - TACKLE_FALL.fast))); return a.target || a.tk || a.tkL ? 0.6 : 0.3; }
 function guWait(p) { return GETUP_WAIT.base + GETUP_WAIT.hit * guHitK(p) + GETUP_WAIT.spread * tlH(runPid, p.num | 0, 31); }
 // After the whistle nobody stops dead: they coast and settle.
 const AFTER_WHISTLE = { cap: 10, decay: 1.5, ud: 2.6 };
 // the end zone is just more field: chasers who were on the scorer keep running him down through it (full speed, momentum kept) for t s, pulling up once they're on him
 const TD_FINISH = { t: 0.9, range: 9, stop: 1.1, k: 1 };   // cap = fastest yd/s carried past the whistle; decay / ud = 1/s slow-down (lower = keeps his momentum longer)
-// the man he rode down (a wrap or a pinned dive) has started up: the tackler rises with him (wrap = he goes through 'down' first, keeping a tackle look's act)
+// the man he rode down (a wrap or a pinned dive) has started up: the tackler stays where he lies until upAt, never rising with him
+// (wrap = called every step, he goes through 'down' first, keeping a tackle look's act; a pinned dive's get-up comes from the dive recovery, held by recoverUntil)
 function riseWith(p, tg, wrap) {
   if (lyingDown(tg) || (tg.action && tg.action !== 'getup')) return false;
   p.vx = p.vy = 0;
+  if (p.upAt == null) { p.upAt = clock + GETUP_WAIT.gap + GETUP_WAIT.gapSpread * tlH(runPid, p.num | 0, 33); p.recoverUntil = Math.max(p.recoverUntil || 0, p.upAt); }
+  if (!wrap || clock < p.upAt) return false;
   if (wrap) { p.action = 'down'; if (!p.act.tk) p.act = { t: 0, angle: 0 }; }
   getUp(p); return true;
+}
+// a man just given his wait: whoever lies beside him is due within gap s of him, so he waits until gap s after that one
+function pileApart(p) {
+  const ap = allPlayers(), gap = GETUP_WAIT.gap;
+  for (let again = true; again;) {
+    again = false;
+    for (let i = 0; i < ap.length; i++) {
+      const q = ap[i];
+      if (q === p || q.upAfter == null || q.upAfter >= 99 || !lyingDown(q) || dist(q, p) > GETUP_WAIT.pile * YD) continue;
+      const due = q.upAfter - (q.lieT || 0);
+      if (Math.abs(p.upAfter - p.lieT - due) < gap - 1e-4) { p.upAfter = p.lieT + due + gap; again = true; }
+    }
+  }
 }
 function settle(p, dt) {
   if (p.coast) return coastIn(p, dt);
@@ -655,8 +696,8 @@ function settle(p, dt) {
       }
       p.lieT = (p.lieT || 0) + dt;
       if (p.helper && (p.helper.helpTarget !== p || p.lieT > HELP_UP.max + 0.5)) { p.pullBy = p.helper.helpTarget !== p && p.helper.helpT > HELP_UP.walk ? p.helper : null; if (p.helper.helpTarget === p) { p.helper.helpTarget = null; p.helper.reach = false; } p.helper = null; p.upAfter = p.pullBy ? 0 : 0.2; }   // (hauled up: he rises on the pull, the pulledUp look)   // (his helper gave up / got there, or never could (taken by a celebration / a coast / an action): up now)
-      if (p.upAfter == null) { Math.random(); p.upAfter = guWait(p); }   // (the old roll's call stays where it was: the same random sequence for everything after it)
-      if (p.lieT > p.upAfter) { p.lieT = 0; p.upAfter = null; getUp(p); }
+      if (p.upAfter == null) { Math.random(); p.upAfter = guWait(p); pileApart(p); }   // (the old roll's call stays where it was: the same random sequence for everything after it)
+      if (p.lieT > p.upAfter && clock >= (p.upAt || 0)) { p.lieT = 0; p.upAfter = null; getUp(p); }
     } else p.lieT = 0;
     updateAction(p, dt);
     return;
@@ -1008,7 +1049,7 @@ function bobRoll(text, kind, onHim, one, nearest) {   // true = a bobble started
   const B0 = ball.bob, H = bobHand(B0, 0); ball.x = H.x; ball.y = H.y; ball.z = H.z; bobPop(B0, H);
   return true;
 }
-// his gloves during a bobble (world): out in front at the chest, raised over his helmet in a leap, out at a dive's hands / down at the turf laid out; dn = pulled in as it is secured
+// his gloves during a bobble (world): at BRING's spot (out in front, at his facemask in a leap), out at a dive's hands / down at the turf laid out; dn = pulled in as it is secured
 const BOB_H = { x: 0, y: 0, z: 0, lay: false };
 function bobHand(B, dn) {
   const p = B.p, P = BOBBLE.pop;
@@ -1018,8 +1059,8 @@ function bobHand(B, dn) {
     else { BOB_H.x = p.x + Math.cos(p.act.angle || 0) * figReach(p, 14 * S); BOB_H.y = p.y + Math.sin(p.act.angle || 0) * figReach(p, 14 * S); }
     BOB_H.z = (p.z || 0) + figZ(p, P.zDive * S); return BOB_H;
   }
-  const up = p.action === 'jump' ? P.zJump * (1 - dn) : 0;
-  BOB_H.x = p.x + figX(p, (P.x0 - 4 * dn) * S) * p.face; BOB_H.y = p.y; BOB_H.z = (p.z || 0) + figZ(p, (P.z0 + up - 3 * dn) * S);
+  const R = p.action === 'jump' ? BRING.two : BRING.low;   // (the body point the drawn hands reach to)
+  BOB_H.x = p.x + figX(p, (R[0] - 2 * dn) * S) * p.face; BOB_H.y = p.y; BOB_H.z = (p.z || 0) + figZ(p, -(R[1] + 3 * dn) * S);
   return BOB_H;
 }
 // a pop off his gloves: straight up to its height under gravity, carried along so it comes down where his hands will be when it lands
@@ -1262,14 +1303,6 @@ function glideOn(p) {
   if (!p || p.cgT == null) return false;
   const rp = !!(rec && rec.replaying), now = rp ? rec.rt : clock;
   return (rp || p.cgPid === runPid) && now >= p.cgT && now - p.cgT < (p.ctG || 0);
-}
-// the glove a catch made in the air is pulled in with (sprite units: x toward his facing, y up = -): out at full reach toward the ball's side (k 0), in to the
-// chest (k 1). bringIn draws his hand there and updateBall holds the ball there: one spot
-const BRING_H = { x: 0, y: 0 };
-function bringHand(p, k) {
-  const toward = (p.hand || 1) * p.face, a = p.action === 'dive' ? -Math.PI / 2 + toward * 0.25 : -Math.PI / 2 + (toward > 0 ? 0.55 : -0.55);
-  BRING_H.x = (1 - k) * Math.cos(a) * 17 + k * 5; BRING_H.y = -10.5 + (1 - k) * Math.sin(a) * 17 + k * 3.5; BRING_H.a = a;
-  return BRING_H;
 }
 function popLoose(by, text, up, spread) {
   if (tut && by && by === ud && aiOff() && /Tipped|Batted|pick/.test(text) && state === 'flight') {   // (tutorial: your defender's hands on it = a pick, never a tip; carried into his hands like any won pick)
@@ -1578,7 +1611,7 @@ const markX = c => ballX(c) < 0 ? ballX(c) : Math.min(FIELD, ballX(c));
 const FORWARD_PROGRESS = { time: 1.1, gain: 0.5, grip: 1.1 };   // held by a defender (within grip yds) for time s gaining under gain yds: ruled down
 const BALL_TIP =0.3 * YL;   // half the ball's length: its front tip counts for the goal line and the first-down marker
 const ballOnPylon = c => c.hasBall !== false && pylons.some(p => p.x === FIELD && Math.abs(ballX(c) + BALL_TIP - p.x) < PYLON.hit * 1.3 && Math.abs(c.y - p.y) < PYLON.hit * 1.3);   // (the ball touching a front pylon is always a touchdown)
-const crossedGoal = c => c.team === 'off' && (ballOnPylon(c) || Math.max(c.x, ballFar + BALL_TIP, ballX(c) + BALL_TIP) >= FIELD &&
+const crossedGoal = c => c.team === 'off' && (ballOnPylon(c) || Math.max(ballFar + BALL_TIP, ballX(c) + BALL_TIP) >= FIELD &&
                          (feetInBounds(c) || (c.action === 'dive' && c.act && c.act.pylon)));   // (a pylon dive launched in bounds: the ball broke the plane)
 
 // --- pylons: a pylon dive, a player or the ball running into one knocks it over ---
@@ -1609,7 +1642,7 @@ function updatePylons(dt) {
 // the front pylon a carrier can launch a pylon dive at (null if he's not close enough)
 const pylonFor = c => c.team === 'off' && c.x < FIELD && c.x > FIELD - PYLON.dive.depth &&
   pylons.find(p => p.x === FIELD && !p.down && Math.abs(c.y - p.y) < PYLON.dive.range) || null;
-const ballX = c => c.show && c.show.pt != null ? showPlaceX(c) : c.x + (c.action === 'dive' && c.act && c.act.angle !== undefined ? Math.cos(c.act.angle) * 30 * S : c.face * 6 * S);   // (a showboater setting it down at the goal line: where the ball is)
+const ballX = c => c.show && c.show.pt != null ? showPlaceX(c) : (c.hasBall || (c === qb && runner === qb)) && !ball.inAir && !ball.loose && !ball.bob && !ball.pitch ? ball.x : c.x + (c.action === 'dive' && c.act && c.act.angle !== undefined ? Math.cos(c.act.angle) * 30 * S : c.face * 6 * S);   // (a showboater setting it down at the goal line: where the ball is)
 // the ball held out on a dive sideways reaches over the line before his body does: any touch of the paint by it is out too
 const OOB_BALL = 3 * S;
 const ballInBounds = c => {
@@ -1649,14 +1682,18 @@ function wrapTackle(c, d, rnd = Math.random) {   // (rnd: the sack passes a hash
   if (diveDir) { const sp = Math.max(Math.hypot(dvx, dvy), (d.hitSpeed || 0.7) * (d.top || 6 * YD)); dvx = diveDir.ux * sp; dvy = diveDir.uy * sp; }
   // a tackler arriving near full speed drives the runner with him
   const dsp = Math.hypot(dvx, dvy), extra = d && d.top ? 1 + TACKLE_FALL.speedPush * Math.max(0, dsp / d.top - 0.6) : 1;
-  const nx = c.vx * TACKLE_FALL.runner + dvx * TACKLE_FALL.tackler * extra, ny = c.vy * TACKLE_FALL.runner + dvy * TACKLE_FALL.tackler * extra;
+  const nx = c.vx * TACKLE_FALL.runner + dvx * TACKLE_FALL.tackler * extra; let ny = c.vy * TACKLE_FALL.runner + dvy * TACKLE_FALL.tackler * extra;
   const ox = d ? d.x - c.x : 0, oy = d ? d.y - c.y : 0;
   const fromSide = d && Math.abs(oy) > Math.abs(ox) * TACKLE_FALL.sideRatio && Math.abs(ny) > TACKLE_FALL.sideMin * YD;
   // head-on = he came at him from in front (judged from where he launched the tackle, since the dive
   // itself carries him right onto the runner)
-  const ax = d && d.action === 'dive' && d.act && d.act.fx != null ? d.act.fx - c.x : ox;
+  const dove = d && d.action === 'dive' && d.act && d.act.fx != null;
+  const ax = dove ? d.act.fx - c.x : ox, ay = dove ? d.act.fy - c.y : oy;
   const headOn = d && !fromSide && (ax * c.face > 0.2 * YD);
-  const back = headOn ? nx * c.face < TACKLE_FALL.backBias * Math.abs(c.vx) : nx * c.face < 0;
+  // (the pair falls away from the man who hit him: hit from behind he never goes over backward into him, hit from the side never toward him)
+  const behind = d && !fromSide && (ax * c.face < -0.2 * YD);
+  const back = behind ? false : headOn ? nx * c.face < TACKLE_FALL.backBias * Math.abs(c.vx) : nx * c.face < 0;
+  if (fromSide && ny * ay > 0) ny = -ny;
   const drive = Math.hypot(nx, ny);
   // gator roll: he wraps the ankles and rolls, sweeping the legs out sideways
   // (a diving tackler picked his tackle when he launched it: only a dive picked as a gator roll turns into one, so a wrap-up dive
@@ -1693,7 +1730,7 @@ function wrapTackle(c, d, rnd = Math.random) {   // (rnd: the sack passes a hash
   } else if (d) {
     const ol = Math.hypot(ox, oy) || 1;
     d.action = 'wrap'; d.engaged = false; d.reach = false; d.lockedTo = null;
-    d.face = launchFace || (c.x >= d.x ? 1 : -1);
+    d.face = Math.abs(ox) > 0.1 * YD ? (ox < 0 ? 1 : -1) : launchFace || (c.x >= d.x ? 1 : -1);   // (he looks at the man he has hold of, from the side of him he is on; level with him: the way he launched)
     // they go down together the same way, so both helmets end up on the same side: the tackler falls the
     // way the runner's head goes (forward if he faces that way, over backwards underneath him if not),
     // and onto his side too when the runner's knocked over sideways

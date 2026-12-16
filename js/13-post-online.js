@@ -1943,7 +1943,7 @@ function drawStartBtns() {
   menuBtn(MENU_HL_BTN, savedHighlights.length ? `GALLERY\n${savedHighlights.length} SAVED` : 'GALLERY', IN_GAME_PAPER.yellow, 22);   // (the saved highlights page: // --- gallery)
 }
 function titleStamp(cx, cy) { const k = START_TITLE.h / 160; qsStamp(cx, cy - 12 * k, 'PAPER PASSER', '#c0392b', -0.005, 1, Math.round(60 * k), { distress: 7 }); }   // (centre of the title sheet, inside its own tilt; scaled to the sheet's height)
-const MENU_HL_BTN = { x: W - 270, y: 620, w: 240, h: 70, mat: BM('card', 'btnFilm', 'go') }, BUILD_STAMP = '2026-12-14 THROW-2';   // (a pass's arc numbers: zE / drag ride in the ball)   // (rb.qcI / qb.bpI = the pre-snap blitz call)   // (qb.ceX / ceY synced)   // (rush / block move looks: rlk / rlt / rld in snapshots)   // (defensive calls: new coverage names + dsgFake in snapshots)   // (side-view celebrations port)   // (an announcer line carries n = its name variant)   // (announcer lines travel by index, so new line tables need matching builds; the host decides the lobby's teams, step-clock stamps, key presses on both channels, each device's own camera, field presses as world spots)
+const MENU_HL_BTN = { x: W - 270, y: 620, w: 240, h: 70, mat: BM('card', 'btnFilm', 'go') }, BUILD_STAMP = '2026-12-15 HELD-BALL-CAM-1';   // (a pass's arc numbers: zE / drag ride in the ball)   // (rb.qcI / qb.bpI = the pre-snap blitz call)   // (qb.ceX / ceY synced)   // (rush / block move looks: rlk / rlt / rld in snapshots)   // (defensive calls: new coverage names + dsgFake in snapshots)   // (side-view celebrations port)   // (an announcer line carries n = its name variant)   // (announcer lines travel by index, so new line tables need matching builds; the host decides the lobby's teams, step-clock stamps, key presses on both channels, each device's own camera, field presses as world spots)
 let quickMenu = false;   // QUICK PLAY (START_BTNS.ex) drop down: EXHIBITION / 1V1 / ONLINE take the place of FRANCHISE / CAREER / TUTORIAL (same buttons, same size)
 function startClick(p) {
   if (quickMenu) {   // (the drop down takes the click; anywhere else just closes it)
@@ -2823,7 +2823,7 @@ function onlGlobals(ps, pm) {
     nx: onlNextBits(),   // (who has asked for the next play: 1 host, 2 guest)
     nm: { cbT: ix(cbT), cbB: ix(cbB), sT: ix(sT), sB: ix(sB), lbW: ix(lbW), lbM: ix(lbM), lbS: ix(lbS) },
     ball: slim(ball, pm), sh: Math.round(shake * 10) / 10,
-    cs: onlCamScripted() ? 1 : 0, cj: ONL.cjN || 0,   // (each device runs its own camera. cs = the host's camera is being placed by a script (a replay, a reel): the guest shows the host's `cam` (below) then; cj = the host's camJump count: the guest's camera starts ON its next shot too)
+    cs: onlCamScripted() ? 1 : 0, cj: ONL.cjN || 0,   // (each device runs its own camera. cs = the host is showing a tape both screens play (a replay, a reel): the guest shows the host's `cam` (below), fitted to its own screen; cj = the host's camJump count: the guest's camera starts ON its next shot too)
     wx: game.wx ? slim(game.wx) : null, wxi: { rain: WXI.rain, snow: WXI.snow, mph: WXI.mph },
     po: popups.map(q => ({ i: ix(q.p), text: q.text, color: q.color, t: Math.round(q.t * 100) / 100, ico: q.ico })),
     im: impacts.map(q => slim(q, pm)),
@@ -2831,11 +2831,11 @@ function onlGlobals(ps, pm) {
     ob: onlObs(),
     aim: aim ? slim(aim, pm) : null, kick: kick ? slim(kick, pm) : null, kof: kickoff ? slim(kickoff, pm) : null, pp: puntPlay ? slim(puntPlay, pm) : null,
   };
-  if (o.cs) o.cam = [Math.round(camX), Math.round(camY), Math.round(zoom * passPull * 1000) / 1000];   // (only while scripted: a live-play snapshot never carries a camera)
+  if (o.cs) o.cam = [Math.round(camX), Math.round(camY), Math.round(W / (zoom * passPull * userZoom * (TOUCH ? TOUCH_ZOOM : 1)))];   // (only while scripted: the centre + the world width the host shows, never its zoom number; a live-play snapshot never carries a camera)
   return o;
 }
-// the host's camera was put where it is by something other than updateCamera (camS = where updateCamera last left it): a replay, a reel, a booth review
-const onlCamScripted = () => !!((rec && rec.replaying) || (typeof reelOn === 'function' && reelOn()) || camS.x !== camX || camS.y !== camY || camS.z !== zoom);
+// the host is showing a tape both screens play the same way (a replay, a reel). Every other camera move (the after-replay ease, a fade, a celebration, a kick's set-up) runs on each device's own camera
+const onlCamScripted = () => !!((rec && rec.replaying) || reelOn());
 function onlHostCast(ps, pm, key) {   // (always on the reliable channel: everything after it builds on it)
   const seq = ++ONL.seq;
   { const old = ONL.castKey && ONL.castPs, om = old && new Map(), on = old && new Map();   // (old index by object, and by the man: reset() builds new player objects every play, so the same 22 men never matched and every play went whole)
@@ -3230,8 +3230,8 @@ function onlGuestStep() {
   onlKickAnchor(); { const L = onlKickLocal(); if (L) { if (L.ph === 'power') kick.meter = L.v; else kick.pos = L.v; } }
   onlPredict(now);
   // the camera is this device's own, framed for this screen, from what this picture shows. While the host's camera is placed by a script (g.cs: a replay,
-  // a reel) the guest shows that one; when it ends, updateCamera starts from rest (camS.x !== camX)
-  if (g.cs && g.cam) { const c = g.cam, c2 = b && b.g.cs && b.g.cam ? b.g.cam : c; camX = L(c[0], c2[0], t); camY = L(c[1], c2[1], t); zoom = L(c[2], c2[2], t); passPull = 1; }
+  // a reel: g.cs) the guest shows that one, the same world width fitted to this screen; when it ends, updateCamera starts from rest (camS.x !== camX)
+  if (g.cs && g.cam) { const c = g.cam, c2 = b && b.g.cs && b.g.cam ? b.g.cam : c; camX = L(c[0], c2[0], t); camY = L(c[1], c2[1], t); zoom = W / Math.max(1, L(c[2], c2[2], t)) / (userZoom * (TOUCH ? TOUCH_ZOOM : 1)); passPull = 1; }   // (the host's world width, fitted to this screen)
   else {
     if (g.cj !== ONL.cjSeen) { if (ONL.cjSeen != null) camJump = true; ONL.cjSeen = g.cj; }   // (the host's camera started ON a new shot (the try after a touchdown): this one does too)
     const pc = SETTINGS.perfHud ? PERF_NOW() : 0; updateCamera(Math.min(0.07, dClk)); if (pc) perfMark('cam', pc);

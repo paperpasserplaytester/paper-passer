@@ -37,7 +37,7 @@ function tapeFill(o, p, K) {
   o.stiff = !!p.stiff; o.truck = p.truck; o.overShoulder = p.overShoulder; o.cradle = p.cradle; o.snapK = p.snapK; o.snapIn = p.snapIn;
   o.snapArm = p.snapArm; o.exK = p.exK; o.exE = p.exE; o.paK = p.paK; o.penK = p.penK; o.penV = p.penV;
   o.penS = p.penS; o.penL = p.penL; o.penD = p.penD; o.penDx = p.penDx; o.penDy = p.penDy; o.pk = p.pk;
-  o.exSet = p.exSet; o.pitchK = p.pitchK; o.twoArm = p.twoArm; o.fakeArms = p.fakeArms; o.exLean = p.exLean; o.cock = p.cock;
+  o.exSet = p.exSet; o.pitchK = p.pitchK; o.twoArm = p.twoArm; o.fakeArms = p.fakeArms; o.exLean = p.exLean;
   o.ready = p.ready; o.guard = p.guard; o.swimLeft = p.swimLeft || 0; o.catchStyle = p.catchStyle; o.catchSide = p.catchSide; o.tipArms = p.tipArms;
   o.tipK = p.tipK; o.watch = watchingBall(p); o.handAim = p.action === 'jump' || p.action === 'toetap' || (!p.action && p.tipArms) ? jumpAim(p) : null; o.yawRec = p.yaw || 0; o.headRec = p.headW === undefined ? null : p.headW; o.kickSwing = p.kickSwing; o.kickK = p.kickK;
   o.kickWind = p.kickWind; o.fightOn = p.fightOn || null; o.hitStick = p.hitStick; o.spinFx = p.spinFx; o.bullFx = p.bullFx; o.jumpCaught = p.jumpCaught;
@@ -125,7 +125,7 @@ function captureFrame() {
   const f = {
     __proto__: TAPE_FP,
     t: rec.t,
-    ball: { x: ball.x, y: ball.y, z: ball.z, loose: ball.loose, turf: ball.turf, tumbling: ball.tumbling, vx: ball.vx, vy: ball.vy, vz: ball.vz, absorbT: ball.absorbT, lie: ball.lie, rock: ball.rock, lift: ballLift(), rot: ball.rot, nose: ball.nose, snapNose: ball.snapNose, spiral: ball.spiral, wob: ball.wob, tucked: ball.tucked, inAir: ball.inAir, tx: ball.tx, ty: ball.ty, live: ball.live, dk: ball.dk,
+    ball: { x: ball.x, y: ball.y, z: ball.z, loose: ball.loose, turf: ball.turf, tumbling: ball.tumbling, vx: ball.vx, vy: ball.vy, vz: ball.vz, absorbT: ball.absorbT, lie: ball.lie, rock: ball.rock, rot: ball.rot, nose: ball.nose, snapNose: ball.snapNose, spiral: ball.spiral, wob: ball.wob, tucked: ball.tucked, inAir: ball.inAir, tx: ball.tx, ty: ball.ty, live: ball.live, dk: ball.dk,
       hitP: ball.hitP ? [rec.t - (clock - ball.hitP[0]), ball.hitP[1], ball.hitP[2]] : null,
       netH: ball.netH ? [rec.t - (clock - ball.netH[0]), ball.netH[1], ball.netH[2], ball.netH[3], ball.netH[4]] : null },   // (a kick in the net: its hit on the replay clock)   // (a doink: the post's ring on the replay clock)
     cam: [camX, camY, zoom * passPull],
@@ -192,9 +192,11 @@ function endReplay() {
   } else { applyFrame(rec.frames[rec.frames.length - 1]); for (const p of allPlayers()) { p.show = null; p.showEnd = null; p.showLast = null; } }   // (a taped showboat never stays on a live man: showTick would end it and feed the hype)
   [camX, camY, zoom] = cam;
   if (live && live.pre && live.cam) {   // (before a snap / kick the live shot comes back exactly, eased from the replay's view: never a cut, never the replay's zoom left behind)
-    const c = live.cam; CAM_BACK.on = true; CAM_BACK.t = 0; CAM_BACK.fx = camX; CAM_BACK.fy = camY; CAM_BACK.fz = zoom;
+    const c = live.cam;
+    if (Math.hypot(c[0] - camX, c[1] - camY) > CAM2.fadeFar) { passPull = c[3]; Object.assign(camS, c[4]); camFadeStart(); }   // (too far to ease: fade from the replay's view and cut ON the live shot)
+    else { CAM_BACK.on = true; CAM_BACK.t = 0; CAM_BACK.fx = camX; CAM_BACK.fy = camY; CAM_BACK.fz = zoom;
     camX = CAM_BACK.x = c[0]; camY = CAM_BACK.y = c[1]; zoom = CAM_BACK.z = c[2]; passPull = c[3]; Object.assign(camS, c[4]);
-    camBackPost(0);
+    camBackPost(0); }
   }
   rec.replaying = false; pressAt = 0; rec.liveRestore = null;
   wxTapeOff(rec.kits);
@@ -485,7 +487,7 @@ function stepReplay(dt, scrub = 0) {
     p.x = lerp(pa.x, pb.x); p.y = lerp(pa.y, pb.y); p.z = lerp(pa.z, pb.z); p.run = lerp(pa.run, pb.run);
     if (p.act && pb.act && pa.act && pa.action === pb.action && typeof pa.act.t === 'number') p.act.t = lerp(pa.act.t, pb.act.t);
   });
-  ball.x = lerp(a.ball.x, b.ball.x); ball.y = lerp(a.ball.y, b.ball.y); ball.z = lerp(a.ball.z, b.ball.z); ball.liftR = lerp(a.ball.lift || 0, b.ball.lift || 0);
+  ball.x = lerp(a.ball.x, b.ball.x); ball.y = lerp(a.ball.y, b.ball.y); ball.z = lerp(a.ball.z, b.ball.z);
   ball.rot = lerp(a.ball.rot || 0, b.ball.rot || 0);
   for (const q of popups) q.t += (b.t - a.t) * k;
 }
@@ -1757,7 +1759,7 @@ function pfMan(src, q, side, kind, j, me) {
   const m = animMk(src, 0, 1);
   Object.assign(m, { team: side, src: null, cv: null, lgX: false, pk: kind, pj: j, pme: me, pd: me ? -1 : 1, pcx: (me ? 0.3 : 0.7) * FIELD, po: pfRnd(j * 7 + (me ? 3 : 11) + kind.length) * 3,
     psx: 0, psy: 0, px: 0, py: 0, armsUp: false, hide: false, hang: false, pw: 0 });
-  if (q) Object.assign(m, { name: q.short, look: q.look || m.look, gear: gearFill(q, q.group), gearZ: gearZ(q, q.group), gearY: gearY(q), pride: q.me && typeof pcrPride === 'function' ? pcrPride(q) : 0, ht: q.ht, wt: q.wt, num: jerseyNum(q.num) });
+  if (q) Object.assign(m, { name: q.short, look: q.look ? fieldLook(q) : m.look, gear: gearFill(q, q.group), gearZ: gearZ(q, q.group), gearY: gearY(q), pride: q.me && typeof pcrPride === 'function' ? pcrPride(q) : 0, ht: q.ht, wt: q.wt, num: jerseyNum(q.num) });
   else Object.assign(m, { name: '', gear: 0, gearZ: 0, gearY: 0, pride: 0 });   // (his own gear, never the cloned man's: a filler gets the team issue)
   return m;
 }
@@ -1765,7 +1767,7 @@ function pfNew(n) {   // the scene's state (scratch objects made once here: pfWo
   return { men: [], ord: [], t: 0, last: performance.now(), si: -1, seg: null, prev: null, lite: pfLite(), qb: [null, null], wr: [[], []], db: [null, null],
     mo: null, md: null, cam: { x: FIELD / 2, y: MID, k: PREGAME_FIELD.zWide }, fin: 0, err: null, n: n || 0,
     keep: { cx: 0, cy: 0, z: 0, pp: 1, ball: null, mk: { you: '', opp: '' }, off: {}, def: {} },
-    b: { x: 0, y: 0, z: 0, inAir: true, nose: 0, spiral: 0, rot: 0, loose: false, tucked: false, liftR: 0, tumbling: null }, tb: { dx: 0, dy: 0 }, nm: [{ x: 0, y: 0 }, { x: 0, y: 0 }] };
+    b: { x: 0, y: 0, z: 0, inAir: true, nose: 0, spiral: 0, rot: 0, loose: false, tucked: false, tumbling: null }, tb: { dx: 0, dy: 0 }, nm: [{ x: 0, y: 0 }, { x: 0, y: 0 }] };
 }
 function pfBuild() {
   const P = PREGAME_FIELD, lite = pfLite(), short = showsShort(), cap = lite || short ? P.lite : TOUCH ? P.menTouch : P.men, per = Math.max(2, Math.floor(cap / 2));
