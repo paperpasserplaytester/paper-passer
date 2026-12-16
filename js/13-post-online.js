@@ -1943,7 +1943,7 @@ function drawStartBtns() {
   menuBtn(MENU_HL_BTN, savedHighlights.length ? `GALLERY\n${savedHighlights.length} SAVED` : 'GALLERY', IN_GAME_PAPER.yellow, 22);   // (the saved highlights page: // --- gallery)
 }
 function titleStamp(cx, cy) { const k = START_TITLE.h / 160; qsStamp(cx, cy - 12 * k, 'PAPER PASSER', '#c0392b', -0.005, 1, Math.round(60 * k), { distress: 7 }); }   // (centre of the title sheet, inside its own tilt; scaled to the sheet's height)
-const MENU_HL_BTN = { x: W - 270, y: 620, w: 240, h: 70, mat: BM('card', 'btnFilm', 'go') }, BUILD_STAMP = '2026-12-15 HELD-BALL-CAM-1';   // (a pass's arc numbers: zE / drag ride in the ball)   // (rb.qcI / qb.bpI = the pre-snap blitz call)   // (qb.ceX / ceY synced)   // (rush / block move looks: rlk / rlt / rld in snapshots)   // (defensive calls: new coverage names + dsgFake in snapshots)   // (side-view celebrations port)   // (an announcer line carries n = its name variant)   // (announcer lines travel by index, so new line tables need matching builds; the host decides the lobby's teams, step-clock stamps, key presses on both channels, each device's own camera, field presses as world spots)
+const MENU_HL_BTN = { x: W - 270, y: 620, w: 240, h: 70, mat: BM('card', 'btnFilm', 'go') }, BUILD_STAMP = '2026-12-15 GUEST-CUT-1';   // (a pass's arc numbers: zE / drag ride in the ball)   // (rb.qcI / qb.bpI = the pre-snap blitz call)   // (qb.ceX / ceY synced)   // (rush / block move looks: rlk / rlt / rld in snapshots)   // (defensive calls: new coverage names + dsgFake in snapshots)   // (side-view celebrations port)   // (an announcer line carries n = its name variant)   // (announcer lines travel by index, so new line tables need matching builds; the host decides the lobby's teams, step-clock stamps, key presses on both channels, each device's own camera, field presses as world spots)
 let quickMenu = false;   // QUICK PLAY (START_BTNS.ex) drop down: EXHIBITION / 1V1 / ONLINE take the place of FRANCHISE / CAREER / TUTORIAL (same buttons, same size)
 function startClick(p) {
   if (quickMenu) {   // (the drop down takes the click; anywhere else just closes it)
@@ -2760,6 +2760,9 @@ function onlSrcIn(v, ps) {   // guest: the reference back into an entry of its o
   return e;
 }
 const onlPut = (p, k, v, ps) => { p[k] = v !== null && typeof v === 'object' ? (k === 'src' ? onlSrcIn(v, ps) : unslim(v, ps)) : v; };   // guest: one received property onto a player
+// pose clocks and blends the host changes every step and the drawing reads (measured on live plays): the guest draws them between the two snapshots around
+// its clock, like the positions, instead of stepping at the snapshot rate; held at the newest past it. exAim is an angle (the short way round)
+const ONL_TWEEN = ['rlt', 'spinFx', 'bullFx', 'snapK', 'snapIn', 'snapArm', 'exE', 'paK', 'exAim', 'mom', 'swimLeft'];
 const ONL_COARSE = new Set(['vx', 'vy', 'svx', 'svy', 'rvx', 'rvy']);   // speeds (px/s): whole numbers are plenty
 const onlRound = v => Math.abs(v) >= 10 ? Math.round(v * 10) / 10 : Math.round(v * 100) / 100;   // (a tenth of a unit is far finer than the eye: 2-3 characters a number less)
 // The host notes, per property, the snapshot number it last changed at (st.s); a snapshot then carries everything that changed since the last one the guest
@@ -3077,8 +3080,9 @@ function onlApply(e, ps) {
   if (!d) return;
   for (let i = 0; i < ps.length; i++) {
     const p = ps[i], f = d[i];
-    if (f) { for (const k in f) onlPut(p, k, f[k], ps); if (f.sxf && p.src) p.src.xf = p.sxf; }
-    if (x && x[i]) for (const k of x[i]) p[k] = undefined;   // (a property the host dropped)
+    if (f) { for (const k in f) onlPut(p, k, f[k], ps); if (f.sxf && p.src) p.src.xf = p.sxf;
+      for (let q = 0; q < ONL_TWEEN.length; q++) { const k = ONL_TWEEN[q]; if (k in f) (p.__twB || (p.__twB = {}))[k] = p[k]; } }   // (this snapshot's value: the start of the tween to the next)
+    if (x && x[i]) for (const k of x[i]) { p[k] = undefined; if (p.__twB) p.__twB[k] = undefined; }   // (a property the host dropped)
     // the move's clock (act.t) as of this snapshot: the guest runs it on from here between snapshots (onlGuestStep). Same act with the same t = the host's is
     // standing still (held at its end): it is not run on
     const ac = p.act;
@@ -3140,7 +3144,7 @@ function onlGuestStep() {
   const newRz = a.rz !== ONL.drawRz; if (newRz) { ONL.drawRz = a.rz; ONL.rzAt = a.at; }
   const inWin = ONL.rzAt != null && a.at - ONL.rzAt < ONL_NET.cutWin;
   const rzCut = !!(b && (b.rz !== a.rz || inWin)), cutNow = newRz || (inWin && a !== ONL.cutA); ONL.cutA = a;
-  if (newRz) { ONL.cutN = (ONL.cutN || 0) + 1; runPid++; }   // (runPid: a new play for the camera's per-play state too, as reset() does on the host)
+  if (newRz) { ONL.cutN = (ONL.cutN || 0) + 1; runPid++; RESET_N = a.rz; }   // (runPid: a new play for the camera's per-play state too, as reset() does on the host; RESET_N: the draw's eases (afSnapOff's track, afBody, the facing, the held ball) start fresh at the new line-up instead of sliding / turning each man from his old spot and pose)
   for (let i = 0, j = 0, k = 0; i < ps.length; i++, j += 3, k += 2) {
     const p = ps[i]; let x = A[j], y = A[j + 1], z = A[j + 2];
     if (cutNow) { p.__ex = p.__ey = 0; p.__rx = undefined; }
@@ -3156,6 +3160,12 @@ function onlGuestStep() {
       const ra = NA[j], rb2 = NB[j];
       if (ra === ra) p.run = rb2 === rb2 && rb2 >= ra ? L(ra, rb2, t) + (past ? NB[j + 2] * past : 0) : ra + NA[j + 2] * Math.max(0, clk - a.c);
       if (NA[j + 1] === NA[j + 1] && NB[j + 1] === NB[j + 1]) p.stride = L(NA[j + 1], NB[j + 1], t);
+    }
+    // the pose clocks between the two (ONL_TWEEN): not across a cut or a move starting / ending between them
+    const tw = p.__twB, bt = bd && !rzCut ? bd[i] : null;
+    if (tw && bt && !('action' in bt && bt.action !== p.action)) for (let q = 0; q < ONL_TWEEN.length; q++) {
+      const k = ONL_TWEEN[q], v1 = bt[k], v0 = tw[k];
+      if (typeof v1 === 'number' && typeof v0 === 'number') p[k] = k === 'exAim' ? v0 + (((v1 - v0) % (2 * Math.PI) + 3 * Math.PI) % (2 * Math.PI) - Math.PI) * t : L(v0, v1, t);
     }
     // a correction (no cut, but this frame's spot is off from last frame's by more than he could move): drawn from where he was, the difference fading out
     let ex = p.__ex || 0, ey = p.__ey || 0;

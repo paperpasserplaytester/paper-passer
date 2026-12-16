@@ -1134,6 +1134,8 @@ const CHANGELOG = [
       "Coming back from a replay to a far spot fades too. Live plays still follow the ball.",
       "Online, each player's camera is their own: the host's replays and moves never take over the guest's framing.",
       "Online replays fit the guest's own screen, so a phone sees the whole shot.",
+      "Online, the guest's players jump to their spots at a new play instead of sliding there fast.",
+      "Online, spins, stiff arms, the snap and the scramble look move smoothly on the guest's screen instead of in little steps.",
     ]],
     ["TURNS AND CARRIES", [
       "Leaping catches are cleaner from every angle: two arms, and the ball in his gloves.",
