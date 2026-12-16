@@ -1121,6 +1121,12 @@ const CHANGELOG = [
     ["REPLAYS", [
       "A rewinds and D skips ahead. On a phone, swipe right to go forward.",
       "Poses hold up much better when you rewind and play a moment again.",
+      "Every replay frame now looks exactly the same each time, no arm pops when you scrub.",
+    ]],
+    ["SMOOTHER ON PHONES", [
+      "No more black field mid-game on iPhones: the game stays inside the phone's picture memory.",
+      "Long games stay smooth: replays keep their poses in a much smaller tape.",
+      "Page turns and menu buttons click right away, no hitch on the first tap.",
     ]],
     ["KICKS AND BLOCKS", [
       "The other team's kicker swings as soon as the holder has the ball.",

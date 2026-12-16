@@ -4514,7 +4514,7 @@ function camFadeStart() { CAM_FADE.on = screenSnap(); CAM_FADE.t0 = performance.
 function camFadeDraw() {   // paint only: the old picture fading away over the field (the HUD stays on top)
   const F = CAM_FADE; if (!F.on || (rec && rec.replaying) || reelOn()) return;
   const k = (performance.now() - F.t0) / (HLREEL.cross * 1000);
-  if (k >= 1 || !REEL_SNAP) { F.on = false; return; }
+  if (k >= 1 || !REEL_SNAP) { F.on = false; reelSnapDone(); return; }
   ctx.save(); ctx.setTransform(1, 0, 0, 1, 0, 0); ctx.globalAlpha = 1 - smooth01(k); ctx.drawImage(REEL_SNAP, 0, 0, canvas.width, canvas.height); ctx.restore();
 }
 function cam2Apply(dt, cx, cy, want, wp, wz, capV, kind, info) {

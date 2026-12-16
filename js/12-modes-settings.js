@@ -1591,7 +1591,7 @@ let WX_PUDL = null;   // { key, s, list: [{ c, x, y, w, h }] } (world spot of ea
 function wxPudLayerFree() { if (WX_PUDL) { for (const q of WX_PUDL.list) freeCanvas(q.c); WX_PUDL = null; } }
 function wxPudSprite(s, x0, y0, x1, y1, f) {
   const X0 = Math.floor(x0 * s) / s, Y0 = Math.floor(y0 * s) / s, cw = Math.ceil((x1 - X0) * s), chh = Math.ceil((y1 - Y0) * s);
-  const c = document.createElement('canvas'); c.width = Math.max(1, cw); c.height = Math.max(1, chh);
+  const c = cvMake('other'); c.width = Math.max(1, cw); c.height = Math.max(1, chh);
   const g = c.getContext('2d'), main = ctx; ctx = g;
   try { g.setTransform(s, 0, 0, s, -X0 * s, -Y0 * s); f(); } finally { ctx = main; }
   return { c, x: X0, y: Y0, w: c.width / s, h: c.height / s };
@@ -1753,7 +1753,7 @@ function wxExtDraw(g, x0, ww) {
   if (g.ext === 'storm' || g.brew) { ctx.fillStyle = `rgba(4,8,18,${(g.ext === 'storm' ? Lk.dark : 0) + (g.brew && g.brew !== 'off' ? Lk.brewDark : 0)})`; ctx.fillRect(x0, 0, ww, H); }
   if (g.ext === 'bliz' && !(rec && rec.replaying && rec.hl)) {   // whiteout: clear round the ball, white with distance
     if (!wxFx.white) {
-      const c = wxFx.white = document.createElement('canvas'); c.width = c.height = 256;
+      const c = wxFx.white = cvMake('other'); c.width = c.height = 256;
       const q = c.getContext('2d'), gr = q.createRadialGradient(128, 128, 0, 128, 128, 128);
       gr.addColorStop(0, 'rgba(240,244,250,0)'); gr.addColorStop(0.35, 'rgba(240,244,250,0)'); gr.addColorStop(1, 'rgba(240,244,250,1)');
       q.fillStyle = gr; q.fillRect(0, 0, 256, 256);
@@ -1834,7 +1834,7 @@ const WX_VOL = { zoom: 0.6, min: 0.45, max: 2.2, par0: 0.55, dense: 3, rainN: 36
 let wxGrainPat = null;
 function wxGrain() {
   if (wxGrainPat) return wxGrainPat;
-  const N = 256, c = document.createElement('canvas'); c.width = c.height = N;
+  const N = 256, c = cvMake('other'); c.width = c.height = N;
   const g = c.getContext('2d');
   let s = 11;
   const rnd = () => (s = (s * 16807) % 2147483647) / 2147483647;
@@ -1888,7 +1888,7 @@ function wxBleed(x0, y0, w, h) {
   const B = WX_LOOK.bleed;
   if (WXI.rain < B.from || !markerOn()) { if (WX_BLEED && WXI.rain < B.from) { freeCanvas(WX_BLEED); WX_BLEED = null; } return; }
   if (!WX_BLEED) {
-    const k = B.k, c = WX_BLEED = document.createElement('canvas'); c.width = Math.ceil(w * k); c.height = Math.ceil(h * k);
+    const k = B.k, c = WX_BLEED = cvMake('other'); c.width = Math.ceil(w * k); c.height = Math.ceil(h * k);
     const g = c.getContext('2d'); g.scale(k, k); g.translate(-x0, -y0);
     let s = 4241; const r = () => (s = (s * 16807) % 2147483647) / 2147483647;
     for (let i = 0; i < B.blots; i++) {   // soft blotches: a few overlapping faint discs each, smoothed by the low resolution
@@ -5703,9 +5703,9 @@ function debugClick(p) {
   if (inBtn(p, DBG_BTNS.store)) { dbgUI = 'store'; DBG_STORE = null; return; }
   if (inBtn(p, DBG_BTNS.hit)) { SETTINGS.hitboxes = !SETTINGS.hitboxes; COLLIDE.show = SETTINGS.hitboxes; }
   else if (inBtn(p, DBG_BTNS.fld)) FIELD_CACHE.on = !FIELD_CACHE.on;
-  else if (inBtn(p, DBG_BTNS.blit) || inBtn(p, DBG_BTNS.tick)) { if (inBtn(p, DBG_BTNS.blit)) { const L = PHONE_TEST.blits; PHONE_TEST.blit = L[(L.indexOf(PHONE_TEST.blit) + 1) % L.length]; } else PHONE_TEST.tickPath = !PHONE_TEST.tickPath; for (const F of [fieldImg, fieldImgAlt]) if (F) freeCanvas(F.c); fieldImg = fieldImgAlt = null; }   // (the cache is baked again)
+  else if (inBtn(p, DBG_BTNS.blit) || inBtn(p, DBG_BTNS.tick)) { if (inBtn(p, DBG_BTNS.blit)) { const L = PHONE_TEST.blits; PHONE_TEST.blit = L[(L.indexOf(PHONE_TEST.blit) + 1) % L.length]; } else PHONE_TEST.tickPath = !PHONE_TEST.tickPath; fieldFree(); }   // (the cache is baked again)
   else if (inBtn(p, DBG_BTNS.taps)) { PHONE_TEST.taps = !PHONE_TEST.taps; TAP_LOG.length = 0; }
-  else if (inBtn(p, DBG_BTNS.hash)) { PHONE_TEST.noHash = !PHONE_TEST.noHash; for (const F of [fieldImg, fieldImgAlt]) if (F) freeCanvas(F.c); fieldImg = fieldImgAlt = null; }   // (the cache is baked again without / with them)
+  else if (inBtn(p, DBG_BTNS.hash)) { PHONE_TEST.noHash = !PHONE_TEST.noHash; fieldFree(); }   // (the cache is baked again without / with them)
   else if (inBtn(p, DBG_BTNS.tools)) SETTINGS.hideTools = !SETTINGS.hideTools;
   else if (inBtn(p, DBG_BTNS.perf)) SETTINGS.perfHud = !SETTINGS.perfHud;
   else if (inBtn(p, DBG_BTNS.net)) netSimNext();
@@ -7771,7 +7771,7 @@ const QS_INK = new Map();
 function qsInkStamp(x, y, text, col, rot, k, size, seed) {
   const key = text + '|' + col + '|' + size + '|' + seed; let c = QS_INK.get(key);
   if (!c) {
-    const R = 2; c = document.createElement('canvas'); const g = c.getContext('2d'); g.font = `bold ${size}px monospace`;
+    const R = 2; c = cvMake('menu'); const g = c.getContext('2d'); g.font = `bold ${size}px monospace`;
     const w = Math.ceil(g.measureText(text).width + 40), h = Math.ceil(size * 1.5 + 24); c.width = w * R; c.height = h * R;
     const keep = ctx; ctx = g; try { g.scale(R, R); qsStamp(w / 2, h / 2, text, col, 0, 1, size); } finally { ctx = keep; }
     const r = seeded(seed); g.setTransform(1, 0, 0, 1, 0, 0); g.globalCompositeOperation = 'destination-out';

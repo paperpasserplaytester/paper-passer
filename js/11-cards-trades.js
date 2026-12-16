@@ -6637,7 +6637,7 @@ function wsdLogoPath(g, shape) {
 }
 function wsLogoBake(spec, px, stamp) {   // -> a canvas px square with the stamp logo (stamp = the rubber-stamp look: a few ink gaps)
   px = Math.max(16, Math.round(px || 128)); spec = spec || {};
-  const c = document.createElement('canvas'); c.width = c.height = px; const g = c.getContext('2d');
+  const c = cvMake('menu'); c.width = c.height = px; const g = c.getContext('2d');
   g.scale(px / 100, px / 100); g.lineJoin = 'round';
   if (spec.img) { wsLogoImgOn(c, spec.img); return c; }   // (an imported picture: drawn in when it has decoded)
   wsdLogoPath(g, spec.shape); g.fillStyle = spec.c1 || '#2e86c1'; g.fill(); g.lineWidth = 5; g.strokeStyle = spec.c2 || '#ffffff'; g.stroke();
@@ -6667,7 +6667,7 @@ function wsdLogoImport(t) {   // IMPORT on the cover's logo box: a picture file 
     rd.onload = () => { const im = new Image();
       im.onerror = () => ioToast('NOT A PICTURE');
       im.onload = () => {
-        const n = WS_LOGO_PX, c = document.createElement('canvas'); c.width = c.height = n;
+        const n = WS_LOGO_PX, c = cvMake('menu'); c.width = c.height = n;
         const k = Math.min(n / im.naturalWidth, n / im.naturalHeight), w = im.naturalWidth * k, h = im.naturalHeight * k;
         c.getContext('2d').drawImage(im, (n - w) / 2, (n - h) / 2, w, h);
         let url = ''; try { url = c.toDataURL('image/png'); } catch (e) {} try { freeCanvas(c); } catch (e) {}

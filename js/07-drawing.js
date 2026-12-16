@@ -124,10 +124,10 @@ function gymBake() {   // a chore: one canvas a slice (the bands are small next 
     if (GYM_J !== J) return false;
     const i = J.i++;
     if (i < 4) {
-      const B = bands[i], c = document.createElement('canvas'); c.width = Math.ceil(B[2] * k); c.height = Math.ceil(B[3] * k);
+      const B = bands[i], c = cvMake('stands'); c.width = Math.ceil(B[2] * k); c.height = Math.ceil(B[3] * k);
       const g = c.getContext('2d'); g.scale(c.width / B[2], c.height / B[3]); gymBandDraw(g, B, i); J.b[i] = c; return true;   // (scaled to the canvas's whole pixels: no half-pixel edge)
     }
-    const W2 = INDOOR.wb, G = bowlGeo(), ww = W2.w, wh = G.D * W2.h, c = document.createElement('canvas'); c.width = Math.ceil(ww * k * 2); c.height = Math.ceil(wh * k * 2);
+    const W2 = INDOOR.wb, G = bowlGeo(), ww = W2.w, wh = G.D * W2.h, c = cvMake('stands'); c.width = Math.ceil(ww * k * 2); c.height = Math.ceil(wh * k * 2);
     const g = c.getContext('2d'); g.scale(c.width / ww, c.height / wh); gymWbDraw(g, ww, wh); J.wb = c;
     GYM = { k, b: J.b, wb: c, bands }; GYM_J = null; return false;
   }, { key: 'gym', keep: true });
@@ -189,9 +189,8 @@ function benchKit() {   // (the bench wears the team's kit: rebuilt when it chan
   return BK_S;
 }
 
-// (the old set is ~230 MB of canvas: shrink it to nothing before building the next, or Chrome holds it until a GC and, a couple of games in,
+// (the old set is big: freeCanvas (01) shrinks it to nothing before building the next, or Chrome holds it until a GC and, a couple of games in,
 // runs out of canvas memory and drops to slow software drawing: the pre-snap lag that only a reload cleared)
-const freeCanvas = c => { if (c && c.width) { c.width = 0; c.height = 0; } };
 const CROWD_LOW = 0.5;   // touch devices (mobile Safari runs out of canvas memory on the ~230 MB crowd): every crowd canvas is built at this fraction of its size (memory x CROWD_LOW^2), then drawn back up to full size
 const crowdK = () => { try { return Math.min(IS_MOBILE ? (gfxHi() ? GFX.crowdTouch : CROWD_LOW) : 1, liteOn() ? LITE.crowdK : 1); } catch (err) { return 1; } };   // (IS_MOBILE is defined far below; performance mode: smaller still, see LITE)
 function crowdNote(how) {
@@ -200,8 +199,7 @@ function crowdNote(how) {
 }
 function crowdJobOf() { return { made: [], k: crowdK(), lit: crowdLit(), home: homeKey(), kit: benchKit() }; }
 function buildCrowd() {   // in one go: a first build, a new home team / kit, the warm-up under the matchup screen (gameWarm)
-  crowdNote(); crowdJobDrop(); if (typeof fpsQuiet === 'function') fpsQuiet(0, 'buildCrowd');   // (never counts toward the 30 lock)
-  if (crowdImg) { for (const c of crowdCanvases(crowdImg)) freeCanvas(c); crowdImg = null; }   // (freed first: the old set is big)
+  crowdNote(); crowdFree(); if (typeof fpsQuiet === 'function') fpsQuiet(0, 'buildCrowd');   // (never counts toward the 30 lock)   // (the old set freed first: it is big)
   const J = crowdJobOf(), G = crowdGen(J); let r; do r = G.next(); while (!r.done);
   crowdImg = r.value;
 }
@@ -212,6 +210,7 @@ let crowdJ = null;
 let crowdOld = [];   // (the swapped-out set's canvases, freed by the job's next slice or the next build)
 const crowdOldFree = () => { for (const c of crowdOld) freeCanvas(c); crowdOld = []; };
 function crowdJobDrop() { crowdOldFree(); if (!crowdJ) return; choreDrop('crowd'); for (const c of crowdJ.made) freeCanvas(c); crowdJ = null; }
+function crowdFree() { crowdJobDrop(); if (crowdImg) { for (const c of crowdCanvases(crowdImg)) freeCanvas(c); crowdImg = null; } }   // (the stands and any rebuild under way let go)
 const crowdLiveGame = () => !results && typeof game !== 'undefined' && game && !game.over;   // (a game being played: stands rebuilds are chores)
 const crowdTapeOn = () => (typeof rec !== 'undefined' && rec && rec.replaying) || (typeof hl !== 'undefined' && !!hl);   // (a replay / reel: the stands stay as they are, a tape's sky or kits never rebuild them)
 function crowdRebuildSoon() {
@@ -236,7 +235,7 @@ function crowdRebuildSoon() {
 }
 function* crowdGen(J) {   // the stands' pieces, one fan drawn a step (yield); returns the new crowdImg
   const K = J.k, G = bowlGeo(), O = CROWD.oval, LT = CROWD.light, lit = J.lit, LS = LT[lit] || LT.cl;
-  const mkCanvas = (cw, chh) => { const c = document.createElement('canvas'); J.made.push(c); c.width = Math.max(1, Math.ceil(cw * K)); c.height = Math.max(1, Math.ceil(chh * K)); if (K !== 1) c.getContext('2d').scale(K, K); return c; };   // (the scale stays on its one context: the drawing keeps full-size coordinates)
+  const mkCanvas = (cw, chh) => { const c = cvMake('stands'); J.made.push(c); c.width = Math.max(1, Math.ceil(cw * K)); c.height = Math.max(1, Math.ceil(chh * K)); if (K !== 1) c.getContext('2d').scale(K, K); return c; };   // (the scale stays on its one context: the drawing keeps full-size coordinates)
   let seed = 90210;
   const rnd = () => { seed = (seed + 0x6D2B79F5) | 0; let t = Math.imul(seed ^ (seed >>> 15), 1 | seed); t = (t + Math.imul(t ^ (t >>> 7), 61 | t)) ^ t; return ((t ^ (t >>> 14)) >>> 0) / 4294967296; };
   const pick = a => a[Math.floor(rnd() * a.length)];
@@ -507,7 +506,7 @@ function drawCrowd() {
 const DESK = { tile: null, pat: null };
 function deskPattern() {
   if (!DESK.tile) {
-    const c = document.createElement('canvas'), n = 256; c.width = c.height = n; const g = c.getContext('2d'), D = HANDMADE.desk;
+    const c = cvMake('stands'), n = 256; c.width = c.height = n; const g = c.getContext('2d'), D = HANDMADE.desk;
     let s = 17; const r = () => (s = s * 16807 % 2147483647) / 2147483647;
     g.fillStyle = D.wood; g.fillRect(0, 0, n, n);
     for (let i = 0; i < 46; i++) {   // (grain: long wavy lines, tiling top to bottom)
@@ -554,7 +553,7 @@ const SG = { img: null, start: 0, list: null };
 function crowdSigns(G, now, vL, vR, vTop, vBot) {
   const S2 = HANDMADE.signs;
   if (!SG.img) SG.img = SIGN_TXT.map((t, i) => {
-    const c = document.createElement('canvas'); c.width = 120; c.height = 96; const g = c.getContext('2d');
+    const c = cvMake('stands'); c.width = 120; c.height = 96; const g = c.getContext('2d');
     g.fillStyle = 'rgba(0,0,0,0.2)'; g.fillRect(8, 8, 108, 84); g.fillStyle = SIGN_COL[i % SIGN_COL.length]; g.fillRect(4, 4, 108, 84);
     g.fillStyle = 'rgba(0,0,0,0.08)'; g.fillRect(4, 4, 108, 14);
     g.fillStyle = '#2b2630'; g.font = `bold ${t.length > 4 ? 26 : 38}px ${HAND_FONT}`; g.textAlign = 'center'; g.textBaseline = 'middle'; g.fillText(t, 58, 52, 100);
@@ -586,7 +585,7 @@ const LOGOS = {};
 function cutSheet(S_, src, out) {
   const img = new Image();
   img.onload = () => {
-    const c = document.createElement('canvas'), IW = img.naturalWidth, IH = img.naturalHeight;
+    const c = cvMake('other'), IW = img.naturalWidth, IH = img.naturalHeight;
     c.width = IW; c.height = IH;
     const g = c.getContext('2d', { willReadFrequently: true });
     g.drawImage(img, 0, 0);
@@ -603,9 +602,9 @@ function cutSheet(S_, src, out) {
         if (d[p * 4 + 3] > 8) { bx0 = Math.min(bx0, x); bx1 = Math.max(bx1, x); by0 = Math.min(by0, y); by1 = Math.max(by1, y); }
       }
       if (bx1 < 0) return;
-      const o = document.createElement('canvas');
+      const o = cvMake('other');
       o.width = bx1 - bx0 + 1; o.height = by1 - by0 + 1;
-      const t = document.createElement('canvas'); t.width = w; t.height = h;
+      const t = cvMake('sideline'); t.width = w; t.height = h;
       t.getContext('2d').putImageData(im, 0, 0);
       o.getContext('2d').drawImage(t, -bx0, -by0);
       out[key] = o;
@@ -807,6 +806,7 @@ const EZ_TEXT = { maxW: 0.6, h: 0.62, logoY: 0.1 };   // text width (x field wid
 // big field text drawn from a cached image: canvas text at a new size every frame (the camera zooming
 // before and just after the snap) re-rasterises the glyphs each frame and stuttered badly. TEXT_RES = image px per world px.
 const TEXT_RES = 1.25, TEXT_CACHE = new Map();
+let TEXT_B = 0;   // (bytes of TEXT_CACHE's canvases: past CANVAS_MEM.textMB(Touch) the cache starts over)
 // (also jersey numbers, name tags and pick labels: live text there made presnap / snap lag on some Windows laptops. res = image px per world px)
 // (T-ALLOC: the arguments -> the same key string through nested Maps, so a cache hit builds no array or string each paint)
 const TEXT_KEYS = new Map();
@@ -821,15 +821,15 @@ function drawTextCached(txt, fs, weight, family, x, y, fill, stroke, lw, res) {
   const R = res || TEXT_RES, key = textKey(txt, fs, weight, family, fill, stroke, lw, R);
   let c = TEXT_CACHE.get(key);
   if (!c) {
-    c = document.createElement('canvas');
+    c = cvMake('text');
     const g = c.getContext('2d'), font = `${weight} ${fs * R}px ${family}`, pad = Math.ceil((lw || 0) * R) + 4;
     g.font = font;
     c.width = Math.ceil(g.measureText(txt).width) + pad * 2; c.height = Math.ceil(fs * R * 1.4) + pad * 2;
     g.font = font; g.textAlign = 'center'; g.textBaseline = 'middle';
     if (stroke) { g.lineJoin = 'round'; g.lineWidth = lw * R; g.strokeStyle = stroke; g.strokeText(txt, c.width / 2, c.height / 2); }
     g.fillStyle = fill; g.fillText(txt, c.width / 2, c.height / 2);
-    if (TEXT_CACHE.size > 600) { for (const t of TEXT_CACHE.values()) freeCanvas(t); TEXT_CACHE.clear(); TEXT_KEYS.clear(); }
-    TEXT_CACHE.set(key, c);
+    if (TEXT_B > (cvTouch() ? CANVAS_MEM.textMBTouch : CANVAS_MEM.textMB) * 1048576 || TEXT_CACHE.size > 600) { for (const t of TEXT_CACHE.values()) freeCanvas(t); TEXT_CACHE.clear(); TEXT_KEYS.clear(); TEXT_B = 0; }   // (600: the key maps stay small too)
+    TEXT_CACHE.set(key, c); TEXT_B += c.width * c.height * 4;
   }
   ctx.drawImage(c, x - c.width / R / 2, y - c.height / R / 2, c.width / R, c.height / R);
 }
@@ -1546,7 +1546,7 @@ function mascDraw(g, M, kit) {
   if (has('smile')) { g.strokeStyle = ink; g.lineWidth = 0.7; g.beginPath(); g.arc(ex - 1.2, ey + 3.2, 2.2, 0.2 * Math.PI, 0.85 * Math.PI); g.stroke(); }
 }
 function mascBake(team, kit, q, flip) {   // one head sprite (slSprites, once a kit / dark mode / bake scale; the library's own on demand)
-  const M = MASCOTS[team] || MASCOTS.BUF, B = MASC_BOX, u = S * FIGURE.grow * 1.12 * SIDELINE.scale, c = document.createElement('canvas');
+  const M = MASCOTS[team] || MASCOTS.BUF, B = MASC_BOX, u = S * FIGURE.grow * 1.12 * SIDELINE.scale, c = cvMake('sideline');
   c.width = Math.ceil(B.w * u * q); c.height = Math.ceil(B.h * u * q);
   const g = c.getContext('2d'); g.scale(u * q, u * q);
   if (flip) { g.translate(B.w, 0); g.scale(-1, 1); }
@@ -1565,7 +1565,7 @@ function slSprites() {   // (re)built only when the kits, dark mode or the perfo
   const lvl = liteLevel(), q = slBakeK(), u = S * FIGURE.grow, pad = 2, m = {}, kits = [homeKit(), awayKit()];   // (the one bake scale, slBakeK: about 1 sprite px per canvas px on screen; propQ / propQLite are no longer read)
   if (SL.spr) for (const id in SL.spr) freeCanvas(SL.spr[id].c);
   const mk = (key, id, T, flip, label) => {
-    const D = SL_PROPS[id], c = document.createElement('canvas'), w = D.w + 2 * pad, h = D.h + 2 * pad, k = D.big ? SIDELINE.cartK : 1;
+    const D = SL_PROPS[id], c = cvMake('sideline'), w = D.w + 2 * pad, h = D.h + 2 * pad, k = D.big ? SIDELINE.cartK : 1;
     c.width = Math.ceil(w * u * q * k); c.height = Math.ceil(h * u * q * k);
     const g = c.getContext('2d'); g.scale(u * q * k, u * q * k);
     if (flip) { g.translate(w, 0); g.scale(-1, 1); }
@@ -3730,7 +3730,7 @@ function markerTile(col, dir, sparse) {
   const key = col + (dir < 0 ? '<' : '>') + (sparse ? 's' : '');
   let c = MK_TILES[key]; if (c) return c;
   const T = MARKER.tile, O = MARKER.outside, n = sparse ? O.n : MARKER.n, A = sparse ? O.a : MARKER.a, Wr = MARKER.w;
-  c = MK_TILES[key] = document.createElement('canvas'); c.width = c.height = T;
+  c = MK_TILES[key] = cvMake('field'); c.width = c.height = T;
   const g = c.getContext('2d');
   g.fillStyle = col; g.fillRect(0, 0, T, T);
   if (dir < 0) { g.translate(T, 0); g.scale(-1, 1); }   // (the other direction = the same tile mirrored: still seamless)
@@ -3765,7 +3765,7 @@ function paperTile(col) {
   const key = 'paper' + col;
   let c = MK_TILES[key]; if (c) return c;
   const P = PAPER_TURF, T = P.tile;
-  c = MK_TILES[key] = document.createElement('canvas'); c.width = c.height = T;
+  c = MK_TILES[key] = cvMake('field'); c.width = c.height = T;
   const g = c.getContext('2d');
   g.fillStyle = col; g.fillRect(0, 0, T, T);
   let h = 0; for (let i = 0; i < key.length; i++) h = (h * 31 + key.charCodeAt(i)) % 9973;
@@ -3793,12 +3793,14 @@ const paperFill = col => ctx.createPattern(paperTile(col), 'repeat');
 // a game (the pencil wobble is seeded), so it is drawn once into its own canvas and only the part on screen is copied each frame. Rebuilt when the home team, the
 // drive direction (MIRROR: the un-mirrored logo / names / numbers), the logo sheet or the canvas resolution (RK: graphics mode, window size) changes.
 // zoom = the camera zoom it is sharp up to (x RK = its px per world px, in steps of `step`); a closer shot than that x up (the pre-snap wheel zoom, a reel's
-// close-up) is drawn live as before, so the picture is never softer; maxPx = most pixels it may hold (x 4 bytes); pad = yd of margin for the sideline stroke
-const FIELD_CACHE = { on: true, zoom: 0.55, up: 1.04, maxPx: 12e6, pad: 0.75, step: 0.05, liveTouch: false, marksLive: true };   // (QUALITY on a phone redraws the end-zone names, the midfield logo and the yard numbers live over a stretched cache: sharp lettering, no bigger cache)
+// close-up) is drawn live as before, so the picture is never softer; maxPx = most pixels it may hold (x 4 bytes); maxTouch = longest side on touch, px (the phone's canvas
+// budget, CANVAS_MEM: ~11 MB a direction); pad = yd of margin for the sideline stroke
+const FIELD_CACHE = { on: true, zoom: 0.55, up: 1.04, maxPx: 12e6, maxTouch: 4096, pad: 0.75, step: 0.05, liveTouch: false, marksLive: true };   // (QUALITY on a phone redraws the end-zone names, the midfield logo and the yard numbers live over a stretched cache: sharp lettering, no bigger cache)
 // liveTouch = phones may draw a close shot live too. on a phone (and in performance mode everywhere) the cache is ALWAYS blitted, stretched on a close-up
 // (a little soft) instead of redrawing the whole field every frame of a touchdown / celebration / replay zoom; QUALITY on a laptop keeps the live close-ups.
 // A new size / layout (RK after a graphics step, the touch layout, marker) is only rebuilt between plays (pre / done / menus): mid-play the old one is stretched.
 const fieldLiveOK = () => !liteOn() && (!TUI.on || FIELD_CACHE.liveTouch);
+function fieldFree() { for (const F of [fieldImg, fieldImgAlt]) if (F) freeCanvas(F.c); fieldImg = fieldImgAlt = null; markerFree(); }   // (both drive directions' caches let go: baked again at their next draw / gameWarm)
 let fieldImgAlt = null;   // (the other drive direction's cache, kept while everything else about it still matches: a change of possession swaps instead of re-baking)
 let fieldImg = null, fieldBaking = false, fieldMarks = false, fieldNoMarks = false;   // (fieldNoMarks = the bake running leaves out the end-zone names, logo and numbers (marksLive draws them live, once))   // { c, s, hk, mir, logo, tui }; fieldBaking = drawFieldStatic is drawing into the cache
 function fieldTileGcd() { let a = Math.round(PAPER_TURF.tile), b = Math.round(MARKER.tile); while (b) [a, b] = [b, a % b]; return Math.max(1, a); }   // (176, 192 -> 16: the cache scale is a multiple of 1/16)
@@ -3807,7 +3809,7 @@ function fieldCacheDraw() {   // true = the static field was drawn from the cach
   const m = ctx.getTransform(), on = Math.abs(m.a);
   if (m.b || m.c || !(on > 0) || !m.d) return false;
   const M0 = FIELD_CACHE.pad * YD, w0 = FIELD + 2 * (ENDZONE + M0), h0 = FW + 2 * M0;
-  const s0 = Math.min(Math.ceil((fieldWarmRK || RK) * FIELD_CACHE.zoom / FIELD_CACHE.step - 1e-6) * FIELD_CACHE.step, Math.sqrt(FIELD_CACHE.maxPx / (w0 * h0)), PHONE_TEST.blit === 'CAP 4096' ? Math.floor(4096 / Math.max(w0, h0) * 1e4) / 1e4 : Infinity);
+  const s0 = Math.min(Math.ceil((fieldWarmRK || RK) * FIELD_CACHE.zoom / FIELD_CACHE.step - 1e-6) * FIELD_CACHE.step, Math.sqrt(FIELD_CACHE.maxPx / (w0 * h0)), TUI.on ? Math.floor(FIELD_CACHE.maxTouch / Math.max(w0, h0) * 1e4) / 1e4 : Infinity);
   // (the phone's white lines: a pattern tile or the margin landing on a half pixel left a seam in Safari's rasteriser. The scale is nudged down to a
   // multiple of 1 / gcd(paper tile, marker tile) and the margins up to whole cache pixels, so every tile join is on a whole pixel.)
   const u = fieldTileGcd(), s = Math.max(1 / u, Math.floor(s0 * u + 1e-6) / u);
@@ -3825,10 +3827,10 @@ function fieldCacheDraw() {   // true = the static field was drawn from the cach
     if (F && F.mir !== MIRROR && A && A.mir === MIRROR && same(A)) { fieldImgAlt = F; F = fieldImg = A; }   // (the other direction is already baked)
     else {
     if (A) { freeCanvas(A.c); fieldImgAlt = null; }
-    if (F) { if (F.mir !== MIRROR && same(F)) fieldImgAlt = F; else freeCanvas(F.c); }
+    if (F) { if (F.mir !== MIRROR && same(F) && (!TUI.on || cvRoomMB() >= cvMB(Math.ceil(w * s) * Math.ceil(h * s) * 4))) fieldImgAlt = F; else freeCanvas(F.c); }   // (touch: the other direction is kept only while both fit the canvas budget)
     perfNote('fieldBake'); if (typeof fpsQuiet === 'function') fpsQuiet(0, 'fieldBake');
     markerFree();   // (the marker tiles go with it; drawFieldStatic makes the ones it needs again)
-    const c = document.createElement('canvas'); c.width = Math.ceil(w * s); c.height = Math.ceil(h * s);
+    const c = cvMake('field'); c.width = Math.ceil(w * s); c.height = Math.ceil(h * s);
     const g = c.getContext('2d'), main = ctx;
     ctx = g;
     fieldBaking = true;
@@ -12075,7 +12077,7 @@ const SL_BAKE = { k: 0, z: 1, seen: 0, at: 0, sig: '' };   // (z = canvas px per
 function slBakeWant() {
   const B = SIDELINE.benchFig, lv = liteLevel();
   const w = SL_BAKE.z * (lv ? B.liteK : 1), lo = lv ? B.qLite : B.q, hi = Math.max(lo, lv ? B.qLiteMax : B.qMax);
-  const wc = Math.max(lo, Math.min(hi, w)), wMax = B.maxPx / (B.cols * 36 * S * FIGURE.grow);   // (the atlas no wider than maxPx)
+  const wc = Math.max(lo, Math.min(hi, w)), wMax = slbMaxPx() / (B.cols * 36 * S * FIGURE.grow);   // (the atlas no wider than its cap)
   return Math.max(0.25, Math.min(wc, wMax));
 }
 function slBakePick(force) {
@@ -12132,10 +12134,12 @@ function slbCheck() {   // the atlas still fits the kits / dark mode / performan
   SLB.x0 = -24 * u; SLB.W = 48 * u; SLB.y0 = FOOT - 58 * u * FIGURE.tall; SLB.H = FOOT + 7 * u - SLB.y0; SLB.q = q;
   SLB.cw = Math.ceil(SLB.W * q); SLB.ch = Math.ceil(SLB.H * q); SLB.cols = SIDELINE.benchFig.cols;
 }
-const slbMaxRows = () => Math.max(4, Math.floor(SIDELINE.benchFig.maxPx / Math.max(1, SLB.ch)));
-function slbGrow() {   // room for more cells: a taller atlas (the old cells copied over), up to maxPx
-  const full = Math.ceil((SL.cast && SL.cast.people ? SL.cast.people.length : 0) * SIDELINE.benchFig.cellsPer / SLB.cols);
-  const rows = Math.min(slbMaxRows(), SLB.rows ? SLB.rows * 2 : Math.max(4, full)), c = document.createElement('canvas');
+const slbMaxPx = () => cvTouch() ? SIDELINE.benchFig.maxTouch : SIDELINE.benchFig.maxPx;
+const slbMaxRows = () => Math.max(4, Math.floor(slbMaxPx() / Math.max(1, SLB.ch)));
+const slbCapRows = () => cvTouch() && SLB.rows ? SLB.rows : slbMaxRows();   // (touch: the atlas never grows past the size it was made at, a full one starts over)
+function slbGrow() {   // room for more cells: a taller atlas (the old cells copied over), up to its cap. Touch makes it once, at the cast's rows x headTouch
+  const B = SIDELINE.benchFig, full = Math.ceil((SL.cast && SL.cast.people ? SL.cast.people.length : 0) * B.cellsPer / SLB.cols);
+  const rows = Math.min(slbMaxRows(), SLB.rows ? SLB.rows * 2 : Math.max(4, TUI.on ? Math.ceil(full * B.headTouch) : full)), c = cvMake('sideline');
   c.width = SLB.cols * SLB.cw; c.height = rows * SLB.ch;
   const g = c.getContext('2d'); if (SLB.atlas) { g.drawImage(SLB.atlas, 0, 0); freeCanvas(SLB.atlas); }
   SLB.atlas = c; SLB.g = g; SLB.rows = rows;
@@ -12154,7 +12158,7 @@ function slbFind(P, key) {
 }
 function slbBake(P, key, q) {   // paint q (posed by the caller) into a new cell of the atlas
   SLB.bud--;
-  if (SLB.n >= SLB.cols * slbMaxRows()) { SLB.cells = new Map(); SLB.last = new Map(); SLB.n = 0; }
+  if (SLB.n >= SLB.cols * slbCapRows()) { SLB.cells = new Map(); SLB.last = new Map(); SLB.n = 0; }
   if (SLB.n >= SLB.cols * SLB.rows) slbGrow();
   const i = SLB.n++, cx = (i % SLB.cols) * SLB.cw, cy = Math.floor(i / SLB.cols) * SLB.ch, main = ctx, lod = plLod, pg = plGame;
   ctx = SLB.g; plLod = false; plGame = true;
@@ -12518,7 +12522,7 @@ function dpShadowImg(j) {
   if (!DP_SHADOW) {
     const Sh = DOODLE_PL.shadow, P = Sh.px; DP_SHADOW = [];
     for (let k = 0; k < DOODLE_PL.sets; k++) {
-      const c = document.createElement('canvas'); c.width = P; c.height = P / 3; const g = c.getContext('2d');
+      const c = cvMake('other'); c.width = P; c.height = P / 3; const g = c.getContext('2d');
       g.strokeStyle = '#000'; g.lineCap = 'round'; g.lineJoin = 'round'; g.lineWidth = Sh.w;
       g.beginPath(); g.ellipse(P / 2, P / 6, P / 2 - Sh.w, P / 6 - Sh.w / 2, 0, 0, Math.PI * 2); g.save(); g.clip();
       penSeed(k * 97 + 5); g.beginPath();
@@ -12542,11 +12546,13 @@ function afHandNote(p, sd, hx, hy) {
 // last painted (afD0 / afD1 = the first two arms of his last paint, in draw order: the far arm is drawn first; latched as afC*) to the new spots over ANIM_FIX.handCarry s. handBranch(p, key) = once a paint, at the top of dpArmChain;
 // handCarry = inside plDraw: the new glove spot eased from the latched one, the arm solved again to it. Never across a cut
 // (lookFresh), a reset (afHn) or with no fresh note (the guest's first frame). Draw-only numbers on the player
-const HC = { p: null, k: 0, t: -1, x: 0, y: 0 };
+const HC = { p: null, k: 0, t: -1, x: 0, y: 0 };   // (t = the paint it was decided in: p.dpN)
+let DP_N = 0;   // (paint counter: drawPlayer numbers each paint of a man, p.dpN)
 function handBranch(p, key) {
-  const now = lookNow(); if (HC.p === p && HC.t === now) return;   // (once a paint: the arm chain can run twice in one paint, near / far)
-  HC.t = now; const was = p.afHb, ok = was != null && was !== key && p.afHn === RESET_N && p.afDAt != null && now - p.afDAt >= 0 && now - p.afDAt < 250 && p.afD0x != null && p.afD1x != null;
-  p.afHb = key; p.afHn = RESET_N; HC.p = p; HC.k = 0;
+  const now = lookNow(); if (HC.p === p && HC.t === p.dpN) return;   // (once a paint: the arm chain can run twice in one paint, near / far)
+  HC.t = p.dpN; HC.p = p; HC.k = 0; if (LOOK_R) return;   // (a replay: the carry as taped, never latched again)
+  const was = p.afHb, ok = was != null && was !== key && p.afHn === RESET_N && p.afDAt != null && now - p.afDAt >= 0 && now - p.afDAt < 250 && p.afD0x != null && p.afD1x != null;
+  p.afHb = key; p.afHn = RESET_N;
   if (ok && ANIM_FIX.handCarry > 0) { p.afHc = now; p.afC0x = p.afD0x; p.afC0y = p.afD0y; p.afC1x = p.afD1x; p.afC1y = p.afD1y; }
   else if (p.afHc && (now - p.afHc) / 1000 >= ANIM_FIX.handCarry) p.afHc = 0;
 }
@@ -12556,10 +12562,12 @@ function handCarry(p, k, hx, hy) {   // (true = HC.x / y holds the eased glove s
   const e = smooth01(u), n = !k, cx = n ? p.afC0x : p.afC1x, cy = n ? p.afC0y : p.afC1y;
   HC.x = cx + (hx - cx) * e; HC.y = cy + (hy - cy) * e; return true;
 }
-function afHandStart(p, a) {   // (latched once on the action: where its two hands start)
+function afHandStart(p, a) {   // (latched once on the action: where its two hands start; kept on him too (afAh, on the tape): a replay latches the taped start, never the hands its own paints drew)
   if (a.ah0x != null) return;
-  const ok = p.afHAt != null && p.afH0x != null && p.afH1x != null && Math.abs(lookNow() - p.afHAt) < 250;
+  const h = p.afAh, ok = LOOK_R ? !!h : p.afHAt != null && p.afH0x != null && p.afH1x != null && Math.abs(lookNow() - p.afHAt) < 250;
+  if (LOOK_R) { a.ahT = ok ? h[0] : a.t || 0; a.ah0x = ok ? h[1] : 9; a.ah0y = ok ? h[2] : -14; a.ah1x = ok ? h[3] : 11; a.ah1y = ok ? h[4] : -6; return; }
   a.ahT = a.t || 0; a.ah0x = ok ? p.afH0x : 9; a.ah0y = ok ? p.afH0y : -14; a.ah1x = ok ? p.afH1x : 11; a.ah1y = ok ? p.afH1y : -6;
+  const k = p.afAh || (p.afAh = [0, 0, 0, 0, 0]); k[0] = a.ahT; k[1] = a.ah0x; k[2] = a.ah0y; k[3] = a.ah1x; k[4] = a.ah1y;
 }
 // the man being painted: his packed gear (GEAR, set by drawPlayer around drawPlayer0; 0 = none) and whether this arm is his far one (one-arm gear skips it)
 let GEAR_D = 0, GEAR_Y = 0, GEAR_Z = 0;   // (GEAR_Y = his CAREER sticker items: GEAR.ybits; GEAR_Z = his helmet: GEAR.zbits, 0 slots = his group's)
@@ -14599,6 +14607,7 @@ const tuckK = tv => 1 + (TUCK_BALL.side.scale - 1) * tv;
 function heldBallK(tv, hx, hy) {
   const k0 = tuckK(tv), O = TUCK_BALL.out; if (!O || k0 >= 1) return k0;
   const k = k0 + (1 - k0) * smooth01((Math.hypot(hx - O.x, hy - O.y) - O.in) / (O.full - O.in)), p = HB_P; if (!p) return k;
+  if (LOOK_R && p.hbK != null) return p.hbK;
   const now = lookNow(), dt = (now - (p.hbT || 0)) / 1000;   // (eased on the look clock, at most O.rate a second; a cut / a long gap / his first paint = straight to it)
   p.hbK = !(dt >= 0 && dt < 0.25) || p.hbK == null ? k : p.hbK + Math.max(-O.rate * dt, Math.min(O.rate * dt, k - p.hbK)); p.hbT = now; return p.hbK;
 }
@@ -14679,7 +14688,8 @@ function dpStiffArm(t, skin, p, d, sd, bob, bk, bkY) {
     if (off > 0) { const H = A.shove; f += (H[0] - f) * off; y += (H[1] + bob - y) * off; s += (sg * H[2] - s) * off; }
   }
   const now = lookNow(), dt = p.saT != null && now >= p.saT && now - p.saT < 250 ? (now - p.saT) / 1000 : -1; p.saT = now;
-  if (dt < 0 || p.saF == null) { p.saF = f; p.saY = y; p.saS = s; }
+  if (LOOK_R && p.saF != null) { /* (a replay: the taped aim) */ }
+  else if (dt < 0 || p.saF == null) { p.saF = f; p.saY = y; p.saS = s; }
   else { const e = 1 - Math.exp(-A.rate * dt); p.saF += (f - p.saF) * e; p.saY += (y - p.saY) * e; p.saS += (s - p.saS) * e; }
   plArm(t, skin, sd, p.saF, p.saY, p.saS);
 }
@@ -14737,18 +14747,19 @@ function heldBall3(hold, x, y, behind, axis = null, k = 1, ux = 1, uy = 1) {
   else { const a = axis || HOLD3[hold], n = hl / (Math.hypot(a[0], a[1], a[2]) || 1); celebProj(a[0] * n, a[1] * n, a[2] * n, PA.tv, V.skewArm, V.elev, P, 3); }
   if (p) {
     const now = lookNow(), live = now >= p.h3T && now - p.h3T < 250;
-    if (!live) p.h3At = -1e9;
+    if (LOOK_R) { /* (a replay: the slide as taped, never latched again) */ }
+    else if (!live) p.h3At = -1e9;
     else if (p.h3H !== hold && Math.hypot(p.h3X - x, p.h3Y - y) < HOLD3.jump) { p.h3Ox = p.h3X - x; p.h3Oy = p.h3Y - y; p.h3At = now; }
     const u = (now - p.h3At) / (HOLD3.slide * 1000);
-    p.h3H = hold; p.h3T = now;
     if (u < 1) { const w = 1 - smooth01(u); x += p.h3Ox * w; y += p.h3Oy * w; }
-    p.h3X = x; p.h3Y = y;
+    if (!LOOK_R) { p.h3H = hold; p.h3T = now; p.h3X = x; p.h3Y = y; }
   }
   P[0] = P[1] = P[2] = 0; P[6] = -P[3]; P[7] = -P[4]; P[8] = -P[5];
   ctx.save(); ballClip(behind); ctx.translate(x, y); ctx.scale(ux, uy); drawFootball3(P, hl, 7 * BALL_HELD * k, 4.5 * BALL_HELD * k); ctx.restore();
 }
 // which side of his chest the tucked ball is on, -1 (far arm) .. 1 (near arm): a change of carrying arm (ballSide) takes it across his front, hand to hand
 function tuckSide(p) {
+  if (LOOK_R && p.tsV != null) return p.tsV;
   const to = p.ballSide > 0 ? 1 : -1, now = lookNow(), dt = (now - p.tsT) / 1000; p.tsT = now;
   if (p.tsF != null && p.tsF !== p.face && p.tsV != null) p.tsV = -p.tsV;   // (he turned round: the same hand, now on the other side, nothing crosses his front)
   p.tsF = p.face;
@@ -15296,58 +15307,95 @@ const AF_LIMB = { on: false, lag: 0, wide: 0, tight: 0, sq: 1 };   // (sq: plDra
 // the frame shows: tape time (rec.rt) while a replay / reel / booth look is playing, wall time live; a jump, a reversal or a live <-> replay switch bumps LOOK_N,
 // and each man's eased draw state starts fresh from the frame shown (lookFresh, from drawPlayer). lookNow() = that clock in ms, read by afSnapOff / afFace /
 // afBody / afReact and the plain facing ease, so a slow-motion replay eases at the play's own pace.
-let LOOK_N = 0, LOOK_T = null, LOOK_R = false;
+let LOOK_N = 0, LOOK_T = null, LOOK_R = false, LOOK_D = 0;   // (LOOK_D = draw() count: a taped frame notes it, lookKeep)
 function lookTick() {
+  LOOK_D++;
   const r = !!(rec && rec.replaying), t = r ? (rec.rt || 0) * 1000 : animNow();
   if (LOOK_T == null || r !== LOOK_R || t < LOOK_T - (r ? 0 : ANIM_FIX.cutBack) || t - LOOK_T > ANIM_FIX.cutJump) LOOK_N++;
   LOOK_T = t; LOOK_R = r;
+  if (r) { const ps = allPlayers(); for (let i = 0; i < ps.length; i++) lookLoad(ps[i]); }   // (every man off the tape before anyone is painted: a paint that reads another man's pose reads this frame's)
 }
 const lookNow = () => LOOK_T == null ? animNow() : LOOK_T;
 function lookFresh(p) {   // (a cut: nothing eased carries over from another clip / time)
   p.afLN = LOOK_N; p.afRx = null; p.afOt = 0; p.afHave = false; p.afPt = 0; p.afFA = null; p.faceShow = p.face; p.bodyYaw = null; p.afYw = false; p.afYf = false; p.afTg = p.face || 1; p.afTgAt = 0; p.faceAt = p.afAt = p.rcAt = undefined; p.gBr = p.gGa = p.gBy = 0; p.afLg = 0; p.afAct = undefined; p.afT = 0; p.afLong = 0; p.afLaid = false; p.afHc = 0; p.afHb = null;
 }
-// the eased pose rides on the tape: lookKeep packs a man's draw state after each live paint, captureFrame stores it, and a replay's paint
-// reads it back (lookLoad), so a tape frame looks the same played, scrubbed forward or scrubbed back. The draw state = every number, flag,
-// word or number list on him whose name matches LOOK_KEY, found as the drawing creates it (so a new eased value needs no list here).
-const LOOK_KEY = /^(af(?!LN$)|gBr$|gGa$|gBy$|h3|clH$|twE$|twS$|ct(On|X|Y|K)$|faceShow$|bodyYaw$|faceAt$|rcAt$)/;
-const LOOK_AGE = /At$|^(afPt|afOt|afT|afHc|h3T)$/;   // (look-clock moments, kept as ages)
-const LOOK_SEEN = new Set(), LOOK_COLS = [], LOOK_WORDS = [];
-let LOOK_LEN = 0, LOOK_TMP = new Float32Array(0);
-function lookKeep(p) {
-  for (const k in p) {
-    if (LOOK_SEEN.has(k)) continue;
-    if (!LOOK_KEY.test(k)) { LOOK_SEEN.add(k); continue; }
-    const v = p[k], t = typeof v, list = Array.isArray(v);
-    if (v == null || (t === 'object' && !list)) continue;   // (not set yet, or an object: nothing to keep)
-    LOOK_SEEN.add(k); LOOK_COLS.push({ k, t: list ? 'list' : t, n: list ? v.length : 1, age: LOOK_AGE.test(k) });
-    LOOK_LEN += list ? v.length : 1; LOOK_TMP = new Float32Array(LOOK_LEN);
+// the eased pose rides on the tape: lookKeep packs a man's draw state after each live paint into the tape's look store, captureFrame notes each man's
+// record, and a replay's paint reads it back (lookLoad), so a tape frame looks the same played, scrubbed forward or scrubbed back. The draw state = every
+// number, flag, word or number list on him named in LOOK_FIELDS (all match LOOK_KEY); a name becomes a column the first paint it holds a value.
+// A new eased draw field goes in LOOK_FIELDS (age clocks also match LOOK_AGE).
+const LOOK_KEY = /^(af(?!LN$)|g(Br|Ga|By|Cl)$|h3|cl[HN]$|clAt$|tw[EST]$|ct(On|X|Y|K)$|faceShow$|bodyYaw$|faceAt$|rcAt$|sw(K|At)$|oh[TKD]$|stAt$|ezT$|(hk|ka|kn)E$|qbS[TAS]$|qbHT$|qbPr$|ts[VFT]$|thrD[txy]$|hb[KT]$|sa[TFYS]$)/;
+const LOOK_AGE = /At$|^(afPt|afOt|afT|afHc|h3T|twT|ohT|ezT|qbST|qbHT|tsT|thrDt|hbT|saT)$/;   // (look-clock moments, kept as ages)
+const LOOK_FIELDS = [
+  'afAct', 'afAh', 'afAt', 'afC0x', 'afC0y', 'afC1x', 'afC1y', 'afCd', 'afD0x', 'afD0y', 'afD1x', 'afD1y', 'afDAt', 'afF', 'afFA', 'afFT', 'afFa', 'afFc',
+  'afFsW', 'afFvx', 'afFvy', 'afFx', 'afFy', 'afGa', 'afGd', 'afGs', 'afGw', 'afGx', 'afGy', 'afH0x', 'afH0y', 'afH1x', 'afH1y', 'afHAt', 'afHave', 'afHb',
+  'afHc', 'afHk', 'afHn', 'afLaid', 'afLd', 'afLg', 'afLong', 'afLt', 'afM', 'afN', 'afOt', 'afOx', 'afOy', 'afOz', 'afPA', 'afPN', 'afPt', 'afPx', 'afPy',
+  'afPz', 'afQx', 'afQy', 'afRs', 'afRx', 'afRy', 'afRz', 'afSg', 'afSt', 'afT', 'afT0', 'afTg', 'afTgAt', 'afTs', 'afTt', 'afTv', 'afTvT', 'afUnw', 'afVt',
+  'afWk', 'afWp', 'afWr', 'afWt', 'afWu', 'afYd', 'afYf', 'afYr', 'afYw', 'bodyYaw', 'clAt', 'clH', 'clN', 'ctK', 'ctOn', 'ctX', 'ctY', 'ezT', 'faceAt',
+  'faceShow', 'gBr', 'gBy', 'gCl', 'gGa', 'h3At', 'h3H', 'h3Ox', 'h3Oy', 'h3T', 'h3X', 'h3Y', 'hbK', 'hbT', 'hkE', 'kaE', 'knE', 'ohD', 'ohK', 'ohT', 'qbHT',
+  'qbPr', 'qbSA', 'qbSS', 'qbST', 'rcAt', 'saF', 'saS', 'saT', 'saY', 'stAt', 'swAt', 'swK', 'thrDt', 'thrDx', 'thrDy', 'tsF', 'tsT', 'tsV', 'twE', 'twS',
+  'twT'
+].filter(k => LOOK_KEY.test(k));
+const LOOK_COLS = [], LOOK_WORDS = [], LOOK_PEND = LOOK_FIELDS.slice();   // (LOOK_PEND = names with no column yet: a value not seen yet, or an object)
+let LOOK_LEN = 0;
+// the look store: one Float32Array a tape (rec.lkS = { a, n }), records appended as [length, values...]; a frame's looks = an Int32Array of each man's record
+// offset (0 = none). A man whose values did not change keeps pointing at his last record: unchanged frames share it.
+const lookStore = () => ({ a: new Float32Array(4096), n: 1 });
+function lookRoom(S, k) { if (S.n + k <= S.a.length) return; let m = S.a.length * 2; while (m < S.n + k) m *= 2; const b = new Float32Array(m); b.set(S.a.subarray(0, S.n)); S.a = b; }
+function lookColsAdd(p) {   // (a pending name with a value on him becomes a column; index loop, no garbage)
+  for (let i = 0; i < LOOK_PEND.length; i++) {
+    const k = LOOK_PEND[i], v = p[k];
+    if (v == null) continue;
+    const t = typeof v, list = Array.isArray(v);
+    if (t === 'object' && !list) continue;   // (an object: nothing to keep)
+    LOOK_PEND.splice(i--, 1); LOOK_COLS.push({ k, t: list ? 'list' : t, n: list ? v.length : 1, age: LOOK_AGE.test(k) });
+    LOOK_LEN += list ? v.length : 1;
   }
-  const a = LOOK_TMP, now = lookNow(); let j = 0;
-  for (const c of LOOK_COLS) {
-    const v = p[c.k];
+}
+function lookCopy(p, S) {   // his last record (another tape's) appended to store S
+  const F = p.lkSt.a, o = p.lkO, L = F[o - 1]; lookRoom(S, L + 1);
+  const b = S.n + 1; S.a[b - 1] = L; S.a.set(F.subarray(o, o + L), b); S.n = b + L;
+  p.lkSt = S; p.lkO = b; return b;
+}
+function lookKeep(p) {
+  if (LOOK_PEND.length) lookColsAdd(p);
+  const S = rec.lkS || (rec.lkS = lookStore()), L = LOOK_LEN, now = lookNow();
+  lookRoom(S, L + 1);
+  const a = S.a, b = S.n + 1; let j = b;   // (written past the end; kept only if it differs from his last record)
+  for (let ci = 0; ci < LOOK_COLS.length; ci++) {
+    const c = LOOK_COLS[ci], v = p[c.k];
     if (c.t === 'list') { for (let i = 0; i < c.n; i++) a[j++] = v ? v[i] : NaN; }
     else if (v == null) a[j++] = NaN;
     else if (c.t === 'string') { let w = LOOK_WORDS.indexOf(v); if (w < 0) w = LOOK_WORDS.push(v) - 1; a[j++] = w; }
-    else a[j++] = c.age ? now - v : +v;
+    else a[j++] = c.age ? (v === 0 ? Infinity : now - v) : +v;   // (0 = no moment: kept as is)
   }
-  const o = p.lk; let same = !!o && o.length === LOOK_LEN;
-  for (let i = 0; same && i < LOOK_LEN; i++) same = Object.is(o[i], a[i]);
-  if (!same) p.lk = a.slice();   // (unchanged: the frames share one record)
-  p.lkAt = animNow();
+  let o = p.lkSt === S ? p.lkO : 0, same = o > 0 && a[o - 1] === L;
+  for (let i = 0; same && i < L; i++) same = Object.is(a[o + i], a[b + i]);
+  if (!same) { a[b - 1] = L; o = b; S.n = b + L; }   // (unchanged: the frames share one record)
+  p.lkSt = S; p.lkO = o; p.lkAt = animNow();
+  const f = rec.frames[rec.frames.length - 1];   // (the first paint after a frame was taped painted that frame: its looks are this paint's)
+  if (f && f.looks && f.lkS === S && f.lkD === LOOK_D - 1 && p.lkI != null && p.lkI < f.looks.length) f.looks[p.lkI] = o;
 }
-function lookLoad(p, a) {
-  const now = lookNow(); let j = 0;
-  for (const c of LOOK_COLS) {
-    const v = j < a.length ? a[j] : NaN;
+function lookLoad(p) {   // (a replay paint starts from the tape only: fresh, then every taped value; a man with no looks on this frame = fresh)
+  p.lkL = LOOK_D;
+  const S = p.lkTS, o = p.lkTape | 0;
+  if (!S || !o) { for (let ci = 0; ci < LOOK_COLS.length; ci++) p[LOOK_COLS[ci].k] = undefined; lookFresh(p); p.ctC = p.cel; return; }
+  lookFresh(p);
+  const a = S.a, n = a[o - 1], now = lookNow(); let j = 0;
+  for (let ci = 0; ci < LOOK_COLS.length; ci++) {
+    const c = LOOK_COLS[ci], v = j < n ? a[o + j] : NaN;
     if (v !== v) p[c.k] = undefined;
-    else if (c.t === 'list') p[c.k] = Array.from(a.subarray(j, j + c.n));
-    else p[c.k] = c.t === 'string' ? LOOK_WORDS[v] : c.t === 'boolean' ? v === 1 : c.age ? now - v : v;
+    else if (c.t === 'list') p[c.k] = Array.from(a.subarray(o + j, o + j + c.n));
+    else p[c.k] = c.t === 'string' ? LOOK_WORDS[v] : c.t === 'boolean' ? v === 1 : c.age ? (v === Infinity ? 0 : now - v) : v;
     j += c.n;
   }
   p.ctC = p.cel;
 }
 const lagTo = (cur, tgt, rate, dt) => cur + (tgt - cur) * (1 - Math.exp(-rate * dt));
 function afSnapOff(p) {
+  if (LOOK_R) {   // (a replay: the drawn offset off his real spot as taped)
+    const k = p.afPx != null && p.afRx != null; AFX.ox = k ? p.afPx - p.afRx : 0; AFX.oy = k ? p.afPy - p.afRy : 0; AFX.oz = k ? (p.afPz || 0) - (p.afRz || 0) : 0;
+    return !!(AFX.ox || AFX.oy || AFX.oz);
+  }
   const R = ANIM_FIX.react, now = lookNow();
   const ok = p.afRx != null && p.afPN === RESET_N && now - (p.afPt || 0) < 250 && now >= (p.afPt || 0) && !p.cel;
   let sh = false;
@@ -15389,6 +15437,7 @@ function afSnapOff(p) {
 }
 // the drawn view (p.afTv, 0 front .. 1 side .. 2 back: one number, so a turn from front to back passes through the side view) and the gait's share (p.afGw) move toward this paint's target at ANIM_FIX.pose rates on the look clock (fresh after a cut / reset)
 function dpViewEase(p, gOn, tv) {
+  if (LOOK_R) { if (p.afTv == null) p.afTv = tv; if (p.afGw == null) p.afGw = gOn ? 1 : 0; return p.afGw; }
   const now = lookNow(), P = ANIM_FIX.pose, fresh = p.afVt != null && now >= p.afVt && now - p.afVt < 250 && p.afHn === RESET_N;
   const dt = fresh ? (now - p.afVt) / 1000 : 0; p.afVt = now; p.afTvT = tv;   // (the view he is turning to: the head gets there first)
   if (!fresh || p.afTv == null) { p.afTv = tv; p.afGw = gOn ? 1 : 0; p.bodyYaw = null; return p.afGw; }   // (after a cut: the heading starts on its target next paint)
@@ -15417,6 +15466,7 @@ function afCatchTurn(p) {   // (from the catch until a half turn's worth after i
   return c - p.ctT < CATCH_TUCK.wait + ANIM_FIX.turn.catch;
 }
 function afFace(p) {
+  if (LOOK_R && p.faceShow != null) return p.faceShow;
   const now = lookNow(), fdt = Math.max(0, Math.min(0.05, (now - (p.faceAt || now)) / 1000)), a = p.action, act = p.act;
   p.faceAt = now;
   const fch = a !== p.afFA;   // (this paint starts a new action: read before the latch below)
@@ -15492,6 +15542,11 @@ function dpPoseOn(p, cq, gt, plant, ac) {
   return !!(cq || (p.truck && !p.action) || (p.stiff && !p.action) || p.catchFx || p.mvFx || p.bullFx > 0 || p.spinFx > 0 || (p.exLean && !p.action) || (gt && gt.stum) || plant || ac < (p.falterUntil || 0) || p.relFx);
 }
 function afBody(p, M0, sig) {
+  if (LOOK_R) {   // (a replay: the body as taped, relative to this paint's frame)
+    const m = p.afM; AF_LIMB.lag = p.afLg || 0;
+    if (M0 && m) ctx.setTransform(M0.a * m[0] + M0.c * m[1], M0.b * m[0] + M0.d * m[1], M0.a * m[2] + M0.c * m[3], M0.b * m[2] + M0.d * m[3], M0.a * m[4] + M0.c * m[5] + M0.e, M0.b * m[4] + M0.d * m[5] + M0.f);
+    return;
+  }
   const now = lookNow();
   if (!M0) {   // (on his feet with nothing to carry: the body is noted as just its drawn facing, so the next action blends in from it without a transform read)
     const m = p.afM || (p.afM = [1, 0, 0, 1, 0, 0]);
@@ -15615,6 +15670,7 @@ function reactScan(ap) {
   }
 }
 function afReact(p) {
+  if (LOOK_R) return;
   const R = ANIM_FIX.react;
   const now = lookNow(), dt = Math.max(0, Math.min(0.05, (now - (p.rcAt || now)) / 1000)), o = p.rcO, idle = !p.action;
   p.rcAt = now;
@@ -15739,8 +15795,8 @@ function dragClock(p) {
   return t0;
 }
 function drawPlayer(p) {
-  if (p.afLN !== LOOK_N) lookFresh(p);
-  if (LOOK_R && p.lkTape) lookLoad(p, p.lkTape);
+  if (LOOK_R) { if (p.lkL !== LOOK_D) lookLoad(p); } else if (p.afLN !== LOOK_N) lookFresh(p);   // (a man off the cast: fresh, or his own tape)
+  const hcP = HC.p, hcK = HC.k; p.dpN = ++DP_N; HC.p = null; HC.k = 0;   // (the hand carry's scratch is this paint's only; a man painted inside another's paint gives it back)
   const hb0 = p.hasBall;
   const f0 = p.face, bs0 = p.ballSide, x0 = p.x, y0 = p.y, z0 = p.z, sh = afSnapOff(p), dz = tlDiveK(p, TACKLE_LOOK.diveDown);
   if (sh) { p.x += AFX.ox; p.y += AFX.oy; p.z = (p.z || 0) + AFX.oz; }
@@ -15749,7 +15805,7 @@ function drawPlayer(p) {
   const df0 = DP_F0, cb0 = CP_BK; DP_F0 = f0; CP_BK = 0;
   if (hb0 && REF_HAS.relay) p.hasBall = false;   // (put back in the finally)
   const at0 = dragClock(p), ac0 = p.act;
-  try { heldGlide(p); heldAt(p); return drawPlayer0(p); } finally { if (rec && !LOOK_R) lookKeep(p); if (at0 != null) ac0.t = at0; HELD_GLIDE.live = false; HELD_AT.p = null; PA.clip = false; CP_BK = cb0; CP_GAP = 0; p.hasBall = hb0; DP_F0 = df0; GEAR_D = gd0; GEAR_Y = gy0; GEAR_Z = gz0; p.face = f0; p.ballSide = bs0; if (sh) { p.x = x0; p.y = y0; } if (sh || dz) p.z = z0; AF_LIMB.on = false; AF_HAND.p = null; AF_LIMB.lag = AF_LIMB.wide = AF_LIMB.tight = 0; AF_LIMB.sq = 1; }
+  try { heldGlide(p); heldAt(p); return drawPlayer0(p); } finally { if (rec && !LOOK_R) lookKeep(p); if (at0 != null) ac0.t = at0; HELD_GLIDE.live = false; HELD_AT.p = null; PA.clip = false; CP_BK = cb0; CP_GAP = 0; p.hasBall = hb0; DP_F0 = df0; GEAR_D = gd0; GEAR_Y = gy0; GEAR_Z = gz0; p.face = f0; p.ballSide = bs0; if (sh) { p.x = x0; p.y = y0; } if (sh || dz) p.z = z0; AF_LIMB.on = false; AF_HAND.p = null; AF_LIMB.lag = AF_LIMB.wide = AF_LIMB.tight = 0; AF_LIMB.sq = 1; HC.p = hcP; HC.k = hcK; }
 }
 // drawPlayer0's old closures as top-level functions. Each reads a per-call scratch object (DPQ_*) filled at its call site and
 // destructured on its first line, so a drawPlayer re-entered from inside (a coach drawn by celebAfter) never sees the outer call's values change. Same code, same order.
@@ -16033,7 +16089,7 @@ function dpArmChain(DQ_) {
     const qF = isQb ? p.gQf || 0 : 0;   // (the computer QB flushed: both hands stay on it, up)
     const spd = isQb ? Math.hypot(p.vx || 0, p.vy || 0) / QB_SPEED : 0, now = lookNow(), hdt = p.qbHT != null && now >= p.qbHT ? Math.min(0.05, (now - p.qbHT) / 1000) : 1; p.qbHT = now;
     const cr = hdt / QB_LOOK.hold, mv = Math.min(1, spd);
-    p.qbPr = isQb ? Math.max(0, Math.min(1, (p.qbPr || 0) + (foeNear(p, CARRY_NEAR.press) ? cr : -cr))) : 0;   // (a rusher closing: the ball higher and in tighter)
+    if (!LOOK_R) p.qbPr = isQb ? Math.max(0, Math.min(1, (p.qbPr || 0) + (foeNear(p, CARRY_NEAR.press) ? cr : -cr))) : 0;   // (a rusher closing: the ball higher and in tighter)
     const pr = smooth01(p.qbPr), up = Math.max(qF, pr);
     const pump = Math.sin(ac * 13) * mv * QB_LOOK.pump, lnx = isQb ? Math.max(-1, Math.min(1, (p.vx || 0) * p.face / QB_SPEED)) * 0.5 : 0;   // (a small pump with the stride, a lean into the run)
     let cf = Q.f - Q.tight * pr + lnx, cy = Math.max(Q.chin, Q.y - QB_LOOK.flush.raise * up - QB_LOOK.moveRaise * mv) + bob;
@@ -16304,6 +16360,7 @@ function catchEarly(p) {
   return M.z - (p.z || 0) <= (p.reachZ || 44 * S) * H.over1 && Math.hypot(M.x - p.x - (p.vx || 0) * M.t, M.y - p.y - (p.vy || 0) * M.t) < H.meet * YD;
 }
 function clUpdate(p) {   // once a paint, before his legs: eases p.clH toward this paint's spots; -> the bend (0 when no catch look is on)
+  if (LOOK_R) return p.clH ? p.clH[6] : 0;
   const early = catchEarly(p), on = (early || !!p.reach && (!p.engaged || catchNow(p)) && !p.action && !!p.catchLook) && !p.oneArm, now = lookNow(), H = CATCH_HANDS;
   const fresh = p.clAt != null && now >= p.clAt && now - p.clAt < 250 && p.clN === RESET_N, dt = fresh ? Math.min(0.05, (now - p.clAt) / 1000) : 0; p.clAt = now; p.clN = RESET_N;
   if (!on) { p.clH = null; return 0; }
@@ -16319,6 +16376,7 @@ function clUpdate(p) {   // once a paint, before his legs: eases p.clH toward th
 // a ball coming at him from the side or behind: his upper body turns toward it, up to ANAT.spine.twist (-> radians, + = toward the near side, eased on the
 // look clock). p.twS = the ball's lateral in the turned body, for his hands' depth
 function catchTwist(p, on, bk) {
+  if (LOOK_R) return Math.abs(p.twE || 0) < 0.01 ? 0 : p.twE;
   const now = lookNow(), dt = (now - p.twT) / 1000, T = ANAT.spine.twist; p.twT = now;
   let to = 0;
   if (on) {
@@ -16505,6 +16563,7 @@ function dpStance(k, stk) { const S = STANCE[k]; let o = DP_STC[k]; if (!o) o = 
 // the one-hander's contortion (looks only): p.ohK eases toward its target (the share past his reach, ONE_STRETCH) over the last `in` s
 // before the ball arrives and back out over `out` s once it's gathered; p.ohD = the way he leans (sprite +1 / -1). Never a one-frame change.
 function ohStretch(p, on) {
+  if (LOOK_R) return;
   const now = animNow(), dt = Math.max(0, Math.min(0.1, (now - (p.ohT ?? now)) / 1000)), O = ONE_STRETCH;
   p.ohT = now;
   let want = 0;
@@ -16518,6 +16577,7 @@ function ohStretch(p, on) {
 }
 // the stride's drawn share (p.swK 0..1): toward 1 while he strides, 0 standing, at 1 / ANIM_FIX.pose.stride per s on the look clock; a cut starts it on its target
 function strideK(p, on) {
+  if (LOOK_R && p.swK != null) return p.swK;
   const now = lookNow(), last = p.swAt; p.swAt = now;
   if (p.swK == null || last == null || now < last || now - last >= ANIM_FIX.cutJump) return (p.swK = on ? 1 : 0);
   const d = Math.min(0.05, (now - last) / 1000);
@@ -16578,8 +16638,9 @@ function drawPlayer0(p) {
   const look = p.look, skin = look ? look.skin : '#c98d5e';   // a named player's skin / hair / beard from his headshot
   // pre-snap stance, eased: p.stB climbs to 1 as he settles into it and falls back to 0 as he comes out of it at the snap
   const stRaw = p.stHold || stanceOf(p), stNow = animNow()   /* (stHold: the animation library's stance clips) */, stDt = Math.max(0, Math.min(0.05, (stNow - (p.stAt || stNow)) / 1000));
-  p.stAt = stNow;
+
   if (stRaw) p.stKey = stRaw;
+  if (!LOOK_R) p.stAt = stNow;
   if (!(rec && rec.replaying)) p.stB = Math.max(0, Math.min(1, (p.stB || 0) + (stRaw ? stDt / STANCE_ANIM.into : -stDt / STANCE_ANIM.out)));   // (a replay plays back the stance the tape recorded)
   const stK = p.stB > 0.01 && p.stKey && !p.action && (!p.hasBall || p.stKey === 'qbNC') ? p.stKey : null, stk = stK ? smooth01(p.stB) : 0;
   const st = stK ? dpStance(stK, stk) : null, stArms = !!st && stk >= STANCE_ANIM.arms && !(stK === 'qbNC' && !stRaw);   // (no center: out of the stance the hold's own arms bring the ball up, cradle)
@@ -16619,7 +16680,7 @@ function drawPlayer0(p) {
   const pM0 = gM0 || (p.afSg || p.afT || p.afAct || ANIM_FIX.log || dpPoseOn(p, cq, gt, plant, ac) ? ctx.getTransform() : null);   // (the pose layer's feet frame: any man in a pose, leaving one or still blending)   // (also the sack clamp's rusher, for armTo)   // (his feet frame: grounded poses are noted against it for a smooth get-up)
   let kneelK = 0;
   // kicker / holder easing (looks only): the holder's hands, the kicker's balance arms and getting up off the knee blend in and out instead of popping
-  { const nowA = animNow(), dA = Math.max(0, Math.min(0.1, (nowA - (p.ezT ?? nowA)) / 1000)), ezK = 1 - Math.exp(-KICK_EASE.arms * dA);
+  if (!LOOK_R) { const nowA = animNow(), dA = Math.max(0, Math.min(0.1, (nowA - (p.ezT ?? nowA)) / 1000)), ezK = 1 - Math.exp(-KICK_EASE.arms * dA);
     p.ezT = nowA; p.hkE = kickEz(p.hkE, p.action === 'kneel' && p.holding ? 1 : 0, ezK); p.kaE = kickEz(p.kaE, p.kickSwing ? 1 : (p.kickWind || 0) * KICK_EASE.wind, ezK);
     if (p.action !== 'kneel' && p.knE > 0) { p.knE = !p.action ? Math.max(0, p.knE - dA / KICK_EASE.up) : 0; } }
   if (p.action !== 'kneel' && p.knE > 0.01) { kneelK = smooth01(p.knE); ctx.translate(0, 6 * kneelK); }   // (rising off the knee)
@@ -16955,7 +17016,7 @@ function drawPlayer0(p) {
   if (overTuck && ownsBall(p) && !(tucked && !stiff && nearTuck && Math.abs(tsv) >= TUCK3.both && !armsUp && !(fx && (fx.hands || fx.arms)))) dpTuck(nearTuck, stiff, guardTuck, tw, bob, tv);   // (near arm: the ball sits over the jersey, the carrying arm drawn over it below)
 
   DP_BH = false; DP_LATE = 0;
-  if (p === qb) {   // (the pocket stiff arm's blend, on the look clock; qbSS = which side he stiff-arms, kept while it blends back)
+  if (p === qb && !LOOK_R) {   // (the pocket stiff arm's blend, on the look clock; qbSS = which side he stiff-arms, kept while it blends back)
     const on = qbStiffing(), now = lookNow(), d = p.qbST != null && now >= p.qbST ? Math.min(0.05, (now - p.qbST) / 1000) : 1; p.qbST = now;
     p.qbSA = p.action ? 0 : Math.max(0, Math.min(1, (p.qbSA || 0) + (on ? d : -d) / QB_LOOK.hold));
     if (on) p.qbSS = p.stiffSide;
@@ -17067,7 +17128,7 @@ function xfFoilPath(c, cx, cy, R, r) { c.beginPath(); for (let i = 0; i < 10; i+
 function xfStarBake() {
   const P = XF_STAR.px, R = P * 0.4, r = R * 0.47, c0 = P / 2, out = [];
   for (let f = 0; f < XF_STAR.frames; f++) {
-    const cv = document.createElement('canvas'); cv.width = cv.height = P; const c = cv.getContext('2d');
+    const cv = cvMake('other'); cv.width = cv.height = P; const c = cv.getContext('2d');
     c.lineJoin = 'round';
     xfFoilPath(c, c0, c0, R, r); c.strokeStyle = XF_SHOW_FX.edge; c.lineWidth = R * 0.3; c.stroke();         // the edge (round points: a thick round-joined stroke)
     xfFoilPath(c, c0, c0, R, r); c.fillStyle = XF_SHOW_FX.col; c.fill(); c.strokeStyle = XF_SHOW_FX.col; c.lineWidth = R * 0.2; c.stroke();

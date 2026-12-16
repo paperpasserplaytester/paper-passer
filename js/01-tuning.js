@@ -10,6 +10,36 @@ function perfU(n) { if (perfUT) perfUT = perfMark(n, perfUT); }
 // snap = afSnapOff eased out a jump of a player's spot, slip = steps a carrier slipped past his own teammate (carrierSlip)
 const SAFETY_N = { audit: 0, stuck: 0, stall: 0, snap: 0, slip: 0, mesh: 0 };
 function perfNote(tag) { if (typeof SETTINGS === 'undefined' || !SETTINGS.perfHud) return; if (PERF_TAGS.length < 12 && !PERF_TAGS.includes(tag)) PERF_TAGS.push(tag); }
+// --- canvas memory
+// Every long-lived canvas is made by cvMake(group) and let go by freeCanvas, so canvasGroups / canvasMB count every backing store (FRAME TIMES' CANVAS line).
+// iOS Safari hands back BLANK canvases once a page's canvas memory passes its budget (black field, no scoreboard): on touch the big bakes size themselves to
+// CANVAS_MEM.touchMB (cvRoomMB). touchMB = the whole page's canvas budget on a phone; textMB / facesMB = byte caps of TEXT_CACHE / AV_CACHE (touch / desktop).
+const CANVAS_MEM = { touchMB: 150, textMB: 8, textMBTouch: 6, facesMB: 24, facesMBTouch: 8, groups: ['screen', 'field', 'stands', 'sideline', 'text', 'faces', 'crumple', 'menu', 'other'] };
+const CV_REFS = [];   // (a WeakRef per canvas cvMake made: a canvas dropped without freeCanvas still goes away, counted only while alive)
+const CV_LOST = new Set();   // (groups whose canvases Safari dropped (contextlost / contextrestored): rebuilt at the next dead ball, cvLostTick in 14)
+const cvLostOn = e => { const c = e.target; CV_LOST.add(c === canvas ? 'screen' : c._grp || 'other'); };
+function cvMake(grp, w, h) {
+  const c = document.createElement('canvas'); c._grp = grp;
+  if (w != null) c.width = w; if (h != null) c.height = h;
+  c.addEventListener('contextlost', cvLostOn); c.addEventListener('contextrestored', cvLostOn);
+  if (typeof WeakRef === 'function') { CV_REFS.push(new WeakRef(c)); if (CV_REFS.length > 4096) canvasGroups(); }
+  return c;
+}
+const freeCanvas = c => { if (c && c.width) { c.width = 0; c.height = 0; } };
+// bytes alive by group (+ total), each canvas once; the screen canvas counted as 'screen'. Prunes the refs of canvases already collected
+function canvasGroups() {
+  const g = { total: 0 }; let n = 0;
+  for (const k of CANVAS_MEM.groups) g[k] = 0;
+  g.screen = canvas.width * canvas.height * 4;
+  for (let i = 0; i < CV_REFS.length; i++) { const c = CV_REFS[i].deref(); if (!c) continue; CV_REFS[n++] = CV_REFS[i]; const b = c.width * c.height * 4; if (b) g[c._grp in g ? c._grp : 'other'] += b; }
+  CV_REFS.length = n;
+  for (const k of CANVAS_MEM.groups) g.total += g[k];
+  return g;
+}
+const cvMB = b => b / 1048576;
+const cvTouch = () => { try { return !!TUI.on; } catch (e) { return false; } };   // (the touch layout; safe at load time, before TUI is declared)
+const cvRoomMB = () => CANVAS_MEM.touchMB - cvMB(canvasGroups().total);   // (what a touch bake may still take)
+canvas.addEventListener('contextlost', cvLostOn); canvas.addEventListener('contextrestored', cvLostOn);
 // timers on the work outside the frame's timed parts (saves, sync, clicks, league tapes). perfTime(tag, f) runs f; with FRAME TIMES on, a run over PERF_SLOW.tag ms
 // tags the spike 'tag ms'. perfWrapAll() (14's frame, the first frame FRAME TIMES is on: nothing is wrapped before) swaps the PERF_WRAP functions for timed ones.
 // A pointer event is timed as a whole (perfEvOn / perfEvOff in 14): over PERF_SLOW.ev ms it is tagged with the wrapped calls it made.
@@ -165,7 +195,7 @@ const FRAME_COVER = { on: true };   // (a live game frame skips the full-screen 
 const FRAME_LOOP = { step: 1 / 60, maxSteps: 3, snap: [30, 60, 120, 240], snapIn: 0.02, snapOut: 0.04, gapsN: 32, blend: true };   // the game steps 60 times a second with ONE fixed step (step x SPEED_BASE x celTSpeed()) on every screen. The refresh = the middle half's mean of the last gapsN rAF gaps; within snapIn of a snap rate (left past snapOut) the steps are COUNTED (60 / rate a refresh, a whole refresh late = the steps it missed), else an accumulator keeps the remainder; at most maxSteps a frame (a longer stall is dropped). blend = on other rates, players / ball / camera are drawn between the last two steps by the remainder (put back right after the paint)
 // phone test switches (DEBUG page, not saved; also from the console: PHONE_TEST.turn = '2D'). Defaults = the normal game.
 // turn: page change GL (overlay) / 2D (old path) / OFF (pages cut); shadow ON / OFF (OFF = every shadowBlur on the main canvas is 0); res AUTO / a pinned render scale on touch
-const PHONE_TEST = { turn: 'GL', shadow: 'ON', res: 'AUTO', turns: ['GL', '2D', 'OFF'], shadows: ['ON', 'OFF'], ress: ['AUTO', '0.75', '1', '1.5'], noHash: false, taps: false, blit: 'AS IS', blits: ['AS IS', 'CAP 4096', 'NO SMOOTH', 'WHOLE PX', 'NO PAPER'], edge: 'INSET', tickPath: false, gpu: 'NORMAL', gpus: ['NORMAL', 'NO BRIGHT', 'SMOOTH LOW', 'NO STANDS'], turnTex: 'AUTO', turnTexs: ['AUTO', '1024', '1536', '2048'] };   // (turnTex = DEBUG TURN TEX: the page turn's upload cap on touch, AUTO = CRUMPLE.texMaxTouch)   // (gpu = DEBUG > GPU: what a 'frames late' phone is spending its GPU time on: no brightPass fill / the field blit at smoothing low / no stands)   // (white-line hunt 2: blit = DEBUG > FIELD BLIT (cache capped to 4096 px a side / smoothing off for the field blit / blit edges on whole device px), tickPath = DEBUG > TICK PATHS (each hash tick stroked as its own path in the bake))   // (DEBUG > HASH TICKS OFF, the white-line hunt)
+const PHONE_TEST = { turn: 'GL', shadow: 'ON', res: 'AUTO', turns: ['GL', '2D', 'OFF'], shadows: ['ON', 'OFF'], ress: ['AUTO', '0.75', '1', '1.5'], noHash: false, taps: false, blit: 'AS IS', blits: ['AS IS', 'NO SMOOTH', 'WHOLE PX', 'NO PAPER'], edge: 'INSET', tickPath: false, gpu: 'NORMAL', gpus: ['NORMAL', 'NO BRIGHT', 'SMOOTH LOW', 'NO STANDS'], turnTex: 'AUTO', turnTexs: ['AUTO', '1024', '1536', '2048'] };   // (turnTex = DEBUG TURN TEX: the page turn's upload cap on touch, AUTO = CRUMPLE.texMaxTouch)   // (gpu = DEBUG > GPU: what a 'frames late' phone is spending its GPU time on: no brightPass fill / the field blit at smoothing low / no stands)   // (white-line hunt 2: blit = DEBUG > FIELD BLIT (smoothing off for the field blit / blit edges on whole device px), tickPath = DEBUG > TICK PATHS (each hash tick stroked as its own path in the bake))   // (DEBUG > HASH TICKS OFF, the white-line hunt)
 const phoneTestTxt = () => `TURN ${PHONE_TEST.turn} SHAD ${PHONE_TEST.shadow} RES ${PHONE_TEST.res} GPU ${PHONE_TEST.gpu} TEX ${PHONE_TEST.turnTex}`;
 const DYN_RES = { on: true, min: 0.75, max: 2, step: 0.15, budget: 13, upMs: 8, down: 2, up: 6, start: 1.25, gapSlow: 1.25, gapOk: 1.08,
   floorUp: 0.02, q: true };   // q = AUTO starts at QUALITY's scale and steps down only on the paint's own cost (paintAvg > budget for `down` s), back up after `up` s of cheap paints (false = the rule with frame gaps)   // the gaps are judged against the display's real refresh too (rafLo: shortest recent rAF interval, rises this share a frame): a phone in low power mode capped at 30 Hz is not slow   // start = first scale; the real gap between paints (fpsCap.gap) counts too: over gapSlow x the frame interval = too slow, under gapOk x (+ paint under upMs, cap not locked) = room to go up. The 30 FPS lock waits until the scale is down at min
@@ -361,7 +391,7 @@ const SIDELINE = {
   kitLook: { helmSit: 0.45, helmHold: 0.75, helmStand: 0.8 },   // roster bench men (both teams) in the on-field kit: share of seated men wearing the helmet, of the rest holding it (on a knee), of standing men wearing it
   // roster bench men + the kicker drawn with the players' own figure (07 `// --- bench players`): q / qLite = sprite px per world px (atlas cells),
   // drink = share of seated men on the drinking idle, faceYd = they turn to the ball only once it is this far (YL) the other way, cols = atlas cells a row
-  benchFig: { q: 0.8, qLite: 0.5, drink: 0.08, faceYd: 4, cols: 16, qMax: 3, qLiteMax: 1, liteK: 0.6, maxPx: 4096, hys: [0.9, 1.3], bakeN: 8, cellsPer: 3, settle: 0.2, liteStep: 1.7 },   // (cellsPer = atlas cells a cast person, the first atlas's size; settle = s the zoom holds still before a re-bake; liteStep = performance mode's coarser pose rounding)
+  benchFig: { q: 0.8, qLite: 0.5, drink: 0.08, faceYd: 4, cols: 16, qMax: 3, qLiteMax: 1, liteK: 0.6, maxPx: 4096, maxTouch: 2048, headTouch: 1.5, hys: [0.9, 1.3], bakeN: 8, cellsPer: 3, settle: 0.2, liteStep: 1.7 },   // (cellsPer = atlas cells a cast person, the first atlas's size; maxTouch = the atlas's longest side on touch (CANVAS_MEM budget), made once at headTouch x the cast's rows; settle = s the zoom holds still before a re-bake; liteStep = performance mode's coarser pose rounding)
   //   // the bench atlas / prop sprites are baked at about 1 px per canvas px on screen (RK x zoom, slBakeK), stepped by 0.25, never under q / qLite (props: propQ), at most qMax (performance mode: x liteK, at most qLiteMax), the atlas never wider than maxPx; re-picked at a dead ball only when the old step is outside hys x the wanted one; bakeN = new bench cells a frame while an older atlas can stand in
   sub: { d: 2.1, spread: 0.85, arrive: 1.3, turnover: false, maxN: 22, skip: 0.5, v: 7.5, inPad: 0.5, fast: 3, head: [0.15, 0.55], headFar: 0.6 },   // v = a believable jog; head = share of the way to his sideline a stand-in starts at, nearest .. farthest man (farthest = headFar x the field's width away), so they still clear before the snap   // v = yd/s a man leaving the field sprints at; inPad = yd past a sideline that still counts as inside the field (a sub there is seated at once, never walks or sits on the field); fast = x speed while a banner / the 4th-down or PAT choice covers the field   // skip = s of real time without a tick (a replay, banner, sim box, pause) that counts as a time skip: subs / crew move on by it (slSkipCheck)
   // help-up (host, slHelpPick): a player knocks a sideline person down -> one outcome, weights w (help = he helps him up, sorry = a swerve by without stopping, ignore,
@@ -3820,7 +3850,9 @@ for (const t of Object.keys(FACES)) for (const p of ROSTER[t]) {
 // face is never changed), hurt (a band-aid doodle), sq (a rectangle crop for the yearbook photo, no circle) }
 // cached: each face + size + options is drawn once into a small canvas (AV_CACHE, bounded, freed with freeCanvas) and blitted; the roster, trade and
 // draft screens draw dozens a frame. drawAvatar0 = the real drawing (swaps the global ctx while it bakes, so it never reads ctx's font patch: HAND_FONT)
-const AV_CACHE = new Map(), AV = { max: 180, minPx: 6, maxPx: 300 };
+const AV_CACHE = new Map(), AV = { minPx: 6, maxPx: 300 };
+let AV_B = 0;   // (bytes of AV_CACHE's faces: past CANVAS_MEM.facesMB(Touch) the least recently used go)
+function avFree() { for (const c of AV_CACHE.values()) freeCanvas(c); AV_CACHE.clear(); AV_B = 0; }
 const FACE_KEYS = ['skin', 'shape', 'hair', 'hc', 'facial', 'eyes', 'expr', 'acc', 'cap', 'bc', 'brow', 'eyeSh', 'nose', 'mo', 'frk', 'hx', 'jaw', 'ln', 'gr', 'eb', 'stud',
   'sx', 'hv', 'tip', 'lip', 'ear', 'chin', 'bag', 'tat', 'hl', 'hat', 'gl', 'hs', 'mth', 'fit', 'xt', 'er', 'gear'];   // (every field drawAvatar0 reads: the cache key; a new drawn field goes here)
 const faceMix = (a, b, t) => { const p = c => [1, 3, 5].map(i => parseInt(c.slice(i, i + 2), 16)), A = p(a), B = p(b); return '#' + A.map((v, i) => Math.round(v + (B[i] - v) * t).toString(16).padStart(2, '0')).join(''); };
@@ -3833,11 +3865,12 @@ function drawAvatar(f, cx, cy, R, o = {}) {
   if (c) { AV_CACHE.delete(key); AV_CACHE.set(key, c); }   // (most recently used last)
   else {
     const avT = SETTINGS.perfHud ? PERF_NOW() : 0;   // (a face drawn into the cache, d.avNew (nested inside the d.* part that drew it))
-    const side = Math.ceil(106 * pr / 50) + 2; c = document.createElement('canvas'); c.width = c.height = side;
+    const side = Math.ceil(106 * pr / 50) + 2; c = cvMake('faces'); c.width = c.height = side;
     const g = c.getContext('2d'), old = ctx; g.translate(side / 2, side / 2);
     ctx = g; try { drawAvatar0(f, 0, 0, pr, o); } finally { ctx = old; }
-    AV_CACHE.set(key, c); if (avT) perfMark('d.avNew', avT);
-    if (AV_CACHE.size > AV.max) { const [k0, c0] = AV_CACHE.entries().next().value; AV_CACHE.delete(k0); freeCanvas(c0); }
+    AV_CACHE.set(key, c); AV_B += side * side * 4; if (avT) perfMark('d.avNew', avT);
+    const capB = (cvTouch() ? CANVAS_MEM.facesMBTouch : CANVAS_MEM.facesMB) * 1048576;
+    while (AV_B > capB && AV_CACHE.size > 1) { const [k0, c0] = AV_CACHE.entries().next().value; AV_CACHE.delete(k0); AV_B -= c0.width * c0.height * 4; freeCanvas(c0); }
   }
   const s2 = c.width / k; ctx.drawImage(c, cx - s2 / 2, cy - s2 / 2, s2, s2);
 }

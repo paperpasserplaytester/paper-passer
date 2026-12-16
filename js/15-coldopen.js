@@ -679,7 +679,7 @@ function coldXfDraw() {
 // the classroom out of focus (k 0-1): drawn small on its own little canvas and stretched over the screen (a canvas blur filter is run on every single
 // shape drawn under it, and some phones have none; nothing is copied back off the screen either)
 function coldSoftRoom(V, k) {
-  const sK = 0.15, ww = W + 2 * PAD, c = CO.soft = CO.soft || document.createElement('canvas'), w = Math.round(ww * sK), h = Math.round(H * sK);
+  const sK = 0.15, ww = W + 2 * PAD, c = CO.soft = CO.soft || cvMake('other'), w = Math.round(ww * sK), h = Math.round(H * sK);
   if (c.width !== w || c.height !== h) { c.width = w; c.height = h; }
   const main = ctx, g = c.getContext('2d');
   g.setTransform(sK, 0, 0, sK, PAD * sK, 0);
@@ -1382,7 +1382,7 @@ function coldCamFit() {
 // k = its size (share of the screen's: a small copy is far cheaper to rework every frame); full = the whole width of a screen wider than 16:9 (else the 16:9 middle)
 function coldGrab(c, k = 1, full = false) {
   const lw = full ? W + 2 * PAD : W, w = Math.round(lw * k), h = Math.round(H * k);
-  c = c || document.createElement('canvas'); if (c.width !== w || c.height !== h) { c.width = w; c.height = h; }
+  c = c || cvMake('other'); if (c.width !== w || c.height !== h) { c.width = w; c.height = h; }
   const g = c.getContext('2d'); g.setTransform(1, 0, 0, 1, 0, 0); g.globalCompositeOperation = 'source-over'; g.globalAlpha = 1;
   g.drawImage(canvas, (full ? 0 : PAD) * RK, 0, lw * RK, H * RK, 0, 0, w, h);
   return c;
@@ -1892,7 +1892,7 @@ function coldQBBake(pose) {
     let C;
     ctx.save(); ctx.setTransform(R, 0, 0, R, 0, 0);
     try { C = ctxBake(x0, y0, w, h, () => drawPlayer(A)); } finally { ctx.restore(); MIRROR = m; qb = q0; }
-    const mk = () => { const c = document.createElement('canvas'); c.width = C.width; c.height = C.height; return c; };
+    const mk = () => { const c = cvMake('other'); c.width = C.width; c.height = C.height; return c; };
     const sil = mk(), g = sil.getContext('2d'); g.drawImage(C, 0, 0); g.globalCompositeOperation = 'source-in'; g.fillStyle = COLD_QB.ink; g.fillRect(0, 0, sil.width, sil.height);
     const O = mk(), o = O.getContext('2d'), d = COLD_QB.out * R / 2;
     for (let a = 0; a < 8; a++) o.drawImage(sil, Math.round(Math.cos(a * Math.PI / 4) * d), Math.round(Math.sin(a * Math.PI / 4) * d));
@@ -1964,7 +1964,7 @@ COLD_DRAW.c3 = (sc, t) => {
 }; }
 // the page grab the ending peels, at half size on a phone (it is only ever drawn stretched and moving)
 function coldHalfRes(c) {
-  try { const h = document.createElement('canvas'); h.width = Math.ceil(c.width / 2); h.height = Math.ceil(c.height / 2); h.getContext('2d').drawImage(c, 0, 0, h.width, h.height); freeCanvas(c); return h; } catch (e) { return c; }
+  try { const h = cvMake('other'); h.width = Math.ceil(c.width / 2); h.height = Math.ceil(c.height / 2); h.getContext('2d').drawImage(c, 0, 0, h.width, h.height); freeCanvas(c); return h; } catch (e) { return c; }
 }
 COLD_DRAW.c4 = (sc, t) => {
   const up = 1 - cK(t, 0, 0.9), dn = cK(t, sc.down, 1.4), out = cK(t, sc.out[0], sc.out[1] - sc.out[0]);

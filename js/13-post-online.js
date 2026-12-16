@@ -1127,7 +1127,7 @@ function pFlowBeside(txt, x, y, w, lh, font, color, maxLines, fw, fh) {   // tex
 const pRule = (x1, y, x2, th = 1) => { ctx.fillStyle = PP.ink; ctx.fillRect(x1, y, x2 - x1, th); };
 function pGrain() {
   if (!POST_GRAIN) {
-    const c = document.createElement('canvas'); c.width = c.height = 96; const g = c.getContext('2d'), r = seeded(41);
+    const c = cvMake('menu'); c.width = c.height = 96; const g = c.getContext('2d'), r = seeded(41);
     for (let i = 0; i < 260; i++) { g.fillStyle = `rgba(${r() < 0.5 ? '70,55,25' : '255,250,230'},${0.04 + r() * 0.07})`; g.fillRect(r() * 96, r() * 96, 1 + r() * 2, 1 + r() * 2); }
     POST_GRAIN = ctx.createPattern(c, 'repeat');
   }
@@ -1252,7 +1252,7 @@ function photoShoot(c, plan, defer) {   // the picture: that frame on screen wit
       PHOTO_NOCROWD = cx - hw2 > -ENDZONE - C.endGap + m && cx + hw2 < FIELD + ENDZONE + C.endGap - m && cy - hh2 > -C.wall + m && cy + hh2 < FW + C.wall - m; }
     return { cw, ch };
   }, ({ cw, ch }) => {
-    o = PHOTO_CV || (PHOTO_CV = document.createElement('canvas')); o.width = P.w; o.height = Math.round(P.w / P.ar);   // (one canvas, reused: setting the size clears it)
+    o = PHOTO_CV || (PHOTO_CV = cvMake('other')); o.width = P.w; o.height = Math.round(P.w / P.ar);   // (one canvas, reused: setting the size clears it)
     const g = o.getContext('2d');
     g.drawImage(canvas, (PAD + W / 2 - cw / 2) * RK, (viewCenterY() - ch / 2) * RK, cw * RK, ch * RK, 0, 0, o.width, o.height);
     g.globalCompositeOperation = 'saturation'; g.fillStyle = '#808080'; g.fillRect(0, 0, o.width, o.height); g.globalCompositeOperation = 'source-over';   // (grey: the paper prints it in ink, and a grey JPEG is smaller)
@@ -1690,13 +1690,13 @@ function pTabBtn(label, x, y, w, fn) {
 function postGo(pg, tab) {   // flip to another section with a page-turn (the old page is snapshotted and folded away); tab = a section tab's press, whose own sound is the flip
   if (pg === postV.pg || postV.turn) return;
   if (!tab) sndRec('flip');
-  try { if (!POST_SNAP) POST_SNAP = document.createElement('canvas'); POST_SNAP.width = W; POST_SNAP.height = H; POST_SNAP.getContext('2d').drawImage(canvas, PAD * RK, 0, W * RK, H * RK, 0, 0, W, H); snapUnbright(POST_SNAP); postV.turn = { t0: performance.now(), dir: pg > postV.pg ? 1 : -1 }; } catch (e) { postV.turn = null; }
+  try { if (!POST_SNAP) POST_SNAP = cvMake('other'); POST_SNAP.width = W; POST_SNAP.height = H; POST_SNAP.getContext('2d').drawImage(canvas, PAD * RK, 0, W * RK, H * RK, 0, 0, W, H); snapUnbright(POST_SNAP); postV.turn = { t0: performance.now(), dir: pg > postV.pg ? 1 : -1 }; } catch (e) { postV.turn = null; }
   postV.pg = pg;
 }
 function postOpen() {
   const P = postS();
   if (!P.issues.length) postIssue('pre');
-  postV.pg = 0; postV.ai = 0; postV.ap = 0; postV.sp = 0; postV.turn = null; postV.tyN = 0;
+  postV.pg = 0; postV.ai = 0; postV.ap = 0; postV.sp = 0; postV.turn = null; freeCanvas(POST_SNAP); postV.tyN = 0;
   if (P.n > P.read) sndRec('press', SND_USE.pressVol, { ms: SND_USE.pressMs, fade: 1000 });   // (a new issue: hot off the press, very quietly)
   P.read = P.n; results.screen = 'post';
 }
@@ -1745,7 +1745,7 @@ function drawPostInner() {
   const T = postV.turn;
   if (T && POST_SNAP) {   // the old page folds away toward the spine
     const k = (performance.now() - T.t0) / PAGE_TURN.ms;
-    if (k >= 1) postV.turn = null;
+    if (k >= 1) { postV.turn = null; freeCanvas(POST_SNAP); }   // (one-use: made again at the next page turn)
     else {
       // the leaf swings up off the new page and over the spine: a row of thin strips, each hinged a little further round than the one
       // before it (so the free edge trails and the page bends), with perspective, light along the bend and a shadow cast on the page below
@@ -2117,7 +2117,7 @@ const galThOk = () => !!results && (results.screen === 'gallery' || results.scre
   && !(typeof CO !== 'undefined' && CO) && !ONL.on && !(GAL && (GAL.tip || GAL.fx.length));
 function galShoot(c) {   // the tape's picture: its best moment (photoPlan), else its middle; framed on the man (else the ball) at a fixed medium width
   const plan = photoPlan(c), fr = c.frames, t = plan ? plan.t : (fr[0].t + fr[fr.length - 1].t) / 2, G = GAL_PG;
-  const o = GAL && GAL.cv || document.createElement('canvas'); if (GAL) GAL.cv = o;
+  const o = GAL && GAL.cv || cvMake('menu'); if (GAL) GAL.cv = o;
   try {
     return photoTake(c, t, ap => {
       const p = plan && ap[plan.i], ar = G.thW / G.thH, cx = p ? p.x : ball.x, cy = p ? p.y - (p.z || 0) - 10 * S * figK(p) : ball.y - (ball.z || 0);

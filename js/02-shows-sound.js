@@ -42,7 +42,7 @@ function tapeFill(o, p, K) {
   o.tipK = p.tipK; o.watch = watchingBall(p); o.handAim = p.action === 'jump' || p.action === 'toetap' || (!p.action && p.tipArms) ? jumpAim(p) : null; o.yawRec = p.yaw || 0; o.headRec = p.headW === undefined ? null : p.headW; o.kickSwing = p.kickSwing; o.kickK = p.kickK;
   o.kickWind = p.kickWind; o.fightOn = p.fightOn || null; o.hitStick = p.hitStick; o.spinFx = p.spinFx; o.bullFx = p.bullFx; o.jumpCaught = p.jumpCaught;
   o.diveCaught = p.diveCaught; o.ctT = p.ctT != null ? rec.t - (clock - p.ctT) : null; o.ctPid = p.ctPid; o.cgT = p.cgT != null ? rec.t - (clock - p.cgT) : null; o.ctG = p.ctG || 0; o.catchFrom = p.catchFrom ? tapeShift(p.catchFrom, K && K.catchFrom, 't') : null;   /* (where the glide started: a replay's ball flies into his hands too, heldGlide) */ o.holding = p.holding; o.tackling = p.tackling; o.hipOn = p.hipOn; o.reachGoal = p.reachGoal; o.fairSig = p.fairSig;
-  o.mom = p.mom; o.faceShow = p.faceShow; o.eyeX = p.eyeX; o.gBr = p.gBr; o.gGa = p.gGa; o.gBy = p.gBy; o.afHk = p.afHk; o.breakFx = p.breakFx ? tapeShift(p.breakFx, K && K.breakFx, 't') : null; o.relFx = p.relFx ? tapeShift(p.relFx, K && K.relFx, 't') : null; o.headTop = p.headTop ? tapeShift(p.headTop, K && K.headTop, 't') : null; o.catchFx = p.catchFx ? tapeShift(p.catchFx, K && K.catchFx, 't') : null;
+  o.mom = p.mom; o.eyeX = p.eyeX; o.breakFx = p.breakFx ? tapeShift(p.breakFx, K && K.breakFx, 't') : null; o.relFx = p.relFx ? tapeShift(p.relFx, K && K.relFx, 't') : null; o.headTop = p.headTop ? tapeShift(p.headTop, K && K.headTop, 't') : null; o.catchFx = p.catchFx ? tapeShift(p.catchFx, K && K.catchFx, 't') : null;
   o.mvFx = p.mvFx ? tapeShift(p.mvFx, K && K.mvFx, 't') : null; o.mlTight = p.mlTight; o.saLook = p.saLook || null; o.saT1 = p.saT1 != null ? rec.t - (clock - p.saT1) : null; o.saHeld = p.saHeld || null; o.saTx = p.saTx;
   o.saTy = p.saTy; o.saTz = p.saTz; o.saLoss = p.saLoss ? tapeKT(p.saLoss, K && K.saLoss, 'k') : null; o.lid = p.lid ? tapeShift(p.lid, K && K.lid, 't') : null; o.cel = p.cel ? tapeShift(p.cel, K && K.cel, 't0') : null; o.show = showTape(p.show);
   o.rlk = p.rlk; o.rlt = p.rlt; o.rld = p.rld; o.runWin = p.runWin; o.gs = p.gs; o.pulling = p.pulling; o.stam = p.stam; o.bl2i = p.engaged ? tapeMate(p) : -1;
@@ -108,6 +108,11 @@ function tapePylons(T) {
   if (L && L.length === pylons.length) { let same = true; for (let i = 0; i < pylons.length && same; i++) { const p = pylons[i], o = L[i]; same = o.a === p.a && o.down === p.down && o.dir === p.dir && o.sideways === p.sideways && o.ox === p.ox && o.oy === p.oy; } if (same) return L; }
   const o = pylons.map(p => ({ a: p.a, down: p.down, dir: p.dir, sideways: p.sideways, ox: p.ox, oy: p.oy })); if (T) T.pyl = o; return o;
 }
+function tapeLooks(ps) {   // (the frame's looks: one Int32Array of record offsets; a man last painted on another tape has his record copied into this one)
+  const S = rec.lkS || (rec.lkS = lookStore()), n = ps.length, o = new Int32Array(n), t = animNow();
+  for (let i = 0; i < n; i++) { const p = ps[i]; p.lkI = i; if (p.lkSt && t - p.lkAt < 100) o[i] = p.lkSt === S ? p.lkO : lookCopy(p, S); }
+  return o;
+}
 function captureFrame() {
   const ps = allPlayers(), n = ps.length, T = TAPE.on && rec ? (rec.tk || (rec.tk = { ps: null, key: null, n: 0, sb: null, pop: null, pyl: null })) : null;
   const keys = T && !(T.ps !== ps || !T.key || T.key.length !== n || ++T.n >= TAPE.key) ? T.key : null;   // (null = this frame is a key: a new line-up, or time for one)
@@ -134,7 +139,9 @@ function captureFrame() {
     impacts: impacts.length ? impacts.map(q => ({ ...q })) : TAPE_NONE,
     runner: ps.indexOf(runner),
     pylons: tapePylons(T),
-    looks: ps.map(p => p.lk && animNow() - p.lkAt < 100 ? p.lk : null),   // (a man nobody painted lately starts fresh)
+    looks: tapeLooks(ps),   // (each man's record in the tape's look store: the last paint's until this frame's own paint replaces it, lookKeep; a man nobody painted lately starts fresh)
+    lkS: rec.lkS,
+    lkD: LOOK_D,
   };
   if (list) f.players = list; else { f[TAPE_K] = keys; f[TAPE_N] = nm; f[TAPE_X] = ex; }
   return f;
@@ -142,7 +149,7 @@ function captureFrame() {
 function applyFrame(f) {
   const ps = allPlayers();
   for (let i = 0; i < ps.length; i++) if (f.players[i]) tapeApply(ps[i], f.players[i]);
-  ps.forEach((p, i) => { p.lkTape = f.looks && f.looks[i]; });
+  for (let i = 0; i < ps.length; i++) { const p = ps[i]; p.lkTape = f.looks ? f.looks[i] : 0; p.lkTS = f.lkS; }
   Object.assign(ball, f.ball);
   [camX, camY, zoom] = f.cam; passPull = 1;
   if (rec) rec.sbNow = f.sb || null;
@@ -554,9 +561,21 @@ function tapeCopyP(J, q) {
   return d;
 }
 function tapeFrameCopy(f) { const g = {}; for (const k in f) if (k !== 'players') g[k] = f[k]; return g; }   // (a kept clip's frame: plain, its players its own)
+function tapeLookCopy(J, f, g) {   // (a kept clip's looks: only the records its frames point at, in its own store (J.lk), so the clip never keeps the whole play's store)
+  if (!f.looks || !f.lkS) return;
+  const S = J.lk || (J.lk = lookStore()), M = J.lkMap || (J.lkMap = new Map()), A = f.lkS.a, L = f.looks, o = new Int32Array(L.length);
+  for (let i = 0; i < L.length; i++) {
+    const r = L[i]; if (!r) continue;
+    let b = M.get(r);
+    if (b === undefined) { const n = A[r - 1]; lookRoom(S, n + 1); b = S.n + 1; S.a[b - 1] = n; S.a.set(A.subarray(r, r + n), b); S.n = b + n; M.set(r, b); }
+    o[i] = b;
+  }
+  g.looks = o; g.lkS = S;
+}
 function tapeCopyStep(J, src, until) {   // (copies src[J.out.length ..] into J.out until the clock passes until; true = all copied)
   let i = J.out.length;
-  while (i < src.length) { const f = src[i++], ps = tapePlayers(f), n = ps.length, out = new Array(n); for (let j = 0; j < n; j++) out[j] = tapeCopyP(J, ps[j]); const g = tapeFrameCopy(f); g.players = out; J.out.push(g); if (!(i & 1) && performance.now() > until) break; }
+  while (i < src.length) { const f = src[i++], ps = tapePlayers(f), n = ps.length, out = new Array(n); for (let j = 0; j < n; j++) out[j] = tapeCopyP(J, ps[j]); const g = tapeFrameCopy(f); g.players = out; tapeLookCopy(J, f, g); J.out.push(g); if (!(i & 1) && performance.now() > until) break; }
+  if (i >= src.length && J.lk && J.lk.a.length > J.lk.n) J.lk.a = J.lk.a.slice(0, J.lk.n);   // (all copied: the store trimmed to what it holds)
   return i >= src.length;
 }
 function hlFlat(c) {
@@ -806,7 +825,7 @@ let REEL_SNAP = null;
 const reelSnap = () => !!hl && !hl.bg && screenSnap();
 function screenSnap() {   // the screen as it is now, copied onto REEL_SNAP (the camera's far-shot cross-fade takes it too)
   try {
-    const c = REEL_SNAP || (REEL_SNAP = document.createElement('canvas'));
+    const c = REEL_SNAP || (REEL_SNAP = cvMake('other'));
     const k = TOUCH && gfxMode() === 'AUTO' ? 0.5 : 1, w = Math.ceil(canvas.width * k), h = Math.ceil(canvas.height * k);   // (half size on a phone: it is only ever a fading cross-fade)
     if (c.width !== w || c.height !== h) { c.width = w; c.height = h; }
     c.getContext('2d').drawImage(canvas, 0, 0, w, h); snapUnbright(c);
@@ -814,13 +833,14 @@ function screenSnap() {   // the screen as it is now, copied onto REEL_SNAP (the
     return true;
   } catch (e) { return false; }
 }
-function reelSnapFree() { if (REEL_SNAP) { REEL_SNAP.width = REEL_SNAP.height = 1; REEL_SNAP = null; } }
+function reelSnapFree() { if (REEL_SNAP) { freeCanvas(REEL_SNAP); REEL_SNAP = null; } }
+function reelSnapDone() { if (!CAM_FADE.on && !(hl && hl.fx)) reelSnapFree(); }   // (a fade is over: the copy is one-use, made again at the next one)
 function drawReelFx() {   // the short cross-fade a new clip (or a far-away part of the same play) comes in under
   if (!hl) return;
   if (hl.bg) { hl.fx = null; return; }   // (the end-of-game reel behind the result screen: straight cuts, no fades)
   const f = hl.fx; if (!f) return;
   const k = (performance.now() - f.t0) / ((f.soft ? HLREEL.crossNear : HLREEL.cross) * 1000);
-  if (k >= 1 || !f.snap || !REEL_SNAP) { hl.fx = null; return; }
+  if (k >= 1 || !f.snap || !REEL_SNAP) { hl.fx = null; reelSnapDone(); return; }
   ctx.save(); ctx.setTransform(1, 0, 0, 1, 0, 0); ctx.globalAlpha = 1 - smooth01(k);
   const R = REEL_SNAP._ann; if (R) { ctx.beginPath(); ctx.rect(0, 0, canvas.width, canvas.height); ctx.rect(R[0], R[1], R[2], R[3]); ctx.clip('evenodd'); }   // (the old bubble is never baked into the fade)
   ctx.drawImage(REEL_SNAP, 0, 0, canvas.width, canvas.height); ctx.restore();
@@ -1531,7 +1551,7 @@ function pfBackdropDraw(a) {   // a plain turf sheet baked once (PAD-wide, rebak
       ctx.fillStyle = g; ctx.fillRect(-PAD, 0, W + 2 * PAD, H);
       ctx.strokeStyle = 'rgba(255,255,255,0.10)'; ctx.lineWidth = 3;
       for (let i = -6; i <= 6; i++) { const x = W / 2 + i * 110; ctx.beginPath(); ctx.moveTo(x - 30, H * 0.18); ctx.lineTo(x + 30, H * 0.9); ctx.stroke(); }
-    });
+    }, 'menu');
     B.dk = darkOn();
   }
   if (a <= 0) return;
@@ -4322,7 +4342,8 @@ const volCh = ch => { const v = SETTINGS.vol && SETTINGS.vol[ch]; return v == nu
 const volOf = ch => VOL() * volCh(ch);
 let SFX_CH = null;   // a caller's channel for every sound it starts (btnSndPlay = 'menu'); null = each sound's own
 const SND_CH_RE = { crowd: /crowd_|laugh|classroom/, players: /hit_|catch|steps_|ball_|tackle|grunt/, music: /music_/, menu: /crumple|paper|pencil|eraser|tear|flip|swoosh|press|click|tap|tick|upgrade|\/pen\.|scratch|sticker|notes|btn|card|locked|approve/ };
-function sndChOf(src) { if (SFX_CH) return SFX_CH; const s = String(src); for (const k in SND_CH_RE) if (SND_CH_RE[k].test(s)) return k; return 'sfx'; }   // a recorded file's channel, by its name
+function sndFileCh(src) { const s = String(src); for (const k in SND_CH_RE) if (SND_CH_RE[k].test(s)) return k; return 'sfx'; }   // a recorded file's own channel, by its name
+function sndChOf(src) { return SFX_CH || sndFileCh(src); }   // (SFX_CH: a caller's forced channel)
 function sfxOut(a, ch = 'sfx') {   // a synthesized sound's output: its channel's gain, into the master
   if (!a.master) { a.master = a.createGain(); a.master.connect(a.destination); }
   a.master.gain.value = SETTINGS.volume * duck;
@@ -4500,7 +4521,7 @@ function playSfx(src, vol, maxMs, fadeMs, fadeInMs = 0, startAt = 0, rate = 1) {
   if (TOUCH && SFX_TOUCH.re.test(src)) { let n = 0; for (const c of sfxLive) if (c.src && SFX_TOUCH.re.test(c.src) && !c.a.paused) n++; if (n >= SFX_TOUCH.layers) return; }   // (phones: many media elements at once stutter on iOS)
   const tr = crowdTrim(src);   // (the crowd clip's level trim, CROWD_CLIP; 1 for everything else)
   if (sbufOn()) { const bc = sbufStart(src, vol, maxMs, fadeMs, fadeInMs, startAt, rate, tr); if (bc) return bc;   // (decoded buffer; else the element below)
-    if (TOUCH && !SBUF.skip.test(src) && liveNow()) { perfNote('sfx skipped ' + src.split('#')[0].replace('audio/', '')); return null; } }   // (a phone mid-play: a cue not decoded yet is skipped, a media element's start cost ~33 ms; throwSfx falls back to its synthesized whoosh)
+    if (TOUCH && !SBUF.skip.test(src) && (liveNow() || results || sndFileCh(src) === 'menu')) { perfNote('sfx skipped ' + src.split('#')[0].replace('audio/', '')); return null; } }   // (a phone mid-play or on a menu, or any page / button cue: one not decoded yet is skipped (it is decoding for next time), a media element's start cost 33-200 ms; throwSfx falls back to its synthesized whoosh)
   try {
     // one audio element per clip, reused (a new Audio every play left hundreds of media players waiting on GC in Chrome); a re-trigger while it still plays
     // takes the clip's second element and fades the old one out over SFX_FIX.retrig ms (a pause() cut it dead: the cheers)
@@ -4660,13 +4681,13 @@ const SBUF = { sr: 32000, hi: /\/(whistle|endwhistle|upgrade)\.mp3$/, monoS: 5, 
     'hit_truck1', 'hit_truck2', 'hit_stiff1', 'hit_stiff2', 'hit_punch1', 'hit_punch2', 'hit_dive', 'hit_slide', 'hit_cut1', 'hit_cut2', 'catch_body1', 'catch_body2',
     'crowd_cheer1', 'crowd_cheer2', 'crowd_cheer3', 'crowd_td', 'crowd_pop', 'crowd_road', 'crowd_applause', 'crowd_ohh', 'crowd_gasp1', 'crowd_gasp2', 'crowd_stunned',
     'crowd_groan1', 'crowd_groan2', 'crowd_boo1', 'crowd_boo2', 'crowd_boo_long', 'crowd_chant', 'crowd_chant_rise',
-    'clang', 'highfive', 'shush', 'shush2', 'stamp', 'register', 'yell', 'splash', 'crumple', 'click', 'upgrade', 'thud', 'ground', 'hitcrack', 'smack', 'boulder',
-    'eraser', 'pencil', 'tear', 'tap', 'flip', 'swoosh', 'ballsnap', 'fingersnap', 'shutter', 'marker', 'btn', 'card', 'folder', 'locked', 'coin', 'approve',
-    'pen', 'scratch', 'uncrumple1', 'uncrumple2', 'sticker', 'notes'] };   // (the menu buttons' page sounds: never warmed, so their first play of a session went through a media element, ~33 ms on a phone; eraser / pencil kept to 3 s, their slices wrap)
+    'clang', 'highfive', 'shush', 'shush2', 'stamp', 'register', 'yell', 'splash', 'thud', 'ground', 'hitcrack', 'smack', 'boulder', 'ballsnap', 'fingersnap'],
+  warmUi: ['flip', 'crumple', 'btn', 'click', 'tap', 'tick', 'press', 'card', 'folder', 'locked', 'coin', 'approve', 'upgrade', 'swoosh', 'tear', 'uncrumple1', 'uncrumple2',
+    'pen', 'scratch', 'sticker', 'notes', 'marker', 'shutter', 'eraser', 'pencil'] };   // (warmUi = the menus' page / button cues, decoded first: menus are on screen from the start; eraser / pencil kept to 3 s, their slices wrap)
 const sbuf = {}, sbufSz = {}, sbufQ = []; let sbufBusy = false;
 const sbufOn = () => true;   // (every device plays decoded buffers: a media element seeked into a long mp3 started its cheer late on laptops)
 function sbufWant(f) { if (sbuf[f] !== undefined || SBUF.skip.test(f)) return; sbuf[f] = 0; sbufQ.push(f); sbufPump(); }
-function sbufWarm() { if (!sbufOn()) return; for (const n of SBUF.warm) sbufWant('audio/' + (n.includes('.') ? n : n + '.mp3')); }
+function sbufWarm() { if (!sbufOn()) return; for (const L of [SBUF.warmUi, SBUF.warm]) for (const n of L) sbufWant('audio/' + (n.includes('.') ? n : n + '.mp3')); }   // (one file at a time, decoded off the main thread; the shaping is a sliced chore, sbufReady)
 function sbufPump() {
   if (sbufBusy || !sbufQ.length || !actx || liveNow() || window.BENCH && window.BENCH.sbufHold) return;   // (BENCH.sbufHold: the bench holds the decoder back, T-SND)
   sbufBusy = true; const f = sbufQ.shift();

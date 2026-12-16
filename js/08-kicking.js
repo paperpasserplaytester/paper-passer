@@ -3451,7 +3451,7 @@ function simBoardImg(pw, ph, dark) {
   const k = Math.min(2, Math.max(1, window.devicePixelRatio || 1)) * Math.min(1, RK), key = `${pw}x${ph}:${dark ? 1 : 0}:${k}`;
   if (SB.img && SB.key === key) return SB.img;
   freeCanvas(SB.img);
-  const B = SIM_BOARD, P = dark ? B.chalk : B.white, F = dark ? B.frame : B.frameL, c = document.createElement('canvas');
+  const B = SIM_BOARD, P = dark ? B.chalk : B.white, F = dark ? B.frame : B.frameL, c = cvMake('other');
   c.width = Math.ceil(pw * k); c.height = Math.ceil(ph * k);
   const g = c.getContext('2d'); g.scale(k, k);
   let s = 7; const r = () => (s = s * 16807 % 2147483647) / 2147483647;
@@ -4619,7 +4619,7 @@ const pauseClosing = () => paused && TRS.out > 0;
 const traceInk = soft => darkOn() ? (soft ? TRACE.inkSoftD : TRACE.inkD) : (soft ? TRACE.inkSoft : TRACE.ink);
 function traceFibres() {   // (baked once: faint fibres and flecks, stretched over the sheet's fill)
   if (TRS.img) return TRS.img;
-  const c = document.createElement('canvas'), w = 700, h = 380; c.width = w; c.height = h;
+  const c = cvMake('other'), w = 700, h = 380; c.width = w; c.height = h;
   const g = c.getContext('2d'); let s = 99; const r = () => (s = s * 16807 % 2147483647) / 2147483647;
   g.lineCap = 'round';
   for (let i = 0; i < 520; i++) {

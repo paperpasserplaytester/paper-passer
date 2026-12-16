@@ -291,7 +291,7 @@ function paperBg() {
   }
   if (!PAPER_BG) {
     // (built DESK_X wider on each side, planks and grain across all of it: a widened touch screen gets the same board to its edges)
-    const PX = DESK_X, FW2 = W + 2 * PX, c = PAPER_BG = document.createElement('canvas'); c.width = FW2; c.height = H;
+    const PX = DESK_X, FW2 = W + 2 * PX, c = PAPER_BG = cvMake('menu'); c.width = FW2; c.height = H;
     const g = c.getContext('2d'), r = seeded(7), Wd = MENU_WOOD, cols = Wd.dark, x0 = -PX, x1 = W + PX;
     g.translate(PX, 0);
     for (let y = 0; y < H; y += Wd.ph) {
@@ -315,7 +315,7 @@ function deskBg() {
   if (DESK_BG && DESK_BG.touch !== (TOUCH ? PAD : -1)) DESK_BG = null;
   if (!DESK_BG) {
     // (built DESK_X wider on each side, so a widened touch screen gets real desk, with the same vignette, out to its edges)
-    const c = DESK_BG = document.createElement('canvas'); c.width = W + 2 * DESK_X; c.height = H;
+    const c = DESK_BG = cvMake('menu'); c.width = W + 2 * DESK_X; c.height = H;
     c.touch = TOUCH ? PAD : -1;
     const g = c.getContext('2d'), r = seeded(3);
     g.translate(DESK_X, 0);
@@ -992,7 +992,7 @@ function btnSprite(b, label, paper, size, face, on) {
     const bt0 = PERF_NOW();
     perfNote('btnSprite'); if (BTN_SPR.size >= BTN_SPR_MAX) btnSprClear();
     const P = BTN_SPR_PAD, lx = b.w / 2, ly = b.h / 2;   // (baked from the rect's origin: any rect of this size + identity blits it)
-    c = document.createElement('canvas'); c.width = Math.ceil((b.w + 2 * P) * s); c.height = Math.ceil((b.h + 2 * P) * s);
+    c = cvMake('other'); c.width = Math.ceil((b.w + 2 * P) * s); c.height = Math.ceil((b.h + 2 * P) * s);
     const g = c.getContext('2d'), path = () => { g.beginPath(); T.rel.forEach(([x, y], i) => i ? g.lineTo(x, y) : g.moveTo(x, y)); g.closePath(); };
     g.setTransform(s, 0, 0, s, P * s, P * s);
     g.save(); g.translate(3, 4); path(); g.fillStyle = 'rgba(40,25,5,0.28)'; g.fill(); g.restore();
@@ -1018,9 +1018,9 @@ function btnSprite(b, label, paper, size, face, on) {
 // a still part of a screen drawn once into its own canvas (x0, y0, w, h in page px, at the canvas's pixel scale) by its normal draw code: the global ctx
 // points at the bake canvas while draw() runs, with the main ctx's own hooks copied on (hand font, star text, dark-mode wrappers), so it comes out as it
 // would on screen, dark mode included. Returns the canvas (c._x / _y / _w / _h = where it goes).
-function ctxBake(x0, y0, w, h, draw) {
+function ctxBake(x0, y0, w, h, draw, grp) {   // (grp = its canvasGroups group, 'other' if none)
   const m = DM_P.getTransform.call(ctx), s = sprK(Math.hypot(m.a, m.b)) || 1, main = ctx;
-  const c = document.createElement('canvas'); c.width = Math.ceil(w * s); c.height = Math.ceil(h * s);
+  const c = cvMake(grp || 'other'); c.width = Math.ceil(w * s); c.height = Math.ceil(h * s);
   const g = c.getContext('2d');
   for (const k of Object.getOwnPropertyNames(main)) Object.defineProperty(g, k, Object.getOwnPropertyDescriptor(main, k));
   const keep = dmRecs.slice();

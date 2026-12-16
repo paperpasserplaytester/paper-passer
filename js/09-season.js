@@ -1786,7 +1786,7 @@ const DESK_BGS = {};
 function boardBg() {   // cached full-screen backdrop (offscreen canvas, so dark mode's ctx wrapping never touches it)
   const dk = darkOn(), key = 'c' + dk;
   if (!DESK_BGS[key]) {
-    const c = document.createElement('canvas'); c.width = W; c.height = H; const g = c.getContext('2d'), r = seeded(11);
+    const c = cvMake('menu'); c.width = W; c.height = H; const g = c.getContext('2d'), r = seeded(11);
     g.fillStyle = '#c4915a'; g.fillRect(0, 0, W, H);
     for (let i = 0; i < 2800; i++) { g.fillStyle = r() < 0.5 ? 'rgba(110,70,30,0.22)' : 'rgba(245,205,150,0.25)'; g.beginPath(); g.arc(r() * W, r() * H, 0.8 + r() * 2.2, 0, 7); g.fill(); }
     g.strokeStyle = '#7a4e24'; g.lineWidth = 18; g.strokeRect(9, 9, W - 18, H - 18);
