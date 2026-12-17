@@ -1118,6 +1118,22 @@ const DRAFT_SCHOOLS = ['BAYOU STATE', 'GREAT LAKES TECH', 'NORTH PRAIRIE', 'COAS
   'MAGNOLIA', 'SILVER LAKE', 'FORT ASH', 'PALMETTO BAY', 'BIG SKY NORTH', 'CAPITAL CITY', 'THREE RIVERS', 'SAGEBRUSH', 'MAPLE GROVE', 'SOUTH RIDGE', 'TIDEWATER', 'ELK RAPIDS', 'SUNCOAST', 'BLACK HILLS TECH', 'WINDWARD'];
 const CHANGELOG = [
   { v: "v0.100", secs: [
+    ["KICKOFF RETURNS AND FIXES", [
+      "Kickoffs now have two returners deep: the best and second best. The computer mostly kicks to the better one, and the other turns upfield to lead block.",
+      "Kickoff returns are easier: no slowdown for running back and cutting upfield, and the return wall holds its blocks longer. Punts play as before.",
+      "Simmed kick returns can now break a long one.",
+      "A V dive with the ball keeps it in the hands after a leaping or one-hand catch, with no second ball on screen.",
+      "A banner still up when the next play starts now fades out fast.",
+    ]],
+    ["WORKSHOP AND CAREER", [
+      "The workshop button is now CHANGE TO DEFAULT: scrimmages, new franchises and new careers start in that league (the league row shows it first, STOCK is the last stop). Saves you already started keep theirs.",
+      "OPEN BINDER on a team is now EDIT, with the team name.",
+      "Career: DEMAND A POSITION in the Front Office (corner or safety and a side, outside or slot and a side, running back or fullback). Not his best spot costs a little coach trust.",
+      "Career: coach trust moves at most 6 a game either way (plays and the final), and each play moves it less.",
+      "Career: the STRAPS, handcuffs, shadow boxing, arms wave, ground pound, safety signal and punch-out celebrations are for sale on the defense shelves, and the crowd and paper-crown moves they were missing joined their shelves.",
+      "The Jets logo is filled in Jets green instead of white.",
+    ]],
+
     ["RATINGS AND CATCHES", [
       "Team ratings are stricter for real: every team needs a better roster for each star, the gaps between teams stay, and the star achievements are harder. Rosters play exactly as before.",
       "Old saves keep their difficulty memory right after the rating change, and the All-Stars and the owner's asking pay play as before.",

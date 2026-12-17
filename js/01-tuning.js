@@ -745,6 +745,8 @@ const RZ_DEEP = { edge: 1, minR: 4, gap: 0.5 };
 // push = how fast (px/s) a kickoff blocker drives his man sideways, away from the returner's lane
 const PUNT_FIGHT = { charge: 10.5, accel: 26, drive: 1.1, tryEvery: 0.6, shove: 0.3, sway: 0.4, punch: 0.18, keep: 2.2 };   // punt rush vs protection once locked up: charge / accel = rusher off the ball (yd/s), drive = a bull rush walks the blocker back (yd/s), a pass-rush move every tryEvery s knocks him shove yd, sway = hand-fight shuffle, punch = blocker's jolt back (yd), keep = blocker never driven nearer the punter than this (yd)
 const PUNT_STEPS = { rate: 5, amp: 1.6 };   // punt protection's kick-slide: leg cycle speed (x12 was normal running) and swing size (x1 = normal): fewer, bigger steps
+// the kickoff return (kickoffs only, punts keep KICK_BLOCK / PUNT_SHED as they were): hold / fade / whiff / pan = x the return blocks' length, shed climb, miss odds and pancake odds; two returners deep: gap = yd across between them, better = odds the computer kicks at the better one, spread = yd the kick may land off its target, lead = the one not fielding it turns upfield from `from` of the flight to a spot `ahead` yd past the catch and `side` yd off it at `speed` yd/s
+const KO_RET = { hold: 1.28, fade: 0.78, whiff: 0.78, pan: 1.25, gap: 7, better: 0.75, spread: 1.6, lead: { from: 0.35, ahead: 3.5, side: 2.2, speed: 7 } };
 const KICK_BLOCK = { fade: 0.4, hold: 1, whiff: 1, dropBack: 14, dropSpeed: 6 * YD, squeeze: 0.75, push: 1.2 * YD };
 // kickoffs: ball on their 30 (your 70), the kicker starts runUp yards behind it and takes runUpTime seconds to get there.
 // coverX / recvX: where the coverage line and your front line set up (yards from your goal line).
@@ -5702,6 +5704,11 @@ function kickReturner(team) {
   const ok = p => !isOut(p);   // (a hurt / benched returner is skipped: the next best one returns, even when the tagged man is out)
   const pool = R.filter(p => KR_GROUPS.includes(p.group));
   return R.find(p => p.name === krTags[team] && ok(p)) || pool.filter(ok).sort((a, b) => b.at.spd - a.at.spd)[0] || pool.sort((a, b) => b.at.spd - a.at.spd)[0];
+}
+// the second kick returner (two deep on a kickoff): the next best by the same ranking, never the first
+function kickReturner2(team, first) {
+  const pool = (ROSTER[team] || []).filter(p => KR_GROUPS.includes(p.group) && p !== first && !isOut(p));
+  return pool.sort((a, b) => b.at.spd - a.at.spd)[0] || null;
 }
 // tagging the man already tagged takes it off: the team's default returner (its fastest DB / WR / RB) is back
 function tagReturner(team, p) {

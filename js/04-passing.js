@@ -2205,6 +2205,7 @@ function startDive(p, tx, ty, dur, lunge, arrive) {
   const dx = tx - p.x, dy = ty - p.y, d = Math.hypot(dx, dy) || 1, L = Math.min(d, lunge), ux = dx / d, uy = dy / d;
   const z0 = p.action === 'jump' ? p.z || 0 : 0;   // (out of a leap he keeps his height)
   const K = diveKin(L, diveLaunch(p, ux, uy), forBall && arrive != null && L > 0.2 * YD ? arrive : null, z0, Math.max(0, (p.vx || 0) * ux + (p.vy || 0) * uy));
+  if (p.hasBall) { p.diveCaught = 0; p.jumpCaught = 0; p.oneHanded = false; }   // (a carrier's own fresh dive: the catch flags belong to the catch, so dvBallArms holds the ball, never the catch look's world-ball path)
   p.action = 'dive'; p.tkStyle = null;   // (a tackle dive sets its style right after this: see pursueMove / userLunge)
   p.act = { t: 0, dur: Math.max(DIVE.minT, K.Tl + K.Ts), fx: p.x, fy: p.y, tx: p.x + ux * K.S, ty: p.y + uy * K.S, angle: Math.atan2(dy, dx), z0,
             kin: K, airH: K.h, airT: K.airT, at: -K.lift };
@@ -2305,8 +2306,9 @@ const REVERSE = { min: 1.2, accel: 0.5, top: 0.85, dur: 0.45 };
 // a kick / punt returner who runs back toward his own goal (for at least minT s) and then turns upfield: keep = x his speed,
 // slow = added slowdown, fadeYd = yards added to his in-play fatigue (runFade), stam = stamina lost
 const RET_REVERSE = { minT: 0.35, keep: 0.35, slow: 0.3, fadeYd: 25, stam: 0.15 };
+const koReturn = p => p.retPid === runPid && kickoffPlay && !puntRetPlay;   // (a kickoff returner: running back and turning upfield costs him nothing)
 function retReverse(p, fwd, dt) {   // fwd: how much his heading points upfield (-1..1)
-  if (p.retPid !== runPid) return;
+  if (p.retPid !== runPid || koReturn(p)) return;
   if (fwd < -0.2) { p.retBack = (p.retBack || 0) + dt; return; }
   if (fwd > 0.2 && (p.retBack || 0) >= RET_REVERSE.minT) {
     if (p.speed != null) p.speed *= RET_REVERSE.keep;
@@ -2331,7 +2333,7 @@ function steer(p, tx, ty, top, accel, dt) {
   if (p.retPid === runPid && (p.svx || p.svy)) retReverse(p, (p.team === 'off' ? 1 : -1) * p.svx / Math.hypot(p.svx, p.svy), dt);   // (the returner's real heading)
   if (wxLive()) { const v = { x: wx, y: wy }; wxSteer(p, v, top, dt); wx = v.x; wy = v.y; }   // (weather: wind at his back / in his face, slips)
   let m = accel * (1 - WEAR.accel * (p.wear || 0)) * (p.fresh > 0 ? 1 + WEAR.fresh.accel : 1) * dt * wxGrip();   // (a tired player is slower to get going and to cut; a wet / snowy field is slick)
-  if (p.team === 'off' && p !== PCR_NOREV && p.svx < -REVERSE.min * YD && wx > 0) { m *= REVERSE.accel; p.revAt = clock; }   // (offense going backward and then forward: a slow turnaround)
+  if (p.team === 'off' && p !== PCR_NOREV && !koReturn(p) && p.svx < -REVERSE.min * YD && wx > 0) { m *= REVERSE.accel; p.revAt = clock; }   // (offense going backward and then forward: a slow turnaround)
   if (p.revAt != null && clock - p.revAt < REVERSE.dur) { wx *= REVERSE.top; wy *= REVERSE.top; }
   if (p.grp && p.at && p.at.agi != null) m *= Math.max(0.5, Math.min(1.8, rm(p, 'agi', COD_K)));   // (agility is change of direction: how fast his velocity turns)
   m *= Math.max(LAT_SPD.min, Math.min(LAT_SPD.max, 1 + LAT_SPD.k * ((p.spdRel ?? p.spdMult ?? 1) - 1)));

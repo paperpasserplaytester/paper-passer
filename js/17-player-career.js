@@ -317,12 +317,12 @@ const PCR = {
   shop: { gear: { glove: 4, wrist: 3, sleeve: 3, sleeveC: 2, tat: 6, cleat: 4, towel: 2, visor: 5, visorT: 5, eb: 2, patch: 6, chain: 6, cleatH: 5, sleeveT: 4, foil: 6,
     shell: 5, mask: 4, maskC: 4, cap: 6, stripe: 3, chin: 2, dec: 3, towelS: 3, patchL: 4, chainS: 5 },   // (priced by an item id's kind: a merged row's options cost what their own kind does)
     celeb: { td: [['flexDouble', 4], ['flexOne', 4], ['ballSpin', 4], ['cash', 4], ['lookBack', 4], ['flexCrab', 4], ['doubleFistPump', 4], ['helmetRaise', 4], ['kneeSlide', 5], ['golfSwing', 5], ['bowArrow', 5], ['powerUp', 5], ['vertReach', 5],
-        ['topSpin', 6], ['ballHang', 6], ['paperShuffle', 6], ['jackhammer', 6], ['shovelDig', 6], ['fishReel', 6], ['paperPlane', 7], ['headstand', 8], ['backflip', 10],
+        ['topSpin', 6], ['ballHang', 6], ['paperShuffle', 6], ['paperCrownQuick', 7], ['jackhammer', 6], ['shovelDig', 6], ['fishReel', 6], ['paperPlane', 7], ['headstand', 8], ['backflip', 10],
         ['pcBallSpin', null], ['pcCapTip', null], ['pcMicDrop', null], ['pcToldYou', null], ['pcAirplane', null], ['pcWaveBye', null], ['pcSuitcase', null], ['pcKissRing', null], ['pcRecess', null], ['pcEraser', null], ['pcStraightA', null], ['pcRingCount', null], ['pcSubIn', null], ['pcReportCard', null], ['pcValedictorian', null]],
       first: [['twoFingers', 4], ['armWindmill', 5], ['fdFin', 5], ['fdBallToRef', 5], ['fdPointChains', 6], ['fdStareDown', 6], ['tapeMeasure', 6], ['fdMoveChains', 7], ['fdSpinPoint', 8]],
       big: [['chestPound', 4], ['helmetTap', 4], ['straps', 4], ['catchSignal', 5], ['stickyHands', 5], ['scream', 5], ['waveBye', 5]],
-      take: [['dfBallUp', 5], ['dfPickPocket', 6], ['dfJumper', 7], ['dfPhone', 7], ['dfMagic', 8]],
-      stop: [['dfSwat', 5], ['dfRipOut', 5], ['dfBox', 6], ['dfBinoculars', 6], ['dfSackCount', 6], ['dfRingBell', 6], ['dfLockKey', 6], ['dfWatch', 6], ['dfPushups', 6], ['dfTimber', 7], ['dfLunch', 7], ['dfSnowAngel', 7], ['dfBoxSnap', 8]],
+      take: [['dfBallUp', 5], ['straps', 5], ['handcuffs', 5], ['shadowBox', 5], ['punchOut', 6], ['dfPickPocket', 6], ['dfJumper', 7], ['dfPhone', 7], ['dfMagic', 8]],
+      stop: [['dfSwat', 5], ['dfRipOut', 5], ['armsWave', 5], ['groundPound', 5], ['straps', 5], ['safetySignal', 6], ['dfBox', 6], ['dfBinoculars', 6], ['dfSackCount', 6], ['dfRingBell', 6], ['dfLockKey', 6], ['dfWatch', 6], ['dfPushups', 6], ['dfTimber', 7], ['dfLunch', 7], ['dfSnowAngel', 7], ['dfBoxSnap', 8]],
       dance: [['dnSprinkler', 5], ['dnLawnmower', 5], ['dnHeelClick', 5], ['dnShimmy', 5], ['dnDiscoPoint', 5], ['dnPogo', 5], ['dnRobot', 6], ['dnRunningMan', 6], ['dnBackslide', 6], ['dnShoppingCart', 6], ['dnCharleston', 6], ['dnTwister', 7], ['dnToprock', 7], ['dnWorm', 8], ['dnCossack', 9]],
       dunk: [['goalpostHug', 5], ['goalpostDunk', 6], ['postHangSwing', 8], ['postFingerRoll', 8], ['postBounceMiss', 8], ['postSelfLob', 9], ['postWindmill', 9], ['postReverse', 9], ['postSpin360', 10], ['postAlleyOop', 11], ['postDoubleOop', 12]],
       hs: [['hsShoulderBump', 4], ['hsHighLow', 4], ['hsForearm', 4], ['hsLinemanSlap', 4], ['chestBump', 4], ['fistBump', 4], ['highFive', 4], ['hsFootTap', 5], ['hsDapPull', 5], ['hsSnapPoint', 5], ['hsSalute', 5], ['hsMirror', 6], ['hsRPS', 6], ['hsBehindBack', 7], ['hsDrumline', 8],
@@ -335,7 +335,7 @@ const PCR = {
         ['stepOver', 6, 'WR|TE|RB'], ['tnLookAround', 6, 'WR|TE'], ['tnBrushShoulders', 6, 'WR|TE'], ['deniedX', 6, 'WR|TE|DB'], ['shoulderDust', 6, 'RB'], ['tnPointScoreboard', 7, 'QB|DB'], ['tnByeWave', 7, 'WR|TE|RB'],
         ['tnStareDown', 7, 'RB'], ['tnPillow', 7, 'RB'], ['fdFlexOver', 7, 'RB'], ['tnCold', 7, 'DB'], ['crBowToBoos', 8, 'QB'], ['tnTooSmall', 8, 'WR|TE|RB'], ['tnTrashDump', 8, 'DB'], ['dfPickPocketFoe', 9, 'DB']],
       tdp: [['hsPullUp', 5], ['hsElbowSlide', 6], ['hsSecret', 7], ['hsGuardian', 8]],
-      crowd: [['crPumpUp', 5], ['crEarBoth', 5], ['cmFlex', 5], ['cmShout', 5], ['crShushWalk', 6], ['crShushBoth', 6], ['crConductor', 6], ['cmSignLens', 6], ['cmLensTap', 6], ['crWallSit', 7], ['crWallBall', 8], ['crFakeLeap', 8], ['cmSlideIn', 8]] },   // (a row's third item = the positions that see it, 'WR|TE': pcrPosOK)
+      crowd: [['crPumpUp', 5], ['crEarBoth', 5], ['cmFlex', 5], ['cmShout', 5], ['crShushWalk', 6], ['crShushBoth', 6], ['crConductor', 6], ['cmSignLens', 6], ['cmLensTap', 6], ['crWallSit', 7], ['crWallBall', 8], ['crFakeLeap', 8], ['cmSlideIn', 8], ['crScoreboard', 7], ['crWallStand', 8], ['crWaveBye', 8], ['cmDirector', 8]] },   // (a row's third item = the positions that see it, 'WR|TE': pcrPosOK)
     joinW: 1.5,   // the whole of a joined shelf's equipped moves (DANCES / GROUP / CROWD / TAUNTS, PCR_SHELVES' join) weighs this many of his main shelf's moves in the pick
     fitSolo: { s: 0.4, wx: 7, up: 9, dn: 2.5, n: 16, min: 0.4, a: 24 },   // a solo card's fit (pcrCvFit): bake scale, yd measured each side / above / below his start, poses laid over each other, least zoom, alpha that counts as drawn
     icoK: 4, teamOff: 2.5, fitW: 0.9,   // teamOff = yd beyond his mark a card's teammate starts (on his mark's side) / fitW = share of the card's width the cast's widest spread fills (never drawn bigger than a solo card)   // icoK = x the iconic odds of a bought, equipped iconic broken tackle (still capped by the roll's own odds x this)
@@ -424,12 +424,13 @@ const PCR = {
   game: { sayS: 1.5, walkK: 0.35, walkYd: 4, benchT: 20, startT: 70, benchGap: 4, benchTO: 3, trust0: 40, goalXp: 4, goalLv: [1, 3], hl: '#ffd94a', card: { x: 24, y: 560, w: 330, h: 74 }, noteWrapK: 24 },   // hl = your own route and ring before the snap; benchTO = turnovers in a game that sit you a series; card = the call card (laptop units)
   // the CAREER grade (pcrGr*): marks = [subject, size (+ plus, - minus)] per position; kind = 'ob' did your job / 'pr' production;
   // mixLo / mixHi = the 'pr' share of the mix at trust 0 / 100 (eased); trustK = trust per weighted mark; a grade = base + span x plusses / (all marks + prior), letters at cut;
+  // gameCap = the most one game moves his trust (marks + the win / loss), each way, from kickoff;
   // gainK / lossK = x every trust gain / loss (trust comes slowly and goes fast); decTrust = trust a 4th down / try that was his call wins or loses (+ its decOk / decBad mark); openYd / covYd = open / covered (yd to the nearest defender); route: within routeYd of the route's first point = run right, still past routeBad once he had the time
   // (its yd / routeV s + routeSlack) = wrong; blkS = s on blocks for an effective one, blkMinS = a run play this long (+ his yd to his man at the snap / routeV) with no block = missed, a wrong block before then no minus; missYd = an incompletion landing this far off its man = a wild throw (no READS / POCKET plus); sackS = a sack after this long = a bad one;
   // audYd = yards for an audible / hot route that worked; keys = the PST keys the marks read; expect = the grade the coach wants from a starter / a backup (curveK trust a point
   // off it at the whistle); styles = the head coach's strictness (minus marks x, expected grade +), lean = his hidden subject x leanK; mid = an average grade: the season average
   // moves the depth gap (depthK points a grade point), the deal's top offer (dealK share) and the award score (awardK)
-  gr: { mixLo: 0.25, mixHi: 0.75, trustK: 1.2, gainK: 0.48, lossK: 1.8, decTrust: 3, base: 60, span: 40, prior: 2, openYd: 2.5, covYd: 1.2, routeYd: 1.5, routeBad: 3, routeV: 6, routeSlack: 0.6, blkS: 0.6, blkMinS: 1.2, missYd: 3,
+  gr: { mixLo: 0.25, mixHi: 0.75, trustK: 0.8, gameCap: 6, gainK: 0.48, lossK: 1.8, decTrust: 3, base: 60, span: 40, prior: 2, openYd: 2.5, covYd: 1.2, routeYd: 1.5, routeBad: 3, routeV: 6, routeSlack: 0.6, blkS: 0.6, blkMinS: 1.2, missYd: 3,
     sackS: 3, scrGood: 5, scrBad: 1, audYd: 5, to: { pts: 15, half: 0.5, heaveS: 5, trust: 0.3 }, expect: [70, 60], curveK: 0.12, mid: 70, depthK: 0.1, dealK: 1, awardK: 0.04, leanK: 1.3,
     kind: { ROUTES: 'ob', BLOCKING: 'ob', HANDS: 'pr', AWARENESS: 'pr', READS: 'ob', POCKET: 'ob', ACCURACY: 'pr', COMMAND: 'pr', VISION: 'ob', PROTECTION: 'ob', RUNNING: 'pr', SECURITY: 'pr', COVERAGE: 'ob', TECHNIQUE: 'ob', TACKLING: 'pr', BALL: 'pr' },
     keys: { QB: ['pc', 'pt', 'pi', 'sq', 'fm', 'py', 'cy', 'ct'], WR: ['rc', 'rt', 'dr', 'fm'], RB: ['ca', 'cy', 'ct', 'rc', 'rt', 'dr', 'fm', 'mtf'], DB: ['tk', 'ta', 'ic', 'pd', 'ctg', 'crc', 'cyd', 'ctd', 'ff', 'mtk', 'dt'] },
@@ -520,7 +521,7 @@ function pcrStart() {   // draft night (the world and his roster entry were made
 function pcrWorldNew() {   // a fresh league for the career and his roster entry (on no team yet): before the college key drives, which need a season
   const F = pcrForm;
   resetWorld(); WSE.prv = null; WSE.prvWas = null; WSE.prvSt = null; wsUnapply();
-  { const lb = pcrForm.lg && wsLeagueBody(pcrForm.lg); if (lb) wsApply(lb); }   // (a workshop league picked on NEW PLAYER: its names, colours, rosters)
+  { const id = wsLgEff(pcrForm.lg), lb = id && wsLeagueBody(id); if (lb) wsApply(lb); }   // (a workshop league picked on NEW PLAYER: its names, colours, rosters)
   careerReset(); leagueReset();
   gameDiscard(); resumeRoster = null; simMenu = false; simMode = 'none';
   curSlot = null; PST = {}; LPST = {}; HOF = []; pstStash = null;
@@ -676,8 +677,8 @@ function pcrWhoDraw(F) {   // page 1: who he is
   pcrLabel('RECRUIT', 560, 304); drawHelpIcon(U.recQ);
   PCR.recOrder.forEach((k, i) => { const b = U.rec(i); menuBtn(b, k === 'walk' ? '' : PCR.rec[k].name, RES.bright, 22); if (F.rec === k) pcrPicked(b, i + 8); });
   { const R = PCR.rec[F.rec]; if (R) { ctx.fillStyle = RES.line; ctx.textAlign = 'center'; ctx.textBaseline = 'middle'; uiWrap(R.tip, 840, 500, 560, 120, 36, 3); } }   // (the picked recruit's line, as big as the free space under the cards allows)
-  if (wsLeagues().length) { const L = wsLeagues().find(l => l.id === F.lg); if (!L) F.lg = null; menuBtn(U.lg, `LEAGUE:
-${L ? String(L.name || 'CUSTOM').toUpperCase().slice(0, 14) : 'DEFAULT'}`, RES.bright, 18); }   // (the workshop's leagues: DEFAULT -> each one)
+  if (wsLeagues().length) menuBtn(U.lg, `LEAGUE:
+${wsLgName(F.lg)}`, RES.bright, 18);   // (the workshop's leagues: the default one -> each other -> STOCK)
 }
 function pcrBuildDraw(F) {   // page 2: his body, his style, how hard
   const U = PCR.ui, B = pcrBodyAvg(F);
@@ -730,7 +731,7 @@ function pcrNewClick(p) {
   { const sd = F.side | 0, L = pcrSideRows(sd); for (let i = 0; i < L.length; i++) { const k = L[i]; if (!PCR.pos[k].open && inBtn(p, pcrPosBtn(sd, i))) { F.soon = { sd, i, t: uiNow() }; pcrSnd('locked'); return; } if (PCR.pos[k].open && inBtn(p, pcrPosBtn(sd, i)) && F.pos !== k) { F.pos = k; F.arch = Object.keys(PCR.pos[k].arch)[0]; F.dh = F.dw = null; return; } } }
   if (inBtn(p, TOUCH ? U.recQT : U.recQ)) { offPopShow({ title: 'RECRUITS', lines: PCR.recOrder.flatMap(k => [`${PCR.rec[k].name}  ${'★'.repeat(PCR.rec[k].stars)}`, PCR.rec[k].tip]) }); return; }
   for (let i = 0; i < PCR.recOrder.length; i++) if (inBtn(p, U.rec(i))) { F.rec = PCR.recOrder[i]; return; }
-  if (wsLeagues().length && inBtn(p, U.lg)) { const L = wsLeagues(), i = L.findIndex(l => l.id === F.lg); F.lg = i + 1 < L.length ? L[i + 1].id : null; return; }
+  if (wsLeagues().length && inBtn(p, U.lg)) { F.lg = wsLgNext(F.lg); return; }
   if (inBtn(p, PCR_NEW_NEXT)) { F.page = 2; if (tour) tourEnd(true); }
 }
 function pcrBuildClick(F, p) {
@@ -870,6 +871,7 @@ const pcrPopText = () => { const P = pcrPop;
   if (P.k === 'ms') return [P.h || 'COACH TRUSTS YOU MORE', P.L.map(t => t.replace(/ /g, '\u00a0') + '\u00a0\u00a0').join(' ').trim()];   // (each milestone kept whole on a wrapped line)
   if (P.k === 'todo') return ['BEFORE YOU CONTINUE', ''];
   if (P.k === 'demand') return ['DEMAND A TRADE?', 'Why do you want out?'];
+  if (P.k === 'pos') return ['WHERE DO YOU LINE UP?', pcrWant() ? 'Coach has it on his board' : 'Coach picks, unless you say'];
   if (P.k === 'td') return pcrTdText();
   if (P.k === 'retire') return ['RETIRE?', `Your legacy so far: ${pcrLegacy()}`];
   if (P.k === 'reps') { const m = pcrRepsMan(); return ['REPS', m ? `Five balls with ${m.short}` : 'Five balls with your partner']; }
@@ -884,6 +886,7 @@ const pcrPopLabels = () => { const P = pcrPop;
   if (P.k === 'ms') return ['OK'];
   if (P.k === 'todo') return pcrTodoBtns(P).map(t => t[0]).concat(pcrTodoAuto(P) ? ['AUTO', 'OK'] : ['OK']);
   if (P.k === 'demand') return ['PLAYING TIME', 'WANT TO WIN', 'MONEY', 'GO HOME', 'NEVER MIND'];
+  if (P.k === 'pos') return [pcrSpots()[P.s][1], ...(pcr.pos === 'RB' ? [] : [PCR_WANT.sides[P.d][1]]), 'ASK COACH', 'NEVER MIND'];
   if (P.k === 'td') return pcrTdLabels();
   if (P.k === 'retire') return ['HANG THEM UP', 'KEEP PLAYING'];
   if (P.k === 'off' || P.k === 'offFa' || P.k === 'offRel') return pcrOffLabels(P);
@@ -1148,6 +1151,7 @@ function pcrPopClick(p) {   // a press while the card is up (true = it took the 
   else if (Pp.k === 'todo') { const B = pcrTodoBtns(Pp), t = B[i]; if (i === B.length && pcrTodoAuto(Pp)) { pcrAutoWeek(); const L = pcrTodo(); if (L.length) pcrPop = { k: 'todo', L }; }   // (AUTO: other business stays listed)
     else if (t) { if ((t[1] === 'drill' || t[1] === 'reps') && pcrHurt()) { pcrPop = Pp; pcrSnd('locked'); return true; } if (t[1] === 'film') { pcrFilmOpen(); return true; } if (t[1] === 'bat') { pcrBatOpen(); return true; } if (t[1] === 'rest') pcrSlot('rest', 'cond'); else pcrPop = { k: t[1] }; } }   // (BEFORE YOU CONTINUE: a button opens that thing, REST is done at once, OK closes)
   else if (Pp.k === 'demand') { if (i < 4) { pcrPop = Pp; pcrDestPick(k => { pcrPop = null; pcrDemandAsk(PCR_TD_R[i], k); }); } }   // (the card stays under the picker: CANCEL comes back to it)
+  else if (Pp.k === 'pos') { const j = pcr.pos === 'RB' && i > 0 ? i + 1 : i; if (j === 0) { Pp.s = (Pp.s + 1) % pcrSpots().length; pcrPop = Pp; } else if (j === 1) { Pp.d = (Pp.d + 1) % PCR_WANT.sides.length; pcrPop = Pp; } else if (j === 2) pcrWantSet(Pp); }   // (the first two buttons cycle; RB has no side button)
   else if (Pp.k === 'td') pcrTdClick(i);
   else if (Pp.k === 'retire') { if (a) pcrRetire(); }
   else if (Pp.k === 'off' || Pp.k === 'offFa' || Pp.k === 'offRel') pcrOffClick(Pp, i);
@@ -1228,16 +1232,28 @@ function pcrFoDraw() {   // the franchise's three folders (head coach, both coor
   [hc, st[1], st[2]].forEach((c, i) => { const b = STAFF_CARDS[i]; ctx.fillStyle = FOLDER.manila; ctx.fillRect(b.x, b.y, b.w, b.h); ctx.strokeStyle = 'rgba(120,100,70,0.45)'; ctx.lineWidth = 1.2; ctx.strokeRect(b.x, b.y, b.w, b.h); drawStaffCard(b, c, team, L[i]); });
   menuBtn(BACK_BTN, '', RES.bright, 22, backArrow);
   { const off = season.offseason, ok = s => !off || pcrFoOff(s) >= 0;   // (his trade business: the cards open over this page; in the offseason the REQUESTS and STAY OR GO steps)
-    menuBtn(PCR_FO_BTN.req, 'REQUEST A PLAYER', ok(3) ? RES.bright : MENU_LOCK_GREY, 20, null, ok(3)); menuBtn(PCR_FO_BTN.td, pcr.td ? 'TRADE TALK' : 'DEMAND TRADE', ok(4) ? '#e8c9c4' : MENU_LOCK_GREY, 20, null, ok(4)); }
+    menuBtn(PCR_FO_BTN.req, 'REQUEST A PLAYER', ok(3) ? RES.bright : MENU_LOCK_GREY, 20, null, ok(3)); menuBtn(PCR_FO_BTN.td, pcr.td ? 'TRADE TALK' : 'DEMAND TRADE', ok(4) ? '#e8c9c4' : MENU_LOCK_GREY, 20, null, ok(4));
+    if (pcrSpots()) menuBtn(PCR_FO_BTN.pos, 'DEMAND A\nPOSITION', RES.bright, 20); }
   pcrPopDraw();
 }
 const pcrFoOff = s => { const O = pcrOffLive(); return O && O.step === s && !O.done[s] ? s : -1; };   // (the offseason: a FRONT OFFICE row opens its step's card while that step is on)
-const PCR_FO_BTN = { req: { x: 760, y: 625, w: 230, h: 80 }, td: { x: 1010, y: 625, w: 230, h: 80 } };
+const PCR_FO_BTN = { req: { x: 760, y: 625, w: 230, h: 80 }, td: { x: 1010, y: 625, w: 230, h: 80 }, pos: { x: 510, y: 625, w: 230, h: 80 } };
+// DEMAND A POSITION: where he lines up (pcr.want = { spot, side }; none = the coach's call). spots = [key, label] by position (QB none); side = LEFT / RIGHT (top / bottom of the screen) / EITHER, DB and WR only
+const PCR_WANT = { spots: { DB: [['CB', 'CORNER'], ['S', 'SAFETY']], WR: [['OUT', 'OUTSIDE'], ['SLOT', 'SLOT']], RB: [['TB', 'RUNNING BACK'], ['FB', 'FULLBACK']] }, sides: [['', 'EITHER'], ['L', 'LEFT'], ['R', 'RIGHT']], trust: 2 };   // (trust = what asking for a spot that is not his best costs, once)
+const pcrSpots = () => pcr && PCR_WANT.spots[pcr.pos] || null;
+const pcrWantBest = () => pcr.pos === 'DB' ? pcrG(pcr) : pcr.pos === 'WR' ? (pcr.arch === 'slot' ? 'SLOT' : 'OUT') : 'TB';   // (the spot his archetype is built for)
+const pcrWant = () => pcr && pcr.want || null;
+function pcrWantSet(P) {   // ASK COACH: the card's spot and side become his; a spot that is not his best costs a little trust
+  const S = pcrSpots()[P.s][0], sd = pcr.pos === 'RB' ? '' : PCR_WANT.sides[P.d][0], was = pcrWant();
+  pcr.want = { spot: S, side: sd };
+  if (!was || was.spot !== S) { if (S !== pcrWantBest()) { pcrTrust(-PCR_WANT.trust); showTopCallout('COACH FROWNS, BUT AGREES'); } else showTopCallout('COACH AGREES'); } else showTopCallout('COACH NOTES IT');
+}
 function pcrFoClick(p) {
   if (pcrPopClick(p)) return;
   if (inBtn(p, BACK_BTN)) { results.screen = 'pcrhome'; return; }
   if (season.offseason) { const s = inBtn(p, PCR_FO_BTN.req) ? 3 : inBtn(p, PCR_FO_BTN.td) ? 4 : 0; if (s) { if (pcrFoOff(s) >= 0) { pcrSnd('folder'); pcrOffCard(s); } else pcrSnd('locked'); } return; }
-  if (inBtn(p, PCR_FO_BTN.req)) { pcrSnd('folder'); pcrPop = { k: 'req', step: 0 }; }
+  if (inBtn(p, PCR_FO_BTN.pos) && pcrSpots()) { pcrSnd('folder'); const w = pcrWant(), S = pcrSpots(); pcrPop = { k: 'pos', s: Math.max(0, S.findIndex(x => w ? x[0] === w.spot : x[0] === pcrWantBest())), d: Math.max(0, PCR_WANT.sides.findIndex(x => w && x[0] === w.side)) }; }
+  else if (inBtn(p, PCR_FO_BTN.req)) { pcrSnd('folder'); pcrPop = { k: 'req', step: 0 }; }
   else if (inBtn(p, PCR_FO_BTN.td)) { pcrSnd('folder'); pcrPop = { k: pcr.td ? 'td' : 'demand' }; }
 }
 function pcrTeamOpen() { rosterView.team = season.team; rosterView.ro = true; rosterView.sel = null; rosterView.page = 0; rosterView.pos = null; rosterView.side = 'off'; rosterReturn = 'pcrhome'; results.screen = 'roster'; }   // (TEAM: the franchise roster of his team, view only)
@@ -1641,9 +1657,10 @@ function pcrWave() {   // Q on a run call: waved off to a pass (trust tier 'wave
   pcr.g.call.run = false; pcr.g.call.waved = true; PCR_ART.t = -1e9; showTopCallout('RUN WAVED OFF');
   return true;
 }
-function pcrTrust(d) {
+function pcrTrust(d, G = pcr.g) {   // G = the game this moves trust in (its marks and its final win / loss): one game never moves it more than PCR.gr.gameCap from kickoff (G.t0), either way
   if (!d) return; const was = pcr.trust, T = pcrPos().trust;
-  pcr.trust = Math.max(0, Math.min(100, pcr.trust + (d < 0 ? d * PCR.rec[pcr.rec].patience * PCR.gr.lossK : d * PCR.gr.gainK)));   // (earned slowly, lost fast: PCR.gr.gainK / lossK) if (pcr.trust >= T[T.length - 1].t) pcrAch('carTrust');
+  pcr.trust = Math.max(0, Math.min(100, pcr.trust + (d < 0 ? d * PCR.rec[pcr.rec].patience * PCR.gr.lossK : d * PCR.gr.gainK)));
+  if (G && G.t0 != null) pcr.trust = d > 0 ? Math.min(pcr.trust, Math.max(was, G.t0 + PCR.gr.gameCap)) : Math.max(pcr.trust, Math.min(was, G.t0 - PCR.gr.gameCap));   // (earned slowly, lost fast: PCR.gr.gainK / lossK) if (pcr.trust >= T[T.length - 1].t) pcrAch('carTrust');
   if (d > 0) { let n = 0; for (let i = 1; i < T.length; i++) if (pcr.trust >= T[i].t) n++; pcrAchT('carPlTrust', n, ACH.car.plTrust); }
   if (pcrGameOn() && pcr.g && was >= PCR.game.benchT && pcr.trust < PCR.game.benchT && !pcr.g.bench) { pcr.g.bench = 1; showTopCallout('COACH SITS YOU A SERIES'); }   // (fell under the bench line in a game)
   for (let i = 1; i < T.length; i++) {   // (a milestone reached / lost: its card waits for the home (pcrHomeIn); one crossed both ways before then tells nothing)
@@ -1826,7 +1843,7 @@ function pcrGameDone(blue, red) {   // seasonGameDone in a Career: your pay, the
   if (!G || G.out) { pcrLastG(me, blue, red, G, s0); return; }
   { const L = me && (PST[me.name] || { games: [] }).games.slice(-1)[0], gl = pcr.goals && pcr.goals.list || []; for (const q of gl) if ((q.id === 'wrNoDrop' && !q.done && L && L.rc > 0 && !L.dr) || (q.id === 'rbNoFum' && !q.done && L && L.ca > 0 && !L.fm)) { q.p = 1; goalDone(q); } }   // (NO FUMBLES: a game with carries and none put on the ground)   // (NO DROPS: a game with catches and none dropped)
   { const gl = pcr.goals && pcr.goals.list || []; pcr.gs = gl.length && gl.every(q => q.done) ? (pcr.gs || 0) + 1 : 0; if (pcr.gs >= PCR.ink.streak) { pcr.gs = 0; pcrInk('awr', 'ALL GOALS FIVE GAMES RUNNING'); } }
-  const W = pcrPos().tw; pcrTrust(blue > red ? W.win || 0 : blue < red ? W.loss || 0 : 0);
+  const W = pcrPos().tw; pcrTrust(blue > red ? W.win || 0 : blue < red ? W.loss || 0 : 0, G);
   pcrGrEnd(G, me);
   pcrDepth(P.depPlay * (blue > red ? 1 : -0.5) + P.depTrust * (pcr.trust - 50));
   pcrTrustDepth(); pcrResNote(G);
@@ -2820,15 +2837,18 @@ function pcrRingDraw(carrierNow) {   // (08 draw, world space) the yellow ring i
 function pcrPlace(slots, picks, def) {   // (placeRoster, your team) a receiver in this snap's personnel lines up at the top wide receiver spot (smallest world y); in a key drive he is in every snap's personnel; a back the committee puts in takes the back's spot; def = your team on defense: a Career defender is in every snap's (a corner or a safety, never a backer), at the top spot of his group; pcrDbSit sits him a drive at a time
   if (def) {
     if (!pcr || !pcrMain('COVER') || LG_SAND) return;
-    const me = pcrMe(); if (!me || isOut(me) || picks.indexOf(me) >= 0) return;
-    let best = -1; for (let i = 0; i < slots.length; i++) { const p = slots[i][0]; if (p && slots[i][1] === me.group && (best < 0 || p.y < slots[best][0].y)) best = i; }
-    if (best >= 0) picks[best] = me;
+    const me = pcrMe(), w = pcrWant(); if (!me || isOut(me) || (picks.indexOf(me) >= 0 && !w)) return;
+    const grp = w && w.spot || me.group, R = w && w.side === 'R';   // (DEMAND A POSITION: his spot, and the top / bottom one of it)
+    let best = -1; for (let i = 0; i < slots.length; i++) { const p = slots[i][0]; if (p && slots[i][1] === grp && (best < 0 || (R ? p.y > slots[best][0].y : p.y < slots[best][0].y))) best = i; }
+    const at = picks.indexOf(me); if (best < 0 || at === best) return;
+    if (at >= 0) picks[at] = slots[at][1] === slots[best][1] ? picks[best] : null;   // (his old spot goes to the man he displaces, or a bench man of its group)
+    picks[best] = me;
     return; }
   if (pcrWrOn() && pcrMain('CARRY') && pcr.g) {   // (a back: the committee's snap at tailback, else the coach may line him up at fullback)
     const me = pcrMe(); if (!me || isOut(me)) return;
     const at = picks.indexOf(me), tb = slots.findIndex(s => s[0] === rb), fb = slots.findIndex(s => s[0] && s[0] !== rb && s[0].fb);
     if (pcrRbIn()) { if (tb >= 0 && at !== tb) { if (at >= 0) picks[at] = picks[tb]; picks[tb] = me; } return; }
-    if (fb >= 0 && at !== fb && pcrRbFbRoll()) { const old = picks[fb]; picks[fb] = me; if (at >= 0) picks[at] = (ROSTER[season.team] || []).find(q => q.group === 'RB' && q !== me && !isOut(q) && picks.indexOf(q) < 0) || old; }   // (his tailback spot goes to the next back)
+    if (fb >= 0 && at !== fb && ((pcrWant() || {}).spot === 'FB' || pcrRbFbRoll())) { const old = picks[fb]; picks[fb] = me; if (at >= 0) picks[at] = (ROSTER[season.team] || []).find(q => q.group === 'RB' && q !== me && !isOut(q) && picks.indexOf(q) < 0) || old; }   // (his tailback spot goes to the next back)
     return; }
   if (!pcrWrOn() || !pcrMain('ROUTE')) return;
   const me = pcrMe(); if (!me || isOut(me)) return;
@@ -2840,6 +2860,8 @@ function pcrPlace(slots, picks, def) {   // (placeRoster, your team) a receiver 
     if (g === 'TE' && !p.fb && (alt < 0 || p.y < slots[alt][0].y)) alt = i;
   }
   if (best < 0) best = alt;
+  { const w = pcrWant(), W = []; for (let i = 0; i < slots.length; i++) if (slots[i][0] && slots[i][1] === 'WR' && recs.includes(slots[i][0])) W.push(i);   // (DEMAND A POSITION: the slot is the middle one of three or more, outside is the top / bottom one)
+    if (w && W.length) { const y = i => slots[i][0].y; if (w.spot === 'SLOT' && W.length > 2) best = W.slice().sort((a, b) => Math.abs(y(a) - MID) - Math.abs(y(b) - MID))[0]; else if (w.side) best = W.slice().sort((a, b) => w.side === 'R' ? y(b) - y(a) : y(a) - y(b))[0]; } }
   if (best < 0 || best === at) return;
   const was = picks[best]; picks[best] = me; if (at >= 0) picks[at] = was;
 }

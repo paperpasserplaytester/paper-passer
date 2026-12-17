@@ -581,6 +581,11 @@ const LOGO_SHEET = { src: 'images/logos.png', cols: 4, cell: 200,
                      order: ['BUF', 'MIA', 'NE', 'NYJ', 'DEN', 'KC', 'LV', 'LAC', 'HOU', 'IND', 'JAX', 'TEN', 'BAL', 'CIN', 'CLE', 'PIT',
                              'CHI', 'DET', 'GB', 'MIN', 'DAL', 'NYG', 'PHI', 'WAS', 'ATL', 'CAR', 'NO', 'TB', 'ARI', 'LAR', 'SF', 'SEA'] };
 const LOGOS = {};
+const LOGO_FILL = ['NYJ'];   // logos whose white parts are filled with the team's own main colour when cut (the stock tiles; a workshop league's logos are its own)
+function logoFill(d, key) {   // white (opaque, near-white) pixels of a tile -> the team's main colour; the edge's anti-aliasing keeps its alpha
+  const c = parseInt(NFL[key].home[0].slice(1), 16), r = c >> 16 & 255, g = c >> 8 & 255, b = c & 255;
+  for (let p = 0; p < d.length; p += 4) if (d[p + 3] > 8 && d[p] > 225 && d[p + 1] > 225 && d[p + 2] > 225) { d[p] = r; d[p + 1] = g; d[p + 2] = b; }
+}
 // cut a sheet into tiles (cols x rows over the whole image), each cropped to its visible pixels, into out[key]
 function cutSheet(S_, src, out) {
   const img = new Image();
@@ -594,6 +599,7 @@ function cutSheet(S_, src, out) {
       const x0 = Math.round((n % S_.cols) * cw), y0 = Math.round(Math.floor(n / S_.cols) * ch);
       const w = Math.round((n % S_.cols + 1) * cw) - x0, h = Math.round((Math.floor(n / S_.cols) + 1) * ch) - y0;
       const im = g.getImageData(x0, y0, w, h), d = im.data;
+      if (out === LOGOS && LOGO_FILL.includes(key)) logoFill(d, key);
       // crop to the visible pixels (ignoring the sheet's outer frame)
       let bx0 = w, by0 = h, bx1 = -1, by1 = -1;
       for (let p = 0; p < w * h; p++) {
@@ -17081,7 +17087,7 @@ function drawPlayer0(p) {
   }
   { const DQ_ = DPQ_A; DQ_.ac = ac; DQ_.armsOut = armsOut; DQ_.armsUp = armsUp; DQ_.bk = bk; DQ_.bkY = bkY; DQ_.bl = bl; DQ_.bob = bob; DQ_.bringIn = bringIn; DQ_.bwK = bwK; DQ_.cSide = cSide; DQ_.clapping = clapping; DQ_.cq = cq; DQ_.cradle = cradle; DQ_.fairWave = fairWave; DQ_.fs0 = fs0; DQ_.fx = fx; DQ_.gM0 = gM0; DQ_.gOn = gOn; DQ_.gt = gt; DQ_.guardTuck = guardTuck; DQ_.headTopping = headTopping; DQ_.holdingOut = holdingOut; DQ_.inNear = inNear; DQ_.lf = lf; DQ_.lockO = lockO; DQ_.nearBall = nearBall; DQ_.nearTuck = nearTuck; DQ_.oneHand = oneHand; DQ_.overShoulder = overShoulder; DQ_.p = p; DQ_.plant = plant; DQ_.pump = pump; DQ_.rlA = rlA; DQ_.s = s; DQ_.skin = skin; DQ_.st = st; DQ_.stArms = stArms; DQ_.stK = stK; DQ_.stShift = stShift; DQ_.stiff = stiff; DQ_.stk = stk; DQ_.striding = striding; DQ_.swim = swim; DQ_.sz = sz; DQ_.t = t; DQ_.throwing = throwing; DQ_.tucked = tucked; DQ_.tv = tv; DQ_.tw = tw; dpArmChain(DQ_); }
   const bhDone = DP_BH;
-  if (H3_N === h3n && !DP_LATE && p.hasBall && BALL_OWN_ON && (BALL_OWN === p || (p.cel && !cq && celebHasBall())) && !(handBall(p) && !bhDone && !(cq && cq.ball))) { const kp = BALL_OWN !== p && lookNow() - p.h3T < 250; if (p.cel && !cq && tucked) dpTuck(nearTuck, stiff, guardTuck, tw, bob, tv); else heldBall3('tuck', kp ? p.h3X : bl.x, kp ? p.h3Y : bl.y, false); }   // (also a celebration's first frame, before its pose has the ball: held where his tuck last drew it)   // (a late look (DP_LATE: the bring-in / juggle over the head) places it below: no second ball at the step's spot)   // (his ball, no look placed it: at the step's spot, which is the tuck)   // (the arm chain is a top-level function fed by a scratch object: no closure made per call)
+  if (H3_N === h3n && !DP_LATE && p.hasBall && !dvBallOut(p) && BALL_OWN_ON && (BALL_OWN === p || (p.cel && !cq && celebHasBall())) && !(handBall(p) && !bhDone && !(cq && cq.ball))) { const kp = BALL_OWN !== p && lookNow() - p.h3T < 250; if (p.cel && !cq && tucked) dpTuck(nearTuck, stiff, guardTuck, tw, bob, tv); else heldBall3('tuck', kp ? p.h3X : bl.x, kp ? p.h3Y : bl.y, false); }   // (also a celebration's first frame, before its pose has the ball: held where his tuck last drew it)   // (a late look (DP_LATE: the bring-in / juggle over the head) places it below: no second ball at the step's spot)   // (his ball, no look placed it: at the step's spot, which is the tuck)   // (the arm chain is a top-level function fed by a scratch object: no closure made per call)
   const handPaint = () => heldBall3('inHands', bl.x, bl.y, plBehind((ball.y - p.y) / bk, 0), ball.rot || 0, 1, 1 / Math.max(0.25, Math.abs(DV_SQX)), 1 / (Math.max(0.25, DV_SQY) * figT(p)));
   let handLate = null;
   if (handBall(p) && !bhDone && !(cq && cq.ball) && ownsBall(p)) {   // (the ball in his hands: handBall. Up by his helmet and not seen from behind = after the head)

@@ -1611,7 +1611,7 @@ const catchers = () => {
 };
 
 let RESET_N = 0;   // counts line-up changes (reset() and the kicks' / subs' placements: startKickoff, startFieldGoal, startPunt, dcApply): online snapshots carry it (g.rz) so the guest cuts every player at a new line-up instead of sliding them there
-function reset() { choreFlush('reset'); RESET_N++; lineOver = false; if (typeof FT !== 'undefined') FT.pk = null;
+function reset() { choreFlush('reset'); fadeForNextPlay(); RESET_N++; lineOver = false; if (typeof FT !== 'undefined') FT.pk = null;
   runPid++;   // (a new play: everyone's yards run start over)
   annReset();   // (the announcers: a finished line goes, one still being written runs into the pre-snap)
   flagPen = null;   // (no flag carries into the next play)

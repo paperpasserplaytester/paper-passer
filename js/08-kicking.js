@@ -3749,7 +3749,7 @@ function onsideCall(key, trail) {
 const kickoffOutP = K => kAb(K, 'moonShot') ? 1 : Math.max(0.03, Math.min(0.85, 0.2 * (1 + CPU_KICK.outPow * rz(kickP(K), 'kpw'))));
 // the computer's kickers: puntPow = punt yards per power step; outPow = touchback odds per power step (x the base); a return is shortened by retPow per power step;
 // pin* = odds (base + per x power + accuracy steps, at most pinMax) the kick pins the returner inside the 5
-const CPU_KICK = { puntPow: 3, outPow: 0.9, retPow: 0.1, pinBase: 0.04, pinPer: 0.04, pinMax: 0.3 };
+const CPU_KICK = { longP: 0.05, longMin: 42, longSpan: 40, longMax: 95, puntPow: 3, outPow: 0.9, retPow: 0.1, pinBase: 0.04, pinPer: 0.04, pinMax: 0.3 };
 // The computer kicking off before a live return: late and behind (kickoffPreface's rule) it tries an onside kick, settled by the sim's roll.
 // key = the kicking side. Returns true when it did (the ball then starts where it was recovered).
 function cpuOnside(key) {
@@ -3793,7 +3793,8 @@ function kickoffPreface(key, tryOnside) {
     const s = 1 + Math.floor(rnd() * 4);
     return { yd: s, lines: [`${who} ${teamVerb(who, 'kicks', 'kick')} off, deep and well placed.`, `${other} ${teamVerb(other, 'is stopped', 'are stopped')} at ${teamIts(other)} own ${s}.`] };
   }
-  const ret = Math.round((14 + rnd() * 22) * Math.max(0.5, 1 - CPU_KICK.retPow * pw)), s = Math.min(70, 5 + ret);   // (a stronger leg hangs it deeper: a shorter return)
+  const long = rnd() < CPU_KICK.longP;   // (a seam all the way: a real long return)
+  const ret = long ? Math.round(CPU_KICK.longMin + rnd() * CPU_KICK.longSpan) : Math.round((14 + rnd() * 22) * Math.max(0.5, 1 - CPU_KICK.retPow * pw)), s = Math.min(long ? CPU_KICK.longMax : 70, 5 + ret);   // (a stronger leg hangs it deeper: a shorter return)
   return { yd: s, lines: [`${who} ${teamVerb(who, 'kicks', 'kick')} off.`, `${other} ${teamVerb(other, 'returns', 'return')} it ${ret} yards to ${teamIts(other)} own ${s}.`] };
 }
 
@@ -3926,7 +3927,7 @@ function mirrorDone() {
   startSim(Math.max(1, Math.min(99, yd)));
 }
 let safetyKick = false;   // the kickoff about to start follows a safety: the kicker lines up KICKOFF.safetyBack yd further back (cleared when it starts)
-function startKickoff(punt = null, user = false) { choreFlush('startKickoff'); sideCheck('startKickoff');
+function startKickoff(punt = null, user = false) { choreFlush('startKickoff'); fadeForNextPlay(); sideCheck('startKickoff');
   if (!user && simSTOn() && !(twoP && twoP.koOnly) && !pcrRetLive()) return simReturn(punt);   // (CAREER: your returner takes it back live)   // (SIM SPECIAL TEAMS: their kick is returned in the sim, no live return)
   RESET_N++;   // (the units are placed: a new line-up)
   const koSafety = safetyKick; safetyKick = false;
@@ -3956,12 +3957,13 @@ function startKickoff(punt = null, user = false) { choreFlush('startKickoff'); s
                   stiffLock: null, stiffBy: null, kv: 0, rushBeat: null, rushFree: false, rushWin: false, reblocked: false,
                   z: 0, holding: false, stiff: null, truck: false, sprint: false, reach: false, coast: null, cel: null, recoverUntil: 0,
                   pickHeldUntil: 0, pickBlocker: null, pickBlockReady: 0, eyes: null, fmTo: null, fgTo: null, catchFx: null };   // (no leftover pose or jog target from the last play)
-  const slots = 10, spread = FW * 0.86, ys = i => MID + (i - (slots - 1) / 2) * spread / (slots - 1);
+  const two = !punt, ret2 = two ? recs[recs.length - 1] : null;   // (a kickoff: nine across the front and two returners deep; the punt keeps ten and one)
+  const slots = two ? 9 : 10, spread = FW * 0.86, ys = i => MID + (i - (slots - 1) / 2) * spread / (slots - 1);
   // your team: ten across the front, the returner deep
   // special teams: the five "linemen" up front are TE-type blockers (not OL): quicker, lighter, no OL ratings
   for (const o of ols) Object.assign(o, { big: false, size: 1, grp: 'TE', at: benchAt('TE', MATCH.you), src: null, name: null, star: false,
                                           ht: null, wt: null, look: null, spdMult: 1, top: KICKOFF.blockSpeed });
-  const front = [...recs, ...ols, qb];
+  const front = two ? [...recs.slice(0, -1), ...ols, qb] : [...recs, ...ols, qb];
   front.forEach((p, i) => { Object.assign(p, clean, { x: punt ? punt.los - 2.5 * YL : KICKOFF.coverX * YL - 10 * YL, y: ys(i), face: 1, kickIdx: i }); });   // (10 yards from the coverage line)   // (the wall's already set where it'll hold: nobody on the return team moves until the catch)
   if (punt) {   // the punt-return set (as startPunt's): eight on the line through the gaps, two jamming the gunners, wide outside the numbers
     const GAPS = [[-4.3, 0.65], [-2.75, 0.65], [-1.65, 0.65], [-0.55, 2.2], [0.55, 2.2], [1.65, 0.65], [2.75, 0.65], [4.3, 0.65]];
@@ -3972,12 +3974,24 @@ function startKickoff(punt = null, user = false) { choreFlush('startKickoff'); s
   }
   Object.assign(rb, clean, { x: punt ? Math.max(-ENDZONE + 2 * YL, punt.land - 3 * YL) : 2 * YL, y: MID, face: 1 });
   // the returner is your kick returner (tagged on the roster): his ratings, name and number on the back's sprite
-  const kr = kickReturner(MATCH.you);
-  if (kr) {
-    Object.assign(rb, { src: kr, grp: kr.group, at: kr.at, name: kr.short, num: kr.num, star: true, ht: kr.ht, wt: kr.wt, look: fieldLook(kr) });
-    rb.spdRel = rm(rb, 'spd', 'speed');
-    { const a = absTop(rb); rb.spdMult = a ? a / RB_RUN : rb.spdRel * (KR_PACE[kr.group] || 1); }   // (the shared speed scale: his SPEED means what it means on offense or defense; KR_PACE only for a lineman / QB back there)
-    rb.cut = Math.min(0.95, 0.6 * rm(rb, 'agi' in kr.at ? 'agi' : 'spd', 'cut'));
+  const kr1 = kickReturner(MATCH.you), kr2 = two ? kickReturner2(MATCH.you, kr1) : null;
+  // the computer's kick goes mainly to the better returner's side: the man the kick is aimed at is `rb` (the one who fields it); your own kick is sorted out as it leaves the tee (koSwapRets)
+  const toSecond = two && kr2 && !user && !pcrRetLive() && Math.random() >= KO_RET.better;
+  const kr = toSecond ? kr2 : kr1;
+  const koDress = (p, k) => {
+    Object.assign(p, { src: k, grp: k.group, at: k.at, name: k.short, num: k.num, star: true, ht: k.ht, wt: k.wt, look: fieldLook(k) });
+    p.spdRel = rm(p, 'spd', 'speed');
+    { const a = absTop(p); p.spdMult = a ? a / RB_RUN : p.spdRel * (KR_PACE[k.group] || 1); }   // (the shared speed scale: his SPEED means what it means on offense or defense; KR_PACE only for a lineman / QB back there)
+    p.cut = Math.min(0.95, 0.6 * rm(p, 'agi' in k.at ? 'agi' : 'spd', 'cut'));
+  };
+  if (kr) koDress(rb, kr);
+  if (two) {   // the other returner: the back's body and speed, on the other side of the middle, the same x
+    const sd = Math.random() < 0.5 ? -1 : 1;
+    rb.y = MID + sd * KO_RET.gap / 2 * YD;
+    Object.assign(ret2, clean, { x: rb.x, y: MID - sd * KO_RET.gap / 2 * YD, face: 1, kickIdx: 4 });
+    for (const f of ['top', 'topBase', 'accel']) if (rb[f] != null) ret2[f] = rb[f];
+    const k2 = toSecond ? kr1 : kr2;
+    if (k2) koDress(ret2, k2);
   }
   // the return unit, by the rules both teams use (ST_RULES): a kickoff = the best blockers who are also fast; a punt = the best rushers through
   // the gaps and two jammers on the gunners
@@ -3985,7 +3999,8 @@ function startKickoff(punt = null, user = false) { choreFlush('startKickoff'); s
     const used = new Set([String(rb.num)]), taken = new Set(kr ? [kr] : []);
     stUnit(front.slice(8), MATCH.you, ST_RULES.jam, used, taken);
     stUnit(front.slice(0, 8), MATCH.you, ST_RULES.rush, used, taken);
-  } else retUnit(front, MATCH.you, kr ? [kr] : [], new Set([String(rb.num)]));
+  } else retUnit(front, MATCH.you, [kr1, kr2].filter(Boolean), new Set([String(rb.num), String(ret2.num)]));
+  if (two) front.push(ret2);   // (after the unit is picked: he stands with the front as a blocker-to-be, but deep and with his own speed)
   // theirs: the kicker on the ball and ten coverage men across the line
   // the coverage team is the back seven plus three linebacker-type gunners (never the D-line); the kicker is the fourth.
   // Best tacklers take the outside lanes (contain), then work in toward the middle
@@ -4042,7 +4057,7 @@ function startKickoff(punt = null, user = false) { choreFlush('startKickoff'); s
   los = KICK_X;
   let koWall = 0;
   if (!punt) { const Wt = KPRO.pt.wallW; let u = Math.random() * (Wt[0] + Wt[-1] + Wt[1]); koWall = (u -= Wt[0]) < 0 ? 0 : (u -= Wt[-1]) < 0 ? -1 : 1; }   // (the kickoff return's called side, the punt return's weights)
-  kickoff = { t: 0, phase: 'ready', forming: !!punt, kicker, cover, front, flight: null, kickerX0: kicker.x, punt, ballX: KICK_X, user, koWall };
+  kickoff = { t: 0, phase: 'ready', forming: !!punt, kicker, cover, front, ret2, flight: null, kickerX0: kicker.x, punt, ballX: KICK_X, user, koWall };
   if (user) kick = { userKo: true, kickoff: !punt, punt: !!punt, phase: 'wait', t: 0, meter: 0, power: 0, pos: 0, dir: 0, need: 0, window: punt ? PUNT.window : 0.35,
                      pow: kickPow(kicker), acc: kickAcc(kicker), aimSlow: Math.max(0.6, Math.min(1.9, 1 + KICKING.slow * rz(kicker, 'kac') * 0.75)),
                      target: punt ? { x: punt.land, y: MID } : { x: 0, y: MID }, tLos: punt ? punt.los : 0 };   // (your kick's reticle: click to move it, KICK / Space to go; the kicker's accuracy = how close it lands to it)
@@ -4084,7 +4099,7 @@ function kickoffBlock(b, dt, top) {
   b.assign = null;
   const live = [...back7, ...dl].filter(d => !d.action && !d.hasBall);
   const onHim = live.some(d => dist(d, b) < 4.5 * YD && d.x >= b.x - YD);   // (engage a man a little earlier)
-  const wallX = runner.x + 4 * YL, wallY = runner.y + ((b.kickIdx ?? 5) - 4.5) * 1.9 * YD + (b.wallSide || 0) * KPRO.pt.wallShift * YD;   // (a called punt-return wall sets toward its side)
+  const wallX = runner.x + 4 * YL, wallY = runner.y + ((b.kickIdx ?? 5) - (puntRetPlay ? 4.5 : 4)) * 1.9 * YD + (b.wallSide || 0) * KPRO.pt.wallShift * YD;   // (a called punt-return wall sets toward its side)
   const set = Math.hypot(b.x - wallX, b.y - wallY) < 1.5 * YD;
   if (onHim || clock - runStart > 2.2) return updateBlocker(b, dt, speed);
   b.engaged = false;
@@ -4170,6 +4185,9 @@ function puntFight(q, b, k, dt) {
   if (K && b.x > K.x - F.keep * YD) b.x = Math.max(bx, K.x - F.keep * YD);   // (never driven into the punter's lap)
   b.engaged = true; if (b.x !== bx) { b.moving = true; b.run = (b.run || 0) + dt * PUNT_STEPS.rate; }
 }
+// the two returners trade who they are (face, number, ratings, speed): the body nearer the landing spot is `rb`, the man everything else follows and you steer
+const KO_ID = ['src', 'grp', 'at', 'name', 'num', 'star', 'ht', 'wt', 'look', 'spdMult', 'spdRel', 'cut'];
+function koSwapRets(a, b) { for (const f of KO_ID) { const t = a[f]; a[f] = b[f]; b[f] = t; } }
 function updateKickoff(dt) {
   const k = kickoff;
   k.t += dt;
@@ -4348,7 +4366,7 @@ function updateKickoff(dt) {
       k.kicker.followV = k.punt ? 0 : Math.max(KICK_ANIM.follow, Math.abs(k.kicker.vx) * 0.8);
       // the kick: deep, with some hang time, to the returner's area
       const out = k.punt ? false : kickoffOutNext != null ? kickoffOutNext : Math.random() < kickoffOutP(kickerFor(MATCH.opp, 'ko'));   // (a write-up that said it sailed out, or didn't, is honored; the kicker booms it out the back of the end zone: nothing to return)
-      let lx = shortPunt ? shortPunt.x : k.punt ? k.punt.land + (Math.random() - 0.5) * 3 * YL : out ? -(ENDZONE / YL + 2 + Math.random() * 10) * YL : (KICKOFF.land[0] + Math.random() * (KICKOFF.land[1] - KICKOFF.land[0])) * YL, ly = shortPunt ? Math.max(Y_MIN + 3 * YD, Math.min(Y_MAX - 3 * YD, shortPunt.y)) : MID + (Math.random() - 0.5) * (k.punt ? 0.5 : 0.35) * FW;
+      let lx = shortPunt ? shortPunt.x : k.punt ? k.punt.land + (Math.random() - 0.5) * 3 * YL : out ? -(ENDZONE / YL + 2 + Math.random() * 10) * YL : (KICKOFF.land[0] + Math.random() * (KICKOFF.land[1] - KICKOFF.land[0])) * YL, ly = shortPunt ? Math.max(Y_MIN + 3 * YD, Math.min(Y_MAX - 3 * YD, shortPunt.y)) : (!k.punt && !shortPunt && !out && !k.user && k.ret2 ? rb.y + (Math.random() - 0.5) * 2 * KO_RET.spread * YD : MID + (Math.random() - 0.5) * (k.punt ? 0.5 : 0.35) * FW);
       if (k.user && kick && kick.userKo) {   // your kick: where it comes down is your power and aim (your old kicks' distances), with the kicker's wobble
         // (a greened click, on the power marker / in the aim window, keeps the kick truer to the reticle: less of the kicker's wobble and of the click's own offset)
         const gP = kick.target && Math.abs(kick.power - (kick.need || 0)) <= KOK.green.pow * (!k.punt && kick.target.x < 0 ? KOK_TB_HARD.pow : 1), gA = kick.target && Math.abs(kick.clickPos || 0) <= (kick.window || 0);
@@ -4379,6 +4397,7 @@ function updateKickoff(dt) {
       { const wT = k.punt ? puntAirT(Math.abs(ball.x - lx) / YL) : KO_AIR.T, kw = wxKickWind(ball.x, ball.y, lx, ly, wT); lx = kw.x; ly = kw.y; }   // (the wind over its hang time: into a blizzard gale it dies, with it it carries; both teams)
       if (!k.punt && FT.koMine) { if (FT.deep) lx = Math.min(lx, -FIELD_TUT.deepX * ENDZONE); else if (ftLeft('ret')) lx = Math.max(lx, FIELD_TUT.shortYd * YL); }   // (field tutorial: a returnable one for the RUN lesson, the deep one for KNEEL)
       const fT = (k.punt ? puntAirT(Math.abs(ball.x - lx) / YL) * (kAb(k.kicker, 'hangTime') ? ABIL_FX.hangTime : 1) * (kAb(k.kicker, 'skyWriter') ? ABIL_FX.skyWriter.hang : 1) : KO_AIR.T) * (k.punt && k.hurry ? KPRO.pt.hurry.hang : 1);   // (Hang Time: a longer flight, so a higher one: the peak follows the time)
+      if (k.ret2 && !k.punt && Math.abs(ly - k.ret2.y) < Math.abs(ly - rb.y)) koSwapRets(rb, k.ret2);   // (it comes down by the other returner: he is the one who fields it)
       k.flight = { t: 0, T: fT, fx: ball.x, fy: ball.y, tx: lx, ty: ly, h: kickPeak(fT) };
       k.phase = 'flight'; kickoffOutNext = null;
       k.kicker.kickSwing = true;     // the leg swings through; he holds the finish while the ball is in the air
@@ -4449,6 +4468,12 @@ function updateKickoff(dt) {
   // the return team's blockers stand still until the returner has the ball (they start from a standstill at the catch)
   for (const q of k.front) {
     if (q.action) continue;
+    if (q === k.ret2 && !k.punt && f.tx > 0 && !k.letGo && p > KO_RET.lead.from) {   // the other returner: the kick is clearly his partner's, he turns upfield to lead block
+      const px = q.x, py = q.y, L = KO_RET.lead;
+      steer(q, f.cx + L.ahead * YL, f.cy + (Math.sign(q.y - f.cy) || 1) * L.side * YD, L.speed * YD, 14 * YD, dt);
+      clampField(q); setVelocity(q, px, py, dt); q.face = 1; q.kv = 0;
+      continue;
+    }
     if (k.punt) {   // a punt: the wall forms in front of the returner (between him and the coverage) while it's in the air
       const px = q.x, py = q.y, gi = k.front.indexOf(q) - 8;
       if (gi >= 0) {   // the two on the gunners stay with them (a step in front), until the catch

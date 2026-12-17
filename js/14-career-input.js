@@ -1758,7 +1758,7 @@ function careerClick(p) {
 function careerStart() {   // the questionnaire's START SEASON: a new franchise
   resetWorld();   // (a new career never inherits the rosters of the franchise that was loaded before)
   WSE.prv = null; WSE.prvWas = null; WSE.prvSt = null;   // (the locker's league preview: SIGN applies it for real below)
-  wsUnapply(); { const lb = career.lg && wsLeagueBody(career.lg); if (lb) wsApply(lb); delete career.lg; }   // (nor its names / colours; a workshop league picked on the sign card comes in here)
+  wsUnapply(); { const id = wsLgEff(career.lg), lb = id && wsLeagueBody(id); if (lb) wsApply(lb); delete career.lg; }   // (nor its names / colours; a workshop league picked on the sign card comes in here)
   careerReset(); leagueReset();   // (nor its bought cap / roster spots, XP bank, coach progress, practice, goals, tips)
   gameDiscard(); resumeRoster = null; simMenu = false; simMode = 'none';
   curSlot = null; PST = {}; LPST = {}; HOF = []; pstStash = null;   // (nor its stats: nothing may be written to the old save's slot before the new one is assigned)
@@ -4135,29 +4135,29 @@ function wsLeagues() {   // (the desk's league list; the stored text is parsed a
   if (raw !== WSE.lgRaw) { WSE.lgRaw = raw; let s = null; try { s = lsJson(raw); } catch (e) {} WSE.lgList = s && Array.isArray(s.leagues) ? s.leagues.filter(l => l && l.id) : []; }
   return WSE.lgList;
 }
-// the sign cards' LEAGUE row (hidden while the desk has no leagues): cycles DEFAULT -> each league -> STOCK, kept in career.lg
+// the sign cards' LEAGUE row (hidden while the desk has no leagues): cycles the default league (or the real one) -> each other league -> STOCK, kept in career.lg
 const WS_LG_ROW = { quick: { x: 470, y: 426, w: 340, h: 50 }, full: { x: 1040, y: 540, w: 220, h: 68 } };
 function wsLgPreview(on) {   // the new-career locker shows the league picked on the sign card (names, colours, logos; rosters untouched until SIGN = careerStart); off = the identity from before
-  const id = on && career.lg || null; if ((WSE.prv || null) === id) return;
+  const id = on && wsLgEff(career.lg) || null; if ((WSE.prv || null) === id) return;
   if (!WSE.prv) WSE.prvWas = WSE.cur;
   let ident = null; WSE.prvSt = null;
   if (id) { const lb = wsLeagueBody(id); if (lb && lb.teams) { ident = {}; WSE.prvSt = {}; for (const k of Object.keys(WS_STOCK.nfl)) { const t = lb.teams[k]; if (!t) continue; ident[k] = wsIdentOf(k, t); WSE.prvSt[k] = DEFAULT_WORLD.stars[t.src] || null; } } }   // (stars: the team it was copied from)
   wsIdentSet(id ? ident : WSE.prvWas || null);
   WSE.prv = id; if (!id) WSE.prvWas = null;
 }
+// a sign card's league pick: unset = the desk's default league (CHANGE TO DEFAULT) or the real one; 'stock' = the real league on purpose
+function wsLgDefault() { const s = wsLoad(), L = s && s.active && wsLeagues().find(l => l.id === s.active); return L ? L.id : null; }
+function wsLgEff(lg) { return lg === 'stock' ? null : lg && wsLeagues().some(l => l.id === lg) ? lg : lg ? null : wsLgDefault(); }
+function wsLgName(lg) { const id = lg === 'stock' ? null : wsLgEff(lg), L = id && wsLeagues().find(l => l.id === id); return L ? String(L.name || 'CUSTOM').toUpperCase().slice(0, 14) : lg === 'stock' ? 'STOCK' : 'DEFAULT'; }
+function wsLgNext(lg) { const d = wsLgDefault(), o = [null, ...wsLeagues().map(l => l.id).filter(id => id !== d), ...(d ? ['stock'] : [])]; return o[(o.indexOf(lg || null) + 1) % o.length]; }
 function wsLgRowDraw(b) {
   if (WSE.prv) wsLgPreview(false);
-  const L = wsLeagues();
-  if (!L.length) return;
-  const cur = L.find(l => l.id === career.lg);
-  if (!cur) delete career.lg;
-  menuBtn(b, `LEAGUE:${b.h > 60 ? '\n' : ' '}${cur ? String(cur.name || 'CUSTOM').toUpperCase().slice(0, 14) : 'DEFAULT'}`, RES.bright, b.h > 60 ? 18 : 20);   // (the full screen's narrow row: two lines)
+  if (!wsLeagues().length) return;
+  menuBtn(b, `LEAGUE:${b.h > 60 ? '\n' : ' '}${wsLgName(career.lg)}`, RES.bright, b.h > 60 ? 18 : 20);   // (the full screen's narrow row: two lines)
 }
 function wsLgRowClick(p, b) {
-  const L = wsLeagues();
-  if (!L.length || !inBtn(p, b)) return false;
-  const i = L.findIndex(l => l.id === career.lg);
-  if (i + 1 < L.length) career.lg = L[i + 1].id; else delete career.lg;
+  if (!wsLeagues().length || !inBtn(p, b)) return false;
+  const n = wsLgNext(career.lg); if (n) career.lg = n; else delete career.lg;
   return true;
 }
 // the stock league as a league object

@@ -2511,11 +2511,13 @@ const bannerShown = () => !!turnoverBanner && animNow() - turnoverBanner.t0 < (t
 const bannerUp = () => !!pendingBanner || halfShown() || bannerShown();   // (a replay waits for every banner)
 const PICK_BANNER_MS = 2400;   // (its whole life: BANNER_MS)
 let pendingBanner = null;
-const pickHeld = () => !!turnoverBanner && (turnoverBanner.text === 'INTERCEPTION!' || turnoverBanner.text === 'TOUCHDOWN!' || turnoverBanner.text === 'SCORED!') && animNow() - turnoverBanner.t0 < PICK_BANNER_MS;
+const pickHeld = () => !!turnoverBanner && annFade === null && (turnoverBanner.text === 'INTERCEPTION!' || turnoverBanner.text === 'TOUCHDOWN!' || turnoverBanner.text === 'SCORED!') && animNow() - turnoverBanner.t0 < PICK_BANNER_MS;
 function clearAnnouncements() { popups = []; if (!pickHeld()) { turnoverBanner = null; annFade = null; } topCallout = null; }
 // clicking on past the end of a play: whatever's still up fades out in ANN_FADE_MS (callouts on players go at once)
 const ANN_FADE_MS = 150;
 let annFade = null;
+// the next play is being set up (reset / startKickoff): a banner or top callout still up fades out in ANN_FADE_MS even if it is a held pick / score banner, and a banner queued behind it for the play just over is dropped
+function fadeForNextPlay() { pendingBanner = null; if ((turnoverBanner || topCallout) && annFade === null) annFade = animNow(); }
 function fadeAnnouncements() { popups = []; if (pickHeld()) return; if (turnoverBanner || topCallout) annFade = animNow(); }
 const POPUP_YOURS = new Set(['PERFECT JUMP', 'PERFECT DIVE', 'PERFECT PICK', 'PICK SIX', 'SCOOP & SCORE', 'PUNT RETURN TD', 'KICK RETURN TD', 'EARLY', 'LATE', 'MISSED STRIP', 'DROPS', 'ENGAGES', 'SWIM MOVE', 'BULL RUSH', 'SPIN MOVE']);   // (already colored for the defender you play)
 // move callouts: a runner who just got one doesn't also get the generic BROKEN TACKLE when a tackler misses

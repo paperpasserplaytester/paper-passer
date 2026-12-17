@@ -5165,7 +5165,7 @@ function tryPancake(b, d, odds) {
   const table = odds || (olBlock || b.pos === 'TE' ? PANCAKE : WR_PANCAKE);   // a tight end blocks like a lineman
   // momentum: a lineman who's moving (a pull, a climb, a fast release) hits harder, so his speed rating matters too
   const mom = 1 + PANCAKE_MOM.k * Math.min(PANCAKE_MOM.cap, Math.hypot(b.vx || 0, b.vy || 0) / OL_RUN) * (b.spdMult || 1);
-  if (!(isRunPlay && xfOn(b, 'bulldozer')) && Math.random() >= abilPanK(b) * (table[d.role] || 0) * PANCAKE_SCALE * (olBlock ? rmo(b, 'str', 'block') / rm(d, 'str', 'block') : rv(b, 'str', d, 'str', 'block')) * (olBlock ? mom : 1) / (kickoffPlay ? KICK_COVER.shed : 1) * (state === 'run' && d.runWin ? (d.runWin === 'pancaked' ? RUN_BLOCK.pan.yes : RUN_BLOCK.pan.no) : 1)) return false;   // (the kickoff team sheds blocks better)
+  if (!(isRunPlay && xfOn(b, 'bulldozer')) && Math.random() >= abilPanK(b) * (table[d.role] || 0) * PANCAKE_SCALE * (olBlock ? rmo(b, 'str', 'block') / rm(d, 'str', 'block') : rv(b, 'str', d, 'str', 'block')) * (olBlock ? mom : 1) / (kickoffPlay ? KICK_COVER.shed / (puntRetPlay ? 1 : KO_RET.pan) : 1) * (state === 'run' && d.runWin ? (d.runWin === 'pancaked' ? RUN_BLOCK.pan.yes : RUN_BLOCK.pan.no) : 1)) return false;   // (the kickoff team sheds blocks better)
   rlPan(b, d, Math.hypot(b.vx || 0, b.vy || 0) >= PANCAKE_LOOK.momV * YD && !b.action);   // (looks only)
   d.tackling = false; d.shed = true; d.engaged = false; d.blockers = null;
   d.flat = { t: clock };   // (looks only: drawn squashed flat for a beat once he's on the turf, see drawPlayer / PAPER_FX)
@@ -5778,7 +5778,7 @@ function pursueMove(d, c, dt) {
     const climb = ols.includes(b) && isRunPlay && !kickoffPlay && back7.includes(d);   // a lineman at the second level can miss his climb
     if ((ols.includes(b) && !climb) || (d.blockers || []).includes(b) || (d.whiffed && d.whiffed.has(b))) continue;
     (d.whiffed = d.whiffed || new Set()).add(b);
-    const whiff = climb ? RBL.climbMiss * 2 * (1 - (b.rbl ?? 0.5)) : WR_WHIFF * (b.pos === 'TE' ? 0.3 : 1) * (kickoffPlay ? KICK_BLOCK.whiff * (puntRetPlay ? PUNT_SHED.whiff : 1) : 1) / rm(b, 'str', 'block') / (0.5 + (b.rbl ?? 0.5));   // (finishing the block: coached receivers whiff less)
+    const whiff = climb ? RBL.climbMiss * 2 * (1 - (b.rbl ?? 0.5)) : WR_WHIFF * (b.pos === 'TE' ? 0.3 : 1) * (kickoffPlay ? KICK_BLOCK.whiff * (puntRetPlay ? PUNT_SHED.whiff : KO_RET.whiff) : 1) / rm(b, 'str', 'block') / (0.5 + (b.rbl ?? 0.5));   // (finishing the block: coached receivers whiff less)
     if (Math.random() < whiff * (xfOn(b, 'convoy') || (abilOn(b, 'screenLead') && typeof SC2 !== 'undefined' && SC2 && SC2.jobs) ? 0 : 1)) {   // (Convoy / Screen Lead: his block in space lands)
       // a receiver who misses doesn't freeze: a beat to recover (a lineman's climb miss keeps its longer stumble), then he goes right back at the same man
       // (the second try can't whiff again) or leaves him and picks the next defender
@@ -5808,7 +5808,7 @@ function pursueMove(d, c, dt) {
       d.blockMove = engagedNow.some(b => ols.includes(b)) ? null : Math.random() < 0.5 ? 'swim' : 'bull';
       if (d.blockMove === 'swim') d.blockUntil = clock + (d.blockUntil - clock) * 0.55;
       // defensive backs are easy to wall off and stay tied up; linebackers shed blocks quicker
-      const holdMult = (d.role === 'LB' ? 0.65 : (d.role === 'CB' || d.role === 'S') ? 1.5 : 1) * (kickoffPlay ? KICK_BLOCK.hold * (puntRetPlay ? PUNT_SHED.hold : 1) : 1)   // (a punt team sheds quicker)
+      const holdMult = (d.role === 'LB' ? 0.65 : (d.role === 'CB' || d.role === 'S') ? 1.5 : 1) * (kickoffPlay ? KICK_BLOCK.hold * (puntRetPlay ? PUNT_SHED.hold : KO_RET.hold) : 1)   // (a punt team sheds quicker)
         // receivers sustain their blocks on runs and screens; everyone does on a pitch to the edge
         * (!kickoffPlay && (isRunPlay || (c.route && c.route.screen)) && !engagedNow.some(b => ols.includes(b)) ? WR_BLOCK.hold * (1 + RBL.stalk * (engagedNow.reduce((t, b) => t + (b.rbl ?? 0.5), 0) / engagedNow.length - 0.5)) : 1)   // (stalk block: mirror him, stay on him)
         * (isRunPlay && rb.runType === 'outside' ? OUTSIDE_RUN.hold : 1)
@@ -5823,7 +5823,7 @@ function pursueMove(d, c, dt) {
     const dx = c.x - d.x, dy = c.y - d.y, dd = Math.hypot(dx, dy) || 1;
     if (kickoffPlay && clock < d.blockUntil) {   // a return block gets harder to hold the longer it's held: the odds he sheds it climb every second
       d.heldT = (d.heldT || 0) + dt;
-      if (Math.random() < KICK_BLOCK.fade * d.heldT * dt) d.blockUntil = clock;
+      if (Math.random() < KICK_BLOCK.fade * (puntRetPlay ? 1 : KO_RET.fade) * d.heldT * dt) d.blockUntil = clock;
     }
     if (clock < d.blockUntil) {
       const give = engagedNow.length > 1 ? 0.3 : d.blockMove === 'bull' ? 2 : 1;   // a bull rush walks the receiver back

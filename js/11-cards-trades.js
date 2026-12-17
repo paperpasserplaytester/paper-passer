@@ -7361,9 +7361,9 @@ function wsdBoxView(now) {
     const all = wsdRepList();
     for (let i = 0; i < all.length && i < 40; i++) { const r = wsdRepRect(i), o = all[i]; ctx.fillStyle = o.c0; ctx.fillRect(r.x, r.y, r.w, r.h); ctx.strokeStyle = o.desk ? '#ffd23f' : '#555'; ctx.lineWidth = o.desk ? 2.5 : 1; ctx.strokeRect(r.x, r.y, r.w, r.h);
       ctx.fillStyle = o.c1; ctx.font = wsdF(11); ctx.textAlign = 'center'; ctx.fillText(o.abbr, r.x + r.w / 2, r.y + r.h / 2 + 1, r.w - 4); }
-    menuBtn(WSD_B.open, `OPEN ${st.abbr} BINDER`, RES.bright, 18);
+    menuBtn(WSD_B.open, `EDIT ${st.abbr} TEAM`, RES.bright, 18);
   }
-  const act = WSS.active === Lg.id; menuBtn(WSD_B.use, act ? 'IN SCRIMMAGE: ON' : 'USE IN SCRIMMAGE', act ? IN_GAME_PAPER.green : RES.bright, 18);
+  const act = WSS.active === Lg.id; menuBtn(WSD_B.use, act ? 'DEFAULT LEAGUE' : 'CHANGE TO DEFAULT', act ? IN_GAME_PAPER.green : RES.bright, 18);
   menuBtn(WSD_B.xSave, 'SAVE', IN_GAME_PAPER.green, 18); menuBtn(WSD_B.xImp, 'IMPORT', IN_GAME_PAPER.yellow, 18); menuBtn(WSD_B.xExp, 'EXPORT', RES.bright, 18);
 }
 function wsdPin(t, x, y, sel, rot) {   // a push pin with a paper flag in the team's colours

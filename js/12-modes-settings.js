@@ -4107,7 +4107,7 @@ const TOUR_STEPS = {
       drag: () => { const a = wsdPinXY(0, 0), x0 = a.x + 30, y0 = a.y, b = wsdPinXY(0, 2); return [x0, y0, b.x + 30, b.y]; } },
     { scr: 'workshop', rect: () => [WSD_B.open], text: 'Tap a pin, then OPEN', more: 'With a pin picked, OPEN edits that team in its binder.' },
     { scr: 'workshop', enter: () => { if (WSD && WSD.L && !WSD.sel) { const dv = wsdDivs(); if (dv[0] && dv[0].keys[0]) WSD.sel = dv[0].keys[0]; } }, rect: () => [{ x: 960, y: 186, w: 292, h: 264 }], text: 'Swap in your own team', more: 'With a pin picked, the list shows every team you can put in that slot. Your own binders come first, with a gold edge. Tap one and it takes the slot.' },
-    { scr: 'workshop', rect: () => [WSD_B.use], text: 'USE IN SCRIMMAGE', more: 'Your scrimmages are played in this league. Starting a new franchise shows a LEAGUE row where you can pick this shoebox.' },
+    { scr: 'workshop', rect: () => [WSD_B.use], text: 'CHANGE TO DEFAULT', more: 'Scrimmages, new franchises and new careers start in this league. Saves you already started keep theirs. Tap again to go back to the real league.' },
   ],
   ach: [{ scr: 'ach', rect: () => [{ x: 130, y: 160, w: 1120, h: 400 }], text: 'Franchise stickers unlock new gear.', more: 'Stickers are earned only in your franchise, and every save shares one sheet. Some count up from bronze to silver to gold. Secret ones stay hidden until you earn them. Earned stickers unlock coach gear and new celebrations.' }],   // (the start screen's ACHIEVEMENTS page)
   carDiff: [   // the new career screen's "How tough?" section (its ? button, CAR_TOUR; no season needed: TOUR_FREE)
