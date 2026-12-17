@@ -599,7 +599,7 @@ const BT = { k: 0.16, w: { ctc: 0.6, awr: 0.4, cov: 0.4 }, read: 0.35, blind: 0.
 const QB_SYNC = { afterYd: 2.5, lookCos: 0.55,   // afterYd = yd past the end of his stem before he reads your reticle; lookCos = he reads it only while running no more than this straight away from the QB (or with his head snapped round)
   cone: [10, 26], near: 5.5, settle: 0.4, bend: [1, 4],   // (near 9 -> 5.5 yd and settle = s the reticle must sit still before he leans: only the man the reticle is on adjusts; settle 0.2 -> 0.4, park 0.45 -> 0.9, holeYd 3 -> 2, bs 0.2-0.8 -> 0.08-0.4: a sit is rare and needs the reticle held still)
   rate: 3, park: 0.9, parkYd: 1.5, bs: [0.08, 0.4], wrong: 0.04, chemK: 1.4, uncovYd: 6,
-                  scrDeep: 12, scrShort: 6, late: { afterYd: 4, minYd: 12, bend: [0.5, 1.5] } };
+                  scrDeep: 12, scrShort: 6, late: { minYd: 12, bend: [0.5, 1.5] } };
 const CPU_EYE = { on: false, x: 0, y: 0 };
 // the computer's offense (`// --- the computer's offense v2` in 06; on false = aiPre / aiTarget / aiPocket / aiWantsRun / aiAudible as before).
 // set = s to the top of a 3 / 5 / 7-step drop (the call's drop), readS = s a read by awareness (low .. high, / CPU QB DECISIONS), clock = s after the last read
@@ -982,9 +982,9 @@ const RECOVERY = {
 };
 // FACILITIES: what Medical / Recovery Center / Player Lounge do per level ABOVE 1 (facLvl: yours only, 0 outside your franchise)
 const FAC_FX = {
-  med:    { out: 0.08, hit: 0.05, again: 0.20, pot: 0.10 },   // games missed, injury chance, share of the playing-hurt extra risk removed, potential lost
-  rec:    { rest: 0.06, reset: 0.05, late: 0.03 },            // sideline wear recovery, condition a game costs, 4th quarter / OT run fade
-  lounge: { base: 3, back: 0.10 },                            // morale resting point (points over MORALE.neutral), drift speed while below it
+  med:    { out: 0.06, hit: 0.04, again: 0.15, pot: 0.08 },   // games missed, injury chance, share of the playing-hurt extra risk removed, potential lost
+  rec:    { rest: 0.05, reset: 0.04, late: 0.02 },            // sideline wear recovery, condition a game costs, 4th quarter / OT run fade
+  lounge: { base: 2, back: 0.08 },                            // morale resting point (points over MORALE.neutral), drift speed while below it
   report: { exact: 3, rows: 4 },                              // injury report: exact return from this many levels above 1 (a range below), rows shown
 };
 // team-wide morale events on top of MORALE.ev (every player on your roster moves by this much)
@@ -1177,6 +1177,7 @@ const SCRAMBLE_BLOCK = { shed: 2, push: 1.6 };
 // set in the pocket the blocks also hold: each second there adds hold x s before a rusher sheds, and his push is x(1 - anchor)
 const POCKET = { range: 0.15, accuracy: 0.75, moving: 0.5, width: 1.2 * YD, depth: 10 * YL, help: 6 * YD, cup: 2.4, hold: 0.4, anchor: 0.3 };
 // a runner shrugging off a hit stick: base odds x his strength edge x his weight (per step), capped; then slowed (slow) and stumbling (stumble s)
+const BREAK_LOOK = { dip: 0.15, dipT: 0.25, nudge: 2 * YD };   // a plain broken tackle (the BROKEN TACKLE icon): the carrier's top speed dips by dip for dipT s, and his heading gets a nudge (yd/s) away from the tackler
 const HIT_BREAK = { base: 0.06, weight: 0.35, max: 0.3, slow: 0.4, stumble: 1.1 };
 const HIT_MISS = 0.2;        // big hits whiff more often...
 const FUMBLE_HIT = 0.0125;
@@ -2352,7 +2353,7 @@ const LB_DROP = { extra: 0.5, vert: 0.5, carry: 20, floor: 3 };
 // seam help: a vertical within width yd of the middle, past depth yd, with nobody within open yd of him is carried by the
 // nearest underneath zone dropper (if he's within reach yd)
 const SEAM = { width: 14, depth: 5, open: 4, reach: 14 };   // (the middle of the field: wider, earlier, quicker to pick up a seam runner)
-const RUN_REACT = { read: 0.8, angle: [0.97, 1.1] };   // (slower run reads, looser pursuit angles: running is easier)
+const RUN_REACT = { read: 0.8, angle: [0.97, 1.1], runOff: 0.6, runOffAwr: 0.3 };   // (slower run reads, looser pursuit angles: running is easier; runOff = x the read window of a defender whose man runs off on a run play, runOffAwr = the share of it his awareness takes off again)
 // Running it again and again: each straight run (capped at max) costs the line block share of its hold time
 // (and makes quick DL wins quick x likelier), cuts the defense's run read by react and its pursuit-angle error
 // by angle, and adds blitz to the blitz chance; each also makes a stuffed run stuff x likelier and a big hole stuff x rarer

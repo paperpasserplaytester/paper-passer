@@ -18,16 +18,29 @@ function ballSpot(w, R, look, top, maxZ = JUMP_REACH, handX = 0, high = false) {
   }
   return best || def;
 }
-// a diving pick's target: the point on the pass's remaining path (low enough: DIVE_PICK.z) nearest the defender, and s until the ball is there
-function pickDiveSpot(d) {
+// the best catch point of a dive for a pass: the EARLIEST point on its remaining path, low enough (maxZ: where his hands reach laid out), that he can get his hands to
+// (his running over the s until the ball is there + the lunge); none he can reach: the one nearest him. Hands sit ox yd off his body. { x, y, z, t = s until the ball is there }
+function pickDiveSpot(d, maxZ = DIVE_PICK.z, lunge = DIVE_LUNGE, ox = 0) {
   let best = null, bd = Infinity;
+  const sp = Math.hypot(d.vx || 0, d.vy || 0);
   for (let i = 0; i <= 24; i++) {
     const p = ball.p + (1 - ball.p) * i / 24, A = passAt(ball, p), z = A.z;
-    if (z > DIVE_PICK.z) continue;
-    const x = A.x, y = A.y, dd = Math.hypot(x - d.x, y - d.y);
-    if (dd < bd - 0.05 * YD) { bd = dd; best = { x, y, z, t: (p - ball.p) * ball.T }; }
+    if (z > maxZ) continue;
+    const x = A.x, y = A.y, t = (p - ball.p) * ball.T, dd = Math.hypot(x - d.x - ox, y - d.y);
+    if (dd - sp * t <= lunge) return { x, y, z, t };
+    if (dd < bd - 0.05 * YD) { bd = dd; best = { x, y, z, t }; }
   }
   return best;
+}
+// a diving grab at a tipped ball: where the loose ball (falling) is low enough to take, at the first moment he can lay out that far
+function looseDiveSpot(p) {
+  const sp = Math.hypot(p.vx || 0, p.vy || 0), g = ballG();
+  for (let t = 0; t <= 0.6; t += 0.05) {
+    const x = ball.x + (ball.vx || 0) * t, y = ball.y + (ball.vy || 0) * t, z = ball.z + (ball.vz || 0) * t - g * t * t / 2;
+    if (z < 0) break;
+    if (z <= LOOSE_HEIGHT * 0.6 && Math.hypot(x - p.x, y - p.y) - sp * t <= DIVE_LUNGE) return { x, y, t };
+  }
+  return { x: ball.x, y: ball.y, t: 0.25 };
 }
 // ONE flight model for a thrown pass. p = the share of its hang time T gone (ball.p). Along the ground it slows a little (drag: b.drag = the share of its
 // starting speed lost by the end, light, more on a long ball); its height runs from the hand (z0) to the aimed height at the spot
@@ -434,11 +447,13 @@ function updateFlight(dt) {
         const at = p => { const A = passAt(ball, p); return { x: A.x, y: A.y, z: A.z }; };
         let pc = 1, bd = Infinity;
         for (let i = 0; i <= 20; i++) { const p = ball.p + (1 - ball.p) * i / 20, s = at(p), g = Math.hypot(s.x - w.x - handX, s.y - w.y); if (g < bd) { bd = g; pc = p; } }
+        const sp = pickDiveSpot(w, STAND_CATCH, lunge + DIVE_ATTEMPT * atK, handX);
         if (at(pc).z <= LOW_DIVE.z * S || d <= LOW_DIVE.near * YD) {   // (low at him, or coming down right by him)
           let pm = pc;
           for (let p = pc; p > ball.p; p -= 0.01) if (at(p).z >= LOW_DIVE.meet * S) { pm = p; break; }
           const m = at(pm); dx = m.x - handX; dy = m.y; lowDive = Math.min(Math.hypot(dx - w.x, dy - w.y), LOW_DIVE.lunge * YD);   // (lands on the ball, not a yard past it)
           diveT = Math.max(0.15, Math.min(remaining, (pm - ball.p) * ball.T));   // (hands there when the ball is)
+        } else if (sp) { dx = sp.x - handX; dy = sp.y; diveT = Math.max(0.15, Math.min(remaining, sp.t));   // (the best catch point on the ball's path he can reach first, hands there as the ball is)
         } else if (d < 1.5 * YD) { const fl = Math.hypot(ball.tx - ball.fx, ball.ty - ball.fy) || 1; dx += (ball.tx - ball.fx) / fl * 1.2 * YD; dy += (ball.ty - ball.fy) / fl * 1.2 * YD; lunge = Math.max(lunge, 1.2 * YD); }
         if (plan === 'diveOne') { w.catchMode = 'diveOne'; w.hand = bestHand(); }   // (past his two-hand dive reach: he stretches it out one-handed)
         // (he lays out toward where the ball comes down, whichever way that is - sideways, back toward the line, across the middle - and covers the whole gap to it:
@@ -614,7 +629,7 @@ function updateLoose(dt = 0) {
       // tipped balls get picked (if he's turned to it): it's heading for the turf, so he usually lays out for it
       if (r < LOOSE_D.pick * rm(p, 'ctc', 'ball') * (facesBall(p) ? 1 : PICK_BLIND) * defTraitK(p, 'pick') && facingPlay(p)) {   // (Takeaway Culture II: more tips become picks)
         const low = ball.z < LOOSE_HEIGHT * 0.6 || ball.vz < 0;
-        if (low && !p.action) startDive(p, ball.x, ball.y, 0.25, Math.min(DIVE_LUNGE, dist(p, ball)));
+        if (low && !p.action) { const sp = looseDiveSpot(p); startDive(p, sp.x, sp.y, 0.25, Math.min(DIVE_LUNGE, Math.hypot(sp.x - p.x, sp.y - p.y)), Math.max(0.12, sp.t)); }
         if (low && p.action === 'dive') { p.loosePick = runPid; return; }   // (the catch waits for his hands: see the top of updateLoose)
         return intercept(p, low);
       }
@@ -1296,7 +1311,7 @@ const DEF = {
   assist: 1.8,          // x how hard your own tackle dive steers toward the ball carrier (aim assist; 1 = same as the computer's)
   idle: 0.6,            // s with no defensive keys before the computer steers your defender (any key hands him straight back; 0 = never)
   ballPath: { cone: 0.2, k: 0.7, look: 24 },   // ball in the air, you steering: keys within acos(cone) of his best catch point bend k of the way onto it (the earliest / highest spot he can get to in time); look = samples along the flight
-  pick: { reach: 1.35, high: 10 * S, timing: 1.3, magnet: 2.5, magnetQ: 0.3, hands: 1.25, twoHand: 0.95,
+  pick: { reach: 1.35, high: 10 * S, timing: 1.3, magnet: 2.5, magnetQ: 0.3, hands: 1.25, twoHand: 0.95, userHands: 0.99,
           pull: 7, pull0: 0.5, pullAcc: 40, grab: 0.7, grabPerf: 1.4, look: 0.6, carry: 0.75 },   // your R leap: x roll distance, + height the roll still allows, x the timing window, yd/s he drifts toward the ball in the air (x timing q, from q >= magnetQ). The leap keeps his launch momentum: a pick is only won when the ball's path passes within grab + carry yd of where his hands are going; then his hands / lean adjust (pull yd/s, from pull0 of it at pullAcc yd/s/s) toward the path, the drift and the adjustment together at most carry yd (x DEFENDER ASSIST), and it is caught only with hands-to-ball <= grab yd and the ball no higher than his hands
 };
 const dkeys = {};
@@ -1551,7 +1566,7 @@ function userPickCheck(dt = 0) {
     const inPath = pickPathIn(d, j);
     if (inPath) ftPickUsed();   // (a ball his leap can't reach doesn't use up the rookie's sure pick)
     const tm = !pcrDbMe(d) ? 0 : j.err <= PICK_TIME.perfect && j.look ? 2 : j.err <= PICK_TIME.good ? 1 : 0, lesson = tm > 0 && pcrTutLive(), k = tm ? PICK_TIME.goodK : 1;
-    if (lesson || (inPath && (tm === 2 || (tut || perfect ? (tut || Math.random() < 0.99) : ((twoHands && Math.random() < DEF.pick.twoHand * k) || Math.random() < pickP * k))))) {   // (a path out of his reach is never a pick: tip or miss)
+    if (lesson || (inPath && (tm === 2 || (tut || perfect ? (tut || Math.random() < 0.99) : ((udCtl(d) && dd <= DEFLECT_RANGE * DEF.pick.hands && Math.random() < DEF.pick.userHands) || (twoHands && Math.random() < DEF.pick.twoHand * k) || Math.random() < pickP * k))))) {   // (a path out of his reach is never a pick: tip or miss)
       // (rolled once: the pick is his, but it is only caught where his hands really are: pickCarry takes them to the ball first)
       j.won = { perf: j.q >= DEF.jump.perfect && dd <= DEFLECT_RANGE * DEF.pick.hands, v: 0 };
       j.sure = tm === 2 || lesson; j.lesson = lesson; j.drop = tm === 2 && !lesson && Math.random() >= PICK_TIME.pickP;
@@ -4097,9 +4112,8 @@ const CAM = { touch: 0.55,   // phone / tablet: camera pan and zoom speed x this
               tdZoom: 0.1, tdHold: 2.5, tdEase: 1.5,   // touchdown: extra zoom-in on the scorer, seconds held before pulling back, slow ease (1/s)
               fgEase: 2.5, maxPan: 40 * YD,
               preEase: 1.5, preTime: 0.9, zoomMax: 0.9,
-  // planned shot (camPlan): the spring goes to a committed point, re-aimed at once on an event (state, carrier, target, ball released / caught, whistle) and
-  // otherwise only by how far the framing point has left a dead zone (dead yd; zDead = share of zoom); the lead reads velocity smoothed over leadT s and ignores
-  plan: { dead: 1.2, zDead: 0.05, leadT: 0.25, leadDead: 1.2 },   // (with CAM.v2 the committed-point dead zone is skipped: v2's blend + dead band replace it; the smoothed lead stays)
+  // the lead (where the shot looks ahead of the carrier) reads his velocity smoothed over leadT s, and holds its point until the lead moves more than leadDead yd
+  plan: { leadT: 0.25, leadDead: 1.2 },
               v2: true,   // the camera rework (CAM2 below): subject + safe zone, out-only passing view, tight runs, timed blends
               debug: false,   // dev overlay (camDebugDraw): safe zone, must-fit box, target vs real centre, wanted vs real zoom. No setting / button
               bowlMax: 2.2,
@@ -4123,9 +4137,8 @@ function camCoast(dt) {
   if (camS.x !== camX || camS.y !== camY || camS.z !== zoom) { camS.vx = camS.vy = camS.vz = 0; camS.x = camX; camS.y = camY; camS.z = zoom; return; }
   const k = Math.exp(-CAM.settle * dt);
   camX += camS.vx * dt; camY += camS.vy * dt; zoom += camS.vz * dt; camS.vx *= k; camS.vy *= k; camS.vz *= k;
-  camS.x = camX; camS.y = camY; camS.z = zoom;
 }
-let camPlan = null, camVX = 0, camVY = 0, camLeadTX = 0, camLeadTY = 0;   // (the committed shot and the smoothed lead: CAM.plan)
+let camVX = 0, camVY = 0, camLeadTX = 0, camLeadTY = 0;   // (the smoothed lead: CAM.plan)
 let camLeadX = 0, camLeadY = 0;   // eased look-ahead on whoever the camera follows (CAM.lead*)   // koPan / koZoom = how quickly the camera follows a kickoff or punt (1/s; the rest is 4 / 3), koSettle = seconds into the return it stays that slow, puntPunter = seconds the punter stays in the shot, puntKeep = ball distance from the punter
 function updateCamera(dt) {
   // the pre-snap zoom eases back to the default once the ball's snapped
@@ -4287,23 +4300,6 @@ function updateCamera(dt) {
   const cx = preFit != null ? preFit : clampTo((x0 + x1) / 2, -ENDZONE - 4 * YD + halfW, FIELD + ENDZONE + 4 * YD - halfW);
   // (before the snap the view is panned down to the middle of the field, so both sidelines show the same amount; the zoom is the same as before)
   const cy = clampTo(tutWide || (state === 'pre' && wide && !(rec && rec.replaying)) ? MID : (y0 + y1) / 2, -CROWD.depth * 0.9 + halfH, FW + CROWD.depth * 0.9 - halfH);
-  // a kickoff: a slow, smooth pan from the kicker, down with the ball, to the returner (and on into the return's first moments)
-  // plan first, then pan: a new event re-aims the shot at once; between events the committed point only moves by what the framing point left the dead zone by
-  let pcx = cx, pcy = cy;
-  if (PL && !CAM.v2) {
-    const ev = [state, rn && rn.num, rn && rn.team, tgt && tgt.num, ball.inAir ? 1 : 0, ball.loose ? 1 : 0, !!scorer, !!celHero, lostBall, !!held, pickCam, kickoffPlay ? 1 : 0, lockPre ? camPre.pid : 0].join('|');
-    if (!camPlan || camS.x !== camX || camS.y !== camY || camS.z !== zoom) camPlan = { ev, x: cx, y: cy, z: wantZ };
-    else if (camPlan.ev !== ev) {   // (an event: the zoom is planned afresh; the pan re-aims only if the new framing point is outside the dead zone: no jump for nothing)
-      const D = PL.dead * YD; camPlan.ev = ev; camPlan.z = wantZ;
-      if (Math.abs(cx - camPlan.x) > D || Math.abs(cy - camPlan.y) > D) { camPlan.x = cx; camPlan.y = cy; }
-    } else {
-      const D = PL.dead * YD, band = (v, c) => Math.abs(v - c) > D ? v - Math.sign(v - c) * D : c;
-      camPlan.x = band(cx, camPlan.x); camPlan.y = band(cy, camPlan.y);
-      const r = wantZ / camPlan.z; if (r > 1 + PL.zDead) camPlan.z = wantZ / (1 + PL.zDead); else if (r < 1 / (1 + PL.zDead)) camPlan.z = wantZ * (1 + PL.zDead);
-    }
-    if (camPlan.z < wantZ && !viewInBowl(camPlan.x, camPlan.y, camPlan.z * userZoom * passPull * (TOUCH ? TOUCH_ZOOM : 1))) camPlan.z = wantZ;   // (never out so far the void past the stands shows)
-    pcx = camPlan.x; pcy = camPlan.y; wantZ = camPlan.z;
-  }
   const slowKO = state === 'kickoff' || (state === 'kick' && kick && kick.kickoff) || (kickoffPlay && state === 'run' && clock - runStart < CAM.koSettle);
   const puntCam = state === 'punt' || (state === 'kick' && kick && kick.punt);
   const tc = TOUCH ? CAM.touch : 1;   // (phones: slower, smoother follow; frame-rate independent)
@@ -4313,29 +4309,11 @@ function updateCamera(dt) {
   // the pan and the zoom ride a critically damped spring (they were a plain ease toward the target: whenever the target switched, at the snap, the throw, the catch,
   // a turnover, the whistle, the camera lurched off at full speed that very frame). The spring keeps its speed, so every switch is eased into as well as out of.
   const wp = CAM.smooth * tc * (slowKO ? CAM.koPan : puntCam ? CAM.puntPan : slowOther || CAM.pan), wz = CAM.smooth * tc * (slowKO ? CAM.koZoom : puntCam ? CAM.puntZoom : slowOther || CAM.zoomEase);
-  if (camJump && !CAM.v2) { camJump = false; camX = pcx; camY = pcy; if (wantZ > 0 && isFinite(wantZ)) zoom = wantZ; camS.x = null; }   // (the try's set-up: straight there)
   if (camS.x !== camX || camS.y !== camY || camS.z !== zoom) camS.vx = camS.vy = camS.vz = 0;   // (a replay / a new game placed the camera itself: from rest)
   const capV = CAM.maxPan * tc;   // (a long trip, e.g. from the extra point out to midfield, pans at a steady speed instead of one lunge)
-  if (CAM.v2) { passPull = 1; return cam2Apply(dt, cx, cy, wantZ, wp, wz, capV, dn ? 'dead' : scorer ? 'td' : state, preFit != null ? { fitShot: true } : null); }   // (preFit: the dead band never leaves the zoom tighter than the fit)   // (v2: these shots keep today's framing, only the smoothing is new)
-  [camX, camS.vx] = camSpring(camX, pcx, camS.vx, wp, dt, capV);
-  [camY, camS.vy] = camSpring(camY, pcy, camS.vy, wp, dt, capV);
-  [zoom, camS.vz] = camSpring(zoom, wantZ, camS.vz, wz, dt, zoom > 0.2 && isFinite(zoom) ? CAM.zoomMax * zoom * tc : Infinity);   // (no cap from an unset / zero zoom: it could never grow)
-  camS.x = camX; camS.y = camY; camS.z = zoom;
-  // passing: pull back (past any wheel zoom-in) so the deepest receiver and the QB stay on screen
-  let pull = 1;
-  if (SETTINGS.camZoom !== false && (state === 'pre' || state === 'drop' || state === 'pocket') && !ro && !kickoffPlay) {   // (also pre-snap, near the end zone)
-    const deep = lockPre ? camPre.deep : catchers().reduce((a, b) => (b.x > a.x ? b : a), qb), q0 = lockPre ? camPre.qb : qb, m = CAM.passMargin;
-    const dx = Math.max(Math.abs(deep.x + m - camX), Math.abs(q0.x - m - camX)), dy = Math.abs(deep.y - camY) + m;
-    pull = Math.min(1, W / 2 / dx / (zoom * userZoom), VH / 2 / dy / (zoom * userZoom));
-  }
-  passPull += (pull - passPull) * Math.min(1, dt * 3);
+  passPull = 1; return cam2Apply(dt, cx, cy, wantZ, wp, wz, capV, dn ? 'dead' : scorer ? 'td' : state, preFit != null ? { fitShot: true } : null);
 }
 let passPull = 1;   // < 1 while passing: the extra pull-back on top of the camera's own zoom
-// is the whole view (all four corners, the same rectangle drawCrowd tests) inside the stadium's rounded bowl at this camera centre / total zoom?
-function viewInBowl(cxp, cyp, zc) {
-  const vc = viewCenterY(), vTop = cyp - (vc - TOP_BAR) / zc - 24, vBot = cyp + (H - FIELD_BOT - vc) / zc + 24, vL = cxp - (W / 2 + PAD) / zc - 48, vR = cxp + (W / 2 + PAD) / zc + 48;
-  return inBowlOut(vL, vTop, 10) && inBowlOut(vR, vTop, 10) && inBowlOut(vL, vBot, 10) && inBowlOut(vR, vBot, 10);   // (the stands' rim: bowlGeo, the same curve drawCrowd draws)
-}
 // the widest TOTAL zoom whose view (viewInBowl's rectangle) stays inside the stands' rim at this centre: closed form, so it moves smoothly with the centre
 function camBowlZ(cxp, cyp, noPad) {   // (noPad: the 16:9 part only, the PAD strips may show past the rim: CAM.preFit)
   const G = bowlGeo(), m = 10, xl = G.X0 - G.D + m, xr = G.X1 + G.D - m, yt = G.Y0 - G.D + m, yb = G.Y1 + G.D - m, r = Math.max(1, G.R - m);
@@ -4518,7 +4496,7 @@ function camFadeDraw() {   // paint only: the old picture fading away over the f
   ctx.save(); ctx.setTransform(1, 0, 0, 1, 0, 0); ctx.globalAlpha = 1 - smooth01(k); ctx.drawImage(REEL_SNAP, 0, 0, canvas.width, canvas.height); ctx.restore();
 }
 function cam2Apply(dt, cx, cy, want, wp, wz, capV, kind, info) {
-  if (camJump) { camJump = false; if (ONL.on && ONL.host) ONL.cjN = (ONL.cjN || 0) + 1; if (isFinite(cx) && isFinite(cy)) { if (dfxLive() && Math.hypot(cx - camX, cy - camY) > CAM2.fadeFar) camFadeStart(); camX = cx; camY = cy; } if (want > 0 && isFinite(want)) zoom = want; camS.x = null; }
+  if (camJump) { camJump = false; if (ONL.on && ONL.host) ONL.cjN = (ONL.cjN || 0) + 1; if (isFinite(cx) && isFinite(cy)) { if (dfxLive()) camFadeStart(); camX = cx; camY = cy; } if (want > 0 && isFinite(want)) zoom = want; camS.x = null; }
   if (!(zoom > 0 && isFinite(zoom))) { zoom = want > 0 && isFinite(want) ? want : 0.5; camS.z = null; }   // (never stuck on a broken zoom)
   if (!isFinite(camX) || !isFinite(camY)) { camX = isFinite(cx) ? cx : 0; camY = isFinite(cy) ? cy : MID; camS.x = null; }
   const C = C2;

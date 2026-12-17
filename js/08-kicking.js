@@ -4695,6 +4695,9 @@ function rectCache(fn) {
   const m = new Map();
   return (...a) => { const r = fn(...a), k = a.join(','), o = m.get(k); if (o && o.x === r.x && o.y === r.y && o.w === r.w && o.h === r.h) return o; m.set(k, r); return r; };
 }
+const RECT_KEEP = { s: new Map(), o: new WeakMap() };
+// one kept rect per key (a string or an object): the same object back while x / y / w / h are unchanged, for rects built inside a draw
+function rectKeep(k, r) { const m = typeof k === 'object' ? RECT_KEEP.o : RECT_KEEP.s, o = m.get(k); if (o && o.x === r.x && o.y === r.y && o.w === r.w && o.h === r.h) return o; m.set(k, r); return r; }
 let hoverPt = null;   // where the mouse is (canvas coords), for button hover animations
 // a button that lifts and brightens while hovered (easing in and out), presses in when clicked, greyed out when off
 // in-game buttons are coloured paper scraps, the same as the menus' (IN_GAME_PAPER = the colours)
@@ -4833,6 +4836,9 @@ function restoreRoster() {
   const R = resumeRoster; resumeRoster = null;
   ROSTER[MATCH.you] = R.roster; R.roster.forEach((s, i) => { s.benchNext = R.bench[i]; });
   recalcTeamStars();
+}
+function franchiseSaves() {   // leaving keeps this franchise: it autosaves into its slot (none when every slot is full, online, a scrimmage or the tutorial)
+  return !!season && !exhibition && !tut && !ONL.on && (curSlot !== null || slotPend);
 }
 function suspendGame(pt) {
   if (!preSnap || exhibition || tut || !season || game.over || (twoP && !twoP.ai)) { suspended = null; return; }
@@ -5373,7 +5379,7 @@ function draw() {
   drawStep(camFadeDraw);   // (the far-shot cross-fade)
   } catch (e) { drawFail(e); } finally { while (ctxDepth > d0) ctx.restore(); }
   if (pt) pt = perfMark('d.overlay', pt);
-  wxDraw();
+  if (!(HT && !HT.pre)) wxDraw();   // (no weather over the halftime show; it comes back for the second half)
   if (pt) pt = perfMark('d.wx', pt);
   dmHold = Math.max(0, dmHold - 1);
   if (CAM.debug) camDebugDraw();   // (dev only: the camera's safe zone / must-fit box / centres / zooms)
@@ -5574,7 +5580,7 @@ function draw() {
     } else if (resetAsk && !tut) {   // confirm: this throws the game away (resetAsk === 'leave': back to the matchup screen)
       pauseSim = false;
       ctx.fillText(resetAsk === 'leave' ? (PCB_RUN ? 'BACK TO THE COMBINE?' : pracLive() || pcrTutLive() ? 'LEAVE PRACTICE?' : 'LEAVE THIS GAME?') : 'RESET THIS GAME?', W / 2, P.resume.y - 40);
-      ctx.font = '14px monospace'; ctx.fillStyle = traceInk(true); if (!PCB_RUN) ctx.fillText('the score and progress of this game are lost', W / 2, P.resume.y - 16); ctx.font = 'bold 20px monospace';
+      ctx.font = '14px monospace'; ctx.fillStyle = traceInk(true); if (!PCB_RUN) ctx.fillText(resetAsk === 'leave' && franchiseSaves() && !(twoP && !twoP.ai) ? 'Your progress is saved' : 'the score and progress of this game are lost', W / 2, P.resume.y - 16); ctx.font = 'bold 20px monospace';
       ctx.save(); menuBtn(P.resume, 'NO, KEEP PLAYING', IN_GAME_PAPER.green, 20); ctx.restore();
       ctx.save(); menuBtn(P.reset, resetAsk === 'leave' ? 'YES, LEAVE' : 'YES, RESET', IN_GAME_PAPER.red, 20); ctx.restore();
     } else if (pauseGoals && goalsEnsure()) {   // this week's goals and how far along each one is

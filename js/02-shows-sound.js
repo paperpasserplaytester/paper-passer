@@ -110,7 +110,7 @@ function tapePylons(T) {
 }
 function tapeLooks(ps) {   // (the frame's looks: one Int32Array of record offsets; a man last painted on another tape has his record copied into this one)
   const S = rec.lkS || (rec.lkS = lookStore()), n = ps.length, o = new Int32Array(n), t = animNow();
-  for (let i = 0; i < n; i++) { const p = ps[i]; p.lkI = i; if (p.lkSt && t - p.lkAt < 100) o[i] = p.lkSt === S ? p.lkO : lookCopy(p, S); }
+  for (let i = 0; i < n; i++) { const p = ps[i], r = lookOf(p); r.i = i; if (r.st && t - r.at < 100) o[i] = r.st === S ? r.o : lookCopy(p, S); }
   return o;
 }
 function captureFrame() {
@@ -322,7 +322,7 @@ function startReplay() {
   perfNote('startReplay');   // (FRAME TIMES spike tag)
   if (rec && !rec.hl && !rec.replaying && rec.hsClip) rec.hsClip.shows = Math.max(rec.hsClip.shows || 0, 1);   // (this play's instant replay = one showing for the halftime reel)
   if (rec.replaying) return;   // (never a second start on a running replay: it would save the tape's teams as the live ones)
-  rec.replaying = true; rec.played = true; rec.stale = { KeyA: !!keys.KeyA, KeyD: !!keys.KeyD };
+  rec.replaying = true; rec.played = true; rec.stale = {}; for (const k of REPLAY_HELD) rec.stale[k] = !!keys[k];   // (keys held over from the game: the replay ignores them until they are pressed again)
   wxTapeOn(rec.kits);
   if (rec.kits) {
     if (!rec.kits.live) rec.kits.live = { you: MATCH.you, opp: MATCH.opp, youKit: MATCH.youKit, oppKit: MATCH.oppKit, home: MATCH.home };
@@ -445,12 +445,13 @@ function stepReplay(dt, scrub = 0) {
     // Smoothness (HLREEL.smooth): nothing the shot aims at may jump. The runner's lead and the hold on a blocker are eased in and out as their own values (they
     // slows down, never changes speed at once), and every zoom influence feeds ONE target the zoom springs toward (in log space: the same feel in or out).
     const M = HLREEL.smooth, gl = r => 1 - Math.exp(-r * dt);   // (gl: an ease that is the same at any frame rate)
-    let near = null, bump = 0;
-    for (const e of apx) { const d = Math.abs(e.t - rec.rt); bump = Math.max(bump, 1 - Math.min(1, d / C.apexWin)); if (d <= C.hold && (!near || d < Math.abs(near.t - rec.rt))) near = e; }
-    const blk = near && near.k === 'block' ? a.players[near.i] : null, run = !a.ball.inAir && a.runner >= 0 ? a.players[a.runner] : null;
-    const fresh = !rec.hsCam, cam = rec.hsCam || (rec.hsCam = { x: bx, y: by, vx: 0, vy: 0, lx: 0, ly: 0, bk: 0, bx, by, z: 0, vz: 0, zk: 0, kt: 9 });
     // (the follow shot: from the snap the camera rides the man the ball ends up with, a little ahead of him and toward his man; after the catch it widens back over follow.out s)
     const clip = hl.list[hl.i], FO = HLREEL.follow, fol = clip && clip.folOn && clip.fol, wf = fol ? (rec.rt <= fol.t1 ? 1 : Math.max(0, 1 - (rec.rt - fol.t1) / FO.out)) : 0;
+    // (while a follow shot rides a man, a block moment only counts when he is the blocker: no pan or zoom punch onto someone else's pancake)
+    let near = null, bump = 0;
+    for (const e of apx) { if (wf > 0 && e.k === 'block' && e.i !== fol.i) continue; const d = Math.abs(e.t - rec.rt); bump = Math.max(bump, 1 - Math.min(1, d / C.apexWin)); if (d <= C.hold && (!near || d < Math.abs(near.t - rec.rt))) near = e; }
+    const blk = near && near.k === 'block' ? a.players[near.i] : null, run = !a.ball.inAir && a.runner >= 0 ? a.players[a.runner] : null;
+    const fresh = !rec.hsCam, cam = rec.hsCam || (rec.hsCam = { x: bx, y: by, vx: 0, vy: 0, lx: 0, ly: 0, bk: 0, bx, by, z: 0, vz: 0, zk: 0, kt: 9 });
     let fx = 0, fy = 0;
     if (wf > 0 && a.players[fol.i]) {
       const m0 = a.players[fol.i], m1 = (!last && b.players[fol.i]) || m0, mx = m0.x + (m1.x - m0.x) * kk, my = m0.y + (m1.y - m0.y) * kk, cs = rec.cast;
@@ -1289,8 +1290,10 @@ function hsLeague() {
   if (sched) {
     const open = sched.filter(g => g.hs == null && g.h !== season.team && g.a !== season.team)
       .map(g => ({ g, w: teamStars(g.h).off + teamStars(g.a).off + teamStars(g.h).def + teamStars(g.a).def })).sort((x, y) => y.w - x.w).slice(0, HALFTIME.leagueMax);
-    for (const { g } of open) {   // (their games aren't played until yours is over: a score "so far" built from the two teams' ratings, naming only a star on the leading roster)
-      const H = teamStars(g.h), A = teamStars(g.a), hp = halfPts(simPoints(H.off, A.def, true) * (0.4 + Math.random() * 0.2)), ap = halfPts(simPoints(A.off, H.def, false) * (0.4 + Math.random() * 0.2));
+    for (const { g } of open) {   // (their games are simmed now with the week's own sim, the half score taken from that final, naming only a star on the leading roster)
+      let pre = SIM_PRE.get(g);   // (this week's real result, rolled now and kept for the week's sim: the half is part of that final)
+      if (!pre) { const f = { h: g.h, a: g.a }; simGameScore(f); pre = { hs: f.hs, as: f.as, hh: Math.min(f.hs, halfPts(f.hs * (0.4 + Math.random() * 0.2))), ah: Math.min(f.as, halfPts(f.as * (0.4 + Math.random() * 0.2))) }; SIM_PRE.set(g, pre); }
+      const hp = pre.hh, ap = pre.ah;
       const lead = hp >= ap ? g.h : g.a, s = star(lead);
       cards.push({ h: g.h, a: g.a, hs: hp, as: ap, tag: 'SO FAR', text: hp === ap ? 'ALL TIED AT THE HALF' : `${hsTn(lead)} LEADS AT THE HALF`, sub: s && hp !== ap ? `${s.name} (${s.tag}) LEADING THE WAY` : '' });
     }

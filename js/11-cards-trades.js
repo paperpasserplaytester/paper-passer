@@ -312,9 +312,8 @@ function drawPlayerCard(team, p, kr) {
   }
   if (own && !exhibition && !dcg && unlDrop()) tabs.push([DROP_BTN, 'DROP', RES.bright]);
   if (own && !exhibition && season && !dcg && unlOn('trade')) tabs.push([TRADE_BTN, 'TRADE', RES.bright]);
-  const tw0 = tabs.length * C.tabW + (tabs.length - 1) * C.tabGap, x0 = C.cx - (BACK_BTN.w + C.tabGap + tw0) / 2;
-  if (tabs.length) BACK_BTN.x = x0;   // (the back arrow is the row's first item: the whole row sits centred under the card; paintFrame puts it home)
-  tabs.forEach(([b, label, bg], i) => { Object.assign(b, { x: x0 + BACK_BTN.w + C.tabGap + i * (C.tabW + C.tabGap), y: C.tabY, w: C.tabW, h: C.tabH }); menuBtn(b, label, bg === SEL || bg === IN_GAME_PAPER.green ? bg : '#ecd8a0', label.includes('\n') ? 17 : 24); });
+  const tw0 = tabs.length * C.tabW + (tabs.length - 1) * C.tabGap, x0 = C.cx - tw0 / 2;   // (the back arrow stays home at BACK_X; the tabs centre under the card on their own)
+  tabs.forEach(([b, label, bg], i) => { Object.assign(b, { x: x0 + i * (C.tabW + C.tabGap), y: C.tabY, w: C.tabW, h: C.tabH }); menuBtn(b, label, bg === SEL || bg === IN_GAME_PAPER.green ? bg : '#ecd8a0', label.includes('\n') ? 17 : 24); });
   HELP_BTNS.bench = unlPromo() || unlOn('drop') ? HELP_BENCH_BTN : null;   // (the BENCH / DROP tips come with those buttons)
   if (HELP_BTNS.bench) drawHelpIcon(HELP_BTNS.bench);
   tipCtx = { team, p, own, bench: own && benchable(p), drop: own && !exhibition };
@@ -1298,7 +1297,7 @@ function drawStaff() {
 }
 // red star picker: any player of yours with an ability that is not yet a star factor
 const redUI = { on: false, page: 0 }, RED_BTN = { x: 930, y: 140, w: 270, h: 46 }, RED_PER = 10;
-const RED_ROW = i => ({ x: 200, y: 130 + i * 42, w: 880, h: 38 }), RED_PREV = { x: 200, y: 560, w: 120, h: 44 }, RED_NEXT = { x: 960, y: 560, w: 120, h: 44 }, RED_CLOSE = { x: 560, y: 560, w: 160, h: 44 };
+const RED_ROW = rectCache(i => ({ x: 200, y: 130 + i * 42, w: 880, h: 38 })), RED_PREV = { x: 200, y: 560, w: 120, h: 44 }, RED_NEXT = { x: 960, y: 560, w: 120, h: 44 }, RED_CLOSE = { x: 560, y: 560, w: 160, h: 44 };
 const redList = () => (ROSTER[MATCH.you] || []).filter(p => p.ability && p.tier && p.tier !== 'X').sort((a, b) => b.stars - a.stars);
 function drawRedPick() {
   const L = redList(), pages = Math.max(1, Math.ceil(L.length / RED_PER));
@@ -3484,8 +3483,8 @@ const ACH_PG = { x0: 136, y0: 172, get cw() { return TOUCH ? 185 : 139; }, get c
   wood: { ph: 92, grain: 11, knots: 5, light: ['#b9834f', '#a8743f', '#c08d58'], dark: ['#4a3222', '#3f2a1c', '#523826'], seam: 'rgba(30,15,5,0.55)', line: 'rgba(60,30,10,0.22)' } };   // (the wooden board behind the stickers, baked once)
 const ACH_TAB_COL = { GAME: '#e94f4f', SEASON: '#3d8fd6', LEGACY: '#8e5bd1', STARS: '#f2a33b', COACH: '#3fae6a', PLAYER: '#1f9e9a', SECRET: '#2c2c54' };
 const ACH_LABELS = [[44, 10, 380, 54, -0.012], [44, 108, 194, 42, 0.01]];   // (x, y, w, h, tilt)
-const achCatBtn = i => ({ x: 640 + i * 186, y: TOUCH ? 8 : 12, w: 176, h: TOUCH ? 60 : 46 });   // (TOUCH: the binder tabs and the row under them are one size)
-const achTabBtn = i => ({ x: 250 + i * (TOUCH ? 172 : 170), y: TOUCH ? 98 : 106, w: TOUCH ? 164 : 160, h: TOUCH ? 60 : 46 });
+const achCatBtn = rectCache(i => ({ x: 640 + i * 186, y: TOUCH ? 8 : 12, w: 176, h: TOUCH ? 60 : 46 }));   // (TOUCH: the binder tabs and the row under them are one size)
+const achTabBtn = rectCache(i => ({ x: 250 + i * (TOUCH ? 172 : 170), y: TOUCH ? 98 : 106, w: TOUCH ? 164 : 160, h: TOUCH ? 60 : 46 }));
 let ACHP = null;   // { cat, tab, sc (scroll), max, sel (tapped id), drag, pt (peel start per id), pq }
 const achTabs = cat => ACH.tabs[cat] || ACH.tabs.fr;   // (the open binder tab's row of tabs)
 function achOpen(back) { const c0 = achCats()[0]; ACHP = { back: back || null, cat: c0, tab: achTabs(c0)[0], sc: 0, max: 0, sel: null, pt: {}, pq: 0, spr: {}, fresh: {}, view: {}, flip: null, bg: null }; results.screen = 'ach'; }
@@ -4332,7 +4331,7 @@ function sugPage(i, L) {
 // Used by the home screen's "what's missing" ? and the new-season news. catPopShow({ title, tabs: [{ label, cats }] | cats, tab, noOpen, done }); a category is
 // { name, lines: [text], cards: [{ p, team, sub } | { empty: 'WR' } | { staff, team }] }. A click on a player card opens his page (unless noOpen).
 const CPOP = { x: 70, y: 80, w: 1140, h: 604, top: 176, cols: 3, cw: 270, ch: 248, gap: 24, row: 272, line: 26, featW: 420, win: '#2f7d3a', lose: 'rgba(255,253,244,0.45)' };   // featW / win / lose:'s featured cards (records, practice battles)
-const cpHideBtn = () => ({ x: CPOP.x + CPOP.w - 250, y: CPOP.y + CPOP.h - 62, w: 220, h: 44 });   // DON'T SHOW AGAIN (o.hide = the SETTINGS key)
+const cpHideBtn = rectCache(() => ({ x: CPOP.x + CPOP.w - 250, y: CPOP.y + CPOP.h - 62, w: 220, h: 44 }));   // DON'T SHOW AGAIN (o.hide = the SETTINGS key)
 // a red rubber stamp, rotated (WIN, OWN RECORD, ...)
 function cpStamp(text, cx, cy, col = '#c81b1b', size = 24, rot = -0.2) {
   ctx.save(); ctx.translate(cx, cy); ctx.rotate(rot); ctx.font = `bold ${size}px monospace`; ctx.textAlign = 'center'; ctx.textBaseline = 'middle';
@@ -4340,11 +4339,11 @@ function cpStamp(text, cx, cy, col = '#c81b1b', size = 24, rot = -0.2) {
   ctx.fillStyle = 'rgba(255,253,244,0.82)'; ctx.fillRect(-w / 2, -h / 2, w, h); ctx.strokeStyle = col; ctx.lineWidth = 3; ctx.strokeRect(-w / 2, -h / 2, w, h); ctx.fillStyle = col; ctx.fillText(text, 0, 2);
   ctx.restore();
 }
-const cpTabBtn = i => ({ x: CPOP.x + 40 + i * 190, y: CPOP.y + 62, w: 176, h: 40 });
-const cpArrow = d => ({ x: d ? CPOP.x + CPOP.w - 120 : CPOP.x + 40, y: CPOP.y + 112, w: 80, h: 44 });
-const cpOK = () => ({ x: CPOP.x + CPOP.w / 2 - 90, y: CPOP.y + CPOP.h - 66, w: 180, h: 52 });
+const cpTabBtn = rectCache(i => ({ x: CPOP.x + 40 + i * 190, y: CPOP.y + 62, w: 176, h: 40 }));
+const cpArrow = rectCache(d => ({ x: d ? CPOP.x + CPOP.w - 120 : CPOP.x + 40, y: CPOP.y + 112, w: 80, h: 44 }));
+const cpOK = rectCache(() => ({ x: CPOP.x + CPOP.w / 2 - 90, y: CPOP.y + CPOP.h - 66, w: 180, h: 52 }));
 const cpView = () => ({ x: CPOP.x + 20, y: CPOP.y + CPOP.top, w: CPOP.w - 40, h: CPOP.h - CPOP.top - 78 });
-const cpScrollBtn = d => ({ x: CPOP.x + CPOP.w - 66, y: d ? CPOP.y + CPOP.h - 140 : CPOP.y + CPOP.top + 4, w: 46, h: 46 });
+const cpScrollBtn = rectCache(d => ({ x: CPOP.x + CPOP.w - 66, y: d ? CPOP.y + CPOP.h - 140 : CPOP.y + CPOP.top + 4, w: 46, h: 46 }));
 function catPopShow(o) { offPopShow({ title: o.title, custom: catPopCtl(o) }); }
 function catPopCtl(o) {
   const S = { tab: o.tab || 0, cat: 0, scroll: 0, t0: performance.now(), view: null };   // (t0 = when this category opened: retirement cards deal in; view = a retired player's page)
@@ -4410,7 +4409,7 @@ function catPopCtl(o) {
           continue;
         }
         if (y + it.h < V.y || y > V.y + V.h) continue;
-        const bb = { x: V.x + it.x, y, w: it.w, h: it.h }, d = it.d;
+        const d = it.d, bb = rectKeep(it, { x: V.x + it.x, y, w: it.w, h: it.h });
         if (d.staff) menuBtn(bb, '', RES.bright, 20, b => drawStaffCard(b, d.staff, d.team));
         else if (d.empty) menuBtn(bb, '', CARD_GRAY, 20, b => {
           ctx.fillStyle = RES.line; ctx.textAlign = 'center'; ctx.textBaseline = 'middle';

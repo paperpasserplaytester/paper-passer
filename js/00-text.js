@@ -1117,6 +1117,40 @@ const DRAFT_SCHOOLS = ['BAYOU STATE', 'GREAT LAKES TECH', 'NORTH PRAIRIE', 'COAS
   'CEDAR FALLS STATE', 'GULF SHORE', 'HIGH PLAINS', 'MILL CREEK', 'CANYON STATE', 'LAKESHORE', 'EAST TIMBER', 'COPPER MOUNTAIN', 'RIVERBEND', 'STONE HARBOR', 'BLUE MESA', 'WEST DELTA', 'GRANITE STATE TECH',
   'MAGNOLIA', 'SILVER LAKE', 'FORT ASH', 'PALMETTO BAY', 'BIG SKY NORTH', 'CAPITAL CITY', 'THREE RIVERS', 'SAGEBRUSH', 'MAPLE GROVE', 'SOUTH RIDGE', 'TIDEWATER', 'ELK RAPIDS', 'SUNCOAST', 'BLACK HILLS TECH', 'WINDWARD'];
 const CHANGELOG = [
+  { v: "v0.100", secs: [
+    ["ONLINE", [
+      "Online games load again (the host no longer sends the replay's look data).",
+    ]],
+    ["TUTORIAL NOTES", [
+      "Sticky notes sit in the backfield behind the play, never over the action or on the defense side, and re-place once the camera settles.",
+      "A note that asks you to do something has no button and folds away when you do it. A note to read has a blue GOT IT. NEXT stays red.",
+      "Notes opened before the snap are gone at the snap, and read-only toasts close at the next snap.",
+      "The live Press R to pick waits for its practice rep. Moves learned in Career are not taught again in a franchise.",
+      "The low-ball camp rep always runs a hitch.",
+      "Tour cards animate on hover and press, the next tip comes 0.15 s after a tap, and the roster tour walks the open card.",
+    ]],
+    ["ON THE FIELD", [
+      "Halftime show: a pancake no longer pulls the camera off a clip that follows a WR or DB, and no weather over the halftime show.",
+      "Post-game highlight replays: the camera no longer pans on its own from a key held over from the game.",
+      "Every camera jump (the try after a touchdown, Career reps, the online guest) now fades.",
+      "R to pick: a ball that reaches your defender's hands is a 99% pick. CPU defenders unchanged.",
+      "Diving catches lay out at the best catch point on the ball's path that they can reach first.",
+      "Receivers run their whole drawn route before they read the reticle.",
+      "Defenders: a man whose receiver is blocking reads run at once. A man whose receiver runs off holds the read about 0.6x as long.",
+      "Broken tackles: the carrier reacts by where the tackler came from, dips a little and gets nudged away.",
+    ]],
+    ["FRANCHISE", [
+      "Leaving a franchise game says Your progress is saved when the franchise autosaves. Scrimmage, two-player, online and full slots keep the warning.",
+      "Franchise home: LEAGUE is now STANDINGS, FACILITIES uses the crane, scouting and All-Pro pages use the back arrow.",
+      "Player screens: the back arrow stays bottom left and the tabs centre on their own.",
+      "Hover animations now work on practice battles, search clear, achievements, the card popup, record-book rows and staff cards.",
+      "Recovery room is closed while the Recovery Center is being built.",
+      "Facilities: costs rise faster, boosts cut about 25%, and buildings slowly wear. REPAIR restores them for a quarter of the next upgrade.",
+      "About 80 common first names and 80 last names added.",
+      "Team grading is stricter.",
+      "Around the League at the half: this week's other games are simmed for real and the half score comes from that final.",
+    ]],
+  ]},
   { v: "v0.99", secs: [
     ["REPLAYS", [
       "A rewinds and D skips ahead. On a phone, swipe right to go forward.",

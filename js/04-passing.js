@@ -2502,7 +2502,7 @@ function speedSetK(p) {
   return mine ? spdK.me : spdK.cpu;
 }
 const effTop = (p, base) => Math.min(spdCapTop(p), effTop0(p, base));   // (the speed cap sits on the final top speed, so no boost goes round it)
-const effTop0 = (p, base) => base * (p.show ? showSpeedK(p) : 1) * speedSetK(p) * (p.spdMult || 1) * (xfAttrK(p, 'spd') ? 1 + XF_BOOST.spdPer * XF_BOOST.amt : 1) * abilSpdK(p) * (0.9 + 0.1 * p.stam) * (1 - p.slow) * (1 - p.fatigue) * (1 - WEAR.speed * (p.wear || 0)) * (p.fresh > 0 ? 1 + WEAR.fresh.top : 1) * (isRunPlay && !tut && (p === rb || ols.includes(p)) ? 1 - runHeat() * RUN_STREAK.spd : 1);   // (run after run tires the back and the line; top speed = his SPEED attribute only: no morale / LIMITED / condition hit)
+const effTop0 = (p, base) => base * (p.show ? showSpeedK(p) : 1) * speedSetK(p) * (p.spdMult || 1) * (xfAttrK(p, 'spd') ? 1 + XF_BOOST.spdPer * XF_BOOST.amt : 1) * abilSpdK(p) * (0.9 + 0.1 * p.stam) * (1 - p.slow) * (clock < (p.breakDipUntil || 0) ? 1 - BREAK_LOOK.dip : 1) * (1 - p.fatigue) * (1 - WEAR.speed * (p.wear || 0)) * (p.fresh > 0 ? 1 + WEAR.fresh.top : 1) * (isRunPlay && !tut && (p === rb || ols.includes(p)) ? 1 - runHeat() * RUN_STREAK.spd : 1);   // (run after run tires the back and the line; top speed = his SPEED attribute only: no morale / LIMITED / condition hit)
 function tire(p, base, dt) {
   p.stam = Math.max(0, p.stam - STAMINA_DRAIN * dt * Math.min(1, Math.hypot(p.vx, p.vy) / base));
   if (!(p.falterUntil && clock < p.falterUntil)) p.slow = Math.max(0, p.slow - BREAK_RECOVER * dt);   // (no recovering while still stumbling: that was a speed boost mid-stumble)

@@ -2,7 +2,7 @@
 // Unscouted = estimates (ranges, bands, hidden trait); a scout reveals the true values. Same error size as the draft (DRAFT.scoutErr).
 const TSCOUT = { perYear: 3 };   // scouting reports you get per offseason
 const scoutUI = { team: null };
-const TS_BACK = { x: 90, y: 612, w: 200, h: 50 }, TS_SCOUT = { x: 540, y: 612, w: 200, h: 50 }, TS_TAKE = { x: 990, y: 612, w: 200, h: 50 };
+const TS_SCOUT = { x: 540, y: 612, w: 200, h: 50 }, TS_TAKE = { x: 990, y: 612, w: 200, h: 50 };
 function tscout() {
   if (!career.tscout || career.tscout.yr !== LEAGUE.year) career.tscout = { yr: LEAGUE.year, left: TSCOUT.perYear, done: {} };
   return career.tscout;
@@ -36,7 +36,7 @@ function drawScout() {
     ctx.fillText(sc ? `TRAIT: ${traitName(c)}` : 'TRAIT: ???', 820, y + 92);
     (sc ? c.lines : ['TENDENCIES: SCOUT TO SEE']).slice(0, 3).forEach((l, j) => ctx.fillText(l, 820, y + 114 + j * 20, 380));
   });
-  menuBtn(TS_BACK, 'BACK', RES.bright, 22);
+  menuBtn(BACK_BTN, '', RES.bright, 22, backArrow);
   menuBtn(TS_SCOUT, sc ? 'SCOUTED' : `SCOUT\n${S.left} LEFT`, !sc && S.left > 0 ? RES.bright : CARD_GRAY, 20, null, !sc && S.left > 0);
   const bonus = offerOf(k), price = ok && !bonus ? offerPrice(k) : 0, rich = LEAGUE.coins >= price;
   ctx.fillStyle = RES.line; ctx.font = 'bold 18px monospace'; ctx.textAlign = 'center';
@@ -49,7 +49,7 @@ const offerOf = k => OFF && OFF.offers ? OFF.offers[k] || 0 : 0;   // credits a 
 const haggled = k => !!(career.haggle && career.haggle.yr === LEAGUE.year && career.haggle[k]);
 function scoutClick(pt) {
   const k = scoutUI.team, S = tscout(), ok = moveOk(k) || !!offerOf(k), bonus = offerOf(k), price = ok && !bonus ? offerPrice(k) : 0;
-  if (inBtn(pt, TS_BACK)) { scoutUI.team = null; return; }
+  if (inBtn(pt, BACK_BTN)) { scoutUI.team = null; return; }
   if (inBtn(pt, TS_SCOUT) && !S.done[k] && S.left > 0) { S.done[k] = true; S.left--; return; }
   if (price && inBtn(pt, TS_NEG) && !haggled(k)) {   // haggle once: a good year and a team that wants you can cut the price; a bad one can raise it
     if (!career.haggle || career.haggle.yr !== LEAGUE.year) career.haggle = { yr: LEAGUE.year };
@@ -925,7 +925,7 @@ function menuBtn(b, label, bg, size = 24, face, on = true) {
   if (b.tid === undefined) b.tid = label;   // (its tear follows the button, not where a scrolled list puts it)
   const now = uiNow(), dt = uiDt(b.at, now);
   b.at = now; if (b === BACK_BTN || b === HOME_BACK) { backDrawn = now; backBtnNow = b; }
-  const still = uiBehind() || (!!offPop && !popBtnDraw) || (settingsPopUp() && !setPopDraw) || ((!!tour || tutPrompt === 'ask' || tutPrompt === 'ft' || tutPrompt === 'coach' || tutPrompt === 'ready' || tutPrompt === 'setup' || tutPrompt === 'same') && !tourBtnDraw);   // (a popup or tutorial tip is up: the buttons behind it hold still)
+  const still = uiBehind() || (!!offPop && !popBtnDraw) || (settingsPopUp() && !setPopDraw) || (((!!tour && !tourLit(b)) || tutPrompt === 'ask' || tutPrompt === 'ft' || tutPrompt === 'coach' || tutPrompt === 'ready' || tutPrompt === 'setup' || tutPrompt === 'same') && !tourBtnDraw);   // (a popup or tutorial tip is up: the buttons behind it hold still)
   const busy = flickBusy(); if (busy) menuMoving = true;   // (a list scrolling under a still mouse: no hover until it settles, then one more paint brings it back)
   const over = on && !still && !busy && hoverPt && inBtn(hoverPt, b);
   b.hov = (b.hov || 0) + ((over ? 1 : 0) - (b.hov || 0)) * Math.min(1, dt * 12);
@@ -1055,7 +1055,7 @@ const BTN_LABEL_MAT = {   // label (newlines read as spaces, ▸ and "(n)" dropp
   'SIM': BM('dice', 'dice'), 'SIM GAME': BM('dice', 'dice'), 'SIM OFFENSE': BM('dice', 'dice'), 'SIM DEFENSE': BM('dice', 'dice'), 'CPU DEFENSE': BM('dice', 'dice'),
   // category tier: the torn scrap + a job stripe (+ an icon where an obvious one exists)
   'SCRIMMAGE': BM('card', 'btnWhistle', 'go'), '1V1': BM('card', null, 'go'), 'CAREER': BM('idcard'), 'TUTORIAL': BM('card', null, 'go'),
-  'HIGHLIGHTS': BM('card', 'btnFilm', 'go'), 'GALLERY': BM('card', 'btnFilm', 'go'), 'PRACTICE': BM('playbook', 'btnCone'), 'FACILITIES': BM('card', 'btnBars'),
+  'HIGHLIGHTS': BM('card', 'btnFilm', 'go'), 'GALLERY': BM('card', 'btnFilm', 'go'), 'PRACTICE': BM('playbook', 'btnCone'), 'FACILITIES': BM('blueprint', 'pdCrane'),
   'FREE AGENTS': BM('classified'), 'HIRING BOARD': BM('flyer'), 'STAFF & HIRING': BM('flyer'), 'RECORDS': BM('card', null, 'go'), 'TROPHY ROOM': BM('card', 'trophy', 'go'),
   'GOALS': BM('checklist'), 'ALL-PRO TEAM': BM('card', null, 'go'), 'DEPTH CHART': BM('magnets'),
   'TEAM UPGRADES': BM('card', null, 'gold'), 'UPGRADE': BM('blueprint'), 'UPGRADE ALL': BM('card', null, 'gold'), 'MAKE OFFER': BM('contract', null, 'gold'),
@@ -3045,7 +3045,7 @@ function drawHome() {
     if (s.opp && isRival(s.opp)) { ctx.fillStyle = '#e01b1b'; uiText('RIVAL', tx, y + 56, tw, 22, 16, 1); }
   }
   ctx.restore();
-  menuBtn(SCHED.btn, 'LEAGUE', RES.bright, 28);   // // (over the list's top: opens the league screen; the list scrolls under it)
+  menuBtn(SCHED.btn, 'STANDINGS', RES.bright, 28);   // // (over the list's top: opens the league screen; the list scrolls under it)
   // the scroll bar
   const B = SCHED.bar, vis = schedVis(), thumbH = Math.max(40, B.h * Math.min(1, vis / N));
   const thumbY = B.y + (B.h - thumbH) * (schedMax() ? SCHED.scroll / schedMax() : 0);
@@ -3159,6 +3159,7 @@ function drawLeaveBox(what) {   // ARE YOU SURE? before leaving the franchise / 
   ctx.fillStyle = RES.line; ctx.font = 'bold 22px monospace'; ctx.textAlign = 'center'; ctx.textBaseline = 'middle';
   ctx.fillText('Going back to the main menu leaves', W / 2, 310);
   if (what === 'career') { ctx.fillText('your career. It is saved, so you', W / 2, 342); ctx.fillText('can pick it up right here later.', W / 2, 374); }   // (a Career autosaves)
+  else if (franchiseSaves()) { ctx.fillText(`this ${what}. Your progress is`, W / 2, 342); ctx.fillText('saved: pick it up here later.', W / 2, 374); }
   else { ctx.fillText(`this ${what}. Unsaved progress will`, W / 2, 342); ctx.fillText('be lost: save the game first!', W / 2, 374); }
   menuBtn(LEAVE_YES, 'LEAVE', RES.bright, 26); menuBtn(LEAVE_NO, 'STAY', RES.bright, 26);
 }
@@ -3652,7 +3653,7 @@ const srchGlass = b => {   // the magnifier doodle (the one helper every search 
   ctx.lineWidth = 7 * s; ctx.beginPath(); ctx.moveTo(cx + 9.5 * s, cy + 9.5 * s); ctx.lineTo(cx + 20 * s, cy + 20 * s); ctx.stroke(); ctx.restore();
 };
 const srchQ = S => S.st[S.k] || '';
-const srchClr = B => ({ x: B.x + B.w - 40, y: B.y + 4, w: 36, h: B.h - 8 });
+const srchClr = B => rectKeep(B, { x: B.x + B.w - 40, y: B.y + 4, w: 36, h: B.h - 8 });
 function srchSet(S, v) { const q = String(v).replace(/[^A-Za-z0-9 '\-.]/g, '').slice(0, S.max || SRCH.max); if (q !== srchQ(S)) { S.st[S.k] = q; if (S.on) S.on(q); } }
 function srchFocus(S, on) { S.st[S.f] = on; KB_T = on ? { get: () => srchQ(S), set: v => srchSet(S, v), done: k => { if (k === 'Escape') srchSet(S, ''); srchFocus(S, false); } } : null; if (KB_TOUCH) { if (!kbIn) kbSetup(); kbSync(); } }
 function srchDraw(S, b = SRCH.btn, B = SRCH.box) {

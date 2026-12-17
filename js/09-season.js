@@ -243,6 +243,7 @@ function simPoints(off, def, home) {
   }
   return pts;
 }
+const SIM_PRE = new WeakMap();   // this week's other games the halftime show already simmed: game -> { hs, as, hh, ah } (final + half scores); seasonWeekStep takes the final, never a second roll
 function simGameScore(g) {
   const H = teamStars(g.h), A = teamStars(g.a);
   // (a game of yours that is simmed: the difficulty helps / hurts the other team just as in a played game)
@@ -291,7 +292,7 @@ function seasonGameDone(blue, red) {
 // one week of the league: the rest of this week's games simmed (box scores, team marks), the weekly awards, on to the next week, the league's moves
 function seasonWeekStep(myG) {
   const awk = season.week; AWD_POOL = [];
-  season.sched[season.week - 1].forEach(x => { if (x.hs == null) { simGameScore(x); try { pstSimGame(x, season.week); recTeamGame(x, season.week); } catch (e) {} } });   // (and every player's box score)
+  season.sched[season.week - 1].forEach(x => { if (x.hs == null) { const pre = SIM_PRE.get(x); if (pre) { x.hs = pre.hs; x.as = pre.as; SIM_PRE.delete(x); } else simGameScore(x); try { pstSimGame(x, season.week); recTeamGame(x, season.week); } catch (e) {} } });   // (and every player's box score)
   try { awardsWeek(awk, myG); } catch (e) {} AWD_POOL = null;
   season.week++;
   leagueWeek(season.team);   // (teams cut and sign free agents as the weeks go by)
@@ -506,12 +507,12 @@ const HOME_TEAM = { x: 800, y: 396, w: 460, h: 212 };          // home: the TEAM
 // home screen schedule: a vertical list down the left (SCHED_BOX); first = y of week 1's entry centre below the box top at scroll 0,
 // gap = px between weeks, scroll = weeks scrolled (bar = scroll bar beside the list)
 const SCHED_BOX = { x: 20, y: 90, w: 290, h: 518 };
-const SCHED = { first: 104, gap: 117.5, band: 48, scroll: 0, at: null, drag: null, bar: { x: 296, y: 142, w: 8, h: 456 } };   // (band = the strip at the box's top the LEAGUE button sits in; the rows scroll under it, 4 shown)
+const SCHED = { first: 116, gap: 117.5, band: 60, scroll: 0, at: null, drag: null, bar: { x: 296, y: 142, w: 8, h: 456 } };   // (band = the strip at the box's top the LEAGUE button sits in; the rows scroll under it, 4 shown)
 const SCHED_HELMET_R = 28;
 // the stops sit on a winding dashed path (x = lx + swing * sin(row * wave)); text sits `text` px right of the stop;
 // X = the mark under a played stop; chest = this week's chest (opens over `ms` once per week); btn = SCHEDULE (league screen) over the box top
 Object.assign(SCHED, { lx: 66, swing: 20, wave: 1.1, text: 48, dash: [9, 7], ink: '#8a5a2b', X: 11, chest: { w: 34, h: 20, ms: 900, y: 26 },
-  btn: { x: 32, y: 94, w: 256, h: 42 },   // (inside the box's top band, above the first row: nearly the map's full width)
+  btn: { x: 32, y: 106, w: 256, h: 42 },   // (inside the box's top band, above the first row: nearly the map's full width)
   // parchment behind the box (schedMap, baked once): colours light / dark, burnt edge width, stains, compass size
   map: { img: null, key: '', inset: 3, edge: 26, stains: 4, rose: 16,
     light: { paper: '#f3e2bb', burn: 'rgba(120,70,20,0.38)', stain: 'rgba(150,100,40,0.10)', crease: 'rgba(110,70,30,0.22)', doodle: 'rgba(110,70,30,0.30)' },
@@ -1183,6 +1184,9 @@ NAME_FIRST.push(...'Archer Beckett Calder Dashiell Everett Fitch Garrett Hollis 
 NAME_LAST.push(...'Aldridge Blackwell Cranston Delacroix Eastwood Fontaine Galloway Hargrove Iverson Jessup Kingsley Lockhart Montague Northcutt Oakley Pemberton Quillen Rutledge Stanton Thornbury Upshaw Vandermeer Wexler Yardley Zeller Armistead Beaumont Chandler Driscoll Eckhart Fitzgerald Granger Halloran Ingersoll Kowalski Lindqvist Marchetti Nakamura Okafor Pellegrino Ramsey Sandoval Teague Ulrich Valdez Winslow Yoshida Zamora Abernathy Brightwell Castellano Dorsey Escobar Fenton Gallagher Hollister Isaacs Jorgensen Kessler Lamberton Maddox Newcombe Ostrander Prescott Radcliffe Sheridan Tolliver Vasquez Wolcott Ximenes Yarborough Zielinski Ballard Cutler Dunning Everhart Falkner Grimaldi Hathaway Itkin Jaworski Kincaid Landry Merriweather Navarro Oyelaran Pickett Rasmussen Salazar Trujillo Underhill Villanueva Wadsworth Yamamoto'.split(' '));
 NAME_FIRST.push(...'Adrian Alden Alec Amari Amir Angelo Antoine Ari Arlo Asher Atticus August Austin Axel Barrett Baylor Benson Blaine Blake Bo Booker Braden Bram Brannon Brooks Bruno Cade Cairo Callum Camden Carlos Carson Carter Case Cason Chance Channing Chase Clay Clinton Cody Cohen Conrad Cooper Cormac Cruz Cullen Curtis Cyrus Dallas Dalton Damian Dane Darnell Darren Davion Dawson Deacon Dean Declan Demetrius Denver Deon Derrick Desmond Dillon Dominic Donovan Drake Duke Duncan Dustin Dwayne Eamon Edgar Edwin Elias Elliot Ellis Emilio Enzo Ephraim Ezekiel Ezra Fabian Fernando Fletcher Ford Forrest Foster Franklin Frazier Gage Gannon Garrison Gentry Gerald Giovanni Graham Grady Graydon Greer Gus Hakeem Hank Harris Harvey Hassan Hector Henrik Holden Houston Hugo Ian Ike Imani Ira Isaac Jace Jackson Jaden Jairo Jamal Jamison Jarvis Javier Jaxon Jaylen Jefferson Jensen Jericho Jett Joaquin Joel Johan Jordan Josiah Julian Julius Kade Kaleb Kamari Kane Karson Keanu Keegan Keith Kelvin Kenji Kenyon Kieran King Kirby Kobe Kody Kofi Lance Lane Langston Lars Lawson Lennox Leo Levi Lincoln Linus Lionel Logan London Lucas Luther Mack Major Malachi Malcolm Marcel Marlon Marquis Marshall Mason Maverick Maxwell Memphis Micah Miles Milo Mitchell Montez Moses Murphy Myles Nathaniel Neil Nelson Niko Noel Obadiah Octavio Odell Omari Oscar Otto Owen Pablo Parker Paxton Pedro Peyton Phoenix Porter Prince Rafael Raheem Ramon Randall Raphael Raymond Reece Reggie Reid Remy Rex Ridge Riley River Rocco Roderick Rohan Roland Rory Roscoe Rowan Royce Rudy Russell Ryder Ryker Salvador Samir Saul Sawyer Scott Sebastian Sergio Seth Shane Shiloh Sidney Simeon Solomon Spencer Stefan Stetson Sullivan Talon Tanner Tate Terrance Theo Thaddeus Tiago Titus Tomas Travis Trenton Tristan Tucker Turner Tyree Tyson Uriel Valentino Van Vernon Vince Walker Wallace Warren Waylon Wells Wes Wiley Willis Wilson Winston Wolfe Woodrow Zachariah Zaire Zion'.split(' '));
 NAME_LAST.push(...'Acosta Adair Addison Alcott Alvarado Ambrose Anders Applewhite Arceneaux Ashford Atwater Avery Babcock Bainbridge Bancroft Barksdale Barlow Bassett Baxter Bellamy Benton Birdsong Blanchard Bledsoe Bolden Bonner Boudreaux Bowden Braddock Bramble Brennan Bridger Broussard Buckner Burnett Byers Cabrera Caldwell Callahan Cantrell Carmichael Carrington Cassidy Cavanaugh Chamberlain Christensen Clanton Claiborne Clemons Colbert Collier Conway Copeland Corbett Cortez Covington Crawford Crenshaw Crowder Culpepper Dalrymple Daugherty Davenport Deveraux Dockery Donahue Dupree Durham Eaves Edmonds Eldridge Ellsworth Emerson Espinoza Estrada Fairbanks Farnsworth Faulk Figueroa Finley Fitzpatrick Flanagan Fontenot Foxworth Fuentes Fulton Gaither Gallardo Garza Gibbons Gilchrist Goodwin Greenwood Grissom Guerrero Guidry Haddix Hagler Hammond Hancock Harkness Hawthorne Haywood Hendricks Herrera Hightower Hinton Holcomb Honeycutt Huddleston Hutchins Ibarra Ingalls Ishikawa Jacoby Jamison Janowski Jeffcoat Joyner Juarez Kavanagh Keating Kellerman Kilpatrick Kirkland Kobayashi Kramer Lachance Langford Larkin Latimer Ledbetter Leighton Lindsey Livingston Lombardi Loomis Lovelace Lundgren MacAllister Macias Mahoney Malone Mansfield Marlowe Marquez Matsuda McAllister McBrayer McClendon McCullough McKinnon Meadows Medina Middleton Milburn Monroe Montoya Moreau Moseley Mulligan Nakagawa Nesbitt Nettles Nightingale Noland Nunez Oakes Obrien Ocampo Ogletree Olmstead Ortega Osborne Overton Pacheco Paddock Paxton Peralta Pettigrew Pinkerton Plummer Pomeroy Poindexter Quintero Rafferty Rainey Rawlings Redmond Renfro Reyes Ridgeway Rios Rockwell Romero Roswell Rourke Sabatino Sanderson Santoro Satterfield Sawyer Schofield Seabrook Sexton Shackleford Shelby Sinclair Slater Solis Spearman Stallworth Stoddard Strickland Sweeney Takahashi Talbot Tanaka Tennyson Thibodeaux Thorne Tidwell Toliver Townsend Treadwell Trevino Tunstall Urbina Valentine Vandenberg Vega Verrett Vickers Villarreal Wainwright Wakefield Walden Wardlow Weatherby Westbrook Wheatley Whitfield Whitlock Wilkerson Winfield Witherspoon Woodard Wyndham Yates Yeager Zaragoza Zavala Ziegler Abrams Adkins Albright Arrington Beckham Bixby Blount Bouchard Brantley Calhoun Chatman Cisneros Delgado Dempsey Drummond Fairchild Garland Hartwell Kimbrough Lattimore Mabry Okonkwo Pruett Quigley Rucker Saldana Tatum Varner Whitlow Zuniga'.split(' '));
+// common names, pushed last so the first 140 stay put (RB_FIRST); skips any already in the lists
+NAME_FIRST.push(...'Mike John Chris David James Matt Ryan Josh Tyler Kevin Justin Brian Jason Eric Steve Mark Paul Andrew Daniel Joe Tom Jake Nick Sam Ben Zach Dan Adam Alex Luke Jack Ethan Noah Mason Logan Jacob Michael William Joseph Robert Anthony Brandon Jordan Cameron Dylan Evan Kyle Cody Derek Trevor Shane Travis Corey Marcus Darius Terrell Devin Isaac Nathan Samuel Henry Charlie Tony Greg Jeff Scott Tim Patrick Sean Jeremy Aaron Austin Connor Carter Jaylen Trey Tre Cole Bryce Wyatt Chase'.split(' ').filter(n => !NAME_FIRST.includes(n)));
+NAME_LAST.push(...'Smith Johnson Williams Brown Jones Miller Davis Thomas Taylor Moore White Martin Thompson Garcia Robinson Lewis Young Allen Wright Green Baker Adams Hill Wilson Anderson Jackson Harris Clark Walker Hall King Scott Nelson Carter Mitchell Roberts Turner Phillips Campbell Parker Evans Edwards Collins Stewart Morris Murphy Cook Rogers Morgan Cooper Peterson Reed Bailey Bell Kelly Howard Ward Cox Richardson Wood Watson Brooks Bennett Gray James Hughes Price Sanders Myers Long Ross Foster Powell Jenkins Perry Russell Sullivan Fisher Henderson Coleman Simmons Patterson Hayes Washington Butler Barnes Fox Hunter'.split(' ').filter(n => !NAME_LAST.includes(n)));
 // a made-up player name not in `used` or the honors list. Only ~179,000 first/last pairs exist, so once the league is crowded
 // (long franchises) it adds Jr. / II / III... instead of re-rolling forever (that froze the offseason)
 function freshName(used) {
@@ -1339,7 +1343,7 @@ function drawAllPro(me) {
       starsRow(x0 + 440, y + 18, p.stars, 8);
     });
   });
-  menuBtn(BACK_BTN, 'BACK', RES.bright, 22);
+  menuBtn(BACK_BTN, '', RES.bright, 22, backArrow);
 }
 function drawAwards() {
   if (!OFF || !season || !season.awards) { results.screen = 'home'; return; }
@@ -3133,6 +3137,7 @@ const SIDE_DEPTH = { off: ['OL', 'WR', 'RB'], def: ['DL', 'CB', 'LB'] };
 // (formulaOn: from a franchise's second season on; only the player-card note and other season rules read it now, the side rating is always the formula)
 function formulaOn() { return !!season && !exhibition && (LEAGUE.year || 1) > 1; }
 function hcStars(t) { if (season && !exhibition && t === season.team && !pcrOn()) return career.hcStars != null ? career.hcStars : 0.5; const h = season && !exhibition && NFL[t] ? cpuHc(t) : null; return h ? h.stars : 3; }   // (other teams' head coaches have their own stars, cpuHc)
+const SIDE_STRICT = 1.175;   // the raw score is divided by this before it becomes stars: a team needs ~17.5% more to earn the same stars (both scales)
 function sideRating(t, off, unrounded) {
   const side = off ? 'off' : 'def', R = ROSTER[t] || [], M = SIDE_MIX;
   const S = LEAGUE.grade === 1 && !(exhibition && exhibition.world) ? SIDE_SCALE_1 : SIDE_SCALE;
@@ -3156,8 +3161,8 @@ function sideRating(t, off, unrounded) {
   const C = co ? co.stars : 3, H = hcStars(t);
   const dg = M.depthAll ? SIDE_SLOTS[side].filter(g => g !== 'K' && g !== 'P') : SIDE_DEPTH[side];   // (depthAll: the best backup at every slot group counts)
   const D = dg.reduce((s, g) => { const b = at(g)[SIDE_W[g].length]; return s + (b ? b.stars : M.noDepth); }, 0) / dg.length;
-  const raw = M.P * (sum / wt) + M.C * C + M.H * 3 + M.D * D + M.hcK * (H - 3)
-            + Math.min(ab, M.abMax) + Math.min(vet, M.vetMax) - Math.min(rook, M.rookMax) - Math.min(inj, M.injMax);
+  const raw = (M.P * (sum / wt) + M.C * C + M.H * 3 + M.D * D + M.hcK * (H - 3)
+            + Math.min(ab, M.abMax) + Math.min(vet, M.vetMax) - Math.min(rook, M.rookMax) - Math.min(inj, M.injMax)) / SIDE_STRICT;
   if (unrounded) return hole ? Math.min(raw, S.base + (M.holeCap - S.mid) / S.per) : raw;
   const s = Math.min(hole ? M.holeCap : 5, S.mid + (raw - S.base) * S.per);
   return Math.max(1, Math.min(5, Math.round(s * 2) / 2));
@@ -3659,7 +3664,7 @@ function offFinishFA() {
   const staff = offStaff(pcrOn() ? '' : me), lines = [];
   try { staff.push(...conSeasonEnd(me)); } catch (e) { console.warn('contracts', e); }   // (your head coach pay + incentives, the owner's patience)
   const retired = OFF.retiredYou.map(r => r.text), star = OFF.retiredLg.filter(r => r.p.stars >= 4).slice(0, 3).map(r => `${r.p.name} (${r.k} ${r.p.tag}) retired`);
-  offTick(); LEAGUE.year++; dynRoll();
+  offTick(); LEAGUE.year++; dynRoll(); facWear();
   newSeason(me);
   recalcTeamStars();   // (year 2+: the side-rating formula takes over)
   results.screen = homeScr(); if (pcrOn()) pcrSeasonStart();   // (a CAREER: the preseason battle)

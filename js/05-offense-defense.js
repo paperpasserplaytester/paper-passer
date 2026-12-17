@@ -748,13 +748,13 @@ function bptConvert(r) {   // a man who pointed and was right: his hot route (sl
   const inside = Math.abs(d.y - MID) < Math.abs(r.y - MID);
   setPath(r, ROUTES[d.role === "CB" ? "go" : inside ? "slant" : "hitch"], s.dir);
 }
-// a receiver only reads your reticle once his stem is done and he is past it by QB_SYNC.afterYd, and only while he can see the QB:
+// a receiver only reads your reticle once he has run his whole drawn route (go / seam / fade: past minYd downfield), and only while he can see the QB:
 // head snapped round (relLook, not from the reticle itself) or running across / back toward the line (not straight away)
 function qsCanSee(r) {
   const L = QB_SYNC.late;
   const P = r.path, k = r.route ? routeKind(r.route) : '';
   if (P.length === 1 || k === 'go' || k === 'seam' || k === 'fade') { if ((r.x - los) / YL < L.minYd) return false; }
-  else { if (r.leg !== P.length - 1) return false; const p1 = P[r.leg - 1]; if (!p1 || Math.hypot(r.x - p1[0], r.y - p1[1]) < L.afterYd * YD) return false; }
+  else if (r.leg < P.length) return false;   // (the whole drawn path, to its last line and arrow, is run first)
   if (r.relLook > clock && !r.qsLook) return true;
   const sp = Math.hypot(r.vx || 0, r.vy || 0); if (sp < YD) return true;
   return (r.vx || 0) / sp < QB_SYNC.lookCos;
@@ -1567,6 +1567,17 @@ const EXCH_QB = {
 // the defense keys an outside run late: until this many s after the snap the back seven stay in their reads (unless the back is within near yd of them), as they
 // did while a pitch sat in the QB's hands for a second. The exchange is early and in stride now; this keeps what the defense is given the same (toss / stretch / pin & pull)
 const RUN_READ = { toss: 1.35, stretch: 1.1, gun: 1.35, pin: 1.2, near: 3 };   // (gun = any other outside run from the shotgun / pistol: the back starts slower there, so the flip is short)
+// a defender whose man is blocking a run (or who has a receiver or back on him) reads run at once: the block gives it away
+function runBlocked(d) {
+  const m = d.man;
+  if (m && (m.rbp || m.teBlock)) return true;
+  return !!(d.blockers && d.blockers.some(b => b && !ols.includes(b) && b !== qb));
+}
+// a defender whose man runs off on a run play (a route, not a block) holds his read shorter: x RUN_REACT.runOff, shorter again with his awareness
+function runOffK(d) {
+  const m = d.man;
+  return m && recs.includes(m) ? RUN_REACT.runOff * (1 - RUN_REACT.runOffAwr * rtSkill(rz(d, 'awr'))) : 1;
+}
 function runReading(d, c) {
   if (!isRunPlay || c !== rb || kickoffPlay || dl.includes(d) || udCtl(d) || tut) return false;
   const k = (rb.scheme === 'pinPull' ? RUN_READ.pin : rb.runType !== 'outside' ? 0 : rb.scheme === 'sweep' && !shotgun ? RUN_READ.toss : shotgun ? RUN_READ.gun : RUN_READ.stretch)
@@ -5848,7 +5859,7 @@ function pursueMove(d, c, dt) {
   }
   d.engaged = false;
   if (reading) return readHold();   // (the block on him didn't hold: back to his read until the ball is in the back's hands)
-  if (d.runRead && !(c === qb && !isRunPlay) && !(dist(d, c) <= LUNGE_RANGE * 1.6 || (FIELD - c.x < 4 * YL && dist(d, c) <= 4 * YD)) && clock - runStart < d.runRead * (isRunPlay ? RUN_REACT.read / Math.max(0.5, diffX('run')) * (1 - runHeat() * RUN_STREAK.react) : 0.25)) {
+  if (d.runRead && !(c === qb && !isRunPlay) && !(isRunPlay && runBlocked(d)) && !(dist(d, c) <= LUNGE_RANGE * 1.6 || (FIELD - c.x < 4 * YL && dist(d, c) <= 4 * YD)) && clock - runStart < d.runRead * (isRunPlay ? RUN_REACT.read / Math.max(0.5, diffX('run')) * (1 - runHeat() * RUN_STREAK.react) * runOffK(d) : 0.25)) {
     if (d.zone) zoneDefend(d, dt);
     return;
   }

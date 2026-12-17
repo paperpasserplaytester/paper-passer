@@ -3533,19 +3533,21 @@ function pcrNoteHits(x, y, w, h) {   // what a note at x, y would sit on: a draw
   if (ftOv(x, y, w, h, TIMEOUT_BTN.x, TIMEOUT_BTN.y, AUDIBLE_BTN.x + AUDIBLE_BTN.w - TIMEOUT_BTN.x, TIMEOUT_BTN.h)) n += 1;
   return n;
 }
+const PCR_NOTE_MOVE = 6;   // yd the camera may drift before a Career note is placed again
 function pcrNotePlace(text, under = 70) {   // a Career note sits in the offense's backfield (behind the line, off the play), kept on screen, off every drawn field sticky note (NOTE_BOX) and off every body in PCR_NOTE_AV; sets PCR_TUT_NB's x / y
   const B = PCR_TUT_NB, sg = noteBoxSig();
-  if (B.key === text && B.kW === W && B.ks === sg) return B.y;   // (placed once, when the note appears: it stays on its spot until the note changes or a sticky note appears, goes or moves, whatever the camera does)
+  if (B.key === text && B.kW === W && B.ks === sg && Math.hypot(camX - B.cx, camY - B.cy) < PCR_NOTE_MOVE * YL) return B.y;   // (placed once, when the note appears: it stays on its spot until the note changes, a sticky note appears, goes or moves, or the camera has moved PCR_NOTE_MOVE yd off where it was placed)
   const k = ftNk(), BT = PCR_TUT_BTN, w = Math.max(ftNoteW(), BT.next.w + 12 + BT.skipW), h = pcrNoteH(text) + under, z = camZ();   // (w: the note or its NEXT + SKIP row, whichever is wider)
   const sx = W / 2 + MIRROR * (los - PCR.tut.noteYd * YL - camX) * z, top = TOP_BAR + 12, bot = H - h - 12, cl = v => Math.max(top, Math.min(bot, v)), cx = v => Math.max(12, Math.min(W - w - 12, v));
-  const XS = PCR_NOTE_XS; XS.length = 0; XS.push(cx(sx - w / 2), 12, W - w - 12);
+  const lx = W / 2 + MIRROR * (los - camX) * z, fx = v => cx(MIRROR < 0 ? Math.max(v, lx + 12) : Math.min(v, lx - 12 - w));   // (fx: the offense's side of the line only; a line off screen leaves that side's edge column)
+  const XS = PCR_NOTE_XS; XS.length = 0; XS.push(fx(sx - w / 2), fx(12), fx(W - w - 12));
   const YS = PCR_NOTE_YS; YS.length = 0; YS.push(cl(viewCenterY() - h / 2));
   for (let i = 0; i < PCR_NOTE_AV.length; i++) { const P = pcrTutScr(PCR_NOTE_AV[i]), m = PCR.tut.notePad + FIELD_TUT.board.ringYd * YD * z; YS.push(cl(P.y + m * 0.6 + 4), cl(P.y - h - m * 0.6 - 4)); }
-  const NP = NOTE_BOX.pad + 4; for (let i = 0; i < NOTE_BOX.L.length; i++) { const b = NOTE_BOX.L[i]; if (b.f < NOTE_BOX.n - 1) continue; XS.push(cx(b.x - w - NP), cx(b.x + b.w + NP)); YS.push(cl(b.y - h - NP), cl(b.y + b.h + NP)); }   // (beside, above and below each drawn note)
+  const NP = NOTE_BOX.pad + 4; for (let i = 0; i < NOTE_BOX.L.length; i++) { const b = NOTE_BOX.L[i]; if (b.f < NOTE_BOX.n - 1) continue; XS.push(fx(b.x - w - NP), fx(b.x + b.w + NP)); YS.push(cl(b.y - h - NP), cl(b.y + b.h + NP)); }   // (beside, above and below each drawn note)
   YS.push(top, bot);
   let bx = XS[0], by = YS[0], bn = 1e9;
   for (let xi = 0; xi < XS.length && bn; xi++) for (let yi = 0; yi < YS.length; yi++) { const n = pcrNoteHits(XS[xi], YS[yi], w, h); if (n < bn) { bn = n; bx = XS[xi]; by = YS[yi]; if (!n) break; } }
-  B.x = bx; B.y = by; B.w = ftNoteW(); B.h = ftNoteH(text); B.key = text; B.kW = W; B.ks = sg;
+  B.x = bx; B.y = by; B.w = ftNoteW(); B.h = ftNoteH(text); B.key = text; B.kW = W; B.ks = sg; B.cx = camX; B.cy = camY;
   return by;
 }
 const pcrNoteH = text => ftNoteH(text) + 24 * ftNoteS();   // (ftNote's height on screen, its pin and shadow included)
@@ -3564,7 +3566,7 @@ function pcrNoteIn(text, x, y, t0) {   // the next note: drops in from just abov
 }
 function pcrNoteBtns(y, skip, tap, lab) {   // NEXT / GOT IT / CONTINUE (a section's note) and SKIP SECTION under a note at y
   const B = PCR_TUT_BTN, x = PCR_TUT_NB.x; B.next.x = x; B.next.y = y; B.skip.w = skip ? PCR_TUT_BTN.skipW : 0; B.skip.x = x + B.next.w + 12; B.skip.y = y; B.n = PCR_HL.n - 1;
-  menuBtn(B.next, lab || 'GOT IT', tap && tap.k === 'next' ? IN_GAME_PAPER.yellow : IN_GAME_PAPER.red, 22);
+  menuBtn(B.next, lab || 'GOT IT', tap && tap.k === 'next' ? IN_GAME_PAPER.yellow : lab === 'NEXT' || lab === 'CONTINUE' ? IN_GAME_PAPER.red : IN_GAME_PAPER.blue, 22);
   if (skip) menuBtn(B.skip, 'SKIP SECTION', tap && tap.k === 'skip' ? IN_GAME_PAPER.yellow : IN_GAME_PAPER.white, 22);
 }
 function pcrTutDraw() {

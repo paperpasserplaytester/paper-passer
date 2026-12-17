@@ -4894,6 +4894,15 @@ function iconicOdds(c, d, kind) {
   const tk = rm(d, 'tck', 'tackle');
   return Math.min(ICONIC.max * Math.max(1, styleX('iconic')), ICONIC.base * edge / tk * styleX('iconic')) * (c.team === 'def' ? DEF_CARRY.iconic : 1);   // (a defender returning a turnover: rarely the big reel)
 }
+// a plain broken tackle gives the carrier a reason: where the tackler came from picks the look (side: hips swivel away, near arm rips through; front: shoulder dip and a
+// half step back off the contact; behind: a lurch forward out of the arm tackle), a short dip in speed, and his heading nudged away from the tackler
+function breakLook(c, d, front, back, dd) {
+  const cs = Math.hypot(c.vx || 0, c.vy || 0), ux = (c.x - d.x) / dd, uy = (c.y - d.y) / dd;
+  const side = cs > 1 && (c.vx * (d.y - c.y) - c.vy * (d.x - c.x)) < 0 ? -1 : 1;
+  c.mvFx = { k: front ? 'btFront' : back ? 'btBack' : 'btSide', t: clock, o: 0, side };
+  c.breakDipUntil = clock + BREAK_LOOK.dipT;
+  c.vx = (c.vx || 0) + ux * BREAK_LOOK.nudge; c.vy = (c.vy || 0) + uy * BREAK_LOOK.nudge;
+}
 // a tackler beaten by a move: his reaction (base or, rarely, iconic). Returns true when iconic (announced here)
 function missReel(c, d, kind, base) {
   if (c && c === runner && !(rec && rec.replaying)) DYN_BT++;   // (adaptive difficulty: a broken tackle this play)
@@ -4907,6 +4916,7 @@ function missReel(c, d, kind, base) {
                     : base || pickOf(REEL_BASE[kind]);
   startReel(d, oo && oo.force.reel || style, c, 1, 0, kind === 'truck' || kind === 'stiff');
   if (kind === 'truck' && c.hasBall) c.mvFx = { k: MOVE_LOOK.force.truck || (/truckStagger/.test(d.act && d.act.style) ? 'truckBounce' : 'truckPancake'), t: clock, o: 0 };   // (move looks: the runner goes through him / both bounce off)
+  if (kind === 'plain' && !ico && c.hasBall && !c.action) breakLook(c, d, front, back, dd);
   if (kind !== 'plain') celebNote('miss', c);   // (a move put a man down: see celebrations)
   annMiss(c, kind, ico, d);   // (the announcers: 1st / 2nd / 3+ broken tackle, iconic; d = the man beaten)
   if (!ico) return false;
@@ -14034,6 +14044,14 @@ Object.assign(MV_LOOKS, {
     [[0.05, 'io', SA_COCK], [0.1, 'snap', { ...SA_LOCK, R: 0.4, sink: 1.2, u: 1.08 }], [0.2, 'io', { u: 1 }]]),
   saTossAside: saL({ ang: 'side', aggro: true, spot: 'pad', shove: { u: 1.35, tw: 0.7, R: 0.12, fh: [4, -16] } }, [[0.06, 'io', SA_COCK], [0.12, 'snap', { ...SA_LOCK, u: 1.05, R: 0.12 }]]),
   saSlam: saL({ ang: 'front', aggro: true, held: 'sink', shove: { u: 1.3, R: 0.4, fh: [9, -2] } }, [[0.05, 'io', { ...SA_COCK, fh: [-2, -14] }], [0.11, 'snap', { ...SA_LOCK, R: 0.28, u: 1.15 }], [0.2, 'io', { u: 1, R: 0.3 }]]),
+  // a plain broken tackle (tail only, set by breakLook): from the side his hips swivel off and the near arm rips up and through the grab; from the front he dips his
+  // shoulder and bounces a half step back off the contact; from behind he lurches forward, arms pumping, out of the arm tackle
+  btSide: { fam: 'truck', secs: 0, tail: 0.45, hold: true, legs: false, keys: [[0, 'snap', { ...ML_RUN, R: 0.22, sink: 0.6, fh: [9, -17] }], [0.12, 'io', { R: 0.12, sink: 0, fh: [2, -4] }], [0.45, 'io', ML_RUN]],
+    fx: (q, t, m) => { q.yaw = 0.5 * m.side * Math.sin(Math.PI * mlU(t, 0, 0.3)); q.ox += 0.8 * m.side * Math.sin(Math.PI * mlU(t, 0, 0.3)); } },
+  btFront: { fam: 'truck', secs: 0, tail: 0.45, hold: true, legs: false, keys: [[0, 'snap', ML_SHIELD], [0.1, 'snap', { k: 0.95, R: -0.06, hd: -0.05, sink: 0.4, fh: [2, -7] }], [0.26, 'io', { k: 1.02, R: 0.3, hd: 0.2, sink: 0.8, fh: [8, -10] }], [0.45, 'io', ML_RUN]],
+    fx: (q, t) => { q.ox -= 1.2 * Math.sin(Math.PI * mlU(t, 0.04, 0.26)); } },
+  btBack: { fam: 'truck', secs: 0, tail: 0.45, hold: true, legs: false, keys: [[0, 'snap', { ...ML_RUN, R: 0.5, sink: 1.2, hd: 0.2 }], [0.3, 'io', { R: 0.3, sink: 0.4 }], [0.45, 'io', ML_RUN]],
+    fx: (q, t) => { mlPump(q, t, 0.02, 1.3); q.ox += 1 * Math.sin(Math.PI * mlU(t, 0, 0.3)); } },
   // ICONIC keep-off (tail only, set by saIconicFx): his palm stays on the downed man's chest a beat as he passes over him
   saKeepOff: { fam: 'stiff', secs: 0, tail: 0.5, hold: true, legs: false, spot: 'low', keys: [[0, 'io', { ...SA_LOCK, R: 0.35, fh: [8, 2], u: 1 }], [0.3, 'io', { u: 1 }], [0.5, 'io', { ...ML_RUN, u: 0 }]] },
 });
@@ -15388,10 +15406,12 @@ function lookColsAdd(p) {   // (a pending name with a value on him becomes a col
     LOOK_LEN += list ? v.length : 1;
   }
 }
+const LOOK_OF = new WeakMap();   // man -> { st: store of his last record, o: its offset, at: when, i: his slot in the frame }; kept off the man so online never walks it
+function lookOf(p) { let r = LOOK_OF.get(p); if (!r) LOOK_OF.set(p, r = { st: null, o: 0, at: 0, i: -1 }); return r; }
 function lookCopy(p, S) {   // his last record (another tape's) appended to store S
-  const F = p.lkSt.a, o = p.lkO, L = F[o - 1]; lookRoom(S, L + 1);
+  const r = lookOf(p), F = r.st.a, o = r.o, L = F[o - 1]; lookRoom(S, L + 1);
   const b = S.n + 1; S.a[b - 1] = L; S.a.set(F.subarray(o, o + L), b); S.n = b + L;
-  p.lkSt = S; p.lkO = b; return b;
+  r.st = S; r.o = b; return b;
 }
 function lookKeep(p) {
   if (LOOK_PEND.length) lookColsAdd(p);
@@ -15405,12 +15425,13 @@ function lookKeep(p) {
     else if (c.t === 'string') { let w = LOOK_WORDS.indexOf(v); if (w < 0) w = LOOK_WORDS.push(v) - 1; a[j++] = w; }
     else a[j++] = c.age ? (v === 0 ? Infinity : now - v) : +v;   // (0 = no moment: kept as is)
   }
-  let o = p.lkSt === S ? p.lkO : 0, same = o > 0 && a[o - 1] === L;
+  const r = lookOf(p);
+  let o = r.st === S ? r.o : 0, same = o > 0 && a[o - 1] === L;
   for (let i = 0; same && i < L; i++) same = Object.is(a[o + i], a[b + i]);
   if (!same) { a[b - 1] = L; o = b; S.n = b + L; }   // (unchanged: the frames share one record)
-  p.lkSt = S; p.lkO = o; p.lkAt = animNow();
+  r.st = S; r.o = o; r.at = animNow();
   const f = rec.frames[rec.frames.length - 1];   // (the first paint after a frame was taped painted that frame: its looks are this paint's)
-  if (f && f.looks && f.lkS === S && f.lkD === LOOK_D - 1 && p.lkI != null && p.lkI < f.looks.length) f.looks[p.lkI] = o;
+  if (f && f.looks && f.lkS === S && f.lkD === LOOK_D - 1 && r.i >= 0 && r.i < f.looks.length) f.looks[r.i] = o;
 }
 function lookLoad(p) {   // (a replay paint starts from the tape only: fresh, then every taped value; a man with no looks on this frame = fresh)
   p.lkL = LOOK_D;

@@ -1952,7 +1952,7 @@ function drawStartBtns() {
   menuBtn(MENU_HL_BTN, savedHighlights.length ? `GALLERY\n${savedHighlights.length} SAVED` : 'GALLERY', IN_GAME_PAPER.yellow, 22);   // (the saved highlights page: // --- gallery)
 }
 function titleStamp(cx, cy) { const k = START_TITLE.h / 160; qsStamp(cx, cy - 12 * k, 'PAPER PASSER', '#c0392b', -0.005, 1, Math.round(60 * k), { distress: 7 }); }   // (centre of the title sheet, inside its own tilt; scaled to the sheet's height)
-const MENU_HL_BTN = { x: W - 270, y: 620, w: 240, h: 70, mat: BM('card', 'btnFilm', 'go') }, BUILD_STAMP = '2026-12-15 LOOKS-2';   // (a pass's arc numbers: zE / drag ride in the ball)   // (rb.qcI / qb.bpI = the pre-snap blitz call)   // (qb.ceX / ceY synced)   // (rush / block move looks: rlk / rlt / rld in snapshots)   // (defensive calls: new coverage names + dsgFake in snapshots)   // (side-view celebrations port)   // (an announcer line carries n = its name variant)   // (announcer lines travel by index, so new line tables need matching builds; the host decides the lobby's teams, step-clock stamps, key presses on both channels, each device's own camera, field presses as world spots)
+const MENU_HL_BTN = { x: W - 270, y: 620, w: 240, h: 70, mat: BM('card', 'btnFilm', 'go') }, BUILD_STAMP = '2026-12-16 LOOKS-3';   // (a pass's arc numbers: zE / drag ride in the ball)   // (rb.qcI / qb.bpI = the pre-snap blitz call)   // (qb.ceX / ceY synced)   // (rush / block move looks: rlk / rlt / rld in snapshots)   // (defensive calls: new coverage names + dsgFake in snapshots)   // (side-view celebrations port)   // (an announcer line carries n = its name variant)   // (announcer lines travel by index, so new line tables need matching builds; the host decides the lobby's teams, step-clock stamps, key presses on both channels, each device's own camera, field presses as world spots)
 let quickMenu = false;   // QUICK PLAY (START_BTNS.ex) drop down: EXHIBITION / 1V1 / ONLINE take the place of FRANCHISE / CAREER / TUTORIAL (same buttons, same size)
 function startClick(p) {
   if (quickMenu) {   // (the drop down takes the click; anywhere else just closes it)
@@ -2709,7 +2709,7 @@ function slim(v, ps, depth = 0) {
   if (t === 'number') return v === v && Math.abs(v) !== Infinity ? (Math.abs(v) >= 10 ? Math.round(v * 10) / 10 : Math.round(v * 100) / 100) : null;
   if (t === 'string' || t === 'boolean') return v;
   if (t === 'function' || t === 'symbol' || depth > 3) return undefined;
-  if (v instanceof Node) return undefined;
+  if (v instanceof Node || ArrayBuffer.isView(v) || v instanceof ArrayBuffer) return undefined;   // (nothing online sends a typed array: walking one element by element made 100 MB casts)
   if (Array.isArray(v)) return v.map(x => { const s = slim(x, ps, depth + 1); return s === undefined ? null : s; });
   if (ps) { const i = ps instanceof Map ? ps.get(v) : ps.indexOf(v); if (i !== undefined && i >= 0) return { __p: i }; }   // (ps: a Map(player -> index) built once a tick, or the plain list)
   const o = {};

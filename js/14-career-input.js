@@ -501,7 +501,7 @@ function ftEaseCount() { const F = LEAGUE && LEAGUE.ft; if (F && F.y0 != null &&
 function ftNewGame() { ftEaseCount(); ftClearAsk(); FT.pips.length = 0; FT.dmId = ''; FT.dN = ''; FT.dK = false; FT.oN = ''; FT.bf = ''; FT_HOME.pid = -1; FT.chk = 0; FT.inPlay = false; FT.play = FT.defP = null; FT.vis = false; FT.step = ''; FT.slowT = -1; const F = LEAGUE && LEAGUE.ft; if (F && !LG_SAND) { F.drive = 0; F.play = 0; F.side = ''; } }   // (newGame: a real new game, A2)
 const ftDefLock = () => !!(LEAGUE && LEAGUE.ft && (LEAGUE.ft.def == null || LEAGUE.ft.def === 'no1') && !career.unlockAll && !ftNoLock());
 const ftNoRisk = (n = 2) => !!(LEAGUE && LEAGUE.ft && LEAGUE.ft.g < n && !career.unlockAll && !exhibition && !tut && !ONL.on);   // (n = the first tutorial game that follows the saved setting: injuries / extreme weather 2, flags / booth review 3; the saved settings are left alone)
-const ftLeft = id => !LEAGUE.ft.done[id];
+const ftLeft = id => { if (LEAGUE.ft.done[id]) return false; const B = basicsGet(); for (const k in PCR_BASICS) if (B[k] && k !== 'tackle' && PCR_BASICS[k].ft[0] === id) return false; return true; };   // (done here, or the same move already learned in Career / another franchise: the shared basics, 17)
 function ftDone(id) { const F = LEAGUE.ft; basicFt(id); if (!F.done[id]) { F.done[id] = 1; FT.ver++; ftSecCheck(id); if (FT.bf === id) ftCheck(id); ftLog('done ' + id + (FT_MUST.includes(id) || FT_DEF.includes(id) ? ' (must; left: ' + (ftMustLeft() || 'none: SIM open') + ')' : '')); } }
 function ftMiss(id) { const F = LEAGUE.ft; if (F.done[id]) return; F.tries[id] = (F.tries[id] || 0) + 1; if (GHOST.replayOnMiss && GHOST_DEMOS[id]) { FT.dmId = id; FT.dmT0 = -1; } ftLog('miss ' + id + ' (' + F.tries[id] + ')'); if (F.tries[id] > FIELD_TUT.tries) { F.done[id] = 2; FT.ver++; ftLog('timed out ' + id + ' (open, not learned: left: ' + (ftMustLeft() || 'none: SIM open') + ')'); } }   // (A3: done 2 = open but not learned, a reminder later)
 const ftLearned = id => !!(LEAGUE && LEAGUE.ft && LEAGUE.ft.done[id] === 1);
@@ -576,7 +576,7 @@ function ftNearRec(d) { let best = null, bd = Infinity; for (let i = 0; i < recs
 function ftShow(step, live, ap, kL, kT, lab, note) {
   { const c = step.indexOf(':'), f = c < 0 ? step : step.slice(0, c); if (ftY2(f)) { ftY2Note(f); FT.mute = true; return; } }   // (A6: year 2 = the first chance shows the one-line note instead of the lesson)
   if (FT.step !== step && live && ftOn() && ftWhistle()) return;   // (A3: never open a live lesson whose window is already shut)
-  if (FT.step !== step) { const p = step.split(':'), g = p[p[0] === 'camp' ? 1 : 0]; FT.gid = g.startsWith('r_') ? g.slice(2) : g; FT.step = step; FT.t = 0; FT.openT = uiNow(); if (live && FIELD_TUT.slowS > 0) FT.slowT = 0; ftLog('open ' + step); const c = step.indexOf(':'), f = c < 0 ? step : step.slice(0, c); ftDefNote(f); if (f !== FT.sf) { FT.sf = f; FT.ver++; ghostFtOpen(f); } }
+  if (FT.step !== step) { const p = step.split(':'), g = p[p[0] === 'camp' ? 1 : 0]; FT.gid = g.startsWith('r_') ? g.slice(2) : g; FT.step = step; FT.pre = state === 'pre'; FT.t = 0; FT.openT = uiNow(); if (live && FIELD_TUT.slowS > 0) FT.slowT = 0; ftLog('open ' + step); const c = step.indexOf(':'), f = c < 0 ? step : step.slice(0, c); ftDefNote(f); if (f !== FT.sf) { FT.sf = f; FT.ver++; ghostFtOpen(f); } }
   FT.vis = true; FT.reh = false; FT.rk = false; FT.kOk = false; FT.live = live; FT.ap = ap; FT.note = note || ''; FT.dy = -60; FT.kL = kL; FT.kT = kT; FT.lab = lab; FT.keys = null; FT.dir = null; FT.tdx = 0; FT.ch = ''; FT.tap = ''; FT.sx = null; FT.sTop = null;   // (FT.sx: a button / meter spot, only once this lesson sets one)
 }
 const ftAnyKey = k => !!(k.KeyW || k.KeyA || k.KeyS || k.KeyD || k.ArrowUp || k.ArrowDown || k.ArrowLeft || k.ArrowRight);
@@ -714,8 +714,8 @@ function ftTick(dt) {   // (top of update: every game step)
   if (sp && FT.vis && ftSecOpen()) return;
   if (FT.chk > 0) FT.chk--;
   if (sp && FT.vis) { ftBoard(FT.sf); ftNoteTake(); FT.slowOn = !!(FT.live && ftSlowOk() && !FT.kOk && FT.chkF !== FT.sf); }   // (A1: a live lesson slows until its key is pressed or it is done / missed / closed; the note may stay; reminders never slow)
-  if (!sp && FIELD_TUT.latch && FT.step && FT.vis && !ftWhistle() && !FT_KMETER.test(FT.step) && FT.chkF !== FT.sf && !(state !== 'pre' && (FT_SNAP_GO.includes(FT.sf) || ftRemStep()))) { ftBoard(FT.sf); return; }   // (an open note stays up, same spot, until the whistle, even once its moment has passed; pre-snap notes and reminders close at the snap)
-  if (!sp) { if (FT.step) { ftLog('close ' + FT.step); if (FT_ONCE.includes(FT.sf)) { ftDone(FT.sf); if (FT.dN === FT.note && !FT.dK) { ftToast(FT.note); FT.oN = ''; } } } FT.step = ''; FT.vis = false; if (FT.sf) { FT.sf = ''; FT.ver++; } }
+  if (!sp && FIELD_TUT.latch && FT.step && FT.vis && !ftWhistle() && !FT_KMETER.test(FT.step) && FT.chkF !== FT.sf && !(state !== 'pre' && (FT.pre || FT_SNAP_GO.includes(FT.sf) || ftRemStep()))) { ftBoard(FT.sf); return; }   // (an open note stays up, same spot, until the whistle, even once its moment has passed; pre-snap notes and reminders close at the snap)
+  if (!sp) { if (FT.step) { ftLog('close ' + FT.step); if (FT_ONCE.includes(FT.sf)) { ftDone(FT.sf); if (FT.dN === FT.note && !FT.dK) { if (state === 'pre') { ftToast(FT.note); FT.oN = ''; } } } if (state !== 'pre' && FT.pre && FT.dN === FT.note && !FT.dK && !(FT.oN === FT.dN && ftSince(FT.oT) >= 0)) { FT.oN = FT.dN; FT.oX = FT.dX; FT.oY = FT.dY; FT.oT = uiNow(); FT.oF = ''; } } FT.step = ''; FT.vis = false; if (FT.sf) { FT.sf = ''; FT.ver++; } }   // (a note opened before the snap folds away at it)
 }
 const FT_KMETER = /^(kick|ko|punt):/;   // (a kick meter's own note goes with its screen, never latched into the kick)
 const FT_SNAP_GO = ['hot', 'aud', 'to', 'tired', 'fourth'];
@@ -724,7 +724,7 @@ const FT_KPRE = ['enter', 'power', 'aim', 'ready', 'target', 'wait', 'gone', 'fl
 const ftKickLive = () => { const k = state === 'kickoff' ? kickoff : kick; return !!(FT.koMine || kickoffPlay || (k && k.phase && !FT_KPRE.includes(k.phase))); };   // (a kick return / coverage / block try in progress)
 const ftWhistle = () => state === 'done' || state === 'sim' || ((state === 'kickoff' || state === 'kick' || state === 'punt') && !ftKickLive());   // (the play is over / a kick's meter screen: a latched note goes; a live return or coverage keeps it)
 const ftSince = t => (uiNow() - t) / 1000;   // s since a uiNow() stamp (uiNow is ms, every FIELD_TUT time is s)
-function ftToast(text, end, keys) { FT.dN = text; FT.dT = null; FT.dK = true; FT.dE = end || null; FT.dR = false; FT.dSn = FT.sn; ftNoteKeys(keys, keys === FT_KD ? -MIRROR : MIRROR); }   // a toast = a note in the on-screen slot (FT.dN) that is not a lesson
+function ftToast(text, end, keys) { FT.dN = text; FT.dT = null; FT.dK = true; FT.dE = end || null; FT.dR = false; FT.dP = false; FT.dSn = FT.sn; ftNoteKeys(keys, keys === FT_KD ? -MIRROR : MIRROR); }   // a toast = a note in the on-screen slot (FT.dN) that is not a lesson
 function ftNoteKeys(keys, dx) { FT.dC = keys || null; FT.dD = dx; }   // (the steering keys the note on screen keeps under it: dC, dD = the stick's way)
 function ftKeysUnder() {   // (ftDraw) a note with no lesson control of its own up (a one-line note, a finished lesson still being read): its steering keys / stick under it, animated
   if (!FT.dC || FT.dT == null || (FT.oN === FT.dN && ftSince(FT.oT) >= 0 && ftSince(FT.oT) < GHOST.foldS)) return;
@@ -737,16 +737,17 @@ function ftKeysUnder() {   // (ftDraw) a note with no lesson control of its own 
   FT.keys = k0; FT.ch = c0; FT.sf = s0; FT.live = l0; FT.chk = h0; FT.reh = b0;
 }
 const ftNoteUp = () => !!FT.dN && FT.pT > 0 && ftSince(FT.pT) < 0.5;   // (a note was painted just now: whatever comes next goes where it is)
-function ftToastPlace() {   // (ftDraw, a toast's first paint: against the camera it is seen with) the play's home spot, else the clearest one nearest the top middle
-  const k = ftNk(), w = COACH_NOTE.w * k, h = (40 + noteLines(FT.dN).length * COACH_NOTE.lh) * k + FT_BTN.h + FT_BTN_GAP, H0 = FT_HOME, at = H0.pid === runPid;
-  if (at || ftNoteUp()) { if (at) { FT.dX = H0.x; FT.dY = H0.y; } return; }   // (a note never moves across the screen)
-  if (!qb) { FT.dX = W / 2 - w / 2; FT.dY = TOP_BAR + 70; return; }
-  ftSpot(w, h, W / 2, TOP_BAR + 70 + h / 2, false); FT.dX = FT_SP.x; FT.dY = FT_SP.y;
+function ftToastPlace() {   // (ftDraw, a toast's first paint) the backfield behind the play, once the pre-snap camera is at rest; false = wait a paint
+  const k = ftNk(), w = COACH_NOTE.w * k, h = (40 + noteLines(FT.dN).length * COACH_NOTE.lh) * k + FT_BTN.h + FT_BTN_GAP;
+  if (ftNoteUp()) return true;   // (a note never moves across the screen)
+  if (!qb) { FT.dX = W / 2 - w / 2; FT.dY = TOP_BAR + 70; return true; }
+  if (state === 'pre' && FT_HOME.still < FIELD_TUT.board.stillSteps) return false;
+  const bp = ftBack(); ftSpot(w, h, bp.x, bp.y, false); FT.dX = FT_SP.x; FT.dY = FT_SP.y; return true;
 }
 const ftAnyInput = () => FT.kpT > FT.dT || FT.pdT > FT.dT;   // (a toast's end: any key or press since it was first painted)
 const ftKickRushOver = () => state !== 'kick' || !kick || !kick.kp || kick.kp.hit || !(kick.phase === 'snap' || (kick.phase === 'flight' && kick.flight.t <= KPRO.qte.after));   // (the block note ends with the kick's rush: it left, was blocked, or the play ended)
 function ftToastOff() { if (FT.dK) { FT.dN = ''; FT.dK = false; } }
-function ftNoteKeep() { const a = ftSince(FT.dT); if (!FT.dK) return a < FIELD_TUT.minShow; return !FT.dE || (!FT.dE() && a < FIELD_TUT.toastMax && (a < FIELD_TUT.toastS || FT.sn === FT.dSn)); }   // (a toast: up until its button is pressed, or until its own end; a lesson's note: minShow s)
+function ftNoteKeep() { const a = ftSince(FT.dT); if (!FT.dK) return a < FIELD_TUT.minShow && !(FT.dP && FT.sn !== FT.dSn); return !FT.dE ? FT.sn === FT.dSn : (!FT.dE() && a < FIELD_TUT.toastMax && (a < FIELD_TUT.toastS || FT.sn === FT.dSn)); }   // (a toast: up until its button is pressed, or until its own end; a lesson's note: minShow s)
 function ftDraw() {   // (draw(), after the world: screen space) the coach's board at its fixed spot; on the field only a ring on the man to watch / tap
   if (FT.ask) return FT.ask === 2 ? ftSecDraw() : ftAskDraw();
   if (paused || (rec && rec.replaying) || hl || HT) return;
@@ -760,11 +761,14 @@ function ftDraw() {   // (draw(), after the world: screen space) the coach's boa
       const now = uiNow(), live = FT.vis && FT.note === FT.dN, fa = ftSince(FT.oT);
       if (FT.oN === FT.dN && fa >= 0 && fa < GHOST.foldS) {}   // (folding away: ftFlowDraw draws it)
       else if (live || FT.dT == null || ftNoteKeep()) {
-        if (FT.dT == null) { if (!live && FT.dK) ftToastPlace(); FT.dT = now; }
+        if (FT.dT == null && !live && FT.dK && !ftToastPlace()) {}   // (camera still moving: the toast waits a paint)
+        else {
+        if (FT.dT == null) FT.dT = now;
         FT.pT = now;
         const x = live ? FT.bx : FT.dX, y = live ? FT.by : FT.dY, wk = live ? ftSince(FT.wT) / GHOST.writeS : 1;   // (written in left to right)
         if (!live || (wk >= 0 && wk < 1)) menuMoving = true;
         if (wk >= 0 && wk < 1) { ctx.save(); ctx.beginPath(); ctx.rect(x - 12, y - 30, (ftNoteW() + 24) * wk, ftNoteH(FT.dN) + 60); ctx.clip(); ftNote(FT.dN, x, y); ctx.restore(); } else ftNote(FT.dN, x, y);
+        }
       } else { FT.dN = ''; FT.dK = false; FT.dC = null; ftNoteTake(); }
     }
     ftBtnDraw();
@@ -829,16 +833,20 @@ function ftUnder() {   // the middle of the bottom edge of the note as painted (
 function ftCtlH() { const B = FIELD_TUT.board, t = coldTouch(), k = t ? FT.kT : FT.kL; return t || !(FT.ch || FT.keys) ? B.ctlH[k] || B.keysH : B.keysH; }   // (the room the control takes under the note)
 const ftBoardH = () => ftNoteH(FT.note) + FT_BTN.h + FT_BTN_GAP + ftCtlH();
 const ftOv = (x, y, w, h, a, b, c, d) => Math.max(0, Math.min(x + w, a + c) - Math.max(x, a)) * Math.max(0, Math.min(y + h, b + d) - Math.max(y, b));
-function ftBoard(f) {   // (in the step) ONE spot a play, in the backfield behind the QB: kept for every later note. A note on screen never moves
+const FT_BP = { x: 0, y: 0 };
+function ftBack() {   // the screen point behind the play (the QB, the carrier once he runs), against the camera as it is now: where a new note wants to sit
+  const z = camZ(), car = state !== 'pre' && runner && runner.hasBall ? runner : qb; FT_BP.x = W / 2; FT_BP.y = viewCenterY();
+  if (car) { FT_BP.x = W / 2 + MIRROR * (car.x - FIELD_TUT.board.behindYL * YL - camX) * z; FT_BP.y = viewCenterY() + (car.y - camY) * z; }
+  return FT_BP;
+}
+function ftBoard(f) {   // (in the step) a note's spot in the backfield behind the play, picked when its step opens (before the snap: once the camera is at rest). A note on screen never moves
   FT.bf = f;
   const H0 = FT_HOME, B = FIELD_TUT.board, z = camZ(), bw = ftNoteW(), bh = ftBoardH(), pre = state === 'pre';
-  if (H0.pid !== runPid && ftNoteUp()) { H0.pid = runPid; H0.x = FT.dX; H0.y = FT.dY; }   // (still up as the next play lines up: it stays put)
-  if (H0.pid === runPid) { FT.bx = H0.x; FT.by = FT.note === FT.dN ? H0.y : Math.min(H0.y, Math.max(TOP_BAR + B.topBand, H - B.botBand - bh)); return; }   // (a taller next note only lifts clear of the bottom)
+  if (H0.pid === runPid && !(state !== 'pre' && H0.k !== FT.step)) { FT.bx = H0.x; FT.by = FT.note === FT.dN ? H0.y : Math.min(H0.y, Math.max(TOP_BAR + B.topBand, H - B.botBand - bh)); return; }   // (a taller next note only lifts clear of the bottom)
   if (pre && H0.still < B.stillSteps) return;   // (wait for the pre-snap camera to settle)
-  let px = W / 2, py = viewCenterY();
-  if (qb) { px = W / 2 + MIRROR * (qb.x - B.behindYL * YL - camX) * z; py = viewCenterY() + (qb.y - camY) * z; }
-  ftSpot(bw, bh, px, py, !FT.ap && !FT.reh && FT.sx != null);
-  H0.pid = runPid; H0.x = FT.bx = FT_SP.x; H0.y = FT.by = FT_SP.y; ftLog('board ' + f + ' at ' + FT.bx + ',' + FT.by);
+  const bp = ftBack();
+  ftSpot(bw, bh, bp.x, bp.y, !FT.ap && !FT.reh && FT.sx != null);
+  H0.pid = runPid; H0.k = FT.step; H0.x = FT.bx = FT_SP.x; H0.y = FT.by = FT_SP.y; ftLog('board ' + f + ' at ' + FT.bx + ',' + FT.by);
 }
 const FT_SP = { x: 0, y: 0 };
 // the least-overlap spot for a note bw x bh (its button under it included), nearest (px, py): clear first of the man to watch and the
@@ -885,7 +893,10 @@ function ftSpot(bw, bh, px, py, tgt) {
   const L = allPlayers(), pw = 1.6 * YD * z, ph = 2.8 * YD * z, U = UI_BTNS_PREV, nr = NAMES_RECT, kt = keyTipsShown() ? ftKeysBox() : null;
   const y0 = TOP_BAR + B.topBand, y1 = Math.max(y0, H - B.botBand - bh);
   let x0 = 16, x1 = W - bw - 16;
-  if (ftScrim()) { const lx = W / 2 + MIRROR * (los - camX) * z, gap = B.losGap * YL * z; if (MIRROR < 0) x0 = Math.max(x0, lx + gap); else x1 = Math.min(x1, lx - gap - bw); }
+  if (ftScrim()) {   // (the offense's side only: behind the line, and behind the carrier once he is well past it; a side off screen = its edge column)
+    const car = state !== 'pre' && runner && runner.hasBall ? runner : null, lim = car ? Math.max(los, car.x - 8 * YL) : los, lx = W / 2 + MIRROR * (lim - camX) * z, gap = B.losGap * YL * z;
+    if (MIRROR < 0) { x0 = Math.max(x0, lx + gap); if (x0 > x1) x0 = x1; } else { x1 = Math.min(x1, lx - gap - bw); if (x1 < x0) x1 = x0; }
+  }
   let bx = 16, by = y0, best = Infinity, bestHard = Infinity;
   const scan = (xa, xb, clearOnly) => {
     for (let x = xa; x <= xb; x += B.gridX) for (let y = y0; y <= y1; y += B.gridY) {
@@ -903,7 +914,7 @@ function ftSpot(bw, bh, px, py, tgt) {
     }
   };
   scan(x0, x1, false);
-  if (bestHard) { const none = best === Infinity; best = Infinity; scan(16, W - bw - 16, true); if (none && best === Infinity) scan(16, W - bw - 16, false); }
+  if (bestHard && !ftScrim()) { const none = best === Infinity; best = Infinity; scan(16, W - bw - 16, true); if (none && best === Infinity) scan(16, W - bw - 16, false); }
   FT_SP.x = bx; FT_SP.y = by;
 }
 // rehearse, then do: a live move's lesson opens before the snap on the board and asks for one practice press (eaten, never acts, never blocks the snap)
@@ -923,7 +934,7 @@ function ftReh(id) {
   return true;
 }
 const ftKeyOf = code => FT.ch ? code === ftChCode(FT.ch) : !!(FT.keys && FT.keys.includes(code));
-function ftCheck(f) { const now = uiNow(); FT.chk = FIELD_TUT.board.chkSteps; FT.chkF = f; FT.chkX = FT.bx; FT.chkY = FT.by; FT.flyT = now; FT.oF = f; FT.oN = FT.note; FT.oX = FT.bx; FT.oY = FT.by; FT.oT = Math.max(now, (FT.dN === FT.note && FT.dT != null ? FT.dT : now) + FIELD_TUT.minShow * 1000); }   // (the check flies to its pip now; the note folds away once it has been up FIELD_TUT.minShow s)
+function ftCheck(f) { const now = uiNow(); FT.chk = FIELD_TUT.board.chkSteps; FT.chkF = f; FT.chkX = FT.bx; FT.chkY = FT.by; FT.flyT = now; FT.oF = f; FT.oN = FT.note; FT.oX = FT.bx; FT.oY = FT.by; FT.oT = now; }   // (the check flies to its pip and the note folds away with it, the moment he did it)
 function ftRehDone() { const F = LEAGUE.ft, f = FT.sf; if (!F || !f) return; (F.rh || (F.rh = {}))[f] = 1; ftCheck(f); ftLog('rehearsed ' + f); }
 function ftKey(code) {   // (onKeyDown, first) lights the board's keys; a rehearsal's own key is eaten, and so is any other move a finger's gesture sends during one
   FT.kpC = code; FT.kpT = uiNow(); if (FT.vis && ftKeyOf(code)) FT.kOk = true;   // (the asked-for key seen: the slow lets go)
@@ -947,17 +958,18 @@ function ftBoardTap(p) {   // (pointerdown) a note's button, or a tap on a rehea
 }
 function ftRehTap() { if (!coldTouch() || FT.rm >= FIELD_TUT.tries) ftRehDone(); }
 const FT_BTN = { x: 0, y: 0, w: 160, h: 54 }, FT_BTN_GAP = 8;   // (the Career notes' button, under every field note)
-function ftBtnLabel() {   // NEXT = a camp rep's result, GOT IT = a note to read or a lesson to call known, '' = none
+function ftBtnLabel() {   // NEXT = a camp rep's result, GOT IT = a note to read, '' = none
   if (!FT.dN || (FT.oN === FT.dN && ftSince(FT.oT) >= 0 && ftSince(FT.oT) < GHOST.foldS)) return '';
-  if (FT.dK) return FT.dR ? 'NEXT' : FT.dE === ftKickRushOver ? '' : 'GOT IT';
-  return FT.vis && !campLive() ? 'GOT IT' : '';
+  if (FT.dK && FT.dT == null) return '';   // (a toast not painted yet: no button)
+  if (FT.dK) return FT.dR ? 'NEXT' : FT.dE ? '' : 'GOT IT';   // (a note that asks for something has no button: it folds away once he does it; a note to read is one section on its own, so its button is the last one)
+  return FT.vis && !campLive() && FT_ONCE.includes(FT.sf) ? 'GOT IT' : '';
 }
 const ftBtnH = () => ftBtnLabel() ? FT_BTN.h + FT_BTN_GAP : 0;
 function ftBtnRect() {
   const live = FT.vis && FT.note === FT.dN;
   FT_BTN.x = Math.max(8, Math.min(W - ftNoteW() - 8, live ? FT.bx : FT.dX)); FT_BTN.y = (live ? FT.by : FT.dY) + ftNoteH(FT.dN) + FT_BTN_GAP; return FT_BTN;
 }
-function ftBtnDraw() { const l = ftBtnLabel(); if (l) menuBtn(ftBtnRect(), l, IN_GAME_PAPER.red, 22); }
+function ftBtnDraw() { const l = ftBtnLabel(); if (l) menuBtn(ftBtnRect(), l, IN_GAME_PAPER.blue, 22); }
 function ftBtnTap(p) {
   if (!ftNoteUp() || !ftBtnLabel() || !inBtn(p, ftBtnRect())) return false;
   if (FT.dK) { if (FT.dR && CAMPR) CAMPR.next = true; ftToastOff(); return true; }
@@ -1263,7 +1275,8 @@ function ftGate() { const F = LEAGUE && LEAGUE.ft; return !!F && F.y0 != null &&
 function ftCan(f) { if ((f === 'aud' || f === 'to') && campLive()) return false;   // (no AUDIBLE / TIMEOUT in a camp rep: HOLD TO SKIP sits there)
   return !ftGate() || !!LEAGUE.ft.done[f] || (FT.vis && FT.sf === f); }
 function ftY2(f) { const F = LEAGUE && LEAGUE.ft; return !!(F && ftNotesOn() && F.y0 != null && (LEAGUE.year > F.y0 || !!(F.camp && F.camp.op[f])) && !F.done[f] && FT_FNOTE[f] && !career.unlockAll && !career.ftSkip && !tut && !ONL.on && !exhibition); }
-function ftY2Note(f) { LEAGUE.ft.done[f] = 1; FT.ver++; ftToast(ftFnote(f), null, FT_STEER[f]); ftLog('year 2: ' + f + ' on, note shown'); }
+const FT_INFO = ['bpt', 'aud', 'to', 'onside', 'chal'];   // (year-2 notes that only tell: the rest ask for a move and go once he presses anything)
+function ftY2Note(f) { LEAGUE.ft.done[f] = 1; FT.ver++; ftToast(ftFnote(f), FT_INFO.includes(f) ? null : ftAnyInput, FT_STEER[f]); ftLog('year 2: ' + f + ' on, note shown'); }
 function ftLet(f) { if (ftY2(f)) ftY2Note(f); return ftCan(f); }
 function ftJabNote() { if (ftY2('jab')) ftY2Note('jab'); }   // (the jab juke has no lesson; a year-2 franchise's first jab shows its line once)   // (the press is only the fallback: ftShow notes it at the first chance)
 function ftHit(f) { if (CAMPR && CAMPR.id === f && campLive()) CAMPR.hit = true; if (FT.vis && FT.sf === f && ftOn()) { if (LEAGUE.ft.done[f]) { if (FT.bf === f && FT.chkF !== f) ftCheck(f); } else ftDone(f); } }   // (a note marked done when shown (ftShownOnce) still gets its check)
@@ -1387,7 +1400,7 @@ function campDrill(id) {
       if (set === 'run') { if (first) startTest('oo-run'); pdrSpot(25, 1, R.togo || 10); reset(); }
       else if (set === 'rush') { pdrOO(first, 'duel', true); oo.hold = true; }
       else if (set === 'pocket') pdrOO(first, 'pocket');   // (the POCKET DRILL's bench: one free rusher off the edge)
-      else pdrOO(first, 'pair');   // (the QB and his receiver only: the ball is always there to catch)
+      else { pdrOO(first, 'pair'); if (id === 'low') { const r = campMan(); if (r) setPath(r, ROUTES.hitch, r.y < MID ? 1 : -1); } }   // (the QB and his receiver only: the ball is always there to catch; the low ball comes to a hitch, short and at his feet)
       campRepStart(id);
     },
     score: () => campScore(id) };
@@ -1409,7 +1422,7 @@ function ftNoteTake() {   // the lesson's note takes the screen (FT.dN). Live or
   if (!FT.vis || !FT.note || FT.note === FT.dN || FT_HOME.pid !== runPid) return;
   if (FT.live || FT.reh) { if (FT.dN && FT.dT != null && !(FT.oN === FT.dN && ftSince(FT.oT) >= 0)) { FT.oN = FT.dN; FT.oX = FT.dX; FT.oY = FT.dY; FT.oT = uiNow(); FT.oF = ''; } }
   else if (FT.dN && ((FT.dK && !FT.dE) || FT.dT == null || ftSince(FT.dT) < FIELD_TUT.minShow)) return;   // (a newer note waits its turn)
-  FT.dN = FT.note; FT.dT = null; FT.dK = false; FT.dX = FT.bx; FT.dY = FT.by; ftNoteKeys(!FT.ch && Object.values(FT_STEER).includes(FT.keys) ? FT.keys : null, FT.dir ? FT.dir[0] : MIRROR);
+  FT.dN = FT.note; FT.dT = null; FT.dK = false; FT.dP = state === 'pre'; FT.dSn = FT.sn; FT.dX = FT.bx; FT.dY = FT.by; ftNoteKeys(!FT.ch && Object.values(FT_STEER).includes(FT.keys) ? FT.keys : null, FT.dir ? FT.dir[0] : MIRROR);
 }
 function campSnapShow(C, R) {   // his snap: the hand / cursor ON the man to press (a throw = the press that starts the drag; a run = a click on the back)
   const run = R.set === 'run', t = coldTouch(); FT.step = ''; FT.bf = '';
@@ -1658,7 +1671,7 @@ function ftRemLive() {   // (ftRemind, first) true = a note is up
   if (state !== 'flight' || (rec && rec.replaying) || !tgt || tgt.team !== 'off') { FT.rlOn = ''; FT.rlF = false; return false; }
   if (!aiOff()) return false;
   if (!ud || Math.hypot(ud.x - tgt.x, ud.y - tgt.y) > FIELD_TUT.pickYd * YD) return false;   // (defense: only a ball coming toward his man)
-  if (!FT.rlF) { FT.rlF = true; FT.rlK = FT.kpT; const U = ftU('pick'); if (!rs.pick) { rs.pick = 1; FT.rlOn = 'pick'; ftLog('pick note 1'); } else U.c++; }   // (the first one is the live lesson; its reminder comes before a snap, ftRemind)
+  if (!FT.rlF) { FT.rlF = true; FT.rlK = FT.kpT; const U = ftU('pick'); if (!rs.pick) { if (F.done.d3 || (F.rh && F.rh.d3)) { rs.pick = 1; FT.rlOn = 'pick'; ftLog('pick note 1'); } } else U.c++; }   // (the pre-snap rehearsal of R comes first, then the live cue)   // (the first one is the live lesson; its reminder comes before a snap, ftRemind)
   if (FT.kpC === 'KeyR' && FT.kpT > FT.rlK) { ftU('pick').c = 0; FT.rlOn = ''; return false; }   // (he went for it)
   if (FT.rlOn !== 'pick') return false;
   ftShow('r_pick', true, tgt, 'key1', TOUCH_GESTURES.d3.demo, 'PICK', coldTouch() ? FT_FNOTE_T.pick : FT_REM_TXT.pick); FT.ch = 'R'; return true;
@@ -3453,14 +3466,15 @@ function replayTipDraw() {
   ftNote(t ? 'Swipe and hold to rewind or skip ahead' : 'Hold A to rewind, D to skip ahead', 40, H - 230);
   ftNote(t ? 'Pinch to zoom, drag to look around' : 'Arrow keys look around, wheel zooms', W - 360, H - 230);
 }
+const REPLAY_HELD = ['KeyA', 'KeyD', 'ArrowLeft', 'ArrowRight', 'ArrowUp', 'ArrowDown'];   // the replay's own keys: scrub and look around
 function replayTick(dt) {   // one frame of a replay or highlight
   if (PCLIP && PCLIP.end) { pclipEnd(); return; }   // (the penalty clip ran out)
   // A = back in time (fast), D = forward; the arrow keys move the camera around (like a right-drag)
   const reel = reelOn() || revOn() || pclipOn();   // (a booth review too) (a reel plays straight through: no scrubbing or looking around, and a key still held from the game can't stall it)
-  for (const k in rec.stale) if (!keys[k]) delete rec.stale[k];   // (A / D held over from the game scrub nothing until pressed again)
+  for (const k in rec.stale) if (!keys[k]) delete rec.stale[k];   // (a key held over from the game does nothing until pressed again)
   const held = k => keys[k] && !(rec.stale && rec.stale[k]);
   const scrub = reel ? 0 : held('KeyD') ? REPLAY_FAST : held('KeyA') ? -REPLAY_FAST : touchScrub * REPLAY_FAST;   // (touch: swipe right and hold = fast forward, left = rewind)
-  const ax = reel ? 0 : (keys.ArrowRight ? 1 : 0) - (keys.ArrowLeft ? 1 : 0), ay = reel ? 0 : (keys.ArrowDown ? 1 : 0) - (keys.ArrowUp ? 1 : 0);
+  const ax = reel ? 0 : (held('ArrowRight') ? 1 : 0) - (held('ArrowLeft') ? 1 : 0), ay = reel ? 0 : (held('ArrowDown') ? 1 : 0) - (held('ArrowUp') ? 1 : 0);
   if ((ax || ay) && rec.camBase) {
     if (replayPan.lockX == null) replayPan.lockX = rec.camBase[0];   // (looking around: the camera stops following the play)
     const z = Math.max(0.2, zoom * userZoom * replayUserZoom), sp = 700 * dt / z;
@@ -3752,7 +3766,7 @@ function frame(now, bg) {   // bg: stepped by the background ticker (a hidden on
   const perfU0 = performance.now();
   let deskGate = false, deskStepped = false;   // (deskSkip: the live game could step this frame / it did)
   if (hl) { if (!settingsOpen && !(hl.bg && results.screen !== 'result')) hlStep(dt); }   // (the result screen's highlights: tapes only, the game itself stays stopped)
-  else if (HT) { if (!settingsOpen) { hsTick(); if (game && game.wx) { HT_WX.acc = Math.min(HT_WX.acc + dt, 0.25); while (HT_WX.acc >= 1 / 60) { HT_WX.acc -= 1 / 60; wxTick(1 / 60); } } } }   // (the halftime / pregame show: the game stays stopped, its weather keeps falling in fixed 60 Hz steps, from the step side, never from the show's draw)
+  else if (HT) { if (!settingsOpen) { hsTick(); if (HT.pre && game && game.wx) { HT_WX.acc = Math.min(HT_WX.acc + dt, 0.25); while (HT_WX.acc >= 1 / 60) { HT_WX.acc -= 1 / 60; wxTick(1 / 60); } } } }   // (the halftime / pregame show: the game stays stopped; the pregame show's weather keeps falling in fixed 60 Hz steps, the halftime show has none, from the step side, never from the show's draw)
   else if (!showKeys && !paused && !results && !settingsOpen && !injuryShowing() && !ONL.guest && !(ONL.on && (ONL.away || ONL.lost))) {    // (online guest: the host steps the game, onlGuestStep below draws its snapshots)   // the keybinds page, the pause button, settings, an injury timeout and the result screen stop the game
     if (rec && rec.replaying) replayTick(dt);
     else {   // (60 fixed steps a second on every screen; a 30 Hz screen runs 2 a refresh, 120 Hz one every 2nd, 75 / 144 Hz an accumulator + the blend)

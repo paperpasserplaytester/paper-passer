@@ -2608,12 +2608,12 @@ const BATTLE = { chance: 0.15, gap: 1, maxWeek: 2, minBoost: 0.15, maxBoost: 0.3
 const PRAC_GROUPS = ['QB', 'RB', 'WR', 'TE', 'OL', 'DL', 'LB', 'CB', 'S'];
 const FAC_MAX = 7;   // facility levels (the campus art tops out at 5; 6 and 7 add gold stars over the building)
 const PRAC_FAC = {
-  field:  { name: 'PRACTICE FIELDS', cost: [6, 10, 16, 24, 34, 46], wks: [2, 3, 4, 6, 7, 8], dev: 0.10, groups: null, text: 'Faster development for everyone (+10% a level).' },
-  weight: { name: 'WEIGHT CENTER',   cost: [6, 10, 16, 24, 34, 46], wks: [2, 3, 4, 6, 7, 8], dev: 0.14, groups: ['OL', 'DL', 'RB', 'TE', 'LB'], text: 'Linemen, backs, TEs, LBs develop faster (+14% a level).' },
-  film:   { name: 'FILM ROOM',       cost: [6, 10, 16, 24, 34, 46], wks: [2, 3, 4, 6, 7, 8], dev: 0.14, groups: ['QB', 'WR', 'TE', 'CB', 'S', 'LB'], text: 'QBs, receivers, LBs and DBs develop faster (+14% a level).' },
-  med:    { name: 'MEDICAL / REHAB', cost: [8, 12, 18, 26, 36, 48], wks: [2, 3, 4, 6, 7, 8], dev: 0, groups: null, text: '-8% INJURY TIME, -5% INJURY CHANCE A LEVEL' },
-  rec:    { name: 'RECOVERY CENTER', cost: [8, 12, 18, 26, 36, 48], wks: [2, 3, 4, 6, 7, 8], dev: 0, groups: null, text: '+6% STAMINA RECOVERY, STRONGER RECOVERY SLOTS A LEVEL' },
-  lounge: { name: 'PLAYER LOUNGE',   cost: [8, 12, 18, 26, 36, 48], wks: [2, 3, 4, 6, 7, 8], dev: 0, groups: null, text: '+3 MORALE BASELINE, FASTER BOUNCE-BACK A LEVEL' },
+  field:  { name: 'PRACTICE FIELDS', cost: [6, 12, 22, 36, 55, 80], wks: [2, 3, 4, 6, 7, 8], dev: 0.08, groups: null, text: 'Faster development for everyone (+8% a level).' },
+  weight: { name: 'WEIGHT CENTER',   cost: [6, 12, 22, 36, 55, 80], wks: [2, 3, 4, 6, 7, 8], dev: 0.10, groups: ['OL', 'DL', 'RB', 'TE', 'LB'], text: 'Linemen, backs, TEs, LBs develop faster (+10% a level).' },
+  film:   { name: 'FILM ROOM',       cost: [6, 12, 22, 36, 55, 80], wks: [2, 3, 4, 6, 7, 8], dev: 0.10, groups: ['QB', 'WR', 'TE', 'CB', 'S', 'LB'], text: 'QBs, receivers, LBs and DBs develop faster (+10% a level).' },
+  med:    { name: 'MEDICAL / REHAB', cost: [8, 15, 26, 42, 62, 90], wks: [2, 3, 4, 6, 7, 8], dev: 0, groups: null, text: '-6% INJURY TIME, -4% INJURY CHANCE A LEVEL' },
+  rec:    { name: 'RECOVERY CENTER', cost: [8, 15, 26, 42, 62, 90], wks: [2, 3, 4, 6, 7, 8], dev: 0, groups: null, text: '+5% STAMINA RECOVERY, STRONGER RECOVERY SLOTS A LEVEL' },
+  lounge: { name: 'PLAYER LOUNGE',   cost: [8, 15, 26, 42, 62, 90], wks: [2, 3, 4, 6, 7, 8], dev: 0, groups: null, text: '+2 MORALE BASELINE, FASTER BOUNCE-BACK A LEVEL' },
 };
 // my facility's finished levels above 1 (what FAC_FX multiplies): 0 outside your franchise (scrimmage, 1v1, online, tutorial), so every effect is neutral there
 function facLvl(k) {
@@ -3132,7 +3132,7 @@ function pdrNoteDraw() {   // (draw(), after the drill's HUD)
     uiText(String(d.name || ''), 0, -C.h / 2 + 64, C.w - 48, 44, 34, 1, `bold #px ${CAR_HAND}`, C.w - 48);
     uiText(String(d.tip || ''), 0, -C.h / 2 + 118, C.w - 48, 40, 24, 1, `#px ${CAR_HAND}`, C.w - 48);
     ctx.restore();
-    menuBtn(PDR_NOTE.btn, 'GOT IT', pdrNoteTap ? IN_GAME_PAPER.yellow : IN_GAME_PAPER.red, 22);
+    menuBtn(PDR_NOTE.btn, 'GOT IT', pdrNoteTap ? IN_GAME_PAPER.yellow : IN_GAME_PAPER.blue, 22);
   } catch (e) { drawFail(e); } finally { while (ctxDepth > d0) ctx.restore(); }
 }
 function pdrNoteDown(e, p) { pdrNoteTap = inBtn(p, PDR_NOTE.btn) ? e.pointerId : null; }
@@ -3283,7 +3283,8 @@ const REC_ROOM = {
   treatK: 0.6,                      // ...and x his reinjury odds while playing hurt in his next game (s.treatK)
   autoBelow: 80,                    // auto-fill: only starters under this condition are rested
 };
-const rrOn = () => facOn() && !!SETTINGS.injuries;
+const recBuilding = () => { const F = prac().fac.rec; return !!(F && F.build); };   // (the Recovery Center is being upgraded: its room is shut)
+const rrOn = () => facOn() && !!SETTINGS.injuries && !recBuilding();
 const recN = () => REC_ROOM.slots[Math.min(REC_ROOM.slots.length, pracLvl('rec')) - 1] + stV('Ice Bath');   // (+ Ice Bath slots)
 const recHurt = s => !!(s.inj && s.inj.weeks > 0);
 const recKindFor = s => recHurt(s) || s.limited ? 'treat' : 'rest';
@@ -3465,6 +3466,24 @@ function pracGrow(p) {
   return 1 + PRAC.growSpec * Math.max(0, c.dev - 0.85) * (0.3 + 0.7 * pracCurve(prac().load[side]));
 }
 const facCost = (D, F) => Math.max(1, Math.round(D.cost[F.lvl - 1] * (1 - conPerk('fac'))));   // (less your HC deal's FACILITY DISCOUNT perk)
+// condition (0-100, F.cond, none = 100): a built-up building (level 2+) loses wear.lo (level 2) to wear.hi (top level) a season; at 0 it drops a level and restarts at wear.drop. REPAIR restores 100 for wear.fix x its next upgrade's cost
+const FAC_WEAR = { lo: 8, hi: 14, drop: 60, fix: 0.25, worn: 40 };
+const facCond = F => F.cond == null ? 100 : F.cond;
+function facWear() {   // end of a season
+  if (!career || !career.prac) return;
+  for (const F of Object.values(career.prac.fac)) {
+    if (F.build || F.lvl < 2) continue;
+    F.cond = Math.max(0, facCond(F) - Math.round(FAC_WEAR.lo + (FAC_WEAR.hi - FAC_WEAR.lo) * (F.lvl - 2) / (FAC_MAX - 2)));
+    if (F.cond <= 0) { F.lvl--; F.cond = FAC_WEAR.drop; }
+  }
+}
+const facRepairCost = (D, F) => Math.max(1, Math.round(D.cost[Math.min(F.lvl, D.cost.length) - 1] * FAC_WEAR.fix * (1 - conPerk('fac'))));
+function pracRepair(k) {
+  const F = prac().fac[k], D = PRAC_FAC[k], c = facRepairCost(D, F);
+  if (F.build || F.lvl < 2 || facCond(F) >= 100) return;
+  if (LEAGUE.coins < c) { PR.msg = { t: performance.now(), text: `NEED ${c} ¤` }; return; }
+  LEAGUE.coins -= c; F.cond = 100; autosaveSoon();
+}
 function pracUpgrade(k) {
   const F = prac().fac[k], D = PRAC_FAC[k];
   if (F.build || F.lvl >= FAC_MAX) return;
@@ -4000,12 +4019,18 @@ let tour = null;
 // hand = the pointing hand / cursor on the first lit rect (bob px, rate ms a swing, gap px off the rect), doWait = s a done `do` step waits once its action has settled
 function upgWaiting() { let n = 0; for (const p of (season && ROSTER[season.team]) || []) n += p.upg || 0; return n; }   // (upgrades waiting on your team)
 function cardLite() { return cardAttrOnly() || !unlOn('card'); }   // (A15: year 1 before game 2: the card has no bio, status, KR / HOF ribbons or HIT)
+function cardPart(id) {   // (rosterIntro) the part of the open player card a step lights: the rating row, the shape (pentagon), the age row
+  const C = CARD, R = tourPartR;
+  if (id === 'stars') { R.x = C.x + 40; R.y = C.y + C.rateY - 16; R.w = C.w - 80; R.h = 32; } else if (id === 'age') { R.x = C.x + 40; R.y = C.y + C.ageY - 16; R.w = C.w - 80; R.h = 32; } else { R.x = C.cx - C.r1 - 20; R.y = C.cy - C.r1 - 20; R.w = 2 * C.r1 + 40; R.h = 2 * C.r1 + 40; }
+  return R;
+}
+const tourPartR = { x: 0, y: 0, w: 0, h: 0 };
 function cardAttrOnly() { const st = tour && tour.steps[tour.i]; return !!(st && st.attrOnly); }   // (the roster intro: the player page shows only his five skills)
 const TOUR_HIDE = { rosterMeet: true };   // (tour steps kept in the table but skipped for now: rosterMeet = "Tap a player to meet him" + his card + "Set starters, or let AUTO pick")
 const TOUR_BOX = { tilt: -0.014, paper: '#fff27a', band: '#f2df55', curl: '#e6cf45', shadow: 'rgba(0,0,0,0.25)', cover: 0.55, fontMin: 22, gx: 24, gy: 18,
   lap: { minW: 440, turnW: 440, maxW: 560, moreW: 720, font: 30, line: 37, moreFont: 22, moreLine: 28, head: 38, hdFont: 17, endW: 136, tagFont: 16, btnW: 120, btnH: 48, gap: 10, btnFont: 19, doFont: 22, hand: 78 },
   touch: { minW: 700, turnW: 700, maxW: 780, moreW: 940, font: 40, line: 48, moreFont: 30, moreLine: 38, head: 54, hdFont: 24, endW: 196, tagFont: 23, btnW: 186, btnH: 76, gap: 12, btnFont: 26, doFont: 28, hand: 118 },
-  hand: { bob: 7, rate: 420, gap: 8 }, doWait: 0.4, nextStay: 2, strip: { btnW: 160, tabW: 140 } };   // nextStay = the placement weight on keeping NEXT where the last step had it (x its px moved)
+  hand: { bob: 7, rate: 420, gap: 8 }, doWait: 0.15, nextStay: 2, strip: { btnW: 160, tabW: 140 } };   // nextStay = the placement weight on keeping NEXT where the last step had it (x its px moved)
 // lap / touch = the note's sizes (TOUCH picks): text font / line px, the MORE text's, header band h + its font, the MORE / END TOUR tabs (both endW wide), the SKIP STEP / BACK / NEXT buttons (w x h, gap), YOUR TURN! / NICE!, hand h;
 // cover = the most of the screen a note may cover (wider first, then the font steps down to fontMin); gx / gy = the placement search's grid px
 const tourSz = () => TOUCH ? TOUR_BOX.touch : TOUR_BOX.lap;
@@ -4248,7 +4273,12 @@ const TOUR_STEPS = {
   ],
   rosterIntro: [   // after the NEW: ROSTER card. Only ROSTER works, then any card, then just the five skills, then the OFFENSE / DEFENSE switch
     { scr: 'roster', enter: () => { rosterView.team = null; rosterView.sel = null; rosterView.page = 0; rosterView.side = 'off'; rosterUI.view = 'simple'; rosterReturn = null; }, rect: () => ROSTER_CARDS.slice(0, 8), need: () => false, do: () => rosterView.sel != null, text: 'Tap any player.', more: 'Each card is one player: his stars, his position and his skills.' },
-    { scr: 'roster', attrOnly: true, can: () => rosterView.sel != null, rect: () => CARD, text: 'Bigger shape, better player.', more: 'The shape is his five skills, one point each. The dotted line is an average player at his spot. Tap a point to see what that skill does.' },
+    { scr: 'roster', attrOnly: true, can: () => rosterView.sel != null, rect: () => cardPart('stars'), text: 'Stars show how good he is.', more: 'More stars means a better player at his spot.' },
+    { scr: 'roster', attrOnly: true, rect: () => cardPart('shape'), text: 'The shape is his five skills.', more: 'One point for each skill. A bigger shape is a better player.' },
+    { scr: 'roster', attrOnly: true, rect: () => cardPart('shape'), text: 'Dotted line: an average player.', more: 'The dotted line is an average player at his spot. Beat it and he stands out.' },
+    { scr: 'roster', attrOnly: true, rect: () => cardPart('shape'), text: 'Tap a point for one skill.', more: 'Tap any point on the shape to see what that skill does.' },
+    { scr: 'roster', attrOnly: true, rect: () => cardPart('shape'), text: 'Gold dashes: how far he grows.', more: 'The gold dashed line is the most he can grow. It shows once he has room to improve.' },
+    { scr: 'roster', rect: () => cardPart('age'), text: 'Age and contract live here.', more: 'Young players still grow. Old ones fade. Watch the contract years too.' },
     { scr: 'roster', attrOnly: true, rect: () => BACK_BTN, need: () => false, do: () => rosterView.sel == null, text: 'Close him when you are done.', more: 'BACK closes his card.' },
     { scr: 'roster', rect: () => ROSTER_TABS.off, text: 'Flip to your defense here.', more: 'This button switches between your offense and your defense.' },
   ],
@@ -4468,6 +4498,12 @@ function tourQClick(pt) {   // true when the "?" was hit
   tourStart(id, true); return true;
 }
 const TOUR_NAMES = { negotiate: 'NEGOTIATING', bookDef: 'DEFENSE BINDER', trade: 'TRADES', prac: 'FACILITIES', home: 'YOUR FRANCHISE', deals: 'CONTRACTS', carDiff: 'DIFFICULTY', locker: 'LOCKER ROOM', hire: 'HIRING', xp: 'XP BANK', scouts: 'SCOUTS', pencil: 'PLAYER AGING' };
+function tourLit(b) {   // (menuBtn) a button the current step lights up: it keeps its hover and press while the rest of the page holds still
+  const st = tour && tour.steps[tour.i]; if (!st || !st.rect) return false;
+  const rs = [].concat(st.rect()), cx = b.x + b.w / 2, cy = b.y + b.h / 2;
+  for (let i = 0; i < rs.length; i++) { const r = rs[i]; if (r === b || (cx >= r.x && cx <= r.x + r.w && cy >= r.y && cy <= r.y + r.h)) return true; }
+  return false;
+}
 const TOUR_WAIT = ['home', 'rosterIntro', 'upgWalk'];   // the walkthroughs whose first automatic run waits on `do` steps; every other tour shows NEXT on them
 const tourDo = st => !!(tour && tour.wait && st && st.do && (!st.can || st.can()));   // (a do-it-to-advance step: no NEXT, the lit rects take clicks, done = it moves on by itself)
 const TOUR_DRAG = { loop: 1900, move: 1300 };   // a step's drag path: ms a loop, ms of it moving (then it rests at the end)
@@ -4606,7 +4642,7 @@ function drawTour() {
   if (!locked && !one) menuBtn(tour.btns.skip, last ? 'SKIP' : 'SKIP STEP', RES.bright, Z.btnFont);
   if (tour.i > 0 && !locked) menuBtn(tour.btns.back, 'BACK', RES.bright, Z.btnFont);
   if (locked || doing) { ctx.font = `bold ${Z.doFont}px monospace`; ctx.textAlign = 'right'; pfOut(tour.doneAt ? 'NICE!' : 'YOUR TURN!', bx + bw - 16, yb + bH / 2, tour.doneAt ? '#7ad67a' : '#fffdf4', 4); }
-  else menuBtn(tour.btns.next, last ? 'GOT IT' : 'NEXT', IN_GAME_PAPER.red, Z.btnFont);
+  else menuBtn(tour.btns.next, last ? 'GOT IT' : 'NEXT', last ? IN_GAME_PAPER.blue : IN_GAME_PAPER.red, Z.btnFont);
   tourBtnDraw = false;
   ctx.restore();
   tourHand(hs);
@@ -4626,7 +4662,7 @@ function tourStrip(st, rects, doing, locked) {   // the note squeezed into one r
   if (!locked && !one) { menuBtn(tour.btns.end, 'END TOUR', RES.bright, Z.tagFont); menuBtn(tour.btns.skip, last ? 'SKIP' : 'SKIP STEP', RES.bright, Z.btnFont); }
   if (tour.i > 0 && !locked) menuBtn(tour.btns.back, 'BACK', RES.bright, Z.btnFont);
   if (locked || doing) { ctx.fillStyle = tour.doneAt ? '#2f8f3a' : '#c0392b'; ctx.font = `bold ${Z.doFont * 0.8}px monospace`; ctx.textAlign = 'center'; ctx.fillText(tour.doneAt ? 'NICE!' : 'YOUR TURN!', nx + bW / 2, yb + Z.btnH / 2); }
-  else menuBtn(tour.btns.next, last ? 'GOT IT' : 'NEXT', IN_GAME_PAPER.red, Z.btnFont);
+  else menuBtn(tour.btns.next, last ? 'GOT IT' : 'NEXT', last ? IN_GAME_PAPER.blue : IN_GAME_PAPER.red, Z.btnFont);
   tourBtnDraw = false;
 }
 const tourLocked = () => { const st = tour && tour.steps[tour.i]; return !!(st && st.need && !st.need()); };
@@ -4678,7 +4714,7 @@ const PR_SIDE = { x: 690, y: 86, w: 560, h: 392 };   // the panel beside the cam
 const PR_CARD = { off: { x: 690, y: 90, w: 560, h: 196 }, def: { x: 690, y: 300, w: 560, h: 196 } };
 const PR_STAFF = { x: 130, y: 625, w: 250, h: 80 };
 const PR_MORE = { x: 48, y: 516, w: 120, h: 36 };   // MORE under the selected building's name: its long text as a popup (facMore)
-const PR_UP = { x: 500, y: 520, w: 140, h: 76 }, PR_OK = { x: 690, y: 524, w: 560, h: 76 }, PR_REP = { off: { x: 1100, y: 108, w: 138, h: 34 }, def: { x: 1100, y: 318, w: 138, h: 34 } };
+const PR_FIX = { x: 350, y: 560, w: 140, h: 36 }, PR_UP = { x: 500, y: 520, w: 140, h: 76 }, PR_OK = { x: 690, y: 524, w: 560, h: 76 }, PR_REP = { off: { x: 1100, y: 108, w: 138, h: 34 }, def: { x: 1100, y: 318, w: 138, h: 34 } };
 const pracSlider = side => ({ x: 730, y: PR_CARD[side].y + 84, w: 440, h: 12 });
 const PR_SUB = [{ k: 'plan', label: 'AUTO-RUN & TRAINERS', x: 400, y: 634, w: 250, h: 62 }, { k: 'groups', label: 'FOCUS GROUPS', x: 662, y: 634, w: 250, h: 62 }];   // the COACHES' OFFICE pages
 const prOffice = () => PR.tab === 'plan' || PR.tab === 'groups';
@@ -4708,7 +4744,8 @@ function pracClick(pt) {
     if (PR.sel === 'rec' && inBtn(pt, PR_SIDE)) { rrClick(pt); return; }   // (the recovery room's slots and roster list)
     if (inBtn(pt, PR_MORE)) { facMore(PR.sel); return; }
     for (const k of Object.keys(PR_CELLS)) if (inBtn(pt, PR_CELLS[k])) { PR.sel = k; if (inBtn(pt, PR_UP) ) break; return; }
-    if (inBtn(pt, PR_UP)) pracUpgrade(PR.sel);
+    if (inBtn(pt, PR_FIX)) pracRepair(PR.sel);
+    else if (inBtn(pt, PR_UP)) pracUpgrade(PR.sel);
     return;
   }
   if (PR.tab !== 'plan') return;
@@ -4810,6 +4847,7 @@ function drawRecRoom() {
   ctx.fillStyle = RES.line; ctx.font = 'bold 20px monospace'; ctx.fillText(`${Math.round(cnd)}%`, x, S.y + 56);
   pencilBar(x + 70, S.y + 48, r - x - 70, 16, cnd / 100, condTone(cnd), 16, 5);
   REC_HITS = [];
+  if (recBuilding()) { ctx.fillStyle = '#c81b1b'; ctx.font = 'bold 22px monospace'; ctx.textAlign = 'center'; ctx.fillText('CLOSED: BUILDING', (x + r) / 2, S.y + 140); return; }
   if (!SETTINGS.injuries) { ctx.fillStyle = RES.dim; uiText('INJURIES ARE OFF: nobody needs a slot', x, S.y + 140, r - x, 50, 16, 2, undefined, r - x); return; }
   for (let i = 0; i < REC_ROOM.slots[REC_ROOM.slots.length - 1]; i++) {   // the slots: one card each
     const c = REC_CARD[i], cx = c.x + c.w / 2, e = i < n ? L[i] : null;
@@ -4893,12 +4931,12 @@ function pracDevPanel(k) {
 }
 // the selected building's MORE popup: one line, the long version behind the popup's own MORE
 const FAC_MORE = {
-  field: { line: 'Everyone develops faster', more: () => 'Practice XP = your training load (the TRAINING PLAN tab) x your trainers (stars and specialty) x the facilities. These fields speed up every position; the weight center and film room add to their groups on top. +10% a level.' },
-  weight: { line: 'Big men and backs grow faster', more: () => 'Linemen, backs, tight ends and linebackers develop faster (+14% a level). Upgrades come from game XP and practice XP: this building speeds both up.' },
-  film: { line: 'QBs, receivers and DBs grow faster', more: () => 'Quarterbacks, receivers, linebackers and DBs develop faster (+14% a level). Upgrades come from game XP and practice XP: this building speeds both up.' },
-  med: { line: 'Shorter injuries, fewer injuries', more: () => `-8% injury time and -5% injury chance a level. Returns are a range until MEDICAL reaches LV ${FAC_FX.report.exact + 1}, then exact.` },
-  rec: { line: 'Tired legs come back faster', more: () => '+6% stamina recovery a level, and the recovery slots get stronger. Put your most worn-out starters in a slot to rest them up for the next game.' },
-  lounge: { line: 'Happier locker room, quicker bounce-back', more: () => `The tick is the resting point (${moraleBase()}): morale drifts back to it every week, faster from below with a better lounge (+3 a level). Wins, streaks and titles lift it; losses, blowouts, a key injury or losing a star sink it.` },
+  field: { line: 'Everyone develops faster', more: () => 'Practice XP = your training load (the TRAINING PLAN tab) x your trainers (stars and specialty) x the facilities. These fields speed up every position; the weight center and film room add to their groups on top. +8% a level.' },
+  weight: { line: 'Big men and backs grow faster', more: () => 'Linemen, backs, tight ends and linebackers develop faster (+10% a level). Upgrades come from game XP and practice XP: this building speeds both up.' },
+  film: { line: 'QBs, receivers and DBs grow faster', more: () => 'Quarterbacks, receivers, linebackers and DBs develop faster (+10% a level). Upgrades come from game XP and practice XP: this building speeds both up.' },
+  med: { line: 'Shorter injuries, fewer injuries', more: () => `-6% injury time and -4% injury chance a level. Returns are a range until MEDICAL reaches LV ${FAC_FX.report.exact + 1}, then exact.` },
+  rec: { line: 'Tired legs come back faster', more: () => '+5% stamina recovery a level, and the recovery slots get stronger. Put your most worn-out starters in a slot to rest them up for the next game.' },
+  lounge: { line: 'Happier locker room, quicker bounce-back', more: () => `The tick is the resting point (${moraleBase()}): morale drifts back to it every week, faster from below with a better lounge (+2 a level). Wins, streaks and titles lift it; losses, blowouts, a key injury or losing a star sink it.` },
 };
 function facMore(k) { const M = FAC_MORE[k], D = PRAC_FAC[k]; if (M && D) offPopShow({ title: D.name, lines: [M.line], more: M.more }); }
 function pracSidePanel(k) {
@@ -5035,7 +5073,7 @@ const PR_BAT_T = Object.assign({}, PR_BAT, { y0: 128, rowH: 292, cw: 196, ch: 20
   past: { x: 768, y: 124, w: 496, h: 108, gx: 0, gy: 116, cols: 1, rows: 5 }, left: { x: 126, y: 80, w: 620, h: 634 }, right: { x: 756, y: 80, w: 520, h: 634 },
   watch: { w: 176, h: 76, dy: 122 }, playH: 72, por: 2.7, face: [18, 96, 162, 188], fs: [16, 21, 17] });
 const prBat = () => TOUCH ? PR_BAT_T : PR_BAT;
-const prBatBtns = r => { const B = prBat(), y = B.y0 + r * B.rowH, Wb = B.watch; return { watch: { x: B.barX + B.barW / 2 - Wb.w / 2, y: y + Wb.dy, w: Wb.w, h: Wb.h }, a: { x: B.ax, y: y + B.ch + 6, w: B.cw, h: B.playH }, b: { x: B.bx, y: y + B.ch + 6, w: B.cw, h: B.playH } }; };
+const prBatBtns = r => { const B = prBat(), y = B.y0 + r * B.rowH, Wb = B.watch; return { watch: rectKeep(`bw${r}`, { x: B.barX + B.barW / 2 - Wb.w / 2, y: y + Wb.dy, w: Wb.w, h: Wb.h }), a: rectKeep(`ba${r}`, { x: B.ax, y: y + B.ch + 6, w: B.cw, h: B.playH }), b: rectKeep(`bb${r}`, { x: B.bx, y: y + B.ch + 6, w: B.cw, h: B.playH }) }; };
 const prBatRows = () => { const out = []; prac().bat.forEach((x, i) => { const bt = pracBattleOf(x); if (bt && out.length < 2) out.push({ i, bt }); }); return out; };
 function drawPracBattles() {
   const P = prac(), B = prBat(), rows = prBatRows(), Lp = B.left, Rp = B.right;
@@ -5101,7 +5139,7 @@ const PR_BOARD = { x: 30, y: 76, w: 1220, h: 544, slotY: 126, slotX: 640, slotGa
 const PR_START = { x: 960, y: 628, w: 290, h: 78 }, PR_AUTO = { x: 800, y: 640, w: 146, h: 54 };
 const PR_PICK = { x: 290, y: 170, w: 700, h: 380 };
 const prMag = i => ({ x: PR_BOARD.magX + i * PR_BOARD.magGap, y: PR_BOARD.magY, w: PR_BOARD.magW, h: PR_BOARD.magH });
-const prPickUnit = i => ({ x: PR_PICK.x + 24 + i * 132, y: PR_PICK.y + 84, w: 124, h: 64 });
+const prPickUnit = rectCache(i => ({ x: PR_PICK.x + 24 + i * 132, y: PR_PICK.y + 84, w: 124, h: 64 }));
 const prPickLen = i => ({ x: PR_PICK.x + 70 + i * 290, y: PR_PICK.y + 196, w: 270, h: 120, len: i ? 'full' : 'quick' });
 let PR_BOARD_IMG = null;
 function pracBoardImg() {   // the whiteboard (frame, marker doodles, empty sticker spots), baked once per look
@@ -5259,6 +5297,7 @@ function drawPracFac(plan) {   // plan = the TRAINING PLAN tab (load sliders, tr
     ctx.restore();
     for (let i = 5; i < F.lvl; i++) drawStar(c.x + c.w - 22 - (i - 5) * 26, c.y + 20, 11, '#ffd23f', '#8a5a00', 2);   // (levels 6-7: gold stars)
     if (F.build) pracConstruction(c, F, t);
+    if (!F.build && facCond(F) < FAC_WEAR.worn) { ctx.fillStyle = 'rgba(210,200,170,0.35)'; ctx.fillRect(c.x + 4, c.y + 2, c.w - 8, c.h - 4); ctx.strokeStyle = 'rgba(40,30,20,0.6)'; ctx.lineWidth = 2; ctx.beginPath(); const cx = c.x + c.w * 0.3, cy = c.y + 30; ctx.moveTo(cx, cy); ctx.lineTo(cx + 10, cy + 18); ctx.lineTo(cx + 2, cy + 34); ctx.lineTo(cx + 14, cy + 54); ctx.moveTo(cx + c.w * 0.4, cy + 6); ctx.lineTo(cx + c.w * 0.4 - 12, cy + 22); ctx.lineTo(cx + c.w * 0.4 - 4, cy + 40); ctx.stroke(); }   // (worn: faded paint, a few cracks)
     ctx.restore();
     if (PR.sel === k) { ctx.strokeStyle = '#e8b61c'; ctx.lineWidth = 4; ctx.setLineDash([10, 6]); ctx.strokeRect(c.x + 4, c.y + 2, c.w - 8, c.h - 4); ctx.setLineDash([]); }
     // name tag
@@ -5279,6 +5318,8 @@ function drawPracFac(plan) {   // plan = the TRAINING PLAN tab (load sliders, tr
     ctx.fillStyle = RES.dim; ctx.fillText(F.build ? `UNDER CONSTRUCTION: ${F.build.left} of ${plural(F.build.total, 'week')} to go` : F.lvl >= FAC_MAX ? 'FULLY UPGRADED' : `NEXT LEVEL: ${cost} ¤, ${plural(D.wks[F.lvl - 1], 'week')} to build${k === 'rec' && REC_ROOM.slots[F.lvl] > REC_ROOM.slots[F.lvl - 1] ? ', +1 SLOT' : ''}`, 48, 574);
     const can = !F.build && F.lvl < FAC_MAX && LEAGUE.coins >= cost;
     const free = !F.build && F.lvl < FAC_MAX;
+    { const cd = facCond(F); ctx.textAlign = 'left'; ctx.fillStyle = cd < FAC_WEAR.worn ? '#c81b1b' : RES.dim; ctx.font = '13px monospace'; ctx.fillText(`CONDITION ${cd}%`, 44, 584); ctx.fillStyle = RES.bright; ctx.fillRect(44, 594, 290, 7); ctx.fillStyle = cd < FAC_WEAR.worn ? '#c81b1b' : '#2e8b57'; ctx.fillRect(44, 594, 290 * cd / 100, 7); ctx.strokeStyle = RES.line; ctx.lineWidth = 1; ctx.strokeRect(44, 594, 290, 7);
+      if (F.lvl >= 2 && !F.build) menuBtn(PR_FIX, cd >= 100 ? 'REPAIRED' : `REPAIR ${facRepairCost(D, F)} ¤`, cd < 100 && LEAGUE.coins >= facRepairCost(D, F) ? '#6cc070' : RES.bright, 14, null, cd < 100); }
     menuBtn(PR_UP, free ? 'UPGRADE' : '', can ? '#6cc070' : RES.bright, 22, null, free);
     if (!free) { ctx.fillStyle = RES.dim; ctx.font = 'bold 20px monospace'; ctx.textAlign = 'center'; ctx.fillText(F.build ? 'BUILDING' : 'MAXED', PR_UP.x + PR_UP.w / 2, PR_UP.y + PR_UP.h / 2); }
     if (!can && !F.build && F.lvl < FAC_MAX) { ctx.fillStyle = RES.dim; ctx.textAlign = 'center'; uiText('NOT ENOUGH ¤', PR_UP.x + PR_UP.w / 2, PR_UP.y + PR_UP.h + 8, PR_UP.w + 20, 18, 12, 1); }
