@@ -1127,6 +1127,7 @@ const CHANGELOG = [
       "No more black field mid-game on iPhones: the game stays inside the phone's picture memory.",
       "Long games stay smooth: replays keep their poses in a much smaller tape.",
       "Page turns and menu buttons click right away, no hitch on the first tap.",
+      "Debug page: a GPU PROBE switch and a trend line every 10 seconds, to hunt phone lag.",
     ]],
     ["KICKS AND BLOCKS", [
       "The other team's kicker swings as soon as the holder has the ball.",

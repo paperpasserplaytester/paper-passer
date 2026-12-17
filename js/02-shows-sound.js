@@ -4432,7 +4432,7 @@ function celebWhoosh(v = 1) {
   return sndRec(soft ? 'whoosh1' : 'whoosh2', 0.8 * v * (W_.vol[0] + sndRnd() * (W_.vol[1] - W_.vol[0])), { fade: 60, tag: 'w', rate });
 }
 function sndWarm() {   // (SND_USE.warm: the element each fast cue will play through, made and loading before its first use)
-  try { for (const [k, tag] of SND_USE.warm) { const src = COLD_SND[k][0] + (tag ? '#' + tag : ''); if (!sfxPlaying[src]) { const a = sfxPlaying[src] = new Audio(src); a.preload = 'auto'; a.load(); } } } catch (e) {}
+  try { for (const [k, tag] of SND_USE.warm) { const src = COLD_SND[k][0] + (tag ? '#' + tag : ''); if (!sfxPlaying[src]) { const a = sfxPlaying[src] = auNew(src); a.preload = 'auto'; a.load(); } } } catch (e) {}
 }
 // the paper crumple, everywhere it is used (page changes, popups, the cold open's torn page): a short slice of the 2.2 s recording, a different one each
 // time (SND_USE.crumpleAt = where the slices start, crumpleMs / crumpleFade = how long one plays and fades), never the same slice twice running
@@ -4526,10 +4526,10 @@ function playSfx(src, vol, maxMs, fadeMs, fadeInMs = 0, startAt = 0, rate = 1) {
     // one audio element per clip, reused (a new Audio every play left hundreds of media players waiting on GC in Chrome); a re-trigger while it still plays
     // takes the clip's second element and fades the old one out over SFX_FIX.retrig ms (a pause() cut it dead: the cheers)
     let a = sfxPlaying[src];
-    if (!a) a = sfxPlaying[src] = new Audio(src);
+    if (!a) a = sfxPlaying[src] = auNew(src);
     else if (!a.paused && !a.ended) {
       const old = a._ctl; if (old && !old.fadeAt) { old.fadeAt = performance.now(); old.fadeMs2 = sfxRetrig(src); }
-      const b = a._twin || (a._twin = Object.assign(new Audio(src), { _twin: a }));
+      const b = a._twin || (a._twin = Object.assign(auNew(src), { _twin: a }));
       if (!b.paused) b.pause();
       a = sfxPlaying[src] = b;
     }
@@ -4813,7 +4813,7 @@ function bedGo(h) {   // start the handle's sound if it should be playing and ca
 }
 function bedEl(h) {
   try {
-    const el = h.el = new Audio(h.file), o = h.o; el.loop = !h.once && o.to == null; el.preload = 'auto'; el.onerror = () => { h._bad = true; };
+    const el = h.el = auNew(h.file), o = h.o; el.loop = !h.once && o.to == null; el.preload = 'auto'; el.onerror = () => { h._bad = true; };
     if (o.to != null && !h.once) el.addEventListener('timeupdate', () => { if (el.currentTime >= o.to) el.currentTime = o.from || 0; });
     const at = (o.from || 0) + h.pos; if (at > 0) el.addEventListener('loadedmetadata', () => { try { el.currentTime = at; } catch (e) {} }, { once: true });
     sfxGain(el, Math.min(1, h._v)); if (!h._p) { const r = el.play(); if (r && r.catch) r.catch(() => {}); }

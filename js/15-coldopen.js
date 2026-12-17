@@ -189,7 +189,7 @@ function coldSnd(k, v = 1, o = {}) {   // a cue, remembered so the skip can fade
 function coldAmb(k, vol = 1) {
   const A = CO && CO.amb;
   if (A && (!k || A.k !== k)) { const el = A.el; let v = el.volume; const iv = setInterval(() => { v -= 0.04; if (v <= 0) { el.pause(); clearInterval(iv); } else el.volume = v; }, 40); CO.amb = null; }
-  if (k && CO && !CO.amb) { try { const el = new Audio(COLD_SND[k][0]); el.loop = false; el.volume = 0; el.play().catch(() => {}); CO.amb = { k, el, vol, v: 0 }; } catch (e) {} }
+  if (k && CO && !CO.amb) { try { const el = auNew(COLD_SND[k][0]); el.loop = false; el.volume = 0; el.play().catch(() => {}); CO.amb = { k, el, vol, v: 0 }; } catch (e) {} }
 }
 function coldTick(dt) {
   const sc = CO.sc;
@@ -624,7 +624,7 @@ function coldDraw(gameDraw) {
     try { for (const v of crowdCanvases(crowdImg)) if (v.width) ctx.drawImage(v, 0, 0, 2, 2, 0, 0, 2, 2); } catch (e) {} }
   // every recorded cue's element made and loading under the first scenes (a few a frame), so the plays never pay a first decode mid-shot
   if (CO.warm && !sc.field && (CO.warmA || 0) >= 0) { try { const ks = Object.keys(COLD_SND); let n = 0;
-    for (let i = CO.warmA || 0; i < ks.length && n < 3; i++, n++) { const src = COLD_SND[ks[i]][0]; if (!sfxPlaying[src]) { const a = sfxPlaying[src] = new Audio(src); a.preload = 'auto'; try { a.load(); } catch (e) {} } }
+    for (let i = CO.warmA || 0; i < ks.length && n < 3; i++, n++) { const src = COLD_SND[ks[i]][0]; if (!sfxPlaying[src]) { const a = sfxPlaying[src] = auNew(src); a.preload = 'auto'; try { a.load(); } catch (e) {} } }
     CO.warmA = (CO.warmA || 0) + n; if (CO.warmA >= ks.length) CO.warmA = -1; } catch (e) { CO.warmA = -1; } }
   if (sc.field) {
     const roll = CO.roll || 0;

@@ -3574,42 +3574,46 @@ function snapUnbright(c) {   // a copy of the canvas, taken back to the picture 
 // --- frame-time readout (settings > DEBUG > FRAME TIMES; SETTINGS.perfHud, off by default, kept per device) ---
 // fps + the average / worst ms of the game step (update) and of the painting (draw), over the last PERF_HUD.win ms. Costs two clock reads a frame when off.
 const PERF_HUD = { bigMs: 200, bigOut: 20, win: 1000, x: 8, y: 150, font: 15, fontTouch: 20, alpha: 0.78,   // win = ms a reading covers; x / y = its corner (from the left / up from the bottom); font px (touch = phones)
-  spikeMs: 33, spikeGap: 50, backMs: 1500, keep: 12, show: 4, parts: 3, chars: 96, holdMs: 500 };   // spikes: a frame whose update + paint is over spikeMs (or whose gap since the last frame is over spikeGap ms) goes into a ring of `keep`; the HUD shows the last `show` (top `parts` parts each, cut at `chars`). Hold the readout holdMs = copy them all as text (a tap passes through to whatever is under it)
+  trendMs: 10000, trendKeep: 30, spikeMs: 33, spikeGap: 50, backMs: 1500, keep: 12, show: 4, parts: 3, gpuParts: 4, chars: 96, holdMs: 500 };   // spikes: a frame whose update + paint is over spikeMs (or whose gap since the last frame is over spikeGap ms) goes into a ring of `keep`; the HUD shows the last `show` (top `parts` parts each, cut at `chars`). Hold the readout holdMs = copy them all as text (a tap passes through to whatever is under it)
 const perfS = { t0: 0, sN: 0, uS: 0, uM: 0, uN: 0, dS: 0, dM: 0, dN: 0, pN: 0, l1: '', l2: '', l3: '', parts: {}, btn: 0,   // (pN = frames really painted; parts = ms per paint-block part; btn = menuBtn calls last frame)
   fu: 0, fd: 0, fp: {}, spikes: [], box: null, copied: 0,
-  all: {}, aP: 0, aUS: 0, aUM: 0, aUN: 0, aDS: 0, aDM: 0 };   // (perfDump: the same, summed since the last perfDump(true))   // (this frame: update ms, paint ms, parts; the spike ring; the readout's box (game px); when it was last copied)
+  all: {}, aP: 0, aUS: 0, aUM: 0, aUN: 0, aDS: 0, aDM: 0,
+  trend: [], tAt: PERF_HUD.trendMs, tPaints: 0, tGap: 0, tFrames: 0 };   // (TREND: the kept lines, when the next is due, and the paints / frame gaps since the last)   // (perfDump: the same, summed since the last perfDump(true))   // (this frame: update ms, paint ms, parts; the spike ring; the readout's box (game px); when it was last copied)
 let perfVisAt = -1e9; document.addEventListener('visibilitychange', () => { if (!document.hidden) perfVisAt = PERF_NOW(); });   // (FRAME TIMES: when the page last came back from hidden)
 function perfUpd(ms) { if (!SETTINGS.perfHud) return; perfBlk.own += ms; perfS.uS += ms; perfS.uN++; if (ms > perfS.uM) perfS.uM = ms; perfS.fu = ms; perfS.aUS += ms; perfS.aUN++; if (ms > perfS.aUM) perfS.aUM = ms; }
 function perfSpike(gap) {   // frame(), first thing: was the frame before a spike? (covers frames that returned before painting too)
   const P = perfS, sz = canvas.width + 'x' + canvas.height + '@' + RK, rz = P.sz !== undefined && P.sz !== sz, dec = perfBlk.dec || perfDecN > 0;
   P.sz = sz; perfBlk.dec = perfDecN > 0 ? 1 : 0;   // (the canvas size / scale changed since the last frame (fitScreen, dynResTick, an RK step) = RESIZED; an audio decode ran = DEC)
+  if (SETTINGS.perfHud && !document.hidden && gap < 1000) { P.tGap += gap; P.tFrames++; }
   const back = PERF_NOW() - perfVisAt < PERF_HUD.backMs;   // (just back from a hidden page: the gap is the browser's, not ours)
   if (SETTINGS.perfHud && !document.hidden && gap < 1000) {
     const work = P.fu + P.fd;
     if (back && work <= PERF_HUD.spikeMs) { /* (the gap of a page coming back: not a spike) */ }
     else if (work > PERF_HUD.spikeMs || gap > PERF_HUD.spikeGap) {
       if (rz) PERF_TAGS.push('RESIZED'); if (dec) PERF_TAGS.push('DEC'); if (back) PERF_TAGS.push('BACK FROM HIDDEN');
-      let parts = Object.keys(P.fp).map(k => [k, P.fp[k]]).sort((a, b) => b[1] - a[1]).slice(0, PERF_HUD.parts).filter(a => a[1] >= 1);
+      let parts = Object.keys(P.fp).filter(k => !isG(k)).map(k => [k, P.fp[k]]).sort((a, b) => b[1] - a[1]).slice(0, PERF_HUD.parts).filter(a => a[1] >= 1);
+      const gpu = Object.keys(P.fp).filter(isG).map(k => [k, P.fp[k]]).sort((a, b) => b[1] - a[1]).slice(0, PERF_HUD.gpuParts).filter(a => a[1] >= 1);
       if (P.fu > P.fd) {   // (the update cost more than the paint: name its biggest u.* parts (+ u.other = the step's time no part covers) instead of the paint's)
         const up = Object.keys(P.fp).filter(k => k[0] === 'u' && k[1] === '.').map(k => [k, P.fp[k]]), cov = up.reduce((t, a) => t + a[1], 0);
         if (P.fu - cov >= 1) up.push(['u.other', P.fu - cov]);
         parts = up.sort((a, b) => b[1] - a[1]).slice(0, PERF_HUD.parts).filter(a => a[1] >= 1);
       }
       const out = Object.keys(PERF_OUT).map(k => [k, PERF_OUT[k]]).sort((a, b) => b[1] - a[1]).filter((a, i) => a[1] >= PERF_BLK.outMin && (i < 2 || (Math.max(work, gap) > PERF_HUD.bigMs && a[1] > PERF_HUD.bigOut)));   // (a line over bigMs lists every outside cost over bigOut ms: a save shows each setItem)
-      P.spikes.push({ ms: work, gap, u: P.fu, d: P.fd, parts, blk: perfBlk.on ? perfBlk.max : -1, out, st: results ? 'menu:' + results.screen : state + (rec && rec.replaying ? '/replay' : '') + (hl ? '/hl' : ''), tags: PERF_TAGS.slice(), t: Math.round(PERF_NOW() / 100) / 10 });
+      P.spikes.push({ ms: work, gap, u: P.fu, d: P.fd, parts, gpu, blk: perfBlk.on ? perfBlk.max : -1, out, st: results ? 'menu:' + results.screen : state + (rec && rec.replaying ? '/replay' : '') + (hl ? '/hl' : ''), tags: PERF_TAGS.slice(), t: Math.round(PERF_NOW() / 100) / 10 });
       if (P.spikes.length > PERF_HUD.keep) P.spikes.shift();
     }
   }
   P.fu = P.fd = 0; P.fp = {}; PERF_TAGS.length = 0;
   for (const k in PERF_OUT) delete PERF_OUT[k]; perfBlk.max = 0; if (SETTINGS.perfHud) perfBeatOn();   // (01)
 }
-const perfLine = s => `${s.ms.toFixed(0)}ms (gap ${s.gap.toFixed(0)}, upd ${s.u.toFixed(0)}${s.blk >= 0 ? ', blocked ' + s.blk.toFixed(0) : ''})${s.out && s.out.length ? ' out: ' + s.out.map(([k, v]) => k + ' ' + v.toFixed(1)).join(', ') : ''} ${s.st}${s.tags.length ? ' [' + s.tags.join(',') + ']' : ''}${s.parts.length ? '  ' + s.parts.map(([k, v]) => k + ' ' + v.toFixed(0)).join(' ') : ''}`;
+const perfLine = s => `${s.ms.toFixed(0)}ms (gap ${s.gap.toFixed(0)}, upd ${s.u.toFixed(0)}${s.blk >= 0 ? ', blocked ' + s.blk.toFixed(0) : ''})${s.out && s.out.length ? ' out: ' + s.out.map(([k, v]) => k + ' ' + v.toFixed(1)).join(', ') : ''} ${s.st}${s.tags.length ? ' [' + s.tags.join(',') + ']' : ''}${s.parts.length ? '  ' + s.parts.map(([k, v]) => k + ' ' + v.toFixed(0)).join(' ') : ''}${s.gpu.length ? '  ' + s.gpu.map(([k, v]) => k + ' ' + v.toFixed(0)).join(' ') : ''}`;
+const isG = k => k[0] === 'g' && k[1] === '.';
 function perfCopy() {   // the spike ring as text, onto the clipboard (pointerup: phones only allow it from a finger's release)
   // (this handler was the phone's 'out: pointerup 77.0 pre [pointerup 14-career-input:2133 76]' = the hold-to-copy itself; its parts are marked 'copy text / copy clip / copy log')
   return perfTime('copy text', perfCopyTxt, null, []);
 }
 function perfCopyTxt() {
-  const P = perfS, txt = `Paper Passer spikes  ${gfxMode()} L${liteLevel()}  ${canvas.width}x${canvas.height} x${RK.toFixed(2)}  ${phoneTestTxt()}  ${navigator.userAgent}\n` + (P.l1 ? P.l1 + '\n' + P.l2 + '\n' + P.l3 + '\n' : '') + phoneLine() + '\n' + crowdAiLine() + '\n' + netLinkLine() + `SAFETY audit ${SAFETY_N.audit} stuck ${SAFETY_N.stuck} stall ${SAFETY_N.stall} snap ${SAFETY_N.snap} slip ${SAFETY_N.slip} mesh ${SAFETY_N.mesh}\n` + (fpsCap.log.length ? 'LOCKS ' + fpsCap.log.join(' | ') + '\n' : '') + (LOAD_T.s ? 'LOAD ' + LOAD_T.s + '\n' : '') + P.spikes.map(s => `t${s.t}s  ` + perfLine(s)).join('\n');
+  const P = perfS, txt = `Paper Passer spikes  ${gfxMode()} L${liteLevel()}  ${canvas.width}x${canvas.height} x${RK.toFixed(2)}  ${phoneTestTxt()}  ${navigator.userAgent}\n` + (P.l1 ? P.l1 + '\n' + P.l2 + '\n' + P.l3 + '\n' : '') + phoneLine() + '\n' + crowdAiLine() + '\n' + netLinkLine() + `SAFETY audit ${SAFETY_N.audit} stuck ${SAFETY_N.stuck} stall ${SAFETY_N.stall} snap ${SAFETY_N.snap} slip ${SAFETY_N.slip} mesh ${SAFETY_N.mesh}\n` + (fpsCap.log.length ? 'LOCKS ' + fpsCap.log.join(' | ') + '\n' : '') + (LOAD_T.s ? 'LOAD ' + LOAD_T.s + '\n' : '') + P.spikes.map(s => `t${s.t}s  ` + perfLine(s)).join('\n') + (P.trend.length ? '\nTREND\n' + P.trend.join('\n') : '');
   return perfTime('copy clip', perfCopyClip, null, [txt]);
 }
 function perfCopyClip(txt) {
@@ -3635,16 +3639,44 @@ function canvasLine() {
   const g = canvasGroups(), ks = CANVAS_MEM.groups.filter(k => g[k] >= 524288).sort((a, b) => g[b] - g[a]);
   return `CANVAS ${Math.round(cvMB(g.total))}/${CANVAS_MEM.touchMB} MB (${ks.map(k => CV_SHORT[k] + ' ' + Math.round(cvMB(g[k]))).join(' ')})`;
 }
+// TREND: every PERF_HUD.trendMs since the page loaded, one line of what can grow over a long session (the hold-to-copy text ends with the last trendKeep)
+function perfTrend(now) {
+  const P = perfS, MB = b => +cvMB(b).toFixed(1);
+  const fps = P.tGap ? Math.round(P.tPaints * 1000 / P.tGap) : 0, gap = Math.round(P.tGap / Math.max(1, P.tFrames));
+  const cv = canvasLine(), docCv = document.getElementsByTagName('canvas').length;   // (canvasLine prunes CV_REFS, so its length = the canvases alive)
+  let snd = 0; for (const f in sbufSz) if (sbuf[f]) snd += sbufSz[f];
+  const seen = new Set();   // (a tape in two lists is weighed once)
+  const tapes = [['clips', HTS.clips], ['game', HTS.game], ['rec', [rec, lastRec]], ['hl', highlights]].map(([name, list]) => {
+    let n = 0, b = 0;
+    for (const c of list) { const F = c && c.frames; if (!F) continue; n += F.length; if (!seen.has(F)) { seen.add(F); b += perfTapeBytes(F, seen); } }
+    return `${name} ${n}f ${MB(b)}MB`;
+  });
+  P.trend.push(`t${Math.round(now / 1000)}s ${fps}fps gap ${gap}ms ${cv} cv ${CV_REFS.length}+${docCv} audio ${auLive()} sbuf ${MB(snd)}MB tape ${tapes.join(', ')} text ${TEXT_CACHE.size} av ${AV_CACHE.size}`);
+  if (P.trend.length > PERF_HUD.trendKeep) P.trend.shift();
+  P.tAt = (Math.floor(now / PERF_HUD.trendMs) + 1) * PERF_HUD.trendMs; P.tPaints = P.tGap = P.tFrames = 0;
+}
+// a tape's frames in rough bytes: the typed arrays as they are, 16 a value for the rest (a frame's players only if it holds them), each look store once
+function perfTapeBytes(F, seen) {
+  let b = 0;
+  for (const f of F) {
+    b += 600 + (f[TAPE_N] ? f[TAPE_N].byteLength : 0) + (f[TAPE_X] ? f[TAPE_X].length * 16 : 0) + (f.looks ? f.looks.byteLength : 0);
+    const own = Object.getOwnPropertyDescriptor(f, 'players'), ps = own && own.value;
+    if (ps && ps.length) b += ps.length * Object.keys(ps[0]).length * 16;
+    const S = f.lkS; if (S && S.a && !seen.has(S)) { seen.add(S); b += S.a.byteLength || S.a.length * 16; }
+  }
+  return b;
+}
 function perfDraw(ms, now) {
   if (!SETTINGS.perfHud) return;
   const P = perfS; perfBlk.own += ms; P.dS += ms; P.dN++; if (ms > P.dM) P.dM = ms; P.fd = ms; P.aP++; P.aDS += ms; if (ms > P.aDM) P.aDM = ms;
+  P.tPaints++; if (now >= P.tAt) perfTrend(now);
   if (now - P.t0 < PERF_HUD.win) return;
   const f = n => n.toFixed(1), lv = liteLevel();
   const fps = Math.round(P.dN * 1000 / Math.max(1, now - P.t0));
   P.l1 = `${fps} FPS: ${fpsReason(fps)}   STEP ${Math.round(P.sN * 1000 / Math.max(1, now - P.t0))}/s ${frameLoop.rate ? 'COUNTED' : 'ACC'} ${Math.round(frameLoop.hz)}Hz   UPD ${f(P.uS / Math.max(1, P.uN))} / ${f(P.uM)}   DRAW ${f(P.dS / Math.max(1, P.dN))} / ${f(P.dM)} ms${ctxLeakN ? '   CTX LEAK ' + ctxLeakN : ''}`;
   P.l2 = `avg / worst   ${gfxMode()}${lv ? ' L' + lv : ''}   ${canvas.width}x${canvas.height} (x${RK.toFixed(2)})  HI${RK_HI}  DM ${dmOn ? 'on' : 'off'}  BTN ${P.btn}`;
   P.l2 += `  ${canvasLine()}  ${phoneTestTxt()}`;   // (the phone test switches)   // (canvas memory alive by group: Safari hands back blank canvases past its budget = black frames)
-  const top = Object.keys(P.parts).map(k => [k, P.parts[k] / Math.max(1, P.dN)]).sort((a, b) => b[1] - a[1]).slice(0, 2);
+  const avg = Object.keys(P.parts).map(k => [k, P.parts[k] / Math.max(1, P.dN)]).sort((a, b) => b[1] - a[1]), top = avg.filter(a => !isG(a[0])).slice(0, 2).concat(avg.filter(a => isG(a[0])).slice(0, PERF_HUD.gpuParts));
   P.l3 = `${Math.round(P.pN * 1000 / Math.max(1, now - P.t0))} paints/s   ` + (top.length ? top.map(([k, v]) => `${k} ${f(v)}`).join('   ') + ' ms' : '');
   P.t0 = now; P.uS = P.uM = P.uN = P.dS = P.dM = P.dN = P.pN = P.sN = 0; P.parts = {};
 }
@@ -3654,7 +3686,10 @@ function perfUWrap(name, tag) {   // (a whole call as a u.* part, nested inside 
   const w = function () { if (!SETTINGS.perfHud) return f.apply(this, arguments); const t = PERF_NOW(); try { return f.apply(this, arguments); } finally { perfMark(tag, t); } };
   w.__pu = f; window[name] = w;
 }
-function perfMark(name, t) { const n = PERF_NOW(), d = n - t; perfS.parts[name] = (perfS.parts[name] || 0) + d; perfS.fp[name] = (perfS.fp[name] || 0) + d; perfS.all[name] = (perfS.all[name] || 0) + d; if (d > CHORE.warnMs && (name[0] === 'u' || name[0] === 'f') && name[1] === '.' && liveNow()) perfNote('LIVE ' + name + ' ' + Math.round(d)); return n; }
+function perfMark(name, t) { const n = PERF_NOW(), d = n - t; perfS.parts[name] = (perfS.parts[name] || 0) + d; perfS.fp[name] = (perfS.fp[name] || 0) + d; perfS.all[name] = (perfS.all[name] || 0) + d; if (d > CHORE.warnMs && (name[0] === 'u' || name[0] === 'f') && name[1] === '.' && liveNow()) perfNote('LIVE ' + name + ' ' + Math.round(d));
+  return PHONE_TEST.probe && name[0] === 'd' && name[1] === '.' && name !== 'd.avNew' ? perfProbe(name.slice(2)) : n; }
+// GPU PROBE (DEBUG page): reading one pixel back waits for the browser to finish everything drawn so far, so its ms = the GPU cost of the part just drawn (g.<part>)
+function perfProbe(part) { const t = PERF_NOW(); try { ctx.getImageData(0, 0, 1, 1); } catch (e) {} return perfMark('g.' + part, t); }
 perfUWrap('reset', 'u.reset'); perfUWrap('liveFormPick', 'u.reset.form');   // (a 20-43 ms upd in pre names the new play's set-up)
 // the end-of-game reel under the result screen's paper: every HLREEL.bgEvery-th frame, into a canvas HLREEL.bgK x the size (the global ctx points at it
 // while draw() runs, with the main ctx's own hooks copied on), blitted under the result screen every frame
@@ -3946,8 +3981,8 @@ function paintFrame(paintT0, pm, now) {
   if (pm) pt = perfMark('misc', pt);
   if (ACH_T || ACH_TQ.length) achToastDraw();   // (an achievement strip over any screen)
   brightPass();
-  if (pm) { pt = perfMark('bright', pt); perfS.pN++; perfS.btn = UI_BTNS.length; }
-  ctx.save(); ctx.setTransform(RK, 0, 0, RK, PAD * RK, 0); perfDraw(PERF_NOW() - paintT0, now); drawPerfHud(); ctx.restore();   // (the readout times the brighten pass too)
+  if (pm) { pt = perfMark('bright', pt); perfS.pN++; perfS.btn = UI_BTNS.length; if (PHONE_TEST.probe) perfProbe('bright'); }
+  ctx.save(); ctx.setTransform(RK, 0, 0, RK, PAD * RK, 0); perfDraw(PERF_NOW() - paintT0, now); drawPerfHud(); ctx.restore(); if (pm && PHONE_TEST.probe) perfProbe('hud');   // (the readout times the brighten pass too)
   } finally { drawRandOff(); }
 }
 // the first touch (a menu, long before a play) gets everything that would otherwise be built mid-play ready: the audio context and its clip buffer (decoded on
@@ -3957,8 +3992,8 @@ function warmUp() {
   if (warmed) return; warmed = true;
   try { ac(); } catch (err) {}
   try {
-    for (const src of Object.values(SFX)) if (typeof src === 'string' && !sfxPlaying[src] && !(sbufOn() && (!SBUF.skip.test(src) || bedFiles.has(src) || src === SFX.crowd))) { const a = new Audio(src); a.preload = 'auto'; try { a.load(); } catch (err) {} sfxPlaying[src] = a; }   // (phones play these from buffers, the crowd bed is a bed loop: no element to preload)
-    for (let i = 0; i < 2; i++) if (!stepEls[i]) { const el = stepEls[i] = new Audio('audio/steps_grass.mp3'); el.volume = 0; el.preload = 'auto'; el.preservesPitch = false; el.mozPreservesPitch = false; el.webkitPreservesPitch = false; try { el.load(); } catch (err) {} }
+    for (const src of Object.values(SFX)) if (typeof src === 'string' && !sfxPlaying[src] && !(sbufOn() && (!SBUF.skip.test(src) || bedFiles.has(src) || src === SFX.crowd))) { const a = auNew(src); a.preload = 'auto'; try { a.load(); } catch (err) {} sfxPlaying[src] = a; }   // (phones play these from buffers, the crowd bed is a bed loop: no element to preload)
+    for (let i = 0; i < 2; i++) if (!stepEls[i]) { const el = stepEls[i] = auNew('audio/steps_grass.mp3'); el.volume = 0; el.preload = 'auto'; el.preservesPitch = false; el.mozPreservesPitch = false; el.webkitPreservesPitch = false; try { el.load(); } catch (err) {} }
   } catch (err) {}
 }
 window.addEventListener('pointerdown', warmUp, { capture: true, once: true });

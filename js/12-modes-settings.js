@@ -2258,7 +2258,7 @@ function stepAudio() {
       continue;
     }
     let el = stepEls[i];   // (the volume is tracked here, never read back off the element: phones that ignore .volume read 1, which kept the steps playing at full volume)
-    if (want > 0.002 && !el) { try { el = stepEls[i] = new Audio('audio/steps_grass.mp3'); el.volume = 0; el.preservesPitch = false; el.mozPreservesPitch = false; el.webkitPreservesPitch = false; } catch (e) { continue; } }
+    if (want > 0.002 && !el) { try { el = stepEls[i] = auNew('audio/steps_grass.mp3'); el.volume = 0; el.preservesPitch = false; el.mozPreservesPitch = false; el.webkitPreservesPitch = false; } catch (e) { continue; } }
     if (!el) continue;
     const ev = el._v || 0, nv = Math.max(0, Math.min(1, ev + Math.max(-STEPS.fade / 60, Math.min(STEPS.fade / 60, want - ev))));
     el._v = nv; sfxGain(el, nv);
@@ -5635,9 +5635,9 @@ const TOUCH_HELP = [
 // the debug page: goes over the settings screen (DEBUG, bottom of the settings panel)
 let dbgUI = false;
 const DBG_PANEL = { x: 330, y: 50, w: 620, h: 650 };
-const DBG_BTNS = { hit: { x: 370, y: 140, w: 265, h: 54 }, fld: { x: 645, y: 140, w: 265, h: 54 }, mobile: { x: 370, y: 204, w: 265, h: 54 }, hash: { x: 645, y: 204, w: 265, h: 54 }, tools: { x: 370, y: 268, w: 265, h: 54 }, blit: { x: 645, y: 268, w: 265, h: 54 }, perf: { x: 370, y: 332, w: 265, h: 54 }, tick: { x: 645, y: 332, w: 265, h: 54 }, net: { x: 370, y: 396, w: 265, h: 54 }, gpu: { x: 645, y: 396, w: 265, h: 54 }, dyn: { x: 370, y: 460, w: 265, h: 54 }, store: { x: 645, y: 460, w: 265, h: 54 }, turn: { x: 370, y: 522, w: 85, h: 48 }, turnTex: { x: 459, y: 522, w: 85, h: 48 }, shadow: { x: 553, y: 522, w: 85, h: 48 }, taps: { x: 645, y: 522, w: 85, h: 48 }, res: { x: 736, y: 522, w: 85, h: 48 }, edge: { x: 370, y: 578, w: 130, h: 48 }, link: { x: 510, y: 578, w: 272, h: 48 }, pops: { x: 792, y: 578, w: 118, h: 48 }, back: { x: 736, y: 636, w: 174, h: 46 }, zones: { x: 370, y: 636, w: 174, h: 46 }, routes: { x: 553, y: 636, w: 174, h: 46 } };   // (zones / routes = the DBG_OV field overlay)
+const DBG_BTNS = { hit: { x: 370, y: 140, w: 265, h: 54 }, fld: { x: 645, y: 140, w: 265, h: 54 }, mobile: { x: 370, y: 204, w: 265, h: 54 }, hash: { x: 645, y: 204, w: 265, h: 54 }, tools: { x: 370, y: 268, w: 265, h: 54 }, blit: { x: 645, y: 268, w: 265, h: 54 }, perf: { x: 370, y: 332, w: 265, h: 54 }, tick: { x: 645, y: 332, w: 265, h: 54 }, net: { x: 370, y: 396, w: 265, h: 54 }, gpu: { x: 645, y: 396, w: 265, h: 54 }, dyn: { x: 370, y: 460, w: 265, h: 54 }, store: { x: 645, y: 460, w: 265, h: 54 }, turn: { x: 370, y: 522, w: 85, h: 48 }, turnTex: { x: 459, y: 522, w: 85, h: 48 }, shadow: { x: 553, y: 522, w: 85, h: 48 }, taps: { x: 645, y: 522, w: 85, h: 48 }, res: { x: 736, y: 522, w: 85, h: 48 }, probe: { x: 825, y: 522, w: 85, h: 48 }, edge: { x: 370, y: 578, w: 130, h: 48 }, link: { x: 510, y: 578, w: 272, h: 48 }, pops: { x: 792, y: 578, w: 118, h: 48 }, back: { x: 736, y: 636, w: 174, h: 46 }, zones: { x: 370, y: 636, w: 174, h: 46 }, routes: { x: 553, y: 636, w: 174, h: 46 } };   // (zones / routes = the DBG_OV field overlay)
 // TOUCH: the debug page fills the screen, a 4-wide grid of finger-tall switches
-const DBG_GRID = ['hit', 'fld', 'mobile', 'hash', 'tools', 'blit', 'perf', 'tick', 'net', 'gpu', 'dyn', 'store', 'turn', 'turnTex', 'shadow', 'taps', 'res', 'edge', 'link', 'pops', 'zones', 'routes', '', 'back'];
+const DBG_GRID = ['hit', 'fld', 'mobile', 'hash', 'tools', 'blit', 'perf', 'tick', 'net', 'gpu', 'dyn', 'store', 'turn', 'turnTex', 'shadow', 'taps', 'res', 'edge', 'link', 'pops', 'zones', 'routes', 'probe', 'back'];
 function dbgLayout() { if (!TOUCH) return; Object.assign(DBG_PANEL, { x: 10, y: 6, w: 1260, h: 708 }); DBG_GRID.forEach((k, i) => { if (k) Object.assign(DBG_BTNS[k], { x: 24 + (i % 4) * 310, y: 72 + Math.floor(i / 4) * 104, w: 300, h: 90 }); }); }
 const DBG_OV = { zones: false, routes: false, live: null, key: -1, n: 0 };   // debug overlay (not saved): ZONES = each zone defender's area + man lines + the coverage, ROUTES = every route + the combos; live and in replays (rec.kits.dbg)   // (edge / marks / lock = PHONE_TEST.edge, PHONE_TEST.marks, FPS_CAP.gapLock)   // (turn / shadow / res = PHONE_TEST)   // (dyn = ADAPTIVE: LAST GAME readout)   // (perf = the frame-time readout, see PERF_HUD; net = FAKE LAG for testing online, see NET_SIM)
 function drawDebug() {
@@ -5655,6 +5655,7 @@ function drawDebug() {
   menuBtn(DBG_BTNS.tools, `HIDE TOOLS: ${SETTINGS.hideTools ? 'ON' : 'OFF'}`, Y, 20);
   menuBtn(DBG_BTNS.blit, `FIELD BLIT: ${PHONE_TEST.blit}`, Y, 20); menuBtn(DBG_BTNS.tick, `TICK PATHS: ${PHONE_TEST.tickPath ? 'ON' : 'OFF'}`, Y, 20);   // (white-line hunt 2, PHONE_TEST.blit / tickPath)   // (the start screen's ANIMATION LIBRARY + TEST MODE)
   menuBtn(DBG_BTNS.taps, 'TAPS\n' + (PHONE_TEST.taps ? 'ON' : 'OFF'), Y, 16);   // (every press while paused, listed over the pause sheet: tapLogNote)
+  menuBtn(DBG_BTNS.probe, 'GPU PROBE\n' + (PHONE_TEST.probe ? 'ON' : 'OFF'), Y, 14);   // (a timed one-pixel read-back after each draw part: perfProbe; needs FRAME TIMES, so turning it on turns that on)
   menuBtn(DBG_BTNS.perf, `FRAME TIMES: ${SETTINGS.perfHud ? 'ON' : 'OFF'}`, Y, 20);   // (fps + update / draw ms in a corner of every screen)
   menuBtn(DBG_BTNS.net, `FAKE LAG: ${SETTINGS.netSim || 'OFF'}`, Y, 24);   // (online test bench: delays / drops what this device receives)
   menuBtn(DBG_BTNS.gpu, 'GPU: ' + PHONE_TEST.gpu, Y, 20); menuBtn(DBG_BTNS.turn, 'TURN\n' + PHONE_TEST.turn, Y, 16); menuBtn(DBG_BTNS.turnTex, 'TURN TEX\n' + PHONE_TEST.turnTex, Y, 16); menuBtn(DBG_BTNS.shadow, 'SHADOW\n' + PHONE_TEST.shadow, Y, 16); menuBtn(DBG_BTNS.res, 'RES\n' + PHONE_TEST.res, Y, 16);   // (turn / res halved for TURN TEX / MENU RES)   // (phone test switches, not saved)
@@ -5705,6 +5706,7 @@ function debugClick(p) {
   else if (inBtn(p, DBG_BTNS.fld)) FIELD_CACHE.on = !FIELD_CACHE.on;
   else if (inBtn(p, DBG_BTNS.blit) || inBtn(p, DBG_BTNS.tick)) { if (inBtn(p, DBG_BTNS.blit)) { const L = PHONE_TEST.blits; PHONE_TEST.blit = L[(L.indexOf(PHONE_TEST.blit) + 1) % L.length]; } else PHONE_TEST.tickPath = !PHONE_TEST.tickPath; fieldFree(); }   // (the cache is baked again)
   else if (inBtn(p, DBG_BTNS.taps)) { PHONE_TEST.taps = !PHONE_TEST.taps; TAP_LOG.length = 0; }
+  else if (inBtn(p, DBG_BTNS.probe)) { PHONE_TEST.probe = !PHONE_TEST.probe; if (PHONE_TEST.probe) SETTINGS.perfHud = true; }
   else if (inBtn(p, DBG_BTNS.hash)) { PHONE_TEST.noHash = !PHONE_TEST.noHash; fieldFree(); }   // (the cache is baked again without / with them)
   else if (inBtn(p, DBG_BTNS.tools)) SETTINGS.hideTools = !SETTINGS.hideTools;
   else if (inBtn(p, DBG_BTNS.perf)) SETTINGS.perfHud = !SETTINGS.perfHud;
