@@ -430,7 +430,7 @@ const PCR = {
   // audYd = yards for an audible / hot route that worked; keys = the PST keys the marks read; expect = the grade the coach wants from a starter / a backup (curveK trust a point
   // off it at the whistle); styles = the head coach's strictness (minus marks x, expected grade +), lean = his hidden subject x leanK; mid = an average grade: the season average
   // moves the depth gap (depthK points a grade point), the deal's top offer (dealK share) and the award score (awardK)
-  gr: { mixLo: 0.25, mixHi: 0.75, trustK: 0.8, gameCap: 6, gainK: 0.48, lossK: 1.8, decTrust: 3, base: 60, span: 40, prior: 2, openYd: 2.5, covYd: 1.2, routeYd: 1.5, routeBad: 3, routeV: 6, routeSlack: 0.6, blkS: 0.6, blkMinS: 1.2, missYd: 3,
+  gr: { mixLo: 0.25, mixHi: 0.75, trustK: 0.8, gameCap: 6, gainK: 0.48, dbGainK: 0.75, lossK: 1.8, decTrust: 3, base: 60, span: 40, prior: 2, openYd: 2.5, covYd: 1.2, routeYd: 1.5, routeBad: 3, routeV: 6, routeSlack: 0.6, blkS: 0.6, blkMinS: 1.2, missYd: 3,
     sackS: 3, scrGood: 5, scrBad: 1, audYd: 5, to: { pts: 15, half: 0.5, heaveS: 5, trust: 0.3 }, expect: [70, 60], curveK: 0.12, mid: 70, depthK: 0.1, dealK: 1, awardK: 0.04, leanK: 1.3,
     kind: { ROUTES: 'ob', BLOCKING: 'ob', HANDS: 'pr', AWARENESS: 'pr', READS: 'ob', POCKET: 'ob', ACCURACY: 'pr', COMMAND: 'pr', VISION: 'ob', PROTECTION: 'ob', RUNNING: 'pr', SECURITY: 'pr', COVERAGE: 'ob', TECHNIQUE: 'ob', TACKLING: 'pr', BALL: 'pr' },
     keys: { QB: ['pc', 'pt', 'pi', 'sq', 'fm', 'py', 'cy', 'ct'], WR: ['rc', 'rt', 'dr', 'fm'], RB: ['ca', 'cy', 'ct', 'rc', 'rt', 'dr', 'fm', 'mtf'], DB: ['tk', 'ta', 'ic', 'pd', 'ctg', 'crc', 'cyd', 'ctd', 'ff', 'mtk', 'dt'] },
@@ -709,7 +709,7 @@ function pcrFocus(k) {
   pcrBodyTypeEnd(!!k);
   const F = pcrForm; F.focus = k;
   if (!KB_TOUCH) return;
-  if (!k) { if (KB_T && KB_T.pcr) KB_T = null; return; }
+  if (!k) { if (KB_T && KB_T.pcr) { KB_T = null; try { kbSync(); } catch (e) {} } return; }   // (the phone's input drops its focus with the field, so the next tap on a name opens it fresh)
   KB_T = { pcr: true, get: () => pcrForm && pcrForm.focus ? pcrForm[pcrForm.focus] : '', set: v => { if (pcrForm && pcrForm.focus) pcrForm[pcrForm.focus] = String(v).replace(/[^A-Za-z '\-.]/g, '').slice(0, PCR.nameMax); }, done: () => pcrFocus(null) };
   try { if (!kbIn) kbSetup(); kbIn.maxLength = PCR.nameMax; kbIn.inputMode = 'text'; kbSync(); } catch (e) {}
 }
@@ -736,7 +736,7 @@ function pcrNewClick(p) {
 }
 function pcrBuildClick(F, p) {
   const U = PCR.ui;
-  if (inBtn(p, BACK_BTN)) { pcrBodyTypeEnd(); F.page = 1; PCRN.drag = null; if (tour) tourEnd(true); return; }   // (everything picked stays)
+  if (inBtn(p, BACK_BTN)) { pcrBodyTypeEnd(); pcrFocus(null); F.page = 1; PCRN.drag = null; if (tour) tourEnd(true); return; }   // (everything picked stays)
   const gk = pcrBodyGrab(p);
   if (gk) {   // the ruler / scale: held from the press (14 lets it through at once); moved = a drag, which wins over the typed number; a still release types (pcrBodyUp)
     Object.assign(PCRN, { drag: gk, id: PCRN.down, p0: p, moved: false, type: KB_TOUCH || inBtn(p, gk === 'ht' ? U.ruN : U.scN) });
@@ -1243,6 +1243,7 @@ const PCR_WANT = { spots: { DB: [['CB', 'CORNER'], ['S', 'SAFETY']], WR: [['OUT'
 const pcrSpots = () => pcr && PCR_WANT.spots[pcr.pos] || null;
 const pcrWantBest = () => pcr.pos === 'DB' ? pcrG(pcr) : pcr.pos === 'WR' ? (pcr.arch === 'slot' ? 'SLOT' : 'OUT') : 'TB';   // (the spot his archetype is built for)
 const pcrWant = () => pcr && pcr.want || null;
+const pcrGroupLabel = p => (pcr && pcr.pos === 'DB' && pcr.want && p && p === pcrMe() && pcr.want.spot) || p.group;   // (the roster's position label: the spot he demanded; his group stays what ratings and saves use)
 function pcrWantSet(P) {   // ASK COACH: the card's spot and side become his; a spot that is not his best costs a little trust
   const S = pcrSpots()[P.s][0], sd = pcr.pos === 'RB' ? '' : PCR_WANT.sides[P.d][0], was = pcrWant();
   pcr.want = { spot: S, side: sd };
@@ -1659,7 +1660,7 @@ function pcrWave() {   // Q on a run call: waved off to a pass (trust tier 'wave
 }
 function pcrTrust(d, G = pcr.g) {   // G = the game this moves trust in (its marks and its final win / loss): one game never moves it more than PCR.gr.gameCap from kickoff (G.t0), either way
   if (!d) return; const was = pcr.trust, T = pcrPos().trust;
-  pcr.trust = Math.max(0, Math.min(100, pcr.trust + (d < 0 ? d * PCR.rec[pcr.rec].patience * PCR.gr.lossK : d * PCR.gr.gainK)));
+  pcr.trust = Math.max(0, Math.min(100, pcr.trust + (d < 0 ? d * PCR.rec[pcr.rec].patience * PCR.gr.lossK : d * (pcr.pos === 'DB' ? PCR.gr.dbGainK : PCR.gr.gainK))));
   if (G && G.t0 != null) pcr.trust = d > 0 ? Math.min(pcr.trust, Math.max(was, G.t0 + PCR.gr.gameCap)) : Math.max(pcr.trust, Math.min(was, G.t0 - PCR.gr.gameCap));   // (earned slowly, lost fast: PCR.gr.gainK / lossK) if (pcr.trust >= T[T.length - 1].t) pcrAch('carTrust');
   if (d > 0) { let n = 0; for (let i = 1; i < T.length; i++) if (pcr.trust >= T[i].t) n++; pcrAchT('carPlTrust', n, ACH.car.plTrust); }
   if (pcrGameOn() && pcr.g && was >= PCR.game.benchT && pcr.trust < PCR.game.benchT && !pcr.g.bench) { pcr.g.bench = 1; showTopCallout('COACH SITS YOU A SERIES'); }   // (fell under the bench line in a game)
@@ -2839,7 +2840,7 @@ function pcrPlace(slots, picks, def) {   // (placeRoster, your team) a receiver 
     if (!pcr || !pcrMain('COVER') || LG_SAND) return;
     const me = pcrMe(), w = pcrWant(); if (!me || isOut(me) || (picks.indexOf(me) >= 0 && !w)) return;
     const grp = w && w.spot || me.group, R = w && w.side === 'R';   // (DEMAND A POSITION: his spot, and the top / bottom one of it)
-    let best = -1; for (let i = 0; i < slots.length; i++) { const p = slots[i][0]; if (p && slots[i][1] === grp && (best < 0 || (R ? p.y > slots[best][0].y : p.y < slots[best][0].y))) best = i; }
+    let best = -1; for (let i = 0; i < slots.length; i++) { const p = slots[i][0]; if (p && slots[i][1] === grp && (grp === 'CB' ? p === cbT || p === cbB : grp === 'S' ? p === sT || p === sB : true) && (best < 0 || (R ? p.y > slots[best][0].y : p.y < slots[best][0].y))) best = i; }
     const at = picks.indexOf(me); if (best < 0 || at === best) return;
     if (at >= 0) picks[at] = slots[at][1] === slots[best][1] ? picks[best] : null;   // (his old spot goes to the man he displaces, or a bench man of its group)
     picks[best] = me;
@@ -7527,14 +7528,14 @@ function pcrResPanel(x, y, w, h) {
   // the trust bar: kickoff -> now (flat when you did not play)
   const now = uiNow(); if (P.at == null) P.at = now;
   const u = P.out ? 1 : Math.min(1, (now - P.at) / 1000 / T.barS); if (u < 1) menuMoving = true;
-  const e = u * u * (3 - 2 * u), v = P.out ? P.t0 : P.t0 + (P.t1 - P.t0) * e, bx = x + 16, by = y + 78, bw = w - 150;
+  const e = u * u * (3 - 2 * u), v = P.out ? P.t0 : P.t0 + (P.t1 - P.t0) * e, bx = x + 16, by = y + 76, bw = w - 150;
   pencilBar(bx, by, bw, 18, v / 100, v >= 50 ? 'green' : v >= 30 ? 'yellow' : 'red', 16, 5); pcrTrustTicks(bx, by, bw);
   const TT = pcrPos().trust; for (let i = 1; i < TT.length; i++) if (TT[i].t > v) { const tx = bx + bw * TT[i].t / 100; ctx.strokeStyle = T.lit; ctx.lineWidth = 4; ctx.beginPath(); ctx.moveTo(tx, by - 6); ctx.lineTo(tx + 1, by + 24); ctx.stroke(); break; }
   const d = P.out ? 0 : Math.sign(Math.round(P.t1 - P.t0));
   if (d) { const ax = bx + bw + 24, ay = by + 9, c = d > 0 ? GRS_T.up : GRS_T.dn; ctx.strokeStyle = c; ctx.fillStyle = c; ctx.lineWidth = 4; ctx.lineCap = 'round';
     ctx.beginPath(); ctx.moveTo(ax, ay + d * 10); ctx.lineTo(ax, ay - d * 2); ctx.stroke(); ctx.beginPath(); ctx.moveTo(ax, ay - d * 12); ctx.lineTo(ax - 8, ay - d * 1); ctx.lineTo(ax + 8, ay - d * 1); ctx.closePath(); ctx.fill(); }
   if (P.p1 != null && pcrPtLive()) {   // QB TRUST (a QB: his partner receiver's): kickoff -> now, an arrow when it moved
-    const p0 = P.p0 != null ? P.p0 : P.p1, q = p0 + (P.p1 - p0) * e, qy = y + 110, lv = pcrPtLv(q);
+    const p0 = P.p0 != null ? P.p0 : P.p1, q = p0 + (P.p1 - p0) * e, qy = y + 106, lv = pcrPtLv(q);
     ctx.fillStyle = RES.dim; ctx.textAlign = 'left'; uiText(pcrPos().ptLbl, bx, qy, 110, 16, 13, 1);
     pencilBar(bx + 116, qy - 6, bw - 116, 12, q / 100, lv >= 3 ? 'green' : lv >= 1 ? 'yellow' : 'red', 12, 6);
     const dq = Math.sign(Math.round(P.p1 - p0));
@@ -7542,7 +7543,7 @@ function pcrResPanel(x, y, w, h) {
       ctx.beginPath(); ctx.moveTo(ax, qy + dq * 7); ctx.lineTo(ax, qy - dq * 1); ctx.stroke(); ctx.beginPath(); ctx.moveTo(ax, qy - dq * 9); ctx.lineTo(ax - 6, qy - dq * 1); ctx.lineTo(ax + 6, qy - dq * 1); ctx.closePath(); ctx.fill(); }
     ctx.textAlign = 'center';
   }
-  if (pcrMain('COVER') && !P.out) { ctx.fillStyle = RES.dim; ctx.textAlign = 'left'; uiText(PCR_DB_REP[pcrDbRepLv()], x + 16, y + h - 18, w * 0.6, 16, 13, 1); ctx.textAlign = 'center'; }   // (a defensive back's reputation: how much QBs test him)
+  if (pcrMain('COVER') && !P.out) { ctx.fillStyle = RES.dim; ctx.textAlign = 'left'; uiText(PCR_DB_REP[pcrDbRepLv()], x + 16, y + h - 8, w * 0.6, 16, 13, 1); ctx.textAlign = 'center'; }   // (a defensive back's reputation, the last row under the trust and partner bars: how much QBs test him)
   // STARTER / BENCHED: trust crossed the coach's line this game
   const st = !P.out && P.t0 <= Gs.startT && P.t1 > Gs.startT ? 'start' : !P.out && P.t0 >= Gs.benchT && P.t1 < Gs.benchT ? 'bench' : null;
   if (st && u >= 1) { ctx.translate(x + w - 62, y + 60); ctx.rotate(-0.18); ctx.strokeStyle = T.stamp[st]; ctx.fillStyle = T.stamp[st]; ctx.lineWidth = 3; ctx.strokeRect(-52, -16, 104, 32);

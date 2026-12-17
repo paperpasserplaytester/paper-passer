@@ -1737,6 +1737,7 @@ function coinAutoFace() {
   coinFaceKey = key;
   if (face !== null && xpPending <= 0) { xpcBox.back = null; xpcFlip(face); }
 }
+const coinsNow = () => typeof pcrOn === 'function' && pcrOn() ? pcr.coins : LEAGUE.coins;   // (the credits a shared screen shows: a Career's own, else the franchise's bank)
 function coinBox(x, y, n, bg) {   // ONE box, top right on every screen that shows it: credits on one face, the XP bank on the other (a click flips it)
   if (x < 900) { x = COIN_SPOT.x; y = COIN_SPOT.y; }
   if (n === LEAGUE.coins) coinAutoFace();
@@ -1941,7 +1942,7 @@ function drawResults() {   // (the reel behind it plays each clip with its own s
 function drawResultsNow() {
   if (hl && hl.bg) { ctx.save(); ctx.globalAlpha = HLREEL.bgPaper; paperBg(); ctx.restore(); }   // (the game's reel is playing behind this screen: the paper lets it through)
   else paperBg();
-  coinBox(1120, 16, LEAGUE.coins, RES.bright);   // (the credits: top right)
+  coinBox(1120, 16, coinsNow(), RES.bright);   // (the credits: top right)
   const blueWon = game.blue > game.red, tie = game.blue === game.red, U = RES_UI, pg = poGame(), lostPO = pg && game.blue < game.red;
   if (pg) poFrame(lostPO);   // (a playoff game: gold-trimmed paper, quiet grey after a loss)
 
@@ -2048,7 +2049,7 @@ function drawPayOverlay() {
   ctx.fillStyle = 'rgba(30,25,10,0.6)'; ctx.fillRect(0, 0, W, H); uiModal();
   const rh = 62, gap = 10, h = 96 + n * (rh + gap) + 90, y0 = Math.max(10, Math.round((H - h) / 2)), x = W / 2 - 340;
   resPanel(W / 2 - 380, y0, 760, h, [['CREDITS EARNED', null]], RES.bright);
-  coinBox(1120, 16, LEAGUE.coins, RES.bg);
+  coinBox(1120, 16, coinsNow(), RES.bg);
   P.rows.forEach((r, i) => {
     const y = y0 + 84 + i * (rh + gap), k0 = el - (A.start + i * A.row);
     ctx.globalAlpha = k0 < 0 ? 0.3 : 1;
@@ -2365,7 +2366,7 @@ function drawPgxTable(x, y, w, h) {
   if (st) ctx.fillText(`PLAYOFFS: ${st}`, x + w / 2, y + h - 36);
 }
 function drawPgx() {
-  paperBg(); if (poGame()) poFrame(game.blue < game.red); coinBox(1120, 16, LEAGUE.coins, RES.bg);
+  paperBg(); if (poGame()) poFrame(game.blue < game.red); coinBox(1120, 16, coinsNow(), RES.bg);
   ctx.fillStyle = RES.line; ctx.font = 'bold 36px monospace'; ctx.textAlign = 'center'; ctx.textBaseline = 'middle'; ctx.fillText('POST-GAME', W / 2, 40, 360);
   if (!pgxTabs().some(b => b.t === PGX.tab)) PGX.tab = 'post';
   pgxTabs().forEach(b => menuBtn(b, b.label, PGX.tab === b.t ? SEL : RES.bright, 20));
@@ -2985,7 +2986,7 @@ function drawHome() {
   if (postOn() && sch && homeRev('sched')) postHomeBtn(HOME_POST);
   if (sch && homeRev('sched') && !exhibition) menuBtn(HOME_CART, '', RES.bright, HOME_FS);   // the shop cart: the franchise shop (fshopOpen)
   if (devOn()) DEV.homeBtn();   // (dev build only: EDIT beside the cart)
-  if (sch && homeRev('sched')) coinBox(HOME_COIN.x, HOME_COIN.y, LEAGUE.coins, RES.bright);
+  if (sch && homeRev('sched')) coinBox(HOME_COIN.x, HOME_COIN.y, coinsNow(), RES.bright);
   homeYearBox();
   const gNow = gameOf(wk), poNow = typeof po !== 'undefined' && po && !po.over && po.round != null ? PO_ROUNDS[po.round] : null;
   const oppK = gNow && wk <= SEASON_WEEKS && !season.offseason ? (gNow.h === me ? gNow.a : gNow.h) : null;   // (this week's opponent: bye / playoffs / offseason have none)
@@ -3754,7 +3755,7 @@ function drawRoster() {
     if (!dcg) tipUnder(ROSTER_TABS.off, `${verb} for ${rosterView.side === 'off' ? 'defense' : 'offense'}`);
     if (canForm && unlOn('form')) tipUnder(ROSTER_VIEW_TAB, `${verb} for ${rosterUI.view === 'form' ? 'simple' : 'formation'}`);
   }
-  if (rosterOwn(team) && xpcOn() && !dcg) coinBox(ROSTER_COIN.x, ROSTER_COIN.y, LEAGUE.coins, RES.bright);   // (credits / XP bank, top right)
+  if (rosterOwn(team) && xpcOn() && !dcg) coinBox(ROSTER_COIN.x, ROSTER_COIN.y, coinsNow(), RES.bright);   // (credits / XP bank, top right)
   const starting = dcg && dcg.field ? dcg.field : startersOf(team);   // (in-game depth chart: the men on the field this play)
   for (const p of ps) p.backup = !starting.has(p);
   const pages = rosterPages(ps, rosterView.side, team), pg = Math.min(rosterView.page || 0, pages - 1);
@@ -3868,7 +3869,7 @@ function rosterCard(p, bb, team, kr, extra) {
       ctx.fillStyle = g; ctx.fillRect(px, py, pw, ph); ctx.restore();
       ctx.save(); ctx.shadowColor = 'rgba(255,200,40,0.9)'; ctx.shadowBlur = 10; ctx.strokeStyle = '#e0a81c'; ctx.lineWidth = 3.5; ctx.strokeRect(px, py, pw, ph); ctx.restore();
     }
-    const dn = depthTagOn(team, p) ? depthNo(team, p) : 0, gl = `${p.group || p.tag}${dn ? ' ' + dn : ''}`;   // (roster: WR 1, WR 2 ... = his place on the depth chart)
+    const dn = depthTagOn(team, p) ? depthNo(team, p) : 0, gl = `${pcrGroupLabel(p) || p.tag}${dn ? ' ' + dn : ''}`;   // (roster: WR 1, WR 2 ... = his place on the depth chart)
     ctx.font = 'bold 20px monospace'; const tw = ctx.measureText(gl).width + 14;
     ctx.fillStyle = pcol; ctx.fillRect(px + pw - tw - 6, py + 6, tw, 28); ctx.strokeStyle = RES.line; ctx.lineWidth = 2.5; ctx.strokeRect(px + pw - tw - 6, py + 6, tw, 28);
     ctx.fillStyle = '#fff'; ctx.textAlign = 'center'; ctx.textBaseline = 'middle'; ctx.fillText(gl, px + pw - tw / 2 - 6, py + 21);
@@ -4185,7 +4186,7 @@ function fvDrawDD() {
       const f15 = `bold ${Math.round(15 * K)}px monospace`, f13 = `bold ${Math.round(13 * K)}px monospace`;
       ctx.textBaseline = 'middle'; ctx.textAlign = 'left'; ctx.font = f15;
       if (!p) { ctx.fillStyle = RES.dim; ctx.fillText('— EMPTY —', q.x + 10 * K, q.y + q.h / 2 + 1); return; }
-      ctx.fillStyle = POS_COL[p.group] || RES.line; ctx.font = f13; ctx.fillText(p.group, q.x + 8 * K, q.y + q.h / 2 + 1);
+      ctx.fillStyle = POS_COL[p.group] || RES.line; ctx.font = f13; ctx.fillText(pcrGroupLabel(p), q.x + 8 * K, q.y + q.h / 2 + 1);
       ctx.font = f15; ctx.fillStyle = hurtLocked(p) && p.inj ? sevColor(p.inj) : isOut(p) ? '#c81b1b' : RES.line;
       let nm = fvShort(p); while (nm.length > 4 && ctx.measureText(nm).width > 104 * K) nm = nm.slice(0, -1);
       ctx.fillText(nm, q.x + 36 * K, q.y + q.h / 2 + 1);

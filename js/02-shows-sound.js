@@ -527,7 +527,7 @@ function castPlay() {   // (from recordFrame, at a play's first frame)
 const sbSnap = () => ({ blue: game.blue, red: game.red, quarter: game.quarter, secs: game.secs, timeouts: game.timeouts, over: false, pendingQuarter: false, to: twoP ? twoP.to : null });
 function sbApply(s) {
   if (!s) return;
-  const { to, ...g } = s;
+  const { to, blue, red, ...g } = s;   // (the score is never borrowed: tallyScores credits any change of game.blue / red to the quarter and the log, and a tape taken on their drive holds it with the sides flipped. The taped board is drawn from rec.sbNow)
   Object.assign(game, g);
   if (twoP && to != null) twoP.to = to;
 }

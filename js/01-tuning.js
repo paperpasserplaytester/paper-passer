@@ -793,7 +793,7 @@ const DL_DIVE = { range: 3.0, rate: 2.2, hit: 1.2, lunge: 3.2, dur: 0.3, cool: 1
 const DUCK_DROP = 0.4;       // x of his catch odds lost on a full wobbler (a throw by a QB who got hit)
 const ONE_HAND_PICK = 0.04;   // chance an interception is a one-handed grab (animated)
 // a leaping pick at a ball near the top of his reach (ball height / his hand height over `at`): up to `tip` of them become a tip instead, up to `one` more one-handed (scaled 0-1 from `at` to full reach)
-const HIGH_PICK = { at: 0.7, tip: 0.4, one: 0.45 };
+const HIGH_PICK = { at: 0.88, tip: 0.4, one: 0.45 };
 const DL_SHED = 1.12;     // linemen take x this long to beat their blocks
 const QUICK_WIN = 0.06;    // chance a lineman beats his man early (pressure / TFL)
 // an early win is quick but never instant: it lands min..min+rnd s after the snap, and no named pass-rush move (SWIM / RIP / EDGE...) beats his man before
@@ -849,7 +849,7 @@ const RUN_WR = { level: 0.5, past: 0.25, hold: 0.45, k: 8, blocked: 6 };   // re
 const WR_PANCAKE = { DE: 0.003, DT: 0.003, LB: 0.008, CB: 0.13, S: 0.13 }; // receivers blocking downfield
 // hold = x how long a receiver's block holds on a run or a screen; lb = x that again when it's a linebacker
 // (they shed wideouts and slots fast); lbTackle = x a linebacker's missed-tackle odds on a designed run
-const WR_BLOCK = { hold: 1.7, lb: 0.65, lbTackle: 0.8 };
+const WR_BLOCK = { hold: 0.9, lb: 0.65, lbTackle: 0.8 };
 // tight ends are real blockers: their blocks hold x hold longer than a wideout's, then x(1 + str per STRENGTH rating step)
 const TE_BLOCK = { hold: 1.7, str: 0.18, min: 1.2 };
 const teHold = bs => { const te = bs.find(b => b.pos === 'TE'); return te && !bs.some(b => ols.includes(b)) ? Math.max(TE_BLOCK.min, TE_BLOCK.hold * (1 + TE_BLOCK.str * rz(te, 'str'))) : 1; };
@@ -1507,7 +1507,7 @@ const BALL_PHASE = { phaseYd: 1.4, lookT: 0.45, trailYd: 0.3, underYd: 0.4, lane
 // spot he can reach with the ball under `chest` x his reach, aiming `thru` yd past it so he meets it running, never standing on the spot; his hands come up as
 // catching hands only in the last `hands` s (no tip arms). a catcher who can reach the landing (btTime less `near` x his catch radius, within `slack` s) = not stray. Pick odds: the catch rolls as before
 const DB_TRACK = { at: 1.6, chest: 0.7, thru: 1.5, hands: 0.15, near: 1.6, slack: 0.3, from: 0.5 };
-const COVER = { deepCushion: 3, attachGap: 0.28, zoneBlend: 0.95, manLead: 0.65, manSpeed: 1.13, breakRatio: 0.72, breakLead: 1.0, safetyLead: 0.8 };   // (manLead 0.55, manSpeed 1.07, breakRatio 0.6, breakLead 0.7 before)
+const COVER = { deepCushion: 3.5, attachGap: 0.28, zoneBlend: 0.95, manLead: 0.65, manSpeed: 1.13, breakRatio: 0.72, breakLead: 1.0, safetyLead: 0.8 };   // (manLead 0.55, manSpeed 1.07, breakRatio 0.6, breakLead 0.7 before)
 // deep routes. bonus: better cover men stay with them, extra speed x (covOf - 1); between = how much of the way (x skill) he gets between the receiver and a
 // ball in the air; trailK = x that step for a DB who trailed his man the whole route. A route reaching past yards is also covered to the difficulty
 // (diffFor(d).deep / deepTrack, easiest to hardest, adaptive slides between): hold = x the jam's slowdown, time, stick and won-jam coverage and the hand on the hip;

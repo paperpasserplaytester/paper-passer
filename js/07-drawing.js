@@ -6113,7 +6113,7 @@ const CELEB = {
   forceHome: null,                               // test mode (celTStage): true / false = the hero counts as the home / road team
   force: null, forceHype: null, forceView: null, // test mode: the next celebration's move id / its hype (celebPick, celebHype) / its view 'front' | 'side' (celebRollView)
   // chance each event celebrates at all
-  always: ['first', 'miss', 'stiff'],   // events that skip the odds roll when the hero is yours (celebNeedsKey): the click option is always there
+  always: ['first', 'miss', 'stiff', 'pbu'],   // events that skip the odds roll when the hero is yours (celebNeedsKey): the click option is always there
   odds: { td: 1, tdPass: 1, two: 1, pat: 0.25, fg: 0.6, bigKick: 1, safety: 1, first: 0.35, long: 0.6, catch: 0.6, miss: 0.4, pancake: 0.5,
           pick: 1, pbu: 0.8, sack: 1, hit: 0.7, tfl: 0.3, fumRec: 1, fumForce: 0.6, stop: 1, block: 1, fgMiss: 0.6, onside: 1, puntDeep: 0.7, puntDeepK: 0.7,
           win: 1, otWin: 1, poWin: 1, bowlWin: 1, xf: 1, ooWin: 1 },

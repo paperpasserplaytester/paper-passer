@@ -4171,7 +4171,7 @@ function dbHips(d, r, dt) {
 const SPEED_CUSH = { minGap: 0.02, full: 0.15, yd: [5, 7], flip: 0.6, run: 0.05, vert: 0.5, flipAt: 0.85, ydMin: 3, ydMax: 8 };
 function speedCushion(d, r) {
   if (!r || aiOff() || (twoP && !twoP.ai)) return null;   // (the computer's defense only)
-  const rt = r.top || WR_TOP * (r.spdMult || 1), dtp = (d.zoneTop || d.top || WR_TOP) * COVER.manSpeed * covSpeed(d), gap = rt / Math.max(1, dtp) - 1;
+  const rt = r.top || WR_TOP * (r.spdMult || 1), dtp = (d.zoneTop || d.top || WR_TOP), gap = rt / Math.max(1, dtp) - 1;
   if (gap <= SPEED_CUSH.minGap) return null;
   const g = Math.min(1, gap / SPEED_CUSH.full), cv = diffX('cpuCov', 1), S2 = SPEED_CUSH;
   return { yd: Math.max(S2.ydMin, Math.min(S2.ydMax, (S2.yd[0] + (S2.yd[1] - S2.yd[0]) * g) * cv)), flip: 1 + S2.flip * g * cv, run: 1 + S2.run * g * cv };
@@ -4268,7 +4268,7 @@ function pressMan(d, dt) {
     mx = Math.max(mx, d.x - (1 - disc) * CUSHION.creep * YD);
   }
   if (rc) d.passed = true;   // (ROUTE_READ: committed = runs to the break instead of pedalling)
-  steer(d, rc ? RRQ.x : mx, rc ? RRQ.y : P.y + P.vy * lead + Math.sign(MID - P.y) * (stick ? 0.55 : 0.4) * YD, d.zoneTop * COVER.manSpeed * trk * covSpeed(d) * (stick ? JAM.stickSpeed : 1) * (deep ? PRESS_DEEP.speed * (1 + DEEP_COV.bonus * (covOf(d) - 1)) : 1) * (d.passed ? (sc ? sc.run : 1) : DB_BACKPEDAL_FRAC), accel, dt);   // (backpedaling is slower than running: a receiver with a head of steam gets even, and he has to flip his hips and run with him)
+  steer(d, rc ? RRQ.x : mx, rc ? RRQ.y : P.y + P.vy * lead + Math.sign(MID - P.y) * (stick ? 0.55 : 0.4) * YD, Math.min(d.zoneTop, d.zoneTop * COVER.manSpeed * trk * covSpeed(d) * (stick ? JAM.stickSpeed : 1) * (deep ? PRESS_DEEP.speed * (1 + DEEP_COV.bonus * (covOf(d) - 1)) : 1) * (d.passed ? (sc ? sc.run : 1) : DB_BACKPEDAL_FRAC)), accel, dt);   // (a man never runs faster than his rated top: manSpeed / covSpeed steer him; backpedaling is slower than running: a receiver with a head of steam gets even, and he has to flip his hips and run with him)
   clampField(d);
   setVelocity(d, px, py, dt);
   if (!d.passed) { d.face = -1; d.passedAt = null; } else if (d.passedAt == null) d.passedAt = clock;

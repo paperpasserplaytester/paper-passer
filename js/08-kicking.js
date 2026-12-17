@@ -1733,9 +1733,9 @@ function kickoffLineup(k) {
       else { d.x = tee + 38 * YL; d.y = MID + (i === 9 ? -1 : 1) * FW * 0.14; d.osRole = 'deep'; }
       return;
     }
-    // (one returner deep; the other ten across the line 10 yards from the kicking team's ten, just like when you return one)
-    d.x = i === 0 ? FIELD - 6 * YL : tee + 20 * YL;
-    d.y = i === 0 ? MID : MID + (i - 1 - (them.length - 2) / 2) * FW * 0.86 / (them.length - 2);
+    // (two returners deep, KO_RET.gap apart; the other nine across the line 10 yards from the kicking team's ten, just like when you return one)
+    d.x = i < 2 ? FIELD - 6 * YL : tee + 20 * YL;
+    d.y = i < 2 ? MID + (i ? 1 : -1) * KO_RET.gap / 2 * YD : MID + (i - 2 - (them.length - 3) / 2) * FW * 0.86 / (them.length - 3);
   });
   Object.assign(ball, { x: tee, y: MID, z: -4.5 * S, rot: Math.PI / 2, inAir: false, loose: false, live: false, fumble: false, blocked: false, spin: 0, pitch: null, tumbling: null });
   k.need = on ? Math.min(1, (ONSIDE_K.legal - ONSIDE_K.min) / (ONSIDE_K.max - ONSIDE_K.min) / k.pow) : 0;   // (red = too short to be legal)
@@ -3160,6 +3160,7 @@ function simAhead(id) {
   kickoffNext = false; kickoffPlay = false; patNext = false; patMode = null;
   if (game.pendingQuarter) {
     const otRecv = nextPeriod();
+    if (game.over) { state = 'done'; msg = `FINAL: ${scoreLine()}  -  click`; return; }
     if (game.quarter === 3) { team = secondHalfRecv(); const k = kickoffPreface(team === 'BLUE' ? 'RED' : 'BLUE'); yd = k.yd; preface = ['Second half.', ...k.lines]; }
     if (otRecv) { team = otRecv; const k = kickoffPreface(team === 'BLUE' ? 'RED' : 'BLUE'); yd = k.yd; preface = [`OVERTIME. ${teamName(team)} ${teamVerb(teamName(team), 'wins', 'win')} the toss and will receive.`, ...k.lines]; }
   }
@@ -3196,7 +3197,7 @@ function simFastCut() {
   simHandBack();   // (he is jumping back in at the target)
   const team = sim.team;
   simFast = null; simGame = false; sim = null; game.pendingQuarter = false;
-  while (game.quarter < cp.q) nextPeriod();
+  while (game.quarter < cp.q && !game.over) nextPeriod();
   game.secs = Math.max(1, Math.round(cp.clk));
   showBanner(`END OF Q${f.endQ}`, '#ffffff', '#1b2a3a');
   const pos = Math.max(1, Math.min(99, cp.pos));
@@ -3264,7 +3265,7 @@ function simHandBack() {
 function simCutBack() {   // a one-play sim is over and the drive goes on: the next snap is live from where the play left it
   const c = sim.cut;
   simGame = false; sim = null;
-  while (game.quarter < c.q) nextPeriod();
+  while (game.quarter < c.q && !game.over) nextPeriod();
   game.secs = Math.max(1, Math.round(c.clk));
   nextLos = Math.max(1, Math.min(99, c.pos)) * YL; nextDown = c.down; nextLtg = Math.min(FIELD, nextLos + c.togo * YL);
   reset();
@@ -3366,6 +3367,7 @@ function simAdvance() {
     if (game.pendingQuarter) {
       const reached = simFast && game.quarter >= simFast.endQ;
       const otRecv = nextPeriod();
+      if (game.over) { state = 'done'; msg = `FINAL: ${scoreLine()}  -  click`; return; }
       if (game.quarter === 3) { team = secondHalfRecv(); const k = kickoffPreface(team === 'BLUE' ? 'RED' : 'BLUE'); yd = k.yd; preface = ['Second half.', ...k.lines]; }
       else if (otRecv) { team = otRecv; const k = kickoffPreface(team === 'BLUE' ? 'RED' : 'BLUE'); yd = k.yd; preface = [`OVERTIME. ${teamName(team)} ${teamVerb(teamName(team), 'wins', 'win')} the toss and will receive.`, ...k.lines]; }
       else preface.unshift(game.quarter >= 5 ? `${qLabel(game.quarter)}.` : `Quarter ${game.quarter}.`);

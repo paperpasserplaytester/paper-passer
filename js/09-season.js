@@ -3120,15 +3120,15 @@ const NO_NAME_MAX = 4.5;   // the most stars a side can have with a no-name (unr
 // raw = P x starters' stars (weighted by SIDE_W; an empty slot = empty, a whole group missing = hole for each slot and the side capped at holeCap) + C x coordinator + H x 3 + D x depth
 //       + hcK x (head coach - 3) + ability bonus (per starter by tier, capped) + veterans - rookies - injured starters
 // stars = clamp 1-5 (half stars) of SIDE_SCALE.mid + (raw - SIDE_SCALE.base) x SIDE_SCALE.per. Potential is never counted.
-const SIDE_MIX = { P: 0.55, C: 0.18, H: 0.07, D: 0.12, hcK: 0.08, depthAll: true,   // (stricter, depth / coordinator / head coach count more; stock league: median 2.5-3, one 4.5, no 5)
+const SIDE_MIX = { P: 0.55, C: 0.18, H: 0.07, D: 0.12, hcK: 0.08, depthAll: true,   // (stricter, depth / coordinator / head coach count more; Week 13 league: 1.5-3.5, median 2.5-3; a 5 takes a stacked unit)
                    empty: 1.2, hole: 0, noDepth: 1,                   // an empty starting slot: empty = a no-name fill-in (stock rosters name only 2 OL / 2 DL / 2 LB), hole = its whole group is missing
                    holeCap: 3, holes: ['QB', 'OL', 'DL', 'LB', 'CB', 'S'],   // a side with no healthy man at one of these groups is capped at holeCap stars
                    ab: { X: 0.1, S: 0.05, F: 0.02 }, abMax: 0.35,   // ability tiers of the starters (X = a Star Factor)
                    vetYrs: 6, vet: 0.025, vetMax: 0.15,              // starters with vetYrs+ years in the league
                    rook: 0.04, rookMax: 0.2,                         // rookie starters
                    inj: 0.06, injMax: 0.25 };                        // would-be starters who are out (hurt, benched, suspended): on top of their backups playing
-const SIDE_SCALE = { mid: 3, base: 3.235, per: 3.25 };   // raw score that rates 3 stars / stars per raw point (fixed: calibrated once on the NFL Week 13 league)
-const SIDE_SCALE_1 = { mid: 3, base: 2.825, per: 3.5 };  // franchises saved on the old rosters (LEAGUE.grade 1) keep their scale; scrimmages use SIDE_SCALE
+const SIDE_SCALE = { mid: 3, base: 3.09, per: 1.9 };   // raw score that rates 3 stars / stars per raw point (fixed, on the NFL Week 13 league: per x SIDE_MIX.P ~ 1 team star a star of the starters' average, so the stars follow the roster; base = the league's average side rates STAR_AVG)
+const SIDE_SCALE_1 = { mid: 3, base: 2.68, per: 1.9 };    // franchises saved on the old rosters (LEAGUE.grade 1) keep their scale; scrimmages use SIDE_SCALE
 // weight per starting slot (offense sums to 13.25 with K and P, defense to 10.75); the punter slot uses the kicker
 const SIDE_W = { QB: [2.5], RB: [1], WR: [1.25, 1.25], TE: [0.75, 0.5], OL: [1, 1, 1, 1, 1], K: [0.5], P: [0.5],
                  DL: [1, 1, 1, 1], LB: [0.75, 0.75, 0.75], CB: [1.25, 1.25], S: [1, 1] };

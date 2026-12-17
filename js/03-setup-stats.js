@@ -339,6 +339,7 @@ function staffHalftime() {   // staff traits at the half: Fire Starter III (trai
   if (stT('Script Writer') >= 3) game.scriptN = 0;
 }
 function nextPeriod() {
+  if (game.quarter === 4 && game.blue !== game.red && !tut) { game.pendingQuarter = false; endGame(); return null; }   // (overtime is for ties only: every caller stops at game.over)
   game.quarter++; game.pendingQuarter = false;
   try { annPeriod(); } catch (e) {}   // (the break)
   try { crowdPeriod(); } catch (e) {}   // (the crowd at the break)
@@ -1621,11 +1622,11 @@ function reset() { choreFlush('reset'); fadeForNextPlay(); RESET_N++; lineOver =
   //   // (a kick rusher's raised arms never carry into the next play; nor an old scorer's end-zone coast: the camera panned to him, by then an unrelated man, at every later whistle until the next kickoff)
   if (tut && tut.koUnflip) { tut.koUnflip = false; if (twoP && twoP.koOnly) { flipSides(); twoP = null; } }   // (the tutorial's kickoff return is over: the sides go back now, not while the players are still on the field in their kits)
   if (tut && !(tutStep() || {}).kick) { kick = null; kickoff = null; kickoffPlay = false; puntPlay = null; puntRet = puntRetPlay = false; game.kickPending = null; }   // (nothing of a kicking lesson lingers into the next play)
-  if (!game.over && game.pendingQuarter && game.quarter === 4 && game.blue !== game.red && !tut) endGame();   // (overtime is for ties only)
   if (game.over && !results) { if (ONL.on) onlFinish(null, 'FINAL'); else openResults(); return; }   // the final whistle: show the result screen first
   if (game.over) { results = null; newGame(); STATS = newStats(); }
   else if (game.pendingQuarter) {
     const otRecv = nextPeriod();
+    if (game.over) { if (ONL.on) onlFinish(null, 'FINAL'); else openResults(); return; }   // (a non-tied 4th just ended)
     // (the period ended with you on defense: back to your side first, so the kickoff is set up like any other)
     if ((game.quarter === 3 || otRecv) && twoP && twoP.ai && twoP.flipped && !tut) flipSides();
     if (game.quarter === 3) { newDrive(); game.kickPending = secondHalfRecv(); }   // second half: fresh timeouts, kickoff to whoever didn't get the opening one
@@ -2306,7 +2307,10 @@ function alignDefense() {
   };
   // strong side = the side with more receivers (top on a tie); SAM / WILL / SS / FS and the ends and tackles are named from it
   const strongTop = sides[0].recs.length >= sides[1].recs.length, sg = strongTop ? -1 : 1;
-  const sam = strongTop ? lbW : lbS, will = strongTop ? lbS : lbW, ssP = strongTop ? sT : sB, fsP = strongTop ? sB : sT;
+  const sam = strongTop ? lbW : lbS, will = strongTop ? lbS : lbW;
+  let ssP = strongTop ? sT : sB, fsP = strongTop ? sB : sT;
+  const carS = typeof pcrDbMe === 'function' && pcrDbMe(ssP);   // (a Career safety is never the one rolled into the box: he takes the deep safety's spot and the other safety rolls down)
+  if (carS) { const t = ssP; ssP = fsP; fsP = t; }
   const deW = strongTop ? dl[3] : dl[0], dtW = strongTop ? dl[2] : dl[1];
   const strongY = n => strongTop ? fromTop(n) : fromBot(n), weakY = n => strongTop ? fromBot(n) : fromTop(n);
   const samY = MID + sg * 6.5 * YD, willY = MID - sg * 6.5 * YD;
