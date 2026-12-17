@@ -16412,14 +16412,14 @@ function clTarget(o, lk, bd, st, side) {   // the look's spots into o (7 numbers
 const catchNow = p => p === tgt && !!p.reach && state === 'flight' && ball.inAir && ball.T > 0 && (1 - ball.p) * ball.T < CATCH_HANDS.last;
 // the thrown-to man before the step has his hands up: reach goes by where the ball is now, so a dropping lob only turns it on at the end. His hands
 // start up by CATCH_HANDS.last all the same, going by where the ball will be at his body (catchMeet, within meet yd of him, under reachZ x over). Looks only
-function catchEarly(p) {
+function catchHandsUp(p) {
   if (p !== tgt || p.reach || p.hasBall || p.action || state !== 'flight' || !ball.inAir || !(ball.T > 0) || (1 - ball.p) * ball.T >= CATCH_HANDS.last || clock < (p.noReachUntil || 0)) return false;
   const M = catchMeet(p), H = CATCH_HANDS;
   return M.z - (p.z || 0) <= (p.reachZ || 44 * S) * H.over1 && Math.hypot(M.x - p.x - (p.vx || 0) * M.t, M.y - p.y - (p.vy || 0) * M.t) < H.meet * YD;
 }
 function clUpdate(p) {   // once a paint, before his legs: eases p.clH toward this paint's spots; -> the bend (0 when no catch look is on)
   if (LOOK_R) return p.clH ? p.clH[6] : 0;
-  const early = catchEarly(p), on = (early || !!p.reach && (!p.engaged || catchNow(p)) && !p.action && !!p.catchLook) && !p.oneArm, now = lookNow(), H = CATCH_HANDS;
+  const early = catchHandsUp(p), on = (early || !!p.reach && (!p.engaged || catchNow(p)) && !p.action && !!p.catchLook) && !p.oneArm, now = lookNow(), H = CATCH_HANDS;
   const fresh = p.clAt != null && now >= p.clAt && now - p.clAt < 250 && p.clN === RESET_N, dt = fresh ? Math.min(0.05, (now - p.clAt) / 1000) : 0; p.clAt = now; p.clN = RESET_N;
   if (!on) { p.clH = null; return 0; }
   let lk = p.catchLook, bd = p.catchBand, st = p.catchStyle, side = p.catchSide;
@@ -16683,7 +16683,7 @@ function drawPlayer0(p) {
   const rlA = rlPose(p, ac);   // (rush / block move looks: RL)
   const swim = !rlA && !p.action && p.swimLeft > 0;     // D-lineman's swim: one arm whipping over the blocker's shoulder
   const runPump = !p.hasBall && !p.action && !p.engaged && !(p.swimLeft > 0) && Math.hypot(p.vx || 0, p.vy || 0) > (recs.includes(p) || p === rb || (p === qb && runner !== qb) ? 1.5 : 4) * YD;   // (a receiver slowed coming off a jam / rip still pumps his arms)   // running free: the arms always pump (only the ball carrier keeps his own)
-  const armsOut = !runPump && !armsUp && !oneHand && !stiff && !overShoulder && !cradle && !swim && (locked || (p.reach && reachOn) || (p.reachGoal && p.action === 'down') || (p.action === 'toedrag' && !(p.act && 'was' in p.act)) || p.action === 'wrap' || (p.action === 'kneel' && (p.holding || (p === qb && state === 'kick' && kick && !kick.punt))) || catchEarly(p));   // (a kneel reaches out only as the holder: anyone else keeps his hands in)
+  const armsOut = !runPump && !armsUp && !oneHand && !stiff && !overShoulder && !cradle && !swim && (locked || (p.reach && reachOn) || (p.reachGoal && p.action === 'down') || (p.action === 'toedrag' && !(p.act && 'was' in p.act)) || p.action === 'wrap' || (p.action === 'kneel' && (p.holding || (p === qb && state === 'kick' && kick && !kick.punt))) || catchHandsUp(p));   // (a kneel reaches out only as the holder: anyone else keeps his hands in)
   // breaking: quick chatter steps (arms and feet) into a sharp cut, or one big plant on a milder one
   bl2Read(p, lockO, ac);
   const cq = p.cel ? celebPose(p, ac) : mvPose(p, ac);

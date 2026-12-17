@@ -2764,7 +2764,7 @@ function dcHalf() { if (dfxLive()) dcGM().h = 1; }   // staffHalftime: every DC 
 const OC_MIX = 0.8;
 const ocSkill = () => {
   if (tut) return 0;
-  const o = (STAFF[MATCH.you] || STAFF.KC).oc.stars, t = teamStars(MATCH.you).off;
+  const o = (STAFF[MATCH.you] || STAFF.KC).oc.stars, t = teamStars(MATCH.you).off + SIDE_STRICT_STARS;
   return Math.max(0, Math.min(1, ((o - 1) / 4) * OC_MIX + ((t - 1) / 4) * (1 - OC_MIX)));
 };
 // dcEdge -1..1: the other team's defensive coordinator (DC_MIX share) and defense, 3 stars = 0 = the defense as it always was
@@ -2772,7 +2772,7 @@ const DC_MIX = 0.8;
 const dcEdge = () => {
   if (tut) return 0;
   const o = (STAFF[MATCH.opp] || STAFF.KC).dc.stars, t = oppStars(MATCH.opp).def;
-  return Math.max(-1, Math.min(1, ((o - 3) / 2) * DC_MIX + ((t - 3) / 2) * (1 - DC_MIX)));
+  return Math.max(-1, Math.min(1, ((o - 3) / 2) * DC_MIX + ((t - STAR_AVG) / 2) * (1 - DC_MIX)));
 };
 // the shell key the playbook uses for a call (blitzes play the shell behind them)
 const shellKey = c => dcLive(c) || (dfxLive() && DEF_CALLS[c]) ? DEF_CALLS[c].sk : c === 'Cover 2' || c === 'Edge Blitz' ? 'c2' : c === 'Cover 4' ? 'c4' : c === 'Cover 1 Press' || c === 'Cover 1 Blitz' ? 'c1'
@@ -5687,9 +5687,12 @@ const rankStars = (i, n) => 1 + Math.floor(5 * Math.pow(i / n, RANK_STRICT));
   }
   for (const [t, s] of Object.entries(STOCK_STARS)) if (TEAM_STARS[t]) Object.assign(TEAM_STARS[t], s);   // (shown stock ratings only; attributes untouched)
 }
+// SIDE_STRICT_STARS: stars taken off every side's rating (and its caps) in sideRating (09): a team needs a better roster for each star, the gaps between teams stay.
+// Code that reads a star as a LEVEL (average, a threshold) is re-centred by it, so the same roster plays as it always did. STAR_AVG = what an average side rates.
+const SIDE_STRICT_STARS = 0.2734, STAR_AVG = 3 - SIDE_STRICT_STARS;
 const teamStars = key => TEAM_STARS[key] || { off: 3, def: 3 };
 // your opponent's stars as the difficulty has them (BABY: half a star, UNFAIR: six; your own team never changes)
-const oppStars = key => key !== MATCH.you && diffLvl().stars ? { off: diffLvl().stars, def: diffLvl().stars } : teamStars(key);
+const oppStars = key => key !== MATCH.you && diffLvl().stars ? { off: diffLvl().stars - SIDE_STRICT_STARS, def: diffLvl().stars - SIDE_STRICT_STARS } : teamStars(key);
 // kick returner: tagged on the roster (saved per team), else the fastest RB / WR / CB / S
 const KR_KEY = 'pocketPasser.kr', KR_GROUPS = ['RB', 'WR', 'CB', 'S'];
 let krTags = {};
@@ -5715,7 +5718,7 @@ const BENCH = { perStar: -0.03, pull: -0.02, perCoach: 0.55, perHC: 0.35, wrExtr
 const benchAt = (g, team) => {
   const side = OFF_GROUPS.includes(g) ? 'off' : 'def', st = team && typeof STAFF !== 'undefined' && STAFF[team], co = st ? (side === 'off' ? st.oc : st.dc).stars : 3;
   const lift = team && TEAM_STARS[team]
-    ? BENCH.perStar * (TEAM_STARS[team][side] - 3) + BENCH.pull * (TEAM_EDGE[team + side] || 0) + BENCH.perCoach * (co - 3) + BENCH.perHC * (hcStars(team) - 3) : 0;
+    ? BENCH.perStar * (TEAM_STARS[team][side] - STAR_AVG) + BENCH.pull * (TEAM_EDGE[team + side] || 0) + BENCH.perCoach * (co - 3) + BENCH.perHC * (hcStars(team) - 3) : 0;
   return Object.fromEntries(ATTRS[g].map(a => [a, RATING_AVG[g][a] - RATING.bench - (g === 'WR' ? BENCH.wrExtra : 0) + lift]));
 };
 // The kicker who takes a team's kicks: its rostered K (unless he's out), else a non-star walk-on. His rating comes from the team's offense
@@ -5830,7 +5833,7 @@ const NFL = {
 // This game: your team (in-game 'blue' / 'off') against the opponent ('red' / 'def'), what each wears, and the ball.
 const KITS = ['away', 'home', 'alt'];
 // SCRIMMAGE ALL-STARS (wsAllStar, 14): a conference's best on one roster: the workshop's sleeves + K first, then the next of each `bench` group in turn until each side holds SPOT.max (nick = the end zone word)
-const ALLSTAR = { stars: 5, bench: ['QB', 'RB', 'WR', 'TE', 'OL', 'DL', 'LB', 'CB', 'S'], nick: 'ALL-STARS', climate: 'BUF',
+const ALLSTAR = { stars: 5 - SIDE_STRICT_STARS, bench: ['QB', 'RB', 'WR', 'TE', 'OL', 'DL', 'LB', 'CB', 'S'], nick: 'ALL-STARS', climate: 'BUF',
   AFC: { helmet: '#c0392b', home: ['#c0392b', '#ffffff'], away: ['#ffffff', '#c0392b'], alt: ['ALT', '#7b1d14', '#ffffff'], logo: { shape: 'star', text: 'AFC', c1: '#c0392b', c2: '#ffffff' } },
   NFC: { helmet: '#1f4e9c', home: ['#1f4e9c', '#ffffff'], away: ['#ffffff', '#1f4e9c'], alt: ['ALT', '#0f2a5a', '#ffffff'], logo: { shape: 'star', text: 'NFC', c1: '#1f4e9c', c2: '#ffffff' } } };
 const MATCH = { you: 'CHI', opp: 'DET', youKit: 'away', oppKit: 'home', ball: 0, home: 'opp' };   // home = whose stadium

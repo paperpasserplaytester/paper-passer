@@ -209,7 +209,7 @@ function rateDefense() {
     d.accel *= rmSpd(d, 'accel');   // (acceleration too)
     if (d.push) d.push *= rm(d, 'str', 'shed');                   // bull rush
     if (d.pickTry) d.pickTry *= rm(d, 'ctc', 'ball') * (tut ? 1 : diffFor(d).def * (diffFor(d).pick ?? 1)) * (1 + DC_LOGIC.ball * dcK);
-    d.cov = (tut ? 1 : diffFor(d).cover * (1 - (COV_D.cut - COV_D.perD * diffD())) * (1 + COVER_SKILL.team * (oppStars(MATCH.opp).def - 3))) *
+    d.cov = (tut ? 1 : diffFor(d).cover * (1 - (COV_D.cut - COV_D.perD * diffD())) * (1 + COVER_SKILL.team * (oppStars(MATCH.opp).def - STAR_AVG))) *
             (d.star ? 1 + COVER_SKILL.star * (d.role === 'LB' ? COVER_SKILL.lb : 1) : 1);
     d.cov *= 1 - OC_LOGIC.cov * oc;
     { const cz = rz(d, 'cov'); d.cov *= Math.max(0.2, 1 + A5.cov.cover * (cz < 0 ? cz * A5.cov.low : cz)) * pulseDef(d); }   // (COVERAGE rating; a poor one hurts only A5.cov.low as much; the home crowd lifts their defense a touch)

@@ -458,7 +458,7 @@ function ftCareer() {   // (end of careerStart)
 function ftFirstOpp() {   // (A11: a ROOKIE's first game is never against a very good team: a week-17 opponent over FIELD_TUT.firstOpp trades places with a fitting team from another week-17 game)
   if (!season || !season.sched) return; const w = season.week, wk = season.sched[w - 1], me = season.team, R = FIELD_TUT.firstOpp; if (!wk) return;
   const g = wk.find(x => x.h === me || x.a === me); if (!g) return;
-  const opp = g.h === me ? g.a : g.h, fit = k => { const s = teamStars(k); return s.def <= R.def && s.off + s.def <= R.tot; }, score = k => { const s = teamStars(k); return s.def * 2 + s.off; };
+  const opp = g.h === me ? g.a : g.h, fit = k => { const s = teamStars(k); return s.def + SIDE_STRICT_STARS <= R.def && s.off + s.def + 2 * SIDE_STRICT_STARS <= R.tot; }, score = k => { const s = teamStars(k); return s.def * 2 + s.off; };
   if (fit(opp)) return;
   let best = null, bg = null; for (const x of wk) { if (x === g) continue; for (const k of [x.h, x.a]) if (k !== me && (!best || score(k) < score(best))) { best = k; bg = x; } }
   if (!best || score(best) >= score(opp)) return;

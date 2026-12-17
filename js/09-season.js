@@ -3054,7 +3054,7 @@ function coachN(k) {
   return S ? clamp01(((S.oc.stars + S.dc.stars + hcStars(k)) / 3 - 1) / 4) : 0.5;
 }
 function rbRoll(k) {
-  const R = LEAGUE.rb || (LEAGUE.rb = {}), st = teamStars(k), n = (st.off + st.def - 2) / 8;
+  const R = LEAGUE.rb || (LEAGUE.rb = {}), st = teamStars(k), n = (st.off + st.def - 2 + 2 * SIDE_STRICT_STARS) / 8;
   let wp = 0.5;   // (this season's win share, when there is one)
   try { const T = season && seasonTable()[k]; if (T && (T.w + T.l) > 0) wp = winPct(T); } catch (e) {}
   const s = MGMT.rbWeak * (1 - n) + MGMT.rbKeep * (R[k] || 0) + MGMT.rbChance * Math.random() + MGMT.rbFo * (0.5 - foSkill(k)) + MGMT.rbLose * (0.5 - wp);
@@ -3105,7 +3105,7 @@ function recalcTeamStars() {
   const teams = Object.keys(ROSTER);
   const needed = off => Object.keys(STARTERS).filter(g => RATED_GROUPS(g) && OFF_GROUPS.includes(g) === off).reduce((s, g) => s + STARTERS[g], 0);
   const noName = (t, off) => active(t, off).length < needed(off);   // (a starting slot with nobody named on the roster)
-  const cap = (t, off, s) => noName(t, off) ? Math.min(NO_NAME_MAX, s) : s;
+  const cap = (t, off, s) => noName(t, off) ? Math.min(NO_NAME_MAX - SIDE_STRICT_STARS, s) : s;
   for (const [side, off] of [['off', true], ['def', false]]) {
     // one base formula for every team, every mode, the whole career: nothing is ranked or stretched against the rest of the league, and the difficulty never shows here
     for (const t of teams) {
@@ -3137,8 +3137,7 @@ const SIDE_DEPTH = { off: ['OL', 'WR', 'RB'], def: ['DL', 'CB', 'LB'] };
 // (formulaOn: from a franchise's second season on; only the player-card note and other season rules read it now, the side rating is always the formula)
 function formulaOn() { return !!season && !exhibition && (LEAGUE.year || 1) > 1; }
 function hcStars(t) { if (season && !exhibition && t === season.team && !pcrOn()) return career.hcStars != null ? career.hcStars : 0.5; const h = season && !exhibition && NFL[t] ? cpuHc(t) : null; return h ? h.stars : 3; }   // (other teams' head coaches have their own stars, cpuHc)
-const SIDE_STRICT = 1.175;   // the raw score is divided by this before it becomes stars: a team needs ~17.5% more to earn the same stars (both scales)
-function sideRating(t, off, unrounded) {
+function sideRating(t, off) {
   const side = off ? 'off' : 'def', R = ROSTER[t] || [], M = SIDE_MIX;
   const S = LEAGUE.grade === 1 && !(exhibition && exhibition.world) ? SIDE_SCALE_1 : SIDE_SCALE;
   const grp = g => R.filter(p => p.group === (g === 'P' ? 'K' : g));
@@ -3162,9 +3161,8 @@ function sideRating(t, off, unrounded) {
   const dg = M.depthAll ? SIDE_SLOTS[side].filter(g => g !== 'K' && g !== 'P') : SIDE_DEPTH[side];   // (depthAll: the best backup at every slot group counts)
   const D = dg.reduce((s, g) => { const b = at(g)[SIDE_W[g].length]; return s + (b ? b.stars : M.noDepth); }, 0) / dg.length;
   const raw = (M.P * (sum / wt) + M.C * C + M.H * 3 + M.D * D + M.hcK * (H - 3)
-            + Math.min(ab, M.abMax) + Math.min(vet, M.vetMax) - Math.min(rook, M.rookMax) - Math.min(inj, M.injMax)) / SIDE_STRICT;
-  if (unrounded) return hole ? Math.min(raw, S.base + (M.holeCap - S.mid) / S.per) : raw;
-  const s = Math.min(hole ? M.holeCap : 5, S.mid + (raw - S.base) * S.per);
+            + Math.min(ab, M.abMax) + Math.min(vet, M.vetMax) - Math.min(rook, M.rookMax) - Math.min(inj, M.injMax));
+  const s = Math.min(hole ? M.holeCap : 5, S.mid + (raw - S.base) * S.per) - SIDE_STRICT_STARS;
   return Math.max(1, Math.min(5, Math.round(s * 2) / 2));
 }
 // the other teams sign free agents, best first (good ones go fast: odds by stars); odds = a table by stars, perTeam = most signings each
@@ -3624,7 +3622,7 @@ function offStaff(me) {   // coordinators' contracts: an extension, or he's gone
 // who offers you a job, from your record and playoff run (scaled by how many games you actually coached)
 const offerMerit = () => { const me = season.team, T = jobMyT(me), fin = (season.fin || {})[me] || 0, conf = Math.min(1, (season.played || 0) / 17); return (0.55 * winPct(T) + 0.45 * fin) * Math.pow(conf, 1.5); };   // how good your year was, 0-1
 function offerWant(k, P = offerMerit()) {   // 0-1: how much team k wants you
-  const st = teamStars(k), n = (st.off + st.def - 2) / 8;   // 0 = worst team, 1 = best
+  const st = teamStars(k), n = (st.off + st.def - 2 + 2 * SIDE_STRICT_STARS) / 8;   // 0 = worst team, 1 = best
   let prob = n <= 0.3 ? 0.1 + 0.75 * P : P > n ? Math.min(0.85, 0.1 + (P - n) * 1.8) : 0;
   if (prob > 0) prob = Math.min(0.95, prob * (1 + 0.8 * P) + (P > 0.6 ? 0.15 : 0));   // (a good year with a deep run: far more teams call)
   return prob;
@@ -3632,12 +3630,12 @@ function offerWant(k, P = offerMerit()) {   // 0-1: how much team k wants you
 // credits a team pays to sign you (offers: a bonus; a team that did not call asks a price, haggled once with offerHaggle)
 const OFFER_PAY = { base: 2, perStar: 1.5, want: 10, ask: 5, askStar: 4, askSlack: 1.2, haggleWin: 0.3, haggleLose: 0.2 };   // bonus = base + perStar x your stars + want x their interest; price = (ask + askStar x their stars) x (askSlack - their interest); a haggle moves it by -haggleWin / +haggleLose
 const offerBonus = (k, want) => {   // ranges ~1-25: a better year pays more, and so does a team that needs help (weak roster) or wants you badly
-  const st = teamStars(k), need = 1 - Math.max(0, Math.min(1, (st.off + st.def - 2) / 8)), P = offerMerit();
+  const st = teamStars(k), need = 1 - Math.max(0, Math.min(1, (st.off + st.def - 2 + 2 * SIDE_STRICT_STARS) / 8)), P = offerMerit();
   return Math.max(1, Math.round(1 + 12 * P * (0.4 + 0.6 * need) + 6 * need + 5 * want + (Math.random() * 4 - 2)));
 };
 function offerPrice(k) {
   const st = teamStars(k), h = (career.haggle && career.haggle.yr === LEAGUE.year && career.haggle[k]) || 1;
-  return Math.max(1, Math.round((OFFER_PAY.ask + OFFER_PAY.askStar * (st.off + st.def) / 2) * Math.max(0.2, OFFER_PAY.askSlack - offerWant(k)) * h));
+  return Math.max(1, Math.round((OFFER_PAY.ask + OFFER_PAY.askStar * ((st.off + st.def) / 2 + SIDE_STRICT_STARS)) * Math.max(0.2, OFFER_PAY.askSlack - offerWant(k)) * h));
 }
 function offOffers() {
   const me = season.team, P = offerMerit(), offers = {};
@@ -3808,7 +3806,7 @@ function jobLastGame(k) {   // the team's last real result: { opp, us, them }
   }
   return null;
 }
-const jobExp = k => { const st = teamStars(k), n = Math.max(0, Math.min(1, (st.off + st.def - 2) / 8)); return JOBS.expLo + (JOBS.expHi - JOBS.expLo) * n; };
+const jobExp = k => { const st = teamStars(k), n = Math.max(0, Math.min(1, (st.off + st.def - 2 + 2 * SIDE_STRICT_STARS) / 8)); return JOBS.expLo + (JOBS.expHi - JOBS.expLo) * n; };
 const jobQB = k => (ROSTER[k] || []).filter(p => p.group === 'QB').sort((a, b) => b.stars - a.stars)[0] || null;
 const jobNewCoach = interim => ({ name: `${pick(NAME_FIRST)} ${pick(NAME_LAST)}`, face: makeFace(Math.random, true), yr: LEAGUE.year, interim: !!interim });
 const jobMoves = () => (career.past || []).filter(p => p.left != null ? LEAGUE.year - p.left < JOBS.hopYears : true).length;

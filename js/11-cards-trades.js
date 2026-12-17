@@ -2090,7 +2090,7 @@ function conNewTeam(team) { const fired = !!(career.hcDeal && career.hcDeal.fire
 const conFired = () => !!OFF && contractsOn() && !!(career.hcDeal && career.hcDeal.fired);
 function conTarget(team = season.team, hc = hcStars(team), st = teamStars(team)) {   // wins the owner wants this season (team / hc / st given: a preview, the questionnaire's scouting report)
   const O = CONTRACT.owner;
-  return Math.max(3, Math.min(12, Math.round((O.target + O.perStar * (hc - 2) + O.perTeam * ((st.off + st.def) / 2 - 3)) * 17) + originK('wins')));   // (+ a COACH'S KID origin early on)
+  return Math.max(3, Math.min(12, Math.round((O.target + O.perStar * (hc - 2) + O.perTeam * ((st.off + st.def) / 2 - STAR_AVG)) * 17) + originK('wins')));   // (+ a COACH'S KID origin early on)
 }
 function conHit(id, me = season.team) {   // is this incentive met (this season, so far)
   if (id === 'po') return !!(po && po.seed && po.seed[me]) || ((season.fin || {})[me] || 0) > 0;
@@ -4251,7 +4251,7 @@ let TCX = null;
 function tcx() {
   if (TCX) return TCX;
   const T = season ? seasonTable() : {}, teams = Object.keys(ROSTER).filter(k => NFL[k]), X = {}, S = projSlots();
-  const norm = k => { const st = teamStars(k); return (st.off + st.def - 2) / 8; };
+  const norm = k => { const st = teamStars(k); return (st.off + st.def - 2 + 2 * SIDE_STRICT_STARS) / 8; };
   teams.forEach(k => {
     const r = T[k], g = r ? r.w + r.l + r.t : 0, pct = g >= 4 ? winPct(r) : null, n = norm(k), ages = [...startersOf(k)].map(p => p.age), i = (S[k] || 16) - 1;
     const old = ages.length && ages.reduce((t, a) => t + a, 0) / ages.length > 29, hi = pct != null ? pct >= 0.6 : n >= 0.7, lo = pct != null ? pct <= 0.35 : n <= 0.3;
@@ -4266,7 +4266,7 @@ function projSlots() {
   const tag = season ? `${LEAGUE.year}:${season.week}:${season.offseason ? 1 : 0}:${season.team}` : '-', hit = LEAGUE.slotC;
   if (hit && hit.tag === tag) return hit.m;
   const T = season ? seasonTable() : {}, teams = Object.keys(ROSTER).filter(k => NFL[k]), m = {};
-  const strength = k => { const st = teamStars(k), r = T[k], g = r ? r.w + r.l + r.t : 0, w = Math.min(1, g / TRADE.slotGames); return (1 - w) * (st.off + st.def - 2) / 8 + w * (r ? winPct(r) : 0.5); };
+  const strength = k => { const st = teamStars(k), r = T[k], g = r ? r.w + r.l + r.t : 0, w = Math.min(1, g / TRADE.slotGames); return (1 - w) * (st.off + st.def - 2 + 2 * SIDE_STRICT_STARS) / 8 + w * (r ? winPct(r) : 0.5); };
   teams.map(k => [k, strength(k)]).sort((a, b) => a[1] - b[1] || (a[0] < b[0] ? -1 : 1)).forEach(([k], i) => { m[k] = i + 1; });
   LEAGUE.slotC = { tag, m };
   return m;

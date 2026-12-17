@@ -1118,6 +1118,11 @@ const DRAFT_SCHOOLS = ['BAYOU STATE', 'GREAT LAKES TECH', 'NORTH PRAIRIE', 'COAS
   'MAGNOLIA', 'SILVER LAKE', 'FORT ASH', 'PALMETTO BAY', 'BIG SKY NORTH', 'CAPITAL CITY', 'THREE RIVERS', 'SAGEBRUSH', 'MAPLE GROVE', 'SOUTH RIDGE', 'TIDEWATER', 'ELK RAPIDS', 'SUNCOAST', 'BLACK HILLS TECH', 'WINDWARD'];
 const CHANGELOG = [
   { v: "v0.100", secs: [
+    ["RATINGS AND CATCHES", [
+      "Team ratings are stricter for real: every team needs a better roster for each star, the gaps between teams stay, and the star achievements are harder. Rosters play exactly as before.",
+      "Old saves keep their difficulty memory right after the rating change, and the All-Stars and the owner's asking pay play as before.",
+      "Defenders who win the catch decision now run to the ball's path, so the pick or breakup is played, not just rolled.",
+    ]],
     ["ONLINE", [
       "Online games load again (the host no longer sends the replay's look data).",
     ]],

@@ -1898,7 +1898,7 @@ function updateKickoffKick(dt) {
       tb = true;
     }
     else if (f.goalYd <= 0) {   // (in the end zone: they usually kneel it, but a fast, aggressive team brings it out; the deeper it is, the likelier the knee)
-      const deep = Math.min(1, -f.goalYd / ENDZONE_YD), p = KOK.field * tendOf(MATCH.opp).fourth * (0.5 + 0.25 * (oppStars(MATCH.opp).off - 1)) * (1 - 0.7 * deep);
+      const deep = Math.min(1, -f.goalYd / ENDZONE_YD), p = KOK.field * tendOf(MATCH.opp).fourth * (0.5 + 0.25 * (oppStars(MATCH.opp).off + SIDE_STRICT_STARS - 1)) * (1 - 0.7 * deep);
       if (Math.random() < Math.min(KOK.fieldMax, p)) return koReturnStart(k, R, `${other} ${teamVerb(other, 'fields', 'field')} it ${Math.round(-f.goalYd)} yards deep and brings it out!`);   // (a live return)
       yd = 30; lines = [`${who} ${teamVerb(who, 'kicks', 'kick')} off into the end zone. ${other} takes a knee: touchback at the 30.`];
       tb = true;
@@ -4417,7 +4417,7 @@ function updateKickoff(dt) {
       if (f.tx > 0 && hot && (f.tx < PUNT.fairDeep * YL || Math.random() < PUNT.fairHot)) { /* (only with a defender around him: nobody close, he catches it and runs) */ k.fair = true; rb.fairSig = true; popup(rb, 'FAIR CATCH', '#ffd94a'); }
       else if (f.tx > 0 && f.tx < KPRO.pt.letGo * YL && Math.random() < KPRO.pt.letP) { k.letGo = true; popup(rb, 'LET IT GO', '#7fe3ff'); }   // (inside his 10: let it bounce, it may roll in for a touchback)
     } else if (f.tx < 0) {
-      const deep = Math.min(1, -f.tx / ENDZONE), pr = KOK.field * tendOf(MATCH.you).fourth * (0.5 + 0.25 * (teamStars(MATCH.you).off - 1)) * (1 - 0.7 * deep);
+      const deep = Math.min(1, -f.tx / ENDZONE), pr = KOK.field * tendOf(MATCH.you).fourth * (0.5 + 0.25 * (teamStars(MATCH.you).off + SIDE_STRICT_STARS - 1)) * (1 - 0.7 * deep);
       const needTime = (game.quarter === 4 && game.red - game.blue > 0 && game.secs <= lateS(SIM_CLOCK_MGMT.late)) || (game.quarter === 2 && game.secs <= lateS(SIM_CLOCK_MGMT.half));   // (a return burns clock: a team that needs time takes the touchback)
       if (f.tx < -ENDZONE || needTime || Math.random() >= Math.min(KOK.fieldMax, pr) * KOK_TB_PREF) { k.kneel = true; popup(rb, 'KNEEL', '#7fe3ff'); }
     }

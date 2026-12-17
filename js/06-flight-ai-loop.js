@@ -131,6 +131,7 @@ function catchEarly(rem) {
     else if (CDEC.res === 'pbu' && CDEC.who && !(udCtl(CDEC.who) && CDEC.who.userJump)) { if (Math.random() > TIP_ODDS.placed * (facingReceiver(CDEC.who) ? TIP_ODDS.facing : 1)) CDEC.res = ''; else CDEC.sure = true; }
   }
   finally { n = 0; const bk = o => { if (!o || n >= 40) return; o.x = CE_X[n]; o.y = CE_Y[n]; n++; }; for (let i = 0; i < back7.length; i++) bk(back7[i]); for (let i = 0; i < dl.length; i++) bk(dl[i]); bk(tgt); }
+  if (D.who && udCtl(D.who)) { D.res = ''; D.sure = false; }   // (the defender you steer is never an early winner: userPickCheck decides his play live)
   D.pid = runPid; D.b = ball; D.tgt = tgt;
   if (D.who) {   // (his spot: on the ball's path, short of the receiver's reach, never behind where the ball already is)
     const ux = ball.tx - ball.fx, uy = ball.ty - ball.fy, ul = Math.hypot(ux, uy) || 1, back = Math.min(catchRadius(tgt) + CATCH_DECIDE.ahead * YD, (1 - ball.p) * ul);
@@ -139,7 +140,7 @@ function catchEarly(rem) {
 }
 // defendBall's first look: the defender who wins this throw's early decision runs to his spot on its path, facing the ball, eyes on it (true = moved)
 function catchWinMove(d, dt) {
-  const D = CDEC; if (D.pid !== runPid || D.b !== ball || D.who !== d || (D.res !== 'pick' && D.res !== 'pbu') || !ball.inAir) return false;
+  const D = CDEC; if (D.pid !== runPid || D.b !== ball || D.who !== d || udCtl(d) || (D.res !== 'pick' && D.res !== 'pbu') || !ball.inAir) return false;
   const px = d.x, py = d.y, sp = Math.max(d.top || 0, Math.hypot(d.vx || 0, d.vy || 0));
   moveToward(d, D.ax, D.ay, sp * dt); clampField(d); setVelocity(d, px, py, dt);
   d.eyes = 'ball'; d.face = Math.sign(ball.x - d.x) || d.face;
@@ -2220,7 +2221,7 @@ const sheetFollow = oc => SHEET.follow[0] + (SHEET.follow[1] - SHEET.follow[0]) 
 // a team's coordinator skill 0..1 (the live offense's is ocSkill, which reads MATCH.you after the flip)
 function ocSkillOf(key) {
   if (key === MATCH.you) return ocSkill();
-  const o = (STAFF[key] || STAFF.KC).oc.stars, t = oppStars(key).off;
+  const o = (STAFF[key] || STAFF.KC).oc.stars, t = oppStars(key).off + SIDE_STRICT_STARS;
   return Math.max(0, Math.min(1, ((o - 1) / 4) * OC_MIX + ((t - 1) / 4) * (1 - OC_MIX)));
 }
 // the situation, live (trail > 0 = the offense is behind; pos = yards from its own goal line)
@@ -2287,14 +2288,14 @@ function sheetGoP(c) {
   const KK = kickerFor(key), kS = KK && KK.stars != null ? KK.stars : 2, fgP = pos >= 55 ? kickOdds(KK, fgDist) : 1;
   const cell = SHEET_CHART[row][col];
   let p = cell === 'G' ? G.go : cell === 'K' ? G.kick
-        : cell === 'O' ? (offS >= 4 ? G.go : G.kick)          // opp 49-35, 4th & 3-5: go with a 4-5 star offense
+        : cell === 'O' ? (offS >= 4 - SIDE_STRICT_STARS ? G.go : G.kick)          // opp 49-35, 4th & 3-5: go with a 4-5 star offense
         : cell === 'F' ? (kS >= 3 ? G.kick : G.go)            // opp 34-21, 4th & 3-5: the FG with a 3+ star kicker
         : (trail > 0 ? G.go : G.kick);                       // opp 10-goal, 4th & 3-5: go if trailing
   if (row === 0 && col === 0 && q4 && trail > 0 && secs <= SHEET_BANDS.late * QUARTER_SECS) p = G.go;   // own territory, 4th & short: go if trailing late
   // (part 9) an elite kicker takes the FG at 4th & 3-6 inside the opponent's 35
   if (kS >= 4 && pos >= 65 && t >= 3 && t <= 6 && !(q4 && trail > 3)) p = Math.min(p, G.kick);
   if (fgP < 0.5 && pos >= 62) p += 0.15;                  // a kick he probably misses
-  p += 0.08 * (oc - 0.5) - 0.03 * (theirDef - 3);
+  p += 0.08 * (oc - 0.5) - 0.03 * (theirDef - STAR_AVG);
   // the late-game override (Q4): trailing with a third of the quarter left, go on any 4th & 5 or less past your own 40; inside the
   // two-minute band, go on every 4th unless a field goal ties or wins it. Leading: kick / punt (4th & 1 near midfield or beyond aside)
   if (q4) {
@@ -2349,7 +2350,7 @@ const aiFollows = () => ai.follows != null ? ai.follows : (ai.follows = !tut && 
 function cpuEdge() {
   if (tut) return 0;
   const o = MATCH.you, d = MATCH.opp;
-  const raw = (diffLvl().stars || teamStars(o).off) - teamStars(d).def + XF_SIM * (xfLitCount(o, true) - xfLitCount(d, false)) + ((twoP && twoP.luck) || 0);
+  const raw = (diffLvl().stars ? diffLvl().stars - SIDE_STRICT_STARS : teamStars(o).off) - teamStars(d).def + XF_SIM * (xfLitCount(o, true) - xfLitCount(d, false)) + ((twoP && twoP.luck) || 0);
   return (raw < 0 ? raw * SIM_EDGE.badOff : raw) + diffLvl().sim * SIM_DIFF;
 }
 // pre-snap run/pass nudge from the situation (AI_QB): short yardage and the goal line favor the run, long yardage the pass, a lead leans on the run

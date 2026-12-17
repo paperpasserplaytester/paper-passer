@@ -3946,7 +3946,7 @@ const diffMasterD0 = (id, m = diffMode(), D = diffD(), ms = diffLive().masters) 
 const diffValOf = (s, m = diffMode(), D = diffD(), sl = diffLive().sliders, ms = diffLive().masters) => m === 'custom'
   ? (sl[s.key] != null ? diffLim(s, sl[s.key]) : s.m ? diffSliderAt(s, diffMasterD(s.m, m, D, ms)) : s.n) : diffSliderAt(s, s.m ? diffMasterD(s.m, m, D, ms) : D);
 const diffVals = (m = diffMode(), D = diffD(), sl = diffLive().sliders, ms = diffLive().masters) => { const o = {}; for (const s of DIFF_SLIDERS) o[s.key] = diffValOf(s, m, D, sl, ms); return o; };   // (an untouched custom slider at a 0.5 master is exactly neutral)
-const diffSave = () => ({ v: 1, mode: DIFFV.mode, preset: SETTINGS.difficulty, sliders: { ...DIFFV.sliders }, masters: { ...DIFFV.masters }, dyn: JSON.parse(JSON.stringify(DIFFV.dyn)), ...(DIFFV.cs ? DIFF_CS : null) });
+const diffSave = () => ({ v: 1, mode: DIFFV.mode, preset: SETTINGS.difficulty, sliders: { ...DIFFV.sliders }, masters: { ...DIFFV.masters }, dyn: { ...JSON.parse(JSON.stringify(DIFFV.dyn)), sv: SIDE_STRICT_STARS }, ...(DIFFV.cs ? DIFF_CS : null) });
 const DIFF_CS = { cs: 1 };   // (a custom set has been made: diffSeedCustom keeps it)
 function diffLoad(x) {   // (a save's `diff`: an old one is just the level's name = preset mode)
   DIFFV = diffNew(); DIFFV.mode = 'preset';
@@ -3969,6 +3969,7 @@ function diffLoad(x) {   // (a save's `diff`: an old one is just the level's nam
   if (y.M && typeof y.M === 'object') { dy.M = {}; for (const id of DYN_IDS) if (isFinite(y.M[id])) dy.M[id] = Math.max(DYN.lo, Math.min(DYN.hi, +y.M[id])); } else dy.M = null;   // (an old save: every master starts at its dyn.D, in dynFix)
   dy.P = y.P && typeof y.P === 'object' ? JSON.parse(JSON.stringify(y.P)) : null; dy.ev = isFinite(y.ev) ? Math.max(0, +y.ev) : 0; dy.last = y.last || null;
   if (Array.isArray(y.history)) dy.history = y.history.slice(-20).filter(h => h && isFinite(h.D)).map(h => ({ g: h.g | 0, D: +h.D, S: +h.S || 0, p: isFinite(h.p) ? +h.p : 0.5, x: isFinite(h.x) ? +h.x : 0.5 }));
+  { const shift = SIDE_STRICT_STARS - (isFinite(y.sv) ? +y.sv : 0); if (shift && dy.P) for (const id of DYN_IDS) { const P = dy.P[id]; if (P && P.A != null) P.AS -= shift; } }   // (a settled anchor's stars are on the star scale it was saved under; a save without sv predates the shift)
   dynFix(dy);
 }
 // (the tutorial always plays on NORMAL; an exhibition has its own setting, which starts at the main screen's)
@@ -4019,7 +4020,7 @@ function dynPO() { try { return typeof po !== 'undefined' && po && !po.over && p
 const dynNow = () => Math.max(DYN.lo, Math.min(DYN.hi, DIFFV.dyn.D + dynPO()));   // (the D a game actually uses: the playoffs bite harder)   // one game's performance: result, margin (+-marginPts = full), turnover margin (+-tovPts), opponent rating gap (stars) as expectation
 const dynCl = (v, a, b) => Math.max(a, Math.min(b, v));
 const dynBase = Y => DYN.baseMin + DYN.baseSpan * (1 - Math.exp(-Y / DYN.tau));
-const dynTeam = () => { try { return season && season.team ? DYN.team.k * (dynTS(season.team) - DYN.team.mid) : 0; } catch (e) { return 0; } };   // (how good your team is: the base side ratings, never the difficulty)
+const dynTeam = () => { try { return season && season.team ? DYN.team.k * (dynTS(season.team) - (DYN.team.mid - SIDE_STRICT_STARS)) : 0; } catch (e) { return 0; } };   // (how good your team is: the base side ratings, never the difficulty)
 const dynTarget = (Y, S) => dynCl(dynBase(Y) + DYN.skillK * (S - 0.5) + dynTeam(), DYN.lo, DYN.hi);
 function dynTurnovers() {   // (this game's turnover margin from the stat lines of your players: takeaways (ic + fr) minus giveaways (pi + fl))
   try { const id = pstGame && pstGame.id; let t = 0; for (const s of ROSTER[MATCH.you] || []) { const e = PST[s.name], g = e && e.games[e.games.length - 1]; if (g && g.id === id) t += (g.ic || 0) + (g.fr || 0) - (g.pi || 0) - (g.fl || 0); } return t; } catch (e) { return 0; }
@@ -4262,7 +4263,7 @@ const diffLvl = () => {
 // your drives against a GOOD defense on the easier levels: ease = 1 at PLAYER PASSING D 0, eased down to 0 at D = to (presets and adaptive slide along it),
 // x how good their defense is (0 at def0 stars or fewer, 1 at def1). At full ease: blocks hold x (1 + shed), coverage x 1 / (1 + cover) looser,
 // rush moves win x 1 / (1 + rushMv) as often, rushers run x (1 - rushSpd). Weak / average defenses and PRO-and-up difficulties are untouched.
-const OFF_EASE = { to: 0.75, def0: 3, def1: 4.5, shed: 0.6, cover: 0.25, rushMv: 0.3, rushSpd: 0.15 };
+const OFF_EASE = { to: 0.75, def0: 3 - SIDE_STRICT_STARS, def1: 4.5 - SIDE_STRICT_STARS, shed: 0.6, cover: 0.25, rushMv: 0.3, rushSpd: 0.15 };
 function offEase(lv) {   // (diffLvlRaw's offense row, a fresh object: scaled in place)
   const E = OFF_EASE, g = Math.max(0, Math.min(1, (teamStars(dcTeam()).def - E.def0) / (E.def1 - E.def0)));
   if (!(g > 0)) return lv;
