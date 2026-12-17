@@ -1672,7 +1672,7 @@ function slFrame() {   // once a frame (draw()'s far pass): the source (live or 
     if (ONL.on && ONL.guest) t = slGuestT();
     else t = SL.now;
   }
-  SL.c = C; slCap(C.people.length); slBakeLive(); SLB.bud = SIDELINE.benchFig.bakeN;
+  SL.c = C; slCap(C.people.length); slBakeLive(); SLB.pass++;
   if (--SL.cssN <= 0) { SL.cssN = 60; SL.cssK = canvas && canvas.clientWidth ? canvas.clientWidth / W : 1; }
   const zc = camZ(), lvl = liteLevel(), vis = slVis(C), ppl = C.people;
   SL.ve = SL_VM.get(C); SL.t = t; SL.lvl = lvl; SL.m0 = SL.m1 = 0;
@@ -3627,7 +3627,7 @@ function slLibEntries() {
 function slLibDraw(L, t) {   // (drawAnims, inside the stage's transform; dark mode never greys it)
   dmHold++;
   try {
-    slCap(3); SL.lod = 2; SL.lvl = 0;
+    slCap(3); SL.lod = 2; SL.lvl = 0; SLB.pass++;
     if (L.props) { if (!SL.spr) slSprites(); for (let i = 0; i < L.props.length; i++) slPropDraw(L.props[i], L.R[i], t); }
     slCap(L.people.length); let n = 0;
     for (let i = 0; i < L.people.length; i++) {
@@ -12051,7 +12051,7 @@ function celebBareHead(look, skin, hy, cap, p, u, bk) {
 // --- bench players (v0.70; tunables SIDELINE.benchFig) ---------------------------------------------------------------------------------------------------
 // Roster men on the benches (SLK.BENCH, the reserves too) and the kicker at the net are drawn with drawPlayer itself (a proxy object per man, like
 // celebDrawCoach's), side-on toward the ball. At rest = one of three pose sprites (sit / stand / arms up, picked from his SL_Q channels each frame by
-// slbNote) baked lazily into ONE atlas canvas (SLB; freed and rebuilt when the kits, dark mode, the performance level or the cast change).
+// slbNote) baked into the atlas pages (SLB, between frames: slbFlush; freed and rebuilt when the kits, dark mode, the performance level or the cast change).
 // Live through drawPlayer: walks (subs, run-alongs), knockdowns, the drink, the kicker's net kicks. Poses = static celebration moves (slb*, tag R, never
 // in a pool; c.sv = side view). Nothing new on the cast (online): build from P.z / P.bw, his full look from ROSTER by number (reserves: P.cs / P.ch).
 // (body-frame keys: seated = thighs level forward, shins down, hands resting on the thighs; up = both arms raised in a V, a little behind the helmet so side-on they rise clear of the mask; drink = seated, the near hand at his mouth)
@@ -12068,7 +12068,7 @@ for (const id of ['sit', 'stand', 'up', 'drink']) for (const v of ['', 'B', 'H']
   const M = SLB_MEAN[id];
   CELEB_MOVES['slb' + id + v] = { tag: 'R', still: true, secs: 1, cast: 1, needs: null, keys, means: M[0], peak: M[1], touch: M[2] || undefined, lat: false, judged: true, views: 'side', best: 'side', fx: v ? q => { q.bare = true; } : null, props: v === 'H' ? (q, t, T) => slbHelm(q, T, id === 'drink' ? q.fh : q.nh) : null };
 }
-const SLB = { atlas: null, g: null, cells: new Map(), last: new Map(), src: null, bud: 0, n: 0, cols: 0, rows: 0, cw: 0, ch: 0, key: '', cast: null, px: new Map(), fc: new Map(), vw: new WeakMap(),
+const SLB = { pages: [], cells: new Map(), last: new Map(), src: null, req: [], nq: 0, ask: null, pass: 0, fl: -1, flPrev: -1, turn: false, n: 0, pc: 1, per: 1, cw: 0, ch: 0, key: '', cast: null, px: new Map(), fc: new Map(), vw: new WeakMap(),
               m: [], lf: [], d: [], wd: [], kk: [], tmp: [], x0: 0, y0: 0, W: 0, H: 0, on: true };
 const slbVar = P => P.hm ? '' : P.hh ? 'H' : 'B';
 // ONE bake scale for the sideline's baked sprites (the people's atlas, props, mascot heads): about 1 sprite px per canvas px for the shot on screen,
@@ -12077,7 +12077,7 @@ const SL_BAKE = { k: 0, z: 1, seen: 0, at: 0, sig: '' };   // (z = canvas px per
 function slBakeWant() {
   const B = SIDELINE.benchFig, lv = liteLevel();
   const w = SL_BAKE.z * (lv ? B.liteK : 1), lo = lv ? B.qLite : B.q, hi = Math.max(lo, lv ? B.qLiteMax : B.qMax);
-  const wc = Math.max(lo, Math.min(hi, w)), wMax = slbMaxPx() / (B.cols * 36 * S * FIGURE.grow);   // (the atlas no wider than its cap)
+  const wc = Math.max(lo, Math.min(hi, w)), wMax = slbPagePx() / (B.cols * 36 * S * FIGURE.grow);   // (at least cols cells across a page)
   return Math.max(0.25, Math.min(wc, wMax));
 }
 function slBakePick(force) {
@@ -12121,59 +12121,98 @@ function slbProxy(P) {   // his drawPlayer stand-in (kept per cast person: drawP
   SLB.px.set(P, q); return q;
 }
 const slbTeam = P => (P.s === 0) === (MATCH.home === 'you') ? 'off' : 'def';   // (sideline 0 = home; TEAMS.off / def follow the ball, the kit does not)
-function slbOldFree() { const O = SLB.old; if (O && O.atlas) freeCanvas(O.atlas); SLB.old = null; }
-function slbReset() { if (SLB.atlas) freeCanvas(SLB.atlas); slbOldFree(); SLB.atlas = SLB.g = null; SLB.cells = new Map(); SLB.last = new Map(); SLB.n = SLB.rows = 0; SLB.px.clear(); SLB.fc.clear(); }
+function slbPagesFree(A) { for (let i = 0; i < A.length; i++) if (A[i]) freeCanvas(A[i].c); A.length = 0; }
+function slbOldFree() { const O = SLB.old; if (O) slbPagesFree(O.pages); SLB.old = null; }
+function slbEmpty() { SLB.pages = []; SLB.cells = new Map(); SLB.last = new Map(); SLB.n = 0; SLB.nq = 0; }
+function slbReset() { slbPagesFree(SLB.pages); slbOldFree(); slbEmpty(); SLB.px.clear(); SLB.fc.clear(); }
 function slbCheck() {   // the atlas still fits the kits / dark mode / performance level / cast / bake scale?
   const key = benchKit() + '|' + liteLevel() + '|' + (darkOn() ? 1 : 0) + '|' + PADS.ver, q = slBakeK();
   if (key === SLB.key && SLB.cast === SL.cast && q === SLB.q) { if (SLB.old && SLB.n >= SLB.old.n) slbOldFree(); return; }
-  if (key === SLB.key && SLB.cast === SL.cast && SLB.atlas) {   // (only the scale changed: the old atlas draws until its men are baked anew, a few a frame)
-    slbOldFree(); SLB.old = { atlas: SLB.atlas, last: SLB.last, n: SLB.n, cols: SLB.cols, cw: SLB.cw, ch: SLB.ch };
-    SLB.atlas = SLB.g = null; SLB.cells = new Map(); SLB.last = new Map(); SLB.n = SLB.rows = 0;
+  if (key === SLB.key && SLB.cast === SL.cast && SLB.pages.length) {   // (only the scale changed: the old pages draw until his men are baked anew, a few a frame)
+    slbOldFree(); SLB.old = { pages: SLB.pages, last: SLB.last, n: SLB.n, pc: SLB.pc, per: SLB.per, cw: SLB.cw, ch: SLB.ch };
+    slbEmpty();
   } else { slbReset(); SLB.key = key; SLB.cast = SL.cast; }
-  const u = S * FIGURE.grow;
+  SLB.nq = 0;
+  const u = S * FIGURE.grow, px = slbPagePx();
   SLB.x0 = -24 * u; SLB.W = 48 * u; SLB.y0 = FOOT - 58 * u * FIGURE.tall; SLB.H = FOOT + 7 * u - SLB.y0; SLB.q = q;
-  SLB.cw = Math.ceil(SLB.W * q); SLB.ch = Math.ceil(SLB.H * q); SLB.cols = SIDELINE.benchFig.cols;
+  SLB.cw = Math.ceil(SLB.W * q); SLB.ch = Math.ceil(SLB.H * q);
+  SLB.pc = Math.max(1, Math.floor(px / SLB.cw)); SLB.per = SLB.pc * Math.max(1, Math.floor(px / SLB.ch));
 }
-const slbMaxPx = () => cvTouch() ? SIDELINE.benchFig.maxTouch : SIDELINE.benchFig.maxPx;
-const slbMaxRows = () => Math.max(4, Math.floor(slbMaxPx() / Math.max(1, SLB.ch)));
-const slbCapRows = () => cvTouch() && SLB.rows ? SLB.rows : slbMaxRows();   // (touch: the atlas never grows past the size it was made at, a full one starts over)
-function slbGrow() {   // room for more cells: a taller atlas (the old cells copied over), up to its cap. Touch makes it once, at the cast's rows x headTouch
-  const B = SIDELINE.benchFig, full = Math.ceil((SL.cast && SL.cast.people ? SL.cast.people.length : 0) * B.cellsPer / SLB.cols);
-  const rows = Math.min(slbMaxRows(), SLB.rows ? SLB.rows * 2 : Math.max(4, TUI.on ? Math.ceil(full * B.headTouch) : full)), c = cvMake('sideline');
-  c.width = SLB.cols * SLB.cw; c.height = rows * SLB.ch;
-  const g = c.getContext('2d'); if (SLB.atlas) { g.drawImage(SLB.atlas, 0, 0); freeCanvas(SLB.atlas); }
-  SLB.atlas = c; SLB.g = g; SLB.rows = rows;
-}
+// The atlas = pages (smaller canvases, made full size when first needed, at most benchFig.pages): a bake changes one page only, and Safari re-syncs a
+// canvas drawn as an image after every change, so a smaller page = a smaller copy. A cell index = page x SLB.per + slot.
+const slbPagePx = () => cvTouch() ? SIDELINE.benchFig.pageTouch : SIDELINE.benchFig.page;
+const slbPageMax = () => cvTouch() ? SIDELINE.benchFig.pagesTouch : SIDELINE.benchFig.pages;
 function slbPose(q, id, ac, t) { const c = q.cel && q.cel.id === id ? q.cel : (q.cel = { id, i: 0, n: 1, t0: 0, keep: 1, sv: 1, rate: 1 }); c.t0 = ac - t; }
-// his baked cell for a pose key, baked the first time it is asked for. Past this frame's bake budget he keeps the last cell he was drawn with (SLB.src = the
-// atlas it is in). A full atlas starts over. key = a bench pose id, or a pose hash (slfNote)
-function slbFind(P, key) {
-  let L = SLB.cells.get(P); if (!L) SLB.cells.set(P, L = new Map());
-  const i = L.get(key); SLB.src = SLB;
+// his baked cell for a pose key. A miss never bakes here (the paint is drawing from the atlas): it is asked for (slbAsk, unless ask is false: a pose only
+// passed through, like a turn's half step) and baked by slbFlush before the next frame's sideline draws from it; meanwhile he keeps the last cell he was
+// drawn with (SLB.src = the pages it is in), or is skipped for that frame if he has none. key = a bench pose id, or a pose hash (slfNote)
+function slbFind(P, key, ask) {
+  const L = SLB.cells.get(P), i = L ? L.get(key) : undefined; SLB.src = SLB; SLB.ask = null;
   if (i !== undefined) { SLB.last.set(P, i); return i; }
-  if (SLB.bud > 0) return -1;
-  const l = SLB.last.get(P); if (l !== undefined) return l;
+  const l = SLB.last.get(P);
+  if (ask || l === undefined) SLB.ask = slbAsk(P, key);   // (a man with no cell at all asks for any pose)
+  if (l !== undefined) return l;
   const o = SLB.old ? SLB.old.last.get(P) : undefined; if (o !== undefined) { SLB.src = SLB.old; return o; }
   return -1;
 }
-function slbBake(P, key, q) {   // paint q (posed by the caller) into a new cell of the atlas
-  SLB.bud--;
-  if (SLB.n >= SLB.cols * slbCapRows()) { SLB.cells = new Map(); SLB.last = new Map(); SLB.n = 0; }
-  if (SLB.n >= SLB.cols * SLB.rows) slbGrow();
-  const i = SLB.n++, cx = (i % SLB.cols) * SLB.cw, cy = Math.floor(i / SLB.cols) * SLB.ch, main = ctx, lod = plLod, pg = plGame;
-  ctx = SLB.g; plLod = false; plGame = true;
+function slbAsk(P, key) {   // a queued bake (the caller fills in the pose); null = already asked for, or the queue (benchFig.bakeN) is full
+  const R = SLB.req, n = SLB.nq;
+  for (let j = 0; j < n; j++) if (R[j].P === P && R[j].key === key) return null;
+  if (n >= SIDELINE.benchFig.bakeN) return null;
+  const r = R[n] || (R[n] = { P: null, key: 0, fig: false, id: '', v: 1, hold: 0, down: false, bare: true, f: new Float64Array(SLF_N) });
+  SLB.nq = n + 1; r.P = P; r.key = key; return r;
+}
+// a page with room for the next bake: the current one, a new one, or (all made) the one drawn least recently, emptied; null = every page was drawn
+// from last frame (the queue waits, nobody loses his cell)
+function slbRoom() {
+  const A = SLB.pages;
+  for (let i = 0; i < A.length; i++) if (A[i].n < SLB.per) return A[i];
+  if (A.length < slbPageMax()) {
+    const c = cvMake('sideline'); c.width = SLB.pc * SLB.cw; c.height = Math.floor(SLB.per / SLB.pc) * SLB.ch;
+    const pg = { c, g: c.getContext('2d'), n: 0, use: 0, i: A.length }; A.push(pg); return pg;
+  }
+  let lru = A[0]; for (let i = 1; i < A.length; i++) if (A[i].use < lru.use) lru = A[i];
+  if (lru.use >= SLB.flPrev) return null;
+  const pi = lru.i, per = SLB.per;   // (evict: his cells on that page are forgotten, baked again when next asked for)
+  SLB.cells.forEach(L => L.forEach((i, k) => { if ((i / per | 0) === pi) L.delete(k); }));
+  SLB.last.forEach((i, P) => { if ((i / per | 0) === pi) SLB.last.delete(P); });
+  lru.n = 0; return lru;
+}
+// once a sideline paint (SLB.pass: slFrame / slLibDraw), before its first draw from the atlas: last frame's asked-for bakes, all into one page (a page that fills stops the pass;
+// the rest wait a frame). So the atlas changes at most once a frame and is never drawn from between two changes
+function slbFlush() {
+  if (SLB.fl === SLB.pass) return;
+  SLB.flPrev = SLB.fl; SLB.fl = SLB.pass;
+  const n = SLB.nq; if (!n) return;
+  const pg = slbRoom(); if (!pg) { SLB.nq = 0; return; }
+  const ac = rec && rec.replaying ? rec.rt : clock; let j = 0;
+  for (; j < n && pg.n < SLB.per; j++) {
+    const r = SLB.req[j], P = r.P, q = slbStill(slbProxy(P), P);
+    if (r.fig) {
+      SLF_Q.set(r.f); SLF_BARE = r.bare; q.dress.hold = r.hold; q.cbLie = r.down; if (r.v !== 1 && !r.down) q.slView = r.v; q.sway = -SLF_Q[4] * 5;   // (a man flat on the turf: no upright shadow under him)
+      slbPose(q, 'slfig', 0, 5);
+    } else { if (r.v !== 1) q.slView = r.v; slbPose(q, r.id, ac, 5); }
+    slbBake(pg, P, r.key, q); r.P = null;
+  }
+  const R = SLB.req; for (let k = j; k < n; k++) { const t = R[k - j]; R[k - j] = R[k]; R[k] = t; }
+  SLB.nq = n - j;
+}
+function slbBake(pg, P, key, q) {   // paint q (posed by the caller) into the next cell of page pg
+  const s = pg.n++, i = pg.i * SLB.per + s, cx = (s % SLB.pc) * SLB.cw, cy = Math.floor(s / SLB.pc) * SLB.ch, main = ctx, lod = plLod, gm = plGame;
+  ctx = pg.g; plLod = false; plGame = true; SLB.n++;
   try { ctx.setTransform(1, 0, 0, 1, 0, 0); ctx.clearRect(cx, cy, SLB.cw, SLB.ch); ctx.setTransform(SLB.q, 0, 0, SLB.q, cx - SLB.x0 * SLB.q, cy - SLB.y0 * SLB.q); drawPlayer(q); }
-  finally { ctx = main; plLod = lod; plGame = pg; q.cel = null; }
+  finally { ctx = main; plLod = lod; plGame = gm; q.cel = null; }
   let L = SLB.cells.get(P); if (!L) SLB.cells.set(P, L = new Map());
-  L.set(key, i); SLB.last.set(P, i); SLB.src = SLB; return i;
+  L.set(key, i);
 }
 function slbStill(q, P) {   // q standing at the cell's origin, nothing left over from a live draw
   q.team = slbTeam(P); q.x = 0; q.y = 0; q.z = 0; q.face = 1; q.faceShow = 1; q.action = null; q.act = null; q.moving = false; q.vx = 0; q.kickSwing = false; q.kickWind = 0; q.slView = null; q.sway = 0; q.afVt = null; return q;
 }
 function slbPut(i, x, y, f, rot) {   // a baked cell with his feet at (x, y + FOOT), facing f, tipped over by rot (a knockdown)
-  const A = SLB.src, cx = (i % A.cols) * A.cw, cy = Math.floor(i / A.cols) * A.ch;
+  const A = SLB.src, pg = A.pages[i / A.per | 0], s = i % A.per, cx = (s % A.pc) * A.cw, cy = Math.floor(s / A.pc) * A.ch;
+  pg.use = SLB.pass;
   ctx.save(); ctx.translate(x, y + FOOT); if (f < 0) ctx.scale(-1, 1); if (rot) ctx.rotate(-rot); ctx.translate(0, -FOOT);
-  ctx.drawImage(A.atlas, cx, cy, A.cw, A.ch, SLB.x0, SLB.y0, SLB.W, SLB.H); ctx.restore();
+  ctx.drawImage(pg.c, cx, cy, A.cw, A.ch, SLB.x0, SLB.y0, SLB.W, SLB.H); ctx.restore();
 }
 // --- the rest of the sideline on the players' figure: a routine's channels become one pose (slfig), rounded so it can be baked and reused. slPrep notes it,
 // slfDraw paints it. Nothing here is on the cast (online): it all comes from what a person already carries.
@@ -12203,12 +12242,9 @@ function slfDraw(k, P, x, y, v) {
   const o = k * SL_STR, ht = SL.PT[o + 49], flung = P.hp === 8 && ht >= 0.1 && ht < SL_TF + SIDELINE.downT + SL_TG * 0.5;   // (flung: a knocked-down photographer's camera, slPaintHeld has it)
   const hold = P.hp && P.hp !== 10 && SL.PT[o + 44] >= 0.5 && !flung ? P.hp : 0;
   if (hold) h = Math.imul(h ^ (hold + 31), 16777619) | 0;
-  let i = slbFind(P, h);
-  if (i < 0) {
-    const q = slbStill(slbProxy(P), P); SLF_BARE = !P.hm; q.dress.hold = hold; q.cbLie = down; if (v !== 1 && !down) q.slView = v; q.sway = -SLF_Q[4] * 5;   // (a man flat on the turf: no upright shadow under him)
-    slbPose(q, 'slfig', 0, 5); i = slbBake(P, h, q);
-  }
-  slbPut(i, x, y - SLF[a + 12], SL.PT[k * SL_STR + 42] < 0 ? -1 : 1, tip);
+  const i = slbFind(P, h, !SLB.turn), r = SLB.ask;
+  if (r) { r.fig = true; r.f.set(SLF_Q); r.bare = !P.hm; r.hold = hold; r.down = down; r.v = v; }
+  if (i >= 0) slbPut(i, x, y - SLF[a + 12], SL.PT[k * SL_STR + 42] < 0 ? -1 : 1, tip);
 }
 function slPom(col, x) {   // a cheerleader's pom-pom, centred on the hand plSeg just painted
   const r = SL_FIG.pom; ctx.fillStyle = col; ctx.beginPath();
@@ -12260,10 +12296,11 @@ function slbView(P, k, m, y) {
   const now = lookNow(); let V = SLB.vw.get(P); if (!V) SLB.vw.set(P, V = { v: t, t: now });
   const dt = Math.max(0, now - V.t) / 1000; V.t = now;
   V.v = dt > 1 ? t : V.v + Math.max(-dt * SL_FIG.viewRate, Math.min(dt * SL_FIG.viewRate, t - V.v));
+  SLB.turn = V.v !== t;   // (mid-turn: a step he only passes through is drawn if baked, never asked for)
   return Math.round(V.v * 2) / 2;
 }
 function slbDraw(B, n) {   // slPaint: the noted bench men, back to front
-  slbCheck();
+  slbCheck(); slbFlush();
   const T = SL.PT, sp = SL.sp, lod = plLod, pg = plGame, ac = rec && rec.replaying ? rec.rt : clock, u = S * FIGURE.grow;
   for (let i = 1; i < n; i++) { const k = B[i], y = T[k * SL_STR + 41]; let j = i - 1; while (j >= 0 && T[B[j] * SL_STR + 41] > y) { B[j + 1] = B[j]; j--; } B[j + 1] = k; }
   plLod = false; plGame = true;
@@ -12273,9 +12310,9 @@ function slbDraw(B, n) {   // slPaint: the noted bench men, back to front
       if (m === 8) { slfDraw(k, P, x, y, v); continue; }
       if (m <= 3) {
         const id = 'slb' + SLB_IDS[m - 1] + (m > 1 && P.hh ? 'B' : slbVar(P)), key = v === 1 ? id : id + v;
-        let i = slbFind(P, key);
-        if (i < 0) { const s = slbStill(slbProxy(P), P); if (v !== 1) s.slView = v; slbPose(s, id, ac, 5); i = slbBake(P, key, s); }
-        slbPut(i, x, y - SLB.lf[k] * u, f, 0);
+        const i = slbFind(P, key, !SLB.turn), r = SLB.ask;
+        if (r) { r.fig = false; r.id = id; r.v = v; }
+        if (i >= 0) slbPut(i, x, y - SLB.lf[k] * u, f, 0);
         continue;
       }
       const q = slbProxy(P); q.team = slbTeam(P); q.x = x; q.y = y - SLB.lf[k] * u; q.face = f; q.z = 0;

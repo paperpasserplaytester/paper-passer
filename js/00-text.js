@@ -1125,6 +1125,7 @@ const CHANGELOG = [
     ]],
     ["SMOOTHER ON PHONES", [
       "No more black field mid-game on iPhones: the game stays inside the phone's picture memory.",
+      "Smooth sideline on phones: no more lag bursts at the kickoff when the whole bench turns.",
       "Long games stay smooth: replays keep their poses in a much smaller tape.",
       "Page turns and menu buttons click right away, no hitch on the first tap.",
       "Debug page: a GPU PROBE switch and a trend line every 10 seconds, to hunt phone lag.",
