@@ -223,7 +223,7 @@ function openResults() { if (cerGate()) return;   // (your Paper Bowl title / a 
     restoreRoster();   // (a resumed game is over: the roster edits made while you were away apply now)
     if (condStart != null && condStart !== LEAGUE.condition) barAnims.cond = { from: condStart, t0: null };
   }
-  results = { record, screen: 'result', fin: { blue: game.blue, red: game.red }, injAlert: !exhibition && SETTINGS.injuries && LEAGUE.injNotes.length ? [...LEAGUE.injNotes] : null };
+  results = { record, screen: 'result', injAlert: !exhibition && SETTINGS.injuries && LEAGUE.injNotes.length ? [...LEAGUE.injNotes] : null };
   if (results.injAlert && !noCount()) unlEv('inj');   // (the first injury opens INJURIES)
   hsEndReel();   // (the game's best plays run behind the result screen)
   results.pay = null;   // (no CREDITS EARNED screen after a game; the pay and goal credits are still in payToFly and fly into the box on the next screen with one)
@@ -1934,12 +1934,7 @@ function drawSeasonTiles(x, y, w, h) {
   if (S.streak) { ctx.fillStyle = S.streak[0] === 'W' ? RES.gold : RES.dim; ctx.font = 'bold 20px monospace'; ctx.textAlign = 'right'; ctx.textBaseline = 'middle';
     ctx.fillText(`${S.streak[0] === 'W' ? 'WON' : S.streak[0] === 'L' ? 'LOST' : 'TIED'} ${S.streak.slice(1)} STRAIGHT`.replace(' 1 STRAIGHT', ' LAST GAME'), x + w - 20, y + h - 18); }
 }
-function drawResults() {   // (the reel behind it plays each clip with its own scoreboard: this screen always reads the final score, results.fin)
-  const f = results && results.fin, sb = game.blue, sr = game.red;
-  if (f) { game.blue = f.blue; game.red = f.red; }
-  try { drawResultsNow(); } finally { if (f) { game.blue = sb; game.red = sr; } }
-}
-function drawResultsNow() {
+function drawResults() {
   if (hl && hl.bg) { ctx.save(); ctx.globalAlpha = HLREEL.bgPaper; paperBg(); ctx.restore(); }   // (the game's reel is playing behind this screen: the paper lets it through)
   else paperBg();
   coinBox(1120, 16, coinsNow(), RES.bright);   // (the credits: top right)

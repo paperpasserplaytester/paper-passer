@@ -1122,7 +1122,7 @@ const CHANGELOG = [
       "Kickoffs now have two returners deep: the best and second best. The computer mostly kicks to the better one, and the other turns upfield to lead block.",
       "Kickoff returns are easier: no slowdown for running back and cutting upfield, and the return wall holds its blocks longer. Punts play as before.",
       "Simmed kick returns can now break a long one.",
-      "Career on defense: replays and highlight reels no longer mix up the quarter scores, the scoring list or the Post. Team stars now follow the starters: fewer 4.5s, and a 5 takes a stacked unit.",
+      "Career on defense: replays and highlight reels no longer mix up the quarter scores, the scoring list or the Post, and the result screen no longer names the wrong winner while a clip of their drive plays behind it. Team stars now follow the starters: fewer 4.5s, and a 5 takes a stacked unit.",
       "Career and DB fixes: names type again on the new player page, a game that is not tied after the 4th ends instead of going to overtime, a Career safety plays deep, the roster shows the position you demanded, Career credits match on the result screen, a clean tip gets the celebration prompt, high interceptions are caught more, the CPU throws fewer deep balls, DBs get burned less, shed run blocks faster and run as fast as a receiver with the same speed, DB game grades move coach trust more, and the coach trust panel no longer overlaps.",
       "A V dive with the ball keeps it in the hands after a leaping or one-hand catch, with no second ball on screen.",
       "A banner still up when the next play starts now fades out fast.",

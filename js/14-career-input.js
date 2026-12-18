@@ -3708,7 +3708,12 @@ perfUWrap('reset', 'u.reset'); perfUWrap('liveFormPick', 'u.reset.form');   // (
 // the end-of-game reel under the result screen's paper: every HLREEL.bgEvery-th frame, into a canvas HLREEL.bgK x the size (the global ctx points at it
 // while draw() runs, with the main ctx's own hooks copied on), blitted under the result screen every frame
 let REEL_BG = null, reelBgN = 0;
-function reelBgDraw() {
+function reelBgDraw() {   // (the clip's own teams, sides flipped on a clip of their drive, are in MATCH for this paint only)
+  const km = rec && rec.hl && rec.kits && rec.kits.match, was = km && Object.fromEntries(Object.keys(km).map(n => [n, MATCH[n]]));
+  if (km) Object.assign(MATCH, km);   // (the uniforms were put on at the clip's start, startReplay)
+  try { reelBgPaint(); } finally { if (km) for (const n in was) if (was[n] === undefined) delete MATCH[n]; else MATCH[n] = was[n]; }
+}
+function reelBgPaint() {
   const k = HLREEL.bgK, ev = Math.max(1, HLREEL.bgEvery | 0);
   if (!(k > 0 && k < 1) && ev === 1) { draw(); drawReelFx(); return; }
   const cw = Math.max(2, Math.round(canvas.width * k)), ch = Math.max(2, Math.round(canvas.height * k));

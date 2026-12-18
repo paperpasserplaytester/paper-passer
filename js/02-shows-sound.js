@@ -324,10 +324,13 @@ function startReplay() {
   if (rec.replaying) return;   // (never a second start on a running replay: it would save the tape's teams as the live ones)
   rec.replaying = true; rec.played = true; rec.stale = {}; for (const k of REPLAY_HELD) rec.stale[k] = !!keys[k];   // (keys held over from the game: the replay ignores them until they are pressed again)
   wxTapeOn(rec.kits);
+  const bgReel = !!(hl && hl.bg);   // (the reel behind the result screen: its clip's teams go in MATCH only for its own paint, reelBgDraw, so the result screen and its buttons keep the game's teams)
   if (rec.kits) {
-    if (!rec.kits.live) rec.kits.live = { you: MATCH.you, opp: MATCH.opp, youKit: MATCH.youKit, oppKit: MATCH.oppKit, home: MATCH.home };
-    Object.assign(MATCH, rec.kits.match);   // (the play's own teams, stadium and kits, even if the sides flipped since)
-    applyKits();
+    if (!bgReel) {
+      if (!rec.kits.live) rec.kits.live = { you: MATCH.you, opp: MATCH.opp, youKit: MATCH.youKit, oppKit: MATCH.oppKit, home: MATCH.home };
+      Object.assign(MATCH, rec.kits.match);   // (the play's own teams, stadium and kits, even if the sides flipped since)
+      applyKits();
+    }
     if (rec.kits.off && rec.kits.def) { Object.assign(TEAMS.off, rec.kits.off); Object.assign(TEAMS.def, rec.kits.def); }   // (the exact uniforms each side wore in the play: a change of possession since never swaps them)
   }
   replayPan.x = replayPan.y = 0; replayPan.lockX = null; replayUserZoom = replayZoomT = 1;
@@ -662,10 +665,10 @@ function hlKeep() {   // SAVE on a game's reel: the tape goes into the gallery's
   const c = hl.list[hl.i];
   if (c && !savedHighlights.includes(c)) { savedHighlights.push(c); galThAdd(c); hlStore(); }
 }
-function hlOpen(list = highlights, mode = 'game') {
+function hlOpen(list = highlights, mode = 'game', bg = false) {   // (bg: the end-of-game reel behind the result screen, set before its first clip starts)
   if (hl && hl.bg) hlClose();   // (the reel behind the result screen makes way)
   if (!list.length) return;
-  hl = { i: -1, mode, list, live: { sb: sbSnap(), over: game.over, pendingQuarter: game.pendingQuarter, qb, rb, ols, recs, dl, back7, fgExit, los, lineToGain, down, state, rec, msg, runner, popups, impacts,
+  hl = { i: -1, mode, bg, list, live: { sb: sbSnap(), over: game.over, pendingQuarter: game.pendingQuarter, qb, rb, ols, recs, dl, back7, fgExit, los, lineToGain, down, state, rec, msg, runner, popups, impacts,
                         cam: [camX, camY, zoom, userZoom, passPull], ball: { ...ball }, ps: allPlayers().map(p => [p, { ...p }]) } };
   if (mode === 'half') state = 'done';   // (the halftime reel plays over the plain field: no sim panel or kick overlay; hlClose puts the state back)
   hlPlay(0);
@@ -700,7 +703,7 @@ function hlPlay(i, dir = 1) {
   const take = n => a.slice(k, k += n);
   qb = a[0]; rb = a[1]; ols = take(S[0]); recs = take(S[1]); dl = take(S[2]); back7 = take(S[3]); fgExit = take(S[4]);
   los = c.field.los; lineToGain = c.field.lineToGain; down = c.field.down;
-  sbApply(c.sb);
+  if (!hl.bg) sbApply(c.sb);   // (the reel behind the result screen borrows nothing of the game: its board is drawn from each frame's own, rec.sbNow, and the result screen reads the final quarter / clock)
   popups = []; impacts = [];
   rec = { frames: c.frames, kits: c.kits, sl: c.sl, t: 0, doneT: 0, replaying: false, hl: true };   // (sl: the tape's sideline people; none = nobody drawn)
   startReplay();
@@ -855,7 +858,7 @@ function hsEndReel() { choreFlush('hsEndReel');
     HTS.game = list;   // (only the reel's own tapes stay in memory)
     if (!list.length) return;
     for (const c of list) c.top = false;   // (no second run of the best one: it loops anyway)
-    hlOpen(list, 'half'); if (hl) hl.bg = true;
+    hlOpen(list, 'half', true);
   } catch (e) { console.warn('end reel', e); HTS.game = []; }
 }
 function hsPitch(r) { for (const k in sfxCtl) if (/cheer|boo|crowd|ooh|disappoint/i.test(k)) { try { const a = sfxCtl[k].a; if (a && !a.paused) a.playbackRate = r; else if (a && r === 1) a.playbackRate = 1; } catch (e) {} } }

@@ -7482,7 +7482,7 @@ function grsNote(gx, gy) {   // the sticky note under the grade, its arrow at th
   ctx.restore();
 }
 // --- career result panel
-// the result screen's COACH TRUST panel (drawResultsNow, a Career: in the season tiles' spot): your grade, your spot's subjects, trust from kickoff to now. PCR_RES = the game, set by pcrGameDone
+// the result screen's COACH TRUST panel (drawResults, a Career: in the season tiles' spot): your grade, your spot's subjects, trust from kickoff to now. PCR_RES = the game, set by pcrGameDone
 const PCR_RES_T = { barS: 0.9, subs: { WR: ['ROUTES', 'BLOCKING', 'HANDS', 'AWARENESS'], QB: ['READS', 'POCKET', 'ACCURACY', 'COMMAND'], RB: ['VISION', 'PROTECTION', 'RUNNING', 'SECURITY'], DB: ['COVERAGE', 'TECHNIQUE', 'TACKLING', 'BALL'] }, lit: '#d9a21b', stamp: { start: '#2e8b57', bench: '#c0392b' } };   // barS = the bar's move in s
 let PCR_RES = null;   // { t0, t1, out, gr (pcr.grLast or null), at = when the bar's move began (uiNow), p0 / p1 = position trust at kickoff / now }
 function pcrResNote(G) {   // (pcrGameDone) what the result screen shows
