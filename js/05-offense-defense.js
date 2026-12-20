@@ -35,7 +35,7 @@ function updateQB(dt) {
     }
     clampField(qb);
   }
-  qb.stiff = state === 'pocket' && keys.KeyQ && !qb.action && (aiOff() || ftCan('stiff')) ? (qb.stiff || { t: 0 }) : (runner === qb ? qb.stiff : null);
+  qb.stiff = state === 'pocket' && keys.KeyQ && !qb.action ? (qb.stiff || { t: 0 }) : (runner === qb ? qb.stiff : null);
   setVelocity(qb, px, py, dt);
   if (qb.stiffLock && runner !== qb && updateStiffLock(qb)) return;   // (the pocket QB's hold-off: the carrier's own struggle; once he runs, updateCarrier owns it)
   // eased velocity for throw range only (accuracy on the run still uses his real speed)
@@ -400,7 +400,7 @@ function relDecide(r) {
   const prs = 0.5 * zpt(d, 'str') + 0.5 * zpt(d, 'cov') + (abilOn(d, 'jammer') ? REL.bottleneck : abilOn(d, 'strongJam') ? REL.bottleneck * ABIL_FX.strongJamRel : 0) + (abilOn(d, 'copycat') ? REL.bottleneck * ABIL_FX.copycat : 0) + REL.body * Math.log(jamBody(r, d));
   let tot = pcrRelK(r) + REL.base + (xfOn(r, 'firstStep') ? REL.firstStep : 0) + relTotal(r, m) + (m.type === 'speed' ? -1 : m.type === 'combo' ? 2 : m.type === 'free' ? 0 : 1) + (R.good ? REL.good : 0) + (R.poor ? REL.poor : 0) - (R.slow ? REL.quick : 0);
   if ((m.type === 'fake' || m.type === 'combo') && cov >= REL.read) tot -= REL.readPen;   // a man who reads it isn't fooled by footwork
-  const tech = dfxLive() && !udCtl(d) ? jam2Tech(d, r) : null, J = JAM2;   // (JAM2: his technique moves his press score)
+  const tech = dfxLive() && (!udCtl(d) || (dbMe(d) && dbG().jam)) ? jam2Tech(d, r) : null, J = JAM2;   // (JAM2: his technique moves his press score)
   const diff = pcrDbJamD(d, R, m.type === 'speed' && 0.5 * (rpt(d, 'str') + cov) < REL.weakPress ? 99 : tot - (tech ? prs + (tech === 'two' ? J.twoPrs : tech === 'mirror' ? J.mirPrs : J.offPrs) : prs) + (Math.random() * 2 - 1) * REL.noise);   // (pcrDbJamD: a Career defensive back's own jam)
   d.jamTried = true;
   if (diff >= REL.win) {
@@ -1057,7 +1057,7 @@ function catchLookOf(p) {
     if (!(air && !ball.bullet && (passZ(ball, 0.5) - M.z) / S > L.overDrop + (cur === 'across' ? L.keepDrop : 0))) return 'across';
     // (over the shoulder or attacking it, both realistic: the ball not leading him far, or arriving chest high or higher. One roll a reach, off clRoll)
     const band = catchBandOf(M.z - (p.z || 0), null), k = ((p.clRoll || 0) * 7.31) % 1;
-    if ((ahead >= L.attackYd * YD && band !== 'chest' && band !== 'high') || k >= L.attack) return 'over';
+    if (((ahead >= L.attackYd * YD && band !== 'chest' && band !== 'high') || k >= L.attack) && (!ball.bullet || (k * 3.71) % 1 < L.bulletOver)) return 'over';   // (a bullet: over the shoulder a third as often, hands out to it instead)
     return ahead < L.attackShort * YD && sp <= L.run * 1.5 * YD ? 'turn' : 'across';   // (arriving short: shoulders round to it; else hands out in front, still running)
   }
   return toSideline(p) < L.side * YD ? 'back' : 'turn';
@@ -1283,11 +1283,11 @@ function updateCarrier(c, top, dt) {
   // (a screen catcher set up to throw has the QB's pocket controls: no truck, no sprint)
   const setUp = passerMode && c === passer, K = carKeys(c), cpuB = rbCpu(c);
   c.guard = !setUp && !!K.KeyG && (!c.action || c.action === 'dive' || c.action === 'slide');
-  c.stiff = ((K.KeyQ && (aiOff() || ftCan('stiff'))) || (c.stiffLock && clock - (c.stiffLock.t0 ?? 0) < STIFF.minHold)) && !c.action && !c.guard ? (c.stiff || { t: 0, t0: clock }) : null;   // (a hold-off that has started lasts at least STIFF.minHold, even on a tap)
+  c.stiff = (K.KeyQ || (c.stiffLock && clock - (c.stiffLock.t0 ?? 0) < STIFF.minHold)) && !c.action && !c.guard ? (c.stiff || { t: 0, t0: clock }) : null;   // (a hold-off that has started lasts at least STIFF.minHold, even on a tap)
   if (!c.stiff) c.stiffSide = 0;   // (a new hold picks the arm again)
   if (c.stiff || c.stiffLock) moveDid('stiff');
   ballArm(c);   // the ball rides in his outside arm (nearest the sideline), so the free arm is on the field side
-  c.truck = !setUp && K.KeyC && !c.action && !c.guard && (aiOff() || ftCan('truck'));
+  c.truck = !setUp && K.KeyC && !c.action && !c.guard;
   if (c.truck) moveDid('truck');
   c.sprint = false;   // (no sprint any more, on any device: a held key / the phone's automatic one made runners and returners drift. The carrier's speed has BURST built in instead: see below)
   if (c.stiffLock && updateStiffLock(c)) return;   // the stiff arm ended in a tackle
@@ -5664,10 +5664,10 @@ function pursueMove(d, c, dt) {
   const reading = c.awaiting || runReading(d, c);   // mesh not finished: nobody triggers yet (the ball isn't in the back's hands): they read it from their spots / drops
   const readHold = () => {
     if (d.gap >= 0 && !d.blitz && isRunPlay && GAP.ol.length && !dl.includes(d) && dfxLive() && !udCtl(d)) { const px = d.x, py = d.y; steer(d, d.x, gapY(d.gap), d.top * POS_RULES.gap.readK, d.accel, dt); clampField(d); setVelocity(d, px, py, dt); return; }   // (a gap man reads from over his gap (it moves with the line), no drop)
-    if (d.zone && !dl.includes(d)) return zoneDefend(d, dt);
+    if (d.zone && !dl.includes(d) && c.awaiting) return zoneDefend(d, dt);   // (the pass drop only while the ball can still be a pass: never away from a back who has it)
     const px = d.x, py = d.y;
     if (dl.includes(d)) steer(d, c.x, c.y, d.top * 0.8, d.accel, dt);   // (the line plays its gap into the backfield: it's being blocked)
-    else steer(d, d.x + 0.15 * YD, d.y + (c.y - d.y) * 0.02, d.top * 0.2, d.accel, dt);   // (a shuffle in place, eyes on the mesh)
+    else steer(d, d.x + (c.awaiting ? 0.15 * YD : 0), d.y + (c.y - d.y) * 0.02, d.top * 0.2, d.accel, dt);   // (a shuffle in place, eyes on the mesh)
     clampField(d); setVelocity(d, px, py, dt);
   };
   // (...but a blocker who has reached him blocks him now: the block is on while he reads, not only once he triggers
@@ -5858,7 +5858,7 @@ function pursueMove(d, c, dt) {
   d.engaged = false;
   if (reading) return readHold();   // (the block on him didn't hold: back to his read until the ball is in the back's hands)
   if (d.runRead && !(c === qb && !isRunPlay) && !(isRunPlay && runBlocked(d)) && !(dist(d, c) <= LUNGE_RANGE * 1.6 || (FIELD - c.x < 4 * YL && dist(d, c) <= 4 * YD)) && clock - runStart < d.runRead * (isRunPlay ? RUN_REACT.read / Math.max(0.5, diffX('run')) * (1 - runHeat() * RUN_STREAK.react) * runOffK(d) : 0.25)) {
-    if (d.zone) zoneDefend(d, dt);
+    if (d.zone) { if (isRunPlay && !c.awaiting) readHold(); else zoneDefend(d, dt); }   // (a handed-off run: he hesitates where he is)
     return;
   }
   // the kicker on a kickoff hangs back as the last line: stays between the returner and the end zone,

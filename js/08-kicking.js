@@ -3294,6 +3294,12 @@ function startSim(startYd, preface = [], team = 'RED', o = null) {   // o: simul
   if (team === 'RED') game.defSimmed = true;   // (one of their drives was simulated: no "hold them to" goals this game)
   startYd = Math.max(1, Math.min(99, startYd));
   if (blowoutTick()) preface = [...preface, `${NFL[game.blowout] ? NFL[game.blowout].nick : 'The'} starters come out: it's a blowout`];   // (the same rest as a live game)
+  if (game.simAll && pcrBlowoutIn()) {   // (a backup QB next in line takes it live from here; their drive still runs in the box)
+    simFast = null; sim = null; simHandBack();
+    if (team === 'BLUE') { nextLos = startYd * YL; nextDown = 1; nextLtg = Math.min(FIELD, nextLos + 10 * YL); reset(); }
+    showTopCallout("STARTERS RESTING: YOU'RE IN");
+    if (team === 'BLUE') return;
+  }
   const r = simulateDrive(startYd, team, o);
   const lines = [...preface.map(t => ({ t, cheer: 0 })), ...r.lines];
   // (the box waits SIM_DELAY s before it pops up over the field, unless it's fast-forwarding or a simmed game)
@@ -4621,7 +4627,7 @@ const PM_SIMS_COL = [{ ...PAUSE_MENU.sims[1], id: 'pcrdrive', label: 'SIM DRIVE'
 const pmSims = () => exhibition && exhibition.pcrCol ? PM_SIMS_COL : pcrOn() ? PM_SIMS_PCR : PAUSE_MENU.sims;
 let pauseGoals = false;   // the pause menu's goals screen is up
 let goalToast = null;     // { text, t0 }: a finished goal's alert (a green plaque under the scoreboard, a few seconds)
-const pmItems = () => ['resume', ...(season && !exhibition && !tut && unlOn('goalsW') ? ['goals'] : []), ...(chalOK() && ftCan('chal') && !pcrOn() ? ['challenge'] : []), 'replay', ...(state !== 'sim' && !tut && !pcrTutLock() && !PCB_RUN ? ['sim'] : []), ...(dcShown() && !pcrOn() ? ['dc'] : []), ...(tut ? ['reset'] : []), ...(!tut ? ['leave'] : [])];
+const pmItems = () => ['resume', ...(season && !exhibition && !tut && unlOn('goalsW') ? ['goals'] : []), ...(chalOK() && !pcrOn() ? ['challenge'] : []), 'replay', ...(state !== 'sim' && !tut && !pcrTutLock() && !PCB_RUN ? ['sim'] : []), ...(dcShown() && !pcrOn() ? ['dc'] : []), ...(tut ? ['reset'] : []), ...(!tut ? ['leave'] : [])];
 // RESET GAME (debug tools on, not the tutorial) is its own button bottom left of the sheet, not a binder tab; the tutorial keeps its SKIP / END tab
 const PM_RESET = { x: 34, y: 0, w: 210, h: 52, fs: 20 };
 const pmResetOn = () => !tut && !SETTINGS.hideTools && !pracLive();   // (no RESET GAME in a practice drill)
@@ -4631,20 +4637,20 @@ const pmResetRect = () => tut ? pmRect('reset') : (PM_RESET.y = H - FIELD_BOT - 
 const TRACE = { a: 0.8, col: '214,210,198', colD: '50,53,58', slide: 0.2, fibre: 0.4, ink: '#2b2f3a', inkSoft: '#5d6270', inkD: '#f1f1ec', inkSoftD: '#c5cbd0',
   tabW: 220, tabX: 270, tabGap: 58, hole: 5,
   tabTop: 14, tabBot: 40, tabFill: 0.8, tabMaxH: 96, tabMaxK: 1.4, tabFont: 20, tabFontMax: 25 };   // binder tabs fill the sheet from tabTop px under the top bar to tabBot px above its bottom (room for the Esc line): slot = that / items, h = slot x tabFill (<= tabMaxH); width / font grow with h / 48 (width up to tabMaxK x tabW)
-const TRS = { img: null, t0: 0, seen: 0, out: 0, hid: 0 };   // (out = when the slide back up started: the pause ends when it finishes; hid = when the tab was hidden)
+const TRS = { img: null, t0: 0, n: 0, seen: 0, out: 0, hid: 0 };   // (n = paints so far, seen = the last paint that drew the sheet; out = when the slide back up started: the pause ends when it finishes; hid = when the tab was hidden)
 // off the tab no frames are painted: the sheet's clocks skip the hidden time, so a sheet that was up when the tab went away is still up when it comes back
 document.addEventListener('visibilitychange', () => {
   const now = performance.now();
   if (document.hidden) { TRS.hid = now; return; }
   if (!TRS.hid) return;
   const gap = now - TRS.hid; TRS.hid = 0;
-  if (TRS.seen >= now - gap - 150) { TRS.seen += gap; TRS.t0 += gap; if (TRS.out) TRS.out += gap; }
+  if (TRS.seen === TRS.n) { TRS.t0 += gap; if (TRS.out) TRS.out += gap; }
 });
 // resuming from the pause menu: the sheet slides back up the way it came down, then the game runs (input is ignored meanwhile).
 // Only the player's resume goes through here; leaving, reset, online, the cold open and a game ending still set paused = false at once.
 function pauseResume() {
   if (!paused || TRS.out) return;
-  if (ONL.on || performance.now() - TRS.seen > 150) { paused = false; return; }   // (no sheet on screen: nothing to slide)
+  if (ONL.on || TRS.seen !== TRS.n) { paused = false; return; }   // (no sheet on screen: nothing to slide)
   TRS.out = performance.now(); aim = null;   // (the sheet keeps what it shows while it slides away)
 }
 const pauseClosing = () => paused && TRS.out > 0;
@@ -4688,8 +4694,8 @@ function drawTapLog() {   // DEBUG > TAPS (tapLogNote, 14): the last presses whi
 }
 function drawTrace() {   // the sheet; returns the y of its bottom edge (slides down from the top bar each time a pause starts)
   const now = performance.now();
-  if (now - TRS.seen > 150) { TRS.t0 = now; TRS.out = 0; }   // (not drawn last frame: a new pause, slide in again)
-  TRS.seen = now;
+  if (TRS.n - TRS.seen > 1) { TRS.t0 = now; TRS.out = 0; }   // (a paint went by without it: a new pause, slide in again. By paints, never the clock: a long frame must not undo a resume)
+  TRS.seen = TRS.n;
   let e = 1 - Math.pow(1 - Math.min(1, (now - TRS.t0) / 1000 / TRACE.slide), 3);
   if (TRS.out) {   // (resuming: the same ease played backwards from wherever the slide-in got to)
     const u = Math.min(1, (now - TRS.out) / 1000 / TRACE.slide);
@@ -4933,7 +4939,8 @@ function leaveGame() {
   try { syncSoon(); } catch (e) {}   // (leaving a game: the cloud gets the save made above; no second save)
 }
 // a decision screen (punt / FG / go for it, kick or go for two, the halftime card): no pausing until you pick (resuming is always allowed)
-const noPause = () => !paused && !(rec && rec.replaying) && (halfShown() || (state === 'pre' && fourthPending) || patMode === 'choose') || (!paused && !!(rec && (rec.rewind || rec.intro)));   // (no pausing during the rewind / lead-in into a replay)
+const noSheet = () => coldHud() || pclipOn() || reelOn();   // (draw() returns before the pause sheet: a pause here would be open and unseen)
+const noPause = () => !paused && noSheet() || !paused && !(rec && rec.replaying) && (halfShown() || (state === 'pre' && fourthPending) || patMode === 'choose') || (!paused && !!(rec && (rec.rewind || rec.intro)));   // (no pausing during the rewind / lead-in into a replay)
 // the in-game buttons' hit test: on touch a finger may miss a button by PAUSE_ICON.touchPad px (pause, settings gear, depth chart, replay FINISH, FINISH GAME)
 const btnHit = (p, b, pad = PAUSE_ICON.touchPad) => { const m = TOUCH ? pad : 0; return !!b && b.x !== undefined && p.x >= b.x - m && p.x <= b.x + b.w + m && p.y >= b.y - m && p.y <= b.y + b.h + m; };
 // the top-left buttons (pause, gear, a receiver's "?", the STAR FACTOR star): each answers a finger PAUSE_PAD px round itself, and where the pads meet the nearest centre wins
@@ -5280,8 +5287,9 @@ function drawStep(fn, a, b) { const dd = ctxDepth; try { fn(a, b); } catch (e) {
 let DRAW_COV = false, DRAW_COV_OK = false;
 const drawCovers = () => !!FRAME_COVER.on && !CO && !results && !hl && !(rec && rec.replaying) && !indoorOn() && (!lightGfx() || IS_MOBILE) && PHONE_TEST.gpu !== 'NO STANDS' && !(typeof PHOTO_NOCROWD !== 'undefined' && PHOTO_NOCROWD) && !shake;
 function draw() {
+  TRS.n++;
   lookTick();   // (the picture clock for the replay layer's eases)
-  NAMES_RECT = KEY_TIPS_RECT = null;
+  NAMES_PREV = NAMES_RECT; NAMES_RECT = KEY_TIPS_RECT = null;
   ringSeen.clear();
   const covIn = DRAW_COV_OK; DRAW_COV_OK = false;   // (paintFrame skipped its clear: the last game frame covered the whole canvas, so this one will too)
   if (!covIn) { ctx.fillStyle = '#3f5f39'; ctx.fillRect(0, 0, W, H); }
@@ -5467,7 +5475,7 @@ function draw() {
     if (!ONL.on || onlIAmOff()) drawIconButton(A.off, c, `OFF AUDIBLE (${audiblesLeft})`, 'audible', audiblesLeft > 0);   // (online: only your own side's buttons)
     if (!ONL.on || !onlIAmOff()) drawIconButton(A.def, cd, `DEF AUDIBLE (${defAudLeft})`, 'audible', defAudLeft > 0);
   }
-  if (state === 'pre' && !inReplay && !audibleLocked() && !aiOff() && !pvpDef() && ftCan('aud') && !pcrWrOn()) {   // (a Career receiver calls no audibles)
+  if (state === 'pre' && !inReplay && !audibleLocked() && !aiOff() && !pvpDef() && !campLive() && !pcrWrOn()) {   // (a Career receiver calls no audibles)
     const b = AUDIBLE_BTN;
     drawIconButton(b, audiblesLeft ? IN_GAME_PAPER.yellow : IN_GAME_PAPER.off, `AUDIBLE (${audiblesLeft})`, 'audible', audiblesLeft > 0);
     if (tut) {   // just unlocked in the tutorial: it flashes a few times to catch your eye
@@ -5488,7 +5496,7 @@ function draw() {
       if (!ONL.on || !onlIAmOff()) drawIconButton(P.def, twoP.to > 0 && stops ? IN_GAME_PAPER.white : IN_GAME_PAPER.off, `DEF TIMEOUT (${twoP.to})`, 'timeout', twoP.to > 0 && stops);
     }
     const b = TIMEOUT_BTN, usable = userTimeouts() > 0 && stops && !pcrToLocked();   // (CAREER: greyed below the timeout milestone)
-    if (!pvpOn() && ftCan('to')) drawIconButton(b, usable ? IN_GAME_PAPER.white : IN_GAME_PAPER.off, `TIMEOUT (${userTimeouts()})`, 'timeout', usable);
+    if (!pvpOn() && !campLive()) drawIconButton(b, usable ? IN_GAME_PAPER.white : IN_GAME_PAPER.off, `TIMEOUT (${userTimeouts()})`, 'timeout', usable);
     if (tut && tutStep() && tutStep().id === 'timeout' && usable) {   // (its lesson: it flashes like the audible)
       if (tut.toAt == null) tut.toAt = performance.now();
       const t = (performance.now() - tut.toAt) / 1000;
@@ -5674,6 +5682,7 @@ function draw() {
 // Star Factor panel (H toggles it): every star on the field with a Star Factor, whether he's in the zone, what turns it on
 // (with progress) and, while it's on, what takes it away (with progress)
 // (the ON / OFF text is each star's ABIL_DEFS onT / offT; progress = xfProg)
+let NAMES_PREV = null;   // (the names tip as last painted: the notes are placed before this paint draws it)
 let NAMES_RECT = null, KEY_TIPS_RECT = null;   // the little tips' boxes (set as they're drawn): a click on one toggles it
 // the names tip is MOMENTARY: the names show only while the tip is held, letting go hides them again (no toggle, nothing saved); a press on it never snaps or aims
 const TIP_HOLD = { slop: 60, cur: null };   // slop = px the finger may wander before the hold drops
@@ -5751,7 +5760,7 @@ const keyTipsBot = () => hl ? HL_BAR.prev.y - 8 : H - KEY_TIPS.bot;   // (over t
 function drawKeyTips() {
   KEY_TIPS_RECT = null;
   const sit = keyTipsShown(); if (!sit) return;
-  const T = KEY_TIPS, tch = !!TOUCH, rows = ftTipRows(KEY_TIP_ROWS[sit][tch ? 1 : 0]), shut = SETTINGS.keyTipsShut !== false;
+  const T = KEY_TIPS, tch = !!TOUCH, rows = KEY_TIP_ROWS[sit][tch ? 1 : 0], shut = SETTINGS.keyTipsShut !== false;
   const rh = tch ? T.rowTouch : T.row, fs = tch ? T.fontTouch : T.font, w = tch ? T.wTouch : T.w;
   const x = W - T.edge - w, openH = rh * (1 + rows.length) + T.pad, over = keyTipsOverNote(x, tch ? AUDIBLE_BTN.y + AUDIBLE_BTN.h + T.gap : keyTipsBot() - openH, w, openH);
   if (!over) keyTipsForced = false;

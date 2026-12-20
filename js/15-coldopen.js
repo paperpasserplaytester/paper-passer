@@ -109,15 +109,17 @@ const cOut = k => 1 - (1 - cClamp(k)) ** 3;
 const cBack = k => { k = cClamp(k); const s = 1.9; return 1 + (s + 1) * (k - 1) ** 3 + s * (k - 1) ** 2; };   // (overshoots a little, then settles: a note slapped down)
 // mode: 'intro' = the first launch: only the ending (no dream game, the world is never touched), then the locked start screen;
 // 'fr' = the first START YOUR FRANCHISE: s1 ... c4, then a page turn onto the quick sign card (no C5, no stamp); none = the debug replay (all of it, never locks)
-function coldStart(mode) {
+function coldStart(mode, then) {
   if (CO || (typeof ONL !== 'undefined' && ONL.on) || !results || results.screen !== 'start') return;
   coldHand = null; coldIntro = null; quickMenu = false; paused = false; showKeys = false;
-  CO = { first: mode === 'intro' && !frSaved(), mode: mode || null, i: -1, t: 0, T: 0, last: performance.now(), rate: 0, rateTo: 0, fired: 0, back: results, pl: null, q: null, fx: null, board: null, cam: null, roll: 0,
+  CO = { first: mode === 'intro' && !frSaved(), mode: mode || null, then: then || null, i: -1, t: 0, T: 0, last: performance.now(), rate: 0, rateTo: 0, fired: 0, back: results, pl: null, q: null, fx: null, board: null, cam: null, roll: 0,
          beat: null, amb: null, shot: null, snd: new Set(), keys: {}, skipAt: 0, ptr: null, nfl: {} };
   if (mode === 'intro') { CO.warm = true; results = null; }   // (no field or stands to build: the intro never shows the game. results = null: draw() runs, so coldDraw does)
   else coldDreamOn();
   coldNext();
 }
+// ROOKIE picked on the path card (the name and the locker are done): the same cold open a fresh account plays, then onto the field
+function coldRookie() { results.screen = 'start'; coldStart('fr', firstCareerGo); if (!CO) firstCareerGo(); }
 // the dream game: a scrimmage with the stock world underneath, the two teams wearing the dream's looks, max rain, 21-24 with 0:41 left
 function coldDreamOn() {
   startExhibition('start');
@@ -138,7 +140,7 @@ function coldFresh() {   // the pre-drawn field and stands are keyed by team: bo
 }
 function coldEnd(skipped) {
   if (!CO) return;
-  const mode = CO.mode;
+  const mode = CO.mode, then = CO.then;
   try { if (mode === 'intro') { localStorage.setItem(COLD.intro, '1'); } else localStorage.setItem(COLD.key, '1'); } catch (e) {}   // (the lock: the first launch's intro only, skipped or not; the debug replay never re-locks)
   for (const s of CO.snd) fadeSfx(s, 350);
   coldAmb(null);
@@ -160,7 +162,7 @@ function coldEnd(skipped) {
   }
   results = back; results.screen = 'start';
   coldHand = null;
-  if (mode === 'fr') { newCareerScreen(); lastPage = pageKey(); return; }   // (the second way out: straight onto the quick sign card, no stamp, no coldIntro)
+  if (mode === 'fr') { (then || newCareerScreen)(); lastPage = pageKey(); return; }   // (the second way out: straight onto the quick sign card, no stamp, no coldIntro)
   lastPage = pageKey();   // (no page crumple: the cold open has its own way out)
   coldIntro = { t0: performance.now(), rip: rip || null, skip: !!skipped };   // (the start screen comes in: drawStart's wrapper)
 }
@@ -761,6 +763,7 @@ coldWrap('drawPickCircle', (o, p, ...a) => p === qb && CO.q && CO.q.name === 'sn
 coldWrap('drawLogo', (o, key, cx, cy, s) => { coldLogo(key === COLD.under.you ? 'coil' : 'eraser', cx, cy, s * 0.8); return true; });
 coldWrap('btRead', (o, p) => { const b = o(p); if (b && coldLive()) { b.ex = b.ey = 0; b.late = 0; } return b; });   // (no misjudged ball in the dream)
 coldWrap('tryCatch', (o, text, kind) => coldLive() ? catchBall(text, kind) : o(text, kind));   // (the catch itself is never a roll of the dice)
+coldWrap('timingPop', (o, p, rem, dive) => o(p, coldLive() ? (dive ? DB_DIVE.dur * 0.5 : JUMP_TIME / 2 + JUMP_TIMING.lead) : rem, dive));   // (a press answering the prompt reads as well timed: the prompt comes at half the flight)
 coldWrap('updateFlight', (o, dt) => {   // (nobody on defense plays the ball: the corner's hand is a hair short by script)
   if (!coldLive()) return o(dt);
   const b = back7, l = dl; back7 = []; dl = [];

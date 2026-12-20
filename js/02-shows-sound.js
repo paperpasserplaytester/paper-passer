@@ -2623,7 +2623,7 @@ const ICON_TEXT = {
   'ONE-HANDED GRAB': { k: 'glove', c: 'purple', one: true }, 'MOSSED': { k: 'glove', c: 'purple' }, 'RIPPED AWAY!': { k: 'glove', c: 'purple' },
   'BROKEN UP': { k: 'finger' }, 'TIPPED': { k: 'finger' }, 'BATTED DOWN': { k: 'finger' },
   'DIVING PICK': { k: 'shield', c: 'side', rank: 3 }, 'ONE-HANDED PICK': { k: 'shield', c: 'side', rank: 3 }, 'SPECTACULAR PICK!': { k: 'shield', c: 'side', rank: 3 }, 'INTERCEPTED': { k: 'shield', c: 'side' }, 'PERFECT PICK': { k: 'shield' }, 'PICKED': { k: 'shield' },
-  'KNOCKOUT': { k: 'stick' }, 'KNOCKED OUT OF BOUNDS': { k: 'stick' }, 'TRUCKED': { k: 'impact' },   // (stick = the hit stick's own icon)
+  'KNOCKOUT': { k: 'punch' }, 'KNOCKED OUT OF BOUNDS': { k: 'punch' }, 'TRUCKED': { k: 'impact' },   // (stick = the hit stick's own icon)
   'STIFF ARM': { k: 'steam' }, 'HURDLE': { k: 'wings' }, 'PUNCHED OUT': { k: 'punch' }, 'STRIPPED': { k: 'punch' }, 'BULL RUSH': { k: 'bull' },
   'SWIM': { k: 'wave' }, 'SWIM MOVE': { k: 'wave' }, 'RIP': { k: 'wave' }, 'EDGE': { k: 'wave' }, 'INSIDE MOVE': { k: 'wave' }, 'PUSH-PULL': { k: 'wave' }, 'HUMP': { k: 'wave' }, 'CLUB-RIP': { k: 'wave' }, 'CLUB-SWIM': { k: 'wave' }, 'CROSS-CHOP': { k: 'wave' }, 'SWIPE': { k: 'wave' }, 'INSIDE SPIN': { k: 'wave' }, 'DIP & BEND': { k: 'wave' },   // (rush moves: green yours, red theirs)
   'RIP MOVE': { k: 'wave' }, 'RIP RELEASE': { k: 'wave' }, 'SWIM RELEASE': { k: 'wave' }, 'CLUB RELEASE': { k: 'wave' },   // (every rip / swim / club with the hands, rushers and receivers' releases alike)

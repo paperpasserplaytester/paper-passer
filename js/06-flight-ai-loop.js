@@ -19,16 +19,17 @@ function ballSpot(w, R, look, top, maxZ = JUMP_REACH, handX = 0, high = false) {
   return best || def;
 }
 // the best catch point of a dive for a pass: the EARLIEST point on its remaining path, low enough (maxZ: where his hands reach laid out), that he can get his hands to
-// (his running over the s until the ball is there + the lunge); none he can reach: the one nearest him. Hands sit ox yd off his body. { x, y, z, t = s until the ball is there }
+// (his running over the s until the ball is there + the lunge the dive really gets there: diveLunge, and his hands' reach on top); none he can reach: the one nearest him
+// (ok false). `lunge` is what startDive will be handed. Hands sit ox yd off his body. { x, y, z, t = s until the ball is there, ok }
 function pickDiveSpot(d, maxZ = DIVE_PICK.z, lunge = DIVE_LUNGE, ox = 0) {
   let best = null, bd = Infinity;
-  const sp = Math.hypot(d.vx || 0, d.vy || 0);
+  const sp = Math.hypot(d.vx || 0, d.vy || 0), gl = diveGlove(d);
   for (let i = 0; i <= 24; i++) {
     const p = ball.p + (1 - ball.p) * i / 24, A = passAt(ball, p), z = A.z;
     if (z > maxZ) continue;
     const x = A.x, y = A.y, t = (p - ball.p) * ball.T, dd = Math.hypot(x - d.x - ox, y - d.y);
-    if (dd - sp * t <= lunge) return { x, y, z, t };
-    if (dd < bd - 0.05 * YD) { bd = dd; best = { x, y, z, t }; }
+    if (dd - sp * t - gl <= diveLunge(d, x - ox, y, lunge, true)) return { x, y, z, t, ok: true };
+    if (dd < bd - 0.05 * YD) { bd = dd; best = { x, y, z, t, ok: false }; }
   }
   return best;
 }
@@ -272,7 +273,8 @@ function updateFlight(dt) {
     if (ds <= PICK_RANGE || ds > DIVE_PICK.range * YD || ds > Math.hypot(tgt.x - sp.x, tgt.y - sp.y) || sp.t > DIVE_PICK.lead) continue;
     d.diveRolled = true;
     if (Math.random() >= DIVE_PICK.chance * (1 + DB_SKILL.dive * (dbSkill(d) - 1))) continue;
-    startDive(d, sp.x, sp.y, DIVE_PICK.dur, DIVE_PICK.range * YD, Math.max(0.12, sp.t));
+    const aim = diveAim(d, sp.x, sp.y);
+    startDive(d, aim.x, aim.y, DIVE_PICK.dur, DIVE_PICK.range * YD, Math.max(0.12, sp.t));
     d.divePick = true;
   }
 
@@ -308,7 +310,7 @@ function updateFlight(dt) {
           if (!lands && ball.z > Math.max(d.reachZ * 0.5, STAND_CATCH) * DB_LEAP.low && sp.z > Math.max(d.reachZ * 0.8, STAND_CATCH) * rk * DB_LEAP.low) {   // (no leap for a ball he can reach standing, or one that's under his hands by the time he's up there)
             leapFor(sp, 1);
             continue;
-          } else if (dd > PICK_RANGE * 0.87) { const sp = pickDiveSpot(d); if (sp && sp.t < DIVE_PICK.lead * 1.5) startDive(d, sp.x, sp.y, DB_DIVE.dur, DIVE_LUNGE, Math.max(0.12, sp.t)); else startDive(d, ball.x, ball.y, DB_DIVE.dur, DIVE_LUNGE); }   // (timed to where the ball will be)
+          } else if (dd > PICK_RANGE * 0.87) { const sp = pickDiveSpot(d); if (sp && sp.t < DIVE_PICK.lead * 1.5) { const aim = diveAim(d, sp.x, sp.y); startDive(d, aim.x, aim.y, DB_DIVE.dur, DIVE_LUNGE, Math.max(0.12, sp.t)); } else startDive(d, ball.x, ball.y, DB_DIVE.dur, DIVE_LUNGE); }   // (timed to where the ball will be)
         }
         if (dbTwoHands(d, r, dd, gap, d.reachZ, false)) return;
       }
@@ -369,7 +371,7 @@ function updateFlight(dt) {
   const jumpMode = mode === 'jump' || mode === 'jumpOne';
   const diveMode = mode === 'secure' || mode === 'diveOne';
   const handX = oneHand ? (w.hand || 1) * (ONE_HAND_REACH + ONE_STRETCH.reach) : 0;   // (contorted out for it: ONE_STRETCH)
-  const reachGap = () => Math.hypot(w.x + handX - ball.x, w.y - ball.y);
+  const reachGap = () => { const h = w.action === 'dive' && w.act ? diveHands(w, diveGlove(w)) : w; return Math.hypot(h.x + handX - ball.x, h.y - ball.y); };   // (a diver catches with his hands)
   // up in the air a ball is catchable only inside the body's band: from his knees (reaching down for a low one) to his highest reach (k = the timing bonus)
   const inBand = k => ball.z >= (w.z || 0) + CATCH_BAND.knee * S && ball.z <= (w.z || 0) + JUMP_REACH * k;
   if (!w.action) {
@@ -450,7 +452,7 @@ function updateFlight(dt) {
         const at = p => { const A = passAt(ball, p); return { x: A.x, y: A.y, z: A.z }; };
         let pc = 1, bd = Infinity;
         for (let i = 0; i <= 20; i++) { const p = ball.p + (1 - ball.p) * i / 20, s = at(p), g = Math.hypot(s.x - w.x - handX, s.y - w.y); if (g < bd) { bd = g; pc = p; } }
-        const sp = pickDiveSpot(w, STAND_CATCH, lunge + DIVE_ATTEMPT * atK, handX);
+        const feel = diveFeel(w), sp = pickDiveSpot(w, STAND_CATCH, Math.max(lunge, DIVE_ATTEMPT * 1.4 * atK) / feel, handX);
         if (at(pc).z <= LOW_DIVE.z * S || d <= LOW_DIVE.near * YD) {   // (low at him, or coming down right by him)
           let pm = pc;
           for (let p = pc; p > ball.p; p -= 0.01) if (at(p).z >= LOW_DIVE.meet * S) { pm = p; break; }
@@ -459,11 +461,14 @@ function updateFlight(dt) {
         } else if (sp) { dx = sp.x - handX; dy = sp.y; diveT = Math.max(0.15, Math.min(remaining, sp.t));   // (the best catch point on the ball's path he can reach first, hands there as the ball is)
         } else if (d < 1.5 * YD) { const fl = Math.hypot(ball.tx - ball.fx, ball.ty - ball.fy) || 1; dx += (ball.tx - ball.fx) / fl * 1.2 * YD; dy += (ball.ty - ball.fy) / fl * 1.2 * YD; lunge = Math.max(lunge, 1.2 * YD); }
         if (plan === 'diveOne') { w.catchMode = 'diveOne'; w.hand = bestHand(); }   // (past his two-hand dive reach: he stretches it out one-handed)
-        // (he lays out toward where the ball comes down, whichever way that is - sideways, back toward the line, across the middle - and covers the whole gap to it:
-        //  startDive shortens a lunge for a slow start, so it is scaled up the same way userLunge does)
-        const feel = DIVE_FEEL.min + (1 - DIVE_FEEL.min) * Math.min(1, Math.hypot(w.vx || 0, w.vy || 0) / DIVE_FEEL.fullSpeed), gapTo = Math.hypot(dx - w.x, dy - w.y);
-        startDive(w, dx, dy, diveT, (lowDive != null ? Math.max(0.5 * YD, lowDive) : Math.max(lunge, Math.min(gapTo, DIVE_ATTEMPT * 1.4 * atK))) / feel, diveT);   // (hands there as the ball is)
-        if ((plan === 'dive' || plan === 'diveOne') && w.act && toSideline(w) < TOE_DIVE.near * YD) w.act.toeDive = true;   // (the plan's dive by the sideline: a diving toe tap if his feet are still in at the catch)
+        // (he lays out toward where the ball comes down, whichever way that is - sideways, back toward the line, across the middle - his HANDS covering the
+        //  whole gap to it: the body aims short of the spot by the hands' reach (diveAim). startDive shortens a lunge for a slow start, so it is scaled up the same way userLunge does)
+        const aim = diveAim(w, dx, dy); dx = aim.x; dy = aim.y;
+        if (lowDive != null) lowDive = Math.min(Math.hypot(dx - w.x, dy - w.y), LOW_DIVE.lunge * YD);
+        const doomed = mode === null && lowDive == null && sp && !sp.ok;   // (the ball is past what a dive covers: he runs on for it, no doomed lay-out)
+        const gapTo = Math.hypot(dx - w.x, dy - w.y);
+        if (!doomed) startDive(w, dx, dy, diveT, (lowDive != null ? Math.max(0.5 * YD, lowDive) : Math.max(lunge, Math.min(gapTo, DIVE_ATTEMPT * 1.4 * atK))) / feel, diveT);   // (hands there as the ball is)
+        if (!doomed && (plan === 'dive' || plan === 'diveOne') && w.act && toSideline(w) < TOE_DIVE.near * YD) w.act.toeDive = true;   // (the plan's dive by the sideline: a diving toe tap if his feet are still in at the catch)
       }
     }
   }
@@ -476,6 +481,8 @@ function updateFlight(dt) {
     if (reachGap() <= R * (oneHand ? 1.25 : 1) * (1 + JUMP_TIMING.reach * w.jumpQ) && inBand(1 + JUMP_TIMING.reach * w.jumpQ)) {
       const rival = w.act.rival;
       if (rival && dist(rival, ball) <= 1.8 * YD) {
+        // (they meet at the ball: his leap's run-up, aimed to get him there by the top, is spent on the contact)
+        rival.vx *= JUMP_BALL.carry; rival.vy *= JUMP_BALL.carry;
         const r = Math.random();
         const jc = Math.min(0.9, contEase(JUMP_BALL.catch) * pcrPerkK(w, 'wrJump') * (w.jumpMult || 1) * (1 + JUMP_TIMING.contest * w.jumpQ) * styleX('jump'));   // tall wideouts (and good timing) win more of them
         if (r < jc) {
@@ -632,7 +639,7 @@ function updateLoose(dt = 0) {
       // tipped balls get picked (if he's turned to it): it's heading for the turf, so he usually lays out for it
       if (r < LOOSE_D.pick * rm(p, 'ctc', 'ball') * (facesBall(p) ? 1 : PICK_BLIND) * defTraitK(p, 'pick') && facingPlay(p)) {   // (Takeaway Culture II: more tips become picks)
         const low = ball.z < LOOSE_HEIGHT * 0.6 || ball.vz < 0;
-        if (low && !p.action) { const sp = looseDiveSpot(p); startDive(p, sp.x, sp.y, 0.25, Math.min(DIVE_LUNGE, Math.hypot(sp.x - p.x, sp.y - p.y)), Math.max(0.12, sp.t)); }
+        if (low && !p.action) { const sp = looseDiveSpot(p), aim = diveAim(p, sp.x, sp.y); startDive(p, aim.x, aim.y, 0.25, Math.min(DIVE_LUNGE, Math.hypot(aim.x - p.x, aim.y - p.y)), Math.max(0.12, sp.t)); }
         if (low && p.action === 'dive') { p.loosePick = runPid; return; }   // (the catch waits for his hands: see the top of updateLoose)
         return intercept(p, low);
       }
@@ -1400,29 +1407,26 @@ function saChop() {
   if (good) try { stiffSfx(); } catch (e) {}
 }
 // your presses while you're on defense (true: handled)
-const FT_RET = { KeyR: 'spin', KeyF: 'juke', KeyC: 'truck', KeyQ: 'stiff', KeyE: 'hurdle', KeyV: 'dive', Tab: 'dive' };   // (your pick return's moves: field tutorial gates)
 function defKeyDown(e) {
   const c = e.code;
   udInputAt = performance.now(); if (udAuto) udTakeBack();   // (any key: your defender is yours again, at once)
   if (state === 'kick' && kick && !kick.kickoff) return userKickRush(c);   // (their FG / PAT / punt: R leaps, V / Tab dives at it once your rusher is free)
   if (state === 'done' || state === 'sim' || state === 'kickoff' || state === 'kick') return false;
-  if (c === 'KeyX') { if (ftLet('rush')) saChop(); return true; }   // X: CHOP at the arm that's holding you off (in its window)
-  if (state === 'picked' && ud && ud.hasBall && udCtl(ud) && ['KeyR', 'KeyF', 'KeyC', 'KeyQ', 'KeyE', 'KeyV', 'Tab'].includes(c)) { if (ftLet(FT_RET[c])) returnMove(c); return true; }   // the return: R spin, F juke, C truck, Q stiff arm, E hurdle, V / Tab dive (the pylon near the corner)
+  if (c === 'KeyX') { saChop(); return true; }   // X: CHOP at the arm that's holding you off (in its window)
+  if (state === 'picked' && ud && ud.hasBall && udCtl(ud) && ['KeyR', 'KeyF', 'KeyC', 'KeyQ', 'KeyE', 'KeyV', 'Tab'].includes(c)) { returnMove(c); return true; }   // the return: R spin, F juke, C truck, Q stiff arm, E hurdle, V / Tab dive (the pylon near the corner)
   if ((c === 'KeyO' || c === 'KeyE' || c === 'KeyQ') && pcrDbLock()) return true;   // (a Career defensive back: his man only, the coordinator calls it)
   if (pcrDbOn() && pcrDbKey(c)) return true;   // (CAREER defensive back: his technique keys, no switching)
   if (fdbKey(c)) return true;   // (steering a corner / safety: press, jam, hip flip, hand fight)
   if (c === 'KeyQ' && state === 'pre') { defAudible(); return true; }   // Q: the defensive audible
-  if ((c === 'KeyO' || c === 'KeyQ' || c === 'KeyE') && !ftLet('d1')) return true;   // (field tutorial: switching opens with its lesson)
-  if (c === 'KeyE' && state !== 'pre' && !ftLet('d4')) return true;   // (E's mid-play switch to the nearest man is game 2's lesson)
   if (c === 'KeyO' || c === 'KeyQ' || c === 'KeyE') { switchDefender(c === 'KeyE', c === 'KeyO'); if (tut) tutEvent('dswitch'); return true; }
   if (state === 'pre') return true;   // (the CPU snaps on its own clock: Space never hurries its snap)
   if (!ud || ud.action === 'down') return true;
   if (c === 'KeyC' || c === 'KeyV' || c === 'KeyG') ud.reqLag = lagRew();   // (online guest: the range is also measured on the picture he saw, lagDist in userTackle. The window still counts from the press reaching the host: the rewound range already covers his delay)
-  if (c === 'KeyC') { if (ftLet('d2')) ud.hitReq = clock; }       // C: the hit stick (game 1's tackle lesson)
-  else if (c === 'KeyV') { if (ftLet('d4')) ud.diveReq = clock; } // V: a dive tackle (game 2)
+  if (c === 'KeyC') { ud.hitReq = clock; }       // C: the hit stick (game 1's tackle lesson)
+  else if (c === 'KeyV') { ud.diveReq = clock; } // V: a dive tackle (game 2)
   else if (c === 'KeyF') { if (state === 'flight') defJump(true); } // F: in the air, a one-handed tip / pick
   else if (c === 'KeyG') ud.secureReq = clock; // G: a secure tackle
-  else if (c === 'KeyR') { if (ud.engaged && (dl.includes(ud) || ud.blitz || ud.userBlockUntil > clock)) { if (ftLet('rush')) { userSpin(ud); ftHit('rush'); } } else defJump(); }   // R: leap for the ball (a mistimed one can still knock it away); engaged: spin
+  else if (c === 'KeyR') { if (ud.engaged && (dl.includes(ud) || ud.blitz || ud.userBlockUntil > clock)) { userSpin(ud); ftHit('rush'); } else defJump(); }   // R: leap for the ball (a mistimed one can still knock it away); engaged: spin
   return true;
 }
 // a break-tackle move for the defender you carry the interception with (rolled on contact like any carrier's: tackleMiss)

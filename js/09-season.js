@@ -1564,6 +1564,8 @@ function vacate(team, p) {
 function depthAt(R, p) {
   let at = R.findIndex(q => q.group === p.group && q.stars < p.stars);
   if (at < 0) { at = R.map(q => q.group).lastIndexOf(p.group) + 1; if (at <= 0) at = R.length; }
+  const me = typeof pcrOn === 'function' && pcrOn() && R === ROSTER[season.team] ? pcrMe() : null;
+  if (me && me.group === p.group && startersOf(season.team).has(me)) at = Math.max(at, R.indexOf(me) + 1);   // (a Career starter: a newcomer joins behind him and has to win the job in a battle)
   return at;
 }
 // a computer team that can't keep a player shops him first: stars = the least stars worth shopping (worse ones just go to free agency)
@@ -3780,7 +3782,7 @@ function moveArrive(old, team) {   // after newSeason
 // LEAGUE.jobs = { open: { team: { wk, yr, old, interim, rec0, why } }, offers: { team: offer }, hist: [pulled / filled offers], shake: { team, cr } | null, out (name out), news: [lines], pass: { team: year } }
 // offer = { k, cr, wk0, due, why: { k: 'fired' | 'left' | 'cold', old, w, l, t, wk }, st: 'open' | 'cooling' | 'shook', cause, cw, unread }. Every offer and pull points at something that really happened:
 // the weekly checks only READ league state. Franchise only, never in the tutorial year or the first-run flow.
-const jobsOn = () => { try { return !!season && !exhibition && !tut && xpcOn() && !ftGate() && !LEAGUE.firstRun; } catch (e) { return false; } };
+const jobsOn = () => { try { return !!season && !exhibition && !tut && xpcOn() && !ftTutYear() && !LEAGUE.firstRun; } catch (e) { return false; } };
 function jobsS() {
   const J = LEAGUE.jobs || (LEAGUE.jobs = {});
   J.open = J.open || {}; J.offers = J.offers || {}; J.hist = J.hist || []; J.news = J.news || []; J.pass = J.pass || {};

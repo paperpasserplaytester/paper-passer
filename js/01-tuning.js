@@ -171,9 +171,9 @@ const CTX_FONT0 = Object.getOwnPropertyDescriptor(CanvasRenderingContext2D.proto
   Object.defineProperty(ctx, 'font', { get() { return fd.get.call(this); },
     set(v) { fd.set.call(this, fc[v] || (fc[v] = typeof v === 'string' ? v.replace(/\bmonospace\b/g, HAND_FONT) : v)); } }); }
 const W = canvas.width, H = canvas.height;
-// Every number drawn as text shows at most 2 decimals (float noise like 50.400000000000006 -> 50.4).
+// Every number drawn as text shows at most 2 decimals (float noise like 50.400000000000006 -> 50.4); a game version is a name, never rounded.
 const round2Text = t => typeof t === 'number' ? String(Math.round(t * 100) / 100)
-  : typeof t === 'string' && /\d\.\d{3}/.test(t) ? t.replace(/\d+\.\d{3,}/g, m => String(Math.round(+m * 100) / 100)) : t;
+  : typeof t === 'string' && /\d\.\d{3}/.test(t) ? t.replace(/(v?)(\d+\.\d{3,})/g, (m, v, n) => v ? m : String(Math.round(+n * 100) / 100)) : t;
 // Touch mode (set by tuiSet): no mention of keys anywhere in drawn text ("(Space)", "press Esc", WASD...).
 let TOUCH = false;
 let RK_HI = 0;   // 2 = the roster formation view: the canvas renders at the screen's own pixel density (fitScreen / FV.resMax); 1 = in a game: up to GAME_RES.max
@@ -514,7 +514,7 @@ const CARRY_FWD = Math.cos(JOYSTICK.lateral * Math.PI / 180);   // the least upf
 // when it meets him no more than short yd behind where he'll be, else 'back' within side yd of a sideline / 'turn'; cos under -back = coming back -> 'turn';
 // in between -> 'across'. A new look must hold hold s before he takes it; blend = s the drawing eases from the old look (catchLookT).
 // Within a look: a ball more than wide yards off his path -> arms out to that side; body = chance he cradles it into his chest (bodyBullet on bullets), else hands
-const CATCH_LOOK = { overDrop: 70, behind: 0.6, wide: 1.1, body: 0.3, bodyBullet: 0.55, run: 3, across: 0.55, back: 0.2, short: 0.6, side: 4, hold: 0.12, turnHold: 0.3, keep: 0.25, keepDrop: 15, blend: 0.25,
+const CATCH_LOOK = { bulletOver: 0.33, overDrop: 70, behind: 0.6, wide: 1.1, body: 0.3, bodyBullet: 0.55, run: 3, across: 0.55, back: 0.2, short: 0.6, side: 4, hold: 0.12, turnHold: 0.3, keep: 0.25, keepDrop: 15, blend: 0.25,
   attack: 0.45, attackYd: 1.5, attackShort: 0.5 };   // attack = chance he attacks a ball he could also take over the shoulder (not led attackYd or more, or chest high and up); short of attackShort yd he turns to it
 // the ball's height at his body when it gets there (sprite units over his feet, catchBand): over head = 'high', over chest = 'chest', over knee = 'waist',
 // else 'low'; hyst = the margin a band keeps once he is in it
@@ -1403,7 +1403,7 @@ const JUGGLE_BY = { pickJuggle: PICK_JUGGLE, ...CATCH3_BALL };
 const HELMET_PIN = { hold: 0.45, x: 3 * S, z: 20 * S };   // helmet catch: the ball stays pinned against his helmet this long (s), x / z = where (ahead of his head, helmet height)
 const HEAD_TOP = { hold: 0.15, dur: 0.45, high: 24 * S, reach: 13 * S };   // head-top catch: held over the helmet hold s, brought in over dur s; ball high above / out toward the defender
 const JUMP_REWARD = { min: 0.5, keep: 0.8, stam: 0.25, freeze: 0.45 };   // jump catch with timing >= min: lands at keep..1 x top speed, +stam, nearby leapers frozen freeze s
-const JUMP_BALL = { catch: 0.56, pick: 0.12 };   // both go up for it; the rest is knocked away
+const JUMP_BALL = { catch: 0.56, pick: 0.12, carry: 0.25 };   // both go up for it; the rest is knocked away. carry = share of the defender's run-up speed he keeps once they meet at the ball (he comes down beside the catch, never sails on through it)
 const PICK_DROP = 0.2;
 const TWO_HAND_PICK = 1.35;   // x the pick odds once a DB has timed it and gets both hands on the ball (it's tipped less, picked more)
 const PICK_DROP_ALONE = 0.25;   // x the drop odds when no receiver is within a few yards of the defender

@@ -1118,6 +1118,22 @@ const DRAFT_SCHOOLS = ['BAYOU STATE', 'GREAT LAKES TECH', 'NORTH PRAIRIE', 'COAS
   'MAGNOLIA', 'SILVER LAKE', 'FORT ASH', 'PALMETTO BAY', 'BIG SKY NORTH', 'CAPITAL CITY', 'THREE RIVERS', 'SAGEBRUSH', 'MAPLE GROVE', 'SOUTH RIDGE', 'TIDEWATER', 'ELK RAPIDS', 'SUNCOAST', 'BLACK HILLS TECH', 'WINDWARD'];
 const CHANGELOG = [
   { v: "v0.100", secs: [
+    ["TUTORIALS AND PAUSE", [
+      "Every move works from the start: no more waiting for its lesson.",
+      "A ROOKIE franchise teaches every move and defense lesson, even ones you learned elsewhere (SKIP SECTION is on the note). Picking ROOKIE plays the opening scene first.",
+      "DB jam: F alone jams. If your man catches it on the jam rep, you run it again.",
+      "Coach notes: SPACE presses GOT IT, buttons sit centred, notes stay put while paused, the DB note clears the names tip, and W A S D is drawn like a keyboard.",
+      "Fixed: the pause menu could slide back in after you resumed, or pause the game with no menu showing.",
+      "Fixed: buttons on the page under the team picker still counted.",
+    ]],
+    ["CAREER DEPTH CHART", [
+      "A starting job is now won or lost in a position battle (injuries, trades and cuts aside): the coach's trust and your depth bar earn you a shot, and an upgrade never moves a man ahead of you.",
+      "Win a battle and the job stays yours when the other man heals. The first battle always comes before your first game.",
+      "Home tells you when the man ahead goes out and you're starting, and when he's back.",
+      "A backup quarterback watching a sim takes over live once the starters rest in a blowout.",
+      "Run defense: after the handoff, defenders reading the play hold their ground instead of dropping into coverage, Easy included.",
+      "Fixed: the version number showed as v0.1 instead of v0.100.",
+    ]],
     ["COVERAGE AND DIFFICULTY", [
       "Defensive backs run the same speed on every difficulty, deep routes included: no more slow cover and a sudden burst at the catch. Difficulty changes their reads and skills.",
       "Easier passing now comes more from your catching: a new CONTESTED CATCHES slider, fewer drops, more highlight grabs, less broken coverage.",
@@ -1131,10 +1147,12 @@ const CHANGELOG = [
       "QB throws: the arm and the ball follow one 3D path, layered by depth (near arm over the helmet, far arm behind), with a real cocked \"L\" by the ear and the shoulders turned side-on first.",
     ]],
     ["DIVES AND CATCHES", [
+      "A diving catch now aims his hands at the ball, not his body: the dive stops a hand's reach short of the spot, and the catch is judged at his gloves. Which way he can dive is judged by the same reach rule the dive uses, so a ball he can't get a dive to makes him run on. The cold open's dive catches every time. Palms only slap the turf once the ball is dead; a bullet is caught hands out more and over the shoulder a third as often; a goal-line leap holds the ball over his head; a knockout shows the boxing glove and cancels the catch call.",
       "Catches seen from behind turn the head and hands to the ball, the name is on the back of the jersey, the sideline chain stays put, dunked balls drop from the hand, and nobody walks through anybody after the whistle.",
       "A receiver catching on the run reaches for the ball instead of pumping his arms until it hits him; a juggled ball no longer crosses his arms, and a celebration's ball sits in the glove, not over it.",
       "Seen from behind, a receiver twists his body toward the ball whichever side it comes from. A ball under him while he jumps is a miss. Receivers sometimes attack a ball instead of waiting for it over the shoulder.",
       "Sideline catches: W (toe tap) and S (toe drag) go for the ball right up to the line and keep his speed, and the footwork starts when his feet come down from a leap.",
+      "A defender who loses a jump ball comes down beside the catch instead of flying on past the receiver and sliding across the turf.",
       "Celebrations: a player just carrying the ball holds it in his normal tuck, and the shop's dunk cards slam the ball down through the crossbar.",
       "Dives rebuilt: the arms reach out for the ball wherever it is, the near hand over the ball, the body stretched out flat with the legs trailing, and a ball carried in a dive stays in his gloves.",
       "Replays and highlights run at the game's own speed, players off the live camera no longer flicker or snap in them, saved or exported highlights keep their poses, and they stay smooth on phones drawing 30 frames a second.",

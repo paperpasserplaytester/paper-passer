@@ -4521,12 +4521,12 @@ function dvBallOut(p) {
 // both hands push the ball out ahead of his helmet as he tips over (sprite frame: up = along the dive once laid out); it stays in his gloves to the turf
 // a carrier's dive: the goal line / line to gain within his reach = one arm straight out, the glove over the ball's point, the other arm braced;
 // any other dive for yards = both arms wrapped over it against his chest. The gloves go over the ball
-const DV_CARRY = { reach: 1.2, grip: 0.7, outT: 0.3 };   // (reach = yards along the field past the dive's end spot that the ball can still be reached to; grip = each glove's offset from the ball's middle, both-hands carry; outT = the least s the ball takes to go out)
+const DV_CARRY = { reach: 1.2, grip: 0.7, outT: 0.3, upY: 16 };   // (upY = sprite units a goal-line leap lifts both gloves over his head)   // (reach = yards along the field past the dive's end spot that the ball can still be reached to; grip = each glove's offset from the ball's middle, both-hands carry; outT = the least s the ball takes to go out)
 const dvReaches = a => { const g = a.tx + DV_CARRY.reach * YL; return (FIELD > a.fx && FIELD <= g) || (lineToGain > a.fx && lineToGain <= g); };
 const DV_G = { x: 0, y: 0, b: false };   // (the far glove as drawn in dvBallArms' first pass)
 function dvBallArms(t, skin, p, bob = 0, tv = PA.tv, ph = null) {   // (the hands are drawn first; the ball goes in the glove(s) as drawn, then the near arm is painted again over it. ph 0 / 1 = only the far / near arm and the ball, null = both)
-  const e = smooth01(Math.min(1, p.act.t / Math.max(DV_CARRY.outT, p.act.dur * 0.45))), out = dvReaches(p.act), G = DV_CARRY;
-  const hx = out ? 5 - 3 * e : 5 - e, hy = -8 + bob - (out ? 18.5 : 2) * e, by = hy - (out ? 3.6 * e : 0);
+  const e = smooth01(Math.min(1, p.act.t / Math.max(DV_CARRY.outT, p.act.dur * 0.45))), up = !!(diveLook(p) && diveLook(p).ballUp), out = !up && dvReaches(p.act), G = DV_CARRY;   // (up: a goal-line leap holds it over his head in both gloves)
+  const hx = out ? 5 - 3 * e : 5 - e, hy = -8 + bob - (out ? 18.5 : up ? DV_CARRY.upY : 2) * e, by = hy - (out ? 3.6 * e : 0);
   if (ph !== 1) {   // (out: braced under it; else the far glove over it)
     if (out) plKey(t, skin, 0, -4 + e, -9 + bob - 5 * e); else plKeyR(t, skin, 0, hx - G.grip, hy + G.grip);
     DV_G.x = PA_H.x; DV_G.y = PA_H.y; DV_G.b = PA_H.b;
@@ -16770,7 +16770,7 @@ function dvArms(t, skin, p, raise, gM0, ph) {   // (ph 0 = the far arm, painted 
   if (a.pt != null && !p.hasBall) {
     const pf = postDiveFx(p);
     if (pf && pf.hug) { land = DV_ARM.hug; le = smooth01(a.pt / POST_DIVE.slapIn); }
-    else if (a.slap && a.post !== 'back' && a.pt < POST_DIVE.slapT + 0.3) { land = DV_ARM.slap; le = smooth01(a.pt / POST_DIVE.slapIn) * (1 - smooth01((a.pt - POST_DIVE.slapT) / 0.3)); }
+    else if (a.slap && !toB && a.post !== 'back' && a.pt < POST_DIVE.slapT + 0.3) { land = DV_ARM.slap; le = smooth01(a.pt / POST_DIVE.slapIn) * (1 - smooth01((a.pt - POST_DIVE.slapT) / 0.3)); }   // (palms on the turf only once the ball is dead: while it lives his hands reach for it)
   }
   if (land) { const H = reachHands(p, DV_B.x, DV_B.y, raise), h = H[ph], L = land[ph]; plKeyR(t, skin, ph, h.x + (L[0] - h.x) * le, h.y + (L[1] - h.y) * le); return; }
   const one = !!a.tipOne || (toB && p.catchMode === 'diveOne') || (!!dv && dv.lead >= DV_ARM.one);
@@ -17728,11 +17728,11 @@ let fourthPending = false;
 // click he can still go for two instead
 const PAT_SWITCH_BTN = { x: W / 2 - 160, y: H - BOT_BAR - 62, w: 320, h: 44 };
 function patSwitch() {
-  if (state === 'kickoff' && kick && kick.userKo && kick.kickoff && (kick.phase === 'power' || kick.phase === 'target') && ftCan('onside')) return { id: 'onside', label: 'ONSIDE KICK', fill: '#ffd94a' };   // (your mirrored kickoff)
+  if (state === 'kickoff' && kick && kick.userKo && kick.kickoff && (kick.phase === 'power' || kick.phase === 'target')) return { id: 'onside', label: 'ONSIDE KICK', fill: '#ffd94a' };   // (your mirrored kickoff)
   if (tut || fourthPending || aiOff() || (rec && rec.replaying) || pcrCoachCalls()) return null;   // (on defense it's their call, not yours; none during an instant replay; CAREER: the coordinator's, below the fourth-down milestone)
   if (state === 'pre' && patMode === 'two') return { id: 'toPat', label: 'KICK THE PAT INSTEAD (1)', fill: '#2a6fe0' };
   if (state === 'kick' && patMode === 'kick' && kick && kick.phase === 'power') return { id: 'toTwo', label: 'GO FOR TWO INSTEAD (2)', fill: '#ffd94a' };
-  if (state === 'kick' && kick && kick.kickoff && kick.phase === 'power' && ftCan('onside')) return kick.onside ? { id: 'regular', label: 'KICK IT DEEP INSTEAD', fill: '#2a6fe0' } : { id: 'onside', label: 'ONSIDE KICK', fill: '#ffd94a' };
+  if (state === 'kick' && kick && kick.kickoff && kick.phase === 'power') return kick.onside ? { id: 'regular', label: 'KICK IT DEEP INSTEAD', fill: '#2a6fe0' } : { id: 'onside', label: 'ONSIDE KICK', fill: '#ffd94a' };
   return null;
 }
 function patSwitchClick() {

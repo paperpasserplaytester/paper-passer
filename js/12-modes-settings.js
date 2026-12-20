@@ -1125,7 +1125,7 @@ function pickTabDraw(b, k) {
 let pickConf = 'AFC';
 const PICK_CANCEL = { x: W / 2 - 110, y: 640, w: 220, h: 62 };
 function drawTeamPicker() {
-  if (teamPick === 'pcrdest') uiModal();   // (drawn over the career page: its buttons go dead)
+  uiModal();   // (a full page over the one it came from: that page's buttons go dead)
   paperBg();
   ctx.fillStyle = RES.line; ctx.textAlign = 'center'; ctx.textBaseline = 'middle';
   ctx.font = 'bold 34px monospace';

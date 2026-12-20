@@ -3804,6 +3804,7 @@ function upgradeGame() {   // one of your games is over: XP for every starter wh
   if (got.length) { LEAGUE.upgNew = [...new Set([...(LEAGUE.upgNew || []), ...got])]; unlEv('upg'); }   // (the first upgrade earned opens UPGRADES)
 }
 function resortGroup(team, group) {   // depth chart: the best player of a group first, after a rating changes
+  const cm = pcrOn() && team === season.team ? pcrMe() : null; if (cm && cm.group === group) return;   // (a Career player's group: its order is won in battles and lost to injuries, never re-sorted by rating)
   const R = ROSTER[team], at = R.map((p, i) => p.group === group ? i : -1).filter(i => i >= 0), ps = at.map(i => R[i]).sort((a, b) => scoreOf(b) - scoreOf(a));
   at.forEach((i, j) => { R[i] = ps[j]; });
 }

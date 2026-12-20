@@ -976,6 +976,7 @@ function catchHit(kind) {
     impacts.push({ x: tgt.x, y: tgt.y - 10 * S, t: 0 });
     shakeKick = 16;
     knockoutSfx(tgt);   // (a knockout take + the crack on top)
+    annClear();   // (the catch call (catchBall's annCatch) was queued before this hit decided it: no catch to announce)
     popup(tgt, outOfBounds ? 'KNOCKED OUT OF BOUNDS' : 'KNOCKOUT', '#ff6b6b');
     jarLoose(tgt, hx, hy, vx0, vy0, outOfBounds ? 'BOOM!  Knocked out of bounds  -  incomplete' : 'BOOM!  Knocked it loose  -  incomplete');
   } else {
@@ -2218,18 +2219,39 @@ function diveE(K, t) {
   if (t > K.Tl && K.Ts > 0) { const u = Math.min(t - K.Tl, K.Ts); s += K.v * u - K.v * u * u / (2 * K.Ts); }
   return Math.min(1, s / K.S);
 }
+// where a laid-out man's hands are: DIVE_GLOVE sprite units out from his middle along the dive (diveHands). A dive for a ball is aimed so the HANDS
+// get there (diveAim), and a catch by a diver is judged at them
+const DIVE_GLOVE = 22;
+const diveGlove = p => figReach(p, DIVE_GLOVE * S);
+// the share of a lunge a slow start keeps (DIVE_FEEL)
+const diveFeel = p => DIVE_FEEL.min + (1 - DIVE_FEEL.min) * Math.min(1, Math.hypot(p.vx || 0, p.vy || 0) / DIVE_FEEL.fullSpeed);
+// a dive for a ball never aims more than DIVE_CAP.oob yd past a sideline (it lays out toward it, not off into the crowd)
+const diveTy = (ty, forBall) => forBall ? Math.max(-DIVE_CAP.oob * YD, Math.min(FW + DIVE_CAP.oob * YD, ty)) : ty;
+// the reach startDive really gives a lunge asked for toward (tx, ty): scaled by his pace (DIVE_FEEL; more for a ball: DIVE_PACE.reach), capped (DIVE_CAP),
+// and cut for a dive back against or across his run (REV_DIVE). pickDiveSpot asks the same, so a spot it picks is one the dive really covers
+function diveLunge(p, tx, ty, lunge, forBall) {
+  const sp = Math.hypot(p.vx || 0, p.vy || 0), mom = Math.min(1, sp / DIVE_FEEL.fullSpeed);
+  lunge *= (DIVE_FEEL.min + (1 - DIVE_FEEL.min) * mom) * (forBall ? 1 + DIVE_PACE.reach * mom : 1);
+  ty = diveTy(ty, forBall);
+  if (forBall) lunge = Math.min(lunge, DIVE_CAP.lunge * YD);
+  {   // a man running one way can't turn on a dime and lay out the other way: the farther back against his speed, the shorter the dive (his launch speed drops too: diveLaunch)
+    const rx = tx - p.x, ry = ty - p.y, rd = Math.hypot(rx, ry) || 1, cs = sp > 0.5 * YD ? ((p.vx || 0) * rx + (p.vy || 0) * ry) / (sp * rd) : 1, opp = Math.max(0, -cs), across = Math.sqrt(Math.max(0, 1 - cs * cs));
+    const f = Math.min(1, opp + REV_DIVE.side * across) * mom;   // (across his run costs part of it too)
+    if (f > 0) lunge *= 1 - REV_DIVE.cut * f;
+  }
+  return lunge;
+}
+// the body's target for a dive whose HANDS must reach (x, y): the spot pulled back along the dive by the hand reach (never past his own spot)
+const DIVE_AIM = { min: 0.3 };   // yd: the least a dive for a ball goes, a ball right at his hands
+function diveAim(p, x, y) {
+  const dx = x - p.x, dy = y - p.y, d = Math.hypot(dx, dy) || 1, k = Math.max(DIVE_AIM.min * YD, d - diveGlove(p)) / d;
+  return { x: p.x + dx * k, y: p.y + dy * k };
+}
 // tx, ty = where he dives at; lunge = the most he may cover (px); arrive (optional) = s until his hands should reach the spot (a pass dive: when the ball
 // gets there). dur is not used any more (every dive's time comes from its physics): callers still pass their old value
 function startDive(p, tx, ty, dur, lunge, arrive) {
   const forBall = (state === 'flight' || state === 'loose') && !p.tackling && !p.hitStick && !p.hasBall;   // laying out for the ball (either side)
-  const sp = Math.hypot(p.vx || 0, p.vy || 0), mom = Math.min(1, sp / DIVE_FEEL.fullSpeed);
-  lunge *= (DIVE_FEEL.min + (1 - DIVE_FEEL.min) * mom) * (forBall ? 1 + DIVE_PACE.reach * mom : 1);
-  if (forBall) { ty = Math.max(-DIVE_CAP.oob * YD, Math.min(FW + DIVE_CAP.oob * YD, ty)); lunge = Math.min(lunge, DIVE_CAP.lunge * YD); }   // (a ball sailing out of bounds: he lays out toward the sideline, not off into the crowd)
-  {   // a man running one way can't turn on a dime and lay out the other way: the farther back against his speed, the shorter the dive (his launch speed drops too: diveLaunch)
-    const rx = tx - p.x, ry = ty - p.y, rd = Math.hypot(rx, ry) || 1, cs = sp > 0.5 * YD ? ((p.vx || 0) * rx + (p.vy || 0) * ry) / (sp * rd) : 1, opp = Math.max(0, -cs), across = Math.sqrt(Math.max(0, 1 - cs * cs));
-    const f = Math.min(1, opp + REV_DIVE.side * across) * Math.min(1, sp / DIVE_FEEL.fullSpeed);   // (across his run costs part of it too)
-    if (f > 0) lunge *= 1 - REV_DIVE.cut * f;
-  }
+  lunge = diveLunge(p, tx, ty, lunge, forBall); ty = diveTy(ty, forBall);
   const dx = tx - p.x, dy = ty - p.y, d = Math.hypot(dx, dy) || 1, L = Math.min(d, lunge), ux = dx / d, uy = dy / d;
   const z0 = p.action === 'jump' ? p.z || 0 : 0;   // (out of a leap he keeps his height)
   const K = diveKin(L, diveLaunch(p, ux, uy), forBall && arrive != null && L > 0.2 * YD ? arrive : null, z0, Math.max(0, (p.vx || 0) * ux + (p.vy || 0) * uy));
