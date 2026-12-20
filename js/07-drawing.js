@@ -4402,7 +4402,9 @@ const heldTuckK = (p, c) => p.action === 'dive' && !p.diveCaught && !p.oneHanded
 // One look per dive, picked on its first frame from the pool for that kind of dive (DIVE_POOL) and kept on the act (act.look, so replays and the
 // other player online draw the same one). arch = how far his body pitches along the flight (rad: nose up as he leaves, nose down as he lands; - = head
 // first all the way), legs = [hip x, thigh, knee] of the back / front leg in the air, sp = how far the arms spread off straight ahead (rad), len = arm
-// reach x, lead = one arm leads and the other trails (0-1), land = how he comes down (weights: skid on his chest / roll over / side = onto his hip)
+// reach x, lead = one arm leads and the other trails (0-1), land = how he comes down (weights: skid on his chest / roll over / side = onto his hip),
+// arms = the look's own pair when nothing is in the air to reach for [x off his shoulder toward his chest side, ahead along the dive (shares of his reach),
+// open = how far the gloves spread, 0..1] (dvArms; no arms = both straight out ahead, DV_ARM.ahead)
 const DIVE_ST = {
   longPylon: { arch: 0.02, legs: [[-3.6, 0.02, 0.02, true], [3.6, -0.02, 0.04, true]], sp: -0.12, len: 1.22, lead: 1, land: { skid: 2, side: 1 } },   // fully flat from far out, the ball arm stretched at the pylon, the other swept back, toes pointed
   layout:   { arch: 0.07,  legs: [[-3.5, 0.05, 0.05], [3.5, -0.05, 0.1]], sp: 0,    len: 1,    lead: 0,    land: { skid: 2, belly: 1, roll: 0.5, rollOut: 0.5 } },             // flat out, full stretch
@@ -4421,8 +4423,8 @@ const DIVE_ST = {
   frontOverOne: { arch: 0.05, legs: [[-3.4, 0.08, 0.06], [3.4, -0.03, 0.08]], sp: 0, len: 1.2, lead: 1, land: { belly: 3, skid: 1 }, tw: 0.85, hd: -0.3 },   // the same at the very edge of his reach: one arm at full stretch, the other along his side
   // kick blocks (a dive with p.diveKick: FG / PAT / punt rush): kickLay = laid out across the block point, rolled toward the kick, both hands up high and open;
   // kickSmother = straight at the spot, low, both hands out in front to smother it off the foot
-  kickLay:  { arch: 0.12,  legs: [[-1.8, 0.25, 0.2], [1.8, 0.12, 0.15]],   sp: 0,    len: 1.1,  lead: 0,    land: { side: 2, skid: 1, rollOut: 1 }, tw: 0.5 },
-  kickSmother: { arch: 0.03, legs: [[-2, 0.1, 0.1], [2, 0.05, 0.12]],      sp: 0,    len: 1,    lead: 0,    land: { belly: 2, skid: 2 } },
+  kickLay:  { arch: 0.12,  legs: [[-1.8, 0.25, 0.2], [1.8, 0.12, 0.15]],   sp: 0,    len: 1.1,  lead: 0,    land: { side: 2, skid: 1, rollOut: 1 }, tw: 0.5, arms: [0, 0.98, 1] },
+  kickSmother: { arch: 0.03, legs: [[-2, 0.1, 0.1], [2, 0.05, 0.12]],      sp: 0,    len: 1,    lead: 0,    land: { belly: 2, skid: 2 }, arms: [0.45, 0.7, 0.35] },
   // over-the-shoulder catch dives (DIVE_POOL.over, diveOverPick: a pass going his way, from behind him): he keeps facing downfield (act.over), hd = helmet tipped back to it
   basket:    { arch: 0.12, legs: [[-1.2, 0.04, 0.02], [1.2, 0.02, 0.04]],  sp: 0, len: 1.05, lead: 0, land: { belly: 3, skid: 2 }, hd: -0.35, over: true },   // full layout, both arms straight ahead, palms up, pinkies together under it
   fingertip: { arch: 0.1,  legs: [[-2.5, 0.25, 0.3], [2.5, 0.08, 0.12]],   sp: 0, len: 1.15, lead: 1, land: { side: 3, roll: 1.5 }, hd: -0.25, over: true },    // one arm at full stretch, palm up, the other trailing at his hip
@@ -14922,7 +14924,17 @@ function dpTuck(nearTuck, stiff, guardTuck, tw, bob, tv) {   // the tucked ball 
 function dpBringIn(t, skin, p, bob, tv, ac) {
   const k = catchTuckKD(p, ac), sg = p.ballSide > 0 ? 1 : -1, car = sg > 0 ? 1 : 0, V = ANAT.view, B = BRING, R = bringFrom(p);
   const o = tuck3(sg, false, bob), of = o.f, ocy = o.cy, os = o.s, hl = o.hl, ca = o.ca, sa = o.sa, ok = o.k, tsv = HB_P && HB_P.tsV != null ? HB_P.tsV : sg;
-  const f = dpLerp(R[0], of, k), y = dpLerp(R[1] + bob, ocy, k), s = dpLerp(sg * R[2], os, k), P = H3_P;
+  let f0 = R[0], y0 = R[1] + bob;
+  if (DV_TOUCH.p === p) {   // (a dive catch: from the touch spot in this frame, the body-frame point the view projects onto it at the same depth)
+    const M = ctx.getTransform(), det = M.a * M.d - M.b * M.c, X = DV_TOUCH.x - M.e, Y = DV_TOUCH.y - M.f;
+    if (det) { let lx = (M.d * X - M.c * Y) / det, ly = (-M.b * X + M.a * Y) / det;
+      const sh = plShoulderAt(car), dx = lx - sh.x, dy = ly - sh.y, d = Math.hypot(dx, dy), rr = plReach() * DV_ARM.ahead;   // (never past the arm: the catch glide carries the ball the rest)
+      if (d > rr) { lx = sh.x + dx * rr / d; ly = sh.y + dy * rr / d; }
+      const th = tv * Math.PI / 2, C = CP_BK ? -Math.cos(th) : Math.cos(th), Sn = Math.sin(th), s0 = sg * R[2];
+      let g = V.skewArm * tv - C; if (CP_GAP && Math.abs(g) < CP_GAP) g = g < 0 ? -CP_GAP : CP_GAP;
+      if (Math.abs(Sn) > 0.3) { f0 = (lx - s0 * g) / Sn; y0 = ly - V.elev * (f0 * C + s0 * Sn); } }
+  }
+  const f = dpLerp(f0, of, k), y = dpLerp(y0, ocy, k), s = dpLerp(sg * R[2], os, k), P = H3_P;
   celebProj(f, y, s, tv, V.skewArm, V.elev, P, 0);
   HC.k = 2;   // (the hands are on the ball at once, never eased over from the reach pose)
   const bx = P[0], by = P[1], behind = plBehind(P[2], f), M = ctx.getTransform(), g = glideOff(M, M.a * bx + M.c * by + M.e, M.b * bx + M.d * by + M.f), det = M.a * M.d - M.b * M.c;
@@ -16678,8 +16690,8 @@ const QB_HOLD = { f: 5.2, y: -6.5, s: 0, tight: 0.5, chin: -11, top: [-2.6, -1.2
   axis: [0.25, -0.85, 0.45], nc: [9.5, 4] };
 // THE catching pair (MOVE_LOOK.reach2): both hands to (tx, ty) as drawn in this view, the gloves meeting on the ball (opened wider by the gait's camera angle
 // p.gTo, eased); the far arm is drawn first, under the near one. raise < 1 = still swinging up from his sides (plRaise). LOOKS ONLY
-function reachHands(p, tx, ty, raise) {   // THE pair's two glove spots (far, near) -> PL_Q
-  const R = MOVE_LOOK.reach2, w = Math.min(1, Math.abs(p.gTo || 0) * R.open), kb = smooth01((ty - R.numY) / R.numBand + 0.5), H = PL_Q;
+function reachHands(p, tx, ty, raise, open = 0) {   // THE pair's two glove spots (far, near) -> PL_Q (open = the least spread, 0..1: a look's own open hands)
+  const R = MOVE_LOOK.reach2, w = Math.max(open, Math.min(1, Math.abs(p.gTo || 0) * R.open)), kb = smooth01((ty - R.numY) / R.numBand + 0.5), H = PL_Q;
   for (let i = 0; i < 2; i++) {
     const T = R.thumbs[i], B = R.basket[i], W = R.wide[i], ox0 = T[0] + (B[0] - T[0]) * kb, oy0 = T[1] + (B[1] - T[1]) * kb;
     H[i].x = tx + ox0 + (W[0] - ox0) * w; H[i].y = ty + oy0 + (W[1] - oy0) * w;
@@ -16765,19 +16777,20 @@ function dvArms(t, skin, p, raise, gM0, ph) {   // (ph 0 = the far arm, painted 
   if (ph && !near) return;
   const toB = (ball.inAir || ball.loose) && !p.hasBall && !ball.bob;   // (both passes read it in the same body frame)
   if (toB) { armLocal(p, gM0, ball.x, ball.y - (ball.z || 0), DV_B); DV_B.p = p; }
-  else { const sh = plShoulderAt(1), r = plReach() * DV_ARM.ahead; DV_B.x = sh.x; DV_B.y = sh.y - r; }
+  else { const sh = plShoulderAt(1), r = plReach(), A = dv && dv.arms; DV_B.x = sh.x + (A ? A[0] : 0) * r; DV_B.y = sh.y - r * (A ? A[1] : DV_ARM.ahead); }   // (a look's own empty hands: its arms row)
+  const open = dv && dv.arms ? dv.arms[2] : 0;
   let land = null, le = 0;   // landed empty-handed: the roll-out hugs his chest; a dive that came up empty slaps both palms on the turf (from where the hands were)
   if (a.pt != null && !p.hasBall) {
     const pf = postDiveFx(p);
     if (pf && pf.hug) { land = DV_ARM.hug; le = smooth01(a.pt / POST_DIVE.slapIn); }
     else if (a.slap && !toB && a.post !== 'back' && a.pt < POST_DIVE.slapT + 0.3) { land = DV_ARM.slap; le = smooth01(a.pt / POST_DIVE.slapIn) * (1 - smooth01((a.pt - POST_DIVE.slapT) / 0.3)); }   // (palms on the turf only once the ball is dead: while it lives his hands reach for it)
   }
-  if (land) { const H = reachHands(p, DV_B.x, DV_B.y, raise), h = H[ph], L = land[ph]; plKeyR(t, skin, ph, h.x + (L[0] - h.x) * le, h.y + (L[1] - h.y) * le); return; }
+  if (land) { const H = reachHands(p, DV_B.x, DV_B.y, raise, open), h = H[ph], L = land[ph]; plKeyR(t, skin, ph, h.x + (L[0] - h.x) * le, h.y + (L[1] - h.y) * le); return; }
   const one = !!a.tipOne || (toB && p.catchMode === 'diveOne') || (!!dv && dv.lead >= DV_ARM.one);
   if (ph && AIR_BALL.p === p) AIR_BALL.ready = true;   // (the near arm's paint takes the ball first)
   if (one && !ph) { plKeyR(t, skin, 0, DV_ARM.back[0], DV_ARM.back[1]); return; }
   if (one) { plRaise(1, DV_B.x, DV_B.y, raise); plAt(t, skin, 1, PL_R.x, PL_R.y); return; }
-  const H = reachHands(p, DV_B.x, DV_B.y, raise), h = H[ph], o = H[1 - ph];
+  const H = reachHands(p, DV_B.x, DV_B.y, raise, open), h = H[ph], o = H[1 - ph];
   plAt(t, skin, ph, h.x, h.y, plSDef(ph, h.x, h.y, o.x, o.y));
 }
 // the stance a frame without a spread: one scratch object per stance key, refilled from STANCE each call, lean / sink scaled
@@ -17541,8 +17554,16 @@ function glideOff(M, sx, sy) {   // how far (screen px) the held ball at (sx, sy
   const dx = HELD_GLIDE.x - sx, dy = HELD_GLIDE.y - sy, d = Math.hypot(dx, dy), m = BRING.glide * Math.hypot(M.a, M.b), k = (1 - HELD_GLIDE.e) * (d > m ? m / d : 1);
   GLIDE_O.x = dx * k; GLIDE_O.y = dy * k; return GLIDE_O;
 }
+// a catch made in a dive: where his hands took the ball (the touch spot carried by his body, catchFromAt) in screen px this paint, so dpBringIn pulls it
+// in from there (the spot the dive's arms reached for, dvArms) instead of a standing catch's chest-high start: one hand path from the reach to the tuck
+const DV_TOUCH = { p: null, x: 0, y: 0 };
 function heldGlide(p) {
   const cf = p.hasBall && p.catchFrom;
+  DV_TOUCH.p = null;
+  if (cf && p.action === 'dive' && (p.diveCaught || p.oneHanded) && ((rec && rec.replaying) || p.cgPid === runPid)) {
+    const M = ctx.getTransform(), o = catchFromAt(p, cf), x = o.x, y = o.y - o.z;
+    DV_TOUCH.p = p; DV_TOUCH.x = M.a * x + M.c * y + M.e; DV_TOUCH.y = M.b * x + M.d * y + M.f;
+  }
   if (!cf || !glideOn(p)) return;
   const rp = !!(rec && rec.replaying), u = Math.min(1, ((rp ? rec.rt : clock) - p.cgT) / (p.ctG || CATCH_GLIDE)), M = ctx.getTransform(), o = catchFromAt(p, cf), x = o.x, y = o.y - o.z;
   HELD_GLIDE.live = true; HELD_GLIDE.e = u * u * (3 - 2 * u); HELD_GLIDE.x = M.a * x + M.c * y + M.e; HELD_GLIDE.y = M.b * x + M.d * y + M.f;

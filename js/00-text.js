@@ -1148,6 +1148,7 @@ const CHANGELOG = [
     ]],
     ["DIVES AND CATCHES", [
       "A diving catch now aims his hands at the ball, not his body: the dive stops a hand's reach short of the spot, and the catch is judged at his gloves. Which way he can dive is judged by the same reach rule the dive uses, so a ball he can't get a dive to makes him run on. The cold open's dive catches every time. Palms only slap the turf once the ball is dead; a bullet is caught hands out more and over the shoulder a third as often; a goal-line leap holds the ball over his head; a knockout shows the boxing glove and cancels the catch call.",
+      "A diving catch is pulled in from where his hands took the ball. A kick-block dive gets its own hands: laid out with both hands high and open, or low and out in front at the foot. A ball knocked out at the catch is no reception for him or his QB, and the crowd and the catch sound stay quiet.",
       "Catches seen from behind turn the head and hands to the ball, the name is on the back of the jersey, the sideline chain stays put, dunked balls drop from the hand, and nobody walks through anybody after the whistle.",
       "A receiver catching on the run reaches for the ball instead of pumping his arms until it hits him; a juggled ball no longer crosses his arms, and a celebration's ball sits in the glove, not over it.",
       "Seen from behind, a receiver twists his body toward the ball whichever side it comes from. A ball under him while he jumps is a miss. Receivers sometimes attack a ball instead of waiting for it over the shoulder.",

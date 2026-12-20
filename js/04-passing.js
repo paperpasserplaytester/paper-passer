@@ -905,7 +905,7 @@ function catchHit(kind) {
   if (smacker && pushed && !smacker.action) { smacker.action = 'swat'; smacker.act = { t: 0, dur: 0.3, punch: true }; punchLookPick(smacker, tgt, 'swat'); }
   const vise = xfOn(tgt, 'viseGrip'), enf = d0 => abilOn(d0, 'enforcer') ? ABIL_FX.enforcer : xfOn(d0, 'bigHitter') ? XFX.bigHitter : 1;   // (Vise Grip: nothing jars it loose; Enforcer / Big Hitter: more smacks)
   if (smacker && !vise && Math.random() < enf(smacker) * (pushed ? SMACK.pushed : smacker.action === 'jump' || smacker.jumped ? SMACK.jumped : SMACK.chance) * (diffFor(smacker).pbu ?? 1) * (1 - JUMP_TIMING.pbu * jq) / rv(tgt, 'ctc', smacker, 'ctc', 'contested') / contK()) {
-    tgt.hasBall = false;
+    tgt.hasBall = false; playCatcher = null;   // (never caught: no reception)
     if (!pushed) { smacker.action = 'swat'; smacker.act = { t: 0, dur: 0.3 }; }
     ball.x = tgt.x; ball.y = tgt.y; ball.z = Math.max(ball.z, 10 * S);
     popLoose(smacker, 'Smacked out!', 70 * S, 2.5 * YD);
@@ -918,7 +918,7 @@ function catchHit(kind) {
                        .sort((a, b) => dist(a, tgt) - dist(b, tgt))[0];
   if (puncher && !vise && Math.random() < PUNCH.chance * (diffFor(puncher).punch ?? 1) * defTraitK(puncher, "punch") * (1 - JUMP_TIMING.pbu * jq) * (tgt.catchStyle === 'overBasket' ? PUNCH.basket : 1) *
                                  rm(puncher, 'ctc', 'ball') / rv(tgt, 'ctc', puncher, 'ctc', 'contested') / contK()) {
-    tgt.hasBall = false;
+    tgt.hasBall = false; playCatcher = null;   // (never caught: no reception)
     puncher.action = 'swat'; puncher.act = { t: 0, dur: 0.3, punch: true }; punchLookPick(puncher, tgt, 'swat');
     puncher.face = Math.sign(tgt.x - puncher.x) || puncher.face;
     impacts.push({ x: tgt.x, y: tgt.y - 10 * S, t: 0 });
@@ -976,7 +976,6 @@ function catchHit(kind) {
     impacts.push({ x: tgt.x, y: tgt.y - 10 * S, t: 0 });
     shakeKick = 16;
     knockoutSfx(tgt);   // (a knockout take + the crack on top)
-    annClear();   // (the catch call (catchBall's annCatch) was queued before this hit decided it: no catch to announce)
     popup(tgt, outOfBounds ? 'KNOCKED OUT OF BOUNDS' : 'KNOCKOUT', '#ff6b6b');
     jarLoose(tgt, hx, hy, vx0, vy0, outOfBounds ? 'BOOM!  Knocked out of bounds  -  incomplete' : 'BOOM!  Knocked it loose  -  incomplete');
   } else {
@@ -1000,6 +999,7 @@ const catchUnsecured = c => c === playCatcher && c.ctPid === runPid && c.ctT != 
 function jarLoose(c, hx, hy, vx0, vy0, text) {
   const hl = Math.hypot(hx, hy) || 1, C = CATCH_SECURE;
   c.hasBall = false; c.catchPin = null;
+  if (playCatcher === c) playCatcher = null;   // (an incompletion: no reception, no yards, no completion for the QB)
   ball.x = c.x; ball.y = c.y; ball.z = Math.max(ball.z || 0, (c.z || 0) + figZ(c, 10 * S));
   ball.inAir = false; ball.loose = true;
   ball.vx = hx / hl * C.v * YD + vx0 * C.keep; ball.vy = hy / hl * C.v * YD + vy0 * C.keep; ball.vz = C.up * S;
@@ -1201,12 +1201,15 @@ function catchBall(text, kind = 'normal') {
   const secure = tgt.catchMode === 'secure';
   playCatcher = tgt;   // (stat tracking job ROOT CAUSE: set here, before the end-zone and sideline returns below; it was set after them, so a touchdown catch or a toe-tap catch gave no catch, yards or TD to the receiver or the QB)
   if (ball.tipped) hsEv('tipcatch', tgt);   // (tipped, then caught anyway: a halftime reel moment; no callout of its own)
-  annCatch(tgt);   // (the announcers: caught; tipped then caught = a crazy play)
   pstCatch();
-  if ((ball.tx - ball.fx) / YL > MORALE.deepYd) moraleEvent(tgt, 'deep');
-  catchSfx(tgt, tgt.catchStyle === 'body');   // (every catch: in the end zone and at the sideline too)
-  if (xfOn(tgt, 'showAndTell')) crowdPop(ABIL_FX.showAndTell.crowd, crowdOffFav());   // (Show and Tell: a louder crowd)
-  crowdReact(true, (ball.tx - ball.fx) / YL);   // (the crowd that was rising with the ball erupts as it's caught)
+  // the catch's call, sound, crowd and morale: only for a ball he keeps, so after catchHit where it runs (a knockout is an incompletion: none of them)
+  const cheer = () => {
+    annCatch(tgt);   // (the announcers: caught; tipped then caught = a crazy play)
+    if ((ball.tx - ball.fx) / YL > MORALE.deepYd) moraleEvent(tgt, 'deep');
+    catchSfx(tgt, tgt.catchStyle === 'body');   // (every catch: in the end zone and at the sideline too)
+    if (xfOn(tgt, 'showAndTell')) crowdPop(ABIL_FX.showAndTell.crowd, crowdOffFav());   // (Show and Tell: a louder crowd)
+    crowdReact(true, (ball.tx - ball.fx) / YL);   // (the crowd that was rising with the ball erupts as it's caught)
+  };
   tgt.diveCaught = tgt.action === 'dive' ? clock : 0; tgt.jumpCaught = tgt.action === 'jump' ? clock : 0;   // (a diving / leaping catch: tucked in during / after it)
   tgt.oneHanded = /one/i.test(kind); tgt.ctT = clock; tgt.ctPid = runPid;   // (pulled in with one hand: drawn in bringIn)
   tgt.catchMode = null;
@@ -1217,6 +1220,7 @@ function catchBall(text, kind = 'normal') {
   if (tut && (/one/i.test(kind) || /one/i.test(spec || ''))) tutEvent('onehand');   // (a spectacular one-hander is still a one-handed catch)
   if (specText || /one/i.test(kind) || tgt.action === 'dive' || back7.some(d => dist(d, tgt) <= CELEB.contestYd * YD)) celebNote('catch', tgt);   // (a good catch: called out, one-handed, diving or contested)
   if (ballX(tgt) >= FIELD) {
+    cheer();
     popup(tgt, specText || 'CAUGHT', '#ff9f1c', undefined, !specText, false, specIco);
     tgt.hasBall = true; ball.inAir = ball.loose = ball.live = false;
     // a catch for the score at the side or back of the end zone: he gets his feet down first
@@ -1227,6 +1231,7 @@ function catchBall(text, kind = 'normal') {
     // sideline catch: he gets both feet down (he was in bounds where he caught it and where he lands: checked above)
     const tap = tgt.toe ? tgt.toe === 'tap' : !secure && tgt.action === 'jump';   // (the hop only when he landed out of a real leap: a ball caught on his feet is a drag, the ball pulled to his chest)
     toeAt(tgt, tap);
+    cheer();
     catchCall(tgt, false, specText || 'CAUGHT', '#ff9f1c', undefined, !specText, false, specIco);
     tgt.hasBall = true;
     ball.inAir = ball.loose = ball.live = false;
@@ -1261,7 +1266,8 @@ function catchBall(text, kind = 'normal') {
   else if (specText) catchCall(tgt, false, specText, '#ff9f1c', undefined, false, false, specIco);
   else if (kind === 'one' || kind === 'jumpOne' || kind === 'diveOne') catchCall(tgt, false, 'ONE-HANDED GRAB', '#ffd94a', undefined, false, false, specIco);
   else catchCall(tgt, false, 'CAUGHT', '#7dff8a', undefined, false, false, specIco);
-  if (tgt.action !== 'dive' && catchHit(kind)) return;
+  if (tgt.action !== 'dive') { const hit = catchHit(kind); if (tgt.hasBall) cheer(); if (hit) return; }
+  else cheer();
   if (topped && !ripD) popup(tgt, 'MOSSED', '#ffd94a');
   if (tgt.action === 'dive') {
     // laid out for it: he's on the turf, but the play isn't dead until a defender gets a hand on him; untouched, he gets up and keeps running

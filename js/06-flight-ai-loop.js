@@ -365,7 +365,7 @@ function updateFlight(dt) {
     tgt.fightOne = true; if (tgt.cpPid === runPid) tgt.cPlan = null;
   }
   // catch modes: null (auto), 'jump' (W), 'secure' (S), 'one' (A/D), 'jumpOne' (W + A/D), 'diveOne' (S + A/D).
-  // One-handers reach out toward w.hand (+1 = A, -1 = D): more radius, more drops.
+  // One-handers reach out toward w.hand (bestHand: +1 = the ball is downfield of him, -1 = upfield; world x, whichever of A / D was pressed): more radius, more drops.
   const w = tgt, mode = w.catchMode, R = catchRadius(w) * (ball.bullet ? 0.9 : 1) * (tut ? TUT_CATCH.radius : 1);   // bullets: a bit less margin (the tutorial's catches are forgiving)
   const oneHand = mode === 'one' || mode === 'jumpOne' || mode === 'diveOne';
   const jumpMode = mode === 'jump' || mode === 'jumpOne';
