@@ -3,7 +3,7 @@
 // (4 at a time, CAR_OPG arrows; career.origin, applied by originStart when the season starts), difficulty = "How tough?" cards (CAR_DCARD, the 6 DIFFS,
 // ADAPTIVE tick = SETTINGS.diffMode 'dynamic', CUSTOM SLIDERS = the settings difficulty page), ROLL THE DICE = career.roll (name + face + team).
 // CONTINUE opens the coaching questionnaire (`// --- coaching questionnaire`); the team is pinned in its locker room.
-const CAR_HAND = "'Segoe Script','Bradley Hand','Comic Sans MS',cursive";
+const CAR_HAND = HAND_FONT;
 // one type scale for the new-career flow (drawCareer, drawQuickCareer, ftPathDraw, drawQs, qsLocker, qsReport): px, never under floor
 const CAR_TYPE = { title: 34, head: 22, label: 20, value: 18, card: 18, note: 16, floor: 16 };
 // set ctx.font from the scale (k = a CAR_TYPE key or px; mono = monospace); with maxW + txt it steps down to fit, never under the floor (fillText's maxWidth squeezes the rest)
@@ -490,8 +490,10 @@ function ftFirstOpp() {   // (A11: a ROOKIE's first game is never against a very
   const g = wk.find(x => x.h === me || x.a === me); if (!g) return;
   const opp = g.h === me ? g.a : g.h, fit = k => { const s = teamStars(k); return s.def + SIDE_STRICT_STARS <= R.def && s.off + s.def + 2 * SIDE_STRICT_STARS <= R.tot; }, score = k => { const s = teamStars(k); return s.def * 2 + s.off; };
   if (fit(opp)) return;
-  let best = null, bg = null; for (const x of wk) { if (x === g) continue; for (const k of [x.h, x.a]) if (k !== me && (!best || score(k) < score(best))) { best = k; bg = x; } }
-  if (!best || score(best) >= score(opp)) return;
+  const cand = []; for (const x of wk) { if (x === g) continue; for (const k of [x.h, x.a]) if (k !== me) cand.push({ k, x }); }
+  const fits = cand.filter(c => fit(c.k)); let pick = null;   // (random among the fitting teams so every new franchise differs; none fit = the closest)
+  if (fits.length) pick = fits[Math.floor(Math.random() * fits.length)]; else for (const c of cand) if (!pick || score(c.k) < score(pick.k)) pick = c;
+  if (!pick || (!fits.length && score(pick.k) >= score(opp))) return; const best = pick.k, bg = pick.x;
   if (g.h === opp) g.h = best; else g.a = best; if (bg.h === best) bg.h = opp; else bg.a = opp; seasonMatch();   // (MATCH held the old opponent: seasonSkipTo set it before this swap)
   ftLog('first opponent ' + opp + ' (' + JSON.stringify(teamStars(opp)) + ') -> ' + best + ' (' + JSON.stringify(teamStars(best)) + ')' + (fit(best) ? '' : ' (closest fit)'));
 }
@@ -4334,7 +4336,7 @@ function wsBakeLogo(spec) {
   const g = c.getContext('2d'), t = spec.text || '', fs = n * (t.length > 2 ? 0.34 : 0.46);
   g.fillStyle = spec.c1; g.beginPath(); g.arc(n / 2, n / 2, n * 0.47, 0, Math.PI * 2); g.fill();
   g.fillStyle = spec.c2; g.textAlign = 'center'; g.textBaseline = 'middle';
-  g.font = `900 ${fs}px Impact, 'Arial Black', sans-serif`; g.fillText(t, n / 2, n / 2 + fs * 0.04);
+  g.font = `900 ${fs}px ${HAND_FONT}`; g.fillText(t, n / 2, n / 2 + fs * 0.04);
   return c;
 }
 function wsLogoFor(k, id) {
@@ -5129,4 +5131,11 @@ try {
   const bgw = new Worker(URL.createObjectURL(new Blob(['setInterval(() => postMessage(0), 25)'], { type: 'text/javascript' })));
   bgw.onmessage = () => { if (document.hidden && ONL.on && !TOUCH) { try { frame(performance.now(), true); NET._hb(); onlWatch(); } catch (e) {} } };
 } catch (e) { /* no worker: a hidden tab just runs slowly */ }
-requestAnimationFrame(frame);
+// the game font (index.html @font-face "Paper Hand"): the loop starts once it is in, so the first bakes and draws use it; a slow or missing file starts the loop after FONT_WAIT_MS on the fallback,
+// and text baked before a late font lands is dropped once (every cache that holds text bakes again at its next draw)
+const FONT_WAIT_MS = 1500;
+{ let on = false;
+  const go = () => { if (!on) { on = true; requestAnimationFrame(frame); } };
+  const landed = () => { if (on) cvLostRebuild(['text', 'faces', 'menu', 'other', 'sideline', 'field']); else go(); };
+  document.fonts.load(`20px "${HAND_FAMILY}"`).then(landed, go); setTimeout(go, FONT_WAIT_MS);
+}

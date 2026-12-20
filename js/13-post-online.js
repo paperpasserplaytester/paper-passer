@@ -18,7 +18,7 @@ function pAcc() {   // the school colour of the paper: your team's main colour (
   const n2 = parseInt(String(c).replace('#', ''), 16) || 0, l2 = (0.299 * (n2 >> 16) + 0.587 * ((n2 >> 8) & 255) + 0.114 * (n2 & 255)) / 255;
   return { c, t: l2 > 0.6 ? PP.ink : '#fff' };
 }
-const PF = 'Georgia, "Times New Roman", serif';
+const PF = `"${HAND_FAMILY}", serif`;   // (the one game font; the generic `serif` tail marks the Post's own fonts for the phone scale below)
 const POST_PAGES = ['FRONT PAGE', 'SPORTS', 'WIRE', 'CLASSIFIEDS', 'ARCHIVE', 'SCRAPBOOK'];
 const POST_BOT = 618;   // the page frame ends here; the section buttons below sit level with the BACK button
 const POST_TABS = [0, 1, 2, 3, 4, 5].map(i => ({ x: 130 + i * 188, y: 625, w: 178, h: 80 }));   // (the section buttons along the bottom; persistent so menuBtn's hover / press easing sticks)
@@ -1466,7 +1466,7 @@ function pSection(t, x, y, w) {   // a boxed section label
 }
 function pFrame(it, front) {   // paper, border, masthead
   ctx.fillStyle = PP.paper; ctx.fillRect(0, 0, W, H); ctx.fillStyle = pGrain(); ctx.fillRect(0, 0, W, H);
-  const A = pAcc(), HF = '"Rockwell Extra Bold", "Arial Black", Impact, ' + PF;
+  const A = pAcc(), HF = PF;
   ctx.strokeStyle = PP.ink; ctx.lineWidth = 3; ctx.strokeRect(14, 8, W - 28, POST_BOT - 8);
   ctx.fillStyle = A.c; ctx.fillRect(15.5, 9.5, W - 31, front ? 17 : 10);   // the school-colour band along the top
   ctx.textBaseline = 'middle';
@@ -1716,7 +1716,7 @@ function drawPost() {
     const proto = Object.getPrototypeOf(ctx), d = Object.getOwnPropertyDescriptor(proto, 'font');
     if (d && d.set) {
       try {
-        Object.defineProperty(ctx, 'font', { configurable: true, get() { return d.get.call(ctx); }, set(v) { d.set.call(ctx, typeof v === 'string' && v.includes('Georgia') ? v.replace(/(\d+(?:\.\d+)?)px/, (m, n) => (Math.round(parseFloat(n) * POST_TOUCH_K * 10) / 10) + 'px') : v); } });
+        Object.defineProperty(ctx, 'font', { configurable: true, get() { return d.get.call(ctx); }, set(v) { d.set.call(ctx, typeof v === 'string' && v.includes(', serif') ? v.replace(/(\d+(?:\.\d+)?)px/, (m, n) => (Math.round(parseFloat(n) * POST_TOUCH_K * 10) / 10) + 'px') : v); } });
         ok = drawPostSafe();
       } catch (e) { ok = false; } finally { try { delete ctx.font; } catch (e) {} }
     }

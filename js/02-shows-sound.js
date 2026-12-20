@@ -5390,8 +5390,8 @@ const CELEB_SFX = {
   clang:   (v, fav, fl, ring = v) => sndRec('clang', v, { ms: SND_USE.clang[0] + (SND_USE.clang[1] - SND_USE.clang[0]) * Math.max(0, Math.min(1, (ring - 0.6) / 0.8)), fade: 450, tag: 'cl' }),   // (ring = how hard it was hit: the ring's length, apart from the mixed level)
   whoosh:  v => celebWhoosh(v),   // (the whoosh recordings, varied: celebWhoosh)
   scrape:  v => sweepSfx(900, 650, 500, 0.3, 0.16 * v, 0.7),
-  hit:     v => { shakeKick = Math.max(shakeKick || 0, CELEB.bumpShake * 0.5); sndRec(tackPick(TACKLE_SND.block, 'cbk'), v, { fade: 40, tag: 'ch1' }); },   // (pads meeting: a block's pop, with the camera jolt)
-  bighit:  v => { shakeKick = Math.max(shakeKick || 0, CELEB.bumpShake); sndRec(tackPick(TACKLE_SND.truck, 'ctk'), v, { fade: 40, tag: 'ch2' }); },   // (a full-speed bump: a truck's hit)
+  hit:     v => { shakeKick = Math.max(shakeKick || 0, CELEB.bumpShake * 0.5); sndRec('smack', 0.9 * v * handK(), { fade: 60, tag: 'ch1' }); },   // (men bumping in a celebration: a slap of hands, never a pad hit; with the camera jolt)
+  bighit:  v => { shakeKick = Math.max(shakeKick || 0, CELEB.bumpShake); sndRec('ground', 0.8 * CELEB.sfxHeavy * v, { fade: 150, tag: 'ch2' }); },   // (a full-speed bump in a celebration: a heavy stomp, never a truck's tackle hit)
   scream:  v => sndRec('yell', v, { fade: 200, tag: 'ye' }),   // (the scream / shout moves: the recorded shout)
   smash:   v => { shakeKick = Math.max(shakeKick || 0, CELEB.bumpShake * (0.6 + v / CELEB.sfxVol)); sndRec('boulder', CELEB.sfxHeavy * v, { fade: 200, tag: 'sm' }); },   // (two men meeting at full speed; celebFxMen adds the impact ring)
   boom:    v => { const g = celebGen; sndRec('boulder', 0.9 * CELEB.sfxHeavy * v, { fade: 250, tag: 'bm' }); setTimeout(() => g === celebGen && sweepSfx(3200, 5200, 2400, 0.55, 0.14 * v, 0.6, 'crackle'), 120); },

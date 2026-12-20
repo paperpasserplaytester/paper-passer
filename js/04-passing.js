@@ -1202,6 +1202,7 @@ function catchBall(text, kind = 'normal') {
   playCatcher = tgt;   // (stat tracking job ROOT CAUSE: set here, before the end-zone and sideline returns below; it was set after them, so a touchdown catch or a toe-tap catch gave no catch, yards or TD to the receiver or the QB)
   if (ball.tipped) hsEv('tipcatch', tgt);   // (tipped, then caught anyway: a halftime reel moment; no callout of its own)
   pstCatch();
+  if (ooSb() && oo.mode !== 'run' && oo.mode !== 'tackle') game.blue++;   // (the QUICK PLAY 1V1's board: offense +1 for every catch)
   // the catch's call, sound, crowd and morale: only for a ball he keeps, so after catchHit where it runs (a knockout is an incompletion: none of them)
   const cheer = () => {
     annCatch(tgt);   // (the announcers: caught; tipped then caught = a crazy play)

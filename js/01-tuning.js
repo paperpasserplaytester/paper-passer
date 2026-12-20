@@ -164,9 +164,10 @@ let ctx = canvas.getContext('2d', { alpha: false, desynchronized: /Android|iPhon
     w === undefined ? fillText0(t, x, y) : fillText0(t, x, y, w);
   };
 }
-// handwriting: every ctx.font that asks for monospace gets this stack (no font files: whatever the system has, then cursive)
-const HAND_FONT = '"Segoe Print", "Bradley Hand", "Chalkboard SE", "Comic Sans MS", "Marker Felt", cursive';
-const CTX_FONT0 = Object.getOwnPropertyDescriptor(CanvasRenderingContext2D.prototype, 'font');   // (the browser's own font property: the main ctx sets its fonts through it, never the touch TEXT_K setter below)
+// handwriting: every ctx.font that asks for monospace gets this stack: ONE font shipped with the game (fonts/PatrickHand-Regular.woff2, OFL, @font-face in index.html), then the generic cursive
+const HAND_FAMILY = 'Paper Hand';   // (the @font-face's name in index.html)
+const HAND_FONT = `"${HAND_FAMILY}", cursive`;
+const CTX_FONT0 = Object.getOwnPropertyDescriptor(CanvasRenderingContext2D.prototype, 'font');   // (the browser's own font property: the main ctx's font hook below sets through it; no canvas, main or off-screen, scales sizes on phones, so cached text equals live text)
 { const fd = CTX_FONT0, fc = {};
   Object.defineProperty(ctx, 'font', { get() { return fd.get.call(this); },
     set(v) { fd.set.call(this, fc[v] || (fc[v] = typeof v === 'string' ? v.replace(/\bmonospace\b/g, HAND_FONT) : v)); } }); }
@@ -225,14 +226,6 @@ const touchText = t => typeof t !== 'string' ? t : t
     return m === m.toUpperCase() ? w.toUpperCase() : m[0] === 'C' ? w[0].toUpperCase() + w.slice(1) : w;
   })
   .replace(/[▶▸]/g, '►').replace(/[◀◂]/g, '◄').replace(/▴/g, '▲').replace(/▾/g, '▼');   // (phones draw ▶ / ◀ as colour emoji: these look-alikes have no emoji form)
-{   // touch mode: every font size is TEXT_K x bigger (menus, HUD, popups, tips): the one place the canvas font is set
-  const fd = Object.getOwnPropertyDescriptor(CanvasRenderingContext2D.prototype, 'font');
-  Object.defineProperty(CanvasRenderingContext2D.prototype, 'font', {
-    configurable: true, enumerable: true, get() { return fd.get.call(this); },
-    set(v) { fd.set.call(this, TOUCH && typeof v === 'string' ? v.replace(/(\d+(?:\.\d+)?)px/, (m, n) => Math.round(n * TEXT_K * 10) / 10 + 'px') : v); },
-  });
-}
-const TEXT_K = 1.2;   // phones / tablets: text this much bigger (see the font setter above)
 {   // a widened touch canvas (PAD): anything that fills the whole 1280 width (bars, dimmers, ruled lines, banners' paper) runs on out to the screen edges
   const fr = CanvasRenderingContext2D.prototype.fillRect;
   CanvasRenderingContext2D.prototype.fillRect = function (x, y, w, h) { return PAD && x === 0 && w === 1280 ? fr.call(this, -PAD, y, w + 2 * PAD, h) : fr.call(this, x, y, w, h); };
@@ -5586,9 +5579,11 @@ function xfLive(text, next, kind) {
   // Bell Cow: carries this drive
   if (runner === rb && isRunPlay && rb.src && !noCount()) { const s = rb.src; if (s.bcD !== ABIL_ST.drive) { s.bcD = ABIL_ST.drive; s.bcN = 0; } s.bcN++; }
   if (!aiOff() && !sacked) {   // weekly goals (coaching goals block)
-    if (kind === 'td') goalEvent('td');
-    if (caught) { goalEvent('catch', yds); goalEvent('air', xfAir); }
-    else if (!pass && runner && kind !== 'turnover') goalEvent('rush', yds);
+    // (a Career counts only his own stat line: his completions as the QB, his catches, his carries; never the team's or another player's)
+    const own = p => !pcrOn() || pcrMineP(p), thrower = pcrOn() && pcr.pos === 'QB', who = caught ? (thrower ? qb : playCatcher) : runner;
+    if (kind === 'td' && own(who)) goalEvent('td');
+    if (caught) { if (own(who)) { goalEvent('catch', yds); goalEvent('air', xfAir); } }
+    else if (!pass && runner && kind !== 'turnover' && own(runner)) goalEvent('rush', yds);
   }
   xfFlush();
 }

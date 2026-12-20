@@ -1665,7 +1665,7 @@ function moveMood(p, dir) {
   moraleShiftAll(2 * d);   // (the whole locker room: every player's morale moves, the team's is their average)
   LEAGUE.approval = Math.max(0, Math.min(1, LEAGUE.approval + 0.015 * d));
 }
-function buyCap() { if (LEAGUE.coins >= capCost() && (LEAGUE.cap || CAP.start) < CAP.max) { const was = LEAGUE.cap || CAP.start; LEAGUE.coins -= capCost(); delete LEAGUE.capSale; LEAGUE.cap = was + CAP.step; upgradeSfx(); capBought(was, LEAGUE.cap); autosaveSoon(); } }
+function buyCap() { if (LEAGUE.coins >= capCost() && capOwn() < CAP.max) { const was = capOwn(); LEAGUE.coins -= capCost(); delete LEAGUE.capSale; LEAGUE.cap = was + CAP.step; upgradeSfx(); capBought(was, LEAGUE.cap); autosaveSoon(); } }
 const OFF_ROSTER_BTN = { x: 700, y: 640, w: 310, h: 58 };
 // (on the re-sign screen the cap leaves out the contracts still to decide: they count again at their new price once re-signed)
 // over the cap on the re-sign screen: ROSTER shrinks and a TRADES button sits beside it (trades from there ignore the salary cap for both teams: TR.capFree)
@@ -2151,6 +2151,16 @@ function dTip(step) {
   D.shown[step] = 1;
   const T = DRAFT_TIPS[step]; offPopShow({ title: T[0], lines: [typeof T[1] === 'function' ? T[1]() : T[1]], more: T[2], tip: coachTip(T[3]), demo: { k: 'tip', label: T[0] } });
 }
+// the league's talent pulls back to where it started: talentZ = how far the top of the league's average rating (the best top share of every rostered player) sits above its first reading, in rating points / scale.
+// A rich league gets weaker draft classes (revert x z off the class strength q, spread = the class's own luck: some years are weak), a thin one stronger; its 4+ star men decline faster (topDecline x z on the roll's odds)
+const TALENT = { top: 0.35, scale: 1, revert: 0.5, spread: 1.3, bias: 0.12, topDecline: 0.6, zMax: 3 };
+function talentZ() {
+  if (!LEAGUE) return 0; const y = LEAGUE.year; if (LEAGUE.tz && LEAGUE.tz.y === y) return LEAGUE.tz.z;
+  const v = []; for (const k of Object.keys(ROSTER)) if (NFL[k]) for (const p of ROSTER[k]) v.push(scoreOf(p));
+  if (!v.length) return 0; v.sort((a, b) => b - a); let m = 0; const n = Math.max(1, Math.round(v.length * TALENT.top)); for (let i = 0; i < n; i++) m += v[i]; m /= n;
+  if (LEAGUE.talentBase == null) LEAGUE.talentBase = m;
+  const z = Math.max(-TALENT.zMax, Math.min(TALENT.zMax, (m - LEAGUE.talentBase) / TALENT.scale)); LEAGUE.tz = { y, z }; return z;
+}
 const gauss = () => (Math.random() + Math.random() + Math.random() - 1.5) * 2;   // about -3..3, mostly near 0
 const draftValue = (rating, pts) => { const m = 0.5 * rating + 0.5 * pts, i = DRAFT.value.findIndex(v => m >= v); return i < 0 ? 7 : i + 1; };
 function draftPay(rating) {
@@ -2184,7 +2194,7 @@ function genRookie(group, u, q, used) {   // u: 0 = the best of the class, 1 = t
   return p;
 }
 function genDraftClass() {
-  const q = Math.max(-1, Math.min(1, (Math.random() + Math.random() - 1) * 0.9 - 0.12));   // mostly middling classes; stacked ones are rare
+  const q = Math.max(-1, Math.min(1, (Math.random() + Math.random() - 1) * TALENT.spread - TALENT.bias - TALENT.revert * talentZ()));   // mostly middling classes, stacked ones rare; a league above its starting talent drafts weaker (talentZ)
   const used = new Set([...Object.values(ROSTER).flat(), ...FA_POOL].map(p => p.name));
   const slots = Object.entries(DRAFT.size).flatMap(([g, n]) => Array(n).fill(g)).sort(() => Math.random() - 0.5);
   const pool = slots.map((g, i) => genRookie(g, i / (slots.length - 1), q, used)).sort((a, b) => b.stock - a.stock);
@@ -3451,6 +3461,7 @@ function declineYear(p, mine) {
   let ch = Math.min(R.max, (R.base + R.perYr * (past - 1)) * (1 + R.miK * Math.max(0, miOf(p) - R.miRef)));
   if (mine) ch *= (R.moraleK[0] + (R.moraleK[1] - R.moraleK[0]) * Math.max(0, Math.min(1, moraleOf(p) / MORALE.hi))) * R.condK.find(b => cond >= b[0])[1];
   if (p.group === 'K') ch *= R.kK;
+  if (s0 >= 4) ch = Math.min(1, ch * (1 + TALENT.topDecline * Math.max(0, talentZ())));   // (the top thins out when the league is rich)
   if (p.potBuys) ch *= R.paidK;   // (potential bought with XP: still rolls, at lower odds; potFixed alone is just an upgraded man)
   dlPhysNote(p, mine, DECLINE.force === 'roll' || Math.random() < ch ? declineCeil(p, Math.min(R.yrMax, rint(...R.loss) + (miOf(p) > R.miRef ? 1 : 0))) : null, s0);
 }

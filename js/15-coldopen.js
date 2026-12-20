@@ -898,6 +898,7 @@ function coldSetPlay(id) {   // lines the play up at the snap (also every retry)
     d.co0 = { x: d.x, y: d.y }; d.mpx = d.x; d.mpy = d.y;
   }
   const miss = CO.pl && CO.pl.id === id ? CO.pl.miss : {};
+  if (CO.pl && CO.pl.id === id) camFadeStart();   // (a retry: the old shot fades into the reset one, as the franchise does for a long camera move, never a cut)
   CO.pl = { id, P, ph: 'idle', t: 0, men, rec: null, win: null, miss, loser: [...dl].sort((a, b) => b.y - a.y)[0], live: false };
   camSnap();
 }

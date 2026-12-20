@@ -3082,6 +3082,7 @@ function stPreKickSim(st) {   // the kick is simulated with the sim's own odds (
   reset(); doPunt();
 }
 function simAvailable(id) {
+  if (barless() || PDR) return false;   // (a drill, a practice rep, a 1v1 or the combine: nothing to sim){
   if (id === 'pcrdrive') return !!(exhibition && exhibition.pcrCol && pcrCol) && !pcrTutLock() && !game.over;
   if (pcrOn() && (pcrTutLock() || id === 'offdrive' || id === 'defdrive')) return false;   // (a Career tutorial drive is never simmed; a Career sims to a quarter, the half or the end only)
   if (simLocked() && id === 'end') return false;   // (first game: no sim to the end)
@@ -4478,7 +4479,7 @@ function updateKickoff(dt) {
     if (q.action) continue;
     if (q === k.ret2 && !k.punt && f.tx > 0 && !k.letGo && p > KO_RET.lead.from) {   // the other returner: the kick is clearly his partner's, he turns upfield to lead block
       const px = q.x, py = q.y, L = KO_RET.lead;
-      steer(q, f.cx + L.ahead * YL, f.cy + (Math.sign(q.y - f.cy) || 1) * L.side * YD, L.speed * YD, 14 * YD, dt);
+      steer(q, f.cx + L.ahead * YL, f.cy + (Math.sign(q.y - f.cy) || 1) * L.side * YD, Math.max(L.speed * YD, q.top || 0), 14 * YD, dt);   // (free of the blockers' standstill: up to his own top speed)
       clampField(q); setVelocity(q, px, py, dt); q.face = 1; q.kv = 0;
       continue;
     }
@@ -4574,7 +4575,7 @@ function updateKickoff(dt) {
       const taken = new Set(k.front.map(b => b.puntMan).filter(Boolean)), spare = cv.filter(c => !taken.has(c) && c !== k.kicker);
       for (const b of k.front) { b.assign = b.puntMan && !b.puntMan.action ? b.puntMan : spare.shift() || null; b.kv = Math.hypot(b.vx, b.vy); b.puntMan = null; }
     } else {
-      fr.forEach((b, i) => { b.assign = cv[i] || null; b.kv = 0; });   // (and turns around: from a standstill)
+      fr.forEach((b, i) => { b.assign = cv[i] || null; b.kv = b === k.ret2 && !k.letGo ? Math.hypot(b.vx, b.vy) : 0; });   // (and turns around: from a standstill; the other returner, who has been leading since the kick, keeps the speed he has)
       const bust = k.cover.find(d => d.koBust && !d.action), lead = [...k.front].sort((a, b) => Math.abs(a.y - rb.y) - Math.abs(b.y - rb.y))[0];   // the man in front of the returner takes the wedge-buster
       if (bust && lead) { const had = k.front.find(b => b.assign === bust); if (had && had !== lead) had.assign = lead.assign; lead.assign = bust; lead.koLead = true; }
       const r2 = k.ret2, thr = r2 && !k.letGo && k.front.includes(r2) ? k.cover.filter(c => c !== k.kicker && !c.action).sort((a, b) => dist(a, rb) - dist(b, rb))[0] : null;   // the other returner leads the whole return: he blocks the cover man closest to the carrier
@@ -4702,7 +4703,7 @@ function drawTrace() {   // the sheet; returns the y of its bottom edge (slides 
     e = Math.min(e, 1 - u * u * u);
     if (u >= 1) { TRS.out = 0; paused = false; }
   }
-  const top = TOP_BAR, h = H - TOP_BAR - FIELD_BOT, yb = top + h * e;
+  const top = viewTop(), h = H - top - FIELD_BOT, yb = top + h * e;   // (a barless field has no top bar: the wash covers the whole canvas)
   ctx.save();
   ctx.fillStyle = `rgba(${darkOn() ? TRACE.colD : TRACE.col},${TRACE.a})`; ctx.fillRect(-PAD, top, W + 2 * PAD, yb - top);
   ctx.beginPath(); ctx.rect(-PAD, top, W + 2 * PAD, yb - top); ctx.clip();
@@ -5047,7 +5048,7 @@ const KEYBINDS = [
   ['V', 'Dive tackle from a few yards off'],
   ['F (ball in the air)', 'One-handed tip / pick'],
   ['F (a corner / safety, before the snap)', 'Press up on your man, or back off him'],
-  ['F + a direction (after the snap)', 'Jam your man toward his release side; at his break, turn your hips with him for a burst (too early and a double move gets you)'],
+  ['F + a direction (after the snap)', 'Jam your man toward his release side (your hips turn on their own)'],
   ['R (near your man, before the throw)', 'Hand fight: ride him off his route (deep downfield it can draw a flag)'],
   ['G', 'Secure tackle (rarely missed, rarely fumbles)'],
   ['R', 'Spin off a block / jump for the ball'],
@@ -5124,7 +5125,7 @@ function drawKeybinds() {
 }
 // barless = a field with no score to show (a combine event or drill, a practice drill, a Career PRACTICE rep): no top bar fill or scoreboard (the pause
 // icons stay), and the view runs to the top of the screen. viewTop() = the view's top edge, for the camera, the clip and culling.
-const barless = () => typeof pcrTutLive === 'function' && (pcrTutLive() || pcbBareField() || pracLive());   // (the camera reads it while 14 loads: 17 is not loaded yet)
+const barless = () => typeof pcrTutLive === 'function' && (pcrTutLive() || pcbBareField() || pracLive()) && !(typeof pdrDrill === 'function' && (pdrDrill() || {}).clock);   // (a drill whose rule reads the game clock keeps the scoreboard)   // (the camera reads it while 14 loads: 17 is not loaded yet)
 const viewTop = () => barless() ? 0 : TOP_BAR;
 const viewCenterY = () => { const t = viewTop(); return t + (H - t - FIELD_BOT) / 2; };
 
@@ -5323,7 +5324,7 @@ function draw() {
     if (blkArt) for (const te of recs.filter(r => r.teBlock)) { const sd = Math.sign(te.y - MID) || 1; drawBlockArt(te, te.x - 1.6 * YD, te.y + sd * 0.9 * YD); }
   }   // (no play art once the ball is snapped, a back who stays in to block included)
   if (!(rec && rec.replaying)) drawRushArt();   // (special teams: your rushers' lanes at the kicker / punter before the snap)
-  if (PDR) pracDrillWorld();   // (a practice drill's chalk: line / box, 12)
+  if (PDR || ooClockOn()) pracDrillWorld();   // (a practice drill's chalk: line / box, 12)
   // flashing yellow ring under whoever is carrying the ball
   // (any man holding it, the QB in the pocket included: yellow for you, white for the computer; two players: both yellow)
   const carrierNow = (state === 'run' || state === 'picked' || state === 'drop' || state === 'pocket' || state === 'kickoff') &&
@@ -5488,7 +5489,7 @@ function draw() {
     }
   }
   if (iceOpen() && (!ONL.on || !onlIAmOff())) drawIconButton(pvpTO().def, IN_GAME_PAPER.white, `ICE KICKER (${twoP.to})`, 'timeout', true);   // (two players: a big kick, the defense can call timeout)
-  if ((state === 'pre' || state === 'done') && !(rec && rec.replaying) && !pcrTutLive() && !pcbBareField() && (!tut || (tutStep() && tutStep().id === 'timeout'))) {   // (no timeouts in the tutorial, except its timeout lesson, nor in a Career PRACTICE)
+  if ((state === 'pre' || state === 'done') && !(rec && rec.replaying) && !pcrTutLive() && !pcbBareField() && !ooSb() && (!tut || (tutStep() && tutStep().id === 'timeout'))) {   // (no timeouts in the tutorial, except its timeout lesson, nor in a Career PRACTICE)
     const stops = !game.over && !toLocked() && ((state === 'done' && game.runoff > 0 && game.secs > 0) || (state === 'pre' && patMode === null) || !!(tut && tutStep() && tutStep().id === 'timeout'));
     if (pvpOn()) {   // two players: each side has its own button (the offense's on its side)
       const P = pvpTO();
@@ -5528,7 +5529,7 @@ function draw() {
   ctx.restore();
   ctx.font = `bold ${Math.round(18 * BB)}px monospace`; ctx.textAlign = 'center'; ctx.textBaseline = 'alphabetic';
   ctx.fillStyle = '#ffd94a'; ctx.strokeStyle = 'rgba(0,0,0,0.75)'; ctx.lineWidth = 4; ctx.lineJoin = 'round';   // (the down and distance: yellow text over the field, outlined so it reads without a bar)
-  const ddTxt = pcbBareField() ? '' : pcrTutLive() ? 'PRACTICE' : tut ? (state !== 'pre' && tutStep() ? 'TUTORIAL  -  BACKSPACE to reset the play' : 'TUTORIAL') : (puntRetPlay || (state === 'kick' && kick && kick.punt) || (state === 'kickoff' && kickoff && kickoff.punt) || state === 'punt' || (puntRet && puntPlay && !puntPlay.ko)) ? 'PUNT' : kickoffPlay || state === 'kickoff' || kickoffNext || (state === 'kick' && kick && kick.kickoff) || (puntRet && puntPlay && puntPlay.ko) ? 'KICKOFF' : patMode !== null || patNext ? 'PAT' : state === 'kick' ? `FIELD GOAL  |  ${spot(los)}` : `${downAndDistance()}  |  ${spot(los)}`;
+  const ddTxt = pcbBareField() || ooSb() ? '' : pcrTutLive() ? 'PRACTICE' : tut ? (state !== 'pre' && tutStep() ? 'TUTORIAL  -  BACKSPACE to reset the play' : 'TUTORIAL') : (puntRetPlay || (state === 'kick' && kick && kick.punt) || (state === 'kickoff' && kickoff && kickoff.punt) || state === 'punt' || (puntRet && puntPlay && !puntPlay.ko)) ? 'PUNT' : kickoffPlay || state === 'kickoff' || kickoffNext || (state === 'kick' && kick && kick.kickoff) || (puntRet && puntPlay && puntPlay.ko) ? 'KICKOFF' : patMode !== null || patNext ? 'PAT' : state === 'kick' ? `FIELD GOAL  |  ${spot(los)}` : `${downAndDistance()}  |  ${spot(los)}`;
   ctx.strokeText(ddTxt, W / 2, H - BOT_BAR * 0.33); ctx.fillText(ddTxt, W / 2, H - BOT_BAR * 0.33);
   if (!cine && !inRp && celebPromptHere()) { const t = `${TOUCH ? 'DOUBLE TAP' : 'RIGHT CLICK'}  -  CELEBRATE`; ctx.save(); ctx.fillStyle = '#ffffff'; ctx.strokeText(t, W / 2, H - BOT_BAR - 14); ctx.fillText(t, W / 2, H - BOT_BAR - 14); ctx.restore(); }   // (one of your players has a celebration ready)
   if (pt) pt = perfMark('d.pause', pt);
@@ -5867,7 +5868,10 @@ function drawScoreboard() {
 const SCOREBOARD = { team: 270, mid: 400, gap: 8, scoreW: 78, qW: 96, ddW: 150, name: 21, score: 42, quarter: 22, clock: 42, down: 20, spot: 15 };
 // TOUCH: the same board with bigger words (team names, quarter, down and "ball on"), the centre box a little wider to hold them
 const SCOREBOARD_TOUCH = Object.assign({}, SCOREBOARD, { mid: 430, qW: 84, ddW: 184, name: 28, quarter: 28, clock: 44, down: 27, spot: 22 });
-const sbDim = () => TOUCH ? SCOREBOARD_TOUCH : SCOREBOARD;
+// the QUICK PLAY 1V1's board: OFFENSE (blue) against DEFENSE (red), no centre block (no clock, quarter, down or timeouts), so the two boxes fill the space
+const SCOREBOARD_OO = Object.assign({}, SCOREBOARD, { mid: 0, gap: 0, team: 420, name: 30 }), SB_OO = { off: '#2a5db0', def: '#b02a2a' };
+const ooSb = () => !!(oo && oo.cfg);
+const sbDim = () => ooSb() ? SCOREBOARD_OO : TOUCH ? SCOREBOARD_TOUCH : SCOREBOARD;
 // scoring animation on the score panel (LOOKS ONLY, draw side): "+N" pops under the panel, an eraser rubs the old number out, a pencil writes the new one,
 // it lands a touch big and eases down while the "+N" slides up into it. Times in s from the score change: pop = "+N" in, erase0 / erase = the rub, write0 / write =
 // the pencil, dur = the end (settle = dur - (write0 + write)). rubs = side-to-side strokes; big = the landing overshoot; stale = ms without a paint = sync silently
@@ -5896,7 +5900,7 @@ function sbkPut(v) { if (SBK[SBK_I] !== v) { SBK[SBK_I] = v; SBK_C = true; } SBK
 function sbKeyNew() {
   const m = DM_P.getTransform.call(ctx); SBK_I = 0; SBK_C = false;
   sbkPut(game.blue); sbkPut(game.red); sbkPut(game.timeouts); sbkPut(twoP ? twoP.to : -1); sbkPut(twoP ? !!twoP.flipped : -1); sbkPut(sbSides()[0]); sbkPut(tut ? (tutFr() ? 2 : 1) : 0);
-  sbkPut(MATCH.you); sbkPut(MATCH.opp); sbkPut(teamColor('BLUE')); sbkPut(teamColor('RED')); sbkPut(game.over ? 1 : 0); sbkPut(game.quarter); sbkPut(game.pendingQuarter ? 1 : 0);
+  sbkPut(MATCH.you); sbkPut(MATCH.opp); sbkPut(teamColor('BLUE')); sbkPut(teamColor('RED')); sbkPut(game.over ? 1 : ooSb() ? 2 : 0); sbkPut(game.quarter); sbkPut(game.pendingQuarter ? 1 : 0);
   sbkPut(sbDownText()); sbkPut(Number.isFinite(los) ? los : -1); sbkPut(dmOn ? 1 : 0); sbkPut(MATCH.playoff && typeof po !== 'undefined' && po ? po.round : -1); sbkPut(Math.round(Math.hypot(m.a, m.b) * 8)); sbkPut(TOUCH ? 1 : 0);
   return SBK_C;
 }
@@ -5924,7 +5928,7 @@ function drawScoreboardNow0() {
   const ch = sbKeyNew(), B = sbDim(), hw = (B.mid / 2 + B.gap + B.team) * HUD_K + SB_SPRITE.pad;
   if (!sbImg || ch) { if (sbImg) freeCanvas(sbImg); perfNote('scoreboard'); SB_NOCLK = true; try { sbImg = ctxBake(W / 2 - hw, 0, 2 * hw, TOP_BAR, drawScoreboardLive); } finally { SB_NOCLK = false; } sbImgN++; }
   ctx.drawImage(sbImg, sbImg._x, sbImg._y, sbImg._w, sbImg._h);
-  sbClockDraw();
+  if (!ooSb()) sbClockDraw();
 }
 // the watcher (state SBA, one object): shown blue / red, the game object they belong to, and the side animating (from -> to, t0 on animNow's clock)
 const SBA = { g: null, b: 0, r: 0, seen: -1e9, side: '', from: 0, to: 0, t0: 0, os: '', ns: '', ps: '' };
@@ -6046,7 +6050,7 @@ function drawScoreboardLive() {
     ctx.font = `bold ${B.name}px monospace`;
     if (ball) { ctx.beginPath(); ctx.moveTo(x + 10, top + 12); ctx.lineTo(x + 10, top + 28); ctx.lineTo(x + 22, top + 20); ctx.closePath(); ctx.fill(); }   // (a plain triangle: the ▶ character draws as an emoji on phones)
     ctx.fillText(name || '', x + (ball ? 30 : 12), top + 28, w - B.scoreW - (ball ? 36 : 18));
-    for (let i = 0; i < 3; i++) {                    // timeout pips
+    if (!ooSb()) for (let i = 0; i < 3; i++) {                    // timeout pips
       ctx.fillStyle = i < timeouts ? '#ffd94a' : 'rgba(0,0,0,0.35)';
       ctx.fillRect(x + 12 + i * 22, top + 39, 16, 7);
     }
@@ -6060,10 +6064,12 @@ function drawScoreboardLive() {
   const sbFl = !!(twoP && twoP.flipped), sbS = sbSides(), toL = sbFl ? twoP.to : game.timeouts, toR = sbFl ? game.timeouts : twoP ? twoP.to : 3;
   for (let i = 0; i < 2; i++) {
     const x = i ? tR : tL, to = i ? toR : toL;
-    if (sbS[i] === 'BLUE') team(x, B.team, tut && !tutFr() ? '#222222' : teamColor('BLUE'), tut && !tutFr() ? 'TUTORIAL' : NFL[MATCH.you].nick, game.blue, true, to);
+    if (ooSb()) team(x, B.team, sbS[i] === 'BLUE' ? SB_OO.off : SB_OO.def, sbS[i] === 'BLUE' ? 'OFFENSE' : 'DEFENSE', game[SB_KEY[sbS[i]]], false, 0);
+    else if (sbS[i] === 'BLUE') team(x, B.team, tut && !tutFr() ? '#222222' : teamColor('BLUE'), tut && !tutFr() ? 'TUTORIAL' : NFL[MATCH.you].nick, game.blue, true, to);
     else team(x, B.team, tut ? '#222222' : teamColor('RED'), tut ? 'TUTORIAL' : NFL[MATCH.opp].nick, game.red, false, to);
   }
 
+  if (ooSb()) { ctx.restore(); return; }   // (the 1V1 board has no centre block)
   // center: quarter, clock, down and distance
   box(cx - half, B.mid, '#0b0f0d');
   ctx.strokeStyle = '#2d4436'; ctx.lineWidth = 2;

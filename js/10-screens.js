@@ -1016,7 +1016,7 @@ function btnSprite(b, label, paper, size, face, on) {
       gr.addColorStop(0, 'rgba(255,255,255,0.16)'); gr.addColorStop(0.5, 'rgba(255,255,255,0)'); gr.addColorStop(1, 'rgba(0,0,0,0.08)');
       g.fillStyle = gr; g.fill();
     }
-    g.fillStyle = ink; CTX_FONT0.set.call(g, `bold ${size}px ${HAND_FONT}`); g.textAlign = 'center'; g.textBaseline = 'middle';   // (the main ctx's own hooks, done here by hand: monospace = the hand font, "3.5 stars" = the star sign; its own font setter, so the baked label is the size the live draw and the fit use, never TEXT_K bigger)
+    g.fillStyle = ink; CTX_FONT0.set.call(g, `bold ${size}px ${HAND_FONT}`); g.textAlign = 'center'; g.textBaseline = 'middle';   // (the main ctx's own hooks, done here by hand: monospace = the hand font, "3.5 stars" = the star sign; its own font setter, so the baked label is the size the live draw and the fit use)
     const lines = label.split('\n');
     lines.forEach((l, i) => g.fillText(l.includes('*') || /star/i.test(l) ? l.replace(/(\d(?:\.\d)?)(?:\s*\*|\s+stars?\b)/gi, '$1★') : l, lx, ly + 2 + (i - (lines.length - 1) / 2) * (size + 6)));
     c._w = b.w + 2 * P; c._h = b.h + 2 * P;
@@ -2687,7 +2687,7 @@ function schedMapPaint(SB, P, key) {
   ctx.fillStyle = P.doodle; ctx.beginPath();
   for (let k = 0; k < 4; k++) { const a = k * Math.PI / 2 - Math.PI / 2, L = k % 2 ? R * 0.7 : R, s = R * 0.18;
     ctx.moveTo(cx + Math.cos(a) * L, cy + Math.sin(a) * L); ctx.lineTo(cx + Math.cos(a + Math.PI / 2) * s, cy + Math.sin(a + Math.PI / 2) * s); ctx.lineTo(cx + Math.cos(a - Math.PI / 2) * s, cy + Math.sin(a - Math.PI / 2) * s); ctx.closePath(); }
-  ctx.fill(); ctx.font = `bold ${Math.round(R * 0.55)}px sans-serif`; ctx.textAlign = 'center'; ctx.textBaseline = 'bottom'; ctx.fillText('N', cx, cy - R - 1);
+  ctx.fill(); ctx.font = `bold ${Math.round(R * 0.55)}px ${HAND_FONT}`; ctx.textAlign = 'center'; ctx.textBaseline = 'bottom'; ctx.fillText('N', cx, cy - R - 1);
   ctx.restore();
 }
 function schedChest(x, y, wk) {
@@ -3503,13 +3503,14 @@ function injuryReturn(s, sev, notes) {
 }
 const contractStr = p => p.salary == null ? 'NOT LISTED' : `$${p.salary}M (${p.years}Y)`;
 // --- salary cap: payroll = every contract on the team (a player with no listed contract counts as the minimum)
-const CAP = { start: 250, step: 25, cost: 150, minPay: 0.8, max: 450, penalty: 0.75, nudge: 100, firstOff: 0.5 };   // nudge = credits at which the home screen points you to TEAM UPGRADES (once a franchise); firstOff = x the price of the cap bought after it
+const CAP = { start: 300, step: 25, cost: 150, minPay: 0.8, max: 500, penalty: 0.75, nudge: 100, firstOff: 0.5 };   // nudge = credits at which the home screen points you to TEAM UPGRADES (once a franchise); firstOff = x the price of the cap bought after it
 const capCost = () => Math.round(CAP.cost * (LEAGUE.capSale ? CAP.firstOff : 1));   // (LEAGUE.capSale: the first-time discount, gone once used)
 // CAP (kept on one line above):   // $M; +step $M of cap costs `cost` credits (front office)
 const payOf = p => p.salary == null ? CAP.minPay : p.capCut && p.capCut.y === LEAGUE.year ? Math.max(CAP.minPay, p.salary - p.capCut.m) : p.salary;   // (capCut: a signing bonus paid in credits lowers this year's hit, see CONTRACT.pl)
 const payroll = (team, side) => (side ? ROSTER[team].filter(p => OFF_GROUPS.includes(p.group) === (side === 'off')) : ROSTER[team]).reduce((t, p) => t + payOf(p), 0);
+const capOwn = () => Math.max(CAP.start, LEAGUE.cap || 0);   // (your cap: a saved cap below the start rises to it)
 const CAP_LEAGUE_SHARE = 0.5;   // for every $M you add to your own cap, the rest of the league adds this much to theirs (50M -> 25M)
-const capBase = team => team === MATCH.you ? (LEAGUE.cap || CAP.start) + conPerk('cap') /* (your HC deal's CAP BUMP perk) */ + originK('cap') /* (a CAP WIZARD origin early on) */ :LEAGUE.capHold && LEAGUE.capHold[team] != null ? LEAGUE.capHold[team] : CAP.start + Math.max(0, (LEAGUE.cap || CAP.start) - CAP.start) * CAP_LEAGUE_SHARE;
+const capBase = team => team === MATCH.you ? capOwn() + conPerk('cap') /* (your HC deal's CAP BUMP perk) */ + originK('cap') /* (a CAP WIZARD origin early on) */ :LEAGUE.capHold && LEAGUE.capHold[team] != null ? LEAGUE.capHold[team] : CAP.start + Math.max(0, capOwn() - CAP.start) * CAP_LEAGUE_SHARE;
 const capOf = team => capBase(team) - deadOf(team);   // (no overage penalty: the hard cap is enforced before the season instead, capBlocked / aiCapCuts; a computer team's dead money comes off it)
 function aiCapCuts(me) {
   for (const k of Object.keys(ROSTER).filter(k => NFL[k] && k !== me)) aiCapFixTeam(me, k);
@@ -3807,7 +3808,7 @@ function drawTeamUpg(team, spots) {
   ctx.fillStyle = RES.line; ctx.font = 'bold 28px monospace'; ctx.textAlign = 'center'; ctx.textBaseline = 'middle'; ctx.fillText('TEAM UPGRADES', B.x + B.w / 2, B.y + 44);
   ctx.font = 'bold 15px monospace'; ctx.fillStyle = RES.dim; ctx.fillText(`${LEAGUE.coins} ¤ TO SPEND`, B.x + B.w / 2, B.y + 76);
   { const nb = LEAGUE.spotBuys || 0, to = SPOT.leagueEvery - nb % SPOT.leagueEvery; ctx.font = 'bold 12px monospace'; ctx.fillText(`EVERY ${SPOT.leagueEvery} SPOTS YOU BUY, EVERY OTHER TEAM GAINS ONE (NEXT: ${to} MORE)`, B.x + B.w / 2, B.y + B.h - 16); }
-  const capNow = LEAGUE.cap || CAP.start, capMax = capNow >= CAP.max, capCan = !capMax && LEAGUE.coins >= capCost();
+  const capNow = capOwn(), capMax = capNow >= CAP.max, capCan = !capMax && LEAGUE.coins >= capCost();
   const spMax = spots >= SPOT.max, spCan = !spMax && LEAGUE.coins >= spotCost();
   const card = (b, can, l1, l2, l3, cost) => menuBtn(b, '', RES.bright, 18, bb => {
     ctx.fillStyle = can ? bb.ink : 'rgba(70,55,30,0.55)'; ctx.textAlign = 'center'; ctx.textBaseline = 'middle';
@@ -3823,7 +3824,7 @@ function drawTeamUpg(team, spots) {
 }
 function teamUpgClick(pt) {   // true = the popup took the click
   if (!rosterView.tu) return false;
-  if (inBtn(pt, TU.cap)) { const was = LEAGUE.cap || CAP.start; buyCap(); if ((LEAGUE.cap || CAP.start) > was) rosterView.tu = false; }
+  if (inBtn(pt, TU.cap)) { const was = capOwn(); buyCap(); if (capOwn() > was) rosterView.tu = false; }
   else if (inBtn(pt, TU.spot)) { const n = spotsOf(MATCH.you, rosterView.side); buySpot(); if (spotsOf(MATCH.you, rosterView.side) > n) rosterView.tu = false; }
   else if (inBtn(pt, TU.close) || !inBtn(pt, TU.box)) rosterView.tu = false;
   return true;

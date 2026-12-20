@@ -2948,7 +2948,7 @@ function preSnapMsg() {
 }
 
 // the tutorial keeps audibles locked until its audible step
-const audibleLocked = () => (!!tut && (tutStep() || {}).id !== 'audible') || pcrTutLive() || pcbBareField();   // (a Career PRACTICE or a combine event / drill calls no audibles)
+const audibleLocked = () => (!!tut && (tutStep() || {}).id !== 'audible') || pcrTutLive() || pcbBareField() || ooSb();   // (the QUICK PLAY 1V1 too; a Career PRACTICE or a combine event / drill calls no audibles)
 // Formation changes: an audible can move a receiver across the formation (2x2 <-> 3x1) or swap a tight end for a slot receiver (or back).
 // The players really jog there (p.fmTo, stepFormation) and the snap waits until everybody's set; subs run on from the sideline as the man they
 // replace jogs off.

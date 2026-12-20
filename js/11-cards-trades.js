@@ -2640,10 +2640,10 @@ function jmSheetDraw() {   // the baked newspaper page (no live state)
   const L = JM_LOOK, S = L.sheet;
   ctx.fillStyle = 'rgba(40,25,5,0.18)'; ctx.fillRect(S.x + 7, S.y + 8, S.w, S.h);
   ctx.fillStyle = L.paper; ctx.fillRect(S.x, S.y, S.w, S.h);
-  ctx.fillStyle = L.ink; ctx.textAlign = 'center'; ctx.textBaseline = 'alphabetic'; ctx.font = 'bold 30px Georgia, serif'; ctx.fillText('THE PAPER PASSER POST', S.x + S.w / 2, S.y + 42);
+  ctx.fillStyle = L.ink; ctx.textAlign = 'center'; ctx.textBaseline = 'alphabetic'; ctx.font = `bold 30px ${HAND_FONT}`; ctx.fillText('THE PAPER PASSER POST', S.x + S.w / 2, S.y + 42);
   ctx.font = 'bold 13px monospace'; ctx.fillText('CLASSIFIEDS  ·  HEAD COACHES', S.x + S.w / 2, S.y + 64);
   ctx.fillRect(S.x + 16, S.y + 72, S.w - 32, 2.5); ctx.fillRect(S.x + 16, S.y + 77, S.w - 32, 1);
-  ctx.font = 'bold 20px Georgia, serif'; ctx.textAlign = 'left'; ctx.fillText('HELP WANTED', L.ad.x, S.y + 102); ctx.fillText('POSITION WANTED', L.me.x, S.y + 102); ctx.fillText('YESTERDAY\'S PAPER', L.hist.x, L.hist.y - 12);   // (column heads)
+  ctx.font = `bold 20px ${HAND_FONT}`; ctx.textAlign = 'left'; ctx.fillText('HELP WANTED', L.ad.x, S.y + 102); ctx.fillText('POSITION WANTED', L.me.x, S.y + 102); ctx.fillText('YESTERDAY\'S PAPER', L.hist.x, L.hist.y - 12);   // (column heads)
   ctx.fillRect(L.split, S.y + 86, 1.2, L.hist.y - S.y - 110); ctx.fillRect(S.x + 16, L.hist.y - 36, S.w - 32, 1.5);
   ctx.fillStyle = 'rgba(30,30,30,0.1)'; for (let y = L.fillY; y < L.hist.y - 46; y += 7) ctx.fillRect(L.me.x, y, L.me.w, 1.4);   // (filler type under your ad)
 }
@@ -2665,7 +2665,7 @@ function jmAdDraw(k, o, r) {
     jmTag(r.x + 72, r.y + L.ty[3], `+${o.cr} ¤`, TOUCH ? 20 : 13);
     if (!shook) jmCal(r.x + r.w - 42, r.y + 10, Math.max(0, o.due - season.week + 1));
   } finally { ctx.restore(); }
-  if (cool) { ctx.fillStyle = L.red; ctx.font = 'bold 44px Georgia, serif'; ctx.textAlign = 'center'; ctx.fillText('?', r.x + r.w - 30, r.y + r.h - 16); }
+  if (cool) { ctx.fillStyle = L.red; ctx.font = `bold 44px ${HAND_FONT}`; ctx.textAlign = 'center'; ctx.fillText('?', r.x + r.w - 30, r.y + r.h - 16); }
   else if (o.unread && !shook) { ctx.strokeStyle = 'rgba(200,40,30,0.85)'; ctx.lineWidth = 2.6; ctx.beginPath(); ctx.ellipse(r.x + r.w / 2, r.y + r.h / 2, r.w * 0.53, r.h * 0.56, -0.04, -2.2, -2.2 + Math.PI * 2.1); ctx.stroke(); }
   if (shook) bmStampText('SIGNED', r.x + r.w / 2, r.y + r.h / 2, L.red, 1.4, 0.9, -0.16);
   if (!JM.sel && !JM.list && !shook) UI_BTNS.push(r);
@@ -2714,7 +2714,7 @@ function jmBookDraw(J) {   // DEMAND A MOVE: a phone book page of every team tha
   const L = JM_LOOK, B = L.book, ks = jmColdList();
   ctx.fillStyle = 'rgba(0,0,0,0.45)'; ctx.fillRect(0, 0, W, H); uiModal();
   ctx.fillStyle = '#f7f1d8'; ctx.fillRect(B.x, B.y, B.w, B.h); ctx.strokeStyle = L.ink; ctx.lineWidth = 2; ctx.strokeRect(B.x + 4, B.y + 4, B.w - 8, B.h - 8);
-  ctx.fillStyle = L.ink; ctx.font = 'bold 24px Georgia, serif'; ctx.textAlign = 'left'; ctx.textBaseline = 'alphabetic'; ctx.fillText('HEAD COACHES  ·  DIRECTORY', B.x + 24, B.y + 44);
+  ctx.fillStyle = L.ink; ctx.font = `bold 24px ${HAND_FONT}`; ctx.textAlign = 'left'; ctx.textBaseline = 'alphabetic'; ctx.fillText('HEAD COACHES  ·  DIRECTORY', B.x + 24, B.y + 44);
   ctx.font = '13px monospace'; ctx.fillText('Pick a team. You pay to get in.', B.x + 24, B.y + 64);
   if (!JM.prices) { JM.prices = {}; for (const k of ks) JM.prices[k] = jobColdPrice(k); }
   ks.forEach((k, i) => {
@@ -2742,7 +2742,7 @@ function jmCardDraw(J) {   // the clipped ad
     for (let x = C.x; x <= C.x + C.w; x += 20) ctx.lineTo(x, C.y + ((x / 20) % 2 ? 5 : 0)); for (let y = C.y; y <= C.y + C.h; y += 20) ctx.lineTo(C.x + C.w - ((y / 20) % 2 ? 5 : 0), y);
     for (let x = C.x + C.w; x >= C.x; x -= 20) ctx.lineTo(x, C.y + C.h - ((x / 20) % 2 ? 5 : 0)); ctx.closePath(); ctx.fill();
     drawLogo(k, C.x + 60, C.y + 54, 70);
-    ctx.fillStyle = L.ink; ctx.textAlign = 'left'; ctx.textBaseline = 'alphabetic'; uiTitle(`${teamFull(k)}  ·  HEAD COACH`, C.x + 110, C.y + 52, 26, 'bold #px Georgia, serif', { w: C.w - 130 });
+    ctx.fillStyle = L.ink; ctx.textAlign = 'left'; ctx.textBaseline = 'alphabetic'; uiTitle(`${teamFull(k)}  ·  HEAD COACH`, C.x + 110, C.y + 52, 26, 'bold #px ' + HAND_FONT, { w: C.w - 130 });
     ctx.font = '14px monospace'; ctx.fillText(`${jobRecS(jobRec(k))} THIS SEASON`, C.x + 110, C.y + 76);
     // WHY THEY'RE CALLING
     const cl = JM_BTN.clip; ctx.fillStyle = '#ebe3c8'; ctx.fillRect(cl.x, cl.y, cl.w, cl.h); ctx.strokeStyle = 'rgba(30,30,30,0.4)'; ctx.lineWidth = 1; ctx.strokeRect(cl.x, cl.y, cl.w, cl.h);
@@ -4078,7 +4078,7 @@ function homeNews() {
       offPopShow({ title: 'TRADE DEADLINE', lines: [left === 1 ? 'Last week to trade. Deal now!' : `${left} weeks left to make trades.`], more: left === 1 ? 'This is the last week to make a trade. After this week\'s game the window closes until after the draft.' : `The trade deadline is ${left} weeks away: trades close after week ${TRADE.deadline - 1}.` });
     }
   }
-  if (xpcOn() && unlOn('shop') && !LEAGUE.cap100 && LEAGUE.coins >= CAP.nudge && (LEAGUE.cap || CAP.start) < CAP.max) {   // 100 credits for the first time in this franchise: off to TEAM UPGRADES, the first cap purchase at a discount
+  if (xpcOn() && unlOn('shop') && !LEAGUE.cap100 && LEAGUE.coins >= CAP.nudge && capOwn() < CAP.max) {   // 100 credits for the first time in this franchise: off to TEAM UPGRADES, the first cap purchase at a discount
     LEAGUE.cap100 = 1; LEAGUE.capSale = 1; autosaveSoon();
     offPopShow({ title: `${CAP.nudge} CREDITS!`, lines: [`More cap = keep your stars. +${fmtM(CAP.step)}`, `FIRST TIME: ${Math.round((1 - CAP.firstOff) * 100)}% OFF`], more: `You have enough credits for a TEAM UPGRADE. More SALARY CAP (+${fmtM(CAP.step)}) is the best first buy: it lets you keep your stars and sign better players.`, price: { was: CAP.cost, now: capCost() },
       btns: [{ label: 'LATER' }, { label: 'TEAM UPGRADES', go: true, on: () => coinGo(false) }] });
@@ -5364,7 +5364,7 @@ function exgAsDraw() {
       ctx.restore();
       if (inf.logo) ctx.drawImage(inf.logo, cx - 70, b.y + 60, 140, 140);
       const ink = '#fffaf0'; ctx.fillStyle = ink; ctx.textAlign = 'center'; ctx.textBaseline = 'middle';
-      ctx.font = '900 64px Impact, "Arial Black", sans-serif'; ctx.fillText(c, cx, b.y + 240);
+      ctx.font = `900 64px ${HAND_FONT}`; ctx.fillText(c, cx, b.y + 240);
       ctx.font = 'bold 24px monospace'; ctx.fillText('ALL-STARS', cx, b.y + 284);
       ctx.font = 'bold 18px monospace'; ctx.textAlign = 'left';
       ctx.fillText('O', b.x + 70, b.y + 330); ctx.fillText('D', b.x + 270, b.y + 330);
@@ -5837,9 +5837,9 @@ function mtSticky(x, y, side, p, head, lines) {
   ctx.fillStyle = '#fff4a8'; ctx.fillRect(-hw, -hh, N.w, N.h);
   ctx.fillStyle = 'rgba(232,220,176,0.9)'; ctx.save(); ctx.translate(0, -hh); ctx.rotate(0.04); ctx.fillRect(-30, -9, 60, 18); ctx.restore();
   ctx.fillStyle = '#2a2a2a'; ctx.textAlign = 'left'; ctx.textBaseline = 'top';
-  ctx.font = `bold ${N.head}px "Segoe Print","Comic Sans MS",cursive`; ctx.fillText(head, -hw + 12, -hh + 10, N.w - 24);
+  ctx.font = `bold ${N.head}px ${HAND_FONT}`; ctx.fillText(head, -hw + 12, -hh + 10, N.w - 24);
   ctx.strokeStyle = '#2a2a2a'; ctx.lineWidth = 1.5; mtPen(-hw + 12, -hh + 34, 70, -hh + 34, 300 + side);
-  ctx.font = `${N.font}px "Segoe Print","Comic Sans MS",cursive`;
+  ctx.font = `${N.font}px ${HAND_FONT}`;
   const rows = []; for (const l of lines) for (const [i, w] of mtWrap(l, N.w - 30).entries()) rows.push((i ? '   ' : '- ') + w);
   const view = N.h - N.top - 8, total = rows.length * N.lh, max = Math.max(0, total - view);
   MT_SC[side] = wheelShow(side ? 'mt1' : 'mt0', Math.max(0, Math.min(max, MT_SC[side] || 0)), max);

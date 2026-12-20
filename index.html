@@ -12,7 +12,10 @@
 <link rel="icon" href="icons/icon-192.png">
 <link rel="apple-touch-icon" href="icons/icon-192.png">
 <title>Paper Passer</title>
+<link rel="preload" href="fonts/PatrickHand-Regular.woff2" as="font" type="font/woff2" crossorigin>
 <style>
+  /* the game's one font: Patrick Hand (SIL Open Font License, fonts/OFL.txt); canvas text names it through HAND_FONT in js/01-tuning.js */
+  @font-face { font-family: 'Paper Hand'; src: url('fonts/PatrickHand-Regular.woff2') format('woff2'); font-weight: 400; font-style: normal; font-display: block; }
   html, body { margin: 0; height: 100%; background: #111; overscroll-behavior: none; -webkit-user-select: none; user-select: none; -webkit-touch-callout: none; -webkit-tap-highlight-color: transparent; }
   body { display: flex; align-items: center; justify-content: center; position: fixed; inset: 0; }
   canvas {
@@ -27,7 +30,7 @@
   html.rot canvas { width: min(100vh, 177.7vw); }
   @supports (height: 100dvh) { html.rot canvas { width: min(100dvh, 177.7vw); } }
   /* touch controls (see "// --- mobile") */
-  #tui { position: fixed; inset: 0; pointer-events: none; display: none; z-index: 5; font: bold 11px/1 system-ui, sans-serif; color: #fff; }
+  #tui { position: fixed; inset: 0; pointer-events: none; display: none; z-index: 5; font: bold 11px/1 'Paper Hand', cursive; color: #fff; }
   #tui.on { display: block; }
   #tui * { touch-action: none; -webkit-user-select: none; user-select: none; }
   #tui.flip #tbtns { right: auto; left: max(2vmin, env(safe-area-inset-left)); flex-direction: row; flex-wrap: wrap-reverse; }
@@ -42,7 +45,7 @@
   .tb.big { background: rgba(255,170,40,.5); }
   .tb.on { background: rgba(255,255,255,.55); color: #000; }
   #tpause { display: none !important; position: absolute; top: max(1.5vmin, env(safe-area-inset-top)); right: max(1.5vmin, env(safe-area-inset-right)); width: 9vmin; height: 9vmin; max-width: 52px; max-height: 52px; border-radius: 12px; pointer-events: auto; background: rgba(20,24,40,.55); border: 2px solid rgba(255,255,255,.55); display: flex; align-items: center; justify-content: center; font-size: 16px; }
-  #trot { position: fixed; inset: 0; background: #111; color: #fff; display: none; align-items: center; justify-content: center; flex-direction: column; gap: 14px; font: 600 20px system-ui, sans-serif; z-index: 9; text-align: center; padding: 20px; }
+  #trot { position: fixed; inset: 0; background: #111; color: #fff; display: none; align-items: center; justify-content: center; flex-direction: column; gap: 14px; font: 600 20px 'Paper Hand', cursive; z-index: 9; text-align: center; padding: 20px; }
   #trot.on { display: flex; }
   #trot b { font-size: 56px; }
 </style>

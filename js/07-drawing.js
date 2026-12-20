@@ -114,7 +114,7 @@ function gymWbDraw(g, w, h) {   // the whiteboard: frame, face, a play drawn on 
   g.strokeStyle = W2.ink[0]; g.beginPath(); g.moveTo(w * 0.16, h * 0.66); g.lineTo(w * 0.16, h * 0.3); g.lineTo(w * 0.3, h * 0.18); g.stroke();   // (a post route)
   g.beginPath(); g.moveTo(w * 0.84, h * 0.66); g.lineTo(w * 0.84, h * 0.42); g.lineTo(w * 0.7, h * 0.42); g.stroke();   // (an in)
   g.fillStyle = W2.ink[0]; g.beginPath(); g.moveTo(w * 0.3, h * 0.18); g.lineTo(w * 0.27, h * 0.24); g.lineTo(w * 0.25, h * 0.17); g.fill();
-  g.font = `bold ${Math.round(h * 0.16)}px ${typeof HAND_FONT !== 'undefined' ? HAND_FONT : 'sans-serif'}`; g.fillStyle = W2.ink[2]; g.textAlign = 'center'; g.fillText('PRACTICE', w * 0.5, h * 0.2);
+  g.font = `bold ${Math.round(h * 0.16)}px ${HAND_FONT}`; g.fillStyle = W2.ink[2]; g.textAlign = 'center'; g.fillText('PRACTICE', w * 0.5, h * 0.2);
   g.fillStyle = '#e8e3d6'; g.fillRect(w * 0.42, h - 10, w * 0.16, 7);   // (the marker tray)
 }
 function gymBake() {   // a chore: one canvas a slice (the bands are small next to the stands: ~1/20 of their memory)
@@ -586,6 +586,16 @@ function logoFill(d, key) {   // white (opaque, near-white) pixels of a tile -> 
   const c = parseInt(NFL[key].home[0].slice(1), 16), r = c >> 16 & 255, g = c >> 8 & 255, b = c & 255;
   for (let p = 0; p < d.length; p += 4) if (d[p + 3] > 8 && d[p] > 225 && d[p + 1] > 225 && d[p + 2] > 225) { d[p] = r; d[p + 1] = g; d[p + 2] = b; }
 }
+const LOGO_OUTLINE = { NYJ: 4 };   // logos that get a white outline this many tile pixels wide round their shape (the green Jets mark: tile and field logo both are cut from this)
+function logoOutline(d, w, h, r) {   // transparent pixels within r of an opaque one -> white, opaque
+  const op = new Uint8Array(w * h); for (let i = 0; i < w * h; i++) op[i] = d[i * 4 + 3] > 8 ? 1 : 0;
+  for (let y = 0; y < h; y++) for (let x = 0; x < w; x++) {
+    if (op[y * w + x]) continue;
+    let hit = false;
+    for (let dy = -r; dy <= r && !hit; dy++) { const yy = y + dy; if (yy < 0 || yy >= h) continue; for (let dx = -r; dx <= r; dx++) { const xx = x + dx; if (xx >= 0 && xx < w && op[yy * w + xx] && dx * dx + dy * dy <= r * r) { hit = true; break; } } }
+    if (hit) { const p = (y * w + x) * 4; d[p] = d[p + 1] = d[p + 2] = d[p + 3] = 255; }
+  }
+}
 // cut a sheet into tiles (cols x rows over the whole image), each cropped to its visible pixels, into out[key]
 function cutSheet(S_, src, out) {
   const img = new Image();
@@ -600,6 +610,7 @@ function cutSheet(S_, src, out) {
       const w = Math.round((n % S_.cols + 1) * cw) - x0, h = Math.round((Math.floor(n / S_.cols) + 1) * ch) - y0;
       const im = g.getImageData(x0, y0, w, h), d = im.data;
       if (out === LOGOS && LOGO_FILL.includes(key)) logoFill(d, key);
+      if (out === LOGOS && LOGO_OUTLINE[key]) logoOutline(d, w, h, LOGO_OUTLINE[key]);
       // crop to the visible pixels (ignoring the sheet's outer frame)
       let bx0 = w, by0 = h, bx1 = -1, by1 = -1;
       for (let p = 0; p < w * h; p++) {
@@ -641,12 +652,12 @@ function pbEndZone(cx, dir) {
   ctx.save();
   ctx.translate(cx, MID); ctx.scale(MIRROR, 1); ctx.rotate(-MIRROR * dir * Math.PI / 2);
   let fs = ENDZONE * EZ_TEXT.h * 0.78;
-  ctx.font = `900 ${fs}px Impact, 'Arial Black', sans-serif`; ctx.textAlign = 'center'; ctx.textBaseline = 'middle';
+  ctx.font = `900 ${fs}px ${HAND_FONT}`; ctx.textAlign = 'center'; ctx.textBaseline = 'middle';
   const wid = ctx.measureText('PAPER BOWL').width, lim = FW * EZ_TEXT.maxW;
-  if (wid > lim) { fs *= lim / wid; ctx.font = `900 ${fs}px Impact, 'Arial Black', sans-serif`; }
+  if (wid > lim) { fs *= lim / wid; ctx.font = `900 ${fs}px ${HAND_FONT}`; }
   ctx.lineJoin = 'round'; ctx.lineWidth = fs * 0.12; ctx.strokeStyle = 'rgba(20,16,10,0.85)'; ctx.fillStyle = '#ffd23f';
   ctx.strokeText('PAPER BOWL', 0, -fs * 0.28); ctx.fillText('PAPER BOWL', 0, -fs * 0.28);
-  ctx.font = `900 ${fs * 0.62}px Impact, 'Arial Black', sans-serif`; ctx.fillStyle = '#ffffff';
+  ctx.font = `900 ${fs * 0.62}px ${HAND_FONT}`; ctx.fillStyle = '#ffffff';
   ctx.strokeText(rom, 0, fs * 0.5); ctx.fillText(rom, 0, fs * 0.5);
   ctx.restore();
   for (const y of [FW * EZ_TEXT.logoY, FW * (1 - EZ_TEXT.logoY)]) { ctx.save(); ctx.translate(cx, y); ctx.scale(MIRROR, 1); ctx.rotate(-MIRROR * dir * Math.PI / 2); ctx.scale(ENDZONE / 70, ENDZONE / 70); trophy(0, 4, 13, '#e8b923'); ctx.restore(); }
@@ -808,7 +819,7 @@ function pencilStick(x0, y0, x1, y1, w, end0, end1) {
 }
 
 // the home team's name in big bold letters across the back of each end zone (in its secondary colour), a logo at each end of it
-const EZ_TEXT = { maxW: 0.6, h: 0.62, logoY: 0.1 };   // text width (x field width) and height (x end zone depth); logos' distance from each sideline (x field width)
+const EZ_TEXT = { maxW: 0.6, h: 0.62, logoY: 0.1, logoS: 0.42 };   // text width (x field width) and height (x end zone depth); logos' distance from each sideline (x field width), their box (x end zone depth: clear of the end lines and the name)
 // big field text drawn from a cached image: canvas text at a new size every frame (the camera zooming
 // before and just after the snap) re-rasterises the glyphs each frame and stuttered badly. TEXT_RES = image px per world px.
 const TEXT_RES = 1.25, TEXT_CACHE = new Map();
@@ -846,14 +857,14 @@ function drawEndZoneName(cx, dir) {
   ctx.save();
   ctx.translate(cx, MID); ctx.scale(MIRROR, 1); ctx.rotate(-MIRROR * dir * Math.PI / 2);   // (un-mirrored, running across the end zone, tops toward the field)
   let fs = ENDZONE * EZ_TEXT.h;
-  ctx.font = `900 ${fs}px Impact, 'Arial Black', sans-serif`; ctx.textAlign = 'center'; ctx.textBaseline = 'middle';
+  ctx.font = `900 ${fs}px ${HAND_FONT}`; ctx.textAlign = 'center'; ctx.textBaseline = 'middle';
   const wid = ctx.measureText(name).width, lim = FW * EZ_TEXT.maxW;
-  if (wid > lim) { fs *= lim / wid; ctx.font = `900 ${fs}px Impact, 'Arial Black', sans-serif`; }
-  drawTextCached(name, fs, 900, "Impact, 'Arial Black', sans-serif", 0, 0, txt === zone ? '#ffffff' : txt, 'rgba(0,0,0,0.25)', fs * 0.05);
+  if (wid > lim) { fs *= lim / wid; ctx.font = `900 ${fs}px ${HAND_FONT}`; }
+  drawTextCached(name, fs, 900, HAND_FONT, 0, 0, txt === zone ? '#ffffff' : txt, 'rgba(0,0,0,0.25)', fs * 0.05);
   ctx.restore();
   for (const y of [FW * EZ_TEXT.logoY, FW * (1 - EZ_TEXT.logoY)]) {
     ctx.save(); ctx.translate(cx, y); ctx.scale(MIRROR, 1); ctx.rotate(-MIRROR * dir * Math.PI / 2); ctx.globalAlpha = 0.95;
-    drawLogo(homeKey(), 0, 0, ENDZONE * 0.5);
+    drawLogo(homeKey(), 0, 0, ENDZONE * EZ_TEXT.logoS);
     ctx.restore();
   }
 }
@@ -12898,8 +12909,8 @@ function dpPatch(x, y, kind, t, sq) {
   ctx.lineCap = 'round';
   if (kind === 1 || kind === 7) { ctx.strokeStyle = kind === 7 ? '#5a3a00' : t.jersey || '#111'; ctx.lineWidth = 0.75; ctx.beginPath(); ctx.arc(0, kind === 1 ? -0.3 : 0, 1.15, 0.75, Math.PI * 2 - 0.75); ctx.stroke();
     if (kind === 1) { const n = typeof pcr !== 'undefined' && pcr ? Math.max(1, Math.min(4, LEAGUE.year - (pcr.yr0 || LEAGUE.year) + 1)) : 1; ctx.fillStyle = '#ffd23f'; for (let i = 0; i < n; i++) ctx.fillRect(-1.5 + i * 0.95, 1.15, 0.6, 0.6); } }   // (the captain's C, a gold dot a year)
-  else if (kind === 8) { ctx.fillStyle = P.gold; ctx.font = 'bold 2.6px sans-serif'; ctx.textAlign = 'center'; ctx.textBaseline = 'middle'; ctx.fillText('F', 0, 0.2); }
-  else if (kind === 2) { ctx.fillStyle = '#ffffff'; ctx.font = 'bold 2.2px sans-serif'; ctx.textAlign = 'center'; ctx.textBaseline = 'middle'; const yr = typeof pcr !== 'undefined' && pcr ? (pcr.yr0 || 0) % 100 : -1; ctx.fillText(yr < 0 ? 'R' : DP_YR[yr] || (DP_YR[yr] = String(yr).padStart(2, '0')), 0, 0.2); }
+  else if (kind === 8) { ctx.fillStyle = P.gold; ctx.font = `bold 2.6px ${HAND_FONT}`; ctx.textAlign = 'center'; ctx.textBaseline = 'middle'; ctx.fillText('F', 0, 0.2); }
+  else if (kind === 2) { ctx.fillStyle = '#ffffff'; ctx.font = `bold 2.2px ${HAND_FONT}`; ctx.textAlign = 'center'; ctx.textBaseline = 'middle'; const yr = typeof pcr !== 'undefined' && pcr ? (pcr.yr0 || 0) % 100 : -1; ctx.fillText(yr < 0 ? 'R' : DP_YR[yr] || (DP_YR[yr] = String(yr).padStart(2, '0')), 0, 0.2); }
   else if (kind === 3) drawStar(0, 0, 1.3, '#ffd23f', '#5a3a00', 0.25);
   else if (kind === 4) { ctx.strokeStyle = '#2a2a2a'; ctx.lineWidth = 0.5; ctx.beginPath(); ctx.ellipse(0, 0, 1.3, 0.8, -0.5, 0, Math.PI * 2); ctx.stroke(); ctx.beginPath(); ctx.moveTo(-0.6, 0.35); ctx.lineTo(0.6, -0.35); ctx.stroke(); }   // (a little paper football)
   else if (kind === 5) { ctx.fillStyle = '#ffffff'; ctx.beginPath(); ctx.moveTo(-1.2, 0.4); ctx.lineTo(0, -0.9); ctx.lineTo(1.2, 0.4); ctx.lineTo(0.8, 0.4); ctx.lineTo(0.8, 1.2); ctx.lineTo(-0.8, 1.2); ctx.lineTo(-0.8, 0.4); ctx.closePath(); ctx.fill(); }   // (a little house)
@@ -12943,7 +12954,7 @@ function dpTorsoGear(t, tw, tv, bob, s, p) {
     // the pendant, swinging a little with his stride
     if (cs >= 3 && cs <= 8 && cs !== 7) {
       ctx.save(); ctx.translate(bx, by + 0.4); ctx.rotate(s * 0.25); ctx.strokeStyle = G.edge; ctx.lineWidth = 0.35;
-      if (cs === 3) { ctx.fillStyle = main; ctx.beginPath(); ctx.arc(0, 1.6, 1.6, 0, Math.PI * 2); ctx.fill(); ctx.stroke(); if (!plLod) { ctx.fillStyle = '#3a2a00'; ctx.font = 'bold 1.9px sans-serif'; ctx.textAlign = 'center'; ctx.textBaseline = 'middle'; ctx.fillText(p.num, 0, 1.7); } }   // NUMBER PENDANT
+      if (cs === 3) { ctx.fillStyle = main; ctx.beginPath(); ctx.arc(0, 1.6, 1.6, 0, Math.PI * 2); ctx.fill(); ctx.stroke(); if (!plLod) { ctx.fillStyle = '#3a2a00'; ctx.font = `bold 1.9px ${HAND_FONT}`; ctx.textAlign = 'center'; ctx.textBaseline = 'middle'; ctx.fillText(p.num, 0, 1.7); } }   // NUMBER PENDANT
       else if (cs === 4) drawStar(0, 1.6, 1.5, G.goldArm, '#3a2a00', 0.35);   // STAR
       else if (cs === 5) { ctx.fillStyle = G.goldArm; ctx.beginPath(); ctx.moveTo(0.5, 0); ctx.lineTo(-0.9, 1.8); ctx.lineTo(0, 1.8); ctx.lineTo(-0.5, 3.4); ctx.lineTo(1, 1.4); ctx.lineTo(0.1, 1.4); ctx.closePath(); ctx.fill(); ctx.stroke(); }   // BOLT
       else if (cs === 6) { ctx.fillStyle = '#d8dde3'; ctx.beginPath(); ctx.rect(-1.1, 0.3, 2.2, 3); ctx.fill(); ctx.stroke(); if (!plLod) { ctx.fillStyle = '#7d8790'; ctx.fillRect(-0.6, 1.2, 1.2, 0.3); ctx.fillRect(-0.6, 1.9, 1.2, 0.3); } }   // DOG TAG
@@ -13231,10 +13242,10 @@ function helmDecal(d, x, y, s, sq) {
     case 5: ctx.beginPath(); ctx.moveTo(-1.6, 0.9); ctx.quadraticCurveTo(-1.2, -1.2, 0, -1.6); ctx.quadraticCurveTo(-0.2, -0.4, 0.6, -0.9); ctx.quadraticCurveTo(0.5, 0, 1.6, -0.4); ctx.quadraticCurveTo(1.2, 0.9, -1.6, 0.9); hFill('#ff7a1a'); break;   // FLAME
     case 6: ctx.beginPath(); ctx.moveTo(1.7, -0.9); ctx.lineTo(-1.6, 0); ctx.lineTo(-0.3, 0.3); ctx.lineTo(0, 1.3); ctx.closePath(); hFill('#f6f6f2'); ctx.beginPath(); ctx.moveTo(1.7, -0.9); ctx.lineTo(-0.3, 0.3); ctx.stroke(); break;   // PAPER PLANE
     case 7: ctx.beginPath(); ctx.moveTo(-1.7, 0.5); ctx.lineTo(1.0, -0.6); ctx.lineTo(1.3, 0.1); ctx.lineTo(-1.4, 1.2); ctx.closePath(); hFill('#ffc93a'); ctx.beginPath(); ctx.moveTo(1.0, -0.6); ctx.lineTo(1.8, -0.4); ctx.lineTo(1.3, 0.1); hFill('#f1c9a5'); break;   // PENCIL
-    case 8: ctx.fillStyle = '#d23a2a'; ctx.font = 'bold 2.4px sans-serif'; ctx.textAlign = 'center'; ctx.textBaseline = 'middle'; ctx.lineWidth = 0.5; ctx.strokeStyle = '#ffffff'; ctx.strokeText('A+', 0, 0.1); ctx.fillText('A+', 0, 0.1); break;   // A+
+    case 8: ctx.fillStyle = '#d23a2a'; ctx.font = `bold 2.4px ${HAND_FONT}`; ctx.textAlign = 'center'; ctx.textBaseline = 'middle'; ctx.lineWidth = 0.5; ctx.strokeStyle = '#ffffff'; ctx.strokeText('A+', 0, 0.1); ctx.fillText('A+', 0, 0.1); break;   // A+
     case 9: ctx.beginPath(); ctx.moveTo(-1.5, 0.9); ctx.lineTo(-1.6, -0.9); ctx.lineTo(-0.8, -0.1); ctx.lineTo(0, -1.2); ctx.lineTo(0.8, -0.1); ctx.lineTo(1.6, -0.9); ctx.lineTo(1.5, 0.9); ctx.closePath(); hFill('#ffd23f'); break;   // CROWN
     case 10: ctx.lineWidth = 0.9; ctx.strokeStyle = '#2a1c08'; ctx.beginPath(); ctx.moveTo(0, -1.5); ctx.lineTo(0, 1.3); ctx.moveTo(-1.3, 0.3); ctx.quadraticCurveTo(0, 2.2, 1.3, 0.3); ctx.moveTo(-0.8, -0.8); ctx.lineTo(0.8, -0.8); ctx.stroke(); ctx.lineWidth = 0.45; ctx.strokeStyle = '#e8eef4'; ctx.stroke(); break;   // ANCHOR
-    case 11: ctx.font = 'bold 3px sans-serif'; ctx.textAlign = 'center'; ctx.textBaseline = 'middle'; ctx.lineWidth = 0.6; ctx.strokeStyle = '#1d1e22'; ctx.strokeText(HQ.num, 0, 0.15); ctx.fillStyle = HQ.stripe; ctx.fillText(HQ.num, 0, 0.15); break;   // NUMBER
+    case 11: ctx.font = `bold 3px ${HAND_FONT}`; ctx.textAlign = 'center'; ctx.textBaseline = 'middle'; ctx.lineWidth = 0.6; ctx.strokeStyle = '#1d1e22'; ctx.strokeText(HQ.num, 0, 0.15); ctx.fillStyle = HQ.stripe; ctx.fillText(HQ.num, 0, 0.15); break;   // NUMBER
     case 12: ctx.beginPath(); ctx.rect(-1.8, -0.55, 3.6, 1.1); hFill('#f2efe2'); ctx.strokeStyle = 'rgba(40,40,40,0.5)'; ctx.beginPath(); ctx.moveTo(-1.2, 0); ctx.lineTo(1.2, 0); ctx.stroke(); break;   // TAPE STRIP
     case 13: ctx.beginPath(); ctx.ellipse(0, 0, 1.7, 0.9, -0.3, 0, Math.PI * 2); ctx.strokeStyle = 'rgba(40,30,40,0.6)'; hFill('rgba(242,150,170,0.85)'); break;   // ERASER SMUDGE
     case 14: { const n = Math.min(12, HQ.pride); for (let i = 0; i < n; i++) drawStar(-1.8 + (i % 4) * 1.2, -0.9 + Math.floor(i / 4) * 1.0, 0.5, '#ffd23f', '#2a1c08', 0.18); break; }   // PRIDE STICKERS: one a score / takeaway this season, in rows
@@ -16098,7 +16109,7 @@ function dpArmChain(DQ_) {
     // ball held by its back tip in his fingertips; the other arm pinned at his waist
     const A = p.act, T = A.fallTime || (A.launch ? 0.45 : 0.35), kk = tlPace(A.t, T) ** 2;
     const rot = fx && (TK_ST[A.tk] || tlOn(A)) ? (fx.R || 0) : A.gator ? Math.PI / 2 * 0.95 * Math.min(1, A.t / 0.15) : A.side ? (A.back ? -1 : 1) * 0.3 * kk : (A.back ? -1 : 1) * kk * Math.PI / 2 * 0.95;
-    const e = smooth01(Math.min(1, Math.max(0, A.t - (TACKLE_LOOK.reachGather * T)) / MOVE_LOOK.reachIn)), ang = -rot - 0.12, ca = Math.cos(ang), sa = Math.sin(ang);
+    const e = smooth01(Math.min(1, Math.max(0, A.t - (TACKLE_LOOK.reachGather * T)) / MOVE_LOOK.reachIn)), ang = p.face === -1 ? Math.PI + 0.12 - rot : -rot - 0.12, ca = Math.cos(ang), sa = Math.sin(ang);   // (the target (the goal line / the line to gain) is always world +x: a man drawn facing -x is mirrored, so the arm points the other way in his sprite)
     const hx = 6.2 + (2 + 16.5 * ca - 6.2) * e, hy = -7.4 + bob + (-9 + 16.5 * sa + 7.4) * e;   // (long enough that the ball clears his helmet once he's laid out)
     plKey(t, skin, 0, 2.5, -1 + bob);
     plKeyR(t, skin, 1, hx, hy);
@@ -16452,8 +16463,8 @@ function dpUpperBody(DQ_) {
     ctx.translate(0, hy);
     if (HQ.fc.hair >= 4) {   // long hair, locs, braids, tails and knots come out under the shell; short cuts show nothing
       const b = CP_BK ? HQ.bk : 0, keep = HQ.u; hairSet(look, p, HQ.lod, false);
-      for (const back of [false, true]) {
-        if (back ? b <= 0 : b >= 1) continue;
+      for (let bi = 0; bi < 2; bi++) {
+        const back = bi === 1; if (back ? b <= 0 : b >= 1) continue;
         ctx.save(); ctx.globalAlpha *= back ? b : 1 - b; HR.rear = back; ctx.beginPath(); ctx.rect(-16, 1.5, 32, 28); const nw = back ? 0 : HELM_NECK * HQ.u; if (nw > 0) ctx.rect(-nw, 1.5, 2 * nw, 28); ctx.clip('evenodd'); ctx.translate(back ? 0 : -1.4 * (1 - HQ.u), 2.5); hairHang(true); ctx.restore(); HR.rear = false;
       }
       HQ.u = keep;
@@ -17719,7 +17730,7 @@ const userTimeouts = () => aiOff() && twoP ? twoP.to : game.timeouts;
 function toLocked() { return !!game.toLock && !(tut && tutStep() && tutStep().id === 'timeout'); }   // (the clock is already stopped by a flag / a timeout; the tutorial's lesson stays open)
 function callTimeout(cpu = false, defense = false, coach = false) {   // defense: two players, the defender's side calls it (its timeouts are twoP.to); coach = a Career's head coach calls yours (below the timeout milestone)
   const mine = !cpu && (defense || (aiOff() && !!twoP));
-  if ((mine ? twoP.to : game.timeouts) <= 0 || game.over || (rec && rec.replaying)) return;
+  if ((mine ? twoP.to : game.timeouts) <= 0 || game.over || (rec && rec.replaying) || ooSb()) return;   // (the QUICK PLAY 1V1 has no timeouts)
   if (pcbBareField()) return;   // (a combine event or drill has no timeouts)
   if (!cpu && !defense && !coach && pcrToLocked()) return;   // (CAREER: timeouts are his only past the trust milestone)
   if (game.secs <= 0 && state !== 'pre') return;   // time has expired on that play: too late to stop the clock

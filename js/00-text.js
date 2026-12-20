@@ -1118,7 +1118,31 @@ const DRAFT_SCHOOLS = ['BAYOU STATE', 'GREAT LAKES TECH', 'NORTH PRAIRIE', 'COAS
   'MAGNOLIA', 'SILVER LAKE', 'FORT ASH', 'PALMETTO BAY', 'BIG SKY NORTH', 'CAPITAL CITY', 'THREE RIVERS', 'SAGEBRUSH', 'MAPLE GROVE', 'SOUTH RIDGE', 'TIDEWATER', 'ELK RAPIDS', 'SUNCOAST', 'BLACK HILLS TECH', 'WINDWARD'];
 const CHANGELOG = [
   { v: "v0.100", secs: [
+    ["FRANCHISE, GRADES AND CAREER", [
+      "Player drawing: the long-hair pass no longer builds a temporary array per player each frame.",
+      "Your grade in the corner flashes while a mark shows. Its arrows last twice as long: green for up, red for down, with a ring in the same colour.",
+      "QB grades: interceptions hurt less, bad throws, dropped interceptions and sacks hurt more. A completion counts for its air yards, not the run after the catch, and the whole grade is stricter.",
+      "A ROOKIE franchise's first opponent is chosen at random from the teams that fit, not always the same one.",
+      "The league holds its level: a rich league drafts weaker classes and its stars fade faster, a thin one the other way.",
+      "Career front office: DEMAND A POSITION costs 10 credits and always works. REQUEST A PLAYER costs 20, DEMAND TRADE 30; their buttons grey out when you cannot pay.",
+      "Career goals count only your own stats. The salary cap starts at 300M and can grow to 500M.",
+    ]],
+    ["LOOKS AND SOUND", [
+      "One handwriting font ships with the game, so phones, Macs and laptops show the same letters. Text on phones is no longer bigger in cached labels than in live ones.",
+      "Celebrations no longer play tackle hits. Footsteps are much quieter. The Jets logo has a white outline and end zone logos sit clear of the lines.",
+    ]],
+    ["DEFENSIVE BACKS, CAMERAS AND RETURNS", [
+      "DB hips turn on their own: the F-flips-your-hips tips are gone.",
+      "Career combine 1v1s: the QB always throws to the receiver.",
+      "DBs can use the pass-rush moves (bull, swim, spin) when blocked or blitzing, and they work much better than before.",
+      "A tip with F needs the ball inside your hand's reach. Man DBs react at the throw with no delay, and a beaten DB runs full speed at the receiver.",
+      "The cover-man camera is only for the Career DB, not franchise defense. Cold open retries fade into the reset shot.",
+      "Kickoff returns: the lead blocker keeps his speed through the catch. A ball carrier going down at the marker reaches the ball toward it.",
+    ]],
     ["TUTORIALS AND PAUSE", [
+      "Pause in a drill or practice: the paper now covers the whole screen (no green strip), and SIM is greyed out.",
+      "The 7-on-7 two-minute drill and the back's two-minute drill show the scoreboard, since they run on the clock.",
+      "1V1 (quick play): the board reads OFFENSE (blue) against DEFENSE (red), +1 for every catch, with no clock, down or timeouts. No TIMEOUT or AUDIBLE. A SITUATION button picks the starting yard line in tens. Receivers run a random route each rep, and the quarterback has the same sack clock as the drills.",
       "Every move works from the start: no more waiting for its lesson.",
       "A ROOKIE franchise teaches every move and defense lesson, even ones you learned elsewhere (SKIP SECTION is on the note). Picking ROOKIE plays the opening scene first.",
       "DB jam: F alone jams. If your man catches it on the jam rep, you run it again.",
@@ -1756,7 +1780,7 @@ const CHANGELOG = [
       "Fourth-down conversions are no longer replayed every time. Booth reviews come up about half as often.",
       "A bobbled diving catch stays in his hands on the turf, and a bobble on a leap starts at his raised hands. A dropped pass makes him grab at it.",
       "High-pointed balls keep his eyes on the ball. Toe taps only hop when he went up for it.",
-      "Playing defense as a corner or safety: F presses or backs off before the snap, F and a direction jams him, F at his break flips your hips, R near him hand fights. Same as the Career DB.",
+      "Playing defense as a corner or safety: F presses or backs off before the snap, F and a direction jams him, your hips turn on their own, R near him hand fights. Same as the Career DB.",
       "The booth knows a blitz sack from a coverage sack.",
       "The CPU pass rush is a bit stronger against you, more on the hard levels, and blocks wear down sooner.",
       "Blitzers walking up stay off the ball and no longer rock fast in place.",
@@ -1868,7 +1892,7 @@ const CHANGELOG = [
       "New Career spot on the DEFENSE tab: DEFENSIVE BACK. Corners are PRESS, LOCKDOWN or SLOT. Safeties are CENTERFIELD, BOX or HYBRID.",
       "You play their drives live as one man from snap to whistle. Your own offense plays out in the sim box.",
       "The coach's call shows on a sticky note with your man or zone in pencil. Hands off and you play your assignment.",
-      "F after the snap with a direction jams your man. F at his cut flips your hips. R near him fights his hands, but past five yards the refs can flag it.",
+      "F after the snap with a direction jams your man. Your hips turn on their own. R near him fights his hands, but past five yards the refs can flag it.",
       "Coach trust brings press or off, shadowing their best receiver, jumping routes and your own blitz.",
       "Play well and QBs stop throwing your way. The result screen and the Post track it.",
       "Film reads next week's offense. Get it right and a pencil RUN? or PASS? shows over their formation.",

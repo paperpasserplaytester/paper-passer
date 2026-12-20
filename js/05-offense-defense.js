@@ -4944,7 +4944,7 @@ function defendBall(d, dt) {
   // a deep shot: the safeties read it off the QB's arm and go get it
   const deepShot = d.role === 'S' && !d.blitz && ball.tx > los + DEEP_BALL.air * YL;
   const react = (deepShot ? Math.min(d.react, DEEP_BALL.react) : d.zone.deep && ball.tx > los + 15 * YL ? Math.min(d.react, 0.15) : d.react) * btReadK(d) * abilReactK(d);   // (abilities: Click and Close, Zone Eyes, Ball Eyes, Robber, Jump the Route; Tunnel Vision QB = later) (ball skills: a good one finds it sooner)
-  if (ball.age <= react * qeReact(d) * cpuDK(d, 'dbReact')) return zoneDefend(d, dt);   // (CPU DB REACTION)   // (QB_EYES: thrown where he read it = a beat sooner, away from it = a beat later)
+  if (!d.man && ball.age <= react * qeReact(d) * cpuDK(d, 'dbReact')) return zoneDefend(d, dt);   // (a man DB knows his assignment: no read delay at the throw; zone men still read it)   // (CPU DB REACTION)   // (QB_EYES: thrown where he read it = a beat sooner, away from it = a beat later)
   if (deepShot) d.eyes = 'ball';
   if (dbGoMove(d, dt)) return;   // (a stray ball, his eyes on it: he goes to meet it, DB_TRACK)
   const px = d.x, py = d.y;
@@ -5000,7 +5000,7 @@ function defendBall(d, dt) {
   if (t !== onMan && t !== angleT) { const b = ballOrSpot(d, t.x, t.y); if (b.x !== t.x || b.y !== t.y) t = b; }   // (and no standing at the spot with the ball still short of it)
   // same legs as in coverage: no extra burst just because the ball's in the air
   const zt = d.zoneTop || d.top;
-  steer(d, t.x, t.y, Math.min(d.top, deepShot ? zt * DEEP_BALL.speed : t === onMan ? zt * COVER.manSpeed * covSpeed(d) * (d.passed || !d.man ? 1 : DB_BACK) : zt), d.accel * (deepShot ? DEEP_BALL.accel : 1), dt);   // (on the man: the same pace he had in coverage before the throw)
+  steer(d, t.x, t.y, Math.min(d.top, deepShot ? zt * DEEP_BALL.speed : beaten ? zt : t === onMan ? zt * COVER.manSpeed * covSpeed(d) * (d.passed || !d.man ? 1 : DB_BACK) : zt), d.accel * (deepShot ? DEEP_BALL.accel : 1), dt);   // (on the man: the same pace he had in coverage before the throw)
   clampField(d);
   setVelocity(d, px, py, dt);
   d.reach = dist(d, ball) < 3 * YD;
