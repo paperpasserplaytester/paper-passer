@@ -166,7 +166,8 @@ let ctx = canvas.getContext('2d', { alpha: false, desynchronized: /Android|iPhon
 }
 // handwriting: every ctx.font that asks for monospace gets this stack (no font files: whatever the system has, then cursive)
 const HAND_FONT = '"Segoe Print", "Bradley Hand", "Chalkboard SE", "Comic Sans MS", "Marker Felt", cursive';
-{ const fd = Object.getOwnPropertyDescriptor(CanvasRenderingContext2D.prototype, 'font'), fc = {};
+const CTX_FONT0 = Object.getOwnPropertyDescriptor(CanvasRenderingContext2D.prototype, 'font');   // (the browser's own font property: the main ctx sets its fonts through it, never the touch TEXT_K setter below)
+{ const fd = CTX_FONT0, fc = {};
   Object.defineProperty(ctx, 'font', { get() { return fd.get.call(this); },
     set(v) { fd.set.call(this, fc[v] || (fc[v] = typeof v === 'string' ? v.replace(/\bmonospace\b/g, HAND_FONT) : v)); } }); }
 const W = canvas.width, H = canvas.height;
@@ -313,6 +314,7 @@ const FOOT = 14 * S;           // a player's feet are drawn this far below his y
 const FIGURE = { grow: 1.2, tall: 1.1, torso: 6, pads: 9.5, htIn: 0.014, htMax: 0.08 };
 // side view of the torso in play (looks only): the waist's half-width when he's seen from the side (tv = 1), lerped from the front one
 FIGURE.side = { torso: 4.2, numAt: 0.55, legs: 0.4 };   // legs = hip spread side-on (x the front one)
+const JERSEY_BACK = { nameY: 3.45, numY: -4, nameSize: 1.7 };   // the back of the jersey: nameY = the name plate's middle below the shoulder top, numY = the back number's middle (under it), nameSize = the name's letters
 // shoulder pads (looks only; the pad model in 07: one outline for every view). Each level of the outline, top down: y (over his bob), its half-width
 // across him as a share of the pads', its depth to the front (chest plate) and to the back. skew = how much of the width shows side-on; inset = the
 // shoulder joint sits this far inside the pads' edge (under the plate's overhang, the arm's inner side at the jersey's side), sideIn = share of that width the joint comes in by seen side-on. by = the style a position wears: w = pads' width, top = the shelf's height, ep = epaulet size,
@@ -512,7 +514,8 @@ const CARRY_FWD = Math.cos(JOYSTICK.lateral * Math.PI / 180);   // the least upf
 // when it meets him no more than short yd behind where he'll be, else 'back' within side yd of a sideline / 'turn'; cos under -back = coming back -> 'turn';
 // in between -> 'across'. A new look must hold hold s before he takes it; blend = s the drawing eases from the old look (catchLookT).
 // Within a look: a ball more than wide yards off his path -> arms out to that side; body = chance he cradles it into his chest (bodyBullet on bullets), else hands
-const CATCH_LOOK = { overDrop: 70, behind: 0.6, wide: 1.1, body: 0.3, bodyBullet: 0.55, run: 3, across: 0.55, back: 0.2, short: 0.6, side: 4, hold: 0.12, turnHold: 0.3, keep: 0.25, keepDrop: 15, blend: 0.25 };
+const CATCH_LOOK = { overDrop: 70, behind: 0.6, wide: 1.1, body: 0.3, bodyBullet: 0.55, run: 3, across: 0.55, back: 0.2, short: 0.6, side: 4, hold: 0.12, turnHold: 0.3, keep: 0.25, keepDrop: 15, blend: 0.25,
+  attack: 0.45, attackYd: 1.5, attackShort: 0.5 };   // attack = chance he attacks a ball he could also take over the shoulder (not led attackYd or more, or chest high and up); short of attackShort yd he turns to it
 // the ball's height at his body when it gets there (sprite units over his feet, catchBand): over head = 'high', over chest = 'chest', over knee = 'waist',
 // else 'low'; hyst = the margin a band keeps once he is in it
 const CATCH_BAND = { head: 38, chest: 24, knee: 11, hyst: 2 };
@@ -608,13 +611,14 @@ const CPU_EYE = { on: false, x: 0, y: 0 };
 // soft = yd a corner off = hitch alert, scrDrift = yd the QB drifts back on a screen. Game plan (game.ocG): stapleK = x a staple's weight, shelve = x a concept
 // stopped twice (until the half), repeat = x the same concept twice running, paK / scrK / quickK = x play action / screens / quick game after two good runs /
 // two blitzes seen, huntK = odds the hunted man's receiver is read first, stopYd = a gain under this = stopped. types: scrambler / gunslinger / manager steps.
-const CPU2 = { set: { 3: 1.2, 5: 1.8, 7: 2.5 }, readS: [0.5, 0.28], clock: 2.5, lookOff: 0.25, lookOffAwr: 0.65, bar: { base: 3.8, need: -0.5, lead: 0.6 },   // (tuned: tools/bench/offjob/cpuoff.js; 2.3 -> 3.8 = REAL=1 3-star picks 11.3% -> 6.2%)
+const CPU2 = { deepShot: 0.3, deepRouteYd: 15,   // deepShot = share of dropbacks where the deepest route (its last point deepRouteYd+ past the line) is the first read
+               set: { 3: 1.2, 5: 1.8, 7: 2.5 }, readS: [0.5, 0.28], clock: 2.5, lookOff: 0.25, lookOffAwr: 0.65, bar: { base: 3.8, need: -0.5, lead: 0.6 },   // (tuned: tools/bench/offjob/cpuoff.js; 2.3 -> 3.8 = REAL=1 3-star picks 11.3% -> 6.2%)
                hotErr: 1.6, misread: 0.05, pre: [0, 0.3, 0.45, 0.4, 0.55, 0.5], box: 8, soft: 7, scrDrift: 2.5,
                stapleK: 2, shelve: 0.05, repeat: 0.15, paK: 2.5, scrK: 2.2, quickK: 1.6, huntK: 0.6, stopYd: 2, types: { scr: 1, gun: 0.8, mgr: 0.8 },
                // cone = full width (deg) of what his eyes keep fresh, unaware .. aware (outside it he reads where he last saw them); place = yd: back shoulder (YL shorter),
                // away from a closing man, toward the hole vs zone, near = the cover man must be this close; userGap = an aware QB reads the spot your defender left;
-               // slideAwr = the line slides to the best rusher; stayIn = shown blitzes this game before the back / TE stays in; deepYd / shellAwr = the shown shell (deep safeties) and who sees past it
-               cone: [50, 120], place: { bs: 1.5, away: 1, hole: 0.7, near: 2.5 }, userGap: { awr: 0.6, yd: 6, out: 1.5 }, slideAwr: 0.5, stayIn: 3, deepYd: 10, shellAwr: 0.8 };   // the computer QB's eyes: what receivers and defenders read when he has it
+               // slideAwr = the line slides to the best rusher; stayIn = shown blitzes this game before the back / TE stays in; shellYd / shellAwr = the shown shell (safeties deeper than shellYd past the line count as deep) and who sees past it
+               cone: [50, 120], place: { bs: 1.5, away: 1, hole: 0.7, near: 2.5 }, userGap: { awr: 0.6, yd: 6, out: 1.5 }, slideAwr: 0.5, stayIn: 3, shellYd: 10, shellAwr: 0.8 };   // the computer QB's eyes: what receivers and defenders read when he has it
 // blitz points (bptReset from awrReset, drawn in drawAwareness): before the snap each receiver / tight end / back checks defenders on his
 // side within yd (lateral) and depth yd; right = base + per x awareness (- dcShave per star of the DC over 3); a hidden blitzer (dsgHide) only for men past
 // hideAwr (x hideK), a bluffer (dsgFake) draws a false point from unaware men (x fakeK); delay = s before he points (early aware .. late)
@@ -709,6 +713,7 @@ const BLOCK_RANGE = 1.25 * YD;
 // the side it came from. Locked-up pairs (both engaged), lunging tacklers, diving / leaping men and stiff-arm holds are left alone.
 // show = draw the hitboxes (` key, KEYBINDS)
 const COLLIDE = { r: 0.4 * YD, ease: 14, wt: 220, strPow: 0.5, team: 0.6, downMass: 4, tunnel: 0.9, jump: 6, slide: 1.6, slideV: 3, softEase: 2.5, softMax: 2, clipMax: 0.5, undoMax: 0.6, hardMax: 8, show: false };   // hardMax = fastest yd/s two standing men are pushed / slid apart   // undoMax = most yd a man is put back when he ran through someone (more = a scripted move, left alone)   // clipMax = yd/s a tackler and his runner drift apart once both are up (they clip while down / getting up)   // slide = sidestep round each other x the overlap, once their speeds together pass slideV yd/s
+const DEAD_GIVE = { r: 2.2, walk: 1.6 };   // after the whistle a man on his feet bends his walk round anyone within COLLIDE.r x r, and walks clear of a man he is standing in at walk yd/s
 // teammates near the ball carrier (within near) peel back onto defenders chasing him down (within range of him); bonus = priority, in px
 const PURSUIT_BLOCK = { range: 6 * YD, near: 9 * YD, bonus: 8 * YD };
 const SACK_RANGE = 1.15 * YD;   // (rushers reach the QB from further out)
@@ -728,6 +733,7 @@ const WR_MOVE = 0.45;          // ...and this share of those failures is the def
 // already on him; a deep defender peels off a doubled vertical for a free deep threat (past deepX yards, nobody
 // within open yards of him)
 const DOUBLE = { penalty: 14, deepX: 4, open: 5 };
+const DEEP_ZONE = { extra: 2 };   // yd deeper than the call's depth that every deep-zone defender (safeties, deep corners) holds his landmark
 const ZONE_HELP = { covered: 2, openCap: 14, distWeight: 0.2, leash: 5, sideline: 10, sideBonus: 3, sideDepth: 10, flatWidth: 5 };
 // zone spacing (soft): a zone teammate within range yd of a man's target spot pushes it up to push yd away (scaled by how close);
 // onMan = x that push while he's on a receiver; depthK = x the push along the field (mostly sideways spreading)
@@ -865,8 +871,9 @@ const DEEP_ARM = { from: 28, err: 0.05, k: 0.45, min: 0.08 };
 const HANDS_DOWN = 0.7;   // s a receiver who landed from a leap without the ball keeps his hands down (no catch reach)
 const SIDEARM = { run: 3, moving: 0.4, still: 0.04 };   // bullets: chance of a sidearm sling (its own follow-through) when the QB is moving at least `run` yd/s / standing
 // the throwing hand at the release (throwHandAt), a body-frame spot (sprite units): f = toward his facing, y = sprite y (his helmet's middle is -20), s = out to
-// the throwing side. Ear height, the ball just past his facemask as drawn (his drawn pose tilts him a little past throwLean, so f reaches further than it looks)
-const THROW_HAND = { f: 12.5, y: -21, s: 3 };
+// the throwing side (drawing only: the step's ball is the side view's s 0, so s stays small to keep the drawn release near it). Ear height,
+// the ball just past his facemask as drawn (his drawn body leans throwLean, the same lean as the step's ball)
+const THROW_HAND = { f: 12.5, y: -21, s: 1.2 };
 // the delivery: the release input decides the throw, the ball leaves base s later (x ABIL_FX.quickRelease with Quick Release, + heat s at full pressure).
 // carry = the share of his speed he keeps moving through it
 const THROW_DELIVER = { base: 0.22, heat: 0.04, carry: 0.8 };
@@ -1469,8 +1476,9 @@ const JAM_FIGHT = { beat: 0.32 };
 // turf takes off his momentum (a drag's trailing toe bites more); hop = sprite units a tap hangs. How it ends: score = speed / fast (yd/s) + hit (a man within
 // hitYd yd) - agi x agility steps + yd his momentum carries over the line / over + dragK (a drag); under stay = stays up, under stumble = hops out (stumbleT s,
 // hops hops stepH sprite units high), else down: rolls when hit (rollTwist), slides on his hip off a drag (hipSlide s), else falls (TOE_FINE.fall)
-const TOE_MOVE = { tap: { base: 0.32, per: 0.025, max: 0.7 }, drag: { base: 0.5, per: 0.035, max: 1 }, fric: 2.2, dragFric: 3, hop: 20,
-  fast: 7, hit: 0.8, hitYd: 1.2, agi: 0.15, over: 2.5, dragK: 0.35, stay: 0.6, stumble: 1, stumbleT: 0.45, hops: 2, stepH: 4, rollTwist: 1, hipSlide: 0.8 };
+const TOE_REACH = { tap: JUMP_REACH, drag: STAND_CATCH * 1.35 };   // the highest ball he plays on a sideline attempt (W = tap, S = drag): the hands reach out over the line while the feet stay in
+const TOE_MOVE = { tap: { base: 0.34, per: -0.008, min: 0.24, max: 0.4 }, drag: { base: 0.42, per: -0.01, min: 0.28, max: 0.5 }, fric: 0.7, dragFric: 1.1, hop: 20,
+  fast: 7, hit: 0.8, hitYd: 1.2, agi: 0.15, over: 5, dragK: 0.35, stay: 0.6, stumble: 1, stumbleT: 0.45, hops: 2, stepH: 4, rollTwist: 1, hipSlide: 0.8 };
 const JAM = { chance: 0.9, dur: [0.11, 0.18], cb: 1.3, slow: 0.15, down: 0.025, after: 0.4, stick: 7, missStep: 0.15, farTry: 0.25, far: 0.4,
               stickLag: 0.1, stickAccel: 2.4, stickSpeed: 1.24, stickLead: 1.1, hipGap: 0.55 * YD,
               // losing a jam: fights fight s first, then sit (shoved down) downSit of the time, else stumbles (stumDur s, +stumSlow slow, capped at stumSpeed x top);
@@ -1508,13 +1516,9 @@ const BALL_PHASE = { phaseYd: 1.4, lookT: 0.45, trailYd: 0.3, underYd: 0.4, lane
 // catching hands only in the last `hands` s (no tip arms). a catcher who can reach the landing (btTime less `near` x his catch radius, within `slack` s) = not stray. Pick odds: the catch rolls as before
 const DB_TRACK = { at: 1.6, chest: 0.7, thru: 1.5, hands: 0.15, near: 1.6, slack: 0.3, from: 0.5 };
 const COVER = { deepCushion: 3.5, attachGap: 0.28, zoneBlend: 0.95, manLead: 0.65, manSpeed: 1.13, breakRatio: 0.72, breakLead: 1.0, safetyLead: 0.8 };   // (manLead 0.55, manSpeed 1.07, breakRatio 0.6, breakLead 0.7 before)
-// deep routes. bonus: better cover men stay with them, extra speed x (covOf - 1); between = how much of the way (x skill) he gets between the receiver and a
-// ball in the air; trailK = x that step for a DB who trailed his man the whole route. A route reaching past yards is also covered to the difficulty
-// (diffFor(d).deep / deepTrack, easiest to hardest, adaptive slides between): hold = x the jam's slowdown, time, stick and won-jam coverage and the hand on the hip;
-// track = x man-coverage speed and lead. Your own defense and the tutorial keep x 1
-const DEEP_COV = { bonus: 0.55, between: 1.0, trailK: 0.3, yards: 12,
-  hold:  { BABY: 0.45, EASY: 0.55, NORMAL: 0.65, HARD: 0.75, EXTREME: 0.85, UNFAIR: 0.95 },
-  track: { BABY: 0.45, EASY: 0.56, NORMAL: 0.67, HARD: 0.78, EXTREME: 0.89, UNFAIR: 1 } };
+// deep routes: between = how much of the way (x skill) a cover man gets between the receiver and a ball in the air; trailK = x that step for a DB who
+// trailed his man the whole route
+const DEEP_COV = { between: 1.0, trailK: 0.3 };
 // pre-snap: a receiver counts as covered if a defender is within lateral yards of him and no deeper than depth
 // yards off the ball; otherwise one rotates over him, shade yards inside
 const ROTATE = { lateral: 4.5, depth: 9, shade: 1 };
@@ -1864,7 +1868,7 @@ function devPhone() {
   return mm('(pointer: coarse)');
 }
 const IS_MOBILE = TUI_Q === '1' || (TUI_Q !== '0' && devPhone());
-const TOP_BAR_MOBILE_K = 0.82;   // the top bar's height x TOP_BAR_FULL on a phone (a bigger pause button and scoreboard to hit)
+const TOP_BAR_MOBILE_K = 0.95;   // the top bar's height x TOP_BAR_FULL on a phone (a bigger pause button and scoreboard to hit)
 const TOP_BAR_FULL = 64, TOP_BAR_K = IS_MOBILE ? TOP_BAR_MOBILE_K : 0.64, TOP_BAR = Math.round(TOP_BAR_FULL * TOP_BAR_K), HUD_K = TOP_BAR / TOP_BAR_FULL, TOP_PAD = 4, FIELD_BOT = 0;
 const BOT_BAR = (() => { const q = new URLSearchParams(location.search).get('touch'); return q === '1' || (q !== '0' && (/Android|iPhone|iPad|iPod|Mobi/i.test(navigator.userAgent) || (matchMedia('(pointer: coarse)').matches && matchMedia('(hover: none)').matches))) ? 46 : 40; })();
 const BB = BOT_BAR / 40;
@@ -1873,7 +1877,7 @@ const BB = BOT_BAR / 40;
 // cps = letters written a second; gap = s after a line is written before the next queued one starts; hold = s a last line stays up once written; fade = s to fade;
 // holdMax = most a held line ("going deep...") waits for its result; maxQ = lines that may wait; recent = last lines said this game never picked again;
 // colorOdds = chance B answers, by priority (always at crazy+); crazy = priority of the crazy plays (big shaky text);
-// pad = px under the top bar (two players: pvpGap = px under the left timeout / audible buttons), touchY = extra px down on touch (clear of the stick), card = face card px, face = face radius px, size / bigSize = text px, maxW = widest bubble
+// pad = px under the top bar (two players: pvpGap = px under the left timeout / audible buttons), card = face card px, face = face radius px, size / bigSize = text px, maxW = widest bubble
 const ANN_SIT = { lateS: 120, lastS: 10, short: 2, long: 7, blow: 21, comeback: 14, drive: 0.22, driveW: 3, setOdds: 0.55, always: ['sit_last', 'sit_gwdWin', 'sit_gwdTie', 'sit_4s', 'sit_4l', 'sit_ot'],   // clock in NFL s (lateS), yd buckets, possessions = time left / average drive (drive x QUARTER_SECS blended with driveW drives)
   ctx: { odds: 0.35, bigOdds: 0.85, big: ['ctx_lead', 'ctx_gwd', 'ctx_tie', 'ctx_turnLate'], every: ['ctx_sack2', 'ctx_fd3'], longN: 10, one: 1.2, two: 2.4 } };   // context colour after the result: odds, possessions-left cut-offs
 // (ANN.showY = the halftime / pregame cards: the booth's card top, canvas px)
@@ -1883,7 +1887,7 @@ const ANN = { hitYd: 3, qbOdds: 0.5,   // the man who just tackled him within hi
   nameOdds: 0.5, colSpd: 6, colNearYd: 4, colOdds: 0.35, raceYd: 15, raceGap: 3, lastYd: 10, bannerY: 82, slideY: 4, lgSay: 2,   /* lgSay = games of the AROUND THE LEAGUE card the booth reads out */   /* slideY = 1/s the corner box eases to a new height when a banner / the replay badge moves it (and back up) */   // nameOdds = share of lines that use the man's name; colSpd = yd/s two defenders close at to be a collision, colNearYd = yd from the carrier / landing spot it has to be, colOdds = share of those called; raceYd / lastYd = yd past the line for a footrace / last-man call, raceGap = yd a chaser trails within; bannerY = px under the top bar the box drops to while a banner is up
   sit: ANN_SIT, ref: ANN_REF, showY: 610, cps: 19, gap: 0.8, hold: 2.8, fade: 0.45, holdMax: 4.2, maxQ: 2, cutPri: 5, recent: 24, minLines: 12, slide: 0.32, pop: 0.22,   // (cps = letters a second; cutPri = a line still being written is only cut by a call this big (ANN.crazy level), smaller ones queue behind it or drop)
   colorOdds: { 0: 0.15, 1: 0.3, 2: 0.55, 3: 0.75 }, crazy: 5, longTd: 50, deepYd: 25,
-  pad: 8, midPad: 10, pvpGap: 10, touchY: 34, card: 64, face: 21, size: 17, bigSize: 22, maxW: 300, shake: 1.6,   // (midPad: top-middle spot under the scoreboard while the key tips are up)
+  pad: 8, midPad: 10, pvpGap: 10, card: 64, face: 21, size: 17, bigSize: 22, maxW: 300, shake: 1.6,   // (midPad: top-middle spot under the scoreboard while the key tips are up)
   reelEnd: 3.4, reelGap: 0.9,
   lull: 5, lullStreak: 2, lullDivGp: 2, lullPoWeeks: 5, ordinal: ['first', 'second', 'third', 'fourth', 'fifth', 'sixth', 'seventh'],
   talk: { perDrive: 1, perQuarter: 3, afterBig: 0.35, dead: 0.5, lull: 0.35, pri: 0.5, gap: 1.2, stale: 12 },   // paired exchanges (annTalk): most a drive / a quarter, odds after a big play / a timeout or break / as a lull's pick; gap = s of quiet before a due one; stale = s before it is dropped
@@ -6041,7 +6045,7 @@ const ACH = {
     careerPy: [30000, 45000, 60000], careerRy: [8000, 11000, 14000], careerRec: [600, 800, 1000], careerSk: [75, 100, 150], careerRt: [60, 90, 120], careerKp: [800, 1100, 1400],
     benchWin: [1, 2, 3], benchBy: 14, benchQb: [250, 325, 400], benchRb: [100, 125, 150], benchYds: [350, 450, 550], benchRun: [3, 6, 10],   // (benchWin steps: a win / by benchBy / a playoff win)
     diff: [1, 2, 3],   // (a difficulty sticker's steps = achDiffStep: the middle preset / one above / the top)
-    hc: [3, 4, 5], oc: [3, 4, 5], dc: [3, 4, 5], side: [4, 4.5, 5],
+    hc: [3, 4, 5], oc: [3, 4, 5], dc: [3, 4, 5], side: [3, 4, 5],
   },
   diffStep: { NORMAL: 1, HARD: 2, EXTREME: 2, UNFAIR: 3 },   // (presets that earn a difficulty step: below NORMAL, custom and adaptive earn none)
   pay: [0, 1, 2, 3], paySingle: 2, paySecret: 3,   // (credits a CAREER sticker pays the Career that earned it: a tier's step, a single, a secret; once per account per step: A.pay)

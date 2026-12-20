@@ -2080,7 +2080,7 @@ function coldIT(I) {
 }
 // the buttons in the order they come in (FRANCHISE last, apart); lock = locked until the first franchise game (everything but FRANCHISE, the settings gear and ACCOUNT)
 function coldBtns() {
-  const L = [{ b: START_BTNS.ex, label: 'QUICK PLAY', lock: 1 }, { b: START_BTNS.car, label: 'CAREER', lock: 1 }, { b: START_BTNS.ws, label: 'WORKSHOP', lock: 1 }, { b: START_BTNS.tut, label: 'TUTORIAL', lock: 1, green: 1 },
+  const L = [{ b: START_BTNS.ex, label: 'QUICK PLAY', lock: 1 }, { b: START_BTNS.car, label: 'CAREER', lock: 1 }, { b: START_BTNS.ws, label: 'WORKSHOP', lock: 1 }, { b: START_BTNS.tut, label: 'TUTORIAL', lock: 1, go: 1 },
     { b: MENU_HL_BTN, lock: 1 }, { b: VER_BTN, lock: 1, m: 6 }, { b: START_BTNS.diff }, { b: ACCT_BTN }];
   if (!SETTINGS.hideTools) L.push({ b: COLD_BTN, lock: 1 }, { b: ANIM_BTN, lock: 1 }, { b: TEST_BTN, lock: 1 });   // (the debug stack is locked too: only FRANCHISE, settings and ACCOUNT work)
   return L;
@@ -2213,7 +2213,7 @@ const coldHandAt = (b, lk, t, label) => coldPrompt('press', { x: b.x + b.w - (lk
       if ((lk || U) && o.lock) {
         const rub = U ? cClamp((us - n * C.unGap) / C.unRub) : 0;
         if (o.label && coldWigX(o.b)) {   // (a tap on it: it wiggles)
-          coldCover(o.b, 1); ctx.save(); ctx.translate(coldWigX(o.b), 0); o.wb = o.wb || { ...o.b }; Object.assign(o.wb, o.b); menuBtn(o.wb, o.label, o.green ? IN_GAME_PAPER.green : RES.bright, 32); ctx.restore();
+          coldCover(o.b, 1); ctx.save(); ctx.translate(coldWigX(o.b), 0); o.wb = o.wb || { ...o.b }; Object.assign(o.wb, o.b); menuBtn(o.wb, o.label, o.go ? IN_GAME_PAPER.go : RES.bright, 32); ctx.restore();
         }
         coldLockDraw(o, vis, i, rub);
         if (U && rub > 0 && rub < 1) { ctx.save(); ctx.translate(o.b.x + o.b.w * rub, o.b.y + o.b.h / 2 + Math.sin(us * 30) * 6); ctx.rotate(0.35); coldEraser(Math.min(0.45, o.b.h / 160)); ctx.restore(); }

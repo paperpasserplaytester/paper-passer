@@ -135,7 +135,7 @@ function gymBake() {   // a chore: one canvas a slice (the bands are small next 
 function drawGym() {   // drawCrowd's indoor branch: the box, its padded walls, the whiteboard; nothing outside but the desk (no lamp, no easter eggs)
   if (!GYM) gymBake();
   const G = bowlGeo(), I = INDOOR, L = G.L;
-  const zc = camZ(), vc = viewCenterY(), vTop = camY - (vc - TOP_BAR) / zc - 24, vBot = camY + (H - FIELD_BOT - vc) / zc + 24;
+  const zc = camZ(), vc = viewCenterY(), vTop = camY - (vc - viewTop()) / zc - 24, vBot = camY + (H - FIELD_BOT - vc) / zc + 24;
   const vL = camX - (W / 2 + PAD) / zc - 48, vR = camX + (W / 2 + PAD) / zc + 48;
   const allIn = (x0, y0, x1, y1, r) => inRR(vL, vTop, x0, y0, x1, y1, r) && inRR(vR, vTop, x0, y0, x1, y1, r) && inRR(vL, vBot, x0, y0, x1, y1, r) && inRR(vR, vBot, x0, y0, x1, y1, r);
   if (allIn(G.X0 + G.tE, G.Y0 + G.tT, G.X1 - G.tE, G.Y1 - G.tB, G.ri - G.tT)) return;   // (all turf inside the walls)
@@ -404,7 +404,7 @@ function drawCrowd() {
   else if (crowdJ && !crowdJ.swapped) crowdJobDrop();   // (back to what is drawn: the half-baked set is dropped)   // (a graphics step's new stand size waits for the dead ball too, like the lighting)   // (a new sky = new lights, baked between plays; a new home team / kit / performance level: rebuilt)
   const I = crowdImg, G = bowlGeo(), C = CROWD, LT = C.light, LS = LT[I.lit] || LT.cl, now = animNow(), cheering = now < crowdFx.until, K = I.k;
   // only what the camera can see is drawn: the view's world rectangle
-  const zc = camZ(), vc = viewCenterY(), vTop = camY - (vc - TOP_BAR) / zc - 24, vBot = camY + (H - FIELD_BOT - vc) / zc + 24;
+  const zc = camZ(), vc = viewCenterY(), vTop = camY - (vc - viewTop()) / zc - 24, vBot = camY + (H - FIELD_BOT - vc) / zc + 24;
   const vL = camX - (W / 2 + PAD) / zc - 48, vR = camX + (W / 2 + PAD) / zc + 48;
   const allIn = (x0, y0, x1, y1, r) => inRR(vL, vTop, x0, y0, x1, y1, r) && inRR(vR, vTop, x0, y0, x1, y1, r) && inRR(vL, vBot, x0, y0, x1, y1, r) && inRR(vR, vBot, x0, y0, x1, y1, r);
   const tl = Math.hypot(LT.dir[0], LT.dir[1]) || 1, TX = LT.dir[0] / tl, TY = LT.dir[1] / tl, L = G.L;
@@ -1432,11 +1432,10 @@ function slPaintHeld(L, n) {   // the chain crew's poles and box, held things, t
   slPaintCam(L, n);
   ctx.lineCap = 'butt'; ctx.lineJoin = 'miter';
 }
-function slChain() {   // the chain lying on the turf between the two poles (only when they are 10 yd apart and both up)
-  const T = SL.PT, a = SL.cA * SL_STR, b = SL.cB * SL_STR, ax = T[a + 36], ay = T[a + 37], bx = T[b + 36], by = T[b + 37], d = ax > bx ? ax - bx : bx - ax;
-  if (d < 6 * YL || d > 11 * YL || T[a + 46] > 0.3 || T[b + 46] > 0.3) return;
+function slChain() {   // the chain on the turf from pole base to pole base: always there, sagging less the further apart they are (10 yd = taut)
+  const T = SL.PT, a = SL.cA * SL_STR, b = SL.cB * SL_STR, ax = T[a + 36], ay = T[a + 37], bx = T[b + 36], by = T[b + 37], slack = Math.max(0, 1 - Math.abs(ax - bx) / (10 * YL));
   ctx.strokeStyle = '#bdbdbd'; ctx.lineWidth = 1.1 * S * FIGURE.grow;
-  ctx.beginPath(); ctx.moveTo(ax, ay); ctx.quadraticCurveTo((ax + bx) / 2, (ay + by) / 2 + 3 * S, bx, by); ctx.stroke();
+  ctx.beginPath(); ctx.moveTo(ax, ay); ctx.quadraticCurveTo((ax + bx) / 2, (ay + by) / 2 + (3 + 14 * slack) * S, bx, by); ctx.stroke();
 }
 // --- sideline props: statics (one record each in cast.props, built once in slLayout), drawn from sprites pre-rendered once per kit / dark mode / performance
 // level (slSprites; the old canvases are freed). A prop's only state is one record in SL.R (slEvent kind 4): { t0, k (0 rocks, 1 tipped over until the next
@@ -1685,7 +1684,7 @@ function slFrame() {   // once a frame (draw()'s far pass): the source (live or 
   const hpx = 41 * S * FIGURE.grow * FIGURE.tall * zc * SL.cssK, lk = (TOUCH ? SIDELINE.lodTouch : 1) * (lvl ? SIDELINE.liteLod : 1);
   SL.lod = gfxHi() ? 2 : hpx < SIDELINE.lodLo * lk ? 0 : hpx < SIDELINE.lodHi * lk ? 1 : 2;   // (GRAPHICS QUALITY: every sideline person at full detail, however far out the camera is)
   if (SL.lod > CELEB_TOUCH.slLod && touchLite() && celebBusy()) SL.lod = CELEB_TOUCH.slLod;   // (the camera zooms in on a celebration: the sideline doesn't get its full detail on a phone)
-  const vc = viewCenterY(), vTop = camY - (vc - TOP_BAR) / zc, vBot = camY + (H - FIELD_BOT - vc) / zc, half = (W / 2 + PAD) / zc + 3 * YD;
+  const vc = viewCenterY(), vTop = camY - (vc - viewTop()) / zc, vBot = camY + (H - FIELD_BOT - vc) / zc, half = (W / 2 + PAD) / zc + 3 * YD;
   const vL = camX - half, vR = camX + half, sv0 = vTop < YD, sv1 = vBot > FW - 3 * YD, M = SL_MARGIN;
   SL.vL = vL; SL.vR = vR; SL.sv0 = sv0; SL.sv1 = sv1;
   let k = 0; SL.nc = SL.q0 = SL.q1 = 0;
@@ -2154,7 +2153,7 @@ const SL_X3 = new Float64Array(4);
 const slCrewT = L => Math.min(SIDELINE.walkMax, L / (SIDELINE.walkSpeed * YD));   // (a walk, never a sprint: the crew followed the play, so what is left is short)
 function slOffCam(s, x) {   // is a spot on sideline s off camera (the view's rectangle + crewTp yd)? Online: off BOTH players' views (slGuestView)
   const zc = camZ(), vc = viewCenterY(), half = (W / 2 + PAD) / zc + SIDELINE.crewTp * YD;
-  const off = x < camX - half || x > camX + half || (s ? camY + (H - FIELD_BOT - vc) / zc < FW - 3 * YD : camY - (vc - TOP_BAR) / zc > YD);
+  const off = x < camX - half || x > camX + half || (s ? camY + (H - FIELD_BOT - vc) / zc < FW - 3 * YD : camY - (vc - viewTop()) / zc > YD);
   if (!off) return false;
   const G = slGuestView(); if (G === undefined) return true; if (!G) return false;
   const p = SIDELINE.crewTp * YD + G.pad;
@@ -3371,7 +3370,7 @@ function slSquad(s, m, happy) {
 // moved back in time). Tent: its flap / light is a prop record (kind 2). SL.tin = who is inside (he walks back out if he is cleared: slTentCheck).
 const slSide = (s, d) => s ? Y_MAX + d * YD : Y_MIN - d * YD;
 const slOffView = (x, y) => { const zc = camZ(), vc = viewCenterY(), half = (W / 2 + PAD) / zc + YD;
-  if (!(x < camX - half || x > camX + half || y + FOOT < camY - (vc - TOP_BAR) / zc - YD || y - 3 * YD > camY + (H - FIELD_BOT - vc) / zc + YD)) return false;
+  if (!(x < camX - half || x > camX + half || y + FOOT < camY - (vc - viewTop()) / zc - YD || y - 3 * YD > camY + (H - FIELD_BOT - vc) / zc + YD)) return false;
   const G = slGuestView(); if (G === undefined) return true; if (!G) return false;   // (online: off the guest's view too, slGuestView)
   const p = YD + G.pad; return x < G.l - p || x > G.r + p || y + FOOT < G.t - p || y - 3 * YD > G.b + p; };
 function slExitPlan(kind, G) {   // G = { t0, hx, hy, f, T: the three trainers' homes [x, y], park, door, in, bench } -> every record of the exit
@@ -4413,41 +4412,25 @@ const DIVE_ST = {
   reach:    { arch: 0.08,  legs: [[-3, 0.35, 0.55], [3, -0.1, 0.1]],      sp: 0.04, len: 1.15, lead: 0.85, land: { side: 3, roll: 1, rollOut: 1, skid: 1 } },    // one arm stretched all the way, turning onto his side
   tuck:     { arch: -0.14, legs: [[-3, -0.55, 1.25], [3, -0.4, 1.1]],     sp: 0.25, len: 0.82, lead: 0,    land: { roll: 2, rollOut: 2, side: 1 } },             // knees drawn up, going over his shoulder
   goalLeap: { arch: 0.2,   legs: [[-2.5, 0.22, 0.15], [2.5, 0.16, 0.2]],    sp: 0,    len: 1,    lead: 0,    land: { skid: 1 }, ballUp: true },        // over the pile at the goal line, flat at the top, the ball out in both hands over his head
-  // catch dives (hands: (raise, bl = the ball in his frame, near = the ball is at his hands) -> [shoulder x, y, hand x, y, elbow, flag, l1, l2] for mlHand;
-  // tw = how far his body is rolled toward the ball in the air (1 = flat, chest down))
+  // catch dives (their arms: dvArms; tw = how far his body is rolled toward the ball in the air (1 = flat, chest down))
   oneHand:  { arch: 0.2,   legs: [[-2.5, 0.3, 0.35], [2.5, 0.12, 0.15]],    sp: 0,    len: 1.15, lead: 1,    land: { belly: 1, side: 2, roll: 1, rollOut: 1, skid: 1 } },   // laid flat, back arched, one arm at full reach (the one-hander's own arm), the other trailing at his side
-  twoHand:  { arch: 0.1,   legs: [[-1.6, 0.06, 0.05], [1.6, 0.02, 0.05]],   sp: 0,    len: 1,    lead: 0,    land: { belly: 2, skid: 1.6, rollOut: 1.4 },      // both arms straight out, hands together in a diamond, head between his arms
-    hands: (r, bl, near) => { const lo = near && bl.x > 3 ? 1 : 0, hx = near ? bl.x : 1, hy = near ? bl.y : -8 - 24.5 * r;   // (pinkies together under a low ball, thumbs together over a high one)
-      return [[-1, -10.5, hx - 1.4, hy + (lo ? 1.6 : -0.4), 1, null, 8, 8.5], [2, -9, hx + 1.4, hy + (lo ? -1.6 : 0.4), -1, null, 8, 8.5]]; } },
-  sideDive: { arch: 0.04,  legs: [[-1.4, 0.18, 0.1], [1.4, 0.14, 0.1]],    sp: 0,    len: 1,    lead: 0,    land: { side: 3, rollOut: 1.15 }, tw: 0.62,      // across his run: rolled onto his side, chest to the ball, both arms to it, legs together behind
-    hands: (r, bl, near) => { const hx = near ? bl.x : 4.5 * r, hy = near ? bl.y : -8 - 23 * r; return [[-1, -10.5, hx - 1, hy - 1, 1, null, 8, 8.5], [2, -9, hx + 1, hy + 1, -1, null, 8, 8.5]]; } },
-  backOver: { arch: -0.18, legs: [[-2.5, 0.35, 0.6], [2.5, -0.05, 0.2]],    sp: 0,    len: 1,    lead: 0,    land: { back: 3, rollOut: 1.15 }, tw: -0.72,     // a ball from behind / above: chest turned up, the far arm reaching back over him, one-handed
-    hands: (r, bl, near) => [[-1, -10.5, near ? bl.x : -7 * r, near ? bl.y : -8 - 17 * r, 1, near ? 'tips' : 'open', 7, 8], [2, -9, 4, -5, -1, null]] },
-  frontOver: { arch: 0.03, legs: [[-3.6, 0.04, 0.04], [3.6, -0.03, 0.06]], sp: 0, len: 1.14, lead: 0, land: { belly: 4, skid: 1 }, tw: 0.9, hd: -0.32,   // a ball leading him: laid out flat and long, chest to the turf, both arms stretched past his helmet, eyes up at it dropping over his shoulder into his fingertips; lands on chest and forearms and slides (belly: the pencil scuffs)
-    hands: (r, bl, near) => { const hx = near ? bl.x : -1.2 * r, hy = near ? bl.y : -9 - 27 * r; return [[-1, -10.5, hx - 1.2, hy, 1, near ? 'tips' : 'open', 8, 8.5], [2, -9, hx + 1.2, hy - 0.4, -1, near ? 'tips' : 'open', 8, 8.5]]; } },
-  frontOverOne: { arch: 0.05, legs: [[-3.4, 0.08, 0.06], [3.4, -0.03, 0.08]], sp: 0, len: 1.2, lead: 1, land: { belly: 3, skid: 1 }, tw: 0.85, hd: -0.3,   // the same at the very edge of his reach: one arm at full stretch, the other along his side
-    hands: (r, bl, near) => [[-1, -10.5, near ? bl.x : -1.5 * r, near ? bl.y : -9 - 29 * r, 1, near ? 'tips' : 'open', 8, 8.5], [2, -9, 4, -4, -1, null, 7, 8]] },
+  twoHand:  { arch: 0.1,   legs: [[-1.6, 0.06, 0.05], [1.6, 0.02, 0.05]],   sp: 0,    len: 1,    lead: 0,    land: { belly: 2, skid: 1.6, rollOut: 1.4 } },      // both arms straight out, hands together in a diamond, head between his arms
+  sideDive: { arch: 0.04,  legs: [[-1.4, 0.18, 0.1], [1.4, 0.14, 0.1]],    sp: 0,    len: 1,    lead: 0,    land: { side: 3, rollOut: 1.15 }, tw: 0.62 },      // across his run: rolled onto his side, chest to the ball, both arms to it, legs together behind
+  backOver: { arch: -0.18, legs: [[-2.5, 0.35, 0.6], [2.5, -0.05, 0.2]],    sp: 0,    len: 1,    lead: 1,    land: { back: 3, rollOut: 1.15 }, tw: 0.85 },      // a ball from behind: chest down, head turned back over his shoulder to it (dvEye), one arm reaching back for it, the other swept along his side
+  frontOver: { arch: 0.03, legs: [[-3.6, 0.04, 0.04], [3.6, -0.03, 0.06]], sp: 0, len: 1.14, lead: 0, land: { belly: 4, skid: 1 }, tw: 0.9, hd: -0.32 },   // a ball leading him: laid out flat and long, chest to the turf, both arms stretched past his helmet, eyes up at it dropping over his shoulder into his fingertips; lands on chest and forearms and slides (belly: the pencil scuffs)
+  frontOverOne: { arch: 0.05, legs: [[-3.4, 0.08, 0.06], [3.4, -0.03, 0.08]], sp: 0, len: 1.2, lead: 1, land: { belly: 3, skid: 1 }, tw: 0.85, hd: -0.3 },   // the same at the very edge of his reach: one arm at full stretch, the other along his side
   // kick blocks (a dive with p.diveKick: FG / PAT / punt rush): kickLay = laid out across the block point, rolled toward the kick, both hands up high and open;
   // kickSmother = straight at the spot, low, both hands out in front to smother it off the foot
-  kickLay:  { arch: 0.12,  legs: [[-1.8, 0.25, 0.2], [1.8, 0.12, 0.15]],   sp: 0,    len: 1.1,  lead: 0,    land: { side: 2, skid: 1, rollOut: 1 }, tw: 0.5,
-    hands: (r, bl, near) => { const hx = near ? bl.x : 2.5 * r, hy = near ? bl.y : -9 - 27 * r; return [[-1, -10.5, hx - 1.6, hy - 0.6, 1, 'open', 8, 8.5], [2, -9, hx + 1.6, hy + 0.6, -1, 'open', 8, 8.5]]; } },
-  kickSmother: { arch: 0.03, legs: [[-2, 0.1, 0.1], [2, 0.05, 0.12]],      sp: 0,    len: 1,    lead: 0,    land: { belly: 2, skid: 2 },
-    hands: (r, bl, near) => { const hx = near ? bl.x : 1.5 + 2 * r, hy = near ? bl.y : -8 - 20 * r; return [[-1, -10.5, hx - 1.8, hy + 1.2, 1, 'open', 8, 8.5], [2, -9, hx + 1.8, hy - 1.2, -1, 'open', 8, 8.5]]; } },
+  kickLay:  { arch: 0.12,  legs: [[-1.8, 0.25, 0.2], [1.8, 0.12, 0.15]],   sp: 0,    len: 1.1,  lead: 0,    land: { side: 2, skid: 1, rollOut: 1 }, tw: 0.5 },
+  kickSmother: { arch: 0.03, legs: [[-2, 0.1, 0.1], [2, 0.05, 0.12]],      sp: 0,    len: 1,    lead: 0,    land: { belly: 2, skid: 2 } },
   // over-the-shoulder catch dives (DIVE_POOL.over, diveOverPick: a pass going his way, from behind him): he keeps facing downfield (act.over), hd = helmet tipped back to it
-  basket:    { arch: 0.12, legs: [[-1.2, 0.04, 0.02], [1.2, 0.02, 0.04]],  sp: 0, len: 1.05, lead: 0, land: { belly: 3, skid: 2 }, hd: -0.35, over: true,   // full layout, both arms straight ahead, palms up, pinkies together under it
-    hands: (r, bl, near) => { const hx = near ? bl.x : -1.5 * r, hy = near ? bl.y : -8 - 25 * r; return [[-1, -10.5, hx - 1.1, hy + 0.6, 1, 'open', 8, 8.5], [2, -9, hx + 1.1, hy + 0.6, -1, 'open', 8, 8.5]]; } },
-  fingertip: { arch: 0.1,  legs: [[-2.5, 0.25, 0.3], [2.5, 0.08, 0.12]],   sp: 0, len: 1.15, lead: 1, land: { side: 3, roll: 1.5 }, hd: -0.25, over: true,    // one arm at full stretch, palm up, the other trailing at his hip
-    hands: (r, bl, near) => [[-1, -10.5, near ? bl.x : -1 * r, near ? bl.y : -8 - 27 * r, 1, near ? 'tips' : 'open', 8, 8.5], [2, -9, 4.5, -2, -1, null, 7, 8]] },
-  lookBack:  { arch: 0.06, legs: [[-3, 0.6, 0.95], [3, -0.2, 0.1]],       sp: 0, len: 1, lead: 0, land: { side: 3, skid: 1 }, tw: 0.35, hd: -0.3, over: true,   // twisted a third toward the throw, back knee driving, hands low until it is near, then up beside the helmet
-    hands: (r, bl, near) => near ? [[-1, -10.5, bl.x - 1, bl.y - 1, 1, 'open', 8, 8.5], [2, -9, bl.x + 1, bl.y + 1, -1, 'open', 8, 8.5]] : [[-1, -10.5, 2.5, -6, 1, null, 7, 8], [2, -9, 4, -4, -1, null, 7, 8]] },
-  lateHands: { arch: 0.16, legs: [[-3, 0.32, 0.12], [3, 0.2, 0.28]],      sp: 0, len: 1.1, lead: 0, land: { skid: 3, belly: 1 }, hd: -0.2, over: true,     // superman arch, heels high, arms tucked at his chest until the ball is there, then out in a diamond
-    hands: (r, bl, near) => near ? [[-1, -10.5, bl.x - 1.4, bl.y - 0.4, 1, null, 8, 8.5], [2, -9, bl.x + 1.4, bl.y + 0.4, -1, null, 8, 8.5]] : [[-1, -10.5, 2, -12, 1, null, 7, 8], [2, -9, 3, -11, -1, null, 7, 8]] },
-  pinned:    { arch: 0.04, legs: [[-2.5, 0.3, 0.5], [2.5, 0.05, 0.2]],    sp: 0, len: 1, lead: 0, land: { back: 2, rollOut: 2 }, tw: -0.6, hd: -0.15, over: true,   // one hand pins it to the back of his shoulder pad, the other arm out for the fall, rolling in the air
-    hands: (r, bl, near) => [[-1, -10.5, near ? bl.x : -4.5, near ? bl.y : -14 - 4 * r, 1, 'open', 7, 8], [2, -9, 7.5, -4 - 4 * r, -1, 'open', 8, 8.5]] },
-  shoelace:  { arch: -0.2, legs: [[-3, -0.5, 1.2], [3, -0.4, 1.05]],      sp: 0, len: 1, lead: 0, land: { belly: 4 }, hd: 0.1, over: true,                     // a ball dying short: nose down, arms scooping under it at shin height, palms up, feet up behind
-    hands: (r, bl, near) => { const hx = near ? bl.x : 3.5 * r, hy = near ? bl.y : -6 - 18 * r; return [[-1, -10.5, hx - 1.2, hy, 1, 'open', 8, 8.5], [2, -9, hx + 1.2, hy, -1, 'open', 8, 8.5]]; } },
-  dragOver:  { arch: 0.05, legs: [[-3, 0.6, 0.9], [3, -0.35, 0.15]],      sp: 0, len: 1, lead: 0, land: { side: 3 }, tw: 0.55, hd: -0.3, over: true,          // the sideline one: laid out along the line, arms over his outside shoulder, toes dragging behind
-    hands: (r, bl, near) => { const hx = near ? bl.x : -5 * r, hy = near ? bl.y : -6 - 20 * r; return [[-1, -10.5, hx - 1, hy - 0.8, 1, 'open', 8, 8.5], [2, -9, hx + 1, hy + 0.8, -1, 'open', 8, 8.5]]; } },
+  basket:    { arch: 0.12, legs: [[-1.2, 0.04, 0.02], [1.2, 0.02, 0.04]],  sp: 0, len: 1.05, lead: 0, land: { belly: 3, skid: 2 }, hd: -0.35, over: true },   // full layout, both arms straight ahead, palms up, pinkies together under it
+  fingertip: { arch: 0.1,  legs: [[-2.5, 0.25, 0.3], [2.5, 0.08, 0.12]],   sp: 0, len: 1.15, lead: 1, land: { side: 3, roll: 1.5 }, hd: -0.25, over: true },    // one arm at full stretch, palm up, the other trailing at his hip
+  lookBack:  { arch: 0.06, legs: [[-3, 0.6, 0.95], [3, -0.2, 0.1]],       sp: 0, len: 1, lead: 0, land: { side: 3, skid: 1 }, tw: 0.35, hd: -0.3, over: true },   // twisted a third toward the throw, back knee driving, hands low until it is near, then up beside the helmet
+  lateHands: { arch: 0.16, legs: [[-3, 0.32, 0.12], [3, 0.2, 0.28]],      sp: 0, len: 1.1, lead: 0, land: { skid: 3, belly: 1 }, hd: -0.2, over: true },     // superman arch, heels high, arms tucked at his chest until the ball is there, then out in a diamond
+  pinned:    { arch: 0.04, legs: [[-2.5, 0.3, 0.5], [2.5, 0.05, 0.2]],    sp: 0, len: 1, lead: 0, land: { back: 2, rollOut: 2 }, tw: -0.6, hd: -0.15, over: true },   // one hand pins it to the back of his shoulder pad, the other arm out for the fall, rolling in the air
+  shoelace:  { arch: -0.2, legs: [[-3, -0.5, 1.2], [3, -0.4, 1.05]],      sp: 0, len: 1, lead: 0, land: { belly: 4 }, hd: 0.1, over: true },                     // a ball dying short: nose down, arms scooping under it at shin height, palms up, feet up behind
+  dragOver:  { arch: 0.05, legs: [[-3, 0.6, 0.9], [3, -0.35, 0.15]],      sp: 0, len: 1, lead: 0, land: { side: 3 }, tw: 0.55, hd: -0.3, over: true },          // the sideline one: laid out along the line, arms over his outside shoulder, toes dragging behind
 };
 const DIVE_POOL = {   // which looks each kind of dive may get (weights)
   run:    { layout: 2, superman: 2, reach: 1 },            // a ball carrier's dive for yards
@@ -4493,6 +4476,14 @@ function diveOverPick(p, a) {   // the ball travelling roughly the way he runs a
   const w = { ...DIVE_POOL.over }; if (dl.concat(back7).some(d => d.team !== p.team && Math.hypot(d.x - p.x, d.y - p.y) < M.tightYd * YD)) w.pinned *= M.tightK;
   return pickW(w);
 }
+// the dive's body (looks only): sq / sqSide = the least his body is narrowed rolling toward the ball in the air (a side dive barely);
+// legK = share of the arch's pitch the legs take back, so they keep trailing along his flight from the hips while the chest comes up (a slight arch in the back)
+const DIVE_FORM = { sq: 0.9, sqSide: 0.95, legK: 0.8 };
+const diveArch = (p, dv, tl) => p.act.airT > 0 ? dv.arch * Math.cos(Math.PI * Math.max(0, Math.min(1, (p.act.at || 0) / p.act.airT))) * (tl.e ?? 1) : 0;   // (his body pitches along the arc: nose up leaving the ground, nose down coming in)
+function diveLean(p) {   // his drawn body off flat in the air (rad), as drawPlayer0 tips it; null = not a dive in the air
+  const dv = diveLook(p), tl = dv && p.act.pt == null ? diveTilt(p, p.faceShow < 0 ? -1 : 1) : null;
+  return tl ? Math.abs(Math.PI / 2 - Math.abs(tl.w - tl.face * diveArch(p, dv, tl))) : null;
+}
 const diveLook = p => p.action === 'dive' && p.act && !p.act.lowHit && !p.act.sk ? DIVE_ST[p.act.look] || null : null;   // (a sack's rusher draws his sack look instead; act.look is still picked, same rolls)
 function diveTilt(p, fOver) {   // (fOver: drawPlayer's locked drawn facing, ANIM_FIX; game callers like diveHands never pass it)
   if ((p.action !== 'dive' && p.action !== 'slide') || !p.act || !p.act.dur) return null;
@@ -4530,19 +4521,23 @@ function dvBallOut(p) {
 // both hands push the ball out ahead of his helmet as he tips over (sprite frame: up = along the dive once laid out); it stays in his gloves to the turf
 // a carrier's dive: the goal line / line to gain within his reach = one arm straight out, the glove over the ball's point, the other arm braced;
 // any other dive for yards = both arms wrapped over it against his chest. The gloves go over the ball
-const DV_CARRY = { reach: 1.2 };   // (yards along the field past the dive's end spot that the ball can still be reached to)
+const DV_CARRY = { reach: 1.2, grip: 0.7, outT: 0.3 };   // (reach = yards along the field past the dive's end spot that the ball can still be reached to; grip = each glove's offset from the ball's middle, both-hands carry; outT = the least s the ball takes to go out)
 const dvReaches = a => { const g = a.tx + DV_CARRY.reach * YL; return (FIELD > a.fx && FIELD <= g) || (lineToGain > a.fx && lineToGain <= g); };
-function dvBallArms(t, skin, p, bob, tv) {
-  const e = smooth01(Math.min(1, p.act.t / Math.max(0.08, p.act.dur * 0.45))), out = dvReaches(p.act);
+const DV_G = { x: 0, y: 0, b: false };   // (the far glove as drawn in dvBallArms' first pass)
+function dvBallArms(t, skin, p, bob = 0, tv = PA.tv, ph = null) {   // (the hands are drawn first; the ball goes in the glove(s) as drawn, then the near arm is painted again over it. ph 0 / 1 = only the far / near arm and the ball, null = both)
+  const e = smooth01(Math.min(1, p.act.t / Math.max(DV_CARRY.outT, p.act.dur * 0.45))), out = dvReaches(p.act), G = DV_CARRY;
   const hx = out ? 5 - 3 * e : 5 - e, hy = -8 + bob - (out ? 18.5 : 2) * e, by = hy - (out ? 3.6 * e : 0);
-  if (out) plKey(t, skin, 0, -4 + e, -9 + bob - 5 * e);   // (braced, under the ball)
-  // (the ball at the end of the arms as they will be drawn: a spot out of reach stops the hands short, and the ball with them)
+  if (ph !== 1) {   // (out: braced under it; else the far glove over it)
+    if (out) plKey(t, skin, 0, -4 + e, -9 + bob - 5 * e); else plKeyR(t, skin, 0, hx - G.grip, hy + G.grip);
+    DV_G.x = PA_H.x; DV_G.y = PA_H.y; DV_G.b = PA_H.b;
+    if (ph === 0) return;
+  }
   let bx, byy, behind;
-  if (out) { plKeyAt(1, hx + 0.8, by - 0.8 * e); bx = PL_R.x - 0.4; byy = PL_R.y + 0.8 * e; behind = PL_R.b; }
-  else { plKeyAt(0, hx - 1.8, hy + 1.6); const ax = PL_R.x, ay = PL_R.y, ab = PL_R.b; plKeyAt(1, hx + 2.2, hy - 1.6); bx = (ax + PL_R.x) / 2; byy = (ay + PL_R.y) / 2; behind = ab && PL_R.b; }
-  if (ownsBall(p)) heldBall3('dive', bx, byy, behind, (out ? -1.45 * e : -0.5 * e) + TUCK_BALL.tilt * (1 - e), heldBallK(tv, hx, hy), 1 / Math.max(0.25, Math.abs(DV_SQX)), 1 / (Math.max(0.25, DV_SQY) * figT(p)));   // (the dive's squash undone on the ball: it stays the one size)
-  if (out) plKeyR(t, skin, 1, hx + 0.8, by - 0.8 * e);
-  else { plKeyR(t, skin, 0, hx - 1.8, hy + 1.6); plKeyR(t, skin, 1, hx + 2.2, hy - 1.6); }
+  if (out) { plKeyR(t, skin, 1, hx + 0.8, by - 0.8 * e); bx = PA_H.x; byy = PA_H.y; behind = PA_H.b; }   // (the ball arm straight out, the glove over its point)
+  else { plKeyR(t, skin, 1, hx + G.grip, hy - G.grip); bx = (DV_G.x + PA_H.x) / 2; byy = (DV_G.y + PA_H.y) / 2; behind = DV_G.b && PA_H.b; }   // (both gloves wrapped over it)
+  if (!ownsBall(p)) return;
+  heldBall3('dive', bx, byy, behind, (out ? -1.45 * e : -0.5 * e) + TUCK_BALL.tilt * (1 - e), heldBallK(tv, hx, hy), 1 / Math.max(0.25, Math.abs(DV_SQX)), 1 / (Math.max(0.25, DV_SQY) * figT(p)));   // (the dive's squash undone on the ball: it stays the one size)
+  plNearAgain(t, skin);
 }
 // a catch being pulled in during a dive / leap (bringIn), or the going-down ball reach: drawn in the glove drawPlayer draws, never the world ball
 // (which sits at the game's flat dive layout, off the drawn body). ball.x / y / z are untouched
@@ -4601,7 +4596,7 @@ const ownsBall = p => !BALL_OWN_ON || BALL_OWN === p;   // (outside a game paint
 // the FLYING ball within a catcher's hands' reach is painted by that man's paint: after his body, head and far arm, before his near arm
 // (the world loop skips it that frame). AIR_BALL: p = that man, m = the world transform, ready = his head is painted (the near arm's plDraw
 // takes it), late = a catch look's near arm held back until the head is on, done = painted
-const AIR_BALL = { p: null, m: null, ready: false, late: false, lm: null, done: false };
+const AIR_BALL = { p: null, m: null, ready: false, late: 0, lm: null, done: false, z: 0 };
 function airBallOwner(list) {
   if (!ball.inAir || ball.bob) return null;
   const H = CATCH_HANDS; let best = null, bd = 1e9;
@@ -4974,7 +4969,7 @@ function saTimeK() {
 
 // Catches: a finish for the plain ones (possession / body catch hunched over it, over-the-shoulder pulled in at speed) and
 // SPECTACULAR ones (one-handers, Moss catches, sideline toe taps, in traffic) on a jump / one-handed catch with the right ball spot.
-const CATCH_FX = { ease: 0.1, spec: 0.4, oneK: 1.1, contestK: 1.4, max: 0.85, side: 1.3, crowd: 2.5, high: 26, hiCtc: 0.6, behindYd: 1.2, lowH: 8, helmet: 0.06, helmetZ: 14, last: null };   // helmet = chance x catching that a leaping one-hander on a high ball (over helmetZ sprite units) pins it to his helmet (helmetPin);   // behindYd = yd the ball must be behind him for a falling-back grab; lowH = ball height (sprite units) for a low one-hander; last = the previous spectacular style (not repeated); spec = chance x catching (hiCtc = extra x per point of catching over average); side = x SIDELINE_ZONE; crowd yd; high = ball height (sprite units) for an over-the-head grab
+const CATCH_FX = { ease: 0.1, spec: 0.4, oneK: 1.1, contestK: 1.4, max: 0.85, side: 1.3, crowd: 2.5, high: 26, hiCtc: 0.6, behindYd: 1.2, lowH: 8, helmet: 0.06, helmetZ: 14, easeK: 1, last: null };   // helmet = chance x catching that a leaping one-hander on a high ball (over helmetZ sprite units) pins it to his helmet (helmetPin);   // behindYd = yd the ball must be behind him for a falling-back grab; lowH = ball height (sprite units) for a low one-hander; last = the previous spectacular style (not repeated); spec = chance x catching (hiCtc = extra x per point of catching over average); side = x SIDELINE_ZONE; crowd yd; high = ball height (sprite units) for an over-the-head grab
 const CATCH_TEXT = { helmetPin: 'HELMET CATCH!', oneBack: 'SPECTACULAR!', jumpOne: 'ONE-HANDED GRAB', diveOne: 'ONE-HANDED GRAB', oneSideline: 'ONE-HANDED GRAB',
                      sideOneLeap: 'ONE-HANDED GRAB', oneLayout: 'LAYOUT GRAB!', oneSpin: 'ONE-HANDED GRAB', oneHigh: 'ONE-HANDED GRAB', oneAcross: 'ONE-HANDED STAB', oneStride: 'SNAGGED IN STRIDE', oneLow: 'SHOESTRING GRAB', mossToe: 'TOE-TAP MOSS', crowd: 'CAUGHT IN TRAFFIC', mossRip: 'RIPPED AWAY!',
                      shoeTopTip: 'OFF THE SHOE TOPS!', backCorner: 'BACK CORNER TOES!', longPylon: 'FLYING TO THE PYLON!', slipThrough: 'SLIPPED RIGHT THROUGH',
@@ -5197,7 +5192,7 @@ function catchAnim(kind, secure, r = tgt, opp = back7) {
   const lowBall = ball.z - (r.z || 0) < CATCH_FX.lowH * S;
   const varied = list => { const l = list.filter(s => s !== CATCH_FX.last); const s = pickOf(l.length ? l : list); CATCH_FX.last = s; return s; };   // (never the same spectacular catch twice running)
   let st = null;
-  if ((jump || dive || one) && Math.random() < Math.min(CATCH_FX.max, CATCH_FX.spec * (one ? CATCH_FX.oneK : 1) * (topped || near.length >= 2 ? CATCH_FX.contestK : 1) * rm(r, 'ctc', 'catch') * (1 + CATCH_FX.hiCtc * Math.max(0, rm(r, 'ctc', 'catch') - 1)))) {
+  if ((jump || dive || one) && Math.random() < Math.min(CATCH_FX.max, CATCH_FX.spec * (pick ? 1 : 1 + (contK() - 1) * CATCH_FX.easeK) * (one ? CATCH_FX.oneK : 1) * (topped || near.length >= 2 ? CATCH_FX.contestK : 1) * rm(r, 'ctc', 'catch') * (1 + CATCH_FX.hiCtc * Math.max(0, rm(r, 'ctc', 'catch') - 1)))) {
     st = one ? (jump && !pick && ball.z - (r.z || 0) > CATCH_FX.helmetZ * S && Math.random() < CATCH_FX.helmet * rm(r, 'ctc', 'catch') ? 'helmetPin' : pick ? null : oneLook(r, jump, dive, side, lowBall, varied, near))   // (rarely the helmet pin; picks keep their own looks)
        : topped && side ? 'mossToe' : topped ? mossTopPick(r, pickOf(['mossOver', 'mossKnee', 'mossBack']))
        : jump && side && near.length ? 'mossToe'
@@ -5966,9 +5961,9 @@ function poseFx(p, ac) {
     const s = Math.sin(Math.PI * Math.min(1, ak * 1.2));
     return { R: -0.24 * s, tw: 1 - 0.18 * s, legs: [[-3.5, 0.45 * s, 0.35], [3.5, -0.3 * s, 0.2]] };
   }
-  if (p.action === 'throw' && p.act) {   // the set throw: coiled through the load, then a stride, hips and shoulders turning through; the back foot comes through after it
+  if (p.action === 'throw' && p.act) {   // the set throw: coiled through the load, then a stride, hips and shoulders turning through; the back foot comes through after it. No lean of its own: his lean is throwLean alone, the one the step's ball leans with
     const D = !!p.act.D, c = D ? smooth01(ak / THROW_ARM.load) * (1 - smooth01((ak - THROW_ARM.load) / 0.4)) : 0, s = D ? smooth01((ak - 0.3) / 0.6) : 1 - smooth01((ak - 0.6) / 0.4), b = D ? 0 : smooth01(ak / 0.3) * s;
-    const o = { R: 0.1 * s - 0.06 * c, tw: 1 - 0.22 * c };
+    const o = { tw: 1 - 0.22 * c };
     if (Math.hypot(p.vx || 0, p.vy || 0) < 1.5 * YD) o.legs = [[-3.5, 0.25 * s - 0.6 * b, 0.2 + 0.6 * b], [3.5, -0.45 * s, 0.25]];   // (on the move his running legs carry him)
     return o;
   }
@@ -6024,7 +6019,7 @@ const CELEB = {
   dropTail: 0.3,                            // s before a move's end that a ball still held in his hand is let go (falls, one small bounce): no celebration ends with him holding it
   upForce: 1.6,                              // s after his celebration could start that a man still down (pinned, kneeling, sitting, held on the turf) is made to get up
   fromTuck: 0.25,                            // s at a celebration's start that his arms (and the ball in his hand) ease out of the carry / tuck into the first key
-  idle: { y0: -3, yk: 4, x1: 8.5, xk: 2.5, tuck: [4, -6.5] },   // a ball hand below y0 (full at y0 + yk) and within x1 of him is only carrying: held at the tuck (tuck = the spot when he did not come in tucked)
+  idle: { y0: -3, yk: 4, x1: 8.5, xk: 2.5, tk: 0.95 },   // a ball hand below y0 (full at y0 + yk) and within x1 of him is only carrying: held in the play's tuck (tk = the share of that past which the tuck paints it)
   upLie: 1.1,                                // s a hero lying on the turf stays down (the beat every tackled man gets) before his celebration gets him up
   bumpShake: 6,                              // camera jolt when a chest bump lands (a fist bump = half)
   sfxVol: 0.5, sfxHeavy: 0.5,                // every celebration cue's level (celebSfx; not the crowd's, sfxRaw), and the heavy ground / boulder hits' (stomp / smash / boom) on top
@@ -6672,7 +6667,8 @@ const celebRowMarks = gap => (h, m) => [h, ...m].map((p, i) => ({ x: h.x + celeb
 // of it into the leap (dx). The crossbar is hit with a 'post:size' beat (sizes: CELEB.post). g = the longest the run-up may take.
 const CPOST = CELEB.post, POST_G = 1.8;   // (1.3 -> 1.8, room for the longer run-up)
 const celebPostY = (h, e) => Math.max(e.mid - GOAL_HALF + 0.4 * YD, Math.min(e.mid + GOAL_HALF - 0.4 * YD, h.y));
-const celebPostMark = out => (h, m, e) => [{ x: e.postX - e.away * (0.55 + out) * YD, y: celebPostY(h, e), face: e.away }];
+const POST_SHORT = 0.55;   // yd short of the post a dunker ends up: the crossbar over his hand
+const celebPostMark = out => (h, m, e) => [{ x: e.postX - e.away * (POST_SHORT + out) * YD, y: celebPostY(h, e), face: e.away }];
 const celebPostDx = (d, from = 0.04, len = 0.36) => t => d * smooth01((t - from) / len);
 const DUNK_UP = [   // every dunk's plant and leap
   [0,    'io',   { nh: [5, -6] }],
@@ -9238,7 +9234,7 @@ function celebPoseGen(G, run) {
 function rdSpikeBall(t, q, mv, c) {
   const tr = 1.1, th = 0.05, T = 0.5;
   if (t < tr) return { hand: 'n', rot: -1.2 };
-  const q0 = celebAtL(mv, tr, c), [x0, y0] = celebMap(q0, q0.nh[0], q0.nh[1]), xg = x0 + 5;
+  const [x0, y0] = celebHandAt(mv, tr, c), xg = x0 + 5;
   if (t < tr + th) { const u = (t - tr) / th; return { x: x0 + (xg - x0) * u, y: 2 * u, h: Math.max(0, 14 - y0 - CELEB_BALL_R / FIGURE.grow) * (1 - u), rot: -1.2 + 2 * u }; }
   const u = Math.min(1, (t - tr - th) / T);
   return { x: xg + 24 * u, y: 2 - 7 * u, h: 104 * u * (1 - u), rot: 0.8 + 9 * u * T };
@@ -10216,6 +10212,65 @@ Object.assign(CELEB_MOVES, {
 Object.assign(CELEB_EVENTS.td.moves, { dreamNap: 0.15, reportCard: 0.15, paperCrown: 0.15, ringCheck: 0.15, rewriteIt: 0.15, snowAngel: 0.15 });   // (low weight: a treat, not a habit)
 // CAREER celebrations and iconic animations (17's UPGRADE screen sells / rewards them): in no event pool, so they play only for a CAREER player who has one equipped (pcrCelebPool)
 const PC_BALL_N = { hand: 'n', rot: 0 };   // (a ball held up in the near hand)
+// ALL YOU (ICONIC, the carAllYou sticker): he struts, turns to his team and presents them; every man points straight back at him; he shrugs, taps his chest, and
+// the two nearest lift him by the legs while the rest jump round him, helmets up. Roles by cast index: him, the two lifters, everyone else.
+const ALLYOU = { point: { nh: [15, -10, 3, 'flat'], fh: [14.5, -10, 3, 'flat'] }, wide: { nh: [11, -11, 9, 'open'], fh: [-10, -11, 11, 'open'] }, lift: 1.5, ring: 2.6, gap: 0.9, side: 0.7,   // (lift = yd a lifter waits off him / ring, gap = yd to the first pointer and between them / side = yd off his line)
+  up: [4.0, 4.8] };   // (the jumpers' helmets are off and raised between these seconds)
+function allYouMarks(h, m) {
+  const at = (dx, dy, face) => ({ x: h.x + dx * YD, y: Math.max(Y_MIN + YD, Math.min(Y_MAX - YD, h.y + dy * YD)), face });
+  return [{ x: h.x, y: h.y, face: -h.face }, ...m.map((p, i) => {
+    const s = i % 2 ? 1 : -1; if (i < 2) return at(s * ALLYOU.lift, 0.1 * s, -s);
+    const k = i - 2; return at(s * (ALLYOU.ring + ALLYOU.gap * Math.floor(k / 2)), (k % 4 < 2 ? -1 : 1) * ALLYOU.side, -s);
+  })];
+}
+const allYouLifter = () => ({ fx: celebBobFx, keys: [
+  [1.40, 'lin', {}],
+  celebKey(1.55, 'snap', ALLYOU.point, { R: -0.03 }),                                   // both arms locked straight at him, frozen
+  [3.45, 'lin', {}],
+  [3.80, 'out', { ox: 22, sink: 4.5, ...CLG.crouch, nh: [6, -2], fh: [4, -1] }],         // in at his legs
+  [4.10, 'io',  { sink: 0, ...CLG.stand, nh: [6, -14], ns: 4, fh: [5, -14], fs: -4, u: 1 }],
+  [4.60, 'lin', {}],
+  [4.95, 'in',  { sink: 3, ...CLG.bend, nh: [6, -2], fh: [4, -1], u: 0 }],
+  celebKey(5.30, 'io', 'rest', { sink: 0, ox: 22, legs: 'stand' }),
+  celebKey(5.75, 'io', 'rest', { ox: 12 }),                                              // the huddle breaks
+] });
+Object.assign(CELEB_MOVES, {
+  pcAllYou: { tag: 'N', secs: 5.8, cast: [3, 10], reach: 22, needs: null, pk: 4.35, out: 0.15, full: true, sync: true, ach: 'carAllYou', views: 'side', best: 'side', marks: allYouMarks,
+    means: 'all you: he presents his team, they point right back at him, and up he goes on their shoulders', peak: ALLYOU.wide, roles: [
+    { fx: celebBobFx, keys: [
+      [0.22, 'io',  { ox: 2, R: -0.07, hd: -0.1, ...CLG.stag }],                          // the strut
+      [0.45, 'io',  { ox: 4, ...CLG.stand }],
+      [0.68, 'io',  { ox: 6, l0: CLG.stag.l1, l1: CLG.stag.l0 }],
+      [0.90, 'io',  { ox: 7, ...CLG.stand }],
+      celebKey(1.25, 'back', ALLYOU.wide, { R: -0.1, hd: -0.15 }, 'whoosh:0.4'),          // arms wide, palms up: all them
+      [2.45, 'lin', {}],
+      celebKey(2.68, 'io',  { nh: [8, -8, 8, 'open'], fh: [-6, -8, 9, 'open'] }, { R: 0, hd: 0.2, al: 1.03 }),   // a shrug
+      [2.88, 'lin', {}],
+      celebKey(3.05, 'snap', { nh: 'chest', fh: 'side' }, { al: 1, hd: 0 }, 'slap:0.35'),
+      celebKey(3.20, 'io',  { nh: [8, -8, 4, 'fist'] }),
+      celebKey(3.35, 'snap', { nh: 'chest' }, null, 'slap:0.35'),
+      [3.75, 'out', { k: 0.95, sink: 3, ...CLG.bend, nh: [6, -2], fh: [4, -1] }],
+      [4.10, 'io',  { sink: 0, lift: 15, k: 1.03, l0: [-3, -1.2, 1.3], l1: [3, -1.3, 1.3], nh: [5, -24.5], ns: 5.5, fh: [1.3, -24.5], fs: -5.5, hd: -0.2, v: 1 }],   // up on their shoulders
+      [4.60, 'lin', {}],
+      [4.95, 'in',  { lift: 0, k: 0.95, sink: 3, ...CLG.bend, nh: [7, -8], fh: [5, -6], v: 0, hd: 0 }],
+      celebKey(5.30, 'io', 'rest', { sink: 0, k: 1, legs: 'stand' }),
+    ] },
+    allYouLifter(), allYouLifter(),
+    { fx: (q, t) => { q.bare = t > ALLYOU.up[0] && t < ALLYOU.up[1]; }, props: (q, t, T) => celebHelmetProp(q, t - ALLYOU.up[0] + 0.24, T), keys: [
+      [1.40, 'lin', {}],
+      celebKey(1.55, 'snap', ALLYOU.point, { R: -0.03 }),
+      [3.70, 'lin', {}],
+      celebKey(3.95, 'io', { nh: [3, -21, 7.5, 'grip'], fh: [3, -21, 7.5, 'grip'] }, { R: 0 }),   // hands to his helmet
+      celebKey(4.15, 'out', { nh: [1.5, -24.5, 6, 'grip'], fh: [3, -22, 8, 'fist'] }, { lift: 6 }),
+      celebKey(4.32, 'in',  { nh: [1.5, -24, 6, 'grip'] }, { lift: 0, sink: 2, legs: 'bend' }),
+      celebKey(4.50, 'out', { nh: [1.5, -24.5, 6, 'grip'] }, { lift: 6, sink: 0, legs: 'stand' }),
+      celebKey(4.68, 'in',  { nh: [1.5, -24, 6, 'grip'] }, { lift: 0 }),
+      celebKey(4.90, 'io', { nh: [3, -21, 7.5, 'grip'], fh: [3, -21, 7.5, 'grip'] }),     // back on
+      celebKey(5.30, 'io', 'rest'),
+      celebKey(5.75, 'io', 'rest', { ox: -5 }),
+    ] },
+  ] },
+});
 Object.assign(CELEB_MOVES, {
   pcCapTip: { tag: 'N', secs: 2.0, cast: 1, needs: null, pk: 1.35, ach: 'carTopTen', views: 'side', best: 'side',   // pulls a draft cap low over the helmet, then tips its brim to the crowd with two fingers
     means: 'tips his cap to the crowd: a gentleman\'s thank-you', peak: { nh: [8, -25, 4, 'two'] }, keys: [
@@ -11285,6 +11340,9 @@ function celebLimbArms(T, skin, q, layer) {
     const o = i * 16; if (J[o + 9] !== layer) continue;
     const s = i ? 'nh' : 'fh', fk = !i ? Math.round(Math.max(0, Math.min(1, (tv - 0.5) * 2)) * 10) / 10 : 0;
     const T2 = fk ? celebFarKit(T, SD.farShade * fk) : T, sk = fk ? celebShade(skin, SD.farShade * fk) : skin, gl = GLOVE * (1 + (SD.farGlove - 1) * fk);
+    if (q.tk === s && held === s[0]) {   // (carried, the move not using it: the play's tuck, ball first and the glove over it)
+      const o2 = tuck3(i ? 1 : -1, false, PA.bob); heldBall3('tuck', o2.x, o2.y, plBehind(TK3_P[2], o2.f), null, o2.k); dpCarryArm(T2, sk, PA.bob, PA.tv, !!i); continue;
+    }
     {
       const tr = q.trail && q.trail[s];
       if (tr) for (let k = tr.length - 1; k >= 0; k--) {   // (the smear copies: the same solve at the earlier hand)
@@ -11293,8 +11351,8 @@ function celebLimbArms(T, skin, q, layer) {
         ctx.save(); ctx.globalAlpha *= CELEB.smearA / (k + 1); plSeg(T2, sk, CELEB_J0[o], CELEB_J0[o + 1], CELEB_J0[o + 2], CELEB_J0[o + 3], CELEB_J0[o + 4], CELEB_J0[o + 5], gl, !i); ctx.restore();
         q.fh = fh; q.nh = nh; q.fhK = fK; q.nhK = nK; q.al = al; q.J = Jq;
       }
+      if (held === s[0]) heldBall3('inHands', q[s][0], q[s][1], false, q.ball.rot || 0, heldBallK(tv, q[s][0], q[s][1]), q.k || 1, 1 / ((q.T || FIGURE.tall) * (q.k || 1)));   // (ball first, the arm and glove over it, as in the tuck)
       plSeg(T2, sk, J[o], J[o + 1], J[o + 2], J[o + 3], J[o + 4], J[o + 5], gl, !i);
-      if (held === s[0]) heldBall3('inHands', q[s][0], q[s][1], false, q.ball.rot || 0, heldBallK(tv, q[s][0], q[s][1]), q.k || 1, 1 / ((q.T || FIGURE.tall) * (q.k || 1)));
       celebHandDraw(T2, J, o, celebShapeOf(q, i));
     }
   }
@@ -11457,12 +11515,15 @@ function celebTuckOut(p, q, c, ac) {
   const b = q && q.ball, s = b && (b.hand === 'n' ? 'nh' : b.hand === 'f' ? 'fh' : null);
   if (p.ctC !== c) { p.ctC = c; p.ctA = ac; p.ctOn = (p.h3H === 'tuck' || p.h3H === 'guard') && lookNow() - p.h3T < 250; p.ctX = p.h3X; p.ctY = p.h3Y; }
   const h = s && q[s];
+  q.tk = null;
   if (!h || typeof h[0] !== 'number') return;
-  const e = p.ctOn ? smooth01((ac - p.ctA) / CELEB.fromTuck) : 1, w = celebIdleK(h);
+  const e = p.ctOn ? smooth01((ac - p.ctA) / CELEB.fromTuck) : 1, w = b.carry ? 1 : celebIdleK(h);
+  if (w >= CELEB.idle.tk) q.tk = s;   // (only carrying: the play's tuck paints the arm and the ball, celebLimbArms)
   if (e >= 1 && w <= 0) return;
-  const tx = p.ctOn ? p.ctX : CELEB.idle.tuck[0], ty = p.ctOn ? p.ctY : CELEB.idle.tuck[1], o = CEL_TK[s === 'nh' ? 0 : 1]; o.length = h.length;
-  const x = h[0] + (tx - h[0]) * w, y = h[1] + (ty - h[1]) * w;
-  o[0] = tx + (x - tx) * e; o[1] = ty + (y - ty) * e; for (let i = 2; i < h.length; i++) o[i] = h[i];
+  PA.tv = q.tv || 0; PA.tsw = 0; PA.bob = 0;
+  const T = tuck3(s === 'nh' ? 1 : -1, false, 0), o = CEL_TK[s === 'nh' ? 0 : 1]; o.length = h.length;
+  const x = h[0] + (T.x - h[0]) * w, y = h[1] + (T.y - h[1]) * w, fx = p.ctOn ? p.ctX : x, fy = p.ctOn ? p.ctY : y;
+  o[0] = fx + (x - fx) * e; o[1] = fy + (y - fy) * e; for (let i = 2; i < h.length; i++) o[i] = h[i];
   q[s] = o;
 }
 // how much a ball hand is only carrying (0..1): hanging low by his side, the key is not using the ball, so it goes in the tuck (eased by the hand's own
@@ -11509,12 +11570,12 @@ function celebArms(T, skin, q, part) {
   const fk = far ? (q.cel && q.cel.sv ? 1 : Math.round(Math.max(0, Math.min(1, (q.tv - 0.5) * 2)) * 10) / 10) : 0;   // (a front one turning: the shade comes in from the swap, so the far arm never changes colour in one frame; 10 steps: cached)
   const T2 = far ? celebFarKit(T, SD.farShade * fk) : T, sk = far ? celebShade(skin, SD.farShade * fk) : skin;
   const arm = (s, h) => plKeyR(T2, sk, s === 'nh' ? 1 : 0, h[0], h[1]);   // (the look's key = the side view's picture of the hand, written for the old arm lengths: the one arm model)
-  const tvB = q.tv || 0, inHand = () => { const x = PA_H.x, y = PA_H.y; heldBall3('inHands', x, y, false, q.ball.rot || 0, heldBallK(tvB, x, y), q.k || 1, 1 / ((q.T || FIGURE.tall) * (q.k || 1))); };   // (heldBallK = out of the tuck the ball is its full size, and it is drawn round like the helmet (FIGURE.tall + the squash undone): letting go never pops it)
+  const tvB = q.tv || 0, inHand = (s, h) => { const P = plKeyAt(s === 'nh' ? 1 : 0, h[0], h[1]), x = P.x, y = P.y; heldBall3('inHands', x, y, false, q.ball.rot || 0, heldBallK(tvB, x, y), q.k || 1, 1 / ((q.T || FIGURE.tall) * (q.k || 1))); };   // (heldBallK = out of the tuck the ball is its full size, and it is drawn round like the helmet (FIGURE.tall + the squash undone): letting go never pops it)
   for (const s of far ? CELEB_ARM_FAR : part === 'near' ? CELEB_ARM_NEAR : CELEB_ARM_BOTH) {
     const tr = q.trail && q.trail[s];
-    if (tr) for (let i = tr.length - 1; i >= 0; i--) { ctx.save(); ctx.globalAlpha *= CELEB.smearA / (i + 1); arm(s, tr[i][0]); if (held === s[0]) inHand(); ctx.restore(); }
+    if (tr) for (let i = tr.length - 1; i >= 0; i--) { ctx.save(); ctx.globalAlpha *= CELEB.smearA / (i + 1); if (held === s[0]) inHand(s, tr[i][0]); arm(s, tr[i][0]); ctx.restore(); }
+    if (held === s[0]) inHand(s, q[s]);   // (at the glove's spot, drawn first: the arm and glove over it, as in the tuck)
     arm(s, q[s]);
-    if (held === s[0]) inHand();   // (in the glove as drawn)
   }
   if (far) { celebDigits(T2, q, 'fh'); return; }
   celebDigits(T, q, part === 'near' ? 'nh' : undefined);
@@ -12349,7 +12410,7 @@ function celebBallAt(mv, t, q, c) {
   const pb = c && c.pr && CELEB_PRE[c.pr] && CELEB_PRE[c.pr].ball;
   if (pb) return pb(9, null, c);   // (flicked away in the lead-in: it lies where that left it)
   const tl = t - ((c && c.g) || 0);
-  if (tl < 0) return { hand: 'n', rot: -1.2 };   // (still jogging to his mark: carried)
+  if (tl < 0) return { hand: 'n', rot: -1.2, carry: true };   // (still jogging to his mark: carried)
   const b = (celebRole(mv, c).ball || celebDropBall)(tl, q || celebAt(mv, t, c), mv, c);
   if (b && b.hand === 'n' && !(c && c.po && CELEB_POST[c.po] && CELEB_POST[c.po].ball)) {   // still held near the end: let it go so it lies on the turf when the move (or a skip) ends (an exit clip with a ball lets it go itself)
     const tr = Math.max(0, mv.secs - ((c && c.g) || 0) - CELEB.dropTail);
@@ -12366,7 +12427,7 @@ function celebDropBall(t) {
 function celebSpikeBall(t, q, mv, c) {
   const tr = 0.57, th = 0.05, T = 0.5;
   if (t < tr) return { hand: 'n', rot: -1.2 };
-  const q0 = celebAtL(mv, tr, c), [x0, y0] = celebMap(q0, q0.nh[0], q0.nh[1]), xg = x0 + 5;
+  const [x0, y0] = celebHandAt(mv, tr, c), xg = x0 + 5;
   if (t < tr + th) { const u = (t - tr) / th; return { x: x0 + (xg - x0) * u, y: 2 * u, h: Math.max(0, 14 - y0 - CELEB_BALL_R / FIGURE.grow) * (1 - u), rot: -1.2 + 2 * u }; }
   const u = Math.min(1, (t - tr - th) / T);
   return { x: xg + 24 * u, y: 2 - 7 * u, h: 104 * u * (1 - u), rot: 0.8 + 9 * u * T };
@@ -12375,14 +12436,14 @@ function celebSpikeBall(t, q, mv, c) {
 function celebSpinBall(t, q, mv, c) {
   const ts = 0.34, tf = 0.5, te = mv.secs - 0.2, D = te - tf;
   if (t < ts) return { hand: 'n', rot: -Math.PI / 2 };
-  const q0 = celebAtL(mv, ts, c), x0 = celebMap(q0, q0.nh[0], q0.nh[1])[0], sp = Math.max(0, Math.min(D, t - tf));
+  const x0 = celebHandAt(mv, ts, c)[0], sp = Math.max(0, Math.min(D, t - tf));
   return { x: x0 + 1, y: 1, h: 0, rot: 0, top: 44 * sp * (1 - sp / (2 * D)), wob: 0.13 * Math.sin(sp * 9) * Math.min(1, sp * 2), fall: smooth01((t - te) / (mv.secs - te - 0.02)) };
 }
 // the one-handed top: under his palm on the turf, wound back a touch, ripped; it barely slows, walks in a small circle and is still going when he is done
 function celebTopBall(t, q, mv, c) {
   const ts = 0.4, tf = 0.66, te = mv.secs - 0.12, D = te - tf;
   if (t < ts) return { hand: 'n', rot: -Math.PI / 2 };
-  const q0 = celebAtL(mv, ts, c), x0 = celebMap(q0, q0.nh[0], q0.nh[1])[0], sp = Math.max(0, Math.min(D, t - tf)), w = Math.max(0, Math.min(1, (t - ts) / (tf - ts)));
+  const x0 = celebHandAt(mv, ts, c)[0], sp = Math.max(0, Math.min(D, t - tf)), w = Math.max(0, Math.min(1, (t - ts) / (tf - ts)));
   const dr = Math.min(1, sp / 0.5) * 1.4;
   return { x: x0 + 1 + dr * Math.cos(sp * 2.1) - dr, y: 1 + dr * 0.6 * Math.sin(sp * 2.1), h: 0, rot: 0, top: t < tf ? -1.4 * w * w : 52 * sp * (1 - sp / (3.2 * D)) - 1.4,
            wob: (0.05 + 0.1 * sp / D) * Math.sin(sp * 8) * Math.min(1, sp * 2), fall: 0.25 * smooth01((t - te) / (mv.secs - te)) };
@@ -12391,7 +12452,7 @@ function celebTopBall(t, q, mv, c) {
 function celebHangBall(t, q, mv, c) {
   const H_ = CELEB.hang, tr = 0.3;
   if (t < tr) return { hand: 'n', rot: -1.2 };
-  const q0 = celebAtL(mv, tr, c), [x0, y0] = celebMap(q0, q0.nh[0], q0.nh[1]), h0 = Math.max(0, 14 - y0 - CELEB_BALL_R / FIGURE.grow), u = smooth01((t - tr) / H_.rise), s = t - tr;
+  const [x0, y0] = celebHandAt(mv, tr, c), h0 = Math.max(0, 14 - y0 - CELEB_BALL_R / FIGURE.grow), u = smooth01((t - tr) / H_.rise), s = t - tr;
   return { x: x0 + (H_.hx - x0) * u, y: 1, h: h0 + (H_.hh - h0) * u + H_.wob * Math.sin(s * 7) * u, rot: s * H_.spin };
 }
 // ...and through the chained move (cel.hb = [world x, y, z, its opener time at the hand-off]): spinning in place, then it drops at the end and bounces once
@@ -12404,20 +12465,26 @@ function celebHangDraw(q) {
   ctx.translate(hb[0], hb[1] - z); ctx.scale(S * BALL_DEAD_K, S * BALL_DEAD_K); ctx.rotate(rot); drawFootball(7, 4.5, 1, -0.3);
   ctx.restore();
 }
+// where his ball hand is drawn at move time tl (the arm solve the paint uses), from his feet: a ball let go starts there. An idle hand has it in the tuck
+function celebHandAt(mv, tl, c) {
+  const q = celebAtL(mv, tl, c);
+  if (celebIdleK(q.nh) >= CELEB.idle.tk) return celebMap(q, TUCK3.f, TUCK3.y);
+  celebLimbs(q, null); return celebMap(q, q.nh[0], q.nh[1]);
+}
 // let go from a hand at tr: straight down from there (fall s), one small bounce, then it lies there; dxf = how far it drifts on the way
 function celebFallBall(t, mv, c, tr, fall, dxf) {
   if (t < tr) return { hand: 'n', rot: -1.2 };
-  const q0 = celebAtL(mv, tr, c), n = q0.nh, w = celebIdleK(n), T = CELEB.idle.tuck, [x0, y0] = celebMap(q0, n[0] + (T[0] - n[0]) * w, n[1] + (T[1] - n[1]) * w), h0 = Math.max(0, 14 - y0 - CELEB_BALL_R / FIGURE.grow);   // (let go from where he held it: an idle ball was in the tuck)
+  const [x0, y0] = celebHandAt(mv, tr, c), h0 = Math.max(0, 14 - y0 - CELEB_BALL_R / FIGURE.grow), dx = dxf == null ? POST_SHORT * YD / (S * FIGURE.grow) - x0 : dxf;   // (no dxf: a dunk, down onto the crossbar's spot)
   const u = Math.min(1, (t - tr) / fall), v = Math.max(0, Math.min(1, (t - tr - fall) / 0.24));
-  return { x: x0 + dxf * u + 2 * v, y: 1 + v, h: h0 * (1 - u * u) + 12 * v * (1 - v), rot: -1.2 + 2.6 * u + v };
+  return { x: x0 + dx * u + 2 * v, y: 1 + v, h: h0 * (1 - u * u) + 12 * v * (1 - v), rot: -1.2 + 2.6 * u + v };
 }
 function celebDunkBall(t, q, mv, c) { return celebFallBall(t, mv, c, 1.03, 0.16, 1); }   // through his teammate's arms
-function celebPostBall(t, q, mv, c) { return celebFallBall(t, mv, c, 0.5, 0.3, 4); }     // over the crossbar
+function celebPostBall(t, q, mv, c) { return celebFallBall(t, mv, c, 0.5, 0.3, null); }     // over the crossbar
 // rolled underhand along the turf into the pins (they are 3.2 yd off: it gets there 1.36 s in), and on through them
 function celebBowlBall(t, q, mv, c) {
   const tr = 0.97, t1 = 1.36;
   if (t < tr) return { hand: 'n', rot: -1.2 };
-  const q0 = celebAtL(mv, tr, c), x0 = celebMap(q0, q0.nh[0], q0.nh[1])[0], xe = 3.2 * YD / (S * FIGURE.grow), w = Math.max(0, Math.min(1, (t - t1) / 0.4));
+  const x0 = celebHandAt(mv, tr, c)[0], xe = 3.2 * YD / (S * FIGURE.grow), w = Math.max(0, Math.min(1, (t - t1) / 0.4));
   const x = t < t1 ? x0 + (xe - x0) * (t - tr) / (t1 - tr) : xe + 17 * (1 - (1 - w) * (1 - w));
   return { x, y: 1, h: 0, rot: (x - x0) / 4 };
 }
@@ -12508,7 +12575,7 @@ function celebWayBall(t, mv, c, W) {
   const U = YD / (S * FIGURE.grow), R = celebRole(mv, c), trav = tt => (R.dx ? R.dx(tt, c) : 0) * U, first = W.find(w => w[1] === 'h'), t0 = trav(first ? first[0] : 0);
   const at = w => {
     if (Array.isArray(w[1])) return [w[1][0] * U, w[1][1] * U, w[1][2]];
-    const q0 = celebAtL(mv, w[0], c), m = celebMap(q0, q0.nh[0], q0.nh[1]);
+    const m = celebHandAt(mv, w[0], c);
     return [m[0] + trav(w[0]) - t0, 0, Math.max(0, 14 - m[1] - CELEB_BALL_R / FIGURE.grow)];
   };
   let i = 0;
@@ -12603,7 +12670,7 @@ const HC = { p: null, k: 0, t: -1, x: 0, y: 0 };   // (t = the paint it was deci
 let DP_N = 0;   // (paint counter: drawPlayer numbers each paint of a man, p.dpN)
 function handBranch(p, key) {
   const now = lookNow(); if (HC.p === p && HC.t === p.dpN) return;   // (once a paint: the arm chain can run twice in one paint, near / far)
-  HC.t = p.dpN; HC.p = p; HC.k = 0; if (LOOK_R) return;   // (a replay: the carry as taped, never latched again)
+  HC.t = p.dpN; HC.p = p; HC.k = 0; if (lookR(p)) return;   // (a replay: the carry as taped, never latched again)
   const was = p.afHb, ok = was != null && was !== key && p.afHn === RESET_N && p.afDAt != null && now - p.afDAt >= 0 && now - p.afDAt < 250 && p.afD0x != null && p.afD1x != null;
   p.afHb = key; p.afHn = RESET_N;
   if (ok && ANIM_FIX.handCarry > 0) { p.afHc = now; p.afC0x = p.afD0x; p.afC0y = p.afD0y; p.afC1x = p.afD1x; p.afC1y = p.afD1y; }
@@ -12617,8 +12684,8 @@ function handCarry(p, k, hx, hy) {   // (true = HC.x / y holds the eased glove s
 }
 function afHandStart(p, a) {   // (latched once on the action: where its two hands start; kept on him too (afAh, on the tape): a replay latches the taped start, never the hands its own paints drew)
   if (a.ah0x != null) return;
-  const h = p.afAh, ok = LOOK_R ? !!h : p.afHAt != null && p.afH0x != null && p.afH1x != null && Math.abs(lookNow() - p.afHAt) < 250;
-  if (LOOK_R) { a.ahT = ok ? h[0] : a.t || 0; a.ah0x = ok ? h[1] : 9; a.ah0y = ok ? h[2] : -14; a.ah1x = ok ? h[3] : 11; a.ah1y = ok ? h[4] : -6; return; }
+  const h = p.afAh, ok = lookR(p) ? !!h : p.afHAt != null && p.afH0x != null && p.afH1x != null && Math.abs(lookNow() - p.afHAt) < 250;
+  if (lookR(p)) { a.ahT = ok ? h[0] : a.t || 0; a.ah0x = ok ? h[1] : 9; a.ah0y = ok ? h[2] : -14; a.ah1x = ok ? h[3] : 11; a.ah1y = ok ? h[4] : -6; return; }
   a.ahT = a.t || 0; a.ah0x = ok ? p.afH0x : 9; a.ah0y = ok ? p.afH0y : -14; a.ah1x = ok ? p.afH1x : 11; a.ah1y = ok ? p.afH1y : -6;
   const k = p.afAh || (p.afAh = [0, 0, 0, 0, 0]); k[0] = a.ahT; k[1] = a.ah0x; k[2] = a.ah0y; k[3] = a.ah1x; k[4] = a.ah1y;
 }
@@ -12638,7 +12705,7 @@ const plUa = () => ANAT.seg.ua * PA.B * PLAY_ARM.k, plFa = () => ANAT.seg.fa * P
 const PL_ARM = { build: 0.35, tight: 0.5, front: 1.5, mid: 1.5, strip: 4 };   // build = share of his build (figBuild) on the arm and glove; tight = how far a brace (AF_LIMB.tight 1) pulls the hand in; front = from behind, a hand this far ahead of his middle is in front of his chest; mid = how far past his middle plane a point of the arm counts as behind him; strip = half width of a front length's repaint
 const PA = { tv: 1, bob: 0, tsw: 0, B: 1, clip: false, sw: 5, ep: 1, bw: 1, noCap: false, reach: false, lint: null };   // (sw / ep / bw = his shoulder joint, epaulets and build (padFit); noCap = this arm's shoulder stays behind what it holds; lint = the bench's T-POSE-RULES array: each authored arm's clamp bits, glove, segment shares)
 const PA_T = [0, 0, 0], PA_S = [0, 0, 0], PA_H = { x: 0, y: 0 }, PA_J = new Float64Array(9);
-function plView(tv, bob, bw, p) { PA.tv = tv; PA.bob = bob; PA.B = 1 + (bw - 1) * PL_ARM.build; const F = padFit(p); PA.sw = padSw(F, tv); PA.ep = F.ep; PA.bw = F.bw; }   // (drawPlayer0: this paint's view, bob and build)
+function plView(tv, bob, bw, p) { PA.tv = tv; PA.bob = bob; PA.B = 1 + (bw - 1) * PL_ARM.build; const F = padFit(p); PA.sw = padSw(F, Math.abs(tv)); PA.ep = F.ep; PA.bw = F.bw; }   // (drawPlayer0: this paint's view, bob and build)
 function plShoulder(sd, hy) {   // that shoulder in his body frame for a hand at height hy (a hand raised over it lifts it: the shoulder blade turns up)
   const SH = ANAT.shoulder, el = smooth01((SH.y + PA.bob - hy) / SH.liftY);
   PA_S[0] = SH.f; PA_S[1] = SH.y + PA.bob - SH.lift * el; PA_S[2] = (sd ? 1 : -1) * (PA.sw + SH.liftS * el);
@@ -12705,7 +12772,6 @@ const PL_NEAR = { set: false, f: 0, y: 0, s: 0 };
 function plNearAgain(t, skin) { if (!PL_NEAR.set) return; PA_T[0] = PL_NEAR.f; PA_T[1] = PL_NEAR.y; PA_T[2] = PL_NEAR.s; plDraw(t, skin, 1, true); }
 // the solve and the paint (at = a spot on something in the world: kept in his reach, the carried / lagged eases skipped). Returns the clamp bits (celebArmSolve)
 function plDraw(t, skin, sd, at) {
-  if (sd === 1 && AIR_BALL.ready && !AIR_BALL.done) airBallPaint();
   const B = PA.B, a = plUa(), b = plFa(), sg = sd ? 1 : -1, V = ANAT.view, tv = PA.tv, on = AF_LIMB.on;
   plShoulder(sd, PA_T[1]);
   const S = PA_S; let eased = false;
@@ -12731,6 +12797,7 @@ function plDraw(t, skin, sd, at) {
   celebProj(S[0], S[1], S[2], tv, V.skewArm, V.elev, J, 0); celebProj(CJ_E[0], CJ_E[1], CJ_E[2], tv, V.skewArm, V.elev, J, 3); celebProj(CJ_H[0], CJ_H[1], CJ_H[2], tv, V.skewArm, V.elev, J, 6);
   J[0] *= sq; J[3] *= sq; J[6] *= sq;
   const P = AF_HAND.p;
+  if (AIR_BALL.ready && !AIR_BALL.done && J[8] >= AIR_BALL.z - CATCH_HANDS.grip[1]) airBallPaint();   // (before the first glove nearer the camera than the flying ball)
   if (on && P) { if (k >= 0) handDrawn(P, k, J[6], J[7]); afHandNote(P, sd, J[6], J[7]); }
   PA_H.x = J[6]; PA_H.y = J[7];
   const th = tv * Math.PI / 2, TD = CELEB_LIMB.torso, tz = TD.f * Math.abs(Math.cos(th)) + TD.s * Math.abs(Math.sin(th));
@@ -12908,8 +12975,8 @@ function padFit(p) {   // no pads in clothes: the head coach, a Career player at
 }
 const padSw = (F, tv) => F.worn ? F.sw * (1 - PADS.sideIn * tv) : F.sw;   // (the joint's width in this view: side-on it sits nearer his middle, under the arch)
 const padMix = (a, b) => a > b ? a + 0.45 * b * b / a : b > 0 ? b + 0.45 * a * a / b : 0;   // (a rounded box seen at a turn: between its width and its depth)
-function padShape(tv, bob, tw) {
-  const F = PADF, S = F.st, L = PADS.levels, th = tv * Math.PI / 2, g0 = Math.max(0, Math.sin(th)), g1 = Math.abs(PADS.skew * tv - Math.cos(th));
+function padShape(tvS, bob, tw) {   // (tvS < 0: a catch twist past front / back, the outline mirrored)
+  const tv = Math.abs(tvS), F = PADF, S = F.st, L = PADS.levels, th = tv * Math.PI / 2, g0 = Math.max(0, Math.sin(th)), g1 = Math.abs(PADS.skew * tv - Math.cos(th));
   PADQ.g0 = g0; PADQ.g1 = PADS.skew * tv - (CP_BK ? -Math.cos(th) : Math.cos(th));
   const top = (F.worn ? S.top - F.seed.top : -12.8) + bob; PADQ.top = top;
   for (let i = 0; i < 5; i++) {
@@ -12922,7 +12989,8 @@ function padShape(tv, bob, tw) {
   PAD_Y[5] = -4.6 + bob; PAD_Y[6] = -1.5 + bob; PAD_Y[7] = 3 + bob;
   PAD_X[5] = tw + (PAD_X[4] - tw) * 0.34; PAD_X[13] = -tw + (PAD_X[12] + tw) * 0.34;
   PAD_X[6] = PAD_X[7] = tw; PAD_X[14] = PAD_X[15] = -tw;
-  PADQ.n = 0.6 * g0; PADQ.nw = 3.9 - 1.1 * g0; PADQ.dip = (F.worn ? 2 : 1) * (CP_BK ? 0.45 : 1) * (1 - 0.7 * g0);   // (the neck opening: a U, shallow from behind and side-on)
+  if (tvS < 0) for (let i = 0; i < 8; i++) { const r = PAD_X[i]; PAD_X[i] = -PAD_X[i + 8]; PAD_X[i + 8] = -r; }
+  PADQ.n = (tvS < 0 ? -0.6 : 0.6) * g0; PADQ.nw = 3.9 - 1.1 * g0; PADQ.dip = (F.worn ? 2 : 1) * (CP_BK ? 0.45 : 1) * (1 - 0.7 * g0);   // (the neck opening: a U, shallow from behind and side-on)
 }
 function padPath(n) {   // levels 0 .. n - 1 as one closed subpath: the flat shelf, rounded corners, the epaulet edge, the jersey dropping to the waist
   const X = PAD_X, Y = PAD_Y, top = PADQ.top, nc = PADQ.n, nw = PADQ.nw;
@@ -12948,7 +13016,7 @@ function padDraw(t, p, tv, bob) {
   const lv = DP.lv, worn = PADF.worn, X = PAD_X, Y = PAD_Y;
   ctx.fillStyle = t.jersey; ctx.beginPath(); padPath(6); ctx.fill();
   if (lv) { ctx.strokeStyle = DOODLE_PL.ink; ctx.lineWidth = DOODLE_PL.w * 1.4; ctx.stroke(); }
-  const back = CP_BK && tv < 0.5, name = back && worn && p.name;
+  const back = CP_BK && tv < 0.5, name = back && worn && p.name && DP.lv >= 2;
   if (name) {   // the name plate across the top of the back plate
     const h = PADF.pw * 0.6, y = PADQ.top + 2.3;
     ctx.fillStyle = 'rgba(0,0,0,0.16)'; ctx.fillRect(-h, y, h * 2, 2.3);
@@ -13653,10 +13721,12 @@ function headYaw(p, watch) {
   if (p === qb && !watch && qbStiffing()) at = null;   // (the pocket stiff arm: eyes stay downfield)
   let want = 0;
   if (at) {
-    const dx = (at.x - p.x) * (Math.sign(p.faceShow || 0) || p.face || 1);   // (from the way he is drawn facing)
-    let dy = at.y - p.y;
-    // (a pass coming down behind him, near level: over the shoulder the throw comes from, never flipping side to side)
-    if (at === ball && ball.inAir && dx < 0 && Math.abs(dy) < NECK.side * YD && ball.fy != null) dy = (ball.fy >= p.y ? 1 : -1) * Math.max(Math.abs(dy), -dx * 0.2);
+    const g = Math.sign(p.faceShow || 0) || p.face || 1;   // (from the way he is drawn facing)
+    let dx = (at.x - p.x) * g, dy = at.y - p.y;
+    if (at === ball && ball.inAir) {   // (a pass coming down dead behind him: over the shoulder the throw comes from, never flipping side to side: catchBody's side)
+      const B = catchBody(p, ball.x, ball.y, 1), y = p.bodyYaw != null ? p.bodyYaw : g > 0 ? 0 : Math.PI, c = Math.cos(y), n = Math.sin(y), l = B.s * (p.face || 1);
+      dx = (B.f * c - l * n) * g; dy = B.f * n + l * c;
+    }
     if (Math.hypot(dx, dy) > 0.5 * YD) want = Math.atan2(dy, dx);   // (0 = ahead, + = toward the camera; past the neck's reach is cut off where the head is drawn)
   }
   p.yaw = wrapAngle((p.yaw || 0) + wrapAngle(want - (p.yaw || 0)) * (1 - Math.exp(-NECK.rate * dt)));   // (the short way round when the target swings behind him)
@@ -14668,7 +14738,7 @@ const tuckK = tv => 1 + (TUCK_BALL.side.scale - 1) * tv;
 function heldBallK(tv, hx, hy) {
   const k0 = tuckK(tv), O = TUCK_BALL.out; if (!O || k0 >= 1) return k0;
   const k = k0 + (1 - k0) * smooth01((Math.hypot(hx - O.x, hy - O.y) - O.in) / (O.full - O.in)), p = HB_P; if (!p) return k;
-  if (LOOK_R && p.hbK != null) return p.hbK;
+  if (lookR(p) && p.hbK != null) return p.hbK;
   const now = lookNow(), dt = (now - (p.hbT || 0)) / 1000;   // (eased on the look clock, at most O.rate a second; a cut / a long gap / his first paint = straight to it)
   p.hbK = !(dt >= 0 && dt < 0.25) || p.hbK == null ? k : p.hbK + Math.max(-O.rate * dt, Math.min(O.rate * dt, k - p.hbK)); p.hbT = now; return p.hbK;
 }
@@ -14717,7 +14787,7 @@ function stanceOf(p) {   // 'two' | 'three' | 'four' | 'wr' | 'cb' | 's' | 'lb' 
 const JUMP_HANDS = { samples: 24, lead: 0.6, up: { high: 34, chest: 25, waist: 16, low: 9 } };   // path samples; most seconds of his own run counted ahead; hand height (sprite units above his feet) the ball is matched to, by his catch band (catchBand): a low ball is met with the hands down, never with them overhead
 function jumpAim(p) {   // -> where the pass meets him, as a world offset from his body {x: along the field, y: up the screen incl. height}, or null
   if (state !== 'flight' || !ball.inAir || !(ball.T > 0) || ball.p == null) return null;
-  const U = JUMP_HANDS.up, bk = S * figK(p), handZ = p.z + (U[p.catchBand] || U.high) * bk * figT(p) - FOOT;
+  const U = JUMP_HANDS.up, bk = S * figK(p), band = p.action === 'jump' && p.act && p.act.H != null ? catchBandOf(catchMeet(p).z - p.act.H, null) : p.catchBand, handZ = p.z + (U[band] || U.high) * bk * figT(p) - FOOT;   // (the band where it meets him against the TOP of his leap: a ball under his chest up there is met with the hands down)
   let best = null, bd = Infinity;
   for (let i = 0; i <= JUMP_HANDS.samples; i++) {
     const q = ball.p + (1 - ball.p) * i / JUMP_HANDS.samples;
@@ -14749,7 +14819,7 @@ function dpStiffArm(t, skin, p, d, sd, bob, bk, bkY) {
     if (off > 0) { const H = A.shove; f += (H[0] - f) * off; y += (H[1] + bob - y) * off; s += (sg * H[2] - s) * off; }
   }
   const now = lookNow(), dt = p.saT != null && now >= p.saT && now - p.saT < 250 ? (now - p.saT) / 1000 : -1; p.saT = now;
-  if (LOOK_R && p.saF != null) { /* (a replay: the taped aim) */ }
+  if (lookR(p) && p.saF != null) { /* (a replay: the taped aim) */ }
   else if (dt < 0 || p.saF == null) { p.saF = f; p.saY = y; p.saS = s; }
   else { const e = 1 - Math.exp(-A.rate * dt); p.saF += (f - p.saF) * e; p.saY += (y - p.saY) * e; p.saS += (s - p.saS) * e; }
   plArm(t, skin, sd, p.saF, p.saY, p.saS);
@@ -14808,19 +14878,19 @@ function heldBall3(hold, x, y, behind, axis = null, k = 1, ux = 1, uy = 1) {
   else { const a = axis || HOLD3[hold], n = hl / (Math.hypot(a[0], a[1], a[2]) || 1); celebProj(a[0] * n, a[1] * n, a[2] * n, PA.tv, V.skewArm, V.elev, P, 3); }
   if (p) {
     const now = lookNow(), live = now >= p.h3T && now - p.h3T < 250;
-    if (LOOK_R) { /* (a replay: the slide as taped, never latched again) */ }
+    if (lookR(p)) { /* (a replay: the slide as taped, never latched again) */ }
     else if (!live) p.h3At = -1e9;
     else if (p.h3H !== hold && Math.hypot(p.h3X - x, p.h3Y - y) < HOLD3.jump) { p.h3Ox = p.h3X - x; p.h3Oy = p.h3Y - y; p.h3At = now; }
     const u = (now - p.h3At) / (HOLD3.slide * 1000);
     if (u < 1) { const w = 1 - smooth01(u); x += p.h3Ox * w; y += p.h3Oy * w; }
-    if (!LOOK_R) { p.h3H = hold; p.h3T = now; p.h3X = x; p.h3Y = y; }
+    if (!lookR(p)) { p.h3H = hold; p.h3T = now; p.h3X = x; p.h3Y = y; }
   }
   P[0] = P[1] = P[2] = 0; P[6] = -P[3]; P[7] = -P[4]; P[8] = -P[5];
   ctx.save(); ballClip(behind); ctx.translate(x, y); ctx.scale(ux, uy); drawFootball3(P, hl, 7 * BALL_HELD * k, 4.5 * BALL_HELD * k); ctx.restore();
 }
 // which side of his chest the tucked ball is on, -1 (far arm) .. 1 (near arm): a change of carrying arm (ballSide) takes it across his front, hand to hand
 function tuckSide(p) {
-  if (LOOK_R && p.tsV != null) return p.tsV;
+  if (lookR(p) && p.tsV != null) return p.tsV;
   const to = p.ballSide > 0 ? 1 : -1, now = lookNow(), dt = (now - p.tsT) / 1000; p.tsT = now;
   if (p.tsF != null && p.tsF !== p.face && p.tsV != null) p.tsV = -p.tsV;   // (he turned round: the same hand, now on the other side, nothing crosses his front)
   p.tsF = p.face;
@@ -14866,7 +14936,7 @@ function dpBringIn(t, skin, p, bob, tv, ac) {
   else { carry(); ball3(); other(); }
 }
 // a bobble: both gloves under the ball wherever it is (in reach), palms up to take it back
-function dpJuggle(t, skin, bl) { HC.k = 2; plPair(t, skin, bl.x - 3.4, bl.y + 2, bl.x + 3.4, bl.y + 2, true); }
+function dpJuggle(t, skin, bl) { HC.k = 2; const fx = plShoulderAt(0).x, o = fx > plShoulderAt(1).x ? -3.4 : 3.4; plPair(t, skin, bl.x - o, bl.y + 2, bl.x + o, bl.y + 2, true); }   // (each hand on its own shoulder's drawn side of the ball: front-on the far shoulder is drawn on the other side, and fixed sides would cross the forearms)
 function bobbling(p) {   // is this man juggling the ball this paint? (read off catchFx, which replays tape)
   const F = p.catchFx; if (!F || p.hasBall || ball.inAir || ball.loose || F.style.slice(0, 3) !== 'bob') return false;
   const c = rec && rec.replaying ? rec.rt : clock;
@@ -15369,6 +15439,7 @@ const AF_LIMB = { on: false, lag: 0, wide: 0, tight: 0, sq: 1 };   // (sq: plDra
 // and each man's eased draw state starts fresh from the frame shown (lookFresh, from drawPlayer). lookNow() = that clock in ms, read by afSnapOff / afFace /
 // afBody / afReact and the plain facing ease, so a slow-motion replay eases at the play's own pace.
 let LOOK_N = 0, LOOK_T = null, LOOK_R = false, LOOK_D = 0;   // (LOOK_D = draw() count: a taped frame notes it, lookKeep)
+const lookR = p => LOOK_R && p.lkTape > 0;   // (a replay paint of a man with a taped look: his eases are skipped, the tape is drawn. One without, culled live or an old tape, eases on the tape clock like a live man)
 function lookTick() {
   LOOK_D++;
   const r = !!(rec && rec.replaying), t = r ? (rec.rt || 0) * 1000 : animNow();
@@ -15384,8 +15455,8 @@ function lookFresh(p) {   // (a cut: nothing eased carries over from another cli
 // record, and a replay's paint reads it back (lookLoad), so a tape frame looks the same played, scrubbed forward or scrubbed back. The draw state = every
 // number, flag, word or number list on him named in LOOK_FIELDS (all match LOOK_KEY); a name becomes a column the first paint it holds a value.
 // A new eased draw field goes in LOOK_FIELDS (age clocks also match LOOK_AGE).
-const LOOK_KEY = /^(af(?!LN$)|g(Br|Ga|By|Cl)$|h3|cl[HN]$|clAt$|tw[EST]$|ct(On|X|Y|K)$|faceShow$|bodyYaw$|faceAt$|rcAt$|sw(K|At)$|oh[TKD]$|stAt$|ezT$|(hk|ka|kn)E$|qbS[TAS]$|qbHT$|qbPr$|ts[VFT]$|thrD[txy]$|hb[KT]$|sa[TFYS]$)/;
-const LOOK_AGE = /At$|^(afPt|afOt|afT|afHc|h3T|twT|ohT|ezT|qbST|qbHT|tsT|thrDt|hbT|saT)$/;   // (look-clock moments, kept as ages)
+const LOOK_KEY = /^(af(?!LN$)|g(Br|Ga|By|Cl)$|h3|cl[HN]$|clAt$|tw[EST]$|ct(On|X|Y|K)$|faceShow$|bodyYaw$|faceAt$|rcAt$|sw(K|At)$|oh[TKD]$|stAt$|ezT$|(hk|ka|kn)E$|qbS[TAS]$|qbHT$|qbPr$|ts[VFT]$|thrH[fy]$|hb[KT]$|sa[TFYS]$)/;
+const LOOK_AGE = /At$|^(afPt|afOt|afT|afHc|h3T|twT|ohT|ezT|qbST|qbHT|tsT|hbT|saT)$/;   // (look-clock moments, kept as ages)
 const LOOK_FIELDS = [
   'afAct', 'afAh', 'afAt', 'afC0x', 'afC0y', 'afC1x', 'afC1y', 'afCd', 'afD0x', 'afD0y', 'afD1x', 'afD1y', 'afDAt', 'afF', 'afFA', 'afFT', 'afFa', 'afFc',
   'afFsW', 'afFvx', 'afFvy', 'afFx', 'afFy', 'afGa', 'afGd', 'afGs', 'afGw', 'afGx', 'afGy', 'afH0x', 'afH0y', 'afH1x', 'afH1y', 'afHAt', 'afHave', 'afHb',
@@ -15393,7 +15464,7 @@ const LOOK_FIELDS = [
   'afPz', 'afQx', 'afQy', 'afRs', 'afRx', 'afRy', 'afRz', 'afSg', 'afSt', 'afT', 'afT0', 'afTg', 'afTgAt', 'afTs', 'afTt', 'afTv', 'afTvT', 'afUnw', 'afVt',
   'afWk', 'afWp', 'afWr', 'afWt', 'afWu', 'afYd', 'afYf', 'afYr', 'afYw', 'bodyYaw', 'clAt', 'clH', 'clN', 'ctK', 'ctOn', 'ctX', 'ctY', 'ezT', 'faceAt',
   'faceShow', 'gBr', 'gBy', 'gCl', 'gGa', 'h3At', 'h3H', 'h3Ox', 'h3Oy', 'h3T', 'h3X', 'h3Y', 'hbK', 'hbT', 'hkE', 'kaE', 'knE', 'ohD', 'ohK', 'ohT', 'qbHT',
-  'qbPr', 'qbSA', 'qbSS', 'qbST', 'rcAt', 'saF', 'saS', 'saT', 'saY', 'stAt', 'swAt', 'swK', 'thrDt', 'thrDx', 'thrDy', 'tsF', 'tsT', 'tsV', 'twE', 'twS',
+  'qbPr', 'qbSA', 'qbSS', 'qbST', 'rcAt', 'saF', 'saS', 'saT', 'saY', 'stAt', 'swAt', 'swK', 'thrHf', 'thrHy', 'tsF', 'tsT', 'tsV', 'twE', 'twS',
   'twT'
 ].filter(k => LOOK_KEY.test(k));
 const LOOK_COLS = [], LOOK_WORDS = [], LOOK_PEND = LOOK_FIELDS.slice();   // (LOOK_PEND = names with no column yet: a value not seen yet, or an object)
@@ -15437,26 +15508,65 @@ function lookKeep(p) {
   if (!same) { a[b - 1] = L; o = b; S.n = b + L; }   // (unchanged: the frames share one record)
   r.st = S; r.o = o; r.at = animNow();
   const f = rec.frames[rec.frames.length - 1];   // (the first paint after a frame was taped painted that frame: its looks are this paint's)
-  if (f && f.looks && f.lkS === S && f.lkD === LOOK_D - 1 && r.i >= 0 && r.i < f.looks.length) f.looks[r.i] = o;
+  if (f && f.looks && f.lkS === S && f.lkD === LOOK_D - 1 && r.i >= 0 && r.i < f.looks.length) { if (!f.lkP) lookGap(rec.frames); f.looks[r.i] = o; }
+}
+// a 30 Hz screen runs 2 steps a paint, so a taped frame can go unpainted and only carry the paint before's looks. The paint after it points it on
+// at its own (looksB, with lkK = how far between the two painted frames it sits) and a replay draws the pose in between (lookLoad)
+const LOOK_GAP = 3;   // most unpainted frames in a row that are filled (more = the picture was not being drawn)
+function lookGap(fr) {   // (the first lookKeep of a paint on its frame)
+  const n = fr.length, f = fr[n - 1]; f.lkP = true;
+  let g = 0; while (g <= LOOK_GAP && g < n - 1 && !fr[n - 2 - g].lkP) g++;
+  if (g > LOOK_GAP || g === n - 1) return;
+  for (let j = 1; j <= g; j++) { const q = fr[n - 2 - g + j]; if (q.looks && q.lkS === f.lkS) { q.looksB = f.looks; q.lkK = j / (g + 1); } }
+}
+// one look value between the two records. Flags, words, ids and counters, a value only one record has and a clock that restarted in between are
+// never mixed: the nearer record's
+const LOOK_NEAR = /^(af(Act|PA|PN|Hn|Hb|Sg|N|Tg|FT|Fa|Fc|Hk|Unw|St|FsW)|h3H|tsF|qbSS)$/;
+const LOOK_RESTART = 150;   // ms: ages further apart than this are two different moments
+function lookMix(k, t, age, u, v, K) {
+  if (Object.is(u, v)) return u;
+  const near = K < 0.5 ? u : v;
+  if (u !== u || v !== v || (t !== 'number' && t !== 'list') || LOOK_NEAR.test(k) || (age && !(Math.abs(v - u) <= LOOK_RESTART))) return near;
+  if (k === 'bodyYaw') return u + wrapAngle(v - u) * K;
+  if (k === 'faceShow' && u * v <= 0) return near;   // (never drawn edge-on on the way over)
+  return u + (v - u) * K;
 }
 function lookLoad(p) {   // (a replay paint starts from the tape only: fresh, then every taped value; a man with no looks on this frame = fresh)
   p.lkL = LOOK_D;
   const S = p.lkTS, o = p.lkTape | 0;
-  if (!S || !o) { for (let ci = 0; ci < LOOK_COLS.length; ci++) p[LOOK_COLS[ci].k] = undefined; lookFresh(p); p.ctC = p.cel; return; }
+  if (!S || !o) {   // (no look: fresh on a cut only, his eases run on from there)
+    if (p.afLN !== LOOK_N) { for (let ci = 0; ci < LOOK_COLS.length; ci++) p[LOOK_COLS[ci].k] = undefined; lookFresh(p); }
+    p.ctC = p.cel; return;
+  }
   lookFresh(p);
-  const a = S.a, n = a[o - 1], now = lookNow(); let j = 0;
-  for (let ci = 0; ci < LOOK_COLS.length; ci++) {
-    const c = LOOK_COLS[ci], v = j < n ? a[o + j] : NaN;
-    if (v !== v) p[c.k] = undefined;
-    else if (c.t === 'list') p[c.k] = Array.from(a.subarray(o + j, o + j + c.n));
-    else p[c.k] = c.t === 'string' ? LOOK_WORDS[v] : c.t === 'boolean' ? v === 1 : c.age ? (v === Infinity ? 0 : now - v) : v;
-    j += c.n;
+  const a = S.a, now = lookNow(), kept = S.cols, words = S.words || LOOK_WORDS, K = p.lkK; let j = 0;
+  let u = o, o2 = p.lkTape2 === o ? 0 : p.lkTape2 | 0;   // (o2 = the next painted record, on a frame no paint showed)
+  if (o2) for (let ci = 0, at = 0, m = (kept || LOOK_COLS).length; ci < m; ci++) {   // (a move that began between the two is not mixed: the record of the move this frame is in)
+    if ((kept ? kept[ci][0] : LOOK_COLS[ci].k) !== 'afAct') { at += kept ? kept[ci][2] : LOOK_COLS[ci].n; continue; }
+    const x = at < a[u - 1] ? a[u + at] : NaN, y = at < a[o2 - 1] ? a[o2 + at] : NaN;
+    if (!Object.is(x, y)) { if ((y !== y ? null : words[y]) === (p.action || null)) u = o2; o2 = 0; }
+    break;
+  }
+  const n = a[u - 1], n2 = o2 ? a[o2 - 1] : 0;   // (a kept clip reads by its own column names, tapeLookStamp; the live tape by this session's)
+  if (kept) for (let ci = 0; ci < LOOK_COLS.length; ci++) p[LOOK_COLS[ci].k] = undefined;
+  for (let ci = 0, m = (kept || LOOK_COLS).length; ci < m; ci++) {
+    const c = kept ? null : LOOK_COLS[ci], e = kept ? kept[ci] : null, k = c ? c.k : e[0], t = c ? c.t : e[1], w = c ? c.n : e[2], age = c ? c.age : e[3];
+    let v = j < n ? a[u + j] : NaN;
+    if (!c && !LOOK_FIELDS.includes(k)) { j += w; continue; }   // (a name this build doesn't know)
+    const v2 = o2 && j < n2 ? a[o2 + j] : NaN;
+    if (o2 && t !== 'list') v = lookMix(k, t, age, v, v2, K);
+    if (v !== v) p[k] = undefined;
+    else if (t === 'list') {
+      const L = p[k] = Array.from(a.subarray(u + j, u + j + w));
+      if (o2 && j < n2 && !(k === 'afM' && (L[0] * a[o2 + j] < 0 || L[3] * a[o2 + j + 3] < 0))) for (let i = 0; i < w; i++) L[i] = lookMix(k, t, age, L[i], a[o2 + j + i], K);
+    } else p[k] = t === 'string' ? words[v] : t === 'boolean' ? v === 1 : age ? (v === Infinity ? 0 : now - v) : v;
+    j += w;
   }
   p.ctC = p.cel;
 }
 const lagTo = (cur, tgt, rate, dt) => cur + (tgt - cur) * (1 - Math.exp(-rate * dt));
 function afSnapOff(p) {
-  if (LOOK_R) {   // (a replay: the drawn offset off his real spot as taped)
+  if (lookR(p)) {   // (a replay: the drawn offset off his real spot as taped)
     const k = p.afPx != null && p.afRx != null; AFX.ox = k ? p.afPx - p.afRx : 0; AFX.oy = k ? p.afPy - p.afRy : 0; AFX.oz = k ? (p.afPz || 0) - (p.afRz || 0) : 0;
     return !!(AFX.ox || AFX.oy || AFX.oz);
   }
@@ -15501,7 +15611,7 @@ function afSnapOff(p) {
 }
 // the drawn view (p.afTv, 0 front .. 1 side .. 2 back: one number, so a turn from front to back passes through the side view) and the gait's share (p.afGw) move toward this paint's target at ANIM_FIX.pose rates on the look clock (fresh after a cut / reset)
 function dpViewEase(p, gOn, tv) {
-  if (LOOK_R) { if (p.afTv == null) p.afTv = tv; if (p.afGw == null) p.afGw = gOn ? 1 : 0; return p.afGw; }
+  if (lookR(p)) { if (p.afTv == null) p.afTv = tv; if (p.afGw == null) p.afGw = gOn ? 1 : 0; return p.afGw; }
   const now = lookNow(), P = ANIM_FIX.pose, fresh = p.afVt != null && now >= p.afVt && now - p.afVt < 250 && p.afHn === RESET_N;
   const dt = fresh ? (now - p.afVt) / 1000 : 0; p.afVt = now; p.afTvT = tv;   // (the view he is turning to: the head gets there first)
   if (!fresh || p.afTv == null) { p.afTv = tv; p.afGw = gOn ? 1 : 0; p.bodyYaw = null; return p.afGw; }   // (after a cut: the heading starts on its target next paint)
@@ -15530,7 +15640,7 @@ function afCatchTurn(p) {   // (from the catch until a half turn's worth after i
   return c - p.ctT < CATCH_TUCK.wait + ANIM_FIX.turn.catch;
 }
 function afFace(p) {
-  if (LOOK_R && p.faceShow != null) return p.faceShow;
+  if (lookR(p) && p.faceShow != null) return p.faceShow;
   const now = lookNow(), fdt = Math.max(0, Math.min(0.05, (now - (p.faceAt || now)) / 1000)), a = p.action, act = p.act;
   p.faceAt = now;
   const fch = a !== p.afFA;   // (this paint starts a new action: read before the latch below)
@@ -15606,7 +15716,7 @@ function dpPoseOn(p, cq, gt, plant, ac) {
   return !!(cq || (p.truck && !p.action) || (p.stiff && !p.action) || p.catchFx || p.mvFx || p.bullFx > 0 || p.spinFx > 0 || (p.exLean && !p.action) || (gt && gt.stum) || plant || ac < (p.falterUntil || 0) || p.relFx);
 }
 function afBody(p, M0, sig) {
-  if (LOOK_R) {   // (a replay: the body as taped, relative to this paint's frame)
+  if (lookR(p)) {   // (a replay: the body as taped, relative to this paint's frame)
     const m = p.afM; AF_LIMB.lag = p.afLg || 0;
     if (M0 && m) ctx.setTransform(M0.a * m[0] + M0.c * m[1], M0.b * m[0] + M0.d * m[1], M0.a * m[2] + M0.c * m[3], M0.b * m[2] + M0.d * m[3], M0.a * m[4] + M0.c * m[5] + M0.e, M0.b * m[4] + M0.d * m[5] + M0.f);
     return;
@@ -15734,7 +15844,7 @@ function reactScan(ap) {
   }
 }
 function afReact(p) {
-  if (LOOK_R) return;
+  if (lookR(p)) return;
   const R = ANIM_FIX.react;
   const now = lookNow(), dt = Math.max(0, Math.min(0.05, (now - (p.rcAt || now)) / 1000)), o = p.rcO, idle = !p.action;
   p.rcAt = now;
@@ -15869,11 +15979,11 @@ function drawPlayer(p) {
   const df0 = DP_F0, cb0 = CP_BK; DP_F0 = f0; CP_BK = 0;
   if (hb0 && REF_HAS.relay) p.hasBall = false;   // (put back in the finally)
   const at0 = dragClock(p), ac0 = p.act;
-  try { heldGlide(p); heldAt(p); return drawPlayer0(p); } finally { if (rec && !LOOK_R) lookKeep(p); if (at0 != null) ac0.t = at0; HELD_GLIDE.live = false; HELD_AT.p = null; PA.clip = false; CP_BK = cb0; CP_GAP = 0; p.hasBall = hb0; DP_F0 = df0; GEAR_D = gd0; GEAR_Y = gy0; GEAR_Z = gz0; p.face = f0; p.ballSide = bs0; if (sh) { p.x = x0; p.y = y0; } if (sh || dz) p.z = z0; AF_LIMB.on = false; AF_HAND.p = null; AF_LIMB.lag = AF_LIMB.wide = AF_LIMB.tight = 0; AF_LIMB.sq = 1; HC.p = hcP; HC.k = hcK; }
+  try { heldGlide(p); return drawPlayer0(p); } finally { if (rec && !LOOK_R) lookKeep(p); if (at0 != null) ac0.t = at0; HELD_GLIDE.live = false; PA.clip = false; CP_BK = cb0; CP_GAP = 0; p.hasBall = hb0; DP_F0 = df0; GEAR_D = gd0; GEAR_Y = gy0; GEAR_Z = gz0; p.face = f0; p.ballSide = bs0; if (sh) { p.x = x0; p.y = y0; } if (sh || dz) p.z = z0; AF_LIMB.on = false; AF_HAND.p = null; AF_LIMB.lag = AF_LIMB.wide = AF_LIMB.tight = 0; AF_LIMB.sq = 1; HC.p = hcP; HC.k = hcK; }
 }
 // drawPlayer0's old closures as top-level functions. Each reads a per-call scratch object (DPQ_*) filled at its call site and
 // destructured on its first line, so a drawPlayer re-entered from inside (a coach drawn by celebAfter) never sees the outer call's values change. Same code, same order.
-const DPQ_A = { ac: null, armsOut: null, armsUp: null, bk: null, bkY: null, bl: null, bob: null, bringIn: null, bwK: null, cSide: null, clapping: null, cq: null, cradle: null, fairWave: null, fs0: null, fx: null, gM0: null, gOn: null, gt: null, guardTuck: null, headTopping: null, holdingOut: null, inNear: null, lf: null, lockO: null, nearBall: null, nearTuck: null, oneHand: null, overShoulder: null, p: null, plant: null, pump: null, rlA: null, s: null, skin: null, st: null, stArms: null, stK: null, stShift: null, stiff: null, stk: null, striding: null, swim: null, sz: null, t: null, throwing: null, tucked: null, tv: null, tw: null }, DPQ_B = { ac: null, armsUp: null, bk: null, bkY: null, bl: null, bob: null, cq: null, fx: null, fxTw: null, gM0: null, headTopping: null, look: null, lying: null, nearBall: null, overJ: null, p: null, ripOn: null, skin: null, st: null, t: null, truck: null }, DPQ_U = { bk: null, bl: null, fx: null, fxTw: null, nearBall: null, overJ: null, p: null, ripOn: null, skin: null, t: null, diveArms: null, raise: null };
+const DPQ_A = { ac: null, armsOut: null, armsUp: null, bk: null, bkY: null, bl: null, bob: null, bringIn: null, bwK: null, cSide: null, clapping: null, cq: null, cradle: null, fairWave: null, fs0: null, fx: null, gM0: null, gOn: null, gt: null, guardTuck: null, headTopping: null, holdingOut: null, inNear: null, lf: null, lockO: null, nearBall: null, nearTuck: null, oneHand: null, overShoulder: null, p: null, plant: null, pump: null, rlA: null, s: null, skin: null, st: null, stArms: null, stK: null, stShift: null, stiff: null, stk: null, striding: null, swim: null, sz: null, t: null, throwing: null, tucked: null, tv: null, tw: null }, DPQ_B = { ac: null, armsUp: null, bk: null, bkY: null, bl: null, bob: null, cq: null, fx: null, fxTw: null, gM0: null, headTopping: null, look: null, lying: null, nearBall: null, overJ: null, p: null, ripOn: null, skin: null, st: null, t: null, truck: null }, DPQ_U = { bk: null, bl: null, gM0: null, ph: 0, fx: null, fxTw: null, nearBall: null, overJ: null, p: null, ripOn: null, skin: null, t: null, diveArms: null, raise: null };
 // the arm chain
 function dpArmChain(DQ_) {
   const { ac, armsOut, armsUp, bk, bkY, bl, bob, bringIn, bwK, cSide, clapping, cq, cradle, fairWave, fs0, fx, gM0, gOn, gt, guardTuck, headTopping, holdingOut, inNear, lf, lockO, nearBall, nearTuck, oneHand, overShoulder, p, plant, pump, rlA, s, skin, st, stArms, stK, stShift, stiff, stk, striding, swim, sz, t, throwing, tucked, tv, tw } = DQ_;
@@ -16153,7 +16263,7 @@ function dpArmChain(DQ_) {
     const qF = isQb ? p.gQf || 0 : 0;   // (the computer QB flushed: both hands stay on it, up)
     const spd = isQb ? Math.hypot(p.vx || 0, p.vy || 0) / QB_SPEED : 0, now = lookNow(), hdt = p.qbHT != null && now >= p.qbHT ? Math.min(0.05, (now - p.qbHT) / 1000) : 1; p.qbHT = now;
     const cr = hdt / QB_LOOK.hold, mv = Math.min(1, spd);
-    if (!LOOK_R) p.qbPr = isQb ? Math.max(0, Math.min(1, (p.qbPr || 0) + (foeNear(p, CARRY_NEAR.press) ? cr : -cr))) : 0;   // (a rusher closing: the ball higher and in tighter)
+    if (!lookR(p)) p.qbPr = isQb ? Math.max(0, Math.min(1, (p.qbPr || 0) + (foeNear(p, CARRY_NEAR.press) ? cr : -cr))) : 0;   // (a rusher closing: the ball higher and in tighter)
     const pr = smooth01(p.qbPr), up = Math.max(qF, pr);
     const pump = Math.sin(ac * 13) * mv * QB_LOOK.pump, lnx = isQb ? Math.max(-1, Math.min(1, (p.vx || 0) * p.face / QB_SPEED)) * 0.5 : 0;   // (a small pump with the stride, a lean into the run)
     let cf = Q.f - Q.tight * pr + lnx, cy = Math.max(Q.chin, Q.y - QB_LOOK.flush.raise * up - QB_LOOK.moveRaise * mv) + bob;
@@ -16166,6 +16276,7 @@ function dpArmChain(DQ_) {
       const f = p.paK < 0.5 ? Math.sin(Math.PI * p.paK / 0.5) : 0, h = p.paK >= 0.5 ? Math.sin(Math.PI * (p.paK - 0.5) / 0.5) : 0;
       cf += 4.5 * f - 4 * h; cy += 10 * f + 9 * h;
     }
+    if (isQb && !lookR(p)) { p.thrHf = cf; p.thrHy = cy - bob; }   // (the hold's ball spot: a delivery starts its path here, thrH0)
     const cz = sg * Q.s, T = Q.top, O = Q.off;
     const tF = cf + T[0] + pump, tY = cy + T[1] + 0.6 * pump, tS = cz + sg * T[2];   // (the throwing hand: on top and behind the ball)
     const oF = cf + O[0] + pump, oY = cy + O[1] + 0.6 * pump, oS = cz + sg * O[2];   // (the off hand: on its front and under)
@@ -16186,11 +16297,13 @@ function dpArmChain(DQ_) {
     // the set throw (THROW_ARM): only his off arm here, on the ball through the load then pulling in to the ribs (tucked there after the release). The throwing
     // arm and the ball are painted over the head (dpThrowArm)
     const A = THROW_ARM, sg = lf ? -1 : 1, R = A.ribs, D = p.act && p.act.D;
-    const k = D ? Math.min(1, p.act.t / (p.act.dur || 0.3)) : 1, B = D ? throwSpot(k) : R, O = A.on, L = A.lead;
-    const ld = D ? smooth01(k / A.load) : 1, off = D ? smooth01((k - A.load) / (1 - A.load)) : 1;   // (the off hand leaves the ball and points at the target through the load, then pulls in to the ribs on the drive: always on its own side)
+    const k = D ? thrKAt(p.act) : 1, B = D ? throwSpot(k, thrH0(p)) : R, O = A.on, L = A.lead, o0 = A.load + A.offAt;
+    const ld = D ? smooth01(k / A.load) : 1, off = D ? smooth01((k - o0) / (1 - o0)) : 1;   // (the off hand leaves the ball and points at the target through the load, then pulls in to the ribs on the drive: always on its own side)
     const of = dpLerp(dpLerp(B[0] + O[0], L[0], ld), R[0], off), oy = dpLerp(dpLerp(B[1] + O[1], L[1], ld), R[1], off), os = dpLerp(dpLerp(sg * (B[2] - O[2]), -sg * L[2], ld), -sg * R[2], off);
-    if (lf) dpThrowArm(t, skin, p, bob, tv, lf, bl);   // (the far arm and the ball go in depth order with the torso (plDraw's clip); the near arm is painted after the head)
-    plArm(t, skin, lf ? 1 : 0, of, oy + bob, os);
+    const far = thrFar(p, tv, lf), th = tv * Math.PI / 2, oz = of * (CP_BK ? -Math.cos(th) : Math.cos(th)) + os * Math.sin(th), offFirst = far && oz < THR_H[4];   // (a far throwing arm and its ball go in depth order with the off arm and the torso (plDraw's clip); a near one is painted after the head)
+    if (offFirst) plArm(t, skin, lf ? 1 : 0, of, oy + bob, os);
+    if (far) dpThrowArm(t, skin, p, bob, tv, lf, bl);
+    if (!offFirst) plArm(t, skin, lf ? 1 : 0, of, oy + bob, os);
   } else if (p.stiffBy && !p.action && p.stiffBy.stiffLock) {
     // held off by a stiff arm: one hand swatting at the runner's arm (a quick chop back and forth), the other arm pumping with the churning feet
     // (his hands work at the runner's forearm: halfway between the runner's shoulder and his own facemask, wherever the runner is, beside or behind him too)
@@ -16240,13 +16353,13 @@ function dpUpperBody(DQ_) {
   // arms up for the ball (catching, jumping) or, on a dive, stretched out toward it with the hands together, drawn behind the helmet
   const diveArms = p.action === 'dive';
   // the arms swing up from his sides rather than snapping overhead (dives over the first half, jumps quicker)
-  const raise = diveArms ? smooth01(p.act.t / (p.act.dur * 0.5))
+  const raise = diveArms ? smooth01(p.act.t / Math.min(p.act.dur * 0.5, DV_ARM.raiseT))
               : p.action === 'toetap' && p.act && p.act.was === 'jump' ? 1   // (caught in the air: the arms are already up, never dropped and raised again)
               : p.action === 'jump' && p === tgt && state === 'flight' && ball.inAir && ball.T > 0 ? smooth01(Math.min(p.act.t / (p.act.dur * 0.3), (CATCH_HANDS.last - (1 - ball.p) * ball.T) / (CATCH_HANDS.last - CATCH_HANDS.set)))   // (a leap for the pass: the arms come up in the ball's last moments, up and waiting set s before it gets there)
               : (p.action === 'jump' || p.action === 'swat') ? smooth01(p.act.t / (p.act.dur * 0.3))
               : !p.action && p.tipArms ? smooth01(p.tipK ?? 1) : 1;
   const upDone = !!(fx && (fx.arms || fx.hands || fx.cel || fx.mvl));   // (a pose that draws its own arms: never a second pair of raised ones on top)
-  if (armsUp && diveArms && !upDone) { const DQ_ = DPQ_U; DQ_.bk = bk; DQ_.bl = bl; DQ_.fx = fx; DQ_.fxTw = fxTw; DQ_.nearBall = nearBall; DQ_.overJ = overJ; DQ_.p = p; DQ_.ripOn = ripOn; DQ_.skin = skin; DQ_.t = t; DQ_.diveArms = diveArms; DQ_.raise = raise; dpDrawUpArms(DQ_); }
+  if (armsUp && diveArms && !upDone) { const DQ_ = DPQ_U; DQ_.gM0 = gM0; DQ_.ph = 0; DQ_.bk = bk; DQ_.bl = bl; DQ_.fx = fx; DQ_.fxTw = fxTw; DQ_.nearBall = nearBall; DQ_.overJ = overJ; DQ_.p = p; DQ_.ripOn = ripOn; DQ_.skin = skin; DQ_.t = t; DQ_.diveArms = diveArms; DQ_.raise = raise; dpDrawUpArms(DQ_); }
 
   const hy = -20 + bob + (truck ? 4 : 0);
   // eyes on the ball: the helmet turns to it (tipping up / down, or turned right round over the shoulder for one behind him)
@@ -16261,7 +16374,7 @@ function dpUpperBody(DQ_) {
   ctx.translate(0, hy); ctx.scale(cq ? cq.k : 1, 1 / (figT(p) * (cq ? cq.k : 1))); ctx.translate(0, -hy);   // (the helmet stays round: undoes the body's FIGURE.tall stretch, and a celebration's squash / stretch, around its centre)
   if (st && (st.up || p.snapArm != null)) { ctx.translate(0, hy + 3); ctx.rotate(-st.lean * (st.up || SNAP_LOOK.headUp)); ctx.translate(0, -hy - 3); }
   const dvL = diveLook(p), dvEye = !!dvL && watchB && (ball.inAir || ball.loose) && !p.hasBall;   // (a catch dive: eyes on the ball until it is in his hands)
-  if (dvL && (dvL.hd || dvEye)) { const tp = dvEye ? Math.max(-0.9, Math.min(0.5, Math.atan2(bl.y - hy - 3, Math.max(2, bl.x)))) : dvL.hd; ctx.translate(0, hy + 3); ctx.rotate(tp * (diveTilt(p) || { e: 1 }).e); ctx.translate(0, -hy - 3); }   // (the helmet aimed at the ball in his own frame; once it is caught, the dive's own tip)   // (the center over the ball: head up too)   // (QB / back stances: head up, eyes on the defense, however far the back is tipped)
+  if (dvL && (dvL.hd || dvEye)) { const eb = DV_B.p === p ? DV_B : bl, tp = dvEye ? Math.max(-0.9, Math.min(0.5, Math.atan2(eb.y - hy - 3, Math.max(2, eb.x)))) : dvL.hd; ctx.translate(0, hy + 3); ctx.rotate(tp * (diveTilt(p) || { e: 1 }).e); ctx.translate(0, -hy - 3); }   // (the helmet aimed at the ball in his own frame; once it is caught, the dive's own tip)   // (the center over the ball: head up too)   // (QB / back stances: head up, eyes on the defense, however far the back is tipped)
   const fakeLook = !!(p.relFx && p.relFx.kind === 'shoulder' && !p.action && !p.hasBall && (ac - p.relFx.t) / p.relFx.dur <= 1);   // (a head fake turns side to side: never tipped down at the ground)
   // (no tipping at the ground the moment a pass is thrown, and a receiver merely near the landing spot only turns his head: just the target / a man reaching or leaping tips up / down, once the ball has left the QB)
   const pitchOK = !(state === 'flight' && !p.hasBall && p.team !== 'def' && (ball.p ?? 1) < LOOK_BALL.tiltAfter);
@@ -16291,7 +16404,7 @@ function dpUpperBody(DQ_) {
     else if (p.afTvT != null && p.afTv != null) { const rv = ANIM_FIX.pose.tvRate * T.head, d = Math.max(-rv, Math.min(rv, p.afTvT - p.afTv)); yaw -= (p.afTv > 1 ? -Math.min(0, d) : d) * Math.PI / 2; }   // (toward the camera for a turn to the front view, away for one to the back; from behind, out of the back view the head turns round first)
   }
   if (!cq && !lying) {   // the neck's limit is from the DRAWN torso: its view (front .. back) and a turn's squeeze; further round, the head stops there
-    const tvF = CP_BK ? 2 - PA.tv : PA.tv, fa = p.faceShow == null ? 1 : Math.min(1, Math.abs(p.faceShow));
+    const hv = Math.max(0, PA.tv), tvF = CP_BK ? 2 - hv : hv, fa = p.faceShow == null ? 1 : Math.min(1, Math.abs(p.faceShow));
     let B = (1 - tvF) * Math.PI / 2; if (B >= 0 && Math.acos(fa) > B) B = Math.acos(fa);
     const th = B + Math.max(-NECK.max, Math.min(NECK.max, wrapAngle((hm ? Math.PI - yaw : yaw) - B)));
     hm = Math.abs(th) > Math.PI / 2; yaw = hm ? Math.sign(th) * (Math.PI - Math.abs(th)) : th;
@@ -16301,7 +16414,7 @@ function dpUpperBody(DQ_) {
   }
   const eK = cq || lying || dvL || p.slView != null ? 0 : headEyes(p);
   if (eK > 0) {   // (side-on the head pitches down; front-on it drops and its face foreshortens: more helmet top, never a turn)
-    const a = Math.max(0, Math.min(LOOK_BALL.eyes, Math.atan2(bl.y - hy - 3, Math.max(2, bl.x)))) * eK, ss = Math.max(0, 1 - Math.abs(PA.tv - 1));
+    const a = Math.max(0, Math.min(LOOK_BALL.eyes, Math.atan2(bl.y - hy - 3, Math.max(2, bl.x)))) * eK, ss = Math.max(0, 1 - Math.abs(Math.max(0, PA.tv) - 1));
     tip = a * ss; ctx.translate(0, hy + 3); ctx.scale(1, 1 - LOOK_BALL.eyesSq * a * (1 - ss)); ctx.translate(0, -hy - 3 + LOOK_BALL.eyesDrop * a * (1 - ss));
   }
   if (tip) { ctx.translate(0, hy + 3); ctx.rotate(hm ? -tip : tip); ctx.translate(0, -hy - 3); }   // (the head's tip up / down, the same way up on a head drawn mirrored)
@@ -16311,7 +16424,7 @@ function dpUpperBody(DQ_) {
   head: {
   if (hm) ctx.scale(-1, 1);
   if (p.dress && p.dress.noHead) { ctx.restore(); break head; }   // (the mascot: his baked head is the whole head)
-  if (p.coach || p.cbKit || (cq && cq.bare) || (p.lid && saLidOn(p, ac))) { celebBareHead(look, skin, hy, p.coach ? t.shell : null, p, Math.max(hc, yawCam > 0 ? smooth01(yawCam / NECK.max) : 0), CP_BK ? (1 - PA.tv) * (1 - Math.min(1, Math.abs(yawCam) / NECK.max)) : 0); ctx.restore(); break head; }   // (no helmet: the coach, a Career player at the combine (cbKit), or a player who has taken his off; see celebrations)
+  if (p.coach || p.cbKit || (cq && cq.bare) || (p.lid && saLidOn(p, ac))) { celebBareHead(look, skin, hy, p.coach ? t.shell : null, p, Math.max(hc, yawCam > 0 ? smooth01(yawCam / NECK.max) : 0), CP_BK ? (1 - PA.tv) * smooth01(-yawCam / NECK.max) : 0); ctx.restore(); break head; }   // (no helmet: the coach, a Career player at the combine (cbKit), or a player who has taken his off; see celebrations)
   {   // the helmet (helmDraw): its turn share from the head's yaw toward the camera / a celebration's head-on share; turned away, the face and mask squeeze and fade
     const away = yawCam < 0 ? smooth01(-yawCam / NECK.max) : 0;
     HQ.u = Math.max(hc, yawCam > 0 ? smooth01(yawCam / NECK.max) : 0); HQ.uo = Math.max(HQ.u, away * 0.85);
@@ -16319,7 +16432,7 @@ function dpUpperBody(DQ_) {
     HQ.faceA = faceA; HQ.maskA = yawCam < 0 ? Math.max(0.12, 1 + yawCam / NECK.max * 0.88) : 1;
     helmSet(GEAR_Z, t, GEAR_D, GEAR_Y, p.grp, p.num);
     if (CP_BK) {   // (the back view: the back of the shell, its stripe down the middle, no face or mask; a head turned round shows them again)
-      const b = (1 - PA.tv) * (1 - Math.min(1, Math.abs(yawCam) / NECK.max)); HQ.bk = b;
+      const b = (1 - Math.max(0, PA.tv)) * smooth01(-yawCam / NECK.max); HQ.bk = b;   // (full back only looking straight away: a head turned to the side shows its profile and mask)
       HQ.uo = Math.max(HQ.uo, b); HQ.u *= 1 - b; HQ.faceA *= 1 - b; HQ.maskA *= 1 - b;
     }
     HQ.skin = skin; HQ.hair = look ? look.hair : ''; HQ.fc = lookFC(p); HQ.gl = 0; HQ.num = p.num; HQ.pride = p.pride | 0;
@@ -16340,7 +16453,7 @@ function dpUpperBody(DQ_) {
   if (ARM_NOTE) { const inv0 = gM0.inverse(); p.gHands = ARM_NOTE.length >= 2 ? ARM_NOTE.slice(0, 2).map(q => { const r = inv0.transformPoint(q); return [r.x, r.y]; }) : null; ARM_NOTE = null; }   // (his hands in his feet frame, for getUpFrom)
   if (cq && !p.action) { if (cq.J) celebLimbArms(t, skin, cq, 2); else celebArmOver(t, skin, cq); }   // (arms over the helmet: a celebration's by depth (the limb model), a move look's near hand on it)
 
-  if (armsUp && !diveArms && !upDone) { const DQ_ = DPQ_U; DQ_.bk = bk; DQ_.bl = bl; DQ_.fx = fx; DQ_.fxTw = fxTw; DQ_.nearBall = nearBall; DQ_.overJ = overJ; DQ_.p = p; DQ_.ripOn = ripOn; DQ_.skin = skin; DQ_.t = t; DQ_.diveArms = diveArms; DQ_.raise = raise; dpDrawUpArms(DQ_); }
+  if (armsUp && !upDone) { const DQ_ = DPQ_U; DQ_.gM0 = gM0; DQ_.ph = 1; DQ_.bk = bk; DQ_.bl = bl; DQ_.fx = fx; DQ_.fxTw = fxTw; DQ_.nearBall = nearBall; DQ_.overJ = overJ; DQ_.p = p; DQ_.ripOn = ripOn; DQ_.skin = skin; DQ_.t = t; DQ_.diveArms = diveArms; DQ_.raise = raise; dpDrawUpArms(DQ_); }
   if (dpPunch(p)) {
     // going for the strip: the free arm comes up and hammers down at the ball once
     const st = p.act.t, k = st < 0.15 ? 1 - st / 0.15 : Math.min(1, (st - 0.15) / 0.2);   // up, then one stroke down
@@ -16404,7 +16517,8 @@ const CATCH_HANDS = { backTv: 1.5, last: 0.3, set: 0.12, rate: 10, close: 14, to
   overBasket: [5.2, -7.2, -1.3, 8.7, -6.4, 1.3, 0],
   body: [6.5, -6.5, -1.5, 7, -5.5, 1.5, 0.1],           // elbows tucked, forearms trap it to the chest
   back: [6.5, -23.5, -2, 8, -21.5, 2, 0],               // the back-shoulder turn: both hands up toward the ball thrown behind him
-  across: 4, wide: 6.5 };                               // lateral (sprite units) the hands go out toward the ball's side: across / a wide ball
+  across: 4, wide: 6.5,                                // lateral (sprite units) the hands go out toward the ball's side: across / a wide ball
+  behind: 2.36, grip: [0.8, 2.4, 1, 2] };             // behind = the ball's angle off his chest past which he takes it over the shoulder; grip = a glove off the ball's centre [back toward him, to its side, under / over it, side-on split]
 const CL_T = [0, 0, 0, 0, 0, 0, 0];
 function clTarget(o, lk, bd, st, side) {   // the look's spots into o (7 numbers), before the rest blend
   const H = CATCH_HANDS;
@@ -16424,12 +16538,13 @@ function catchHandsUp(p) {
   return M.z - (p.z || 0) <= (p.reachZ || 44 * S) * H.over1 && Math.hypot(M.x - p.x - (p.vx || 0) * M.t, M.y - p.y - (p.vy || 0) * M.t) < H.meet * YD;
 }
 function clUpdate(p) {   // once a paint, before his legs: eases p.clH toward this paint's spots; -> the bend (0 when no catch look is on)
-  if (LOOK_R) return p.clH ? p.clH[6] : 0;
+  if (lookR(p)) return p.clH ? p.clH[6] : 0;
   const early = catchHandsUp(p), on = (early || !!p.reach && (!p.engaged || catchNow(p)) && !p.action && !!p.catchLook) && !p.oneArm, now = lookNow(), H = CATCH_HANDS;
   const fresh = p.clAt != null && now >= p.clAt && now - p.clAt < 250 && p.clN === RESET_N, dt = fresh ? Math.min(0.05, (now - p.clAt) / 1000) : 0; p.clAt = now; p.clN = RESET_N;
   if (!on) { p.clH = null; return 0; }
   let lk = p.catchLook, bd = p.catchBand, st = p.catchStyle, side = p.catchSide;
   if (early) { lk = catchLookOf(p); const M = CL_MEET; bd = catchBandOf(M.z - (p.z || 0), null); st = lk === 'over' || lk === 'back' ? lk : 'hands'; side = Math.sign(M.y - p.y) || 1; }
+  if (ball.inAir) { const B = catchBody(p, ball.x, ball.y, S * figK(p)); side = B.s < 0 ? -1 : 1; if (lk !== 'over' && lk !== 'back' && Math.abs(Math.atan2(B.s, B.f)) > H.behind) lk = st = 'over'; }
   const T = clTarget(CL_T, lk, bd || 'chest', st, side), rem = p === tgt && state === 'flight' && ball.inAir && ball.T > 0 ? (1 - ball.p) * ball.T : 0, k = smooth01(1 - rem / H.last), R = H.rest;
   for (let i = 0; i < 7; i++) T[i] = R[i] + (T[i] - R[i]) * k;   // (arms come up as the ball gets there, never at the start)
   if (!p.clH || !fresh) { p.clH = T.slice(); return p.clH[6]; }
@@ -16437,31 +16552,52 @@ function clUpdate(p) {   // once a paint, before his legs: eases p.clH toward th
   for (let i = 0; i < 7; i++) p.clH[i] += (T[i] - p.clH[i]) * e;
   return p.clH[6];
 }
+// a world spot in his DRAWN body frame (the eased heading bodyYaw, the one faceShow / afTv are read off; p.face only mirrors the sprite):
+// f = ahead of his chest, s = toward his near side, sprite units. A ball dead behind him goes to the side the throw comes from, so it never flips
+const CB_O = { f: 0, s: 0 };
+function catchBody(p, wx, wy, bk, o = CB_O) {
+  const y = p.bodyYaw != null ? p.bodyYaw : (p.face || 1) > 0 ? 0 : Math.PI, c = Math.cos(y), n = Math.sin(y), dx = wx - p.x, dy = wy - p.y, g = p.face || 1;
+  o.f = (dx * c + dy * n) / bk; o.s = g * (dy * c - dx * n) / bk;
+  if (o.f < 0 && ball.inAir && qb && Math.abs(o.s) * bk < NECK.side * YD) o.s = (g * ((qb.y - p.y) * c - (qb.x - p.x) * n) >= 0 ? 1 : -1) * Math.max(Math.abs(o.s), -o.f * 0.2);
+  return o;
+}
 // a ball coming at him from the side or behind: his upper body turns toward it, up to ANAT.spine.twist (-> radians, + = toward the near side, eased on the
 // look clock). p.twS = the ball's lateral in the turned body, for his hands' depth
 function catchTwist(p, on, bk) {
-  if (LOOK_R) return Math.abs(p.twE || 0) < 0.01 ? 0 : p.twE;
+  if (lookR(p)) return Math.abs(p.twE || 0) < 0.01 ? 0 : p.twE;
   const now = lookNow(), dt = (now - p.twT) / 1000, T = ANAT.spine.twist; p.twT = now;
-  let to = 0;
+  let to = 0, B = null;
   if (on) {
-    const f = (ball.x - p.x) * (p.face || 1) / bk, d = Math.hypot(ball.x - p.x, ball.y - p.y); let sd = (ball.y - p.y) / bk;
-    if (f < 0 && ball.fy != null && Math.abs(ball.y - p.y) < NECK.side * YD) sd = (ball.fy >= p.y ? 1 : -1) * Math.max(Math.abs(sd), -f * 0.2);   // (near dead behind him: the side the throw comes from, the head's rule, headYaw)
-    to = Math.max(-T, Math.min(T, Math.atan2(sd, f))) * smooth01((CATCH_HANDS.turnFar * YD - d) / (CATCH_HANDS.turnFar * YD - CATCH_HANDS.turnFull * YD)) * smooth01(d / (CATCH_HANDS.turnMin * YD));
+    B = catchBody(p, ball.x, ball.y, bk); const d = Math.hypot(ball.x - p.x, ball.y - p.y);
+    to = Math.max(-T, Math.min(T, Math.atan2(B.s, B.f))) * smooth01((CATCH_HANDS.turnFar * YD - d) / (CATCH_HANDS.turnFar * YD - CATCH_HANDS.turnFull * YD)) * smooth01(d / (CATCH_HANDS.turnMin * YD));
   }
   p.twE = !(dt >= 0 && dt < 0.25) ? to : p.twE + (to - p.twE) * (1 - Math.exp(-CATCH_HANDS.rate * dt));
-  if (on) p.twS = Math.max(-CATCH_HANDS.deep, Math.min(CATCH_HANDS.deep, ((ball.y - p.y) * Math.cos(p.twE) - (ball.x - p.x) * (p.face || 1) * Math.sin(p.twE)) / bk));
+  if (on) p.twS = Math.max(-CATCH_HANDS.deep, Math.min(CATCH_HANDS.deep, B.s * Math.cos(p.twE) - B.f * Math.sin(p.twE)));
   return Math.abs(p.twE) < 0.01 ? 0 : p.twE;
 }
-function clArms(t, skin, p, bl, from = 0) {   // the two catching hands (far, near): the look's spots, closing on the ball as it reaches them
-  const h = p.clH, inB = ball.inAir || ball.loose, clip = PA.clip;
-  PA.clip = false;   // (catching arms are never lost behind his torso, whichever way the twist turns it)
-  for (let i = from; i < 2; i++) {
-    if (i === 1 && from === 0 && AIR_BALL.p === p) { AIR_BALL.late = true; AIR_BALL.lm = ctx.getTransform(); break; }   // (the near arm goes on after the ball: after his head)
-    PA_T[0] = h[3 * i]; PA_T[1] = h[3 * i + 1] + PA.bob; PA_T[2] = h[3 * i + 2];
-    if (!inB) { plDraw(t, skin, i, false); continue; }
-    const D = plSpot(PL_R), bx = bl.x + (i ? 0.5 : -1), by = bl.y + (i ? 2.6 : -2.6), c = smooth01(1 - Math.hypot(bx - D.x, by - D.y) / CATCH_HANDS.close);
-    if (c <= 0.001) { PA_T[0] = h[3 * i]; PA_T[1] = h[3 * i + 1] + PA.bob; PA_T[2] = h[3 * i + 2]; plDraw(t, skin, i, false); }
-    else plAt(t, skin, i, D.x + (bx - D.x) * c, D.y + (by - D.y) * c, dpLerp(h[3 * i + 2], p.twS + (i ? 1.6 : -1.6), c));
+// the flying ball's depth along this view in his turned body (AIR_BALL.z): a glove nearer the camera than that is painted over the ball, one farther under it
+function airBallDepth(p, bk) {
+  const B = catchBody(p, ball.x, ball.y, bk), tw = p.twE || 0, f = B.f * Math.cos(tw) + B.s * Math.sin(tw), l = B.s * Math.cos(tw) - B.f * Math.sin(tw), th = PA.tv * Math.PI / 2;
+  return f * (CP_BK ? -Math.cos(th) : Math.cos(th)) + l * Math.sin(th);
+}
+function clArms(t, skin, p, bl, late = 0) {   // the two catching hands (far, near): the look's spots, closing on the ball's sides as it reaches them
+  const h = p.clH, inB = ball.inAir || ball.loose, clip = PA.clip, air = AIR_BALL.p === p, C = CATCH_HANDS;
+  PA.clip = !!CP_BK;   // (from behind, a hand in front of his chest shows only past his outline; from the front and side a catching arm is never lost behind his torso)
+  const th = PA.tv * Math.PI / 2, Cs = CP_BK ? -Math.cos(th) : Math.cos(th), Sn = Math.sin(th);
+  if (air && !late) { AIR_BALL.late = 4; AIR_BALL.lm = ctx.getTransform(); }
+  for (let i = 0; i < 2; i++) {
+    if (late && !(late & (1 << i))) continue;
+    let f = h[3 * i], y = h[3 * i + 1] + PA.bob, l = h[3 * i + 2], x = 0, yy = 0, c = 0;
+    if (inB) {   // (thumbs together behind a ball at his chest or above, pinkies together under a low one, a ball's width apart; side-on one glove above, one below)
+      PA_T[0] = f; PA_T[1] = y; PA_T[2] = l; const D = plSpot(PL_R), low = smooth01((y - PA.bob + 6) / 6), sg = i ? 1 : -1;
+      const df = -C.grip[0], dl = sg * C.grip[1], dy = dpLerp(-C.grip[2], C.grip[2], low) + sg * C.grip[3] * Sn;
+      celebProj(df, dy, dl, PA.tv, ANAT.view.skewArm, ANAT.view.elev, PA_J, 0); x = bl.x + PA_J[0]; yy = bl.y + PA_J[1];
+      c = smooth01(1 - Math.hypot(x - D.x, yy - D.y) / C.close);
+      if (c > 0.001) { x = D.x + (x - D.x) * c; yy = D.y + (yy - D.y) * c; l = dpLerp(l, p.twS + dl, c); f = dpLerp(f, f + df, c); }
+    }
+    if (air && !late && f * Cs + l * Sn >= AIR_BALL.z - C.grip[1]) { AIR_BALL.late |= 1 << i; continue; }   // (this glove is nearer the camera than the ball: after the ball, after his head)
+    if (c > 0.001) plAt(t, skin, i, x, yy, l);
+    else { PA_T[0] = h[3 * i]; PA_T[1] = h[3 * i + 1] + PA.bob; PA_T[2] = h[3 * i + 2]; plDraw(t, skin, i, false); }
   }
   PA.clip = clip;
 }
@@ -16487,38 +16623,50 @@ function jamHands(t, skin, p, ox, oy, ac) {
   plPair(t, skin, ox * H[0], oy + H[1], ox * H[2], oy + H[3], true);
 }
 // the throw (body-frame [f, y, s] spots, s out to the throwing side; the delivery's path is game too: throwPathAt carries the ball on it): load = the share of the
-// delivery that is the load (his shoulders turn to the latched side by turnBy), cock = the back of the arc by his ear, cockV / relV = the path's direction there
+// delivery that is the load (his shoulders side-on to the latched side by turnBy, before the cock), cock = the back of the arc by his ear, cockV / relV = the path's direction there
 // and at THROW_HAND (throwSpot), carry = the speed kept through the cock (share of an even drive; the rest builds into the release). on = the off hand from the ball, lead = where it points at the target by the cock (forward, up, out to its own side), ribs = where it ends. axis / relAxis = the ball's nose (forward, up, out)
 // cocked and at the release. After the release the one path goes on from the release spot: out to ext, finishing at fin (finT = its share of the follow-through);
-// side / lane / cross = the sidearm sling, the arm round a lineman's hands and the throw across his body: their own ext / fin. carryMs = how long after the
-// last delivery paint the follow-through still starts from where the ball left his hand
-const THROW_ARM = { load: 0.3, turnBy: 0.4, cock: [-5.5, -20.5, 4.5], cockV: [0, -15, -1], relV: [18, 9, 0], carry: 0.9, on: [1.2, 1.2, 1.6], lead: [8, -12.5, 2], ribs: [1.5, -5, 4],   // (the arc clears the back / top of the helmet, the ball never hidden inside it)
-  axis: [0.25, -0.85, 0.45], relAxis: [0.9, -0.35, 0], ext: [9.5, -14, 3], fin: [4.5, 1.5, -1.5], finT: 0.6, carryMs: 250,
+// side / lane / cross = the sidearm sling, the arm round a lineman's hands and the throw across his body: their own ext / fin. offAt = how far past the load
+// the off hand keeps pointing at the target before it pulls in (in by the release); elbow / elbowRel = the elbow's target at the cock / the release
+const THROW_ARM = { load: 0.3, turnBy: 0.25, cock: [-4, -18, 5.5], cockV: [-2, -10, 0], relV: [18, 9, 0], carry: 0.9, on: [1.2, 1.2, 1.6], lead: [8, -12.5, 2], ribs: [1.5, -5, 4], offAt: 0.25,   // (the cocked "L": the ball beside and just behind the ear, out past the helmet's back edge)
+  elbow: [-6, -11, 6], elbowRel: [3, -16, 4], axis: [0.25, -0.85, 0.45], relAxis: [0.9, -0.35, 0], ext: [9.5, -14, 3], fin: [4.5, 1.5, -1.5], finT: 0.6,
   side: { ext: [10, -10.5, 4], fin: [5, -3, -3] }, lane: { ext: [10, -11, 3.5], fin: [2.5, -6, -2.5] }, cross: { ext: [8.5, -11, 0.5], fin: [3, -2, -4.5] } };
-// the throwing arm and its ball, one continuous path: the delivery (act.D) to the release spot, then the follow-through on from there, down and across to the
-// opposite hip. The far arm is painted in the arm chain (with the torso's clip), the near arm after the head
+// the throwing hand on its one body-frame path -> THR_H [f, y, s, h] (s signed to the side it is drawn on): through the delivery the ball's centre (throwSpot from
+// the hold the cradle last drew, thrHf / thrHy), after it the follow-through on from the release spot (h = 1 at the release .. 0 once eased out: the hand's
+// offset from the ball's centre fades with it). No stride bob: the step's ball has none. The step's ball is the same path in the side view (throwPathAt), so the flight starts at the drawn hand
+const THR_H = [0, 0, 0, 0, 0], THR_HOLD = [0, 0, 0];
+const thrKAt = a => Math.min(1, a.t / (a.dur || 0.3));   // (the share of the delivery gone)
+function thrH0(p) { if (p.thrHf == null) return null; THR_HOLD[0] = p.thrHf; THR_HOLD[1] = p.thrHy; THR_HOLD[2] = QB_HOLD.s; return THR_HOLD; }
+function thrHand(p, lf) {
+  const A = THROW_ARM, sg = lf ? -1 : 1, a = p.act;
+  if (a.D) { const B = throwSpot(thrKAt(a), thrH0(p)); THR_H[0] = B[0]; THR_H[1] = B[1]; THR_H[2] = sg * B[2]; THR_H[3] = 1; return THR_H; }
+  const R = THROW_HAND, V = a.side ? A.side : a.lane ? A.lane : a.cross ? A.cross : A, X = V.ext, F = V.fin, h = (1 - Math.min(1, a.t / ((a.dur || 0.4) * A.finT))) ** 2, e = 1 - h;   // (eases out only: the arm carries on from the release at speed)
+  THR_H[0] = thrBend(R.f, X[0], F[0], e); THR_H[1] = thrBend(R.y, X[1], F[1], e); THR_H[2] = sg * thrBend(R.s, X[2], F[2], e); THR_H[3] = h;
+  return THR_H;
+}
+// is the throwing hand behind his body in this view: its projected depth (THR_H[4]), CP_BK included; on his middle (|z| < 0.5) his drawn side decides.
+// Far = painted in the arm chain (the torso's clip), near = after the head
+function thrFar(p, tv, lf) {
+  const H = thrHand(p, lf), th = tv * Math.PI / 2, z = H[0] * (CP_BK ? -Math.cos(th) : Math.cos(th)) + H[2] * Math.sin(th);
+  H[4] = z; return Math.abs(z) < 0.5 ? lf : z < 0;
+}
+// the throwing arm and its ball from the one path (thrHand): the ball painted at the hand's spot, the glove over it; through the delivery the elbow is led
+// (elbow at the cock, elbowRel at the release: out behind him at shoulder height, then over the top ahead of the hand)
 function dpThrowArm(t, skin, p, bob, tv, lf, bl) {
-  const A = THROW_ARM, sg = lf ? -1 : 1, thr = lf ? 0 : 1;
+  const A = THROW_ARM, sg = lf ? -1 : 1, thr = lf ? 0 : 1, H = thrHand(p, lf), f = H[0], y = H[1], s = H[2], h = H[3];
   HC.k = 2;   // (the hand is where the ball is, never eased over from the chest hold)
-  if (!p.act.D) {
-    const R = THROW_HAND, V = p.act.side ? A.side : p.act.lane ? A.lane : p.act.cross ? A.cross : A, X = V.ext, F = V.fin, h = (1 - Math.min(1, p.act.t / ((p.act.dur || 0.4) * A.finT))) ** 2, e = 1 - h;   // (eases out only: the arm carries on from the release at speed)
-    PA_T[0] = thrBend(R.f, X[0], F[0], e) - 0.6 * h; PA_T[1] = thrBend(R.y, X[1], F[1], e) + 0.6 * h + bob; PA_T[2] = sg * thrBend(R.s, X[2], F[2], e) + sg * 0.8 * h;
-    if (lookNow() - p.thrDt < THROW_ARM.carryMs && (p.thrDx || p.thrDy)) { const V0 = ANAT.view; celebProj(PA_T[0], PA_T[1], PA_T[2], tv, V0.skewArm, V0.elev, PA_J, 0); plFix(PA_J[0] + p.thrDx * h, PA_J[1] + p.thrDy * h); }   // (on from where the ball left his hand)
-    plDraw(t, skin, thr, false); PL_AIM.set = false;
-    return;
+  PA_T[0] = f - 0.6 * h; PA_T[1] = y + 0.6 * h; PA_T[2] = s + sg * 0.8 * h;
+  if (!p.act.D) { plDraw(t, skin, thr, false); PL_AIM.set = false; return; }
+  const k = thrKAt(p.act), V = ANAT.view, P = TK3_P, u = smooth01((k - A.load) / (1 - A.load));
+  if (ownsBall(p)) {
+    const ax = dpLerp(A.axis[0], A.relAxis[0], u), ay = dpLerp(A.axis[1], A.relAxis[1], u), as = sg * dpLerp(A.axis[2], A.relAxis[2], u), al = Math.hypot(ax, ay, as) || 1;
+    celebProj(f, y, s, tv, V.skewArm, V.elev, P, 0);
+    heldBall3('qbThrow', P[0], P[1], plBehind(P[2], f), [ax / al, ay / al, as / al]);
   }
-  const k = Math.min(1, p.act.t / (p.act.dur || 0.3)), B = throwSpot(k), f = B[0], y = B[1] + bob, s = sg * B[2];
-  const V = ANAT.view, P = TK3_P, u = smooth01((k - A.load) / (1 - A.load));
-  const ax = dpLerp(A.axis[0], A.relAxis[0], u), ay = dpLerp(A.axis[1], A.relAxis[1], u), as = sg * dpLerp(A.axis[2], A.relAxis[2], u), al = Math.hypot(ax, ay, as) || 1;
-  celebProj(f, y, s, tv, V.skewArm, V.elev, P, 0);
-  const bx = P[0], by = P[1], bz = P[2], own = ownsBall(p);
-  if (own) heldAtSpr(p, P);   // (the ball where the step has it; the hand is moved by the same amount, so it holds it)
-  p.thrDt = lookNow(); p.thrDx = P[0] - bx; p.thrDy = P[1] - by;   // (the follow-through goes on from there, eased out by its own clock: the !D branch above)
-  PA_T[0] = f - 0.6; PA_T[1] = y + 0.6; PA_T[2] = s + sg * 0.8;
-  if (P[0] !== bx || P[1] !== by) { celebProj(PA_T[0], PA_T[1], PA_T[2], tv, V.skewArm, V.elev, PA_J, 0); plFix(PA_J[0] + P[0] - bx, PA_J[1] + P[1] - by); }
+  const E = A.elbow, E1 = A.elbowRel, h0 = thrH0(p), hf = h0 ? h0[0] : QB_HOLD.f, hy = h0 ? h0[1] : QB_HOLD.y;
+  if (k < A.load) { const w = smooth01(k / A.load); plElbow(dpLerp(hf - 3, E[0], w), dpLerp(hy + 7, E[1], w) + bob, sg * dpLerp(0.7, E[2], w)); }
+  else plElbow(dpLerp(E[0], E1[0], u), dpLerp(E[1], E1[1], u) + bob, sg * dpLerp(E[2], E1[2], u));
   plDraw(t, skin, thr, false); PL_AIM.set = false;
-  if (!own) return;
-  heldBall3('qbThrow', P[0], P[1], plBehind(bz, f), [ax / al, ay / al, as / al]);
 }
 // the back's handoff pocket (LOOKS ONLY): body-frame [f, y, s] hand spots, s out to that arm's own side (- = across his middle to the other side): inside =
 // the arm toward the QB (forearm across his chest, elbow up at the shoulder), outside = the low arm (palm up across his belly), rest = where both ease in from
@@ -16530,43 +16678,32 @@ const QB_HOLD = { f: 5.2, y: -6.5, s: 0, tight: 0.5, chin: -11, top: [-2.6, -1.2
   axis: [0.25, -0.85, 0.45], nc: [9.5, 4] };
 // THE catching pair (MOVE_LOOK.reach2): both hands to (tx, ty) as drawn in this view, the gloves meeting on the ball (opened wider by the gait's camera angle
 // p.gTo, eased); the far arm is drawn first, under the near one. raise < 1 = still swinging up from his sides (plRaise). LOOKS ONLY
-function reachPair(t, skin, p, tx, ty, raise, at) {   // (at = (tx, ty) is a world spot (the ball, his aim): drawn there in every view; else a pose of his own, the side view's picture)
+function reachHands(p, tx, ty, raise) {   // THE pair's two glove spots (far, near) -> PL_Q
   const R = MOVE_LOOK.reach2, w = Math.min(1, Math.abs(p.gTo || 0) * R.open), kb = smooth01((ty - R.numY) / R.numBand + 0.5), H = PL_Q;
   for (let i = 0; i < 2; i++) {
     const T = R.thumbs[i], B = R.basket[i], W = R.wide[i], ox0 = T[0] + (B[0] - T[0]) * kb, oy0 = T[1] + (B[1] - T[1]) * kb;
     H[i].x = tx + ox0 + (W[0] - ox0) * w; H[i].y = ty + oy0 + (W[1] - oy0) * w;
     if (raise != null && raise < 1) { plRaise(i, H[i].x, H[i].y, raise); H[i].x = PL_R.x; H[i].y = PL_R.y; }
   }
+  return H;
+}
+function reachPair(t, skin, p, tx, ty, raise, at) {   // (at = (tx, ty) is a world spot (the ball, his aim): drawn there in every view; else a pose of his own, the side view's picture)
+  const H = reachHands(p, tx, ty, raise);
   PA.reach = !at; plPair(t, skin, H[0].x, H[0].y, H[1].x, H[1].y, at); PA.reach = false;   // (a pose's pair aims both hands where one arm's reach lands)
 }
 function dpDrawUpArms(DQ_) {
-  const { bk, bl, fx, fxTw, nearBall, overJ, p, ripOn, skin, t, diveArms, raise } = DQ_;
+  const { bk, bl, fx, fxTw, gM0, nearBall, overJ, p, ph, ripOn, skin, t, diveArms, raise } = DQ_;
     const wrapping = diveArms && (p.tackling || !!(p.act && p.act.pin));   // (a dive that has hit the runner keeps the wrap: arms locked round his legs while he rides him down)
+    if (diveArms && !wrapping) { dvArms(t, skin, p, raise, gM0, ph); return; }
+    if (diveArms && ph) return;   // (a tackler's wrap: both arms in the first pass, behind his helmet)
     const grab = wrapping ? (p.act.pin ? 1 : Math.min(1, (p.act.t / p.act.dur) * 1.5)) * 0.16 : 0;   // hands close a little
-    const tipOne = diveArms && !!(p.act && p.act.tipOne);   // a one-handed diving tip: a single arm stretched all the way out
-    const xs = tipOne ? [6.5] : diveArms ? [-10, 6.5] : [-7.5, 4];   // (shoulder spots the dive's hand path starts from)
+    const xs = diveArms ? [-10, 6.5] : [-7.5, 4];   // (shoulder spots the hand path starts from)
     // a diving tackler's forearms curl in to wrap him up; going up for a ball the elbows stay soft
     const curl = wrapping ? 0.25 + (p.act.pin ? 1 : Math.min(1, (p.act.t / p.act.dur) * 1.5)) * 0.75 : 0.12;
     // going up for a catch with the ball arriving: both hands close around it
     // (a ball coming in at his feet: the arms drop to meet it and get hands on it before he pulls it up, not stay stretched overhead)
     const lowBall = bl.y > -9 && Math.hypot(bl.x - 2, bl.y + 10) < CLASP_REACH * 2.2;
     if (AIR_BALL.p === p && !diveArms) AIR_BALL.ready = true;   // (his head is painted: the near arm's paint takes the ball first)
-    // an empty-handed landing slaps both palms on the turf, the roll-out hugs his chest, a catch dive's own hands, a diving tip's fingertips
-    const A0 = diveArms ? p.act : null, onBall = (ball.inAir || ball.loose) && Math.hypot(bl.x - 1, bl.y + 24) < 16;
-    if (A0 && A0.pt != null && !p.hasBall && !wrapping) {
-      const pf = postDiveFx(p);
-      const punchNear = punchArmOn(p);   // (the strip's hammer arm is the near arm: never a third one beside these two)
-      if (pf && pf.hug) { mlHand(t, skin, [-1, -10.5, 5, -7.5, -1], 0); if (!punchNear) mlHand(t, skin, [2, -9, 4.5, -5.5, -1], 0); return; }
-      if (A0.slap && A0.post !== 'back' && A0.pt < POST_DIVE.slapT + 0.3) {
-        const e = smooth01(A0.pt / POST_DIVE.slapIn) * (1 - smooth01((A0.pt - POST_DIVE.slapT) / 0.3));
-        mlHand(t, skin, [-1, -10.5, -5 + 11.5 * e, -21 + 7 * e, -1, e > 0.6 ? 'open' : null], 0); if (!punchNear) mlHand(t, skin, [2, -9, 5 + 1 * e, -21 + 10 * e, -1, e > 0.6 ? 'open' : null], 0);
-        return;
-      }
-    }
-    if (tipOne && A0) { mlHand(t, skin, [2, -11, onBall ? bl.x : 4.5, onBall ? bl.y : -8 - 19 * raise, -1, 'tips', 7, 8], 0); return; }   // (only his fingertips get there)
-    if (diveArms && !wrapping && dvBallOut(p)) { dvBallArms(t, skin, p, 0, 0); return; }   // (a carrier's dive: the ball out in both hands, drawn here, not the world ball)
-    const dvH = diveArms && !wrapping ? diveLook(p) : null;
-    if (dvH && dvH.hands) { for (const h of dvH.hands(raise, bl, onBall)) mlHand(t, skin, h, 0); return; }
     if (ripOn && !diveArms) {   // both hands follow the ball down from the DB's grip to his chest
       plPair(t, skin, bl.x - 1.5, bl.y - 3, bl.x + 0.5, bl.y + 3, true);
       return;
@@ -16599,22 +16736,49 @@ function dpDrawUpArms(DQ_) {
     if (!diveArms && p.reach && (ball.inAir || ball.loose) && ((nearBall && raise > 0.9) || (lowBall && p.action === 'jump'))) {
       reachPair(t, skin, p, bl.x, bl.y, null, true); return;
     }
-    const dv = diveArms && !wrapping && !tipOne ? diveLook(p) : null;   // (his dive look: arm spread, reach, a leading and a trailing arm)
     const punching = !!(punchArmOn(p) && (p.action === 'wrap' || p.action === 'dive' || p.action === 'down'));
-    if (!wrapping && !tipOne && !punching) {   // (the pair, never two parallel posts: a dive's pair reaches out toward the ball (basket under a low one, diamond over a high one: reachPair), on it once it is there)
-      const sh = plShoulderAt(1), rd = plReach() * 0.92, toB = diveArms && (ball.inAir || ball.loose) && !p.hasBall;
-      let ang = (1 - raise) * 2.6 - Math.PI / 2;
-      if (toB) { const ab = Math.atan2(bl.y - sh.y, bl.x - sh.x); ang = Math.PI / 2 + wrapAngle(ab - Math.PI / 2) * raise; }   // (swung up from his side straight toward the ball)
-      reachPair(t, skin, p, onBall && diveArms ? bl.x : sh.x + Math.cos(ang) * rd, onBall && diveArms ? bl.y : sh.y + Math.sin(ang) * rd, null, onBall && diveArms);
+    if (!wrapping && !punching) {   // (the pair, never two parallel posts: swung up from his sides, hands meeting (reachPair))
+      const sh = plShoulderAt(1), rd = plReach() * 0.92, ang = (1 - raise) * 2.6 - Math.PI / 2;
+      reachPair(t, skin, p, sh.x + Math.cos(ang) * rd, sh.y + Math.sin(ang) * rd, null, false);
       return;
     }
     for (const ax of xs) {
-      if (punching && ax > 0 && xs.length > 1) continue;   // (the near arm is hammering at the ball: drawn by the punch block, not here too)
-      const side = ax < 0 ? 1 : -1, trail = dv && ax < 0 ? dv.lead : 0, k = dv ? dv.len * (1 - 0.25 * trail) : 1;
-      // (the hand's spot on the old beside-the-helmet path: down at his side -> swung forward -> straight up (a trailing arm stays swept back), one each side of the head)
-      const a = (1 - raise) * 2.6 + trail * 1.2 * raise - Math.PI / 2 + side * grab - side * (0.12 + (dv ? dv.sp : 0)), b = a + side * curl, u = ANAT.seg.ua * k * PLAY_ARM.k, v = ANAT.seg.fa * k * PLAY_ARM.k, ox = Math.max(-6, Math.min(6, ax + 1.75));
+      if (punching && ax > 0) continue;   // (the near arm is hammering at the ball: drawn by the punch block, not here too)
+      const side = ax < 0 ? 1 : -1;
+      // (the hand's spot on the beside-the-helmet path: down at his side -> swung forward -> straight up, one each side of the head)
+      const a = (1 - raise) * 2.6 - Math.PI / 2 + side * grab - side * 0.12, b = a + side * curl, u = ANAT.seg.ua * PLAY_ARM.k, v = ANAT.seg.fa * PLAY_ARM.k, ox = Math.max(-6, Math.min(6, ax + 1.75));
       plKeyR(t, skin, ax < 0 ? 0 : 1, ox + u * Math.cos(a) + v * Math.cos(b), -11.5 + u * Math.sin(a) + v * Math.sin(b));
     }
+}
+// --- dive arms: every arm of a dive but a tackler's wrap, on the play arm. DV_B = the ball as drawn, read into his tipped, rolled, squashed dive frame (armLocal
+// through the paint's base transform), so a hand sent to it lands on it whatever the lean or the view. Launch: both hands swing up from his sides (plRaise,
+// raise 0..1) toward it; flight: arms straight along the line to it (plAt stops a hand out of reach on that line), gloves meeting on it (reachPair: pinkies
+// under a low ball, thumbs over a high one); a one-hander's other arm swept back along his side. Nothing to reach for: both arms straight out ahead along
+// the dive. The far arm is painted first, then the air ball, then the near arm. The catch itself is dpBringIn's, a carrier's ball dvBallArms'.
+// raiseT = s the arms take to swing up as he leaves his feet; back = the swept-back hand (sprite frame: toward his feet), ahead = share of his reach an empty dive's hands are out ahead, one = a look's lead from which it is one-handed
+const DV_ARM = { raiseT: 0.16, back: [-2.5, 2.5], ahead: 0.95, one: 0.85, slap: [[6.5, -14], [6, -11]], hug: [[5, -7.5], [4.5, -5.5]] };   // (slap = [far, near] palms on the turf; hug = [far, near] hands at his chest)
+const DV_B = { x: 0, y: 0, p: null };   // (p = the man DV_B was read for this paint: his helmet aims at it)
+function dvArms(t, skin, p, raise, gM0, ph) {   // (ph 0 = the far arm, painted behind his helmet; 1 = the near arm, after the helmet and the air ball)
+  const a = p.act, dv = diveLook(p), near = !punchArmOn(p);   // (the strip's hammer arm is the near arm: never a second one)
+  if (!ph) DV_B.p = null;
+  if (dvBallOut(p)) { dvBallArms(t, skin, p, 0, PA.tv, ph); return; }
+  if (ph && !near) return;
+  const toB = (ball.inAir || ball.loose) && !p.hasBall && !ball.bob;   // (both passes read it in the same body frame)
+  if (toB) { armLocal(p, gM0, ball.x, ball.y - (ball.z || 0), DV_B); DV_B.p = p; }
+  else { const sh = plShoulderAt(1), r = plReach() * DV_ARM.ahead; DV_B.x = sh.x; DV_B.y = sh.y - r; }
+  let land = null, le = 0;   // landed empty-handed: the roll-out hugs his chest; a dive that came up empty slaps both palms on the turf (from where the hands were)
+  if (a.pt != null && !p.hasBall) {
+    const pf = postDiveFx(p);
+    if (pf && pf.hug) { land = DV_ARM.hug; le = smooth01(a.pt / POST_DIVE.slapIn); }
+    else if (a.slap && a.post !== 'back' && a.pt < POST_DIVE.slapT + 0.3) { land = DV_ARM.slap; le = smooth01(a.pt / POST_DIVE.slapIn) * (1 - smooth01((a.pt - POST_DIVE.slapT) / 0.3)); }
+  }
+  if (land) { const H = reachHands(p, DV_B.x, DV_B.y, raise), h = H[ph], L = land[ph]; plKeyR(t, skin, ph, h.x + (L[0] - h.x) * le, h.y + (L[1] - h.y) * le); return; }
+  const one = !!a.tipOne || (toB && p.catchMode === 'diveOne') || (!!dv && dv.lead >= DV_ARM.one);
+  if (ph && AIR_BALL.p === p) AIR_BALL.ready = true;   // (the near arm's paint takes the ball first)
+  if (one && !ph) { plKeyR(t, skin, 0, DV_ARM.back[0], DV_ARM.back[1]); return; }
+  if (one) { plRaise(1, DV_B.x, DV_B.y, raise); plAt(t, skin, 1, PL_R.x, PL_R.y); return; }
+  const H = reachHands(p, DV_B.x, DV_B.y, raise), h = H[ph], o = H[1 - ph];
+  plAt(t, skin, ph, h.x, h.y, plSDef(ph, h.x, h.y, o.x, o.y));
 }
 // the stance a frame without a spread: one scratch object per stance key, refilled from STANCE each call, lean / sink scaled
 const DP_STC = {};
@@ -16627,8 +16791,8 @@ function dpStance(k, stk) { const S = STANCE[k]; let o = DP_STC[k]; if (!o) o = 
 // the one-hander's contortion (looks only): p.ohK eases toward its target (the share past his reach, ONE_STRETCH) over the last `in` s
 // before the ball arrives and back out over `out` s once it's gathered; p.ohD = the way he leans (sprite +1 / -1). Never a one-frame change.
 function ohStretch(p, on) {
-  if (LOOK_R) return;
-  const now = animNow(), dt = Math.max(0, Math.min(0.1, (now - (p.ohT ?? now)) / 1000)), O = ONE_STRETCH;
+  if (lookR(p)) return;
+  const now = lookNow(), dt = Math.max(0, Math.min(0.1, (now - (p.ohT ?? now)) / 1000)), O = ONE_STRETCH;
   p.ohT = now;
   let want = 0;
   if (on && ball && (ball.inAir || ball.loose)) {
@@ -16641,7 +16805,7 @@ function ohStretch(p, on) {
 }
 // the stride's drawn share (p.swK 0..1): toward 1 while he strides, 0 standing, at 1 / ANIM_FIX.pose.stride per s on the look clock; a cut starts it on its target
 function strideK(p, on) {
-  if (LOOK_R && p.swK != null) return p.swK;
+  if (lookR(p) && p.swK != null) return p.swK;
   const now = lookNow(), last = p.swAt; p.swAt = now;
   if (p.swK == null || last == null || now < last || now - last >= ANIM_FIX.cutJump) return (p.swK = on ? 1 : 0);
   const d = Math.min(0.05, (now - last) / 1000);
@@ -16669,7 +16833,7 @@ function drawPlayer0(p) {
                  false;
   const fairWave = !!p.fairSig && !p.action && !armsUp;   // the fair catch signal: ONE arm waved overhead (the other hangs)
   // hands up for a ball that's no longer coming (it hit the turf, or sailed past behind him): they come down into the run again
-  const reachOn = !!p.reach && !((recs.includes(p) || p === rb || back7.includes(p)) && !p.hasBall && !p.action && (state === 'flight' || state === 'loose' || state === 'done') && (!ball.inAir || (ball.x - p.x) * p.face < -3 * YD));
+  const reachOn = !!p.reach && !((recs.includes(p) || p === rb || back7.includes(p)) && !p.hasBall && !p.action && (state === 'flight' || state === 'loose' || state === 'done') && (!ball.inAir || catchBody(p, ball.x, ball.y, 1).f < -3 * YD));
   const oneHand = (!p.action && reachOn && (p.catchMode === 'one' || p.catchMode === 'jumpOne' || p.catchMode === 'diveOne')) || oneHandAir;
   ohStretch(p, oneHand);   // (p.ohK: how far into the one-hander's contortion, eased)
   const stiff = !!p.stiff && !p.action;
@@ -16688,7 +16852,7 @@ function drawPlayer0(p) {
   const locked = !!lockO;
   const rlA = rlPose(p, ac);   // (rush / block move looks: RL)
   const swim = !rlA && !p.action && p.swimLeft > 0;     // D-lineman's swim: one arm whipping over the blocker's shoulder
-  const runPump = !p.hasBall && !p.action && !p.engaged && !(p.swimLeft > 0) && Math.hypot(p.vx || 0, p.vy || 0) > (recs.includes(p) || p === rb || (p === qb && runner !== qb) ? 1.5 : 4) * YD;   // (a receiver slowed coming off a jam / rip still pumps his arms)   // running free: the arms always pump (only the ball carrier keeps his own)
+  const runPump = !p.hasBall && !p.action && !p.engaged && !(p.swimLeft > 0) && Math.hypot(p.vx || 0, p.vy || 0) > (recs.includes(p) || p === rb || (p === qb && runner !== qb) ? 1.5 : 4) * YD && !(p.reach && reachOn) && !catchHandsUp(p);   // (his hands going up for the ball stop the pump: a catch in stride reaches like a standing one)   // (a receiver slowed coming off a jam / rip still pumps his arms)   // running free: the arms always pump (only the ball carrier keeps his own)
   const armsOut = !runPump && !armsUp && !oneHand && !stiff && !overShoulder && !cradle && !swim && (locked || (p.reach && reachOn) || (p.reachGoal && p.action === 'down') || (p.action === 'toedrag' && !(p.act && 'was' in p.act)) || p.action === 'wrap' || (p.action === 'kneel' && (p.holding || (p === qb && state === 'kick' && kick && !kick.punt))) || catchHandsUp(p));   // (a kneel reaches out only as the holder: anyone else keeps his hands in)
   // breaking: quick chatter steps (arms and feet) into a sharp cut, or one big plant on a milder one
   bl2Read(p, lockO, ac);
@@ -16744,7 +16908,7 @@ function drawPlayer0(p) {
   const pM0 = gM0 || (p.afSg || p.afT || p.afAct || ANIM_FIX.log || dpPoseOn(p, cq, gt, plant, ac) ? ctx.getTransform() : null);   // (the pose layer's feet frame: any man in a pose, leaving one or still blending)   // (also the sack clamp's rusher, for armTo)   // (his feet frame: grounded poses are noted against it for a smooth get-up)
   let kneelK = 0;
   // kicker / holder easing (looks only): the holder's hands, the kicker's balance arms and getting up off the knee blend in and out instead of popping
-  if (!LOOK_R) { const nowA = animNow(), dA = Math.max(0, Math.min(0.1, (nowA - (p.ezT ?? nowA)) / 1000)), ezK = 1 - Math.exp(-KICK_EASE.arms * dA);
+  if (!lookR(p)) { const nowA = lookNow(), dA = Math.max(0, Math.min(0.1, (nowA - (p.ezT ?? nowA)) / 1000)), ezK = 1 - Math.exp(-KICK_EASE.arms * dA);
     p.ezT = nowA; p.hkE = kickEz(p.hkE, p.action === 'kneel' && p.holding ? 1 : 0, ezK); p.kaE = kickEz(p.kaE, p.kickSwing ? 1 : (p.kickWind || 0) * KICK_EASE.wind, ezK);
     if (p.action !== 'kneel' && p.knE > 0) { p.knE = !p.action ? Math.max(0, p.knE - dA / KICK_EASE.up) : 0; } }
   if (p.action !== 'kneel' && p.knE > 0.01) { kneelK = smooth01(p.knE); ctx.translate(0, 6 * kneelK); }   // (rising off the knee)
@@ -16770,8 +16934,8 @@ function drawPlayer0(p) {
     ctx.rotate(tl.w);
     ctx.scale(tl.face, 1);   // mirrored the way he launched: no flipping mid-air if he turns his head to the ball
     { const dv = diveLook(p);   // (his look: the body pitches along the arc, nose up leaving the ground, nose down coming in)
-      if (dv && !pd && p.act.airT > 0) ctx.rotate(-dv.arch * Math.cos(Math.PI * Math.max(0, Math.min(1, (p.act.at || 0) / p.act.airT))) * (tl.e ?? 1));
-      if (dv && dv.tw != null) { const k = turnW(1 + (dv.tw - 1) * (pd ? Math.max(0, 1 - (p.act.pt || 0) / 0.3) : (tl.e ?? 1))); ctx.scale(k, 1); DV_SQX *= k; } }   // (rolled onto his side / chest up in the air, turning flat as he lands)
+      if (dv && !pd) ctx.rotate(-diveArch(p, dv, tl));
+      if (dv && dv.tw != null) { let k = turnW(1 + (dv.tw - 1) * (pd ? Math.max(0, 1 - (p.act.pt || 0) / 0.3) : (tl.e ?? 1))); if (dv.tw > 0) k = Math.max(k, dv === DIVE_ST.sideDive ? DIVE_FORM.sqSide : DIVE_FORM.sq); ctx.scale(k, 1); DV_SQX *= k; } }   // (rolled onto his side / chest up in the air, turning flat as he lands)
     if (tl.fore < 1) { ctx.scale(1, tl.fore); DV_SQY *= tl.fore; }
     if (pd && pd.up) { ctx.rotate(-tl.w * pd.up * tl.face); ctx.translate(0, 6 * pd.up); ctx.scale(1, 1 - 0.3 * pd.up); }   // (slid out of bounds: sitting up)
     if (pd && pd.tw != null) { ctx.scale(pd.tw, 1); DV_SQX *= pd.tw; }   // rolling over along his body
@@ -16879,7 +17043,7 @@ function drawPlayer0(p) {
     }
   }
   { const sl = dpSnapLow(p); if (sl) { ctx.translate(0, 2 * sl); ctx.rotate(0.18 * sl); } }   // (a low snap: knees bend, the hips drop and he bends to scoop it, then up to the chest)
-  if (throwing) ctx.rotate(throwLean(p));   // (hips and shoulders open into the throw and come round with the follow-through: throwLean, the step's ball leans with him)
+  if (throwing) { const fT = figT(p); ctx.translate(0, 14); ctx.scale(1, fT); ctx.translate(0, -14); ctx.rotate(throwLean(p)); ctx.translate(0, 14); ctx.scale(1, 1 / fT); ctx.translate(0, -14); }   // (hips and shoulders open into the throw and come round with the follow-through: throwLean, taken before the height stretch below as bodyWorld takes it, so the step's ball and his drawn hand are one spot)
   const truck = p.truck && !p.action;
   if (truck && !cq) ctx.rotate(0.35);         // head down, lowering the shoulder
   if (p.ohK > 0.001 && p.action !== 'dive') ctx.rotate(p.ohD * ONE_STRETCH.tilt * p.ohK);   // whole body stretching toward the one-hand reach (eased: ohStretch)
@@ -16969,8 +17133,8 @@ function drawPlayer0(p) {
   else if (fx && fx.legs) legs = fx.legs;
   else if (pd && pd.legs) legs = pd.legs;
   else if (diveLook(p)) {   // in the air: the legs of his dive look, eased in from the stride he left on
-    const dv = diveLook(p), k = smooth01(p.act.t / Math.max(0.08, p.act.dur * 0.45));
-    legs = dv.legs.map((l, i) => [(i ? 3.5 : -3.5) + (l[0] - (i ? 3.5 : -3.5)) * k, l[1] * k, 0.05 + (l[2] - 0.05) * k]);
+    const dv = diveLook(p), k = smooth01(p.act.t / Math.max(0.08, p.act.dur * 0.45)), ar = pd ? 0 : DIVE_FORM.legK * diveArch(p, dv, diveTilt(p, fs0 < 0 ? -1 : 1) || { e: 1 });   // (the legs trail from the hips: the arch's pitch taken back off them)
+    legs = dv.legs.map((l, i) => [(i ? 3.5 : -3.5) + (l[0] - (i ? 3.5 : -3.5)) * k, l[1] * k + ar, 0.05 + (l[2] - 0.05) * k]);
   }
   else if (p.action === 'toetap' && p.act && p.act.fine) legs = toeFineLegs(p.act);   // (the full toe tap: one foot down, then the other)
   else if (p.action === 'toetap' && p.act && p.act.dur && p.act.was !== 'jump') {   // the toe tap on his feet: up on his toes, heels up, the feet picked up and put down in a short hop (TOE_LOOK)
@@ -17032,11 +17196,12 @@ function drawPlayer0(p) {
   if (gw > 0.001 && gt.on && (gt.R || gt.sx !== 1 || gt.sy !== 1)) { ctx.translate(0, 2); ctx.rotate(gt.R * gw); ctx.scale(1 + (gt.sx - 1) * gw, 1 + (gt.sy - 1) * gw); ctx.translate(0, -2); }   // (GAIT: the lean from the hips; at the camera it is foreshortened instead)
 
   const twA = catchTwist(p, ball.inAir && !p.hasBall && !cq && (oneHand || !!p.clH || (p.reach && !p.action)), bk);
-  if (twA) { tv = Math.max(0, Math.min(1, tv + (CP_BK ? twA : -twA) / (Math.PI / 2))); plView(tv, bob, bwK, p); }   // (from here up: turning the torso by twA is viewing it from that much further round)
+  if (twA) { const tvS = Math.max(-1, Math.min(1, tv + (CP_BK ? twA : -twA) / (Math.PI / 2))); tv = Math.abs(tvS); plView(tvS, bob, bwK, p); }   // (from here up: turning the torso by twA is viewing it from that much further round; past front / back the view goes negative = the mirrored side: PA.tv keeps the sign for the arms' projection, tv the widths)
+  if (AIR_BALL.p === p) AIR_BALL.z = airBallDepth(p, bk);
   const cSide = !!(cq && !cq.J && (cq.tv || 0) > 0.5);   // (a move look's flat far arm: behind the jersey side-on)
   if (cq && cq.J) celebLimbArms(t, skin, cq, 0); else if (cSide) celebArms(t, skin, cq, 'far');   // (arms behind the torso: a celebration's by depth (the limb model))
   const fit = padFit(p), tw = (FIGURE.torso + (FS.torso - FIGURE.torso) * tv) * (p.dress ? p.dress.wide : fit.bw);   // (the waist's half-width; fit.bw = the torso's own share of the build)
-  padShape(tv, bob, tw);
+  padShape(PA.tv, bob, tw);
   const numK = Math.max(0, 1 - tv / FS.numAt);
   if (DP.lv) dpBox(-tw, -9 + bob, tw * 2, 12, true);   // (doodle: the torso's pencil edge)
   ctx.fillStyle = t.jersey;
@@ -17065,9 +17230,12 @@ function drawPlayer0(p) {
 
   ctx.save();
   ctx.scale((lying ? MIRROR : MIRROR * p.face) * numK * (cq && cq.tw < 0 ? -1 : 1), 1);   // (undoes the world mirror, whichever way the drive goes, and a celebration's turn past edge-on (cq.tw < 0: the body is drawn flipped); squashed away as he turns side-on)
-  if (!p.coach && numK > 0) drawTextCached(String(p.num), 7, 'bold', DP.lv ? HAND_FONT : 'monospace', 0, -5 + bob, t.num || '#fff', null, 0, DP_NUM_RES);   // (on the chest or back plate; doodle: hand-lettered, still cached)
+  if (!p.coach && numK > 0) drawTextCached(String(p.num), 7, 'bold', DP.lv ? HAND_FONT : 'monospace', 0, (CP_BK && tv < 0.5 ? JERSEY_BACK.numY : -5) + bob, t.num || '#fff', null, 0, DP_NUM_RES);   // (on the chest or back plate; doodle: hand-lettered, still cached)
   ctx.restore();
-  if (CP_BK && tv < 0.5 && PADF.worn && p.name && DP.lv >= 3) { ctx.save(); ctx.scale(lying ? MIRROR : MIRROR * p.face, 1); drawTextCached(PADF.seed.tag, 1.6, 'bold', 'monospace', 0, PADQ.top + 3.5, t.num || '#fff', null, 0, DP_NUM_RES * 2); ctx.restore(); }   // (the name on his back)
+  if (CP_BK && tv < 0.5 && numK > 0 && PADF.worn && p.name && DP.lv >= 2) {   // (the name on his back, turning away with the number; a long one squeezes to the plate)
+    const N = JERSEY_BACK, tag = PADF.seed.tag, fit = Math.min(1, PADF.pw * 1.2 / (tag.length * 0.6 * N.nameSize));
+    ctx.save(); ctx.scale((lying ? MIRROR : MIRROR * p.face) * numK * fit, 1); drawTextCached(tag, N.nameSize, 'bold', 'monospace', 0, PADQ.top + N.nameY + bob, t.num || '#fff', null, 0, DP_NUM_RES * 2); ctx.restore();
+  }
 
   plNeck(t, skin, bob);
   if (((GEAR_D & DP_TORSO_D) || (GEAR_Y & DP_TORSO_Y)) && !(CP_BK && tv < 0.5)) dpTorsoGear(t, tw, tv, bob, s, p);   // (all on his front: not seen from behind)   // (towel, patches, chain: over the jersey and pads)
@@ -17080,7 +17248,7 @@ function drawPlayer0(p) {
   if (overTuck && ownsBall(p) && !(tucked && !stiff && nearTuck && Math.abs(tsv) >= TUCK3.both && !armsUp && !(fx && (fx.hands || fx.arms)))) dpTuck(nearTuck, stiff, guardTuck, tw, bob, tv);   // (near arm: the ball sits over the jersey, the carrying arm drawn over it below)
 
   DP_BH = false; DP_LATE = 0;
-  if (p === qb && !LOOK_R) {   // (the pocket stiff arm's blend, on the look clock; qbSS = which side he stiff-arms, kept while it blends back)
+  if (p === qb && !lookR(p)) {   // (the pocket stiff arm's blend, on the look clock; qbSS = which side he stiff-arms, kept while it blends back)
     const on = qbStiffing(), now = lookNow(), d = p.qbST != null && now >= p.qbST ? Math.min(0.05, (now - p.qbST) / 1000) : 1; p.qbST = now;
     p.qbSA = p.action ? 0 : Math.max(0, Math.min(1, (p.qbSA || 0) + (on ? d : -d) / QB_LOOK.hold));
     if (on) p.qbSS = p.stiffSide;
@@ -17094,11 +17262,11 @@ function drawPlayer0(p) {
     if (bl.y < BRING.high && tv < 1.5 && !plBehind((ball.y - p.y) / bk, 0)) handLate = ctx.getTransform(); else handPaint();
   }
 
-  const thrM = p.action === 'throw' && p.act && !lf ? ctx.getTransform() : null;   // (the near throwing arm)
+  const thrM = throwing && p.act && !thrFar(p, tv, lf) ? ctx.getTransform() : null;   // (the near throwing arm: its hand in front of his body in this view)
   { const DQ_ = DPQ_B; DQ_.ac = ac; DQ_.armsUp = armsUp; DQ_.bk = bk; DQ_.bkY = bkY; DQ_.bl = bl; DQ_.bob = bob; DQ_.cq = cq; DQ_.fx = fx; DQ_.fxTw = fxTw; DQ_.gM0 = gM0; DQ_.headTopping = headTopping; DQ_.look = look; DQ_.lying = lying; DQ_.nearBall = nearBall; DQ_.overJ = overJ; DQ_.p = p; DQ_.ripOn = ripOn; DQ_.skin = skin; DQ_.st = st; DQ_.t = t; DQ_.truck = truck; dpUpperBody(DQ_); }   // (the raised arms, head and helmet: a top-level function, no closure per call)
   if (DP_LATE) { ctx.save(); ctx.setTransform(DP_LATE_M); if (DP_LATE === 1) dpBringIn(t, skin, p, bob, tv, ac); else dpJuggle(t, skin, bl); ctx.restore(); DP_LATE = 0; }
   if (handLate) { ctx.save(); ctx.setTransform(handLate); handPaint(); if (holdingOut && headTopping) plAt(t, skin, 1, bl.x + 0.5, bl.y + 2.6); else if (holdingOut || p.clH) plNearAgain(t, skin); ctx.restore(); }   // (the ball, then his near arm, the one already drawn, back over it)
-  if (AIR_BALL.p === p && AIR_BALL.late) { AIR_BALL.late = false; ctx.save(); ctx.setTransform(AIR_BALL.lm); if (!AIR_BALL.done) airBallPaint(); clArms(t, skin, p, bl, 1); ctx.restore(); }
+  if (AIR_BALL.p === p && AIR_BALL.late) { const m = AIR_BALL.late; AIR_BALL.late = 0; ctx.save(); ctx.setTransform(AIR_BALL.lm); if (!AIR_BALL.done) airBallPaint(); clArms(t, skin, p, bl, m); ctx.restore(); }
   if (thrM) { ctx.save(); ctx.setTransform(thrM); dpThrowArm(t, skin, p, bob, tv, lf, bl); ctx.restore(); }   // (restored: left set, every man and the near sideline painted after him go off the screen)
 }
 
@@ -17379,21 +17547,6 @@ function heldGlide(p) {
   const rp = !!(rec && rec.replaying), u = Math.min(1, ((rp ? rec.rt : clock) - p.cgT) / (p.ctG || CATCH_GLIDE)), M = ctx.getTransform(), o = catchFromAt(p, cf), x = o.x, y = o.y - o.z;
   HELD_GLIDE.live = true; HELD_GLIDE.e = u * u * (3 - 2 * u); HELD_GLIDE.x = M.a * x + M.c * y + M.e; HELD_GLIDE.y = M.b * x + M.d * y + M.f;
 }
-// the ball through a delivery is painted where the step has it (throwPathAt): its screen spot, read at drawPlayer's start (world frame), turned into his arm's frame
-// by heldAtSpr when the hand takes it, so the drawn ball and the game ball are one spot and the flight starts from the hand
-const HELD_AT = { p: null, x: 0, y: 0 };
-function heldAt(p) {
-  HELD_AT.p = null;
-  if (p.action !== 'throw' || !p.act || !p.act.D || !ownsBall(p)) return;
-  const M = ctx.getTransform(), x = ball.x, y = ball.y - ball.z;
-  HELD_AT.p = p; HELD_AT.x = M.a * x + M.c * y + M.e; HELD_AT.y = M.b * x + M.d * y + M.f;
-}
-function heldAtSpr(p, o) {
-  if (HELD_AT.p !== p) return;
-  const M = ctx.getTransform(), det = M.a * M.d - M.b * M.c; if (!det) return;
-  const dx = HELD_AT.x - M.e, dy = HELD_AT.y - M.f;
-  o[0] = (M.d * dx - M.c * dy) / det; o[1] = (-M.b * dx + M.a * dy) / det;
-}
 let ballDkAt = 0;
 function ballDeadK() {   // the ball's size on the turf: BALL_DEAD_K once it's dead after the whistle (state done, not in the air), eased, never snapped; replays read the taped value
   if (rec && rec.replaying) return ball.dk || BALL_K;
@@ -17506,6 +17659,7 @@ const AUDIBLE_BTN = { x: W - 172, y: TOP_BAR + 12, w: 160, h: 38 };
 const TIMEOUT_BTN = { x: W - 172 - 168, y: TOP_BAR + 12, w: 160, h: 38 };   // right next to the audible
 const LEFT_AUD_BTN = { x: 12, y: TOP_BAR + 12, w: 160, h: 38 };   // two players: the audible on the left (top left)...
 const LEFT_TO_BTN = { x: 12 + 168, y: TOP_BAR + 12, w: 160, h: 38 };   // ...and the timeout next to it
+let LEFT_HUD_DREW = false;   // this paint drew a left two-player button (drawIconButton): the announcers' box sits under it
 const pvpOn = () => !!(twoP && !twoP.ai && !tut);
 // two players: the offense's timeout button sits on the offense's side of the screen (the road team on the right), the defense's on the other side
 // (by the field: the offense's buttons on the offense's side of the ball, its backfield; driving right to left on screen that's the right)
@@ -17599,14 +17753,14 @@ function decisionButtons() {
   const opts = [];
   if (aiOff() || pcrCoachCalls()) return opts;   // (CAREER: the coordinator decides below the fourth-down milestone)
   if (patMode === 'choose') {
-    opts.push({ id: 'pat', label: 'KICK THE PAT (1)', fill: '#2f8f3a', txt: '#fff' }, { id: 'two', label: 'GO FOR TWO (2)', fill: '#ffd94a', txt: '#111' });
+    opts.push({ id: 'pat', label: 'KICK THE PAT (1)', fill: IN_GAME_PAPER.go, txt: '#fff' }, { id: 'two', label: 'GO FOR TWO (2)', fill: '#ffd94a', txt: '#111' });
     const w = 240, gap = 12, total = 2 * w + gap;
     opts.forEach((o, i) => { o.x = W / 2 - total / 2 + i * (w + gap); o.y = H / 2 - 4; o.w = w; o.h = 56; });
     return opts.map(keepDecBtn);
   }
   // (no punting from field goal range)
   if (down === 4 && !fgOption()) opts.push({ id: 'punt', label: 'PUNT', fill: '#4a5a66', txt: '#fff' });
-  if (fgOption()) opts.push({ id: 'fg', label: `FIELD GOAL (${Math.round(kickDistance())} yd)`, fill: '#2f8f3a', txt: '#fff' });
+  if (fgOption()) opts.push({ id: 'fg', label: `FIELD GOAL (${Math.round(kickDistance())} yd)`, fill: IN_GAME_PAPER.go, txt: '#fff' });
   opts.push({ id: 'go', label: down === 4 ? 'GO FOR IT' : 'RUN A PLAY', fill: '#ffd94a', txt: '#111' });
   const w = 240, gap = 12, total = opts.length * w + (opts.length - 1) * gap;
   opts.forEach((o, i) => { o.x = W / 2 - total / 2 + i * (w + gap); o.y = H / 2 - 4; o.w = w; o.h = 56; });

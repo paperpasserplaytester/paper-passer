@@ -832,7 +832,7 @@ function drawPlayoffs() {
   if (po.over) status = po.champ === me ? `PAPER BOWL CHAMPIONS!${pcrOn() ? '' : `  +${PO.cup} ¤`}` : `${teamFull(po.champ)} WIN THE PAPER BOWL`;
   ctx.fillStyle = po.champ === me ? RES.gold : RES.line; ctx.fillText(status, 40, 650);
   // buttons
-  menuBtn(MENU_NEXT, pcrOn() ? 'BACK' : po.over ? 'CONTINUE ▸' : yours ? (mine && parkedFor(mine) ? 'RESUME ▸' : 'PLAY ▸') : 'NEXT ▸', IN_GAME_PAPER.green);
+  menuBtn(MENU_NEXT, pcrOn() ? 'BACK' : po.over ? 'CONTINUE ▸' : yours ? (mine && parkedFor(mine) ? 'RESUME ▸' : 'PLAY ▸') : 'NEXT ▸', IN_GAME_PAPER.go);
   if (!po.over && !yours && !pcrOn()) menuBtn(PO_SIM, 'SIM', RES.bright);
   // the Paper Bowl is decided and the champion has its spot: confetti
   if (po.fillT0 && !po.confDone) confettiBurst(po);
@@ -987,7 +987,7 @@ function drawOffPop() {
     g.list.forEach((q, i) => {
       const gp = goalProg(q), y = y0 + i * 92, prog = gp.prog;
       const b = (P.rows || (P.rows = []))[i] || (P.rows[i] = { x, y, w: 600, h: 78 }), ink = q.done ? '#fffdf4' : RES.line;
-      paperCard(b, q.done ? IN_GAME_PAPER.green : '#fffdf4', () => {
+      paperCard(b, q.done ? IN_GAME_PAPER.go : '#fffdf4', () => {
         ctx.fillStyle = ink; ctx.font = 'bold 19px monospace'; ctx.textAlign = 'left'; ctx.textBaseline = 'middle';
         if (q.done) checkBox(x + 14, y + 22, 20, true, ink);
         ctx.fillText(goalLabel(q), x + (q.done ? 42 : 14), y + 22, q.done ? 544 : 572);
@@ -1006,7 +1006,7 @@ function drawOffPop() {
     const bw = 220, gap = 30, tot = P.btns.length * bw + (P.btns.length - 1) * gap;
     P.btns.forEach((b, i) => {
       Object.assign(b, { x: W / 2 - tot / 2 + i * (bw + gap), y: card.y + card.h - 84, w: bw, h: 62 });
-      popBtnDraw = true; menuBtn(b, b.label, b.green ? IN_GAME_PAPER.green : RES.bright, 26); popBtnDraw = false;
+      popBtnDraw = true; menuBtn(b, b.label, b.go ? IN_GAME_PAPER.go : RES.bright, 26); popBtnDraw = false;
     });
     if (P.hide) {
       P.hideBtn = P.hideBtn || { x: card.x + card.w - 224, y: card.y + card.h - 70, w: 190, h: 40 };
@@ -1049,7 +1049,7 @@ function drawOffPop() {
   let bx = W / 2 - tot / 2;
   P.btns.forEach(b => {
     const bw = bwOf(b); Object.assign(b, { x: bx, y: card.y + card.h - 84, w: bw, h: 62 }); bx += bw + gap;
-    popBtnDraw = true; menuBtn(b, b.label, b.green ? IN_GAME_PAPER.green : RES.bright, 26); popBtnDraw = false;
+    popBtnDraw = true; menuBtn(b, b.label, b.go ? IN_GAME_PAPER.go : RES.bright, 26); popBtnDraw = false;
   });
   popMoreTab(P, card); popTipNote(P, card);   // (the MORE flip and the coach's sticky note)
   if (P.hide) {   // a small button in the bottom right corner: never show this tip again
@@ -1363,7 +1363,7 @@ function drawAwards() {
   const n = season.awards.filter(a => a.team === me).length;
   ctx.font = 'bold 20px monospace'; ctx.textAlign = 'left'; ctx.fillStyle = n ? RES.gold : RES.dim;
   if (n) ctx.fillText(`+${season.awardPay} ¤`, 130, 660);
-  menuBtn(MENU_NEXT, 'NEXT ▸', IN_GAME_PAPER.green);
+  menuBtn(MENU_NEXT, 'NEXT ▸', IN_GAME_PAPER.go);
   if (!OFF.confDone && !offPop && !popQ.length) confettiBurst();   // (goes off once, when the screen is really showing)
   drawConfetti(dt);
 }
@@ -1454,7 +1454,7 @@ function drawPbowl() {
   if (V.scoring) drawPbScoring(pb);
   menuBtn(BACK_BTN, '', RES.bright, 22, backArrow);
   menuBtn(PB_SCORE_BTN, V.scoring ? 'ROSTERS' : 'SCORING', V.scoring ? SEL : RES.bright, 24);
-  menuBtn(MENU_NEXT, 'NEXT ▸', IN_GAME_PAPER.green);
+  menuBtn(MENU_NEXT, 'NEXT ▸', IN_GAME_PAPER.go);
 }
 function pbClick(pt) {
   const V = OFF.pb, pb = season.pb, ps = ROSTER[V.tab ? pb.lose : pb.win];
@@ -1643,7 +1643,7 @@ function genFreeAgent(group) {
   Object.assign(p, { salary: a.salary, years: a.years, from: pick(Object.keys(ROSTER).filter(k => NFL[k])) });
   return p;
 }
-// the offseason runs from the main franchise screen: the green button there is the next stage (OFF.stage 'resign' -> 'fa'); each stage's NEXT comes back home
+// the offseason runs from the main franchise screen: the blue button there is the next stage (OFF.stage 'resign' -> 'fa'); each stage's NEXT comes back home
 function offAfterPb() { offLeague(); OFF.rs.page = 0; OFF.stage = OFF.expiring.length ? 'resign' : 'fa'; results.screen = homeScr(); if (pcrOn()) { pcrOffStart(); pcrOffCard(1); } }   // (the Paper Bowl's NEXT: home, with RE-SIGN or FREE AGENCY waiting; a CAREER: its chain's OFFERS card)
 const offHomeStage = () => OFF && OFF.stage ? (OFF.stage === 'resign' && OFF.expiring.length ? 'resign' : 'fa') : null;
 function offHomeNext() {
@@ -1707,7 +1707,7 @@ function drawResign() {
     checkBox(RS_ALL.x + 4, RS_ALL.y + RS_ALL.h / 2, RS_ALL.w - 8, ticked.length === list.length, RES.line);
     ctx.strokeStyle = RES.line; ctx.lineWidth = 3; ctx.strokeRect(RS_ALL.x, RS_ALL.y, RS_ALL.w, RS_ALL.h);
     ctx.fillStyle = RES.dim; ctx.font = 'bold 12px monospace'; ctx.textAlign = 'center'; ctx.textBaseline = 'middle'; ctx.fillText('ALL', RS_ALL.x + RS_ALL.w / 2, RS_ALL.y + RS_ALL.h + 9);
-    menuBtn(RS_MASS_YES, `RE-SIGN (${ticked.length})`, ticked.length ? IN_GAME_PAPER.green : CARD_GRAY, 17, null, !!ticked.length);
+    menuBtn(RS_MASS_YES, `RE-SIGN (${ticked.length})`, ticked.length ? IN_GAME_PAPER.go : CARD_GRAY, 17, null, !!ticked.length);
     menuBtn(RS_MASS_NO, `LET GO (${ticked.length})`, ticked.length ? RES.bright : CARD_GRAY, 17, null, !!ticked.length);
   }
   ctx.fillStyle = RES.line; ctx.font = 'bold 40px monospace'; ctx.textAlign = 'center'; ctx.textBaseline = 'middle';
@@ -1732,7 +1732,7 @@ function drawResign() {
       ctx.font = 'bold 15px monospace'; ctx.fillStyle = RES.dim; ctx.fillText(`AGE ${p.age}   WAS ${fmtM(p.salary)}`, b.x + b.w / 2, b.y + 168);
       ctx.font = 'bold 17px monospace'; ctx.fillStyle = ok ? RES.line : '#c81b1b'; ctx.fillText(`ASKS ${fmtM(ask.salary)} / ${ask.years}Y`, b.x + b.w / 2, b.y + 190);
     });
-    menuBtn(rsBtns()[i].yes, 'RE-SIGN', ok ? IN_GAME_PAPER.green : CARD_GRAY, 17, null, ok);
+    menuBtn(rsBtns()[i].yes, 'RE-SIGN', ok ? IN_GAME_PAPER.go : CARD_GRAY, 17, null, ok);
     menuBtn(rsBtns()[i].no, 'LET GO', RES.bright, 17);
   });
   if (pages > 1) {
@@ -1741,7 +1741,7 @@ function drawResign() {
   }
   offCapBar();
   if (unlOn('trade') || rsOverCap()) menuBtn(RS_TRADE_BTN, 'TRADES', rsOverCap() ? '#ffd23a' : RES.bright, 22);   // (always open in the offseason; over the cap = the cap-free kind)
-  menuBtn(MENU_NEXT, 'NEXT ▸', list.length ? CARD_GRAY : IN_GAME_PAPER.green, 22, null, !list.length);   // (back to the main franchise screen, where FREE AGENCY is next)
+  menuBtn(MENU_NEXT, 'NEXT ▸', list.length ? CARD_GRAY : IN_GAME_PAPER.go, 22, null, !list.length);   // (back to the main franchise screen, where FREE AGENCY is next)
 }
 function resignClick(pt) {
   const me = season.team, list = OFF.expiring, pages = Math.ceil(list.length / OFFSEASON.perPage) || 1;
@@ -1969,7 +1969,7 @@ function drawFA() {
     drawPlayerPage(F.sel.from || me, F.sel, null);
     const spot = faHasSpot(me, F.sel), need = F.sel.salary - capRoom(me), ok = spot && need <= 0;
     const cost = signCost(F.sel), rich = LEAGUE.coins >= cost, all = ok && rich;
-    menuBtn(SIGN_BTN, `SIGN  ${fmtM(F.sel.salary)} / ${F.sel.years}Y\n${cost} ¤`, all ? IN_GAME_PAPER.green : CARD_GRAY, 19, null, all);
+    menuBtn(SIGN_BTN, `SIGN  ${fmtM(F.sel.salary)} / ${F.sel.years}Y\n${cost} ¤`, all ? IN_GAME_PAPER.go : CARD_GRAY, 19, null, all);
     coinBox(20, 16, LEAGUE.coins, RES.bright);
     if (!all) {
       ctx.font = 'bold 13px monospace'; ctx.textAlign = 'left'; ctx.textBaseline = 'middle'; ctx.fillStyle = '#c81b1b';
@@ -2015,7 +2015,7 @@ function drawFA() {
     ctx.fillStyle = RES.dim; ctx.textAlign = 'center'; ctx.textBaseline = 'middle'; uiText(`PAGE ${F.page + 1} / ${pages}`, W / 2, 620, 300, 30, 16, 1);
   }
   OFF_ROSTER_BTN.w = 160; menuBtn(OFF_ROSTER_BTN, 'ROSTER', RES.bright, 22); menuBtn(TR_SUG_BTN, 'SUGGESTIONS', RES.bright, 20);   // (ROSTER is narrowed here: the cap meter sits beside it, FA_CAP_BOX)
-  if (F.browse) menuBtn(BACK_BTN, '', RES.bright, 22, backArrow); else menuBtn(MENU_NEXT, OFF.draftDone ? 'NEXT ▸' : 'DRAFT ▸', IN_GAME_PAPER.green);
+  if (F.browse) menuBtn(BACK_BTN, '', RES.bright, 22, backArrow); else menuBtn(MENU_NEXT, OFF.draftDone ? 'NEXT ▸' : 'DRAFT ▸', IN_GAME_PAPER.go);
   if (F.dd) { uiModal(); faDDItems().forEach(it => menuBtn(it.b, it.label, (F.pos || 'ALL') === it.pos ? SEL : RES.bright, TOUCH ? 28 : 20)); }   // (the open menu: its own buttons animate, everything drawn before it holds still)
 }
 // the filter dropdown: ALL, then OFFENSE with its positions, then DEFENSE with its positions; once a side is picked the other side's entries grey out
@@ -2079,7 +2079,7 @@ function faClick(pt) {
     if (p.salary > capRoom(me)) { offPopShow({ title: 'NOT ENOUGH CAP', lines: [`Need ${fmtM(p.salary - capRoom(me))} more. Drop someone first.`], more: `You need ${fmtM(p.salary - capRoom(me))} more cap room to sign ${p.name}. Drop a player to free up salary.` }); return; }
     if (LEAGUE.coins < signCost(p)) { offPopShow({ title: 'NOT ENOUGH ¤', lines: wrapLines(`Signing ${p.name} costs ${signCost(p)} ¤ and you have ${LEAGUE.coins}.`, 54) }); return; }
     offPopShow({ title: 'SIGN HIM?', lines: [`${p.name} (${p.tag}, ${p.stars} stars)`, `${fmtM(p.salary)} a year for ${p.years} year${p.years > 1 ? 's' : ''}`, `Costs ${signCost(p)} ¤.`],
-      btns: [{ label: 'CANCEL' }, { label: 'OK', green: true, on: () => faSign(p) }] });
+      btns: [{ label: 'CANCEL' }, { label: 'OK', go: true, on: () => faSign(p) }] });
     return;
   }
   if (F.dd) { faDDClick(pt); return; }
@@ -2279,7 +2279,7 @@ function offToDraft() {
   // (the tutorial is for the first draft only: once it has run, the setting flips to off for every later draft)
   if (OFF.tut || asked) { D.tut = !!OFF.tut || asked === 'on'; if (asked === 'on' && !OFF.tut) { try { localStorage.setItem(DRAFTTUT_KEY, 'off'); } catch (e) {} } go(); return; }
   offPopShow({ title: 'DRAFT TUTORIAL?', lines: ['Want a quick tip at each step?'], more: 'A short popup at every step of the draft explains scouting, picking and carrying picks over.',
-    btns: [{ label: 'TUTORIAL', green: true, on: () => { D.tut = true; try { localStorage.setItem(DRAFTTUT_KEY, 'on'); } catch (e) {} go(); } },
+    btns: [{ label: 'TUTORIAL', go: true, on: () => { D.tut = true; try { localStorage.setItem(DRAFTTUT_KEY, 'on'); } catch (e) {} go(); } },
            { label: 'SKIP', on: () => { try { localStorage.setItem(DRAFTTUT_KEY, 'off'); } catch (e) {} go(); } }] });
 }
 // pick by pick (the draft board): every round is a plan of slots, D.plans[round] = [{ o: the slot's original team, k: who owns it now,
@@ -2470,7 +2470,7 @@ function draftCallDraw() {
   const p = D.pool.find(q => q.name === c.name);
   if (p && p.call && p.callS === c.side) scoutStamp(bx + bw - 44, by - 6, p.call, p.callS, 0.9);
   ctx.restore();
-  if (o >= 1) { if (c.kind !== 'bust' && p) menuBtn(CALL_SHOW, 'SHOW HIM', RES.bright, 20, null, true); menuBtn(CALL_OK, 'OK', IN_GAME_PAPER.green, 22, null, true); }
+  if (o >= 1) { if (c.kind !== 'bust' && p) menuBtn(CALL_SHOW, 'SHOW HIM', RES.bright, 20, null, true); menuBtn(CALL_OK, 'OK', IN_GAME_PAPER.go, 22, null, true); }
 }
 function draftCallClick(pt) {
   const D = OFF.draft, c = D.call, s = draftCallT == null ? 0 : (uiNow() - draftCallT) / 1000;
@@ -2571,11 +2571,11 @@ function drawDraftBoard() {
   uiText(`ROUND ${r}/${DRAFT.rounds}   ${D.label} CLASS   ${D.turn ? 'YOU ARE ON THE CLOCK' : e ? `ON THE CLOCK: ${e.k}` : 'END OF THE ROUND'}`, W / 2, TOUCH ? 72 : 66, 800, 28, 13, 1);
   for (const c of draftCells(r)) drawDraftCell(c, r);
   if (D.round > 1) DRAFT_ARROWS.forEach((b, i) => { const on = i ? r < D.round : r > 1; menuBtn(b, i ? '▸' : '◂', RES.bright, 30, null, on); });
-  if (D.watch) { if (D.meTeam) menuBtn(MENU_NEXT, 'CONTINUE', IN_GAME_PAPER.green); else { menuBtn(DRAFT_SIM_BTN, 'SIM TO\nMY PICK ▸▸', RES.bright, 20); menuBtn(MENU_NEXT, 'NEXT\nPICK ▸', IN_GAME_PAPER.green); } return; }   // (draft night: the watcher has no team: one pick at a time, or sim to his)
+  if (D.watch) { if (D.meTeam) menuBtn(MENU_NEXT, 'CONTINUE', IN_GAME_PAPER.go); else { menuBtn(DRAFT_SIM_BTN, 'SIM TO\nMY PICK ▸▸', RES.bright, 20); menuBtn(MENU_NEXT, 'NEXT\nPICK ▸', IN_GAME_PAPER.go); } return; }   // (draft night: the watcher has no team: one pick at a time, or sim to his)
   if (!D.turn) menuBtn(DRAFT_SIM_BTN, draftMineAhead() ? 'SIM TO\nMY PICK ▸▸' : 'SIM TO\nTHE END ▸▸', RES.bright, 20);
   menuBtn(DRAFT_VIEW_BTN, 'PROSPECTS', RES.bright, 19);
   offCapBar();
-  menuBtn(MENU_NEXT, D.turn ? 'MAKE\nPICK ▸' : 'NEXT\nPICK ▸', IN_GAME_PAPER.green);
+  menuBtn(MENU_NEXT, D.turn ? 'MAKE\nPICK ▸' : 'NEXT\nPICK ▸', IN_GAME_PAPER.go);
 }
 function draftBoardClick(pt) {
   const D = OFF.draft;
@@ -2628,7 +2628,7 @@ function drawDraft0() {
     ctx.fillStyle = RES.dim; ctx.textAlign = 'center'; ctx.textBaseline = 'middle'; uiText(`SCREEN ${D.page + 1} / ${pages}`, W / 2, 620, 300, 30, 16, 1);
   }
   offCapBar();
-  menuBtn(MENU_NEXT, D.turn ? 'SKIP\nROUND ▸' : 'DRAFT\nBOARD ▸', IN_GAME_PAPER.green);
+  menuBtn(MENU_NEXT, D.turn ? 'SKIP\nROUND ▸' : 'DRAFT\nBOARD ▸', IN_GAME_PAPER.go);
   if (D.dd) draftDDItems().forEach(it => menuBtn(it.b, it.label, (D.pos || 'ALL') === it.pos ? SEL : RES.bright, 20));
 }
 // the scouts' phone picks for this pick (a call or an answer to ASK), circled in red pencil on the prospects list
@@ -2652,7 +2652,7 @@ function drawDraftPage(p) {
   menuBtn(DRAFT_SCOUT_BTN, p.scout ? 'SCOUTED' : `SCOUT\n${D.scouts} LEFT`, can ? RES.bright : CARD_GRAY, 20, null, can);
   if (scoutsOn() && p.flag) { ctx.textAlign = 'left'; ctx.textBaseline = 'middle'; ctx.fillStyle = RES.line; uiText(p.flag === 'gen' ? 'SCOUT REPORT: GENERATIONAL' : 'SCOUT REPORT: UNDERRATED', DRAFT_SCOUT_BTN.x, DRAFT_SCOUT_BTN.y - 20, 480, 26, 14, 1, undefined, 480); }   // (just the report, above the SCOUT button: the scout's read range was a tip running under the panel)
   if (scoutsOn() && p.call) scoutStamp(DRAFT_SCOUT_BTN.x - 60, DRAFT_SCOUT_BTN.y + DRAFT_SCOUT_BTN.h / 2, p.call, p.callS, 1.1);   // (BOOM / BUST stamp beside the SCOUT button)
-  menuBtn(DRAFT_PICK_BTN, D.turn ? `DRAFT\n${fmtM(p.salary)} / ${p.years}Y` : 'NOT YOUR\nPICK YET', mine ? IN_GAME_PAPER.green : CARD_GRAY, 19, null, mine);
+  menuBtn(DRAFT_PICK_BTN, D.turn ? `DRAFT\n${fmtM(p.salary)} / ${p.years}Y` : 'NOT YOUR\nPICK YET', mine ? IN_GAME_PAPER.go : CARD_GRAY, 19, null, mine);
   if (!spot) { ctx.textAlign = 'left'; ctx.textBaseline = 'middle'; ctx.fillStyle = '#c81b1b'; uiText('NO ROSTER SPOT: BACK, THEN ROSTER > DROP', 130, 660, 600, 30, 14, 1); }
 }
 function draftClick(pt) {
@@ -2678,7 +2678,7 @@ function draftClick(pt) {
       if (!faHasSpot(me, p)) { dTip('full'); spotFullPop(p, `There is no open ${OFF_GROUPS.includes(p.group) ? 'offensive' : 'defensive'} roster spot for ${p.name}. Go back, open the ROSTER and DROP a player first.`); return; }
       // (the draft ignores the salary cap: capBlocked makes you get under it before the next season starts)
       offPopShow({ title: 'DRAFT HIM?', lines: [`${p.name} (${p.tag}, ${p.stars} stars)`, `${fmtM(p.salary)} a year for ${plural(p.years, 'year')}`, `Round ${D.round}, pick ${D.pi + 1} (#${D.n + 1} overall).`],
-        btns: [{ label: 'CANCEL' }, { label: 'OK', green: true, on: () => draftTake(p) }] });
+        btns: [{ label: 'CANCEL' }, { label: 'OK', go: true, on: () => draftTake(p) }] });
     }
     return;
   }
@@ -3772,7 +3772,7 @@ function moveArrive(old, team) {   // after newSeason
   const lines = [`Welcome to the ${teamFull(team)}.`, up.length ? `Their facilities: ${up.join(', ')}.` : 'Their facilities are old: every building is LVL 1.'];
   if (career.rivals.length) lines.push(`Your old division is now your rivals: ${career.rivals.join(', ')}.`);
   if (career.ceilNews) { lines.push('Your success with ' + NFL[old].city + ' raised your head coach ceiling: a 6th (red) star is now possible.'); career.ceilNews = false; }
-  setTimeout(() => offPopShow({ title: 'NEW TEAM', lines, btns: [{ label: 'OK', green: true }] }), 0);
+  setTimeout(() => offPopShow({ title: 'NEW TEAM', lines, btns: [{ label: 'OK', go: true }] }), 0);
   postNote('newTeam', { coach: coachName(), team: pTeam(team), old: pTeam(old) }, { w: 16, team });
 }
 

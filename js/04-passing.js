@@ -301,7 +301,7 @@ function launchPass(D) {
   }, { r: recs[0], d: Infinity }).r;
   tgt.catchMode = null;
   pstThrow();
-  for (const r of catchers()) { r.jumpPress = null; r.divePress = null; r.jumpQ = 0; r.toe = null; }
+  for (const r of catchers()) { r.jumpPress = null; r.divePress = null; r.jumpQ = 0; r.toe = null; r.toeQ = null; }
   // eyes up once it's in the air: on the ball if the receiver is near him, else on the receiver
   for (const d of back7) { d.eyes = Math.hypot(d.x - tgt.x, d.y - tgt.y) < DB_SKILL.look * YD * Math.min(1.5, dbSkill(d)) ? 'ball' : 'receiver';
     if (d.eyes === 'ball' && d.man && d.headTo !== 'ball' && Math.random() > Math.min(1, (d.hips === 'trail' ? DB_TURN.locateTrail : DB_TURN.locate) * covOf(d))) d.eyes = 'receiver';   // (a man DB who hasn't turned his head finds the ball late: no ball-eyes bonus on PBU / picks)
@@ -742,6 +742,29 @@ function settle(p, dt) {
   p.reach = p.engaged = false;
 }
 
+// after the whistle nobody is pushed: a man on his feet and on his own steers round whoever is in his way (the step he just took, from px / py, is bent
+// round them, shorter if he is boxed in), and one left standing inside another walks clear. A celebration's cast and a man on the turf hold their ground
+function deadGive(p, px, py, dt) {
+  if (p.cel || p.action || p.coast || p.hasBall) return;
+  const A = allPlayers(), R = COLLIDE.r * DEAD_GIVE.r;
+  for (let i = 0; i < A.length; i++) {
+    const o = A[i]; if (o === p || o === p.helpTarget) continue;
+    let nx = px - o.x, ny = py - o.y; const d = Math.hypot(nx, ny);
+    if (d >= R) continue;
+    if (d > 0.01) { nx /= d; ny /= d; } else { nx = 0; ny = (p.num | 0) % 2 ? 1 : -1; }
+    let dx = p.x - px, dy = p.y - py; const into = -(dx * nx + dy * ny);
+    if (into > 0) {   // (heading into him: that part of the step goes round him instead, on the side he is already heading)
+      const side = dy * nx - dx * ny > 0 ? 1 : dy * nx - dx * ny < 0 ? -1 : (p.num | 0) % 2 ? 1 : -1, len = Math.hypot(dx, dy);
+      dx += nx * into - ny * side * into; dy += ny * into + nx * side * into;
+      const l = Math.hypot(dx, dy); if (l > len) { dx *= len / l; dy *= len / l; }
+      p.x = px + dx; p.y = py + dy;
+    }
+    const fixed = o.cel || o.action || o.coast || o.hasBall;
+    if (d < COLLIDE.r * 2 && (fixed || A.indexOf(p) > i) && dx * nx + dy * ny < DEAD_GIVE.walk * YD * dt * 0.5) { const w = DEAD_GIVE.walk * YD * dt; p.x += nx * w; p.y += ny * w; p.moving = true; }   // (standing inside him: he walks out, the other stays)
+  }
+  clampField(p);
+}
+
 // The pass falls incomplete; the ball keeps some momentum and bounces.
 function incomplete(text) {
   stopClock = true;
@@ -794,8 +817,8 @@ function catchDecide(kind) {
   // tougher along the sideline and in traffic, unless he plays it as a possession catch;
   // smothered or doubled, drops go way up
   if (toSideline(tgt) < SIDELINE_ZONE && !secure) prob *= 0.93;
-  if (onHim >= 2) prob *= (secure ? CONTESTED_DOUBLE.secure : CONTESTED_DOUBLE.normal) * Math.pow(CONTESTED_DOUBLE.extra, onHim - 2);
-  else if (onHim === 1) prob *= secure ? CONTESTED_SECURE : CONTESTED;
+  if (onHim >= 2) prob *= contEase((secure ? CONTESTED_DOUBLE.secure : CONTESTED_DOUBLE.normal) * Math.pow(CONTESTED_DOUBLE.extra, onHim - 2));
+  else if (onHim === 1) prob *= contEase(secure ? CONTESTED_SECURE : CONTESTED);
   if (onHim) prob *= mm * HC_HANDS_CONTESTED() * defTraitK(null, 'cov') * pcrPtFight(tgt);   // (pcrPtFight: a QB Career's receiver who trusts him fights for it) (your DC's Bend Don't Break / Third Down Specialist, contested balls only)
   if (onHim && (tgt === rb || tgt.pos === 'RB')) prob *= RB_CONTESTED;
   if (onHim) prob = Math.min(0.99, prob * traffic * AB.cont);
@@ -867,6 +890,9 @@ function tryCatch(text, kind) {
 // A defender arriving at full speed as the ball gets there can lay him out on the spot.
 // Hit hard enough, the ball comes out: a knockout, which is an incompletion (not a fumble).
 // More likely when he's exposed on a leaping or one-handed grab.
+// difficulty (CONTESTED CATCHES): your catcher with a man on him. contEase = a contested multiplier pulled toward 1
+const contK = () => aiOff() ? 1 : diffX('youCont');
+const contEase = m => Math.max(0.05, 1 - (1 - m) / contK());
 function catchHit(kind) {
   // first: a DB right on him can smack it out of his hands as it arrives (likelier if he went up for it)
   // T pressed as it arrives, from close enough: your defender lays the hit stick on the receiver (a sure shot, the ball comes out)
@@ -878,7 +904,7 @@ function catchHit(kind) {
   const pushed = smacker && pushedOff(smacker);   // shoved off his man: he can only punch at it
   if (smacker && pushed && !smacker.action) { smacker.action = 'swat'; smacker.act = { t: 0, dur: 0.3, punch: true }; punchLookPick(smacker, tgt, 'swat'); }
   const vise = xfOn(tgt, 'viseGrip'), enf = d0 => abilOn(d0, 'enforcer') ? ABIL_FX.enforcer : xfOn(d0, 'bigHitter') ? XFX.bigHitter : 1;   // (Vise Grip: nothing jars it loose; Enforcer / Big Hitter: more smacks)
-  if (smacker && !vise && Math.random() < enf(smacker) * (pushed ? SMACK.pushed : smacker.action === 'jump' || smacker.jumped ? SMACK.jumped : SMACK.chance) * (diffFor(smacker).pbu ?? 1) * (1 - JUMP_TIMING.pbu * jq) / rv(tgt, 'ctc', smacker, 'ctc', 'contested')) {
+  if (smacker && !vise && Math.random() < enf(smacker) * (pushed ? SMACK.pushed : smacker.action === 'jump' || smacker.jumped ? SMACK.jumped : SMACK.chance) * (diffFor(smacker).pbu ?? 1) * (1 - JUMP_TIMING.pbu * jq) / rv(tgt, 'ctc', smacker, 'ctc', 'contested') / contK()) {
     tgt.hasBall = false;
     if (!pushed) { smacker.action = 'swat'; smacker.act = { t: 0, dur: 0.3 }; }
     ball.x = tgt.x; ball.y = tgt.y; ball.z = Math.max(ball.z, 10 * S);
@@ -891,7 +917,7 @@ function catchHit(kind) {
                                     dist(x, tgt) > 0.3 * YD)
                        .sort((a, b) => dist(a, tgt) - dist(b, tgt))[0];
   if (puncher && !vise && Math.random() < PUNCH.chance * (diffFor(puncher).punch ?? 1) * defTraitK(puncher, "punch") * (1 - JUMP_TIMING.pbu * jq) * (tgt.catchStyle === 'overBasket' ? PUNCH.basket : 1) *
-                                 rm(puncher, 'ctc', 'ball') / rv(tgt, 'ctc', puncher, 'ctc', 'contested')) {
+                                 rm(puncher, 'ctc', 'ball') / rv(tgt, 'ctc', puncher, 'ctc', 'contested') / contK()) {
     tgt.hasBall = false;
     puncher.action = 'swat'; puncher.act = { t: 0, dur: 0.3, punch: true }; punchLookPick(puncher, tgt, 'swat');
     puncher.face = Math.sign(tgt.x - puncher.x) || puncher.face;
@@ -923,7 +949,7 @@ function catchHit(kind) {
   const risky = (kind === 'jump' || kind === 'jumpOne' || kind === 'one' || kind === 'diveOne') && jq < 0.6;
   const aimT = tackleAim(d, tgt, diveEta(d, tgt.x, tgt.y));
   startDive(d, aimT.x, aimT.y, 0.2, LUNGE_DIST * 1.3);
-  d.hitStick = true; d.tackling = false; d.recoverUntil = clock + 1;
+  d.hitStick = true; d.hsPid = runPid; d.tackling = false; d.recoverUntil = clock + 1;
   // one hand on it, a big hit all but guarantees the ball comes out
   const oneHand = kind === 'one' || kind === 'jumpOne' || kind === 'diveOne';
   const koChance = oneHand ? CATCH_HIT.oneKo : Math.min(CATCH_HIT.koMax, CATCH_HIT.knockout * Math.sqrt(diffLvl().hit) * (diffLvl().pbu ?? 1) * speedMult * (risky ? CATCH_HIT.risky : 1) * (nearSide ? CATCH_HIT.sideKo : 1) * (headOn ? headOn.ko : 1))
@@ -981,6 +1007,8 @@ function jarLoose(c, hx, hy, vx0, vy0, text) {
 
 // where a receiver in the air comes down (on the ground: where he is)
 // close enough to a sideline or the back line of the end zone to need his feet down (toe tap / toe drag)
+// a sideline catch still in the air only queues the footwork (p.toeQ = tap or drag): it starts where his feet come down (updateAction's landing)
+const toeAt = (p, tap) => { if (p.action === 'jump' && p.z > 2) p.toeQ = tap; else toeDown(p, tap); };
 const edgeClose = p => toSideline(p) <= SIDELINE_ZONE || FIELD + ENDZONE - p.x <= SIDELINE_ZONE;
 // the full toe tap (act.fine on a 'toetap'; looks only, so far only the cold open's first catch asks for it). Shares of the action's length: tap1 / tap2 = each
 // foot coming down, off = he steps on out of bounds; hop / step = how high he hangs / the stumble's little hops (sprite units); carry = share of his
@@ -1002,7 +1030,7 @@ function toeDown(p, tap) {
   const hit = back7.some(d => !d.action && d !== p && d.team !== p.team && dist(d, p) < T.hitYd * YD) || (p.team === 'def' && catchers().some(r => !r.action && dist(r, p) < T.hitYd * YD));
   const score = sp / T.fast + (hit ? T.hit : 0) - T.agi * rz(p, 'agi') + over / T.over + (tap ? 0 : T.dragK);
   const end = score < T.stay ? 'stay' : score < T.stumble ? 'stumble' : hit ? 'roll' : tap ? 'fall' : 'slide';
-  p.act = { t: 0, dur: Math.min(M.max, M.base + M.per * sp), out, was, mvx: vx, mvy: vy, end };
+  p.act = { t: 0, dur: Math.max(M.min, Math.min(M.max, M.base + M.per * sp)), out, was, mvx: vx, mvy: vy, end };
   p.toeEnd = end; p.toeEndT = null;
   popup(p, tap ? 'TOE TAP' : 'TOE DRAG', '#7dff8a');
 }
@@ -1016,7 +1044,7 @@ function toeStep(p, a, dt) {
   const e = a.end, u = (a.t - a.dur) / T.stumbleT;
   if (e === 'stumble' && u < 1) { p.z = T.stepH * S * Math.abs(Math.sin(Math.PI * T.hops * u)) * (1 - u); return; }   // (a couple of hops to catch his balance)
   p.z = 0;
-  if (e === 'stay' || e === 'stumble') { p.action = null; return; }
+  if (e === 'stay' || e === 'stumble') { p.action = null; p.vx = p.svx = a.mvx; p.vy = p.svy = a.mvy; p.speed = Math.hypot(a.mvx, a.mvy); return; }   // (he runs on out at what is left of his speed)
   // down out of bounds (TOE_FINE's fall): a fall on over the line, a roll when he was hit, a slide on his hip off a drag
   const F = TOE_FINE.fall, o = a.out || 0, fx = Math.sign(a.mvx) || p.face;
   p.face = fx; p.action = 'down';
@@ -1160,7 +1188,7 @@ function catchBall(text, kind = 'normal') {
     tgt.catchMode = null;
     tgt.claspUntil = clock + CLASP_TIME;
     catchFromSet(tgt);
-    if (tgt.action !== 'dive' && edgeClose(tgt)) toeDown(tgt, tgt.toe ? tgt.toe === 'tap' : tgt.action === 'jump');   // (the tap only out of a real leap: on his feet = the drag)
+    if (tgt.action !== 'dive' && edgeClose(tgt)) toeAt(tgt, tgt.toe ? tgt.toe === 'tap' : tgt.action === 'jump');   // (the tap only out of a real leap: on his feet = the drag)
     tgt.hasBall = true; ball.inAir = ball.loose = ball.live = false;   // (in his hands, not bouncing away: stats only count playCatcher, never set here)
     popup(tgt, 'OUT OF BOUNDS', '#ff6b6b');
     stopClock = true;
@@ -1191,13 +1219,13 @@ function catchBall(text, kind = 'normal') {
     popup(tgt, specText || 'CAUGHT', '#ff9f1c', undefined, !specText, false, specIco);
     tgt.hasBall = true; ball.inAir = ball.loose = ball.live = false;
     // a catch for the score at the side or back of the end zone: he gets his feet down first
-    if (tgt.action !== 'dive' && edgeClose(tgt)) toeDown(tgt, tgt.toe ? tgt.toe === 'tap' : !secure && tgt.action === 'jump');
+    if (tgt.action !== 'dive' && edgeClose(tgt)) toeAt(tgt, tgt.toe ? tgt.toe === 'tap' : !secure && tgt.action === 'jump');
     return touchdown();
   }
   if (tgt.action !== 'dive' && toSideline(tgt) <= SIDELINE_ZONE) {
     // sideline catch: he gets both feet down (he was in bounds where he caught it and where he lands: checked above)
     const tap = tgt.toe ? tgt.toe === 'tap' : !secure && tgt.action === 'jump';   // (the hop only when he landed out of a real leap: a ball caught on his feet is a drag, the ball pulled to his chest)
-    toeDown(tgt, tap);
+    toeAt(tgt, tap);
     catchCall(tgt, false, specText || 'CAUGHT', '#ff9f1c', undefined, !specText, false, specIco);
     tgt.hasBall = true;
     ball.inAir = ball.loose = ball.live = false;
@@ -2649,6 +2677,7 @@ function updateAction(p, dt) {
     p.z = airZ(a.t, a.H);
     if (a.t >= a.dur) {
       p.action = null; p.z = 0; jumpLand(p);
+      if (p.toeQ != null) { const tap = p.toeQ; p.toeQ = null; if (!p.action) toeDown(p, tap); }
       if (!p.action && p.hasBall) p.mvFx = { k: mlLandPick(p), t: clock, o: 0 };   // (looks only: how a catch on his feet lands, see move looks)
       if (!p.hasBall && !p.action) { p.reach = false; p.overShoulder = false; p.noReachUntil = clock + HANDS_DOWN; }   // (came down without it: hands down, no catch pose until the ball is really in reach again)
     }

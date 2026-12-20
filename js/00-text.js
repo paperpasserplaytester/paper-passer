@@ -1111,13 +1111,56 @@ const ANN_LINES = {
 };
 
 // --- changelog entries (CHANGELOG_LINES, the renumbering, GAME_VERSION and the popup are in js/13-post-online.js)
-// Newest version first. Add a new entry at the top of CHANGELOG with every update and bump GAME_VERSION by 0.1 (pre-release numbering: v0.9 -> v0.10 -> v0.11 ...; v1.0 only for the full release).
+// Newest version first. Add a new entry at the top of CHANGELOG with every update (GAME_VERSION numbers itself from the list: pre-release numbering: v0.9 -> v0.10 -> v0.11 ...; v1.0 only for the full release).
 // made-up colleges for the draft board (a prospect's school comes from a hash of his name: never stored)
 const DRAFT_SCHOOLS = ['BAYOU STATE', 'GREAT LAKES TECH', 'NORTH PRAIRIE', 'COASTAL A&M', 'RED RIVER', 'IRON VALLEY', 'SUMMIT STATE', 'PINE RIDGE', 'DESERT POLY', 'HARBOR CITY', 'OLD DOMINION HILLS', 'TWIN FORKS',
   'CEDAR FALLS STATE', 'GULF SHORE', 'HIGH PLAINS', 'MILL CREEK', 'CANYON STATE', 'LAKESHORE', 'EAST TIMBER', 'COPPER MOUNTAIN', 'RIVERBEND', 'STONE HARBOR', 'BLUE MESA', 'WEST DELTA', 'GRANITE STATE TECH',
   'MAGNOLIA', 'SILVER LAKE', 'FORT ASH', 'PALMETTO BAY', 'BIG SKY NORTH', 'CAPITAL CITY', 'THREE RIVERS', 'SAGEBRUSH', 'MAPLE GROVE', 'SOUTH RIDGE', 'TIDEWATER', 'ELK RAPIDS', 'SUNCOAST', 'BLACK HILLS TECH', 'WINDWARD'];
 const CHANGELOG = [
   { v: "v0.100", secs: [
+    ["COVERAGE AND DIFFICULTY", [
+      "Defensive backs run the same speed on every difficulty, deep routes included: no more slow cover and a sudden burst at the catch. Difficulty changes their reads and skills.",
+      "Easier passing now comes more from your catching: a new CONTESTED CATCHES slider, fewer drops, more highlight grabs, less broken coverage.",
+      "Career: ADAPTIVE difficulty moves much faster. In Career and franchise it also shifts during a game with how you play and the score.",
+    ]],
+    ["COMBINE AND 5 STARS", [
+      "Combine: every field drill shows your own player and face (a back or defensive back no longer watched a teammate run it).",
+      "3-cone and shuttle: quicker, sharper, over a longer course; the clock is the real run, and the card records exactly that time.",
+      "Power Offense and Iron Defense stickers are now 3, 4 and 5 stars (bronze, silver, gold).",
+      "Career: the ALL YOU sticker (finish a season on a team with a 5 star offense and defense) unlocks the ALL YOU iconic touchdown celebration.",
+      "QB throws: the arm and the ball follow one 3D path, layered by depth (near arm over the helmet, far arm behind), with a real cocked \"L\" by the ear and the shoulders turned side-on first.",
+    ]],
+    ["DIVES AND CATCHES", [
+      "Catches seen from behind turn the head and hands to the ball, the name is on the back of the jersey, the sideline chain stays put, dunked balls drop from the hand, and nobody walks through anybody after the whistle.",
+      "A receiver catching on the run reaches for the ball instead of pumping his arms until it hits him; a juggled ball no longer crosses his arms, and a celebration's ball sits in the glove, not over it.",
+      "Seen from behind, a receiver twists his body toward the ball whichever side it comes from. A ball under him while he jumps is a miss. Receivers sometimes attack a ball instead of waiting for it over the shoulder.",
+      "Sideline catches: W (toe tap) and S (toe drag) go for the ball right up to the line and keep his speed, and the footwork starts when his feet come down from a leap.",
+      "Celebrations: a player just carrying the ball holds it in his normal tuck, and the shop's dunk cards slam the ball down through the crossbar.",
+      "Dives rebuilt: the arms reach out for the ball wherever it is, the near hand over the ball, the body stretched out flat with the legs trailing, and a ball carried in a dive stays in his gloves.",
+      "Replays and highlights run at the game's own speed, players off the live camera no longer flicker or snap in them, saved or exported highlights keep their poses, and they stay smooth on phones drawing 30 frames a second.",
+    ]],
+    ["TYPING AND DB CAREER", [
+      "Phones: a taller top bar, bigger pause / settings / star buttons that are easier to hit, a smaller weather badge clear of the corner, PUNT / FIELD GOAL bottom right and the names tip bottom left.",
+      "Green buttons are now blue, key tips start off, and the difficulty line in replays sits bottom right.",
+      "Online: the host can use CUSTOM difficulty sliders, the announcers sit at their normal height and a phone guest can double tap to celebrate.",
+      "Every text field takes Ctrl+A, Ctrl+Backspace, Ctrl+C and Ctrl+V (names, searches, nicknames, the join code).",
+      "Kickoff returns: the other returner leads the whole return, blocking the cover man closest to the carrier.",
+      "DB career: coach trust rises easier and only falls while your game grade is under a C; you can always move before the snap; a catch beside you on someone else's man marks you down; the grade also moves on hit sticks, tips, getting blocked or pancaked, and misses and catches hurt more; QBs look your way a little more.",
+      "Defense: your tackle angle is easier to find (a lean toward the ball carrier), a missed leap beside the catcher mostly still tackles him, deep zone defenders sit 2 yd deeper, and the CPU QB looks at the deep route first more often.",
+      "Snow is cheaper to draw on phones.",
+      "Career notes: the coverage, play call and DB job notes sit low in the backfield corner and never cover each other, buttons or tips; with no room there a note may sit on empty field away from the play. Phone notes never name keys (hit sticks, cuts, jams, hand fights, press).",
+      "DB and WR careers: the camera leans toward your man, and he and his zone are never under the scoreboard or off screen. The jam lesson explains first, slows down, and any up or down swipe on him jams. The hit stick lesson is easier. College offenses are sharper and throw at you more.",
+      "Combine events, practice drills and Career practice drop the grey top bar: the field runs to the top, pause stays.",
+      "Fixed: a well-timed pick could spin your defender around in the air as the ball reached him and slip past his hands.",
+      "Fixed: DB career could freeze at the snap with everyone in one spot and NaN yards, when the other corner was given your blitz.",
+    ]],
+    ["PHONES: TYPING, SOUND AND TEXT", [
+      "The first tap on a text field opens the phone keyboard (settings, free agent and trade search, names, NEW PLAYER).",
+      "Player nicknames and coordinator names can be typed on a phone keyboard.",
+      "COPY CODE, COPY LINK and IMPORT work on the first tap on phones.",
+      "Sound starts on your first tap on phones, online too.",
+      "Button labels and team names stay inside their buttons on phones (matchup, online, team lists).",
+    ]],
     ["KICKOFF RETURNS AND FIXES", [
       "Kickoffs now have two returners deep: the best and second best. The computer mostly kicks to the better one, and the other turns upfield to lead block.",
       "Kickoff returns are easier: no slowdown for running back and cutting upfield, and the return wall holds its blocks longer. Punts play as before.",
@@ -5880,6 +5923,7 @@ const ANN_CELEB = {
   pcWaveBye: { A: 'A slow wave goodbye!|Bye to the other bench!|Number {num} waves them off!|See ya!', B: 'Cold.|Done.|Gone.' },
   pcSuitcase: { A: 'The suitcase!|Snap the latches!|Number {num} pulls the ball out!|Packed and ready!', B: 'Business trip.|Travel.|Funny.' },
   pcKissRing: { A: 'He kisses the knuckle!|Fist up, a kiss!|Number {num} shows the camera!|Ring kiss!', B: 'Champion.|Love it.|Classy.' },
+  pcAllYou: { A: 'All you!|They point right back at him!|Up on their shoulders!|It is all number {num}!', B: 'Iconic.|What a team.|Deserved.' },
   pcCold: { A: 'Ice cold!|Blows on the fingers, a shiver!|Number {num} is frozen still!|Arms crossed, cold!', B: 'Freezer.|Iconic.|Ice in the veins.' },
   pcPalm: { A: 'He palms it high!|One hand up top!|Number {num} holds it up!|Palmed!', B: 'Big hands.|Iconic.|Show it.' },
   pcFollow: { A: 'Holding the follow-through!|Arm out, admiring it!|Number {num} holds the pose!|Look at that throw!', B: 'Textbook.|Iconic.|Pretty.' },

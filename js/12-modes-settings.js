@@ -1041,7 +1041,7 @@ function drawOneVOne() {
     ctx.lineTo(back.x + 64, back.y + 32); ctx.lineTo(back.x + 64, back.y + 48); ctx.lineTo(back.x + 42, back.y + 48);
     ctx.lineTo(back.x + 42, back.y + 60); ctx.closePath(); ctx.fill();
   });
-  menuBtn(MENU_NEXT, 'PLAY ▸', IN_GAME_PAPER.green);
+  menuBtn(MENU_NEXT, 'PLAY ▸', IN_GAME_PAPER.go);
   if (SETTINGS.weather !== false) {   // the weather: the exhibition's button without the forecast (CLEAR -> ... -> HEAVY SNOW -> AUTO = the home city's usual)
     const v = exhibition.wx, auto = v == null || v === 'AUTO', code = auto ? 0 : v;
     menuBtn(OV_WX_BTN, '', RES.bright, 20, b => {
@@ -1143,8 +1143,8 @@ function drawTeamPicker() {
       const cy = bb.y + bb.h / 2;
       if (g) { if (g.logo) { const L = g.logo, k = 46 / Math.max(L.width, L.height); ctx.drawImage(L, bb.x + 44 - L.width * k / 2, cy - L.height * k / 2, L.width * k, L.height * k); } }
       else drawLogo(b.key, bb.x + 44, cy, 46);
-      ctx.fillStyle = RES.line; ctx.font = 'bold 18px monospace'; ctx.textAlign = 'left';
-      ctx.fillText(`${g ? g.name : teamFull(b.key)}`.slice(0, 22), bb.x + 88, cy + 1);
+      ctx.fillStyle = RES.line; ctx.textAlign = 'left';
+      { const nw = bb.w - 232 - 88 - UI_TEXT.edge; uiText(`${g ? g.name : teamFull(b.key)}`, bb.x + 88, cy + 1, nw, bb.h - 8, 18, 2, 'bold #px monospace', nw); }   // (the name fits the gap before the O stars)
       // the team's stars on the right: offense (white), then defense (black)
       const st = g ? g.stars || { off: 3, def: 3 } : teamStars(b.key), C = g ? g.cols : b.key;
       ctx.font = 'bold 14px monospace'; ctx.fillStyle = RES.line;
@@ -1629,7 +1629,7 @@ const WX_SPL = [];
 function wxSplashTick(dt) {
   for (let i = WX_SPL.length - 1; i >= 0; i--) { const q = WX_SPL[i]; q.t += dt; q.x += q.vx * dt; q.y += q.vy * dt; q.z += q.vz * dt; q.vz -= 900 * dt; if (q.t >= WX_X.pud.splashLife || q.z < 0) WX_SPL.splice(i, 1); }
   if (wxStage() < 2 || liteSlow || touchLite() || state === 'pre' || state === 'done' || state === 'sim' || (rec && rec.replaying)) return;
-  const P = WX_X.pud, vw = (W / camZ()) / 2 + 2 * YD, vh = ((H - TOP_BAR) / camZ()) / 2 + 2 * YD, me = controlledPlayer();
+  const P = WX_X.pud, vw = (W / camZ()) / 2 + 2 * YD, vh = ((H - viewTop()) / camZ()) / 2 + 2 * YD, me = controlledPlayer();
   for (const p of allPlayers()) {
     if ((p.z || 0) > 2 * S || Math.abs(p.x - camX) > vw || Math.abs(p.y - camY) > vh) { p.wxSpX = null; continue; }
     if (p.wxSpX == null) { p.wxSpX = p.x; p.wxSpY = p.y; continue; }
@@ -1927,14 +1927,14 @@ function wxGround() {
 const wxParts = { rain: [], snow: [], wind: [], t: 0 };
 const fxK = () => (TUI.on && !gfxHi() ? 0.45 : 1) * (liteGame() ? LITE.wx : 1);   // phones / tablets: this share of the particles (rain, snow, wind, footprints) and no gradient glows
 // the weather in the top bar (right end): condition, wind speed and an arrow the way it blows. WX_TOP = its size
-const WX_TOP = { pad: 8, font: 14, icon: 9, touchFont: 22, touchIcon: 13 };
+const WX_TOP = { pad: 8, font: 14, icon: 9, touchFont: 17, touchIcon: 11, touchIn: 24 };   // (touchIn = px in from the visible edge: a phone's rounded corner stays clear of it; a phone's badge is the icon + wind only, the words would cover the score)
 function wxBadge() {
   const g = game.wx; if (!g || !g.on || reelOn() || coldHud()) return;
   const label = g.roof === 'dome' ? 'INDOORS' : g.roof === 'closed' ? 'ROOF CLOSED' : g.ext === 'storm' ? 'THUNDERSTORM' : g.ext === 'bliz' ? 'BLIZZARD' : WX_LABELS[wxCode(g)];
-  const live = wxLive(), txt = live ? `${label}  ${Math.round(WXI.mph)} MPH` : label, T = WX_TOP, by = TOUCH ? TOP_PAD : T.pad, h = TOP_BAR - 2 * by;
+  const live = wxLive(), mph = live ? `${Math.round(WXI.mph)} MPH` : '', txt = TOUCH ? mph || (g.roof === 'dome' ? 'DOME' : g.roof === 'closed' ? 'ROOF' : label) : live ? `${label}  ${mph}` : label, T = WX_TOP, by = TOUCH ? TOP_PAD : T.pad, h = TOP_BAR - 2 * by;
   ctx.save();
   ctx.font = `bold ${TOUCH ? T.touchFont : T.font}px monospace`; ctx.textBaseline = 'middle'; ctx.textAlign = 'left';
-  const k = TOUCH ? 12 : 0, bw = ctx.measureText(txt).width + (live ? 62 : 44) + k, bx = W + (TOUCH ? PAD : 0) - bw - T.pad - TOP_PAD, cy = by + h / 2;   // (TOUCH: bigger, out at the widened screen's own end)
+  const k = TOUCH ? 8 : 0, bw = ctx.measureText(txt).width + (live ? 62 : 44) + k, bx = W - bw - (TOUCH ? T.touchIn - PAD : T.pad + TOP_PAD), cy = by + h / 2;   // (TOUCH: a little bigger, out toward the widened screen's own end)
   ctx.fillStyle = 'rgba(255,255,255,0.08)'; ctx.fillRect(bx, by, bw, h);
   wxIcon(wxCode(g), bx + 16 + k / 3, cy, TOUCH ? T.touchIcon : T.icon, g.roof);
   ctx.fillStyle = '#eef3ff'; ctx.fillText(txt, bx + 32 + k, cy + 1);
@@ -1957,6 +1957,7 @@ function wxEach(p, T, m, kind) {   // every repeat of the tile that puts this pa
   for (let a = a0; a <= a1; a++) for (let b = b0; b <= b1; b++) {
     const x = bx + a * T.tw, y = by + b * T.th;
     if (kind === 0) { ctx.moveTo(x, y); ctx.lineTo(x - D.lx, y - D.ly); }
+    else if (kind === 2) { const r = D.r; ctx.moveTo(x + r, y); ctx.arc(x, y, r, 0, Math.PI * 2); }   // (a flake with no halo: added to the layer's one path)
     else { const Lr = D.Lr, r = D.r; if (Lr.soft) { ctx.fillStyle = Lr._s; ctx.beginPath(); ctx.arc(x, y, r * 1.8, 0, Math.PI * 2); ctx.fill(); } ctx.fillStyle = Lr._c; ctx.beginPath(); ctx.arc(x, y, r, 0, Math.PI * 2); ctx.fill(); }
   }
 }
@@ -1990,7 +1991,7 @@ function wxDraw() {
   if (!g || !g.on) return;
   const now = performance.now(), dt = Math.min(0.05, wxParts.t ? (now - wxParts.t) / 1000 : 0) * (paused || settingsOpen || (rec && rec.replaying && rec.paused) ? 0 : 1);   // (a paused replay / highlight freezes the weather too)
   wxParts.t = now;
-  const top = TOP_BAR, bot = H - FIELD_BOT, hgt = bot - top, x0 = -PAD, ww = W + 2 * PAD;   // (x0 / ww: the whole width of a widened touch screen, so the weather runs to its edges)
+  const top = viewTop(), bot = H - FIELD_BOT, hgt = bot - top, x0 = -PAD, ww = W + 2 * PAD;   // (x0 / ww: the whole width of a widened touch screen, so the weather runs to its edges)
   if (wxLive()) {
     const sx = Math.cos(g.ang) * WXI.mph, sy = Math.sin(g.ang) * WXI.mph;
     ctx.save(); ctx.beginPath(); ctx.rect(x0, 0, ww, H); ctx.clip();   // (the whole picture, bars included: they're drawn over it anyway, so no bare band ever shows)
@@ -2060,13 +2061,19 @@ function wxDraw() {
     // snow: flakes drifting and swaying, big soft ones near the lens, fine specks far away (size by layer only, never by the zoom)
     wxFill(wxParts.snow, Math.round(Math.min(1, WXI.snow) * V.snowN * fk / Math.max(1, nK)), 2);
     const SL = V.snow;
-    for (let pi = 0, PA = wxParts.snow; pi < PA.length; pi++) { const p = PA[pi];
-      const Lr = SL[p.L];
-      p.ph += dt * 1.6 * p.sw;
-      const T = wxMove(p, (sx * 7 + Math.sin(p.ph) * 22 * p.sw) * Lr.spd, (38 + p.r * 30 + sy * 3) * Lr.spd), r = Lr.r * p.r;
+    for (let li = 0; li < SL.length; li++) {   // (a layer with no halo is one path and one fill; the soft near layer draws flake by flake)
+      const Lr = SL[li];
       if (!(Lr._c && Lr._a === Lr.a)) { Lr._a = Lr.a; Lr._c = `rgba(255,255,255,${Lr.a})`; Lr._s = `rgba(255,255,255,${Lr.a * 0.35})`; }
-      D.r = r; D.Lr = Lr;
-      wxEach(p, T, r * 2, 1);
+      const batch = !Lr.soft;
+      if (batch) { ctx.fillStyle = Lr._c; ctx.beginPath(); }
+      for (let pi = 0, PA = wxParts.snow; pi < PA.length; pi++) { const p = PA[pi];
+        if (p.L !== li) continue;
+        p.ph += dt * 1.6 * p.sw;
+        const T = wxMove(p, (sx * 7 + Math.sin(p.ph) * 22 * p.sw) * Lr.spd, (38 + p.r * 30 + sy * 3) * Lr.spd), r = Lr.r * p.r;
+        D.r = r; D.Lr = Lr;
+        wxEach(p, T, r * 2, batch ? 2 : 1);
+      }
+      if (batch) ctx.fill();
     }
     // water drops on the screen: one lands now and then (more in heavier rain), then fades away
     const drops = wxParts.drops || (wxParts.drops = []), L = WX_LOOK;
@@ -2228,7 +2235,7 @@ function stepAudio() {
   // the other one: the fastest man near the camera, not on the ground
   let other = null;
   if (on) {
-    const vw = (W / camZ()) / 2, vh = ((H - TOP_BAR - FIELD_BOT) / camZ()) / 2;
+    const vw = (W / camZ()) / 2, vh = ((H - viewTop() - FIELD_BOT) / camZ()) / 2;
     for (const p of allPlayers()) {
       if (p === me || p.action === 'down' || p.action === 'sit' || Math.abs(p.x - camX) > vw || Math.abs(p.y - camY) > vh) continue;
       if (!other || spd(p) > spd(other)) other = p;
@@ -2809,6 +2816,7 @@ const pracLive = () => !!(exhibition && exhibition.prac);   // (the drill sandbo
 const noCount = () => !!(exhibition && !exhibition.world);   // (a game on the loaded franchise's own rosters that counts for nothing: a practice drill or the matchup screen's plain SCRIMMAGE; every gate that keeps it out of the season (morale, goals, ability counters on roster entries) reads this. A main-menu exhibition has its own stock world)
 const pdrMe = () => exhibition && exhibition.saved && exhibition.saved.you || MATCH.you;   // (your franchise: MATCH.you is the other side while a kick is mirrored / you defend)
 const pdBest = grp => { const R = ROSTER[pdrMe()] || []; if (PDR && PDR.pcr) { const m = R.find(s => s.me && s.group === grp); if (m) return m; } return R.find(s => s.group === grp && !isOut(s)) || R.find(s => s.group === grp) || null; };
+const pdCbCast = () => { const me = PDR && PDR.pcr && typeof pcrMe === 'function' ? pcrMe() : null, qb = pdBest('QB'); return { kind: 'wr', qb, off: me && me !== qb ? me : pdBest('WR'), def: (ROSTER[pdrMe()] || []).find(s => s.group === 'CB' && s !== me) || null }; };   // (a combine field event: the man on it is always him, whatever his position)
 const pdDbCast = () => { const me = PDR && PDR.pcr && typeof pcrMe === 'function' ? pcrMe() : null, sl = !!me && me.group === 'S';   // (a Career defensive back's 1v1: a corner on the outside receiver, a safety on the slot)
   return { kind: sl ? 'slot' : 'wr', qb: pdBest('QB'), off: sl ? (pdBest('TE') || pdBest('WR')) : pdBest('WR'), def: pdBest(sl ? 'S' : 'CB') }; };
 const pdrSpot = (yd, d, togo) => { nextLos = yd * YL; nextDown = d; nextLtg = Math.min(FIELD, nextLos + togo * YL); };
@@ -2952,16 +2960,16 @@ const PRAC_DRILLS = [
     score: r => r.mine ? (r.kind === 'td' ? 1 : Math.min(1, 0.7 + Math.max(0, r.yac) / PRAC_DRILL.yacYd * 0.3)) : r.caught ? 0.3 : 0, ok: 'FOUND THE WINDOW', fix: 'Sit in the soft spot.' },
   // the Career combine's field events and the receivers' GAUNTLET (17: pcbFieldTick steps the rep itself, self; cbKind = its PCB_FX entry; unit 'car' = never in the franchise's pools)
   { id: 'cb40', unit: 'car', name: '40-YARD DASH', reps: 1, tip: 'Hold to set, let go.', self: true, cbKind: 'forty', cbDraw: P => pcbFieldDraw(P),
-    cast: () => ({ kind: 'wr', qb: pdBest('QB'), off: pdBest('WR'), def: pdBest('CB') }), hero: c => c.qb && c.qb.me ? c.qb : c.off,
+    cast: pdCbCast, hero: c => c.qb && c.qb.me ? c.qb : c.off,
     setup: first => pdrOO(first, 'rings'), tick: (P, dt) => pcbFieldTick(P, dt), score: r => r.q || 0, ok: 'FAST TIME', fix: 'Time your steps.' },
   { id: 'cbcone', unit: 'car', name: '3-CONE', reps: 1, tip: 'Tap at each cone.', self: true, cbKind: 'cone', cbDraw: P => pcbFieldDraw(P),
-    cast: () => ({ kind: 'wr', qb: pdBest('QB'), off: pdBest('WR'), def: pdBest('CB') }), hero: c => c.qb && c.qb.me ? c.qb : c.off,
+    cast: pdCbCast, hero: c => c.qb && c.qb.me ? c.qb : c.off,
     setup: first => pdrOO(first, 'rings'), tick: (P, dt) => pcbFieldTick(P, dt), score: r => r.q || 0, ok: 'SHARP CUTS', fix: 'Cut at the cone.' },
   { id: 'cbshuttle', unit: 'car', name: '20-YARD SHUTTLE', reps: 1, tip: 'Tap as you reach the line.', self: true, cbKind: 'shuttle', cbDraw: P => pcbFieldDraw(P),
-    cast: () => ({ kind: 'wr', qb: pdBest('QB'), off: pdBest('WR'), def: pdBest('CB') }), hero: c => c.qb && c.qb.me ? c.qb : c.off,
+    cast: pdCbCast, hero: c => c.qb && c.qb.me ? c.qb : c.off,
     setup: first => pdrOO(first, 'rings'), tick: (P, dt) => pcbFieldTick(P, dt), score: r => r.q || 0, ok: 'QUICK FEET', fix: 'Touch it on time.' },
   { id: 'wrgaunt', unit: 'car', name: 'THE GAUNTLET', reps: 1, tip: 'Tap as each ball arrives.', self: true, cbKind: 'wrgaunt', cbDraw: P => pcbFieldDraw(P),
-    cast: () => ({ kind: 'wr', qb: pdBest('QB'), off: pdBest('WR'), def: pdBest('CB') }), hero: c => c.qb && c.qb.me ? c.qb : c.off,
+    cast: pdCbCast, hero: c => c.qb && c.qb.me ? c.qb : c.off,
     setup: first => pdrOO(first, 'rings'), tick: (P, dt) => pcbFieldTick(P, dt), score: r => r.q || 0, ok: 'CLEAN HANDS', fix: 'Eyes to the next one.' },
   { id: 'lockdown', unit: 'def', contact: true, name: 'LOCKDOWN', reps: 3, tip: 'Stick to him. Swat it away.',
     cast: () => ({ kind: 'wr', qb: pdBest('QB'), off: pdBest('WR'), def: pdBest('CB') }), hero: c => c.def,
@@ -3261,7 +3269,7 @@ function pracBattleClose(bt, winner, P) {   // settle a watched / played battle 
   if (P) { rec.reps = { a: [], b: [] }; P.drills.forEach((d, i) => rec.reps[d.side].push(+(((P.sc[i] || [])[0]) || 0).toFixed(2))); }
   autoPromote(me); recalcTeamStars(); autosaveSoon();
   PR.stamp = { t: uiNow(), rec };
-  if (rec.win === bt.b.name) offPopShow({ title: 'START HIM?', lines: ['He won the battle. Give him the job?'], btns: [{ label: 'NOT YET' }, { label: 'START HIM', green: true, on: () => pracStartHim(rec) }] });
+  if (rec.win === bt.b.name) offPopShow({ title: 'START HIM?', lines: ['He won the battle. Give him the job?'], btns: [{ label: 'NOT YET' }, { label: 'START HIM', go: true, on: () => pracStartHim(rec) }] });
   return rec;
 }
 function pracStartHim(rec) {   // START HIM?: the backup who won takes the loser's place on the depth chart
@@ -4436,7 +4444,7 @@ function unlWatch() {   // (from tourWatch, on the home screen with nothing else
     if (id === 'trade' && !unlTradeCardOK()) { (U.late || (U.late = {})).trade = 1; continue; }   // (the button opens on schedule, its announcement waits)
     const c = UNLOCKS[id].card; if (!c) continue;   // (silent ones open and don't use up the visit)
     UNL.used = true;
-    offPopShow({ title: c[0], lines: [c[1]], demo: unlDemo(c[2]), more: c[3], tip: { t: c[4], ico: c[5] }, unl: id, btns: [{ label: 'OK', green: true, on: () => unlCardOK(id) }] });
+    offPopShow({ title: c[0], lines: [c[1]], demo: unlDemo(c[2]), more: c[3], tip: { t: c[4], ico: c[5] }, unl: id, btns: [{ label: 'OK', go: true, on: () => unlCardOK(id) }] });
     break;
   }
   if (Object.keys(UNLOCKS).every(k => U.on[k] || UNLOCKS[k].opt)) U.all = true;   // (everything open: LEAGUE.unl stops mattering)
@@ -4459,7 +4467,7 @@ function tutqHold(p) { return !!(((tour && tour.id !== 'negotiate') || tutqCard(
 const tutqCard = () => ['ask', 'ft', 'coach', 'ready', 'setup', 'same'].includes(tutPrompt);   // (the tutorial prompts drawn as a card: homeNews' popups wait for them)
 const tutqYear1 = () => tutqOn() && unlLive() && unlYear() === 1;   // (a rookie's takeover year: no record-book card, no expiring-contract alert, no coach upgrade arrow)
 const unlTradeCardOK = () => !tutqOn() || (!!season && unlYear() >= 2 && (season.offseason ? unlYear() > 2 : season.week >= 2));
-function tutqShowUnl(id) { const c = UNLOCKS[id].card; offPopShow({ title: c[0], lines: [c[1]], demo: unlDemo(c[2]), more: c[3], tip: { t: c[4], ico: c[5] }, unl: id, btns: [{ label: 'OK', green: true, on: () => unlCardOK(id) }] }); }
+function tutqShowUnl(id) { const c = UNLOCKS[id].card; offPopShow({ title: c[0], lines: [c[1]], demo: unlDemo(c[2]), more: c[3], tip: { t: c[4], ico: c[5] }, unl: id, btns: [{ label: 'OK', go: true, on: () => unlCardOK(id) }] }); }
 function unlCardOK(id) { UNL.fx = id; UNL.fxT = uiNow(); const W0 = UNL_WALK[id]; if (W0 && !career.tutOff && !(career.tut && career.tut[W0])) tourStart(W0); }   // (a new feature's button lights up, and its walk-through starts right there)
 TOUR_STEPS.homeSched = [TOUR_STEPS.home[0], TOUR_STEPS.home[2]];   // (A13: the schedule / credits and standings / awards steps, played when those boxes arrive after game 2)
 const UNL_WALK = { upg: 'upgWalk' };   // (A15: rosterIntro starts the first time HE opens the roster, tourWatch)
@@ -5399,7 +5407,7 @@ function drawInjuryCall() {
   ctx.fillText(`condition ${condOf(s)}%`, W / 2, 404);
   const canKeep = keepAllowed(s);
   menuBtn(INJ_BTNS.keep, 'KEEP HIM IN', canKeep ? IN_GAME_PAPER.red : IN_GAME_PAPER.off, 24, null, canKeep);
-  menuBtn(INJ_BTNS.bench, 'BENCH HIM', IN_GAME_PAPER.green, 24);
+  menuBtn(INJ_BTNS.bench, 'BENCH HIM', IN_GAME_PAPER.go, 24);
   if (!canKeep) { ctx.fillStyle = RES.dim; ctx.font = 'bold 15px monospace'; ctx.fillText('too hurt to stay in', W / 2, 520); }
 }
 // only a MILD injury can stay in (BAD / SEVERE / season-ending: always benched)
@@ -6081,7 +6089,6 @@ const diffCanEdit = () => !tut && onlHostOnly() && (diffSettable() || inSave());
 const diffUiPreset = () => exhibition ? exhibition.diff || SETTINGS.difficulty : SETTINGS.difficulty;
 const diffUiD = () => { const m = diffUiMode(); return m === 'dynamic' ? (inSave() ? DIFFV.dyn.D : DYN_START) : DIFF_D[diffUiPreset()] ?? 0.5; };
 const diffLabel = () => { const m = diffUiMode(); return m === 'dynamic' ? 'ADAPTIVE' : m === 'custom' ? 'CUSTOM' : dn(diffUiPreset()); };
-const diffCanCustom = () => diffCanEdit() && !(exhibition && exhibition.online);
 // (display only: NORMAL always reads 1.00x and sits in the middle of the bar, whatever the real number is; sliders whose NORMAL is 0 or negative show the change from NORMAL)
 const diffPos = (s, v) => Math.max(0, Math.min(1, diffPos0(s, v)));   // (clamped: a knob never leaves its bar)
 const diffPos0 = (s, v) => v <= s.n ? (s.n > s.lo ? 0.5 * (v - s.lo) / (s.n - s.lo) : 0.5) : (s.hi > s.n ? 0.5 + 0.5 * (v - s.n) / (s.hi - s.n) : 0.5);
@@ -6089,7 +6096,7 @@ const diffFromPos = (s, t) => t <= 0.5 ? s.lo + (s.n - s.lo) * t / 0.5 : s.n + (
 const diffFmt = (s, v) => s.n > 0 ? `${(v / s.n).toFixed(2)}x` : `${v - s.n >= 0 ? '+' : ''}${s.step < 1 ? (v - s.n).toFixed(1) : Math.round(v - s.n)}${s.fmt === 'yd' ? ' yd' : ''}`;
 const diffPersist = () => { if (inSave()) { try { autosaveSoon(); } catch (e) {} } else saveSettings(); };
 function diffSetMode(m) {
-  if (!diffCanEdit() || (m === 'custom' && !diffCanCustom()) || (exhibition && m === 'dynamic')) return;
+  if (!diffCanEdit() || (m === 'custom' && !diffCanEdit()) || (exhibition && m === 'dynamic')) return;
   const st = diffSt();
   if (m === 'custom' && st.mode !== 'custom') diffSeedCustom(st);   // (starts where you were)
   st.mode = m;
@@ -6101,7 +6108,7 @@ function diffSetPreset(k) {
   diffPersist();
 }
 function diffSetSlider(s, v) {
-  if (!diffCanCustom()) return;
+  if (!diffCanEdit()) return;
   const st = diffSt();
   if (st.mode !== 'custom') { diffSeedCustom(st); st.mode = 'custom'; }
   st.sliders[s.key] = diffLim(s, +(Math.round(v / s.step) * s.step).toFixed(4));
@@ -6117,7 +6124,7 @@ function diffSeedCustom(st) {
   st.masters = ms; st.sliders = sl; st.cs = 1;
 }
 function diffSetMaster(id, D) {
-  if (!diffCanCustom()) return;
+  if (!diffCanEdit()) return;
   const st = diffSt();
   if (st.mode !== 'custom') { diffSeedCustom(st); st.mode = 'custom'; }
   st.masters[id] = diffMLim(Math.round(D * 100) / 100);
@@ -6136,7 +6143,7 @@ function diffItems() {
   return items;
 }
 function drawDiffUI() {
-  const m = diffUiMode(), edit = diffCanEdit(), cus = diffCanCustom(), Y = IN_GAME_PAPER.yellow, U = diffUI;
+  const m = diffUiMode(), edit = diffCanEdit(), cus = diffCanEdit(), Y = IN_GAME_PAPER.yellow, U = diffUI;
   resPanel(50, 50, 560, 620, [['DIFFICULTY', null]], RES.bright);
   DLIST.rx = 1240 + (TOUCH ? Math.min(PAD, DLIST_T.extra) : 0); DLIST.bw = TOUCH ? DLIST_T.bw : 175; DLIST.bx = TOUCH ? DLIST.rx - DLIST_T.rst.w - 82 - DLIST.bw : 935;
   resPanel(640, 50, DLIST.rx - 640, 620, [[m === 'custom' ? 'CUSTOM SLIDERS' : 'SLIDERS  (drag one to go custom)', null]], RES.bright);
@@ -6233,11 +6240,11 @@ function diffClick(p) {
   const r = diffRows[i], s = r.s; diffUI.sel = i;
   if (r.M) {
     if (r.M.rules) return diffToggle(r.M);
-    if (p.x >= diffRstX() - 2) { if (diffCanCustom() && Math.abs(diffUiMasterD(r.M.id) - 0.5) > 1e-9) diffSetMaster(r.M.id, 0.5); return; }
-    if (p.x >= DLIST.bx - 10 && p.x <= DLIST.bx + DLIST.bw + 10) { if (diffCanCustom()) { diffDrag = { M: r.M }; diffDragTo(p.x); } return; }
+    if (p.x >= diffRstX() - 2) { if (diffCanEdit() && Math.abs(diffUiMasterD(r.M.id) - 0.5) > 1e-9) diffSetMaster(r.M.id, 0.5); return; }
+    if (p.x >= DLIST.bx - 10 && p.x <= DLIST.bx + DLIST.bw + 10) { if (diffCanEdit()) { diffDrag = { M: r.M }; diffDragTo(p.x); } return; }
     return diffToggle(r.M);
   }
-  if (p.x >= diffRstX() - 2) { if (!diffCanCustom()) return; if (diffSt().mode === 'custom') { delete diffSt().sliders[s.key]; diffPersist(); } else if (!s.m && diffUiVals()[s.key] !== s.n) diffSetSlider(s, s.n); return; }   // (RST: back to its master, or to PRO with no master)
+  if (p.x >= diffRstX() - 2) { if (!diffCanEdit()) return; if (diffSt().mode === 'custom') { delete diffSt().sliders[s.key]; diffPersist(); } else if (!s.m && diffUiVals()[s.key] !== s.n) diffSetSlider(s, s.n); return; }   // (RST: back to its master, or to PRO with no master)
   if (p.x >= DLIST.bx - 10 && p.x <= DLIST.bx + DLIST.bw + 10) { diffDrag = s; diffDragTo(p.x); }
 }
 function diffKey(e) {
@@ -6252,7 +6259,7 @@ function diffKey(e) {
   } else if (e.code === 'Enter' || e.code === 'NumpadEnter') {
     e.preventDefault(); const r = diffRows[U.sel]; if (r && r.M) diffToggle(r.M);
   } else if (e.code === 'Backspace' || e.code === 'Delete') {
-    e.preventDefault(); const r = diffRows[U.sel]; if (r && diffSt().mode === 'custom' && diffCanCustom()) { if (r.M) { if (!r.M.rules) diffSetMaster(r.M.id, 0.5); } else { delete diffSt().sliders[r.s.key]; diffPersist(); } }
+    e.preventDefault(); const r = diffRows[U.sel]; if (r && diffSt().mode === 'custom' && diffCanEdit()) { if (r.M) { if (!r.M.rules) diffSetMaster(r.M.id, 0.5); } else { delete diffSt().sliders[r.s.key]; diffPersist(); } }
   }
   const r = diffRows[U.sel]; if (r) { if (r.y < DLIST.top) U.scroll -= DLIST.top - r.y; else if (r.y + r.h > DLIST.bottom) U.scroll += r.y + r.h - DLIST.bottom; }
 }
@@ -6841,16 +6848,16 @@ function acctRender() {
     if (c.slots) h += p(`Changed on both: ${esc(syncSlotNames(c.mine || c.local, c.slots))}. Keep which?`, 'var(--ink)') + p(`CLOUD, ${syncAgo(c.t)}`);   // (everything else is merged already)
     else { h += p('This device and the cloud differ. Keep which one?', 'var(--ink)');
     h += p(`CLOUD, ${syncAgo(c.t)}: ${bundleInfo(c.data)}`) + p(`THIS DEVICE: ${bundleInfo(c.local)}`); }
-    h += row(btn('cloud', 'USE CLOUD', P.blue), btn('upload', 'KEEP THIS DEVICE', P.green));
+    h += row(btn('cloud', 'USE CLOUD', P.blue), btn('upload', 'KEEP THIS DEVICE', P.go));
   } else if (acct) {
     h += p(`Signed in as <span style="color:var(--ink)">${esc(acct.user.toUpperCase())}</span>`) + p(`Last synced: ${sync.busy ? 'SYNCING...' : syncAgo(acct.at)}`);
-    h += row(btn('sync', 'SYNC NOW', P.green), btn('out', 'SIGN OUT', P.red));
+    h += row(btn('sync', 'SYNC NOW', P.go), btn('out', 'SIGN OUT', P.red));
   } else {
     const nu = U.mode === 'new';
     h += p(nu ? 'One account for all your devices.' : 'Sign in to play your saves anywhere.');
     h += `<form onsubmit="return false">${field('u', 'USERNAME', 'text', 'username')}${field('p', 'PASSWORD', 'password', nu ? 'new-password' : 'current-password')}${nu ? field('p2', 'PASSWORD AGAIN', 'password', 'new-password') : ''}</form>`;
     if (nu) h += `<div class="acc-warn">No password reset. Write it down!</div>`;
-    h += row(nu ? btn('create', 'CREATE ACCOUNT', P.green) : btn('signin', 'SIGN IN', P.green));
+    h += row(nu ? btn('create', 'CREATE ACCOUNT', P.go) : btn('signin', 'SIGN IN', P.go));
     h += `<a href="#" class="acc-link" data-a="mode">${nu ? 'HAVE AN ACCOUNT? SIGN IN' : 'NEW? MAKE AN ACCOUNT'}</a>`;
   }
   if (note) h += p(note, /\.\.\.$|CREATED|SIGNED IN|UPLOADED|UP TO DATE/.test(note) ? (dark ? '#9be7a0' : '#2f7a4a') : '#c0453a');
@@ -7395,6 +7402,7 @@ function drawSlots() {
   }, !U.confirm);
   if (U.mode !== 'save') menuBtn(SLOT_NEW, U.mode === 'career' ? 'NEW\nPLAYER' : 'NEW\nCAREER', RES.bright, 20, null, !U.confirm);
   if ((U.mode === 'franchise' || U.mode === 'career') && slotFree(U.mode === 'career') < 0) { ctx.fillStyle = RES.dim; ctx.textAlign = 'center'; ctx.textBaseline = 'middle'; uiText('ALL SAVE SLOTS ARE FULL', W / 2, 84, 500, 22, 18, 1); }
+  if (U.mode !== 'save' && !U.confirm) tapNow(IO.btn);
   if (U.mode !== 'save') menuBtn(IO.btn, 'IMPORT', RES.bright, 24, null, !U.confirm);   // (top left: the save screen writes a file, the load screens read one)
   if (U.confirm) {   // are you sure
     ctx.fillStyle = 'rgba(0,0,0,0.45)'; ctx.fillRect(0, 0, W, H); uiModal();
@@ -8113,9 +8121,9 @@ function drawQs() {
   // ◂ BACK / USE RECOMMENDED / NEXT ▸ (the last page: START SEASON / DONE)
   const last = QS.page === P.length - 1, B = lockOn ? QS_LBTN : QS_BTN;
   menuBtn(B.back, QS.page ? '◂ BACK' : QS.full ? '◂ CAREER' : '◂ SETTINGS', RES.bright, 18);
-  if (QS.only) menuBtn(B.next, 'SIGN ▸', IN_GAME_PAPER.green, 20);   // (the new franchise's locker: sign, then the start)
+  if (QS.only) menuBtn(B.next, 'SIGN ▸', IN_GAME_PAPER.go, 20);   // (the new franchise's locker: sign, then the start)
   else if (!last) { menuBtn(B.rec, 'USE\nRECOMMENDED', '#fff3a0', 17); menuBtn(B.next, 'NEXT ▸', RES.bright, 20); }
-  else menuBtn(QS_BTN.start, QS.full ? 'START SEASON ▸' : 'DONE ▸', QS.stamped ? '#3f8a5a' : CARD_GRAY, 20, null, !!QS.stamped);
+  else menuBtn(QS_BTN.start, QS.full ? 'START SEASON ▸' : 'DONE ▸', QS.stamped ? IN_GAME_PAPER.go : CARD_GRAY, 20, null, !!QS.stamped);
 }
 QS_BTN.start = { x: 600, y: 630, w: 304, h: 54 };
 function qsClick(p) {

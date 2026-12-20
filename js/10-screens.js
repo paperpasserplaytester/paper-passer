@@ -42,7 +42,7 @@ function drawScout() {
   ctx.fillStyle = RES.line; ctx.font = 'bold 18px monospace'; ctx.textAlign = 'center';
   ctx.fillText(bonus ? `THEY OFFER A ${bonus} ¤ SIGNING BONUS` : price ? `THEY ASK ${price} ¤ TO HIRE YOU (YOU HAVE ${LEAGUE.coins} ¤)` : '', W / 2, 580);
   if (price) { const hg = haggled(k); menuBtn(TS_NEG, hg ? 'HAGGLED' : 'HAGGLE', hg ? CARD_GRAY : RES.bright, 20, null, !hg); }
-  menuBtn(TS_TAKE, !ok ? (isPast(k) ? 'CLOSED' : 'NOT OFFERED') : price && !rich ? `NEED ${price} ¤` : bonus ? `TAKE JOB\n+${bonus} ¤` : price ? `SIGN\n-${price} ¤` : 'TAKE JOB', ok && rich ? IN_GAME_PAPER.green : CARD_GRAY, 20, null, ok && rich);
+  menuBtn(TS_TAKE, !ok ? (isPast(k) ? 'CLOSED' : 'NOT OFFERED') : price && !rich ? `NEED ${price} ¤` : bonus ? `TAKE JOB\n+${bonus} ¤` : price ? `SIGN\n-${price} ¤` : 'TAKE JOB', ok && rich ? IN_GAME_PAPER.go : CARD_GRAY, 20, null, ok && rich);
 }
 const TS_NEG = { x: 765, y: 612, w: 200, h: 50 };
 const offerOf = k => OFF && OFF.offers ? OFF.offers[k] || 0 : 0;   // credits a team that called pays you (0 = none)
@@ -58,7 +58,7 @@ function scoutClick(pt) {
     offPopShow({ title: win ? 'THEY AGREE' : 'THEY HARDEN', lines: [win ? 'They come down on the price.' : 'They want more for the trouble.', `New price: ${offerPrice(k)} ¤.`] });
     return;
   }
-  if (inBtn(pt, TS_TAKE) && ok && LEAGUE.coins >= price) offPopShow({ title: 'ACCEPT?', lines: [`Take the ${teamFull(k)} job?`, 'You will leave your current team.', bonus ? `They pay you ${bonus} ¤.` : price ? `It costs you ${price} ¤.` : ''].filter(Boolean), btns: [{ label: 'CANCEL' }, { label: 'OK', green: true, on: () => {
+  if (inBtn(pt, TS_TAKE) && ok && LEAGUE.coins >= price) offPopShow({ title: 'ACCEPT?', lines: [`Take the ${teamFull(k)} job?`, 'You will leave your current team.', bonus ? `They pay you ${bonus} ¤.` : price ? `It costs you ${price} ¤.` : ''].filter(Boolean), btns: [{ label: 'CANCEL' }, { label: 'OK', go: true, on: () => {
     if (bonus) { LEAGUE.coins += bonus; payToFly += bonus; payFrom = [W / 2, H / 2]; } else LEAGUE.coins -= price;
     scoutUI.team = null; moveMode = false; offFinish(k); } }] });
 }
@@ -80,7 +80,7 @@ function capBlocked() {
   if (over <= 0.05) return false;
   btnSndAs('locked');
   offPopShow({ title: 'OVER THE SALARY CAP', lines: [`${fmtM(over)} over. Cut or trade to play.`], more: `This league has a hard cap. Your payroll is ${fmtM(payroll(me))} against a cap of ${fmtM(capOf(me))}: you are ${fmtM(over)} over. Drop or trade players to get under it before the season starts.`,
-               btns: [{ label: 'BACK' }, { label: 'TRADES', on: () => tradeOpen(results.screen) }, { label: 'ROSTER', green: true, on: () => offOpenRoster() }] });
+               btns: [{ label: 'BACK' }, { label: 'TRADES', on: () => tradeOpen(results.screen) }, { label: 'ROSTER', go: true, on: () => offOpenRoster() }] });
   return true;
 }
 
@@ -95,7 +95,7 @@ function offBegin() {
   const answer = on => { try { localStorage.setItem(OFFTUT_KEY, on ? 'on' : 'off'); } catch (e) {} OFF.tut = on; offTip('awards'); };
   if (typeof unlFirstOff === 'function' && unlFirstOff() && tutqOn()) { OFF.tut = true; offTip('awards'); return; }   // (a rookie's first offseason always explains each step)
   if (!asked) offPopShow({ title: 'OFFSEASON TUTORIAL?', lines: ['Want a quick tip at each step?'], more: 'A short popup at every step of the offseason explains what is going on: awards, contracts, free agents and job offers.',
-    btns: [{ label: 'TUTORIAL', green: true, on: () => answer(true) }, { label: 'SKIP', on: () => answer(false) }] });
+    btns: [{ label: 'TUTORIAL', go: true, on: () => answer(true) }, { label: 'SKIP', on: () => answer(false) }] });
 }
 function offClick(pt) {
   const s = results.screen;
@@ -664,6 +664,11 @@ const paperInk = c => lum(c) < 0.55 ? '#fff' : RES.line;
 let backBtnNow = null;   // which back button that was (BACK_BTN or the home screen's HOME_BACK)
 let backDrawn = 0;   // when a menu screen last drew its BACK button (Esc presses it)
 let tourBtnDraw = false;   // true while a tutorial tip draws its own buttons (everything else behind it holds still)
+// the rects of this paint where a tap needs the browser's real gesture (a text field opens the phone keyboard, COPY writes the clipboard, IMPORT opens the
+// file picker): the menu tap layer (14) puts a tap released on one through inside the real release, not from its timer. i = the UI_BTNS count when drawn (a modal hides those under it).
+let TAP_NOW = [];
+function tapNow(b) { if (b) TAP_NOW.push({ x: b.x, y: b.y, w: b.w, h: b.h, i: UI_BTNS.length }); }
+function tapNowAt(p) { const from = UI_MODAL.now ? UI_MODAL.idx : 0; for (let i = 0; i < TAP_NOW.length; i++) { const b = TAP_NOW[i]; if (b.i >= from && inBtn(p, b)) return true; } return false; }
 let UI_BTNS = [], UI_BTNS_PREV = [];   // every menuBtn drawn this frame / last frame: a touch on one is the button's, never the joystick's (overUiBtn)
 const MENU_LOCK_GREY = '#a9a9a9';   // a button that can't be pressed here (settings locked during a game)
 // every popup's OK (any menuBtn labelled OK) pops in a beat after it first shows, then wiggles now and then while it waits; looks only (the click
@@ -761,15 +766,16 @@ const flickBusy = () => uiNow() - FLICK_AT < FLICK.hoverMs;
   window.addEventListener('pointerup', () => setTimeout(end, 0), true); }
 // --- menu text fit: small menu text set larger on phones. uiText draws a line where the laptop drew it (same font, spot and size: no pixel moves there);
 // on TOUCH it starts at size x touchK (at least floorTouch when that is near) and fits the box (x, y = the laptop's anchor, read with ctx's textAlign / textBaseline;
-// w x h around it): up to `lines` lines, then a smaller size, never under the laptop's own (the scan lists any under floorTouch). Fits are cached per text + box. Never on the live game frame.
-const UI_TEXT = { finger: 66, tip: 50, wrapMin: 0.55, touchK: 1.5, floorTouch: 20, lineK: 1.15, max: 800, btnK: 1.35, btnPad: 46, btnMin: 0.6 };   // btnK = a menuBtn label's start on TOUCH (a long one wraps to two lines first); btnPad = px kept clear across (material buttons letter wider), never under btnMin x the width (arrow buttons)
+// w x h around it): up to `lines` lines, then a smaller size, down to fitMin x the laptop's (the scan lists any under floorTouch). Fits are cached per text + box. Never on the live game frame.
+const UI_TEXT = { finger: 66, tip: 50, wrapMin: 0.55, touchK: 1.5, floorTouch: 20, lineK: 1.15, max: 800, btnK: 1.35, btnPad: 46, btnMin: 0.6, fitMin: 0.6, edge: 10 };   // btnK = a menuBtn label's start on TOUCH (a long one wraps to two lines first); btnPad = px kept clear across on TOUCH (material buttons letter wider), never under btnMin x the width (arrow buttons); fitMin = the smallest a fitted label / name goes (x its laptop size); edge = px every button label keeps from each side
 const UI_FIT = new Map();
 let UI_TEXT_REC = null;   // (the overlap scan's list of drawn text boxes: null = nothing kept)
-function uiFit(txt, w, h, size, lines, k, font) {   // { s, ls }: the biggest size from size x k down that fits txt in w x h on <= lines lines
+function uiFit(txt, w, h, size, lines, k, font) {   // { s, ls }: the biggest size from size x k down to fitMin x size that fits txt in w x h on <= lines lines
   const key = txt + '|' + w + '|' + h + '|' + size + '|' + lines + '|' + k + '|' + font;
   let f = UI_FIT.get(key); if (f) return f;
   const words = String(txt).split(' '), lk = UI_TEXT.lineK, f0 = ctx.font;
-  for (let s = Math.max(Math.round(size * k), Math.min(UI_TEXT.floorTouch, Math.round(size * k * 1.4))); s >= size && !f; s--) {   // (a tight box: anything between the laptop size and the start)
+  const lo = Math.max(8, Math.round(size * UI_TEXT.fitMin));
+  for (let s = Math.max(Math.round(size * k), Math.min(UI_TEXT.floorTouch, Math.round(size * k * 1.4))); s >= lo && !f; s--) {   // (a tight box: anything between the start and fitMin)
     ctx.font = font.replace('#', s);
     const ls = []; let cur = '', ok = true;
     for (let i = 0; i < words.length && ok; i++) {
@@ -781,9 +787,17 @@ function uiFit(txt, w, h, size, lines, k, font) {   // { s, ls }: the biggest si
     if (ok && ls.length <= lines && (ls.length - 1) * s * lk + s <= h) f = { s, ls };
   }
   ctx.font = f0;
-  if (!f) f = { s: size, ls: [String(txt)] };
+  if (!f) f = { s: lo, ls: [String(txt)], no: true };   // (nothing fits: the smallest, drawn with the box as its maxWidth; no = the caller may keep its own lines)
   if (UI_FIT.size > UI_TEXT.max) UI_FIT.clear();
   UI_FIT.set(key, f); return f;
+}
+function uiShrink(ls, w, size, font = 'bold #px monospace') {   // the size (<= size) at which every line of ls fits w across: one line too wide = smaller, never under 8 (cached)
+  const key = 'S|' + ls + '|' + w + '|' + size + '|' + font;
+  let s = UI_FIT.get(key); if (s) return s;
+  const f0 = ctx.font; ctx.font = font.replace('#', size); let mw = 0; for (const l of String(ls).split('\n')) mw = Math.max(mw, ctx.measureText(l).width); ctx.font = f0;
+  s = mw > w ? Math.max(8, Math.floor(size * w / mw)) : size;
+  if (UI_FIT.size > UI_TEXT.max) UI_FIT.clear();
+  UI_FIT.set(key, s); return s;
 }
 function uiText(txt, x, y, w, h, size, lines = 2, font = 'bold #px monospace', mw) {   // mw = the laptop draw's maxWidth
   if (!TOUCH) { ctx.font = font.replace('#', size); if (mw) ctx.fillText(txt, x, y, mw); else ctx.fillText(txt, x, y); if (UI_TEXT_REC) uiTextRec([String(txt)], x, y, w, h, size, size, mw); return; }
@@ -907,18 +921,18 @@ function menuBtn(b, label, bg, size = 24, face, on = true) {
   }
   if (TOUCH && label === '?' && (b.w !== UI_TEXT.tip || b.h !== UI_TEXT.tip)) { b.x += (b.w - UI_TEXT.tip) / 2; b.y += (b.h - UI_TEXT.tip) / 2; b.w = b.h = UI_TEXT.tip; }   // (a phone: every "?" tip is one size)
   if (TOUCH && label === '?') size = 30;
+  // one fitting rule for every label: wrapped (b.wrap), fitted bigger on a phone menu, and never wider than the button less its edge pad (or its material's label box)
   if (b.wrap && label && !face) {   // (b.wrap = up to that many lines, then smaller: the label fits its button on laptop and touch)
     const f = uiWrapFit(label, b.w - (b.wrapPad || 16), b.h - 8, size, b.wrap, 6);
     label = f.ls.join('\n'); size = f.s;
-  } else if (TOUCH && results && label && (!face || b.fit) && !tourBtnDraw) {   // (a phone menu: the label starts bigger, a long one wraps to two lines before it shrinks)
+  } else if (label && (!face || b.fit) && !tourBtnDraw) {
     const m0 = BTN_MAT_ON ? btnMatOf(b, label) : null, K0 = m0 && BTN_KIND[m0.k];   // (a material button: fitted to its kind's label box, the same one btnMatLabel places it in)
-    const bw = K0 ? btnLabBox(b, K0, m0).w : Math.max(b.w * UI_TEXT.btnMin, b.w - UI_TEXT.btnPad);
-    const f = uiFit(label.indexOf('\n') < 0 ? label : label.replace(/\n/g, ' '), bw, b.h - 12, size, 2, UI_TEXT.btnK, 'bold #px monospace');
-    if (f.s > size || f.ls.length > 1) { label = f.ls.length > 1 ? f.ls.join('\n') : f.ls[0]; size = f.s; }
-    else if (K0) {   // (not even the laptop size fits its kind's box: smaller, so it never runs over the border or the props)
-      const f0 = ctx.font; ctx.font = `bold ${size}px monospace`; let mw = 0; for (const l of label.split('\n')) mw = Math.max(mw, ctx.measureText(l).width); ctx.font = f0;
-      if (mw > bw) size = Math.max(10, Math.floor(size * bw / mw));
+    const bw = K0 ? btnLabBox(b, K0, m0).w : TOUCH ? Math.max(b.w * UI_TEXT.btnMin, b.w - UI_TEXT.btnPad) : b.w - 2 * UI_TEXT.edge;
+    if (TOUCH && results) {   // (a phone menu: the label starts bigger, a long one wraps to two lines before it shrinks)
+      const f = uiFit(label.indexOf('\n') < 0 ? label : label.replace(/\n/g, ' '), bw, b.h - 12, size, 2, UI_TEXT.btnK, 'bold #px monospace');
+      if (!f.no) { label = f.ls.join('\n'); size = f.s; }
     }
+    size = uiShrink(label, bw, size);   // (still too wide: smaller, so it never runs over the border or the props)
   }
   if (b.lockGrey) { bg = MENU_LOCK_GREY; on = false; }   // (a locked setting: flat grey, no hover or press)
   UI_BTNS.push(b);
@@ -1002,7 +1016,7 @@ function btnSprite(b, label, paper, size, face, on) {
       gr.addColorStop(0, 'rgba(255,255,255,0.16)'); gr.addColorStop(0.5, 'rgba(255,255,255,0)'); gr.addColorStop(1, 'rgba(0,0,0,0.08)');
       g.fillStyle = gr; g.fill();
     }
-    g.fillStyle = ink; g.font = `bold ${size}px ${HAND_FONT}`; g.textAlign = 'center'; g.textBaseline = 'middle';   // (the main ctx's own hooks, done here by hand: monospace = the hand font, "3.5 stars" = the star sign)
+    g.fillStyle = ink; CTX_FONT0.set.call(g, `bold ${size}px ${HAND_FONT}`); g.textAlign = 'center'; g.textBaseline = 'middle';   // (the main ctx's own hooks, done here by hand: monospace = the hand font, "3.5 stars" = the star sign; its own font setter, so the baked label is the size the live draw and the fit use, never TEXT_K bigger)
     const lines = label.split('\n');
     lines.forEach((l, i) => g.fillText(l.includes('*') || /star/i.test(l) ? l.replace(/(\d(?:\.\d)?)(?:\s*\*|\s+stars?\b)/gi, '$1★') : l, lx, ly + 2 + (i - (lines.length - 1) / 2) * (size + 6)));
     c._w = b.w + 2 * P; c._h = b.h + 2 * P;
@@ -1370,7 +1384,7 @@ Object.assign(BTN_KIND, {
       const [wk, opp] = (ss || '|').split('|');
       if (opp && typeof drawLogo === 'function') drawLogo(opp, b.x + b.w - 28, b.y - 4, 34);   // (this week's opponent peeking from behind the page)
       bmFill((p, q) => p.rect(q.x - 2, q.y - 2, q.w + 4, q.h + 4), b, '#b98a52', 'rgba(70,45,15,0.6)');   // (the cardboard back)
-      ctx.fillStyle = b._bgPaper && b._bgPaper !== '#fffdf4' ? b._bgPaper : '#c0392b'; ctx.fillRect(b.x, b.y, b.w, 18); ctx.strokeStyle = 'rgba(30,20,15,0.5)';   // (the header wears the button's own colour: home's green CONTINUE stays green) ctx.lineWidth = 1; ctx.strokeRect(b.x, b.y, b.w, 18);
+      ctx.fillStyle = b._bgPaper && b._bgPaper !== '#fffdf4' ? b._bgPaper : '#c0392b'; ctx.fillRect(b.x, b.y, b.w, 18); ctx.strokeStyle = 'rgba(30,20,15,0.5)';   // (the header wears the button's own colour: home's blue CONTINUE stays blue) ctx.lineWidth = 1; ctx.strokeRect(b.x, b.y, b.w, 18);
       for (let i = 0; i < 4; i++) { const x = b.x + b.w * (0.2 + i * 0.2); ctx.fillStyle = '#3a2a1a'; ctx.beginPath(); ctx.arc(x, b.y + 4, 2.4, 0, 7); ctx.fill(); }   // (binding holes)
       ctx.fillStyle = '#ffffff'; ctx.font = 'bold 12px monospace'; ctx.textAlign = 'center'; ctx.textBaseline = 'middle'; ctx.fillText(wk || '', b.x + b.w / 2, b.y + 11);
     },
@@ -1381,9 +1395,9 @@ Object.assign(BTN_KIND, {
       if (c > 1) { ctx.fillStyle = 'rgba(40,25,5,0.28)'; ctx.beginPath(); ctx.moveTo(x1 - c, y1); ctx.lineTo(x1, y1); ctx.lineTo(x1, y1 - c); ctx.closePath(); ctx.fill(); ctx.fillStyle = '#f1ead8'; ctx.beginPath(); ctx.moveTo(x1 - c, y1); ctx.lineTo(x1, y1 - c); ctx.lineTo(x1 - c * 1.1, y1 - c * 1.1); ctx.closePath(); ctx.fill(); ctx.strokeStyle = 'rgba(120,100,70,0.5)'; ctx.lineWidth = 1; ctx.stroke(); }
       if (st.d > 0.02) { ctx.strokeStyle = `rgba(120,100,70,${(0.7 * st.d).toFixed(3)})`; ctx.lineWidth = 1; ctx.beginPath(); for (let x = b.x; x <= b.x + b.w; x += 6) ctx.lineTo(x, b.y + 18 + ((x - b.x) / 6 % 2 ? 2 : -1)); ctx.stroke(); }   // (the torn edge)
     }, snd: v => sndRec('tear', v, { ms: 380, fade: 120 }) },
-  paperball: { hero: true, paper: '#3f8a5a', ink: '#ffffff', shape: bmTorn,   // (the matchup's PLAY: green paper, the go button)
+  paperball: { hero: true, paper: '#3a6fb0', ink: '#ffffff', shape: bmTorn,   // (the matchup's PLAY: blue paper, the go button)
     body(b) {
-      bmFill(bmTorn, b, '#3f8a5a');
+      bmFill(bmTorn, b, '#3a6fb0');
       const px = b.x + b.w - 24, by = b.y + b.h - 10, top = b.y + 12, cb = b.y + b.h * 0.5;   // (finger goalposts: a fist, two fingers up)
       for (const [x0, y0, x1, y1] of [[px, by, px, cb], [px - 11, cb, px + 11, cb], [px - 11, cb, px - 11, top], [px + 11, cb, px + 11, top]]) { bmLn(x0, y0, x1, y1, '#7a4a2a', 6); bmLn(x0, y0, x1, y1, '#efc29a', 4); }
     },
@@ -2806,7 +2820,7 @@ function schedGameClick(w) {
   const tm = top(me), to = top(opp);
   offPopShow({ title: `WEEK ${w}  -  FINAL`, lines: [`${NFL[g.a].city.toUpperCase()} ${g.as}   at   ${NFL[g.h].city.toUpperCase()} ${g.hs}`, mine > theirs ? 'WIN' : mine < theirs ? 'LOSS' : 'TIE', '',
     ...(tm.length ? [NFL[me].nick.toUpperCase(), ...tm] : []), ...(to.length ? [NFL[opp].nick.toUpperCase(), ...to] : [])],
-    btns: [{ label: 'BACK' }, { label: 'STATS', green: true, on: () => { gsOpen('home', w); results.screen = 'exstats'; } }] });
+    btns: [{ label: 'BACK' }, { label: 'STATS', go: true, on: () => { gsOpen('home', w); results.screen = 'exstats'; } }] });
   return true;
 }
 // --- the game stats screen (end of week STATS / end of exhibition PLAYER STATS): HOME (left tab) or AWAY (right tab) team, every player on a
@@ -3135,7 +3149,7 @@ function drawHome() {
 
   // menu buttons: one row along the bottom, evenly spaced, one font size
   menuBtn(HOME_BACK, '', RES.bright, HOME_FS, backArrow);   // back to the start screen
-  homeRow();   // (only the opened buttons, centred between BACK and the green button; hidden ones sit off screen = not clickable)
+  homeRow();   // (only the opened buttons, centred between BACK and the go button; hidden ones sit off screen = not clickable)
   if (unlFO()) { menuBtn(HOME_BTNS[1], 'FRONT\nOFFICE', RES.bright, HOME_FS); unlFlash(HOME_BTNS[1], 'trade');
   if (season && !exhibition) redDot(HOME_BTNS[1], offersNew());   // (unread trade offers)
   for (let i = 0; i < UNL_FO.length; i++) unlFlash(HOME_BTNS[1], UNL_FO[i]);   // (a new FRONT OFFICE feature lights the button that leads there)
@@ -3146,7 +3160,7 @@ function drawHome() {
   if (facOn()) { menuBtn(HOME_BTNS[3], 'FACILITIES', RES.bright, HOME_FS); unlFlash(HOME_BTNS[3], 'fac'); }
   if (pracShown()) { menuBtn(HOME_PRAC, 'PRACTICE', RES.bright, HOME_FS); unlFlash(HOME_PRAC, 'prac'); unlFlash(HOME_PRAC, 'battles'); }
   // (no upgrade arrow next to PRACTICE, ever: practice news waits inside the screen)   // (news from practice: a battle, an injury, a new mentor pairing)
-  menuBtn(MENU_NEXT, season.offseason ? (offHomeStage() === 'resign' ? 'RE-SIGN ▸' : offHomeStage() === 'fa' ? (unlFirstOff() ? 'DRAFT ▸' : 'FREE\nAGENCY ▸') : 'OFFSEASON ▸') : campDue() ? 'PRACTICE ▸' : wk > SEASON_WEEKS ? 'PLAYOFFS ▸' : 'CONTINUE ▸', IN_GAME_PAPER.green, HOME_FS);
+  menuBtn(MENU_NEXT, season.offseason ? (offHomeStage() === 'resign' ? 'RE-SIGN ▸' : offHomeStage() === 'fa' ? (unlFirstOff() ? 'DRAFT ▸' : 'FREE\nAGENCY ▸') : 'OFFSEASON ▸') : campDue() ? 'PRACTICE ▸' : wk > SEASON_WEEKS ? 'PLAYOFFS ▸' : 'CONTINUE ▸', IN_GAME_PAPER.go, HOME_FS);
   if (homeLeave) drawLeaveBox('franchise');
 }
 function drawLeaveBox(what) {   // ARE YOU SURE? before leaving the franchise / the Career for the main menu (click: 14, Esc = STAY)
@@ -3179,7 +3193,7 @@ const HOME_BTNS = [{ x: 20, y: 14, w: 76, h: 66 }, { x: 132, y: 620, w: 209, h: 
 const HOME_CART = { x: 216, y: 14, w: 96, h: 66, mat: BM('cart') };   // home screen: the shop cart, right of THE POST (opens the franchise shop, 17)
 const HOME_PRAC = { x: 813, y: 620, w: 209, h: 80 };   // home screen: PRACTICE (beside FACILITIES; opens the practice load screen)
 const pracBtn = () => HOME_PRAC;   // (the row recentres, so PRACTICE keeps its own object)
-const HOME_ROW = { c: 586, w: 209, gap: 18, off: -9999 };   // the middle of the bottom row (between BACK and the green button): its centre, button width and gap
+const HOME_ROW = { c: 586, w: 209, gap: 18, off: -9999 };   // the middle of the bottom row (between BACK and the go button): its centre, button width and gap
 function homeRow() {   // lay out the opened middle buttons, centred; locked ones go off screen (never drawn, never hit)
   const list = [], all = [HOME_BTNS[1], HOME_BTNS[2], HOME_BTNS[3], HOME_PRAC], R = HOME_ROW;
   if (unlFO()) list.push(HOME_BTNS[1]); if (unlOn('roster')) list.push(HOME_BTNS[2]); if (facOn() && !exhibition) list.push(HOME_BTNS[3]); if (pracShown()) list.push(HOME_PRAC);
@@ -3211,7 +3225,7 @@ const ATTR_NAME = { kpw: 'KICK POWER', kac: 'KICK ACCURACY', str: 'STRENGTH', sp
   agi: 'AGILITY', blk: 'PASS BLOCK', sta: 'STAMINA', rbk: 'RUN BLOCK', tck: 'TACKLING', rst: 'RUN STOP', bal: 'BALANCE', prs: 'PASS RUSH', cov: 'COVERAGE', poi: 'POISE' };
 // (best players first: starters by rating, then backups, and anyone benched / hurt at the very end)
 const HOF_ROSTER_BTN = { x: 1050, y: 620, w: 200, h: 80 };   // (same size as BUY_SPOT_BTN)   // roster screen, bottom right: the HALL OF FAME button (UPGRADES sits left of it)
-const UPG_BTN = { x: 650, y: 620, w: 160, h: 80 };   // roster screen, bottom right: the green UPGRADES button (side 'upg' = every player of yours with one ready, offense and defense)
+const UPG_BTN = { x: 650, y: 620, w: 160, h: 80 };   // roster screen, bottom right: the UPGRADES button (side 'upg' = every player of yours with one ready, offense and defense)
 const upgSpendable = p => (p.upg || 0) > 0 && scoreOf(p) < ptsOf(p) && (ATTRS[p.group] || []).some(a => p.raw[a] < 15 && potAttrs(p, ptsOf(p))[a] > Math.round(p.raw[a]));   // (a waiting upgrade with a box to go in: a player at his potential has none, so he never asks for one)
 const upgTotal = team => (ROSTER[team] || []).reduce((n, p) => n + (upgSpendable(p) ? p.upg : 0), 0);
 const upgArrow = (ux, uy) => {   // the green arrow badge (ux, uy = its top left): bobs and glows gently (UPG_FX)
@@ -3244,7 +3258,7 @@ function spotFullPop(p, text) {
   if (room && !LEAGUE.spotOffer && LEAGUE.coins >= Math.round(SPOT.cost * SPOT.firstOff)) { LEAGUE.spotOffer = 1; LEAGUE.spotSale = 1; autosaveSoon(); }
   if (!room || !LEAGUE.spotSale || LEAGUE.coins < spotCost()) { offPopShow({ title: 'ROSTER FULL', lines: wrapLines(text, 54) }); return; }
   offPopShow({ title: 'ROSTER FULL', lines: [...wrapLines(text, 54), '', `ONE-TIME OFFER: ${Math.round((1 - SPOT.firstOff) * 100)}% OFF`], price: { was: SPOT.cost, now: spotCost() },
-    btns: [{ label: 'LATER', on: () => { delete LEAGUE.spotSale; autosaveSoon(); } }, { label: 'BUY SPOT', green: true, on: () => buySpot(side, false) }] });
+    btns: [{ label: 'LATER', on: () => { delete LEAGUE.spotSale; autosaveSoon(); } }, { label: 'BUY SPOT', go: true, on: () => buySpot(side, false) }] });
 }
 const rosterSide = (team, side) => {
   const st = dcg && dcg.field && team === MATCH.you ? dcg.field : startersOf(team), rank = p => (isOut(p) ? 2 : st.has(p) ? 0 : 1);
@@ -3651,12 +3665,12 @@ const srchGlass = b => {   // the magnifier doodle (the one helper every search 
 const srchQ = S => S.st[S.k] || '';
 const srchClr = B => rectKeep(B, { x: B.x + B.w - 40, y: B.y + 4, w: 36, h: B.h - 8 });
 function srchSet(S, v) { const q = String(v).replace(/[^A-Za-z0-9 '\-.]/g, '').slice(0, S.max || SRCH.max); if (q !== srchQ(S)) { S.st[S.k] = q; if (S.on) S.on(q); } }
-function srchFocus(S, on) { S.st[S.f] = on; KB_T = on ? { get: () => srchQ(S), set: v => srchSet(S, v), done: k => { if (k === 'Escape') srchSet(S, ''); srchFocus(S, false); } } : null; if (KB_TOUCH) { if (!kbIn) kbSetup(); kbSync(); } }
+function srchFocus(S, on) { S.st[S.f] = on; kbField(S, on, () => srchQ(S), v => srchSet(S, v), k => { if (k === 'Escape') srchSet(S, ''); srchFocus(S, false); }, S.max || SRCH.max); }
 function srchDraw(S, b = SRCH.btn, B = SRCH.box) {
   const q = srchQ(S), foc = !!S.st[S.f];
-  menuBtn(b, '', foc || q ? SEL : RES.bright, 20, srchGlass);
+  tapNow(b); menuBtn(b, '', foc || q ? SEL : RES.bright, 20, srchGlass);
   if (!foc && !q) return;
-  UI_BTNS.push(B);
+  tapNow(B); UI_BTNS.push(B);
   ctx.save(); ctx.fillStyle = 'rgba(0,0,0,0.25)'; ctx.fillRect(B.x + 3, B.y + 4, B.w, B.h);
   ctx.fillStyle = '#fffdf4'; ctx.fillRect(B.x, B.y, B.w, B.h); ctx.strokeStyle = foc ? '#2f5fb8' : 'rgba(40,50,70,0.6)'; ctx.lineWidth = foc ? 3 : 2; ctx.strokeRect(B.x, B.y, B.w, B.h);
   ctx.font = 'bold 20px monospace'; ctx.textAlign = 'left'; ctx.textBaseline = 'middle';
@@ -3674,11 +3688,11 @@ function srchClick(S, pt, b = SRCH.btn, B = SRCH.box) {   // true = taken
   return false;
 }
 function srchKey(S, e) {   // a key while the field has the focus: true = taken
-  const q = srchQ(S);
+  if (txtEditKey(e, S, () => srchQ(S), v => srchSet(S, v), 40, /[\x00-\x1f]/g)) return true;
   if (e.key === 'Escape') { srchSet(S, ''); srchFocus(S, false); }
   else if (e.key === 'Enter') srchFocus(S, false);
-  else if (e.key === 'Backspace') srchSet(S, e.ctrlKey ? q.replace(/\s*[^\s]*\s*$/, '') : q.slice(0, -1));
-  else if (!e.ctrlKey && !e.metaKey && e.key.length === 1) srchSet(S, q + e.key);
+  else if (e.key === 'Backspace') srchSet(S, srchQ(S).slice(0, -1));
+  else if (!e.ctrlKey && !e.metaKey && e.key.length === 1) srchSet(S, srchQ(S) + e.key);
   else if (e.key !== 'Tab') return false;
   e.preventDefault(); return true;
 }

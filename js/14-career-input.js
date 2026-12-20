@@ -213,13 +213,13 @@ function drawCareer() {
   carTape(200, -2, 0.03, 80);
   ctx.restore();
   [['first', 'first name'], ['last', 'last name']].forEach(([key, ph], i) => {
-    const f = CAR[key], foc = career.focus === key, base = f.y + f.h - 6;
+    const f = CAR[key], foc = career.focus === key, base = f.y + f.h - 6; tapNow(f);
     ctx.fillStyle = tc; ctx.font = `bold 26px ${CAR_HAND}`; ctx.textAlign = 'left'; ctx.fillText('X', f.x - 28, base - 8);
     ctx.strokeStyle = foc ? tc : ink; ctx.lineWidth = foc ? 3 : 1.8; ctx.beginPath(); ctx.moveTo(f.x, base + 2); ctx.lineTo(f.x + f.w, base + 2); ctx.stroke();
     ctx.font = `bold 32px ${CAR_HAND}`; const txt = career[key] || '';
-    if (foc && career.sel === key && txt) { ctx.fillStyle = 'rgba(80,140,255,0.4)'; ctx.fillRect(f.x + 4, f.y + 4, ctx.measureText(txt).width + 4, f.h - 8); }
+    if (foc && TXT_SEL === 'c' + key && txt) { ctx.fillStyle = 'rgba(80,140,255,0.4)'; ctx.fillRect(f.x + 4, f.y + 4, ctx.measureText(txt).width + 4, f.h - 8); }
     ctx.fillStyle = txt ? ink : 'rgba(34,48,90,0.28)'; ctx.fillText(txt || ph, f.x + 6, base - 6);
-    if (foc && career.sel !== key && now % 1000 < 550) { ctx.fillStyle = ink; ctx.fillRect(f.x + 8 + ctx.measureText(txt).width, f.y + 6, 2.5, f.h - 12); }
+    if (foc && TXT_SEL !== 'c' + key && now % 1000 < 550) { ctx.fillStyle = ink; ctx.fillRect(f.x + 8 + ctx.measureText(txt).width, f.y + 6, 2.5, f.h - 12); }
   });
   if (career.nameErr && now - career.nameErr < 2500) {
     ctx.fillStyle = '#d52b2b'; ctx.font = `bold 17px ${CAR_HAND}`; ctx.textAlign = 'center'; ctx.fillText('sign both lines to go on!', 650, 262);
@@ -334,7 +334,7 @@ function drawCareer() {
       ctx.fillStyle = ink; (pips === 3 ? [[-5, -5], [0, 0], [5, 5]] : [[-5, -5], [5, -5], [0, 0], [-5, 5], [5, 5]]).forEach(([px, py]) => { ctx.beginPath(); ctx.arc(px, py, 1.7, 0, 7); ctx.fill(); }); ctx.restore();
     });
   });
-  menuBtn(MENU_NEXT, 'CONTINUE', IN_GAME_PAPER.green);
+  menuBtn(MENU_NEXT, 'CONTINUE', IN_GAME_PAPER.go);
   wsLgRowDraw(WS_LG_ROW.full);
 }
 // touch screens: a hidden text input takes the focus so the phone's keyboard comes up for the name fields
@@ -348,7 +348,37 @@ function kbSync() {
   kbIn.value = career[career.focus] || '';
   kbIn.focus({ preventScroll: true });
 }
+// a text field takes (on) or lets go of the phone keyboard: the hidden input types through get / set, Enter / Escape call done(key). id = the field;
+// letting go only clears KB_T while this field still owns it
+function kbField(id, on, get, set, done, max) {
+  if (!on && !(KB_T && KB_T.id === id)) return;
+  KB_T = on ? { id, get, set, done } : null;
+  if (KB_TOUCH) try { if (!kbIn) kbSetup(); kbIn.maxLength = max || 14; kbSync(); } catch (e) {}
+}
 window.addEventListener('touchend', e => { if (e.isTrusted && KB_TOUCH && KB_T && kbIn && document.activeElement !== kbIn) try { kbIn.focus({ preventScroll: true }); } catch (x) {} }, true);   // (a field opened by this tap gets the focus again inside the tap's own end, which is what phones need to show the keyboard)
+// every text field typed on a physical keyboard shares this: Ctrl/Cmd+A selects all (the next key replaces it), Ctrl+Backspace deletes a word, Ctrl/Cmd+C copies the
+// field, Ctrl/Cmd+V pastes (the browser's own paste event carries the text, so no clipboard permission is needed). id = who owns the selection; re = the characters the field refuses.
+let TXT_SEL = null, TXT_PASTE = null;
+function txtEditKey(e, id, get, set, max, re) {   // true = the key was taken here (a plain printable key after Ctrl+A clears the field and returns false: the caller types it)
+  const sel = TXT_SEL === id, mod = e.ctrlKey || e.metaKey, k = (e.key || '').toLowerCase();
+  TXT_SEL = null; TXT_PASTE = null;
+  if (mod && k === 'a') { TXT_SEL = id; e.preventDefault(); return true; }
+  if (mod && k === 'c') { try { if (window.isSecureContext && navigator.clipboard) navigator.clipboard.writeText(get()).catch(() => {}); } catch (x) {} TXT_SEL = sel ? id : null; e.preventDefault(); return true; }
+  if (mod && k === 'v') { TXT_PASTE = { sel, set, get, max, re }; return true; }
+  if (e.ctrlKey && e.key === 'Backspace') { set(sel ? '' : get().replace(/\s*[^\s]*\s*$/, '')); e.preventDefault(); return true; }
+  if (sel && !mod && !e.altKey) {
+    if (e.key === 'Backspace') { set(''); e.preventDefault(); return true; }
+    if (e.key.length === 1) set('');
+  }
+  return false;
+}
+window.addEventListener('paste', e => {
+  const P = TXT_PASTE; TXT_PASTE = null;
+  if (!P || (kbIn && document.activeElement === kbIn)) return;   // (the hidden input takes its own paste)
+  const t = ((e.clipboardData && e.clipboardData.getData('text')) || '').replace(/[\r\n\t]+/g, ' ').replace(P.re, '');
+  e.preventDefault();
+  P.set(((P.sel ? '' : P.get()) + t).slice(0, P.max));
+});
 function kbSetup() {
   kbIn = document.createElement('input');
   kbIn.type = 'text'; kbIn.maxLength = 14; kbIn.autocomplete = 'off'; kbIn.autocapitalize = 'words'; kbIn.spellcheck = false; kbIn.enterKeyHint = 'next';
@@ -356,7 +386,7 @@ function kbSetup() {
   kbIn.addEventListener('input', () => {
     if (KB_T) { KB_T.set(kbIn.value); if (kbIn.value !== KB_T.get()) kbIn.value = KB_T.get(); return; }
     if (!career.focus) return;
-    career[career.focus] = kbIn.value.replace(/[^A-Za-z '\-.]/g, '').slice(0, 14); career.sel = null;
+    career[career.focus] = kbIn.value.replace(/[^A-Za-z '\-.]/g, '').slice(0, 14); TXT_SEL = null;
     if (kbIn.value !== career[career.focus]) kbIn.value = career[career.focus];
   });
   kbIn.addEventListener('keydown', e => {
@@ -378,14 +408,14 @@ function drawQuickCareer() {
   tornPath(C); ctx.fillStyle = '#fffdf4'; ctx.fill();
   ctx.fillStyle = ink; ctx.textAlign = 'center'; ctx.textBaseline = 'middle'; carFont('title'); ctx.fillText('SIGN HERE, COACH', W / 2, C.y + 44);
   [['first', 'first name'], ['last', 'last name']].forEach(([key, ph]) => {
-    const f = CAR[key], foc = career.focus === key, base = f.y + f.h - 6, txt = career[key] || '';
+    const f = CAR[key], foc = career.focus === key, base = f.y + f.h - 6, txt = career[key] || ''; tapNow(f);
     ctx.textAlign = 'left'; ctx.textBaseline = 'alphabetic';
     ctx.strokeStyle = foc ? '#2f5fb8' : ink; ctx.lineWidth = foc ? 3 : 1.8; ctx.beginPath(); ctx.moveTo(f.x, base + 2); ctx.lineTo(f.x + f.w, base + 2); ctx.stroke();
     ctx.font = `bold 32px ${CAR_HAND}`; ctx.fillStyle = txt ? ink : 'rgba(34,48,90,0.28)'; ctx.fillText(txt || ph, f.x + 6, base - 6);
     if (foc && now % 1000 < 550) { ctx.fillStyle = ink; ctx.fillRect(f.x + 8 + ctx.measureText(txt).width, f.y + 6, 2.5, f.h - 12); }
   });
   if (career.nameErr && now - career.nameErr < 2500) { ctx.fillStyle = '#d52b2b'; ctx.font = `bold 17px ${CAR_HAND}`; ctx.textAlign = 'center'; ctx.fillText('sign both lines to go on!', W / 2, 272); }
-  menuBtn(QC.go, 'START ▸', IN_GAME_PAPER.green, 26);
+  menuBtn(QC.go, 'START ▸', IN_GAME_PAPER.go, 26);
   wsLgRowDraw(WS_LG_ROW.quick);
   menuBtn(BACK_BTN, '', RES.bright, 22, backArrow);   // (back to the start screen, unsigned; Esc presses it)
 }
@@ -400,7 +430,7 @@ function ftPathDraw() {
   tornPath(C); ctx.fillStyle = '#fffdf4'; ctx.fill();
   ctx.fillStyle = ink; ctx.textAlign = 'center'; ctx.textBaseline = 'middle'; carFont('title'); ctx.fillText('HOW DO YOU START?', W / 2, C.y + 44);
   menuBtn(QC_PATH.rook, 'ROOKIE\nEase me in', RES.bright, 24);
-  menuBtn(QC_PATH.vet, 'VETERAN\nEverything open', IN_GAME_PAPER.green, 24);   // (the highlighted default)
+  menuBtn(QC_PATH.vet, 'VETERAN\nEverything open', IN_GAME_PAPER.go, 24);   // (the highlighted default)
 }
 function ftPathClick(p) {
   if (inBtn(p, QC_PATH.rook)) { career.path = null; FT_PATH = 'rookie'; firstCareerGo(); }
@@ -998,7 +1028,7 @@ function ftAskDraw() {   // the field tutorial's defense card: PLAY DEFENSE? -> 
   ctx.font = 'bold 19px monospace';
   ctx.fillText('Steer one defender on their drives.', W / 2, card.y + 128);
   tourBtnDraw = true;
-  menuBtn(DEF_ASK.play, 'PLAY DEFENSE', IN_GAME_PAPER.green, 22);
+  menuBtn(DEF_ASK.play, 'PLAY DEFENSE', IN_GAME_PAPER.go, 22);
   menuBtn(DEF_ASK.sim, 'NOT NOW', IN_GAME_PAPER.blue, 22);
   tourBtnDraw = false;
   ctx.restore();
@@ -1066,7 +1096,7 @@ function ftChoiceDraw() {   // later franchises: the field tutorial again, or ev
   ctx.font = 'bold 36px monospace'; ctx.fillText('FIELD TUTORIAL?', W / 2, 250);
   ctx.font = 'bold 19px monospace'; ctx.fillText('Learn the moves again in your first game?', W / 2, 310);
   tourBtnDraw = true;
-  menuBtn(TUT_ASK.yes, 'PLAY IT', IN_GAME_PAPER.green, 26);
+  menuBtn(TUT_ASK.yes, 'PLAY IT', IN_GAME_PAPER.go, 26);
   menuBtn(TUT_ASK.no, 'SKIP', RES.bright, 26);
   tourBtnDraw = false;
   ctx.restore();
@@ -1583,7 +1613,7 @@ function campEnd(P, left) {   // (pracDrillEnd, after its clean-up) home again; 
 function campWeekCard() {   // camp -> game: the matchup, one line, and CONTINUE to play it
   try { seasonMatch(); } catch (e) {}
   const you = NFL[MATCH.you], opp = NFL[MATCH.opp], vs = you && opp ? `${you.nick.toUpperCase()} VS ${opp.nick.toUpperCase()}` : 'GAME DAY';
-  offPopShow({ title: "THAT'S IT FOR THIS WEEK", lines: [vs, 'Game day! Use what you just practiced.'], btns: [{ label: 'CONTINUE', green: true, on: () => ftGame1() }] });
+  offPopShow({ title: "THAT'S IT FOR THIS WEEK", lines: [vs, 'Game day! Use what you just practiced.'], btns: [{ label: 'CONTINUE', go: true, on: () => ftGame1() }] });
 }
 const CAMP_SK = { x: 0, y: 0, w: 0, h: 0 };
 function campSkipRect() { const S = CAMP.skip; CAMP_SK.w = S.w; CAMP_SK.h = S.h; CAMP_SK.x = W - S.w - 16; CAMP_SK.y = TOP_BAR + 12; return CAMP_SK; }
@@ -1809,15 +1839,13 @@ function randomJobTeam(mode = 'surprise') {
 // typing a name: true if the key was taken
 function careerKey(e) {
   if (!results || results.screen !== 'franchise' || teamPick || !career.focus) return false;
-  const k = career.focus, sel = career.sel === k;   // (sel = ctrl+A highlighted the whole text: the next key replaces it)
-  career.sel = null;
-  if ((e.ctrlKey || e.metaKey) && e.key.toLowerCase() === 'a') career.sel = k;
-  else if (e.ctrlKey && e.key === 'Backspace') career[k] = sel ? '' : career[k].replace(/\s*[^\s]*\s*$/, '');   // (a word)
-  else if (e.key === 'Backspace') career[k] = sel ? '' : career[k].slice(0, -1);
+  const k = career.focus;
+  if (txtEditKey(e, 'c' + k, () => career[k], v => { career[k] = v; }, 14, /[^A-Za-z '\-.]/g)) return true;
+  if (e.key === 'Backspace') career[k] = career[k].slice(0, -1);
   else if (e.key === 'Enter' || e.key === 'Escape') career.focus = null;
   else if (e.key === 'Tab') career.focus = k === 'first' ? 'last' : 'first';
-  else if (!e.ctrlKey && !e.metaKey && e.key.length === 1 && /[A-Za-z '\-.]/.test(e.key) && ((sel ? '' : career[k]).length < 14)) career[k] = (sel ? '' : career[k]) + e.key;
-  else { career.sel = sel ? k : null; return false; }
+  else if (!e.ctrlKey && !e.metaKey && e.key.length === 1 && /[A-Za-z '\-.]/.test(e.key) && career[k].length < 14) career[k] += e.key;
+  else return false;
   e.preventDefault();
   return true;
 }
@@ -2101,7 +2129,7 @@ function drawTutorial() {
     ctx.fillStyle = RES.line; ctx.font = 'bold 16px monospace';
     ctx.fillText('Time for the real thing. Click anywhere to head back to the team.', x + w / 2, y + 68);
     TUT_START_BTN.y = y + h - 70;
-    menuBtn(TUT_START_BTN, 'CONTINUE ▸', IN_GAME_PAPER.green, 24);
+    menuBtn(TUT_START_BTN, 'CONTINUE ▸', IN_GAME_PAPER.go, 24);
   }
   ctx.restore();
   ctx.restore();
@@ -2146,7 +2174,7 @@ function drawTutPrompt() {
     ctx.fillStyle = '#2e8b57'; ctx.font = 'bold 17px monospace';
     ctx.fillText(`Finish it and earn ${TUT_BONUS} credits!`, W / 2, 380, 620);
     tourBtnDraw = true;
-    menuBtn(TUT_ASK.yes, 'TUTORIAL', IN_GAME_PAPER.green, 26);
+    menuBtn(TUT_ASK.yes, 'TUTORIAL', IN_GAME_PAPER.go, 26);
     menuBtn(TUT_ASK.no, 'SKIP', RES.bright, 26);
     tourBtnDraw = false;
   } else if (tutPrompt === 'setup' && results.screen === 'home') {   // first franchise: after the home tour, the setup questions
@@ -2159,7 +2187,7 @@ function drawTutPrompt() {
     ctx.font = 'bold 19px monospace';
     ctx.fillText('A few quick questions set up how you like', W / 2, 292); ctx.fillText('to play. You can change them any time in settings.', W / 2, 320);
     tourBtnDraw = true;
-    menuBtn(TUT_ASK.yes, 'CONTINUE ▸', IN_GAME_PAPER.green, 26);
+    menuBtn(TUT_ASK.yes, 'CONTINUE ▸', IN_GAME_PAPER.go, 26);
     menuBtn(TUT_ASK.no, 'SKIP', RES.bright, 26);
     tourBtnDraw = false;
   } else if (tutPrompt === 'same' && results.screen === 'home') {   // VETERAN: the setup questions as one card
@@ -2169,7 +2197,7 @@ function drawTutPrompt() {
     tornPath(card); ctx.fillStyle = '#fffdf4'; ctx.fill();
     ctx.fillStyle = RES.line; ctx.textAlign = 'center'; ctx.textBaseline = 'middle';
     ctx.font = 'bold 34px monospace'; ctx.fillText('SAME SETTINGS AS LAST TIME?', W / 2, 250, 620);
-    tourBtnDraw = true; menuBtn(TUT_ASK.yes, 'YES', IN_GAME_PAPER.green, 26); menuBtn(TUT_ASK.no, 'CHANGE', RES.bright, 26); tourBtnDraw = false;
+    tourBtnDraw = true; menuBtn(TUT_ASK.yes, 'YES', IN_GAME_PAPER.go, 26); menuBtn(TUT_ASK.no, 'CHANGE', RES.bright, 26); tourBtnDraw = false;
   } else if (tutPrompt === 'ft' && results.screen === 'home') { ftChoiceDraw();
   } else if (tutPrompt === 'ready' && results.screen === 'home') {   // the franchise intro is done: on to the football tutorial?
     ctx.fillStyle = 'rgba(30,25,10,0.45)'; ctx.fillRect(0, 0, W, H); uiModal();
@@ -2182,7 +2210,7 @@ function drawTutPrompt() {
     ctx.fillText('Next up: the football tutorial. Passing, runs,', W / 2, 292); ctx.fillText('defense and kicking, one step at a time.', W / 2, 320);
     ctx.fillStyle = RES.dim; ctx.font = '15px monospace'; ctx.fillText('Ready to continue?', W / 2, 356);
     tourBtnDraw = true;
-    menuBtn(TUT_ASK.yes, 'CONTINUE ▸', IN_GAME_PAPER.green, 26);
+    menuBtn(TUT_ASK.yes, 'CONTINUE ▸', IN_GAME_PAPER.go, 26);
     menuBtn(TUT_ASK.no, 'SKIP', RES.bright, 26);
     tourBtnDraw = false;
   } else {
@@ -2671,7 +2699,9 @@ window.addEventListener('pointerup', e => {
   const pt = pointerPos(e), onIt = Math.hypot(layPt(e).x - h.lp.x, layPt(e).y - h.lp.y) <= TAP_DEFER.move;
   if (!onIt) return;
   const inGame = !(results && !hlFront()) && !settingsOpen && !slotUI && !paused && !showKeys;
-  if (inGame && !TAP_DEFER.game) {   // (an in-game button acts on the release; the pressed-in look plays after)
+  // an in-game button acts on the release, and so does a menu tap on a TAP_NOW rect (a text field, COPY, IMPORT): what it does needs the real gesture,
+  // which a click from the timer below no longer has (no phone keyboard, clipboard or file picker). The pressed-in look plays after.
+  if ((inGame && !TAP_DEFER.game) || (!inGame && tapNowAt(h.p) && !pageTurning())) {
     sendMouse('pointerdown', h.p, canvas); sendMouse('pointerup', h.p, window);
     btnPress = btnPressAt(h.p);
     setTimeout(() => { if (btnPress && btnPress.held) { btnPress.held = false; btnPress.upAt = performance.now(); } }, TAP_DEFER.look);
@@ -2708,7 +2738,7 @@ canvas.addEventListener('pointerdown', e => {
   if (e.button === 0 && !paused && !showKeys && (!results || hlFront()) && !ONL.fromGuest && tipClick(pointerPos(e))) { pressAt = 0; replayLeft = null; return; }   // (the tips first, before snaps / aims / clip skips / the replay's slow-motion hold)
   if (hlFront()) {   // watching the highlights: the bar's buttons, else the replay's own mouse controls (hold = slow motion, right-drag = look around)
     const p = pointerPos(e);
-    if (e.button === 0 && inBtn(p, PAUSE_BTN)) { hlExit(); return; }   // (the exit door where the pause button was)
+    if (e.button === 0 && overPauseButton(p)) { hlExit(); return; }   // (the exit door where the pause button was)
     if (e.button === 0) { if (hl.mode === 'half') { if (hlBarHit(p)) hlClick(p); else hsClip(1); return; } if (tipClick(p)) return; if (hlBarHit(p)) hlClick(p); else { pressAt = performance.now(); replayLeft = { sx: p.x, sy: p.y, moved: false }; } }
     else if (e.button === 2) { replayDrag = { sx: p.x, sy: p.y, px: replayPan.x, py: replayPan.y, moved: false }; canvas.setPointerCapture(e.pointerId); }
     return;
@@ -2824,7 +2854,7 @@ canvas.addEventListener('pointerdown', e => {
   if (!gf && paused && STAR_PM.open) { STAR_PM.open = false; return; }   // (the STAR FACTOR note: any press closes it)
   if (e.button === 0 && !gf && pcrRrqClick(pointerPos(e))) return;   // (a Career receiver's route moves ? / card, beside the gear)
   if (e.button === 0 && !gf && starPmClick(pointerPos(e))) return;   // (the STAR FACTOR star beside them)
-  if (e.button === 0 && !gf && pauseGearOn() && btnHit(pointerPos(e), PAUSE_GEAR, PAUSE_PAD)) { settingsOpen = true; return; }   // (the gear beside the pause icon)
+  if (e.button === 0 && !gf && pauseGearOn() && topLeftHit(pointerPos(e)) === PAUSE_GEAR) { settingsOpen = true; return; }   // (the gear beside the pause icon)
   if (paused) {
     const p = pointerPos(e), hit = b => p.x >= b.x && p.x <= b.x + b.w && p.y >= b.y && p.y <= b.y + b.h;
     if (pauseSim && state !== 'sim' && !tut) {   // the sim screen
@@ -3729,12 +3759,13 @@ function reelBgPaint() {
   ctx.save(); ctx.setTransform(1, 0, 0, 1, 0, 0); ctx.drawImage(REEL_BG, 0, 0, canvas.width, canvas.height); ctx.restore();
 }
 function reelBgFree() { if (REEL_BG) { freeCanvas(REEL_BG); REEL_BG = null; } }
+const PERF_DEV = { line: null };   // the dev build's extra HUD line (16 sets line: () => text or null); null in the published game
 function drawPerfHud() {
   if (!SETTINGS.perfHud || !perfS.l1) { perfS.box = null; return; }
   const P = perfS, fs = TUI.on ? PERF_HUD.fontTouch : PERF_HUD.font;
   const sp = P.spikes.slice(-PERF_HUD.show).reverse().map(s => { const l = perfLine(s); return l.length > PERF_HUD.chars ? l.slice(0, PERF_HUD.chars - 1) + '…' : l; });
   const head = P.spikes.length ? (PERF_NOW() - P.copied < 1500 ? 'COPIED ✓' : PERF_NOW() - (P.copyFail || -1e9) < 2500 ? 'COPY FAILED (see console)' : `SPIKES (${P.spikes.length})  newest first  - ${perfTap && PERF_NOW() - perfTap.t >= PERF_HUD.holdMs ? 'let go to copy' : 'hold to copy'}`) : 'no spikes yet';
-  const lines = [P.l1, P.l2, P.l3, head, ...sp], hgt = fs * (lines.length * 1.2 + 0.3), y = Math.max(TOP_BAR + 4, H - PERF_HUD.y - (lines.length - 3) * fs * 1.2);
+  const dev = PERF_DEV.line && PERF_DEV.line(), lines = dev ? [P.l1, P.l2, P.l3, dev, head, ...sp] : [P.l1, P.l2, P.l3, head, ...sp], hgt = fs * (lines.length * 1.2 + 0.3), y = Math.max(TOP_BAR + 4, H - PERF_HUD.y - (lines.length - 3) * fs * 1.2);
   ctx.save(); ctx.font = `bold ${fs}px monospace`; ctx.textAlign = 'left'; ctx.textBaseline = 'middle';
   const w = Math.min(W - PERF_HUD.x, Math.max(...lines.map(l => ctx.measureText(l).width)) + 16);
   ctx.globalAlpha = PERF_HUD.alpha; ctx.fillStyle = '#000'; ctx.fillRect(PERF_HUD.x, y, w, hgt);
@@ -3749,7 +3780,7 @@ function frame(now, bg) {   // bg: stepped by the background ticker (a hidden on
   DIFF_FRAME++;   // (a new frame: diffLvl's kept row is rebuilt)
   if (REV) { try { refRevTick(); } catch (e) { console.warn(e); } }   // (the booth review moves along / applies here, not in draw())
   try { spendWatch(); } catch (e) {}   // (credits spent since last frame: animate them into the clicked button; reads last frame's buttons)
-  UI_BTNS_PREV = UI_BTNS; UI_BTNS = []; uiModalFrame(); UI_OBST_N = 0;
+  UI_BTNS_PREV = UI_BTNS; UI_BTNS = []; TAP_NOW = []; uiModalFrame(); UI_OBST_N = 0;
   { const s = inSave(); if (s !== setScope) { setScope = s; setScopeMove(s); } }   // (back to the menu / an exhibition / franchise setup: the defaults apply; a scrimmage of the franchise gives its own settings back when it ends)
   if (pstStash && !exhibition) pstExhibitionOff();   // (left the exhibition: the franchise's stats come back)
   if (!bg) requestAnimationFrame(frame);   // (first, so a bug thrown below shows up in the console but can't stop the loop and freeze the whole game)

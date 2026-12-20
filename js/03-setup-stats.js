@@ -10,7 +10,7 @@ const PLAYER_LAZY = ['jamOn', 'jamOnP', 'lkB', 'ahP', 'ahx', 'ahy', 'pcrKeep', '
   'hsy', 'wrAt', 'lockedTo', 'userJump', 'passX0', 'pancakeTried', 'pancakeAt', 'missK', 'settling', 'jamFightOn', 'handfight', 'rbl', 'rbp', 'coast', 'assign',
   'bt', 'breakFx', 'sealK', 'engAt', 'move', '__miss', 'diveRolled', 'divePick', 'paWait', 'hipAt', 'catchStyle', 'lieT', 'fightOn', 'eyes', 'recoverUntil', 'jumpPress',
   'divePress', 'jumpQ', 'toe', 'tackling', 'stiff', 'cradle', 'cock', 'etPid', 'etx', 'ety', 'engagedAtThrow', 'batRolled', 'leapBat', 'freezeUntil', 'driveY0',
-  'driveAway', 'rblAdj', 'angleErr', 'mom', 'hx', 'tkStyle', 'resolved', 'blockers', 'clipMate', 'whiffed', 'blockUntil', 'blockMove', 'helpRoll', 'upAfter', 'upAt', 'hitStick',
+  'driveAway', 'rblAdj', 'angleErr', 'mom', 'hx', 'tkStyle', 'resolved', 'blockers', 'clipMate', 'whiffed', 'blockUntil', 'blockMove', 'helpRoll', 'upAfter', 'upAt', 'hitStick', 'panPid', 'tipPid', 'hsPid', 'pickTkOk',
   'rbpDrive', 'shed', 'cutTried', 'rbpEng', 'swimLeft', 'swimSide', 'hitSpeed', 'lowDive', 'lungeAt', 'sealed', 'freedAt', 'scrT', 'snapIn', 'exK', 'exE', 'paK', 'paT',
   'exThru', 'exGive', 'pvy', 'pvx', 'rvx', 'rvy', 'snapK', 'ready', 'fakeArms', 'twoArm', 'pk', 'exSet', 'pitchK', 'protect', 'pickedUp', 'fakeUntil', 'snapArm',
   'catchFrom', 'fpT', 'guard', 'stiffSide', 'ballPid', 'ballSide', 'ballFace', 'ballSwapUntil', 'truck', 'sprint', 'vsx', 'vsy', 'velAt', 'scrambleAt', 'tech', 'fwdX', 'fwdRun',
@@ -19,7 +19,7 @@ const PLAYER_LAZY = ['jamOn', 'jamOnP', 'lkB', 'ahP', 'ahx', 'ahy', 'pcrKeep', '
   'noCutUntil', 'wrapUntil', 'stunUntil', 'catchSide', 'catchAt', 'catchTurn', 'exLean', 'faceHold', 'flat', 'hand', 'helper', 'helpTarget', 'helpT', 'openT0', 'rbpPush',
   'stumRec', 'swipeT', 'hipWait', 'diveCatch', 'jamDone', 'jammer', 'jamUntil', 'ripTries', 'ripAt', 'jamFall', 'jamTrip', 'stickUntil', 'contPid', 'contX', 'falterUntil',
   'falterRoll', 'stumbleRec', 'spinFx', 'rbpFrz', 'catchLook', 'catchLookFrom', 'catchLookT', 'catchBand', 'clHold', 'clRoll', 'catchPin', 'dbCommit', 'dbcPid',
-  'jamHands', 'jamMove', 'jamMoveT', 'jamFoe', 'toeEnd', 'toeEndT', 'exAim', 'exBack', 'exHandZ'];
+  'jamHands', 'jamMove', 'jamMoveT', 'jamFoe', 'toeEnd', 'toeEndT', 'toeQ', 'exAim', 'exBack', 'exHandZ'];
 function makePlayer(team, x, y, num, extra = {}) {
   const p = Object.assign({ team, x, y, z: 0, vx: 0, vy: 0, svx: 0, svy: 0, speed: 0, run: 0, moving: false,
     action: null, act: null, face: team === 'off' ? 1 : -1, num, big: false, hasBall: false,
@@ -209,7 +209,8 @@ function rateDefense() {
     d.accel *= rmSpd(d, 'accel');   // (acceleration too)
     if (d.push) d.push *= rm(d, 'str', 'shed');                   // bull rush
     if (d.pickTry) d.pickTry *= rm(d, 'ctc', 'ball') * (tut ? 1 : diffFor(d).def * (diffFor(d).pick ?? 1)) * (1 + DC_LOGIC.ball * dcK);
-    d.cov = (tut ? 1 : diffFor(d).cover * (1 - (COV_D.cut - COV_D.perD * diffD())) * (1 + COVER_SKILL.team * (oppStars(MATCH.opp).def - STAR_AVG))) *
+    d.covD = tut ? 1 : diffFor(d).cover * (1 - (COV_D.cut - COV_D.perD * diffD()));   // (the difficulty's share of his coverage: skills only, covSpeed takes it back out)
+    d.cov = d.covD * (tut ? 1 : (1 + COVER_SKILL.team * (oppStars(MATCH.opp).def - STAR_AVG))) *
             (d.star ? 1 + COVER_SKILL.star * (d.role === 'LB' ? COVER_SKILL.lb : 1) : 1);
     d.cov *= 1 - OC_LOGIC.cov * oc;
     { const cz = rz(d, 'cov'); d.cov *= Math.max(0.2, 1 + A5.cov.cover * (cz < 0 ? cz * A5.cov.low : cz)) * pulseDef(d); }   // (COVERAGE rating; a poor one hurts only A5.cov.low as much; the home crowd lifts their defense a touch)
@@ -635,7 +636,7 @@ function pstRec(s) {
 // a play ended (endPlay): passing, receiving and rushing lines
 function pstPlay(text, next, kind) {
   const pp = playPass; playPass = null;
-  try { dynLiveNote(text, next, kind, pp); } catch (e) {}   // (adaptive difficulty: the live-only tally)
+  try { dynLiveNote(text, next, kind, pp); dynInGame(); } catch (e) {}   // (adaptive difficulty: the live-only tally)
   if (tut || patMode !== null || kind === 'fg' || kind === 'fgmiss' || kind === 'punt') return;
   if (/SACKED/.test(text)) { const q = pstRec(qb && qb.src); if (q) q.sq++; else pstTF(qb, 'sq'); xPlay(text, next, kind, pp, true); return; }
   xPlay(text, next, kind, pp, false);
@@ -1255,7 +1256,7 @@ function pstCatch() {
 function pstBreak(text, by) {   // drops, passes defended, batted passes
   if (tut || !by) return;
   if (by.team === 'off') { if (text === 'Dropped!') px(by, 'dr'); return; }
-  if (/^(Broken up|Tipped|Batted down)/.test(text)) { px(by, 'pd'); if (text !== 'Broken up!' && dl.includes(by)) px(by, 'bat'); }
+  if (/^(Broken up|Tipped|Batted down)/.test(text)) { px(by, 'pd'); if (text !== 'Broken up!') by.tipPid = runPid; if (text !== 'Broken up!' && dl.includes(by)) px(by, 'bat'); }
 }
 function pstMiss(d, c) {   // a missed tackle, and the first contact on the runner (yards after contact count from there)
   if (tut) return;
@@ -1573,7 +1574,7 @@ function newGame() {
   if (hl && hl.bg) hlClose(); HTS.clips = []; HTS.cards = []; HTS.game = []; HT = null; pgPending = true;   // (and no halftime reel left from the old game; the pregame show comes up once the game screen does)
   kick = null; kickoff = null; aim = null;   // (a restart: no reticle or meters left over from the old game's kick)
   patNext = false; patMode = null; tryFlip = null; pendingSim = null; kickoffNext = false; kickoffPlay = false; fourthPending = false;   // (left right after a score: the old game's try / kickoff must not carry into this one)
-  Object.assign(game, { dynLive: null, halfSeen: false, blue: 0, red: 0, quarter: 1, secs: QUARTER_SECS, over: false, pendingQuarter: false, runoff: 0, runoffTotal: 0,
+  Object.assign(game, { dynLive: null, dynIG: null, halfSeen: false, blue: 0, red: 0, quarter: 1, secs: QUARTER_SECS, over: false, pendingQuarter: false, runoff: 0, runoffTotal: 0,
                         timeouts: diffTO(), lastRunoff: 0, qs: { blue: [0, 0, 0, 0], red: [0, 0, 0, 0] }, log: [], ot: null, simTO: null,
                         defSimmed: false, ty: { you: { rush: 0, pass: 0 }, opp: { rush: 0, pass: 0 } }, tf: { you: {}, opp: {} }, scriptN: 0, hot: {} });   // ty = team rushing / passing yards this game (live plays); scriptN = your snaps so far (Script Writer); hot = catches / good runs (Feed the Hot Hand)
   if (!exhibition && xpcOn() && stT('Two-Minute Professor') >= 3) game.timeouts++;   // (Two-Minute Professor III: one free clock stop a half)
@@ -1993,7 +1994,7 @@ function pulseBust(s) {   // the road offense on a big down in a loud place: now
   if (Math.random() < Math.min(W.cap / 2, W.p / 2 * (l - W.from) / (1 - W.from) * Math.pow(1 / Math.max(0.5, rm(r, 'awr', 0.1)), W.awr * 10))) routeBust(r);
 }
 function ocBustNote() {   // endPlay: the man who ran it wrong gets a pencil "?"
-  for (const r of recs) if (r.ocBust) { r.ocBust = 0; popup(r, '?', '#ffffff', undefined, true, true, { k: 'qmark', c: '#ffffff', one: true }); }
+  for (const r of recs) if (r.ocBust) { r.ocBust = 0; if (r === tgt && r.toe) continue; popup(r, '?', '#ffffff', undefined, true, true, { k: 'qmark', c: '#ffffff', one: true }); }
 }
 DOODLE.qmark = function (ic) {   // a pencilled question mark
   const ink = ddInk(ic.c);
@@ -2325,7 +2326,7 @@ function alignDefense() {
     Object.assign(p, { man: r, jamTried: true, falseStepUntil: 0, passed: false });
   };
   // a lineman drops into a hook / flat: sits in the throwing lane (poor in coverage), never rushes
-  const dropDE = (p, zone) => Object.assign(p, { dropZone: true, zone, man: null, lag: 0.26, react: 0.2, zoneTop: p.top * 0.95, pickTry: 0.4, reachZ: 44 * S, runRead: 0.3, cov: 0.8 });
+  const dropDE = (p, zone) => Object.assign(p, { dropZone: true, zone, man: null, lag: 0.26, react: 0.2, zoneTop: p.top * 0.95, pickTry: 0.4, reachZ: 44 * S, runRead: 0.3, cov: 0.8, covD: 1 });
   if (dcLive(coverage)) dcAlign(DEF_CALLS[coverage], { set, press, manOn, blitz, dropDE, top, bot });   // (DEF_CALLS: the table's jobs; the branches below = DCALL off / calls not on the table yet)
   else if (coverage === 'Cover 1 Press') {
     // both corners press the outside receivers; free safety alone deep, everyone else in zones underneath

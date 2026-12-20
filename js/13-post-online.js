@@ -1010,7 +1010,7 @@ function pcResult(C, b, y, body) {
     C.done = k >= 1;
   } else C.done = wk >= 1;
   ctx.font = `italic 12px ${PF}`; ctx.fillStyle = PP.dim; ctx.textAlign = 'center'; ctx.textBaseline = 'bottom'; ctx.fillText('The Post will print what happens next.', W / 2, cpOK().y - 6);
-  if (!C.scr || C.rub >= 1) { popBtnDraw = true; menuBtn(cpOK(), 'OK', IN_GAME_PAPER.green, 24); popBtnDraw = false; }
+  if (!C.scr || C.rub >= 1) { popBtnDraw = true; menuBtn(cpOK(), 'OK', IN_GAME_PAPER.go, 24); popBtnDraw = false; }
 }
 // the pending question on the paper (CLASSIFIEDS box, under its saga story): tap an option to answer it right here (same answer as the card)
 const postAskOn = () => postV.ai === 0 && !pcrOn();   // (the coach's question on the paper: never in a player career, where nobody coaches)
@@ -1807,7 +1807,7 @@ function postHomeBtn(b) {
 }
 const HOME_POST = { x: 108, y: 14, w: 96, h: 66 };   // home screen: THE POST (newspaper) beside the settings gear
 
-let GAME_VERSION = 'v0.1';   // (set below from the number of CHANGELOG versions: , ... with no gaps; v1.0 = the full release)
+let GAME_VERSION = '';   // (set below from the number of CHANGELOG versions: , ... with no gaps; v1.0 = the full release)
 // --- changelog: click the version at the top left of the main screen. One paged popup (offPop); a page = one section of one version (long ones split by lines).
 const CHANGELOG_WRAP = 56;   // (lines a page holds / characters a line holds)
 // (CHANGELOG = the entries: a text table in js/00-text.js; add new versions there)
@@ -1944,7 +1944,7 @@ function drawStartBtns() {
   });
   if (quickMenu) { menuBtn(QP_BTNS[0], 'ONLINE', RES.bright, 32); menuBtn(QP_BTNS[1], 'SCRIMMAGE', RES.bright, 32); menuBtn(QP_BTNS[2], '1V1', RES.bright, 32); }   // (the drop down covers the three under QUICK PLAY)
   else { menuBtn(START_BTNS.fr, 'FRANCHISE', RES.bright, 32); menuBtn(START_BTNS.car, 'CAREER', RES.bright, 32); wsdStartBtn(); }
-  menuBtn(START_BTNS.tut, 'TUTORIAL', IN_GAME_PAPER.green, 32);
+  menuBtn(START_BTNS.tut, 'TUTORIAL', IN_GAME_PAPER.go, 32);
   menuBtn(START_BTNS.diff, '', '#8b8e90', 24, gearIcon);
   if (!SETTINGS.hideTools) { menuBtn(TEST_BTN, 'TEST MODE', RES.bright, 24); menuBtn(ANIM_BTN, 'ANIMATION LIBRARY', RES.bright, 18); }   // (hidden by default: DEBUG > HIDE EXTRA TOOLS)
   achBtnDraw();   // (ACHIEVEMENTS: the account's sticker sheet)
@@ -2065,7 +2065,7 @@ function drawGallery() {
     menuBtn(G.arL, '◂', RES.bright, 40, null, P.pg > 0); menuBtn(G.arR, '▸', RES.bright, 40, null, P.pg < n - 1);
     ctx.fillStyle = RES.line; ctx.font = 'bold 20px monospace'; ctx.textAlign = 'center'; ctx.textBaseline = 'middle'; ctx.fillText(`PAGE ${P.pg + 1} OF ${n}`, W / 2, 665);
   }
-  menuBtn(G.imp, 'IMPORT', IN_GAME_PAPER.yellow, 22);
+  tapNow(G.imp); menuBtn(G.imp, 'IMPORT', IN_GAME_PAPER.yellow, 22);
   if (L.length) menuBtn(G.exp, 'EXPORT ALL', IN_GAME_PAPER.yellow, 22);
   trashBtns(P.trash, L.length > 0);
   menuBtn(BACK_BTN, '', RES.bright, 22, backArrow);
@@ -2638,6 +2638,7 @@ function olPaste(text) {   // a pasted code, or a pasted share link (?join=CODE)
 window.addEventListener('paste', e => { if (results && results.screen === 'online' && ol.view === 'join') { olPaste(e.clipboardData && e.clipboardData.getData('text')); e.preventDefault(); } });
 function olKey(e) {   // the join code from a physical keyboard
   if (!results || results.screen !== 'online' || teamPick || ol.view !== 'join' || ol.joining) return false;
+  if (txtEditKey(e, 'olin', () => ol.input, v => { ol.input = v.toUpperCase(); }, 4, /[^A-Za-z0-9]/g)) { ol.err = ''; return true; }
   if (e.key === 'Backspace') ol.input = ol.input.slice(0, -1);
   else if (e.key === 'Enter') olJoin();
   else if (!e.ctrlKey && !e.metaKey && e.key.length === 1 && e.key !== ' ') { if (ol.input.length < 4) ol.input += e.key.toUpperCase(); }
@@ -3565,6 +3566,11 @@ for (const [type, k] of [['pointerdown', 'pd'], ['pointermove', 'pm'], ['pointer
   if (k === 'pd' && onlOverlayPointer(e, p)) { e.stopImmediatePropagation(); return; }   // (the online pause menu / connection overlay)
   if (ONL.lost || (ONL.view && ONL.view.pz)) { if (k !== 'pd' && typeof tpad !== 'undefined' && tpad._id === e.pointerId) return; e.stopImmediatePropagation(); return; }   // (a finger already on the stick still gets its release, or the stick stays stuck)
   if (k === 'pd' && ONL.host) ONL.inputAt.host = performance.now();
+  if (k === 'pd' && ONL.guest && e.pointerType === 'touch' && e.button === 0 && celebPromptHere()) {   // (a phone guest's double tap: its taps reach the host as mouse presses, which never count, so the guest times them and sends the right click)
+    const now = performance.now(), dbl = now - celebTapAt < CELEB_DBL_TAP;
+    celebTapAt = dbl ? 0 : now;
+    if (dbl) { NET.send({ t: 'in', k: 'cm' }); e.stopImmediatePropagation(); return; }   // (the second tap goes no further: replayed on the host it would skip the celebration it just started)
+  }
   // (the host's "may this finger act" gate is onlHostGate, registered after the touch stick: the stick's own fingers never pass through it, so a gated tap can't strand the stick)
 }, true);
 window.addEventListener('contextmenu', e => {
@@ -3796,7 +3802,7 @@ function drawOnResult() {
   olText(forfeit ? `${lt} FORFEITED` : s.winner === 'tie' ? 'TIE GAME' : 'FINAL', W / 2, 46, 46, forfeit ? '#c0392b' : RES.line);
   const sub = s.why === 'LEFT' ? 'THE OPPONENT LEFT THE GAME' : s.why === 'DISCONNECT' ? 'THE CONNECTION WAS LOST' : s.why === 'AFK' ? 'NO RESPONSE: AWAY FROM KEYBOARD' : '';
   if (sub) olText(sub, W / 2, 86, 18, RES.dim);
-  olText(s.winner === 'tie' ? 'DRAW' : s.winner === me ? 'YOU WIN' : 'YOU LOSE', W / 2, 120, 34, s.winner === me ? IN_GAME_PAPER.green : s.winner === 'tie' ? RES.dim : '#c0392b');
+  olText(s.winner === 'tie' ? 'DRAW' : s.winner === me ? 'YOU WIN' : 'YOU LOSE', W / 2, 120, 34, s.winner === me ? IN_GAME_PAPER.go : s.winner === 'tie' ? RES.dim : '#c0392b');
   resPanel(240, 150, 800, 215, [['BOX SCORE', null]], RES.bright);
   ['host', 'guest'].forEach((side, i) => {
     const y = 215 + i * 62, k = s.teams[side];
@@ -3807,7 +3813,7 @@ function drawOnResult() {
   [1, 2, 3, 4].forEach((q, qi) => olText('Q' + q, 740 + qi * 44, 175, 14, RES.dim));
   s.log.slice(-6).forEach((l, i) => { ctx.fillStyle = RES.line; ctx.font = 'bold 17px monospace'; ctx.textAlign = 'left'; ctx.textBaseline = 'middle';
     ctx.fillText(`${l.q >= 4 ? 'OT' : 'Q' + (l.q + 1)}  ${nickOf(s.teams[l.side]).padEnd(11)} ${l.what}`, 270, 400 + i * 30); });
-  menuBtn(ORES.rematch, ONL.rem[me] ? 'WAITING...' : 'REMATCH', ONL.oppGone ? RES.bright : IN_GAME_PAPER.green, 28, undefined, !ONL.oppGone && !ONL.rem[me]);
+  menuBtn(ORES.rematch, ONL.rem[me] ? 'WAITING...' : 'REMATCH', ONL.oppGone ? RES.bright : IN_GAME_PAPER.go, 28, undefined, !ONL.oppGone && !ONL.rem[me]);
   menuBtn(ORES.leave, 'LEAVE', RES.bright, 28);
   const note = ONL.oppGone ? 'YOUR OPPONENT HAS LEFT' : ONL.rem[onlOpp()] ? 'YOUR OPPONENT WANTS A REMATCH' : '';
   if (note) olText(note, W / 2, 600, 18, RES.dim);
@@ -3828,9 +3834,9 @@ function drawOnlineOverlay() {
       olText('PAUSED', W / 2, 190, 56, ink);
       if (v.pz.conf) {
         olText(v.pz.conf === 'forfeit' ? 'FORFEIT THIS GAME?' : 'LEAVE THIS GAME?', W / 2, 330, 30, ink); olText('THE OPPONENT WINS', W / 2, 362, 18, soft);
-        menuBtn(OPM.yes, v.pz.conf === 'forfeit' ? 'YES, FORFEIT' : 'YES, LEAVE', IN_GAME_PAPER.red, 22); menuBtn(OPM.no, 'NO, KEEP PLAYING', IN_GAME_PAPER.green, 22);
+        menuBtn(OPM.yes, v.pz.conf === 'forfeit' ? 'YES, FORFEIT' : 'YES, LEAVE', IN_GAME_PAPER.red, 22); menuBtn(OPM.no, 'NO, KEEP PLAYING', IN_GAME_PAPER.go, 22);
       } else {
-        menuBtn(OPM.resume, 'RESUME', IN_GAME_PAPER.green, 22); menuBtn(OPM.forfeit, 'FORFEIT', IN_GAME_PAPER.red, 22);
+        menuBtn(OPM.resume, 'RESUME', IN_GAME_PAPER.go, 22); menuBtn(OPM.forfeit, 'FORFEIT', IN_GAME_PAPER.red, 22);
         menuBtn(OPM.settings, 'SETTINGS', IN_GAME_PAPER.yellow, 22);   // (no LEAVE online: only RESUME / FORFEIT)
         olText(`AUTO-RESUME IN ${v.pz.left}s`, W / 2, 580, 16, soft);
       }
@@ -3890,6 +3896,7 @@ function drawOnline() {
     olText('YOUR CODE', W / 2, 130, 30, RES.dim);
     if (ol.hostCode) {
       olText(ol.hostCode.split('').join(' '), W / 2, 240, 130, RES.line);
+      tapNow(OL.copy); tapNow(OL.link);
       menuBtn(OL.copy, performance.now() - ol.copied < 1500 ? 'COPIED!' : 'COPY CODE', RES.bright, 24);
       menuBtn(OL.link, 'COPY LINK', RES.bright, 24);
       olText(olLink(), W / 2, 570, 20, RES.dim);
@@ -3903,7 +3910,7 @@ function drawOnline() {
     for (const k of OL.keys) menuBtn(k, k.ch === '<' ? 'DEL' : k.ch, RES.bright, k.ch === '<' ? 20 : 30, undefined, !ol.joining);
     if (ol.joining) { olText((NET.joinTry ? 'TRYING AGAIN' : 'CONNECTING') + dots, W / 2, 262, 24, RES.line); menuBtn(OL.cancel, 'CANCEL', RES.bright, 24); }   // (right under the code)
     else {
-      menuBtn(OL.go, 'JOIN', ol.input.length === 4 ? IN_GAME_PAPER.green : RES.bright, 32, undefined, ol.input.length === 4);
+      menuBtn(OL.go, 'JOIN', ol.input.length === 4 ? IN_GAME_PAPER.go : RES.bright, 32, undefined, ol.input.length === 4);
       menuBtn(OL.paste, 'PASTE', RES.bright, 22);
     }
   }
