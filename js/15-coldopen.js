@@ -122,17 +122,17 @@ function coldStart(mode, then) {
 function coldRookie() { results.screen = 'start'; coldStart('fr', firstCareerGo); if (!CO) firstCareerGo(); }
 // the dream game: a scrimmage with the stock world underneath, the two teams wearing the dream's looks, max rain, 21-24 with 0:41 left
 function coldDreamOn() {
-  startExhibition('start');
+  startExhibition('start', false, 'coldopen');
   CO.nfl = { [COLD.under.you]: NFL[COLD.under.you], [COLD.under.opp]: NFL[COLD.under.opp] };
   for (const s of ['you', 'opp']) NFL[COLD.under[s]] = { ...CO.nfl[COLD.under[s]], ...COLD_TEAMS[s], alt: ['', ...COLD_TEAMS[s].home] };
   Object.assign(MATCH, { you: COLD.under.you, opp: COLD.under.opp, youKit: 'home', oppKit: 'home', home: 'you' });
   applyKits();
-  exhibition.wx = 6; exhibition.cold = true;   // (6 = the heaviest rain, held all game: wxNewGame)
+  WX_PICK.code = 6;   // (6 = the heaviest rain, held all game: wxNewGame)
   coldFresh();
   simMode = 'none'; results = null;
   newGame(); STATS = newStats(); game.kickPending = null; pgPending = false;
   if (game.wx) { game.wx.mph = 3; game.wx.toast = null; } wxSnap();
-  Object.assign(game, { blue: 21, red: 24, quarter: 4, secs: 41, timeouts: 0, over: false });
+  Object.assign(game, { pts: { you: 21, opp: 24 }, tos: { you: 0, opp: 3 }, quarter: 4, secs: 41, over: false });
   coldSetPlay('p1');
 }
 function coldFresh() {   // the pre-drawn field and stands are keyed by team: both are rebuilt (the dream's on the way in, the real ones on the way out)
@@ -156,7 +156,7 @@ function coldEnd(skipped) {
   if (sheet) { coldWipe = { t0: performance.now(), c: sheet }; try { sndRec('flip', 0.9); } catch (e) {} }
   CO = null;
   if (mode !== 'intro') {   // (the intro never touched the world)
-    restoreWorld(); Object.assign(MATCH, exhibition.saved); applyKits(); exhibition = null; teamPick = null;
+    restoreWorld(); Object.assign(MATCH, GAMEMODE.saved); applyKits(); gameMode('season'); teamPick = null;
     coldFresh();
     newGame(); STATS = newStats(); pgPending = false; state = 'pre'; game.over = true;
   }
@@ -865,7 +865,7 @@ function coldSetPlay(id) {   // lines the play up at the snap (also every retry)
   for (const k of Object.keys(CO.keys)) keys[k] = false;
   CO.keys = {}; CO.held = {};
   aim = null; popups = []; celebReset(); try { clearAnnouncements(); } catch (e) {}
-  game.blue = 21; game.red = 24;
+  game.pts = { you: 21, opp: 24 };
   patMode = null; patNext = false; pendingSim = null; kickoffNext = false; fourthPending = false; stopClock = false;
   Object.assign(game, { runoff: 0, fastRunoff: false, pendingQuarter: false, over: false, secs: P.clock, timeouts: 0 });
   nextLos = P.ball * YL; nextDown = P.down; nextLtg = P.togo === 'goal' ? FIELD : (P.ball + P.togo) * YL;
@@ -2263,7 +2263,7 @@ const coldHandAt = (b, lk, t, label) => coldPrompt('press', { x: b.x + b.w - (lk
     return c(p);
   };
   // the unlock: your first franchise game's result (franchise only, never a scrimmage) or the new career (COLD_UNLOCK)
-  const g = seasonGameDone; seasonGameDone = function (...a) { try { if (season && season.team === MATCH.you && !exhibition) coldUnlock('game'); } catch (e) {} return g.apply(this, a); };
+  const g = seasonGameDone; seasonGameDone = function (...a) { try { if (season && season.team === MATCH.you && !GAMEMODE.side) coldUnlock('game'); } catch (e) {} return g.apply(this, a); };
   const k = careerStart; careerStart = function (...a) { const r = k.apply(this, a); coldUnlock('save'); return r; };
 })();
 // the very first launch: straight into the cold open (never while joining an online game from a link)

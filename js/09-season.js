@@ -16,20 +16,21 @@ function advanceResults() {
   if (results.screen === 'result' && results.pay && !results.injAlert) { payClick(); return; }   // (the post-game credits screen)
   if (!MENU_SCREENS.includes(results.screen) && !['exhibition', 'playoffs', 'exstats'].includes(results.screen)) return;   // (Space only moves on from screens that have a continue button: not the animation library, settings pages, etc.)
   if (OFF_SCREENS.includes(results.screen) || ['trade', 'tradeb', 'toffers', 'staff', 'roster', 'hof', 'post', 'chof', 'practice', 'hire', 'board'].includes(results.screen)) return;   // (the offseason and trade screens have their own buttons)
-  if (results.screen === 'home' && season && season.offseason && !exhibition) { offHomeNext(); return; }   // OFFSEASON
+  if (results.screen === 'home' && season && season.offseason && !GAMEMODE.side) { offHomeNext(); return; }   // OFFSEASON
+  if (offReady() && results.screen === 'home' && !GAMEMODE.side) { if (capBlocked()) return; offFinish(); autosaveSoon(); }   // (the season starts here: the one salary cap gate, then on to week 1)
   if (tutPrompt === 'ask' || tutPrompt === 'ft' || tutPrompt === 'coach' || tutPrompt === 'ready' || tutPrompt === 'setup' || tutPrompt === 'same') return;                            // (answer the tutorial card first)
   if (tutPrompt === 'play' && results.screen === 'matchup') { tutPrompt = null; startTutorial(); return; }
-  if (results.screen === 'home' && !exhibition && campDue()) { if (tutPrompt === 'continue') tutPrompt = null; campOpen(); return; }   // (part 2: PRACTICE = the camp)
+  if (results.screen === 'home' && !GAMEMODE.side && campDue()) { if (tutPrompt === 'continue') tutPrompt = null; campOpen(); return; }   // (part 2: PRACTICE = the camp)
   if (tutPrompt === 'continue' && results.screen === 'home') tutPrompt = 'play';
   if (results.screen === 'playoffs') poPrimary();   // NEXT / PLAY / CONTINUE on the bracket
-  else if (results.screen === 'home' && season && season.week > SEASON_WEEKS && !exhibition) { if (!po) poStart(); results.screen = 'playoffs'; }   // PLAYOFFS
-  else if (results.screen === 'home' && !exhibition && isByeNow()) seasonByeStep();   // CONTINUE on your bye week: one week goes by, the home screen stays
-  else if (results.screen === 'result' && po && !exhibition && !pcrOn()) results.screen = 'playoffs';   // (after a playoff game: straight back to the bracket; a Career goes home)
-  else if (results.screen === 'matchup' && !exhibition && parkedFor()) resumeGame();   // RESUME: the game you left
-  else if (results.screen === 'exhibition' && !(exhibition && exhibition.test)) exPlay();   // PLAY on the scrimmage board: the helmets bump, then the game loads
-  else if (results.screen === 'matchup' || results.screen === 'exhibition') { if (results.screen === 'matchup' && !exhibition) gameDiscard(); simMode = 'none'; reset(); }   // PLAY: a new game (a parked game from another week is thrown away)
+  else if (results.screen === 'home' && season && season.week > SEASON_WEEKS && !GAMEMODE.side) { if (!po) poStart(); results.screen = 'playoffs'; }   // PLAYOFFS
+  else if (results.screen === 'home' && !GAMEMODE.side && isByeNow()) seasonByeStep();   // CONTINUE on your bye week: one week goes by, the home screen stays
+  else if (results.screen === 'result' && po && !GAMEMODE.side && !pcrOn()) results.screen = 'playoffs';   // (after a playoff game: straight back to the bracket; a Career goes home)
+  else if (results.screen === 'matchup' && !GAMEMODE.side && parkedFor()) resumeGame();   // RESUME: the game you left
+  else if (results.screen === 'exhibition' && !GAMEMODE.test) exPlay();   // PLAY on the scrimmage board: the helmets bump, then the game loads
+  else if (results.screen === 'matchup' || results.screen === 'exhibition') { if (results.screen === 'matchup' && !GAMEMODE.side) gameDiscard(); simMode = 'none'; reset(); }   // PLAY: a new game (a parked game from another week is thrown away)
   // an exhibition doesn't count: back to the exhibition screen (same teams) for another
-  else if (exhibition && (results.screen === 'result' || results.screen === 'exstats')) results.screen = exHome();
+  else if (GAMEMODE.side && (results.screen === 'result' || results.screen === 'exstats')) results.screen = exHome();
   else {
     results.screen = MENU_SCREENS[MENU_SCREENS.indexOf(results.screen) + 1];
     if (results.screen === 'home') { if (pcrOn()) pcrHomeIn(); else { homeNews(); firstRunHome(); } }   // (upgrades ready, big trades; your very first game: the hiring card + tours now)
@@ -77,19 +78,19 @@ const SIM_BIG = 1.6;   // x the odds of a highlight play (a 18+ yd catch, an 11+
 const SIM_DIFF_ODDS = 0.3;   // how far the difficulty's coverage shifts the simmed incompletion odds (per 1.0 of relative cover)
 const SIM_DIFF = 2.2;  // how hard the difficulty's `sim` pushes the simulated drives (and a simmed game of yours)
 // the difficulty's share of a simmed drive's / game's edge is capped (a nudge, never the decider) and counted once (none when the difficulty already
-// replaced the other team's stars, oppStars); the edge the odds read is held to edgeMax. form = how this game has gone, blended in as real plays pile up (simForm)
+// replaced the other team's stars); the edge the odds read is held to edgeMax. form = how this game has gone, blended in as real plays pile up (simForm)
 const SIM_FAIR = { cap: 1.2, edgeMax: 5, game: 1.2, odds: 1.3 };   // cap = most the difficulty adds to a drive's edge (stars), game = the same for SIM GAME's margin, odds = most the difficulty scales a simmed play's sack / pick / fumble odds (x or /)
 const SIM_FORM = { n: 30, blend: 0.25, k: 1.6, term: 2, ypp: 5.3, yppS: 1.6, ppd: 2.1, ppdS: 1.6, tpd: 0.12, tpdS: 0.15 };   // n = plays for half weight, blend = most weight the form gets, k = its size in stars; refs (league-ish per play / drive) and spreads
 const simDiffShare = () => 0;   // (the difficulty never touches a sim: ratings, matchups and luck decide it)
 function simFormNote(side, yd, to, n, drv) {   // the game so far, per offense (live plays from endPlay, simmed drives from simulateDrive); game.sf goes with the game
   if (typeof game === 'undefined' || !game) return;
-  const F = game.sf || (game.sf = { blue: { n: 0, yd: 0, to: 0, dr: 0 }, red: { n: 0, yd: 0, to: 0, dr: 0 }, last: null }), f = F[side];
+  const F = game.sf || (game.sf = { you: { n: 0, yd: 0, to: 0, dr: 0 }, opp: { n: 0, yd: 0, to: 0, dr: 0 }, last: null }), f = F[side];
   if (!f) return; f.n += n; f.yd += yd; f.to += to; if (drv) f.dr += drv; else if (F.last !== side) f.dr++; F.last = drv ? null : side;
 }
 function simForm(side) {   // { e: this offense's showing in stars (yards a play, points a drive, turnovers a drive), c: 0-1 confidence by plays seen }
   const F = game && game.sf && game.sf[side], S = SIM_FORM; if (!F || !F.n) return { e: 0, c: 0 };
   const cl = v => Math.max(-S.term, Math.min(S.term, v)), dr = Math.max(1, F.dr);
-  const e = S.k * (cl((F.yd / F.n - S.ypp) / S.yppS) + cl(((game[side] || 0) / dr - S.ppd) / S.ppdS) - cl((F.to / dr - S.tpd) / S.tpdS)) / 3;
+  const e = S.k * (cl((F.yd / F.n - S.ypp) / S.yppS) + cl(((game.pts[side] || 0) / dr - S.ppd) / S.ppdS) - cl((F.to / dr - S.tpd) / S.tpdS)) / 3;
   return { e, c: F.n / (F.n + S.n) };
 }
 const SIM_EDGE = { bad: 0.06, inc: 0.015, gain: 0.025, badOff: 0.6 };   // (badOff: scale on a negative edge, so bad offenses do a little better)
@@ -247,24 +248,24 @@ const SIM_PRE = new WeakMap();   // this week's other games the halftime show al
 function simGameScore(g) {
   const H = teamStars(g.h), A = teamStars(g.a);
   // (a game of yours that is simmed: the difficulty helps / hurts the other team just as in a played game)
-  const rv = season && !exhibition && (isRival(g.h) || isRival(g.a)) && (g.h === season.team || g.a === season.team) ? RIVAL.sim * (po && po.rounds && po.rounds.some(r => r.includes(g)) ? RIVAL.playoff : 1) : 0;   // (a rival's team is meaner in a simmed game too)
-  const dd = season && !tut ? simDiffShare(skipNormal ? DIFFICULTY.HARD.sim : diffLvl().sim, SIM_FAIR.game) + rv : 0, meH = season && g.h === season.team, meA = season && g.a === season.team;
-  const tk = k => season && !exhibition ? rbOf(k) * MGMT.tank : 0, th = tk(g.h), ta = tk(g.a);   // (a rebuilding team tanks: weaker in games, for a better pick)
+  const rv = season && !GAMEMODE.side && (isRival(g.h) || isRival(g.a)) && (g.h === season.team || g.a === season.team) ? RIVAL.sim * (po && po.rounds && po.rounds.some(r => r.includes(g)) ? RIVAL.playoff : 1) : 0;   // (a rival's team is meaner in a simmed game too)
+  const dd = season && !tut ? simDiffShare(skipNormal ? diffSliderAt(DIFF_SLIDERS.find(s => s.key === 'sim'), DIFF_D.HARD) : diffX('sim'), SIM_FAIR.game) + rv : 0, meH = season && g.h === season.team, meA = season && g.a === season.team;
+  const tk = k => season && !GAMEMODE.side ? rbOf(k) * MGMT.tank : 0, th = tk(g.h), ta = tk(g.a);   // (a rebuilding team tanks: weaker in games, for a better pick)
   g.hs = simPoints(H.off - th + (meA ? dd : 0), A.def - ta + (meH ? dd : 0), true);
   g.as = simPoints(A.off - ta + (meH ? dd : 0), H.def - th + (meA ? dd : 0), false);
   if (g.hs === g.as && Math.random() < SIM_SCORE.otWin) { if (Math.random() < 0.55) g.hs += 3; else g.as += 3; }   // overtime field goal
-  if (season && !exhibition && !tut && (meH || meA) && !g.dynSeen) { g.dynSeen = true; try { dynAfterGame(meH ? g.hs : g.as, meH ? g.as : g.hs, true); } catch (e) {} }   // (a simmed game of yours moves adaptive difficulty too, at DYN.simW)
+  if (season && !GAMEMODE.side && !tut && (meH || meA) && !g.dynSeen) { g.dynSeen = true; try { dynAfterGame(meH ? g.hs : g.as, meH ? g.as : g.hs, true); } catch (e) {} }   // (a simmed game of yours moves adaptive difficulty too, at DYN.simW)
 }
 // the story hooks for the Post: the play that won (or lost) a close game late, and your game's longest play
 function postGameFacts(blue, red) {
   const out = { gw: null, big: game.big || null };
   try {
-    const win = blue === red ? null : blue > red ? 'blue' : 'red', lg = game.log || [];
+    const win = blue === red ? null : blue > red ? 'you' : 'opp', lg = game.log || [];
     if (win && Math.abs(blue - red) <= 8) {
       let b = 0, r = 0, at = -1;
-      lg.forEach((e, i) => { const before = win === 'blue' ? b - r : r - b; if (e.team === 'blue') b += e.pts; else r += e.pts; const after = win === 'blue' ? b - r : r - b; if (before <= 0 && after > 0) at = i; });
+      lg.forEach((e, i) => { const before = win === 'you' ? b - r : r - b; if (e.team === 'you') b += e.pts; else r += e.pts; const after = win === 'you' ? b - r : r - b; if (before <= 0 && after > 0) at = i; });
       const e = at >= 0 ? lg[at] : null;
-      if (e && e.team === win && (e.q >= 4 || e.q === 5) && e.secs <= POST.gwSecs) out.gw = { what: e.what, mine: win === 'blue', secs: Math.max(0, Math.round(e.secs)), ot: e.q === 5 };
+      if (e && e.team === win && (e.q >= 4 || e.q === 5) && e.secs <= POST.gwSecs) out.gw = { what: e.what, mine: win === 'you', secs: Math.max(0, Math.round(e.secs)), ot: e.q === 5 };
     }
   } catch (err) {}
   game.big = null;
@@ -562,13 +563,13 @@ function drawHomeAwards() {
   ctx.fillText(`${t}${w.mine ? `  +${AWARD.pay} Credits` : ''}`, A.x + A.w / 2, cy + ch + label / 2 + 2, A.w - 20);
   const by = cy + ch / 2 - 30, prev = Object.assign(AWH.btns.prev || (AWH.btns.prev = {}), { x: A.x + 8, y: by, w: ar, h: 60 }), next = Object.assign(AWH.btns.next || (AWH.btns.next = {}), { x: A.x + A.w - 8 - ar, y: by, w: ar, h: 60 });   // (kept between frames so hover / press ease)
   if (list.length > 1) { menuBtn(prev, '◂', RES.bright, 26); menuBtn(next, '▸', RES.bright, 26); }
-  AWH.hit = { prev: list.length > 1 ? prev : null, next: list.length > 1 ? next : null, card: p && w.team !== meK() ? { x: cx, y: cy, w: cw, h: ch } : null, p, team: w.team, n: list.length };
+  AWH.hit = { prev: list.length > 1 ? prev : null, next: list.length > 1 ? next : null, card: p && w.team !== MATCH.you ? { x: cx, y: cy, w: cw, h: ch } : null, p, team: w.team, n: list.length };
 }
 function awhClick(pt) {   // home screen: the arrows step through the winners, the card opens his trade page
   const H = AWH.hit; if (!H) return false;
   if (H.prev && inBtn(pt, H.prev)) { AWH.idx = (AWH.idx - 1 + H.n) % H.n; return true; }
   if (H.next && inBtn(pt, H.next)) { AWH.idx = (AWH.idx + 1) % H.n; return true; }
-  if (H.card && inBtn(pt, H.card) && season && !exhibition) { tradeOpen('home'); TR.sel = { p: H.p, k: H.team }; TR.awSel = TR.sel; return true; }
+  if (H.card && inBtn(pt, H.card) && season && !GAMEMODE.side) { tradeOpen('home'); TR.sel = { p: H.p, k: H.team }; TR.awSel = TR.sel; return true; }
   return false;
 }
 
@@ -842,10 +843,10 @@ function drawPlayoffs() {
 
 // --- offseason ----------------------------------------------------------------------------------
 // After the Paper Bowl (seasonEnds) the home button says OFFSEASON: awards (confetti, medals) -> the Paper Bowl box score
-// (rings) -> your expiring contracts (re-sign / let go) -> free agents -> a new season popup (retirements; contracts tick,
-// everyone a year older, the year counter up) -> job offers. Screens: 'awards', 'pbowl', 'resign', 'fa', 'offers'.
+// (rings) -> the job market (a franchise's coach: offAfterPb) -> your expiring contracts (re-sign / let go) -> free agents -> the draft ->
+// a new season popup (retirements; contracts tick, everyone a year older, the year counter up) -> home, CONTINUE starts week 1 (under the cap).
 // State: OFF (this offseason's screens), season.pb / awards / fin (JSON-able, saved), HONORS (medals + rings, by player name).
-const OFF_SCREENS = ['awards', 'pbowl', 'resign', 'draft', 'fa', 'offers'];
+const OFF_SCREENS = ['awards', 'pbowl', 'resign', 'draft', 'fa'];
 // the league year is the NFL season, not the coach's: year 1 = 2026, so the first Paper Bowl is LXI
 const NFL_START = 2026, PB_FIRST = 61;
 const nflYear = (y = LEAGUE.year) => yearCal ? NFL_START + y - 1 : `YEAR ${y}`;   // (follows the home screen's year toggle)
@@ -881,7 +882,7 @@ const popQ = [];
 let FA_POOL = [];          // free agents: full player objects (+ from: the team that let him go)
 const COACHES = {};        // other teams' head coaches (made up when needed)
 const offNew = () => ({ tut: false, shown: {}, confDone: false, conf: [], lt: 0, pb: { tab: 0, page: 0, sel: null, stats: false }, rs: { page: 0 },
-  fa: { page: 0, sel: null, filter: 'all', browse: false }, expiring: [], retiredYou: [], retiredLg: [], offers: {}, leagueDone: false });
+  fa: { page: 0, sel: null, filter: 'all', browse: false }, expiring: [], retiredYou: [], retiredLg: [], offers: {}, skip: [], leagueDone: false });
 
 // --- popups (a paper card over any screen; Space / Enter takes a single-button one)
 const wrapLines = (text, n) => {
@@ -1045,7 +1046,7 @@ function drawOffPop() {
     ctx.textAlign = 'center';
   }
   ctx.textAlign = 'center';
-  const gap = 30, bwOf = b => POP_ARROWS.includes(b.label) ? 80 : 220, tot = P.btns.reduce((t, b) => t + bwOf(b), 0) + (P.btns.length - 1) * gap;   // (paging arrows get small square-ish buttons)
+  const gap = 30, fit = Math.min(220, (card.w - 40 - (P.btns.length - 1) * gap) / P.btns.length), bwOf = b => POP_ARROWS.includes(b.label) ? 80 : fit, tot = P.btns.reduce((t, b) => t + bwOf(b), 0) + (P.btns.length - 1) * gap;   // (paging arrows get small square-ish buttons)
   let bx = W / 2 - tot / 2;
   P.btns.forEach(b => {
     const bw = bwOf(b); Object.assign(b, { x: bx, y: card.y + card.h - 84, w: bw, h: 62 }); bx += bw + gap;
@@ -1065,7 +1066,6 @@ const OFF_TIPS = {
   resign: ['EXPIRING CONTRACTS', 'Keep him or let him walk.', 'These players are in the last year of their deal. RE-SIGN them at their asking price (it counts against your salary cap) or LET GO and a rookie takes the spot. Decide on everyone to move on.'],
   fa: ['FREE AGENTS', 'Need a roster spot and cap room.', 'Players other teams let go. Open a card and SIGN him: you need an open roster spot on his side of the ball and the cap room. Use ROSTER to DROP a player and free a spot. Anyone nobody signs stays in your FRONT OFFICE.'],
   newyear: ['A NEW SEASON', 'Everyone ages a year. Old legs retire.', 'Every contract loses a year, everyone is a year older, and the oldest players start to retire. Coordinators with expiring deals may leave too.'],
-  offers: ['JOB OFFERS', 'Win more, better teams call.', 'Winning (and deep playoff runs) makes better teams call. Weak teams will hire almost anybody. Click a team to take the job, or REJECT ALL to stay where you are.'],
 };
 const COACH_TIPS = {
   awards: ['Big games win votes. Show off!', 'pdTrophy'],
@@ -1073,7 +1073,6 @@ const COACH_TIPS = {
   resign: ["Don't pay for last year's stats.", 'pdHourglass'],
   fa: ['Cheap vets fill holes fast.', 'pdPen'],
   newyear: ['Young legs win long seasons.', 'pdPage'],
-  offers: ['Loyalty is nice. Rings are nicer.', 'pdLetter'],
   draftIntro: ["Don't draft a kicker in round 1.", 'pdBoard'],
   draftScout: ['Scout the ones you love first.', 'pdBinoc'],
 };
@@ -1350,6 +1349,7 @@ function drawAwards() {
   const now = performance.now(), dt = Math.min(0.05, (now - (OFF.lt || now)) / 1000), me = season.team;
   OFF.lt = now;
   paperBg();
+  if (statsView && statsView.from === 'awards') { drawStatsPage(); return; }
   if (OFF.awSel) { drawPlayerPage(OFF.awSel.k, OFF.awSel.p, null); return; }   // (a clicked winner / All-Pro: his player card)
   if (OFF.allPro) return drawAllPro(me);
   coinBox(20, 16, LEAGUE.coins, RES.bright);
@@ -1530,14 +1530,15 @@ function askRaw(p) {
 }
 const KICKER_LATE = 6;   // kickers play this many years longer than everyone else
 const RETIRE_POS = { QB: 3, K: 0, OL: 1, TE: 0, S: 0, LB: -1, DL: -1, WR: -1, CB: -2, RB: -3 };   // years added to the age he retires by: a QB goes on longer, a back or a corner is done sooner (K also gets KICKER_LATE below)
+const RETIRE_FROM = 33;   // the first (shifted) age anyone thinks about it
 const RETIRE_INJ = 1.5;   // a badly hurt player (inj severity 2, or still out) ages this many extra years toward retirement
 const retireAge0 = p => p.age - (p.group === 'K' ? KICKER_LATE : 0) - (RETIRE_POS[p.group] || 0) + (p.inj && (p.inj.sev >= 2 || p.inj.weeks > 6) ? RETIRE_INJ : 0);   // (a kicker retires like a player 6 years younger)
 const retireAge = p => retireAge0(p) - retireShift(p);   // (player decline: longer-career extenders, 0 when decline is off)
 const RETIRE_STAR = { low: 3, lowYrs: 2, lowK: 1.5, great: 4.5, greatYrs: 1 };   // under low stars: retires like a man lowYrs older, x lowK; great+ stars: greatYrs younger
 const retireOdds = (p, age = retireAge(p)) => {
   const R = RETIRE_STAR, a = age + (p.stars < R.low ? R.lowYrs : p.stars >= R.great ? -R.greatYrs : 0);
-  if (a < 34) return 0;
-  return Math.min(0.95, (0.12 + 0.17 * (a - 34)) * (p.stars >= 4 ? 0.75 : p.stars < R.low ? R.lowK : 1));
+  if (a < RETIRE_FROM) return 0;
+  return Math.min(0.95, (0.12 + 0.17 * (a - RETIRE_FROM)) * (p.stars >= 4 ? 0.75 : p.stars < R.low ? R.lowK : 1));
 };
 // a first-year player to fill the spot of one who left
 function rookieFor(old) {
@@ -1586,8 +1587,9 @@ function offLeague() {
   try { const L = conAutoExtend(me); if (L.length) (LEAGUE.conNews = LEAGUE.conNews || []).push(...L); } catch (e) { console.warn('auto extend', e); }   // (no contract touched all season: the front office keeps who it can, before the expiring list and offStaff)
   foRoll();   // (a new year: every computer front office is re-rolled, and who is rebuilding)
   // your head coach's stars now come from XP (coachGame / goals), not from a yearly roll; a playoff trip or title pays a bonus
-  { const bonus = (po && po.seed && po.seed[me] ? COACH.playoff : 0) + (po && po.champ === me ? COACH.champ : 0), sx = coachSeasonXP(me, po);   // (the head coach's season payout holds his playoff / title bonus)
-    coachXP({ hc: sx ? sx.xp : bonus, oc: bonus / 2, dc: bonus / 2 }); if (sx && !exhibition) LEAGUE.hcSeason = `Head coach: +${sx.xp} XP for the ${sx.rec} season`;
+  { const was = OFF.was || me, crew = was === me ? 0.5 : 0, bonus = (po && po.seed && po.seed[was] ? COACH.playoff : 0) + (po && po.champ === was ? COACH.champ : 0), sx = coachSeasonXP(was, po);   // (paid for the team you coached this season, OFF.was: coordinators you just met had no part in it)
+      // (the head coach's season payout holds his playoff / title bonus)
+    coachXP({ hc: sx ? sx.xp : bonus, oc: bonus * crew, dc: bonus * crew }); if (sx && !GAMEMODE.side) LEAGUE.hcSeason = `Head coach: +${sx.xp} XP for the ${sx.rec} season`;
     try { cpuHcSeason(me, po); } catch (e) { console.warn('cpu coaches', e); } }
   DL_EXT = null;   // (player decline: this year's ring / record / mentor reads, built fresh)
   for (const k of Object.keys(ROSTER).filter(k => NFL[k])) {
@@ -1624,7 +1626,7 @@ function offLeague() {
   dlLettersShow();   // (player decline: one retirement letter per retiring player of yours)
 }
 // extra free agents who were never on a roster here: all kinds of positions, mostly average (3 stars), some better, some worse
-const FA_EXTRA = 36, FA_STARS = [[1, 0.14], [1.5, 0.1], [2, 0.2], [2.5, 0.16], [3, 0.2], [3.5, 0.11], [4, 0.06], [4.5, 0.02], [5, 0.01]];   // (4 and 5 stars are rare; halves allowed)
+const FA_EXTRA = 36, FA_STARS = [[1, 0.17], [1.5, 0.16], [2, 0.23], [2.5, 0.19], [3, 0.14], [3.5, 0.07], [4, 0.025], [4.5, 0.01], [5, 0.005]];   // (4 and 5 stars are rare; halves allowed)
 const FA_KICKERS = 4;   // extra kickers on the market every offseason (most teams find theirs in free agency)
 function genFreeAgent(group) {
   const all = Object.values(ROSTER).flat(), tpl = pick(group ? all.filter(q => q.group === group) : all.filter(q => q.group !== 'K'));
@@ -1632,7 +1634,7 @@ function genFreeAgent(group) {
   for (const [s, w] of FA_STARS) { if ((r -= w) <= 0) { stars = s; break; } }
   const used = new Set([...all, ...FA_POOL].map(p => p.name));
   const name = freshName(used);
-  const score = nerfScore(scoreOfStars(stars) + rint(0, STAR_HALF - 1)), at = attrsForScore(tpl.group, score), age = rint(23, 33);
+  const score = scoreOfStars(stars) + rint(0, STAR_HALF - 1), at = attrsForScore(tpl.group, score), age = rint(23, 33);
   stars = starsOfScore(score);
   const parts = name.split(' '), skin = ['#6b4433', '#8a5a40', '#a8714f', '#c8906e', '#e0b49a'][Math.floor(Math.random() * 5)];
   const p = { tag: tpl.tag, group: tpl.group, num: tpl.num, name, short: `${name[0]}.${parts[1]}`, at, raw: { ...at }, age, trade: 7,
@@ -1645,13 +1647,59 @@ function genFreeAgent(group) {
   Object.assign(p, { salary: a.salary, years: a.years, from: pick(Object.keys(ROSTER).filter(k => NFL[k])) });
   return p;
 }
-// the offseason runs from the main franchise screen: the blue button there is the next stage (OFF.stage 'resign' -> 'fa'); each stage's NEXT comes back home
-function offAfterPb() { offLeague(); OFF.rs.page = 0; OFF.stage = OFF.expiring.length ? 'resign' : 'fa'; results.screen = homeScr(); if (pcrOn()) { pcrOffStart(); pcrOffCard(1); } }   // (the Paper Bowl's NEXT: home, with RE-SIGN or FREE AGENCY waiting; a CAREER: its chain's OFFERS card)
-const offHomeStage = () => OFF && OFF.stage ? (OFF.stage === 'resign' && OFF.expiring.length ? 'resign' : 'fa') : null;
+// the offseason runs from the main franchise screen: the blue button there is the next stage (OFF.stage 'jobs' -> 'resign' -> 'fa' -> 'ready'); each stage's NEXT comes back home
+const offReady = () => !!season && !!OFF && OFF.stage === 'ready';   // (the new season is made, its first CONTINUE not pressed yet: season.offseason is already off)
+function offAfterPb() {   // the Paper Bowl's NEXT. A CAREER: its chain's OFFERS card. A franchise: your coach's season is settled once (pay, patience, maybe fired), then the job market
+  if (pcrOn()) { offToResign(); pcrOffStart(); pcrOffCard(1); return; }
+  const on = jobsOn(), J = jobsS();
+  OFF.was = season.team; OFF.shake = on && J.shake ? J.shake.team : null;
+  OFF.offers = !on ? {} : J.shake ? { [J.shake.team]: J.shake.cr } : offOffers();
+  OFF.con = [];
+  try { OFF.con = conSeasonEnd(season.team); } catch (e) { console.warn('contracts', e); }   // (its lines wait for the NEW SEASON card)
+  if (!on) { OFF.skip[1] = 1; offJobsDone(); return; }   // (the tutorial year: no job market)
+  for (const k of Object.keys(J.offers)) { const o = J.offers[k]; if (o.st === 'open') o.due = season.week; else if (o.st !== 'shook') delete J.offers[k]; }   // (this season's live calls stay up, the ones going cold are gone)
+  let room = JM_LOOK.ad.max - Object.keys(J.offers).length;
+  for (const k of Object.keys(OFF.offers).sort((a, b) => OFF.offers[b] - OFF.offers[a])) if (room > 0 && NFL[k] && !J.offers[k]) { room--;   // (the best payers get the ads, the rest are in the phone book)
+    J.offers[k] = { k, cr: OFF.offers[k], wk0: season.week, due: season.week, why: { k: 'offcall' }, st: 'open', unread: true, yr: LEAGUE.year }; }
+  OFF.stage = 'jobs'; results.screen = 'home'; jmOpen(); autosaveSoon();
+}
+function offJobsDone() {   // your team is settled: the openings left are filled, and the offseason goes on for the team you coach now
+  try { jobSeasonEnd(); } catch (e) { console.warn('jobs', e); }
+  jobsS().offers = {};
+  offToResign(); autosaveSoon();
+}
+function offToResign() {
+  offLeague(); OFF.rs.page = 0; OFF.stage = OFF.expiring.length ? 'resign' : 'fa'; results.screen = homeScr();
+  if (!OFF.expiring.length) OFF.skip[2] = 1;
+  if (unlFirstOff()) OFF.skip[3] = 1;
+}
+const offHomeStage = () => OFF && OFF.stage ? (OFF.stage === 'resign' && !OFF.expiring.length ? 'fa' : OFF.stage) : null;
+const OFF_NEXT = { jobs: 'JOB\nMARKET ▸', resign: 'RE-SIGN ▸', fa: 'FREE\nAGENCY ▸', ready: 'CONTINUE ▸' };   // the home button by stage
+const offNextLab = () => { const st = offHomeStage(); return st === 'fa' && unlFirstOff() ? 'DRAFT ▸' : OFF_NEXT[st] || 'OFFSEASON ▸'; };
+const OFF_STEPS = ['AWARDS', 'JOBS', 'RE-SIGN', 'FREE AGENCY', 'DRAFT', 'SEASON'];
+const offStepAt = () => { const st = offHomeStage(); return st === 'ready' ? 5 : st === 'fa' ? (OFF.draft || OFF.draftDone ? 4 : unlFirstOff() ? 4 : 3) : st === 'resign' ? 2 : st === 'jobs' ? 1 : 0; };
 function offHomeNext() {
   const st = offHomeStage();
   if (!st) { offBegin(); return; }
-  if (st === 'resign') { results.screen = 'resign'; offTip('resign'); } else if (unlFirstOff()) offToDraft(); else offToFA();   // (the first offseason skips free agency: nothing is signed for you)
+  if (st === 'jobs') jmOpen(); else if (st === 'resign') { results.screen = 'resign'; offTip('resign'); } else if (unlFirstOff()) offToDraft(); else offToFA();   // (the first offseason skips free agency: nothing is signed for you)
+}
+// the save's copy of the offseason (buildSave / load): players on your roster go by name
+function offSaveOf() {
+  if (!season || !OFF || !(OFF.stage || OFF.draftDone || draftSaving()) || !(season.offseason || offReady())) return null;
+  const o = OFF, nm = L => (L || []).map(p => p.name);
+  return { stage: o.stage, tut: o.tut, shown: o.shown, confDone: o.confDone, retiredYou: o.retiredYou, retiredLg: o.retiredLg, leagueDone: o.leagueDone, draftDone: !!o.draftDone, draft: o.draftDone ? undefined : draftSaveOf(o.draft),
+    was: o.was, con: o.con, offers: o.offers, shake: o.shake, skip: o.skip, expiring: nm(o.expiring), letters: nm((o.retireAsk || []).map(x => x.p)) };
+}
+function offLoadOf(o) {   // -> the screen to open on
+  const R = ROSTER[season.team] || [], men = L => (L || []).map(n => R.find(p => p.name === n)).filter(Boolean), dr = o.draft;
+  OFF = Object.assign(offNew(), o); delete OFF.draft; delete OFF.letters;
+  OFF.skip = o.skip || []; OFF.offers = o.offers || {}; OFF.expiring = men(o.expiring);
+  for (const p of men(o.letters)) declineAsk(p, season.team);
+  if (o.draftDone) return pcrOn() ? homeScr() : 'fa';
+  delete OFF.draftDone;
+  if (dr && draftLoadOf(dr)) return 'draft';   // (saved mid-draft: back on the same pick)
+  if (OFF.retireAsk) dlLettersShow();
+  return homeScr();
 }
 function offToFA() {
   results.screen = 'fa'; OFF.fa.page = 0; OFF.fa.sel = null; offTip('fa');
@@ -1759,7 +1807,7 @@ function resignClick(pt) {
     return;
   }
   if (unlOn('trade') && inBtn(pt, RS_TRADE_BTN)) { TR.capFree = false; tradeOpen('resign'); return; }
-  if (!list.length) { if (inBtn(pt, MENU_NEXT)) { OFF.stage = 'fa'; results.screen = 'home'; } return; }
+  if (!list.length) { if (inBtn(pt, MENU_NEXT)) { OFF.stage = 'fa'; results.screen = 'home'; autosaveSoon(); } return; }
   const tk = rsTicked();
   if (inBtn(pt, RS_ALL)) { OFF.rs.chk = tk.length === list.length ? [] : list.slice(); return; }
   if (tk.length && inBtn(pt, RS_MASS_YES)) {   // everyone ticked is re-signed at his ask, in order, as long as the cap has room for him
@@ -2108,7 +2156,7 @@ function faClick(pt) {
   if (a >= 0 && pages > 1) { F.page = (F.page + (a ? 1 : -1) + pages) % pages; return; }
   const i = ROSTER_CARDS.findIndex(b => inBtn(pt, b)), p = i >= 0 ? list[F.page * OFFSEASON.perPage + i] : null;
   if (p) { F.sel = p; return; }
-  if (F.browse && inBtn(pt, BACK_BTN)) { OFF = null; results.screen = 'staff'; }
+  if (F.browse && inBtn(pt, BACK_BTN)) { if (OFF.stage) OFF.fa.browse = false; else OFF = null; results.screen = 'staff'; }   // (mid-offseason: OFF holds where it is)
   else if (!F.browse && inBtn(pt, MENU_NEXT)) { if (OFF.draftDone) offFinishFA(); else offToDraft(); }   // (the draft comes after free agency)
 }
 
@@ -2122,6 +2170,7 @@ const DRAFT = {
   size: { QB: 14, RB: 20, WR: 30, TE: 14, OL: 36, K: 4, DL: 36, LB: 28, CB: 28, S: 18 },   // 230 rookies a class
   ages: [[21, 0.2], [22, 0.4], [23, 0.28], [24, 0.12]],      // NFL rookies: mostly 21-23
   surge: 0.025, perfect: 0.001,                             // chance a rookie's ceiling jumps 6-14 points / is a full 60
+  curve: { lo: 17, top: 25, pow: 2.3, grow: 7.5, growPow: 2 },   // a class: rating = lo + top x (1 - his place in it) ^ pow, room to grow up to grow x (1 - place) ^ growPow: a few future stars, a long tail of backups
   keepPot: 0.6, keepAge: 25,                                // a computer pick stays if rating + keepPot x his room beats the weakest at his spot (draftKeepV)
   growK: 0.95, youthK: 0.7,                                 // x the growth term / x youthPts in a rookie's ceiling (league balance: about 13 ceilings of 4+ a class, 1-2 of 5)
   bloom: 0.03,                                            // chance a weak rookie (rating under 30) has a huge ceiling
@@ -2151,13 +2200,13 @@ function dTip(step) {
   D.shown[step] = 1;
   const T = DRAFT_TIPS[step]; offPopShow({ title: T[0], lines: [typeof T[1] === 'function' ? T[1]() : T[1]], more: T[2], tip: coachTip(T[3]), demo: { k: 'tip', label: T[0] } });
 }
-// the league's talent pulls back to where it started: talentZ = how far the top of the league's average rating (the best top share of every rostered player) sits above its first reading, in rating points / scale.
+// the league's talent pulls back to where it started: talentZ = how far the top of the league's average rating (the best `top` men a team, a fixed count: roster sizes drift) sits above its first reading, in rating points / scale.
 // A rich league gets weaker draft classes (revert x z off the class strength q, spread = the class's own luck: some years are weak), a thin one stronger; its 4+ star men decline faster (topDecline x z on the roll's odds)
-const TALENT = { top: 0.35, scale: 1, revert: 0.5, spread: 1.3, bias: 0.12, topDecline: 0.6, zMax: 3 };
+const TALENT = { top: 11.5, scale: 1, revert: 0.6, spread: 1.3, bias: 0.2, topDecline: 1, zMax: 3 };
 function talentZ() {
   if (!LEAGUE) return 0; const y = LEAGUE.year; if (LEAGUE.tz && LEAGUE.tz.y === y) return LEAGUE.tz.z;
   const v = []; for (const k of Object.keys(ROSTER)) if (NFL[k]) for (const p of ROSTER[k]) v.push(scoreOf(p));
-  if (!v.length) return 0; v.sort((a, b) => b - a); let m = 0; const n = Math.max(1, Math.round(v.length * TALENT.top)); for (let i = 0; i < n; i++) m += v[i]; m /= n;
+  if (!v.length) return 0; v.sort((a, b) => b - a); let m = 0; const n = Math.max(1, Math.min(v.length, Math.round(TALENT.top * Object.keys(ROSTER).filter(k => NFL[k]).length))); for (let i = 0; i < n; i++) m += v[i]; m /= n;
   if (LEAGUE.talentBase == null) LEAGUE.talentBase = m;
   const z = Math.max(-TALENT.zMax, Math.min(TALENT.zMax, (m - LEAGUE.talentBase) / TALENT.scale)); LEAGUE.tz = { y, z }; return z;
 }
@@ -2174,10 +2223,10 @@ function genRookie(group, u, q, used) {   // u: 0 = the best of the class, 1 = t
   const tag = pick(DRAFT.tags[group]);
   const name = freshName(used);
   used.add(name);
-  const rating = nerfScore(Math.max(14, Math.min(50, Math.round(18 + Math.pow(1 - u, 1.8) * (22 + 3 * q) + q * 2 + gauss() * 2.2 - (group === 'K' ? 4 : 0)))));
+  const C = DRAFT.curve, rating = Math.max(14, Math.min(50, Math.round(C.lo + Math.pow(1 - u, C.pow) * (C.top + 3 * q) + q * 2 + gauss() * 2.2 - (group === 'K' ? 4 : 0))));
   // (a late bloomer: now and then a weak prospect has a very high ceiling)
   const bloom = rating < 30 && Math.random() < DRAFT.bloom ? rint(10, 20) : 0;
-  const growth = Math.max(0, Math.round((1 + (1 - u) * 5 * Math.random() + 2.5 * Math.random() + gauss() * 1.5 + q * 1) * DRAFT.growK)) + bloom;   // (high ceilings are rare)
+  const growth = Math.max(0, Math.round((1 + Math.pow(1 - u, C.growPow) * C.grow * Math.random() + 2.5 * Math.random() + gauss() * 1.5 + q * 1) * DRAFT.growK)) + bloom;   // (high ceilings are rare)
   // (a small chance anyone's ceiling is far above what he looks like, and a far smaller one that he can reach a perfect 60 / 60)
   const surge = Math.random() < DRAFT.surge ? rint(6, 14) : 0;
   let pts = Math.random() < DRAFT.perfect ? ATTR_TOTAL : Math.min(ATTR_TOTAL, rating + growth + surge); const at = attrsForScore(group, rating);
@@ -2234,6 +2283,7 @@ function draftChoice(k, pool, got, gk, live, at) {
   const A = DRAFT_AI, fo = foSkill(k), bad = 1 - fo, PIC = draftPicture(k), round = (at && at.round) || 1, ri = Math.min(round, 7) - 1, n = (at && at.n) || 1;
   const yr = (OFF && OFF.draft && OFF.draft.year) || (LEAGUE && LEAGUE.year) || 0, taken = got || [], last = taken.length ? taken[taken.length - 1].group : null, rk = A.needRound[ri];
   const needW = A.need * (1 + bad * A.needOver) * rk, noise = live ? BOARD.dayNoise * (A.noise.good + bad * A.noise.bad) : 0;
+  const asks = live && round <= 2 && k === season.team && pcrOn() ? pcrAskGroups() : null;
   let best = null, bs = -1e9;
   pool.slice(0, A.look).forEach((r, idx) => {
     const g = PIC.groups[r.group] || { n: 0, weak: 0, aging: 0 }, dup = taken.filter(q => q.group === r.group).length, key = tradeKey(r), nd = PIC.N[r.group];
@@ -2249,6 +2299,7 @@ function draftChoice(k, pool, got, gk, live, at) {
     const ready = (scoreOf(r) - 40) / 8, ceil = ((r.potPts || scoreOf(r)) - scoreOf(r)) / 8 + (22 - (r.age || 22)) * A.youth;   // 6. timeline: ready now vs ceiling and youth
     s += A.time * (PIC.now - 1) * (ready - ceil) + ((r.potential || r.stars) - r.stars) * MGMT.pot * (fo - 0.5) * 2;   // (+ the front office's old potential lean)
     s += A.lean * leanBias(k, r.group);                                                           // 7. scheme / tendency fit
+    if (asks && !dup && asks.includes(r.group)) s += PCR.off.askDraft;                            //    (a CAREER: a spot his team promised him help at)
     if (r.me) s += pcrDraftTie(k);                                                               //    (a CAREER's own man: need, fit and hometown as a tiebreak)
     s -= dup * A.dup + (last === r.group ? A.dupBack : 0);                                        // 8. already taken in this draft
     s += bad * (A.hype * Math.max(0, A.look - rank) + (key === 'QB' || key === 'WR' || key === 'RB' ? A.flash : 0));   // a poor front office: hype and flash
@@ -2390,7 +2441,7 @@ function draftLoadOf(o) {   // false = not loadable (the caller falls back to fr
 function draftTurnOn(v) { const D = OFF.draft, bell = v && !D.turn && !D.skipAll; if (bell && scoutsOn()) dTip('phone'); if (bell) try { sndRec('bell', 0.8, { ms: 1400, fade: 500, tag: 'dr' }); } catch (e) {} D.turn = v; if (bell) draftCallTurn(true); }
 // --- scout calls (v0.75, scouts on only): a scout phones during your pick. D.call = { side, kind ('take' / 'boom' / 'bust'), name, rung }, D.calls = calls made per side,
 // D.callAt = the pick a call was made on (one call a pick), D.bustAsk = BUST prospects already warned about; all saved with the draft. The phone sits on the desk (DRAFT_PHONE).
-const DRAFT_PHONE = { x: 1250, y: 84, s: 24, hit: 36 }, CALL_P = { x: 250, y: 200, w: 780, h: 290 };
+const DRAFT_PHONE = { x: 1244, y: 40, s: 22, hit: 34 }, CALL_P = { x: 250, y: 200, w: 780, h: 290 };
 const CALL_OK = { x: CALL_P.x + CALL_P.w - 190, y: CALL_P.y + CALL_P.h - 70, w: 160, h: 50 }, CALL_SHOW = { x: CALL_P.x + CALL_P.w - 370, y: CALL_P.y + CALL_P.h - 70, w: 160, h: 50 };
 let draftCallT = null, draftCallBell = false;   // (ui clock the call first showed, and whether your pick's bell rang first: never saved, a load shows the call without a second ring)
 function draftCallMax(sc) {   // calls this scout makes in a draft, by stars (SCOUT.call.per) + a hashed share
@@ -2414,7 +2465,7 @@ function draftCallSet(side, kind, p, bell) {
   draftCallT = null; draftCallBell = !!bell; draftSimQ = null;
   D.lastCall = { at: D.callAt, c: { side, kind, name: p.name } };   // (this pick's call: a tap on the phone shows it again)
 }
-function draftPhoneTap() {   // on your pick, a tap on the phone: this pick's call again, or ask: each scout answers from his side (draftChoice = talent through his grades + your needs), the better fit first; asking uses up no calls
+function draftPhoneTap() { career.phoneUsed = 1;   // on your pick, a tap on the phone: this pick's call again, or ask: each scout answers from his side (draftChoice = talent through his grades + your needs), the better fit first; asking uses up no calls
   const D = OFF.draft, at = `${D.round}:${D.pi}`;
   draftCallT = null; draftCallBell = false;
   if (D.lastCall && D.lastCall.at === at) { D.call = Object.assign({ rung: 0 }, D.lastCall.c); return; }
@@ -2448,14 +2499,20 @@ function draftCallBust(p) {   // on your clock, the first look at (or try to pic
   D.bustAsk = D.bustAsk || {}; if (D.bustAsk[p.name]) return; D.bustAsk[p.name] = 1;
   if (draftCallOk(p.callS)) draftCallSet(p.callS, 'bust', p);
 }
-function draftPhoneDraw(t) {   // the doodled phone on the desk; t > 0 = rattling
-  const P = DRAFT_PHONE; ctx.save(); ctx.translate(P.x, P.y); ctx.scale(P.s, P.s); ctx.lineWidth = 2 / P.s;
+const PHONE_BTN = { x: 0, y: 0, w: 0, h: 0 };
+function draftPhoneDraw(t) {   // the scouts' phone, a paper button in the top right corner; t > 0 = rattling
+  const P = DRAFT_PHONE, B = PHONE_BTN; B.x = P.x - P.hit; B.y = P.y - P.hit; B.w = B.h = P.hit * 2; menuBtn(B, '', RES.bright, 14); ctx.save(); ctx.translate(P.x, P.y); ctx.scale(P.s, P.s); ctx.lineWidth = 2 / P.s;
   try { DOODLE.phone({ c: '#3a3a3a' }, t); } catch (e) {}
   ctx.restore();
 }
+function draftPhoneTip() {   // (until the phone has been used once) it glows on your turn, a sticky note and the hand say what it is
+  const P = DRAFT_PHONE, q = 0.5 + 0.5 * Math.sin(uiNow() / 200), B = PHONE_BTN; menuMoving = true;
+  ctx.save(); ctx.strokeStyle = `rgba(232,182,28,${0.45 + 0.55 * q})`; ctx.lineWidth = 4 + 3 * q; ctx.strokeRect(B.x - 4, B.y - 4, B.w + 8, B.h + 8); ctx.restore();
+  ftNote('Your scouts are on this phone. Ask who they would pick.', B.x - ftNoteW() - 16, B.y + 6);
+}
 function draftCallDraw() {
   const D = OFF.draft; if (!D || D.done || !scoutsOn()) return;
-  const c = D.call; if (!c) { draftPhoneDraw(0); return; }
+  const c = D.call; if (!c) { draftPhoneDraw(0); if (D.turn && !D.sel && !career.phoneUsed) draftPhoneTip(); return; }
   const C = SCOUT.call, now = uiNow(); if (draftCallT == null) draftCallT = now;
   const s = (now - draftCallT) / 1000, wait = draftCallBell ? C.bellGap : 0, ring = s >= wait && s < wait + C.ringS;
   if (s >= wait && !c.rung) { c.rung = 1; try { sndRec('phone', 0.8, { ms: C.ringS * 1000, fade: 300, tag: 'call' }); } catch (e) {} }
@@ -2813,7 +2870,7 @@ function boardStatLine(p, wk) {
 // how far off team k's read of a prospect can be (points): its scout for his side (SCOUTS off: the DRAFT.scoutErr baseline) + a poor front office's hunches
 function boardErr(k, p) {
   const sc = scoutsOn() ? scoutsOf(k)[OFF_GROUPS.includes(p.group) ? 'off' : 'def'] : null, [n0, n1] = FRONT_OFFICE.draftNoise;
-  return DRAFT.scoutErr * (sc ? scoutErrK(sc, p) : season && k === season.team ? originK('grade') || 1 : 1) * BOARD.gradeK +   /* (scouts off: an EX-SCOUT origin reads sharper early on) */ (season && k === season.team ? 0 : (n0 + (n1 - n0) * (1 - foSkill(k))) * BOARD.foK);
+  return DRAFT.scoutErr * (sc ? scoutErrK(sc, p) : season && k === season.team ? originK('grade') || 1 : 1) * BOARD.gradeK +   /* (scouts off: an EX-SCOUT origin reads sharper early on) */ (season && k === season.team ? 0 : (n0 + (n1 - n0) * (1 - foSkill(k))) * eraK() * BOARD.foK);
 }
 const boardGrade = (k, p) => boardPv(p) + (k ? bdSym(`g:${k}:${p.name}`) * boardErr(k, p) : 0);   // (no team = the public board)
 function boardRange(k, p) {   // [lowest, highest] potential stars team k's scouts put on him: the better the scout, the narrower
@@ -3027,24 +3084,26 @@ function foSkill(k) {
     const val = t => { const s = teamStars(t); return s.off + s.def; }, all = Object.keys(ROSTER).filter(t => NFL[t]);
     const q = all.length > 1 ? (all.filter(t => val(t) < val(k)).length + 0.5 * (all.filter(t => val(t) === val(k)).length - 1)) / (all.length - 1) : 0.5;   // (his team's percentile in the league)
     const r = Math.random() ** (Math.random() < 0.5 ? 1.6 : 0.6);   // (bunches up at the two ends a little: some clearly bad, some clearly good)
-    F[k] = Math.max(0, Math.min(1, 0.5 + ((1 - FRONT_OFFICE.corr) * r + FRONT_OFFICE.corr * q - 0.5) * FRONT_OFFICE.spread));
+    F[k] = Math.max(0, Math.min(1, 0.5 + ((1 - FRONT_OFFICE.corr) * r + FRONT_OFFICE.corr * q - 0.5) * FRONT_OFFICE.spread * eraK()));
   }
   return F[k];
 }
-// Every offseason each computer front office is re-rolled (foRoll): mostly chance, some of last year's skill (the well run stay well run) and a little of the
-// coaches' stars. spread = how far apart they end up. A poor one overpays (pay), keeps and extends bad players (extend), drafts low potential (pot) and
+// Every offseason each computer front office is re-rolled (foRoll): keep = the share of last year's skill that stays (the well run stay well run for years), plus
+// chance and its coaches' stars against the league's (both x spread: how far apart they end up; the era scales it, eraK). A poor one overpays (pay), keeps and extends bad players (extend), drafts low potential (pot) and
 // makes trades that hurt it (trade; the good ones are pickier, half as much); a good one does the opposite.
 // Rebuilding (rbOf, 0 none .. 1 full teardown): from a weak roster, last year's rebuild and chance. A rebuilding team sells its veterans for picks, values
 // picks and youth more (the trade mode blends toward 'rebuild' by how far in it is) and tanks: tank = stars off its game ratings at full rebuild.
-const MGMT = { chance: 0.42, keep: 0.5,  coach: 0.15, spread: 2.2, pay: 0.25, extend: 1.5, trade: 0.3, pot: 2.5,
+const MGMT = { dev: 0.6, chance: 0.3, keep: 0.75, coach: 0.15, spread: 2.5, pay: 0.25, extend: 1.5, trade: 0.3, pot: 2.5,
                rbWeak: 0.5, rbKeep: 0.3, rbChance: 0.2, rbFo: 0.1, rbBase: 0.4, rbSpread: 2.2, tank: 0.7,
                rbLose: 0.3, rbGoodN: 0.6, rbGoodWin: 0.6,   // rbLose = weight of a losing record; rbGoodN / rbGoodWin = roster strength / win share above which a team never tanks (unless it is old or capped out: rbAged)
                // rebuild arcs (LEAGUE.rbS[k] = { st, y }): a roll of rbStart+ starts a teardown, which runs its stages' years (r = how far in it is) before the team plays to win again;
                // an old good team (its 4+ star starters past prime on average, or dead money over rbDead of its cap) starts one at rbOldOdds a year
-               rbStart: 0.95, arc: { tear: { r: 1, yrs: 1, next: 'youth' }, youth: { r: 0.6, yrs: 1, next: 'rise' }, rise: { r: 0.25, yrs: 1, next: null } }, rbOldOdds: 0.3, rbDead: 0.1, fireWk: 2,   // fireWk = weeks before the deadline a teardown team sells its stars
+               rbStart: 0.95, arc: { tear: { r: 1, yrs: 2, next: 'youth' }, youth: { r: 0.6, yrs: 2, next: 'rise' }, rise: { r: 0.25, yrs: 2, next: null } }, rbOldOdds: 0.3, rbDead: 0.1, fireWk: 2,   // fireWk = weeks before the deadline a teardown team sells its stars
                // contracts: a poor front office (under badFo) gives aging (badAge+) or injury-prone men badYrs years at x (1 + overpay); a good one (goodFo+) gives them goodYrs at most.
                // dead = share of a cut man's pay that stays on a computer team's cap for each year left on his deal (LEAGUE.dead)
                badFo: 0.3, badDeal: 0.6, badAge: 30, overpay: [0.3, 0.6], badYrs: [4, 5], goodFo: 0.7, goodYrs: 2, dead: 0.4 };
+// a computer team's front office shapes its players: x its men's growth, / the odds a year gives nothing or takes something off a man past his prime (MGMT.dev; the era counts squared, or its few years would hardly show on the rosters)
+const foDevK = k => !k || !NFL[k] || humanK(k) ? 1 : Math.max(0.3, Math.min(2.3, 1 + MGMT.dev * eraK() ** 2 * (foSkill(k) - 0.5) * 2));
 const clamp01 = x => Math.max(0, Math.min(1, x));
 const humanK = k => !!season && k === season.team && !pcrOn();   // (a team the player runs: your franchise; a CAREER's team is run by its own front office, like every computer team)
 function foDeal(k, p, d) {   // a computer team's deal { salary, years } for p, by its front office (MGMT.bad* / good*)
@@ -3066,7 +3125,7 @@ function coachN(k) {
   return S ? clamp01(((S.oc.stars + S.dc.stars + hcStars(k)) / 3 - 1) / 4) : 0.5;
 }
 function rbRoll(k) {
-  const R = LEAGUE.rb || (LEAGUE.rb = {}), st = teamStars(k), n = (st.off + st.def - 2 + 2 * SIDE_STRICT_STARS) / 8;
+  const R = LEAGUE.rb || (LEAGUE.rb = {}), st = teamStars(k), n = (st.off + st.def - 2) / 8;
   let wp = 0.5;   // (this season's win share, when there is one)
   try { const T = season && seasonTable()[k]; if (T && (T.w + T.l) > 0) wp = winPct(T); } catch (e) {}
   const s = MGMT.rbWeak * (1 - n) + MGMT.rbKeep * (R[k] || 0) + MGMT.rbChance * Math.random() + MGMT.rbFo * (0.5 - foSkill(k)) + MGMT.rbLose * (0.5 - wp);
@@ -3088,13 +3147,21 @@ function rbAged(k) {   // old or capped out: its 4+ star starters past prime on 
 }
 const rbTear = k => !!(LEAGUE.rbS && LEAGUE.rbS[k] && LEAGUE.rbS[k].st === 'tear');
 const rbOf = k => humanK(k) ? 0 : ((LEAGUE.rb || {})[k] != null ? LEAGUE.rb[k] : rbRoll(k));   // (your franchise never rebuilds on its own)
+function eraRoll() {   // a year of the league's era goes by; the last one over, another kind starts (one Post story)
+  const e = LEAGUE.era || (LEAGUE.era = { k: 'NORMAL', left: rint(...ERA.yrs) });
+  if (--e.left > 0) return;
+  e.k = pick(Object.keys(ERA.kinds).filter(k => k !== e.k)); e.left = rint(...ERA.yrs);
+  const { name, line } = ERA.kinds[e.k];
+  try { postNote('era', { name, line }, { w: 10 }); } catch (err) { console.warn('era news', err); }
+}
 function foRoll() {
-  const F = LEAGUE.fo || (LEAGUE.fo = {});
-  for (const k of Object.keys(ROSTER).filter(k => NFL[k])) {
+  eraRoll();
+  const F = LEAGUE.fo || (LEAGUE.fo = {}), T = Object.keys(ROSTER).filter(k => NFL[k]), co = T.reduce((t, k) => t + coachN(k), 0) / T.length;
+  for (const k of T) {
     const prev = foSkill(k), r = Math.random() ** (Math.random() < 0.5 ? 1.6 : 0.6);
-    F[k] = clamp01(0.5 + (MGMT.chance * r + MGMT.keep * prev + MGMT.coach * coachN(k) - 0.5) * MGMT.spread);
+    F[k] = clamp01(0.5 + MGMT.keep * (prev - 0.5) + (MGMT.chance * (r - 0.5) + MGMT.coach * (coachN(k) - co)) * MGMT.spread * eraK());
   }
-  for (const k of Object.keys(ROSTER).filter(k => NFL[k])) rbRoll(k);
+  for (const k of T) rbRoll(k);
 }
 function recalcTeamStars() {
   // the starters in play: the first STARTERS[group] at each position (your benched / hurt players don't count: the next man does)
@@ -3117,41 +3184,40 @@ function recalcTeamStars() {
   const teams = Object.keys(ROSTER);
   const needed = off => Object.keys(STARTERS).filter(g => RATED_GROUPS(g) && OFF_GROUPS.includes(g) === off).reduce((s, g) => s + STARTERS[g], 0);
   const noName = (t, off) => active(t, off).length < needed(off);   // (a starting slot with nobody named on the roster)
-  const cap = (t, off, s) => noName(t, off) ? Math.min(NO_NAME_MAX - SIDE_STRICT_STARS, s) : s;
+  const cap = (t, off, s) => noName(t, off) ? Math.min(NO_NAME_MAX, s) : s;
   for (const [side, off] of [['off', true], ['def', false]]) {
-    // one base formula for every team, every mode, the whole career: nothing is ranked or stretched against the rest of the league, and the difficulty never shows here
+    // one formula for every team and mode, read against the league's average side today; the difficulty never shows here
+    const raw = Object.fromEntries(teams.map(t => [t, sideRaw(t, off)])), lg = teams.filter(t => NFL[t] && !(GUESTS && GUESTS[t])), mean = lg.length ? lg.reduce((s, t) => s + raw[t].raw, 0) / lg.length : 0;
     for (const t of teams) {
       TEAM_EDGE[t + side] = edge(t, off); if (!TEAM_STARS[t]) TEAM_STARS[t] = { off: 3, def: 3 };
-      TEAM_STARS[t][side] = asGuest(t) ? ALLSTAR.stars : cap(t, off, sideRating(t, off));   // (a conference's ALL-STARS are rated at the top: they have no staff for the formula)
+      TEAM_STARS[t][side] = asGuest(t) ? ALLSTAR.stars : cap(t, off, sideStars(raw[t], mean));   // (a conference's ALL-STARS are rated at the top: they have no staff for the formula)
     }
   }
 }
-const asGuest = t => { const G = exhibition && exhibition.guest, g = G && G[t]; return !!(g && g.t && String(g.t.id || '').startsWith('as')); };   // (slot t holds a scrimmage ALL-STARS team)
+const asGuest = t => { const G = GUESTS, g = G && G[t]; return !!(g && g.t && String(g.t.id || '').startsWith('as')); };   // (slot t holds a scrimmage ALL-STARS team)
 const NO_NAME_MAX = 4.5;   // the most stars a side can have with a no-name (unrostered) starter in its lineup
-// --- side rating: one base formula for every team, offense and defense, every mode, the whole career (never relative to other teams, never the difficulty)
+// --- side rating: one formula for every team, offense and defense, every mode, the whole career, read against the league's average side (never the difficulty)
 // raw = P x starters' stars (weighted by SIDE_W; an empty slot = empty, a whole group missing = hole for each slot and the side capped at holeCap) + C x coordinator + H x 3 + D x depth
 //       + hcK x (head coach - 3) + ability bonus (per starter by tier, capped) + veterans - rookies - injured starters
-// stars = clamp 1-5 (half stars) of SIDE_SCALE.mid + (raw - SIDE_SCALE.base) x SIDE_SCALE.per. Potential is never counted.
-const SIDE_MIX = { P: 0.55, C: 0.18, H: 0.07, D: 0.12, hcK: 0.08, depthAll: true,   // (stricter, depth / coordinator / head coach count more; Week 13 league: 1.5-3.5, median 2.5-3; a 5 takes a stacked unit)
+// stars = clamp 1-5 (half stars) of STAR_AVG + SIDE_K x (raw - the NFL teams' mean raw of that side). Potential is never counted.
+const SIDE_MIX = { P: 0.55, C: 0.18, H: 0.07, D: 0.12, hcK: 0.08, depthAll: true,   // (stricter, depth / coordinator / head coach count more)
                    empty: 1.2, hole: 0, noDepth: 1,                   // an empty starting slot: empty = a no-name fill-in (stock rosters name only 2 OL / 2 DL / 2 LB), hole = its whole group is missing
                    holeCap: 3, holes: ['QB', 'OL', 'DL', 'LB', 'CB', 'S'],   // a side with no healthy man at one of these groups is capped at holeCap stars
                    ab: { X: 0.1, S: 0.05, F: 0.02 }, abMax: 0.35,   // ability tiers of the starters (X = a Star Factor)
                    vetYrs: 6, vet: 0.025, vetMax: 0.15,              // starters with vetYrs+ years in the league
                    rook: 0.04, rookMax: 0.2,                         // rookie starters
                    inj: 0.06, injMax: 0.25 };                        // would-be starters who are out (hurt, benched, suspended): on top of their backups playing
-const SIDE_SCALE = { mid: 3, base: 3.09, per: 1.9 };   // raw score that rates 3 stars / stars per raw point (fixed, on the NFL Week 13 league: per x SIDE_MIX.P ~ 1 team star a star of the starters' average, so the stars follow the roster; base = the league's average side rates STAR_AVG)
-const SIDE_SCALE_1 = { mid: 3, base: 2.68, per: 1.9 };    // franchises saved on the old rosters (LEAGUE.grade 1) keep their scale; scrimmages use SIDE_SCALE
+const SIDE_K = 2.9;   // team stars per raw point over the league's average side (on the starting league: its worst sides 1-1.5, its best 4.5)
 // weight per starting slot (offense sums to 13.25 with K and P, defense to 10.75); the punter slot uses the kicker
 const SIDE_W = { QB: [2.5], RB: [1], WR: [1.25, 1.25], TE: [0.75, 0.5], OL: [1, 1, 1, 1, 1], K: [0.5], P: [0.5],
                  DL: [1, 1, 1, 1], LB: [0.75, 0.75, 0.75], CB: [1.25, 1.25], S: [1, 1] };
 const SIDE_SLOTS = { off: ['QB', 'RB', 'WR', 'TE', 'OL', 'K', 'P'], def: ['DL', 'LB', 'CB', 'S'] };
 const SIDE_DEPTH = { off: ['OL', 'WR', 'RB'], def: ['DL', 'CB', 'LB'] };
 // (formulaOn: from a franchise's second season on; only the player-card note and other season rules read it now, the side rating is always the formula)
-function formulaOn() { return !!season && !exhibition && (LEAGUE.year || 1) > 1; }
-function hcStars(t) { if (season && !exhibition && t === season.team && !pcrOn()) return career.hcStars != null ? career.hcStars : 0.5; const h = season && !exhibition && NFL[t] ? cpuHc(t) : null; return h ? h.stars : 3; }   // (other teams' head coaches have their own stars, cpuHc)
-function sideRating(t, off) {
+function formulaOn() { return !!season && !GAMEMODE.side && (LEAGUE.year || 1) > 1; }
+function hcStars(t) { if (season && !GAMEMODE.side && t === season.team && !pcrOn()) return career.hcStars != null ? career.hcStars : 0.5; const h = season && !GAMEMODE.side && NFL[t] ? cpuHc(t) : null; return h ? h.stars : 3; }   // (other teams' head coaches have their own stars, cpuHc)
+function sideRaw(t, off) {   // { raw, hole }
   const side = off ? 'off' : 'def', R = ROSTER[t] || [], M = SIDE_MIX;
-  const S = LEAGUE.grade === 1 && !(exhibition && exhibition.world) ? SIDE_SCALE_1 : SIDE_SCALE;
   const grp = g => R.filter(p => p.group === (g === 'P' ? 'K' : g));
   const at = g => grp(g).filter(p => !isOut(p)).sort((a, b) => b.stars - a.stars);
   let sum = 0, wt = 0, ab = 0, vet = 0, rook = 0, inj = 0, hole = false;
@@ -3174,9 +3240,9 @@ function sideRating(t, off) {
   const D = dg.reduce((s, g) => { const b = at(g)[SIDE_W[g].length]; return s + (b ? b.stars : M.noDepth); }, 0) / dg.length;
   const raw = (M.P * (sum / wt) + M.C * C + M.H * 3 + M.D * D + M.hcK * (H - 3)
             + Math.min(ab, M.abMax) + Math.min(vet, M.vetMax) - Math.min(rook, M.rookMax) - Math.min(inj, M.injMax));
-  const s = Math.min(hole ? M.holeCap : 5, S.mid + (raw - S.base) * S.per) - SIDE_STRICT_STARS;
-  return Math.max(1, Math.min(5, Math.round(s * 2) / 2));
+  return { raw, hole };
 }
+const sideStars = (r, mean) => Math.max(1, Math.min(r.hole ? SIDE_MIX.holeCap : 5, Math.round((STAR_AVG + SIDE_K * (r.raw - mean)) * 2) / 2));
 // the other teams sign free agents, best first (good ones go fast: odds by stars); odds = a table by stars, perTeam = most signings each
 function aiPickups(me, odds, perTeam) {
   const teams = Object.keys(ROSTER).filter(k => NFL[k] && k !== me), cnt = {};
@@ -3184,7 +3250,7 @@ function aiPickups(me, odds, perTeam) {
     if (Math.random() > odds[Math.max(1, Math.min(5, Math.round(p.stars)))]) continue;
     for (const k of teams.sort(() => Math.random() - 0.5)) {
       if ((cnt[k] || 0) >= perTeam) continue;
-      if (p.stars >= 3 && Math.random() < FRONT_OFFICE.faSkip * (1 - foSkill(k))) continue;   // (a bad front office lets the good ones go by)
+      if (p.stars >= 3 && Math.random() < FRONT_OFFICE.faSkip * eraK() * (1 - foSkill(k))) continue;   // (a bad front office lets the good ones go by)
       // a team only signs for a need (a position short of its starters) or to upgrade a starter, and only fills a spot when it has one:
       // a full side (16) lets go of its weakest man at that position to make room
       const R = ROSTER[k], G = R.filter(q => q.group === p.group), need = STARTERS[p.group] || 0;
@@ -3347,6 +3413,7 @@ function offTick() {   // a year goes by: contracts, ages
   if (season && xpcOn()) for (const p of ROSTER[season.team] || []) talentSpot(p);
   if (season) for (const p of ROSTER[season.team] || []) devSpot(p);
   const myR = new Set(season ? ROSTER[season.team] || [] : []);   // (player decline: yours vs the league)
+  const teamK = new Map(); for (const k of Object.keys(ROSTER)) { const d = foDevK(k); for (const p of ROSTER[k]) teamK.set(p, d); }
   for (const p of [...Object.values(ROSTER).flat(), ...FA_POOL]) {
     if (p.fresh) delete p.fresh;   // (just drafted: no year older, no growth yet)
     else {
@@ -3354,9 +3421,9 @@ function offTick() {   // a year goes by: contracts, ages
       p.age++;
       try { faceAge(p.face, p.age, p.name, 'pl'); } catch (e) {}   // (picture day: lines, bags, grey, hairline move up with the years)
       // growth toward potential, rolled by his development type (devGrowK / devZero): a year can give nothing
-      const room = ptsOf(p) - scoreOf(p), k = devGrowK(p);
-      if (room > 0 && k && Math.random() >= devZero(p)) { shiftAttrs(p, room <= GROW.close && GROW.closeOf.includes(devType(p)) ? room : Math.min(room, Math.round(room * Math.min(0.9, k * pracGrow(p) * mentorGrowK(p)) + Math.random() * 1.5))); rate(p); }
-      declineYear(p, myR.has(p));   // (player decline: past prime end, a yearly roll)
+      const fd = teamK.get(p) || 1, room = ptsOf(p) - scoreOf(p), k = devGrowK(p) * fd;
+      if (room > 0 && k && Math.random() >= devZero(p) / fd) { shiftAttrs(p, room <= GROW.close && GROW.closeOf.includes(devType(p)) ? room : Math.min(room, Math.round(room * Math.min(0.9, k * pracGrow(p) * mentorGrowK(p)) + Math.random() * 1.5))); rate(p); }
+      declineYear(p, myR.has(p), fd);   // (player decline: past prime end, a yearly roll)
     }
     if (p.signed) delete p.signed; else if (p.salary != null && !p.from) p.years = Math.max(1, p.years - 1);
     p.signStars = p.stars; p.perfXP = 0; p.perfG = 0;   // (the next ask is measured from here)
@@ -3407,7 +3474,7 @@ const AI_SETBACK = { blunder: 0.15, blunderMin: 0.6, retire: 0.04, retireAge: 30
 // points lost), dcv ([condition sum, games] this season), dlOut (weeks out on this injury), rust (a temporary -n on every attribute).
 const declineMode = () => SETTINGS.decline === 'off' ? 'off' : 'on';   // (unset, or an old save's 'mine' / 'league' = on)
 const DL_MODES = ['off', 'on'], DL_MODE_TXT = { off: 'OFF', on: 'ON' };   // (settings PLAYER AGING)
-const declineOn = () => !!season && !exhibition && !tut && declineMode() !== 'off';   // (every team ages the same way)
+const declineOn = () => !!season && !GAMEMODE.side && !tut && declineMode() !== 'off';   // (every team ages the same way)
 const primeEnd = p => DECLINE.prime + (RETIRE_POS[p.group] || 0) + (p.group === 'K' ? KICKER_LATE : 0);
 const dlStarI = p => Math.max(0, Math.min(4, Math.round(p.stars || 1) - 1));
 const miOf = p => p.mi != null ? p.mi : Math.round(Math.max(0, (p.age || 22) - 22) * DECLINE.mi.seed * DECLINE.mi.seedK[dlStarI(p)]);   // (an old save: a veteran's mileage from his years, never written until he adds some)
@@ -3451,14 +3518,14 @@ function declineCpuMi(p) {
   return (g ? g * DECLINE.mi.cpuGame : DECLINE.mi.cpuStar[dlStarI(p)]) * mentorMiK(p);
 }
 // the yearly roll (offTick, after growth): only past prime end
-function declineYear(p, mine) {
+function declineYear(p, mine, fd = 1) {   // fd: his front office (foDevK)
   if (!declineOn()) return;   // (one rule for every team)
   const R = DECLINE.roll, v = p.dcv, cond = v && v[1] ? v[0] / v[1] : 75;
   delete p.dcv;
   if (!mine) miAdd(p, declineCpuMi(p));
   const past = p.age - primeEnd(p), s0 = p.stars;
   if (past <= 0 || p.fw === LEAGUE.year) { if (mine && rustOf(p)) dlPhysNote(p, true, null, s0); return; }   // (a farewell tour: no decline that year)
-  let ch = Math.min(R.max, (R.base + R.perYr * (past - 1)) * (1 + R.miK * Math.max(0, miOf(p) - R.miRef)));
+  let ch = Math.min(R.max, (R.base + R.perYr * (past - 1)) * (1 + R.miK * Math.max(0, miOf(p) - R.miRef)) / fd);
   if (mine) ch *= (R.moraleK[0] + (R.moraleK[1] - R.moraleK[0]) * Math.max(0, Math.min(1, moraleOf(p) / MORALE.hi))) * R.condK.find(b => cond >= b[0])[1];
   if (p.group === 'K') ch *= R.kK;
   if (s0 >= 4) ch = Math.min(1, ch * (1 + TALENT.topDecline * Math.max(0, talentZ())));   // (the top thins out when the league is rich)
@@ -3502,7 +3569,7 @@ function declineExt() {
 }
 const dlExtOf = p => { if (!declineOn()) return null; const x = declineExt().get(p); return x && declineOn() ? x : null; };
 function retireShift(p) {   // years off his retire age (0 when decline is off: retireAge is then exactly the old one)
-  if (!season || declineMode() === 'off' || exhibition || tut) return 0;
+  if (!season || declineMode() === 'off' || GAMEMODE.side || tut) return 0;
   const E = DECLINE.ext, x = dlExtOf(p);
   return (p.lon || 0) + (x ? (x.ring ? E.ring : 0) + (x.rec ? E.rec : 0) + (x.mentor ? E.mentor : 0) : 0);
 }
@@ -3635,7 +3702,7 @@ function offStaff(me) {   // coordinators' contracts: an extension, or he's gone
 // who offers you a job, from your record and playoff run (scaled by how many games you actually coached)
 const offerMerit = () => { const me = season.team, T = jobMyT(me), fin = (season.fin || {})[me] || 0, conf = Math.min(1, (season.played || 0) / 17); return (0.55 * winPct(T) + 0.45 * fin) * Math.pow(conf, 1.5); };   // how good your year was, 0-1
 function offerWant(k, P = offerMerit()) {   // 0-1: how much team k wants you
-  const st = teamStars(k), n = (st.off + st.def - 2 + 2 * SIDE_STRICT_STARS) / 8;   // 0 = worst team, 1 = best
+  const st = teamStars(k), n = (st.off + st.def - 2) / 8;   // 0 = worst team, 1 = best
   let prob = n <= 0.3 ? 0.1 + 0.75 * P : P > n ? Math.min(0.85, 0.1 + (P - n) * 1.8) : 0;
   if (prob > 0) prob = Math.min(0.95, prob * (1 + 0.8 * P) + (P > 0.6 ? 0.15 : 0));   // (a good year with a deep run: far more teams call)
   return prob;
@@ -3643,12 +3710,12 @@ function offerWant(k, P = offerMerit()) {   // 0-1: how much team k wants you
 // credits a team pays to sign you (offers: a bonus; a team that did not call asks a price, haggled once with offerHaggle)
 const OFFER_PAY = { base: 2, perStar: 1.5, want: 10, ask: 5, askStar: 4, askSlack: 1.2, haggleWin: 0.3, haggleLose: 0.2 };   // bonus = base + perStar x your stars + want x their interest; price = (ask + askStar x their stars) x (askSlack - their interest); a haggle moves it by -haggleWin / +haggleLose
 const offerBonus = (k, want) => {   // ranges ~1-25: a better year pays more, and so does a team that needs help (weak roster) or wants you badly
-  const st = teamStars(k), need = 1 - Math.max(0, Math.min(1, (st.off + st.def - 2 + 2 * SIDE_STRICT_STARS) / 8)), P = offerMerit();
+  const st = teamStars(k), need = 1 - Math.max(0, Math.min(1, (st.off + st.def - 2) / 8)), P = offerMerit();
   return Math.max(1, Math.round(1 + 12 * P * (0.4 + 0.6 * need) + 6 * need + 5 * want + (Math.random() * 4 - 2)));
 };
 function offerPrice(k) {
   const st = teamStars(k), h = (career.haggle && career.haggle.yr === LEAGUE.year && career.haggle[k]) || 1;
-  return Math.max(1, Math.round((OFFER_PAY.ask + OFFER_PAY.askStar * ((st.off + st.def) / 2 + SIDE_STRICT_STARS)) * Math.max(0.2, OFFER_PAY.askSlack - offerWant(k)) * h));
+  return Math.max(1, Math.round((OFFER_PAY.ask + OFFER_PAY.askStar * ((st.off + st.def) / 2)) * Math.max(0.2, OFFER_PAY.askSlack - offerWant(k)) * h));
 }
 function offOffers() {
   const me = season.team, P = offerMerit(), offers = {};
@@ -3663,17 +3730,17 @@ function offOffers() {
   return offers;
 }
 function offFinishFA() {
-  const me = season.team, firstOff = unlFirstOff();   // (no job offers after the first season)
+  const me = season.team;
   if (OFF.retiredYou && OFF.retiredYou.length) unlEv('retire');
   retireAskAll();   // (player decline: a letter nobody answered = he retires)
   offAIPickups(pcrOn() ? '' : me);   // (a CAREER: your team's offseason moves are the computer's)
   try { postIssue('off'); } catch (e) { console.warn('post', e); }
   starsByAverage = true;
   recalcTeamStars();
-  try { jobSeasonEnd(); } catch (e) { console.warn('jobs', e); }   // (openings left are filled; a handshake's waits for you)
-  { const sh = jobsOn() && LEAGUE.jobs && LEAGUE.jobs.shake; OFF.offers = sh ? { [sh.team]: sh.cr } : offOffers(); OFF.shake = sh ? sh.team : null; }   // (this season's record, before the new season replaces it)
+  const con = OFF.con;   // (a franchise settled its coach at the job market; a CAREER, or a draft saved before that, does it here)
+  if (!con) { try { jobSeasonEnd(); } catch (e) { console.warn('jobs', e); } OFF.offers = offOffers(); }   // (openings left are filled; the calls = this season's record, before the new season replaces it)
   const staff = offStaff(pcrOn() ? '' : me), lines = [];
-  try { staff.push(...conSeasonEnd(me)); } catch (e) { console.warn('contracts', e); }   // (your head coach pay + incentives, the owner's patience)
+  try { staff.push(...(con || conSeasonEnd(me))); } catch (e) { console.warn('contracts', e); }   // (your head coach pay + incentives, the owner's patience)
   const retired = OFF.retiredYou.map(r => r.text), star = OFF.retiredLg.filter(r => r.p.stars >= 4).slice(0, 3).map(r => `${r.p.name} (${r.k} ${r.p.tag}) retired`);
   offTick(); LEAGUE.year++; dynRoll(); facWear();
   newSeason(me);
@@ -3698,22 +3765,10 @@ function offFinishFA() {
     { name: 'AROUND THE LEAGUE', lines: lg.length ? ['Stars who retired around the league.'] : ['No stars retired.'], cards: lg.map(r => ({ p: r.p, team: r.k, sub: `${r.k}  RETIRED`, retire: true })) },
     { name: 'LEAGUE TRADES', lines: swaps.length ? swaps.flatMap(t => wrapLines(t, 90)) : ['No big trades.'], cards: tcards }];
   dlPhysShow();   // (player decline: the PHYSICALS clipboard, before the new-season list)
-  catPopShow({ title: `NEW SEASON  ${nflYear()}`, cats, noOpen: true, done: () => { if (pcrOn()) { aiCapFixTeam('', season.team); offFinish(season.team); pcr.off = null; pcrHomeIn(); return; }   // (a CAREER: his own team's new season, never the head coach's job offers; its front office makes the cap fit)
-    if (firstOff && !capBlocked()) offFinish(season.team); else { results.screen = 'offers'; offTip('offers'); } } });
+  if (!pcrOn()) OFF = Object.assign(offNew(), { stage: 'ready', tut: OFF.tut, shown: OFF.shown, skip: OFF.skip, offers: OFF.offers });   // (roster, trades and free agents stay open until the home's CONTINUE)
+  catPopShow({ title: `NEW SEASON  ${nflYear()}`, cats, noOpen: true, done: () => { if (pcrOn()) { aiCapFixTeam('', season.team); offFinish(); pcr.off = null; pcrHomeIn(); } else results.screen = 'home'; } });   // (a CAREER: his own team's new season; its front office makes the cap fit)
 }
-function offFinish(team) {
-  if (team !== season.team) {
-    if (MATCH.opp === team) MATCH.opp = MATCH.you;
-    const old = season.team;
-    moveLeave(old);
-    MATCH.you = team; LEAGUE.approval = 0.5; LEAGUE.streak = 0;
-    newSeason(team);
-    moveArrive(old, team);
-    jobDealCarry(team);   // (the new team assumes your deal; a fired coach gets the lapse deal)
-    try { jobOldCoach(old, false); const J = jobsS(); if (J.shake && J.shake.team === team) J.shake = null; } catch (e) { console.warn('jobs', e); }
-  }
-  OFF = null; results.screen = homeScr(); saveHonors();
-}
+function offFinish() { OFF = null; results.screen = homeScr(); saveHonors(); }
 
 // --- moving teams (head coach): the old team keeps its cap, the new one gets new facilities, a winning tenure lifts the star ceiling
 // career.tenure = this team's record under you; career.past = the teams you left; career.hcCeil = most stars the head coach can reach (6 = red, not granted yet)
@@ -3722,12 +3777,12 @@ const tenureOf = () => career.tenure && career.tenure.team === season.team ? car
 const tenurePts = t => t.wins * MOVE.win + t.po * MOVE.playoff + t.titles * MOVE.title;
 // rivals: if you moved within a division, its other teams are your rivals (career.rivals, team keys)
 const RIVAL = { pay: 2, trade: 0.85, hard: 0.12, sim: 0.6, playoff: 1.6 };   // pay = x game credits for a win (a loss pays 0); trade = x the ratio they need to accept; hard = how much meaner their play is (x knobs by 1 +/- this); sim = points added in a simmed game; playoff = x hard / sim in the playoffs
-const isRival = k => !!(season && !exhibition && !tut && career && career.rivals && career.rivals.includes(k));
+const isRival = k => !!(season && !GAMEMODE.side && !tut && career && career.rivals && career.rivals.includes(k));
 const rivalGame = () => isRival(MATCH.opp);
 const rivalPO = () => (MATCH.playoff || (po && po.playing)) ? RIVAL.playoff : 1;
 function rivalK(lv) {   // diffLvl on top: a rival's team plays harder (flipped around when their offense is the live one)
   if (!rivalGame()) return lv;
-  const f = 1 + RIVAL.hard * rivalPO(), o = { ...lv }, up = aiOff() ? 1 / f : f;
+  const f = 1 + RIVAL.hard * rivalPO(), o = { ...lv }, up = SIDE.ctl.off === 'cpu' ? 1 / f : f;
   for (const key of ['hit', 'fum', 'cover', 'pick', 'pbu', 'punch']) if (o[key] != null) o[key] *= up;
   if (o.shed != null) o.shed /= up;
   return o;
@@ -3773,7 +3828,7 @@ function moveLeave(old) {   // before MATCH.you changes
   career.tenure = null;
   if (career.prac) { (LEAGUE.facOf = LEAGUE.facOf || {})[old] = career.prac.fac; if (STAFF[old] && career.prac.tr) STAFF[old].tr = career.prac.tr; }   // (your buildings and trainers stay with the team you leave)
 }
-function moveArrive(old, team) {   // after newSeason
+function moveArrive(old, team) {   // after MATCH.you / season.team changed
   if (LEAGUE.capHold) delete LEAGUE.capHold[team];   // (the new team uses the leaguewide cap)
   const up = [];
   if (career.prac) { career.prac.fac = facOfTeam(team); for (const [n, f] of Object.entries(career.prac.fac)) if (f.lvl > 1) up.push(`${n.toUpperCase()} ${f.lvl}`); }   // (the team's own buildings, as its offer showed them)
@@ -3793,7 +3848,7 @@ function moveArrive(old, team) {   // after newSeason
 // LEAGUE.jobs = { open: { team: { wk, yr, old, interim, rec0, why } }, offers: { team: offer }, hist: [pulled / filled offers], shake: { team, cr } | null, out (name out), news: [lines], pass: { team: year } }
 // offer = { k, cr, wk0, due, why: { k: 'fired' | 'left' | 'cold', old, w, l, t, wk }, st: 'open' | 'cooling' | 'shook', cause, cw, unread }. Every offer and pull points at something that really happened:
 // the weekly checks only READ league state. Franchise only, never in the tutorial year or the first-run flow.
-const jobsOn = () => { try { return !!season && !exhibition && !tut && xpcOn() && !ftTutYear() && !LEAGUE.firstRun; } catch (e) { return false; } };
+const jobsOn = () => { try { return !!season && !GAMEMODE.side && !tut && xpcOn() && !ftTutYear() && !LEAGUE.firstRun; } catch (e) { return false; } };
 function jobsS() {
   const J = LEAGUE.jobs || (LEAGUE.jobs = {});
   J.open = J.open || {}; J.offers = J.offers || {}; J.hist = J.hist || []; J.news = J.news || []; J.pass = J.pass || {};
@@ -3819,7 +3874,7 @@ function jobLastGame(k) {   // the team's last real result: { opp, us, them }
   }
   return null;
 }
-const jobExp = k => { const st = teamStars(k), n = Math.max(0, Math.min(1, (st.off + st.def - 2 + 2 * SIDE_STRICT_STARS) / 8)); return JOBS.expLo + (JOBS.expHi - JOBS.expLo) * n; };
+const jobExp = k => { const st = teamStars(k), n = Math.max(0, Math.min(1, (st.off + st.def - 2) / 8)); return JOBS.expLo + (JOBS.expHi - JOBS.expLo) * n; };
 const jobQB = k => (ROSTER[k] || []).filter(p => p.group === 'QB').sort((a, b) => b.stars - a.stars)[0] || null;
 const jobNewCoach = interim => ({ name: `${pick(NAME_FIRST)} ${pick(NAME_LAST)}`, face: makeFace(Math.random, true), yr: LEAGUE.year, interim: !!interim });
 const jobMoves = () => (career.past || []).filter(p => p.left != null ? LEAGUE.year - p.left < JOBS.hopYears : true).length;
@@ -3847,7 +3902,7 @@ function jobHire(k, quiet) {   // a team with an opening really hires: a named c
   return c;
 }
 const JOB_WHY = {   // one line for each cause (offer.why / a pull's data)
-  fired: w => `They fired ${w.old} at ${w.w}-${w.l}${w.t ? '-' + w.t : ''}.`, left: w => `${w.old} left them for another job.`, cold: w => `You forced your way in.`,
+  fired: w => `They fired ${w.old} at ${w.w}-${w.l}${w.t ? '-' + w.t : ''}.`, left: w => `${w.old} left them for another job.`, cold: w => `You forced your way in.`, offcall: () => 'They want a new head coach for next season.',
   filled: d => `They hired ${d.name}.`, interim: d => `Their interim went ${d.w}-${d.l} and keeps the job for now.`,
   cooled: d => d.streak ? `You lost ${-d.streak} straight.` : `You lost ${d.us}-${d.them}${d.them_k ? ' to them' : ''}.`,
   rebuild: d => `Their QB ${d.qb} is out for the season and they are rebuilding.`, late: () => 'You let the deadline pass.',
@@ -3964,7 +4019,7 @@ function jobWhyNot(team, how) {   // null = allowed, else a short reason
   if (J.shake) return 'YOU ALREADY SHOOK HANDS';
   const o = J.offers[team];
   if (how === 'shake') return o && o.st === 'open' ? null : 'NO LIVE OFFER';
-  if (season.offseason) return 'OFFSEASON: USE JOB OFFERS';
+  if (season.offseason && !(OFF && OFF.stage === 'jobs')) return 'THE MARKET IS CLOSED';
   if (jobInPO()) return 'NOT IN THE PLAYOFFS';
   if (how === 'now') return o && o.st === 'open' ? null : 'NO LIVE OFFER';
   if (how === 'cold') { if (o) return 'THEY ALREADY CALLED'; if (!moveOk(team)) return 'THEY WON\'T TAKE YOU BACK'; if ((LEAGUE.coins || 0) < jobColdPrice(team)) return 'NOT ENOUGH CREDITS'; return null; }
@@ -3984,23 +4039,26 @@ function jobTake(team, how) {   // 'now' = move this week, 'shake' = next year (
   jobMoveNow(team);
   autosaveSoon(); return 'ok';
 }
-function jobMoveNow(team) {   // what offFinish does, without newSeason: same week, same schedule
-  try { if (achLive()) achGive('midJob'); } catch (e) {}
-  const old = season.team, J = jobsS();
-  { const t = tenureOf(), m = season.mine, T = seasonTable()[old] || { w: 0, l: 0, t: 0 };   // (the old tenure gets the games you coached there this season)
-    const g = m ? m.g : (season.played || 0); t.games += g; t.wins += m ? m.w : Math.round(winPct(T) * g); t.seasons++; if (t.left == null) t.left = LEAGUE.year; }
+function jobMoveNow(team) {   // you take over the team: same week, same schedule. In the offseason too (this season's record, awards and draft order stay)
+  const old = season.team, J = jobsS(), mid = !season.offseason, rec = jobMyT(old);
+  if (mid) {
+    try { if (achLive()) achGive('midJob'); } catch (e) {}
+    const t = tenureOf(), m = season.mine, T = seasonTable()[old] || { w: 0, l: 0, t: 0 };   // (the old tenure gets the games you coached there this season; after the season tenureTally did it)
+    const g = m ? m.g : (season.played || 0); t.games += g; t.wins += m ? m.w : Math.round(winPct(T) * g); t.seasons++; if (t.left == null) t.left = LEAGUE.year;
+  }
   moveLeave(old);
+  if (MATCH.opp === team) MATCH.opp = old;
   MATCH.you = team; LEAGUE.approval = 0.5; LEAGUE.streak = 0;
-  season.team = team; season.mine = { w: 0, l: 0, t: 0, g: 0 };
+  season.team = team; season.mine = mid ? { w: 0, l: 0, t: 0, g: 0 } : { w: rec.w, l: rec.l, t: rec.t, g: rec.w + rec.l + rec.t };   // (offseason: the year you just coached is still yours)
   LEAGUE.depth = {};   // (depth locks are by name, for the old roster)
   if (career.prac) { if (career.prac.ses) career.prac.ses.done = []; career.prac.bat = []; }   // (this week's practice and the battles were the old roster's)
   try { TCX = null; } catch (e) {}
   seasonMatch();
   moveArrive(old, team);
   jobDealCarry(team);
-  jobOldCoach(old, true);
+  jobOldCoach(old, mid);
   for (const k of Object.keys(J.offers)) jobPull(k, 'closed', {});
-  delete J.offers[team]; J.out = false;
+  delete J.offers[team]; J.out = false; if (J.shake && J.shake.team === team) J.shake = null;
 }
 function jobDealCarry(team) {   // the new team assumes your contract: only the team changes (a fired coach still gets the lapse deal); the new owner's patience starts fresh
   const d = career.hcDeal;
@@ -4013,7 +4071,7 @@ function jobOldCoach(old, mid) {   // the team you left: an interim for the rest
     (LEAGUE.coachNews = LEAGUE.coachNews || []).push(`The ${teamFull(old)} named ${it.name} interim head coach after you left.`); }
   else { delete J.open[old]; const c = jobNewCoach(false); S.hc = c; (LEAGUE.coachNews = LEAGUE.coachNews || []).push(`The ${teamFull(old)} hired ${c.name} to replace you.`); }
 }
-function jobSeasonEnd() {   // offseason (offFinishFA): every opening left is filled, except a handshake's (its interim waits for you); live offers end
+function jobSeasonEnd() {   // offseason (the job market's end): every opening left is filled, except a handshake's (its interim waits for you); live offers end
   const J = jobsS();
   for (const k of Object.keys(J.offers)) if (J.offers[k].st !== 'shook') jobPull(k, 'expired', {});
   for (const k of Object.keys(J.open)) if (!(J.shake && J.shake.team === k)) jobHire(k, true);
@@ -4024,38 +4082,4 @@ function facOfTeam(k) {
   const F = LEAGUE.facOf || (LEAGUE.facOf = {});
   if (!F[k]) { const tier = facTier(k); F[k] = {}; for (const n of Object.keys(PRAC_FAC)) { const hit = Math.random() < MOVE.facUp; F[k][n] = { lvl: hit ? tier : 1, build: null }; } }
   return F[k];
-}
-
-// --- job offers (looks like the team picker; teams that did not call are greyed out)
-function drawOffers() {
-  if ((!OFF && !moveMode) || !season) { results.screen = 'home'; return; }
-  paperBg();
-  const me = season.team, n = moveMode ? 0 : Object.keys(OFF.offers).length;
-  ctx.fillStyle = RES.line; ctx.textAlign = 'center'; ctx.textBaseline = 'middle'; ctx.font = 'bold 34px monospace';
-  ctx.fillText(moveMode ? 'DEMAND A TRADE' : 'JOB OFFERS', W / 2, 30);
-  ctx.font = 'bold 16px monospace'; ctx.fillStyle = RES.dim;
-  ctx.fillText(moveMode ? 'ANY TEAM CAN BE NEGOTIATED WITH: CLICK ONE. GREEN = THEY CALLED AND PAY YOU, THE REST COST CREDITS.' : (n ? `${n} TEAM${n > 1 ? 'S' : ''} WANT${n > 1 ? '' : 'S'} YOU` : 'NO TEAMS HAVE CALLED') + '. THE REST COST CREDITS (LESS THE MORE THEY WANT YOU)', W / 2, 60);
-  for (const [conf, b] of Object.entries(PICK_TABS)) menuBtn(b, conf, conf === pickConf ? SEL : RES.bright, 26);
-  PICK_DIVS.forEach((div, di) => { const pn = PICK_PANEL(di); resPanel(pn.x, pn.y, pn.w, pn.h, [[`${pickConf} ${div}`, null]], RES.bright); });
-  for (const b of PICK_BTNS.filter(b => b.conf === pickConf)) {
-    const t = NFL[b.key], offered = moveMode ? moveOk(b.key) : !!OFF.offers[b.key], buyable = !moveMode && !offered && moveOk(b.key), cur = b.key === me;
-    menuBtn(b, '', offered ? RES.bright : CARD_GRAY, 20, bb => {
-      ctx.globalAlpha = offered || cur ? 1 : buyable ? 0.7 : 0.4;
-      drawLogo(b.key, bb.x + 44, bb.y + bb.h / 2, 46);
-      ctx.fillStyle = RES.line; ctx.font = 'bold 18px monospace'; ctx.textAlign = 'left';
-      ctx.fillText(`${teamFull(b.key)}`.slice(0, 22), bb.x + 88, bb.y + bb.h / 2 + 1);
-      const st = teamStars(b.key), cy = bb.y + bb.h / 2;
-      ctx.font = 'bold 14px monospace';
-      ctx.fillText('O', bb.x + bb.w - 232, cy + 1); ctx.fillText('D', bb.x + bb.w - 116, cy + 1);
-      teamStarRow(bb.x + bb.w - 210, cy, st.off, 8, 18, false, b.key);
-      teamStarRow(bb.x + bb.w - 94, cy, st.def, 8, 18, true, b.key);
-      ctx.globalAlpha = 1; ctx.textAlign = 'center';
-      if (OFF && OFF.offers && OFF.offers[b.key]) { ctx.fillStyle = '#2f8f3a'; ctx.font = 'bold 14px monospace'; ctx.textAlign = 'left'; ctx.fillText(`+${OFF.offers[b.key]} ¤`, bb.x + 88, bb.y + bb.h - 8); }
-      else if (buyable) { ctx.fillStyle = '#b8401f'; ctx.font = 'bold 14px monospace'; ctx.textAlign = 'left'; ctx.fillText(`-${offerPrice(b.key)} ¤`, bb.x + 88, bb.y + bb.h - 8); }
-      if (offered && !moveMode || OFF && OFF.offers && OFF.offers[b.key]) { ctx.strokeStyle = '#2f8f3a'; ctx.lineWidth = 3; ctx.strokeRect(bb.x + 1.5, bb.y + 1.5, bb.w - 3, bb.h - 3); }
-      if (cur) { ctx.strokeStyle = RES.gold; ctx.lineWidth = 3; ctx.strokeRect(bb.x + 1.5, bb.y + 1.5, bb.w - 3, bb.h - 3); }
-    }, offered || buyable);
-  }
-  menuBtn(MENU_NEXT, moveMode ? 'BACK' : conFired() ? 'FIRED:\nPICK ONE' : n ? 'REJECT\nALL' : 'CONTINUE ▸', !moveMode && conFired() ? CARD_GRAY : RES.bright, 22);
-  if (scoutUI.team) drawScout();
 }

@@ -72,7 +72,7 @@ const crowdCanvases = I => { const out = []; if (I) for (const P of I.pieces || 
 const INDOOR = { pad: '#3d5f8f', padDk: '#24395a', padHi: 'rgba(255,255,255,0.18)', padSeg: 4 * YL, box: '#c99d63', boxDk: '#8f6a3b', flap: '#dcb47c',
   truss: '#8a8d94', trussDk: '#50535a', trussW: 10, every: 10 * YL, lamp: '#fff6cf', lampRim: '#55565c', lampR: 20, glow: 'rgba(255,246,207,0.22)',
   wb: { w: 30 * YL, h: 0.6, frame: '#b9bcc2', face: '#fbfbf7', ink: ['#2a5bd7', '#d23a3a', '#1c1c24'] }, k: 0.5, turf: ['#3a9a4a', '#349046'] };
-const indoorOn = () => !!(tut || (exhibition && (exhibition.prac || exhibition.camp))) && !(typeof coldLive === 'function' && CO);
+const indoorOn = () => !!GAMEMODE.indoor && !(typeof coldLive === 'function' && CO);
 let GYM = null, GYM_J = null;   // GYM = { k, b: [top, bottom, left, right] band canvases, wb } (null = not baked); GYM_J = the bake under way
 const gymCanvases = () => GYM ? GYM.b.concat([GYM.wb]).filter(Boolean) : [];
 function gymFree() { for (const c of gymCanvases()) freeCanvas(c); GYM = null; if (GYM_J) { for (const c of GYM_J.b.concat([GYM_J.wb])) freeCanvas(c); choreDrop('gym'); GYM_J = null; } }
@@ -179,7 +179,7 @@ let crowdImg = null;
 // the benches stay put: home on the top sideline, the road team on the bottom (TEAMS.off is whoever is "you" right now, so pick by MATCH.home)
 // (while kitHold is on after your mirrored kick, TEAMS.off / def hold the kick's kits, i.e. the OTHER side's of MATCH: the parity keeps the home team's own kit,
 // so the stands / bench key never flips there and back around a kick (two 100 ms synchronous rebuilds))
-const homeKit = () => ((MATCH.home === 'you') !== !!kitHold) ? TEAMS.off : TEAMS.def, awayKit = () => ((MATCH.home === 'you') !== !!kitHold) ? TEAMS.def : TEAMS.off;
+const homeKit = () => ((homeOff()) !== !!kitHold) ? TEAMS.off : TEAMS.def, awayKit = () => ((homeOff()) !== !!kitHold) ? TEAMS.def : TEAMS.off;
 const BK_F = ['shell', 'jersey', 'pants', 'trim', 'sock'], BK_V = new Array(10).fill(null);
 let BK_S = '';
 function benchKit() {   // (the bench wears the team's kit: rebuilt when it changes; the string is cached, the 10 fields compared by value, no garbage a frame)
@@ -631,13 +631,30 @@ function cutSheet(S_, src, out) {
   img.src = src;
 }
 cutSheet(LOGO_SHEET, window.LOGO_DATA || LOGO_SHEET.src, LOGOS);   // (the embedded copy from images/logos.js works when opened from a file)
+// Every logo is painted from the tile's full resolution. A small one steps down through halved copies (kept per tile): one big
+// shrink skips source pixels and looks pixelated.
+const LOGO_MIPS = new WeakMap();
+function logoBlit(L, x, y, w, h) {
+  const m = ctx.getTransform(), px = w * Math.hypot(m.a, m.b);   // (the width it covers on the screen)
+  let src = L, list = LOGO_MIPS.get(L);
+  for (let i = 0; src.width / 2 >= px && src.width >= 4 && src.height >= 4; i++) {
+    if (!list) LOGO_MIPS.set(L, list = []);
+    if (!list[i]) {
+      const c = cvMake('other'); c.width = Math.round(src.width / 2); c.height = Math.round(src.height / 2);
+      const g = c.getContext('2d'); g.imageSmoothingQuality = 'high'; g.drawImage(src, 0, 0, c.width, c.height);
+      list[i] = c;
+    }
+    src = list[i];
+  }
+  ctx.imageSmoothingEnabled = true; ctx.imageSmoothingQuality = 'high';
+  ctx.drawImage(src, x, y, w, h);
+}
 // a team's logo fitted inside a box of size s centred on (cx, cy); false if it isn't loaded
 function drawLogo(key, cx, cy, s) {
   const L = LOGOS[key];
   if (!L) return false;
   const k = s / Math.max(L.width, L.height);
-  ctx.imageSmoothingEnabled = true; ctx.imageSmoothingQuality = TUI.on ? 'low' : 'high';
-  ctx.drawImage(L, cx - L.width * k / 2, cy - L.height * k / 2, L.width * k, L.height * k);
+  logoBlit(L, cx - L.width * k / 2, cy - L.height * k / 2, L.width * k, L.height * k);
   uiObstT(cx - L.width * k / 2, cy - L.height * k / 2, L.width * k, L.height * k);   // (a title clears it)
   return true;
 }
@@ -1073,7 +1090,7 @@ const slHash = s => { let h = 2166136261; s = String(s || ''); for (let i = 0; i
 // else a steady one from a hash of his name; build from the same hash (coaches have no PHYS). Cached per team + name + face object.
 const COACH_LOOKS = new Map();
 function coachKitLook(key, role = 'hc') {   // (role 'oc' / 'dc' = a coordinator, from his staff card's face)
-  const st = typeof STAFF !== 'undefined' && STAFF[key] && STAFF[key][role], mine = role === 'hc' && typeof meK === 'function' && key === meK() && typeof career !== 'undefined' && career && career.face;
+  const st = typeof STAFF !== 'undefined' && STAFF[key] && STAFF[key][role], mine = role === 'hc' && key === MATCH.you && typeof career !== 'undefined' && career && career.face;
   const f = mine ? career.face : st && st.face, name = (mine ? career.name : st && st.name) || key + role || 'coach', ck = key + '|' + role + '|' + name;
   const c = COACH_LOOKS.get(ck); if (c && c.f === f) return c;
   const h = i => slHash(name + '#' + i);
@@ -1117,7 +1134,7 @@ const SL_MDI = [-1, -1, SLRI.limp, SLRI.helped, SLRI.helper, SLRI.lying, SLRI.ri
 const SL_STRIDE = 1.6;   // yd walked per stride cycle (the walk table's legs follow the distance covered, so they never skate)
 const SL_MARGIN = 3 * YD;   // px a person can be off his home x (a squad sliding clear of the crew, a lift, a knockdown): the x-sorted search looks this far past the edges
 const SL = { sk: [], rbK: -1, rbO: null, coHide: [-1e9, -1e9], on: false, cast: null, W: [], A: [], H: [], crewOn: 1, crewHid: false, fresh: false, now: 0, pn: 0, seed: 1, key: '', fl: false, m: -1,
-  cap: 0, PT: null, sp: [], l0: null, l1: null, n0: 0, n1: 0, ex: null, exY: null, exN: 0, exI: 0, one: new Int16Array(1), lod: 2, cssK: 1, cssN: 0,
+  cap: 0, PT: null, sp: [], l0: null, l1: null, n0: 0, n1: 0, ex: null, exY: null, exN: 0, exI: 0, one: new Int16Array(1), lod: 2, cssK: 1, cssN: 0, fq: 0,
   TW: [], TA: [], TH: [], W0: [], A0: [], TW0: [], TA0: [], w0: null, a0: null, tp: null, tpI: 0, tpT: 0, tOn: 1, w: null, a: null, h: null, c: null, ok: false, cA: -1, cB: -1, cv: null, y0: 0, y1: 0,
   rEnd: [0, 0], rMag: [0, 0], rLift: [0, 0], last: ['', ''], sfxT: -9,
   R: [], F: null, U: 0, TR: [], tF: null, tU: 0, r: null, f: null, u: 0, t: 0, lvl: 0,   // prop records / camera flashes / bench units on the field (live, tape, the frame's source)
@@ -1130,7 +1147,7 @@ const SL_P = { x: 0, y: 0, f: 1, dig: 0, wd: -1, hk: -1, ht: 0, md: -1, lt: 0, l
 const SL_PROF = { d: 0, c: 0, n: 0 };
 const slSmooth = u => u * u * (3 - 2 * u);
 const slOffMode = () => (SETTINGS.sideline || 'ALL') === 'OFF';   // (OFF builds the cast like CREW but shows only the officials: crew, cameras, benches hidden)
-const slWanted = () => !tut && !oo && !(exhibition && (exhibition.test || exhibition.testId)) && !!MATCH && !anim;
+const slWanted = () => !GAMEMODE.noCrew && !GAMEMODE.testId && !oo && !!MATCH && !anim;
 const slCold = () => { const w = game && game.wx; return !!(w && w.on && !w.roof && (w.snow > 0 || w.month === 11 || w.month === 0 || w.month === 1)); };
 const slKeyNow = () => homeKey() + '|' + benchKit() + '|' + (slCold() ? 1 : 0);
 const slClampX = x => Math.max(0, Math.min(FIELD, x));
@@ -1235,6 +1252,12 @@ function slPose(P, w, a, h, t, w0, a0) {
   for (let j = 0; j < SL_CH; j++) Q[j] = SL_QB[j] + (Q[j] - SL_QB[j]) * k;
   Q[SL_C.tw] = (g0 + (g1 - g0) * k) * SL_P.f;   // (facing x turn, eased: a flip passes through edge-on, slPrep draws the far side past the middle)
 }
+function slAnimLive(a, h, t) {   // a routine or a hit is playing / just ended for him at t: never held by the budget
+  if (h) return true;
+  if (!a || a.id === undefined) return false;
+  const r0 = a.r0 !== undefined ? a.r0 : a.t0, R = SLR[a.id]; return !!R && t >= r0 && (R.loop || t - r0 <= R.secs + SL_BLEND.secs);
+}
+const SL_BN = 64, SL_BUD = new Int16Array(SL_BN);   // the budget's histogram: people by yd from the camera's middle
 function slPoseAt(P, w, a, h, t) {   // position + pose at time t from his current records -> SL_P / SL_Q (pure: nothing is stored)
   slWhere(P, w, h, t);
   if (P.rail) SL_P.wd = -1;   // (the dolly rolls: no steps)
@@ -1252,7 +1275,7 @@ function slPoseAt(P, w, a, h, t) {   // position + pose at time t from his curre
   if (!done) {
     let r = null, tt = 0, rx = null, xk = 1;
     if (a && a.id !== undefined) { const r0 = a.r0 !== undefined ? a.r0 : a.t0, R = SLR[a.id]; if (t >= r0 && R && (R.loop || t - r0 <= R.secs)) { r = R; tt = t - r0; } else if (R && !R.loop && t - r0 > R.secs && t - r0 - R.secs < SL_BLEND.secs) { rx = R; xk = (t - r0 - R.secs) / SL_BLEND.secs; } }   // (r0: a cameraman's routine riding on his aim record; rx = one that just ran out, eased into what follows)
-    if (!r) { r = SLR[P.idle]; tt = t + P.stg; }
+    if (!r) { r = SLR[P.idle]; tt = SL.fq === 0 ? t + P.stg : SL.fq < 0 ? P.stg : Math.floor((t + P.stg) * SL.fq) / SL.fq; }   // (SL.fq: 0 live idle, < 0 held, > 0 sampled at that rate: the animation budget, slFrame)
     slSample(r, tt, Q);
     if (rx) { slSample(rx, rx.secs, SL_QB2); const k = xk * xk * (3 - 2 * xk); for (let j = 0; j < SL_CH; j++) Q[j] = SL_QB2[j] + (Q[j] - SL_QB2[j]) * k; }
   }
@@ -1485,7 +1508,7 @@ function slLayout() {
 }
 // the mascot heads' parts kit: MASCOTS[team] (01) drawn facing +x, centred on the head (sprite units: the old head was a circle of 8.6), into a sprite once
 const MASC_BOX = { x: 17, y: 19, w: 34, h: 34 };   // the sprite's box in units round the head's centre (x / y = the centre's spot in it)
-const mascTeam = () => homeKit() === TEAMS.off ? MATCH.you : MATCH.opp;   // (the home side's kit owner, kitHold included: the guest works it out too)
+const mascTeam = () => homeKit() === TEAMS.off ? offTeam() : defTeam();   // (the home side's kit owner, kitHold included: the guest works it out too)
 function mascDraw(g, M, kit) {
   const C = k => k === 'M' ? (kit.shell === kit.jersey ? kit.trim : kit.shell) : k === 'J' ? kit.jersey : k === 'T' ? kit.trim : k;
   const c1 = C(M.c), c2 = C(M.c2), ink = '#1d1d1d', lt = '#f4f4f0', P = M.p, has = id => P.indexOf(id) >= 0, dood = DOODLE_PL.on && !liteLevel();
@@ -1669,7 +1692,7 @@ function slFlashB(i, F, t) {   // how bright cameraman i's flash is at time t (0
   return b;
 }
 function slPlayers(f) {   // every man on the field, without building allPlayers()' array
-  if (qb) f(qb); if (rb) f(rb);
+  if (qb && !qb.out) f(qb); if (rb && !rb.out) f(rb);
   let g = ols; if (g) for (let i = 0; i < g.length; i++) f(g[i]);
   g = recs; if (g) for (let i = 0; i < g.length; i++) f(g[i]);
   g = dl; if (g) for (let i = 0; i < g.length; i++) f(g[i]);
@@ -1690,7 +1713,7 @@ function slFrame() {   // once a frame (draw()'s far pass): the source (live or 
   }
   SL.c = C; slCap(C.people.length); slBakeLive(); SLB.pass++;
   if (--SL.cssN <= 0) { SL.cssN = 60; SL.cssK = canvas && canvas.clientWidth ? canvas.clientWidth / W : 1; }
-  const zc = camZ(), lvl = liteLevel(), vis = slVis(C), ppl = C.people;
+  const zc = camZ(), lvl = liteLevel(), vis = slVis(C), ppl = C.people, farS = camY < MID ? 1 : 0;
   SL.ve = SL_VM.get(C); SL.t = t; SL.lvl = lvl; SL.m0 = SL.m1 = 0;
   const hpx = 41 * S * FIGURE.grow * FIGURE.tall * zc * SL.cssK, lk = (TOUCH ? SIDELINE.lodTouch : 1) * (lvl ? SIDELINE.liteLod : 1);
   SL.lod = gfxHi() ? 2 : hpx < SIDELINE.lodLo * lk ? 0 : hpx < SIDELINE.lodHi * lk ? 1 : 2;   // (GRAPHICS QUALITY: every sideline person at full detail, however far out the camera is)
@@ -1699,7 +1722,7 @@ function slFrame() {   // once a frame (draw()'s far pass): the source (live or 
   const vL = camX - half, vR = camX + half, sv0 = vTop < YD, sv1 = vBot > FW - 3 * YD, M = SL_MARGIN;
   SL.vL = vL; SL.vR = vR; SL.sv0 = sv0; SL.sv1 = sv1;
   let k = 0; SL.nc = SL.q0 = SL.q1 = 0;
-  const cs = C.cs, jd = C.jd | 0, un = SL.u, hz = SIDELINE.liteHz, e = SL.ve;
+  const cs = C.cs, jd = C.jd | 0, un = SL.u, hz = SIDELINE.liteHz, e = SL.ve; const pn = performance.now();   // (read once a frame)
   if (on && (cs ? sv1 : sv0)) for (let q = slOffMode() ? 3 : 0; q < 4; q++) {   // (SIDELINE OFF: the down judge only)
     if (q === 3 && !jd) break;
     const i = q < 3 ? q : jd, P = ppl[i]; slPose(P, SL.w[i], SL.a[i], SL.h[i], t, SL.w0[i], SL.a0[i]); slPrep(k, P); SL.sp[k] = P;
@@ -1709,15 +1732,29 @@ function slFrame() {   // once a frame (draw()'s far pass): the source (live or 
   }
   for (let s = 0; s < 2; s++) {
     if (!(s ? sv1 : sv0)) continue;
-    const A = vis[s]; let lo = 0, hi = A.length;
+    const A = vis[s]; let lo = 0, hi = A.length, thr = SL_BN;
     while (lo < hi) { const m = (lo + hi) >> 1; if (ppl[A[m]].hx < vL - M) lo = m + 1; else hi = m; }
+    {   // the animation budget: the standing people this side keeps live = the nearest to the camera's middle (the histogram's cut, in whole yd)
+      const N = (s === farS ? TOUCH ? SIDELINE.anim.farTouch : SIDELINE.anim.far : TOUCH ? SIDELINE.anim.nearTouch : SIDELINE.anim.near);
+      SL_BUD.fill(0);
+      for (let q = lo; q < A.length; q++) {
+        const Pq = ppl[A[q]]; if (Pq.hx > vR + M) break;
+        if (Pq.un && (un >> (s * 2 + Pq.un - 1)) & 1) continue;
+        SL_BUD[Math.min(SL_BN - 1, (Math.abs(Pq.hx - camX) / YD) | 0)]++;
+      }
+      for (let b = 0, acc = 0; b < SL_BN; b++) { acc += SL_BUD[b]; if (acc > N) { thr = b; break; } }   // (bucket thr and past are held)
+    }
     let j = lo;
     for (; j < A.length; j++) {
       const i = A[j], P = ppl[i]; if (P.hx > vR + M) break;
       if (P.un && (un >> (s * 2 + P.un - 1)) & 1 && !(SL.w[i] && SL.w[i].sub)) continue;   // (his unit is out on the field; a sub walking to his seat shows: slSubSeat)
-      if (P.k === SLK.COACH && performance.now() - SL.coHide[s] < 150) continue;   // (he is out in a celebration: celebDrawCoach)
-      slPose(P, SL.w[i], SL.a[i], SL.h[i], lvl >= 2 ? 0 : lvl === 1 && P.k === SLK.BENCH ? Math.floor(t * hz) / hz : t, SL.w0[i], SL.a0[i]);   // (performance mode: the bench at a lower rate; level 2: frozen)
-      if (SL_P.x < vL || SL_P.x > vR || (lvl >= 2 && slOnField())) continue;
+      if (P.k === SLK.COACH && pn - SL.coHide[s] < 150) continue;   // (he is out in a celebration: celebDrawCoach)
+      const held = Math.abs(P.hx - camX) >= thr * YD && !slAnimLive(SL.a[i], SL.h[i], t);   // (past the budget's cut and nothing playing: his idle is held)
+      if (held || s === farS) SL.fq = held ? -1 : hz;
+      slPose(P, SL.w[i], SL.a[i], SL.h[i], lvl === 1 && P.k === SLK.BENCH ? Math.floor(t * hz) / hz : t, SL.w0[i], SL.a0[i]);   // (performance mode: the bench at a lower rate)
+      if (SL.fq !== 0) { SL.fq = 0; if (SL_P.wd >= 0) slPose(P, SL.w[i], SL.a[i], SL.h[i], t, SL.w0[i], SL.a0[i]); }   // (a walker is never held: real idle too)
+      if (lvl >= 2 && SL_P.wd < 0) { slPose(P, SL.w[i], SL.a[i], SL.h[i], 0, SL.w0[i], SL.a0[i]); if (slOnField()) continue; }   // (level 2: only a standing man freezes; a walker always poses at the real time)
+      if (SL_P.x < vL || SL_P.x > vR) continue;
       slPrep(k, P); SL.sp[k] = P;
       if (P.dp) { if (s) SL.d1[SL.m1++] = k; else SL.d0[SL.m0++] = k; } else if (s) SL.l1[SL.n1++] = k; else SL.l0[SL.n0++] = k;
       k++;
@@ -1728,8 +1765,9 @@ function slFrame() {   // once a frame (draw()'s far pass): the source (live or 
       if (Math.max(w.fx, w.tx) < vL - M || Math.min(w.fx, w.tx) > vR + M) continue;
       const P = ppl[i];
       if (P.un && (un >> (s * 2 + P.un - 1)) & 1 && !w.sub) continue;
-      slPose(P, w, SL.a[i], SL.h[i], lvl >= 2 ? 0 : t, SL.w0[i], SL.a0[i]);
-      if (SL_P.x < vL || SL_P.x > vR || (lvl >= 2 && slOnField())) continue;
+      slPose(P, w, SL.a[i], SL.h[i], t, SL.w0[i], SL.a0[i]);
+      if (lvl >= 2 && SL_P.wd < 0) { slPose(P, w, SL.a[i], SL.h[i], 0, SL.w0[i], SL.a0[i]); if (slOnField()) continue; }
+      if (SL_P.x < vL || SL_P.x > vR) continue;
       slPrep(k, P); SL.sp[k] = P;
       if (P.dp) { if (s) SL.d1[SL.m1++] = k; else SL.d0[SL.m0++] = k; } else if (s) SL.l1[SL.n1++] = k; else SL.l0[SL.n0++] = k;
       k++;
@@ -2023,13 +2061,13 @@ function slSetup() {
   SL.cm = []; SL.cmT = [];
   for (let i = 0; i < n; i++) { if ((ppl[i].k === SLK.CAM && !ppl[i].ez) || ppl[i].k === SLK.TRAINER || ppl[i].k === SLK.TVOFF) SL.rm.push(i); if (ppl[i].k === SLK.CAM) { SL.cm.push(i); SL.cmT.push(0); } }
   slSprites();
-  SL.crewOn = 1; SL.crewHid = false; SL.fresh = true; SL.key = slKeyNow(); SL.fl = !!(twoP && twoP.flipped); SL.m = mirrorFor();
+  SL.crewOn = 1; SL.crewHid = false; SL.fresh = true; SL.key = slKeyNow(); SL.fl = SIDE.off; SL.m = mirrorFor();
   SL.rEnd = [0, 0]; SL.rMag = [0, 0]; SL.rLift = [0, 0]; SL.last = ['', ''];
   slCap(n);
   if (ONL.on && ONL.host) ONL.castKey = '';   // (a new cast goes to the guest with the next snapshot's cast)
 }
 // which bench units are out on the field (bit side * 2 + unit - 1): BLUE's offense and RED's defense; the home team is on the top sideline
-const slUnits = () => MATCH.home === 'you' ? 1 | 8 : 2 | 4;
+const slUnits = () => homeOff() ? 1 | 8 : 2 | 4;
 function slFree() { SL.on = false; SL.cast = null; SL.W = []; SL.A = []; SL.H = []; SL.W0 = []; SL.A0 = []; SL.R = []; SL.F = null; SL.U = 0; SL.rm = []; SL.ve = null; SL.xt = null; SL.tin = []; SL.cm = []; SL.cmT = []; SL.crewHid = false; SL.exN = 0; SL.ok = false; if (ONL.on && ONL.host) ONL.castKey = ''; }
 function slNewGame() { if (ONL.on && ONL.guest) return; SL.seed = (Math.random() * 2147483647) | 0; slFree(); }   // (newGame: a new cast at the next reset)
 // --- per play (reset): the crew walks to the new spots (or is put there while nobody can see it), the squads clear the crew's spots
@@ -2040,7 +2078,7 @@ function slReset() {
   SL.on = slWanted();
   if (!SL.on) { if (SL.cast) slFree(); return; }
   if (!SL.cast || SL.key !== slKeyNow()) slSetup();
-  const fl = !!(twoP && twoP.flipped), m = mirrorFor();
+  const fl = SIDE.off, m = mirrorFor();
   let snap = SL.fresh || SL.crewHid || !SL.crewOn;
   let cut = false;
   const keepPic = fl !== SL.fl && m !== SL.m && !SL.fresh;   // (a change of possession on a mirrored view: the picture stays, so the old units can jog off)
@@ -3005,8 +3043,7 @@ function refReviewAfter() {   // endPlay's end: the booth (automatic) or an open
   if (down >= 4 && !goal) return;
   game.revOK = { kind, line, x: T.spot, y: T.y, rx, bad: T.bad };
 }
-const myTimeouts = () => aiOff() && twoP ? twoP.to : game.timeouts;   // (playing their drive: your timeouts are twoP.to)
-const chalOK = () => !!(boothOn() && game && game.revOK && state === 'done' && !REV && !revWait && !game.penQ && !(rec && rec.replaying) && !ONL.on && !game.over && myTimeouts() > 0 && (game.chalN | 0) < REF.chal);
+const chalOK = () => !!(boothOn() && game && game.revOK && state === 'done' && !REV && !revWait && !game.penQ && !(rec && rec.replaying) && !ONL.on && !game.over && userTimeouts() > 0 && (game.chalN | 0) < REF.chal);
 function refChallenge() {   // pause sheet CHALLENGE: the same review; a ruling that stands costs a timeout
   if (!chalOK()) return;
   const o = game.revOK; game.revOK = null; game.chalN = (game.chalN | 0) + 1; paused = false;
@@ -3080,7 +3117,7 @@ function refRevApply() {   // the fix, while the ball is still dead (state 'done
     if (R >= 0 && refHost()) { refJob(R, SL.now + 6); refAnim(R, { id: SLRI.rfAnnounce, t0: SL.now }); refQ(SL.now + 2.9, () => refAnim(R, { id: SLRI[wasTd ? 'rfTD' : first ? 'rfFirst' : 'rfWaveOff'], t0: SL.now })); }
     try { annSay(r.res === 'REVERSED' ? 'revReversed' : 'revStands', { pri: 3 }); annRefRev(r.res); } catch (e) {} }
   if (r.res === 'STANDS') {
-    if (r.chal) { if (aiOff() && twoP) twoP.to = Math.max(0, twoP.to - 1); else game.timeouts = Math.max(0, game.timeouts - 1); msg = `THE RULING STANDS  -  challenge lost, a timeout gone  -  click`; }
+    if (r.chal) { { const s = SIDE.user || SIDE.off; game.tos[s] = Math.max(0, game.tos[s] - 1); } msg = `THE RULING STANDS  -  challenge lost, a timeout gone  -  click`; }
     else msg = msg.replace(/  -  click$/, '') + '  -  the ruling stands  -  click';
     return;
   }
@@ -3280,7 +3317,7 @@ function slHurry() {
 function slHelpPick(i, P, p, h) {
   const H = SIDELINE.help; if (!p || !p.team || liteLevel() >= 2 || (ONL.on && ONL.guest)) return;
   const neutral = P.ez || P.k <= SLK.BOX || P.k === SLK.JUDGE || P.k === SLK.CAM || P.k === SLK.PHOTO || P.k === SLK.EVENT || P.k === SLK.GROUNDS || P.k === SLK.TVOFF || P.k === SLK.GUARD || P.k === SLK.REPORTER;
-  const own = ((p.team === 'off') === (MATCH.home === 'you')) === (P.s === 0), busy = !!(p.cel || p.celWalk || p.coast || p.slOut);
+  const own = ((p.team === 'off') === (homeOff())) === (P.s === 0), busy = !!(p.cel || p.celWalk || p.coast || p.slOut);
   const W = H.w, w = [busy ? 0 : W.help * (neutral ? H.neutral : own ? 1 : H.opp), W.sorry * (busy ? 0.5 : 1), W.ignore * (slHurry() ? H.hurry : 1), W.other, W.self];
   let r = Math.random() * w.reduce((a, b) => a + b, 0), o = 0;
   while (o < 4 && r >= w[o]) r -= w[o++];
@@ -3338,7 +3375,7 @@ function slRoom(x, y) {   // celebOpenSpot: yd from (x, y) to the nearest sideli
 // --- reactions: one call a celebration event (celebAsk); the squad on the side that made the play cheers, the other one slumps on a big one; the home bench too
 function slReact(ev, hero, boost) {   // (boost: a celebration's peak asks again, a size bigger when its hype is high: celebTick)
   if (!SL.cast || !hero || (ONL.on && ONL.guest) || (rec && rec.replaying)) return;
-  const m = Math.min(5, (SL_REACT[ev] || 1) + (boost || 0)), top = (hero.team === 'off') === (MATCH.home === 'you') ? 0 : 1;   // (BLUE has the ball; the home team is on the top sideline)
+  const m = Math.min(5, (SL_REACT[ev] || 1) + (boost || 0)), top = (hero.team === 'off') === (homeOff()) ? 0 : 1;   // (BLUE has the ball; the home team is on the top sideline)
   slSquad(top, m, true);
   if (m >= 3) slSquad(1 - top, m, false);
   if (m >= 2) slFlash(m);
@@ -4035,17 +4072,15 @@ function drawPlayLines() {
 }
 
 const artInk = c => c === '#ffffff' ? wxInk(c) : c;   // (white play art turns to the dark pencil on snow, like the aim line: wxInk)
-function drawBlockArt(p, ex, ey, mine) {   // (mine = your Career back stays in: a white hashed line)
+function drawBlockArt(p, ex, ey) {
   const off = FOOT - 2, a = Math.atan2(ey - p.y, ex - p.x), bar = 22;
-  ctx.strokeStyle = mine ? '#ffffff' : artInk(p.color || RB_COLOR);
+  ctx.strokeStyle = artInk(p.color || RB_COLOR);
   ctx.lineWidth = 6;
-  if (mine) ctx.setLineDash([14, 10]);
   ctx.beginPath();
   ctx.moveTo(p.x, p.y + off); ctx.lineTo(ex, ey + off);
   ctx.moveTo(ex + Math.cos(a + Math.PI / 2) * bar, ey + off + Math.sin(a + Math.PI / 2) * bar);
   ctx.lineTo(ex + Math.cos(a - Math.PI / 2) * bar, ey + off + Math.sin(a - Math.PI / 2) * bar);
   ctx.stroke();
-  if (mine) ctx.setLineDash([]);
 }
 
 // special-teams rush art: when your unit rushes their field goal / PAT / punt, each rusher's lane to the kick spot (arrow stops `short` yd off it);
@@ -4059,7 +4094,7 @@ function rushArtArrow(p, tx, ty, col) {
 }
 function drawRushArt() {
   ctx.save();
-  if (state === 'kick' && kick && !kick.kickoff && kick.rush && kick.rush.length && typeof defLive === 'function' && defLive() && (kick.phase === 'enter' || kick.phase === 'power' || kick.phase === 'aim' || kick.phase === 'set' || kick.phase === 'wait')) {   // their FG / PAT / punt, you rushing
+  if (state === 'kick' && kick && !kick.kickoff && kick.rush && kick.rush.length && SIDE.ctl.def !== 'cpu' && (kick.phase === 'enter' || kick.phase === 'power' || kick.phase === 'aim' || kick.phase === 'set' || kick.phase === 'wait')) {   // their FG / PAT / punt, you rushing
     const T = rb;   // (the kicker / punter)
     for (const r of kick.rush) if (!r.action) rushArtArrow(r, T.x, T.y, RUSH_ART.col);
     (kick.jam || []).forEach((j, i) => { const g = (kick.gunners || [])[i]; if (g && !j.action) drawBlockArt({ x: j.x, y: j.y, color: RUSH_ART.jamCol }, (j.x + g.x) / 2, (j.y + g.y) / 2); });
@@ -4198,9 +4233,9 @@ function runMarkSpot() {
 // and camp reps show it on purpose (the lesson's note points at it); only the cold open is left out here.
 // the hole marker only where a run can come: with a Career player on the field (a game, a drill / camp / practice / battle rep, the combine, a tutorial rep:
 // pcrOnField) the coach's call is the play, so only a QB's open YOUR CALL shows it (a run call shows the whiteboard instead, a pass call nothing); never
-// with the back parked off the field (a drill / 1v1 with no back: oo.bench)
+// with the back out of the play (a drill / 1v1 with no back)
 function runMarkOn() {
-  if (oo && oo.bench && oo.bench.indexOf(rb) >= 0) return false;
+  if (rb.out) return false;
   if (oo && pdrDrill() && pdrDrill().play === 'run') return true;   // (a forced-run drill: the orange arrow every rep, a Career back included)
   if (oo && pdrDrill() && pdrDrill().play === 'pass') return false;   // (a pass drill: no hole to run through)
   if (pcrOnField()) return pcrMain('THROW') && pcrGameOn() && !!pcr.g.call && !!pcr.g.call.own && !!pcr.g.call.run;   // (a called pass: no hole to hand off to)
@@ -4402,7 +4437,7 @@ Object.assign(CHEER_POPUPS, { 'ICONIC': 0.95, 'ICONIC JUKE': 0.95, 'ICONIC SPIN'
 // how far a diving man is tilted right now (world rotation, as drawPlayer draws the dive) and which way his sprite is mirrored
 // (also what drawPlayer draws for a dive / slide)
 // travel), which read as a jump: a dive is laid flat toward the way he faces by DIVE_LOOK.flat x how vertical it is, and shortened (fore) to show depth
-const DIVE_LOOK = { trueDir: true, tkMax: 1.75, foreTrue: 0.15, flat: 1, fore: 0.3,   // (trueDir = a dive is DRAWN along its real screen direction; foreTrue = how much the up / down part is shortened then (barely: the body keeps its size); flat = the game's diveHands geometry still lays an up / down dive flat)
+const DIVE_LOOK = { trueDir: true, tkMax: 1.75, sideMax: 1.75, foreTrue: 0.15, flat: 1, fore: 0.3,   // (trueDir = a dive is DRAWN along its real screen direction; foreTrue = how much the up / down part is shortened then (barely: the body keeps its size); flat = the game's diveHands geometry still lays an up / down dive flat)
   shadowLen: 20, shadowLift: 40, layAt: 0.6, layMin: 0.09 };   // layAt = every dive is laid out by this share of its flight (from when he leaves his feet), never quicker than layMin s (game reads: diveHands; drawn: also never faster than ANIM_FIX.turnMax)   // shadowLen = a laid-out man's shadow half-length (sprite units); shadowLift = height (sprite units) at which an airborne man's shadow is half size
 // a carrier's own dive (he had it before he left his feet) is tucked the whole way, the same rule updateBall uses: else the ball was hidden on the turf
 // the DRAWN catch clock: catchTuckK held back by the catch's glide, so his hands stay out at the reach until the real ball has reached them (the game's
@@ -4429,7 +4464,6 @@ const DIVE_ST = {
   oneHand:  { arch: 0.2,   legs: [[-2.5, 0.3, 0.35], [2.5, 0.12, 0.15]],    sp: 0,    len: 1.15, lead: 1,    land: { belly: 1, side: 2, roll: 1, rollOut: 1, skid: 1 } },   // laid flat, back arched, one arm at full reach (the one-hander's own arm), the other trailing at his side
   twoHand:  { arch: 0.1,   legs: [[-1.6, 0.06, 0.05], [1.6, 0.02, 0.05]],   sp: 0,    len: 1,    lead: 0,    land: { belly: 2, skid: 1.6, rollOut: 1.4 } },      // both arms straight out, hands together in a diamond, head between his arms
   sideDive: { arch: 0.04,  legs: [[-1.4, 0.18, 0.1], [1.4, 0.14, 0.1]],    sp: 0,    len: 1,    lead: 0,    land: { side: 3, rollOut: 1.15 }, tw: 0.62 },      // across his run: rolled onto his side, chest to the ball, both arms to it, legs together behind
-  backOver: { arch: -0.18, legs: [[-2.5, 0.35, 0.6], [2.5, -0.05, 0.2]],    sp: 0,    len: 1,    lead: 1,    land: { back: 3, rollOut: 1.15 }, tw: 0.85 },      // a ball from behind: chest down, head turned back over his shoulder to it (dvEye), one arm reaching back for it, the other swept along his side
   frontOver: { arch: 0.03, legs: [[-3.6, 0.04, 0.04], [3.6, -0.03, 0.06]], sp: 0, len: 1.14, lead: 0, land: { belly: 4, skid: 1 }, tw: 0.9, hd: -0.32 },   // a ball leading him: laid out flat and long, chest to the turf, both arms stretched past his helmet, eyes up at it dropping over his shoulder into his fingertips; lands on chest and forearms and slides (belly: the pencil scuffs)
   frontOverOne: { arch: 0.05, legs: [[-3.4, 0.08, 0.06], [3.4, -0.03, 0.08]], sp: 0, len: 1.2, lead: 1, land: { belly: 3, skid: 1 }, tw: 0.85, hd: -0.3 },   // the same at the very edge of his reach: one arm at full stretch, the other along his side
   // kick blocks (a dive with p.diveKick: FG / PAT / punt rush): kickLay = laid out across the block point, rolled toward the kick, both hands up high and open;
@@ -4441,7 +4475,6 @@ const DIVE_ST = {
   fingertip: { arch: 0.1,  legs: [[-2.5, 0.25, 0.3], [2.5, 0.08, 0.12]],   sp: 0, len: 1.15, lead: 1, land: { side: 3, roll: 1.5 }, hd: -0.25, over: true },    // one arm at full stretch, palm up, the other trailing at his hip
   lookBack:  { arch: 0.06, legs: [[-3, 0.6, 0.95], [3, -0.2, 0.1]],       sp: 0, len: 1, lead: 0, land: { side: 3, skid: 1 }, tw: 0.35, hd: -0.3, over: true },   // twisted a third toward the throw, back knee driving, hands low until it is near, then up beside the helmet
   lateHands: { arch: 0.16, legs: [[-3, 0.32, 0.12], [3, 0.2, 0.28]],      sp: 0, len: 1.1, lead: 0, land: { skid: 3, belly: 1 }, hd: -0.2, over: true },     // superman arch, heels high, arms tucked at his chest until the ball is there, then out in a diamond
-  pinned:    { arch: 0.04, legs: [[-2.5, 0.3, 0.5], [2.5, 0.05, 0.2]],    sp: 0, len: 1, lead: 0, land: { back: 2, rollOut: 2 }, tw: -0.6, hd: -0.15, over: true },   // one hand pins it to the back of his shoulder pad, the other arm out for the fall, rolling in the air
   shoelace:  { arch: -0.2, legs: [[-3, -0.5, 1.2], [3, -0.4, 1.05]],      sp: 0, len: 1, lead: 0, land: { belly: 4 }, hd: 0.1, over: true },                     // a ball dying short: nose down, arms scooping under it at shin height, palms up, feet up behind
   dragOver:  { arch: 0.05, legs: [[-3, 0.6, 0.9], [3, -0.35, 0.15]],      sp: 0, len: 1, lead: 0, land: { side: 3 }, tw: 0.55, hd: -0.3, over: true },          // the sideline one: laid out along the line, arms over his outside shoulder, toes dragging behind
 };
@@ -4449,18 +4482,20 @@ const DIVE_POOL = {   // which looks each kind of dive may get (weights)
   run:    { layout: 2, superman: 2, reach: 1 },            // a ball carrier's dive for yards
   pylon:  { reach: 3, superman: 2 },                       // the corner of the end zone
   tackle: { spear: 3, layout: 2, scissor: 1 },             // a diving tackle
-  ball:   { layout: 2, superman: 1, reach: 2, scissor: 1, twoHand: 3 },   // a pass: catches, tips, picks (sideDive / backOver / frontOver by where the ball is: diveLookPick)
+  ball:   { layout: 2, superman: 1, reach: 2, scissor: 1, twoHand: 3 },   // a pass: catches, tips, picks (sideDive / frontOver by where the ball is: diveLookPick)
   loose:  { layout: 2, tuck: 2, scissor: 1 },              // a ball on the turf
   short:  { spear: 1, layout: 1 },                         // barely off the ground (under DIVE_SHORT s in the air)
   goal:   { goalLeap: 1 },                                 // a carrier's dive at the goal line with a body in front of him (mlGoalLeap)
   kick:   { kickSmother: 1 },
-  over:   { basket: 3, lookBack: 2, fingertip: 2, lateHands: 2, pinned: 0.2 },   // a pass going his way from behind him (shoelace by ball height, dragOver by the sideline: diveOverPick)                              // a kick rusher's dive at the ball (across the path: kickLay, diveLookPick)
+  over:   { basket: 3, lookBack: 2, fingertip: 2, lateHands: 2 },   // a pass going his way from behind him (shoelace by ball height, dragOver by the sideline: diveOverPick)                              // a kick rusher's dive at the ball (across the path: kickLay, diveLookPick)
 };
 const DIVE_SHORT = 0.1;
 const pickW = w => { let sum = 0; const ks = Object.keys(w), ws = ks.map(k => sum += w[k]), r = Math.random() * sum; return ks[ws.findIndex(x => r < x)] || ks[0]; };
 function diveLookPick(p, a) {
   if (a.lowHit || p.hitStick || (p.tackling && tkLunge(p.tkStyle))) return null;   // (cut blocks, hit sticks, hug / fold tackles: their own poses)
   if (MOVE_LOOK.force.dive && DIVE_ST[MOVE_LOOK.force.dive]) return MOVE_LOOK.force.dive;   // (the MOVES test)
+  const across = ball.inAir && !p.hasBall && !a.pylon && Math.abs(Math.sin(a.angle || 0)) > MOVE_LOOK.sideSin;   // (a dive straight across his run for a pass, a tip or a pick: sideways from the takeoff)
+  if (across) return 'sideDive';
   if (a.tipOne) return 'reach';
   const lead = ball.inAir && p.team === 'off' && (ball.x - p.x) * p.face > MOVE_LOOK.frontYd * YD;   // (a pass leading the catcher)
   if (p.catchMode === 'diveOne') return lead && Math.random() < MOVE_LOOK.frontOne ? 'frontOverOne' : 'oneHand';
@@ -4468,8 +4503,7 @@ function diveLookPick(p, a) {
   const kind = a.pylon ? 'pylon' : (p.hasBall || p.runDive) && mlGoalLeap(p) ? 'goal' : p.hasBall || p.runDive ? 'run' : p.tackling ? 'tackle' : a.kin && a.kin.airT < DIVE_SHORT ? 'short' : state === 'fumble' || ball.loose ? 'loose' : 'ball';
   if (kind === 'ball' && ball.inAir) {   // (a pass: one from behind him / over his head is reached for back over; a dive straight across his run rolls him onto his side)
     { const o = diveOverPick(p, a); if (o) return pcrSigLook(p, 'dive', o, 'over'); }   // (still facing downfield)
-    if ((ball.x - p.x) * p.face < -MOVE_LOOK.backYd * YD) return Math.random() < MOVE_LOOK.backOdds ? 'backOver' : 'frontOver';   // (behind him: usually chest down, eyes back over his shoulder; now and then the face-up reach)
-    if (Math.abs(Math.sin(a.angle || 0)) > MOVE_LOOK.sideSin && Math.random() < MOVE_LOOK.sideOdds) return 'sideDive';
+    if ((ball.x - p.x) * p.face < -MOVE_LOOK.backYd * YD) return 'frontOver';   // (behind him: chest down, eyes back over his shoulder, arms out ahead)
     if (lead && Math.random() < MOVE_LOOK.front) return 'frontOver';   // (the most common catch dive)
   }
   const pk = pickW(DIVE_POOL[kind]);   // (the old roll always happens: the iconic pylon look below is a hash on top of it)
@@ -4486,11 +4520,11 @@ function diveOverPick(p, a) {   // the ball travelling roughly the way he runs a
   if (toSideline(p) < M.sideYd * YD) return 'dragOver';
   if ((ball.z || 0) < M.lowZ * YD && (ball.vz || 0) < 0) return 'shoelace';
   if (Math.random() < MOVE_LOOK.frontOverK) return 'frontOver';   // (chest down, eyes up over his shoulder: the most common of these too)
-  const w = { ...DIVE_POOL.over }; if (dl.concat(back7).some(d => d.team !== p.team && Math.hypot(d.x - p.x, d.y - p.y) < M.tightYd * YD)) w.pinned *= M.tightK;
-  return pickW(w);
+  return pickW(DIVE_POOL.over);
 }
 // the dive's body (looks only): sq / sqSide = the least his body is narrowed rolling toward the ball in the air (a side dive barely);
 // legK = share of the arch's pitch the legs take back, so they keep trailing along his flight from the hips while the chest comes up (a slight arch in the back)
+const JUMP_BACK_LEAN = 1.1;   // rad a falling back-leap has tipped onto its back by the landing
 const DIVE_FORM = { sq: 0.9, sqSide: 0.95, legK: 0.8 };
 const diveArch = (p, dv, tl) => p.act.airT > 0 ? dv.arch * Math.cos(Math.PI * Math.max(0, Math.min(1, (p.act.at || 0) / p.act.airT))) * (tl.e ?? 1) : 0;   // (his body pitches along the arc: nose up leaving the ground, nose down coming in)
 function diveLean(p) {   // his drawn body off flat in the air (rad), as drawPlayer0 tips it; null = not a dive in the air
@@ -4507,6 +4541,7 @@ function diveTilt(p, fOver) {   // (fOver: drawPlayer's locked drawn facing, ANI
   const tru = !!fOver && DIVE_LOOK.trueDir;   // (drawn: head first along his real travel on screen, the short way round; the toward / away part is foreshortened by fore below. Game callers (diveHands) keep the flat layout: results unchanged)
   if (!tru) lay += (face * Math.PI / 2 * 0.97 - lay) * vert * DIVE_LOOK.flat;
   lay *= p.action === 'dive' && p.act.form ? TKV.formLean : tkD && tkLunge(p.tkStyle) ? TKV.lean : 1;
+  if (tru && p.act.look === 'sideDive' && Math.abs(lay) > DIVE_LOOK.sideMax) lay = Math.sign(lay) * DIVE_LOOK.sideMax;   // (across the field toward the camera: he goes over onto his side, never forward and round to head first)
   if (p.act.lowHit) { const lh = p.act.lowHit, c = lh.kind === 'cut' ? CUT_LOOK.contact : 0.6; lay *= CUT_LOOK.lean + (1 - CUT_LOOK.lean) * smooth01((p.act.t / p.act.dur - c) / (1 - c)); }   // (a low shoulder lunge, hit-stick style: bent into it, only going down after the contact)
   // (one rule for every dive with its own physics: upright to laid out over the gather and the first layAt of the flight
   //  differed by kind: a runner, a tackler and a receiver went flat at different rates, and a short flight was over before he was laid out)
@@ -4947,13 +4982,13 @@ function saIconic(c, d, front, back) {
   const f = MOVE_LOOK.force.reel; if (f && /^ico/.test(f) && REEL_ST[f]) return f;
   if (back) return pickOf(['icoFaceplantSlide', 'icoFaceplantSlide', 'icoFling']);
   if (!front) return pickOf(['icoFling', 'icoBell', 'icoFacemask', 'icoCorkscrew']);
-  const mate = [...back7, ...dl, ...(d.team === 'off' ? [qb, rb, ...ols, ...recs] : [])].some(o => o !== d && o.team === d.team && !o.action && !o.engaged && dist(o, d) < ICONIC.domino * YD);
+  const mate = [...back7, ...dl, ...(d.team === 'off' ? [qb, ...rbL(), ...ols, ...recs] : [])].some(o => o !== d && o.team === d.team && !o.action && !o.engaged && dist(o, d) < ICONIC.domino * YD);
   const room = Math.min(c.y - Y_MIN, Y_MAX - c.y) > 3 * YD;
   return pickOf(['icoToss', 'icoHelmet', 'icoPlant', 'icoTimber', 'icoLawnChair', 'icoTurfAngel', ...(mate ? ['icoDomino', 'icoDomino'] : []), ...(room ? ['icoKeepOff'] : []), ...(Math.random() < STIFF_LOOK.lidOdds ? ['icoLidPop'] : [])]);
 }
 function saIconicFx(c, d) {
   const st = d.act && d.act.style;
-  if (st === 'icoDomino') { const o = [...back7, ...dl, ...(d.team === 'off' ? [qb, rb, ...ols, ...recs] : [])].filter(o => o !== d && o.team === d.team && !o.action && !o.engaged && dist(o, d) < ICONIC.domino * YD).sort((a, b) => dist(a, d) - dist(b, d))[0]; if (o) { reelQuiet = true; startReel(o, 'stiffDown', c); reelQuiet = false; } }   // (he only reacts: not stiff-armed, no missed tackle)
+  if (st === 'icoDomino') { const o = [...back7, ...dl, ...(d.team === 'off' ? [qb, ...rbL(), ...ols, ...recs] : [])].filter(o => o !== d && o.team === d.team && !o.action && !o.engaged && dist(o, d) < ICONIC.domino * YD).sort((a, b) => dist(a, d) - dist(b, d))[0]; if (o) { reelQuiet = true; startReel(o, 'stiffDown', c); reelQuiet = false; } }   // (he only reacts: not stiff-armed, no missed tackle)
   if (st === 'icoLidPop') { const a = Math.atan2(d.y - c.y, d.x - c.x); d.lid = { t: clock, vx: Math.cos(a) * STIFF_LOOK.lid.v * YD, vy: Math.sin(a) * STIFF_LOOK.lid.v * YD, vz: STIFF_LOOK.lid.vz, x: d.x, y: d.y, spin: (Math.random() < 0.5 ? -1 : 1) * STIFF_LOOK.lid.spin }; }
   if (st === 'icoKeepOff' && c.hasBall) c.mvFx = { k: 'saKeepOff', t: clock, o: 0, side: c.stiffSide || 1 };
   // the big moment: a longer hit-stop + a short slow-motion beat, the crowd peak, the camera punch
@@ -8849,7 +8884,7 @@ Object.assign(CELEB_MOVES, {
 });
 // --- v0.51 celebrations: crowd, camera, mascot, disrespect (solo moves; their ids are put in the event pools right after CELEB_EVENTS, celebPools)
 // the hero is the home team (the top-sideline bench; the same test as slReact)
-const celebHome = h => CELEB.forceHome != null ? CELEB.forceHome : (tut ? celebFav(h) === MATCH.home : (h.team === 'off') === (MATCH.home === 'you'));   // (in MATCH's own terms: flipSides swaps MATCH.you / home with the ball, and the team with the ball is always MATCH.you; celebFav is the REAL you, so comparing it to a flipped MATCH.home put the wrong bench / crowd on a CPU return)
+const celebHome = h => CELEB.forceHome != null ? CELEB.forceHome : celebFav(h) === MATCH.home;
 // the nearest wall foot he can use: the top sideline wall or an end wall (never the bottom one: it is seen from behind). { x, y, face, wh (its drawn height,
 // sprite units), end, d (yd from him) }; off = yd further out from the wall
 function celebWallMark(h, off = 0) {
@@ -9348,7 +9383,7 @@ function celebFineRoll(q, h, mv, id) {
   const p = C.odds * k * Math.pow(C.repeatK, past) * (mine ? 1 : C.cpuK);
   if (Math.random() >= p) return;
   if (mine) game.celFined = 1;
-  F.push({ name, move: id, wk: season ? season.week : 0, yr, cr: past ? 3 : rude || show ? 2 : 1, cpu: mine ? 0 : 1, team: mine ? meK() : meK() === MATCH.you ? MATCH.opp : MATCH.you });   // (celebFav is the real you, MATCH is flipped on their drives)
+  F.push({ name, move: id, wk: season ? season.week : 0, yr, cr: past ? 3 : rude || show ? 2 : 1, cpu: mine ? 0 : 1, team: MATCH[celebFav(h)] });
 }
 // --- v0.51 lead-ins and exits: clips in the move key format the hero of a solo move plays in the lead-in (cel.pr) and the wind-down (cel.po) instead of
 // the plain blend (prWaveOver: before a cast move). Picked in celebBegin (celebPrePick), drawn by celebPose (celebClipPose), travel in celebPlace (dx along his
@@ -9791,14 +9826,15 @@ let celebFlags = {};      // noted during the play for celebPlayEnd: catch / mis
 let celebClickAt = 0;   // (when a click last started one: the right button's contextmenu event follows its pointerdown)
 let celebTapAt = 0;     // (a phone: the last tap, for the double tap that starts one)
 const CELEB_DBL_TAP = 350;   // ms between the two taps of a double tap
-const celebNeedsKey = p => !tut && (pcrGameOn() ? pcrMineP(p) : ONL.on || (twoP && !twoP.ai) || (aiOff() ? p.team === 'def' : p.team === 'off'));   // (online: every hero waits for his own player's click, see celebOwn)
-const celebOwn = p => ONL.on ? ((p.team === 'off') === onlHostIsOff() ? 'h' : 'g') : null;   // online: whose device starts this man's celebration (host 'h' / guest 'g')
+const celebNeedsKey = p => !tut && (pcrGameOn() ? pcrMineP(p) : ONL.on || (twoP && !twoP.ai) || (SIDE.ctl.off === 'cpu' ? p.team === 'def' : p.team === 'off'));   // (online: every hero waits for his own player's click, see celebOwn)
+const celebOwn = p => ONL.on ? ((p.team === 'off') === (SIDE.off === 'you') ? 'h' : 'g') : null;   // online: whose device starts this man's celebration (host 'h' / guest 'g')
 const celebWaitBits = () => state === 'done' && !paused && !(rec && rec.replaying) ? [celebQ, ...celebSides].reduce((b, q) => celebHeld(q) && clock >= q.at ? b | (q.own === 'g' ? 2 : 1) : b, 0) : 0;   // 1 = one waits for the host (or offline: you), 2 = for the guest
 const celebPromptHere = () => !ONL.on ? celebWaiting() : ONL.host ? !!(celebWaitBits() & 1) : !!((ONL.cw || 0) & 2);   // (the RIGHT CLICK - CELEBRATE line, on the device that owns the wait)
 const celebHeld = q => !!q && q.key && !q.go;   // (asked for, waiting for the key)
 const celebWaiting = () => state === 'done' && !paused && !(rec && rec.replaying) && [celebQ, ...celebSides].some(q => celebHeld(q) && clock >= q.at);
 function celebGo(e) {   // the click / tap: true if anything was waiting for it. Online (host): ONL.fromGuest = the guest's replayed click ('cm' / 'pd'), anything else = the host's own, each releases only its own side's
   if (state !== 'done' || paused || (rec && rec.replaying)) return false;
+  if (rec) rec.closed = true;   // (the skip puts everyone at his end spot at once: the tape stops before it)
   let any = false;
   const who = ONL.on && e ? (ONL.fromGuest ? 'g' : 'h') : null;
   for (const q of [celebQ, ...celebSides]) if (celebHeld(q) && !(who && q.own && q.own !== who)) { q.go = true; q.till = clock + CELEB.wait; any = true; }
@@ -9947,7 +9983,7 @@ function celebPlayEnd(o) {
   const D = tk || [...dl, ...back7].sort((a, b) => dist(a, ball) - dist(b, ball))[0];
   if (F.xf) celebAsk('xf', F.xf.p);   // (a Star Factor that came on this play)
   if (D && (o.downs || (!o.first && gain <= 0 && down >= 3 && los >= FIELD - CELEB.goalLineYd * YL))) celebAsk('stop', D);   // (a fourth-down stop / a goal-line stand)
-  if (D && o.downs && season && MATCH.opp === season.team && los >= FIELD - CELEB.goalLineYd * YL) achEvent('dgls');   // (achievements: your goal-line stand on their drive)
+  if (D && o.downs && season && SIDE.def === 'you' && los >= FIELD - CELEB.goalLineYd * YL) achEvent('dgls');   // (achievements: your goal-line stand on their drive)
   const h = !o.inc && !o.downs && (allPlayers().find(q => q.hasBall && q.team === 'off') || (runner && runner.team === 'off' ? runner : null));
   if (h) {   // (a man on the turf near him: the asks whose pools have a downed-man move go before the long gain's, which would block them at the same priority)
     const dn = gain >= CELEB.longYd && !!celebDownFind(h);
@@ -9967,7 +10003,7 @@ function celebPlayEnd(o) {
 // the final whistle (endGame): the winners, before the result screen. A kick that won it keeps the kicker's own celebration.
 function celebGameEnd() {
   if (state !== 'done' || tut || oo || (rec && rec.replaying) || game.blue === game.red || (celebQ && celebQ.ev === 'bigKick')) return;
-  const side = game.blue > game.red ? [qb, rb, ...ols, ...recs] : [...dl, ...back7];   // (BLUE is always the side with the ball: flipSides swaps the score with it)
+  const side = game.blue > game.red ? [qb, rb, ...ols, ...recs] : [...dl, ...back7];
   const h = side.filter(p => p && !p.cel).sort((a, b) => dist(a, ball) - dist(b, ball))[0];
   const bowl = MATCH.playoff && po && po.round >= PO_ROUNDS.length - 1;
   celebAsk(bowl ? 'bowlWin' : MATCH.playoff ? 'poWin' : game.quarter >= 5 ? 'otWin' : 'win', h);
@@ -10048,7 +10084,7 @@ function celebHype(ev, hero) {
   try {
     h += H.lev * Math.max(0, Math.min(1, (gameImpact() - CROWD_IMPACT.min) / (CROWD_IMPACT.max - CROWD_IMPACT.min)));
     const sum = a => (a || []).slice(0, 3).reduce((s, v) => s + (v || 0), 0), mine = off ? g.blue - g.red : g.red - g.blue;   // (BLUE = the side with the ball)
-    const was = g.qs ? (off ? 1 : -1) * (sum(g.qs.blue) - sum(g.qs.red)) : 0;
+    const was = g.qs ? (off ? 1 : -1) * (sum(g.qs[SIDE.off]) - sum(g.qs[SIDE.def])) : 0;
     if (g.quarter >= 4 && was <= -H.comeFrom && mine >= -8) h += H.comeback;
     if (MATCH.playoff) h += po && po.round >= PO_ROUNDS.length - 1 ? H.bowl : H.playoff;
     if (ev === 'td' && off) h += H.longK * Math.max(0, Math.min(1, ((FIELD - los) / YL - 10) / (H.longTd - 10)));
@@ -10093,7 +10129,7 @@ function celebWarp(mv, c, u) {
   return t;
 }
 const celebNow = () => rec && rec.replaying ? rec.rt : clock;   // (the clock a celebration is drawn by)
-const celebFav = p => (p.team === 'off') !== aiOff() ? 'you' : 'opp';   // (whose moment it is, for the crowd)
+const celebFav = p => p.team === 'off' ? SIDE.off : SIDE.def;   // (whose moment it is, for the crowd)
 // the camera's punch-in at a peak (camZ x 1 + this): read off the hero's cel, so a replay and the guest get it too
 let celebPunchC = { f: -1, v: 0 };
 const CELEB_ZOOM_OUT = { goalpostDunk: 0.35, teammateDunk: 0.3, ballSpin: 0.3, topSpin: 0.3, pcBallSpin: 0.3 };   // celebration id -> how far the game camera pulls back while it plays (x camZ() 1 - k): the dunks and the spins need room
@@ -10144,7 +10180,7 @@ const CELEB_LAT = new Set([
 // onto a move's own props / after (a role has one of each).
 // --- secret achievement celebrations (v0.81): one solo move per SECRET sticker (`ach` = its id). celebCan lets one in only once the account
 // has that sticker and only for your own players (celebMine); CPU teams never use them. Looks only: pencil doodles in world space (dfW / dfInk).
-const celebMine = h => !!h && (h.team === 'off') === !aiOff();   // (the side the human plays this down; online the host picks, the guest draws the synced cel)
+const celebMine = h => !!h && (h.team === 'off') === (SIDE.ctl.off !== 'cpu');   // (the side the human plays this down; online the host picks, the guest draws the synced cel)
 const achZ = (p, q, x, y, s, a) => { const bk = dfInk(p, a); const [wx, wy] = dfW(p, q, x, y), d = s * bk; ctx.beginPath(); ctx.moveTo(wx - d, wy - d); ctx.lineTo(wx + d, wy - d); ctx.lineTo(wx - d, wy + d); ctx.lineTo(wx + d, wy + d); ctx.stroke(); };
 const achSpark = (wx, wy, s, a) => { ctx.save(); ctx.globalAlpha = a; ctx.fillStyle = '#fff6b0'; ctx.strokeStyle = '#b08a10'; ctx.lineWidth = s * 0.12; ctx.beginPath(); for (let i = 0; i < 8; i++) { const an = i / 8 * Math.PI * 2, r = i % 2 ? s * 0.22 : s; ctx.lineTo(wx + Math.cos(an) * r, wy + Math.sin(an) * r); } ctx.closePath(); ctx.fill(); ctx.stroke(); ctx.restore(); };
 const achInkText = (p, q, x, y, txt, size, a, col) => { const bk = S * figK(p), [wx, wy] = dfW(p, q, x, y); ctx.save(); ctx.globalAlpha = a; ctx.fillStyle = col || `rgb(${CELEB_DF.ink.join(',')})`; ctx.font = `bold ${Math.max(6, size * bk)}px monospace`; ctx.textAlign = 'center'; ctx.textBaseline = 'middle'; wText(txt, wx, wy); ctx.restore(); return [wx, wy, bk]; };
@@ -10619,7 +10655,7 @@ function cpBoardAfter(win) { return (p, q) => {   // a little scoreboard where h
   ctx.save(); ctx.globalAlpha *= al; ctx.translate(c[0], c[1]); ctx.scale(bk * MIRROR, bk);   // (the board reads left to right whichever way the drive goes)
   cpRect(-6, -3.6, 12, 7.2, '#22252c', 750, 0.6); cpPen(1, 0.4); ctx.beginPath(); ctx.moveTo(0, -2.8); ctx.lineTo(0, 2.8); ctx.stroke();
   ctx.fillStyle = '#ffd63f'; ctx.font = 'bold 4px monospace'; ctx.textAlign = 'center'; ctx.textBaseline = 'middle';
-  const g = typeof game !== 'undefined' && game, offK = (p.team === 'off') === !aiOff(), mine = g ? (offK ? g.blue : g.red) : 7, them = g ? (offK ? g.red : g.blue) : 0;   // (his own team's score first)
+  const g = typeof game !== 'undefined' && game, offK = p.team === 'off', mine = g ? (offK ? g.blue : g.red) : 7, them = g ? (offK ? g.red : g.blue) : 0;   // (his own team's score first)
   ctx.fillText(String(mine), -3, 0.3); ctx.fillText(String(them), 3, 0.3); ctx.restore();
 }; }
 function cpChainStickAfter(p, q) {   // the chain stick he points at, a few yards ahead
@@ -10824,7 +10860,7 @@ function celebSpread(p, dt) {
   const C = CELEB_SPREAD;
   if (p.sprPid !== runPid) { p.sprPid = runPid; p.sprVx = p.sprVy = 0; }
   let wx = 0, wy = 0;
-  const ok = !tut && !p.cel && !p.celWalk && !p.slOut && !p.fmTo && !p.hasBall && p !== runner && !p.show && !(p === ud && aiOff()) && !(kcu && p === kcu) && Math.hypot(p.vx, p.vy) < C.still * YD;
+  const ok = !tut && !p.cel && !p.celWalk && !p.slOut && !p.fmTo && !p.hasBall && p !== runner && !p.show && !(p === ud && SIDE.ctl.off === 'cpu') && !(kcu && p === kcu) && Math.hypot(p.vx, p.vy) < C.still * YD;
   if (ok) for (const o of allPlayers()) {
     if (o === p || o.slOut) continue;
     const cast = !!(o.cel || o.celWalk || o.hasBall || o === runner), g = (cast ? C.castGap : C.gap) * YD, dx = p.x - o.x, dy = p.y - o.y, d = Math.hypot(dx, dy);
@@ -10947,7 +10983,7 @@ function celebFxMen(list, ac, live, mute) {   // live: not a replay / the librar
     if (!mv) continue;
     // (fav in MATCH's terms, by p.team as celebHome: crowdCeleb / celebSfx compare it to MATCH.home, which is flipped on their drives; celebFav is the real you)
     const key = c.id + '|' + c.i + '|' + p.team + '|' + p.num, u = (ac - c.t0) * (c.rate || 1), t = Math.max(0, Math.min(mv.secs, celebWarp(mv, c, u)));
-    const Wp = celebWarpOf(mv, c.hy), hero = !c.i && !c.rx, hy = c.hy || 0, fav = p.team === 'off' ? crowdOffFav() : crowdDefFav(), ev = c.ev === 'td' && p.team === 'def' ? 'pick6' : c.ev;
+    const Wp = celebWarpOf(mv, c.hy), hero = !c.i && !c.rx, hy = c.hy || 0, fav = p.team === 'off' ? SIDE.off : SIDE.def, ev = c.ev === 'td' && p.team === 'def' ? 'pick6' : c.ev;
     let s = celebFxSt.get(key);
     if (!s || u < s.u - 0.02 || u > s.u + 0.3) {   // first seen, or the clock jumped: start from here
       s = { u, t, lift: 0, top: 0, h: null, pk: t >= Wp.pk, n: celebFxN };
@@ -11570,7 +11606,7 @@ function celebShade(col, k) {
 }
 function celebFarKit(T, k) {
   let m = CELEB_FARKIT.get(T);
-  const sig = k + '|' + T.jersey + T.glove + T.trim + T.sleeve + T.arm + T.shell + T.pants;   // (TEAMS.off / def are re-dressed IN PLACE (flipSides, replays' kits, the mirrored kicks): keyed by the object alone, the far arm kept the other team's glove)
+  const sig = k + '|' + T.jersey + T.glove + T.trim + T.sleeve + T.arm + T.shell + T.pants;   // (TEAMS.off / def are re-dressed IN PLACE (sideSet, replays' kits, the mirrored kicks): keyed by the object alone, the far arm kept the other team's glove)
   if (!m || m.sig !== sig) { m = Object.assign({}, T, { k, sig }); for (const f of ['jersey', 'glove', 'trim', 'sleeve', 'arm']) if (T[f]) m[f] = celebShade(T[f], k); CELEB_FARKIT.set(T, m); }
   return m;
 }
@@ -12210,7 +12246,7 @@ function slbProxy(P) {   // his drawPlayer stand-in (kept per cast person: drawP
         ht: e && e.ht ? e.ht : B.htAvg + (z - 1) / B.htK, wt: e && e.wt ? e.wt : B.wtLo + (P.bw || 0) * B.wtSpan, big: !!(e && /^(OL|DL|TE)$/.test(e.group)) };
   SLB.px.set(P, q); return q;
 }
-const slbTeam = P => (P.s === 0) === (MATCH.home === 'you') ? 'off' : 'def';   // (sideline 0 = home; TEAMS.off / def follow the ball, the kit does not)
+const slbTeam = P => (P.s === 0) === (homeOff()) ? 'off' : 'def';   // (sideline 0 = home; TEAMS.off / def follow the ball, the kit does not)
 function slbPagesFree(A) { for (let i = 0; i < A.length; i++) if (A[i]) freeCanvas(A[i].c); A.length = 0; }
 function slbOldFree() { const O = SLB.old; if (O) slbPagesFree(O.pages); SLB.old = null; }
 function slbEmpty() { SLB.pages = []; SLB.cells = new Map(); SLB.last = new Map(); SLB.n = 0; SLB.nq = 0; }
@@ -13716,7 +13752,7 @@ function headYaw(p, watch) {
     else if (p.action === 'throw' && state === 'flight' && typeof ball.tx === 'number') { pass = HY_PASS; pass.x = ball.tx; pass.y = ball.ty; }
     else if (aim && p.hasBall && (state === 'drop' || state === 'pocket' || canPasserThrow())) pass = throwTarget();
   }
-  if (!watch && !pass && p.ceX != null && p.hasBall && !p.action && (anim || ((state === 'drop' || state === 'pocket') && aiOff()))) { pass = HY_PASS; pass.x = p.ceX; pass.y = p.ceY; }   // (the computer QB's head follows his read: CPU_EYE via qb.ceX / ceY)
+  if (!watch && !pass && p.ceX != null && p.hasBall && !p.action && (anim || ((state === 'drop' || state === 'pocket') && SIDE.ctl.off === 'cpu'))) { pass = HY_PASS; pass.x = p.ceX; pass.y = p.ceY; }   // (the computer QB's head follows his read: CPU_EYE via qb.ceX / ceY)
   const key = !watch && p === qb && (p.exK === 'hold' || p.exK === 'ride') && rbpLive() && rbp.key && !rbp.key.action ? rbp.key : null;   // (zone read: his eyes are on the read key through the mesh)
   if (!watch && !pass && !key && p === qb && p.exAim != null && p.exBack < 0.5) { pass = HY_PASS; pass.x = p.x + 3 * YD * Math.cos(p.exAim); pass.y = p.y + 3 * YD * Math.sin(p.exAim); }   // (an exchange: eyes on the back's pocket / the pitch line, the same aim his body turns to)
   let at = p.cbLook ? p.cbLook : pass ? pass : watch ? ball : key ? key : bm ? bm : p.lookAt && p.team === 'def' && !p.action && state !== 'run' && state !== 'picked' ? p.lookAt : (runner && runner !== p && (state === 'run' || state === 'picked') && !p.hasBall) ? runner : null;
@@ -13759,9 +13795,12 @@ function headLook(p, bl, hy, watch) {
 }
 
 // the blitz point's arm (looks only): s since his point showed (draw clock, like the arrows), -1 = none; BPA.d = the man he points at.
+// pointUp(t) = how far the center's arm and head are into his point (0..1: snapped out, held, dropped back)
+const pointUp = t => smooth01(Math.min(t / 0.12, (PROT.pointS - t) / 0.3));
 // The library's clip sets p.bpLib (its animNow start) + p.bpTo (the man) instead.
 const BPA = { d: null, tap0: 0.8, end: 1.8 };
 function bpArm(p) {
+  if (p.mkT != null) { BPA.d = back7[p.mkI]; return BPA.d ? p.mkT : -1; }   // (the center naming the Mike: his timer runs in protPre)
   let e;
   if (p.bpLib != null && p.bpTo) { e = ((animNow() - p.bpLib) / 1000) % (BPA.end + 0.6); BPA.d = p.bpTo; return e < BPA.end ? e : -1; }
   if (p === qb && p.bpI >= 0 && BPT_DRAW.pid !== runPid) { BPT_DRAW.pid = runPid; BPT_DRAW.t0 = performance.now() - (QBC.t || 0) * 1000; }   // (the QB's blitz call, draw clock only)
@@ -13797,8 +13836,8 @@ const MOVE_LOOK = {
   skinBias: 0.75,                     // chance a beaten man's reaction is one that goes with the runner's look (else any skin of the game's own reaction)
   goalYd: 2, goalBody: 2.5,           // goal-line leap: a runner's dive inside this many yd of the goal line with a defender within goalBody yd in front
   reachYd: 1.5, reachIn: 0.2,         // ball reach: tackled within this many yd short of the goal line / the line to gain; s the arm takes to lock out
-  over: { dot: 0.5, minV: 2.5, ahead: 1.5, sideYd: 1.6, lowZ: 0.45, tightYd: 1, tightK: 4 },   // over-the-shoulder dives (diveOverPick): ball velocity. his (cos) above dot, he runs minV yd/s+, the ball no more than `ahead` yd in front of him; dragOver within sideYd of a sideline, shoelace under lowZ yd and dropping, pinned x tightK with a defender within tightYd
-  backYd: 1.2, backOdds: 0.3, sideSin: 0.75, sideOdds: 0.6,   // catch dives: a pass this many yd behind his facing = backOver at backOdds (else frontOver); a dive this square across his facing (|sin|) = sideDive at sideOdds
+  over: { dot: 0.5, minV: 2.5, ahead: 1.5, sideYd: 1.6, lowZ: 0.45 },   // over-the-shoulder dives (diveOverPick): ball velocity. his (cos) above dot, he runs minV yd/s+, the ball no more than `ahead` yd in front of him; dragOver within sideYd of a sideline, shoelace under lowZ yd and dropping, pinned x tightK with a defender within tightYd
+  backYd: 1.2, sideSin: 0.75,   // catch dives: a pass this many yd behind his facing = frontOver; a dive this square across the field (|sin| of its angle above sideSin) = sideDive
   frontYd: 0.3, front: 0.6, frontOne: 0.5, frontOverK: 0.65,   // a pass this many yd ahead of a catcher's facing: frontOver at `front` (else the ball pool), frontOverOne at frontOne of his one-handed dives; over-the-shoulder dives: frontOver at frontOverK
   outYd: 0.4,                         // a dive that lands within this many yd of the sideline (or past it) ends sitting up
   oneFootV: 4.5, catchHit: 0.3,       // landings: a catch coming down faster than this (yd/s) lands on one foot; hit this many s after the catch = at the catch point (spinAir)
@@ -14965,7 +15004,8 @@ function bobbling(p) {   // is this man juggling the ball this paint? (read off 
   const c = rec && rec.replaying ? rec.rt : clock;
   return c >= F.t && c - F.t < F.dur + 0.1;
 }
-let DP_LATE = 0, DP_LATE_M = null;   // (catch arms raised over the helmet: painted after the head; 1 = the bring-in, 2 = the juggle)
+let DP_LATE = 0, DP_LATE_M = null;   // (arms over the helmet: painted after the head; 1 = the bring-in, 2 = the juggle, 3 = the center's point, at angle DP_PNT)
+let DP_PNT = 0;
 function dpCatchArms(kind, t, skin, p, bob, tv, ac, bl, y) {
   if (tv < 1.5 && y < BRING.high) { DP_LATE = kind; DP_LATE_M = ctx.getTransform(); }
   else if (kind === 1) dpBringIn(t, skin, p, bob, tv, ac);
@@ -16059,7 +16099,11 @@ function dpArmChain(DQ_) {
       // the center: one hand on the ball, and through the snap it goes back between his legs with it (the other arm stays in his stance)
       const [bx, by] = tb(bl.x + stShift, bl.y - st.sink);   // (the ball's spot, into his leaned frame)
       plAt(t, skin, far, bx - 1.5, by - 1.5);
-      if (st.down === 2) down(near, 11); else rest(near);
+      const e = p.mkT != null ? bpArm(p) : -1;
+      if (e >= 0) {   // (the free arm snaps straight out at the Mike, in the world's frame: the lean is taken back out)
+        const d = BPA.d, k = pointUp(e), a = Math.max(-1.0, Math.min(0.8, Math.atan2((d.y - p.y) * 0.5, (d.x - p.x) * p.face)));
+        DP_PNT = dpLerp(Math.PI / 2, a, k) - st.lean; DP_LATE = 3; DP_LATE_M = ctx.getTransform();
+      } else if (st.down === 2) down(near, 11); else rest(near);
     }
     else if (H) {
       reach(far, H[0], H[1]);
@@ -16395,7 +16439,7 @@ function dpUpperBody(DQ_) {
   let yaw = lying ? 0 : rec && rec.replaying && p.yawRec != null ? p.yawRec : headYaw(p, watchB);   // (a replay turns the head as it was in the play, not from the live state)
   ctx.save();
   ctx.translate(0, hy); ctx.scale(cq ? cq.k : 1, 1 / (figT(p) * (cq ? cq.k : 1))); ctx.translate(0, -hy);   // (the helmet stays round: undoes the body's FIGURE.tall stretch, and a celebration's squash / stretch, around its centre)
-  if (st && (st.up || p.snapArm != null)) { ctx.translate(0, hy + 3); ctx.rotate(-st.lean * (st.up || SNAP_LOOK.headUp)); ctx.translate(0, -hy - 3); }
+  if (st && (st.up || p.snapArm != null)) { ctx.translate(0, hy + 3); ctx.rotate(-st.lean * (st.up || SNAP_LOOK.headUp) - (p.mkT != null ? PROT.headLift * pointUp(p.mkT) : 0)); ctx.translate(0, -hy - 3); }
   const dvL = diveLook(p), dvEye = !!dvL && watchB && (ball.inAir || ball.loose) && !p.hasBall;   // (a catch dive: eyes on the ball until it is in his hands)
   if (dvL && (dvL.hd || dvEye)) { const eb = DV_B.p === p ? DV_B : bl, tp = dvEye ? Math.max(-0.9, Math.min(0.5, Math.atan2(eb.y - hy - 3, Math.max(2, eb.x)))) : dvL.hd; ctx.translate(0, hy + 3); ctx.rotate(tp * (diveTilt(p) || { e: 1 }).e); ctx.translate(0, -hy - 3); }   // (the helmet aimed at the ball in his own frame; once it is caught, the dive's own tip)   // (the center over the ball: head up too)   // (QB / back stances: head up, eyes on the defense, however far the back is tipped)
   const fakeLook = !!(p.relFx && p.relFx.kind === 'shoulder' && !p.action && !p.hasBall && (ac - p.relFx.t) / p.relFx.dur <= 1);   // (a head fake turns side to side: never tipped down at the ground)
@@ -16779,7 +16823,7 @@ function dpDrawUpArms(DQ_) {
 // under a low ball, thumbs over a high one); a one-hander's other arm swept back along his side. Nothing to reach for: both arms straight out ahead along
 // the dive. The far arm is painted first, then the air ball, then the near arm. The catch itself is dpBringIn's, a carrier's ball dvBallArms'.
 // raiseT = s the arms take to swing up as he leaves his feet; back = the swept-back hand (sprite frame: toward his feet), ahead = share of his reach an empty dive's hands are out ahead, one = a look's lead from which it is one-handed
-const DV_ARM = { raiseT: 0.16, back: [-2.5, 2.5], ahead: 0.95, one: 0.85, slap: [[6.5, -14], [6, -11]], hug: [[5, -7.5], [4.5, -5.5]] };   // (slap = [far, near] palms on the turf; hug = [far, near] hands at his chest)
+const DV_ARM = { raiseT: 0.16, back: [-2.5, 2.5], ahead: 0.95, minAhead: 0.55, minBack: 0.2, one: 0.85, slap: [[6.5, -14], [6, -11]], hug: [[5, -7.5], [4.5, -5.5]] };   // (slap = [far, near] palms on the turf; hug = [far, near] hands at his chest)
 const DV_B = { x: 0, y: 0, p: null };   // (p = the man DV_B was read for this paint: his helmet aims at it)
 function dvArms(t, skin, p, raise, gM0, ph) {   // (ph 0 = the far arm, painted behind his helmet; 1 = the near arm, after the helmet and the air ball)
   const a = p.act, dv = diveLook(p), near = !punchArmOn(p);   // (the strip's hammer arm is the near arm: never a second one)
@@ -16789,6 +16833,10 @@ function dvArms(t, skin, p, raise, gM0, ph) {   // (ph 0 = the far arm, painted 
   const toB = (ball.inAir || ball.loose) && !p.hasBall && !ball.bob;   // (both passes read it in the same body frame)
   if (toB) { armLocal(p, gM0, ball.x, ball.y - (ball.z || 0), DV_B); DV_B.p = p; }
   else { const sh = plShoulderAt(1), r = plReach(), A = dv && dv.arms; DV_B.x = sh.x + (A ? A[0] : 0) * r; DV_B.y = sh.y - r * (A ? A[1] : DV_ARM.ahead); }   // (a look's own empty hands: its arms row)
+  if (toB) {   // (his arms go out ahead of him, over his head, to go and get it: never back past his shoulder or behind his back)
+    const sh = plShoulderAt(1), r = plReach();
+    DV_B.y = Math.min(DV_B.y, sh.y - r * DV_ARM.minAhead); DV_B.x = Math.max(DV_B.x, sh.x - r * DV_ARM.minBack);
+  }
   const open = dv && dv.arms ? dv.arms[2] : 0;
   let land = null, le = 0;   // landed empty-handed: the roll-out hugs his chest; a dive that came up empty slaps both palms on the turf (from where the hands were)
   if (a.pt != null && !p.hasBall) {
@@ -17105,6 +17153,7 @@ function drawPlayer0(p) {
     ctx.translate(0, 7 * k); ctx.scale(1 + 0.1 * k, 1 - 0.38 * k); ctx.rotate(-0.25 * k);
   }
   if (p.action === 'jump' && p.act.style === 'lead') ctx.rotate(0.3);   // laid out forward, reaching ahead
+  if (p.action === 'jump' && p.act.back) ctx.rotate(-JUMP_BACK_LEAN * smooth01(p.act.t / p.act.dur));   // falling back for it, face up, arms over his head
   // break-tackle reaction / catch pose (see break-tackle & catch animations)
   const fx = cq || poseFx(p, ac) || relPose(p, ac), fxTw = fx && fx.tw != null ? turnW(fx.tw) : 1;
   if (cq) celebXform(cq);
@@ -17288,7 +17337,7 @@ function drawPlayer0(p) {
 
   const thrM = throwing && p.act && !thrFar(p, tv, lf) ? ctx.getTransform() : null;   // (the near throwing arm: its hand in front of his body in this view)
   { const DQ_ = DPQ_B; DQ_.ac = ac; DQ_.armsUp = armsUp; DQ_.bk = bk; DQ_.bkY = bkY; DQ_.bl = bl; DQ_.bob = bob; DQ_.cq = cq; DQ_.fx = fx; DQ_.fxTw = fxTw; DQ_.gM0 = gM0; DQ_.headTopping = headTopping; DQ_.look = look; DQ_.lying = lying; DQ_.nearBall = nearBall; DQ_.overJ = overJ; DQ_.p = p; DQ_.ripOn = ripOn; DQ_.skin = skin; DQ_.st = st; DQ_.t = t; DQ_.truck = truck; dpUpperBody(DQ_); }   // (the raised arms, head and helmet: a top-level function, no closure per call)
-  if (DP_LATE) { ctx.save(); ctx.setTransform(DP_LATE_M); if (DP_LATE === 1) dpBringIn(t, skin, p, bob, tv, ac); else dpJuggle(t, skin, bl); ctx.restore(); DP_LATE = 0; }
+  if (DP_LATE) { ctx.save(); ctx.setTransform(DP_LATE_M); if (DP_LATE === 1) dpBringIn(t, skin, p, bob, tv, ac); else if (DP_LATE === 2) dpJuggle(t, skin, bl); else plSwing(t, skin, 1, DP_PNT, -0.1, 0.98); ctx.restore(); DP_LATE = 0; }
   if (handLate) { ctx.save(); ctx.setTransform(handLate); handPaint(); if (holdingOut && headTopping) plAt(t, skin, 1, bl.x + 0.5, bl.y + 2.6); else if (holdingOut || p.clH) plNearAgain(t, skin); ctx.restore(); }   // (the ball, then his near arm, the one already drawn, back over it)
   if (AIR_BALL.p === p && AIR_BALL.late) { const m = AIR_BALL.late; AIR_BALL.late = 0; ctx.save(); ctx.setTransform(AIR_BALL.lm); if (!AIR_BALL.done) airBallPaint(); clArms(t, skin, p, bl, m); ctx.restore(); }
   if (thrM) { ctx.save(); ctx.setTransform(thrM); dpThrowArm(t, skin, p, bob, tv, lf, bl); ctx.restore(); }   // (restored: left set, every man and the near sideline painted after him go off the screen)
@@ -17547,6 +17596,7 @@ function drawFootballRaw(l, h, lace = 1, laceY = -h * 0.35, st = ballStyle()) {
 }
 const qbHoldsBall = () => ((state === 'drop' || state === 'pocket') && !ball.loose && !tossing() || !!(rec && rec.replaying)) && qb.cradle && !qb.action && !qb.stiff && !ball.inAir && !ball.tucked;   // (a replay: the taped frame's cradle / ball, not the live state)
 function drawBall() {
+  if (ball.out) return;   // (a combine field event has no ball on the field)
   if (celebHasBall()) return;   // (a celebration has it: drawn with that player, see celebrations)
   if (refBallHidden()) return;   // (the officials are relaying it to the hash: refDrawRelay draws that one)
   if (BALL_OWN_ON ? BALL_OWN : ballOwnerNow()) return;   // (in someone's hands: drawn with him, ballOwnerNow)
@@ -17699,7 +17749,7 @@ const offOnRight = () => mirrorFor() < 0;
 const pvpTO = () => offOnRight() ? { off: TIMEOUT_BTN, def: LEFT_TO_BTN } : { off: LEFT_TO_BTN, def: TIMEOUT_BTN };
 const pvpAud = () => offOnRight() ? { off: AUDIBLE_BTN, def: LEFT_AUD_BTN } : { off: LEFT_AUD_BTN, def: AUDIBLE_BTN };   // each side's audible sits on its side of the ball
 const REPLAY_BTN = AUDIBLE_BTN;   // where the audible was: after every play it's the (red) replay button
-const replayBtnShowing = () => !ONL.on && state === 'done' && !(game && game.penQ) && !fourthPending && patMode !== 'choose' && !tut && !results && !pracLive() && !pcrViewOn() && !!rec && !rec.replaying && !rec.rewind && !rec.intro && rec.frames.length > 0;   // (not while the tape is rewinding into a replay)
+const replayBtnShowing = () => ONL.on && ONL.guest ? !!ONL.repBtn && !results : state === 'done' && !(game && game.penQ) && !fourthPending && patMode !== 'choose' && !tut && !results && !pracLive() && !pcrViewOn() && !!rec && !rec.replaying && !rec.rewind && !rec.intro && rec.frames.length > 0 && !(ONL.on && rec.onlBy);   // (not while the tape is rewinding into place; online: once a play, the guest's from the host)
 // greyed out while a replay is about to start by itself (or already played)
 const replayBtnOn = () => !(!rec.played && (replayWanted() || finalReplay()));
 function inBtn(p, b) {   // (TOUCH: a hand-sized button answers in its padded rect, uiHitPads)
@@ -17725,12 +17775,12 @@ function pressDepth(b) {
 
 // Timeout (3 per half): stops the clock. Called while the few seconds are still ticking off after a
 // play it saves them; called before the snap it gives back what just ran off.
-// your timeouts: on defense (their offense is the computer's, BLUE) yours are the other side's, twoP.to; cpu = the computer calling its own
-const userTimeouts = () => aiOff() && twoP ? twoP.to : game.timeouts;
+// your timeouts (two players on one screen: the offense's); cpu = the computer calling its own
+const userTimeouts = () => game.tos[SIDE.user || SIDE.off];
 function toLocked() { return !!game.toLock && !(tut && tutStep() && tutStep().id === 'timeout'); }   // (the clock is already stopped by a flag / a timeout; the tutorial's lesson stays open)
-function callTimeout(cpu = false, defense = false, coach = false) {   // defense: two players, the defender's side calls it (its timeouts are twoP.to); coach = a Career's head coach calls yours (below the timeout milestone)
-  const mine = !cpu && (defense || (aiOff() && !!twoP));
-  if ((mine ? twoP.to : game.timeouts) <= 0 || game.over || (rec && rec.replaying) || ooSb()) return;   // (the QUICK PLAY 1V1 has no timeouts)
+function callTimeout(cpu = false, defense = false, coach = false) {   // defense: two players, the defender's side calls it; coach = a Career's head coach calls yours (below the timeout milestone)
+  const mine = !cpu && (defense || SIDE.ctl.off === 'cpu'), side = mine ? SIDE.def : SIDE.off;
+  if (game.tos[side] <= 0 || game.over || (rec && rec.replaying) || ooSb()) return;   // (the QUICK PLAY 1V1 has no timeouts)
   if (pcbBareField()) return;   // (a combine event or drill has no timeouts)
   if (!cpu && !defense && !coach && pcrToLocked()) return;   // (CAREER: timeouts are his only past the trust milestone)
   if (game.secs <= 0 && state !== 'pre') return;   // time has expired on that play: too late to stop the clock
@@ -17740,10 +17790,10 @@ function callTimeout(cpu = false, defense = false, coach = false) {   // defense
   if (state === 'done' && game.runoff > 0) { saved = game.runoff; game.runoff = 0; game.runoffTotal = 0; }
   else if (state === 'pre' && patMode === null) { saved = game.lastRunoff; game.secs = Math.min(QUARTER_SECS, game.secs + saved); game.lastRunoff = 0; }   // (before the snap it's always allowed, even with the clock already stopped)
   else if (!(tut && tutStep() && tutStep().id === 'timeout')) return;   // nothing to stop: don't burn one (the tutorial's lesson always counts)
-  if (mine) twoP.to--; else game.timeouts--;
+  game.tos[side]--;
   game.toLock = true;   // (no second timeout before the snap)
   if (!cpu && !mine) timeoutRecover(); else if (cpu) timeoutRecover(true);   // (your timeout: a breather and a steadier locker room; theirs: their men catch their breath)
-  const left = mine ? twoP.to : game.timeouts, nm = teamName(mine ? 'RED' : 'BLUE');
+  const left = game.tos[side], nm = teamName(side);
   try { annTimeout(left); } catch (e) {}
   try { crowdTimeout(); } catch (e) {}   // (the crowd's lull)
   if (tut) tutEvent('timeout');
@@ -17761,7 +17811,7 @@ let fourthPending = false;
 const PAT_SWITCH_BTN = { x: W / 2 - 160, y: H - BOT_BAR - 62, w: 320, h: 44 };
 function patSwitch() {
   if (state === 'kickoff' && kick && kick.userKo && kick.kickoff && (kick.phase === 'power' || kick.phase === 'target')) return { id: 'onside', label: 'ONSIDE KICK', fill: '#ffd94a' };   // (your mirrored kickoff)
-  if (tut || fourthPending || aiOff() || (rec && rec.replaying) || pcrCoachCalls()) return null;   // (on defense it's their call, not yours; none during an instant replay; CAREER: the coordinator's, below the fourth-down milestone)
+  if (tut || fourthPending || SIDE.ctl.off === 'cpu' || (rec && rec.replaying) || pcrCoachCalls()) return null;   // (on defense it's their call, not yours; none during an instant replay; CAREER: the coordinator's, below the fourth-down milestone)
   if (state === 'pre' && patMode === 'two') return { id: 'toPat', label: 'KICK THE PAT INSTEAD (1)', fill: '#2a6fe0' };
   if (state === 'kick' && patMode === 'kick' && kick && kick.phase === 'power') return { id: 'toTwo', label: 'GO FOR TWO INSTEAD (2)', fill: '#ffd94a' };
   if (state === 'kick' && kick && kick.kickoff && kick.phase === 'power') return kick.onside ? { id: 'regular', label: 'KICK IT DEEP INSTEAD', fill: '#2a6fe0' } : { id: 'onside', label: 'ONSIDE KICK', fill: '#ffd94a' };
@@ -17771,7 +17821,7 @@ function patSwitchClick() {
   const sw = patSwitch();
   if (!sw) return;
   if (sw.id === 'onside' && kick.userKo) {   // the onside kick keeps its own setup: back to your side, the onside lineup
-    kick = null; kickoff = null; flipSides(); if (twoP && twoP.koOnly) twoP = null;
+    kick = null; kickoff = null; sideSet('you'); if (twoP && twoP.koOnly) twoP = null;
     reset(); startKickoffKick([]); kick.onside = true; kickoffLineup(kick); return;
   }
   if (sw.id === 'regular' && mirrorKickOK()) { kick = null; return startMyKickoff([]); }   // (deep after all: the mirrored kickoff)
@@ -17783,7 +17833,7 @@ function patSwitchClick() {
 // or the game a field goal is available on any down.
 function decisionButtons() {
   const opts = [];
-  if (aiOff() || pcrCoachCalls()) return opts;   // (CAREER: the coordinator decides below the fourth-down milestone)
+  if (SIDE.ctl.off === 'cpu' || pcrCoachCalls()) return opts;   // (CAREER: the coordinator decides below the fourth-down milestone)
   if (patMode === 'choose') {
     opts.push({ id: 'pat', label: 'KICK THE PAT (1)', fill: IN_GAME_PAPER.go, txt: '#fff' }, { id: 'two', label: 'GO FOR TWO (2)', fill: '#ffd94a', txt: '#111' });
     const w = 240, gap = 12, total = 2 * w + gap;
